@@ -141,6 +141,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-h2-agent-session-archive.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-h4-agent-operation-discovery.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-i3-agent-map-display-atoms.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-j2-agent-map-observation-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-i5-agent-capability-discovery.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-i4-agent-semantic-navigation-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-i2-agent-unit-onnx-atoms.cmake"

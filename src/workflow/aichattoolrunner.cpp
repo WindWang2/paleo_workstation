@@ -25,6 +25,9 @@
 
 #include "../ai/chat/domaintools.h"
 #include "../ai/chat/mapdisplaytools.h"
+#include "../services/mapobservationcontract.h"
+#include "agentmapobservation.h"
+#include "../ai/chat/mapobservationtools.h"
 #include "../ai/chat/capabilityinspectiontool.h"
 #include "../ai/chat/navigationtools.h"
 #include "../ai/chat/planpreviewtool.h"
@@ -81,6 +84,8 @@ AiChatToolRunner::~AiChatToolRunner() {
   m_queue.clear();
   if (m_activeTask)
     m_activeTask->requestInterruption();
+  if (m_activeIsMapObservation && m_mapObservation && !m_mapObservationOwner.isNull())
+    m_mapObservation->cancelActive();
   if (m_activeIsFacies)
     m_facies->cancel();
 }
@@ -141,6 +146,14 @@ void AiChatToolRunner::invalidateContext() {
   rebindQueryScope();
   if (m_activeTask)
     m_activeTask->requestInterruption();
+  if (m_active && m_activeIsMapObservation) {
+    m_activeIsMapObservation = false;
+    if (m_mapObservation && !m_mapObservationOwner.isNull())
+      m_mapObservation->cancelActive();
+    finishActive(false, paleo::agent::mapobs::observationError(QStringLiteral("stale_session")));
+  } else if (m_activeIsMapObservation && m_mapObservation && !m_mapObservationOwner.isNull()) {
+    m_mapObservation->cancelActive();
+  }
 }
 
 quint64 AiChatToolRunner::taskSession() const {
@@ -193,9 +206,12 @@ void AiChatToolRunner::stopCurrentRound(bool explicitRequest) {
     m_facies->disconnect(this);
     m_facies->cancel();
   }
+  if (m_activeIsMapObservation && m_mapObservation && !m_mapObservationOwner.isNull())
+    m_mapObservation->cancelActive();
   if (!guard) return;
   m_active = false;
   m_activeIsFacies = false;
+  m_activeIsMapObservation = false;
   m_activeTask.clear();
 }
 
@@ -287,6 +303,15 @@ void AiChatToolRunner::startNext() {
     if(m_activeCall.name==QLatin1String("paleo.well_facies_prediction") && !dispatch.note.isEmpty()) {
       finishActive(false,{{"code",dispatch.note}});return;
     }
+    if (paleo::agent::mapobs::isMapObservationTool(m_activeCall.name)) {
+      QString obsField;
+      const QString obsCode =
+          paleo::agent::mapobs::validateMapObservationArguments(m_activeCall.name, args, &obsField);
+      if (!obsCode.isEmpty()) {
+        finishActive(false, paleo::agent::mapobs::observationError(obsCode, QString(), obsField));
+        return;
+      }
+    }
     const QString text = aiToolDispatchLabel(dispatch.status) +
                          (dispatch.note.isEmpty()
                             ? QString()
@@ -338,9 +363,12 @@ void AiChatToolRunner::startNext() {
   else if(paleo::agent::mapdisplay::isMapDisplayTool(m_activeCall.name))
     runMapDisplayTool(m_activeCall.name, args);
   // I4：精确名称集合分派（isNavigationTool），不用 paleo.map_ 前缀——
-  // I3 的 paleo.map_layer* 显示族与 paleo.map_locate 互不吞路由。
+  // I3 的 paleo.map_layer* 显示族、J2 的四观测工具与 paleo.map_locate 互不吞路由。
   else if(paleo::agent::navigation::isNavigationTool(m_activeCall.name))
     runNavigationTool(m_activeCall.name, args);
+  // J2：受管地图只读观测与空间证据原子——精确四名（isMapObservationTool）。
+  else if(paleo::agent::mapobs::isMapObservationTool(m_activeCall.name))
+    runMapObservationTool(m_activeCall.name, args);
   // I5：能力目录只读检查——精确工具名（不用前缀吞并兄弟任务的工具族）。
   else if(m_activeCall.name==QLatin1String(paleo::chat::kCapabilityInspectTool))
     runCapabilityInspection(args);

@@ -17,6 +17,7 @@
 namespace paleo::query {class ProjectQueryCapability;}
 namespace paleo::python {class RuntimeProvider;class TrustedReadinessProvider;class SandboxProvider;class PythonEnvironmentRegistry;}
 namespace paleo::agent::mapdisplay {class Access;}
+namespace paleo::agent::mapobs {class Access;}
 namespace paleo::agent::navigation {class AgentNavigation;}
 namespace paleo::document {struct SourceRef;struct SourceRecord;}
 
@@ -116,6 +117,9 @@ public:
   // I3：宿主注入的地图显示访问（生产实现 qgis/agentmapdisplayadapter，
   // 组装根安装）。owner 守卫寿命；接入/撤除算绑定变化（作废在途资格）。
   void setMapDisplay(paleo::agent::mapdisplay::Access *access, QObject *owner);
+  // J2：宿主注入的受管地图只读观测访问（生产实现 qgis/agentmapobservationadapter，
+  // 组装根安装）。owner 守卫寿命；接入/撤除算绑定变化（作废在途资格）。
+  void setMapObservation(paleo::agent::mapobs::Access *access, QObject *owner);
   // I4：宿主注入的语义导航编排（生产实现 workflow/agentnavigation，组装根
   // 安装）。owner 守卫寿命；接入/撤除算绑定变化（作废在途资格）。
   void setNavigation(paleo::agent::navigation::AgentNavigation *navigation, QObject *owner);
@@ -176,6 +180,9 @@ private:
   // I3：地图显示原子（paleo.map_layer* 精确五名）——宿主效果门复核 +
   // 受管显示访问委托（实现：aichattoolrunner_display.cpp）。
   void runMapDisplayTool(const QString &name, const QJsonObject &args);
+  // J2：受管地图观测原子（精确四名）——宿主效果门（Read）复核 +
+  // 受管观测访问委托（实现：aichattoolrunner_observation.cpp）。
+  void runMapObservationTool(const QString &name, const QJsonObject &args);
   // I4：语义导航原子（六个精确名）——宿主效果门（Read）复核 + 编排委托
   //（实现：aichattoolrunner_navigation.cpp）。
   void runNavigationTool(const QString &name, const QJsonObject &args);
@@ -249,6 +256,11 @@ private:
   // 作废资格）。
   paleo::agent::mapdisplay::Access *m_mapDisplay = nullptr;
   QPointer<QObject> m_mapDisplayOwner;
+  // J2：地图观测访问（非拥有；owner QPointer 守卫，供给变化随 bindingRevision
+  // 作废资格）。
+  paleo::agent::mapobs::Access *m_mapObservation = nullptr;
+  QPointer<QObject> m_mapObservationOwner;
+  bool m_activeIsMapObservation = false;
   // I4：语义导航编排（非拥有；owner QPointer 守卫，供给变化随 bindingRevision
   // 作废资格）。
   paleo::agent::navigation::AgentNavigation *m_navigation = nullptr;

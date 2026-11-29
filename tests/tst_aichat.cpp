@@ -357,7 +357,7 @@ void TestAiChat::configBuildsCompletionsUrl() {
 
 void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const QVector<AiToolSpec> tools = builtinAiToolSpecs();
-  QCOMPARE(tools.size(), 43); // I3(+5) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2)
+  QCOMPARE(tools.size(), 47); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2)
   QStringList names;
   for (const AiToolSpec &spec : tools) {
     QVERIFY2(!spec.name.isEmpty(), "工具必须有稳定 key");
@@ -410,6 +410,8 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
     // I4：语义导航原子（精确六名）。
     "paleo.navigation_state", "paleo.select_wells", "paleo.clear_well_selection",
     "paleo.map_locate", "paleo.open_well_view", "paleo.open_seismic_line",
+    "paleo.map_observation_schema", "paleo.map_identify_features",
+    "paleo.map_feature_get", "paleo.map_sample_raster",
     "paleo.unit_onnx_predict", // I2：地层单元 ONNX 原子
     "paleo.petrophysics_curve", "paleo.petrophysics_curve_read", // J1：原生测井岩石物理原子 + typed 读取
     // I1：地统计原子工具。

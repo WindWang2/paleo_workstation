@@ -17,6 +17,8 @@
 #include "../../services/artifactversioncapability.h"
 void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "mapdisplaytools.h" // I3：精确名称集合（isMapDisplayTool）与五工具声明
+#include "mapobservationtools.h" // J2：精确名称集合（isMapObservationTool）与四观测工具
+#include "services/mapobservationcontract.h" // J2：isMapObservationTool 唯一定义
 #include "capabilityinspectiontool.h" // I5：能力目录只读检查工具（paleo.capability_inspect）
 #include "navigationtools.h" // I4：精确名称集合（isNavigationTool）与六工具声明
 #include "unitonnxtools.h" // I2：unit.onnx_predict（工具工厂与形状/就绪校验在本文件族）
@@ -145,6 +147,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(isPythonAnalysisTool(name))return pythonAnalysisToolSchema(name);
   if(paleo::geostat_atom::isGeostatAtomTool(name))return paleo::geostat_atom::geostatAtomToolSchema(name);
   if(paleo::petrophys_tools::isPetrophysCurveTool(name))return paleo::petrophys_tools::petrophysToolSchema(name);
+  if(paleo::agent::mapobs::isMapObservationTool(name))return paleo::agent::mapobs::mapObservationToolSchema(name);
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
   QJsonObject schema;
   schema.insert(QStringLiteral("type"), QStringLiteral("object"));
@@ -315,6 +318,14 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
       *field = name;
     return code;
   };
+  // J2：四观测工具先走独立严格契约校验，保证缺失必填/枚举/类型错乱也给出
+  // 精确机器错误码（如 invalid_parameter_enum / unsupported_sampling_method）。
+  if (paleo::agent::mapobs::isMapObservationTool(name)) {
+    QString obsField;
+    const QString obsCode = paleo::agent::mapobs::validateMapObservationArguments(name, arguments, &obsField);
+    if (!obsCode.isEmpty())
+      return fail(obsCode, obsField);
+  }
   // W2：主题字段/预算域（query_project 非 typed 主题；typed 主题的专业
   // 解析器在 validateParameters（宽松档）已先行，这里不重复）。
   if (name == QLatin1String("paleo.query_project")) {
@@ -619,6 +630,8 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   appendAgentOperationTools(specs);
   // I3：地图显示原子（受管图层目录/可见性/透明度/受限样式，精确五名）。
   appendAgentMapDisplayTools(specs);
+  // J2：受管地图观测与空间证据原子（schema / identify / feature_get / sample_raster，精确四名）。
+  appendAgentMapObservationTools(specs);
   // I4：语义导航原子（井/地震/地图的业务身份选择、定位与原生预览打开，
   // 精确六名）。
   appendAgentNavigationTools(specs);
@@ -691,12 +704,21 @@ AiToolDispatch dispatchAiTool(const QString &name,
     return out;
   }
   // I4：语义导航原子——精确名称集合（isNavigationTool），先于任何前缀
-  // 分派；I3 的 paleo.map_layer* 显示族不被本族吞掉（未登记 = NotFound）。
+  // 分派；I3 的 paleo.map_layer* 显示族与 J2 的四观测工具互不吞掉。
   if(paleo::agent::navigation::isNavigationTool(name)) {
     out.target=QStringLiteral("workflow/agentnavigation + qgis/agentmapnavigation + ui/agentnavigationadapter");
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("按业务身份选择井/定位地图/打开固定版本井资料与地震测线："
                          "临时视图导航，效果恒 Read，不写目录不改显示样式");
+    return out;
+  }
+  // J2：受管地图观测原子——精确四名（isMapObservationTool），效果恒 Read，
+  // 不吞并 I3 map_layer* 与 I4 map_locate。
+  if(paleo::agent::mapobs::isMapObservationTool(name)) {
+    out.target=QStringLiteral("workflow/agentmapobservation + qgis/agentmapobservationadapter");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("受管地图只读观测与空间证据读取（schema/空间识别/稳定 UID 图斑/"
+                         "显式波段采样）：效果恒 Read，不改显示与选区，冷路径不写索引");
     return out;
   }
   if(name.startsWith(QLatin1String("paleo.operation_")) || name==QLatin1String("paleo.tile_classification_v2")) {

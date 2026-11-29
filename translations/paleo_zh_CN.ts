@@ -42229,6 +42229,206 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>宿主返回的原样值</source>
         <translation>宿主返回的原样值</translation>
     </message>
+        <message>
+            <source>1-based 波段数组</source>
+            <translation>1-based 波段数组</translation>
+        </message>
+        <message>
+            <source>1-based 波段编号</source>
+            <translation>1-based 波段编号</translation>
+        </message>
+        <message>
+            <source>bbox 范围 {xmin, ymin, xmax, ymax}</source>
+            <translation>bbox 范围 {xmin, ymin, xmax, ymax}</translation>
+        </message>
+        <message>
+            <source>point 容差（米）</source>
+            <translation>point 容差（米）</translation>
+        </message>
+        <message>
+            <source>point 模式中心点 {x, y}</source>
+            <translation>point 模式中心点 {x, y}</translation>
+        </message>
+        <message>
+            <source>polygon 顶点数组 [[x, y], ...]</source>
+            <translation>polygon 顶点数组 [[x, y], ...]</translation>
+        </message>
+        <message>
+            <source>几何顶点上限</source>
+            <translation>几何顶点上限</translation>
+        </message>
+        <message>
+            <source>分页偏移</source>
+            <translation>分页偏移</translation>
+        </message>
+        <message>
+            <source>分页页码（1–%1）</source>
+            <translation>分页页码（1–%1）</translation>
+        </message>
+        <message>
+            <source>受管图层 ID</source>
+            <translation>受管图层 ID</translation>
+        </message>
+        <message>
+            <source>受管图层 ID（LayerManifest 声明的 layer_id）</source>
+            <translation>受管图层 ID（LayerManifest 声明的 layer_id）</translation>
+        </message>
+        <message>
+            <source>受管图层观测结构</source>
+            <translation>受管图层观测结构</translation>
+        </message>
+        <message>
+            <source>受管图斑按身份读取</source>
+            <translation>受管图斑按身份读取</translation>
+        </message>
+        <message>
+            <source>受管地图只读观测与空间证据读取（schema/空间识别/稳定 UID 图斑/显式波段采样）：效果恒 Read，不改显示与选区，冷路径不写索引</source>
+            <translation>受管地图只读观测与空间证据读取（schema/空间识别/稳定 UID 图斑/显式波段采样）：效果恒 Read，不改显示与选区，冷路径不写索引</translation>
+        </message>
+        <message>
+            <source>受管栅格图层 ID</source>
+            <translation>受管栅格图层 ID</translation>
+        </message>
+        <message>
+            <source>受管栅格显式波段采样</source>
+            <translation>受管栅格显式波段采样</translation>
+        </message>
+        <message>
+            <source>受管矢量图层 ID</source>
+            <translation>受管矢量图层 ID</translation>
+        </message>
+        <message>
+            <source>受管矢量空间查询</source>
+            <translation>受管矢量空间查询</translation>
+        </message>
+        <message>
+            <source>只读执行有界空间查询（point+tolerance_meters / bbox / polygon / 冻结的 current_viewport），按显式 CRS 严格变换并返回确定排序的图斑摘要与稳定 paleo_feature_uid。冷路径不构建/修改磁盘索引、不改选择集或视域。</source>
+            <translation>只读执行有界空间查询（point+tolerance_meters / bbox / polygon / 冻结的 current_viewport），按显式 CRS 严格变换并返回确定排序的图斑摘要与稳定 paleo_feature_uid。冷路径不构建/修改磁盘索引、不改选择集或视域。</translation>
+        </message>
+        <message>
+            <source>只读读取已物化且干净的受管图层结构与版本绑定事实：CRS 来源、矢量字段（分页 + paleo_feature_uid 存在性）或栅格波段（数据类别/scale/offset/NoData/调色板与支持的采样方法 nearest），返回 observation_token。不写目录、不懒加载、不触发编辑修复或全表扫描。</source>
+            <translation>只读读取已物化且干净的受管图层结构与版本绑定事实：CRS 来源、矢量字段（分页 + paleo_feature_uid 存在性）或栅格波段（数据类别/scale/offset/NoData/调色板与支持的采样方法 nearest），返回 observation_token。不写目录、不懒加载、不触发编辑修复或全表扫描。</translation>
+        </message>
+        <message>
+            <source>可选图层种类断言：auto / vector / raster</source>
+            <translation>可选图层种类断言：auto / vector / raster</translation>
+        </message>
+        <message>
+            <source>可选状态令牌</source>
+            <translation>可选状态令牌</translation>
+        </message>
+        <message>
+            <source>可选类型断言：auto / vector / raster</source>
+            <translation>可选类型断言：auto / vector / raster</translation>
+        </message>
+        <message>
+            <source>可选观测状态令牌</source>
+            <translation>可选观测状态令牌</translation>
+        </message>
+        <message>
+            <source>可选观测状态令牌，用于校验未发生变更</source>
+            <translation>可选观测状态令牌，用于校验未发生变更</translation>
+        </message>
+        <message>
+            <source>可选输出 CRS</source>
+            <translation>可选输出 CRS</translation>
+        </message>
+        <message>
+            <source>可选输出 CRS（缺省使用图层自身 CRS）</source>
+            <translation>可选输出 CRS（缺省使用图层自身 CRS）</translation>
+        </message>
+        <message>
+            <source>可选采样点标识</source>
+            <translation>可选采样点标识</translation>
+        </message>
+        <message>
+            <source>字段或波段页码（从 1 开始）</source>
+            <translation>字段或波段页码（从 1 开始）</translation>
+        </message>
+        <message>
+            <source>对干净的轴对齐本地 GDAL 栅格图层执行批量点采样（仅支持 nearest）：严格转换显式点 CRS，按输入序号返回显式波段的 raw_value/scale+offset/NoData 状态与边界事实；不插值越界、不把有效 0 值当作 NoData、拒绝旋转/无仿射栅格或未实现插值方法。</source>
+            <translation>对干净的轴对齐本地 GDAL 栅格图层执行批量点采样（仅支持 nearest）：严格转换显式点 CRS，按输入序号返回显式波段的 raw_value/scale+offset/NoData 状态与边界事实；不插值越界、不把有效 0 值当作 NoData、拒绝旋转/无仿射栅格或未实现插值方法。</translation>
+        </message>
+        <message>
+            <source>按稳定业务身份 feature_uid（paleo_feature_uid）只读读取单个图斑的属性与有界几何；不收 QGIS FID，不自动补全缺失身份，检测并拒绝重复 UID。</source>
+            <translation>按稳定业务身份 feature_uid（paleo_feature_uid）只读读取单个图斑的属性与有界几何；不收 QGIS FID，不自动补全缺失身份，检测并拒绝重复 UID。</translation>
+        </message>
+        <message>
+            <source>是否返回有界几何</source>
+            <translation>是否返回有界几何</translation>
+        </message>
+        <message>
+            <source>是否返回有界几何摘要</source>
+            <translation>是否返回有界几何摘要</translation>
+        </message>
+        <message>
+            <source>显式查询 CRS（current_viewport 模式禁传）</source>
+            <translation>显式查询 CRS（current_viewport 模式禁传）</translation>
+        </message>
+        <message>
+            <source>显式查询坐标参考系（如 EPSG:32650；current_viewport 禁传）</source>
+            <translation>显式查询坐标参考系（如 EPSG:32650；current_viewport 禁传）</translation>
+        </message>
+        <message>
+            <source>查询模式</source>
+            <translation>查询模式</translation>
+        </message>
+        <message>
+            <source>每页字段或波段数量上限</source>
+            <translation>每页字段或波段数量上限</translation>
+        </message>
+        <message>
+            <source>每页条数（1–%1）</source>
+            <translation>每页条数（1–%1）</translation>
+        </message>
+        <message>
+            <source>稳定 paleo_feature_uid</source>
+            <translation>稳定 paleo_feature_uid</translation>
+        </message>
+        <message>
+            <source>稳定业务图斑 ID（paleo_feature_uid，不收 FID）</source>
+            <translation>稳定业务图斑 ID（paleo_feature_uid，不收 FID）</translation>
+        </message>
+        <message>
+            <source>空间查询模式：point / bbox / polygon / current_viewport</source>
+            <translation>空间查询模式：point / bbox / polygon / current_viewport</translation>
+        </message>
+        <message>
+            <source>返回几何顶点数上限</source>
+            <translation>返回几何顶点数上限</translation>
+        </message>
+        <message>
+            <source>返回图斑数量上限</source>
+            <translation>返回图斑数量上限</translation>
+        </message>
+        <message>
+            <source>返回属性字段白名单</source>
+            <translation>返回属性字段白名单</translation>
+        </message>
+        <message>
+            <source>返回条数上限</source>
+            <translation>返回条数上限</translation>
+        </message>
+        <message>
+            <source>采样方法（nearest）</source>
+            <translation>采样方法（nearest）</translation>
+        </message>
+        <message>
+            <source>采样方法（首版仅支持 nearest）</source>
+            <translation>采样方法（首版仅支持 nearest）</translation>
+        </message>
+        <message>
+            <source>采样点数组 [{x, y, id?}]</source>
+            <translation>采样点数组 [{x, y, id?}]</translation>
+        </message>
+        <message>
+            <source>采样点显式 CRS</source>
+            <translation>采样点显式 CRS</translation>
+        </message>
+        <message>
+            <source>采样点显式 CRS（如 EPSG:32650）</source>
+            <translation>采样点显式 CRS（如 EPSG:32650）</translation>
+        </message>
 </context>
 <context>
     <name>QgisCanvasController</name>
@@ -62760,4 +62960,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>显示或收起当前文档的导航栏</translation>
     </message>
 </context>
+    <context>
+        <name>AgentMapObservationAdapter</name>
+        <message>
+            <source>地图只读观测：%1</source>
+            <translation>地图只读观测：%1</translation>
+        </message>
+    </context>
 </TS>

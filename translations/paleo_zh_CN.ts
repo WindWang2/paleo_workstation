@@ -60950,6 +60950,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
         <translation>对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</translation>
     </message>
+    <message>
+        <source>地层单元 ONNX 预测</source>
+        <translation>地层单元 ONNX 预测</translation>
+    </message>
 </context>
 
   <context>

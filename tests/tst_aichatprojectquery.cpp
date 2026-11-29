@@ -236,6 +236,7 @@ void TestAiChatProjectQuery::toolTableGainsQueryAndLineageSpecs() {
     "paleo.navigation_state", "paleo.select_wells", "paleo.clear_well_selection",
     "paleo.map_locate", "paleo.open_well_view", "paleo.open_seismic_line",
     "paleo.unit_onnx_predict", // I2：地层单元 ONNX 原子
+    "paleo.petrophysics_curve", "paleo.petrophysics_curve_read", // J1：原生测井岩石物理原子 + typed 读取
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs"};
   names.sort();expected.sort();

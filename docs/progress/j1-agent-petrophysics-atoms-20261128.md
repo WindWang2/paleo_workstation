@@ -169,6 +169,11 @@ Node 22.23.5 / upstream `c3cc916…`）、`Data_service` @ `abbc489e`。未升�
 `cmake -P cmake/verify-extra-manifest-selftest.cmake`。所有基线文件未改动（只缩不涨）。
 `git diff --check` 干净。
 
+**clang-tidy 门禁**（`python3 tools/check_tidy.py`，BUILDING.md 本地门禁表所列；本地 clang-tidy
+18.1.7，CI 钉 20）：相对基线改动的 16 个 src/ TU 全部通过。首跑有 1 处
+`performance-unnecessary-copy-initialization`（`petrophysatom_internal.h` 的 `scalarMapJson` 从
+QMap 迭代器的 const 引用拷贝构造 `const QVariant`），已改为 const 引用；修后重跑 J1 五测仍全绿。
+
 `ctest` 侧另有 `paleo_dev_ps1_selftest` / `paleo_dev_ps1_windows_compat` 两项在本驱动下红：
 原因是测试驱动把 OSGeo4W 的 `python`（无标准库）放在 PATH 前面；把可用 python 放到前面直接运行
 两份自检均 PASS。与代码无关。

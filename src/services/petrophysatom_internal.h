@@ -51,7 +51,7 @@ inline QJsonObject scalarMapJson( const QVariantMap &map )
   QJsonObject object;
   for( auto it = map.constBegin(); it != map.constEnd(); ++it )
   {
-    const QVariant value = it.value();
+    const QVariant &value = it.value();
     switch( value.userType() )
     {
     case QMetaType::Bool:

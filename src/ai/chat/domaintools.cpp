@@ -20,6 +20,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "capabilityinspectiontool.h" // I5：能力目录只读检查工具（paleo.capability_inspect）
 #include "navigationtools.h" // I4：精确名称集合（isNavigationTool）与六工具声明
 #include "unitonnxtools.h" // I2：unit.onnx_predict（工具工厂与形状/就绪校验在本文件族）
+#include "petrophystools.h" // J1：paleo.petrophysics_curve / paleo.petrophysics_curve_read（工具工厂、嵌套 schema、严格校验、就绪委托）
 #include "../../domain/wellfaciesrequest.h"
 #include "../../domain/wellref.h"
 #include "../../services/projectquerytopics.h"
@@ -143,6 +144,7 @@ QJsonObject AiToolParamSpec::toJsonSchema() const {
 QJsonObject AiToolSpec::toJsonSchema() const {
   if(isPythonAnalysisTool(name))return pythonAnalysisToolSchema(name);
   if(paleo::geostat_atom::isGeostatAtomTool(name))return paleo::geostat_atom::geostatAtomToolSchema(name);
+  if(paleo::petrophys_tools::isPetrophysCurveTool(name))return paleo::petrophys_tools::petrophysToolSchema(name);
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
   QJsonObject schema;
   schema.insert(QStringLiteral("type"), QStringLiteral("object"));
@@ -284,12 +286,25 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
         break;
       }
     if (!known)
+    {
+      // J1：未知键先交严格解码器——自授权限键（approved/actor/caller_scope）等
+      // 必须给出机器码（untrusted_authority），而不是泛化的"未知参数"文案。
+      if (paleo::petrophys_tools::isPetrophysTool(name))
+      {
+        const QString code = paleo::petrophys_tools::validatePetrophysToolArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       return QObject::tr("未知参数 %1").arg(it.key());
+    }
   }
   // 通用字段（必填/类型/枚举/未知键）先过，再查 I2 的内容形状（阶段相关
   // 的 inputs 结构、契约版本与绑定模式）。
   if (isUnitOnnxTool(name))
     return validateUnitOnnxToolArguments(arguments);
+  // J1：compute 与 typed 读取两个工具共用同一严格解码器（宿主 capture 对 compute 再判一次）。
+  if(paleo::petrophys_tools::isPetrophysTool(name))
+    return paleo::petrophys_tools::validatePetrophysToolArguments(name,arguments);
   return QString();
 }
 
@@ -608,6 +623,8 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   // 精确六名）。
   appendAgentNavigationTools(specs);
   appendAgentUnitOnnxTools(specs);
+  // J1：原生测井岩石物理曲线原子（compute）与其成果 typed 读取（Read），精确两名。
+  paleo::petrophys_tools::appendAgentPetrophysTools(specs);
   // H5：纯预检提案工具（只 decode+validate，执行入口在原生审阅面板）。
   paleo::chat::appendAgentPlanPreviewTool(specs);
   // I5：能力目录只读检查工具（list/describe/check 纯静态合同与候选预检）。
@@ -633,6 +650,7 @@ bool isAiCapabilityTool(const QString &name) {
   return isPythonAnalysisTool(name) || name == QLatin1String("paleo.depth_convert_batch") ||
          name == QLatin1String("paleo.seismic_attribute_group") ||
          name == QLatin1String("paleo.constraint_idw") || isUnitOnnxTool(name) ||
+         paleo::petrophys_tools::isPetrophysCurveTool(name) ||
          paleo::geostat_atom::isGeostatAtomTool(name);
 }
 
@@ -701,6 +719,14 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.target=QStringLiteral("workflow/aichattoolrunner_capabilities:runCapabilityInspection");
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("只读能力目录与候选参数预检；执行仍由原工具与宿主门禁决定");
+    return out;
+  }
+  // J1：成果 typed 读取是纯 Read 的 AiToolSpec-only 工具——不挂 isAiCapabilityTool
+  //（那族走 runCapability 自动执行），在 runner 专属分支执行；精确名，不用前缀。
+  if(name==QLatin1String(paleo::petrophys_tools::kCurveReadTool)) {
+    out.target=QStringLiteral("workflow/aichattoolrunner_petrophys:runPetrophysCurveRead");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("只读按行读取已认证的计算曲线成果；不触发计算、发布或显示");
     return out;
   }
   if (name == QStringLiteral("paleo.tile_classification")) {

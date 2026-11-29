@@ -42041,6 +42041,194 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>暂无统计</source>
         <translation>暂无统计</translation>
     </message>
+    <message>
+        <source>闭合公式 id（八种之一；无默认公式，不接受表达式或函数名）</source>
+        <translation>闭合公式 id（八种之一；无默认公式，不接受表达式或函数名）</translation>
+    </message>
+    <message>
+        <source>输出曲线助记符：[A-Za-z0-9_]{1,16}</source>
+        <translation>输出曲线助记符：[A-Za-z0-9_]{1,16}</translation>
+    </message>
+    <message>
+        <source>输出曲线描述（可省略；缺省为公式标签）</source>
+        <translation>输出曲线描述（可省略；缺省为公式标签）</translation>
+    </message>
+    <message>
+        <source>GR 基线：fixed=显式 GR_MIN/GR_MAX；window_extrema=本次选中窗口内非空 GR 的极值（继承 GR 曲线单位，不是全井纯砂/泥岩基线）</source>
+        <translation>GR 基线：fixed=显式 GR_MIN/GR_MAX；window_extrema=本次选中窗口内非空 GR 的极值（继承 GR 曲线单位，不是全井纯砂/泥岩基线）</translation>
+    </message>
+    <message>
+        <source>GR 基线下限（fixed 模式必填；须 GR_MAX &gt; GR_MIN）</source>
+        <translation>GR 基线下限（fixed 模式必填；须 GR_MAX &gt; GR_MIN）</translation>
+    </message>
+    <message>
+        <source>GR 基线上限（fixed 模式必填；须 GR_MAX &gt; GR_MIN）</source>
+        <translation>GR 基线上限（fixed 模式必填；须 GR_MAX &gt; GR_MIN）</translation>
+    </message>
+    <message>
+        <source>GR 基线单位（fixed 模式必填；须与 GR 曲线声明单位一致，API/计数率等不可互换）</source>
+        <translation>GR 基线单位（fixed 模式必填；须与 GR 曲线声明单位一致，API/计数率等不可互换）</translation>
+    </message>
+    <message>
+        <source>骨架密度 ρma（须 ρma &gt; ρf）</source>
+        <translation>骨架密度 ρma（须 ρma &gt; ρf）</translation>
+    </message>
+    <message>
+        <source>流体密度 ρf（须 ρma &gt; ρf）</source>
+        <translation>流体密度 ρf（须 ρma &gt; ρf）</translation>
+    </message>
+    <message>
+        <source>RHO_MA 与 RHO_FLUID 的单位：G/CC 或 KG/M3（必填；与密度曲线单位一起确定换算）</source>
+        <translation>RHO_MA 与 RHO_FLUID 的单位：G/CC 或 KG/M3（必填；与密度曲线单位一起确定换算）</translation>
+    </message>
+    <message>
+        <source>骨架声波时差 Δtma（须 Δtf &gt; Δtma）</source>
+        <translation>骨架声波时差 Δtma（须 Δtf &gt; Δtma）</translation>
+    </message>
+    <message>
+        <source>流体声波时差 Δtf（须 Δtf &gt; Δtma）</source>
+        <translation>流体声波时差 Δtf（须 Δtf &gt; Δtma）</translation>
+    </message>
+    <message>
+        <source>DT_MA 与 DT_FLUID 的单位：US/M 或 US/FT（必填；与声波曲线单位一起确定换算）</source>
+        <translation>DT_MA 与 DT_FLUID 的单位：US/M 或 US/FT（必填；与声波曲线单位一起确定换算）</translation>
+    </message>
+    <message>
+        <source>Wyllie 压实校正因子 Cp（无量纲，≥1；1=不校正）</source>
+        <translation>Wyllie 压实校正因子 Cp（无量纲，≥1；1=不校正）</translation>
+    </message>
+    <message>
+        <source>NPHI 曲线的声明单位：% / PERCENT / PCT / PU 或 V/V / DEC / DECIMAL / FRACTION（须与曲线一致）</source>
+        <translation>NPHI 曲线的声明单位：% / PERCENT / PCT / PU 或 V/V / DEC / DECIMAL / FRACTION（须与曲线一致）</translation>
+    </message>
+    <message>
+        <source>孔隙度来源：phi_curve=PHI 角色曲线；density_inline=由 RHOB 角色与密度常数内联计算（同一原子内的两步既有核）</source>
+        <translation>孔隙度来源：phi_curve=PHI 角色曲线；density_inline=由 RHOB 角色与密度常数内联计算（同一原子内的两步既有核）</translation>
+    </message>
+    <message>
+        <source>PHI 曲线的声明单位（词表同 NEUTRON_UNIT；phi_curve 必填）</source>
+        <translation>PHI 曲线的声明单位（词表同 NEUTRON_UNIT；phi_curve 必填）</translation>
+    </message>
+    <message>
+        <source>Archie a（无量纲，&gt;0）</source>
+        <translation>Archie a（无量纲，&gt;0）</translation>
+    </message>
+    <message>
+        <source>Archie 胶结指数 m（无量纲，&gt;0）</source>
+        <translation>Archie 胶结指数 m（无量纲，&gt;0）</translation>
+    </message>
+    <message>
+        <source>Archie 饱和度指数 n（无量纲，&gt;0）</source>
+        <translation>Archie 饱和度指数 n（无量纲，&gt;0）</translation>
+    </message>
+    <message>
+        <source>地层水电阻率 Rw（&gt;0）</source>
+        <translation>地层水电阻率 Rw（&gt;0）</translation>
+    </message>
+    <message>
+        <source>RW 单位：OHM.M / OHMM / OHM-M 或 OHM.FT / OHMFT / OHM-FT（必填；须与 RT 曲线同族）</source>
+        <translation>RW 单位：OHM.M / OHMM / OHM-M 或 OHM.FT / OHMFT / OHM-FT（必填；须与 RT 曲线同族）</translation>
+    </message>
+    <message>
+        <source>是否把 Sw 钳制到 ≤1（缺省 true）</source>
+        <translation>是否把 Sw 钳制到 ≤1（缺省 true）</translation>
+    </message>
+    <message>
+        <source>是否统计越界区间（缺省 true）</source>
+        <translation>是否统计越界区间（缺省 true）</translation>
+    </message>
+    <message>
+        <source>QC 越界带下限（缺省 0；是显式默认而非专家阈值）</source>
+        <translation>QC 越界带下限（缺省 0；是显式默认而非专家阈值）</translation>
+    </message>
+    <message>
+        <source>QC 越界带上限（缺省 1；是显式默认而非专家阈值）</source>
+        <translation>QC 越界带上限（缺省 1；是显式默认而非专家阈值）</translation>
+    </message>
+    <message>
+        <source>wells/well_details 返回的 WellRef 原样对象（contract_version / document_id / catalog_entity_id / model_store_id / model_store_identity / model_generation / model_well_id / model_head / model_available）</source>
+        <translation>wells/well_details 返回的 WellRef 原样对象（contract_version / document_id / catalog_entity_id / model_store_id / model_store_identity / model_generation / model_well_id / model_head / model_available）</translation>
+    </message>
+    <message>
+        <source>well_curves 返回的 metadataReady=true 的 input_ref 原样对象</source>
+        <translation>well_curves 返回的 metadataReady=true 的 input_ref 原样对象</translation>
+    </message>
+    <message>
+        <source>曲线角色键 ∈ {%1}，恰为公式所需角色；各角色须同一 MD 基准，跨来源须带同一已确认 wellbore_key。公式→角色：%2</source>
+        <translation>曲线角色键 ∈ {%1}，恰为公式所需角色；各角色须同一 MD 基准，跨来源须带同一已确认 wellbore_key。公式→角色：%2</translation>
+    </message>
+    <message>
+        <source>输出采样轴所属角色（两角色公式必填）：其它角色精确同轴直接复用；同基准不同网格先做确定的米/英尺换算再无外推线性重采样</source>
+        <translation>输出采样轴所属角色（两角色公式必填）：其它角色精确同轴直接复用；同基准不同网格先做确定的米/英尺换算再无外推线性重采样</translation>
+    </message>
+    <message>
+        <source>起始样本下标（0 起；各角色同一索引窗，须 first+count ≤ input_ref.total_samples）</source>
+        <translation>起始样本下标（0 起；各角色同一索引窗，须 first+count ≤ input_ref.total_samples）</translation>
+    </message>
+    <message>
+        <source>样本数（每角色上限 %1）</source>
+        <translation>样本数（每角色上限 %1）</translation>
+    </message>
+    <message>
+        <source>true 读处理值（人工修改已应用），false 读原始值；两种模式都保留质量位</source>
+        <translation>true 读处理值（人工修改已应用），false 读原始值；两种模式都保留质量位</translation>
+    </message>
+    <message>
+        <source>compute-only：prepare 的持久 operationId；publish：已计算操作的 operationId（继承阶段唯一输入）</source>
+        <translation>compute-only：prepare 的持久 operationId；publish：已计算操作的 operationId（继承阶段唯一输入）</translation>
+    </message>
+    <message>
+        <source>测井岩石物理曲线</source>
+        <translation>测井岩石物理曲线</translation>
+    </message>
+    <message>
+        <source>对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一计算一条派生曲线：GR 线性 / Larionov 年轻岩 / Larionov 老岩 / Clavier 泥质含量（Vsh）、密度 / 中子 / 声波 Wyllie 孔隙度、Archie 含水饱和度。先用 query_project（wells/well_details 取 WellRef，well_curves 取 metadataReady=true 的 input_ref），再显式给出角色、驱动轴、raw/processed、采样 first/count 与全部地质常数（值+单位）；单位只按已声明词表确定换算，不猜。prepare 物化有界数值快照并回包冻结事实，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（重启后仍按同一冻结输入计算）；publish 成组提交 LAS+QC 为受管 agent_result 版本，不重复计算。成果是受管计算曲线，不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。</source>
+        <translation>对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一计算一条派生曲线：GR 线性 / Larionov 年轻岩 / Larionov 老岩 / Clavier 泥质含量（Vsh）、密度 / 中子 / 声波 Wyllie 孔隙度、Archie 含水饱和度。先用 query_project（wells/well_details 取 WellRef，well_curves 取 metadataReady=true 的 input_ref），再显式给出角色、驱动轴、raw/processed、采样 first/count 与全部地质常数（值+单位）；单位只按已声明词表确定换算，不猜。prepare 物化有界数值快照并回包冻结事实，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（重启后仍按同一冻结输入计算）；publish 成组提交 LAS+QC 为受管 agent_result 版本，不重复计算。成果是受管计算曲线，不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。</translation>
+    </message>
+    <message>
+        <source>执行阶段：prepare 物化有界数值快照并回包冻结事实；compute-only 按冻结快照计算（私有成果，不发布）；publish 成组提交已计算的 LAS+QC</source>
+        <translation>执行阶段：prepare 物化有界数值快照并回包冻结事实；compute-only 按冻结快照计算（私有成果，不发布）；publish 成组提交已计算的 LAS+QC</translation>
+    </message>
+    <message>
+        <source>prepare：{well_ref, roles, driver_role, window, processed}；compute-only/publish：{source_operation_id}</source>
+        <translation>prepare：{well_ref, roles, driver_role, window, processed}；compute-only/publish：{source_operation_id}</translation>
+    </message>
+    <message>
+        <source>prepare 必填：公式与显式地质常数（值+单位；形状见 parameters.properties，默认值只来自 AlgorithmSpec）；compute-only/publish 省略</source>
+        <translation>prepare 必填：公式与显式地质常数（值+单位；形状见 parameters.properties，默认值只来自 AlgorithmSpec）；compute-only/publish 省略</translation>
+    </message>
+    <message>
+        <source>读取岩石物理曲线成果</source>
+        <translation>读取岩石物理曲线成果</translation>
+    </message>
+    <message>
+        <source>只读：按行读取 paleo.petrophysics_curve 已计算或已发布成果（OUTPUT）中的实际 MD、数值与缺测状态，并带回 QC 摘要。只接受 operation_id 与有限行窗或上一页 cursor，不收路径；沿宿主当前授权与成果认证链读取，原数值来源离线也可读。读取不触发计算、发布或显示；成果不属本能力或认证不符时明确报错。</source>
+        <translation>只读：按行读取 paleo.petrophysics_curve 已计算或已发布成果（OUTPUT）中的实际 MD、数值与缺测状态，并带回 QC 摘要。只接受 operation_id 与有限行窗或上一页 cursor，不收路径；沿宿主当前授权与成果认证链读取，原数值来源离线也可读。读取不触发计算、发布或显示；成果不属本能力或认证不符时明确报错。</translation>
+    </message>
+    <message>
+        <source>paleo.petrophysics_curve 返回的 operationId（已计算或已发布）</source>
+        <translation>paleo.petrophysics_curve 返回的 operationId（已计算或已发布）</translation>
+    </message>
+    <message>
+        <source>起始行（0 起；缺省 0；给了 cursor 时须省略）</source>
+        <translation>起始行（0 起；缺省 0；给了 cursor 时须省略）</translation>
+    </message>
+    <message>
+        <source>每页行数（1–%1，缺省 %2）</source>
+        <translation>每页行数（1–%1，缺省 %2）</translation>
+    </message>
+    <message>
+        <source>上一页的 next_cursor（继续读同一成果；成果已变化时报 result_changed）</source>
+        <translation>上一页的 next_cursor（继续读同一成果；成果已变化时报 result_changed）</translation>
+    </message>
+    <message>
+        <source>只读按行读取已认证的计算曲线成果；不触发计算、发布或显示</source>
+        <translation>只读按行读取已认证的计算曲线成果；不触发计算、发布或显示</translation>
+    </message>
+    <message>
+        <source>宿主返回的原样值</source>
+        <translation>宿主返回的原样值</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>
@@ -60549,6 +60737,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/services/commandspec.cpp" line="209"/>
         <source>Python 表格与图像成果计算</source>
         <translation>Python 表格与图像成果计算</translation>
+    </message>
+    <message>
+        <source>测井岩石物理曲线</source>
+        <translation>测井岩石物理曲线</translation>
+    </message>
+    <message>
+        <source>对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一（泥质含量×4、孔隙度×3、Archie 含水饱和度）计算一条派生曲线：prepare 物化有限数值快照并回包冻结事实，compute-only 按冻结计划计算（私有成果，不发布），publish 成组提交 LAS+QC 为 catalog 受管 agent_result 版本，不重复计算。成果不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。</source>
+        <translation>对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一（泥质含量×4、孔隙度×3、Archie 含水饱和度）计算一条派生曲线：prepare 物化有限数值快照并回包冻结事实，compute-only 按冻结计划计算（私有成果，不发布），publish 成组提交 LAS+QC 为 catalog 受管 agent_result 版本，不重复计算。成果不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。</translation>
+    </message>
+    <message>
+        <source>对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
+        <translation>对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</translation>
     </message>
 </context>
 

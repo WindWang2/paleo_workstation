@@ -8,6 +8,7 @@ void appendAtomicPilotSpecs(QVector<AlgorithmSpec> *specs);
 void appendPythonAlgorithmSpecs(QVector<AlgorithmSpec> *specs);
 void appendUnitOnnxSpec(QVector<AlgorithmSpec> *specs); // I2：unit.onnx_predict（algorithmspec_unitonnx.cpp）
 namespace paleo::geostat_atom { void appendGeostatAtomAlgorithmSpecs(QVector<AlgorithmSpec> *specs); }
+namespace paleo::petrophys_atom { void appendPetrophysCurveSpec(QVector<AlgorithmSpec> *specs); } // J1：native:petrophysics_curve
 
 namespace
 {
@@ -611,6 +612,8 @@ const QVector<AlgorithmSpec> &allSpecs()
     ::appendUnitOnnxSpec(&specs);
     // I1 地统计原子：geostat v2 精确契约（agent 面；v1 保持 UI 语义）。
     paleo::geostat_atom::appendGeostatAtomAlgorithmSpecs(&specs);
+    // J1 原生测井岩石物理曲线原子：native:petrophysics_curve v1（闭合八公式 + 显式常数）。
+    paleo::petrophys_atom::appendPetrophysCurveSpec(&specs);
     return specs;
   }();
   return kSpecs;

@@ -227,6 +227,16 @@ const Row kRows[] = {
     {"geostat.sgs", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "序贯高斯模拟"),
      QT_TRANSLATE_NOOP("PaleoCommands", "对受管井点样本做固定种子的序贯高斯模拟（OUTPUT 均值 + STD 模拟离散度栅格；STD 是实现间的离散程度，不是克里金方差、置信度或通过阈值），成果为 catalog 受管版本，不自动显示。首版冻结 persistRealizations=false：不生成 MEMBER_n 个体实现文件。无约束地统计范围同克里金工具。"),
      SurfaceAgent, "stage", "geostat.sgs"},
+    // J1 测井岩石物理原子：复用工具表同一中文名称；成果是受管计算曲线（LAS+QC），
+    // 不写回 well_log 模型。Agent-only，不新增 ribbon 入口。
+    {"well.petrophysics_curve", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "测井岩石物理曲线"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一（泥质含量×4、孔隙度×3、Archie 含水饱和度）计算一条派生曲线：prepare 物化有限数值快照并回包冻结事实，compute-only 按冻结计划计算（私有成果，不发布），publish 成组提交 LAS+QC 为 catalog 受管 agent_result 版本，不重复计算。成果不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。"),
+     SurfaceAgent, "stage", "well.petrophysics_curve"},
+    // I2 地层单元 ONNX 原子：能力是 Callable，但此前缺这一行——登记表自检
+    // （agentSurfaceIsExactlyCallableCapabilities）在基线上即差这一项；按 I1 同款补齐。
+    {"unit.onnx_predict", CommandKind::Compute, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "地层单元 ONNX 预测"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。"),
+     SurfaceAgent, "stage", "unit.onnx_predict"},
     {"python.generated_outputs", CommandKind::Compute, "data", QT_TRANSLATE_NOOP("PaleoCommands", "Python 表格与图像成果计算"), "",
      SurfaceAgent, "stage", "python.generated_outputs", "", "", "project"},
     {"python.numeric_table_outputs", CommandKind::Compute, "data", QT_TRANSLATE_NOOP("PaleoCommands", "Python 数值表成果计算"), "",

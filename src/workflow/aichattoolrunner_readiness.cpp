@@ -13,6 +13,7 @@
 #include "catalog/datacatalog.h"
 #include "tileoperationservice.h"
 #include "ai/chat/unitonnxtools.h"
+#include "ai/chat/petrophystools.h"
 #include "services/pythonanalysiscapabilityspec.h"
 #include "services/pythongenerated.h"
 #include "services/pythonnumerictable.h"
@@ -85,7 +86,10 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   const bool operationList=name==QLatin1String("paleo.operation_list");
   const bool mapDisplay=paleo::agent::mapdisplay::isMapDisplayTool(name);
   const bool navigationTool=paleo::agent::navigation::isNavigationTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !navigationTool) {result.ready=true;return result;}
+  // J1：曲线原子与成果读取同口径——效果门、provider 与持久操作都在宿主侧，
+  // 无宿主不广播（不落入旧适配器默认放行）。
+  const bool petrophysTool=paleo::petrophys_tools::isPetrophysTool(name);
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !navigationTool && !petrophysTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -202,6 +206,15 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   // 不在此设门（scope/effects 校验仍在上方通用段完成）。
   if(isUnitOnnxTool(name)) {
     const auto code=unitOnnxReadinessCode(context.onnx,args,listing);
+    if(rebound())return fail("context_rebound");
+    if(!code.isEmpty())return fail(code);
+  }
+  // J1：只有需要新读取曲线的 prepare 才依赖当前数值 provider（catalog/来源解析器/
+  // 工程内模型存储在场）；compute-only 继承、publish、终态重放与成果读取不设 provider
+  // 门。枚举能力不读样本、不运行公式。
+  if(petrophysTool) {
+    const auto code=paleo::petrophys_tools::petrophysReadinessCode(context.catalog,context.projectDir,
+      bool(context.sourceResolver),name,args,listing);
     if(rebound())return fail("context_rebound");
     if(!code.isEmpty())return fail(code);
   }

@@ -6,6 +6,7 @@
 #include "wellfaciesreplay.h"
 #include "geostatatomoperation.h" // I1：地统计原子回包的冻结计划事实投影
 #include "ai/chat/geostatictools.h"
+#include "ai/chat/petrophystools.h"
 #include <QDir>
 
 #include <QJsonArray>
@@ -358,6 +359,12 @@ void AiChatToolRunner::startNext() {
     runQuery(m_activeCall, args);
   else if (m_activeCall.name == QStringLiteral("paleo.asset_lineage"))
     runLineage(m_activeCall, args);
+  // J1：精确名称分派——compute 工具先于 isAiCapabilityTool 的通用能力分支（专属回包）；
+  // typed 读取是纯 Read 的 AiToolSpec-only 工具，不被 compute 族吞掉。
+  else if (m_activeCall.name == QLatin1String(paleo::petrophys_tools::kCurveTool))
+    runPetrophysCurveTool(args);
+  else if (m_activeCall.name == QLatin1String(paleo::petrophys_tools::kCurveReadTool))
+    runPetrophysCurveRead(args);
   else if (isAiCapabilityTool(m_activeCall.name))
     runCapability(dispatch.spec.title, args);
   else

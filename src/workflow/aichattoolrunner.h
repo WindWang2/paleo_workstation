@@ -179,6 +179,11 @@ private:
   // I4：语义导航原子（六个精确名）——宿主效果门（Read）复核 + 编排委托
   //（实现：aichattoolrunner_navigation.cpp）。
   void runNavigationTool(const QString &name, const QJsonObject &args);
+  // J1：原生测井岩石物理曲线原子（compute，精确名）——宿主 prepare→start 的能力链
+  // 与回包冻结事实；typed 读取（Read，精确名）——记录准入 + 认证分页 + 有界行页
+  //（实现：aichattoolrunner_petrophys.cpp）。
+  void runPetrophysCurveTool(const QJsonObject &args);
+  void runPetrophysCurveRead(const QJsonObject &args);
   void runTileV2(const QJsonObject &args);
   void runTile(const ChatToolCall &call, const QJsonObject &args);
   void runHorizon(const ChatToolCall &call, const QJsonObject &args);

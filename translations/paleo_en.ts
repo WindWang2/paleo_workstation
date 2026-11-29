@@ -41896,6 +41896,194 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>暂无统计</source>
             <translation>No statistics available</translation>
         </message>
+        <message>
+            <source>闭合公式 id（八种之一；无默认公式，不接受表达式或函数名）</source>
+            <translation>Closed formula id (one of eight; no default formula; expressions and function names are rejected)</translation>
+        </message>
+        <message>
+            <source>输出曲线助记符：[A-Za-z0-9_]{1,16}</source>
+            <translation>Output curve mnemonic: [A-Za-z0-9_]{1,16}</translation>
+        </message>
+        <message>
+            <source>输出曲线描述（可省略；缺省为公式标签）</source>
+            <translation>Output curve description (optional; defaults to the formula label)</translation>
+        </message>
+        <message>
+            <source>GR 基线：fixed=显式 GR_MIN/GR_MAX；window_extrema=本次选中窗口内非空 GR 的极值（继承 GR 曲线单位，不是全井纯砂/泥岩基线）</source>
+            <translation>GR baseline: fixed = explicit GR_MIN/GR_MAX; window_extrema = extrema of the non-null GR values inside the selected window (inherits the GR curve unit; not a whole-well clean sand/shale baseline)</translation>
+        </message>
+        <message>
+            <source>GR 基线下限（fixed 模式必填；须 GR_MAX &gt; GR_MIN）</source>
+            <translation>GR baseline minimum (required in fixed mode; GR_MAX must be greater than GR_MIN)</translation>
+        </message>
+        <message>
+            <source>GR 基线上限（fixed 模式必填；须 GR_MAX &gt; GR_MIN）</source>
+            <translation>GR baseline maximum (required in fixed mode; GR_MAX must be greater than GR_MIN)</translation>
+        </message>
+        <message>
+            <source>GR 基线单位（fixed 模式必填；须与 GR 曲线声明单位一致，API/计数率等不可互换）</source>
+            <translation>GR baseline unit (required in fixed mode; must equal the declared GR curve unit; API, count rate, etc. are not interchangeable)</translation>
+        </message>
+        <message>
+            <source>骨架密度 ρma（须 ρma &gt; ρf）</source>
+            <translation>Matrix density ρma (ρma must be greater than ρf)</translation>
+        </message>
+        <message>
+            <source>流体密度 ρf（须 ρma &gt; ρf）</source>
+            <translation>Fluid density ρf (ρma must be greater than ρf)</translation>
+        </message>
+        <message>
+            <source>RHO_MA 与 RHO_FLUID 的单位：G/CC 或 KG/M3（必填；与密度曲线单位一起确定换算）</source>
+            <translation>Unit of RHO_MA and RHO_FLUID: G/CC or KG/M3 (required; converted together with the density curve unit)</translation>
+        </message>
+        <message>
+            <source>骨架声波时差 Δtma（须 Δtf &gt; Δtma）</source>
+            <translation>Matrix slowness Δtma (Δtf must be greater than Δtma)</translation>
+        </message>
+        <message>
+            <source>流体声波时差 Δtf（须 Δtf &gt; Δtma）</source>
+            <translation>Fluid slowness Δtf (Δtf must be greater than Δtma)</translation>
+        </message>
+        <message>
+            <source>DT_MA 与 DT_FLUID 的单位：US/M 或 US/FT（必填；与声波曲线单位一起确定换算）</source>
+            <translation>Unit of DT_MA and DT_FLUID: US/M or US/FT (required; converted together with the sonic curve unit)</translation>
+        </message>
+        <message>
+            <source>Wyllie 压实校正因子 Cp（无量纲，≥1；1=不校正）</source>
+            <translation>Wyllie compaction correction factor Cp (dimensionless, ≥1; 1 = no correction)</translation>
+        </message>
+        <message>
+            <source>NPHI 曲线的声明单位：% / PERCENT / PCT / PU 或 V/V / DEC / DECIMAL / FRACTION（须与曲线一致）</source>
+            <translation>Declared unit of the NPHI curve: % / PERCENT / PCT / PU or V/V / DEC / DECIMAL / FRACTION (must match the curve)</translation>
+        </message>
+        <message>
+            <source>孔隙度来源：phi_curve=PHI 角色曲线；density_inline=由 RHOB 角色与密度常数内联计算（同一原子内的两步既有核）</source>
+            <translation>Porosity source: phi_curve = the PHI role curve; density_inline = computed inline from the RHOB role and the density constants (the two existing kernel steps inside the same atom)</translation>
+        </message>
+        <message>
+            <source>PHI 曲线的声明单位（词表同 NEUTRON_UNIT；phi_curve 必填）</source>
+            <translation>Declared unit of the PHI curve (same vocabulary as NEUTRON_UNIT; required for phi_curve)</translation>
+        </message>
+        <message>
+            <source>Archie a（无量纲，&gt;0）</source>
+            <translation>Archie a (dimensionless, &gt;0)</translation>
+        </message>
+        <message>
+            <source>Archie 胶结指数 m（无量纲，&gt;0）</source>
+            <translation>Archie cementation exponent m (dimensionless, &gt;0)</translation>
+        </message>
+        <message>
+            <source>Archie 饱和度指数 n（无量纲，&gt;0）</source>
+            <translation>Archie saturation exponent n (dimensionless, &gt;0)</translation>
+        </message>
+        <message>
+            <source>地层水电阻率 Rw（&gt;0）</source>
+            <translation>Formation water resistivity Rw (&gt;0)</translation>
+        </message>
+        <message>
+            <source>RW 单位：OHM.M / OHMM / OHM-M 或 OHM.FT / OHMFT / OHM-FT（必填；须与 RT 曲线同族）</source>
+            <translation>RW unit: OHM.M / OHMM / OHM-M or OHM.FT / OHMFT / OHM-FT (required; must be the same family as the RT curve)</translation>
+        </message>
+        <message>
+            <source>是否把 Sw 钳制到 ≤1（缺省 true）</source>
+            <translation>Whether Sw is clamped to ≤1 (default true)</translation>
+        </message>
+        <message>
+            <source>是否统计越界区间（缺省 true）</source>
+            <translation>Whether out-of-band intervals are counted (default true)</translation>
+        </message>
+        <message>
+            <source>QC 越界带下限（缺省 0；是显式默认而非专家阈值）</source>
+            <translation>QC out-of-band lower limit (default 0; an explicit default, not an expert threshold)</translation>
+        </message>
+        <message>
+            <source>QC 越界带上限（缺省 1；是显式默认而非专家阈值）</source>
+            <translation>QC out-of-band upper limit (default 1; an explicit default, not an expert threshold)</translation>
+        </message>
+        <message>
+            <source>wells/well_details 返回的 WellRef 原样对象（contract_version / document_id / catalog_entity_id / model_store_id / model_store_identity / model_generation / model_well_id / model_head / model_available）</source>
+            <translation>The WellRef object exactly as returned by wells/well_details (contract_version / document_id / catalog_entity_id / model_store_id / model_store_identity / model_generation / model_well_id / model_head / model_available)</translation>
+        </message>
+        <message>
+            <source>well_curves 返回的 metadataReady=true 的 input_ref 原样对象</source>
+            <translation>The input_ref object with metadataReady=true exactly as returned by well_curves</translation>
+        </message>
+        <message>
+            <source>曲线角色键 ∈ {%1}，恰为公式所需角色；各角色须同一 MD 基准，跨来源须带同一已确认 wellbore_key。公式→角色：%2</source>
+            <translation>Curve role keys ∈ {%1}, exactly the roles the formula needs; all roles must share one MD reference, and cross-source roles must carry the same confirmed wellbore_key. Formula → roles: %2</translation>
+        </message>
+        <message>
+            <source>输出采样轴所属角色（两角色公式必填）：其它角色精确同轴直接复用；同基准不同网格先做确定的米/英尺换算再无外推线性重采样</source>
+            <translation>The role that owns the output sample axis (required for two-role formulas): other roles on exactly the same axis are reused as is; a different grid with the same reference is converted deterministically between metres and feet and then linearly resampled without extrapolation</translation>
+        </message>
+        <message>
+            <source>起始样本下标（0 起；各角色同一索引窗，须 first+count ≤ input_ref.total_samples）</source>
+            <translation>First sample index (0-based; the same index window for every role; first+count must be ≤ input_ref.total_samples)</translation>
+        </message>
+        <message>
+            <source>样本数（每角色上限 %1）</source>
+            <translation>Sample count (per-role limit %1)</translation>
+        </message>
+        <message>
+            <source>true 读处理值（人工修改已应用），false 读原始值；两种模式都保留质量位</source>
+            <translation>true reads processed values (manual edits applied), false reads raw values; both modes keep the quality bits</translation>
+        </message>
+        <message>
+            <source>compute-only：prepare 的持久 operationId；publish：已计算操作的 operationId（继承阶段唯一输入）</source>
+            <translation>compute-only: the durable operationId of the prepare; publish: the operationId of the computed operation (the only input of inherited phases)</translation>
+        </message>
+        <message>
+            <source>测井岩石物理曲线</source>
+            <translation>Well-log petrophysics curve</translation>
+        </message>
+        <message>
+            <source>对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一计算一条派生曲线：GR 线性 / Larionov 年轻岩 / Larionov 老岩 / Clavier 泥质含量（Vsh）、密度 / 中子 / 声波 Wyllie 孔隙度、Archie 含水饱和度。先用 query_project（wells/well_details 取 WellRef，well_curves 取 metadataReady=true 的 input_ref），再显式给出角色、驱动轴、raw/processed、采样 first/count 与全部地质常数（值+单位）；单位只按已声明词表确定换算，不猜。prepare 物化有界数值快照并回包冻结事实，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（重启后仍按同一冻结输入计算）；publish 成组提交 LAS+QC 为受管 agent_result 版本，不重复计算。成果是受管计算曲线，不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。</source>
+            <translation>For one explicit well and a finite sample window on a declared MD, compute one derived curve with one of eight closed named formulas: GR linear / Larionov young / Larionov old / Clavier shale volume (Vsh), density / neutron / sonic Wyllie porosity, Archie water saturation. First use query_project (wells/well_details for the WellRef, well_curves for the input_ref with metadataReady=true), then give the roles, the driver axis, raw/processed, the sample first/count and every geological constant (value + unit) explicitly; units are converted only by the declared vocabulary, never guessed. prepare materializes a bounded numeric snapshot and returns the frozen facts and a durable operationId; compute-only accepts only the prepare's source_operation_id (after a restart it still computes on the same frozen inputs); publish commits LAS+QC as one group as managed agent_result versions without recomputing. The result is a managed computed curve: it is not written into the Data_service well-log model and does not set the primary curve, edit strata or change the display.</translation>
+        </message>
+        <message>
+            <source>执行阶段：prepare 物化有界数值快照并回包冻结事实；compute-only 按冻结快照计算（私有成果，不发布）；publish 成组提交已计算的 LAS+QC</source>
+            <translation>Execution phase: prepare materializes a bounded numeric snapshot and returns the frozen facts; compute-only computes from the frozen snapshot (private result, not published); publish commits the computed LAS+QC as one group</translation>
+        </message>
+        <message>
+            <source>prepare：{well_ref, roles, driver_role, window, processed}；compute-only/publish：{source_operation_id}</source>
+            <translation>prepare: {well_ref, roles, driver_role, window, processed}; compute-only/publish: {source_operation_id}</translation>
+        </message>
+        <message>
+            <source>prepare 必填：公式与显式地质常数（值+单位；形状见 parameters.properties，默认值只来自 AlgorithmSpec）；compute-only/publish 省略</source>
+            <translation>Required for prepare: the formula and explicit geological constants (value + unit; shape in parameters.properties, defaults come only from AlgorithmSpec); omitted for compute-only/publish</translation>
+        </message>
+        <message>
+            <source>读取岩石物理曲线成果</source>
+            <translation>Read petrophysics curve result</translation>
+        </message>
+        <message>
+            <source>只读：按行读取 paleo.petrophysics_curve 已计算或已发布成果（OUTPUT）中的实际 MD、数值与缺测状态，并带回 QC 摘要。只接受 operation_id 与有限行窗或上一页 cursor，不收路径；沿宿主当前授权与成果认证链读取，原数值来源离线也可读。读取不触发计算、发布或显示；成果不属本能力或认证不符时明确报错。</source>
+            <translation>Read-only: reads the actual MD, value and missing status row by row from a computed or published paleo.petrophysics_curve result (OUTPUT), with a QC summary. Accepts only operation_id with a bounded row window or the previous page's cursor, never a path; reads through the host's current authorization and the result authentication chain, and stays readable when the numeric source is offline. Reading triggers no computation, publication or display; a result outside this capability or failing authentication is rejected explicitly.</translation>
+        </message>
+        <message>
+            <source>paleo.petrophysics_curve 返回的 operationId（已计算或已发布）</source>
+            <translation>The operationId returned by paleo.petrophysics_curve (computed or published)</translation>
+        </message>
+        <message>
+            <source>起始行（0 起；缺省 0；给了 cursor 时须省略）</source>
+            <translation>First row (0-based; default 0; must be omitted when cursor is given)</translation>
+        </message>
+        <message>
+            <source>每页行数（1–%1，缺省 %2）</source>
+            <translation>Rows per page (1–%1, default %2)</translation>
+        </message>
+        <message>
+            <source>上一页的 next_cursor（继续读同一成果；成果已变化时报 result_changed）</source>
+            <translation>The previous page's next_cursor (continues reading the same result; result_changed is reported if the result has changed)</translation>
+        </message>
+        <message>
+            <source>只读按行读取已认证的计算曲线成果；不触发计算、发布或显示</source>
+            <translation>Read-only row-by-row read of an authenticated computed curve result; triggers no computation, publication or display</translation>
+        </message>
+        <message>
+            <source>宿主返回的原样值</source>
+            <translation>The value exactly as returned by the host</translation>
+        </message>
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -60342,7 +60530,19 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>Python 表格与图像成果计算</source>
             <translation>Python table and image output computation</translation>
         </message>
-    </context>
+            <message>
+            <source>测井岩石物理曲线</source>
+            <translation>Well-log petrophysics curve</translation>
+        </message>
+        <message>
+            <source>对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一（泥质含量×4、孔隙度×3、Archie 含水饱和度）计算一条派生曲线：prepare 物化有限数值快照并回包冻结事实，compute-only 按冻结计划计算（私有成果，不发布），publish 成组提交 LAS+QC 为 catalog 受管 agent_result 版本，不重复计算。成果不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。</source>
+            <translation>For one explicit well and a finite sample window on a declared MD, compute one derived curve with one of eight closed named formulas (4 shale-volume, 3 porosity, Archie water saturation): prepare materializes a bounded numeric snapshot and returns the frozen facts, compute-only computes on the frozen plan (private result, not published), publish commits LAS+QC as one group as catalog-managed agent_result versions without recomputing. The result is not written into the Data_service well-log model and does not set the primary curve, edit strata or change the display.</translation>
+        </message>
+        <message>
+            <source>对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
+            <translation>Extracts a 64×64 layer-window RMS from the managed seismic volume for an explicit stratigraphic analysis unit and runs it through the pinned-SHA local ONNX classification model registered in the project's models/ registry. prepare freezes the model/source/unit and materializes the input; compute-only accepts only the prepare's source_operation_id; publish commits only an already computed source_operation_id without re-running inference. Class output is the model channel index without a geological label mapping; no layer is selected or displayed automatically.</translation>
+        </message>
+</context>
 
     <context>
         <name>WellTrackSource</name>

@@ -42084,6 +42084,206 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>宿主返回的原样值</source>
             <translation>The value exactly as returned by the host</translation>
         </message>
+        <message>
+            <source>1-based 波段数组</source>
+            <translation>1-based band index array</translation>
+        </message>
+        <message>
+            <source>1-based 波段编号</source>
+            <translation>1-based band number</translation>
+        </message>
+        <message>
+            <source>bbox 范围 {xmin, ymin, xmax, ymax}</source>
+            <translation>Bounding box {xmin, ymin, xmax, ymax}</translation>
+        </message>
+        <message>
+            <source>point 容差（米）</source>
+            <translation>Point query tolerance in meters</translation>
+        </message>
+        <message>
+            <source>point 模式中心点 {x, y}</source>
+            <translation>Point mode center coordinates {x, y}</translation>
+        </message>
+        <message>
+            <source>polygon 顶点数组 [[x, y], ...]</source>
+            <translation>Polygon vertex array [[x, y], ...]</translation>
+        </message>
+        <message>
+            <source>几何顶点上限</source>
+            <translation>Maximum returned geometry vertices</translation>
+        </message>
+        <message>
+            <source>分页偏移</source>
+            <translation>Pagination offset</translation>
+        </message>
+        <message>
+            <source>分页页码（1–%1）</source>
+            <translation>Page number (1–%1)</translation>
+        </message>
+        <message>
+            <source>受管图层 ID</source>
+            <translation>Managed layer ID</translation>
+        </message>
+        <message>
+            <source>受管图层 ID（LayerManifest 声明的 layer_id）</source>
+            <translation>Managed layer ID (layer_id declared in LayerManifest)</translation>
+        </message>
+        <message>
+            <source>受管图层观测结构</source>
+            <translation>Managed Layer Observation Schema</translation>
+        </message>
+        <message>
+            <source>受管图斑按身份读取</source>
+            <translation>Managed Feature Read by Identity</translation>
+        </message>
+        <message>
+            <source>受管地图只读观测与空间证据读取（schema/空间识别/稳定 UID 图斑/显式波段采样）：效果恒 Read，不改显示与选区，冷路径不写索引</source>
+            <translation>Read-only managed map observation and spatial evidence tools (schema/spatial identify/stable UID feature/explicit band sampling): effect Read, preserves selection and display, never builds indexes on cold paths</translation>
+        </message>
+        <message>
+            <source>受管栅格图层 ID</source>
+            <translation>Managed raster layer ID</translation>
+        </message>
+        <message>
+            <source>受管栅格显式波段采样</source>
+            <translation>Managed Raster Explicit Band Sampling</translation>
+        </message>
+        <message>
+            <source>受管矢量图层 ID</source>
+            <translation>Managed vector layer ID</translation>
+        </message>
+        <message>
+            <source>受管矢量空间查询</source>
+            <translation>Managed Vector Spatial Query</translation>
+        </message>
+        <message>
+            <source>只读执行有界空间查询（point+tolerance_meters / bbox / polygon / 冻结的 current_viewport），按显式 CRS 严格变换并返回确定排序的图斑摘要与稳定 paleo_feature_uid。冷路径不构建/修改磁盘索引、不改选择集或视域。</source>
+            <translation>Run bounded read-only spatial queries (point+tolerance_meters / bbox / polygon / frozen current_viewport) with strict explicit CRS transforms, returning deterministically sorted feature summaries and stable paleo_feature_uid without modifying disk indexes, selection, or viewport.</translation>
+        </message>
+        <message>
+            <source>只读读取已物化且干净的受管图层结构与版本绑定事实：CRS 来源、矢量字段（分页 + paleo_feature_uid 存在性）或栅格波段（数据类别/scale/offset/NoData/调色板与支持的采样方法 nearest），返回 observation_token。不写目录、不懒加载、不触发编辑修复或全表扫描。</source>
+            <translation>Read schema and version-binding facts for a materialized, clean managed layer: CRS provenance, paginated vector fields (including paleo_feature_uid presence) or raster bands (semantics/scale/offset/NoData/palette and nearest sampling), returning observation_token without writing catalog, lazy loading, or full table scans.</translation>
+        </message>
+        <message>
+            <source>可选图层种类断言：auto / vector / raster</source>
+            <translation>Optional layer kind assertion: auto / vector / raster</translation>
+        </message>
+        <message>
+            <source>可选状态令牌</source>
+            <translation>Optional state token</translation>
+        </message>
+        <message>
+            <source>可选类型断言：auto / vector / raster</source>
+            <translation>Optional kind assertion: auto / vector / raster</translation>
+        </message>
+        <message>
+            <source>可选观测状态令牌</source>
+            <translation>Optional observation state token</translation>
+        </message>
+        <message>
+            <source>可选观测状态令牌，用于校验未发生变更</source>
+            <translation>Optional observation state token to verify state has not changed</translation>
+        </message>
+        <message>
+            <source>可选输出 CRS</source>
+            <translation>Optional output CRS</translation>
+        </message>
+        <message>
+            <source>可选输出 CRS（缺省使用图层自身 CRS）</source>
+            <translation>Optional output CRS (defaults to layer CRS)</translation>
+        </message>
+        <message>
+            <source>可选采样点标识</source>
+            <translation>Optional sample point identifier</translation>
+        </message>
+        <message>
+            <source>字段或波段页码（从 1 开始）</source>
+            <translation>Field or band page number (1-based)</translation>
+        </message>
+        <message>
+            <source>对干净的轴对齐本地 GDAL 栅格图层执行批量点采样（仅支持 nearest）：严格转换显式点 CRS，按输入序号返回显式波段的 raw_value/scale+offset/NoData 状态与边界事实；不插值越界、不把有效 0 值当作 NoData、拒绝旋转/无仿射栅格或未实现插值方法。</source>
+            <translation>Sample explicit bands at batch points on a clean axis-aligned local GDAL raster (nearest only): strictly transforms explicit point CRS, returns input-indexed raw_value/scale+offset/NoData status and boundary facts without interpolating out-of-bounds, treating valid 0 as NoData, or accepting rotated/geotransformless rasters.</translation>
+        </message>
+        <message>
+            <source>按稳定业务身份 feature_uid（paleo_feature_uid）只读读取单个图斑的属性与有界几何；不收 QGIS FID，不自动补全缺失身份，检测并拒绝重复 UID。</source>
+            <translation>Read attributes and bounded geometry of a single feature by stable feature_uid (paleo_feature_uid); rejects numeric QGIS FID, never synthesizes missing identity, and detects duplicate UIDs.</translation>
+        </message>
+        <message>
+            <source>是否返回有界几何</source>
+            <translation>Whether to return bounded geometry</translation>
+        </message>
+        <message>
+            <source>是否返回有界几何摘要</source>
+            <translation>Whether to return bounded geometry summary</translation>
+        </message>
+        <message>
+            <source>显式查询 CRS（current_viewport 模式禁传）</source>
+            <translation>Explicit query CRS (forbidden in current_viewport mode)</translation>
+        </message>
+        <message>
+            <source>显式查询坐标参考系（如 EPSG:32650；current_viewport 禁传）</source>
+            <translation>Explicit query CRS (e.g. EPSG:32650; forbidden for current_viewport)</translation>
+        </message>
+        <message>
+            <source>查询模式</source>
+            <translation>Query mode</translation>
+        </message>
+        <message>
+            <source>每页字段或波段数量上限</source>
+            <translation>Maximum fields or bands per page</translation>
+        </message>
+        <message>
+            <source>每页条数（1–%1）</source>
+            <translation>Items per page (1–%1)</translation>
+        </message>
+        <message>
+            <source>稳定 paleo_feature_uid</source>
+            <translation>Stable paleo_feature_uid</translation>
+        </message>
+        <message>
+            <source>稳定业务图斑 ID（paleo_feature_uid，不收 FID）</source>
+            <translation>Stable business feature ID (paleo_feature_uid, not FID)</translation>
+        </message>
+        <message>
+            <source>空间查询模式：point / bbox / polygon / current_viewport</source>
+            <translation>Spatial query mode: point / bbox / polygon / current_viewport</translation>
+        </message>
+        <message>
+            <source>返回几何顶点数上限</source>
+            <translation>Maximum returned geometry vertices</translation>
+        </message>
+        <message>
+            <source>返回图斑数量上限</source>
+            <translation>Maximum returned features</translation>
+        </message>
+        <message>
+            <source>返回属性字段白名单</source>
+            <translation>Allowlist of attribute field names to return</translation>
+        </message>
+        <message>
+            <source>返回条数上限</source>
+            <translation>Maximum returned count</translation>
+        </message>
+        <message>
+            <source>采样方法（nearest）</source>
+            <translation>Sampling method (nearest)</translation>
+        </message>
+        <message>
+            <source>采样方法（首版仅支持 nearest）</source>
+            <translation>Sampling method (only nearest supported in v1)</translation>
+        </message>
+        <message>
+            <source>采样点数组 [{x, y, id?}]</source>
+            <translation>Sample point array [{x, y, id?}]</translation>
+        </message>
+        <message>
+            <source>采样点显式 CRS</source>
+            <translation>Explicit CRS for sample points</translation>
+        </message>
+        <message>
+            <source>采样点显式 CRS（如 EPSG:32650）</source>
+            <translation>Explicit CRS for sample points (e.g. EPSG:32650)</translation>
+        </message>
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -62549,6 +62749,13 @@ Well-based suggestion: %1</translation>
             <location filename="../src/ui/workspacefocus.cpp" line="63" />
             <source>显示或收起当前文档的导航栏</source>
             <translation>Show or hide this document’s navigation panel</translation>
+        </message>
+    </context>
+    <context>
+        <name>AgentMapObservationAdapter</name>
+        <message>
+            <source>地图只读观测：%1</source>
+            <translation>Read-only map observation: %1</translation>
         </message>
     </context>
 </TS>

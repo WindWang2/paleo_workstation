@@ -4,6 +4,7 @@
 #include "capabilityrecovery.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/mapdisplaytools.h"
+#include "services/mapobservationcontract.h"
 #include "ai/chat/capabilityinspectiontool.h"
 #include "ai/chat/navigationtools.h"
 #include "ai/chat/planpreviewtool.h"
@@ -85,11 +86,12 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   // 无宿主/无 provider 不广播（不落入旧适配器默认放行）。
   const bool operationList=name==QLatin1String("paleo.operation_list");
   const bool mapDisplay=paleo::agent::mapdisplay::isMapDisplayTool(name);
+  const bool mapObs=paleo::agent::mapobs::isMapObservationTool(name);
   const bool navigationTool=paleo::agent::navigation::isNavigationTool(name);
   // J1：曲线原子与成果读取同口径——效果门、provider 与持久操作都在宿主侧，
   // 无宿主不广播（不落入旧适配器默认放行）。
   const bool petrophysTool=paleo::petrophys_tools::isPetrophysTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !navigationTool && !petrophysTool) {result.ready=true;return result;}
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -150,6 +152,13 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
       return fail(reason);
     if(catalogRequired && (!context.catalog || !context.catalog->isOpen()))
       return fail("catalog_unavailable");
+    result.ready=true;return result;
+  }
+  if(mapObs) {
+    if(!m_mapObservation || m_mapObservationOwner.isNull())
+      return fail("map_observation_provider_unavailable");
+    if(const QString reason=m_mapObservation->unavailabilityReason(name);!reason.isEmpty())
+      return fail(reason);
     result.ready=true;return result;
   }
   if((name==QLatin1String("paleo.query_project") || name==QLatin1String("paleo.asset_lineage")) &&

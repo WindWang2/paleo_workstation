@@ -266,6 +266,10 @@ class PaleoMainWindow : public SARibbonMainWindow
     // 小环境返回 nullptr（组装根按未安装处理）。不开放任意 QWidget 查询。
     class AgentNavigationAdapter *attachAgentNavigation(class SelectionContext *selection,
                                                         class WellMapLink *wellLink);
+    // K2：井曲线视图显示适配器工厂——把主窗持有的预览标签宿主装进
+    // AgentWellDisplayAdapter（窄接线，parent=主窗；幂等）。预览面未建的小环境
+    // 返回 nullptr（组装根按未安装处理）。不开放任意 QWidget 查询。
+    class AgentWellDisplayAdapter *attachAgentWellDisplay();
     // 方向68：Python 脚本面——底栏加「Python 脚本」+「Python REPL（实验性）」
     // 页签，挂 AppContext 持有的 PythonConsoleController。返回脚本面板指针，
     // 供组装根把 importRequested 接到 DataImportService（视图不碰 io）。幂等。

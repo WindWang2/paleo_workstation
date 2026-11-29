@@ -119,32 +119,46 @@ void WellCompositePanel::setSourceDataPath(const QString &path)
   m_store = std::make_unique<WellCompositeStore>(path);
   if (!m_store->load())
   {
-    // sidecar 损坏/不可读：先备份为 .corrupt 再如实报告。旧实现丢弃 load()
-    // 返回值直接按空库装配，下一次保存会用空库整体覆盖原文件——钉注/书签/
-    // 地层指派/曲线覆盖层永久丢失且无痕迹。
-    const QString sidecar = m_store->sidecarPath();
-    const QString backup = sidecar + QStringLiteral(".corrupt");
-    QString removeErr;
-    if (QFile::exists(backup) && !QFile::remove(backup))
-      removeErr = QFile(backup).errorString();
-    if (removeErr.isEmpty() && !QFile::copy(sidecar, backup))
-      removeErr = QFile(backup).errorString();
-    if (removeErr.isEmpty())
+    if (agentSidecarReadOnlyPolicy())
     {
+      // K2：助手只读打开的面板——坏 sidecar 只报告：不做 .corrupt 备份、不覆盖、
+      // 不修复/迁移；后续持久化如实失败（persistSidecar 拦截），不回落空库覆盖。
+      agentNoteSidecarUntouched();
       PaleoNotify::warning(
           this, tr("井组合附属数据损坏"),
-          tr("无法读取 %1，已备份为 %2。钉注/书签/地层指派/曲线覆盖层未加载，"
-             "重新保存将写新的附属文件。")
-              .arg(QDir::toNativeSeparators(sidecar), QDir::toNativeSeparators(backup)));
+          tr("无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/"
+             "曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。")
+              .arg(QDir::toNativeSeparators(m_store->sidecarPath())));
     }
     else
     {
-      // 备份不了就整体不作数：保留原文件不动，也不进入空库装配（否则保存即覆盖）
-      PaleoNotify::warning(this, tr("井组合附属数据损坏"),
-                           tr("无法读取 %1，且无法备份（%2）。已停止加载该井的附属数据。")
-                               .arg(QDir::toNativeSeparators(sidecar), removeErr));
-      m_store.reset();
-      return;
+      // sidecar 损坏/不可读：先备份为 .corrupt 再如实报告。旧实现丢弃 load()
+      // 返回值直接按空库装配，下一次保存会用空库整体覆盖原文件——钉注/书签/
+      // 地层指派/曲线覆盖层永久丢失且无痕迹。
+      const QString sidecar = m_store->sidecarPath();
+      const QString backup = sidecar + QStringLiteral(".corrupt");
+      QString removeErr;
+      if (QFile::exists(backup) && !QFile::remove(backup))
+        removeErr = QFile(backup).errorString();
+      if (removeErr.isEmpty() && !QFile::copy(sidecar, backup))
+        removeErr = QFile(backup).errorString();
+      if (removeErr.isEmpty())
+      {
+        PaleoNotify::warning(
+            this, tr("井组合附属数据损坏"),
+            tr("无法读取 %1，已备份为 %2。钉注/书签/地层指派/曲线覆盖层未加载，"
+               "重新保存将写新的附属文件。")
+                .arg(QDir::toNativeSeparators(sidecar), QDir::toNativeSeparators(backup)));
+      }
+      else
+      {
+        // 备份不了就整体不作数：保留原文件不动，也不进入空库装配（否则保存即覆盖）
+        PaleoNotify::warning(this, tr("井组合附属数据损坏"),
+                             tr("无法读取 %1，且无法备份（%2）。已停止加载该井的附属数据。")
+                                 .arg(QDir::toNativeSeparators(sidecar), removeErr));
+        m_store.reset();
+        return;
+      }
     }
   }
   const qint64 mtime = QFileInfo(path).lastModified().toMSecsSinceEpoch();

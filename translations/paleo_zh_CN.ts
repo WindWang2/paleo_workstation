@@ -10302,6 +10302,10 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
         <source>%1 · v%2</source>
         <translation>%1 · v%2</translation>
     </message>
+    <message>
+        <source>该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本</source>
+        <translation>该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本</translation>
+    </message>
 </context>
 <context>
     <name>DataServiceImportWizard</name>
@@ -42429,6 +42433,162 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>采样点显式 CRS（如 EPSG:32650）</source>
             <translation>采样点显式 CRS（如 EPSG:32650）</translation>
         </message>
+    <message>
+        <source>曲线道临时句柄（取自同一视图 well_view_get 的 tracks[].track_ref；关闭重开即失效）</source>
+        <translation>曲线道临时句柄（取自同一视图 well_view_get 的 tracks[].track_ref；关闭重开即失效）</translation>
+    </message>
+    <message>
+        <source>显示修订条件：原样回传同一视图最近一次 well_view_get 或修改回执的 state_token；与当前显示代次不符即零变更拒绝</source>
+        <translation>显示修订条件：原样回传同一视图最近一次 well_view_get 或修改回执的 state_token；与当前显示代次不符即零变更拒绝</translation>
+    </message>
+    <message>
+        <source>井曲线视图列表</source>
+        <translation>井曲线视图列表</translation>
+    </message>
+    <message>
+        <source>只读列出当前宿主已打开的原生单井曲线视图（受管 LAS 测井曲线的井道图）及其状态：资产、请求版本、井、加载状态与视图代次。不打开、不聚焦任何页面；未打开的资料不出现在结果里——需要打开时用 paleo.open_curve_view。</source>
+        <translation>只读列出当前宿主已打开的原生单井曲线视图（受管 LAS 测井曲线的井道图）及其状态：资产、请求版本、井、加载状态与视图代次。不打开、不聚焦任何页面；未打开的资料不出现在结果里——需要打开时用 paleo.open_curve_view。</translation>
+    </message>
+    <message>
+        <source>每页视图数（1–%1，缺省 %2）</source>
+        <translation>每页视图数（1–%1，缺省 %2）</translation>
+    </message>
+    <message>
+        <source>上一页的 next_cursor；视图集合变化后报 stale_cursor</source>
+        <translation>上一页的 next_cursor；视图集合变化后报 stale_cursor</translation>
+    </message>
+    <message>
+        <source>井曲线视图状态</source>
+        <translation>井曲线视图状态</translation>
+    </message>
+    <message>
+        <source>按 view_ref 回读一个井曲线视图的真实显示状态：道与曲线的临时句柄、宽度/显隐/网格、曲线的声明单位/量程/对数/线符号、真实 MD（米）数据范围与可见窗口、各曲线来源证据、仍归助手所有的临时覆盖，以及 state_token。不返回样点数组，不聚焦、不滚动、不保存。set_* 与 clear_overrides 必须原样回传最新的 state_token；用户在原生界面改动后旧 token 失效，需重新读取。</source>
+        <translation>按 view_ref 回读一个井曲线视图的真实显示状态：道与曲线的临时句柄、宽度/显隐/网格、曲线的声明单位/量程/对数/线符号、真实 MD（米）数据范围与可见窗口、各曲线来源证据、仍归助手所有的临时覆盖，以及 state_token。不返回样点数组，不聚焦、不滚动、不保存。set_* 与 clear_overrides 必须原样回传最新的 state_token；用户在原生界面改动后旧 token 失效，需重新读取。</translation>
+    </message>
+    <message>
+        <source>视图临时句柄（取自 paleo.open_curve_view 或 paleo.well_view_list）</source>
+        <translation>视图临时句柄（取自 paleo.open_curve_view 或 paleo.well_view_list）</translation>
+    </message>
+    <message>
+        <source>打开井曲线视图</source>
+        <translation>打开井曲线视图</translation>
+    </message>
+    <message>
+        <source>用工程目录里的精确引用打开受管 LAS 测井曲线的原生单井视图并聚焦：well_id+asset_id+version_id 须在当前工程内核实（资产类型 well_log、版本属于该资产、该资产唯一已决关联井即 well_id）。只有本代次视图装入了真实的 MD 曲线才返回 ready 与 view_ref；后台未完成如实返回 pending，页面或加载失败如实返回事实。已有同目标的视图时复用，不重建、不丢用户状态；需要替换含未保存解释编辑的页面时返回需要用户处理。不触发导入、预测、主选切换或地图定位。</source>
+        <translation>用工程目录里的精确引用打开受管 LAS 测井曲线的原生单井视图并聚焦：well_id+asset_id+version_id 须在当前工程内核实（资产类型 well_log、版本属于该资产、该资产唯一已决关联井即 well_id）。只有本代次视图装入了真实的 MD 曲线才返回 ready 与 view_ref；后台未完成如实返回 pending，页面或加载失败如实返回事实。已有同目标的视图时复用，不重建、不丢用户状态；需要替换含未保存解释编辑的页面时返回需要用户处理。不触发导入、预测、主选切换或地图定位。</translation>
+    </message>
+    <message>
+        <source>井业务 ID（须是该资产唯一已决关联的井）</source>
+        <translation>井业务 ID（须是该资产唯一已决关联的井）</translation>
+    </message>
+    <message>
+        <source>well_log 资产业务 ID</source>
+        <translation>well_log 资产业务 ID</translation>
+    </message>
+    <message>
+        <source>调整井道显示</source>
+        <translation>调整井道显示</translation>
+    </message>
+    <message>
+        <source>在一个井曲线视图里临时调整已有普通测井曲线道的显示：宽度、显隐、网格开关/密度与相对顺序。所有 track_ref 必须取自该视图的 well_view_get；不新增、删除或合并道，不改曲线数值。全部补丁先整体校验（重复引用、跨视图、受保护道、非法取值一律整体拒绝且零显示变更）再应用，并回读真实道状态。order 只在带 order 的目标道之间重排（按升序占据它们当前的槽位），其余道不动。临时显示不写入用户的持久配置；用户随后在原生界面改动某字段时该字段归用户。</source>
+        <translation>在一个井曲线视图里临时调整已有普通测井曲线道的显示：宽度、显隐、网格开关/密度与相对顺序。所有 track_ref 必须取自该视图的 well_view_get；不新增、删除或合并道，不改曲线数值。全部补丁先整体校验（重复引用、跨视图、受保护道、非法取值一律整体拒绝且零显示变更）再应用，并回读真实道状态。order 只在带 order 的目标道之间重排（按升序占据它们当前的槽位），其余道不动。临时显示不写入用户的持久配置；用户随后在原生界面改动某字段时该字段归用户。</translation>
+    </message>
+    <message>
+        <source>视图临时句柄</source>
+        <translation>视图临时句柄</translation>
+    </message>
+    <message>
+        <source>道补丁数组（1–%1 项），每项 {track_ref, width?, visible?, show_grid?, grid_density?, order?}，至少一个显示字段</source>
+        <translation>道补丁数组（1–%1 项），每项 {track_ref, width?, visible?, show_grid?, grid_density?, order?}，至少一个显示字段</translation>
+    </message>
+    <message>
+        <source>调整曲线显示</source>
+        <translation>调整曲线显示</translation>
+    </message>
+    <message>
+        <source>临时配置一条已有曲线的显示：量程上下限（有限且下限小于上限；对数轴要求下限为正，非正样值按原生对数绘制语义处理）、线性/对数、颜色（#RRGGBB，曲线数据符号色，不随界面主题）、线型与线宽。只改显示元数据，不改样值、单位、来源与采样轴；量程不按数据自动统计，需要合理范围时先读 well_view_get 的 data_min/data_max。</source>
+        <translation>临时配置一条已有曲线的显示：量程上下限（有限且下限小于上限；对数轴要求下限为正，非正样值按原生对数绘制语义处理）、线性/对数、颜色（#RRGGBB，曲线数据符号色，不随界面主题）、线型与线宽。只改显示元数据，不改样值、单位、来源与采样轴；量程不按数据自动统计，需要合理范围时先读 well_view_get 的 data_min/data_max。</translation>
+    </message>
+    <message>
+        <source>视图临时句柄</source>
+        <translation>视图临时句柄</translation>
+    </message>
+    <message>
+        <source>曲线临时句柄（取自同一视图 well_view_get 的 curves[].curve_ref；同名曲线也只指向这一条）</source>
+        <translation>曲线临时句柄（取自同一视图 well_view_get 的 curves[].curve_ref；同名曲线也只指向这一条）</translation>
+    </message>
+    <message>
+        <source>显示量程下限（有限；只给一半时另一半取当前值）</source>
+        <translation>显示量程下限（有限；只给一半时另一半取当前值）</translation>
+    </message>
+    <message>
+        <source>显示量程上限（有限；须大于下限）</source>
+        <translation>显示量程上限（有限；须大于下限）</translation>
+    </message>
+    <message>
+        <source>是否对数显示</source>
+        <translation>是否对数显示</translation>
+    </message>
+    <message>
+        <source>曲线颜色 #RRGGBB</source>
+        <translation>曲线颜色 #RRGGBB</translation>
+    </message>
+    <message>
+        <source>线型</source>
+        <translation>线型</translation>
+    </message>
+    <message>
+        <source>线宽（%1–%2）</source>
+        <translation>线宽（%1–%2）</translation>
+    </message>
+    <message>
+        <source>调整测深视窗</source>
+        <translation>调整测深视窗</translation>
+    </message>
+    <message>
+        <source>设置井曲线视图的测深（MD）显示窗口：window 模式给 top/bottom 与输入单位（m 或 ft，按真实 MD 轴换算为米）；fit 模式整井适应。可选 display_unit 只切换深度标签单位，不改内部 MD 值。只改变显示窗口，不裁切曲线、不改采样，不做 TVD/TWT 转换。若窗口被原生缩放限制（最小显示段、数据范围）缩小，回执 clamped=true 并给出实际窗口。用户随后滚动/缩放后该视窗归用户。</source>
+        <translation>设置井曲线视图的测深（MD）显示窗口：window 模式给 top/bottom 与输入单位（m 或 ft，按真实 MD 轴换算为米）；fit 模式整井适应。可选 display_unit 只切换深度标签单位，不改内部 MD 值。只改变显示窗口，不裁切曲线、不改采样，不做 TVD/TWT 转换。若窗口被原生缩放限制（最小显示段、数据范围）缩小，回执 clamped=true 并给出实际窗口。用户随后滚动/缩放后该视窗归用户。</translation>
+    </message>
+    <message>
+        <source>视图临时句柄</source>
+        <translation>视图临时句柄</translation>
+    </message>
+    <message>
+        <source>window=显式 MD 窗口；fit=整井适应（不得再给 top/bottom/unit）</source>
+        <translation>window=显式 MD 窗口；fit=整井适应（不得再给 top/bottom/unit）</translation>
+    </message>
+    <message>
+        <source>窗口顶 MD（window 模式必填；有限）</source>
+        <translation>窗口顶 MD（window 模式必填；有限）</translation>
+    </message>
+    <message>
+        <source>窗口底 MD（window 模式必填；须大于 top）</source>
+        <translation>窗口底 MD（window 模式必填；须大于 top）</translation>
+    </message>
+    <message>
+        <source>top/bottom 的输入单位（缺省 m）</source>
+        <translation>top/bottom 的输入单位（缺省 m）</translation>
+    </message>
+    <message>
+        <source>深度标签显示单位（缺省沿用当前；只改标签，不改 MD 值）</source>
+        <translation>深度标签显示单位（缺省沿用当前；只改标签，不改 MD 值）</translation>
+    </message>
+    <message>
+        <source>清除临时显示覆盖</source>
+        <translation>清除临时显示覆盖</translation>
+    </message>
+    <message>
+        <source>清除该视图中仍归助手所有的临时显示覆盖，使这些字段回到被覆盖前的用户显示；已被用户在原生界面接管的字段保持用户值，不整份写回旧快照。清除后回读新的 state_token。</source>
+        <translation>清除该视图中仍归助手所有的临时显示覆盖，使这些字段回到被覆盖前的用户显示；已被用户在原生界面接管的字段保持用户值，不整份写回旧快照。清除后回读新的 state_token。</translation>
+    </message>
+    <message>
+        <source>视图临时句柄</source>
+        <translation>视图临时句柄</translation>
+    </message>
+    <message>
+        <source>原生单井曲线视图的观察、窄打开与临时显示调整：查询/打开效果恒 Read，显示修改经宿主 Read|Presentation 门；临时显示不写入持久配置</source>
+        <translation>原生单井曲线视图的观察、窄打开与临时显示调整：查询/打开效果恒 Read，显示修改经宿主 Read|Presentation 门；临时显示不写入持久配置</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>
@@ -50373,7 +50533,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>正在读取曲线…</source>
         <translation>正在读取曲线…</translation>
     </message>
-  </context>
+      <message>
+        <source>井组合附属数据损坏；本次为助手只读打开，未修复该文件，本次会话对该井附属数据的修改不会持久化。</source>
+        <translation>井组合附属数据损坏；本次为助手只读打开，未修复该文件，本次会话对该井附属数据的修改不会持久化。</translation>
+    </message>
+    <message>
+        <source>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</source>
+        <translation>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</translation>
+    </message>
+</context>
 <context>
     <name>WellComposite::WellLegendDialog</name>
     <message>
@@ -62971,4 +63139,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>地图只读观测：%1</translation>
         </message>
     </context>
+<context>
+    <name>paleo::agent::welldisplay::AgentWellDisplay</name>
+    <message>
+        <source>视图未在期限内就绪；页面可能仍在后台加载，稍后用 paleo.well_view_list 查询实际状态</source>
+        <translation>视图未在期限内就绪；页面可能仍在后台加载，稍后用 paleo.well_view_list 查询实际状态</translation>
+    </message>
+</context>
 </TS>

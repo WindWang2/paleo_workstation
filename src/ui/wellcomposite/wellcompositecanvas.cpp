@@ -47,6 +47,7 @@ WellCompositeCanvas::WellCompositeCanvas(QWidget *parent)
     m_scrollDepth = m_minDepth + val / pxPerMeter();
     updateAll();
     notifyViewportChanged();
+    emit userViewportNavigated(); // 程序化同步均 blockSignals，到达此处即用户拖动
   });
 
   connect(m_hScrollBar, &QScrollBar::valueChanged, this, [this](int val) {
@@ -672,19 +673,23 @@ void WellCompositeCanvas::keyPressEvent(QKeyEvent *event)
     return;
   case Qt::Key_Up:
     setScrollDepth(scrollDepth() - visibleDepthSpan() * 0.1, true);
+    emit userViewportNavigated();
     event->accept();
     return;
   case Qt::Key_Down:
     setScrollDepth(scrollDepth() + visibleDepthSpan() * 0.1, true);
+    emit userViewportNavigated();
     event->accept();
     return;
   case Qt::Key_Plus:
   case Qt::Key_Equal:
     zoomIn();
+    emit userViewportNavigated();
     event->accept();
     return;
   case Qt::Key_Minus:
     zoomOut();
+    emit userViewportNavigated();
     event->accept();
     return;
   case Qt::Key_Enter:

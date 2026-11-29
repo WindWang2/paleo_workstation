@@ -358,6 +358,8 @@ void WellCompositePanel::onTrackConfigRequested(int trackIndex)
     ct->setGridDensity(spec.gridDensity());
     if (!spec.curveNames().isEmpty())
       TrackOps::injectCurvesFromWellData(*ct, spec, m_data);
+    // K2：对话框差量里的键移交用户；其余仍归 Agent 的键在重注入后补回。
+    agentAfterUserConfigDialog(track, spec.curveOverrides());
     // D3.12：曲线覆盖层落 sidecar（此前只读不写，重开即丢）。
     // 合并口径：sidecar 已有条目保留，本次对话框的差量叠加进去——曲线未改时
     // 不产生差量，原有覆盖层不会被清空。
@@ -365,18 +367,25 @@ void WellCompositePanel::onTrackConfigRequested(int trackIndex)
     {
       QVariantMap merged = m_store->curveOverrides();
       const QVariantMap edited = spec.curveOverrides();
+      bool curveDiff = false; // 没有任何曲线显示键变化：不重写 sidecar
       for (const QString &name : spec.curveNames())
       {
-        const QVariantMap diff = edited.value(name).toMap();
+        // K2：仍归 Agent 所有的显示键不落 sidecar（原条目保持不动）。
+        const QVariantMap diff =
+            agentProjectSidecarOverride(track, name, edited.value(name).toMap());
         if (diff.isEmpty())
           continue;
+        curveDiff = true;
         QVariantMap one = merged.value(name).toMap();
         for (auto it = diff.constBegin(); it != diff.constEnd(); ++it)
           one.insert(it.key(), it.value());
         merged.insert(name, one);
       }
-      m_store->setCurveOverrides(merged);
-      persistSidecar();
+      if (curveDiff)
+      {
+        m_store->setCurveOverrides(merged);
+        persistSidecar();
+      }
     }
   }
   m_canvas->updateAll();
@@ -403,15 +412,19 @@ void WellCompositePanel::onTrackVisibilityChanged(int trackIndex)
 
 void WellCompositePanel::onTrackOrderOrWidthChanged()
 {
+  // K2：Agent 应用期不落会话记忆（临时显示不持久化）；用户来源的变化先按值
+  // 对账移交被改字段，再写去掉仍归 Agent 所有覆盖后的基底投影。
+  if (agentApplying())
+    return;
+  agentNoteUserDisplayChange();
   updateDefaultLayoutButton();
   // D1.8 会话记忆（道序/宽度/显隐/打印开关）
-  WellCompositeStore::saveSessionTracks(m_projectName, m_wellName, currentSpecs(false));
+  WellCompositeStore::saveSessionTracks(m_projectName, m_wellName, persistenceSpecs());
 
-  // D1.4 宽度集合独立记忆（标题键）
+  // D1.4 宽度集合独立记忆（标题键）——与道配置同一份基底投影
   QVariantMap widths;
-  for (const auto &t : m_canvas->tracks())
-    if (t && t->documentTrackId().isEmpty())
-      widths.insert(t->title(), t->width());
+  for (const TrackSpec &spec : persistenceSpecs())
+    widths.insert(spec.title, spec.width);
   WellCompositeStore::saveWidthSet(m_projectName, m_wellName, widths);
 }
 
@@ -509,7 +522,8 @@ void WellCompositePanel::saveSessionState() const
 {
   if (m_wellName.isEmpty())
     return;
-  WellCompositeStore::saveSessionTracks(m_projectName, m_wellName, currentSpecs(false));
+  // K2：写去掉仍归 Agent 所有覆盖后的基底投影（析构保存不得带入临时显示）。
+  WellCompositeStore::saveSessionTracks(m_projectName, m_wellName, persistenceSpecs());
 }
 
 namespace

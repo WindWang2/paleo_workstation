@@ -21,6 +21,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "services/mapobservationcontract.h" // J2：isMapObservationTool 唯一定义
 #include "capabilityinspectiontool.h" // I5：能力目录只读检查工具（paleo.capability_inspect）
 #include "navigationtools.h" // I4：精确名称集合（isNavigationTool）与六工具声明
+#include "welldisplaytools.h" // K2：精确名称集合（isWellDisplayTool）与七工具声明/嵌套严格校验
 #include "unitonnxtools.h" // I2：unit.onnx_predict（工具工厂与形状/就绪校验在本文件族）
 #include "petrophystools.h" // J1：paleo.petrophysics_curve / paleo.petrophysics_curve_read（工具工厂、嵌套 schema、严格校验、就绪委托）
 #include "../../domain/wellfaciesrequest.h"
@@ -148,6 +149,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(paleo::geostat_atom::isGeostatAtomTool(name))return paleo::geostat_atom::geostatAtomToolSchema(name);
   if(paleo::petrophys_tools::isPetrophysCurveTool(name))return paleo::petrophys_tools::petrophysToolSchema(name);
   if(paleo::agent::mapobs::isMapObservationTool(name))return paleo::agent::mapobs::mapObservationToolSchema(name);
+  if(paleo::agent::welldisplay::isWellDisplayTool(name))return paleo::agent::welldisplay::wellDisplayToolSchema(*this);
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
   QJsonObject schema;
   schema.insert(QStringLiteral("type"), QStringLiteral("object"));
@@ -290,6 +292,14 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
       }
     if (!known)
     {
+      // K2：未知键先交严格契约校验——自授权限键（approved/actor/scope 等）给出
+      // 机器码 unsupported_argument，而不是泛化的"未知参数"文案。
+      if (paleo::agent::welldisplay::isWellDisplayTool(name))
+      {
+        const QString code = paleo::agent::welldisplay::validateWellDisplayArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       // J1：未知键先交严格解码器——自授权限键（approved/actor/caller_scope）等
       // 必须给出机器码（untrusted_authority），而不是泛化的"未知参数"文案。
       if (paleo::petrophys_tools::isPetrophysTool(name))
@@ -325,6 +335,14 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString obsCode = paleo::agent::mapobs::validateMapObservationArguments(name, arguments, &obsField);
     if (!obsCode.isEmpty())
       return fail(obsCode, obsField);
+  }
+  // K2：七工具先走独立严格契约校验——句柄/token 形状、嵌套 patch 形状、互斥
+  // 分支与量程关系同样给出精确机器码与字段。
+  if (paleo::agent::welldisplay::isWellDisplayTool(name)) {
+    QString wdField;
+    const QString wdCode = paleo::agent::welldisplay::validateWellDisplayArguments(name, arguments, &wdField);
+    if (!wdCode.isEmpty())
+      return fail(wdCode, wdField);
   }
   // W2：主题字段/预算域（query_project 非 typed 主题；typed 主题的专业
   // 解析器在 validateParameters（宽松档）已先行，这里不重复）。
@@ -638,6 +656,9 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   appendAgentUnitOnnxTools(specs);
   // J1：原生测井岩石物理曲线原子（compute）与其成果 typed 读取（Read），精确两名。
   paleo::petrophys_tools::appendAgentPetrophysTools(specs);
+  // K2：原生单井曲线视图与显示原子（视图列表/状态/打开/轨道/曲线/测深视窗/清除
+  // 覆盖，精确七名）。
+  appendAgentWellDisplayTools(specs);
   // H5：纯预检提案工具（只 decode+validate，执行入口在原生审阅面板）。
   paleo::chat::appendAgentPlanPreviewTool(specs);
   // I5：能力目录只读检查工具（list/describe/check 纯静态合同与候选预检）。
@@ -719,6 +740,15 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("受管地图只读观测与空间证据读取（schema/空间识别/稳定 UID 图斑/"
                          "显式波段采样）：效果恒 Read，不改显示与选区，冷路径不写索引");
+    return out;
+  }
+  // K2：井曲线视图显示原子——精确七名（isWellDisplayTool），不吞并 I4 的
+  // paleo.open_well_view、I3 的 map_layer* 与任何 paleo.well_ 前缀变体。
+  if(paleo::agent::welldisplay::isWellDisplayTool(name)) {
+    out.target=QStringLiteral("workflow/agentwelldisplay + ui/agentwelldisplayadapter + WellCompositePanel");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("原生单井曲线视图的观察、窄打开与临时显示调整：查询/打开效果恒 Read，"
+                         "显示修改经宿主 Read|Presentation 门；临时显示不写入持久配置");
     return out;
   }
   if(name.startsWith(QLatin1String("paleo.operation_")) || name==QLatin1String("paleo.tile_classification_v2")) {

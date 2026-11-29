@@ -153,8 +153,7 @@ QWidget *DataPreviewTabs::buildWellLogContent(
   }
   const QStringList names = header.curveNames;
   // ResFormStar 多井道综合柱状图总装（骨架即建；曲线数据两段式第二段补装）
-  auto *compPanel = new WellComposite::WellCompositePanel(host, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
-  compPanel->setObjectName(QStringLiteral("wellCompositePanel"));
+  auto *compPanel = newWellDisplayPanel(host, assetId, v.id, wells);
 
   // 查询该井是否有关联分层数据 (DC.dat)
   QVector<WellComposite::FormationInterval> formationIntervals;
@@ -282,7 +281,7 @@ QWidget *DataPreviewTabs::buildWellLogContent(
   // 每条曲线用自己文件的深度列。
   const QPointer<WellComposite::WellCompositePanel> compFill(compPanel);
   const std::function<void(const QList<LasCurve> &, const QHash<QString, LasDoc> &)> fillCurves =
-      [compFill, hintFill, names, coreImages,
+      [this, compFill, hintFill, names, coreImages,
        wellTitle, formationIntervals, formationWarnings, lithology, wellCurves, compositeFromWell, abs,
        currentBasis = header.indexBasis, currentFormat = asset.format](
           const QList<LasCurve> &curves, const QHash<QString, LasDoc> &siblings) {
@@ -339,6 +338,7 @@ QWidget *DataPreviewTabs::buildWellLogContent(
             }
           }
           compFill->loadLasCurves(wellTitle, compCurves, displayedFormations(formationIntervals, compCurves));
+          noteWellCurveSources(compFill, wellCurves, compositeFromWell, currentBasis);
           if (hintFill && !axisWarnings.isEmpty())
           {
             hintFill->setText(axisWarnings.join(QLatin1Char('\n')));

@@ -35,6 +35,7 @@ void WellCompositePanel::applyComprehensiveData(const ComprehensiveWellData &dat
   for (auto &image : m_data.images)
     if (image.pixmap.isNull() && !image.thumbnail.isNull()) image.pixmap = QPixmap::fromImage(image.thumbnail);
   setWellName(data.wellName, reference);
+  agentNoteReload(); // K2：换源重装，旧曲线池上的临时覆盖不复活
   setupTracksFromData(m_data);
   if (m_legendWidget)
     m_legendWidget->setWellData(m_data);
@@ -53,6 +54,7 @@ void WellCompositePanel::applyComprehensiveData(const ComprehensiveWellData &dat
   updateDefaultLayoutButton();
   emit wellLoaded(data.wellName);
   emit faciesDataChanged(m_data);
+  agentNoteAssembled(); // K2：真实装配完成（观察方据此判定就绪）
   emit comprehensiveXmlLoaded(true);
 }
 
@@ -61,7 +63,10 @@ bool WellCompositePanel::loadWellData(const ComprehensiveWellData &data, const Q
   ++m_xmlLoadSeq;
   const bool hasModelExtent = data.modelWellId > 0 && std::isfinite(data.minDepth) &&
                               std::isfinite(data.maxDepth) && data.minDepth < data.maxDepth;
-  if (data.isEmpty() && !hasModelExtent) return false;
+  if (data.isEmpty() && !hasModelExtent) {
+    agentNoteAssembled(false);
+    return false;
+  }
   applyComprehensiveData(data, sourcePath, reference);
   return true;
 }
@@ -94,8 +99,10 @@ bool WellCompositePanel::loadComprehensiveXmlAsync(const QString &xmlPath,
               return; // 陈旧结果丢弃：换源/重入已接管
             if (task->state() == PaleoTask::State::Succeeded)
               applyComprehensiveData(*out, xmlPath);
-            else
+            else {
+              agentNoteAssembled(false); // K2：装配失败终态
               emit comprehensiveXmlLoaded(false);
+            }
           });
   return true;
 }
@@ -104,6 +111,7 @@ bool WellCompositePanel::loadLasCurves(const QString &wellName, const QVector<Cu
                                        const QVector<FormationInterval> &formations)
 {
   ++m_xmlLoadSeq;
+  agentNoteReload(); // K2：换井重装，旧曲线池上的临时覆盖不复活
   m_data = {};
   m_editSession.reset();
   clearFaciesPrediction();
@@ -114,6 +122,7 @@ bool WellCompositePanel::loadLasCurves(const QString &wellName, const QVector<Cu
   if (curves.isEmpty() && formations.isEmpty())
   {
     emit faciesDataChanged(m_data);
+    agentNoteAssembled(false); // K2：无数据可装，不是可用井道
     return false;
   }
 
@@ -161,6 +170,7 @@ bool WellCompositePanel::loadLasCurves(const QString &wellName, const QVector<Cu
   m_canvas->setScaleRatio(m_scaleCombo->currentText());
   updateDefaultLayoutButton();
   emit faciesDataChanged(m_data);
+  agentNoteAssembled(); // K2：真实装配完成（观察方据此判定就绪）
   return true;
 }
 

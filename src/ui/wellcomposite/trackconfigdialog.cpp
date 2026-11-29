@@ -91,6 +91,7 @@ void TrackConfigDialog::buildUi()
   m_widthSpin = new QSpinBox(this);
   m_widthSpin->setRange(24, 600);
   m_widthSpin->setValue(static_cast<int>(m_initial.width));
+  m_shownWidth = m_widthSpin->value();
   m_widthSpin->setSuffix(QStringLiteral(" px"));
   form->addRow(tr("道宽:"), m_widthSpin);
 
@@ -173,6 +174,7 @@ void TrackConfigDialog::populateCurveTable()
   const QVariantMap overrides = m_initial.curveOverrides();
 
   m_curveTable->setRowCount(m_curvePool.size());
+  m_shownScale.clear();
   for (int r = 0; r < m_curvePool.size(); ++r)
   {
     const CurveData &c = m_curvePool.at(r);
@@ -198,6 +200,7 @@ void TrackConfigDialog::populateCurveTable()
     maxSpin->setDecimals(2);
     maxSpin->setValue(c.maxScale);
     m_curveTable->setCellWidget(r, 3, maxSpin);
+    m_shownScale.append({minSpin->value(), maxSpin->value()});
 
     auto *logCheck = new QCheckBox(m_curveTable);
     logCheck->setChecked(c.isLogarithmic);
@@ -250,7 +253,8 @@ void TrackConfigDialog::gatherResult()
 {
   TrackSpec spec = m_initial;
   spec.title = m_titleEdit->text().trimmed().isEmpty() ? m_initial.title : m_titleEdit->text().trimmed();
-  spec.width = m_widthSpin->value();
+  // 未动道宽：保持原值（可以是小数或超出控件范围的值），不因控件的取整/夹取改写。
+  spec.width = m_widthSpin->value() != m_shownWidth ? double(m_widthSpin->value()) : m_initial.width;
   spec.printIncluded = m_printCheck->isChecked();
 
   if (m_curveFamily)
@@ -271,9 +275,11 @@ void TrackConfigDialog::gatherResult()
       auto *logCheck = static_cast<QCheckBox *>(m_curveTable->cellWidget(r, 4));
       auto *unitEdit = static_cast<QLineEdit *>(m_curveTable->cellWidget(r, 5));
       auto *colorBtn = static_cast<QPushButton *>(m_curveTable->cellWidget(r, 6));
-      if (minSpin->value() != src.minScale)
+      const QPair<double, double> shown = r < m_shownScale.size() ? m_shownScale.at(r)
+                                                                   : QPair<double, double>(src.minScale, src.maxScale);
+      if (minSpin->value() != shown.first)
         ov.insert(QStringLiteral("min"), minSpin->value());
-      if (maxSpin->value() != src.maxScale)
+      if (maxSpin->value() != shown.second)
         ov.insert(QStringLiteral("max"), maxSpin->value());
       if (logCheck->isChecked() != src.isLogarithmic)
         ov.insert(QStringLiteral("log"), logCheck->isChecked());

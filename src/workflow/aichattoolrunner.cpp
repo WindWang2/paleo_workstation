@@ -27,9 +27,11 @@
 #include "../ai/chat/mapdisplaytools.h"
 #include "../services/mapobservationcontract.h"
 #include "agentmapobservation.h"
+#include "agentwelldisplay.h"
 #include "../ai/chat/mapobservationtools.h"
 #include "../ai/chat/capabilityinspectiontool.h"
 #include "../ai/chat/navigationtools.h"
+#include "../ai/chat/welldisplaytools.h" // K2：井曲线视图显示原子的精确名称集合
 #include "../ai/chat/planpreviewtool.h"
 #include "../ai/tileinference.h"
 #include "../ai/wellfaciesservice.h"
@@ -88,6 +90,8 @@ AiChatToolRunner::~AiChatToolRunner() {
     m_mapObservation->cancelActive();
   if (m_activeIsFacies)
     m_facies->cancel();
+  if (m_wellDisplay && !m_wellDisplayOwner.isNull())
+    m_wellDisplay->cancel(); // K2：析构作废在途打开观察（不回调）
 }
 
 void AiChatToolRunner::setWorkflow(AiAssistWorkflow *workflow) {
@@ -208,6 +212,9 @@ void AiChatToolRunner::stopCurrentRound(bool explicitRequest) {
   }
   if (m_activeIsMapObservation && m_mapObservation && !m_mapObservationOwner.isNull())
     m_mapObservation->cancelActive();
+  // K2：作废在途的井曲线视图打开观察（已打开的页面事实保留，不回滚）。
+  if (m_wellDisplay && !m_wellDisplayOwner.isNull())
+    m_wellDisplay->cancel();
   if (!guard) return;
   m_active = false;
   m_activeIsFacies = false;
@@ -369,6 +376,10 @@ void AiChatToolRunner::startNext() {
   // J2：受管地图只读观测与空间证据原子——精确四名（isMapObservationTool）。
   else if(paleo::agent::mapobs::isMapObservationTool(m_activeCall.name))
     runMapObservationTool(m_activeCall.name, args);
+  // K2：井曲线视图显示原子——精确七名（isWellDisplayTool），不以 paleo.well_
+  // 前缀吞掉 I4 的 paleo.open_well_view 等兄弟工具路由。
+  else if(paleo::agent::welldisplay::isWellDisplayTool(m_activeCall.name))
+    runWellDisplayTool(m_activeCall.name, args);
   // I5：能力目录只读检查——精确工具名（不用前缀吞并兄弟任务的工具族）。
   else if(m_activeCall.name==QLatin1String(paleo::chat::kCapabilityInspectTool))
     runCapabilityInspection(args);

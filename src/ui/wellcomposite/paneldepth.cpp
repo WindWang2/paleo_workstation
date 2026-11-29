@@ -124,7 +124,10 @@ void WellCompositePanel::openGotoDepthDialog()
   GotoDepthDialog dlg(m_canvas->minDepth(), m_canvas->maxDepth(),
                       m_canvas->visibleTopDepth(), m_depthFeet, this);
   if (dlg.exec() == QDialog::Accepted)
+  {
     m_canvas->setScrollDepth(dlg.selectedDepth());
+    agentNoteUserDepthNavigation(); // K2：用户显式跳深度，视窗覆盖移交
+  }
 }
 
 void WellCompositePanel::onBookmarkMenuAboutToShow()
@@ -187,6 +190,7 @@ bool WellCompositePanel::jumpToBookmark(const QString &name)
     if (bm.name == name)
     {
       m_canvas->setScrollDepth(bm.depth);
+      agentNoteUserDepthNavigation(); // K2：用户显式跳书签，视窗覆盖移交
       return true;
     }
   return false;

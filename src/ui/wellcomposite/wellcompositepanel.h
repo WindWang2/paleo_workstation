@@ -17,6 +17,7 @@ class QBoxLayout;
 
 #include "wellcompositecanvas.h"
 #include "domain/wellcompositemodel.h"
+#include "wellcompositeagentdisplay.h" // K2：Agent 临时显示的 typed 值合同
 #include "wellcompositestore.h"
 #include "depthtools.h"
 #include "depthtransform.h"
@@ -143,6 +144,37 @@ public:
   QString sourceDataPath() const { return m_sourceDataPath; }
   void setSourceDataPath(const QString &path);
 
+  // ---- K2：Agent 临时显示（typed；句柄与 JSON 只在 ui/agentwelldisplayadapter）----
+  // 实现在 panelagentdisplay.cpp。有效显示 = 用户原生基底 + 仍归 Agent 所有的
+  // 覆盖；持久化一律写基底投影，用户在原生界面改过的字段按值对账移交用户。
+  enum class AgentSidecarPolicy { Normal, ReadOnlyReport };
+  // 须在装配数据前设置：Agent 打开栈内创建的面板遇坏 sidecar 只报告，不备份/
+  // 覆盖/修复；普通用户打开保持 Normal。
+  void setAgentSidecarPolicy(AgentSidecarPolicy policy);
+  // 真实 MD 覆盖（曲线数据范围；识别无数据时的 0–1000 兜底）。
+  AgentMdCoverage agentMdCoverage() const;
+  bool agentAssembled() const; // 真实数据装配已完成
+  // 可配置 = 普通测井曲线道（非 document-bound、非预测/置信度/优势相结果道）。
+  bool agentTrackConfigurable(const WellTrack *track, QString *reasonCode = nullptr) const;
+  // 仍归 Agent 所有的字段名（轨道级；curveIndex>=0 时追加该曲线的字段）。
+  QStringList agentOwnedFields(const WellTrack *track, int curveIndex = -1) const;
+  bool agentOwnsDepthView() const;
+  int agentOverrideCount() const;
+  // 坏 sidecar 且助手只读打开未修复：本会话该面板的附属数据改动不会持久化（回执事实）。
+  bool agentSidecarWriteBlocked(QString *reason) const;
+  quint64 agentDisplayRevision() const; // 任何显示/内容变化 +1（state_token 材料）
+  // 显示修改：先整体校验后应用，失败零显示变更并给出机器码。changed 按补丁
+  // 顺序给出实际改变的子集；回执以调用方随后回读为准。
+  bool agentApplyTrackPatches(const QVector<AgentTrackPatchApply> &patches,
+                              QVector<AgentTrackPatch> *changed, QString *code, QString *field);
+  bool agentApplyCurveDisplay(WellTrack *track, int curveIndex,
+                              const AgentCurveDisplayPatch &patch, QStringList *changed,
+                              QString *code);
+  bool agentApplyDepthView(const AgentDepthViewRequest &request, AgentDepthView *actual,
+                           QString *code);
+  // 只清仍归 Agent 所有的覆盖；已被用户接管的字段保持用户值。
+  void agentClearOverrides(AgentClearReport *report);
+
   // ---- D3.x 编辑模式面（D3.14 工具条随 editMode 显隐） ----
   void setEditMode(bool on);
   bool editMode() const;
@@ -187,6 +219,8 @@ signals:
                             const QString &auditSummary,
                             const QStringList &auditLines);
   void comprehensiveXmlLoaded(bool ok); // F2：两段式 XML 装配终态
+  // K2：真实数据装配终态（曲线道已建 = true；装配失败/无数据 = false）。
+  void agentAssemblyFinished(bool ok);
 
 public slots:
   // D2.7 Ctrl+G
@@ -237,6 +271,26 @@ private:
   void connectDefaultLayoutButton();
   void setupLayoutButtons(QWidget *topBar, QBoxLayout *topLay, const std::function<QString()> &style);
   QList<TrackSpec> currentSpecs(bool includeDocumentTracks = true) const;
+
+  // ---- K2：Agent 临时显示的内部面（实现 panelagentdisplay.cpp）----
+  // 去掉仍归 Agent 所有覆盖后的持久基底投影（会话道配置 / 道宽集用）。
+  QList<TrackSpec> persistenceSpecs() const;
+  // 道配置对话框把曲线显示键回写 sidecar：仍归 Agent 所有的键不写。
+  QVariantMap agentProjectSidecarOverride(const std::shared_ptr<WellTrack> &track,
+                                          const QString &curveName,
+                                          const QVariantMap &edited) const;
+  // 道配置对话框应用后（edited = 对话框差量，只含用户真正改动的键）：这些键移交
+  // 用户，其余仍归 Agent 的键在重注入后补回，再按值对账。
+  void agentAfterUserConfigDialog(const std::shared_ptr<WellTrack> &track, const QVariantMap &edited);
+  bool agentApplying() const;
+  bool agentSidecarReadOnlyPolicy() const;
+  void agentNoteSidecarUntouched();
+  void agentNoteReload();       // 重新装载：旧覆盖不复活
+  void agentNoteAssembled(bool ok = true); // 真实装配终态（失败/无数据也算终态）
+  void agentReconcile();        // 按值对账（只读显示值，不落盘）
+  void agentNoteUserDisplayChange();    // 用户来源的显示变化（会话记忆落盘前）
+  void agentNoteUserDepthNavigation();  // 用户显式测深导航：视窗覆盖移交
+  class AgentDisplayState &agentDisplay(); // 懒建 + 懒接线（不进 setupUi）
   void applySpecsIncrementally(const QList<TrackSpec> &specs);
 
   // sidecar
@@ -261,6 +315,8 @@ private:
 
   QList<DepthBookmark> m_bookmarks;
   std::unique_ptr<WellCompositeStore> m_store;
+  // K2：Agent 临时显示状态（shared_ptr 以支持不完整类型；懒建于首次装载/访问）。
+  std::shared_ptr<class AgentDisplayState> m_agentDisplay;
 
   // D3.x 编辑会话（undo 栈/脏状态/审计；Phase 3 交付物）
   std::unique_ptr<EditSession> m_editSession;

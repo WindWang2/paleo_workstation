@@ -10258,6 +10258,10 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <source>%1 · v%2</source>
             <translation>%1 · v%2</translation>
         </message>
+        <message>
+            <source>该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本</source>
+            <translation>This preview has unsaved TOP edits. Save or discard them in the native UI before switching versions</translation>
+        </message>
 </context>
     <context>
         <name>DataServiceImportWizard</name>
@@ -42284,6 +42288,162 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>采样点显式 CRS（如 EPSG:32650）</source>
             <translation>Explicit CRS for sample points (e.g. EPSG:32650)</translation>
         </message>
+        <message>
+            <source>曲线道临时句柄（取自同一视图 well_view_get 的 tracks[].track_ref；关闭重开即失效）</source>
+            <translation>Track handle (take tracks[].track_ref from well_view_get of the same view; becomes invalid once the view is closed and reopened)</translation>
+        </message>
+        <message>
+            <source>显示修订条件：原样回传同一视图最近一次 well_view_get 或修改回执的 state_token；与当前显示代次不符即零变更拒绝</source>
+            <translation>Display revision condition: pass back verbatim the state_token from the latest well_view_get or mutation receipt of the same view; a mismatch with the current display generation is rejected with zero changes</translation>
+        </message>
+        <message>
+            <source>井曲线视图列表</source>
+            <translation>Well curve view list</translation>
+        </message>
+        <message>
+            <source>只读列出当前宿主已打开的原生单井曲线视图（受管 LAS 测井曲线的井道图）及其状态：资产、请求版本、井、加载状态与视图代次。不打开、不聚焦任何页面；未打开的资料不出现在结果里——需要打开时用 paleo.open_curve_view。</source>
+            <translation>Read-only listing of the native single-well curve views (track plots of managed LAS logs) currently open in this host, with their state: asset, requested version, well, load state and view generation. Opens and focuses no page; data that is not open does not appear. Use paleo.open_curve_view to open it.</translation>
+        </message>
+        <message>
+            <source>每页视图数（1–%1，缺省 %2）</source>
+            <translation>Views per page (1-%1, default %2)</translation>
+        </message>
+        <message>
+            <source>上一页的 next_cursor；视图集合变化后报 stale_cursor</source>
+            <translation>next_cursor of the previous page; stale_cursor is reported once the set of views has changed</translation>
+        </message>
+        <message>
+            <source>井曲线视图状态</source>
+            <translation>Well curve view state</translation>
+        </message>
+        <message>
+            <source>按 view_ref 回读一个井曲线视图的真实显示状态：道与曲线的临时句柄、宽度/显隐/网格、曲线的声明单位/量程/对数/线符号、真实 MD（米）数据范围与可见窗口、各曲线来源证据、仍归助手所有的临时覆盖，以及 state_token。不返回样点数组，不聚焦、不滚动、不保存。set_* 与 clear_overrides 必须原样回传最新的 state_token；用户在原生界面改动后旧 token 失效，需重新读取。</source>
+            <translation>Reads back the real display state of one well curve view by view_ref: temporary handles of tracks and curves, width/visibility/grid, each curve's declared unit/scale/log/line symbol, the real MD (metre) data range and visible window, per-curve source evidence, the temporary overrides still owned by the assistant, and the state_token. Returns no sample arrays and does not focus, scroll or save. set_* and clear_overrides must pass back the latest state_token verbatim; after the user changes something in the native UI the old token is invalid and must be read again.</translation>
+        </message>
+        <message>
+            <source>视图临时句柄（取自 paleo.open_curve_view 或 paleo.well_view_list）</source>
+            <translation>View handle (take it from paleo.open_curve_view or paleo.well_view_list)</translation>
+        </message>
+        <message>
+            <source>打开井曲线视图</source>
+            <translation>Open well curve view</translation>
+        </message>
+        <message>
+            <source>用工程目录里的精确引用打开受管 LAS 测井曲线的原生单井视图并聚焦：well_id+asset_id+version_id 须在当前工程内核实（资产类型 well_log、版本属于该资产、该资产唯一已决关联井即 well_id）。只有本代次视图装入了真实的 MD 曲线才返回 ready 与 view_ref；后台未完成如实返回 pending，页面或加载失败如实返回事实。已有同目标的视图时复用，不重建、不丢用户状态；需要替换含未保存解释编辑的页面时返回需要用户处理。不触发导入、预测、主选切换或地图定位。</source>
+            <translation>Opens the native single-well view of a managed LAS log with exact references from the project catalog and focuses it: well_id+asset_id+version_id are verified in the current project (asset type well_log, the version belongs to that asset, and the asset's single resolved well is well_id). ready and view_ref are returned only once this generation of the view has loaded real MD curves; if loading is still in progress pending is reported, and page or load failures are reported as facts. An existing view of the same target is reused without rebuilding or losing user state; replacing a page that holds unsaved interpretation edits is reported as needing the user. Triggers no import, prediction, primary-selection change or map navigation.</translation>
+        </message>
+        <message>
+            <source>井业务 ID（须是该资产唯一已决关联的井）</source>
+            <translation>Well business ID (must be the asset's single resolved well)</translation>
+        </message>
+        <message>
+            <source>well_log 资产业务 ID</source>
+            <translation>well_log asset business ID</translation>
+        </message>
+        <message>
+            <source>调整井道显示</source>
+            <translation>Adjust track display</translation>
+        </message>
+        <message>
+            <source>在一个井曲线视图里临时调整已有普通测井曲线道的显示：宽度、显隐、网格开关/密度与相对顺序。所有 track_ref 必须取自该视图的 well_view_get；不新增、删除或合并道，不改曲线数值。全部补丁先整体校验（重复引用、跨视图、受保护道、非法取值一律整体拒绝且零显示变更）再应用，并回读真实道状态。order 只在带 order 的目标道之间重排（按升序占据它们当前的槽位），其余道不动。临时显示不写入用户的持久配置；用户随后在原生界面改动某字段时该字段归用户。</source>
+            <translation>Temporarily adjusts the display of existing ordinary log curve tracks in one well curve view: width, visibility, grid on/off and density, and relative order. Every track_ref must come from well_view_get of that view; tracks are not added, removed or merged and curve values are not changed. All patches are validated as a whole first (duplicate references, cross-view references, protected tracks and invalid values are rejected as a whole with zero display change) and then applied, and the real track state is read back. order only reorders the target tracks that carry an order (ascending, occupying their current slots); other tracks stay put. The temporary display is not written to the user's persisted configuration; when the user later changes a field in the native UI, that field belongs to the user.</translation>
+        </message>
+        <message>
+            <source>视图临时句柄</source>
+            <translation>View handle</translation>
+        </message>
+        <message>
+            <source>道补丁数组（1–%1 项），每项 {track_ref, width?, visible?, show_grid?, grid_density?, order?}，至少一个显示字段</source>
+            <translation>Array of track patches (1-%1 items), each {track_ref, width?, visible?, show_grid?, grid_density?, order?}, with at least one display field</translation>
+        </message>
+        <message>
+            <source>调整曲线显示</source>
+            <translation>Adjust curve display</translation>
+        </message>
+        <message>
+            <source>临时配置一条已有曲线的显示：量程上下限（有限且下限小于上限；对数轴要求下限为正，非正样值按原生对数绘制语义处理）、线性/对数、颜色（#RRGGBB，曲线数据符号色，不随界面主题）、线型与线宽。只改显示元数据，不改样值、单位、来源与采样轴；量程不按数据自动统计，需要合理范围时先读 well_view_get 的 data_min/data_max。</source>
+            <translation>Temporarily configures the display of one existing curve: scale limits (finite, lower less than upper; a logarithmic axis requires a positive lower limit and non-positive samples follow the native logarithmic drawing semantics), linear/logarithmic, colour (#RRGGBB, a curve data-symbol colour that does not follow the UI theme), line style and line width. Only display metadata changes, not samples, unit, source or sampling axis; the scale is not derived from data statistics, so read data_min/data_max from well_view_get first when a sensible range is needed.</translation>
+        </message>
+        <message>
+            <source>视图临时句柄</source>
+            <translation>View handle</translation>
+        </message>
+        <message>
+            <source>曲线临时句柄（取自同一视图 well_view_get 的 curves[].curve_ref；同名曲线也只指向这一条）</source>
+            <translation>Curve handle (take curves[].curve_ref from well_view_get of the same view; it points at exactly this curve even when curves share a name)</translation>
+        </message>
+        <message>
+            <source>显示量程下限（有限；只给一半时另一半取当前值）</source>
+            <translation>Display scale lower limit (finite; when only one limit is given the other keeps its current value)</translation>
+        </message>
+        <message>
+            <source>显示量程上限（有限；须大于下限）</source>
+            <translation>Display scale upper limit (finite; must be greater than the lower limit)</translation>
+        </message>
+        <message>
+            <source>是否对数显示</source>
+            <translation>Logarithmic display</translation>
+        </message>
+        <message>
+            <source>曲线颜色 #RRGGBB</source>
+            <translation>Curve colour #RRGGBB</translation>
+        </message>
+        <message>
+            <source>线型</source>
+            <translation>Line style</translation>
+        </message>
+        <message>
+            <source>线宽（%1–%2）</source>
+            <translation>Line width (%1-%2)</translation>
+        </message>
+        <message>
+            <source>调整测深视窗</source>
+            <translation>Adjust measured-depth window</translation>
+        </message>
+        <message>
+            <source>设置井曲线视图的测深（MD）显示窗口：window 模式给 top/bottom 与输入单位（m 或 ft，按真实 MD 轴换算为米）；fit 模式整井适应。可选 display_unit 只切换深度标签单位，不改内部 MD 值。只改变显示窗口，不裁切曲线、不改采样，不做 TVD/TWT 转换。若窗口被原生缩放限制（最小显示段、数据范围）缩小，回执 clamped=true 并给出实际窗口。用户随后滚动/缩放后该视窗归用户。</source>
+            <translation>Sets the measured-depth (MD) display window of a well curve view: window mode takes top/bottom with an input unit (m or ft, converted to metres on the real MD axis); fit mode fits the whole well. The optional display_unit only switches the depth label unit and does not change internal MD values. Only the display window changes: curves are not clipped, sampling is not changed and no TVD/TWT conversion is applied. If the window is narrowed by native zoom limits (minimum visible span, data range) the receipt reports clamped=true with the actual window. Once the user scrolls or zooms, the window belongs to the user.</translation>
+        </message>
+        <message>
+            <source>视图临时句柄</source>
+            <translation>View handle</translation>
+        </message>
+        <message>
+            <source>window=显式 MD 窗口；fit=整井适应（不得再给 top/bottom/unit）</source>
+            <translation>window = explicit MD window; fit = whole well (top/bottom/unit must then be omitted)</translation>
+        </message>
+        <message>
+            <source>窗口顶 MD（window 模式必填；有限）</source>
+            <translation>Window top MD (required in window mode; finite)</translation>
+        </message>
+        <message>
+            <source>窗口底 MD（window 模式必填；须大于 top）</source>
+            <translation>Window bottom MD (required in window mode; must be greater than top)</translation>
+        </message>
+        <message>
+            <source>top/bottom 的输入单位（缺省 m）</source>
+            <translation>Input unit of top/bottom (default m)</translation>
+        </message>
+        <message>
+            <source>深度标签显示单位（缺省沿用当前；只改标签，不改 MD 值）</source>
+            <translation>Depth label display unit (default: keep the current one; changes only the label, not MD values)</translation>
+        </message>
+        <message>
+            <source>清除临时显示覆盖</source>
+            <translation>Clear temporary display overrides</translation>
+        </message>
+        <message>
+            <source>清除该视图中仍归助手所有的临时显示覆盖，使这些字段回到被覆盖前的用户显示；已被用户在原生界面接管的字段保持用户值，不整份写回旧快照。清除后回读新的 state_token。</source>
+            <translation>Clears the temporary display overrides in this view that still belong to the assistant, returning those fields to the user's display before the override; fields the user has taken over in the native UI keep the user's values, and no old snapshot is written back as a whole. Reads back a new state_token after clearing.</translation>
+        </message>
+        <message>
+            <source>视图临时句柄</source>
+            <translation>View handle</translation>
+        </message>
+        <message>
+            <source>原生单井曲线视图的观察、窄打开与临时显示调整：查询/打开效果恒 Read，显示修改经宿主 Read|Presentation 门；临时显示不写入持久配置</source>
+            <translation>Observation, narrow opening and temporary display adjustment of native single-well curve views: query/open effects are always Read, display changes go through the host Read|Presentation gate; temporary display is not written to persisted configuration</translation>
+        </message>
 </context>
     <context>
         <name>QgisCanvasController</name>
@@ -50198,7 +50358,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>正在读取曲线…</source>
             <translation>Loading curve…</translation>
         </message>
-    </context>
+            <message>
+            <source>井组合附属数据损坏；本次为助手只读打开，未修复该文件，本次会话对该井附属数据的修改不会持久化。</source>
+            <translation>The well composite sidecar data is damaged. This is a read-only open by the assistant and the file was not repaired, so changes to this well's sidecar data are not persisted in this session.</translation>
+        </message>
+        <message>
+            <source>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</source>
+            <translation>Cannot read %1. This is a read-only open by the assistant; the file was neither backed up nor repaired. Pins, bookmarks, stratigraphic assignments and curve overrides were not loaded, and changes to this well's sidecar data are not persisted in this session.</translation>
+        </message>
+</context>
     <context>
         <name>WellComposite::WellLegendDialog</name>
         <message>
@@ -62762,4 +62930,11 @@ Well-based suggestion: %1</translation>
             <translation>Read-only map observation: %1</translation>
         </message>
     </context>
+<context>
+    <name>paleo::agent::welldisplay::AgentWellDisplay</name>
+    <message>
+        <source>视图未在期限内就绪；页面可能仍在后台加载，稍后用 paleo.well_view_list 查询实际状态</source>
+        <translation>The view was not ready within the deadline; the page may still be loading in the background. Query the actual state later with paleo.well_view_list</translation>
+    </message>
+</context>
 </TS>

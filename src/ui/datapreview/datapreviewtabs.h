@@ -26,6 +26,8 @@ class QgsProject;
 class QgsMapCanvas;
 class PreviewMapPage;
 namespace paleo::document {class DocumentSession;}
+namespace WellComposite {class WellCompositePanel;}
+struct WellCurveRef;
 namespace seismic
 {
 class SeismicTaskService;
@@ -118,6 +120,35 @@ class DataPreviewTabs : public QWidget
     // 已打开预览目标的有限快照（navigation_state 工具用；≤8 项，不猜身份）。
     QJsonObject navigationPreviewSnapshot() const;
 
+    // ---- K2 typed 曲线视图接缝（datapreviewtabs_welldisplay.cpp；Agent 显示原子专用）----
+    // 受管 LAS 井曲线视图的登记/代次与窄打开。登记发生在真实装配点（文件路径的
+    // 面板创建、current RAW 模型支路）；关闭/重建/切版本即移除，重开同资产得新代次。
+    struct WellDisplayPage {
+      QWidget *page = nullptr;
+      QPointer<QObject> panel;                 // WellCompositePanel（取用时 qobject_cast）
+      QString assetId, requestedVersionId, pageVersionId, wellId, wellName, sourceKind;
+      quint64 generation = 0;
+      bool focused = false;
+      QHash<QString, QVariantMap> sources;     // 曲线名 → 装配处可证明的来源事实
+    };
+    struct WellDisplayOpenFacts {
+      QWidget *page = nullptr;
+      bool pageOpen = false, pageFocused = false;
+      QString assetId, versionId, requestedVersionId, wellId, wellName, sourceKind;
+      QString status;   // opened|failed|needs_user|unsupported|cancelled（就绪与否由调用方按真实装配判定）
+      QString code;     // status=cancelled 时的机器码：view_closed
+      QString detail;
+      QStringList warnings;
+    };
+    QVector<WellDisplayPage> wellDisplayPages() const;
+    // 窄打开：固定版本 + 唯一已决井；done 在 GUI 线程回调恰一次（同步可判的
+    // 拒绝也在内）。SHA 门与 sidecar 策略按本次只读打开执行（不写 Catalog、
+    // 不备份/覆盖源旁文件）；同目标已有页则聚焦复用，不重建。
+    void openCurveViewAsync(const QString &assetId, const QString &versionId, const QString &wellId,
+                            std::function<void(const WellDisplayOpenFacts &)> done);
+    // 作废该资产在途的 typed 打开（异步 SHA 复验的回调不再动作、不再回执）。
+    void cancelWellDisplayOpen(const QString &assetId);
+
     int tabCount() const;
     QString versionIdAt(int index) const; // 页实际显示的版本，供标签切换恢复上下文
     QString assetIdAt(int index) const;   // "" 越界
@@ -157,6 +188,8 @@ class DataPreviewTabs : public QWidget
                                           const QVariantMap &params);
     // 请求切换到主工作区全屏 QGIS 画布查看
     void requestShowOnMainCanvas();
+    // K2：井曲线视图登记变化（装配点登记 / 关闭 / 重建 / 切版本）。
+    void wellDisplayChanged(const QString &assetId);
 
   private:
     RelocationHandler m_sourceRelocation;
@@ -295,6 +328,28 @@ class DataPreviewTabs : public QWidget
                              const QString &detail = QString());
     QString classifyWellBodyState(QWidget *page, const QString &assetId,
                                   const QString &wellId) const;
+
+    // ---- K2 typed 曲线视图内部（datapreviewtabs_welldisplay.cpp）----
+    WellComposite::WellCompositePanel *newWellDisplayPanel(
+        QWidget *host, const QString &assetId, const QString &versionId,
+        const QVector<QPair<QString, QString>> &wells);
+    void registerWellDisplayPanel(WellComposite::WellCompositePanel *panel, const QString &assetId,
+                                  const QString &versionId, const QString &wellId,
+                                  const QString &wellName, const QString &sourceKind);
+    void noteWellCurveSources(WellComposite::WellCompositePanel *panel,
+                              const QVector<WellCurveRef> &wellCurves, bool compositeFromWell,
+                              const QString &indexBasis);
+    void forgetWellDisplay(const QString &assetId);
+    WellDisplayOpenFacts openCurveViewSync(const QString &assetId, const QString &versionId,
+                                           const QString &wellId);
+    WellDisplayOpenFacts wellDisplayOpenFacts(const QString &assetId) const;
+    bool wellDisplayReuseable(const QString &assetId, const QString &versionId,
+                              const QString &wellId, QWidget **page) const;
+    QHash<QString, WellDisplayPage> m_wellDisplayPages; // assetId → 当前登记（关闭/重建即移除）
+    quint64 m_wellDisplayGeneration = 0;                // 全局单调：每次登记一个新代次
+    int m_wellDisplayOpenDepth = 0;                     // >0 = 处于 Agent typed 打开调用栈
+    QString m_wellDisplayOpenTarget;                    // 该调用栈的目标资产（只读 sidecar 策略的归属）
+    QHash<QString, quint64> m_wellDisplayOpenSerial;    // assetId → 打开代次（在途打开的作废依据）
 
     // 瓦片渐进时间片路由（datapreviewtabseismic.cpp 调）：服务信号是广播的，
     // 这里按「画布 → (工作区, 采样号)」登记表逐项匹配。connectTiledTileRoute

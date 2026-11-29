@@ -239,6 +239,10 @@ void TestAiChatProjectQuery::toolTableGainsQueryAndLineageSpecs() {
     "paleo.map_feature_get", "paleo.map_sample_raster",
     "paleo.unit_onnx_predict", // I2：地层单元 ONNX 原子
     "paleo.petrophysics_curve", "paleo.petrophysics_curve_read", // J1：原生测井岩石物理原子 + typed 读取
+    // K2：原生单井曲线视图与显示原子（精确七名）。
+    "paleo.well_view_list", "paleo.well_view_get", "paleo.open_curve_view",
+    "paleo.well_view_set_tracks", "paleo.well_view_set_curve_display",
+    "paleo.well_view_set_depth_view", "paleo.well_view_clear_overrides",
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs"};
   names.sort();expected.sort();

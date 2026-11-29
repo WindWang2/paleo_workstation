@@ -8,7 +8,9 @@
 #include "ai/chat/capabilityinspectiontool.h"
 #include "ai/chat/navigationtools.h"
 #include "ai/chat/planpreviewtool.h"
+#include "ai/chat/welldisplaytools.h"
 #include "agentnavigation.h"
+#include "agentwelldisplay.h"
 #include "qgis/agentmapdisplayadapter.h"
 #include "ai/onnxpredictionservice.h"
 #include "catalog/datacatalog.h"
@@ -91,7 +93,10 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   // J1：曲线原子与成果读取同口径——效果门、provider 与持久操作都在宿主侧，
   // 无宿主不广播（不落入旧适配器默认放行）。
   const bool petrophysTool=paleo::petrophys_tools::isPetrophysTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool) {result.ready=true;return result;}
+  // K2：井曲线视图显示原子同口径——效果门与视图 provider 都在宿主侧，无宿主/
+  // 无 provider 不广播（不落入旧适配器默认放行）。
+  const bool wellDisplayTool=paleo::agent::welldisplay::isWellDisplayTool(name);
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -149,6 +154,20 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
       return fail("navigation_provider_unavailable");
     bool catalogRequired=false;
     if(const QString reason=m_navigation->unavailabilityReason(name,&catalogRequired);!reason.isEmpty())
+      return fail(reason);
+    if(catalogRequired && (!context.catalog || !context.catalog->isOpen()))
+      return fail("catalog_unavailable");
+    result.ready=true;return result;
+  }
+  // K2：井曲线视图显示原子——provider 存在性与目录要求同源于编排器（readiness
+  // 广播与直接调用同一原因）；效果门已在上方 checkContext(effects) 完成（查询/
+  // 打开 Read；显示修改 Read|Presentation——只读/无身份/恢复态工程不广播修改
+  // 工具，不为临时显示放宽 Presentation）。
+  if(wellDisplayTool) {
+    if(!m_wellDisplay || m_wellDisplayOwner.isNull())
+      return fail("well_display_provider_unavailable");
+    bool catalogRequired=false;
+    if(const QString reason=m_wellDisplay->unavailabilityReason(name,&catalogRequired);!reason.isEmpty())
       return fail(reason);
     if(catalogRequired && (!context.catalog || !context.catalog->isOpen()))
       return fail("catalog_unavailable");

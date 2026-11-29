@@ -357,7 +357,7 @@ void TestAiChat::configBuildsCompletionsUrl() {
 
 void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const QVector<AiToolSpec> tools = builtinAiToolSpecs();
-  QCOMPARE(tools.size(), 47); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2)
+  QCOMPARE(tools.size(), 54); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7)
   QStringList names;
   for (const AiToolSpec &spec : tools) {
     QVERIFY2(!spec.name.isEmpty(), "工具必须有稳定 key");
@@ -374,10 +374,12 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
       QVERIFY2(!properties.isEmpty(), "工具必须有真实输入 schema");
       // H4：operation_list 是不要求任何必填实参的有参工具（发现不以已知
       // operation_id 为起点）；I3 的 map_layers、I4 的 clear_well_selection
-      // 同样无需必填实参；其余工具仍须至少一个必填项。
+      // 同样无需必填实参；K2 的 well_view_list 是只读列举（分页参数可选）；
+      // 其余工具仍须至少一个必填项。
       QVERIFY2(!required.isEmpty() || spec.name==QLatin1String("paleo.operation_list") ||
                spec.name==QLatin1String("paleo.map_layers") ||
-               spec.name==QLatin1String("paleo.clear_well_selection"),"工具必须有必填参数");
+               spec.name==QLatin1String("paleo.clear_well_selection") ||
+               spec.name==QLatin1String("paleo.well_view_list"),"工具必须有必填参数");
     }
     for(const auto &key:required)QVERIFY(properties.contains(key.toString()));
     QCOMPARE(inputSchema.value("additionalProperties"),QJsonValue(false));
@@ -414,6 +416,10 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
     "paleo.map_feature_get", "paleo.map_sample_raster",
     "paleo.unit_onnx_predict", // I2：地层单元 ONNX 原子
     "paleo.petrophysics_curve", "paleo.petrophysics_curve_read", // J1：原生测井岩石物理原子 + typed 读取
+    // K2：原生单井曲线视图与显示原子（精确七名）。
+    "paleo.well_view_list", "paleo.well_view_get", "paleo.open_curve_view",
+    "paleo.well_view_set_tracks", "paleo.well_view_set_curve_display",
+    "paleo.well_view_set_depth_view", "paleo.well_view_clear_overrides",
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs"};
   names.sort();expected.sort();

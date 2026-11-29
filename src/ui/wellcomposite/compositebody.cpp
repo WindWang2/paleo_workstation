@@ -273,6 +273,7 @@ void WellCompositeBody::wheelEvent(QWheelEvent *event)
                               ? m_canvas->yToDepth(event->position().y())
                               : m_canvas->yToDepth(height() * 0.5);
     m_canvas->setZoomFactor(m_canvas->zoomFactor() * factor, anchor);
+    emit m_canvas->userViewportNavigated(); // K2：用户手势改了测深视口
     event->accept();
     return;
   }
@@ -282,6 +283,7 @@ void WellCompositeBody::wheelEvent(QWheelEvent *event)
   if (event->modifiers() & Qt::ShiftModifier)
     step *= 5.0;
   m_canvas->setScrollDepth(m_canvas->scrollDepth() - step);
+  emit m_canvas->userViewportNavigated(); // K2：用户手势改了测深视口
   event->accept();
 }
 
@@ -380,6 +382,7 @@ void WellCompositeBody::mouseMoveEvent(QMouseEvent *event)
     // 纵向拖拽平移深度
     const double deltaDepth = -dy / m_canvas->pxPerMeter();
     m_canvas->setScrollDepth(m_canvas->scrollDepth() + deltaDepth, true);
+    emit m_canvas->userViewportNavigated(); // K2：用户拖拽平移测深
 
     // 横向拖拽平移井道
     const double totalW = m_canvas->totalTracksWidth();
@@ -496,6 +499,7 @@ void WellCompositeBody::mouseDoubleClickEvent(QMouseEvent *event)
   // 双击一键复位缩放
   m_canvas->setScaleRatio(QStringLiteral("自适应"));
   m_canvas->resetZoom();
+  emit m_canvas->userViewportNavigated(); // K2：用户双击复位测深视口
   event->accept();
 }
 
@@ -526,7 +530,11 @@ void WellCompositeBody::contextMenuEvent(QContextMenuEvent *event)
         if (pickedPin == actEdit)
           emit m_canvas->pinEditRequested(i);
         else if (pickedPin == actJump)
+        {
+          // 用户主动跳深度：测深视窗归用户（与书签跳转同口径）。
+          emit m_canvas->userViewportNavigated();
           m_canvas->setScrollDepth(pins.at(i).depth);
+        }
         else if (pickedPin == actDel)
         {
           QList<DepthPin> next = pins;

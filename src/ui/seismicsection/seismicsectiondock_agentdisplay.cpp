@@ -129,9 +129,15 @@ SeismicSectionAgentDisplay::SeismicSectionAgentDisplay(SeismicSectionDockWidget 
 }
 
 SeismicSectionAgentDisplay::~SeismicSectionAgentDisplay() {
-    for (auto &pending : m_pending)
+    // 主剖面先于适配器/编排器销毁时，仍在途的 Agent 取片要有一个终态（否则编排器的
+    // 在途登记悬空）：经既有的延迟投递给"cancelled"；适配器已销毁则其守卫静默丢弃。
+    for (auto &pending : m_pending) {
         if (pending->deadline)
             pending->deadline->stop();
+        if (!pending->settled && pending->completion)
+            deliverLater(pending->completion, false, QStringLiteral("cancelled"), QString());
+        pending->settled = true;
+    }
 }
 
 // ---- 钩子安装（额外 connect；不增长 setupUi/setupDisplayBar 既有函数体）----
@@ -651,8 +657,6 @@ bool SeismicSectionAgentDisplay::selectLine(SgySliceType type, int lineNumber,
     const QStringList blockers = navigationBlockers();
     if (!blockers.isEmpty())
         return reject(false, QStringLiteral("blocked"), blockers.join(QLatin1Char(',')));
-    // 无在途请求时陈旧的书签回放位不得套到本次取片
-    d->m_hasPendingViewReplay = false;
 
     const Content current = content();
     const int modeIndex = isInline ? 0 : 1;
@@ -660,8 +664,14 @@ bool SeismicSectionAgentDisplay::selectLine(SgySliceType type, int lineNumber,
         current.lineNumber == lineNumber && d->m_cboSectionMode->currentIndex() == modeIndex) {
         return reject(true, QStringLiteral("unchanged"), QString());
     }
-    if (d->m_cboSectionMode->currentIndex() != modeIndex)
-        d->setSectionMode(modeIndex); // 落模式位（触发中线提取）；下面的显式取片立即顶替
+    // 无在途请求时陈旧的书签回放位不得套到本次取片（零副作用的 unchanged 不动它）
+    d->m_hasPendingViewReplay = false;
+    if (d->m_cboSectionMode->currentIndex() != modeIndex) {
+        // 落模式位会触发一次中线提取：同样是 Agent 发起，先挂上限额再落位
+        //（extractSliceAsync 入口一次性消费，早退也不外溢）。
+        d->m_nextSliceLimit = paleo::agent::seismicdisplay::kMaxSliceCells;
+        d->setSectionMode(modeIndex); // 下面的显式取片立即顶替
+    }
     {
         // 线号落到滑杆/数字框：显式取片才是唯一请求源
         const QSignalBlocker b1(d->m_sliderSlice), b2(d->m_spinSlice);

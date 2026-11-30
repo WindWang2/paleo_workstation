@@ -12,6 +12,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <cmath>
 
 // ui/agentseismicdisplayadapter.cpp — L2：Access 的视图侧实现。
 //
@@ -267,9 +268,11 @@ AgentSeismicDisplayAdapter::~AgentSeismicDisplayAdapter() {
 
 QString AgentSeismicDisplayAdapter::sanitizeText(const QString &text) {
     // 先折叠 Windows 绝对路径（盘符或 UNC；共享净化只认 POSIX 的前导 '/'），
-    // 再交给共享净化处理 POSIX 路径 token。（\x22 = 双引号；不写裸引号以免源码闸误配对）
-    static const QRegularExpression windowsPath(
-        QStringLiteral(R"((?:[A-Za-z]:[\\/]|\\\\)[^\s\x22<>|]*)"));
+    // 再交给共享净化处理 POSIX 路径 token。含空格的路径：中间目录段只有在紧随
+    // 分隔符时才吞空格（"C:\My Data\x.sgy"），末段到空白为止，不会吞后面的句子。
+    //（\x22 = 双引号；不写裸引号以免源码闸误配对）
+    static const QRegularExpression windowsPath(QStringLiteral(
+        R"((?:[A-Za-z]:[\\/]|\\\\)(?:[^\\/:\x22<>|\n]*?[\\/])*[^\\/\s\x22<>|\n]*)"));
     QString folded = text;
     folded.replace(windowsPath, QStringLiteral("[path]"));
     return paleo::agent::navigation::sanitizeModelText(folded);
@@ -367,7 +370,7 @@ QString AgentSeismicDisplayAdapter::presentationOf(View &view) const {
 
 QJsonObject AgentSeismicDisplayAdapter::precheck(const QString &viewRef, const QString &contentRef,
                                                  const QString &stateToken, View *&view,
-                                                 bool checkContent) {
+                                                 bool checkContent, bool requireToken) {
     view = nullptr;
     syncViews();
     View *found = viewByRef(viewRef);
@@ -380,6 +383,8 @@ QJsonObject AgentSeismicDisplayAdapter::precheck(const QString &viewRef, const Q
         return result(false, QStringLiteral("invalid_view_ref"), fieldFact(QStringLiteral("view_ref")));
     // 先内容后代次：内容换了（用户导航/换体）报 invalid_content_ref，比 state_stale 更能说明原因；
     // 同一内容上显示状态变了才报 state_stale。
+    // 内容先于代次（见下）；token 必须与当前一致——不因空串短路（合同层已保证必填，
+    // 这里是第二道防线）。只读 get 不接受 token，不比较。
     if (checkContent) {
         const QString current = contentRefFor(*found);
         if (current.isEmpty())
@@ -389,7 +394,7 @@ QJsonObject AgentSeismicDisplayAdapter::precheck(const QString &viewRef, const Q
             return result(false, QStringLiteral("invalid_content_ref"),
                           fieldFact(QStringLiteral("content_ref")));
     }
-    if (!stateToken.isEmpty() && tokenFor(*found) != stateToken)
+    if (requireToken && tokenFor(*found) != stateToken)
         return result(false, QStringLiteral("state_stale"), fieldFact(QStringLiteral("state_token")));
     view = found;
     return {};
@@ -451,7 +456,7 @@ QJsonObject AgentSeismicDisplayAdapter::list(const QJsonObject &request) {
 
 QJsonObject AgentSeismicDisplayAdapter::get(const QString &viewRef, const QJsonObject &axisPage) {
     View *view = nullptr;
-    const QJsonObject rejected = precheck(viewRef, QString(), QString(), view, false);
+    const QJsonObject rejected = precheck(viewRef, QString(), QString(), view, false, false);
     if (!view)
         return rejected;
     AgentDisplay *agent = view->dock->agentDisplay();
@@ -689,12 +694,28 @@ QJsonObject AgentSeismicDisplayAdapter::setViewport(const QString &viewRef,
         }
     }
     const AgentDisplay::ApplyResult applied = agent->apply(AgentDisplay::FViewport, target);
+    AgentDisplay::Values readback = applied.readback;
+    if (fit) {
+        // 画布对 zoom 有原生上限/下限（0.12–64）：fit 的请求值被钳制时如实报告，
+        // 并按真实 zoomY 反推有效纵向拉伸（名义值仍记在画布上，供用户 fit 回到同一比例）。
+        const auto &asked = target.view;
+        const auto &got = readback.view;
+        const auto same = [](double a, double b) { return std::abs(a - b) <= 1e-9 * std::max(1.0, std::abs(b)); };
+        if (!same(asked.zoomX, got.zoomX) || !same(asked.zoomY, got.zoomY)) {
+            clamped = true;
+            clampReason = QStringLiteral("zoom_limit");
+        }
+        const QRect vp = view->dock->canvas()->logicalViewport();
+        const int samples = std::max(1, view->dock->canvas()->sampleCount());
+        readback.verticalExaggeration =
+            std::clamp(got.zoomY * double(samples) / double(std::max(1, vp.height())), 0.1, 20.0);
+    }
     QJsonObject out{{QStringLiteral("status"),
                      (applied.changed & AgentDisplay::FViewport) ? QStringLiteral("applied")
                                                                   : QStringLiteral("unchanged")},
                     {QStringLiteral("mode"), mode},
                     {QStringLiteral("requested"), requested},
-                    {QStringLiteral("actual"), coverageJson(view->dock->canvas(), applied.readback)},
+                    {QStringLiteral("actual"), coverageJson(view->dock->canvas(), readback)},
                     {QStringLiteral("clamped"), clamped},
                     {QStringLiteral("clamp_reason"), clampReason},
                     {QStringLiteral("viewport_ready"), agent->viewportReady()},
@@ -711,6 +732,20 @@ QJsonObject AgentSeismicDisplayAdapter::clearOverrides(const QString &viewRef,
     if (!view)
         return rejected;
     AgentDisplay *agent = view->dock->agentDisplay();
+    // 归还也要走与修改相同的阻塞门：按当前拥有的字段组复核（视窗组 vs 显示组）。
+    const quint64 owned = agent->ownedFields();
+    if (owned & (AgentDisplay::kRenderFields | AgentDisplay::kGainFields)) {
+        QStringList blockers = agent->displayBlockers();
+        // 无内容时归还 render/gain 无害且必要（取片失败后用户仍要能收回自己的值）。
+        blockers.removeAll(QStringLiteral("no_content"));
+        if (!blockers.isEmpty())
+            return blockedResult(blockers);
+    }
+    if (owned & AgentDisplay::FViewport) {
+        const QStringList blockers = agent->viewportBlockers();
+        if (!blockers.isEmpty())
+            return blockedResult(blockers);
+    }
     quint32 takenOver = 0;
     const QStringList restored = agent->restoreOwned(false, &takenOver);
     QJsonObject out{{QStringLiteral("status"), restored.isEmpty() ? QStringLiteral("no_change")

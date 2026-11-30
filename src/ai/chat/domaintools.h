@@ -29,7 +29,8 @@ struct AiToolParamSpec {
   bool required = false;
   // string 入参的封闭词表（方向77）：非空时 schema 出 "enum"、实参校验拒绝
   // 词表外取值——模型少走一轮「取值错→报错→重试」的往返。
-  QStringList enumValues;
+  // 显式空初始化器：位置式聚合初始化省略本字段时不触发 missing-field-initializers。
+  QStringList enumValues = {};
   // 数值域（G3/W4）：有限时进 schema（minimum/maximum）并在校验时拒绝越界。
   // 缺省 NaN 表示无声明域（执行面仍可能有运行期检查）。
   double minimum = std::numeric_limits<double>::quiet_NaN();

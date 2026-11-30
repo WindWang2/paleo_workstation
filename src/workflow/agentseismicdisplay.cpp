@@ -34,6 +34,17 @@ void AgentSeismicDisplay::setAccess(Access *access, QObject *owner) {
     cancel(); // 旧供给的在途 select 作废（不回调）
   m_access = access;
   m_accessOwner = owner;
+  // owner 先于在途 select 的晚回执消失（主窗关闭等）：只作废本编排器的在途回执登记，
+  // 不回调——owner 的 destroyed 触发时其派生类成员已析构，回调 done 反而悬垂。
+  if (m_accessOwner)
+    connect(m_accessOwner, &QObject::destroyed, this, &AgentSeismicDisplay::ownerGone,
+            Qt::UniqueConnection);
+}
+
+void AgentSeismicDisplay::ownerGone() {
+  ++m_generation;
+  m_activeSerial = 0;
+  m_activeDone = {};
 }
 
 QString AgentSeismicDisplay::unavailabilityReason(const QString &name) const {

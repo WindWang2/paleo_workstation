@@ -379,6 +379,9 @@ void TestL2SeismicDisplayContract::strictValidationGivesMachineCodes()
     args.insert(QStringLiteral("gain_curve"), nodes({{0.0, 200.0}}));
     QCOMPARE(sameCode(gain, args, QStringLiteral("argument_out_of_range")), QStringLiteral("gain_curve.0.gain"));
     args = base;
+    args.insert(QStringLiteral("gain_curve"), nodes({{-1e9, 1.0}}));
+    QCOMPARE(sameCode(gain, args, QStringLiteral("argument_out_of_range")), QStringLiteral("gain_curve.0.twt_ms"));
+    args = base;
     QJsonArray many;
     for (int i = 0; i <= sd::kMaxGainCurveNodes; ++i)
         many.append(QJsonObject{{QStringLiteral("twt_ms"), double(i)}, {QStringLiteral("gain"), 1.0}});

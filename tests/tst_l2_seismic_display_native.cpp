@@ -213,6 +213,10 @@ void TestL2SeismicDisplayNative::listAndGetReportRealVolumeFacts()
              QStringLiteral("cannot open [path] now"));
     QCOMPARE(::AgentSeismicDisplayAdapter::sanitizeText(QStringLiteral("cannot open \\\\nas\\share\\l2.sgy now")),
              QStringLiteral("cannot open [path] now"));
+    QCOMPARE(::AgentSeismicDisplayAdapter::sanitizeText(QStringLiteral("cannot open C:\\My Data\\set 1\\l2.sgy now")),
+             QStringLiteral("cannot open [path] now"));
+    QCOMPARE(::AgentSeismicDisplayAdapter::sanitizeText(QStringLiteral("gain is C:\\ temp and 2.5")),
+             QStringLiteral("gain is [path] temp and 2.5")); // 相对/裸片段不过度吞并
     page = viewOf(host.get({{QStringLiteral("axis"), QStringLiteral("crossline")}}))
                .value(QStringLiteral("axis_candidates")).toObject();
     QCOMPARE(page.value(QStringLiteral("values")).toArray(), (QJsonArray{2000, 2002, 2005, 2009}));
@@ -453,10 +457,13 @@ void TestL2SeismicDisplayNative::viewportWindowFitClampAndReject()
     QVERIFY2(set.ok(), qPrintable(compact(set.payload())));
     QCOMPARE(set.status(), QStringLiteral("applied"));
     QCOMPARE(set.payload().value(QStringLiteral("viewport_ready")).toBool(), true);
-    QCOMPARE(set.payload().value(QStringLiteral("clamped")).toBool(), false);
     const QJsonObject actual = set.payload().value(QStringLiteral("actual")).toObject();
-    // fit = 整幅 4 道 × 全部样点铺满逻辑视口：zoomX = 宽/4（原生钳到 ≤ 64）、zoomY =
-    // 高/64 × 拉伸；纵向拉伸 2 → 纵向只覆盖一半样点（32 × 2 ms）。回执给真实读回。
+    // fit = 整幅 4 道 × 全部样点铺满逻辑视口：名义 zoomX = 宽/4，超出原生上限 64 被钳制
+    //（审查 Major 1：不得静默）→ 如实 clamped=true / zoom_limit；zoomY = 高/样点数 × 拉伸
+    // 未触限。回执给真实读回：zoom_x 取钳后值，纵向拉伸按真实 zoomY 反推仍为 2。
+    QCOMPARE(set.payload().value(QStringLiteral("clamped")).toBool(), true);
+    QCOMPARE(string(set.payload(), "clamp_reason"), QStringLiteral("zoom_limit"));
+    QVERIFY(vp.width() / 4.0 > 64.0); // 前提：本画布的 fit 名义横向 zoom 确实超限
     const double zoomX = std::clamp(double(vp.width()) / 4.0, 0.12, 64.0);
     QVERIFY(near(actual.value(QStringLiteral("zoom_x")).toDouble(), zoomX, 1e-9));
     QVERIFY(near(actual.value(QStringLiteral("vertical_exaggeration")).toDouble(), 2.0, 1e-9));

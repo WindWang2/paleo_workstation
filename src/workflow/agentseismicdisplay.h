@@ -52,6 +52,8 @@ public:
 
 private:
   void finishSelect(quint64 serial, const QJsonObject &payload);
+  // 供给 owner 消失：作废在途登记（不回调，见 setAccess 注释）。
+  void ownerGone();
 
   Access *m_access = nullptr;
   QPointer<QObject> m_accessOwner;

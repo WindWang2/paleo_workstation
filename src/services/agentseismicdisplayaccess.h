@@ -60,6 +60,8 @@ inline constexpr int kMinAgcWindowMs = 20;
 inline constexpr int kMaxAgcWindowMs = 5000;
 inline constexpr double kMinCurveGain = 0.01;
 inline constexpr double kMaxCurveGain = 100.0;
+// 曲线节点 TWT 绝对值上限（ms）：有限数之外还要有界，防止 ±1e308 进入插值。
+inline constexpr double kMaxCurveTwtMs = 100000.0;
 inline constexpr double kMinVerticalExaggeration = 0.1;
 inline constexpr double kMaxVerticalExaggeration = 20.0;
 // ---- 资源准入（Agent 取片/重绘的独立更小准入；普通 UI 读取合同不变）----

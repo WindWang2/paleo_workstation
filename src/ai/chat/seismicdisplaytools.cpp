@@ -363,6 +363,8 @@ QString validateSeismicDisplayArguments(const QString &name, const QJsonObject &
           return fail(QStringLiteral("invalid_number_representation"), path + QStringLiteral(".twt_ms"));
         if (!finiteNumber(gain))
           return fail(QStringLiteral("invalid_number_representation"), path + QStringLiteral(".gain"));
+        if (std::abs(twt.toDouble()) > kMaxCurveTwtMs)
+          return fail(QStringLiteral("argument_out_of_range"), path + QStringLiteral(".twt_ms"));
         if (gain.toDouble() < kMinCurveGain || gain.toDouble() > kMaxCurveGain)
           return fail(QStringLiteral("argument_out_of_range"), path + QStringLiteral(".gain"));
         if (index > 0 && twt.toDouble() <= previousTwt)
@@ -442,7 +444,10 @@ QJsonObject seismicDisplayToolSchema(const AiToolSpec &spec) {
   }
   if (spec.name == QLatin1String(kSetGainTool)) {
     const QJsonObject node = objectSchema(
-        {{QStringLiteral("twt_ms"), typeSchema("number")},
+        {{QStringLiteral("twt_ms"),
+          QJsonObject{{QStringLiteral("type"), QStringLiteral("number")},
+                       {QStringLiteral("minimum"), -kMaxCurveTwtMs},
+                       {QStringLiteral("maximum"), kMaxCurveTwtMs}}},
          {QStringLiteral("gain"),
           QJsonObject{{QStringLiteral("type"), QStringLiteral("number")},
                       {QStringLiteral("minimum"), kMinCurveGain},

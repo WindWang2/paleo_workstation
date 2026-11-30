@@ -306,6 +306,7 @@ public:
     // 显示修订：任何显示状态变化（参数/视窗/数据）都推进；宿主据此签发 state_token。
     quint64 displayRevision() const { return m_displayRevision; }
     // 绘制修订：只计真实经事件循环送达的 QEvent::Paint（update() 排队不算上屏）。
+    // 仅供测试/取证观测"是否真的上屏"，不参与任何归属或回执判定。
     quint64 paintRevision() const { return m_paintRevision; }
     double panX() const { return m_panX; }
     double panY() const { return m_panY; }

@@ -69,8 +69,11 @@ private:
   QString presentationOf(View &view) const;
   // 定位视图并复核前置条件；失败时返回完整拒绝回执，成功返回空对象。
   // checkContent=false 供 select_slice（无 content_ref 入参）。
+  // requireToken=false 仅供 seismic_view_get：合同不接受 state_token（只读、零变更），
+  // 不比较；其余工具 token 必须与当前显示修订一致，不因空串短路（第二道防线）。
   QJsonObject precheck(const QString &viewRef, const QString &contentRef,
-                       const QString &stateToken, View *&view, bool checkContent);
+                       const QString &stateToken, View *&view, bool checkContent,
+                       bool requireToken = true);
   QJsonObject selectOutcome(const QString &viewRef, bool ok, const QString &code,
                             const QString &detail);
 

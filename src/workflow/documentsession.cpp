@@ -55,7 +55,7 @@ void DocumentSession::close() {
     m_catalog=nullptr;m_sourceStore.reset();m_operations.clear();m_observations.clear();m_projection={};
     m_interpretation.reset();m_interpretationError.clear();
     m_projectionSequence=~quint64(0);m_revision=0;m_documentId.clear();m_projectDir.clear();m_loadError.clear();m_readOnly=false;
-    m_bindingProjectionRevision=~quint64(0);m_effectiveBindings.clear();m_resourceBindingIds.clear();m_persistentIdentity=false;
+    m_bindingProjectionRevision=~quint64(0);m_effectiveBindings.clear();m_resourceBindingIds.clear();m_wellTimeDepthSlots.clear();m_persistentIdentity=false;
     if(!dropped.operationId.isEmpty())emit commandFinished(dropped);
     emit sessionChanged(m_epoch);
 }
@@ -79,7 +79,7 @@ void DocumentSession::project() const {
     }
     if(m_bindingProjectionRevision==m_revision) return;
     if(!m_projection.error.isEmpty()) {
-        m_effectiveBindings.clear();m_resourceBindingIds.clear();m_bindingProjectionRevision=m_revision;return;
+        m_effectiveBindings.clear();m_resourceBindingIds.clear();m_wellTimeDepthSlots.clear();m_bindingProjectionRevision=m_revision;return;
     }
     m_effectiveBindings=m_projection.bindings;
     QHash<QString,QString> legacySlots,currentFileSources;
@@ -107,7 +107,17 @@ void DocumentSession::project() const {
     for(auto it=legacySlots.cbegin();it!=legacySlots.cend();++it)
         if(m_projection.fileRepresentatives.value(it.key())!=it.value())m_effectiveBindings.remove(it.value());
     m_resourceBindingIds.clear();
-    for(const auto &binding:m_effectiveBindings) m_resourceBindingIds.insert(binding.resourceKey(),binding.id);
+    m_wellTimeDepthSlots.clear();
+    for(const auto &binding:m_effectiveBindings) {
+        m_resourceBindingIds.insert(binding.resourceKey(),binding.id);
+        if(binding.resourceKind==QLatin1String("well") && binding.role==QLatin1String("time_depth") &&
+           !binding.resourceId.isEmpty() && !binding.scope.isEmpty() && hasRelationBinding(binding)) {
+            m_wellTimeDepthSlots[binding.resourceId][binding.scope].append(binding.id);
+        }
+    }
+    for(auto &slotsMap:m_wellTimeDepthSlots) {
+        for(auto &ids:slotsMap) std::sort(ids.begin(),ids.end());
+    }
     m_bindingProjectionRevision=m_revision;
 }
 QVector<SourceRecord> DocumentSession::sources() const {

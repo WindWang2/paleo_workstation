@@ -236,6 +236,10 @@ const Row kRows[] = {
     {"seismic.trace_relative_inversion", CommandKind::Compute, "seismic", QT_TRANSLATE_NOOP("PaleoCommands", "单道相对阻抗反演"),
      QT_TRANSLATE_NOOP("PaleoCommands", "对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=去均值对数相对阻抗，sparse_spike=种子 1 递推相对阻抗；固定 lowFreq=nullptr，不输出绝对声阻抗），要求显式 Ricker 子波与正 amplitude_scale。prepare 物化全道与子波快照，compute-only 生成四端口私有成果（REFLECTIVITY.f32/RELATIVE.f32/WAVELET.json/QC.json），publish 成组提交而不重算。"),
      SurfaceAgent, "stage", "seismic.trace_relative_inversion"},
+    // L1 井曲线合成地震记录原子：Agent-only，不新增 ribbon 入口。
+    {"well.synthetic_trace", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "井曲线合成地震记录"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 < ricker_hz < 250，缺省 25 Hz）。prepare 物化不可变数值快照，compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le/AMPLITUDE.f32le/QC.json），publish 成组提交而不重算。"),
+     SurfaceAgent, "stage", "well.synthetic_trace"},
     // I2 地层单元 ONNX 原子：能力是 Callable，但此前缺这一行——登记表自检
     // （agentSurfaceIsExactlyCallableCapabilities）在基线上即差这一项；按 I1 同款补齐。
     {"unit.onnx_predict", CommandKind::Compute, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "地层单元 ONNX 预测"),

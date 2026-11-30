@@ -31102,6 +31102,138 @@ PDF：%3
     <context>
         <name>QObject</name>
         <message>
+            <source>Catalog 来源版本 ID</source>
+            <translation>Catalog source version ID</translation>
+        </message>
+        <message>
+            <source>模型井十进制 ID</source>
+            <translation>Model well decimal ID</translation>
+        </message>
+        <message>
+            <source>模型曲线组十进制 ID</source>
+            <translation>Model log set decimal ID</translation>
+        </message>
+        <message>
+            <source>模型曲线十进制 ID</source>
+            <translation>Model curve decimal ID</translation>
+        </message>
+        <message>
+            <source>已声明物理单位</source>
+            <translation>Declared physical unit</translation>
+        </message>
+        <message>
+            <source>仅支持 MD</source>
+            <translation>MD only</translation>
+        </message>
+        <message>
+            <source>已声明深度单位（m/ft）</source>
+            <translation>Declared depth unit (m/ft)</translation>
+        </message>
+        <message>
+            <source>已声明 MD 起算面</source>
+            <translation>Declared MD reference datum</translation>
+        </message>
+        <message>
+            <source>十进制曲线总样点数</source>
+            <translation>Decimal total curve sample count</translation>
+        </message>
+        <message>
+            <source>可选已确认井支键</source>
+            <translation>Optional confirmed wellbore key</translation>
+        </message>
+        <message>
+            <source>已确认主选择 binding ID</source>
+            <translation>Confirmed primary selection binding ID</translation>
+        </message>
+        <message>
+            <source>paleo.query_project 返回的完整 well_ref 对象</source>
+            <translation>Complete well_ref object returned by paleo.query_project</translation>
+        </message>
+        <message>
+            <source>显式选择读取 processed (true) 或 raw (false) 曲线</source>
+            <translation>Explicitly choose processed (true) or raw (false) curves</translation>
+        </message>
+        <message>
+            <source>compute-only 继承 prepare 或 publish 提交已计算成果的持久 operationId</source>
+            <translation>Persistent operationId from prepare (compute-only) or compute-only (publish)</translation>
+        </message>
+        <message>
+            <source>发现合成地震记录时深选择</source>
+            <translation>Discover synthetic seismogram time-depth selections</translation>
+        </message>
+        <message>
+            <source>只读：对给定 well_ref 分页列出当前文档中已持久化、Confirmed+primary 且对应 use 唯一的类型化 TimeDepth 候选（td_ref）。不读取曲线或时深样点，不创建、切换或确认选择。曲线窗引用由 paleo.query_project(topic='well_curves') 分页获取。</source>
+            <translation>Read-only: list persisted Confirmed+primary TimeDepth candidates with unique use (td_ref) for the given well_ref in the current document. Does not read samples or create/switch/confirm selections. Acquire curve window refs via paleo.query_project(topic='well_curves').</translation>
+        </message>
+        <message>
+            <source>每页返回候选数（1–%1，缺省 %2）</source>
+            <translation>Candidates per page (1-%1, default %2)</translation>
+        </message>
+        <message>
+            <source>上一页 next_cursor（绑定文档/epoch/Catalog 修订与模型头）</source>
+            <translation>Previous page next_cursor (bound to document/epoch/Catalog revision and model head)</translation>
+        </message>
+        <message>
+            <source>井曲线合成地震记录</source>
+            <translation>Well log synthetic seismogram</translation>
+        </message>
+        <message>
+            <source>基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 &lt; ricker_hz &lt; 250，缺省 25 Hz）。prepare 物化不可变数值快照并返回持久 operationId；compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le / AMPLITUDE.f32le / QC.json）；publish 成组提交为 agent_result 而不重算。</source>
+            <translation>Compute a fixed 2 ms zero-phase Ricker normalized synthetic seismogram (0 &lt; ricker_hz &lt; 250, default 25 Hz) from identical-axis contiguous AC/DEN windows with declared MD/unit/reference and a confirmed per-well TimeDepth selection. prepare materializes an immutable numeric snapshot and returns a persistent operationId; compute-only inherits prepare to stage 3 private outputs (TIME.f64le, AMPLITUDE.f32le, QC.json); publish commits them as an agent_result without recomputing.</translation>
+        </message>
+        <message>
+            <source>调用方请求号（幂等键）</source>
+            <translation>Caller request ID (idempotency key)</translation>
+        </message>
+        <message>
+            <source>执行阶段：prepare / compute-only / publish</source>
+            <translation>Execution phase: prepare / compute-only / publish</translation>
+        </message>
+        <message>
+            <source>prepare：{well_ref, ac, den, td_ref, processed}；compute-only/publish：{source_operation_id}</source>
+            <translation>prepare: {well_ref, ac, den, td_ref, processed}; compute-only/publish: {source_operation_id}</translation>
+        </message>
+        <message>
+            <source>prepare 可选：{ricker_hz}（0 &lt; Hz &lt; 250，缺省 25）；继承阶段省略</source>
+            <translation>Optional for prepare: {ricker_hz} (0 &lt; Hz &lt; 250, default 25); omit for inherited phases</translation>
+        </message>
+        <message>
+            <source>能力契约版本；v1 仅接受 1</source>
+            <translation>Capability contract version; v1 accepts only 1</translation>
+        </message>
+        <message>
+            <source>绑定模式；v1 仅支持 pinned-value</source>
+            <translation>Binding mode; v1 supports only pinned-value</translation>
+        </message>
+        <message>
+            <source>读取合成地震记录成果</source>
+            <translation>Read synthetic seismogram results</translation>
+        </message>
+        <message>
+            <source>只读：按样点窗口或游标认证读取 paleo.synthetic_trace 已计算或已发布成果中的真实 TWT(ms)、归一化无量纲振幅、有限 QC 摘要及当前性三态。不接受文件路径，不触发重算或显示。</source>
+            <translation>Read-only: authenticated paginated read of true TWT(ms), normalized dimensionless amplitude, bounded QC summary, and 3-state currentness from a computed or published paleo.synthetic_trace operation. Accepts no file paths; triggers no recomputation or display.</translation>
+        </message>
+        <message>
+            <source>paleo.synthetic_trace 返回的 operationId</source>
+            <translation>operationId returned by paleo.synthetic_trace</translation>
+        </message>
+        <message>
+            <source>起始样号（0 起，缺省 0；提供 cursor 时须省略）</source>
+            <translation>First sample index (0-based, default 0; omit when passing cursor)</translation>
+        </message>
+        <message>
+            <source>每页样点数（1–%1，缺省 %2）</source>
+            <translation>Samples per page (1-%1, default %2)</translation>
+        </message>
+        <message>
+            <source>上一页 next_cursor（绑定会话作用域与成果摘要）</source>
+            <translation>Previous page next_cursor (bound to session scope and result digests)</translation>
+        </message>
+        <message>
+            <source>Ricker 子波主频（Hz，0 &lt; ricker_hz &lt; 250，缺省 25）</source>
+            <translation>Ricker wavelet dominant frequency (Hz, 0 &lt; ricker_hz &lt; 250, default 25)</translation>
+        </message>
+        <message>
             <source>批量约束稳定身份重复：%1</source>
             <translation>Duplicate stable constraint identity in batch: %1</translation>
         </message>
@@ -60415,6 +60547,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </context>
     <context>
         <name>PaleoCommands</name>
+        <message>
+            <source>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</source>
+            <translation>Read-only discovery of confirmed unique TimeDepth use refs for a well; reads no curve or time-depth samples</translation>
+        </message>
+        <message>
+            <source>只读认证分页读取合成地震记录 TWT—归一化振幅数值与 QC；不触发计算或显示</source>
+            <translation>Read-only authenticated paginated read of synthetic seismogram TWT, normalized amplitude values, and QC; triggers no compute or display</translation>
+        </message>
+        <message>
+            <source>基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 &lt; ricker_hz &lt; 250，缺省 25 Hz）。prepare 物化不可变数值快照，compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le/AMPLITUDE.f32le/QC.json），publish 成组提交而不重算。</source>
+            <translation>Compute a fixed 2 ms zero-phase Ricker normalized synthetic seismogram (0 &lt; ricker_hz &lt; 250, default 25 Hz) from identical-axis contiguous AC/DEN windows with declared MD/unit/reference and a confirmed per-well TimeDepth selection. prepare materializes an immutable numeric snapshot, compute-only inherits prepare to stage 3 private outputs (TIME.f64le/AMPLITUDE.f32le/QC.json), and publish commits them as a group without recomputing.</translation>
+        </message>
         <message>
             <source>复制工程到数据盘并打开</source>
             <translation>Copy project to the data drive and open it</translation>

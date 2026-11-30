@@ -244,6 +244,7 @@ void TestAiChatProjectQuery::toolTableGainsQueryAndLineageSpecs() {
     "paleo.well_view_set_tracks", "paleo.well_view_set_curve_display",
     "paleo.well_view_set_depth_view", "paleo.well_view_clear_overrides",
     "paleo.trace_inversion_inputs", "paleo.trace_relative_inversion", "paleo.trace_inversion_read", // K1：受管单道相对阻抗反演原子
+    "paleo.synthetic_inputs", "paleo.synthetic_trace", "paleo.synthetic_trace_read", // L1：受管井曲线合成地震记录原子
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs"};
   names.sort();expected.sort();

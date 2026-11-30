@@ -31235,6 +31235,138 @@ PDF：%3
 <context>
     <name>QObject</name>
     <message>
+        <source>Catalog 来源版本 ID</source>
+        <translation>Catalog 来源版本 ID</translation>
+    </message>
+    <message>
+        <source>模型井十进制 ID</source>
+        <translation>模型井十进制 ID</translation>
+    </message>
+    <message>
+        <source>模型曲线组十进制 ID</source>
+        <translation>模型曲线组十进制 ID</translation>
+    </message>
+    <message>
+        <source>模型曲线十进制 ID</source>
+        <translation>模型曲线十进制 ID</translation>
+    </message>
+    <message>
+        <source>已声明物理单位</source>
+        <translation>已声明物理单位</translation>
+    </message>
+    <message>
+        <source>仅支持 MD</source>
+        <translation>仅支持 MD</translation>
+    </message>
+    <message>
+        <source>已声明深度单位（m/ft）</source>
+        <translation>已声明深度单位（m/ft）</translation>
+    </message>
+    <message>
+        <source>已声明 MD 起算面</source>
+        <translation>已声明 MD 起算面</translation>
+    </message>
+    <message>
+        <source>十进制曲线总样点数</source>
+        <translation>十进制曲线总样点数</translation>
+    </message>
+    <message>
+        <source>可选已确认井支键</source>
+        <translation>可选已确认井支键</translation>
+    </message>
+    <message>
+        <source>已确认主选择 binding ID</source>
+        <translation>已确认主选择 binding ID</translation>
+    </message>
+    <message>
+        <source>paleo.query_project 返回的完整 well_ref 对象</source>
+        <translation>paleo.query_project 返回的完整 well_ref 对象</translation>
+    </message>
+    <message>
+        <source>显式选择读取 processed (true) 或 raw (false) 曲线</source>
+        <translation>显式选择读取 processed (true) 或 raw (false) 曲线</translation>
+    </message>
+    <message>
+        <source>compute-only 继承 prepare 或 publish 提交已计算成果的持久 operationId</source>
+        <translation>compute-only 继承 prepare 或 publish 提交已计算成果的持久 operationId</translation>
+    </message>
+    <message>
+        <source>发现合成地震记录时深选择</source>
+        <translation>发现合成地震记录时深选择</translation>
+    </message>
+    <message>
+        <source>只读：对给定 well_ref 分页列出当前文档中已持久化、Confirmed+primary 且对应 use 唯一的类型化 TimeDepth 候选（td_ref）。不读取曲线或时深样点，不创建、切换或确认选择。曲线窗引用由 paleo.query_project(topic='well_curves') 分页获取。</source>
+        <translation>只读：对给定 well_ref 分页列出当前文档中已持久化、Confirmed+primary 且对应 use 唯一的类型化 TimeDepth 候选（td_ref）。不读取曲线或时深样点，不创建、切换或确认选择。曲线窗引用由 paleo.query_project(topic='well_curves') 分页获取。</translation>
+    </message>
+    <message>
+        <source>每页返回候选数（1–%1，缺省 %2）</source>
+        <translation>每页返回候选数（1–%1，缺省 %2）</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor（绑定文档/epoch/Catalog 修订与模型头）</source>
+        <translation>上一页 next_cursor（绑定文档/epoch/Catalog 修订与模型头）</translation>
+    </message>
+    <message>
+        <source>井曲线合成地震记录</source>
+        <translation>井曲线合成地震记录</translation>
+    </message>
+    <message>
+        <source>基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 &lt; ricker_hz &lt; 250，缺省 25 Hz）。prepare 物化不可变数值快照并返回持久 operationId；compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le / AMPLITUDE.f32le / QC.json）；publish 成组提交为 agent_result 而不重算。</source>
+        <translation>基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 &lt; ricker_hz &lt; 250，缺省 25 Hz）。prepare 物化不可变数值快照并返回持久 operationId；compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le / AMPLITUDE.f32le / QC.json）；publish 成组提交为 agent_result 而不重算。</translation>
+    </message>
+    <message>
+        <source>调用方请求号（幂等键）</source>
+        <translation>调用方请求号（幂等键）</translation>
+    </message>
+    <message>
+        <source>执行阶段：prepare / compute-only / publish</source>
+        <translation>执行阶段：prepare / compute-only / publish</translation>
+    </message>
+    <message>
+        <source>prepare：{well_ref, ac, den, td_ref, processed}；compute-only/publish：{source_operation_id}</source>
+        <translation>prepare：{well_ref, ac, den, td_ref, processed}；compute-only/publish：{source_operation_id}</translation>
+    </message>
+    <message>
+        <source>prepare 可选：{ricker_hz}（0 &lt; Hz &lt; 250，缺省 25）；继承阶段省略</source>
+        <translation>prepare 可选：{ricker_hz}（0 &lt; Hz &lt; 250，缺省 25）；继承阶段省略</translation>
+    </message>
+    <message>
+        <source>能力契约版本；v1 仅接受 1</source>
+        <translation>能力契约版本；v1 仅接受 1</translation>
+    </message>
+    <message>
+        <source>绑定模式；v1 仅支持 pinned-value</source>
+        <translation>绑定模式；v1 仅支持 pinned-value</translation>
+    </message>
+    <message>
+        <source>读取合成地震记录成果</source>
+        <translation>读取合成地震记录成果</translation>
+    </message>
+    <message>
+        <source>只读：按样点窗口或游标认证读取 paleo.synthetic_trace 已计算或已发布成果中的真实 TWT(ms)、归一化无量纲振幅、有限 QC 摘要及当前性三态。不接受文件路径，不触发重算或显示。</source>
+        <translation>只读：按样点窗口或游标认证读取 paleo.synthetic_trace 已计算或已发布成果中的真实 TWT(ms)、归一化无量纲振幅、有限 QC 摘要及当前性三态。不接受文件路径，不触发重算或显示。</translation>
+    </message>
+    <message>
+        <source>paleo.synthetic_trace 返回的 operationId</source>
+        <translation>paleo.synthetic_trace 返回的 operationId</translation>
+    </message>
+    <message>
+        <source>起始样号（0 起，缺省 0；提供 cursor 时须省略）</source>
+        <translation>起始样号（0 起，缺省 0；提供 cursor 时须省略）</translation>
+    </message>
+    <message>
+        <source>每页样点数（1–%1，缺省 %2）</source>
+        <translation>每页样点数（1–%1，缺省 %2）</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor（绑定会话作用域与成果摘要）</source>
+        <translation>上一页 next_cursor（绑定会话作用域与成果摘要）</translation>
+    </message>
+    <message>
+        <source>Ricker 子波主频（Hz，0 &lt; ricker_hz &lt; 250，缺省 25）</source>
+        <translation>Ricker 子波主频（Hz，0 &lt; ricker_hz &lt; 250，缺省 25）</translation>
+    </message>
+    <message>
         <source>批量约束稳定身份重复：%1</source>
         <translation>批量约束稳定身份重复：%1</translation>
     </message>
@@ -60623,6 +60755,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
 </context>
 <context>
     <name>PaleoCommands</name>
+    <message>
+        <source>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</source>
+        <translation>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</translation>
+    </message>
+    <message>
+        <source>只读认证分页读取合成地震记录 TWT—归一化振幅数值与 QC；不触发计算或显示</source>
+        <translation>只读认证分页读取合成地震记录 TWT—归一化振幅数值与 QC；不触发计算或显示</translation>
+    </message>
+    <message>
+        <source>基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 &lt; ricker_hz &lt; 250，缺省 25 Hz）。prepare 物化不可变数值快照，compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le/AMPLITUDE.f32le/QC.json），publish 成组提交而不重算。</source>
+        <translation>基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 &lt; ricker_hz &lt; 250，缺省 25 Hz）。prepare 物化不可变数值快照，compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le/AMPLITUDE.f32le/QC.json），publish 成组提交而不重算。</translation>
+    </message>
     <message>
         <source>复制工程到数据盘并打开</source>
         <translation>复制工程到数据盘并打开</translation>

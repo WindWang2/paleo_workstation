@@ -3,6 +3,7 @@
 #include "catalog/documentsourceprojection.h"
 #include "services/documentrelationresolver.h"
 #include "services/hostcallcontext.h"
+#include <QMap>
 #include <QObject>
 #include <QPointer>
 #include <memory>
@@ -24,6 +25,24 @@ struct RelationChoiceView {
     ModelObjectRef selectedObject;
     bool selected=false; // Metadata choice only; neither readiness nor physical semantics.
     QString code,detail;
+};
+struct TimeDepthCandidate {
+    QString bindingId;
+    RelationUseSpec use;
+    ModelObjectRef objectRef;
+    SourceRecord source;
+    QString selectionCode;
+};
+struct TimeDepthCandidatePage {
+    bool ok=false;
+    QString code;
+    quint64 documentEpoch=0;
+    quint64 catalogRevision=0;
+    QVector<TimeDepthCandidate> items;
+    int slotsScanned=0;
+    int bindingsScanned=0;
+    bool hasMore=false;
+    QString lastScopeKey;
 };
 // One active project, many consumers. Binding performs metadata-only restoration;
 // source byte access is explicit and goes through the task service.
@@ -63,6 +82,10 @@ public:
     SourceCommandResult confirmWellboreSource(const WellboreSourceConfirmation &confirmation);
     RelationChoiceView relationView(const RelationUseSpec &use) const;
     RelationResolveRequest relationRequest(const RelationUseSpec &use,QString *error=nullptr) const;
+    TimeDepthCandidatePage timeDepthCandidates(const QString &wellEntityId,qlonglong modelWellId,
+                                               const QString &afterScopeKey,int pageSize,
+                                               int maxSlotsScan,int maxBindingsScan) const;
+    QStringList timeDepthSlotBindings(const QString &wellEntityId,const QString &scopeKey) const;
     SourceCommandResult resolveRelation(const RelationUseSpec &use);
     InterpretationSelection interpretationSelection() const;
     std::shared_ptr<const InterpretationReadPlan> captureInterpretationPlan() const;
@@ -108,6 +131,7 @@ private:
     mutable quint64 m_bindingProjectionRevision=~quint64(0);
     mutable QHash<QString,SourceBinding> m_effectiveBindings;
     mutable QMultiHash<QString,QString> m_resourceBindingIds;
+    mutable QHash<QString,QMap<QString,QStringList>> m_wellTimeDepthSlots;
     QHash<QString,QJsonObject> m_operations;
     QHash<QString,SourceState> m_observations;
     std::unique_ptr<DocumentSourceStore> m_sourceStore;

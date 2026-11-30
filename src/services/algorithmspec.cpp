@@ -10,6 +10,7 @@ void appendUnitOnnxSpec(QVector<AlgorithmSpec> *specs); // I2：unit.onnx_predic
 namespace paleo::geostat_atom { void appendGeostatAtomAlgorithmSpecs(QVector<AlgorithmSpec> *specs); }
 namespace paleo::petrophys_atom { void appendPetrophysCurveSpec(QVector<AlgorithmSpec> *specs); } // J1：native:petrophysics_curve
 namespace paleo::trace_inversion_atom { void appendTraceRelativeInversionSpec(QVector<AlgorithmSpec> *specs); } // K1：native:trace_relative_inversion
+namespace paleo::synthetic_atom { void appendSyntheticTraceSpec(QVector<AlgorithmSpec> *specs); } // L1：native:well_synthetic_trace
 
 namespace
 {
@@ -617,6 +618,8 @@ const QVector<AlgorithmSpec> &allSpecs()
     paleo::petrophys_atom::appendPetrophysCurveSpec(&specs);
     // K1 原生单道相对阻抗反演原子：native:trace_relative_inversion v1（bandlimited / sparse_spike）。
     paleo::trace_inversion_atom::appendTraceRelativeInversionSpec(&specs);
+    // L1 原生井曲线合成地震记录原子：native:well_synthetic_trace v1。
+    paleo::synthetic_atom::appendSyntheticTraceSpec(&specs);
     return specs;
   }();
   return kSpecs;

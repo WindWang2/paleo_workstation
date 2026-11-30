@@ -30,6 +30,11 @@ public:
                                        QObject *parent = nullptr);
   ~AgentSeismicDisplayAdapter() override;
 
+protected:
+  // 主剖面 Hide/Show 事件：关闭期间旧句柄仍可观察，重新显示的瞬间即重签——不依赖
+  // 下一次工具调用恰好撞见隐藏态（用户在两次调用之间关闭重开也不会漏）。
+  bool eventFilter(QObject *watched, QEvent *event) override;
+
   // 追加登记一个主剖面实例（上限 kMaxViews；宿主级测试自建 dock 用）。
   void registerDock(seismic::SeismicSectionDockWidget *dock);
 

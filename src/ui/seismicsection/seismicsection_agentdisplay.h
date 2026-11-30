@@ -115,6 +115,7 @@ public:
     void onContentLoaded(quint64 request);
     void onContentFailed(quint64 request, const QString &error);
     void onVolumeChanged();
+    void onVolumeInstalled();
     void noteUserField(quint32 field);
 
     // ---- 只读投影 ----
@@ -165,7 +166,7 @@ private:
     quint32 m_owned = 0;
     Values m_baseline;
     quint64 m_contentSerial = 1;
-    quint64 m_volumeSerial = 1;
+    quint64 m_volumeSerial = 0; // 每次 setVolume +1：首个加载的体即第 1 代
     quint32 m_takenOver = 0;
     bool m_contentValid = false;
     SourceBinding m_source;

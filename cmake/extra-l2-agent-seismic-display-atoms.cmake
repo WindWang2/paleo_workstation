@@ -23,6 +23,7 @@ target_sources(paleo_workflow PRIVATE
   src/workflow/aichattoolrunner_seismicdisplay.cpp)
 target_sources(paleo_ui PRIVATE
   src/ui/seismicsection/seismicsectioncanvas_agent.cpp
+  src/ui/seismicsection/seismicsection_agentdisplay.h
   src/ui/seismicsection/seismicsectiondock_agentdisplay.cpp
   src/ui/agentseismicdisplayadapter.cpp
   src/ui/paleomainwindow_agent_seismicdisplay.cpp)

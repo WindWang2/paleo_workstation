@@ -24,6 +24,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHostAddress>
+#include <QSettings>
+#include <QSlider>
 #include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -39,6 +41,8 @@ using namespace l2_fixture;
 using namespace paleo;
 
 namespace sd = paleo::agent::seismicdisplay;
+using seismic::SgyVolume;
+using seismic::SeismicTaskService;
 
 namespace {
 
@@ -288,7 +292,7 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
     dock.setVolume(std::make_shared<SgyVolume>(std::move(volume)));
     QVERIFY(waitFor([&] { return !extracted.isEmpty(); }));
     dock.agentDisplay()->bindSource(QStringLiteral("ast-l2-seismic"), QStringLiteral("ver-l2-seismic-raw"));
-    auto adapter = std::make_unique<sd::AgentSeismicDisplayAdapter>(&dock);
+    auto adapter = std::make_unique<::AgentSeismicDisplayAdapter>(&dock);
     sd::AgentSeismicDisplay *orchestrator =
         installAgentSeismicDisplayAccess(fixture.runner(), &fixture.chat, adapter.get());
     QVERIFY(orchestrator != nullptr);
@@ -339,7 +343,7 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
                                   .value(QStringLiteral("line_number")).toInt());
         const QJsonObject display = view.value(QStringLiteral("display")).toObject();
         facts << QStringLiteral("cm=%1").arg(string(display, QStringLiteral("color_map")))
-              << QStringLiteral("gain=%1").arg(string(display, QStringLiteral("gain")))
+              << QStringLiteral("gain=%1").arg(display.value(QStringLiteral("gain")).toDouble())
               << QStringLiteral("overrides=%1")
                      .arg(view.value(QStringLiteral("agent_overrides")).toObject()
                               .value(QStringLiteral("count")).toInt());
@@ -363,7 +367,10 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
             }
         }
         const Delivered &only = turn.last();
-        if (!only.ok())
+        // 轮 5 首步的 get 用旧 view_ref：预期失败（invalid_view_ref），不是问题。
+        const bool expectedStale = turnIndex == 4 && turn.size() == 1 && only.name == kGetTool &&
+                                   only.code() == QLatin1String("invalid_view_ref");
+        if (!only.ok() && !expectedStale)
             return fail(text, only.name + QStringLiteral(": ") + only.code());
         switch (turnIndex) {
         case 0:
@@ -379,8 +386,8 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
                 return {call(QStringLiteral("g1"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
             }
             seen.firstGet = only.payload;
-            seen.firstLine = only.view().value(QStringLiteral("displayed")).toObject()
-                                 .value(QStringLiteral("line_number")).toString();
+            seen.firstLine = QString::number(only.view().value(QStringLiteral("displayed")).toObject()
+                                                .value(QStringLiteral("line_number")).toInt());
             viewFacts(only, text);
             return {};
         case 1:
@@ -402,8 +409,8 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
                 if (string(only.payload, QStringLiteral("status")) != QLatin1String("ready"))
                     return fail(text, QStringLiteral("select status=") +
                                          string(only.payload, QStringLiteral("status")));
-                seen.selectedLine = only.payload.value(QStringLiteral("displayed")).toObject()
-                                        .value(QStringLiteral("line_number")).toString();
+                seen.selectedLine = QString::number(only.payload.value(QStringLiteral("displayed")).toObject()
+                                                   .value(QStringLiteral("line_number")).toInt());
                 return {call(QStringLiteral("g3"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
             }
             if (string(only.view(), QStringLiteral("content_ref")).isEmpty())
@@ -425,7 +432,7 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
                 if (string(only.payload, QStringLiteral("status")) != QLatin1String("applied"))
                     return fail(text, QStringLiteral("set_render status=") +
                                          string(only.payload, QStringLiteral("status")));
-                return {call(QStringLiteral("n1"), kSetGainTool),
+                return {call(QStringLiteral("n1"), kSetGainTool,
                             QJsonObject{{QStringLiteral("view_ref"), seen.viewRef},
                                         {QStringLiteral("content_ref"), seen.contentRef},
                                         {QStringLiteral("state_token"), only.payload.value(QStringLiteral("state_token"))},
@@ -436,7 +443,7 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
                 if (string(only.payload, QStringLiteral("status")) != QLatin1String("applied"))
                     return fail(text, QStringLiteral("set_gain status=") +
                                          string(only.payload, QStringLiteral("status")));
-                return {call(QStringLiteral("v1"), kSetViewportTool),
+                return {call(QStringLiteral("v1"), kSetViewportTool,
                             QJsonObject{{QStringLiteral("view_ref"), seen.viewRef},
                                         {QStringLiteral("content_ref"), seen.contentRef},
                                         {QStringLiteral("state_token"), only.payload.value(QStringLiteral("state_token"))},
@@ -533,7 +540,7 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
     QVERIFY(std::abs(dock.canvas()->gain() - 2.0f) < 1e-6f);
     QVERIFY(dock.canvas()->polarityInverted());
     QVERIFY(std::abs(dock.canvas()->verticalExaggeration() - 2.0) < 1e-9);
-    QCOMPARE(dock.agent()->ownedFields(),
+    QCOMPARE(dock.agentDisplay()->ownedFields(),
              quint64(AgentDisplay::FColorMap | AgentDisplay::FContrast | AgentDisplay::FGain |
                       AgentDisplay::FPolarity | AgentDisplay::FViewport));
     QVERIFY2(finalText().contains(QStringLiteral("cm=grayscale")), qPrintable(finalText()));

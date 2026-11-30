@@ -7,8 +7,11 @@
 // 归还归助手的字段；在途取片下适配器销毁/编排器取消都不产生悬垂回调且不回滚
 // 已发生的显示事实；时间切片模式阻塞导航与视窗；来源文件消失时取片如实失败且
 // 不泄露路径。
+#include <QDeadlineTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QSettings>
+#include <QThread>
 
 #include <atomic>
 #include <memory>
@@ -35,7 +38,7 @@ void saturateGate(seismic::SeismicTaskService &svc, std::atomic_bool &release)
 {
     for (int i = 0; i < seismic::SeismicTaskService::kMaxConcurrentTasks; ++i)
         svc.startBounded(QStringLiteral("filler-%1").arg(i),
-                         [&release](seismic::PaleoTask *) {
+                         [&release](::PaleoTask *) {
                              for (QDeadlineTimer timer(30'000);
                                   !release.load(std::memory_order_acquire) && !timer.hasExpired();)
                                  QThread::msleep(5);
@@ -108,9 +111,11 @@ void TestL2SeismicDisplayLifecycle::closeReopenResignsHandles()
     Outcome set = host.call(tool(sd::kSetRenderTool),
                             {{QStringLiteral("view_ref"), newView},
                              {QStringLiteral("content_ref"), oldContent},
-                             {QStringLiteral("state_token"), QStringLiteral("00000000000000000000000000000000")}});
+                             {QStringLiteral("state_token"), QStringLiteral("00000000000000000000000000000000")},
+                             {QStringLiteral("contrast"), 1.4}});
     QVERIFY(!set.ok());
-    QVERIFY(set.code() == QStringLiteral("invalid_content_ref") || set.code() == QStringLiteral("state_stale"));
+    QVERIFY2(set.code() == QStringLiteral("invalid_content_ref") || set.code() == QStringLiteral("state_stale"),
+             qPrintable(set.code() + " " + compact(set.payload())));
     const Outcome reopened = host.call(tool(sd::kViewGetTool), {{QStringLiteral("view_ref"), newView}});
     QVERIFY(reopened.ok());
     QCOMPARE(viewOf(reopened).value(QStringLiteral("visible")).toBool(), true);
@@ -155,10 +160,10 @@ void TestL2SeismicDisplayLifecycle::volumeSwitchInvalidatesHandlesAndReturnsOwne
     QVERIFY(set.ok());
     const QString oldContent = string(viewOf(got), "content_ref");
     const QString cursor = string(viewOf(got).value(QStringLiteral("axis_candidates")).toObject(), "next_cursor");
-    SgyVolume volume;
+    seismic::SgyVolume volume;
     std::string why;
     QVERIFY2(volume.Load(host.segy.toStdString(), why), why.c_str());
-    host.dock.setVolume(std::make_shared<SgyVolume>(std::move(volume)));
+    host.dock.setVolume(std::make_shared<seismic::SgyVolume>(std::move(volume)));
     QVERIFY(waitFor([&] { return host.canvas()->hasData(); }));
     QVERIFY(waitFor([&] { return !host.agent()->pending().active; }));
     // 归还：助手的色标/增益在换体时回到用户值；归属清零；代次推进。
@@ -172,11 +177,11 @@ void TestL2SeismicDisplayLifecycle::volumeSwitchInvalidatesHandlesAndReturnsOwne
     QVERIFY(string(viewOf(fresh), "content_ref") != oldContent);
     QCOMPARE(viewOf(fresh).value(QStringLiteral("source")).toObject().value(QStringLiteral("trust")).toString(),
              QStringLiteral("unbound")); // 换体后宿主未重新登记来源
-    // 旧内容句柄：invalid_content_ref（不是 stale_state_token，不写任何显示）。
+    // 旧内容句柄：invalid_content_ref（内容先于代次判定；不写任何显示）。
     set = host.call(tool(sd::kSetGainTool),
                     NativeHost::mutateArgs(got, {{QStringLiteral("gain"), 2.0}}));
     QVERIFY(!set.ok());
-    QCOMPARE(set.code(), QStringLiteral("state_stale"));
+    QCOMPARE(set.code(), QStringLiteral("invalid_content_ref"));
     set = host.call(tool(sd::kSetGainTool),
                     {{QStringLiteral("view_ref"), string(viewOf(fresh), "view_ref")},
                      {QStringLiteral("content_ref"), oldContent},
@@ -202,22 +207,19 @@ void TestL2SeismicDisplayLifecycle::volumeSwitchInvalidatesHandlesAndReturnsOwne
 void TestL2SeismicDisplayLifecycle::adapterDestroyClosesInFlightSelectWithoutDangling()
 {
     NativeHost &host = *m_host;
-    const Outcome got = host.get();
+    // 供给来自可销毁的适配器（主窗先于会话关闭的场景）。
+    auto late = std::make_unique<::AgentSeismicDisplayAdapter>(&host.dock);
+    host.display.setAccess(late.get(), late.get());
     std::atomic_bool release{false};
     saturateGate(host.svc, release); // 取片排队：回执悬挂
+    const Outcome got = host.get();
     Outcome pending;
     request(host.display, tool(sd::kSelectSliceTool), host.selectArgs(got, QStringLiteral("inline"), 1012), pending);
     QTest::qWait(50);
     QVERIFY(!pending.delivered());
     QVERIFY(host.agent()->pending().active && host.agent()->pending().agentOwned);
-    // 适配器销毁（主窗先于会话关闭）：在途回执被关闭——编排器不再收到任何触达
-    // 已销毁适配器的回调；供给自动失效（owner 守卫）。
-    auto late = std::make_unique<paleo::agent::seismicdisplay::AgentSeismicDisplayAdapter>(&host.dock);
-    host.display.setAccess(late.get(), late.get());
-    Outcome pendingLate;
-    request(host.display, tool(sd::kSelectSliceTool), host.selectArgs(got, QStringLiteral("inline"), 1003), pendingLate);
-    QTest::qWait(30);
-    QVERIFY(!pendingLate.delivered());
+    // 适配器销毁：在途回执被关闭——编排器不再收到任何触达已销毁适配器的回调；
+    // 供给自动失效（owner 守卫），工具如实报不可用。
     late.reset();
     QCOMPARE(host.display.unavailabilityReason(tool(sd::kViewGetTool)),
              QStringLiteral("seismic_display_provider_unavailable"));
@@ -227,15 +229,32 @@ void TestL2SeismicDisplayLifecycle::adapterDestroyClosesInFlightSelectWithoutDan
     release = true;
     QVERIFY(waitFor([&] { return !host.agent()->pending().active; }));
     QTest::qWait(80);
-    QVERIFY(!pending.delivered() && !pendingLate.delivered()); // 取消/销毁后都不再有终态
-    // 已发生的显示事实不回滚：最后受理的取片在后台完成，用户看到那条线。
-    QCOMPARE(host.canvas()->sectionRef().index, 1003);
+    QVERIFY(!pending.delivered()); // 销毁后不再有终态，也无悬垂回调
+    // 已发生的显示事实不回滚：已受理的取片在后台完成，用户看到那条线。
+    QCOMPARE(host.canvas()->sectionRef().index, 1012);
     // 重新供给后工具照常（同一真实主剖面）。
     host.display.setAccess(&host.adapter, &host.adapter);
     QCOMPARE(host.display.unavailabilityReason(tool(sd::kViewGetTool)), QString());
     const Outcome fresh = host.get();
     QCOMPARE(viewOf(fresh).value(QStringLiteral("displayed")).toObject()
-                 .value(QStringLiteral("line_number")).toInt(), 1003);
+                 .value(QStringLiteral("line_number")).toInt(), 1012);
+    // 切换供给会关闭在途回执但不取消 dock 任务：原生取片通道单在途，第二次取片在
+    // dock 任务收口前被如实拒绝（task_busy），不会排到已被作废的回执后面。
+    release = false;
+    saturateGate(host.svc, release);
+    Outcome superseded;
+    request(host.display, tool(sd::kSelectSliceTool), host.selectArgs(fresh, QStringLiteral("inline"), 1003), superseded);
+    QTest::qWait(50);
+    QVERIFY(!superseded.delivered());
+    host.display.cancel();
+    QVERIFY(!superseded.delivered());
+    Outcome busy = host.call(tool(sd::kSelectSliceTool), host.selectArgs(host.get(), QStringLiteral("inline"), 1000));
+    QVERIFY(!busy.ok());
+    QCOMPARE(busy.code(), QStringLiteral("blocked"));
+    QCOMPARE(string(busy.payload(), "reason"), QStringLiteral("task_busy"));
+    release = true;
+    QVERIFY(waitFor([&] { return !host.agent()->pending().active; }));
+    QVERIFY(!superseded.delivered());
 }
 
 void TestL2SeismicDisplayLifecycle::orchestratorCancelDropsReceiptAndKeepsVisibleFact()

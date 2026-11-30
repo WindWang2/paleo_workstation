@@ -113,12 +113,15 @@ public:
                      stateToken + QLatin1Char(':') + QString::fromUtf8(QJsonDocument(patch).toJson(QJsonDocument::Compact)));
         return nextResult;
     }
-    QJsonObject setGain(const QString &, const QString &, const QString &) override {
-        calls.append(QStringLiteral("set_gain"));
+    QJsonObject setGain(const QString &viewRef, const QString &contentRef, const QString &stateToken,
+                         const QJsonObject &patch) override {
+        calls.append(QStringLiteral("set_gain:") + viewRef + QLatin1Char(':') + contentRef +
+                     QLatin1Char(':') + stateToken + QLatin1Char(':') +
+                     QString::fromUtf8(QJsonDocument(patch).toJson(QJsonDocument::Compact)));
         return nextResult;
     }
     QJsonObject setViewport(const QString &, const QString &, const QString &,
-                            const QJsonObject &request) override {
+                             const QJsonObject &request) override {
         calls.append(QStringLiteral("set_viewport:") + request.value(QStringLiteral("mode")).toString());
         return nextResult;
     }
@@ -240,13 +243,24 @@ void TestL2SeismicDisplayContract::strictValidationGivesMachineCodes()
     const QString viewport = tool(sd::kSetViewportTool);
     const QString clear = tool(sd::kClearOverridesTool);
     const QJsonObject base = handles();
-    // 三条入口同一口径：专用校验、spec 外部校验、spec 基础校验。
-    const auto sameCode = [&](const QString &name, const QJsonObject &args, const QString &expected) {
-        QString a, b, c;
-        QCOMPARE(sd::validateSeismicDisplayArguments(name, args, &a), expected);
-        QCOMPARE(aiToolSpec(name).validateExternalArguments(args, &b), expected);
-        QCOMPARE(aiToolSpec(name).validateParameters(args, &c), expected);
-        QVERIFY2(a == b, qPrintable(a + QStringLiteral(" != ") + b));
+    // 两条严格入口同一口径：专用校验与 spec 外部校验（模型边界）必须给出同一机器码、
+    // 同一字段。宽松基础校验（validateParameters）只负责必填/类型/枚举，其未知键分支
+    // 转交同一严格解码器——所以仅「顶层未知键」一类要求三路一致（嵌套节点内的未知键
+    // 只有两条严格入口能看见）。
+    // 不一致时返回空串，由调用方的 QCOMPARE（期望字段名）抓住，并打印各路口径。
+    const auto sameCode = [&](const QString &name, const QJsonObject &args, const QString &expected,
+                              bool basicMirrors = true) {
+        QString a, b;
+        const QString direct = sd::validateSeismicDisplayArguments(name, args, &a);
+        const QString external = aiToolSpec(name).validateExternalArguments(args, &b);
+        const QString basic = aiToolSpec(name).validateParameters(args);
+        const bool basicApplies = basicMirrors && expected == QStringLiteral("unsupported_argument");
+        if (direct != expected || external != expected || a != b ||
+            (basicApplies && basic != expected)) {
+            qWarning().noquote() << QStringLiteral("validation mismatch") << name << direct
+                                 << external << basic << a << b << expected;
+            return QString();
+        }
         return a;
     };
     QCOMPARE(sameCode(list, {{QStringLiteral("page_size"), 0}}, QStringLiteral("argument_out_of_range")),
@@ -351,7 +365,9 @@ void TestL2SeismicDisplayContract::strictValidationGivesMachineCodes()
     args.insert(QStringLiteral("gain_curve"), QJsonArray{QJsonObject{{QStringLiteral("twt_ms"), 0.0},
                                                                       {QStringLiteral("gain"), 1.0},
                                                                       {QStringLiteral("color"), QStringLiteral("red")}}});
-    QCOMPARE(sameCode(gain, args, QStringLiteral("unsupported_argument")), QStringLiteral("gain_curve.0.color"));
+    QCOMPARE(sameCode(gain, args, QStringLiteral("unsupported_argument"),
+                     false /* 嵌套节点键：基础校验看不见 */),
+             QStringLiteral("gain_curve.0.color"));
     args = base;
     args.insert(QStringLiteral("gain_curve"),
                 nodes({{0.0, 1.0}, {100.0, 2.0}, {100.0, 3.0}}));
@@ -447,7 +463,11 @@ void TestL2SeismicDisplayContract::dispatchRoutesExactNamesOnly()
     QCOMPARE(dispatchAiTool(tool(sd::kSelectSliceTool), selectArgs()).status, AiToolDispatchStatus::Routed);
     QCOMPARE(dispatchAiTool(tool(sd::kSetRenderTool), handles()).status, AiToolDispatchStatus::Routed);
     QCOMPARE(dispatchAiTool(tool(sd::kSetGainTool), handles()).status, AiToolDispatchStatus::Routed);
-    QCOMPARE(dispatchAiTool(tool(sd::kSetViewportTool), handles()).status, AiToolDispatchStatus::Routed);
+    // set_viewport 的 mode 是必填键：只有三件套会被严格校验挡下（Disabled）。
+    QJsonObject fit = handles();
+    fit.insert(QStringLiteral("mode"), QStringLiteral("fit"));
+    QCOMPARE(dispatchAiTool(tool(sd::kSetViewportTool), fit).status, AiToolDispatchStatus::Routed);
+    QCOMPARE(dispatchAiTool(tool(sd::kSetViewportTool), handles()).status, AiToolDispatchStatus::Disabled);
     QCOMPARE(dispatchAiTool(tool(sd::kClearOverridesTool), handles()).status, AiToolDispatchStatus::Routed);
     // 分派目标：真实执行面的入口（编排 + 适配器 + 主剖面 dock）。
     const QString target = dispatchAiTool(tool(sd::kSetGainTool), handles()).target;
@@ -543,11 +563,24 @@ void TestL2SeismicDisplayContract::syncToolsPassThroughWithoutTouchingSelect()
     viewportArgs.insert(QStringLiteral("mode"), QStringLiteral("fit"));
     QVERIFY(l2_fixture::runDisplay(display, viewport, viewportArgs).ok());
     QVERIFY(l2_fixture::runDisplay(display, clear, base).ok());
+    // 修改类工具把「已校验实参」整体作为 patch 交给 Access（与 K2 setDepthView 同口径）：
+    // 三件套也在其内，真实适配器按字段名取用并忽略句柄键。
+    const auto patchJson = [](QJsonObject fields) {
+        fields.insert(QStringLiteral("view_ref"), kValidView);
+        fields.insert(QStringLiteral("content_ref"), kValidContent);
+        fields.insert(QStringLiteral("state_token"), kValidToken);
+        return QString::fromUtf8(QJsonDocument(fields).toJson(QJsonDocument::Compact));
+    };
+    QJsonObject gainFields;
+    gainFields.insert(QStringLiteral("gain_curve"), nodes({{0.0, 1.0}, {500.0, 2.0}}));
     const QStringList expectedCalls{
         QStringLiteral("list:4"), QStringLiteral("get:") + kValidView + QLatin1String(":inline"),
         QStringLiteral("set_render:") + kValidView + QLatin1Char(':') + kValidContent + QLatin1Char(':') + kValidToken +
-            QLatin1String(":{\"color_map\":\"grayscale\",\"contrast\":1.5}"),
-        QStringLiteral("set_gain"), QStringLiteral("set_viewport:fit"), QStringLiteral("clear_overrides")};
+            QLatin1Char(':') + patchJson({{QStringLiteral("color_map"), QStringLiteral("grayscale")},
+                                          {QStringLiteral("contrast"), 1.5}}),
+        QStringLiteral("set_gain:") + kValidView + QLatin1Char(':') + kValidContent +
+            QLatin1Char(':') + kValidToken + QLatin1Char(':') + patchJson(gainFields),
+        QStringLiteral("set_viewport:fit"), QStringLiteral("clear_overrides")};
     QCOMPARE(access.calls, expectedCalls);
     QCOMPARE(access.selectCalls, 0);
     // 失败回执（如 state_stale / invalid_content_ref / blocked）同样透传：ok=false 且 code 保留。

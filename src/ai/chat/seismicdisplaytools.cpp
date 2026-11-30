@@ -353,9 +353,10 @@ QString validateSeismicDisplayArguments(const QString &name, const QJsonObject &
         if (!nodes.at(index).isObject())
           return fail(QStringLiteral("invalid_gain_curve"), path);
         const QJsonObject node = nodes.at(index).toObject();
-        const QString unknownNode = onlyKeys(node, {QStringLiteral("twt_ms"), QStringLiteral("gain")});
-        if (!unknownNode.isEmpty())
-          return fail(QStringLiteral("unsupported_argument"), path + QLatin1Char('.') + unknownNode);
+        // onlyKeys 返回的是机器码并已写 field（顶层键名）；节点键要带路径前缀，单独判。
+        for (auto it = node.constBegin(); it != node.constEnd(); ++it)
+          if (it.key() != QLatin1String("twt_ms") && it.key() != QLatin1String("gain"))
+            return fail(QStringLiteral("unsupported_argument"), path + QLatin1Char('.') + it.key());
         const QJsonValue twt = node.value(QStringLiteral("twt_ms"));
         const QJsonValue gain = node.value(QStringLiteral("gain"));
         if (!finiteNumber(twt))

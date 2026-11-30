@@ -11,8 +11,7 @@
 // catalog/documentId 上下文（沿用既有 setContext 路径）。本装配不注入任何模型
 // 可设参数；效果门（Read / Read|Presentation）仍在 runner 用 live context 复核。
 paleo::agent::seismicdisplay::AgentSeismicDisplay *installAgentSeismicDisplayAccess(
-    AiChatToolRunner *runner, QObject *owner,
-    paleo::agent::seismicdisplay::AgentSeismicDisplayAdapter *adapter)
+    AiChatToolRunner *runner, QObject *owner, ::AgentSeismicDisplayAdapter *adapter)
 {
     namespace display = paleo::agent::seismicdisplay;
     if (!runner || !owner || !adapter)

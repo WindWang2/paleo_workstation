@@ -582,6 +582,14 @@ void SeismicSectionAgentDisplay::onVolumeChanged() {
     m_source = SourceBinding{};
     m_sourceSize = -1;
     m_sourceMtime = QDateTime();
+    m_source.fileName.clear();
+}
+
+// m_volume 已赋值（装载完成或置空）：记录来源文件的装载时基线，供 file_issue 比对。
+void SeismicSectionAgentDisplay::onVolumeInstalled() {
+    m_sourceSize = -1;
+    m_sourceMtime = QDateTime();
+    m_source.fileName.clear();
     const auto volume = m_dock->m_volume;
     if (volume && volume->IsLoaded()) {
         const QFileInfo info(paleo::fromFsPath(volume->Path()));
@@ -622,7 +630,8 @@ bool SeismicSectionAgentDisplay::selectLine(SgySliceType type, int lineNumber,
     {
         const qint64 columns = isInline ? qint64(volume->XlineValues().size())
                                          : qint64(volume->InlineValues().size());
-        const qint64 cells = columns * qint64(volume->SampleMax());
+        // 注意 SampleMax() 是最大样点下标（ns-1），格点数要用 SampleCount()。
+        const qint64 cells = columns * qint64(volume->SampleCount());
         if (cells > paleo::agent::seismicdisplay::kMaxSliceCells)
             return reject(false, QStringLiteral("slice_budget_exceeded"),
                           QStringLiteral("%1 cells").arg(cells));
@@ -659,6 +668,12 @@ bool SeismicSectionAgentDisplay::selectLine(SgySliceType type, int lineNumber,
     d->extractSliceAsync(type, lineNumber);
     d->m_nextSliceLimit = 0;
     m_selectIntent = nullptr;
+    if (pending->dockRequest == 0 && d->m_sliceTask && d->m_sliceRequest != 0 &&
+        d->m_sliceType == type && d->m_sliceIndex == lineNumber) {
+        // 去抖早退：dock 已有同型同号切片在途（典型是上面落模式位触发的中线
+        // 提取恰好就是本线）。挂到它的请求号上，由既有完成钩子结案，不另发请求。
+        pending->dockRequest = d->m_sliceRequest;
+    }
     if (pending->dockRequest == 0) {
         // extractSliceAsync 早退（任务服务未注入等）：画布已给原因态
         return reject(false, QStringLiteral("extraction_refused"), d->m_canvas->noDataReason());
@@ -714,6 +729,11 @@ void SeismicSectionDockWidget::agentDisplayOnContentFailed(quint64 request, cons
 void SeismicSectionDockWidget::agentDisplayOnVolumeChanged() {
     if (m_agentDisplay)
         m_agentDisplay->onVolumeChanged();
+}
+
+void SeismicSectionDockWidget::agentDisplayOnVolumeInstalled() {
+    if (m_agentDisplay)
+        m_agentDisplay->onVolumeInstalled();
 }
 
 void SeismicSectionDockWidget::agentDisplayOnBookmarkApplied() {

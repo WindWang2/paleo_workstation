@@ -251,6 +251,7 @@ private:
     void agentDisplayOnContentLoaded(quint64 request);
     void agentDisplayOnContentFailed(quint64 request, const QString &error);
     void agentDisplayOnVolumeChanged();
+    void agentDisplayOnVolumeInstalled(); // m_volume 赋值后：登记来源文件装载基线
     void agentDisplayOnBookmarkApplied();
     // L2：下一次 extractSliceAsync 的 per-request 读取限额（Agent 取片写入、取片即消费；
     // 0 = 既有合同）

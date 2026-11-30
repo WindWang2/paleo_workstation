@@ -155,6 +155,7 @@ void SeismicSectionDockWidget::setVolume(std::shared_ptr<const SgyVolume> volume
   m_canvas->setWells({});
   m_progressBar->hide();
   m_volume = volume;
+  agentDisplayOnVolumeInstalled(); // L2
   if (!m_volume || !m_volume->IsLoaded()) {
     m_sliceGroup->setEnabled(false);
     return;
@@ -296,6 +297,11 @@ void SeismicSectionDockWidget::setSectionMode(int modeIndex) {
 }
 
 void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
+    // L2：Agent 取片的 per-request 读取限额在入口一次性消费——此后的任何早退
+    //（无体/未注入服务/同型同号去抖）都不会把限额泄漏给下一次用户请求。
+    DataPlaneReadLimit sliceLimit; // 命名空间级结构（seismictaskservice.h）
+    sliceLimit.maxValues = m_nextSliceLimit;
+    m_nextSliceLimit = 0;
     if (!m_volume || !m_volume->IsLoaded())
         return;
     if (!m_taskService) {
@@ -326,10 +332,6 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
     }
     m_sliceType = type;
     m_sliceIndex = index;
-    // L2：Agent 取片的 per-request 限额一次性消费（后续任何请求回到既有合同）
-    SeismicTaskService::DataPlaneReadLimit sliceLimit;
-    sliceLimit.maxValues = m_nextSliceLimit;
-    m_nextSliceLimit = 0;
     // #224：换线即清属性叠加——同体同尺寸的相邻线几何全等，画布按尺寸
     // 清叠加的防线挡不住旧线属性图残留。opt-02：层段（zone）叠加同款
     // 论证成立（属性建模烘焙在 mid-inline 那一刀，换线即错线显示）。

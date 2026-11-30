@@ -6,6 +6,7 @@
 // 109–110（0 基 108）非零记录延迟、整道零样、局部 NaN 样——四类真实数据特征都在
 // 同一体内，原生取片通道（SeismicTaskService → startDataPlane）必须原样接管。
 #pragma once
+#include "domain/seismic/sgyvolume.h"
 #include "services/agentseismicdisplayaccess.h"
 #include "services/paleotaskservice.h"
 #include "services/seismictaskservice.h"
@@ -182,9 +183,9 @@ struct NativeHost
     QTemporaryDir tmp;
     QString segy, error;
     PaleoTaskService tasks;
-    SeismicTaskService svc{&tasks, SeismicTaskService::kMaxConcurrentTasks};
+    seismic::SeismicTaskService svc{&tasks, seismic::SeismicTaskService::kMaxConcurrentTasks};
     seismic::SeismicSectionDockWidget dock;
-    paleo::agent::seismicdisplay::AgentSeismicDisplayAdapter adapter{&dock};
+    ::AgentSeismicDisplayAdapter adapter{&dock};
     sd::AgentSeismicDisplay display;
     QSignalSpy extracted{&dock, &seismic::SeismicSectionDockWidget::sectionExtractionFinished};
     SegySpec spec;
@@ -203,7 +204,7 @@ struct NativeHost
             error = QStringLiteral("cannot write SEG-Y");
             return false;
         }
-        SgyVolume volume;
+        seismic::SgyVolume volume;
         std::string why;
         if (!volume.Load(segy.toStdString(), why)) {
             error = QString::fromStdString(why);
@@ -216,7 +217,7 @@ struct NativeHost
             return false;
         }
         dock.setTaskService(&svc);
-        dock.setVolume(std::make_shared<SgyVolume>(std::move(volume)));
+        dock.setVolume(std::make_shared<seismic::SgyVolume>(std::move(volume)));
         if (!waitFor([&] { return !extracted.isEmpty(); })) {
             error = QStringLiteral("initial slice never finished");
             return false;
@@ -227,20 +228,20 @@ struct NativeHost
     }
 
     // 经生产编排器执行一个工具调用（合同校验 → Access → 回执）。
-    Outcome call(const QString &name, const QJsonObject &args, int timeoutMs = 8000) const
+    Outcome call(const QString &name, const QJsonObject &args, int timeoutMs = 8000)
     {
         return runDisplay(display, name, args, timeoutMs);
     }
 
-    Outcome list(const QJsonObject &extra = QJsonObject()) const
+    Outcome list(const QJsonObject &extra = QJsonObject())
     {
         return call(tool(sd::kViewListTool), extra);
     }
 
-    QString viewRef() const { return list().payload().value(QStringLiteral("views")).toArray().first().toObject().value(QStringLiteral("view_ref")).toString(); }
+    QString viewRef() { return list().payload().value(QStringLiteral("views")).toArray().first().toObject().value(QStringLiteral("view_ref")).toString(); }
 
     // 便捷：list → get，返回 get 回执（view_ref/content_ref/state_token 都在其内）。
-    Outcome get(const QJsonObject &extra = QJsonObject()) const
+    Outcome get(const QJsonObject &extra = QJsonObject())
     {
         QJsonObject args{{QStringLiteral("view_ref"), viewRef()}};
         for (auto it = extra.constBegin(); it != extra.constEnd(); ++it)

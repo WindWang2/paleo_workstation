@@ -9,10 +9,9 @@
 //（parent=主窗，同寿命）。幂等（objectName 钉死），不开放任意 QWidget 查询，
 // 也不改既有成员。主剖面 dock 未建的小环境返回 nullptr——组装根按未安装处理并
 // 让工具如实报不可用。
-paleo::agent::seismicdisplay::AgentSeismicDisplayAdapter *
-PaleoMainWindow::attachAgentSeismicDisplay()
+AgentSeismicDisplayAdapter *PaleoMainWindow::attachAgentSeismicDisplay()
 {
-    using Adapter = paleo::agent::seismicdisplay::AgentSeismicDisplayAdapter;
+    using Adapter = ::AgentSeismicDisplayAdapter;
     if (auto *existing = findChild<Adapter *>(QStringLiteral("agentSeismicDisplayAdapter")))
         return existing;
     if (!m_seismicSectionDock)

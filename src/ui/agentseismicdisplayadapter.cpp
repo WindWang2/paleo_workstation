@@ -5,6 +5,7 @@
 #include "services/agentnavigationaccess.h" // sanitizeModelText（路径折叠）
 
 #include <QCryptographicHash>
+#include <QEvent>
 #include <QHash>
 #include <QJsonArray>
 #include <QUuid>
@@ -286,7 +287,24 @@ void AgentSeismicDisplayAdapter::registerDock(seismic::SeismicSectionDockWidget 
     view->dock = dock;
     view->viewRef = QStringLiteral("sv-") + randomHex(sd::kHandleHexLength);
     view->lastVisible = dock->isVisible();
+    dock->installEventFilter(this);
     m_views.append(view);
+}
+
+bool AgentSeismicDisplayAdapter::eventFilter(QObject *watched, QEvent *event) {
+    const QEvent::Type type = event->type();
+    if (type != QEvent::Show && type != QEvent::Hide)
+        return QObject::eventFilter(watched, event);
+    for (View *view : std::as_const(m_views)) {
+        if (view->dock != watched)
+            continue;
+        if (type == QEvent::Hide)
+            view->lastVisible = false; // 隐藏期间旧句柄仍可观察（visible=false）
+        else
+            observeVisibility(*view);  // 重新显示 = 新视图实例：立即重签
+        break;
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 void AgentSeismicDisplayAdapter::syncViews() {
@@ -351,8 +369,8 @@ QJsonObject AgentSeismicDisplayAdapter::precheck(const QString &viewRef, const Q
     observeVisibility(*found);
     if (found->viewRef != viewRef)
         return result(false, QStringLiteral("invalid_view_ref"), fieldFact(QStringLiteral("view_ref")));
-    if (!stateToken.isEmpty() && tokenFor(*found) != stateToken)
-        return result(false, QStringLiteral("state_stale"), fieldFact(QStringLiteral("state_token")));
+    // 先内容后代次：内容换了（用户导航/换体）报 invalid_content_ref，比 state_stale 更能说明原因；
+    // 同一内容上显示状态变了才报 state_stale。
     if (checkContent) {
         const QString current = contentRefFor(*found);
         if (current.isEmpty())
@@ -362,6 +380,8 @@ QJsonObject AgentSeismicDisplayAdapter::precheck(const QString &viewRef, const Q
             return result(false, QStringLiteral("invalid_content_ref"),
                           fieldFact(QStringLiteral("content_ref")));
     }
+    if (!stateToken.isEmpty() && tokenFor(*found) != stateToken)
+        return result(false, QStringLiteral("state_stale"), fieldFact(QStringLiteral("state_token")));
     view = found;
     return {};
 }
@@ -392,7 +412,7 @@ QJsonObject AgentSeismicDisplayAdapter::list(const QJsonObject &request) {
             return result(false, QStringLiteral("stale_cursor"), fieldFact(QStringLiteral("cursor")));
     }
     QJsonArray views;
-    const int end = std::min(m_views.size(), offset + pageSize);
+    const int end = int(std::min<qsizetype>(m_views.size(), qsizetype(offset) + pageSize));
     for (int i = offset; i < end; ++i) {
         View *view = m_views.at(i);
         observeVisibility(*view);
@@ -721,13 +741,14 @@ QJsonObject AgentSeismicDisplayAdapter::selectOutcome(const QString &viewRef, bo
                                                ? QStringLiteral("cancelled")
                                                : pendingState ? QStringLiteral("pending")
                                                               : QStringLiteral("failed"));
-    facts.insert(QStringLiteral("reason"), code);
+    const bool blocked = code == QLatin1String("blocked");
+    // 与同步工具 blockedResult 同口径：code=blocked，reason=阻塞令牌表；其余 reason=code。
+    facts.insert(QStringLiteral("reason"), blocked ? detail : code);
     facts.insert(QStringLiteral("detail"),
-                 code == QLatin1String("blocked")
-                     ? blockerText(detail.split(QLatin1Char(','), Qt::SkipEmptyParts))
-                     : blockerText(QStringList{code}) +
-                           (detail.isEmpty() ? QString()
-                                             : QStringLiteral("：") + cleanText(detail)));
+                 blocked ? blockerText(detail.split(QLatin1Char(','), Qt::SkipEmptyParts))
+                         : blockerText(QStringList{code}) +
+                               (detail.isEmpty() ? QString()
+                                                 : QStringLiteral("：") + cleanText(detail)));
     return result(false, code, facts);
 }
 

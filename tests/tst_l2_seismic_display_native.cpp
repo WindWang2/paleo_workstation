@@ -11,10 +11,12 @@
 // 取片预算。
 #include <QFile>
 #include <QFileInfo>
+#include <QSettings>
 #include <QSlider>
 #include <QSpinBox>
 #include <QWheelEvent>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <limits>
@@ -224,11 +226,11 @@ void TestL2SeismicDisplayNative::renderPatchRebuildsOnceAndStaleTokenIsZeroChang
                          QStringLiteral("threshold")}));
     const QJsonObject previous = set.payload().value(QStringLiteral("previous")).toObject();
     QCOMPARE(string(previous, "color_map"), QStringLiteral("red_white_blue"));
-    QCOMPARE(previous.value(QStringLiteral("contrast")).toDouble(), 1.0);
+    QVERIFY(near(previous.value(QStringLiteral("contrast")).toDouble(), 1.45, 1e-5)); // 原生默认对比度（float）
     const QJsonObject readback = set.payload().value(QStringLiteral("readback")).toObject();
     QCOMPARE(string(readback, "color_map"), QStringLiteral("grayscale"));
-    QCOMPARE(readback.value(QStringLiteral("contrast")).toDouble(), 1.5);
-    QCOMPARE(readback.value(QStringLiteral("threshold")).toDouble(), 0.3);
+    QVERIFY(near(readback.value(QStringLiteral("contrast")).toDouble(), 1.5, 1e-6));
+    QVERIFY(near(readback.value(QStringLiteral("threshold")).toDouble(), 0.3, 1e-6)); // float 回读
     QCOMPARE(set.payload().value(QStringLiteral("presentation")).toString(), QStringLiteral("pending"));
     QVERIFY(set.payload().value(QStringLiteral("warnings")).toArray().isEmpty());
     // 真实 getter 回读一致；三字段一次 patch 恰一次显示修订（不是三次重建）。
@@ -414,16 +416,21 @@ void TestL2SeismicDisplayNative::viewportWindowFitClampAndReject()
     QCOMPARE(set.payload().value(QStringLiteral("viewport_ready")).toBool(), true);
     QCOMPARE(set.payload().value(QStringLiteral("clamped")).toBool(), false);
     const QJsonObject actual = set.payload().value(QStringLiteral("actual")).toObject();
-    QVERIFY(near(actual.value(QStringLiteral("zoom_x")).toDouble(), double(vp.width()) / 4.0, 1e-9));
+    // fit = 整幅 4 道 × 全部样点铺满逻辑视口：zoomX = 宽/4（原生钳到 ≤ 64）、zoomY =
+    // 高/64 × 拉伸；纵向拉伸 2 → 纵向只覆盖一半样点（32 × 2 ms）。回执给真实读回。
+    const double zoomX = std::clamp(double(vp.width()) / 4.0, 0.12, 64.0);
+    QVERIFY(near(actual.value(QStringLiteral("zoom_x")).toDouble(), zoomX, 1e-9));
     QVERIFY(near(actual.value(QStringLiteral("vertical_exaggeration")).toDouble(), 2.0, 1e-9));
     QVERIFY(near(actual.value(QStringLiteral("trace_start")).toDouble(), 0.0, 1e-9));
-    QVERIFY(near(actual.value(QStringLiteral("trace_end")).toDouble(), 4.0, 1e-9));
-    QVERIFY(near(actual.value(QStringLiteral("twt_top_ms")).toDouble(), 100.0, 1e-9));
-    QVERIFY(near(actual.value(QStringLiteral("twt_bottom_ms")).toDouble(), 226.0, 1e-9));
+    QVERIFY(near(actual.value(QStringLiteral("trace_end")).toDouble(), double(vp.width()) / zoomX, 1e-6));
+    QVERIFY(near(actual.value(QStringLiteral("twt_top_ms")).toDouble(), 100.0, 1e-6));
+    QVERIFY(near(actual.value(QStringLiteral("twt_bottom_ms")).toDouble(), 164.0, 1e-6));
     QVERIFY(near(host.canvas()->verticalExaggeration(), 2.0, 1e-9));
     QCOMPARE(host.agent()->ownedFields(), quint64(AgentDisplay::FViewport));
 
-    // window：道区间 [1,3) × TWT [120,160) —— 覆盖范围回读与请求一致。
+    // window：道区间 [1,3) × TWT [120,160) —— 4 道小体在 900 px 宽画布上横向
+    // zoom = 450 超出原生上限 64：如实 clamped=true（zoom_limit），左上角与 TWT 范围
+    // 与请求一致，右侧覆盖被原生 zoom 上限放宽（回执给真实读回）。
     set = host.call(tool(sd::kSetViewportTool),
                     NativeHost::mutateArgs(host.get(), {{QStringLiteral("mode"), QStringLiteral("window")},
                                                         {QStringLiteral("trace_start"), 1},
@@ -432,10 +439,11 @@ void TestL2SeismicDisplayNative::viewportWindowFitClampAndReject()
                                                         {QStringLiteral("twt_bottom_ms"), 160.0}}));
     QVERIFY2(set.ok(), qPrintable(compact(set.payload())));
     QCOMPARE(set.status(), QStringLiteral("applied"));
-    QCOMPARE(set.payload().value(QStringLiteral("clamped")).toBool(), false);
+    QCOMPARE(set.payload().value(QStringLiteral("clamped")).toBool(), true);
+    QCOMPARE(string(set.payload(), "clamp_reason"), QStringLiteral("zoom_limit"));
     const QJsonObject window = set.payload().value(QStringLiteral("actual")).toObject();
     QVERIFY(near(window.value(QStringLiteral("trace_start")).toDouble(), 1.0, 1e-6));
-    QVERIFY(near(window.value(QStringLiteral("trace_end")).toDouble(), 3.0, 1e-6));
+    QVERIFY(near(window.value(QStringLiteral("trace_end")).toDouble(), 1.0 + vp.width() / 64.0, 1e-6));
     QVERIFY(near(window.value(QStringLiteral("twt_top_ms")).toDouble(), 120.0, 1e-6));
     QVERIFY(near(window.value(QStringLiteral("twt_bottom_ms")).toDouble(), 160.0, 1e-6));
 
@@ -565,7 +573,7 @@ void TestL2SeismicDisplayNative::selectSliceIsBlockedByPickModeAndDualScale()
 {
     NativeHost &host = *m_host;
     const Outcome got = host.get();
-    host.dock.setPickMode(seismic::SectionPickMode::SeedPick);
+    host.dock.setPickMode(seismic::SectionPickMode::Seed);
     Outcome view = host.get();
     QCOMPARE(viewOf(view).value(QStringLiteral("allowed")).toObject()
                  .value(QStringLiteral("select_slice")).toBool(), false);
@@ -702,7 +710,7 @@ void TestL2SeismicDisplayNative::agentSelectHonorsSliceBudget()
     std::atomic_bool settled{false};
     bool limitOk = true;
     QString limitError;
-    SeismicTaskService::DataPlaneReadLimit limit;
+    seismic::DataPlaneReadLimit limit;
     limit.maxValues = 1000;
     big.svc.startDataPlane(
         big.segy, seismic::SgySliceType::Inline, 1003,
@@ -716,7 +724,8 @@ void TestL2SeismicDisplayNative::agentSelectHonorsSliceBudget()
     QVERIFY(waitFor([&] { return settled.load(); }));
     QVERIFY(!limitOk);
     QVERIFY2(limitError.contains(QStringLiteral("预算")), qPrintable(limitError));
-    QVERIFY(limitError.contains(QStringLiteral("2049")));
+    QVERIFY2(limitError.contains(QStringLiteral("4196352")) && limitError.contains(QStringLiteral("1000")),
+             qPrintable(limitError)); // 需要的格点数与允许值都如实给出
 }
 
 QTEST_MAIN(TestL2SeismicDisplayNative)

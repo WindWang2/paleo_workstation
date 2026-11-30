@@ -64,7 +64,26 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
                                        const Wavelet &wavelet, const float *lowFreq,
                                        const SparseSpikeOptions &options)
 {
+  return sparseSpikeInversion(trace, n, sampleIntervalMs, wavelet, lowFreq, options, {});
+}
+
+SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleIntervalMs,
+                                       const Wavelet &wavelet, const float *lowFreq,
+                                       const SparseSpikeOptions &options,
+                                       const std::function<bool()> &isCancelled)
+{
   SparseSpikeResult result;
+  const auto checkCancelled = [&]() {
+    if (isCancelled && isCancelled())
+    {
+      result.cancelled = true;
+      result.reason = "cancelled";
+      return true;
+    }
+    return false;
+  };
+  if (checkCancelled())
+    return result;
   if (!trace || n < 16 || !(sampleIntervalMs > 0.0))
   {
     result.reason = "输入道无效（长度<16 或采样间隔<=0）";
@@ -134,6 +153,8 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
   std::vector<double> Av, AtAv;
   for (int it = 0; it < 30; ++it)
   {
+    if (checkCancelled())
+      return result;
     convSame(v, w, peakOffset, n, &Av);
     convAdj(Av, w, peakOffset, n, &AtAv);
     const double nv = std::sqrt(dot(AtAv, AtAv));
@@ -142,6 +163,8 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
     for (int i = 0; i < n; ++i)
       v[std::size_t(i)] = AtAv[std::size_t(i)] / nv;
   }
+  if (checkCancelled())
+    return result;
   convSame(v, w, peakOffset, n, &Av);
   convAdj(Av, w, peakOffset, n, &AtAv);
   const double lip = std::sqrt(dot(AtAv, AtAv)) * 1.05;
@@ -157,6 +180,8 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
   const double threshold = lambda / lip;
   for (int it = 1; it <= options.maxIterations; ++it)
   {
+    if (checkCancelled())
+      return result;
     convSame(y, w, peakOffset, n, &model);
     // #478：缺失样掩膜——NaN 样不进保真项（旧实现以 s=0 参与减法，等于
     // 把缺失位置的模型值当残差压制：缺失区恰是子波能量所在时事件被
@@ -191,6 +216,8 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
       break;
     }
   }
+  if (checkCancelled())
+    return result;
 
   convSame(x, w, peakOffset, n, &model);
   // 同 #478 掩膜口径：报告的残差能量也只计观测样（缺失位置非残差）。

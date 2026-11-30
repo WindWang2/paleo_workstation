@@ -12,6 +12,7 @@
 #include "unitonnxcapabilityspec.h"
 #include "geostaticapabilityspec.h"
 #include "petrophyscapabilityspec.h"
+#include "traceinversioncapabilityspec.h"
 
 namespace {
 
@@ -83,6 +84,7 @@ const QVector<CapabilitySpec> &table() {
       paleo::python::generatedOutputsCapabilitySpec(),
       paleo::unitOnnxCapabilitySpec(), // I2：unit.onnx_predict（地层单元 RMS → 本地 ONNX）
       paleo::petrophys_atom::petrophysCurveCapabilitySpec(), // J1：well.petrophysics_curve（原生测井岩石物理曲线）
+      paleo::trace_inversion_atom::traceRelativeInversionCapabilitySpec(), // K1：seismic.trace_relative_inversion（受管单道相对阻抗反演）
   };
   return specs;
 }

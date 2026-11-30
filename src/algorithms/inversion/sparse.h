@@ -15,6 +15,7 @@
 
 #include "wavelet.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -46,11 +47,16 @@ struct SparseSpikeResult
   double amplitudeScaleUsed = 1.0;   // 实际使用的振幅标定
   bool amplitudeCalibrated = false;  // false = 未标定（道振幅直接当反射系数）
   double clampedFraction = 0.0;      // 非零反射系数中触及钳位的比例
+  bool cancelled = false;            // 合作取消（仅在传入取消回调且触发时置位）
 };
 
 // trace/lowFreq 长度均为 n；lowFreq 可空（相对阻抗口径）。
 SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleIntervalMs,
                                        const Wavelet &wavelet, const float *lowFreq,
                                        const SparseSpikeOptions &options = {});
+SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleIntervalMs,
+                                       const Wavelet &wavelet, const float *lowFreq,
+                                       const SparseSpikeOptions &options,
+                                       const std::function<bool()> &isCancelled);
 
 } // namespace paleo::inversion

@@ -7,6 +7,7 @@
 #include "geostatatomoperation.h" // I1：地统计原子回包的冻结计划事实投影
 #include "ai/chat/geostatictools.h"
 #include "ai/chat/petrophystools.h"
+#include "ai/chat/traceinversiontools.h"
 #include <QDir>
 
 #include <QJsonArray>
@@ -404,6 +405,13 @@ void AiChatToolRunner::startNext() {
     runPetrophysCurveTool(args);
   else if (m_activeCall.name == QLatin1String(paleo::petrophys_tools::kCurveReadTool))
     runPetrophysCurveRead(args);
+  // K1：精确名称分派——三工具均不用前缀抢路由。
+  else if (m_activeCall.name == QLatin1String(paleo::trace_inversion_tools::kInputsTool))
+    runTraceInversionInputs(args);
+  else if (m_activeCall.name == QLatin1String(paleo::trace_inversion_tools::kComputeTool))
+    runTraceRelativeInversion(args);
+  else if (m_activeCall.name == QLatin1String(paleo::trace_inversion_tools::kReadTool))
+    runTraceInversionRead(args);
   else if (isAiCapabilityTool(m_activeCall.name))
     runCapability(dispatch.spec.title, args);
   else

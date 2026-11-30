@@ -42589,6 +42589,198 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>原生单井曲线视图的观察、窄打开与临时显示调整：查询/打开效果恒 Read，显示修改经宿主 Read|Presentation 门；临时显示不写入持久配置</source>
         <translation>原生单井曲线视图的观察、窄打开与临时显示调整：查询/打开效果恒 Read，显示修改经宿主 Read|Presentation 门；临时显示不写入持久配置</translation>
     </message>
+        <message>
+            <source>Catalog 版本 ID</source>
+            <translation>Catalog 版本 ID</translation>
+        </message>
+        <message>
+            <source>Catalog 资产 ID</source>
+            <translation>Catalog 资产 ID</translation>
+        </message>
+        <message>
+            <source>FISTA 最大迭代次数（[8,%1]，缺省 200；仅 sparse_spike 可用）</source>
+            <translation>FISTA 最大迭代次数（[8,%1]，缺省 200；仅 sparse_spike 可用）</translation>
+        </message>
+        <message>
+            <source>FISTA 相对停机容差（[1e-9,1e-1]，缺省 1e-4；仅 sparse_spike 可用）</source>
+            <translation>FISTA 相对停机容差（[1e-9,1e-1]，缺省 1e-4；仅 sparse_spike 可用）</translation>
+        </message>
+        <message>
+            <source>Ricker 子波主频（Hz，&gt;0 且须低于道 Nyquist 频率）</source>
+            <translation>Ricker 子波主频（Hz，&gt;0 且须低于道 Nyquist 频率）</translation>
+        </message>
+        <message>
+            <source>Ricker 子波请求时窗长度（ms，&gt;0；吸附到奇数样点 [3,%1] 且 ≤ 道样点数）</source>
+            <translation>Ricker 子波请求时窗长度（ms，&gt;0；吸附到奇数样点 [3,%1] 且 ≤ 道样点数）</translation>
+        </message>
+        <message>
+            <source>compute-only 继承 prepare 或 publish 提交已计算成果的持久 operationId</source>
+            <translation>compute-only 继承 prepare 或 publish 提交已计算成果的持久 operationId</translation>
+        </message>
+        <message>
+            <source>ms 或 s</source>
+            <translation>ms 或 s</translation>
+        </message>
+        <message>
+            <source>paleo.query_project(topic='assets') 返回的资产 ID</source>
+            <translation>paleo.query_project(topic='assets') 返回的资产 ID</translation>
+        </message>
+        <message>
+            <source>paleo.trace_inversion_inputs 返回的 supported=true 的 input_ref 原样对象</source>
+            <translation>paleo.trace_inversion_inputs 返回的 supported=true 的 input_ref 原样对象</translation>
+        </message>
+        <message>
+            <source>paleo.trace_relative_inversion 返回的 operationId</source>
+            <translation>paleo.trace_relative_inversion 返回的 operationId</translation>
+        </message>
+        <message>
+            <source>prepare：{input_ref, trace_index}；compute-only：{source_operation_id} 或 {input_ref, trace_index}；publish：{source_operation_id}</source>
+            <translation>prepare：{input_ref, trace_index}；compute-only：{source_operation_id} 或 {input_ref, trace_index}；publish：{source_operation_id}</translation>
+        </message>
+        <message>
+            <source>上一页 next_cursor（绑定会话作用域与成果摘要）</source>
+            <translation>上一页 next_cursor（绑定会话作用域与成果摘要）</translation>
+        </message>
+        <message>
+            <source>上一页 next_cursor（绑定当前 Catalog 修订与模型代次）</source>
+            <translation>上一页 next_cursor（绑定当前 Catalog 修订与模型代次）</translation>
+        </message>
+        <message>
+            <source>仅支持 TWT</source>
+            <translation>仅支持 TWT</translation>
+        </message>
+        <message>
+            <source>十进制地震道总数</source>
+            <translation>十进制地震道总数</translation>
+        </message>
+        <message>
+            <source>单道相对阻抗反演</source>
+            <translation>单道相对阻抗反演</translation>
+        </message>
+        <message>
+            <source>反射系数触及 ±0.45 保护阈值的最大允许比例（[0,1]，缺省 0.05）</source>
+            <translation>反射系数触及 ±0.45 保护阈值的最大允许比例（[0,1]，缺省 0.05）</translation>
+        </message>
+        <message>
+            <source>反演方法、Ricker 子波、amplitude_scale 与（sparse_spike 时）正则化参数；继承阶段省略</source>
+            <translation>反演方法、Ricker 子波、amplitude_scale 与（sparse_spike 时）正则化参数；继承阶段省略</translation>
+        </message>
+        <message>
+            <source>反演方法（bandlimited=带限反褶积+去均值对数相对阻抗；sparse_spike=FISTA 稀疏脉冲+种子 1 递推相对阻抗）</source>
+            <translation>反演方法（bandlimited=带限反褶积+去均值对数相对阻抗；sparse_spike=FISTA 稀疏脉冲+种子 1 递推相对阻抗）</translation>
+        </message>
+        <message>
+            <source>发现单道反演地震输入</source>
+            <translation>发现单道反演地震输入</translation>
+        </message>
+        <message>
+            <source>只读发现已投影地震体来源、采样轴与真实 traceCount；不读取振幅</source>
+            <translation>只读发现已投影地震体来源、采样轴与真实 traceCount；不读取振幅</translation>
+        </message>
+        <message>
+            <source>只读认证分页读取单道反演时间—反射系数—相对阻抗数值与 QC；不触发计算或显示</source>
+            <translation>只读认证分页读取单道反演时间—反射系数—相对阻抗数值与 QC；不触发计算或显示</translation>
+        </message>
+        <message>
+            <source>只读：按既有 asset_id 与 version_id 从已投影 Catalog 关联和 Data_service 元数据分页发现可计算的原生地震体引用（ModelObjectRef、TWT 采样轴、真实 traceCount 与支持状态）。不读取振幅，不写模型或修复关联。</source>
+            <translation>只读：按既有 asset_id 与 version_id 从已投影 Catalog 关联和 Data_service 元数据分页发现可计算的原生地震体引用（ModelObjectRef、TWT 采样轴、真实 traceCount 与支持状态）。不读取振幅，不写模型或修复关联。</translation>
+        </message>
+        <message>
+            <source>只读：按样点窗口或游标认证读取 paleo.trace_relative_inversion 已计算或已发布成果中的真实 TWT、反射系数估计、相对阻抗（带明确 semantics 标识）、缺测状态与 QC 摘要。不接受路径、不触发重算或显示。</source>
+            <translation>只读：按样点窗口或游标认证读取 paleo.trace_relative_inversion 已计算或已发布成果中的真实 TWT、反射系数估计、相对阻抗（带明确 semantics 标识）、缺测状态与 QC 摘要。不接受路径、不触发重算或显示。</translation>
+        </message>
+        <message>
+            <source>固定 1</source>
+            <translation>固定 1</translation>
+        </message>
+        <message>
+            <source>地震工区实体 ID</source>
+            <translation>地震工区实体 ID</translation>
+        </message>
+        <message>
+            <source>子波相位旋转角度（度，[-180,180]，缺省 0）</source>
+            <translation>子波相位旋转角度（度，[-180,180]，缺省 0）</translation>
+        </message>
+        <message>
+            <source>子波类型：v1 仅支持显式 ricker（不支持无子波或自动提取）</source>
+            <translation>子波类型：v1 仅支持显式 ricker（不支持无子波或自动提取）</translation>
+        </message>
+        <message>
+            <source>完整道样点数</source>
+            <translation>完整道样点数</translation>
+        </message>
+        <message>
+            <source>对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=对数去均值相对阻抗，sparse_spike=种子 1 递推相对阻抗；均固定 lowFreq=nullptr，不输出绝对声阻抗）。要求显式 Ricker 子波参数与正 amplitude_scale；prepare 物化不可变全道+子波快照并返回持久 operationId；compute-only 生成四端口私有成果（REFLECTIVITY.f32 / RELATIVE.f32 / WAVELET.json / QC.json）；publish 成组提交而不重算。</source>
+            <translation>对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=对数去均值相对阻抗，sparse_spike=种子 1 递推相对阻抗；均固定 lowFreq=nullptr，不输出绝对声阻抗）。要求显式 Ricker 子波参数与正 amplitude_scale；prepare 物化不可变全道+子波快照并返回持久 operationId；compute-only 生成四端口私有成果（REFLECTIVITY.f32 / RELATIVE.f32 / WAVELET.json / QC.json）；publish 成组提交而不重算。</translation>
+        </message>
+        <message>
+            <source>当前模型代次</source>
+            <translation>当前模型代次</translation>
+        </message>
+        <message>
+            <source>执行阶段：prepare / compute-only / publish</source>
+            <translation>执行阶段：prepare / compute-only / publish</translation>
+        </message>
+        <message>
+            <source>振幅单位或 unknown</source>
+            <translation>振幅单位或 unknown</translation>
+        </message>
+        <message>
+            <source>振幅标定来源说明（默认 caller_supplied_scale）</source>
+            <translation>振幅标定来源说明（默认 caller_supplied_scale）</translation>
+        </message>
+        <message>
+            <source>文件道序号（0 起，须 &lt; trace_count；非 SEG-Y trace number 或 inline/xline）</source>
+            <translation>文件道序号（0 起，须 &lt; trace_count；非 SEG-Y trace number 或 inline/xline）</translation>
+        </message>
+        <message>
+            <source>时间参考面或 unknown</source>
+            <translation>时间参考面或 unknown</translation>
+        </message>
+        <message>
+            <source>显式 L1 正则系数（&gt;0；仅 LAMBDA_MODE=fixed 时必填，auto_existing 时禁止）</source>
+            <translation>显式 L1 正则系数（&gt;0；仅 LAMBDA_MODE=fixed 时必填，auto_existing 时禁止）</translation>
+        </message>
+        <message>
+            <source>显式振幅标定系数（输入道振幅每单位反射系数的尺度，&gt;0；无默认值，不作为已完成井震物理标定的证明）</source>
+            <translation>显式振幅标定系数（输入道振幅每单位反射系数的尺度，&gt;0；无默认值，不作为已完成井震物理标定的证明）</translation>
+        </message>
+        <message>
+            <source>每页样点数（1–%1，缺省 %2）</source>
+            <translation>每页样点数（1–%1，缺省 %2）</translation>
+        </message>
+        <message>
+            <source>每页返回候选数（1–%1，缺省 %2）</source>
+            <translation>每页返回候选数（1–%1，缺省 %2）</translation>
+        </message>
+        <message>
+            <source>稀疏法 L1 正则模式（sparse_spike 必填；bandlimited 禁止）：fixed 或 auto_existing（0.05*max|A^T s|）</source>
+            <translation>稀疏法 L1 正则模式（sparse_spike 必填；bandlimited 禁止）：fixed 或 auto_existing（0.05*max|A^T s|）</translation>
+        </message>
+        <message>
+            <source>绑定模式；v1 仅支持 pinned-value</source>
+            <translation>绑定模式；v1 仅支持 pinned-value</translation>
+        </message>
+        <message>
+            <source>能力契约版本；v1 仅接受 1</source>
+            <translation>能力契约版本；v1 仅接受 1</translation>
+        </message>
+        <message>
+            <source>读取单道反演成果</source>
+            <translation>读取单道反演成果</translation>
+        </message>
+        <message>
+            <source>调用方请求号（幂等键）</source>
+            <translation>调用方请求号（幂等键）</translation>
+        </message>
+        <message>
+            <source>资产对应版本的精确 version_id</source>
+            <translation>资产对应版本的精确 version_id</translation>
+        </message>
+        <message>
+            <source>起始样号（0 起，缺省 0；提供 cursor 时须省略）</source>
+            <translation>起始样号（0 起，缺省 0；提供 cursor 时须省略）</translation>
+        </message>
 </context>
 <context>
     <name>QgisCanvasController</name>
@@ -61121,6 +61313,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>地层单元 ONNX 预测</source>
         <translation>地层单元 ONNX 预测</translation>
+    </message>
+    <message>
+        <source>单道相对阻抗反演</source>
+        <translation>单道相对阻抗反演</translation>
+    </message>
+    <message>
+        <source>对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=去均值对数相对阻抗，sparse_spike=种子 1 递推相对阻抗；固定 lowFreq=nullptr，不输出绝对声阻抗），要求显式 Ricker 子波与正 amplitude_scale。prepare 物化全道与子波快照，compute-only 生成四端口私有成果（REFLECTIVITY.f32/RELATIVE.f32/WAVELET.json/QC.json），publish 成组提交而不重算。</source>
+        <translation>对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=去均值对数相对阻抗，sparse_spike=种子 1 递推相对阻抗；固定 lowFreq=nullptr，不输出绝对声阻抗），要求显式 Ricker 子波与正 amplitude_scale。prepare 物化全道与子波快照，compute-only 生成四端口私有成果（REFLECTIVITY.f32/RELATIVE.f32/WAVELET.json/QC.json），publish 成组提交而不重算。</translation>
     </message>
 </context>
 

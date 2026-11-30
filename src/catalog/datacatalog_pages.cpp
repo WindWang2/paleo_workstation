@@ -23,6 +23,16 @@ CatalogPage<EntityAssetLink> DataCatalog::linkPage(const QString &id, const QStr
   if (!noteRead("linkPage")) return {};
   return values(m_idx.linkPage(id, role, after, limit), m_links);
 }
+CatalogPage<EntityAssetLink> DataCatalog::assetLinkPage(const QString &assetId, const QString &role, const QString &after,
+                                                        int limit, int maxScan, bool *cursorValid) const {
+  if (cursorValid)
+    *cursorValid = false;
+  if (!noteRead("assetLinkPage"))
+    return {};
+  if (assetId.isEmpty() || assetId.size() > 256 || role.size() > 256 || after.size() > 64)
+    return {};
+  return values(m_idx.assetLinkPage(assetId, role, after, limit, maxScan, m_links, cursorValid), m_links);
+}
 CatalogPage<QString> DataCatalog::versionParentsPage(const QString &id, const QString &after, int limit) const {
   CatalogPage<QString> result;
   if (!noteRead("versionParentsPage")) return result;

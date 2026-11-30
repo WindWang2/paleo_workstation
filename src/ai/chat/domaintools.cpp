@@ -24,6 +24,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "welldisplaytools.h" // K2：精确名称集合（isWellDisplayTool）与七工具声明/嵌套严格校验
 #include "unitonnxtools.h" // I2：unit.onnx_predict（工具工厂与形状/就绪校验在本文件族）
 #include "petrophystools.h" // J1：paleo.petrophysics_curve / paleo.petrophysics_curve_read（工具工厂、嵌套 schema、严格校验、就绪委托）
+#include "traceinversiontools.h" // K1：受管单道相对阻抗反演原子（inputs / compute / read）
 #include "../../domain/wellfaciesrequest.h"
 #include "../../domain/wellref.h"
 #include "../../services/projectquerytopics.h"
@@ -148,6 +149,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(isPythonAnalysisTool(name))return pythonAnalysisToolSchema(name);
   if(paleo::geostat_atom::isGeostatAtomTool(name))return paleo::geostat_atom::geostatAtomToolSchema(name);
   if(paleo::petrophys_tools::isPetrophysCurveTool(name))return paleo::petrophys_tools::petrophysToolSchema(name);
+  if(paleo::trace_inversion_tools::isTraceInversionComputeTool(name))return paleo::trace_inversion_tools::traceInversionToolSchema(name);
   if(paleo::agent::mapobs::isMapObservationTool(name))return paleo::agent::mapobs::mapObservationToolSchema(name);
   if(paleo::agent::welldisplay::isWellDisplayTool(name))return paleo::agent::welldisplay::wellDisplayToolSchema(*this);
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
@@ -308,6 +310,12 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
         if (!code.isEmpty())
           return code;
       }
+      if (paleo::trace_inversion_tools::isTraceInversionTool(name))
+      {
+        const QString code = paleo::trace_inversion_tools::validateTraceInversionToolArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       return QObject::tr("未知参数 %1").arg(it.key());
     }
   }
@@ -318,6 +326,8 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
   // J1：compute 与 typed 读取两个工具共用同一严格解码器（宿主 capture 对 compute 再判一次）。
   if(paleo::petrophys_tools::isPetrophysTool(name))
     return paleo::petrophys_tools::validatePetrophysToolArguments(name,arguments);
+  if(paleo::trace_inversion_tools::isTraceInversionTool(name))
+    return paleo::trace_inversion_tools::validateTraceInversionToolArguments(name,arguments);
   return QString();
 }
 
@@ -343,6 +353,11 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString wdCode = paleo::agent::welldisplay::validateWellDisplayArguments(name, arguments, &wdField);
     if (!wdCode.isEmpty())
       return fail(wdCode, wdField);
+  }
+  if (paleo::trace_inversion_tools::isTraceInversionTool(name)) {
+    const QString invCode = paleo::trace_inversion_tools::validateTraceInversionToolArguments(name, arguments);
+    if (!invCode.isEmpty())
+      return fail(invCode, {});
   }
   // W2：主题字段/预算域（query_project 非 typed 主题；typed 主题的专业
   // 解析器在 validateParameters（宽松档）已先行，这里不重复）。
@@ -659,6 +674,8 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   // K2：原生单井曲线视图与显示原子（视图列表/状态/打开/轨道/曲线/测深视窗/清除
   // 覆盖，精确七名）。
   appendAgentWellDisplayTools(specs);
+  // K1：受管单道相对阻抗反演原子（inputs / compute / read），精确三名。
+  paleo::trace_inversion_tools::appendAgentTraceInversionTools(specs);
   // H5：纯预检提案工具（只 decode+validate，执行入口在原生审阅面板）。
   paleo::chat::appendAgentPlanPreviewTool(specs);
   // I5：能力目录只读检查工具（list/describe/check 纯静态合同与候选预检）。
@@ -685,6 +702,7 @@ bool isAiCapabilityTool(const QString &name) {
          name == QLatin1String("paleo.seismic_attribute_group") ||
          name == QLatin1String("paleo.constraint_idw") || isUnitOnnxTool(name) ||
          paleo::petrophys_tools::isPetrophysCurveTool(name) ||
+         paleo::trace_inversion_tools::isTraceInversionComputeTool(name) ||
          paleo::geostat_atom::isGeostatAtomTool(name);
 }
 
@@ -779,6 +797,18 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.target=QStringLiteral("workflow/aichattoolrunner_petrophys:runPetrophysCurveRead");
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("只读按行读取已认证的计算曲线成果；不触发计算、发布或显示");
+    return out;
+  }
+  if(name==QLatin1String(paleo::trace_inversion_tools::kInputsTool)) {
+    out.target=QStringLiteral("workflow/aichattoolrunner_traceinversion:runTraceInversionInputs");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("只读发现已投影地震体来源、采样轴与真实 traceCount；不读取振幅");
+    return out;
+  }
+  if(name==QLatin1String(paleo::trace_inversion_tools::kReadTool)) {
+    out.target=QStringLiteral("workflow/aichattoolrunner_traceinversion:runTraceInversionRead");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("只读认证分页读取单道反演时间—反射系数—相对阻抗数值与 QC；不触发计算或显示");
     return out;
   }
   if (name == QStringLiteral("paleo.tile_classification")) {

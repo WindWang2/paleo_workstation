@@ -9,6 +9,7 @@ void appendPythonAlgorithmSpecs(QVector<AlgorithmSpec> *specs);
 void appendUnitOnnxSpec(QVector<AlgorithmSpec> *specs); // I2：unit.onnx_predict（algorithmspec_unitonnx.cpp）
 namespace paleo::geostat_atom { void appendGeostatAtomAlgorithmSpecs(QVector<AlgorithmSpec> *specs); }
 namespace paleo::petrophys_atom { void appendPetrophysCurveSpec(QVector<AlgorithmSpec> *specs); } // J1：native:petrophysics_curve
+namespace paleo::trace_inversion_atom { void appendTraceRelativeInversionSpec(QVector<AlgorithmSpec> *specs); } // K1：native:trace_relative_inversion
 
 namespace
 {
@@ -614,6 +615,8 @@ const QVector<AlgorithmSpec> &allSpecs()
     paleo::geostat_atom::appendGeostatAtomAlgorithmSpecs(&specs);
     // J1 原生测井岩石物理曲线原子：native:petrophysics_curve v1（闭合八公式 + 显式常数）。
     paleo::petrophys_atom::appendPetrophysCurveSpec(&specs);
+    // K1 原生单道相对阻抗反演原子：native:trace_relative_inversion v1（bandlimited / sparse_spike）。
+    paleo::trace_inversion_atom::appendTraceRelativeInversionSpec(&specs);
     return specs;
   }();
   return kSpecs;

@@ -17,6 +17,7 @@
 #include "tileoperationservice.h"
 #include "ai/chat/unitonnxtools.h"
 #include "ai/chat/petrophystools.h"
+#include "ai/chat/traceinversiontools.h"
 #include "services/pythonanalysiscapabilityspec.h"
 #include "services/pythongenerated.h"
 #include "services/pythonnumerictable.h"
@@ -96,7 +97,8 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   // K2：井曲线视图显示原子同口径——效果门与视图 provider 都在宿主侧，无宿主/
   // 无 provider 不广播（不落入旧适配器默认放行）。
   const bool wellDisplayTool=paleo::agent::welldisplay::isWellDisplayTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool) {result.ready=true;return result;}
+  const bool traceInversionTool=paleo::trace_inversion_tools::isTraceInversionTool(name);
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !traceInversionTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -243,6 +245,13 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   if(petrophysTool) {
     const auto code=paleo::petrophys_tools::petrophysReadinessCode(context.catalog,context.projectDir,
       bool(context.sourceResolver),name,args,listing);
+    if(rebound())return fail("context_rebound");
+    if(!code.isEmpty())return fail(code);
+  }
+  if(traceInversionTool) {
+    const auto code=paleo::trace_inversion_tools::traceInversionReadinessCode(context.catalog,context.projectDir,
+      bool(context.sourceResolver),bool(context.versionSourceResolver),bool(m_taskService),
+      bool(context.capabilityHost && context.capabilityHost->recovery()),name,args,listing);
     if(rebound())return fail("context_rebound");
     if(!code.isEmpty())return fail(code);
   }

@@ -109,6 +109,9 @@ class CatalogIndex
     CatalogPage<int> entityPage(const QString &type, const QString &after, int limit) const;
     CatalogPage<int> assetPage(const QString &type, const QString &after, int limit) const;
     CatalogPage<int> linkPage(const QString &entityId, const QString &role, const QString &after, int limit) const;
+    CatalogPage<int> assetLinkPage(const QString &assetId, const QString &role, const QString &after, int limit,
+                                   int maxScan, const QVector<EntityAssetLink> &links,
+                                   bool *cursorValid = nullptr) const;
     CatalogPage<QString> childrenPage(const QString &parent, const QString &after, int limit) const;
     QHash<QString, int> assetCountsByType() const;
     CatalogPage<int> entityNamePage(const QString &normalizedName, const QString &after, int limit) const;

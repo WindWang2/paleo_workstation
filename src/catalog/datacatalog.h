@@ -339,6 +339,8 @@ class DataCatalog : public QObject
     CatalogPage<CatalogEntity> entityPage(const QString &type, const QString &after, int limit) const;
     CatalogPage<CatalogAsset> assetPage(const QString &type, const QString &after, int limit) const;
     CatalogPage<EntityAssetLink> linkPage(const QString &entityId, const QString &role, const QString &after, int limit) const;
+    CatalogPage<EntityAssetLink> assetLinkPage(const QString &assetId, const QString &role, const QString &after,
+                                               int limit, int maxScan = 256, bool *cursorValid = nullptr) const;
     CatalogPage<QString> versionParentsPage(const QString &id, const QString &after, int limit) const;
     CatalogPage<QString> versionChildrenPage(const QString &id, const QString &after, int limit) const;
     QHash<QString, int> assetCountsByType() const;

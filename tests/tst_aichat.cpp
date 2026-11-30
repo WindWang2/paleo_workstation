@@ -357,7 +357,7 @@ void TestAiChat::configBuildsCompletionsUrl() {
 
 void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const QVector<AiToolSpec> tools = builtinAiToolSpecs();
-  QCOMPARE(tools.size(), 54); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7)
+  QCOMPARE(tools.size(), 57); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3)
   QStringList names;
   for (const AiToolSpec &spec : tools) {
     QVERIFY2(!spec.name.isEmpty(), "工具必须有稳定 key");
@@ -420,6 +420,7 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
     "paleo.well_view_list", "paleo.well_view_get", "paleo.open_curve_view",
     "paleo.well_view_set_tracks", "paleo.well_view_set_curve_display",
     "paleo.well_view_set_depth_view", "paleo.well_view_clear_overrides",
+    "paleo.trace_inversion_inputs", "paleo.trace_relative_inversion", "paleo.trace_inversion_read", // K1：受管单道相对阻抗反演原子
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs"};
   names.sort();expected.sort();

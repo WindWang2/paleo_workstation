@@ -86,6 +86,7 @@ public:
     QString documentId; // trusted host DocumentSession binding, required by typed queries
     // Pure data lookup owned by the same document/epoch; never accepts tool paths.
     std::function<paleo::document::SourceRecord(const paleo::document::SourceRef &)> sourceResolver;
+    std::function<paleo::document::SourceRecord(const QString &versionId)> versionSourceResolver;
     QPointer<paleo::capability::CapabilityHost> capabilityHost;
     bool requireCapabilityHost = false;
     QPointer<PaleoOnnxService> onnx;
@@ -198,6 +199,10 @@ private:
   //（实现：aichattoolrunner_petrophys.cpp）。
   void runPetrophysCurveTool(const QJsonObject &args);
   void runPetrophysCurveRead(const QJsonObject &args);
+  // K1：受管单道相对阻抗反演原子（inputs 发现 / compute 三阶段 / typed 读取）。
+  void runTraceInversionInputs(const QJsonObject &args);
+  void runTraceRelativeInversion(const QJsonObject &args);
+  void runTraceInversionRead(const QJsonObject &args);
   void runTileV2(const QJsonObject &args);
   void runTile(const ChatToolCall &call, const QJsonObject &args);
   void runHorizon(const ChatToolCall &call, const QJsonObject &args);

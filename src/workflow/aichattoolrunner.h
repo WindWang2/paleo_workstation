@@ -20,6 +20,7 @@ namespace paleo::agent::mapdisplay {class Access;}
 namespace paleo::agent::mapobs {class Access;}
 namespace paleo::agent::navigation {class AgentNavigation;}
 namespace paleo::agent::welldisplay {class AgentWellDisplay;}
+namespace paleo::agent::seismicdisplay {class AgentSeismicDisplay;}
 namespace paleo::document {struct SourceRef;struct SourceRecord;struct TimeDepthCandidatePage;}
 
 // workflow/ — 聊天领域工具执行器（方向61）。
@@ -131,6 +132,9 @@ public:
   // K2：宿主注入的井曲线视图显示编排（生产实现 workflow/agentwelldisplay，组装
   // 根安装）。owner 守卫寿命；接入/撤除算绑定变化（作废在途资格）。
   void setWellDisplay(paleo::agent::welldisplay::AgentWellDisplay *display, QObject *owner);
+  // L2：宿主注入的地震剖面显示编排（生产实现 workflow/agentseismicdisplay，组装
+  // 根安装）。owner 守卫寿命；接入/撤除算绑定变化（作废在途资格）。
+  void setSeismicDisplay(paleo::agent::seismicdisplay::AgentSeismicDisplay *display, QObject *owner);
   void setResultSession(const QString &session);
   QJsonObject modelResult(const ChatToolCall &call, const QString &rawJson,
                          bool ok, int maxBytes);
@@ -197,6 +201,9 @@ private:
   // K2：井曲线视图显示原子（精确七名）——宿主效果门（查询 Read / 显示修改
   // Read|Presentation）复核 + 编排委托（实现：aichattoolrunner_welldisplay.cpp）。
   void runWellDisplayTool(const QString &name, const QJsonObject &args);
+  // L2：地震剖面导航与显示原子（精确七名）——宿主效果门（查询 Read / 显示修改
+  // Read|Presentation）复核 + 编排委托（实现：aichattoolrunner_seismicdisplay.cpp）。
+  void runSeismicDisplayTool(const QString &name, const QJsonObject &args);
   // J1：原生测井岩石物理曲线原子（compute，精确名）——宿主 prepare→start 的能力链
   // 与回包冻结事实；typed 读取（Read，精确名）——记录准入 + 认证分页 + 有界行页
   //（实现：aichattoolrunner_petrophys.cpp）。
@@ -288,6 +295,10 @@ private:
   // bindingRevision 作废资格）。
   paleo::agent::welldisplay::AgentWellDisplay *m_wellDisplay = nullptr;
   QPointer<QObject> m_wellDisplayOwner;
+  // L2：地震剖面显示编排（非拥有；owner QPointer 守卫，供给变化随
+  // bindingRevision 作废资格）。
+  paleo::agent::seismicdisplay::AgentSeismicDisplay *m_seismicDisplay = nullptr;
+  QPointer<QObject> m_seismicDisplayOwner;
 };
 
 // 装配/测试侧的简称（Context 语义上独立于 runner 实例存在）。

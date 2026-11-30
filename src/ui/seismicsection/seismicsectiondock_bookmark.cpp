@@ -55,6 +55,7 @@ void SeismicSectionDockWidget::removeBookmark(int index) {
 void SeismicSectionDockWidget::applyBookmark(int index) {
     if (index < 0 || index >= m_bookmarks.size())
         return;
+    agentDisplayOnBookmarkApplied(); // L2：书签回放 = 用户导航
     const SectionBookmark &bm = m_bookmarks[index];
     const bool modeChanged = m_cboSectionMode->currentIndex() != bm.modeIndex;
     bool sliceChanged = false;

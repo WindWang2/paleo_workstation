@@ -11,6 +11,8 @@
 #include "ai/chat/welldisplaytools.h"
 #include "agentnavigation.h"
 #include "agentwelldisplay.h"
+#include "ai/chat/seismicdisplaytools.h" // L2
+#include "agentseismicdisplay.h" // L2
 #include "qgis/agentmapdisplayadapter.h"
 #include "ai/onnxpredictionservice.h"
 #include "catalog/datacatalog.h"
@@ -98,9 +100,12 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   // K2：井曲线视图显示原子同口径——效果门与视图 provider 都在宿主侧，无宿主/
   // 无 provider 不广播（不落入旧适配器默认放行）。
   const bool wellDisplayTool=paleo::agent::welldisplay::isWellDisplayTool(name);
+  // L2：地震剖面显示原子同口径——效果门与视图 provider 都在宿主侧，无宿主/
+  // 无 provider 不广播（不落入旧适配器默认放行）。
+  const bool seismicDisplayTool=paleo::agent::seismicdisplay::isSeismicDisplayTool(name);
   const bool traceInversionTool=paleo::trace_inversion_tools::isTraceInversionTool(name);
   const bool syntheticTool=paleo::synthetic_tools::isSyntheticTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !traceInversionTool && !syntheticTool) {result.ready=true;return result;}
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !traceInversionTool && !syntheticTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -175,6 +180,16 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
       return fail(reason);
     if(catalogRequired && (!context.catalog || !context.catalog->isOpen()))
       return fail("catalog_unavailable");
+    result.ready=true;return result;
+  }
+  // L2：provider 存在性与直接调用同因（readiness 广播与执行同一来源）；效果门已在
+  // 上方 checkContext(effects) 完成（查询 Read、显示修改 Read|Presentation——
+  // 只读/无身份/恢复态工程不广播修改工具）。
+  if(seismicDisplayTool) {
+    if(!m_seismicDisplay || m_seismicDisplayOwner.isNull())
+      return fail("seismic_display_provider_unavailable");
+    if(const QString reason=m_seismicDisplay->unavailabilityReason(name);!reason.isEmpty())
+      return fail(reason);
     result.ready=true;return result;
   }
   if(mapObs) {

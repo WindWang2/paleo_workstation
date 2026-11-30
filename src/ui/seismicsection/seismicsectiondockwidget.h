@@ -34,6 +34,7 @@ class SeismicPickPanel;
 class SeismicAttrPanel;
 class InversionPanel;
 struct InversionPanelParams;
+class SeismicSectionAgentDisplay;
 
 // 剖面书签（D2.12）：命名线号 + 视口范围，QSettings 按体身份持久化
 struct SectionBookmark {
@@ -52,6 +53,8 @@ public:
     ~SeismicSectionDockWidget() override;
 
     SeismicSectionCanvas *canvas() const { return m_canvas; }
+    // L2：Agent 显示接缝对象（构造即装配；视图层 adapter 经此读写主剖面）。
+    SeismicSectionAgentDisplay *agentDisplay() const { return m_agentDisplay; }
 
     // Direct data feed
     void setSectionData(const SgySliceImage &image,
@@ -239,6 +242,19 @@ private:
     QString volumeSettingsKey() const;
 
     SeismicSectionCanvas *m_canvas = nullptr;
+    // ---- L2 Agent 显示接缝（实现在 seismicsectiondock_agentdisplay.cpp）----
+    friend class SeismicSectionAgentDisplay;
+    SeismicSectionAgentDisplay *m_agentDisplay = nullptr;
+    void agentDisplayInstall();
+    void agentDisplayOnSliceRequest(SgySliceType type, int index, quint64 request);
+    void agentDisplayBeforeContentReplace();
+    void agentDisplayOnContentLoaded(quint64 request);
+    void agentDisplayOnContentFailed(quint64 request, const QString &error);
+    void agentDisplayOnVolumeChanged();
+    void agentDisplayOnBookmarkApplied();
+    // L2：下一次 extractSliceAsync 的 per-request 读取限额（Agent 取片写入、取片即消费；
+    // 0 = 既有合同）
+    qint64 m_nextSliceLimit = 0;
     QPointer<QToolButton> m_horizonOverlayToggle;
     std::shared_ptr<const SgyVolume> m_volume;
     bool m_wellTraceBusy = false; // PW-100：井旁道异步提取在途

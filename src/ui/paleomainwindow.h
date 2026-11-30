@@ -63,6 +63,10 @@ class FaultInterpretationController;
 class FaultManagerPanel;
 }
 
+namespace paleo::agent::seismicdisplay {
+class AgentSeismicDisplayAdapter; // L2：主窗工厂的返回类型（完整类型在实现 TU）
+}
+
 class PaleoDockWidget : public QDockWidget
 {
   Q_OBJECT
@@ -270,6 +274,10 @@ class PaleoMainWindow : public SARibbonMainWindow
     // AgentWellDisplayAdapter（窄接线，parent=主窗；幂等）。预览面未建的小环境
     // 返回 nullptr（组装根按未安装处理）。不开放任意 QWidget 查询。
     class AgentWellDisplayAdapter *attachAgentWellDisplay();
+    // L2：地震剖面显示适配器工厂——把主窗持有的地震主剖面 dock 登记进
+    // AgentSeismicDisplayAdapter（窄接线，parent=主窗；幂等）。主剖面 dock 未建
+    // 的小环境返回 nullptr（组装根按未安装处理）。不开放任意 QWidget 查询。
+    paleo::agent::seismicdisplay::AgentSeismicDisplayAdapter *attachAgentSeismicDisplay();
     // 方向68：Python 脚本面——底栏加「Python 脚本」+「Python REPL（实验性）」
     // 页签，挂 AppContext 持有的 PythonConsoleController。返回脚本面板指针，
     // 供组装根把 importRequested 接到 DataImportService（视图不碰 io）。幂等。

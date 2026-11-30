@@ -28,6 +28,7 @@
 #include "ui/seismic3d/seismic3dviewpanel.h"
 #include "ui/seismic3d/seismic3dviewportwidget.h" // 3D 视口 presetView/fitToBounds
 #include "ui/seismicsection/seismicsectiondockwidget.h"
+#include "ui/seismicsection/seismicsection_agentdisplay.h" // L2：主剖面 Agent 显示层（来源绑定）
 #include "../catalog/datacatalog.h"
 #include "../domain/arearules.h"
 #include "../domain/mappinghorizons.h" // baseHorizonFor（工程打开后的层位文案）
@@ -148,7 +149,8 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
     const QPointer<QLabel> statusGuard(status);
     const QPointer<QProgressBar> progressGuard(progress);
     m_seismicOpenTask = m_seismicTaskSvc->startVolumeLoad(path,
-        [guard, generation, session, origin, statusGuard, progressGuard, includeLargeVolumes, path](bool ok,
+        [guard, generation, session, origin, statusGuard, progressGuard, includeLargeVolumes, path,
+         assetId = asset.id, versionId = version.id](bool ok,
               std::shared_ptr<seismic::SgyVolume> volume, const QString &error) {
       if (!guard || generation != guard->m_seismicOpenGeneration ||
           (guard->m_projectSvc && session != guard->m_projectSvc->sessionId()))
@@ -181,6 +183,9 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
           paleo::mainwindow_internal::setSectionLinkVolume(guard->m_sectionLink, volume);
         else
           guard->m_seismicSectionDock->setVolume(volume);
+        // L2：宿主绑定来源（资产/版本）在体装载成功后登记——与切体时的重置成对
+        if (guard->m_seismicSectionDock->agentDisplay())
+          guard->m_seismicSectionDock->agentDisplay()->bindSource(assetId, versionId);
       }
       guard->statusBar()->showMessage(QObject::tr("地震体加载完成"), 5000);
       // #481 P3-8 后半：终态后重扫余体（多体串行装载，已记账路径不重试）；循环尾 return 保单在途体。

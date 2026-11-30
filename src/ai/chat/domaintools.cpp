@@ -22,6 +22,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "capabilityinspectiontool.h" // I5：能力目录只读检查工具（paleo.capability_inspect）
 #include "navigationtools.h" // I4：精确名称集合（isNavigationTool）与六工具声明
 #include "welldisplaytools.h" // K2：精确名称集合（isWellDisplayTool）与七工具声明/嵌套严格校验
+#include "seismicdisplaytools.h" // L2：精确名称集合（isSeismicDisplayTool）与七工具声明/嵌套严格校验
 #include "unitonnxtools.h" // I2：unit.onnx_predict（工具工厂与形状/就绪校验在本文件族）
 #include "petrophystools.h" // J1：paleo.petrophysics_curve / paleo.petrophysics_curve_read（工具工厂、嵌套 schema、严格校验、就绪委托）
 #include "traceinversiontools.h" // K1：受管单道相对阻抗反演原子（inputs / compute / read）
@@ -154,6 +155,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(paleo::synthetic_tools::isSyntheticComputeTool(name))return paleo::synthetic_tools::syntheticToolSchema(name);
   if(paleo::agent::mapobs::isMapObservationTool(name))return paleo::agent::mapobs::mapObservationToolSchema(name);
   if(paleo::agent::welldisplay::isWellDisplayTool(name))return paleo::agent::welldisplay::wellDisplayToolSchema(*this);
+  if(paleo::agent::seismicdisplay::isSeismicDisplayTool(name))return paleo::agent::seismicdisplay::seismicDisplayToolSchema(*this);
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
   QJsonObject schema;
   schema.insert(QStringLiteral("type"), QStringLiteral("object"));
@@ -304,6 +306,13 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
         if (!code.isEmpty())
           return code;
       }
+      // L2：同口径——地震剖面显示原子的未知键/句柄/patch 形状给出机器码。
+      if (paleo::agent::seismicdisplay::isSeismicDisplayTool(name))
+      {
+        const QString code = paleo::agent::seismicdisplay::validateSeismicDisplayArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       // J1：未知键先交严格解码器——自授权限键（approved/actor/caller_scope）等
       // 必须给出机器码（untrusted_authority），而不是泛化的"未知参数"文案。
       if (paleo::petrophys_tools::isPetrophysTool(name))
@@ -363,6 +372,14 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString wdCode = paleo::agent::welldisplay::validateWellDisplayArguments(name, arguments, &wdField);
     if (!wdCode.isEmpty())
       return fail(wdCode, wdField);
+  }
+  // L2：七工具先走独立严格契约校验——句柄/token 形状、patch 形状、视窗模式
+  // 互斥分支与量程关系同样给出精确机器码与字段。
+  if (paleo::agent::seismicdisplay::isSeismicDisplayTool(name)) {
+    QString sdField;
+    const QString sdCode = paleo::agent::seismicdisplay::validateSeismicDisplayArguments(name, arguments, &sdField);
+    if (!sdCode.isEmpty())
+      return fail(sdCode, sdField);
   }
   if (paleo::trace_inversion_tools::isTraceInversionTool(name)) {
     const QString invCode = paleo::trace_inversion_tools::validateTraceInversionToolArguments(name, arguments);
@@ -689,6 +706,9 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   // K2：原生单井曲线视图与显示原子（视图列表/状态/打开/轨道/曲线/测深视窗/清除
   // 覆盖，精确七名）。
   appendAgentWellDisplayTools(specs);
+  // L2：原生地震剖面导航与显示原子（视图列表/状态/取片/渲染/增益/视窗/清除覆盖，
+  // 精确七名）。
+  appendAgentSeismicDisplayTools(specs);
   // K1：受管单道相对阻抗反演原子（inputs / compute / read），精确三名。
   paleo::trace_inversion_tools::appendAgentTraceInversionTools(specs);
   // L1：受管井曲线合成地震记录原子（inputs / compute / read），精确三名。
@@ -785,6 +805,15 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("原生单井曲线视图的观察、窄打开与临时显示调整：查询/打开效果恒 Read，"
                          "显示修改经宿主 Read|Presentation 门；临时显示不写入持久配置");
+    return out;
+  }
+  // L2：地震剖面导航与显示原子——精确七名（isSeismicDisplayTool），不吞并
+  // paleo.open_seismic_line（I4）与任何 paleo.seismic_ 前缀变体。
+  if(paleo::agent::seismicdisplay::isSeismicDisplayTool(name)) {
+    out.target=QStringLiteral("workflow/agentseismicdisplay + ui/agentseismicdisplayadapter + SeismicSectionDockWidget");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，"
+                         "导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好");
     return out;
   }
   if(name.startsWith(QLatin1String("paleo.operation_")) || name==QLatin1String("paleo.tile_classification_v2")) {

@@ -71,6 +71,7 @@ void SeismicSectionCanvas::setCurtainPos(double frac) {
 
 // ---- 直接导航（测试与外部驱动）----
 void SeismicSectionCanvas::setZoom(double zx, double zy) {
+    touchDisplay();
     m_zoomX = std::clamp(zx, 0.12, 64.0);
     if (zy > 0.0)
         m_zoomY = std::clamp(zy, 0.12, 64.0);
@@ -80,6 +81,7 @@ void SeismicSectionCanvas::setZoom(double zx, double zy) {
 
 void SeismicSectionCanvas::panBy(int dx, int dy) {
     m_panX += dx;
+    touchDisplay();
     m_panY += dy;
     update();
 }
@@ -114,6 +116,7 @@ void SeismicSectionCanvas::zoomIn() {
     m_zoomY = std::clamp(m_zoomY * factor, 0.12, 64.0);
 
     m_panX = centerX - m_leftMargin - traceCenter * m_zoomX;
+    touchDisplay();
     m_panY = centerY - m_topMargin - ((timeCenter - m_t0Ms) / m_dtMs) * m_zoomY;
 
     emit zoomChanged(m_zoomX);
@@ -133,6 +136,7 @@ void SeismicSectionCanvas::zoomOut() {
     m_zoomY = std::clamp(m_zoomY * factor, 0.12, 64.0);
 
     m_panX = centerX - m_leftMargin - traceCenter * m_zoomX;
+    touchDisplay();
     m_panY = centerY - m_topMargin - ((timeCenter - m_t0Ms) / m_dtMs) * m_zoomY;
 
     emit zoomChanged(m_zoomX);
@@ -148,6 +152,7 @@ void SeismicSectionCanvas::fitToWindow() {
         m_zoomX = 1.0;
         m_zoomY = 1.0;
         m_panX = 0.0;
+        touchDisplay();
         m_panY = 0.0;
         update();
         return;
@@ -159,6 +164,7 @@ void SeismicSectionCanvas::fitToWindow() {
 
     m_zoomX = static_cast<double>(vp.width()) / static_cast<double>(m_traces);
     m_zoomY = static_cast<double>(vp.height()) / static_cast<double>(m_samples) * m_vExag; // D2.7
+    touchDisplay();
     m_panX = 0.0;
     m_panY = 0.0;
 

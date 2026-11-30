@@ -47,6 +47,12 @@ struct SeismicNativeInfo {
  int inlineCount=0,xlineCount=0;
 };
 struct SeismicSectionExtractionStats : SgySectionStats { SectionHorizons horizons; };
+// L2：startDataPlane 的可选 per-request 读取限额（Agent 导航用；普通 UI 不传 = 既有
+// 64M 合同）。worker 在重新 inspect 后、source.line/大分配前按最新几何复核；缓存
+// 命中同样受本次上限约束；不改缓存键语义。
+struct DataPlaneReadLimit {
+  qint64 maxValues = 0; // 本次振幅格点上限（列数 × 样点数）；<=0 = 未设（走默认合同）
+};
 
 struct SeismicDataSectionQuery {
   paleo::document::SourceRecord source;
@@ -288,7 +294,8 @@ public:
   void setTaskService(PaleoTaskService *taskService) { taskService_ = taskService; }
   PaleoTask *startDataInfo(const QString& path,std::function<void(bool,const SeismicNativeInfo&,const QString&)> done);
   PaleoTask *startDataPlane(const QString& path,SgySliceType type,int index,
-      std::function<void(bool,std::shared_ptr<const SgySliceImage>,const SeismicNativeInfo&,const QString&)> done);
+      std::function<void(bool,std::shared_ptr<const SgySliceImage>,const SeismicNativeInfo&,const QString&)> done,
+      const DataPlaneReadLimit *limit=nullptr);
   PaleoTask *startDataSection(const QString& path,const std::vector<std::pair<double,double>>& points,
       const QString& timeReference,std::function<void(bool,std::shared_ptr<const SeismicSectionData>,const QString&)> done,
       const SeismicDataSectionQuery *query=nullptr);

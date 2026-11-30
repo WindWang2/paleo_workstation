@@ -44860,6 +44860,162 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>登记失败，目录页随整册作废</source>
         <translation>登记失败，目录页随整册作废</translation>
     </message>
+    <message>
+        <source>主剖面视图临时句柄（取自 paleo.seismic_view_list；关闭重开即失效）</source>
+        <translation>主剖面视图临时句柄（取自 paleo.seismic_view_list；关闭重开即失效）</translation>
+    </message>
+    <message>
+        <source>当前显示内容句柄（取自同一视图最近一次 seismic_view_get / select_slice / 修改回执的 content_ref；换线、换体、清空即失效）</source>
+        <translation>当前显示内容句柄（取自同一视图最近一次 seismic_view_get / select_slice / 修改回执的 content_ref；换线、换体、清空即失效）</translation>
+    </message>
+    <message>
+        <source>显示修订条件：原样回传同一视图最近一次 seismic_view_get 或修改回执的 state_token；与当前显示修订不符即零变更拒绝</source>
+        <translation>显示修订条件：原样回传同一视图最近一次 seismic_view_get 或修改回执的 state_token；与当前显示修订不符即零变更拒绝</translation>
+    </message>
+    <message>
+        <source>地震主剖面视图列表</source>
+        <translation>地震主剖面视图列表</translation>
+    </message>
+    <message>
+        <source>只读列出当前宿主已装配的原生地震主剖面实例（SeismicSectionDockWidget）及其状态：可见/隐藏、empty/loading/ready/failed 与临时 view_ref。不创建、不打开、不聚焦窗口，不加载体——用户已通过生产界面加载体/剖面是前置条件。</source>
+        <translation>只读列出当前宿主已装配的原生地震主剖面实例（SeismicSectionDockWidget）及其状态：可见/隐藏、empty/loading/ready/failed 与临时 view_ref。不创建、不打开、不聚焦窗口，不加载体——用户已通过生产界面加载体/剖面是前置条件。</translation>
+    </message>
+    <message>
+        <source>每页视图数（1–%1）</source>
+        <translation>每页视图数（1–%1）</translation>
+    </message>
+    <message>
+        <source>地震主剖面状态</source>
+        <translation>地震主剖面状态</translation>
+    </message>
+    <message>
+        <source>按 view_ref 回读主剖面的真实状态：实际显示内容的 content_ref、来源可信度（宿主绑定/Catalog 匹配/内容校验）、当前 displayed buffer（方向、线号、行列数、采样间隔、TWT 范围）与独立 pending 请求分栏、当前渲染/增益/视窗显示值、可执行项与阻塞原因、仍归助手所有的临时覆盖，以及 state_token。可选 axis（inline/crossline）按页返回当前已加载体的真实线号候选（每页至多 64 项）。不返回振幅数组，不改变任何显示。select_slice/set_*/clear_overrides 必须原样回传最新的 state_token；任何显示变化后旧 token 失效，需重新读取。</source>
+        <translation>按 view_ref 回读主剖面的真实状态：实际显示内容的 content_ref、来源可信度（宿主绑定/Catalog 匹配/内容校验）、当前 displayed buffer（方向、线号、行列数、采样间隔、TWT 范围）与独立 pending 请求分栏、当前渲染/增益/视窗显示值、可执行项与阻塞原因、仍归助手所有的临时覆盖，以及 state_token。可选 axis（inline/crossline）按页返回当前已加载体的真实线号候选（每页至多 64 项）。不返回振幅数组，不改变任何显示。select_slice/set_*/clear_overrides 必须原样回传最新的 state_token；任何显示变化后旧 token 失效，需重新读取。</translation>
+    </message>
+    <message>
+        <source>按页取真实线号候选的轴（inline=纵测线号，crossline=横测线号）</source>
+        <translation>按页取真实线号候选的轴（inline=纵测线号，crossline=横测线号）</translation>
+    </message>
+    <message>
+        <source>上一页轴候选的 next_cursor</source>
+        <translation>上一页轴候选的 next_cursor</translation>
+    </message>
+    <message>
+        <source>每页线号数（1–%1，缺省 %2）</source>
+        <translation>每页线号数（1–%1，缺省 %2）</translation>
+    </message>
+    <message>
+        <source>选择地震测线</source>
+        <translation>选择地震测线</translation>
+    </message>
+    <message>
+        <source>在主剖面当前已成功加载且宿主绑定有效的地震体内，选择一条真实存在的纵测线（inline）或横测线（crossline）显示。只从当前体取片，不加载任何资产/路径。真实线号用 seismic_view_get 的 axis 候选页取得（步长可 &gt;1，非法线号零副作用拒绝、不静默吸附）。任意线/井叠加/复合叠加/在途书签回放/未保存解释/活动解释或计算任务时在修改前拒绝并给具体原因。成功仅在真实数据接管且身份一致后返回新的 content_ref；后台未完成如实返回 pending。</source>
+        <translation>在主剖面当前已成功加载且宿主绑定有效的地震体内，选择一条真实存在的纵测线（inline）或横测线（crossline）显示。只从当前体取片，不加载任何资产/路径。真实线号用 seismic_view_get 的 axis 候选页取得（步长可 &gt;1，非法线号零副作用拒绝、不静默吸附）。任意线/井叠加/复合叠加/在途书签回放/未保存解释/活动解释或计算任务时在修改前拒绝并给具体原因。成功仅在真实数据接管且身份一致后返回新的 content_ref；后台未完成如实返回 pending。</translation>
+    </message>
+    <message>
+        <source>inline=纵测线，crossline=横测线</source>
+        <translation>inline=纵测线，crossline=横测线</translation>
+    </message>
+    <message>
+        <source>真实存在的线号（当前体该轴候选表的成员）</source>
+        <translation>真实存在的线号（当前体该轴候选表的成员）</translation>
+    </message>
+    <message>
+        <source>调整地震剖面渲染</source>
+        <translation>调整地震剖面渲染</translation>
+    </message>
+    <message>
+        <source>临时调整主剖面的渲染：八档原生色标预设之一、色标反转、密度/波形变面积/混合三种显示模式、对比度（0.2–5）、密度阈值（0–0.95）。所有字段先整体校验再一次应用并读回真实 getter，回执给出原值/实际值/changed 字段与新 state_token。不暴露任意 QWidget/QAction。临时显示不写入持久偏好；用户随后在原生界面改动某字段时该字段归用户。</source>
+        <translation>临时调整主剖面的渲染：八档原生色标预设之一、色标反转、密度/波形变面积/混合三种显示模式、对比度（0.2–5）、密度阈值（0–0.95）。所有字段先整体校验再一次应用并读回真实 getter，回执给出原值/实际值/changed 字段与新 state_token。不暴露任意 QWidget/QAction。临时显示不写入持久偏好；用户随后在原生界面改动某字段时该字段归用户。</translation>
+    </message>
+    <message>
+        <source>八档原生色标预设</source>
+        <translation>八档原生色标预设</translation>
+    </message>
+    <message>
+        <source>是否反转色标</source>
+        <translation>是否反转色标</translation>
+    </message>
+    <message>
+        <source>显示模式：density=变面积密度，wiggle_va=波形变面积，mixed=密度淡显+波形</source>
+        <translation>显示模式：density=变面积密度，wiggle_va=波形变面积，mixed=密度淡显+波形</translation>
+    </message>
+    <message>
+        <source>对比度（%1–%2）</source>
+        <translation>对比度（%1–%2）</translation>
+    </message>
+    <message>
+        <source>密度阈值（%1–%2；0=不裁）</source>
+        <translation>密度阈值（%1–%2；0=不裁）</translation>
+    </message>
+    <message>
+        <source>调整地震剖面显示增益</source>
+        <translation>调整地震剖面显示增益</translation>
+    </message>
+    <message>
+        <source>临时调整主剖面的显示增益：增益倍数（0.05–20）、极性反转、AGC 开关与时窗（20–5000 ms，道内滑动窗 RMS 归一并截幅，消费真实垂直 TWT 采样）、手动增益曲线（至多 32 个 TWT 严格递增的节点，节点增益 0.01–100；空数组=清空曲线）。显示值的计算顺序保持原生口径：极性 → 逐 TWT 增益曲线 → 垂直 AGC；原始样点不变。这些是显示变换，不是地震成果/反演/合成。一次补丁只触发一次显示缓冲重建。</source>
+        <translation>临时调整主剖面的显示增益：增益倍数（0.05–20）、极性反转、AGC 开关与时窗（20–5000 ms，道内滑动窗 RMS 归一并截幅，消费真实垂直 TWT 采样）、手动增益曲线（至多 32 个 TWT 严格递增的节点，节点增益 0.01–100；空数组=清空曲线）。显示值的计算顺序保持原生口径：极性 → 逐 TWT 增益曲线 → 垂直 AGC；原始样点不变。这些是显示变换，不是地震成果/反演/合成。一次补丁只触发一次显示缓冲重建。</translation>
+    </message>
+    <message>
+        <source>显示增益倍数（%1–%2）</source>
+        <translation>显示增益倍数（%1–%2）</translation>
+    </message>
+    <message>
+        <source>是否反转极性（波峰/波谷互换）</source>
+        <translation>是否反转极性（波峰/波谷互换）</translation>
+    </message>
+    <message>
+        <source>是否启用 AGC（仅垂直 TWT 剖面有效）</source>
+        <translation>是否启用 AGC（仅垂直 TWT 剖面有效）</translation>
+    </message>
+    <message>
+        <source>AGC 时窗（%1–%2 ms）</source>
+        <translation>AGC 时窗（%1–%2 ms）</translation>
+    </message>
+    <message>
+        <source>手动增益曲线节点 [{twt_ms, gain}]（0–%1 个；空数组=清空）</source>
+        <translation>手动增益曲线节点 [{twt_ms, gain}]（0–%1 个；空数组=清空）</translation>
+    </message>
+    <message>
+        <source>调整地震剖面视窗</source>
+        <translation>调整地震剖面视窗</translation>
+    </message>
+    <message>
+        <source>用 trace 列与 TWT 语义设置主剖面的视窗：fit=原生适应窗口（可带受限的纵向拉伸 0.1–20）；window=零基 trace 列区间 [trace_start, trace_end) 与 TWT ms 区间（twt_top_ms &lt; twt_bottom_ms），宿主按当前真实采样与逻辑视口换算。模型无需知道 widget 尺寸/DPR；不接收屏幕坐标、任意 pan 像素或深度。非法/完全不相交窗口拒绝；受原生缩放限制时回执 clamped=true 并给实际覆盖范围。零尺寸/隐藏未布局画布返回 viewport_ready=false。用户随后滚轮/拖动/fit/书签后该视窗组归用户。</source>
+        <translation>用 trace 列与 TWT 语义设置主剖面的视窗：fit=原生适应窗口（可带受限的纵向拉伸 0.1–20）；window=零基 trace 列区间 [trace_start, trace_end) 与 TWT ms 区间（twt_top_ms &lt; twt_bottom_ms），宿主按当前真实采样与逻辑视口换算。模型无需知道 widget 尺寸/DPR；不接收屏幕坐标、任意 pan 像素或深度。非法/完全不相交窗口拒绝；受原生缩放限制时回执 clamped=true 并给实际覆盖范围。零尺寸/隐藏未布局画布返回 viewport_ready=false。用户随后滚轮/拖动/fit/书签后该视窗组归用户。</translation>
+    </message>
+    <message>
+        <source>fit=适应窗口；window=显式 trace/TWT 窗口</source>
+        <translation>fit=适应窗口；window=显式 trace/TWT 窗口</translation>
+    </message>
+    <message>
+        <source>窗口起始 trace 列（零基，window 模式必填）</source>
+        <translation>窗口起始 trace 列（零基，window 模式必填）</translation>
+    </message>
+    <message>
+        <source>窗口结束 trace 列（不含；须大于 trace_start）</source>
+        <translation>窗口结束 trace 列（不含；须大于 trace_start）</translation>
+    </message>
+    <message>
+        <source>窗口顶 TWT（ms，有限；window 模式必填）</source>
+        <translation>窗口顶 TWT（ms，有限；window 模式必填）</translation>
+    </message>
+    <message>
+        <source>窗口底 TWT（ms，须大于 twt_top_ms）</source>
+        <translation>窗口底 TWT（ms，须大于 twt_top_ms）</translation>
+    </message>
+    <message>
+        <source>纵向拉伸（%1–%2；仅 fit 模式）</source>
+        <translation>纵向拉伸（%1–%2；仅 fit 模式）</translation>
+    </message>
+    <message>
+        <source>清除地震剖面临时显示覆盖</source>
+        <translation>清除地震剖面临时显示覆盖</translation>
+    </message>
+    <message>
+        <source>清除该主剖面当前内容中仍归助手所有的临时渲染/增益/视窗覆盖，使这些字段回到被覆盖前的用户显示；已被用户在原生界面接管的字段保持用户值，不整份写回旧快照，不新增/改写书签，不保存解释。清除后回读新的 state_token。</source>
+        <translation>清除该主剖面当前内容中仍归助手所有的临时渲染/增益/视窗覆盖，使这些字段回到被覆盖前的用户显示；已被用户在原生界面接管的字段保持用户值，不整份写回旧快照，不新增/改写书签，不保存解释。清除后回读新的 state_token。</translation>
+    </message>
     </context>
 <context>
     <name>SectionWorkbench</name>

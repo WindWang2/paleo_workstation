@@ -42,6 +42,7 @@ SeismicSectionDockWidget::SeismicSectionDockWidget(const QString &title, QWidget
     setObjectName(QStringLiteral("seismicSectionDock"));
     setAllowedAreas(Qt::AllDockWidgetAreas);
     setupUi();
+    agentDisplayInstall(); // L2：Agent 显示接缝（构造即装配）
     // A-W1（#974）：不再自建私有 PaleoTaskService/SeismicTaskService——
     // 服务经 setTaskService 由装配注入（attachSections 无条件先于早退注入）。
     // 未注入时提取入口如实给出「服务未注入」，不静默回退到私有池。
@@ -150,6 +151,7 @@ void SeismicSectionDockWidget::setVolume(std::shared_ptr<const SgyVolume> volume
   m_lastSlice = SgySliceImage{};
   m_canvas->setSectionRef(SectionRef{});
   m_canvas->clearData();
+  agentDisplayOnVolumeChanged(); // L2
   m_canvas->setWells({});
   m_progressBar->hide();
   m_volume = volume;
@@ -324,6 +326,10 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
     }
     m_sliceType = type;
     m_sliceIndex = index;
+    // L2：Agent 取片的 per-request 限额一次性消费（后续任何请求回到既有合同）
+    SeismicTaskService::DataPlaneReadLimit sliceLimit;
+    sliceLimit.maxValues = m_nextSliceLimit;
+    m_nextSliceLimit = 0;
     // #224：换线即清属性叠加——同体同尺寸的相邻线几何全等，画布按尺寸
     // 清叠加的防线挡不住旧线属性图残留。opt-02：层段（zone）叠加同款
     // 论证成立（属性建模烘焙在 mid-inline 那一刀，换线即错线显示）。
@@ -359,6 +365,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
     auto vol = std::make_shared<SgyVolume>(*m_volume);
     const auto generation = m_generation;
     const auto request = ++m_sliceRequest;
+    agentDisplayOnSliceRequest(type, index, request); // L2
     QPointer<SeismicSectionDockWidget> guard(this);
 
     PaleoTask *rawTask = m_taskService->startDataPlane(
@@ -380,6 +387,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 guard->setLineTitle(guard->tr("切片提取失败: %1").arg(error));
                 guard->m_canvas->clearData();
                 guard->m_canvas->setNoDataReason(guard->tr("剖面不可用\n%1").arg(error));
+                guard->agentDisplayOnContentFailed(request, error); // L2
                 // 书签/定位的重放视口随失败提取作废——不污染后续成功切片
                 guard->m_hasPendingViewReplay = false;
                 emit guard->sectionExtractionFinished(false, error);
@@ -391,6 +399,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 guard->m_canvas->clearData();
                 guard->m_canvas->setNoDataReason(
                     guard->tr("%1\n该线无有效地震道（工区覆盖范围外）").arg(title));
+                guard->agentDisplayOnContentFailed(request, guard->tr("空切片")); // L2
                 guard->m_hasPendingViewReplay = false;
                 emit guard->sectionExtractionFinished(false, guard->tr("空切片"));
                 return;
@@ -408,6 +417,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                                                   vol->XlineMax());
             } else {
                 const float dtMs = float(axis.sampleIntervalMs);
+                guard->agentDisplayBeforeContentReplace(); // L2
                 guard->m_canvas->setSectionData(*image, dtMs, origin,axis.columnDistancesM,axis.columnCoordinates);
                 guard->m_canvas->setMajorHorizonsOnly(false);guard->m_canvas->setHorizonOverlays(axis.horizons);
             }
@@ -439,9 +449,10 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 guard->m_canvas->setViewState(guard->m_pendingViewReplay);
                 guard->m_hasPendingViewReplay = false;
             }
+            guard->agentDisplayOnContentLoaded(request); // L2
             guard->refreshInterpretationOverlay();
             emit guard->sectionExtractionFinished(true, QString());
-        });
+        }, sliceLimit.maxValues > 0 ? &sliceLimit : nullptr);
     m_sliceTask = rawTask;
 
     // 进度条由任务字节进度驱动（quiet 任务照常 reportBytes；直读后端逐线
@@ -640,9 +651,11 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
         guard->m_distances = geometry.distancesM;
         guard->m_timeOriginMs=stats.firstTimeMs;
         guard->m_canvas->setProperty("seismicSourceCrs",QString::fromStdString(stats.coordinateSystem));
+        guard->agentDisplayBeforeContentReplace(); // L2
         guard->m_canvas->setSectionData(
             *image, float(stats.sampleIntervalMs), stats.firstTimeMs,
             geometry.distancesM, geometry.coordinates);
+        guard->agentDisplayOnContentLoaded(0); // L2
         guard->m_canvas->setHorizonOverlays(stats.horizons);
         guard->setLineTitle(lineTitle);
         // Use the latest calibration even when semantics changed during extraction.

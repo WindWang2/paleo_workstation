@@ -251,6 +251,18 @@ QWidget *DataPreviewTabs::buildAuxiliaryXmlContent(const QString &abs, const QSt
       ? version.extra.value("areaModelSourceId").toLongLong() : 0;
   const qlonglong modelWell = catalog
       ? catalog->entityById(m_wellEntityOfAsset.value(assetId)).extra.value("areaModelWellId").toLongLong() : 0;
+  // K2：受管 well_log 的 current RAW 模型预览支路——与文件路径同一登记口径；处于
+  // Agent typed 打开调用栈时带只读 sidecar 策略（模型支路会加载附属配置）。
+  if (!reference && modelSource > 0 && catalog &&
+      catalog->assetById(assetId).type == QLatin1String("well_log"))
+  {
+    chart->setAgentSidecarPolicy(m_wellDisplayOpenDepth > 0 && assetId == m_wellDisplayOpenTarget
+        ? WellComposite::WellCompositePanel::AgentSidecarPolicy::ReadOnlyReport
+        : WellComposite::WellCompositePanel::AgentSidecarPolicy::Normal);
+    const QString wellId = m_wellEntityOfAsset.value(assetId);
+    registerWellDisplayPanel(chart, assetId, version.id, wellId,
+                             catalog->entityById(wellId).name, QStringLiteral("model_raw"));
+  }
   if(modelSource>0 && modelWell>0)session->setDocumentSession(m_document,m_wellEntityOfAsset.value(assetId));
   session->open(abs, expectedSha, catalogProjectDir(catalog), modelSource, modelWell, catalog && catalog->refusesWrites());
   return host;

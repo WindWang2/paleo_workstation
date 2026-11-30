@@ -168,6 +168,13 @@ bool WellCompositePanel::persistSidecar()
 {
   if (!m_store)
     return false;
+  QString blocked;
+  if (agentSidecarWriteBlocked(&blocked))
+  {
+    // K2：助手只读打开遇到坏 sidecar 未修复——如实失败，不覆盖源旁文件。
+    PaleoNotify::warning(this, tr("井组合数据保存失败"), blocked);
+    return false;
+  }
   if (m_store->save())
     return true;
   // 保存失败如实上报：旧实现在全部 8 处调用点丢弃 save() 的 bool，钉注/书签/

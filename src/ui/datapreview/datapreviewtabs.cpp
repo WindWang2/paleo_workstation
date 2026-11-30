@@ -475,6 +475,7 @@ bool DataPreviewTabs::closeAssetTab(const QString &assetId, bool promptEdits)
   m_wellEntityOfAsset.remove(assetId);
   m_titleSuffixOfAsset.remove(assetId);
   m_chosenVersionOfAsset.remove(assetId);
+  forgetWellDisplay(assetId); // K2：视图代次作废，旧句柄不再可解析
   // D1：标签关掉即释放该资产的索引缓存（持有文件句柄级状态）与世代号；
   // 进行中的解码任务请求取消——结果没人等了。
   if (m_doc)
@@ -517,6 +518,8 @@ void DataPreviewTabs::closeAllTabs()
   m_pendingLas.clear();
   m_tiledTargets.clear();
   m_shaFailedOfVersion.clear();
+  m_wellDisplayPages.clear(); // K2：工程切换，全部井曲线视图代次作废
+  m_wellDisplayOpenSerial.clear();
   m_tabs->setVisible(false);
   m_emptyLabel->setVisible(true);
 }
@@ -684,6 +687,7 @@ void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
   auto *pageLay = qobject_cast<QVBoxLayout *>(page->layout());
   if (!pageLay)
     return;
+  forgetWellDisplay(assetId); // K2：重建得新代次（新正文登记时再分配）
   clearDetails(assetId);
   while (QLayoutItem *it = pageLay->takeAt(0))
   {

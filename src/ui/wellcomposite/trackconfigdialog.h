@@ -12,6 +12,7 @@ class QPushButton;
 class QTableWidget;
 
 #include <QList>
+#include <QPair>
 
 #include "trackregistry.h"
 #include "domain/wellcompositemodel.h"
@@ -59,6 +60,11 @@ private:
   TrackSpec m_initial;
   TrackSpec m_result;
   QVector<CurveData> m_curvePool;
+  // 控件能表示的源值——差量的比较基准：道宽经整数与范围夹取后的显示值；每条池曲线
+  // 量程经范围与两位小数量化后的显示值。未被用户改动的键不产生差量（源值带更多
+  // 小数位或超出控件范围时，原样确定不等于用户改了它）。
+  int m_shownWidth = 0;
+  QVector<QPair<double, double>> m_shownScale;
 
   QComboBox *m_typeCombo = nullptr;
   QLineEdit *m_titleEdit = nullptr;

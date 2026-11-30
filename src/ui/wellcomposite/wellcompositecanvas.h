@@ -200,6 +200,11 @@ signals:
   void markerSelected(const QString &markerName);
   void markerContextMenuRequested(const QString &markerName, double depth);
 
+  // K2：用户手势（滚轮/拖拽/双击/键盘/滚动条）改变了测深视口；程序化设置
+  //（setScrollDepth/setZoomFactor/setDepthRange 等）不发。面板据此把临时的
+  //测深视窗覆盖移交给用户。
+  void userViewportNavigated();
+
 protected:
   void resizeEvent(QResizeEvent *event) override;
   void keyPressEvent(QKeyEvent *event) override;

@@ -4429,6 +4429,34 @@
 <context>
     <name>ConstraintWorkflow</name>
     <message>
+        <source>批量导入缺少层位或记录</source>
+        <translation>批量导入缺少层位或记录</translation>
+    </message>
+    <message>
+        <source>约束 %1 已保存，但图层声明失败且回滚失败：%2；重新加载工程后可见该约束。</source>
+        <translation>约束 %1 已保存，但图层声明失败且回滚失败：%2；重新加载工程后可见该约束。</translation>
+    </message>
+    <message>
+        <source>约束已批量保存，但图层声明失败：%1（重新加载后可见）</source>
+        <translation>约束已批量保存，但图层声明失败：%1（重新加载后可见）</translation>
+    </message>
+    <message>
+        <source>约束绘制所属工程已切换，撤销/重做条目保留原位</source>
+        <translation>约束绘制所属工程已切换，撤销/重做条目保留原位</translation>
+    </message>
+    <message>
+        <source>该层位正在原生编辑会话中，请先保存或取消后再重放撤销/重做</source>
+        <translation>该层位正在原生编辑会话中，请先保存或取消后再重放撤销/重做</translation>
+    </message>
+    <message>
+        <source>该层位正在约束编辑会话中，请先保存或取消再导入</source>
+        <translation>该层位正在约束编辑会话中，请先保存或取消再导入</translation>
+    </message>
+    <message>
+        <source>该撤销条目绘制于无存储会话，当前已绑定工程存储，条目保留原位</source>
+        <translation>该撤销条目绘制于无存储会话，当前已绑定工程存储，条目保留原位</translation>
+    </message>
+    <message>
         <source>工区范围不可用：%1</source>
         <translation>工区范围不可用：%1</translation>
     </message>
@@ -22467,6 +22495,14 @@ Crossline: %3 ~ %4</source>
 <context>
     <name>PaleoMainWindow</name>
     <message>
+        <source>所选要素的稳定身份在来源中重复，无法确定修改对象；请先在来源版本中修复身份。</source>
+        <translation>所选要素的稳定身份在来源中重复，无法确定修改对象；请先在来源版本中修复身份。</translation>
+    </message>
+    <message>
+        <source>无法在编辑副本中定位所选要素（可能已被并发修改），请重新选择后重试。</source>
+        <translation>无法在编辑副本中定位所选要素（可能已被并发修改），请重新选择后重试。</translation>
+    </message>
+    <message>
         <source>TOP 编辑尚未保存</source>
         <translation>TOP 编辑尚未保存</translation>
     </message>
@@ -31198,6 +31234,14 @@ PDF：%3
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>批量约束稳定身份重复：%1</source>
+        <translation>批量约束稳定身份重复：%1</translation>
+    </message>
+    <message>
+        <source>约束稳定身份已存在：%1</source>
+        <translation>约束稳定身份已存在：%1</translation>
+    </message>
     <message>
         <source>健康检查拒绝跟随重定向: HTTP %1</source>
         <translation>健康检查拒绝跟随重定向: HTTP %1</translation>

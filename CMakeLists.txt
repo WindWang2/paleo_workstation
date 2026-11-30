@@ -125,6 +125,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-xplot-sup-ui.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-p1-data-commands.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-p2-data-query.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-p5-edit-lifecycle.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-ui-cmdregistry.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-p1-import-integrity.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-p4-onnx-prediction.cmake"

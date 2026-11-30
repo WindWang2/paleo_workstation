@@ -138,7 +138,8 @@ public:
     static QStringList fieldNames(quint32 fields);
 
     // ---- typed 应用（外部已全量校验；GUI 线程）----
-    ApplyResult apply(quint32 fields, const Values &target);
+    // viewportNativeRange=true：视窗组按原生 fit 口径不钳 zoom（fit 请求）；false 与用户缩放同口径。
+    ApplyResult apply(quint32 fields, const Values &target, bool viewportNativeRange = false);
     // 把没有原生信号的用户编辑（增益曲线对话框）折算成接管；适配器在每个工具入口调用。
     void syncUserDrift();
     // 归还仍归助手的字段；deferRebuild=true 只落字段（紧随的内容替换会重建）。

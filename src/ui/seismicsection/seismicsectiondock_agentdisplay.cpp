@@ -405,7 +405,7 @@ QStringList SeismicSectionAgentDisplay::syncWidgets(const Values &values) {
 
 // ---- typed 应用 ----
 SeismicSectionAgentDisplay::ApplyResult
-SeismicSectionAgentDisplay::apply(quint32 fields, const Values &target) {
+SeismicSectionAgentDisplay::apply(quint32 fields, const Values &target, bool viewportNativeRange) {
     ApplyResult out;
     auto *c = m_dock->m_canvas;
     const Values before = currentValues();
@@ -426,7 +426,7 @@ SeismicSectionAgentDisplay::apply(quint32 fields, const Values &target) {
     }
     if (fields & FViewport)
         c->applyViewportBatch(merged.view.zoomX, merged.view.zoomY, merged.view.panX,
-                              merged.view.panY, merged.verticalExaggeration);
+                              merged.view.panY, merged.verticalExaggeration, viewportNativeRange);
 
     out.readback = currentValues();
     out.changed = diffMask(before, out.readback);
@@ -454,8 +454,10 @@ QStringList SeismicSectionAgentDisplay::restoreOwned(bool deferRebuild, quint32 
         c->applyGainBatch(target.gain, target.polarityInverted, target.agcEnabled,
                           target.agcWindowMs, target.gainCurve, deferRebuild);
     if ((owned & FViewport) && !deferRebuild)
+        // 基线是画布上真实存在过的值：按原生 fit 口径原样写回，不钳（原生 fitToWindow 的
+        // zoom 可超 64，经钳制路径"还原"会让用户的视窗回不到原值）。
         c->applyViewportBatch(target.view.zoomX, target.view.zoomY, target.view.panX,
-                              target.view.panY, target.verticalExaggeration);
+                              target.view.panY, target.verticalExaggeration, true);
     m_owned = 0;
     if (!deferRebuild)
         syncWidgets(currentValues());

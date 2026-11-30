@@ -124,12 +124,12 @@ bool SeismicSectionCanvas::applyGainBatch(float gain, bool polarityInverted, boo
 
 // ---- 视窗组：zoom/pan/纵向拉伸单次提交 ----
 void SeismicSectionCanvas::applyViewportBatch(double zoomX, double zoomY, double panX, double panY,
-                                              double verticalExaggeration) {
+                                              double verticalExaggeration, bool nativeRange) {
     if (!std::isfinite(zoomX) || !std::isfinite(zoomY) || !std::isfinite(panX) ||
         !std::isfinite(panY) || !std::isfinite(verticalExaggeration))
         return;
-    const double nextZoomX = std::clamp(zoomX, 0.12, 64.0);
-    const double nextZoomY = std::clamp(zoomY, 0.12, 64.0);
+    const double nextZoomX = nativeRange ? zoomX : std::clamp(zoomX, 0.12, 64.0);
+    const double nextZoomY = nativeRange ? zoomY : std::clamp(zoomY, 0.12, 64.0);
     const double nextVExag = std::clamp(verticalExaggeration, 0.1, 20.0);
     if (std::abs(m_zoomX - nextZoomX) <= 1e-12 && std::abs(m_zoomY - nextZoomY) <= 1e-12 &&
         std::abs(m_panX - panX) <= 1e-12 && std::abs(m_panY - panY) <= 1e-12 &&

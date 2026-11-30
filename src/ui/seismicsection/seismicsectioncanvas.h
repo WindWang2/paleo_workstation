@@ -319,8 +319,11 @@ public:
     bool applyGainBatch(float gain, bool polarityInverted, bool agcEnabled, int agcWindowMs,
                         const std::vector<SectionGainNode> &gainCurve, bool deferRebuild);
     // 耦合视窗组（zoom/pan/纵向拉伸）单次提交：不经 vExag 二次缩放。
+    // nativeRange=false：与用户缩放路径（滚轮/捏合/setZoom/setViewState）同口径，zoom 钳
+    // [0.12, 64]。nativeRange=true：与原生 fitToWindow 同口径不钳（原生 fit 的 zoomX = 宽/道
+    // 可远超 64）；供 fit 请求与归还原值使用——基线值本就是画布上真实存在过的值。
     void applyViewportBatch(double zoomX, double zoomY, double panX, double panY,
-                            double verticalExaggeration);
+                            double verticalExaggeration, bool nativeRange = false);
 
     // Geometry queries
     int traceCount() const { return m_traces; }

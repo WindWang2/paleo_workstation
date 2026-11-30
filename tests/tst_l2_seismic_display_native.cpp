@@ -450,6 +450,9 @@ void TestL2SeismicDisplayNative::viewportWindowFitClampAndReject()
     const Outcome got = host.get();
     const QRect vp = host.canvas()->logicalViewport();
     QVERIFY(vp.width() > 1 && vp.height() > 1);
+    // fit 前的用户视窗基线（原生 fit 的结果）。
+    const double baseZoomX = host.canvas()->zoomX(), baseZoomY = host.canvas()->zoomY();
+    const double baseVExag = host.canvas()->verticalExaggeration();
     // fit + 纵向拉伸 2：按当前真实视口反推 zoom；回执给真实读回。
     Outcome set = host.call(tool(sd::kSetViewportTool),
                             NativeHost::mutateArgs(got, {{QStringLiteral("mode"), QStringLiteral("fit")},
@@ -458,21 +461,32 @@ void TestL2SeismicDisplayNative::viewportWindowFitClampAndReject()
     QCOMPARE(set.status(), QStringLiteral("applied"));
     QCOMPARE(set.payload().value(QStringLiteral("viewport_ready")).toBool(), true);
     const QJsonObject actual = set.payload().value(QStringLiteral("actual")).toObject();
-    // fit = 整幅 4 道 × 全部样点铺满逻辑视口：名义 zoomX = 宽/4，超出原生上限 64 被钳制
-    //（审查 Major 1：不得静默）→ 如实 clamped=true / zoom_limit；zoomY = 高/样点数 × 拉伸
-    // 未触限。回执给真实读回：zoom_x 取钳后值，纵向拉伸按真实 zoomY 反推仍为 2。
-    QCOMPARE(set.payload().value(QStringLiteral("clamped")).toBool(), true);
-    QCOMPARE(string(set.payload(), "clamp_reason"), QStringLiteral("zoom_limit"));
-    QVERIFY(vp.width() / 4.0 > 64.0); // 前提：本画布的 fit 名义横向 zoom 确实超限
-    const double zoomX = std::clamp(double(vp.width()) / 4.0, 0.12, 64.0);
+    // fit = 整幅 4 道 × 全部样点铺满逻辑视口，与原生 fitToWindow 同口径：zoomX = 宽/4、
+    // zoomY = 高/样点数 × 拉伸，**不钳制**（原生 fit 的 zoom 可远超用户缩放上限 64）；
+    // 纵向拉伸 2 → 纵向只覆盖一半样点（32 × 2 ms）。回执给真实读回，clamped=false。
+    QVERIFY(vp.width() / 4.0 > 64.0); // 前提：本画布的 fit 横向 zoom 超出用户缩放上限
+    QCOMPARE(set.payload().value(QStringLiteral("clamped")).toBool(), false);
+    QVERIFY(string(set.payload(), "clamp_reason").isEmpty());
+    const double zoomX = double(vp.width()) / 4.0;
     QVERIFY(near(actual.value(QStringLiteral("zoom_x")).toDouble(), zoomX, 1e-9));
     QVERIFY(near(actual.value(QStringLiteral("vertical_exaggeration")).toDouble(), 2.0, 1e-9));
     QVERIFY(near(actual.value(QStringLiteral("trace_start")).toDouble(), 0.0, 1e-9));
-    QVERIFY(near(actual.value(QStringLiteral("trace_end")).toDouble(), double(vp.width()) / zoomX, 1e-6));
+    QVERIFY(near(actual.value(QStringLiteral("trace_end")).toDouble(), 4.0, 1e-6));
     QVERIFY(near(actual.value(QStringLiteral("twt_top_ms")).toDouble(), 100.0, 1e-6));
     QVERIFY(near(actual.value(QStringLiteral("twt_bottom_ms")).toDouble(), 164.0, 1e-6));
     QVERIFY(near(host.canvas()->verticalExaggeration(), 2.0, 1e-9));
     QCOMPARE(host.agent()->ownedFields(), quint64(AgentDisplay::FViewport));
+    // 清除：视窗精确回到 fit 前的用户基线（含超过 64 的原生 zoom），不因钳制走样。
+    Outcome cleared = host.call(tool(sd::kClearOverridesTool), NativeHost::mutateArgs(host.get()));
+    QVERIFY2(cleared.ok(), qPrintable(compact(cleared.payload())));
+    QCOMPARE(cleared.payload().value(QStringLiteral("restored")).toArray(),
+             (QJsonArray{QStringLiteral("viewport")}));
+    QVERIFY2(near(host.canvas()->zoomX(), baseZoomX, 1e-9),
+             qPrintable(QStringLiteral("zoomX %1 vs base %2").arg(host.canvas()->zoomX()).arg(baseZoomX)));
+    QVERIFY2(near(host.canvas()->zoomY(), baseZoomY, 1e-9),
+             qPrintable(QStringLiteral("zoomY %1 vs base %2 (vExag %3)").arg(host.canvas()->zoomY()).arg(baseZoomY).arg(host.canvas()->verticalExaggeration())));
+    QVERIFY(near(host.canvas()->verticalExaggeration(), baseVExag, 1e-9));
+    QCOMPARE(host.agent()->ownedFields(), quint64(0));
 
     // window：道区间 [1,3) × TWT [120,160) —— 4 道小体在 900 px 宽画布上横向
     // zoom = 450 超出原生上限 64：如实 clamped=true（zoom_limit），左上角与 TWT 范围
@@ -530,9 +544,13 @@ void TestL2SeismicDisplayNative::userNavigationTakesViewportOver()
 {
     NativeHost &host = *m_host;
     const Outcome got = host.get();
+    // 助手 fit 取与当前不同的纵向拉伸：是真实覆盖（fit 与原生同口径，取当前拉伸时等于
+    // 现状，按设计不构成覆盖）。
     Outcome set = host.call(tool(sd::kSetViewportTool),
-                            NativeHost::mutateArgs(got, {{QStringLiteral("mode"), QStringLiteral("fit")}}));
-    QVERIFY(set.ok());
+                            NativeHost::mutateArgs(got, {{QStringLiteral("mode"), QStringLiteral("fit")},
+                                                        {QStringLiteral("vertical_exaggeration"), 2.0}}));
+    QVERIFY2(set.ok(), qPrintable(compact(set.payload())));
+    QCOMPARE(set.status(), QStringLiteral("applied"));
     QCOMPARE(host.agent()->ownedFields(), quint64(AgentDisplay::FViewport));
     // 用户滚轮：原生导航 → 视窗组移交用户，助手覆盖清零。
     QWheelEvent wheel(QPointF(host.canvas()->rect().center()), host.canvas()->mapToGlobal(host.canvas()->rect().center()),
@@ -661,9 +679,12 @@ void TestL2SeismicDisplayNative::contentReplaceReturnsOwnedRenderFields()
                             NativeHost::mutateArgs(got, {{QStringLiteral("color_map"), QStringLiteral("grayscale")},
                                                          {QStringLiteral("display_mode"), QStringLiteral("wiggle_va")}}));
     QVERIFY(set.ok());
+    // 视窗取与当前不同的纵向拉伸（fit 与原生同口径：取当前拉伸等于现状，不构成覆盖）。
     set = host.call(tool(sd::kSetViewportTool),
-                    NativeHost::mutateArgs(host.get(), {{QStringLiteral("mode"), QStringLiteral("fit")}}));
-    QVERIFY(set.ok());
+                    NativeHost::mutateArgs(host.get(), {{QStringLiteral("mode"), QStringLiteral("fit")},
+                                                        {QStringLiteral("vertical_exaggeration"), 2.0}}));
+    QVERIFY2(set.ok(), qPrintable(compact(set.payload())));
+    QCOMPARE(set.status(), QStringLiteral("applied"));
     QCOMPARE(host.agent()->ownedFields(),
              quint64(AgentDisplay::FColorMap | AgentDisplay::FDisplayMode | AgentDisplay::FViewport));
     // 换内容（助手取片）：归助手的 render/gain 字段在替换前归还，视窗归属作废。

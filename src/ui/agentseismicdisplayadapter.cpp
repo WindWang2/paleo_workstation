@@ -693,10 +693,11 @@ QJsonObject AgentSeismicDisplayAdapter::setViewport(const QString &viewRef,
                            {QStringLiteral("mode"), mode}});
         }
     }
-    const AgentDisplay::ApplyResult applied = agent->apply(AgentDisplay::FViewport, target);
+    // fit 与原生 fitToWindow 同口径：zoom 不钳（小道数剖面的 zoomX = 宽/道 可远超 64）。
+    const AgentDisplay::ApplyResult applied = agent->apply(AgentDisplay::FViewport, target, fit);
     AgentDisplay::Values readback = applied.readback;
     if (fit) {
-        // 画布对 zoom 有原生上限/下限（0.12–64）：fit 的请求值被钳制时如实报告，
+        // 目标与读回不一致（画布口径变化）时如实报告，不静默；
         // 并按真实 zoomY 反推有效纵向拉伸（名义值仍记在画布上，供用户 fit 回到同一比例）。
         const auto &asked = target.view;
         const auto &got = readback.view;

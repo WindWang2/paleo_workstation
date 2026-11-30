@@ -4406,6 +4406,34 @@
     <context>
         <name>ConstraintWorkflow</name>
         <message>
+            <source>批量导入缺少层位或记录</source>
+            <translation>Batch import is missing horizon or constraint records.</translation>
+        </message>
+        <message>
+            <source>约束 %1 已保存，但图层声明失败且回滚失败：%2；重新加载工程后可见该约束。</source>
+            <translation>Constraint %1 was saved, but layer declaration and rollback both failed: %2; reload the project to view this constraint.</translation>
+        </message>
+        <message>
+            <source>约束已批量保存，但图层声明失败：%1（重新加载后可见）</source>
+            <translation>Constraints were batch-saved, but layer declaration failed: %1 (visible after reload).</translation>
+        </message>
+        <message>
+            <source>约束绘制所属工程已切换，撤销/重做条目保留原位</source>
+            <translation>Project storage for constraint drawing has switched; undo/redo entry kept in place.</translation>
+        </message>
+        <message>
+            <source>该层位正在原生编辑会话中，请先保存或取消后再重放撤销/重做</source>
+            <translation>This horizon is in an active native edit session; save or cancel it before replaying undo/redo.</translation>
+        </message>
+        <message>
+            <source>该层位正在约束编辑会话中，请先保存或取消再导入</source>
+            <translation>This horizon is in an active constraint edit session; save or cancel it before importing.</translation>
+        </message>
+        <message>
+            <source>该撤销条目绘制于无存储会话，当前已绑定工程存储，条目保留原位</source>
+            <translation>This undo entry was drawn in a storeless session while project storage is now bound; entry kept in place.</translation>
+        </message>
+        <message>
             <source>工区范围不可用：%1</source>
             <translation type="unfinished" />
         </message>
@@ -22380,6 +22408,14 @@ Feature %4 · version %5</translation>
     <context>
         <name>PaleoMainWindow</name>
         <message>
+            <source>所选要素的稳定身份在来源中重复，无法确定修改对象；请先在来源版本中修复身份。</source>
+            <translation>The selected feature's stable identity is duplicated in the source layer, so the target feature cannot be determined; repair the identity in the source version first.</translation>
+        </message>
+        <message>
+            <source>无法在编辑副本中定位所选要素（可能已被并发修改），请重新选择后重试。</source>
+            <translation>Unable to locate the selected feature in the editing copy (it may have been concurrently modified); reselect and retry.</translation>
+        </message>
+        <message>
             <source>TOP 编辑尚未保存</source>
             <translation>TOP edits not saved</translation>
         </message>
@@ -31065,6 +31101,14 @@ PDF：%3
     </context>
     <context>
         <name>QObject</name>
+        <message>
+            <source>批量约束稳定身份重复：%1</source>
+            <translation>Duplicate stable constraint identity in batch: %1</translation>
+        </message>
+        <message>
+            <source>约束稳定身份已存在：%1</source>
+            <translation>Constraint stable identity already exists: %1</translation>
+        </message>
         <message>
             <source>健康检查拒绝跟随重定向: HTTP %1</source>
             <translation>Health check refused to follow redirect: HTTP %1</translation>

@@ -414,6 +414,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 const double ms = origin + index * axis.sampleIntervalMs;
                 guard->setLineTitle(guard->tr("水平时间切片 TWT %1 ms").arg(ms,0,'f',1));
                 guard->m_lblTimeMs->setText(guard->tr("%1 ms").arg(ms,0,'f',1));
+                guard->agentDisplayBeforeContentReplace(); // L2（时间片同样是换内容）
                 guard->m_canvas->setTimeSliceData(*image, ms, vol->InlineMin(),
                                                   vol->InlineMax(), vol->XlineMin(),
                                                   vol->XlineMax());

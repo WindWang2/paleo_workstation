@@ -96,6 +96,7 @@ private slots:
     void gainPatchAppliesCurvePolarityAndAgc();
     void controlRangeClampIsReportedNotHidden();
     void userTakeoverAndClearRestoreOnlyOwnedFields();
+    void gainCurveDialogEditIsUserTakeover();
     void viewportWindowFitClampAndReject();
     void userNavigationTakesViewportOver();
     void selectSliceNavigatesRealLines();
@@ -200,6 +201,18 @@ void TestL2SeismicDisplayNative::listAndGetReportRealVolumeFacts()
     stale = host.get({{QStringLiteral("axis"), QStringLiteral("crossline")},
                       {QStringLiteral("axis_cursor"), QStringLiteral("1.inline.999")}});
     QCOMPARE(stale.code(), QStringLiteral("stale_cursor"));
+    // 负偏移（伪造游标）同样是 stale，不会越界取线号。
+    stale = host.get({{QStringLiteral("axis"), QStringLiteral("inline")},
+                      {QStringLiteral("axis_cursor"), QStringLiteral("1.inline.-1")}});
+    QVERIFY(!stale.ok());
+    QCOMPARE(stale.code(), QStringLiteral("stale_cursor"));
+    // 回执净化：POSIX 与 Windows（盘符 / UNC）绝对路径都折叠为 [path]。
+    QCOMPARE(::AgentSeismicDisplayAdapter::sanitizeText(QStringLiteral("cannot open /home/u/v/l2.sgy now")),
+             QStringLiteral("cannot open [path] now"));
+    QCOMPARE(::AgentSeismicDisplayAdapter::sanitizeText(QStringLiteral("cannot open C:\\Users\\u\\v\\l2.sgy now")),
+             QStringLiteral("cannot open [path] now"));
+    QCOMPARE(::AgentSeismicDisplayAdapter::sanitizeText(QStringLiteral("cannot open \\\\nas\\share\\l2.sgy now")),
+             QStringLiteral("cannot open [path] now"));
     page = viewOf(host.get({{QStringLiteral("axis"), QStringLiteral("crossline")}}))
                .value(QStringLiteral("axis_candidates")).toObject();
     QCOMPARE(page.value(QStringLiteral("values")).toArray(), (QJsonArray{2000, 2002, 2005, 2009}));
@@ -272,8 +285,6 @@ void TestL2SeismicDisplayNative::renderPatchRebuildsOnceAndStaleTokenIsZeroChang
                  .value(QStringLiteral("count")).toInt(), 3);
 
     // 越界/非法枚举：外部拒绝，到不了画布。
-    const int calls = 0;
-    Q_UNUSED(calls);
     set = host.call(tool(sd::kSetRenderTool),
                     NativeHost::mutateArgs(after, {{QStringLiteral("display_mode"), QStringLiteral("plain")}}));
     QVERIFY(!set.ok());
@@ -399,6 +410,34 @@ void TestL2SeismicDisplayNative::userTakeoverAndClearRestoreOnlyOwnedFields()
     cleared = host.call(tool(sd::kClearOverridesTool), NativeHost::mutateArgs(got));
     QVERIFY(!cleared.ok());
     QCOMPARE(cleared.code(), QStringLiteral("state_stale"));
+}
+
+void TestL2SeismicDisplayNative::gainCurveDialogEditIsUserTakeover()
+{
+    NativeHost &host = *m_host;
+    // 助手落一条曲线（拥有 gain_curve）。
+    const Outcome got = host.get();
+    const QJsonArray agentCurve{QJsonObject{{QStringLiteral("twt_ms"), 0.0}, {QStringLiteral("gain"), 1.0}},
+                                QJsonObject{{QStringLiteral("twt_ms"), 200.0}, {QStringLiteral("gain"), 2.0}}};
+    Outcome set = host.call(tool(sd::kSetGainTool),
+                            NativeHost::mutateArgs(got, {{QStringLiteral("gain_curve"), agentCurve}}));
+    QVERIFY2(set.ok(), qPrintable(compact(set.payload())));
+    QVERIFY(host.agent()->ownedFields() & AgentDisplay::FGainCurve);
+    // 用户经原生「增益曲线…」对话框改曲线：对话框路径最终就是 canvas->setGainCurve
+    //（没有原生信号可挂），下一次工具入口必须把它折算成用户接管。
+    host.canvas()->setGainCurve({{0.0, 1.0}, {300.0, 4.0}});
+    const Outcome after = host.get();
+    QCOMPARE(viewOf(after).value(QStringLiteral("agent_overrides")).toObject()
+                 .value(QStringLiteral("count")).toInt(), 0);
+    QCOMPARE(host.agent()->ownedFields(), quint64(0));
+    // clear：曲线是用户值，不归还、如实分到 taken_over。
+    const Outcome cleared = host.call(tool(sd::kClearOverridesTool), NativeHost::mutateArgs(after));
+    QVERIFY(cleared.ok());
+    QCOMPARE(cleared.payload().value(QStringLiteral("taken_over")).toArray(),
+             (QJsonArray{QStringLiteral("gain_curve")}));
+    QVERIFY(cleared.payload().value(QStringLiteral("restored")).toArray().isEmpty());
+    QCOMPARE(host.canvas()->gainCurve().size(), std::size_t(2));
+    QVERIFY(near(host.canvas()->gainCurve().at(1).gain, 4.0, 1e-9)); // 用户的曲线保留
 }
 
 void TestL2SeismicDisplayNative::viewportWindowFitClampAndReject()
@@ -637,6 +676,10 @@ void TestL2SeismicDisplayNative::contentReplaceReturnsOwnedRenderFields()
     QVERIFY(waitFor([&] { return host.canvas()->sectionRef().index == 1018; }));
     QVERIFY(near(host.canvas()->gain(), 1.0, 1e-6));
     QCOMPARE(host.agent()->ownedFields(), quint64(0));
+    // 控件读数与归还后的画布一致（不能停在助手的 1.5）。
+    QSlider *slider = gainSlider(host.dock);
+    QVERIFY(slider);
+    QCOMPARE(slider->value(), 100);
 }
 
 void TestL2SeismicDisplayNative::sourceTrustAndFileChangeAreReported()

@@ -35,6 +35,7 @@ protected:
   // 下一次工具调用恰好撞见隐藏态（用户在两次调用之间关闭重开也不会漏）。
   bool eventFilter(QObject *watched, QEvent *event) override;
 
+public:
   // 追加登记一个主剖面实例（上限 kMaxViews；宿主级测试自建 dock 用）。
   void registerDock(seismic::SeismicSectionDockWidget *dock);
 

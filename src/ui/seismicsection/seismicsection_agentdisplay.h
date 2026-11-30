@@ -139,6 +139,8 @@ public:
 
     // ---- typed 应用（外部已全量校验；GUI 线程）----
     ApplyResult apply(quint32 fields, const Values &target);
+    // 把没有原生信号的用户编辑（增益曲线对话框）折算成接管；适配器在每个工具入口调用。
+    void syncUserDrift();
     // 归还仍归助手的字段；deferRebuild=true 只落字段（紧随的内容替换会重建）。
     // takenOver = 自上次归还/换内容以来被用户接管的曾归助手字段位。
     QStringList restoreOwned(bool deferRebuild, quint32 *takenOver = nullptr);
@@ -165,6 +167,8 @@ private:
     SeismicSectionDockWidget *m_dock = nullptr;
     quint32 m_owned = 0;
     Values m_baseline;
+    bool m_widgetSyncPending = false; // 延迟归还后：下一次内容上屏时同步控件读数
+    std::vector<SectionGainNode> m_appliedGainCurve; // 助手最后落盘的曲线（漂移判定基准）
     quint64 m_contentSerial = 1;
     quint64 m_volumeSerial = 0; // 每次 setVolume +1：首个加载的体即第 1 代
     quint32 m_takenOver = 0;

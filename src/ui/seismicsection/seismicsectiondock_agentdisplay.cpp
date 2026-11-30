@@ -2,7 +2,7 @@
 // L2 Agent 显示层（主剖面侧）：字段归属/基线、typed 应用、原生控件同步与 typed
 // 取片导航。全部经 SeismicSectionDockWidget 既有原生通道（extractSliceAsync、
 // 画布 setter），本文件不新造任何显示能力；与 dock 主体 TU 的耦合只有头里
-// 声明的六个一行钩子。
+// 声明的八个一行钩子（安装 1 + 生命周期 6 + 书签 1）。
 #include "ui/seismicsection/seismicsection_agentdisplay.h"
 
 #include "ui/seismicsection/seismicsectiondockwidget.h"
@@ -159,14 +159,18 @@ void SeismicSectionAgentDisplay::installHooks() {
     for (QToolButton *button : {d->m_btnZoomIn, d->m_btnZoomOut, d->m_btnFit, d->m_btnReset})
         connect(button, &QToolButton::clicked, this, [user] { user(FViewport); });
     connect(c, &SeismicSectionCanvas::userViewportTouched, this, [user] { user(FViewport); });
-    // 增益曲线对话框：关闭后按画布曲线是否真的变了判定（取消不没收归属）
+    // 增益曲线对话框：原生处理槽先于本钩子执行且内含模态 exec()——点击时读"之前值"
+    // 已是对话框关闭之后。改为按画布曲线与助手最后落盘曲线的漂移判定（取消不没收归属）。
     connect(d->m_btnGainCurve, &QToolButton::clicked, this, [this] {
-        const auto before = m_dock->m_canvas->gainCurve();
-        QTimer::singleShot(0, this, [this, before] {
-            if (!curvesEqual(before, m_dock->m_canvas->gainCurve()))
-                noteUserField(FGainCurve);
-        });
+        QTimer::singleShot(0, this, [this] { syncUserDrift(); });
     });
+}
+
+void SeismicSectionAgentDisplay::syncUserDrift() {
+    // 没有原生信号可挂的用户编辑路径（增益曲线对话框）：画布曲线 ≠ 助手最后落盘的
+    // 曲线即用户接管。适配器在每个工具入口先调用本函数，回执的归属/接管分栏才如实。
+    if ((m_owned & FGainCurve) && !curvesEqual(m_appliedGainCurve, m_dock->m_canvas->gainCurve()))
+        noteUserField(FGainCurve);
 }
 
 void SeismicSectionAgentDisplay::noteUserField(quint32 field) {
@@ -409,9 +413,11 @@ SeismicSectionAgentDisplay::apply(quint32 fields, const Values &target) {
     if (fields & kRenderFields)
         c->applyRenderBatch(merged.colorMap, merged.colorMapInverted, merged.displayMode,
                             merged.contrast, merged.threshold, false);
-    if (fields & kGainFields)
+    if (fields & kGainFields) {
         c->applyGainBatch(merged.gain, merged.polarityInverted, merged.agcEnabled,
                           merged.agcWindowMs, merged.gainCurve, false);
+        m_appliedGainCurve = c->gainCurve(); // 用户漂移判定的基准
+    }
     if (fields & FViewport)
         c->applyViewportBatch(merged.view.zoomX, merged.view.zoomY, merged.view.panX,
                               merged.view.panY, merged.verticalExaggeration);
@@ -535,8 +541,10 @@ void SeismicSectionAgentDisplay::onSliceRequest(SgySliceType type, int index, qu
 void SeismicSectionAgentDisplay::beforeContentReplace() {
     // 换内容前归还归助手的 render/gain 字段（延迟重建：紧随的 setSectionData 会按
     // 归还后的参数重建一次）；视窗由原生 fitToWindow 复位，归属随之作废。
-    if (m_owned & (kRenderFields | kGainFields))
-        restoreOwned(true);
+    if (m_owned & (kRenderFields | kGainFields)) {
+        if (!restoreOwned(true).isEmpty())
+            m_widgetSyncPending = true; // 新内容上屏后把控件读数同步到归还后的真实值
+    }
     m_owned &= ~FViewport;
     m_takenOver = 0;
     ++m_contentSerial;
@@ -545,6 +553,10 @@ void SeismicSectionAgentDisplay::beforeContentReplace() {
 
 void SeismicSectionAgentDisplay::onContentLoaded(quint64 request) {
     m_contentValid = true;
+    if (m_widgetSyncPending) {
+        m_widgetSyncPending = false;
+        syncWidgets(currentValues());
+    }
     std::vector<PendingSelect *> matched;
     for (auto &pending : m_pending)
         if (!pending->settled && pending->dockRequest == request)
@@ -750,8 +762,11 @@ void SeismicSectionAgentDisplay::settle(PendingSelect *pending, bool ok, const Q
     pending->ok = ok;
     pending->code = code;
     pending->detail = detail;
-    if (pending->deadline)
+    if (pending->deadline) {
         pending->deadline->stop();
+        pending->deadline->deleteLater(); // 一次取片一个定时器：结案即释放，不随调用次数累积
+        pending->deadline = nullptr;
+    }
     const auto it = std::find_if(m_pending.begin(), m_pending.end(),
                                 [pending](const auto &entry) { return entry.get() == pending; });
     if (it == m_pending.end())

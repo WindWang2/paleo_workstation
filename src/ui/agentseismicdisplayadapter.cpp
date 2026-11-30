@@ -8,6 +8,7 @@
 #include <QEvent>
 #include <QHash>
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QUuid>
 
 #include <algorithm>
@@ -102,7 +103,7 @@ QString blockerText(const QStringList &tokens) {
 }
 
 QString cleanText(const QString &text) {
-    return paleo::agent::navigation::sanitizeModelText(text).left(sd::kMaxTextLength);
+    return AgentSeismicDisplayAdapter::sanitizeText(text).left(sd::kMaxTextLength);
 }
 
 QString orientationOf(bool arbitrary, bool timeSlice, seismic::SgySliceType type) {
@@ -265,7 +266,13 @@ AgentSeismicDisplayAdapter::~AgentSeismicDisplayAdapter() {
 }
 
 QString AgentSeismicDisplayAdapter::sanitizeText(const QString &text) {
-    return paleo::agent::navigation::sanitizeModelText(text);
+    // 先折叠 Windows 绝对路径（盘符或 UNC；共享净化只认 POSIX 的前导 '/'），
+    // 再交给共享净化处理 POSIX 路径 token。（\x22 = 双引号；不写裸引号以免源码闸误配对）
+    static const QRegularExpression windowsPath(
+        QStringLiteral(R"((?:[A-Za-z]:[\\/]|\\\\)[^\s\x22<>|]*)"));
+    QString folded = text;
+    folded.replace(windowsPath, QStringLiteral("[path]"));
+    return paleo::agent::navigation::sanitizeModelText(folded);
 }
 
 QString AgentSeismicDisplayAdapter::unavailabilityReason(const QString &) const {
@@ -367,6 +374,8 @@ QJsonObject AgentSeismicDisplayAdapter::precheck(const QString &viewRef, const Q
     if (!found)
         return result(false, QStringLiteral("invalid_view_ref"), fieldFact(QStringLiteral("view_ref")));
     observeVisibility(*found);
+    if (found->dock->agentDisplay())
+        found->dock->agentDisplay()->syncUserDrift(); // 无原生信号的用户编辑先折算成接管
     if (found->viewRef != viewRef)
         return result(false, QStringLiteral("invalid_view_ref"), fieldFact(QStringLiteral("view_ref")));
     // 先内容后代次：内容换了（用户导航/换体）报 invalid_content_ref，比 state_stale 更能说明原因；
@@ -416,6 +425,8 @@ QJsonObject AgentSeismicDisplayAdapter::list(const QJsonObject &request) {
     for (int i = offset; i < end; ++i) {
         View *view = m_views.at(i);
         observeVisibility(*view);
+        if (view->dock->agentDisplay())
+            view->dock->agentDisplay()->syncUserDrift();
         AgentDisplay *agent = view->dock->agentDisplay();
         const QString contentRef = contentRefFor(*view);
         QJsonObject item{{QStringLiteral("view_ref"), view->viewRef},
@@ -495,7 +506,7 @@ QJsonObject AgentSeismicDisplayAdapter::get(const QString &viewRef, const QJsonO
             const int dot = cursor.lastIndexOf(QLatin1Char('.'));
             bool ok = false;
             offset = dot > 0 ? cursor.mid(dot + 1).toInt(&ok) : 0;
-            if (dot <= 0 || cursor.left(dot) != scope || !ok)
+            if (dot <= 0 || cursor.left(dot) != scope || !ok || offset < 0)
                 return result(false, QStringLiteral("stale_cursor"),
                               fieldFact(QStringLiteral("axis_cursor")));
         }

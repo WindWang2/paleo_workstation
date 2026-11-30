@@ -12,7 +12,7 @@
 #   · workflow/aichattoolrunner_seismicdisplay — runner 精确名分支（效果门复核 + 委托）；
 #   · ui/seismicsection/seismicsectioncanvas_agent — 画布 typed 批量应用（一次 patch 恰一次重建）；
 #   · ui/seismicsection/seismicsectiondock_agentdisplay — 主剖面 Agent 显示层（字段归属/
-#     基线、控件同步、typed 取片导航；与 dock 主体 TU 的耦合只有头里声明的七个一行钩子）；
+#     基线、控件同步、typed 取片导航；与 dock 主体 TU 的耦合只有头里声明的八个一行钩子）；
 #   · ui/agentseismicdisplayadapter — Access 实现（视图表、临时句柄、state_token、JSON 边界）；
 #   · ui/paleomainwindow_agent_seismicdisplay — 主窗侧适配器工厂；
 #   · app/agentseismicdisplaywiring — 产品装配。

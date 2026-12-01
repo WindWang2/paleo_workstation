@@ -526,13 +526,12 @@ QJsonObject normalizedSyntheticIntent( const QJsonObject &baseIntent, const QVar
     return out;
   }
   const QJsonObject rawInputs = QJsonObject::fromVariantMap( inputs );
-  QJsonObject normInputs = rawInputs;
   double hz = kDefaultRickerHz;
   const QJsonObject rawParams = QJsonObject::fromVariantMap( parameters );
   if( rawParams.contains( QString::fromLatin1( key::kRickerHz ) ) &&
       rawParams.value( QString::fromLatin1( key::kRickerHz ) ).isDouble() )
     hz = rawParams.value( QString::fromLatin1( key::kRickerHz ) ).toDouble();
-  out.insert( QStringLiteral( "inputs" ), normInputs );
+  out.insert( QStringLiteral( "inputs" ), rawInputs );
   out.insert( QStringLiteral( "parameters" ),
               QJsonObject{ { QString::fromLatin1( key::kRickerHz ), hz } } );
   return out;

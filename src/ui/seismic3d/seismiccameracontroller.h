@@ -54,6 +54,8 @@ public:
     // D3.6：状态快照存/取（书签用）
     [[nodiscard]] CameraState state() const { return CameraState{yaw_, pitch_, distance_, target_}; }
     void setState(const CameraState &st);
+    // 仅用于归还此前捕获的原生真实状态（含 Top 89.9° 等原生口径）；模型输入仍走 setState 限幅。
+    void setExactNativeState(const CameraState &st);
 
 private:
     float yaw_ = -45.0f;

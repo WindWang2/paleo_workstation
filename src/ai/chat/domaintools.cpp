@@ -24,6 +24,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "navigationtools.h" // I4：精确名称集合（isNavigationTool）与六工具声明
 #include "welldisplaytools.h" // K2：精确名称集合（isWellDisplayTool）与七工具声明/嵌套严格校验
 #include "seismicdisplaytools.h" // L2：精确名称集合（isSeismicDisplayTool）与七工具声明/嵌套严格校验
+#include "seismic3ddisplaytools.h" // M5：精确名称集合与八工具声明/嵌套严格校验
 #include "unitonnxtools.h" // I2：unit.onnx_predict（工具工厂与形状/就绪校验在本文件族）
 #include "petrophystools.h" // J1：paleo.petrophysics_curve / paleo.petrophysics_curve_read（工具工厂、嵌套 schema、严格校验、就绪委托）
 #include "traceinversiontools.h" // K1：受管单道相对阻抗反演原子（inputs / compute / read）
@@ -160,6 +161,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(paleo::agent::welldisplay::isWellDisplayTool(name))return paleo::agent::welldisplay::wellDisplayToolSchema(*this);
   if(paleo::agent::seismicdisplay::isSeismicDisplayTool(name))return paleo::agent::seismicdisplay::seismicDisplayToolSchema(*this);
   if(name==QLatin1String(paleo::chat::kSelectToolsTool))return paleo::chat::toolSelectionParametersSchema();
+  if(paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(name))return paleo::agent::seismic3ddisplay::seismic3DDisplayToolSchema(*this);
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
   QJsonObject schema;
   schema.insert(QStringLiteral("type"), QStringLiteral("object"));
@@ -318,6 +320,12 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
         if (!code.isEmpty())
           return code;
       }
+      if (paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(name))
+      {
+        const QString code = paleo::agent::seismic3ddisplay::validateSeismic3DDisplayArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       // J1：未知键先交严格解码器——自授权限键（approved/actor/caller_scope）等
       // 必须给出机器码（untrusted_authority），而不是泛化的"未知参数"文案。
       if (paleo::petrophys_tools::isPetrophysTool(name))
@@ -395,6 +403,12 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString sdCode = paleo::agent::seismicdisplay::validateSeismicDisplayArguments(name, arguments, &sdField);
     if (!sdCode.isEmpty())
       return fail(sdCode, sdField);
+  }
+  if (paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(name)) {
+    QString s3dField;
+    const QString s3dCode = paleo::agent::seismic3ddisplay::validateSeismic3DDisplayArguments(name, arguments, &s3dField);
+    if (!s3dCode.isEmpty())
+      return fail(s3dCode, s3dField);
   }
   if (paleo::trace_inversion_tools::isTraceInversionTool(name)) {
     const QString invCode = paleo::trace_inversion_tools::validateTraceInversionToolArguments(name, arguments);
@@ -730,6 +744,8 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   // L2：原生地震剖面导航与显示原子（视图列表/状态/取片/渲染/增益/视窗/清除覆盖，
   // 精确七名）。
   appendAgentSeismicDisplayTools(specs);
+  // M5：已加载主三维地震场景显示与缓存检查原子（精确八名）。
+  appendAgentSeismic3DDisplayTools(specs);
   // K1：受管单道相对阻抗反演原子（inputs / compute / read），精确三名。
   paleo::trace_inversion_tools::appendAgentTraceInversionTools(specs);
   // L1：受管井曲线合成地震记录原子（inputs / compute / read），精确三名。
@@ -840,6 +856,15 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，"
                          "导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好");
+    return out;
+  }
+  // M5：已加载主三维场景显示与缓存检查——精确八名，不吞并任何
+  // paleo.seismic_* 前缀工具。
+  if(paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(name)) {
+    out.target=QStringLiteral("workflow/agentseismic3ddisplay + ui/agentseismic3ddisplayadapter + Seismic3DViewPanel");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，"
+                         "修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好");
     return out;
   }
   if(name.startsWith(QLatin1String("paleo.operation_")) || name==QLatin1String("paleo.tile_classification_v2")) {

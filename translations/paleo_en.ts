@@ -43120,6 +43120,193 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
         <translation>Read-only authenticated paginated inspection of curve expression computation results and QC; does not trigger computation or display</translation>
     </message>
+        <source>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</source>
+        <translation>Temporary main 3D view reference (from list/get; invalid after close or rebuild)</translation>
+    </message>
+    <message>
+        <source>当前已加载内容引用；换体、清空或来源重绑后必须重新读取</source>
+        <translation>Reference to the loaded content; re-read after volume change, clear, or rebind</translation>
+    </message>
+    <message>
+        <source>当前显示修订的乐观并发条件；原样回传最近 get/修改回执，stale 即零变更拒绝</source>
+        <translation>Optimistic display revision condition; return the latest get/mutation token; stale means zero-change rejection</translation>
+    </message>
+    <message>
+        <source>三维地震视图列表</source>
+        <translation>3D seismic view list</translation>
+    </message>
+    <message>
+        <source>只读分页列出宿主已登记的主三维地震实例及 loaded/unbound/unsupported/backend 状态。每页至多 16 项；不扫描全应用、不创建/显示视图、不加载地震体。</source>
+        <translation>Read-only paginated list of host-registered main 3D seismic views with loaded/unbound/unsupported/backend state. At most 16 views per page; no app-wide scan, view creation/showing, or volume loading.</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor；实例范围变化后拒绝旧游标</source>
+        <translation>Previous-page next_cursor; old cursors are rejected when the view set changes</translation>
+    </message>
+    <message>
+        <source>每页视图数（1–16）</source>
+        <translation>Views per page (1–16)</translation>
+    </message>
+    <message>
+        <source>三维地震场景状态</source>
+        <translation>3D seismic scene status</translation>
+    </message>
+    <message>
+        <source>读取当前 content_ref/state_token，以及来源、三向平面的 requested/cached/uploaded/presented、render/camera、已有层位和井、能力成本与临时覆盖。sections 限 source/planes/render/camera/horizons/wells/capabilities/overrides；horizons/wells 单节分页每页至多 32 项，cursor 由 adapter绑定实例、内容、节和实际下一项。只读元数据，不返回网格、轨迹或体数组。</source>
+        <translation>Read current content_ref/state_token plus source, three-plane requested/cached/uploaded/presented state, render/camera, existing horizons and wells, capability costs, and temporary overrides. sections are source/planes/render/camera/horizons/wells/capabilities/overrides; horizons/wells paginate at most 32 items and cursors bind instance, content, section and next item. Read-only metadata; no grids, trajectories or volume arrays.</translation>
+    </message>
+    <message>
+        <source>主三维视图临时引用</source>
+        <translation>Temporary main 3D view reference</translation>
+    </message>
+    <message>
+        <source>要读取的有限节；缺省由 adapter 返回标准摘要</source>
+        <translation>Finite sections to read; adapter returns the standard summary by default</translation>
+    </message>
+    <message>
+        <source>仅用于 sections 恰为 horizons 或 wells 的单节续页</source>
+        <translation>Only for continuation when sections is exactly horizons or wells</translation>
+    </message>
+    <message>
+        <source>叠加对象分页大小（1–32）</source>
+        <translation>Overlay page size (1–32)</translation>
+    </message>
+    <message>
+        <source>检查三维缓存平面像元</source>
+        <translation>Inspect 3D cache plane pixels</translation>
+    </message>
+    <message>
+        <source>按 view/content/plane 引用读取当前三向 seismic cache 的 1–64 个明确 buffer row/column 点。逐点返回原缓存有限浮点值或 null、data-valid、缓存质量及显示管线标识；NaN/Inf 不变成 0。不读源体，不接受世界坐标/bbox/插值/文件偏移，不承诺屏幕最终颜色或原始体精确坐标。可选 cursor 只能续传完全相同的点请求，并由 adapter 校验绑定。</source>
+        <translation>Read 1–64 explicit buffer row/column points from the current three-way seismic cache by view/content/plane reference. Return original cached finite values or null, data-valid, cache quality and display-pipeline markers per point; NaN/Inf is not changed to 0. No source-volume read, world coordinates/bbox/interpolation/file offsets, screen final color or exact source-body coordinates. Optional cursor continues the identical point request under adapter validation.</translation>
+    </message>
+    <message>
+        <source>当前内容引用</source>
+        <translation>Current content reference</translation>
+    </message>
+    <message>
+        <source>本族 get 返回的当前缓存平面引用</source>
+        <translation>Current cache-plane reference returned by this family get</translation>
+    </message>
+    <message>
+        <source>1–64 个 {row,column}，均为非负安全整数</source>
+        <translation>1–64 non-negative safe {row,column} integers</translation>
+    </message>
+    <message>
+        <source>同一点请求的有界续页游标</source>
+        <translation>Bounded continuation cursor for the identical point request</translation>
+    </message>
+    <message>
+        <source>调整三维地震相机</source>
+        <translation>Adjust the 3D seismic camera</translation>
+    </message>
+    <message>
+        <source>临时修改当前支持场景的相机，preset=isometric/top/front/side、fit=true、完整 camera {yaw,pitch,distance,target:{x,y,z}} 三者严格互斥。显式值仅是有界归一 scene frame，不是世界坐标、深度或鼠标事件。回执区分 accepted/applied/presented/hidden/pending 与实际读回；CPU fallback、未就绪 GL、用户拖动或惯性期间如实拒绝。</source>
+        <translation>Temporarily adjust the camera in a supported scene. preset=isometric/top/front/side, fit=true, or a complete camera {yaw,pitch,distance,target:{x,y,z}} are mutually exclusive. Explicit values use a bounded normalized scene frame, not world coordinates, depth or mouse events. Receipts distinguish accepted/applied/presented/hidden/pending and actual readback; CPU fallback, unready GL, user drag or inertia are rejected truthfully.</translation>
+    </message>
+    <message>
+        <source>原生相机预设</source>
+        <translation>Native camera preset</translation>
+    </message>
+    <message>
+        <source>仅 true：按当前已载几何与视口纵横比适应</source>
+        <translation>Only true: fit current loaded geometry and viewport aspect</translation>
+    </message>
+    <message>
+        <source>完整 scene-space 相机组；不提供惯性或世界坐标</source>
+        <translation>Complete scene-space camera group; no inertia or world coordinates</translation>
+    </message>
+    <message>
+        <source>调整三维地震渲染</source>
+        <translation>Adjust 3D seismic rendering</translation>
+    </message>
+    <message>
+        <source>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 minimum&lt;maximum 的有限 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</source>
+        <translation>A finite patch with at least one of: existing inline/crossline/time plane visibility (unique slots), frame_visible, a host-discovered colormap preset/optional invert, slice_alpha 0.05–1, or a finite value_range with minimum&lt;maximum. Validate the whole patch before merged recolor/upload; do not fetch slices to show, change cached values to NaN, or conflate GPU alpha with cached rgba alpha. Adapter truthfully decides TF coupling, fallback support and presentation.</translation>
+    </message>
+    <message>
+        <source>至多三项 {slot:inline|crossline|time,visible:bool}</source>
+        <translation>At most three {slot:inline|crossline|time,visible:bool} entries</translation>
+    </message>
+    <message>
+        <source>三维平面框架显隐</source>
+        <translation>3D plane frame visibility</translation>
+    </message>
+    <message>
+        <source>{preset:有界标识,invert?:bool}</source>
+        <translation>{preset:bounded identifier,invert?:bool}</translation>
+    </message>
+    <message>
+        <source>GPU 全局切片不透明度（0.05–1）</source>
+        <translation>GPU global slice opacity (0.05–1)</translation>
+    </message>
+    <message>
+        <source>{minimum,maximum} 有限幅值范围，minimum&lt;maximum</source>
+        <translation>{minimum,maximum} finite value range, minimum&lt;maximum</translation>
+    </message>
+    <message>
+        <source>调整三维地震传递函数</source>
+        <translation>Adjust the 3D seismic transfer function</translation>
+    </message>
+    <message>
+        <source>action 四选一：enable/disable 不带 preset_id/stops；preset 必须有宿主发现的 preset_id 且不带 stops；custom 必须有 2–16 个 stops 且不带 preset_id。每点 {position,alpha,rgb}，position/alpha 为 0–1 有限数，rgb 恰三个 0–255 整数，位置从 0 到 1 严格递增。复用原生 TF 管线；CPU fallback 不支持，不伪称 256 色量化等于振幅精度或仅消耗一个 LUT。</source>
+        <translation>action is one of enable/disable without preset_id/stops; preset requires a host-discovered preset_id and no stops; custom requires 2–16 stops and no preset_id. Each {position,alpha,rgb} has finite 0–1 position/alpha and exactly three 0–255 integer channels, with positions strictly increasing from 0 to 1. Reuses the native TF pipeline; CPU fallback is unsupported, and 256-level quantization is not amplitude precision or just a LUT cost.</translation>
+    </message>
+    <message>
+        <source>enable|disable|preset|custom</source>
+        <translation>enable|disable|preset|custom</translation>
+    </message>
+    <message>
+        <source>action=preset 时必填的宿主预设标识</source>
+        <translation>Required host preset identifier when action=preset</translation>
+    </message>
+    <message>
+        <source>action=custom 时必填的 2–16 个严格控制点</source>
+        <translation>Required 2–16 strict control stops when action=custom</translation>
+    </message>
+    <message>
+        <source>调整三维层位与井显隐</source>
+        <translation>Adjust 3D horizon and well visibility</translation>
+    </message>
+    <message>
+        <source>有限 patch 至少一项：horizons（至多 64 个不重复 {row_ref,visible}）、horizons_visible、wells_visible、well_labels_visible。只控制当前 native 场景已有对象；row_ref 区分重名行，不接名称/查询，不添加、重算或重新查井/层位。单项开而全局关时读回实际未呈现；fallback 不伪造三维效果。</source>
+        <translation>A finite patch with at least one of: horizons (up to 64 unique {row_ref,visible}), horizons_visible, wells_visible, well_labels_visible. Controls only existing native-scene objects; row_ref distinguishes duplicate names, accepts no names/queries, and does not add, recompute or re-query wells/horizons. An item-on/global-off state reads back as not presented; fallback does not fake 3D effects.</translation>
+    </message>
+    <message>
+        <source>已有层位行引用的显隐 patch</source>
+        <translation>Visibility patch for existing horizon row references</translation>
+    </message>
+    <message>
+        <source>已有层位全局显隐</source>
+        <translation>Existing horizons global visibility</translation>
+    </message>
+    <message>
+        <source>已驻留井轨迹显隐</source>
+        <translation>Existing well trajectory visibility</translation>
+    </message>
+    <message>
+        <source>现有井名标签显隐</source>
+        <translation>Existing well label visibility</translation>
+    </message>
+    <message>
+        <source>清除三维显示临时覆盖</source>
+        <translation>Clear temporary 3D display overrides</translation>
+    </message>
+    <message>
+        <source>仅归还当前内容中仍归本族所有的字段组，返回 restored/taken_over/no_change 与真实呈现状态。用户已接管项保持用户值；不用整份旧快照覆盖后续修改，不清解释对象、书签或全部 UI 状态。同一内容的最新 token 下无覆盖可幂等 no_change；旧 token 仍 stale。</source>
+        <translation>Restore only field groups still owned by this family on the current content, returning restored/taken_over/no_change and true presentation state. User-taken groups keep user values; no whole old snapshot overwrite, interpretation clearing, bookmark change or UI reset. With the latest token on the same content, no overrides returns idempotent no_change; old tokens remain stale.</translation>
+    </message>
+        <message>
+            <source>已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好</source>
+            <translation type="unfinished"></translation>
+        </message>
+        <message>
+            <source>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 0–1 归一化 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</source>
+            <translation>A finite patch with at least one of: existing inline/crossline/time plane visibility (unique slots), frame_visible, a host-discovered colormap preset/optional invert, slice_alpha 0.05–1, or a 0–1 normalized value_range. Validate the whole patch before merged recolor/upload; do not fetch slices to show, change cached values to NaN, or conflate GPU alpha with cached rgba alpha. Adapter truthfully decides TF coupling, fallback support and presentation.</translation>
+        </message>
+        <message>
+            <source>{minimum,maximum} 归一化幅值范围 0–1，minimum&lt;maximum</source>
+            <translation>{minimum,maximum} normalized 0–1 value range, minimum&lt;maximum</translation>
+        </message>
 </context>
     <context>
         <name>QgisCanvasController</name>

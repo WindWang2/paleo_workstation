@@ -5,6 +5,7 @@
 // D-05 面板侧派生内容弃置（缓存清空/世代号/回退弹回/§35 reason tooltip）。
 #include <algorithm>
 #include "seismic3dviewpanel.h"
+#include "seismic3dviewpanel_agent.h"
 #include "seismic3dviewportwidget.h"
 #include <QSlider>
 #include <QSpinBox>
@@ -45,17 +46,19 @@ void Seismic3DViewPanel::updateQualityLabel(const QString &quality) {
 bool Seismic3DViewPanel::promoteIndexedVolume(std::shared_ptr<SgyVolume> next) {
     const auto previous=volume();
     if(!previous||!next||!previous->IsRuleBased()||next->IsRuleBased()||!next->IsIndexComplete()||previous->Path()!=next->Path())return false;
+    agentBridge().beforePromotionCameraCapture();
     const auto state=viewport_->camera().state();
     const int il=currentInline(),xl=currentCrossline(),sample=currentTimeSample();
     setVolume(next);
     setInline(next->FindNearestInlineValue(il));setCrossline(next->FindNearestXlineValue(xl));
     setTimeSample(std::clamp(sample,0,next->SampleMax()));
-    viewport_->restoreCamera(state);
+    agentBridge().restorePromotedCamera(state);
     if(property("fullPrecisionAfterIndex").toBool()&&!pagedPath_.isEmpty())lodRefineTimer_->start(0);
     return true;
 }
 
 void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
+    agentBridge().beforeVolumeChange();
     // #158：换体/清体先中止旧体在途的切片读取（结果按槽位句柄丢弃）。
     for (std::size_t si = 0; si < slotTasks_.size(); ++si)
         supersedeInFlightSlice(si);
@@ -80,6 +83,8 @@ void Seismic3DViewPanel::setVolume(std::shared_ptr<SgyVolume> volume) {
     viewport_->setVolume(volume);
     viewport_->clearLineSection(); // 旧体任意剖面 GPU 槽位一并弃置（isLineSectionReady 归零）
     viewport_->clearStackLayers(); // SF-1：旧体堆叠层 GPU ready 态一并弃置（新体取数失败不残留）
+    if (fallback_)
+        fallback_->clearSlices(); // 旧体 CPU 画面不得冒充新内容
 
     const bool loaded = volume && volume->IsLoaded();
     // 无体（如切到无地震的工程）时切片控件禁用，不再对旧 SEG-Y 发起读取。

@@ -26,6 +26,7 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include "ui/seismic3d/seismic3dviewpanel.h"
+#include "ui/seismic3d/seismic3dviewpanel_agent.h"
 #include "ui/seismic3d/seismic3dviewportwidget.h" // 3D 视口 presetView/fitToBounds
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/seismicsection/seismicsection_agentdisplay.h" // L2：主剖面 Agent 显示层（来源绑定）
@@ -172,6 +173,19 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
       if (guard->m_seismic3dPanel) {
         guard->m_seismic3dPanel->setTaskService(guard->m_seismicTaskSvc);
         guard->m_seismic3dPanel->setVolume(volume);
+        if (guard->m_seismic3dPanel->viewport() &&
+            guard->m_seismic3dPanel->volume().get() == volume.get()) {
+          seismic::AgentSeismic3DSourceBinding binding;
+          binding.documentId = guard->m_documentSession
+                                   ? guard->m_documentSession->documentId()
+                                   : QString();
+          binding.projectSession = session;
+          binding.hostLoadGeneration = generation;
+          binding.assetId = assetId;
+          binding.versionId = versionId;
+          binding.volumeIdentity = volume.get();
+          guard->m_seismic3dPanel->agentBridge().bindSource(binding);
+        }
         if (guard->m_seismic3dPanel->viewport()) {
           guard->m_seismic3dPanel->viewport()->setPresetView(seismic::SeismicCameraController::PresetView::Isometric);
           guard->m_seismic3dPanel->viewport()->fitToBounds();

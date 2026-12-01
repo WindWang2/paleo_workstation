@@ -27,12 +27,18 @@ class QShowEvent;
 
 namespace seismic {
 
+class Seismic3DViewPanel;
+class AgentSeismic3DPanelBridge;
+
 class Seismic3DViewPanel : public QWidget {
     Q_OBJECT
 public:
     void showInlineWarning(const QString &text);
     explicit Seismic3DViewPanel(QWidget *parent = nullptr);
-    ~Seismic3DViewPanel() override = default;
+    ~Seismic3DViewPanel() override;
+
+    AgentSeismic3DPanelBridge &agentBridge();
+    [[nodiscard]] const AgentSeismic3DPanelBridge &agentBridge() const;
 
     void setTaskService(SeismicTaskService *taskSvc);
     void setVolume(std::shared_ptr<SgyVolume> volume);
@@ -64,6 +70,7 @@ public:
     // （twt 色标映射）；逐层位显隐（层树/overlay 菜单联动入口）。
     void setHorizons(const QStringList &names, const std::vector<SeismicHorizonGrid> &grids);
     void setHorizonVisible(const QString &name, bool visible);
+    void setHorizonVisibleAt(int index, bool visible);
     [[nodiscard]] bool isHorizonVisible(const QString &name) const;
     [[nodiscard]] QStringList horizonNames() const;
     void setWellLabelsVisible(bool visible);
@@ -107,6 +114,8 @@ public:
 
     // D3.9 回退态查询（GL 不可用时视口被 2D 拼接件替换）
     [[nodiscard]] bool isFallbackActive() const { return fallbackActive_; }
+    [[nodiscard]] Seismic3DFallbackWidget *fallbackWidget() const { return fallback_; }
+    void activateFallback();         // D3.9：GL 不可用/测试显式进入 CPU 回退
 
     // D3.1 体渲染（切片堆叠）开关
     void setStackModeEnabled(bool enabled);
@@ -149,10 +158,10 @@ private:
     void buildSweepControls(QHBoxLayout *lay, QWidget *bar);  // D7.4
     void buildViewControls(QHBoxLayout *lay, QWidget *bar);   // D3.10/D3.6/D3.7
     void requestSliceUpdate(SeismicSliceSlot slot, SgySliceType type, int index);
-    void applyTransferFunction();    // D7.1：LUT 重传 + 缓存切片/堆叠层值纹理重喂
+    bool applyTransferFunction();    // D7.1：LUT 重传 + 缓存切片/堆叠层值纹理重喂
     void requestStackLayers();       // D3.1 堆叠层提取（A1/A2：体窗合并通道 + 逐层回落）
     void requestStackLayersPerLayer(const std::vector<int> &samples); // A1 回落：每层一次窄读
-    void recolorizeSlice(SeismicSliceSlot slot); // D3.5/D3.3 重着色+上传
+    bool recolorizeSlice(SeismicSliceSlot slot); // D3.5/D3.3 重着色+上传与真实结果
     void updateTimeMsLabel(int sampleIdx);
     void switchLod(int level, bool refreshAfter);
     // A2：精化重取。onlyStale=true 时跳过「内容已是 L0 且索引未变」的槽位
@@ -164,7 +173,6 @@ private:
     // A2：顶替在途切片读（协作取消 + 回调免告警标记）
     void supersedeInFlightSlice(std::size_t slotIndex);
     void updateQualityLabel(const QString &quality);
-    void activateFallback();         // D3.9
     void checkMemoryBudget();        // D3.8
     // D3.6/#463：相机书签持久化唯一入口（保存/删除共用同一字段清单，防两份
     // 序列化复制漂移——字段集演进只改这里）。
@@ -311,6 +319,9 @@ private:
         SeismicCameraController::CameraState state;
     };
     QList<CamBookmark> camBookmarks_;
+
+    std::unique_ptr<AgentSeismic3DPanelBridge> agentBridge_;
+    friend class AgentSeismic3DPanelBridge;
 };
 
 } // namespace seismic

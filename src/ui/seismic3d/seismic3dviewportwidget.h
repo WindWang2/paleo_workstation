@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "seismiccameracontroller.h"
+#include "seismic3dviewportwidget_agent.h"
 #include "faultsurfacerenderer.h"
 #include "horizonsurfacerenderer.h"
 #include "seismicslicerenderer.h"
@@ -26,6 +27,9 @@ class Seismic3DViewportWidget : public QOpenGLWidget, protected QOpenGLFunctions
 public:
     explicit Seismic3DViewportWidget(QWidget *parent = nullptr);
     ~Seismic3DViewportWidget() override;
+
+    [[nodiscard]] Seismic3DViewportAgentBridge &agentBridge();
+    [[nodiscard]] const Seismic3DViewportAgentBridge &agentBridge() const;
 
     // 高 DPI 单一真源：resizeGL 收逻辑像素而 FBO 是物理像素，视口尺寸统一
     // 经此换算（DESIGN.md「High DPI」）。独立成静态函数是给 offscreen 测试
@@ -95,7 +99,7 @@ public:
 
     // D7.1 传递函数：lutRgba 256×4（enable=false 关 TF 路径恢复预烘焙色）。
     // GL 未就绪时暂存，initializeGL 后补传；重传仅 LUT，切片值纹理不动。
-    void setTransferFunction(const std::vector<unsigned char> &lutRgba, bool enable);
+    bool setTransferFunction(const std::vector<unsigned char> &lutRgba, bool enable);
     [[nodiscard]] bool isTransferFunctionActive() const { return tfActive_; }
 
     // D3.7 截图导出（grabFramebuffer 封装）
@@ -270,5 +274,8 @@ private:
     bool wellsPending_ = false;
     bool secondaryPending_ = false;
     bool wellLabelsVisible_ = false;
+
+    std::unique_ptr<Seismic3DViewportAgentBridge> agentBridge_;
+    friend class Seismic3DViewportAgentBridge;
 };
 } // namespace seismic

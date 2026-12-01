@@ -97,6 +97,7 @@ Seismic3DViewportWidget::~Seismic3DViewportWidget() {
 }
 
 void Seismic3DViewportWidget::onContextAboutToBeDestroyed() {
+    agentBridge().onContextDestroyed();
     // PW-098：浮动/回停 dock 会重建上下文。旧名字须在旧上下文里释放（共享组
     // 下拿旧名字去新上下文 delete 可能误删别的部件新分配的对象），并把全部
     // CPU 侧内容标记待重放，由下次 initializeGL 无条件补传。
@@ -139,10 +140,13 @@ void Seismic3DViewportWidget::initializeGL() {
         faultMeshPending_ = false;
     }
     glInitialized_ = true;
+    agentBridge().onContextInitialized();
 
     // D7.1：GL 前设置的 TF 在此补传（切片值纹理由面板 glReady 后重喂）
     if (tfActive_ && tfLutBytes_.size() == 256 * 4) {
-        sliceRenderer_.SetTransferFunction(this, tfLutBytes_, true);
+        agentBridge().prepareTransferFunctionUpload();
+        agentBridge().noteTransferFunctionUploadResult(
+            sliceRenderer_.SetTransferFunction(this, tfLutBytes_, true));
     }
 
     // D7.3：GL 前设置的层位面在此补传
@@ -168,12 +172,7 @@ void Seismic3DViewportWidget::initializeGL() {
         }
     }
 
-    if (!pendingSlices_.empty() && volume_) {
-        for (const auto &[slot, ps] : pendingSlices_) {
-            sliceRenderer_.UpdateSlice(this, ps.slot, *volume_, ps.type, ps.index, ps.image);
-        }
-        pendingSlices_.clear();
-    }
+    agentBridge().replayPendingSlices();
 
     if (pendingLineSlice_.valid && volume_) {
         sliceRenderer_.UpdateLineSlice(this, *volume_, pendingLineSlice_.pathPoints, pendingLineSlice_.image);
@@ -181,17 +180,7 @@ void Seismic3DViewportWidget::initializeGL() {
         pendingLineSlice_.valid = false;
     }
 
-    for (const PendingPropertySlice &pending : pendingProperty_) {
-        const SgySliceImage baked = bakePropertyRgba(pending.image);
-        if (pending.stack) {
-            // 上下文晚就绪时也要打开堆叠，否则层已上传但 stackVisible_ 仍为 false。
-            if (sliceRenderer_.UpdatePropertyStackLayer(this, pending.stackLayer, pending.axes, pending.index, baked))
-                sliceRenderer_.SetStackVisible(true);
-        } else {
-            sliceRenderer_.UpdatePropertySlice(this, pending.slot, pending.axes, pending.type, pending.index, baked);
-        }
-    }
-    pendingProperty_.clear();
+    agentBridge().replayPendingProperties();
 
     // D.14：GL 前暂存的堆叠层在此补传（面板 glReady 只重发三槽切片，不补堆叠层）
     if (volume_)
@@ -227,6 +216,7 @@ void Seismic3DViewportWidget::showEvent(QShowEvent *event) {
 }
 
 void Seismic3DViewportWidget::paintGL() {
+    agentBridge().beginPaint();
     // UI 背景跟随主题；地震振幅色标与数据几何颜色保持不变。
     const auto &t = PaleoTheme::tokens();
     glClearColor(t.surfaceAlt.redF(), t.surfaceAlt.greenF(), t.surfaceAlt.blueF(), 1.0f);
@@ -317,9 +307,12 @@ void Seismic3DViewportWidget::paintGL() {
         }
         p.end();
     }
+    agentBridge().noteSlicesPainted();
+    agentBridge().endPaint();
 }
 
 void Seismic3DViewportWidget::setVolume(std::shared_ptr<SgyVolume> volume) {
+    agentBridge().invalidateContent();
     volume_ = std::move(volume);
     pendingSlices_.clear();
     pendingProperty_.clear(); // 属性切片与地震切片共用槽位，换体丢弃未上传的属性面
@@ -370,6 +363,7 @@ bool Seismic3DViewportWidget::updateSlice(
     if (!volume_) {
         return false;
     }
+    agentBridge().ensurePayload(slot, Seismic3DViewportAgentBridge::PayloadKind::Seismic);
     sliceIndex_[static_cast<int>(slot) % 3] = index; // D3.2 拖动换算基准
     if (!glInitialized_) {
         pendingSlices_[slot] = {slot, type, index, image};
@@ -378,6 +372,7 @@ bool Seismic3DViewportWidget::updateSlice(
     makeCurrent();
     const bool ok = sliceRenderer_.UpdateSlice(this, slot, *volume_, type, index, image);
     doneCurrent();
+    agentBridge().noteUploadResult(slot, Seismic3DViewportAgentBridge::PayloadKind::Seismic, ok);
     if (ok) {
         update();
     }
@@ -392,6 +387,8 @@ bool Seismic3DViewportWidget::updatePropertySlice(
     const SgySliceImage &image) {
     if (slot == SeismicSliceSlot::Line || image.width <= 0 || image.height <= 0)
         return false;
+    agentBridge().reportUnsupported(QStringLiteral("property_content"));
+    agentBridge().ensurePayload(slot, Seismic3DViewportAgentBridge::PayloadKind::Property);
     const SgySliceImage baked = bakePropertyRgba(image);
     {
         PendingPropertySlice rec; // PW-098：上下文重建重放源
@@ -416,6 +413,7 @@ bool Seismic3DViewportWidget::updatePropertySlice(
     makeCurrent();
     const bool ok = sliceRenderer_.UpdatePropertySlice(this, slot, axes, type, index, baked);
     doneCurrent();
+    agentBridge().noteUploadResult(slot, Seismic3DViewportAgentBridge::PayloadKind::Property, ok);
     if (ok)
         update();
     return ok;
@@ -463,9 +461,9 @@ bool Seismic3DViewportWidget::updatePropertyStackLayer(
 bool Seismic3DViewportWidget::updateLineSlice(
     const std::vector<glm::ivec2> &pathPoints,
     const SgySliceImage &image) {
-    if (!volume_) {
+    agentBridge().reportUnsupported(QStringLiteral("line_content"));
+    if (!volume_ || image.width <= 0 || image.height <= 0)
         return false;
-    }
     activeSectionPath_ = pathPoints; // D7.2：取消拾取后恢复顶面线用
     replayLineSlice_ = {pathPoints, image, true}; // PW-098
     if (!glInitialized_) {
@@ -508,6 +506,7 @@ void Seismic3DViewportWidget::setPresetView(SeismicCameraController::PresetView 
     camera_.ApplyPreset(preset);
     update();
     emit cameraChanged();
+    agentBridge().noteUserCamera();
 }
 
 void Seismic3DViewportWidget::fitToBounds() {
@@ -519,6 +518,7 @@ void Seismic3DViewportWidget::fitToBounds() {
     camera_.FitToBounds(minBound, maxBound, aspect);
     update();
     emit cameraChanged();
+    agentBridge().noteUserCamera();
 }
 
 void Seismic3DViewportWidget::mousePressEvent(QMouseEvent *event) {
@@ -562,6 +562,8 @@ void Seismic3DViewportWidget::mousePressEvent(QMouseEvent *event) {
     } else {
         dragMode_ = DragMode::None;
     }
+    if (dragMode_ == DragMode::Rotate || dragMode_ == DragMode::Pan)
+        agentBridge().noteUserCamera();
 }
 
 void Seismic3DViewportWidget::mouseMoveEvent(QMouseEvent *event) {
@@ -608,6 +610,7 @@ void Seismic3DViewportWidget::mouseMoveEvent(QMouseEvent *event) {
         return; // 拖面不动相机
     }
 
+    agentBridge().noteUserCamera();
     update();
     emit cameraChanged();
 }
@@ -632,6 +635,7 @@ void Seismic3DViewportWidget::applyInertia() {
                    static_cast<float>(rotateVelocity_.y()));
     update();
     emit cameraChanged();
+    agentBridge().noteUserCamera();
 }
 
 void Seismic3DViewportWidget::wheelEvent(QWheelEvent *event) {
@@ -645,6 +649,7 @@ void Seismic3DViewportWidget::wheelEvent(QWheelEvent *event) {
     }
     update();
     emit cameraChanged();
+    agentBridge().noteUserCamera();
 }
 
 void Seismic3DViewportWidget::keyPressEvent(QKeyEvent *event) {
@@ -690,6 +695,7 @@ void Seismic3DViewportWidget::keyPressEvent(QKeyEvent *event) {
     }
     update();
     emit cameraChanged();
+    agentBridge().noteUserCamera();
     event->accept();
 }
 
@@ -956,6 +962,7 @@ int Seismic3DViewportWidget::draggedSliceIndex(SeismicSliceSlot slot, const QPoi
 // ---- D3.1 / D3.3 / D3.4 / D3.7 / D3.12 ----
 
 bool Seismic3DViewportWidget::updateStackLayer(int layerIdx, int sampleIndex, const SgySliceImage &image) {
+    agentBridge().reportUnsupported(QStringLiteral("stack_content"));
     if (!volume_)
         return false;
     if (!glInitialized_) // D.14：GL 未就绪 → 渲染器内暂存，initializeGL 后补传

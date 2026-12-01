@@ -149,6 +149,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-j1-agent-petrophysics-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-k2-agent-well-display-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-l2-agent-seismic-display-atoms.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-m5-agent-seismic3d-display-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-k1-agent-trace-inversion-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-l1-agent-synthetic-trace-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-m3-agent-tool-catalog-selection.cmake"

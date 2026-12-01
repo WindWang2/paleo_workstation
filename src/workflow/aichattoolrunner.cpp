@@ -8,6 +8,8 @@
 #include "ai/chat/geostatictools.h"
 #include "ai/chat/petrophystools.h"
 #include "ai/chat/traceinversiontools.h"
+#include "ai/chat/synthetictools.h"
+#include "documentsession.h"
 #include <QDir>
 
 #include <QJsonArray>
@@ -123,6 +125,7 @@ void AiChatToolRunner::setContext(const Context &context) {
       bool(context.faciesContext)!=bool(m_context.faciesContext) ||
       bool(context.runtimeReadiness)!=bool(m_context.runtimeReadiness) ||
       bool(context.sourceResolver)!=bool(m_context.sourceResolver) ||
+      bool(context.syntheticTdCandidates)!=bool(m_context.syntheticTdCandidates) ||
       context.onnx!=m_context.onnx || context.tileOperations!=m_context.tileOperations ||
       context.pythonRuntime!=m_context.pythonRuntime || context.pythonTrusted!=m_context.pythonTrusted ||
       context.pythonSandbox!=m_context.pythonSandbox;
@@ -412,6 +415,13 @@ void AiChatToolRunner::startNext() {
     runTraceRelativeInversion(args);
   else if (m_activeCall.name == QLatin1String(paleo::trace_inversion_tools::kReadTool))
     runTraceInversionRead(args);
+  // L1：精确名称分派——三工具均不用前缀抢路由。
+  else if (m_activeCall.name == QLatin1String(paleo::synthetic_tools::kInputsTool))
+    runSyntheticInputs(args);
+  else if (m_activeCall.name == QLatin1String(paleo::synthetic_tools::kComputeTool))
+    runSyntheticTrace(args);
+  else if (m_activeCall.name == QLatin1String(paleo::synthetic_tools::kReadTool))
+    runSyntheticTraceRead(args);
   else if (isAiCapabilityTool(m_activeCall.name))
     runCapability(dispatch.spec.title, args);
   else

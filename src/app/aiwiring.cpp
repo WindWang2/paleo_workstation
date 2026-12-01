@@ -8,6 +8,7 @@
 #include "unitonnxwiring.h"
 #include "petrophysatomwiring.h"
 #include "traceinversionwiring.h"
+#include "synthetictracewiring.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/capabilityrecovery.h"
 #include "workflow/tileoperationservice.h"
@@ -216,12 +217,20 @@ void bindChatToolRunner(AiChatController *chat, AiAssistWorkflow *assist,
   // 注册并失效旧准备）。来源解析只经 DocumentSession。
   installPetrophysCurveCapability(host,catalog,document,currentBinding);
   installTraceInversionCapability(host,catalog,document,currentBinding);
+  installSyntheticTraceCapability(host,catalog,document,currentBinding);
   if(!assembleAgentPython(chat->toolRunner(),context,catalog,document,host,currentBinding))return;
   if(document)context.sourceResolver=[guard=QPointer<paleo::document::DocumentSession>(document)](const auto &ref) {
     return guard && guard->isOpen()?guard->source(ref):paleo::document::SourceRecord{};
   };
   if(document)context.versionSourceResolver=[guard=QPointer<paleo::document::DocumentSession>(document)](const QString &versionId) {
     return guard && guard->isOpen()?guard->sourceForVersion(versionId):paleo::document::SourceRecord{};
+  };
+  if(document)context.syntheticTdCandidates=[guard=QPointer<paleo::document::DocumentSession>(document)](
+      const QString &wellEntityId, qlonglong modelWellId, const QString &afterScopeKey,
+      int pageSize, int maxSlotsScan, int maxBindingsScan) {
+    return guard && guard->isOpen()
+        ? guard->timeDepthCandidates(wellEntityId, modelWellId, afterScopeKey, pageSize, maxSlotsScan, maxBindingsScan)
+        : paleo::document::TimeDepthCandidatePage{};
   };
   // 层位与栅格取数在绑定/重绑时快照；horizonGridFetch 每次取数重解析声明，
   // 换工程后随 appcontext 的重绑刷新 horizon 名。

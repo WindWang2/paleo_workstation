@@ -18,6 +18,7 @@
 #include "ai/chat/unitonnxtools.h"
 #include "ai/chat/petrophystools.h"
 #include "ai/chat/traceinversiontools.h"
+#include "ai/chat/synthetictools.h"
 #include "services/pythonanalysiscapabilityspec.h"
 #include "services/pythongenerated.h"
 #include "services/pythonnumerictable.h"
@@ -98,7 +99,8 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   // 无 provider 不广播（不落入旧适配器默认放行）。
   const bool wellDisplayTool=paleo::agent::welldisplay::isWellDisplayTool(name);
   const bool traceInversionTool=paleo::trace_inversion_tools::isTraceInversionTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !traceInversionTool) {result.ready=true;return result;}
+  const bool syntheticTool=paleo::synthetic_tools::isSyntheticTool(name);
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !traceInversionTool && !syntheticTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -251,6 +253,13 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   if(traceInversionTool) {
     const auto code=paleo::trace_inversion_tools::traceInversionReadinessCode(context.catalog,context.projectDir,
       bool(context.sourceResolver),bool(context.versionSourceResolver),bool(m_taskService),
+      bool(context.capabilityHost && context.capabilityHost->recovery()),name,args,listing);
+    if(rebound())return fail("context_rebound");
+    if(!code.isEmpty())return fail(code);
+  }
+  if(syntheticTool) {
+    const auto code=paleo::synthetic_tools::syntheticReadinessCode(context.catalog,context.projectDir,
+      bool(context.sourceResolver),bool(context.syntheticTdCandidates),bool(m_taskService),
       bool(context.capabilityHost && context.capabilityHost->recovery()),name,args,listing);
     if(rebound())return fail("context_rebound");
     if(!code.isEmpty())return fail(code);

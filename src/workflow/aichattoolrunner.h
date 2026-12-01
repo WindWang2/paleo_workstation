@@ -20,7 +20,7 @@ namespace paleo::agent::mapdisplay {class Access;}
 namespace paleo::agent::mapobs {class Access;}
 namespace paleo::agent::navigation {class AgentNavigation;}
 namespace paleo::agent::welldisplay {class AgentWellDisplay;}
-namespace paleo::document {struct SourceRef;struct SourceRecord;}
+namespace paleo::document {struct SourceRef;struct SourceRecord;struct TimeDepthCandidatePage;}
 
 // workflow/ — 聊天领域工具执行器（方向61）。
 //
@@ -87,6 +87,9 @@ public:
     // Pure data lookup owned by the same document/epoch; never accepts tool paths.
     std::function<paleo::document::SourceRecord(const paleo::document::SourceRef &)> sourceResolver;
     std::function<paleo::document::SourceRecord(const QString &versionId)> versionSourceResolver;
+    // L1：owner 线程只读有界 TimeDepth 候选页（无写操作、不读取曲线或点阵）。
+    std::function<paleo::document::TimeDepthCandidatePage(const QString &, qlonglong, const QString &, int, int, int)>
+        syntheticTdCandidates;
     QPointer<paleo::capability::CapabilityHost> capabilityHost;
     bool requireCapabilityHost = false;
     QPointer<PaleoOnnxService> onnx;
@@ -203,6 +206,10 @@ private:
   void runTraceInversionInputs(const QJsonObject &args);
   void runTraceRelativeInversion(const QJsonObject &args);
   void runTraceInversionRead(const QJsonObject &args);
+  // L1：受管井曲线合成地震记录原子（inputs 发现 / compute 三阶段 / typed 读取）。
+  void runSyntheticInputs(const QJsonObject &args);
+  void runSyntheticTrace(const QJsonObject &args);
+  void runSyntheticTraceRead(const QJsonObject &args);
   void runTileV2(const QJsonObject &args);
   void runTile(const ChatToolCall &call, const QJsonObject &args);
   void runHorizon(const ChatToolCall &call, const QJsonObject &args);

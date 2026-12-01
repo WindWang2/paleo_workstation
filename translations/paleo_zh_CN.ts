@@ -61682,6 +61682,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=去均值对数相对阻抗，sparse_spike=种子 1 递推相对阻抗；固定 lowFreq=nullptr，不输出绝对声阻抗），要求显式 Ricker 子波与正 amplitude_scale。prepare 物化全道与子波快照，compute-only 生成四端口私有成果（REFLECTIVITY.f32/RELATIVE.f32/WAVELET.json/QC.json），publish 成组提交而不重算。</source>
         <translation>对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=去均值对数相对阻抗，sparse_spike=种子 1 递推相对阻抗；固定 lowFreq=nullptr，不输出绝对声阻抗），要求显式 Ricker 子波与正 amplitude_scale。prepare 物化全道与子波快照，compute-only 生成四端口私有成果（REFLECTIVITY.f32/RELATIVE.f32/WAVELET.json/QC.json），publish 成组提交而不重算。</translation>
     </message>
+    <message>
+        <source>井曲线合成地震记录</source>
+        <translation>井曲线合成地震记录</translation>
+    </message>
 </context>
 
   <context>

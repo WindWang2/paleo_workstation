@@ -226,6 +226,9 @@ private:
   void runSyntheticInputs(const QJsonObject &args);
   void runSyntheticTrace(const QJsonObject &args);
   void runSyntheticTraceRead(const QJsonObject &args);
+  // M4：受管测井曲线受限表达式计算原子（compute 三阶段 / typed 只读分页）。
+  void runCurveExpressionTool(const QJsonObject &args);
+  void runCurveExpressionRead(const QJsonObject &args);
   void runTileV2(const QJsonObject &args);
   void runTile(const ChatToolCall &call, const QJsonObject &args);
   void runHorizon(const ChatToolCall &call, const QJsonObject &args);

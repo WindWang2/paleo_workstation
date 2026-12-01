@@ -11,6 +11,7 @@ namespace paleo::geostat_atom { void appendGeostatAtomAlgorithmSpecs(QVector<Alg
 namespace paleo::petrophys_atom { void appendPetrophysCurveSpec(QVector<AlgorithmSpec> *specs); } // J1：native:petrophysics_curve
 namespace paleo::trace_inversion_atom { void appendTraceRelativeInversionSpec(QVector<AlgorithmSpec> *specs); } // K1：native:trace_relative_inversion
 namespace paleo::synthetic_atom { void appendSyntheticTraceSpec(QVector<AlgorithmSpec> *specs); } // L1：native:well_synthetic_trace
+namespace paleo::curve_expr_atom { void appendCurveExpressionSpec(QVector<AlgorithmSpec> *specs); } // M4：native:curve_expression
 
 namespace
 {
@@ -620,6 +621,8 @@ const QVector<AlgorithmSpec> &allSpecs()
     paleo::trace_inversion_atom::appendTraceRelativeInversionSpec(&specs);
     // L1 原生井曲线合成地震记录原子：native:well_synthetic_trace v1。
     paleo::synthetic_atom::appendSyntheticTraceSpec(&specs);
+    // M4 受管测井曲线受限表达式计算原子：native:curve_expression v1。
+    paleo::curve_expr_atom::appendCurveExpressionSpec(&specs);
     return specs;
   }();
   return kSpecs;

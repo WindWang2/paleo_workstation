@@ -240,6 +240,10 @@ const Row kRows[] = {
     {"well.synthetic_trace", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "井曲线合成地震记录"),
      QT_TRANSLATE_NOOP("PaleoCommands", "基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 < ricker_hz < 250，缺省 25 Hz）。prepare 物化不可变数值快照，compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le/AMPLITUDE.f32le/QC.json），publish 成组提交而不重算。"),
      SurfaceAgent, "stage", "well.synthetic_trace"},
+    // M4 受管测井曲线受限表达式原子：Agent-only，不新增 ribbon 入口。
+    {"well.curve_expression", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "测井曲线受限表达式计算"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。"),
+     SurfaceAgent, "stage", "well.curve_expression"},
     // I2 地层单元 ONNX 原子：能力是 Callable，但此前缺这一行——登记表自检
     // （agentSurfaceIsExactlyCallableCapabilities）在基线上即差这一项；按 I1 同款补齐。
     {"unit.onnx_predict", CommandKind::Compute, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "地层单元 ONNX 预测"),

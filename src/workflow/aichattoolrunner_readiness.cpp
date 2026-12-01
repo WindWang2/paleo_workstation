@@ -22,6 +22,7 @@
 #include "ai/chat/petrophystools.h"
 #include "ai/chat/traceinversiontools.h"
 #include "ai/chat/synthetictools.h"
+#include "ai/chat/curveexpressiontools.h"
 #include "services/pythonanalysiscapabilityspec.h"
 #include "services/pythongenerated.h"
 #include "services/pythonnumerictable.h"
@@ -120,7 +121,8 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   const bool seismicDisplayTool=paleo::agent::seismicdisplay::isSeismicDisplayTool(name);
   const bool traceInversionTool=paleo::trace_inversion_tools::isTraceInversionTool(name);
   const bool syntheticTool=paleo::synthetic_tools::isSyntheticTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !traceInversionTool && !syntheticTool) {result.ready=true;return result;}
+  const bool curveExpressionTool=paleo::curve_expr_tools::isCurveExpressionTool(name);
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !traceInversionTool && !syntheticTool && !curveExpressionTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -290,6 +292,13 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   if(syntheticTool) {
     const auto code=paleo::synthetic_tools::syntheticReadinessCode(context.catalog,context.projectDir,
       bool(context.sourceResolver),bool(context.syntheticTdCandidates),bool(m_taskService),
+      bool(context.capabilityHost && context.capabilityHost->recovery()),name,args,listing);
+    if(rebound())return fail("context_rebound");
+    if(!code.isEmpty())return fail(code);
+  }
+  if(curveExpressionTool) {
+    const auto code=paleo::curve_expr_tools::curveExpressionReadinessCode(context.catalog,context.projectDir,
+      bool(context.sourceResolver),bool(m_taskService),
       bool(context.capabilityHost && context.capabilityHost->recovery()),name,args,listing);
     if(rebound())return fail("context_rebound");
     if(!code.isEmpty())return fail(code);

@@ -245,6 +245,7 @@ void TestAiChatProjectQuery::toolTableGainsQueryAndLineageSpecs() {
     "paleo.well_view_set_depth_view", "paleo.well_view_clear_overrides",
     "paleo.trace_inversion_inputs", "paleo.trace_relative_inversion", "paleo.trace_inversion_read", // K1：受管单道相对阻抗反演原子
     "paleo.synthetic_inputs", "paleo.synthetic_trace", "paleo.synthetic_trace_read", // L1：受管井曲线合成地震记录原子
+    "paleo.curve_expression", "paleo.curve_expression_read", // M4：受管测井曲线受限表达式计算原子
     // L2：原生地震剖面导航与显示原子（精确七名）。
     "paleo.seismic_view_list", "paleo.seismic_view_get", "paleo.seismic_view_select_slice",
     "paleo.seismic_view_set_render", "paleo.seismic_view_set_gain", "paleo.seismic_view_set_viewport",

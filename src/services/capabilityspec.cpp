@@ -14,6 +14,7 @@
 #include "petrophyscapabilityspec.h"
 #include "traceinversioncapabilityspec.h"
 #include "synthetictracecapabilityspec.h"
+#include "curveexpressioncapabilityspec.h"
 
 namespace {
 
@@ -87,6 +88,7 @@ const QVector<CapabilitySpec> &table() {
       paleo::petrophys_atom::petrophysCurveCapabilitySpec(), // J1：well.petrophysics_curve（原生测井岩石物理曲线）
       paleo::trace_inversion_atom::traceRelativeInversionCapabilitySpec(), // K1：seismic.trace_relative_inversion（受管单道相对阻抗反演）
       paleo::synthetic_atom::syntheticTraceCapabilitySpec(), // L1：well.synthetic_trace（受管井曲线合成地震记录）
+      paleo::curve_expr_atom::curveExpressionCapabilitySpec(), // M4：well.curve_expression（受管测井曲线受限表达式）
   };
   return specs;
 }

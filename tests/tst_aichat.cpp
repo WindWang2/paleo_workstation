@@ -357,7 +357,7 @@ void TestAiChat::configBuildsCompletionsUrl() {
 
 void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const QVector<AiToolSpec> tools = builtinAiToolSpecs();
-  QCOMPARE(tools.size(), 60); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3)
+  QCOMPARE(tools.size(), 67); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3) + L2(+7)
   QStringList names;
   for (const AiToolSpec &spec : tools) {
     QVERIFY2(!spec.name.isEmpty(), "工具必须有稳定 key");
@@ -375,11 +375,12 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
       // H4：operation_list 是不要求任何必填实参的有参工具（发现不以已知
       // operation_id 为起点）；I3 的 map_layers、I4 的 clear_well_selection
       // 同样无需必填实参；K2 的 well_view_list 是只读列举（分页参数可选）；
-      // 其余工具仍须至少一个必填项。
+      // L2 的 seismic_view_list 同为只读列举；其余工具仍须至少一个必填项。
       QVERIFY2(!required.isEmpty() || spec.name==QLatin1String("paleo.operation_list") ||
                spec.name==QLatin1String("paleo.map_layers") ||
                spec.name==QLatin1String("paleo.clear_well_selection") ||
-               spec.name==QLatin1String("paleo.well_view_list"),"工具必须有必填参数");
+               spec.name==QLatin1String("paleo.well_view_list") ||
+               spec.name==QLatin1String("paleo.seismic_view_list"),"工具必须有必填参数");
     }
     for(const auto &key:required)QVERIFY(properties.contains(key.toString()));
     QCOMPARE(inputSchema.value("additionalProperties"),QJsonValue(false));
@@ -422,6 +423,10 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
     "paleo.well_view_set_depth_view", "paleo.well_view_clear_overrides",
     "paleo.trace_inversion_inputs", "paleo.trace_relative_inversion", "paleo.trace_inversion_read", // K1：受管单道相对阻抗反演原子
     "paleo.synthetic_inputs", "paleo.synthetic_trace", "paleo.synthetic_trace_read", // L1：受管井曲线合成地震记录原子
+    // L2：原生地震剖面导航与显示原子（精确七名）。
+    "paleo.seismic_view_list", "paleo.seismic_view_get", "paleo.seismic_view_select_slice",
+    "paleo.seismic_view_set_render", "paleo.seismic_view_set_gain", "paleo.seismic_view_set_viewport",
+    "paleo.seismic_view_clear_overrides",
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs"};
   names.sort();expected.sort();

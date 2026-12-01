@@ -302,6 +302,29 @@ public:
     // D2.4 显示值查询（AGC/增益曲线/极性已应用；NaN=缺失）——读数与测试用
     float displayValueAt(int traceIdx, int sampleIdx) const { return displayValue(traceIdx, sampleIdx); }
 
+    // ---- L2 Agent 显示接缝（typed 批量应用 / 只读投影；实现在 seismicsectioncanvas_agent.cpp）----
+    // 显示修订：任何显示状态变化（参数/视窗/数据）都推进；宿主据此签发 state_token。
+    quint64 displayRevision() const { return m_displayRevision; }
+    // 绘制修订：只计真实经事件循环送达的 QEvent::Paint（update() 排队不算上屏）。
+    // 仅供测试/取证观测"是否真的上屏"，不参与任何归属或回执判定。
+    quint64 paintRevision() const { return m_paintRevision; }
+    double panX() const { return m_panX; }
+    double panY() const { return m_panY; }
+    // 逻辑视口矩形（画布坐标，含左右标尺边距）；零尺寸/未布局时宽高 ≤ 1。
+    QRect logicalViewport() const { return viewportRect(); }
+    // 一次 patch 恰一次显示缓冲/纹理重建（外部已按真实范围校验；越界返回 false 零变更）。
+    // deferRebuild=true 只落字段（紧随其后的 setSectionData 会按新参数重建）。
+    bool applyRenderBatch(int colorMap, bool colorMapInverted, int displayMode, float contrast,
+                          float threshold, bool deferRebuild);
+    bool applyGainBatch(float gain, bool polarityInverted, bool agcEnabled, int agcWindowMs,
+                        const std::vector<SectionGainNode> &gainCurve, bool deferRebuild);
+    // 耦合视窗组（zoom/pan/纵向拉伸）单次提交：不经 vExag 二次缩放。
+    // nativeRange=false：与用户缩放路径（滚轮/捏合/setZoom/setViewState）同口径，zoom 钳
+    // [0.12, 64]。nativeRange=true：与原生 fitToWindow 同口径不钳（原生 fit 的 zoomX = 宽/道
+    // 可远超 64）；供 fit 请求与归还原值使用——基线值本就是画布上真实存在过的值。
+    void applyViewportBatch(double zoomX, double zoomY, double panX, double panY,
+                            double verticalExaggeration, bool nativeRange = false);
+
     // Geometry queries
     int traceCount() const { return m_traces; }
     int sampleCount() const { return m_samples; }
@@ -329,6 +352,9 @@ signals:
     // D4.1/D4.4：拾取（列号+TWT；IL/XL 由 dock 经 SectionRef 解析）/ 断层折线
     void pickPlaced(int traceCol, double twtMs);
     void faultDrawn(const QVector<QPair<double, double>> &points); // (traceFrac, twtMs)
+    // L2：用户在画布上的原生导航（滚轮/拖动/双击/方向键/+-）——宿主据此把视窗组
+    // 移交用户；Agent 的批量应用与书签重放不经本信号。
+    void userViewportTouched();
 
 protected:
     bool event(QEvent *event) override;
@@ -349,6 +375,12 @@ private:
         QRectF badge;
         QString name, text;
     };
+    // L2：显示修订推进（每个状态变化路径调用；与 update() 同处）。
+    void touchDisplay() { ++m_displayRevision; }
+    // L2：批量应用后的统一重建（render/gain 组共用；实现在 seismicsectioncanvas_agent.cpp）
+    void rebuildDisplayBatch();
+    quint64 m_displayRevision = 0;
+    quint64 m_paintRevision = 0;
     QVector<WellPinLabel> wellPinLabels() const;
     void paintWellPins(QPainter &p);
     void paintWellTracks(QPainter& painter,const SectionWellInfo& well,const QRect& viewport,double x);

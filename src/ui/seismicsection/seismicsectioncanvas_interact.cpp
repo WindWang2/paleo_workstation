@@ -98,6 +98,10 @@ void SeismicSectionCanvas::mouseMoveEvent(QMouseEvent *event) {
       m_panX += delta.x();
       m_panY += delta.y();
       m_lastMousePos = event->pos();
+      if (m_dragged && (delta.x() != 0 || delta.y() != 0)) {
+        touchDisplay();
+        emit userViewportTouched(); // L2：拖动平移 = 用户原生导航
+      }
       update();
     } else {
         // 帘附近给 Split 光标提示可拖
@@ -175,6 +179,8 @@ void SeismicSectionCanvas::wheelEvent(QWheelEvent *event) {
 
         emit zoomChanged(m_zoomX);
         updateHoverInfo(event->position().toPoint());
+        touchDisplay();
+        emit userViewportTouched(); // L2：Ctrl+滚轮缩放 = 用户原生导航
         update();
         return;
     }
@@ -187,11 +193,14 @@ void SeismicSectionCanvas::wheelEvent(QWheelEvent *event) {
         m_panY += stepPx;
     }
     updateHoverInfo(event->position().toPoint());
+    touchDisplay();
+    emit userViewportTouched(); // L2：滚轮平移 = 用户原生导航
     update();
 }
 
 void SeismicSectionCanvas::mouseDoubleClickEvent(QMouseEvent *) {
     fitToWindow();
+    emit userViewportTouched(); // L2：双击适应窗口 = 用户原生导航
 }
 
 

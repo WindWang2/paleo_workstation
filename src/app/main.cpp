@@ -7,6 +7,7 @@
 #include "agentmapobservationwiring.h" // J2：地图只读观测原子装配
 #include "agentnavigationwiring.h" // I4：语义导航原子装配
 #include "agentwelldisplaywiring.h" // K2：原生单井曲线视图显示原子装配
+#include "agentseismicdisplaywiring.h" // L2：原生地震剖面导航与显示原子装配
 #include "../workflow/aichatcontroller.h" // I3/I4：aiChat()->toolRunner() 需完整类型
 #include "capabilityhostwiring.h"
 #include "workflow/commanddispatcher.h"
@@ -415,6 +416,10 @@ int main(int argc, char *argv[])
   // well_view_set_depth_view / well_view_clear_overrides）——主窗预览标签宿主与
   // AI 接线完成后接入 runner 生产链（适配器经主窗工厂，与主窗同寿命，幂等）。
   installAgentWellDisplay(ctx.aiChat()->toolRunner(), &ctx, &window);
+  // L2：原生地震剖面导航与显示原子（paleo.seismic_view_list / seismic_view_get /
+  // seismic_view_select_slice / set_render / set_gain / set_viewport /
+  // clear_overrides）——主窗地震主剖面与 AI 接线完成后接入 runner 生产链。
+  installAgentSeismicDisplay(ctx.aiChat()->toolRunner(), &ctx, &window);
   // 方向68：Python 脚本面（服务/编排在 AppContext，面板只渲染 + 发意图）。
   // 结果导入意图在组装根接 DataImportService——视图不碰 io；未打开工程时
   // 导入如实失败并把原因回写控制台。

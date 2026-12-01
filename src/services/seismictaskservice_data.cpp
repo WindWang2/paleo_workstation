@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QDataStream>
 #include <QCryptographicHash>
+#include <algorithm>
 #include <cmath>
 
 namespace seismic {
@@ -66,20 +67,39 @@ std::string nativePlaneKey(const QString& path,SgySliceType type,int index) {
 }
 }
 PaleoTask *SeismicTaskService::startDataPlane(const QString& path,SgySliceType type,int index,
-    std::function<void(bool,std::shared_ptr<const SgySliceImage>,const SeismicNativeInfo&,const QString&)> done) {
+    std::function<void(bool,std::shared_ptr<const SgySliceImage>,const SeismicNativeInfo&,const QString&)> done,
+    const DataPlaneReadLimit *limit) {
  if(!taskService_){if(done)done(false,nullptr,{},tr("后台地震服务未连接"));return nullptr;}
+ // L2：Agent 取片的 per-request 限额（按值捕获进 worker；普通 UI 不传 = 0 = 既有合同）。
+ const qint64 maxValues=limit?std::max<qint64>(0,limit->maxValues):0;
  const auto key=nativePlaneKey(path,type,index);
  auto image=std::make_shared<std::shared_ptr<const SgySliceImage>>(dataCache_.Find(key));auto axis=std::make_shared<SeismicNativeInfo>();
-  noteDataCacheAccess(); // A-W5
- auto *task=startBounded(tr("提取地震切片 (%1: %2)").arg(int(type)).arg(index),[path,type,index,image,axis](PaleoTask *task)->QString {
+ noteDataCacheAccess(); // A-W5
+ auto *task=startBounded(tr("提取地震切片 (%1: %2)").arg(int(type)).arg(index),[path,type,index,image,axis,maxValues](PaleoTask *task)->QString {
   paleo::SeismicDataAccess source;QString error;std::string detail;if(!source.open(path,&error))return error;
   const auto cancel=[task]{return task->cancelRequested();};paleo::data::SeismicFileInfo info;
   if(!source.inspect(info,detail,cancel))return QString::fromUtf8(detail);
   *axis={info.sampleCount,info.inlineMin,info.inlineMax,info.crosslineMin,info.crosslineMax,info.firstTime,info.sampleInterval};
   axis->coordinateSystem=source.coordinateSystem();axis->inlineCount=info.inlineCount;axis->xlineCount=info.crosslineCount;
+  if(maxValues>0) {
+   // worker 以 inspect 后的最新几何复核本次预算：在 source.line/大分配之前拒绝。
+   // 时间片走 readSeismicDataSlice 回退后端，无法在分配前落实本次上限——明确拒绝。
+   if(type==SgySliceType::Time)return tr("地震切片后端不支持分配前落实本次读取限额");
+   const qint64 columns=type==SgySliceType::Inline?qint64(info.crosslineCount):qint64(info.inlineCount);
+   const qint64 samples=info.sampleCount;
+   const bool known=columns>0&&samples>0;
+   const bool over=!known||columns>maxValues/std::max<qint64>(1,samples);
+   if(over)return tr("地震切片超出本次预算：需要 %1 格点，允许 %2")
+       .arg(known?QString::number(columns*samples):QStringLiteral("?")).arg(maxValues);
+   // 缓存命中同样先按本次预算准入：超限的热缓存不交付，也不回落重读。
+   if(*image&&(qint64((*image)->width)*(*image)->height>maxValues||(*image)->width<=0||(*image)->height<=0)) {
+    const qint64 cached=qint64((*image)->width)*(*image)->height;image->reset();
+    return tr("地震切片缓存超出本次预算：需要 %1 格点，允许 %2").arg(cached).arg(maxValues);}
+  }
   if(type!=SgySliceType::Time) {
    // One native read supplies values, XY and overlay columns together.
    paleo::data::SectionReadOptions options;options.fullResolution=true;options.maxValues=64000000;
+   if(maxValues>0)options.maxValues=std::min<qint64>(maxValues,64000000ll);
    paleo::data::SeismicSectionResult section;
    task->reportStage(QObject::tr("读取测线振幅"),10);
    if(!source.line(type==SgySliceType::Inline,index,options,section,detail,cancel))return QString::fromUtf8(detail);

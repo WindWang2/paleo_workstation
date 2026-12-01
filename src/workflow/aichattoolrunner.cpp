@@ -35,6 +35,8 @@
 #include "../ai/chat/capabilityinspectiontool.h"
 #include "../ai/chat/navigationtools.h"
 #include "../ai/chat/welldisplaytools.h" // K2：井曲线视图显示原子的精确名称集合
+#include "agentseismicdisplay.h" // L2：地震剖面导航与显示原子的编排
+#include "../ai/chat/seismicdisplaytools.h" // L2：精确名称集合
 #include "../ai/chat/planpreviewtool.h"
 #include "../ai/tileinference.h"
 #include "../ai/wellfaciesservice.h"
@@ -95,6 +97,8 @@ AiChatToolRunner::~AiChatToolRunner() {
     m_facies->cancel();
   if (m_wellDisplay && !m_wellDisplayOwner.isNull())
     m_wellDisplay->cancel(); // K2：析构作废在途打开观察（不回调）
+  if (m_seismicDisplay && !m_seismicDisplayOwner.isNull())
+    m_seismicDisplay->cancel(); // L2：析构作废在途取片回执（不回调）
 }
 
 void AiChatToolRunner::setWorkflow(AiAssistWorkflow *workflow) {
@@ -219,6 +223,9 @@ void AiChatToolRunner::stopCurrentRound(bool explicitRequest) {
   // K2：作废在途的井曲线视图打开观察（已打开的页面事实保留，不回滚）。
   if (m_wellDisplay && !m_wellDisplayOwner.isNull())
     m_wellDisplay->cancel();
+  // L2：作废在途的地震剖面取片回执（已发生的显示事实保留，不回滚）。
+  if (m_seismicDisplay && !m_seismicDisplayOwner.isNull())
+    m_seismicDisplay->cancel();
   if (!guard) return;
   m_active = false;
   m_activeIsFacies = false;
@@ -384,6 +391,10 @@ void AiChatToolRunner::startNext() {
   // 前缀吞掉 I4 的 paleo.open_well_view 等兄弟工具路由。
   else if(paleo::agent::welldisplay::isWellDisplayTool(m_activeCall.name))
     runWellDisplayTool(m_activeCall.name, args);
+  // L2：地震剖面导航与显示原子——精确七名（isSeismicDisplayTool），不以
+  // paleo.seismic_ 前缀吞掉兄弟任务的工具族。
+  else if(paleo::agent::seismicdisplay::isSeismicDisplayTool(m_activeCall.name))
+    runSeismicDisplayTool(m_activeCall.name, args);
   // I5：能力目录只读检查——精确工具名（不用前缀吞并兄弟任务的工具族）。
   else if(m_activeCall.name==QLatin1String(paleo::chat::kCapabilityInspectTool))
     runCapabilityInspection(args);

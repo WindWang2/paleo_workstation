@@ -13,6 +13,7 @@ namespace seismic {
 // ---- D2.8 反转 ----
 void SeismicSectionCanvas::setColorMapInverted(bool inverted) {
     if (m_cmapInverted != inverted) {
+        touchDisplay();
         m_cmapInverted = inverted;
         rebuildColorLut();
         rebuildImage();
@@ -29,6 +30,7 @@ void SeismicSectionCanvas::setColorMapInverted(bool inverted) {
 // ---- D2.2 显示三模 ----
 void SeismicSectionCanvas::setDisplayMode(SectionDisplayMode mode) {
     if (m_displayMode != mode) {
+        touchDisplay();
         m_displayMode = mode;
         update();
     }
@@ -38,6 +40,7 @@ void SeismicSectionCanvas::setDisplayMode(SectionDisplayMode mode) {
 void SeismicSectionCanvas::setAmplitudeThreshold(float threshold) {
     const float clamped = std::clamp(threshold, 0.0f, 0.95f);
     if (std::abs(m_threshold - clamped) > 1e-3f) {
+        touchDisplay();
         m_threshold = clamped;
         rebuildImage();
         update();
@@ -47,6 +50,7 @@ void SeismicSectionCanvas::setAmplitudeThreshold(float threshold) {
 // ---- D2.3 极性反转 ----
 void SeismicSectionCanvas::setPolarityInverted(bool inverted) {
     if (m_polarityInverted != inverted) {
+        touchDisplay();
         m_polarityInverted = inverted;
         rebuildDisplayValues();
         rebuildImage();
@@ -62,6 +66,7 @@ void SeismicSectionCanvas::setPolarityInverted(bool inverted) {
 void SeismicSectionCanvas::setAgcEnabled(bool enabled, int windowMs) {
     const int clampedWin = std::clamp(windowMs, 20, 5000);
     if (m_agcEnabled != enabled || m_agcWindowMs != clampedWin) {
+        touchDisplay();
         m_agcEnabled = enabled;
         m_agcWindowMs = clampedWin;
         rebuildDisplayValues();
@@ -72,6 +77,7 @@ void SeismicSectionCanvas::setAgcEnabled(bool enabled, int windowMs) {
 
 // ---- D2.4 手动增益曲线 ----
 void SeismicSectionCanvas::setGainCurve(const std::vector<SectionGainNode> &nodes) {
+    touchDisplay();
     m_gainCurve = nodes;
     std::sort(m_gainCurve.begin(), m_gainCurve.end(),
               [](const SectionGainNode &a, const SectionGainNode &b) { return a.twtMs < b.twtMs; });
@@ -118,6 +124,7 @@ void SeismicSectionCanvas::setViewState(const SectionViewState &state) {
     m_zoomY = std::clamp(state.zoomY, 0.12, 64.0);
     m_panX = state.panX;
     m_panY = state.panY;
+    touchDisplay();
     emit zoomChanged(m_zoomX);
     update();
 }
@@ -127,6 +134,7 @@ void SeismicSectionCanvas::setVerticalExaggeration(double factor) {
     const double clamped = std::clamp(factor, 0.1, 20.0);
     if (std::abs(m_vExag - clamped) > 1e-4) {
         const double ratio = clamped / std::max(1e-6, m_vExag);
+        touchDisplay();
         m_vExag = clamped;
         // 以视口中心为锚缩放纵向
         const QRect vp = viewportRect();
@@ -142,6 +150,7 @@ void SeismicSectionCanvas::setVerticalExaggeration(double factor) {
 void SeismicSectionCanvas::setGain(float gain) {
     const float clamped = std::clamp(gain, 0.05f, 20.0f);
     if (std::abs(m_gain - clamped) > 1e-4f) {
+        touchDisplay();
         m_gain = clamped;
         rebuildImage();
         // 卷帘 B 图按同款增益重烘（旧实现只重烘 A——参数变了帘右陈旧）。
@@ -154,6 +163,7 @@ void SeismicSectionCanvas::setGain(float gain) {
 void SeismicSectionCanvas::setContrast(float contrast) {
     const float clamped = std::clamp(contrast, 0.2f, 5.0f);
     if (std::abs(m_contrast - clamped) > 1e-4f) {
+        touchDisplay();
         m_contrast = clamped;
         rebuildImage();
         if (m_compareEnabled && !m_compareSlice.values.empty())

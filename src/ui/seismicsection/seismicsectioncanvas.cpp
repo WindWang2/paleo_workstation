@@ -50,6 +50,9 @@ bool SeismicSectionCanvas::event(QEvent *event) {
     if (event->type() == QEvent::ApplicationPaletteChange) {
         update();
     }
+    // L2：绘制修订只计真实经事件循环送达的 Paint（render()/grab 不经此处）。
+    if (event->type() == QEvent::Paint)
+        ++m_paintRevision;
     return QWidget::event(event);
 }
 
@@ -71,10 +74,12 @@ void SeismicSectionCanvas::keyPressEvent(QKeyEvent *event) {
     case Qt::Key_Plus:
     case Qt::Key_Equal:
         zoomIn();
+        emit userViewportTouched(); // L2：键盘缩放 = 用户原生导航
         event->accept();
         return;
     case Qt::Key_Minus:
         zoomOut();
+        emit userViewportTouched();
         event->accept();
         return;
     case Qt::Key_PageUp:
@@ -89,6 +94,8 @@ void SeismicSectionCanvas::keyPressEvent(QKeyEvent *event) {
         QWidget::keyPressEvent(event);
         return;
     }
+    touchDisplay();
+    emit userViewportTouched(); // L2：方向键平移 = 用户原生导航
     update();
     event->accept();
 }
@@ -111,6 +118,7 @@ void SeismicSectionCanvas::setSectionData(
     m_columnDistances = columnDistancesM;
     m_mapCoords = mapCoords;
     m_noDataReason.clear(); // 有数据即清原因态
+    touchDisplay(); // L2：新内容即新显示修订
     if (hasAttrOverlay() &&
         (image.width != m_attrOverlay.width || image.height != m_attrOverlay.height))
         clearAttrOverlay(); // 换剖面：旧属性层几何失配，防错位
@@ -169,6 +177,7 @@ void SeismicSectionCanvas::setTimeSliceData(
     m_xlineMax = xlineMax;
     m_columnDistances.clear();
     m_mapCoords.clear();
+    touchDisplay(); // L2：新内容即新显示修订
     if (hasZoneOverlay() &&
         (image.width != m_zoneOverlay.width || image.height != m_zoneOverlay.height))
         clearZoneOverlay();
@@ -195,6 +204,7 @@ void SeismicSectionCanvas::beginTimeSliceTiled(
     m_xlineMax = xlineMax;
     m_columnDistances.clear();
     m_mapCoords.clear();
+    touchDisplay(); // L2：瓦片流建立全网格即新显示修订
 
     // 全网格 NaN 底图：未到的瓦片显示为无数据灰，绝不冒充零振幅。
     m_slice = SgySliceImage{};
@@ -275,6 +285,7 @@ void SeismicSectionCanvas::appendTimeSliceTile(const SgySliceImage &tile, int x,
     } else {
         paintValueRegion(x, y, tile.width, tile.height);
     }
+    touchDisplay(); // L2：瓦片到达即显示修订推进
     update();
 }
 
@@ -283,6 +294,7 @@ void SeismicSectionCanvas::finishTimeSliceTiled(const SgySliceImage &full)
     if (full.width <= 0 || full.height <= 0) {
         return;
     }
+    touchDisplay();
     m_slice = full;
     m_traces = full.width;
     m_samples = full.height;
@@ -295,6 +307,7 @@ void SeismicSectionCanvas::finishTimeSliceTiled(const SgySliceImage &full)
 void SeismicSectionCanvas::setOrientation(SectionOrientation orientation) {
     if (m_orientation != orientation) {
         m_orientation = orientation;
+        touchDisplay();
         fitToWindow();
         update();
     }
@@ -302,6 +315,7 @@ void SeismicSectionCanvas::setOrientation(SectionOrientation orientation) {
 
 void SeismicSectionCanvas::clearData() {
     setHorizonOverlays({});
+    touchDisplay(); // L2：清空即新显示修订（旧 content 身份随之失效）
     m_slice = {};
     m_traces = 0;
     m_samples = 0;
@@ -351,6 +365,7 @@ void SeismicSectionCanvas::setTimeDepthModel(const TimeDepthModel &model) {
 
 void SeismicSectionCanvas::setColorMap(SectionColorMapType type) {
     if (m_colorMap != type) {
+        touchDisplay();
         m_colorMap = type;
         rebuildColorLut();
         rebuildImage();

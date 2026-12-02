@@ -22,8 +22,6 @@ QVariantMap FrozenAnalysisIdentity::publishIdentity() const
   if( !hasUnit || !unit.isValid() )
     return m;
   m.insert( QStringLiteral( "unitSelection" ), paleo::strat::toMap( unit ) );
-  if( !unit.subIntervalId.isEmpty() )
-    m.insert( QStringLiteral( "subIntervalId" ), unit.subIntervalId );
   if( !unit.intervalId.isEmpty() )
     m.insert( QStringLiteral( "intervalId" ), unit.intervalId );
   if( !unit.schemeId.isEmpty() )
@@ -70,14 +68,13 @@ bool callerParentVersionsExist( DataCatalog *catalog, const QStringList &parentV
 QVariantMap ConstraintIdwFrozenContext::identityInputs() const
 {
   QVariantMap m;
-  m.insert( QStringLiteral( "subinterval_id" ), unit.subIntervalId );
   QVariantMap selection = paleo::strat::toMap( unit );
   if( !selection.isEmpty() )
     m.insert( QStringLiteral( "unit_selection" ), selection );
   m.insert( QStringLiteral( "scheme_id" ), unit.schemeId );
   m.insert( QStringLiteral( "scheme_revision" ), unit.revision );
   m.insert( QStringLiteral( "interval_id" ), unit.intervalId );
-  m.insert( QStringLiteral( "subinterval_verified" ), true );
+  m.insert( QStringLiteral( "interval_verified" ), true );
   if( !parentVersionIds.isEmpty() )
     m.insert( QStringLiteral( "parent_version_ids" ), parentVersionIds );
   return m;
@@ -87,14 +84,13 @@ QVariantMap ConstraintIdwFrozenContext::publishExtra() const
 {
   QVariantMap m;
   m.insert( QStringLiteral( "unitSelection" ), paleo::strat::toMap( unit ) );
-  m.insert( QStringLiteral( "subIntervalId" ), unit.subIntervalId );
   m.insert( QStringLiteral( "intervalId" ), unit.intervalId );
   m.insert( QStringLiteral( "schemeId" ), unit.schemeId );
   m.insert( QStringLiteral( "schemeRevision" ), unit.revision );
   m.insert( QStringLiteral( "aggregate" ), unit.aggregate );
   m.insert( QStringLiteral( "algorithm_id" ), QStringLiteral( "paleo:paleo_constraint_idw" ) );
   m.insert( QStringLiteral( "kind" ), QStringLiteral( "single_factor_raster" ) );
-  m.insert( QStringLiteral( "subinterval_verified" ), true );
+  m.insert( QStringLiteral( "interval_verified" ), true );
   return m;
 }
 
@@ -123,7 +119,7 @@ QString resolveManagedVersionRef( DataCatalog *catalog, const QString &reference
 
 QString freezeConstraintIdwContext( const QString &projectDir, DataCatalog *catalog,
                                     const paleo::strat::UnitSelection &activeUnit,
-                                    const QString &requestedSubinterval,
+                                    const QString &requestedInterval,
                                     const QString &pointsRef, const QString &constraintsRef,
                                     ConstraintIdwFrozenContext &out )
 {
@@ -132,12 +128,11 @@ QString freezeConstraintIdwContext( const QString &projectDir, DataCatalog *cata
     return QStringLiteral( "constraint_idw_requires_unit" );
   paleo::strat::UnitSelection frozen;
   QString detail;
-  if( !paleo::strat::freezeAnalysisUnit( projectDir, activeUnit, frozen, &detail,
-                                         /*allowAggregate=*/false ) )
+  if( !paleo::strat::freezeAnalysisUnit( projectDir, activeUnit, frozen, &detail ) )
     return QStringLiteral( "constraint_idw_unit_invalid" );
-  const QString requested = requestedSubinterval.trimmed();
-  if( !requested.isEmpty() && requested != frozen.subIntervalId )
-    return QStringLiteral( "subinterval_mismatch" );
+  const QString requested = requestedInterval.trimmed();
+  if( !requested.isEmpty() && requested != frozen.intervalId )
+    return QStringLiteral( "interval_mismatch" );
   out.unit = frozen;
   const QString points = resolveManagedVersionRef( catalog, pointsRef );
   if( !points.isEmpty() )
@@ -153,11 +148,13 @@ QString freezeConstraintIdwRequest( paleo::capability::ExecuteRequest &request,
                                     const QString &projectDir, DataCatalog *catalog,
                                     const paleo::strat::UnitSelection &activeUnit )
 {
+  if( request.inputs.contains( QStringLiteral( "subinterval_id" ) ) )
+    return QStringLiteral( "interval_mismatch" );
   // #1104：崩溃恢复/重放时冻结计划已带宿主核验过的 unit_selection，必须沿用
-  // 该单元，不得再用实时 activeUnit（用户可能已切到别的层段，或选择已空）。
-  // 新鲜请求没有 subinterval_verified，仍以宿主当前选择为准。
+  // 该完整层段，不得再用实时 activeUnit（用户可能已切到别的层段，或选择已空）。
+  // 新鲜请求没有 interval_verified，仍以宿主当前选择为准。
   paleo::strat::UnitSelection unit = activeUnit;
-  if( request.inputs.value( QStringLiteral( "subinterval_verified" ) ).toBool() )
+  if( request.inputs.value( QStringLiteral( "interval_verified" ) ).toBool() )
   {
     const auto frozenUnit = paleo::strat::fromMap(
         request.inputs.value( QStringLiteral( "unit_selection" ) ).toMap() );
@@ -167,7 +164,7 @@ QString freezeConstraintIdwRequest( paleo::capability::ExecuteRequest &request,
   ConstraintIdwFrozenContext frozen;
   const QString code = freezeConstraintIdwContext(
       projectDir, catalog, unit,
-      request.inputs.value( QStringLiteral( "subinterval_id" ) ).toString(),
+      request.inputs.value( QStringLiteral( "interval_id" ) ).toString(),
       request.inputs.value( QStringLiteral( "points_ref" ) ).toString(),
       request.inputs.value( QStringLiteral( "constraints_ref" ) ).toString(), frozen );
   if( !code.isEmpty() )
@@ -185,7 +182,7 @@ QString freezeConstraintIdwRequest( paleo::capability::ExecuteRequest &request,
 }
 
 bool resolveAnalysisIdentity( const QString &projectDir, const QString &horizon,
-                              const QVariantMap &params, AggregatePolicy aggregatePolicy,
+                              const QVariantMap &params,
                               FrozenAnalysisIdentity &out, QString *error )
 {
   out = {};
@@ -198,10 +195,9 @@ bool resolveAnalysisIdentity( const QString &projectDir, const QString &horizon,
   if( !params.value( QStringLiteral( "unitSelection" ) ).toMap().isEmpty() )
   {
     if( !requested.isValid() )
-      return fail( QStringLiteral( "分析单元身份不完整：缺少方案/单元/子层段必填字段" ) );
+      return fail( QStringLiteral( "分析层段身份无效，请选择方案中的完整层段" ) );
     paleo::strat::UnitSelection frozen;
-    if( !paleo::strat::freezeAnalysisUnit( projectDir, requested, frozen, error,
-                                           aggregatePolicy == AggregatePolicy::Allow ) )
+    if( !paleo::strat::freezeAnalysisUnit( projectDir, requested, frozen, error ) )
     {
       if( error && error->isEmpty() )
         *error = QStringLiteral( "分析单元身份核验失败" );
@@ -220,11 +216,9 @@ bool resolveAnalysisIdentity( const QString &projectDir, const QString &horizon,
       out.constraintHorizon = horizon.trimmed();
     return true;
   }
-  // #972：requiresSubInterval 的单因素/插值/厚度成果，工程已有方案时必须先选单元。
-  if( ( paleo::strat::requiresSubInterval( QStringLiteral( "single_factor" ) )
-        || paleo::strat::requiresSubInterval( QStringLiteral( "thickness" ) ) )
-      && projectHasAnalysisScheme( projectDir ) )
-    return fail( QStringLiteral( "单因素/插值分析须先在层段选择器选定具体子层段（S1–S4）；层位名不可驱动正式成果" ) );
+  // 无 UnitSelection：工程已有方案 → 正式分析必须先选完整层段，界面名不可驱动。
+  if( projectHasAnalysisScheme( projectDir ) )
+    return fail( QStringLiteral( "单因素/插值分析须先在层段选择器选定实际顶底界之间的层段；层位名不可驱动正式成果" ) );
   // legacy 工程（无任何已提交方案，不存在可选单元）：成果键回落入口 horizon。
   out.hasUnit = false;
   out.analysisLayerKey = horizon.trimmed();

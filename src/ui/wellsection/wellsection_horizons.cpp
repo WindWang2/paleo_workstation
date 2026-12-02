@@ -52,7 +52,7 @@ std::optional<QPainterPath> GapItem::seismicLinkPath(const QString &name)const{
   if(m_index>=m_st->strip.gaps.size())return {};
   const auto &gap=m_st->strip.gaps[m_index];
   for(const auto &curve:gap.horizons.curves){
-    if(curve.internalEdge||curve.name!=name)continue;
+    if(curve.name!=name)continue;
     QPainterPath path;bool connected=false;
     const auto &a=m_st->wells[m_index],&b=m_st->wells[m_index+1];
     for(size_t col=0;col<curve.timesMs.size();++col){

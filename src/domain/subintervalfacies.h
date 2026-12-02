@@ -4,7 +4,7 @@
 #include <QVariantMap>
 #include <QVector>
 
-// domain/ — 子层段驱动的砂地比分类与井相/地震相证据纯值类型。
+// domain/ — 层段驱动的砂地比分类与井相/地震相证据纯值类型。
 // 权威层段身份在 Data Service；本文件不持久化、不依赖 DS。
 namespace paleo::strat
 {
@@ -27,7 +27,7 @@ struct SandRatioClass
 
 SandRatioClass classifySandRatio( double ratio, const SandRatioBins &bins = {} );
 
-// 单井在子层段深度窗内的砂地比单因素（厚度/砂厚/比值）。
+// 单井在层段深度窗内的砂地比单因素（厚度/砂厚/比值）。
 struct SandRatioMetrics
 {
   double topMd = 0;
@@ -44,17 +44,11 @@ struct SandRatioMetrics
 SandRatioMetrics makeSandRatioMetrics( double topMd, double bottomMd, double sandThicknessMd,
                                        const SandRatioBins &bins = {} );
 
-// 父单元顶底 + 子层段序号（1..4）→ 等比初始深度窗（provisional）。
-// 与 Data Service initial_equal 一致：半开 [top+(i-1)/4·H, top+i/4·H)，末段含底。
-// 返回 false 当顶底无效或 index 越界。
-bool provisionalSubRange( double parentTopMd, double parentBottomMd, int subIndex1to4, double *outTop,
-                          double *outBottom );
-
 // 地震相：明确区分「时间切片预测」与「层段综合结果」，禁止把单切片冒充整段。
 enum class SeismicFaciesScope
 {
   Slice,   // 二维时间切片预测
-  Interval // 子层段掩膜内综合（可验证聚合）
+  Interval // 层段掩膜内综合（可验证聚合）
 };
 
 QString seismicFaciesScopeId( SeismicFaciesScope scope );
@@ -79,9 +73,9 @@ struct SeismicIntervalAggregate
 SeismicIntervalAggregate aggregateSeismicSliceVotes( const QVector<SeismicSliceVote> &votes,
                                                      double minCoverage = 0.5 );
 
-// 编图证据行（禁止用 horizon 显示名做身份匹配；稳定键走 subIntervalId / assetRef）。
+// 编图证据行（禁止用 horizon 显示名做身份匹配；稳定键走 intervalId / assetRef）。
 QVariantMap evidenceRowForBinding( const QString &kind, const QString &schemeId, const QString &revision,
-                                   const QString &intervalId, const QString &subIntervalId, bool aggregate,
+                                   const QString &intervalId,
                                    qlonglong wellId, const QString &assetRef, const QString &status,
                                    const QVariantMap &detail = {} );
 

@@ -112,7 +112,7 @@ private slots:
     auto draft=paleo::strat::draftScheme("scheme","test",{"T1","T2"},{});
     paleo::data::StratigraphicScheme stored;std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},stored,issues,detail));
-    const auto selection=paleo::strat::makeSelection(stored,paleo::strat::selectorOptions(stored).first().intervalId,1);
+    const auto selection=paleo::strat::makeSelection(stored,paleo::strat::selectorOptions(stored).first().intervalId);
     const auto unit=paleo::strat::toMap(selection);const auto key=paleo::strat::analysisLayerKey(selection);
     DerivedAssetRegistrar registrar(&f.catalog,f.dir.path());
     const auto stage=registrar.stage("seismic_unit_rms","unit-input","input.tif",&error);QVERIFY2(stage.isValid(),qPrintable(error));

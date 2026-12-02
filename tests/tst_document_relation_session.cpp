@@ -50,7 +50,7 @@ struct RelationFixture:Fixture {
         if(!selected.ref.valid()){error="source projection missing";return false;}
         use.context.documentId=session.documentId();use.context.modelStoreId="area-model";use.context.purpose=RelationPurpose::Correlation;
         use.context.schemeId=QString::fromStdString(scheme.id);use.context.schemeRevision=QString::fromStdString(scheme.revision.value);
-        use.context.intervalId=QString::fromStdString(scheme.intervals[0].id.value);use.context.subIntervalId=QString::fromStdString(scheme.subIntervals[0].id.value);
+        use.context.intervalId=QString::fromStdString(scheme.intervals[0].id.value);use.context.aggregate=true;
         use.wellEntityId=well;use.modelWellId=modelWell;
         for(const auto &relation:relations) {
             paleo::data::DataObjectDescriptor descriptor;

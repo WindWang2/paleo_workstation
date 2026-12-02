@@ -7,13 +7,10 @@
 namespace seismic {
 struct SectionHorizonCurve {
   QString id, name;
-  int internalEdge=0;
-  bool provisional=false;
   std::vector<double> timesMs; // displayed column order; non-finite values break the line
 };
 struct SectionHorizonBand {
   QString id, name, topCurveId, bottomCurveId;
-  int subdivision=0;
 };
 struct SectionHorizons {
   std::vector<SectionHorizonCurve> curves;

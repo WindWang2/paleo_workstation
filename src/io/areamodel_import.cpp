@@ -33,8 +33,8 @@ bool importDirectory(const QString &project, const QString &source,
   return importDirectoryWithCrs(project, source, report, error, cancelled, excluded, progress, {}, {});
 }
 // 导入收尾与时深口径确认共用：发布方案新修订，并把井上此前物化、物化后未被修改的生成道
-// 原地刷新到新修订（道 id 不变）——此前每批导入收尾都会给每口井再添一对 '地震层位'/
-// '地震小层' 道。报告里的层位矛盾与时深归一化剔除点逐条进日志，不静默。
+// 原地刷新到新修订（道 id 不变）——此前每批导入收尾都会给每口井再添一条同名
+// '地震层位' 道。报告里的层位矛盾与时深归一化剔除点逐条进日志，不静默。
 static bool buildSeismicFramework(paleo::data::DataService &service, paleo::data::SeismicStratigraphyBuildReport *out,
                                   QString *error, const std::function<bool()> &cancelled,
                                   const std::function<void(int, int, const QString &)> *progress) {
@@ -47,7 +47,7 @@ static bool buildSeismicFramework(paleo::data::DataService &service, paleo::data
     if (error) *error = QStringLiteral("工区有效地震层位少于 2 个，没有可重建的地震层位道");
     return false;
   }
-  if (progress && *progress) (*progress)(0, 0, QStringLiteral("分析地震层位与时深关系，生成井震四等分小层"));
+  if (progress && *progress) (*progress)(0, 0, QStringLiteral("分析地震层位与时深关系，建立相邻层位之间的井震层段"));
   paleo::data::SeismicStratigraphyBuildOptions options;
   options.refreshMaterializedTracks = true;
   paleo::data::SeismicStratigraphyBuildReport report;
@@ -63,7 +63,6 @@ static bool buildSeismicFramework(paleo::data::DataService &service, paleo::data
   }
   qInfo() << "area-seismic-stratigraphy: scheme=" << QString::fromUtf8(report.schemeId)
           << "horizons=" << report.horizonCount << "intervals=" << report.intervalCount
-          << "sub_intervals=" << report.subIntervalCount
           << "matched_wells=" << report.matchedWellCount << "skipped_wells=" << report.skippedWellCount
           << "td_points_dropped=" << report.tdPointsDropped << "wells_with_dropped_td=" << report.wellsWithDroppedTdPoints
           << "refreshed_tracks=" << report.refreshedTrackCount << "warnings=" << report.warnings.size();

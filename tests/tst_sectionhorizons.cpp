@@ -30,8 +30,7 @@ class SectionHorizonsTest:public QObject {
   QTemporaryDir settings;
   static seismic::SectionHorizons overlay(int columns=5){
     seismic::SectionHorizons result;
-    result.curves.push_back({"T70","T70",0,false,std::vector<double>(columns,150.)});
-    result.curves.push_back({"edge","T70–T72/S1/S2",1,true,std::vector<double>(columns,170.)});
+    result.curves.push_back({"T70","T70",std::vector<double>(columns,150.)});
     return result;
   }
 private slots:
@@ -43,7 +42,7 @@ private slots:
   }
   void drawingKeepsMissingSegments(){
     QImage image(440,240,QImage::Format_ARGB32);image.fill(Qt::white);
-    auto lines=overlay();lines.curves.resize(1);lines.curves[0].timesMs[2]=qQNaN();
+    auto lines=overlay();lines.curves[0].timesMs[2]=qQNaN();
     QPainter painter(&image);
     seismic::paintSectionHorizons(painter,image.rect(),lines,[](int col,double t){return QPointF(50+80*col,t);});
     painter.end();
@@ -120,7 +119,7 @@ private slots:
     seismic::TimeDepthModel td;QVERIFY(td.setCheckshots({{0,100},{1000,600}}));well.mdTimeDepth=td;well.bottomTwtMs=500;
     seismic::WellCurveItem gr;gr.curveName="GR";gr.values={20,150,20};gr.depthsM={190,200,210};gr.twtMs={195,200,205};
     auto rt=gr;rt.curveName="RT";rt.twtMs={395,400,405};well.curves={rt,gr};
-    std::vector<seismic::SectionWellInfo> wells={well};auto horizons=overlay(21);horizons.curves.resize(1);horizons.curves[0].timesMs.assign(21,200);
+    std::vector<seismic::SectionWellInfo> wells={well};auto horizons=overlay(21);horizons.curves[0].timesMs.assign(21,200);
     seismic::projectSectionHorizonTies(wells,horizons);QCOMPARE(wells[0].tops[0].md,200.);
     canvas.setHorizonOverlays(horizons);canvas.setHorizonOverlaysVisible(true);canvas.setWells(wells);canvas.setShowWellCurves(false);
     const auto noCurve=canvas.grabCanvasImage();canvas.setShowWellCurves(true);const auto aligned=canvas.grabCanvasImage();
@@ -140,9 +139,9 @@ private slots:
   }
   void bandsRespectTopologyGapsAndTexture(){
     seismic::SectionHorizons data;
-    data.curves.push_back({"top","T70",0,false,{40,40,40,qQNaN(),40,110,40}});
-    data.curves.push_back({"base","T72",0,false,{100,100,100,100,100,100,100}});
-    data.bands.push_back({"interval","T70–T72","top","base",0});
+    data.curves.push_back({"top","T70",{40,40,40,qQNaN(),40,110,40}});
+    data.curves.push_back({"base","T72",{100,100,100,100,100,100,100}});
+    data.bands.push_back({"interval","T70–T72","top","base"});
     const auto render=[&](const auto& overlay){
       QImage img(360,180,QImage::Format_ARGB32);img.fill(Qt::white);
       QPainter p(&img);seismic::paintSectionHorizons(p,img.rect(),overlay,[](int c,double t){return QPointF(30+50*c,t);});
@@ -178,7 +177,7 @@ private slots:
     auto *button=dock.findChild<QToolButton *>("sectionHorizonToggle");QVERIFY(button);
     QVERIFY(!button->isChecked());button->setChecked(true);QVERIFY(dock.canvas()->horizonOverlaysVisible());
     button->setChecked(false);QVERIFY(!dock.canvas()->horizonOverlaysVisible());
-    dock.showMajorHorizonConnections();QVERIFY(button->isChecked());QVERIFY(dock.canvas()->majorHorizonsOnly());
+    dock.showHorizonConnections();QVERIFY(!button->isChecked());
     paleo::datapreview_detail::SectionPanel preview;preview.resize(700,420);
     QVector<SegyTrace> traces(5);for(auto& t:traces)t.samples.fill(0.f,201);
     preview.setTraces(traces,1000,100);preview.setHorizons(overlay());
@@ -209,8 +208,8 @@ private slots:
     QVERIFY(ds.readSeismicLine(volumes[0].id,"inline",line,options,section,error));
     const auto image=paleo::seismicSectionImage(section);
     seismic::SectionHorizons overlays;
-    for(auto& c:result.curves)overlays.curves.push_back({QString::fromStdString(c.id),QString::fromStdString(c.name),c.internalEdge,c.provisional,std::move(c.timesMs)});
-    for(const auto& b:result.bands)overlays.bands.push_back({QString::fromStdString(b.id),QString::fromStdString(b.name),QString::fromStdString(b.topCurveId),QString::fromStdString(b.bottomCurveId),b.subdivision});
+    for(auto& c:result.curves)overlays.curves.push_back({QString::fromStdString(c.id),QString::fromStdString(c.name),std::move(c.timesMs)});
+    for(const auto& b:result.bands)overlays.bands.push_back({QString::fromStdString(b.id),QString::fromStdString(b.name),QString::fromStdString(b.topCurveId),QString::fromStdString(b.bottomCurveId)});
     seismic::SeismicSectionCanvas canvas;canvas.resize(1600,900);canvas.setSectionData(image,float(section.sampleInterval),section.firstTime);
     canvas.setColorMap(seismic::SectionColorMapType::Grayscale);
     canvas.setHorizonOverlays(overlays);canvas.setHorizonOverlaysVisible(true);
@@ -271,7 +270,7 @@ private slots:
     for(int h=0;h<2;++h){paleo::data::StratigraphicBoundary b;b.name=h?"T72":"T70";b.order=h;b.seismicHorizonResourceId=horizons[h].id;scheme.boundaries.push_back(b);}
     paleo::data::framework::deriveUnits(scheme);std::vector<paleo::data::FrameworkIssue> issues;paleo::data::StratigraphicScheme stored;
     paleo::data::WellIntervalOccurrence occurrence;occurrence.wellId=42;occurrence.interval=scheme.intervals.front().id;
-    occurrence.top=100;occurrence.bottom=500;occurrence.internal={200,300,400};scheme.wellOccurrences.push_back(occurrence);
+    occurrence.top=100;occurrence.bottom=500;scheme.wellOccurrences.push_back(occurrence);
     QVERIFY2(ds.commitStratigraphicScheme(scheme,{},stored,issues,detail),detail.c_str());ds.closeProject();
     QVector<wellsection::Well> correlationWells(2);correlationWells[0].tops={{"old formation",99}};
     QStringList warnings;paleo::loadSeismicCorrelationTops(project,{{0,42},{1,43}},correlationWells,warnings);
@@ -310,21 +309,30 @@ private slots:
     PaleoTaskService tasks;seismic::SeismicTaskService service(&tasks);bool done=false,ok=false;
     seismic::SeismicNativeInfo axis;
     service.startDataPlane(path,seismic::SgySliceType::Inline,101,[&](bool success,auto,const auto& info,const auto&){ok=success;axis=info;done=true;});
-    QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(ok);QCOMPARE(axis.horizons.curves.size(),size_t(5));
-    QCOMPARE(axis.horizons.bands.size(),size_t(5));
+    QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(ok);QCOMPARE(axis.horizons.curves.size(),size_t(2));
+    QCOMPARE(axis.horizons.bands.size(),size_t(1));
+    QCOMPARE(axis.horizons.curves[0].name,QString("T70"));
+    QCOMPARE(axis.horizons.curves[1].name,QString("T72"));
+    QCOMPARE(axis.horizons.bands.front().topCurveId,axis.horizons.curves[0].id);
+    QCOMPARE(axis.horizons.bands.front().bottomCurveId,axis.horizons.curves[1].id);
     QCOMPARE(axis.horizons.curves[0].timesMs[0],82.);
     done=false;service.startDataPlane(path,seismic::SgySliceType::Xline,2001,[&](bool success,auto,const auto& info,const auto&){ok=success;axis=info;done=true;});
     QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(ok);QCOMPARE(axis.horizons.curves[0].timesMs[0],81.);
     std::shared_ptr<seismic::SgyVolume> indexed;done=false;
     service.startVolumeLoad(path,[&](bool success,auto v,const auto&){ok=success;indexed=v;done=true;});
     QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(ok);done=false;
-    seismic::SeismicSectionExtractionStats stats;
-    service.startSectionExtraction(indexed,{{100,2000},{103,2003}},{},[&](bool success,auto,const auto& result,const auto&){ok=success;stats=result;done=true;});
-    QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(ok);QCOMPARE(stats.horizons.curves.size(),size_t(5));
-    QCOMPARE(stats.horizons.curves[0].timesMs.front(),80.);QCOMPARE(stats.horizons.curves[0].timesMs.back(),89.);
+    seismic::SeismicSectionDockWidget orderedDock;
+    orderedDock.setTaskService(&service);
+    QSignalSpy extracted(&orderedDock,&seismic::SeismicSectionDockWidget::sectionExtractionFinished);
+    orderedDock.extractSectionFromVolumeAsync(indexed,{{100,2000},{103,2003}},"ordered",{{0,0},{30,60}},{},{"W1","W2"});
+    QTRY_COMPARE_WITH_TIMEOUT(extracted.size(),1,10000);QVERIFY(extracted.front().front().toBool());
+    QVERIFY(orderedDock.canvas()->horizonOverlaysVisible());
+    const auto drawn=orderedDock.canvas()->horizonOverlays();
+    QCOMPARE(drawn.curves.size(),size_t(2));QCOMPARE(drawn.bands.size(),size_t(1));
+    QCOMPARE(drawn.curves[0].timesMs.front(),80.);QCOMPARE(drawn.curves[0].timesMs.back(),89.);
     done=false;std::shared_ptr<const seismic::SeismicSectionData> gap;
     service.startDataSection(path,{{0,0},{30,60}},"synthetic datum",[&](bool success,auto section,const auto&){ok=success;gap=section;done=true;});
-    QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(ok);QVERIFY(gap);QCOMPARE(gap->horizons.curves.size(),size_t(5));
+    QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(ok);QVERIFY(gap);QCOMPARE(gap->horizons.curves.size(),size_t(2));
     done=false;
     service.startDataSection(QString(),{{0,0},{30,60}},"synthetic datum",[&](bool success,auto section,const auto& why){
       ok=success;gap=section;error=why;done=true;
@@ -340,7 +348,7 @@ private slots:
     DataImportService imports(nullptr);imports.setProjectDir(project);PreviewDocService preview(&imports);
     QSignalSpy ready(&preview,&PreviewDocService::seismicSectionReady);
     preview.requestSection("synthetic",{},path,false,{},true,101);QCOMPARE(ready.size(),1);
-    const auto doc=qvariant_cast<PreviewDocService::SectionDoc>(ready.front()[1]);QCOMPARE(doc.horizons.curves.size(),size_t(5));
+    const auto doc=qvariant_cast<PreviewDocService::SectionDoc>(ready.front()[1]);QCOMPARE(doc.horizons.curves.size(),size_t(2));
   }
 };
 QTEST_MAIN(SectionHorizonsTest)

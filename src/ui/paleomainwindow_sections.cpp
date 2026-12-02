@@ -91,7 +91,6 @@ bool extractWithInterpretation(SectionWorkbench *workbench,seismic::SeismicSecti
   const auto selection=workbench->sectionInterpretation(volume?paleo::fromFsPath(volume->Path()):QString());
   if(!selection.error.isEmpty()){setup->setMessage(selection.error);return false;}
   if(!sectionWells.empty()) {
-    dock->showMajorHorizonConnections();
     dock->extractSectionFromVolumeAsync(volume,points,title,line,sectionWells,wellIds,selection.context?&selection:nullptr);
   } else if(selection.context) {
     const QPointer<seismic::SeismicSectionDockWidget> guard(dock);

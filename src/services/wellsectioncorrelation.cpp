@@ -44,9 +44,7 @@ void loadSeismicCorrelationTops(const QString &project,const QHash<int,qlonglong
   const data::StratigraphicInterval *selectedInterval=nullptr;
   if(context&&!context->intervalId.isEmpty()) {
     selectedInterval=data::framework::findInterval(scheme,{context->intervalId.toStdString()});
-    const auto *sub=context->aggregate?nullptr:data::framework::findSubInterval(scheme,{context->subIntervalId.toStdString()});
-    if(!selectedInterval||selectedInterval->status!="valid"||
-       (!context->aggregate&&(!sub||sub->interval!=selectedInterval->id||sub->status!="valid"))) {
+    if(!selectedInterval||selectedInterval->status!="valid"||!context->subIntervalId.isEmpty()) {
       warnings.append(QStringLiteral("井间对比所选层段不属于该方案修订"));return;
     }
   }

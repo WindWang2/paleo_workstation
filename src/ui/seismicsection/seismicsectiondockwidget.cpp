@@ -422,7 +422,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 const float dtMs = float(axis.sampleIntervalMs);
                 guard->agentDisplayBeforeContentReplace(); // L2
                 guard->m_canvas->setSectionData(*image, dtMs, origin,axis.columnDistancesM,axis.columnCoordinates);
-                guard->m_canvas->setMajorHorizonsOnly(false);guard->m_canvas->setHorizonOverlays(axis.horizons);
+                guard->m_canvas->setHorizonOverlays(axis.horizons);
             }
             // D4：剖面身份 + 最近切片（拾取解析/追踪原料）
             {
@@ -580,6 +580,8 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
       m_canvas->setNoDataReason(tr("地震任务服务未注入"));
     return; // A-W1：不建私有兜底池，如实给不可用原因
   }
+  if (selectedWellIds.size() >= 2)
+    showHorizonConnections();
   if (m_extraction)
     m_extraction->requestCancel();
   // 任意线顶替切片显示：取消在途切片/卷帘任务并作废去抖键——迟到的
@@ -604,7 +606,6 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
   m_volume = volume;
   m_candidateWells=candidateWells;
   m_selectedWellIds=selectedWellIds;
-  m_canvas->setMajorHorizonsOnly(m_majorHorizonConnectionsNext);m_majorHorizonConnectionsNext=false;
   m_route.clear();
   m_distances.clear();
   // goal/fault-interpretation：任意线剖面身份 = 路径点串；同时作废 IL/XL

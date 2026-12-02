@@ -1112,7 +1112,7 @@ private slots:
     QCOMPARE(page->horizon(), QString("D62"));
     paleo::strat::UnitSelection unit;
     unit.schemeId="test"; unit.revision="revision";
-    unit.intervalId="interval"; unit.subIntervalId="sub.test";
+    unit.intervalId="interval"; unit.aggregate=true;
     selection.setActiveUnit(unit);
     QCOMPARE(page->horizon(), paleo::strat::analysisLayerKey(unit));
     selection.setActiveHorizon("D63");
@@ -3352,7 +3352,7 @@ private slots:
     auto draft=paleo::strat::draftScheme("test","test",{"A","B"},{});
     paleo::data::StratigraphicScheme scheme;std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},scheme,issues,detail));
-    auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId,1);
+    auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId);
     const auto key=paleo::strat::analysisLayerKey(unit);
     QVERIFY(f.work.createBlankMap(key,&error).isEmpty());
     f.work.setAnalysisUnit(unit);const auto map=f.work.createBlankMap(key,&error);QVERIFY2(!map.isEmpty(),qPrintable(error));
@@ -5246,7 +5246,7 @@ private slots:
     auto draft=paleo::strat::draftScheme("unit","test",{"T30","T70"},tops);
     paleo::data::StratigraphicScheme scheme; std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},scheme,issues,detail));
-    const auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId,1);
+    const auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId);
     const auto key=paleo::strat::analysisLayerKey(unit);f.work.setAnalysisUnit(unit);
     installRemotePrediction(&f.work,RemotePredictConfig{},nullptr,{},&f.work);
     QSignalSpy readiness(&f.work,&MappingWorkbench::wellReadinessReady);
@@ -5273,7 +5273,7 @@ private slots:
     std::vector<paleo::data::SubIntervalResultBinding> bindings;
     QVERIFY(ds.listSubIntervalResults(scheme.id,{},bindings,detail));
     bool native=false;
-    for(const auto &b:bindings)if(b.assetRef==version.id.toStdString()&&b.wellId==nativeId){native=true;QCOMPARE(b.status,std::string("current"));QCOMPARE(b.subInterval.value,unit.subIntervalId.toStdString());}
+    for(const auto &b:bindings)if(b.assetRef==version.id.toStdString()&&b.wellId==nativeId){native=true;QCOMPARE(b.status,std::string("current"));QCOMPARE(b.interval.value,unit.intervalId.toStdString());}
     QVERIFY(native);
     // Publishing stores this unit's formation row. A repeat run must use the
     // frozen scheme window once, rather than append a second copy from history.
@@ -6216,13 +6216,13 @@ private slots:
     paleo::data::DataService ds;
     std::string detail;
     QVERIFY(ds.openProject(paleo::area_model::directory(f.dir.path()).toStdString(), detail));
-    auto draft = paleo::strat::draftScheme("scheme", "test", {"A", "B"}, {});
+    auto draft = paleo::strat::draftScheme("scheme", "test", {"A", "B", "C"}, {});
     paleo::data::StratigraphicScheme scheme;
     std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY2(ds.commitStratigraphicScheme(draft, {}, scheme, issues, detail), detail.c_str());
     const auto interval = paleo::strat::selectorOptions(scheme).front().intervalId;
-    const auto original = paleo::strat::makeSelection(scheme, interval, 1);
-    const auto other = paleo::strat::makeSelection(scheme, interval, 2);
+    const auto original = paleo::strat::makeSelection(scheme, interval);
+    const auto other = paleo::strat::makeSelection(scheme, paleo::strat::selectorOptions(scheme).back().intervalId);
     const auto key = paleo::strat::analysisLayerKey(original);
     f.work.setAnalysisUnit(other);
 

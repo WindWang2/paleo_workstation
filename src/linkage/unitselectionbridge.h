@@ -21,7 +21,7 @@ struct AnalysisBinding
 
   // 把 UnitSelection 写入任务参数（identity 字段）；不覆盖调用方已有键以外的业务参数。
   QVariantMap enrich( QVariantMap params ) const;
-  // 编图/发布 diagnostics·extra 用的稳定身份（source_horizon=analysisKey；有单元时挂 subIntervalId）。
+  // 编图/发布 diagnostics·extra 用的稳定身份（source_horizon=analysisKey；有单元时挂 intervalId）。
   QVariantMap publishIdentity() const;
 };
 

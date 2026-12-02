@@ -83,7 +83,7 @@ void forkPlan(QVector<PlanNode> *nodes, QVector<PlanEdge> *edges, PlanExports *e
              QStringLiteral("compute-only"),
              {{QStringLiteral("FIELD"), QStringLiteral("z")}, {QStringLiteral("CELL_SIZE"), 25.0}},
              {{QStringLiteral("points"), idwPoints()}, {QStringLiteral("points_ref"), QStringLiteral("v-points")},
-              {QStringLiteral("subinterval_id"), QStringLiteral("S1")}}},
+              {QStringLiteral("interval_id"), QStringLiteral("TOP-BASE")}}},
             {QStringLiteral("contour_a"), QStringLiteral("singlefactor.contours"), 1, QStringLiteral("LINES"),
              QStringLiteral("compute-only"), {{QStringLiteral("CONTOUR_LEVEL"), 5.0}}, {}},
             {QStringLiteral("contour_b"), QStringLiteral("singlefactor.contours"), 1, QStringLiteral("LINES"),

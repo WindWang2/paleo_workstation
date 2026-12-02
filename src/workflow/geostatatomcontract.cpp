@@ -1,6 +1,7 @@
 // 层：功能
 // workflow/geostatatomcontract.cpp — 见 geostatatomcontract.h。
 #include "geostatatomcontract.h"
+#include "domain/stratigraphicunit.h"
 
 #include "capabilitygateway.h"
 #include "services/geostaticapabilityspec.h"
@@ -245,11 +246,10 @@ QString decodeSampleIdentity( const QVariantMap &inputs, GeostatDecodedRequest *
   for( auto it = decoded->unitSelection.cbegin(); it != decoded->unitSelection.cend(); ++it )
     if( !kUnitKeys.contains( it.key() ) )
       return QStringLiteral( "geostat_input_unit_unknown_field" );
-  for( const auto &key : { QStringLiteral( "schemeId" ), QStringLiteral( "intervalId" ),
-                           QStringLiteral( "subIntervalId" ) } )
+  for( const auto &key : { QStringLiteral( "schemeId" ), QStringLiteral( "intervalId" ) } )
     if( !token( decoded->unitSelection.value( key ), 128 ) )
       return QStringLiteral( "geostat_input_unit_incomplete" );
-  if( decoded->unitSelection.value( QStringLiteral( "aggregate" ) ).toBool() )
+  if( !paleo::strat::fromMap( decoded->unitSelection ).isValid() )
     return QStringLiteral( "geostat_input_unit_incomplete" );
   if( decoded->unitSelection.contains( QStringLiteral( "revision" ) ) &&
       !token( decoded->unitSelection.value( QStringLiteral( "revision" ) ), 128 ) )
@@ -610,12 +610,8 @@ QString validateGeostatFrozenPlan( const GeostatFrozenPlan &plan )
     return QStringLiteral( "geostat_variogram_out_of_range" );
   if( !plan.grid.valid() )
     return QStringLiteral( "geostat_grid_invalid" );
-  // 冻结单元身份（S1–S4 子层段；aggregate 拒绝）。
-  if( plan.unit.value( QStringLiteral( "schemeId" ) ).toString().isEmpty() ||
-      plan.unit.value( QStringLiteral( "revision" ) ).toString().isEmpty() ||
-      plan.unit.value( QStringLiteral( "intervalId" ) ).toString().isEmpty() ||
-      plan.unit.value( QStringLiteral( "subIntervalId" ) ).toString().isEmpty() ||
-      plan.unit.value( QStringLiteral( "aggregate" ) ).toBool() )
+  if( !paleo::strat::fromMap( plan.unit ).isValid() ||
+      plan.unit.value( QStringLiteral( "revision" ) ).toString().isEmpty() )
     return QStringLiteral( "geostat_unit_invalid" );
   // 有效参数与其投影必须同源且逐项一致：不能只分别校验范围，否则被改的
   // RANGE/SEED 可在同一计划里互相矛盾。
@@ -728,8 +724,7 @@ QJsonObject geostatPlanFacts( const GeostatFrozenPlan &plan )
   const QJsonObject unitIdentity{
     { "schemeId", unit.value( QStringLiteral( "schemeId" ) ).toString() },
     { "revision", unit.value( QStringLiteral( "revision" ) ).toString() },
-    { "intervalId", unit.value( QStringLiteral( "intervalId" ) ).toString() },
-    { "subIntervalId", unit.value( QStringLiteral( "subIntervalId" ) ).toString() } };
+    { "intervalId", unit.value( QStringLiteral( "intervalId" ) ).toString() } };
   const QJsonObject sample{
     { "versionId", plan.sample.versionId },
     { "sourceSha256", plan.sample.sourceSha256 },

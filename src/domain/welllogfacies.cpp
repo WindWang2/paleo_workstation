@@ -179,23 +179,22 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
          f.name.trimmed().endsWith(QStringLiteral("段")) ||
          (!isGroupName(f) && !f.name.trimmed().isEmpty())))
       segments.append(f);
-  if (segments.isEmpty()) {
+  if (segments.isEmpty())
+    for (const auto &f : data.formationIntervals)
+      if (f.unitType == QStringLiteral("地震层位") && !f.name.trimmed().isEmpty())
+        segments.append(f);
+  if (segments.isEmpty())
+    for (const auto &f : data.seismicIntervals)
+      if (!f.name.trimmed().isEmpty())
+        segments.append(f);
+  if (segments.isEmpty())
     for (const auto &f : data.formationIntervals)
       if (f.unitType == QStringLiteral("地震小层") && !f.name.trimmed().isEmpty())
         segments.append(f);
-    if (segments.isEmpty())
-      for (const auto &f : data.seismicSubIntervals)
-        if (!f.name.trimmed().isEmpty())
-          segments.append(f);
-    if (segments.isEmpty())
-      for (const auto &f : data.formationIntervals)
-        if (f.unitType == QStringLiteral("地震层位") && !f.name.trimmed().isEmpty())
-          segments.append(f);
-    if (segments.isEmpty())
-      for (const auto &f : data.seismicIntervals)
-        if (!f.name.trimmed().isEmpty())
-          segments.append(f);
-  }
+  if (segments.isEmpty())
+    for (const auto &f : data.seismicSubIntervals)
+      if (!f.name.trimmed().isEmpty())
+        segments.append(f);
   if (segments.isEmpty())
     return fail(tr("缺少段井道（只有组分层，不能代替段）"));
   // A well group is a task partition, never a restriction inferred from model metadata.

@@ -240,7 +240,7 @@ void selectSectionHorizonTies(SectionWellInfo& well, double bufferDistanceM) {
 }
 
 void projectSectionHorizonTies(std::vector<SectionWellInfo>& wells, const SectionHorizons& horizons) {
-    const auto sampled = [](const auto& curve) { return !curve.internalEdge && !curve.timesMs.empty(); };
+    const auto sampled = [](const auto& curve) { return !curve.timesMs.empty(); };
     const bool hasHorizons = std::any_of(horizons.curves.begin(), horizons.curves.end(), sampled);
     for (auto& well : wells) {
         if (!hasHorizons || !well.mdTimeDepth) {

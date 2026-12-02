@@ -12,7 +12,7 @@ PlanNode idw(const QString &id = QStringLiteral("idw")) {
   const QVariantList points{QVariantMap{{QStringLiteral("x"), 0.0}, {QStringLiteral("y"), 0.0},
                                        {QStringLiteral("z"), 1.0}}};
   return {id, QStringLiteral("constraint.idw"), 1, QStringLiteral("OUTPUT"), {}, {},
-          {{QStringLiteral("points"), points}, {QStringLiteral("subinterval_id"), QStringLiteral("S1")}}};
+          {{QStringLiteral("points"), points}, {QStringLiteral("interval_id"), QStringLiteral("TOP-BASE")}}};
 }
 
 PlanNode contour(const QString &id = QStringLiteral("contour")) {
@@ -185,7 +185,7 @@ void TestCapabilityPlan::allNodesArePreflighted() {
   if (mutation == QLatin1String("empty-points")) a.inputs.insert(QStringLiteral("points"), QVariantList{});
   if (mutation == QLatin1String("bad-point-shape")) a.inputs.insert(QStringLiteral("points"), QStringLiteral("fake.gpkg"));
   if (mutation == QLatin1String("point-value")) a.inputs.insert(QStringLiteral("points"), QVariantList{QVariantMap{}});
-  if (mutation == QLatin1String("missing-subinterval")) a.inputs.remove(QStringLiteral("subinterval_id"));
+  if (mutation == QLatin1String("missing-subinterval")) a.inputs.remove(QStringLiteral("interval_id"));
   if (mutation == QLatin1String("publish") || mutation == QLatin1String("prepare")) a.intent = mutation;
   if (mutation == QLatin1String("authority-input")) b.inputs.insert(QStringLiteral("approved"), true);
   if (mutation == QLatin1String("fractional-integer")) a.parameters.insert(QStringLiteral("FACIES_CODE"), 1.5);

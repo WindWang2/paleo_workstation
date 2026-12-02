@@ -6,7 +6,6 @@
 namespace paleo::wellfacies {
 bool UnitScope::valid() const {
   if (!unit.isValid() || unit.revision.isEmpty() || occurrenceKeys.size() > 32) return false;
-  if(unit.aggregate?unit.subIndex!=0:unit.subIndex<1||unit.subIndex>4)return false;
   QSet<QString> keys;
   for (const auto &key : occurrenceKeys) {
     if (key.isEmpty() || key.toUtf8().size() > 256 || keys.contains(key)) return false;

@@ -23,7 +23,7 @@ class PredictPage : public QWidget
     PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidget *parent = nullptr);
     void setHorizons(const QStringList &horizons);
     void setAlgorithms(const QStringList &algIds);
-    // 壳在 activeUnitChanged 时刷新（同父单元切 S1–S4 时 combo 不变）。
+    // 壳在 activeUnitChanged 时刷新（层段与历史层位下拉独立）。
     void refreshHistory();                             // historyList ← manifest 当前分析键声明
     // 预测专项 P0：准备检查（predictReadinessLabel + runButton 可用性/原因）。
     // 只判页面真实掌握的事实（层段选择/算法/类型/运行库/输入映射），数据级校验

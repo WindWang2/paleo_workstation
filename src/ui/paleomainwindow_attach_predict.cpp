@@ -39,6 +39,7 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
     {
       predictPage->setProperty("paleo.selection",
                                QVariant::fromValue(static_cast<QObject *>(m_selection)));
+      connect(m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, predictPage, &PredictPage::refreshHistory);
       connect(m_selection, &SelectionContext::activeUnitChanged, predictPage,
               [predictPage](const paleo::strat::UnitSelection &) {
                 predictPage->updateReadiness();
@@ -76,7 +77,7 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
               const auto bind = paleo::strat::bindAnalysis(m_selection);
               if (!bind.hasUnit || bind.analysisKey.isEmpty())
               {
-                logFail(tr("分析须先在顶部层段选择器选定子层段；层位下拉不可驱动分析"));
+                logFail(tr("分析须先在顶部层段选择器选择分析范围"));
                 return;
               }
               const QVariantMap runParams = bind.enrich(params);

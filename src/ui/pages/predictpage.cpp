@@ -10,6 +10,7 @@
 #include "pageshared.h"
 #include "../../linkage/selectioncontext.h"
 #include "../../domain/stratigraphicunit.h"
+#include "analysispagehorizon.h"
 
 #include "../../ai/onnxpredictionservice.h" // ORT-free header; runtimeAvailable 调用受 PALEO_HAVE_ORT 保护
 #include "../../domain/arearules.h"
@@ -36,7 +37,7 @@ using namespace paleo::pagesinternal;
 
 namespace {
 
-void applySubIntervalAnalysisTips(QComboBox *types, QComboBox *horizons, QPushButton *run)
+void applyIntervalAnalysisTips(QComboBox *types, QComboBox *horizons, QPushButton *run)
 {
   // whatsThis 留给 help::applyWhatsThis 目录回填（tst_shortcuts_shell 校验目录全文）；
   // 运行钮可运行态 tip 必须空（DESIGN.md：禁用才写原因 tip）。
@@ -48,8 +49,7 @@ void applySubIntervalAnalysisTips(QComboBox *types, QComboBox *horizons, QPushBu
   }
   if (horizons)
   {
-    horizons->setToolTip(PredictPage::tr("[legacy] 历史层位下拉（兼容旧工程）。层段分析请用画布父单元→S1–S4；"
-                                         "分析路径以 UnitSelection / SubIntervalId 为成果身份，勿依赖本框字符串。"));
+    horizons->setToolTip(PredictPage::tr("浏览旧工程的层位。预测使用画布顶部选定的层段。"));
     horizons->setStatusTip(horizons->toolTip());
   }
   if (run)
@@ -108,7 +108,7 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
   auto *horizons = new QComboBox(this);
   horizons->setObjectName(QStringLiteral("horizonCombo"));
   lay->addWidget(horizons);
-  applySubIntervalAnalysisTips(types, horizons, nullptr);
+  applyIntervalAnalysisTips(types, horizons, nullptr);
   setupSeismicMaskChrome(lay);
 
   lay->addWidget(caption(tr("算法"), this));
@@ -182,7 +182,7 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
   buildReadinessRow(lay);
   auto *run = new QPushButton(tr("运行预测"), this);
   run->setObjectName(QStringLiteral("runButton"));
-  applySubIntervalAnalysisTips(nullptr, nullptr, run);
+  applyIntervalAnalysisTips(nullptr, nullptr, run);
   lay->addWidget(run);
   const auto recheck = [this] { updateReadiness(); };
   connect(horizons, &QComboBox::currentIndexChanged, this, recheck);
@@ -740,7 +740,7 @@ void PredictPage::setRunBusy(bool busy)
       horizons->setToolTip(busyTip);
   }
   if (!busy)
-    applySubIntervalAnalysisTips(types, horizons, run);
+    applyIntervalAnalysisTips(types, horizons, run);
   if (auto *algos = child<QComboBox>(this, "algoCombo"))
   {
     algos->setEnabled(!busy);
@@ -810,16 +810,15 @@ void PredictPage::updateReadiness()
   {
     ready = false;
     text = tr("测井相预测按井读取曲线、分层并匹配模型，请在测井相预测面板运行；"
-              "本页用于沉积相 / 地震相。层段分析请用画布父单元→S1–S4；"
-              "砂地比等单因素在约束页按子层段深度窗提取");
+              "本页用于沉积相和地震相，请在画布顶部选择分析层段。"
+              "砂地比等单因素在约束页按层段深度窗提取");
   }
   else if (auto *sel = qobject_cast<SelectionContext *>(
                property("paleo.selection").value<QObject *>());
            sel && !sel->activeUnit().isValid())
   {
     ready = false;
-    text = tr("不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）；"
-              "层位下拉仅 legacy，不可驱动分析");
+    text = tr("请先在顶部层段选择器中选择预测范围。");
   }
   else if (!property("paleo.selection").isValid() && horizon.isEmpty())
   {
@@ -860,8 +859,7 @@ void PredictPage::updateReadiness()
     {
       const auto u = sel->activeUnit();
       if (u.isValid())
-        unitLabel = !u.displayName.isEmpty() ? u.displayName
-                    : (!u.subIntervalId.isEmpty() ? u.subIntervalId : u.intervalId);
+        unitLabel = u.displayName.isEmpty() ? u.intervalId : u.displayName;
     }
     text = tr("可运行：层段 %1 · 算法 %2（输入图层与数据在运行时再次校验）")
                .arg(unitLabel, algText);
@@ -876,7 +874,7 @@ void PredictPage::updateReadiness()
   if (ready)
   {
     run->setToolTip(QString());
-    applySubIntervalAnalysisTips(nullptr, nullptr, run); // statusTip only
+    applyIntervalAnalysisTips(nullptr, nullptr, run); // statusTip only
   }
   else
     run->setToolTip(text);
@@ -947,7 +945,7 @@ void PredictPage::refreshHistory()
       QStringLiteral("02_Prediction"));
   for (const LayerDeclaration &d : layers->declared())
   {
-    if (d.horizon != horizon)
+    if (d.horizon != horizon || paleo::ui_detail::retiredAnalysisHorizon(this, d.horizon))
       continue;
     const bool byGroup = predictGroups.contains(d.group);
     const bool byPrefix = d.layerId.startsWith(QLatin1String("pred.")) ||

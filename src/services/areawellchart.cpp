@@ -251,6 +251,7 @@ bool readChartTrack(data::DataService &service, qlonglong well, const AreaWellCh
     return fail(QStringLiteral("所选分层不存在或超过 100000 段读取预算"));
   out.entry=*found;
   if (!service.readIntervalTrackInfo(found->id,out.value,detail)) return fail(text(detail));
+  if (out.value.generatedSeismicSubdivision) return fail(QStringLiteral("请选择实际地震层位之间的层段"));
   const double scale=metreScale(out.value.depthInfo);
   if (!std::isfinite(scale)) return fail(QStringLiteral("所选分层需要明确声明 MD 与米或英尺单位"));
   std::vector<data::IntervalRecord> records;
@@ -268,34 +269,24 @@ bool appendSchemeIntervals(data::DataService &service, qlonglong well, const Are
     if(error)*error=text(detail);return false;
   }
   const auto *parent=context.intervalId.isEmpty()?nullptr:data::framework::findInterval(scheme,{context.intervalId.toStdString()});
-  const auto *child=context.subIntervalId.isEmpty()?nullptr:data::framework::findSubInterval(scheme,{context.subIntervalId.toStdString()});
-  if ((!context.intervalId.isEmpty() && (!parent || parent->status!="valid")) ||
-      (!context.subIntervalId.isEmpty() && (!child || !parent || child->interval!=parent->id || child->status!="valid"))) {
+  if (!context.subIntervalId.isEmpty() || (!context.intervalId.isEmpty() && (!parent || parent->status!="valid"))) {
     if(error)*error=QStringLiteral("井柱所选层段不属于该方案修订");return false;
   }
-  const auto append=[&](const data::StratigraphicInterval &interval, double top, double bottom, const QString &suffix) {
+  const auto append=[&](const data::StratigraphicInterval &interval, double top, double bottom) {
     if(!std::isfinite(top)||!std::isfinite(bottom)||top>bottom||bottom<query.curves.topMd||top>query.curves.bottomMd)return;
     const auto *first=data::framework::findBoundary(scheme,interval.top), *last=data::framework::findBoundary(scheme,interval.bottom);
     if(!first||!last)return;
     WellComposite::FormationInterval item;
-    item.name=text(first->name)+QStringLiteral("–")+text(last->name)+suffix;
-    item.unitType=text(scheme.name);item.code=child?text(child->id.value):text(interval.id.value);
+    item.name=text(first->name)+QStringLiteral("–")+text(last->name);
+    item.unitType=text(scheme.name);item.code=text(interval.id.value);
     item.topDepth=float(top);item.bottomDepth=float(bottom);
     out.formationIntervals.append(std::move(item));
   };
-  if (child) {
-    const auto range=data::framework::wellRange(scheme,well,child->id);
-    const double scale=range.depthType=="MD"?(range.depthUnit=="m"?1.:range.depthUnit=="ft"?.3048:qQNaN()):qQNaN();
-    if(range.resolved)append(*parent,range.top*scale,range.bottom*scale,QStringLiteral("/S%1").arg(child->index));
-    if(out.formationIntervals.isEmpty())
-      out.dataWarnings.append(QStringLiteral("所选子层段在该井的 MD 深度窗内无可用分层"));
-    return true;
-  }
   for (const auto &occ:scheme.wellOccurrences) {
     if(occ.wellId!=well||occ.depthType!="MD"||occ.status=="pending"||(parent&&occ.interval!=parent->id))continue;
     const auto *interval=parent?parent:data::framework::findInterval(scheme,occ.interval);
     const double scale=occ.depthUnit=="m"?1.:occ.depthUnit=="ft"?.3048:qQNaN();
-    if(interval&&interval->status=="valid")append(*interval,occ.top*scale,occ.bottom*scale,{});
+    if(interval&&interval->status=="valid")append(*interval,occ.top*scale,occ.bottom*scale);
   }
   if(out.formationIntervals.isEmpty())
     out.dataWarnings.append(QStringLiteral("所选分层方案在该井的 MD 深度窗内无可用分层"));
@@ -490,6 +481,7 @@ bool readAreaWellChart(paleo::data::DataService &service, qlonglong well,
       if (seen.contains(id)||found==entries.end()||found->count>100000) {if(error)*error="invalid_interval_track_ref";return false;}
       seen.insert(id);data::WellPlotIntervals selected;selected.entry=*found;
       if (!service.readIntervalTrackInfo(id,selected.value,detail)) {if(error)*error=text(detail);return false;}
+      if (selected.value.generatedSeismicSubdivision) {if(error)*error="invalid_interval_track_ref";return false;}
       const double scale=metreScale(selected.value.depthInfo);
       if (!std::isfinite(scale)) {if(error)*error="input_depth_semantics_unknown";return false;}
       if (query->requireDeclaredMd && (query->mdReference.isEmpty() ||

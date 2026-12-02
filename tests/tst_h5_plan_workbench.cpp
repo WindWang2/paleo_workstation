@@ -74,7 +74,7 @@ QJsonObject validTwoStepGraph() {
                         {"intent", "compute-only"},
                         {"parameters", QJsonObject{{"FIELD", "z"}, {"CELL_SIZE", 25.0}}},
                         {"inputs", QJsonObject{{"points", points},
-                                               {"subinterval_id", "S1"},
+                                               {"interval_id", "TOP-BASE"},
                                                {"points_ref", "v-points-proposal"}}}};
   const QJsonObject contour{{"id", "contours"},
                             {"capability", "singlefactor.contours"},
@@ -145,9 +145,9 @@ void TestH5PlanWorkbench::openRendersStepsParamsPointsAndHonestNotes() {
   QCOMPARE(points->rowCount(), 4);
   QCOMPARE(points->item(0, 0)->text(), QStringLiteral("0"));
   QCOMPARE(points->item(3, 2)->text(), QStringLiteral("10"));
-  auto *subinterval = panel.findChild<QLineEdit *>(QStringLiteral("aiPlanReviewSubinterval"));
-  QVERIFY(subinterval);
-  QCOMPARE(subinterval->text(), QStringLiteral("S1"));
+  auto *interval = panel.findChild<QLineEdit *>(QStringLiteral("aiPlanReviewInterval"));
+  QVERIFY(interval);
+  QCOMPARE(interval->text(), QStringLiteral("TOP-BASE"));
   // 来源诚实性：points_ref 标注「未核验」，不升格为宿主核验事实。
   auto *notes = panel.findChild<QLabel *>(QStringLiteral("aiPlanReviewInputNotes"));
   QVERIFY(notes);

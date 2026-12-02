@@ -18,10 +18,7 @@ struct SeismicFusionRequest {
   QString bottomHorizonPath;      ///< 底层位路径
   QString horizonPath;            ///< 单层位路径 (选填)
   QString horizonWindowPath;      ///< 预对齐层位时间窗 (选填，如 .hwbin/.npz)
-  QString unitName;               ///< 编图单元/小层名，例如 "T70-T72/S2"
-  int subIntervalIndex = 0;       ///< 0=全层段，1..4 = S1..S4
-  double fractionTop = -1.0;      ///< 顶比例 [0, 1]，-1 自动由 subIntervalIndex 决定
-  double fractionBottom = -1.0;   ///< 底比例 [0, 1]
+  QString unitName;               ///< 完整地震层段名，例如 "T70-T72"
   QString wellsPath;              ///< 井位/含砂率文件 (如 wells2.txt)
   QString outputDir;              ///< 成果输出目录；空时 HTTP 由服务决定，CLI 创建保留的临时目录
   int clusters = 3;               ///< 聚类数 (2..32)

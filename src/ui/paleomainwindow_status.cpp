@@ -97,7 +97,7 @@ void PaleoMainWindow::buildStatusBar()
     return tr("分析层段：%1").arg(u.isValid() ? u.displayName : QStringLiteral("—"));
   };
   unitLabel->setText(unitText(m_selection ? m_selection->activeUnit() : paleo::strat::UnitSelection{}));
-  unitLabel->setToolTip(tr("层段分析模式的当前父单元/子层段；与界面编辑层位独立，切换不重置地图。"));
+  unitLabel->setToolTip(tr("显示当前分析层段。切换层段时保留地图视角和当前编辑层位。"));
   statusBar()->addPermanentWidget(unitLabel);
 
   // Canvas-fed status readouts (the dedicated QGIS statusbar coordinate/scale

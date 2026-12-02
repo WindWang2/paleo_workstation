@@ -16,6 +16,7 @@
 #include <QListWidget>
 #include <QLabel>
 #include <QPushButton>
+#include <QToolButton>
 #include <QTemporaryDir>
 #include <QTextStream>
 #include <QtEndian>
@@ -295,6 +296,9 @@ private slots:
     first.trajectory={{0,0,100,100,50},{100,80,-300,-300,140}};
     last.wellId="last";last.surfaceX=200;last.surfaceY=200;
     last.trajectory={{0,0,200,200,50},{100,80,600,600,140}};
+    seismic::WellCurveItem gr;
+    gr.curveName="GR";gr.depthsM={0,100};gr.twtMs={50,140};gr.values={20,80};
+    first.curves.push_back(gr);
     auto *curvesAction=dock.findChild<QAction*>("sectionShowWellCurves");
     QVERIFY(curvesAction&&curvesAction->isChecked()&&dock.canvas()->showWellCurves());
     curvesAction->trigger();
@@ -302,11 +306,45 @@ private slots:
     connect(&link,&SeismicMapLink::sectionExtractRequested,this,
       [&](auto v,const auto &path,const QString &title,const auto &line,const QStringList &ids,
           const std::vector<seismic::SectionWellInfo> &wells) {
+        QCOMPARE(ids,QStringList({"first","last"}));
+        if(wells.empty()){
+          // Restored sections carry the saved route and IDs. The workbench supplies its current well data.
+          dock.extractSectionFromVolumeAsync(v,path,title,line,{first,last},ids);
+          return;
+        }
         QCOMPARE(line.size(),size_t(4));
         for(int i=0;i<4;++i){QCOMPARE(line[i].x,i*100.);QCOMPARE(line[i].y,i*100.);}
         QCOMPARE(wells.size(),size_t(2));
         dock.extractSectionFromVolumeAsync(v,path,title,line,wells,ids);
       });
+    auto *horizons=dock.findChild<QToolButton*>("sectionHorizonToggle");QVERIFY(horizons);
+    QVERIFY(!horizons->isChecked());
+    DataCatalog catalog;QString restoreError;
+    QVERIFY2(catalog.open(dir.path(),&restoreError),qPrintable(restoreError));
+    SectionWorkbench saved(&catalog);
+    QVERIFY2(saved.save("ordered",{{100,100},{200,200}},path,"H1",&restoreError,{"first","last"}),qPrintable(restoreError));
+    const auto savedSections=saved.savedSections();QCOMPARE(savedSections.size(),1);
+    const auto version=savedSections.front().toMap().value("id").toString();
+    SectionWorkbench reopened(&catalog);
+    const auto restore = [&]{
+      const auto state=reopened.restore(version,&restoreError,path);QVERIFY2(!state.isEmpty(),qPrintable(restoreError));
+      QVector<QgsPointXY> route;
+      for(const auto &entry:state.value("route").toList()){
+        const auto point=entry.toMap();route.append(QgsPointXY(point.value("x").toDouble(),point.value("y").toDouble()));
+      }
+      link.triggerSectionFromMapPolyline(route,"saved",state.value("well_ids").toStringList());
+    };
+    restore();QTRY_COMPARE_WITH_TIMEOUT(done.count(),1,10000);QVERIFY(done.front().front().toBool());
+    QVERIFY(horizons->isChecked());QVERIFY(dock.canvas()->horizonOverlaysVisible());
+    const auto restored=dock.canvas()->wells();QCOMPARE(restored.size(),size_t(2));
+    QVERIFY(restored.front().selectedForSection&&restored.back().selectedForSection);
+    QCOMPARE(restored.front().wellId,QString("first"));QCOMPARE(restored.front().curves.size(),size_t(1));
+    QCOMPARE(restored.front().curves.front().curveName,QString("GR"));
+    QVERIFY(!dock.canvas()->showWellCurves());
+    horizons->setChecked(false);done.clear();restore();
+    QTRY_COMPARE_WITH_TIMEOUT(done.count(),1,10000);QVERIFY(done.front().front().toBool());
+    QVERIFY(!horizons->isChecked());QVERIFY(!dock.canvas()->horizonOverlaysVisible());
+    done.clear();
     link.triggerSectionFromWellRoute({{100,100},{200,200}},{first,last},{"first","last"});
     QTRY_COMPARE_WITH_TIMEOUT(done.count(),1,10000);
     QVERIFY(done.front().front().toBool());QVERIFY(!curvesAction->isChecked()&&!dock.canvas()->showWellCurves());

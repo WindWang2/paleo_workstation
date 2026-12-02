@@ -147,7 +147,7 @@ void MappingBaseMapSelector::updateState() {
     return;
   }
   if (row.contains("reference_boundary")) {
-    const auto hint = tr("此图归属界面 %1，可作为当前子层段的空间参考。").arg(row.value("reference_boundary").toString());
+    const auto hint = tr("此图归属界面 %1，可作为当前层段的空间参考。").arg(row.value("reference_boundary").toString());
     m_start->setToolTip(hint);
     m_hint->setText(hint);
     emit startActionChanged();

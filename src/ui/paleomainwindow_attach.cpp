@@ -3,6 +3,7 @@
 //（子页面/域接线已解耦至 paleomainwindow_attach_<domain>.cpp，严格保证类定义与 API 零变更）。
 #include "paleomainwindow.h"
 #include "../workflow/stratigraphyworkflow.h"
+#include "../domain/stratigraphicunit.h"
 
 #include "paleotheme.h"
 #include "paleoicons.h"
@@ -368,7 +369,7 @@ void runHorizonGridding(PaleoMainWindow *win, DataCatalog *catalog, const QStrin
 }
 
 // 图层树「面运算（等厚/体积）」：声明栅格两两组合 → 等厚 + 体积报告。
-void runSurfaceOps(PaleoMainWindow *win, QgisLayerService *layerSvc, DataCatalog *catalog,
+void runSurfaceOps(PaleoMainWindow *win, QgisLayerService *layerSvc, DataCatalog *catalog, SelectionContext *selection,
                    const QString &projectDir)
 {
   QVector<LayerDeclaration> decls;
@@ -380,7 +381,8 @@ void runSurfaceOps(PaleoMainWindow *win, QgisLayerService *layerSvc, DataCatalog
   }
   QVector<QPair<QString, QString>> candidates; // (title, source)
   for (const LayerDeclaration &d : decls)
-    if (d.type == QLatin1String("raster") && !d.source.isEmpty())
+    if (d.type == QLatin1String("raster") && !d.source.isEmpty() &&
+        !(selection ? selection->isRetiredAnalysisHorizon(d.horizon) : paleo::strat::isRetiredLayerHorizon(d.horizon)))
       candidates.append({d.title.isEmpty() ? d.layerId : d.title, d.source});
   PaleoGriddingDialog::IsopachSelection sel;
   if (!PaleoGriddingDialog::promptIsopach(win, candidates, &sel))
@@ -777,7 +779,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                   statusBar()->showMessage(tr("面运算需要已打开的工程与图层声明"));
                   return;
                 }
-                runSurfaceOps(this, m_layerSvc, catalog,
+                runSurfaceOps(this, m_layerSvc, catalog, m_selection,
                               projectDir);
               });
   }

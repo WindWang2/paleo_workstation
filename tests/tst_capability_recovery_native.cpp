@@ -91,7 +91,7 @@ private slots:
     Host h;QVERIFY(h.init());ExecuteRequest r;r.capabilityId="constraint.idw";r.clientRequestId="idw";r.publishIntent="compute-only";
     r.parameters={{"FIELD","z"},{"CELL_SIZE",25.0}};QVariantList points;
     for(int i=0;i<4;++i)points.append(QVariantMap{{"x",(i%2)*100.0},{"y",(i/2)*100.0},{"z",(i/2)*10.0},{"well_id",QString::number(i)}});
-    r.inputs={{"points",points},{"points_ref","v-points"},{"subinterval_id","S"}};
+    r.inputs={{"points",points},{"points_ref","v-points"},{"interval_id","S"}};
     const auto p=h.service.prepare(r,host::Caller::Agent);QVERIFY2(p.ok,qPrintable(p.code));bool done=false;ExecuteResult result;QString error;
     QVERIFY(h.service.start(p.handle,r,this,"idw",[&](ExecuteResult out){result=out;done=true;},&error));QTRY_VERIFY(done);QVERIFY2(result.ok,qPrintable(result.code));
     const auto sourceId=result.operationId;
@@ -128,7 +128,7 @@ private slots:
       paleo::data::StratigraphicScheme scheme;std::vector<paleo::data::FrameworkIssue> issues;
       QVERIFY(ds.commitStratigraphicScheme(paleo::strat::draftScheme("scheme","scheme",{"TOP","BASE"},
         {{wells.front().id,{{"TOP",100.},{"BASE",200.}}}}),{},scheme,issues,detail));
-      s1=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value),1);
+      s1=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value));
       ds.closeProject();
     }
     QVERIFY(s1.isValid());
@@ -160,7 +160,7 @@ private slots:
     ExecuteRequest r;r.capabilityId="constraint.idw";r.clientRequestId="idw-unit";r.publishIntent="compute-only";
     r.parameters={{"FIELD","z"},{"CELL_SIZE",25.0}};QVariantList points;
     for(int i=0;i<4;++i)points.append(QVariantMap{{"x",(i%2)*100.0},{"y",(i/2)*100.0},{"z",(i/2)*10.0},{"well_id",QString::number(i)}});
-    r.inputs={{"points",points},{"points_ref",QStringLiteral("catalog:")+pointsVersion},{"subinterval_id",s1.subIntervalId}};
+    r.inputs={{"points",points},{"points_ref",QStringLiteral("catalog:")+pointsVersion},{"interval_id",s1.intervalId}};
     const auto p=h.service.prepare(r,host::Caller::Agent);QVERIFY2(p.ok,qPrintable(p.code));
     bool done=false;ExecuteResult result;QString error;
     QVERIFY2(h.service.start(p.handle,r,this,"idw-unit",[&](ExecuteResult out){result=out;done=true;},&error),qPrintable(error));
@@ -181,20 +181,20 @@ private slots:
       if(v.id!=pointsVersion && v.extra.value("algorithm_id").toString()=="paleo:paleo_constraint_idw")published=v;
     QVERIFY(!published.id.isEmpty());
     QCOMPARE(published.parentVersionIds,QStringList{pointsVersion});
-    QCOMPARE(published.extra.value(QStringLiteral("subIntervalId")).toString(),s1.subIntervalId);
+    QCOMPARE(published.extra.value(QStringLiteral("intervalId")).toString(),s1.intervalId);
     QCOMPARE(published.extra.value(QStringLiteral("schemeRevision")).toString(),s1.revision);
-    QVERIFY(published.extra.value(QStringLiteral("subinterval_verified")).toBool());
+    QVERIFY(published.extra.value(QStringLiteral("interval_verified")).toBool());
     QCOMPARE(published.extra.value(QStringLiteral("algorithm_id")).toString(),QString("paleo:paleo_constraint_idw"));
     // 无效请求在数值前拒绝。
     ExecuteRequest mismatch;mismatch.capabilityId="constraint.idw";mismatch.clientRequestId="idw-mismatch";mismatch.publishIntent="compute-only";
-    mismatch.parameters=r.parameters;mismatch.inputs=r.inputs;mismatch.inputs.insert("subinterval_id",QStringLiteral("S9"));
-    QCOMPARE(h.service.prepare(mismatch,host::Caller::Agent).code,QString("subinterval_mismatch"));
+    mismatch.parameters=r.parameters;mismatch.inputs=r.inputs;mismatch.inputs.insert("interval_id",QStringLiteral("S9"));
+    QCOMPARE(h.service.prepare(mismatch,host::Caller::Agent).code,QString("interval_mismatch"));
     // 通用投影把 Host 核验的 agent_result 绑定为指向真实单元的 single_factor。
     QVERIFY2(syncAnalysisResults(&h.catalog,h.root.path()).isEmpty(),"projection must succeed");
     paleo::data::DataService ds;std::string detail;
     QVERIFY(ds.openProjectReadOnly(paleo::area_model::directory(h.root.path()).toStdString(),detail));
     std::vector<paleo::data::SubIntervalResultBinding> bindings;
-    QVERIFY(ds.listSubIntervalResults(s1.schemeId.toStdString(),paleo::data::SubIntervalId{s1.subIntervalId.toStdString()},bindings,detail));
+    QVERIFY(ds.listSubIntervalResults(s1.schemeId.toStdString(),{},bindings,detail));
     QVERIFY(std::any_of(bindings.begin(),bindings.end(),[&](const auto &b){
       return b.kind=="single_factor"&&b.id=="catalog."+published.id.toStdString()&&b.assetRef==published.id.toStdString();}));
   }
@@ -202,7 +202,7 @@ private slots:
     Host h;QVERIFY(h.init());ExecuteRequest host;host.clientRequestId="parent-dag";host.publishIntent="publish";
     QVariantList points;for(int i=0;i<4;++i)points.append(QVariantMap{{"x",(i%2)*100.0},{"y",(i/2)*100.0},{"z",(i/2)*10.0},{"well_id",QString::number(i)}});
     PlanNode idw{"idw,|节点","constraint.idw",1,"OUTPUT","compute-only",{{"FIELD","z"},{"CELL_SIZE",25.0}},
-      {{"points",points},{"points_ref","v-points"},{"subinterval_id","S"}}};
+      {{"points",points},{"points_ref","v-points"},{"interval_id","S"}}};
     PlanNode contour{"contours|,节点","singlefactor.contours",1,"LINES","compute-only",{{"CONTOUR_LEVEL",5.0}}, {}};
     QVector<PlanNode> nodes{idw,contour};QVector<PlanEdge> edges{{idw.id,"OUTPUT",contour.id,"RASTER"}};
     const auto p=h.service.preparePlan(host,nodes,edges,host::Caller::Agent);QVERIFY2(p.ok,qPrintable(p.code));
@@ -265,11 +265,11 @@ private slots:
     check(result,true);QCOMPARE(h.catalog.versions().size(),1);
   }
 
-  // #1104：已冻结请求再走 Host freeze 时沿用计划内单元，不因实时选择为空/已切换而失败。
+  // #1104：已冻结请求再走 Host freeze 时沿用计划内完整层段，不因实时选择为空/已切换而失败。
   void freezeConstraintIdwRequestKeepsVerifiedUnitOnRestore()
   {
     Host h;QVERIFY(h.init());
-    paleo::strat::UnitSelection s1;
+    paleo::strat::UnitSelection unit;
     {
       std::string detail;paleo::data::DataService ds;
       QVERIFY(ds.createProject(paleo::area_model::directory(h.root.path()).toStdString(),"p3-restore",detail));
@@ -285,21 +285,21 @@ private slots:
       paleo::data::StratigraphicScheme scheme;std::vector<paleo::data::FrameworkIssue> issues;
       QVERIFY(ds.commitStratigraphicScheme(paleo::strat::draftScheme("scheme","scheme",{"TOP","BASE"},
         {{wells.front().id,{{"TOP",100.},{"BASE",200.}}}}),{},scheme,issues,detail));
-      s1=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value),1);
+      unit=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value));
       ds.closeProject();
     }
-    QVERIFY(s1.isValid());
+    QVERIFY(unit.isValid());
     ExecuteRequest fresh;fresh.capabilityId="constraint.idw";
-    fresh.inputs={{"subinterval_id",s1.subIntervalId}};
+    fresh.inputs={{"interval_id",unit.intervalId}};
     QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(fresh,h.root.path(),&h.catalog,paleo::strat::UnitSelection{}),
              QStringLiteral("constraint_idw_requires_unit"));
-    QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(fresh,h.root.path(),&h.catalog,s1),QString());
-    QVERIFY(fresh.inputs.value("subinterval_verified").toBool());
-    QCOMPARE(paleo::strat::fromMap(fresh.inputs.value("unit_selection").toMap()).subIntervalId,s1.subIntervalId);
+    QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(fresh,h.root.path(),&h.catalog,unit),QString());
+    QVERIFY(fresh.inputs.value("interval_verified").toBool());
+    QCOMPARE(paleo::strat::fromMap(fresh.inputs.value("unit_selection").toMap()).intervalId,unit.intervalId);
     ExecuteRequest restored=fresh;
     QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(restored,h.root.path(),&h.catalog,paleo::strat::UnitSelection{}),
              QString());
-    QCOMPARE(paleo::strat::fromMap(restored.inputs.value("unit_selection").toMap()).subIntervalId,s1.subIntervalId);
+    QCOMPARE(paleo::strat::fromMap(restored.inputs.value("unit_selection").toMap()).intervalId,unit.intervalId);
   }
 };
 int main(int argc,char **argv) {

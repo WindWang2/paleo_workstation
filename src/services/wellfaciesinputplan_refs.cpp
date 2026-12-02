@@ -44,21 +44,15 @@ bool windows(data::DataService &service,const InputJob &job,QVector<OccurrenceWi
   const auto &unit=job.request.scope.unit;
   if(!service.readStratigraphicScheme(unit.schemeId.toStdString(),unit.revision.toStdString(),scheme,error) ||
       scheme.revision.value!=unit.revision.toStdString()) {code="unit_revision_unavailable";return false;}
-  if(unitLabel)*unitLabel=QString::fromStdString(unit.aggregate?data::framework::displayName(scheme,data::IntervalId{unit.intervalId.toStdString()}):
-    data::framework::displayName(scheme,data::SubIntervalId{unit.subIntervalId.toStdString()}));
+  if(unitLabel)*unitLabel=QString::fromStdString(data::framework::displayName(scheme,data::IntervalId{unit.intervalId.toStdString()}));
   return windows(scheme,job,out,code);
 }
 bool windows(const data::StratigraphicScheme &scheme,const InputJob &job,QVector<OccurrenceWindow> &out,QString &code) {
   const auto &unit=job.request.scope.unit;
   if(scheme.id!=unit.schemeId.toStdString()||scheme.revision.value!=unit.revision.toStdString()) {code="unit_revision_unavailable";return false;}
   const auto *parent=data::framework::findInterval(scheme,{unit.intervalId.toStdString()});
-  if(!parent||parent->status!="valid") {code="invalid_unit_scope";return false;}
-  const auto *child=unit.aggregate?nullptr:data::framework::findSubInterval(scheme,{unit.subIntervalId.toStdString()});
-  if(!unit.aggregate && (!child||child->interval!=parent->id||child->index!=unit.subIndex||child->status!="valid")) {
-    code="invalid_unit_scope";return false;
-  }
+  if(!unit.isValid() || !parent || parent->status!="valid") {code="invalid_unit_scope";return false;}
   QSet<QString> seen,selected;
-  auto one=scheme;one.wellOccurrences.clear();
   for(const auto &occ:scheme.wellOccurrences) {
     if(occ.wellId!=job.request.well.modelWellId||occ.interval!=parent->id)continue;
     const auto key=occurrenceKey(occ);
@@ -71,19 +65,8 @@ bool windows(const data::StratigraphicScheme &scheme,const InputJob &job,QVector
     if(occ.status!="complete" || !std::isfinite(occ.top)||!std::isfinite(occ.bottom)||occ.top>=occ.bottom) {
       code="unit_occurrence_unresolved";return false;
     }
-    double top=occ.top,bottom=occ.bottom;bool derived=false;
-    if(child) {
-      one.wellOccurrences={occ};
-      const auto range=occ.occurrenceId.empty()?data::framework::wellRange(one,occ.wellId,child->id):
-        data::framework::wellRangeForOccurrence(scheme,occ.wellId,child->id,occ.occurrenceId);
-      if(!range.resolved||range.depthType!=occ.depthType||range.depthUnit!=occ.depthUnit) {
-        code="unit_occurrence_unresolved";return false;
-      }
-      top=range.top;bottom=range.bottom;
-      derived=range.provisional;
-    }
-    if(!std::isfinite(top)||!std::isfinite(bottom)||top>=bottom||out.size()>=32) {code="unit_window_budget_exceeded";return false;}
-    out.append({key,QString::fromStdString(occ.depthType),QString::fromStdString(occ.depthUnit),top**scale,bottom**scale,derived});
+    if(out.size()>=32) {code="unit_window_budget_exceeded";return false;}
+    out.append({key,QString::fromStdString(occ.depthType),QString::fromStdString(occ.depthUnit),occ.top * *scale,occ.bottom * *scale,false});
   }
   if(out.isEmpty()||(!job.request.scope.occurrenceKeys.isEmpty()&&selected.size()!=job.request.scope.occurrenceKeys.size())) {
     code="unit_occurrence_unavailable";return false;

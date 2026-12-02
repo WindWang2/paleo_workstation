@@ -26,7 +26,7 @@ QByteArray codes(const QVector<int> &values) {
 QJsonObject resultObject(const QString &output) {
   write(output + "/grid.bin", codes({1, 2, -9999, 3}));
   write(output + "/grid.tif", "fixture presence only");
-  return {{"status", "succeeded"}, {"output_dir", output}, {"unit_name", "T70-T72/S2"}, {"nodata", -9999},
+  return {{"status", "succeeded"}, {"output_dir", output}, {"unit_name", "T70-T72"}, {"nodata", -9999},
     {"grid", QJsonObject{{"columns", 2}, {"rows", 2}, {"dx", 50}, {"dy", 50},
       {"extent_left", 100}, {"extent_bottom", 200}, {"extent_right", 200}, {"extent_top", 300},
       {"width", 100}, {"height", 100}, {"gdal_geotransform", QJsonArray{100, 50, 0, 300, 0, -50}},
@@ -123,15 +123,13 @@ void TestSeismicFusion::requestJson()
   request.topHorizonPath = QStringLiteral("top.dat");
   request.bottomHorizonPath = QStringLiteral("bottom.dat");
   request.bbox = QRectF(100, 200, 300, 400);
-  request.fractionTop = 0.2;
-  request.fractionBottom = 0.7;
   request.targetCrs = QStringLiteral("EPSG:32650");
   const auto object = Client::buildRequestJson(request);
   QVERIFY(QFileInfo(object.value("seismic_path").toString()).isAbsolute());
   QCOMPARE(object.value("bbox").toArray(), QJsonArray({100, 200, 400, 600}));
   QCOMPARE(object.value("sub_interval_index").toInt(-1), 0);
-  QCOMPARE(object.value("fraction_top").toDouble(), 0.2);
-  QCOMPARE(object.value("fraction_bottom").toDouble(), 0.7);
+  QVERIFY(!object.contains("fraction_top"));
+  QVERIFY(!object.contains("fraction_bottom"));
   QCOMPARE(object.value("target_crs").toString(), request.targetCrs);
   QVERIFY(!object.contains("wells_path"));
 }
@@ -308,7 +306,6 @@ void TestSeismicFusion::validation()
   r.serverUrl = "https://example.com";
   QVERIFY(invalid(r));
   r = request; r.clusters = 33; QVERIFY(invalid(r));
-  r = request; r.fractionTop = 0.2; QVERIFY(invalid(r));
   r = request; r.gridSpacingX = std::nan(""); QVERIFY(invalid(r));
   r = request; r.bbox = QRectF(0, 0, -1, 2); QVERIFY(invalid(r));
   r = request; r.timeoutMs = 0; QVERIFY(invalid(r));

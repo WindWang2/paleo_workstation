@@ -398,7 +398,7 @@ private slots:
     paleo::document::ModelObjectRef obj0{ srcRec.ref, paleo::document::ObjectKind::TimeDepth, tds[0].id,
                                          QString::fromStdString( desc0.revision ) };
 
-    // 提交真实 StratigraphicScheme（含子层序），构造 70 个未确认（Pending）槽位跨越 kInputsSlotScanCap=64
+    // 提交真实 StratigraphicScheme（含顶底界面），构造 70 个未确认（Pending）槽位跨越 kInputsSlotScanCap=64
     QVector<paleo::document::InterpretationContext> pendingCtxs;
     pendingCtxs.reserve( 70 );
     {
@@ -417,7 +417,7 @@ private slots:
             fix.session.documentId(), QStringLiteral( "area-model" ), paleo::document::RelationPurpose::WellColumn,
             QString::fromStdString( outS.id ), QString::fromStdString( outS.revision.value ),
             QString::fromStdString( outS.intervals.at( 0 ).id.value ),
-            QString::fromStdString( outS.subIntervals.at( 0 ).id.value ) } );
+            {}, true } );
       }
       model.closeProject();
     }

@@ -255,7 +255,7 @@ private slots:
                     {"binding_mode", QStringLiteral("pinned-value")},
                     {"publish_intent", QStringLiteral("prepare")},
                     {"parameters", QJsonObject{{"FIELD", QStringLiteral("z")}, {"CELL_SIZE", 10.0}}},
-                    {"inputs", QJsonObject{{"points_ref", QStringLiteral("v")}, {"subinterval_id", QStringLiteral("s")}}}})
+                    {"inputs", QJsonObject{{"points_ref", QStringLiteral("v")}, {"interval_id", QStringLiteral("s")}}}})
                                   .toJson(QJsonDocument::Compact))});
     runner.run({"queued", "paleo.horizon_tracking_suggestion",
                 R"({"model":"m","window_samples":4,"radius":1,"seeds":[{"inline":1,"xline":1,"sample_index":1}]})"});
@@ -377,7 +377,7 @@ private slots:
                     {"binding_mode", QStringLiteral("pinned-value")},
                     {"publish_intent", QStringLiteral("prepare")},
                     {"parameters", QJsonObject{{"FIELD", QStringLiteral("z")}, {"CELL_SIZE", 10.0}}},
-                    {"inputs", QJsonObject{{"points_ref", QStringLiteral("v")}, {"subinterval_id", QStringLiteral("s")}}}})
+                    {"inputs", QJsonObject{{"points_ref", QStringLiteral("v")}, {"interval_id", QStringLiteral("s")}}}})
                                   .toJson(QJsonDocument::Compact))});
     runner.run({"queued", "paleo.query_project", R"({"topic":"wells"})"});
     const quint64 mutationB = catalogB.mutationSeq();

@@ -280,8 +280,6 @@ bool CompositionWorkflow::fuseFactors( const QString &horizon, const QStringList
   fusionExtra.insert( QStringLiteral( "source_horizon" ), horizon );
   if ( horizon.startsWith( QStringLiteral( "agg-" ) ) )
     fusionExtra.insert( QStringLiteral( "intervalId" ), horizon.mid( 4 ) );
-  else if ( !horizon.isEmpty() )
-    fusionExtra.insert( QStringLiteral( "subIntervalId" ), horizon );
   fusionExtra.insert( QStringLiteral( "method" ), QStringLiteral( "paleo:paleo_facies_fusion" ) );
   const QStringList fusionParents = registrar.parentVersionIdsFor( parentPaths );
   fusionExtra.insert( QStringLiteral( "evidence" ),
@@ -392,8 +390,8 @@ bool CompositionWorkflow::prepareFaciesPolygons( const QString &horizon, const Q
     if ( params.contains( key ) )
       job->algParams.insert( key, params.value( key ) );
   }
-  // UnitSelection 身份字段随任务进发布行（subIntervalId / analysisLayerKey 等）
-  for ( const QString &key : { QStringLiteral( "subIntervalId" ), QStringLiteral( "intervalId" ),
+  // UnitSelection 身份字段随任务进发布行（intervalId / analysisLayerKey 等）
+  for ( const QString &key : { QStringLiteral( "intervalId" ),
                                QStringLiteral( "schemeId" ), QStringLiteral( "schemeRevision" ),
                                QStringLiteral( "unitSelection" ), QStringLiteral( "analysisLayerKey" ) } )
   {
@@ -506,10 +504,8 @@ bool CompositionWorkflow::commitFaciesPolygons( FaciesPolygonJob &job, QString *
   faciesExtra.insert( QStringLiteral( "source_horizon" ), job.horizon );
   if ( job.horizon.startsWith( QStringLiteral( "agg-" ) ) )
     faciesExtra.insert( QStringLiteral( "intervalId" ), job.horizon.mid( 4 ) );
-  else if ( !job.horizon.isEmpty() )
-    faciesExtra.insert( QStringLiteral( "subIntervalId" ), job.horizon );
   // 任务参数里若已有 UnitSelection 身份字段，覆盖写入（优先稳定 ID）
-  for ( const char *k : { "subIntervalId", "intervalId", "schemeId", "schemeRevision", "unitSelection" } )
+  for ( const char *k : { "intervalId", "schemeId", "schemeRevision", "unitSelection" } )
   {
     if ( job.algParams.contains( QLatin1String( k ) ) )
       faciesExtra.insert( QLatin1String( k ), job.algParams.value( QLatin1String( k ) ) );

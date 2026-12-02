@@ -5,6 +5,7 @@
 #include <algorithm>
 #include "paleomainwindow.h"
 #include "commandactionbinder.h"
+#include "../domain/stratigraphicunit.h"
 #include "../qgis/commandlocatorfilter.h"
 
 #include "paleoicons.h"
@@ -153,7 +154,6 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
       locatorWidget->locator()->registerFilter(
           new WellLocatorFilter(wellProvider, m_canvasCtl->canvas()));
 
-      // Horizons filter: manifest horizon set → activate + materialize.
       HorizonLocatorFilter::HorizonListProvider horizonProvider = [this]() {
         QStringList hs;
         QVector<LayerDeclaration> declared;
@@ -166,7 +166,8 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
           return hs;
         }
         for (const LayerDeclaration &d : declared)
-          if (!d.horizon.isEmpty() && !hs.contains(d.horizon))
+          if (!d.horizon.isEmpty() && !hs.contains(d.horizon) &&
+              !(m_selection ? m_selection->isRetiredAnalysisHorizon(d.horizon) : paleo::strat::isRetiredLayerHorizon(d.horizon)))
             hs << d.horizon;
         hs.sort();
         return hs;

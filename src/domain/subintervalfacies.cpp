@@ -50,7 +50,7 @@ SandRatioMetrics makeSandRatioMetrics( double topMd, double bottomMd, double san
   m.bottomMd = bottomMd;
   if ( !std::isfinite( topMd ) || !std::isfinite( bottomMd ) || bottomMd <= topMd )
   {
-    m.reason = QStringLiteral( "子层段顶底无效或倒置" );
+    m.reason = QStringLiteral( "层段顶底无效或倒置" );
     return m;
   }
   m.thicknessMd = bottomMd - topMd;
@@ -76,20 +76,6 @@ SandRatioMetrics makeSandRatioMetrics( double topMd, double bottomMd, double san
   return m;
 }
 
-bool provisionalSubRange( double parentTopMd, double parentBottomMd, int subIndex1to4, double *outTop,
-                          double *outBottom )
-{
-  if ( !outTop || !outBottom )
-    return false;
-  if ( !( subIndex1to4 >= 1 && subIndex1to4 <= 4 ) )
-    return false;
-  if ( !std::isfinite( parentTopMd ) || !std::isfinite( parentBottomMd ) || parentBottomMd <= parentTopMd )
-    return false;
-  const double h = parentBottomMd - parentTopMd;
-  *outTop = parentTopMd + h * ( subIndex1to4 - 1 ) / 4.0;
-  *outBottom = parentTopMd + h * subIndex1to4 / 4.0;
-  return true;
-}
 
 QString seismicFaciesScopeId( SeismicFaciesScope scope )
 {
@@ -159,7 +145,7 @@ SeismicIntervalAggregate aggregateSeismicSliceVotes( const QVector<SeismicSliceV
 }
 
 QVariantMap evidenceRowForBinding( const QString &kind, const QString &schemeId, const QString &revision,
-                                   const QString &intervalId, const QString &subIntervalId, bool aggregate,
+                                   const QString &intervalId,
                                    qlonglong wellId, const QString &assetRef, const QString &status,
                                    const QVariantMap &detail )
 {
@@ -168,15 +154,13 @@ QVariantMap evidenceRowForBinding( const QString &kind, const QString &schemeId,
   row.insert( QStringLiteral( "schemeId" ), schemeId );
   row.insert( QStringLiteral( "schemeRevision" ), revision );
   row.insert( QStringLiteral( "intervalId" ), intervalId );
-  if ( !aggregate )
-    row.insert( QStringLiteral( "subIntervalId" ), subIntervalId );
-  row.insert( QStringLiteral( "aggregate" ), aggregate );
+  row.insert( QStringLiteral( "aggregate" ), true );
   row.insert( QStringLiteral( "wellId" ), wellId );
   row.insert( QStringLiteral( "assetRef" ), assetRef );
   row.insert( QStringLiteral( "status" ), status );
   // 证据联动身份：稳定 ID，禁止 horizon 字符串匹配。
   row.insert( QStringLiteral( "source_horizon" ),
-              aggregate ? ( QStringLiteral( "agg-" ) + intervalId ) : subIntervalId );
+              QStringLiteral( "agg-" ) + intervalId );
   if ( !detail.isEmpty() )
     row.insert( QStringLiteral( "detail" ), detail );
   return row;

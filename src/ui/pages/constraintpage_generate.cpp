@@ -394,7 +394,7 @@ void ConstraintPage::updateFactorActionStates()
       sel && !sel->activeUnit().isValid())
   {
     generate->setEnabled(false);
-    generate->setToolTip(tr("输入：请先在顶部层段选择器选定子层段；层位下拉不可驱动分析"));
+    generate->setToolTip(tr("输入：请先在顶部层段选择器选择分析范围"));
     generate->setProperty("preparationTarget", QStringLiteral("subIntervalSelectorBar"));
     contour->setEnabled(false);
     contour->setToolTip(generate->toolTip());
@@ -552,7 +552,7 @@ void ConstraintPage::updateOperationGuidance()
                property("paleo.selection").value<QObject *>());
            sel && !sel->activeUnit().isValid())
   {
-    text = tr("请先在顶部层段选择器选定子层段；层位下拉不可驱动分析。");
+    text = tr("请先在顶部层段选择器选择分析范围。");
     target = QStringLiteral("subIntervalSelectorBar");
   }
   else if (!property("paleo.selection").isValid() && editH.trimmed().isEmpty())

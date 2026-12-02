@@ -60,6 +60,7 @@
 #include "seismichorizonfixture.h"
 #include <paleo_data/service.h>
 #include <cmath>
+#include <array>
 using namespace paleo::strat;
 
 struct MockUnitFixture {
@@ -79,15 +80,15 @@ struct MockUnitFixture {
     const auto picks=temp.filePath("picks.txt");if(!SeismicHorizonFixture::writeFile(picks,"synthetic"))return false;
     paleo::data::ParsedFile parsed;parsed.kind="test";parsed.status="parsed";
     for(int i=0;i<2;++i){paleo::data::WellDataset well;well.wellInfo.wellName="W"+std::to_string(i);well.wellInfo.wellheadX=i*10;well.wellInfo.wellheadY=40;parsed.wells.push_back(well);}
-    for(int edge=0;edge<2;++edge){paleo::data::SeismicHorizon surface;surface.horizonName=edge?"T72":"T70";
+    for(int edge=0;edge<3;++edge){paleo::data::SeismicHorizon surface;surface.horizonName=std::array{"T70","T71","T72"}[edge];
       surface.timeUnit="ms";surface.timeType="TWT";
       for(int il=100;il<104;++il)for(int xl=2000;xl<2004;++xl)
-        surface.points.push_back({il,xl,double((xl-2000)*10),double((il-100)*20),xl==2003||(il==101&&xl==2001)?NAN:80.+edge*80});
+        surface.points.push_back({il,xl,double((xl-2000)*10),double((il-100)*20),xl==2003||(il==101&&xl==2001)?NAN:80.+edge*40});
       parsed.horizons.push_back(surface);
     }
     long long id=0;if(!ds.importPreparedFile(picks.toStdString(),picks.toStdString(),picks.toStdString(),
       QCryptographicHash::hash("synthetic",QCryptographicHash::Sha256).toHex().toStdString(),parsed,id,detail))return false;
-    auto draft=draftScheme("mock","test",{"T70","T72"},{{17,{{"T70",1000.},{"T72",1080.}}}});
+    auto draft=draftScheme("mock","test",{"T70","T71","T72"},{{17,{{"T70",1000.},{"T71",1040.},{"T72",1080.}}}});
     std::vector<paleo::data::DataEntry> surfaces;if(!ds.listData("horizons",0,surfaces,detail))return false;
     for(auto &boundary:draft.boundaries)for(const auto &entry:surfaces)if(entry.name==boundary.name)boundary.seismicHorizonResourceId=entry.id;
     std::vector<paleo::data::FrameworkIssue> issues;if(!ds.commitStratigraphicScheme(draft,{},scheme,issues,detail))return false;
@@ -103,7 +104,7 @@ struct MockUnitFixture {
     version.managed=false;version.stage="RAW";version.sha256=DataCatalog::sha256FileHex(source);
     return catalog.addAsset(asset,&error)&&catalog.addVersion(version,&error)&&work.saveFacies(analysisLayerKey(unit()),schema,&error);
   }
-  UnitSelection unit(int index=1)const{return makeSelection(scheme,selectorOptions(scheme).first().intervalId,index);}
+  UnitSelection unit(int index=1)const{return makeSelection(scheme,selectorOptions(scheme).at(index-1).intervalId);}
   QString saveWells(UnitSelection scope,const QString &name="calibration",const QString &label={},bool legacyLocal=false){
     DerivedAssetRegistrar registrar(&catalog,project);const auto stage=registrar.stage("wells_prediction",name,legacyLocal?"wells.geojson":"wells.gpkg",&error);
     QgsVectorLayer points("Point?crs=EPSG:32650&field=id:string&field=facies_code:integer","wells","memory");
@@ -401,7 +402,7 @@ private slots:
     QVERIFY(coordinates.resolve("0",wrong,legacy).isEmpty());
     QVERIFY(coordinates.resolve("unbound",wrong,legacy).isEmpty());
   }
-  void dashboardIncludesNativeSubintervalProducts(){
+  void dashboardIncludesNativeIntervalProducts(){
     MockUnitFixture f;QVERIFY(f.init());QVERIFY(!f.saveWells(f.unit()).isEmpty());
     const auto summary=ProjectAreaSummary::snapshot(&f.catalog);
     QCOMPARE(summary.value("stage_counts").toMap().value("well").toInt(),1);
@@ -421,7 +422,7 @@ private slots:
     QVERIFY(std::abs(grid.extent.right()-30.-grid.extent.width()/8)<1e-8);
     for(int row=0;row<4;++row)QCOMPARE(grid.cells[row*4+3],-9999); // Missing outer column must not shrink the grid.
     const auto again=clusterSeismicStratigraphicWindow(f.project,f.unit(),f.source,2);QCOMPARE(again.cells,grid.cells);
-    const auto last=clusterSeismicStratigraphicWindow(f.project,f.unit(4),f.source,2);QVERIFY2(last.error.isEmpty(),qPrintable(last.error));QVERIFY(last.cells!=grid.cells);
+    const auto last=clusterSeismicStratigraphicWindow(f.project,f.unit(2),f.source,2);QVERIFY2(last.error.isEmpty(),qPrintable(last.error));QVERIFY(last.cells!=grid.cells);
     const auto other=f.temp.filePath("other.sgy");auto bytes=SeismicHorizonFixture::buildVolume();bytes[3600+240]=char(0x41);
     QVERIFY(SeismicHorizonFixture::writeFile(other,bytes));paleo::data::ImportOptions options;options.copySources=false;paleo::data::ImportReport report;
     QVERIFY(f.ds.importFile(other.toStdString(),options,report,f.detail));
@@ -430,7 +431,7 @@ private slots:
     QVERIFY(!clusterSeismicStratigraphicWindow(f.project,f.unit(),{},2).error.isEmpty());
     const auto stopped=clusterSeismicStratigraphicWindow(f.project,f.unit(),f.source,2,{},[]{return true;});QVERIFY(!stopped.error.isEmpty());QVERIFY(stopped.cells.isEmpty());
   }
-  void calibrationRejectsSameLabelFromDifferentSubinterval(){
+  void calibrationRejectsSameLabelFromDifferentInterval(){
     MockUnitFixture f;QVERIFY(f.init());const auto key=analysisLayerKey(f.unit());
     QVERIFY(!f.saveWells(f.unit(2),"wrong-unit",key).isEmpty());
     QVERIFY(mockSeismicCalibrationSources(&f.catalog,f.project,key,f.unit()).isEmpty());
@@ -557,7 +558,7 @@ private slots:
     QVERIFY2(loadProjectSchemeFromDir(project,{},{},scheme,nullptr,&error),qPrintable(error));
     const auto wanted=qEnvironmentVariable("PALEO_MOCK_REAL_UNIT");UnitSelection unit;
     for(const auto &option:selectorOptions(scheme)){
-      const auto candidate=makeSelection(scheme,option.intervalId,1);
+      const auto candidate=makeSelection(scheme,option.intervalId);
       if(wanted.isEmpty()||analysisLayerKey(candidate)==wanted){unit=candidate;break;}
     }
     QVERIFY(unit.isValid());DataCatalog catalog;catalog.setLockedReadOnly(true);QVERIFY2(catalog.open(project,&error),qPrintable(error));

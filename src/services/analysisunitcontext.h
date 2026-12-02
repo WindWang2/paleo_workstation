@@ -9,7 +9,7 @@ namespace paleo::strat {
 QString analysisProjectCrs(const QString &project,QString *error=nullptr);
 // Resolve immutable identity once, before a task is scheduled. No implicit scheme creation.
 bool freezeAnalysisUnit(const QString &project,const UnitSelection &requested,UnitSelection &frozen,
-                        QString *error=nullptr,bool allowAggregate=false);
+                        QString *error=nullptr);
 bool analysisUnitGeometryCurrent(const QString &project,const UnitSelection &unit,QString *error=nullptr);
 enum class AnalysisGeometryDependency { LegacyGlobal, WellRange, SeismicSurface };
 bool analysisUnitGeometryCurrentFor(const QString &project,const UnitSelection &unit,

@@ -215,7 +215,7 @@ QScrollArea *wrapHorizonChipsInScroll(QWidget *chips, QWidget *parent)
 // 地震层位是地层「界限」，不是地层单元（用户裁决 2026-10-30）：画布上方不再
 // 默认铺开整行层位 chip。chip 条收进「界限」下拉弹层——仍是界限查看/编辑时
 // 切换当前界限的入口（与定位器 Ctrl+K 同口径），层段分析一律走下方
-// SubIntervalSelectorBar（父单元 + S1–S4）。弹层是按钮的子对象，
+// SubIntervalSelectorBar（相邻界限之间的层段）。弹层是按钮的子对象，
 // findChild<HorizonChipBar*>() 的重建/放空接线不受影响。
 QToolButton *makeBoundaryPicker(HorizonChipBar *chips, SelectionContext *selection, QWidget *parent)
 {
@@ -228,7 +228,7 @@ QToolButton *makeBoundaryPicker(HorizonChipBar *chips, SelectionContext *selecti
   btn->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed); // 窄画布也完整显示当前界限名
   btn->setAccessibleName(PaleoMainWindow::tr("界限切换"));
   btn->setToolTip(PaleoMainWindow::tr("切换当前地层界限（地震层位是地层界限，不是地层单元）。"
-                                      "用于界限查看/编辑；层段分析请用下方父单元与 S1–S4。"));
+                                      "用于查看和编辑界限。请在层段选择器中选择分析范围。"));
   auto *popup = new QFrame(btn, Qt::Popup);
   popup->setObjectName(QStringLiteral("horizonBoundaryPopup"));
   popup->setFrameShape(QFrame::StyledPanel);

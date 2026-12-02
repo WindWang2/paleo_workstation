@@ -22,12 +22,11 @@ QVariantMap gridMap( double minX, double maxX, double minY, double maxY, double 
   return QVariantMap{ { "min_x", minX }, { "max_x", maxX },
                       { "min_y", minY }, { "max_y", maxY }, { "cell_size", cell } };
 }
-QVariantMap unitMap( const QString &sub = QStringLiteral( "S1" ) )
+QVariantMap unitMap( const QString &interval = QStringLiteral( "T70-T71" ) )
 {
   return QVariantMap{ { "schemeId", QStringLiteral( "scheme" ) },
                       { "revision", QStringLiteral( "1" ) },
-                      { "intervalId", QStringLiteral( "T70-T71" ) },
-                      { "subIntervalId", sub } };
+                      { "intervalId", interval } };
 }
 QVariantMap baseInputs()
 {
@@ -507,15 +506,15 @@ private slots:
     missing.remove( "grid" );
     QCOMPARE( decode( GeostatMethod::Kriging, krigingParams(), missing, "compute-only", &decoded ),
               QStringLiteral( "geostat_grid_missing" ) );
-    // 单元身份不完整（Boundary/无子层段）与 aggregate 拒绝。
+    // 缺少层段身份或附带退役子层段时拒绝。
     QVariantMap boundary = baseInputs();
     QVariantMap unit = unitMap();
-    unit.remove( "subIntervalId" );
+    unit.remove( "intervalId" );
     boundary.insert( "unit_selection", unit );
     QCOMPARE( decode( GeostatMethod::Kriging, krigingParams(), boundary, "compute-only", &decoded ),
               QStringLiteral( "geostat_input_unit_incomplete" ) );
     unit = unitMap();
-    unit.insert( "aggregate", true );
+    unit.insert( "subIntervalId", "retired-child" );
     boundary.insert( "unit_selection", unit );
     QCOMPARE( decode( GeostatMethod::Kriging, krigingParams(), boundary, "compute-only", &decoded ),
               QStringLiteral( "geostat_input_unit_incomplete" ) );
@@ -738,8 +737,8 @@ private slots:
     QCOMPARE( sample.value( "factorId" ).toString(), QStringLiteral( "sandthick" ) );
     QCOMPARE( facts.value( "constraintsApplied" ).toString(), QStringLiteral( "none" ) );
     QVERIFY( facts.value( "resourceEstimate" ).toObject().value( "peak_bytes" ).toDouble() > 0 );
-    QCOMPARE( facts.value( "unit" ).toObject().value( "subIntervalId" ).toString(),
-              QStringLiteral( "S1" ) );
+    QCOMPARE( facts.value( "unit" ).toObject().value( "intervalId" ).toString(),
+              QStringLiteral( "T70-T71" ) );
     QVERIFY( !facts.contains( "seed" ) ); // 克里金无种子
     // 克里金计划里不应出现 SGS 键；SGS 计划带精确种子字符串（见 seed 用例）。
   }

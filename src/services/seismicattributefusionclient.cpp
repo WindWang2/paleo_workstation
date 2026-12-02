@@ -25,14 +25,10 @@ QString validate(const SeismicFusionRequest &r)
     return SeismicAttributeFusionClient::tr("Invalid attribute fusion time or memory budget.");
   if (!r.serverUrl.isEmpty() && !localUrl(QUrl(r.serverUrl)))
     return SeismicAttributeFusionClient::tr("Attribute fusion requires a local HTTP service URL.");
-  if (r.clusters < 2 || r.clusters > 32 || r.subIntervalIndex < 0 || r.subIntervalIndex > 4 ||
+  if (r.clusters < 2 || r.clusters > 32 ||
       !std::isfinite(r.gridSpacingX) || !std::isfinite(r.gridSpacingY) ||
       r.gridSpacingX <= 0 || r.gridSpacingY <= 0)
     return SeismicAttributeFusionClient::tr("Invalid cluster count, interval or grid spacing.");
-  const bool automatic = r.fractionTop == -1 && r.fractionBottom == -1;
-  if (!automatic && (!std::isfinite(r.fractionTop) || !std::isfinite(r.fractionBottom) ||
-      r.fractionTop < 0 || r.fractionBottom > 1 || r.fractionTop >= r.fractionBottom))
-    return SeismicAttributeFusionClient::tr("Interval fractions must satisfy 0 <= top < bottom <= 1.");
   if (!r.bbox.isNull() && (!std::isfinite(r.bbox.x()) || !std::isfinite(r.bbox.y()) ||
       !std::isfinite(r.bbox.right()) || !std::isfinite(r.bbox.bottom()) ||
       r.bbox.width() <= 0 || r.bbox.height() <= 0))
@@ -98,9 +94,7 @@ QJsonObject SeismicAttributeFusionClient::buildRequestJson(const SeismicFusionRe
   path("wells_path", r.wellsPath);
   path("output_dir", r.outputDir);
   if (!r.unitName.isEmpty()) object.insert(QStringLiteral("unit_name"), r.unitName);
-  object.insert(QStringLiteral("sub_interval_index"), r.subIntervalIndex);
-  if (r.fractionTop >= 0) object.insert(QStringLiteral("fraction_top"), r.fractionTop);
-  if (r.fractionBottom >= 0) object.insert(QStringLiteral("fraction_bottom"), r.fractionBottom);
+  object.insert(QStringLiteral("sub_interval_index"), 0);
   object.insert(QStringLiteral("clusters"), r.clusters);
   object.insert(QStringLiteral("grid_spacing"), QJsonArray{r.gridSpacingX, r.gridSpacingY});
   if (!r.bbox.isNull()) object.insert(QStringLiteral("bbox"),

@@ -300,22 +300,6 @@ private slots:
     json.remove("well_name");auto scope=json.value("unit_scope").toObject();scope.insert("aggregate","true");
     json.insert("unit_scope",scope);QVERIFY(!wf::requestFromJson(json,parsed,&code));
   }
-  void finalSubIntervalIncludesItsBottomOnly() {
-    Fixture f;QVERIFY2(f.init(),f.error.c_str());data::StratigraphicScheme scheme,saved;
-    QVERIFY(f.service.readStratigraphicScheme(f.job.request.scope.unit.schemeId.toStdString(),{},scheme,f.error));
-    const auto previous=scheme.revision.value;
-    for(auto &occ:scheme.wellOccurrences)occ.bottom=occ.top+8.;
-    std::vector<data::FrameworkIssue>issues;QVERIFY2(f.service.commitStratigraphicScheme(scheme,previous,saved,issues,f.error),f.error.c_str());
-    auto &unit=f.job.request.scope.unit;unit.aggregate=false;unit.revision=QString::fromStdString(saved.revision.value);
-    f.job.request.context.aggregate=false;f.job.request.context.schemeRevision=unit.revision;
-    for(int index:{1,4}) {
-      const auto it=std::find_if(saved.subIntervals.begin(),saved.subIntervals.end(),[index](const auto &sub){return sub.index==index;});
-      QVERIFY(it!=saved.subIntervals.end());unit.subIndex=index;unit.subIntervalId=QString::fromStdString(it->id.value);
-      f.job.request.context.subIntervalId=unit.subIntervalId;
-      const auto out=wf::prepareInput(f.job);QVERIFY2(out.ok,qPrintable(out.error));QCOMPARE(out.segments.size(),2);
-      for(const auto &input:out.segments)QCOMPARE(input.rows.size(),index==4?3:2);
-    }
-  }
 };
 QTEST_GUILESS_MAIN(WellFaciesInputPlanTest)
 #include "tst_wellfaciesinputplan.moc"

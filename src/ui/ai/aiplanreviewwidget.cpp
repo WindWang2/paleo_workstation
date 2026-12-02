@@ -149,17 +149,17 @@ AiPlanReviewWidget::AiPlanReviewWidget(QWidget *parent) : QWidget(parent) {
     applyEdits();
   });
 
-  auto *subintervalRow = new QHBoxLayout;
-  auto *subintervalLabel = new QLabel(tr("subinterval_id（必填）"), this);
-  subintervalLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  m_subinterval = new QLineEdit(this);
-  m_subinterval->setObjectName(QStringLiteral("aiPlanReviewSubinterval"));
-  m_subinterval->setMaxLength(64);
-  m_subinterval->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
-  subintervalRow->addWidget(subintervalLabel);
-  subintervalRow->addWidget(m_subinterval, 1);
-  layout->addLayout(subintervalRow);
-  connect(m_subinterval, &QLineEdit::editingFinished, this, [this] {
+  auto *intervalRow = new QHBoxLayout;
+  auto *intervalLabel = new QLabel(tr("层段 ID（必填）"), this);
+  intervalLabel->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+  m_interval = new QLineEdit(this);
+  m_interval->setObjectName(QStringLiteral("aiPlanReviewInterval"));
+  m_interval->setMaxLength(64);
+  m_interval->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
+  intervalRow->addWidget(intervalLabel);
+  intervalRow->addWidget(m_interval, 1);
+  layout->addLayout(intervalRow);
+  connect(m_interval, &QLineEdit::editingFinished, this, [this] {
     if (!m_rebuilding)
       applyEdits();
   });
@@ -418,7 +418,7 @@ void AiPlanReviewWidget::rebuildNodeDetail() {
     m_params->setRowCount(0);
     m_points->setRowCount(0);
     m_inputNotes->clear();
-    m_subinterval->clear();
+    m_interval->clear();
     return;
   }
   const QString nodeId = item->data(Qt::UserRole).toString();
@@ -441,7 +441,7 @@ void AiPlanReviewWidget::rebuildNodeDetail() {
     m_params->setRowCount(0);
     m_points->setRowCount(0);
     m_inputNotes->clear();
-    m_subinterval->clear();
+    m_interval->clear();
     return;
   }
   const auto effective = view.lastPayload.value(QStringLiteral("effective_parameters"))
@@ -482,17 +482,17 @@ void AiPlanReviewWidget::rebuildNodeDetail() {
     m_params->setItem(row, 3, sourceItem);
   }
 
-  // 输入区：IDW 节点给点集/子单元的有界表格；其余只读呈现。
+  // 输入区：IDW 节点给点集与层段身份的有界表格；其余只读呈现。
   const bool isIdw = node.value(QStringLiteral("capability")).toString() ==
                      QLatin1String("constraint.idw");
   m_points->setVisible(isIdw);
   m_addPoint->setVisible(isIdw);
   m_removePoint->setVisible(isIdw);
-  m_subinterval->setVisible(isIdw);
+  m_interval->setVisible(isIdw);
   m_points->setRowCount(0);
   const auto inputs = node.value(QStringLiteral("inputs")).toObject();
   if (isIdw) {
-    m_subinterval->setText(inputs.value(QStringLiteral("subinterval_id")).toString());
+    m_interval->setText(inputs.value(QStringLiteral("interval_id")).toString());
     const auto points = inputs.value(QStringLiteral("points")).toArray();
     for (const auto &entry : points) {
       const auto point = entry.toObject();
@@ -589,7 +589,7 @@ QJsonObject AiPlanReviewWidget::buildEditedGraph() const {
       }
     }
     node.insert(QStringLiteral("parameters"), parameters);
-    // IDW 输入：点表 + subinterval（每行 x/y/z 必须有限数值）。
+    // IDW 输入：点表 + interval（每行 x/y/z 必须有限数值）。
     if (node.value(QStringLiteral("capability")).toString() == QLatin1String("constraint.idw")) {
       auto inputs = node.value(QStringLiteral("inputs")).toObject();
       QJsonArray points;
@@ -610,7 +610,7 @@ QJsonObject AiPlanReviewWidget::buildEditedGraph() const {
         points.append(point);
       }
       inputs.insert(QStringLiteral("points"), points);
-      inputs.insert(QStringLiteral("subinterval_id"), m_subinterval->text().trimmed());
+      inputs.insert(QStringLiteral("interval_id"), m_interval->text().trimmed());
       node.insert(QStringLiteral("inputs"), inputs);
     }
     nodes.replace(i, node);

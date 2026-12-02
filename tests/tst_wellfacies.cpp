@@ -978,7 +978,7 @@ private slots:
   void previewPredictsWholeWellDespiteMissingAnalysisUnit() {
     SelectionContext context;
     paleo::strat::UnitSelection missing;missing.schemeId="absent";missing.revision="absent";
-    missing.intervalId="missing-parent";missing.subIntervalId="missing-sub";missing.subIndex=1;missing.displayName="T30–T32/S1";
+    missing.intervalId="missing-parent";missing.aggregate=true;missing.displayName="T30–T32";
     context.setActiveUnit(missing);
     WellCompositePanel::setSelectionContextProvider(&context);
     WellCompositePanel panel(nullptr,WellCompositePanel::PredictionScope::WholeWellPreview);
@@ -1023,7 +1023,7 @@ private slots:
     auto sparse=data;small.window=128;
     QVERIFY(!planWellFaciesRuns(sparse,{small},{},true).ready()); // Cannot bridge a null to reach model size.
   }
-  void workflowSubIntervalUsesOnlySelectedDepthWindow() {
+  void workflowUsesOnlySelectedHorizonDepths() {
     QTemporaryDir dir;
     DataCatalog catalog;
     QString error;
@@ -1034,14 +1034,14 @@ private slots:
     std::string detail;
     QVERIFY(ds.createProject((dir.path()+"/artifacts/metadata/area-model").toStdString(), "test", detail));
     paleo::strat::WellTopTable tops;
-    tops[17]={{"A",1000},{"B",1016}};
+    tops[17]={{"A",1000},{"B",1003.875}};
     tops[paleo::strat::stableWellKey(entity.id)]={{"A",1010},{"B",1016}};
     auto draft=paleo::strat::draftScheme("scope", "scope", {"A","B"}, tops);
     paleo::data::StratigraphicScheme head;
     std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft, {}, head, issues, detail));
     const auto options=paleo::strat::selectorOptions(head);
-    const auto unit=paleo::strat::makeSelection(head,options.first().intervalId,1);
+    const auto unit=paleo::strat::makeSelection(head,options.first().intervalId);
     Server server;
     auto small=model(); small.window=16; server.models={small};
     WellFaciesWorkflow workflow;
@@ -1053,7 +1053,7 @@ private slots:
     QSignalSpy busy(&workflow,&WellFaciesWorkflow::busyChanged);
     auto input=well();input.modelWellId=17;
     input.formationIntervals[0].name=QStringLiteral("韩江组");input.formationIntervals[1].name=QStringLiteral("韩江一段");
-    input.continuousCurves.first().values[100]=NAN; // outside S1 must not block S1
+    input.continuousCurves.first().values[100]=NAN; // Missing samples outside the selected formation do not affect the prediction.
     workflow.setData(input);
     QTRY_VERIFY(!ready.isEmpty() && ready.last()[0].toBool());
     results.clear();
@@ -1063,7 +1063,8 @@ private slots:
     QVERIFY(!results.isEmpty());
     const auto result=qvariant_cast<WellFaciesResult>(results.last()[0]);
     QCOMPARE(result.confidence.depths.size(),32);
-    QVERIFY(result.confidence.depths.last()<1004);
+    QCOMPARE(result.confidence.depths.first(),1000.f);
+    QCOMPARE(result.confidence.depths.last(),1003.875f);
     bool stored=false;
     for(const auto &v:catalog.versions())
       if(catalog.assetById(v.assetId).type=="well_facies_prediction") {

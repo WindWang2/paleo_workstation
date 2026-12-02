@@ -16,6 +16,13 @@
 #include <QTimer>
 #include <QUuid>
 
+void MappingWorkbench::setRetiredAnalysisHorizons(const QSet<QString> &horizons) {
+  if (m_retiredAnalysisHorizons == horizons) return;
+  m_retiredAnalysisHorizons = horizons;
+  m_productsValid = false;
+  emit changed();
+}
+
 void MappingWorkbench::setAnalysisUnit(const paleo::strat::UnitSelection &unit) {
   if (m_analysisUnit == unit)
     return;

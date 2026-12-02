@@ -1,7 +1,7 @@
 // 层：测试壳
 // P4（2026-11-19）：原生 ONNX 预测准入、血缘与发布闭环回归。
 // 覆盖：ORT C API 准入探测（含确定性注入负向，不 QSKIP）、正式预测单元
-// 准入（无单元/Boundary/伪造 S/aggregate/analysisLayerKey 绕过均前置拒绝）、
+// 准入（无单元/Boundary/伪造子层段/analysisLayerKey 绕过均前置拒绝）、
 // 精确父引用（无 displayName 子串回退）、模型身份冻结（prepare 后换模型被
 // compute 拒绝）、输出回读验证、发布顺序（先提交后声明；提交失败无悬空
 // 声明；声明失败保留已提交产物并报「展示未完成」）、提交事实幂等（重复
@@ -9,6 +9,7 @@
 // 无 ORT 构建（!PALEO_HAVE_ORT）：断言 onnx 算法在 prepare 明确不可用——
 // 明确不可用 ≠ 成功推理，同样不 QSKIP。
 #include <QtTest>
+#include <array>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -158,17 +159,17 @@ public:
       paleo::data::ParsedFile parsed;
       parsed.kind = "test";
       parsed.status = "parsed";
-      for ( int k = 0; k < 2; ++k )
+      for ( int k = 0; k < 3; ++k )
       {
         paleo::data::SeismicHorizon h;
-        h.horizonName = k ? "B" : "A";
+        h.horizonName = std::array{"A", "B", "C"}[k];
         h.timeUnit = "ms";
         h.timeType = "TWT";
         for ( int il = 100; il < 104; ++il )
           for ( int xl = 2000; xl < 2004; ++xl )
             h.points.push_back( { il, xl, double( ( xl - 2000 ) * 10 ),
                                   double( ( il - 100 ) * 20 ),
-                                  il == 101 && xl == 2001 ? NAN : ( 80.0 + k * 80.0 ) } );
+                                  il == 101 && xl == 2001 ? NAN : ( 80.0 + k * 40.0 ) } );
         parsed.horizons.push_back( h );
       }
       long long id = 0;
@@ -181,9 +182,9 @@ public:
         return false;
     }
     WellTopTable tops;
-    tops[17] = { { QStringLiteral( "A" ), 1000 }, { QStringLiteral( "B" ), 1080 } };
+    tops[17] = { { QStringLiteral( "A" ), 1000 }, { QStringLiteral( "B" ), 1040 }, { QStringLiteral( "C" ), 1080 } };
     auto draft = draftScheme( QStringLiteral( "p4" ), QStringLiteral( "test" ),
-                              { QStringLiteral( "A" ), QStringLiteral( "B" ) }, tops );
+                              { QStringLiteral( "A" ), QStringLiteral( "B" ), QStringLiteral( "C" ) }, tops );
     if ( seismic )
     {
       std::vector<paleo::data::DataEntry> horizons;
@@ -200,7 +201,7 @@ public:
 
   UnitSelection unit( int index = 1 ) const
   {
-    return makeSelection( scheme, selectorOptions( scheme ).first().intervalId, index );
+    return makeSelection( scheme, selectorOptions( scheme ).at(index-1).intervalId);
   }
 
   // 把地震体登记为 catalog 版本（受管血缘锚点），返回 version id。
@@ -501,19 +502,6 @@ private slots:
                                          params, &job, &err ) );
       QVERIFY( !err.isEmpty() );
     }
-    // aggregate：本链分析单位是 S1–S4，显式综合不被默认受理。
-    {
-      auto agg = f.unit();
-      agg.aggregate = true;
-      agg.subIntervalId.clear();
-      PredictionWorkflow::PredictionJob job;
-      QString err;
-      QVariantMap params;
-      params.insert( QStringLiteral( "unitSelection" ), toMap( agg ) );
-      QVERIFY( !wf.preparePredictionJob( QStringLiteral( "A" ), QStringLiteral( "onnx:seg3" ),
-                                         params, &job, &err ) );
-      QVERIFY( !err.isEmpty() );
-    }
   }
 
   // ---- P4-W3/W4：真实单元端到端 + 精确血缘 + 冻结模型 + 输出验证 ----
@@ -600,7 +588,7 @@ private slots:
     GDALClose( ds );
     delete d;
 
-    // 同层段 S2 预测：身份与版本不碰撞（S1/S2 键不同、layerId 不同）。
+    // 预测相邻真实层段，核对两个层段各自的图层和版本。
     PredictionWorkflow::PredictionJob job2;
     QVariantMap params2;
     params2.insert( QStringLiteral( "unitSelection" ), toMap( f.unit( 2 ) ) );
@@ -614,7 +602,7 @@ private slots:
     QVERIFY2( wf.publishPredictionJob( job2, &err ), qPrintable( err ) );
     QVERIFY( job2.committedVersionId != job.committedVersionId );
     const LayerDeclaration *d2 = findDecl( f.layers, job2.layerId );
-    QVERIFY2( d2 != nullptr, "S2 layer not declared" );
+    QVERIFY2( d2 != nullptr, "Adjacent interval layer not declared" );
     delete d2;
   }
 

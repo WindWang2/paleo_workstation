@@ -92,7 +92,7 @@ private:
     }
     const auto options=paleo::strat::selectorOptions(scheme);
     if (options.isEmpty())return nullptr;
-    selection.setActiveUnit(paleo::strat::makeSelection(scheme,options.front().intervalId,1));
+    selection.setActiveUnit(paleo::strat::makeSelection(scheme,options.front().intervalId));
     data.closeProject();
     if (!selection.activeUnit().isValid() || selection.activeUnit().revision.isEmpty())return nullptr;
     const auto key=paleo::strat::analysisLayerKey(selection.activeUnit());

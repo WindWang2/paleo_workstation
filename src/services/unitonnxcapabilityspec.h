@@ -9,7 +9,7 @@
 
 namespace paleo {
 
-// 能力身份（v1）：明确分析单元（S1–S4 子层段）的层段窗口 RMS → 钉权重本地
+// 能力身份（v1）：明确分析单元（完整地震层段）的层段窗口 RMS → 钉权重本地
 // ONNX 分类推理。不是通用张量推理平台；不支持任意模型形状/多特征/预处理脚本。
 inline constexpr char kUnitOnnxCapabilityId[] = "unit.onnx_predict";
 inline constexpr int kUnitOnnxContractVersion = 1;

@@ -10,6 +10,7 @@
 #include "pageshared.h"
 
 #include "../../domain/singlefactorstrategy.h" // 方向67：策略包词表（方法下拉单一真源）
+#include "analysispagehorizon.h"
 #include "../../qgis/qgislayerservice.h"
 #include "../../services/singlefactordef.h"
 #include "../../workflow/workflows.h"
@@ -431,7 +432,8 @@ void ConstraintPage::rebuildCovariateCombo()
     {
       for ( const LayerDeclaration &d : declared )
       {
-        if ( d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) != 0 )
+        if ( paleo::ui_detail::retiredAnalysisHorizon( this, d.horizon ) ||
+             d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) != 0 )
           continue;
         covariateCombo->addItem( d.title.isEmpty() ? d.layerId : d.title, d.layerId );
       }
@@ -461,9 +463,10 @@ void ConstraintPage::rebuildBoundaryCombo( QComboBox *boundaryCombo )
     const auto isVector = []( const LayerDeclaration &d ) {
       return d.type.compare( QStringLiteral( "vector" ), Qt::CaseInsensitive ) == 0;
     };
-    const auto excluded = []( const LayerDeclaration &d ) {
+    const auto excluded = [this]( const LayerDeclaration &d ) {
       const QString id = d.layerId;
-      return id.startsWith( QLatin1String( "constraints." ) ) ||
+      return paleo::ui_detail::retiredAnalysisHorizon( this, d.horizon ) ||
+             id.startsWith( QLatin1String( "constraints." ) ) ||
              id.startsWith( QLatin1String( "contours." ) ) ||
              id == QLatin1String( "wells" ) ||
              id.startsWith( QLatin1String( "wells." ) ) ||
@@ -671,7 +674,8 @@ void ConstraintPage::fillIsopachSurfaceCombos( const QString &horizon )
       const QVector<LayerDeclaration> declared = svc->declared();
       for ( const LayerDeclaration &d : declared )
       {
-        if ( d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) != 0 )
+        if ( paleo::ui_detail::retiredAnalysisHorizon( this, d.horizon ) ||
+             d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) != 0 )
           continue;
         if ( !d.horizon.isEmpty() && !horizon.isEmpty() && d.horizon != horizon )
           continue;

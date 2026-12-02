@@ -92,13 +92,13 @@ void runComposeFuse(CompositionWorkflow *compose, ComposePage *composePage,
   const auto bind = paleo::strat::bindAnalysis(selection);
   if (!bind.hasUnit || bind.analysisKey.isEmpty())
   {
-    err = PaleoMainWindow::tr("编图合成须先在顶部层段选择器选定子层段；层位下拉不可驱动分析");
+    err = PaleoMainWindow::tr("编图合成须先在顶部层段选择器选择分析范围");
     QgsMessageLog::logMessage(err, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
     if (auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
       status->setText(err);
     return;
   }
-  // 成果归属挂稳定 SubIntervalId（analysisKey=layerToken）
+  // 成果归属挂稳定 IntervalId（analysisKey=layerToken）
   if (compose->fuseFactors(bind.analysisKey, factorIds, &err))
     composePage->refreshFactors();
   else
@@ -123,7 +123,7 @@ bool runComposePolygonize(CompositionWorkflow *compose, ComposePage *composePage
   const auto bind = paleo::strat::bindAnalysis(selection);
   if (!bind.hasUnit || bind.analysisKey.isEmpty())
   {
-    err = PaleoMainWindow::tr("相多边形须先在顶部层段选择器选定子层段；层位下拉不可驱动分析");
+    err = PaleoMainWindow::tr("相多边形须先在顶部层段选择器选择分析范围");
     QgsMessageLog::logMessage(err, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
     if (statusMsg)
       *statusMsg = err;
@@ -193,10 +193,10 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
             [this](const QString &, const QString &layerId) {
               revealDeclaredLayer(layerId, true);
             });
-    // 编图上下文层位随 chip：因子表/相栅格/相属性目标只收本层位声明
-    //（与 attach_mapping 的 setThicknessHorizon 同源喂法）。
     if (m_selection)
     {
+      composePage->setProperty("paleo.selection", QVariant::fromValue(static_cast<QObject *>(m_selection)));
+      connect(m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, composePage, &ComposePage::refreshFactors);
       composePage->setComposeHorizon(m_selection->activeHorizon());
       connect(m_selection, &SelectionContext::activeHorizonChanged, composePage,
               &ComposePage::setComposeHorizon);

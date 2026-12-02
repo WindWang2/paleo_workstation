@@ -16,7 +16,7 @@ CapabilitySpec unitOnnxCapabilitySpec() {
   spec.algorithmContractVersion = kUnitOnnxContractVersion;
   spec.exposure = CapabilityExposure::Callable;
   spec.exposureReason = QStringLiteral(
-      "frozen S1-S4 unit layer-window RMS to pinned-weight local ONNX classification; "
+      "frozen seismic interval layer-window RMS to pinned-weight local ONNX classification; "
       "prepare materializes the bounded 64x64 input, compute-only keeps a private "
       "operation, publish only commits an already computed source operation");
   spec.aliases = {QLatin1String(kUnitOnnxToolName)};

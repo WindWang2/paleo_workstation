@@ -185,7 +185,7 @@ Source sourceFor(ConstraintWorkflow *wf, const QString &horizon, const QVariantM
   const bool autoThickness = params.value("factorMode") == QLatin1String("auto") && params.value("factorId") == QLatin1String("strathick");
   const bool metrics = params.isEmpty() || autoSand || autoThickness || requested.contains(layerThickness) || requested.contains(sandThickness);
   const bool sandMetric = params.isEmpty() || autoSand || requested.contains(sandThickness);
-  // 子层段深度窗由不可变解释修订解析，保留已确认的非等比分界。
+  // 层段深度窗使用所选解释修订中的实测顶底。
   const paleo::strat::UnitSelection unitSel =
       paleo::strat::fromMap(params.value(QStringLiteral("unitSelection")).toMap());
   paleo::data::StratigraphicScheme scheme;
@@ -325,7 +325,6 @@ Source sourceFor(ConstraintWorkflow *wf, const QString &horizon, const QVariantM
         topsError=QString::fromStdString(range.reason.empty()?"当前井在所选分析层段缺少 MD 米深度窗":range.reason);
       else {top=range.top;base=range.bottom;}
       row.provenance.insert(QStringLiteral("analysisWellId"),range.wellId);
-      row.provenance.insert(QStringLiteral("subIntervalId"),unitSel.subIntervalId);
       row.provenance.insert(QStringLiteral("windowTopMd"),top);
       row.provenance.insert(QStringLiteral("windowBottomMd"),base);
     }
@@ -856,8 +855,7 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
   // 覆盖调用方自带的 analysisLayerKey/constraintHorizon 字符串。
   {
     paleo::constraint_identity::FrozenAnalysisIdentity identity;
-    if(!paleo::constraint_identity::resolveAnalysisIdentity(projectDir(),horizon,params,
-         paleo::constraint_identity::AggregatePolicy::Allow,identity,error))
+    if(!paleo::constraint_identity::resolveAnalysisIdentity(projectDir(),horizon,params,identity,error))
       return false;
     identity.enrichParams(params);
   }
@@ -942,9 +940,7 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
         return false;
       }
     }
-    // P3/W2：井点样本身份键取冻结分析单元（subIntervalId / agg-token）；legacy
-    // 工程（无方案）回落入口 horizon，与旧结果兼容。同一父单元 T70 下的 S1/S2
-    // 不再共用同一样点层键；版本谱系仍以 extra.unitSelection 区分。
+    // 冻结层段的稳定键用于井点样本，版本谱系记录完整方案和修订。
     const QString id = QStringLiteral("wellfactor.%1.%2")
                            .arg(factorResultHorizonKey(horizon, params), factorId);
     QVariantMap extra = params;
@@ -1376,6 +1372,7 @@ QVariantList ConstraintWorkflow::savedFactorResults(const QString &horizon,
     return rows;
   for (const auto &v : catalog()->versions()) {
     const auto extra = v.extra;
+    if (paleo::strat::isRetiredAnalysisResult(extra)) continue;
     const auto kind = extra.value("kind").toString();
     const auto factorLayer = extra.value("factor_layer_id").toString();
     const bool points=kind==QLatin1String("well_factor_points");

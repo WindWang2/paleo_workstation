@@ -16,7 +16,7 @@ void useSeismicCorrelationTops(QVector<Well> &wells,const SeismicStrip &strip){
       const auto &gap=strip.gaps[gapIndex];if(!gap.valid()||gap.horizons.curves.empty())continue;
       haveSection=true;if(!well.timeDepth)continue;
       for(const auto &curve:gap.horizons.curves){
-        if(curve.internalEdge||curve.timesMs.empty())continue;
+        if(curve.timesMs.empty())continue;
         const double time=gapIndex==index?curve.timesMs.front():curve.timesMs.back();
         const double md=well.timeDepth->model.TwtMsToDepth(time-well.timeDepth->shiftMs);
         if(!std::isfinite(md))continue;
@@ -35,7 +35,7 @@ QVector<Link> correlationLinks(const Well &a,const Well &b,const SeismicGap *gap
   QVector<Link> result;
   if(!gap->valid()||!a.timeDepth||!b.timeDepth)return result;
   for(const auto &curve:gap->horizons.curves){
-    if(curve.internalEdge||curve.timesMs.size()!=size_t(gap->columns)||curve.timesMs.size()<2)continue;
+    if(curve.timesMs.size()!=size_t(gap->columns)||curve.timesMs.size()<2)continue;
     const auto left=a.timeDepth->model.TwtMsToDepth(curve.timesMs.front()-a.timeDepth->shiftMs);
     const auto right=b.timeDepth->model.TwtMsToDepth(curve.timesMs.back()-b.timeDepth->shiftMs);
     if(std::isfinite(left)&&std::isfinite(right))result.append({curve.name,left,right});

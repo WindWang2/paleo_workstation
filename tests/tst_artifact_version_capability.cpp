@@ -25,7 +25,7 @@ bool seed(DataCatalog &catalog, bool clusterResults = false) {
       version.extra.insert("kind", asset.type);
       if (i == 2) {
         const QVariantMap unit{{"schemeId","scheme"},{"revision","r1"},{"intervalId","T70-T72"},
-                               {"subIntervalId","S1"},{"displayName","T70–T72 / S1"},{"private","hidden"}};
+                               {"aggregate",true},{"displayName","T70–T72"},{"private","hidden"}};
         version.extra.insert("result_kind", "well_assigned_cluster_patches");
         version.extra.insert("horizon", "unit1");
         version.extra.insert("algorithm_parameters", QVariantMap{{"unitSelection",unit},{"private","hidden"}});
@@ -78,8 +78,7 @@ void ArtifactVersionCapabilityTests::returnedMetadataIsBoundedAndMatchesSchema()
   QCOMPARE(result.toJson().keys(),schema.value("properties").toObject().keys());
   const auto cardSchema=schema.value("properties").toObject().value("version").toObject().value("oneOf").toArray()[0].toObject();
   QCOMPARE(result.version.keys(),cardSchema.value("properties").toObject().keys());
-  QVariantMap oversized{{"schemeId","scheme"},{"revision","r1"},{"intervalId","i"},
-                        {"subIntervalId",QString(257,'a')}};
+  QVariantMap oversized{{"schemeId","scheme"},{"revision","r1"},{"intervalId",QString(257,'a')},{"aggregate",true}};
   QVERIFY(catalog.updateVersionExtra("version-2", {{"unitSelection",oversized},{"result_kind","private/freeform"}}, nullptr));
   const auto bounded=ArtifactVersionCapability::describe(&catalog,"doc-1",{"doc-1","version-2",catalog.catalogRevision()});
   QVERIFY(bounded.ok); QVERIFY(bounded.version.value("labelsTruncated").toBool());
@@ -94,9 +93,9 @@ void ArtifactVersionCapabilityTests::derivedVersionsResolveTheSameFrozenUnitInWo
   const auto source = catalog.versionById("version-2");
   const auto frozen = source.extra.value("algorithm_parameters").toMap().value("unitSelection").toMap();
   auto renamed = frozen;
-  renamed["displayName"] = "S1 renamed";
+  renamed["displayName"] = "renamed interval";
   auto other = frozen;
-  other["subIntervalId"] = "S2";
+  other["intervalId"] = "T72-T73";
 
   const auto add = [&](const QString &id, const QStringList &parents, const QVariantMap &unit = {}) {
     CatalogVersion version;
@@ -125,7 +124,7 @@ void ArtifactVersionCapabilityTests::derivedVersionsResolveTheSameFrozenUnitInWo
   QSignalSpy finished(&runner, &AiChatToolRunner::toolFinished);
   const auto check = [&](const QString &id, const QString &expected) {
     const auto workbench = analysisResultUnitSelection(&catalog, catalog.versionById(id));
-    QCOMPARE(workbench.subIntervalId, expected);
+    QCOMPARE(workbench.intervalId, expected);
     ChatToolCall call;
     call.id = id;
     call.name = "paleo.query_project";
@@ -138,14 +137,14 @@ void ArtifactVersionCapabilityTests::derivedVersionsResolveTheSameFrozenUnitInWo
     const auto card = QJsonDocument::fromJson(reply[2].toString().toUtf8()).object()
                           .value("version").toObject().value("version").toObject();
     const auto unit = card.value("unitSelection").toObject();
-    QCOMPARE(unit.value("subIntervalId").toString(), expected);
+    QCOMPARE(unit.value("intervalId").toString(), expected);
     QCOMPARE(unit.value("revision").toString(), workbench.revision);
     QVERIFY(!unit.contains("private"));
   };
-  check("edited", "S1");
-  check("same-unit", "S1");
+  check("edited", "T70-T72");
+  check("same-unit", "T70-T72");
   check("nested-mixture", {});
-  check("explicit-unit", "S2");
+  check("explicit-unit", "T72-T73");
   check("malformed-unit", {});
   bool inconsistent = false;
   analysisResultUnitSelection(&catalog, catalog.versionById("malformed-unit"), &inconsistent);
@@ -166,7 +165,7 @@ void ArtifactVersionCapabilityTests::nativeAndAgentShareDescriptorAndResult() {
   QCOMPARE(card.value("assetType").toString(), QString("facies_polygons"));
   QCOMPARE(card.value("resultKind").toString(), QString("well_assigned_cluster_patches"));
   QCOMPARE(card.value("horizon").toString(), QString("unit1"));
-  QCOMPARE(card.value("unitSelection").toObject().value("subIntervalId").toString(), QString("S1"));
+  QCOMPARE(card.value("unitSelection").toObject().value("intervalId").toString(), QString("T70-T72"));
   QCOMPARE(card.value("unitSelection").toObject().value("revision").toString(), QString("r1"));
   QVERIFY(!card.value("unitSelection").toObject().contains("private"));
   finished.clear(); call.id="assets";

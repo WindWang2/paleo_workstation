@@ -45,7 +45,7 @@
 | 对象/语义变化 | SDK `object_revision_schema.cpp`、各 CRUD/confirm API | 先补曲线/层位等粗 facet 追踪，再细化块/范围；不能只改描述 DTO 漏写路径 |
 | 曲线/原表 | SDK `query_service.cpp`、`project_store_data.cpp` | describe/window/page 分离；共享轴、块索引、raw/processed/quality 预算 |
 | 地震/SF3P | `PagedWorkspace.cpp`、SDK adapters、宿主 registry/cache | 保留实际采样精度和合并读；目录本身分页；统一代次和 admission |
-| 时深/分层消费 | `projectdata_relation.cpp`、SDK framework/semantics API | 固定实际对象/语义/分段与消费 receipt，S1–S4 继续走兼容策略 |
+| 时深/分层消费 | `projectdata_relation.cpp`、SDK framework/semantics API | 固定实际对象、语义、层段顶底与消费 receipt，历史成果保留原解释身份 |
 | 既有专业 store | project.sqlite 内的图件/断层/发布等 | ArtifactRef/修订能力适配；不先搬库，不伪造不可变历史 |
 
 具体代码证据与新发现的优先级见[本轮审查记录](../progress/data-model-redesign-20261106.md)。

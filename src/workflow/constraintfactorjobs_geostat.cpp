@@ -1269,11 +1269,11 @@ bool ConstraintWorkflow::prepareGeostatJob( const QString &horizon, const QStrin
     return false;
   }
   // P3/W1：地统准备入口统一解析稳定分析单元（直接调用方/测试同样过闸）；
-  // 拒绝 aggregate 成图（正式新分析按 S1–S4 运行）。成果键=layerToken、
+  // 正式成图使用完整地震层段。成果键=layerToken、
   // 约束/井点键=父单元上界面；调用方自带的同名键被冻结结果覆盖。
   paleo::constraint_identity::FrozenAnalysisIdentity identity;
   if ( !paleo::constraint_identity::resolveAnalysisIdentity(
-           projectDir(), horizon, params, paleo::constraint_identity::AggregatePolicy::Reject,
+           projectDir(), horizon, params,
            identity, error ) )
     return false;
   identity.enrichParams( params );

@@ -63,8 +63,6 @@ QJsonObject inspectInput(const InputInspectionJob &job,const std::function<bool(
     if(service.readStratigraphicScheme(context.schemeId.toStdString(),context.schemeRevision.toStdString(),scheme,error)) {
       UnitScope scope;scope.unit.schemeId=context.schemeId;scope.unit.revision=context.schemeRevision;
       scope.unit.intervalId=context.intervalId;scope.unit.subIntervalId=context.subIntervalId;scope.unit.aggregate=context.aggregate;
-      const auto *sub=context.aggregate?nullptr:data::framework::findSubInterval(scheme,{context.subIntervalId.toStdString()});
-      scope.unit.subIndex=sub?sub->index:0;
       if(scope.valid()&&context.documentId==job.well.documentId&&context.modelStoreId==job.well.modelStoreId) {
         InputJob input;input.projectDir=job.projectDir;input.request.well=job.well;input.request.context=context;input.request.scope=scope;
         QString code;QJsonArray windows;QHash<QString,int> counts;

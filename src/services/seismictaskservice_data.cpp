@@ -33,7 +33,7 @@ PaleoTask *SeismicTaskService::startDataHorizonSurfaces(const QString &path,
   }
   const auto horizons=source.sectionHorizons(section,[task]{return task->cancelRequested();});
   if(horizons.curves.empty()&&!horizons.warnings.isEmpty())return horizons.warnings.join('\n');
-  for(const auto &curve:horizons.curves)if(!curve.internalEdge){
+  for(const auto &curve:horizons.curves){
    auto grid=shape;grid.twtMs=curve.timesMs;grid.confidence.assign(grid.twtMs.size(),1.f);
    names->append(curve.name);grids->push_back(std::move(grid));
   }

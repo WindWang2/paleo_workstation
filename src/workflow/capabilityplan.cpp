@@ -259,11 +259,11 @@ bool checkInputs(ValidatedPlan &plan, int index) {
     known.insert(it.value());
   if (entry.node.capabilityId == QLatin1String("constraint.idw")) {
     for (const auto &key : {QStringLiteral("points_ref"), QStringLiteral("constraints_ref"),
-                            QStringLiteral("subinterval_id")})
+                            QStringLiteral("interval_id")})
       known.insert(key);
-    const auto subinterval = entry.node.inputs.value(QStringLiteral("subinterval_id"));
-    if (subinterval.userType() != QMetaType::QString || subinterval.toString().isEmpty())
-      return fail(plan, QStringLiteral("missing_required"), QStringLiteral("subinterval_id"));
+    const auto intervalId = entry.node.inputs.value(QStringLiteral("interval_id"));
+    if (intervalId.userType() != QMetaType::QString || intervalId.toString().isEmpty())
+      return fail(plan, QStringLiteral("missing_required"), QStringLiteral("interval_id"));
     for (const auto &key : {QStringLiteral("points_ref"), QStringLiteral("constraints_ref")}) {
       if (entry.node.inputs.contains(key) && entry.node.inputs.value(key).userType() != QMetaType::QString)
         return fail(plan, QStringLiteral("input_type"), key);

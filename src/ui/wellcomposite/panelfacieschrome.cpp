@@ -38,10 +38,10 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
   m_analysisUnitLabel->setAccessibleName(tr("当前分析层段"));
   m_analysisUnitLabel->setText(tr("分析层段：未选"));
   m_analysisUnitLabel->setToolTip(
-      tr("测井相按子层段深度窗提交；请用画布上方父单元→S1–S4 选择条切换。"
+      tr("测井相预测使用所选层段的深度范围，可在画布上方切换层段。"
          "此处只读显示，不改地图编辑层位。"));
   m_analysisUnitLabel->setWhatsThis(
-      tr("<b>分析层段</b><p>测井相预测归属稳定 SubIntervalId。"
+      tr("<b>分析层段</b><p>测井相预测归属当前分析层段。"
          "切换请用画布层段分析条；本标签只反映 SelectionContext::activeUnit。</p>"));
   topLay->addWidget(m_analysisUnitLabel);
   if (!m_wholeWellPreview) bindSelectionContext(s_selectionProvider);
@@ -63,9 +63,9 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
   m_faciesStratTrack->setAccessibleName(tr("测井相地层道范围"));
   m_faciesStratTrack->setMinimumContentsLength(10);
   m_faciesStratTrack->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-  m_faciesStratTrack->setToolTip(tr("选择单井相预测的地层道与单元范围（支持地震小层、地震层位及其他地层道）"));
+  m_faciesStratTrack->setToolTip(tr("选择单井相预测的地层道与单元范围（支持地震层位和实测地层道）"));
   m_faciesStratTrack->setWhatsThis(
-      tr("<b>测井相地层道范围</b><p>可切换地震小层（T70-T72-S1..S4）、地震层位或其他地质分层道（组、段）截取测井相预测输入。</p>"));
+      tr("<b>测井相地层道范围</b><p>可按地震层位或实测地质分层道（组、段）截取测井相预测输入。</p>"));
   m_faciesStratTrack->addItem(tr("跟随分析层段 / 全部地层组"), QVariantMap{});
   topLay->addWidget(m_faciesStratTrack);
   const auto faciesButton = [&](const QString &name, const QString &text) {
@@ -81,7 +81,7 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
   m_btnPredictFacies->setToolTip(tr("测井相预测服务尚未连接"));
   m_btnPredictFacies->setWhatsThis(m_wholeWellPreview ? tr("预览预测覆盖整井的有效测井样点，模型可用于全部地层段；不受当前分析层段限制。") :
       tr("<b>预测相</b><p>按当前分析层段深度窗提交测井相预测；"
-         "成果带 SubIntervalId，可供编图证据拉取。</p>"));
+         "成果按层段保存，可用于编图。</p>"));
   m_btnCancelFacies = faciesButton(QStringLiteral("btnCancelFacies"), tr("停止等待"));
   m_btnCancelFacies->setEnabled(false);
   m_btnCancelFacies->setToolTip(tr("没有正在等待的预测"));

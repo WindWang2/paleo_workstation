@@ -35,7 +35,7 @@ public:
       return QJsonObject{{"type","object"},{"properties",properties},{"required",required},{"additionalProperties",false}};
     };
     const auto unit = object({{"schemeId",scalar("string")},{"revision",scalar("string")},
-        {"intervalId",scalar("string")},{"subIntervalId",scalar("string")},{"aggregate",scalar("boolean")},
+        {"intervalId",scalar("string")},{"aggregate",QJsonObject{{"const",true}}},
         {"displayName",scalar("string")}});
     const auto card=object({{"id",scalar("string")},{"assetId",scalar("string")},
         {"assetType",scalar("string")},{"resultKind",scalar("string")},{"horizon",scalar("string")},

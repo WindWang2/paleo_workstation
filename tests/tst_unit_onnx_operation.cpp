@@ -5,6 +5,7 @@
 // （tst_unit_onnx_agent）覆盖。无 ORT 构建同样注册：断言结构化不可用，
 // 不 QSKIP。
 #include <QtTest>
+#include <array>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -70,16 +71,16 @@ struct UnitFixture
     paleo::data::ParsedFile parsed;
     parsed.kind = "test";
     parsed.status = "parsed";
-    for (int k = 0; k < 2; ++k)
+    for (int k = 0; k < 3; ++k)
     {
       paleo::data::SeismicHorizon h;
-      h.horizonName = k ? "B" : "A";
+      h.horizonName = std::array{"A", "B", "C"}[k];
       h.timeUnit = "ms";
       h.timeType = "TWT";
       for (int il = 100; il < 104; ++il)
         for (int xl = 2000; xl < 2004; ++xl)
           h.points.push_back({il, xl, double((xl - 2000) * 10), double((il - 100) * 20),
-                              il == 101 && xl == 2001 ? NAN : (80.0 + k * 80.0)});
+                              il == 101 && xl == 2001 ? NAN : (80.0 + k * 40.0)});
       parsed.horizons.push_back(h);
     }
     long long id = 0;
@@ -88,9 +89,9 @@ struct UnitFixture
                                parsed, id, detail))
       return false;
     WellTopTable tops;
-    tops[17] = {{QStringLiteral("A"), 1000}, {QStringLiteral("B"), 1080}};
+    tops[17] = {{QStringLiteral("A"), 1000}, {QStringLiteral("B"), 1040}, {QStringLiteral("C"), 1080}};
     auto draft = draftScheme(QStringLiteral("i2"), QStringLiteral("test"),
-                             {QStringLiteral("A"), QStringLiteral("B")}, tops);
+                             {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}, tops);
     std::vector<paleo::data::DataEntry> horizons;
     if (!ds.listData("horizons", 0, horizons, detail))
       return false;
@@ -104,7 +105,7 @@ struct UnitFixture
 
   UnitSelection unit(int index = 1) const
   {
-    return makeSelection(scheme, selectorOptions(scheme).first().intervalId, index);
+    return makeSelection(scheme, selectorOptions(scheme).at(index-1).intervalId);
   }
 
   // models/manifest.json：钉 SHA 的 seg 类夹具模型。manifest 形态按注册表
@@ -240,7 +241,7 @@ private slots:
     QVERIFY(plan.validCells <= 64 * 64);
     const auto frozen = fromMap(plan.unit.toVariantMap());
     QVERIFY(!frozen.revision.isEmpty());
-    QCOMPARE(frozen.subIntervalId, selection.subIntervalId);
+    QCOMPARE(frozen.intervalId, selection.intervalId);
     QCOMPARE(frozen.schemeId, selection.schemeId);
     QCOMPARE(plan.unitKey, analysisLayerKey(frozen));
     QCOMPARE(plan.samples.size(), 64 * 64 * 4);
@@ -278,9 +279,9 @@ private slots:
     QCOMPARE(second.extent, first.extent);
     QCOMPARE(second.crs, first.crs);
     QCOMPARE(fromMap(second.unit.toVariantMap()).revision, fromMap(first.unit.toVariantMap()).revision);
-    QCOMPARE(fromMap(second.unit.toVariantMap()).subIndex, 2);
+    QCOMPARE(fromMap(second.unit.toVariantMap()).intervalId, fixture.unit(2).intervalId);
     QVERIFY(second.unitKey != first.unitKey);
-    QVERIFY(fromMap(second.unit.toVariantMap()).subIntervalId != fromMap(first.unit.toVariantMap()).subIntervalId);
+    QVERIFY(fromMap(second.unit.toVariantMap()).intervalId != fromMap(first.unit.toVariantMap()).intervalId);
     QVERIFY(second.featureSchemaHash != first.featureSchemaHash);
     // S2 的 RMS/有效 mask 同样与真实服务逐字节一致（S1 的对拍见上一用例）。
     const auto direct = prepareSeismicUnitInput(fixture.project, fromMap(second.unit.toVariantMap()),
@@ -311,13 +312,6 @@ private slots:
     QVERIFY(!prepareUnitOnnxPlan(&onnx, fixture.source(forged), plan, {}, &error));
     QCOMPARE(error, QStringLiteral("unit_selection_invalid"));
     QVERIFY(plan.samples.isEmpty());
-    // aggregate：本链只接受具体 S1–S4。
-    auto aggregate = fixture.unit(1);
-    aggregate.aggregate = true;
-    aggregate.subIntervalId.clear();
-    aggregate.subIndex = 0;
-    QVERIFY(!prepareUnitOnnxPlan(&onnx, fixture.source(aggregate), plan, {}, &error));
-    QCOMPARE(error, QStringLiteral("unit_selection_invalid"));
     // 未知方案：跨工程来源同属身份不符。
     auto foreign = fixture.unit(1);
     foreign.schemeId = QStringLiteral("other-scheme");
@@ -585,8 +579,7 @@ private slots:
     QCOMPARE(error, QStringLiteral("invalid_frozen_unit_plan"));
     tampered = json;
     auto unit = tampered.value("unit").toObject();
-    unit.insert(QStringLiteral("aggregate"), true);
-    unit.insert(QStringLiteral("subIndex"), 0);
+    unit.insert(QStringLiteral("intervalId"), "different-interval");
     tampered.insert(QStringLiteral("unit"), unit);
     QVERIFY(!FrozenUnitOnnxPlan::fromJson(tampered, forged, &error));
     tampered = json;

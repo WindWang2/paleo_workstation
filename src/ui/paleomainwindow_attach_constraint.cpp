@@ -85,7 +85,7 @@ void runConstraintPageIdw(ConstraintWorkflow *constraint,
   const auto bind = paleo::strat::bindAnalysis(selection, pageHorizon);
   if (!bind.hasUnit || bind.analysisKey.isEmpty())
   {
-    fail(PaleoMainWindow::tr("分析须先在顶部层段选择器选定子层段；层位下拉不可驱动分析"));
+    fail(PaleoMainWindow::tr("分析须先在顶部层段选择器选择分析范围"));
     return;
   }
   const QString editHorizon =
@@ -144,7 +144,7 @@ void runConstraintPageIdw(ConstraintWorkflow *constraint,
   QVariantMap idwParams = bind.enrich(QVariantMap());
   idwParams.insert(QStringLiteral("constraintHorizon"),
                    !bind.constraintHorizon.isEmpty() ? bind.constraintHorizon : bind.analysisKey);
-  // 成果键用 analysisKey（稳定 SubIntervalId）；井点匹配可用父单元上界面。
+  // 成果键用 analysisKey（稳定 IntervalId）；井点匹配可用父单元上界面。
   if (!constraint->runConstraintIDW(bind.analysisKey, pointsId, field, cellSize, &err, idwParams))
     fail(err.isEmpty() ? PaleoMainWindow::tr("约束插值失败") : err);
 }
@@ -155,11 +155,12 @@ void wireConstraintUnitRefresh(ConstraintPage *constraintPage, SelectionContext 
     return;
   constraintPage->setProperty("paleo.selection",
                               QVariant::fromValue(static_cast<QObject *>(selection)));
-  // 同父单元切 S1–S4 时 combo 文本不变，须靠 activeUnitChanged 刷新分析态。
+  // 层段与界限独立选择，按 activeUnitChanged 刷新分析状态。
   QObject::connect(selection, &SelectionContext::activeUnitChanged, constraintPage,
                    [constraintPage](const paleo::strat::UnitSelection &) {
                      constraintPage->refreshAnalysisUnit();
                    });
+  QObject::connect(selection, &SelectionContext::analysisHorizonIdentitiesChanged, constraintPage, &ConstraintPage::refreshAnalysisUnit);
   constraintPage->refreshAnalysisUnit();
 }
 
@@ -348,7 +349,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               if (!run.bind.hasUnit || run.bind.analysisKey.isEmpty())
               {
                 if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(tr("分析须先在顶部层段选择器选定子层段；层位下拉不可驱动分析"));
+                  status->setText(tr("分析须先在顶部层段选择器选择分析范围"));
                 return;
               }
               if (!constraint->startWellFactorExtraction(run.bind.constraintHorizon, factorId, run.params, &error))
@@ -388,7 +389,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
           if (!run.bind.hasUnit || run.bind.analysisKey.isEmpty())
           {
             if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-              status->setText(tr("分析须先在顶部层段选择器选定子层段；层位下拉不可驱动分析"));
+              status->setText(tr("分析须先在顶部层段选择器选择分析范围"));
             return;
           }
           bool ready = !(m_factorTask && m_factorTask->running()) && !constraint->factorBusy()

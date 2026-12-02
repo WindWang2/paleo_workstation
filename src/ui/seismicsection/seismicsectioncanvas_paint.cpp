@@ -190,7 +190,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
         p.drawText(vp, Qt::AlignCenter | Qt::TextWordWrap, placeholder);
     }
 
-    paintHorizonOverlays(p,vp); // Major horizons and scheme-defined internal edges.
+    paintHorizonOverlays(p,vp); // Sampled seismic horizons.
     if (m_showWells && !m_wells.empty() && hasData()) {
         if (m_orientation == SectionOrientation::TimeSlice) {
             // Horizontal slice wellhead markers & penetrated tops

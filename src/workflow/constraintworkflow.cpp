@@ -1650,7 +1650,7 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
   QVariantMap identityParams = inputParams;
   paleo::constraint_identity::FrozenAnalysisIdentity identity;
   if ( !paleo::constraint_identity::resolveAnalysisIdentity(
-          projectDir(), horizon, identityParams, paleo::constraint_identity::AggregatePolicy::Reject,
+          projectDir(), horizon, identityParams,
           identity, error ) )
     return false;
   identity.enrichParams( identityParams ); // 冻结身份回写上下文（发布 extra 与证据收口同源）

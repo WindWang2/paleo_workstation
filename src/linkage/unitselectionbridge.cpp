@@ -12,8 +12,6 @@ QVariantMap AnalysisBinding::enrich( QVariantMap params ) const
     return params;
   params.insert( QStringLiteral( "unitSelection" ), toMap( unit ) );
   params.insert( QStringLiteral( "analysisLayerKey" ), analysisKey );
-  if ( !unit.subIntervalId.isEmpty() )
-    params.insert( QStringLiteral( "subIntervalId" ), unit.subIntervalId );
   if ( !unit.intervalId.isEmpty() )
     params.insert( QStringLiteral( "intervalId" ), unit.intervalId );
   if ( !unit.schemeId.isEmpty() )
@@ -22,8 +20,6 @@ QVariantMap AnalysisBinding::enrich( QVariantMap params ) const
     params.insert( QStringLiteral( "schemeRevision" ), unit.revision );
   if ( !unit.displayName.isEmpty() )
     params.insert( QStringLiteral( "unitDisplayName" ), unit.displayName );
-  if ( unit.subIndex > 0 )
-    params.insert( QStringLiteral( "subIndex" ), unit.subIndex );
   return params;
 }
 
@@ -38,8 +34,6 @@ QVariantMap AnalysisBinding::publishIdentity() const
   if ( !hasUnit || !unit.isValid() )
     return m;
   m.insert(QStringLiteral("unitSelection"), toMap(unit));
-  if ( !unit.subIntervalId.isEmpty() )
-    m.insert( QStringLiteral( "subIntervalId" ), unit.subIntervalId );
   if ( !unit.intervalId.isEmpty() )
     m.insert( QStringLiteral( "intervalId" ), unit.intervalId );
   if ( !unit.schemeId.isEmpty() )
@@ -88,8 +82,6 @@ bool matchesActiveAnalysis( const SelectionContext *selection, const QString &ho
     if ( key == analysisLayerKey( u ) )
       return true;
     if ( !u.topBoundary.isEmpty() && key == u.topBoundary )
-      return true;
-    if ( !u.subIntervalId.isEmpty() && key == u.subIntervalId )
       return true;
   }
   return key.isEmpty();

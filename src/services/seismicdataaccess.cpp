@@ -119,7 +119,7 @@ bool SeismicDataAccess::xySection(const std::vector<std::pair<double,double>>& p
 bool SeismicDataAccess::horizonWindow(const data::SeismicHorizonWindowQuery& query,
     data::SeismicHorizonWindowResult& result,std::string& error,const data::CancelCheck& cancel) {
  result={};error.clear();
- if(!m_volume){error="按地震层位/小层读取变时深窗口需要工区数据服务中已登记的地震体";return false;}
+ if(!m_volume){error="按地震层位读取层段时深窗口需要工区数据服务中已登记的地震体";return false;}
  data::SeismicHorizonWindowQuery boundQuery=query;
  boundQuery.volumeId=m_volume;
  return m_service.readSeismicHorizonWindow(boundQuery,result,error,cancel);

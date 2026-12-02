@@ -97,19 +97,19 @@ QString resultKind(const QString &type) {
   return {};
 }
 // P3/W5：agent_result 里只精确识别「已由 Host freeze 钩子核验单元 + 受信算法
-// 契约」的 constraint.idw 产物——依据 subinterval_verified 标记 + 冻结
+// 契约」的 constraint.idw 产物——依据 interval_verified 标记 + 冻结
 // unitSelection + algorithm_id，不按文件名/任意 extra.kind/displayName 猜类型。
 // 其余 agent_result（无核验标记）维持跳过，不冒充 single_factor。
 namespace {
 QString hostVerifiedConstraintIdwKind(const CatalogVersion &version) {
-  if (!version.extra.value(QStringLiteral("subinterval_verified")).toBool()) return {};
+  if (!version.extra.value(QStringLiteral("interval_verified")).toBool()) return {};
   if (version.extra.value(QStringLiteral("algorithm_id")).toString() !=
       QStringLiteral("paleo:paleo_constraint_idw"))
     return {};
   const auto unit = paleo::strat::fromMap(version.extra.value(QStringLiteral("unitSelection")).toMap());
-  if (!unit.isValid() || unit.aggregate) return {};
-  if (version.extra.value(QStringLiteral("subIntervalId")).toString() != unit.subIntervalId) return {};
-  // 与宿主冻结/worker 盖戳同口径：subIntervalId、schemeId、schemeRevision 三字段
+  if (!unit.isValid()) return {};
+  if (version.extra.value(QStringLiteral("intervalId")).toString() != unit.intervalId) return {};
+  // 与宿主冻结/worker 盖戳同口径：intervalId、schemeId、schemeRevision 三字段
   // 必须与 unitSelection 逐字一致（工具 JSON 无法只改其一混过）。
   if (version.extra.value(QStringLiteral("schemeId")).toString() != unit.schemeId ||
       version.extra.value(QStringLiteral("schemeRevision")).toString() != unit.revision)
@@ -144,7 +144,7 @@ QString syncWellChildren(paleo::data::DataService &ds,DataCatalog *catalog,const
     paleo::data::SubIntervalResultBinding binding,stored;
     binding.id=id.toStdString();binding.kind="well_facies";binding.schemeId=unit.schemeId.toStdString();
     binding.schemeRevision.value=unit.revision.toStdString();binding.interval.value=unit.intervalId.toStdString();
-    binding.subInterval.value=unit.subIntervalId.toStdString();binding.aggregate=unit.aggregate;binding.wellId=range.wellId;
+    binding.aggregate=true;binding.wellId=range.wellId;
     bool geometryOutdated=false;failure=geometry.changed(unit,binding,geometryOutdated);if(!failure.isEmpty())return failure;
     const bool outdated=inputsOutdated||geometryOutdated;
     if(outdated)projection.include(version.id);
@@ -170,8 +170,8 @@ paleo::data::SubIntervalResultBinding resultBinding(DataCatalog *catalog,const C
   paleo::data::SubIntervalResultBinding binding;
   binding.id=("catalog."+version.id).toStdString();binding.kind=kind.toStdString();
   binding.schemeId=unit.schemeId.toStdString();binding.schemeRevision.value=unit.revision.toStdString();
-  binding.interval.value=unit.intervalId.toStdString();binding.subInterval.value=unit.subIntervalId.toStdString();
-  binding.aggregate=unit.aggregate;binding.assetRef=version.id.toStdString();
+  binding.interval.value=unit.intervalId.toStdString();
+  binding.aggregate=true;binding.assetRef=version.id.toStdString();
   const auto well=version.extra.value("wellEntityId").toString();
   if(version.extra.value("analysisWellId").toLongLong()>0)binding.wellId=version.extra.value("analysisWellId").toLongLong();
   else if(version.extra.value("modelWellId").toLongLong()>0)binding.wellId=version.extra.value("modelWellId").toLongLong();

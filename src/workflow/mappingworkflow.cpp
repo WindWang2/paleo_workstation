@@ -283,8 +283,6 @@ using paleo::workflow_detail::raiseToErrorHub;
     m.insert( QStringLiteral( "horizon" ), analysisKey );
     if ( analysisKey.startsWith( QStringLiteral( "agg-" ) ) )
       m.insert( QStringLiteral( "intervalId" ), analysisKey.mid( 4 ) );
-    else
-      m.insert( QStringLiteral( "subIntervalId" ), analysisKey );
     return m;
   }
 

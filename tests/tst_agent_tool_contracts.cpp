@@ -259,7 +259,7 @@ private slots:
                          {"publish_intent", QStringLiteral("prepare")},
                          {"parameters", QJsonObject{{"FIELD", QStringLiteral("z")}, {"CELL_SIZE", 10.0}}},
                          {"inputs", QJsonObject{{"points_ref", QStringLiteral("ver-points")},
-                                                {"subinterval_id", QStringLiteral("sub-1")}}}};
+                                                {"interval_id", QStringLiteral("TOP-BASE")}}}};
     };
     bool ok = true;
     QJsonObject payload;
@@ -571,7 +571,7 @@ private slots:
                          {"publish_intent", QStringLiteral("prepare")},
                          {"parameters", QJsonObject{{"FIELD", QStringLiteral("z")}, {"CELL_SIZE", 10.0}}},
                          {"inputs", QJsonObject{{"points_ref", QStringLiteral("ver-points")},
-                                                {"subinterval_id", QStringLiteral("sub-1")}}}};
+                                                {"interval_id", QStringLiteral("TOP-BASE")}}}};
     };
     bool ok = false;
     QJsonObject first, second, third;

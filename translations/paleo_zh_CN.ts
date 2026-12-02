@@ -43265,6 +43265,198 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
         <translation>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</translation>
     </message>
+    <message>
+        <source>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</source>
+        <translation>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</translation>
+    </message>
+    <message>
+        <source>当前已加载内容引用；换体、清空或来源重绑后必须重新读取</source>
+        <translation>当前已加载内容引用；换体、清空或来源重绑后必须重新读取</translation>
+    </message>
+    <message>
+        <source>当前显示修订的乐观并发条件；原样回传最近 get/修改回执，stale 即零变更拒绝</source>
+        <translation>当前显示修订的乐观并发条件；原样回传最近 get/修改回执，stale 即零变更拒绝</translation>
+    </message>
+    <message>
+        <source>三维地震视图列表</source>
+        <translation>三维地震视图列表</translation>
+    </message>
+    <message>
+        <source>只读分页列出宿主已登记的主三维地震实例及 loaded/unbound/unsupported/backend 状态。每页至多 16 项；不扫描全应用、不创建/显示视图、不加载地震体。</source>
+        <translation>只读分页列出宿主已登记的主三维地震实例及 loaded/unbound/unsupported/backend 状态。每页至多 16 项；不扫描全应用、不创建/显示视图、不加载地震体。</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor；实例范围变化后拒绝旧游标</source>
+        <translation>上一页 next_cursor；实例范围变化后拒绝旧游标</translation>
+    </message>
+    <message>
+        <source>每页视图数（1–16）</source>
+        <translation>每页视图数（1–16）</translation>
+    </message>
+    <message>
+        <source>三维地震场景状态</source>
+        <translation>三维地震场景状态</translation>
+    </message>
+    <message>
+        <source>读取当前 content_ref/state_token，以及来源、三向平面的 requested/cached/uploaded/presented、render/camera、已有层位和井、能力成本与临时覆盖。sections 限 source/planes/render/camera/horizons/wells/capabilities/overrides；horizons/wells 单节分页每页至多 32 项，cursor 由 adapter绑定实例、内容、节和实际下一项。只读元数据，不返回网格、轨迹或体数组。</source>
+        <translation>读取当前 content_ref/state_token，以及来源、三向平面的 requested/cached/uploaded/presented、render/camera、已有层位和井、能力成本与临时覆盖。sections 限 source/planes/render/camera/horizons/wells/capabilities/overrides；horizons/wells 单节分页每页至多 32 项，cursor 由 adapter绑定实例、内容、节和实际下一项。只读元数据，不返回网格、轨迹或体数组。</translation>
+    </message>
+    <message>
+        <source>主三维视图临时引用</source>
+        <translation>主三维视图临时引用</translation>
+    </message>
+    <message>
+        <source>要读取的有限节；缺省由 adapter 返回标准摘要</source>
+        <translation>要读取的有限节；缺省由 adapter 返回标准摘要</translation>
+    </message>
+    <message>
+        <source>仅用于 sections 恰为 horizons 或 wells 的单节续页</source>
+        <translation>仅用于 sections 恰为 horizons 或 wells 的单节续页</translation>
+    </message>
+    <message>
+        <source>叠加对象分页大小（1–32）</source>
+        <translation>叠加对象分页大小（1–32）</translation>
+    </message>
+    <message>
+        <source>检查三维缓存平面像元</source>
+        <translation>检查三维缓存平面像元</translation>
+    </message>
+    <message>
+        <source>按 view/content/plane 引用读取当前三向 seismic cache 的 1–64 个明确 buffer row/column 点。逐点返回原缓存有限浮点值或 null、data-valid、缓存质量及显示管线标识；NaN/Inf 不变成 0。不读源体，不接受世界坐标/bbox/插值/文件偏移，不承诺屏幕最终颜色或原始体精确坐标。可选 cursor 只能续传完全相同的点请求，并由 adapter 校验绑定。</source>
+        <translation>按 view/content/plane 引用读取当前三向 seismic cache 的 1–64 个明确 buffer row/column 点。逐点返回原缓存有限浮点值或 null、data-valid、缓存质量及显示管线标识；NaN/Inf 不变成 0。不读源体，不接受世界坐标/bbox/插值/文件偏移，不承诺屏幕最终颜色或原始体精确坐标。可选 cursor 只能续传完全相同的点请求，并由 adapter 校验绑定。</translation>
+    </message>
+    <message>
+        <source>当前内容引用</source>
+        <translation>当前内容引用</translation>
+    </message>
+    <message>
+        <source>本族 get 返回的当前缓存平面引用</source>
+        <translation>本族 get 返回的当前缓存平面引用</translation>
+    </message>
+    <message>
+        <source>1–64 个 {row,column}，均为非负安全整数</source>
+        <translation>1–64 个 {row,column}，均为非负安全整数</translation>
+    </message>
+    <message>
+        <source>同一点请求的有界续页游标</source>
+        <translation>同一点请求的有界续页游标</translation>
+    </message>
+    <message>
+        <source>调整三维地震相机</source>
+        <translation>调整三维地震相机</translation>
+    </message>
+    <message>
+        <source>临时修改当前支持场景的相机，preset=isometric/top/front/side、fit=true、完整 camera {yaw,pitch,distance,target:{x,y,z}} 三者严格互斥。显式值仅是有界归一 scene frame，不是世界坐标、深度或鼠标事件。回执区分 accepted/applied/presented/hidden/pending 与实际读回；CPU fallback、未就绪 GL、用户拖动或惯性期间如实拒绝。</source>
+        <translation>临时修改当前支持场景的相机，preset=isometric/top/front/side、fit=true、完整 camera {yaw,pitch,distance,target:{x,y,z}} 三者严格互斥。显式值仅是有界归一 scene frame，不是世界坐标、深度或鼠标事件。回执区分 accepted/applied/presented/hidden/pending 与实际读回；CPU fallback、未就绪 GL、用户拖动或惯性期间如实拒绝。</translation>
+    </message>
+    <message>
+        <source>原生相机预设</source>
+        <translation>原生相机预设</translation>
+    </message>
+    <message>
+        <source>仅 true：按当前已载几何与视口纵横比适应</source>
+        <translation>仅 true：按当前已载几何与视口纵横比适应</translation>
+    </message>
+    <message>
+        <source>完整 scene-space 相机组；不提供惯性或世界坐标</source>
+        <translation>完整 scene-space 相机组；不提供惯性或世界坐标</translation>
+    </message>
+    <message>
+        <source>调整三维地震渲染</source>
+        <translation>调整三维地震渲染</translation>
+    </message>
+    <message>
+        <source>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 minimum&lt;maximum 的有限 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</source>
+        <translation>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 minimum&lt;maximum 的有限 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</translation>
+    </message>
+    <message>
+        <source>至多三项 {slot:inline|crossline|time,visible:bool}</source>
+        <translation>至多三项 {slot:inline|crossline|time,visible:bool}</translation>
+    </message>
+    <message>
+        <source>三维平面框架显隐</source>
+        <translation>三维平面框架显隐</translation>
+    </message>
+    <message>
+        <source>{preset:有界标识,invert?:bool}</source>
+        <translation>{preset:有界标识,invert?:bool}</translation>
+    </message>
+    <message>
+        <source>GPU 全局切片不透明度（0.05–1）</source>
+        <translation>GPU 全局切片不透明度（0.05–1）</translation>
+    </message>
+    <message>
+        <source>{minimum,maximum} 有限幅值范围，minimum&lt;maximum</source>
+        <translation>{minimum,maximum} 有限幅值范围，minimum&lt;maximum</translation>
+    </message>
+    <message>
+        <source>调整三维地震传递函数</source>
+        <translation>调整三维地震传递函数</translation>
+    </message>
+    <message>
+        <source>action 四选一：enable/disable 不带 preset_id/stops；preset 必须有宿主发现的 preset_id 且不带 stops；custom 必须有 2–16 个 stops 且不带 preset_id。每点 {position,alpha,rgb}，position/alpha 为 0–1 有限数，rgb 恰三个 0–255 整数，位置从 0 到 1 严格递增。复用原生 TF 管线；CPU fallback 不支持，不伪称 256 色量化等于振幅精度或仅消耗一个 LUT。</source>
+        <translation>action 四选一：enable/disable 不带 preset_id/stops；preset 必须有宿主发现的 preset_id 且不带 stops；custom 必须有 2–16 个 stops 且不带 preset_id。每点 {position,alpha,rgb}，position/alpha 为 0–1 有限数，rgb 恰三个 0–255 整数，位置从 0 到 1 严格递增。复用原生 TF 管线；CPU fallback 不支持，不伪称 256 色量化等于振幅精度或仅消耗一个 LUT。</translation>
+    </message>
+    <message>
+        <source>enable|disable|preset|custom</source>
+        <translation>enable|disable|preset|custom</translation>
+    </message>
+    <message>
+        <source>action=preset 时必填的宿主预设标识</source>
+        <translation>action=preset 时必填的宿主预设标识</translation>
+    </message>
+    <message>
+        <source>action=custom 时必填的 2–16 个严格控制点</source>
+        <translation>action=custom 时必填的 2–16 个严格控制点</translation>
+    </message>
+    <message>
+        <source>调整三维层位与井显隐</source>
+        <translation>调整三维层位与井显隐</translation>
+    </message>
+    <message>
+        <source>有限 patch 至少一项：horizons（至多 64 个不重复 {row_ref,visible}）、horizons_visible、wells_visible、well_labels_visible。只控制当前 native 场景已有对象；row_ref 区分重名行，不接名称/查询，不添加、重算或重新查井/层位。单项开而全局关时读回实际未呈现；fallback 不伪造三维效果。</source>
+        <translation>有限 patch 至少一项：horizons（至多 64 个不重复 {row_ref,visible}）、horizons_visible、wells_visible、well_labels_visible。只控制当前 native 场景已有对象；row_ref 区分重名行，不接名称/查询，不添加、重算或重新查井/层位。单项开而全局关时读回实际未呈现；fallback 不伪造三维效果。</translation>
+    </message>
+    <message>
+        <source>已有层位行引用的显隐 patch</source>
+        <translation>已有层位行引用的显隐 patch</translation>
+    </message>
+    <message>
+        <source>已有层位全局显隐</source>
+        <translation>已有层位全局显隐</translation>
+    </message>
+    <message>
+        <source>已驻留井轨迹显隐</source>
+        <translation>已驻留井轨迹显隐</translation>
+    </message>
+    <message>
+        <source>现有井名标签显隐</source>
+        <translation>现有井名标签显隐</translation>
+    </message>
+    <message>
+        <source>清除三维显示临时覆盖</source>
+        <translation>清除三维显示临时覆盖</translation>
+    </message>
+    <message>
+        <source>仅归还当前内容中仍归本族所有的字段组，返回 restored/taken_over/no_change 与真实呈现状态。用户已接管项保持用户值；不用整份旧快照覆盖后续修改，不清解释对象、书签或全部 UI 状态。同一内容的最新 token 下无覆盖可幂等 no_change；旧 token 仍 stale。</source>
+        <translation>仅归还当前内容中仍归本族所有的字段组，返回 restored/taken_over/no_change 与真实呈现状态。用户已接管项保持用户值；不用整份旧快照覆盖后续修改，不清解释对象、书签或全部 UI 状态。同一内容的最新 token 下无覆盖可幂等 no_change；旧 token 仍 stale。</translation>
+    </message>
+    <message>
+        <source>已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好</source>
+        <translation>已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好</translation>
+    </message>
+    <message>
+        <source>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 0–1 归一化 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</source>
+        <translation>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 0–1 归一化 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</translation>
+    </message>
+    <message>
+        <source>{minimum,maximum} 归一化幅值范围 0–1，minimum&lt;maximum</source>
+        <translation>{minimum,maximum} 归一化幅值范围 0–1，minimum&lt;maximum</translation>
+    </message>
+    <message>
+        <source>1–64 个 {row,column}，均为非负 32 位整数</source>
+        <translation>1–64 个 {row,column}，均为非负 32 位整数</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>

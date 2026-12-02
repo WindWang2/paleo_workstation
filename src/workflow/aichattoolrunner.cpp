@@ -33,6 +33,8 @@
 #include "../services/mapobservationcontract.h"
 #include "agentmapobservation.h"
 #include "agentwelldisplay.h"
+#include "agentseismic3ddisplay.h" // M5
+#include "ai/chat/seismic3ddisplaytools.h" // M5 exact-name classifier
 #include "../ai/chat/mapobservationtools.h"
 #include "../ai/chat/capabilityinspectiontool.h"
 #include "../ai/chat/navigationtools.h"
@@ -101,6 +103,8 @@ AiChatToolRunner::~AiChatToolRunner() {
     m_wellDisplay->cancel(); // K2：析构作废在途打开观察（不回调）
   if (m_seismicDisplay && !m_seismicDisplayOwner.isNull())
     m_seismicDisplay->cancel(); // L2：析构作废在途取片回执（不回调）
+  if (m_seismic3DDisplay && !m_seismic3DDisplayOwner.isNull())
+    m_seismic3DDisplay->cancel(); // M5：析构作废在途显示回执（不回调）
 }
 
 void AiChatToolRunner::setWorkflow(AiAssistWorkflow *workflow) {
@@ -228,6 +232,8 @@ void AiChatToolRunner::stopCurrentRound(bool explicitRequest) {
   // L2：作废在途的地震剖面取片回执（已发生的显示事实保留，不回滚）。
   if (m_seismicDisplay && !m_seismicDisplayOwner.isNull())
     m_seismicDisplay->cancel();
+  if (m_seismic3DDisplay && !m_seismic3DDisplayOwner.isNull())
+    m_seismic3DDisplay->cancel();
   if (!guard) return;
   m_active = false;
   m_activeIsFacies = false;
@@ -408,6 +414,9 @@ void AiChatToolRunner::startNext() {
   // paleo.seismic_ 前缀吞掉兄弟任务的工具族。
   else if(paleo::agent::seismicdisplay::isSeismicDisplayTool(m_activeCall.name))
     runSeismicDisplayTool(m_activeCall.name, args);
+  // M5：已加载主三维场景显示/缓存检查——精确八名，不与 L1/L2 前缀交织。
+  else if(paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(m_activeCall.name))
+    runSeismic3DDisplayTool(m_activeCall.name, args);
   // I5：能力目录只读检查——精确工具名（不用前缀吞并兄弟任务的工具族）。
   else if(m_activeCall.name==QLatin1String(paleo::chat::kCapabilityInspectTool))
     runCapabilityInspection(args);

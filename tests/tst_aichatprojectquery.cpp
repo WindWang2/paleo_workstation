@@ -250,6 +250,11 @@ void TestAiChatProjectQuery::toolTableGainsQueryAndLineageSpecs() {
     "paleo.seismic_view_list", "paleo.seismic_view_get", "paleo.seismic_view_select_slice",
     "paleo.seismic_view_set_render", "paleo.seismic_view_set_gain", "paleo.seismic_view_set_viewport",
     "paleo.seismic_view_clear_overrides",
+    // M5：已加载主三维场景显示与缓存检查原子（精确八名）。
+    "paleo.seismic3d_view_list", "paleo.seismic3d_view_get", "paleo.seismic3d_view_inspect",
+    "paleo.seismic3d_view_set_camera", "paleo.seismic3d_view_set_render",
+    "paleo.seismic3d_view_set_transfer", "paleo.seismic3d_view_set_overlays",
+    "paleo.seismic3d_view_clear_overrides",
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs",
     // M3：有预算按需声明选择工具。

@@ -1,6 +1,7 @@
 // 层：视图
 // token 例外：DESIGN 数据符号例外：井轨迹配色与色带编辑示例字符串，保存为数据样式。（tools/ui-token-exceptions.json 精确计数）。
 #include "seismic3dviewpanel.h"
+#include "seismic3dviewpanel_agent.h"
 #include "ui/common/fitwidth.h"
 
 #include "../paleotheme.h"
@@ -233,18 +234,10 @@ void Seismic3DViewPanel::buildUi() {
         viewport_->fitToBounds();
     });
 
-    connect(btnFrame_, &QToolButton::toggled, this, [this](bool checked) {
-        viewport_->setFrameVisible(checked);
-    });
-    connect(btnInline_, &QToolButton::toggled, this, [this](bool checked) {
-        viewport_->setSlotVisible(SeismicSliceSlot::Inline, checked);
-    });
-    connect(btnCrossline_, &QToolButton::toggled, this, [this](bool checked) {
-        viewport_->setSlotVisible(SeismicSliceSlot::Crossline, checked);
-    });
-    connect(btnTime_, &QToolButton::toggled, this, [this](bool checked) {
-        viewport_->setSlotVisible(SeismicSliceSlot::Time, checked);
-    });
+    connect(btnFrame_, &QToolButton::toggled, this, [this](bool checked) { agentBridge().noteUserField(QStringLiteral("frame")); viewport_->setFrameVisible(checked); });
+    connect(btnInline_, &QToolButton::toggled, this, [this](bool checked) { agentBridge().noteUserField(QStringLiteral("plane:inline")); viewport_->setSlotVisible(SeismicSliceSlot::Inline, checked); });
+    connect(btnCrossline_, &QToolButton::toggled, this, [this](bool checked) { agentBridge().noteUserField(QStringLiteral("plane:crossline")); viewport_->setSlotVisible(SeismicSliceSlot::Crossline, checked); });
+    connect(btnTime_, &QToolButton::toggled, this, [this](bool checked) { agentBridge().noteUserField(QStringLiteral("plane:time")); viewport_->setSlotVisible(SeismicSliceSlot::Time, checked); });
 
     // Connections - Sliders & Spinboxes
     connect(inlineSlider_, &QSlider::valueChanged, inlineSpin_, &QSpinBox::setValue);
@@ -466,6 +459,7 @@ void Seismic3DViewPanel::onInlineSliderChanged(int val) {
         }
     }
     requestSliceUpdate(SeismicSliceSlot::Inline, SgySliceType::Inline, val);
+    agentBridge().noteRequestedChanged();
     emit inlineChanged(val);
 }
 
@@ -478,12 +472,14 @@ void Seismic3DViewPanel::onCrosslineSliderChanged(int val) {
         }
     }
     requestSliceUpdate(SeismicSliceSlot::Crossline, SgySliceType::Xline, val);
+    agentBridge().noteRequestedChanged();
     emit crosslineChanged(val);
 }
 
 void Seismic3DViewPanel::onTimeSliderChanged(int val) {
     updateTimeMsLabel(val);
     requestSliceUpdate(SeismicSliceSlot::Time, SgySliceType::Time, val);
+    agentBridge().noteRequestedChanged();
     emit timeChanged(val);
 }
 
@@ -555,6 +551,8 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
                 guard->cachedIndex_[si] = index;
                 guard->cachedReady_[si] = true;
                 guard->slotCoarse_[si] = provisional || lodAtDispatch != 0; // A2：粗层产物标记（精化需重取）
+                guard->agentBridge().noteCacheAdopted(si, index, lodAtDispatch,
+                                                      provisional || lodAtDispatch != 0);
                 if (guard->tfActive_) {
                     // D7.1：TF 模式直传 values（渲染器 LUT 取色），CPU 零重烘焙
                     guard->viewport_->updateSlice(slot, type, index, *image);
@@ -568,7 +566,10 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
                                       image->width * 4, QImage::Format_RGBA8888);
                     const int fs = slot == SeismicSliceSlot::Crossline ? 1 : (slot == SeismicSliceSlot::Time ? 2 : 0);
                     guard->fallback_->setSlice(fs, qimg.copy(),
-                                               QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(index));
+                                               QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(index),
+                                               guard->agentBridge().contentRevision(),
+                                               guard->agentBridge().cacheRevisionAt(int(si)),
+                                               guard->agentBridge().state().renderRevision);
                 }
             } else {
                 // 提取失败必须留痕——静默失败的表现是"只剩包围盒线框"。
@@ -614,6 +615,7 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
             cachedIndex_[si] = index;
             cachedReady_[si] = true;
             slotCoarse_[si] = false;
+            agentBridge().noteCacheAdopted(int(si), index, activeLod_, vol->IsRuleBased());
             if (tfActive_)
                 viewport_->updateSlice(slot, type, index, image); // D7.1 值直传
             else if (customCmapActive_)
@@ -626,7 +628,9 @@ void Seismic3DViewPanel::requestSliceUpdate(SeismicSliceSlot slot, SgySliceType 
                                   image.width * 4, QImage::Format_RGBA8888);
                 const int fs = slot == SeismicSliceSlot::Crossline ? 1 : (slot == SeismicSliceSlot::Time ? 2 : 0);
                 fallback_->setSlice(fs, qimg.copy(),
-                                    QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(index));
+                                    QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(index),
+                                    agentBridge().contentRevision(), agentBridge().cacheRevisionAt(int(si)),
+                                    agentBridge().state().renderRevision);
             }
         }
     }
@@ -700,6 +704,7 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
     lay->addWidget(new QLabel(QStringLiteral("–"), bar));
     lay->addWidget(spinRangeMax_);
     connect(cboColorMap_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        agentBridge().noteUserField(QStringLiteral("color"));
         if (idx <= 0) {
             customCmapActive_ = false;
             // 默认：恢复引擎预烘焙 rgba（缓存里保留的原始副本重传）
@@ -750,6 +755,7 @@ void Seismic3DViewPanel::buildColorControls(QHBoxLayout *lay, QWidget *bar) {
                 stops.push_back({float(pos), c.rgba()});
         }
         if (stops.size() >= 2) {
+            agentBridge().noteUserField(QStringLiteral("color"));
             cmap_.setName(tr("自定义"));
             cmap_.setStops(stops);
             customCmapActive_ = true;
@@ -1065,16 +1071,15 @@ void Seismic3DViewPanel::buildViewControls(QHBoxLayout *lay, QWidget *bar) {
 
 
 // ---- D3.5/D3.3：重着色 + 值域裁剪（alpha 带外置 0）+ 上传 ----
-void Seismic3DViewPanel::recolorizeSlice(SeismicSliceSlot slot) {
+bool Seismic3DViewPanel::recolorizeSlice(SeismicSliceSlot slot) {
     const std::size_t si = static_cast<std::size_t>(slot) % 3;
     if (!cachedReady_[si] || !viewport_)
-        return;
+        return false;
     if (tfActive_) {
         // D7.1：TF 模式色彩/不透明度全由 GPU LUT 决定——直传 values
         const SgySliceType type0 = si == 0 ? SgySliceType::Inline
                                  : (si == 1 ? SgySliceType::Xline : SgySliceType::Time);
-        viewport_->updateSlice(slot, type0, cachedIndex_[si], cachedSlices_[si]);
-        return;
+        return viewport_->updateSlice(slot, type0, cachedIndex_[si], cachedSlices_[si]);
     }
     SgySliceImage img = cachedSlices_[si]; // values 保真副本
     if (customCmapActive_) {
@@ -1092,19 +1097,23 @@ void Seismic3DViewPanel::recolorizeSlice(SeismicSliceSlot slot) {
             }
         }
     }
-    const SgySliceType type = si == 0 ? SgySliceType::Inline
-                          : (si == 1 ? SgySliceType::Xline : SgySliceType::Time);
-    viewport_->updateSlice(slot, type, cachedIndex_[si], img);
     if (fallbackActive_ && fallback_) {
         const QImage qimg(reinterpret_cast<const uchar *>(img.rgba.data()),
                           img.width, img.height, img.width * 4, QImage::Format_RGBA8888);
         const int fs = slot == SeismicSliceSlot::Crossline ? 1 : (slot == SeismicSliceSlot::Time ? 2 : 0);
         fallback_->setSlice(fs, qimg.copy(),
-                            QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(cachedIndex_[si]));
+                            QStringLiteral("%1 %2").arg(fs == 0 ? "IL" : (fs == 1 ? "XL" : "T")).arg(cachedIndex_[si]),
+                            agentBridge().contentRevision(), agentBridge().cacheRevisionAt(int(si)),
+                            viewport_->agentBridge().noteRenderRequested());
+        return true;
     }
+    const SgySliceType type = si == 0 ? SgySliceType::Inline
+                          : (si == 1 ? SgySliceType::Xline : SgySliceType::Time);
+    return viewport_->updateSlice(slot, type, cachedIndex_[si], img);
 }
 
 void Seismic3DViewPanel::setColorMap(const Seismic3DColorMap &cmap) {
+    agentBridge().noteUserField(QStringLiteral("color"));
     cmap_ = cmap;
     customCmapActive_ = true;
     for (int slot = 0; slot < 3; ++slot)
@@ -1113,17 +1122,20 @@ void Seismic3DViewPanel::setColorMap(const Seismic3DColorMap &cmap) {
 }
 
 void Seismic3DViewPanel::setSliceAlpha(float alpha) {
+    agentBridge().noteUserField(QStringLiteral("alpha"));
     alpha_ = std::clamp(alpha, 0.05f, 1.0f);
     viewport_->setSliceAlpha(alpha_);
 }
 
 void Seismic3DViewPanel::setValueRange(float minFrac, float maxFrac) {
+    agentBridge().noteUserField(QStringLiteral("color"));
     rangeMinFrac_ = std::clamp(std::min(minFrac, maxFrac), 0.0f, 1.0f);
     rangeMaxFrac_ = std::clamp(std::max(minFrac, maxFrac), 0.0f, 1.0f);
 }
 
 // ---- D7.1 传递函数 ----
 void Seismic3DViewPanel::setTransferFunction(const Seismic3DTransferFunction &tf) {
+    agentBridge().noteUserField(QStringLiteral("transfer"));
     tf_ = tf;
     if (!tfActive_)
         setTransferFunctionEnabled(true);
@@ -1132,6 +1144,7 @@ void Seismic3DViewPanel::setTransferFunction(const Seismic3DTransferFunction &tf
 }
 
 void Seismic3DViewPanel::setTransferFunctionEnabled(bool enabled) {
+    agentBridge().noteUserField(QStringLiteral("transfer"));
     if (tfActive_ == enabled)
         return;
     tfActive_ = enabled;
@@ -1140,15 +1153,15 @@ void Seismic3DViewPanel::setTransferFunctionEnabled(bool enabled) {
 
 // LUT 重传（256B）+ 按当前模式重喂缓存切片/堆叠层（TF 开=值纹理、关=恢复
 // CPU 预烘焙色）。取数零新增——全部走面板既有 values 缓存。
-void Seismic3DViewPanel::applyTransferFunction() {
-    if (!viewport_)
-        return;
+bool Seismic3DViewPanel::applyTransferFunction() {
+    if (!viewport_ || fallbackActive_)
+        return false;
     // #146：未打开过 TF 编辑器时 tf_ 仍是空停靠点——buildLutRgba 会给出
     // 全 255 alpha 的均匀灰，一键开「传递函数」整个视口变成不透明灰色。
     // 与 btnTfEdit_ 入口同守卫：回落「均匀半透明」预设。
     if (tfActive_ && !tf_.isValid())
         tf_ = Seismic3DTransferFunction::preset(QStringLiteral("均匀半透明"));
-    viewport_->setTransferFunction(tf_.buildLutRgba(), tfActive_);
+    bool ok = viewport_->setTransferFunction(tf_.buildLutRgba(), tfActive_);
     for (int slot = 0; slot < 3; ++slot) {
         if (!cachedReady_[static_cast<std::size_t>(slot)])
             continue;
@@ -1157,26 +1170,27 @@ void Seismic3DViewPanel::applyTransferFunction() {
             // 值纹理直传（渲染器按 LUT 取色）
             const SgySliceType type = slot == 0 ? SgySliceType::Inline
                                   : (slot == 1 ? SgySliceType::Xline : SgySliceType::Time);
-            viewport_->updateSlice(s, type, cachedIndex_[static_cast<std::size_t>(slot)],
-                                   cachedSlices_[static_cast<std::size_t>(slot)]);
+            ok = viewport_->updateSlice(s, type, cachedIndex_[static_cast<std::size_t>(slot)],
+                                        cachedSlices_[static_cast<std::size_t>(slot)]) && ok;
         } else if (customCmapActive_) {
-            recolorizeSlice(s);
+            ok = recolorizeSlice(s) && ok;
         } else {
             // 引擎预烘焙 rgba 副本仍在缓存里
             const SgySliceType type = slot == 0 ? SgySliceType::Inline
                                   : (slot == 1 ? SgySliceType::Xline : SgySliceType::Time);
-            viewport_->updateSlice(s, type, cachedIndex_[static_cast<std::size_t>(slot)],
-                                   cachedSlices_[static_cast<std::size_t>(slot)]);
+            ok = viewport_->updateSlice(s, type, cachedIndex_[static_cast<std::size_t>(slot)],
+                                        cachedSlices_[static_cast<std::size_t>(slot)]) && ok;
         }
     }
     for (int layer = 0; layer < SeismicSliceRenderer::kMaxStackLayers; ++layer) {
         if (!cachedStackReady_[static_cast<std::size_t>(layer)])
             continue;
-        viewport_->updateStackLayer(layer, cachedStackSamples_[static_cast<std::size_t>(layer)],
-                                    cachedStackImages_[static_cast<std::size_t>(layer)]);
+        ok = viewport_->updateStackLayer(layer, cachedStackSamples_[static_cast<std::size_t>(layer)],
+                                         cachedStackImages_[static_cast<std::size_t>(layer)]) && ok;
     }
     if (cachedLineReady_ && cachedLinePath_.size() >= 2)
-        viewport_->updateLineSlice(cachedLinePath_, cachedLineImage_); // D7.2 重喂
+        ok = viewport_->updateLineSlice(cachedLinePath_, cachedLineImage_) && ok; // D7.2 重喂
+    return ok;
 }
 
 // ---- D7.2 任意斜剖面 / 栅栏 ----
@@ -1197,6 +1211,7 @@ bool Seismic3DViewPanel::enterFenceSectionPick() {
 // 拾取路径 → 任意剖面取数（服务异步；BuildLineSection 同步回落）→ 贴入 3D。
 // 两点=斜剖面、N 点=栅栏——同一通道（BuildLineSection 原生多段折线）。
 void Seismic3DViewPanel::requestLineSection(const std::vector<glm::ivec2> &pathPoints) {
+    agentBridge().beforeUnsupportedMode(QStringLiteral("line_content"));
     auto vol = volume();
     if (!vol || !vol->IsLoaded() || pathPoints.size() < 2)
         return;
@@ -1256,11 +1271,13 @@ void Seismic3DViewPanel::clearLineSection() {
 void Seismic3DViewPanel::setWells(const std::vector<Seismic3DWell> &wells) {
     lastWells_ = wells;
     viewport_->setWells(wellsVisible_ ? wells : std::vector<Seismic3DWell>{});
+    agentBridge().noteWellsDatasetChanged();
 }
 
 // ---- D7.3 层位面 + overlay 显隐 ----
 void Seismic3DViewPanel::setHorizons(const QStringList &names,
                                      const std::vector<SeismicHorizonGrid> &grids) {
+    agentBridge().beforeOverlayDatasetChange();
     std::vector<Seismic3DHorizonSurface> items;
     items.reserve(grids.size());
     // 层位兜底色板（数据符号色，非 UI token；主呈色是 twt→彩虹谱逐顶点映射）
@@ -1290,15 +1307,15 @@ void Seismic3DViewPanel::setHorizons(const QStringList &names,
     }
     viewport_->setHorizons(items);
     rebuildOverlayMenu();
+    agentBridge().noteOverlayDatasetChanged(agentHorizonVertexCount(grids));
 }
 
 void Seismic3DViewPanel::setHorizonVisible(const QString &name, bool visible) {
-    const int idx = overlayHorizonNames_.indexOf(name);
-    if (idx < 0)
-        return;
-    viewport_->setHorizonVisible(idx, visible);
-    rebuildOverlayMenu();
-    emit horizonVisibilityChanged(name, visible);
+    setHorizonVisibleAt(overlayHorizonNames_.indexOf(name), visible);
+}
+
+void Seismic3DViewPanel::setHorizonVisibleAt(int index, bool visible) {
+    agentBridge().userSetHorizonVisibleAt(index, visible);
 }
 
 bool Seismic3DViewPanel::isHorizonVisible(const QString &name) const {
@@ -1311,6 +1328,7 @@ QStringList Seismic3DViewPanel::horizonNames() const {
 }
 
 void Seismic3DViewPanel::setWellLabelsVisible(bool visible) {
+    agentBridge().noteUserField(QStringLiteral("well_labels"));
     viewport_->setWellLabelsVisible(visible);
 }
 
@@ -1318,44 +1336,7 @@ bool Seismic3DViewPanel::wellLabelsVisible() const {
     return viewport_ && viewport_->wellLabelsVisible();
 }
 
-// checkable 菜单：井/标注总开关 + 逐层位开关。动作态即真值——外部经
-// setHorizonVisible 改动后重建，菜单内点击只拨视口不重建（发射中删动作
-// 的悬空风险）。
-void Seismic3DViewPanel::rebuildOverlayMenu() {
-    if (!overlayMenu_)
-        return;
-    overlayMenu_->clear();
-    QAction *actWells = overlayMenu_->addAction(tr("井轨迹"));
-    actWells->setCheckable(true);
-    actWells->setChecked(wellsVisible_);
-    connect(actWells, &QAction::toggled, this, [this](bool on) {
-        wellsVisible_ = on;
-        viewport_->setWells(on ? lastWells_ : std::vector<Seismic3DWell>{});
-        emit wellVisibilityChanged(on);
-    });
-    QAction *actLabels = overlayMenu_->addAction(tr("井名标注"));
-    actLabels->setCheckable(true);
-    actLabels->setChecked(viewport_ && viewport_->wellLabelsVisible());
-    connect(actLabels, &QAction::toggled, this, [this](bool on) {
-        viewport_->setWellLabelsVisible(on);
-    });
-    if (!overlayHorizonNames_.isEmpty()) {
-        overlayMenu_->addSeparator();
-        const QStringList names = overlayHorizonNames_;
-        for (int i = 0; i < names.size(); ++i) {
-            const QString &name = names[i];
-            QAction *act = overlayMenu_->addAction(name);
-            act->setCheckable(true);
-            act->setChecked(viewport_ && viewport_->isHorizonVisible(i));
-            connect(act, &QAction::toggled, this, [this, name](bool on) {
-                const int idx = overlayHorizonNames_.indexOf(name);
-                if (idx >= 0)
-                    viewport_->setHorizonVisible(idx, on);
-                emit horizonVisibilityChanged(name, on);
-            });
-        }
-    }
-}
+// checkable 菜单在 agent bridge TU 构建（仅窄接缝搬移，语义不变）。
 
 void Seismic3DViewPanel::setSecondaryVolume(std::shared_ptr<const SgyVolume> secondary) {
     viewport_->setSecondaryVolume(std::move(secondary));
@@ -1367,6 +1348,8 @@ bool Seismic3DViewPanel::hasSecondaryVolume() const {
 
 // ---- D3.1 体渲染（切片堆叠）----
 void Seismic3DViewPanel::setStackModeEnabled(bool enabled) {
+    if (enabled)
+        agentBridge().beforeUnsupportedMode(QStringLiteral("stack_content"));
     stackMode_ = enabled;
     viewport_->setStackVisible(enabled);
     if (enabled)
@@ -1530,6 +1513,7 @@ void Seismic3DViewPanel::persistCameraBookmarks() const {
 }
 
 void Seismic3DViewPanel::saveCameraBookmark(const QString &name) {
+    agentBridge().noteUserField(QStringLiteral("camera"));
     CamBookmark bm;
     bm.name = name;
     bm.state = viewport_->camera().state();
@@ -1542,6 +1526,7 @@ void Seismic3DViewPanel::saveCameraBookmark(const QString &name) {
 void Seismic3DViewPanel::applyCameraBookmark(int index) {
     if (index < 0 || index >= camBookmarks_.size())
         return;
+    agentBridge().noteUserField(QStringLiteral("camera"));
     viewport_->camera().setState(camBookmarks_[index].state);
     viewport_->update();
 }
@@ -1557,6 +1542,7 @@ QStringList Seismic3DViewPanel::cameraBookmarkNames() const {
 void Seismic3DViewPanel::activateFallback() {
     if (fallbackActive_)
         return;
+    agentBridge().beforeUnsupportedMode(QStringLiteral("fallback"));
     fallbackActive_ = true;
     fallback_ = new Seismic3DFallbackWidget(this);
     if (auto *mainLay = qobject_cast<QVBoxLayout *>(layout())) {
@@ -1564,6 +1550,7 @@ void Seismic3DViewPanel::activateFallback() {
         viewport_->hide();
         mainLay->insertWidget(idx < 0 ? mainLay->count() : idx, fallback_, 1);
     }
+    agentBridge().noteFallbackActivated();
     // 已缓存的切片喂给回退件
     for (int slot = 0; slot < 3; ++slot)
         if (cachedReady_[static_cast<std::size_t>(slot)])

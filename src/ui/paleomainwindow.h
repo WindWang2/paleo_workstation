@@ -274,6 +274,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     // AgentSeismicDisplayAdapter（窄接线，parent=主窗；幂等）。主剖面 dock 未建
     // 的小环境返回 nullptr（组装根按未安装处理）。不开放任意 QWidget 查询。
     class AgentSeismicDisplayAdapter *attachAgentSeismicDisplay();
+    // M5：主三维场景显示适配器工厂——只登记主窗持有的 m_seismic3dPanel，
+    // 幂等；不扫描全应用、不创建/显示视图。
+    class AgentSeismic3DDisplayAdapter *attachAgentSeismic3DDisplay();
     // 方向68：Python 脚本面——底栏加「Python 脚本」+「Python REPL（实验性）」
     // 页签，挂 AppContext 持有的 PythonConsoleController。返回脚本面板指针，
     // 供组装根把 importRequested 接到 DataImportService（视图不碰 io）。幂等。

@@ -146,4 +146,11 @@ void SeismicCameraController::setState(const CameraState &st) {
     target_ = st.target;
 }
 
+void SeismicCameraController::setExactNativeState(const CameraState &st) {
+    yaw_ = st.yaw;
+    pitch_ = st.pitch;
+    distance_ = st.distance;
+    target_ = st.target;
+}
+
 } // namespace seismic

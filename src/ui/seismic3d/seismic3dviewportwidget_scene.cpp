@@ -15,6 +15,8 @@
 namespace seismic {
 
 void Seismic3DViewportWidget::setStackVisible(bool visible) {
+    if (visible)
+        agentBridge().reportUnsupported(QStringLiteral("stack_content"));
     sliceRenderer_.SetStackVisible(visible);
     update();
 }
@@ -36,20 +38,23 @@ void Seismic3DViewportWidget::setStackLayerCount(int count) {
 
 void Seismic3DViewportWidget::setSliceAlpha(float alpha) {
     sliceRenderer_.SetSliceAlpha(alpha);
-    update();
+    agentBridge().noteRenderRequested();
 }
 
 // D7.1：LUT 重传（256B）。enable 翻转时切片/堆叠层纹理需按新模式重喂——
 // 由面板持有 values 缓存方（cachedSlices_/堆叠缓存）负责，视口只管 LUT。
-void Seismic3DViewportWidget::setTransferFunction(const std::vector<unsigned char> &lutRgba, bool enable) {
+bool Seismic3DViewportWidget::setTransferFunction(const std::vector<unsigned char> &lutRgba, bool enable) {
     tfLutBytes_ = lutRgba;
     tfActive_ = enable;
+    agentBridge().prepareTransferFunctionUpload();
     if (!glInitialized_ || lutRgba.size() != 256 * 4)
-        return;
+        return true;
     makeCurrent();
-    sliceRenderer_.SetTransferFunction(this, lutRgba, enable);
+    const bool ok = sliceRenderer_.SetTransferFunction(this, lutRgba, enable);
     doneCurrent();
+    agentBridge().noteTransferFunctionUploadResult(ok);
     update();
+    return ok;
 }
 
 QImage Seismic3DViewportWidget::grabViewportImage() {
@@ -75,6 +80,7 @@ void Seismic3DViewportWidget::setWells(const std::vector<Seismic3DWell> &wells) 
 
 // ---- D7.3 层位面 ----
 void Seismic3DViewportWidget::setFaultSceneMesh(const FaultSceneMesh &mesh) {
+    agentBridge().reportUnsupported(QStringLiteral("fault_content"));
     faultMesh_ = mesh;
     faultRenderer_.setMesh(mesh);
     if (glInitialized_) {
@@ -144,6 +150,8 @@ void Seismic3DViewportWidget::setWellLabelsVisible(bool visible) {
 }
 
 void Seismic3DViewportWidget::setSecondaryVolume(std::shared_ptr<const SgyVolume> secondary) {
+    if (secondary)
+        agentBridge().reportUnsupported(QStringLiteral("secondary_volume"));
     secondaryVolume_ = std::move(secondary);
     if (glInitialized_ && volume_ && volume_->IsLoaded()) {
         makeCurrent();

@@ -2,9 +2,11 @@
 #include "seismic3dfallback.h"
 
 #include <QPainter>
+#include <QWindow>
 #include "../paleotheme.h"
 
 #include <array>
+#include <algorithm>
 
 namespace seismic {
 
@@ -16,10 +18,29 @@ Seismic3DFallbackWidget::Seismic3DFallbackWidget(QWidget *parent)
 
 void Seismic3DFallbackWidget::setSlice(int slot, const QImage &image, const QString &label)
 {
+    setSlice(slot, image, label, contentRevision_, 0, renderRevision_);
+}
+
+void Seismic3DFallbackWidget::setSlice(int slot, const QImage &image, const QString &label,
+                                       quint64 contentRevision, quint64 cacheRevision,
+                                       quint64 renderRevision)
+{
     if (slot < 0 || slot > 2)
         return;
+    if (contentRevision != contentRevision_) {
+        clearSlices();
+        contentRevision_ = contentRevision;
+    }
     slices_[static_cast<std::size_t>(slot)] = image;
     labels_[static_cast<std::size_t>(slot)] = label;
+    renderRevision_ = std::max(renderRevision_, renderRevision);
+    auto &receipt = sliceReceipts_[static_cast<std::size_t>(slot)];
+    receipt.imageSet = !image.isNull();
+    receipt.contentRevision = contentRevision;
+    receipt.cacheRevision = cacheRevision;
+    receipt.renderRevision = renderRevision_;
+    receipt.painted = false;
+    receipt.presented = false;
     update();
 }
 
@@ -27,7 +48,35 @@ void Seismic3DFallbackWidget::clearSlices()
 {
     slices_.fill(QImage());
     labels_.fill(QString());
+    sliceReceipts_.fill({});
     update();
+}
+
+void Seismic3DFallbackWidget::prepareContent(quint64 contentRevision)
+{
+    if (contentRevision == contentRevision_)
+        return;
+    clearSlices();
+    contentRevision_ = contentRevision;
+}
+
+Seismic3DFallbackWidget::Receipt Seismic3DFallbackWidget::receipt() const
+{
+    Receipt out;
+    out.visible = isVisible();
+    const QWidget *topLevel = window();
+    const QWindow *handle = topLevel ? topLevel->windowHandle() : nullptr;
+    out.exposed = isVisible() && handle && handle->isExposed();
+    out.contentRevision = contentRevision_;
+    out.renderRevision = renderRevision_;
+    out.paintSerial = paintSerial_;
+    out.sliceReceipts = sliceReceipts_;
+    return out;
+}
+
+void Seismic3DFallbackWidget::setRenderAdvancedCallback(std::function<void()> callback)
+{
+    renderAdvancedCallback_ = std::move(callback);
 }
 
 void Seismic3DFallbackWidget::paintEvent(QPaintEvent *)
@@ -86,6 +135,19 @@ void Seismic3DFallbackWidget::paintEvent(QPaintEvent *)
         p.drawText(QRect(cell.left() + 4, cell.top() + 4, cell.width() - 8, 14),
                    Qt::AlignLeft | Qt::AlignVCenter, label);
     }
+    ++paintSerial_;
+    const QWidget *topLevel = window();
+    const QWindow *handle = topLevel ? topLevel->windowHandle() : nullptr;
+    const bool presented = isVisible() && handle && handle->isExposed();
+    for (auto &receipt : sliceReceipts_) {
+        if (!receipt.imageSet || receipt.contentRevision != contentRevision_)
+            continue;
+        receipt.painted = true;
+        receipt.presented = presented;
+        receipt.renderRevision = renderRevision_;
+    }
+    if (renderAdvancedCallback_)
+        renderAdvancedCallback_();
 }
 
 } // namespace seismic

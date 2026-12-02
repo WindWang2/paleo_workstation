@@ -120,6 +120,7 @@ private slots:
                            m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                            m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
                            m_ctx->layoutSvc(), m_ctx->taskSvc());
+    m_win->attachWorkbench(m_ctx->mappingWorkbench());
     m_win->attachDocumentSession(m_ctx->documentSession());
     bindCapabilityDispatcher(m_win->commandDispatcher(), m_ctx->capabilityHost());
     m_win->show();
@@ -172,9 +173,6 @@ private slots:
     {
       if (s.kind == CommandKind::Compute && !(s.surfaces & ~int(SurfaceAgent)))
         continue; // 纯 Agent 计算命令：由网关桥直接执行，不需 UI 接线
-      // 随编图工作台装配接线（attachMappingEditBasisEntry）；工作台未装配时入口本身也不存在。
-      if (s.commandId == QLatin1String("compose.editBasis") || s.commandId == QLatin1String("compose.references"))
-        continue;
       if (!m_win->commandDispatcher()->isBound(s.commandId))
         unbound << s.commandId;
     }

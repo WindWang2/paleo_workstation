@@ -304,6 +304,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     void setSharedPreviewServices(PreviewDocService *previewDoc,
                                   seismic::SeismicTaskService *seismicSvc);
 
+signals:
+    void projectReadOnlyChanged(bool readOnly);
+
 private:
     // A-W1 的装配分步（attachWorkflows/attachSections 已超函数体预算，只减不增）：
     // 共享实例优先、窗口兜底自建；dock 服务注入先于 link 早退。守卫在助手内。
@@ -714,7 +717,8 @@ public:
     bool commitPendingLayer(const QString &nativeId, QString *error);
     bool needsDraftSaveRetry(const QString &id) const;
     void bindWorkbenchSelection(MappingWorkbench *workbench);
-    void attachMappingEditBasisEntry(MappingWorkbench *workbench, MappingWorkbenchPage *page);
+    void activateMappingCanvas(MappingWorkbenchPage *page);
+    void attachMappingEntries(MappingWorkbench *workbench, MappingWorkbenchPage *page);
     void attachWorkbenchEvidence(EvidenceInteraction *evidence,
                                  const QList<MappingWorkbenchPage *> &pages);
     // 井预测修订域（_wells.cpp）：面板 dock、修订副本自动保存、画布右键

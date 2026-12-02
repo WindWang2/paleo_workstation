@@ -1,6 +1,7 @@
 // 层：视图
 #include "mappingtaskguide.h"
 
+#include "mappingbasemapselector.h"
 #include "mappingworkbenchpage.h"
 #include "../paleotheme.h"
 #include "../../workflow/mappingworkbench.h"
@@ -138,7 +139,8 @@ MappingTaskGuide::MappingTaskGuide(const QString &mode, MappingWorkbench *workbe
   buildSteps();
   connect(m_workbench, &MappingWorkbench::catalogBound, this, [this] {
     ++m_projectEpoch;
-    m_activeDraft.clear();
+    m_editingDraft.clear();
+    m_lastDraft.clear();
     m_draftTools.clear();
     refresh();
   });
@@ -197,7 +199,9 @@ void MappingTaskGuide::apply(int stage, const QString &hint, const QString &next
   m_next->setText(nextEnabled ? nextText : tr("请先完成上一步"));
   m_next->setEnabled(nextEnabled);
   m_next->setProperty("target", nextEnabled ? anchor : QString());
-  m_next->setToolTip(anchor == QLatin1String("resumeEdit") ? nextText : nextEnabled ? tr("滚到这一步的控件") : hint);
+  const bool runsAction = anchor == QLatin1String("resumeEdit") || anchor == QLatin1String("focusActiveDraft") ||
+                          anchor == QLatin1String("baseMapStart");
+  m_next->setToolTip(runsAction ? nextText : nextEnabled ? tr("滚到这一步的控件") : hint);
 }
 
 void MappingTaskGuide::markStep(const QString &id, bool done, bool current, bool blocked,
@@ -216,6 +220,12 @@ void MappingTaskGuide::markStep(const QString &id, bool done, bool current, bool
 void MappingTaskGuide::focusAnchor(const QString &name) {
   if (name.isEmpty() || !m_page)
     return;
+  if (name == QLatin1String("baseMapStart")) {
+    if (auto *start = m_page->findChild<QPushButton *>(name))
+      start->click();
+    return;
+  }
+  if (name == QLatin1String("focusActiveDraft")) { resumeDraft(m_editingDraft); return; }
   if (name == QLatin1String("resumeEdit")) { chooseDraft(); return; }
   if (name == QLatin1String("workbench.checkTopology") && !m_drafts.isEmpty()) {
     auto *page = qobject_cast<MappingWorkbenchPage *>(m_page);
@@ -307,35 +317,39 @@ void MappingTaskGuide::refreshCompose() {
     hint = tr("请先在画布上方选择层位。");
     enabled = false;
   } else if (!workCopy) {
-    hint = tr("选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。");
-    nextText = tr("去选基础图");
-    anchor = QStringLiteral("mappingBaseMapSelector");
+    auto *start = m_page->findChild<QPushButton *>(QStringLiteral("baseMapStart"));
+    hint = start ? start->toolTip() : tr("请选择基础图。");
+    if (start && start->isEnabled()) {
+      nextText = start->text();
+      anchor = QStringLiteral("baseMapStart");
+    } else {
+      nextText = tr("查看基础图设置");
+      anchor = QStringLiteral("mappingBaseMapSelector");
+    }
   } else if (pendingSave) {
     hint = explainBusy
-               ? tr("相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。")
-               : tr("相面已改。先检查拓扑，再保存新版本。导出要等保存之后。");
+               ? tr("解释草稿正在后台生成。可继续绘制，也可检查拓扑并保存新版本。")
+               : tr("可继续绘制相面。完成后检查拓扑、保存新版本，即可导出。");
     nextText = tr("去检查");
     anchor = QStringLiteral("workbench.checkTopology");
+  } else if (!draft.isEmpty() && draft == m_editingDraft) {
+    hint = tr("正在编辑「%1」。可在画布上继续绘制或修改相面。").arg(m_drafts.value(draft));
+    if (armed && drift) hint += QLatin1Char('\n') + tr("手动说明已改动，可在下方重新启用。");
+    else if (explainBusy) hint += QLatin1Char('\n') + tr("解释草稿正在后台生成。");
+    nextText = tr("返回画布");
+    anchor = QStringLiteral("focusActiveDraft");
   } else if (armed && drift) {
     hint = tr("可直接继续编图；手动解释表单已改动，如需采用新说明可在下方重新启用。");
-    nextText = tr("去编相面");
-    anchor = QStringLiteral("workbenchResults");
   } else if (explainBusy) {
     hint = tr("工作副本已就绪，可直接绘制、分割或合并相面；后台线程正在生成解释草稿。");
-    nextText = tr("去编相面");
-    anchor = QStringLiteral("workbenchResults");
   } else if (autoExplain) {
     hint = aiReady
                ? tr("工作副本已就绪，可直接绘制、分割、覆盖或合并相面。修改后 AI 会在后台线程自动生成解释草稿。")
                : tr("工作副本已就绪，可直接绘制、分割、覆盖或合并相面。修改后系统会在后台线程自动生成事实摘要（配置 AI 后自动启用 AI 生成）。");
-    nextText = tr("去编相面");
-    anchor = QStringLiteral("workbenchResults");
   } else {
     hint = tr("工作副本已就绪，可直接绘制、分割、覆盖或合并相面；解释说明可在需要时随时补充或手动生成。");
-    nextText = tr("去编相面");
-    anchor = QStringLiteral("workbenchResults");
   }
-  if (stage == 1) {
+  if (stage == 1 && anchor.isEmpty()) {
     nextText = draft.isEmpty() ? tr("选择要继续编辑的副本…") : tr("继续编辑 · %1").arg(m_drafts.value(draft));
     anchor = QStringLiteral("resumeEdit");
   }
@@ -371,6 +385,8 @@ void MappingWorkbenchPage::installTaskGuide(QVBoxLayout *outer) {
   connect(m_workbench, &MappingWorkbench::faciesEdited, guide, &MappingTaskGuide::refresh);
   connect(m_workbench, &MappingWorkbench::predictionBusyChanged, guide,
           [guide](bool) { guide->refresh(); });
+  if (auto *selector = findChild<MappingBaseMapSelector *>())
+    connect(selector, &MappingBaseMapSelector::startActionChanged, guide, &MappingTaskGuide::refresh);
   if (auto *inputs = findChild<QListWidget *>(QStringLiteral("workbenchInputs")))
     connect(inputs, &QListWidget::itemChanged, guide, [guide](QListWidgetItem *) { guide->refresh(); });
   if (auto *kind = findChild<QComboBox *>(QStringLiteral("predictionKind")))

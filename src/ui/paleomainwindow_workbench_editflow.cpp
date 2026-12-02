@@ -111,6 +111,9 @@ void PaleoMainWindow::attachWorkbenchCommands(
     impact->addPage(page);
     if (auto *guide = page->findChild<MappingTaskGuide *>()) guide->watchEditor(edit);
     context.page = page;
+    context.navigation.activateMappingCanvas = [this, page] {
+      if (page->mode() == QLatin1String("compose")) activateMappingCanvas(page);
+    };
     auto *commands = new MappingWorkbenchCommandController(context, page);
     connect(page, &MappingWorkbenchPage::commandRequested, commands,
             &MappingWorkbenchCommandController::handleCommand);

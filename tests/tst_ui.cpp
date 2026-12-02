@@ -1658,7 +1658,8 @@ class TestUiShell : public QObject
       auto *tree = m_win->findChild<QgsLayerTreeView *>("layerTreeView"); QVERIFY(tree); tree->setCurrentLayer(layer);
       QCOMPARE(editor->currentLayer(), layer);
       auto *master = editor->partitionCodeCombo(); QCOMPARE(master->count(), 3);
-      QVERIFY(!editor->actionPaintFacies()->isEnabled());
+      QCOMPARE(master->currentData().toInt(), 0);
+      QVERIFY(editor->actionPaintFacies()->isEnabled());
       auto *combo = m_win->categoryForPage("compose")->findChild<QComboBox *>("ribbonPartitionFaciesCode"); QVERIFY(combo);
       QVERIFY(QMetaObject::invokeMethod(combo, "activated", Qt::DirectConnection, Q_ARG(int, 2)));
       QCOMPARE(master->currentData().toInt(), 2); QVERIFY(editor->actionPaintFacies()->isEnabled());

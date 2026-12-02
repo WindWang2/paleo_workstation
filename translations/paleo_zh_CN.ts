@@ -13337,7 +13337,11 @@ Crossline: %3 ~ %4</source>
         <source>吸附到要素 %1</source>
         <translation>吸附到要素 %1</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/qgis/faciespartitiontool.cpp" line="153"/>
+        <source>本笔已取消，左键开始绘制下一个相面。</source>
+        <translation>本笔已取消，左键开始绘制下一个相面。</translation>
+    </message></context>
 <context>
     <name>FaciesPinMenu</name>
     <message>
@@ -15065,11 +15069,7 @@ Crossline: %3 ~ %4</source>
         <source>此图归属界面 %1，可作为当前子层段的空间参考。</source>
         <translation>此图归属界面 %1，可作为当前子层段的空间参考。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="21"/>
-        <source>1 · 选择基础图</source>
-        <translation>1 · 选择基础图</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="23"/>
         <source>按当前分类填写递增阈值，例如 10, 25</source>
@@ -15090,27 +15090,14 @@ Crossline: %3 ~ %4</source>
         <source>单因素分相阈值</source>
         <translation>单因素分相阈值</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25"/>
-        <source>采用并显示基础图</source>
-        <translation>采用并显示基础图</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25"/>
-        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51"/>
-        <source>以此建立编图成果</source>
-        <translation>以此建立编图成果</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="38"/>
         <source>从零编制</source>
         <translation>从零编制</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51"/>
-        <source>新建并开始编制</source>
-        <translation>新建并开始编制</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51"/>
         <source>请先导入古地理图或生成本层位的预测／单因素成果</source>
@@ -15131,11 +15118,7 @@ Crossline: %3 ~ %4</source>
         <source>阈值数须为分类数减一，且为有限递增数值</source>
         <translation>阈值数须为分类数减一，且为有限递增数值</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="59"/>
-        <source>生成独立成果版本，保留原始图件</source>
-        <translation>生成独立成果版本，保留原始图件</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="60"/>
         <source>请先在数据管理中导入本层位古地理图，或生成单因素／地震相图。</source>
@@ -15205,12 +15188,52 @@ Crossline: %3 ~ %4</source>
         <source>使用工区边界 · %1</source>
         <translation>使用工区边界 · %1</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="122"/>
-        <source>选择初始微相后，第一笔闭合面将确定整图编制范围。后续图斑在该范围内细分，首次保存前可撤销首笔。</source>
-        <translation>选择初始微相后，第一笔闭合面将确定整图编制范围。后续图斑在该范围内细分，首次保存前可撤销首笔。</translation>
-    </message>
-</context>
+
+<message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25"/>
+        <source>1 · 新建编图或选择基础图</source>
+        <translation>1 · 新建编图或选择基础图</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="40"/>
+        <source>显示基础图</source>
+        <translation>显示基础图</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="96"/>
+        <source>从零开始编图</source>
+        <translation>从零开始编图</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="100"/>
+        <source>编图范围</source>
+        <translation>编图范围</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="125"/>
+        <source>新建并开始编辑</source>
+        <translation>新建并开始编辑</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="126"/>
+        <source>将相栅格转为相面</source>
+        <translation>将相栅格转为相面</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="127"/>
+        <source>生成综合相图与相面</source>
+        <translation>生成综合相图与相面</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="127"/>
+        <source>建立副本并编辑</source>
+        <translation>建立副本并编辑</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="147"/>
+        <source>从零开始可直接新建相图。要沿用已有图件，请在下方选择基础图。</source>
+        <translation>从零开始可直接新建相图。要沿用已有图件，请在下方选择基础图。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="148"/>
+        <source>以所选基础图建立工作副本并进入相面编辑。</source>
+        <translation>以所选基础图建立工作副本并进入相面编辑。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="152"/>
+        <source>在画布上左键添加顶点，右键闭合并选择微相。首个相面确定编图范围，之后可在范围内继续绘制。</source>
+        <translation>在画布上左键添加顶点，右键闭合并选择微相。首个相面确定编图范围，之后可在范围内继续绘制。</translation>
+    </message></context>
 <context>
     <name>MappingEditBasis</name>
     <message>
@@ -15848,11 +15871,7 @@ Crossline: %3 ~ %4</source>
         <source>先在基础图里选择已有图件，或新建空白相图。建好后必须启用解释依据，分割相面才能完成。</source>
         <translation>先在基础图里选择已有图件，或新建空白相图。建好后必须启用解释依据，分割相面才能完成。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="312"/>
-        <source>去选基础图</source>
-        <translation>去选基础图</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/mappingtaskguide.cpp" line="315"/>
         <source>解释依据已启用。建立相图之后就可以绘制，并用分割切开相面。</source>
@@ -15883,11 +15902,7 @@ Crossline: %3 ~ %4</source>
         <source>重新启用</source>
         <translation>重新启用</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="327"/>
-        <source>相面已改。先检查拓扑，再保存新版本。导出要等保存之后。</source>
-        <translation>相面已改。先检查拓扑，再保存新版本。导出要等保存之后。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/mappingtaskguide.cpp" line="328"/>
         <source>去检查</source>
@@ -15898,11 +15913,7 @@ Crossline: %3 ~ %4</source>
         <source>依据已启用，可以分割相面：先在画布选中相面，再画一条穿过该面的分割线。新面继承原来的三级归属。</source>
         <translation>依据已启用，可以分割相面：先在画布选中相面，再画一条穿过该面的分割线。新面继承原来的三级归属。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="332"/>
-        <source>去编相面</source>
-        <translation>去编相面</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/mappingtaskguide.cpp" line="337"/>
         <source>启用后，随后的分割和改类会自动记下这些依据</source>
@@ -15930,14 +15941,8 @@ Crossline: %3 ~ %4</source>
         <source>3 保存输出</source>
         <translation>3 保存输出</translation>
     </message>
-    <message>
-        <source>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</source>
-        <translation>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</translation>
-    </message>
-    <message>
-        <source>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</source>
-        <translation>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</translation>
-    </message>
+
+
     <message>
         <source>可直接继续编图；手动解释表单已改动，如需采用新说明可在下方重新启用。</source>
         <translation>可直接继续编图；手动解释表单已改动，如需采用新说明可在下方重新启用。</translation>
@@ -15982,7 +15987,39 @@ Crossline: %3 ~ %4</source>
         <source>勾选地震体并设置聚类数。运行后可查看原始簇图或选择聚类面赋相。</source>
         <translation>勾选地震体并设置聚类数。运行后可查看原始簇图或选择聚类面赋相。</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="318"/>
+        <source>请选择基础图。</source>
+        <translation>请选择基础图。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="323"/>
+        <source>查看基础图设置</source>
+        <translation>查看基础图设置</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="328"/>
+        <source>解释草稿正在后台生成。可继续绘制，也可检查拓扑并保存新版本。</source>
+        <translation>解释草稿正在后台生成。可继续绘制，也可检查拓扑并保存新版本。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="329"/>
+        <source>可继续绘制相面。完成后检查拓扑、保存新版本，即可导出。</source>
+        <translation>可继续绘制相面。完成后检查拓扑、保存新版本，即可导出。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="335"/>
+        <source>正在编辑「%1」。可在画布上继续绘制或修改相面。</source>
+        <translation>正在编辑「%1」。可在画布上继续绘制或修改相面。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="336"/>
+        <source>手动说明已改动，可在下方重新启用。</source>
+        <translation>手动说明已改动，可在下方重新启用。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="330"/>
+        <source>解释草稿正在后台生成。</source>
+        <translation>解释草稿正在后台生成。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="338"/>
+        <source>返回画布</source>
+        <translation>返回画布</translation>
+    </message></context>
 <context>
     <name>MappingWorkbench</name>
     <message>
@@ -21489,11 +21526,7 @@ Crossline: %3 ~ %4</source>
         <source>新建 / 覆盖相面</source>
         <translation>新建 / 覆盖相面</translation>
     </message>
-    <message>
-        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="21"/>
-        <source>选择目标微相，左键画面，右键完成；退格删上一点，Esc 结束；自动裁切原面并限制在原覆盖内</source>
-        <translation>选择目标微相，左键画面，右键完成；退格删上一点，Esc 结束；自动裁切原面并限制在原覆盖内</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="22"/>
         <source>合并所选相面</source>
@@ -21544,11 +21577,7 @@ Crossline: %3 ~ %4</source>
         <source>请先选择需要分割的相面</source>
         <translation>请先选择需要分割的相面</translation>
     </message>
-    <message>
-        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="74"/>
-        <source>请先选择目标微相</source>
-        <translation>请先选择目标微相</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="75"/>
         <source>请至少选择两个相邻相面</source>
@@ -21589,7 +21618,23 @@ Crossline: %3 ~ %4</source>
         <source>删除所选 %1 项</source>
         <translation>删除所选 %1 项</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="22"/>
+        <source>左键逐点绘制，右键闭合时确认微相。可提前选择目标微相，覆盖绘制会按已有范围裁切。</source>
+        <translation>左键逐点绘制，右键闭合时确认微相。可提前选择目标微相，覆盖绘制会按已有范围裁切。</translation>
+    </message><message>
+        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="75"/>
+        <source>请先设置微相分类</source>
+        <translation>请先设置微相分类</translation>
+    </message><message>
+        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="98"/>
+        <source>选择相面微相</source>
+        <translation>选择相面微相</translation>
+    </message><message>
+        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="98"/>
+        <source>这个相面属于哪个微相？</source>
+        <translation>这个相面属于哪个微相？</translation>
+    </message></context>
 <context>
     <name>PaleoLayerConfigPage</name>
     <message>
@@ -26606,7 +26651,23 @@ PDF：%3
         <source>地震层位道未重建：%1</source>
         <translation>地震层位道未重建：%1</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="264"/>
+        <source>工作副本已打开，无法启动相面绘制：%1</source>
+        <translation>工作副本已打开，无法启动相面绘制：%1</translation>
+    </message><message>
+        <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="863"/>
+        <source>左键逐点绘制相面，右键闭合。未选目标微相时，闭合后选择。</source>
+        <translation>左键逐点绘制相面，右键闭合。未选目标微相时，闭合后选择。</translation>
+    </message><message>
+        <location filename="../src/ui/paleomainwindow_workbench.cpp" line="523"/>
+        <source>请先选择层位</source>
+        <translation>请先选择层位</translation>
+    </message><message>
+        <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="429"/>
+        <source>工作副本已打开，请检查工程与编图范围的坐标配准。</source>
+        <translation>工作副本已打开，请检查工程与编图范围的坐标配准。</translation>
+    </message></context>
 <context>
     <name>PaleoMapBookController</name>
     <message>
@@ -46355,7 +46416,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>时深表（%1 个时间回落点未用）</source>
         <translation>时深表（%1 个时间回落点未用）</translation>
     </message>
-  </context>
+  <message>
+        <location filename="../src/workflow/sectionworkbench.cpp" line="241"/>
+        <location filename="../src/workflow/sectionworkbench.cpp" line="273"/>
+        <source>时深表无序或有效样点不足</source>
+        <translation>时深表无序或有效样点不足</translation>
+    </message></context>
 <context>
     <name>SegyReader</name>
     <message>
@@ -54641,7 +54707,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>井 %1 的时深表无效（有效样点不足），未参与井间地震</source>
         <translation>井 %1 的时深表无效（有效样点不足），未参与井间地震</translation>
     </message>
-  </context>
+  <message>
+        <location filename="../src/workflow/wellsectionworkflow.cpp" line="311"/>
+        <source>井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震</source>
+        <translation>井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震</translation>
+    </message><message>
+        <location filename="../src/workflow/wellsectionworkflow.cpp" line="330"/>
+        <source>时深表无效（有效样点不足或非单调）</source>
+        <translation>时深表无效（有效样点不足或非单调）</translation>
+    </message></context>
 <context>
     <name>WellSitingPanel</name>
     <message>
@@ -62951,6 +63025,9 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/services/commandspec.cpp" line="248"/>
         <source>多曲线聚类模型拟合与应用</source>
         <translation>多曲线聚类模型拟合与应用</translation>
+    </message><message>
+        <source>在当前层位新建空白相图并开始绘制</source>
+        <translation>在当前层位新建空白相图并开始绘制</translation>
     </message></context>
 
   <context>

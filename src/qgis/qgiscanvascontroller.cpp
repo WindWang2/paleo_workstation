@@ -25,6 +25,13 @@
 #include <QSettings>
 #include <algorithm>
 
+namespace {
+QgsRectangle initialGridExtent(QgsMapCanvas *canvas) {
+  const auto grid = QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
+  return paleo::mapreference::mapExtent(canvas, QgsRectangle(0, 0, 10000, 10000), grid);
+}
+}
+
 // §41.3 SelectionContext debounce: the broadcast chain (map→well→seismic→map)
 // must not ping-pong. The header fixes m_broadcasting as the public in-flight
 // flag; nesting depth and the coalesce ("a re-broadcast is owed") bit are
@@ -172,8 +179,10 @@ void QgisCanvasController::bindProject()
         delete m_bridge;
         m_bridge = new QgsLayerTreeMapCanvasBridge( p->layerTreeRoot(), m_canvas, this );
         m_bridge->setAutoSetupOnFirstLayer(false);
-        if ( emptyProject )
-          m_canvas->setExtent( QgsRectangle( 0, 0, 10000, 10000 ) );
+        if (emptyProject) {
+          const auto extent = initialGridExtent(m_canvas);
+          if (!extent.isEmpty()) m_canvas->setExtent(extent);
+        }
       }
     } );
   if (svc)
@@ -252,6 +261,30 @@ void QgisCanvasController::zoomToFullExtent()
 void QgisCanvasController::setLayerResolver( LayerResolver resolver )
 {
   m_layerResolver = std::move( resolver );
+}
+
+bool QgisCanvasController::prepareDrawingExtent(const QString &boundaryLayerId)
+{
+  if (!m_canvas) return false;
+  const auto current = m_canvas->extent();
+  QgsRectangle extent;
+  if (!boundaryLayerId.isEmpty()) {
+    auto *boundary = m_layerResolver ? m_layerResolver(boundaryLayerId) : nullptr;
+    if (!boundary) return false;
+    extent = paleo::mapreference::mapExtent(m_canvas, boundary->extent(), boundary->crs());
+    if (extent.isEmpty()) return false;
+    if (!current.isEmpty() && current.intersects(extent)) return true;
+    extent.scale(1.08);
+  } else {
+    if (!current.isEmpty()) return true;
+    zoomToFullExtent();
+    if (!m_canvas->extent().isEmpty()) return true;
+    extent = initialGridExtent(m_canvas);
+    if (extent.isEmpty()) return false;
+  }
+  m_canvas->setExtent(extent);
+  m_canvas->refresh();
+  return true;
 }
 
 void QgisCanvasController::zoomToLayer( const QString &layerId )

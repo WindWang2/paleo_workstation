@@ -64,3 +64,9 @@
 修复后再次执行：contract 7/7、native 7/7、render 3/3（真实 xcb/GL+fallback）、Pi 3/3；Source gates 全绿；H1 全工具表 160092 B 仍为任务书声明的既有结构缺口。未使用抬限额、删断言、QSKIP 冒充或修改其他方向。
 
 独立 Agent 复审又发现 alpha 组接管映射遗漏及两处 Minor 残留，已补 `alpha↔slice_alpha` 映射、native alpha render revision、inspect 合同与 adapter 同为 32 位索引、英文 dispatch/points 译文。最终复审结论为 **no Blocker or Major remains**。
+
+## 交付
+
+- PR：[WindWang2/paleo_workstation#1153](https://github.com/WindWang2/paleo_workstation/pull/1153)，base `master`，head `codex/paleo-m5-agent-seismic3d-display-atoms-20261201`。
+- 生产实现与初始审查修复提交：`3e584079`（feat）与 `6b8ee2e7`（alpha/evidence bounds follow-up）。
+- 已执行 `git fetch origin && git rebase origin/master`，rebase 后 Source gates 与四类 M5 验收再次通过；远端分支已推送，未推 master、未自行合并。

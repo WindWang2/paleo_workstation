@@ -321,7 +321,7 @@ MappingExplanationService::MappingExplanationService(QObject *parent)
 
 MappingExplanationService::~MappingExplanationService() {
   m_generation->fetch_add(1);
-  if (m_worker && m_thread.isRunning()) {
+  if (m_worker && m_thread && m_thread->isRunning()) {
     QMetaObject::invokeMethod(
         m_worker,
         [worker = m_worker] {
@@ -329,10 +329,27 @@ MappingExplanationService::~MappingExplanationService() {
           QThread::currentThread()->quit();
         },
         Qt::QueuedConnection);
-    if (!m_thread.wait(5000)) {
-      m_thread.quit();
-      m_thread.wait(2000);
+    if (!m_thread->wait(5000)) {
+      m_thread->quit();
+      if (!m_thread->wait(2000)) {
+        // #1089：超时后禁止 delete 仍在运行的 worker，否则跨线程 UAF，
+        // 随后成员 QThread 在运行态析构会 abort。改将线程/worker 移交延迟回收。
+        qWarning("MappingExplanationService: worker thread did not exit; handing off to avoid UAF");
+        auto *thread = m_thread;
+        auto *worker = m_worker;
+        m_thread = nullptr;
+        m_worker = nullptr;
+        thread->setParent(nullptr);
+        QObject::connect(thread, &QThread::finished, worker, &QObject::deleteLater);
+        QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+        finishTaskIfIdle();
+        return;
+      }
     }
+  }
+  if (m_thread) {
+    delete m_thread;
+    m_thread = nullptr;
   }
   delete m_worker;
   m_worker = nullptr;
@@ -371,12 +388,16 @@ QString MappingExplanationService::statusText() const {
 void MappingExplanationService::ensureWorker() {
   if (m_worker)
     return;
-  m_thread.setObjectName(QStringLiteral("PaleoMappingExplain"));
+  if (!m_thread) {
+    m_thread = new QThread;
+    m_thread->setObjectName(QStringLiteral("PaleoMappingExplain"));
+  }
   m_worker = new Worker(m_generation);
-  m_worker->moveToThread(&m_thread);
+  m_worker->moveToThread(m_thread);
   connect(m_worker, &Worker::completed, this,
           &MappingExplanationService::onWorkerFinished, Qt::QueuedConnection);
-  m_thread.start();
+  if (!m_thread->isRunning())
+    m_thread->start();
 }
 
 void MappingExplanationService::beginTaskIfNeeded(const QString &layerId, bool useAi) {
@@ -426,7 +447,7 @@ QString MappingExplanationService::enqueue(MappingExplanationRequest request) {
 
 void MappingExplanationService::cancelAll() {
   m_generation->fetch_add(1);
-  if (m_worker && m_thread.isRunning()) {
+  if (m_worker && m_thread && m_thread->isRunning()) {
     QMetaObject::invokeMethod(
         m_worker,
         [worker = m_worker] { worker->cancelAll(); },

@@ -234,23 +234,42 @@ bool MapVersionController::resumePendingWorkCommit(const QString &horizon, MapVe
     m_saveCapture.reset();
     return false;
   }
-  for (const auto &layer : m_saveCapture->layers) {
-    if (!layer.hadEditBuffer) continue;
-    auto *vector = layer.layer.data();
-    if (!vector) { m_saveCapture.reset(); return false; }
-    if (!vector->isEditable()) continue;
-    const int undoCount = vector->undoStack() ? vector->undoStack()->count() : 0;
-    if (undoCount != layer.undoCount) { m_saveCapture.reset(); return false; }
+  const bool retainOnly = m_saveCapture->pendingStage == QLatin1String("retain");
+  if (!retainOnly) {
+    for (const auto &layer : m_saveCapture->layers) {
+      if (!layer.hadEditBuffer) continue;
+      auto *vector = layer.layer.data();
+      if (!vector) { m_saveCapture.reset(); return false; }
+      if (!vector->isEditable()) continue;
+      const int undoCount = vector->undoStack() ? vector->undoStack()->count() : 0;
+      if (undoCount != layer.undoCount) { m_saveCapture.reset(); return false; }
+    }
+    QString commitError;
+    const bool committed = commitCapturedEdits(&commitError);
+    if (!committed) {
+      if (out) *out = m_store->latest(horizon);
+      const auto message = tr("版本已保存（v%1），后续工作副本提交未完成：%2")
+                               .arg(m_saveCapture->version).arg(commitError);
+      setError(error, message);
+      m_saveCapture->pendingStage = QStringLiteral("work_commit");
+      noteOutcome(SaveOutcome::Kind::SavedFollowUpPending, m_saveCapture->version, horizon, message,
+                  QStringLiteral("work_commit"));
+      return true;
+    }
+    m_saveCapture->pendingStage = QStringLiteral("retain");
   }
-  QString commitError;
-  const bool committed = commitCapturedEdits(&commitError);
-  if (!committed) {
+  QString retainError;
+  if (m_saveFault == SaveFault::RetainCitations)
+    retainError = tr("引用保留未完成");
+  if (m_saveFault == SaveFault::RetainCitations ||
+      !retainMapCitations(m_catalog, horizon, m_saveCapture->version, m_saveCapture->provenance, &retainError)) {
     if (out) *out = m_store->latest(horizon);
-    const auto message = tr("版本已保存（v%1），后续工作副本提交未完成：%2")
-                             .arg(m_saveCapture->version).arg(commitError);
+    const auto message = tr("版本已保存（v%1），引用保留未完成：%2")
+                             .arg(m_saveCapture->version).arg(retainError);
     setError(error, message);
+    m_saveCapture->pendingStage = QStringLiteral("retain");
     noteOutcome(SaveOutcome::Kind::SavedFollowUpPending, m_saveCapture->version, horizon, message,
-                QStringLiteral("work_commit"));
+                QStringLiteral("retain"));
     return true;
   }
   const auto saved = m_store->latest(horizon);
@@ -490,14 +509,24 @@ MapVersion MapVersionController::saveVersion( const QString &horizon, const QVar
   if (!commitCapturedEdits(&commitError)) {
     const auto message = tr("版本已保存（v%1），后续工作副本提交未完成：%2").arg(v.version).arg(commitError);
     setError(error, message);
+    if (m_saveCapture) {
+      m_saveCapture->pendingStage = QStringLiteral("work_commit");
+      m_saveCapture->provenance = frozenProvenance;
+    }
     noteOutcome(SaveOutcome::Kind::SavedFollowUpPending, v.version, horizon, message, QStringLiteral("work_commit"));
     emit versionSaved(horizon, v.version);
     return v;
   }
   clearAllTokens();
-  rememberImmutableAssets(v, declared);
+  if (m_saveCapture) {
+    m_saveCapture->pendingStage = QStringLiteral("retain");
+    m_saveCapture->provenance = frozenProvenance;
+  }
   QString retainError;
-  if (!retainMapCitations(m_catalog, horizon, v.version, frozenProvenance, &retainError)) {
+  if (m_saveFault == SaveFault::RetainCitations)
+    retainError = tr("引用保留未完成");
+  if (m_saveFault == SaveFault::RetainCitations ||
+      !retainMapCitations(m_catalog, horizon, v.version, frozenProvenance, &retainError)) {
     qWarning("MapVersionController: retainMapCitations failed after saveVersion(%s v%d): %s",
              qPrintable(horizon), v.version, qPrintable(retainError));
     const auto message = tr("版本已保存（v%1），引用保留未完成：%2").arg(v.version).arg(retainError);
@@ -506,6 +535,7 @@ MapVersion MapVersionController::saveVersion( const QString &horizon, const QVar
     emit versionSaved(horizon, v.version);
     return v;
   }
+  rememberImmutableAssets(v, declared);
   if (error) error->clear();
   noteOutcome(SaveOutcome::Kind::Saved, v.version, horizon, {}, QStringLiteral("complete"));
   if (m_saveCapture && m_saveCapture->pendingLayers.isEmpty()) m_saveCapture.reset();

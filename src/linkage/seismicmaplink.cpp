@@ -1,5 +1,6 @@
 // 层：功能
 #include "seismicmaplink.h"
+#include <QDebug>
 #include <QSet>
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "domain/seismic/sectionwellprojector.h"
@@ -99,12 +100,19 @@ void SeismicMapLink::setGridGeometry(const SurveyGridGeometry &geom)
 
 void SeismicMapLink::setActiveVolume(std::shared_ptr<const seismic::SgyVolume> volume)
 {
-  m_volume = volume;
-  m_sourceCrs.clear();
-  m_gridGeom = {};
-  if(volume){QString error;
-    if(!paleo::readSeismicSourceCrs(paleo::fromFsPath(volume->Path()),m_sourceCrs,&error)){emit sectionVolumeChanged(volume);return;}
+  // LNK-06：先校验源 CRS，失败不得清空当前测网/CRS，也不得广播「体已切换」。
+  QString sourceCrs;
+  if (volume) {
+    QString error;
+    if (!paleo::readSeismicSourceCrs(paleo::fromFsPath(volume->Path()), sourceCrs, &error)) {
+      qWarning() << "SeismicMapLink: failed to read source CRS for volume"
+                 << paleo::fromFsPath(volume->Path()) << ":" << error;
+      return;
+    }
   }
+  m_volume = volume;
+  m_sourceCrs = sourceCrs;
+  m_gridGeom = {};
   if (volume && volume->Index()) {
     const auto mapper = seismic::SgyCoordinateMapper::Fit(*volume->Index());
     if (mapper.valid()) {

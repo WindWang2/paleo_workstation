@@ -544,6 +544,58 @@ private slots:
     QCOMPARE(confirmed->customProperty(QStringLiteral("paleoCrsProvenance")).toString(),
              QStringLiteral("confirmed_project_crs"));
   }
+
+  // QGS-14：缓存中的无效层必须被丢弃并按清单重建。
+  void instantiateRebuildsInvalidCachedLayer()
+  {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    LayerManifest manifest(tmp.filePath(QStringLiteral("project.sqlite")));
+    QVERIFY(manifest.open());
+    QgisLayerService svc(nullptr, &manifest);
+    QVERIFY(svc.declare(decl(QStringLiteral("facies.T1"), QStringLiteral("T1"))));
+    QString err;
+    auto *first = svc.instantiate(QStringLiteral("facies.T1"), &err);
+    QVERIFY2(first && first->isValid(), qPrintable(err));
+    first->setDataSource(QStringLiteral("/nonexistent/missing-qgs14.gpkg|layername=basin"),
+                         QStringLiteral("broken"), QStringLiteral("ogr"));
+    QVERIFY(!first->isValid());
+    const QString brokenId = first->id();
+    auto *rebuilt = svc.instantiate(QStringLiteral("facies.T1"), &err);
+    QVERIFY2(rebuilt && rebuilt->isValid(), qPrintable(err));
+    QVERIFY(!rebuilt->source().contains(QStringLiteral("missing-qgs14")));
+    QVERIFY(!QgsProject::instance()->mapLayer(brokenId));
+    QCOMPARE(QgsProject::instance()->mapLayer(rebuilt->id()), rebuilt);
+  }
+
+  // QGS-15：setActiveHorizon 不得静默回滚未保存编辑。
+  void setActiveHorizonRefusesUnsavedEdits()
+  {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString gpkgCopy = tmp.filePath(QStringLiteral("facies_copy.gpkg"));
+    QVERIFY(QFile::copy(fixtureGpkg(), gpkgCopy));
+    LayerManifest manifest(tmp.filePath(QStringLiteral("project.sqlite")));
+    QVERIFY(manifest.open());
+    QgisLayerService svc(nullptr, &manifest);
+    LayerDeclaration t1 = decl(QStringLiteral("facies.T1"), QStringLiteral("T1"));
+    t1.source = gpkgCopy + QStringLiteral("|layername=basin");
+    QVERIFY(svc.declare(t1));
+    QVERIFY(svc.declare(decl(QStringLiteral("facies.T2"), QStringLiteral("T2"))));
+    svc.setActiveHorizon(QStringLiteral("T1"));
+    auto *vl = qobject_cast<QgsVectorLayer *>(svc.layer(QStringLiteral("facies.T1")));
+    QVERIFY(vl && vl->isValid());
+    QVERIFY(vl->startEditing());
+    QVERIFY(vl->isEditable());
+    svc.setActiveHorizon(QStringLiteral("T2"));
+    QCOMPARE(svc.activeHorizon(), QStringLiteral("T1"));
+    QVERIFY(vl->isEditable());
+    QVERIFY(svc.isInstantiated(QStringLiteral("facies.T1")));
+    QVERIFY(vl->rollBack());
+    svc.setActiveHorizon(QStringLiteral("T2"));
+    QCOMPARE(svc.activeHorizon(), QStringLiteral("T2"));
+    QVERIFY(!svc.isInstantiated(QStringLiteral("facies.T1")));
+  }
 };
 
 int main(int argc, char *argv[])

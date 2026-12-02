@@ -1212,7 +1212,7 @@ void MappingWorkbench::materializePendingExplanations(QgsVectorLayer *layer, con
   const auto version = versionForLayer(layerId);
   const auto horizon = declaration(layerId).horizon;
   const auto schema = layerFaciesSchema(version);
-  bool modifiedSidecar = false;
+  QStringList pendingUids;
   auto it = layer->getFeatures();
   QgsFeature feature;
   while (it.nextFeature(feature)) {
@@ -1240,9 +1240,7 @@ void MappingWorkbench::materializePendingExplanations(QgsVectorLayer *layer, con
         break;
       }
     if (exists) {
-      generated.insert(QStringLiteral("materialized"), true);
-      m_generatedExplanations[layerId].insert(uid, generated);
-      modifiedSidecar = true;
+      pendingUids << uid;
       continue;
     }
     const bool ai = generated.value(QStringLiteral("ai_generated")).toBool();
@@ -1276,14 +1274,37 @@ void MappingWorkbench::materializePendingExplanations(QgsVectorLayer *layer, con
                                 interpretation.value(QStringLiteral("revision"), 0).toULongLong(),
                                 &next, &err) &&
         store(layer, feature.id(), next)) {
-      generated.insert(QStringLiteral("materialized"), true);
-      m_generatedExplanations[layerId].insert(uid, generated);
-      modifiedSidecar = true;
+      pendingUids << uid;
     }
   }
-  if (modifiedSidecar) {
-    QString writeError;
-    if (!saveDraftExplanations(layerId, &writeError))
-      emit errorOccurred(writeError.isEmpty() ? tr("自动解释草稿未能写入") : writeError);
+  // #1090：提交成功前不把 sidecar 标为 materialized，避免回滚后解释静默丢失。
+  m_pendingMaterializedUids.insert(layerId, pendingUids);
+}
+
+void MappingWorkbench::confirmMaterializedExplanations(const QString &layerId) {
+  const QStringList uids = m_pendingMaterializedUids.take(layerId);
+  if (uids.isEmpty())
+    return;
+  loadDraftExplanations(layerId);
+  auto &entries = m_generatedExplanations[layerId];
+  bool modified = false;
+  for (const QString &uid : uids) {
+    if (!entries.contains(uid))
+      continue;
+    auto generated = entries.value(uid);
+    if (generated.value(QStringLiteral("materialized")).toBool())
+      continue;
+    generated.insert(QStringLiteral("materialized"), true);
+    entries.insert(uid, generated);
+    modified = true;
   }
+  if (!modified)
+    return;
+  QString writeError;
+  if (!saveDraftExplanations(layerId, &writeError))
+    emit errorOccurred(writeError.isEmpty() ? tr("自动解释草稿未能写入") : writeError);
+}
+
+void MappingWorkbench::abortPendingMaterializedExplanations(const QString &layerId) {
+  m_pendingMaterializedUids.remove(layerId);
 }

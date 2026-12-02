@@ -52,6 +52,7 @@ class TestSurfaceGriddingThread : public QObject
   void workerThreadRegistersOnOwnerThread();
   void sameThreadRegistersInline();
   void edgeAlignedBarrierIsConsumedByGriddingMask();
+  void volumeReportCsvKeepsUnitAndValue(); // #1086
 };
 
 void TestSurfaceGriddingThread::workerThreadRegistersOnOwnerThread()
@@ -156,6 +157,33 @@ void TestSurfaceGriddingThread::edgeAlignedBarrierIsConsumedByGriddingMask()
            QString());
   QVERIFY2(o.barrierCells > 0,
            "edge-aligned barrier must rasterize into the last column (closed-domain contract)");
+}
+
+void TestSurfaceGriddingThread::volumeReportCsvKeepsUnitAndValue()
+{
+  SurfaceGriddingWorkflow::VolumeReport r;
+  r.cells = 4;
+  r.nullCells = 1;
+  r.positiveCells = 2;
+  r.negativeCells = 1;
+  r.cellArea = 25.0;
+  r.area = 75.0;
+  r.volume = 150.0;
+  r.absVolume = 200.0;
+  r.minThickness = 1.5;
+  r.maxThickness = 8.0;
+  r.meanThickness = 4.0;
+  for (const auto &unit : {QStringLiteral("m"), QStringLiteral("ft")}) {
+    r.linearUnit = unit;
+    const QString csv = r.csv();
+    QVERIFY2(csv.contains(QStringLiteral("cell_area_%1_2,25\n").arg(unit)), qPrintable(csv));
+    QVERIFY2(csv.contains(QStringLiteral("area_%1_2,75\n").arg(unit)), qPrintable(csv));
+    QVERIFY2(csv.contains(QStringLiteral("volume_z_units_times_area_%1_2,150\n").arg(unit)),
+             qPrintable(csv));
+    QVERIFY2(csv.contains(QStringLiteral("abs_volume_z_units_times_area_%1_2,200\n").arg(unit)),
+             qPrintable(csv));
+    QVERIFY(!csv.contains(QStringLiteral("cell_area_25_2,25")));
+  }
 }
 
 QTEST_GUILESS_MAIN(TestSurfaceGriddingThread)

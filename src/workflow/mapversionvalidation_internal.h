@@ -170,6 +170,10 @@ struct MapVersionSaveCapture {
   QVector<Layer> layers;
   QStringList committedLayers;
   QStringList pendingLayers;
+  // #1087：区分工作副本提交与引用保留两个待补步骤，避免 retain 失败后
+  // 下次保存把已提交层当成完成并跳过 retain 重试。
+  QString pendingStage; // "work_commit" | "retain"
+  QVariantMap provenance;
 };
 
 inline bool retainMapCitations(DataCatalog *catalog, const QString &horizon, int version,

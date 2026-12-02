@@ -188,7 +188,13 @@ bool MappingWorkbench::saveDraftExplanations(const QString &layerId, QString *er
   QVariantMap serialized;
   for (auto it = entries.cbegin(); it != entries.cend(); ++it)
     serialized.insert(it.key(), it.value());
-  QDir().mkpath(QFileInfo(sidecar).absolutePath());
+  // #1091：草稿目录已删除时不得 mkpath 复活孤儿目录。
+  const QString parentDir = QFileInfo(sidecar).absolutePath();
+  if (!QFileInfo::exists(parentDir)) {
+    if (error)
+      *error = tr("草稿目录已不存在，自动解释未写入：%1").arg(parentDir);
+    return false;
+  }
   QSaveFile out(sidecar);
   out.setDirectWriteFallback(false);
   const auto bytes = QJsonDocument(QJsonObject{
@@ -362,6 +368,13 @@ void MappingWorkbench::onBackgroundExplanationReady(const MappingExplanationResu
     return;
   if (m_dir != result.projectDir || !explanationTargetMatches(result))
     return;
+  if (!result.layerId.isEmpty()) {
+    if (declaration(result.layerId).layerId.isEmpty())
+      return;
+    const QString sidecar = draftExplanationsPath(result.layerId);
+    if (sidecar.isEmpty() || !QFileInfo::exists(QFileInfo(sidecar).absolutePath()))
+      return;
+  }
   auto record = result.toVariantMap();
   record.insert(QStringLiteral("materialized"), false);
   if (!result.layerId.isEmpty() && result.versionId != versionForLayer(result.layerId).id)

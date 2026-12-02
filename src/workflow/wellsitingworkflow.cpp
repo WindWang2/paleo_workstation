@@ -247,6 +247,10 @@ void WellSitingWorkflow::setProjectData( ProjectDataFacade *projectData )
 
 void WellSitingWorkflow::setCatalog( DataCatalog *catalog, const QString &projectDir )
 {
+  // WF-11：换工程/关工程必须作废在飞诊断、候选与评估，禁止把工程 A 的
+  // 覆盖空洞写入工程 B。先升世代再改目录，回调按世代丢弃陈旧结果。
+  cancelSitingCompute();
+  cancelScenarioEvaluation();
   d->catalog = catalog;
   if ( !projectDir.isEmpty() )
     d->projectDir = projectDir;
@@ -547,6 +551,14 @@ void WellSitingWorkflow::writeHolesLayer( const paleo::wellsiting::CoverageRepor
     layer->updateExtents( true );
     QgisStyleService::applyHoleLayerStyle( layer );
     layer->triggerRepaint();
+  }
+  else
+  {
+    qWarning() << "WellSitingWorkflow: holes layer instantiate failed:" << instantiateError;
+    paleo::workflow_detail::raiseToErrorHub( ErrorHub::Level::Error,
+                                             QStringLiteral( "wellsiting" ),
+                                             tr( "井网覆盖空洞层已声明，但实例化失败" ),
+                                             instantiateError );
   }
 }
 
@@ -972,6 +984,14 @@ void WellSitingWorkflow::refreshPlannedLayer()
     layer->updateExtents( true );
     QgisStyleService::applyPlannedWellLayerStyle( layer );
     layer->triggerRepaint();
+  }
+  else
+  {
+    qWarning() << "WellSitingWorkflow: planned wells layer instantiate failed:" << instantiateError;
+    paleo::workflow_detail::raiseToErrorHub( ErrorHub::Level::Error,
+                                             QStringLiteral( "wellsiting" ),
+                                             tr( "计划井层已声明，但实例化失败" ),
+                                             instantiateError );
   }
 }
 

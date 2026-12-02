@@ -102,7 +102,7 @@ class MapVersionController : public QObject
     };
     SaveOutcome lastSaveOutcome() const { return m_lastOutcome; }
     PhaseMetrics lastSaveMetrics() const { return m_lastMetrics; }
-    enum class SaveFault { None, Export, Verify, Sql, WorkCommit };
+    enum class SaveFault { None, Export, Verify, Sql, WorkCommit, RetainCitations };
     void setSaveFaultForTest(SaveFault fault);
 
   signals:

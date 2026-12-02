@@ -124,7 +124,7 @@ private:
   LlmConfig m_llmConfig;
   QPointer<PaleoTaskService> m_taskSvc;
   QPointer<PaleoTask> m_task;
-  QThread m_thread;
+  QThread *m_thread = nullptr;
   Worker *m_worker = nullptr;
   std::shared_ptr<std::atomic<quint64>> m_generation;
   quint64 m_lastEnqueuedSeq = 0;

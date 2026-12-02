@@ -681,7 +681,7 @@ private slots:
                   .value( "exclusiveMinimum" ).toDouble(), 0.0 );
     const QJsonObject unit = inputProperties.value( "unit_selection" ).toObject();
     QCOMPARE( unit.value( "additionalProperties" ), QJsonValue( false ) );
-    QCOMPARE( unit.value( "required" ).toArray().size(), qsizetype( 3 ) );
+    QCOMPARE( unit.value( "required" ).toArray(), QJsonArray( { "schemeId", "intervalId" } ) );
     // SGS：REALIZATIONS/SEED 在，MIN_POINTS 不在；词表与契约同源。
     const QJsonObject sgsParameters =
         sgs->toJsonSchema().value( "properties" ).toObject().value( "parameters" ).toObject();

@@ -865,7 +865,7 @@ private slots:
       QVariantMap inputs;
       QString expected;
     };
-    // 伪造 S9：DS 实体核验失败。
+    // 退休的子层身份在输入校验阶段拒绝。
     QVariantMap fake = unitIdentity( fixture.s1 );
     fake.insert( "subIntervalId", QStringLiteral( "S9" ) );
     // 旧方案修订：按修订读取方案失败（不静默换当前头）。
@@ -885,7 +885,7 @@ private slots:
     QVariantMap wrongField = sampleInputs( fixture );
     wrongField.insert( "field", QStringLiteral( "z" ) );
     const QList<Case> cases{
-      { QStringLiteral( "reject-fake" ), fake, QStringLiteral( "geostat_unit_invalid" ) },
+      { QStringLiteral( "reject-fake" ), fake, QStringLiteral( "geostat_input_unit_incomplete" ) },
       { QStringLiteral( "reject-stale" ), stale, QStringLiteral( "geostat_unit_invalid" ) },
       { QStringLiteral( "reject-interval" ), otherInterval, QStringLiteral( "geostat_unit_invalid" ) },
       { QStringLiteral( "reject-version" ), noSample, QStringLiteral( "geostat_sample_version_missing" ) },

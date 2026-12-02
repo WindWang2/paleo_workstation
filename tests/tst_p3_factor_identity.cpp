@@ -165,7 +165,7 @@ QVariantMap runParams(const paleo::strat::UnitSelection &unit)
                      {QStringLiteral("valueField"), QStringLiteral("z")},
                      {QStringLiteral("unitSelection"), paleo::strat::toMap(unit)},
                      {QStringLiteral("analysisLayerKey"), paleo::strat::analysisLayerKey(unit)},
-                     {QStringLiteral("constraintHorizon"), QStringLiteral("TOP")},
+                     {QStringLiteral("constraintHorizon"), unit.topBoundary},
                      {QStringLiteral("method"), QStringLiteral("idw")},
                      {QStringLiteral("cellSize"), 1.0}};
 }
@@ -236,7 +236,8 @@ private slots:
   {
     SchemeFixture f;
     QVERIFY(f.init());
-    f.declareWells(QStringLiteral("wells.main"), QStringLiteral("TOP"));
+    QVERIFY(!f.declareWells(QStringLiteral("wells.upper"), f.upper.topBoundary).isEmpty());
+    QVERIFY(!f.declareWells(QStringLiteral("wells.lower"), f.lower.topBoundary).isEmpty());
     ConstraintWorkflow workflow(&f.proc, &f.layers);
     workflow.setCatalog(&f.catalog, f.dir.path());
     QString error;
@@ -249,7 +250,7 @@ private slots:
     QVERIFY(!points1.isEmpty());
     QVERIFY2(workflow.generateFactor(key1, QStringLiteral("sandthick"), runParams(f.upper), &error), qPrintable(error));
 
-    QVERIFY(workflow.extractWellFactors(QStringLiteral("MID"), QStringLiteral("sandthick"), runParams(f.lower), &error, nullptr));
+    QVERIFY2(workflow.extractWellFactors(f.lower.topBoundary, QStringLiteral("sandthick"), runParams(f.lower), &error, nullptr), qPrintable(error));
     QString points2 = workflow.preparedWellFactorVersion(QStringLiteral("MID"), QStringLiteral("sandthick"), runParams(f.lower));
     QVERIFY(!points2.isEmpty());
     QVERIFY(points1 != points2);

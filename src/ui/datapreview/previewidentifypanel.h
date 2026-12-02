@@ -1,6 +1,7 @@
 // 层：视图
 #pragma once
 
+#include <QPointer>
 #include <QWidget>
 
 #include "../../qgis/previewidentify.h"
@@ -72,7 +73,7 @@ class PreviewAttributeTableDialog : public QWidget
     void rebuild();
     QStringList filteredFeatureIds() const; // 过滤后参与分页的要素 id
 
-    QgsVectorLayer *m_layer = nullptr;
+    QPointer<QgsVectorLayer> m_layer;
     QTableWidget *m_table = nullptr;
     QLabel *m_emptyLabel = nullptr; // goal/ui-experience-polish：过滤空结果指引
     QLineEdit *m_filterEdit = nullptr;

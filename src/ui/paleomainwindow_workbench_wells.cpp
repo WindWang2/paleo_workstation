@@ -67,6 +67,13 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
   QObject::connect(wellPanel, &WellPredictionPanel::reviseRequested, self,
           [self, workbench, wellPanel, beginEdit, openWells](
               const QString &well, int interval, int code) {
+            if (self->isProjectReadOnly()) {
+              self->statusBar()->showMessage(
+                  PaleoMainWindow::tr(
+                      "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
+                  10000);
+              return;
+            }
             QString error;
             auto id = wellPanel->layerId();
             if (!id.startsWith("draft.")) {
@@ -90,6 +97,13 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
           });
   QObject::connect(wellPanel, &WellPredictionPanel::saveRequested, self,
           [self, workbench, wellPanel, edit, layerSvc] {
+            if (self->isProjectReadOnly()) {
+              self->statusBar()->showMessage(
+                  PaleoMainWindow::tr(
+                      "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
+                  10000);
+              return;
+            }
             QString error;
             auto id = wellPanel->layerId();
             auto *v = qobject_cast<QgsVectorLayer *>(layerSvc->layer(id));
@@ -103,6 +117,13 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
           });
   QObject::connect(wellPanel, &WellPredictionPanel::undoRequested, self,
           [self, workbench, wellPanel, layerSvc] {
+            if (self->isProjectReadOnly()) {
+              self->statusBar()->showMessage(
+                  PaleoMainWindow::tr(
+                      "工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消"),
+                  10000);
+              return;
+            }
             const auto id = wellPanel->layerId();
             auto *v = qobject_cast<QgsVectorLayer *>(layerSvc->layer(id));
             if (v && v->isEditable() && v->undoStack()->canUndo()) {

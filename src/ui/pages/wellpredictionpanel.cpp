@@ -92,11 +92,17 @@ WellPredictionPanel::WellPredictionPanel(QWidget *parent) : QWidget(parent) {
   split->setStretchFactor(2, 2);
   connect(m_well, &QComboBox::currentIndexChanged, this,
           [this] { refreshWell(); });
-  connect(m_save, &QPushButton::clicked, this,
-          &WellPredictionPanel::saveRequested);
-  connect(m_undo, &QPushButton::clicked, this,
-          &WellPredictionPanel::undoRequested);
+  connect(m_save, &QPushButton::clicked, this, [this] {
+    if (!m_projectReadOnly)
+      emit saveRequested();
+  });
+  connect(m_undo, &QPushButton::clicked, this, [this] {
+    if (!m_projectReadOnly)
+      emit undoRequested();
+  });
   connect(m_apply, &QPushButton::clicked, this, [this] {
+    if (m_projectReadOnly)
+      return;
     if (m_well->currentIndex() >= 0 && m_intervals->currentRow() >= 0)
       emit reviseRequested(m_well->currentData().toString(),
                            m_intervals->currentRow(),
@@ -115,8 +121,9 @@ WellPredictionPanel::WellPredictionPanel(QWidget *parent) : QWidget(parent) {
             }
             // finding-134：code 不在 schema → m_facies 落无选中（findData=-1）；
             // 应用钮追加 currentIndex 门控，不再以 currentData()=0 发出空修订意图。
-            m_apply->setEnabled(row >= 0 && m_facies->count() > 0 &&
-                                m_facies->currentIndex() >= 0);
+            m_applyReady = row >= 0 && m_facies->count() > 0 &&
+                           m_facies->currentIndex() >= 0;
+            syncEditEnabled();
           });
   connect(
       m_canvas, &WellCompositeCanvas::depthClicked, this, [this](double depth) {
@@ -145,8 +152,32 @@ void WellPredictionPanel::showEvent(QShowEvent *event) {
   QTimer::singleShot(0, m_canvas, &WellCompositeCanvas::resetZoom);
 }
 void WellPredictionPanel::setUndoAvailable(bool available) {
-  m_undo->setEnabled(available);
-  m_undo->setToolTip(available ? tr("撤销上一次修订") : tr("没有可撤销的修订"));
+  m_undoAvailable = available;
+  syncEditEnabled();
+}
+
+void WellPredictionPanel::setProjectReadOnly(bool readOnly) {
+  m_projectReadOnly = readOnly;
+  syncEditEnabled();
+}
+
+void WellPredictionPanel::syncEditEnabled() {
+  const bool writable = !m_projectReadOnly;
+  m_undo->setEnabled(writable && m_undoAvailable);
+  m_undo->setToolTip(!writable ? tr("工程处于只读模式，写操作已禁用")
+                    : m_undoAvailable ? tr("撤销上一次修订")
+                                      : tr("没有可撤销的修订"));
+  const bool draft = m_layer.startsWith(QLatin1String("draft."));
+  m_save->setEnabled(writable && draft);
+  m_save->setToolTip(!writable ? tr("工程处于只读模式，写操作已禁用")
+                    : draft ? tr("保存修订版本并登记图件文件")
+                            : tr("首次修订自动保留预测原件并切换到修订副本"));
+  m_apply->setEnabled(writable && m_applyReady);
+  m_apply->setToolTip(!writable ? tr("工程处于只读模式，写操作已禁用")
+                                : tr("修订当前井在该地层的预测相；首次修订保留原件并创建副本"));
+  for (int i = 0; i < (m_list ? m_list->rowCount() : 0); ++i)
+    if (auto *combo = qobject_cast<QComboBox *>(m_list->cellWidget(i, 1)))
+      combo->setEnabled(writable && !m_schema.isEmpty());
 }
 void WellPredictionPanel::clear() { setResult({}, {}, {}); }
 void WellPredictionPanel::setResult(const QString &id,
@@ -177,11 +208,9 @@ void WellPredictionPanel::setResult(const QString &id,
         QIcon(FaciesCatalog::resourcePath(f.value("icon", f.value("texture")).toString())),
         f.value("name").toString(), f.value("code").toInt());
   }
-  m_save->setEnabled(id.startsWith("draft."));
-  m_save->setToolTip(id.startsWith("draft.")
-                         ? tr("保存修订版本并登记图件文件")
-                         : tr("首次修订自动保留预测原件并切换到修订副本"));
+  m_applyReady = false;
   setUndoAvailable(false);
+  syncEditEnabled();
   rebuildList();
   refreshWell();
   if (interval >= 0 && interval < m_intervals->rowCount())
@@ -214,9 +243,11 @@ void WellPredictionPanel::rebuildList() {
       combo->addItem(tr("未归类（%1）").arg(w.value("facies_code").toString()), QVariant());
     }
     combo->setCurrentIndex(current >= 0 ? current : combo->count() - 1);
-    combo->setEnabled(!m_schema.isEmpty());
+    combo->setEnabled(!m_schema.isEmpty() && !m_projectReadOnly);
     const QString wellId = w.value("id").toString();
     connect(combo, &QComboBox::activated, this, [this, combo, wellId](int index) {
+      if (m_projectReadOnly)
+        return;
       const QVariant code = combo->itemData(index);
       if (!code.isValid() || code.isNull())
         return;
@@ -242,9 +273,8 @@ void WellPredictionPanel::setLog(const LasDoc &log) {
 }
 void WellPredictionPanel::refreshWell() {
   m_intervals->setRowCount(0);
-  m_apply->setEnabled(false);
-  m_apply->setToolTip(
-      tr("修订当前井在该地层的预测相；首次修订保留原件并创建副本"));
+  m_applyReady = false;
+  syncEditEnabled();
   m_log = {};
   if (m_well->currentIndex() < 0) {
     m_canvas->clearTracks();

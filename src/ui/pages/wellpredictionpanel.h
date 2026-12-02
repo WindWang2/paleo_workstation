@@ -20,6 +20,8 @@ public:
   QString layerId() const { return m_layer; }
   void clear();
   void setUndoAvailable(bool available);
+  // #1094：只读工程禁用修订、保存、撤销与一览表改相。
+  void setProjectReadOnly(bool readOnly);
 
 protected:
   void showEvent(QShowEvent *event) override;
@@ -35,7 +37,11 @@ private:
   void refreshWell();
   void rebuildTracks();
   void rebuildList();
+  void syncEditEnabled();
   QString m_layer;
+  bool m_projectReadOnly = false;
+  bool m_undoAvailable = false;
+  bool m_applyReady = false;
   bool m_mock = false;
   QVariantList m_wells, m_schema;
   LasDoc m_log;

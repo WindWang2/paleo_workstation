@@ -50,6 +50,16 @@ QString sourceOf(QWidget *parent, const QString &source)
 
 namespace PaleoNotify
 {
+namespace {
+void execPlainBox(QWidget *parent, QMessageBox::Icon icon, const QString &title,
+                  const QString &text)
+{
+    QMessageBox box(icon, title, text, QMessageBox::Ok, parent);
+    box.setTextFormat(Qt::PlainText);
+    box.exec();
+}
+}
+
 void warning(QWidget *parent, const QString &title, const QString &text,
              const QString &source)
 {
@@ -65,7 +75,7 @@ void warning(QWidget *parent, const QString &title, const QString &text,
             qWarning().noquote() << "[PaleoNotify::warning]" << title << ":" << text;
             return;
         }
-        QMessageBox::warning(parent, title, text);
+        execPlainBox(parent, QMessageBox::Warning, title, text);
     }
 }
 
@@ -84,7 +94,7 @@ void information(QWidget *parent, const QString &title, const QString &text,
             qInfo().noquote() << "[PaleoNotify::information]" << title << ":" << text;
             return;
         }
-        QMessageBox::information(parent, title, text);
+        execPlainBox(parent, QMessageBox::Information, title, text);
     }
 }
 
@@ -124,7 +134,7 @@ void critical(QWidget *parent, const QString &title, const QString &text,
             qCritical().noquote() << "[PaleoNotify::critical]" << title << ":" << text;
             return;
         }
-        QMessageBox::critical(parent, title, text);
+        execPlainBox(parent, QMessageBox::Critical, title, text);
     }
 }
 
@@ -140,7 +150,7 @@ void report(QWidget *parent, const QString &title, const QString &text)
         qInfo().noquote() << "[PaleoNotify::report]" << title << ":" << text;
         return;
     }
-    QMessageBox::information(parent, title, text);
+    execPlainBox(parent, QMessageBox::Information, title, text);
 }
 
 bool ask(QWidget *parent, const QString &title, const QString &text,
@@ -161,6 +171,7 @@ bool ask(QWidget *parent, const QString &title, const QString &text,
                                                 : SB::NoButton;
     QMessageBox box(icon == AskIcon::Warning ? QMessageBox::Warning : QMessageBox::Question,
                     title, text, accept | reject, parent);
+    box.setTextFormat(Qt::PlainText);
     box.setDefaultButton(dflt);
 
     if (isOffscreen())
@@ -188,6 +199,7 @@ SaveChoice askSaveDiscard(QWidget *parent, AskIcon icon, const QString &title,
 {
     QMessageBox box(icon == AskIcon::Warning ? QMessageBox::Warning : QMessageBox::Question,
                     title, text, QMessageBox::NoButton, parent);
+    box.setTextFormat(Qt::PlainText);
     // Empty saveText = no Save button (read-only callers, PW-008).
     QPushButton *save = saveText.isEmpty() ? nullptr
                                            : box.addButton(saveText, QMessageBox::AcceptRole);

@@ -147,14 +147,10 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
   nameEdit->setPlaceholderText(tr("例如: x"));
   advLay->addWidget(nameEdit);
 
-  // 输出网格是工区合同（PROJECT_AREA_PLAN §3）：标定层位栅格 + 同一套
-  // geotransform，行/列/像元来自 project_area.json 的 onnx_grid——尺寸
-  // 不符时 workflow 拒绝写盘。文案随工程参数刷新（onnxGridCaption）。
+  // #1105：P4 正式 onnx:* 路径按当前层段 RMS 切片组织输入，不再宣传旧的
+  // 工区 411×641 手工张量合同。调试张量仍在折叠区可选覆盖。
   auto *onnxCap = caption(
-      tr("输出固定为 %1 工区网格 %2×%3")
-          .arg(AreaRules::active().targetHorizon)
-          .arg(AreaRules::active().onnxGrid.rows)
-          .arg(AreaRules::active().onnxGrid.cols),
+      tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"),
       paramsArea);
   onnxCap->setObjectName(QStringLiteral("onnxGridCaption"));
   paramsLay->addWidget(onnxCap);
@@ -226,9 +222,24 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
     QVariantMap params;
     if (algId.startsWith(QLatin1String("onnx:")))
     {
-      params = parseInputParams();
-      if (params.isEmpty())
+      // #1105：正式路径按当前选定层段组织 RMS 切片，不再强制校验已隐藏的
+      // 手工调试张量。仅当用户在「高级 / 调试」里填了输入时才解析张量作覆盖。
+      auto *inputEdit = child<QLineEdit>(this, "onnxInputEdit");
+      const bool debugFilled = inputEdit && !inputEdit->text().trimmed().isEmpty();
+      if (debugFilled)
+      {
+        params = parseInputParams();
+        if (params.isEmpty())
+          return;
+      }
+      else if (auto *sel = qobject_cast<SelectionContext *>(
+                   property("paleo.selection").value<QObject *>());
+               sel && !sel->activeUnit().isValid())
+      {
+        if (auto *st = child<QLabel>(this, "statusLabel"))
+          st->setText(tr("不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）"));
         return;
+      }
     }
     else
     {
@@ -825,9 +836,18 @@ void PredictPage::updateReadiness()
   }
   else if (algId.startsWith(QLatin1String("onnx:")))
   {
-    text = tr("需配置：层位 %1 · 模型 %2。该模型未登记地质输入映射，不能从工程数据自动"
-              "组织输入；仅可在「高级 / 调试」中手工提供张量运行，结果仅供调试")
-               .arg(horizon, algText);
+    // 走到这里时层段已通过上方校验（或未接线 selection 的测试壳）。
+    QString unitLabel = horizon;
+    if (auto *sel = qobject_cast<SelectionContext *>(
+            property("paleo.selection").value<QObject *>()))
+    {
+      const auto u = sel->activeUnit();
+      if (u.isValid())
+        unitLabel = !u.displayName.isEmpty() ? u.displayName
+                    : (!u.subIntervalId.isEmpty() ? u.subIntervalId : u.intervalId);
+    }
+    text = tr("可运行：层段 %1 · 模型 %2（按当前层段 RMS 切片推理；「高级 / 调试」张量仅作可选覆盖）")
+               .arg(unitLabel, algText);
   }
   else
   {

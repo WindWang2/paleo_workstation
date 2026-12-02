@@ -36,7 +36,7 @@ namespace {
 // 构造时未绑定（layer == nullptr）才跟随画布当前矢量层。
 QgsVectorLayer *resolvedTargetLayer( const QPointer<QgsVectorLayer> &bound,
                                      bool boundToLayer,
-                                     const QgsMapCanvas *canvas )
+                                     QgsMapCanvas *canvas )
 {
   if ( boundToLayer )
     return bound.data();

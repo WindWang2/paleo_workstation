@@ -262,6 +262,14 @@ PreviewAttributeTableDialog::PreviewAttributeTableDialog( QgsVectorLayer *layer,
   setAttribute( Qt::WA_DeleteOnClose );
   setWindowTitle( QObject::tr( "属性表 — %1" ).arg( layer ? layer->name() : QString() ) );
   resize( 720, 480 );
+  // #962：图层可能先于非模态表析构——QPointer 感知销毁，rebuild 走空态。
+  if ( m_layer )
+    connect( m_layer, &QObject::destroyed, this, [this] {
+      setWindowTitle( QObject::tr( "属性表 — 图层已关闭" ) );
+      if ( m_emptyLabel )
+        m_emptyLabel->setText( QObject::tr( "图层已关闭，无法继续浏览属性" ) );
+      rebuild();
+    } );
 
   auto *lay = new QVBoxLayout( this );
   lay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);

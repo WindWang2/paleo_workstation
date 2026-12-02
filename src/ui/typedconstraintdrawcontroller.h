@@ -54,6 +54,8 @@ class TypedConstraintDrawController : public QObject
     QPointer<QgsAdvancedDigitizingDockWidget> m_cadDock; // 共享或自建
     bool m_ownCadDock = false;
     QgsMapTool *m_tool = nullptr;
+    // 与 ConstraintDrawController 同口径：监听 mapToolSet，避免 teardown 踢走外来工具（#1102）。
+    QMetaObject::Connection m_toolWatch;
     QString m_horizon;
     QString m_shape;
     QString m_constraintType;

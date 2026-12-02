@@ -118,6 +118,7 @@ class TestPreviewMapAssets : public QObject
     void surveyPageHealsBasemapClone();
     void attributeTableDialogFilters();
     void attributeTableDialogPagesWithoutRescan();
+    void attributeTableDialogSurvivesLayerDestroy();
     void profilePanelExportsCsvAndPng();
     void rasterAnalysisStretchAndRamps();
     void previewRasterReadSideSkipsNodata();
@@ -1127,6 +1128,33 @@ void TestPreviewMapAssets::attributeTableDialogPagesWithoutRescan()
   QCOMPARE(table->rowCount(), 100);
 
   delete vlayer;
+}
+
+void TestPreviewMapAssets::attributeTableDialogSurvivesLayerDestroy()
+{
+  // #962：图层先于非模态属性表析构时，QPointer 走空态，过滤/翻页不得 UAF。
+  QTemporaryDir tmp;
+  const QString path = tmp.filePath(QStringLiteral("one.geojson"));
+  {
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+    f.write(R"({"type":"FeatureCollection","features":[
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[0,0]},"properties":{"id":1}}
+    ]})");
+  }
+  auto *vlayer = new QgsVectorLayer(path, QStringLiteral("one"), QStringLiteral("ogr"));
+  QVERIFY(vlayer->isValid());
+  PreviewAttributeTableDialog dlg(vlayer);
+  auto *table = dlg.findChild<QTableWidget *>(QStringLiteral("attrFullTable"));
+  QVERIFY(table);
+  QVERIFY(table->rowCount() > 0);
+  delete vlayer;
+  QCOMPARE(dlg.windowTitle(), QObject::tr("属性表 — 图层已关闭"));
+  dlg.goToPage(0);
+  QCOMPARE(table->rowCount(), 0);
+  auto *empty = dlg.findChild<QLabel *>(QStringLiteral("attrFullEmptyState"));
+  QVERIFY(empty);
+  QVERIFY2(empty->text().contains(QStringLiteral("图层已关闭")), qPrintable(empty->text()));
 }
 
 void TestPreviewMapAssets::profilePanelExportsCsvAndPng()

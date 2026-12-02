@@ -75,6 +75,7 @@ private slots:
     void sameKeyAfterExpiryInWindowNotReshown();
     void severeModalOncePerWindow();
     void severeModalReshownAfterDismissWithinWindow();
+    void severeModalUsesPlainText();
     void infoGoesToStatusBar();
     void cardsAnchoredBottomRight();
     void paleoNotifyFallsBackWithoutPresenter();
@@ -173,6 +174,27 @@ void TestNotifications::severeModalReshownAfterDismissWithinWindow()
     r.hub.raise(ErrorHub::Level::Error, "t", "严重", "保存失败", QString(), true);
     QCOMPARE(r.center->modalShownCount(), 2);
     QCOMPARE(countSevereBoxes(), 1);
+    closeSevereBoxes();
+}
+
+void TestNotifications::severeModalUsesPlainText()
+{
+    // #1002：路径/错误里的 <tag> 必须按纯文本显示，不能走 AutoText/富文本。
+    Rig r;
+    r.hub.raise(ErrorHub::Level::Error, "t", "严重",
+                QStringLiteral("保存失败：path/<tmp> & more"), QString(), true);
+    QCOMPARE(countSevereBoxes(), 1);
+    bool found = false;
+    for (QWidget *w : QApplication::topLevelWidgets())
+    {
+        auto *mb = qobject_cast<QMessageBox *>(w);
+        if (!mb || mb->objectName() != QLatin1String("paleoSevereErrorBox"))
+            continue;
+        QCOMPARE(mb->textFormat(), Qt::PlainText);
+        QCOMPARE(mb->text(), QStringLiteral("保存失败：path/<tmp> & more"));
+        found = true;
+    }
+    QVERIFY(found);
     closeSevereBoxes();
 }
 

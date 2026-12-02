@@ -170,6 +170,7 @@ void NotificationCenter::onRaised(const ErrorHub::Entry &entry, bool firstInWind
         }
         auto *box = new QMessageBox(QMessageBox::Critical, entry.title, entry.text,
                                     QMessageBox::Ok, m_host);
+        box->setTextFormat(Qt::PlainText);
         box->setAttribute(Qt::WA_DeleteOnClose);
         box->setObjectName(QStringLiteral("paleoSevereErrorBox"));
         box->open();

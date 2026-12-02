@@ -31,6 +31,7 @@
 #include "pages/predictpage.h" // setHorizons（工程打开填充预测页层位下拉）
 #include "pages/constraintpage.h" // setHorizons（同上，单因素页）
 #include "pages/validatepage.h" // clearResults（工程边界清验证产物展示）
+#include "pages/wellpredictionpanel.h" // #1094：只读工程禁用修订/保存/撤销
 #include "pages/datapage.h"
 #include "pages/datalist.h"
 #include "pages/dataopsimportui.h"
@@ -545,15 +546,12 @@ void PaleoMainWindow::refreshMappingHorizons()
     if (auto *l = findChild<QLabel *>(QStringLiteral("residualCaption")))
       l->setText(tr("%1 时间残差").arg(tgt));
     if (auto *l = findChild<QLabel *>(QStringLiteral("residualSummaryLabel")))
-      if (l->text().startsWith(QString::fromUtf8("还没有计算")))
+      if (l->property("paleo.residual.placeholder").toBool())
         l->setText(tr("还没有计算 %1 残差").arg(tgt));
     if (auto *t = findChild<QTableWidget *>(QStringLiteral("residualTable")))
       t->setAccessibleName(tr("%1 残差表").arg(tgt));
     if (auto *l = findChild<QLabel *>(QStringLiteral("onnxGridCaption")))
-      l->setText(tr("输出固定为 %1 工区网格 %2×%3")
-                     .arg(tgt)
-                     .arg(AreaRules::active().onnxGrid.rows)
-                     .arg(AreaRules::active().onnxGrid.cols));
+      l->setText(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
   }
 }
 
@@ -613,6 +611,8 @@ void PaleoMainWindow::setProjectReadOnly(bool readOnly)
   {
     editTb->setEnabled(!readOnly);
   }
+  if (auto *wellPanel = findChild<WellPredictionPanel *>())
+    wellPanel->setProjectReadOnly(readOnly);
 
   if (statusBar() && readOnly)
   {

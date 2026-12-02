@@ -26440,7 +26440,23 @@ PDF：%3
             <source>井</source>
             <translation>Well</translation>
         </message>
-    </context>
+    <message>
+        <source>重建地震层位道</source>
+        <translation>Rebuild seismic horizon tracks</translation>
+    </message>
+    <message>
+        <source>地震层位道已按确认的时深口径重建：%1 口井，%2 条层位/时深提示见日志；已打开的井道图需重新打开</source>
+        <translation>Seismic horizon tracks rebuilt with the confirmed time-depth convention: %1 wells, %2 horizon/time-depth hints in the log; reopen open well charts</translation>
+    </message>
+    <message>
+        <source>地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开</source>
+        <translation>Seismic horizon tracks rebuilt with the confirmed time-depth convention: %1 wells; reopen open well charts</translation>
+    </message>
+    <message>
+        <source>地震层位道未重建：%1</source>
+        <translation>Seismic horizon tracks not rebuilt: %1</translation>
+    </message>
+</context>
     <context>
         <name>PaleoMapBookController</name>
         <message>
@@ -44072,7 +44088,53 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/services/petrophyscomputeservice.cpp" line="684"/>
         <source>%1：时间域副文件无法按时深表转到 MD：%2</source>
         <translation type="unfinished"></translation>
-    </message></context>
+    </message><message>
+        <source>原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好</source>
+        <translation>Observe, navigate by line number and apply temporary display tweaks on the native seismic section: queries are always Read; navigation and display edits go through the host Read|Presentation gate; temporary display is never persisted</translation>
+    </message>
+    <message>
+        <source> · 回合边界切换中</source>
+        <translation> · switching at turn boundary</translation>
+    </message>
+    <message>
+        <source> · 最近拒绝：%1</source>
+        <translation> · last rejected: %1</translation>
+    </message>
+    <message>
+        <source>切换方式：replace/add/remove</source>
+        <translation>Selection mode: replace/add/remove</translation>
+    </message>
+    <message>
+        <source>切换方式：replace=用给定精确工具集合替换当前额外声明（保留受保护核心，允许空集收拢）；add=增量追加；remove=从当前声明移除（禁止移除受保护核心）</source>
+        <translation>Selection mode: replace=replace optional declarations with the given exact tool set (keeps protected core tools; empty array collapses back to core); add=append incrementally; remove=remove from current declarations (protected core tools cannot be removed)</translation>
+    </message>
+    <message>
+        <source>声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限</source>
+        <translation>Switch budgeted tool declarations (replace/add/remove), taking effect at the turn boundary; grants no execution permission</translation>
+    </message>
+    <message>
+        <source>工具声明 r%1：%2/%3 项（%4）</source>
+        <translation>Tool declarations r%1: %2/%3 (%4)</translation>
+    </message>
+    <message>
+        <source>按需切换可用工具声明</source>
+        <translation>Switch declared tools on demand</translation>
+    </message>
+    <message>
+        <source>按预算声明下一回合可供调用的精确工具集合（mode=replace/add/remove，单次≤32个精确工具名）。声明变更在本轮工具组执行并落盘结束后，于下一回合边界与 Pi 校验接通，不发送伪造用户消息；只读核心工具（capability_inspect/read_result/select_tools）受保护不可移除。本工具只调整声明预算，不授予执行权限、不豁免宿主门禁。</source>
+        <translation>Declare the exact budgeted set of callable tools for the next model round (mode=replace/add/remove, up to 32 exact tool names per call). Changes apply at the next turn boundary after the current tool group finishes and persists, verified with Pi without injecting fake user messages; read-only core tools (capability_inspect/read_result/select_tools) are protected and cannot be removed. Adjusts declaration budgets only; grants no execution permission or host gate exemption.</translation>
+    </message>
+    <message>
+        <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
+        <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
+    </message>
+    <message>
+        <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+        <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+        <source>按已确认的时深口径重建井上地震层位道</source>
+        <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
+    </message>
+</context>
     <context>
         <name>QgisCanvasController</name>
         <message>
@@ -46004,12 +46066,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/sectionworkbench.cpp" line="241" />
-            <location filename="../src/workflow/sectionworkbench.cpp" line="273" />
-            <source>时深表无序或有效样点不足</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <location filename="../src/workflow/sectionworkbench.cpp" line="100" />
             <source>读取井震剖面测井数据</source>
             <translation type="unfinished" />
@@ -46166,6 +46222,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>请为当前解释上下文选择目标地震体</source>
             <translation>Choose a target seismic volume for this interpretation context</translation>
         </message>
+    <message>
+        <source>时深表有效样点不足</source>
+        <translation>Time-depth table has too few valid samples</translation>
+    </message>
+    <message>
+        <source>时深表（%1 个时间回落点未用）</source>
+        <translation>Time-depth table (%1 backtracking points unused)</translation>
+    </message>
     </context>
     <context>
         <name>SegyReader</name>
@@ -54228,11 +54292,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/wellsectionworkflow.cpp" line="311" />
-            <source>井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <location filename="../src/workflow/wellsectionworkflow.cpp" line="326" />
             <source>井 %1 的井斜轨迹不可用：%2</source>
             <translation type="unfinished" />
@@ -54393,11 +54452,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/wellsectionworkflow.cpp" line="330" />
-            <source>时深表无效（有效样点不足或非单调）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
             <source>有可用时深；叠加仍校验地震基准</source>
             <translation>Usable time-depth data; seismic datum compatibility is checked before overlay</translation>
         </message>
@@ -54419,6 +54473,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>请为所选分层方案指定目标地震体</source>
             <translation>Select a target seismic volume for the stratigraphic scheme.</translation>
         </message>
+    <message>
+        <source>井 %1 的时深表有 %2 个时间回落点，已按导入期同口径剔除后使用</source>
+        <translation>Well %1: its time-depth table has %2 backtracking points; they were dropped the same way as at import and the rest is used</translation>
+    </message>
+    <message>
+        <source>时深表无效（有效样点不足）</source>
+        <translation>Time-depth table invalid (too few valid samples)</translation>
+    </message>
+    <message>
+        <source>井 %1 的时深表无效（有效样点不足），未参与井间地震</source>
+        <translation>Well %1: time-depth table invalid (too few valid samples); excluded from the inter-well seismic</translation>
+    </message>
     </context>
     <context>
         <name>WellSitingPanel</name>

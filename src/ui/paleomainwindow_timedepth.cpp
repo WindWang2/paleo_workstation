@@ -5,9 +5,14 @@
 #include "workflow/documentsession.h"
 #include "workflow/sectionworkbench.h"
 #include "seismicsection/timedepthalignmentdialog.h"
+#include "catalog/datacatalog.h"
+#include "services/paleotaskservice.h"
+#include "services/previewdoc.h"
+#include "services/timedepthalignment.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QLabel>
@@ -16,6 +21,7 @@
 #include <QStatusBar>
 #include <QUuid>
 #include <QVBoxLayout>
+#include <memory>
 
 void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
   if(!m_sectionWorkbench)return;
@@ -33,8 +39,57 @@ void PaleoMainWindow::showTimeDepthAlignment(const QStringList &ids){
     QString detail;if(!m_sectionWorkbench->saveTimeDepthAlignment(selection,&detail)){dialog.setMessage(detail);return;}
     dialog.accept();
     statusBar()->showMessage(detail.isEmpty()?tr("时深来源与地震时间基准已保存，正在刷新连井数据"):detail,15000);
+    // 口径已变：井上按旧口径物化的地震层位道随之重建（完成提示接替上面这条）。
+    startSeismicStratigraphyRefresh(detail);
   });
   dialog.exec();
+}
+
+void PaleoMainWindow::startSeismicStratigraphyRefresh(const QString &note){
+  // 工程路径与可写性在 GUI 线程取定；重建本身只依赖路径，可在池线程执行。
+  auto *catalog=m_previewDoc?m_previewDoc->catalog():nullptr;
+  if(!catalog||catalog->refusesWrites())return;
+  const QString projectDir=catalog->projectDir();
+  if(projectDir.isEmpty()||!QFileInfo::exists(areaModelDirectory(projectDir)+QStringLiteral("/data.sqlite")))return;
+  // 重建只能串行：A 发布后，若 B 仍读旧 head 会被版本检查拒绝，留下 A 的旧口径。
+  // 新请求合并为一次后续重建，且使用当时的最新优选/口径；换工程则取消旧任务。
+  if(m_seismicRefreshTask){
+    m_seismicRefreshQueued=true;m_seismicRefreshNote=note;
+    if(m_seismicRefreshProjectDir!=projectDir)m_seismicRefreshTask->requestCancel();
+    return;
+  }
+  m_seismicRefreshProjectDir=projectDir;m_seismicRefreshNote=note;
+  // 重建要扫全部层位点，放任务服务；summary 经 shared_ptr 从池线程交回 GUI 线程。
+  auto summary=std::make_shared<QVariantMap>();
+  const auto work=[projectDir,summary](PaleoTask *task)->QString{
+    task->reportDetail(QObject::tr("按已确认的时深口径重建井上地震层位道"));
+    QString error;
+    if(paleo::refreshSeismicStratigraphyTracks(projectDir,&error,[task]{return task&&task->cancelRequested();},summary.get()))
+      return QString();
+    return error;
+  };
+  const auto done=[this,summary,note](bool ok,const QString &error){
+    const QString prefix=note.isEmpty()?QString():note+QStringLiteral("；");
+    if(ok){
+      const int wells=summary->value("matchedWells").toInt();
+      const int hints=summary->value("warnings").toStringList().size();
+      statusBar()->showMessage(prefix+(hints
+          ?tr("地震层位道已按确认的时深口径重建：%1 口井，%2 条层位/时深提示见日志；已打开的井道图需重新打开").arg(wells).arg(hints)
+          :tr("地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开").arg(wells)),15000);
+    } else statusBar()->showMessage(prefix+tr("地震层位道未重建：%1").arg(error),15000);
+  };
+  if(!m_taskSvc){QString error;done(paleo::refreshSeismicStratigraphyTracks(projectDir,&error,{},summary.get()),error);return;}
+  auto *task=m_taskSvc->start(tr("重建地震层位道"),work,QString(),false);
+  m_seismicRefreshTask=task;
+  connect(task,&PaleoTask::finished,this,[this,task,done]{
+    m_seismicRefreshTask=nullptr;
+    done(task->state()==PaleoTask::State::Succeeded,task->errorText());
+    if(m_seismicRefreshQueued){
+      m_seismicRefreshQueued=false;
+      const QString nextNote=m_seismicRefreshNote;m_seismicRefreshNote.clear();
+      startSeismicStratigraphyRefresh(nextNote);
+    }
+  });
 }
 
 namespace {
@@ -158,8 +213,12 @@ void PaleoMainWindow::showInterpretationSelection(const QStringList &ids) {
   connect(document,&DocumentSession::commandFinished,&dialog,[&](const SourceCommandResult &result) {
     if(pendingId.isEmpty() || pendingId!=result.operationId)return;
     pendingId.clear();buttons->setEnabled(true);
+    // 只要逐井时深优选已经写入模型，就必须重建：包括只切换关系、以及口径已保存
+    // 但后续 Catalog/解释提交失败的 partial commit。否则旧道会继续使用旧表或旧口径。
+    const bool preferenceCommitted=result.details.value("timeDepthPreferenceCommitted").toBool();
     if(result.ok)dialog.accept();
     else message->setText(result.error);
+    if(preferenceCommitted)startSeismicStratigraphyRefresh();
   });
   connect(document,&DocumentSession::sessionChanged,&dialog,&QDialog::reject);
   connect(buttons,&QDialogButtonBox::accepted,&dialog,[&] {

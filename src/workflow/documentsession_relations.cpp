@@ -7,6 +7,8 @@
 #include "services/timedepthdependencies.h"
 #include <paleo_data/service.h>
 #include <paleo_data/object_descriptor.h>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QUuid>
 #include <algorithm>
 
@@ -52,6 +54,33 @@ QVariantMap objectOption(const DocumentSession &document,paleo::data::DataServic
                          .arg(QString::fromStdString(source.path))},
             {"object",modelObjectRefJson(ref).toVariantMap()}};
 }
+bool saveSelectedTimeDepthPreference(RelationJob &job) {
+    const auto &request=job.request;
+    if(request.use.relation!=RelationKind::TimeDepth)return true;
+    if(request.use.modelWellId<=0||request.object.id<=0){job.error=QStringLiteral("时深优选缺少明确的模型井或时深对象");return false;}
+    paleo::data::DataService service;std::string error;
+    if(!service.openProject(request.selected.modelDirectory.toUtf8().toStdString(),error)){
+        job.error=QString::fromStdString(error);return false;
+    }
+    std::vector<paleo::data::CorrelationTimeDepthPreference> preferences;
+    if(!service.readCorrelationTimeDepthPreferences(preferences,error)){
+        job.error=QString::fromStdString(error);return false;
+    }
+    const QJsonObject evidence{{"source","document_relation"},
+        {"operationId",job.command.operationId},{"documentId",request.use.context.documentId},
+        {"wellEntityId",request.use.wellEntityId},{"wellId",QString::number(request.use.modelWellId)},
+        {"timeDepthId",QString::number(request.object.id)},{"objectRevision",request.object.revision}};
+    paleo::data::CorrelationTimeDepthPreference choice{request.use.modelWellId,request.object.id,
+        QJsonDocument(evidence).toJson(QJsonDocument::Compact).toStdString()};
+    bool replaced=false;
+    for(auto &existing:preferences)if(existing.wellId==choice.wellId){existing=choice;replaced=true;break;}
+    if(!replaced)preferences.push_back(std::move(choice));
+    if(!service.saveCorrelationTimeDepthPreferences(preferences,error)){
+        job.error=QString::fromStdString(error);return false;
+    }
+    job.details.insert("timeDepthPreferenceCommitted",true);
+    return true;
+}
 bool confirmExactTimeDepth(RelationJob &job) {
     const auto &semantics=job.command.timeDepthSemantics;
     if(semantics.isEmpty())return true;
@@ -67,6 +96,8 @@ bool confirmExactTimeDepth(RelationJob &job) {
     job.details.insert("modelSemanticsCommitted",true);
     request.object.revision=QString::fromStdString(updated.revision);
     if(!setRelationBinding(job.command.binding,request.use,request.object,&job.error))return false;
+    // confirmTimeDepthSemanticsAtRevision 已在同一事务内写入该井的时深优选。
+    job.details.insert("timeDepthPreferenceCommitted",true);
     job.details.insert("objectRef",modelObjectRefJson(request.object).toVariantMap());
     return true;
 }
@@ -346,6 +377,11 @@ SourceCommandResult DocumentSession::startRelationCommand(const SourceCommand &c
             // editBindings emits its successful completion. Failed edits do not.
             done=editBindings(work.command);
             if(work.command.kind==SourceCommand::Kind::ChooseRelation) {
+                done.details=work.details;
+                if(done.ok && !work.details.value("timeDepthPreferenceCommitted").toBool() &&
+                   !saveSelectedTimeDepthPreference(work)) {
+                    done.ok=false;done.code=QStringLiteral("time_depth_preference_failed");done.error=work.error;
+                }
                 done.details=work.details;
                 if(done.ok) {
                     auto context=work.request.use.context;

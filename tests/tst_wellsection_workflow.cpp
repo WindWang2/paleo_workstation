@@ -2076,8 +2076,11 @@ private slots:
         "200.000          -2000.000        2000.000       2000.000\n")));
     QVERIFY(addFileLink(cat,"two","time_depth","td-two",a9Td,"time_depth",&detail));
     QVERIFY(addFileLink(cat,"two","well_log","log-two",lasFile,"well_log",&detail));
-    // three = 脏井回归（HZ19-3-2 型）：时间回落行——确认通过但严格表拒，
-    // 就绪层须同步拒（口径与装配对齐，不「放行又在剖面报错」）。
+    // three = 混排表回归（HZ19-3-2 型）：三行中一处时间回落（确认后 110→50、150→80、
+    // 210→70）。此前装配 setCheckshots 整表拒、就绪层同步拒；但导入期建框架早已按
+    // "剔除回落点"用同一张表生成了地震层位道——同一张表两边结论相反。现在装配、就绪
+    // 与导入期共用 TimeDepthModel::normalizeCheckshots：回落点剔除后建严格表，剔除数如实
+    // 报出，就绪与装配一致。
     const auto dirtyFile=dir.filePath("Dirty_TDR");
     QVERIFY(writeText(dirtyFile,QString::fromUtf8(
         "# Petrel checkshots format\n# Unit in depth: m\nVERSION 1\nBEGIN HEADER\nX\nY\nZ\n"
@@ -2109,7 +2112,7 @@ private slots:
     QVERIFY(confirmError.contains(QStringLiteral("时深资产")));
     QVERIFY2(facade.confirmTimeDepthSemantics("one","ms","TWT","MSL",true,&confirmError),
              qPrintable(confirmError));
-    // 脏井也走确认（元数据门应通过）——但时间回落使严格表不可建。
+    // 脏井也走确认（元数据门应通过）——回落点剔除后仍剩两点，可建严格表。
     QVERIFY2(facade.confirmTimeDepthSemantics("three","ms","TWT","MSL",true,&confirmError),
              qPrintable(confirmError));
     // 确认后：同井表读取交付确认口径（浅表负时间原样、域内正时间）+ 确认基准
@@ -2132,9 +2135,16 @@ private slots:
     const auto readinessAfter=paleo::analysisReadiness(&cat,project);
     QVERIFY(readinessAfter.value("one").analysisReady());
     QVERIFY(readinessAfter.value("two").analysisReady());
-    QVERIFY(!readinessAfter.value("three").tdUsable); // 确认过但脏表——严格拒
+    QVERIFY(readinessAfter.value("three").tdUsable); // 回落点剔除后可用：与装配、导入期同口径
     QVERIFY(readinessAfter.value("three").hasTimeDepth);
-    QVERIFY(!readinessAfter.value("three").analysisReady());
+    QVERIFY(!readinessAfter.value("three").analysisReady()); // 无曲线，仍不进分析
+    // 装配同一张表：剔除 1 个回落点后建成严格模型，剔除数写进状态；被剔除的点不参与插值
+    //（210 m/70 ms 丢掉，80 ms 以上无定义，不外推）。
+    seismic::TimeDepthModel dirtyModel;
+    QVERIFY(workbench.mdTimeDepth("three",&dirtyModel,&shift,&status,&ref));
+    QVERIFY(status.contains(QStringLiteral("1 个时间回落点")));
+    QVERIFY(std::abs(dirtyModel.TwtMsToDepth(65.)-130.)<1e-9); // 110→50、150→80 线性内插
+    QVERIFY(!std::isfinite(dirtyModel.TwtMsToDepth(90.)));
     WellSectionWorkflow wf(&cat);
     const auto choices=wf.wellChoices();
     QCOMPARE(choices.size(),2);
@@ -2757,6 +2767,44 @@ private slots:
     QVERIFY(wells[2].timeDepth.has_value());
     QVERIFY(!wells[0].timeDepth.has_value());
     QVERIFY(!wells[1].timeDepth.has_value());
+  }
+
+  // 混排时深表（采样曲线里夹着时间更早的实测点，HZ21-1-1/HZ19-3-2 型）：连井剖面与
+  // 导入期建框架共用同一套归一化——回落点剔除后照常装配，剔除数如实入警告。此前
+  // 一处回落即整表拒收，而导入期早已用同一张表建出地震层位道，两边结论相反。
+  void mixedTimeDepthTableIsNormalizedWithWarning() {
+    QTemporaryDir tmp;
+    QDir dir(tmp.path());
+    QString err;
+    DataCatalog cat;
+    QVERIFY(cat.open(dir.path()));
+    QVERIFY(addEntity(cat, QStringLiteral("well-1"), QStringLiteral("A1"),
+                      true, 100, 0, 350));
+    const QString mixedTd = dir.filePath(QStringLiteral("mixed_td.dat"));
+    QVERIFY(writeText(mixedTd, QStringLiteral(
+                          "#TIME TVDSS TVD MD\n"
+                          "100 0 1000 1000\n"
+                          "200 0 2000 2000\n"
+                          "150 0 2500 2500\n" // 时间回落：实测点夹在采样曲线里
+                          "300 0 3000 3000\n")));
+    QVERIFY(addFileLink(cat, QStringLiteral("well-1"),
+                        QStringLiteral("time_depth"),
+                        QStringLiteral("ast-td-mixed"), mixedTd,
+                        QStringLiteral("time_depth"), &err));
+    WellSectionWorkflow wf(&cat);
+    QSignalSpy spy(&wf, &WellSectionWorkflow::sectionReady);
+    wf.request({QStringLiteral("well-1")}, {QStringLiteral("GR")});
+    QCOMPARE(spy.size(), 1);
+    const auto wells = spy[0][1].value<QVector<wellsection::Well>>();
+    QCOMPARE(wells.size(), 1);
+    QVERIFY(wells[0].timeDepth.has_value());
+    // 回落点不参与插值：2000→200、3000→300 之间线性，250 ms → 2500 m。
+    QVERIFY(std::abs(wells[0].timeDepth->model.TwtMsToDepth(250.) - 2500.) < 1e-9);
+    const QStringList warnings = spy[0][2].toStringList();
+    const QString blob = warnings.join(QLatin1Char('\n'));
+    QVERIFY(blob.contains(QStringLiteral("A1")));
+    QVERIFY(blob.contains(QStringLiteral("1 个时间回落点")));
+    QVERIFY(!blob.contains(QStringLiteral("时深表无效")));
   }
 
   // 连井剖面「按空间关系重排」+ 画线吸附井集（wellRoute 同坐标口径）。

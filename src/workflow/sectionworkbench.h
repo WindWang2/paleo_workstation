@@ -73,8 +73,11 @@ private:
   PaleoTaskService *m_tasks = nullptr;
   void syncProject();
   paleo::document::RelationInput timeDepthInput(const QString &id) const;
+  // 由时深样点建严格插值模型。装配前先过 TimeDepthModel::normalizeCheckshots（与导入期
+  // 建框架同一套归一化），dropped 收时间回落/并入同深而被剔除的点数。
   seismic::TimeDepthModel modelFor(const QString &id, bool md, bool *ok,
-                                   const QVector<TdSample> &samples,bool allowConstant=true) const;
+                                   const QVector<TdSample> &samples,bool allowConstant=true,
+                                   std::size_t *dropped=nullptr) const;
   QString projectDir() const;
   bool storeCalibrations(const QVariantMap &calibrations, QString *error) const;
   QPointer<DataCatalog> m_catalog;

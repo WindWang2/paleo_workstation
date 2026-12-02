@@ -506,6 +506,10 @@ public:
     void attachSections(SeismicMapLink *link);
     void showTimeDepthAlignment(const QStringList &ids);
     void showInterpretationSelection(const QStringList &ids);
+    // 时深口径确认后重建井上地震层位道：井上的 '地震层位'/'地震小层' 道与标志层是导入期
+    // 按当时口径物化的，口径变了不会自己变。经任务服务跑；无任务服务时同步。note 是
+    // 紧随其前已显示、需并入完成提示的说明（如成果依赖恢复提示）。
+    void startSeismicStratigraphyRefresh(const QString &note = QString());
     // 连井剖面（well correlation section）：attachWorkflows 内
     // attachSections 之后、m_seismicTaskSvc 就位后调用。store 供剖面编辑
     // 产物落 project.sqlite（井序/连线改接版本化）。
@@ -604,6 +608,10 @@ public:
     QPointer<class PaleoTask> m_petroPhysTask;
     bool m_folderImportActive = false; // 文件夹导入期间抑制逐文件开预览标签
     PaleoTaskService *m_taskSvc = nullptr; // attachWorkflows 注入；空 → 导入走同步旧路径
+    QPointer<PaleoTask> m_seismicRefreshTask; // 时深重建串行；新请求合并到最新一次
+    QString m_seismicRefreshProjectDir;
+    QString m_seismicRefreshNote;
+    bool m_seismicRefreshQueued = false;
     // #275：attach 期工程未开，projectDir/gpkg 必须调用时经此现取（与
     // rebindRealization 同口径）；按值捕获会得到永久空串/旧工程路径。
     PaleoProjectStore *m_projectStore = nullptr; // attachWorkflows 注入

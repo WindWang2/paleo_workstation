@@ -38,11 +38,12 @@ QString stampOf(const QString &root) {
   return stamp;
 }
 
-// 与 ProjectDataFacade::tdTableFor 的元数据门同口径，并进一步对齐装配端
-// 严格表可建性（HY 验收 2026-11-01：HZ19-3-2 确认通过但 826 行含 53 处
-// 时间回落，装配 setCheckshots 整表拒——就绪层须同步拒，避免「过滤放行
-// 又在剖面报错」）：域外段（时间零点以上）裁剪后须能建严格表
-//（≥2 点 + 深度/时间双严格递增——TimeDepthModel::setCheckshots 自带）。
+// 与 ProjectDataFacade::tdTableFor 的元数据门同口径，并进一步对齐装配端的严格表
+// 可建性（HY 验收 2026-11-01：HZ19-3-2 确认通过但 826 行含 53 处时间回落，当时装配
+// setCheckshots 整表拒——就绪层须同步拒，避免「过滤放行又在剖面报错」）。装配端
+// 现与导入期建框架共用 TimeDepthModel::normalizeCheckshots（时间回落点剔除后建严格
+// 表），就绪判定走同一归一化：域外段（时间零点以上）裁剪、回落点剔除后须剩 ≥2 点
+// 且深度/时间双严格递增——TimeDepthModel::setCheckshots 自带。
 bool relationUsable(const data::TimeDepthTable &t) {
   if ((t.depthInfo.depthType!="MD"&&t.depthInfo.depthType!="TVD") || (t.timeUnit != "ms" && t.timeUnit != "s") ||
       (t.timeType != "TWT" && t.timeType != "OWT") || t.timeReference.empty() ||
@@ -53,7 +54,7 @@ bool relationUsable(const data::TimeDepthTable &t) {
     if (std::isfinite(p.depthValue) && std::isfinite(p.timeValue) && p.timeValue >= 0.0)
       points.push_back({p.depthValue, p.timeValue});
   seismic::TimeDepthModel model;
-  return model.setCheckshots(points);
+  return model.setCheckshots(seismic::TimeDepthModel::normalizeCheckshots(points));
 }
 } // namespace
 

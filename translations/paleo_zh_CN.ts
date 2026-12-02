@@ -26533,7 +26533,24 @@ PDF：%3
         <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="124"/>
         <source>井</source>
         <translation>井</translation>
-    </message></context>
+    </message>
+    <message>
+        <source>重建地震层位道</source>
+        <translation>重建地震层位道</translation>
+    </message>
+    <message>
+        <source>地震层位道已按确认的时深口径重建：%1 口井，%2 条层位/时深提示见日志；已打开的井道图需重新打开</source>
+        <translation>地震层位道已按确认的时深口径重建：%1 口井，%2 条层位/时深提示见日志；已打开的井道图需重新打开</translation>
+    </message>
+    <message>
+        <source>地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开</source>
+        <translation>地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开</translation>
+    </message>
+    <message>
+        <source>地震层位道未重建：%1</source>
+        <translation>地震层位道未重建：%1</translation>
+    </message>
+</context>
 <context>
     <name>PaleoMapBookController</name>
     <message>
@@ -43317,6 +43334,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</translation>
         <source>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</source>
         <translation>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</translation>
+        <source>按已确认的时深口径重建井上地震层位道</source>
+        <translation>按已确认的时深口径重建井上地震层位道</translation>
     </message>
     <message>
         <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
@@ -46061,12 +46080,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>无时深表</translation>
     </message>
     <message>
-        <location filename="../src/workflow/sectionworkbench.cpp" line="241"/>
-        <location filename="../src/workflow/sectionworkbench.cpp" line="273"/>
-        <source>时深表无序或有效样点不足</source>
-        <translation>时深表无序或有效样点不足</translation>
-    </message>
-    <message>
         <location filename="../src/workflow/sectionworkbench.cpp" line="100"/>
         <source>读取井震剖面测井数据</source>
         <translation>读取井震剖面测井数据</translation>
@@ -46216,6 +46229,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/workflow/sectionworkbench.cpp" line="44" />
         <source>请为当前解释上下文选择目标地震体</source>
         <translation>请为当前解释上下文选择目标地震体</translation>
+    </message>
+    <message>
+        <source>时深表有效样点不足</source>
+        <translation>时深表有效样点不足</translation>
+    </message>
+    <message>
+        <source>时深表（%1 个时间回落点未用）</source>
+        <translation>时深表（%1 个时间回落点未用）</translation>
     </message>
   </context>
 <context>
@@ -54300,11 +54321,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>井 %1 的时深表只有 TVD 列，连井剖面按 MD 域装配不可用</translation>
     </message>
     <message>
-        <location filename="../src/workflow/wellsectionworkflow.cpp" line="311"/>
-        <source>井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震</source>
-        <translation>井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震</translation>
-    </message>
-    <message>
         <location filename="../src/workflow/wellsectionworkflow.cpp" line="326"/>
         <source>井 %1 的井斜轨迹不可用：%2</source>
         <translation>井 %1 的井斜轨迹不可用：%2</translation>
@@ -54465,11 +54481,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>时深表只有 TVD 列，连井剖面按 MD 域装配不可用</translation>
     </message>
     <message>
-        <location filename="../src/workflow/wellsectionworkflow.cpp" line="330"/>
-        <source>时深表无效（有效样点不足或非单调）</source>
-        <translation>时深表无效（有效样点不足或非单调）</translation>
-    </message>
-    <message>
         <source>有可用时深；叠加仍校验地震基准</source>
         <translation>有可用时深；叠加仍校验地震基准</translation>
     </message>
@@ -54490,6 +54501,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/workflow/wellsectionworkflow.cpp" line="1140" />
         <source>请为所选分层方案指定目标地震体</source>
         <translation>请为所选分层方案指定目标地震体</translation>
+    </message>
+    <message>
+        <source>井 %1 的时深表有 %2 个时间回落点，已按导入期同口径剔除后使用</source>
+        <translation>井 %1 的时深表有 %2 个时间回落点，已按导入期同口径剔除后使用</translation>
+    </message>
+    <message>
+        <source>时深表无效（有效样点不足）</source>
+        <translation>时深表无效（有效样点不足）</translation>
+    </message>
+    <message>
+        <source>井 %1 的时深表无效（有效样点不足），未参与井间地震</source>
+        <translation>井 %1 的时深表无效（有效样点不足），未参与井间地震</translation>
     </message>
   </context>
 <context>

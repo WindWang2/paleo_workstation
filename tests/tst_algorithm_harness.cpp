@@ -688,9 +688,8 @@ private slots:
     delete wells;
   }
 
-  // 1e) 地理 CRS：Constraint IDW 拒绝（与局向/Surfer 同一口径，D2-06）；
-  //     welldist / distance_transform 仍只警告（历史兼容），feedback 必须
-  //     给出单位原因态（度 ≠ 米）。
+  // 1e) 地理 CRS：Constraint IDW / welldist / distance_transform 一律拒绝
+  //     （与局向/Surfer 同一口径；CELL_SIZE 与距离是地图单位，不是度）。
   void geographicCrsWarningSurfaced()
   {
     auto *wells = AlgorithmTestBase::makePointLayer(
@@ -700,35 +699,24 @@ private slots:
     QVERIFY( wells->isValid() );
     QVERIFY( wells->crs().isGeographic() );
 
-    QVariantMap idwParams;
-    idwParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( wells ) );
-    idwParams.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
-    idwParams.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
-    idwParams.insert( QStringLiteral( "OUTPUT" ),
-                      mDir.filePath( QStringLiteral( "geo_constraint_idw.tif" ) ) );
-    QString idwLog;
-    QVERIFY2( AlgorithmTestBase::run( QStringLiteral( "paleo:paleo_constraint_idw" ),
-                                      idwParams, &idwLog )
-                  .isEmpty(),
-              "geographic CRS must be rejected by Constraint IDW" );
-    QVERIFY2( idwLog.contains( QStringLiteral( "经纬度必须先投影" ) ), qPrintable( idwLog ) );
-
-    const QStringList warnEngines = { QStringLiteral( "paleo:paleo_welldist" ),
-                                      QStringLiteral( "paleo:paleo_distance_transform" ) };
-    for ( const QString &id : warnEngines )
+    const QStringList engines = { QStringLiteral( "paleo:paleo_constraint_idw" ),
+                                  QStringLiteral( "paleo:paleo_welldist" ),
+                                  QStringLiteral( "paleo:paleo_distance_transform" ) };
+    for ( const QString &id : engines )
     {
       QVariantMap params;
       params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( wells ) );
+      if ( id.endsWith( QLatin1String( "constraint_idw" ) ) )
+        params.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
       params.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
       params.insert( QStringLiteral( "OUTPUT" ),
                      mDir.filePath( QStringLiteral( "geo_%1.tif" ).arg(
                          id.section( u':', 1 ) ) ) );
-      QString log, fbText;
-      QVERIFY2( !AlgorithmTestBase::run( id, params, &log, nullptr, &fbText ).isEmpty(),
-                qPrintable( log ) );
-      QVERIFY2( fbText.contains( QStringLiteral( "geographic" ) ) &&
-                    fbText.contains( QStringLiteral( "degrees" ) ),
-                qPrintable( QStringLiteral( "%1: %2" ).arg( id, fbText ) ) );
+      QString log;
+      QVERIFY2( AlgorithmTestBase::run( id, params, &log ).isEmpty(),
+                qPrintable( QStringLiteral( "%1 must reject geographic CRS: %2" ).arg( id, log ) ) );
+      QVERIFY2( log.contains( QStringLiteral( "经纬度必须先投影" ) ),
+                qPrintable( QStringLiteral( "%1: %2" ).arg( id, log ) ) );
     }
     delete wells;
   }

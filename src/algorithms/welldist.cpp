@@ -44,7 +44,7 @@ QString PaleoWellDistanceAlgorithm::shortHelpString() const
     "point coordinates (no cell snapping), so a well's zero-distance halo is "
     "bounded by half a cell diagonal. Wells are typically the catalog's wells "
     "layer; the single-factor registry maps this algorithm to the 'welldist' "
-    "factor (距井距离)." );
+    "factor (距井距离). Geographic (lat/long) input CRS is rejected — project the layer first; CELL_SIZE and distances are map units, not degrees." );
 }
 
 void PaleoWellDistanceAlgorithm::initAlgorithm( const QVariantMap & )
@@ -71,9 +71,8 @@ QVariantMap PaleoWellDistanceAlgorithm::processAlgorithm( const QVariantMap &par
   const double cellSize = parameterAsDouble( parameters, QStringLiteral( "CELL_SIZE" ), context );
   if ( cellSize <= 0.0 || !std::isfinite( cellSize ) )
     throw QgsProcessingException( QStringLiteral( "CELL_SIZE must be > 0" ) );
-  if ( source->sourceCrs().isGeographic() && feedback )
-    feedback->pushWarning( PaleoAlgoGuards::geographicCrsWarning(
-        source->sourceCrs().userFriendlyIdentifier() ) );
+  if ( source->sourceCrs().isGeographic() )
+    throw QgsProcessingException( QStringLiteral( "经纬度必须先投影" ) );
 
   const QString outPath = parameterAsOutputLayer( parameters, QStringLiteral( "OUTPUT" ), context );
   if ( outPath.isEmpty() )

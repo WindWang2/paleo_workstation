@@ -18,15 +18,14 @@
       "scope": "test",
       "match": "tst_cache_las",
       "lanes": [
-        "linux-perf",
-        "linux"
+        "linux-perf"
       ],
       "category": "perf-budget",
       "issue": 475,
       "owner": "WindWang2",
       "added": "2026-10-17",
       "review_due": "2027-01-16",
-      "reason": "secondOpenUnder5ms 磁盘命中耗时 <0.5×冷解析比率门（perf 标签，仅 linux-perf 观察车道可见）；env_redset.json 已按 localdeps 路线豁免，本条覆盖其余路线出现同类红时的 CI 分诊（tools/documented_redset.json 同源条目）"
+      "reason": "secondOpenUnder5ms 磁盘命中耗时 <0.5×冷解析比率门。tst_cache_las 已挂 perf 标签，必过 linux 车道 `ctest -LE 'core|perf'` 看不到该测试；lanes 仅保留 linux-perf。env_redset.json 已按 localdeps 路线豁免，本条覆盖 linux-perf 出现同类红时的 CI 分诊（tools/documented_redset.json 同源条目）"
     },
     {
       "id": "singlefactor-l-median",

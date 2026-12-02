@@ -425,12 +425,15 @@ struct ClusterFixture : document_fixture::Fixture
     return {};
   }
 
-  QHash<QString, QJsonObject> queryCurveRefs( const QJsonObject &wellRef )
+  // wellboreKey 非空时按公开查询的 wellbore_key 过滤：input_ref 携带已确认井支键。
+  QHash<QString, QJsonObject> queryCurveRefs( const QJsonObject &wellRef, const QString &wellboreKey = {} )
   {
-    const ToolResult res = runTool( QStringLiteral( "paleo.query_project" ),
-                                    { { QStringLiteral( "topic" ), QStringLiteral( "well_curves" ) },
-                                      { QStringLiteral( "well_ref" ), wellRef },
-                                      { QStringLiteral( "page_size" ), 16 } } );
+    QJsonObject args{ { QStringLiteral( "topic" ), QStringLiteral( "well_curves" ) },
+                      { QStringLiteral( "well_ref" ), wellRef },
+                      { QStringLiteral( "page_size" ), 16 } };
+    if( !wellboreKey.isEmpty() )
+      args.insert( QStringLiteral( "wellbore_key" ), wellboreKey );
+    const ToolResult res = runTool( QStringLiteral( "paleo.query_project" ), args );
     QHash<QString, QJsonObject> out;
     if( !res.ok )
       return out;

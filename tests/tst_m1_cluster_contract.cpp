@@ -519,6 +519,35 @@ private slots:
       f.insert( QStringLiteral( "window" ), w );
       feats.replace( 1, f );
       rejected( withFeatures( feats ), QStringLiteral( "untrusted_authority" ), "path inside input_ref" );
+    // 嵌套 source_ref 同样严格：越权键与额外键均拒绝（document::sourceRefFromJson 本身忽略未知键）。
+    const auto withSourceRef = [&]( const QJsonObject &sourceRef ) {
+      QJsonObject args = base;
+      QJsonArray feats = twoFeatures();
+      QJsonObject f = feats.at( 1 ).toObject();
+      QJsonObject w = f.value( QStringLiteral( "window" ) ).toObject();
+      QJsonObject ref = w.value( QStringLiteral( "input_ref" ) ).toObject();
+      ref.insert( QStringLiteral( "source_ref" ), sourceRef );
+      w.insert( QStringLiteral( "input_ref" ), ref );
+      f.insert( QStringLiteral( "window" ), w );
+      feats.replace( 1, f );
+      QJsonObject in = args.value( QStringLiteral( "inputs" ) ).toObject();
+      in.insert( QStringLiteral( "features" ), feats );
+      args.insert( QStringLiteral( "inputs" ), in );
+      return args;
+    };
+    QJsonObject nested = sourceRef();
+    nested.insert( QStringLiteral( "approved" ), true );
+    rejected( withSourceRef( nested ), QStringLiteral( "untrusted_authority" ), "approved inside source_ref" );
+    nested = sourceRef();
+    nested.insert( QStringLiteral( "path" ), QStringLiteral( "/x.las" ) );
+    rejected( withSourceRef( nested ), QStringLiteral( "untrusted_authority" ), "path inside source_ref" );
+    nested = sourceRef();
+    nested.insert( QStringLiteral( "extra" ), 1 );
+    rejected( withSourceRef( nested ), QStringLiteral( "invalid_curve_input" ), "extra key inside source_ref" );
+    nested = sourceRef();
+    nested.remove( QStringLiteral( "fileRevisionId" ) );
+    rejected( withSourceRef( nested ), QStringLiteral( "invalid_curve_input" ), "source_ref missing key" );
+    rejected( withSourceRef( QJsonObject{} ), QStringLiteral( "invalid_curve_input" ), "empty source_ref" );
     }
     // FIT 参数
     const auto withParams = [&]( const QJsonObject &params ) {
@@ -652,6 +681,14 @@ private slots:
     QCOMPARE( decodeWellClusterReadRequest( { { QStringLiteral( "operation_id" ), QStringLiteral( "op-1" ) },
                                               { QStringLiteral( "view" ), QStringLiteral( "raw" ) } }, &req ),
               QStringLiteral( "invalid_view" ) );
+    QCOMPARE( decodeWellClusterReadRequest( { { QStringLiteral( "operation_id" ), QStringLiteral( "op-1" ) },
+                                              { QStringLiteral( "view" ), 5 } }, &req ),
+              QStringLiteral( "invalid_request_shape" ) );
+    QCOMPARE( decodeWellClusterReadRequest( { { QStringLiteral( "operation_id" ), QStringLiteral( "op-1" ) },
+                                              { QStringLiteral( "view" ), QJsonObject{} } }, &req ),
+              QStringLiteral( "invalid_request_shape" ) );
+    QVERIFY( wellClusterToolSchema( QStringLiteral( "paleo.well_cluster_read" ) ).isEmpty() ); // 只对 compute 工具给 schema
+    QVERIFY( !wellClusterToolSchema( QStringLiteral( "paleo.well_cluster" ) ).isEmpty() );
     QCOMPARE( decodeWellClusterReadRequest( { { QStringLiteral( "operation_id" ), QStringLiteral( "op-1" ) }, { QStringLiteral( "path" ), QStringLiteral( "x" ) } }, &req ),
               QStringLiteral( "untrusted_authority" ) );
     QCOMPARE( decodeWellClusterReadRequest( { { QStringLiteral( "operation_id" ), QStringLiteral( "op-1" ) }, { QStringLiteral( "file" ), QStringLiteral( "x" ) } }, &req ),

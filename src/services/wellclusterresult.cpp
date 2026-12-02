@@ -1,6 +1,7 @@
 // 层：数据
 // services/wellclusterresult.cpp — 见 wellclusterresult.h。
 #include "wellclusterresult.h"
+#include "domain/wellnumeric.h"
 #include "io/lasparser.h"
 #include "io/laswriter.h"
 #include "toolresultprotocol.h"
@@ -26,6 +27,8 @@ namespace
 
 constexpr int kLasPrecision = 6;
 const QString kNullTokenText = QStringLiteral( "-999.2500" );
+// LasWriter 的 NaN/非有限值按 LAS NULL 数值写出；DEPT 若舍入后恰等于该数值，回读会被解析成 NULL。
+constexpr double kLasNullValue = paleo::wellnumeric::kLasDefaultNull;
 
 bool regularFile( const QFileInfo &info )
 {
@@ -62,11 +65,6 @@ void appendF64OrNan( QByteArray *bytes, double value )
     detail::appendF64( bytes, value );
   else
     detail::appendU64( bytes, detail::canonicalNanBits() );
-}
-
-bool readU64Bits( QByteArrayView bytes, qsizetype *pos, quint64 *out )
-{
-  return detail::readU64( bytes, pos, out );
 }
 
 QString lasText( double value )
@@ -245,6 +243,7 @@ QString computeWellClusterOutputs( const WellClusterPlan &plan, const FrozenClus
   // FIT：按冻结输入得到训练变换并拟合；APPLY：解码认证模型、同一仿射变换、cluster::predict。
   ClusterPredictions predictions;
   QByteArray modelBytes;
+  const CompactMatrix compact = compactValidRows( snapshot );
   if( apply )
   {
     ClusterModel model;
@@ -254,7 +253,6 @@ QString computeWellClusterOutputs( const WellClusterPlan &plan, const FrozenClus
     const QString contractErr = checkFeatureContract( model, plan );
     if( !contractErr.isEmpty() )
       return fail( contractErr );
-    const CompactMatrix compact = compactValidRows( snapshot );
     code = applyClusterModel( model, plan, compact, budget, cancelled, &predictions );
     if( !code.isEmpty() )
       return fail( code );
@@ -262,7 +260,6 @@ QString computeWellClusterOutputs( const WellClusterPlan &plan, const FrozenClus
   }
   else
   {
-    const CompactMatrix compact = compactValidRows( snapshot );
     const QString code = fitClusterModel( plan, compact, operationId, budget, cancelled, &predictions );
     if( !code.isEmpty() )
       return fail( code );
@@ -280,7 +277,6 @@ QString computeWellClusterOutputs( const WellClusterPlan &plan, const FrozenClus
   std::vector<int> labels( size_t( n ), -1 );
   std::vector<double> confidence( size_t( n ), std::numeric_limits<double>::quiet_NaN() );
   std::vector<double> distance( size_t( n ), std::numeric_limits<double>::quiet_NaN() );
-  const CompactMatrix compact = compactValidRows( snapshot );
   for( size_t c = 0; c < validCount; ++c )
   {
     const size_t row = size_t( compact.sourceRow[c] );
@@ -341,7 +337,8 @@ QString computeWellClusterOutputs( const WellClusterPlan &plan, const FrozenClus
   {
     const size_t r = size_t( i );
     const double roundedMd = lasText( snapshot.mdM[r] ).toDouble();
-    if( lasText( snapshot.mdM[r] ) == kNullTokenText || !std::isfinite( roundedMd ) )
+    // 数值比较（非字符串）：6 位小数文本不可能等于 4 位 NULL token，真正的冲突是 MD 舍入后恰为 NULL 数值。
+    if( !std::isfinite( roundedMd ) || roundedMd == kLasNullValue )
       return fail( QStringLiteral( "cluster_las_null_conflict" ) );
     if( i > 0 && !( roundedMd > previousRoundedMd ) )
       return fail( QStringLiteral( "cluster_las_md_folded" ) );
@@ -605,8 +602,8 @@ QString decodeRowRecord( QByteArrayView bytes, int index, QJsonObject *row, int 
   qint32 cluster = 0;
   quint32 validity = 0;
   if( !detail::readU64( bytes, &pos, &rowIndex ) || !detail::readF64Bits( bytes, &pos, &md ) ||
-      !detail::readI32( bytes, &pos, &cluster ) || !readU64Bits( bytes, &pos, &confBits ) ||
-      !readU64Bits( bytes, &pos, &distBits ) || !detail::readU32( bytes, &pos, &validity ) )
+      !detail::readI32( bytes, &pos, &cluster ) || !detail::readU64( bytes, &pos, &confBits ) ||
+      !detail::readU64( bytes, &pos, &distBits ) || !detail::readU32( bytes, &pos, &validity ) )
     return invalid();
   if( rowIndex != quint64( rowNumber ) || !std::isfinite( md ) || validity > 1U )
     return invalid();

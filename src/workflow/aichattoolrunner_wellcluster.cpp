@@ -268,7 +268,10 @@ void AiChatToolRunner::runWellClusterRead( const QJsonObject &args )
   else
   {
     const WellClusterRecordAccess computed = lookupWellClusterRecord( operationDir, m_context.projectDir, m_context.documentId, scope, computedBy );
-    state->summaryJson = computed.ok ? QJsonDocument::fromJson( computed.record.summaryJson ).object() : QJsonObject{};
+    // publish 记录的来源 compute 记录不可解析（隔离/丢失）时明确拒绝，不返回缺来源的降级页。
+    if( !computed.ok )
+      return fail( QStringLiteral( "cluster_result_unavailable" ) );
+    state->summaryJson = QJsonDocument::fromJson( computed.record.summaryJson ).object();
   }
   state->operationJson = operationJsonOf( record );
   state->modelRef = modelRef;

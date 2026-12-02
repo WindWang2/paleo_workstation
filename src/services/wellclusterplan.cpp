@@ -81,7 +81,9 @@ bool parseWindowSelection( const QJsonObject &obj, CurveWindowSelection *out, QS
   return true;
 }
 
-QJsonObject featureJson( const FeaturePlan &feature, bool materialized )
+// 计划摘要（plan_digest）的组成：特征计数始终参与，与物化状态无关——prepare 在 materialized=false
+// 时以真实计数写快照头，compute 以 materialized=true 的记录重算摘要；两者必须逐字段相同。
+QJsonObject featureJson( const FeaturePlan &feature )
 {
   QJsonObject out{ { QStringLiteral( "slot" ), feature.slot },
                    { QStringLiteral( "curve_name" ), feature.curveName },
@@ -89,14 +91,11 @@ QJsonObject featureJson( const FeaturePlan &feature, bool materialized )
                    { QStringLiteral( "window" ), windowSelectionJson( feature.window ) },
                    { QStringLiteral( "depth_unit" ), feature.depthScaleSourceUnit },
                    { QStringLiteral( "depth_scale_to_m" ), feature.depthScaleToM } };
-  if( materialized )
-  {
-    out.insert( QStringLiteral( "missing_count" ), double( feature.missingCount ) );
-    out.insert( QStringLiteral( "non_finite_count" ), double( feature.nonFiniteCount ) );
-    out.insert( QStringLiteral( "null_count" ), double( feature.nullCount ) );
-    out.insert( QStringLiteral( "out_of_range_count" ), double( feature.outOfRangeCount ) );
-    out.insert( QStringLiteral( "edited_count" ), double( feature.editedCount ) );
-  }
+  out.insert( QStringLiteral( "missing_count" ), double( feature.missingCount ) );
+  out.insert( QStringLiteral( "non_finite_count" ), double( feature.nonFiniteCount ) );
+  out.insert( QStringLiteral( "null_count" ), double( feature.nullCount ) );
+  out.insert( QStringLiteral( "out_of_range_count" ), double( feature.outOfRangeCount ) );
+  out.insert( QStringLiteral( "edited_count" ), double( feature.editedCount ) );
   return out;
 }
 
@@ -149,10 +148,10 @@ bool parseSourceModel( const QJsonObject &obj, SourceModelPlan *source )
 QJsonObject planBodyJson( const WellClusterPlan &plan )
 {
   QJsonArray features;
-  // 计划摘要（plan_digest 绑定快照头与 QC）必须与物化状态无关：特征计数始终序列化
-  //（未物化时为 0），否则 prepare 写快照时与 compute 读回时的摘要会不同。
+  // 见 featureJson：计数始终序列化，摘要与物化状态无关（改动此处会使全部 compute-only 报
+  // cluster_snapshot_mismatch）。
   for( const FeaturePlan &feature : plan.features )
-    features.append( featureJson( feature, true ) );
+    features.append( featureJson( feature ) );
   QJsonObject out{
       { QStringLiteral( "schema" ), QString::fromLatin1( kPlanSchema ) },
       { QStringLiteral( "contract_version" ), plan.contractVersion },
@@ -256,6 +255,8 @@ ResourceEstimate estimateComputeResources( int rows, int validRows, int features
       return est;
     }
     emBuffer = qMin( fullBuffer, kMaxEmBufferBytes );
+    // 防御性复核：按上面的推导 fullBuffer ≥ k×8 且 k ≤ 32 < 64 MiB/8，此分支正常不可达；
+    // 保留以使「额度至少容纳一行」的合同在常量被改动时仍成立。
     if( emBuffer < qint64( k ) * 8 )
     {
       est.code = QStringLiteral( "budget_exceeded" );

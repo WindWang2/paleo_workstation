@@ -453,11 +453,12 @@ private slots:
       }
     };
 
-    const auto runTurn = [&]( const QString &prompt ) {
-      chat.sendUserText( prompt );
-      QTRY_VERIFY_WITH_TIMEOUT( !chat.streaming(), 300000 );
-      QVERIFY2( errors.isEmpty(), errors.isEmpty() ? "" : qPrintable( errors.first().first().toString() ) );
+    const auto runTurnOn = [&]( AiChatController &target, const QSignalSpy &targetErrors, const QString &prompt ) {
+      target.sendUserText( prompt );
+      QTRY_VERIFY_WITH_TIMEOUT( !target.streaming(), 300000 );
+      QVERIFY2( targetErrors.isEmpty(), targetErrors.isEmpty() ? "" : qPrintable( targetErrors.first().first().toString() ) );
     };
+    const auto runTurn = [&]( const QString &prompt ) { runTurnOn( chat, errors, prompt ); };
 
     // Turn 1: wells → well_curves → FIT prepare → compute-only
     runTurn( QStringLiteral( "Fit a 2-cluster model on WPI_A GR/RHOB" ) );
@@ -485,15 +486,33 @@ private slots:
     QVERIFY( !seen.applyId.isEmpty() );
     QCOMPARE( int( fix.catalog.versions().size() ), versionsBefore );
 
-    // Turn 4: explicit publish → 4 agent_result versions
+    // 重启等价：新的 CapabilityHost/Runner/Controller（新会话、新 resultSession 作用域哈希不同但 caller
+    // 基作用域相同）继续原持久 operation——publish 只提交已算成果，不重拟合、不重新 apply。
+    paleo::capability::CapabilityHost restartedHost;
+    AiChatController restartedChat;
+    fix.bindHostInstance( &restartedHost, &restartedChat, false );
+    m_sessions.append( restartedChat.session().id );
+    restartedChat.setConfig( cfg );
+    restartedChat.setPiRuntime( pi );
+    QSignalSpy restartedResults( &restartedChat, &AiChatController::toolResultReady );
+    QSignalSpy restartedErrors( &restartedChat, &AiChatController::errorOccurred );
+    QCOMPARE( restartedHost.recovery()->get( restartedHost.callerScope( paleo::host::Caller::Agent, QStringLiteral( "m1-test-session" ) ),
+                                            seen.applyId )
+                  .value( QStringLiteral( "execution" ) )
+                  .toString(),
+              QStringLiteral( "succeeded" ) );
+
+    // Turn 4 (after restart): explicit publish → 4 agent_result versions
     ++turnIndex;
-    runTurn( QStringLiteral( "Publish the applied clusters" ) );
+    runTurnOn( restartedChat, restartedErrors, QStringLiteral( "Publish the applied clusters" ) );
     QVERIFY( !seen.pubId.isEmpty() );
+    QCOMPARE( restartedResults.size(), 1 );
+    QVERIFY2( restartedResults.first().at( 1 ).toBool(), qPrintable( restartedResults.first().at( 2 ).toString() ) );
     QCOMPARE( int( fix.catalog.versions().size() ), versionsBefore + 4 );
 
-    // Turn 5: illegal requests rejected with zero new versions
+    // Turn 5 (after restart): illegal requests rejected with zero new versions
     ++turnIndex;
-    runTurn( QStringLiteral( "Try authority override, apply with fit params, numeric seed" ) );
+    runTurnOn( restartedChat, restartedErrors, QStringLiteral( "Try authority override, apply with fit params, numeric seed" ) );
     QCOMPARE( seen.rejected.size(), 3 );
     QVERIFY( seen.rejected.value( QStringLiteral( "approved" ) ).code().contains( QLatin1String( "untrusted_authority" ) ) );
     QVERIFY( seen.rejected.value( QStringLiteral( "apply-params" ) ).code().contains( QLatin1String( "cluster_fit_params_not_allowed" ) ) );

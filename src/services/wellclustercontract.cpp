@@ -265,6 +265,19 @@ bool parseCurveInputRef( const QJsonObject &json, CurveInputRef *out, QString *c
   };
   if( hasForbiddenAuthorityKey( json ) )
     return fail( QStringLiteral( "untrusted_authority" ) );
+  // 嵌套 source_ref 同样严格：精确四键且不含越权键（document::sourceRefFromJson 本身忽略未知键）。
+  if( !json.value( QStringLiteral( "source_ref" ) ).isObject() )
+    return fail( QStringLiteral( "invalid_curve_input" ) );
+  const QJsonObject sourceRefJson = json.value( QStringLiteral( "source_ref" ) ).toObject();
+  static const QSet<QString> sourceRefKeys{ QStringLiteral( "documentId" ), QStringLiteral( "modelStoreId" ),
+                                            QStringLiteral( "sourceId" ), QStringLiteral( "fileRevisionId" ) };
+  if( hasForbiddenAuthorityKey( sourceRefJson ) )
+    return fail( QStringLiteral( "untrusted_authority" ) );
+  if( sourceRefJson.size() != sourceRefKeys.size() )
+    return fail( QStringLiteral( "invalid_curve_input" ) );
+  for( auto it = sourceRefJson.constBegin(); it != sourceRefJson.constEnd(); ++it )
+    if( !sourceRefKeys.contains( it.key() ) )
+      return fail( QStringLiteral( "invalid_curve_input" ) );
   static const QSet<QString> requiredKeys{
       QStringLiteral( "source_ref" ),   QStringLiteral( "source_version_id" ),
       QStringLiteral( "well_id" ),      QStringLiteral( "log_set_id" ),
@@ -279,9 +292,7 @@ bool parseCurveInputRef( const QJsonObject &json, CurveInputRef *out, QString *c
       return fail( QStringLiteral( "invalid_curve_input" ) );
 
   CurveInputRef ref;
-  if( !json.value( QStringLiteral( "source_ref" ) ).isObject() ||
-      !document::sourceRefFromJson( json.value( QStringLiteral( "source_ref" ) ).toObject(), ref.source ) ||
-      ref.source.modelStoreId != QLatin1String( "area-model" ) )
+  if( !document::sourceRefFromJson( sourceRefJson, ref.source ) || ref.source.modelStoreId != QLatin1String( "area-model" ) )
     return fail( QStringLiteral( "invalid_curve_input" ) );
   ref.sourceVersionId = json.value( QStringLiteral( "source_version_id" ) ).toString();
   if( !isOpaqueId( ref.sourceVersionId ) )
@@ -507,7 +518,6 @@ QString decodeWellClusterRequest( const QJsonObject &arguments, WellClusterReque
     if( !parseModelRef( inputs.value( QStringLiteral( "model_ref" ) ).toObject(), &out.modelRef, &code ) )
       return code.isEmpty() ? QStringLiteral( "invalid_model_ref" ) : code;
   }
-  out.parameters = arguments.value( QStringLiteral( "parameters" ) ).toObject().toVariantMap();
   out.hasPrepareInputs = true;
   *request = out;
   return {};
@@ -544,6 +554,8 @@ QString decodeWellClusterReadRequest( const QJsonObject &arguments, WellClusterR
 
   WellClusterReadRequest out;
   out.operationId = opVal.toString();
+  if( arguments.contains( QStringLiteral( "view" ) ) && !arguments.value( QStringLiteral( "view" ) ).isString() )
+    return QStringLiteral( "invalid_request_shape" );
   const QString view = arguments.value( QStringLiteral( "view" ) ).toString( QStringLiteral( "summary" ) );
   if( view == QLatin1String( "summary" ) )
     out.view = ReadView::Summary;

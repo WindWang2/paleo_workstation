@@ -647,6 +647,20 @@ private slots:
     QVERIFY( !decodeClusterModel( QByteArrayLiteral( "not json" ), &model, &code ) );
   }
 
+  void lasDepthRoundingOntoNullValueIsRejectedBeforeWriting()
+  {
+    QTemporaryDir dir;
+    QVERIFY( dir.isValid() );
+    const QVector<double> noShift{ 0.0, 0.0 };
+    FrozenClusterSnapshot snap = makeSnapshot( 4, noShift );
+    snap.mdM = { -1000.0, -999.25, -998.5, -997.75 }; // 第 2 行 MD 舍入后恰等于 LAS NULL 数值
+    const WellClusterPlan plan = makePlan( kModeFit, { "GR", "RHOB" }, { "GAPI", "G/CC" }, 4, 4, 1, "42", 50, "kmeans", "op-null" );
+    ClusterComputeResult result;
+    QCOMPARE( computeWellClusterOutputs( plan, snap, dir.path(), QStringLiteral( "op-null" ), bigBudget(), {}, &result ),
+              QStringLiteral( "cluster_las_null_conflict" ) );
+    QVERIFY( QDir( dir.path() ).entryList( QDir::Files | QDir::NoDotAndDotDot ).isEmpty() ); // 预检在写任何端口之前
+  }
+
   void featureContractRejectsSlotUnitProcessedMismatch()
   {
     const QVector<double> noShift{ 0.0, 0.0 };

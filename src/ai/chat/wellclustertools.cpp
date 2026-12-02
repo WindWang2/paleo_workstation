@@ -228,7 +228,8 @@ bool isWellClusterReadTool( const QString &name )
 
 QJsonObject wellClusterToolSchema( const QString &name )
 {
-  Q_UNUSED( name )
+  if( !isWellClusterComputeTool( name ) )
+    return QJsonObject{};
   const AiToolSpec envelope = computeToolSpec();
   QJsonObject schema{ { QStringLiteral( "type" ), QStringLiteral( "object" ) } };
   QJsonObject properties;

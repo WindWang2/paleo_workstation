@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include <QtTest>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -52,6 +53,64 @@ QJsonObject fitArgs( const QJsonObject &wellRef, const QJsonArray &features, con
            { QStringLiteral( "inputs" ), QJsonObject{ { QStringLiteral( "mode" ), QStringLiteral( "fit" ) },
                                                      { QStringLiteral( "well_ref" ), wellRef }, { QStringLiteral( "features" ), features },
                                                      { QStringLiteral( "processed" ), true } } } };
+}
+
+// 在模型上为井声明一个井支键；bindSource 时把它确认绑定到该井第 sourceIndex 个来源的 "file" 成员。
+bool declareBore( ClusterFixture &fix, const QString &wellName, const QString &key, bool bindSource, int sourceIndex,
+                  QString *why )
+{
+  const CatalogEntity well = [&]() {
+    for( const CatalogEntity &entity : fix.catalog.storedEntities( QStringLiteral( "well" ) ) )
+      if( entity.name == wellName )
+        return entity;
+    return CatalogEntity{};
+  }();
+  const qlonglong wellId = well.extra.value( QStringLiteral( "areaModelWellId" ) ).toLongLong();
+  paleo::data::DataService sdk;
+  std::string whyStd;
+  if( wellId <= 0 || !sdk.openProject( paleo::area_model::directory( fix.project ).toStdString(), whyStd ) )
+  {
+    *why = QStringLiteral( "well/model unavailable: " ) + QString::fromStdString( whyStd );
+    return false;
+  }
+  paleo::data::WellboreDeclaration declaration;
+  declaration.wellbore = { { wellId, key.toStdString() }, "declared bore" };
+  if( bindSource )
+  {
+    std::vector<paleo::data::DataEntry> curves;
+    if( !sdk.listData( "curves", wellId, curves, whyStd ) || curves.empty() )
+    {
+      *why = QString::fromStdString( whyStd );
+      return false;
+    }
+    std::vector<long long> sources;
+    for( const paleo::data::DataEntry &c : curves )
+      if( std::find( sources.begin(), sources.end(), c.sourceId ) == sources.end() )
+        sources.push_back( c.sourceId );
+    if( sourceIndex >= int( sources.size() ) )
+    {
+      *why = QStringLiteral( "source index out of range" );
+      return false;
+    }
+    declaration.source = paleo::data::SourceWellboreKey{ sources[size_t( sourceIndex )], "file" };
+  }
+  const bool ok = sdk.registerWellbore( declaration, whyStd );
+  sdk.closeProject();
+  if( !ok )
+  {
+    *why = QString::fromStdString( whyStd );
+    return false;
+  }
+  return registerAreaWells( fix.catalog, why ) && registerAreaSources( fix.catalog, why );
+}
+
+QJsonObject withWellboreKey( QJsonObject inputRef, const QString &key )
+{
+  if( key.isEmpty() )
+    inputRef.remove( QStringLiteral( "wellbore_key" ) );
+  else
+    inputRef.insert( QStringLiteral( "wellbore_key" ), key );
+  return inputRef;
 }
 
 // 从持久日志取 prepare 记录的冻结计划（只读）。
@@ -481,6 +540,84 @@ private slots:
     fix.allowRead = false;
     QVERIFY( !tryApply( modelRef, "apply-no-read" ).ok );
     fix.allowRead = true;
+  }
+
+  void wellboreScopedAdmissionIsConfirmedConflictAndAmbiguous()
+  {
+    ClusterFixture fix;
+    QVERIFY2( fix.initProject(), qPrintable( fix.error ) );
+    const std::vector<double> d{ 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007 };
+    const std::vector<double> gr{ 60, 62, 61, 58, 90, 95, 92, 88 };
+    const std::vector<double> den{ 2.5, 2.49, 2.51, 2.5, 2.3, 2.28, 2.31, 2.3 };
+    // 井支路径要求真实 LAS 来源（currentWellboreLas：RAW/`.las`/well_log/当前版本），typed 数据集不满足。
+    QVector<double> qd, qgr, qden;
+    for( double v : d ) qd.append( v );
+    for( double v : gr ) qgr.append( v );
+    for( double v : den ) qden.append( v );
+    QVERIFY2( fix.importLasWithOptionalRef( QStringLiteral( "wb_a.las" ), QStringLiteral( "WB" ), QStringLiteral( "M" ), QStringLiteral( "KB" ),
+                                            QStringLiteral( "KB" ), qd,
+                                            { { QStringLiteral( "GR" ), { QStringLiteral( "GAPI" ), qgr } },
+                                              { QStringLiteral( "RHOB" ), { QStringLiteral( "G/CC" ), qden } } } ),
+              qPrintable( fix.error ) );
+    QString why;
+    QVERIFY2( declareBore( fix, QStringLiteral( "WB" ), QStringLiteral( "bore-1" ), true, 0, &why ), qPrintable( why ) );
+
+    // 公开查询：带 wellbore_key 的 input_ref 携带已确认键；不带键的仍是井级引用。
+    QJsonObject well = fix.queryWellRef( QStringLiteral( "WB" ) );
+    QHash<QString, QJsonObject> keyed = fix.queryCurveRefs( well, QStringLiteral( "bore-1" ) );
+    QCOMPARE( keyed.size(), 2 );
+    QCOMPARE( keyed.value( QStringLiteral( "GR" ) ).value( QStringLiteral( "wellbore_key" ) ).toString(), QStringLiteral( "bore-1" ) );
+    QHash<QString, QJsonObject> unkeyed = fix.queryCurveRefs( well );
+    QVERIFY( !unkeyed.value( QStringLiteral( "GR" ) ).contains( QStringLiteral( "wellbore_key" ) ) );
+
+    // 1. 井支级请求：全部特征证明同一井支 → 受理，计划记录 wellbore 作用域。
+    QJsonArray keyedFeatures{ feature( 0, "GR", keyed.value( "GR" ), 0, 8 ), feature( 1, "RHOB", keyed.value( "RHOB" ), 0, 8 ) };
+    const ToolResult keyedPrep = fix.runTool( QStringLiteral( "paleo.well_cluster" ), fitArgs( well, keyedFeatures, QStringLiteral( "bore-ok" ) ) );
+    QVERIFY2( keyedPrep.ok, qPrintable( keyedPrep.raw ) );
+    WellClusterPlan plan;
+    QString code;
+    QVERIFY2( planOfRecord( fix.project, keyedPrep.json.value( QStringLiteral( "operationId" ) ).toString(), &plan, &code ), qPrintable( code ) );
+    QCOMPARE( plan.wellboreScope, QStringLiteral( "wellbore" ) );
+    QCOMPARE( plan.wellboreKey, QStringLiteral( "bore-1" ) );
+    QVERIFY( keyedPrep.json.value( QStringLiteral( "frozen" ) ).toObject().value( QStringLiteral( "wellbore_key" ) ).toString() == QLatin1String( "bore-1" ) );
+
+    // 2. 键与来源实际绑定的井支不符（映射与 LAS 来源当前性均通过）→ worker 侧拒绝，不自动确认。
+    QJsonArray forgedKey{ feature( 0, "GR", withWellboreKey( keyed.value( "GR" ), QStringLiteral( "bore-9" ) ), 0, 8 ),
+                          feature( 1, "RHOB", withWellboreKey( keyed.value( "RHOB" ), QStringLiteral( "bore-9" ) ), 0, 8 ) };
+    QCOMPARE( fix.runTool( QStringLiteral( "paleo.well_cluster" ), fitArgs( well, forgedKey, QStringLiteral( "bore-forged" ) ) ).code(),
+              QStringLiteral( "cluster_wellbore_unconfirmed" ) );
+
+    // 3. 再声明一个无来源绑定的井支：井级请求在"多井支 + 已有确认键"下歧义 → 拒绝。
+    QVERIFY2( declareBore( fix, QStringLiteral( "WB" ), QStringLiteral( "bore-2" ), false, 0, &why ), qPrintable( why ) );
+    well = fix.queryWellRef( QStringLiteral( "WB" ) );
+    unkeyed = fix.queryCurveRefs( well );
+    QJsonArray wellLevel{ feature( 0, "GR", unkeyed.value( "GR" ), 0, 8 ), feature( 1, "RHOB", unkeyed.value( "RHOB" ), 0, 8 ) };
+    QCOMPARE( fix.runTool( QStringLiteral( "paleo.well_cluster" ), fitArgs( well, wellLevel, QStringLiteral( "bore-ambiguous" ) ) ).code(),
+              QStringLiteral( "cluster_wellbore_ambiguous" ) );
+    // 井支级请求仍明确（显式键消歧）。
+    keyed = fix.queryCurveRefs( well, QStringLiteral( "bore-1" ) );
+    keyedFeatures = QJsonArray{ feature( 0, "GR", keyed.value( "GR" ), 0, 8 ), feature( 1, "RHOB", keyed.value( "RHOB" ), 0, 8 ) };
+    QVERIFY2( fix.runTool( QStringLiteral( "paleo.well_cluster" ), fitArgs( well, keyedFeatures, QStringLiteral( "bore-ok-2" ) ) ).ok,
+              qPrintable( fix.error ) );
+
+    // 4. 第二个来源（同井、同轴、不同曲线）绑定到另一井支：井级请求混装两个已确认井支 → 冲突。
+    QVERIFY2( fix.importLasWithOptionalRef( QStringLiteral( "wb_b.las" ), QStringLiteral( "WB" ), QStringLiteral( "M" ), QStringLiteral( "KB" ),
+                                            QStringLiteral( "KB" ), qd,
+                                            { { QStringLiteral( "DT" ), { QStringLiteral( "US/M" ), QVector<double>{ 300, 298, 301, 300, 280, 275, 278, 280 } } } } ),
+              qPrintable( fix.error ) );
+    QVERIFY2( declareBore( fix, QStringLiteral( "WB" ), QStringLiteral( "bore-3" ), true, 1, &why ), qPrintable( why ) );
+    well = fix.queryWellRef( QStringLiteral( "WB" ) );
+    unkeyed = fix.queryCurveRefs( well );
+    QJsonArray mixed{ feature( 0, "GR", unkeyed.value( "GR" ), 0, 8 ), feature( 1, "DT", unkeyed.value( "DT" ), 0, 8 ) };
+    QCOMPARE( fix.runTool( QStringLiteral( "paleo.well_cluster" ), fitArgs( well, mixed, QStringLiteral( "bore-conflict" ) ) ).code(),
+              QStringLiteral( "cluster_wellbore_conflict" ) );
+    // 同一井支内混装仍不允许（第二个来源绑定的是 bore-3，不是 bore-1）。
+    QCOMPARE( fix.runTool( QStringLiteral( "paleo.well_cluster" ),
+                           fitArgs( well, QJsonArray{ feature( 0, "GR", withWellboreKey( unkeyed.value( "GR" ), QStringLiteral( "bore-1" ) ), 0, 8 ),
+                                                      feature( 1, "DT", withWellboreKey( unkeyed.value( "DT" ), QStringLiteral( "bore-1" ) ), 0, 8 ) },
+                                  QStringLiteral( "bore-mixed-keyed" ) ) )
+                 .code(),
+              QStringLiteral( "cluster_wellbore_unconfirmed" ) );
   }
 };
 

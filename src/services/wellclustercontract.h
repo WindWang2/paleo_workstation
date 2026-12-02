@@ -121,7 +121,6 @@ struct WellClusterRequest
   FitParameters fit;
   ModelRef modelRef;
   QString sourceOperationId;
-  QVariantMap parameters; // 原始 parameters（仅用于宿主摘要），fit 已解码进 fit
 };
 
 enum class ReadView { Summary, Model, Samples };

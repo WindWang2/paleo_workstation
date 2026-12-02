@@ -20,6 +20,7 @@ struct MapSnapshotAccounting {
   int destinationHashes = 0;
   qint64 bytesCopied = 0;
   int files = 0;
+  int filesLinked = 0;  // #1109：同卷不可变快照硬链复用，不占 bytesCopied
 };
 struct PreparedMapSnapshot {
   MapSnapshotInput input;

@@ -12,6 +12,35 @@
 #include <QSaveFile>
 #include <QUuid>
 #include <QScopeGuard>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
+// #1109：对已落在工程不可变快照树（artifacts/map-versions/、result/）内的
+// 只读文件做同卷硬链，避免整文件再拷贝与多次 SHA-256。
+static bool hardLinkFile(const QString &from, const QString &to)
+{
+#if defined(Q_OS_WIN)
+  const QString dst = QDir::toNativeSeparators(to);
+  const QString src = QDir::toNativeSeparators(from);
+  return CreateHardLinkW(reinterpret_cast<const wchar_t *>(dst.utf16()),
+                         reinterpret_cast<const wchar_t *>(src.utf16()), nullptr) != 0;
+#else
+  return ::link(QFile::encodeName(from).constData(), QFile::encodeName(to).constData()) == 0;
+#endif
+}
+
+static bool isImmutableSnapshotSource(const QString &projectDirectory, const QString &source)
+{
+  if (projectDirectory.isEmpty() || source.isEmpty())
+    return false;
+  const QString artifacts = QDir(projectDirectory).filePath(QStringLiteral("artifacts/map-versions"));
+  const QString result = QDir(projectDirectory).filePath(QStringLiteral("result"));
+  return paleo::managedpath::isWithinRoot(artifacts, source) ||
+         paleo::managedpath::isWithinRoot(result, source);
+}
 
 bool isSafeSidecarTail(const QString &tail)
 {
@@ -72,6 +101,7 @@ PreparedMapSnapshot prepareMapSnapshot(const MapSnapshotInput &input,
   out.provenance = QJsonDocument::fromJson(input.provenanceJson.toUtf8()).toVariant().toMap();
   QVariantList savedLayers; QVariantMap savedPdf;
   QHash<QString, QVariantMap> copied;
+  QHash<int, int> layerIndexByInput;
   for (int n = 0; n < input.files.size(); ++n) {
     if (stop()) return out;
     auto record = input.files[n].toMap(); const auto source = record.value("source").toString();
@@ -93,8 +123,12 @@ PreparedMapSnapshot prepareMapSnapshot(const MapSnapshotInput &input,
     if (!QFileInfo(source).isFile()) {
       if (input.operation == "save") {
         if (!record.value("pdf").toBool()) {
+          if (sidecar)
+            continue;
           record.insert("missing", true); record.insert("original_source", source);
-          record.remove("source"); savedLayers << record;
+          record.remove("source");
+          layerIndexByInput.insert(n, savedLayers.size());
+          savedLayers << record;
         }
         continue;
       }
@@ -104,45 +138,95 @@ PreparedMapSnapshot prepareMapSnapshot(const MapSnapshotInput &input,
     if (input.operation == "publish" && !record.value("legacy").toBool() && expected.size() != 64) {
       out.error = QStringLiteral("保存快照的来源指纹缺失：%1").arg(source); return out;
     }
-    if (expected.size() != 64) expected = paleo::managedpath::sha256FileHex(source, &out.error, cancelled);
-    if (expected.isEmpty() || stop()) {
-      if (out.error.isEmpty()) out.error = QStringLiteral("来源指纹读取失败：%1").arg(source);
-      return out;
-    }
-    const QString key = QFileInfo(source).canonicalFilePath() + QChar(0x1f) + expected;
+    // #1109：已有 64 位指纹则不再预读整文件哈希；缺失时由下面的单遍流式拷贝
+    // 得到摘要。拷贝后不再对目标做第二次 SHA-256（流式摘要即写入内容）。
+    const QString canonSource = QFileInfo(source).canonicalFilePath();
+    const QString key = canonSource.isEmpty() ? source : canonSource;
     QVariantMap frozen = copied.value(key);
     if (frozen.isEmpty()) {
       const QString name = record.value("pdf").toBool() ? QStringLiteral("layout.pdf") :
           sidecar ? snapshotStem(baseFileName(sidecarBase)) + sidecarTail :
           QString::number(n) + "_" + QString::fromLatin1(QCryptographicHash::hash(record.value("layer_id").toString().toUtf8(), QCryptographicHash::Sha256).toHex().left(16)) + "." + QFileInfo(source).suffix();
       const auto destination = QDir(out.directory).filePath(name);
-      QFile reader(source); QSaveFile writer(destination);
-      if (!reader.open(QIODevice::ReadOnly) || !writer.open(QIODevice::WriteOnly)) { out.error = QStringLiteral("无法打开地图快照文件：%1").arg(source); return out; }
-      QCryptographicHash digest(QCryptographicHash::Sha256);
-      while (!reader.atEnd()) {
-        if (stop()) { writer.cancelWriting(); return out; }
-        const auto bytes = reader.read(4 * 1024 * 1024);
-        if (bytes.isEmpty() && reader.error() != QFileDevice::NoError) { out.error = reader.errorString(); return out; }
-        if (writer.write(bytes) != bytes.size()) { out.error = writer.errorString(); return out; }
-        digest.addData(bytes);
-        out.accounting.bytesCopied += bytes.size();
+      bool placed = false;
+      const QString linkFrom = canonSource.isEmpty() ? source : canonSource;
+      if (isImmutableSnapshotSource(input.projectDirectory, linkFrom) &&
+          hardLinkFile(linkFrom, destination)) {
+        const QFileInfo linked(destination);
+        if (!linked.isFile() || linked.isSymLink()) {
+          QFile::remove(destination);
+        } else {
+          QFile::setPermissions(destination, QFileDevice::ReadOwner | QFileDevice::ReadUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+          if (expected.size() != 64) {
+            expected = paleo::managedpath::sha256FileHex(destination, &out.error, cancelled);
+            ++out.accounting.destinationHashes;
+            if (expected.isEmpty() || stop()) {
+              if (out.error.isEmpty()) out.error = QStringLiteral("来源指纹读取失败：%1").arg(source);
+              return out;
+            }
+          }
+          ++out.accounting.files;
+          ++out.accounting.filesLinked;
+          const QFileInfo info(destination);
+          out.attestations << QVariantMap{{"path", destination}, {"sha256", expected}, {"size", info.size()}, {"modified", info.lastModified().toMSecsSinceEpoch()}};
+          frozen = {{"path", QDir(input.projectDirectory).relativeFilePath(destination)}, {"sha256", expected}};
+          copied.insert(key, frozen);
+          placed = true;
+        }
       }
-      ++out.accounting.sourceHashes;
-      ++out.accounting.files;
-      if (!paleo::domain::shaEquals(QString::fromLatin1(digest.result().toHex()), expected)) { out.error = QStringLiteral("快照复制期间来源内容变化：%1").arg(source); return out; }
-      if (!writer.commit()) { out.error = writer.errorString(); return out; }
-      const auto verified = paleo::managedpath::sha256FileHex(destination, &out.error, cancelled);
-      ++out.accounting.destinationHashes;
-      if (!paleo::domain::shaEquals(verified, expected) || stop()) { if (out.error.isEmpty()) out.error = QStringLiteral("目标快照指纹不一致"); return out; }
-      QFile::setPermissions(destination, QFileDevice::ReadOwner | QFileDevice::ReadUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
-      const QFileInfo info(destination);
-      out.attestations << QVariantMap{{"path", destination}, {"sha256", expected}, {"size", info.size()}, {"modified", info.lastModified().toMSecsSinceEpoch()}};
-      frozen = {{"path", QDir(input.projectDirectory).relativeFilePath(destination)}, {"sha256", expected}};
-      copied.insert(key, frozen);
+      if (!placed) {
+        QFile reader(source); QSaveFile writer(destination);
+        if (!reader.open(QIODevice::ReadOnly) || !writer.open(QIODevice::WriteOnly)) { out.error = QStringLiteral("无法打开地图快照文件：%1").arg(source); return out; }
+        QCryptographicHash digest(QCryptographicHash::Sha256);
+        while (!reader.atEnd()) {
+          if (stop()) { writer.cancelWriting(); return out; }
+          const auto bytes = reader.read(4 * 1024 * 1024);
+          if (bytes.isEmpty() && reader.error() != QFileDevice::NoError) { out.error = reader.errorString(); return out; }
+          if (writer.write(bytes) != bytes.size()) { out.error = writer.errorString(); return out; }
+          digest.addData(bytes);
+          out.accounting.bytesCopied += bytes.size();
+        }
+        ++out.accounting.sourceHashes;
+        ++out.accounting.files;
+        const QString streamed = QString::fromLatin1(digest.result().toHex());
+        if (expected.size() == 64) {
+          if (!paleo::domain::shaEquals(streamed, expected)) { out.error = QStringLiteral("快照复制期间来源内容变化：%1").arg(source); return out; }
+        } else {
+          expected = streamed;
+        }
+        if (!writer.commit()) { out.error = writer.errorString(); return out; }
+        QFile::setPermissions(destination, QFileDevice::ReadOwner | QFileDevice::ReadUser | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+        const QFileInfo info(destination);
+        out.attestations << QVariantMap{{"path", destination}, {"sha256", expected}, {"size", info.size()}, {"modified", info.lastModified().toMSecsSinceEpoch()}};
+        frozen = {{"path", QDir(input.projectDirectory).relativeFilePath(destination)}, {"sha256", expected}};
+        copied.insert(key, frozen);
+      }
+    } else if (expected.size() == 64) {
+      if (!paleo::domain::shaEquals(frozen.value("sha256").toString(), expected)) {
+        out.error = QStringLiteral("快照复制期间来源内容变化：%1").arg(source); return out;
+      }
+    } else {
+      expected = frozen.value("sha256").toString();
     }
     record.remove("source"); record.remove("pdf");
+    record.remove("sidecar_of"); record.remove("sidecar");
     record.insert("path", frozen.value("path")); record.insert("sha256", expected);
-    if (input.files[n].toMap().value("pdf").toBool()) savedPdf = record; else savedLayers << record;
+    if (input.files[n].toMap().value("pdf").toBool()) {
+      savedPdf = record;
+    } else if (sidecar) {
+      const int parentSaved = layerIndexByInput.value(sidecarBase, -1);
+      if (parentSaved < 0 || parentSaved >= savedLayers.size()) {
+        out.error = QStringLiteral("地图快照的伴生文件记录无效：%1").arg(source); return out;
+      }
+      auto parent = savedLayers[parentSaved].toMap();
+      auto sidecars = parent.value("sidecars").toList();
+      sidecars << QVariantMap{{"suffix", sidecarTail}, {"path", frozen.value("path")}, {"sha256", expected}};
+      parent.insert("sidecars", sidecars);
+      savedLayers[parentSaved] = parent;
+    } else {
+      layerIndexByInput.insert(n, savedLayers.size());
+      savedLayers << record;
+    }
     if (progress) progress(95.0 * (n + 1) / qMax<qsizetype>(1, input.files.size()));
   }
   if (input.operation == "save") {

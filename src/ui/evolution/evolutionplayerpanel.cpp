@@ -152,10 +152,19 @@ bool EvolutionPlayerPanel::switchHorizon( const QString &horizon )
       tr( "正在编辑「%1」——先保存或放弃编辑，再切换演化帧" ).arg( editingName ) );
     return false;
   }
+  // 与 HorizonChipBar 同序：先层服务，接受后再改选择（#1158 / QGS-15）。
+  if ( m_layers )
+  {
+    m_layers->setActiveHorizon( horizon );
+    if ( m_layers->activeHorizon() != horizon )
+    {
+      emit horizonSwitchRefused(
+          tr( "正在编辑未保存内容——先保存或放弃编辑，再切换演化帧" ) );
+      return false;
+    }
+  }
   if ( m_selection )
     m_selection->setActiveHorizon( horizon );
-  if ( m_layers )
-    m_layers->setActiveHorizon( horizon );
   return true;
 }
 

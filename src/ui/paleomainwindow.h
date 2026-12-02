@@ -666,7 +666,7 @@ public:
     void cancelPropModelRun();
     QPointer<PaleoTask> m_faciesMappingTask;
     bool m_faciesMappingRunning = false;
-    void finishFaciesMappingRun(int runGeneration = -1);
+    void finishFaciesMappingRun(int runGeneration = -1, bool committed = true);
     // 单因素本地方向：准备和发布在界面线程，插值在任务池。
     QPointer<PaleoTask> m_factorTask;
     void finishPropertyModelRun(double overlayAlpha);

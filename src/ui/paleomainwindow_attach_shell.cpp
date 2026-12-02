@@ -168,10 +168,20 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
               QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
           return;
         }
+        // 与 HorizonChipBar 同序：先层服务，接受后再改选择（#1158 / QGS-15）。
+        if (m_layerSvc)
+        {
+          m_layerSvc->setActiveHorizon(h);
+          if (m_layerSvc->activeHorizon() != h)
+          {
+            QgsMessageLog::logMessage(
+                tr("正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）"),
+                QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+            return;
+          }
+        }
         if (m_selection)
           m_selection->setActiveHorizon(h);
-        if (m_layerSvc)
-          m_layerSvc->setActiveHorizon(h);
       };
       locatorWidget->locator()->registerFilter(
           new HorizonLocatorFilter(horizonProvider, activate));

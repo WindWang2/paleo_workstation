@@ -155,9 +155,8 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
     });
   if (m_selection)
   {
-    // chip 切换 = setActiveHorizon（chipbar 里 selection 先、layerSvc 后）+
-    // 重应用当前页档案。deferred 到下一拍：等 chipbar 把 layerSvc 的激活
-    // 层位也拨完，档案的层位过滤才读到新值。
+    // chip 切换 = setActiveHorizon（chipbar 里 layerSvc 先、接受后再改
+    // selection）+ 重应用当前页档案。queued：档案过滤读到已同步的新层位。
     connect(m_selection, &SelectionContext::activeHorizonChanged, this,
             [this](const QString &h) {
               // 已选层段时，单因素兼容框继续指向该层段上界。
@@ -512,8 +511,14 @@ void PaleoMainWindow::refreshMappingHorizons()
   if (m_selection && !m_selection->activeHorizon().isEmpty() &&
       !horizonWords.isEmpty() && !horizonWords.contains(m_selection->activeHorizon()))
   {
-    m_selection->setActiveHorizon(horizonWords.first());
-    if (m_layerSvc) m_layerSvc->setActiveHorizon(horizonWords.first());
+    if (m_layerSvc)
+    {
+      m_layerSvc->setActiveHorizon(horizonWords.first());
+      if (m_layerSvc->activeHorizon() == horizonWords.first())
+        m_selection->setActiveHorizon(horizonWords.first());
+    }
+    else
+      m_selection->setActiveHorizon(horizonWords.first());
   }
   // 同一词表填充预测/单因素页的层位下拉（此前生产链从未填充，页面发出的
   // 意图恒携带空层位）；已选层位原样跟随，未选时下拉给词表首项。

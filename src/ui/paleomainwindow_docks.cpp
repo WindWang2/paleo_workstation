@@ -802,8 +802,14 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
     }
     if (constraint) constraint->setHorizons(horizons);
     if (m_selection && !horizons.isEmpty() && !horizons.contains(m_selection->activeHorizon())) {
-      m_selection->setActiveHorizon(horizons.first());
-      if (m_layerSvc) m_layerSvc->setActiveHorizon(horizons.first());
+      if (m_layerSvc)
+      {
+        m_layerSvc->setActiveHorizon(horizons.first());
+        if (m_layerSvc->activeHorizon() == horizons.first())
+          m_selection->setActiveHorizon(horizons.first());
+      }
+      else
+        m_selection->setActiveHorizon(horizons.first());
     }
   });
   m_workspaceStack->addWidget(m_stratigraphyPage);

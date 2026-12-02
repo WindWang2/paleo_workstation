@@ -16,6 +16,12 @@
 #include "../workflow/faultinterpretationcontroller.h"
 #include "propertymodel/propertymodelpanel.h"
 #include "faciesmapping/faciesmappingpanel.h"
+#include "faciesmapping/faciesmappinginputs.h"
+#include "../catalog/datacatalog.h"
+#include "../io/dataimportservice.h"
+#include "../qgis/qgisprojectservice.h"
+
+#include <qgsproject.h>
 #include "../services/paleotaskservice.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
@@ -157,7 +163,27 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
             request.minRegionArea = minRegionArea;
             request.minIslandArea = minIslandArea;
             request.wellCoverageRadius = wellCoverageRadius;
+            if (QgsProject *proj = QgsProject::instance(); proj && proj->crs().isValid())
+              request.crsWkt = proj->crs().toWkt();
+            if (request.crsWkt.isEmpty())
+              request.crsWkt = DataCatalog::localGridCrsWkt();
+
+            // #1084：生产入口必须装配当前层位的井相柱；工作流不会伪造该输入。
+            DataCatalog *catalog = m_importSvc ? m_importSvc->catalog() : nullptr;
+            if (!catalog && m_previewDoc)
+              catalog = m_previewDoc->catalog();
+            const QString projectDir = m_projectSvc && !m_projectSvc->projectPath().isEmpty()
+                                           ? QFileInfo(m_projectSvc->projectPath()).absolutePath()
+                                           : QString();
             QString err;
+            if (!paleo::ui::faciesmapping::assembleWellColumns(projectDir, m_layerSvc, catalog,
+                                                               horizon, &request.wellColumns, &err))
+            {
+              m_faciesMappingPanel->showResult(false, err);
+              if (statusBar())
+                statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
+              return;
+            }
             if (!m_faciesMappingWf->assembleConstraintInputs(&request, &err))
             {
               m_faciesMappingPanel->showResult(false, err);
@@ -174,28 +200,39 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
               // JobRunner 三段式：compute 在任务池 worker，commit 回 owner 线程
               //（catalog 登记线程亲和由框架断言）。进度接 PaleoTask::changed 读
               // stagePercent()/stage()——不再把面板指针传进 worker（#163 形态）。
+              // #1085 / #159：收尾接 jobCompleted（commit/drop 之后），不接
+              // PaleoTask::finished，否则 UI 可能读到未登记结果。
               faciesMappingRun()->runner.setTaskService(m_taskSvc);
               faciesMappingRun()->job.reset();
               m_faciesMappingTask = m_faciesMappingWf->startJob(
                   faciesMappingRun()->runner, request, &faciesMappingRun()->job);
-              if (m_faciesMappingTask)
+              if (!m_faciesMappingTask)
               {
-                connect(m_faciesMappingTask.data(), &PaleoTask::changed, this,
-                        [this] {
-                          if (PaleoTask *t = m_faciesMappingTask.data())
-                            if (m_faciesMappingPanel)
-                              m_faciesMappingPanel->updateProgress(t->stagePercent(),
-                                                                   t->stage());
-                        });
-                connect(m_faciesMappingTask.data(), &PaleoTask::finished, this,
-                        [this, runGeneration] { finishFaciesMappingRun(runGeneration); });
-              }
-              else
                 m_faciesMappingRunning = false;
+                m_faciesMappingPanel->showResult(
+                    false, tr("无法启动草稿相图任务（输出准备失败或已有任务在进行）"));
+                if (statusBar())
+                  statusBar()->showMessage(tr("草稿相图失败：无法启动任务"), 8000);
+                return;
+              }
+              connect(m_faciesMappingTask.data(), &PaleoTask::changed, this,
+                      [this] {
+                        if (PaleoTask *t = m_faciesMappingTask.data())
+                          if (m_faciesMappingPanel)
+                            m_faciesMappingPanel->updateProgress(t->stagePercent(),
+                                                                 t->stage());
+                      });
+              connect(&faciesMappingRun()->runner, &paleo::jobs::JobRunnerBase::jobCompleted, this,
+                      [this, runGeneration](quint64, bool committed) {
+                        finishFaciesMappingRun(runGeneration, committed);
+                      },
+                      Qt::SingleShotConnection);
               return;
             }
 
-            // 无任务池（未接线壳/旧测试）：同步直跑，不泵事件。
+            // 无任务池（未接线壳/旧测试）：同步走公开 run()，以补齐
+            // stage / prepare / commit（#1085；stageOutputs 为私有）。
+            // 另先 runCompute 一次，把 QA 行留给 finishFaciesMappingRun。
             auto computed = FaciesMappingWorkflow::runCompute(
                 request, [this](double fraction, const QString &stage) {
                   if (m_faciesMappingPanel)
@@ -209,10 +246,12 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
               m_faciesMappingPanel->showResult(false, computed.error);
               return;
             }
-            if (!m_faciesMappingWf->commitComputed(request, &computed))
+            if (!m_faciesMappingWf->run(request, &err))
             {
               m_faciesMappingRunning = false;
-              m_faciesMappingPanel->showResult(false, computed.error);
+              m_faciesMappingPanel->showResult(false, err);
+              if (statusBar())
+                statusBar()->showMessage(tr("草稿相图失败：%1").arg(err), 8000);
               return;
             }
             faciesMappingRun()->job = std::make_shared<FaciesMappingWorkflow::DraftFaciesJob>();
@@ -239,7 +278,7 @@ void PaleoMainWindow::cancelFaciesMappingForProjectSwitch()
   }
 }
 
-void PaleoMainWindow::finishFaciesMappingRun(int runGeneration)
+void PaleoMainWindow::finishFaciesMappingRun(int runGeneration, bool committed)
 {
   const bool stale = runGeneration != m_faciesMappingGeneration;
   m_faciesMappingRunning = false;
@@ -252,12 +291,22 @@ void PaleoMainWindow::finishFaciesMappingRun(int runGeneration)
     return;
 
   // 三段式 commit 段成功时结果已在 job 里回填；同步兜底路径由调用方先行
-  // commit 再进这里（同 finishPropertyModelRun 的判据口径）。
+  // run()/commit 再进这里（同 finishPropertyModelRun 的判据口径）。
+  // #159：本函数由 jobCompleted 调用时，commit/drop 已结束。
   const FaciesMappingWorkflow::DraftFaciesComputed *computed =
       faciesMappingRun()->job ? &faciesMappingRun()->job->computed : nullptr;
   if (cancelled)
   {
     m_faciesMappingPanel->showResult(false, tr("已取消"));
+    return;
+  }
+  if (!committed)
+  {
+    const QString why = computed && !computed->error.isEmpty() ? computed->error
+                                                              : tr("草稿相图未提交");
+    m_faciesMappingPanel->showResult(false, why);
+    if (statusBar())
+      statusBar()->showMessage(tr("草稿相图失败：%1").arg(why), 8000);
     return;
   }
   if (!computed || !computed->ok)

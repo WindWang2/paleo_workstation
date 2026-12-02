@@ -2,6 +2,7 @@
 #pragma once
 
 #include "types.h"
+#include "variogram.h"
 
 #include <algorithm>
 #include <cmath>
@@ -256,6 +257,16 @@ public:
       ( *out )[i - 1] = heap.top().second;
       heap.pop();
     }
+  }
+
+
+  // 变差各向异性度量下的最近 K 点（D2-03：h ≥ 欧氏，剪枝下界取 1）。
+  void queryNearest( double x, double y, int k, double cutoff, const AnisotropyMetric &metric,
+                     std::vector<std::uint32_t> *out ) const
+  {
+    queryNearestMeasured(
+        x, y, k, cutoff, [&metric]( double dx, double dy ) { return metric.distance2( dx, dy ); }, 1.0,
+        out );
   }
 
   const Sample &point( std::uint32_t index ) const { return m_points[index]; }

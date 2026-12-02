@@ -249,7 +249,7 @@ private slots:
   {
     // Points: A(0,0)=0, B(4,0)=8, C(0,4)=4
     auto *pts = new QgsVectorLayer(
-        QStringLiteral( "Point?crs=EPSG:4326&field=z:double" ),
+        QStringLiteral( "Point?crs=EPSG:3857&field=z:double" ),
         QStringLiteral( "pts" ), QStringLiteral( "memory" ) );
     QVERIFY( pts->isValid() );
     QList<QgsFeature> feats;
@@ -298,7 +298,7 @@ private slots:
     // Same run with CONSTRAINTS: closed linestring ring around B only
     // (x in [3,5], y in [-1.3,1.3]) -> hull covers just cell (4,4).
     auto *lines = new QgsVectorLayer(
-        QStringLiteral( "LineString?crs=EPSG:4326" ),
+        QStringLiteral( "LineString?crs=EPSG:3857" ),
         QStringLiteral( "cons" ), QStringLiteral( "memory" ) );
     QVERIFY( lines->isValid() );
     QgsFeature lf;
@@ -462,7 +462,7 @@ private slots:
   {
     ensurePaleo();
     auto *pts = new QgsVectorLayer(
-        QStringLiteral( "Point?crs=EPSG:4326&field=z:double" ),
+        QStringLiteral( "Point?crs=EPSG:3857&field=z:double" ),
         QStringLiteral( "singularity_pts" ), QStringLiteral( "memory" ) );
     QVERIFY( pts->isValid() );
 
@@ -528,7 +528,7 @@ private slots:
 
     // 2. Anisotropic IDW run with direction line
     auto *lines = new QgsVectorLayer(
-        QStringLiteral( "LineString?crs=EPSG:4326&field=type:string" ),
+        QStringLiteral( "LineString?crs=EPSG:3857&field=type:string" ),
         QStringLiteral( "cons_aniso" ), QStringLiteral( "memory" ) );
     QVERIFY( lines->isValid() );
     QgsFeature lf( lines->fields() );
@@ -719,6 +719,45 @@ private slots:
               qPrintable( fb.textLog() ) );
 
     delete lines;
+    delete pts;
+  }
+
+  // D2-06：地理 CRS 必须拒绝，不再只警告后继续用「度」当 CELL_SIZE。
+  void constraintIdwRejectsGeographicCrs()
+  {
+    ensurePaleo();
+    auto *pts = new QgsVectorLayer(
+        QStringLiteral( "Point?crs=EPSG:4326&field=z:double" ),
+        QStringLiteral( "pts_d206" ), QStringLiteral( "memory" ) );
+    QVERIFY( pts->isValid() );
+    QVERIFY( pts->crs().isGeographic() );
+    QList<QgsFeature> feats;
+    for ( const auto &d : QList<QPair<QgsPointXY, double>>{
+              { QgsPointXY( 0.0, 0.0 ), 1.0 }, { QgsPointXY( 1.0, 0.0 ), 3.0 } } )
+    {
+      QgsFeature f( pts->fields() );
+      f.setGeometry( QgsGeometry::fromPointXY( d.first ) );
+      f.setAttribute( QStringLiteral( "z" ), d.second );
+      feats << f;
+    }
+    QVERIFY( pts->dataProvider()->addFeatures( feats ) );
+    pts->updateExtents();
+
+    const QString outPath = mDir.filePath( QStringLiteral( "idw_d206.tif" ) );
+    QgsProcessingContext ctx;
+    QgsProcessingFeedback fb;
+    QVariantMap params;
+    params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( pts ) );
+    params.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
+    params.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
+    params.insert( QStringLiteral( "OUTPUT" ), outPath );
+    const QVariantMap res = QgsApplication::processingRegistry()
+                                ->algorithmById( QStringLiteral( "paleo:paleo_constraint_idw" ) )
+                                ->run( params, ctx, &fb );
+    QVERIFY2( res.isEmpty(), qPrintable( QStringLiteral( "geographic CRS must be rejected, log=%1" ).arg( fb.textLog() ) ) );
+    QVERIFY( !QFile::exists( outPath ) || QFileInfo( outPath ).size() == 0 );
+    QVERIFY2( fb.textLog().contains( QStringLiteral( "经纬度必须先投影" ) ),
+              qPrintable( fb.textLog() ) );
     delete pts;
   }
 

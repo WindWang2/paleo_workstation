@@ -277,7 +277,8 @@ QString ConstraintIDWAlgorithm::shortHelpString() const
     "semantics apply first: disabled rows and break lines whose blockMode is non-blocking "
     "(e.g. display_only) are not barriers; invalid params or invalid geometry parts "
     "(zero length, self-intersecting) are skipped. Every decision is returned in "
-    "CONSTRAINT_RECEIPTS." );
+    "CONSTRAINT_RECEIPTS. Geographic (lat/long) input CRS is rejected — project the "
+    "layer first; CELL_SIZE and anisotropy distances are map units, not degrees." );
 }
 
 void ConstraintIDWAlgorithm::initAlgorithm( const QVariantMap & )
@@ -331,9 +332,8 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
   const double cellSize = parameterAsDouble( parameters, QStringLiteral( "CELL_SIZE" ), context );
   if ( cellSize <= 0.0 || !std::isfinite( cellSize ) )
     throw QgsProcessingException( QStringLiteral( "CELL_SIZE must be > 0" ) );
-  if ( source->sourceCrs().isGeographic() && feedback )
-    feedback->pushWarning( PaleoAlgoGuards::geographicCrsWarning(
-        source->sourceCrs().userFriendlyIdentifier() ) );
+  if ( source->sourceCrs().isGeographic() )
+    throw QgsProcessingException( QStringLiteral( "经纬度必须先投影" ) );
   // ANISO_RATIO only takes effect when direction_line constraints exist; values
   // below 1.0 are clamped to 1.0 (isotropic) — a sub-unit ratio is the same
   // field with the direction rotated by 90°, which direction_line already

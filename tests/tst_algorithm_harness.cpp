@@ -688,24 +688,37 @@ private slots:
     delete wells;
   }
 
-  // 1e) 地理 CRS：不拒绝（历史兼容），但 Processing feedback 必须给出单位
-  //     原因态（度 ≠ 米）。三个引擎同文案。
+  // 1e) 地理 CRS：Constraint IDW 拒绝（与局向/Surfer 同一口径，D2-06）；
+  //     welldist / distance_transform 仍只警告（历史兼容），feedback 必须
+  //     给出单位原因态（度 ≠ 米）。
   void geographicCrsWarningSurfaced()
   {
     auto *wells = AlgorithmTestBase::makePointLayer(
         QStringLiteral( "wells" ),
-        { { QgsPointXY( 0, 0 ), 1.0 }, { QgsPointXY( 4, 4 ), 2.0 } } );
+        { { QgsPointXY( 0, 0 ), 1.0 }, { QgsPointXY( 4, 4 ), 2.0 } },
+        QStringLiteral( "z" ), QStringLiteral( "EPSG:4326" ) );
     QVERIFY( wells->isValid() );
+    QVERIFY( wells->crs().isGeographic() );
 
-    const QStringList engines = { QStringLiteral( "paleo:paleo_constraint_idw" ),
-                                  QStringLiteral( "paleo:paleo_welldist" ),
-                                  QStringLiteral( "paleo:paleo_distance_transform" ) };
-    for ( const QString &id : engines )
+    QVariantMap idwParams;
+    idwParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( wells ) );
+    idwParams.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
+    idwParams.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
+    idwParams.insert( QStringLiteral( "OUTPUT" ),
+                      mDir.filePath( QStringLiteral( "geo_constraint_idw.tif" ) ) );
+    QString idwLog;
+    QVERIFY2( AlgorithmTestBase::run( QStringLiteral( "paleo:paleo_constraint_idw" ),
+                                      idwParams, &idwLog )
+                  .isEmpty(),
+              "geographic CRS must be rejected by Constraint IDW" );
+    QVERIFY2( idwLog.contains( QStringLiteral( "经纬度必须先投影" ) ), qPrintable( idwLog ) );
+
+    const QStringList warnEngines = { QStringLiteral( "paleo:paleo_welldist" ),
+                                      QStringLiteral( "paleo:paleo_distance_transform" ) };
+    for ( const QString &id : warnEngines )
     {
       QVariantMap params;
       params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( wells ) );
-      if ( id.endsWith( QLatin1String( "constraint_idw" ) ) )
-        params.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
       params.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
       params.insert( QStringLiteral( "OUTPUT" ),
                      mDir.filePath( QStringLiteral( "geo_%1.tif" ).arg(
@@ -820,10 +833,13 @@ private slots:
                   QStringLiteral( "paleo:paleo_constraint_idw" ), params, &log, &fb ).isEmpty(),
               "canceled run must fail" );
     QVERIFY2( log.contains( QStringLiteral( "Canceled" ) ), qPrintable( log ) );
-    // GTiff 未写块读回 = nodata 需要 GDAL>=3.x（稀疏块按 nodata 填充）；
-    // 本仓 vendored QGIS 4.2 面的 GDAL 满足。
-    // 未写块 = nodata；若 BFS 不可取消，第 0 行会写出混合值（有限正值）。
-    QCOMPARE( AlgorithmTestBase::rasterCell( out, 0, 0 ), -9999.0f );
+    // 连通分量标号在创建输出栅格之前（避免拒绝路径留下空文件）。取消若发生
+    // 在标号阶段，则没有输出文件；若发生在写出中，未写块读回 nodata。
+    // 两种情况都不含插值值。若不可取消，第 0 行会写出有限值。
+    if ( QFile::exists( out ) && QFile( out ).size() > 0 )
+      QCOMPARE( AlgorithmTestBase::rasterCell( out, 0, 0 ), -9999.0f );
+    else
+      QVERIFY( !QFile::exists( out ) || QFile( out ).size() == 0 );
 
     delete wells;
     delete typed;

@@ -143,6 +143,7 @@ class CoKrigingTests : public QObject
     void overloadPairSharesOneScanPath();
     void overCapNeighborhoodReturnsInvalidInput();
     void neighborhoodWithinFactorCapStillSolves();
+    void neighborhoodPrefersAnisotropyMetric();
 };
 
 void CoKrigingTests::rejectsInvalidInputs()
@@ -656,6 +657,36 @@ void CoKrigingTests::neighborhoodWithinFactorCapStillSolves()
       primarySamples(), samplesPastFactorCap(), unitCellAtOrigin(), model, capped );
   QCOMPARE( local.status, Status::Ok );
   QCOMPARE( local.finiteCells, 1 );
+}
+
+
+void CoKrigingTests::neighborhoodPrefersAnisotropyMetric()
+{
+  // 主变量 K=1，无近距协变量：与普通克里金同一度量选择。
+  const std::vector<Sample> primary = { { 10.0, 0.0, 1.0 }, { 0.0, 3.0, 100.0 } };
+  CoKrigingModel model;
+  model.primary.type = VariogramModelType::Spherical;
+  model.primary.nugget = 0.05;
+  model.primary.sill = 1.0;
+  model.primary.range = 100.0;
+  model.primary.anisotropyRatio = 5.0;
+  model.primary.azimuthDeg = 90.0;
+  model.secondary = model.primary;
+  model.crossCorrelation = 0.0;
+  CoKrigingParams params;
+  params.maxPrimary = 1;
+  params.maxSecondary = 1;
+  const CoKrigingPointResult cok = CoKrigingSolver( primary, {}, model, params ).solveAt( 0.0, 0.0 );
+  QVERIFY2( cok.ok, "co-kriging anisotropic neighborhood must solve" );
+  QCOMPARE( cok.estimate, 1.0 );
+
+  KrigingParams okParams;
+  okParams.maxPoints = 1;
+  okParams.minPoints = 1;
+  const ConstrainedKrigingPointResult constrained =
+      ConstrainedKrigingSolver( primary, model.primary, okParams, {} ).solveAt( 0.0, 0.0 );
+  QVERIFY2( constrained.ok, "constrained kriging anisotropic neighborhood must solve" );
+  QCOMPARE( constrained.estimate, 1.0 );
 }
 
 QTEST_MAIN( CoKrigingTests )

@@ -103,7 +103,8 @@ CoKrigingPointResult solveCoreAt( const CokrigingCore &core, double x, double y,
   const int kPrimary = core.params.maxPrimary > 0
                            ? core.params.maxPrimary
                            : static_cast<int>( core.primary.index.size() );
-  core.primary.index.queryNearest( x, y, kPrimary, core.params.searchRadius, &ws.primaryHood );
+  core.primary.index.queryNearest( x, y, kPrimary, core.params.searchRadius,
+                                     AnisotropyMetric::from( model.primary ), &ws.primaryHood );
   if ( ws.primaryHood.empty() )
     return result;
   if ( core.secondary.index.size() > 0 )
@@ -112,7 +113,7 @@ CoKrigingPointResult solveCoreAt( const CokrigingCore &core, double x, double y,
                                ? core.params.maxSecondary
                                : static_cast<int>( core.secondary.index.size() );
     core.secondary.index.queryNearest( x, y, kSecondary, core.params.searchRadius,
-                                       &ws.secondaryHood );
+                                       AnisotropyMetric::from( model.secondary ), &ws.secondaryHood );
   }
   else
   {
@@ -573,7 +574,8 @@ ConstrainedKrigingPointResult ConstrainedKrigingSolver::solveAt( double x, doubl
   std::vector<std::uint32_t> neighborhood;
   const int k = m_impl->params.maxPoints > 0 ? m_impl->params.maxPoints
                                              : static_cast<int>( m_impl->index.size() );
-  m_impl->index.queryNearest( x, y, k, m_impl->params.searchRadius, &neighborhood );
+  m_impl->index.queryNearest( x, y, k, m_impl->params.searchRadius,
+                               AnisotropyMetric::from( model ), &neighborhood );
   if ( neighborhood.empty() )
     return result;
   // 与普通克里金同一预算：n 超过上限不分配 (n+1)^2。

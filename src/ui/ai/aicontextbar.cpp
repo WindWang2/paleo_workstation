@@ -137,6 +137,13 @@ void AiContextBar::present(const QString &projectBrief, bool streaming,
   m_detailBody->setText(detailText()); // 详情文本始终随快照更新（未展开也保鲜）
 }
 
+void AiContextBar::setToolSelectionNote(const QString &note) {
+  if (m_toolSelectionNote == note)
+    return;
+  m_toolSelectionNote = note;
+  m_detailBody->setText(detailText());
+}
+
 QString AiContextBar::detailText() const {
   QStringList lines;
   if (!m_brief.isEmpty())
@@ -163,6 +170,8 @@ QString AiContextBar::detailText() const {
   } else {
     lines << tr("回合归属：空闲（历史卡各自标注归属）");
   }
+  if (!m_toolSelectionNote.isEmpty())
+    lines << m_toolSelectionNote;
   lines << tr("控制与导航动作受理时会重新读取当前宿主上下文");
   return lines.join(QLatin1Char('\n'));
 }

@@ -27,6 +27,7 @@
 #include <utility>
 
 #include "../ai/chat/domaintools.h"
+#include "../ai/chat/toolselectiontools.h"
 #include "../ai/chat/mapdisplaytools.h"
 #include "../services/mapobservationcontract.h"
 #include "agentmapobservation.h"
@@ -307,7 +308,8 @@ void AiChatToolRunner::startNext() {
         code = QStringLiteral("stale_session");
       else if (m_activeCall.name != QLatin1String("paleo.read_result") &&
                m_activeCall.name != QLatin1String(paleo::chat::kPlanPreviewTool) &&
-               m_activeCall.name != QLatin1String(paleo::chat::kCapabilityInspectTool)) {
+               m_activeCall.name != QLatin1String(paleo::chat::kCapabilityInspectTool) &&
+               m_activeCall.name != QLatin1String(paleo::chat::kSelectToolsTool)) {
         unsigned effects = paleo::host::Read;
         if (m_activeCall.name == QLatin1String("paleo.tile_classification"))
           effects |= paleo::host::PrivateStage | paleo::host::CatalogPublish | paleo::host::Presentation;
@@ -398,6 +400,9 @@ void AiChatToolRunner::startNext() {
   // I5：能力目录只读检查——精确工具名（不用前缀吞并兄弟任务的工具族）。
   else if(m_activeCall.name==QLatin1String(paleo::chat::kCapabilityInspectTool))
     runCapabilityInspection(args);
+  // M3：按需工具声明选择——精确工具名。
+  else if(m_activeCall.name==QLatin1String(paleo::chat::kSelectToolsTool))
+    runToolSelection(m_activeCall, args);
   else if(m_activeCall.name.startsWith(QLatin1String("paleo.operation_")))
     runPersistentOperation(args);
   else if(m_activeCall.name==QLatin1String("paleo.tile_classification_v2"))

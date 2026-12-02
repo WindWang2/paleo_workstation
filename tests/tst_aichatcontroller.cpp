@@ -29,6 +29,16 @@ const char kChunkA[] = "data: {\"choices\":[{\"delta\":{\"content\":\"砂岩\"}}
 const char kChunkB[] = "data: {\"choices\":[{\"delta\":{\"content\":\"为主\"}}]}\n\n";
 const char kDone[] = "data: {\"choices\":[{\"delta\":{}}],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":2}}\n\n"
                      "data: [DONE]\n\n";
+const char kSelectFaciesChunk[] =
+  "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c0\",\"type\":\"function\","
+  "\"function\":{\"name\":\"paleo.select_tools\",\"arguments\":\"{\\\"mode\\\":\\\"add\\\","
+  "\\\"tools\\\":[\\\"paleo.well_facies_prediction\\\"]}\"}}]}}]}\n\n"
+  "data: [DONE]\n\n";
+const char kCoreToolChunk[] =
+  "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c-core\",\"type\":\"function\","
+  "\"function\":{\"name\":\"paleo.capability_inspect\",\"arguments\":\"{\\\"kind\\\":\\\"tool\\\","
+  "\\\"limit\\\":1}\"}}]}}]}\n\n"
+  "data: [DONE]\n\n";
 const char kToolChunk[] =
   "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\","
   "\"function\":{\"name\":\"paleo.well_facies_prediction\",\"arguments\":\"{\\\"model\\\":\\\"f1\\\","
@@ -39,18 +49,18 @@ const char kToolChunk[] =
 // 重复——第二个调用必须照常分发执行（full-audit-20261028 F-02）。
 const char kToolChunkEmptyIds[] =
   "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"type\":\"function\","
-  "\"function\":{\"name\":\"paleo.well_facies_prediction\",\"arguments\":\"{\\\"model\\\":\\\"f1\\\","
-  "\\\"well_name\\\":\\\"A\\\"}\"}}]}}]}\n\n"
+  "\"function\":{\"name\":\"paleo.capability_inspect\",\"arguments\":\"{\\\"kind\\\":\\\"tool\\\","
+  "\\\"query\\\":\\\"query\\\"}\"}}]}}]}\n\n"
   "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"type\":\"function\","
-  "\"function\":{\"name\":\"paleo.well_facies_prediction\",\"arguments\":\"{\\\"model\\\":\\\"f2\\\","
-  "\\\"well_name\\\":\\\"B\\\"}\"}}]}}]}\n\n"
+  "\"function\":{\"name\":\"paleo.capability_inspect\",\"arguments\":\"{\\\"kind\\\":\\\"tool\\\","
+  "\\\"query\\\":\\\"lineage\\\"}\"}}]}}]}\n\n"
   "data: [DONE]\n\n";
 } // namespace
 
 class FakeLlmServer : public QObject {
   Q_OBJECT
 public:
-  enum class Mode { Stream, ToolCalls, ToolCallsEmptyIds, ToolCallsHang, Unauthorized, Slow, PlainJson,
+  enum class Mode { Stream, CoreToolCall, ToolCalls, ToolCallsEmptyIds, ToolCallsHang, Unauthorized, Slow, PlainJson,
                     TooManyCalls, HugeArguments, FourCalls };
 
   bool start(Mode mode) {
@@ -117,10 +127,17 @@ private:
       QJsonArray calls;
       const int count = m_mode == Mode::TooManyCalls ? 9 : m_mode == Mode::FourCalls ? 4 : 1;
       for (int i = 0; i < count; ++i) {
-        const QJsonObject args{{"model", "f1"}, {"well_name", m_mode == Mode::HugeArguments ? QString(20000, 'x') : "A"}};
-        calls.append(QJsonObject{{"index", i}, {"id", QStringLiteral("c%1-%2").arg(m_requests).arg(i)},
-            {"type", "function"}, {"function", QJsonObject{{"name", "paleo.well_facies_prediction"},
-              {"arguments", QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact))}}}});
+        if (m_mode == Mode::FourCalls) {
+          const QJsonObject args{{"kind", "tool"}, {"limit", i + 1}};
+          calls.append(QJsonObject{{"index", i}, {"id", QStringLiteral("c%1-%2").arg(m_requests).arg(i)},
+              {"type", "function"}, {"function", QJsonObject{{"name", "paleo.capability_inspect"},
+                {"arguments", QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact))}}}});
+        } else {
+          const QJsonObject args{{"model", "f1"}, {"well_name", m_mode == Mode::HugeArguments ? QString(20000, 'x') : "A"}};
+          calls.append(QJsonObject{{"index", i}, {"id", QStringLiteral("c%1-%2").arg(m_requests).arg(i)},
+              {"type", "function"}, {"function", QJsonObject{{"name", "paleo.well_facies_prediction"},
+                {"arguments", QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact))}}}});
+        }
       }
       const QJsonObject delta{{"tool_calls", calls}};
       const QJsonObject choice{{"delta", delta}};
@@ -148,10 +165,12 @@ private:
     sock->write("HTTP/1.1 200 OK\r\nConnection: close\r\n"
                 "Content-Type: text/event-stream\r\n\r\n");
     const QByteArray tail =
-      m_mode == Mode::ToolCalls ? QByteArray(kToolChunk)
-                                : m_mode == Mode::ToolCallsEmptyIds
-                                      ? QByteArray(kToolChunkEmptyIds)
-                                      : QByteArray(kDone);
+      m_mode == Mode::CoreToolCall ? QByteArray(kCoreToolChunk)
+                                   : m_mode == Mode::ToolCalls
+                                         ? (m_requests == 1 ? QByteArray(kSelectFaciesChunk) : QByteArray(kToolChunk))
+                                         : m_mode == Mode::ToolCallsEmptyIds
+                                               ? QByteArray(kToolChunkEmptyIds)
+                                               : QByteArray(kDone);
     QTimer::singleShot(20, sock, [sock] { sock->write(kChunkA); });
     QTimer::singleShot(45, sock, [sock] { sock->write(kChunkB); });
     QTimer::singleShot(70, sock, [sock, tail] {
@@ -294,9 +313,9 @@ void TestAiChatController::toolCallFramesReachThePanelWithHonestStatus() {
   QSignalSpy dispatched(&controller, &AiChatController::toolCallDispatched);
   QSignalSpy results(&controller, &AiChatController::toolResultReady);
   controller.sendUserText(QStringLiteral("帮我跑一下测井相"));
-  QVERIFY2(spinUntil([&dispatched] { return dispatched.size() >= 1; }),
+  QVERIFY2(spinUntil([&dispatched] { return dispatched.size() >= 2; }),
            "工具调用帧必须被分发（含路由结论）");
-  const QString status = dispatched.at(0).at(1).toString();
+  const QString status = dispatched.at(1).at(1).toString();
   // Old well-name payloads are rejected by the same typed parser as the schema.
   QVERIFY2(status.contains(QStringLiteral("不可用")), qPrintable(status));
   QVERIFY2(status.contains(QStringLiteral("unknown_well_request_field")),qPrintable(status));
@@ -304,13 +323,13 @@ void TestAiChatController::toolCallFramesReachThePanelWithHonestStatus() {
   // rejects it honestly; a route label must never imply successful prediction.
   QVERIFY2(spinUntil([&controller] { return !controller.streaming(); }, 20000),
            "诚实失败轮必须收敛（错误回灌→终答或上限停轮）");
-  QVERIFY2(results.size() >= 1, "必须给出执行终态（失败也是终态）");
-  QVERIFY(!results.at(0).at(1).toBool());
-  const auto call=results.at(0).at(0).value<ChatToolCall>();
+  QVERIFY2(results.size() >= 2, "必须给出执行终态（失败也是终态）");
+  QVERIFY(!results.at(1).at(1).toBool());
+  const auto call=results.at(1).at(0).value<ChatToolCall>();
   QVERIFY(call.id.startsWith("host_"));
-  QCOMPARE(call.id,dispatched.at(0).at(0).value<ChatToolCall>().id);
+  QCOMPARE(call.id,dispatched.at(1).at(0).value<ChatToolCall>().id);
   QCOMPARE(call.name,QStringLiteral("paleo.well_facies_prediction"));
-  const auto rejected=QJsonDocument::fromJson(results.at(0).at(2).toString().toUtf8()).object();
+  const auto rejected=QJsonDocument::fromJson(results.at(1).at(2).toString().toUtf8()).object();
   QCOMPARE(rejected.value("code").toString(),QStringLiteral("unknown_well_request_field"));
 }
 
@@ -423,7 +442,7 @@ void TestAiChatController::legacyBrokenResultsAreOnlyAdaptedForTransmission() {
 
 void TestAiChatController::synchronousCancelOnResultKeepsSingleAnswerAndStops() {
   FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::ToolCalls));
+  QVERIFY(server.start(FakeLlmServer::Mode::CoreToolCall));
   PiTestChatController controller;
   controller.setConfig(baseConfig(server.endpoint()));
   m_createdSessions.append(controller.session().id);

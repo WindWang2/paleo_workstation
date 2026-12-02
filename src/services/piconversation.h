@@ -9,7 +9,9 @@
 #include <atomic>
 
 namespace paleo::pi {
-inline constexpr char ConversationProtocol[] = "paleo.pi-conversation.v1";
+inline constexpr char ConversationProtocolV1[] = "paleo.pi-conversation.v1";
+inline constexpr char ConversationProtocolV2[] = "paleo.pi-conversation.v2";
+inline constexpr char ConversationProtocol[] = "paleo.pi-conversation.v2";
 inline constexpr qsizetype ConversationQueueBytes = 256 * 1024;
 inline constexpr int ConversationQueueFrames = 32;
 // Outgoing ring and owner-side coalesced text each receive half the original
@@ -18,6 +20,7 @@ inline constexpr int ConversationOutgoingFrames = 16;
 inline constexpr qsizetype ConversationOutgoingBytes = 128 * 1024;
 struct ConversationIdentity {
   QString sessionId, generation, turnId, nonce;
+  QString protocol = QLatin1String(ConversationProtocol);
   bool valid() const;
 };
 // Shared bounded mailbox. Owner operations never wait on a worker lock. A full

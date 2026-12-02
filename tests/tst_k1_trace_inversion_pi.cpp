@@ -306,33 +306,26 @@ private slots:
     Seen seen;
     int turnIndex = 0;
     model.script = [&]( const QVector<Delivered> &turn, QString *text ) -> QVector<ToolCall> {
+      const auto selectTools = [&]( const char *id, const QStringList &names ) {
+        QJsonArray arr;
+        for( const QString &n : names )
+          arr.append( n );
+        return makeCall( id, QStringLiteral( "paleo.select_tools" ),
+                         QJsonObject{ { QStringLiteral( "mode" ), QStringLiteral( "add" ) },
+                                      { QStringLiteral( "tools" ), arr } } );
+      };
       if( turn.isEmpty() )
       {
         if( turnIndex == 1 )
-          return { makeCall( "c5", QString::fromLatin1( kReadToolName ),
-                             QJsonObject{ { QStringLiteral( "operation_id" ), seen.computeId },
-                                          { QStringLiteral( "sample_count" ), kSamples } } ) };
+          return { selectTools( "s2", { QString::fromLatin1( kReadToolName ) } ) };
         if( turnIndex == 2 )
-          return { makeCall( "c6", QString::fromLatin1( kComputeToolName ),
-                             inheritArgs( QStringLiteral( "pi-pub-1" ), QStringLiteral( "publish" ), seen.computeId ) ) };
+          return { selectTools( "s3", { QString::fromLatin1( kComputeToolName ) } ) };
         if( turnIndex == 3 )
-        {
-          QJsonObject withLowCut = prepareArgs( seen.inputRef, QStringLiteral( "pi-lowcut" ) );
-          QJsonObject params = withLowCut.value( QStringLiteral( "parameters" ) ).toObject();
-          params.insert( QStringLiteral( "LOW_CUT_HZ" ), 10.0 );
-          withLowCut.insert( QStringLiteral( "parameters" ), params );
-
-          QJsonObject withApproved = prepareArgs( seen.inputRef, QStringLiteral( "pi-approved" ) );
-          withApproved.insert( QStringLiteral( "approved" ), true );
-
-          return { makeCall( "r1", QString::fromLatin1( kComputeToolName ), withLowCut ),
-                   makeCall( "r2", QString::fromLatin1( kComputeToolName ), withApproved ),
-                   makeCall( "r3", QString::fromLatin1( kComputeToolName ),
-                             inheritArgs( QStringLiteral( "pi-forged-src" ), QStringLiteral( "compute-only" ),
-                                          QStringLiteral( "op-5f0d3c1e-0000-0000-0000-000000000000" ) ) ) };
-        }
+          return { selectTools( "s4", { QString::fromLatin1( kComputeToolName ) } ) };
         return { makeCall( "c1", QStringLiteral( "paleo.query_project" ),
-                           QJsonObject{ { QStringLiteral( "topic" ), QStringLiteral( "assets" ) } } ) };
+                           QJsonObject{ { QStringLiteral( "topic" ), QStringLiteral( "assets" ) } } ),
+                 selectTools( "s1", { QString::fromLatin1( kInputsToolName ), QString::fromLatin1( kComputeToolName ),
+                                      QString::fromLatin1( kReadToolName ) } ) };
       }
 
       const Delivered &only = turn.last();
@@ -340,21 +333,21 @@ private slots:
       {
         switch( turn.size() )
         {
-        case 1:
+        case 2:
         {
-          const QJsonObject firstAsset = only.payload.value( QStringLiteral( "assets" ) ).toArray().first().toObject();
+          const QJsonObject firstAsset = turn.first().payload.value( QStringLiteral( "assets" ) ).toArray().first().toObject();
           seen.assetId = firstAsset.value( QStringLiteral( "id" ) ).toString();
           seen.versionId = firstAsset.value( QStringLiteral( "version_id" ) ).toString();
           return { makeCall( "c2", QString::fromLatin1( kInputsToolName ),
                              QJsonObject{ { QStringLiteral( "asset_id" ), seen.assetId },
                                           { QStringLiteral( "version_id" ), seen.versionId } } ) };
         }
-        case 2:
+        case 3:
           seen.inputRef =
               only.payload.value( QStringLiteral( "candidates" ) ).toArray().first().toObject().value( QStringLiteral( "input_ref" ) ).toObject();
           return { makeCall( "c3", QString::fromLatin1( kComputeToolName ),
                              prepareArgs( seen.inputRef, QStringLiteral( "pi-prep-1" ) ) ) };
-        case 3:
+        case 4:
           seen.prepare = only.envelope;
           seen.prepareId = seen.prepare.value( QStringLiteral( "operationId" ) ).toString();
           return { makeCall( "c4", QString::fromLatin1( kComputeToolName ),
@@ -370,6 +363,10 @@ private slots:
 
       if( turnIndex == 1 )
       {
+        if( turn.size() == 1 )
+          return { makeCall( "c5", QString::fromLatin1( kReadToolName ),
+                             QJsonObject{ { QStringLiteral( "operation_id" ), seen.computeId },
+                                          { QStringLiteral( "sample_count" ), kSamples } } ) };
         if( seen.read.isEmpty() )
         {
           seen.read = only.envelope;
@@ -422,10 +419,30 @@ private slots:
 
       if( turnIndex == 2 )
       {
+        if( turn.size() == 1 )
+          return { makeCall( "c6", QString::fromLatin1( kComputeToolName ),
+                             inheritArgs( QStringLiteral( "pi-pub-1" ), QStringLiteral( "publish" ), seen.computeId ) ) };
         seen.publish = only.envelope;
         seen.publishId = seen.publish.value( QStringLiteral( "operationId" ) ).toString();
         *text = QStringLiteral( "publish=%1" ).arg( seen.publish.value( QStringLiteral( "commitState" ) ).toString() );
         return {};
+      }
+
+      if( turn.size() == 1 )
+      {
+        QJsonObject withLowCut = prepareArgs( seen.inputRef, QStringLiteral( "pi-lowcut" ) );
+        QJsonObject params = withLowCut.value( QStringLiteral( "parameters" ) ).toObject();
+        params.insert( QStringLiteral( "LOW_CUT_HZ" ), 10.0 );
+        withLowCut.insert( QStringLiteral( "parameters" ), params );
+
+        QJsonObject withApproved = prepareArgs( seen.inputRef, QStringLiteral( "pi-approved" ) );
+        withApproved.insert( QStringLiteral( "approved" ), true );
+
+        return { makeCall( "r1", QString::fromLatin1( kComputeToolName ), withLowCut ),
+                 makeCall( "r2", QString::fromLatin1( kComputeToolName ), withApproved ),
+                 makeCall( "r3", QString::fromLatin1( kComputeToolName ),
+                           inheritArgs( QStringLiteral( "pi-forged-src" ), QStringLiteral( "compute-only" ),
+                                        QStringLiteral( "op-5f0d3c1e-0000-0000-0000-000000000000" ) ) ) };
       }
 
       QStringList codes;
@@ -473,11 +490,11 @@ private slots:
       }
     };
 
-    // Turn 1: query_project -> inputs -> prepare -> compute-only
+    // Turn 1: query_project + select_tools -> inputs -> prepare -> compute-only
     runTurn( QStringLiteral( "Run bandlimited trace relative inversion on trace 0" ) );
     QCOMPARE( rounds.size(), 5 );
-    QCOMPARE( requested.size(), 4 );
-    QCOMPARE( results.size(), 4 );
+    QCOMPARE( requested.size(), 5 );
+    QCOMPARE( results.size(), 5 );
     for( const QList<QVariant> &r : results )
       QVERIFY2( r.at( 1 ).toBool(), qPrintable( r.at( 2 ).toString() ) );
     QVERIFY( !seen.prepareId.isEmpty() && !seen.computeId.isEmpty() && seen.prepareId != seen.computeId );
@@ -536,13 +553,22 @@ private slots:
     QCOMPARE( int( fix.catalog.versions().size() ), versionsAfterPub );
     QVERIFY( chat.messages().last().content.startsWith( QStringLiteral( "rejected: " ) ) );
 
-    // Wire hygiene across every model request body
+    // Wire hygiene across every model request body (M3: declared after select_tools)
+    int inputsDeclared = 0;
+    int computeDeclared = 0;
+    int readDeclared = 0;
     for( const QJsonObject &body : model.bodies )
     {
       const QJsonArray tools = body.value( QStringLiteral( "tools" ) ).toArray();
-      QCOMPARE( countTool( tools, QString::fromLatin1( kInputsToolName ) ), 1 );
-      QCOMPARE( countTool( tools, QString::fromLatin1( kComputeToolName ) ), 1 );
-      QCOMPARE( countTool( tools, QString::fromLatin1( kReadToolName ) ), 1 );
+      const int cInputs = countTool( tools, QString::fromLatin1( kInputsToolName ) );
+      const int cCompute = countTool( tools, QString::fromLatin1( kComputeToolName ) );
+      const int cRead = countTool( tools, QString::fromLatin1( kReadToolName ) );
+      QVERIFY( cInputs <= 1 );
+      QVERIFY( cCompute <= 1 );
+      QVERIFY( cRead <= 1 );
+      inputsDeclared += cInputs;
+      computeDeclared += cCompute;
+      readDeclared += cRead;
       QCOMPARE( body.value( QStringLiteral( "tool_choice" ) ).toString(), QStringLiteral( "auto" ) );
       const QString wire = compactJson( body );
       QVERIFY( !wire.contains( QLatin1String( "host_tool_bindings" ) ) );
@@ -550,6 +576,9 @@ private slots:
       QVERIFY( !wire.contains( QLatin1String( ".paleo/capability-ops" ) ) );
       QVERIFY( !wire.contains( QLatin1String( "data.sqlite" ) ) );
     }
+    QVERIFY( inputsDeclared >= 1 );
+    QVERIFY( computeDeclared >= 1 );
+    QVERIFY( readDeclared >= 1 );
     QCOMPARE( computeCalls, 6 );
     QCOMPARE( model.bodies.size(), rounds.size() );
   }

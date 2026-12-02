@@ -13,10 +13,13 @@
 namespace paleo::pi {
 namespace {
 constexpr qint64 MaximumTurnMilliseconds = 30 * 60 * 1000;
-bool opened(const QJsonObject &frame, const VerifiedRuntime &runtime) {
-  return frame.value("type") == "opened" && frame.value("payload").toObject() == QJsonObject{
+bool opened(const QJsonObject &frame, const VerifiedRuntime &runtime, const QString &protocol) {
+  QJsonObject expected{
     {"upstreamCommit", runtime.upstreamCommit()}, {"coreVersion", runtime.coreVersion()}, {"nodeVersion", runtime.nodeVersion()},
     {"toolExecution", "sequential"}, {"modelTransport", "host-only"}, {"sandboxed", false}};
+  if (protocol == QLatin1String(ConversationProtocolV2))
+    expected.insert(QStringLiteral("toolSelection"), QStringLiteral("snapshot-v1"));
+  return frame.value("type") == "opened" && frame.value("payload").toObject() == expected;
 }
 QString readPeer(QProcess &process, QByteArray &buffer, ConversationResult &result,
     const ConversationRequest &request, bool &started, bool &closed) {
@@ -32,7 +35,8 @@ QString readPeer(QProcess &process, QByteArray &buffer, ConversationResult &resu
     QJsonObject frame; bool complete = false; QString code;
     if (!takeFrame(buffer, frame, complete, code)) return code;
     if (complete) {
-      if (closed || (!started && !opened(frame, *request.runtime))) return "pi_conversation_state";
+      if (closed || (!started && !opened(frame, *request.runtime, request.channel->identity().protocol)))
+        return "pi_conversation_state";
       bool notify = false; if (!request.channel->acceptPeer(frame, notify)) return request.channel->error();
       started = true;
       if (frame.value("type") == "closed") {

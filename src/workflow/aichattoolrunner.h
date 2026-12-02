@@ -135,6 +135,13 @@ public:
   // L2：宿主注入的地震剖面显示编排（生产实现 workflow/agentseismicdisplay，组装
   // 根安装）。owner 守卫寿命；接入/撤除算绑定变化（作废在途资格）。
   void setSeismicDisplay(paleo::agent::seismicdisplay::AgentSeismicDisplay *display, QObject *owner);
+  // M3：宿主注入的工具声明选择协调器（通常为 AiChatController）。
+  // listing=true 时只检 handler 与 owner 存活；executionGate（可选）仅在
+  // listing=false / 实际执行时复核活动回合与上下文绑定。
+  using SelectionHandler = std::function<bool(const ChatToolCall &call, const QJsonObject &args,
+                                              QJsonObject *payload, QString *error)>;
+  void setToolSelectionHandler(SelectionHandler handler, QObject *owner,
+                               std::function<QString()> executionGate = {});
   void setResultSession(const QString &session);
   QJsonObject modelResult(const ChatToolCall &call, const QString &rawJson,
                          bool ok, int maxBytes);
@@ -186,6 +193,8 @@ private:
   // I5：能力目录只读检查（list/describe/check；纯注册表投影+纯验证器，
   // 零业务副作用，宿主上下文仅在绑定时做策略快照）。
   void runCapabilityInspection(const QJsonObject &args);
+  // M3：下一回合工具声明切换（replace/add/remove；仅规划与检查点暂存）。
+  void runToolSelection(const ChatToolCall &call, const QJsonObject &args);
   // H4：只读发现（paleo.operation_list）——不走 operation_id 必填分支；
   // 快照/游标状态在 Recovery 侧发现服务内，runner 只持任务句柄。
   void runOperationList(const QString &callerScope, const QJsonObject &args);
@@ -299,6 +308,10 @@ private:
   // bindingRevision 作废资格）。
   paleo::agent::seismicdisplay::AgentSeismicDisplay *m_seismicDisplay = nullptr;
   QPointer<QObject> m_seismicDisplayOwner;
+  // M3：工具声明选择协调器（非拥有；owner QPointer 守卫，不绕过宿主回合绑定）。
+  SelectionHandler m_selectionHandler;
+  QPointer<QObject> m_selectionOwner;
+  std::function<QString()> m_selectionExecutionGate;
 };
 
 // 装配/测试侧的简称（Context 语义上独立于 runner 实例存在）。

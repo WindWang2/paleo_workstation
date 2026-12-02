@@ -196,11 +196,32 @@ bool hasDecl(QgisLayerService *layers, const QString &id) {
       return true;
   return false;
 }
-QStringList admittedIds(const AiChatController &controller) {
-  for (const auto &message : controller.messages()) if (message.role == ChatRole::Assistant && !message.toolCalls.isEmpty()) {
-    QStringList ids; for (const auto &call : message.toolCalls) ids.append(call.id); return ids;
+QStringList admittedIdsAt(const AiChatController &controller, int groupIndex) {
+  int group = 0;
+  for (const auto &message : controller.messages()) {
+    if (message.role == ChatRole::Assistant && !message.toolCalls.isEmpty()) {
+      if (group == groupIndex) {
+        QStringList ids;
+        for (const auto &call : message.toolCalls) ids.append(call.id);
+        return ids;
+      }
+      ++group;
+    }
   }
   return {};
+}
+QStringList admittedIds(const AiChatController &controller) {
+  return admittedIdsAt(controller, 0);
+}
+QByteArray selectToolsSse(const QString &id, const QStringList &names) {
+  QJsonArray arr;
+  for (const QString &name : names)
+    arr.append(name);
+  const QJsonObject args{{QStringLiteral("mode"), QStringLiteral("add")},
+                         {QStringLiteral("tools"), arr}};
+  return toolCallsSse({{id,
+      QStringLiteral("paleo.select_tools|") +
+      QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact))}});
 }
 } // namespace
 
@@ -306,6 +327,8 @@ void TestAiChatToolLoop::fullTileLoopExecutesFeedsBackAndAnswers() {
   QVERIFY(initFixture(f));
   ScriptedLlmServer server;
   QVERIFY(server.start());
+  server.enqueue(selectToolsSse(QStringLiteral("call-sel"),
+                                {QStringLiteral("paleo.tile_classification")}));
   server.enqueue(toolCallsSse({{QStringLiteral("call-1"), tileArgs()}}));
   const QString finalText = QStringLiteral("分类完成：三张产品已入草稿通道。");
   server.enqueue(textAnswerSse(finalText));
@@ -326,14 +349,31 @@ void TestAiChatToolLoop::fullTileLoopExecutesFeedsBackAndAnswers() {
   QVERIFY2(spinUntil([&controller] { return !controller.streaming(); }),
            "全链路（工具执行→回灌→终答）必须收敛");
 
-  // 请求 1：内部适配上下文的工具描述上送（生产 readiness 过滤另有专项）。
-  // + tool_choice=auto。
-  QCOMPARE(piModels.size(), 2);
-  QCOMPARE(piTools.size(), 1);
-  QCOMPARE(server.requestCount(), 2);
+  // 请求 1：M3 rev=1 核心快照上送 + tool_choice=auto；请求 2：按需激活 paleo.tile_classification。
+  QCOMPARE(piModels.size(), 3);
+  QCOMPARE(piTools.size(), 2);
+  QCOMPARE(server.requestCount(), 3);
   const QJsonObject body1 = server.body(0);
-  const QJsonArray tools = body1.value(QStringLiteral("tools")).toArray();
-  QCOMPARE(tools.size(), controller.tools().size());
+  const QJsonArray tools1 = body1.value(QStringLiteral("tools")).toArray();
+  QStringList r1ToolNames;
+  for (const QJsonValue &value : tools1) {
+    const QJsonObject entry = value.toObject();
+    QCOMPARE(entry.value(QStringLiteral("type")).toString(),
+             QStringLiteral("function"));
+    r1ToolNames.append(entry.value(QStringLiteral("function"))
+                         .toObject()
+                         .value(QStringLiteral("name"))
+                         .toString());
+  }
+  QVERIFY(r1ToolNames.contains(QStringLiteral("paleo.capability_inspect")));
+  QVERIFY(r1ToolNames.contains(QStringLiteral("paleo.read_result")));
+  QVERIFY(r1ToolNames.contains(QStringLiteral("paleo.select_tools")));
+  QVERIFY(r1ToolNames.contains(QStringLiteral("paleo.query_project")));
+  QVERIFY(!r1ToolNames.contains(QStringLiteral("paleo.tile_classification")));
+
+  const QJsonObject body2 = server.body(1);
+  const QJsonArray tools = body2.value(QStringLiteral("tools")).toArray();
+  QCOMPARE(tools.size(), controller.activeTools().size());
   QStringList toolNames;
   for (const QJsonValue &value : tools) {
     const QJsonObject entry = value.toObject();
@@ -350,8 +390,6 @@ void TestAiChatToolLoop::fullTileLoopExecutesFeedsBackAndAnswers() {
                .isEmpty());
   }
   QVERIFY(toolNames.contains(QStringLiteral("paleo.tile_classification")));
-  QVERIFY(toolNames.contains(QStringLiteral("paleo.horizon_tracking_suggestion")));
-  QVERIFY(toolNames.contains(QStringLiteral("paleo.well_facies_prediction")));
   QCOMPARE(body1.value(QStringLiteral("tool_choice")).toString(),
            QStringLiteral("auto"));
   QCOMPARE(body1.value(QStringLiteral("messages"))
@@ -362,27 +400,26 @@ void TestAiChatToolLoop::fullTileLoopExecutesFeedsBackAndAnswers() {
              .toString(),
            QStringLiteral("system"));
 
-  // 请求 2：assistant 带 tool_calls + role=tool 应答（id 对账 + 结果摘要），
+  // 请求 3：assistant 带 tile tool_calls + role=tool 应答（id 对账 + 结果摘要），
   // 且续轮仍带 tools（模型可继续点工具）。
-  const QJsonObject body2 = server.body(1);
-  const auto hostIds = admittedIds(controller); QCOMPARE(hostIds.size(), 1); QVERIFY(hostIds.first().startsWith("host_"));
-  QCOMPARE(body2.value(QStringLiteral("tool_choice")).toString(),
+  const QJsonObject body3 = server.body(2);
+  const auto hostIds = admittedIdsAt(controller, 1); QCOMPARE(hostIds.size(), 1); QVERIFY(hostIds.first().startsWith("host_"));
+  QCOMPARE(body3.value(QStringLiteral("tool_choice")).toString(),
            QStringLiteral("auto"));
-  const QJsonArray messages2 = body2.value(QStringLiteral("messages")).toArray();
+  const QJsonArray messages3 = body3.value(QStringLiteral("messages")).toArray();
   bool sawAssistantCall = false, sawToolReply = false;
-  for (const QJsonValue &value : messages2) {
+  for (const QJsonValue &value : messages3) {
     const QJsonObject message = value.toObject();
     const QString role = message.value(QStringLiteral("role")).toString();
     if (role == QStringLiteral("assistant") && message.contains("tool_calls")) {
       const QJsonArray calls = message.value(QStringLiteral("tool_calls")).toArray();
-      QCOMPARE(calls.size(), 1);
-      QCOMPARE(calls.at(0).toObject().value(QStringLiteral("id")).toString(),
-               hostIds.first());
-      sawAssistantCall = true;
+      if (calls.at(0).toObject().value(QStringLiteral("id")).toString() == hostIds.first()) {
+        QCOMPARE(calls.size(), 1);
+        sawAssistantCall = true;
+      }
     }
-    if (role == QStringLiteral("tool")) {
-      QCOMPARE(message.value(QStringLiteral("tool_call_id")).toString(),
-               hostIds.first());
+    if (role == QStringLiteral("tool") &&
+        message.value(QStringLiteral("tool_call_id")).toString() == hostIds.first()) {
       const QJsonObject payload = QJsonDocument::fromJson(
                                      message.value(QStringLiteral("content"))
                                        .toString()
@@ -405,16 +442,17 @@ void TestAiChatToolLoop::fullTileLoopExecutesFeedsBackAndAnswers() {
   QCOMPARE(f.wf.lastProductLayerIds().size(), 3);
 
   // 卡片终态：成功（ok=true）。
-  QCOMPARE(results.size(), 1);
+  QCOMPARE(results.size(), 2);
   QVERIFY(results.at(0).at(1).toBool());
+  QVERIFY(results.at(1).at(1).toBool());
 
-  // 会话终态：user → assistant(calls) → tool → assistant(终答)。
+  // 会话终态：user → assistant(select_tools) → tool → assistant(tile) → tool → assistant(终答)。
   const QVector<ChatMessage> messages = controller.messages();
-  QCOMPARE(messages.size(), 4);
-  QCOMPARE(messages.at(1).toolCalls.size(), 1);
-  QCOMPARE(messages.at(2).role, ChatRole::Tool);
-  QCOMPARE(messages.at(2).toolCallId, hostIds.first());
-  QCOMPARE(messages.at(3).content, finalText);
+  QCOMPARE(messages.size(), 6);
+  QCOMPARE(messages.at(3).toolCalls.size(), 1);
+  QCOMPARE(messages.at(4).role, ChatRole::Tool);
+  QCOMPARE(messages.at(4).toolCallId, hostIds.first());
+  QCOMPARE(messages.at(5).content, finalText);
 }
 
 // 一帧多工具：tile（可执行）+ facies（legacy 实参被 v2 拒绝）都必须有 role=tool
@@ -424,6 +462,9 @@ void TestAiChatToolLoop::multiCallRoundAnswersEveryToolCallId() {
   QVERIFY(initFixture(f));
   ScriptedLlmServer server;
   QVERIFY(server.start());
+  server.enqueue(selectToolsSse(QStringLiteral("call-sel"),
+                                {QStringLiteral("paleo.tile_classification"),
+                                 QStringLiteral("paleo.well_facies_prediction")}));
   server.enqueue(toolCallsSse({{QStringLiteral("call-a"), tileArgs()},
                                {QStringLiteral("call-b"), faciesArgs()}}));
   server.enqueue(textAnswerSse(QStringLiteral("两项都处理完了。")));
@@ -441,23 +482,26 @@ void TestAiChatToolLoop::multiCallRoundAnswersEveryToolCallId() {
   controller.sendUserText(QStringLiteral("分类并预测测井相"));
   QVERIFY2(spinUntil([&controller] { return !controller.streaming(); }),
            "多工具轮必须收敛");
-  QCOMPARE(server.requestCount(), 2);
-  const auto hostIds = admittedIds(controller); QCOMPARE(hostIds.size(), 2); QVERIFY(hostIds[0] != hostIds[1]);
+  QCOMPARE(server.requestCount(), 3);
+  const auto hostIds = admittedIdsAt(controller, 1); QCOMPARE(hostIds.size(), 2); QVERIFY(hostIds[0] != hostIds[1]);
   const QJsonArray messages2 =
-    server.body(1).value(QStringLiteral("messages")).toArray();
+    server.body(2).value(QStringLiteral("messages")).toArray();
+  const QSet<QString> round2Set(hostIds.cbegin(), hostIds.cend());
   QStringList answeredIds, erroredIds;
   for (const QJsonValue &value : messages2) {
     const QJsonObject message = value.toObject();
     if (message.value(QStringLiteral("role")).toString() != QStringLiteral("tool"))
       continue;
-    answeredIds.append(message.value(QStringLiteral("tool_call_id")).toString());
+    const auto id = message.value(QStringLiteral("tool_call_id")).toString();
+    if (!round2Set.contains(id))
+      continue;
+    answeredIds.append(id);
     QJsonParseError error;
     const auto envelope=QJsonDocument::fromJson(message.value("content").toString().toUtf8(),&error).object();
     QCOMPARE(error.error,QJsonParseError::NoError);
     QVERIFY(paleo::chat::isResultEnvelope(envelope));
-    const auto id=message.value("tool_call_id").toString();
     if(envelope.value("status")==QLatin1String("failed"))
-      erroredIds.append(message.value(QStringLiteral("tool_call_id")).toString());
+      erroredIds.append(id);
     if(id==hostIds[0]) {
       QCOMPARE(envelope.value("status").toString(),QStringLiteral("succeeded"));
       const auto payload=envelope.value("data").toObject();
@@ -472,10 +516,11 @@ void TestAiChatToolLoop::multiCallRoundAnswersEveryToolCallId() {
   answeredIds.sort(); // 应答顺序协议不要求（执行串行、到达序任意）：按集合比
   auto expectedIds = hostIds; expectedIds.sort(); QCOMPARE(answeredIds, expectedIds);
   QCOMPARE(erroredIds, QStringList{hostIds[1]}); // facies 如实报错
-  QCOMPARE(results.size(),2);
-  for(const auto &result:results) {
-    const auto call=result.at(0).value<ChatToolCall>();
-    QCOMPARE(result.at(1).toBool(),call.id==hostIds[0]);
+  QCOMPARE(results.size(),3);
+  QVERIFY(results.at(0).at(1).toBool());
+  for (int i = 1; i < results.size(); ++i) {
+    const auto call = results.at(i).at(0).value<ChatToolCall>();
+    QCOMPARE(results.at(i).at(1).toBool(), call.id == hostIds[0]);
   }
 }
 
@@ -489,6 +534,8 @@ void TestAiChatToolLoop::syncFailingFirstCallStillDispatchesRestOfRound() {
   QVERIFY(initFixture(f));
   ScriptedLlmServer server;
   QVERIFY(server.start());
+  server.enqueue(selectToolsSse(QStringLiteral("call-sel"),
+                                {QStringLiteral("paleo.tile_classification")}));
   // 第一个：tile 实参缺 model（必填）→ 同步失败；第二个：正常 tile 调用。
   server.enqueue(toolCallsSse(
     {{QStringLiteral("call-first"),
@@ -509,21 +556,25 @@ void TestAiChatToolLoop::syncFailingFirstCallStillDispatchesRestOfRound() {
   controller.sendUserText(QStringLiteral("跑两项分类"));
   QVERIFY2(spinUntil([&controller] { return !controller.streaming(); }),
            "首调同步失败的多工具轮必须收敛（不漏派、不卡死）");
-  QCOMPARE(server.requestCount(), 2);
-  const auto hostIds = admittedIds(controller); QCOMPARE(hostIds.size(), 2); QVERIFY(hostIds[0] != hostIds[1]);
+  QCOMPARE(server.requestCount(), 3);
+  const auto hostIds = admittedIdsAt(controller, 1); QCOMPARE(hostIds.size(), 2); QVERIFY(hostIds[0] != hostIds[1]);
   const QJsonArray messages2 =
-    server.body(1).value(QStringLiteral("messages")).toArray();
+    server.body(2).value(QStringLiteral("messages")).toArray();
+  const QSet<QString> round2Set(hostIds.cbegin(), hostIds.cend());
   QStringList answeredIds, erroredIds;
   for (const QJsonValue &value : messages2) {
     const QJsonObject message = value.toObject();
     if (message.value(QStringLiteral("role")).toString() != QStringLiteral("tool"))
       continue;
-    answeredIds.append(message.value(QStringLiteral("tool_call_id")).toString());
+    const QString id = message.value(QStringLiteral("tool_call_id")).toString();
+    if (!round2Set.contains(id))
+      continue;
+    answeredIds.append(id);
     const QJsonObject payload = QJsonDocument::fromJson(
                                   message.value(QStringLiteral("content")).toString().toUtf8())
                                   .object().value("data").toObject();
     if (payload.contains("error"))
-      erroredIds.append(message.value(QStringLiteral("tool_call_id")).toString());
+      erroredIds.append(id);
   }
   answeredIds.sort();
   auto expectedIds = hostIds; expectedIds.sort(); QCOMPARE(answeredIds, expectedIds);
@@ -537,6 +588,8 @@ void TestAiChatToolLoop::unboundFaciesIsHonestErrorNotFakeSuccess() {
   QVERIFY(initFixture(f));
   ScriptedLlmServer server;
   QVERIFY(server.start());
+  server.enqueue(selectToolsSse(QStringLiteral("call-sel"),
+                                {QStringLiteral("paleo.well_facies_prediction")}));
   server.enqueue(toolCallsSse({{QStringLiteral("call-f"), faciesArgs()}}));
   const auto finalText=QStringLiteral("测井相调用缺少 v2 引用，未执行预测。");
   server.enqueue(textAnswerSse(finalText));
@@ -550,28 +603,29 @@ void TestAiChatToolLoop::unboundFaciesIsHonestErrorNotFakeSuccess() {
   controller.sendUserText(QStringLiteral("预测 W-1 的测井相"));
   QVERIFY2(spinUntil([&controller] { return !controller.streaming(); }),
            "诚实错误轮必须收敛（错误回灌→终答）");
-  QCOMPARE(server.requestCount(), 2);
-  QCOMPARE(results.size(), 1);
-  QVERIFY(!results.at(0).at(1).toBool()); // ok=false：失败卡片
-  const auto hostIds = admittedIds(controller); QCOMPARE(hostIds.size(), 1);
-  QCOMPARE(results.at(0).at(0).value<ChatToolCall>().id,hostIds.first());
+  QCOMPARE(server.requestCount(), 3);
+  QCOMPARE(results.size(), 2);
+  QVERIFY(results.at(0).at(1).toBool());
+  QVERIFY(!results.at(1).at(1).toBool()); // ok=false：失败卡片
+  const auto hostIds = admittedIdsAt(controller, 1); QCOMPARE(hostIds.size(), 1);
+  QCOMPARE(results.at(1).at(0).value<ChatToolCall>().id,hostIds.first());
   // 诚实面以回灌原文为准（卡片摘要是它的截断）。
   const QVector<ChatMessage> messages = controller.messages();
-  QCOMPARE(messages.size(),4);
-  QCOMPARE(messages.at(1).toolCalls.size(),1);
-  QCOMPARE(messages.at(1).toolCalls.first().id,hostIds.first());
-  QCOMPARE(messages.at(2).role, ChatRole::Tool);
-  QCOMPARE(messages.at(2).toolCallId,hostIds.first());
-  const auto envelope=QJsonDocument::fromJson(messages.at(2).content.toUtf8()).object();
+  QCOMPARE(messages.size(),6);
+  QCOMPARE(messages.at(3).toolCalls.size(),1);
+  QCOMPARE(messages.at(3).toolCalls.first().id,hostIds.first());
+  QCOMPARE(messages.at(4).role, ChatRole::Tool);
+  QCOMPARE(messages.at(4).toolCallId,hostIds.first());
+  const auto envelope=QJsonDocument::fromJson(messages.at(4).content.toUtf8()).object();
   QVERIFY(paleo::chat::isResultEnvelope(envelope));
   QCOMPARE(envelope.value("status").toString(),QStringLiteral("failed"));
   QCOMPARE(envelope.value("code").toString(),QStringLiteral("unknown_well_request_field"));
   QCOMPARE(envelope.value("data").toObject().value("code").toString(),QStringLiteral("unknown_well_request_field"));
   QCOMPARE(messages.last().content,finalText);
   QVERIFY(f.catalog.versions().isEmpty());QVERIFY(f.wf.lastProductLayerIds().isEmpty());
-  // 请求 2 的 role=tool 消息同样携带该错误（模型看得到，才能如实转述）。
+  // 请求 3 的 role=tool 消息同样携带该错误（模型看得到，才能如实转述）。
   const QJsonArray messages2 =
-    server.body(1).value(QStringLiteral("messages")).toArray();
+    server.body(2).value(QStringLiteral("messages")).toArray();
   int fed = 0;
   for (const QJsonValue &value : messages2) {
     const QJsonObject message = value.toObject();
@@ -601,6 +655,8 @@ void TestAiChatToolLoop::cancelDuringToolExecutionInvalidatesAndKeepsProtocolVal
   QVERIFY(initFixture(f));
   ScriptedLlmServer server;
   QVERIFY(server.start());
+  server.enqueue(selectToolsSse(QStringLiteral("call-sel"),
+                                {QStringLiteral("paleo.tile_classification")}));
   server.enqueue(toolCallsSse({{QStringLiteral("call-x"), tileArgs()}}));
 
   PiTestChatController controller;
@@ -626,8 +682,13 @@ void TestAiChatToolLoop::cancelDuringToolExecutionInvalidatesAndKeepsProtocolVal
   QSignalSpy started(&controller, &AiChatController::toolExecutionStarted);
   QSignalSpy results(&controller, &AiChatController::toolResultReady);
   controller.sendUserText(QStringLiteral("分类"));
-  QVERIFY2(spinUntil([&started] { return started.size() >= 1; }),
-           "工具必须先进入执行中");
+  QVERIFY2(spinUntil([&started] {
+             for (const auto &sig : started)
+               if (sig.at(0).value<ChatToolCall>().name == QLatin1String("paleo.tile_classification"))
+                 return true;
+             return false;
+           }),
+           "tile 工具必须先进入执行中");
   if (fromTaskCenter) {
     const auto tasks = controller.toolRunner()->taskService()->tasks();
     auto row = std::find_if(tasks.cbegin(), tasks.cend(), [](const PaleoTask *task) {
@@ -641,10 +702,10 @@ void TestAiChatToolLoop::cancelDuringToolExecutionInvalidatesAndKeepsProtocolVal
   QVERIFY(!controller.streaming());
   fetchRelease->store(true, std::memory_order_release); // 放行取数走协作取消收尾
 
-  // 作废：无后续 LLM 请求、无结果卡片（迟到执行结果不回灌）。
+  // 作废：无后续 LLM 请求、tile 无结果卡片（迟到执行结果不回灌）。
   QTest::qWait(120);
-  QCOMPARE(server.requestCount(), 1);
-  QCOMPARE(results.size(), 0);
+  QCOMPARE(server.requestCount(), 2);
+  QCOMPARE(results.size(), 1);
 
   // tile 任务收尾：协作取消 → 无产品（诚实无部分产品）。
   QVERIFY2(spinUntil([&f] { return f.tasks.runningCount() == 0; }, 10000),
@@ -652,22 +713,22 @@ void TestAiChatToolLoop::cancelDuringToolExecutionInvalidatesAndKeepsProtocolVal
   QVERIFY(f.wf.lastProductLayerIds().isEmpty());
 
   // #405：迟到结果断言必须在终态等待之后——取消时 tile 工作远未完成，
-  // 120ms 处 results 必然空；这里才覆盖「已取消任务的迟到结果不发布」。
+  // tile 结果必须仍未增加；这里覆盖「已取消任务的迟到结果不发布」。
   QCoreApplication::processEvents();
   QTest::qWait(50);
   QCoreApplication::processEvents();
-  QCOMPARE(results.size(), 0);
+  QCOMPARE(results.size(), 1);
 
   // 会话：assistant(toolCalls) + 一条「已取消」的 role=tool 应答。
   const QVector<ChatMessage> messages = controller.messages();
-  QCOMPARE(messages.size(), 3); // user + assistant(calls) + tool(取消)
-  QCOMPARE(messages.at(1).toolCalls.size(), 1);
-  QCOMPARE(messages.at(2).role, ChatRole::Tool);
-  QCOMPARE(messages.at(2).toolCallId, messages.at(1).toolCalls.first().id);
-  const auto reply = QJsonDocument::fromJson(messages.at(2).content.toUtf8()).object();
+  QCOMPARE(messages.size(), 5); // user + assistant(select) + tool(select) + assistant(tile) + tool(取消)
+  QCOMPARE(messages.at(3).toolCalls.size(), 1);
+  QCOMPARE(messages.at(4).role, ChatRole::Tool);
+  QCOMPARE(messages.at(4).toolCallId, messages.at(3).toolCalls.first().id);
+  const auto reply = QJsonDocument::fromJson(messages.at(4).content.toUtf8()).object();
   QCOMPARE(reply.value("data").toObject().value("code").toString(), QStringLiteral("tool_cancelled"));
-  QVERIFY2(messages.at(2).content.contains(QStringLiteral("取消")),
-           qPrintable(messages.at(2).content));
+  QVERIFY2(messages.at(4).content.contains(QStringLiteral("取消")),
+           qPrintable(messages.at(4).content));
   // 控制器存活销毁（无 UAF）：本用例结束即析构 controller（先于 fixture）。
 }
 
@@ -677,6 +738,8 @@ void TestAiChatToolLoop::toolRoundCapStopsEndlessLooping() {
   QVERIFY(initFixture(f));
   ScriptedLlmServer server;
   QVERIFY(server.start());
+  server.enqueue(selectToolsSse(QStringLiteral("call-sel"),
+                                {QStringLiteral("paleo.well_facies_prediction")}));
   for (int i = 0; i < 10; ++i)
     server.enqueue(toolCallsSse({{QStringLiteral("call-%1").arg(i), faciesArgs()}}));
 
@@ -872,7 +935,8 @@ void TestAiChatToolLoop::queryProjectLoopAnswersWithWellNames() {
                        .value(QStringLiteral("name"))
                        .toString());
   QVERIFY(toolNames.contains(QStringLiteral("paleo.query_project")));
-  QVERIFY(toolNames.contains(QStringLiteral("paleo.asset_lineage")));
+  QVERIFY(toolNames.contains(QStringLiteral("paleo.select_tools")));
+  QVERIFY(!toolNames.contains(QStringLiteral("paleo.asset_lineage")));
 
   // 请求 2：role=tool 回灌携带井名（模型据此作答）。
   const QJsonArray messages2 =

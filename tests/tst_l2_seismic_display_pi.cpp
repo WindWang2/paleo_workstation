@@ -350,32 +350,44 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
         *out = facts.join(QLatin1Char(' '));
     };
     model.script = [&](const QVector<Delivered> &turn, QString *text) -> QVector<ToolCall> {
+        const auto selectTools = [&](const QString &id, const QStringList &names) {
+            QJsonArray arr;
+            for (const QString &name : names)
+                arr.append(name);
+            return call(id, QStringLiteral("paleo.select_tools"),
+                        {{QStringLiteral("mode"), QStringLiteral("add")},
+                         {QStringLiteral("tools"), arr}});
+        };
         if (turn.isEmpty()) {
-            // 每轮第一步（此刻还没有任何工具结果）。
+            // 每轮第一步（M3 先声明当前轮所需工具）。
             switch (turnIndex) {
             case 0:
-                return {call(QStringLiteral("l1"), kListTool, {})};
+                return {selectTools(QStringLiteral("sel1"),
+                                    {kListTool, kGetTool, kSelectTool, kSetRenderTool, kSetGainTool, kSetViewportTool,
+                                     kClearTool})};
             case 1:
-                return {call(QStringLiteral("g2"), kGetTool,
-                             {{QStringLiteral("view_ref"), seen.viewRef},
-                              {QStringLiteral("axis"), QStringLiteral("inline")}})};
-            case 4:
-                return {call(QStringLiteral("g7"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
+                return {selectTools(QStringLiteral("sel2"), {kGetTool, kSelectTool})};
+            case 2:
+                return {selectTools(QStringLiteral("sel3"),
+                                    {kGetTool, kSetRenderTool, kSetGainTool, kSetViewportTool})};
+            case 3:
+                return {selectTools(QStringLiteral("sel4"), {kGetTool, kClearTool})};
             default:
-                return {call(QStringLiteral("g%1").arg(turnIndex), kGetTool,
-                             {{QStringLiteral("view_ref"), seen.viewRef}})};
+                return {selectTools(QStringLiteral("sel5"), {kGetTool, kListTool})};
             }
         }
         const Delivered &only = turn.last();
-        // 轮 5 首步的 get 用旧 view_ref：预期失败（invalid_view_ref），不是问题。
-        const bool expectedStale = turnIndex == 4 && turn.size() == 1 && only.name == kGetTool &&
+        // 轮 5 第二步的 get 用旧 view_ref：预期失败（invalid_view_ref），不是问题。
+        const bool expectedStale = turnIndex == 4 && turn.size() == 2 && only.name == kGetTool &&
                                    only.code() == QLatin1String("invalid_view_ref");
         if (!only.ok() && !expectedStale)
             return fail(text, only.name + QStringLiteral(": ") + only.code());
         switch (turnIndex) {
         case 0:
-            // 轮 1：list → get → 终答（2 次调用）。
-            if (turn.size() == 1) {
+            // 轮 1：select_tools → list → get → 终答。
+            if (turn.size() == 1)
+                return {call(QStringLiteral("l1"), kListTool, {})};
+            if (turn.size() == 2) {
                 const QJsonArray views = only.payload.value(QStringLiteral("views")).toArray();
                 if (views.size() != 1)
                     return fail(text, QStringLiteral("expected one seismic view, listed=") +
@@ -391,8 +403,12 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
             viewFacts(only, text);
             return {};
         case 1:
-            // 轮 2：get(axis) → select_slice（线号取自候选页）→ get → 终答（3 次调用）。
-            if (turn.size() == 1) {
+            // 轮 2：select_tools → get(axis) → select_slice → get → 终答。
+            if (turn.size() == 1)
+                return {call(QStringLiteral("g2"), kGetTool,
+                             {{QStringLiteral("view_ref"), seen.viewRef},
+                              {QStringLiteral("axis"), QStringLiteral("inline")}})};
+            if (turn.size() == 2) {
                 const QJsonArray values =
                     only.view().value(QStringLiteral("axis_candidates")).toObject()
                         .value(QStringLiteral("values")).toArray();
@@ -405,7 +421,7 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
                               {QStringLiteral("axis"), QStringLiteral("inline")},
                               {QStringLiteral("line_number"), line}})};
             }
-            if (turn.size() == 2) {
+            if (turn.size() == 3) {
                 if (string(only.payload, QStringLiteral("status")) != QLatin1String("ready"))
                     return fail(text, QStringLiteral("select status=") +
                                          string(only.payload, QStringLiteral("status")));
@@ -419,15 +435,16 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
             viewFacts(only, text);
             return {};
         case 2:
-            // 轮 3：get → set_render → set_gain → set_viewport → get → 终答（5 次调用，上限内）。
-            // 修改回执只带新 state_token：view_ref/content_ref 沿用本轮首个 get 的句柄。
-            if (turn.size() == 1)
-                seen.contentRef = string(only.view(), QStringLiteral("content_ref"));
-            if (turn.size() == 1)
+            // 轮 3：select_tools → set_render → set_gain → set_viewport → get → 终答（5 工具轮，上限内）。
+            if (turn.size() == 1) {
+                const QJsonObject lastData = seen.lastGet.value(QStringLiteral("data")).toObject();
+                const QJsonObject lastView = lastData.value(QStringLiteral("view")).toObject();
+                seen.contentRef = string(lastView, QStringLiteral("content_ref"));
                 return {call(QStringLiteral("r1"), kSetRenderTool,
-                             handles(only.payload, only.view(),
+                             handles(lastData, lastView,
                                      {{QStringLiteral("color_map"), QStringLiteral("grayscale")},
                                       {QStringLiteral("contrast"), 1.5}}))};
+            }
             if (turn.size() == 2) {
                 if (string(only.payload, QStringLiteral("status")) != QLatin1String("applied"))
                     return fail(text, QStringLiteral("set_render status=") +
@@ -459,24 +476,28 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
             viewFacts(only, text);
             return {};
         case 3:
-            // 轮 4（用户在原生界面手改增益后）：get → clear_overrides → get → 终答（3 次调用）。
+            // 轮 4（用户在原生界面手改增益后）：select_tools → get → clear_overrides → get → 终答。
             if (turn.size() == 1)
+                return {call(QStringLiteral("g6"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
+            if (turn.size() == 2)
                 return {call(QStringLiteral("c1"), kClearTool, handles(only.payload, only.view()))};
-            if (turn.size() == 2) {
+            if (turn.size() == 3) {
                 seen.cleared = only.payload;
                 return {call(QStringLiteral("g5"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
             }
             viewFacts(only, text);
             return {};
         default:
-            // 轮 5（用户关闭再打开主剖面后）：用旧 view_ref get → list → 终答。
-            if (turn.size() == 1) {
+            // 轮 5（用户关闭再打开主剖面后）：select_tools → 用旧 view_ref get → list → 终答。
+            if (turn.size() == 1)
+                return {call(QStringLiteral("g7"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
+            if (turn.size() == 2) {
                 if (only.ok())
                     return fail(text, QStringLiteral("stale view_ref still answered"));
                 return {call(QStringLiteral("l2"), kListTool, {})};
             }
             *text = QStringLiteral("stale=%1 listed=%2")
-                        .arg(turn.first().code())
+                        .arg(turn.at(1).code())
                         .arg(only.payload.value(QStringLiteral("views")).toArray().size());
             return {};
         }
@@ -507,32 +528,32 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
     };
     const auto finalText = [&chat] { return chat.messages().last().content; };
 
-    // ---- 轮 1：list → get → 终答。
+    // ---- 轮 1：select_tools → list → get → 终答。
     runTurn(QStringLiteral("find my seismic section view and describe what it shows"));
     QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
     QVERIFY(!seen.viewRef.isEmpty());
     QCOMPARE(seen.firstLine, QStringLiteral("1007")); // 真实中线（模型从回包读到）
-    QCOMPARE(rounds.size(), 3);                      // 2 次工具调用 + 终答
-    QCOMPARE(requested.size(), 2);
-    QCOMPARE(results.size(), 2);
+    QCOMPARE(rounds.size(), 4);
+    QCOMPARE(requested.size(), 3);
+    QCOMPARE(results.size(), 3);
     QVERIFY2(finalText().contains(QStringLiteral("state=ready")), qPrintable(finalText()));
     QVERIFY2(finalText().contains(QStringLiteral("overrides=0")), qPrintable(finalText()));
 
-    // ---- 轮 2：get(axis) → select_slice → get → 终答。
+    // ---- 轮 2：select_tools → get(axis) → select_slice → get → 终答。
     runTurn(QStringLiteral("show inline 1012 from the candidate list"));
     QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
     QCOMPARE(seen.selectedLine, QStringLiteral("1012"));
     QCOMPARE(dock.canvas()->sectionRef().index, 1012); // 真实原生界面与模型看到的一致
-    QCOMPARE(rounds.size(), 3 + 4);
-    QCOMPARE(requested.size(), 2 + 3);
+    QCOMPARE(rounds.size(), 4 + 5);
+    QCOMPARE(requested.size(), 3 + 4);
     QVERIFY2(finalText().contains(QStringLiteral("line=1012")), qPrintable(finalText()));
 
-    // ---- 轮 3：get → set_render → set_gain → set_viewport → get → 终答。
+    // ---- 轮 3：select_tools → set_render → set_gain → set_viewport → get → 终答。
     runTurn(QStringLiteral("grayscale at contrast 1.5, gain 2 with reversed polarity, fit at 2x vertical"));
     QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
-    QCOMPARE(rounds.size(), 3 + 4 + 6);
-    QCOMPARE(requested.size(), 2 + 3 + 5);
-    QCOMPARE(results.size(), 2 + 3 + 5);
+    QCOMPARE(rounds.size(), 4 + 5 + 6);
+    QCOMPARE(requested.size(), 3 + 4 + 5);
+    QCOMPARE(results.size(), 3 + 4 + 5);
     for (const QList<QVariant> &result : results)
         QVERIFY2(result.at(1).toBool(), qPrintable(result.at(2).toString()));
     QCOMPARE(int(dock.canvas()->colorMap()), 1);
@@ -555,8 +576,8 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
     }
     runTurn(QStringLiteral("the user changed the gain; clear your display overrides"));
     QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
-    QCOMPARE(rounds.size(), 3 + 4 + 6 + 4);
-    QCOMPARE(requested.size(), 2 + 3 + 5 + 3);
+    QCOMPARE(rounds.size(), 4 + 5 + 6 + 5);
+    QCOMPARE(requested.size(), 3 + 4 + 5 + 4);
     QCOMPARE(seen.cleared.value(QStringLiteral("status")).toString(), QStringLiteral("cleared"));
     QCOMPARE(seen.cleared.value(QStringLiteral("taken_over")).toArray(),
              (QJsonArray{QStringLiteral("gain")}));
@@ -586,12 +607,16 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
                        QStringLiteral("view_ref")) != staleRef);
     }
 
-    // ---- 线上口径：L2 七工具各恰一次进入模型工具表；私有事实不进模型请求。
+    // ---- 线上口径（M3）：L2 七工具按需激活后进入模型工具表，每只最多 1 份；私有事实不进模型请求。
+    QHash<QString, int> declaredCounts;
     for (const QJsonObject &body : model.bodies) {
         const QJsonArray tools = body.value(QStringLiteral("tools")).toArray();
         for (const QString &name : {kListTool, kGetTool, kSelectTool, kSetRenderTool, kSetGainTool,
-                                    kSetViewportTool, kClearTool})
-            QCOMPARE(countName(tools, name), 1);
+                                    kSetViewportTool, kClearTool}) {
+            const int c = countName(tools, name);
+            QVERIFY(c <= 1);
+            declaredCounts[name] += c;
+        }
         QCOMPARE(body.value(QStringLiteral("tool_choice")).toString(), QStringLiteral("auto"));
         const QString text = QString::fromUtf8(QJsonDocument(body).toJson(QJsonDocument::Compact));
         QVERIFY(!text.contains(QLatin1String("host_tool_bindings")));
@@ -599,8 +624,11 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
         QVERIFY(!text.contains(QLatin1String("data.sqlite")));
         QVERIFY(!text.contains(seismicTmp.path()));
     }
+    for (const QString &name : {kListTool, kGetTool, kSelectTool, kSetRenderTool, kSetGainTool,
+                                kSetViewportTool, kClearTool})
+        QVERIFY2(declaredCounts.value(name) >= 1, qPrintable(name));
     QCOMPARE(model.bodies.size(), rounds.size());
-    QCOMPARE(requested.size(), 2 + 3 + 5 + 3 + 2);
+    QCOMPARE(requested.size(), 3 + 4 + 5 + 4 + 3);
 }
 
 int main(int argc, char *argv[])

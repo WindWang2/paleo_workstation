@@ -8,12 +8,14 @@
 #include "../ai/chat/llmclient.h"
 #include "../ai/chat/llmconfigcommit.h"
 #include "aichattoolrunner.h"
+#include "chattoolselection.h"
 #include "pichatbridge.h"
 #include <QObject>
 #include <QSet>
 #include <QString>
 #include <QVector>
 #include <functional>
+#include <optional>
 
 class PythonEnvironmentController;
 class AiChatRecentSummaries;
@@ -77,6 +79,12 @@ public:
   QString hostTurnId() const { return m_hostTurn; }
   QJsonObject turnContext() const { return m_turnContext; }
   QVector<AiToolSpec> tools() const { return m_runner.availableTools(); }
+  // M3：当前回合已激活的工具声明子集（回合边界切换前冻结；空闲时为空或最近快照）。
+  QVector<AiToolSpec> activeTools() const {
+    return m_activeSnapshot.isValid() ? m_activeSnapshot.specs() : m_turnTools;
+  }
+  paleo::chat::ToolDeclarationSnapshot activeToolSnapshot() const { return m_activeSnapshot; }
+  paleo::chat::ToolSelectionStatus toolSelectionStatus() const { return m_selectionStatus; }
   // 工具执行器（组合成员；装配根/测试经此绑定执行面与数据上下文）。
   AiChatToolRunner *toolRunner() { return &m_runner; }
   // Pi 对话引擎桥（测试可经此注入受控 peer）。
@@ -148,6 +156,8 @@ signals:
   void errorOccurred(const QString &message);
   // G5：工程摘要变化（setProjectBrief 实际改变值时；空→空不发）。
   void projectBriefChanged();
+  // M3：按需工具声明快照/切换状态变化（仅反映当前权威状态与最近结果码）。
+  void toolSelectionChanged(const paleo::chat::ToolSelectionStatus &status);
 
 private:
   void stopCurrentRound(bool explicitRequest);
@@ -173,6 +183,12 @@ private:
   void startEngineTurn(const QJsonObject &context);
   void failTurn(const QString &);
   ChatToolCall hostAdmittedCall(const ChatToolCall &) const;
+  QString selectionExecutionGate() const;
+  bool handleSelectToolsCall(const ChatToolCall &call, const QJsonObject &args,
+                             QJsonObject *payload, QString *error);
+  void onTurnBoundaryReached(int nextRound, quint64 activeRevision, const QString &activeDigest);
+  void onSnapshotActivated(quint64 revision, const QString &digest);
+  void refreshToolSelectionStatus(const QString &code = {}, bool switching = false);
   // ---- G2（回合执行闭环）：本轮冻结快照与保存欠账 ----
   // W1：一轮用户请求的执行归属（模型配置/协商工具表）在 startEngineTurn
   // 定格；续轮不因中途 setConfig 或工具表变化悄悄换身份，下一轮重新定格。
@@ -209,6 +225,12 @@ private:
   QVector<AiToolSpec> m_turnTools;
   QString m_turnPrompt;
   bool m_turnFrozen = false;
+  // M3：当轮工具声明快照、累计账本与组末边界暂存切换。
+  paleo::chat::ToolDeclarationSnapshot m_activeSnapshot;
+  paleo::chat::ToolSelectionLedger m_selectionLedger;
+  std::optional<paleo::chat::StagedToolSelection> m_groupStagedSelection;
+  std::optional<paleo::chat::StagedToolSelection> m_inFlightBoundarySelection;
+  paleo::chat::ToolSelectionStatus m_selectionStatus;
   // G2-W3：保存欠账 = 已进入内存但尚未成功落盘的对话内容；未清账前拒绝
   // 无声切换/删除当前会话（薄门见 newSession/loadSession/removeSession）。
   bool m_saveArrears = false;

@@ -739,6 +739,28 @@
             <translation>File import record
 %1</translation>
         </message>
+        <message>
+            <source>你是 Paleo Workbench 里的地质解释助手。回答必须用中文，术语按石油地质/地震解释行业惯例。
+红线（不可越过）：
+  1. 按用户已授权的意图调用工具。查询只读；prepare 和 compute-only 写私有暂存；publish 会登记成果及呈现图层；测井相预测会向已配置服务传输输入。工具的 execution、commitState、presentation 分别报告执行、数据提交及呈现事实，不能把已提交但呈现待修复说成未提交。追踪建议仍须逐条接受后才写解释。
+  2. 数据不足就直说数据不足，不得编造井号、层位、深度或数值；工具报错时如实转述错误，不得虚构结果。
+  3. 涉及计算时说明所用方法与假设，不确定的地方标注不确定。
+  4. 当前仅激活有预算的核心工具集；请先用 paleo.capability_inspect 发现可用能力与精确工具名，再用 paleo.select_tools（mode=add/replace/remove）按需声明，下一回合起生效。
+当前回合已声明的可调用工具（如实解读结果及副作用）：
+%1</source>
+            <translation>You are the geological interpretation assistant in Paleo Workbench. Reply in Chinese using standard petroleum geology and seismic interpretation terminology.
+Red lines (non-negotiable):
+  1. Invoke tools only according to user-authorized intent. Queries are read-only; prepare and compute-only write to private staging; publish registers products and presentation layers; well facies prediction transfers inputs to the configured service. Tool fields execution, commitState, and presentation report execution, persistence, and presentation separately; never describe a committed product whose presentation needs repair as uncommitted. Tracking suggestions still require explicit acceptance before writing interpretations.
+  2. State clearly when data is insufficient; never fabricate well names, horizons, depths, or values; report tool errors faithfully.
+  3. Explain methods and assumptions used in calculations and mark uncertainties explicitly.
+  4. Only the budgeted core toolset is active initially; use paleo.capability_inspect to discover available capabilities and exact tool names, then declare needed tools on demand with paleo.select_tools (mode=add/replace/remove), taking effect on the next round.
+Tools declared in the current round (interpret results and side effects faithfully):
+%1</translation>
+        </message>
+        <message>
+            <source>正在切换工具声明…</source>
+            <translation>Switching tool declarations…</translation>
+        </message>
     </context>
     <context>
         <name>AiChatToolRunner</name>
@@ -42971,6 +42993,46 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好</source>
         <translation>Observe, navigate by line number and apply temporary display tweaks on the native seismic section: queries are always Read; navigation and display edits go through the host Read|Presentation gate; temporary display is never persisted</translation>
+    </message>
+    <message>
+        <source> · 回合边界切换中</source>
+        <translation> · switching at turn boundary</translation>
+    </message>
+    <message>
+        <source> · 最近拒绝：%1</source>
+        <translation> · last rejected: %1</translation>
+    </message>
+    <message>
+        <source>切换方式：replace/add/remove</source>
+        <translation>Selection mode: replace/add/remove</translation>
+    </message>
+    <message>
+        <source>切换方式：replace=用给定精确工具集合替换当前额外声明（保留受保护核心，允许空集收拢）；add=增量追加；remove=从当前声明移除（禁止移除受保护核心）</source>
+        <translation>Selection mode: replace=replace optional declarations with the given exact tool set (keeps protected core tools; empty array collapses back to core); add=append incrementally; remove=remove from current declarations (protected core tools cannot be removed)</translation>
+    </message>
+    <message>
+        <source>声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限</source>
+        <translation>Switch budgeted tool declarations (replace/add/remove), taking effect at the turn boundary; grants no execution permission</translation>
+    </message>
+    <message>
+        <source>工具声明 r%1：%2/%3 项（%4）</source>
+        <translation>Tool declarations r%1: %2/%3 (%4)</translation>
+    </message>
+    <message>
+        <source>按需切换可用工具声明</source>
+        <translation>Switch declared tools on demand</translation>
+    </message>
+    <message>
+        <source>按预算声明下一回合可供调用的精确工具集合（mode=replace/add/remove，单次≤32个精确工具名）。声明变更在本轮工具组执行并落盘结束后，于下一回合边界与 Pi 校验接通，不发送伪造用户消息；只读核心工具（capability_inspect/read_result/select_tools）受保护不可移除。本工具只调整声明预算，不授予执行权限、不豁免宿主门禁。</source>
+        <translation>Declare the exact budgeted set of callable tools for the next model round (mode=replace/add/remove, up to 32 exact tool names per call). Changes apply at the next turn boundary after the current tool group finishes and persists, verified with Pi without injecting fake user messages; read-only core tools (capability_inspect/read_result/select_tools) are protected and cannot be removed. Adjusts declaration budgets only; grants no execution permission or host gate exemption.</translation>
+    </message>
+    <message>
+        <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
+        <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
+    </message>
+    <message>
+        <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+        <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
     </message>
 </context>
     <context>

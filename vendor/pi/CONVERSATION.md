@@ -77,9 +77,23 @@ authoritative messages/history window and host tool schemas through the
 existing LlmClient. Node never receives endpoints, API keys, caller scope,
 project paths, write claims or commit credentials. A fixed internal user-turn
 marker is sufficient for the core loop; it is never forwarded to the model.
-The declared tool set is fixed for this host turn; new grants become visible on
-the next turn. Current permissions/readiness are checked by the same C++ Runner
-at dispatch, so a revoked tool is never made executable by its old declaration.
+The declared tool set is fixed for each model request; when `paleo.select_tools` changes declarations during a tool group, the new snapshot takes effect only on the next turn boundary via `paleo.pi-conversation.v2` (`prepareNextTurnWithContext`). Current permissions/readiness are checked by the same C++ Runner at dispatch, so a declared or cached tool is never made executable without live authorization.
+
+## `paleo.pi-conversation.v2` (M3 On-Demand Tool Snapshot & Turn Boundary)
+
+`paleo.pi-conversation.v1` remains supported for static-declaration callers and compatibility tests. Active workbench turns use `paleo.pi-conversation.v2`:
+
+- **Canonical snapshot digest (`paleo.pi-tool-snapshot.v1`)**:
+  SHA-256 (lowercase 64-char hex) over exact preimage:
+  `"paleo.pi-tool-snapshot.v1\0"` (26 bytes) `+ uint64LE(revision) + uint32LE(count)`
+  followed for each ordered tool by
+  `uint32LE(|nameUtf8|) + nameUtf8 + uint32LE(|descriptionUtf8|) + descriptionUtf8 + uint32LE(|parametersJson|) + parametersJson`.
+- **Snapshot handshake** (both initial `revision="1"` before `start`, and at `turn_boundary` for `revision + 1`):
+  1. Host sends `snapshot_begin { revision, count, digest }` -> Peer replies `snapshot_ready { revision }`.
+  2. Host sends `count` sequential `tool_definition { revision, index, name, description, parametersJson }` frames -> Peer verifies `<= 16 KiB` single schema and cumulative `<= 512 KiB` configuration budget across the turn, then replies `configured { revision, index, name }`.
+  3. Host sends `snapshot_commit { revision, count, digest }` -> Peer computes SHA-256 using pure synchronous JS, verifies cumulative retained history delta (`<= 512 KiB`) on boundary switches, and replies `snapshot_ack { revision, digest }` (or `snapshot_reject { revision, code }`).
+- **Turn boundary**: Between rounds (after all tool calls finish and host persistence completes), Pi's `prepareNextTurnWithContext` emits `turn_boundary { round, activeRevision, activeDigest }`. The host responds with either `snapshot_reuse { revision, digest }` (keeping declarations unchanged) or a full `snapshot_begin`..`snapshot_commit` transition returning updated `{ tools }` for the next turn.
+- Every v2 `model_request` includes `{ round, revision, digest }`, and `streamFn` refuses to emit `model_request` if abort or snapshot rejection occurred.
 
 The host admits the complete model response within its existing limits:
 5 tool rounds, 8 calls per response, 16 calls per host turn, existing argument

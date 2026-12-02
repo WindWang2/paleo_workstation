@@ -1,5 +1,6 @@
 // 层：功能
 #include "aichatcontroller.h"
+#include "../ai/chat/toolselectiontools.h"
 #include "../services/toolresultprotocol.h"
 #include "chatinvocationbinding.h"
 #include "toolreplybudget.h"
@@ -141,9 +142,16 @@ void AiChatController::onRoundFinished(const QString &reason) {
     return;
   }
   auto calls = normalizedCalls(m_session.messages.last().toolCalls);
+  int selectCallCount = 0;
   for (const auto &call : calls) {
     const auto error = negotiatedToolError(call);
     if (!error.isEmpty()) { rejectToolRound(error); return; }
+    if (call.name == QLatin1String(paleo::chat::kSelectToolsTool))
+      ++selectCallCount;
+  }
+  if (selectCallCount > 1) {
+    rejectToolRound(QStringLiteral("multiple_selections_in_tool_group"));
+    return;
   }
   auto bound = m_session;
   const auto code = paleo::chat::bindInvocations(bound, m_hostTurn, m_turnContext.value("documentId").toString(), calls);
@@ -209,9 +217,20 @@ void AiChatController::onToolFinished(const ChatToolCall &call, bool ok, const Q
   // G2-W2 提交点：真实结果先落盘（含此前已准入的全部状态），再回送 Pi 或发
   // 下一次模型请求——保存失败即停本轮：未开始的队列与续轮全部止步，已收到
   // 的结果保留在内存与欠账状态，不改判 tool_failed、不重执行工具补偿。
+  if (!deliveredOk && m_groupStagedSelection.has_value() &&
+      m_groupStagedSelection->callId == call.id) {
+    m_groupStagedSelection.reset();
+    refreshToolSelectionStatus(transportCode.isEmpty() ? QStringLiteral("result_not_delivered") : transportCode,
+                               false);
+  }
   QString saveError;
   if (!saveCurrentSession(&saveError)) {
     if (!guard || sessionId != m_session.id || sequence != m_turnSequence) return;
+    const bool hadStaged = m_groupStagedSelection.has_value();
+    m_groupStagedSelection.reset();
+    m_inFlightBoundarySelection.reset();
+    if (hadStaged)
+      refreshToolSelectionStatus(QStringLiteral("session_save_failed"), false);
     failTurnForSaveArrears(saveError);
     return;
   }
@@ -273,6 +292,10 @@ void AiChatController::handleModelError(LlmErrorKind kind, const QString &messag
   if (!m_streaming) return;
   const QPointer<AiChatController> guard(this); const auto session = m_session.id;
   const auto sequence = m_turnSequence;
+  m_groupStagedSelection.reset();
+  m_inFlightBoundarySelection.reset();
+  if (m_selectionStatus.switching)
+    refreshToolSelectionStatus(m_selectionStatus.lastCode, false);
   m_piBridge.modelFailed(QStringLiteral("llm_error_%1").arg(int(kind)));
   if (!guard || !m_streaming || session != m_session.id) return;
   const auto completed = pairUnansweredToolCalls(tr("请求出错：本调用未执行"), "tool_not_executed");
@@ -298,6 +321,10 @@ void AiChatController::stopCurrentRound(bool explicitRequest) {
   if (!m_streaming) return;
   const QPointer<AiChatController> guard(this); const auto session = m_session.id;
   const auto sequence = m_turnSequence;
+  m_groupStagedSelection.reset();
+  m_inFlightBoundarySelection.reset();
+  if (m_selectionStatus.switching)
+    refreshToolSelectionStatus(m_selectionStatus.lastCode, false);
   const auto reason=explicitRequest?tr("用户取消：本调用未执行或结果已作废"):QStringLiteral("stale_session");
   const auto completed = pairUnansweredToolCalls(reason, explicitRequest ? "tool_cancelled" : "stale_session");
   m_streaming = false; // Logical state precedes cancellation signals and prevents reentrant old-round work.

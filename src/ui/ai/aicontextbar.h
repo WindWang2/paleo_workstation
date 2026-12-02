@@ -24,6 +24,8 @@ public:
                const QString &horizon, const QString &unitId,
                const QString &documentId, quint64 epoch,
                const QString &hostTurnId, const QString &turnContextNote);
+  // M3：当前回合声明摘要（只读展示，不触发目录扫描或选择请求）。
+  void setToolSelectionNote(const QString &note);
 
 private:
   void toggleExpanded(bool expanded);
@@ -31,7 +33,7 @@ private:
   QString detailText() const;
 
   QString m_brief, m_horizon, m_unitId, m_documentId, m_turnContextNote;
-  QString m_hostUnavailableCode, m_hostTurnId;
+  QString m_hostUnavailableCode, m_hostTurnId, m_toolSelectionNote;
   bool m_hostKnown = false; // false = 操作服务未接入（工程状态未知）
   bool m_streaming = false, m_hostOpen = false, m_hostReadOnly = true;
   quint64 m_epoch = 0;

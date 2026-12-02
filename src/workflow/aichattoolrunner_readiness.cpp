@@ -6,6 +6,7 @@
 #include "ai/chat/mapdisplaytools.h"
 #include "services/mapobservationcontract.h"
 #include "ai/chat/capabilityinspectiontool.h"
+#include "ai/chat/toolselectiontools.h"
 #include "ai/chat/navigationtools.h"
 #include "ai/chat/planpreviewtool.h"
 #include "ai/chat/welldisplaytools.h"
@@ -68,13 +69,27 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   const bool hadOnnx = bool(context.onnx);
   const bool hadTileOperations = bool(context.tileOperations);
   const bool hadTasks = bool(m_taskService);
+  const bool hadSelectionOwner = !m_selectionOwner.isNull();
   const auto rebound = [&] {
     return !owner || m_bindingRevision != bindingRevision ||
         (hadHost && !context.capabilityHost) || (hadOnnx && !context.onnx) ||
         (hadTileOperations && !context.tileOperations) || (hadTasks && !m_taskService) ||
+        (hadSelectionOwner && !m_selectionOwner) ||
         (context.catalog && !catalog);
   };
   if (rebound()) return fail("context_rebound");
+  if (name == QLatin1String(paleo::chat::kSelectToolsTool)) {
+    if (!m_selectionHandler || m_selectionOwner.isNull())
+      return fail("selection_handler_unavailable");
+    if (!listing && m_selectionExecutionGate) {
+      const QString gateCode = m_selectionExecutionGate();
+      if (!gateCode.isEmpty())
+        return fail(gateCode);
+    }
+    if (rebound()) return fail("context_rebound");
+    result.ready = true;
+    return result;
+  }
   const bool python=name==QLatin1String(paleo::python::WellQualityTool) || name==QLatin1String(paleo::python::CorrelationTool) ||
     name==QLatin1String(paleo::python::GeneratedTool) || name==QLatin1String(paleo::python::NumericTableTool) ||
     name==QLatin1String(paleo::python::SeismicTraceTool) || name==QLatin1String(paleo::python::TableOutputsTool) ||

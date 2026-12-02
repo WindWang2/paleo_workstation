@@ -20,6 +20,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "mapobservationtools.h" // J2：精确名称集合（isMapObservationTool）与四观测工具
 #include "services/mapobservationcontract.h" // J2：isMapObservationTool 唯一定义
 #include "capabilityinspectiontool.h" // I5：能力目录只读检查工具（paleo.capability_inspect）
+#include "toolselectiontools.h" // M3：有预算的按需工具声明选择（paleo.select_tools）
 #include "navigationtools.h" // I4：精确名称集合（isNavigationTool）与六工具声明
 #include "welldisplaytools.h" // K2：精确名称集合（isWellDisplayTool）与七工具声明/嵌套严格校验
 #include "seismicdisplaytools.h" // L2：精确名称集合（isSeismicDisplayTool）与七工具声明/嵌套严格校验
@@ -156,6 +157,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(paleo::agent::mapobs::isMapObservationTool(name))return paleo::agent::mapobs::mapObservationToolSchema(name);
   if(paleo::agent::welldisplay::isWellDisplayTool(name))return paleo::agent::welldisplay::wellDisplayToolSchema(*this);
   if(paleo::agent::seismicdisplay::isSeismicDisplayTool(name))return paleo::agent::seismicdisplay::seismicDisplayToolSchema(*this);
+  if(name==QLatin1String(paleo::chat::kSelectToolsTool))return paleo::chat::toolSelectionParametersSchema();
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
   QJsonObject schema;
   schema.insert(QStringLiteral("type"), QStringLiteral("object"));
@@ -228,6 +230,7 @@ unsigned AiToolSpec::effectsForArguments(const QJsonObject &arguments) const {
 }
 
 QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
+  if(name==QLatin1String(paleo::chat::kSelectToolsTool))return paleo::chat::validateToolSelectionArguments(arguments);
   if(isPythonAnalysisTool(name))return validatePythonAnalysisArguments(name,arguments);
   if(name==QLatin1String("paleo.query_project")&&arguments.value("topic")==QLatin1String("seismic_trace_descriptor")) {
     paleo::document::SourceRef source;qlonglong volumeId=0;
@@ -357,6 +360,8 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
       *field = name;
     return code;
   };
+  if (name == QLatin1String(paleo::chat::kSelectToolsTool))
+    return paleo::chat::validateToolSelectionArguments(arguments, field);
   // J2：四观测工具先走独立严格契约校验，保证缺失必填/枚举/类型错乱也给出
   // 精确机器错误码（如 invalid_parameter_enum / unsupported_sampling_method）。
   if (paleo::agent::mapobs::isMapObservationTool(name)) {
@@ -717,6 +722,8 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   paleo::chat::appendAgentPlanPreviewTool(specs);
   // I5：能力目录只读检查工具（list/describe/check 纯静态合同与候选预检）。
   paleo::chat::appendCapabilityInspectionTool(specs);
+  // M3：有预算的工具声明按需切换（replace/add/remove，只调整下一回合声明集）。
+  paleo::chat::appendToolSelectionTool(specs);
   AiToolSpec environment;environment.name="paleo.python_environment";
   environment.title=QObject::tr("Python 环境状态");
   environment.description=QObject::tr("核验宿主配置的 analysis-core 可选 Python 环境，报告缺项与版本。不安装环境，不执行用户或生成代码，不授予发布权限。");
@@ -836,6 +843,13 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.target=QStringLiteral("workflow/aichattoolrunner_capabilities:runCapabilityInspection");
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("只读能力目录与候选参数预检；执行仍由原工具与宿主门禁决定");
+    return out;
+  }
+  if(name==QLatin1String(paleo::chat::kSelectToolsTool)) {
+    // M3：下一回合工具声明集合选择（replace/add/remove，只调整声明预算，不授权执行）。
+    out.target=QStringLiteral("workflow/aichattoolrunner_selection:runToolSelection");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限");
     return out;
   }
   // J1：成果 typed 读取是纯 Read 的 AiToolSpec-only 工具——不挂 isAiCapabilityTool

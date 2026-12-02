@@ -1,5 +1,7 @@
 // 层：功能
 #include "aichatcontroller.h"
+#include "../ai/chat/capabilityinspectiontool.h"
+#include "../ai/chat/toolselectiontools.h"
 #include "ai/chat/chatworkspacecontext.h"
 #include "aichatcontextprojection.h"
 #include "aichatrecentsummaries.h"
@@ -115,6 +117,14 @@ AiChatController::AiChatController(QObject *parent)
     if (!m_streaming || !m_unansweredCalls.contains(call)) { m_piBridge.abort(false); return; }
     dispatchTurnTool(call);
   });
+  connect(&m_piBridge, &PiChatBridge::turnBoundaryReached, this, &AiChatController::onTurnBoundaryReached);
+  connect(&m_piBridge, &PiChatBridge::snapshotActivated, this, &AiChatController::onSnapshotActivated);
+  m_runner.setToolSelectionHandler(
+      [this](const ChatToolCall &call, const QJsonObject &args, QJsonObject *payload, QString *error) {
+        return handleSelectToolsCall(call, args, payload, error);
+      },
+      this,
+      [this]() { return selectionExecutionGate(); });
   connect(&m_piBridge, &PiChatBridge::failed, this, &AiChatController::failTurn);
   connect(&m_piBridge, &PiChatBridge::userCancelRequested, this, [this] {
     if (m_streaming) cancel();
@@ -162,6 +172,8 @@ QString renameCapacityError(const QString &reason)
 // 错误应答补齐缺口——取消 / 请求出错 / 往返超限三条停轮路径共用同一补齐，
 // 缺一条都会把协议违规留给后续每一轮。
 QString AiChatController::statusText() const {
+  if (m_streaming && m_piBridge.isSwitchingTools())
+    return tr("正在切换工具声明…");
   if (m_streaming && m_pendingToolResults > 0)
     return tr("正在执行领域工具…");
   if (m_streaming)
@@ -176,7 +188,19 @@ QString AiChatController::statusText() const {
 }
 
 QString AiChatController::systemPrompt() const {
-  return buildSystemPrompt(tools(), m_projectBrief);
+  if (m_activeSnapshot.isValid())
+    return buildSystemPrompt(m_activeSnapshot.specs(), m_projectBrief);
+  const QSet<QString> initialNames{
+      QLatin1String(paleo::chat::kCapabilityInspectTool),
+      QStringLiteral("paleo.read_result"),
+      QLatin1String(paleo::chat::kSelectToolsTool),
+      QStringLiteral("paleo.query_project"),
+  };
+  QVector<AiToolSpec> initialSpecs;
+  for (const AiToolSpec &spec : tools())
+    if (initialNames.contains(spec.name))
+      initialSpecs.append(spec);
+  return buildSystemPrompt(initialSpecs, m_projectBrief);
 }
 
 QString AiChatController::buildSystemPrompt(const QVector<AiToolSpec> &tools, const QString &brief) const {
@@ -195,7 +219,9 @@ QString AiChatController::buildSystemPrompt(const QVector<AiToolSpec> &tools, co
     "  2. 数据不足就直说数据不足，不得编造井号、层位、深度或数值；工具报错时"
     "如实转述错误，不得虚构结果。\n"
     "  3. 涉及计算时说明所用方法与假设，不确定的地方标注不确定。\n"
-    "当前可调用的领域工具（如实解读结果及副作用）：\n%1")
+    "  4. 当前仅激活有预算的核心工具集；请先用 paleo.capability_inspect 发现可用能力与精确工具名，"
+    "再用 paleo.select_tools（mode=add/replace/remove）按需声明，下一回合起生效。\n"
+    "当前回合已声明的可调用工具（如实解读结果及副作用）：\n%1")
     .arg(declarations);
   // 方向77：工程概况常驻轻注入（≤3 行，预算口径见 aichattoolrunner 的
   // projectBrief；数据以工具实查为准——这段只是开局的指北针）。
@@ -244,9 +270,14 @@ void AiChatController::newSession() {
   m_session.id = ChatSessionStore::newSessionId();
   // G2-W1：会话已切换——上一轮的冻结快照不再归属新会话，落盘回退当前配置。
   m_turnFrozen = false;
+  m_activeSnapshot = {};
+  m_selectionLedger = {};
+  m_groupStagedSelection.reset();
+  m_inFlightBoundarySelection.reset();
   m_hostTurn.clear();
   m_turnContext = {};
   m_runner.setResultSession(m_session.id);
+  refreshToolSelectionStatus();
   if (!guard || sequence != m_turnSequence) return;
   m_session.model = m_config.model;
   m_session.createdAt = QDateTime::currentDateTime();
@@ -285,9 +316,14 @@ bool AiChatController::loadSession(const QString &sessionId, QString *error) {
   m_session = loaded;
   // G2-W1：同 newSession——载入的会话不属于任何在途回合，冻结随之失效。
   m_turnFrozen = false;
+  m_activeSnapshot = {};
+  m_selectionLedger = {};
+  m_groupStagedSelection.reset();
+  m_inFlightBoundarySelection.reset();
   m_hostTurn.clear();
   m_turnContext = {};
   m_runner.setResultSession(m_session.id);
+  refreshToolSelectionStatus();
   if (!guard || sequence != m_turnSequence) return false;
   emit sessionChanged();
   if (guard && sequence == m_turnSequence) emit sessionListChanged();

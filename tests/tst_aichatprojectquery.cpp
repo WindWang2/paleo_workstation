@@ -250,7 +250,9 @@ void TestAiChatProjectQuery::toolTableGainsQueryAndLineageSpecs() {
     "paleo.seismic_view_set_render", "paleo.seismic_view_set_gain", "paleo.seismic_view_set_viewport",
     "paleo.seismic_view_clear_overrides",
     // I1：地统计原子工具。
-    "paleo.geostat_kriging", "paleo.geostat_sgs"};
+    "paleo.geostat_kriging", "paleo.geostat_sgs",
+    // M3：有预算按需声明选择工具。
+    "paleo.select_tools"};
   names.sort();expected.sort();
   QCOMPARE(names,expected); // Exact membership also rejects duplicate registrations.
 

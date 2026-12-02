@@ -45,16 +45,36 @@ void AiChatController::startEngineTurn(const QJsonObject &context) {
   m_turnCalls = 0;
   m_pendingToolResults = 0;
   m_unansweredCalls.clear();
+  m_groupStagedSelection.reset();
+  m_inFlightBoundarySelection.reset();
   m_hostTurn.clear();
   m_turnContext = context;
-  // One snapshot drives the provider schema, prompt, budgets and Pi bridge.
+  // M3：一轮开始先构造受控 rev=1 核心快照（capability_inspect/read_result/
+  // select_tools + 开局可用时带 query_project），同一快照驱动首轮声明/系统提示/Pi。
   const auto config = m_config;
   const auto brief = m_projectBrief;
-  const auto declared = tools();
+  const auto available = tools();
+  if (!guard || sequence != m_turnSequence) return;
+  paleo::chat::ContextProjectionLimits limits;
+  limits.maxHistoryTurns = kMaxHistoryTurns;
+  limits.historyTokenBudget = kHistoryTokenBudget;
+  const auto promptBuilder = [this, brief](const QVector<AiToolSpec> &nextTools) {
+    return buildSystemPrompt(nextTools, brief);
+  };
+  const auto initPlan = paleo::chat::buildInitialSnapshot(available, m_session, config, promptBuilder, limits);
   if (!guard || sequence != m_turnSequence) return;
   m_turnConfig = config;
-  m_turnTools = declared;
-  m_turnPrompt = buildSystemPrompt(declared, brief);
+  if (initPlan.ok) {
+    m_activeSnapshot = initPlan.snapshot;
+    m_selectionLedger = {};
+    m_selectionLedger.turnConfigBytesUsed = m_activeSnapshot.wireBytes;
+    m_turnTools = m_activeSnapshot.specs();
+  } else {
+    m_activeSnapshot = {};
+    m_selectionLedger = {};
+    m_turnTools.clear();
+  }
+  m_turnPrompt = buildSystemPrompt(m_turnTools, brief);
   m_toolTokens = estimateTokens(m_turnPrompt) + qMin(config.maxTokens, kHistoryTokenBudget / 2);
   m_turnFrozen = true;
   const auto code = paleo::chat::validateInvocationBindings(m_session);
@@ -69,6 +89,20 @@ void AiChatController::startEngineTurn(const QJsonObject &context) {
   // Synchronous UI observers must see the same ownership as the engine.
   setStreaming(true);
   if (!guard || sequence != m_turnSequence || !ensureTurnContext()) return;
+  if (!initPlan.ok) {
+    refreshToolSelectionStatus(initPlan.code, false);
+    if (initPlan.code == QLatin1String("current_turn_exceeds_history_budget") ||
+        initPlan.code == QLatin1String("current_turn_protocol_violation") ||
+        initPlan.code == QLatin1String("declaration_budget_exceeded") ||
+        initPlan.code == QLatin1String("request_body_budget_exceeded") ||
+        initPlan.code == QLatin1String("tool_declarations_exceed_budget")) {
+      failTurn(tr("本轮上下文超出请求预算（%1%2），已停止本轮，未发送模型请求")
+                   .arg(initPlan.code, QString()));
+    } else {
+      failTurn(initPlan.code);
+    }
+    return;
+  }
   if (!code.isEmpty()) { failTurn(code); return; }
   const auto sessionId = m_session.id, turn = m_hostTurn;
   QString error;
@@ -76,8 +110,9 @@ void AiChatController::startEngineTurn(const QJsonObject &context) {
   // operation journal. A missing durable host identity must precede no effects.
   if (!saveCurrentSession(&error)) { if (guard) failTurn("pi_session_save_failed"); return; }
   if (!guard || sequence != m_turnSequence || !ensureTurnContext()) return;
+  refreshToolSelectionStatus(QStringLiteral("ok"), false);
   const auto turnContext = m_turnContext;
-  const auto started = m_piBridge.start(m_piConfiguration, m_runner.taskService(), sessionId, turn, m_turnTools,
+  const auto started = m_piBridge.startWithSnapshot(m_piConfiguration, m_runner.taskService(), sessionId, turn, m_activeSnapshot,
     [guard, turnContext, sequence] {
       return guard && guard->m_turnSequence == sequence && guard->m_runner.hostContextIdentity() == turnContext;
     });
@@ -96,4 +131,175 @@ void AiChatController::failTurn(const QString &code) {
   const auto sequence = m_turnSequence + 1;
   stopCurrentRound(false);
   if (guard && sequence == m_turnSequence) emit errorOccurred(code);
+}
+
+QString AiChatController::selectionExecutionGate() const {
+  if (!m_streaming || !m_activeSnapshot.isValid())
+    return QStringLiteral("not_in_active_turn");
+  if (m_runner.hostContextIdentity() != m_turnContext)
+    return QStringLiteral("stale_session");
+  return {};
+}
+
+bool AiChatController::handleSelectToolsCall(const ChatToolCall &call, const QJsonObject &args,
+                                             QJsonObject *payload, QString *error) {
+  if (!m_streaming || !m_activeSnapshot.isValid()) {
+    if (error) *error = QStringLiteral("not_in_active_turn");
+    return false;
+  }
+  if (!m_unansweredCalls.contains(call)) {
+    if (error) *error = QStringLiteral("call_not_admitted");
+    return false;
+  }
+  if (m_runner.hostContextIdentity() != m_turnContext) {
+    if (error) *error = QStringLiteral("stale_session");
+    return false;
+  }
+  if (m_groupStagedSelection.has_value()) {
+    ++m_selectionLedger.switchesRejected;
+    refreshToolSelectionStatus(QStringLiteral("multiple_selections_in_tool_group"), false);
+    if (payload) {
+      paleo::chat::ToolSelectionPlanResult dup;
+      dup.ok = false;
+      dup.changed = false;
+      dup.code = QStringLiteral("multiple_selections_in_tool_group");
+      dup.snapshot = m_activeSnapshot;
+      dup.pinnedCore = paleo::chat::pinnedCoreToolNames();
+      *payload = dup.toToolPayload();
+    }
+    return false;
+  }
+  paleo::chat::ContextProjectionLimits limits;
+  limits.maxHistoryTurns = kMaxHistoryTurns;
+  limits.historyTokenBudget = kHistoryTokenBudget;
+  const QString brief = m_projectBrief;
+  const auto promptBuilder = [this, brief](const QVector<AiToolSpec> &nextTools) {
+    return buildSystemPrompt(nextTools, brief);
+  };
+  const auto readinessLookup = [this](const QString &toolName) {
+    return m_runner.readiness(toolName, {}, true).code;
+  };
+  const auto plan = paleo::chat::planToolSelection(
+      m_activeSnapshot, m_selectionLedger, m_runner.availableTools(), args, m_session,
+      m_turnConfig, promptBuilder, readinessLookup, limits);
+  if (payload)
+    *payload = plan.toToolPayload();
+  if (!plan.ok) {
+    ++m_selectionLedger.switchesRejected;
+    refreshToolSelectionStatus(plan.code, false);
+    if (error) *error = plan.code;
+    return false;
+  }
+  if (plan.changed) {
+    paleo::chat::StagedToolSelection staged;
+    staged.callId = call.id;
+    staged.mode = plan.mode;
+    staged.requestedTools = args.value(QStringLiteral("tools")).toVariant().toStringList();
+    staged.addedTools = plan.addedTools;
+    staged.removedTools = plan.removedTools;
+    staged.snapshot = plan.snapshot;
+    staged.deltaHistoryBytes = plan.deltaHistoryBytes;
+    m_groupStagedSelection = std::move(staged);
+    refreshToolSelectionStatus(QStringLiteral("staged"), false);
+  } else {
+    refreshToolSelectionStatus(plan.code, false);
+  }
+  return true;
+}
+
+void AiChatController::onTurnBoundaryReached(int nextRound, quint64 activeRevision,
+                                             const QString &activeDigest) {
+  Q_UNUSED(nextRound)
+  const QPointer<AiChatController> guard(this);
+  if (!m_streaming || !ensureTurnContext() || !guard)
+    return;
+  if (activeRevision != m_activeSnapshot.revision || activeDigest != m_activeSnapshot.digest) {
+    m_groupStagedSelection.reset();
+    failTurn(QStringLiteral("pi_snapshot_mismatch"));
+    return;
+  }
+  if (m_saveArrears) {
+    m_groupStagedSelection.reset();
+    failTurnForSaveArrears(m_saveArrearsError);
+    return;
+  }
+  if (!m_groupStagedSelection.has_value()) {
+    m_piBridge.reuseActiveSnapshot();
+    return;
+  }
+  const paleo::chat::StagedToolSelection staged = *m_groupStagedSelection;
+  m_groupStagedSelection.reset();
+  paleo::chat::ContextProjectionLimits limits;
+  limits.maxHistoryTurns = kMaxHistoryTurns;
+  limits.historyTokenBudget = kHistoryTokenBudget;
+  const QString brief = m_projectBrief;
+  const auto promptBuilder = [this, brief](const QVector<AiToolSpec> &nextTools) {
+    return buildSystemPrompt(nextTools, brief);
+  };
+  const auto readinessLookup = [this](const QString &toolName) {
+    return m_runner.readiness(toolName, {}, true).code;
+  };
+  const auto verified = paleo::chat::commitTimeVerifySelection(
+      staged, m_activeSnapshot, m_selectionLedger, m_runner.availableTools(), m_session,
+      m_turnConfig, promptBuilder, readinessLookup, limits);
+  if (!guard || !m_streaming)
+    return;
+  if (!verified.ok) {
+    ++m_selectionLedger.switchesRejected;
+    refreshToolSelectionStatus(verified.code, false);
+    m_piBridge.reuseActiveSnapshot();
+    return;
+  }
+  m_inFlightBoundarySelection = staged;
+  refreshToolSelectionStatus(QStringLiteral("switching"), true);
+  emit statusChanged(statusText());
+  if (!guard || !m_streaming)
+    return;
+  if (!m_piBridge.stageSnapshot(staged.snapshot)) {
+    m_inFlightBoundarySelection.reset();
+    if (guard && m_streaming)
+      refreshToolSelectionStatus(QStringLiteral("pi_stage_rejected"), false);
+  }
+}
+
+void AiChatController::onSnapshotActivated(quint64 revision, const QString &digest) {
+  if (!m_streaming)
+    return;
+  if (!m_inFlightBoundarySelection.has_value() ||
+      m_inFlightBoundarySelection->snapshot.revision != revision ||
+      m_inFlightBoundarySelection->snapshot.digest != digest) {
+    m_inFlightBoundarySelection.reset();
+    failTurn(QStringLiteral("pi_snapshot_mismatch"));
+    return;
+  }
+  const paleo::chat::StagedToolSelection staged = *m_inFlightBoundarySelection;
+  m_inFlightBoundarySelection.reset();
+  m_activeSnapshot = staged.snapshot;
+  m_turnTools = m_activeSnapshot.specs();
+  const QString newPrompt = buildSystemPrompt(m_turnTools, m_projectBrief);
+  const int deltaPromptTokens = qMax(0, estimateTokens(newPrompt) - estimateTokens(m_turnPrompt));
+  m_toolTokens += deltaPromptTokens;
+  m_turnPrompt = newPrompt;
+  m_selectionLedger.turnConfigBytesUsed += m_activeSnapshot.wireBytes;
+  m_selectionLedger.piRetainedHistoryBytes += staged.deltaHistoryBytes;
+  ++m_selectionLedger.switchesApplied;
+  refreshToolSelectionStatus(QStringLiteral("ok"), false);
+  emit statusChanged(statusText());
+}
+
+void AiChatController::refreshToolSelectionStatus(const QString &code, bool switching) {
+  paleo::chat::ToolSelectionStatus next;
+  next.revision = m_activeSnapshot.revision;
+  next.activeCount = static_cast<int>(m_activeSnapshot.entries.size());
+  next.availableCount = static_cast<int>(m_runner.availableTools().size());
+  next.declarationBytes = m_activeSnapshot.declarationBytes;
+  next.declarationLimit = paleo::chat::ContextProjectionLimits{}.maxToolDeclarationsBytes;
+  next.turnConfigBytesUsed = m_selectionLedger.turnConfigBytesUsed;
+  next.turnConfigLimit = paleo::chat::kPiMaxConfigBytes;
+  next.switching = switching;
+  next.lastCode = code;
+  if (m_selectionStatus == next)
+    return;
+  m_selectionStatus = next;
+  emit toolSelectionChanged(m_selectionStatus);
 }

@@ -357,7 +357,7 @@ void TestAiChat::configBuildsCompletionsUrl() {
 
 void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const QVector<AiToolSpec> tools = builtinAiToolSpecs();
-  QCOMPARE(tools.size(), 67); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3) + L2(+7)
+  QCOMPARE(tools.size(), 68); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3) + L2(+7) + M3(+1)
   QStringList names;
   for (const AiToolSpec &spec : tools) {
     QVERIFY2(!spec.name.isEmpty(), "工具必须有稳定 key");
@@ -428,7 +428,9 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
     "paleo.seismic_view_set_render", "paleo.seismic_view_set_gain", "paleo.seismic_view_set_viewport",
     "paleo.seismic_view_clear_overrides",
     // I1：地统计原子工具。
-    "paleo.geostat_kriging", "paleo.geostat_sgs"};
+    "paleo.geostat_kriging", "paleo.geostat_sgs",
+    // M3：有预算按需声明选择工具。
+    "paleo.select_tools"};
   names.sort();expected.sort();
   QCOMPARE(names,expected); // Also rejects duplicate or unintended registrations.
   ChatToolCall oversized;

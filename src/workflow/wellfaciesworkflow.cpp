@@ -464,7 +464,9 @@ void WellFaciesWorkflow::updateInput(bool restoreCache) {
     reason = m_modelError;
   else {
     auto input=m_data;
-    if(scopePlanToUnit(&reason,&input))m_plan = planWellFaciesRuns(input, m_models, m_modelId,m_allowPartialPrediction&&!m_hasAnalysisContext);
+    if (scopePlanToUnit(&reason,&input))
+      m_plan = planWellFaciesRuns(input, m_models, m_modelId, m_allowPartialPrediction && !m_hasAnalysisContext,
+                                  m_hasAnalysisContext || !m_stratUnitName.isEmpty());
     if(reason.isEmpty())reason = m_plan.ready() ? QString()
              : m_plan.reason.isEmpty()
                  ? tr("没有可调用的测井相模型，请刷新模型")

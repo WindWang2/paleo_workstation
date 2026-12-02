@@ -85,7 +85,8 @@ bool parseWellFaciesResult(const QJsonObject &json, const QString &wellName,
 // 模型。没有组标注时按整个输入组织任务，同一个样点只预测一次。
 WellFaciesPlan planWellFaciesRuns(const WellComposite::ComprehensiveWellData &data,
                                   const QVector<WellFaciesModel> &models,
-                                  const QString &preferredModelId, bool allowPartial = false);
+                                  const QString &preferredModelId, bool allowPartial = false,
+                                  bool includeFinalBottom = false);
 // 编图按当前地层预测：先把曲线、岩性、分层裁到该地层的 [顶深, 底深)，
 // 只匹配一个模型并提交一次；当前范围外的曲线缺口不影响本次输入。
 WellFaciesPlan planWellFaciesFormationRun(const WellComposite::ComprehensiveWellData &data,

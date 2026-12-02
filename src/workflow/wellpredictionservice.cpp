@@ -384,7 +384,7 @@ void WellPredictionService::plan(const QVector<WellFaciesModel> &models) {
     }
     auto planned = m_request.unitSelection.isEmpty()
         ? planWellFaciesFormationRun(input,models,m_request.horizon)
-        : planWellFaciesRuns(input,models,{});
+        : planWellFaciesRuns(input,models,{},false,true);
     if(!m_request.unitSelection.isEmpty()&&planned.ready()){
       QVector<WellFaciesRun> runs;
       for(auto run:planned.runs){run.input.rows=paleo::strat::scopeWellRows(run.input.rows,range);if(run.input.rows.size()>=run.model.window)runs.append(run);}

@@ -83,12 +83,13 @@ private slots:
     QVERIFY(out.curves.front().curveId>0);QVERIFY(out.curves.front().sourceId>0);QVERIFY(out.curves.front().logSetId>0);
     QCOMPARE(out.curves.front().sourceFingerprint,QString::fromLatin1(QCryptographicHash::hash("synthetic",QCryptographicHash::Sha256).toHex()));
     QSet<int>depths;
-    for(int i=0;i<out.segments.size();++i){const auto &segment=out.segments[i];QCOMPARE(segment.rows.size(),10);
+    for(int i=0;i<out.segments.size();++i){const auto &segment=out.segments[i];QCOMPARE(segment.rows.size(),11);
       QCOMPARE(segment.modelLabels,f.job.model.labels);QVERIFY(!segment.facies.isEmpty());
       const auto body=QJsonDocument::fromJson(out.requestBodies[i]).object();QCOMPARE(body.value("modelVersionId").toString(),"model");
       for(const auto &row:segment.rows){const auto d=row.toObject().value(QStringLiteral("深度")).toDouble();
-        QVERIFY(d<110||d>=200);depths.insert(int(d));}}
-    QCOMPARE(depths.size(),20);QCOMPARE(out.requestHashes.size(),2);QVERIFY(out.requestHashes[0]!=out.requestHashes[1]);
+        QVERIFY((d>=100&&d<=110)||(d>=200&&d<=210));depths.insert(int(d));}}
+    for(int offset=0;offset<=10;++offset){QVERIFY(depths.contains(100+offset));QVERIFY(depths.contains(200+offset));}
+    QCOMPARE(depths.size(),22);QCOMPARE(out.requestHashes.size(),2);QVERIFY(out.requestHashes[0]!=out.requestHashes[1]);
     QCOMPARE(out.inputHash.size(),64);QCOMPARE(out.featureSchemaHash.size(),64);
     QCOMPARE(out.sourceManifest.value("occurrences").toArray().size(),2);
   }

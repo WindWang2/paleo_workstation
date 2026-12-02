@@ -389,7 +389,7 @@ bool parseWellFaciesResult(const QJsonObject &json, const QString &wellName,
 }
 WellFaciesPlan planWellFaciesRuns(const ComprehensiveWellData &data,
                                   const QVector<WellFaciesModel> &models,
-                                  const QString &preferredModelId,bool allowPartial) {
+                                  const QString &preferredModelId,bool allowPartial, bool includeFinalBottom) {
   WellFaciesPlan plan;
   if (models.isEmpty()) {
     plan.reason = tr("没有可调用的测井相模型，请刷新模型");
@@ -416,7 +416,7 @@ WellFaciesPlan planWellFaciesRuns(const ComprehensiveWellData &data,
     }
     const auto label=group.isEmpty()?tr("整井"):group;
     QVector<WellFaciesInput> inputs;
-    const auto prepared=prepareGroupInput(data,*model,group,allowPartial?&inputs:nullptr,allowPartial?&plan.skipped:nullptr);
+    const auto prepared=prepareGroupInput(data,*model,group,allowPartial?&inputs:nullptr,allowPartial?&plan.skipped:nullptr,includeFinalBottom);
     if(!allowPartial&&prepared.ready())inputs.append(prepared);
     if(inputs.isEmpty()){
       plan.skipped<<tr("%1（%2）").arg(label,prepared.reason);

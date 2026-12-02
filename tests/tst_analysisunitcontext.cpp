@@ -87,7 +87,7 @@ private slots:
   data.lithologyIntervals.append(lithology);
   const auto last=scopeWellData(data,analysisWellRange(f.scheme,f.unit(),"well-native",17));
   WellFaciesModel model{"local","local","1",{},{"GR"},{QStringLiteral("河口坝")},2};
-  const auto input=prepareWellFaciesInput(last,model);QVERIFY2(input.ready(),qPrintable(input.reason));QCOMPARE(input.rows.size(),3);
+  const auto input=prepareWellFaciesInput(last,model,nullptr,nullptr,true);QVERIFY2(input.ready(),qPrintable(input.reason));QCOMPARE(input.rows.size(),3);
  }
  void nativeIdentityWinsAndMissingNativeDoesNotFallback(){
   Fixture f;QVERIFY(f.init());auto unit=f.unit();

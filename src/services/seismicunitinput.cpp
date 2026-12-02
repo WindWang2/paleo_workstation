@@ -38,7 +38,7 @@ bool readSeismicAnalysisWindow(const QString &project,const UnitSelection &unit,
   if(!ds.openProjectReadOnly(area_model::directory(project).toStdString(),detail)||!selectVolume(ds,source,volumeId,volume,detail))return fail();
   SeismicAnalysisSource context;context.unit=frozen;context.volumeId=volumeId;context.sourcePath=QString::fromStdString(volume.dataFile);
   OGRSpatialReference crs;char *wkt=nullptr;
-  if(crs.SetFromUserInput(volume.geometry.coordinateSystem.c_str())!=OGRERR_NONE||crs.exportToWkt(&wkt)!=OGRERR_NONE){
+  if(crs.SetFromUserInput(volume.geometry.coordinateSystem.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get())!=OGRERR_NONE||crs.exportToWkt(&wkt)!=OGRERR_NONE){
     detail="地震体坐标系不可用于成果网格";return fail();
   }
   context.crs=QString::fromUtf8(wkt);CPLFree(wkt);

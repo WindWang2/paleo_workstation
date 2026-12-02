@@ -4,6 +4,7 @@
 
 #include "../domain/wellnumeric.h"
 #include "lasparser.h" // LasParser::fileSizeLimit（大文件防护共用口径）
+#include "recordchecksum.h"
 #include <QCoreApplication> // #561：错误/issue 文案走 translate（io 层口径同 segyreader）
 #include <QFile>
 #include <QFileInfo>
@@ -984,8 +985,17 @@ using paleo::io_detail::addIssue;
           }
           // 宽度用 64 位计算并先验余量：int 乘法可回绕成负值，而
           // skip(负数) 的 need() 恒真会让游标回退到缓冲区之前（越界读）。
+          if (fixed <= 0 || elems < 0 ||
+              elems > (std::numeric_limits<qint64>::max() / qint64(fixed)) ||
+              elems > (qint64(c.left()) / qint64(fixed)))
+          {
+            if (error)
+              *error = QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
+                         .arg(ref.id, chRef.id);
+            return false;
+          }
           const qint64 slotBytes = elems * qint64(fixed);
-          if (slotBytes < 0 || slotBytes > c.left())
+          if (slotBytes > std::numeric_limits<int>::max())
           {
             if (error)
               *error = QCoreApplication::translate("DlisParser", "帧 %1 于通道 %2 处截断")
@@ -1030,15 +1040,16 @@ using paleo::io_detail::addIssue;
       return QStringLiteral("MD");
     if (fr.indexType == QLatin1String("VERTICAL-DEPTH"))
       return QStringLiteral("TVD");
+    if (fr.indexType == QLatin1String("TIME"))
+      return QStringLiteral("TIME");
     if (fr.indexType.isEmpty())
     {
       // INDEX-TYPE 缺失：按索引道单位判定时间轴，否则如实未知
       if (!fr.channels.isEmpty())
       {
         const ChannelState ch = w.channels.value(obnameKey(fr.channels.first()));
-        const QString u = ch.units.toUpper();
-        if (u == QLatin1String("S") || u == QLatin1String("MS") ||
-            u == QLatin1String("SEC") || u == QLatin1String("SECONDS"))
+        if (paleo::wellnumeric::isTimeIndexUnit(ch.units) ||
+            paleo::wellnumeric::isTimeIndexMnemonic(ch.name.id))
           return QStringLiteral("TIME");
       }
     }
@@ -1189,6 +1200,13 @@ using paleo::io_detail::addIssue;
             *error = QCoreApplication::translate("DlisParser", "逻辑记录段带前驱位但无待续逻辑记录");
           return DlisWalkResult::Error;
         }
+        if (continuation && !(attrs & 0x40))
+        {
+          // 上一段已声明后继，本段却不是前驱——不得把新 LR 静默拼进 lrBuf
+          if (error)
+            *error = QCoreApplication::translate("DlisParser", "逻辑记录段有后继但下一段无前驱位");
+          return DlisWalkResult::Error;
+        }
         qint64 bodyLen = segLen - 4;
         qint64 roomInVr = vrEnd - src.offset();
         if (bodyLen > roomInVr)
@@ -1274,6 +1292,43 @@ using paleo::io_detail::addIssue;
               *error = QCoreApplication::translate("DlisParser", "段尾（校验/尾长/填充）越界（段长 %1）")
                          .arg(segLen);
             return DlisWalkResult::Error;
+          }
+          if (attrs & 0x04)
+          {
+            // RP66：校验和在尾长之前，覆盖段头+体+填充，不含校验和与尾长。
+            const int trailLenBytes = (attrs & 0x02) ? 2 : 0;
+            const int csumAt = lrBuf.size() - trailLenBytes - 2;
+            if (csumAt < lrBuf.size() - int(bodyLen))
+            {
+              if (error)
+                *error = QCoreApplication::translate("DlisParser", "逻辑记录段校验和位置越界（段长 %1）")
+                             .arg(segLen);
+              return DlisWalkResult::Error;
+            }
+            const uchar *stored = reinterpret_cast<const uchar *>(lrBuf.constData()) + csumAt;
+            const quint16 declared = (quint16(stored[0]) << 8) | quint16(stored[1]);
+            QByteArray covered;
+            covered.resize(4 + (csumAt - (lrBuf.size() - int(bodyLen))));
+            uchar *dst = reinterpret_cast<uchar *>(covered.data());
+            dst[0] = uchar(segLen >> 8);
+            dst[1] = uchar(segLen);
+            dst[2] = attrs;
+            dst[3] = type;
+            const int bodyCovered = covered.size() - 4;
+            memcpy(dst + 4,
+                   lrBuf.constData() + (lrBuf.size() - int(bodyLen)),
+                   size_t(bodyCovered));
+            const quint16 actual = paleo::io_detail::cyclicChecksum16(
+                reinterpret_cast<const uchar *>(covered.constData()), covered.size());
+            if (actual != declared)
+            {
+              if (error)
+                *error = QCoreApplication::translate(
+                             "DlisParser", "逻辑记录段校验和不匹配（声明 0x%1，计算 0x%2）")
+                             .arg(declared, 4, 16, QLatin1Char('0'))
+                             .arg(actual, 4, 16, QLatin1Char('0'));
+              return DlisWalkResult::Error;
+            }
           }
           lrBuf.chop(trim);
         }

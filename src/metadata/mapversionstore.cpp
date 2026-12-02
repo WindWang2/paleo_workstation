@@ -151,10 +151,30 @@ using paleo::store_detail::setError;
   }
 
   // Copy a file into the snapshot and drop every write bit — Published 快照只读.
-  bool copyReadOnly( const QString &src, const QString &dst, QString *error )
+  bool copyReadOnly( const QString &src, const QString &dst, QString *error,
+                     const QString &allowedRoot = QString() )
   {
+    if ( !QFileInfo( src ).isFile() || !QFileInfo( src ).isReadable() )
+    {
+      setError( error, QStringLiteral( "cannot snapshot %1 → %2" ).arg( src, dst ) );
+      return false;
+    }
+    if ( !allowedRoot.isEmpty() &&
+         !paleo::managedpath::isWithinRoot( allowedRoot, QFileInfo( dst ).absolutePath() ) )
+    {
+      setError( error, QStringLiteral( "发布目标路径越出快照目录：%1" ).arg( dst ) );
+      return false;
+    }
     if ( QFile::exists( dst ) )
-      QFile::remove( dst );
+    {
+      QFile destFile( dst );
+      destFile.setPermissions( destFile.permissions() | QFileDevice::WriteOwner );
+      if ( !destFile.remove() && QFile::exists( dst ) )
+      {
+        setError( error, QStringLiteral( "无法替换只读快照文件 %1" ).arg( dst ) );
+        return false;
+      }
+    }
     if ( !QFile::copy( src, dst ) )
     {
       setError( error, QStringLiteral( "cannot snapshot %1 → %2" ).arg( src, dst ) );
@@ -417,7 +437,7 @@ MapVersion MapVersionStore::saveVersion( const QString &horizon, const QString &
       if (accounting) ++accounting->sourceHashes;
       if (expected.isEmpty()) return false;
       if (!QDir().mkpath(freezeDir) ||
-          !copyReadOnly(source, QDir(freezeDir).filePath(name), error)) return false;
+          !copyReadOnly(source, QDir(freezeDir).filePath(name), error, freezeDir)) return false;
       const QString path = QDir(freezeDir).filePath(name);
       const QString sha = paleo::managedpath::sha256FileHex(path, error);
       if (accounting) {
@@ -977,8 +997,12 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
       setError(error, QStringLiteral("保存版本的成果快照缺失或指纹不一致：%1").arg(relative));
       return false;
     }
+    if (!QFileInfo(name).fileName().isEmpty() && name != QFileInfo(name).fileName()) {
+      setError(error, QStringLiteral("发布目标文件名非法：%1").arg(name));
+      return false;
+    }
     const QString destination = QDir(snapDir).filePath(name);
-    if (!copyReadOnly(source, destination, error)) return false;
+    if (!copyReadOnly(source, destination, error, snapDir)) return false;
     if (!paleo::domain::shaEquals(paleo::managedpath::sha256FileHex(destination, error), record.value("sha256").toString())) {
       setError(error, QStringLiteral("发布复制期间快照内容发生变化：%1").arg(relative)); return false;
     }
@@ -995,7 +1019,12 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
       if (!copyFrozen(record, name)) return {};
       for (const auto &sc : record.value("sidecars").toArray()) {
         const QJsonObject scRecord = sc.toObject();
-        if (!copyFrozen(scRecord, frozenStem(name) + scRecord.value("suffix").toString())) return {};
+        const QString suffix = scRecord.value("suffix").toString();
+        if (!isSafeSidecarTail(suffix)) {
+          setError(error, QStringLiteral("保存版本的伴生文件尾缀非法：%1").arg(suffix));
+          return {};
+        }
+        if (!copyFrozen(scRecord, frozenStem(name) + suffix)) return {};
       }
     }
   } else {
@@ -1004,10 +1033,15 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
       QString name = sanitizedFileName(layer.layerId);
       const QString suffix = QFileInfo(layer.base).suffix();
       if (!suffix.isEmpty()) name += '.' + suffix;
-      if (!copyReadOnly(layer.base, QDir(snapDir).filePath(name), error)) return {};
-      for (const auto &sc : layer.sidecars)
-        if (!copyReadOnly(sc.second, QDir(snapDir).filePath(frozenStem(name) + sc.first), error))
+      if (!copyReadOnly(layer.base, QDir(snapDir).filePath(name), error, snapDir)) return {};
+      for (const auto &sc : layer.sidecars) {
+        if (!isSafeSidecarTail(sc.first)) {
+          setError(error, QStringLiteral("发布伴生文件尾缀非法：%1").arg(sc.first));
           return {};
+        }
+        if (!copyReadOnly(sc.second, QDir(snapDir).filePath(frozenStem(name) + sc.first), error, snapDir))
+          return {};
+      }
     }
   }
 
@@ -1040,7 +1074,7 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
         }
         continue;
       }
-      if ( !copyReadOnly( pdf, QDir( snapDir ).filePath( QFileInfo( pdf ).fileName() ), error ) )
+      if ( !copyReadOnly( pdf, QDir( snapDir ).filePath( QFileInfo( pdf ).fileName() ), error, snapDir ) )
         return QString();
       if ( isBound )
         boundCopied = true;

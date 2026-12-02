@@ -181,9 +181,12 @@ class DataImportService : public QObject
     // 批量 ensure（RasterPyramidService::ensure Lazy）。返回成功条数；单文件
     // 失败不中断（记 warning）；progress(done, total, path) 返回 false = 协作
     // 取消（已 ensure 的保留）。空工程目录 → 0（无缓存根，如实不做事）。
+    // cacheRoot 非空时用该目录作金字塔根，不再读 m_projectDir（供工作线程
+    // 在切工程后仍写入任务启动时所捕获的旧工程缓存目录）。
     int ensureRasterPyramids(const QStringList &absPaths, QString *error = nullptr,
                              const std::function<bool(int done, int total,
-                                                      const QString &path)> &progress = {});
+                                                      const QString &path)> &progress = {},
+                             const QString &cacheRoot = {});
     // GDAL 外部概览（<file>.ovr 边车）构建——消费侧渲染加速的真实生效面：
     // QGIS/GDAL 渲染自动发现并使用 .ovr，全图首渲不再整幅降采样重读。
     // 层级 2,4,8,… 至最小维 <512px；小图无层级 = 立即成功（无事可做）。
@@ -316,8 +319,9 @@ class DataImportService : public QObject
                                       const ImportOptions &options, QString *error);
 
     // shp 族成员补齐：把主件之外的成员拷进指定受管版本目录（幂等——已存在
-    // 跳过；外链版本不拷，源目录本是一族）。失败成员名附进 *messageOut。
-    static void copyBundleMembersIntoVersion(ImportSession &s, const PlannedItem &item,
+    // 跳过；外链版本不拷，源目录本是一族）。必需成员（shx/dbf/prj，若源侧
+    // 存在）失败返回 false，失败成员名附进 *messageOut。
+    static bool copyBundleMembersIntoVersion(ImportSession &s, const PlannedItem &item,
                                              const QString &versionId, QString *messageOut);
 
     static bool storeManagedRaw(ImportSession &s, const QString &sourcePath,

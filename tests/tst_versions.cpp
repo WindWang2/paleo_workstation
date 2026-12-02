@@ -6,6 +6,8 @@
 #include <QProcessEnvironment>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QSqlError>
+#include <QCryptographicHash>
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -1795,6 +1797,94 @@ class TestVersions : public QObject
         QCOMPARE( nativeErr2, preparedErr2 );
         QVERIFY( !nativeErr2.isEmpty() ); // 同一状态同一门禁文案（Blocking 先于 PDF）
     }
+
+    // #1121：已保存 provenance 的 sidecar suffix 含路径穿越时，发布必须拒绝，
+    // 且不得在快照目录之外创建或删除文件。
+    void publishRejectsPathTraversalSidecarSuffix() {
+        Fixture f; QVERIFY(f.init()); QString error;
+        const QString shp = f.dir.filePath("area.shp");
+        for (const QString ext : {QStringLiteral("shp"), QStringLiteral("shx"),
+                                  QStringLiteral("dbf"), QStringLiteral("prj")}) {
+            QFile file(f.dir.filePath("area." + ext));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(ext.toUtf8() + "-bytes");
+        }
+        LayerDeclaration decl; decl.layerId = "area.D61"; decl.horizon = "D61";
+        decl.type = "vector"; decl.source = shp;
+        const QString pdf = makePdf(f.dir.filePath(QStringLiteral("D61_map.pdf")));
+        QVERIFY(!pdf.isEmpty());
+        QVERIFY2(f.versions.recordLayoutProduct(QStringLiteral("D61"), pdf, QStringLiteral("ast-pdf-trav"),
+                                                DataCatalog::sha256FileHex(pdf), &error),
+                 qPrintable(error));
+        const auto saved = f.versions.saveVersion("D61", "{}", &error, {decl});
+        QVERIFY2(saved.version > 0, qPrintable(error));
+
+        const QString sentinel = f.dir.filePath(QStringLiteral("must-not-touch.txt"));
+        {
+            QFile file(sentinel);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("keep");
+        }
+        QByteArray sentinelBefore;
+        {
+            QFile file(sentinel);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            sentinelBefore = file.readAll();
+        }
+
+        auto prov = QJsonDocument::fromJson(saved.provenance.toUtf8()).object();
+        auto layers = prov.value("saved_layers").toArray();
+        QVERIFY(!layers.isEmpty());
+        auto layer = layers.at(0).toObject();
+        auto sidecars = layer.value("sidecars").toArray();
+        QVERIFY(!sidecars.isEmpty());
+        auto sc = sidecars.at(0).toObject();
+        sc.insert("suffix", QStringLiteral("/../../must-not-touch.txt"));
+        sidecars.replace(0, sc);
+        layer.insert("sidecars", sidecars);
+        layers.replace(0, layer);
+        prov.insert("saved_layers", layers);
+        prov.remove("snapshot_hash");
+        const QString hash = QString::fromLatin1(QCryptographicHash::hash(
+            QJsonDocument(prov).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
+        prov.insert("snapshot_hash", hash);
+        const QByteArray tampered = QJsonDocument(prov).toJson(QJsonDocument::Compact);
+
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
+                                                        QStringLiteral("trav-suffix"));
+            db.setDatabaseName(f.metaPath());
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            q.prepare(QStringLiteral("UPDATE map_versions SET provenance=? WHERE horizon=? AND version=?"));
+            q.addBindValue(QString::fromUtf8(tampered));
+            q.addBindValue(QStringLiteral("D61"));
+            q.addBindValue(saved.version);
+            QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
+            db.close();
+            db = QSqlDatabase();
+            QSqlDatabase::removeDatabase(QStringLiteral("trav-suffix"));
+        }
+
+        // Re-open the store so it sees the tampered provenance.
+        MapVersionStore store(f.metaPath());
+        QString openErr;
+        QVERIFY2(store.open(&openErr), qPrintable(openErr));
+        const QString summary = R"({"wells_total":1,"covered":1,"missing":[],"rows":[{"kind":"residual","residual_ms":1}]})";
+        error.clear();
+        const auto published = store.publish("D61", {decl}, summary, &error);
+        QVERIFY(published.isEmpty());
+        QVERIFY2(error.contains(QStringLiteral("尾缀")) || error.contains(QStringLiteral("非法")) ||
+                     error.contains(QStringLiteral("越出")),
+                 qPrintable(error));
+        {
+            QFile file(sentinel);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll(), sentinelBefore);
+        }
+        QVERIFY(QFileInfo::exists(sentinel));
+    }
+
 };
 
 int main( int argc, char *argv[] )

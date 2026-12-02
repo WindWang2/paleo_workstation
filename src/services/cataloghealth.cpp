@@ -162,7 +162,7 @@ QVector<HealthIssue> verifyExternalShas(
   QVector<HealthIssue> issues;
   QVector<CatalogVersion> targets;
   for (const CatalogVersion &v : versions)
-    if (!v.managed && !v.sha256.isEmpty() && !v.path.isEmpty())
+    if (!v.sha256.isEmpty() && (v.managed || !v.path.isEmpty()))
       targets.append(v);
 
   int done = 0;
@@ -175,7 +175,8 @@ QVector<HealthIssue> verifyExternalShas(
       // 取消：已发现问题保留，剩余不再碰——调用方据中断回调自标 incomplete。
       break;
     }
-    QFileInfo fi(v.path);
+    const QString abs = v.managed ? DataCatalog::resolvedVersionPath(project, v) : v.path;
+    QFileInfo fi(abs);
     if (!fi.exists())
       continue; // 缺文件已由快速面报——SHA 段不重复计
     QString serr;

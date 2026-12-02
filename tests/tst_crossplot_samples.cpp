@@ -318,6 +318,14 @@ void TestSamples::unifiedWellSourcesNormalizeMdAndRejectUnsafeAxes() {
   const auto rejectedXml = CrossplotSources::load({a, b});
   QVERIFY(!rejectedXml.ok);
   QVERIFY(rejectedXml.error.contains(QStringLiteral("MD")));
+  const QString timeLas = dir.filePath(QStringLiteral("time.las"));
+  QVERIFY(write(timeLas, QByteArray("~V\nVERS. 2.0:\nWRAP. NO:\n~W\nNULL. -999.25:\n~C\nTIME.ms :\nGR.API :\n~A\n0 10\n1000 20\n2000 30\n")));
+  a.path = timeLas;
+  const auto rejectedLas = CrossplotSources::load({a, b});
+  QVERIFY(!rejectedLas.ok);
+  QVERIFY2(rejectedLas.error.contains(QStringLiteral("MD")) ||
+               rejectedLas.error.contains(QStringLiteral("TIME")),
+           qPrintable(rejectedLas.error));
 }
 
 QTEST_APPLESS_MAIN(TestSamples)

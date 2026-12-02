@@ -1099,6 +1099,7 @@ QHash<QString, LasDoc> PreviewDocService::lasSiblingDocs(const QString &key) con
 
 void PreviewDocService::resetProjectState()
 {
+  ++m_pyramidGeneration; // 作废在途金字塔世代，迟到 apply 直接丢弃
   for (auto it = m_decodeTask.begin(); it != m_decodeTask.end(); ++it)
     if (PaleoTask *t = it.value().data(); t && t->running())
       t->requestCancel();
@@ -1119,6 +1120,12 @@ void PreviewDocService::resetProjectState()
   m_lasSiblings.clear();
   m_lasDeliveryQueue.clear();
   m_pyramidState.clear();
+  // 不经 seismicTaskService() 懒建：关联剖面等只用测井门面的实例不应
+  // 为了复位而把 256 MiB 地震缓存建出来。已注入/已懒建的才复位。
+  if (m_seismicTaskSvcOwned)
+    m_seismicTaskSvcOwned->resetForProject();
+  else if (m_seismicTaskSvcShared)
+    m_seismicTaskSvcShared->resetForProject();
 }
 
 void PreviewDocService::releaseLas(const QString &key, QObject *consumer)
@@ -1212,12 +1219,16 @@ void PreviewDocService::ensureRasterPyramidVersion(const QString &assetId)
 
   // #390：服务销毁（切工程/拆机）时在飞 worker 不得解裸指针——QPointer
   // 判活；服务亡即诚实失败退出。
+  // F21：在 GUI 线程捕获金字塔根与世代号。worker 不得再读 m_projectDir；
+  // 切工程后迟到回调也不得改写新工程同 assetId 的状态。
   const QPointer<DataImportService> svc = m_svc;
-  const auto work = [svc, abs, managed](PaleoTask *t) -> QString {
+  const QString cacheRoot = m_svc->pyramidCacheDir();
+  const quint64 gen = m_pyramidGeneration;
+  const auto work = [svc, abs, managed, cacheRoot](PaleoTask *t) -> QString {
     if (!svc)
       return QStringLiteral("数据导入服务已销毁");
     QString err;
-    svc->ensureRasterPyramids({abs}, &err);
+    svc->ensureRasterPyramids({abs}, &err, {}, cacheRoot);
     if (managed)
     {
       const qint64 size = QFileInfo(abs).size();
@@ -1231,7 +1242,9 @@ void PreviewDocService::ensureRasterPyramidVersion(const QString &assetId)
     }
     return err;
   };
-  const auto apply = [this, assetId](bool ok) {
+  const auto apply = [this, assetId, gen](bool ok) {
+    if (gen != m_pyramidGeneration)
+      return;
     m_pyramidState[assetId] = int(ok ? PyramidState::Ready : PyramidState::Failed);
     emit rasterPyramidFinished(assetId, ok);
   };

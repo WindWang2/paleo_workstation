@@ -56,6 +56,26 @@ class TestPyramidConsume : public QObject
       QVERIFY(tile.width > 0 && tile.height > 0);
     }
 
+    // F21：显式 cacheRoot 时写入该目录，不读（也不依赖）当前 m_projectDir。
+    void ensureRasterPyramidsHonorsExplicitCacheRoot()
+    {
+      QTemporaryDir dir;
+      const QString proj = dir.filePath(QStringLiteral("proj"));
+      const QString other = dir.filePath(QStringLiteral("other-pyramids"));
+      QDir().mkpath(proj);
+      QDir().mkpath(other);
+      DataImportService svc(nullptr, nullptr);
+      svc.setProjectDir(proj);
+      const QString tif = dir.filePath(QStringLiteral("small.tif"));
+      QVERIFY(PerfFixtures::makeSyntheticGeoTiff(tif, 600, 400, false));
+      QString err;
+      QCOMPARE(svc.ensureRasterPyramids({tif}, &err, {}, other), 1);
+      RasterPyramidService captured(other);
+      QVERIFY(captured.isBuilt(tif));
+      RasterPyramidService projectRoot(svc.pyramidCacheDir());
+      QVERIFY(!projectRoot.isBuilt(tif));
+    }
+
     // 小图（无概览可建）：buildRasterOverviews 幂等成功。
     void smallRasterNoLevelsSucceeds()
     {

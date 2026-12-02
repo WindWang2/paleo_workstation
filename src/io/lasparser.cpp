@@ -277,7 +277,7 @@ bool LasParser::parseHeader(const QString &path, LasHeaderInfo &out,
                             QString *error)
 {
   out = LasHeaderInfo{};
-  out.indexBasis = QStringLiteral("MD"); // LAS 不声明基准，行业惯例 MD（lasparser.h）
+  out.indexBasis = QStringLiteral("MD"); // 缺时间轴证据时按行业惯例 MD；~C 首道可改写为 TIME
   QFile f(path);
   if (!f.open(QIODevice::ReadOnly))
   {
@@ -359,6 +359,8 @@ bool LasParser::parseHeader(const QString &path, LasHeaderInfo &out,
           out.wellName = it.value;
         break;
       case Section::Curves:
+        if (out.curveNames.isEmpty())
+          out.indexBasis = paleo::wellnumeric::indexBasisFromCurve(it.mnem, it.unit);
         out.curveNames.append(it.mnem);
         sawCurves = true;
         break;
@@ -479,7 +481,7 @@ namespace
   HeaderScanResult scanHeaderBytes(const QByteArray &raw, QList<LasIssue> *issues)
   {
     HeaderScanResult out;
-    out.header.indexBasis = QStringLiteral("MD"); // LAS 惯例（lasparser.h）
+    out.header.indexBasis = QStringLiteral("MD"); // 缺时间轴证据时惯例 MD；~C 首道可改写为 TIME
     out.bomBytes = static_cast<int>(bomAdjustment(raw));
     enum class Section { None, Version, Well, Curves, Other };
     Section section = Section::None;
@@ -576,6 +578,8 @@ namespace
         case Section::Curves:
         {
           out.header.curveNames.append(it.mnem);
+          if (out.curveNameUnits.isEmpty())
+            out.header.indexBasis = paleo::wellnumeric::indexBasisFromCurve(it.mnem, it.unit);
           out.curveNameUnits.append({it.mnem, it.unit});
           // #466：descr 与 name/unit 同源捕获——旧 parse() 的返回语义含 descr，
           // 薄封装 parseDoc 后此处是 descr 的唯一来源。

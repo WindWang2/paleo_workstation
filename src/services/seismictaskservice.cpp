@@ -202,6 +202,35 @@ int SeismicTaskService::activeTaskCount() const
   return gate_ ? gate_->active.load() : 0;
 }
 
+void SeismicTaskService::resetForProject()
+{
+  const auto cancelMap = [](QHash<QString, QPointer<PaleoTask>> &tasks) {
+    for (auto it = tasks.begin(); it != tasks.end(); ++it)
+      if (PaleoTask *t = it.value().data(); t && t->running())
+        t->requestCancel();
+    tasks.clear();
+  };
+  const auto supersede = [](QHash<QString, std::shared_ptr<std::atomic_bool>> &flags) {
+    for (auto it = flags.begin(); it != flags.end(); ++it)
+      if (it.value())
+        it.value()->store(true);
+    flags.clear();
+  };
+  cancelMap(inFlightTiledTasks_);
+  cancelMap(inFlightPropagation_);
+  cancelMap(inFlightAttrScans_);
+  supersede(tiledSuperseded_);
+  supersede(propagationSuperseded_);
+  supersede(attrScanSuperseded_);
+  {
+    QMutexLocker lock(&registry_->mutex);
+    registry_->entries.clear();
+  }
+  dataCache_.Clear();
+  if (cacheBudgetAdapter_)
+    cacheBudgetAdapter_->noteAccess();
+}
+
 void SeismicTaskService::invalidateDataset(const QString &path)
 {
   QMutexLocker lock(&registry_->mutex);

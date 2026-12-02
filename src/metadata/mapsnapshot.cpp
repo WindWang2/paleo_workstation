@@ -13,6 +13,23 @@
 #include <QUuid>
 #include <QScopeGuard>
 
+bool isSafeSidecarTail(const QString &tail)
+{
+  if (tail.size() < 2 || !tail.startsWith(QLatin1Char('.')))
+    return false;
+  if (tail.contains(QLatin1Char('/')) || tail.contains(QLatin1Char('\\')) ||
+      tail.contains(QLatin1String("..")))
+    return false;
+  for (const QChar ch : tail.mid(1)) {
+    const ushort u = ch.unicode();
+    const bool ok = (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z') ||
+                    (u >= '0' && u <= '9') || u == '.' || u == '_' || u == '-';
+    if (!ok)
+      return false;
+  }
+  return true;
+}
+
 QString mapSnapshotHash(const QVariantMap &provenance) {
   auto data = provenance; data.remove("snapshot_hash");
   return QString::fromLatin1(QCryptographicHash::hash(QJsonDocument::fromVariant(data).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
@@ -68,9 +85,7 @@ PreparedMapSnapshot prepareMapSnapshot(const MapSnapshotInput &input,
       const bool badBase = sidecarBase < 0 || sidecarBase >= input.files.size() ||
           sidecarBase == n || baseRecord.contains("sidecar_of") ||
           baseRecord.value("pdf").toBool() || baseRecord.value("source").toString().isEmpty();
-      const bool badTail = sidecarTail.isEmpty() || sidecarTail.contains(QLatin1Char('/')) ||
-          sidecarTail.contains(QLatin1Char('\\')) || sidecarTail.contains(QLatin1String("..")) ||
-          !sidecarTail.startsWith(QLatin1Char('.'));
+      const bool badTail = !isSafeSidecarTail(sidecarTail);
       if (badBase || badTail) {
         out.error = QStringLiteral("地图快照的伴生文件记录无效：%1").arg(source); return out;
       }

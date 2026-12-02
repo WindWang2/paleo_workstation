@@ -27,9 +27,14 @@ bool verifyExternalSourceFile(const QString &project, const CatalogVersion &vers
   if (mismatched) *mismatched = false;
   const auto fail = [error](const QString &why) { if (error) *error = why; return false; };
   if (cancelled && cancelled()) return fail(QStringLiteral("已取消"));
-  if (version.managed || version.sha256.isEmpty()) return true;
+  if (version.sha256.isEmpty()) return true;
+  const QString path = version.managed
+                           ? DataCatalog::resolvedVersionPath(project, version)
+                           : version.path;
+  if (version.managed && path.isEmpty())
+    return fail(QStringLiteral("受管路径非法，无法校验内容"));
   if (!version.sha256.startsWith(QLatin1String("quick:"))) {
-    QFile file(version.path);
+    QFile file(path);
     if (!file.open(QIODevice::ReadOnly)) return fail(file.errorString());
     QCryptographicHash hash(QCryptographicHash::Sha256);
     QByteArray bytes(64 * 1024, Qt::Uninitialized);

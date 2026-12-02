@@ -10,6 +10,7 @@
 #include "traceinversionwiring.h"
 #include "synthetictracewiring.h"
 #include "curveexpressionwiring.h"
+#include "wellclusterwiring.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/capabilityrecovery.h"
 #include "workflow/tileoperationservice.h"
@@ -220,6 +221,7 @@ void bindChatToolRunner(AiChatController *chat, AiAssistWorkflow *assist,
   installTraceInversionCapability(host,catalog,document,currentBinding);
   installSyntheticTraceCapability(host,catalog,document,currentBinding);
   installCurveExpressionCapability(host,catalog,document,currentBinding);
+  installWellClusterCapability(host,catalog,document,currentBinding);
   if(!assembleAgentPython(chat->toolRunner(),context,catalog,document,host,currentBinding))return;
   if(document)context.sourceResolver=[guard=QPointer<paleo::document::DocumentSession>(document)](const auto &ref) {
     return guard && guard->isOpen()?guard->source(ref):paleo::document::SourceRecord{};

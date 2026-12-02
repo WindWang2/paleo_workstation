@@ -43624,6 +43624,124 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>限定轨道句柄（curve_availability 可选）</source>
         <translation>限定轨道句柄（curve_availability 可选）</translation>
+        <source>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</source>
+        <translation>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</translation>
+    </message>
+    <message>
+        <source>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</source>
+        <translation>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</translation>
+    </message>
+    <message>
+        <source>已声明物理单位（原样使用，不换算）</source>
+        <translation>已声明物理单位（原样使用，不换算）</translation>
+    </message>
+    <message>
+        <source>特征列序 0..d-1，数组顺序须与 slot 一致</source>
+        <translation>特征列序 0..d-1，数组顺序须与 slot 一致</translation>
+    </message>
+    <message>
+        <source>well_curves 返回的真实曲线名（兼容验证，不按名找源）</source>
+        <translation>well_curves 返回的真实曲线名（兼容验证，不按名找源）</translation>
+    </message>
+    <message>
+        <source>起始样号（0 起）</source>
+        <translation>起始样号（0 起）</translation>
+    </message>
+    <message>
+        <source>连续行窗样点数</source>
+        <translation>连续行窗样点数</translation>
+    </message>
+    <message>
+        <source>成功 FIT 返回的 model_ref 对象（原样回传）</source>
+        <translation>成功 FIT 返回的 model_ref 对象（原样回传）</translation>
+    </message>
+    <message>
+        <source>合同版本</source>
+        <translation>合同版本</translation>
+    </message>
+    <message>
+        <source>实现版本</source>
+        <translation>实现版本</translation>
+    </message>
+    <message>
+        <source>FIT compute-only 返回的 operationId</source>
+        <translation>FIT compute-only 返回的 operationId</translation>
+    </message>
+    <message>
+        <source>model.json 的 SHA-256</source>
+        <translation>model.json 的 SHA-256</translation>
+    </message>
+    <message>
+        <source>model.json 字节数（十进制字符串）</source>
+        <translation>model.json 字节数（十进制字符串）</translation>
+    </message>
+    <message>
+        <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类。mode=fit 用 KMeans 或对角 GMM 拟合并保存实际模型（中心/方差/权重）与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；mode=apply 用认证 model_ref 把同一模型及训练变换应用到另一口井（可不同 MD 范围/起算面），只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质标签含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照并返回持久 operationId；compute-only 继承 prepare 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json）；publish 成组提交为 agent_result 而不重算。</source>
+        <translation>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类。mode=fit 用 KMeans 或对角 GMM 拟合并保存实际模型（中心/方差/权重）与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；mode=apply 用认证 model_ref 把同一模型及训练变换应用到另一口井（可不同 MD 范围/起算面），只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质标签含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照并返回持久 operationId；compute-only 继承 prepare 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json）；publish 成组提交为 agent_result 而不重算。</translation>
+    </message>
+    <message>
+        <source>prepare：{mode, well_ref, features, processed[, model_ref]}；compute-only/publish：{source_operation_id}</source>
+        <translation>prepare：{mode, well_ref, features, processed[, model_ref]}；compute-only/publish：{source_operation_id}</translation>
+    </message>
+    <message>
+        <source>fit prepare 可选：{method, k, seed, max_iterations}；apply 与继承阶段须省略</source>
+        <translation>fit prepare 可选：{method, k, seed, max_iterations}；apply 与继承阶段须省略</translation>
+    </message>
+    <message>
+        <source>读取聚类模型与逐行结果</source>
+        <translation>读取聚类模型与逐行结果</translation>
+    </message>
+    <message>
+        <source>只读：按 operation_id 认证读取 paleo.well_cluster 已计算或已发布成果。view=summary 返回模式、特征合同、行/缺测统计、模型语义（confidence 含义、迭代、似然回退事实、收敛原因未知）、变换摘要与 model_ref；view=model 按中心分页返回实际中心/方差/权重；view=samples 按原始行号分页返回 MD、簇码、confidence、平方距离与有效性（无效行 cluster=-1、数值为 null）。不接受文件路径，不触发重算或显示。</source>
+        <translation>只读：按 operation_id 认证读取 paleo.well_cluster 已计算或已发布成果。view=summary 返回模式、特征合同、行/缺测统计、模型语义（confidence 含义、迭代、似然回退事实、收敛原因未知）、变换摘要与 model_ref；view=model 按中心分页返回实际中心/方差/权重；view=samples 按原始行号分页返回 MD、簇码、confidence、平方距离与有效性（无效行 cluster=-1、数值为 null）。不接受文件路径，不触发重算或显示。</translation>
+    </message>
+    <message>
+        <source>paleo.well_cluster 返回的 operationId</source>
+        <translation>paleo.well_cluster 返回的 operationId</translation>
+    </message>
+    <message>
+        <source>视图：summary / model / samples（缺省 summary）</source>
+        <translation>视图：summary / model / samples（缺省 summary）</translation>
+    </message>
+    <message>
+        <source>model：起始中心序号；samples：起始原始行号（提供 cursor 时须省略）</source>
+        <translation>model：起始中心序号；samples：起始原始行号（提供 cursor 时须省略）</translation>
+    </message>
+    <message>
+        <source>每页项数（model 1–%1 缺省 %2；samples 1–%3 缺省 %4）</source>
+        <translation>每页项数（model 1–%1 缺省 %2；samples 1–%3 缺省 %4）</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor（绑定会话作用域、视图与成果摘要）</source>
+        <translation>上一页 next_cursor（绑定会话作用域、视图与成果摘要）</translation>
+    </message>
+    <message>
+        <source>fit 拟合新模型；apply 应用认证模型</source>
+        <translation>fit 拟合新模型；apply 应用认证模型</translation>
+    </message>
+    <message>
+        <source>2–8 个有序特征，按 slot 升序；MD 只作行坐标不进矩阵</source>
+        <translation>2–8 个有序特征，按 slot 升序；MD 只作行坐标不进矩阵</translation>
+    </message>
+    <message>
+        <source>显式选择读取 processed (true) 或 raw (false) 曲线值</source>
+        <translation>显式选择读取 processed (true) 或 raw (false) 曲线值</translation>
+    </message>
+    <message>
+        <source>聚类方法（缺省 kmeans）</source>
+        <translation>聚类方法（缺省 kmeans）</translation>
+    </message>
+    <message>
+        <source>请求簇数 1–32（缺省 2；实际簇数可更小）</source>
+        <translation>请求簇数 1–32（缺省 2；实际簇数可更小）</translation>
+    </message>
+    <message>
+        <source>随机种子：uint64 十进制字符串（缺省 "42"）</source>
+        <translation>随机种子：uint64 十进制字符串（缺省 "42"）</translation>
+    </message>
+    <message>
+        <source>最大迭代数 1–200（缺省 100；达到上限不等于收敛）</source>
+        <translation>最大迭代数 1–200（缺省 100；达到上限不等于收敛）</translation>
     </message>
 </context>
 <context>
@@ -62201,6 +62319,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
         <translation>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</translation>
+        <source>多曲线聚类模型拟合与应用</source>
+        <translation>多曲线聚类模型拟合与应用</translation>
+    </message>
+    <message>
+        <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
+        <translation>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</translation>
     </message>
 </context>
 

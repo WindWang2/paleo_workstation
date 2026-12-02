@@ -43479,6 +43479,124 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>限定轨道句柄（curve_availability 可选）</source>
         <translation>Filter by track handle (optional for curve_availability)</translation>
+        <source>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</source>
+        <translation>Managed three-phase (prepare / compute-only / publish) native multi-curve clustering model fit and apply; never auto-displays or interprets facies</translation>
+    </message>
+    <message>
+        <source>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</source>
+        <translation>Read-only authenticated paginated read of the clustering model, per-row cluster ids/confidence and QC; triggers no recomputation or display</translation>
+    </message>
+    <message>
+        <source>已声明物理单位（原样使用，不换算）</source>
+        <translation>Declared physical unit (used verbatim, not converted)</translation>
+    </message>
+    <message>
+        <source>特征列序 0..d-1，数组顺序须与 slot 一致</source>
+        <translation>Feature column index 0..d-1; array order must match slot</translation>
+    </message>
+    <message>
+        <source>well_curves 返回的真实曲线名（兼容验证，不按名找源）</source>
+        <translation>Real curve name returned by well_curves (compatibility check, never a lookup key)</translation>
+    </message>
+    <message>
+        <source>起始样号（0 起）</source>
+        <translation>First sample index (0-based)</translation>
+    </message>
+    <message>
+        <source>连续行窗样点数</source>
+        <translation>Row count of the contiguous window</translation>
+    </message>
+    <message>
+        <source>成功 FIT 返回的 model_ref 对象（原样回传）</source>
+        <translation>The model_ref object returned by a successful FIT (pass back verbatim)</translation>
+    </message>
+    <message>
+        <source>合同版本</source>
+        <translation>Contract version</translation>
+    </message>
+    <message>
+        <source>实现版本</source>
+        <translation>Implementation version</translation>
+    </message>
+    <message>
+        <source>FIT compute-only 返回的 operationId</source>
+        <translation>operationId returned by the FIT compute-only</translation>
+    </message>
+    <message>
+        <source>model.json 的 SHA-256</source>
+        <translation>SHA-256 of model.json</translation>
+    </message>
+    <message>
+        <source>model.json 字节数（十进制字符串）</source>
+        <translation>model.json byte size (decimal string)</translation>
+    </message>
+    <message>
+        <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类。mode=fit 用 KMeans 或对角 GMM 拟合并保存实际模型（中心/方差/权重）与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；mode=apply 用认证 model_ref 把同一模型及训练变换应用到另一口井（可不同 MD 范围/起算面），只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质标签含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照并返回持久 operationId；compute-only 继承 prepare 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json）；publish 成组提交为 agent_result 而不重算。</source>
+        <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well. mode=fit fits with KMeans or diagonal GMM and saves the actual model (centers/variances/weights) with its training transform (full-sample Welford population mean/sd, constant columns sd=1); mode=apply uses an authenticated model_ref to apply that same model and training transform to another well (different MD range/datum allowed), calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological label meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot and returns a durable operationId; compute-only inherits prepare to stage four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json); publish commits the group as agent_result without recomputing.</translation>
+    </message>
+    <message>
+        <source>prepare：{mode, well_ref, features, processed[, model_ref]}；compute-only/publish：{source_operation_id}</source>
+        <translation>prepare: {mode, well_ref, features, processed[, model_ref]}; compute-only/publish: {source_operation_id}</translation>
+    </message>
+    <message>
+        <source>fit prepare 可选：{method, k, seed, max_iterations}；apply 与继承阶段须省略</source>
+        <translation>Optional for fit prepare: {method, k, seed, max_iterations}; omit for apply and inherited phases</translation>
+    </message>
+    <message>
+        <source>读取聚类模型与逐行结果</source>
+        <translation>Read clustering model and per-row results</translation>
+    </message>
+    <message>
+        <source>只读：按 operation_id 认证读取 paleo.well_cluster 已计算或已发布成果。view=summary 返回模式、特征合同、行/缺测统计、模型语义（confidence 含义、迭代、似然回退事实、收敛原因未知）、变换摘要与 model_ref；view=model 按中心分页返回实际中心/方差/权重；view=samples 按原始行号分页返回 MD、簇码、confidence、平方距离与有效性（无效行 cluster=-1、数值为 null）。不接受文件路径，不触发重算或显示。</source>
+        <translation>Read-only: authenticated read by operation_id of a computed or published paleo.well_cluster result. view=summary returns the mode, feature contract, row/missing statistics, model semantics (confidence meaning, iterations, likelihood rollback fact, convergence reason unknown), transform summary and model_ref; view=model pages over the actual centers/variances/weights; view=samples pages by original row index returning MD, cluster id, confidence, squared distance and validity (invalid rows: cluster=-1, numeric values null). Accepts no file paths; triggers no recomputation or display.</translation>
+    </message>
+    <message>
+        <source>paleo.well_cluster 返回的 operationId</source>
+        <translation>operationId returned by paleo.well_cluster</translation>
+    </message>
+    <message>
+        <source>视图：summary / model / samples（缺省 summary）</source>
+        <translation>View: summary / model / samples (default summary)</translation>
+    </message>
+    <message>
+        <source>model：起始中心序号；samples：起始原始行号（提供 cursor 时须省略）</source>
+        <translation>model: first center index; samples: first original row index (omit when passing cursor)</translation>
+    </message>
+    <message>
+        <source>每页项数（model 1–%1 缺省 %2；samples 1–%3 缺省 %4）</source>
+        <translation>Items per page (model 1-%1 default %2; samples 1-%3 default %4)</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor（绑定会话作用域、视图与成果摘要）</source>
+        <translation>Previous page next_cursor (bound to session scope, view and artifact digest)</translation>
+    </message>
+    <message>
+        <source>fit 拟合新模型；apply 应用认证模型</source>
+        <translation>fit trains a new model; apply applies an authenticated model</translation>
+    </message>
+    <message>
+        <source>2–8 个有序特征，按 slot 升序；MD 只作行坐标不进矩阵</source>
+        <translation>2-8 ordered features in ascending slot order; MD is only the row coordinate and never enters the matrix</translation>
+    </message>
+    <message>
+        <source>显式选择读取 processed (true) 或 raw (false) 曲线值</source>
+        <translation>Explicitly select processed (true) or raw (false) curve values</translation>
+    </message>
+    <message>
+        <source>聚类方法（缺省 kmeans）</source>
+        <translation>Clustering method (default kmeans)</translation>
+    </message>
+    <message>
+        <source>请求簇数 1–32（缺省 2；实际簇数可更小）</source>
+        <translation>Requested cluster count 1-32 (default 2; effective count may be smaller)</translation>
+    </message>
+    <message>
+        <source>随机种子：uint64 十进制字符串（缺省 "42"）</source>
+        <translation>Random seed: uint64 decimal string (default "42")</translation>
+    </message>
+    <message>
+        <source>最大迭代数 1–200（缺省 100；达到上限不等于收敛）</source>
+        <translation>Maximum iterations 1-200 (default 100; hitting the limit is not convergence)</translation>
     </message>
 </context>
     <context>
@@ -61994,6 +62112,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
             <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
         </message>
+    <message>
+        <source>多曲线聚类模型拟合与应用</source>
+        <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
+    </message>
+    <message>
+        <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
+        <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
+    </message>
 </context>
 
     <context>

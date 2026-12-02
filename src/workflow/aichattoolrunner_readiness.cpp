@@ -27,6 +27,7 @@
 #include "ai/chat/traceinversiontools.h"
 #include "ai/chat/synthetictools.h"
 #include "ai/chat/curveexpressiontools.h"
+#include "ai/chat/wellclustertools.h"
 #include "services/pythonanalysiscapabilityspec.h"
 #include "services/pythongenerated.h"
 #include "services/pythonnumerictable.h"
@@ -131,6 +132,8 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   const bool syntheticTool=paleo::synthetic_tools::isSyntheticTool(name);
   const bool curveExpressionTool=paleo::curve_expr_tools::isCurveExpressionTool(name);
   if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !seismic3DDisplayTool && !wellSectionDisplayTool && !traceInversionTool && !syntheticTool && !curveExpressionTool) {result.ready=true;return result;}
+  const bool wellClusterTool=paleo::well_cluster_tools::isWellClusterTool(name);
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !traceInversionTool && !syntheticTool && !wellClusterTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -323,6 +326,8 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   }
   if(curveExpressionTool) {
     const auto code=paleo::curve_expr_tools::curveExpressionReadinessCode(context.catalog,context.projectDir,
+  if(wellClusterTool) {
+    const auto code=paleo::well_cluster_tools::wellClusterReadinessCode(context.catalog,context.projectDir,
       bool(context.sourceResolver),bool(m_taskService),
       bool(context.capabilityHost && context.capabilityHost->recovery()),name,args,listing);
     if(rebound())return fail("context_rebound");

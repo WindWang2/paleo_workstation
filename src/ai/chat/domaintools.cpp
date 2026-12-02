@@ -31,6 +31,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "traceinversiontools.h" // K1：受管单道相对阻抗反演原子（inputs / compute / read）
 #include "synthetictools.h" // L1：受管井曲线合成地震记录原子（inputs / compute / read）
 #include "curveexpressiontools.h" // M4：受管测井曲线受限表达式计算原子（compute / read）
+#include "wellclustertools.h" // M1：受管多曲线原生聚类模型原子（compute / read）
 #include "../../domain/wellfaciesrequest.h"
 #include "../../domain/wellref.h"
 #include "../../services/projectquerytopics.h"
@@ -158,6 +159,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(paleo::trace_inversion_tools::isTraceInversionComputeTool(name))return paleo::trace_inversion_tools::traceInversionToolSchema(name);
   if(paleo::synthetic_tools::isSyntheticComputeTool(name))return paleo::synthetic_tools::syntheticToolSchema(name);
   if(paleo::curve_expr_tools::isCurveExpressionComputeTool(name))return paleo::curve_expr_tools::curveExpressionToolSchema(name);
+  if(paleo::well_cluster_tools::isWellClusterComputeTool(name))return paleo::well_cluster_tools::wellClusterToolSchema(name);
   if(paleo::agent::mapobs::isMapObservationTool(name))return paleo::agent::mapobs::mapObservationToolSchema(name);
   if(paleo::agent::welldisplay::isWellDisplayTool(name))return paleo::agent::welldisplay::wellDisplayToolSchema(*this);
   if(paleo::agent::seismicdisplay::isSeismicDisplayTool(name))return paleo::agent::seismicdisplay::seismicDisplayToolSchema(*this);
@@ -358,6 +360,9 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
       if (paleo::curve_expr_tools::isCurveExpressionTool(name))
       {
         const QString code = paleo::curve_expr_tools::validateCurveExpressionToolArguments(name, arguments);
+      if (paleo::well_cluster_tools::isWellClusterTool(name))
+      {
+        const QString code = paleo::well_cluster_tools::validateWellClusterToolArguments(name, arguments);
         if (!code.isEmpty())
           return code;
       }
@@ -377,6 +382,8 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
     return paleo::synthetic_tools::validateSyntheticToolArguments(name,arguments);
   if(paleo::curve_expr_tools::isCurveExpressionTool(name))
     return paleo::curve_expr_tools::validateCurveExpressionToolArguments(name,arguments);
+  if(paleo::well_cluster_tools::isWellClusterTool(name))
+    return paleo::well_cluster_tools::validateWellClusterToolArguments(name,arguments);
   return QString();
 }
 
@@ -441,6 +448,10 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString ceCode = paleo::curve_expr_tools::validateCurveExpressionToolArguments(name, arguments, &ceField);
     if (!ceCode.isEmpty())
       return fail(ceCode, ceField);
+  if (paleo::well_cluster_tools::isWellClusterTool(name)) {
+    const QString wcCode = paleo::well_cluster_tools::validateWellClusterToolArguments(name, arguments);
+    if (!wcCode.isEmpty())
+      return fail(wcCode, {});
   }
   // W2：主题字段/预算域（query_project 非 typed 主题；typed 主题的专业
   // 解析器在 validateParameters（宽松档）已先行，这里不重复）。
@@ -770,6 +781,8 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   paleo::synthetic_tools::appendAgentSyntheticTools(specs);
   // M4：受管测井曲线受限表达式计算原子（compute / read），精确两名。
   paleo::curve_expr_tools::appendAgentCurveExpressionTools(specs);
+  // M1：受管多曲线原生聚类模型原子（compute / read），精确两名。
+  paleo::well_cluster_tools::appendAgentWellClusterTools(specs);
   // H5：纯预检提案工具（只 decode+validate，执行入口在原生审阅面板）。
   paleo::chat::appendAgentPlanPreviewTool(specs);
   // I5：能力目录只读检查工具（list/describe/check 纯静态合同与候选预检）。
@@ -801,6 +814,7 @@ bool isAiCapabilityTool(const QString &name) {
          paleo::trace_inversion_tools::isTraceInversionComputeTool(name) ||
          paleo::synthetic_tools::isSyntheticComputeTool(name) ||
          paleo::curve_expr_tools::isCurveExpressionComputeTool(name) ||
+         paleo::well_cluster_tools::isWellClusterComputeTool(name) ||
          paleo::geostat_atom::isGeostatAtomTool(name);
 }
 
@@ -959,6 +973,16 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.target=QStringLiteral("workflow/aichattoolrunner_curveexpression:runCurveExpressionRead");
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示");
+  if(name==QLatin1String(paleo::well_cluster_tools::kComputeTool)) {
+    out.target=QStringLiteral("workflow/aichattoolrunner_wellcluster:runWellCluster");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相");
+    return out;
+  }
+  if(name==QLatin1String(paleo::well_cluster_tools::kReadTool)) {
+    out.target=QStringLiteral("workflow/aichattoolrunner_wellcluster:runWellClusterRead");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示");
     return out;
   }
   if (name == QStringLiteral("paleo.tile_classification")) {

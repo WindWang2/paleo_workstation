@@ -227,34 +227,31 @@ private slots:
     QSignalSpy errors( &chat, &AiChatController::errorOccurred );
     SeenState seen;
     int turnIndex = 0;
+    bool m4Declared = false;
+    QVector<int> m4DeclarationExpectation;
+    const auto selectM4 = [&] {
+      return makeCall( "s0", QLatin1String( "paleo.select_tools" ),
+                       { { QStringLiteral( "mode" ), QStringLiteral( "add" ) },
+                         { QStringLiteral( "tools" ), QJsonArray{ QString::fromLatin1( kToolName ),
+                                                                 QString::fromLatin1( kReadToolName ) } } } );
+    };
 
     model.script = [&]( const QVector<Delivered> &turn, QString *text ) -> QVector<ToolCall> {
       if( turn.isEmpty() )
+        m4Declared = false;
+      for( const Delivered &d : turn )
+        if( d.name == QLatin1String( "paleo.select_tools" ) )
+          m4Declared = true;
+      m4DeclarationExpectation.append( m4Declared ? 1 : 0 );
+
+      if( turn.isEmpty() )
       {
         if( turnIndex == 0 )
-          return { makeCall( "q1", QStringLiteral( "paleo.query_project" ),
+          return { selectM4(),
+                   makeCall( "q1", QStringLiteral( "paleo.query_project" ),
                              { { QStringLiteral( "topic" ), QStringLiteral( "well_details" ) },
                                { QStringLiteral( "well_name" ), QStringLiteral( "M4-WELL" ) } } ) };
-        if( turnIndex == 1 )
-          return { makeCall( "r1", QLatin1String( kReadToolName ),
-                             { { QStringLiteral( "operation_id" ), seen.pub1.value( QStringLiteral( "operationId" ) ).toString() },
-                               { QStringLiteral( "view" ), QStringLiteral( "samples" ) },
-                               { QStringLiteral( "first_row" ), 0 },
-                               { QStringLiteral( "row_count" ), 6 } } ) };
-        if( turnIndex == 2 )
-          return { makeCall( "c_prep", QLatin1String( kToolName ),
-                             prepareArgs( seen.wellRef, windowObj( seen.refA, 0, 6 ), QJsonArray{},
-                                          QStringLiteral( "2" ), QStringLiteral( "CONST2" ), true,
-                                          QStringLiteral( "pi-const-p" ) ) ) };
-        QJsonObject badAuth = prepareArgs( seen.wellRef, windowObj( seen.refA, 0, 6 ), QJsonArray{},
-                                           QStringLiteral( "2" ), QStringLiteral( "C2B" ), true,
-                                           QStringLiteral( "pi-bad-auth" ) );
-        badAuth.insert( QStringLiteral( "approved" ), true );
-        QJsonObject badSyntax = prepareArgs( seen.wellRef, windowObj( seen.refA, 0, 6 ), QJsonArray{},
-                                             QStringLiteral( "unknownfn(1)" ), QStringLiteral( "BAD" ), true,
-                                             QStringLiteral( "pi-bad-syn" ) );
-        return { makeCall( "x1", QLatin1String( kToolName ), badAuth ),
-                 makeCall( "x2", QLatin1String( kToolName ), badSyntax ) };
+        return { selectM4() };
       }
 
       if( turnIndex == 0 )
@@ -305,6 +302,12 @@ private slots:
 
       if( turnIndex == 1 )
       {
+        if( turn.last().name == QLatin1String( "paleo.select_tools" ) )
+          return { makeCall( "r1", QLatin1String( kReadToolName ),
+                             { { QStringLiteral( "operation_id" ), seen.pub1.value( QStringLiteral( "operationId" ) ).toString() },
+                               { QStringLiteral( "view" ), QStringLiteral( "samples" ) },
+                               { QStringLiteral( "first_row" ), 0 },
+                               { QStringLiteral( "row_count" ), 6 } } ) };
         seen.read1 = turn.last().payload;
         *text = QStringLiteral( "read ok" );
         return {};
@@ -313,6 +316,11 @@ private slots:
       if( turnIndex == 2 )
       {
         const Delivered &last = turn.last();
+        if( last.name == QLatin1String( "paleo.select_tools" ) )
+          return { makeCall( "c_prep", QLatin1String( kToolName ),
+                             prepareArgs( seen.wellRef, windowObj( seen.refA, 0, 6 ), QJsonArray{},
+                                          QStringLiteral( "2" ), QStringLiteral( "CONST2" ), true,
+                                          QStringLiteral( "pi-const-p" ) ) ) };
         if( last.intent() == QLatin1String( "prepare" ) )
         {
           seen.constPrepId = last.payload.value( QStringLiteral( "operationId" ) ).toString();
@@ -329,6 +337,19 @@ private slots:
         seen.constRead = last.payload;
         *text = QStringLiteral( "const ok" );
         return {};
+      }
+
+      if( turn.last().name == QLatin1String( "paleo.select_tools" ) )
+      {
+        QJsonObject badAuth = prepareArgs( seen.wellRef, windowObj( seen.refA, 0, 6 ), QJsonArray{},
+                                           QStringLiteral( "2" ), QStringLiteral( "C2B" ), true,
+                                           QStringLiteral( "pi-bad-auth" ) );
+        badAuth.insert( QStringLiteral( "approved" ), true );
+        QJsonObject badSyntax = prepareArgs( seen.wellRef, windowObj( seen.refA, 0, 6 ), QJsonArray{},
+                                             QStringLiteral( "unknownfn(1)" ), QStringLiteral( "BAD" ), true,
+                                             QStringLiteral( "pi-bad-syn" ) );
+        return { makeCall( "x1", QLatin1String( kToolName ), badAuth ),
+                 makeCall( "x2", QLatin1String( kToolName ), badSyntax ) };
       }
 
       for( const Delivered &d : turn )
@@ -390,11 +411,13 @@ private slots:
                   .isEmpty() );
     QCOMPARE( int( f.catalog.versions().size() ), versionsAfter );
 
-    for( const QJsonObject &body : model.bodies )
+    QCOMPARE( model.bodies.size(), m4DeclarationExpectation.size() );
+    for( int bodyIndex = 0; bodyIndex < model.bodies.size(); ++bodyIndex )
     {
+      const QJsonObject &body = model.bodies[bodyIndex];
       const QJsonArray tools = body.value( QStringLiteral( "tools" ) ).toArray();
-      QCOMPARE( countTool( tools, QLatin1String( kToolName ) ), 1 );
-      QCOMPARE( countTool( tools, QLatin1String( kReadToolName ) ), 1 );
+      QCOMPARE( countTool( tools, QLatin1String( kToolName ) ), m4DeclarationExpectation[bodyIndex] );
+      QCOMPARE( countTool( tools, QLatin1String( kReadToolName ) ), m4DeclarationExpectation[bodyIndex] );
       const QString wire = compactJson( body );
       QVERIFY( !wire.contains( QLatin1String( "host_tool_bindings" ) ) );
       QVERIFY( !wire.contains( QLatin1String( ".paleo/capability-ops" ) ) );

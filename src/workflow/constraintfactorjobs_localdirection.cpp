@@ -189,9 +189,12 @@ bool ConstraintWorkflow::prepareLocalDirectionJob( const QString &horizon, const
   if (m_factorTasks && registrar.isBound()) {
     bool known = false;
     const auto definition = SingleFactorRegistry::byId(factorId, &known);
+    // #1103：异步暂存名必须与同步路径一致，使用冻结成果键 job->horizon
+    //（analysisLayerKey），不得再用入口界面名——否则同单元不同叫法会撞名，
+    // 或与 publish 侧按 job.horizon 拼出的文件对不上。
     job->staging = registrar.stage(
-        "single_factor_raster", tr("%1·%2").arg(definition.title, horizon),
-        QStringLiteral("FACTOR_%1_%2.tif").arg(factorId, horizon), &stageError);
+        "single_factor_raster", tr("%1·%2").arg(definition.title, job->horizon),
+        QStringLiteral("FACTOR_%1_%2.tif").arg(factorId, job->horizon), &stageError);
     if (!job->staging.isValid()) {
       paleo::workflow_detail::setError(error, stageError);
       return false;

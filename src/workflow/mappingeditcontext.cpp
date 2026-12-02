@@ -3,6 +3,7 @@
 #include "../domain/faciestaxonomy.h"
 #include "../qgis/mappingartifactwriter.h"
 #include "../qgis/qgislayerservice.h"
+#include "../qgis/wellattributestore.h"
 #include "mappingexplanationservice.h"
 #include "mappingworkbench.h"
 #include <QDir>
@@ -309,13 +310,29 @@ void MappingWorkbench::flushPendingExplanations() {
   }
   const auto items = std::move(m_pendingExplanations);
   m_pendingExplanations.clear();
+  // #1092：同一批刷新按层位只读一次 Formations 全表，再交给各图斑快照。
+  QHash<QString, QHash<QString, QVariantMap>> formationsByHorizon;
+  QSet<QString> formationsLoaded;
   for (const auto &item : items) {
     const auto horizon = declaration(item.layerId).horizon;
     if (horizon.isEmpty() || !editEvidenceForLayer(item.layerId).isEmpty())
       continue;
+    if (!formationsLoaded.contains(horizon)) {
+      QHash<QString, QVariantMap> rows;
+      if (m_layers) {
+        for (const auto &value : WellAttributeStore::rows(
+                 m_dir, m_layers, WellAttributeStore::Table::Formations, {}, horizon)) {
+          const auto row = value.toMap();
+          rows.insert(row.value(QStringLiteral("well_id")).toString(), row);
+        }
+      }
+      formationsByHorizon.insert(horizon, rows);
+      formationsLoaded.insert(horizon);
+    }
     MappingExplanationRequest request;
     if (!captureExplanationSnapshot(horizon, item.layerId, item.featureUid, item.kind,
-                                    item.beforeCode, {}, false, &request, nullptr))
+                                    item.beforeCode, {}, false, &request, nullptr,
+                                    &formationsByHorizon[horizon]))
       continue;
     m_explanationSvc->enqueue(std::move(request));
   }

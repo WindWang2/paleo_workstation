@@ -1096,7 +1096,8 @@ bool MappingWorkbench::hasUnpublishedChanges(const QString &id) const {
 bool MappingWorkbench::captureExplanationSnapshot(
     const QString &horizon, const QString &layerId, const QString &featureUid,
     const QString &kind, int beforeCode, const QStringList &referenceVersionIds,
-    bool applyToEditBasis, MappingExplanationRequest *out, QString *error) const {
+    bool applyToEditBasis, MappingExplanationRequest *out, QString *error,
+    const QHash<QString, QVariantMap> *formationByWell) const {
   if (!out)
     return reject(error, tr("缺少解释请求输出目标"));
   MappingExplanationRequest req;
@@ -1156,11 +1157,16 @@ bool MappingWorkbench::captureExplanationSnapshot(
           if (layer->crs().isValid() && layer->crs().mapUnits() == Qgis::DistanceUnit::Meters)
             req.areaSqm = feature.geometry().area();
           if (acceptsLocalGridCrs(layer->crs()) && m_catalog) {
-            QHash<QString, QVariantMap> formationByWell;
-            for (const auto &value : WellAttributeStore::rows(
-                     m_dir, m_layers, WellAttributeStore::Table::Formations, {}, horizon)) {
-              const auto row = value.toMap();
-              formationByWell.insert(row.value(QStringLiteral("well_id")).toString(), row);
+            QHash<QString, QVariantMap> localFormations;
+            const QHash<QString, QVariantMap> *formations = formationByWell;
+            if (!formations) {
+              // #1092：单次调用仍可就地扫描；批刷新路径传入已缓存表，避免每图斑全表 rows()。
+              for (const auto &value : WellAttributeStore::rows(
+                       m_dir, m_layers, WellAttributeStore::Table::Formations, {}, horizon)) {
+                const auto row = value.toMap();
+                localFormations.insert(row.value(QStringLiteral("well_id")).toString(), row);
+              }
+              formations = &localFormations;
             }
             const auto bbox = feature.geometry().boundingBox();
             for (const auto &entity : m_catalog->entities(QStringLiteral("well"))) {
@@ -1170,7 +1176,7 @@ bool MappingWorkbench::captureExplanationSnapshot(
                   !feature.geometry().contains(entity.surfaceX, entity.surfaceY))
                 continue;
               QVariantMap wellRow{{QStringLiteral("well_name"), entity.name}};
-              const auto formation = formationByWell.value(entity.id);
+              const auto formation = formations->value(entity.id);
               if (!formation.isEmpty() && !formation.value(QStringLiteral("facies_code")).isNull()) {
                 wellRow.insert(QStringLiteral("formation_facies_code"), formation.value(QStringLiteral("facies_code")));
                 wellRow.insert(QStringLiteral("formation_dominant"), formation.value(QStringLiteral("dominant_facies")));

@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QFile>
+#include <QVector>
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QUuid>
@@ -396,15 +397,31 @@ QgsVectorLayer *snapshotEditView(QgsVectorLayer *layer, std::unique_ptr<QgsVecto
   }
   copy->dataProvider()->addAttributes(stored.toList());
   copy->updateFields();
+  // #1098：图层对象只能在所属线程使用，无法整表搬到后台。按字段下标映射
+  // 并分批 addFeatures，避免按名查找和一次性堆出全表。
+  QVector<int> sourceIndex(copy->fields().count(), -1);
+  for (int i = 0; i < copy->fields().count(); ++i)
+    sourceIndex[i] = layer->fields().indexOf(copy->fields().at(i).name());
   QgsFeatureList rows;
+  rows.reserve(512);
   QgsFeature feature;
   auto features = layer->getFeatures();
   while (features.nextFeature(feature)) {
     QgsFeature row(copy->fields());
-    for (int i = 0; i < copy->fields().count(); ++i)
-      row.setAttribute(i, feature.attribute(copy->fields().at(i).name()));
+    for (int i = 0; i < copy->fields().count(); ++i) {
+      const int src = sourceIndex.at(i);
+      if (src >= 0)
+        row.setAttribute(i, feature.attribute(src));
+    }
     row.setGeometry(feature.geometry());
     rows << row;
+    if (rows.size() >= 512) {
+      if (!copy->dataProvider()->addFeatures(rows)) {
+        if (error) *error = QObject::tr("无法复制正在编辑的图件");
+        return nullptr;
+      }
+      rows.clear();
+    }
   }
   if (!rows.isEmpty() && !copy->dataProvider()->addFeatures(rows)) {
     if (error) *error = QObject::tr("无法复制正在编辑的图件");

@@ -179,20 +179,22 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
   // 产品里的远端预测就这样悄悄跑着假数据）。
   // 远端预测由装配根显式注入（app/aiwiring.cpp）；本地层位窗聚类是用户
   // 显式选择的 Mock 模式，产物记录真实反射特征来源与 Mock 类别解释。
-  connect(m_constraints, &ConstraintWorkflow::factorJobFailed, this,
-          &MappingWorkbench::errorOccurred);
-  // 发布的成果（单因素栅格/等值线）一律激活：补 product.<v> 不可变别名、
-  // 发 productReady（上图 + 选中 + 提示）。不能按 factorBusy() 门控——约束页
-  // 的等值线走 m_taskSvc 手工任务而非 runFactorWork，m_factorJobTask 从未
-  // 设置，门控会把那条链的成果挡在成果列表外。
-  connect(m_constraints, &ConstraintWorkflow::factorGenerated, this,
-          [this](const QString &h, const QString &, const QString &id) {
-            publishFactorAlias(h, id);
-          });
-  connect(m_constraints, &ConstraintWorkflow::contoursGenerated, this,
-          [this](const QString &h, const QString &, const QString &id) {
-            publishFactorAlias(h, id);
-          });
+  if (m_constraints) {
+    connect(m_constraints, &ConstraintWorkflow::factorJobFailed, this,
+            &MappingWorkbench::errorOccurred);
+    // 发布的成果（单因素栅格/等值线）一律激活：补 product.<v> 不可变别名、
+    // 发 productReady（上图 + 选中 + 提示）。不能按 factorBusy() 门控——约束页
+    // 的等值线走 m_taskSvc 手工任务而非 runFactorWork，m_factorJobTask 从未
+    // 设置，门控会把那条链的成果挡在成果列表外。
+    connect(m_constraints, &ConstraintWorkflow::factorGenerated, this,
+            [this](const QString &h, const QString &, const QString &id) {
+              publishFactorAlias(h, id);
+            });
+    connect(m_constraints, &ConstraintWorkflow::contoursGenerated, this,
+            [this](const QString &h, const QString &, const QString &id) {
+              publishFactorAlias(h, id);
+            });
+  }
   connect(m_layers, &QgisLayerService::layerInstantiated, this,
           &MappingWorkbench::styleLayer);
   // .qgz 恢复的图层由 adoptProjectLayers 收编、不发 layerInstantiated，
@@ -996,6 +998,10 @@ bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
                                       QString *error) {
   if (!ready(h, error))
     return false;
+  if (!m_constraints) {
+    fail(error, tr("约束工作流未绑定"));
+    return false;
+  }
   if (!m_constraints->saveConstraintEdits(h, error))
     return false;
   if (!m_constraints->loadConstraints(h).isEmpty() &&
@@ -1052,6 +1058,10 @@ bool MappingWorkbench::generateContours(const QString &h, const QString &id,
                                         double interval, QString *error) {
   if (!ready(h, error) || declaration(id).horizon != h) {
     fail(error, tr("等值线输入必须属于当前层位"));
+    return false;
+  }
+  if (!m_constraints) {
+    fail(error, tr("约束工作流未绑定"));
     return false;
   }
   const auto contourExtra = versionForLayer(id).extra;
@@ -1267,7 +1277,9 @@ void MappingWorkbench::styleLayer(const QString &id) {
         }
       });
       connect(vector, &QgsVectorLayer::beforeCommitChanges, this,
-              [this, vector, id, schema = v.extra.value("facies").toList()] {
+              [this, vector, id] {
+                // #1093：提交时再读当前版本的相分类，不得在接线时按值捕获过期 schema。
+                const auto schema = versionForLayer(id).extra.value("facies").toList();
                 // Capture the user's buffer before normalization opens its own native
                 // edit command. An empty commit must not reserve a new map version.
                 const bool hadLayerEdits = vector->isModified();

@@ -227,15 +227,22 @@ QString MappingWorkbench::copyForEditing(const QString &id,
       QStringLiteral("artifacts/working/%1/features.gpkg").arg(draft);
   const auto path = QDir(m_dir).filePath(relative);
   QDir().mkpath(QFileInfo(path).absolutePath());
-  if (!MappingArtifactWriter::vectorSnapshot(layer, path, error))
+  auto dropWorkingFiles = [&] {
+    QDir(QFileInfo(path).absolutePath()).removeRecursively();
+  };
+  if (!MappingArtifactWriter::vectorSnapshot(layer, path, error)) {
+    dropWorkingFiles();
     return {};
+  }
   {
     QgsVectorLayer copy(path + "|layername=features", "copy", "ogr");
-    if (!MappingFeatureIdentity::ensure(&copy, error)) return {};
+    if (!MappingFeatureIdentity::ensure(&copy, error)) { dropWorkingFiles(); return {}; }
     if (!MappingArtifactWriter::syncFaciesAttributes(
             &copy, schema,
-            error))
+            error)) {
+      dropWorkingFiles();
       return {};
+    }
     // P5 W5：副本侧同一次遍历建立映射——UID 命中优先（快照携带原 UID，ensure
     // 只补缺失/fork 重复）；无 UID 历史来源按快照写出顺序一一配对。顺序或
     // 数量对不上（provider 重排/并发改动）时对应项缺省，调用方明确拒绝。
@@ -263,7 +270,7 @@ QString MappingWorkbench::copyForEditing(const QString &id,
   const auto footprintExtra = partitionFootprint.isEmpty()
       ? QVariantMap{}
       : FaciesPartitionState::saveFootprint(m_dir, relative, partitionFootprint, error);
-  if (!partitionFootprint.isEmpty() && footprintExtra.isEmpty()) return {};
+  if (!partitionFootprint.isEmpty() && footprintExtra.isEmpty()) { dropWorkingFiles(); return {}; }
   QVariantMap extra{
       {"draft_id", draft},
       {"requires_edit_evidence", requireEvidence},
@@ -289,14 +296,32 @@ QString MappingWorkbench::copyForEditing(const QString &id,
   const auto snapshot =
       record(path, d.horizon, "edited_facies", editTitle, "vector", parents,
              extra, error, "|layername=features", draft);
-  if (snapshot.isEmpty())
+  if (snapshot.isEmpty()) {
+    dropWorkingFiles();
     return {};
+  }
   d.layerId = draft;
   d.source = path + "|layername=features";
   d.title = editTitle + tr(" · 工作副本");
   d.group = "05_PaleoMap";
-  if (!m_layers->declare(d, error))
+  if (!m_layers->declare(d, error)) {
+    // #1096：声明失败必须撤回已登记版本和工作副本，口径与 createBlankMap 一致。
+    const auto registered = versionForLayer(snapshot);
+    m_layers->removeDeclaration(snapshot);
+    if (m_catalog && !registered.assetId.isEmpty()) {
+      QString dropError;
+      m_catalog->removeAsset(registered.assetId, &dropError);
+      const QString bytes = DataCatalog::resolvedVersionPath(m_dir, registered);
+      if (!bytes.isEmpty()) {
+        QFile::setPermissions(bytes, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        QFile::remove(bytes);
+      }
+    }
+    dropWorkingFiles();
+    if (error && error->isEmpty())
+      *error = tr("编辑副本已撤回：图层声明失败");
     return {};
+  }
   emit productReady(d.horizon, draft);
   return draft;
 }
@@ -416,6 +441,7 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
   QHash<QString, int> stateCounts;
   qint64 evidenceCount = 0;
   auto drafts = loadDraftExplanations(id);
+  const auto draftsAtLoad = drafts;
   const auto archivedDrafts = previous.extra.value("auto_explanations").toMap();
   for (auto it = drafts.begin(); it != drafts.end(); ++it)
     if (it->value("pending_adoption").toBool()) it.value() = archivedDrafts.value(it.key()).toMap();
@@ -536,6 +562,31 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
   extra.remove(QStringLiteral("auto_explanations"));
   if (!currentDrafts.isEmpty())
     extra.insert(QStringLiteral("auto_explanations"), currentDrafts);
+  // #1095：版本 extra 只保留仍与当前图斑匹配的草稿。内存/sidecar 只删
+  // 收集时已确认过期的键；保存过程中新到达的后台解释（保存后才完成的 AI）
+  // 必须保留，不能按收集开始时的快照误删。
+  QSet<QString> staleDraftKeys;
+  for (auto it = draftsAtLoad.cbegin(); it != draftsAtLoad.cend(); ++it) {
+    if (currentDrafts.contains(it.key()))
+      continue;
+    // pending_adoption 草稿会在上方被换成已归档副本（可能为空）——那只影响
+    // 写入版本 extra，不能据此删掉尚未采纳的内存/sidecar 解释。
+    if (it->value("pending_adoption").toBool())
+      continue;
+    staleDraftKeys.insert(it.key());
+  }
+  if (!staleDraftKeys.isEmpty() && m_generatedExplanations.contains(id)) {
+    auto &stored = m_generatedExplanations[id];
+    for (auto it = stored.begin(); it != stored.end(); ) {
+      if (staleDraftKeys.contains(it.key()))
+        it = stored.erase(it);
+      else
+        ++it;
+    }
+    if (stored.isEmpty())
+      m_generatedExplanations.remove(id);
+    saveDraftExplanations(id, nullptr);
+  }
   extra.insert("feature_identity", QStringLiteral("paleo_feature_uid"));
   const auto revision = MappingFeatureIdentity::layerRevision(layer);
   if (!revision.isEmpty() && previous.extra.value("edit_revision").toString() == revision &&
@@ -1029,8 +1080,13 @@ bool MappingWorkbench::startConstraintImport(const QString &h, const QString &pa
                                              const QString &role, QString *error) {
   if (!ready(h, error))
     return false;
-  if (m_constraints->factorBusy()) {
-    fail(error, tr("已有单因素任务"));
+  if (!m_constraints) {
+    fail(error, tr("约束工作流未绑定"));
+    return false;
+  }
+  // #1019：约束导入与单因素计算分槽，互不因 factorBusy 互斥。
+  if (m_constraintImportTask) {
+    fail(error, tr("已有约束导入任务"));
     return false;
   }
   if (!m_taskSvc)
@@ -1044,12 +1100,14 @@ bool MappingWorkbench::startConstraintImport(const QString &h, const QString &pa
   auto job = std::make_shared<Import>();
   QDir().mkpath(m_dir + "/artifacts/staging");
   job->path = m_dir + "/artifacts/staging/" + uid() + ".gpkg";
-  return m_constraints->runFactorWork(
+  const auto catalog = m_catalog;
+  const QString projectDir = m_dir;
+  auto *task = m_taskSvc->start(
       tr("%1 · 导入%2").arg(h, role == QLatin1String("barrier") ? tr("间隔线") : tr("方向线")),
-      [job, path, role](PaleoTask *task) {
-        const auto cancelled = [task] { return task && task->cancelRequested(); };
-        if (task)
-          task->reportStage("parse", 5);
+      [job, path, role](PaleoTask *running) {
+        const auto cancelled = [running] { return running && running->cancelRequested(); };
+        if (running)
+          running->reportStage("parse", 5);
         QgsVectorLayer source(path, QStringLiteral("constraints"), QStringLiteral("ogr"));
         if (!source.isValid())
           return tr("请选择有效的线矢量文件");
@@ -1060,26 +1118,56 @@ bool MappingWorkbench::startConstraintImport(const QString &h, const QString &pa
         QgsVectorFileWriter::SaveVectorOptions options;
         options.driverName = "GPKG";
         options.layerName = "features";
-        QString error;
+        QString workError;
         if (QgsVectorFileWriter::writeAsVectorFormatV3(&source, job->path,
                                                        QgsCoordinateTransformContext(), options,
-                                                       &error) != QgsVectorFileWriter::NoError)
-          return error.isEmpty() ? tr("约束文件保存失败") : error;
-        if (task)
-          task->reportStage("parse", 50);
+                                                       &workError) != QgsVectorFileWriter::NoError)
+          return workError.isEmpty() ? tr("约束文件保存失败") : workError;
+        if (running)
+          running->reportStage("parse", 50);
         job->records = paleo::readConstraintImportFeatures(job->path + "|layername=features", role,
-                                                           nullptr, &error, cancelled);
+                                                           nullptr, &workError, cancelled);
         if (job->records.isEmpty())
-          return error.isEmpty() ? tr("约束文件没有可导入的线") : error;
-        if (task)
-          task->reportStage("hash", 90);
-        job->fingerprint = DerivedFileFingerprint::read(job->path, cancelled, &error);
+          return workError.isEmpty() ? tr("约束文件没有可导入的线") : workError;
+        if (running)
+          running->reportStage("hash", 90);
+        job->fingerprint = DerivedFileFingerprint::read(job->path, cancelled, &workError);
         job->crsMeta = importCrsProvenance(source.crs());
-        return error;
-      },
-      [this, job, h, path](QString *error) {
-        return publishConstraintImport(h, job->path, path, job->records, error, &job->fingerprint,
-                                       job->crsMeta);
-      },
-      [job] { QFile::remove(job->path); }, error);
+        return workError;
+      });
+  if (!task) {
+    QFile::remove(job->path);
+    fail(error, tr("无法启动约束导入任务"));
+    return false;
+  }
+  m_constraintImportTask = task;
+  connect(task, &PaleoTask::finished, this,
+          [this, task, job, h, path, catalog, projectDir] {
+            const QPointer<MappingWorkbench> self(this);
+            auto clearSlot = [self, job] {
+              if (self && self->m_constraintImportTask)
+                self->m_constraintImportTask.clear();
+              QFile::remove(job->path);
+            };
+            if (task->state() != PaleoTask::State::Succeeded) {
+              if (task->state() == PaleoTask::State::Failed)
+                emit errorOccurred(task->errorText());
+              clearSlot();
+              return;
+            }
+            if (catalog != m_catalog || m_dir != projectDir || !m_constraints ||
+                (m_taskSvc && task->session() != m_taskSvc->session())) {
+              task->discardPublication();
+              clearSlot();
+              return;
+            }
+            QString publishError;
+            if (!publishConstraintImport(h, job->path, path, job->records, &publishError,
+                                         &job->fingerprint, job->crsMeta)) {
+              task->failPublication(publishError.isEmpty() ? tr("约束导入发布失败") : publishError);
+              emit errorOccurred(task->errorText());
+            }
+            clearSlot();
+          });
+  return true;
 }

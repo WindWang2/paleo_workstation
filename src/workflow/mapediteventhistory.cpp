@@ -3,6 +3,7 @@
 #include "mappingworkbench.h"
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QByteArray>
 #include <QSet>
 
 namespace paleo::mapedit {
@@ -39,6 +40,41 @@ QString payloadStamp(const QVariantMap &event) {
          event.value(QStringLiteral("after_fingerprint")).toString() + QChar(0x1f) +
          event.value(QStringLiteral("before_fingerprint")).toString();
 }
+
+QString encodeSeenKeys(const QSet<QString> &seen) {
+  QStringList keys(seen.begin(), seen.end());
+  keys.sort();
+  QJsonArray arr;
+  for (const auto &key : keys)
+    arr.append(key);
+  return QString::fromLatin1(QJsonDocument(arr).toJson(QJsonDocument::Compact).toBase64(
+      QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+}
+
+QSet<QString> decodeSeenKeys(const QString &encoded, bool *ok) {
+  if (ok) *ok = true;
+  if (encoded.isEmpty()) return {};
+  const QByteArray raw = QByteArray::fromBase64(
+      encoded.toLatin1(), QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+  QJsonParseError parseError;
+  const auto doc = QJsonDocument::fromJson(raw, &parseError);
+  if (parseError.error != QJsonParseError::NoError || !doc.isArray()) {
+    if (ok) *ok = false;
+    return {};
+  }
+  QSet<QString> seen;
+  for (const auto &value : doc.array()) {
+    if (!value.isString()) {
+      if (ok) *ok = false;
+      return {};
+    }
+    const QString key = value.toString();
+    if (!key.isEmpty())
+      seen.insert(key);
+  }
+  return seen;
+}
+
 }
 
 QVariantMap spatialEditHistoryLink(const CatalogVersion &previous) {
@@ -96,9 +132,14 @@ QVariantMap readSpatialEditHistory(const std::function<CatalogVersion(const QStr
   const int pageSize = qBound(1, query.pageSize <= 0 ? 50 : query.pageSize, kSpatialHistoryPageMax);
   QString versionId = query.versionId;
   int index = -1;
+  QSet<QString> seen;
   if (!query.cursor.isEmpty()) {
     const auto parts = query.cursor.split(QLatin1Char('|'));
-    if (parts.size() != 3 || parts.at(0) != QLatin1String("v1") || parts.at(1).isEmpty())
+    // v1|version|index：旧游标不含去重集。v2|version|index|seen：跨页携带已见标识。
+    if ((parts.size() != 3 && parts.size() != 4) || parts.at(1).isEmpty() ||
+        (parts.at(0) != QLatin1String("v1") && parts.at(0) != QLatin1String("v2")) ||
+        (parts.at(0) == QLatin1String("v1") && parts.size() != 3) ||
+        (parts.at(0) == QLatin1String("v2") && parts.size() != 4))
       return fail(QStringLiteral("历史游标无法识别"));
     versionId = parts.at(1);
     if (parts.at(2) == QLatin1String("end")) index = -1;
@@ -107,9 +148,13 @@ QVariantMap readSpatialEditHistory(const std::function<CatalogVersion(const QStr
       index = parts.at(2).toInt(&ok);
       if (!ok || index < 0) return fail(QStringLiteral("历史游标无法识别"));
     }
+    if (parts.size() == 4) {
+      bool ok = false;
+      seen = decodeSeenKeys(parts.at(3), &ok);
+      if (!ok) return fail(QStringLiteral("历史游标无法识别"));
+    }
   }
   QVariantList page;
-  QSet<QString> seen;
   QSet<QString> visited;
   int scanned = 0;
   bool stop = false;
@@ -168,10 +213,13 @@ QVariantMap readSpatialEditHistory(const std::function<CatalogVersion(const QStr
     }
     if (stop) break;
     if (page.size() >= pageSize) {
-      if (index > 0) nextCursor = QStringLiteral("v1|%1|%2").arg(versionId).arg(index);
+      const QString seenPart = encodeSeenKeys(seen);
+      if (index > 0)
+        nextCursor = QStringLiteral("v2|%1|%2|%3").arg(versionId).arg(index).arg(seenPart);
       else if (delta) {
         const auto parent = parentVersionId(version.extra, &diagnostics);
-        if (!parent.isEmpty()) nextCursor = QStringLiteral("v1|%1|end").arg(parent);
+        if (!parent.isEmpty())
+          nextCursor = QStringLiteral("v2|%1|end|%2").arg(parent, seenPart);
       }
       break;
     }

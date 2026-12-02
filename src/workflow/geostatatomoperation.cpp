@@ -50,8 +50,10 @@ using paleo::capability::OperationWorkContext;
 using paleo::capability::OperationWorkResult;
 using paleo::capability::OperationWorker;
 
-// 适配器在 Status::Cancelled 时给出的唯一取消哨兵（algorithmadapters.cpp）。
-constexpr char kAdapterCancelled[] = "已取消";
+// 适配器取消哨兵：合同标识是 cancelled。algorithmadapters 仍可能回传历史
+// 中文「已取消」，只当作兼容别名，不得把界面文案当唯一身份。
+constexpr char kAdapterCancelled[] = "cancelled";
+constexpr char kAdapterCancelledLegacy[] = "已取消";
 
 // 进发布成员谱系的计数诊断 / 进公开摘要的标量诊断（封闭集合；member_paths
 // 等列表型诊断不外露）。
@@ -265,10 +267,14 @@ OperationWorker geostatKernelWorker( GeostatFrozenPlan plan,
       inputs.canonicalCrsWkt = crsWkt;
       run = native.runSgs( inputs, &kernelError );
     }
-    if( !kernelError.isEmpty() )
+    // #1110：!run.ok 即使 kernelError 为空也是失败，不得落入成功路径。
+    if( !run.ok || !kernelError.isEmpty() )
     {
-      out.summary.insert( "kernel_error", kernelError.left( 1024 ) );
-      const bool cancelled = kernelError == QLatin1String( kAdapterCancelled ) ||
+      const QString detail = !kernelError.isEmpty() ? kernelError : run.error;
+      if( !detail.isEmpty() )
+        out.summary.insert( "kernel_error", detail.left( 1024 ) );
+      const bool cancelled = detail == QLatin1String( kAdapterCancelled ) ||
+                             detail == QLatin1String( kAdapterCancelledLegacy ) ||
                              ( context.cancelled && context.cancelled() );
       return fail( cancelled ? QStringLiteral( "cancelled" ) : QStringLiteral( "geostat_compute_failed" ) );
     }

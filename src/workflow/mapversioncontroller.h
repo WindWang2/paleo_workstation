@@ -135,6 +135,8 @@ class MapVersionController : public QObject
     quint64 m_snapshotEpoch = 0;
     QPointer<PaleoTaskService> m_tasks;
     QPointer<DataCatalog> m_catalog;
+    // MapVersionStore 不是 QObject，不能用 QPointer。所有权在装配根，本控制器
+    // 不负责删除；工程关闭须先放弃在途保存，再于 store 之前拆除控制器。
     MapVersionStore *m_store = nullptr;
     QPointer<QgisLayerService> m_layers;
     QPointer<QgisEditingService> m_editSvc;

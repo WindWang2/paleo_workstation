@@ -194,6 +194,56 @@ private slots:
     QCOMPARE(clash.value("events").toList().size(), 2);
     QVERIFY(!clash.value("complete").toBool());
     QVERIFY(clash.value("diagnostics").toStringList().join(" ").contains("不一致"));
+
+    // #1099：同一 event_id 跨版本出现时，分页游标必须携带已见集，下一页不再重复。
+    versions.insert("dup1", versionWith("dup1",
+        {eventAt("e0", "feat", "0"), eventAt("e1", "feat", "1")}, {}, false));
+    versions.insert("dup2", versionWith("dup2", {eventAt("e1", "feat", "1")}, "dup1", true));
+    query.versionId = "dup2";
+    query.featureUid.clear();
+    query.cursor.clear();
+    query.pageSize = 1;
+    QStringList crossPage;
+    cursor.clear();
+    pages = 0;
+    QStringList crossDiag;
+    do {
+      query.cursor = cursor;
+      const auto page = paleo::mapedit::readSpatialEditHistory(lookup, query);
+      QVERIFY2(page.value("diagnostics").toStringList().isEmpty() || page.value("complete").toBool()
+                   || !page.value("events").toList().isEmpty(),
+               qPrintable(page.value("diagnostics").toStringList().join(" ")));
+      for (const auto &entry : page.value("events").toList())
+        crossPage << entry.toMap().value("event_id").toString();
+      crossDiag += page.value("diagnostics").toStringList();
+      cursor = page.value("next_cursor").toString();
+      if (!cursor.isEmpty())
+        QVERIFY2(cursor.startsWith(QLatin1String("v2|")), qPrintable(cursor));
+      ++pages;
+    } while (!cursor.isEmpty() && pages < 10);
+    QCOMPARE(crossPage, QStringList({"e1", "e0"}));
+
+    versions.insert("clash1", versionWith("clash1", {eventAt("same", "feat", "old")}, {}, false));
+    versions.insert("clash2", versionWith("clash2", {eventAt("same", "feat", "new")}, "clash1", true));
+    query.versionId = "clash2";
+    query.cursor.clear();
+    query.pageSize = 1;
+    QStringList clashIds;
+    QStringList clashDiagnostics;
+    cursor.clear();
+    pages = 0;
+    do {
+      query.cursor = cursor;
+      const auto page = paleo::mapedit::readSpatialEditHistory(lookup, query);
+      for (const auto &entry : page.value("events").toList())
+        clashIds << entry.toMap().value("event_id").toString();
+      clashDiagnostics += page.value("diagnostics").toStringList();
+      cursor = page.value("next_cursor").toString();
+      ++pages;
+    } while (!cursor.isEmpty() && pages < 10);
+    QCOMPARE(clashIds.size(), 2);
+    QCOMPARE(clashIds, QStringList({"same", "same"}));
+    QVERIFY(clashDiagnostics.join(" ").contains("不一致"));
   }
 
   void prepareFailureKeepsNativeUndo() {

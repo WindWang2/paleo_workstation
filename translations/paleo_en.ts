@@ -43033,6 +43033,92 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
         <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+        <source>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</source>
+        <translation>metadataReady=true input_ref returned by query_project(topic='well_curves')</translation>
+    </message>
+    <message>
+        <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
+        <translation>Starting sample index (0-based canonical decimal string to prevent integer precision loss)</translation>
+    </message>
+    <message>
+        <source>表达式数学别名 [A-Za-z_][A-Za-z0-9_]{0,31}（不与保留函数重名）</source>
+        <translation>Expression mathematical alias [A-Za-z_][A-Za-z0-9_]{0,31} (must not collide with reserved function names)</translation>
+    </message>
+    <message>
+        <source>query_project(wells/well_details) 返回的完整 well_ref 对象</source>
+        <translation>Full well_ref object returned by query_project(wells/well_details)</translation>
+    </message>
+    <message>
+        <source>0–8 个别名绑定（常量表达式可空数组或省略；与 axis 严格同井/同基准/逐点同 MD）</source>
+        <translation>0–8 alias bindings (empty array or omitted for constant expressions; strictly same well, same datum, and point-by-point identical MD as axis)</translation>
+    </message>
+    <message>
+        <source>true=处理值，false=原始值；均保留源质量位</source>
+        <translation>true=processed values, false=raw values; both preserve source quality flags</translation>
+    </message>
+    <message>
+        <source>受限 curveexpr 数学表达式（≤4096 UTF-8 字节、≤1024 AST 节点、深度≤128；仅十进制常量/+ - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; || 及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp；非短路求值）</source>
+        <translation>Restricted curveexpr mathematical expression (≤4096 UTF-8 bytes, ≤1024 AST nodes, depth ≤128; decimal constants, + - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; ||, and where/min/max/abs/ln/log10/sqrt/exp/pow/clamp only; eager non-short-circuiting evaluation)</translation>
+    </message>
+    <message>
+        <source>输出助记符 [A-Za-z][A-Za-z0-9_]{0,15}（不能为 DEPT/VALID）</source>
+        <translation>Output mnemonic [A-Za-z][A-Za-z0-9_]{0,15} (cannot be DEPT/VALID)</translation>
+    </message>
+    <message>
+        <source>可选单行输出说明（≤256 字节）</source>
+        <translation>Optional single-line output description (≤256 bytes)</translation>
+    </message>
+    <message>
+        <source>可选输出单位注记（≤64 字节；状态恒为 caller_declared_unverified 且不做量纲证明，LAS 权威单位留空）</source>
+        <translation>Optional output unit annotation (≤64 bytes; status is always caller_declared_unverified without dimensional proof, authoritative LAS unit stays empty)</translation>
+    </message>
+    <message>
+        <source>测井曲线受限表达式计算</source>
+        <translation>Restricted well log curve expression computation</translation>
+    </message>
+    <message>
+        <source>在明确 WellRef、已声明 MD 真实参考轴（axis）及 0–8 个严格同轴曲线别名上，使用既有纯 C++ 受限 curveexpr DSL（四则/幂/比较/三值逻辑及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp）逐点计算一条派生曲线。不插值、不自动换算值单位、输出单位默认 unknown（不证明量纲）；where 返回选中支，但全 AST 仍求值计成本。prepare 冻结不可变快照，compute-only 产出三端口（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+        <translation>Computes one derived curve point-by-point using the existing pure C++ restricted curveexpr DSL (arithmetic, power, comparisons, 3-valued logic, and where/min/max/abs/ln/log10/sqrt/exp/pow/clamp) over an explicit WellRef, declared MD true reference axis, and 0–8 strictly co-axial alias curves. No interpolation, no automatic value unit conversion, output unit defaults to unknown (no dimensional proof); where selects a branch value while full AST evaluation is still budgeted. prepare freezes an immutable snapshot, compute-only produces three ports (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
+    </message>
+    <message>
+        <source>prepare：{well_ref, axis, variables?, processed}；继承阶段：{source_operation_id}</source>
+        <translation>prepare: {well_ref, axis, variables?, processed}; inherited phases: {source_operation_id}</translation>
+    </message>
+    <message>
+        <source>prepare 必填：{EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}；compute-only/publish 省略</source>
+        <translation>Required for prepare: {EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}; omit for compute-only/publish</translation>
+    </message>
+    <message>
+        <source>读取曲线表达式计算成果</source>
+        <translation>Read curve expression computation results</translation>
+    </message>
+    <message>
+        <source>只读：按 summary / recipe / samples 认证读取 paleo.curve_expression 已计算或已发布成果。samples 从二进制 rows.bin 解码真实米制 MD、float64 结果或 null+numeric_status(finite/nan/pos_inf/neg_inf)、输入缺测位图与单位未验证状态；支持有界分页游标，不接受文件路径，不触发重算或显示。</source>
+        <translation>Read-only: authenticated summary/recipe/samples reads for computed or published paleo.curve_expression artifacts. samples decodes true metric MD, float64 result or null+numeric_status(finite/nan/pos_inf/neg_inf), input missing bitmask, and unverified unit status from binary rows.bin; supports bounded pagination cursors, rejects file paths, and never recomputes or displays.</translation>
+    </message>
+    <message>
+        <source>paleo.curve_expression 返回的持久 operationId</source>
+        <translation>Durable operationId returned by paleo.curve_expression</translation>
+    </message>
+    <message>
+        <source>读取视图：summary=统计摘要；recipe=完整配方与来源；samples=逐行数值与缺测位（缺省）</source>
+        <translation>Read view: summary=statistics summary; recipe=full recipe and sources; samples=row values and missingness flags (default)</translation>
+    </message>
+    <message>
+        <source>起始相对行号（0 起，仅 view=samples 且未给 cursor 时可用）</source>
+        <translation>Starting relative row index (0-based; valid only for view=samples when cursor is omitted)</translation>
+    </message>
+    <message>
+        <source>每页行数（1–%1，缺省 %2，仅 view=samples）</source>
+        <translation>Rows per page (1–%1, default %2; view=samples only)</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor（绑定作用域、视图与工件摘要）</source>
+        <translation>Previous page next_cursor (bound to scope, view, and artifact digests)</translation>
+    </message>
+    <message>
+        <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
+        <translation>Read-only authenticated paginated inspection of curve expression computation results and QC; does not trigger computation or display</translation>
     </message>
 </context>
     <context>
@@ -61539,6 +61625,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <source>井曲线合成地震记录</source>
             <translation>Well log synthetic seismogram</translation>
+        </message>
+        <message>
+            <source>测井曲线受限表达式计算</source>
+            <translation>Constrained well log curve expression</translation>
+        </message>
+        <message>
+            <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+            <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
         </message>
 </context>
 

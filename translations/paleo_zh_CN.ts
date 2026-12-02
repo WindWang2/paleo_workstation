@@ -43178,6 +43178,92 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
         <translation>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</translation>
+        <source>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</source>
+        <translation>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</translation>
+    </message>
+    <message>
+        <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
+        <translation>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</translation>
+    </message>
+    <message>
+        <source>表达式数学别名 [A-Za-z_][A-Za-z0-9_]{0,31}（不与保留函数重名）</source>
+        <translation>表达式数学别名 [A-Za-z_][A-Za-z0-9_]{0,31}（不与保留函数重名）</translation>
+    </message>
+    <message>
+        <source>query_project(wells/well_details) 返回的完整 well_ref 对象</source>
+        <translation>query_project(wells/well_details) 返回的完整 well_ref 对象</translation>
+    </message>
+    <message>
+        <source>0–8 个别名绑定（常量表达式可空数组或省略；与 axis 严格同井/同基准/逐点同 MD）</source>
+        <translation>0–8 个别名绑定（常量表达式可空数组或省略；与 axis 严格同井/同基准/逐点同 MD）</translation>
+    </message>
+    <message>
+        <source>true=处理值，false=原始值；均保留源质量位</source>
+        <translation>true=处理值，false=原始值；均保留源质量位</translation>
+    </message>
+    <message>
+        <source>受限 curveexpr 数学表达式（≤4096 UTF-8 字节、≤1024 AST 节点、深度≤128；仅十进制常量/+ - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; || 及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp；非短路求值）</source>
+        <translation>受限 curveexpr 数学表达式（≤4096 UTF-8 字节、≤1024 AST 节点、深度≤128；仅十进制常量/+ - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; || 及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp；非短路求值）</translation>
+    </message>
+    <message>
+        <source>输出助记符 [A-Za-z][A-Za-z0-9_]{0,15}（不能为 DEPT/VALID）</source>
+        <translation>输出助记符 [A-Za-z][A-Za-z0-9_]{0,15}（不能为 DEPT/VALID）</translation>
+    </message>
+    <message>
+        <source>可选单行输出说明（≤256 字节）</source>
+        <translation>可选单行输出说明（≤256 字节）</translation>
+    </message>
+    <message>
+        <source>可选输出单位注记（≤64 字节；状态恒为 caller_declared_unverified 且不做量纲证明，LAS 权威单位留空）</source>
+        <translation>可选输出单位注记（≤64 字节；状态恒为 caller_declared_unverified 且不做量纲证明，LAS 权威单位留空）</translation>
+    </message>
+    <message>
+        <source>测井曲线受限表达式计算</source>
+        <translation>测井曲线受限表达式计算</translation>
+    </message>
+    <message>
+        <source>在明确 WellRef、已声明 MD 真实参考轴（axis）及 0–8 个严格同轴曲线别名上，使用既有纯 C++ 受限 curveexpr DSL（四则/幂/比较/三值逻辑及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp）逐点计算一条派生曲线。不插值、不自动换算值单位、输出单位默认 unknown（不证明量纲）；where 返回选中支，但全 AST 仍求值计成本。prepare 冻结不可变快照，compute-only 产出三端口（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+        <translation>在明确 WellRef、已声明 MD 真实参考轴（axis）及 0–8 个严格同轴曲线别名上，使用既有纯 C++ 受限 curveexpr DSL（四则/幂/比较/三值逻辑及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp）逐点计算一条派生曲线。不插值、不自动换算值单位、输出单位默认 unknown（不证明量纲）；where 返回选中支，但全 AST 仍求值计成本。prepare 冻结不可变快照，compute-only 产出三端口（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</translation>
+    </message>
+    <message>
+        <source>prepare：{well_ref, axis, variables?, processed}；继承阶段：{source_operation_id}</source>
+        <translation>prepare：{well_ref, axis, variables?, processed}；继承阶段：{source_operation_id}</translation>
+    </message>
+    <message>
+        <source>prepare 必填：{EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}；compute-only/publish 省略</source>
+        <translation>prepare 必填：{EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}；compute-only/publish 省略</translation>
+    </message>
+    <message>
+        <source>读取曲线表达式计算成果</source>
+        <translation>读取曲线表达式计算成果</translation>
+    </message>
+    <message>
+        <source>只读：按 summary / recipe / samples 认证读取 paleo.curve_expression 已计算或已发布成果。samples 从二进制 rows.bin 解码真实米制 MD、float64 结果或 null+numeric_status(finite/nan/pos_inf/neg_inf)、输入缺测位图与单位未验证状态；支持有界分页游标，不接受文件路径，不触发重算或显示。</source>
+        <translation>只读：按 summary / recipe / samples 认证读取 paleo.curve_expression 已计算或已发布成果。samples 从二进制 rows.bin 解码真实米制 MD、float64 结果或 null+numeric_status(finite/nan/pos_inf/neg_inf)、输入缺测位图与单位未验证状态；支持有界分页游标，不接受文件路径，不触发重算或显示。</translation>
+    </message>
+    <message>
+        <source>paleo.curve_expression 返回的持久 operationId</source>
+        <translation>paleo.curve_expression 返回的持久 operationId</translation>
+    </message>
+    <message>
+        <source>读取视图：summary=统计摘要；recipe=完整配方与来源；samples=逐行数值与缺测位（缺省）</source>
+        <translation>读取视图：summary=统计摘要；recipe=完整配方与来源；samples=逐行数值与缺测位（缺省）</translation>
+    </message>
+    <message>
+        <source>起始相对行号（0 起，仅 view=samples 且未给 cursor 时可用）</source>
+        <translation>起始相对行号（0 起，仅 view=samples 且未给 cursor 时可用）</translation>
+    </message>
+    <message>
+        <source>每页行数（1–%1，缺省 %2，仅 view=samples）</source>
+        <translation>每页行数（1–%1，缺省 %2，仅 view=samples）</translation>
+    </message>
+    <message>
+        <source>上一页 next_cursor（绑定作用域、视图与工件摘要）</source>
+        <translation>上一页 next_cursor（绑定作用域、视图与工件摘要）</translation>
+    </message>
+    <message>
+        <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
+        <translation>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</translation>
     </message>
 </context>
 <context>
@@ -61747,6 +61833,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>井曲线合成地震记录</source>
         <translation>井曲线合成地震记录</translation>
+    </message>
+    <message>
+        <source>测井曲线受限表达式计算</source>
+        <translation>测井曲线受限表达式计算</translation>
+    </message>
+    <message>
+        <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+        <translation>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</translation>
     </message>
 </context>
 

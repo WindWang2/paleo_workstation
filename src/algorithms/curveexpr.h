@@ -23,12 +23,62 @@
 // 用法：compile 一次（跨井/跨段复用），evaluate 多次；evaluate 只需提供
 // compile 实际用到的变量（usedVariables()）。
 
+#include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace paleo::curveexpr
 {
+
+enum class CompileErrorCode
+{
+  None = 0,
+  EmptyExpression,
+  ExpressionTooLong,
+  EmbeddedNul,
+  InvalidUtf8OrControl,
+  MalformedNumber,
+  NonFiniteNumberLiteral,
+  UnexpectedCharacter,
+  UnexpectedEnd,
+  UnexpectedToken,
+  TrailingCharacters,
+  MissingClosingParen,
+  UnknownFunction,
+  FunctionNeedsParens,
+  WrongArity,
+  UnknownVariable,
+  TooManyVariables,
+  NodeLimitExceeded,
+  DepthLimitExceeded
+};
+
+struct BoundedCompileOptions
+{
+  std::size_t maxExpressionBytes = 4096;
+  std::size_t maxVariables = 8;
+  int maxNodes = 1024;
+  int maxTreeDepth = 128;
+  int maxParserNesting = 128;
+  bool strictDecimalNumbers = true;
+};
+
+struct CompileStats
+{
+  int nodeCount = 0;
+  int maxTreeDepth = 0;
+  std::vector<std::string> usedVariables;
+  std::string canonicalProgram;
+};
+
+struct CompileDiagnostic
+{
+  CompileErrorCode code = CompileErrorCode::None;
+  std::size_t offset = 0;
+  std::string message;
+  std::string symbol;
+};
 
 namespace detail
 {
@@ -59,6 +109,18 @@ public:
   static CompiledExpr compile(const std::string &text,
                               const std::vector<std::string> &variables,
                               std::string *error);
+
+  // Additive bounded entry for external callers (e.g. Agent expression atoms):
+  // enforces byte, AST node, tree depth, variable count, and strict decimal
+  // number limits before full allocation, while preserving identical AST and
+  // evaluation semantics.
+  static CompiledExpr compileBounded(const std::string &text,
+                                     const std::vector<std::string> &variables,
+                                     const BoundedCompileOptions &options,
+                                     CompileStats *stats,
+                                     CompileDiagnostic *diagnostic);
+
+  static bool isReservedFunctionName(const std::string &name);
 
   bool isValid() const { return m_root >= 0; }
   // 编译期实际引用的变量（按首次出现序去重）；空 = 常量表达式。

@@ -152,6 +152,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-k1-agent-trace-inversion-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-l1-agent-synthetic-trace-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-m3-agent-tool-catalog-selection.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-m4-agent-curve-expression-atoms.cmake"
 )
 # 双向核对：新增文件必须登记，已登记文件不得缺失，重复登记也立即失败。
 # 先验证再 include，避免缺失功能被 EXISTS 静默跳过或半份清单已执行。

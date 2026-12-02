@@ -9,6 +9,7 @@
 #include "ai/chat/petrophystools.h"
 #include "ai/chat/traceinversiontools.h"
 #include "ai/chat/synthetictools.h"
+#include "ai/chat/curveexpressiontools.h"
 #include "documentsession.h"
 #include <QDir>
 
@@ -332,6 +333,11 @@ void AiChatToolRunner::startNext() {
         return;
       }
     }
+    if (paleo::curve_expr_tools::isCurveExpressionTool(m_activeCall.name)) {
+      finishActive(false, paleo::curve_expr_tools::curveExpressionValidationErrorPayload(
+                              m_activeCall.name, args));
+      return;
+    }
     const QString text = aiToolDispatchLabel(dispatch.status) +
                          (dispatch.note.isEmpty()
                             ? QString()
@@ -347,6 +353,11 @@ void AiChatToolRunner::startNext() {
     QString strictField;
     const QString strictCode = dispatch.spec.validateExternalArguments(args, &strictField);
     if (!strictCode.isEmpty()) {
+      if (paleo::curve_expr_tools::isCurveExpressionTool(m_activeCall.name)) {
+        finishActive(false, paleo::curve_expr_tools::curveExpressionValidationErrorPayload(
+                                m_activeCall.name, args));
+        return;
+      }
       QJsonObject payload{{QStringLiteral("code"), strictCode}};
       if (!strictField.isEmpty())
         payload.insert(QStringLiteral("field"), strictField);
@@ -438,6 +449,10 @@ void AiChatToolRunner::startNext() {
     runSyntheticTrace(args);
   else if (m_activeCall.name == QLatin1String(paleo::synthetic_tools::kReadTool))
     runSyntheticTraceRead(args);
+  else if (m_activeCall.name == QLatin1String(paleo::curve_expr_tools::kComputeTool))
+    runCurveExpressionTool(args);
+  else if (m_activeCall.name == QLatin1String(paleo::curve_expr_tools::kReadTool))
+    runCurveExpressionRead(args);
   else if (isAiCapabilityTool(m_activeCall.name))
     runCapability(dispatch.spec.title, args);
   else

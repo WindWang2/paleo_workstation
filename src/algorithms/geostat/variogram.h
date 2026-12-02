@@ -4,6 +4,8 @@
 #include "faultpath.h"
 #include "types.h"
 
+#include <cmath>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -90,6 +92,45 @@ struct VariogramModel
   // 三维口径（stratgrid IJK 格架上的 SGS 用）：dz = 0 精确委托 2D 重载，
   // 2D 消费方逐位不变。
   double semivariance( double dx, double dy, double dz ) const;
+};
+
+
+// 与 semivariance(dx,dy[,dz]) 同一几何各向异性变换。
+// h = hypot(along, across·ratio[, dz·zScale])；ratio≥1、zScale≥1，故 h ≥ 欧氏距离。
+// 邻域检索与半径截断应使用此度量，而不是原始坐标欧氏距离（D2-03 / A7）。
+struct AnisotropyMetric
+{
+  double sinA = 0;
+  double cosA = 1;
+  double ratio = 1;
+  double zScale = 1;
+  bool active = false;
+
+  static AnisotropyMetric from( const VariogramModel &model )
+  {
+    AnisotropyMetric metric;
+    const bool swapAxes = model.anisotropyRatio > 0.0 && model.anisotropyRatio < 1.0;
+    const double ratio = swapAxes ? 1.0 / model.anisotropyRatio : model.anisotropyRatio;
+    metric.zScale = model.verticalRangeRatio > 1.0 ? model.verticalRangeRatio : 1.0;
+    metric.ratio = ( ratio > 1.0 ) ? ratio : 1.0;
+    const double azimuthRad =
+        ( model.azimuthDeg + ( swapAxes ? 90.0 : 0.0 ) ) * std::numbers::pi / 180.0;
+    metric.sinA = std::sin( azimuthRad );
+    metric.cosA = std::cos( azimuthRad );
+    metric.active = ( metric.ratio > 1.0 ) || ( metric.zScale > 1.0 );
+    return metric;
+  }
+
+  double distance2( double dx, double dy, double dz = 0.0 ) const
+  {
+    if ( !active )
+      return dx * dx + dy * dy + dz * dz;
+    const double along = dx * sinA + dy * cosA;
+    const double across = -dx * cosA + dy * sinA;
+    const double stretchedAcross = across * ratio;
+    const double stretchedZ = dz * zScale;
+    return along * along + stretchedAcross * stretchedAcross + stretchedZ * stretchedZ;
+  }
 };
 
 struct VariogramFit

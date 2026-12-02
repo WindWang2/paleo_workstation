@@ -13,6 +13,7 @@
 // 轮询一次 cancelled。
 #include <QVector>
 #include <functional>
+#include <unordered_map>
 
 namespace paleo::facies
 {
@@ -22,5 +23,9 @@ constexpr int kSliverNodata = -9999;
 // 状态，调用方应丢弃）。
 int absorbSmallParts( QVector<int> &grid, int cols, int rows, double cellArea,
                       double minArea, int minCells,
-                      const std::function<bool()> &cancelled = {} );
+                      const std::function<bool()> &cancelled = {},
+                      const std::unordered_map<int, int> *minCellsByCode = nullptr );
+
+// 各相代码的 4 连通斑块像元数中位数（不含 nodata）。该类无斑则不出现。
+std::unordered_map<int, int> classMedianComponentCells( const QVector<int> &grid, int cols, int rows );
 } // namespace paleo::facies

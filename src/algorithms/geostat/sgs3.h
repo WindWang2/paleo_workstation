@@ -63,7 +63,7 @@ struct Sgs3Params
   int nRealizations = 1;          // [1, 64]
   std::uint64_t seed = 42;
   int maxPoints = 16;             // SK 邻域上限（静态样本 + 已模拟点合并取最近）
-  double searchRadius = 0;        // <= 0 → 全域最近 K；> 0 时三维欧氏距离过滤
+  double searchRadius = 0;        // <= 0 → 全域最近 K；> 0 时按变差各向异性度量过滤（A7）
 };
 
 struct Sgs3Result

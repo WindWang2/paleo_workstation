@@ -141,7 +141,7 @@ class IsopachAlgorithm : public QgsProcessingAlgorithm
 
 // FaciesPolygonize — §36 raster → editable facies polygons.
 // Recode → SMOOTH 3×3 majority passes（椒盐去噪）→ absorb parts under
-// MIN_CELLS/MIN_FRACTION/MIN_AREA on the grid → GDALPolygonize → dissolve →
+// MIN_CELLS / MIN_FRACTION（同相中位数连通域占比，非整幅有效像元）/ MIN_AREA on the grid → GDALPolygonize → dissolve →
 // GEOS coverage simplify (each shared edge once) → boundary-graph rebuild so
 // both faces reference the same arc → BOUNDARY_SMOOTH Chaikin corner-cutting
 // per arc (junction nodes fixed, coverage stays intact) → optional constraint

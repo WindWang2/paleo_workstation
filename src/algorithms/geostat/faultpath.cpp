@@ -167,9 +167,19 @@ FaultPathResult faultPathMetric( const GridSpec &grid,
     fillPolygonInterior( barrier, grid, polygon );
   }
 
-  // 源点：落格；屏障格则邻域螺旋搜自由格（≤5 格）
-  int sourceColumn = cellColumn( grid, sourceX );
-  int sourceRow = cellRow( grid, sourceY );
+  // 源点：必须落在网格内。域外点不再钳到边格当种子（A6 残留），以免给出错误的边部测地距离。
+  const double sourceColF = std::floor( ( sourceX - grid.originX ) / grid.pixelWidth );
+  const double sourceRowF = std::floor( ( sourceY - grid.originY ) / grid.pixelHeight );
+  if ( !( sourceColF >= 0.0 ) || !( sourceRowF >= 0.0 ) ||
+       sourceColF > grid.cols - 1 || sourceRowF > grid.rows - 1 )
+  {
+    FaultPathResult out;
+    out.status = Status::InvalidInput;
+    out.message = "源点落在网格外，不能钳到边缘格计算绕障距离";
+    return out;
+  }
+  int sourceColumn = static_cast<int>( sourceColF );
+  int sourceRow = static_cast<int>( sourceRowF );
   bool found = !barrier[static_cast<std::size_t>( sourceRow ) * grid.cols + sourceColumn];
   for ( int ring = 1; !found && ring <= 5; ++ring )
   {

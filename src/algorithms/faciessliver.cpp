@@ -6,6 +6,7 @@
 #include <limits>
 #include <queue>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -37,9 +38,72 @@ int findRoot( std::vector<int> &parent, int x )
 }
 } // namespace
 
+std::unordered_map<int, int> classMedianComponentCells( const QVector<int> &grid, int cols, int rows )
+{
+  std::unordered_map<int, int> medians;
+  const qsizetype total = static_cast<qsizetype>( cols ) * rows;
+  if ( cols <= 0 || rows <= 0 || grid.size() != total )
+    return medians;
+  if ( total > std::numeric_limits<int>::max() )
+    return medians;
+  const int n = static_cast<int>( total );
+  std::vector<char> seen( static_cast<std::size_t>( n ), 0 );
+  std::unordered_map<int, std::vector<int>> sizes;
+  std::vector<int> stack;
+  for ( int start = 0; start < n; ++start )
+  {
+    if ( seen[static_cast<std::size_t>( start )] )
+      continue;
+    const int code = grid[start];
+    if ( code == kSliverNodata )
+    {
+      seen[static_cast<std::size_t>( start )] = 1;
+      continue;
+    }
+    stack.clear();
+    stack.push_back( start );
+    seen[static_cast<std::size_t>( start )] = 1;
+    int cells = 0;
+    while ( !stack.empty() )
+    {
+      const int k = stack.back();
+      stack.pop_back();
+      ++cells;
+      const int cx = k % cols;
+      const int cy = k / cols;
+      const int nbrs[4] = { cx + 1 < cols ? k + 1 : -1, cx > 0 ? k - 1 : -1,
+                            cy + 1 < rows ? k + cols : -1, cy > 0 ? k - cols : -1 };
+      for ( const int j : nbrs )
+      {
+        if ( j >= 0 && !seen[static_cast<std::size_t>( j )] && grid[j] == code )
+        {
+          seen[static_cast<std::size_t>( j )] = 1;
+          stack.push_back( j );
+        }
+      }
+    }
+    sizes[code].push_back( cells );
+  }
+  for ( auto &entry : sizes )
+  {
+    auto &vals = entry.second;
+    const std::size_t mid = vals.size() / 2;
+    std::nth_element( vals.begin(), vals.begin() + static_cast<std::ptrdiff_t>( mid ), vals.end() );
+    int median = vals[mid];
+    if ( vals.size() % 2 == 0 && mid > 0 )
+    {
+      const int left = *std::max_element( vals.begin(), vals.begin() + static_cast<std::ptrdiff_t>( mid ) );
+      median = ( left + vals[mid] ) / 2; // 向下取整，避免抬高门限
+    }
+    medians[entry.first] = median;
+  }
+  return medians;
+}
+
 int absorbSmallParts( QVector<int> &grid, int cols, int rows, double cellArea,
                       double minArea, int minCells,
-                      const std::function<bool()> &cancelled )
+                      const std::function<bool()> &cancelled,
+                      const std::unordered_map<int, int> *minCellsByCode )
 {
   if ( !( minArea > 0.0 ) && minCells <= 1 )
     return 0;
@@ -112,7 +176,14 @@ int absorbSmallParts( QVector<int> &grid, int cols, int rows, double cellArea,
 
   const auto underThreshold = [&]( const Part &p ) {
     const double area = p.cells * cellArea;
-    return p.cells < minCells || ( area < minArea && area > 0.0 );
+    int cellsMin = minCells;
+    if ( minCellsByCode )
+    {
+      const auto found = minCellsByCode->find( p.code );
+      if ( found != minCellsByCode->end() )
+        cellsMin = std::max( cellsMin, found->second );
+    }
+    return p.cells < cellsMin || ( area < minArea && area > 0.0 );
   };
   // 可吸收判定：门限之外的单调性——像元只增不减（门限只会由真转假）、
   // 贴边只会由假转真；nodata 斑的邻居全是相斑（相邻 nodata 必同斑），

@@ -428,10 +428,9 @@ SurferIdwResult interpolateGlobalIdw( std::span<const Point2> points,
 
     if ( options.searchRadius )
     {
+      // D2-05：搜索半径与权重同一套路径/各向异性度量，不再按欧氏截断把绕障近井丢掉。
       for ( std::size_t i = 0; i < wellCount; ++i )
-        euclid[i] = std::hypot( points[q].x - wellXy[i].x, points[q].y - wellXy[i].y );
-      for ( std::size_t i = 0; i < wellCount; ++i )
-        if ( euclid[i] > *options.searchRadius )
+        if ( row[i] > *options.searchRadius )
           row[i] = kInf;
     }
     if ( options.maxPoints > 0 && options.maxPoints < static_cast<int>( wellCount ) )

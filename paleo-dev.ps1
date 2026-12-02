@@ -478,7 +478,8 @@ switch ($Verb) {
       # 过渡档只警告（名单僵化提醒），PALEO_REDSET_STALE=strict 升红；STALE
       # 不影响豁免红自身的放行（keep 集剔除 STALE 条目）。
       # #760：keep 集（不放行集合）即直跑集，与 Linux ci_ctest_gate.sh 的
-      # rerun_names 同口径——EXEMPT/DOCUMENTED 既不直跑也不入 flaky 台账。
+      # rerun_names 同口径——EXEMPT 既不直跑也不入 flaky 台账；DOCUMENTED 同样不直跑，
+# 但 D2-AI-01 起不再放行必过车道。
       $unexpectedFile = Join-Path $Build 'Testing/env-redset-unexpected.txt'
       Remove-Item $unexpectedFile -Force -ErrorAction SilentlyContinue
       $redsetExit = 1
@@ -504,6 +505,10 @@ switch ($Verb) {
         #（不在 $names 里），从 keep 集剔除后不改变豁免红的放行语义。
         $keep = @(Get-Content $unexpectedFile | Where-Object { $_ -and $staleNames -notcontains $_ })
         if ($keep.Count -eq 0) {
+          $documentedHits = @($redsetText | Where-Object { $_ -match '^DOCUMENTED\s+' })
+          if ($documentedHits.Count -gt 0) {
+            throw "documented_redset 功能/黄金图失败不得在必过车道放行（D2-AI-01）"
+          }
           Write-Host '  env_redset: 全部红均为名单内豁免——放行'; return
         }
         $names = @($names | Where-Object { $keep -contains $_ })

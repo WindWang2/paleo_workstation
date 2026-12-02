@@ -148,11 +148,10 @@ fi
 cp -f -- "$last_failed_log" "$first_failed_log" 2>/dev/null || true
 
 # ---- #760：重跑集 = env_redset 不放行集合（与 Windows paleo-dev.ps1 同口径）----
-# EXEMPT（已登记环境债）与 DOCUMENTED（#475 文档化红项）按设计分诊放行：既不重跑
-# 也不入 flaky 台账。此前 Linux 侧全量重跑——环境债洗白会被记成 flaky（#501），
-# 把「已知环境债务」混进「真 flaky」信号；豁免红重跑再红还会让本 gate 判红，
-# 豁免在 Linux 侧形同虚设。python/junit 缺位、或检查器非零退出却没给出不放行
-# 名单（异常/解析失败）时不过滤——退化到 #760 前的全量重跑，而不是放行。
+# EXEMPT（已登记环境债）按设计分诊放行：既不重跑也不入 flaky 台账。
+# DOCUMENTED（#475）仍不进重跑/台账（不是墙钟抖动），但 D2-AI-01 起不再让必过
+# 车道 exit 0——黄金图/功能回归必须保持红色。python/junit 缺位、或检查器非零
+# 退出却没给出不放行名单（异常/解析失败）时不过滤——退化到 #760 前的全量重跑。
 rerun_names="$failed_names"
 if [ -f "$unexpected_file" ] && { [ "$redset_rc" -eq 0 ] || [ -s "$unexpected_file" ]; }; then
   keep_file="$build_dir/Testing/env-redset-keep.txt"
@@ -176,7 +175,14 @@ if [ -f "$unexpected_file" ] && { [ "$redset_rc" -eq 0 ] || [ -s "$unexpected_fi
   fi
 fi
 if [ -z "$rerun_names" ]; then
-  echo "env_redset: 本轮失败项均为名单内豁免/文档化放行——不进重跑集、不记 flaky 台账（#760）"
+  # D2-AI-01：documented_redset 中的功能/黄金图失败不是必过车道的绿灯。
+  # 它们仍不进 flaky 重跑（不是墙钟抖动），但必须让本 gate 判红。
+  documented_hits="$(printf '%s\n' "$redset_out" | sed -nE 's/^DOCUMENTED[[:space:]]+([^:]+):.*/\1/p' | sort -u)"
+  if [ -n "$documented_hits" ]; then
+    echo "::error::documented_redset 功能/黄金图失败不得在必过车道放行（D2-AI-01）：$documented_hits"
+    exit 1
+  fi
+  echo "env_redset: 本轮失败项均为名单内豁免——不进重跑集、不记 flaky 台账（#760）"
   exit 0
 fi
 echo "::warning::本轮有非豁免失败，串行重跑一次以排除负载抖动"

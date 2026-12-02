@@ -33,6 +33,7 @@
 #include <QString>
 
 #include <algorithm>
+#include <unordered_map>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -42,7 +43,8 @@
 //
 // SMOOTH majority passes (3×3 mode filter, nodata-preserving) remove
 // salt-and-pepper noise; parts smaller than MIN_CELLS cells, smaller than
-// MIN_FRACTION of the valid cells, or under MIN_AREA map units² are then
+// MIN_FRACTION of the same-class median 4-connected component (not the whole
+// raster), or under MIN_AREA map units² are then
 // absorbed on the grid (4-connected components are the parts polygonize
 // would emit). Shared edges are then simplified once
 // via GEOS coverage VW and rebuilt from a boundary graph, so adjacent faces
@@ -1334,7 +1336,9 @@ QString FaciesPolygonizeAlgorithm::shortHelpString() const
       "Turn a facies raster into an editable polygon coverage. Cells are rounded to "
       "integer facies codes. SMOOTH majority passes (3×3 mode filter) remove "
       "salt-and-pepper noise; parts smaller than MIN_CELLS cells, smaller than "
-      "MIN_FRACTION of the valid cells, or under MIN_AREA map "
+      "MIN_FRACTION of that facies class's median 4-connected component "
+      "(not of the whole raster — a large grid no longer swallows a real small "
+      "body just because the image is huge), or under MIN_AREA map "
       "units² are absorbed into the largest adjacent facies, and GDALPolygonize + "
       "dissolve builds one polygon per part. "
       "SIMPLIFY preserves the coverage exterior and runs GEOS coverage simplification so each shared boundary is simplified "
@@ -1361,7 +1365,7 @@ void FaciesPolygonizeAlgorithm::initAlgorithm( const QVariantMap & )
       Qgis::ProcessingNumberParameterType::Integer, 4, true, 0.0 ) );
   addParameter( new QgsProcessingParameterNumber(
       QStringLiteral( "MIN_FRACTION" ),
-      QStringLiteral( "Minimum part size (fraction of valid cells)" ),
+      QStringLiteral( "Minimum part size (fraction of same-class median component)" ),
       Qgis::ProcessingNumberParameterType::Double, 0.0025, true, 0.0, 1.0 ) );
   addParameter( new QgsProcessingParameterNumber(
       QStringLiteral( "MIN_AREA" ), QStringLiteral( "Minimum part area (map units²)" ),
@@ -1522,20 +1526,32 @@ QVariantMap FaciesPolygonizeAlgorithm::processAlgorithm( const QVariantMap &para
   if ( feedback )
     feedback->setProgress( 22 );
 
-  // 小图斑门限取两种口径的大者：绝对像元数（MIN_CELLS，小栅格防误并）与
-  // 有效区占比（MIN_FRACTION，大栅格防碎斑——逐像元聚类的噪声斑随栅格
-  // 变大成批出现，固定像元数兜不住）。
+  // D2-04：MIN_FRACTION 改为「同相连通域中位数」的占比，不再按整幅有效像元
+  // 比例抬高门限——大栅格上 0.25% 会吃掉真实小相体。MIN_CELLS / MIN_AREA
+  // 仍是绝对口径。显式 MIN_FRACTION>0 时按各类中位数分别设门限。
   int validCells = 0;
   for ( const int code : grid )
     if ( code != kNodata )
       ++validCells;
-  const int minCellsEffective = std::max(
-      minCells, static_cast<int>( std::ceil( minFraction * validCells ) ) );
+  std::unordered_map<int, int> minCellsByCode;
+  int minCellsEffective = minCells;
+  if ( minFraction > 0.0 )
+  {
+    const auto medians = paleo::facies::classMedianComponentCells( grid, cols, rows );
+    for ( const auto &entry : medians )
+    {
+      const int byFraction = static_cast<int>( std::ceil( minFraction * entry.second ) );
+      const int codeMin = std::max( minCells, byFraction );
+      minCellsByCode[entry.first] = codeMin;
+      minCellsEffective = std::max( minCellsEffective, codeMin );
+    }
+  }
   // A11：吸收步一次标号 + 并查集（旧实现逐斑全图重标号），并可取消。
   static_assert( paleo::facies::kSliverNodata == kNodata, "nodata sentinel must agree" );
   const int slivers = paleo::facies::absorbSmallParts(
-      grid, cols, rows, cellArea, minArea, minCellsEffective,
-      [feedback] { return feedback && feedback->isCanceled(); } );
+      grid, cols, rows, cellArea, minArea, minCells,
+      [feedback] { return feedback && feedback->isCanceled(); },
+      minCellsByCode.empty() ? nullptr : &minCellsByCode );
   if ( slivers < 0 )
     throw QgsProcessingException( QStringLiteral( "Canceled" ) );
   canceled( feedback );
@@ -1645,6 +1661,8 @@ QVariantMap FaciesPolygonizeAlgorithm::processAlgorithm( const QVariantMap &para
   prov.insert( QStringLiteral( "smoothed_cells" ), smoothedCells );
   prov.insert( QStringLiteral( "min_cells" ), minCells );
   prov.insert( QStringLiteral( "min_fraction" ), minFraction );
+  prov.insert( QStringLiteral( "min_fraction_basis" ),
+               QStringLiteral( "per_class_median_component" ) );
   prov.insert( QStringLiteral( "min_cells_effective" ), minCellsEffective );
   prov.insert( QStringLiteral( "slivers_merged" ), slivers );
   prov.insert( QStringLiteral( "faces" ), polys.size() );

@@ -2,6 +2,7 @@
 #include "paleoalgorithms.h"
 #include "constraintbarriers.h"
 #include "rasterout.h"
+#include "singlefactor/faultpath.h"
 #include "singlefactor/localdirectionalgorithm.h"
 #include "singlefactor/structuralalgorithm.h"
 #include "domain/singlefactorrequest.h"
@@ -37,6 +38,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <numbers> // std::numbers::pi——M_PI 在 MSVC <cmath> 下不定义
 #include <vector>
 
@@ -260,7 +262,10 @@ QString ConstraintIDWAlgorithm::shortHelpString() const
     "barriers — they contribute to the region-of-interest clip AND block interpolation "
     "(cells only see samples reachable without crossing a barrier; barrier cells "
     "themselves become nodata; reachability is evaluated on the output grid, so "
-    "detours around barrier ends are honored at cell resolution). 'direction_line' "
+    "detours around barrier ends are honored at cell resolution; weights use the "
+    "detour path length, not a straight line through a barrier body. Wells that "
+    "fall on a barrier cell are rejected rather than assigned to an arbitrary side). "
+    "'direction_line' "
     "features supply a length-weighted mean direction field: with ANISO_RATIO r, "
     "distances are stretched to d2 = u^2/r^2 + v^2*r^2 (u along, v across the field), "
     "elongating the interpolated surface along the supply direction. Features with "
@@ -631,6 +636,94 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
   // 凸包只转 GEOS + prepare 一次；逐格点判定与旧 hull.contains( x, y ) 同谓词、逐格一致。
   const paleo::algorithms::PreparedHull preparedHull( clipToHull ? hull : QgsGeometry() );
 
+  // ---- break_line barriers: grid reachability (C1) --------------------------
+  // P1（pr457-closure）：屏障栅格化统一走 supercoverPolylineCells（闭域裁剪 +
+  // 4-连通途经链）——此前半格采样在陡斜线/穿角点漏格，对角链墙会被 4-连通泛洪
+  // 从格缝穿过。非屏障格按 4-连通 DFS 标分量（栈式泛洪，#478：容器是 LIFO 栈、
+  // 非 BFS 队列——连通分量与访问序无关，旧「BFS/queue」命名误导）；一格只从同
+  // 分量井点插值——绕行
+  // 屏障端点在格分辨率上成立。同分量内权重使用 FaultPathMetric 绕行距离，
+  // 不再让直线穿过凹形/有限屏障（D2-01）。落在屏障格上的井拒绝插值（D2-02）。
+  const bool hasBarriers = touchedBreakCount > 0;
+  std::vector<int> comp;        // per cell: >=0 component id, -2 barrier
+  std::vector<int> sampleComp;  // per sample: component id, -1 unreachable
+  auto cellOf = [&]( double x, double y, int &c, int &r ) {
+    c = static_cast<int>( std::floor( ( x - extent.xMinimum() ) / cellSize ) );
+    r = static_cast<int>( std::floor( ( extent.yMaximum() - y ) / cellSize ) );
+    return c >= 0 && c < nCols && r >= 0 && r < nRows;
+  };
+  if ( hasBarriers )
+  {
+    const qsizetype cellCount = static_cast<qsizetype>( nCols ) * nRows;
+    comp.resize( static_cast<size_t>( cellCount ) );
+    for ( qsizetype cell = 0; cell < cellCount; ++cell )
+      comp[static_cast<size_t>( cell )] = barrierMask[static_cast<size_t>( cell )] ? -2 : -1;
+    int nextComp = 0;
+    std::vector<qsizetype> stack; // LIFO：栈式 DFS 泛洪（back/pop_back）
+    stack.reserve( static_cast<size_t>( cellCount ) );
+    qsizetype dfsVisited = 0; // 节流：每 1024 格查一次取消，避免虚调用过密
+    for ( qsizetype start = 0; start < cellCount; ++start )
+    {
+      if ( comp[static_cast<size_t>( start )] != -1 )
+        continue;
+      comp[static_cast<size_t>( start )] = nextComp;
+      stack.clear();
+      stack.push_back( start );
+      while ( !stack.empty() )
+      {
+        if ( feedback && ( ++dfsVisited & 1023 ) == 0 )
+        {
+          if ( feedback->isCanceled() )
+            throw QgsProcessingException( QStringLiteral( "Canceled" ) );
+          feedback->setProgress( 100.0 * static_cast<double>( dfsVisited ) /
+                                 static_cast<double>( cellCount ) );
+        }
+        const qsizetype cur = stack.back();
+        stack.pop_back();
+        const int cr = static_cast<int>( cur / nCols ), cc = static_cast<int>( cur % nCols );
+        const int nr[4] = { cr - 1, cr + 1, cr, cr };
+        const int nc[4] = { cc, cc, cc - 1, cc + 1 };
+        for ( int k = 0; k < 4; ++k )
+        {
+          if ( nr[k] < 0 || nr[k] >= nRows || nc[k] < 0 || nc[k] >= nCols )
+            continue;
+          const qsizetype n = static_cast<qsizetype>( nr[k] ) * nCols + nc[k];
+          if ( comp[static_cast<size_t>( n )] == -1 )
+          {
+            comp[static_cast<size_t>( n )] = nextComp;
+            stack.push_back( n );
+          }
+        }
+      }
+      ++nextComp;
+    }
+    // Snap each sample to its component. 落在屏障格上的井归属不明确——与
+    // labelHardBarriers 同口径拒绝整面，不再把井派给第一个四邻域分量（D2-02）。
+    sampleComp.resize( samples.size(), -1 );
+    int ambiguousOnBarrier = 0;
+    for ( size_t si = 0; si < samples.size(); ++si )
+    {
+      int c = 0, r = 0;
+      if ( !cellOf( samples[si].x, samples[si].y, c, r ) )
+        continue; // outside the grid (margin math guarantees this does not happen)
+      const int own = comp[static_cast<qsizetype>( r ) * nCols + c];
+      if ( own >= 0 )
+      {
+        sampleComp[si] = own;
+        continue;
+      }
+      if ( own == -2 )
+        ++ambiguousOnBarrier;
+    }
+    if ( ambiguousOnBarrier > 0 )
+    {
+      throw QgsProcessingException(
+          QStringLiteral( "有 %1 口井落在硬屏障格上，归属不明确，已拒绝插值"
+                          "（请将井点移出屏障或明确所属盘）" )
+              .arg( ambiguousOnBarrier ) );
+    }
+  }
+
   const double gt[6] = { extent.xMinimum(), cellSize, 0.0,
                          extent.yMaximum(), 0.0, -cellSize };
   PaleoRasterOut::GdalDatasetPtr outDs( PaleoRasterOut::createFloatRaster(
@@ -699,96 +792,44 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
                          nullptr );
   }
 
-  // ---- break_line barriers: grid reachability (C1) --------------------------
-  // P1（pr457-closure）：屏障栅格化统一走 supercoverPolylineCells（闭域裁剪 +
-  // 4-连通途经链）——此前半格采样在陡斜线/穿角点漏格，对角链墙会被 4-连通泛洪
-  // 从格缝穿过。非屏障格按 4-连通 DFS 标分量（栈式泛洪，#478：容器是 LIFO 栈、
-  // 非 BFS 队列——连通分量与访问序无关，旧「BFS/queue」命名误导）；一格只从同
-  // 分量井点插值——绕行
-  // 屏障端点在格分辨率上成立。同分量内用平面欧氏距离（直线仍可能穿过凹形
-  // 屏障；既有的近似口径，仅权重语义）。
-  const bool hasBarriers = touchedBreakCount > 0;
-  std::vector<int> comp;        // per cell: >=0 component id, -2 barrier
-  std::vector<int> sampleComp;  // per sample: component id, -1 unreachable
-  auto cellOf = [&]( double x, double y, int &c, int &r ) {
-    c = static_cast<int>( std::floor( ( x - extent.xMinimum() ) / cellSize ) );
-    r = static_cast<int>( std::floor( ( extent.yMaximum() - y ) / cellSize ) );
-    return c >= 0 && c < nCols && r >= 0 && r < nRows;
-  };
+  std::optional<paleo::singlefactor::FaultPathMetric> barrierPathMetric;
   if ( hasBarriers )
   {
-    const qsizetype cellCount = static_cast<qsizetype>( nCols ) * nRows;
-    comp.resize( static_cast<size_t>( cellCount ) );
-    for ( qsizetype cell = 0; cell < cellCount; ++cell )
-      comp[static_cast<size_t>( cell )] = barrierMask[static_cast<size_t>( cell )] ? -2 : -1;
-    int nextComp = 0;
-    std::vector<qsizetype> stack; // LIFO：栈式 DFS 泛洪（back/pop_back）
-    stack.reserve( static_cast<size_t>( cellCount ) );
-    qsizetype dfsVisited = 0; // 节流：每 1024 格查一次取消，避免虚调用过密
-    for ( qsizetype start = 0; start < cellCount; ++start )
+    std::vector<paleo::singlefactor::FaultLine> faultLines;
+    for ( const QgsGeometry &g : breakGeoms )
     {
-      if ( comp[static_cast<size_t>( start )] != -1 )
-        continue;
-      comp[static_cast<size_t>( start )] = nextComp;
-      stack.clear();
-      stack.push_back( start );
-      while ( !stack.empty() )
+      const QgsMultiPolylineXY mpl = g.isMultipart()
+                                         ? g.asMultiPolyline()
+                                         : QgsMultiPolylineXY{ g.asPolyline() };
+      for ( const QgsPolylineXY &pl : mpl )
       {
-        if ( feedback && ( ++dfsVisited & 1023 ) == 0 )
-        {
-          if ( feedback->isCanceled() )
-            throw QgsProcessingException( QStringLiteral( "Canceled" ) );
-          feedback->setProgress( 100.0 * static_cast<double>( dfsVisited ) /
-                                 static_cast<double>( cellCount ) );
-        }
-        const qsizetype cur = stack.back();
-        stack.pop_back();
-        const int cr = static_cast<int>( cur / nCols ), cc = static_cast<int>( cur % nCols );
-        const int nr[4] = { cr - 1, cr + 1, cr, cr };
-        const int nc[4] = { cc, cc, cc - 1, cc + 1 };
-        for ( int k = 0; k < 4; ++k )
-        {
-          if ( nr[k] < 0 || nr[k] >= nRows || nc[k] < 0 || nc[k] >= nCols )
-            continue;
-          const qsizetype n = static_cast<qsizetype>( nr[k] ) * nCols + nc[k];
-          if ( comp[static_cast<size_t>( n )] == -1 )
-          {
-            comp[static_cast<size_t>( n )] = nextComp;
-            stack.push_back( n );
-          }
-        }
+        if ( pl.size() < 2 )
+          continue;
+        paleo::singlefactor::FaultLine line;
+        line.points.reserve( static_cast<std::size_t>( pl.size() ) );
+        for ( const QgsPointXY &pt : pl )
+          line.points.push_back( paleo::singlefactor::Point2{ pt.x(), pt.y() } );
+        faultLines.push_back( std::move( line ) );
       }
-      ++nextComp;
     }
-    // Snap each sample to its component; a sample on a barrier cell takes a
-    // 4-neighbor component (a well pinched onto the line still belongs to the
-    // side it can be reached from); fully walled-in samples are unreachable.
-    sampleComp.resize( samples.size(), -1 );
-    for ( size_t si = 0; si < samples.size(); ++si )
+    std::vector<paleo::singlefactor::Point2> wellXy;
+    wellXy.reserve( samples.size() );
+    for ( const Sample &s : samples )
+      wellXy.push_back( paleo::singlefactor::Point2{ s.x, s.y } );
+    const double angleDeg = hasAniso
+                                ? ( std::atan2( sinTheta, cosTheta ) * 180.0 / std::numbers::pi )
+                                : 0.0;
+    try
     {
-      int c = 0, r = 0;
-      if ( !cellOf( samples[si].x, samples[si].y, c, r ) )
-        continue; // outside the grid (margin math guarantees this does not happen)
-      const auto cellComp = [&]( int cc, int rr ) {
-        return ( cc < 0 || cc >= nCols || rr < 0 || rr >= nRows )
-                   ? -3
-                   : comp[static_cast<qsizetype>( rr ) * nCols + cc];
-      };
-      const int own = cellComp( c, r );
-      if ( own >= 0 )
-      {
-        sampleComp[si] = own;
-        continue;
-      }
-      const int around[4] = { cellComp( c - 1, r ), cellComp( c + 1, r ),
-                              cellComp( c, r - 1 ), cellComp( c, r + 1 ) };
-      for ( int k = 0; k < 4; ++k )
-        if ( around[k] >= 0 )
-        {
-          sampleComp[si] = around[k];
-          break;
-        }
+      barrierPathMetric.emplace( wellXy, faultLines, hasAniso ? anisoRatio : 1.0, angleDeg );
     }
+    catch ( const std::bad_alloc & )
+    {
+      throw QgsProcessingException( QStringLiteral( "断层绕行图内存分配失败（屏障几何过大）" ) );
+    }
+    if ( barrierPathMetric->budgetExceeded() )
+      throw QgsProcessingException(
+          QStringLiteral( "断层折线节点/段数超绕行图预算（请简化屏障几何）" ) );
   }
 
   GDALRasterBandH outBand = GDALGetRasterBand( outDs.get(), 1 );
@@ -804,6 +845,16 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
     if ( feedback && feedback->isCanceled() )
       throw QgsProcessingException( QStringLiteral( "Canceled" ) );
     const double y = extent.yMaximum() - ( r + 0.5 ) * cellSize;
+    std::vector<paleo::singlefactor::Point2> rowQueries;
+    std::vector<double> rowPath;
+    if ( barrierPathMetric )
+    {
+      rowQueries.resize( static_cast<std::size_t>( nCols ) );
+      for ( int c = 0; c < nCols; ++c )
+        rowQueries[static_cast<std::size_t>( c )] = paleo::singlefactor::Point2{
+            extent.xMinimum() + ( c + 0.5 ) * cellSize, y };
+      rowPath = barrierPathMetric->distances( rowQueries );
+    }
     for ( int c = 0; c < nCols; ++c )
     {
       const double x = extent.xMinimum() + ( c + 0.5 ) * cellSize;
@@ -826,15 +877,27 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
         if ( hasBarriers && sampleComp[si] != comp[static_cast<size_t>( cellIdx )] )
           continue; // separated by a break_line barrier
         const Sample &s = samples[si];
-        const double dx = s.x - x, dy = s.y - y;
-        double d2 = dx * dx + dy * dy;
-        if ( hasAniso )
+        double d2 = 0.0;
+        if ( barrierPathMetric )
         {
-          // Stretch across / squeeze along the direction field axis:
-          // u = along, v = across → d2 = u²/r² + v²·r² (r=1 isotropic).
-          const double u = dx * cosTheta + dy * sinTheta;
-          const double v = -dx * sinTheta + dy * cosTheta;
-          d2 = u * u * invAniso2 + v * v * aniso2;
+          // D2-01：绕障路径距离（构造时已带各向异性），不走穿过屏障的直线。
+          const double path = rowPath[static_cast<std::size_t>( c ) * samples.size() + si];
+          if ( !std::isfinite( path ) )
+            continue;
+          d2 = path * path;
+        }
+        else
+        {
+          const double dx = s.x - x, dy = s.y - y;
+          d2 = dx * dx + dy * dy;
+          if ( hasAniso )
+          {
+            // Stretch across / squeeze along the direction field axis:
+            // u = along, v = across → d2 = u²/r² + v²·r² (r=1 isotropic).
+            const double u = dx * cosTheta + dy * sinTheta;
+            const double v = -dx * sinTheta + dy * cosTheta;
+            d2 = u * u * invAniso2 + v * v * aniso2;
+          }
         }
         if ( d2 < 1e-12 )
         {

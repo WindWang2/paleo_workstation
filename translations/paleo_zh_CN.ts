@@ -747,6 +747,28 @@
         <translation>文件导入记录
 %1</translation>
     </message>
+    <message>
+        <source>你是 Paleo Workbench 里的地质解释助手。回答必须用中文，术语按石油地质/地震解释行业惯例。
+红线（不可越过）：
+  1. 按用户已授权的意图调用工具。查询只读；prepare 和 compute-only 写私有暂存；publish 会登记成果及呈现图层；测井相预测会向已配置服务传输输入。工具的 execution、commitState、presentation 分别报告执行、数据提交及呈现事实，不能把已提交但呈现待修复说成未提交。追踪建议仍须逐条接受后才写解释。
+  2. 数据不足就直说数据不足，不得编造井号、层位、深度或数值；工具报错时如实转述错误，不得虚构结果。
+  3. 涉及计算时说明所用方法与假设，不确定的地方标注不确定。
+  4. 当前仅激活有预算的核心工具集；请先用 paleo.capability_inspect 发现可用能力与精确工具名，再用 paleo.select_tools（mode=add/replace/remove）按需声明，下一回合起生效。
+当前回合已声明的可调用工具（如实解读结果及副作用）：
+%1</source>
+        <translation>你是 Paleo Workbench 里的地质解释助手。回答必须用中文，术语按石油地质/地震解释行业惯例。
+红线（不可越过）：
+  1. 按用户已授权的意图调用工具。查询只读；prepare 和 compute-only 写私有暂存；publish 会登记成果及呈现图层；测井相预测会向已配置服务传输输入。工具的 execution、commitState、presentation 分别报告执行、数据提交及呈现事实，不能把已提交但呈现待修复说成未提交。追踪建议仍须逐条接受后才写解释。
+  2. 数据不足就直说数据不足，不得编造井号、层位、深度或数值；工具报错时如实转述错误，不得虚构结果。
+  3. 涉及计算时说明所用方法与假设，不确定的地方标注不确定。
+  4. 当前仅激活有预算的核心工具集；请先用 paleo.capability_inspect 发现可用能力与精确工具名，再用 paleo.select_tools（mode=add/replace/remove）按需声明，下一回合起生效。
+当前回合已声明的可调用工具（如实解读结果及副作用）：
+%1</translation>
+    </message>
+    <message>
+        <source>正在切换工具声明…</source>
+        <translation>正在切换工具声明…</translation>
+    </message>
 </context>
     <context>
         <name>AiChatRecentSummaries</name>
@@ -43116,6 +43138,46 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好</source>
         <translation>原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好</translation>
+    </message>
+    <message>
+        <source> · 回合边界切换中</source>
+        <translation> · 回合边界切换中</translation>
+    </message>
+    <message>
+        <source> · 最近拒绝：%1</source>
+        <translation> · 最近拒绝：%1</translation>
+    </message>
+    <message>
+        <source>切换方式：replace/add/remove</source>
+        <translation>切换方式：replace/add/remove</translation>
+    </message>
+    <message>
+        <source>切换方式：replace=用给定精确工具集合替换当前额外声明（保留受保护核心，允许空集收拢）；add=增量追加；remove=从当前声明移除（禁止移除受保护核心）</source>
+        <translation>切换方式：replace=用给定精确工具集合替换当前额外声明（保留受保护核心，允许空集收拢）；add=增量追加；remove=从当前声明移除（禁止移除受保护核心）</translation>
+    </message>
+    <message>
+        <source>声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限</source>
+        <translation>声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限</translation>
+    </message>
+    <message>
+        <source>工具声明 r%1：%2/%3 项（%4）</source>
+        <translation>工具声明 r%1：%2/%3 项（%4）</translation>
+    </message>
+    <message>
+        <source>按需切换可用工具声明</source>
+        <translation>按需切换可用工具声明</translation>
+    </message>
+    <message>
+        <source>按预算声明下一回合可供调用的精确工具集合（mode=replace/add/remove，单次≤32个精确工具名）。声明变更在本轮工具组执行并落盘结束后，于下一回合边界与 Pi 校验接通，不发送伪造用户消息；只读核心工具（capability_inspect/read_result/select_tools）受保护不可移除。本工具只调整声明预算，不授予执行权限、不豁免宿主门禁。</source>
+        <translation>按预算声明下一回合可供调用的精确工具集合（mode=replace/add/remove，单次≤32个精确工具名）。声明变更在本轮工具组执行并落盘结束后，于下一回合边界与 Pi 校验接通，不发送伪造用户消息；只读核心工具（capability_inspect/read_result/select_tools）受保护不可移除。本工具只调整声明预算，不授予执行权限、不豁免宿主门禁。</translation>
+    </message>
+    <message>
+        <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
+        <translation>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</translation>
+    </message>
+    <message>
+        <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+        <translation>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</translation>
     </message>
 </context>
 <context>

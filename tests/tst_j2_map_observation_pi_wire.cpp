@@ -49,17 +49,20 @@ using namespace paleo;
 
 namespace {
 
-QByteArray sseToolCallFrame(const QString &id, const QString &name, const QString &argsJson) {
+QByteArray sseToolCallsFrame(const QVector<QPair<QString, QString>> &calls) {
+  QJsonArray callsJson;
+  for (int i = 0; i < calls.size(); ++i) {
+    callsJson.append(QJsonObject{
+        {QStringLiteral("index"), i},
+        {QStringLiteral("id"), QStringLiteral("tc_%1_%2").arg(calls.size()).arg(i)},
+        {QStringLiteral("type"), QStringLiteral("function")},
+        {QStringLiteral("function"),
+         QJsonObject{{QStringLiteral("name"), calls[i].first},
+                     {QStringLiteral("arguments"), calls[i].second}}},
+    });
+  }
   const QJsonObject delta{
-      {QStringLiteral("tool_calls"),
-       QJsonArray{QJsonObject{
-           {QStringLiteral("index"), 0},
-           {QStringLiteral("id"), id},
-           {QStringLiteral("type"), QStringLiteral("function")},
-           {QStringLiteral("function"),
-            QJsonObject{{QStringLiteral("name"), name},
-                        {QStringLiteral("arguments"), argsJson}}},
-       }}},
+      {QStringLiteral("tool_calls"), callsJson},
   };
   const QJsonObject chunk1{
       {QStringLiteral("choices"),
@@ -102,7 +105,7 @@ class LoopbackLlmServer : public QTcpServer {
   Q_OBJECT
 public:
   QList<QJsonObject> capturedRequests;
-  QStringList scriptedToolBodies;
+  QVector<QVector<QPair<QString, QString>>> scriptedRounds;
   QString finalText = QStringLiteral("J2 observation verified cleanly.");
 
   bool start() {
@@ -134,12 +137,8 @@ private slots:
         capturedRequests.append(QJsonDocument::fromJson(body).object());
 
         QByteArray sse;
-        if (m_round < scriptedToolBodies.size()) {
-          const QJsonObject spec =
-              QJsonDocument::fromJson(scriptedToolBodies[m_round].toUtf8()).object();
-          sse = sseToolCallFrame(QStringLiteral("tc_%1").arg(m_round + 1),
-                                 spec.value(QStringLiteral("name")).toString(),
-                                 spec.value(QStringLiteral("args")).toString());
+        if (m_round < scriptedRounds.size()) {
+          sse = sseToolCallsFrame(scriptedRounds[m_round]);
         } else {
           sse = sseTextFrame(finalText);
         }
@@ -278,18 +277,18 @@ void TestJ2MapObservationPiWire::bundledPiRealEndToEndRoundtripAndResultEnvelope
 
   LoopbackLlmServer server;
   QVERIFY(server.start());
-  auto toolStep = [](const char *name, const char *args) {
-    return QString::fromUtf8(QJsonDocument(
-        QJsonObject{{QStringLiteral("name"), QLatin1String(name)},
-                    {QStringLiteral("args"), QLatin1String(args)}})
-                                 .toJson(QJsonDocument::Compact));
-  };
-  server.scriptedToolBodies = {
-      toolStep("paleo.map_observation_schema", R"({"layer_id":"pi-vec"})"),
-      toolStep("paleo.map_identify_features", R"({"layer_id":"pi-vec","mode":"point","crs":"EPSG:32650","point":{"x":500100,"y":3900100},"tolerance_meters":25})"),
-      toolStep("paleo.map_feature_get", R"({"layer_id":"pi-vec","feature_uid":"facies-patch-1"})"),
-      toolStep("paleo.map_sample_raster", R"({"layer_id":"pi-ras","bands":[1],"crs":"EPSG:32650","points":[{"x":500150,"y":3900450}]})"),
-      toolStep("paleo.map_sample_raster", R"({"layer_id":"pi-ras","bands":[1],"crs":"EPSG:32650","points":[{"x":500150,"y":3900450}],"method":"bilinear"})"),
+  server.scriptedRounds = {
+      {{QStringLiteral("paleo.select_tools"),
+        QStringLiteral(R"({"mode":"add","tools":["paleo.map_observation_schema","paleo.map_identify_features","paleo.map_feature_get","paleo.map_sample_raster"]})")}},
+      {{QStringLiteral("paleo.map_observation_schema"), QStringLiteral(R"({"layer_id":"pi-vec"})")}},
+      {{QStringLiteral("paleo.map_identify_features"),
+        QStringLiteral(R"({"layer_id":"pi-vec","mode":"point","crs":"EPSG:32650","point":{"x":500100,"y":3900100},"tolerance_meters":25})")}},
+      {{QStringLiteral("paleo.map_feature_get"),
+        QStringLiteral(R"({"layer_id":"pi-vec","feature_uid":"facies-patch-1"})")}},
+      {{QStringLiteral("paleo.map_sample_raster"),
+        QStringLiteral(R"({"layer_id":"pi-ras","bands":[1],"crs":"EPSG:32650","points":[{"x":500150,"y":3900450}]})")},
+       {QStringLiteral("paleo.map_sample_raster"),
+        QStringLiteral(R"({"layer_id":"pi-ras","bands":[1],"crs":"EPSG:32650","points":[{"x":500150,"y":3900450}],"method":"bilinear"})")}},
   };
 
   AiChatController controller;
@@ -319,12 +318,13 @@ void TestJ2MapObservationPiWire::bundledPiRealEndToEndRoundtripAndResultEnvelope
   controller.sendUserText(QStringLiteral("请通过 J2 观测图斑并采样栅格。"));
   QTRY_VERIFY_WITH_TIMEOUT(!controller.streaming(), 30000);
 
-  QCOMPARE(toolResults.size(), 5);
-  QCOMPARE(toolResults[0][1].toBool(), true);  // schema
-  QCOMPARE(toolResults[1][1].toBool(), true);  // identify
-  QCOMPARE(toolResults[2][1].toBool(), true);  // feature_get
-  QCOMPARE(toolResults[3][1].toBool(), true);  // sample_raster
-  QCOMPARE(toolResults[4][1].toBool(), false); // bilinear rejected
+  QCOMPARE(toolResults.size(), 6);
+  QCOMPARE(toolResults[0][1].toBool(), true);  // select_tools
+  QCOMPARE(toolResults[1][1].toBool(), true);  // schema
+  QCOMPARE(toolResults[2][1].toBool(), true);  // identify
+  QCOMPARE(toolResults[3][1].toBool(), true);  // feature_get
+  QCOMPARE(toolResults[4][1].toBool(), true);  // sample_raster
+  QCOMPARE(toolResults[5][1].toBool(), false); // bilinear rejected
 
   // 验证模型最后一次 HTTP 请求收到的 role=tool 均符合 paleo.tool-result.v1 信封
   const QJsonArray sentMsgs = server.capturedRequests.last().value(QStringLiteral("messages")).toArray();
@@ -334,7 +334,10 @@ void TestJ2MapObservationPiWire::bundledPiRealEndToEndRoundtripAndResultEnvelope
     if (m.value(QStringLiteral("role")).toString() == QLatin1String("tool")) {
       const QJsonObject env = QJsonDocument::fromJson(m.value(QStringLiteral("content")).toString().toUtf8()).object();
       QCOMPARE(env.value(QStringLiteral("contractVersion")).toString(), QStringLiteral("paleo.tool-result.v1"));
-      if (toolMsgs < 4) {
+      if (toolMsgs == 0) {
+        QCOMPARE(env.value(QStringLiteral("payloadContract")).toString(), QStringLiteral("paleo.tool-selection.v1"));
+        QCOMPARE(env.value(QStringLiteral("status")).toString(), QStringLiteral("succeeded"));
+      } else if (toolMsgs < 5) {
         QCOMPARE(env.value(QStringLiteral("payloadContract")).toString(), QStringLiteral("paleo.map-observation.v1"));
         QCOMPARE(env.value(QStringLiteral("status")).toString(), QStringLiteral("succeeded"));
       } else {
@@ -346,7 +349,7 @@ void TestJ2MapObservationPiWire::bundledPiRealEndToEndRoundtripAndResultEnvelope
       ++toolMsgs;
     }
   }
-  QCOMPARE(toolMsgs, 5);
+  QCOMPARE(toolMsgs, 6);
 
   // H7 result_ref 分页续读：小配额截断出 resultRefs[0].ref 后，调用 paleo.read_result 读取首页并证明不重执行观测任务
   bool smallOk = false;

@@ -29,6 +29,7 @@
 #include "../ai/chat/llmclient.h"
 
 #include <QByteArray>
+#include <QJsonArray>
 #include <QString>
 #include <QVector>
 
@@ -97,6 +98,12 @@ ContextProjection projectChatRequest(const ChatSession &session,
 // 与 LlmClient::issueRequest 同形的纯序列化（messages + tools + 标量字段，
 // Compact JSON）。字节闸与测试 byte oracle 共用；不触网络代码。
 // 等价性由 tst_h1_requestassembly 以真实 POST body 钉住。
+// 按与 LlmClient 上送一致的 `[{type:"function",function:{...}}]` 形态序列化
+// 并精确测量声明字节（空表为 0）；M3 工具选择预算规划器复用此单点真源。
+QJsonArray serializeToolDeclarations(const QVector<AiToolSpec> &tools);
+qsizetype toolDeclarationBytes(const QVector<AiToolSpec> &tools);
+qsizetype singleToolDeclarationBytes(const AiToolSpec &tool);
+
 QByteArray serializeChatRequestBody(const QVector<ChatMessage> &messages,
                                     const QVector<AiToolSpec> &tools,
                                     const LlmConfig &config);

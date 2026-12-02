@@ -311,13 +311,27 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
   // 生产 Controller 对每个用户轮次限 5 次工具往返（超限即停）：场景按真实用法
   // 拆成四个用户轮次，每轮不超过 5 次调用。
   model.script = [&](const QVector<Delivered> &turn, QString *text) -> QVector<ToolCall> {
+    const auto selectTools = [&](const QString &id, const QStringList &names) {
+      QJsonArray arr;
+      for (const QString &name : names)
+        arr.append(name);
+      return call(id, QStringLiteral("paleo.select_tools"),
+                  {{QStringLiteral("mode"), QStringLiteral("add")},
+                   {QStringLiteral("tools"), arr}});
+    };
     if (turn.isEmpty()) {
       // 每轮第一步（此刻还没有任何工具结果）。
       if (turnIndex == 0)
         return {call(QStringLiteral("q1"), kQuery,
-                     {{QStringLiteral("topic"), QStringLiteral("wells")}})};
-      return {call(QStringLiteral("g%1").arg(turnIndex), kGetTool,
-                   {{QStringLiteral("view_ref"), seen.viewRef}})};
+                     {{QStringLiteral("topic"), QStringLiteral("wells")}}),
+                selectTools(QStringLiteral("s1"),
+                            {kListTool, kGetTool, kOpenTool, kSetTracksTool, kSetCurveTool, kSetDepthTool, kClearTool})};
+      if (turnIndex == 1)
+        return {selectTools(QStringLiteral("s2"),
+                            {kGetTool, kSetTracksTool, kSetCurveTool, kSetDepthTool})};
+      if (turnIndex == 2)
+        return {selectTools(QStringLiteral("s3"), {kGetTool, kClearTool})};
+      return {selectTools(QStringLiteral("s4"), {kGetTool, kListTool})};
     }
     const Delivered &only = turn.last();
     if (!only.ok() && only.name != kGetTool)
@@ -346,11 +360,11 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
       *out = facts.join(QLatin1Char(' '));
     };
     if (turnIndex == 0) {
-      // 轮 1：公开查询（井 → 井详情）→ 打开 → get → 终答（4 次调用）。
+      // 轮 1：公开查询（井+按需选集 → 井详情）→ 打开 → get → 终答（5 次调用，4 工具轮）。
       switch (turn.size()) {
-      case 1: {
+      case 2: {
         // 公开查询：按井名取稳定业务 ID（不猜路径/不取首项）。
-        for (const QJsonValue &value : only.payload.value(QStringLiteral("wells")).toArray()) {
+        for (const QJsonValue &value : turn.first().payload.value(QStringLiteral("wells")).toArray()) {
           const QJsonObject well = value.toObject();
           if (well.value(QStringLiteral("name")).toString() == QLatin1String("K2-MODEL"))
             seen.wellId = well.value(QStringLiteral("id")).toString();
@@ -361,7 +375,7 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
                      {{QStringLiteral("topic"), QStringLiteral("well_details")},
                       {QStringLiteral("well_id"), seen.wellId}})};
       }
-      case 2: {
+      case 3: {
         for (const QJsonValue &value : only.payload.value(QStringLiteral("links")).toArray()) {
           const QJsonObject link = value.toObject();
           if (link.value(QStringLiteral("role")).toString() == QLatin1String("well_log") &&
@@ -379,7 +393,7 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
                       {QStringLiteral("asset_id"), seen.assetId},
                       {QStringLiteral("version_id"), seen.versionId}})};
       }
-      case 3: {
+      case 4: {
         seen.opened = only.payload;
         if (only.payload.value(QStringLiteral("status")).toString() != QLatin1String("ready"))
           return fail(text, QStringLiteral("open status=") +
@@ -413,12 +427,13 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
       }
     }
     if (turnIndex == 1) {
-      // 轮 2：get → 轨道宽度 → 曲线量程 → 测深视窗 → get → 终答（5 次调用，上限内）。
+      // 轮 2：select_tools → 轨道宽度 → 曲线量程 → 测深视窗 → get → 终答（5 工具轮，上限内）。
       switch (turn.size()) {
       case 1:
         return {call(QStringLiteral("t1"), kSetTracksTool,
                      {{QStringLiteral("view_ref"), seen.viewRef},
-                      {QStringLiteral("state_token"), tokenOf()},
+                      {QStringLiteral("state_token"),
+                       seen.firstGet.value(QStringLiteral("data")).toObject().value(QStringLiteral("state_token"))},
                       {QStringLiteral("tracks"), QJsonArray{QJsonObject{
                         {QStringLiteral("track_ref"), seen.trackRef},
                         {QStringLiteral("width"), 222.0}}}}})};
@@ -452,26 +467,30 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
       }
     }
     if (turnIndex == 2) {
-      // 轮 3（用户在原生界面手改同一道宽度后）：get → clear_overrides → get → 终答。
+      // 轮 3（用户在原生界面手改同一道宽度后）：select_tools → get → clear_overrides → get → 终答。
       if (turn.size() == 1)
+        return {call(QStringLiteral("g2_r"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
+      if (turn.size() == 2)
         return {call(QStringLiteral("x1"), kClearTool,
                      {{QStringLiteral("view_ref"), seen.viewRef},
                       {QStringLiteral("state_token"), tokenOf()}})};
-      if (turn.size() == 2) {
+      if (turn.size() == 3) {
         seen.cleared = only.payload;
         return {call(QStringLiteral("g4"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
       }
       viewFacts(text);
       return {};
     }
-    // 轮 3+（用户关闭目标页后）：用旧 view_ref get → list → 终答。
-    if (turn.size() == 1) {
+    // 轮 4（用户关闭目标页后）：select_tools → 用旧 view_ref get → list → 终答。
+    if (turn.size() == 1)
+      return {call(QStringLiteral("g5"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
+    if (turn.size() == 2) {
       if (only.ok())
         return fail(text, QStringLiteral("stale view_ref still answered"));
       return {call(QStringLiteral("l1"), kListTool, {})};
     }
     *text = QStringLiteral("stale=%1 listed=%2")
-                .arg(turn.first().code())
+                .arg(turn.at(1).code())
                 .arg(only.payload.value(QStringLiteral("views")).toArray().size());
     return {};
   };
@@ -505,25 +524,25 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
   };
   const auto finalText = [&chat] { return chat.messages().last().content; };
 
-  // ---- 轮 1：公开查询 → 打开 → get → 终答。
+  // ---- 轮 1：公开查询+选择 → 详情 → 打开 → get → 终答。
   runTurn(QStringLiteral("open the K2-MODEL curve view and describe its current display"));
   QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
   QVERIFY(!seen.wellId.isEmpty() && !seen.assetId.isEmpty() && !seen.versionId.isEmpty());
   QCOMPARE(seen.wellId, fixture.well);
   QCOMPARE(seen.assetId, fixture.asset);
   QCOMPARE(seen.opened.value(QStringLiteral("page_focused")).toBool(), true);
-  QCOMPARE(rounds.size(), 5); // 4 次工具调用 + 终答
-  QCOMPARE(requested.size(), 4);
-  QCOMPARE(results.size(), 4);
+  QCOMPARE(rounds.size(), 5); // 4 工具轮 + 终答
+  QCOMPARE(requested.size(), 5);
+  QCOMPARE(results.size(), 5);
   QVERIFY(baseVisibleTop >= 1000.0 && baseMaxScale > 0.0); // 脚本第一步看到的是真实原生状态
   QVERIFY2(finalText().contains(QStringLiteral("overrides=0")), qPrintable(finalText()));
 
-  // ---- 轮 2：get → 轨道宽度 → 曲线量程 → 测深视窗 → get → 终答。
+  // ---- 轮 2：select_tools → 轨道宽度 → 曲线量程 → 测深视窗 → get → 终答。
   runTurn(QStringLiteral("narrow the GR track, set its scale to 10-150 and show 1050-1150 m"));
   QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
   QCOMPARE(rounds.size(), 5 + 6);
-  QCOMPARE(requested.size(), 4 + 5);
-  QCOMPARE(results.size(), 4 + 5);
+  QCOMPARE(requested.size(), 5 + 5);
+  QCOMPARE(results.size(), 5 + 5);
   for (const QList<QVariant> &result : results)
     QVERIFY2(result.at(1).toBool(), qPrintable(result.at(2).toString()));
   // 真实原生界面（getter 回读）与模型看到的一致。
@@ -555,8 +574,8 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
   }
   runTurn(QStringLiteral("the user resized a track; clear your display overrides"));
   QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
-  QCOMPARE(rounds.size(), 5 + 6 + 4);
-  QCOMPARE(requested.size(), 4 + 5 + 3);
+  QCOMPARE(rounds.size(), 5 + 6 + 5);
+  QCOMPARE(requested.size(), 5 + 5 + 4);
   QCOMPARE(seen.cleared.value(QStringLiteral("taken_over")).toInt(), 1);
   QCOMPARE(readbackWidth(), 250.0); // 用户值保留
   QCOMPARE(readbackMaxScale(), baseMaxScale); // 助手量程撤除
@@ -577,25 +596,32 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
   QVERIFY2(seen.problem.isEmpty(), qPrintable(finalText()));
   QVERIFY2(finalText().contains(QStringLiteral("stale=stale_view_ref")), qPrintable(finalText()));
   QVERIFY2(finalText().contains(QStringLiteral("listed=0")), qPrintable(finalText()));
-  QCOMPARE(rounds.size(), 5 + 6 + 4 + 3);
+  QCOMPARE(rounds.size(), 5 + 6 + 5 + 4);
   QCOMPARE(fixture.preview()->tabCount(), 0);
   WellCompositeStore::clearSessionTracks(sessionProject, sessionWell);
   panel = nullptr; // 页面已关：此后不再触碰面板
 
-  // ---- 线上口径：K2 七工具各恰一次进入模型工具表；私有事实不进模型请求。
+  // ---- 线上口径（M3）：K2 七工具按需激活后进入模型工具表，每只最多 1 份；私有事实不进模型请求。
+  QHash<QString, int> declaredCounts;
   for (const QJsonObject &body : model.bodies) {
     const QJsonArray tools = body.value(QStringLiteral("tools")).toArray();
     for (const QString &name :
-         {kListTool, kGetTool, kOpenTool, kSetTracksTool, kSetCurveTool, kSetDepthTool, kClearTool})
-      QCOMPARE(countName(tools, name), 1);
+         {kListTool, kGetTool, kOpenTool, kSetTracksTool, kSetCurveTool, kSetDepthTool, kClearTool}) {
+      const int c = countName(tools, name);
+      QVERIFY(c <= 1);
+      declaredCounts[name] += c;
+    }
     QCOMPARE(body.value(QStringLiteral("tool_choice")).toString(), QStringLiteral("auto"));
     const QString text = QString::fromUtf8(QJsonDocument(body).toJson(QJsonDocument::Compact));
     QVERIFY(!text.contains(QLatin1String("host_tool_bindings")));
     QVERIFY(!text.contains(QLatin1String("host_turn_id")));
     QVERIFY(!text.contains(QLatin1String("data.sqlite")));
   }
+  for (const QString &name :
+       {kListTool, kGetTool, kOpenTool, kSetTracksTool, kSetCurveTool, kSetDepthTool, kClearTool})
+    QVERIFY2(declaredCounts.value(name) >= 1, qPrintable(name));
   QCOMPARE(model.bodies.size(), rounds.size());
-  QCOMPARE(requested.size(), 4 + 5 + 3 + 2);
+  QCOMPARE(requested.size(), 5 + 5 + 4 + 3);
 }
 
 int main(int argc, char *argv[])

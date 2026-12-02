@@ -141,10 +141,10 @@
       "bytesInOutput": 2728
     },
     "paleo/conversation.mjs": {
-      "bytesInOutput": 10516
+      "bytesInOutput": 22649
     },
     "paleo/sidecar.mjs": {
-      "bytesInOutput": 5188
+      "bytesInOutput": 5275
     }
   },
   "externalImports": []

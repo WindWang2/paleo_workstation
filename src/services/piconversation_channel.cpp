@@ -9,7 +9,10 @@
 namespace paleo::pi {
 bool ConversationIdentity::valid() const {
   const auto bytes = nonce.toLatin1();
-  return validSession(sessionId) && validSession(turnId) && validCounter(generation) &&
+  const bool knownProtocol =
+      protocol == QLatin1String(ConversationProtocolV1) ||
+      protocol == QLatin1String(ConversationProtocolV2);
+  return knownProtocol && validSession(sessionId) && validSession(turnId) && validCounter(generation) &&
       bytes.size() == 32 && QByteArray::fromHex(bytes).toHex() == bytes;
 }
 ConversationChannel::ConversationChannel(ConversationIdentity identity) : m_identity(std::move(identity)) {
@@ -23,7 +26,7 @@ bool ConversationChannel::trySend(const QString &type, const QJsonObject &payloa
 }
 bool ConversationChannel::enqueue(const QString &type, const QJsonObject &payload, bool failOnFull) {
   if (!m_identity.valid() || m_outgoingFailed.load()) return false;
-  QJsonObject value{{"protocol", QLatin1String(ConversationProtocol)}, {"type", type}, {"sessionId", m_identity.sessionId},
+  QJsonObject value{{"protocol", m_identity.protocol}, {"type", type}, {"sessionId", m_identity.sessionId},
     {"generation", m_identity.generation}, {"turnId", m_identity.turnId}, {"nonce", m_identity.nonce},
     {"sequence", QString::number(std::numeric_limits<quint64>::max())}, {"payload", payload}};
   // Reserve the longest possible counter encoding before claiming a slot. The
@@ -61,7 +64,7 @@ bool ConversationChannel::acceptPeer(const QJsonObject &frame, bool &notify) {
   QMutexLocker lock(&m_mutex); notify = false;
   const auto fail = [&](const char *code) { m_error = QLatin1String(code); return false; };
   if (!m_identity.valid() || !m_error.isEmpty() || frame.keys() != QStringList{"generation", "nonce", "payload", "protocol", "sequence", "sessionId", "turnId", "type"} ||
-      frame.value("protocol") != QLatin1String(ConversationProtocol) || frame.value("sessionId") != m_identity.sessionId ||
+      frame.value("protocol") != m_identity.protocol || frame.value("sessionId") != m_identity.sessionId ||
       frame.value("generation") != m_identity.generation || frame.value("turnId") != m_identity.turnId || frame.value("nonce") != m_identity.nonce ||
       !frame.value("type").isString() || !frame.value("payload").isObject() || m_peerSequence == std::numeric_limits<quint64>::max() ||
       frame.value("sequence").toString() != QString::number(m_peerSequence + 1)) return fail("pi_conversation_identity");

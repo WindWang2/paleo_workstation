@@ -62,10 +62,10 @@ function accept(raw) {
   } catch { fatal("pi_frame_invalid"); }
   if (!selectedProtocol) {
     selectedProtocol = value.protocol;
-    if (selectedProtocol === "paleo.pi-conversation.v1") {
+    if (selectedProtocol === "paleo.pi-conversation.v1" || selectedProtocol === "paleo.pi-conversation.v2") {
       clearTimeout(watchdog);
       setTimeout(() => fatal("pi_turn_timeout"), 30 * 60 * 1000).unref();
-      conversation = createConversation({ Agent, AssistantMessageEventStream, send, fatal,
+      conversation = createConversation({ protocol: selectedProtocol, Agent, AssistantMessageEventStream, send, fatal,
         versions: { upstreamCommit: sourceCommit, coreVersion, nodeVersion } });
     }
   }

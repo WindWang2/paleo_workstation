@@ -385,36 +385,45 @@ private slots:
       }
     };
     model.script = [&]( const QVector<Delivered> &turn, QString *text ) -> QVector<ToolCall> {
+      const auto selectTools = [&]( const QString &id, const QStringList &names ) {
+        QJsonArray arr;
+        for( const QString &n : names )
+          arr.append( n );
+        return call( id, QStringLiteral( "paleo.select_tools" ),
+                     QJsonObject{ { QStringLiteral( "mode" ), QStringLiteral( "add" ) },
+                                  { QStringLiteral( "tools" ), arr } } );
+      };
       // 每轮的第一步只看轮次（此时还没有任何工具结果）。
       if( turn.isEmpty() )
       {
         if( turnIndex == 1 )
-          return { call( "c5", QString::fromLatin1( kReadTool ),
-                         QJsonObject{ { QStringLiteral( "operation_id" ), seen.computeId },
-                                      { QStringLiteral( "row_count" ), kReadRows } } ) }; // 超出内联预算
+          return { selectTools( QStringLiteral( "s2" ), { QString::fromLatin1( kReadTool ) } ) };
         if( turnIndex == 2 )
-          return { call( "c6", QString::fromLatin1( kCurveTool ),
-                         inheritArguments( QStringLiteral( "pi-publish-1" ), QStringLiteral( "publish" ),
-                                           seen.computeId ) ) };
-        return { wellDetails( turnIndex == 0 ? "c1" : "r1" ) };
+          return { selectTools( QStringLiteral( "s3" ), { QString::fromLatin1( kCurveTool ) } ) };
+        if( turnIndex == 0 )
+          return { wellDetails( QStringLiteral( "c1" ) ),
+                   selectTools( QStringLiteral( "s1" ),
+                                { QString::fromLatin1( kCurveTool ), QString::fromLatin1( kReadTool ) } ) };
+        return { wellDetails( QStringLiteral( "r1" ) ),
+                 selectTools( QStringLiteral( "s4" ), { QString::fromLatin1( kCurveTool ) } ) };
       }
       const Delivered &only = turn.last();
       if( turnIndex == 0 )
       {
         switch( turn.size() )
         {
-        case 1:
-          seen.wellRef = only.payload.value( QStringLiteral( "well_ref" ) ).toObject();
-          return { wellCurves( "c2", seen.wellRef ) };
         case 2:
+          seen.wellRef = turn.first().payload.value( QStringLiteral( "well_ref" ) ).toObject();
+          return { wellCurves( QStringLiteral( "c2" ), seen.wellRef ) };
+        case 3:
           collectCurves( only.payload );
-          return { call( "c3", QString::fromLatin1( kCurveTool ),
+          return { call( QStringLiteral( "c3" ), QString::fromLatin1( kCurveTool ),
                          prepareArguments( seen.wellRef, seen.refs.value( QStringLiteral( "GR" ) ),
                                            QStringLiteral( "pi-prepare-1" ) ) ) };
-        case 3:
+        case 4:
           seen.prepare = only.envelope;
           seen.prepareId = string( only.payload, QStringLiteral( "operationId" ) );
-          return { call( "c4", QString::fromLatin1( kCurveTool ),
+          return { call( QStringLiteral( "c4" ), QString::fromLatin1( kCurveTool ),
                          inheritArguments( QStringLiteral( "pi-compute-1" ), QStringLiteral( "compute-only" ),
                                            seen.prepareId ) ) };
         default:
@@ -427,6 +436,10 @@ private slots:
       }
       if( turnIndex == 1 )
       {
+        if( turn.size() == 1 )
+          return { call( QStringLiteral( "c5" ), QString::fromLatin1( kReadTool ),
+                         QJsonObject{ { QStringLiteral( "operation_id" ), seen.computeId },
+                                      { QStringLiteral( "row_count" ), kReadRows } } ) }; // 超出内联预算
         if( seen.read.isEmpty() )
         {
           seen.read = only.envelope; // typed 读取的结果
@@ -442,7 +455,7 @@ private slots:
             // H7 结果引用：用 paleo.read_result 按游标分页读 /rows。
             seen.readReferenced = true;
             seen.readRef = string( refs.first().toObject(), QStringLiteral( "ref" ) );
-            return { call( "p1", kReadResult, readResultArguments( seen.readRef, QString() ) ) };
+            return { call( QStringLiteral( "p1" ), kReadResult, readResultArguments( seen.readRef, QString() ) ) };
           }
           else
             seen.problem = QStringLiteral( "typed read neither inlined nor referenced" );
@@ -461,7 +474,7 @@ private slots:
             for( const QJsonValue value : page.value( QStringLiteral( "entries" ) ).toArray() )
               seen.rows.append( value.toObject().value( QStringLiteral( "value" ) ) );
             const QString next = string( page, QStringLiteral( "nextCursor" ) );
-            // 单轮最多 6 次模型往返：首批 + 至多 4 页 + 终答。
+            // 单轮最多 5 工具往返：select + read + 至多 3 页 + 终答。
             if( page.value( QStringLiteral( "hasMore" ) ).toBool() && !next.isEmpty() && seen.pages.size() < 4 )
               return { call( QStringLiteral( "p%1" ).arg( seen.pages.size() + 1 ), kReadResult,
                              readResultArguments( seen.readRef, next ) ) };
@@ -477,19 +490,23 @@ private slots:
       }
       if( turnIndex == 2 )
       {
+        if( turn.size() == 1 )
+          return { call( QStringLiteral( "c6" ), QString::fromLatin1( kCurveTool ),
+                         inheritArguments( QStringLiteral( "pi-publish-1" ), QStringLiteral( "publish" ),
+                                           seen.computeId ) ) };
         // publish 的结果：顶层即带真实提交状态与回执。
         seen.publish = only.envelope;
         seen.publishId = string( only.envelope, QStringLiteral( "operationId" ) );
         *text = QStringLiteral( "publish=%1" ).arg( string( only.envelope, QStringLiteral( "commitState" ) ) );
         return {};
       }
-      // 轮 4：三次非法调用 → 终答如实转述机器码。
+      // 轮 4：两次发现+选择 + 三次非法调用 → 终答如实转述机器码。
       switch( turn.size() )
       {
-      case 1:
-        seen.wellRef = only.payload.value( QStringLiteral( "well_ref" ) ).toObject();
-        return { wellCurves( "r2", seen.wellRef ) };
       case 2:
+        seen.wellRef = turn.first().payload.value( QStringLiteral( "well_ref" ) ).toObject();
+        return { wellCurves( QStringLiteral( "r2" ), seen.wellRef ) };
+      case 3:
       {
         collectCurves( only.payload );
         QJsonObject legacy = seen.refs.value( QStringLiteral( "GR" ) );
@@ -497,10 +514,10 @@ private slots:
         QJsonObject approved =
             prepareArguments( seen.wellRef, seen.refs.value( QStringLiteral( "GR" ) ), QStringLiteral( "pi-approved" ) );
         approved.insert( QStringLiteral( "approved" ), true ); // 参数不能自授权限
-        return { call( "r3", QString::fromLatin1( kCurveTool ),
+        return { call( QStringLiteral( "r3" ), QString::fromLatin1( kCurveTool ),
                        prepareArguments( seen.wellRef, legacy, QStringLiteral( "pi-legacy-unit" ) ) ),
-                 call( "r4", QString::fromLatin1( kCurveTool ), approved ),
-                 call( "r5", QString::fromLatin1( kCurveTool ),
+                 call( QStringLiteral( "r4" ), QString::fromLatin1( kCurveTool ), approved ),
+                 call( QStringLiteral( "r5" ), QString::fromLatin1( kCurveTool ),
                        inheritArguments( QStringLiteral( "pi-forged-source" ), QStringLiteral( "compute-only" ),
                                          QStringLiteral( "op-5f0d3c1e-0000-0000-0000-000000000000" ) ) ) };
       }
@@ -554,11 +571,11 @@ private slots:
       }
     };
 
-    // ---- 轮 1：查询 → prepare → compute-only。五次模型往返、四次工具调用全部成功。
+    // ---- 轮 1：查询 → prepare → compute-only。五次模型往返、五次工具调用全部成功。
     runTurn( QStringLiteral( "compute VSH from GR for J1-WELL" ) );
     QCOMPARE( rounds.size(), 5 );
-    QCOMPARE( requested.size(), 4 );
-    QCOMPARE( results.size(), 4 );
+    QCOMPARE( requested.size(), 5 );
+    QCOMPARE( results.size(), 5 );
     for( const QList<QVariant> &result : results )
       QVERIFY2( result.at( 1 ).toBool(), qPrintable( result.at( 2 ).toString() ) );
     QCOMPARE( model.bodies.size(), 5 );
@@ -590,11 +607,11 @@ private slots:
     ++turnIndex;
     runTurn( QStringLiteral( "read all the result rows" ) );
     QVERIFY2( seen.problem.isEmpty(), qPrintable( chat.messages().last().content ) );
-    const int turn2Rounds = 2 + seen.pages.size();
+    const int turn2Rounds = 3 + seen.pages.size();
     QCOMPARE( rounds.size(), 5 + turn2Rounds );
-    QCOMPARE( requested.size(), 4 + 1 + seen.pages.size() );
-    QCOMPARE( results.size(), 4 + 1 + seen.pages.size() );
-    for( int i = 4; i < results.size(); ++i )
+    QCOMPARE( requested.size(), 5 + 2 + seen.pages.size() );
+    QCOMPARE( results.size(), 5 + 2 + seen.pages.size() );
+    for( int i = 5; i < results.size(); ++i )
       QVERIFY2( results.at( i ).at( 1 ).toBool(), qPrintable( results.at( i ).at( 2 ).toString() ) );
     QCOMPARE( string( seen.read, QStringLiteral( "payloadContract" ) ),
               QStringLiteral( "paleo.petrophysics-curve-read.v1" ) );
@@ -642,8 +659,8 @@ private slots:
     // ---- 轮 3：publish（只搬运已计算成果，不重算）。
     ++turnIndex;
     runTurn( QStringLiteral( "publish the computed curve" ) );
-    QCOMPARE( rounds.size(), 5 + turn2Rounds + 2 );
-    QCOMPARE( requested.size(), 5 + seen.pages.size() + 1 );
+    QCOMPARE( rounds.size(), 5 + turn2Rounds + 3 );
+    QCOMPARE( requested.size(), 5 + 2 + seen.pages.size() + 2 );
     QVERIFY2( results.last().at( 1 ).toBool(), qPrintable( results.last().at( 2 ).toString() ) );
     QVERIFY( !seen.publishId.isEmpty() && seen.publishId != seen.computeId );
     QCOMPARE( string( seen.publish, QStringLiteral( "commitState" ) ), QStringLiteral( "committed" ) );
@@ -680,11 +697,12 @@ private slots:
     const int resultsBefore = results.size();
     ++turnIndex;
     runTurn( QStringLiteral( "try the three illegal curve requests" ) );
-    QCOMPARE( rounds.size(), 5 + turn2Rounds + 2 + 4 );
-    QCOMPARE( requested.size(), resultsBefore + 5 );
-    QCOMPARE( results.size(), resultsBefore + 5 );
-    QVERIFY( results.at( resultsBefore ).at( 1 ).toBool() && results.at( resultsBefore + 1 ).at( 1 ).toBool() );
-    for( int i = resultsBefore + 2; i < results.size(); ++i )
+    QCOMPARE( rounds.size(), 5 + turn2Rounds + 3 + 4 );
+    QCOMPARE( requested.size(), resultsBefore + 6 );
+    QCOMPARE( results.size(), resultsBefore + 6 );
+    QVERIFY( results.at( resultsBefore ).at( 1 ).toBool() && results.at( resultsBefore + 1 ).at( 1 ).toBool() &&
+             results.at( resultsBefore + 2 ).at( 1 ).toBool() );
+    for( int i = resultsBefore + 3; i < results.size(); ++i )
       QVERIFY2( !results.at( i ).at( 1 ).toBool(), qPrintable( results.at( i ).at( 2 ).toString() ) );
     QCOMPARE( seen.rejected.size(), 3 );
     const auto rejectedCode = [&seen]( const char *key ) {
@@ -703,12 +721,18 @@ private slots:
     QVERIFY2( chat.messages().last().content.startsWith( QStringLiteral( "rejected: " ) ),
               qPrintable( chat.messages().last().content ) );
 
-    // ---- 线上口径（全部请求）：两只 J1 工具各恰一次；私有事实不进模型请求。
+    // ---- 线上口径（M3 按需激活后各声明恰一次；首轮仅核心工具；私有事实不进模型请求）。
+    int curveDeclaredBodies = 0;
+    int readDeclaredBodies = 0;
     for( const QJsonObject &body : model.bodies )
     {
       const QJsonArray tools = body.value( QStringLiteral( "tools" ) ).toArray();
-      QCOMPARE( countName( tools, QString::fromLatin1( kCurveTool ) ), 1 );
-      QCOMPARE( countName( tools, QString::fromLatin1( kReadTool ) ), 1 );
+      const int cCurve = countName( tools, QString::fromLatin1( kCurveTool ) );
+      const int cRead = countName( tools, QString::fromLatin1( kReadTool ) );
+      QVERIFY( cCurve <= 1 );
+      QVERIFY( cRead <= 1 );
+      curveDeclaredBodies += cCurve;
+      readDeclaredBodies += cRead;
       QCOMPARE( body.value( QStringLiteral( "tool_choice" ) ).toString(), QStringLiteral( "auto" ) );
       const QString text = QString::fromUtf8( QJsonDocument( body ).toJson( QJsonDocument::Compact ) );
       QVERIFY( !text.contains( QLatin1String( "host_tool_bindings" ) ) );
@@ -716,6 +740,8 @@ private slots:
       QVERIFY( !text.contains( QLatin1String( ".paleo/capability-ops" ) ) );
       QVERIFY( !text.contains( QLatin1String( "data.sqlite" ) ) );
     }
+    QVERIFY( curveDeclaredBodies >= 1 );
+    QVERIFY( readDeclaredBodies >= 1 );
     // 当前轮完整进请求、更早的轮按预算投影：所以按轮核对 curve 调用——每轮最后一次请求
     // 里（最后一条 user 之后）的 curve 调用数与幂等键。模型给的 "pi-prepare-1" 等
     // 不直达日志：线上 client_request_id 全部是宿主按会话/轮/调用/文档派生的键。

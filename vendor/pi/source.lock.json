@@ -40,18 +40,18 @@
     }
   },
   "build": {
-    "bundleSha256": "7be6fdb508e1e8f7a1ce717f261a3107b2c9569828d0954169be564865a34bac",
-    "bundleSize": 167017,
+    "bundleSha256": "b1634f1d1d50f207ad1ab2705a93c23eefce31b7696d6037c7d4b510b55bb0ea",
+    "bundleSize": 179237,
     "commonSha256": "f32ab9e50434f613843d4aed36cde26aebb93aa3e531de71280e1988fbea388d",
     "entry": "vendor/pi/sidecar.mjs",
-    "entrySha256": "b504d02ced2caad3c0a0c09595c4aeb18bd50e6d825315122906d7869ebcf13e",
+    "entrySha256": "76481c20c6656a147a80c99486ae7a7e4658d0d717d95619abd928f9ad1d6032",
     "esbuildArchive": "esbuild-0.28.2.tgz",
     "esbuildMain": "package/lib/main.js",
     "esbuildVersion": "0.28.2",
     "graph": "bundle-graph.lock.json",
-    "graphSha256": "fe73d1373291067d120d9504376103ee207e4188bb060bcfba5694567a433850",
+    "graphSha256": "504146a669725b6c8ea848d0f405ddb0871ce575b5edf42e66fca8410b95167d",
     "localModules": {
-      "conversation.mjs": "97bb2bf77c3be7f98d99c558f5dd5643d5b9ba127d43ec75bcb5ba9733ed8a53"
+      "conversation.mjs": "c144b0454ad9bdd46a6a928cb2e7a2febf866b774460105cf68fe953e0bd39d2"
     },
     "preparerSha256": "ec1444bd74950703cb0d49378084b6a87e55403fd3132c83db63a6502b4a3158",
     "recipe": "tools/pi_supply_build.mjs",

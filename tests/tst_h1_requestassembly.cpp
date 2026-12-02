@@ -202,16 +202,32 @@ public:
           break;
         const auto type = frame.value("type").toString();
         const auto payload = frame.value("payload").toObject();
+        static thread_local QString tlRev = QStringLiteral("1"), tlDigest, tlPendingRev, tlPendingDigest;
         if (type == QLatin1String("open")) {
           if (!peer("opened", {{ "upstreamCommit", "u" }, { "coreVersion", "c" },
                                { "nodeVersion", "n" }, { "toolExecution", "sequential" },
-                               { "modelTransport", "host-only" }, { "sandboxed", false }}))
+                               { "modelTransport", "host-only" }, { "sandboxed", false },
+                               { "toolSelection", "snapshot-v1" }}))
+            return channel->error();
+        } else if (type == QLatin1String("snapshot_begin")) {
+          tlPendingRev = payload.value("revision").toString();
+          tlPendingDigest = payload.value("digest").toString();
+          if (!peer("snapshot_ready", {{ "revision", tlPendingRev }}))
             return channel->error();
         } else if (type == QLatin1String("tool_definition")) {
-          if (!peer("configured", {{ "name", payload.value("name").toString() }}))
+          if (!peer("configured", {{ "revision", payload.value("revision") },
+                                   { "index", payload.value("index") },
+                                   { "name", payload.value("name").toString() }}))
+            return channel->error();
+        } else if (type == QLatin1String("snapshot_commit")) {
+          tlRev = tlPendingRev;
+          tlDigest = tlPendingDigest;
+          if (!peer("snapshot_ack", {{ "revision", tlRev }, { "digest", tlDigest }}))
             return channel->error();
         } else if (type == QLatin1String("start")) {
-          if (!peer("model_request", {{ "round", QStringLiteral("1") }}))
+          if (!peer("model_request", {{ "round", QStringLiteral("1") },
+                                      { "revision", tlRev },
+                                      { "digest", tlDigest }}))
             return channel->error();
         } else if (type == QLatin1String("model_end")) {
           if (!peer("idle", {{ "code", QStringLiteral("ok") }}))
@@ -665,11 +681,11 @@ void TestH1RequestAssembly::controlledPiPeerChainMatchesProjectionOracle() {
         view.messages.at(index).content == QStringLiteral("pi 链终答。"))
       view.messages.resize(index); // 投影输入 = 发送时刻会话（不含本轮终答）
   const auto projection = paleo::chat::projectChatRequest(
-    view, controller.systemPrompt(), controller.tools(), controller.config());
+    view, controller.systemPrompt(), controller.activeTools(), controller.config());
   QVERIFY(projection.diagnostics.sendable);
   QCOMPARE(server.rawBody(0),
            paleo::chat::serializeChatRequestBody(
-             projection.messages, controller.tools(), controller.config()));
+             projection.messages, controller.activeTools(), controller.config()));
 }
 
 QTEST_GUILESS_MAIN(TestH1RequestAssembly)

@@ -9,6 +9,7 @@
 #include "ai/chat/chatworkspacecontext.h"
 #include "aioperationdetailwidget.h"
 #include "aitoolresultview.h"
+#include "aitoolselectionstatus.h"
 
 #include "../../workflow/aichatcontroller.h"
 #include "../../workflow/aioperationpresentation.h"
@@ -213,6 +214,10 @@ void AiAssistDock::bindController() {
           });
   connect(m_controller, &AiChatController::projectBriefChanged, this,
           &AiAssistDock::refreshContextBar);
+  connect(m_controller, &AiChatController::toolSelectionChanged, this,
+          [this](const paleo::chat::ToolSelectionStatus &status) {
+            m_contextBar->setToolSelectionNote(AiToolSelectionStatus::formatSummary(status));
+          });
   connect(m_controller, &AiChatController::sessionChanged, this, [this] {
     showFileImportStatus({});
     // 切换前记住旧会话滚动位置；文档清空后流式块记账一并失效。
@@ -396,6 +401,9 @@ void AiAssistDock::refreshContextBar() {
   const QString brief = m_controller ? m_controller->projectBrief() : QString();
   const bool streaming = m_controller && m_controller->streaming();
   const QString turnId = m_controller ? m_controller->hostTurnId() : QString();
+  m_contextBar->setToolSelectionNote(m_controller
+      ? AiToolSelectionStatus::formatSummary(m_controller->toolSelectionStatus())
+      : QString());
   if (!m_presenter) {
     // 未接 adapter（无 host / 测试壳）：工程状态未知（不冒称未打开），操作
     // 服务未接入单独陈述；历史仍可读。

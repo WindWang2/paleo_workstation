@@ -24,6 +24,8 @@ private slots:
     QVERIFY(takeFrame(bytes, value, complete, error)); QVERIFY(complete); QVERIFY(bytes.isEmpty());
     QCOMPARE(value.value("generation").toString(), QString("18446744073709551615"));
     QCOMPARE(value.value("sequence").toString(), QString("1")); QCOMPARE(value.value("protocol").toString(), QLatin1String(ConversationProtocol));
+    auto v1 = identity(); v1.protocol = QLatin1String(ConversationProtocolV1); QVERIFY(v1.valid());
+    auto badProto = identity(); badProto.protocol = QStringLiteral("paleo.pi-conversation.v99"); QVERIFY(!badProto.valid());
   }
   void forgedIdentityAndSequenceNeverYieldAnOwnerEvent_data() {
     QTest::addColumn<QString>("field");

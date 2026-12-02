@@ -47,6 +47,7 @@ public:
     bool stopping = false, idleSent = false, closedSeen = false, closeSeen = false;
     bool holding = false, heldOnce = false;
     int round = 0, callsDone = 0;
+    QString activeRev = QStringLiteral("1"), activeDigest, pendingRev, pendingDigest;
     QStringList pendingCalls;
     QVector<QString> roundOrder; // 帧序断言：deltas < calls < end
     QByteArray buffer;
@@ -95,17 +96,34 @@ public:
           if (type == QLatin1String("open")) {
             if (script == Script::IdentityViolation) {
               if (!peer("opened", {{"upstreamCommit", "u"}, {"coreVersion", "c"}, {"nodeVersion", "n"},
-                                   {"toolExecution", "parallel"}, {"modelTransport", "host-only"}, {"sandboxed", false}}))
+                                   {"toolExecution", "parallel"}, {"modelTransport", "host-only"},
+                                   {"sandboxed", false}, {"toolSelection", "snapshot-v1"}}))
                 return channel->error();
             } else if (!peer("opened", {{"upstreamCommit", "u"}, {"coreVersion", "c"}, {"nodeVersion", "n"},
-                                        {"toolExecution", "sequential"}, {"modelTransport", "host-only"}, {"sandboxed", false}})) {
+                                        {"toolExecution", "sequential"}, {"modelTransport", "host-only"},
+                                        {"sandboxed", false}, {"toolSelection", "snapshot-v1"}})) {
               return channel->error();
             }
+          } else if (type == QLatin1String("snapshot_begin")) {
+            pendingRev = payload.value("revision").toString();
+            pendingDigest = payload.value("digest").toString();
+            if (!peer("snapshot_ready", {{"revision", pendingRev}})) return channel->error();
           } else if (type == QLatin1String("tool_definition")) {
-            if (!peer("configured", {{"name", payload.value("name").toString()}})) return channel->error();
+            if (!peer("configured", {{"revision", payload.value("revision")},
+                                     {"index", payload.value("index")},
+                                     {"name", payload.value("name").toString()}}))
+              return channel->error();
+          } else if (type == QLatin1String("snapshot_commit")) {
+            activeRev = pendingRev;
+            activeDigest = pendingDigest;
+            if (!peer("snapshot_ack", {{"revision", activeRev}, {"digest", activeDigest}}))
+              return channel->error();
           } else if (type == QLatin1String("start")) {
             round = 1;
-            if (!peer("model_request", {{"round", QStringLiteral("1")}})) return channel->error();
+            if (!peer("model_request", {{"round", QStringLiteral("1")},
+                                        {"revision", activeRev},
+                                        {"digest", activeDigest}}))
+              return channel->error();
             if (script == Script::Backpressure) { holding = true; holdClock.start(); }
           } else if (type == QLatin1String("model_delta")) {
             ++modelDeltasReceived; roundOrder.append(QStringLiteral("delta:%1").arg(payload.value("round").toString()));
@@ -150,9 +168,17 @@ public:
                 return channel->error();
             } else if (!stopping) {
               pendingCalls.clear();
-              ++round;
-              if (!peer("model_request", {{"round", QString::number(round)}})) return channel->error();
+              if (!peer("turn_boundary", {{"round", QString::number(round + 1)},
+                                          {"activeRevision", activeRev},
+                                          {"activeDigest", activeDigest}}))
+                return channel->error();
             }
+          } else if (type == QLatin1String("snapshot_reuse")) {
+            ++round;
+            if (!peer("model_request", {{"round", QString::number(round)},
+                                        {"revision", activeRev},
+                                        {"digest", activeDigest}}))
+              return channel->error();
           } else if (type == QLatin1String("close")) {
             closeSeen = true;
             if (!peer("closed", {})) return channel->error();
@@ -286,6 +312,9 @@ private slots:
     QObject::connect(&bridge, &PiChatBridge::toolRequested, &bridge, [&](const ChatToolCall &request) {
       QVERIFY(bridge.toolFinished(request, true, QStringLiteral("{\"topic\":\"wells\"}")));
     });
+    QObject::connect(&bridge, &PiChatBridge::turnBoundaryReached, &bridge, [&] {
+      QVERIFY(bridge.reuseActiveSnapshot());
+    });
     QCOMPARE(bridge.start({true, {}, {}}, &tasks, "g2-session", "g2-turn", {}, [] { return true; }), QString());
     QVERIFY(bridge.busy());
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 30000);
@@ -387,6 +416,9 @@ private slots:
     });
     QObject::connect(&bridge, &PiChatBridge::toolRequested, &bridge, [&](const ChatToolCall &request) {
       QVERIFY(bridge.toolFinished(request, true, QStringLiteral("{\"topic\":\"wells\"}")));
+    });
+    QObject::connect(&bridge, &PiChatBridge::turnBoundaryReached, &bridge, [&] {
+      QVERIFY(bridge.reuseActiveSnapshot());
     });
     QCOMPARE(bridge.start({true, {}, {}}, &tasks, "g2-session", "g2-turn", {}, [] { return true; }), QString());
     QTest::qWait(300); // 环满窗口：桥必须保持 busy、不失败、不丢内容

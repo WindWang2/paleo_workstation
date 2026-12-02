@@ -140,9 +140,7 @@ TurnView prepareTurn(const QVector<ChatMessage> &messages, int begin, int end,
   return out;
 }
 
-QByteArray toolDeclarationsJson(const QVector<AiToolSpec> &tools) {
-  // 与 LlmClient::issueRequest 的 tools[] 同形（{type:function,
-  // function:{…}}；空表不上送）——声明字节闸与 byte oracle 都以此为尺。
+QJsonArray buildToolDeclarationArray(const QVector<AiToolSpec> &tools) {
   QJsonArray array;
   for (const AiToolSpec &spec : tools) {
     QJsonObject entry;
@@ -150,10 +148,28 @@ QByteArray toolDeclarationsJson(const QVector<AiToolSpec> &tools) {
     entry.insert(QStringLiteral("function"), spec.toChatFunction());
     array.append(entry);
   }
-  return QJsonDocument(array).toJson(QJsonDocument::Compact);
+  return array;
+}
+
+QByteArray toolDeclarationsJson(const QVector<AiToolSpec> &tools) {
+  // 与 LlmClient::issueRequest 的 tools[] 同形（{type:function,
+  // function:{…}}；空表不上送）——声明字节闸与 byte oracle 都以此为尺。
+  return QJsonDocument(buildToolDeclarationArray(tools)).toJson(QJsonDocument::Compact);
 }
 
 } // namespace
+
+QJsonArray serializeToolDeclarations(const QVector<AiToolSpec> &tools) {
+  return buildToolDeclarationArray(tools);
+}
+
+qsizetype toolDeclarationBytes(const QVector<AiToolSpec> &tools) {
+  return tools.isEmpty() ? 0 : toolDeclarationsJson(tools).size();
+}
+
+qsizetype singleToolDeclarationBytes(const AiToolSpec &tool) {
+  return toolDeclarationBytes({tool});
+}
 
 int estimateProtocolTokens(const ChatMessage &message, int ceiling) {
   return estimateTokensSaturated(

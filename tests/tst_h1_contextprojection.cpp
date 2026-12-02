@@ -4,6 +4,7 @@
 // 语义；真实 HTTP/Pi 链的装配验收在 tst_h1_requestassembly。
 #include "workflow/aichatcontextprojection.h"
 #include "workflow/aichatcontroller.h"
+#include "workflow/chattoolselection.h"
 #include "ai/chat/domaintools.h"
 #include "services/toolresultprotocol.h"
 
@@ -427,19 +428,28 @@ void TestH1ContextProjection::toolDeclarationByteGuard() {
   QVERIFY(!projection.diagnostics.sendable);
   QCOMPARE(projection.diagnostics.rejectionCode,
            QStringLiteral("tool_declarations_exceed_budget"));
-  // 默认闸的工程依据：当前内置工具表序列化远在 64 KiB 内（超限属宿主
-  // 声明面失控，须拒绝并修配置而非裁剪）。tools 字节 = 带表体 − 裸体。
+  // M3：默认 128 KiB 声明闸保持不变——全量内置工具表已超 128 KiB，不经按需筛选
+  // 直接整表投影仍必须被 H1 拒收；而回合开局核心快照（buildInitialSnapshot）
+  // 远低于 128 KiB 门槛，正常放行。
   const auto specs = builtinAiToolSpecs();
   const qint64 withTools =
     paleo::chat::serializeChatRequestBody({}, specs, makeConfig()).size();
   const qint64 bare =
     paleo::chat::serializeChatRequestBody({}, {}, makeConfig()).size();
   QVERIFY2(withTools - bare > 0, "内置表不得为空");
-  QVERIFY2(withTools - bare < ContextProjectionLimits{}.maxToolDeclarationsBytes,
-           qPrintable(QStringLiteral("内置工具表序列化 %1 字节超过默认声明闸，"
-                                     "复核 maxToolDeclarationsBytes 依据")
-                        .arg(withTools - bare)));
-  const auto normal = project(makeSession()); // 默认闸下正常发送
+  QVERIFY(withTools - bare >= ContextProjectionLimits{}.maxToolDeclarationsBytes);
+  const auto fullCatalog = project(makeSession(), ContextProjectionLimits{}, specs);
+  QVERIFY(!fullCatalog.diagnostics.sendable);
+  QCOMPARE(fullCatalog.diagnostics.rejectionCode,
+           QStringLiteral("tool_declarations_exceed_budget"));
+
+  const auto init = paleo::chat::buildInitialSnapshot(
+      specs, makeSession(), makeConfig(),
+      [](const QVector<AiToolSpec> &) { return QStringLiteral("H1 宿主系统提示"); });
+  QVERIFY2(init.ok, qPrintable(init.code));
+  QVERIFY(init.snapshot.declarationBytes > 0);
+  QVERIFY(init.snapshot.declarationBytes < ContextProjectionLimits{}.maxToolDeclarationsBytes);
+  const auto normal = project(makeSession(), ContextProjectionLimits{}, init.snapshot.specs());
   QVERIFY(normal.diagnostics.sendable);
   QVERIFY(normal.diagnostics.toolDeclarationBytes > 0);
 }

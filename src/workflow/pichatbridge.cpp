@@ -28,43 +28,70 @@ PiChatBridge::~PiChatBridge() {
   if (m_channel) m_channel->requestStop(false);
   if (m_task) m_task->requestInterruption();
 }
+
 QString PiChatBridge::start(const paleo::pi::RuntimeConfig &configuration, PaleoTaskService *service,
     const QString &session, const QString &turn, const QVector<AiToolSpec> &tools, std::function<bool()> contextCurrent) {
+  if (tools.size() > paleo::chat::kPiMaxToolCount || !contextCurrent) return "pi_conversation_request_invalid";
+  paleo::chat::ToolDeclarationSnapshot snapshot;
+  snapshot.revision = 1;
+  QSet<QString> names;
+  qsizetype bytes = 0;
+  for (const auto &tool : tools) {
+    paleo::chat::ToolWireEntry entry;
+    QString err;
+    if (!paleo::chat::wireEntryFromSpec(tool, &entry, &err))
+      return "pi_configuration_budget";
+    if (names.contains(entry.name) || entry.parametersJson.size() > paleo::chat::kPiMaxSingleSchemaBytes ||
+        !paleo::chat::checkedAdd(bytes, entry.wireBytes, &bytes) || bytes > paleo::chat::kPiMaxConfigBytes)
+      return "pi_configuration_budget";
+    names.insert(entry.name);
+    snapshot.entries.append(std::move(entry));
+  }
+  snapshot.wireBytes = bytes;
+  snapshot.declarationBytes = paleo::chat::toolDeclarationBytes(tools);
+  snapshot.digest = paleo::chat::computeToolSnapshotDigest(snapshot.revision, snapshot.entries);
+  return startWithSnapshot(configuration, service, session, turn, snapshot, std::move(contextCurrent));
+}
+
+QString PiChatBridge::startWithSnapshot(const paleo::pi::RuntimeConfig &configuration, PaleoTaskService *service,
+    const QString &session, const QString &turn, const paleo::chat::ToolDeclarationSnapshot &snapshot,
+    std::function<bool()> contextCurrent) {
   if (m_active) return "pi_engine_busy";
   if (!configuration.enabled) return "pi_disabled";
   if (service && service->shutdownRequested()) return "pi_task_unavailable";
   if (!service || service->maxWorkerThreads() < 2) return "pi_worker_capacity_unavailable";
   if (m_generation == std::numeric_limits<quint64>::max()) return "pi_generation_budget";
   paleo::pi::ConversationIdentity identity{session, QString::number(++m_generation), turn, QUuid::createUuid().toString(QUuid::Id128)};
-  if (!identity.valid() || tools.size() > 128 || !contextCurrent) return "pi_conversation_request_invalid";
+  if (!identity.valid() || snapshot.entries.size() > paleo::chat::kPiMaxToolCount || snapshot.revision != 1 ||
+      snapshot.digest.size() != 64 || !contextCurrent) return "pi_conversation_request_invalid";
   qsizetype bytes = 0; QSet<QString> names;
-  for (const auto &tool : tools) {
-    const auto schema = QJsonDocument(tool.toJsonSchema()).toJson(QJsonDocument::Compact);
-    bytes += schema.size() + tool.description.toUtf8().size() + tool.name.size();
-    if (names.contains(tool.name) || schema.size() > 16 * 1024 || bytes > 512 * 1024) return "pi_configuration_budget";
-    names.insert(tool.name);
+  for (const auto &entry : snapshot.entries) {
+    if (entry.name.isEmpty() || names.contains(entry.name) ||
+        entry.parametersJson.size() > paleo::chat::kPiMaxSingleSchemaBytes ||
+        !paleo::chat::checkedAdd(bytes, entry.wireBytes, &bytes) ||
+        bytes > paleo::chat::kPiMaxConfigBytes)
+      return "pi_configuration_budget";
+    names.insert(entry.name);
   }
   m_channel = std::make_shared<paleo::pi::ConversationChannel>(identity);
-  m_tools = tools; m_calls.clear(); m_completed.clear(); m_contextCurrent = std::move(contextCurrent);
+  m_activeSnapshot = snapshot;
+  m_pendingSnapshot = snapshot;
+  m_turnConfigBytesUsed = 0;
+  m_calls.clear(); m_completed.clear(); m_contextCurrent = std::move(contextCurrent);
   m_failure.clear(); m_round = 0; m_nextCall = 0; m_definition = 0; m_phase = Phase::Opening;
   m_pendingText.clear(); m_pendingTextBytes = 0; m_modelEnding = false; m_sentCalls = 0;
   m_active = true; m_service = service; m_controlAge.invalidate();
   const QPointer<PiChatBridge> guard(this);
-  if (!send("open")) { if (guard) m_active = false; return "pi_outgoing_budget"; }
+  if (!send("open", {{"toolSelection", "snapshot-v1"}})) { if (guard) m_active = false; return "pi_outgoing_budget"; }
   const auto state = std::make_shared<Result>(); const auto channel = m_channel;
   const auto generation = m_generation;
-  // The application outlives its TaskService workers. Inspect QPointer only on
-  // the owner thread; the worker posts one coalesced notification to this root.
   auto *application = QCoreApplication::instance();
   auto *task = service->start(tr("Pi 对话编排"), [configuration, channel, state, guard, generation, application, driver = m_workerDriver](PaleoTask *task) {
-    // A queued task has no peer to time out. Arm the opening deadline on dequeue.
     if (application) QMetaObject::invokeMethod(application, [guard, generation] {
       if (guard && guard->m_active && guard->m_generation == generation && !guard->m_controlAge.isValid())
         guard->m_controlAge.start();
     }, Qt::QueuedConnection);
     if (driver) {
-      // G2 测试缝：受控 peer 顶替 Node 会话；notify 即生产 incoming 通知，
-      // 空返回 = ok，走同一结算路径。
       const auto notify = [guard, application] {
         if (application) QMetaObject::invokeMethod(application, [guard] { if (guard) guard->drain(); }, Qt::QueuedConnection);
       };
@@ -93,8 +120,6 @@ QString PiChatBridge::start(const paleo::pi::RuntimeConfig &configuration, Paleo
   }
   if (!task) { m_active = false; return "pi_task_unavailable"; }
   m_task = task; m_timer.start();
-  // A host interruption may be the service itself disappearing. Leave that
-  // diagnosis to controlTick if there is no task left to deliver a receipt.
   const auto stopFromTask = [this, generation] {
     if (m_active && m_generation == generation && m_task && m_task->explicitCancelRequested()) {
       m_channel->requestStop(true);
@@ -109,13 +134,9 @@ QString PiChatBridge::start(const paleo::pi::RuntimeConfig &configuration, Paleo
     if (!guard || !m_active || generation != m_generation) return;
     const auto workerCode = state->ready.load(std::memory_order_acquire) ? state->value.code : QStringLiteral("interrupted");
     QString code = workerCode;
-    // G2-W5：终态原因优先级 = 首个宿主侧失败 > 停止原因（用户取消/宿主停止）
-    // > worker 结果。fail() 触发的清理性 requestStop 不再把自己降级为
-    // interrupted；较晚的用户 cancel 也只是清理补充，不覆盖已确认的失败。
     if (!m_failure.isEmpty()) code = m_failure;
     else if (channel->stopReason()) code = channel->stopReason() == 1 ? "cancelled" : "interrupted";
     else if (code == "ok" && m_phase != Phase::Closed) code = "pi_conversation_incomplete";
-    // 收尾补充：worker 的失败（如进程回收失败）与主因不同时不整段隐藏。
     if (workerCode != code && workerCode != QLatin1String("ok") &&
         workerCode != QLatin1String("interrupted") && !workerCode.isEmpty()) {
       emit cleanupNotice(workerCode);
@@ -132,8 +153,6 @@ bool PiChatBridge::send(const QString &type, const QJsonObject &payload) {
   fail("pi_outgoing_budget"); return false;
 }
 void PiChatBridge::fail(const QString &code) {
-  // G2-W5：首个确认失败是主因。停止已请求（用户取消/宿主停止）之后到达的
-  // 失败属清理性噪声——既不抢占已记录的真实错误，也不覆盖取消/停止终态。
   const bool first = m_failure.isEmpty() && !(m_channel && m_channel->stopReason());
   if (first) m_failure = code;
   if (m_channel) m_channel->requestStop(false);
@@ -156,11 +175,8 @@ void PiChatBridge::controlTick() {
   const auto currentGeneration = [guard, generation] {
     return guard && guard->m_active && generation == guard->m_generation;
   };
-  // A service shutdown may delete a queued task without delivering its queued
-  // finished signal. Do not leave the selected engine permanently busy.
   if (!m_service || !m_task) {
     fail("pi_task_unavailable"); if (!currentGeneration()) return;
-    // G2-W5：任务不可用即主因——收尾完成与根因一致，不再降级为 interrupted。
     const QString stopped = m_channel->stopReason() == 1 ? QStringLiteral("cancelled") : QStringLiteral("interrupted");
     m_timer.stop(); m_task.clear(); m_active = false;
     emit finished(m_failure.isEmpty() ? stopped : m_failure); return;
@@ -176,12 +192,48 @@ void PiChatBridge::controlTick() {
   if (!currentGeneration()) return;
   drain();
 }
+bool PiChatBridge::sendSnapshotBegin() {
+  m_controlAge.restart();
+  m_definition = 0;
+  return send("snapshot_begin", {{"revision", QString::number(m_pendingSnapshot.revision)},
+                                 {"count", static_cast<int>(m_pendingSnapshot.entries.size())},
+                                 {"digest", m_pendingSnapshot.digest}});
+}
 void PiChatBridge::configureNext() {
   m_controlAge.restart();
-  if (m_definition == m_tools.size()) { m_phase = Phase::AwaitModel; send("start"); return; }
-  const auto &tool = m_tools[m_definition];
-  send("tool_definition", {{"name", tool.name}, {"description", tool.description},
-    {"parametersJson", QString::fromUtf8(QJsonDocument(tool.toJsonSchema()).toJson(QJsonDocument::Compact))}});
+  if (m_definition == m_pendingSnapshot.entries.size()) {
+    m_phase = (m_phase == Phase::BoundaryConfiguring) ? Phase::BoundarySnapshotCommit : Phase::SnapshotCommit;
+    send("snapshot_commit", {{"revision", QString::number(m_pendingSnapshot.revision)},
+                             {"count", static_cast<int>(m_pendingSnapshot.entries.size())},
+                             {"digest", m_pendingSnapshot.digest}});
+    return;
+  }
+  const auto &entry = m_pendingSnapshot.entries[m_definition];
+  send("tool_definition", {{"revision", QString::number(m_pendingSnapshot.revision)},
+                           {"index", m_definition},
+                           {"name", entry.name},
+                           {"description", entry.description},
+                           {"parametersJson", QString::fromUtf8(entry.parametersJson)}});
+}
+bool PiChatBridge::reuseActiveSnapshot() {
+  if (!m_active || m_phase != Phase::AwaitBoundary || (m_channel && m_channel->stopReason())) return false;
+  m_phase = Phase::AwaitModel; m_controlAge.restart();
+  return send("snapshot_reuse", {{"revision", QString::number(m_activeSnapshot.revision)},
+                                 {"digest", m_activeSnapshot.digest}});
+}
+bool PiChatBridge::stageSnapshot(const paleo::chat::ToolDeclarationSnapshot &nextSnapshot) {
+  if (!m_active || m_phase != Phase::AwaitBoundary || (m_channel && m_channel->stopReason())) return false;
+  qsizetype nextTotal = 0;
+  if (nextSnapshot.revision != m_activeSnapshot.revision + 1 || nextSnapshot.digest.size() != 64 ||
+      nextSnapshot.entries.isEmpty() || nextSnapshot.entries.size() > paleo::chat::kPiMaxToolCount ||
+      !paleo::chat::checkedAdd(m_turnConfigBytesUsed, nextSnapshot.wireBytes, &nextTotal) ||
+      nextTotal > paleo::chat::kPiMaxConfigBytes) {
+    fail("pi_configuration_budget");
+    return false;
+  }
+  m_pendingSnapshot = nextSnapshot;
+  m_phase = Phase::BoundarySnapshotBegin;
+  return sendSnapshotBegin();
 }
 void PiChatBridge::drain() {
   if (!m_channel) return;
@@ -206,33 +258,87 @@ void PiChatBridge::frame(const QJsonObject &value) {
     if (!guard) return;
     if (!current) { fail("interrupted"); return; }
   }
-  // G2-W6：控制时限只在真实协议进展处刷新（相位推进/轮次推进/调用派发）。
-  // 重复在途 tool_request、已完成结果的合法重发不刷新——停滞的重发风暴不
-  // 能无限续命控制阶段；opened/configured 经 configureNext() 刷新。
   if (type == "opened" && m_phase == Phase::Opening) {
-    if (!keys(payload, {"upstreamCommit", "coreVersion", "nodeVersion", "toolExecution", "modelTransport", "sandboxed"}) ||
-        payload.value("toolExecution") != "sequential" || payload.value("modelTransport") != "host-only" || payload.value("sandboxed") != false) {
+    if (!keys(payload, {"upstreamCommit", "coreVersion", "nodeVersion", "toolExecution", "modelTransport", "sandboxed", "toolSelection"}) ||
+        payload.value("toolExecution") != "sequential" || payload.value("modelTransport") != "host-only" ||
+        payload.value("sandboxed") != false || payload.value("toolSelection") != "snapshot-v1") {
       fail("pi_conversation_identity"); return;
     }
-    m_phase = Phase::Configuring; configureNext(); return;
+    m_phase = Phase::SnapshotBegin; sendSnapshotBegin(); return;
   }
-  if (type == "configured" && m_phase == Phase::Configuring && m_definition < m_tools.size() &&
-      keys(payload, {"name"}) && payload.value("name") == m_tools[m_definition].name) { ++m_definition; configureNext(); return; }
-  if (type == "model_request" && m_phase == Phase::AwaitModel && keys(payload, {"round"}) &&
+  if (type == "snapshot_ready" && (m_phase == Phase::SnapshotBegin || m_phase == Phase::BoundarySnapshotBegin)) {
+    if (!keys(payload, {"revision"}) || payload.value("revision").toString() != QString::number(m_pendingSnapshot.revision)) {
+      fail("pi_snapshot_state"); return;
+    }
+    m_phase = (m_phase == Phase::BoundarySnapshotBegin) ? Phase::BoundaryConfiguring : Phase::Configuring;
+    m_definition = 0; configureNext(); return;
+  }
+  if (type == "configured" && (m_phase == Phase::Configuring || m_phase == Phase::BoundaryConfiguring) &&
+      m_definition < m_pendingSnapshot.entries.size() && keys(payload, {"revision", "index", "name"}) &&
+      payload.value("revision").toString() == QString::number(m_pendingSnapshot.revision) &&
+      payload.value("index").isDouble() && payload.value("index").toInt(-1) == m_definition &&
+      payload.value("name") == m_pendingSnapshot.entries[m_definition].name) {
+    ++m_definition; configureNext(); return;
+  }
+  if (type == "snapshot_ack" && (m_phase == Phase::SnapshotCommit || m_phase == Phase::BoundarySnapshotCommit)) {
+    if (!keys(payload, {"revision", "digest"}) ||
+        payload.value("revision").toString() != QString::number(m_pendingSnapshot.revision) ||
+        payload.value("digest").toString() != m_pendingSnapshot.digest) {
+      fail("pi_snapshot_mismatch"); return;
+    }
+    const bool boundary = (m_phase == Phase::BoundarySnapshotCommit);
+    m_activeSnapshot = m_pendingSnapshot;
+    m_turnConfigBytesUsed += m_activeSnapshot.wireBytes;
+    m_pendingSnapshot = {};
+    m_phase = Phase::AwaitModel;
+    m_controlAge.restart();
+    if (!boundary) {
+      send("start", {{"revision", QString::number(m_activeSnapshot.revision)},
+                     {"digest", m_activeSnapshot.digest}});
+    } else {
+      emit snapshotActivated(m_activeSnapshot.revision, m_activeSnapshot.digest);
+    }
+    return;
+  }
+  if (type == "snapshot_reject" &&
+      (m_phase == Phase::SnapshotBegin || m_phase == Phase::Configuring || m_phase == Phase::SnapshotCommit ||
+       m_phase == Phase::BoundarySnapshotBegin || m_phase == Phase::BoundaryConfiguring || m_phase == Phase::BoundarySnapshotCommit)) {
+    if (!keys(payload, {"revision", "code"})) { fail("pi_snapshot_state"); return; }
+    const QString code = payload.value("code").toString();
+    fail(code.isEmpty() ? QStringLiteral("pi_snapshot_rejected") : code);
+    return;
+  }
+  if (type == "turn_boundary" && m_phase == Phase::AwaitBoundary) {
+    if (!keys(payload, {"round", "activeRevision", "activeDigest"}) ||
+        payload.value("round").toString() != QString::number(m_round + 1) ||
+        payload.value("activeRevision").toString() != QString::number(m_activeSnapshot.revision) ||
+        payload.value("activeDigest").toString() != m_activeSnapshot.digest) {
+      fail("pi_snapshot_mismatch"); return;
+    }
+    m_controlAge.restart();
+    emit turnBoundaryReached(static_cast<int>(m_round + 1), m_activeSnapshot.revision, m_activeSnapshot.digest);
+    return;
+  }
+  if (type == "model_request" && m_phase == Phase::AwaitModel && keys(payload, {"round", "revision", "digest"}) &&
       payload.value("round").toString() == QString::number(m_round + 1) && m_round < 6) {
+    if (payload.value("revision").toString() != QString::number(m_activeSnapshot.revision) ||
+        payload.value("digest").toString() != m_activeSnapshot.digest) {
+      fail("pi_snapshot_mismatch"); return;
+    }
     ++m_round; m_calls.clear(); m_nextCall = 0; m_phase = Phase::Model; m_controlAge.restart(); emit modelRequested(); return;
   }
   if (type == "tool_request" && keys(payload, {"round", "callId"})) {
     const auto id = payload.value("callId").toString();
     if (m_completed.contains(id)) { if (payload.value("round") == m_completed[id].value("round")) send("tool_result", m_completed[id]); else fail("pi_tool_state"); return; }
     if (m_nextCall < m_calls.size() && payload.value("round").toString() == QString::number(m_round) && id == m_calls[m_nextCall].id) {
-      if (m_phase == Phase::Tool) return; // In-flight retransmission never dispatches twice.
+      if (m_phase == Phase::Tool) return;
       if (m_phase == Phase::AwaitTool) { m_phase = Phase::Tool; m_controlAge.restart(); emit toolRequested(m_calls[m_nextCall]); return; }
     }
     fail("pi_tool_state"); return;
   }
   if (type == "idle" && keys(payload, {"code"}) &&
-      (m_channel->stopReason() || m_phase == Phase::AwaitIdle || (m_phase == Phase::AwaitModel && m_nextCall == m_calls.size()))) {
+      (m_channel->stopReason() || m_phase == Phase::AwaitIdle || m_phase == Phase::AwaitBoundary ||
+       (m_phase == Phase::AwaitModel && m_nextCall == m_calls.size()))) {
     const auto code = payload.value("code").toString();
     if (!QStringList{"ok", "error", "cancelled", "interrupted"}.contains(code)) { fail("pi_idle_state"); return; }
     if (!m_channel->stopReason() && code != "ok" && m_failure.isEmpty()) m_failure = "pi_agent_failed";
@@ -244,8 +350,6 @@ void PiChatBridge::frame(const QJsonObject &value) {
 bool PiChatBridge::modelDelta(const QString &text) {
   if (!m_active || m_phase != Phase::Model || m_channel->stopReason() || m_modelEnding) return false;
   if (text.isEmpty()) return true;
-  // At most sixteen <=4096-character chunks and their complete JSON framing.
-  // The second 128-KiB / 16-frame partition belongs exclusively to the ring.
   const auto bytes = escapedTextBytes(text);
   if (m_pendingText.size() + text.size() > 16 * 4096 ||
       bytes > paleo::pi::ConversationOutgoingBytes - 16 * 1024 - m_pendingTextBytes) { fail("pi_outgoing_budget"); return false; }
@@ -293,6 +397,6 @@ bool PiChatBridge::toolFinished(const ChatToolCall &call, bool ok, const QString
   if (!m_active || m_phase != Phase::Tool || m_channel->stopReason() || m_nextCall >= m_calls.size() || call != m_calls[m_nextCall]) return false;
   const QJsonObject result{{"round", QString::number(m_round)}, {"callId", call.id}, {"ok", ok}, {"content", content}};
   m_completed.insert(call.id, result); ++m_nextCall;
-  m_phase = m_nextCall < m_calls.size() ? Phase::AwaitTool : Phase::AwaitModel; m_controlAge.restart();
+  m_phase = m_nextCall < m_calls.size() ? Phase::AwaitTool : Phase::AwaitBoundary; m_controlAge.restart();
   return send("tool_result", result);
 }

@@ -38,7 +38,7 @@ void Seismic3DViewportWidget::setStackLayerCount(int count) {
 
 void Seismic3DViewportWidget::setSliceAlpha(float alpha) {
     sliceRenderer_.SetSliceAlpha(alpha);
-    update();
+    agentBridge().noteRenderRequested();
 }
 
 // D7.1：LUT 重传（256B）。enable 翻转时切片/堆叠层纹理需按新模式重喂——

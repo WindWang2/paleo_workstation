@@ -43451,6 +43451,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>{minimum,maximum} 归一化幅值范围 0–1，minimum&lt;maximum</source>
         <translation>{minimum,maximum} 归一化幅值范围 0–1，minimum&lt;maximum</translation>
     </message>
+    <message>
+        <source>1–64 个 {row,column}，均为非负 32 位整数</source>
+        <translation>1–64 个 {row,column}，均为非负 32 位整数</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>

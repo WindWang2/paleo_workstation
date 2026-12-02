@@ -336,6 +336,9 @@ void AgentSeismic3DDisplayAdapter::onUserField(View &view, const QString &group)
                     (changed == QLatin1String("colormap") ||
                      changed == QLatin1String("value_range")))
                     return true;
+                if (group == QLatin1String("alpha") &&
+                    changed == QLatin1String("slice_alpha"))
+                    return true;
                 if (group == QLatin1String("transfer") &&
                     changed.startsWith(QLatin1String("transfer")))
                     return true;

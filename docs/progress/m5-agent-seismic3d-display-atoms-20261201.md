@@ -57,8 +57,10 @@
 | Major | inspect 将 64 位安全整数收窄到 int 可能别名到 (0,0) | 在收窄前检查 finite/整数/INT_MAX 与非负范围，越界立即 `point_out_of_bounds` | native 9007199254740991 点拒绝 |
 | Major | busy oracle 是常量自证，名称测试未精确集合比较 | FakeAccess 记录 camera 调用数；断言 busy code=`busy`、未二次调用；排序比较精确八名并检查唯一性 | contract 7 passed |
 | Minor | schema 无法表达重复 slot/停止点顺序等跨项关系，运行时更严格 | 保持 runtime 严格并在工具 description 明示；未放宽 runtime 适配 schema | contract 严格校验覆盖 |
-| Minor | 英文 M5 条目 unfinished | 为 47 个 M5 源串补齐英文译文；保留既有 L2 条目 | en/zh=12526，stale 0 |
+| Minor | 英文 M5 条目 unfinished | 为 48 个 M5 源串补齐英文译文；保留既有 L2 条目 | en/zh=12527，stale 0 |
 | Minor | result JSON 预算只在 inspect 执行，`kMaxResultSchemaBytes` 未用 | get 增加 8 KiB 序列化预算闸（超限明确拒绝）；删除未用常量；inspect 已有实际分页 | source gates/编译 |
 | Minor | 审查时尚无 commit/PR | 修复完成后按任务流程提交、rebase、复验并创建 PR | 见最终交付 |
 
 修复后再次执行：contract 7/7、native 7/7、render 3/3（真实 xcb/GL+fallback）、Pi 3/3；Source gates 全绿；H1 全工具表 160092 B 仍为任务书声明的既有结构缺口。未使用抬限额、删断言、QSKIP 冒充或修改其他方向。
+
+独立 Agent 复审又发现 alpha 组接管映射遗漏及两处 Minor 残留，已补 `alpha↔slice_alpha` 映射、native alpha render revision、inspect 合同与 adapter 同为 32 位索引、英文 dispatch/points 译文。最终复审结论为 **no Blocker or Major remains**。

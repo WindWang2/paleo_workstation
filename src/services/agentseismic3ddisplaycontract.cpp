@@ -188,7 +188,7 @@ QString validateInspect(const QJsonObject &args, QString *field)
             return code;
         for (const char *key : {"row", "column"}) {
             code = integer(point.value(QLatin1String(key)), base + QLatin1Char('.') + QLatin1String(key),
-                           0, kMaxSafeInteger, field);
+                           0, kMaxBufferIndex, field);
             if (!code.isEmpty())
                 return code;
         }
@@ -585,8 +585,8 @@ QJsonObject readSchema(const QString &name)
         return schema;
     }
     const QJsonObject point = objectSchema(
-        {{QStringLiteral("row"), numberSchema(0, double(kMaxSafeInteger), true)},
-         {QStringLiteral("column"), numberSchema(0, double(kMaxSafeInteger), true)}},
+        {{QStringLiteral("row"), numberSchema(0, double(kMaxBufferIndex), true)},
+         {QStringLiteral("column"), numberSchema(0, double(kMaxBufferIndex), true)}},
         requiredKeys({"row", "column"}));
     return objectSchema({{QStringLiteral("view_ref"), textSchema(kMaxTextLength)},
                          {QStringLiteral("content_ref"), textSchema(kMaxTextLength)},

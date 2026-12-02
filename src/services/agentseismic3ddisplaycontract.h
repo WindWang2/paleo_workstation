@@ -33,7 +33,7 @@ inline constexpr int kMaxOverlayLimit = 32;
 inline constexpr int kMaxInspectPoints = 64;
 inline constexpr int kMaxGetSections = 8;
 inline constexpr int kMaxResultJsonBytes = 8192;
-inline constexpr qint64 kMaxSafeInteger = 9007199254740991ll;
+inline constexpr qint64 kMaxBufferIndex = 2147483647ll;
 
 // W11 工程支持域（不是地质阈值）：三个受影响缓存的合计像元与新增工作集。
 inline constexpr qint64 kMaxCachePixels = 4194304ll;

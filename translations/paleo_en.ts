@@ -43297,7 +43297,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </message>
         <message>
             <source>已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好</source>
-            <translation type="unfinished"></translation>
+            <translation>Observe the loaded main 3D scene, inspect limited cached pixels and apply temporary display changes: queries are always Read; changes pass the host Read|Presentation gate; no slice fetch, volume load or persistent preference write</translation>
         </message>
         <message>
             <source>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 0–1 归一化 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</source>
@@ -43306,6 +43306,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <source>{minimum,maximum} 归一化幅值范围 0–1，minimum&lt;maximum</source>
             <translation>{minimum,maximum} normalized 0–1 value range, minimum&lt;maximum</translation>
+        </message>
+        <message>
+            <source>1–64 个 {row,column}，均为非负 32 位整数</source>
+            <translation>1–64 non-negative 32-bit {row,column} integers</translation>
         </message>
 </context>
     <context>

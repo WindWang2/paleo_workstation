@@ -156,7 +156,7 @@ AiToolSpec makeInspect()
         {QStringLiteral("view_ref"), QStringLiteral("string"), QObject::tr("主三维视图临时引用"), true},
         {QStringLiteral("content_ref"), QStringLiteral("string"), QObject::tr("当前内容引用"), true},
         {QStringLiteral("plane_ref"), QStringLiteral("string"), QObject::tr("本族 get 返回的当前缓存平面引用"), true},
-        {QStringLiteral("points"), QStringLiteral("array"), QObject::tr("1–64 个 {row,column}，均为非负安全整数"), true},
+        {QStringLiteral("points"), QStringLiteral("array"), QObject::tr("1–64 个 {row,column}，均为非负 32 位整数"), true},
         {QStringLiteral("cursor"), QStringLiteral("string"), QObject::tr("同一点请求的有界续页游标"), false}};
     spec.resultSchemaJson = resultSchema(
         {{QStringLiteral("points"), arrayOf(typeSchema("object"))},

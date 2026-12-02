@@ -43120,6 +43120,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
         <translation>Read-only authenticated paginated inspection of curve expression computation results and QC; does not trigger computation or display</translation>
     </message>
+    <message>
         <source>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</source>
         <translation>Temporary main 3D view reference (from list/get; invalid after close or rebuild)</translation>
     </message>

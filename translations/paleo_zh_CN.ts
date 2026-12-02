@@ -43264,6 +43264,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
         <translation>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</translation>
+    </message>
+    <message>
         <source>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</source>
         <translation>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</translation>
     </message>

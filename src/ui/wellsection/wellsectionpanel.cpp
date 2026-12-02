@@ -510,7 +510,7 @@ void WellSectionPanel::setMnemonicChoices(const QStringList &mnemonics)
 void WellSectionPanel::setWellIds(const QStringList &ids)
 {
   // 程序化恢复：发数据请求但不发 wellIdsChanged（持久化只记用户改动）。
-  m_ids = ids;
+  notifyAgentContentChange({}); m_ids = ids;
   m_wells.clear();
   clearStrip();
   rebuildFiltered();
@@ -535,7 +535,7 @@ void WellSectionPanel::setSection(const QVector<wellsection::Well> &wells)
         break;
       }
     }
-  m_wells = wells;
+  notifyAgentContentChange(wells); m_wells = wells;
   m_ids.clear();
   for (const auto &w : m_wells)
     m_ids << w.id;
@@ -562,7 +562,7 @@ void WellSectionPanel::setSeismicStrip(const wellsection::SeismicStrip &strip)
 {
   if (strip.gaps.size() != m_wells.size() - 1)
     return; // 与当前井集不符 → 丢弃
-  m_st.strip = strip;
+  notifyAgentStripChange(strip); m_st.strip = strip;
   rebuildFiltered();applyLayout();updateHorizonOverlayStatus();
   ++m_st.stripVersion;
   syncGapToolTips();
@@ -600,7 +600,7 @@ void WellSectionPanel::selectWell(const QString &wellId)
 
 void WellSectionPanel::setBusy(bool busy)
 {
-  m_busy = busy;
+  m_busy = busy; notifyAgentDisplayStateChanged();
   m_empty->setVisible(m_wells.isEmpty() && !m_busy);
   updateStatus();
 }
@@ -614,7 +614,7 @@ void WellSectionPanel::setWarnings(const QStringList &warnings)
 void WellSectionPanel::setSectionTemplate(const wellsection::SectionTemplate &t)
 {
   const bool mnemonicsChanged = t.mnemonics() != m_tpl.mnemonics();
-  m_tpl = t;
+  m_tpl = t; notifyAgentTemplate(t);
   rebuildFiltered();
   applyLayout();
   m_header->update();
@@ -624,7 +624,7 @@ void WellSectionPanel::setSectionTemplate(const wellsection::SectionTemplate &t)
 
 void WellSectionPanel::setThemeId(const QString &id)
 {
-  m_themeId = wellsection::SectionTheme::byId(id).id;
+  notifyAgentUserIntent(1u << 0); m_themeId = wellsection::SectionTheme::byId(id).id;
   m_st.theme = wellsection::SectionTheme::byId(m_themeId);
   m_scene->setBackgroundBrush(m_st.theme.paper);
   applyLayout();
@@ -670,7 +670,7 @@ void WellSectionPanel::setSeismicEnabled(bool on)
   if (m_seismicOn == on)
     return;
   m_seismicOn = on;
-  m_st.seismicOn = on;
+  m_st.seismicOn = on; notifyAgentDisplayStateChanged();
   if (m_seismicBtn)
   {
     const QSignalBlocker b(m_seismicBtn); // 程序化同步不发 clicked
@@ -688,7 +688,7 @@ void WellSectionPanel::setFaultsEnabled(bool on)
   if (m_faultsOn == on)
     return;
   m_faultsOn = on;
-  m_st.faultsOn = on;
+  m_st.faultsOn = on; notifyAgentDisplayStateChanged();
   if (m_faultBtn)
   {
     const QSignalBlocker b(m_faultBtn); // 程序化同步不发 clicked
@@ -705,7 +705,7 @@ void WellSectionPanel::setFaultTraces(
     const QVector<wellsection::FaultTrace> &traces, const QString &status)
 {
   m_st.faultTraces = traces;
-  m_faultStatus = status;
+  m_faultStatus = status; notifyAgentDisplayStateChanged();
   if (m_faultItem)
     m_faultItem->update();
   syncToolbarState();
@@ -730,9 +730,9 @@ void WellSectionPanel::setDatum(const wellsection::Datum &d)
   wellsection::Datum nd = d;
   if (nd.mode == wellsection::DatumMode::Flatten && nd.flattenTop.isEmpty())
     nd.mode = wellsection::DatumMode::Depth; // 空 flattenTop 视作井深
-  if (nd == m_datum)
+  notifyAgentUserIntent(1u << 4); if (nd == m_datum)
     return;
-  m_datum = nd;
+  m_datum = nd; notifyAgentDisplayStateChanged();
   rebuildFiltered();
   applyLayout();
   if (m_autofit)
@@ -750,7 +750,7 @@ void WellSectionPanel::applyDatumFromMenu(const wellsection::Datum &d)
 
 void WellSectionPanel::setSpacingMode(wellsection::SpacingMode mode)
 {
-  if (m_spacing == mode)
+  notifyAgentUserIntent(1u << 1); if (m_spacing == mode)
     return;
   m_spacing = mode;
   rebuildGapWidths();
@@ -766,7 +766,7 @@ void WellSectionPanel::setDepthDomain(wellsection::DepthDomain domain)
 {
   if (m_domain == domain)
     return;
-  m_domain = domain;
+  notifyAgentStructuralChange(); m_domain = domain;
   rebuildFiltered();
   applyLayout();
   if (m_autofit)
@@ -784,7 +784,7 @@ void WellSectionPanel::setLinkOverrides(
     const QVector<wellsection::LinkOverride> &overrides)
 {
   m_linkOverrides = overrides;
-  m_st.linkOverrides = overrides;
+  m_st.linkOverrides = overrides; notifyAgentDisplayStateChanged();
   for (auto *g : m_gapItems)
     g->update();
 }
@@ -824,7 +824,7 @@ void WellSectionPanel::toggleLink(int gap, const QString &topName,
     }
   if (!replaced)
     m_linkOverrides.push_back(key);
-  m_st.linkOverrides = m_linkOverrides;
+  m_st.linkOverrides = m_linkOverrides; notifyAgentDisplayStateChanged();
   for (auto *g : m_gapItems)
     g->update();
   emit linkOverridesChanged(m_linkOverrides);
@@ -847,7 +847,7 @@ QString WellSectionPanel::topsCsv() const
 
 void WellSectionPanel::fitToView()
 {
-  m_autofit = true;
+  const auto agentGuard = makeAgentInternalGuard(); m_autofit = true;
   // 拟合口径用「无滚动条视口」+显式扣条：AsNeeded 滚动条本身吃视口——
   // 按带条视口铺排会让内容恰好卡在条界上，条显隐↔resize↔refit 自激
   // 闪动（4 井内容宽≈视口宽时恒发）。条是否常驻可由布局确定推出：
@@ -1061,7 +1061,7 @@ void WellSectionPanel::rebuildFiltered()
   m_st.tpl = m_tpl;
   if(std::any_of(m_st.wells.begin(),m_st.wells.end(),[](const auto &w){return w.correlationTops.has_value();}))
     for(auto &track:m_st.tpl.tracks)if(track.kind==wellsection::TrackKind::Zone)track.title=QObject::tr("地震层位");
-  m_st.seismicOn = m_seismicOn;
+  applyAgentTrackProjection(); m_st.seismicOn = m_seismicOn;
   m_st.selected = -1;
   for (int i = 0; i < m_st.wells.size(); ++i)
     if (m_st.wells[i].id == m_selectedId)
@@ -1281,7 +1281,7 @@ void WellSectionPanel::moveWell(int from, int to)
   if (from < 0 || from >= m_wells.size() || to < 0 || to >= m_wells.size() ||
       from == to)
     return;
-  m_wells.move(from, to);
+  notifyAgentStructuralChange(); m_wells.move(from, to);
   m_ids.move(from, to);
   clearStrip();
   rebuildFiltered();
@@ -1301,7 +1301,7 @@ void WellSectionPanel::removeWellAt(int index)
 {
   if (index < 0 || index >= m_wells.size())
     return;
-  m_wells.removeAt(index);
+  notifyAgentStructuralChange(); m_wells.removeAt(index);
   m_ids.removeAt(index);
   clearStrip();
   rebuildFiltered();
@@ -1329,7 +1329,7 @@ void WellSectionPanel::openWellsDialog()
   const QStringList ids = dlg.selectedIds();
   if (ids == m_ids)
     return;
-  m_ids = ids;
+  notifyAgentStructuralChange(); m_ids = ids;
   m_wells.clear();
   clearStrip();
   rebuildFiltered();
@@ -1368,7 +1368,7 @@ QStringList WellSectionPanel::generateFromSelection()
       wellsection::orderWellsByPosition(usable, positioned);
   if (ordered == m_ids)
     return ordered;
-  m_ids = ordered;
+  notifyAgentStructuralChange(); m_ids = ordered;
   m_wells.clear();
   clearStrip();
   rebuildFiltered();
@@ -1380,7 +1380,7 @@ QStringList WellSectionPanel::generateFromSelection()
 
 void WellSectionPanel::openTracksDialog()
 {
-  WellSectionTracksDialog dlg(m_tpl, m_mnemonicChoices, this);
+  WellSectionTracksDialog dlg(effectiveSectionTemplateForDialog(), m_mnemonicChoices, this);
   dlg.setTopNames(wellsection::orderedTopNames(m_wells));
   if (dlg.exec() != QDialog::Accepted)
     return;
@@ -1440,7 +1440,7 @@ void WellSectionPanel::applyTopsSourceFromMenu(const QString &assetId)
 void WellSectionPanel::applyTemplateFromDialog(
     const wellsection::SectionTemplate &t)
 {
-  setSectionTemplate(t);
+  markAgentNextTemplateUserAccepted(); setSectionTemplate(t);
   panelSettings().setValue(
       QStringLiteral("wellSection/template"),
       QJsonDocument(m_tpl.toJson()).toJson(QJsonDocument::Compact));

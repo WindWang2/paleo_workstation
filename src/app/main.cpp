@@ -9,6 +9,7 @@
 #include "agentwelldisplaywiring.h" // K2：原生单井曲线视图显示原子装配
 #include "agentseismicdisplaywiring.h" // L2：原生地震剖面导航与显示原子装配
 #include "agentseismic3ddisplaywiring.h" // M5：已加载主三维场景显示原子装配
+#include "agentwellsectiondisplaywiring.h" // M2：已加载主连井图件显示与检查原子装配
 #include "../workflow/aichatcontroller.h" // I3/I4：aiChat()->toolRunner() 需完整类型
 #include "capabilityhostwiring.h"
 #include "workflow/commanddispatcher.h"
@@ -424,6 +425,9 @@ int main(int argc, char *argv[])
   // M5：已加载主三维地震场景显示与缓存检查原子（八个精确名）——主窗 3D
   // 面板与 AI 接线完成后接入 runner 生产链；适配器与主窗同寿命，幂等。
   installAgentSeismic3DDisplay(ctx.aiChat()->toolRunner(), &ctx, &window);
+  // M2：已加载主连井图件显示与检查原子（paleo.section_view_* 精确八名）——
+  // 主窗主连井面板（不登记 fence 子图）与 AI 接线完成后接入 runner 生产链。
+  installAgentWellSectionDisplay(ctx.aiChat()->toolRunner(), &ctx, &window);
   // 方向68：Python 脚本面（服务/编排在 AppContext，面板只渲染 + 发意图）。
   // 结果导入意图在组装根接 DataImportService——视图不碰 io；未打开工程时
   // 导入如实失败并把原因回写控制台。

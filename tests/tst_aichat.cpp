@@ -357,7 +357,7 @@ void TestAiChat::configBuildsCompletionsUrl() {
 
 void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const QVector<AiToolSpec> tools = builtinAiToolSpecs();
-  QCOMPARE(tools.size(), 78); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3) + L2(+7) + M3(+1) + M4(+2) + M5(+8)
+  QCOMPARE(tools.size(), 86); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3) + L2(+7) + M3(+1) + M4(+2) + M5(+8) + M2(+8)
   QStringList names;
   for (const AiToolSpec &spec : tools) {
     QVERIFY2(!spec.name.isEmpty(), "工具必须有稳定 key");
@@ -381,7 +381,8 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
                spec.name==QLatin1String("paleo.clear_well_selection") ||
                spec.name==QLatin1String("paleo.well_view_list") ||
                spec.name==QLatin1String("paleo.seismic_view_list") ||
-               spec.name==QLatin1String("paleo.seismic3d_view_list"),"工具必须有必填参数");
+               spec.name==QLatin1String("paleo.seismic3d_view_list") ||
+               spec.name==QLatin1String("paleo.section_view_list"),"工具必须有必填参数");
     }
     for(const auto &key:required)QVERIFY(properties.contains(key.toString()));
     QCOMPARE(inputSchema.value("additionalProperties"),QJsonValue(false));
@@ -434,6 +435,10 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
     "paleo.seismic3d_view_set_camera", "paleo.seismic3d_view_set_render",
     "paleo.seismic3d_view_set_transfer", "paleo.seismic3d_view_set_overlays",
     "paleo.seismic3d_view_clear_overrides",
+    // M2：已加载连井图件显示与结构化检查原子（精确八名）。
+    "paleo.section_view_list", "paleo.section_view_get", "paleo.section_view_inspect",
+    "paleo.section_view_set_layout", "paleo.section_view_set_tracks", "paleo.section_view_set_datum",
+    "paleo.section_view_set_window", "paleo.section_view_clear_overrides",
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs",
     // M3：有预算按需声明选择工具。

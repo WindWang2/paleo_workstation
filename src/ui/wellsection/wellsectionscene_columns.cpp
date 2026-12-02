@@ -210,7 +210,7 @@ void ColumnItem::paintCurveTrack(QPainter *p, const QRectF &trackRect,
                                  const wellsection::TrackSpec &tr, int trackIdx)
 {
   const wellsection::Well &w = m_st->wells[m_index];
-  const double innerL = trackRect.left() + 2.0;
+  const double localInnerL = 2.0;
   const double innerW = trackRect.width() - 4.0;
   if (innerW <= 1.0)
     return;
@@ -229,7 +229,7 @@ void ColumnItem::paintCurveTrack(QPainter *p, const QRectF &trackRect,
     if (!curve || curve->depths.size() < 2)
       continue;
 
-    // 路径缓存键：道序 × 曲线序。
+    // 路径缓存键：道序 × 曲线序（使用道局部 x 坐标，改 gapPx/间距模式不偏移）。
     const quint64 pathKey = (quint64(trackIdx) << 8) | quint64(ci);
     QPainterPath path = m_pathCache.value(pathKey);
     QPainterPath sand;
@@ -247,7 +247,7 @@ void ColumnItem::paintCurveTrack(QPainter *p, const QRectF &trackRect,
       });
       const double cutNorm = curveNorm(cs, tr.cutoff);
       const double xCut = std::isfinite(cutNorm)
-                              ? innerL + cutNorm * innerW
+                              ? localInnerL + cutNorm * innerW
                               : qQNaN(); // 砂充填边界 x
 
       // 逐像素行 min/max 抽稀：一行的样点收成一段横条，行间以折线
@@ -270,8 +270,8 @@ void ColumnItem::paintCurveTrack(QPainter *p, const QRectF &trackRect,
         if (buildSand && rowHasSand)
         {
           const double fx = rowAllSand ? rowMaxX : xCut;
-          if (std::isfinite(fx) && fx > innerL + 0.2)
-            sand.addRect(innerL, y - 0.5, fx - innerL, 1.0);
+          if (std::isfinite(fx) && fx > localInnerL + 0.2)
+            sand.addRect(localInnerL, y - 0.5, fx - localInnerL, 1.0);
         }
       };
       for (int k = 0; k < n; ++k)
@@ -296,7 +296,7 @@ void ColumnItem::paintCurveTrack(QPainter *p, const QRectF &trackRect,
           pathStarted = false;
           continue;
         }
-        const double sx = qBound(innerL, innerL + nx * innerW, innerL + innerW);
+        const double sx = qBound(localInnerL, localInnerL + nx * innerW, localInnerL + innerW);
         const int row = int(yD);
         if (row != prevRow)
         {
@@ -327,6 +327,7 @@ void ColumnItem::paintCurveTrack(QPainter *p, const QRectF &trackRect,
     {
       p->save();
       p->setClipRect(trackRect.intersected(exposed));
+      p->translate(trackRect.left(), 0.0);
       if (m_st->theme.sand.alpha() == 0)
       {
         // 简洁主题：不充底色也不描行边（逐行矩形描边会成黑杠），
@@ -343,6 +344,7 @@ void ColumnItem::paintCurveTrack(QPainter *p, const QRectF &trackRect,
 
     p->save();
     p->setClipRect(trackRect.intersected(exposed));
+    p->translate(trackRect.left(), 0.0);
     p->setPen(QPen(cs.color.isValid() ? cs.color : m_st->theme.text, 1.2));
     p->setBrush(Qt::NoBrush);
     p->drawPath(path);

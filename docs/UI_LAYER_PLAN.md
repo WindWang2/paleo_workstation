@@ -241,6 +241,9 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 **实测（2026-12-01，codex/paleo-m5-agent-seismic3d-display-atoms-20261201）：paleomainwindow.cpp 987 行（家族 39 TU）**
 新增 `_agent_seismic3ddisplay.cpp` 承载 M5 主三维场景适配器工厂
 （`attachAgentSeismic3DDisplay`——只登记主窗 `m_seismic3dPanel`，本 TU 不直连 Qgs）。
+**实测（2026-12-01，codex/paleo-m2-agent-wellsection-display-atoms-20261201）：paleomainwindow.cpp 987 行（家族 39 TU）**
+新增 `_agent_wellsectiondisplay.cpp` 承载 M2 连井图件显示适配器工厂
+（`attachAgentWellSectionDisplay`——主 WellSectionPanel 的窄接线，本 TU 不直连 Qgs）。
 
 撤销作用域由当前窗口内的焦点和编辑模式决定。Qt 原生历史由 `QUndoGroup` 管理，
 断层和工作台属性历史通过同一路由查询可用性和执行结果。项目切换、只读状态和
@@ -262,6 +265,7 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 | `_agent_welldisplay.cpp` | 22 | 助手井曲线视图适配器工厂（K2，2026-11-30） |
 | `_agent_seismicdisplay.cpp` | 23 | 助手地震主剖面适配器工厂（L2，2026-11-30） |
 | `_agent_seismic3ddisplay.cpp` | 24 | 助手主三维场景适配器工厂（M5，2026-12-01） |
+| `_agent_wellsectiondisplay.cpp` | 22 | 助手连井图件显示适配器工厂（M2，2026-12-01） |
 | `_agentimport.cpp` | 118 | 助手文件导入、确认与对话回执 |
 | `_sources.cpp` | 26 | 来源命令异步接线；视图仅转发意图和呈现结果（2026-11-05） |
 | `_attach.cpp` | 881 | 壳接线聚合胶水：attachWorkflows 入口 + 静态辅助 + 跨页图层显隐 |

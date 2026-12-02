@@ -18,6 +18,7 @@
 #include <gdal.h>
 #include <cpl_conv.h>
 #include <ogr_srs_api.h>
+#include <ogr_spatialref.h>
 
 #include <QDir>
 #include <QMetaObject>
@@ -136,7 +137,7 @@ bool crsIsGeographic(const std::string &wkt)
     return false;
   OGRSpatialReferenceH srs = OSRNewSpatialReference(nullptr);
   bool geographic = false;
-  if (OSRSetFromUserInput(srs, wkt.c_str()) == OGRERR_NONE)
+  if (OSRSetFromUserInputEx(srs, wkt.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE)
     geographic = OSRIsGeographic(srs) != 0;
   OSRDestroySpatialReference(srs);
   return geographic;
@@ -150,7 +151,7 @@ QString linearUnitOf(const std::string &wkt)
     return QStringLiteral("m");
   OGRSpatialReferenceH srs = OSRNewSpatialReference(nullptr);
   QString unit = QStringLiteral("m");
-  if (OSRSetFromUserInput(srs, wkt.c_str()) == OGRERR_NONE)
+  if (OSRSetFromUserInputEx(srs, wkt.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE)
   {
     // 签名：double OSRGetLinearUnits(srs, char **name)——返回「1 单位 = 多少米」，
     // 单位名经 char** 出参给出（须 CPLFree）。
@@ -172,8 +173,8 @@ bool crsCompatible(const std::string &a, const std::string &b)
   OGRSpatialReferenceH sa = OSRNewSpatialReference(nullptr);
   OGRSpatialReferenceH sb = OSRNewSpatialReference(nullptr);
   bool same = false;
-  if (OSRSetFromUserInput(sa, a.c_str()) == OGRERR_NONE &&
-      OSRSetFromUserInput(sb, b.c_str()) == OGRERR_NONE)
+  if (OSRSetFromUserInputEx(sa, a.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE &&
+      OSRSetFromUserInputEx(sb, b.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE)
     same = OSRIsSame(sa, sb) != 0;
   OSRDestroySpatialReference(sa);
   OSRDestroySpatialReference(sb);

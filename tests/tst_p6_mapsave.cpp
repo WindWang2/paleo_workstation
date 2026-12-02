@@ -273,13 +273,18 @@ private slots:
     QgsFeature added(layer->fields());
     added.setGeometry(QgsGeometry::fromWkt("POLYGON((8 8, 9 8, 9 9, 8 8))"));
     QVERIFY(layer->addFeature(added));
+    const int undo = layer->undoStack()->count();
+    QVERIFY(undo > 0);
     f.controller.setSaveFaultForTest(MapVersionController::SaveFault::RetainCitations);
     const auto saved = f.controller.saveVersion("D61", {}, &error);
     QVERIFY2(saved.version == 1, qPrintable(error));
     QVERIFY(error.contains(QStringLiteral("引用保留")));
     QCOMPARE(f.controller.lastSaveOutcome().kind, MapVersionController::SaveOutcome::Kind::SavedFollowUpPending);
     QCOMPARE(f.controller.lastSaveOutcome().stage, QStringLiteral("retain"));
-    QVERIFY(!layer->isEditable());
+    // #1006：引用保留未完成前不得提交工作副本、不得清空撤销栈。
+    QVERIFY(layer->isEditable());
+    QCOMPARE(layer->undoStack()->count(), undo);
+    QVERIFY(layer->undoStack()->canUndo());
     f.controller.setSaveFaultForTest(MapVersionController::SaveFault::None);
     error.clear();
     const auto retry = f.controller.saveVersion("D61", {}, &error);
@@ -288,6 +293,8 @@ private slots:
     QCOMPARE(f.versions.versions("D61").size(), 1);
     QCOMPARE(f.controller.lastSaveOutcome().kind, MapVersionController::SaveOutcome::Kind::Saved);
     QCOMPARE(f.controller.lastSaveOutcome().stage, QStringLiteral("complete"));
+    QVERIFY(!layer->isEditable());
+    QCOMPARE(layer->undoStack()->count(), 0);
     error.clear();
     const auto next = f.controller.saveVersion("D61", {}, &error);
     QVERIFY2(error.isEmpty(), qPrintable(error));

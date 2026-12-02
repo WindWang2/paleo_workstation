@@ -1287,22 +1287,25 @@ void MappingWorkbench::confirmMaterializedExplanations(const QString &layerId) {
     return;
   loadDraftExplanations(layerId);
   auto &entries = m_generatedExplanations[layerId];
-  bool modified = false;
+  QHash<QString, QVariantMap> previous;
   for (const QString &uid : uids) {
     if (!entries.contains(uid))
       continue;
     auto generated = entries.value(uid);
     if (generated.value(QStringLiteral("materialized")).toBool())
       continue;
+    previous.insert(uid, generated);
     generated.insert(QStringLiteral("materialized"), true);
     entries.insert(uid, generated);
-    modified = true;
   }
-  if (!modified)
+  if (previous.isEmpty())
     return;
   QString writeError;
-  if (!saveDraftExplanations(layerId, &writeError))
+  if (!saveDraftExplanations(layerId, &writeError)) {
+    for (auto it = previous.cbegin(); it != previous.cend(); ++it)
+      entries.insert(it.key(), it.value());
     emit errorOccurred(writeError.isEmpty() ? tr("自动解释草稿未能写入") : writeError);
+  }
 }
 
 void MappingWorkbench::abortPendingMaterializedExplanations(const QString &layerId) {

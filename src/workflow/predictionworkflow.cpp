@@ -179,7 +179,7 @@ QString paleo::workflow_detail::writeOnnxRaster( const QString &path, const QVec
   else
   {
     OGRSpatialReference srs;
-    if ( srs.SetFromUserInput( DataCatalog::localGridCrsWkt().toUtf8().constData() ) == OGRERR_NONE )
+    if ( srs.SetFromUserInput( DataCatalog::localGridCrsWkt().toUtf8().constData(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get() ) == OGRERR_NONE )
     {
       char *wkt = nullptr;
       if ( srs.exportToWkt( &wkt ) == OGRERR_NONE && wkt )

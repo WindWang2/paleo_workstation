@@ -38,8 +38,13 @@ bool maskOutput(const paleo::strat::SeismicUnitInput &input,const QString &path,
   double expected[6],actual[6];transform(input,expected);
   if(GDALGetGeoTransform(ds.get(),actual)!=CE_None)return failure(error,QStringLiteral("预测输出缺少坐标定位"));
   for(int i=0;i<6;++i)if(std::abs(actual[i]-expected[i])>1e-7)return failure(error,QStringLiteral("预测输出坐标定位与层段网格不一致"));
-  OGRSpatialReference source,target;source.SetFromUserInput(input.crs.toUtf8().constData());target.SetFromUserInput(GDALGetProjectionRef(ds.get()));
-  if(!source.IsSame(&target))return failure(error,QStringLiteral("预测输出坐标系与层段网格不一致"));
+  // #1125：与 nativereference 同一纪律，禁止把 CRS 当文件路径/URL 打开。
+  OGRSpatialReference source,target;
+  const auto *limits=OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get();
+  if(source.SetFromUserInput(input.crs.toUtf8().constData(),limits)!=OGRERR_NONE||
+     target.SetFromUserInput(GDALGetProjectionRef(ds.get()),limits)!=OGRERR_NONE||
+     !source.IsSame(&target))
+    return failure(error,QStringLiteral("预测输出坐标系与层段网格不一致"));
   QVector<float> values(input.samples.size());const auto band=GDALGetRasterBand(ds.get(),1);
   if(GDALRasterIO(band,GF_Read,0,0,input.columns,input.rows,values.data(),input.columns,input.rows,GDT_Float32,0,0)!=CE_None)
     return failure(error,QStringLiteral("不能读取层段预测输出"));

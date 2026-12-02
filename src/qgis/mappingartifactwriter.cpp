@@ -19,6 +19,7 @@
 #include <memory>
 #include <cpl_string.h>
 #include <gdal.h>
+#include <ogr_spatialref.h>
 #include <qgsattributetableconfig.h>
 #include <qgsfeature.h>
 #include <qgsvectorlayer.h>
@@ -356,7 +357,7 @@ bool pointGeoPackage(const QString &path, const QVariantList &points,
   layerOptions = CSLSetNameValue(layerOptions, "GEOMETRY_NAME", geom.toUtf8().constData());
   const auto srs = OSRNewSpatialReference(nullptr);
   const auto wkt = reference.toWkt(Qgis::CrsWktVariant::Wkt2_2019).toUtf8();
-  const auto layer = srs && OSRSetFromUserInput(srs, wkt.constData()) == OGRERR_NONE
+  const auto layer = srs && OSRSetFromUserInputEx(srs, wkt.constData(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE
                          ? GDALDatasetCreateLayer(ds, "features", srs, wkbPoint, layerOptions) : nullptr;
   if (srs) OSRDestroySpatialReference(srs);
   CSLDestroy(layerOptions);

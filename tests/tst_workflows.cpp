@@ -148,6 +148,53 @@ private slots:
     QVERIFY(!UnitRaster::maskOutputLikeInput(source,output,&error));
   }
 
+  void unitRasterMaskRejectsExternalCrsInput() {
+    // #1125：maskOutput 比较 CRS 必须带 SET_FROM_USER_INPUT_LIMITATIONS，
+    // 拒绝 http / 文件路径 / ogr 定位器，且不触发网络或文件访问。
+    QTemporaryDir dir;
+    paleo::strat::SeismicUnitInput input;
+    input.rows = 2;
+    input.columns = 2;
+    input.extent = QRectF(500000, 4000000, 20, 20);
+    input.crs = QgsCoordinateReferenceSystem(QStringLiteral("EPSG:32650")).toWkt();
+    input.samples = {1, 2, 3, 4};
+    QString error;
+    const auto source = dir.filePath(QStringLiteral("input.tif"));
+    const auto output = dir.filePath(QStringLiteral("output.tif"));
+    QVERIFY2(UnitRaster::writeInput(input, source, &error), qPrintable(error));
+    QVERIFY(QFile::copy(source, output));
+    auto *ds = GDALOpen(output.toUtf8().constData(), GA_Update);
+    QVERIFY(ds);
+    float values[4] = {9, 9, 9, 9};
+    QCOMPARE(GDALRasterIO(GDALGetRasterBand(ds, 1), GF_Write, 0, 0, 2, 2, values, 2, 2, GDT_Float32, 0, 0), CE_None);
+    GDALClose(ds);
+
+    const auto wktPath = dir.filePath(QStringLiteral("realcrs.wkt"));
+    {
+      QFile file(wktPath);
+      QVERIFY(file.open(QIODevice::WriteOnly));
+      QCOMPARE(file.write(input.crs.toUtf8()), qsizetype(input.crs.toUtf8().size()));
+    }
+    const QFileInfo probe(wktPath);
+    const auto mtime = probe.lastModified();
+    const auto size = probe.size();
+    const QStringList rejected{
+        QStringLiteral("http://example.com/x"),
+        QStringLiteral("/etc/passwd"),
+        QStringLiteral("ogr://memory"),
+        wktPath};
+    for (const auto &crs : rejected) {
+      input.crs = crs;
+      error.clear();
+      QVERIFY2(!UnitRaster::maskOutput(input, output, &error), qPrintable(crs));
+      QVERIFY2(error.contains(QStringLiteral("坐标")), qPrintable(error + QLatin1Char(' ') + crs));
+    }
+    QCOMPARE(QFileInfo(wktPath).lastModified(), mtime);
+    QCOMPARE(QFileInfo(wktPath).size(), size);
+    input.crs = QgsCoordinateReferenceSystem(QStringLiteral("EPSG:32650")).toWkt();
+    QVERIFY2(UnitRaster::maskOutput(input, output, &error), qPrintable(error));
+  }
+
   void initTestCase()
   {
     QVERIFY( QgsApplication::instance() != nullptr );

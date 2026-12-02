@@ -429,20 +429,8 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
     const auto status = m_projectStore ? m_projectStore->enqueueWrite(commit) : commit();
     if (!status.ok) { if (err && err->isEmpty()) *err = status.error; return false; }
     j.savedVersion = result.version;
-    if (m_saveCapture) m_saveCapture->version = result.version;
-    QString commitError;
-    if (!commitCapturedEdits(&commitError)) {
-      j.followUpPending = true;
-      if (m_saveCapture) {
-        m_saveCapture->pendingStage = QStringLiteral("work_commit");
-        m_saveCapture->provenance = j.prepared.provenance;
-      }
-      j.error = tr("版本已保存（v%1），后续工作副本提交未完成：%2").arg(result.version).arg(commitError);
-      if (err) *err = j.error;
-      emit versionSaved(j.input.horizon, result.version);
-      return true;
-    }
     if (m_saveCapture) {
+      m_saveCapture->version = result.version;
       m_saveCapture->pendingStage = QStringLiteral("retain");
       m_saveCapture->provenance = j.prepared.provenance;
     }
@@ -455,6 +443,17 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
       j.retainPending = true;
       j.error = tr("版本已保存（v%1），引用保留未完成：%2").arg(result.version).arg(retainError);
       if (err) *err = j.error;
+      emit versionSaved(j.input.horizon, result.version);
+      return true;
+    }
+    QString commitError;
+    if (!commitCapturedEdits(&commitError)) {
+      j.followUpPending = true;
+      if (m_saveCapture) m_saveCapture->pendingStage = QStringLiteral("work_commit");
+      j.error = tr("版本已保存（v%1），后续工作副本提交未完成：%2").arg(result.version).arg(commitError);
+      if (err) *err = j.error;
+      emit versionSaved(j.input.horizon, result.version);
+      return true;
     }
     emit versionSaved(j.input.horizon, result.version); return true;
   };

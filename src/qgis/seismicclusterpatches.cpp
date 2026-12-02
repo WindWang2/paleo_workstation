@@ -104,7 +104,7 @@ bool SeismicClusterPatches::polygonize(const QString &rasterPath, const QString 
   Dataset out(driver->Create(outputPath.toUtf8().constData(), 0, 0, 0, GDT_Unknown, nullptr), close);
   if (!out) return fail(error, QObject::tr("无法创建聚类面文件"));
   OGRSpatialReference crs;
-  if (!crsWkt.isEmpty() && crs.SetFromUserInput(crsWkt.toUtf8().constData()) != OGRERR_NONE)
+  if (!crsWkt.isEmpty() && crs.SetFromUserInput(crsWkt.toUtf8().constData(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) != OGRERR_NONE)
     return fail(error, QObject::tr("聚类栅格坐标系无效"));
   auto *layer = out->CreateLayer("cluster_patches", crsWkt.isEmpty() ? src->GetSpatialRef() : &crs, wkbPolygon);
   if (!layer || !addField(layer, "cluster_id", OFTInteger) || !addField(layer, "patch_id", OFTInteger64) ||

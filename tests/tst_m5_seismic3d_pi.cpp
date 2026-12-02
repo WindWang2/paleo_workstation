@@ -1,6 +1,6 @@
 // 层：测试壳
 // M5 真实 Pi 连续链：锁定 Pi/Node 运行时 + 回环受控模型端点 → 生产工具表/
-// Controller/Runner/Host → 真实主三维面板。三个用户轮覆盖 8 个工具，并在
+// Controller/Runner/Host → 真实主三维面板。四个用户轮覆盖 8 个工具，并在
 // Agent 修改与 clear 之间插入用户原生相机/色标动作。
 #include "k2_well_display_hostfixture.h"
 
@@ -248,13 +248,34 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
 
     Seen seen;
     int turnIndex = 0;
+    bool m5Declared = false;
+    QVector<int> m5DeclarationExpectation;
     const auto fail = [&seen](QString *out, const QString &problem) {
         seen.problem = problem;
         *out = QStringLiteral("problem: ") + problem;
         return QVector<ToolCall>{};
     };
+    const auto selectM5 = [&] {
+        QJsonArray tools;
+        for (const QString &name : {kList, kGet, kInspect, kCamera, kRender, kTransfer, kOverlays, kClear})
+            tools.append(name);
+        return call(QStringLiteral("select"), QStringLiteral("paleo.select_tools"),
+                    QJsonObject{{QStringLiteral("mode"), QStringLiteral("add")},
+                                {QStringLiteral("tools"), tools}});
+    };
     model.script = [&](const QVector<Delivered> &turn, QString *out) -> QVector<ToolCall> {
-        if (turn.isEmpty()) {
+        if (turn.isEmpty())
+            m5Declared = false;
+        for (const Delivered &d : turn)
+            if (d.name == QLatin1String("paleo.select_tools"))
+                m5Declared = true;
+        m5DeclarationExpectation.append(m5Declared ? 1 : 0);
+
+        if (turn.isEmpty())
+            return {selectM5()};
+        if (turn.size() == 1 && turn.last().name == QLatin1String("paleo.select_tools")) {
+            if (!turn.last().ok())
+                return fail(out, turn.last().code());
             if (turnIndex == 0) return {call(QStringLiteral("l"), kList, {})};
             if (turnIndex == 1)
                 return {call(QStringLiteral("r"), kRender,
@@ -266,11 +287,15 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
             return {call(QStringLiteral("g0"), kGet,
                          QJsonObject{{QStringLiteral("view_ref"), seen.viewRef}})};
         }
-        const Delivered &last = turn.last();
+        QVector<Delivered> toolTurn;
+        for (const Delivered &d : turn)
+            if (d.name != QLatin1String("paleo.select_tools"))
+                toolTurn.append(d);
+        const Delivered &last = toolTurn.last();
         if (!last.ok())
             return fail(out, last.name + QStringLiteral(": ") + last.code());
         if (turnIndex == 0) {
-            if (turn.size() == 1) {
+            if (toolTurn.size() == 1) {
                 const QJsonArray views = last.payload.value(QStringLiteral("views")).toArray();
                 if (views.size() != 1) return fail(out, QStringLiteral("expected one view"));
                 seen.viewRef = text(views.first().toObject(), QStringLiteral("view_ref"));
@@ -279,7 +304,7 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
                                          {QStringLiteral("sections"),
                                           QJsonArray{QStringLiteral("horizons")}}})};
             }
-            if (turn.size() == 2) {
+            if (toolTurn.size() == 2) {
                 seen.firstGet = last.payload;
                 seen.contentRef = text(last.view(), QStringLiteral("content_ref"));
                 seen.token = text(last.payload, QStringLiteral("state_token"));
@@ -308,7 +333,7 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
                                           QJsonArray{QJsonObject{{QStringLiteral("row"), 0},
                                                                  {QStringLiteral("column"), 0}}}}})};
             }
-            if (turn.size() == 3) {
+            if (toolTurn.size() == 3) {
                 if (last.payload.value(QStringLiteral("points")).toArray().isEmpty())
                     return fail(out, QStringLiteral("inspect returned no points"));
                 *out = QStringLiteral("state=ready inspected=1 plane=%1").arg(seen.inlinePlane);
@@ -321,51 +346,53 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
                                {QStringLiteral("state_token"), seen.token}};
         };
         if (turnIndex == 1) {
-            if (turn.size() <= 4)
+            if (toolTurn.size() <= 4)
                 seen.token = text(last.payload, QStringLiteral("state_token"));
-            if (turn.size() == 1) {
+            if (toolTurn.size() == 1) {
                 QJsonObject args = common();
                 args.insert(QStringLiteral("preset"), QStringLiteral("top"));
                 return {call(QStringLiteral("c"), kCamera, args)};
             }
-            if (turn.size() == 2) {
+            if (toolTurn.size() == 2) {
                 QJsonObject args = common();
                 args.insert(QStringLiteral("action"), QStringLiteral("preset"));
                 args.insert(QStringLiteral("preset_id"), seen.tfPresetId);
                 return {call(QStringLiteral("t"), kTransfer, args)};
             }
-            if (turn.size() == 3) {
+            if (toolTurn.size() == 3) {
                 QJsonObject args = common();
                 args.insert(QStringLiteral("horizons"),
                             QJsonArray{QJsonObject{{QStringLiteral("row_ref"), seen.rowRef},
                                                    {QStringLiteral("visible"), false}}});
                 return {call(QStringLiteral("o"), kOverlays, args)};
             }
-            if (turn.size() == 4) {
-                return {call(QStringLiteral("g2"), kGet,
-                             QJsonObject{{QStringLiteral("view_ref"), seen.viewRef}})};
-            }
-            if (turn.size() == 5) {
-                seen.token = text(last.payload, QStringLiteral("state_token"));
+            if (toolTurn.size() == 4) {
                 *out = QStringLiteral("camera=top tf=1 row_hidden=1");
                 return {};
             }
         }
         if (turnIndex == 2) {
-            if (turn.size() == 1) {
+            if (toolTurn.size() == 1) {
+                seen.token = text(last.payload, QStringLiteral("state_token"));
+                *out = QStringLiteral("state confirmed");
+                return {};
+            }
+        }
+        if (turnIndex == 3) {
+            if (toolTurn.size() == 1) {
                 seen.token = text(last.payload, QStringLiteral("state_token"));
                 return {call(QStringLiteral("cl"), kClear,
                              QJsonObject{{QStringLiteral("view_ref"), seen.viewRef},
                                          {QStringLiteral("content_ref"), seen.contentRef},
                                          {QStringLiteral("state_token"), seen.token}})}; 
             }
-            if (turn.size() == 2) {
+            if (toolTurn.size() == 2) {
                 if (text(last.payload, QStringLiteral("status")) != QLatin1String("cleared"))
                     return fail(out, QStringLiteral("clear status"));
                 return {call(QStringLiteral("g3"), kGet,
                              QJsonObject{{QStringLiteral("view_ref"), seen.viewRef}})};
             }
-            if (turn.size() == 3) {
+            if (toolTurn.size() == 3) {
                 *out = QStringLiteral("cleared=1 camera=front tf=0 horizon=1 color=gray");
                 return {};
             }
@@ -388,6 +415,9 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
     QCOMPARE(panel.viewport()->camera().Pitch(), 89.9f);
     QVERIFY(!panel.viewport()->isHorizonVisible(1));
 
+    runTurn(QStringLiteral("inspect the resulting display state"));
+    QVERIFY2(seen.problem.isEmpty(), qPrintable(chat.messages().last().content));
+
     panel.viewport()->setPresetView(seismic::SeismicCameraController::PresetView::Front);
     panel.setColorMap(seismic::Seismic3DColorMap::preset(QStringLiteral("灰度")));
     runTurn(QStringLiteral("the user took over camera and color; clear only your remaining overrides"));
@@ -396,13 +426,15 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
     QCOMPARE(panel.colorMap().name(), QStringLiteral("灰度"));
     QVERIFY(!panel.isTransferFunctionEnabled());
     QVERIFY(panel.viewport()->isHorizonVisible(1));
-    QCOMPARE(requested.size(), 3 + 5 + 3);
+    QCOMPARE(requested.size(), 3 + 4 + 1 + 3 + 4);
 
-    for (const QJsonObject &body : model.bodies) {
+    QCOMPARE(model.bodies.size(), m5DeclarationExpectation.size());
+    for (int bodyIndex = 0; bodyIndex < model.bodies.size(); ++bodyIndex) {
+        const QJsonObject &body = model.bodies[bodyIndex];
         const QJsonArray tools = body.value(QStringLiteral("tools")).toArray();
         for (const QString &name : {kList, kGet, kInspect, kCamera, kRender, kTransfer,
                                     kOverlays, kClear})
-            QCOMPARE(countName(tools, name), 1);
+            QCOMPARE(countName(tools, name), m5DeclarationExpectation[bodyIndex]);
         const QString serialized = QString::fromUtf8(
             QJsonDocument(body).toJson(QJsonDocument::Compact));
         QVERIFY(!serialized.contains(QStringLiteral("host_tool_bindings")));

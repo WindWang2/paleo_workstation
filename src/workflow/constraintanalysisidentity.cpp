@@ -209,8 +209,10 @@ bool resolveAnalysisIdentity( const QString &projectDir, const QString &horizon,
       out.constraintHorizon = horizon.trimmed();
     return true;
   }
-  // 无 UnitSelection：工程已有方案 → 正式分析必须先选单元，界面名不可驱动。
-  if( projectHasAnalysisScheme( projectDir ) )
+  // #972：requiresSubInterval 的单因素/插值/厚度成果，工程已有方案时必须先选单元。
+  if( ( paleo::strat::requiresSubInterval( QStringLiteral( "single_factor" ) )
+        || paleo::strat::requiresSubInterval( QStringLiteral( "thickness" ) ) )
+      && projectHasAnalysisScheme( projectDir ) )
     return fail( QStringLiteral( "单因素/插值分析须先在层段选择器选定具体子层段（S1–S4）；层位名不可驱动正式成果" ) );
   // legacy 工程（无任何已提交方案，不存在可选单元）：成果键回落入口 horizon。
   out.hasUnit = false;

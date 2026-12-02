@@ -1169,8 +1169,8 @@ void ConstraintWorkflow::finalizeFactorEvidence( const QString &versionId, const
   const auto unit = paleo::strat::fromMap( params.value( QStringLiteral( "unitSelection" ) ).toMap() );
   if ( !unit.isValid() )
     return;
-  const auto result =
-      paleo::factor_evidence::confirmVersionEvidence( catalog(), projectDir(), versionId, unit );
+  const auto result = paleo::factor_evidence::publishMappingEvidence(
+      catalog(), projectDir(), versionId, unit, QStringLiteral( "single_factor" ), versionId );
   if ( !result.evidenceConfirmed )
     emit factorEvidencePending( versionId, result.pendingReason );
 }

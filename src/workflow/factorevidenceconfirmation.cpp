@@ -106,6 +106,28 @@ Confirmation confirmVersionEvidence( DataCatalog *catalog, const QString &projec
                                 syncAnalysisResults( catalog, projectDir ) );
 }
 
+Confirmation publishMappingEvidence( DataCatalog *catalog, const QString &projectDir,
+                                     const QString &versionId, const paleo::strat::UnitSelection &unit,
+                                     const QString &kind, const QString &payloadRef )
+{
+  auto result = confirmVersionEvidence( catalog, projectDir, versionId, unit );
+  if( !result.evidenceConfirmed && catalog && catalog->versionById( versionId ).id == versionId )
+  {
+    const auto existing = catalog->versionById( versionId ).extra.value( QStringLiteral( "evidence_pending" ) ).toMap();
+    if( !existing.isEmpty() )
+    {
+      QVariantMap pending = existing;
+      if( !kind.isEmpty() )
+        pending.insert( QStringLiteral( "kind" ), kind );
+      if( !payloadRef.isEmpty() )
+        pending.insert( QStringLiteral( "payloadRef" ), payloadRef );
+      QString error;
+      catalog->updateVersionExtra( versionId, QStringLiteral( "evidence_pending" ), pending, &error );
+    }
+  }
+  return result;
+}
+
 QStringList pendingEvidenceVersions( DataCatalog *catalog )
 {
   QStringList out;

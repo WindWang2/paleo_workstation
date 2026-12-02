@@ -20,6 +20,7 @@
 #include "services/subintervalfactors.h"
 #include "io/areamodel.h"
 #include "workflow/constraintanalysisidentity.h"
+#include "workflow/capabilitygateway.h"
 #include "workflow/workflows.h"
 #include "workflow/analysisresultsync.h"
 #include "workflow/derivedassets.h"
@@ -446,6 +447,54 @@ private slots:
     code = paleo::constraint_identity::freezeConstraintIdwContext(
         f.dir.path(), &f.catalog, agg, {}, {}, {}, ctx);
     QCOMPARE(code, QStringLiteral("constraint_idw_unit_invalid"));
+
+    // #1005：调用方注入的 parent_version_ids 必须被丢弃，只保留宿主从
+    // points_ref 解析出的真实版本。
+    paleo::capability::ExecuteRequest request;
+    request.inputs.insert(QStringLiteral("subinterval_id"), f.s1.subIntervalId);
+    request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("catalog:") + st.versionId);
+    request.inputs.insert(QStringLiteral("parent_version_ids"), QStringList{QStringLiteral("forged-parent")});
+    QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(
+                 request, f.dir.path(), &f.catalog, f.s1),
+             QString());
+    QCOMPARE(request.inputs.value(QStringLiteral("parent_version_ids")).toStringList(),
+             QStringList{st.versionId});
+    QVERIFY(request.inputs.value(QStringLiteral("unit_selection")).toMap().value(
+                QStringLiteral("subIntervalId")).toString() == f.s1.subIntervalId);
+  }
+
+  // #972：同层段 S1/S2 成果键不碰撞；工程已有方案时预测入口拒绝缺单元。
+  void predictionAndKeysRequireStableSubinterval()
+  {
+    SchemeFixture f;
+    QVERIFY(f.init());
+    QVERIFY(paleo::constraint_identity::projectHasAnalysisScheme(f.dir.path()));
+    const auto key1 = paleo::strat::analysisLayerKey(f.s1);
+    const auto key2 = paleo::strat::analysisLayerKey(f.s2);
+    QVERIFY(!key1.isEmpty());
+    QVERIFY(!key2.isEmpty());
+    QVERIFY(key1 != key2);
+
+    paleo::constraint_identity::FrozenAnalysisIdentity identity;
+    QString error;
+    QVERIFY(!paleo::constraint_identity::resolveAnalysisIdentity(
+        f.dir.path(), QStringLiteral("T1"), {},
+        paleo::constraint_identity::AggregatePolicy::Reject, identity, &error));
+    QVERIFY(error.contains(QStringLiteral("子层段")));
+
+    QVariantMap withUnit{{QStringLiteral("unitSelection"), paleo::strat::toMap(f.s1)}};
+    QVERIFY(paleo::constraint_identity::resolveAnalysisIdentity(
+        f.dir.path(), QStringLiteral("T1"), withUnit,
+        paleo::constraint_identity::AggregatePolicy::Reject, identity, &error));
+    QCOMPARE(identity.analysisLayerKey, key1);
+
+    PredictionWorkflow wf(&f.proc, &f.layers);
+    wf.setCatalog(&f.catalog, f.dir.path());
+    PredictionWorkflow::PredictionJob job;
+    QVERIFY(!wf.preparePredictionJob(QStringLiteral("T1"),
+                                     QStringLiteral("paleo:paleo_geological_smoothing"),
+                                     {}, &job, &error));
+    QVERIFY(error.contains(QStringLiteral("子层段")));
   }
 };
 

@@ -992,26 +992,24 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
     }
     m_wellFactorRows = result->rows;
     m_wellFactorMessage = result->message + tr(" 井点结果已保存为 v%1。").arg(st.versionNumber);
-    // 砂地比（及相关单因素）：提取成功后自动写入 DS 单因素/井相绑定。
-    if (factorId == QLatin1String("sandratio")) {
-      const auto unitSel = paleo::strat::fromMap(params.value(QStringLiteral("unitSelection")).toMap());
+    // #1004：所有单因素都走统一证据发布，不再只给 sandratio 写 DS。
+    // 砂地比额外按井绑定指标；权威确认一律 publishMappingEvidence。
+    const auto unitSel = paleo::strat::fromMap(params.value(QStringLiteral("unitSelection")).toMap());
+    if (factorId == QLatin1String("sandratio") && unitSel.isValid()) {
       const auto bind = paleo::strat::autoBindSandRatioExtraction(
           projectDir(), unitSel, result->rows, st.versionId);
       if (!bind.message.isEmpty())
         m_wellFactorMessage += QLatin1Char(' ') + bind.message;
     }
-    // P3/W6：受管版本证据确认收口——权威 DS 绑定缺失时持久化剩余步骤
-    //（版本 extra.evidence_pending），消息如实区分「已提交」与「证据已确认」，
-    // 不再只拼一句 warning 后报告完整成功；恢复走 retryPendingFactorEvidence。
-    {
-      const auto unitSel = paleo::strat::fromMap(params.value(QStringLiteral("unitSelection")).toMap());
-      if (unitSel.isValid()) {
-        const auto confirmation = paleo::factor_evidence::confirmVersionEvidence(
-            catalog(), projectDir(), st.versionId, unitSel);
-        if (!confirmation.evidenceConfirmed)
-          m_wellFactorMessage += tr(" 证据发布未完成（已提交 v%1）：%2")
-                                     .arg(st.versionNumber)
-                                     .arg(confirmation.pendingReason);
+    if (unitSel.isValid()) {
+      const auto confirmation = paleo::factor_evidence::publishMappingEvidence(
+          catalog(), projectDir(), st.versionId, unitSel,
+          QStringLiteral("single_factor"), st.versionId);
+      if (!confirmation.evidenceConfirmed) {
+        m_wellFactorMessage += tr(" 证据发布未完成（已提交 v%1）：%2")
+                                   .arg(st.versionNumber)
+                                   .arg(confirmation.pendingReason);
+        emit factorEvidencePending(st.versionId, confirmation.pendingReason);
       }
     }
     m_preparedWellFactors = {{"horizon", horizon},

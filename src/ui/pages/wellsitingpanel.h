@@ -25,6 +25,8 @@ class WellSitingPanel : public QWidget
 
     // 刷新面（工程打开/切换后由壳调）。
     void reloadFromWorkflow();
+    // UIS-17：取消在途计算并按当前 workflow 重灌，避免旧序号 id 留在表格。
+    void resetForProjectSwitch();
 
     void setCoordinateCanvas( QWidget *canvas );
     // 旧接口接收工程局部网格；地图入口接收画布 CRS 并显式反算。

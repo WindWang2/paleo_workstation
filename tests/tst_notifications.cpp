@@ -74,6 +74,7 @@ private slots:
     void sameKeyBumpsNoNewCard();
     void sameKeyAfterExpiryInWindowNotReshown();
     void severeModalOncePerWindow();
+    void severeModalReshownAfterDismissWithinWindow();
     void infoGoesToStatusBar();
     void cardsAnchoredBottomRight();
     void paleoNotifyFallsBackWithoutPresenter();
@@ -157,6 +158,21 @@ void TestNotifications::severeModalOncePerWindow()
     g_now += ErrorHub::kDedupWindowMs;
     r.hub.raise(ErrorHub::Level::Error, "t", "严重", "崩了", QString(), true);
     QCOMPARE(r.center->modalShownCount(), 2);
+    closeSevereBoxes();
+}
+
+void TestNotifications::severeModalReshownAfterDismissWithinWindow()
+{
+    // UIS-11：用户关掉严重框后再做同一动作（窗内），必须还能看到错误。
+    Rig r;
+    r.hub.raise(ErrorHub::Level::Error, "t", "严重", "保存失败", QString(), true);
+    QCOMPARE(r.center->modalShownCount(), 1);
+    QCOMPARE(countSevereBoxes(), 1);
+    closeSevereBoxes();
+    QCOMPARE(countSevereBoxes(), 0);
+    r.hub.raise(ErrorHub::Level::Error, "t", "严重", "保存失败", QString(), true);
+    QCOMPARE(r.center->modalShownCount(), 2);
+    QCOMPARE(countSevereBoxes(), 1);
     closeSevereBoxes();
 }
 

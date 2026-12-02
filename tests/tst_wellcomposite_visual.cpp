@@ -612,6 +612,30 @@ private slots:
     QCOMPARE(preview.height(), 320);
   }
 
+  // UIV-12：超高柱状图折减后的比例尺必须与图头一致，不得仍印用户选定 1:N。
+  void testExportScaleRatioMatchesClampedHeight()
+  {
+    ExportEngine::Options opt;
+    opt.scaleRatio = QStringLiteral("1:50");
+    opt.dpi = 300;
+    opt.topDepth = 0.0;
+    opt.bottomDepth = 5000.0; // 1:50 @300dpi 远超 16384px
+    const double reserved = 24.0 + 72.0 + 150.0;
+    bool clamped = false;
+    const QString resolved =
+        ExportEngine::resolvedScaleRatio(opt, opt.bottomDepth - opt.topDepth,
+                                         reserved, &clamped);
+    QVERIFY(clamped);
+    QVERIFY(resolved.contains(QStringLiteral("已按高度上限折减")));
+    QVERIFY(!resolved.startsWith(QStringLiteral("1:50（")) &&
+            resolved != QStringLiteral("1:50"));
+    opt.scaleRatio = resolved;
+    const QStringList lines = ExportEngine::headerLines(opt);
+    QCOMPARE(lines.size(), 4);
+    QVERIFY(lines.at(3).contains(resolved));
+    QVERIFY(!lines.at(3).contains(QStringLiteral("1:50")));
+  }
+
   // ---- D4.10 导出预设持久化 ----
   void testExportPresets()
   {

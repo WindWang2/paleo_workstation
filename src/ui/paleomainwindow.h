@@ -520,6 +520,9 @@ public:
     // 岩性与界面展示同源）。
     void pushLithoSelectionsToPrediction();
     bool bindWellSectionStores(PaleoProjectStore *store, QString *boundPath);
+    // UIS-D01：连井剖面即时保存失败要可见，并纳入 maybeSaveProject。
+    bool saveWellSectionEdits(QString *error = nullptr);
+    bool resolveWellSectionEdits();
     SeismicMapLink *m_sectionLink = nullptr;
     SectionWorkbench *m_sectionWorkbench = nullptr; // attachSections 持有（this 父子）
     QPointer<paleo::document::DocumentSession> m_documentSession;
@@ -538,6 +541,7 @@ public:
     WellSectionWorkflow *m_wellSectionWf = nullptr;
     bool m_lithoSyncConnected = false; // #213：岩性选择→预测服务推送已接线
     metadata::WellSectionStore *m_wellSectionStore = nullptr;
+    bool m_wellSectionEditsDirty = false;
     FaultSetStore *m_wellSectionFaultStore = nullptr;
     class WellSectionFenceWidget *m_wellSectionFence = nullptr;
     class WellSectionMapBand *m_wellSectionBand = nullptr;
@@ -658,10 +662,11 @@ public:
     //（= 无在途作业，resetProjectScopedState 早于 attach 也安全）。
     PropModelRunState *propModelRun();
     FaciesMappingRunState *faciesMappingRun();
+    void cancelFaciesMappingForProjectSwitch();
     void cancelPropModelRun();
     QPointer<PaleoTask> m_faciesMappingTask;
     bool m_faciesMappingRunning = false;
-    void finishFaciesMappingRun();
+    void finishFaciesMappingRun(int runGeneration = -1);
     // 单因素本地方向：准备和发布在界面线程，插值在任务池。
     QPointer<PaleoTask> m_factorTask;
     void finishPropertyModelRun(double overlayAlpha);
@@ -699,6 +704,9 @@ public:
     bool resolveFaciesDrafts();
     bool resolveCompositeEdits();
     bool resolveInterpretationEdits();
+    void resetProjectScopedTaskUi();
+    int m_faciesMappingGeneration = 0;
+    int m_petroPhysGeneration = 0;
     using WorkbenchOpenWellsFn = std::function<void(const QString &)>;
     using WorkbenchBeginEditFn = std::function<bool(const QString &)>;
     // 证据面板/图谱联动接线（_evidence.cpp）。

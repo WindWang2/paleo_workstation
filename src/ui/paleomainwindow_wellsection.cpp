@@ -22,6 +22,7 @@
 #include "services/fspathutils.h"
 #include "wellsection/fencewidget.h"
 #include "wellsection/wellsectionpanel.h"
+#include "notifications/paleonotify.h"
 #include "workflow/sectionworkbench.h"
 #include "workflow/wellattachmentops.h"
 #include "workflow/wellsectionworkflow.h"
@@ -194,19 +195,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
       std::make_shared<QString>(m_previewDoc->catalog()->catalogPath());
 
   // 井集/连线改接/深度域持久化：用户改动才写（程序化恢复不发这些信号）。
-  const auto saveSectionEdits = [this, panel] {
-    if (!m_wellSectionStore)
-      return;
-    QString err;
-    const metadata::WellSectionRecord rec =
-        m_wellSectionStore->save(QString::fromLatin1(kSectionId), panel->wellIds(),
-                                 toStoreOverrides(panel->linkOverrides()),
-                                 panel->depthDomain(), panel->persistentSpacingMode(),
-                                 &err);
-    if (!rec.valid())
-      QgsMessageLog::logMessage(tr("连井剖面编辑保存失败：%1").arg(err),
-                                QStringLiteral("Paleo"));
-  };
+  const auto saveSectionEdits = [this] { saveWellSectionEdits(); };
   connect(panel, &WellSectionPanel::wellIdsChanged, this,
           [saveSectionEdits](const QStringList &) { saveSectionEdits(); });
   connect(panel, &WellSectionPanel::linkOverridesChanged, this,
@@ -349,6 +338,20 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             syncSeismic();
             const auto freshChoices = toChoices(wf->wellChoices());
             panel->setWellChoices(freshChoices);
+            const QString path = m_previewDoc->catalog()->catalogPath();
+            const bool catalogChanged = path != *catalogPath;
+            if (catalogChanged)
+            {
+              // #124 + UIV-D01：工区身份变了——先作废在途代、按新工区隔离
+              // 偏好，再喂候选并恢复井集。
+              *catalogPath = path;
+              wf->cancel();
+              wf->setTopsSource(QString());
+              panel->setBusy(false);
+              panel->setWarnings({});
+              panel->setSection({});
+              panel->setProjectScope(path);
+            }
             // 分层来源候选随 catalog 链接刷新；面板侧对失效选择自动回落
             // 默认——同步 workflow 保持一致。
             panel->setTopsSourceChoices(
@@ -356,18 +359,8 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             wf->setTopsSource(panel->topsSource());
             if (m_wellSectionFence) // 栅格井选项随 catalog 刷新
               m_wellSectionFence->setChoices(freshChoices);
-            const QString path = m_previewDoc->catalog()->catalogPath();
-            if (path != *catalogPath)
-            {
-              // #124：工区身份变了——先作废在途代并清空面板，再按新工区
-              // 恢复；空恢复即空面板（兜底 aboutToClose 之外的 catalog 换绑）。
-              *catalogPath = path;
-              wf->cancel();
-              panel->setBusy(false);
-              panel->setWarnings({});
-              panel->setSection({});
+            if (catalogChanged)
               restoreWells(freshChoices);
-            }
             else if (!panel->wellIds().isEmpty())
             {
               panel->setBusy(true);
@@ -538,19 +531,30 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             [this, wf, panel, sessionClosed, boundPath] {
       *sessionClosed = true;
       wf->cancel();
+      wf->setTopsSource(QString());
       panel->setBusy(false);
       panel->setWarnings({});
       panel->setSection({});
+      panel->setProjectScope(QString()); // UIV-D01：先丢掉上一工程的 ast-N
+      m_wellSectionEditsDirty = false;
       clearWellSectionStores();
       boundPath->clear();
     });
     // AppContext 已先绑定工程元数据库；不依赖 catalogPath 是否变化或 300ms 去抖。
     connect(m_projectSvc, &QgisProjectService::projectOpened, panel,
-            [this, wf, panel, sessionClosed, catalogPath, restoreWells] {
+            [this, wf, panel, sessionClosed, catalogPath, restoreWells, toTopsChoices] {
       *sessionClosed = false;
       *catalogPath = m_previewDoc->catalog()->catalogPath();
+      const QString scope = (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
+                                ? m_projectSvc->projectPath()
+                                : *catalogPath;
+      panel->setProjectScope(scope);
       const auto choices = toChoices(wf->wellChoices());
       panel->setWellChoices(choices);
+      // 先喂候选并同步 workflow，再 restoreWells / dataRequested，避免带着
+      // 上一工程的 ast-N 去取本工程的分层（UIV-D01）。
+      panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({})));
+      wf->setTopsSource(panel->topsSource());
       restoreWells(choices);
     });
   }
@@ -558,8 +562,65 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   // 初始装配同恢复路径。分层来源：先喂候选（面板对失效 id 自动回落
   // 默认），再按面板当前有效值同步 workflow——恢复口径单源在面板。
   const auto initialChoices = toChoices(wf->wellChoices());
+  if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
+    panel->setProjectScope(m_projectSvc->projectPath());
+  else if (m_previewDoc && m_previewDoc->catalog())
+    panel->setProjectScope(m_previewDoc->catalog()->catalogPath());
   panel->setWellChoices(initialChoices);
   panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({})));
   wf->setTopsSource(panel->topsSource());
   restoreWells(initialChoices);
+}
+
+bool PaleoMainWindow::saveWellSectionEdits(QString *error)
+{
+  auto fail = [this, error](const QString &why) {
+    m_wellSectionEditsDirty = true;
+    if (error)
+      *error = why;
+    QgsMessageLog::logMessage(tr("连井剖面编辑保存失败：%1").arg(why),
+                              QStringLiteral("Paleo"));
+    PaleoNotify::warning(this, tr("连井剖面保存失败"),
+                         why.isEmpty() ? tr("井序或连线改接未能写入。") : why);
+    return false;
+  };
+  if (!m_wellSectionStore)
+  {
+    if (!m_wellSectionEditsDirty)
+      return true;
+    return fail(tr("连井剖面存储未绑定"));
+  }
+  if (!m_wellSectionPanel)
+    return fail(tr("连井剖面面板不可用"));
+  QString err;
+  const metadata::WellSectionRecord rec = m_wellSectionStore->save(
+      QString::fromLatin1(kSectionId), m_wellSectionPanel->wellIds(),
+      toStoreOverrides(m_wellSectionPanel->linkOverrides()),
+      m_wellSectionPanel->depthDomain(), m_wellSectionPanel->spacingMode(),
+      &err);
+  if (!rec.valid())
+    return fail(err);
+  m_wellSectionEditsDirty = false;
+  return true;
+}
+
+bool PaleoMainWindow::resolveWellSectionEdits()
+{
+  if (!m_wellSectionEditsDirty)
+    return true;
+  const auto choice = PaleoNotify::askSaveDiscard(
+      this, PaleoNotify::AskIcon::Warning, tr("连井剖面尚未保存"),
+      tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"),
+      tr("保存"), tr("放弃"), tr("取消"));
+  if (choice == PaleoNotify::SaveChoice::Cancel)
+    return false;
+  if (choice == PaleoNotify::SaveChoice::Save)
+  {
+    QString err;
+    if (!saveWellSectionEdits(&err))
+      return false;
+  }
+  else
+    m_wellSectionEditsDirty = false;
+  return true;
 }

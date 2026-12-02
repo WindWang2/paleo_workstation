@@ -115,9 +115,14 @@ void Seismic3DViewPanel::onSweepTick() {
         return;
     }
 
-    // 1. 导出上一帧（先导后进：grabFramebuffer 同步渲染当前态；无 GL 回退
+    // 1. 导出当前帧（先导后进：grabFramebuffer 同步渲染当前态；无 GL 回退
     //    导缓存切片 rgba——数据帧序列，离屏/回退态仍可出片）
     if (!sweepExportDir_.isEmpty()) {
+        // UIV-08：等当前扫帧索引的切片到位再导出并推进，避免重复旧帧/跳帧。
+        const std::size_t si = static_cast<std::size_t>(sweepSlot()) % 3;
+        const int currentIndex = sweepIndexAt(sweepOrdinal_);
+        if (!cachedReady_[si] || cachedIndex_[si] != currentIndex)
+            return;
         QImage img = viewport_->grabViewportImage();
         if (img.isNull()) {
             const std::size_t si = static_cast<std::size_t>(sweepSlot()) % 3;

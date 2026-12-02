@@ -168,6 +168,7 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
 
             m_faciesMappingRunning = true;
             m_faciesMappingPanel->setBusy(true);
+            const int runGeneration = m_faciesMappingGeneration;
             if (m_taskSvc)
             {
               // JobRunner 三段式：compute 在任务池 worker，commit 回 owner 线程
@@ -187,7 +188,7 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
                                                                    t->stage());
                         });
                 connect(m_faciesMappingTask.data(), &PaleoTask::finished, this,
-                        [this] { finishFaciesMappingRun(); });
+                        [this, runGeneration] { finishFaciesMappingRun(runGeneration); });
               }
               else
                 m_faciesMappingRunning = false;
@@ -216,16 +217,37 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
             }
             faciesMappingRun()->job = std::make_shared<FaciesMappingWorkflow::DraftFaciesJob>();
             faciesMappingRun()->job->computed = std::move(computed);
-            finishFaciesMappingRun();
+            finishFaciesMappingRun(runGeneration);
           });
 }
 
-void PaleoMainWindow::finishFaciesMappingRun()
+void PaleoMainWindow::cancelFaciesMappingForProjectSwitch()
 {
+  ++m_faciesMappingGeneration;
+  if (m_faciesMappingRun)
+    m_faciesMappingRun->runner.requestCancel();
+  if (m_faciesMappingTask)
+    m_faciesMappingTask->requestCancel();
+  m_faciesMappingRunning = false;
+  if (m_faciesMappingRun)
+    m_faciesMappingRun->job.reset();
+  if (m_faciesMappingPanel)
+  {
+    m_faciesMappingPanel->setBusy(false);
+    m_faciesMappingPanel->setQaRows({});
+    m_faciesMappingPanel->setSummary(QString());
+  }
+}
+
+void PaleoMainWindow::finishFaciesMappingRun(int runGeneration)
+{
+  const bool stale = runGeneration != m_faciesMappingGeneration;
   m_faciesMappingRunning = false;
   const bool cancelled =
       m_faciesMappingTask && m_faciesMappingTask->state() == PaleoTask::State::Cancelled;
   m_faciesMappingTask = nullptr;
+  if (stale)
+    return;
   if (!m_faciesMappingPanel)
     return;
 

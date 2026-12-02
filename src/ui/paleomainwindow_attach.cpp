@@ -655,10 +655,13 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                   return;
                 }
                 petroPanel->setBusy(true);
+                const int runGeneration = m_petroPhysGeneration;
                 m_petroPhysTask = m_petroPhysSvc->startBatch(
                     req, catalog, projDir + QStringLiteral("/artifacts/derived/petrophys"),
-                    [this, petroPanel, corrPanel, req, entityToPanel](
+                    [this, petroPanel, corrPanel, req, entityToPanel, runGeneration](
                         bool ok, const paleo::petrophys::PetroPhysTaskService::BatchResult &res) {
+                      if (runGeneration != m_petroPhysGeneration)
+                        return;
                       int merged = 0;
                       if (corrPanel)
                       {
@@ -694,7 +697,9 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                 if (m_petroPhysTask)
                 {
                   connect(m_petroPhysTask, &PaleoTask::changed, this,
-                          [this, petroPanel]() {
+                          [this, petroPanel, runGeneration]() {
+                            if (runGeneration != m_petroPhysGeneration)
+                              return;
                             if (PaleoTask *t = m_petroPhysTask.data())
                               petroPanel->updateProgress(t->percent(), t->stage());
                           });

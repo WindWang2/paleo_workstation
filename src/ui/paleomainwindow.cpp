@@ -31,6 +31,11 @@
 #include "pages/predictpage.h" // setHorizons（工程打开填充预测页层位下拉）
 #include "pages/constraintpage.h" // setHorizons（同上，单因素页）
 #include "pages/validatepage.h" // clearResults（工程边界清验证产物展示）
+#include "pages/datapage.h"
+#include "pages/datalist.h"
+#include "pages/dataopsimportui.h"
+#include "pages/wellsitingpanel.h"
+#include "correlation/petrophyspanel.h"
 #include "shortcuts/shortcutcatalog.h" // 方向63：注册表健康度进启动日志
 #include "help/whatsthiscatalog.h"     // 方向63：壳控件 whatsThis 回填
 #include <QComboBox> // findChildren<QComboBox*>（层位下拉 chip 联动）
@@ -485,6 +490,9 @@ void PaleoMainWindow::onProjectOpened()
   // #156：测井对比井集来自 catalog（不再只由本会话的导入事件填充）。
   refreshCorrelationWells();
 
+  if (m_wellSitingPanel)
+    m_wellSitingPanel->reloadFromWorkflow();
+
   refreshMappingHorizons();
   // 工区打开默认进入数据看板；具体预览页在目录绑定完成后由 attachDataPage 激活。
   showPage(QStringLiteral("data"));
@@ -794,6 +802,34 @@ void PaleoMainWindow::resetProjectScopedState()
   // 缺口的非地震面；运行中验证由 workflow 会话守卫作废，页面只收展示态）。
   if (auto *validatePage = findChild<ValidatePage *>())
     validatePage->clearResults();
+
+  resetProjectScopedTaskUi();
+}
+
+void PaleoMainWindow::resetProjectScopedTaskUi()
+{
+  // UIS-22：相图合成取消并复位（完整类型在 attach_models TU）。
+  cancelFaciesMappingForProjectSwitch();
+
+  // UIS-02：测井计算忙态/结果文案不得串工程。
+  ++m_petroPhysGeneration;
+  if (m_petroPhysTask)
+    m_petroPhysTask->requestCancel();
+  if (auto *petro = findChild<paleo::petrophys::PetroPhysPanel *>())
+  {
+    petro->setBusy(false);
+    petro->showResult(false, QString());
+  }
+
+  // UIS-18：导入队列随工程清空，避免排队项导入新工程。
+  if (auto *dataPage = findChild<DataPage *>())
+    if (auto *list = dataPage->listPanel())
+      if (auto *queue = list->importQueuePanel())
+        queue->resetForProjectSwitch();
+
+  // UIS-17：布井面板按新工程 workflow 重灌，避免按旧序号 id 误删/误改。
+  if (m_wellSitingPanel)
+    m_wellSitingPanel->resetForProjectSwitch();
 }
 
 // C1/#282：编辑中且有未提交改动的矢量图层 → 保存/放弃/取消三选一。走编辑
@@ -889,6 +925,7 @@ bool PaleoMainWindow::maybeSaveProject()
   if (!resolveFaciesDrafts()) return false;
   if (!resolveCompositeEdits()) return false;
   if (!resolveInterpretationEdits()) return false;
+  if (!resolveWellSectionEdits()) return false;
   if(m_stratigraphy&&m_stratigraphy->isRunning()) {
     PaleoNotify::warning(this,tr("地层对比仍在计算"),tr("请等待计算完成或取消计算后再关闭或切换工程。"));return false;
   }

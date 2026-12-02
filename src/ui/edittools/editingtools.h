@@ -64,7 +64,9 @@ class PaleoAddFeatureTool : public QgsMapToolCapture
     void activate() override;
     void deactivate() override;
 
-    // Resolved commit target: bound layer, else canvas current vector layer.
+    // Resolved commit target: if constructed with a layer, that layer only
+    // (destroyed → nullptr, never retargets to canvas current). If constructed
+    // with nullptr, follows the canvas current vector layer.
     QgsVectorLayer *targetLayer() const;
     // Features committed by this tool instance (telemetry/tests).
     int committedCount() const { return mCommittedCount; }
@@ -91,7 +93,8 @@ class PaleoAddFeatureTool : public QgsMapToolCapture
     // editable; a refused commit is NOT an editAborted() (no user gesture).
     bool commitFeature( class QgsGeometry geometry );
 
-    QPointer<QgsVectorLayer> mLayer; // not owned; nullptr → canvas current
+    QPointer<QgsVectorLayer> mLayer; // not owned
+    bool mBoundToLayer = false;      // constructed with a layer: never fall back
     int mCommittedCount = 0;
 };
 
@@ -131,6 +134,7 @@ class PaleoReshapeTool : public QgsMapToolCapture
 
   private:
     QPointer<QgsVectorLayer> mLayer; // not owned
+    bool mBoundToLayer = false;
     int mReshapedCount = 0;
 };
 
@@ -171,6 +175,7 @@ class PaleoMoveTool : public QgsMapToolEdit
     void clearDragState();
 
     QPointer<QgsVectorLayer> mLayer;      // not owned
+    bool mBoundToLayer = false;
     bool mDragging = false;
     int mMovedCount = 0;
     class QgsPointXY *mStartPoint = nullptr;        // layer CRS, drag origin
@@ -209,6 +214,7 @@ class PaleoDeleteFeatureTool : public QgsMapToolEdit
 
   private:
     QPointer<QgsVectorLayer> mLayer; // not owned
+    bool mBoundToLayer = false;
     std::unique_ptr<class MapFeaturePicker> mPicker;
     int mDeletedCount = 0;
 };

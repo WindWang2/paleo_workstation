@@ -421,6 +421,8 @@ public:
           m_items.at(i).state == ImportItemState::Skipped)
         m_items.removeAt(i);
   }
+  // 工程切换：先协作取消进行中的项，再丢掉全部条目，避免排队文件导入新工程。
+  void clearAll() { m_items.clear(); }
 
 private:
   QVector<ImportQueueItem> m_items;

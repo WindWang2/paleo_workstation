@@ -158,6 +158,7 @@ class TestEditTools : public QObject
     void addLineClicksCommitAndUndoRedo();
     void addPolygonClicksCommit();
     void targetLayerResolutionBoundAndCanvasFallback();
+    void targetLayerDoesNotFallbackAfterBoundLayerDestroyed();
 
     // b) vertex drag
     void vertexMarkersFollowSelectionLifecycle();
@@ -682,6 +683,38 @@ void TestEditTools::targetLayerResolutionBoundAndCanvasFallback()
   canvas.setMapTool( &fallbackVertex );
   QCOMPARE( fallbackVertex.targetLayer(), &current ); // resolved from canvas current layer
   canvas.unsetMapTool( &fallbackVertex );
+}
+
+void TestEditTools::targetLayerDoesNotFallbackAfterBoundLayerDestroyed()
+{
+  QgsMapCanvas canvas;
+  configureCanvas( canvas );
+
+  auto *bound = new QgsVectorLayer( QStringLiteral( "Point?crs=EPSG:4326" ),
+                                    QStringLiteral( "bound" ), QStringLiteral( "memory" ) );
+  QVERIFY2( bound->isValid(), "memory point layer failed to initialize" );
+  QgsVectorLayer current( QStringLiteral( "Point?crs=EPSG:4326" ),
+                          QStringLiteral( "current" ), QStringLiteral( "memory" ) );
+  canvas.setLayers( QList<QgsMapLayer *>{ bound, &current } );
+  canvas.setCurrentLayer( &current );
+
+  TestAddTool add( &canvas, nullptr, QgsMapToolCapture::CapturePoint, bound );
+  TestReshapeTool reshape( &canvas, nullptr, bound );
+  TestMoveTool move( &canvas, bound );
+  TestDeleteTool del( &canvas, bound );
+  QCOMPARE( add.targetLayer(), bound );
+  QCOMPARE( reshape.targetLayer(), bound );
+  QCOMPARE( move.targetLayer(), bound );
+  QCOMPARE( del.targetLayer(), bound );
+
+  // 从画布摘掉再销毁：绑定层死后不得回退到仍可编辑的当前层（UIS-21）。
+  canvas.setLayers( QList<QgsMapLayer *>{ &current } );
+  canvas.setCurrentLayer( &current );
+  delete bound;
+  QCOMPARE( add.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
+  QCOMPARE( reshape.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
+  QCOMPARE( move.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
+  QCOMPARE( del.targetLayer(), static_cast<QgsVectorLayer *>( nullptr ) );
 }
 
 // ---------------------------------------------------------------------------

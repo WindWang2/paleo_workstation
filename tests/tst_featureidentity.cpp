@@ -295,6 +295,21 @@ private slots:
     layer.selectByIds({child.id()}); layer.beginEditCommand("second command changes temporary child");
     QVERIFY(changeGeometry(&layer, child.id(), QgsGeometry::fromWkt("POLYGON((5 0,9 0,9 10,5 10,5 0))")));
     layer.endEditCommand(); const auto afterHash = geometryFingerprint(layer.getFeature(child.id()));
+    auto *undo = layer.undoStack();
+    QCOMPARE(undo->index(), 2);
+    QVERIFY(observer->hasUnpublishedChanges());
+    undo->undo();
+    QCOMPARE(geometryFingerprint(layer.getFeature(child.id())), geometryFingerprint(temporary));
+    undo->undo();
+    QVERIFY(!layer.getFeature(child.id()).isValid());
+    QCOMPARE(uid(layer.getFeature(original.id())), uid(original));
+    QCOMPARE(geometryFingerprint(layer.getFeature(original.id())), geometryFingerprint(original));
+    QVERIFY(observer->changes().isEmpty());
+    QVERIFY(!observer->hasUnpublishedChanges());
+    undo->redo();
+    undo->redo();
+    QCOMPARE(geometryFingerprint(find(&layer, childUid)), afterHash);
+    QVERIFY(observer->hasUnpublishedChanges());
     QVERIFY2(layer.commitChanges(), qPrintable(layer.commitErrors().join(";")));
     const auto committed = find(&layer, childUid); QVERIFY(committed.isValid()); QVERIFY(committed.id() >= 0);
     bool found = false;
@@ -313,6 +328,20 @@ private slots:
     QgsVectorLayer reopened(snapshotPath + "|layername=features", "version", "ogr"); QVERIFY(reopened.isValid());
     QCOMPARE(geometryFingerprint(find(&reopened, childUid)), afterHash);
     QCOMPARE(find(&reopened, childUid).attribute(ParentsField), committed.attribute(ParentsField));
+    QVERIFY(layer.startEditing());
+    layer.beginEditCommand("delete committed child");
+    QVERIFY(layer.deleteFeature(committed.id()));
+    layer.endEditCommand();
+    QVERIFY2(layer.commitChanges(), qPrintable(layer.commitErrors().join(";")));
+    bool deletedChild = false;
+    for (const auto &value : observer->changes()) {
+      const auto change = value.toMap();
+      const auto initial = change.value("initial_feature").toMap();
+      if (initial.value("feature_uid").toString() != childUid) continue;
+      QCOMPARE(initial.value("geometry_hash").toString(), geometryFingerprint(temporary));
+      deletedChild = change.value("deleted").toBool();
+    }
+    QVERIFY(deletedChild);
     observer->acknowledge(); QVERIFY(observer->changes().isEmpty());
   }
   void consecutiveRealGpkgSplitsKeepImmediateParentsAndRootLineage() {

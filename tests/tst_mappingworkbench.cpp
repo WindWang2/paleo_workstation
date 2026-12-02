@@ -2791,6 +2791,7 @@ private slots:
     hint = page.findChild<QLabel *>("mappingTaskHint");
     QVERIFY2(hint->text().contains(QStringLiteral("直接绘制")), qPrintable(hint->text()));
     QCOMPARE(page.findChild<QWidget *>("mappingTaskGuide")->property("stage").toInt(), 1);
+    auto *start = page.findChild<QPushButton *>("baseMapStart"); QVERIFY(start && start->isVisible());
     auto *editStep = page.findChild<QPushButton *>("mappingTaskStep.edit");
     QVERIFY(!editStep->property("taskBlocked").toBool());
     QCOMPARE(page.findChild<QPushButton *>("mappingTaskNext")->property("target").toString(),
@@ -2820,6 +2821,7 @@ private slots:
     hint = page.findChild<QLabel *>("mappingTaskHint");
     QVERIFY2(hint->text().contains(QStringLiteral("检查")), qPrintable(hint->text()));
     QCOMPARE(page.findChild<QWidget *>("mappingTaskGuide")->property("stage").toInt(), 2);
+    QVERIFY(start->isVisible());
     QCOMPARE(page.findChild<QPushButton *>("mappingTaskNext")->property("target").toString(),
              QStringLiteral("workbench.checkTopology"));
     auto *guide = page.findChild<QWidget *>("mappingTaskGuide");
@@ -3071,11 +3073,13 @@ private slots:
     auto *category = page.findChild<QComboBox *>("baseMapCategory"); QVERIFY(category);
     QCOMPARE(category->currentData().toString(), QString("new"));
     auto *start = page.findChild<QPushButton *>("baseMapStart");
-    QVERIFY(start); QVERIFY(start->isEnabled());
+    QVERIFY(start && start->isHidden());
     QSignalSpy commands(&page, &MappingWorkbenchPage::commandRequested);
-    start->click(); QCOMPARE(commands.last().first().toString(), QString("newMap"));
     auto *next = page.findChild<QPushButton *>("mappingTaskNext"); QVERIFY(next && next->isEnabled());
-    next->click(); QCOMPARE(commands.size(), 2); QCOMPARE(commands.at(1), commands.at(0));
+    QVERIFY(next->isVisible()); QCOMPARE(next->text(), start->text());
+    next->click(); QCOMPARE(commands.size(), 1);
+    QCOMPARE(commands.first().first().toString(), QString("newMap"));
+    QCOMPARE(commands.first().at(1).toMap().value("horizon").toString(), QString("D61"));
     auto *advanced = page.findChild<QGroupBox *>("mappingComposeAdvanced"); QVERIFY(advanced);
     auto *toggle = page.findChild<QToolButton *>("mappingComposeToggle"); QVERIFY(toggle);
     QVERIFY(!toggle->isChecked());
@@ -3141,16 +3145,17 @@ private slots:
     auto *sectionDocument = section->widget();
     auto *openSection = window.findChild<QAction *>("ribbonWellSectionAction"); QVERIFY(openSection);
     auto *ribbonNew = window.findChild<QAction *>("ribbonNewMap");
-    auto *sidebarNew = page->findChild<QPushButton *>("baseMapStart");
-    QVERIFY(ribbonNew && sidebarNew);
+    auto *sourceStart = page->findChild<QPushButton *>("baseMapStart");
+    auto *guideNext = page->findChild<QPushButton *>("mappingTaskNext");
+    QVERIFY(ribbonNew && sourceStart && guideNext);
     const auto before = f.work.products("D61");
     window.setProjectReadOnly(true);
-    QVERIFY(!ribbonNew->isEnabled()); QVERIFY(!sidebarNew->isEnabled());
+    QVERIFY(!ribbonNew->isEnabled()); QVERIFY(!sourceStart->isEnabled());
     QSignalSpy requested(page, &MappingWorkbenchPage::commandRequested);
-    ribbonNew->trigger(); sidebarNew->click();
+    ribbonNew->trigger(); guideNext->click();
     QVERIFY(requested.isEmpty()); QCOMPARE(f.work.products("D61"), before);
     window.setProjectReadOnly(false);
-    QVERIFY(ribbonNew->isEnabled()); QVERIFY(sidebarNew->isEnabled());
+    QVERIFY(ribbonNew->isEnabled()); QVERIFY(guideNext->isEnabled()); QVERIFY(sourceStart->isHidden());
     QgsRectangle previousExtent;
     if (fromRibbon) {
       window.showPage("data");
@@ -3162,7 +3167,7 @@ private slots:
       canvas->setExtent(QgsRectangle(4000, 8000, 4200, 8200));
       previousExtent = canvas->extent();
       openSection->trigger(); QCOMPARE(workspace->currentWidget(), sectionDocument);
-      sidebarNew->click();
+      guideNext->click();
     }
     QCOMPARE(requested.count(), 1); QCOMPARE(requested.first().first().toString(), QString("newMap"));
     auto *editor = window.findChild<PaleoEditingToolbar *>("editingToolbar");
@@ -3412,11 +3417,12 @@ private slots:
     for (int i = 0; i < sources->count(); ++i)
       if (sources->itemData(i).toMap().value("boundary") == source.layerId) sources->setCurrentIndex(i);
     QCOMPARE(sources->currentData().toMap().value("boundary").toString(), source.layerId);
-    QVERIFY(!start->isEnabled());
+    QVERIFY(!start->isEnabled()); QVERIFY(!start->isHidden());
     auto *next = page.findChild<QPushButton *>("mappingTaskNext"); QVERIFY(next);
     QSignalSpy requested(&page, &MappingWorkbenchPage::commandRequested);
     next->click(); QVERIFY(requested.isEmpty()); QVERIFY(draft.isEmpty());
     leaf->setCurrentIndex(leaf->findData(2)); QVERIFY(start->isEnabled());
+    QVERIFY(start->isHidden());
     next->click(); QCOMPARE(requested.count(), 1);
     QVERIFY2(!draft.isEmpty(), qPrintable(status.currentMessage()));
     auto *layer = qobject_cast<QgsVectorLayer *>(f.layers.layer(draft));

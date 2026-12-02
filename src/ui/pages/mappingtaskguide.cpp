@@ -298,6 +298,7 @@ void MappingTaskGuide::refreshPredict() {
 
 void MappingTaskGuide::refreshCompose() {
   auto *page = qobject_cast<MappingWorkbenchPage *>(m_page);
+  auto *start = m_page->findChild<QPushButton *>(QStringLiteral("baseMapStart"));
   const QString horizon = page ? page->horizon() : QString();
   const auto draft = resolveDrafts();
   const auto evidence = draft.isEmpty() ? m_workbench->editEvidence(horizon) : m_workbench->editEvidenceForLayer(draft);
@@ -317,7 +318,6 @@ void MappingTaskGuide::refreshCompose() {
     hint = tr("请先在画布上方选择层位。");
     enabled = false;
   } else if (!workCopy) {
-    auto *start = m_page->findChild<QPushButton *>(QStringLiteral("baseMapStart"));
     hint = start ? start->toolTip() : tr("请选择基础图。");
     if (start && start->isEnabled()) {
       nextText = start->text();
@@ -353,6 +353,7 @@ void MappingTaskGuide::refreshCompose() {
     nextText = draft.isEmpty() ? tr("选择要继续编辑的副本…") : tr("继续编辑 · %1").arg(m_drafts.value(draft));
     anchor = QStringLiteral("resumeEdit");
   }
+  if (start) start->setVisible(anchor != QLatin1String("baseMapStart"));
   markStep(QStringLiteral("basemap"), workCopy, stage == 0, false, QString());
   markStep(QStringLiteral("edit"), pendingSave, stage == 1, false,
            tr("无需先填解释，直接选中或绘制相面；分割、覆盖和合并后自动记录或后台生成草稿"));

@@ -391,7 +391,13 @@ void Observer::remember(QgsFeatureId fid, const QgsFeature &feature) {
   if (!feature.isValid() || identity.isEmpty()) return;
   const auto owner = m_historyOwner.value(identity, identity);
   m_fidOwner.insert(fid, owner);
-  if (!m_initial.contains(owner)) m_initial.insert(owner, feature);
+  const auto initial = m_initial.find(owner);
+  if (initial == m_initial.end()) {
+    m_initial.insert(owner, feature);
+  } else if (FID_IS_NEW(initial->id()) && !FID_IS_NEW(fid)) {
+    // OGR assigned the child a provider FID on commit. Retain its original audit snapshot.
+    initial->setId(fid);
+  }
   m_recentBefore.insert(owner, feature);
   m_historyOwner.insert(identity, owner);
   if (!m_historyUids[owner].contains(identity)) m_historyUids[owner].append(identity);
@@ -650,6 +656,8 @@ QVariantList Observer::changes() const {
       const auto candidate = m_layer->getFeature(*ids.cbegin());
       if (candidate.isValid() && uid(candidate) == *alias) { current = candidate; break; }
     }
+    // Undo can remove a child both created and edited in this working buffer.
+    if (!current.isValid() && FID_IS_NEW(it.value().id())) continue;
     if (current.isValid() && uid(current) == uid(it.value()) &&
         geometryFingerprint(current) == geometryFingerprint(it.value())) continue;
     const auto recent = m_recentBefore.value(it.key(), it.value());

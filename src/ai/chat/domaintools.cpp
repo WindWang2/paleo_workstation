@@ -325,6 +325,9 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
       if (paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(name))
       {
         const QString code = paleo::agent::seismic3ddisplay::validateSeismic3DDisplayArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       // M2：同口径——连井图件显示与检查原子的未知键/句柄/patch 形状给出机器码。
       if (paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name))
       {
@@ -415,6 +418,7 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString s3dCode = paleo::agent::seismic3ddisplay::validateSeismic3DDisplayArguments(name, arguments, &s3dField);
     if (!s3dCode.isEmpty())
       return fail(s3dCode, s3dField);
+  }
   // M2：八工具先走独立严格契约校验——句柄/token 形状、patch 形状、互斥分支与量程关系。
   if (paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name)) {
     QString wsField;
@@ -879,6 +883,8 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，"
                          "修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好");
+    return out;
+  }
   // M2：连井图件显示与结构化检查原子——精确八名（isWellSectionDisplayTool），
   // 只作用于已加载主 WellSectionPanel（不登记 fence 子图，不新增选井/取数）。
   if(paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name)) {

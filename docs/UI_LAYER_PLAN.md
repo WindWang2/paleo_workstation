@@ -241,7 +241,7 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 **实测（2026-12-01，codex/paleo-m5-agent-seismic3d-display-atoms-20261201）：paleomainwindow.cpp 987 行（家族 39 TU）**
 新增 `_agent_seismic3ddisplay.cpp` 承载 M5 主三维场景适配器工厂
 （`attachAgentSeismic3DDisplay`——只登记主窗 `m_seismic3dPanel`，本 TU 不直连 Qgs）。
-**实测（2026-12-01，codex/paleo-m2-agent-wellsection-display-atoms-20261201）：paleomainwindow.cpp 987 行（家族 39 TU）**
+**实测（2026-12-01，codex/paleo-m2-agent-wellsection-display-atoms-20261201）：paleomainwindow.cpp 987 行（家族 40 TU）**
 新增 `_agent_wellsectiondisplay.cpp` 承载 M2 连井图件显示适配器工厂
 （`attachAgentWellSectionDisplay`——主 WellSectionPanel 的窄接线，本 TU 不直连 Qgs）。
 
@@ -254,7 +254,7 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 层位和成果版本决定重算是否可用。参考窗口的证据加载由
 `MappingReferenceController` 维护，主窗口装配停靠面和导航入口（#749）。
 
-家族全表（`src/ui/paleomainwindow_*.cpp` 39 TU + 本体 1 行 = 表 40 行，平铺不
+家族全表（`src/ui/paleomainwindow_*.cpp` 40 TU + 本体 1 行 = 表 41 行，平铺不
 建子目录；行数为 2026-10-20 实测，#312 落点至今随各批次增长——漂移护栏按
 ±20% 容差盯本行）：
 

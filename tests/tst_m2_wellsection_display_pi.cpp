@@ -279,14 +279,36 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
 
   Seen seen;
   int turnIndex = 0;
+  bool m2Declared = false;
+  QVector<int> m2DeclarationExpectation;
   const auto fail = [&seen](QString *text, const QString &reason) {
     seen.problem = reason;
     *text = QStringLiteral("problem: ") + reason;
     return QVector<ToolCall>{};
   };
+  const auto selectM2 = [&] {
+    QJsonArray tools;
+    for (const QString &name : {kListTool, kGetTool, kInspectTool, kSetLayoutTool,
+                                kSetTracksTool, kSetDatumTool, kSetWindowTool, kClearTool})
+      tools.append(name);
+    return call(QStringLiteral("select"), QStringLiteral("paleo.select_tools"),
+                {{QStringLiteral("mode"), QStringLiteral("add")},
+                 {QStringLiteral("tools"), tools}});
+  };
 
   model.script = [&](const QVector<Delivered> &turn, QString *text) -> QVector<ToolCall> {
-    if (turn.isEmpty()) {
+    if (turn.isEmpty())
+      m2Declared = false;
+    for (const Delivered &d : turn)
+      if (d.name == QLatin1String("paleo.select_tools"))
+        m2Declared = true;
+    m2DeclarationExpectation.append(m2Declared ? 1 : 0);
+
+    if (turn.isEmpty())
+      return {selectM2()};
+    if (turn.size() == 1 && turn.last().name == QLatin1String("paleo.select_tools")) {
+      if (!turn.last().ok())
+        return fail(text, turn.last().code());
       switch (turnIndex) {
       case 0:
         return {call(QStringLiteral("l1"), kListTool, {})};
@@ -295,8 +317,12 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
                      {{QStringLiteral("view_ref"), seen.viewRef}})};
       }
     }
-    const Delivered &only = turn.last();
-    const bool expectedStale = turnIndex == 4 && turn.size() == 1 && only.name == kGetTool &&
+    QVector<Delivered> toolTurn;
+    for (const Delivered &d : turn)
+      if (d.name != QLatin1String("paleo.select_tools"))
+        toolTurn.append(d);
+    const Delivered &only = toolTurn.last();
+    const bool expectedStale = turnIndex == 4 && toolTurn.size() == 1 && only.name == kGetTool &&
                                only.code() == QLatin1String("invalid_view_ref");
     if (!only.ok() && !expectedStale)
       return fail(text, only.name + QStringLiteral(": ") + only.code());
@@ -304,14 +330,14 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
     switch (turnIndex) {
     case 0:
       // 轮 1：list → get → inspect(effective_tops) → 终答（3 次调用）。
-      if (turn.size() == 1) {
+      if (toolTurn.size() == 1) {
         const QJsonArray views = only.payload.value(QStringLiteral("views")).toArray();
         if (views.size() != 1)
           return fail(text, QStringLiteral("expected 1 view, got ") + QString::number(views.size()));
         seen.viewRef = jstr(views.first().toObject(), QStringLiteral("view_ref"));
         return {call(QStringLiteral("g0"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
       }
-      if (turn.size() == 2) {
+      if (toolTurn.size() == 2) {
         const QJsonObject view = only.view();
         seen.contentRef = jstr(view, QStringLiteral("content_ref"));
         seen.frameRef = jstr(view, QStringLiteral("frame_ref"));
@@ -341,13 +367,13 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
 
     case 1:
       // 轮 2：get → set_datum(flatten D61) → get → 终答。
-      if (turn.size() == 1) {
+      if (toolTurn.size() == 1) {
         return {call(QStringLiteral("d1"), kSetDatumTool,
                      handles(only.payload, only.view(),
                              {{QStringLiteral("mode"), QStringLiteral("flatten")},
                               {QStringLiteral("datum_ref"), seen.d61DatumRef}}))};
       }
-      if (turn.size() == 2) {
+      if (toolTurn.size() == 2) {
         seen.frameRef = jstr(only.payload, QStringLiteral("frame_ref"));
         return {call(QStringLiteral("g1b"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
       }
@@ -362,7 +388,7 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
 
     case 2:
       // 轮 3：get → set_tracks → set_layout → set_window → 终答。
-      if (turn.size() == 1) {
+      if (toolTurn.size() == 1) {
         return {call(QStringLiteral("t1"), kSetTracksTool,
                      handles(only.payload, only.view(),
                              {{QStringLiteral("tracks"),
@@ -375,7 +401,7 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
                                                            {QStringLiteral("curve_ref"), seen.grCurveRef},
                                                            {QStringLiteral("color"), QStringLiteral("#B33A3A")}}}}}}}}))};
       }
-      if (turn.size() == 2) {
+      if (toolTurn.size() == 2) {
         return {call(QStringLiteral("la1"), kSetLayoutTool,
                      {{QStringLiteral("view_ref"), seen.viewRef},
                       {QStringLiteral("content_ref"), seen.contentRef},
@@ -383,7 +409,7 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
                       {QStringLiteral("theme_id"), QStringLiteral("colored")},
                       {QStringLiteral("spacing_mode"), QStringLiteral("proportional")}})};
       }
-      if (turn.size() == 3) {
+      if (toolTurn.size() == 3) {
         return {call(QStringLiteral("w1"), kSetWindowTool,
                      {{QStringLiteral("view_ref"), seen.viewRef},
                       {QStringLiteral("content_ref"), seen.contentRef},
@@ -400,9 +426,9 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
 
     case 3:
       // 轮 4（用户点原生主题菜单接管后）：get → clear_overrides → get → 终答。
-      if (turn.size() == 1)
+      if (toolTurn.size() == 1)
         return {call(QStringLiteral("c1"), kClearTool, handles(only.payload, only.view()))};
-      if (turn.size() == 2) {
+      if (toolTurn.size() == 2) {
         seen.cleared = only.payload;
         return {call(QStringLiteral("g3b"), kGetTool, {{QStringLiteral("view_ref"), seen.viewRef}})};
       }
@@ -415,10 +441,10 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
 
     default:
       // 轮 5（关闭重开后用旧句柄）：get → list → 终答。
-      if (turn.size() == 1)
+      if (toolTurn.size() == 1)
         return {call(QStringLiteral("l2"), kListTool, {})};
       *text = QStringLiteral("stale=%1 listed=%2")
-                  .arg(turn.first().code())
+                  .arg(toolTurn.first().code())
                   .arg(only.payload.value(QStringLiteral("views")).toArray().size());
       return {};
     }
@@ -505,15 +531,17 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
 
   // ---- 线上契约核验：8 个工具均恰一次进入模型工具表，H1 字节预算充裕
   QVERIFY(!model.bodies.isEmpty());
-  for (const QJsonObject &body : model.bodies) {
+  QCOMPARE(model.bodies.size(), m2DeclarationExpectation.size());
+  for (int bodyIndex = 0; bodyIndex < model.bodies.size(); ++bodyIndex) {
+    const QJsonObject &body = model.bodies[bodyIndex];
     const QJsonArray tools = body.value(QStringLiteral("tools")).toArray();
     for (const QString &name : {kListTool, kGetTool, kInspectTool, kSetLayoutTool,
                                 kSetTracksTool, kSetDatumTool, kSetWindowTool, kClearTool})
-      QCOMPARE(countName(tools, name), 1);
+      QCOMPARE(countName(tools, name), m2DeclarationExpectation[bodyIndex]);
     const QByteArray declBytes = QJsonDocument(tools).toJson(QJsonDocument::Compact);
     QVERIFY(declBytes.size() <= 128 * 1024);
   }
-  QCOMPARE(requested.size(), 3 + 3 + 4 + 3 + 2);
+  QCOMPARE(requested.size(), 3 + 3 + 4 + 3 + 2 + 5);
   QCOMPARE(results.size(), requested.size());
   Q_UNUSED(rounds);
 }

@@ -5,7 +5,7 @@
 #include <functional>
 #include "lasdoc.h"
 namespace paleo::data { class DataService; struct ImportReport; struct SeismicCoordinateRange;
-                        struct WellHeadRange; struct ProjectPlanarRange; }
+                        struct WellHeadRange; struct ProjectPlanarRange; struct SeismicStratigraphyBuildReport; }
 class DataCatalog;
 namespace paleo::area_model {
 bool ensureProject(const QString &project, QString *error);
@@ -15,6 +15,13 @@ QString databaseStamp(const QString &root);
 // Ordered mapping horizons from the published seismic stratigraphic scheme.
 QStringList mappingBoundaries(const QString &project);
 QString confirmedProjectCrs(const QString &project);
+// 按工区当前的时深口径与层位重建井震统一地层框架：发布方案新修订，并把井上此前物化、
+// 物化后未被修改的 '地震层位'/'地震小层' 道与 '地震层位标志层' 原地刷新到新修订
+//（道与标志层对象 id 不变，不积累重复道）。时深口径确认后调用；report 可为空。
+// 层位不足 2 个、模型只读或构建失败均返回 false 并给出 error。
+bool refreshSeismicStratigraphy(const QString &project,
+                                paleo::data::SeismicStratigraphyBuildReport *report,
+                                QString *error, const std::function<bool()> &cancelled = {});
 enum class ImportFinalization { Immediate, Deferred };
 // Complete derived-model work once after all inputs in a prepared batch.
 bool finalizeImport(const QString &project, QString *error,

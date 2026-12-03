@@ -178,14 +178,16 @@ QVariantMap SectionWorkbench::calibration(const QString &id) const {
   return c;
 }
 seismic::TimeDepthModel SectionWorkbench::modelFor(const QString &id, bool md,
-                                                   bool *ok,const QVector<TdSample> &rows,bool allowConstant) const {
+                                                   bool *ok,const QVector<TdSample> &samples,bool allowConstant,
+                                                   std::size_t *dropped) const {
   const auto c = calibration(id);
   seismic::TimeDepthModel model(c.value("velocity").toDouble());
   *ok = allowConstant && c.value("constant").toBool();
+  if (dropped) *dropped = 0;
   if (*ok)
     return model;
   std::vector<seismic::TdPoint> points;
-  for (const auto &p : rows) {
+  for (const auto &p : samples) {
     double d = md ? p.md : p.tvd;
     // 时间基准面以上的采样（确认 negated 口径后时间为负——海拔在零点之上）
     // 在地震时间域之外（体自 0ms 起，之上无同相轴可对），裁掉域外段再建
@@ -193,7 +195,12 @@ seismic::TimeDepthModel SectionWorkbench::modelFor(const QString &id, bool md,
     if (std::isfinite(d) && std::isfinite(p.timeMs) && p.timeMs >= 0.0)
       points.push_back({d, p.timeMs});
   }
-  *ok = model.setCheckshots(points);
+  // 与导入期建框架同一套归一化：时间回落的点剔除后建严格表，不再因一处回落整表
+  // 被拒（HY 验收里 HZ19-3-2 的 826 行含 53 处回落即属此类）；剔除数回报给调用方。
+  std::size_t removed = 0;
+  const auto normalized = seismic::TimeDepthModel::normalizeCheckshots(points, &removed);
+  if (dropped) *dropped = removed;
+  *ok = model.setCheckshots(normalized);
   return model;
 }
 bool SectionWorkbench::setCalibration(const QString &id, bool constant,
@@ -284,7 +291,7 @@ QVariantList SectionWorkbench::wells(const std::shared_ptr<std::atomic_bool> &st
             : (samples.isEmpty()
                    ? (readiness.value(w.id).hasTimeDepth?tr("有时深资料；对齐不可用：%1").arg(m_data.lastError()):tr("无时深资料；不叠加井道"))
                    : (!tvdOk && !mdOk
-                          ? tr("时深表无序或有效样点不足")
+                          ? tr("时深表有效样点不足")
                           : (tvdOk && mdOk ? tr("时深表：TVD / MD")
                              : tvdOk       ? tr("仅 TVD；测井曲线缺 MD 对齐")
                                            : tr("仅 MD；TVD 分层不可对齐"))));
@@ -316,15 +323,16 @@ bool SectionWorkbench::mdTimeDepth(const QString &wellId,
   syncProject();
   const auto c = calibration(wellId);
   bool ok = false;
+  std::size_t dropped = 0;
   const auto input=timeDepthInput(wellId);
   const auto samples=m_data.tdTableForSelection(wellId,input);
-  const auto m = modelFor(wellId,true,&ok,samples,input.state==paleo::document::RelationInput::State::Unselected);
+  const auto m = modelFor(wellId,true,&ok,samples,input.state==paleo::document::RelationInput::State::Unselected,&dropped);
   if(timeReference)*timeReference=samples.isEmpty()?QString():samples.front().timeReference;
   if (!ok) {
     if (status)
       *status = samples.isEmpty()
                     ? (m_data.lastError().isEmpty()?tr("无时深表"):m_data.lastError())
-                    : tr("时深表无序或有效样点不足");
+                    : tr("时深表有效样点不足");
     return false;
   }
   if (model)
@@ -334,7 +342,8 @@ bool SectionWorkbench::mdTimeDepth(const QString &wellId,
   if (status)
     *status =
         input.state==paleo::document::RelationInput::State::Unselected && c.value("constant").toBool()
-            ? tr("常速校正") : tr("时深表");
+            ? tr("常速校正")
+            : (dropped ? tr("时深表（%1 个时间回落点未用）").arg(qulonglong(dropped)) : tr("时深表"));
   return true;
 }
 std::vector<glm::dvec2> SectionWorkbench::wellRoute(const QStringList &ids,

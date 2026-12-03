@@ -402,13 +402,20 @@ void WellSectionWorkflow::applyTimeDepth(wellsection::Well &well,const QVector<T
     else if(!std::isfinite(row.md) && std::isfinite(row.tvd))tvdOnlyRows=true;
   }
   seismic::TimeDepthModel model;
-  if(model.setCheckshots(points))well.timeDepth=wellsection::TimeDepth{model,0.,tr("时深表"),rows.front().timeReference};
-  else if(tvdOnlyRows && points.empty()) {
+  // 与导入期建框架同一套归一化（TimeDepthModel::normalizeCheckshots）：时间回落的点剔除后
+  // 建严格表，不再因一处回落整表被拒；剔除数如实入警告，不静默。
+  std::size_t dropped=0;
+  const auto normalized=seismic::TimeDepthModel::normalizeCheckshots(points,&dropped);
+  if(model.setCheckshots(normalized)) {
+    well.timeDepth=wellsection::TimeDepth{model,0.,tr("时深表"),rows.front().timeReference};
+    if(dropped)
+      warnings<<tr("井 %1 的时深表有 %2 个时间回落点，已按导入期同口径剔除后使用").arg(well.name).arg(qulonglong(dropped));
+  } else if(tvdOnlyRows && points.empty()) {
     well.timeDepthStatus=tr("时深表只有 TVD 列，连井剖面按 MD 域装配不可用");
     warnings<<tr("井 %1 的时深表只有 TVD 列，连井剖面按 MD 域装配不可用").arg(well.name);
   } else {
-    well.timeDepthStatus=tr("时深表无效（有效样点不足或非单调）");
-    warnings<<tr("井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震").arg(well.name);
+    well.timeDepthStatus=tr("时深表无效（有效样点不足）");
+    warnings<<tr("井 %1 的时深表无效（有效样点不足），未参与井间地震").arg(well.name);
   }
 }
 

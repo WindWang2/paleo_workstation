@@ -68,10 +68,27 @@ bool saveTimeDepthAlignment(DataCatalog *catalog,const QVariantMap &selection,QS
     if(error)*error=QString::fromStdString(detail);
     return false;
   }
+  // confirmTimeDepthAlignment 在同一 Data_service 事务内同时保存整来源的逐井优选。
   service.closeProject();
   QString projectionError;
   if(!document::refreshTimeDepthDependencies(*catalog,sources,volumeId,&projectionError) && error)
     *error=QStringLiteral("时深口径已保存，成果状态将在重新打开文档时恢复（%1）").arg(projectionError);
+  return true;
+}
+bool refreshSeismicStratigraphyTracks(const QString &projectDir,QString *error,
+                                      const std::function<bool()> &cancelled,QVariantMap *summary){
+  if(error)error->clear();
+  data::SeismicStratigraphyBuildReport report;QString detail;
+  if(!area_model::refreshSeismicStratigraphy(projectDir,&report,&detail,cancelled)){
+    if(error)*error=detail;return false;
+  }
+  if(summary){
+    QStringList warnings;for(const auto& w:report.warnings)warnings<<QString::fromStdString(w);
+    *summary=QVariantMap{{"schemeId",QString::fromStdString(report.schemeId)},
+      {"revision",QString::fromStdString(report.revision.value)},{"matchedWells",report.matchedWellCount},
+      {"refreshedTracks",report.refreshedTrackCount},{"tdPointsDropped",qint64(report.tdPointsDropped)},
+      {"wellsWithDroppedTd",report.wellsWithDroppedTdPoints},{"warnings",warnings}};
+  }
   return true;
 }
 }

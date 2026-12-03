@@ -8,6 +8,7 @@
 #include <QDebug>
 #include <QElapsedTimer>
 #include <algorithm>
+#include <exception>
 
 namespace paleo::area_model {
 QString directory(const QString &project) { return QDir(project).filePath("artifacts/metadata/area-model"); }
@@ -31,6 +32,47 @@ bool importDirectory(const QString &project, const QString &source,
                      const std::function<void(int, int, const QString &)> &progress) {
   return importDirectoryWithCrs(project, source, report, error, cancelled, excluded, progress, {}, {});
 }
+// 导入收尾与时深口径确认共用：发布方案新修订，并把井上此前物化、物化后未被修改的生成道
+// 原地刷新到新修订（道 id 不变）——此前每批导入收尾都会给每口井再添一对 '地震层位'/
+// '地震小层' 道。报告里的层位矛盾与时深归一化剔除点逐条进日志，不静默。
+static bool buildSeismicFramework(paleo::data::DataService &service, paleo::data::SeismicStratigraphyBuildReport *out,
+                                  QString *error, const std::function<bool()> &cancelled,
+                                  const std::function<void(int, int, const QString &)> *progress) {
+  std::vector<paleo::data::DataEntry> horizons; std::string detail;
+  if (!service.listData("horizons", 0, horizons, detail)) {
+    if (error) *error = QString::fromUtf8(detail);
+    return false;
+  }
+  if (horizons.size() < 2) {
+    if (error) *error = QStringLiteral("工区有效地震层位少于 2 个，没有可重建的地震层位道");
+    return false;
+  }
+  if (progress && *progress) (*progress)(0, 0, QStringLiteral("分析地震层位与时深关系，生成井震四等分小层"));
+  paleo::data::SeismicStratigraphyBuildOptions options;
+  options.refreshMaterializedTracks = true;
+  paleo::data::SeismicStratigraphyBuildReport report;
+  try {
+    if (!service.buildSeismicStratigraphicFramework(options, report, detail, cancelled)) {
+      if (error) *error = QString::fromUtf8(detail);
+      return false;
+    }
+  } catch (const std::exception &exception) {
+    if (error) *error = QStringLiteral("地震层位框架构建异常：%1").arg(QString::fromUtf8(exception.what()));
+    qWarning() << "area-seismic-stratigraphy exception:" << exception.what();
+    return false;
+  }
+  qInfo() << "area-seismic-stratigraphy: scheme=" << QString::fromUtf8(report.schemeId)
+          << "horizons=" << report.horizonCount << "intervals=" << report.intervalCount
+          << "sub_intervals=" << report.subIntervalCount
+          << "matched_wells=" << report.matchedWellCount << "skipped_wells=" << report.skippedWellCount
+          << "td_points_dropped=" << report.tdPointsDropped << "wells_with_dropped_td=" << report.wellsWithDroppedTdPoints
+          << "refreshed_tracks=" << report.refreshedTrackCount << "warnings=" << report.warnings.size();
+  constexpr std::size_t kMaxLoggedWarnings = 50;
+  for (std::size_t i = 0; i < report.warnings.size() && i < kMaxLoggedWarnings; ++i)
+    qWarning() << "area-seismic-stratigraphy:" << QString::fromStdString(report.warnings[i]);
+  if (out) *out = report;
+  return true;
+}
 static bool finishImport(paleo::data::DataService &service, QString *error,
                         const std::function<bool()> &cancelled,
                         const std::function<void(int, int, const QString &)> &progress) {
@@ -41,34 +83,52 @@ static bool finishImport(paleo::data::DataService &service, QString *error,
   };
   if (stopped()) return false;
   QElapsedTimer elapsed; elapsed.start();
-  if (!inheritSurveyHorizonConventions(service, error)) return false;
+  try {
+    if (!inheritSurveyHorizonConventions(service, error)) return false;
+  } catch (const std::exception &exception) {
+    if (error) *error = QStringLiteral("地震层位约定继承异常：%1").arg(QString::fromUtf8(exception.what()));
+    qWarning() << "area-seismic-stratigraphy convention exception:" << exception.what();
+    return false;
+  }
   if (stopped()) return false;
   std::vector<paleo::data::DataEntry> horizons; std::string detail;
   if (service.listData("horizons", 0, horizons, detail) && horizons.size() >= 2) {
-    if (progress) progress(0, 0, QStringLiteral("分析地震层位与时深关系，生成井震四等分小层"));
-    paleo::data::SeismicStratigraphyBuildOptions options;
-    paleo::data::SeismicStratigraphyBuildReport report;
-    if (service.buildSeismicStratigraphicFramework(options, report, detail, cancelled)) {
-      qInfo() << "area-seismic-stratigraphy: scheme=" << QString::fromUtf8(report.schemeId)
-              << "horizons=" << report.horizonCount << "intervals=" << report.intervalCount
-              << "sub_intervals=" << report.subIntervalCount
-              << "matched_wells=" << report.matchedWellCount << "skipped_wells=" << report.skippedWellCount;
-    } else {
-      qWarning() << "area-seismic-stratigraphy skipped:" << QString::fromUtf8(detail);
-    }
+    QString buildError;
+    if (!buildSeismicFramework(service, nullptr, &buildError, cancelled, &progress))
+      qWarning() << "area-seismic-stratigraphy skipped:" << buildError;
   }
   qInfo() << "area-import-finalization: elapsed_ms=" << elapsed.elapsed();
   return !stopped();
 }
-bool finalizeImport(const QString &project, QString *error,
-                    const std::function<bool()> &cancelled,
-                    const std::function<void(int, int, const QString &)> &progress) {
+bool refreshSeismicStratigraphy(const QString &project, paleo::data::SeismicStratigraphyBuildReport *report,
+                                QString *error, const std::function<bool()> &cancelled) {
   paleo::data::DataService service; std::string detail;
   if (!service.openProject(directory(project).toUtf8().toStdString(), detail)) {
     if (error) *error = QString::fromUtf8(detail);
     return false;
   }
-  return finishImport(service, error, cancelled, progress);
+  if (service.isReadOnly()) {
+    if (error) *error = QStringLiteral("工区数据模型以只读方式打开，不能重建地震层位道");
+    return false;
+  }
+  if (!inheritSurveyHorizonConventions(service, error)) return false;
+  return buildSeismicFramework(service, report, error, cancelled, nullptr);
+}
+bool finalizeImport(const QString &project, QString *error,
+                    const std::function<bool()> &cancelled,
+                    const std::function<void(int, int, const QString &)> &progress) {
+  paleo::data::DataService service; std::string detail;
+  try {
+    if (!service.openProject(directory(project).toUtf8().toStdString(), detail)) {
+      if (error) *error = QString::fromUtf8(detail);
+      return false;
+    }
+    return finishImport(service, error, cancelled, progress);
+  } catch (const std::exception &exception) {
+    if (error) *error = QStringLiteral("工区导入收尾异常：%1").arg(QString::fromUtf8(exception.what()));
+    qWarning() << "area-import-finalization exception:" << exception.what();
+    return false;
+  }
 }
 static bool importWithCrs(const QString &project, const QString &source, bool singleFile,
                      paleo::data::ImportReport &report, QString *error,

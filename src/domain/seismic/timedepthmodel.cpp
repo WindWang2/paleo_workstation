@@ -102,6 +102,56 @@ void TimeDepthModel::setPoints(const std::vector<TdPoint> &points) {
     m_points.erase(keep, m_points.end());
 }
 
+std::vector<TdPoint> TimeDepthModel::normalizeCheckshots(const std::vector<TdPoint> &points,
+                                                         std::size_t *dropped) {
+    // 阈值与 Data_service extractWellTdCurve 逐字一致：同深 1e-4 m、递增 1e-5 ms。
+    constexpr double kSameDepthM = 1e-4;
+    constexpr double kStrictlyIncreasingMs = 1e-5;
+    std::vector<TdPoint> sorted;
+    sorted.reserve(points.size());
+    for (const TdPoint &pt : points) {
+        if (std::isfinite(pt.depthM) && std::isfinite(pt.timeMs) &&
+            pt.depthM >= 0.0 && pt.timeMs >= 0.0) {
+            sorted.push_back(pt);
+        }
+    }
+    std::stable_sort(sorted.begin(), sorted.end(), [](const TdPoint &a, const TdPoint &b) {
+        return a.depthM < b.depthM;
+    });
+    std::vector<TdPoint> averaged;
+    std::vector<bool> mergedGroup;
+    averaged.reserve(sorted.size());
+    mergedGroup.reserve(sorted.size());
+    for (const TdPoint &pt : sorted) {
+        if (!averaged.empty() && std::abs(pt.depthM - averaged.back().depthM) <= kSameDepthM) {
+            averaged.back().timeMs = 0.5 * (averaged.back().timeMs + pt.timeMs);
+            mergedGroup.back() = true;
+            continue;
+        }
+        averaged.push_back(pt);
+        mergedGroup.push_back(false);
+    }
+    // 先合并同深点，再做单调过滤：均值可能把原本可接受的时间拉回前一个深度
+    // 的时间之前，不能把这个非单调结果交给 setCheckshots/插值。合并组若不再
+    // 严格递增则整组剔除；原始单点的时间持平仍保留，由严格接口拒绝。
+    std::vector<TdPoint> out;
+    out.reserve(averaged.size());
+    for (std::size_t i = 0; i < averaged.size(); ++i) {
+        const TdPoint &pt = averaged[i];
+        if (out.empty() || pt.timeMs > out.back().timeMs + kStrictlyIncreasingMs) {
+            out.push_back(pt);
+        } else if (mergedGroup[i] || pt.timeMs < out.back().timeMs - kStrictlyIncreasingMs) {
+            continue; // 回落点或不再单调的同深合并组剔除
+        } else {
+            // 原始时间持平不剔除：交给 setCheckshots 拒绝，不靠删点伪造可逆校准。
+            out.push_back(pt);
+        }
+    }
+    if (dropped)
+        *dropped = points.size() - out.size();
+    return out;
+}
+
 double TimeDepthModel::DepthToTwtMs(double depthM) const {
   if (!std::isfinite(depthM))
     return std::numeric_limits<double>::quiet_NaN();

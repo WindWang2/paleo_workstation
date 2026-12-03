@@ -4,6 +4,8 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <algorithm>
+#include <cmath>
 
 class TestAreaImportFinalization : public QObject {
   Q_OBJECT
@@ -60,6 +62,68 @@ private slots:
     QCOMPARE(report.cached, 1);
     QVERIFY(service.openProjectReadOnly(paleo::area_model::directory(project).toStdString(), detail));
     QVERIFY(service.listStratigraphicSchemeRevisions(id, revisions, detail)); QCOMPARE(revisions.size(), size_t(2));
+  }
+  // 每批导入收尾都重建井震框架。此前同井同方案的生成道只增不减：每收尾一次就给每口井
+  // 再添一对 '地震层位'/'地震小层' 道和一个标志层对象，井道图上同名道叠着画。现在物化后
+  // 未被修改的生成道原地刷新——道与标志层对象 id 不变，方案修订照常推进。
+  void laterBatchesRefreshGeneratedTracksInPlace() {
+    QTemporaryDir temp; const auto project = temp.filePath("project");
+    paleo::data::DataService service; std::string detail;
+    QVERIFY2(service.createProject(paleo::area_model::directory(project).toStdString(), "refresh", detail), detail.c_str());
+    const auto seed = temp.filePath("seed.txt"); const QByteArray bytes("refresh-fixture");
+    { QFile file(seed); QVERIFY(file.open(QIODevice::WriteOnly)); file.write(bytes); file.close(); }
+    paleo::data::ParsedFile parsed; parsed.kind = "synthetic"; parsed.status = "parsed";
+    for (const auto& [name, twt] : {std::pair{"TA", 1000.0}, std::pair{"TB", 1100.0}}) {
+      paleo::data::SeismicHorizon horizon; horizon.horizonName = name;
+      horizon.coordinateSystem = "EPSG:32650"; horizon.coordinateUnit = "m";
+      horizon.timeUnit = "ms"; horizon.timeType = "TWT"; horizon.timeReference = "fixture";
+      horizon.points.push_back({100, 200, 500000.0, 4000000.0, twt});
+      parsed.horizons.push_back(horizon);
+    }
+    paleo::data::WellDataset well; well.wellInfo.wellName = "TD1"; well.wellInfo.wellheadX = 500000; well.wellInfo.wellheadY = 4000000;
+    well.wellInfo.coordinateSystem = "EPSG:32650"; well.wellInfo.coordinateUnit = "m";
+    well.defaultDepthInfo.depthType = "MD"; well.defaultDepthInfo.depthUnit = "m"; well.defaultDepthInfo.mdReference = "KB";
+    paleo::data::TimeDepthTable td; td.relationName = "td"; td.depthInfo = well.defaultDepthInfo;
+    td.timeUnit = "ms"; td.timeType = "TWT"; td.timeReference = "fixture";
+    td.depthTimePairs = {{0, 0}, {2000, 2000}}; // 1 m/ms → TA 1000 m、TB 1100 m
+    well.timeDepthRelations.push_back(td); parsed.wells.push_back(well);
+    long long sourceId = 0;
+    QVERIFY2(service.importPreparedFile(seed.toStdString(), seed.toStdString(), seed.toStdString(),
+        QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().toStdString(), parsed, sourceId, detail), detail.c_str());
+    service.closeProject();
+    QString error;
+    std::vector<long long> trackIds, markerIds;
+    for (int batch = 0; batch < 2; ++batch) {
+      const auto path = temp.filePath(QString("W%1.las").arg(batch)); QFile log(path);
+      QVERIFY(log.open(QIODevice::WriteOnly));
+      log.write(QString("~Version\nVERS. 2.0 :\n~Well\nWELL. W%1 :\n~Curve\nDEPT.M :\nGR.API :\n~A\n1000 10\n1001 20\n").arg(batch).toUtf8()); log.close();
+      paleo::data::ImportReport report;
+      QVERIFY2(paleo::area_model::importFileWithCrs(project, path, report, &error, {}, {}, {}, {}), qPrintable(error));
+      QCOMPARE(report.imported, 1);
+      QVERIFY2(service.openProjectReadOnly(paleo::area_model::directory(project).toStdString(), detail), detail.c_str());
+      std::vector<paleo::data::WellSummary> wells; QVERIFY(service.listWells(wells, detail));
+      const auto td1 = std::find_if(wells.begin(), wells.end(), [](const auto& w) { return w.name == "TD1"; });
+      QVERIFY(td1 != wells.end());
+      std::vector<paleo::data::DataEntry> tracks, markers;
+      QVERIFY(service.listData("intervals", td1->id, tracks, detail)); QVERIFY(service.listData("markers", td1->id, markers, detail));
+      std::sort(tracks.begin(), tracks.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
+      QCOMPARE(tracks.size(), size_t(2)); QCOMPARE(markers.size(), size_t(1));
+      paleo::data::WellPlotData plot; QVERIFY(service.readWellPlotData(td1->id, {}, plot, detail));
+      bool top = false, bottom = false;
+      for (const auto& group : plot.markers)
+        for (const auto& marker : group.value.markers) {
+          top |= marker.markerName == "TA" && std::abs(marker.depthValue - 1000.0) < 1e-6;
+          bottom |= marker.markerName == "TB" && std::abs(marker.depthValue - 1100.0) < 1e-6;
+        }
+      QVERIFY(top && bottom);
+      if (batch == 0) { trackIds = {tracks[0].id, tracks[1].id}; markerIds = {markers[0].id}; }
+      else {
+        QCOMPARE(tracks[0].id, trackIds[0]); QCOMPARE(tracks[1].id, trackIds[1]); QCOMPARE(markers[0].id, markerIds[0]);
+      }
+      std::vector<paleo::data::StratigraphicSchemeRevisionSummary> revisions;
+      QVERIFY(service.listStratigraphicSchemeRevisions("default", revisions, detail)); QCOMPARE(revisions.size(), size_t(batch + 1));
+      service.closeProject();
+    }
   }
 };
 QTEST_GUILESS_MAIN(TestAreaImportFinalization)

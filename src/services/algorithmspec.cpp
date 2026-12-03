@@ -12,6 +12,7 @@ namespace paleo::petrophys_atom { void appendPetrophysCurveSpec(QVector<Algorith
 namespace paleo::trace_inversion_atom { void appendTraceRelativeInversionSpec(QVector<AlgorithmSpec> *specs); } // K1：native:trace_relative_inversion
 namespace paleo::synthetic_atom { void appendSyntheticTraceSpec(QVector<AlgorithmSpec> *specs); } // L1：native:well_synthetic_trace
 namespace paleo::curve_expr_atom { void appendCurveExpressionSpec(QVector<AlgorithmSpec> *specs); } // M4：native:curve_expression
+namespace paleo::well_cluster { void appendWellClusterSpec(QVector<AlgorithmSpec> *specs); } // M1：native:well_cluster_model
 
 namespace
 {
@@ -623,6 +624,8 @@ const QVector<AlgorithmSpec> &allSpecs()
     paleo::synthetic_atom::appendSyntheticTraceSpec(&specs);
     // M4 受管测井曲线受限表达式计算原子：native:curve_expression v1。
     paleo::curve_expr_atom::appendCurveExpressionSpec(&specs);
+    // M1 原生多曲线聚类模型原子：native:well_cluster_model v1（KMeans / 对角 GMM / predict）。
+    paleo::well_cluster::appendWellClusterSpec(&specs);
     return specs;
   }();
   return kSpecs;

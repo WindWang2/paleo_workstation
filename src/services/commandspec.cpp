@@ -244,6 +244,10 @@ const Row kRows[] = {
     {"well.curve_expression", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "测井曲线受限表达式计算"),
      QT_TRANSLATE_NOOP("PaleoCommands", "在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。"),
      SurfaceAgent, "stage", "well.curve_expression"},
+    // M1 多曲线聚类模型拟合与应用原子：Agent-only，不新增 ribbon 入口。
+    {"well.cluster_model", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "多曲线聚类模型拟合与应用"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。"),
+     SurfaceAgent, "stage", "well.cluster_model"},
     // I2 地层单元 ONNX 原子：能力是 Callable，但此前缺这一行——登记表自检
     // （agentSurfaceIsExactlyCallableCapabilities）在基线上即差这一项；按 I1 同款补齐。
     {"unit.onnx_predict", CommandKind::Compute, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "地层单元 ONNX 预测"),

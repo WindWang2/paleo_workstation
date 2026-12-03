@@ -10,6 +10,7 @@
 #include "ai/chat/traceinversiontools.h"
 #include "ai/chat/synthetictools.h"
 #include "ai/chat/curveexpressiontools.h"
+#include "ai/chat/wellclustertools.h"
 #include "documentsession.h"
 #include <QDir>
 
@@ -473,6 +474,11 @@ void AiChatToolRunner::startNext() {
     runCurveExpressionTool(args);
   else if (m_activeCall.name == QLatin1String(paleo::curve_expr_tools::kReadTool))
     runCurveExpressionRead(args);
+  // M1：精确两名分派——不用 paleo.well_ 前缀抢占其他族。
+  else if (m_activeCall.name == QLatin1String(paleo::well_cluster_tools::kComputeTool))
+    runWellCluster(args);
+  else if (m_activeCall.name == QLatin1String(paleo::well_cluster_tools::kReadTool))
+    runWellClusterRead(args);
   else if (isAiCapabilityTool(m_activeCall.name))
     runCapability(dispatch.spec.title, args);
   else

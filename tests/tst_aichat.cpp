@@ -357,7 +357,7 @@ void TestAiChat::configBuildsCompletionsUrl() {
 
 void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const QVector<AiToolSpec> tools = builtinAiToolSpecs();
-  QCOMPARE(tools.size(), 86); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3) + L2(+7) + M3(+1) + M4(+2) + M5(+8) + M2(+8)
+  QCOMPARE(tools.size(), 88); // I3(+5) + J2(+4) + I5(+1) + I4(+6) + I2(+1) + I1(+2) + J1(+2) + K2(+7) + K1(+3) + L1(+3) + L2(+7) + M3(+1) + M4(+2) + M5(+8) + M2(+8) + M1(+2)
   QStringList names;
   for (const AiToolSpec &spec : tools) {
     QVERIFY2(!spec.name.isEmpty(), "工具必须有稳定 key");
@@ -439,6 +439,7 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
     "paleo.section_view_list", "paleo.section_view_get", "paleo.section_view_inspect",
     "paleo.section_view_set_layout", "paleo.section_view_set_tracks", "paleo.section_view_set_datum",
     "paleo.section_view_set_window", "paleo.section_view_clear_overrides",
+    "paleo.well_cluster", "paleo.well_cluster_read", // M1：受管多曲线原生聚类模型原子（精确两名）
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs",
     // M3：有预算按需声明选择工具。

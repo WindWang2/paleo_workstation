@@ -15,6 +15,7 @@
 #include "traceinversioncapabilityspec.h"
 #include "synthetictracecapabilityspec.h"
 #include "curveexpressioncapabilityspec.h"
+#include "wellclustercapabilityspec.h"
 
 namespace {
 
@@ -89,6 +90,7 @@ const QVector<CapabilitySpec> &table() {
       paleo::trace_inversion_atom::traceRelativeInversionCapabilitySpec(), // K1：seismic.trace_relative_inversion（受管单道相对阻抗反演）
       paleo::synthetic_atom::syntheticTraceCapabilitySpec(), // L1：well.synthetic_trace（受管井曲线合成地震记录）
       paleo::curve_expr_atom::curveExpressionCapabilitySpec(), // M4：well.curve_expression（受管测井曲线受限表达式）
+      paleo::well_cluster::wellClusterCapabilitySpec(), // M1：well.cluster_model（受管多曲线原生聚类模型拟合与应用）
   };
   return specs;
 }

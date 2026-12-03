@@ -78,7 +78,7 @@ void MappingTaskGuide::chooseDraft() {
   auto *page = qobject_cast<MappingWorkbenchPage *>(m_page);
   const auto horizon = page->horizon();
   for (auto it = m_drafts.cbegin(); it != m_drafts.cend(); ++it) {
-    const auto id = it.key();
+    const auto &id = it.key();
     const QString label = m_drafts.values().count(it.value()) == 1 ? it.value() : tr("%1 · %2").arg(it.value(), id);
     auto *action = menu->addAction(label);
     action->setData(id);

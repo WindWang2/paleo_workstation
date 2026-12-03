@@ -119,25 +119,31 @@ std::vector<TdPoint> TimeDepthModel::normalizeCheckshots(const std::vector<TdPoi
         return a.depthM < b.depthM;
     });
     std::vector<TdPoint> averaged;
+    std::vector<bool> mergedGroup;
     averaged.reserve(sorted.size());
+    mergedGroup.reserve(sorted.size());
     for (const TdPoint &pt : sorted) {
         if (!averaged.empty() && std::abs(pt.depthM - averaged.back().depthM) <= kSameDepthM) {
             averaged.back().timeMs = 0.5 * (averaged.back().timeMs + pt.timeMs);
+            mergedGroup.back() = true;
             continue;
         }
         averaged.push_back(pt);
+        mergedGroup.push_back(false);
     }
     // 先合并同深点，再做单调过滤：均值可能把原本可接受的时间拉回前一个深度
-    // 的时间之前，不能把这个非单调结果交给 setCheckshots/插值。
+    // 的时间之前，不能把这个非单调结果交给 setCheckshots/插值。合并组若不再
+    // 严格递增则整组剔除；原始单点的时间持平仍保留，由严格接口拒绝。
     std::vector<TdPoint> out;
     out.reserve(averaged.size());
-    for (const TdPoint &pt : averaged) {
+    for (std::size_t i = 0; i < averaged.size(); ++i) {
+        const TdPoint &pt = averaged[i];
         if (out.empty() || pt.timeMs > out.back().timeMs + kStrictlyIncreasingMs) {
             out.push_back(pt);
-        } else if (pt.timeMs < out.back().timeMs - kStrictlyIncreasingMs) {
-            continue; // 回落点剔除；与导入期混排表处理一致
+        } else if (mergedGroup[i] || pt.timeMs < out.back().timeMs - kStrictlyIncreasingMs) {
+            continue; // 回落点或不再单调的同深合并组剔除
         } else {
-            // 时间持平不剔除：交给 setCheckshots 拒绝，不能靠删点伪造可逆校准。
+            // 原始时间持平不剔除：交给 setCheckshots 拒绝，不靠删点伪造可逆校准。
             out.push_back(pt);
         }
     }

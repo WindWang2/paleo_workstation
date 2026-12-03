@@ -3,5 +3,5 @@
 #include "domain/stratigraphicunit.h"
 #include <QVariantMap>
 struct SeismicPublicationFeedback { bool ok = false; QString message; };
-SeismicPublicationFeedback publishSeismicAggregate(const QString &projectDir,
+SeismicPublicationFeedback publishSeismicAggregate(const QString &directory,
     const paleo::strat::UnitSelection &unit, const QVariantMap &params);

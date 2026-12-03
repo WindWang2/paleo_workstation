@@ -194,8 +194,8 @@ SectionPointProjection projectPoint(const std::vector<RouteSegment>& segments,
 }
 
 SectionPointProjection projectPointOnSection(const std::vector<glm::dvec2>& line,
-    const std::vector<double>& distances,const glm::dvec2& point) {
-    return projectPoint(routeSegments(line, {}), distances, point, false);
+    const std::vector<double>& traceDistancesM,const glm::dvec2& point) {
+    return projectPoint(routeSegments(line, {}), traceDistancesM, point, false);
 }
 
 std::optional<std::pair<WellTrajSample, WellTrajSample>> clipWellPathSegment(

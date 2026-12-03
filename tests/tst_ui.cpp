@@ -687,8 +687,8 @@ class TestUiShell : public QObject
       QCOMPARE(bar->findChild<QComboBox *>(QStringLiteral("subIntervalSchemeCombo"))->parentWidget(), primary);
       QCOMPARE(bar->findChild<QComboBox *>(QStringLiteral("subIntervalRevisionCombo"))->parentWidget(), primary);
       QCOMPARE(bar->findChild<QComboBox *>(QStringLiteral("subIntervalParentCombo"))->parentWidget(), secondary);
-      const int originalMaximum = bar->maximumWidth();
-      const auto restoreWidth = qScopeGuard([bar, originalMaximum] { bar->setMaximumWidth(originalMaximum); });
+      const QSize before = m_win->size();
+      const auto restoreSize = qScopeGuard([this, before] { m_win->resize(before); });
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       QVERIFY(QTest::qWaitForWindowExposed(m_win));
@@ -697,7 +697,7 @@ class TestUiShell : public QObject
         return r.left() >= 0 && r.right() < bar->width();
       };
       const auto check = [&](int width, bool wrapped) {
-        bar->setMaximumWidth(width);
+        m_win->resize(width, 800);
         QTRY_COMPARE(dir->direction() == QBoxLayout::TopToBottom, wrapped);
         QTest::qWait(50);
         QVERIFY(bar->isVisible());
@@ -3064,6 +3064,8 @@ class TestUiShell : public QObject
       QVERIFY(dock && open && manager && tabs);
       auto *horizons = dock->findChild<QToolButton *>("sectionHorizonToggle");
       QVERIFY(horizons);
+      dock->showHorizonConnections();
+      QVERIFY(horizons->isChecked());
       for (bool shown : {true, false}) {
         dock->setVisible(shown);
         open->trigger();
@@ -3071,7 +3073,7 @@ class TestUiShell : public QObject
         QVERIFY(!dock->isAncestorOf(horizons));
         horizons->setChecked(false);
         dock->showHorizonConnections();
-        QVERIFY(horizons->isChecked());
+        QVERIFY(!horizons->isChecked()); // An explicit user hide is preserved on later connections.
         const auto state = m_win->saveState();
         const auto intent = manager->captureIntent();
         QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, tabs->currentIndex())));

@@ -5253,17 +5253,19 @@ private slots:
     QVERIFY2(f.work.checkWellReadiness(key,{"A"},&error),qPrintable(error));
     QTRY_COMPARE_WITH_TIMEOUT(readiness.size(),1,10000);
     QVERIFY2(readiness.first()[2].toString().isEmpty(),qPrintable(readiness.first()[2].toString()));
-    QVERIFY(readiness.first()[1].toList().first().toMap().value("ready").toBool());
+    QVERIFY2(readiness.first()[1].toList().first().toMap().value("ready").toBool(),
+             qPrintable(readiness.first()[1].toList().first().toMap().value("reason").toString()));
     QCOMPARE(server.bodies.size(),0);
     QSignalSpy failures(&f.work,&MappingWorkbench::errorOccurred);
     QVERIFY2(f.work.predict(key,"wells",{"A"},&error),qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(),10000);
     QVERIFY2(failures.isEmpty(),failures.isEmpty()?"":qPrintable(failures.first()[0].toString()));
-    QCOMPARE(server.bodies.size(),1);
-    const auto rows=server.bodies.first().value("wells").toArray().first().toObject().value("rows").toArray();
-    QCOMPARE(rows.size(),2);
+    QCOMPARE(server.bodies.size(),2);
+    QJsonArray rows;
+    for(const auto &body:server.bodies){const auto batch=body.value("wells").toArray().first().toObject().value("rows").toArray();for(const auto &row:batch)rows.append(row);}
+    QCOMPARE(rows.size(),4);
     QCOMPARE(rows.first().toObject().value("GR").toDouble(),130.);
-    for(const auto &row:rows){const auto depth=row.toObject().value(QStringLiteral("深度")).toDouble();QVERIFY(depth>=1000&&depth<1060);}
+    for(const auto &row:rows){const auto depth=row.toObject().value(QStringLiteral("深度")).toDouble();QVERIFY(depth>=1000&&depth<=1240&&depth!=1090);}
     QString product;
     for(const auto &row:f.work.products(key))if(row.toMap().value("kind")=="wells_prediction")product=row.toMap().value("id").toString();
     QVERIFY(!product.isEmpty());
@@ -5286,12 +5288,12 @@ private slots:
       QVERIFY2(failures.isEmpty(),failures.isEmpty()?"":qPrintable(failures.first()[0].toString()));
       const auto rows=WellAttributeStore::rows(f.dir.path(),&f.layers,WellAttributeStore::Table::Formations,"A",key);
       QCOMPARE(rows.size(),1);QCOMPARE(rows.first().toMap().value("top_md").toDouble(),stale?1002.:1000.);
-      QCOMPARE(rows.first().toMap().value("base_md").toDouble(),stale?1059.:1060.); // preserve maintained interpretation
+      QCOMPARE(rows.first().toMap().value("base_md").toDouble(),stale?1059.:1240.); // preserve maintained interpretation
       QString latest;int number=0;for(const auto &entry:f.work.products(key)){const auto row=entry.toMap();
         if(row.value("kind")=="wells_prediction"&&row.value("version").toInt()>number){latest=row.value("id").toString();number=row.value("version").toInt();}}
       auto *output=qobject_cast<QgsVectorLayer *>(f.layers.instantiate(latest));QVERIFY(output&&output->isValid());
       QgsFeature feature;QVERIFY(output->getFeatures().nextFeature(feature));
-      QCOMPARE(feature.attribute("formation_top").toDouble(),1000.);QCOMPARE(feature.attribute("formation_base").toDouble(),1060.);
+      QCOMPARE(feature.attribute("formation_top").toDouble(),1000.);QCOMPARE(feature.attribute("formation_base").toDouble(),1240.);
     }
   }
   void wellsRemoteApiProducesCurrentFormationVectorAndUpdatesArea() {

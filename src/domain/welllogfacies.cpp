@@ -235,15 +235,15 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
     bool inGroup = !restrictToGroup;
     if (restrictToGroup) {
       for (const auto &f : data.formationIntervals)
-        if (depth >= f.topDepth && depth < f.bottomDepth &&
+        if (depth >= f.topDepth && (depth < f.bottomDepth || (includeFinalBottom && depth == data.maxDepth && depth == f.bottomDepth)) &&
             matchesFormationGroup(f.name, groupName))
           inGroup = true;
       for (const auto &f : data.stratigraphyIntervals)
-        if (depth >= f.topDepth && depth < f.bottomDepth &&
+        if (depth >= f.topDepth && (depth < f.bottomDepth || (includeFinalBottom && depth == data.maxDepth && depth == f.bottomDepth)) &&
             matchesFormationGroup(f.formation, groupName))
           inGroup = true;
       for (const auto &f : segments)
-        if (depth >= f.topDepth && depth < f.bottomDepth &&
+        if (depth >= f.topDepth && (depth < f.bottomDepth || (includeFinalBottom && depth == data.maxDepth && depth == f.bottomDepth)) &&
             matchesFormationGroup(f.name, groupName))
           inGroup = true;
     }

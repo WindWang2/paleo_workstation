@@ -768,7 +768,7 @@ void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) 
         double top = interval.value("top").toDouble(&topOk),
                bottom = interval.value("bottom").toDouble(&bottomOk);
         valid = valid && topOk && bottomOk && std::isfinite(top) &&
-                std::isfinite(bottom) && bottom > top &&
+                std::isfinite(bottom) && bottom >= top &&
                 (result.partialWellCoverage ? top >= last - 1e-6 && bottom <= rangeBase + 1e-6
                                             : std::abs(top - last) < 1e-6) &&
                 codes.contains(interval.value("code").toInt());

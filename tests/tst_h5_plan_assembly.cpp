@@ -83,7 +83,7 @@ QString planPreviewArguments() {
   return QString::fromUtf8(QJsonDocument(arguments).toJson(QJsonDocument::Compact));
 }
 
-// 脚本化假端点：请求 1 回 plan preview tool_calls，请求 2 回终答文本。
+// 脚本化假端点：请求 1 选择工具，请求 2 回 plan preview tool_calls，请求 3 回终答文本。
 class ScriptedLlmServer : public QObject {
   Q_OBJECT
 public:
@@ -120,13 +120,21 @@ private:
       const QByteArray bodyBytes = buf->mid(headerEnd + 4, contentLength);
       m_bodies.append(QJsonDocument::fromJson(bodyBytes).object());
       QByteArray response;
-      if (m_bodies.size() == 1) {
+      if (m_bodies.size() <= 2) {
         QJsonObject function;
-        function.insert(QStringLiteral("name"), QStringLiteral("paleo.workflow_plan_preview"));
-        function.insert(QStringLiteral("arguments"), planPreviewArguments());
+        if (m_bodies.size() == 1) {
+          function.insert(QStringLiteral("name"), QStringLiteral("paleo.select_tools"));
+          function.insert(QStringLiteral("arguments"),
+                          QStringLiteral("{\"mode\":\"add\",\"tools\":[\"paleo.workflow_plan_preview\"]}"));
+        } else {
+          function.insert(QStringLiteral("name"), QStringLiteral("paleo.workflow_plan_preview"));
+          function.insert(QStringLiteral("arguments"), planPreviewArguments());
+        }
         QJsonObject call;
         call.insert(QStringLiteral("index"), 0);
-        call.insert(QStringLiteral("id"), QStringLiteral("call-h5-assembly"));
+        call.insert(QStringLiteral("id"), m_bodies.size() == 1
+                                             ? QStringLiteral("call-h5-select")
+                                             : QStringLiteral("call-h5-assembly"));
         call.insert(QStringLiteral("type"), QStringLiteral("function"));
         call.insert(QStringLiteral("function"), function);
         QJsonObject delta;
@@ -162,6 +170,15 @@ bool spinUntil(const std::function<bool()> &done, int timeoutMs = 20000) {
     QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
   }
   return done();
+}
+
+AiConversationCard *planReviewCard(QWidget *cards) {
+  for (auto *card : cards->findChildren<AiConversationCard *>()) {
+    card->setExpanded(true);
+    if (card->findChild<QPushButton *>(QStringLiteral("aiCardPlanReview")))
+      return card;
+  }
+  return nullptr;
 }
 } // namespace
 
@@ -220,10 +237,14 @@ void TestH5PlanAssembly::liveToolCallProducesReviewableCard() {
   input->setPlainText(QStringLiteral("帮我构造一张两口井的构造图计划"));
   send->click();
   QVERIFY2(spinUntil([this, &server] {
-    return server.requestCount() >= 2 && !m_ctx->aiChat()->streaming();
+    return server.requestCount() >= 3 && !m_ctx->aiChat()->streaming();
   }), "走查：tool_call 轮 + 终答轮必须完成");
-  // 工具确实在协商表里上送（请求 1 的 tools[]）。
-  const auto tools = server.body(0).value(QStringLiteral("tools")).toArray();
+  // M3：首轮只上送核心工具；选择后的第二轮才声明计划预览工具。
+  const auto initialTools = server.body(0).value(QStringLiteral("tools")).toArray();
+  for (const auto &entry : initialTools)
+    QVERIFY(entry.toObject().value(QStringLiteral("function")).toObject()
+                .value(QStringLiteral("name")).toString() != QStringLiteral("paleo.workflow_plan_preview"));
+  const auto tools = server.body(1).value(QStringLiteral("tools")).toArray();
   bool declared = false;
   for (const auto &entry : tools)
     if (entry.toObject().value(QStringLiteral("function")).toObject()
@@ -235,7 +256,7 @@ void TestH5PlanAssembly::liveToolCallProducesReviewableCard() {
   // 改写为宿主持久身份（host_<hash>，G3 语义），故按「role=tool 存在且内容
   // 为计划提案契约」配对——同时核对该 id 与同请求 assistant.tool_calls 声明
   // 一致（每个声明都有应答）。
-  const auto messages = server.body(1).value(QStringLiteral("messages")).toArray();
+  const auto messages = server.body(2).value(QStringLiteral("messages")).toArray();
   bool toolPaired = false;
   QString admittedId;
   for (const auto &entry : messages) {
@@ -257,7 +278,8 @@ void TestH5PlanAssembly::liveToolCallProducesReviewableCard() {
   QVERIFY2(spinUntil([cards] {
     return !cards->findChildren<AiConversationCard *>().isEmpty();
   }), "走查：实时计划卡必须出现");
-  auto *card = cards->findChildren<AiConversationCard *>().first();
+  auto *card = planReviewCard(cards);
+  QVERIFY(card);
   card->setExpanded(true);
   auto *review = card->findChild<QPushButton *>(QStringLiteral("aiCardPlanReview"));
   QVERIFY2(review, "走查：计划卡必须提供审阅入口");
@@ -301,10 +323,11 @@ void TestH5PlanAssembly::captureAssemblyScreenshots() {
   input->setPlainText(QStringLiteral("再提一次计划"));
   send->click();
   QVERIFY2(spinUntil([&server, this] {
-    return server.requestCount() >= 2 && !m_ctx->aiChat()->streaming();
+    return server.requestCount() >= 3 && !m_ctx->aiChat()->streaming();
   }), "截图走查：两轮必须完成");
   auto *cards = dock->findChild<QWidget *>(QStringLiteral("aiAssistantToolCards"));
-  auto *card = cards->findChildren<AiConversationCard *>().first();
+  auto *card = planReviewCard(cards);
+  QVERIFY(card);
   card->setExpanded(true);
   QTest::mouseClick(card->findChild<QPushButton *>(QStringLiteral("aiCardPlanReview")),
                     Qt::LeftButton);

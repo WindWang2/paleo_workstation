@@ -384,7 +384,7 @@ void WellPredictionService::plan(const QVector<WellFaciesModel> &models) {
     }
     auto planned = m_request.unitSelection.isEmpty()
         ? planWellFaciesFormationRun(input,models,m_request.horizon)
-        : planWellFaciesRuns(input,models,{},false,true);
+        : planWellFaciesRuns(input,models,{},true,true);
     if(!m_request.unitSelection.isEmpty()&&planned.ready()){
       QVector<WellFaciesRun> runs;
       for(auto run:planned.runs){run.input.rows=paleo::strat::scopeWellRows(run.input.rows,range);if(run.input.rows.size()>=run.model.window)runs.append(run);}
@@ -446,8 +446,9 @@ void WellPredictionService::finish() {
         ? std::numeric_limits<double>::quiet_NaN() : currentFormation->bottomDepth;
     double previousBottom = top;
     for (const auto &iv : merged.intervals) {
+      // 窗口 1 的孤立实测点可以形成 top == bottom 的点区间；不向两侧捏造覆盖。
       if (!std::isfinite(iv.topDepth) || !std::isfinite(iv.bottomDepth) ||
-          iv.bottomDepth <= iv.topDepth || iv.topDepth < previousBottom - 1e-6 ||
+          iv.bottomDepth < iv.topDepth || iv.topDepth < previousBottom - 1e-6 ||
           iv.bottomDepth > base + 1e-6) {
         skip(i, tr("远端结果井段深度无效或相互重叠"));
         break;

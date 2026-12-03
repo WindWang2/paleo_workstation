@@ -162,9 +162,11 @@ private slots:
     const int violationsBefore = DataCatalog::threadViolationCount();
 
     PaleoTaskService taskSvc(&f.store);
+    const auto analysisUnit = selection.activeUnit();
     PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
     win.attachWorkflows(&wf, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
+    selection.setActiveUnit(analysisUnit);
     auto *predictPage = win.findChild<PredictPage *>();
     QVERIFY(predictPage);
 
@@ -221,9 +223,11 @@ private slots:
     PredictionWorkflow wf(&f.proc, &f.layers);
     wf.setCatalog(&f.catalog, f.dir.path());
     PaleoTaskService taskSvc(&f.store);
+    const auto analysisUnit = selection.activeUnit();
     PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
     win.attachWorkflows(&wf, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
+    selection.setActiveUnit(analysisUnit);
     auto *predictPage = win.findChild<PredictPage *>();
     QVERIFY(predictPage);
 

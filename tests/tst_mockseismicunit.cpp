@@ -486,7 +486,7 @@ private slots:
     auto *faces = qobject_cast<QgsVectorLayer *>(f.layers.instantiate(polygonId));
     QVERIFY(faces && faces->isValid() && faces->featureCount() > 0);
     {
-      QVERIFY(key.startsWith(QStringLiteral("sub-")));
+      QCOMPARE(key, QStringLiteral("agg-") + f.unit().intervalId);
       const auto generated = faces->name();
       const auto tag = QStringLiteral("v%1").arg(patches.versionNumber);
       QVERIFY2(generated.startsWith(tag) && generated.contains(f.unit().displayName) &&

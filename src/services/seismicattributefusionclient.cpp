@@ -105,9 +105,9 @@ QJsonObject SeismicAttributeFusionClient::buildRequestJson(const SeismicFusionRe
 }
 
 SeismicFusionResult SeismicAttributeFusionClient::parseResultJson(
-    const QJsonObject &root, const QString &output, qint64 maxCells)
+    const QJsonObject &root, const QString &fallbackOutputDir, qint64 maxResultCells)
 {
-  return fusion_detail::parse(root, output, maxCells);
+  return fusion_detail::parse(root, fallbackOutputDir, maxResultCells);
 }
 
 SeismicFusionResult SeismicAttributeFusionClient::execute(

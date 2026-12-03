@@ -558,7 +558,7 @@ ExecuteResult executeSeismic(const ExecuteRequest &request, const ValidatedParam
       return cancelRequested(record.operationId) || (request.cancelled && request.cancelled());
     };
     const auto sampleAt = [&](int index) {
-      const QVariant value = values.at(index);
+      const QVariant &value = values.at(index);
       if (value.isNull())
         return std::numeric_limits<float>::quiet_NaN();
       bool ok = false;

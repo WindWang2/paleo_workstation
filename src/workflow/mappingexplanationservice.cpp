@@ -187,8 +187,7 @@ public slots:
   }
 
 signals:
-  void completed(const MappingExplanationResult &result, int remaining,
-                 quint64 highWaterSeq);
+  void completed(const MappingExplanationResult &, int, quint64);
 
 private:
   static QString coalesceKey(const MappingExplanationRequest &req) {

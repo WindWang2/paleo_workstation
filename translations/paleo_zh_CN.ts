@@ -63025,6 +63025,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/services/commandspec.cpp" line="248"/>
         <source>多曲线聚类模型拟合与应用</source>
         <translation>多曲线聚类模型拟合与应用</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="169"/>
+        <source>新建空白相图</source>
+        <translation>新建空白相图</translation>
     </message><message>
         <source>在当前层位新建空白相图并开始绘制</source>
         <translation>在当前层位新建空白相图并开始绘制</translation>

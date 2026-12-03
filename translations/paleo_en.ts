@@ -62948,6 +62948,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
         </message>
     <message>
+            <location filename="../src/services/commandspec.cpp" line="169" />
+            <source>新建空白相图</source>
+            <translation>New blank facies map</translation>
+        </message>
+    <message>
             <source>在当前层位新建空白相图并开始绘制</source>
             <translation>Create a blank facies map for the current horizon and start drawing.</translation>
         </message></context>

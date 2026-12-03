@@ -11121,7 +11121,19 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
         <source>头扫描未取得曲线目录（无 CHANNEL/FRAME 或全部为白名单子结构）</source>
         <translation>头扫描未取得曲线目录（无 CHANNEL/FRAME 或全部为白名单子结构）</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/io/dlisparser.cpp" line="1207"/>
+        <source>逻辑记录段有后继但下一段无前驱位</source>
+        <translation>逻辑记录段有后继但下一段无前驱位</translation>
+    </message><message>
+        <location filename="../../src/io/dlisparser.cpp" line="1304"/>
+        <source>逻辑记录段校验和位置越界（段长 %1）</source>
+        <translation>逻辑记录段校验和位置越界（段长 %1）</translation>
+    </message><message>
+        <location filename="../../src/io/dlisparser.cpp" line="1326"/>
+        <source>逻辑记录段校验和不匹配（声明 0x%1，计算 0x%2）</source>
+        <translation>逻辑记录段校验和不匹配（声明 0x%1，计算 0x%2）</translation>
+    </message></context>
 <context>
     <name>DraftAutosave</name>
     <message>
@@ -44093,6 +44105,30 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/workflow/mappingevidencereview.cpp" line="115"/>
         <source>后台自动摘要（待复核）</source>
         <translation>后台自动摘要（待复核）</translation>
+    </message><message>
+        <location filename="../../src/services/petrophyscomputeservice.cpp" line="520"/>
+        <source>%1：测井计算需要明确且一致的 MD 基准和米/英尺单位；时间域曲线须先按时深表转到 MD。</source>
+        <translation>%1：测井计算需要明确且一致的 MD 基准和米/英尺单位；时间域曲线须先按时深表转到 MD。</translation>
+    </message><message>
+        <location filename="../../src/services/petrophyscomputeservice.cpp" line="559"/>
+        <source>%1：时间域驱动曲线在无时深表时不能当作深度轴计算</source>
+        <translation>%1：时间域驱动曲线在无时深表时不能当作深度轴计算</translation>
+    </message><message>
+        <location filename="../../src/services/petrophyscomputeservice.cpp" line="567"/>
+        <source>%1：时间域驱动曲线无法按时深表转到 MD：%2</source>
+        <translation>%1：时间域驱动曲线无法按时深表转到 MD：%2</translation>
+    </message><message>
+        <location filename="../../src/services/petrophyscomputeservice.cpp" line="670"/>
+        <source>%1：时间域副文件没有可用的时间索引，无法转到 MD</source>
+        <translation>%1：时间域副文件没有可用的时间索引，无法转到 MD</translation>
+    </message><message>
+        <location filename="../../src/services/petrophyscomputeservice.cpp" line="676"/>
+        <source>%1：时间域副文件在无时深表时不能按深度线性重采样</source>
+        <translation>%1：时间域副文件在无时深表时不能按深度线性重采样</translation>
+    </message><message>
+        <location filename="../../src/services/petrophyscomputeservice.cpp" line="684"/>
+        <source>%1：时间域副文件无法按时深表转到 MD：%2</source>
+        <translation>%1：时间域副文件无法按时深表转到 MD：%2</translation>
     </message></context>
 <context>
     <name>QgisCanvasController</name>

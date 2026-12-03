@@ -4,6 +4,7 @@
 // tst_welllog_multiformat 共用同一份逐字节写入原语，保证「读回值与
 // 生成源一致」的断言全部对同一真源负责。
 #pragma once
+#include "io/recordchecksum.h"
 #include <QString>
 #include <QByteArray>
 #include <QList>
@@ -197,22 +198,34 @@ namespace dlisfix
     lrs.append(body);
     return lrs;
   }
-  // 带段尾（pad/checksum/trailing-length）的 LRS：attrs 置相应位，trailer 自尾剥
-  // trailer 字节序（最尾起）：[checksum 2B][traillen 2B][pad…][padcount 1B（最前）]。
-  // RP66 口径：padcount 含计数字节自身（dlisio 同）——总 pad 区 = padcount 字节。
+  // 带段尾（pad/checksum/trailing-length）的 LRS：attrs 置相应位。
+  // RP66 尾部顺序：填充（含 padcount）→ 校验和 → 尾长。校验和按 Appendix E
+  // 覆盖段头+体+填充（不含校验和与尾长），以大端 UNORM 写入。
   QByteArray logicalRecordSegmentTrailer(uchar type, quint8 attrs,
                                          const QByteArray &body, int padCount,
                                          bool withTrailLen, bool withChecksum)
   {
-    QByteArray trailer;
-    trailer.append(char(uchar(padCount + 1))); // 计数含自身：1 计数字节 + padCount 个 pad
-    trailer.append(QByteArray(padCount, '\0'));
-    const int trailerFixed = (withTrailLen ? 2 : 0) + (withChecksum ? 2 : 0);
-    if (withTrailLen)
-      trailer += u16be(quint16(4 + body.size() + trailer.size() + trailerFixed));
+    QByteArray pad;
+    pad.append(char(uchar(padCount + 1))); // 计数含自身：1 计数字节 + padCount 个 pad
+    pad.append(QByteArray(padCount, '\0'));
+    const int total = 4 + body.size() + pad.size() + (withChecksum ? 2 : 0) +
+                      (withTrailLen ? 2 : 0);
+    QByteArray covered;
+    covered += u16be(quint16(total));
+    covered.append(char(attrs));
+    covered.append(char(type));
+    covered += body;
+    covered += pad;
+    QByteArray lrs = covered;
     if (withChecksum)
-      trailer += u16be(0x1234); // 值不校验——解析只按位剥长度
-    return logicalRecordSegment(type, attrs, body + trailer);
+    {
+      const quint16 csum = paleo::io_detail::cyclicChecksum16(
+          reinterpret_cast<const uchar *>(covered.constData()), covered.size());
+      lrs += u16be(csum);
+    }
+    if (withTrailLen)
+      lrs += u16be(quint16(total));
+    return lrs;
   }
   // 一个 VR 装整数个 LRS（RP66 §2.2.3：多 LR 打包）
   QByteArray visibleRecord(const QList<QByteArray> &segments)
@@ -470,7 +483,12 @@ namespace lisfix
     if (extraAttrs & 0x0200)
       pr += u16be(1); // 记录号
     if (extraAttrs & 0x3000)
-      pr += u16be(0); // 校验和
+    {
+      // LIS79 Appendix C：校验和是尾部最后一项，覆盖头+体+其余尾字段。
+      const quint16 csum = paleo::io_detail::cyclicChecksum16(
+          reinterpret_cast<const uchar *>(pr.constData()), pr.size());
+      pr += u16be(csum);
+    }
     return pr;
   }
   // 多 PR 拼一段 LR：中间段带后继/前驱位

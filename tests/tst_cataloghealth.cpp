@@ -274,7 +274,46 @@ private slots:
     QVERIFY(rep.isEmpty());
     QVERIFY(!err.isEmpty());
   }
+
+  void shaVerifyDetectsManagedTamper();
 };
+
+
+void TestCatalogHealth::shaVerifyDetectsManagedTamper()
+{
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  DataCatalog cat;
+  QString err;
+  QVERIFY(cat.open(tmp.path(), &err));
+  QVERIFY(cat.addAsset(asset(QStringLiteral("ast-m"), QStringLiteral("well_log"),
+                             QStringLiteral("受管曲线")), &err));
+  const QString rel = QStringLiteral("artifacts/raw/ast-m/ver-m/log.dat");
+  const QString abs = QDir(tmp.path()).filePath(rel);
+  QVERIFY(QDir().mkpath(QFileInfo(abs).absolutePath()));
+  {
+    QFile f(abs);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write("managed-bytes");
+  }
+  QString serr;
+  const QString sha = DataCatalog::sha256FileHex(abs, &serr);
+  QVERIFY(!sha.isEmpty());
+  QVERIFY(cat.addVersion(managedVersion(QStringLiteral("ver-m"), QStringLiteral("ast-m"),
+                                        rel, sha),
+                         &err));
+  QVERIFY(verifyExternalShas(cat.versions(), {}, {}, tmp.path()).isEmpty());
+
+  {
+    QFile f(abs);
+    QVERIFY(f.open(QIODevice::Append));
+    f.write("-tampered");
+  }
+  const QVector<HealthIssue> issues = verifyExternalShas(cat.versions(), {}, {}, tmp.path());
+  QCOMPARE(issues.size(), 1);
+  QCOMPARE(issues.first().kind, IssueKind::ShaMismatch);
+  QCOMPARE(issues.first().versionId, QStringLiteral("ver-m"));
+}
 
 QTEST_MAIN(TestCatalogHealth)
 #include "tst_cataloghealth.moc"

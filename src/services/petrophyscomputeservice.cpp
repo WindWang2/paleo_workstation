@@ -506,17 +506,18 @@ bool onDriverFile(const CurvePiece &piece, const WellMergePlan &plan)
 bool additionalLogGridIsMd(const QString &path, QString basis, const QList<LasCurve> &curves,
                           QString *error, const QString &driverBasis = QStringLiteral("MD"))
 {
-  const auto format = WellLogRead::detect(path);
-  if (format != WellLogFormat::Text && format != WellLogFormat::SpreadsheetXml) return true;
   if (basis.isEmpty())
   {
     LasHeaderInfo header;
     if (!WellLogRead::parseHeader(path, header, error)) return false;
     basis = header.indexBasis;
   }
+  if (basis.isEmpty() && !curves.isEmpty())
+    basis = paleo::wellnumeric::indexBasisFromCurve(curves.first().name, curves.first().unit);
+  // 所有格式一律检查基准与单位：TIME 域 LAS/DLIS/LIS 不得再被 MD 闸放行。
   if (basis == QLatin1String("MD") && driverBasis == QLatin1String("MD") &&
       !curves.isEmpty() && paleo::wellnumeric::depthScaleToMetres(curves.first().unit)) return true;
-  if (error) *error = QObject::tr("%1：测井计算需要明确且一致的 MD 基准和米/英尺单位；请先校正索引元数据。").arg(path);
+  if (error) *error = QObject::tr("%1：测井计算需要明确且一致的 MD 基准和米/英尺单位；时间域曲线须先按时深表转到 MD。").arg(path);
   return false;
 }
 
@@ -546,10 +547,34 @@ bool loadWellCurves(const PetroPhysTaskService::WellRef &well, const WellMergePl
     *error = driver.ok ? QStringLiteral("LAS 无曲线") : driver.error;
     return false;
   }
-  if (!additionalLogGridIsMd(plan.driverPath, plan.driverBasis, driver.curves, error)) return false;
+  QList<LasCurve> driverCurves = driver.curves;
+  QString driverBasis = plan.driverBasis;
+  if (driverBasis.isEmpty())
+    driverBasis = paleo::wellnumeric::indexBasisFromCurve(driverCurves.first().name,
+                                                          driverCurves.first().unit);
+  if (driverBasis == QLatin1String("TIME"))
+  {
+    if (!plan.hasTdTable)
+    {
+      *error = QObject::tr("%1：时间域驱动曲线在无时深表时不能当作深度轴计算")
+                   .arg(plan.driverPath);
+      return false;
+    }
+    QString alignErr;
+    if (!WellLogSet::timeIndexToDepth(&driverCurves[0].values, driverCurves[0].unit,
+                                      plan.tdTable, true, &alignErr))
+    {
+      *error = QObject::tr("%1：时间域驱动曲线无法按时深表转到 MD：%2")
+                   .arg(plan.driverPath, alignErr);
+      return false;
+    }
+    driverCurves[0].unit = QStringLiteral("M");
+    driverBasis = QStringLiteral("MD");
+  }
+  if (!additionalLogGridIsMd(plan.driverPath, driverBasis, driverCurves, error)) return false;
 
   QVector<LasCurve> merged;
-  merged.append(driver.curves.at(0));
+  merged.append(driverCurves.at(0));
   const int n = merged.first().values.size();
   const QVector<double> grid = merged.first().values;
   // #389：驱动深度轴与次级走同一单调闸——乱序/重复深度上 sampleAt 的
@@ -611,7 +636,17 @@ bool loadWellCurves(const PetroPhysTaskService::WellRef &well, const WellMergePl
       *error = doc.ok ? QStringLiteral("LAS 无曲线") : doc.error;
       return false;
     }
-    if (!additionalLogGridIsMd(path, plan.basisByPath.value(path), doc.curves, error, plan.driverBasis)) return false;
+    const QString fileBasisEarly = plan.basisByPath.value(path);
+    const bool timeSecondary =
+        fileBasisEarly == QLatin1String("TIME") ||
+        (!doc.curves.isEmpty() &&
+         paleo::wellnumeric::indexBasisFromCurve(doc.curves.first().name,
+                                                 doc.curves.first().unit) ==
+             QLatin1String("TIME"));
+    if (!timeSecondary &&
+        !additionalLogGridIsMd(path, fileBasisEarly, doc.curves, error,
+                               QStringLiteral("MD")))
+      return false;
     // #166：副文件深度换到 driver 深度单位后再插值（M/FT 混用的 logset 不错位）；
     // 降序深度（STEP<0）先整体反转，而非静默判不可用全 NaN。
     QVector<double> srcDepth = doc.ok && !doc.curves.isEmpty() ? doc.curves.at(0).values
@@ -622,53 +657,53 @@ bool loadWellCurves(const PetroPhysTaskService::WellRef &well, const WellMergePl
     // 方向44：深度基准对齐——TIME 基准副文件先经时深表逆插值换到驱动深度域
     // （结果为米），再做单位换算；其余基准错位按「线性重采样」口径记 note。
     QString fileUnit = doc.ok && !doc.curves.isEmpty() ? doc.curves.at(0).unit : QString();
-    const QString fileBasis = plan.basisByPath.value(path);
-    if (!fileBasis.isEmpty() && !plan.driverBasis.isEmpty() &&
-        fileBasis != plan.driverBasis)
+    QString fileBasis = plan.basisByPath.value(path);
+    if (timeSecondary)
+      fileBasis = QStringLiteral("TIME");
+    // 副文件是时间域时必须转 MD，即使驱动原先也是 TIME（驱动索引可能已
+    // 按时深表换成 MD）。不能再用 plan.driverBasis 比较，否则 TIME+TIME
+    // 会把时间值当深度插到已转换的 MD 网格上。
+    if (fileBasis == QLatin1String("TIME"))
     {
-      if (fileBasis == QLatin1String("TIME") && plan.driverBasis != QLatin1String("TIME") &&
-          !srcDepth.isEmpty())
+      if (srcDepth.isEmpty())
       {
-        if (plan.hasTdTable)
-        {
-          QString alignErr;
-          if (WellLogSet::timeIndexToDepth(&srcDepth, fileUnit, plan.tdTable,
-                                           plan.driverBasis == QLatin1String("MD"),
-                                           &alignErr))
-          {
-            notes.append(
-                QStringLiteral("%1: 深度基准 TIME→%2 已按时深表对齐")
-                    .arg(QFileInfo(path).fileName(), plan.driverBasis));
-            fileUnit = QStringLiteral("M"); // 转换后为米（TD 表米口径）
-          }
-          else
-          {
-            notes.append(
-                QStringLiteral("%1: 线性重采样（TIME→%2 时深表不可用：%3）")
-                    .arg(QFileInfo(path).fileName(), plan.driverBasis, alignErr));
-          }
-        }
-        else
-        {
-          notes.append(
-              QStringLiteral("%1: 线性重采样（TIME→%2 无时深表）")
-                  .arg(QFileInfo(path).fileName(), plan.driverBasis));
-        }
+        *error = QObject::tr("%1：时间域副文件没有可用的时间索引，无法转到 MD")
+                     .arg(path);
+        return false;
       }
-      else if (fileBasis != QLatin1String("TIME") || srcDepth.isEmpty())
+      if (!plan.hasTdTable)
       {
-        notes.append(
-            QStringLiteral("%1: 线性重采样（基准 %2→%3 未对齐）")
-                .arg(QFileInfo(path).fileName(), fileBasis, plan.driverBasis));
+        *error = QObject::tr("%1：时间域副文件在无时深表时不能按深度线性重采样")
+                     .arg(path);
+        return false;
       }
+      QString alignErr;
+      if (!WellLogSet::timeIndexToDepth(&srcDepth, fileUnit, plan.tdTable,
+                                        true, &alignErr))
+      {
+        *error = QObject::tr("%1：时间域副文件无法按时深表转到 MD：%2")
+                     .arg(path, alignErr);
+        return false;
+      }
+      notes.append(
+          QStringLiteral("%1: 深度基准 TIME→MD 已按时深表对齐")
+              .arg(QFileInfo(path).fileName()));
+      fileUnit = QStringLiteral("M"); // 转换后为米（TD 表米口径）
+    }
+    else if (!fileBasis.isEmpty() && !driverBasis.isEmpty() &&
+             fileBasis != driverBasis)
+    {
+      notes.append(
+          QStringLiteral("%1: 线性重采样（基准 %2→%3 未对齐）")
+              .arg(QFileInfo(path).fileName(), fileBasis, driverBasis));
     }
     if (!srcDepth.isEmpty())
     {
-      const double factor = depthFactorToDriver(fileUnit, driver.curves.at(0).unit);
+      const double factor = depthFactorToDriver(fileUnit, driverCurves.at(0).unit);
       if (std::isnan(factor))
       {
         qWarning("petrophys merge: depth unit '%s' of %s vs driver '%s' unknown — assuming same unit",
-                 qPrintable(fileUnit), qPrintable(path), qPrintable(driver.curves.at(0).unit));
+                 qPrintable(fileUnit), qPrintable(path), qPrintable(driverCurves.at(0).unit));
         // #556：数据正确性风险不能只落日志——同步入账 ErrorHub（未安装全局
         // hub 的单测环境为 no-op，qWarning 已兜底诊断）。
         if (ErrorHub *hub = ErrorHub::global())
@@ -677,7 +712,7 @@ bool loadWellCurves(const PetroPhysTaskService::WellRef &well, const WellMergePl
                      QObject::tr("%1：深度单位「%2」与驱动井「%3」无法换算，"
                                  "已按同一单位合并，合并深度可能错位")
                          .arg(QFileInfo(path).fileName(), fileUnit,
-                              driver.curves.at(0).unit));
+                              driverCurves.at(0).unit));
       }
       else if (factor != 1.0)
         for (double &d : srcDepth)

@@ -458,5 +458,7 @@ class PreviewDocService : public QObject
     enum class PyramidState { None, InFlight, Ready, Failed };
     QHash<QString, int> m_pyramidState;
     QHash<QString, QPointer<PaleoTask>> m_pyramidTask;
+    // 切工程时递增：迟到的金字塔回调不得改写新工程同 assetId 的状态。
+    quint64 m_pyramidGeneration = 0;
 };
 // SectionDoc 的 Q_DECLARE_METATYPE 随完整定义移至 sectiondoc.h（方向 59）。

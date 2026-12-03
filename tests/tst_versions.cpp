@@ -6,11 +6,16 @@
 #include <QProcessEnvironment>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QSqlError>
+#include <QCryptographicHash>
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <memory>
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
 #include <QSemaphore>
 #include <QScopeGuard>
 #include "../src/services/paleotaskservice.h"
@@ -1795,6 +1800,269 @@ class TestVersions : public QObject
         QCOMPARE( nativeErr2, preparedErr2 );
         QVERIFY( !nativeErr2.isEmpty() ); // 同一状态同一门禁文案（Blocking 先于 PDF）
     }
+
+    // #1121：已保存 provenance 的 sidecar suffix 含路径穿越时，发布必须拒绝，
+    // 且不得在快照目录之外创建或删除文件。
+    void publishRejectsPathTraversalSidecarSuffix() {
+        Fixture f; QVERIFY(f.init()); QString error;
+        const QString shp = f.dir.filePath("area.shp");
+        for (const QString ext : {QStringLiteral("shp"), QStringLiteral("shx"),
+                                  QStringLiteral("dbf"), QStringLiteral("prj")}) {
+            QFile file(f.dir.filePath("area." + ext));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(ext.toUtf8() + "-bytes");
+        }
+        LayerDeclaration decl; decl.layerId = "area.D61"; decl.horizon = "D61";
+        decl.type = "vector"; decl.source = shp;
+        const QString pdf = makePdf(f.dir.filePath(QStringLiteral("D61_map.pdf")));
+        QVERIFY(!pdf.isEmpty());
+        QVERIFY2(f.versions.recordLayoutProduct(QStringLiteral("D61"), pdf, QStringLiteral("ast-pdf-trav"),
+                                                DataCatalog::sha256FileHex(pdf), &error),
+                 qPrintable(error));
+        const auto saved = f.versions.saveVersion("D61", "{}", &error, {decl});
+        QVERIFY2(saved.version > 0, qPrintable(error));
+
+        const QString sentinel = f.dir.filePath(QStringLiteral("must-not-touch.txt"));
+        {
+            QFile file(sentinel);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("keep");
+        }
+        QByteArray sentinelBefore;
+        {
+            QFile file(sentinel);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            sentinelBefore = file.readAll();
+        }
+
+        auto prov = QJsonDocument::fromJson(saved.provenance.toUtf8()).object();
+        auto layers = prov.value("saved_layers").toArray();
+        QVERIFY(!layers.isEmpty());
+        auto layer = layers.at(0).toObject();
+        auto sidecars = layer.value("sidecars").toArray();
+        QVERIFY(!sidecars.isEmpty());
+        auto sc = sidecars.at(0).toObject();
+        sc.insert("suffix", QStringLiteral("/../../must-not-touch.txt"));
+        sidecars.replace(0, sc);
+        layer.insert("sidecars", sidecars);
+        layers.replace(0, layer);
+        prov.insert("saved_layers", layers);
+        prov.remove("snapshot_hash");
+        const QString hash = QString::fromLatin1(QCryptographicHash::hash(
+            QJsonDocument(prov).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256).toHex());
+        prov.insert("snapshot_hash", hash);
+        const QByteArray tampered = QJsonDocument(prov).toJson(QJsonDocument::Compact);
+
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"),
+                                                        QStringLiteral("trav-suffix"));
+            db.setDatabaseName(f.metaPath());
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            q.prepare(QStringLiteral("UPDATE map_versions SET provenance=? WHERE horizon=? AND version=?"));
+            q.addBindValue(QString::fromUtf8(tampered));
+            q.addBindValue(QStringLiteral("D61"));
+            q.addBindValue(saved.version);
+            QVERIFY2(q.exec(), qPrintable(q.lastError().text()));
+            db.close();
+            db = QSqlDatabase();
+            QSqlDatabase::removeDatabase(QStringLiteral("trav-suffix"));
+        }
+
+        // Re-open the store so it sees the tampered provenance.
+        MapVersionStore store(f.metaPath());
+        QString openErr;
+        QVERIFY2(store.open(&openErr), qPrintable(openErr));
+        const QString summary = R"({"wells_total":1,"covered":1,"missing":[],"rows":[{"kind":"residual","residual_ms":1}]})";
+        error.clear();
+        const auto published = store.publish("D61", {decl}, summary, &error);
+        QVERIFY(published.isEmpty());
+        QVERIFY2(error.contains(QStringLiteral("尾缀")) || error.contains(QStringLiteral("非法")) ||
+                     error.contains(QStringLiteral("越出")),
+                 qPrintable(error));
+        {
+            QFile file(sentinel);
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            QCOMPARE(file.readAll(), sentinelBefore);
+        }
+        QVERIFY(QFileInfo::exists(sentinel));
+    }
+
+    // #1097：异步保存 snapshotInputForSave 必须冻结 shapefile 伴生文件，
+    // prepare 后写入与同步保存一致的 saved_layers[].sidecars，发布才能同基名找回。
+    void preparedSaveFreezesDatasetSidecars()
+    {
+        Fixture f; QVERIFY(f.init()); QString error;
+        const QString shp = f.dir.filePath("area.shp");
+        for (const QString ext : {QStringLiteral("shp"), QStringLiteral("shx"),
+                                  QStringLiteral("dbf"), QStringLiteral("prj")}) {
+            QFile file(f.dir.filePath("area." + ext));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(ext.toUtf8() + "-bytes");
+        }
+        LayerDeclaration decl; decl.layerId = "area.D61"; decl.horizon = "D61";
+        decl.type = "vector"; decl.source = shp;
+        const auto pdf = makePdf(f.dir.filePath("area-save.pdf"));
+        QVERIFY(!pdf.isEmpty());
+        QVERIFY2(f.versions.recordLayoutProduct("D61", pdf, "ast-pdf-save-sc",
+                                                DataCatalog::sha256FileHex(pdf), &error),
+                 qPrintable(error));
+        auto input = f.versions.snapshotInputForSave("D61", "{}", {decl}, &error);
+        QVERIFY2(input.valid, qPrintable(error));
+        // 主文件 + 3 个伴生 + PDF
+        QCOMPARE(input.files.size(), 5);
+        auto prepared = prepareMapSnapshot(input);
+        const auto cleanup = qScopeGuard([&] { discardPreparedMapSnapshot(prepared); });
+        QVERIFY2(prepared.isValid(), qPrintable(prepared.error));
+        const auto layers = prepared.provenance.value("saved_layers").toList();
+        QCOMPARE(layers.size(), 1);
+        QCOMPARE(layers.first().toMap().value("sidecars").toList().size(), 3);
+        const auto saved = f.versions.commitPreparedVersion(prepared, &error);
+        QVERIFY2(saved.version > 0, qPrintable(error));
+        const auto layer = QJsonDocument::fromJson(saved.provenance.toUtf8()).object()
+                               .value("saved_layers").toArray().first().toObject();
+        QCOMPARE(layer.value("sidecars").toArray().size(), 3);
+        const QString summary = R"({"wells_total":1,"covered":1,"missing":[],"rows":[{"kind":"residual","residual_ms":1}]})";
+        error.clear();
+        auto publishInput = f.versions.snapshotInputForPublish("D61", {decl}, summary, &error);
+        QVERIFY2(publishInput.valid, qPrintable(error));
+        QCOMPARE(publishInput.files.size(), 5);
+    }
+
+    // #1109：已落在 artifacts/map-versions 的不可变快照应硬链复用，不再整文件
+    // 拷贝或在 prepare 里对目标再算一遍 SHA-256；登记前校验仍能发现篡改。
+    void prepareReusesImmutableSnapshotByHardLink()
+    {
+        Fixture f; QVERIFY(f.init()); QString error;
+        const auto gpkg = makeFaciesGpkg(f.dir.filePath("reuse-src.gpkg"));
+        QVERIFY(!gpkg.isEmpty());
+        LayerDeclaration decl;
+        decl.layerId = "facies.D61"; decl.horizon = "D61"; decl.type = "vector";
+        decl.source = gpkg + "|layername=facies_polygons";
+        const auto pdf = makePdf(f.dir.filePath("reuse.pdf"));
+        QVERIFY(!pdf.isEmpty());
+        QVERIFY2(f.versions.recordLayoutProduct("D61", pdf, "ast-pdf-reuse",
+                                                DataCatalog::sha256FileHex(pdf), &error),
+                 qPrintable(error));
+        auto firstInput = f.versions.snapshotInputForSave("D61", "{}", {decl}, &error);
+        QVERIFY2(firstInput.valid, qPrintable(error));
+        auto first = prepareMapSnapshot(firstInput);
+        QVERIFY2(first.isValid(), qPrintable(first.error));
+        QVERIFY(first.accounting.files >= 1);
+        QVERIFY(first.accounting.bytesCopied > 0);
+        QCOMPARE(first.accounting.filesLinked, 0);
+        QCOMPARE(first.accounting.destinationHashes, 0);
+        const auto saved = f.versions.commitPreparedVersion(first, &error);
+        QVERIFY2(saved.version > 0, qPrintable(error));
+
+        const auto provenance = QJsonDocument::fromJson(saved.provenance.toUtf8()).object();
+        const auto layer = provenance.value("saved_layers").toArray().first().toObject();
+        const QString snapPath = QFileInfo(QDir(f.dir.path()), layer.value("path").toString()).absoluteFilePath();
+        QVERIFY(QFileInfo::exists(snapPath));
+        LayerDeclaration reused = decl;
+        reused.source = snapPath + "|layername=facies_polygons";
+        auto secondInput = f.versions.snapshotInputForSave("D61", "{}", {reused}, &error);
+        QVERIFY2(secondInput.valid, qPrintable(error));
+        auto second = prepareMapSnapshot(secondInput);
+        const auto cleanup = qScopeGuard([&] { discardPreparedMapSnapshot(second); });
+        QVERIFY2(second.isValid(), qPrintable(second.error));
+        QVERIFY2(second.accounting.filesLinked >= 1, "expected hard-link reuse of frozen snapshot");
+        // 主图层来自不可变快照，不应再整文件拷贝该层；PDF 仍可能走拷贝。
+        const QFileInfo srcInfo(snapPath);
+        const QString destRel = second.provenance.value("saved_layers").toList()
+                                    .first().toMap().value("path").toString();
+        const QString destPath = QFileInfo(QDir(f.dir.path()), destRel).absoluteFilePath();
+        QCOMPARE(QFileInfo(destPath).size(), srcInfo.size());
+        QVERIFY(second.accounting.bytesCopied < first.accounting.bytesCopied);
+        QVERIFY(second.accounting.destinationHashes <= 1);
+#ifdef Q_OS_UNIX
+        struct stat srcSt {};
+        struct stat dstSt {};
+        QCOMPARE(::stat(QFile::encodeName(snapPath).constData(), &srcSt), 0);
+        QCOMPARE(::stat(QFile::encodeName(destPath).constData(), &dstSt), 0);
+        QCOMPARE(srcSt.st_dev, dstSt.st_dev);
+        QCOMPARE(srcSt.st_ino, dstSt.st_ino);
+#endif
+
+        QFile::setPermissions(destPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        QFile flip(destPath); QVERIFY(flip.open(QIODevice::ReadWrite)); QVERIFY(flip.seek(0));
+        const auto firstByte = flip.read(1); QVERIFY(firstByte.size() == 1);
+        const auto patched = char(firstByte.at(0) ^ 0xFF);
+        QVERIFY(flip.seek(0)); QCOMPARE(flip.write(&patched, 1), qint64(1));
+        flip.close();
+        error.clear();
+        QCOMPARE(f.versions.commitPreparedVersion(second, &error).version, 0);
+        QVERIFY2(error.contains(QStringLiteral("SHA-256")) || error.contains(QStringLiteral("变化")),
+                 qPrintable(error));
+    }
+
+    // #1100：savedAttempt 走索引列，不再全表反序列化 provenance；旧库升级后
+    // 仍能按 save_attempt_id 幂等重试。
+    void savedAttemptUsesIndexedColumnAndUpgradesOldDb()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath("old-map-versions.sqlite");
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), QStringLiteral("old-attempt-upgrade"));
+            db.setDatabaseName(path);
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY2(q.exec(QStringLiteral(
+                         "CREATE TABLE map_versions("
+                         "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                         "horizon TEXT NOT NULL,"
+                         "version INTEGER NOT NULL,"
+                         "provenance TEXT NOT NULL,"
+                         "state TEXT NOT NULL DEFAULT 'Editing',"
+                         "published_path TEXT,"
+                         "created_utc TEXT NOT NULL,"
+                         "pdf_asset_id TEXT,"
+                         "pdf_sha256 TEXT,"
+                         "residual_summary TEXT)")),
+                     qPrintable(q.lastError().text()));
+            QVERIFY(q.exec(QStringLiteral(
+                "CREATE TABLE map_products("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                "horizon TEXT NOT NULL,"
+                "kind TEXT NOT NULL,"
+                "path TEXT NOT NULL,"
+                "created_utc TEXT NOT NULL,"
+                "asset_id TEXT,"
+                "sha256 TEXT)")));
+            for (int i = 1; i <= 80; ++i) {
+                QVERIFY2(q.exec(QStringLiteral(
+                             "INSERT INTO map_versions(horizon,version,provenance,state,created_utc) "
+                             "VALUES('D61',%1,'{\"save_attempt_id\":\"att-%1\"}','Editing',"
+                             "'2020-01-01T00:00:00Z')").arg(i)),
+                         qPrintable(q.lastError().text()));
+            }
+            db.close();
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("old-attempt-upgrade"));
+
+        MapVersionStore store(path);
+        QString error;
+        QVERIFY2(store.open(&error), qPrintable(error));
+        // savedAttempt 为私有实现；经公开的 saveVersion 幂等重试验证升级回填。
+        const auto att1 = store.saveVersion("D61", QStringLiteral("{\"save_attempt_id\":\"att-1\"}"), &error);
+        QCOMPARE(att1.version, 1);
+        const auto att80 = store.saveVersion("D61", QStringLiteral("{\"save_attempt_id\":\"att-80\"}"), &error);
+        QCOMPARE(att80.version, 80);
+        const auto att42 = store.saveVersion("D61", QStringLiteral("{\"save_attempt_id\":\"att-42\"}"), &error);
+        QCOMPARE(att42.version, 42);
+        QCOMPARE(store.latest("D61").version, 80);
+
+        const auto first = store.saveVersion("D61", QStringLiteral("{\"save_attempt_id\":\"att-new\"}"), &error);
+        QVERIFY2(first.version == 81, qPrintable(error));
+        const auto retry = store.saveVersion("D61", QStringLiteral("{\"save_attempt_id\":\"att-new\"}"), &error);
+        QCOMPARE(retry.id, first.id);
+        QCOMPARE(retry.version, first.version);
+        const auto next = store.saveVersion("D61", QStringLiteral("{\"save_attempt_id\":\"att-next\"}"), &error);
+        QVERIFY2(next.version == 82, qPrintable(error));
+        QCOMPARE(store.latest("D61").version, 82);
+    }
+
 };
 
 int main( int argc, char *argv[] )

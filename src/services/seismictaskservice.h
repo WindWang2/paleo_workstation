@@ -544,7 +544,7 @@ public:
       const QList<SeismicFaultSegment> &faults, const QString &outputDir,
       QString *error);
 
-  // D4.8 会话持久化：伴生文件 <sgy>.seispicks.json（项目无关可携带）
+  // D4.8 会话持久化：有工程时写入 artifacts/seismic-picks/；否则仍用 <sgy>.seispicks.json
   static bool saveSession(const SeismicInterpretationSession &session, QString *error);
   static bool loadSession(const QString &sgyPath, SeismicInterpretationSession &out, QString *error);
 
@@ -816,6 +816,9 @@ public:
 
   // 转码完成后作废缓存条目：下次读取按磁盘现状重开（热切换）。
   void invalidateDataset(const QString &path);
+  // 切工程：取消在途扫描/传播/属性任务，清空切片与数据集注册表，
+  // 避免旧工程缓存或迟到回调污染新工程。
+  void resetForProject();
 
   // D5.2 任意线提取缓存查询：同（体身份×路径×提取选项）重复提取直接命中。
   // 命中时 stats 一并从缓存条目取回（真实道距；绝不合成近似值）。

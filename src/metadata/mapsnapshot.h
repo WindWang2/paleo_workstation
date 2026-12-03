@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 #include "layermanifest.h"
+#include <QString>
 #include <QVariantMap>
 #include <functional>
 
@@ -19,6 +20,7 @@ struct MapSnapshotAccounting {
   int destinationHashes = 0;
   qint64 bytesCopied = 0;
   int files = 0;
+  int filesLinked = 0;  // #1109：同卷不可变快照硬链复用，不占 bytesCopied
 };
 struct PreparedMapSnapshot {
   MapSnapshotInput input;
@@ -35,3 +37,7 @@ PreparedMapSnapshot prepareMapSnapshot(const MapSnapshotInput &input,
     const std::function<void(double)> &progress = {});
 bool verifyPreparedMapSnapshot(const PreparedMapSnapshot &snapshot, QString *error);
 void discardPreparedMapSnapshot(const PreparedMapSnapshot &snapshot);
+
+// 伴生文件尾缀必须是干净的文件名片段：以 '.' 开头，只含 [A-Za-z0-9._-]，
+// 显式拒绝路径分隔符与 ".."（发布路径穿越 #1121）。
+bool isSafeSidecarTail(const QString &tail);

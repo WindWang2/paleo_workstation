@@ -631,6 +631,8 @@ DataImportService::produceItem(ImportSession &s, const PlannedItem &item, QStrin
     }
   }
 
+  const DataCatalog::StagingCheckpoint rowCheckpoint =
+      cat ? cat->checkpointStaging() : DataCatalog::StagingCheckpoint{};
   QString ferr;
   ImportOptions opts;
   opts.tableMapping = s.tableMappings.value(item.path);
@@ -684,8 +686,8 @@ DataImportService::produceItem(ImportSession &s, const PlannedItem &item, QStrin
                       : row.message + QStringLiteral("；") +
                             summary.notes.join(QStringLiteral("；"));
 
-  // shp 族：主件入库成功后把其余成员拷进同一受管 RAW 版本目录（外链版本的
-  // 成员本就在源目录相邻，copyBundleMembersIntoVersion 自己不拷）。
+  // shp 族：主件入库成功后把其余成员拷进同一受管 RAW 版本目录。
+  // 必需成员失败不得仍报 Imported，并回滚本行刚写入的暂存版本。
   if (!item.members.isEmpty() && res.outcome == ImportOutcome::Imported)
   {
     CatalogVersion raw;
@@ -695,48 +697,74 @@ DataImportService::produceItem(ImportSession &s, const PlannedItem &item, QStrin
         raw = v;
         break;
       }
-    copyBundleMembersIntoVersion(s, item, raw.id, &row.message);
+    // 受管导入必须能定位 RAW 版本才能拷成员；只建索引（外链）则无需拷贝。
+    const bool copyOk = raw.id.isEmpty()
+                            ? bool(s.linkExternal)
+                            : copyBundleMembersIntoVersion(s, item, raw.id, &row.message);
+    if (!copyOk)
+    {
+      if (rowCheckpoint.isValid())
+        paleo::dataimport_detail::rollbackFailedRow(s, rowCheckpoint);
+      row.outcome = FolderRowResult::Outcome::Failed;
+      row.assetId.clear();
+      if (row.message.isEmpty())
+        row.message = raw.id.isEmpty() ? QStringLiteral("族成员复制失败: 未找到受管 RAW 版本")
+                                       : QStringLiteral("族成员复制失败");
+    }
   }
   return row;
 }
 
 // shp 族成员落位：把 members 里除主件外的文件拷进指定受管版本目录。
-// 幂等——已存在同名成员跳过（受管文件只读，不覆盖）；失败成员名附进
-
-// *messageOut。非受管版本（外链）不拷：成员文件本就在源目录与主件相邻。
-void DataImportService::copyBundleMembersIntoVersion(ImportSession &s, const PlannedItem &item,
+// 幂等——已存在同名成员跳过（受管文件只读，不覆盖）。非受管版本（外链）不拷。
+// 源侧存在的必需成员（.shx/.dbf/.prj）复制失败时返回 false。
+bool DataImportService::copyBundleMembersIntoVersion(ImportSession &s, const PlannedItem &item,
                                                      const QString &versionId,
                                                      QString *messageOut)
 {
   if (item.members.size() < 2 || versionId.isEmpty())
-    return;
+    return true;
   const CatalogVersion v = s.cat->versionById(versionId);
   if (v.id.isEmpty() || !v.managed)
-    return;
-  // 本 session 新建的版本落在暂存根（随提交一起 rename）；已入库版本是
-  // 幂等补齐缺失成员（只增不改，与旧行为一致）。
+    return true;
   const QString abs = s.cat->versionFilePath(v);
   if (abs.isEmpty())
-    return;
+  {
+    if (messageOut)
+      *messageOut += (messageOut->isEmpty() ? QString() : QStringLiteral("；")) +
+                     QStringLiteral("族成员复制失败: 受管版本路径无效");
+    return false;
+  }
   const QDir dir = QFileInfo(abs).absoluteDir();
   QStringList failed;
+  QStringList failedRequired;
+  const auto required = [](const QString &name) {
+    const QString suf = QFileInfo(name).suffix().toLower();
+    return suf == QLatin1String("shx") || suf == QLatin1String("dbf") ||
+           suf == QLatin1String("prj");
+  };
   for (const QString &member : item.members)
   {
     if (QDir::cleanPath(member) == QDir::cleanPath(item.path))
-      continue; // 主件已是版本文件本体
+      continue;
     const QString dst = dir.filePath(QFileInfo(member).fileName());
     if (QFileInfo::exists(dst))
-      continue; // 幂等：已在位不重拷
+      continue;
     if (!QFile::copy(member, dst))
+    {
       failed.append(QFileInfo(member).fileName());
+      if (required(member))
+        failedRequired.append(QFileInfo(member).fileName());
+    }
     else
       QFile::setPermissions(dst, QFileDevice::ReadOwner | QFileDevice::ReadUser |
-                                 QFileDevice::ReadGroup | QFileDevice::ReadOther);
+                                   QFileDevice::ReadGroup | QFileDevice::ReadOther);
   }
   if (!failed.isEmpty() && messageOut)
     *messageOut += (messageOut->isEmpty() ? QString() : QStringLiteral("；")) +
                    QStringLiteral("族成员复制失败: ") +
                    failed.join(QStringLiteral(", "));
+  return failedRequired.isEmpty();
 }
 
 // 「重试」/兼容入口合成 1 项：决策恒 as_new_version——显式单文件导入的语义

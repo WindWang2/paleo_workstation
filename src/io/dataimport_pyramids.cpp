@@ -53,11 +53,12 @@ using paleo::dataimport_detail::setError;
 
 int DataImportService::ensureRasterPyramids(
     const QStringList &absPaths, QString *error,
-    const std::function<bool(int, int, const QString &)> &progress)
+    const std::function<bool(int, int, const QString &)> &progress,
+    const QString &cacheRoot)
 {
   if (absPaths.isEmpty())
     return 0;
-  const QString root = pyramidCacheDir();
+  const QString root = cacheRoot.isEmpty() ? pyramidCacheDir() : cacheRoot;
   if (root.isEmpty())
   {
     if (error)

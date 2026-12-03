@@ -56,7 +56,8 @@ using paleo::store_detail::setError;
                                        "created_utc TEXT NOT NULL,"
                                        "pdf_asset_id TEXT,"
                                        "pdf_sha256 TEXT,"
-                                       "residual_summary TEXT)" ) ) )
+                                       "residual_summary TEXT,"
+                                       "save_attempt_id TEXT)" ) ) )
     {
       setError( error, schema.lastError().text() );
       return false;
@@ -81,10 +82,49 @@ using paleo::store_detail::setError;
     }
     for ( const auto &col : { QStringLiteral( "pdf_asset_id" ),
                               QStringLiteral( "pdf_sha256" ),
-                              QStringLiteral( "residual_summary" ) } )
+                              QStringLiteral( "residual_summary" ),
+                              QStringLiteral( "save_attempt_id" ) } )
       if ( !MetaStore::ensureColumn( db, QStringLiteral( "map_versions" ), col,
                           QStringLiteral( "TEXT" ), error ) )
         return false;
+    if ( !schema.exec( QStringLiteral( "CREATE INDEX IF NOT EXISTS idx_map_versions_horizon_save_attempt "
+                                       "ON map_versions(horizon, save_attempt_id)" ) ) )
+    {
+      setError( error, schema.lastError().text() );
+      return false;
+    }
+    // #1100：从旧库 provenance JSON 回填索引列，保证升级后幂等重试仍命中。
+    if ( !schema.exec( QStringLiteral(
+             "UPDATE map_versions SET save_attempt_id = json_extract(provenance, '$.save_attempt_id') "
+             "WHERE (save_attempt_id IS NULL OR save_attempt_id='') "
+             "AND json_extract(provenance, '$.save_attempt_id') IS NOT NULL "
+             "AND typeof(json_extract(provenance, '$.save_attempt_id'))='text' "
+             "AND json_extract(provenance, '$.save_attempt_id')!=''" ) ) )
+    {
+      QSqlQuery rows( db );
+      if ( !rows.exec( QStringLiteral( "SELECT id, provenance FROM map_versions "
+                                       "WHERE save_attempt_id IS NULL OR save_attempt_id=''" ) ) )
+      {
+        setError( error, rows.lastError().text() );
+        return false;
+      }
+      QSqlQuery upd( db );
+      upd.prepare( QStringLiteral( "UPDATE map_versions SET save_attempt_id=? WHERE id=?" ) );
+      while ( rows.next() )
+      {
+        const QString aid = QJsonDocument::fromJson( rows.value( 1 ).toByteArray() )
+                                .object().value( QStringLiteral( "save_attempt_id" ) ).toString();
+        if ( aid.isEmpty() )
+          continue;
+        upd.bindValue( 0, aid );
+        upd.bindValue( 1, rows.value( 0 ) );
+        if ( !upd.exec() )
+        {
+          setError( error, upd.lastError().text() );
+          return false;
+        }
+      }
+    }
     for ( const auto &col : { QStringLiteral( "asset_id" ), QStringLiteral( "sha256" ) } )
       if ( !MetaStore::ensureColumn( db, QStringLiteral( "map_products" ), col,
                           QStringLiteral( "TEXT" ), error ) )
@@ -151,10 +191,30 @@ using paleo::store_detail::setError;
   }
 
   // Copy a file into the snapshot and drop every write bit — Published 快照只读.
-  bool copyReadOnly( const QString &src, const QString &dst, QString *error )
+  bool copyReadOnly( const QString &src, const QString &dst, QString *error,
+                     const QString &allowedRoot = QString() )
   {
+    if ( !QFileInfo( src ).isFile() || !QFileInfo( src ).isReadable() )
+    {
+      setError( error, QStringLiteral( "cannot snapshot %1 → %2" ).arg( src, dst ) );
+      return false;
+    }
+    if ( !allowedRoot.isEmpty() &&
+         !paleo::managedpath::isWithinRoot( allowedRoot, QFileInfo( dst ).absolutePath() ) )
+    {
+      setError( error, QStringLiteral( "发布目标路径越出快照目录：%1" ).arg( dst ) );
+      return false;
+    }
     if ( QFile::exists( dst ) )
-      QFile::remove( dst );
+    {
+      QFile destFile( dst );
+      destFile.setPermissions( destFile.permissions() | QFileDevice::WriteOwner );
+      if ( !destFile.remove() && QFile::exists( dst ) )
+      {
+        setError( error, QStringLiteral( "无法替换只读快照文件 %1" ).arg( dst ) );
+        return false;
+      }
+    }
     if ( !QFile::copy( src, dst ) )
     {
       setError( error, QStringLiteral( "cannot snapshot %1 → %2" ).arg( src, dst ) );
@@ -358,10 +418,15 @@ QVector<MapVersion> MapVersionStore::versions( const QString &horizon ) const
 
 MapVersion MapVersionStore::savedAttempt(const QString &horizon, const QString &attemptId) const {
   if (attemptId.isEmpty()) return {};
-  for (const auto &version : versions(horizon)) {
-    const auto object = QJsonDocument::fromJson(version.provenance.toUtf8()).object();
-    if (object.value(QStringLiteral("save_attempt_id")).toString() == attemptId) return version;
-  }
+  if ( !mapVersionEnsureOpen( m_dbPath, m_readOnly, nullptr ) )
+    return {};
+  QSqlQuery q( QSqlDatabase::database( mapVersionConnectionName( m_dbPath, m_readOnly ) ) );
+  q.prepare( QStringLiteral( "SELECT " ) + QLatin1String( kSelectCols ) +
+             QStringLiteral( " FROM map_versions WHERE horizon=? AND save_attempt_id=? LIMIT 1" ) );
+  q.addBindValue( horizon );
+  q.addBindValue( attemptId );
+  if ( q.exec() && q.next() )
+    return rowToVersion( q );
   return {};
 }
 
@@ -417,7 +482,7 @@ MapVersion MapVersionStore::saveVersion( const QString &horizon, const QString &
       if (accounting) ++accounting->sourceHashes;
       if (expected.isEmpty()) return false;
       if (!QDir().mkpath(freezeDir) ||
-          !copyReadOnly(source, QDir(freezeDir).filePath(name), error)) return false;
+          !copyReadOnly(source, QDir(freezeDir).filePath(name), error, freezeDir)) return false;
       const QString path = QDir(freezeDir).filePath(name);
       const QString sha = paleo::managedpath::sha256FileHex(path, error);
       if (accounting) {
@@ -510,9 +575,10 @@ MapVersion MapVersionStore::saveVersion( const QString &horizon, const QString &
     }
   });
   QSqlQuery q( db );
+  const QString saveAttemptId = provenance.value( QStringLiteral( "save_attempt_id" ) ).toString();
   q.prepare( QStringLiteral( "INSERT INTO map_versions(horizon,version,provenance,state,"
-                             "created_utc,pdf_asset_id,pdf_sha256)"
-                             " VALUES(?,?,?,'Editing',?,?,?)"
+                             "created_utc,pdf_asset_id,pdf_sha256,save_attempt_id)"
+                             " VALUES(?,?,?,'Editing',?,?,?,?)"
                              " RETURNING id" ) );
   q.addBindValue( horizon );
   q.addBindValue( latest( horizon ).version + 1 );
@@ -520,6 +586,7 @@ MapVersion MapVersionStore::saveVersion( const QString &horizon, const QString &
   q.addBindValue( nowUtc() );
   q.addBindValue( pdfAssetId.isEmpty() ? QVariant() : QVariant( pdfAssetId ) );
   q.addBindValue( pdfSha256.isEmpty() ? QVariant() : QVariant( pdfSha256 ) );
+  q.addBindValue( saveAttemptId.isEmpty() ? QVariant() : QVariant( saveAttemptId ) );
   if ( !q.exec() || !q.next() )
   {
     setError( error, q.lastError().text() );
@@ -977,8 +1044,12 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
       setError(error, QStringLiteral("保存版本的成果快照缺失或指纹不一致：%1").arg(relative));
       return false;
     }
+    if (!QFileInfo(name).fileName().isEmpty() && name != QFileInfo(name).fileName()) {
+      setError(error, QStringLiteral("发布目标文件名非法：%1").arg(name));
+      return false;
+    }
     const QString destination = QDir(snapDir).filePath(name);
-    if (!copyReadOnly(source, destination, error)) return false;
+    if (!copyReadOnly(source, destination, error, snapDir)) return false;
     if (!paleo::domain::shaEquals(paleo::managedpath::sha256FileHex(destination, error), record.value("sha256").toString())) {
       setError(error, QStringLiteral("发布复制期间快照内容发生变化：%1").arg(relative)); return false;
     }
@@ -995,7 +1066,12 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
       if (!copyFrozen(record, name)) return {};
       for (const auto &sc : record.value("sidecars").toArray()) {
         const QJsonObject scRecord = sc.toObject();
-        if (!copyFrozen(scRecord, frozenStem(name) + scRecord.value("suffix").toString())) return {};
+        const QString suffix = scRecord.value("suffix").toString();
+        if (!isSafeSidecarTail(suffix)) {
+          setError(error, QStringLiteral("保存版本的伴生文件尾缀非法：%1").arg(suffix));
+          return {};
+        }
+        if (!copyFrozen(scRecord, frozenStem(name) + suffix)) return {};
       }
     }
   } else {
@@ -1004,10 +1080,15 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
       QString name = sanitizedFileName(layer.layerId);
       const QString suffix = QFileInfo(layer.base).suffix();
       if (!suffix.isEmpty()) name += '.' + suffix;
-      if (!copyReadOnly(layer.base, QDir(snapDir).filePath(name), error)) return {};
-      for (const auto &sc : layer.sidecars)
-        if (!copyReadOnly(sc.second, QDir(snapDir).filePath(frozenStem(name) + sc.first), error))
+      if (!copyReadOnly(layer.base, QDir(snapDir).filePath(name), error, snapDir)) return {};
+      for (const auto &sc : layer.sidecars) {
+        if (!isSafeSidecarTail(sc.first)) {
+          setError(error, QStringLiteral("发布伴生文件尾缀非法：%1").arg(sc.first));
           return {};
+        }
+        if (!copyReadOnly(sc.second, QDir(snapDir).filePath(frozenStem(name) + sc.first), error, snapDir))
+          return {};
+      }
     }
   }
 
@@ -1040,7 +1121,7 @@ QString MapVersionStore::publish( const QString &horizon, const QVector<LayerDec
         }
         continue;
       }
-      if ( !copyReadOnly( pdf, QDir( snapDir ).filePath( QFileInfo( pdf ).fileName() ), error ) )
+      if ( !copyReadOnly( pdf, QDir( snapDir ).filePath( QFileInfo( pdf ).fileName() ), error, snapDir ) )
         return QString();
       if ( isBound )
         boundCopied = true;
@@ -1090,8 +1171,14 @@ MapSnapshotInput MapVersionStore::snapshotInputForSave(const QString &horizon, c
   for (const auto &layer : layers) {
     if (layer.horizon != horizon) continue;
     const auto base = layer.source.section('|', 0, 0);
+    const int baseIndex = input.files.size();
     input.files << QVariantMap{{"layer_id", layer.layerId}, {"horizon", horizon}, {"type", layer.type},
       {"source", base}, {"source_suffix", layer.source.mid(base.size())}};
+    // #1097：与 saveVersion / snapshotInputForPublish 对齐，冻结数据集伴生文件。
+    for (const auto &sc : datasetSidecars(base)) {
+      input.files << QVariantMap{{"layer_id", layer.layerId}, {"source", sc.second},
+                                 {"sidecar_of", baseIndex}, {"sidecar", sc.first}};
+    }
   }
   QSqlQuery product(QSqlDatabase::database(mapVersionConnectionName(m_dbPath, m_readOnly)));
   product.prepare("SELECT path,asset_id,sha256 FROM map_products WHERE horizon=? AND kind='pdf' ORDER BY id DESC LIMIT 1");
@@ -1204,11 +1291,13 @@ MapVersion MapVersionStore::commitPreparedVersion(PreparedMapSnapshot &snapshot,
   if (!db.transaction()) { setError(error, db.lastError().text()); return {}; }
   const auto rollback = qScopeGuard([&] { if (!snapshot.committed) db.rollback(); });
   QSqlQuery insert(db);
-  insert.prepare("INSERT INTO map_versions(horizon,version,provenance,state,created_utc,pdf_asset_id,pdf_sha256) VALUES(?,?,?,'Editing',?,?,?) RETURNING id");
+  const QString saveAttemptId = snapshot.provenance.value(QStringLiteral("save_attempt_id")).toString();
+  insert.prepare("INSERT INTO map_versions(horizon,version,provenance,state,created_utc,pdf_asset_id,pdf_sha256,save_attempt_id) VALUES(?,?,?,'Editing',?,?,?,?) RETURNING id");
   insert.addBindValue(snapshot.input.horizon); insert.addBindValue(latest(snapshot.input.horizon).version + 1);
   insert.addBindValue(QString::fromUtf8(QJsonDocument::fromVariant(snapshot.provenance).toJson(QJsonDocument::Compact)));
   insert.addBindValue(nowUtc()); insert.addBindValue(snapshot.input.pdfAssetId.isEmpty() ? QVariant() : QVariant(snapshot.input.pdfAssetId));
   insert.addBindValue(snapshot.input.pdfSha256.isEmpty() ? QVariant() : QVariant(snapshot.input.pdfSha256));
+  insert.addBindValue(saveAttemptId.isEmpty() ? QVariant() : QVariant(saveAttemptId));
   if (!insert.exec() || !insert.next()) { setError(error, insert.lastError().text()); return {}; }
   const int id = insert.value(0).toInt();
   insert.finish();

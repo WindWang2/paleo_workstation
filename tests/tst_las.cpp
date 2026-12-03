@@ -38,6 +38,7 @@ class TestLas : public QObject
     void headerLineGateRejectsGiantLine();
     void headerLineGateBoundaries_data();
     void headerLineGateBoundaries();
+    void timeIndexCurveSetsTimeBasis();
 
   private:
     QTemporaryDir m_tempDir;
@@ -978,6 +979,39 @@ void TestLas::headerLineGateBoundaries()
     QCOMPARE(LasParser::readWellInfo(path, well, &error), accepted);
     if (accepted) QCOMPARE(well, QString("BOUNDARY"));
   }
+}
+
+
+void TestLas::timeIndexCurveSetsTimeBasis()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  const QString timePath = dir.filePath(QStringLiteral("time.las"));
+  {
+    QFile f(timePath);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+    f.write("~V\nVERS. 2.0:\nWRAP. NO:\n~W\nNULL. -999.25:\n~C\nTIME.ms :\nGR.API :\n~A\n0 10\n100 20\n200 30\n");
+  }
+  LasHeaderInfo header;
+  QString error;
+  QVERIFY2(LasParser::parseHeader(timePath, header, &error), qPrintable(error));
+  QCOMPARE(header.indexBasis, QStringLiteral("TIME"));
+
+  QStringList names;
+  QList<LasCurve> curves;
+  QVERIFY2(LasParser::parse(timePath, names, curves, &error), qPrintable(error));
+  QCOMPARE(names.first(), QStringLiteral("TIME"));
+  QCOMPARE(curves.first().unit, QStringLiteral("ms"));
+
+  const QString depthPath = dir.filePath(QStringLiteral("depth.las"));
+  {
+    QFile f(depthPath);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+    f.write("~V\nVERS. 2.0:\nWRAP. NO:\n~W\nNULL. -999.25:\n~C\nDEPT.M :\nGR.API :\n~A\n0 10\n1 20\n");
+  }
+  LasHeaderInfo hd;
+  QVERIFY2(LasParser::parseHeader(depthPath, hd, &error), qPrintable(error));
+  QCOMPARE(hd.indexBasis, QStringLiteral("MD"));
 }
 
 QTEST_MAIN(TestLas)

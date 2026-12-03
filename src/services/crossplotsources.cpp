@@ -261,7 +261,12 @@ SampleResult CrossplotSources::load(const QVector<SourceSpec> &specs,
         LasDoc parsed;
         if (WellLogRead::detect(s.path) == WellLogFormat::Las) {
           parsed = LasCache::shared().load(s.path);
-          header.indexBasis = QStringLiteral("MD");
+          QString headerErr;
+          if (!WellLogRead::parseHeader(s.path, header, &headerErr) && header.indexBasis.isEmpty())
+            header.indexBasis = parsed.curves.isEmpty()
+                                    ? QString()
+                                    : paleo::wellnumeric::indexBasisFromCurve(
+                                          parsed.curves.first().name, parsed.curves.first().unit);
         } else {
           parsed.ok = WellLogRead::parse(s.path, header, parsed.curves, &parsed.error);
           parsed.curveNames = header.curveNames;
@@ -272,15 +277,26 @@ SampleResult CrossplotSources::load(const QVector<SourceSpec> &specs,
       const auto &doc = documents[s.path].second;
       if (!doc.ok || doc.curves.isEmpty())
         return fail(doc.error);
-      const bool explicitAxis = WellLogRead::detect(s.path) != WellLogFormat::Las;
+      QString basis = header.indexBasis;
+      if (basis.isEmpty())
+        basis = paleo::wellnumeric::indexBasisFromCurve(doc.curves.first().name,
+                                                        doc.curves.first().unit);
       const auto scale = paleo::wellnumeric::depthScaleToMetres(doc.curves.first().unit);
-      if (explicitAxis && (header.indexBasis != QLatin1String("MD") || !scale))
+      const bool timeLike = basis == QLatin1String("TIME") ||
+                            paleo::wellnumeric::isTimeIndexUnit(doc.curves.first().unit);
+      // 时间域或非米/英尺单位不得再按「数值当米」交会。
+      // 仅 LAS 且空单位的遗留 MD 仍按米；CSV/XML 的无单位「MD」须拒绝。
+      const bool lasLegacyMd =
+          WellLogRead::detect(s.path) == WellLogFormat::Las &&
+          doc.curves.first().unit.trimmed().isEmpty();
+      const bool mdName =
+          paleo::wellnumeric::isMeasuredDepthMnemonic(doc.curves.first().name);
+      if (timeLike || basis != QLatin1String("MD") || !mdName ||
+          (!scale && !lasLegacyMd))
         return fail(QCoreApplication::translate("CrossplotSources", "%1：交会需要已声明米或英尺单位的 MD 测深；当前索引为 %2、单位为 %3，请先转换。")
-            .arg(QFileInfo(s.path).fileName(), header.indexBasis.isEmpty() ? QCoreApplication::translate("CrossplotSources", "未声明") : header.indexBasis,
+            .arg(QFileInfo(s.path).fileName(), basis.isEmpty() ? QCoreApplication::translate("CrossplotSources", "未声明") : basis,
                  doc.curves.first().unit));
       QVector<double> depths = doc.curves.first().values;
-      // Known units share one metre axis. Legacy LAS without usable metadata
-      // retains its former numeric-as-metres convention.
       if (scale) for (double &depth : depths) depth *= *scale;
       // 并集名可能是 GR、GR#列号、GR@基名；文件里的列名仍是原助记符。
       const LasCurve *curve = nullptr;

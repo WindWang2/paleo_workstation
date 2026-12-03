@@ -122,4 +122,44 @@ inline std::optional<double> densityScaleToGPerCc(const QString &unit)
     return 0.001;
   return std::nullopt;
 }
+
+// 索引轴是否为时间域：只认独立时间单位（s/ms/us），不把声波时差 US/FT、
+// US/M 误判为时间。空单位不推断。
+inline bool isTimeIndexUnit(const QString &unit)
+{
+  QString key = unit.trimmed().toUpper();
+  while (key.endsWith(QLatin1Char('.')))
+    key.chop(1);
+  key = key.trimmed();
+  if (key.isEmpty() || key.contains(QLatin1Char('/')))
+    return false;
+  return key == QLatin1String("S") || key == QLatin1String("SEC") ||
+         key == QLatin1String("SECOND") || key == QLatin1String("SECONDS") ||
+         key == QLatin1String("MS") || key == QLatin1String("MSEC") ||
+         key == QLatin1String("MILLISEC") || key == QLatin1String("MILLISECONDS") ||
+         key == QLatin1String("US") || key == QLatin1String("USEC") ||
+         key == QLatin1String("MICROSEC") || key == QLatin1String("MICROSECONDS");
+}
+
+inline bool isTimeIndexMnemonic(const QString &name)
+{
+  const QString n = name.trimmed().toUpper();
+  return n == QLatin1String("TIME") || n == QLatin1String("ETIM") ||
+         n == QLatin1String("TWT") || n == QLatin1String("OWT");
+}
+
+// 交会只接受测深助记符 MD / DEPT；TVD、DEPTH、TIME 等须先转换。
+inline bool isMeasuredDepthMnemonic(const QString &name)
+{
+  const QString n = name.trimmed().toUpper();
+  return n == QLatin1String("MD") || n == QLatin1String("DEPT");
+}
+
+// LAS 等不声明 INDEX-TYPE 的格式：按索引道助记符/单位判定 TIME，否则 MD。
+inline QString indexBasisFromCurve(const QString &name, const QString &unit)
+{
+  if (isTimeIndexUnit(unit) || isTimeIndexMnemonic(name))
+    return QStringLiteral("TIME");
+  return QStringLiteral("MD");
+}
 } // namespace paleo::wellnumeric

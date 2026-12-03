@@ -160,6 +160,8 @@ private slots:
   void testRerunAndNewMnemonicKeepCatalogConsistent();
   void testMergeNormalizesDepthUnitAndDescendingFile();
   void testMergeReportsDriverParseFailureAsParseError();
+  void timeSecondaryWithoutTdTableFails();
+  void timeDomainLasDriverFailsWithoutTdTable();
 };
 
 void TestPetroPhysBatch::testValidationRejects()
@@ -959,6 +961,97 @@ void TestPetroPhysBatch::testMergeReportsDriverParseFailureAsParseError()
            qPrintable(QStringLiteral("误导文案: ") + wellError));
   QVERIFY2(wellError.contains(QStringLiteral("bad.csv")),
            qPrintable(QStringLiteral("缺少真因: ") + wellError));
+}
+
+
+void TestPetroPhysBatch::timeSecondaryWithoutTdTableFails()
+{
+  QTemporaryDir dir;
+  const QString projDir = dir.path();
+  const QString fileMd = projDir + QStringLiteral("/A_md.las");
+  const QString fileTime = projDir + QStringLiteral("/B_time.las");
+  {
+    QFile f(fileMd);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+    QTextStream ts(&f);
+    ts << "~V\nVERS. 2.0:\nWRAP. NO:\n~W\nNULL. -999.25:\n~C\nDEPT.M :\nGR.API :\n~A\n";
+    for (int i = 0; i <= 4; ++i)
+      ts << QString::number(1000.0 + i, 'f', 4) << " " << (40 + i) << "\n";
+  }
+  {
+    QFile f(fileTime);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+    QTextStream ts(&f);
+    ts << "~V\nVERS. 2.0:\nWRAP. NO:\n~W\nNULL. -999.25:\n~C\nTIME.ms :\nNPHI.V/V :\n~A\n";
+    for (int i = 0; i <= 4; ++i)
+      ts << QString::number(1000.0 + i, 'f', 4) << " "
+         << QString::number(0.20 + 0.01 * i, 'f', 6) << "\n";
+  }
+  DataCatalog catalog;
+  QVERIFY(catalog.open(projDir));
+  QString err;
+  QVERIFY2(addWellWithLogs(&catalog, QStringLiteral("well-T"), {fileMd, fileTime}, &err),
+           qPrintable(err));
+
+  PaleoProjectStore store;
+  PaleoTaskService tasks(&store);
+  PetroPhysTaskService svc(&tasks, &store);
+  PetroPhysTaskService::BatchRequest r;
+  r.wells.append({QStringLiteral("well-T"), QFileInfo(fileMd).absoluteFilePath(), QString()});
+  r.formula = Formula::Expression;
+  r.expression = QStringLiteral("NPHI + 0 * GR");
+  r.outputMnemonic = QStringLiteral("PHIN");
+  r.writeProduct = false;
+  PetroPhysTaskService::BatchResult res;
+  QVERIFY(runBatch(svc, r, &catalog, QString(), &res));
+  QVERIFY(!res.ok);
+  QCOMPARE(res.wells.size(), 1);
+  QVERIFY(!res.wells.at(0).ok);
+  const QString wellError = res.wells.at(0).error;
+  QVERIFY2(wellError.contains(QStringLiteral("时深")) ||
+               wellError.contains(QStringLiteral("时间域")),
+           qPrintable(wellError));
+}
+
+void TestPetroPhysBatch::timeDomainLasDriverFailsWithoutTdTable()
+{
+  QTemporaryDir dir;
+  const QString projDir = dir.path();
+  const QString fileTime = projDir + QStringLiteral("/T_only.las");
+  {
+    QFile f(fileTime);
+    QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+    QTextStream ts(&f);
+    ts << "~V\nVERS. 2.0:\nWRAP. NO:\n~W\nNULL. -999.25:\n~C\nTIME.ms :\nGR.API :\n~A\n";
+    for (int i = 0; i <= 4; ++i)
+      ts << QString::number(i * 100.0, 'f', 4) << " " << (40 + i) << "\n";
+  }
+  DataCatalog catalog;
+  QVERIFY(catalog.open(projDir));
+  QString err;
+  QVERIFY2(addWellWithLogs(&catalog, QStringLiteral("well-TD"), {fileTime}, &err),
+           qPrintable(err));
+
+  PaleoProjectStore store;
+  PaleoTaskService tasks(&store);
+  PetroPhysTaskService svc(&tasks, &store);
+  PetroPhysTaskService::BatchRequest r;
+  r.wells.append({QStringLiteral("well-TD"), QFileInfo(fileTime).absoluteFilePath(), QString()});
+  r.formula = Formula::Expression;
+  r.expression = QStringLiteral("GR + 0");
+  r.writeProduct = false;
+  PetroPhysTaskService::BatchResult res;
+  // 规划阶段直接拒绝（startBatch 返回空）或井计算失败都算明确报错。
+  if (!runBatch(svc, r, &catalog, QString(), &res))
+    return;
+  QVERIFY(!res.ok);
+  QCOMPARE(res.wells.size(), 1);
+  QVERIFY(!res.wells.at(0).ok);
+  const QString wellError = res.wells.at(0).error;
+  QVERIFY2(wellError.contains(QStringLiteral("时深")) ||
+               wellError.contains(QStringLiteral("时间域")) ||
+               wellError.contains(QStringLiteral("MD")),
+           qPrintable(wellError));
 }
 
 QTEST_MAIN(TestPetroPhysBatch)

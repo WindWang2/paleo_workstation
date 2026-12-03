@@ -10,6 +10,7 @@
 #include "domain/seismic/sectionaxis.h"
 #include "io/horizonbinner.h"
 
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -29,6 +30,35 @@
 namespace seismic {
 
 namespace {
+
+QString interpretationSessionPath(const QString &sgyPath, const QString &projectDirIn = QString())
+{
+  QString projectDir = projectDirIn;
+  if (projectDir.isEmpty())
+  {
+    QDir dir = QFileInfo(sgyPath).absoluteDir();
+    for (int i = 0; i < 8; ++i)
+    {
+      if (QDir(dir.filePath(QStringLiteral("artifacts/metadata"))).exists())
+      {
+        projectDir = dir.absolutePath();
+        break;
+      }
+      if (!dir.cdUp())
+        break;
+    }
+  }
+  if (projectDir.isEmpty())
+    return sgyPath + QStringLiteral(".seispicks.json");
+  const QFileInfo fi(sgyPath);
+  const QString key = fi.canonicalFilePath().isEmpty() ? fi.absoluteFilePath()
+                                                       : fi.canonicalFilePath();
+  const QString hash = QString::fromLatin1(
+      QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha256).toHex().left(16));
+  const QString name = fi.completeBaseName() + QLatin1Char('_') + hash +
+                       QStringLiteral(".seispicks.json");
+  return QDir(projectDir).filePath(QStringLiteral("artifacts/seismic-picks/") + name);
+}
 
 // CSV 文本字段转义（含 , " 换行 的进引号对，引号自转义）
 QString csvField(const QString &s)
@@ -1123,10 +1153,19 @@ bool SeismicTaskService::saveSession(const SeismicInterpretationSession &session
       *error = QStringLiteral("会话无源 SEG-Y 锚");
     return false;
   }
-  const QString path = session.sourceSgyPath + QStringLiteral(".seispicks.json");
+  const QString path = interpretationSessionPath(session.sourceSgyPath);
+  if (QFileInfo(path).absolutePath() != QFileInfo(session.sourceSgyPath).absolutePath() &&
+      !QDir().mkpath(QFileInfo(path).absolutePath()))
+  {
+    if (error)
+      *error = QStringLiteral("无法创建解释会话目录 %1").arg(QFileInfo(path).absolutePath());
+    return false;
+  }
   // QSaveFile：旁写临时文件 + 提交时原子替换——崩溃/被杀/磁盘满只会留下
-  // 完整旧档，绝不产生截断的半截会话（#284）。
+  // 完整旧档，绝不产生截断的半截会话（#284）。会话写到工程受管目录，
+  // 避免落在源 SEG-Y 旁被存储治理当孤儿回收。
   QSaveFile f(path);
+  f.setDirectWriteFallback(false);
   if (!f.open(QIODevice::WriteOnly))
   {
     if (error)
@@ -1193,12 +1232,16 @@ bool SeismicTaskService::saveSession(const SeismicInterpretationSession &session
 bool SeismicTaskService::loadSession(const QString &sgyPath,
                                      SeismicInterpretationSession &out, QString *error)
 {
-  const QString path = sgyPath + QStringLiteral(".seispicks.json");
+  const QString managed = interpretationSessionPath(sgyPath);
+  const QString legacy = sgyPath + QStringLiteral(".seispicks.json");
+  QString path = managed;
+  if (!QFileInfo::exists(path) && QFileInfo::exists(legacy))
+    path = legacy;
   QFile f(path);
   if (!f.open(QIODevice::ReadOnly))
   {
     if (error)
-      *error = QStringLiteral("无会话文件 %1").arg(path);
+      *error = QStringLiteral("无会话文件 %1").arg(managed);
     return false;
   }
   const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());

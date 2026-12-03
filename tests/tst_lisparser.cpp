@@ -47,6 +47,8 @@ class TestLisParser : public QObject
     void headerScanPrChainBudgetCapped();
     void headerScanByteBudgetWithoutData();
     void emptyFileFails();
+    void badPhysicalRecordChecksumFails();
+    void padSkipperDoesNotSwallowAttrsZeroPr();
 
   private:
     QTemporaryDir m_tempDir;
@@ -593,6 +595,79 @@ void TestLisParser::multiFileTapeWarnsAboutUnreadFiles()
   for (const LasIssue &i : issues)
     warned = warned || i.message.contains(QStringLiteral("逻辑文件"));
   QVERIFY(warned);
+}
+
+
+void TestLisParser::badPhysicalRecordChecksumFails()
+{
+  LisDfsr d;
+  LisSpec dept;
+  dept.mnemonic = QStringLiteral("DEPT");
+  dept.reprc = 68;
+  dept.units = QStringLiteral("M");
+  d.specs = { dept };
+  QByteArray frames = f32Bytes(1500.0);
+  auto build = [&](bool corrupt) {
+    QByteArray b;
+    b += physicalRecord(128, fileHeaderPayload(QStringLiteral("CKSM")));
+    b += physicalRecord(34, wellsitePayload(QStringLiteral("W-CKSM")));
+    b += physicalRecord(64, dfsrPayload(d));
+    b += physicalRecord(0, frames, 0x3000);
+    if (corrupt)
+      b[b.size() - 1] = char(uchar(b.at(b.size() - 1)) ^ 0xFF);
+    return b;
+  };
+  {
+    LasHeaderInfo header;
+    QList<LasCurve> curves;
+    QString error;
+    const QString path = write(QStringLiteral("cksm-ok.lis"), build(false));
+    QVERIFY2(LisParser::parse(path, header, curves, &error), qPrintable(error));
+    QCOMPARE(curves.at(0).values, QVector<double>({ 1500.0 }));
+  }
+  {
+    LasHeaderInfo header;
+    QList<LasCurve> curves;
+    QString error;
+    const QString path = write(QStringLiteral("cksm-bad.lis"), build(true));
+    QVERIFY(!LisParser::parse(path, header, curves, &error));
+    QVERIFY2(error.contains(QStringLiteral("校验和")), qPrintable(error));
+  }
+}
+
+void TestLisParser::padSkipperDoesNotSwallowAttrsZeroPr()
+{
+  // F25：attrs=0 且 len 为 32 或 8192 的合法 PR 头（字节全是 0x00/0x20）
+  // 不得被填充扫描吞掉，后面的测井数据仍应可读。
+  LisDfsr d;
+  LisSpec dept;
+  dept.mnemonic = QStringLiteral("DEPT");
+  dept.reprc = 68;
+  dept.units = QStringLiteral("M");
+  d.specs = { dept };
+  const QByteArray frames = f32Bytes(1600.0);
+  auto build = [&](int prLen, const QString &name) {
+    QByteArray b;
+    b += physicalRecord(128, fileHeaderPayload(name));
+    QByteArray blank = u16be(quint16(prLen)) + u16be(0) + u8v(234) + u8v(0);
+    blank += QByteArray(prLen - blank.size(), '\0');
+    b += blank;
+    b += physicalRecord(34, wellsitePayload(QStringLiteral("W-") + name));
+    b += physicalRecord(64, dfsrPayload(d));
+    b += physicalRecord(0, frames);
+    return b;
+  };
+  for (const int len : {32, 8192})
+  {
+    LasHeaderInfo header;
+    QList<LasCurve> curves;
+    QString error;
+    const QString name = QStringLiteral("PAD%1").arg(len);
+    const QString path = write(name.toLower() + QStringLiteral(".lis"), build(len, name));
+    QVERIFY2(LisParser::parse(path, header, curves, &error),
+             qPrintable(QStringLiteral("len=%1: %2").arg(len).arg(error)));
+    QCOMPARE(curves.at(0).values, QVector<double>({ 1600.0 }));
+  }
 }
 
 QTEST_MAIN(TestLisParser)

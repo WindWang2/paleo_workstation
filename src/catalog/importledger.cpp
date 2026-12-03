@@ -236,6 +236,7 @@ bool ImportLedger::record(const LedgerBatch &batch, QString *error)
     // 备份必须先于覆盖真正落盘，掉电时不能两头都丢（S5 U2-b）。
     QFile original(m_path);
     QSaveFile out(backup);
+    out.setDirectWriteFallback(false);
     const bool saved = original.open(QIODevice::ReadOnly) &&
                        out.open(QIODevice::WriteOnly) &&
                        [&] {
@@ -266,6 +267,7 @@ bool ImportLedger::record(const LedgerBatch &batch, QString *error)
 
   QDir().mkpath(QFileInfo(m_path).absolutePath());
   QSaveFile f(m_path);
+  f.setDirectWriteFallback(false);
   if (!f.open(QIODevice::WriteOnly))
   {
     if (error)

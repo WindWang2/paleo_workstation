@@ -49,6 +49,8 @@ class TestDlisParser : public QObject
     void invariantTemplateColumnKeepsObjectRowAlignment();
     // finding-45：UVARI 标量通道必须进目录与曲线（帧解码已解出值）
     void uvariScalarChannelReachesCurves();
+    void successorWithoutPredecessorFails();
+    void badSegmentChecksumFails();
 
   private:
     QTemporaryDir m_tempDir;
@@ -824,6 +826,81 @@ void TestDlisParser::uvariScalarChannelReachesCurves()
   // 深度轴不受变宽槽位影响（对齐全帧照常）。
   QCOMPARE(curves.at(0).values.at(2), 1002.0);
 }
+
+
+void TestDlisParser::successorWithoutPredecessorFails()
+{
+  // F23 残留：上一段带后继、下一段不带前驱，不得静默拼进同一 LR。
+  QVector<ChannelDef> channels = {
+    { QStringLiteral("DEPT"), QStringLiteral("m"), 2, {}, QString() },
+  };
+  QVector<FrameDef> frames = { { QStringLiteral("6000"),
+                                 { QStringLiteral("DEPT") },
+                                 QString(), QString() } };
+  QByteArray b = sul();
+  b += buildFileHeaderEflr(QStringLiteral("SUCC"));
+  b += buildOriginEflr(QStringLiteral("W-SUCC"));
+  b += buildChannelEflr(channels);
+  b += buildFrameEflr(frames);
+  const QByteArray first = fdataBody(QStringLiteral("6000"), 1, fsinglBytes(1.0f));
+  const QByteArray second = fdataBody(QStringLiteral("6000"), 2, fsinglBytes(2.0f));
+  b += visibleRecord({
+      logicalRecordSegment(0, 0x20 /*后继，无前驱闭合*/, first),
+      logicalRecordSegment(0, 0x00 /*新 LR 起点却无前驱位*/, second) });
+  const QString path = write(QStringLiteral("succ.dlis"), b);
+
+  LasHeaderInfo header;
+  QList<LasCurve> curves;
+  QString error;
+  QVERIFY(!DlisParser::parse(path, header, curves, &error));
+  QVERIFY2(error.contains(QStringLiteral("前驱")), qPrintable(error));
+}
+
+void TestDlisParser::badSegmentChecksumFails()
+{
+  QVector<ChannelDef> channels = {
+    { QStringLiteral("DEPT"), QStringLiteral("m"), 2, {}, QString() },
+  };
+  QVector<FrameDef> frames = { { QStringLiteral("7000"),
+                                 { QStringLiteral("DEPT") },
+                                 QString(), QString() } };
+  auto build = [&](bool corrupt) {
+    QByteArray b = sul();
+    b += buildFileHeaderEflr(QStringLiteral("CKSM"));
+    b += buildOriginEflr(QStringLiteral("W-CKSM"));
+    b += buildChannelEflr(channels);
+    b += buildFrameEflr(frames);
+    QByteArray seg = logicalRecordSegmentTrailer(
+        0, 0x01 | 0x02 | 0x04,
+        fdataBody(QStringLiteral("7000"), 1, fsinglBytes(1234.0f)),
+        /*padCount=*/2, /*withTrailLen=*/true, /*withChecksum=*/true);
+    if (corrupt)
+    {
+      // 翻转校验和两个字节之一（尾长在最后 2 字节，校验和在其前 2 字节）
+      const int csumAt = seg.size() - 4;
+      seg[csumAt] = char(uchar(seg.at(csumAt)) ^ 0xFF);
+    }
+    b += visibleRecord({ seg });
+    return b;
+  };
+  {
+    LasHeaderInfo header;
+    QList<LasCurve> curves;
+    QString error;
+    const QString path = write(QStringLiteral("cksm-ok.dlis"), build(false));
+    QVERIFY2(DlisParser::parse(path, header, curves, &error), qPrintable(error));
+    QCOMPARE(curves.at(0).values, QVector<double>({ 1234.0 }));
+  }
+  {
+    LasHeaderInfo header;
+    QList<LasCurve> curves;
+    QString error;
+    const QString path = write(QStringLiteral("cksm-bad.dlis"), build(true));
+    QVERIFY(!DlisParser::parse(path, header, curves, &error));
+    QVERIFY2(error.contains(QStringLiteral("校验和")), qPrintable(error));
+  }
+}
+
 
 QTEST_MAIN(TestDlisParser)
 #include "tst_dlisparser.moc"

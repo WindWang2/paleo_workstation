@@ -4,6 +4,7 @@
 
 #include "../domain/wellnumeric.h"
 #include "lasparser.h" // LasParser::fileSizeLimit（大文件防护共用口径）
+#include "recordchecksum.h"
 #include <QFile>
 #include <QFileInfo>
 
@@ -400,9 +401,10 @@ using paleo::io_detail::addIssue;
             int hMin = (hattrs & 0x0002) ? 4 : 6;
             if (hattrs & 0x0400) hMin += 2;
             if (hattrs & 0x0200) hMin += 2;
-            const bool attrsLookPad = (h[2] == 0x00 || h[2] == 0x20) &&
-                                      (h[3] == 0x00 || h[3] == 0x20);
-            if (hlen >= hMin && m_pos + hlen <= m_size && !attrsLookPad)
+            // F25：4 字节能构成合法 PRH（长度达标且不越文件尾）即按记录处理，
+            // 不再因 attrs=0x0000（最常见无标志头）被当成填充扫描吞掉
+            // len∈{32,8192,8224} 的合法记录。
+            if (hlen >= hMin && m_pos + hlen <= m_size)
               goto prh_found; // NOLINT：直接进入记录解析，不做填充跳过
           }
         }
@@ -490,6 +492,30 @@ prh_found: // NOLINT：PRH 先验命中处——绕过填充跳过直接按记�
                                    reinterpret_cast<uchar *>(chunk.data()), dataLen))
           return fail(error, QStringLiteral("PR 数据读取失败于 %1").arg(m_pos),
                       Status::Invalid);
+        if (attrs & 0x3000)
+        {
+          // LIS79 Appendix C：校验和是物理记录的最后一项，覆盖头+体+其余
+          // 尾部字段，不含校验和自身。声明了校验和就必须核对，失败拒收。
+          if (len % 2 != 0)
+            return fail(error, QStringLiteral("PR 含校验和但长度 %1 不是偶数（于 %2）")
+                                     .arg(len).arg(m_pos),
+                        Status::Invalid);
+          QByteArray rec(int(len), Qt::Uninitialized);
+          if (!readAt(m_pos, reinterpret_cast<uchar *>(rec.data()), int(len)))
+            return fail(error, QStringLiteral("PR 校验和读取失败于 %1").arg(m_pos),
+                        Status::Invalid);
+          const uchar *stored = reinterpret_cast<const uchar *>(rec.constData()) + (int(len) - 2);
+          const quint16 declared = (quint16(stored[0]) << 8) | quint16(stored[1]);
+          const quint16 actual = paleo::io_detail::cyclicChecksum16(
+              reinterpret_cast<const uchar *>(rec.constData()), int(len) - 2);
+          if (actual != declared)
+            return fail(error,
+                        QStringLiteral("PR 校验和不匹配（声明 0x%1，计算 0x%2，于 %3）")
+                            .arg(declared, 4, 16, QLatin1Char('0'))
+                            .arg(actual, 4, 16, QLatin1Char('0'))
+                            .arg(m_pos),
+                        Status::Invalid);
+        }
         if (first)
         {
           if (dataLen < 2)
@@ -1232,6 +1258,10 @@ bool LisParser::parse(const QString &path, LasHeaderInfo &header,
   }
   for (const LasCurve &c : curves)
     header.curveNames.append(c.name);
+  if (!curves.isEmpty() &&
+      (paleo::wellnumeric::isTimeIndexUnit(curves.first().unit) ||
+       paleo::wellnumeric::isTimeIndexMnemonic(curves.first().name)))
+    header.indexBasis = QStringLiteral("TIME");
   return true;
 }
 
@@ -1282,5 +1312,21 @@ bool LisParser::parseHeader(QIODevice &f, LasHeaderInfo &out,
   for (const SpecBlock &sp : ls.specs)
     if (!sp.suppressed)
       out.curveNames.append(sp.mnemonic);
+  QString indexUnit = ls.depthUnits;
+  QString indexName = ls.depthMode == 1 ? QStringLiteral("DEPT") : QString();
+  if (ls.depthMode != 1)
+  {
+    for (const SpecBlock &sp : ls.specs)
+    {
+      if (sp.suppressed)
+        continue;
+      indexName = sp.mnemonic;
+      indexUnit = sp.units;
+      break;
+    }
+  }
+  if (paleo::wellnumeric::isTimeIndexUnit(indexUnit) ||
+      paleo::wellnumeric::isTimeIndexMnemonic(indexName))
+    out.indexBasis = QStringLiteral("TIME");
   return true;
 }

@@ -7,6 +7,7 @@
 #include <QtTest>
 #include <QApplication>
 #include <QElapsedTimer>
+#include <QDir>
 #include <QFileInfo>
 #include <QLabel>
 #include <QRegularExpression>
@@ -246,8 +247,47 @@ private slots:
     QCOMPARE(loaded.faults[0].points.size(), 3);
     QCOMPARE(loaded.faults[0].points[2].second, 120.0);
     QCOMPARE(loaded.nextId, 3);
-    // 会话文件在源旁（伴生语义）
+    // 无工程元数据时仍可写在源旁（伴生语义 / 测试夹具）
     QVERIFY(QFileInfo::exists(sgy + QStringLiteral(".seispicks.json")));
+  }
+
+  void sessionWritesToManagedProjectDir()
+  {
+    QTemporaryDir dir;
+    QVERIFY(QDir().mkpath(dir.filePath(QStringLiteral("artifacts/metadata"))));
+    QVERIFY(QDir().mkpath(dir.filePath(QStringLiteral("raw/ast-1/ver-1"))));
+    const QString sgy = dir.filePath(QStringLiteral("raw/ast-1/ver-1/sess.sgy"));
+    QVERIFY(writeTestSegy(sgy, 4, 4, 32));
+
+    SeismicInterpretationSession session;
+    session.name = QStringLiteral("工程会话");
+    session.sourceSgyPath = sgy;
+    session.nextId = 2;
+    session.picks = {{1, 1001, 2002, 64.0, 32, 0.9f, QStringLiteral("A"), QStringLiteral("H1")}};
+
+    QString err;
+    QVERIFY2(SeismicTaskService::saveSession(session, &err), qPrintable(err));
+    QVERIFY2(!QFileInfo::exists(sgy + QStringLiteral(".seispicks.json")),
+             "受管 RAW 旁不得再写拾取会话");
+    const QStringList found = QDir(dir.filePath(QStringLiteral("artifacts/seismic-picks")))
+                                  .entryList({QStringLiteral("*.seispicks.json")}, QDir::Files);
+    QCOMPARE(found.size(), 1);
+    QVERIFY(QFileInfo(QDir(dir.filePath(QStringLiteral("artifacts/seismic-picks"))).filePath(found.first())).size() > 0);
+
+    SeismicInterpretationSession loaded;
+    QVERIFY2(SeismicTaskService::loadSession(sgy, loaded, &err), qPrintable(err));
+    QCOMPARE(loaded.picks.size(), 1);
+    QCOMPARE(loaded.picks[0].horizonName, QStringLiteral("H1"));
+  }
+
+  // F21：切工程复位取消在途任务并清空切片缓存，不崩溃。
+  void resetForProjectClearsServiceState()
+  {
+    SeismicTaskService svc(nullptr, 16);
+    QCOMPARE(svc.activeTaskCount(), 0);
+    svc.resetForProject();
+    QCOMPARE(svc.activeTaskCount(), 0);
+    QVERIFY(!svc.cachedSection({}, {}, {}));
   }
 
   // ---- D4.3/D7.4：拾取 → 层位资产 → DERIVED 版本登记 catalog 全链路 ----

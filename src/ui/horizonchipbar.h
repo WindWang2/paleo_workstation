@@ -13,9 +13,10 @@ class QColor;
 // sequenceBoundaries，浅→深），不受井分层或图层清单里的其他名字影响——
 // 集合外的层位永远不进 chip。层位名单是工程级参数：工程打开后由
 // reloadHorizons() 按新词表重建。
-// 点击 chip：SelectionContext::setActiveHorizon（联动广播）+
-// QgisLayerService::setActiveHorizon（沿用既有按层位懒加载：物化目标层位、
-// 释放其他层位实例）。反向同步：chip 跟随 activeHorizonChanged 高亮，
+// 点击 chip：先 QgisLayerService::setActiveHorizon（按层位懒加载：物化目标
+// 层位、释放其他层位实例）；仅当服务接受后才写 SelectionContext::setActiveHorizon
+//（联动广播），避免 #1158 / QGS-15 拒绝未保存编辑时出现短暂不同步。
+// 反向同步：chip 跟随 activeHorizonChanged 高亮，
 // 集合外的 activeHorizon 不点亮任何 chip。
 // 视觉按 DESIGN.md chip/chip-active token：胶囊形、surface 底/描边/muted
 // 文本；选中 primary 底/on-primary 文本。

@@ -29,6 +29,22 @@
 #include <qgsvectorlayer.h>
 #include <qgswkbtypes.h>
 
+namespace {
+
+// UIS-21：构造时绑定了图层，则只认该层；图层销毁后返回空，绝不回退到
+// 画布当前层（否则手势中途删层/换工程会把几何提交到另一层）。
+// 构造时未绑定（layer == nullptr）才跟随画布当前矢量层。
+QgsVectorLayer *resolvedTargetLayer( const QPointer<QgsVectorLayer> &bound,
+                                     bool boundToLayer,
+                                     QgsMapCanvas *canvas )
+{
+  if ( boundToLayer )
+    return bound.data();
+  return canvas ? qobject_cast<QgsVectorLayer *>( canvas->currentLayer() ) : nullptr;
+}
+
+} // namespace
+
 // ---------------------------------------------------------------------------
 // PaleoAddFeatureTool
 // ---------------------------------------------------------------------------
@@ -39,10 +55,20 @@ PaleoAddFeatureTool::PaleoAddFeatureTool( QgsMapCanvas *canvas,
     QgsVectorLayer *layer )
   : QgsMapToolCapture( canvas, CaptureHelpers::resolveCadDock( canvas, cadDock ), mode )
   , mLayer( layer )
+  , mBoundToLayer( layer != nullptr )
 {
   setToolName( tr( "添加要素" ) );
   setCursor( QCursor( Qt::CrossCursor ) );
   setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
+  if ( layer )
+  {
+    // 绑定层销毁时卸下手势，避免后续捕获提交到别的层。
+    connect( layer, &QObject::destroyed, this, [this] {
+      mLayer = nullptr;
+      if ( isActive() )
+        stopCapturing();
+    } );
+  }
 }
 
 PaleoAddFeatureTool::~PaleoAddFeatureTool() = default;
@@ -63,9 +89,7 @@ void PaleoAddFeatureTool::deactivate()
 
 QgsVectorLayer *PaleoAddFeatureTool::targetLayer() const
 {
-  // QgsMapToolEdit::currentVectorLayer() is non-const, so the fallback goes
-  // through the const canvas() accessor instead (canvas()->currentLayer()).
-  return mLayer ? mLayer.data() : qobject_cast<QgsVectorLayer *>( canvas()->currentLayer() );
+  return resolvedTargetLayer( mLayer, mBoundToLayer, canvas() );
 }
 
 void PaleoAddFeatureTool::keyPressEvent( QKeyEvent *e )
@@ -192,10 +216,19 @@ PaleoReshapeTool::PaleoReshapeTool( QgsMapCanvas *canvas,
                                     QgsVectorLayer *layer )
   : QgsMapToolCapture( canvas, CaptureHelpers::resolveCadDock( canvas, cadDock ), CaptureLine )
   , mLayer( layer )
+  , mBoundToLayer( layer != nullptr )
 {
   setToolName( tr( "整形要素" ) );
   setCursor( QCursor( Qt::CrossCursor ) );
   setCurrentCaptureTechnique( Qgis::CaptureTechnique::StraightSegments );
+  if ( layer )
+  {
+    connect( layer, &QObject::destroyed, this, [this] {
+      mLayer = nullptr;
+      if ( isActive() )
+        stopCapturing();
+    } );
+  }
 }
 
 PaleoReshapeTool::~PaleoReshapeTool() = default;
@@ -215,7 +248,7 @@ void PaleoReshapeTool::deactivate()
 
 QgsVectorLayer *PaleoReshapeTool::targetLayer() const
 {
-  return mLayer ? mLayer.data() : qobject_cast<QgsVectorLayer *>( canvas()->currentLayer() );
+  return resolvedTargetLayer( mLayer, mBoundToLayer, canvas() );
 }
 
 void PaleoReshapeTool::keyPressEvent( QKeyEvent *e )
@@ -310,9 +343,17 @@ void PaleoReshapeTool::lineCaptured( const QgsCurve *line )
 PaleoMoveTool::PaleoMoveTool( QgsMapCanvas *canvas, QgsVectorLayer *layer )
   : QgsMapToolEdit( canvas ) // NOT QgsMapToolAdvancedDigitizing: events arrive at the plain canvas* hooks
   , mLayer( layer )
+  , mBoundToLayer( layer != nullptr )
 {
   setToolName( tr( "移动要素" ) );
   setCursor( QCursor( Qt::SizeAllCursor ) );
+  if ( layer )
+  {
+    connect( layer, &QObject::destroyed, this, [this] {
+      mLayer = nullptr;
+      clearDragState();
+    } );
+  }
 }
 
 PaleoMoveTool::~PaleoMoveTool()
@@ -333,7 +374,7 @@ void PaleoMoveTool::deactivate()
 
 QgsVectorLayer *PaleoMoveTool::targetLayer() const
 {
-  return mLayer ? mLayer.data() : qobject_cast<QgsVectorLayer *>( canvas()->currentLayer() );
+  return resolvedTargetLayer( mLayer, mBoundToLayer, canvas() );
 }
 
 void PaleoMoveTool::canvasPressEvent( QgsMapMouseEvent *e )
@@ -498,10 +539,19 @@ void PaleoMoveTool::clearDragState()
 
 PaleoDeleteFeatureTool::PaleoDeleteFeatureTool( QgsMapCanvas *canvas, QgsVectorLayer *layer )
   : QgsMapToolEdit( canvas ) // NOT QgsMapToolAdvancedDigitizing: plain canvas* hooks
-  , mLayer( layer ), mPicker(std::make_unique<MapFeaturePicker>(canvas, this))
+  , mLayer( layer )
+  , mBoundToLayer( layer != nullptr )
+  , mPicker(std::make_unique<MapFeaturePicker>(canvas, this))
 {
   setToolName( tr( "删除要素" ) );
   setCursor( QCursor( Qt::ArrowCursor ) );
+  if ( layer )
+  {
+    connect( layer, &QObject::destroyed, this, [this] {
+      mLayer = nullptr;
+      mPicker->clear();
+    } );
+  }
 }
 
 PaleoDeleteFeatureTool::~PaleoDeleteFeatureTool() = default;
@@ -523,7 +573,7 @@ void PaleoDeleteFeatureTool::canvasMoveEvent(QgsMapMouseEvent *event) {
 
 QgsVectorLayer *PaleoDeleteFeatureTool::targetLayer() const
 {
-  return mLayer ? mLayer.data() : qobject_cast<QgsVectorLayer *>( canvas()->currentLayer() );
+  return resolvedTargetLayer( mLayer, mBoundToLayer, canvas() );
 }
 
 void PaleoDeleteFeatureTool::canvasReleaseEvent( QgsMapMouseEvent *e )

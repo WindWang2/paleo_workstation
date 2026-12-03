@@ -1,6 +1,7 @@
 // 层：视图
 #pragma once
 #include <QHash>
+#include <QPointer>
 #include <QWidget>
 
 class QLabel;
@@ -42,7 +43,7 @@ class BatchJobPanel : public QWidget
     void hideEvent(QHideEvent *event) override;
 
   private:
-    PaleoBatchQueue::BatchQueue *m_queue = nullptr;
+    QPointer<PaleoBatchQueue::BatchQueue> m_queue;
     QTimer *m_pollTimer = nullptr;
     QTreeWidget *m_list = nullptr;
     QLabel *m_summary = nullptr;

@@ -1336,6 +1336,7 @@
     </message>
 <message>
         <location filename="../../src/ui/ai/aitoolresultview.cpp" line="556"/>
+        <location filename="../../src/ui/ai/aitoolresultview.cpp" line="558"/>
         <source>%1：%2</source>
         <translation>%1：%2</translation>
     </message></context>
@@ -12597,7 +12598,11 @@ Crossline: %3 ~ %4</source>
         <source>正在编辑「%1」——先保存或放弃编辑，再切换演化帧</source>
         <translation>正在编辑「%1」——先保存或放弃编辑，再切换演化帧</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/evolution/evolutionplayerpanel.cpp" line="162"/>
+        <source>正在编辑未保存内容——先保存或放弃编辑，再切换演化帧</source>
+        <translation>正在编辑未保存内容——先保存或放弃编辑，再切换演化帧</translation>
+    </message></context>
 <context>
     <name>EvolutionWorkflow</name>
     <message>
@@ -13970,7 +13975,11 @@ Crossline: %3 ~ %4</source>
         <source>这一阶段还没有这个层位的栅格</source>
         <translation>这一阶段还没有这个层位的栅格</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/horizonchipbar.cpp" line="108"/>
+        <source>正在编辑未保存内容——先保存或放弃编辑，再切换层位</source>
+        <translation>正在编辑未保存内容——先保存或放弃编辑，再切换层位</translation>
+    </message></context>
 <context>
     <name>HorizonLocatorFilter</name>
     <message>
@@ -17969,6 +17978,9 @@ Crossline: %3 ~ %4</source>
         <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1167"/>
         <source>约束导入发布失败</source>
         <translation>约束导入发布失败</translation>
+        <location filename="../../src/workflow/mappingeditcontext.cpp" line="331"/>
+        <source>请先选择层位</source>
+        <translation>请先选择层位</translation>
     </message></context>
 <context>
     <name>MappingWorkbenchPage</name>
@@ -26530,6 +26542,50 @@ PDF：%3
         <source>请先打开工程</source>
         <translation>请先打开工程</translation>
     </message><message>
+        <location filename="../../src/ui/paleomainwindow.cpp" line="554"/>
+        <source>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</source>
+        <translation>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="212"/>
+        <source>无法启动草稿相图任务（输出准备失败或已有任务在进行）</source>
+        <translation>无法启动草稿相图任务（输出准备失败或已有任务在进行）</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="214"/>
+        <source>草稿相图失败：无法启动任务</source>
+        <translation>草稿相图失败：无法启动任务</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="305"/>
+        <source>草稿相图未提交</source>
+        <translation>草稿相图未提交</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_attach_shell.cpp" line="84"/>
+        <source>正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）</source>
+        <translation>正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="575"/>
+        <source>连井剖面保存失败</source>
+        <translation>连井剖面保存失败</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="576"/>
+        <source>井序或连线改接未能写入。</source>
+        <translation>井序或连线改接未能写入。</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="583"/>
+        <source>连井剖面存储未绑定</source>
+        <translation>连井剖面存储未绑定</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="586"/>
+        <source>连井剖面面板不可用</source>
+        <translation>连井剖面面板不可用</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="604"/>
+        <source>连井剖面尚未保存</source>
+        <translation>连井剖面尚未保存</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="605"/>
+        <source>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</source>
+        <translation>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</translation>
+    </message><message>
         <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="124"/>
         <source>井</source>
         <translation>井</translation>
@@ -26809,6 +26865,7 @@ PDF：%3
     </message>
 <message>
         <location filename="../../src/workflow/mapbookqueue.cpp" line="565"/>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="555"/>
         <source>登记失败，目录页随整册作废</source>
         <translation>登记失败，目录页随整册作废</translation>
     </message></context>
@@ -29063,7 +29120,19 @@ PDF：%3
             <source>ONNX 运行时不可用：%1</source>
             <translation>ONNX 运行时不可用：%1</translation>
         </message>
-</context>
+<message>
+        <location filename="../../src/ui/pages/predictpage.cpp" line="231"/>
+        <source>不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）</source>
+        <translation>不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/predictpage.cpp" line="153"/>
+        <source>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</source>
+        <translation>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/predictpage.cpp" line="852"/>
+        <source>可运行：层段 %1 · 模型 %2（按当前层段 RMS 切片推理；「高级 / 调试」张量仅作可选覆盖）</source>
+        <translation>可运行：层段 %1 · 模型 %2（按当前层段 RMS 切片推理；「高级 / 调试」张量仅作可选覆盖）</translation>
+    </message></context>
 <context>
     <name>PredictionWorkflow</name>
     <message>
@@ -43912,6 +43981,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>时深关系与所选地震体的时间基准不一致</source>
         <translation>时深关系与所选地震体的时间基准不一致</translation>
     </message><message>
+        <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="268"/>
+        <source>属性表 — 图层已关闭</source>
+        <translation>属性表 — 图层已关闭</translation>
+    </message><message>
+        <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="270"/>
+        <source>图层已关闭，无法继续浏览属性</source>
+        <translation>图层已关闭，无法继续浏览属性</translation>
+    </message><message>
         <location filename="../../src/workflow/dataopscommandservice.cpp" line="51"/>
         <source>工程为只读，数据操作不可用</source>
         <translation>工程为只读，数据操作不可用</translation>
@@ -44046,6 +44123,46 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/workflow/mapbookqueue.cpp" line="715"/>
         <source>预演限额（前 %1 版）</source>
         <translation>预演限额（前 %1 版）</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="164"/>
+        <source>页账本 ok=%1 与 succeeded=%2 不符</source>
+        <translation>页账本 ok=%1 与 succeeded=%2 不符</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="167"/>
+        <source>页账本 failed=%1 与 failed=%2 不符</source>
+        <translation>页账本 failed=%1 与 failed=%2 不符</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="170"/>
+        <source>页账本 cancelled=%1 与 cancelled=%2 不符</source>
+        <translation>页账本 cancelled=%1 与 cancelled=%2 不符</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="700"/>
+        <source>用户取消（已出的版保留）</source>
+        <translation>用户取消（已出的版保留）</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="705"/>
+        <source>预演限额（前 %1 版）</source>
+        <translation>预演限额（前 %1 版）</translation>
+    </message><message>
+        <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="794"/>
+        <source>装配井相柱的输出为空</source>
+        <translation>装配井相柱的输出为空</translation>
+    </message><message>
+        <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="801"/>
+        <source>需要层位</source>
+        <translation>需要层位</translation>
+    </message><message>
+        <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="807"/>
+        <source>未打开工程，无法读取井相柱</source>
+        <translation>未打开工程，无法读取井相柱</translation>
+    </message><message>
+        <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="896"/>
+        <source>当前层位有井相记录但缺少有效井位坐标</source>
+        <translation>当前层位有井相记录但缺少有效井位坐标</translation>
+    </message><message>
+        <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="898"/>
+        <source>当前层位没有井相柱，请先完成井相解释或导入井段/地层相</source>
+        <translation>当前层位没有井相柱，请先完成井相解释或导入井段/地层相</translation>
     </message><message>
         <location filename="../../src/ai/chat/domaintools.cpp" line="967"/>
         <source>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</source>
@@ -52545,7 +52662,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>综合柱状图 %1</source>
         <translation>综合柱状图 %1</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/wellcomposite/exportengine.cpp" line="130"/>
+        <source>1:%1（已按高度上限折减）</source>
+        <translation>1:%1（已按高度上限折减）</translation>
+    </message></context>
 <context>
     <name>WellCompositeTrack</name>
     <message>
@@ -53469,7 +53590,13 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>预测相</source>
         <translation>预测相</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="167"/>
+        <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="172"/>
+        <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="176"/>
+        <source>工程处于只读模式，写操作已禁用</source>
+        <translation>工程处于只读模式，写操作已禁用</translation>
+    </message></context>
 <context>
     <name>WellPredictionService</name>
     <message>

@@ -408,6 +408,29 @@ void WellSitingPanel::reloadFromWorkflow()
   refreshEvaluation();
 }
 
+void WellSitingPanel::resetForProjectSwitch()
+{
+  if ( m_wf )
+  {
+    m_wf->cancelSitingCompute();
+    m_wf->cancelScenarioEvaluation();
+  }
+  const auto busy = m_computeBusy.values();
+  for ( const QString &name : busy )
+    setComputeBusy( name, false );
+  if ( m_evalBusy )
+    setEvalBusy( false );
+  m_evalPending = false;
+  m_savePending = false;
+  // 只重灌表格/标签，不在关闭路径上启动新评估（打开工程后再 reload）。
+  refreshPlannedTable();
+  refreshScenarioTable();
+  refreshCandidateTable();
+  refreshDiagnosisLabels();
+  if ( auto *label = findChild<QLabel *>( QStringLiteral( "sitingEvalLabel" ) ) )
+    label->setText( tr( "还没有评估——添加计划井后自动评估" ) );
+}
+
 void WellSitingPanel::runDiagnosis()
 {
   if ( !m_wf )

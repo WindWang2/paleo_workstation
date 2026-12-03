@@ -128,6 +128,7 @@ ValidatePage::ValidatePage(ValidationWorkflow *wf, QWidget *parent)
   auto *resSummary =
       new QLabel(tr("还没有计算 %1 残差").arg(PreviewDocService::targetHorizon()), this);
   resSummary->setObjectName(QStringLiteral("residualSummaryLabel"));
+  resSummary->setProperty("paleo.residual.placeholder", true);
   resSummary->setWordWrap(true);
   lay->addWidget(resSummary);
   auto *resCap =
@@ -342,10 +343,14 @@ void ValidatePage::populateResult() {
       if (v.code == QLatin1String("RASTER_MISSING"))
         rasterReason = v.message;
     if (resSummary)
-      resSummary->setText(rasterReason.isEmpty()
+    {
+      const bool placeholder = rasterReason.isEmpty();
+      resSummary->setProperty("paleo.residual.placeholder", placeholder);
+      resSummary->setText(placeholder
                               ? tr("还没有计算 %1 残差")
                                     .arg(PreviewDocService::targetHorizon())
                               : rasterReason);
+    }
     return;
   }
   fillResidualTable(resTable, rows);
@@ -358,6 +363,7 @@ void ValidatePage::populateResult() {
     const double thr = rows.first().toMap()
                            .value(QStringLiteral("threshold_ms"), 10.0)
                            .toDouble();
+    resSummary->setProperty("paleo.residual.placeholder", false);
     resSummary->setText(tr("%1 口超过 %2 ms").arg(nExceed).arg(thr, 0, 'f', 0));
   }
 }
@@ -391,7 +397,10 @@ void ValidatePage::clearResults()
     status->clear();
   if (auto *details = child<QLabel>(this, "validationIssueDetails")) details->clear();
   if (auto *summary = child<QLabel>(this, "residualSummaryLabel"))
+  {
+    summary->setProperty("paleo.residual.placeholder", true);
     summary->setText(tr("还没有计算 %1 残差").arg(PreviewDocService::targetHorizon()));
+  }
 }
 
 void ValidatePage::fillResidualTable(QTableWidget *resTable, const QVariantList &rows)

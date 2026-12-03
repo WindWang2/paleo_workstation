@@ -2,6 +2,7 @@
 #pragma once
 #include "../domain/wellcompositemodel.h"
 #include <QHash>
+#include <QPointF>
 #include <QVariantList>
 class DataCatalog;
 class QgisLayerService;
@@ -31,6 +32,10 @@ QVariantList rows(const QString &dir, QgisLayerService *layers, Table table,
                   const QString &wellId = {}, const QString &key = {});
 QVariantList rows(const QString &dir, QgisLayerService *layers, bool factors,
                   const QString &wellId = {}, const QString &horizon = {});
+// 读取当前层位的属性点几何，仅补充 points 中尚无坐标的井；不改变属性表或工程。
+void collectGeometryPoints(const QString &dir, QgisLayerService *layers, Table table,
+                           const QString &keyField, const QString &horizon,
+                           QHash<QString, QPointF> *points);
 bool seed(DataCatalog *catalog, const QString &dir, QgisLayerService *layers,
           const QString &wellId,
           const WellComposite::ComprehensiveWellData &data,

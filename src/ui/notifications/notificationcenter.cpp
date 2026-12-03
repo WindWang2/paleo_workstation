@@ -6,6 +6,7 @@
 
 #include <QEvent>
 #include <QHash>
+#include <QApplication>
 #include <QMessageBox>
 #include <QStatusBar>
 #include <QWidget>
@@ -144,12 +145,32 @@ void NotificationCenter::onRaised(const ErrorHub::Entry &entry, bool firstInWind
         }
         return;
     }
+    auto writeStatus = [this](const ErrorHub::Entry &e) {
+        if (!m_status)
+            return;
+        QString msg = e.text.isEmpty() ? e.title : e.text;
+        msg.replace(QLatin1Char('\n'), QLatin1Char(' '));
+        m_status->showMessage(msg, m_infoMs > 0 ? m_infoMs : 8000);
+        ++m_statusShown;
+    };
     if (entry.severe)
     {
+        // UIS-11：风暴期内已打开的严重框仍单弹；用户关掉后再试（再次
+        // Ctrl+S / 关窗提交失败）必须还能看到真实错误。无可见模态时再弹；
+        // 有模态时至少写状态栏，避免静默吞掉。
+        int visibleSevere = 0;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if (w->objectName() == QLatin1String("paleoSevereErrorBox") && w->isVisible())
+                ++visibleSevere;
         if (!firstInWindow)
-            return;  // 同键 60s 单弹
+        {
+            writeStatus(entry);
+            if (visibleSevere > 0)
+                return;
+        }
         auto *box = new QMessageBox(QMessageBox::Critical, entry.title, entry.text,
                                     QMessageBox::Ok, m_host);
+        box->setTextFormat(Qt::PlainText);
         box->setAttribute(Qt::WA_DeleteOnClose);
         box->setObjectName(QStringLiteral("paleoSevereErrorBox"));
         box->open();
@@ -163,7 +184,12 @@ void NotificationCenter::onRaised(const ErrorHub::Entry &entry, bool firstInWind
         return;
     }
     if (!firstInWindow)
-        return;  // 窗内已呈现过且卡已收起：只记历史计数，不重弹
+    {
+        // 卡已收起仍在去重窗内：不重弹卡（既有测试契约），但写状态栏
+        // 保留「再次保存失败」这类用户动作的可见反馈。
+        writeStatus(entry);
+        return;
+    }
     ToastCard *card = takeCard();
     card->present(entry, ms, ++m_seq);
     relayout();

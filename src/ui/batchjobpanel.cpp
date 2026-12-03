@@ -86,7 +86,8 @@ BatchJobPanel::BatchJobPanel(BatchQueue *queue, QWidget *parent)
     layout->setSpacing(PaleoTheme::tokens().spacingSm);
 
     m_summary = new QLabel(this);
-    m_summary->setStyleSheet(PaleoTheme::mutedCaptionStyleSheet());
+    PaleoTheme::applyThemedStyleSheet(
+        m_summary, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
     layout->addWidget(m_summary);
 
     m_list = new QTreeWidget(this);
@@ -139,24 +140,32 @@ QTreeWidgetItem *BatchJobPanel::rowFor(const QString &itemId)
     return row;
 }
 
+static void applyItemToRow(QTreeWidgetItem *row, const PaleoBatchQueue::BatchItem &it)
+{
+    if (!row)
+        return;
+    row->setText(0, it.horizon);
+    row->setText(1, it.methodId);
+    row->setText(2, prefixForState(it.state) + QLatin1String(" · ") +
+                        PaleoBatchQueue::itemStateText(it.state));
+    row->setText(3, QStringLiteral("%1%").arg(it.percent));
+    // 末列：有原因先给原因（失败排查第一入口），否则给耗时。
+    row->setText(4, it.error.isEmpty() ? formatElapsed(it.elapsedMs)
+                                        : it.error);
+    // 用 itemWidget 上色代价高；状态列的前景色足够区分，且不引 hex。
+    row->setForeground(2, colorForState(it.state));
+}
+
 void BatchJobPanel::updateRow(QTreeWidgetItem *row, const QString &itemId)
 {
     if (!m_queue || !row)
         return;
-    for (const PaleoBatchQueue::BatchItem &it : m_queue->items())
+    const QVector<PaleoBatchQueue::BatchItem> items = m_queue->items();
+    for (const PaleoBatchQueue::BatchItem &it : items)
     {
         if (it.itemId != itemId)
             continue;
-        row->setText(0, it.horizon);
-        row->setText(1, it.methodId);
-        row->setText(2, prefixForState(it.state) + QLatin1String(" · ") +
-                            PaleoBatchQueue::itemStateText(it.state));
-        row->setText(3, QStringLiteral("%1%").arg(it.percent));
-        // 末列：有原因先给原因（失败排查第一入口），否则给耗时。
-        row->setText(4, it.error.isEmpty() ? formatElapsed(it.elapsedMs)
-                                            : it.error);
-        // 用 itemWidget 上色代价高；状态列的前景色足够区分，且不引 hex。
-        row->setForeground(2, colorForState(it.state));
+        applyItemToRow(row, it);
         return;
     }
 }
@@ -213,10 +222,11 @@ void BatchJobPanel::refresh()
     }
     QSet<QString> seen;
     seen.reserve(items.size());
+    // #1107：只拷贝一次 items()，按常量引用更新各行，避免循环内 O(N^2) 深拷贝。
     for (const PaleoBatchQueue::BatchItem &it : items)
     {
         seen.insert(it.itemId);
-        updateRow(rowFor(it.itemId), it.itemId);
+        applyItemToRow(rowFor(it.itemId), it);
     }
     // 队列换代（start 整体替换项集）后旧代 itemId 的行不再回来——erase
     // 并删除，否则幽灵「完成」行永驻（同 TaskPanel::refresh 对账）。

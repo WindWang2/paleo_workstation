@@ -1,5 +1,6 @@
 // 层：功能
 #include "faciesmappingworkflow.h"
+#include "faciesmappinginputs.h"
 
 #include "../io/pathsegment.h"
 
@@ -14,6 +15,7 @@
 #include "../catalog/datacatalog.h"
 #include "../io/constraintstore.h"
 #include "../qgis/qgislayerservice.h"
+#include "../qgis/wellattributestore.h"
 #include "../io/atomicwrite.h"
 
 #include <qgscoordinatereferencesystem.h>
@@ -27,11 +29,14 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QVariantMap>
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -692,3 +697,210 @@ PaleoTask *FaciesMappingWorkflow::startJob( paleo::jobs::JobRunner<DraftFaciesJo
     *started = task ? job : nullptr;
   return task;
 }
+
+namespace paleo::faciesmapping
+{
+namespace
+{
+
+int parseFaciesCode(const QVariant &value)
+{
+  if (!value.isValid() || value.isNull())
+    return -1;
+  if (value.metaType().id() == QMetaType::QString && value.toString().trimmed().isEmpty())
+    return -1;
+  bool ok = false;
+  const int code = value.toInt(&ok);
+  if (!ok || code < 1 || code > 32767)
+    return -1;
+  return code;
+}
+
+double parseConfidence(const QVariant &value)
+{
+  if (!value.isValid() || value.isNull())
+    return 1.0;
+  bool ok = false;
+  const double confidence = value.toDouble(&ok);
+  if (!ok || !std::isfinite(confidence))
+    return 1.0;
+  if (confidence < 0.0 || confidence > 1.0)
+    return 1.0;
+  return confidence;
+}
+
+bool finitePoint(double x, double y)
+{
+  return std::isfinite(x) && std::isfinite(y);
+}
+
+bool usableWell(const CatalogEntity &entity)
+{
+  if (entity.entityType != QLatin1String("well") || !entity.hasSurface)
+    return false;
+  if (entity.coordinateStatus == QLatin1String("invalid") ||
+      entity.coordinateStatus == QLatin1String("missing"))
+    return false;
+  return finitePoint(entity.surfaceX, entity.surfaceY);
+}
+
+struct Accumulator
+{
+  QString wellId;
+  double x = 0;
+  double y = 0;
+  bool hasCoord = false;
+  double top = 0;
+  double bottom = 0;
+  bool hasRange = false;
+  std::vector<::paleo::faciesmapping::FaciesInterval> intervals;
+};
+
+void addInterval(Accumulator *acc, double top, double bottom, int faciesCode, double confidence)
+{
+  if (!acc || !std::isfinite(top) || !std::isfinite(bottom) || !(bottom > top))
+    return;
+  acc->intervals.push_back({top, bottom, faciesCode, confidence});
+  if (!acc->hasRange)
+  {
+    acc->top = top;
+    acc->bottom = bottom;
+    acc->hasRange = true;
+    return;
+  }
+  acc->top = std::min(acc->top, top);
+  acc->bottom = std::max(acc->bottom, bottom);
+}
+
+void setCoord(Accumulator *acc, double x, double y)
+{
+  if (!acc || acc->hasCoord || !finitePoint(x, y))
+    return;
+  acc->x = x;
+  acc->y = y;
+  acc->hasCoord = true;
+}
+
+} // namespace
+
+bool assembleWellColumns(const QString &projectDir, QgisLayerService *layers,
+                         DataCatalog *catalog, const QString &horizon,
+                         std::vector<::paleo::faciesmapping::WellFaciesColumn> *columns,
+                         QString *error)
+{
+  if (!columns)
+  {
+    if (error)
+      *error = QObject::tr("装配井相柱的输出为空");
+    return false;
+  }
+  columns->clear();
+  if (horizon.trimmed().isEmpty())
+  {
+    if (error)
+      *error = QObject::tr("需要层位");
+    return false;
+  }
+  if (projectDir.trimmed().isEmpty())
+  {
+    if (error)
+      *error = QObject::tr("未打开工程，无法读取井相柱");
+    return false;
+  }
+
+  QHash<QString, QPointF> coords;
+  if (catalog)
+  {
+    for (const CatalogEntity &entity : catalog->entities(QStringLiteral("well")))
+    {
+      if (!usableWell(entity) || entity.id.isEmpty())
+        continue;
+      coords.insert(entity.id, QPointF(entity.surfaceX, entity.surfaceY));
+    }
+  }
+
+  WellAttributeStore::collectGeometryPoints(projectDir, layers, WellAttributeStore::Table::Formations,
+                                            QStringLiteral("formation"), horizon, &coords);
+  WellAttributeStore::collectGeometryPoints(projectDir, layers, WellAttributeStore::Table::Intervals,
+                                            QStringLiteral("horizon"), horizon, &coords);
+
+  const QVariantList formations = WellAttributeStore::rows(
+      projectDir, layers, WellAttributeStore::Table::Formations, QString(), horizon);
+  const QVariantList intervals = WellAttributeStore::rows(
+      projectDir, layers, WellAttributeStore::Table::Intervals, QString(), horizon);
+
+  QHash<QString, Accumulator> byWell;
+  auto accumulator = [&byWell, &coords](const QString &wellId) -> Accumulator & {
+    Accumulator &acc = byWell[wellId];
+    if (acc.wellId.isEmpty())
+      acc.wellId = wellId;
+    if (!acc.hasCoord && coords.contains(wellId))
+    {
+      const QPointF pt = coords.value(wellId);
+      setCoord(&acc, pt.x(), pt.y());
+    }
+    return acc;
+  };
+
+  int faciesRowCount = 0;
+  for (const QVariant &value : formations)
+  {
+    const QVariantMap row = value.toMap();
+    const QString wellId = row.value(QStringLiteral("well_id")).toString().trimmed();
+    if (wellId.isEmpty())
+      continue;
+    ++faciesRowCount;
+    addInterval(&accumulator(wellId), row.value(QStringLiteral("top_md")).toDouble(),
+                row.value(QStringLiteral("base_md")).toDouble(),
+                parseFaciesCode(row.value(QStringLiteral("facies_code"))),
+                parseConfidence(row.value(QStringLiteral("coverage"))));
+  }
+  for (const QVariant &value : intervals)
+  {
+    const QVariantMap row = value.toMap();
+    const QString wellId = row.value(QStringLiteral("well_id")).toString().trimmed();
+    if (wellId.isEmpty())
+      continue;
+    ++faciesRowCount;
+    addInterval(&accumulator(wellId), row.value(QStringLiteral("top_md")).toDouble(),
+                row.value(QStringLiteral("base_md")).toDouble(),
+                parseFaciesCode(row.value(QStringLiteral("facies_code"))), 1.0);
+  }
+
+  int skippedNoCoord = 0;
+  for (auto it = byWell.cbegin(); it != byWell.cend(); ++it)
+  {
+    const Accumulator &acc = it.value();
+    if (!acc.hasRange || acc.intervals.empty())
+      continue;
+    if (!acc.hasCoord)
+    {
+      ++skippedNoCoord;
+      continue;
+    }
+    ::paleo::faciesmapping::WellFaciesColumn column;
+    column.wellId = acc.wellId.toStdString();
+    column.x = acc.x;
+    column.y = acc.y;
+    column.top = acc.top;
+    column.bottom = acc.bottom;
+    column.intervals = acc.intervals;
+    columns->push_back(std::move(column));
+  }
+
+  std::sort(columns->begin(), columns->end(), [](const auto &left, const auto &right) {
+    return left.wellId < right.wellId;
+  });
+  if (!columns->empty())
+    return true;
+  if (error)
+  {
+    if (skippedNoCoord > 0 || faciesRowCount > 0)
+      *error = QObject::tr("当前层位有井相记录但缺少有效井位坐标");
+    else
+      *error = QObject::tr("当前层位没有井相柱，请先完成井相解释或导入井段/地层相");
+  }
+  return false;
+}
+
+} // namespace paleo::faciesmapping

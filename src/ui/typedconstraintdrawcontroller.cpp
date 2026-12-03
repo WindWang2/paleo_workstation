@@ -88,6 +88,15 @@ void TypedConstraintDrawController::startCapture( const QString &horizon, const 
   connect( m_tool, SIGNAL( drawAborted() ),
            this, SLOT( onAborted() ) );
 
+  // #1102：外部换工具时经 mapToolSet 的 oldTool 认出本工具被卸，走 onAborted
+  // 收尾；否则 m_tool 陈旧，teardown 会把画布上的外来工具 unset 掉。
+  disconnect( m_toolWatch );
+  m_toolWatch = connect( canvas, &QgsMapCanvas::mapToolSet, this,
+                         [this]( QgsMapTool *newTool, QgsMapTool *oldTool ) {
+                           if ( oldTool == m_tool && newTool != m_tool )
+                             onAborted();
+                         } );
+
   m_canvasCtl->setMapTool( m_tool );
 }
 
@@ -150,7 +159,9 @@ void TypedConstraintDrawController::teardown()
   m_constraintType.clear();
   m_faciesCode = -1;
   m_lineParams.clear();
-  if ( m_canvasCtl )
+  disconnect( m_toolWatch );
+  // 只在画布当前工具仍是本控制器的工具时才 unset——已被外部换走时不得踢用户工具（#1102）。
+  if ( m_canvasCtl && m_canvasCtl->activeTool() == tool )
     m_canvasCtl->setMapTool( nullptr );
   tool->deleteLater();
 }

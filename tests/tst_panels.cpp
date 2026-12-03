@@ -1238,6 +1238,18 @@ class TestPanels : public QObject
       QVERIFY(status);
       QVERIFY(!status->text().isEmpty());
 
+      // #1105：正式 onnx 路径不填调试张量也应发出 runRequested（空 params）。
+      inputEdit->clear();
+      shapeEdit->clear();
+      nameEdit->clear();
+      ac->setCurrentIndex(1);
+      emit ac->activated(1);
+      spy.clear();
+      runBtn->click();
+      QCOMPARE(spy.count(), 1);
+      QCOMPARE(spy.first().at(1).toString(), QStringLiteral("onnx:toy"));
+      QVERIFY(spy.first().at(2).toMap().isEmpty());
+
       // Paleo run should emit with empty params map
       ac->setCurrentIndex(0);
       emit ac->activated(0);

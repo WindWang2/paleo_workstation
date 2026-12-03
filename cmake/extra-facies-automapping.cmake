@@ -21,3 +21,4 @@ target_sources(paleo_ui PRIVATE
 
 add_paleo_test(tst_faciesmapping_algorithms LIBS paleo_algorithms)
 add_paleo_test(tst_faciesmapping_workflow LIBS paleo_workflow)  # 真实栈（tst_factorworkflow 模式）：草稿相图 catalog 版本/SHA/organizer
+add_paleo_test(tst_faciesmapping_attach)  # 伞式（app 面全栈）：#1084 井相柱装配 + #1085 同步/startJob/jobCompleted

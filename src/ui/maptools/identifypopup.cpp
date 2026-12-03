@@ -13,14 +13,17 @@ IdentifyPopup::IdentifyPopup(QWidget *parent)
   : QFrame(parent)
 {
   setObjectName(QStringLiteral("identifyPopup"));
+  PaleoTheme::applyThemedStyleSheet(this, [] {
+    const auto &tokens = PaleoTheme::tokens();
+    return QStringLiteral(
+               "QFrame#identifyPopup { background: %1; border: 1px solid %2; border-radius: %3px; }"
+               "QLabel { color: %4; background: transparent; }"
+               "QLabel#identifySubtitle, QLabel#identifyCounter { color: %5; }")
+        .arg(tokens.surface.name(), tokens.border.name())
+        .arg(tokens.radiusMd)
+        .arg(tokens.text.name(), tokens.textMuted.name());
+  });
   const auto &tokens = PaleoTheme::tokens();
-  setStyleSheet(QStringLiteral(
-      "QFrame#identifyPopup { background: %1; border: 1px solid %2; border-radius: %3px; }"
-      "QLabel { color: %4; background: transparent; }"
-      "QLabel#identifySubtitle, QLabel#identifyCounter { color: %5; }")
-                    .arg(tokens.surface.name(), tokens.border.name())
-                    .arg(tokens.radiusMd)
-                    .arg(tokens.text.name(), tokens.textMuted.name()));
   auto *layout = new QVBoxLayout(this);
   layout->setContentsMargins(tokens.spacingSm, tokens.spacingSm, tokens.spacingSm, tokens.spacingSm);
   layout->setSpacing(tokens.spacingXs);

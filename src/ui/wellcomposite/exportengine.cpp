@@ -109,6 +109,28 @@ QStringList ExportEngine::headerLines(const Options &opt)
   };
 }
 
+QString ExportEngine::resolvedScaleRatio(const Options &opt, double depthSpan,
+                                         double reservedHeightPx, bool *clampedOut)
+{
+  bool okDenom = false;
+  const int denom = opt.scaleRatio.startsWith(QLatin1String("1:"))
+                        ? opt.scaleRatio.mid(2).toInt(&okDenom)
+                        : 500;
+  const int usedDenom = okDenom && denom > 0 ? denom : 500;
+  const double pxPerMeter = 39.3701 * opt.dpi / usedDenom;
+  const double span = qMax(1.0, depthSpan);
+  const double room = 16384.0 - reservedHeightPx;
+  const double cap = room > 0.0 ? room / span : pxPerMeter;
+  const bool clamped = cap + 1e-9 < pxPerMeter;
+  if (clampedOut)
+    *clampedOut = clamped;
+  if (!clamped)
+    return opt.scaleRatio;
+  const int effDenom = qMax(1, qRound(39.3701 * opt.dpi / cap));
+  return QCoreApplication::translate("WellCompositeExport", "1:%1（已按高度上限折减）")
+      .arg(effDenom);
+}
+
 // ----------------------------------------------------------------------------
 // D4.4 LegendGenerator
 // ----------------------------------------------------------------------------
@@ -355,7 +377,10 @@ QImage ExportEngine::renderToImage(const WellCompositeCanvas &canvas,
 
   if (opt.includeHeader)
   {
-    paintPageHeader(p, QRectF(1, 1, width - 2, 20), opt, 1, 1);
+    Options headerOpt = opt;
+    bool clamped = false;
+    headerOpt.scaleRatio = resolvedScaleRatio(opt, span, fixedH, &clamped);
+    paintPageHeader(p, QRectF(1, 1, width - 2, 20), headerOpt, 1, 1);
   }
 
   const QPointF origin(1.0, headBlockH);

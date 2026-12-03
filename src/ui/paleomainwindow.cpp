@@ -31,6 +31,12 @@
 #include "pages/predictpage.h" // setHorizons（工程打开填充预测页层位下拉）
 #include "pages/constraintpage.h" // setHorizons（同上，单因素页）
 #include "pages/validatepage.h" // clearResults（工程边界清验证产物展示）
+#include "pages/wellpredictionpanel.h" // #1094：只读工程禁用修订/保存/撤销
+#include "pages/datapage.h"
+#include "pages/datalist.h"
+#include "pages/dataopsimportui.h"
+#include "pages/wellsitingpanel.h"
+#include "correlation/petrophyspanel.h"
 #include "shortcuts/shortcutcatalog.h" // 方向63：注册表健康度进启动日志
 #include "help/whatsthiscatalog.h"     // 方向63：壳控件 whatsThis 回填
 #include <QComboBox> // findChildren<QComboBox*>（层位下拉 chip 联动）
@@ -150,9 +156,8 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
     });
   if (m_selection)
   {
-    // chip 切换 = setActiveHorizon（chipbar 里 selection 先、layerSvc 后）+
-    // 重应用当前页档案。deferred 到下一拍：等 chipbar 把 layerSvc 的激活
-    // 层位也拨完，档案的层位过滤才读到新值。
+    // chip 切换 = setActiveHorizon（chipbar 里 layerSvc 先、接受后再改
+    // selection）+ 重应用当前页档案。queued：档案过滤读到已同步的新层位。
     connect(m_selection, &SelectionContext::activeHorizonChanged, this,
             [this](const QString &h) {
               // 已选层段时，单因素兼容框继续指向该层段上界。
@@ -485,6 +490,9 @@ void PaleoMainWindow::onProjectOpened()
   // #156：测井对比井集来自 catalog（不再只由本会话的导入事件填充）。
   refreshCorrelationWells();
 
+  if (m_wellSitingPanel)
+    m_wellSitingPanel->reloadFromWorkflow();
+
   refreshMappingHorizons();
   // 工区打开默认进入数据看板；具体预览页在目录绑定完成后由 attachDataPage 激活。
   showPage(QStringLiteral("data"));
@@ -504,8 +512,14 @@ void PaleoMainWindow::refreshMappingHorizons()
   if (m_selection && !m_selection->activeHorizon().isEmpty() &&
       !horizonWords.isEmpty() && !horizonWords.contains(m_selection->activeHorizon()))
   {
-    m_selection->setActiveHorizon(horizonWords.first());
-    if (m_layerSvc) m_layerSvc->setActiveHorizon(horizonWords.first());
+    if (m_layerSvc)
+    {
+      m_layerSvc->setActiveHorizon(horizonWords.first());
+      if (m_layerSvc->activeHorizon() == horizonWords.first())
+        m_selection->setActiveHorizon(horizonWords.first());
+    }
+    else
+      m_selection->setActiveHorizon(horizonWords.first());
   }
   // 同一词表填充预测/单因素页的层位下拉（此前生产链从未填充，页面发出的
   // 意图恒携带空层位）；已选层位原样跟随，未选时下拉给词表首项。
@@ -532,15 +546,12 @@ void PaleoMainWindow::refreshMappingHorizons()
     if (auto *l = findChild<QLabel *>(QStringLiteral("residualCaption")))
       l->setText(tr("%1 时间残差").arg(tgt));
     if (auto *l = findChild<QLabel *>(QStringLiteral("residualSummaryLabel")))
-      if (l->text().startsWith(QString::fromUtf8("还没有计算")))
+      if (l->property("paleo.residual.placeholder").toBool())
         l->setText(tr("还没有计算 %1 残差").arg(tgt));
     if (auto *t = findChild<QTableWidget *>(QStringLiteral("residualTable")))
       t->setAccessibleName(tr("%1 残差表").arg(tgt));
     if (auto *l = findChild<QLabel *>(QStringLiteral("onnxGridCaption")))
-      l->setText(tr("输出固定为 %1 工区网格 %2×%3")
-                     .arg(tgt)
-                     .arg(AreaRules::active().onnxGrid.rows)
-                     .arg(AreaRules::active().onnxGrid.cols));
+      l->setText(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
   }
 }
 
@@ -600,6 +611,8 @@ void PaleoMainWindow::setProjectReadOnly(bool readOnly)
   {
     editTb->setEnabled(!readOnly);
   }
+  if (auto *wellPanel = findChild<WellPredictionPanel *>())
+    wellPanel->setProjectReadOnly(readOnly);
 
   if (statusBar() && readOnly)
   {
@@ -676,50 +689,6 @@ void PaleoMainWindow::restoreCanvasExtent()
   m_canvasCtl->canvas()->refresh();
 }
 
-// ---------------------------------------------------------------------------
-// D11 临时配准（手工仿射 → DERIVED + 水印图层）
-// ---------------------------------------------------------------------------
-void PaleoMainWindow::applyProvisionalRegistration(DataImportService *svc,
-                                                   const QString &assetId,
-                                                   const QVariantMap &params)
-{
-  // W3：编排在 workflow/registration（catalog 写 + 图层实例化 + 计数）；
-  // 壳只接信号做状态栏文案/画布水印/zoomToLayer。
-  if (!svc || !m_layerSvc)
-    return;
-  if (!m_registrationWf)
-  {
-    m_registrationWf = new RegistrationWorkflow(svc, m_layerSvc, this);
-    connect(m_registrationWf, &RegistrationWorkflow::registrationFailed, this,
-            [this](const QString &text) {
-              if (statusBar())
-                statusBar()->showMessage(text, 8000);
-              QgsMessageLog::logMessage(text, QStringLiteral("Paleo"),
-                                      Qgis::MessageLevel::Warning);
-            });
-    connect(m_registrationWf, &RegistrationWorkflow::provisionalRegistered, this,
-            [this](const QString &layerId, const QString &title,
-                   int featureCount) {
-              if (m_canvasCtl)
-                m_canvasCtl->zoomToLayer(layerId);
-              if (statusBar())
-                statusBar()->showMessage(
-                    tr("临时配准已上图：%1 · %2 个要素（手工仿射，非权威坐标）")
-                        .arg(title)
-                        .arg(featureCount),
-                    8000);
-            });
-    connect(m_registrationWf,
-            &RegistrationWorkflow::provisionalLayerCountChanged, this,
-            [this](int n) {
-              m_provisionalLayers = n; // 单向锁存语义原样（计数只增）
-              if (m_decorMgr)
-                m_decorMgr->setWatermarkEnabled(n > 0);
-            });
-  }
-  m_registrationWf->applyProvisionalRegistration(assetId, params);
-}
-
 void PaleoMainWindow::resetProjectScopedState()
 {
   resetUndoFocus();
@@ -794,6 +763,34 @@ void PaleoMainWindow::resetProjectScopedState()
   // 缺口的非地震面；运行中验证由 workflow 会话守卫作废，页面只收展示态）。
   if (auto *validatePage = findChild<ValidatePage *>())
     validatePage->clearResults();
+
+  resetProjectScopedTaskUi();
+}
+
+void PaleoMainWindow::resetProjectScopedTaskUi()
+{
+  // UIS-22：相图合成取消并复位（完整类型在 attach_models TU）。
+  cancelFaciesMappingForProjectSwitch();
+
+  // UIS-02：测井计算忙态/结果文案不得串工程。
+  ++m_petroPhysGeneration;
+  if (m_petroPhysTask)
+    m_petroPhysTask->requestCancel();
+  if (auto *petro = findChild<paleo::petrophys::PetroPhysPanel *>())
+  {
+    petro->setBusy(false);
+    petro->showResult(false, QString());
+  }
+
+  // UIS-18：导入队列随工程清空，避免排队项导入新工程。
+  if (auto *dataPage = findChild<DataPage *>())
+    if (auto *list = dataPage->listPanel())
+      if (auto *queue = list->importQueuePanel())
+        queue->resetForProjectSwitch();
+
+  // UIS-17：布井面板按新工程 workflow 重灌，避免按旧序号 id 误删/误改。
+  if (m_wellSitingPanel)
+    m_wellSitingPanel->resetForProjectSwitch();
 }
 
 // C1/#282：编辑中且有未提交改动的矢量图层 → 保存/放弃/取消三选一。走编辑
@@ -852,7 +849,7 @@ bool PaleoMainWindow::resolveDirtyLayerEdits()
     QStringList saved;
     for (int i = 0; i < dirty.size(); ++i) {
       QString err;
-      const auto target = dirty.at(i);
+      const auto &target = dirty.at(i);
       const auto id = target ? target->customProperty("paleoLayerId").toString() : QString();
       const bool committed = target && commitPendingLayer(target->id(), &err);
       if (committed) saved << dirtyNames.at(i);
@@ -889,6 +886,7 @@ bool PaleoMainWindow::maybeSaveProject()
   if (!resolveFaciesDrafts()) return false;
   if (!resolveCompositeEdits()) return false;
   if (!resolveInterpretationEdits()) return false;
+  if (!resolveWellSectionEdits()) return false;
   if(m_stratigraphy&&m_stratigraphy->isRunning()) {
     PaleoNotify::warning(this,tr("地层对比仍在计算"),tr("请等待计算完成或取消计算后再关闭或切换工程。"));return false;
   }

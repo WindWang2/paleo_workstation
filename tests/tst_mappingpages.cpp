@@ -512,15 +512,34 @@ void PredictPageTests::onnxRawTensorInputIsCollapsedAdvanced()
   QVERIFY(body->isHidden());
   QVERIFY(toggle->text().contains(QStringLiteral("高级")));
   QVERIFY(body->isAncestorOf(input));
-  // 通用 ONNX 无地质输入映射：如实说明需在高级/调试中手工给张量，不默认填 {0}。
-  QVERIFY2(ready->text().contains(QStringLiteral("输入映射")), qPrintable(ready->text()));
+  // #1105：正式路径按层段 RMS 切片组织输入，不再要求先填已折叠的调试张量。
+  QVERIFY2(ready->text().contains(QStringLiteral("RMS")), qPrintable(ready->text()));
   QVERIFY(input->text().isEmpty());
 
   QSignalSpy spy(&page, &PredictPage::runRequested);
   page.findChild<QPushButton *>(QStringLiteral("runButton"))->click();
+  QCOMPARE(spy.count(), 1);
+  QVERIFY(spy.first().at(2).toMap().isEmpty());
+
+  // 接入层段选择且未选定有效单元时，不得发出 runRequested。
+  SelectionContext selection;
+  page.setProperty("paleo.selection", QVariant::fromValue<QObject *>(&selection));
+  spy.clear();
+  page.findChild<QPushButton *>(QStringLiteral("runButton"))->click();
   QCOMPARE(spy.count(), 0);
-  QVERIFY2(status->text().contains(QStringLiteral("高级")), qPrintable(status->text()));
-  QVERIFY(!body->isHidden()); // 校验失败自动展开到需要填写的位置
+  QVERIFY2(status->text().contains(QStringLiteral("层段")), qPrintable(status->text()));
+
+  paleo::strat::UnitSelection unit;
+  unit.schemeId = QStringLiteral("scheme");
+  unit.intervalId = QStringLiteral("T1-base");
+  unit.aggregate = true;
+  unit.displayName = QStringLiteral("T1 综合");
+  selection.setActiveUnit(unit);
+  spy.clear();
+  page.findChild<QPushButton *>(QStringLiteral("runButton"))->click();
+  QCOMPARE(spy.count(), 1);
+  QVERIFY(spy.last().at(2).toMap().isEmpty());
+  page.setProperty("paleo.selection", QVariant());
 
   // review L1：输入名称不预填、不静默兜底为 "x"；数据与形状齐全但名称为空仍拒绝。
   auto *shape = page.findChild<QLineEdit *>(QStringLiteral("onnxShapeEdit"));
@@ -530,8 +549,9 @@ void PredictPageTests::onnxRawTensorInputIsCollapsedAdvanced()
   QVERIFY(!name->placeholderText().isEmpty());
   input->setText(QStringLiteral("1.0"));
   shape->setText(QStringLiteral("1"));
-  toggle->click(); // 先折叠，验证拒绝时会重新展开
+  // 正式路径不会展开调试区；此处应仍折叠，以便校验失败时再展开。
   QVERIFY(body->isHidden());
+  spy.clear();
   page.findChild<QPushButton *>(QStringLiteral("runButton"))->click();
   QCOMPARE(spy.count(), 0);
   QVERIFY2(status->text().contains(QStringLiteral("名称")), qPrintable(status->text()));

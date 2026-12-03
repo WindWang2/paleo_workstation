@@ -261,6 +261,17 @@ public slots:
       m_timer->stop();
   }
 
+  // UIS-18：切工程时取消在途导入并清空队列，避免排队项导入新工程。
+  void resetForProjectSwitch()
+  {
+    const QVector<ImportQueueItem> snapshot = m_queue.items();
+    for (int i = 0; i < snapshot.size(); ++i)
+      m_queue.cancelItem(i);
+    m_queue.clearAll();
+    refresh();
+    m_timer->stop();
+  }
+
   void refresh()
   {
     const QVector<ImportQueueItem> items = m_queue.items();

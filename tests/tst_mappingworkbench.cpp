@@ -4624,6 +4624,56 @@ private slots:
     QVERIFY(labeling->settings().dataDefinedProperties().isActive(
         QgsPalLayerSettings::Property::Size));
   }
+  void wellPredictionPanelHonorsProjectReadOnly() {
+    // #1094：只读工程禁用修订/保存/撤销，点击不得再发写意图。
+    WellPredictionPanel panel;
+    const QVariantList intervals{QVariantMap{{"top", 1000}, {"bottom", 1040}, {"code", 1}}};
+    panel.setResult(QStringLiteral("draft.test"),
+                    {QVariantMap{{"id", "W1"}, {"name", "W1"},
+                                 {"intervals", intervals},
+                                 {"formation", "D61"},
+                                 {"facies_label", "河道"}}},
+                    FaciesCatalog::defaults());
+    panel.setUndoAvailable(true);
+    auto *apply = panel.findChild<QPushButton *>(QStringLiteral("applyWellFacies"));
+    auto *save = panel.findChild<QPushButton *>(QStringLiteral("saveWellPrediction"));
+    auto *undo = panel.findChild<QPushButton *>(QStringLiteral("undoWellPrediction"));
+    auto *table = panel.findChild<QTableWidget *>(QStringLiteral("predictionIntervals"));
+    QVERIFY(apply && save && undo && table);
+    QVERIFY(table->rowCount() > 0);
+    table->setCurrentCell(0, 0);
+    QVERIFY(apply->isEnabled());
+    QVERIFY(save->isEnabled());
+    QVERIFY(undo->isEnabled());
+
+    panel.setProjectReadOnly(true);
+    QVERIFY(!apply->isEnabled());
+    QVERIFY(!save->isEnabled());
+    QVERIFY(!undo->isEnabled());
+    auto *combo = panel.findChild<QComboBox *>(QStringLiteral("wellFaciesCombo_0"));
+    if (combo)
+      QVERIFY(!combo->isEnabled());
+
+    QSignalSpy revise(&panel, &WellPredictionPanel::reviseRequested);
+    QSignalSpy saved(&panel, &WellPredictionPanel::saveRequested);
+    QSignalSpy undone(&panel, &WellPredictionPanel::undoRequested);
+    apply->click();
+    save->click();
+    undo->click();
+    if (combo)
+      combo->activated(combo->currentIndex());
+    QCOMPARE(revise.count(), 0);
+    QCOMPARE(saved.count(), 0);
+    QCOMPARE(undone.count(), 0);
+
+    panel.setProjectReadOnly(false);
+    table->setCurrentCell(0, 0);
+    QVERIFY(apply->isEnabled());
+    QVERIFY(save->isEnabled());
+    QVERIFY(undo->isEnabled());
+    apply->click();
+    QCOMPARE(revise.count(), 1);
+  }
   void wellPredictionTextureColorsSurviveRestyle() {
     // 老服务快照：这些微相既没有纹理，也全部被写成灰色。
     const QStringList names{QStringLiteral("水下分流河道"), QStringLiteral("水下分流间湾"), QStringLiteral("天然堤")};

@@ -1724,10 +1724,15 @@ class TestWellSectionUi : public QObject
     // 设置；候选删失 → 选择回落默认（主分层）并同步清掉持久化值。
     void topsSourceMenuSwitching()
     {
-      QSettings(QStringLiteral("paleo"), QStringLiteral("paleo"))
-          .remove(QStringLiteral("wellSection/topsSource"));
+      const QString scope = QStringLiteral("/tmp/pw-project-a");
+      const QString key =
+          WellSectionPanel::projectPreferenceKey(scope, QStringLiteral("topsSource"));
+      QSettings st(QStringLiteral("paleo"), QStringLiteral("paleo"));
+      st.remove(key);
+      st.remove(QStringLiteral("wellSection/topsSource"));
       SelectionContext ctx;
       WellSectionPanel panel(&ctx);
+      panel.setProjectScope(scope);
       panel.setSection(wells4());
       auto *btn = toolBtn(panel, "wellSectionTopsSourceButton");
       QVERIFY(btn);
@@ -1751,18 +1756,70 @@ class TestWellSectionUi : public QObject
       QCOMPARE(spy.size(), 1);
       QCOMPARE(spy.at(0).at(0).toString(), QStringLiteral("ast-b"));
       QCOMPARE(QSettings(QStringLiteral("paleo"), QStringLiteral("paleo"))
-                   .value(QStringLiteral("wellSection/topsSource"))
+                   .value(key)
                    .toString(),
                QStringLiteral("ast-b"));
+      // 不得再写全局裸 ast-N。
+      QVERIFY(!QSettings(QStringLiteral("paleo"), QStringLiteral("paleo"))
+                   .contains(QStringLiteral("wellSection/topsSource")) ||
+              QSettings(QStringLiteral("paleo"), QStringLiteral("paleo"))
+                  .value(QStringLiteral("wellSection/topsSource"))
+                  .toString()
+                  .isEmpty());
 
       // 失效回落：ast-b 不在候选 → 回默认 + 设置同步清空。
       panel.setTopsSourceChoices(
           {{QStringLiteral("ast-a"), QStringLiteral("粗分层（v1）")}});
       QCOMPARE(panel.topsSource(), QString());
       QCOMPARE(QSettings(QStringLiteral("paleo"), QStringLiteral("paleo"))
-                   .value(QStringLiteral("wellSection/topsSource"))
+                   .value(key)
                    .toString(),
                QString());
+    }
+
+    // UIV-D01：工程 A 记住的 ast-N 不得带到工程 B（即使 B 也有同号资产）。
+    void topsSourceIsolatedByProject()
+    {
+      const QString keyA = WellSectionPanel::projectPreferenceKey(
+          QStringLiteral("/tmp/pw-proj-A"), QStringLiteral("topsSource"));
+      const QString keyB = WellSectionPanel::projectPreferenceKey(
+          QStringLiteral("/tmp/pw-proj-B"), QStringLiteral("topsSource"));
+      QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+      s.remove(keyA);
+      s.remove(keyB);
+
+      SelectionContext ctx;
+      WellSectionPanel panel(&ctx);
+      panel.setProjectScope(QStringLiteral("/tmp/pw-proj-A"));
+      panel.setTopsSourceChoices(
+          {{QStringLiteral("ast-3"), QStringLiteral("A 分层")}});
+      // 走用户路径：apply 会写设置。这里直接用菜单动作等价的公开 setter
+      // 不够（setTopsSource 不写设置），触发 apply 路径：先灌候选再点菜单。
+      auto *btn = toolBtn(panel, "wellSectionTopsSourceButton");
+      QVERIFY(btn);
+      QMenu *menu = btn->menu();
+      QVERIFY(menu);
+      menu->popup(QPoint(0, 0));
+      QTest::qWait(20);
+      const auto acts = menu->actions();
+      QVERIFY(acts.size() >= 3);
+      acts.last()->trigger(); // ast-3
+      menu->hide();
+      QCOMPARE(panel.topsSource(), QStringLiteral("ast-3"));
+      QCOMPARE(s.value(keyA).toString(), QStringLiteral("ast-3"));
+
+      panel.setProjectScope(QStringLiteral("/tmp/pw-proj-B"));
+      // B 尚无记录：必须回落空，不得沿用 A 的 ast-3。
+      QCOMPARE(panel.topsSource(), QString());
+      panel.setTopsSourceChoices(
+          {{QStringLiteral("ast-3"), QStringLiteral("B 另一份分层")}});
+      QCOMPARE(panel.topsSource(), QString());
+
+      // 再切回 A，应恢复 A 的选择。
+      panel.setProjectScope(QStringLiteral("/tmp/pw-proj-A"));
+      panel.setTopsSourceChoices(
+          {{QStringLiteral("ast-3"), QStringLiteral("A 分层")}});
+      QCOMPARE(panel.topsSource(), QStringLiteral("ast-3"));
     }
 
     // 适应/缩放：fit 后图体高 ≈ 视口高 ±2px；Ctrl+滚轮改 px/m 且关

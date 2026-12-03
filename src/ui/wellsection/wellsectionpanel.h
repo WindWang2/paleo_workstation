@@ -9,6 +9,7 @@
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
+#include <QVariant>
 
 // ui/wellsection — WellSectionPanel：连井剖面图件面板。工具行（纯图标
 // QToolButton，全部设置收在图标后）+ 吸顶版头 + 剖面视图 + 空态层 +
@@ -102,6 +103,12 @@ class WellSectionPanel : public QWidget
     // 程序化恢复/校正：不发 topsSourceChanged；id 不在候选内 → 回落空
     //（默认主分层），与 workflow 的失效回落同口径。
     void setTopsSource(const QString &assetId);
+    // 工程隔离（UIV-D01/UIV-D02）：分层来源、拉平基准、道模板、深度域、
+    // 井距按工程键读写，避免全局 QSettings 里的 ast-N / 同名层跨工程串用。
+    // 空键 = 关闭工程：回落默认，不读不写裸 wellSection/topsSource。
+    void setProjectScope(const QString &projectKey);
+    QString projectScope() const { return m_projectKey; }
+    static QString projectPreferenceKey(const QString &projectKey, const QString &name);
     // 层位连线改接（用户编辑产物；井对无序键，井序重排不失效）。
     QVector<wellsection::LinkOverride> linkOverrides() const { return m_linkOverrides; }
     void setLinkOverrides(const QVector<wellsection::LinkOverride> &overrides);
@@ -291,4 +298,8 @@ class WellSectionPanel : public QWidget
     QVector<TopsSourceChoice> m_topsChoices;
     QString m_topsSourceId;
     wellsectionui::WellSectionAgentDisplay *m_agentDisplay = nullptr;
+    QString m_projectKey;
+    QString scopedProjectKey(const QString &name) const;
+    void loadProjectPreferences();
+    void writeProjectPref(const QString &name, const QVariant &value);
 };

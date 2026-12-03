@@ -24,6 +24,8 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSettings>
+#include <QCryptographicHash>
+#include <QVariant>
 #include <QSvgGenerator>
 #include <QTimer>
 #include <QToolButton>
@@ -51,10 +53,6 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
         s.value(QStringLiteral("wellSection/highlight"), true).toBool();
     m_seismicOn =
         s.value(QStringLiteral("wellSection/seismic"), false).toBool();
-    // 分层来源恢复：此时尚无候选（catalog 未灌）——原样读入，失效 id 在
-    // setTopsSourceChoices 喂候选时清掉。
-    m_topsSourceId =
-        s.value(QStringLiteral("wellSection/topsSource")).toString();
     // 缝内地震色标：-1 = 跟随主题；0..7 = 剖面画布同款预设。
     m_seismicCmap = s.value(QStringLiteral("wellSection/seismicCmap"), -1).toInt();
     if (m_seismicCmap < -1 || m_seismicCmap >= seismic::kSectionColorMapCount)
@@ -63,33 +61,9 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
         s.value(QStringLiteral("wellSection/seismicCmapInvert"), false).toBool();
     m_faultsOn =
         s.value(QStringLiteral("wellSection/faults"), false).toBool();
-    const int mode = s.value(QStringLiteral("wellSection/datumMode"),
-                             int(wellsection::DatumMode::Depth)).toInt();
-    m_datum.mode = mode == int(wellsection::DatumMode::Elevation)
-                       ? wellsection::DatumMode::Elevation
-                       : (mode == int(wellsection::DatumMode::Flatten)
-                              ? wellsection::DatumMode::Flatten
-                              : wellsection::DatumMode::Depth);
-    if (m_datum.mode == wellsection::DatumMode::Flatten)
-      m_datum.flattenTop = s.value(QStringLiteral("wellSection/datumTop"))
-                               .toString();
-    m_spacing = s.value(QStringLiteral("wellSection/spacing"),
-                        int(wellsection::SpacingMode::Equal))
-                      .toInt() == int(wellsection::SpacingMode::Proportional)
-                    ? wellsection::SpacingMode::Proportional
-                    : wellsection::SpacingMode::Equal;
-    m_domain = s.value(QStringLiteral("wellSection/depthDomain"),
-                       int(wellsection::DepthDomain::MD))
-                     .toInt() == int(wellsection::DepthDomain::TVD)
-                   ? wellsection::DepthDomain::TVD
-                   : wellsection::DepthDomain::MD;
-    const QByteArray tj =
-        s.value(QStringLiteral("wellSection/template")).toByteArray();
-    if (!tj.isEmpty())
-      m_tpl = wellsection::SectionTemplate::fromJson(
-          QJsonDocument::fromJson(tj).object());
-    else
-      m_tpl = wellsection::SectionTemplate::defaults();
+    // 分层来源 / 拉平基准 / 道模板 / 深度域 / 井距按工程隔离，见
+    // setProjectScope（UIV-D01/UIV-D02）。构造时用默认，避免读全局裸 ast-N。
+    m_tpl = wellsection::SectionTemplate::defaults();
   }
   m_st.theme = wellsection::SectionTheme::byId(m_themeId);
   m_st.tpl = m_tpl;
@@ -320,8 +294,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
                                              ? wellsection::DepthDomain::TVD
                                              : wellsection::DepthDomain::MD;
       setDepthDomain(d);
-      panelSettings().setValue(QStringLiteral("wellSection/depthDomain"),
-                               int(d));
+      writeProjectPref(QStringLiteral("depthDomain"), int(d));
       emit depthDomainChanged(d);
     });
   });
@@ -342,8 +315,7 @@ WellSectionPanel::WellSectionPanel(SelectionContext *ctx, QWidget *parent)
       a->setChecked(m_spacing == mode);
       connect(a, &QAction::triggered, this, [this, mode] {
         setSpacingMode(mode);
-        panelSettings().setValue(QStringLiteral("wellSection/spacing"),
-                                 int(mode));
+        writeProjectPref(QStringLiteral("spacing"), int(mode));
         emit spacingModeChanged(mode);
       });
     };
@@ -743,9 +715,8 @@ void WellSectionPanel::setDatum(const wellsection::Datum &d)
 void WellSectionPanel::applyDatumFromMenu(const wellsection::Datum &d)
 {
   setDatum(d);
-  QSettings s = panelSettings();
-  s.setValue(QStringLiteral("wellSection/datumMode"), int(m_datum.mode));
-  s.setValue(QStringLiteral("wellSection/datumTop"), m_datum.flattenTop);
+  writeProjectPref(QStringLiteral("datumMode"), int(m_datum.mode));
+  writeProjectPref(QStringLiteral("datumTop"), m_datum.flattenTop);
 }
 
 void WellSectionPanel::setSpacingMode(wellsection::SpacingMode mode)
@@ -1400,6 +1371,7 @@ void WellSectionPanel::applySeismicCmapFromMenu(int cmap)
                          m_seismicCmap);
 }
 
+
 void WellSectionPanel::setTopsSourceChoices(
     const QVector<TopsSourceChoice> &choices)
 {
@@ -1414,8 +1386,7 @@ void WellSectionPanel::setTopsSourceChoices(
     if (!known)
     {
       setTopsSource(QString());
-      panelSettings().setValue(QStringLiteral("wellSection/topsSource"),
-                               QString()); // 持久化值与回落口径保持一致
+      writeProjectPref(QStringLiteral("topsSource"), QString());
     }
   }
   if (m_topsBtn)
@@ -1432,18 +1403,17 @@ void WellSectionPanel::applyTopsSourceFromMenu(const QString &assetId)
   if (m_topsSourceId == assetId)
     return;
   setTopsSource(assetId);
-  panelSettings().setValue(QStringLiteral("wellSection/topsSource"),
-                           m_topsSourceId);
+  writeProjectPref(QStringLiteral("topsSource"), m_topsSourceId);
   emit topsSourceChanged(m_topsSourceId);
 }
 
 void WellSectionPanel::applyTemplateFromDialog(
     const wellsection::SectionTemplate &t)
 {
-  markAgentNextTemplateUserAccepted(); setSectionTemplate(t);
-  panelSettings().setValue(
-      QStringLiteral("wellSection/template"),
-      QJsonDocument(m_tpl.toJson()).toJson(QJsonDocument::Compact));
+  markAgentNextTemplateUserAccepted();
+  setSectionTemplate(t);
+  writeProjectPref(QStringLiteral("template"),
+                   QJsonDocument(m_tpl.toJson()).toJson(QJsonDocument::Compact));
 }
 
 void WellSectionPanel::syncToolbarState()

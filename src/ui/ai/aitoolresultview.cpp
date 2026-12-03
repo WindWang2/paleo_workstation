@@ -217,7 +217,7 @@ void AiToolResultView::buildTable(const QJsonObject &payload,
     for (int c = 0; c < cells.size(); ++c) {
       auto *item = new QTableWidgetItem(cells.at(c));
       item->setData(Qt::UserRole, id); // 行导航锚（空 = 出参无引用，不跳）
-      item->setToolTip(cells.at(c));
+      item->setToolTip(cells.at(c).toHtmlEscaped());
       table->setItem(i, c, item);
     }
   }
@@ -226,6 +226,7 @@ void AiToolResultView::buildTable(const QJsonObject &payload,
   auto *footnote = new QLabel(this);
   footnote->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   footnote->setWordWrap(true);
+  footnote->setTextFormat(Qt::PlainText);
   PaleoTheme::applyThemedStyleSheet(
     footnote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   QStringList notes;
@@ -373,7 +374,7 @@ void AiToolResultView::buildKeyValueWithLinks(const QJsonObject &payload) {
     for (int c = 0; c < cells.size(); ++c) {
       auto *item = new QTableWidgetItem(cells.at(c));
       item->setData(Qt::UserRole, cellText(entry, "asset_id"));
-      item->setToolTip(cells.at(c));
+      item->setToolTip(cells.at(c).toHtmlEscaped());
       table->setItem(i, c, item);
     }
   }
@@ -450,6 +451,7 @@ void AiToolResultView::buildLineageGraph(const QJsonObject &payload) {
   auto *footnote = new QLabel(this);
   footnote->setFont(PaleoTheme::bodyFont(PaleoTheme::kLabelPt));
   footnote->setWordWrap(true);
+  footnote->setTextFormat(Qt::PlainText);
   PaleoTheme::applyThemedStyleSheet(
     footnote, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   const bool paged = payload.value(QStringLiteral("contract")).toString() == QLatin1String("paleo.lineage.page.v1");

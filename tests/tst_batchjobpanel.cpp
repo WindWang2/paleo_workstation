@@ -102,6 +102,7 @@ private slots:
   void summaryLineReflectsBatchCounts();
   void pollTimerRunsOnlyWhileVisible();
   void taskProgressClampsOverflow();
+  void refreshAfterQueueDestroyedDoesNotCrash();
 
 private:
   std::unique_ptr<QObject> m_dispatcher;
@@ -345,6 +346,19 @@ void TestBatchJobPanel::taskProgressClampsOverflow()
   // reportBytes 经 QueuedConnection 派发到对象线程——泵事件后再生效。
   QTRY_COMPARE( task->percent(), 100 );
   QCOMPARE( task->etaText(), QStringLiteral("--") );
+}
+
+void TestBatchJobPanel::refreshAfterQueueDestroyedDoesNotCrash()
+{
+  // #1107：队列先于面板析构时，QPointer 使 refresh / 轮询不得解引用悬空指针。
+  setUp();
+  m_panel->refresh();
+  QVERIFY(listOf(m_panel.get()));
+  m_queue.reset();
+  m_panel->refresh();
+  QLabel *summary = summaryOf(m_panel.get());
+  QVERIFY(summary);
+  QVERIFY(!summary->text().isEmpty());
 }
 
 #include "tst_batchjobpanel.moc"

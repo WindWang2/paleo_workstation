@@ -61,6 +61,7 @@ class PredictPage : public QWidget
     bool m_replacingHorizons = false;
     QVBoxLayout *buildOnnxAdvanced(QWidget *parent, QVBoxLayout *into, QWidget **body);
     void buildReadinessRow(QVBoxLayout *lay);
+    void buildMamclRow(QVBoxLayout *lay);
     QVariantMap parseInputParams();                    // onnx:* 三控件（行为不变）
     void rebuildSchemaForm();                          // paramsFormArea 按算法 schema 重建
     bool collectSchemaParams(QVariantMap *out);        // schema 控件 → QVariantMap

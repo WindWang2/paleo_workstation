@@ -7,6 +7,7 @@
 #include <QSignalSpy>
 
 #include <qgsmapcanvas.h>
+#include <qgsmaptool.h>
 #include <qgssnappingconfig.h>
 #include <qgssnappingutils.h>
 
@@ -34,6 +35,11 @@ class TestConstraintDraw : public QObject
     std::unique_ptr<ConstraintWorkflow> wf;
     QgisCanvasController canvasCtl;
     std::unique_ptr<TypedConstraintDrawController> ctl;
+  };
+
+  struct ProbeForeignTool : public QgsMapTool
+  {
+    explicit ProbeForeignTool(QgsMapCanvas *canvas) : QgsMapTool(canvas) {}
   };
 
   static std::unique_ptr<Stack> makeStack(const QString &dir)
@@ -258,6 +264,40 @@ private slots:
   // interpretive_strength_zero_or_barriers_disabled / unknown_method）。
   // 行集用 paleo.page.constraintrows 覆盖、结构面开关用 paleo.page.structural*
   // 注入，触发点都是既有联动（成图方法切换 → applyConstraintUsePlan）。
+  void externalToolSwapSyncsAndDoesNotKick()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    auto s = makeStack(dir.filePath(QStringLiteral("p")));
+    QVERIFY(s != nullptr);
+    auto &ctl = *s->ctl;
+
+    ctl.startCapture(QStringLiteral("T1"), QStringLiteral("line"),
+                     QStringLiteral("direction_line"), 7);
+    QVERIFY(ctl.active());
+    QgsMapTool *ours = ctl.currentTool();
+    QCOMPARE(s->canvasCtl.activeTool(), ours);
+
+    QSignalSpy cancelSpy(&ctl, &TypedConstraintDrawController::captureCancelled);
+    QSignalSpy finSpy(&ctl, &TypedConstraintDrawController::captureFinished);
+
+    auto *foreign = new ProbeForeignTool(s->canvasCtl.canvas());
+    s->canvasCtl.setMapTool(foreign);
+
+    QVERIFY2(!ctl.active(), "external swap must clear the capture session");
+    QCOMPARE(cancelSpy.count(), 1);
+    QCOMPARE(finSpy.count(), 0);
+    QCOMPARE(s->canvasCtl.activeTool(), foreign);
+
+    ctl.startCapture(QStringLiteral("T1"), QStringLiteral("line"),
+                     QStringLiteral("break_line"), 1);
+    QVERIFY(ctl.active());
+    QVERIFY(ctl.currentTool() != ours);
+    QCOMPARE(s->canvasCtl.activeTool(), ctl.currentTool());
+    ctl.cancel();
+    QCOMPARE(s->canvasCtl.activeTool(), nullptr);
+  }
+
   void reasonVocabularyCoversDomainTokens()
   {
     QTemporaryDir dir;

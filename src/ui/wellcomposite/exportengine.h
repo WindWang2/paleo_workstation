@@ -79,6 +79,11 @@ public:
 
   // 页眉内容行（井名/项目/日期/比例尺）——导出与测试共用
   static QStringList headerLines(const Options &opt);
+
+  // UIV-12：PNG 超 16384px 时折减后的有效比例尺（与图头一致）。
+  // reservedHeightPx = 页眉+道头+图例等固定高度；clampedOut 指示是否折减。
+  static QString resolvedScaleRatio(const Options &opt, double depthSpan,
+                                    double reservedHeightPx, bool *clampedOut = nullptr);
 };
 
 // ----------------------------------------------------------------------------

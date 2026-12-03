@@ -46,16 +46,16 @@ def main():
         for file in FILES:
             target = root / file
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text((ROOT / file).read_text(encoding="utf-8"), encoding="utf-8")
+            target.write_bytes((ROOT / file).read_bytes())
         prefix = root / "vendor" / "prefix"
         (prefix / "usr").mkdir(parents=True)
-        lock = (root / "vendor" / "deb-closure.lock").read_bytes()
+        lock = (root / "vendor" / "deb-closure.lock").read_bytes().replace(b"\r", b"")
         (prefix / ".paleo-deb-closure.sha256").write_text(
             hashlib.sha256(lock).hexdigest() + "\n", encoding="ascii")
         (root / "paleo-dev").chmod(0o755)
         once = root / "fail-once.sh"
         once.write_text("#!/bin/sh\nif [ ! -e started ]; then touch started; exit 1; fi\n",
-                        encoding="utf-8")
+                        encoding="utf-8", newline="\n")
         once.chmod(0o755)
         testfile = build / "CTestTestfile.cmake"
         junit = build / "Testing" / "ctest-junit.xml"
@@ -90,7 +90,7 @@ def main():
         empty_report = '<testsuite tests="0" failures="0"/>'
         (root / "paleo-dev").write_text(
             f"#!/bin/sh\nprintf '%s\\n' '{empty_report}' > build/Testing/ctest-junit.xml\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
         empty = run_gate(root)
         assert junit.read_text(encoding="utf-8").strip() == empty_report, empty.stdout
@@ -108,8 +108,9 @@ def main():
         assert "注册测试清单对账失败" in shrunk.stdout, shrunk.stdout
         manifest_path.unlink()
 
-        # #965：documented_redset 仅放行命中 expect_fail 且无崩溃的失败，失败形态漂移必须判红。
-        (root / "paleo-dev").write_text((ROOT / "paleo-dev").read_text(encoding="utf-8"), encoding="utf-8")
+        # D2-AI-01：命中 documented expect_fail 的黄金图/功能失败不得让必过门禁 exit 0。
+        # 失败形态漂移仍须判红（#965）。
+        (root / "paleo-dev").write_text((ROOT / "paleo-dev").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
         (root / "paleo-dev").chmod(0o755)
         doc_script = root / "doc-red.sh"
         qtest_out = build / "Testing" / "qtest-first-run" / "tst_wellcomposite_visual.txt"
@@ -121,12 +122,13 @@ def main():
             "Totals: 1 passed, 1 failed, 0 skipped, 0 blacklisted, 5ms\n"
             "EOF\n"
             "exit 1\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
         doc_script.chmod(0o755)
         testfile.write_text(f'add_test(tst_wellcomposite_visual "{doc_script}")\n', encoding="utf-8")
         doc_ok = run_gate(root)
-        assert doc_ok.returncode == 0, doc_ok.stdout
+        assert doc_ok.returncode != 0, doc_ok.stdout
+        assert "D2-AI-01" in doc_ok.stdout, doc_ok.stdout
 
         # 改变失败形态（非预期断言）→ 必须拒收并判红。
         doc_script.write_text(
@@ -137,7 +139,7 @@ def main():
             "Totals: 1 passed, 1 failed, 0 skipped, 0 blacklisted, 5ms\n"
             "EOF\n"
             "exit 1\n",
-            encoding="utf-8",
+            encoding="utf-8", newline="\n",
         )
         doc_drift = run_gate(root)
         assert doc_drift.returncode != 0, doc_drift.stdout

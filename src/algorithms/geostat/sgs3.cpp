@@ -149,9 +149,9 @@ public:
     return index;
   }
 
-  // 同组分最近 K 样本（半径 cutoff > 0 时三维距离过滤），(d², 下标) 升序。
+  // 同组分最近 K 样本。cutoff>0 时按变差各向异性度量过滤（A7），不再只用欧氏。
   void queryNearest( const CondPoint &query, int group, int k, double cutoff,
-                     std::vector<std::uint32_t> *out ) const
+                     const AnisotropyMetric &metric, std::vector<std::uint32_t> *out ) const
   {
     out->clear();
     const int bx = bucketAxis( query.x - m_minX );
@@ -159,9 +159,10 @@ public:
     const int bz = bucketAxis( query.z - m_minZ );
     const int maxRing = std::max( { bx, m_side - 1 - bx, by, m_side - 1 - by, bz, m_side - 1 - bz } );
     const double radius2 = cutoff > 0 ? cutoff * cutoff : std::numeric_limits<double>::max();
-    std::priority_queue<std::pair<double, std::uint32_t>> heap; // max-heap on (d², idx)
+    std::priority_queue<std::pair<double, std::uint32_t>> heap; // max-heap on (metric d², idx)
     for ( int ring = 0; ring <= maxRing; ++ring )
     {
+      // 度量 h ≥ 欧氏，欧氏环下界同样是度量下界。
       const double ringMin = std::max( 0, ring - 1 ) * m_bucketSize;
       if ( cutoff > 0 && ringMin > cutoff )
         break;
@@ -186,10 +187,8 @@ public:
               const Sample3 &sample = m_points[pointIndex];
               if ( sample.group != group )
                 continue;
-              const double dx = sample.x - query.x;
-              const double dy = sample.y - query.y;
-              const double dz = sample.z - query.z;
-              const double d2 = dx * dx + dy * dy + dz * dz;
+              const double d2 = metric.distance2( sample.x - query.x, sample.y - query.y,
+                                                   sample.z - query.z );
               if ( d2 > radius2 )
                 continue;
               if ( static_cast<int>( heap.size() ) < k )
@@ -280,7 +279,7 @@ public:
 
   // 同组分最近 K 个已模拟目标（固定环访问序，升序输出）。
   void queryNearest( const Sgs3Target &query, const Lattice3Steps &steps, int k,
-                     std::vector<CondPoint> *out ) const
+                     const AnisotropyMetric &metric, std::vector<CondPoint> *out ) const
   {
     out->clear();
     const auto simulatedInGroup = m_simulatedByGroup.find( query.group );
@@ -316,7 +315,7 @@ public:
       if ( static_cast<int>( heap.size() ) == effectiveK &&
            ( effectiveK < k || ringMin * ringMin >= heap.top().first ) )
         break; // 堆已收齐该组全部已模拟点，或后续壳不可能更近
-      visitShell( query, ring, [&heap, &query, this, k]( int cx, int cy, int cz ) {
+      visitShell( query, ring, [&heap, &query, &metric, this, k]( int cx, int cy, int cz ) {
         const auto found = m_lookup.find( packIndex( cx, cy, cz ) );
         if ( found == m_lookup.end() )
           return;
@@ -326,10 +325,9 @@ public:
           return;
         if ( ( *m_targets )[index].group != query.group )
           return;
-        const double dx = ( *m_targets )[index].x - query.x;
-        const double dy = ( *m_targets )[index].y - query.y;
-        const double dz = ( *m_targets )[index].z - query.z;
-        const double d2 = dx * dx + dy * dy + dz * dz;
+        const double d2 = metric.distance2( ( *m_targets )[index].x - query.x,
+                                            ( *m_targets )[index].y - query.y,
+                                            ( *m_targets )[index].z - query.z );
         if ( static_cast<int>( heap.size() ) < k )
           heap.push( { d2, index } );
         else if ( d2 < heap.top().first )
@@ -568,9 +566,10 @@ Sgs3Result sgs3( const std::vector<Sample3> &samples, const std::vector<Sgs3Targ
       const Sgs3Target &target = targets[targetIndex];
       CondPoint query{ target.x, target.y, target.z, 0.0 };
 
+      const AnisotropyMetric metric = AnisotropyMetric::from( model );
       index.queryNearest( query, target.group, clamped.maxPoints, clamped.searchRadius,
-                          &staticNeighborhood );
-      lattice.queryNearest( target, steps, clamped.maxPoints, &simulatedNeighborhood );
+                          metric, &staticNeighborhood );
+      lattice.queryNearest( target, steps, clamped.maxPoints, metric, &simulatedNeighborhood );
 
       // 合并邻域：静态样本优先；与静态样本重合的已模拟点剔除（口径同 2D 核：
       // 重合行让克氏矩阵奇异，信息已由静态样本承载）。
@@ -630,11 +629,10 @@ Sgs3Result sgs3( const std::vector<Sample3> &samples, const std::vector<Sgs3Targ
       {
         const double radius2 = clamped.searchRadius * clamped.searchRadius;
         neighborhood.erase( std::remove_if( neighborhood.begin(), neighborhood.end(),
-                                            [&query, radius2]( const CondPoint &point ) {
-                                              const double dx = point.x - query.x;
-                                              const double dy = point.y - query.y;
-                                              const double dz = point.z - query.z;
-                                              return dx * dx + dy * dy + dz * dz > radius2;
+                                            [&query, radius2, &metric]( const CondPoint &point ) {
+                                              return metric.distance2( point.x - query.x,
+                                                                        point.y - query.y,
+                                                                        point.z - query.z ) > radius2;
                                             } ),
                             neighborhood.end() );
       }
@@ -645,13 +643,9 @@ Sgs3Result sgs3( const std::vector<Sample3> &samples, const std::vector<Sgs3Targ
         // 与 2D SGS 同一「同 seed 逐位可复现」契约（full-audit F8）。
         std::partial_sort( neighborhood.begin(), neighborhood.begin() + clamped.maxPoints,
                            neighborhood.end(),
-                           [&q]( const CondPoint &a, const CondPoint &b ) {
-                             const double da = ( a.x - q.x ) * ( a.x - q.x ) +
-                                               ( a.y - q.y ) * ( a.y - q.y ) +
-                                               ( a.z - q.z ) * ( a.z - q.z );
-                             const double db = ( b.x - q.x ) * ( b.x - q.x ) +
-                                               ( b.y - q.y ) * ( b.y - q.y ) +
-                                               ( b.z - q.z ) * ( b.z - q.z );
+                           [&q, &metric]( const CondPoint &a, const CondPoint &b ) {
+                             const double da = metric.distance2( a.x - q.x, a.y - q.y, a.z - q.z );
+                             const double db = metric.distance2( b.x - q.x, b.y - q.y, b.z - q.z );
                              if ( da != db )
                                return da < db;
                              if ( a.x != b.x )

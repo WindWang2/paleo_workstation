@@ -356,6 +356,18 @@ void SingleFactorKernelTests::hardBarrierPartitions()
   const double blended = ( 1.0 / dL + 9.0 / dR ) / ( 1.0 / dL + 1.0 / dR );
   QVERIFY( std::abs( at( around, 4, 0, 5 ) - blended ) <= 1e-9 );
 
+  // D2-01：格心 (4.5, 0.5) 到左井的弦穿过有限屏障，不得再用直线权重。
+  const double xQ = 4.5, yQ = 0.5;
+  const double eucL = ( xQ - 0.5 ) * ( xQ - 0.5 ) + ( yQ - 2.5 ) * ( yQ - 2.5 );
+  const double eucR = ( xQ - 4.5 ) * ( xQ - 4.5 ) + ( yQ - 2.5 ) * ( yQ - 2.5 );
+  const double eucBlendLow = ( 1.0 / eucL + 9.0 / eucR ) / ( 1.0 / eucL + 1.0 / eucR );
+  const double gotLow = at( around, 4, 4, 5 );
+  QVERIFY( std::isfinite( gotLow ) );
+  QVERIFY2( std::abs( gotLow - eucBlendLow ) > 1e-6,
+            "chord through a finite barrier must not use Euclidean IDW weights" );
+  QVERIFY2( gotLow > eucBlendLow,
+            "detour should down-weight the left well and pull toward the right well" );
+
   PreparedInput ambiguous = domainInput( { well( "on", 2.5, 2.5, 3 ), well( "L", 0.5, 2.5, 1 ) } );
   ambiguous.constraints = input.constraints;
   const SurfaceResult blocked = evaluateLocalIdw( ambiguous, grid, plain(), {} );

@@ -59,7 +59,7 @@ QString PaleoDistanceTransformAlgorithm::shortHelpString() const
     "knight moves are disallowed when any cell of the box they cut across is a "
     "barrier, so walls rasterized to corner-touching cells still seal). Barrier "
     "cells and cells with no path to any well become nodata. Grid covers the input "
-    "extent grown by 10%% per side using CELL_SIZE cells." );
+    "extent grown by 10%% per side using CELL_SIZE cells. Geographic (lat/long) input CRS is rejected — project the layer first; CELL_SIZE and distances are map units, not degrees." );
 }
 
 void PaleoDistanceTransformAlgorithm::initAlgorithm( const QVariantMap & )
@@ -92,9 +92,8 @@ QVariantMap PaleoDistanceTransformAlgorithm::processAlgorithm( const QVariantMap
   const double cellSize = parameterAsDouble( parameters, QStringLiteral( "CELL_SIZE" ), context );
   if ( cellSize <= 0.0 || !std::isfinite( cellSize ) )
     throw QgsProcessingException( QStringLiteral( "CELL_SIZE must be > 0" ) );
-  if ( source->sourceCrs().isGeographic() && feedback )
-    feedback->pushWarning( PaleoAlgoGuards::geographicCrsWarning(
-        source->sourceCrs().userFriendlyIdentifier() ) );
+  if ( source->sourceCrs().isGeographic() )
+    throw QgsProcessingException( QStringLiteral( "经纬度必须先投影" ) );
 
   const QString outPath = parameterAsOutputLayer( parameters, QStringLiteral( "OUTPUT" ), context );
   if ( outPath.isEmpty() )

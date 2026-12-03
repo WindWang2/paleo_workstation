@@ -249,7 +249,7 @@ private slots:
   {
     // Points: A(0,0)=0, B(4,0)=8, C(0,4)=4
     auto *pts = new QgsVectorLayer(
-        QStringLiteral( "Point?crs=EPSG:4326&field=z:double" ),
+        QStringLiteral( "Point?crs=EPSG:3857&field=z:double" ),
         QStringLiteral( "pts" ), QStringLiteral( "memory" ) );
     QVERIFY( pts->isValid() );
     QList<QgsFeature> feats;
@@ -298,7 +298,7 @@ private slots:
     // Same run with CONSTRAINTS: closed linestring ring around B only
     // (x in [3,5], y in [-1.3,1.3]) -> hull covers just cell (4,4).
     auto *lines = new QgsVectorLayer(
-        QStringLiteral( "LineString?crs=EPSG:4326" ),
+        QStringLiteral( "LineString?crs=EPSG:3857" ),
         QStringLiteral( "cons" ), QStringLiteral( "memory" ) );
     QVERIFY( lines->isValid() );
     QgsFeature lf;
@@ -462,7 +462,7 @@ private slots:
   {
     ensurePaleo();
     auto *pts = new QgsVectorLayer(
-        QStringLiteral( "Point?crs=EPSG:4326&field=z:double" ),
+        QStringLiteral( "Point?crs=EPSG:3857&field=z:double" ),
         QStringLiteral( "singularity_pts" ), QStringLiteral( "memory" ) );
     QVERIFY( pts->isValid() );
 
@@ -528,7 +528,7 @@ private slots:
 
     // 2. Anisotropic IDW run with direction line
     auto *lines = new QgsVectorLayer(
-        QStringLiteral( "LineString?crs=EPSG:4326&field=type:string" ),
+        QStringLiteral( "LineString?crs=EPSG:3857&field=type:string" ),
         QStringLiteral( "cons_aniso" ), QStringLiteral( "memory" ) );
     QVERIFY( lines->isValid() );
     QgsFeature lf( lines->fields() );
@@ -563,6 +563,201 @@ private slots:
     }
 
     delete lines;
+    delete pts;
+  }
+
+  // D2-01：有限屏障只切井集时，分量内权重必须走绕行距离，不得用穿过屏障的直线。
+  void constraintIdwPathMetricAroundFiniteBarrier()
+  {
+    ensurePaleo();
+    auto *pts = new QgsVectorLayer(
+        QStringLiteral( "Point?crs=EPSG:3857&field=z:double" ),
+        QStringLiteral( "pts_d201" ), QStringLiteral( "memory" ) );
+    QVERIFY( pts->isValid() );
+    QList<QgsFeature> feats;
+    const QList<QPair<QgsPointXY, double>> data = {
+        { QgsPointXY( 0.5, 2.5 ), 1.0 }, { QgsPointXY( 4.5, 2.5 ), 9.0 },
+        { QgsPointXY( 0.5, 4.5 ), 1.0 }, { QgsPointXY( 4.5, 4.5 ), 9.0 },
+        { QgsPointXY( 0.5, 0.5 ), 1.0 }, { QgsPointXY( 4.5, 0.5 ), 9.0 } };
+    for ( const auto &d : data )
+    {
+      QgsFeature f( pts->fields() );
+      f.setGeometry( QgsGeometry::fromPointXY( d.first ) );
+      f.setAttribute( QStringLiteral( "z" ), d.second );
+      feats << f;
+    }
+    QVERIFY( pts->dataProvider()->addFeatures( feats ) );
+    pts->updateExtents();
+
+    auto *lines = new QgsVectorLayer(
+        QStringLiteral( "LineString?crs=EPSG:3857&field=type:string" ),
+        QStringLiteral( "wall_d201" ), QStringLiteral( "memory" ) );
+    QVERIFY( lines->isValid() );
+    QgsFeature lf( lines->fields() );
+    lf.setGeometry( QgsGeometry::fromPolylineXY( { QgsPointXY( 2.5, 0.0 ), QgsPointXY( 2.5, 2.0 ) } ) );
+    lf.setAttribute( QStringLiteral( "type" ), QStringLiteral( "break_line" ) );
+    QVERIFY( lines->dataProvider()->addFeatures( QList<QgsFeature>() << lf ) );
+    lines->updateExtents();
+
+    const QString outPath = mDir.filePath( QStringLiteral( "idw_d201.tif" ) );
+    QgsProcessingContext ctx;
+    QgsProcessingFeedback fb;
+    QVariantMap params;
+    params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( pts ) );
+    params.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
+    params.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
+    params.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( lines ) );
+    params.insert( QStringLiteral( "OUTPUT" ), outPath );
+    const QVariantMap res = QgsApplication::processingRegistry()
+                                ->algorithmById( QStringLiteral( "paleo:paleo_constraint_idw" ) )
+                                ->run( params, ctx, &fb );
+    QVERIFY2( !res.isEmpty(), qPrintable( fb.textLog() ) );
+
+    int w = 0, h = 0;
+    QVector<float> px;
+    QVERIFY( readRaster( outPath, w, h, px ) );
+    // 点层范围 [0.5,4.5]² + 10% → [0.1,4.9] @1 → 5×5。
+    // 取靠近 (3.5, 1.0) 的格：弦到左井穿过 x=2.5、y∈[0,2] 的屏障。
+    int col = -1, row = -1;
+    double best = 1e99;
+    for ( int r = 0; r < h; ++r )
+      for ( int c = 0; c < w; ++c )
+      {
+        const double x = 0.1 + ( c + 0.5 ) * 1.0;
+        const double y = 4.9 - ( r + 0.5 ) * 1.0;
+        const double d = std::hypot( x - 3.5, y - 1.0 );
+        if ( d < best )
+        {
+          best = d;
+          col = c;
+          row = r;
+        }
+      }
+    QVERIFY( col >= 0 );
+    const double x = 0.1 + ( col + 0.5 ) * 1.0;
+    const double y = 4.9 - ( row + 0.5 ) * 1.0;
+    const float got = px[row * w + col];
+    QVERIFY2( std::isfinite( got ) && got != -9999.0f,
+              qPrintable( QStringLiteral( "cell (%1,%2) at (%3,%4) is nodata" ).arg( col ).arg( row ).arg( x ).arg( y ) ) );
+
+    auto eucBlend = [&]( double qx, double qy ) {
+      const QList<QPair<QgsPointXY, double>> wells = data;
+      double ws = 0, vs = 0;
+      for ( const auto &d : wells )
+      {
+        const double dx = d.first.x() - qx, dy = d.first.y() - qy;
+        const double d2 = dx * dx + dy * dy;
+        if ( d2 < 1e-12 )
+          return d.second;
+        ws += 1.0 / d2;
+        vs += d.second / d2;
+      }
+      return vs / ws;
+    };
+    const double blended = eucBlend( x, y );
+    QVERIFY2( std::abs( static_cast<double>( got ) - blended ) > 1e-3,
+              qPrintable( QStringLiteral( "got %1 equals Euclidean blend %2 (path metric unused)" )
+                              .arg( got )
+                              .arg( blended ) ) );
+    QVERIFY2( got > blended,
+              qPrintable( QStringLiteral( "got %1 should be pulled toward the right-side wells vs blend %2" )
+                              .arg( got )
+                              .arg( blended ) ) );
+
+    delete lines;
+    delete pts;
+  }
+
+  // D2-02：落在屏障格上的井不得被派给第一个四邻域分量，整次插值应拒绝。
+  void constraintIdwRejectsWellOnBarrierCell()
+  {
+    ensurePaleo();
+    auto *pts = new QgsVectorLayer(
+        QStringLiteral( "Point?crs=EPSG:3857&field=z:double" ),
+        QStringLiteral( "pts_d202" ), QStringLiteral( "memory" ) );
+    QVERIFY( pts->isValid() );
+    QList<QgsFeature> feats;
+    for ( const auto &d : QList<QPair<QgsPointXY, double>>{
+              { QgsPointXY( 0.5, 2.5 ), 1.0 },
+              { QgsPointXY( 2.5, 2.5 ), 5.0 }, // 压在墙上
+              { QgsPointXY( 4.5, 2.5 ), 9.0 } } )
+    {
+      QgsFeature f( pts->fields() );
+      f.setGeometry( QgsGeometry::fromPointXY( d.first ) );
+      f.setAttribute( QStringLiteral( "z" ), d.second );
+      feats << f;
+    }
+    QVERIFY( pts->dataProvider()->addFeatures( feats ) );
+    pts->updateExtents();
+
+    auto *lines = new QgsVectorLayer(
+        QStringLiteral( "LineString?crs=EPSG:3857&field=type:string" ),
+        QStringLiteral( "wall_d202" ), QStringLiteral( "memory" ) );
+    QVERIFY( lines->isValid() );
+    QgsFeature lf( lines->fields() );
+    lf.setGeometry( QgsGeometry::fromPolylineXY( { QgsPointXY( 2.5, -1.0 ), QgsPointXY( 2.5, 6.0 ) } ) );
+    lf.setAttribute( QStringLiteral( "type" ), QStringLiteral( "break_line" ) );
+    QVERIFY( lines->dataProvider()->addFeatures( QList<QgsFeature>() << lf ) );
+    lines->updateExtents();
+
+    const QString outPath = mDir.filePath( QStringLiteral( "idw_d202.tif" ) );
+    QgsProcessingContext ctx;
+    QgsProcessingFeedback fb;
+    QVariantMap params;
+    params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( pts ) );
+    params.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
+    params.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
+    params.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( lines ) );
+    params.insert( QStringLiteral( "OUTPUT" ), outPath );
+    const QVariantMap res = QgsApplication::processingRegistry()
+                                ->algorithmById( QStringLiteral( "paleo:paleo_constraint_idw" ) )
+                                ->run( params, ctx, &fb );
+    QVERIFY2( res.isEmpty(), qPrintable( QStringLiteral( "expected rejection, log=%1" ).arg( fb.textLog() ) ) );
+    QVERIFY( !QFile::exists( outPath ) || QFileInfo( outPath ).size() == 0 );
+    QVERIFY2( fb.textLog().contains( QStringLiteral( "屏障格" ) ) ||
+                  fb.textLog().contains( QStringLiteral( "归属" ) ),
+              qPrintable( fb.textLog() ) );
+
+    delete lines;
+    delete pts;
+  }
+
+  // D2-06：地理 CRS 必须拒绝，不再只警告后继续用「度」当 CELL_SIZE。
+  void constraintIdwRejectsGeographicCrs()
+  {
+    ensurePaleo();
+    auto *pts = new QgsVectorLayer(
+        QStringLiteral( "Point?crs=EPSG:4326&field=z:double" ),
+        QStringLiteral( "pts_d206" ), QStringLiteral( "memory" ) );
+    QVERIFY( pts->isValid() );
+    QVERIFY( pts->crs().isGeographic() );
+    QList<QgsFeature> feats;
+    for ( const auto &d : QList<QPair<QgsPointXY, double>>{
+              { QgsPointXY( 0.0, 0.0 ), 1.0 }, { QgsPointXY( 1.0, 0.0 ), 3.0 } } )
+    {
+      QgsFeature f( pts->fields() );
+      f.setGeometry( QgsGeometry::fromPointXY( d.first ) );
+      f.setAttribute( QStringLiteral( "z" ), d.second );
+      feats << f;
+    }
+    QVERIFY( pts->dataProvider()->addFeatures( feats ) );
+    pts->updateExtents();
+
+    const QString outPath = mDir.filePath( QStringLiteral( "idw_d206.tif" ) );
+    QgsProcessingContext ctx;
+    QgsProcessingFeedback fb;
+    QVariantMap params;
+    params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( pts ) );
+    params.insert( QStringLiteral( "FIELD" ), QStringLiteral( "z" ) );
+    params.insert( QStringLiteral( "CELL_SIZE" ), 1.0 );
+    params.insert( QStringLiteral( "OUTPUT" ), outPath );
+    const QVariantMap res = QgsApplication::processingRegistry()
+                                ->algorithmById( QStringLiteral( "paleo:paleo_constraint_idw" ) )
+                                ->run( params, ctx, &fb );
+    QVERIFY2( res.isEmpty(), qPrintable( QStringLiteral( "geographic CRS must be rejected, log=%1" ).arg( fb.textLog() ) ) );
+    QVERIFY( !QFile::exists( outPath ) || QFileInfo( outPath ).size() == 0 );
+    QVERIFY2( fb.textLog().contains( QStringLiteral( "经纬度必须先投影" ) ),
+              qPrintable( fb.textLog() ) );
     delete pts;
   }
 
@@ -1110,9 +1305,9 @@ private slots:
     QVERIFY( prov.value( QStringLiteral( "slivers_merged" ) ).toInt() >= 1 );
   }
 
-  // MIN_FRACTION：小图斑按有效区占比并入最大邻斑——12 像元斑块在
-  // MIN_CELLS=4 下保留，但 MIN_FRACTION=0.05（20×20 的 5% = 20 像元）
-  // 下被并进大斑块（2026-10-11 用户反馈大栅格相面小斑块太多）。
+  // D2-04：MIN_FRACTION 按同相连通域中位数，不再按整幅有效像元。
+  // 独苗 12 像元相斑在 20×20 上，即使 MIN_FRACTION=0.05 也必须保留
+  // （旧口径 0.05*400=20 会把它吃掉）。同相另有大斑时，碎斑可被吸收。
   void faciesPolygonsMinFractionAbsorbsShare()
   {
     QVector<float> px( 400, 1.0f );
@@ -1131,15 +1326,43 @@ private slots:
     QCOMPARE( readFaces( kept ).size(), 2 ); // 12 ≥ MIN_CELLS=4 → 保留
 
     params.insert( QStringLiteral( "MIN_FRACTION" ), 0.05 );
-    const QString merged = runFacies( QStringLiteral( "frac-on" ), 20, 20, px,
-                                      params, nullptr, &log );
+    const QString stillKept = runFacies( QStringLiteral( "frac-median-unique" ), 20, 20, px,
+                                         params, nullptr, &log );
+    QVERIFY2( !stillKept.isEmpty(), qPrintable( log ) );
+    QCOMPARE( readFaces( stillKept ).size(), 2 ); // 独苗中位数=12，0.05*12 < MIN_CELLS
+    const QJsonObject provKept = QJsonDocument::fromJson(
+        mLast.value( QStringLiteral( "PROVENANCE" ) ).toString().toUtf8() ).object();
+    QCOMPARE( provKept.value( QStringLiteral( "min_fraction_basis" ) ).toString(),
+              QStringLiteral( "per_class_median_component" ) );
+
+    // 相 2：一块 12 像元碎斑 + 四块 48 像元本体（8×6），中位数=48，0.5*48=24 > 12 → 吸收碎斑。
+    QVector<float> px2( 400, 1.0f );
+    auto fillBlock = [&]( int r0, int c0, int rows, int cols, float code ) {
+      for ( int r = r0; r < r0 + rows; ++r )
+        for ( int c = c0; c < c0 + cols; ++c )
+          px2[r * 20 + c] = code;
+    };
+    fillBlock( 1, 1, 8, 6, 2.0f );
+    fillBlock( 1, 13, 8, 6, 2.0f );
+    fillBlock( 11, 1, 8, 6, 2.0f );
+    fillBlock( 11, 13, 8, 6, 2.0f );
+    fillBlock( 9, 7, 2, 6, 2.0f ); // 12 像元碎斑（列 7–12，与四块 8×6 本体四邻域不相接）
+    QVariantMap absorb;
+    absorb.insert( QStringLiteral( "SMOOTH" ), 0 );
+    absorb.insert( QStringLiteral( "MIN_FRACTION" ), 0.5 );
+    const QString merged = runFacies( QStringLiteral( "frac-median-absorb" ), 20, 20, px2,
+                                      absorb, nullptr, &log );
     QVERIFY2( !merged.isEmpty(), qPrintable( log ) );
     const QVector<Face> faces = readFaces( merged );
-    QCOMPARE( faces.size(), 1 );
-    QCOMPARE( faces.at( 0 ).code, 1 );
+    int code2Parts = 0;
+    for ( const Face &f : faces )
+      if ( f.code == 2 )
+        ++code2Parts;
+    QCOMPARE( code2Parts, 4 ); // 碎斑并入邻相或邻斑，不再保留第五块
     const QJsonObject prov = QJsonDocument::fromJson(
         mLast.value( QStringLiteral( "PROVENANCE" ) ).toString().toUtf8() ).object();
-    QCOMPARE( prov.value( QStringLiteral( "min_cells_effective" ) ).toInt(), 20 );
+    QCOMPARE( prov.value( QStringLiteral( "min_fraction_basis" ) ).toString(),
+              QStringLiteral( "per_class_median_component" ) );
     QVERIFY( prov.value( QStringLiteral( "slivers_merged" ) ).toInt() >= 1 );
   }
 

@@ -136,9 +136,11 @@ QVector<BenchResult> runAll(const QString &workDir)
                         cold.geometry().inlineMin == hot.geometry().inlineMin &&
                         cold.geometry().inlineMax == hot.geometry().inlineMax &&
                         cold.inlineNumbers() == hot.inlineNumbers();
-      out.append(make(QStringLiteral("segy_index_hit_equiv"), QStringLiteral("segy"),
-                      same ? 1.0 : 0.0, QStringLiteral("bool"), 1.5,
-                      QStringLiteral("命中恢复 == 冷扫（道数/几何/inline 集）")));
+      auto equiv = make(QStringLiteral("segy_index_hit_equiv"), QStringLiteral("segy"),
+                        same ? 1.0 : 0.0, QStringLiteral("bool"), 1.5,
+                        QStringLiteral("命中恢复 == 冷扫（道数/几何/inline 集）"));
+      equiv.pass = same;
+      out.append(equiv);
     }
     // 索引统计（D2.6）与压缩收益（D2.4）。
     const SegyIndexStore::IndexStats st = cold.indexStats();
@@ -221,9 +223,12 @@ QVector<BenchResult> runAll(const QString &workDir)
                       double(counts.value(QStringLiteral("well"))), QStringLiteral("count"),
                       10000.5, QStringLiteral("类型计数缓存应报 10000 口井")));
       QString mismatch;
-      out.append(make(QStringLiteral("catalog_index_healthy"), QStringLiteral("catalog"),
-                      cat.indexHealthy(&mismatch) ? 1.0 : 0.0, QStringLiteral("bool"), 1.5,
-                      QStringLiteral("索引对账 %1").arg(mismatch)));
+      const bool healthy = cat.indexHealthy(&mismatch);
+      auto health = make(QStringLiteral("catalog_index_healthy"), QStringLiteral("catalog"),
+                         healthy ? 1.0 : 0.0, QStringLiteral("bool"), 1.5,
+                         QStringLiteral("索引对账 %1").arg(mismatch));
+      health.pass = healthy;
+      out.append(health);
     }
   }
 

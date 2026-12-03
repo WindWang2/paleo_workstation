@@ -40,7 +40,7 @@ struct KrigingParams
 {
   int maxPoints = 16;      // 最近 K 点邻域上限，[1, 64]；<= 0 = 全部样本
   int minPoints = 4;       // 半径模式下少于则该格 nodata（最近 K 模式不设下限）
-  double searchRadius = 0; // <= 0 → 纯最近 K 模式
+  double searchRadius = 0; // <= 0 → 纯最近 K 模式；>0 时按变差各向异性度量截断
 };
 
 struct KrigingPointResult

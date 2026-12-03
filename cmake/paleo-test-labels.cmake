@@ -26,7 +26,11 @@ set(_paleo_perf_tests
   # #758：tst_cache_pyramid::tileLruHitFast 的零余量比率门（warmMs < coldMs/2.0）
   # 在 -j8 并行车道下内存拷贝被抢占即假红；计时断言拆到 tst_cache_pyramid_perf
   # 后，该门随测试一起进 perf 标签 + RUN_SERIAL，功能侧只留语义断言。
-  tst_cache_pyramid_perf)
+  tst_cache_pyramid_perf
+  # #1127：tst_seismic_3dviz 含 400ms 墙钟缓存窗口与帧命中率断言，本机负载
+  # 敏感；挂 perf 后必过车道 `ctest -LE 'core|perf'` 不再收录。不改测试阈
+  # 值，也不把墙钟断言留在 linux/windows required 门上。
+  tst_seismic_3dviz)
 foreach(_t IN LISTS _paleo_perf_tests)
   if(TEST ${_t})
     set_property(TEST ${_t} APPEND PROPERTY LABELS perf)

@@ -219,12 +219,14 @@ class AlgorithmTestBase
     // ---- vector factories（调用方 delete）----
 
     // 点图层（内存），带一个 double 属性（默认字段名 "z"）。
+    // 默认 EPSG:3857：合成测例是米制平面格网。需要地理 CRS 的用例须显式传入。
     static QgsVectorLayer *makePointLayer( const QString &name,
                                            const QList<QPair<QgsPointXY, double>> &points,
-                                           const QString &field = QStringLiteral( "z" ) )
+                                           const QString &field = QStringLiteral( "z" ),
+                                           const QString &crs = QStringLiteral( "EPSG:3857" ) )
     {
       auto *layer = new QgsVectorLayer(
-          QStringLiteral( "Point?crs=EPSG:4326&field=%1:double" ).arg( field ),
+          QStringLiteral( "Point?crs=%1&field=%2:double" ).arg( crs, field ),
           name, QStringLiteral( "memory" ) );
       if ( !layer->isValid() )
         return layer;
@@ -243,9 +245,10 @@ class AlgorithmTestBase
 
     // 线图层（内存），每条折线一个要素。
     static QgsVectorLayer *makeLineLayer( const QString &name,
-                                          const QList<QList<QgsPointXY>> &lines )
+                                          const QList<QList<QgsPointXY>> &lines,
+                                          const QString &crs = QStringLiteral( "EPSG:3857" ) )
     {
-      auto *layer = new QgsVectorLayer( QStringLiteral( "LineString?crs=EPSG:4326" ),
+      auto *layer = new QgsVectorLayer( QStringLiteral( "LineString?crs=%1" ).arg( crs ),
                                         name, QStringLiteral( "memory" ) );
       if ( !layer->isValid() )
         return layer;
@@ -266,10 +269,11 @@ class AlgorithmTestBase
     // types 与 lines 按序一一对应（长度不齐 → 空层）。
     static QgsVectorLayer *makeTypedLineLayer( const QString &name,
                                                const QList<QList<QgsPointXY>> &lines,
-                                               const QStringList &types )
+                                               const QStringList &types,
+                                               const QString &crs = QStringLiteral( "EPSG:3857" ) )
     {
       auto *layer = new QgsVectorLayer(
-          QStringLiteral( "LineString?crs=EPSG:4326&field=type:string" ),
+          QStringLiteral( "LineString?crs=%1&field=type:string" ).arg( crs ),
           name, QStringLiteral( "memory" ) );
       if ( !layer->isValid() || types.size() != lines.size() )
         return layer;

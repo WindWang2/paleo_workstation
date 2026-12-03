@@ -90,6 +90,7 @@ private slots:
   void realizationMemoryBudgetRejected();
   void parallelWorkerBudgetShrinksWorkers();
   void parallelRealizationsMatchSequential();
+  void neighborhoodPrefersAnisotropyMetric();
 };
 
 void GeostatSgsTests::goldenAnchorPinsRefactoredKernel()
@@ -754,6 +755,45 @@ void GeostatSgsTests::refitOnNormalScoresOptional()
   const SgsResult c = sgs( samples, grid, model, params );
   QCOMPARE( c.status, Status::Ok );
 
+}
+
+
+void GeostatSgsTests::neighborhoodPrefersAnisotropyMetric()
+{
+  // 单格位于原点，K=1：只能看到两口静态井。沿东西长变程的井度量更近，
+  // 欧氏则会错选横切近井。长变程使 SK 权重接近 1，反变换后应贴近沿轴井值。
+  const std::vector<Sample> samples = { { 10.0, 0.0, 1.0 }, { 0.0, 3.0, 100.0 } };
+  VariogramModel model;
+  model.type = VariogramModelType::Spherical;
+  model.nugget = 0.0;
+  model.sill = 1.0;
+  model.range = 10000.0; // 长变程：SK 权重接近 1，反变换贴近被选井值
+  model.anisotropyRatio = 5.0;
+  model.azimuthDeg = 90.0;
+  SgsParams params;
+  params.nRealizations = 1;
+  params.seed = 7;
+  params.maxPoints = 1;
+  const GridSpec grid = makeGrid( 1, 1, -0.5, 0.5, 1.0 ); // 格心 (0,0)
+  const SgsResult anisotropic = sgs( samples, grid, model, params );
+  QCOMPARE( anisotropic.status, Status::Ok );
+  QCOMPARE( anisotropic.realizations.size(), std::size_t( 1 ) );
+  QCOMPARE( anisotropic.realizations[0].size(), std::size_t( 1 ) );
+  const double metricValue = anisotropic.realizations[0][0];
+  QVERIFY2( std::isfinite( metricValue ), "anisotropic single-cell SGS must be finite" );
+
+  VariogramModel isotropic = model;
+  isotropic.anisotropyRatio = 1.0;
+  const SgsResult euclid = sgs( samples, grid, isotropic, params );
+  QCOMPARE( euclid.status, Status::Ok );
+  const double eucValue = euclid.realizations[0][0];
+  QVERIFY2( std::isfinite( eucValue ), "isotropic single-cell SGS must be finite" );
+  QVERIFY2( metricValue < 20.0,
+            qPrintable( QStringLiteral( "anisotropy must prefer the along-axis well (got %1)" )
+                            .arg( metricValue ) ) );
+  QVERIFY2( eucValue > 80.0,
+            qPrintable( QStringLiteral( "isotropic control must prefer the nearer well (got %1)" )
+                            .arg( eucValue ) ) );
 }
 
 QTEST_MAIN( GeostatSgsTests )

@@ -66,7 +66,7 @@ struct CoKrigingParams
 {
   int maxPrimary = 16;     // 主变量邻域上限，<= 0 = 全部
   int maxSecondary = 16;   // 协变量邻域上限，<= 0 = 全部
-  double searchRadius = 0; // <= 0 → 不过滤
+  double searchRadius = 0; // <= 0 → 不过滤；>0 时按各自变差各向异性度量截断
 };
 
 struct CoKrigingPointResult

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "types.h"
+#include "variogram.h"
 
 #include <algorithm>
 #include <cmath>
@@ -206,6 +207,66 @@ public:
       ( *out )[i - 1] = heap.top().second;
       heap.pop();
     } // 堆弹出从最远到最近 → 逆序写回即升序
+  }
+
+  // 按调用方度量取最近 K 点。cutoff 与 metricD2 同一单位（≤0 表示不截断）。
+  // minMetricOverEuclid 是 metric/euclidean 的下界，用于桶环剪枝：
+  // 几何各向异性与路径度量 ≥ 1；MLA 下限 0.01·euc² → 0.1。
+  template <typename MetricD2>
+  void queryNearestMeasured( double x, double y, int k, double cutoff, MetricD2 metricD2,
+                             double minMetricOverEuclid, std::vector<std::uint32_t> *out ) const
+  {
+    out->clear();
+    const double scale = ( minMetricOverEuclid > 0.0 && std::isfinite( minMetricOverEuclid ) )
+                             ? minMetricOverEuclid
+                             : 1.0;
+    const int bx = static_cast<int>( bucketX( x ) );
+    const int by = static_cast<int>( bucketY( y ) );
+    const int maxRing = std::max( { bx, m_bucketsX - 1 - bx, by, m_bucketsY - 1 - by } );
+    const double radius2 = cutoff > 0 ? cutoff * cutoff : std::numeric_limits<double>::max();
+    std::priority_queue<std::pair<double, std::uint32_t>> heap;
+    for ( int ring = 0; ring <= maxRing; ++ring )
+    {
+      const double ringMin = std::max( 0, ring - 1 ) * m_bucketSize;
+      const double ringMetricMin = ringMin * scale;
+      if ( cutoff > 0 && ringMetricMin > cutoff )
+        break;
+      if ( static_cast<int>( heap.size() ) == k && ringMetricMin * ringMetricMin >= heap.top().first )
+        break;
+      visitRing( bx, by, ring, [&]( std::uint32_t cell ) {
+        for ( std::size_t position = m_bucketOffsets[cell]; position < m_bucketOffsets[cell + 1]; ++position )
+        {
+          const std::uint32_t pointIndex = m_bucketPoints[position];
+          const Sample &sample = m_points[pointIndex];
+          const double d2 = metricD2( sample.x - x, sample.y - y );
+          if ( d2 > radius2 )
+            continue;
+          if ( static_cast<int>( heap.size() ) < k )
+            heap.push( { d2, pointIndex } );
+          else if ( d2 < heap.top().first )
+          {
+            heap.pop();
+            heap.push( { d2, pointIndex } );
+          }
+        }
+      } );
+    }
+    out->resize( heap.size() );
+    for ( std::size_t i = heap.size(); i > 0; --i )
+    {
+      ( *out )[i - 1] = heap.top().second;
+      heap.pop();
+    }
+  }
+
+
+  // 变差各向异性度量下的最近 K 点（D2-03：h ≥ 欧氏，剪枝下界取 1）。
+  void queryNearest( double x, double y, int k, double cutoff, const AnisotropyMetric &metric,
+                     std::vector<std::uint32_t> *out ) const
+  {
+    queryNearestMeasured(
+        x, y, k, cutoff, [&metric]( double dx, double dy ) { return metric.distance2( dx, dy ); }, 1.0,
+        out );
   }
 
   const Sample &point( std::uint32_t index ) const { return m_points[index]; }

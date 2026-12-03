@@ -57,6 +57,7 @@ private slots:
   void tiltedBandSealsCornerGaps();
   void subCellThinBandSealsCornerGaps();
   void cancelledAndInvalid();
+  void sourceOutsideGridIsRejected();
 };
 
 void GeostatFaultPathTests::noBarrierMatchesEuclidean()
@@ -222,6 +223,19 @@ void GeostatFaultPathTests::cancelledAndInvalid()
   control.cancelled = [] { return true; };
   const GridSpec big = makeGrid( 400, 400, 0, 400, 1 ); // 160k 格 > 65536 检查间隔
   QCOMPARE( faultPathMetric( big, {}, 200, 200, control ).status, Status::Cancelled );
+}
+
+
+void GeostatFaultPathTests::sourceOutsideGridIsRejected()
+{
+  // A6：域外源点不得钳到边格当种子。
+  const GridSpec grid = makeGrid( 10, 10, 0, 10, 1 );
+  const FaultPathResult west = faultPathMetric( grid, {}, -5, 5 );
+  QCOMPARE( west.status, Status::InvalidInput );
+  const FaultPathResult south = faultPathMetric( grid, {}, 5, -1 );
+  QCOMPARE( south.status, Status::InvalidInput );
+  const FaultPathResult inside = faultPathMetric( grid, {}, 5, 5 );
+  QCOMPARE( inside.status, Status::Ok );
 }
 
 QTEST_MAIN( GeostatFaultPathTests )

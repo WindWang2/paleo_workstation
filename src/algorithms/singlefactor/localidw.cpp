@@ -7,6 +7,7 @@
 #include "../geostat/variogram.h"
 
 #include "curvekernel.h"
+#include "faultpath.h"
 #include "partition.h"
 #include "support.h"
 
@@ -15,6 +16,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 // 层：数据
@@ -119,6 +121,9 @@ struct Engine
   bool krigingGlobalOk = false;
   geostat::LuWorkspace krigingGlobalLu;
   double krigingGlobalScale = 0.0; // #720：全局分解的行归一化尺度（回代缩放右端/方差）
+  // D2-01：有硬屏障时用 FaultPathMetric 绕行距离，避免同分量内直线穿过屏障。
+  std::optional<FaultPathMetric> pathMetric;
+  std::optional<FaultPathMetric> krigingPathMetric;
 };
 
   // 变差函数参数 → geostat 模型（各向异性 ratio<1 = 主轴给反，PW-037；
@@ -209,6 +214,58 @@ double sideOf( const SoftTerm &soft, Point2 point )
   const double ty = ( b.y - a.y ) / norm;
   const double signedCross = tx * ( point.y - foot.y ) - ty * ( point.x - foot.x );
   return std::tanh( signedCross / std::max( soft.radius * 0.25, 1e-9 ) );
+}
+
+std::vector<FaultLine> hardBarrierLines( const std::vector<ConstraintLine> &constraints )
+{
+  std::vector<FaultLine> lines;
+  for ( const ConstraintLine &line : constraints )
+  {
+    if ( !line.enabled || line.semantic != Semantic::HardBarrier || line.points.size() < 2 )
+      continue;
+    FaultLine fl;
+    fl.points = line.points;
+    lines.push_back( std::move( fl ) );
+  }
+  return lines;
+}
+
+bool attachPathMetrics( Engine *engine, const std::vector<FaultLine> &lines, std::string *message )
+{
+  if ( !engine || lines.empty() )
+    return true;
+  auto build = [&]( const auto &xySrc, std::optional<FaultPathMetric> *out ) -> bool {
+    std::vector<Point2> xy;
+    xy.reserve( xySrc.size() );
+    for ( const auto &sample : xySrc )
+      xy.push_back( Point2{ sample.x, sample.y } );
+    if ( xy.empty() )
+      return true;
+    out->emplace( xy, lines, 1.0, 0.0 );
+    if ( ( *out )->budgetExceeded() )
+    {
+      if ( message )
+        *message = "断层折线节点/段数超绕行图预算（请简化硬屏障几何）";
+      out->reset();
+      return false;
+    }
+    return true;
+  };
+  if ( !build( engine->wells, &engine->pathMetric ) )
+    return false;
+  if ( engine->krigingValid )
+    return build( engine->krigingSamples, &engine->krigingPathMetric );
+  return true;
+}
+
+double combineDistance2( double metricD2, double pathDistance )
+{
+  if ( !std::isfinite( pathDistance ) )
+    return std::numeric_limits<double>::infinity();
+  const double path2 = pathDistance * pathDistance;
+  if ( path2 > metricD2 * ( 1.0 + 1e-12 ) )
+    return path2;
+  return metricD2;
 }
 
 Engine makeEngine( const std::vector<Sample> &wells, const ResolvedParameters &params )
@@ -410,7 +467,65 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
           neighborhood[i] = static_cast<std::uint32_t>( i );
       }
       else
-        engine.krigingIndex.queryNearest( query.x, query.y, k, engine.krigingParams.searchRadius, &neighborhood );
+      {
+        // D2-03：邻域在变差/MLA 度量下检索；有硬屏障时再叠加绕行距离（D2-01）。
+        auto metricDistance2ForSearch = [&]( double dx, double dy ) -> double {
+          const double euc2 = dx * dx + dy * dy;
+          if ( engine.directions.empty() || !( totalGateEarly > 0.0 ) )
+            return geostat::AnisotropyMetric::from( engine.variogramModel ).distance2( dx, dy );
+          double adj = 0.0;
+          for ( std::size_t d = 0; d < engine.directions.size(); ++d )
+          {
+            const double g = dirGate[d][static_cast<std::size_t>( q )];
+            if ( !( g > 0.0 ) )
+              continue;
+            const double r = engine.directions[d].reduction;
+            const auto &T = dirTensor[d][static_cast<std::size_t>( q )];
+            adj += g * r * tangentEnergy( dx, dy, T );
+          }
+          adj /= std::max( totalGateEarly, 1.0 );
+          return std::max( euc2 - adj, 0.01 * euc2 );
+        };
+        const double minScale =
+            ( !engine.directions.empty() && totalGateEarly > 0.0 ) ? 0.1 : 1.0;
+        if ( engine.krigingPathMetric )
+        {
+          const std::vector<double> pathD =
+              engine.krigingPathMetric->distances( { &query, 1 } );
+          std::vector<std::pair<double, std::uint32_t>> candidates;
+          candidates.reserve( engine.krigingSamples.size() );
+          const double cutoff = engine.krigingParams.searchRadius;
+          for ( std::size_t i = 0; i < engine.krigingSamples.size(); ++i )
+          {
+            const geostat::Sample &sample = engine.krigingSamples[i];
+            double d2 = metricDistance2ForSearch( sample.x - query.x, sample.y - query.y );
+            d2 = combineDistance2( d2, pathD[i] );
+            if ( !std::isfinite( d2 ) )
+              continue;
+            if ( cutoff > 0 && d2 > cutoff * cutoff )
+              continue;
+            candidates.push_back( { d2, static_cast<std::uint32_t>( i ) } );
+          }
+          const int take = std::min( k, static_cast<int>( candidates.size() ) );
+          if ( take > 0 )
+            std::partial_sort( candidates.begin(), candidates.begin() + take, candidates.end(),
+                               []( const auto &a, const auto &b ) {
+                                 if ( a.first != b.first )
+                                   return a.first < b.first;
+                                 return a.second < b.second;
+                               } );
+          neighborhood.resize( static_cast<std::size_t>( take ) );
+          for ( int i = 0; i < take; ++i )
+            neighborhood[static_cast<std::size_t>( i )] = candidates[static_cast<std::size_t>( i )].second;
+        }
+        else
+        {
+          engine.krigingIndex.queryNearestMeasured( query.x, query.y, k,
+                                                     engine.krigingParams.searchRadius,
+                                                     metricDistance2ForSearch, minScale,
+                                                     &neighborhood );
+        }
+      }
 
       // 覆盖闸口径（krigingsurface.h：克里金侧 = 半径闸 + krigingMinPoints）。
       // DomainExtrapolation 下 resolveParameters 把 searchRadius reset 成空值
@@ -608,6 +723,16 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
       distance2[static_cast<std::size_t>( w )] = std::max( euclidean2 - adjustment / std::max( total, 1.0 ), 0.0 );
       nearest = std::min( nearest, distance2[static_cast<std::size_t>( w )] );
     }
+    if ( engine.pathMetric )
+    {
+      const std::vector<double> pathD = engine.pathMetric->distances( { &query, 1 } );
+      for ( int w = 0; w < nWell; ++w )
+        distance2[static_cast<std::size_t>( w )] =
+            combineDistance2( distance2[static_cast<std::size_t>( w )], pathD[static_cast<std::size_t>( w )] );
+      nearest = std::numeric_limits<double>::infinity();
+      for ( int w = 0; w < nWell; ++w )
+        nearest = std::min( nearest, distance2[static_cast<std::size_t>( w )] );
+    }
     if ( !std::isfinite( nearest ) )
       nearest = 1;
     nearest = std::max( nearest, 1e-20 );
@@ -641,12 +766,10 @@ void evaluateBatch( const Engine &engine, const std::vector<Point2> &queries, st
     }
     if ( useSearch && search2 > 0.0 )
     {
+      // D2-05：搜索半径与权重使用同一度量（各向异性 / 绕障路径），不再按欧氏截断。
       for ( int w = 0; w < nWell; ++w )
       {
-        const double dx = query.x - engine.wells[static_cast<std::size_t>( w )].x;
-        const double dy = query.y - engine.wells[static_cast<std::size_t>( w )].y;
-        const double euclidean2 = dx * dx + dy * dy;
-        const double taper = std::max( 1.0 - euclidean2 / search2, 0.0 );
+        const double taper = std::max( 1.0 - distance2[static_cast<std::size_t>( w )] / search2, 0.0 );
         weights[static_cast<std::size_t>( w )] *= taper * taper;
       }
     }
@@ -826,7 +949,14 @@ QueryResult evaluateAt( const PreparedInput &input, std::span<const Point2> quer
       }
     }
   }
-  const Engine engine = makeEngine( input.samples, effectiveParams );
+  Engine engine = makeEngine( input.samples, effectiveParams );
+  std::string pathError;
+  if ( !attachPathMetrics( &engine, hardBarrierLines( input.constraints ), &pathError ) )
+  {
+    result.status = Status::BudgetExceeded;
+    result.message = pathError;
+    return result;
+  }
   result.values.assign( queryPoints.size(), std::numeric_limits<double>::quiet_NaN() );
   result.influence.assign( queryPoints.size(), 0 );
   const int total = static_cast<int>( queryPoints.size() );
@@ -995,6 +1125,23 @@ SurfaceResult evaluateLocalIdw( const PreparedInput &input, const GridSpec &grid
     for ( int index : wellsOf[static_cast<std::size_t>( comp )] )
       subset.push_back( input.samples[static_cast<std::size_t>( index )] );
     engines.push_back( makeEngine( subset, parameters ) );
+  }
+  const std::vector<FaultLine> barrierLines = hardBarrierLines( input.constraints );
+  if ( !barrierLines.empty() )
+  {
+    std::string pathError;
+    for ( Engine &engine : engines )
+    {
+      if ( !attachPathMetrics( &engine, barrierLines, &pathError ) )
+      {
+        result.status = Status::BudgetExceeded;
+        result.message = pathError;
+        result.values.clear();
+        result.marks.clear();
+        result.components.clear();
+        return result;
+      }
+    }
   }
   std::vector<std::vector<int>> cellsOf( static_cast<std::size_t>( componentCount ) );
   std::vector<int> regionCells( static_cast<std::size_t>( std::max( componentCount, 1 ) ), 0 );

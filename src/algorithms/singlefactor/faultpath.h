@@ -67,7 +67,7 @@ struct SurferIdwOptions
   double anisotropyAngleDegrees = 0;
   int minPoints = 1;
   int maxPoints = 0; // 0 = 全部可达样本
-  std::optional<double> searchRadius; // 物理欧氏半径，独立于各向异性权重
+  std::optional<double> searchRadius; // 与权重同一度量（路径/各向异性距离）下的半径
 };
 
 struct SurferIdwResult

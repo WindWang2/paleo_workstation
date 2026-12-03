@@ -65,6 +65,7 @@ private slots:
   void duplicatesMergeToMean();
   void cancelledAndInvalid();
   void zeroSignalAndNonFiniteModelRejected();
+  void neighborhoodPrefersAnisotropyMetric();
 };
 
 void GeostatKrigingTests::exactAtSamplePoints()
@@ -432,6 +433,24 @@ void GeostatKrigingTests::neighborhoodWithinFactorCapStillSolves()
       ordinaryKriging( samplesPastFactorCap(), makeGrid( 2, 2, -1.0, 1.0, 1.0 ), model, capped );
   QCOMPARE( local.status, Status::Ok );
   QCOMPARE( local.finiteCells, 4 );
+}
+
+
+void GeostatKrigingTests::neighborhoodPrefersAnisotropyMetric()
+{
+  // 走向东西（azimuth=90°），ratio=5：查询原点时 A(10,0) 度量=10，B(0,3) 度量=15。
+  // 欧氏会选更近的 B。K=1 时估值必须等于沿轴井，而不是横切近井。
+  const std::vector<Sample> samples = { { 10.0, 0.0, 1.0 }, { 0.0, 3.0, 100.0 } };
+  VariogramModel model = sphericalModel();
+  model.anisotropyRatio = 5.0;
+  model.azimuthDeg = 90.0;
+  model.range = 100.0;
+  KrigingParams params;
+  params.maxPoints = 1;
+  params.minPoints = 1;
+  const KrigingPointResult result = ordinaryKrigingAt( 0.0, 0.0, samples, model, params );
+  QVERIFY2( result.ok, "anisotropic neighborhood must still solve" );
+  QCOMPARE( result.estimate, 1.0 );
 }
 
 QTEST_MAIN( GeostatKrigingTests )

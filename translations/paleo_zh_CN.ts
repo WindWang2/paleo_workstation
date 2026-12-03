@@ -27137,7 +27137,7 @@ PDF：%3
         <location filename="../src/metadata/paleoprojectstore.cpp" line="443"/>
         <location filename="../src/metadata/paleoprojectstore.cpp" line="481"/>
         <source>commit journal advance failed for op %1: %2</source>
-        <translation>提交操作 %1 的日志推进失败：%2</translation>
+        <translation>操作 %1 的提交日志推进失败：%2</translation>
     </message>
     <message>
         <location filename="../src/metadata/paleoprojectstore.cpp" line="467"/>

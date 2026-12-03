@@ -24,6 +24,36 @@ namespace
 
 using detail::CondPoint;
 
+// 合并邻域按变差度量截断/取最近 K（与方程组同一各向异性；各向同性时与欧氏逐位相同）。
+void trimNeighborhood( std::vector<CondPoint> *neighborhood, double x0, double y0,
+                       const AnisotropyMetric &metric, const SgsParams &clamped )
+{
+  if ( clamped.searchRadius > 0 )
+  {
+    const double radius2 = clamped.searchRadius * clamped.searchRadius;
+    neighborhood->erase( std::remove_if( neighborhood->begin(), neighborhood->end(),
+                                         [x0, y0, radius2, &metric]( const CondPoint &point ) {
+                                           return metric.distance2( point.x - x0, point.y - y0 ) > radius2;
+                                         } ),
+                         neighborhood->end() );
+  }
+  if ( static_cast<int>( neighborhood->size() ) > clamped.maxPoints )
+  {
+    // 距离并列时 (x,y) 字典序次键保持严格全序（同 seed 逐位可复现）。
+    std::partial_sort( neighborhood->begin(), neighborhood->begin() + clamped.maxPoints,
+                       neighborhood->end(), [x0, y0, &metric]( const CondPoint &a, const CondPoint &b ) {
+                         const double da = metric.distance2( a.x - x0, a.y - y0 );
+                         const double db = metric.distance2( b.x - x0, b.y - y0 );
+                         if ( da != db )
+                           return da < db;
+                         if ( a.x != b.x )
+                           return a.x < b.x;
+                         return a.y < b.y;
+                       } );
+    neighborhood->resize( static_cast<std::size_t>( clamped.maxPoints ) );
+  }
+}
+
 // 已模拟格的格点邻域查询（模拟点恰在格心，格上环扫 + 堆剪枝）。
 // 访问序是 2D 逐位结果的组成部分（并列距离靠访问序打破）——不动。
 class SimulatedLattice
@@ -42,27 +72,28 @@ public:
     m_values[static_cast<std::size_t>( row ) * m_cols + column] = value;
   }
 
-  // 最近 K 个已模拟格（按距离升序）。
+  // 最近 K 个已模拟格（按变差各向异性度量升序）。
   void queryNearest( int column, int row, const GridSpec &grid, int k,
-                     std::vector<CondPoint> *out ) const
+                     const AnisotropyMetric &metric, std::vector<CondPoint> *out ) const
   {
-    queryNearestImpl( column, row, grid, k, nullptr, 0, out );
+    queryNearestImpl( column, row, grid, k, metric, nullptr, 0, out );
   }
 
   // P3：分量内最近 K 个已模拟格——cellComponent[cell] == component 的格才
   // 可见（静态与已模拟两类邻域同时隔断的「动态」一侧）。扫描/剪枝/并列
   // 打破与无屏障版同一实现（queryNearestImpl），仅 visitCell 多一道归属过滤。
   void queryNearestInComponent( int column, int row, const GridSpec &grid, int k,
+                                const AnisotropyMetric &metric,
                                 const std::vector<int> &cellComponent, int component,
                                 std::vector<CondPoint> *out ) const
   {
-    queryNearestImpl( column, row, grid, k, &cellComponent, component, out );
+    queryNearestImpl( column, row, grid, k, metric, &cellComponent, component, out );
   }
 
 private:
   void queryNearestImpl( int column, int row, const GridSpec &grid, int k,
-                         const std::vector<int> *cellComponent, int component,
-                         std::vector<CondPoint> *out ) const
+                         const AnisotropyMetric &metric, const std::vector<int> *cellComponent,
+                         int component, std::vector<CondPoint> *out ) const
   {
     out->clear();
     const double x0 = grid.cellCenterX( column );
@@ -77,13 +108,13 @@ private:
         break;
       for ( int cx = column - ring; cx <= column + ring; ++cx )
       {
-        visitCell( cx, row - ring, x0, y0, grid, &heap, k, cellComponent, component );
-        visitCell( cx, row + ring, x0, y0, grid, &heap, k, cellComponent, component );
+        visitCell( cx, row - ring, x0, y0, grid, metric, &heap, k, cellComponent, component );
+        visitCell( cx, row + ring, x0, y0, grid, metric, &heap, k, cellComponent, component );
       }
       for ( int cy = row - ring + 1; cy <= row + ring - 1; ++cy )
       {
-        visitCell( column - ring, cy, x0, y0, grid, &heap, k, cellComponent, component );
-        visitCell( column + ring, cy, x0, y0, grid, &heap, k, cellComponent, component );
+        visitCell( column - ring, cy, x0, y0, grid, metric, &heap, k, cellComponent, component );
+        visitCell( column + ring, cy, x0, y0, grid, metric, &heap, k, cellComponent, component );
       }
     }
     std::vector<std::pair<double, std::size_t>> collected;
@@ -106,6 +137,7 @@ private:
   }
 
   void visitCell( int cx, int cy, double x0, double y0, const GridSpec &grid,
+                  const AnisotropyMetric &metric,
                   std::priority_queue<std::pair<double, std::size_t>> *heap, int k,
                   const std::vector<int> *cellComponent = nullptr, int component = 0 ) const
   {
@@ -119,7 +151,7 @@ private:
       return;
     const double dx = grid.cellCenterX( cx ) - x0;
     const double dy = grid.cellCenterY( cy ) - y0;
-    const double d2 = dx * dx + dy * dy;
+    const double d2 = metric.distance2( dx, dy );
     if ( static_cast<int>( heap->size() ) < k )
       heap->push( { d2, cell } );
     else if ( d2 < heap->top().first )
@@ -380,6 +412,7 @@ SgsResult sgs( const std::vector<Sample> &samples, const GridSpec &grid,
       std::swap( path[i - 1], path[j] );
     }
     lattice.reset( grid.cols, grid.rows );
+    const AnisotropyMetric metric = AnisotropyMetric::from( gaussianModel );
 
     std::size_t sinceCheck = 0;
     const std::size_t checkInterval = 2048;
@@ -391,8 +424,8 @@ SgsResult sgs( const std::vector<Sample> &samples, const GridSpec &grid,
       const double x0 = grid.cellCenterX( column );
       const double y0 = grid.cellCenterY( row );
 
-      index.queryNearest( x0, y0, clamped.maxPoints, clamped.searchRadius, &staticNeighborhood );
-      lattice.queryNearest( column, row, grid, clamped.maxPoints, &simulatedNeighborhood );
+      index.queryNearest( x0, y0, clamped.maxPoints, clamped.searchRadius, metric, &staticNeighborhood );
+      lattice.queryNearest( column, row, grid, clamped.maxPoints, metric, &simulatedNeighborhood );
 
       // 合并邻域：静态样本优先；与静态样本重合的已模拟点剔除——
       // 重合点的 C 矩阵两行完全相同（γ(0)=0），会让 LU 奇异，
@@ -422,34 +455,7 @@ SgsResult sgs( const std::vector<Sample> &samples, const GridSpec &grid,
         if ( !coincidentWithStatic )
           neighborhood.push_back( simulated );
       }
-      if ( clamped.searchRadius > 0 )
-      {
-        const double radius2 = clamped.searchRadius * clamped.searchRadius;
-        neighborhood.erase( std::remove_if( neighborhood.begin(), neighborhood.end(),
-                                            [x0, y0, radius2]( const CondPoint &point ) {
-                                              const double dx = point.x - x0;
-                                              const double dy = point.y - y0;
-                                              return dx * dx + dy * dy > radius2;
-                                            } ),
-                            neighborhood.end() );
-      }
-      if ( static_cast<int>( neighborhood.size() ) > clamped.maxPoints )
-      {
-        // 距离并列（规则网格对称等距点）时 partial_sort 对等价类的选取是
-        // 标准库实现定义（libstdc++/MSVC 漂移）——违背「同 seed 逐位可复现」
-        // 契约（sgs.h 头注）。比较器加 (x,y) 字典序次键构成严格全序。
-        std::partial_sort( neighborhood.begin(), neighborhood.begin() + clamped.maxPoints,
-                           neighborhood.end(), [x0, y0]( const CondPoint &a, const CondPoint &b ) {
-                             const double da = ( a.x - x0 ) * ( a.x - x0 ) + ( a.y - y0 ) * ( a.y - y0 );
-                             const double db = ( b.x - x0 ) * ( b.x - x0 ) + ( b.y - y0 ) * ( b.y - y0 );
-                             if ( da != db )
-                               return da < db;
-                             if ( a.x != b.x )
-                               return a.x < b.x;
-                             return a.y < b.y;
-                           } );
-        neighborhood.resize( static_cast<std::size_t>( clamped.maxPoints ) );
-      }
+      trimNeighborhood( &neighborhood, x0, y0, metric, clamped );
 
       double estimate = 0;
       double variance = 0;
@@ -556,6 +562,7 @@ SgsResult sgs( const std::vector<Sample> &samples, const GridSpec &grid,
       const std::vector<std::size_t> &componentCells = partition.cells[static_cast<std::size_t>( component )];
       const detail::NormalScoreTable &compTable = partition.tables[static_cast<std::size_t>( component )];
       const VariogramModel &compModel = partition.models[static_cast<std::size_t>( component )];
+      const AnisotropyMetric metric = AnisotropyMetric::from( compModel );
       const detail::NeighborIndex &compIndex = partition.indexes[static_cast<std::size_t>( component )];
       const std::vector<std::uint32_t> &compSampleIdx = partition.sampleIdx[static_cast<std::size_t>( component )];
       std::mt19937_64 rng( detail::derivedStreamSeed(
@@ -580,8 +587,9 @@ SgsResult sgs( const std::vector<Sample> &samples, const GridSpec &grid,
         const double x0 = grid.cellCenterX( column );
         const double y0 = grid.cellCenterY( row );
 
-        compIndex.queryNearest( x0, y0, clamped.maxPoints, clamped.searchRadius, &staticNeighborhood );
-        lattice.queryNearestInComponent( column, row, grid, clamped.maxPoints,
+        compIndex.queryNearest( x0, y0, clamped.maxPoints, clamped.searchRadius, metric,
+                                &staticNeighborhood );
+        lattice.queryNearestInComponent( column, row, grid, clamped.maxPoints, metric,
                                          barrierInput->cellComponent, component, &simulatedNeighborhood );
 
         neighborhood.clear();
@@ -609,31 +617,7 @@ SgsResult sgs( const std::vector<Sample> &samples, const GridSpec &grid,
           if ( !coincidentWithStatic )
             neighborhood.push_back( simulated );
         }
-        if ( clamped.searchRadius > 0 )
-        {
-          const double radius2 = clamped.searchRadius * clamped.searchRadius;
-          neighborhood.erase( std::remove_if( neighborhood.begin(), neighborhood.end(),
-                                              [x0, y0, radius2]( const CondPoint &point ) {
-                                                const double dx = point.x - x0;
-                                                const double dy = point.y - y0;
-                                                return dx * dx + dy * dy > radius2;
-                                              } ),
-                              neighborhood.end() );
-        }
-        if ( static_cast<int>( neighborhood.size() ) > clamped.maxPoints )
-        {
-          std::partial_sort( neighborhood.begin(), neighborhood.begin() + clamped.maxPoints,
-                             neighborhood.end(), [x0, y0]( const CondPoint &a, const CondPoint &b ) {
-                               const double da = ( a.x - x0 ) * ( a.x - x0 ) + ( a.y - y0 ) * ( a.y - y0 );
-                               const double db = ( b.x - x0 ) * ( b.x - x0 ) + ( b.y - y0 ) * ( b.y - y0 );
-                               if ( da != db )
-                                 return da < db;
-                               if ( a.x != b.x )
-                                 return a.x < b.x;
-                               return a.y < b.y;
-                             } );
-          neighborhood.resize( static_cast<std::size_t>( clamped.maxPoints ) );
-        }
+        trimNeighborhood( &neighborhood, x0, y0, metric, clamped );
 
         double estimate = 0;
         double variance = 0;

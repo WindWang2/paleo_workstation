@@ -400,8 +400,7 @@ private slots:
       file.close();
     }
     DerivedFileFingerprint fp = DerivedFileFingerprint::read(st.absolutePath, {}, &regError);
-    if (fp.sha256.isEmpty())
-      return;
+    QVERIFY2(!fp.sha256.isEmpty(), qPrintable(regError));
     DerivedOutputSetReceipt receipt;
     QVariantMap extra;
     extra.insert(QStringLiteral("manifest_layer_id"), QStringLiteral("wellfactor.sample.sandthick"));

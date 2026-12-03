@@ -239,7 +239,7 @@ struct SolverCore
     if ( !valid )
       return false;
     const int k = params.maxPoints > 0 ? params.maxPoints : static_cast<int>( index.size() );
-    index.queryNearest( x, y, k, params.searchRadius, out );
+    index.queryNearest( x, y, k, params.searchRadius, AnisotropyMetric::from( model ), out );
     if ( params.searchRadius > 0 && static_cast<int>( out->size() ) < params.minPoints )
       return false; // 半径模式覆盖闸：不足即 nodata
     return !out->empty();

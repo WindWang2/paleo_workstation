@@ -38,6 +38,7 @@ static void captureIfAsked(const QImage &img, const QString &name)
 #include "ui/wellcomposite/wellcompositetrack.h"
 #include "ui/wellcomposite/wellcompositecanvas.h"
 #include "ui/wellcomposite/wellcompositepanel.h"
+#include "ui/wellcomposite/depthtools.h"
 #include "ui/wellcomposite/curveconfigdialog.h"
 #include "ui/wellcomposite/wellpositionlegendwidget.h"
 #include "io/wellcompositexml.h"
@@ -64,17 +65,22 @@ private slots:
     QVERIFY(sc && sc->key() == QKeySequence(QStringLiteral("Ctrl+G")));
     panel.show();
     QVERIFY(QTest::qWaitForWindowExposed(&panel));
-    QTimer::singleShot(0, [&panel] {
+    bool sawGoto = false;
+    QTimer::singleShot(0, &panel, [&panel, &sawGoto] {
       if (QWidget *m = QApplication::activeModalWidget())
+      {
+        sawGoto = qobject_cast<GotoDepthDialog *>(m) != nullptr;
         m->close();
+      }
     });
-    // 兜底强关（驱动失配不挂死）
-    QTimer::singleShot(3000, [] {
+    // 兜底强关（驱动失配不挂死）；绑定 panel 以免误关后续 slot 的模态。
+    QTimer::singleShot(3000, &panel, [] {
       if (QWidget *m = QApplication::activeModalWidget())
         m->close();
     });
     QTest::keyClick(&panel, Qt::Key_G, Qt::ControlModifier);
     QTest::qWait(80);
+    QVERIFY2(sawGoto, "Ctrl+G must open GotoDepthDialog");
     QVERIFY(QApplication::activeModalWidget() == nullptr); // 已被驱动关闭
   }
 

@@ -9,8 +9,11 @@ Checks:
   3. 术语表零冲突与正向抽检：
      - 术语表规范完备性：glossary-zh-CN.md 存在且包含 >=120 条地质/桌面专业术语。
      - 绝对禁用词命中：禁止出现 25 项硬裁决明令禁止的误译/假朋友。
-     - 正向样本抽检：抽检 >=40 条与术语表对应的条目，验证 0 冲突且符合规范。
-  4. 变异自检 (--selftest)：运行 10 个合成变异用例，验证门禁拦截的完备性与健壮性。
+     - 正向样本抽检：源文命中术语表英文词即入候选（允许译名缺失且不在禁词表
+       也要报冲突，不再静默漏检）。生产级目录（消息数 >=200）强制候选库
+       >=40 并从中抽检 40 条；不足则失败，不再把 0/0 写成抽检通过。
+  4. 变异自检 (--selftest)：合成变异用例（含转义 && 与错误译名漏检分支），
+     验证门禁拦截的完备性与健壮性。
 
 用法：
   python3 tools/check_l10n.py [--ts PATH] [--glossary PATH] [--verbose] [--strict]
@@ -101,7 +104,10 @@ def parse_glossary(glossary_path: Path) -> tuple[bool, int, list[dict], str]:
             zh_opts = [
                 z.strip()
                 for z in zh_raw.replace("/", ",").replace("（", ",").replace("）", "").split(",")
-                if z.strip() and len(z.strip()) >= 2
+                if z.strip() and (
+                    len(z.strip()) >= 2
+                    or (len(z.strip()) == 1 and "一" <= z.strip() <= "鿿")
+                )
             ]
             banned = [b.strip() for b in parts[5].replace("、", ",").split(",") if b.strip()]
             if zh_opts:
@@ -115,6 +121,22 @@ def parse_glossary(glossary_path: Path) -> tuple[bool, int, list[dict], str]:
     if term_count < 120:
         return False, term_count, term_rules, f"术语表词条数不足: 仅有 {term_count} 条 (要求 >= 120 条)"
     return True, term_count, term_rules, ""
+
+
+
+def count_accelerators(text: str) -> int:
+    """Count Qt mnemonic ampersands after stripping escaped '&&' pairs."""
+    return (text or "").replace("&&", "").count("&")
+
+
+def _en_term_in(text: str, en: str) -> bool:
+    """Case-insensitive whole-term match (avoids 'area' inside 'parameter')."""
+    if not en or not text:
+        return False
+    return re.search(
+        r"(?i)(?<![A-Za-z0-9_])" + re.escape(en) + r"(?![A-Za-z0-9_])",
+        text,
+    ) is not None
 
 
 def check_catalog(ts_path: Path, banned_terms: list[str] = None) -> list[dict]:
@@ -209,10 +231,11 @@ def check_catalog(ts_path: Path, banned_terms: list[str] = None) -> list[dict]:
                         "detail": f"命中绝对禁用术语: '{term}'"
                     })
 
-            # #420：Qt 助记符（&File/&F）计数失配——warn 级（--strict 升格
-            # 违规）。源文与译文 && 转义均不计。
-            src_acc = len(re.findall(r"&(?!&)", src))
-            trans_acc = len(re.findall(r"&(?!&)", trans_text))
+            # #420 / #1144：Qt 助记符（&File/&F）计数失配——warn 级（--strict
+            # 升格违规）。先消去成对 && 转义再计数，避免把 "Save && Close"
+            # 的第二个 & 误计成助记符。
+            src_acc = count_accelerators(src)
+            trans_acc = count_accelerators(trans_text)
             if src_acc != trans_acc:
                 violations.append({
                     "rule": "accelerator_mismatch",
@@ -256,33 +279,42 @@ def audit_glossary_positive(
         for msg in ctx.findall("message"):
             src = msg.findtext("source") or ""
             tr = translation_text(msg.find("translation"))
-            src_lower = src.lower()
 
             for rule in term_rules:
                 en = rule["en"]
-                if len(en) >= 4 and en.lower() in src_lower:
-                    matched_zh = [z for z in rule["zh_opts"] if z in tr]
-                    if matched_zh:
-                        # 检查是否有冲突禁用词
-                        conflicts = [b for b in rule["banned"] if b in tr] + [b for b in banned_terms if b in tr]
-                        candidates.append({
-                            "context": ctx_name,
-                            "source": src,
-                            "translation": tr,
-                            "term": en,
-                            "expected": rule["zh_raw"],
-                            "matched": matched_zh,
-                            "conflicts": conflicts,
-                        })
-                        break
+                if len(en) < 4 or not _en_term_in(src, en):
+                    continue
+                matched_zh = [z for z in rule["zh_opts"] if z in tr]
+                # 译文仍以英文术语本身出现（有意音译/代码标识，如 catalog）
+                # 且未使用标准中译时，不是“错误中文译名”，也不把周围的
+                # 「数据目录」等词误判成该术语的禁词。
+                if not matched_zh and _en_term_in(tr, en):
+                    break
+                conflicts = [b for b in rule["banned"] if b in tr] + [
+                    b for b in banned_terms if b in tr
+                ]
+                # #1144：允许译名缺失且不在禁词表时也要进冲突路径。
+                if not matched_zh:
+                    conflicts.append(f"missing:{rule['zh_raw']}")
+                candidates.append({
+                    "context": ctx_name,
+                    "source": src,
+                    "translation": tr,
+                    "term": en,
+                    "expected": rule["zh_raw"],
+                    "matched": matched_zh,
+                    "conflicts": conflicts,
+                })
+                break
 
+    pool = len(candidates)
     if not candidates:
-        return [], []
+        return [], [], 0
 
     rng = random.Random(seed)
     sampled = rng.sample(candidates, min(sample_size, len(candidates)))
     conflicts = [c for c in sampled if c["conflicts"]]
-    return sampled, conflicts
+    return sampled, conflicts, pool
 
 
 def selftest() -> int:
@@ -342,6 +374,18 @@ def selftest() -> int:
             "10. 注入 vanished 死串",
             '<context><name>TestCtx</name><message><source>Legacy entry</source><translation type="vanished">旧译文</translation></message></context>',
             "dead_message"
+        ),
+        (
+            # #1144：成对 && 是字面 &，不得报 accelerator_mismatch。
+            "14. 转义 && 不计助记符 (Save && Close -> 保存并关闭)",
+            '<context><name>TestCtx</name><message><source>Save &amp;&amp; Close</source><translation>保存并关闭</translation></message></context>',
+            None
+        ),
+        (
+            # #1144：消去 && 后仍要计入真正的 &Close。
+            "15. 转义后仍计真助记符 (Save && &Close -> 保存并关闭)",
+            '<context><name>TestCtx</name><message><source>Save &amp;&amp; &amp;Close</source><translation>保存并关闭</translation></message></context>',
+            "accelerator_mismatch"
         ),
     ]
 
@@ -415,7 +459,38 @@ def selftest() -> int:
             print(f"  [FAIL] 用例 13 (--strict 升格): 默认={rc_default} strict={rc_strict}（期望 0/1）")
             failures += 1
 
-    total_cases = len(mutation_cases) + 3
+        # 16. #1144：错误译名不在禁词表时，正向抽检不得静默 sample 0 / conflict 0。
+        wrong_ts = tmp_path / "wrong_term.ts"
+        wrong_ts.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE TS>\n'
+            '<TS version="2.1" language="zh_CN"><context><name>TestCtx</name>'
+            '<message><source>Track Horizon</source>'
+            '<translation>错误译法</translation></message>'
+            '</context></TS>',
+            encoding="utf-8",
+        )
+        mock_rules = [{
+            "en": "horizon",
+            "zh_raw": "层位",
+            "zh_opts": ["层位"],
+            "banned": ["地平线"],
+        }]
+        sampled, sample_conflicts, pool = audit_glossary_positive(
+            wrong_ts, mock_rules, banned_terms=[], sample_size=40, seed=42
+        )
+        missing = [
+            c for c in sample_conflicts
+            if any(str(x).startswith("missing:") for x in c["conflicts"])
+        ]
+        if pool >= 1 and missing:
+            print("  [PASS] 用例 16 (错误译名漏检): 允许译名缺失且不在禁词表时进入冲突路径")
+        else:
+            print(
+                f"  [FAIL] 用例 16 (错误译名漏检): pool={pool} conflicts={sample_conflicts}"
+            )
+            failures += 1
+
+    total_cases = len(mutation_cases) + 4
     if failures == 0:
         print(f"\ncheck_l10n selftest 成功通过: 全部 {total_cases} 个变异/健壮性场景均按预期命中！")
         return 0
@@ -450,8 +525,8 @@ def main(argv=None) -> int:
         print(f"FAIL {violations[0]['detail']}", file=sys.stderr)
         return 2
 
-    # 3. 正向术语抽检（抽检 >= 40 条）
-    sampled_entries, sample_conflicts = audit_glossary_positive(
+    # 3. 正向术语抽检（生产级目录强制候选库 >= 40）
+    sampled_entries, sample_conflicts, term_pool = audit_glossary_positive(
         args.ts, term_rules, banned_terms=BANNED_TERMS, sample_size=40, seed=42
     )
 
@@ -482,6 +557,21 @@ def main(argv=None) -> int:
         context_count = 0
         message_count = 0
         placeholder_messages = 0
+
+    # 生产级目录才强制“抽检 40”：合成夹具（selftest 的 warn_only.ts 等）
+    # 消息很少，不能用同一阈值把用例 13 打红。
+    if message_count >= 200 and term_pool < 40:
+        violations.append({
+            "rule": "glossary_audit_undersampled",
+            "context": "",
+            "source": "",
+            "translation": "",
+            "detail": (
+                f"正向抽检候选库仅 {term_pool} 条，不足生产目录宣称的 40 条阈值"
+                f"（消息数 {message_count}）"
+            ),
+        })
+        by_rule = Counter(v["rule"] for v in violations)
 
     print("=== Paleo Workstation 本地化门禁检查 (check_l10n) ===")
     print(f"翻译文件: {args.ts}")
@@ -529,7 +619,7 @@ def main(argv=None) -> int:
     print("\n[3/3] 地质与桌面术语表合规性审计:")
     print(f"  - 术语表词条数: {glossary_terms} (>= 120 要求达成)")
     print(f"  - 全量扫描绝对禁用词命中: 0 (25 项硬裁决 0 冲突)")
-    print(f"  - 正向样本抽检: {len(sampled_entries)}/{len(sampled_entries)} 条符合标准术语且 0 冲突")
+    print(f"  - 正向样本抽检: {len(sampled_entries)}/{term_pool} 条（目标 40）符合标准术语且 0 冲突")
     print("  -> PASS: 术语表审计通过")
 
     if args.verbose:

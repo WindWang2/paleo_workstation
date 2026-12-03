@@ -138,6 +138,7 @@ class SingleFactorKrigingTests : public QObject
     void softBoundaryClusterContinuity();
     void cancelledBarrierFitPropagatesWithoutIdwFallback();
     void krigingNeighbourhoodClampReceipt();
+    void neighborhoodPrefersVariogramMetric();
 };
 
 // Oracle 1（精确性）：γ(0)=0 口径下普通克里金在采样点无误差通过——对任意块金
@@ -1157,6 +1158,33 @@ void SingleFactorKrigingTests::krigingNeighbourhoodClampReceipt()
   const QueryResult pointClamped = evaluateAt( input, probes, bigK, {} );
   QCOMPARE( pointClamped.status, Status::Ok );
   QVERIFY( hasClampReceipt( pointClamped.issues ) );
+}
+
+
+void SingleFactorKrigingTests::neighborhoodPrefersVariogramMetric()
+{
+  // D2-03：K=1 时沿长变程稍远的井应胜过横切方向的近井。
+  // 走向东西（azimuth=90°），ratio=5：A(10,0) 度量=10，B(0,3) 度量=15，欧氏会错选 B。
+  PreparedInput input = inputWithDomain(
+      { well( "along", 10, 0, 1 ), well( "across", 0, 3, 100 ) }, rect( -2, -2, 12, 12 ) );
+  ResolvedParameters params = krigingParams( 10, 50 );
+  params.krigingMaxPoints = 1;
+  params.krigingMinPoints = 1;
+  params.maxPoints = 1;
+  params.variogramAnisotropyRatio = 5.0;
+  params.variogramAzimuthDeg = 90.0;
+  const GridSpec grid = gridSpec( 5, 5, -0.5, 0.5, 0.2 );
+  // 走 evaluateLocalIdw 以免 resolveVariogram 拟合覆盖显式各向异性。
+  const SurfaceResult surface = evaluateLocalIdw( input, grid, params, {} );
+  QCOMPARE( surface.status, Status::Ok );
+  const std::size_t idx = static_cast<std::size_t>( 2 * 5 + 2 );
+  QVERIFY( idx < surface.values.size() );
+  const double got = surface.values[idx];
+  QVERIFY( std::isfinite( got ) );
+  QVERIFY2( std::abs( got - 1.0 ) < 1.0,
+            qPrintable( QStringLiteral( "expected along-axis well (~1), got %1 (would be ~100 if Euclidean KNN)" ).arg( got ) ) );
+  QVERIFY2( std::abs( got - 100.0 ) > 50.0,
+            qPrintable( QStringLiteral( "Euclidean KNN would return ~100, got %1" ).arg( got ) ) );
 }
 
 QTEST_MAIN( SingleFactorKrigingTests )

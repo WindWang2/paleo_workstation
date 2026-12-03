@@ -33,6 +33,7 @@
 #include "../src/workflow/constraintjobs.h" // #558：job 族完整定义（原内嵌 workflows.h）
 #include "../src/io/constraintstore.h"
 #include <QJsonArray>
+#include <optional>
 
 // 方向18 oracle 5/6/7（编排面）：
 // - kriging/sgs 三段式跑通：DERIVED 登记 + factor 声明 + 产物存在；
@@ -1060,12 +1061,15 @@ void GeostatWorkflowTests::sgsBarrierFullChain()
             QStringLiteral( "wall" ) );
 
   // 输出栅格：屏障列 x=25 保持 nodata（cellSize 2 → 网格 origin x=-4，列 14）。
-  const CatalogVersion *version = nullptr;
+  std::optional<CatalogVersion> version;
   for ( const CatalogAsset &asset : f.catalog.assets() )
-    for ( const CatalogVersion &v : f.catalog.versionsForAsset( asset.id ) )
+  {
+    const QVector<CatalogVersion> versions = f.catalog.versionsForAsset( asset.id );
+    for ( const CatalogVersion &v : versions )
       if ( v.extra.value( QStringLiteral( "algorithm_id" ) ).toString() == QStringLiteral( "paleo:geostat_sgs" ) )
-        version = &v;
-  QVERIFY( version != nullptr );
+        version = v;
+  }
+  QVERIFY( version.has_value() );
   QVector<double> values;
   int cols = 0, rows = 0;
   QVERIFY( readRasterAll( QDir( f.projectDir() ).absoluteFilePath( version->path ), &values, &cols, &rows ) );
@@ -1178,12 +1182,15 @@ void GeostatWorkflowTests::covariateCrossCrsMatchesSameCrs()
     QCOMPARE( wellDiag.value( QStringLiteral( "transform_mode" ) ).toString(),
               QStringLiteral( "short_circuited" ) );
     QCOMPARE( wellDiag.value( QStringLiteral( "sampled" ) ).toInt(), 25 );
-    const CatalogVersion *version = nullptr;
+    std::optional<CatalogVersion> version;
     for ( const CatalogAsset &asset : f.catalog.assets() )
-      for ( const CatalogVersion &v : f.catalog.versionsForAsset( asset.id ) )
+    {
+      const QVector<CatalogVersion> versions = f.catalog.versionsForAsset( asset.id );
+      for ( const CatalogVersion &v : versions )
         if ( v.extra.value( QStringLiteral( "algorithm_id" ) ).toString() == QStringLiteral( "paleo:geostat_cokriging" ) )
-          version = &v;
-    QVERIFY( version != nullptr );
+          version = v;
+    }
+    QVERIFY( version.has_value() );
     QVERIFY( readRasterAll( QDir( f.projectDir() ).absoluteFilePath( version->path ), &baseline,
                             &baselineCols, &baselineRows ) );
   }
@@ -1234,12 +1241,15 @@ void GeostatWorkflowTests::covariateCrossCrsMatchesSameCrs()
     QCOMPARE( cokNode.value( QStringLiteral( "rho_effective" ) ).toDouble(), 0.8 );
     QCOMPARE( cokNode.value( QStringLiteral( "colocated_samples" ) ).toInt(), 25 );
 
-    const CatalogVersion *version = nullptr;
+    std::optional<CatalogVersion> version;
     for ( const CatalogAsset &asset : f.catalog.assets() )
-      for ( const CatalogVersion &v : f.catalog.versionsForAsset( asset.id ) )
+    {
+      const QVector<CatalogVersion> versions = f.catalog.versionsForAsset( asset.id );
+      for ( const CatalogVersion &v : versions )
         if ( v.extra.value( QStringLiteral( "algorithm_id" ) ).toString() == QStringLiteral( "paleo:geostat_cokriging" ) )
-          version = &v;
-    QVERIFY( version != nullptr );
+          version = v;
+    }
+    QVERIFY( version.has_value() );
     QVector<double> values;
     int cols = 0, rows = 0;
     QVERIFY( readRasterAll( QDir( f.projectDir() ).absoluteFilePath( version->path ), &values, &cols, &rows ) );

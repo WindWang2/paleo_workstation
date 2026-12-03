@@ -72,6 +72,7 @@ private slots:
   void variogramThreeArgMatchesTwoArgOnZeroDz();
   void realizationMemoryBudgetRejected();
   void parallelRealizationsMatchSequential();
+  void neighborhoodPrefersAnisotropyMetric();
 };
 
 void GeostatSgs3Tests::strongAnisotropyTallStack()
@@ -402,6 +403,46 @@ void GeostatSgs3Tests::parallelRealizationsMatchSequential()
                     .arg( static_cast<double>( i ) )
                     .toUtf8()
                     .constData() );
+}
+
+
+void GeostatSgs3Tests::neighborhoodPrefersAnisotropyMetric()
+{
+  // A7：K=1 时，垂向更近但度量更远的样本不得挤掉侧向样本。
+  // A 在 (0,0,3) 欧氏=3、垂直比 7 下度量=21；B 在 (10,0,0) 欧氏=度量=10。
+  std::vector<Sample3> samples;
+  samples.push_back(Sample3{0.0, 0.0, 3.0, 1.0, 0});
+  samples.push_back(Sample3{10.0, 0.0, 0.0, 100.0, 0});
+  std::vector<Sgs3Target> targets;
+  targets.push_back(Sgs3Target{0, 0, 0, 0.0, 0.0, 0.0, 0});
+  VariogramModel model;
+  model.type = VariogramModelType::Spherical;
+  model.nugget = 0.0;
+  model.sill = 1.0;
+  model.range = 50;
+  model.verticalRangeRatio = 7;
+  Lattice3Steps steps;
+  steps.x = 1;
+  steps.y = 1;
+  steps.zMin = 1;
+  Sgs3Params params;
+  params.nRealizations = 4;
+  params.seed = 17;
+  params.maxPoints = 1;
+  const Sgs3Result result = sgs3(samples, targets, steps, model, params);
+  QCOMPARE(result.status, Status::Ok);
+  QCOMPARE(static_cast<int>(result.realizations.size()), 4);
+  for (const std::vector<double> &realization : result.realizations)
+  {
+    QCOMPARE(static_cast<int>(realization.size()), 1);
+    QVERIFY(std::isfinite(realization[0]));
+    // 正常得分反变换后应贴近被选中的硬数据 100，而不是垂向近井 1。
+    QVERIFY2(realization[0] > 50.0,
+             QStringLiteral("expected lateral sample (~100), got %1 (Euclidean KNN would pick ~1)")
+                 .arg(realization[0])
+                 .toUtf8()
+                 .constData());
+  }
 }
 
 QTEST_MAIN( GeostatSgs3Tests )

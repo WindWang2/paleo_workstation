@@ -263,10 +263,10 @@ if(PALEO_PYTHON3)
   # #538：函数体规模闸（src/ui 单函数 ≤200 行 + 单文件 ≤1000 行，baseline
   # 只缩不涨）接入 ctest——与 ui_size（只闸 >1000 行文件）互补：本闸管函数体
   # 与冻结值回升/可收紧/可收缩四态。接线时已做只缩不涨对账（删 3 行回到阈值
-  # 内 + 下调 5 个冻结值，见 file-budget-baseline.txt 头注）；残余 5 个回升
-  # 条目在 4 个不属本岗可改范围的文件（editingtoolbar / mappingworkbenchpage
-  # ×2 / attach_compose / compositebody），已在 docs/ci/known-reds.json 登记
-  # （issue #538）——闸门红着接线，不靠上调基线换绿。
+  # 内 + 下调 5 个冻结值，见 file-budget-baseline.txt 头注）。接线时曾计划把
+  # 残余回升记入 known-reds（#538）；此后基线已收敛，check_file_budget.py
+  # --strict 现为 0 新增、0 回升。known-reds.json 仅保留 linux-perf 观察车道
+  # 的计时项，不再登记 file_budget。本闸按 --strict 绿门运行，不靠上调基线换绿。
   add_test(NAME file_budget COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_file_budget.py)
   add_test(NAME file_budget_strict COMMAND ${PALEO_PYTHON3}

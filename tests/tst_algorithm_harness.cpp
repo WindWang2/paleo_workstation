@@ -688,14 +688,16 @@ private slots:
     delete wells;
   }
 
-  // 1e) 地理 CRS：不拒绝（历史兼容），但 Processing feedback 必须给出单位
-  //     原因态（度 ≠ 米）。三个引擎同文案。
+  // 1e) 地理 CRS：Constraint IDW / welldist / distance_transform 一律拒绝
+  //     （与局向/Surfer 同一口径；CELL_SIZE 与距离是地图单位，不是度）。
   void geographicCrsWarningSurfaced()
   {
     auto *wells = AlgorithmTestBase::makePointLayer(
         QStringLiteral( "wells" ),
-        { { QgsPointXY( 0, 0 ), 1.0 }, { QgsPointXY( 4, 4 ), 2.0 } } );
+        { { QgsPointXY( 0, 0 ), 1.0 }, { QgsPointXY( 4, 4 ), 2.0 } },
+        QStringLiteral( "z" ), QStringLiteral( "EPSG:4326" ) );
     QVERIFY( wells->isValid() );
+    QVERIFY( wells->crs().isGeographic() );
 
     const QStringList engines = { QStringLiteral( "paleo:paleo_constraint_idw" ),
                                   QStringLiteral( "paleo:paleo_welldist" ),
@@ -710,12 +712,11 @@ private slots:
       params.insert( QStringLiteral( "OUTPUT" ),
                      mDir.filePath( QStringLiteral( "geo_%1.tif" ).arg(
                          id.section( u':', 1 ) ) ) );
-      QString log, fbText;
-      QVERIFY2( !AlgorithmTestBase::run( id, params, &log, nullptr, &fbText ).isEmpty(),
-                qPrintable( log ) );
-      QVERIFY2( fbText.contains( QStringLiteral( "geographic" ) ) &&
-                    fbText.contains( QStringLiteral( "degrees" ) ),
-                qPrintable( QStringLiteral( "%1: %2" ).arg( id, fbText ) ) );
+      QString log;
+      QVERIFY2( AlgorithmTestBase::run( id, params, &log ).isEmpty(),
+                qPrintable( QStringLiteral( "%1 must reject geographic CRS: %2" ).arg( id, log ) ) );
+      QVERIFY2( log.contains( QStringLiteral( "经纬度必须先投影" ) ),
+                qPrintable( QStringLiteral( "%1: %2" ).arg( id, log ) ) );
     }
     delete wells;
   }
@@ -820,10 +821,13 @@ private slots:
                   QStringLiteral( "paleo:paleo_constraint_idw" ), params, &log, &fb ).isEmpty(),
               "canceled run must fail" );
     QVERIFY2( log.contains( QStringLiteral( "Canceled" ) ), qPrintable( log ) );
-    // GTiff 未写块读回 = nodata 需要 GDAL>=3.x（稀疏块按 nodata 填充）；
-    // 本仓 vendored QGIS 4.2 面的 GDAL 满足。
-    // 未写块 = nodata；若 BFS 不可取消，第 0 行会写出混合值（有限正值）。
-    QCOMPARE( AlgorithmTestBase::rasterCell( out, 0, 0 ), -9999.0f );
+    // 连通分量标号在创建输出栅格之前（避免拒绝路径留下空文件）。取消若发生
+    // 在标号阶段，则没有输出文件；若发生在写出中，未写块读回 nodata。
+    // 两种情况都不含插值值。若不可取消，第 0 行会写出有限值。
+    if ( QFile::exists( out ) && QFile( out ).size() > 0 )
+      QCOMPARE( AlgorithmTestBase::rasterCell( out, 0, 0 ), -9999.0f );
+    else
+      QVERIFY( !QFile::exists( out ) || QFile( out ).size() == 0 );
 
     delete wells;
     delete typed;

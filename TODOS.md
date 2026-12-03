@@ -185,7 +185,7 @@ AppContext 的工程打开编排涉及锁、journal、manifest、工区规则和
 
 - 净毛比/有效厚度需专家明确有效层判据，不能用砂厚代替净厚。
 - 测井孔渗统计需定义曲线助记名、层段加权和单位后再接入。
-- SGS 逐线屏障语义与协变量栅格跨 CRS 采样仍需实现。
+- SGS 逐线屏障语义与协变量栅格跨 CRS 采样已在 P3 落地（PR #914），见 [P3 地统计输入](docs/progress/p3-geostat-inputs-20261108.md)；净毛比/孔渗统计仍待专家判据。
 - 依据：[单因素工作流](docs/workflows/SINGLE_FACTOR.md)。
 
 ## P3 — 逐断块变差拟合与打印排版

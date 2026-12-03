@@ -360,6 +360,9 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
       if (paleo::curve_expr_tools::isCurveExpressionTool(name))
       {
         const QString code = paleo::curve_expr_tools::validateCurveExpressionToolArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       if (paleo::well_cluster_tools::isWellClusterTool(name))
       {
         const QString code = paleo::well_cluster_tools::validateWellClusterToolArguments(name, arguments);
@@ -448,6 +451,7 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString ceCode = paleo::curve_expr_tools::validateCurveExpressionToolArguments(name, arguments, &ceField);
     if (!ceCode.isEmpty())
       return fail(ceCode, ceField);
+  }
   if (paleo::well_cluster_tools::isWellClusterTool(name)) {
     const QString wcCode = paleo::well_cluster_tools::validateWellClusterToolArguments(name, arguments);
     if (!wcCode.isEmpty())
@@ -973,6 +977,8 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.target=QStringLiteral("workflow/aichattoolrunner_curveexpression:runCurveExpressionRead");
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示");
+    return out;
+  }
   if(name==QLatin1String(paleo::well_cluster_tools::kComputeTool)) {
     out.target=QStringLiteral("workflow/aichattoolrunner_wellcluster:runWellCluster");
     out.status=AiToolDispatchStatus::Routed;

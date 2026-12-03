@@ -271,6 +271,14 @@ private slots:
 
     Seen seen;
     int turnIndex = 0;
+    bool m1Declared = false;
+    QVector<int> m1DeclarationExpectation;
+    const auto selectM1 = [&] {
+      const QJsonArray tools{ QString::fromLatin1( kComputeTool ), QString::fromLatin1( kReadTool ) };
+      return makeCall( "select", QLatin1String( "paleo.select_tools" ),
+                       QJsonObject{ { QStringLiteral( "mode" ), QStringLiteral( "add" ) },
+                                    { QStringLiteral( "tools" ), tools } } );
+    };
     const auto base = [&]( const QString &reqId, const QString &intent ) {
       return QJsonObject{ { QStringLiteral( "client_request_id" ), reqId }, { QStringLiteral( "publish_intent" ), intent },
                           { QStringLiteral( "contract_version" ), 1 }, { QStringLiteral( "binding_mode" ), QStringLiteral( "pinned-value" ) } };
@@ -297,14 +305,27 @@ private slots:
     };
     model.script = [&]( const QVector<Delivered> &turn, QString *text ) -> QVector<ToolCall> {
       if( turn.isEmpty() )
+        m1Declared = false;
+      for( const Delivered &d : turn )
+        if( d.name == QLatin1String( "paleo.select_tools" ) )
+          m1Declared = true;
+      m1DeclarationExpectation.append( m1Declared ? 1 : 0 );
+
+      if( turn.isEmpty() )
+      {
+        if( turnIndex == 0 || turnIndex == 2 )
+          return { selectM1(), makeCall( turnIndex == 0 ? "c1" : "c7",
+                                         QStringLiteral( "paleo.query_project" ),
+                                         QJsonObject{ { QStringLiteral( "topic" ), QStringLiteral( "wells" ) } } ) };
+        return { selectM1() };
+      }
+      if( turn.size() == 1 && turn.last().name == QLatin1String( "paleo.select_tools" ) )
       {
         switch( turnIndex )
         {
         case 1:
           return { makeCall( "c5", QString::fromLatin1( kReadTool ),
                              QJsonObject{ { QStringLiteral( "operation_id" ), seen.fitId }, { QStringLiteral( "view" ), QStringLiteral( "model" ) }, { QStringLiteral( "count" ), 2 } } ) };
-        case 2:
-          return { makeCall( "c7", QStringLiteral( "paleo.query_project" ), QJsonObject{ { QStringLiteral( "topic" ), QStringLiteral( "wells" ) } } ) };
         case 3:
           return { makeCall( "c11", QString::fromLatin1( kComputeTool ),
                              [ & ]() {
@@ -325,10 +346,16 @@ private slots:
                    makeCall( "r3", QString::fromLatin1( kComputeTool ), numericSeed ) };
         }
         default:
-          return { makeCall( "c1", QStringLiteral( "paleo.query_project" ), QJsonObject{ { QStringLiteral( "topic" ), QStringLiteral( "wells" ) } } ) };
+          seen.problem = QStringLiteral( "unexpected tool-selection round" );
+          *text = seen.problem;
+          return {};
         }
       }
-      const Delivered &only = turn.last();
+      QVector<Delivered> toolTurn;
+      for( const Delivered &d : turn )
+        if( d.name != QLatin1String( "paleo.select_tools" ) )
+          toolTurn.append( d );
+      const Delivered &only = toolTurn.last();
       const auto collectWell = [&]( const QString &name, QJsonObject *wellRef ) {
         for( const QJsonValue &v : only.payload.value( QStringLiteral( "wells" ) ).toArray() )
           if( v.toObject().value( QStringLiteral( "name" ) ).toString() == name )
@@ -345,7 +372,7 @@ private slots:
       switch( turnIndex )
       {
       case 0:
-        switch( turn.size() )
+        switch( toolTurn.size() )
         {
         case 1:
           collectWell( QStringLiteral( "WPI_A" ), &seen.wellA );
@@ -375,7 +402,7 @@ private slots:
         }
       case 1:
       {
-        if( turn.size() == 1 )
+        if( toolTurn.size() == 1 )
         {
           if( only.payload.value( QStringLiteral( "code" ) ).toString() != QLatin1String( "ok" ) )
           {
@@ -407,7 +434,7 @@ private slots:
         return {};
       }
       case 2:
-        switch( turn.size() )
+        switch( toolTurn.size() )
         {
         case 1:
           collectWell( QStringLiteral( "WPI_B" ), &seen.wellB );
@@ -439,7 +466,7 @@ private slots:
         *text = QStringLiteral( "publish=%1" ).arg( only.envelope.value( QStringLiteral( "commitState" ) ).toString() );
         return {};
       default:
-        for( const Delivered &result : turn )
+        for( const Delivered &result : toolTurn )
         {
           if( result.name != QLatin1String( kComputeTool ) )
             continue;
@@ -463,8 +490,8 @@ private slots:
     // Turn 1: wells → well_curves → FIT prepare → compute-only
     runTurn( QStringLiteral( "Fit a 2-cluster model on WPI_A GR/RHOB" ) );
     QCOMPARE( rounds.size(), 5 );
-    QCOMPARE( requested.size(), 4 );
-    QCOMPARE( results.size(), 4 );
+    QCOMPARE( requested.size(), 5 );
+    QCOMPARE( results.size(), 5 );
     for( const QList<QVariant> &r : results )
       QVERIFY2( r.at( 1 ).toBool(), qPrintable( r.at( 2 ).toString() ) );
     QVERIFY( !seen.fitId.isEmpty() );
@@ -506,7 +533,7 @@ private slots:
     ++turnIndex;
     runTurnOn( restartedChat, restartedErrors, QStringLiteral( "Publish the applied clusters" ) );
     QVERIFY( !seen.pubId.isEmpty() );
-    QCOMPARE( restartedResults.size(), 1 );
+    QCOMPARE( restartedResults.size(), 2 );
     QVERIFY2( restartedResults.first().at( 1 ).toBool(), qPrintable( restartedResults.first().at( 2 ).toString() ) );
     QCOMPARE( int( fix.catalog.versions().size() ), versionsBefore + 4 );
 
@@ -519,11 +546,13 @@ private slots:
     QVERIFY( seen.rejected.value( QStringLiteral( "numeric-seed" ) ).code().contains( QLatin1String( "cluster_seed_invalid" ) ) );
     QCOMPARE( int( fix.catalog.versions().size() ), versionsBefore + 4 );
 
-    for( const QJsonObject &body : model.bodies )
+    QCOMPARE( model.bodies.size(), m1DeclarationExpectation.size() );
+    for( int bodyIndex = 0; bodyIndex < model.bodies.size(); ++bodyIndex )
     {
+      const QJsonObject &body = model.bodies[bodyIndex];
       const QJsonArray tools = body.value( QStringLiteral( "tools" ) ).toArray();
-      QCOMPARE( countTool( tools, QString::fromLatin1( kComputeTool ) ), 1 );
-      QCOMPARE( countTool( tools, QString::fromLatin1( kReadTool ) ), 1 );
+      QCOMPARE( countTool( tools, QString::fromLatin1( kComputeTool ) ), m1DeclarationExpectation[bodyIndex] );
+      QCOMPARE( countTool( tools, QString::fromLatin1( kReadTool ) ), m1DeclarationExpectation[bodyIndex] );
       const QString wire = compactJson( body );
       QVERIFY( !wire.contains( QLatin1String( "host_tool_bindings" ) ) );
       QVERIFY( !wire.contains( QLatin1String( "host_turn_id" ) ) );

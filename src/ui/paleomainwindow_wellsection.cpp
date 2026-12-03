@@ -201,7 +201,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     const metadata::WellSectionRecord rec =
         m_wellSectionStore->save(QString::fromLatin1(kSectionId), panel->wellIds(),
                                  toStoreOverrides(panel->linkOverrides()),
-                                 panel->depthDomain(), panel->spacingMode(),
+                                 panel->depthDomain(), panel->persistentSpacingMode(),
                                  &err);
     if (!rec.valid())
       QgsMessageLog::logMessage(tr("连井剖面编辑保存失败：%1").arg(err),

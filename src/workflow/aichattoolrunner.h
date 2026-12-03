@@ -22,6 +22,7 @@ namespace paleo::agent::navigation {class AgentNavigation;}
 namespace paleo::agent::welldisplay {class AgentWellDisplay;}
 namespace paleo::agent::seismicdisplay {class AgentSeismicDisplay;}
 namespace paleo::agent::seismic3ddisplay {class AgentSeismic3DDisplay;}
+namespace paleo::agent::wellsectiondisplay {class AgentWellSectionDisplay;}
 namespace paleo::document {struct SourceRef;struct SourceRecord;struct TimeDepthCandidatePage;}
 
 // workflow/ — 聊天领域工具执行器（方向61）。
@@ -145,6 +146,9 @@ public:
                                std::function<QString()> executionGate = {});
   // M5：宿主注入的已加载主三维场景显示编排（组装根安装）；owner 守卫寿命。
   void setSeismic3DDisplay(paleo::agent::seismic3ddisplay::AgentSeismic3DDisplay *display, QObject *owner);
+  // M2：宿主注入的主连井图件显示与检查编排（生产实现 workflow/agentwellsectiondisplay，
+  // 组装根安装）。owner 守卫寿命；接入/撤除算绑定变化（作废在途资格）。
+  void setWellSectionDisplay(paleo::agent::wellsectiondisplay::AgentWellSectionDisplay *display, QObject *owner);
   void setResultSession(const QString &session);
   QJsonObject modelResult(const ChatToolCall &call, const QString &rawJson,
                          bool ok, int maxBytes);
@@ -218,6 +222,9 @@ private:
   void runSeismicDisplayTool(const QString &name, const QJsonObject &args);
   // M5：已加载主三维场景显示与缓存检查（精确八名）——宿主效果门与 typed adapter 委托。
   void runSeismic3DDisplayTool(const QString &name, const QJsonObject &args);
+  // M2：已加载连井图件显示与结构化检查原子（精确八名）——宿主效果门（查询 Read /
+  // 显示修改 Read|Presentation）复核 + 编排委托（实现：aichattoolrunner_wellsectiondisplay.cpp）。
+  void runWellSectionDisplayTool(const QString &name, const QJsonObject &args);
   // J1：原生测井岩石物理曲线原子（compute，精确名）——宿主 prepare→start 的能力链
   // 与回包冻结事实；typed 读取（Read，精确名）——记录准入 + 认证分页 + 有界行页
   //（实现：aichattoolrunner_petrophys.cpp）。
@@ -322,6 +329,10 @@ private:
   std::function<QString()> m_selectionExecutionGate;
   paleo::agent::seismic3ddisplay::AgentSeismic3DDisplay *m_seismic3DDisplay = nullptr;
   QPointer<QObject> m_seismic3DDisplayOwner;
+  // M2：连井图件显示与检查编排（非拥有；owner QPointer 守卫，供给变化随
+  // bindingRevision 作废资格）。
+  paleo::agent::wellsectiondisplay::AgentWellSectionDisplay *m_wellSectionDisplay = nullptr;
+  QPointer<QObject> m_wellSectionDisplayOwner;
 };
 
 // 装配/测试侧的简称（Context 语义上独立于 runner 实例存在）。

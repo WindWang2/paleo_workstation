@@ -25,6 +25,7 @@ void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "welldisplaytools.h" // K2：精确名称集合（isWellDisplayTool）与七工具声明/嵌套严格校验
 #include "seismicdisplaytools.h" // L2：精确名称集合（isSeismicDisplayTool）与七工具声明/嵌套严格校验
 #include "seismic3ddisplaytools.h" // M5：精确名称集合与八工具声明/嵌套严格校验
+#include "wellsectiondisplaytools.h" // M2：精确名称集合（isWellSectionDisplayTool）与八工具声明/严格校验
 #include "unitonnxtools.h" // I2：unit.onnx_predict（工具工厂与形状/就绪校验在本文件族）
 #include "petrophystools.h" // J1：paleo.petrophysics_curve / paleo.petrophysics_curve_read（工具工厂、嵌套 schema、严格校验、就绪委托）
 #include "traceinversiontools.h" // K1：受管单道相对阻抗反演原子（inputs / compute / read）
@@ -162,6 +163,7 @@ QJsonObject AiToolSpec::toJsonSchema() const {
   if(paleo::agent::seismicdisplay::isSeismicDisplayTool(name))return paleo::agent::seismicdisplay::seismicDisplayToolSchema(*this);
   if(name==QLatin1String(paleo::chat::kSelectToolsTool))return paleo::chat::toolSelectionParametersSchema();
   if(paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(name))return paleo::agent::seismic3ddisplay::seismic3DDisplayToolSchema(*this);
+  if(paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name))return paleo::agent::wellsectiondisplay::wellSectionDisplayToolSchema(*this);
   if(name==QLatin1String("paleo.well_facies_prediction"))return paleo::wellfacies::requestJsonSchema();
   QJsonObject schema;
   schema.insert(QStringLiteral("type"), QStringLiteral("object"));
@@ -326,6 +328,13 @@ QString AiToolSpec::validateParameters(const QJsonObject &arguments) const {
         if (!code.isEmpty())
           return code;
       }
+      // M2：同口径——连井图件显示与检查原子的未知键/句柄/patch 形状给出机器码。
+      if (paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name))
+      {
+        const QString code = paleo::agent::wellsectiondisplay::validateWellSectionDisplayArguments(name, arguments);
+        if (!code.isEmpty())
+          return code;
+      }
       // J1：未知键先交严格解码器——自授权限键（approved/actor/caller_scope）等
       // 必须给出机器码（untrusted_authority），而不是泛化的"未知参数"文案。
       if (paleo::petrophys_tools::isPetrophysTool(name))
@@ -409,6 +418,13 @@ QString AiToolSpec::validateExternalArguments(const QJsonObject &arguments, QStr
     const QString s3dCode = paleo::agent::seismic3ddisplay::validateSeismic3DDisplayArguments(name, arguments, &s3dField);
     if (!s3dCode.isEmpty())
       return fail(s3dCode, s3dField);
+  }
+  // M2：八工具先走独立严格契约校验——句柄/token 形状、patch 形状、互斥分支与量程关系。
+  if (paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name)) {
+    QString wsField;
+    const QString wsCode = paleo::agent::wellsectiondisplay::validateWellSectionDisplayArguments(name, arguments, &wsField);
+    if (!wsCode.isEmpty())
+      return fail(wsCode, wsField);
   }
   if (paleo::trace_inversion_tools::isTraceInversionTool(name)) {
     const QString invCode = paleo::trace_inversion_tools::validateTraceInversionToolArguments(name, arguments);
@@ -746,6 +762,8 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   appendAgentSeismicDisplayTools(specs);
   // M5：已加载主三维地震场景显示与缓存检查原子（精确八名）。
   appendAgentSeismic3DDisplayTools(specs);
+  // M2：已加载主连井图件显示与结构化检查原子（精确八名）。
+  appendAgentWellSectionDisplayTools(specs);
   // K1：受管单道相对阻抗反演原子（inputs / compute / read），精确三名。
   paleo::trace_inversion_tools::appendAgentTraceInversionTools(specs);
   // L1：受管井曲线合成地震记录原子（inputs / compute / read），精确三名。
@@ -865,6 +883,15 @@ AiToolDispatch dispatchAiTool(const QString &name,
     out.status=AiToolDispatchStatus::Routed;
     out.note=QObject::tr("已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，"
                          "修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好");
+    return out;
+  }
+  // M2：连井图件显示与结构化检查原子——精确八名（isWellSectionDisplayTool），
+  // 只作用于已加载主 WellSectionPanel（不登记 fence 子图，不新增选井/取数）。
+  if(paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name)) {
+    out.target=QStringLiteral("workflow/agentwellsectiondisplay + ui/agentwellsectiondisplayadapter + WellSectionPanel");
+    out.status=AiToolDispatchStatus::Routed;
+    out.note=QObject::tr("已加载主连井图件的结构化检查与临时显示调整：查询与检查效果恒 Read，"
+                         "显示修改经宿主 Read|Presentation 门；临时覆盖不写入持久配置或工程库");
     return out;
   }
   if(name.startsWith(QLatin1String("paleo.operation_")) || name==QLatin1String("paleo.tile_classification_v2")) {

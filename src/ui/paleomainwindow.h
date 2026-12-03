@@ -277,6 +277,10 @@ class PaleoMainWindow : public SARibbonMainWindow
     // M5：主三维场景显示适配器工厂——只登记主窗持有的 m_seismic3dPanel，
     // 幂等；不扫描全应用、不创建/显示视图。
     class AgentSeismic3DDisplayAdapter *attachAgentSeismic3DDisplay();
+    // M2：连井图件显示适配器工厂——把主窗持有的主 WellSectionPanel（不登记
+    // WellSectionFenceWidget 子面板）装进 AgentWellSectionDisplayAdapter（窄接线，
+    // parent=主窗；幂等）。主面板未建的小环境返回 nullptr。
+    class AgentWellSectionDisplayAdapter *attachAgentWellSectionDisplay();
     // 方向68：Python 脚本面——底栏加「Python 脚本」+「Python REPL（实验性）」
     // 页签，挂 AppContext 持有的 PythonConsoleController。返回脚本面板指针，
     // 供组装根把 importRequested 接到 DataImportService（视图不碰 io）。幂等。

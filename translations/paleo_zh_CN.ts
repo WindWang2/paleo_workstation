@@ -43457,6 +43457,174 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>1–64 个 {row,column}，均为非负 32 位整数</source>
         <translation>1–64 个 {row,column}，均为非负 32 位整数</translation>
     </message>
+    <message>
+        <source>effective_tops 是否附带原始加载分层计数与摘要</source>
+        <translation>effective_tops 是否附带原始加载分层计数与摘要</translation>
+    </message>
+    <message>
+        <source>fit=适应窗口；window=显式显示深度区间</source>
+        <translation>fit=适应窗口；window=显式显示深度区间</translation>
+    </message>
+    <message>
+        <source>下一页游标</source>
+        <translation>下一页游标</translation>
+    </message>
+    <message>
+        <source>临时调整纸面主题（classic/colored/print）、井距模式（equal/proportional）与平均缝宽（48–600 px；开地震 ≥140）。不重排井序，不重新取数，不写入持久偏好。</source>
+        <translation>临时调整纸面主题（classic/colored/print）、井距模式（equal/proportional）与平均缝宽（48–600 px；开地震 ≥140）。不重排井序，不重新取数，不写入持久偏好。</translation>
+    </message>
+    <message>
+        <source>主连井图件临时句柄（来自 paleo.section_view_list；关闭重开即失效）</source>
+        <translation>主连井图件临时句柄（来自 paleo.section_view_list；关闭重开即失效）</translation>
+    </message>
+    <message>
+        <source>井距模式：equal=等距，proportional=坐标比例（仅显示比例）</source>
+        <translation>井距模式：equal=等距，proportional=坐标比例（仅显示比例）</translation>
+    </message>
+    <message>
+        <source>分页候选种类：wells/tracks/datum_candidates/gaps</source>
+        <translation>分页候选种类：wells/tracks/datum_candidates/gaps</translation>
+    </message>
+    <message>
+        <source>分页游标</source>
+        <translation>分页游标</translation>
+    </message>
+    <message>
+        <source>列出已加载连井图件</source>
+        <translation>列出已加载连井图件</translation>
+    </message>
+    <message>
+        <source>只读列举主连井面板及状态（ready/busy/empty/hidden），签发临时 view_ref。不打开窗口、不选井、不读取文件、不登记栅状子图。</source>
+        <translation>只读列举主连井面板及状态（ready/busy/empty/hidden），签发临时 view_ref。不打开窗口、不选井、不读取文件、不登记栅状子图。</translation>
+    </message>
+    <message>
+        <source>只读获取当前已接管主连井图件的 content_ref、state_token、frame_ref、井序、轨道与曲线句柄、基准面、布局、实际视窗及可分页候选。不触发取数或图片解码。</source>
+        <translation>只读获取当前已接管主连井图件的 content_ref、state_token、frame_ref、井序、轨道与曲线句柄、基准面、布局、实际视窗及可分页候选。不触发取数或图片解码。</translation>
+    </message>
+    <message>
+        <source>可选清除组列表：theme/spacing/gap/tracks/datum/window（省略=全部）</source>
+        <translation>可选清除组列表：theme/spacing/gap/tracks/datum/window（省略=全部）</translation>
+    </message>
+    <message>
+        <source>图件内容句柄（来自最近一次 section_view_get/inspect/修改回执；换井或地震刷新即失效）</source>
+        <translation>图件内容句柄（来自最近一次 section_view_get/inspect/修改回执；换井或地震刷新即失效）</translation>
+    </message>
+    <message>
+        <source>在当前 MD/TVD 深度域内临时切换 depth/elevation/flatten，不切换深度域或改写源深度。elevation 检查各井有限 KB（0 合法）；flatten 仅接受有效 datum_ref，缺顶或同名多顶在提交前拒绝。</source>
+        <translation>在当前 MD/TVD 深度域内临时切换 depth/elevation/flatten，不切换深度域或改写源深度。elevation 检查各井有限 KB（0 合法）；flatten 仅接受有效 datum_ref，缺顶或同名多顶在提交前拒绝。</translation>
+    </message>
+    <message>
+        <source>基准面模式：depth/elevation/flatten</source>
+        <translation>基准面模式：depth/elevation/flatten</translation>
+    </message>
+    <message>
+        <source>对已登记轨道/曲线句柄做临时显示投影：道宽（24–200 px）、临时显隐、道序、曲线量程（min&lt;max）、对数刻度（min&gt;0）与颜色（#RRGGBB）。保持原数据依赖，不增删轨道或触发取数；活动图片道期间拒绝变更。</source>
+        <translation>对已登记轨道/曲线句柄做临时显示投影：道宽（24–200 px）、临时显隐、道序、曲线量程（min&lt;max）、对数刻度（min&gt;0）与颜色（#RRGGBB）。保持原数据依赖，不增删轨道或触发取数；活动图片道期间拒绝变更。</translation>
+    </message>
+    <message>
+        <source>已加载主连井图件的结构化检查与临时显示调整：查询与检查效果恒 Read，显示修改经宿主 Read|Presentation 门；临时覆盖不写入持久配置或工程库</source>
+        <translation>已加载主连井图件的结构化检查与临时显示调整：查询与检查效果恒 Read，显示修改经宿主 Read|Presentation 门；临时覆盖不写入持久配置或工程库</translation>
+    </message>
+    <message>
+        <source>平均缝宽（px，%1–%2）</source>
+        <translation>平均缝宽（px，%1–%2）</translation>
+    </message>
+    <message>
+        <source>拉平候选句柄（mode=flatten 时必填，取自 datum_candidates）</source>
+        <translation>拉平候选句柄（mode=flatten 时必填，取自 datum_candidates）</translation>
+    </message>
+    <message>
+        <source>按组清除当前连井图件中仍归助手所有的临时显示覆盖，归还用户基底；已被用户在原生界面接管的组保持用户值。幂等返回 restored/taken_over 与新 state_token。</source>
+        <translation>按组清除当前连井图件中仍归助手所有的临时显示覆盖，归还用户基底；已被用户在原生界面接管的组保持用户值。幂等返回 restored/taken_over 与新 state_token。</translation>
+    </message>
+    <message>
+        <source>显示修订令牌（来自同一图件最近一次 section_view_get/inspect/修改回执）</source>
+        <translation>显示修订令牌（来自同一图件最近一次 section_view_get/inspect/修改回执）</translation>
+    </message>
+    <message>
+        <source>显示坐标框架句柄（window 模式必填）</source>
+        <translation>显示坐标框架句柄（window 模式必填）</translation>
+    </message>
+    <message>
+        <source>显示深度底界（m，须大于 display_top）</source>
+        <translation>显示深度底界（m，须大于 display_top）</translation>
+    </message>
+    <message>
+        <source>显示深度顶界（m，window 模式必填）</source>
+        <translation>显示深度顶界（m，window 模式必填）</translation>
+    </message>
+    <message>
+        <source>有界只读检查当前绘制状态：effective_tops=有效层顶及场景坐标与来源种类，gap_links=井间有效连线与改接状态，curve_availability=已载曲线元数据摘要。严格区分原始分层与地震对比替换层顶，无测斜不伪造 TVD。</source>
+        <translation>有界只读检查当前绘制状态：effective_tops=有效层顶及场景坐标与来源种类，gap_links=井间有效连线与改接状态，curve_availability=已载曲线元数据摘要。严格区分原始分层与地震对比替换层顶，无测斜不伪造 TVD。</translation>
+    </message>
+    <message>
+        <source>检查类别：effective_tops/gap_links/curve_availability</source>
+        <translation>检查类别：effective_tops/gap_links/curve_availability</translation>
+    </message>
+    <message>
+        <source>检查连井图件结构化事实</source>
+        <translation>检查连井图件结构化事实</translation>
+    </message>
+    <message>
+        <source>每页条目（1–%1）</source>
+        <translation>每页条目（1–%1）</translation>
+    </message>
+    <message>
+        <source>清除连井图件临时显示覆盖</source>
+        <translation>清除连井图件临时显示覆盖</translation>
+    </message>
+    <message>
+        <source>纸面主题预设</source>
+        <translation>纸面主题预设</translation>
+    </message>
+    <message>
+        <source>读取连井图件状态</source>
+        <translation>读取连井图件状态</translation>
+    </message>
+    <message>
+        <source>调整连井图件基准面</source>
+        <translation>调整连井图件基准面</translation>
+    </message>
+    <message>
+        <source>调整连井图件布局与主题</source>
+        <translation>调整连井图件布局与主题</translation>
+    </message>
+    <message>
+        <source>调整连井图件显示视窗</source>
+        <translation>调整连井图件显示视窗</translation>
+    </message>
+    <message>
+        <source>调整连井既有轨道显示</source>
+        <translation>调整连井既有轨道显示</translation>
+    </message>
+    <message>
+        <source>调整连井视窗：fit=原生适应窗口，window=带当前 frame_ref 的显示深度区间 [m]；可选 start_well_ref/end_well_ref 限定当前井序中的连续井范围并水平滚动。改基准面后旧 frame_ref 失效。</source>
+        <translation>调整连井视窗：fit=原生适应窗口，window=带当前 frame_ref 的显示深度区间 [m]；可选 start_well_ref/end_well_ref 限定当前井序中的连续井范围并水平滚动。改基准面后旧 frame_ref 失效。</translation>
+    </message>
+    <message>
+        <source>轨道显示补丁列表（1–%1 条）</source>
+        <translation>轨道显示补丁列表（1–%1 条）</translation>
+    </message>
+    <message>
+        <source>连续井区间结束井句柄（须与 start_well_ref 成对提供）</source>
+        <translation>连续井区间结束井句柄（须与 start_well_ref 成对提供）</translation>
+    </message>
+    <message>
+        <source>连续井区间起始井句柄（须与 end_well_ref 成对提供）</source>
+        <translation>连续井区间起始井句柄（须与 end_well_ref 成对提供）</translation>
+    </message>
+    <message>
+        <source>限定井间缝句柄（gap_links 可选）</source>
+        <translation>限定井间缝句柄（gap_links 可选）</translation>
+    </message>
+    <message>
+        <source>限定单井句柄（effective_tops/curve_availability 可选）</source>
+        <translation>限定单井句柄（effective_tops/curve_availability 可选）</translation>
+    </message>
+    <message>
+        <source>限定轨道句柄（curve_availability 可选）</source>
+        <translation>限定轨道句柄（curve_availability 可选）</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>

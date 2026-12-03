@@ -255,6 +255,10 @@ void TestAiChatProjectQuery::toolTableGainsQueryAndLineageSpecs() {
     "paleo.seismic3d_view_set_camera", "paleo.seismic3d_view_set_render",
     "paleo.seismic3d_view_set_transfer", "paleo.seismic3d_view_set_overlays",
     "paleo.seismic3d_view_clear_overrides",
+    // M2：已加载连井图件显示与结构化检查原子（精确八名）。
+    "paleo.section_view_list", "paleo.section_view_get", "paleo.section_view_inspect",
+    "paleo.section_view_set_layout", "paleo.section_view_set_tracks", "paleo.section_view_set_datum",
+    "paleo.section_view_set_window", "paleo.section_view_clear_overrides",
     // I1：地统计原子工具。
     "paleo.geostat_kriging", "paleo.geostat_sgs",
     // M3：有预算按需声明选择工具。

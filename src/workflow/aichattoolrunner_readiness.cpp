@@ -16,6 +16,8 @@
 #include "ai/chat/seismic3ddisplaytools.h" // M5
 #include "agentseismicdisplay.h" // L2
 #include "agentseismic3ddisplay.h" // M5
+#include "ai/chat/wellsectiondisplaytools.h" // M2
+#include "agentwellsectiondisplay.h" // M2
 #include "qgis/agentmapdisplayadapter.h"
 #include "ai/onnxpredictionservice.h"
 #include "catalog/datacatalog.h"
@@ -122,11 +124,13 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
   // 无 provider 不广播（不落入旧适配器默认放行）。
   const bool seismicDisplayTool=paleo::agent::seismicdisplay::isSeismicDisplayTool(name);
   const bool seismic3DDisplayTool=paleo::agent::seismic3ddisplay::isSeismic3DDisplayTool(name);
+  // M2：连井图件显示与检查原子同口径——效果门与视图 provider 都在宿主侧，无宿主/
+  // 无 provider 不广播（不落入旧适配器默认放行）。
+  const bool wellSectionDisplayTool=paleo::agent::wellsectiondisplay::isWellSectionDisplayTool(name);
   const bool traceInversionTool=paleo::trace_inversion_tools::isTraceInversionTool(name);
   const bool syntheticTool=paleo::synthetic_tools::isSyntheticTool(name);
   const bool curveExpressionTool=paleo::curve_expr_tools::isCurveExpressionTool(name);
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !traceInversionTool && !syntheticTool && !curveExpressionTool) {result.ready=true;return result;}
-  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !seismic3DDisplayTool && !traceInversionTool && !syntheticTool) {result.ready=true;return result;}
+  if(!context.requireCapabilityHost && !python && !operationList && !mapDisplay && !mapObs && !navigationTool && !petrophysTool && !wellDisplayTool && !seismicDisplayTool && !seismic3DDisplayTool && !wellSectionDisplayTool && !traceInversionTool && !syntheticTool && !curveExpressionTool) {result.ready=true;return result;}
   if(spec.legacyAdapter)return fail("legacy_tool_requires_versioned_adapter");
   if(!context.capabilityHost)return fail("host_unavailable");
   const auto live = context.capabilityHost->context();
@@ -217,6 +221,16 @@ AiChatToolRunner::ToolReadiness AiChatToolRunner::readinessForSpecInContext(cons
     if(!m_seismic3DDisplay || m_seismic3DDisplayOwner.isNull())
       return fail("seismic3d_display_provider_unavailable");
     if(const QString reason=m_seismic3DDisplay->unavailabilityReason(name);!reason.isEmpty())
+      return fail(reason);
+    result.ready=true;return result;
+  }
+  // M2：连井图件显示与检查原子——provider 存在性与直接调用同因（readiness 广播与
+  // 执行同一来源）；效果门已在上方 checkContext(effects) 完成（查询/检查 Read、
+  // 显示修改 Read|Presentation——只读/无身份/恢复态工程不广播修改工具）。
+  if(wellSectionDisplayTool) {
+    if(!m_wellSectionDisplay || m_wellSectionDisplayOwner.isNull())
+      return fail("wellsection_display_provider_unavailable");
+    if(const QString reason=m_wellSectionDisplay->unavailabilityReason(name);!reason.isEmpty())
       return fail(reason);
     result.ready=true;return result;
   }

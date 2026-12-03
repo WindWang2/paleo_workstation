@@ -23,6 +23,8 @@ class QMenu;
 class QAction;
 class SelectionContext;
 
+namespace wellsectionui { class WellSectionAgentDisplay; }
+
 class WellSectionPanel : public QWidget
 {
   Q_OBJECT
@@ -34,6 +36,7 @@ class WellSectionPanel : public QWidget
       QString alignmentStatus;
     };
     explicit WellSectionPanel(SelectionContext *ctx, QWidget *parent = nullptr);
+    ~WellSectionPanel() override;
 
     void setWellChoices(const QVector<WellChoice> &choices);
     void setMnemonicChoices(const QStringList &mnemonics);
@@ -144,6 +147,16 @@ class WellSectionPanel : public QWidget
     // 测试直接驱动该动作断言预览跟随权威态）。
     void moveWell(int from, int to);
 
+    // ---- M2：Agent 临时显示访问与持久化隔离只读面 ----
+    const wellsectionui::RenderState &renderState() const { return m_st; }
+    wellsectionui::View *graphicsView() const { return m_view; }
+    bool isAutofit() const { return m_autofit; }
+    bool isBusy() const { return m_busy; }
+    wellsection::SpacingMode persistentSpacingMode() const;
+    wellsection::SectionTemplate effectiveSectionTemplate() const;
+    wellsectionui::WellSectionAgentDisplay *agentDisplay();
+    wellsectionui::WellSectionAgentDisplay *agentDisplayIfCreated() const { return m_agentDisplay; }
+
   signals:
     void timeDepthSettingsRequested(const QStringList &ids);
     void dataRequested(const QStringList &wellIds, const QStringList &mnemonics);
@@ -172,6 +185,25 @@ class WellSectionPanel : public QWidget
     void topsSourceChanged(const QString &assetId);
 
   private:
+    friend class wellsectionui::WellSectionAgentDisplay;
+    struct AgentInternalGuard {
+      wellsectionui::WellSectionAgentDisplay *display = nullptr;
+      explicit AgentInternalGuard(wellsectionui::WellSectionAgentDisplay *d = nullptr);
+      ~AgentInternalGuard();
+      AgentInternalGuard(const AgentInternalGuard &) = delete;
+      AgentInternalGuard &operator=(const AgentInternalGuard &) = delete;
+    };
+    wellsection::SectionTemplate effectiveSectionTemplateForDialog() const;
+    AgentInternalGuard makeAgentInternalGuard();
+    void applyAgentTrackProjection();
+    void notifyAgentContentChange(const QVector<wellsection::Well> &incomingWells);
+    void notifyAgentStripChange(const wellsection::SeismicStrip &incomingStrip);
+    void markAgentNextTemplateUserAccepted();
+    void notifyAgentTemplate(const wellsection::SectionTemplate &newTpl);
+    void notifyAgentStructuralChange();
+    void notifyAgentUserIntent(quint32 groups);
+    void notifyAgentDisplayStateChanged();
+
     void rebuildFiltered();   // wells → 过滤 + 偏移 + 窗口 + 顶名序
     void rebuildItems();      // 井集变化 → 重建列/缝项
     void applyLayout();       // 布局参数落位（版本+1、项 relayout、sceneRect）
@@ -258,4 +290,5 @@ class WellSectionPanel : public QWidget
     // 分层来源：候选（壳层灌入）+ 当前选择（空 = 各井主分层链接）。
     QVector<TopsSourceChoice> m_topsChoices;
     QString m_topsSourceId;
+    wellsectionui::WellSectionAgentDisplay *m_agentDisplay = nullptr;
 };

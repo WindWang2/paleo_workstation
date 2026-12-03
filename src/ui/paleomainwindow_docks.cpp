@@ -9,6 +9,7 @@
 #include <QSettings>
 #include "paleomainwindow_internal.h"
 #include "../workflow/projectsetup.h"
+#include "../workflow/registration.h"
 
 #include "paleodockmanager.h"
 #include "workbench/workspacecomparison.h"
@@ -892,4 +893,48 @@ void PaleoMainWindow::restoreWindowState()
     resizeDocks({m_leftDock, m_dataListDock}, {width, width}, Qt::Horizontal);
   }
   // Page restore happens in onProjectOpened (a page without a project is empty).
+}
+
+// ---------------------------------------------------------------------------
+// D11 临时配准（手工仿射 → DERIVED + 水印图层）
+// ---------------------------------------------------------------------------
+void PaleoMainWindow::applyProvisionalRegistration(DataImportService *svc,
+                                                   const QString &assetId,
+                                                   const QVariantMap &params)
+{
+  // W3：编排在 workflow/registration（catalog 写 + 图层实例化 + 计数）；
+  // 壳只接信号做状态栏文案/画布水印/zoomToLayer。
+  if (!svc || !m_layerSvc)
+    return;
+  if (!m_registrationWf)
+  {
+    m_registrationWf = new RegistrationWorkflow(svc, m_layerSvc, this);
+    connect(m_registrationWf, &RegistrationWorkflow::registrationFailed, this,
+            [this](const QString &text) {
+              if (statusBar())
+                statusBar()->showMessage(text, 8000);
+              QgsMessageLog::logMessage(text, QStringLiteral("Paleo"),
+                                      Qgis::MessageLevel::Warning);
+            });
+    connect(m_registrationWf, &RegistrationWorkflow::provisionalRegistered, this,
+            [this](const QString &layerId, const QString &title,
+                   int featureCount) {
+              if (m_canvasCtl)
+                m_canvasCtl->zoomToLayer(layerId);
+              if (statusBar())
+                statusBar()->showMessage(
+                    tr("临时配准已上图：%1 · %2 个要素（手工仿射，非权威坐标）")
+                        .arg(title)
+                        .arg(featureCount),
+                    8000);
+            });
+    connect(m_registrationWf,
+            &RegistrationWorkflow::provisionalLayerCountChanged, this,
+            [this](int n) {
+              m_provisionalLayers = n; // 单向锁存语义原样（计数只增）
+              if (m_decorMgr)
+                m_decorMgr->setWatermarkEnabled(n > 0);
+            });
+  }
+  m_registrationWf->applyProvisionalRegistration(assetId, params);
 }

@@ -180,7 +180,6 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
 
   // 预测专项 P0：准备检查结论（进入页面即可见；层位/算法/类型变化即重算）。
   buildReadinessRow(lay);
-
   auto *run = new QPushButton(tr("运行预测"), this);
   run->setObjectName(QStringLiteral("runButton"));
   applySubIntervalAnalysisTips(nullptr, nullptr, run);
@@ -189,7 +188,6 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
   connect(horizons, &QComboBox::currentIndexChanged, this, recheck);
   connect(algos, &QComboBox::currentIndexChanged, this, recheck);
   connect(types, &QComboBox::currentIndexChanged, this, recheck);
-
   // m2(A) 任务化运行面：忙碌时露取消按钮与进度条（DESIGN.md：>1s 的任务
   // 显示进度条；无进度回调的算法进度停在 0，不伪造）。
   auto *cancel = new QPushButton(tr("取消"), this);
@@ -205,14 +203,7 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
   progress->hide();
   lay->addWidget(progress);
 
-  // 外部工具：MAMCL 地震多属性智能分析（独立 Python 程序）。视图只发意图；
-  // venv/依赖/启动编排走壳里的 MamclTool，busy 经 setMamclBusy 回流。
-  lay->addWidget(caption(tr("外部工具"), this));
-  auto *mamcl = new QPushButton(tr("地震多属性智能分析 (MAMCL)"), this);
-  mamcl->setObjectName(QStringLiteral("mamclButton"));
-  mamcl->setToolTip(tr("启动独立的 MAMCL 分析程序（首次启动会自动准备 Python 环境）"));
-  lay->addWidget(mamcl);
-  connect(mamcl, &QPushButton::clicked, this, [this] { emit mamclLaunchRequested(); });
+  buildMamclRow(lay);
 
   connect(run, &QPushButton::clicked, this, [this, horizons, algos] {
     if (property("paleo.page.ready").isValid() && !property("paleo.page.ready").toBool())
@@ -312,6 +303,18 @@ QVBoxLayout *PredictPage::buildOnnxAdvanced(QWidget *parent, QVBoxLayout *into, 
           [this](bool on) { setOnnxAdvancedExpanded(on); });
   *body = advBody;
   return advLay;
+}
+
+void PredictPage::buildMamclRow(QVBoxLayout *lay)
+{
+  // 外部工具：MAMCL 地震多属性智能分析（独立 Python 程序）。视图只发意图；
+  // venv/依赖/启动编排走壳里的 MamclTool，busy 经 setMamclBusy 回流。
+  lay->addWidget(caption(tr("外部工具"), this));
+  auto *mamcl = new QPushButton(tr("地震多属性智能分析 (MAMCL)"), this);
+  mamcl->setObjectName(QStringLiteral("mamclButton"));
+  mamcl->setToolTip(tr("启动独立的 MAMCL 分析程序（首次启动会自动准备 Python 环境）"));
+  lay->addWidget(mamcl);
+  connect(mamcl, &QPushButton::clicked, this, [this] { emit mamclLaunchRequested(); });
 }
 
 // 预测专项 P0：准备检查结论 + 测井相面板跳转（自构造函数拆出）。

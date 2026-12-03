@@ -7,7 +7,7 @@
 #include "../src/catalog/datacatalog.h"
 #include "../src/io/constraintstore.h"
 #include "../src/io/dataimportservice.h"
-#include "../src/qgis/qgiskanvascontroller.h"
+#include "../src/qgis/qgiscanvascontroller.h"
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/wellattributestore.h"
@@ -15,7 +15,7 @@
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/toolavailability.h"
 #include "../src/linkage/selectioncontext.h"
-#include "../src/ui/faciesmapping/faciesmappinginputs.h"
+#include "../src/workflow/faciesmappinginputs.h"
 #include "../src/ui/faciesmapping/faciesmappingpanel.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/workflow/faciesmappingworkflow.h"
@@ -185,7 +185,7 @@ void TestFaciesMappingAttach::assembleWellColumnsFromFormations()
   QVERIFY2(seedWellsAndFormations(&f.catalog, f.projectDir(), &f.layers, &err), qPrintable(err));
 
   std::vector<paleo::faciesmapping::WellFaciesColumn> columns;
-  QVERIFY2(paleo::ui::faciesmapping::assembleWellColumns(f.projectDir(), &f.layers, &f.catalog,
+  QVERIFY2(paleo::faciesmapping::assembleWellColumns(f.projectDir(), &f.layers, &f.catalog,
                                                          QStringLiteral("T1"), &columns, &err),
            qPrintable(err));
   QCOMPARE(int(columns.size()), 2);
@@ -207,7 +207,7 @@ void TestFaciesMappingAttach::assembleWellColumnsReportsMissing()
   QVERIFY(initFixture(f));
   std::vector<paleo::faciesmapping::WellFaciesColumn> columns;
   QString err;
-  QVERIFY(!paleo::ui::faciesmapping::assembleWellColumns(f.projectDir(), &f.layers, &f.catalog,
+  QVERIFY(!paleo::faciesmapping::assembleWellColumns(f.projectDir(), &f.layers, &f.catalog,
                                                          QStringLiteral("T1"), &columns, &err));
   QVERIFY(columns.empty());
   QVERIFY(err.contains(QStringLiteral("井相柱")));

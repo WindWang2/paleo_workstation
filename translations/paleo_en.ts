@@ -12535,7 +12535,11 @@ Crossline: %3 ~ %4</source>
             <source>正在编辑「%1」——先保存或放弃编辑，再切换演化帧</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+            <location filename="../../src/ui/evolution/evolutionplayerpanel.cpp" line="162" />
+            <source>正在编辑未保存内容——先保存或放弃编辑，再切换演化帧</source>
+            <translation>Unsaved edits—save or discard them before switching evolution frames</translation>
+        </message></context>
     <context>
         <name>EvolutionWorkflow</name>
         <message>
@@ -13904,7 +13908,11 @@ Crossline: %3 ~ %4</source>
             <source>这一阶段还没有这个层位的栅格</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+            <location filename="../../src/ui/horizonchipbar.cpp" line="108" />
+            <source>正在编辑未保存内容——先保存或放弃编辑，再切换层位</source>
+            <translation>Unsaved edits—save or discard them before switching horizons</translation>
+        </message></context>
     <context>
         <name>HorizonLocatorFilter</name>
         <message>
@@ -26456,7 +26464,51 @@ PDF：%3
         <source>地震层位道未重建：%1</source>
         <translation>Seismic horizon tracks not rebuilt: %1</translation>
     </message>
-</context>
+<message>
+            <location filename="../../src/ui/paleomainwindow.cpp" line="554" />
+            <source>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</source>
+            <translation>Production runs use RMS slices from the selected interval as input; manual tensors under Advanced / Debug are optional overrides only</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="212" />
+            <source>无法启动草稿相图任务（输出准备失败或已有任务在进行）</source>
+            <translation>Cannot start draft facies task (output preparation failed or another task is already running)</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="214" />
+            <source>草稿相图失败：无法启动任务</source>
+            <translation>Draft facies failed: unable to start task</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="305" />
+            <source>草稿相图未提交</source>
+            <translation>Draft facies not committed</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_attach_shell.cpp" line="84" />
+            <source>正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）</source>
+            <translation>Unsaved edits—save or discard them before switching horizons (locator switch refused)</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="575" />
+            <source>连井剖面保存失败</source>
+            <translation>Failed to save well section</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="576" />
+            <source>井序或连线改接未能写入。</source>
+            <translation>Well order or link overrides could not be written.</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="583" />
+            <source>连井剖面存储未绑定</source>
+            <translation>Well-section store is not bound</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="586" />
+            <source>连井剖面面板不可用</source>
+            <translation>Well-section panel is unavailable</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="604" />
+            <source>连井剖面尚未保存</source>
+            <translation>Well section has unsaved changes</translation>
+        </message><message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="605" />
+            <source>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</source>
+            <translation>Well order, link overrides, or the depth domain could not be written. Retry saving before closing or switching projects?</translation>
+        </message></context>
     <context>
         <name>PaleoMapBookController</name>
         <message>
@@ -28975,7 +29027,19 @@ PDF：%3
             <source>ONNX 运行时不可用：%1</source>
             <translation>ONNX runtime unavailable: %1</translation>
         </message>
-    </context>
+    <message>
+            <location filename="../../src/ui/pages/predictpage.cpp" line="231" />
+            <source>不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/ui/pages/predictpage.cpp" line="153" />
+            <source>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/ui/pages/predictpage.cpp" line="852" />
+            <source>可运行：层段 %1 · 模型 %2（按当前层段 RMS 切片推理；「高级 / 调试」张量仅作可选覆盖）</source>
+            <translation type="unfinished" />
+        </message></context>
     <context>
         <name>PredictionWorkflow</name>
         <message>
@@ -44134,7 +44198,35 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>按已确认的时深口径重建井上地震层位道</source>
         <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
     </message>
-</context>
+<message>
+            <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="268" />
+            <source>属性表 — 图层已关闭</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="270" />
+            <source>图层已关闭，无法继续浏览属性</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="794" />
+            <source>装配井相柱的输出为空</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="801" />
+            <source>需要层位</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="807" />
+            <source>未打开工程，无法读取井相柱</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="896" />
+            <source>当前层位有井相记录但缺少有效井位坐标</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="898" />
+            <source>当前层位没有井相柱，请先完成井相解释或导入井段/地层相</source>
+            <translation type="unfinished" />
+        </message></context>
     <context>
         <name>QgisCanvasController</name>
         <message>
@@ -52518,7 +52610,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>综合柱状图 %1</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+            <location filename="../../src/ui/wellcomposite/exportengine.cpp" line="130" />
+            <source>1:%1（已按高度上限折减）</source>
+            <translation type="unfinished" />
+        </message></context>
     <context>
         <name>WellCompositeTrack</name>
         <message>
@@ -53440,7 +53536,13 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>预测相</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+            <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="167" />
+            <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="172" />
+            <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="176" />
+            <source>工程处于只读模式，写操作已禁用</source>
+            <translation type="unfinished" />
+        </message></context>
     <context>
         <name>WellPredictionService</name>
         <message>

@@ -17,7 +17,6 @@ target_sources(paleo_workflow PRIVATE
 
 target_sources(paleo_ui PRIVATE
   src/ui/faciesmapping/faciesmappingpanel.cpp
-  src/ui/faciesmapping/faciesmappinginputs.cpp
 )
 
 add_paleo_test(tst_faciesmapping_algorithms LIBS paleo_algorithms)

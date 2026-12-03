@@ -347,16 +347,12 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
               *catalogPath = path;
               wf->cancel();
               wf->setTopsSource(QString());
-              panel->setBusy(false);
-              panel->setWarnings({});
-              panel->setSection({});
+              panel->setBusy(false); panel->setWarnings({}); panel->setSection({});
               panel->setProjectScope(path);
             }
             // 分层来源候选随 catalog 链接刷新；面板侧对失效选择自动回落
             // 默认——同步 workflow 保持一致。
-            panel->setTopsSourceChoices(
-                toTopsChoices(wf->topsSourceChoices({})));
-            wf->setTopsSource(panel->topsSource());
+            panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({}))); wf->setTopsSource(panel->topsSource());
             if (m_wellSectionFence) // 栅格井选项随 catalog 刷新
               m_wellSectionFence->setChoices(freshChoices);
             if (catalogChanged)
@@ -532,9 +528,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
       *sessionClosed = true;
       wf->cancel();
       wf->setTopsSource(QString());
-      panel->setBusy(false);
-      panel->setWarnings({});
-      panel->setSection({});
+      panel->setBusy(false); panel->setWarnings({}); panel->setSection({});
       panel->setProjectScope(QString()); // UIV-D01：先丢掉上一工程的 ast-N
       m_wellSectionEditsDirty = false;
       clearWellSectionStores();
@@ -553,8 +547,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
       panel->setWellChoices(choices);
       // 先喂候选并同步 workflow，再 restoreWells / dataRequested，避免带着
       // 上一工程的 ast-N 去取本工程的分层（UIV-D01）。
-      panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({})));
-      wf->setTopsSource(panel->topsSource());
+      panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({}))); wf->setTopsSource(panel->topsSource());
       restoreWells(choices);
     });
   }
@@ -567,8 +560,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   else if (m_previewDoc && m_previewDoc->catalog())
     panel->setProjectScope(m_previewDoc->catalog()->catalogPath());
   panel->setWellChoices(initialChoices);
-  panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({})));
-  wf->setTopsSource(panel->topsSource());
+  panel->setTopsSourceChoices(toTopsChoices(wf->topsSourceChoices({}))); wf->setTopsSource(panel->topsSource());
   restoreWells(initialChoices);
 }
 

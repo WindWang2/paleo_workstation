@@ -16,9 +16,8 @@
 #include "../workflow/faultinterpretationcontroller.h"
 #include "propertymodel/propertymodelpanel.h"
 #include "faciesmapping/faciesmappingpanel.h"
-#include "faciesmapping/faciesmappinginputs.h"
+#include "../workflow/faciesmappinginputs.h"
 #include "../catalog/datacatalog.h"
-#include "../io/dataimportservice.h"
 #include "../qgis/qgisprojectservice.h"
 
 #include <qgsproject.h>
@@ -169,14 +168,12 @@ void PaleoMainWindow::attachFaciesMapping(FaciesMappingWorkflow *wf)
               request.crsWkt = DataCatalog::localGridCrsWkt();
 
             // #1084：生产入口必须装配当前层位的井相柱；工作流不会伪造该输入。
-            DataCatalog *catalog = m_importSvc ? m_importSvc->catalog() : nullptr;
-            if (!catalog && m_previewDoc)
-              catalog = m_previewDoc->catalog();
+            DataCatalog *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
             const QString projectDir = m_projectSvc && !m_projectSvc->projectPath().isEmpty()
                                            ? QFileInfo(m_projectSvc->projectPath()).absolutePath()
                                            : QString();
             QString err;
-            if (!paleo::ui::faciesmapping::assembleWellColumns(projectDir, m_layerSvc, catalog,
+            if (!paleo::faciesmapping::assembleWellColumns(projectDir, m_layerSvc, catalog,
                                                                horizon, &request.wellColumns, &err))
             {
               m_faciesMappingPanel->showResult(false, err);

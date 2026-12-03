@@ -230,8 +230,8 @@ void promptAndStartHorizonGrid(const QPointer<PaleoMainWindow> &win, DataCatalog
   wf->setCatalog(catalog, projectDir);
   wf->setBarrierSource(constraintGpkg);
 
-  const QString horizon = horizonName;
-  const QByteArray textCopy = text;
+  const QString &horizon = horizonName;
+  const QByteArray &textCopy = text;
   if (taskSvc)
   {
     taskSvc->start(QObject::tr("网格化 %1（最小曲率）").arg(horizon),
@@ -655,13 +655,11 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                   return;
                 }
                 petroPanel->setBusy(true);
-                const int runGeneration = m_petroPhysGeneration;
                 m_petroPhysTask = m_petroPhysSvc->startBatch(
                     req, catalog, projDir + QStringLiteral("/artifacts/derived/petrophys"),
-                    [this, petroPanel, corrPanel, req, entityToPanel, runGeneration](
+                    [this, petroPanel, corrPanel, req, entityToPanel, runGeneration = m_petroPhysGeneration](
                         bool ok, const paleo::petrophys::PetroPhysTaskService::BatchResult &res) {
-                      if (runGeneration != m_petroPhysGeneration)
-                        return;
+                      if (runGeneration != m_petroPhysGeneration) return;
                       int merged = 0;
                       if (corrPanel)
                       {
@@ -684,9 +682,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                           ++merged;
                         }
                       }
-                      QString extra;
-                      if (!res.error.isEmpty())
-                        extra = tr("（%1）").arg(res.error);
+                      QString extra = res.error.isEmpty() ? QString() : tr("（%1）").arg(res.error);
                       petroPanel->showResult(
                           ok, tr("%1/%2 井完成，%3 条曲线并入曲线集%4")
                                   .arg(res.succeeded)
@@ -697,9 +693,8 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                 if (m_petroPhysTask)
                 {
                   connect(m_petroPhysTask, &PaleoTask::changed, this,
-                          [this, petroPanel, runGeneration]() {
-                            if (runGeneration != m_petroPhysGeneration)
-                              return;
+                          [this, petroPanel, runGeneration = m_petroPhysGeneration] {
+                            if (runGeneration != m_petroPhysGeneration) return;
                             if (PaleoTask *t = m_petroPhysTask.data())
                               petroPanel->updateProgress(t->percent(), t->stage());
                           });

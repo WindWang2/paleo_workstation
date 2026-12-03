@@ -177,6 +177,19 @@ const QVariantMap *at(const QVector<QVariantMap> &rows, double depth) {
       return &row;
   return nullptr;
 }
+QgsVectorLayer *geometryTable(const QString &dir, QgisLayerService *layers,
+                              WellAttributeStore::Table table,
+                              std::unique_ptr<QgsVectorLayer> *owned) {
+  auto *layer = layers ? qobject_cast<QgsVectorLayer *>(
+                             layers->layer(WellAttributeStore::layerId(table)))
+                       : nullptr;
+  if (!layer && QFileInfo::exists(path(dir, table))) {
+    *owned = std::make_unique<QgsVectorLayer>(uri(dir, table), QStringLiteral("attributes"),
+                                              QStringLiteral("ogr"));
+    layer = owned->get();
+  }
+  return layer && layer->isValid() ? layer : nullptr;
+}
 } // namespace
 
 namespace WellAttributeStore {
@@ -202,6 +215,31 @@ QString layerId(Table table) {
   return table == Table::Factors     ? factorLayerId()
          : table == Table::Formations ? formationLayerId()
                                       : intervalLayerId();
+}
+void collectGeometryPoints(const QString &dir, QgisLayerService *layers, Table table,
+                           const QString &keyField, const QString &horizon,
+                           QHash<QString, QPointF> *points) {
+  if (!points)
+    return;
+  std::unique_ptr<QgsVectorLayer> owned;
+  QgsVectorLayer *layer = geometryTable(dir, layers, table, &owned);
+  if (!layer)
+    return;
+  auto it = layer->getFeatures();
+  QgsFeature feature;
+  while (it.nextFeature(feature)) {
+    if (feature.attribute(keyField).toString() != horizon)
+      continue;
+    const QgsGeometry geom = feature.geometry();
+    if (geom.isEmpty() || geom.type() != Qgis::GeometryType::Point)
+      continue;
+    const QgsPointXY pt = geom.asPoint();
+    if (!std::isfinite(pt.x()) || !std::isfinite(pt.y()))
+      continue;
+    const QString wellId = feature.attribute(QStringLiteral("well_id")).toString();
+    if (!wellId.isEmpty() && !points->contains(wellId))
+      points->insert(wellId, QPointF(pt.x(), pt.y()));
+  }
 }
 QgsVectorLayer *open(DataCatalog *catalog, const QString &dir,
                      QgisLayerService *layers, bool factors, bool create,

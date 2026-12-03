@@ -109,7 +109,10 @@ SeismicPublishReport publishSeismicSliceAggregate( paleo::data::DataService &ds,
 
 // 打开工程 area-model 的 Data Service（供视图层绑定，避免 ui→io）。
 // 无 data.sqlite / 打开失败 → false，error 可读中文原因。
+// openProjectDataService 是可写入口（会走 schema 升级）。查询请用
+// openProjectDataServiceReadOnly 或 list/load*FromDir。
 bool openProjectDataService( const QString &projectDir, paleo::data::DataService &ds, QString *error = nullptr );
+bool openProjectDataServiceReadOnly( const QString &projectDir, paleo::data::DataService &ds, QString *error = nullptr );
 
 // 自 DS bindings 拉编图证据行（按 kind 过滤）；稳定 ID，不匹配 horizon 名。
 QVariantList evidenceRowsFromBindings( const std::vector<paleo::data::SubIntervalResultBinding> &bindings,
@@ -143,7 +146,8 @@ QVector<SchemeRevisionChoice> listProjectSchemeRevisions( paleo::data::DataServi
 bool loadProjectScheme( paleo::data::DataService &ds, const QString &schemeId, const QString &revision,
                         paleo::data::StratigraphicScheme &out, QString *error = nullptr );
 
-// 打开工程 DS 后读取方案；可选拉全方案 bindings（展开红绿灯用）。
+// 只读打开工程 DS 后读取方案（#971：不升级 schema、不建默认框架）。
+// 可选拉全方案 bindings（展开红绿灯用）。
 // schemeId/revision 空 → 取第一个方案的头修订。无方案 → false。
 bool loadProjectSchemeFromDir( const QString &projectDir, const QString &schemeId, const QString &revision,
                                paleo::data::StratigraphicScheme &out,

@@ -78,7 +78,17 @@ namespace
       record.managed = !record.versionId.isEmpty();
       if ( record.managed && catalog && !record.assetId.isEmpty() )
       {
-        const CatalogVersion version = catalog->currentVersion( record.assetId );
+        // #1111：画布可能钉在历史版本。先按 versionId 取该版 SHA，只有当
+        // 记录没有 versionId 或该 id 已不可读时才回落到 currentVersion。
+        CatalogVersion version;
+        if ( !record.versionId.isEmpty() )
+          version = catalog->versionById( record.versionId );
+        if ( version.id.isEmpty() || version.id != record.versionId )
+        {
+          const CatalogVersion current = catalog->currentVersion( record.assetId );
+          if ( !current.id.isEmpty() && current.id == record.versionId )
+            version = current;
+        }
         if ( !version.id.isEmpty() && version.id == record.versionId )
           record.sha256 = version.sha256;
       }

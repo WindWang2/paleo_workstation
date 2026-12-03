@@ -17,6 +17,7 @@
 #include "algorithmadapters.h"
 #include "predictionpublication.h"
 #include "services/analysisunitcontext.h"
+#include "constraintanalysisidentity.h"
 #include "services/seismicunitinput.h"
 #include "services/seismicdataaccess.h"
 #include "qgis/unitraster.h"
@@ -179,7 +180,7 @@ QString paleo::workflow_detail::writeOnnxRaster( const QString &path, const QVec
   else
   {
     OGRSpatialReference srs;
-    if ( srs.SetFromUserInput( DataCatalog::localGridCrsWkt().toUtf8().constData() ) == OGRERR_NONE )
+    if ( srs.SetFromUserInput( DataCatalog::localGridCrsWkt().toUtf8().constData(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get() ) == OGRERR_NONE )
     {
       char *wkt = nullptr;
       if ( srs.exportToWkt( &wkt ) == OGRERR_NONE && wkt )
@@ -399,6 +400,16 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
   }
   else
   {
+    // #972：工程已有地层方案时，正式预测（seismic_facies）必须冻结子层单元；
+    // 无方案的 legacy 工区仍可用层位名作为只读兼容键。
+    if ( paleo::strat::requiresSubInterval( QStringLiteral( "seismic_facies" ) )
+         && paleo::constraint_identity::projectHasAnalysisScheme( m_projectDir ) )
+    {
+      const QString msg = tr( "预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果" );
+      paleo::workflow_detail::setError( error, msg );
+      emit predictionFailed( horizon, msg );
+      return false;
+    }
     resultKey = params.value( QStringLiteral( "analysisLayerKey" ), horizon ).toString();
   }
   job->horizon = resultKey;

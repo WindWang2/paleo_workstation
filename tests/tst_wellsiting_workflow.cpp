@@ -97,6 +97,7 @@ class TestWellSitingWorkflow : public QObject
     void scenarioSchemaVersionGate();
     void exports();
     void asyncComputeMatchesSync(); // #820
+    void setCatalogDropsInFlightDiagnosis(); // WF-11
     void cleanupTestCase();
 };
 
@@ -663,6 +664,21 @@ void TestWellSitingWorkflow::asyncComputeMatchesSync()
   other.controlRadius += 1;
   QVERIFY( !s.wf.hasEvaluationFor( other, { planned } ) );
   QVERIFY( !s.wf.hasEvaluationFor( holeParams(), {} ) );
+}
+
+void TestWellSitingWorkflow::setCatalogDropsInFlightDiagnosis()
+{
+  // WF-11：诊断在飞时切换工程，不得把空洞层写入新工程。
+  SitingStack a;
+  WorkflowFixture dest;
+  QVERIFY(initFixture(dest));
+  a.wf.runDiagnosisAsync(holeParams());
+  a.wf.setCatalog(&dest.catalog, dest.dir.path());
+  QVERIFY(a.wf.lastDiagnosisSummary().isEmpty());
+  QTest::qWait(2000);
+  QVERIFY(a.wf.lastDiagnosisSummary().isEmpty());
+  QVERIFY(!QFile::exists(
+      dest.dir.filePath(QStringLiteral("artifacts/layers/wellsiting_holes.gpkg"))));
 }
 
 void TestWellSitingWorkflow::cleanupTestCase()

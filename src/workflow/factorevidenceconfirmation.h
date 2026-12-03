@@ -40,6 +40,13 @@ struct Confirmation
 Confirmation confirmVersionEvidence( DataCatalog *catalog, const QString &projectDir,
                                      const QString &versionId, const paleo::strat::UnitSelection &unit );
 
+// #1004：统一的编图证据发布入口（单因素/插值/样点）。先投影再核验目标绑定，
+// 失败写入 evidence_pending 供幂等重试；不因 DS 失败回滚已提交的受管版本。
+// kind / payloadRef 记入 pending 明细，便于区分栅格、QC 与井点。
+Confirmation publishMappingEvidence( DataCatalog *catalog, const QString &projectDir,
+                                     const QString &versionId, const paleo::strat::UnitSelection &unit,
+                                     const QString &kind, const QString &payloadRef );
+
 // 列出带 evidence_pending 标记的版本（恢复工作清单；绑定本身仍是权威事实）。
 QStringList pendingEvidenceVersions( DataCatalog *catalog );
 

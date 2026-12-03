@@ -226,11 +226,24 @@ QgsMapLayer *QgisLayerService::instantiate(const QString &layerId, QString *erro
     // never be handed back as live.
     QgsProject *proj = svcProject(m_projectSvc);
     const auto live = proj ? proj->mapLayers().values() : QList<QgsMapLayer *>();
-    if (live.contains(existing)) {
+    if (live.contains(existing) && existing->isValid()) {
       applyConstraintDisplayName(existing, layerId, {});
       return existing;
     }
-    m_instances.remove(layerId); // stale entry — fall through and re-create
+    // QGS-14：无效恢复层不得挡住按清单源重建。
+    if (live.contains(existing) && !existing->isValid()) {
+      if (auto *vl = qobject_cast<QgsVectorLayer *>(existing); vl && vl->isEditable()) {
+        if (m_editSvc)
+          m_editSvc->rollbackEdit(vl);
+        else
+          vl->rollBack();
+      }
+      m_instances.remove(layerId);
+      if (proj)
+        proj->removeMapLayer(existing);
+    } else {
+      m_instances.remove(layerId); // stale entry — fall through and re-create
+    }
   }
   else
   {
@@ -565,15 +578,25 @@ void QgisLayerService::adoptProjectLayers()
   if (!proj)
     return;
   const auto layers = proj->mapLayers();
+  QStringList invalidRecovered;
   for (auto it = layers.cbegin(); it != layers.cend(); ++it)
   {
     const QString paleoId =
         it.value()->customProperty(QStringLiteral("paleoLayerId")).toString();
-    if (!paleoId.isEmpty()) {
-      applyConstraintDisplayName(it.value(), paleoId, {});
-      trackInstance(paleoId, it.value());
+    if (paleoId.isEmpty())
+      continue;
+    if (!it.value()->isValid()) {
+      // QGS-14：不收编无效恢复层，避免 instantiate 缓存命中后无法按清单重建。
+      if (auto *vl = qobject_cast<QgsVectorLayer *>(it.value()); vl && vl->isEditable())
+        continue;
+      invalidRecovered.append(it.key());
+      continue;
     }
+    applyConstraintDisplayName(it.value(), paleoId, {});
+    trackInstance(paleoId, it.value());
   }
+  if (!invalidRecovered.isEmpty())
+    proj->removeMapLayers(invalidRecovered);
 }
 
 QgsMapLayer *QgisLayerService::reconcileProjectBoundary(const LayerDeclaration &decl)
@@ -686,6 +709,24 @@ void QgisLayerService::setActiveHorizon(const QString &horizon)
     else if (!hit.value().isEmpty() && hit.value() != horizon)
       otherHorizons.insert(hit.value());
     // else: target horizon or horizon-agnostic layer stays instantiated
+  }
+
+  // QGS-15：不得绕过编辑闸静默回滚未保存编辑。
+  QString editingName;
+  for (const QString &h : otherHorizons) {
+    if (isEditingInHorizon(h, &editingName)) {
+      qWarning("QgisLayerService::setActiveHorizon: refused switch to %s; unsaved edits on %s (%s)",
+               qPrintable(horizon), qPrintable(h), qPrintable(editingName));
+      return;
+    }
+  }
+  for (const QString &id : orphanIds) {
+    auto *vl = qobject_cast<QgsVectorLayer *>(m_instances.value(id).data());
+    if (vl && vl->isEditable()) {
+      qWarning("QgisLayerService::setActiveHorizon: refused switch to %s; unsaved edits on %s",
+               qPrintable(horizon), qPrintable(id));
+      return;
+    }
   }
 
   QgsProject *proj = svcProject(m_projectSvc);

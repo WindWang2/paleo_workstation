@@ -153,9 +153,20 @@ QString freezeConstraintIdwRequest( paleo::capability::ExecuteRequest &request,
                                     const QString &projectDir, DataCatalog *catalog,
                                     const paleo::strat::UnitSelection &activeUnit )
 {
+  // #1104：崩溃恢复/重放时冻结计划已带宿主核验过的 unit_selection，必须沿用
+  // 该单元，不得再用实时 activeUnit（用户可能已切到别的层段，或选择已空）。
+  // 新鲜请求没有 subinterval_verified，仍以宿主当前选择为准。
+  paleo::strat::UnitSelection unit = activeUnit;
+  if( request.inputs.value( QStringLiteral( "subinterval_verified" ) ).toBool() )
+  {
+    const auto frozenUnit = paleo::strat::fromMap(
+        request.inputs.value( QStringLiteral( "unit_selection" ) ).toMap() );
+    if( frozenUnit.isValid() )
+      unit = frozenUnit;
+  }
   ConstraintIdwFrozenContext frozen;
   const QString code = freezeConstraintIdwContext(
-      projectDir, catalog, activeUnit,
+      projectDir, catalog, unit,
       request.inputs.value( QStringLiteral( "subinterval_id" ) ).toString(),
       request.inputs.value( QStringLiteral( "points_ref" ) ).toString(),
       request.inputs.value( QStringLiteral( "constraints_ref" ) ).toString(), frozen );
@@ -209,8 +220,10 @@ bool resolveAnalysisIdentity( const QString &projectDir, const QString &horizon,
       out.constraintHorizon = horizon.trimmed();
     return true;
   }
-  // 无 UnitSelection：工程已有方案 → 正式分析必须先选单元，界面名不可驱动。
-  if( projectHasAnalysisScheme( projectDir ) )
+  // #972：requiresSubInterval 的单因素/插值/厚度成果，工程已有方案时必须先选单元。
+  if( ( paleo::strat::requiresSubInterval( QStringLiteral( "single_factor" ) )
+        || paleo::strat::requiresSubInterval( QStringLiteral( "thickness" ) ) )
+      && projectHasAnalysisScheme( projectDir ) )
     return fail( QStringLiteral( "单因素/插值分析须先在层段选择器选定具体子层段（S1–S4）；层位名不可驱动正式成果" ) );
   // legacy 工程（无任何已提交方案，不存在可选单元）：成果键回落入口 horizon。
   out.hasUnit = false;

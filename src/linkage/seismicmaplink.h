@@ -65,7 +65,7 @@ class SeismicMapLink : public QObject
 
     // Polyline trigger
     void triggerSectionFromMapPolyline(const QVector<QgsPointXY> &mapPoints, const QString &title = QString(),const QStringList &wellIds = {});
-    void triggerSectionFromWellRoute(const std::vector<glm::dvec2> &wellheads,
+    void triggerSectionFromWellRoute(const std::vector<glm::dvec2> &vertices,
                                      const std::vector<seismic::SectionWellInfo> &wells, const QStringList &wellIds,
                                      const QStringList &vertexWellIds = {});
 

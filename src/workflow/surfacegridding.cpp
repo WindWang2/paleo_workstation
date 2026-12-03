@@ -18,10 +18,12 @@
 #include <gdal.h>
 #include <cpl_conv.h>
 #include <ogr_srs_api.h>
+#include <ogr_spatialref.h>
 
 #include <QDir>
 #include <QMetaObject>
 #include <QPointer>
+#include <QMutexLocker>
 #include <QThread>
 #include <QUuid>
 
@@ -136,7 +138,7 @@ bool crsIsGeographic(const std::string &wkt)
     return false;
   OGRSpatialReferenceH srs = OSRNewSpatialReference(nullptr);
   bool geographic = false;
-  if (OSRSetFromUserInput(srs, wkt.c_str()) == OGRERR_NONE)
+  if (OSRSetFromUserInputEx(srs, wkt.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE)
     geographic = OSRIsGeographic(srs) != 0;
   OSRDestroySpatialReference(srs);
   return geographic;
@@ -150,7 +152,7 @@ QString linearUnitOf(const std::string &wkt)
     return QStringLiteral("m");
   OGRSpatialReferenceH srs = OSRNewSpatialReference(nullptr);
   QString unit = QStringLiteral("m");
-  if (OSRSetFromUserInput(srs, wkt.c_str()) == OGRERR_NONE)
+  if (OSRSetFromUserInputEx(srs, wkt.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE)
   {
     // 签名：double OSRGetLinearUnits(srs, char **name)——返回「1 单位 = 多少米」，
     // 单位名经 char** 出参给出（须 CPLFree）。
@@ -172,8 +174,8 @@ bool crsCompatible(const std::string &a, const std::string &b)
   OGRSpatialReferenceH sa = OSRNewSpatialReference(nullptr);
   OGRSpatialReferenceH sb = OSRNewSpatialReference(nullptr);
   bool same = false;
-  if (OSRSetFromUserInput(sa, a.c_str()) == OGRERR_NONE &&
-      OSRSetFromUserInput(sb, b.c_str()) == OGRERR_NONE)
+  if (OSRSetFromUserInputEx(sa, a.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE &&
+      OSRSetFromUserInputEx(sb, b.c_str(), OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) == OGRERR_NONE)
     same = OSRIsSame(sa, sb) != 0;
   OSRDestroySpatialReference(sa);
   OSRDestroySpatialReference(sb);
@@ -258,8 +260,10 @@ SurfaceGriddingWorkflow::SurfaceGriddingWorkflow(QgisLayerService *layers, QObje
 
 void SurfaceGriddingWorkflow::setCatalog(DataCatalog *catalog, const QString &projectDir)
 {
+  QMutexLocker lock(&m_bindMutex);
   m_catalog = catalog;
   m_projectDir = projectDir;
+  ++m_projectGeneration;
 }
 
 void SurfaceGriddingWorkflow::setBarrierSource(const QString &constraintGpkgPath)
@@ -278,7 +282,16 @@ QString SurfaceGriddingWorkflow::gridHorizonText(const QString &horizon,
     emit griddingFailed(horizon, msg);
     return msg;
   };
-  if (!m_catalog || m_projectDir.isEmpty())
+  DataCatalog *catalog = nullptr;
+  QString projectDir;
+  int generation = 0;
+  {
+    QMutexLocker lock(&m_bindMutex);
+    catalog = m_catalog;
+    projectDir = m_projectDir;
+    generation = m_projectGeneration;
+  }
+  if (!catalog || projectDir.isEmpty())
     return fail(QStringLiteral("网格化未绑定数据目录（catalog）——派生产物无法登记到工程"));
   if (opt.cellSize <= 0.0 || !std::isfinite(opt.cellSize))
     return fail(QStringLiteral("网格尺寸必须为正数"));
@@ -461,7 +474,7 @@ QString SurfaceGriddingWorkflow::gridHorizonText(const QString &horizon,
   // catalog 所属线程（publishGridded 收进受管路径 + commit + rasterReady）。
   // 排队而非 BlockingQueued：GUI 线程若在等任务收尾也不会死锁；登记失败经
   // griddingFailed 回报（此时任务本身已返回成功，Outcome 不含 asset/version）。
-  if (QThread::currentThread() == m_catalog->thread())
+  if (QThread::currentThread() == catalog->thread())
   {
     QString pubErr = publishGridded(horizon, b, QString(), extra, &o);
     if (!pubErr.isEmpty())
@@ -473,7 +486,7 @@ QString SurfaceGriddingWorkflow::gridHorizonText(const QString &horizon,
     return QString();
   }
 
-  const QString tmpDir = QDir(m_projectDir)
+  const QString tmpDir = QDir(projectDir)
                              .filePath(QStringLiteral("artifacts/staging/grid-%1")
                                            .arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
   if (!QDir().mkpath(tmpDir))
@@ -490,12 +503,17 @@ QString SurfaceGriddingWorkflow::gridHorizonText(const QString &horizon,
     return fail(QStringLiteral("写出 GeoTIFF 失败：%1").arg(writeErr));
   }
   const QPointer<SurfaceGriddingWorkflow> self(this);
+  const QPointer<DataCatalog> catalogGuard(catalog);
   const bool queued = QMetaObject::invokeMethod(
-      m_catalog,
-      [self, horizon, b, tmpTif, tmpDir, extra, o]() mutable
+      catalog,
+      [self, catalogGuard, generation, horizon, b, tmpTif, tmpDir, extra, o]() mutable
       {
-        if (self)
-          self->publishGridded(horizon, b, tmpTif, extra, &o);
+        if (self) {
+          if (self->publishIsStale(generation, catalogGuard.data()))
+            emit self->griddingFailed(horizon, QStringLiteral("工程已切换，网格化结果未登记"));
+          else
+            self->publishGridded(horizon, b, tmpTif, extra, &o);
+        }
         QDir(tmpDir).removeRecursively();
       },
       Qt::QueuedConnection);
@@ -509,6 +527,12 @@ QString SurfaceGriddingWorkflow::gridHorizonText(const QString &horizon,
   if (outcome)
     *outcome = o; // tifPath/assetId/versionId 由 owner 线程登记后经 rasterReady 回报
   return QString();
+}
+
+bool SurfaceGriddingWorkflow::publishIsStale(int generation, DataCatalog *catalog) const
+{
+  QMutexLocker lock(&m_bindMutex);
+  return m_projectGeneration != generation || m_catalog.data() != catalog;
 }
 
 // owner 线程登记：tmpTif 为空时就地写受管路径，否则把临时产物收进受管路径。
@@ -527,7 +551,7 @@ QString SurfaceGriddingWorkflow::publishGridded(const QString &horizon, const Bi
   const DerivedStaging st = registrar.stage(
       QStringLiteral("gridded_surface"),
       QStringLiteral("%1 网格化面（最小曲率）").arg(horizon),
-      QStringLiteral("GRID_%1_MINCURV.tif").arg(horizon));
+      QStringLiteral("GRID_%1_MINCURV.tif").arg(paleo::safeFileNameComponent(horizon)));
   if (!st.isValid())
     return fail(QStringLiteral("派生资产落位失败（%1 网格化面）").arg(horizon));
   QString commitErr;
@@ -779,13 +803,14 @@ QString SurfaceGriddingWorkflow::VolumeReport::csv() const
   // 向下为正的层位上用户可按 base − top 解读；文案不代选约定。
   out += QStringLiteral("sign_convention,top_minus_base\n");
   out += QStringLiteral("linear_unit,%1\n").arg(linearUnit);
-  out += QStringLiteral("cell_area_%1_2,%1\n").arg(cellArea, 0, 'g', 12).arg(linearUnit);
-  out += QStringLiteral("area_%1_2,%1\n").arg(area, 0, 'g', 12).arg(linearUnit);
+  // #1086：单位走 %1、数值走 %2。两个 %1 会被首个 arg 同时替换，单位丢失。
+  out += QStringLiteral("cell_area_%1_2,%2\n").arg(linearUnit).arg(cellArea, 0, 'g', 12);
+  out += QStringLiteral("area_%1_2,%2\n").arg(linearUnit).arg(area, 0, 'g', 12);
   // 体积 = z 单位 × 面积单位（时间层位为 ms·m²，换算 m³ 需速度场）。
-  out += QStringLiteral("volume_z_units_times_area_%1_2,%1\n")
-      .arg(volume, 0, 'g', 12).arg(linearUnit);
-  out += QStringLiteral("abs_volume_z_units_times_area_%1_2,%1\n")
-      .arg(absVolume, 0, 'g', 12).arg(linearUnit);
+  out += QStringLiteral("volume_z_units_times_area_%1_2,%2\n")
+      .arg(linearUnit).arg(volume, 0, 'g', 12);
+  out += QStringLiteral("abs_volume_z_units_times_area_%1_2,%2\n")
+      .arg(linearUnit).arg(absVolume, 0, 'g', 12);
   out += QStringLiteral("min_thickness,%1\n").arg(minThickness, 0, 'g', 12);
   out += QStringLiteral("max_thickness,%1\n").arg(maxThickness, 0, 'g', 12);
   out += QStringLiteral("mean_thickness,%1\n").arg(meanThickness, 0, 'g', 12);

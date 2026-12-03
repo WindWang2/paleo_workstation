@@ -991,24 +991,42 @@ bool PropertyModelWorkflow::commitComputed(PropertyModelComputed *computed)
                                             computed->display, computed->fileName, &stageErr);
   if (!st.isValid())
     return fail(stageErr);
+  // WF-13：写盘或 commit 失败必须回收 artifacts/derived 暂存，避免 catalog
+  // 不引用的大文件残留（realizationworkflow 同口径）。
+  const auto discardStaging = [&st]() {
+    if (st.absolutePath.isEmpty())
+      return;
+    QFile::setPermissions(st.absolutePath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    QFile::remove(st.absolutePath);
+    const QDir parent = QFileInfo(st.absolutePath).dir();
+    if (parent.dirName() != QLatin1String(".") && parent.exists() &&
+        parent.entryList(QDir::NoDotAndDotDot | QDir::AllEntries).isEmpty())
+      QDir().rmdir(parent.absolutePath());
+  };
   QFile out(st.absolutePath);
-  if (!out.open(QIODevice::WriteOnly))
+  if (!out.open(QIODevice::WriteOnly)) {
+    discardStaging();
     return fail(QStringLiteral("属性体写入失败：%1").arg(st.absolutePath));
+  }
   const qint64 wrote = out.write(computed->blob);
   const bool writeOk = wrote == static_cast<qint64>(computed->blob.size());
   // flush 失败先记下：close() 成功时会清掉 error()，截断文件不能 commit。
   const bool flushOk = writeOk && out.flush();
   out.close();
-  if (!writeOk || !flushOk || out.error() != QFileDevice::NoError)
+  if (!writeOk || !flushOk || out.error() != QFileDevice::NoError) {
+    discardStaging();
     return fail(QStringLiteral("属性体写入失败：%1").arg(st.absolutePath));
+  }
 
   const QStringList parents =
       computed->parentPaths.isEmpty() ? QStringList()
                                       : registrar.parentVersionIdsFor(computed->parentPaths);
   QString commitErr;
   if (!registrar.commit(st, parents, QStringLiteral("propertymodel/build"), computed->extra,
-                        &commitErr))
+                        &commitErr)) {
+    discardStaging();
     return fail(commitErr);
+  }
 
   computed->out.path = st.absolutePath;
   computed->out.assetId = st.assetId;

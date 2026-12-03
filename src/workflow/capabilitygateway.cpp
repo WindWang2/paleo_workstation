@@ -9,6 +9,7 @@
 #include "../qgis/factorcontour.h"
 #include "algorithmpublish.h"
 #include "derivedassets.h"
+#include "constraintanalysisidentity.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -181,7 +182,17 @@ QString publishFiles(DataCatalog *catalog, const QString &projectDir, AlgorithmS
     return QStringLiteral("output_set_rejected");
   }
   DerivedOutputSetReceipt receipt;
-  if (!registrar.commitSet(spec, prepared, externalParents, spec.id, {}, receipt) || !receipt.ready) {
+  QVariantMap setExtra;
+  if (!artifacts.isEmpty()) {
+    const auto extra = artifacts.first().extra;
+    for (const auto &key : {QStringLiteral("unitSelection"), QStringLiteral("operationId"),
+                            QStringLiteral("subIntervalId"), QStringLiteral("schemeId"),
+                            QStringLiteral("schemeRevision"), QStringLiteral("kind")}) {
+      if (extra.contains(key))
+        setExtra.insert(key, extra.value(key));
+    }
+  }
+  if (!registrar.commitSet(spec, prepared, externalParents, spec.id, setExtra, receipt) || !receipt.ready) {
     if (receiptCode)
       *receiptCode = receipt.code.isEmpty() ? receipt.error : receipt.code;
     return receipt.code.isEmpty() ? QStringLiteral("commit_failed") : receipt.code;
@@ -547,7 +558,7 @@ ExecuteResult executeSeismic(const ExecuteRequest &request, const ValidatedParam
       return cancelRequested(record.operationId) || (request.cancelled && request.cancelled());
     };
     const auto sampleAt = [&](int index) {
-      const QVariant value = values.at(index);
+      const QVariant &value = values.at(index);
       if (value.isNull())
         return std::numeric_limits<float>::quiet_NaN();
       bool ok = false;
@@ -937,7 +948,17 @@ ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedPa
   artifact.extra.insert(QStringLiteral("kind"), QStringLiteral("single_factor_raster"));
   artifact.extra.insert(QStringLiteral("subinterval_verified"), true);
   QString receipt;
-  const QStringList parents = request.inputs.value(QStringLiteral("parent_version_ids")).toStringList();
+  // #1005：父版本只从 points_ref / constraints_ref 由宿主解析，不采信调用方
+  // 注入的 parent_version_ids（与 freezeConstraintIdwRequest 同一纪律）。
+  QStringList parents;
+  const QString points = paleo::constraint_identity::resolveManagedVersionRef(
+      request.catalog, request.inputs.value(QStringLiteral("points_ref")).toString());
+  const QString constraints = paleo::constraint_identity::resolveManagedVersionRef(
+      request.catalog, request.inputs.value(QStringLiteral("constraints_ref")).toString());
+  if (!points.isEmpty())
+    parents << points;
+  if (!constraints.isEmpty() && constraints != points)
+    parents << constraints;
   const QString committed = publishFiles(request.catalog, request.projectDir, spec, {artifact}, parents, &receipt);
   result.commitState = committed == QLatin1String("committed") ? QStringLiteral("committed") : QStringLiteral("failed");
   result.ok = result.commitState == QLatin1String("committed");

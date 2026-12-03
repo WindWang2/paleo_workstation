@@ -459,7 +459,13 @@ static bool openProjectStore( const QString &projectDir, paleo::data::DataServic
 
 bool openProjectDataService( const QString &projectDir, paleo::data::DataService &ds, QString *error )
 {
+  // 显式写入口（绑定、发布、ensureProjectAnalysisScheme）。查询不得走这里。
   return openProjectStore( projectDir, ds, false, error );
+}
+
+bool openProjectDataServiceReadOnly( const QString &projectDir, paleo::data::DataService &ds, QString *error )
+{
+  return openProjectStore( projectDir, ds, true, error );
 }
 
 QVector<SchemeChoice> listProjectSchemes( paleo::data::DataService &ds, QString *error )
@@ -524,25 +530,25 @@ bool loadProjectScheme( paleo::data::DataService &ds, const QString &schemeId, c
   return true;
 }
 
-// Opening for write performs the SDK's additive schema migrations. A missing
-// revision or a failed payload digest must keep its original read error.
+// #971：读路径只使用已经打开的连接（list/load FromDir 一律 openProjectReadOnly）。
+// 缺表/缺列不得为补 schema 升级为可写；打开失败保持原错误。
 template <typename Query>
 static bool readSchemeData( const QString &projectDir, paleo::data::DataService &ds,
                             QString *error, Query query )
 {
+  Q_UNUSED( projectDir );
+  Q_UNUSED( ds );
   QString detail;
-  bool ok = query( detail );
-  if ( !ok && ds.isReadOnly() && ( detail.contains( QStringLiteral( "no such table:" ), Qt::CaseInsensitive )
-                || detail.contains( QStringLiteral( "no such column:" ), Qt::CaseInsensitive ) ) )
-  {
-    if ( !openProjectDataService( projectDir, ds, error ) )
-      return false;
-    detail.clear();
-    ok = query( detail );
-  }
+  const bool ok = query( detail );
   if ( error )
     *error = detail;
   return ok;
+}
+
+static bool isMissingSchemaError( const QString &detail )
+{
+  return detail.contains( QStringLiteral( "no such table:" ), Qt::CaseInsensitive )
+         || detail.contains( QStringLiteral( "no such column:" ), Qt::CaseInsensitive );
 }
 
 static bool projectSchemeChoices( const QString &projectDir, paleo::data::DataService &ds,
@@ -553,36 +559,17 @@ static bool projectSchemeChoices( const QString &projectDir, paleo::data::DataSe
     return detail.isEmpty();
   };
   if ( !readSchemeData( projectDir, ds, error, readChoices ) )
-    return false;
-  if ( !schemes.isEmpty() )
-    return true;
-  std::vector<paleo::data::DataEntry> horizons;
-  if ( !readSchemeData( projectDir, ds, error, [&](QString &detail) {
-         std::string nativeError;
-         const bool ok = ds.listData( "horizons", 0, horizons, nativeError );
-         detail = QString::fromStdString( nativeError );
-         return ok;
-       } ) )
-    return false;
-  if ( horizons.size() < 2 )
-    return true;
-
-  if ( ds.isReadOnly() && !openProjectDataService( projectDir, ds, error ) )
-    return false;
-  // Another publisher may have created a scheme since the first read.
-  QString detail;
-  if ( readChoices( detail ) && schemes.isEmpty() )
   {
-    paleo::data::SeismicStratigraphyBuildReport report;
-    std::string nativeError;
-    if ( !ds.buildSeismicStratigraphicFramework( {}, report, nativeError ) )
-      detail = QString::fromStdString( nativeError );
-    else if ( report.intervalCount > 0 )
-      readChoices( detail );
+    // 旧工程无方案表：读接口返回空列表，不写库、不建默认框架（#971）。
+    if ( error && isMissingSchemaError( *error ) )
+    {
+      schemes.clear();
+      error->clear();
+      return true;
+    }
+    return false;
   }
-  if ( error )
-    *error = detail;
-  return detail.isEmpty();
+  return true;
 }
 
 bool loadProjectSchemeFromDir( const QString &projectDir, const QString &schemeId, const QString &revision,

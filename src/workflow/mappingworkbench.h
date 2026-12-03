@@ -443,13 +443,17 @@ private:
                                   const QString &featureUid, const QString &kind,
                                   int beforeCode, const QStringList &referenceVersionIds,
                                   bool applyToEditBasis,
-                                  MappingExplanationRequest *out, QString *error) const;
+                                  MappingExplanationRequest *out, QString *error,
+                                  const QHash<QString, QVariantMap> *formationByWell = nullptr) const;
   bool explanationTargetMatches(const MappingExplanationResult &result) const;
   void onBackgroundExplanationReady(const MappingExplanationResult &result);
   QString draftExplanationsPath(const QString &layerId) const;
   QHash<QString, QVariantMap> loadDraftExplanations(const QString &layerId) const;
   bool saveDraftExplanations(const QString &layerId, QString *error = nullptr) const;
   void materializePendingExplanations(QgsVectorLayer *layer, const QString &layerId);
+  void confirmMaterializedExplanations(const QString &layerId);
+  void abortPendingMaterializedExplanations(const QString &layerId);
+
   void refreshLastExplanation(const QString &layerId);
 public:
   struct ComposeJob {
@@ -619,6 +623,7 @@ private:
   QgisLayerService *m_layers;
   QgisProcessingService *m_processing;
   QgisProjectService *m_project;
+  // 约束工作流可空：构造时允许不注入；空指针时约束/单因素/导入入口均拒绝。
   ConstraintWorkflow *m_constraints;
   QPointer<DataCatalog> m_catalog;
   QPointer<RemotePredictionService> m_remote;
@@ -644,6 +649,7 @@ private:
   std::shared_ptr<std::atomic_bool> m_prepareCancelled;
   QPointer<PaleoTaskService> m_taskSvc;
   QPointer<PaleoTask> m_task;
+  QPointer<PaleoTask> m_constraintImportTask; // #1019：与单因素槽互不占用
   std::unique_ptr<paleo::jobs::JobRunner<PolygonizeJob>> m_polygonizeRunner;
   std::unique_ptr<paleo::jobs::JobRunner<ComposeJob>> m_composeRunner;
   std::unique_ptr<paleo::jobs::JobRunner<ImpactJob>> m_impactRunner;
@@ -683,5 +689,7 @@ private:
   bool m_explainFlushQueued = false;
   mutable QHash<QString, QHash<QString, QVariantMap>> m_generatedExplanations;
   mutable QSet<QString> m_loadedDraftExplanations;
+  // #1090：beforeCommit 只写入编辑缓冲，确认提交成功后再把 sidecar 标为已物化。
+  QHash<QString, QStringList> m_pendingMaterializedUids;
   QHash<QString, QVariantMap> m_lastAutoExplanations;
 };

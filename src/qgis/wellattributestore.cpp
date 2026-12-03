@@ -756,10 +756,24 @@ bool mergeIntervalsAndFormations(DataCatalog *catalog, const QString &dir,
         auto next = featureFor(layer, catalog, v.toMap());
         ok = layer->addFeature(next) && ok;
       }
-    if (ok)
-      layer->commitChanges();
-    else
+    if (ok) {
+      // QGS-16：必须检查 commitChanges；失败时回滚并如实报告未能恢复。
+      if (!layer->commitChanges()) {
+        const QString commitErr = layer->commitErrors().join(QLatin1Char(';'));
+        layer->rollBack();
+        ok = false;
+        return fail(error,
+                    (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr)
+                        + tr("；井段补偿提交失败，未能恢复")
+                        + (commitErr.isEmpty() ? QString() : tr("：%1").arg(commitErr)));
+      }
+    } else {
       layer->rollBack();
+    }
+  } else if (layer && layer->isValid() && layer->isEditable()) {
+    return fail(error,
+                (firstErr.isEmpty() ? tr("分层沉积相更新失败") : firstErr)
+                    + tr("；井段表正在编辑，已提交的第一批未能恢复"));
   }
   return fail(error,
               firstErr.isEmpty() ? tr("分层沉积相更新失败，井段已恢复") : firstErr);
@@ -891,10 +905,19 @@ bool seed(DataCatalog *catalog, const QString &dir, QgisLayerService *layers,
         auto next = featureFor(layer, catalog, v.toMap());
         ok = layer->addFeature(next) && ok;
       }
-    if (ok)
-      layer->commitChanges();
-    else
+    if (ok) {
+      // QGS-16：必须检查 commitChanges；失败时回滚，避免半更新被当成已恢复。
+      if (!layer->commitChanges()) {
+        const QString commitErr = layer->commitErrors().join(QLatin1Char(';'));
+        layer->rollBack();
+        return fail(error, tr("第二批井段更新失败，且井段补偿提交失败，未能恢复%1")
+                               .arg(commitErr.isEmpty() ? QString() : tr("：%1").arg(commitErr)));
+      }
+    } else {
       layer->rollBack();
+    }
+  } else if (layer && layer->isValid() && layer->isEditable()) {
+    return fail(error, tr("第二批井段更新失败，且井段表正在编辑，已提交的第一批未能恢复"));
   }
   return false;
 }

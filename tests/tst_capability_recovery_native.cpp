@@ -264,6 +264,43 @@ private slots:
     QVERIFY(h.service.recovery()->start(request.callerScope,result.operationId,this,"replay",[&](ExecuteResult r){result=r;done=true;},false,&error));QTRY_VERIFY(done);
     check(result,true);QCOMPARE(h.catalog.versions().size(),1);
   }
+
+  // #1104：已冻结请求再走 Host freeze 时沿用计划内单元，不因实时选择为空/已切换而失败。
+  void freezeConstraintIdwRequestKeepsVerifiedUnitOnRestore()
+  {
+    Host h;QVERIFY(h.init());
+    paleo::strat::UnitSelection s1;
+    {
+      std::string detail;paleo::data::DataService ds;
+      QVERIFY(ds.createProject(paleo::area_model::directory(h.root.path()).toStdString(),"p3-restore",detail));
+      const auto raw=h.root.filePath(QStringLiteral("p3restore-source.txt"));
+      {QFile file(raw);QVERIFY(file.open(QIODevice::WriteOnly));file.write("p3restore");file.close();}
+      paleo::data::ParsedFile parsed;parsed.path=raw.toStdString();parsed.kind="test";parsed.status="parsed";
+      paleo::data::WellDataset well;well.wellInfo.wellName="W-1";well.wellInfo.wellheadX=0;well.wellInfo.wellheadY=0;
+      well.defaultDepthInfo.depthType="MD";well.defaultDepthInfo.depthUnit="m";parsed.wells.push_back(well);
+      long long sourceId=0;
+      QVERIFY(ds.importPreparedFile(raw.toStdString(),raw.toStdString(),raw.toStdString(),
+        QCryptographicHash::hash(QByteArray("p3restore"),QCryptographicHash::Sha256).toHex().toStdString(),parsed,sourceId,detail));
+      std::vector<paleo::data::WellSummary> wells;QVERIFY(ds.listWells(wells,detail));
+      paleo::data::StratigraphicScheme scheme;std::vector<paleo::data::FrameworkIssue> issues;
+      QVERIFY(ds.commitStratigraphicScheme(paleo::strat::draftScheme("scheme","scheme",{"TOP","BASE"},
+        {{wells.front().id,{{"TOP",100.},{"BASE",200.}}}}),{},scheme,issues,detail));
+      s1=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value),1);
+      ds.closeProject();
+    }
+    QVERIFY(s1.isValid());
+    ExecuteRequest fresh;fresh.capabilityId="constraint.idw";
+    fresh.inputs={{"subinterval_id",s1.subIntervalId}};
+    QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(fresh,h.root.path(),&h.catalog,paleo::strat::UnitSelection{}),
+             QStringLiteral("constraint_idw_requires_unit"));
+    QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(fresh,h.root.path(),&h.catalog,s1),QString());
+    QVERIFY(fresh.inputs.value("subinterval_verified").toBool());
+    QCOMPARE(paleo::strat::fromMap(fresh.inputs.value("unit_selection").toMap()).subIntervalId,s1.subIntervalId);
+    ExecuteRequest restored=fresh;
+    QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(restored,h.root.path(),&h.catalog,paleo::strat::UnitSelection{}),
+             QString());
+    QCOMPARE(paleo::strat::fromMap(restored.inputs.value("unit_selection").toMap()).subIntervalId,s1.subIntervalId);
+  }
 };
 int main(int argc,char **argv) {
   QgsApplication app(argc,argv,false);app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"),true);app.initQgis();

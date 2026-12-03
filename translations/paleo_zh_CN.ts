@@ -1334,7 +1334,11 @@
         <source>来源所属井筒</source>
         <translation>来源所属井筒</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/ai/aitoolresultview.cpp" line="556"/>
+        <source>%1：%2</source>
+        <translation>%1：%2</translation>
+    </message></context>
 <context>
     <name>AlgorithmSpec</name>
     <message>
@@ -15027,7 +15031,13 @@ Crossline: %3 ~ %4</source>
             <source>版本已保存（v%1），引用保留未完成：%2</source>
             <translation>版本已保存（v%1），引用保留未完成：%2</translation>
         </message>
-</context>
+<message>
+        <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="439"/>
+        <location filename="../../src/workflow/mapversioncontroller.cpp" line="242"/>
+        <location filename="../../src/workflow/mapversioncontroller.cpp" line="515"/>
+        <source>引用保留未完成</source>
+        <translation>引用保留未完成</translation>
+    </message></context>
 <context>
     <name>MappingBaseMapSelector</name>
     <message>
@@ -15411,7 +15421,15 @@ Crossline: %3 ~ %4</source>
         <translation>%1 · %2
 %3</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/pages/mappingeditbasis.cpp" line="393"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/mappingeditbasis.cpp" line="394"/>
+        <source>%1（%2）</source>
+        <translation>%1（%2）</translation>
+    </message></context>
 <context>
     <name>MappingEvidencePanel</name>
     <message>
@@ -17909,7 +17927,37 @@ Crossline: %3 ~ %4</source>
         <source>微相分类已经改变，请重新核对草稿</source>
         <translation>微相分类已经改变，请重新核对草稿</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/workflow/mappingeditcontext.cpp" line="196"/>
+        <source>草稿目录已不存在，自动解释未写入：%1</source>
+        <translation>草稿目录已不存在，自动解释未写入：%1</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingeditcontext.cpp" line="354"/>
+        <source>请先选择层位</source>
+        <translation>请先选择层位</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="322"/>
+        <source>编辑副本已撤回：图层声明失败</source>
+        <translation>编辑副本已撤回：图层声明失败</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1084"/>
+        <location filename="../../src/workflow/mappingworkbench.cpp" line="1002"/>
+        <location filename="../../src/workflow/mappingworkbench.cpp" line="1064"/>
+        <source>约束工作流未绑定</source>
+        <translation>约束工作流未绑定</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1089"/>
+        <source>已有约束导入任务</source>
+        <translation>已有约束导入任务</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1140"/>
+        <source>无法启动约束导入任务</source>
+        <translation>无法启动约束导入任务</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1167"/>
+        <source>约束导入发布失败</source>
+        <translation>约束导入发布失败</translation>
+    </message></context>
 <context>
     <name>MappingWorkbenchPage</name>
     <message>
@@ -19954,7 +20002,15 @@ Crossline: %3 ~ %4</source>
         <source>选择地震相、测井相、单因素图或参考相图与主图对照。可添加多个参考视图。</source>
         <translation>选择地震相、测井相、单因素图或参考相图与主图对照。可添加多个参考视图。</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/pages/mappingworkbenchpage_schema.cpp" line="220"/>
+        <source>放弃草稿</source>
+        <translation>放弃草稿</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/mappingworkbenchpage_spatialhistory.cpp" line="77"/>
+        <source>删除</source>
+        <translation>删除</translation>
+    </message></context>
 <context>
     <name>MappingWorkflow</name>
     <message>
@@ -26440,7 +26496,32 @@ PDF：%3
         <source>打开 AI Agent（%1）</source>
         <translation>打开 AI Agent（%1）</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/paleomainwindow_workbench.cpp" line="925"/>
+        <source>保存派生</source>
+        <translation>保存派生</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_workbench.cpp" line="948"/>
+        <source>会话保存失败</source>
+        <translation>会话保存失败</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_commands.cpp" line="136"/>
+        <source>在线底图未加载</source>
+        <translation>在线底图未加载</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_commands.cpp" line="139"/>
+        <source>在线底图已加入图层树，正在按当前视图范围加载</source>
+        <translation>在线底图已加入图层树，正在按当前视图范围加载</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_commands.cpp" line="158"/>
+        <location filename="../../src/ui/paleomainwindow_projectsetup.cpp" line="59"/>
+        <source>请先打开工程</source>
+        <translation>请先打开工程</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="124"/>
+        <source>井</source>
+        <translation>井</translation>
+    </message></context>
 <context>
     <name>PaleoMapBookController</name>
     <message>
@@ -26513,7 +26594,23 @@ PDF：%3
         <source>目录页：%1%2</source>
         <translation>目录页：%1%2</translation>
     </message>
-  </context>
+  <message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="182"/>
+        <source>警告：%1</source>
+        <translation>警告：%1</translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="188"/>
+        <source>（共 %1 个文件）</source>
+        <translation>（共 %1 个文件）</translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="206"/>
+        <source>产物不存在或已被移动：%1</source>
+        <translation>产物不存在或已被移动：%1</translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="210"/>
+        <source>无法打开产物：%1</source>
+        <translation>无法打开产物：%1</translation>
+    </message></context>
 <context>
     <name>PaleoMapBookPanel</name>
     <message>
@@ -26642,7 +26739,23 @@ PDF：%3
         <source>选择地图册输出目录</source>
         <translation>选择地图册输出目录</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="144"/>
+        <source>已导出产物</source>
+        <translation>已导出产物</translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="295"/>
+        <source>页 %1 · %2</source>
+        <translation>页 %1 · %2</translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="299"/>
+        <source>目录 %1/%2 · %3</source>
+        <translation>目录 %1/%2 · %3</translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="305"/>
+        <source>清单 · manifest.json</source>
+        <translation>清单 · manifest.json</translation>
+    </message></context>
 <context>
     <name>PaleoMapBookQueue::Exporter</name>
     <message>
@@ -26665,7 +26778,11 @@ PDF：%3
         <source>工程数据已变化，导出成果未登记，请重新导出</source>
         <translation>工程数据已变化，导出成果未登记，请重新导出</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="565"/>
+        <source>登记失败，目录页随整册作废</source>
+        <translation>登记失败，目录页随整册作废</translation>
+    </message></context>
 <context>
     <name>PaleoMapExtentWidget</name>
     <message>
@@ -28537,7 +28654,11 @@ PDF：%3
         <source>无法启动原图读取；请关闭窗口后重试。</source>
         <translation type="vanished">无法启动原图读取；请关闭窗口后重试。</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/dialogs/coreimageviewer.cpp" line="45"/>
+        <source>岩心照片放大视图</source>
+        <translation>岩心照片放大视图</translation>
+    </message></context>
 <context>
     <name>PhotoView</name>
     <message>
@@ -29110,7 +29231,11 @@ PDF：%3
             <source>图层声明（%1）与已提交版本路径（%2）不一致——展示未完成，请重试发布</source>
             <translation>图层声明（%1）与已提交版本路径（%2）不一致——展示未完成，请重试发布</translation>
         </message>
-</context>
+<message>
+        <location filename="../../src/workflow/predictionworkflow.cpp" line="408"/>
+        <source>预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果</source>
+        <translation>预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果</translation>
+    </message></context>
 <context>
     <name>PreviewBasemapControl</name>
     <message>
@@ -43743,7 +43868,232 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>最大迭代数 1–200（缺省 100；达到上限不等于收敛）</source>
         <translation>最大迭代数 1–200（缺省 100；达到上限不等于收敛）</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_internal.h" line="89"/>
+        <source>添加断层 %1</source>
+        <translation>添加断层 %1</translation>
+    </message><message>
+        <location filename="../../src/qgis/mapbooklayout.cpp" line="356"/>
+        <source>（本册没有可列条目）</source>
+        <translation>（本册没有可列条目）</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkflow.cpp" line="1062"/>
+        <source>时深关系与所选地震体的时间基准不一致</source>
+        <translation>时深关系与所选地震体的时间基准不一致</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="51"/>
+        <source>工程为只读，数据操作不可用</source>
+        <translation>工程为只读，数据操作不可用</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="53"/>
+        <source>撤销栈不可用</source>
+        <translation>撤销栈不可用</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="107"/>
+        <source>标签名不能为空</source>
+        <translation>标签名不能为空</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="109"/>
+        <source>标签名过长（至多 40 字符）</source>
+        <translation>标签名过长（至多 40 字符）</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="114"/>
+        <source>标签名含非法字符</source>
+        <translation>标签名含非法字符</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="141"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="192"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="243"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="319"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="533"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="580"/>
+        <source>资产不存在</source>
+        <translation>资产不存在</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="147"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="249"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="325"/>
+        <source>资产已在可回收清单</source>
+        <translation>资产已在可回收清单</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="153"/>
+        <source>标签已存在</source>
+        <translation>标签已存在</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="198"/>
+        <source>标签不存在</source>
+        <translation>标签不存在</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="222"/>
+        <source>类型不能为空</source>
+        <translation>类型不能为空</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="256"/>
+        <source>类型已是 %1</source>
+        <translation>类型已是 %1</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="283"/>
+        <source>目标实体不存在（工程已变化，请重新选择）</source>
+        <translation>目标实体不存在（工程已变化，请重新选择）</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="290"/>
+        <source>挂接目标不完整</source>
+        <translation>挂接目标不完整</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="367"/>
+        <source>已挂到目标实体</source>
+        <translation>已挂到目标实体</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="399"/>
+        <source>挂接失败（已回滚）：%1</source>
+        <translation>挂接失败（已回滚）：%1</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="405"/>
+        <source>新建关联（不可撤销）</source>
+        <translation>新建关联（不可撤销）</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="436"/>
+        <source>批量挂接 %1 项：%2</source>
+        <translation>批量挂接 %1 项：%2</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="486"/>
+        <source>选中资产没有已决关联</source>
+        <translation>选中资产没有已决关联</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="518"/>
+        <source>选中资产没有可提升的非主关联</source>
+        <translation>选中资产没有可提升的非主关联</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="540"/>
+        <source>名称不能为空</source>
+        <translation>名称不能为空</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="546"/>
+        <source>名称未变化</source>
+        <translation>名称未变化</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="642"/>
+        <source>记录已清空，不可恢复</source>
+        <translation>记录已清空，不可恢复</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_sidecars.cpp" line="63"/>
+        <source>打标签「%1」（%2 项）</source>
+        <translation>打标签「%1」（%2 项）</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_sidecars.cpp" line="64"/>
+        <source>去标签「%1」（%2 项）</source>
+        <translation>去标签「%1」（%2 项）</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_sidecars.cpp" line="188"/>
+        <source>批量改类型 %1 项→%2</source>
+        <translation>批量改类型 %1 项→%2</translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_entities.cpp" line="95"/>
+        <source>%1（实体已写入目录但可见性未恢复）</source>
+        <translation>%1（实体已写入目录但可见性未恢复）</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="45"/>
+        <source>未执行</source>
+        <translation>未执行</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="174"/>
+        <source>页账本 ok=%1 与 succeeded=%2 不符</source>
+        <translation>页账本 ok=%1 与 succeeded=%2 不符</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="177"/>
+        <source>页账本 failed=%1 与 failed=%2 不符</source>
+        <translation>页账本 failed=%1 与 failed=%2 不符</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="180"/>
+        <source>页账本 cancelled=%1 与 cancelled=%2 不符</source>
+        <translation>页账本 cancelled=%1 与 cancelled=%2 不符</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="710"/>
+        <source>用户取消（已出的版保留）</source>
+        <translation>用户取消（已出的版保留）</translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="715"/>
+        <source>预演限额（前 %1 版）</source>
+        <translation>预演限额（前 %1 版）</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/domaintools.cpp" line="967"/>
+        <source>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</source>
+        <translation>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/domaintools.cpp" line="973"/>
+        <source>只读认证分页读取合成地震记录 TWT—归一化振幅数值与 QC；不触发计算或显示</source>
+        <translation>只读认证分页读取合成地震记录 TWT—归一化振幅数值与 QC；不触发计算或显示</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="71"/>
+        <source>时间单位</source>
+        <translation>时间单位</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="35"/>
+        <source>名称</source>
+        <translation>名称</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="37"/>
+        <source>关联</source>
+        <translation>关联</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="40"/>
+        <source>大小</source>
+        <translation>大小</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="41"/>
+        <source>版本</source>
+        <translation>版本</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="42"/>
+        <source>时间</source>
+        <translation>时间</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/curveexpressiontools.cpp" line="75"/>
+        <source>query_project(topic=&apos;well_curves&apos;) 返回的 metadataReady=true input_ref</source>
+        <translation>query_project(topic=&apos;well_curves&apos;) 返回的 metadataReady=true input_ref</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/domaintools.cpp" line="985"/>
+        <source>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</source>
+        <translation>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/wellclustertools.cpp" line="138"/>
+        <source>端口</source>
+        <translation>端口</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/wellclustertools.cpp" line="147"/>
+        <source>多曲线聚类模型拟合与应用</source>
+        <translation>多曲线聚类模型拟合与应用</translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="83"/>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="105"/>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="127"/>
+        <source>无数据</source>
+        <translation>无数据</translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="143"/>
+        <source>没有可套用样点表达的图层</source>
+        <translation>没有可套用样点表达的图层</translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="145"/>
+        <source>图层「%1」不是井点因子层（缺 factor_value 或井识别字段），不套用样点表达——因子值不借其他字段冒充</source>
+        <translation>图层「%1」不是井点因子层（缺 factor_value 或井识别字段），不套用样点表达——因子值不借其他字段冒充</translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="163"/>
+        <source>井点因子标注表达式构建失败</source>
+        <translation>井点因子标注表达式构建失败</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingevidencereview.cpp" line="113"/>
+        <source>AI 后台自动解释（%1 · 待复核）</source>
+        <translation>AI 后台自动解释（%1 · 待复核）</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingevidencereview.cpp" line="114"/>
+        <source>AI 后台自动解释（待复核）</source>
+        <translation>AI 后台自动解释（待复核）</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingevidencereview.cpp" line="115"/>
+        <source>后台自动摘要（待复核）</source>
+        <translation>后台自动摘要（待复核）</translation>
+    </message></context>
 <context>
     <name>QgisCanvasController</name>
     <message>
@@ -46101,7 +46451,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>深度(m)</source>
         <translation type="vanished">深度(m)</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/seismicsection/seismicsectioncanvas_paint.cpp" line="44"/>
+        <source>仅井位：%1</source>
+        <translation>仅井位：%1</translation>
+    </message></context>
 <context>
     <name>SeismicSectionDockWidget</name>
     <message>
@@ -46826,7 +47180,21 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>地震任务服务未注入</source>
             <translation>地震任务服务未注入</translation>
         </message>
-</context>
+<message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="313"/>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="341"/>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="364"/>
+        <source>只读工程不能保存地震解释</source>
+        <translation>只读工程不能保存地震解释</translation>
+    </message><message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_inversion.cpp" line="122"/>
+        <source>沿井子波估计</source>
+        <translation>沿井子波估计</translation>
+    </message><message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_inversion.cpp" line="175"/>
+        <source>｜拟合相关较低，请复核井震标定后再用于解释</source>
+        <translation>｜拟合相关较低，请复核井震标定后再用于解释</translation>
+    </message></context>
 <context>
     <name>SeismicTaskService</name>
     <message>
@@ -50195,7 +50563,33 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>测井分层沉积相属性表正在编辑，请先保存或放弃编辑，再运行预测</source>
         <translation>测井分层沉积相属性表正在编辑，请先保存或放弃编辑，再运行预测</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="766"/>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="775"/>
+        <source>分层沉积相更新失败</source>
+        <translation>分层沉积相更新失败</translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="767"/>
+        <source>；井段补偿提交失败，未能恢复</source>
+        <translation>；井段补偿提交失败，未能恢复</translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="768"/>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="914"/>
+        <source>：%1</source>
+        <translation>：%1</translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="776"/>
+        <source>；井段表正在编辑，已提交的第一批未能恢复</source>
+        <translation>；井段表正在编辑，已提交的第一批未能恢复</translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="913"/>
+        <source>第二批井段更新失败，且井段补偿提交失败，未能恢复%1</source>
+        <translation>第二批井段更新失败，且井段补偿提交失败，未能恢复%1</translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="920"/>
+        <source>第二批井段更新失败，且井段表正在编辑，已提交的第一批未能恢复</source>
+        <translation>第二批井段更新失败，且井段表正在编辑，已提交的第一批未能恢复</translation>
+    </message></context>
 <context>
     <name>WellComposite</name>
     <message>
@@ -51707,7 +52101,23 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</source>
         <translation>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="87"/>
+        <source>TOP 编辑尚未保存</source>
+        <translation>TOP 编辑尚未保存</translation>
+    </message><message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="88"/>
+        <source>本预览有未保存的 TOP 编辑。关闭前是否保存派生？</source>
+        <translation>本预览有未保存的 TOP 编辑。关闭前是否保存派生？</translation>
+    </message><message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="89"/>
+        <source>放弃</source>
+        <translation>放弃</translation>
+    </message><message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="89"/>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message></context>
 <context>
     <name>WellComposite::WellLegendDialog</name>
     <message>
@@ -54602,7 +55012,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>对比图写入失败：%1</source>
         <translation>对比图写入失败：%1</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/workflow/wellsitingworkflow.cpp" line="560"/>
+        <source>井网覆盖空洞层已声明，但实例化失败</source>
+        <translation>井网覆盖空洞层已声明，但实例化失败</translation>
+    </message><message>
+        <location filename="../../src/workflow/wellsitingworkflow.cpp" line="993"/>
+        <source>计划井层已声明，但实例化失败</source>
+        <translation>计划井层已声明，但实例化失败</translation>
+    </message></context>
 <context>
     <name>WellTopsEdit</name>
     <message>
@@ -55573,7 +55991,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>选区含不可定位样本</source>
         <translation>选区含不可定位样本</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/qgis/crossplotmaplink.cpp" line="42"/>
+        <location filename="../../src/qgis/crossplotmaplink.cpp" line="111"/>
+        <source>无法建立坐标转换，请检查坐标系和基准操作。</source>
+        <translation>无法建立坐标转换，请检查坐标系和基准操作。</translation>
+    </message></context>
 <context>
     <name>paleo::crossplot::CrossplotPanel</name>
     <message>
@@ -61226,7 +61649,19 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>连井剖面需要明确的文档地震体</source>
         <translation>连井剖面需要明确的文档地震体</translation>
     </message>
-  </context>
+  <message>
+        <location filename="../../src/services/seismictaskservice_data.cpp" line="87"/>
+        <source>地震切片后端不支持分配前落实本次读取限额</source>
+        <translation>地震切片后端不支持分配前落实本次读取限额</translation>
+    </message><message>
+        <location filename="../../src/services/seismictaskservice_data.cpp" line="92"/>
+        <source>地震切片超出本次预算：需要 %1 格点，允许 %2</source>
+        <translation>地震切片超出本次预算：需要 %1 格点，允许 %2</translation>
+    </message><message>
+        <location filename="../../src/services/seismictaskservice_data.cpp" line="97"/>
+        <source>地震切片缓存超出本次预算：需要 %1 格点，允许 %2</source>
+        <translation>地震切片缓存超出本次预算：需要 %1 格点，允许 %2</translation>
+    </message></context>
 <context>
     <name>wellsectionui::HeaderWidget</name>
     <message>
@@ -62326,7 +62761,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
         <translation>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/services/commandspec.cpp" line="248"/>
+        <source>多曲线聚类模型拟合与应用</source>
+        <translation>多曲线聚类模型拟合与应用</translation>
+    </message></context>
 
   <context>
       <name>WellTrackSource</name>
@@ -63100,7 +63539,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>宿主状态：未知（%1）</source>
         <translation>宿主状态：未知（%1）</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/ai/aicontextbar.cpp" line="95"/>
+        <source>工程未打开</source>
+        <translation>工程未打开</translation>
+    </message></context>
 <context>
     <name>AiConversationCard</name>
     <message>
@@ -63183,7 +63626,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>审阅此计划</source>
         <translation>审阅此计划</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/ai/aiconversationcard.cpp" line="328"/>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message></context>
 <context>
     <name>AiOperationDetailWidget</name>
     <message>
@@ -63376,7 +63823,39 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>恢复失败：%1</source>
         <translation>恢复失败：%1</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="90"/>
+        <source>取消操作</source>
+        <translation>取消操作</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="112"/>
+        <source>值</source>
+        <translation>值</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="158"/>
+        <source>类型</source>
+        <translation>类型</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="158"/>
+        <source>单位</source>
+        <translation>单位</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="159"/>
+        <source>SHA-256</source>
+        <translation>SHA-256</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="159"/>
+        <source>编码</source>
+        <translation>编码</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="275"/>
+        <source>未知</source>
+        <translation>未知</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="70"/>
+        <source>关闭</source>
+        <translation>关闭</translation>
+    </message></context>
 <context>
     <name>AiPlanPresentation</name>
     <message>
@@ -63881,7 +64360,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>%1层位执行%2</source>
         <translation>%1层位执行%2</translation>
     </message>
-</context>
+<message>
+        <location filename="../../src/workflow/mappingexplanationservice.cpp" line="24"/>
+        <source>分割相面</source>
+        <translation>分割相面</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingexplanationservice.cpp" line="35"/>
+        <source>相面编辑</source>
+        <translation>相面编辑</translation>
+    </message></context>
 <context>
     <name>MapFeaturePicker</name>
     <message>
@@ -64348,6 +64835,69 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>视图未在期限内就绪；页面可能仍在后台加载，稍后用 paleo.well_view_list 查询实际状态</source>
         <translation>视图未在期限内就绪；页面可能仍在后台加载，稍后用 paleo.well_view_list 查询实际状态</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::agent::navigation::AgentNavigation</name>
+    <message>
+        <location filename="../../src/workflow/agentnavigation.cpp" line="223"/>
+        <source>目标未在期限内确认；页面可能在后台继续完成，稍后用 navigation_state 查询实际状态</source>
+        <translation>目标未在期限内确认；页面可能在后台继续完成，稍后用 navigation_state 查询实际状态</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chat::AiPlanPresentation</name>
+    <message>
+        <location filename="../../src/workflow/aiplanpresentation.cpp" line="764"/>
+        <source>计算计划（私有成果）</source>
+        <translation>计算计划（私有成果）</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/aiplanpresentation.cpp" line="798"/>
+        <source>已受理（调度暂不可用：%1）</source>
+        <translation>已受理（调度暂不可用：%1）</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/aiplanpresentation.cpp" line="809"/>
+        <source>受理状态待确认（%1）</source>
+        <translation>受理状态待确认（%1）</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::command</name>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="19"/>
+        <source>此命令未开放给 AI 助手</source>
+        <translation>此命令未开放给 AI 助手</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="25"/>
+        <source>能力未开放调用</source>
+        <translation>能力未开放调用</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::command::CommandDispatcher</name>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="63"/>
+        <source>未登记的命令</source>
+        <translation>未登记的命令</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="71"/>
+        <source>能力目录里没有这条能力</source>
+        <translation>能力目录里没有这条能力</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="82"/>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="102"/>
+        <source>命令尚未接入当前窗口</source>
+        <translation>命令尚未接入当前窗口</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="88"/>
+        <source>当前不可用</source>
+        <translation>当前不可用</translation>
     </message>
 </context>
 </TS>

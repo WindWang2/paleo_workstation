@@ -31,12 +31,12 @@
         <message>
             <location filename="../src/ui/dialogs/coreimageviewer.cpp" line="141" />
             <source>放大</source>
-            <translation type="unfinished" />
+            <translation>Zoom in</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/coreimageviewer.cpp" line="142" />
             <source>缩小</source>
-            <translation type="unfinished" />
+            <translation>Zoom out</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/coreimageviewer.cpp" line="143" />
@@ -88,6 +88,31 @@
     <context>
         <name>AiAssistDock</name>
         <message>
+            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="69" />
+            <source>部分会话尚未校验（索引修复中或不可用），当前列表可能不完整</source>
+            <translation>The index is being repaired or is unavailable. Some conversations have not been verified and may be missing from this list.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="47" />
+            <source>超限会话：%1</source>
+            <translation>Conversation exceeds limits: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="49" />
+            <source>档案异常（%2）：%1</source>
+            <translation>Archive error (%2): %1</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="78" />
+            <source>%1…</source>
+            <translation>%1…</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="62" />
+            <source>（列表可能不完整：部分会话尚未校验）</source>
+            <translation>(Some conversations are pending verification. The list may be incomplete.)</translation>
+        </message>
+        <message>
             <location filename="../src/ui/ai/aiassistdock_layout.cpp" line="46" />
             <source>新会话</source>
             <translation>New conversation</translation>
@@ -97,31 +122,6 @@
             <location filename="../src/ui/ai/aiassistdock.cpp" line="761" />
             <source>会话</source>
             <translation>Conversation</translation>
-        </message>
-        <message>
-            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="78" />
-            <source>%1…</source>
-            <translation>%1…</translation>
-        </message>
-        <message>
-            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="49" />
-            <source>档案异常（%2）：%1</source>
-            <translation>Archive error (%2): %1</translation>
-        </message>
-        <message>
-            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="47" />
-            <source>超限会话：%1</source>
-            <translation>Conversation exceeds limits: %1</translation>
-        </message>
-        <message>
-            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="69" />
-            <source>部分会话尚未校验（索引修复中或不可用），当前列表可能不完整</source>
-            <translation>The index is being repaired or is unavailable. Some conversations have not been verified and may be missing from this list.</translation>
-        </message>
-        <message>
-            <location filename="../src/ui/ai/aiassistdock_sessions.cpp" line="62" />
-            <source>（列表可能不完整：部分会话尚未校验）</source>
-            <translation>(Some conversations are pending verification. The list may be incomplete.)</translation>
         </message>
         <message>
             <location filename="../src/ui/ai/aiassistdock_layout.cpp" line="130" />
@@ -562,14 +562,23 @@
         </message>
     </context>
     <context>
-        <name>AiChatRecentSummaries</name>
+        <name>AiChatController</name>
         <message>
-            <source>重建会话列表索引</source>
+            <source>会话容量不足（%1）：改名会使会话超过本机档案上限；请缩短标题，或用「新会话」继续新话题</source>
             <translation type="unfinished" />
         </message>
-    </context>
-    <context>
-        <name>AiChatController</name>
+        <message>
+            <source>会话容量不足（%1）：继续本轮会超出本机会话档案上限。请用「新会话」开始新话题；当前会话仍可导出。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话容量不足（%1）：已保留原回答与工具记录；请用「新会话」继续新话题。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话标题超限（%1）</source>
+            <translation type="unfinished" />
+        </message>
         <message>
             <location filename="../src/workflow/aichatcontroller.cpp" line="121" />
             <source>回合已完成，但会话保存失败（%1）。内容保留在内存</source>
@@ -618,22 +627,6 @@
         <message>
             <location filename="../src/workflow/aichatcontroller.cpp" line="69" />
             <source>请求出错：本调用未执行</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>会话容量不足（%1）：已保留原回答与工具记录；请用「新会话」继续新话题。</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>会话容量不足（%1）：改名会使会话超过本机档案上限；请缩短标题，或用「新会话」继续新话题</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>会话容量不足（%1）：继续本轮会超出本机会话档案上限。请用「新会话」开始新话题；当前会话仍可导出。</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>会话标题超限（%1）</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -760,6 +753,13 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <source>正在切换工具声明…</source>
             <translation>Switching tool declarations…</translation>
+        </message>
+    </context>
+    <context>
+        <name>AiChatRecentSummaries</name>
+        <message>
+            <source>重建会话列表索引</source>
+            <translation type="unfinished" />
         </message>
     </context>
     <context>
@@ -1052,7 +1052,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/ai/aitoolresultview.cpp" line="307" />
             <source>是</source>
-            <translation type="unfinished" />
+            <translation>Yes</translation>
         </message>
         <message>
             <location filename="../src/ui/ai/aitoolresultview.cpp" line="390" />
@@ -1152,119 +1152,119 @@ Tools declared in the current round (interpret results and side effects faithful
 …（显示前 %1 字符，原始 %2 字符；全文已回传模型）</source>
             <translation type="unfinished" />
         </message>
-    <message>
-        <source>状态查询成功（查询 ok=true 不等于业务已完成）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>状态查询失败（ok=false，错误码见详情）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>operationId</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>修订 revision</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>计算次数</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>取消请求</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>已请求取消</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>未请求</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>提交收据</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>requestHash</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果引用</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>operation-result-v2（详情页可检视）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>复制完整 ID</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果不可解析（失败帧原文保留如下）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果内容不可解析——原文证据保留如下，不作为成功或失败判定</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果留存为有界摘要（transport incomplete：%1）——这是已发生事实的留存，不代表执行失败</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>；原始出参约 %1 字节</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>；协议建议不要重复执行来取回内容</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>出参根为%1（非对象），按原文呈现</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>数组</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>标量</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>%1 引用：%2（可用性以引用自身为准，不自动续取）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>有界留存时省略的字段：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>原始内容（%1 字符）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>
+        <message>
+            <source>状态查询成功（查询 ok=true 不等于业务已完成）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>状态查询失败（ok=false，错误码见详情）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>operationId</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>修订 revision</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计算次数</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>取消请求</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>已请求取消</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>未请求</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>提交收据</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>requestHash</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果引用</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>operation-result-v2（详情页可检视）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>复制完整 ID</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果不可解析（失败帧原文保留如下）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果内容不可解析——原文证据保留如下，不作为成功或失败判定</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果留存为有界摘要（transport incomplete：%1）——这是已发生事实的留存，不代表执行失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>；原始出参约 %1 字节</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>；协议建议不要重复执行来取回内容</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>出参根为%1（非对象），按原文呈现</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>数组</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>标量</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 引用：%2（可用性以引用自身为准，不自动续取）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>有界留存时省略的字段：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>原始内容（%1 字符）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>
 …（显示前 %1 字符，原始 %2 字符）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>复制原始内容</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>原始内容</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>原始内容（已截断，保留前 %1 字符）</source>
-        <translation type="unfinished" />
-    </message>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>复制原始内容</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>原始内容</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>原始内容（已截断，保留前 %1 字符）</source>
+            <translation type="unfinished" />
+        </message>
         <message>
             <location filename="../src/ui/ai/aitoolresultview.cpp" line="340" />
             <source>%1（%2）</source>
@@ -1316,7 +1316,11 @@ Tools declared in the current round (interpret results and side effects faithful
             <source>来源所属井筒</source>
             <translation>Wellbore assigned to this source</translation>
         </message>
-    </context>
+    <message>
+        <location filename="../../src/ui/ai/aitoolresultview.cpp" line="556"/>
+        <source>%1：%2</source>
+        <translation>%1: %2</translation>
+    </message></context>
     <context>
         <name>AlgorithmSpec</name>
         <message>
@@ -1443,12 +1447,12 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/attributetablepanel.cpp" line="292" />
             <source>属性表</source>
-            <translation type="unfinished" />
+            <translation>Attribute table</translation>
         </message>
         <message>
             <location filename="../src/ui/attributetablepanel.cpp" line="52" />
             <source>保存编辑</source>
-            <translation type="unfinished" />
+            <translation>Save edits</translation>
         </message>
         <message>
             <location filename="../src/ui/attributetablepanel.cpp" line="193" />
@@ -1478,7 +1482,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/attributetablepanel.cpp" line="54" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/attributetablepanel.cpp" line="121" />
@@ -1537,7 +1541,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/batchjobpanel.cpp" line="94" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/batchjobpanel.cpp" line="94" />
@@ -1703,7 +1707,7 @@ Tools declared in the current round (interpret results and side effects faithful
             <location filename="../src/ui/pages/composepage.cpp" line="102" />
             <location filename="../src/ui/pages/composepage.cpp" line="568" />
             <source>生成等厚图</source>
-            <translation type="unfinished" />
+            <translation>Generate isopach map</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="101" />
@@ -1737,13 +1741,13 @@ Tools declared in the current round (interpret results and side effects faithful
             <location filename="../src/ui/pages/composepage.cpp" line="121" />
             <location filename="../src/ui/pages/composepage.cpp" line="555" />
             <source>保存版本</source>
-            <translation type="unfinished" />
+            <translation>Save version</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="124" />
             <location filename="../src/ui/pages/composepage.cpp" line="126" />
             <source>发布</source>
-            <translation type="unfinished" />
+            <translation>Publish</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="128" />
@@ -1832,7 +1836,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="221" />
             <source>合成编图</source>
-            <translation type="unfinished" />
+            <translation>Fuse map</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="235" />
@@ -1878,7 +1882,7 @@ Tools declared in the current round (interpret results and side effects faithful
             <location filename="../src/ui/pages/composepage.cpp" line="290" />
             <location filename="../src/ui/pages/composepage.cpp" line="292" />
             <source>转为相多边形</source>
-            <translation type="unfinished" />
+            <translation>Convert to facies polygons</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="299" />
@@ -1997,7 +2001,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="457" />
             <source>参考图</source>
-            <translation type="unfinished" />
+            <translation>Reference map</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="463" />
@@ -2054,7 +2058,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="555" />
             <source>保存新版本</source>
-            <translation type="unfinished" />
+            <translation>Save new version</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="557" />
@@ -2394,37 +2398,36 @@ Tools declared in the current round (interpret results and side effects faithful
         <name>ConstraintPage</name>
         <message>
             <source>任务完成</source>
-            <translation type="unfinished" />
+            <translation>Task complete</translation>
         </message>
         <message>
             <source>GR 估算参数（解释不足时使用）</source>
-            <translation type="unfinished" />
+            <translation>GR estimate parameters (used when interpretation is insufficient)</translation>
         </message>
         <message>
             <source>砂岩 GR 基线</source>
-            <translation type="unfinished" />
+            <translation>Sandstone GR baseline</translation>
         </message>
         <message>
             <source>泥岩 GR 基线</source>
-            <translation type="unfinished" />
+            <translation>Shale GR baseline</translation>
         </message>
         <message>
             <source>砂层泥质指标上限</source>
-            <translation type="unfinished" />
+            <translation>Sand Vshale upper limit</translation>
         </message>
         <message>
             <source>允许的最大采样间隔（米）</source>
-            <translation type="unfinished" />
+            <translation>Maximum allowed sample interval (m)</translation>
         </message>
         <message>
             <source>自动（全井 P05 / P95）</source>
-            <translation type="unfinished" />
+            <translation>Auto (whole-well P05 / P95)</translation>
         </message>
         <message>
             <source>自动（典型采样间隔的三倍）</source>
-            <translation type="unfinished" />
+            <translation>Auto (3× typical sample interval)</translation>
         </message>
-
         <message>
             <location filename="../src/ui/pages/constraintpage.cpp" line="70" />
             <source>[legacy] 历史层位下拉（兼容）。层段分析请用画布父单元→S1–S4；单因素/井因子成果身份走 UnitSelection，勿依赖本框字符串。</source>
@@ -2996,7 +2999,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="90" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="53" />
@@ -3012,7 +3015,7 @@ Tools declared in the current round (interpret results and side effects faithful
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="79" />
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="85" />
             <source>生成等值图</source>
-            <translation type="unfinished" />
+            <translation>Generate contour map</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="82" />
@@ -3333,7 +3336,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="774" />
             <source>v%1</source>
-            <translation type="unfinished" />
+            <translation>v%1</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="775" />
@@ -3940,7 +3943,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="88" />
             <source>获取单因素</source>
-            <translation type="unfinished" />
+            <translation>Acquire single factor</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="114" />
@@ -4067,17 +4070,17 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/constraintpage_constraints.cpp" line="205" />
             <source>绘制约束</source>
-            <translation type="unfinished" />
+            <translation>Draw constraint</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_constraints.cpp" line="215" />
             <source>绘制方向线</source>
-            <translation type="unfinished" />
+            <translation>Draw a direction line</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_constraints.cpp" line="222" />
             <source>绘制间隔线</source>
-            <translation type="unfinished" />
+            <translation>Draw a barrier line</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_constraints.cpp" line="232" />
@@ -4217,7 +4220,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/pages/constraintpage_constraints.cpp" line="573" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/constraintpage_interpolation.cpp" line="40" />
@@ -4365,66 +4368,66 @@ Tools declared in the current round (interpret results and side effects faithful
             <translation type="unfinished" />
         </message>
         <message>
-        <source>当前地震层段</source>
-        <translation>Current seismic interval</translation>
-    </message>
-    <message>
-        <source>与顶部地震层位单元同步；请在顶部选择父单元及 S1–S4 或综合。</source>
-        <translation>Follows the seismic interval selector above. Select a parent interval and S1–S4 or the aggregate above.</translation>
-    </message>
-    <message>
-        <source>请在顶部选择地震层位单元及 S1–S4 或综合</source>
-        <translation>Select a seismic interval and S1–S4 or the aggregate above</translation>
-    </message>
-    <message>
-        <source>所选地震层段厚度（MD）</source>
-        <translation>Selected seismic interval thickness (MD)</translation>
-    </message>
-    <message>
-        <source>所选地震层段内的井点数据</source>
-        <translation>Well inputs within the selected seismic interval</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="36"/>
-        <source>GR 估算参数（解释不足时使用）</source>
-        <translation>GR estimate parameters (used when interpretation is insufficient)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_generate.cpp" line="918"/>
-        <source>任务完成</source>
-        <translation>Task complete</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="39"/>
-        <source>允许的最大采样间隔（米）</source>
-        <translation>Maximum allowed sample interval (m)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="38"/>
-        <source>泥岩 GR 基线</source>
-        <translation>Shale GR baseline</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="39"/>
-        <source>砂层泥质指标上限</source>
-        <translation>Sand Vshale upper limit</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="38"/>
-        <source>砂岩 GR 基线</source>
-        <translation>Sandstone GR baseline</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="42"/>
-        <source>自动（全井 P05 / P95）</source>
-        <translation>Auto (whole-well P05 / P95)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="44"/>
-        <source>自动（典型采样间隔的三倍）</source>
-        <translation>Auto (3× typical sample interval)</translation>
-    </message>
-</context>
+            <source>当前地震层段</source>
+            <translation>Current seismic interval</translation>
+        </message>
+        <message>
+            <source>与顶部地震层位单元同步；请在顶部选择父单元及 S1–S4 或综合。</source>
+            <translation>Follows the seismic interval selector above. Select a parent interval and S1–S4 or the aggregate above.</translation>
+        </message>
+        <message>
+            <source>请在顶部选择地震层位单元及 S1–S4 或综合</source>
+            <translation>Select a seismic interval and S1–S4 or the aggregate above</translation>
+        </message>
+        <message>
+            <source>所选地震层段厚度（MD）</source>
+            <translation>Selected seismic interval thickness (MD)</translation>
+        </message>
+        <message>
+            <source>所选地震层段内的井点数据</source>
+            <translation>Well inputs within the selected seismic interval</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="36" />
+            <source>GR 估算参数（解释不足时使用）</source>
+            <translation>GR estimate parameters (used when interpretation is insufficient)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_generate.cpp" line="918" />
+            <source>任务完成</source>
+            <translation>Task complete</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="39" />
+            <source>允许的最大采样间隔（米）</source>
+            <translation>Maximum allowed sample interval (m)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="38" />
+            <source>泥岩 GR 基线</source>
+            <translation>Shale GR baseline</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="39" />
+            <source>砂层泥质指标上限</source>
+            <translation>Sand Vshale upper limit</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="38" />
+            <source>砂岩 GR 基线</source>
+            <translation>Sandstone GR baseline</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="42" />
+            <source>自动（全井 P05 / P95）</source>
+            <translation>Auto (whole-well P05 / P95)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="44" />
+            <source>自动（典型采样间隔的三倍）</source>
+            <translation>Auto (3× typical sample interval)</translation>
+        </message>
+    </context>
     <context>
         <name>ConstraintWorkflow</name>
         <message>
@@ -4457,7 +4460,7 @@ Tools declared in the current round (interpret results and side effects faithful
         </message>
         <message>
             <source>工区范围不可用：%1</source>
-            <translation type="unfinished" />
+            <translation>Project extent unavailable: %1</translation>
         </message>
         <message>
             <source>工区范围</source>
@@ -4465,13 +4468,12 @@ Tools declared in the current round (interpret results and side effects faithful
         </message>
         <message>
             <source>工区范围（井位与地震）</source>
-            <translation type="unfinished" />
+            <translation>Project extent (wells and seismic)</translation>
         </message>
         <message>
             <source> 可计算 %1 井，其中 %2 井有坐标参与成图。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/workflow/constraintfactorjobs_contours.cpp" line="152" />
             <location filename="../src/workflow/constraintfactorjobs_contours.cpp" line="357" />
@@ -4531,7 +4533,7 @@ Tools declared in the current round (interpret results and side effects faithful
             <location filename="../src/workflow/constraintworkflow.cpp" line="497" />
             <location filename="../src/workflow/constraintworkflow.cpp" line="554" />
             <source>绘制约束</source>
-            <translation type="unfinished" />
+            <translation>Draw constraint</translation>
         </message>
         <message>
             <location filename="../src/workflow/constraintworkflow.cpp" line="558" />
@@ -5839,20 +5841,20 @@ Tools declared in the current round (interpret results and side effects faithful
             <translation type="unfinished" />
         </message>
         <message>
-        <location filename="../src/workflow/constraintwellfactors.cpp" line="646"/>
-        <source>可计算 %1 井，其中 %2 井有坐标参与成图。</source>
-        <translation>%1 wells are computable; %2 of them have coordinates for mapping.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/constraintworkflow.cpp" line="107"/>
-        <source>工区范围不可用：%1</source>
-        <translation>Project extent unavailable: %1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/constraintworkflow.cpp" line="129"/>
-        <source>工区范围（井位与地震）</source>
-        <translation>Project extent (wells and seismic)</translation>
-    </message>
+            <location filename="../src/workflow/constraintwellfactors.cpp" line="646" />
+            <source>可计算 %1 井，其中 %2 井有坐标参与成图。</source>
+            <translation>%1 wells are computable; %2 of them have coordinates for mapping.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/constraintworkflow.cpp" line="107" />
+            <source>工区范围不可用：%1</source>
+            <translation>Project extent unavailable: %1</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/constraintworkflow.cpp" line="129" />
+            <source>工区范围（井位与地震）</source>
+            <translation>Project extent (wells and seismic)</translation>
+        </message>
         <message>
             <location filename="../src/workflow/constraintfactorjobs_geostat.cpp" line="1024" />
             <source>有 %1 口井落在硬屏障线上，两侧归属不明确——请移动井位或调整屏障几何</source>
@@ -5917,7 +5919,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/correlation/curvebrowser.cpp" line="95" />
             <source>曲线</source>
-            <translation type="unfinished" />
+            <translation>Curve</translation>
         </message>
         <message>
             <location filename="../src/ui/correlation/curvebrowser.cpp" line="95" />
@@ -6121,7 +6123,7 @@ Tools declared in the current round (interpret results and side effects faithful
         <message>
             <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="37" />
             <source>选择目录…</source>
-            <translation type="unfinished" />
+            <translation>Select Directory…</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/dataexportdialog.cpp" line="39" />
@@ -6305,12 +6307,12 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datagraphpage.cpp" line="125" />
             <source>放大</source>
-            <translation type="unfinished" />
+            <translation>Zoom in</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datagraphpage.cpp" line="127" />
             <source>缩小</source>
-            <translation type="unfinished" />
+            <translation>Zoom out</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datagraphpage.cpp" line="129" />
@@ -6678,7 +6680,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datagraphpanels.cpp" line="112" />
             <source>打开任务中心</source>
-            <translation type="unfinished" />
+            <translation>Open task center</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datagraphpanels.cpp" line="113" />
@@ -7054,17 +7056,17 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="22" />
             <source>将 MBTiles、GeoTIFF 等底图及配套文件复制进工程，供地图离线显示</source>
-            <translation type="unfinished" />
+            <translation>Copy MBTiles, GeoTIFF and other basemaps with sidecar files into the project for offline display</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="23" />
             <source>导入现有古地理图</source>
-            <translation type="unfinished" />
+            <translation>Import existing paleogeographic maps</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="23" />
             <source>按层位管理古地理图，Shapefile 配套文件作为一项</source>
-            <translation type="unfinished" />
+            <translation>Manage paleogeographic maps by horizon; Shapefile sidecar files count as one item</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="24" />
@@ -7074,27 +7076,27 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="24" />
             <source>递归导入并识别图件层位</source>
-            <translation type="unfinished" />
+            <translation>Import recursively and detect map horizons</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="25" />
             <source>导入文件</source>
-            <translation type="unfinished" />
+            <translation>Import files</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="25" />
             <source>选择一个或多个资料文件导入</source>
-            <translation type="unfinished" />
+            <translation>Choose one or more data files to import</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="26" />
             <source>导入井数据</source>
-            <translation type="unfinished" />
+            <translation>Import well data</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="27" />
             <source>选择一个或多个井位/分层文件入库</source>
-            <translation type="unfinished" />
+            <translation>Choose one or more well location / tops files to import</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="29" />
@@ -7119,22 +7121,22 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="28" />
             <source>导入测井数据</source>
-            <translation type="unfinished" />
+            <translation>Import well logs</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="30" />
             <source>导入地震数据</source>
-            <translation type="unfinished" />
+            <translation>Import seismic data</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="32" />
             <source>导入边界数据</source>
-            <translation type="unfinished" />
+            <translation>Import boundary data</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="34" />
             <source>导入工区文件夹</source>
-            <translation type="unfinished" />
+            <translation>Import work-area folder</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="54" />
@@ -7442,7 +7444,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/pages/datalist_association.cpp" line="74" />
             <location filename="../src/ui/pages/datalist_table.cpp" line="287" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_association.cpp" line="91" />
@@ -7490,7 +7492,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/pages/datalist_table.cpp" line="399" />
             <location filename="../src/ui/pages/datalist_undo.cpp" line="300" />
             <source>撤销</source>
-            <translation type="unfinished" />
+            <translation>Undo</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_table.cpp" line="403" />
@@ -7637,10 +7639,10 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="36" />
             <source>%1 · v%2</source>
-            <translation type="unfinished" />
+            <translation>%1 · v%2</translation>
         </message>
         <message>
-            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="40"/>
+            <location filename="../src/ui/pages/datalist_paleomaps.cpp" line="40" />
             <source>%1 · v%2 · %3</source>
             <translation>%1 · v%2 · %3</translation>
         </message>
@@ -7715,7 +7717,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/pages/datalist_association.cpp" line="56" />
             <location filename="../src/ui/pages/datalist_logsummary.cpp" line="28" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_tree.cpp" line="532" />
@@ -7883,7 +7885,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datalist_tree.cpp" line="475" />
             <source>测井相预测</source>
-            <translation type="unfinished" />
+            <translation>Well facies prediction</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_tree.cpp" line="476" />
@@ -7918,7 +7920,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/datalist_auxnav.cpp" line="27" />
             <source>参考资料</source>
-            <translation type="unfinished" />
+            <translation>References</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_auxnav.cpp" line="41" />
@@ -8045,7 +8047,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/pages/datalist.cpp" line="619" />
             <location filename="../src/ui/pages/datalist_undo.cpp" line="309" />
             <source>重做</source>
-            <translation type="unfinished" />
+            <translation>Redo</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist.cpp" line="632" />
@@ -8254,7 +8256,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/pages/datalist_undo.cpp" line="227" />
             <location filename="../src/ui/pages/datalist_undo.cpp" line="229" />
             <source>视图</source>
-            <translation type="unfinished" />
+            <translation>View</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalist_undo.cpp" line="221" />
@@ -8983,87 +8985,87 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>原因见明细</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>恢复结果</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>成功 %1 项%2</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>批量恢复 %1 项</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>挂接到「%1」：新挂 %2、转移 %3、跳过 %4%5</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>挂接结果</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>操作失败且留有部分变化，撤销历史已作废：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>未发生变化（%1 项已满足）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>部分失败：成功 %1、无变化 %2、失败 %3（%4）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>（可撤销）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>（新挂关联不可撤销）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>；转移可撤销，新挂关联不可撤销</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/pages/datalist_undo.cpp" line="0"/>
+            <location filename="../src/ui/pages/datalist_undo.cpp" line="0" />
             <source>未执行：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/pages/datalist_undo.cpp" line="0"/>
+            <location filename="../src/ui/pages/datalist_undo.cpp" line="0" />
             <source>未执行（%1 项被拒绝）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/pages/datalist_undo.cpp" line="0"/>
+            <location filename="../src/ui/pages/datalist_undo.cpp" line="0" />
             <source>阶段：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/pages/datalist_undo.cpp" line="0"/>
+            <location filename="../src/ui/pages/datalist_undo.cpp" line="0" />
             <source>（%1）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/pages/datalist_undo.cpp" line="0"/>
+            <location filename="../src/ui/pages/datalist_undo.cpp" line="0" />
             <source>（原因见明细）</source>
             <translation type="unfinished" />
         </message>
@@ -9103,9 +9105,9 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <translation type="unfinished" />
         </message>
         <message>
-        <source>工程处于只读模式，撤销/重做已禁用</source>
-        <translation>The project is read-only; undo/redo is disabled</translation>
-    </message>
+            <source>工程处于只读模式，撤销/重做已禁用</source>
+            <translation>The project is read-only; undo/redo is disabled</translation>
+        </message>
         <message>
             <location filename="../src/ui/pages/datalist_importbuttons.cpp" line="26" />
             <source>接收原件包</source>
@@ -9116,7 +9118,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <source>选择另一工程导出的原件包目录，校验并保存 LAS 或 SEG-Y，再确认导入</source>
             <translation>Select an original-file package from another project, verify and save the LAS or SEG-Y files, then confirm the import</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>DataPage</name>
         <message>
@@ -9155,7 +9157,6 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <source>索引已就绪 · 三维预览 / 二维完整分辨率</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="121" />
             <source>坐标有效</source>
@@ -9202,7 +9203,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="193" />
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="199" />
             <source>最大化预览</source>
-            <translation type="unfinished" />
+            <translation>Maximize preview</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="199" />
@@ -9239,7 +9240,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/datapreview/datapreviewtabgeojson.cpp" line="217" />
             <location filename="../src/ui/datapreview/datapreviewtabs_survey.cpp" line="126" />
             <source>全图</source>
-            <translation type="unfinished" />
+            <translation>Zoom to full extent</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabs_survey.cpp" line="126" />
@@ -9250,7 +9251,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/datapreview/datapreviewtabgeojson.cpp" line="225" />
             <location filename="../src/ui/datapreview/datapreviewtabs_survey.cpp" line="128" />
             <source>放大</source>
-            <translation type="unfinished" />
+            <translation>Zoom in</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabs_survey.cpp" line="128" />
@@ -9261,7 +9262,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <location filename="../src/ui/datapreview/datapreviewtabgeojson.cpp" line="232" />
             <location filename="../src/ui/datapreview/datapreviewtabs_survey.cpp" line="130" />
             <source>缩小</source>
-            <translation type="unfinished" />
+            <translation>Zoom out</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabgeojson.cpp" line="239" />
@@ -9437,7 +9438,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabhorizon.cpp" line="162" />
             <source>层位 %1</source>
-            <translation type="unfinished" />
+            <translation>Horizon %1</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabhorizon.cpp" line="177" />
@@ -9795,7 +9796,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="458" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="526" />
@@ -10142,7 +10143,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabmapproduct.cpp" line="394" />
             <source>属性表</source>
-            <translation type="unfinished" />
+            <translation>Attribute table</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabmapproduct.cpp" line="396" />
@@ -10260,37 +10261,37 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <translation>Curve</translation>
         </message>
         <message>
-        <source>预览门面未接线或目标不完整</source>
-        <translation>Preview facade not wired or incomplete target</translation>
-    </message>
-    <message>
-        <source>预览门面未接线</source>
-        <translation>Preview facade not wired</translation>
-    </message>
-    <message>
-        <source>预览页面未能创建</source>
-        <translation>Preview page could not be created</translation>
-    </message>
-    <message>
-        <source>地震正文未建出测线控件</source>
-        <translation>Seismic body has no line controls</translation>
-    </message>
-    <message>
-        <source>非法测线轴</source>
-        <translation>Invalid line axis</translation>
-    </message>
-    <message>
-        <source>测线号被控件范围改写</source>
-        <translation>Line number rewritten by control range</translation>
-    </message>
-    <message>
-        <source>振幅已显示，地震层位仍在读取</source>
-        <translation>Amplitudes displayed; seismic horizons still loading</translation>
-    </message>
-    <message>
-        <source>预览页面已关闭</source>
-        <translation>Preview page closed</translation>
-    </message>
+            <source>预览门面未接线或目标不完整</source>
+            <translation>Preview facade not wired or incomplete target</translation>
+        </message>
+        <message>
+            <source>预览门面未接线</source>
+            <translation>Preview facade not wired</translation>
+        </message>
+        <message>
+            <source>预览页面未能创建</source>
+            <translation>Preview page could not be created</translation>
+        </message>
+        <message>
+            <source>地震正文未建出测线控件</source>
+            <translation>Seismic body has no line controls</translation>
+        </message>
+        <message>
+            <source>非法测线轴</source>
+            <translation>Invalid line axis</translation>
+        </message>
+        <message>
+            <source>测线号被控件范围改写</source>
+            <translation>Line number rewritten by control range</translation>
+        </message>
+        <message>
+            <source>振幅已显示，地震层位仍在读取</source>
+            <translation>Amplitudes displayed; seismic horizons still loading</translation>
+        </message>
+        <message>
+            <source>预览页面已关闭</source>
+            <translation>Preview page closed</translation>
+        </message>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="546" />
             <location filename="../src/ui/datapreview/datapreviewtabseismic.cpp" line="607" />
@@ -10312,7 +10313,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <source>该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本</source>
             <translation>This preview has unsaved TOP edits. Save or discard them in the native UI before switching versions</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>DataServiceImportWizard</name>
         <message>
@@ -11235,7 +11236,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/pages/entitypanel.cpp" line="235" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/entitypanel.cpp" line="283" />
@@ -11687,7 +11688,7 @@ Crossline: %3 ~ %4</source>
             <location filename="../src/ui/pages/entitypanel.cpp" line="1067" />
             <location filename="../src/ui/pages/entitypanel.cpp" line="1351" />
             <source>v%1</source>
-            <translation type="unfinished" />
+            <translation>v%1</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/entitypanel.cpp" line="1065" />
@@ -11997,7 +11998,7 @@ Crossline: %3 ~ %4</source>
             <location filename="../src/ui/pages/entitypanel.cpp" line="789" />
             <location filename="../src/ui/pages/entitypanel.cpp" line="1205" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/entitypanel.cpp" line="1205" />
@@ -12106,12 +12107,12 @@ Crossline: %3 ~ %4</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>未知原因</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="0"/>
+            <location filename="../src/ui/pages/entitypanel_crud.cpp" line="0" />
             <source>实体值未变化</source>
             <translation type="unfinished" />
         </message>
@@ -12122,7 +12123,7 @@ Crossline: %3 ~ %4</source>
             <location filename="../src/ui/notifications/errorhistorypanel.cpp" line="27" />
             <location filename="../src/ui/notifications/errorhistorypanel.cpp" line="54" />
             <source>错误</source>
-            <translation type="unfinished" />
+            <translation>Error</translation>
         </message>
         <message>
             <location filename="../src/ui/notifications/errorhistorypanel.cpp" line="28" />
@@ -12204,7 +12205,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/notifications/errorhistorypanel.cpp" line="191" />
             <source>错误历史</source>
-            <translation type="unfinished" />
+            <translation>Error history</translation>
         </message>
     </context>
     <context>
@@ -12859,7 +12860,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/faciesdisplaycontrol.cpp" line="93" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/faciesdisplaycontrol.cpp" line="94" />
@@ -12985,7 +12986,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/faciesmapping/faciesmappingpanel.cpp" line="119" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/faciesmapping/faciesmappingpanel.cpp" line="120" />
@@ -13184,18 +13185,18 @@ Crossline: %3 ~ %4</source>
             <translation type="unfinished" />
         </message>
         <message>
-      <source>工作流未绑定数据目录</source>
-      <translation>The workflow is not bound to a data catalog</translation>
-    </message>
-    <message>
-      <source>相图输出目标无效</source>
-      <translation>Invalid facies map output targets</translation>
-    </message>
-    <message>
-      <source>输出准备已取消</source>
-      <translation>Output preparation cancelled</translation>
-    </message>
-</context>
+            <source>工作流未绑定数据目录</source>
+            <translation>The workflow is not bound to a data catalog</translation>
+        </message>
+        <message>
+            <source>相图输出目标无效</source>
+            <translation>Invalid facies map output targets</translation>
+        </message>
+        <message>
+            <source>输出准备已取消</source>
+            <translation>Output preparation cancelled</translation>
+        </message>
+    </context>
     <context>
         <name>FaciesPartitionTool</name>
         <message>
@@ -13264,7 +13265,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/faciespinmenu.cpp" line="36" />
             <source>%1（%2）</source>
-            <translation type="unfinished" />
+            <translation>%1 (%2)</translation>
         </message>
         <message>
             <location filename="../src/ui/faciespinmenu.cpp" line="46" />
@@ -13328,7 +13329,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/faciespinnedlevellist.cpp" line="90" />
             <source>%1（%2）</source>
-            <translation type="unfinished" />
+            <translation>%1 (%2)</translation>
         </message>
     </context>
     <context>
@@ -13384,7 +13385,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/workflow/folderimport.cpp" line="477" />
             <source>导入工区文件夹</source>
-            <translation type="unfinished" />
+            <translation>Import work-area folder</translation>
         </message>
         <message>
             <location filename="../src/workflow/folderimport.cpp" line="514" />
@@ -13605,7 +13606,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="27" />
             <source>导出地质图</source>
-            <translation type="unfinished" />
+            <translation>Export geological map</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="35" />
@@ -13770,7 +13771,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="74" />
             <source>选择目录…</source>
-            <translation type="unfinished" />
+            <translation>Select Directory…</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="75" />
@@ -13795,7 +13796,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="91" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/geologicalexportdialog.cpp" line="92" />
@@ -13811,74 +13812,74 @@ Crossline: %3 ~ %4</source>
     </context>
     <context>
         <name>GeostatAtomSpec</name>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="60"/>
-        <source>随机种子（十进制字符串，精确往返）</source>
-        <translation>Random seed (decimal string, exact round trip)</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="70"/>
-        <source>变差模型类型</source>
-        <translation>Variogram model type</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="87"/>
-        <source>块金值（≥0）</source>
-        <translation>Nugget (≥0)</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="89"/>
-        <source>部分基台（&gt;0，总基台=块金+部分基台）</source>
-        <translation>Partial sill (>0; total sill = nugget + partial sill)</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="91"/>
-        <source>变程（&gt;0，投影平面米制）</source>
-        <translation>Range (>0, projected planar metres)</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="93"/>
-        <source>各向异性比（≥1，1=各向同性）</source>
-        <translation>Anisotropy ratio (≥1; 1 = isotropic)</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="95"/>
-        <source>长轴方位角（度，[0,360)）</source>
-        <translation>Long-axis azimuth (degrees, [0,360))</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="157"/>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="177"/>
-        <source>邻域点数上限 [1,64]</source>
-        <translation>Maximum neighbourhood points [1,64]</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="160"/>
-        <source>半径模式最少邻点 [1,64]（仅 SEARCH_RADIUS&gt;0 生效）</source>
-        <translation>Minimum neighbours in radius mode [1,64] (only when SEARCH_RADIUS>0)</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="163"/>
-        <source>搜索半径（米，0=纯最近邻）</source>
-        <translation>Search radius (metres; 0 = nearest neighbours only)</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="173"/>
-        <source>实现次数 [1,64]</source>
-        <translation>Number of realizations [1,64]</translation>
-    </message>
-    <message>
-        <location filename="../src/services/geostaticapabilityspec.cpp" line="180"/>
-        <source>搜索半径（米，0=全局最近邻）</source>
-        <translation>Search radius (metres; 0 = global nearest neighbours)</translation>
-    </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="60" />
+            <source>随机种子（十进制字符串，精确往返）</source>
+            <translation>Random seed (decimal string, exact round trip)</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="70" />
+            <source>变差模型类型</source>
+            <translation>Variogram model type</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="87" />
+            <source>块金值（≥0）</source>
+            <translation>Nugget (≥0)</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="89" />
+            <source>部分基台（&gt;0，总基台=块金+部分基台）</source>
+            <translation>Partial sill (&gt;0; total sill = nugget + partial sill)</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="91" />
+            <source>变程（&gt;0，投影平面米制）</source>
+            <translation>Range (&gt;0, projected planar metres)</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="93" />
+            <source>各向异性比（≥1，1=各向同性）</source>
+            <translation>Anisotropy ratio (≥1; 1 = isotropic)</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="95" />
+            <source>长轴方位角（度，[0,360)）</source>
+            <translation>Long-axis azimuth (degrees, [0,360))</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="157" />
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="177" />
+            <source>邻域点数上限 [1,64]</source>
+            <translation>Maximum neighbourhood points [1,64]</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="160" />
+            <source>半径模式最少邻点 [1,64]（仅 SEARCH_RADIUS&gt;0 生效）</source>
+            <translation>Minimum neighbours in radius mode [1,64] (only when SEARCH_RADIUS&gt;0)</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="163" />
+            <source>搜索半径（米，0=纯最近邻）</source>
+            <translation>Search radius (metres; 0 = nearest neighbours only)</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="173" />
+            <source>实现次数 [1,64]</source>
+            <translation>Number of realizations [1,64]</translation>
+        </message>
+        <message>
+            <location filename="../src/services/geostaticapabilityspec.cpp" line="180" />
+            <source>搜索半径（米，0=全局最近邻）</source>
+            <translation>Search radius (metres; 0 = global nearest neighbours)</translation>
+        </message>
     </context>
     <context>
         <name>HorizonChipBar</name>
         <message>
             <location filename="../src/ui/horizonchipbar.cpp" line="87" />
             <source>层位 %1</source>
-            <translation type="unfinished" />
+            <translation>Horizon %1</translation>
         </message>
         <message>
             <location filename="../src/ui/horizonchipbar.cpp" line="96" />
@@ -13919,7 +13920,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/maptools/identifypopup.cpp" line="107" />
             <source>%1：%2</source>
-            <translation type="unfinished" />
+            <translation>%1: %2</translation>
         </message>
     </context>
     <context>
@@ -13935,22 +13936,22 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="26" />
             <source>导入井数据</source>
-            <translation type="unfinished" />
+            <translation>Import well data</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="26" />
             <source>导入测井数据</source>
-            <translation type="unfinished" />
+            <translation>Import well logs</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="27" />
             <source>导入地震数据</source>
-            <translation type="unfinished" />
+            <translation>Import seismic data</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="27" />
             <source>导入边界数据</source>
-            <translation type="unfinished" />
+            <translation>Import boundary data</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="27" />
@@ -13960,12 +13961,12 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="28" />
             <source>导入工区文件夹</source>
-            <translation type="unfinished" />
+            <translation>Import work-area folder</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="28" />
             <source>导入现有古地理图</source>
-            <translation type="unfinished" />
+            <translation>Import existing paleogeographic maps</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="28" />
@@ -14075,7 +14076,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="63" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/importsourcedialog.cpp" line="85" />
@@ -14142,7 +14143,7 @@ Crossline: %3 ~ %4</source>
         </message>
         <message>
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <source>取消在途反演任务</source>
@@ -14282,7 +14283,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/layers/layertreepanel.cpp" line="352" />
             <source>属性表</source>
-            <translation type="unfinished" />
+            <translation>Attribute table</translation>
         </message>
         <message>
             <location filename="../src/ui/layers/layertreepanel.cpp" line="365" />
@@ -14658,11 +14659,11 @@ Crossline: %3 ~ %4</source>
             <translation type="unfinished" />
         </message>
         <message>
-        <location filename="../src/ui/ai/llmconfigdialog.cpp" line="113" />
-        <source>Python 计算环境…</source>
-        <translation>Python Compute Environment…</translation>
-    </message>
-</context>
+            <location filename="../src/ui/ai/llmconfigdialog.cpp" line="113" />
+            <source>Python 计算环境…</source>
+            <translation>Python Compute Environment…</translation>
+        </message>
+    </context>
     <context>
         <name>MamclTool</name>
         <message>
@@ -14960,7 +14961,13 @@ Crossline: %3 ~ %4</source>
             <source>版本已保存（v%1），引用保留未完成：%2</source>
             <translation>Version saved (v%1), but retaining references failed: %2</translation>
         </message>
-    </context>
+    <message>
+        <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="439"/>
+        <location filename="../../src/workflow/mapversioncontroller.cpp" line="242"/>
+        <location filename="../../src/workflow/mapversioncontroller.cpp" line="515"/>
+        <source>引用保留未完成</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>MappingBaseMapSelector</name>
         <message>
@@ -15074,9 +15081,9 @@ Crossline: %3 ~ %4</source>
             <translation type="unfinished" />
         </message>
         <message>
-        <source>建立空白三级相图后，直接选择目标微相并绘制首个闭合面；解释说明可后台自动生成，非必需先填写。</source>
-        <translation>After creating a blank three-level facies map, select a target microfacies and draw the first closed polygon directly; explanations can be generated automatically in the background and are not required upfront.</translation>
-    </message>
+            <source>建立空白三级相图后，直接选择目标微相并绘制首个闭合面；解释说明可后台自动生成，非必需先填写。</source>
+            <translation>After creating a blank three-level facies map, select a target microfacies and draw the first closed polygon directly; explanations can be generated automatically in the background and are not required upfront.</translation>
+        </message>
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="31" />
             <source>初始微相</source>
@@ -15112,7 +15119,7 @@ Crossline: %3 ~ %4</source>
             <source>选择初始微相后，第一笔闭合面将确定整图编制范围。后续图斑在该范围内细分，首次保存前可撤销首笔。</source>
             <translation>Choose the initial microfacies, then draw a closed polygon to set the map boundary. Subsequent polygons subdivide this area. You can undo the first polygon before the first save.</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>MappingEditBasis</name>
         <message>
@@ -15197,116 +15204,116 @@ Crossline: %3 ~ %4</source>
         </message>
         <message>
             <source>解释说明</source>
-            <translation type="unfinished"></translation>
+            <translation type="unfinished" />
         </message>
         <message>
             <source>修改目的</source>
-            <translation type="unfinished"></translation>
+            <translation type="unfinished" />
         </message>
         <message>
-        <source>可选 · 解释说明与后台自动生成</source>
-        <translation>Optional · Explanation Notes &amp; Background Auto-Generation</translation>
-    </message>
-    <message>
-        <source>编图过程不必需先写解释。绘制、分割、合并或改类后，系统会在独立后台线程自动生成解释草稿（已配置 AI 时由 AI 生成，未配置时生成本地事实摘要），不影响继续编图。</source>
-        <translation>Writing an explanation before compiling a map is optional. After painting, splitting, merging, or reclassifying, a background worker thread automatically drafts an explanation (using AI when configured, or a local factual summary otherwise) without blocking compilation.</translation>
-    </message>
-    <message>
-        <source>编图时后台自动生成解释（有 AI 时由 AI 生成）</source>
-        <translation>Auto-generate explanations in background while compiling (uses AI when configured)</translation>
-    </message>
-    <message>
-        <source>立即后台生成说明</source>
-        <translation>Generate Note in Background</translation>
-    </message>
-    <message>
-        <source>取消生成</source>
-        <translation>Cancel Generation</translation>
-    </message>
-    <message>
-        <source>将后台草稿填入下方表单</source>
-        <translation>Fill Background Draft into Form Below</translation>
-    </message>
-    <message>
-        <source>可选：补充井、地震或单因素观察；留空也可直接编图，修改后由后台自动生成草稿。</source>
-        <translation>Optional: add well, seismic, or single-factor observations; you can also leave this blank and compile directly while drafts are generated in the background.</translation>
-    </message>
-    <message>
-        <source>可选：例如根据砂厚高值区调整河道边界</source>
-        <translation>Optional: e.g., adjust channel boundary according to high sand-thickness zone</translation>
-    </message>
-    <message>
-        <source>启用手动解释依据</source>
-        <translation>Enable Manual Basis</translation>
-    </message>
-    <message>
-        <source>清空手动依据</source>
-        <translation>Clear Manual Basis</translation>
-    </message>
-    <message>
-        <source>请先选择编图层位</source>
-        <translation>Select a mapping horizon first</translation>
-    </message>
-    <message>
-        <source>在独立后台线程调用已配置 AI 生成编图解释草稿</source>
-        <translation>Call the configured AI on a background worker thread to draft a mapping explanation</translation>
-    </message>
-    <message>
-        <source>在独立后台线程根据当前图件与井资料汇总事实草稿</source>
-        <translation>Summarize current map and well facts into a draft on a background worker thread</translation>
-    </message>
-    <message>
-        <source>取消当前后台解释生成</source>
-        <translation>Cancel the current background explanation task</translation>
-    </message>
-    <message>
-        <source>当前没有进行中的后台解释任务</source>
-        <translation>No background explanation task is currently running</translation>
-    </message>
-    <message>
-        <source>AI 草稿已生成（%1 · 待复核）</source>
-        <translation>AI draft ready (%1 · Needs Review)</translation>
-    </message>
-    <message>
-        <source>AI 草稿已生成（待复核）</source>
-        <translation>AI draft ready (Needs Review)</translation>
-    </message>
-    <message>
-        <source>后台事实摘要已生成（待复核）</source>
-        <translation>Background factual summary ready (Needs Review)</translation>
-    </message>
-    <message>
-        <source>最新后台草稿：%1</source>
-        <translation>Latest background draft: %1</translation>
-    </message>
-    <message>
-        <source>将手动说明优先用于后续相面修改</source>
-        <translation>Prioritize this manual explanation for subsequent facies edits</translation>
-    </message>
-    <message>
-        <source>可选：填写解释说明和修改目的（合计不超过 9000 字）后可手动启用</source>
-        <translation>Optional: enter an explanation and purpose (combined max 9000 chars) to enable manually</translation>
-    </message>
-    <message>
-        <source>当前未启用手动依据</source>
-        <translation>Manual basis is not enabled</translation>
-    </message>
-    <message>
-        <source>清空手动依据，恢复后台自动生成模式</source>
-        <translation>Clear manual basis and resume automatic background generation</translation>
-    </message>
-    <message>
-        <source>编图不必需手动填写依据。直接绘制、分割或合并相面即可，修改后会在后台自动生成解释草稿。</source>
-        <translation>Manual basis is optional. Paint, split, or merge facies polygons directly; explanation drafts are generated automatically in the background.</translation>
-    </message>
-    <message>
-        <source>已启用手动依据（%1 个参考版本）。后续编辑优先记录此人工说明；解释仍需复核。</source>
-        <translation>Manual basis enabled (%1 reference version(s)). Subsequent edits record this manual note first; explanations still require review.</translation>
-    </message>
-    <message>
-        <source>手动依据表单已改动；当前编辑仍沿用上次启用的依据，重新启用后生效。</source>
-        <translation>Manual basis form modified; edits still use the previously enabled basis until re-enabled.</translation>
-    </message>
+            <source>可选 · 解释说明与后台自动生成</source>
+            <translation>Optional · Explanation Notes &amp; Background Auto-Generation</translation>
+        </message>
+        <message>
+            <source>编图过程不必需先写解释。绘制、分割、合并或改类后，系统会在独立后台线程自动生成解释草稿（已配置 AI 时由 AI 生成，未配置时生成本地事实摘要），不影响继续编图。</source>
+            <translation>Writing an explanation before compiling a map is optional. After painting, splitting, merging, or reclassifying, a background worker thread automatically drafts an explanation (using AI when configured, or a local factual summary otherwise) without blocking compilation.</translation>
+        </message>
+        <message>
+            <source>编图时后台自动生成解释（有 AI 时由 AI 生成）</source>
+            <translation>Auto-generate explanations in background while compiling (uses AI when configured)</translation>
+        </message>
+        <message>
+            <source>立即后台生成说明</source>
+            <translation>Generate Note in Background</translation>
+        </message>
+        <message>
+            <source>取消生成</source>
+            <translation>Cancel Generation</translation>
+        </message>
+        <message>
+            <source>将后台草稿填入下方表单</source>
+            <translation>Fill Background Draft into Form Below</translation>
+        </message>
+        <message>
+            <source>可选：补充井、地震或单因素观察；留空也可直接编图，修改后由后台自动生成草稿。</source>
+            <translation>Optional: add well, seismic, or single-factor observations; you can also leave this blank and compile directly while drafts are generated in the background.</translation>
+        </message>
+        <message>
+            <source>可选：例如根据砂厚高值区调整河道边界</source>
+            <translation>Optional: e.g., adjust channel boundary according to high sand-thickness zone</translation>
+        </message>
+        <message>
+            <source>启用手动解释依据</source>
+            <translation>Enable Manual Basis</translation>
+        </message>
+        <message>
+            <source>清空手动依据</source>
+            <translation>Clear Manual Basis</translation>
+        </message>
+        <message>
+            <source>请先选择编图层位</source>
+            <translation>Select a mapping horizon first</translation>
+        </message>
+        <message>
+            <source>在独立后台线程调用已配置 AI 生成编图解释草稿</source>
+            <translation>Call the configured AI on a background worker thread to draft a mapping explanation</translation>
+        </message>
+        <message>
+            <source>在独立后台线程根据当前图件与井资料汇总事实草稿</source>
+            <translation>Summarize current map and well facts into a draft on a background worker thread</translation>
+        </message>
+        <message>
+            <source>取消当前后台解释生成</source>
+            <translation>Cancel the current background explanation task</translation>
+        </message>
+        <message>
+            <source>当前没有进行中的后台解释任务</source>
+            <translation>No background explanation task is currently running</translation>
+        </message>
+        <message>
+            <source>AI 草稿已生成（%1 · 待复核）</source>
+            <translation>AI draft ready (%1 · Needs Review)</translation>
+        </message>
+        <message>
+            <source>AI 草稿已生成（待复核）</source>
+            <translation>AI draft ready (Needs Review)</translation>
+        </message>
+        <message>
+            <source>后台事实摘要已生成（待复核）</source>
+            <translation>Background factual summary ready (Needs Review)</translation>
+        </message>
+        <message>
+            <source>最新后台草稿：%1</source>
+            <translation>Latest background draft: %1</translation>
+        </message>
+        <message>
+            <source>将手动说明优先用于后续相面修改</source>
+            <translation>Prioritize this manual explanation for subsequent facies edits</translation>
+        </message>
+        <message>
+            <source>可选：填写解释说明和修改目的（合计不超过 9000 字）后可手动启用</source>
+            <translation>Optional: enter an explanation and purpose (combined max 9000 chars) to enable manually</translation>
+        </message>
+        <message>
+            <source>当前未启用手动依据</source>
+            <translation>Manual basis is not enabled</translation>
+        </message>
+        <message>
+            <source>清空手动依据，恢复后台自动生成模式</source>
+            <translation>Clear manual basis and resume automatic background generation</translation>
+        </message>
+        <message>
+            <source>编图不必需手动填写依据。直接绘制、分割或合并相面即可，修改后会在后台自动生成解释草稿。</source>
+            <translation>Manual basis is optional. Paint, split, or merge facies polygons directly; explanation drafts are generated automatically in the background.</translation>
+        </message>
+        <message>
+            <source>已启用手动依据（%1 个参考版本）。后续编辑优先记录此人工说明；解释仍需复核。</source>
+            <translation>Manual basis enabled (%1 reference version(s)). Subsequent edits record this manual note first; explanations still require review.</translation>
+        </message>
+        <message>
+            <source>手动依据表单已改动；当前编辑仍沿用上次启用的依据，重新启用后生效。</source>
+            <translation>Manual basis form modified; edits still use the previously enabled basis until re-enabled.</translation>
+        </message>
         <message>
             <location filename="../src/ui/pages/mappingeditbasis.cpp" line="313" />
             <source>填写解释说明即可启用，修改目的可选（合计不超过 9000 字）</source>
@@ -15344,7 +15351,15 @@ Crossline: %3 ~ %4</source>
             <translation>%1 · %2
 %3</translation>
         </message>
-</context>
+    <message>
+        <location filename="../../src/ui/pages/mappingeditbasis.cpp" line="393"/>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/mappingeditbasis.cpp" line="394"/>
+        <source>%1（%2）</source>
+        <translation>%1 (%2)</translation>
+    </message></context>
     <context>
         <name>MappingEvidencePanel</name>
         <message>
@@ -15481,12 +15496,12 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/pages/mappingreferencepanel.cpp" line="157" />
             <source>参考图</source>
-            <translation type="unfinished" />
+            <translation>Reference map</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingreferencepanel.cpp" line="158" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingreferencepanel.cpp" line="164" />
@@ -15812,49 +15827,49 @@ Crossline: %3 ~ %4</source>
             <translation>Prepare the base map and interpretation evidence before splitting facies polygons</translation>
         </message>
         <message>
-        <source>2 相面编辑</source>
-        <translation>2 Facies Editing</translation>
-    </message>
-    <message>
-        <source>直接绘制、分割、覆盖或合并相面；解释说明可后台自动生成，非必需步骤</source>
-        <translation>Paint, split, overlay, or merge facies polygons directly; explanations can be generated in the background and are optional</translation>
-    </message>
-    <message>
-        <source>3 保存输出</source>
-        <translation>3 Save &amp; Export</translation>
-    </message>
-    <message>
-        <source>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</source>
-        <translation>Select a base map or create a blank facies map to start compiling right away; explanations are optional and can be generated in the background.</translation>
-    </message>
-    <message>
-        <source>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</source>
-        <translation>Facies updated (explanation draft generating on background thread). Run topology check and save a new version without waiting.</translation>
-    </message>
-    <message>
-        <source>可直接继续编图；手动解释表单已改动，如需采用新说明可在下方重新启用。</source>
-        <translation>You can keep compiling directly; the manual basis form has unsaved edits—re-enable below if you want to apply them.</translation>
-    </message>
-    <message>
-        <source>工作副本已就绪，可直接绘制、分割或合并相面；后台线程正在生成解释草稿。</source>
-        <translation>Working copy ready—paint, split, or merge facies polygons directly while the background thread drafts an explanation.</translation>
-    </message>
-    <message>
-        <source>工作副本已就绪，可直接绘制、分割、覆盖或合并相面。修改后 AI 会在后台线程自动生成解释草稿。</source>
-        <translation>Working copy ready—paint, split, overlay, or merge facies polygons directly. AI will automatically draft explanations on a background thread after edits.</translation>
-    </message>
-    <message>
-        <source>工作副本已就绪，可直接绘制、分割、覆盖或合并相面。修改后系统会在后台线程自动生成事实摘要（配置 AI 后自动启用 AI 生成）。</source>
-        <translation>Working copy ready—paint, split, overlay, or merge facies polygons directly. A background thread will draft factual summaries after edits (AI generation activates automatically once AI is configured).</translation>
-    </message>
-    <message>
-        <source>工作副本已就绪，可直接绘制、分割、覆盖或合并相面；解释说明可在需要时随时补充或手动生成。</source>
-        <translation>Working copy ready—paint, split, overlay, or merge facies polygons directly; add or generate explanation notes anytime if needed.</translation>
-    </message>
-    <message>
-        <source>无需先填解释，直接选中或绘制相面；分割、覆盖和合并后自动记录或后台生成草稿</source>
-        <translation>No upfront explanation required—select or paint facies directly; drafts are recorded or generated in the background after split, overlay, or merge</translation>
-    </message>
+            <source>2 相面编辑</source>
+            <translation>2 Facies Editing</translation>
+        </message>
+        <message>
+            <source>直接绘制、分割、覆盖或合并相面；解释说明可后台自动生成，非必需步骤</source>
+            <translation>Paint, split, overlay, or merge facies polygons directly; explanations can be generated in the background and are optional</translation>
+        </message>
+        <message>
+            <source>3 保存输出</source>
+            <translation>3 Save &amp; Export</translation>
+        </message>
+        <message>
+            <source>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</source>
+            <translation>Select a base map or create a blank facies map to start compiling right away; explanations are optional and can be generated in the background.</translation>
+        </message>
+        <message>
+            <source>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</source>
+            <translation>Facies updated (explanation draft generating on background thread). Run topology check and save a new version without waiting.</translation>
+        </message>
+        <message>
+            <source>可直接继续编图；手动解释表单已改动，如需采用新说明可在下方重新启用。</source>
+            <translation>You can keep compiling directly; the manual basis form has unsaved edits—re-enable below if you want to apply them.</translation>
+        </message>
+        <message>
+            <source>工作副本已就绪，可直接绘制、分割或合并相面；后台线程正在生成解释草稿。</source>
+            <translation>Working copy ready—paint, split, or merge facies polygons directly while the background thread drafts an explanation.</translation>
+        </message>
+        <message>
+            <source>工作副本已就绪，可直接绘制、分割、覆盖或合并相面。修改后 AI 会在后台线程自动生成解释草稿。</source>
+            <translation>Working copy ready—paint, split, overlay, or merge facies polygons directly. AI will automatically draft explanations on a background thread after edits.</translation>
+        </message>
+        <message>
+            <source>工作副本已就绪，可直接绘制、分割、覆盖或合并相面。修改后系统会在后台线程自动生成事实摘要（配置 AI 后自动启用 AI 生成）。</source>
+            <translation>Working copy ready—paint, split, overlay, or merge facies polygons directly. A background thread will draft factual summaries after edits (AI generation activates automatically once AI is configured).</translation>
+        </message>
+        <message>
+            <source>工作副本已就绪，可直接绘制、分割、覆盖或合并相面；解释说明可在需要时随时补充或手动生成。</source>
+            <translation>Working copy ready—paint, split, overlay, or merge facies polygons directly; add or generate explanation notes anytime if needed.</translation>
+        </message>
+        <message>
+            <source>无需先填解释，直接选中或绘制相面；分割、覆盖和合并后自动记录或后台生成草稿</source>
+            <translation>No upfront explanation required—select or paint facies directly; drafts are recorded or generated in the background after split, overlay, or merge</translation>
+        </message>
         <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="333" />
             <source>选择要继续编辑的副本…</source>
@@ -15875,7 +15890,7 @@ Crossline: %3 ~ %4</source>
             <source>勾选地震体并设置聚类数。运行后可查看原始簇图或选择聚类面赋相。</source>
             <translation>Select a seismic volume and set the cluster count. Once clustering is complete, view the original clusters or assign facies to the cluster polygons.</translation>
         </message>
-</context>
+    </context>
     <context>
         <name>MappingWorkbench</name>
         <message>
@@ -15906,7 +15921,6 @@ Crossline: %3 ~ %4</source>
             <source>所选井均缺少可读源文件或测井曲线</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/workflow/mappingworkbench.cpp" line="311" />
             <location filename="../src/workflow/mappingworkbench.cpp" line="789" />
@@ -15976,7 +15990,7 @@ Crossline: %3 ~ %4</source>
             <location filename="../src/workflow/mappingworkbench_edit.cpp" line="517" />
             <location filename="../src/workflow/mappingworkbench_edit.cpp" line="890" />
             <source>请先打开可写工程</source>
-            <translation type="unfinished" />
+            <translation>Open a writable project first.</translation>
         </message>
         <message>
             <location filename="../src/workflow/mappingworkbench.cpp" line="439" />
@@ -16004,7 +16018,7 @@ Crossline: %3 ~ %4</source>
             <location filename="../src/workflow/mappingworkbench.cpp" line="632" />
             <location filename="../src/workflow/mappingworkbench.cpp" line="653" />
             <source>%1 · v%2</source>
-            <translation type="unfinished" />
+            <translation>%1 · v%2</translation>
         </message>
         <message>
             <location filename="../src/workflow/mappingworkbench.cpp" line="763" />
@@ -16144,7 +16158,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/workflow/mappingworkbench_predict.cpp" line="862" />
             <source>；</source>
-            <translation type="unfinished" />
+            <translation>;</translation>
         </message>
         <message>
             <location filename="../src/workflow/mappingworkbench_predict.cpp" line="866" />
@@ -16506,12 +16520,12 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/workflow/mappingworkbench_edit.cpp" line="961" />
             <source>间隔线</source>
-            <translation type="unfinished" />
+            <translation>Barrier line</translation>
         </message>
         <message>
             <location filename="../src/workflow/mappingworkbench_edit.cpp" line="961" />
             <source>方向线</source>
-            <translation type="unfinished" />
+            <translation>Direction line</translation>
         </message>
         <message>
             <location filename="../src/workflow/mappingworkbench_edit.cpp" line="968" />
@@ -16647,7 +16661,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/workflow/wellpredictionreview.cpp" line="50" />
             <source>未知</source>
-            <translation type="unfinished" />
+            <translation>Unknown</translation>
         </message>
         <message>
             <location filename="../src/workflow/wellpredictionreview.cpp" line="103" />
@@ -17530,77 +17544,77 @@ Crossline: %3 ~ %4</source>
             <translation type="unfinished" />
         </message>
         <message>
-        <source>地震相预测 · %1</source>
-        <translation>Seismic facies prediction · %1</translation>
-    </message>
-    <message>
-        <source>层段输入已准备，提交预测服务</source>
-        <translation>Unit input prepared; submitting prediction</translation>
-    </message>
-    <message>
-        <source>按当前地震层段读取逐道窗口</source>
-        <translation>Reading trace windows for the selected seismic unit</translation>
-    </message>
-    <message>
-        <source>预测服务已断开</source>
-        <translation>Prediction service disconnected</translation>
-    </message>
-    <message>
-        <source>预测分类或请求层段不一致，未发布</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>预测返回井数与请求井数不一致，未发布</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>井 %1 的返回身份、坐标或微相编码不一致，未发布</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>井 %1 的预测井段或层段范围不一致，未发布</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>井 %1 的预测未能生成当前层段优势相，未发布</source>
-        <translation type="unfinished" />
-    </message>
+            <source>地震相预测 · %1</source>
+            <translation>Seismic facies prediction · %1</translation>
+        </message>
+        <message>
+            <source>层段输入已准备，提交预测服务</source>
+            <translation>Unit input prepared; submitting prediction</translation>
+        </message>
+        <message>
+            <source>按当前地震层段读取逐道窗口</source>
+            <translation>Reading trace windows for the selected seismic unit</translation>
+        </message>
+        <message>
+            <source>预测服务已断开</source>
+            <translation>Prediction service disconnected</translation>
+        </message>
+        <message>
+            <source>预测分类或请求层段不一致，未发布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预测返回井数与请求井数不一致，未发布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>井 %1 的返回身份、坐标或微相编码不一致，未发布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>井 %1 的预测井段或层段范围不一致，未发布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>井 %1 的预测未能生成当前层段优势相，未发布</source>
+            <translation type="unfinished" />
+        </message>
         <message>
             <source>资料目录不可用，不能读取图件空间编辑历史</source>
             <translation>The catalog is unavailable. Cannot load the map spatial edit history.</translation>
         </message>
-    <message>
-        <source>后台解释服务尚未初始化</source>
-        <translation>Background explanation service is not initialized</translation>
-    </message>
-    <message>
-        <source>AI 后台自动解释（%1 · 待复核）</source>
-        <translation>AI background explanation (%1 · Needs Review)</translation>
-    </message>
-    <message>
-        <source>AI 后台自动解释（待复核）</source>
-        <translation>AI background explanation (Needs Review)</translation>
-    </message>
-    <message>
-        <source>后台自动摘要（待复核）</source>
-        <translation>Background factual summary (Needs Review)</translation>
-    </message>
-    <message>
-        <source>缺少解释请求输出目标</source>
-        <translation>Missing explanation request output target</translation>
-    </message>
-    <message>
-        <source>%1 v%2</source>
-        <translation>%1 v%2</translation>
-    </message>
-    <message>
-        <source>目标图斑已不存在</source>
-        <translation>Target polygon no longer exists</translation>
-    </message>
-    <message>
-        <source>后台自动生成编图解释草稿</source>
-        <translation>Auto-generated mapping explanation draft in background</translation>
-    </message>
+        <message>
+            <source>后台解释服务尚未初始化</source>
+            <translation>Background explanation service is not initialized</translation>
+        </message>
+        <message>
+            <source>AI 后台自动解释（%1 · 待复核）</source>
+            <translation>AI background explanation (%1 · Needs Review)</translation>
+        </message>
+        <message>
+            <source>AI 后台自动解释（待复核）</source>
+            <translation>AI background explanation (Needs Review)</translation>
+        </message>
+        <message>
+            <source>后台自动摘要（待复核）</source>
+            <translation>Background factual summary (Needs Review)</translation>
+        </message>
+        <message>
+            <source>缺少解释请求输出目标</source>
+            <translation>Missing explanation request output target</translation>
+        </message>
+        <message>
+            <source>%1 v%2</source>
+            <translation>%1 v%2</translation>
+        </message>
+        <message>
+            <source>目标图斑已不存在</source>
+            <translation>Target polygon no longer exists</translation>
+        </message>
+        <message>
+            <source>后台自动生成编图解释草稿</source>
+            <translation>Auto-generated mapping explanation draft in background</translation>
+        </message>
         <message>
             <location filename="../src/workflow/mappingeditcontext.cpp" line="61" />
             <source>请填写解释说明，说明与修改目的合计不超过 9000 字</source>
@@ -17841,7 +17855,37 @@ Crossline: %3 ~ %4</source>
             <source>微相分类已经改变，请重新核对草稿</source>
             <translation>The microfacies classification has changed. Review the draft again.</translation>
         </message>
-</context>
+    <message>
+        <location filename="../../src/workflow/mappingeditcontext.cpp" line="196"/>
+        <source>草稿目录已不存在，自动解释未写入：%1</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingeditcontext.cpp" line="354"/>
+        <source>请先选择层位</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="322"/>
+        <source>编辑副本已撤回：图层声明失败</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1084"/>
+        <location filename="../../src/workflow/mappingworkbench.cpp" line="1002"/>
+        <location filename="../../src/workflow/mappingworkbench.cpp" line="1064"/>
+        <source>约束工作流未绑定</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1089"/>
+        <source>已有约束导入任务</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1140"/>
+        <source>无法启动约束导入任务</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1167"/>
+        <source>约束导入发布失败</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>MappingWorkbenchPage</name>
         <message>
@@ -17861,12 +17905,12 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="178" />
             <source>运行预测</source>
-            <translation type="unfinished" />
+            <translation>Run prediction</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="179" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="225" />
@@ -17939,7 +17983,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="249" />
             <source>生成单因素图</source>
-            <translation type="unfinished" />
+            <translation>Generate single-factor map</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="251" />
@@ -18414,7 +18458,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage_evidence.cpp" line="159" />
             <source>参考资料</source>
-            <translation type="unfinished" />
+            <translation>References</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage_evidence.cpp" line="159" />
@@ -18701,7 +18745,7 @@ Crossline: %3 ~ %4</source>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="505" />
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="1162" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="508" />
@@ -18716,7 +18760,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="539" />
             <source>v%1</source>
-            <translation type="unfinished" />
+            <translation>v%1</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="540" />
@@ -19390,7 +19434,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="1148" />
             <source>错误</source>
-            <translation type="unfinished" />
+            <translation>Error</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="1148" />
@@ -19554,7 +19598,7 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage_evidence_detail.cpp" line="34" />
             <source>；</source>
-            <translation type="unfinished" />
+            <translation>;</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage_evidence_detail.cpp" line="37" />
@@ -19621,7 +19665,7 @@ Crossline: %3 ~ %4</source>
             <location filename="../src/ui/pages/mappingworkbenchpage_evidence_detail.cpp" line="95" />
             <location filename="../src/ui/pages/mappingworkbenchpage_evidence_detail.cpp" line="118" />
             <source>，</source>
-            <translation type="unfinished" />
+            <translation>,</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage_evidence_detail.cpp" line="86" />
@@ -19725,7 +19769,6 @@ Crossline: %3 ~ %4</source>
             <source>打开参考证据面板</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="287" />
             <source>3 · 查看与分析</source>
@@ -19791,17 +19834,17 @@ Feature %4 · version %5</translation>
             <translation>Return to newer spatial edits</translation>
         </message>
         <message>
-        <source>2 · 相面编辑</source>
-        <translation>2 · Facies Editing</translation>
-    </message>
-    <message>
-        <source>3 · 检查、保存与输出</source>
-        <translation>3 · Check, Save &amp; Export</translation>
-    </message>
-    <message>
-        <source>相、亚相、微相共用一套相面分区。先检查并保存新版本，再导出（无需等待解释生成）。显示层级可按图层固定，也可锁定选中相面；导出图例沿用实际显示。</source>
-        <translation>Facies, subfacies, and microfacies share one partition. Check topology and save a new version before exporting (no need to wait for explanations). Display levels can be fixed per layer or locked per polygon; exported legends match the displayed view.</translation>
-    </message>
+            <source>2 · 相面编辑</source>
+            <translation>2 · Facies Editing</translation>
+        </message>
+        <message>
+            <source>3 · 检查、保存与输出</source>
+            <translation>3 · Check, Save &amp; Export</translation>
+        </message>
+        <message>
+            <source>相、亚相、微相共用一套相面分区。先检查并保存新版本，再导出（无需等待解释生成）。显示层级可按图层固定，也可锁定选中相面；导出图例沿用实际显示。</source>
+            <translation>Facies, subfacies, and microfacies share one partition. Check topology and save a new version before exporting (no need to wait for explanations). Display levels can be fixed per layer or locked per polygon; exported legends match the displayed view.</translation>
+        </message>
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage_flow.cpp" line="105" />
             <source>重试井属性同步</source>
@@ -19867,7 +19910,15 @@ Feature %4 · version %5</translation>
             <source>选择地震相、测井相、单因素图或参考相图与主图对照。可添加多个参考视图。</source>
             <translation>Compare the main map with seismic facies, log facies, single-factor maps or reference facies maps. Add a reference view for each source.</translation>
         </message>
-</context>
+    <message>
+        <location filename="../../src/ui/pages/mappingworkbenchpage_schema.cpp" line="220"/>
+        <source>放弃草稿</source>
+        <translation>Discard draft</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/mappingworkbenchpage_spatialhistory.cpp" line="77"/>
+        <source>删除</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>MappingWorkflow</name>
         <message>
@@ -20095,7 +20146,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/qgis/wellpointnavigation.cpp" line="75" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
     </context>
     <context>
@@ -20277,7 +20328,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/dialogs/offlinebasemapdialog.cpp" line="38" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/offlinebasemapdialog.cpp" line="43" />
@@ -20329,7 +20380,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/edittools/editingtools.cpp" line="42" />
             <location filename="../src/ui/edittools/editingtools.cpp" line="173" />
             <source>添加要素</source>
-            <translation type="unfinished" />
+            <translation>Add feature</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtools.cpp" line="155" />
@@ -20389,7 +20440,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/qgis/nativeattributetablehost.cpp" line="71" />
             <source>属性表</source>
-            <translation type="unfinished" />
+            <translation>Attribute table</translation>
         </message>
         <message>
             <location filename="../src/qgis/nativeattributetablehost.cpp" line="81" />
@@ -20404,7 +20455,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/qgis/nativeattributetablehost.cpp" line="107" />
             <source>保存编辑</source>
-            <translation type="unfinished" />
+            <translation>Save edits</translation>
         </message>
         <message>
             <location filename="../src/qgis/nativeattributetablehost.cpp" line="108" />
@@ -20419,12 +20470,12 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/qgis/nativeattributetablehost.cpp" line="125" />
             <source>删除所选要素</source>
-            <translation type="unfinished" />
+            <translation>Delete selected features</translation>
         </message>
         <message>
             <location filename="../src/qgis/nativeattributetablehost.cpp" line="128" />
             <source>删除所选要素失败</source>
-            <translation type="unfinished" />
+            <translation>Could not delete the selected features</translation>
         </message>
         <message>
             <location filename="../src/qgis/nativeattributetablehost.cpp" line="142" />
@@ -20703,7 +20754,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/edittools/editingtools.cpp" line="502" />
             <location filename="../src/ui/edittools/editingtools.cpp" line="569" />
             <source>删除要素</source>
-            <translation type="unfinished" />
+            <translation>Delete features</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtools.cpp" line="533" />
@@ -20942,7 +20993,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="498" />
             <source>添加点</source>
-            <translation type="unfinished" />
+            <translation>Add point</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="498" />
@@ -20952,7 +21003,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="500" />
             <source>添加线</source>
-            <translation type="unfinished" />
+            <translation>Add line</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="500" />
@@ -20962,7 +21013,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="502" />
             <source>添加面</source>
-            <translation type="unfinished" />
+            <translation>Add polygon</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="502" />
@@ -20972,7 +21023,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="526" />
             <source>整形</source>
-            <translation type="unfinished" />
+            <translation>Reshape</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="526" />
@@ -20997,7 +21048,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="80" />
             <source>选择要素</source>
-            <translation type="unfinished" />
+            <translation>Select features</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="142" />
@@ -21017,7 +21068,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="453" />
             <source>编辑模式</source>
-            <translation type="unfinished" />
+            <translation>Edit mode</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="453" />
@@ -21047,7 +21098,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="468" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="530" />
@@ -21082,7 +21133,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="565" />
             <source>保存编辑</source>
-            <translation type="unfinished" />
+            <translation>Save edits</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="565" />
@@ -21104,7 +21155,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="571" />
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="782" />
             <source>撤销</source>
-            <translation type="unfinished" />
+            <translation>Undo</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="571" />
@@ -21115,7 +21166,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="573" />
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="784" />
             <source>重做</source>
-            <translation type="unfinished" />
+            <translation>Redo</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="573" />
@@ -21228,7 +21279,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="781" />
             <source>%1：%2</source>
-            <translation type="unfinished" />
+            <translation>%1: %2</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar.cpp" line="782" />
@@ -21310,7 +21361,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="16" />
             <source>分割所选相面</source>
-            <translation type="unfinished" />
+            <translation>Split selected facies polygon</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="18" />
@@ -21320,7 +21371,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="19" />
             <source>新建 / 覆盖相面</source>
-            <translation type="unfinished" />
+            <translation>New / overlay facies polygon</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="21" />
@@ -21330,7 +21381,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="22" />
             <source>合并所选相面</source>
-            <translation type="unfinished" />
+            <translation>Merge selected facies polygons</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="24" />
@@ -21569,7 +21620,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/layoutdesignershell.cpp" line="124" />
             <source>图件设计器</source>
-            <translation type="unfinished" />
+            <translation>Layout designer</translation>
         </message>
         <message>
             <location filename="../src/ui/layoutdesignershell.cpp" line="164" />
@@ -21614,17 +21665,17 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/layoutdesignershell.cpp" line="363" />
             <source>放大</source>
-            <translation type="unfinished" />
+            <translation>Zoom in</translation>
         </message>
         <message>
             <location filename="../src/ui/layoutdesignershell.cpp" line="364" />
             <source>缩小</source>
-            <translation type="unfinished" />
+            <translation>Zoom out</translation>
         </message>
         <message>
             <location filename="../src/ui/layoutdesignershell.cpp" line="365" />
             <source>全图</source>
-            <translation type="unfinished" />
+            <translation>Zoom to full extent</translation>
         </message>
         <message>
             <location filename="../src/ui/layoutdesignershell.cpp" line="366" />
@@ -22022,7 +22073,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/layout/layoutitempalette.cpp" line="46" />
             <source>图例</source>
-            <translation type="unfinished" />
+            <translation>Legends</translation>
         </message>
         <message>
             <location filename="../src/ui/layout/layoutitempalette.cpp" line="47" />
@@ -22087,7 +22138,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/layout/layoutitempalette.cpp" line="59" />
             <source>属性表</source>
-            <translation type="unfinished" />
+            <translation>Attribute table</translation>
         </message>
         <message>
             <location filename="../src/ui/layout/layoutitempalette.cpp" line="60" />
@@ -22583,19 +22634,19 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="142" />
             <source>新建工程</source>
-            <translation type="unfinished" />
+            <translation>New project</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="144" />
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="421" />
             <source>打开工程</source>
-            <translation type="unfinished" />
+            <translation>Open project</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="147" />
             <location filename="../src/ui/paleomainwindow_project.cpp" line="247" />
             <source>从工区文件夹新建</source>
-            <translation type="unfinished" />
+            <translation>New project from work-area folder</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="235" />
@@ -22849,7 +22900,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="641" />
             <location filename="../src/ui/ribbonpanels.cpp" line="153" />
             <source>连井剖面</source>
-            <translation type="unfinished" />
+            <translation>Well correlation section</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow.cpp" line="356" />
@@ -22906,52 +22957,52 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="130" />
             <source>打开数据视图</source>
-            <translation type="unfinished" />
+            <translation>Open data view</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="130" />
             <source>打开当前工程的数据列表与资料预览。</source>
-            <translation type="unfinished" />
+            <translation>Open the data list and preview of the current project.</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="131" />
             <source>打开地层对比</source>
-            <translation type="unfinished" />
+            <translation>Open stratigraphic correlation</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="131" />
             <source>打开原生连井曲线与分层结果，使用当前工区的数据服务。</source>
-            <translation type="unfinished" />
+            <translation>Open native well-correlation curves and tops using the current work area's data service.</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="132" />
             <source>井预测</source>
-            <translation type="unfinished" />
+            <translation>Well prediction</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="132" />
             <source>按当前地层预测井的相分类并保存井预测结果。</source>
-            <translation type="unfinished" />
+            <translation>Predict well facies for the current interval and save the well prediction results.</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="133" />
             <source>编制单因素图</source>
-            <translation type="unfinished" />
+            <translation>Compile single-factor map</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="133" />
             <source>按当前地层选择单因素方法，编制对应图件。</source>
-            <translation type="unfinished" />
+            <translation>Choose a single-factor method for the current interval and compile the map.</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="134" />
             <source>地震相预测</source>
-            <translation type="unfinished" />
+            <translation>Seismic facies prediction</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="134" />
             <source>预测地震相并生成面状结果。</source>
-            <translation type="unfinished" />
+            <translation>Predict seismic facies and generate polygon results.</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="148" />
@@ -23006,7 +23057,7 @@ Feature %4 · version %5</translation>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="317" />
             <source>深色模式</source>
-            <translation type="unfinished" />
+            <translation>Dark mode</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_project.cpp" line="41" />
@@ -23014,7 +23065,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_project.cpp" line="75" />
             <location filename="../src/ui/ribbonpanels.cpp" line="724" />
             <source>导入工区文件夹</source>
-            <translation type="unfinished" />
+            <translation>Import work-area folder</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_project.cpp" line="76" />
@@ -23034,7 +23085,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_project.cpp" line="160" />
             <location filename="../src/ui/ribbonpanels.cpp" line="723" />
             <source>导入文件</source>
-            <translation type="unfinished" />
+            <translation>Import files</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_project.cpp" line="161" />
@@ -23239,7 +23290,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="346" />
             <location filename="../src/ui/ribbonpanels.cpp" line="242" />
             <source>资料图谱</source>
-            <translation type="unfinished" />
+            <translation>Data graph</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="371" />
@@ -23263,7 +23314,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="50" />
             <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="92" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_predict.cpp" line="114" />
@@ -23392,13 +23443,13 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="287" />
             <location filename="../src/ui/ribbonpanels.cpp" line="642" />
             <source>导入间隔线</source>
-            <translation type="unfinished" />
+            <translation>Import barrier lines</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="287" />
             <location filename="../src/ui/ribbonpanels.cpp" line="643" />
             <source>导入方向线</source>
-            <translation type="unfinished" />
+            <translation>Import direction lines</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="322" />
@@ -23512,7 +23563,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="207" />
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="241" />
             <source>保存工程</source>
-            <translation type="unfinished" />
+            <translation>Save project</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow.cpp" line="899" />
@@ -23542,7 +23593,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/ribbonpanels.cpp" line="401" />
             <location filename="../src/ui/ribbonpanels.cpp" line="423" />
             <source>发布</source>
-            <translation type="unfinished" />
+            <translation>Publish</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="279" />
@@ -23894,7 +23945,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="346" />
             <location filename="../src/ui/ribbonpanels.cpp" line="162" />
             <source>属性表</source>
-            <translation type="unfinished" />
+            <translation>Attribute table</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="360" />
@@ -23915,7 +23966,7 @@ Feature %4 · version %5</translation>
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="562" />
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="592" />
             <source>地图册</source>
-            <translation type="unfinished" />
+            <translation>Atlas</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_attach_shell.cpp" line="594" />
@@ -24168,92 +24219,92 @@ PDF：%3
             <location filename="../src/ui/ribbonpanels.cpp" line="129" />
             <location filename="../src/ui/ribbonpanels.cpp" line="130" />
             <source>显示/隐藏右侧参数面板</source>
-            <translation type="unfinished" />
+            <translation>Show/hide the right-hand parameters panel</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="429" />
             <source>井震剖面</source>
-            <translation type="unfinished" />
+            <translation>Well-seismic section</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="154" />
             <source>按地层连井：多井对比、分层连线与井间地震</source>
-            <translation type="unfinished" />
+            <translation>Correlate wells by interval: multi-well comparison, top connections and inter-well seismic</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="163" />
             <source>在底部面板打开图层属性表</source>
-            <translation type="unfinished" />
+            <translation>Open the layer attribute table in the bottom panel</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="174" />
             <source>发布记录</source>
-            <translation type="unfinished" />
+            <translation>Release history</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="175" />
             <source>在底部面板查看已发布的版本</source>
-            <translation type="unfinished" />
+            <translation>View published versions in the bottom panel</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="176" />
             <source>送交验证</source>
-            <translation type="unfinished" />
+            <translation>Send to validation</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="177" />
             <source>切到验证页，用井点残差检查当前成果</source>
-            <translation type="unfinished" />
+            <translation>Switch to validation and check the current result against well residuals</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="198" />
             <source>平移</source>
-            <translation type="unfinished" />
+            <translation>Pan</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="199" />
             <source>拖动平移地图</source>
-            <translation type="unfinished" />
+            <translation>Drag to pan the map</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="200" />
             <source>放大</source>
-            <translation type="unfinished" />
+            <translation>Zoom in</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="201" />
             <source>点击或框选放大</source>
-            <translation type="unfinished" />
+            <translation>Click or drag a box to zoom in</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="202" />
             <source>缩小</source>
-            <translation type="unfinished" />
+            <translation>Zoom out</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="203" />
             <source>点击或框选缩小</source>
-            <translation type="unfinished" />
+            <translation>Click or drag a box to zoom out</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="204" />
             <source>全图</source>
-            <translation type="unfinished" />
+            <translation>Zoom to full extent</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="204" />
             <source>缩放到全部图层</source>
-            <translation type="unfinished" />
+            <translation>Zoom to all layers</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="207" />
             <source>识别</source>
-            <translation type="unfinished" />
+            <translation>Identify</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="208" />
             <source>指针落到要素上时显示悬浮信息，多个命中可切换</source>
-            <translation type="unfinished" />
+            <translation>Show hover info for features under the pointer; cycle through multiple hits</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="214" />
@@ -24264,7 +24315,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="243" />
             <source>查看文件资料关联、版本与成果来源</source>
-            <translation type="unfinished" />
+            <translation>View file links, versions and result provenance</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="317" />
@@ -24274,7 +24325,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="377" />
             <source>导出地质图</source>
-            <translation type="unfinished" />
+            <translation>Export geological map</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="467" />
@@ -24299,7 +24350,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="601" />
             <source>获取单因素</source>
-            <translation type="unfinished" />
+            <translation>Acquire single factor</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="604" />
@@ -24314,12 +24365,12 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="606" />
             <source>生成等值图</source>
-            <translation type="unfinished" />
+            <translation>Generate contour map</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="640" />
             <source>间隔线</source>
-            <translation type="unfinished" />
+            <translation>Barrier line</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="645" />
@@ -24329,18 +24380,18 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="646" />
             <source>提取等值线</source>
-            <translation type="unfinished" />
+            <translation>Extract contours</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="653" />
             <location filename="../src/ui/ribbonpanels.cpp" line="654" />
             <source>更多</source>
-            <translation type="unfinished" />
+            <translation>More</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="655" />
             <source>连井剖面、井震剖面、地图导航、相图显示、捕捉与撤销</source>
-            <translation type="unfinished" />
+            <translation>Well section, well-seismic section, map navigation, facies display, snapping and undo</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="659" />
@@ -24366,63 +24417,63 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="720" />
             <source>导入现有古地理图</source>
-            <translation type="unfinished" />
+            <translation>Import existing paleogeographic maps</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="721" />
             <source>导入离线底图</source>
-            <translation type="unfinished" />
+            <translation>Import offline basemap</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="722" />
             <source>导入图件文件夹</source>
-            <translation type="unfinished" />
+            <translation>Import map folder</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="725" />
             <source>导入井数据</source>
-            <translation type="unfinished" />
+            <translation>Import well data</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="726" />
             <source>导入测井数据</source>
-            <translation type="unfinished" />
+            <translation>Import well logs</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="727" />
             <source>导入地震数据</source>
-            <translation type="unfinished" />
+            <translation>Import seismic data</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="728" />
             <source>导入边界数据</source>
-            <translation type="unfinished" />
+            <translation>Import boundary data</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="230" />
             <source>只看未决</source>
-            <translation type="unfinished" />
+            <translation>Show unresolved only</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="231" />
             <source>只显示还有未决关联的数据</source>
-            <translation type="unfinished" />
+            <translation>Show only data with unresolved links</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="238" />
             <source>刷新列表</source>
-            <translation type="unfinished" />
+            <translation>Refresh list</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="239" />
             <source>按数据目录重建列表</source>
-            <translation type="unfinished" />
+            <translation>Rebuild the list from the data catalog</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="257" />
             <location filename="../src/ui/ribbonpanels.cpp" line="264" />
             <source>最大化预览</source>
-            <translation type="unfinished" />
+            <translation>Maximize preview</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="264" />
@@ -24433,7 +24484,7 @@ PDF：%3
             <location filename="../src/ui/ribbonpanels.cpp" line="260" />
             <location filename="../src/ui/ribbonpanels.cpp" line="271" />
             <source>预览占满数据面（数据列表与右侧面板隐藏）</source>
-            <translation type="unfinished" />
+            <translation>Let the preview fill the data page (hides the data list and right panel)</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="272" />
@@ -24448,23 +24499,23 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="280" />
             <source>三维视口</source>
-            <translation type="unfinished" />
+            <translation>3D viewport</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="281" />
             <source>打开三维地震体立体视口</source>
-            <translation type="unfinished" />
+            <translation>Open the 3D seismic volume viewport</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="295" />
             <location filename="../src/ui/ribbonpanels.cpp" line="333" />
             <source>地震剖面</source>
-            <translation type="unfinished" />
+            <translation>Seismic section</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="296" />
             <source>打开二维地震与井震标定剖面</source>
-            <translation type="unfinished" />
+            <translation>Open the 2D seismic and well-tie section</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="310" />
@@ -24474,7 +24525,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="311" />
             <source>运行预测</source>
-            <translation type="unfinished" />
+            <translation>Run prediction</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="319" />
@@ -24499,7 +24550,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="621" />
             <source>绘制约束</source>
-            <translation type="unfinished" />
+            <translation>Draw constraint</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="688" />
@@ -24526,7 +24577,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="608" />
             <source>生成单因素图</source>
-            <translation type="unfinished" />
+            <translation>Generate single-factor map</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="361" />
@@ -24536,17 +24587,17 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="362" />
             <source>生成等厚图</source>
-            <translation type="unfinished" />
+            <translation>Generate isopach map</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="365" />
             <source>合成编图</source>
-            <translation type="unfinished" />
+            <translation>Fuse map</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="367" />
             <source>转为相多边形</source>
-            <translation type="unfinished" />
+            <translation>Convert to facies polygons</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="376" />
@@ -24556,27 +24607,27 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="385" />
             <source>打开图件设计器</source>
-            <translation type="unfinished" />
+            <translation>Open the layout designer</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="394" />
             <source>打开地图册批量导出</source>
-            <translation type="unfinished" />
+            <translation>Open atlas batch export</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="399" />
             <source>保存版本</source>
-            <translation type="unfinished" />
+            <translation>Save version</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="410" />
             <source>运行验证</source>
-            <translation type="unfinished" />
+            <translation>Run validation</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="414" />
             <source>看这条剖面</source>
-            <translation type="unfinished" />
+            <translation>View this section</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="418" />
@@ -24742,7 +24793,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/paleomainwindow_workbench.cpp" line="551" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_workbench.cpp" line="552" />
@@ -24969,7 +25020,7 @@ PDF：%3
             <location filename="../src/ui/paleomainwindow_workbench_commands.cpp" line="418" />
             <location filename="../src/ui/ribbonpanels.cpp" line="641" />
             <source>方向线</source>
-            <translation type="unfinished" />
+            <translation>Direction line</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_workbench_commands.cpp" line="414" />
@@ -25146,7 +25197,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="322" />
             <source>紧凑密度</source>
-            <translation type="unfinished" />
+            <translation>Compact density</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow.cpp" line="551" />
@@ -25417,7 +25468,7 @@ PDF：%3
             <location filename="../src/ui/paleomainwindow_errorhub.cpp" line="83" />
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="313" />
             <source>错误历史</source>
-            <translation type="unfinished" />
+            <translation>Error history</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_workbench_commands.cpp" line="557" />
@@ -25579,7 +25630,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/paleomainwindow_workbench_editflow.cpp" line="89" />
             <source>%1 · v%2</source>
-            <translation type="unfinished" />
+            <translation>%1 · v%2</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_workbench_editflow.cpp" line="98" />
@@ -25743,22 +25794,22 @@ PDF：%3
             <source>数据可视化</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/paleomainwindow_timedepth.cpp" line="16" />
             <source>时深来源与地震时间基准已保存，正在刷新连井数据</source>
             <translation type="unfinished" />
         </message>
         <message>
             <source>解释依据…</source>
-            <translation type="unfinished"></translation>
+            <translation type="unfinished" />
         </message>
         <message>
             <source>填写本次解释说明和修改目的，可选取当前参考证据，启用后绘制或修改相面。</source>
-            <translation type="unfinished"></translation>
+            <translation type="unfinished" />
         </message>
         <message>
             <source>请填写右侧的解释说明和修改目的，点击“启用本次解释依据”后，再选择相面编辑工具。未修改图面。</source>
-            <translation type="unfinished"></translation>
+            <translation type="unfinished" />
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_timedepth.cpp" line="124" />
@@ -25829,134 +25880,133 @@ PDF：%3
             <translation>Version saved, but subsequent operations are incomplete</translation>
         </message>
         <message>
-        <source>工程正在打开或切换，请稍后再试</source>
-        <translation>A project is opening or switching; please retry shortly</translation>
-    </message>
-    <message>
-        <source>命令所需依赖不可用：%1</source>
-        <translation>Required command dependencies are unavailable: %1</translation>
-    </message>
-    <message>
-        <source>画布控制器</source>
-        <translation>canvas controller</translation>
-    </message>
-    <message>
-        <source>图层服务</source>
-        <translation>layer service</translation>
-    </message>
-    <message>
-        <source>约束编图页</source>
-        <translation>constraint mapping page</translation>
-    </message>
-    <message>
-        <source>测井预测修订面板</source>
-        <translation>well prediction revision panel</translation>
-    </message>
-    <message>
-        <source>测井预测窗口</source>
-        <translation>well prediction dock</translation>
-    </message>
-    <message>
-        <source>影响分析反馈</source>
-        <translation>impact-analysis feedback</translation>
-    </message>
-    <message>
-        <source>已显示图件登记</source>
-        <translation>shown-map registry</translation>
-    </message>
-    <message>
-        <source>图件显示入口</source>
-        <translation>map display entry</translation>
-    </message>
-    <message>
-        <source>证据参考入口</source>
-        <translation>evidence reference entry</translation>
-    </message>
-    <message>
-        <source>图例刷新入口</source>
-        <translation>legend refresh entry</translation>
-    </message>
-    <message>
-        <source>井道面板入口</source>
-        <translation>well track panel entry</translation>
-    </message>
-    <message>
-        <source>编辑会话入口</source>
-        <translation>edit session entry</translation>
-    </message>
-    <message>
-        <source>属性表导航</source>
-        <translation>attribute table navigation</translation>
-    </message>
-    <message>
-        <source>图谱导航</source>
-        <translation>graph navigation</translation>
-    </message>
-    <message>
-        <source>数据管理导航</source>
-        <translation>data catalog navigation</translation>
-    </message>
-    <message>
-        <source>图件输出入口</source>
-        <translation>map export entry</translation>
-    </message>
-    <message>
-        <source>工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消</source>
-        <translation>The project is read-only; write operations are disabled. Browsing, queries and cancelling running jobs remain available</translation>
-    </message>
-    <message>
-        <source>操作未执行（%1）：%2</source>
-        <translation>Operation not executed (%1): %2</translation>
-    </message>
-    <message>
-        <source>操作未执行：%1 未被其声明处理族受理（登记与实现不一致）</source>
-        <translation>Operation not executed: %1 is not claimed by its declared handler family (registry/implementation mismatch)</translation>
-    </message>
-    <message>
-        <source>工作台上下文不完整，操作未执行：%1</source>
-        <translation>Workbench context is incomplete; operation not executed: %1</translation>
-    </message>
-    <message>
-        <source>工作台上下文不完整（窗口/状态栏/工作台/页面）</source>
-        <translation>Workbench context is incomplete (window/status bar/workbench/page)</translation>
-    </message>
-    <message>
-        <source>工程处于只读模式，撤销/重做已禁用</source>
-        <translation>The project is read-only; undo/redo is disabled</translation>
-    </message>
-
+            <source>工程正在打开或切换，请稍后再试</source>
+            <translation>A project is opening or switching; please retry shortly</translation>
+        </message>
         <message>
-        <source>可选：查看后台自动生成的解释草稿，或手动补充本次解释说明与修改目的（编图不必需预先填写）。</source>
-        <translation>Optional: inspect background-generated explanation drafts or manually add notes and purpose (not required before compiling).</translation>
-    </message>
-    <message>
-        <source>已启用手动解释依据，之后的相面修改将优先记录此说明。</source>
-        <translation>Manual explanation basis enabled; subsequent facies edits will prioritize this note.</translation>
-    </message>
-    <message>
-        <source>已清空手动解释依据；编图可直接继续，修改后将由后台自动生成解释草稿。</source>
-        <translation>Manual explanation basis cleared; you can keep compiling while explanations are drafted in the background.</translation>
-    </message>
-    <message>
-        <source>已开启后台自动生成编图解释（不阻塞编图）。</source>
-        <translation>Background auto-explanation enabled (non-blocking).</translation>
-    </message>
-    <message>
-        <source>已暂停后台自动生成编图解释；编图仍可直接进行。</source>
-        <translation>Background auto-explanation paused; map compilation remains unblocked.</translation>
-    </message>
-    <message>
-        <source>已在后台线程启动 AI 解释生成，可继续编图…</source>
-        <translation>Started AI explanation generation on a background thread; you may continue compiling…</translation>
-    </message>
-    <message>
-        <source>已在后台线程生成编图事实摘要，可继续编图…</source>
-        <translation>Started factual summary generation on a background thread; you may continue compiling…</translation>
-    </message>
-    <message>
-        <source>已取消后台解释生成。</source>
-        <translation>Background explanation generation cancelled.</translation>
-    </message>
+            <source>命令所需依赖不可用：%1</source>
+            <translation>Required command dependencies are unavailable: %1</translation>
+        </message>
+        <message>
+            <source>画布控制器</source>
+            <translation>canvas controller</translation>
+        </message>
+        <message>
+            <source>图层服务</source>
+            <translation>layer service</translation>
+        </message>
+        <message>
+            <source>约束编图页</source>
+            <translation>constraint mapping page</translation>
+        </message>
+        <message>
+            <source>测井预测修订面板</source>
+            <translation>well prediction revision panel</translation>
+        </message>
+        <message>
+            <source>测井预测窗口</source>
+            <translation>well prediction dock</translation>
+        </message>
+        <message>
+            <source>影响分析反馈</source>
+            <translation>impact-analysis feedback</translation>
+        </message>
+        <message>
+            <source>已显示图件登记</source>
+            <translation>shown-map registry</translation>
+        </message>
+        <message>
+            <source>图件显示入口</source>
+            <translation>map display entry</translation>
+        </message>
+        <message>
+            <source>证据参考入口</source>
+            <translation>evidence reference entry</translation>
+        </message>
+        <message>
+            <source>图例刷新入口</source>
+            <translation>legend refresh entry</translation>
+        </message>
+        <message>
+            <source>井道面板入口</source>
+            <translation>well track panel entry</translation>
+        </message>
+        <message>
+            <source>编辑会话入口</source>
+            <translation>edit session entry</translation>
+        </message>
+        <message>
+            <source>属性表导航</source>
+            <translation>attribute table navigation</translation>
+        </message>
+        <message>
+            <source>图谱导航</source>
+            <translation>graph navigation</translation>
+        </message>
+        <message>
+            <source>数据管理导航</source>
+            <translation>data catalog navigation</translation>
+        </message>
+        <message>
+            <source>图件输出入口</source>
+            <translation>map export entry</translation>
+        </message>
+        <message>
+            <source>工程处于只读模式，写操作已禁用；可继续浏览、查询和请求取消</source>
+            <translation>The project is read-only; write operations are disabled. Browsing, queries and cancelling running jobs remain available</translation>
+        </message>
+        <message>
+            <source>操作未执行（%1）：%2</source>
+            <translation>Operation not executed (%1): %2</translation>
+        </message>
+        <message>
+            <source>操作未执行：%1 未被其声明处理族受理（登记与实现不一致）</source>
+            <translation>Operation not executed: %1 is not claimed by its declared handler family (registry/implementation mismatch)</translation>
+        </message>
+        <message>
+            <source>工作台上下文不完整，操作未执行：%1</source>
+            <translation>Workbench context is incomplete; operation not executed: %1</translation>
+        </message>
+        <message>
+            <source>工作台上下文不完整（窗口/状态栏/工作台/页面）</source>
+            <translation>Workbench context is incomplete (window/status bar/workbench/page)</translation>
+        </message>
+        <message>
+            <source>工程处于只读模式，撤销/重做已禁用</source>
+            <translation>The project is read-only; undo/redo is disabled</translation>
+        </message>
+        <message>
+            <source>可选：查看后台自动生成的解释草稿，或手动补充本次解释说明与修改目的（编图不必需预先填写）。</source>
+            <translation>Optional: inspect background-generated explanation drafts or manually add notes and purpose (not required before compiling).</translation>
+        </message>
+        <message>
+            <source>已启用手动解释依据，之后的相面修改将优先记录此说明。</source>
+            <translation>Manual explanation basis enabled; subsequent facies edits will prioritize this note.</translation>
+        </message>
+        <message>
+            <source>已清空手动解释依据；编图可直接继续，修改后将由后台自动生成解释草稿。</source>
+            <translation>Manual explanation basis cleared; you can keep compiling while explanations are drafted in the background.</translation>
+        </message>
+        <message>
+            <source>已开启后台自动生成编图解释（不阻塞编图）。</source>
+            <translation>Background auto-explanation enabled (non-blocking).</translation>
+        </message>
+        <message>
+            <source>已暂停后台自动生成编图解释；编图仍可直接进行。</source>
+            <translation>Background auto-explanation paused; map compilation remains unblocked.</translation>
+        </message>
+        <message>
+            <source>已在后台线程启动 AI 解释生成，可继续编图…</source>
+            <translation>Started AI explanation generation on a background thread; you may continue compiling…</translation>
+        </message>
+        <message>
+            <source>已在后台线程生成编图事实摘要，可继续编图…</source>
+            <translation>Started factual summary generation on a background thread; you may continue compiling…</translation>
+        </message>
+        <message>
+            <source>已取消后台解释生成。</source>
+            <translation>Background explanation generation cancelled.</translation>
+        </message>
         <message>
             <location filename="../src/ui/paleomainwindow_agentimport.cpp" line="15" />
             <source>已导入</source>
@@ -26334,7 +26384,32 @@ PDF：%3
             <source>打开 AI Agent（%1）</source>
             <translation>Open AI Agent (%1)</translation>
         </message>
-</context>
+    <message>
+        <location filename="../../src/ui/paleomainwindow_workbench.cpp" line="925"/>
+        <source>保存派生</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_workbench.cpp" line="948"/>
+        <source>会话保存失败</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_commands.cpp" line="136"/>
+        <source>在线底图未加载</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_commands.cpp" line="139"/>
+        <source>在线底图已加入图层树，正在按当前视图范围加载</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_commands.cpp" line="158"/>
+        <location filename="../../src/ui/paleomainwindow_projectsetup.cpp" line="59"/>
+        <source>请先打开工程</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="124"/>
+        <source>井</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>PaleoMapBookController</name>
         <message>
@@ -26407,7 +26482,23 @@ PDF：%3
             <source>目录页：%1%2</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="182"/>
+        <source>警告：%1</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="188"/>
+        <source>（共 %1 个文件）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="206"/>
+        <source>产物不存在或已被移动：%1</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookcontroller.cpp" line="210"/>
+        <source>无法打开产物：%1</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>PaleoMapBookPanel</name>
         <message>
@@ -26488,7 +26579,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/layout/mapbookpanel.cpp" line="115" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/layout/mapbookpanel.cpp" line="121" />
@@ -26536,7 +26627,23 @@ PDF：%3
             <source>选择地图册输出目录</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="144"/>
+        <source>已导出产物</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="295"/>
+        <source>页 %1 · %2</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="299"/>
+        <source>目录 %1/%2 · %3</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/layout/mapbookpanel.cpp" line="305"/>
+        <source>清单 · manifest.json</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>PaleoMapBookQueue::Exporter</name>
         <message>
@@ -26559,7 +26666,11 @@ PDF：%3
             <source>工程数据已变化，导出成果未登记，请重新导出</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="565"/>
+        <source>登记失败，目录页随整册作废</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>PaleoMapExtentWidget</name>
         <message>
@@ -26639,7 +26750,7 @@ PDF：%3
             <location filename="../src/ui/edittools/editingtools.cpp" line="313" />
             <location filename="../src/ui/edittools/editingtools.cpp" line="445" />
             <source>移动要素</source>
-            <translation type="unfinished" />
+            <translation>Move features</translation>
         </message>
         <message>
             <location filename="../src/ui/edittools/editingtools.cpp" line="348" />
@@ -26974,14 +27085,14 @@ PDF：%3
             <translation type="unfinished" />
         </message>
         <message>
-        <source>命令源按钮已销毁；切换页签或重建面板后恢复</source>
-        <translation>Command source button destroyed; switch tabs or rebuild the panel to restore</translation>
-    </message>
-    <message>
-        <source>命令源不可用；切换页签或重建面板后恢复</source>
-        <translation>Command source unavailable; switch tabs or rebuild the panel to restore</translation>
-    </message>
-</context>
+            <source>命令源按钮已销毁；切换页签或重建面板后恢复</source>
+            <translation>Command source button destroyed; switch tabs or rebuild the panel to restore</translation>
+        </message>
+        <message>
+            <source>命令源不可用；切换页签或重建面板后恢复</source>
+            <translation>Command source unavailable; switch tabs or rebuild the panel to restore</translation>
+        </message>
+    </context>
     <context>
         <name>PaleoShortcuts</name>
         <message>
@@ -27024,7 +27135,7 @@ PDF：%3
             <location filename="../src/ui/shortcuts/shortcutcatalog.cpp" line="37" />
             <location filename="../src/ui/shortcuts/shortcutcatalog.cpp" line="360" />
             <source>图件设计器</source>
-            <translation type="unfinished" />
+            <translation>Layout designer</translation>
         </message>
         <message>
             <location filename="../src/ui/shortcuts/shortcutcatalog.cpp" line="38" />
@@ -28054,7 +28165,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="112" />
             <source>把当前层位图导出为 PDF。</source>
-            <translation type="unfinished" />
+            <translation>Export the current horizon map as PDF.</translation>
         </message>
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="113" />
@@ -28192,18 +28303,18 @@ PDF：%3
             <translation type="unfinished" />
         </message>
         <message>
-        <source>数据预览预测整井；单井相分析按当前分析层段预测。</source>
-        <translation>Data preview predicts the whole well; single-well facies analysis uses the selected interval.</translation>
-    </message>
-    <message>
-        <source>测井相网络模型可用于全部地层段；整井预览覆盖有效测井，分析页按所选层段取数。</source>
-        <translation>Well facies models support all strata. Preview predicts valid logs across the well; analysis uses the selected interval.</translation>
-    </message>
-    <message>
-        <source>数据预览对整井有效测井样点预测，不受地图层段限制；单井相分析仍按所选子层段预测。</source>
-        <translation>Data preview predicts valid samples throughout the well independently of the map interval; single-well facies analysis uses the selected subinterval.</translation>
-    </message>
-</context>
+            <source>数据预览预测整井；单井相分析按当前分析层段预测。</source>
+            <translation>Data preview predicts the whole well; single-well facies analysis uses the selected interval.</translation>
+        </message>
+        <message>
+            <source>测井相网络模型可用于全部地层段；整井预览覆盖有效测井，分析页按所选层段取数。</source>
+            <translation>Well facies models support all strata. Preview predicts valid logs across the well; analysis uses the selected interval.</translation>
+        </message>
+        <message>
+            <source>数据预览对整井有效测井样点预测，不受地图层段限制；单井相分析仍按所选子层段预测。</source>
+            <translation>Data preview predicts valid samples throughout the well independently of the map interval; single-well facies analysis uses the selected subinterval.</translation>
+        </message>
+    </context>
     <context>
         <name>PetroPhysPanel</name>
         <message>
@@ -28220,7 +28331,7 @@ PDF：%3
         </message>
         <message>
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <source>取消在途批任务（已完成井成果保留）</source>
@@ -28388,11 +28499,11 @@ PDF：%3
         </message>
         <message>
             <source>放大</source>
-            <translation type="unfinished" />
+            <translation>Zoom in</translation>
         </message>
         <message>
             <source>缩小</source>
-            <translation type="unfinished" />
+            <translation>Zoom out</translation>
         </message>
         <message>
             <source>适应窗口</source>
@@ -28430,7 +28541,11 @@ PDF：%3
             <source>无法启动原图读取；请关闭窗口后重试。</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/ui/dialogs/coreimageviewer.cpp" line="45"/>
+        <source>岩心照片放大视图</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>PhotoView</name>
         <message>
@@ -28604,12 +28719,12 @@ PDF：%3
         <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="187" />
             <source>运行预测</source>
-            <translation type="unfinished" />
+            <translation>Run prediction</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="198" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="213" />
@@ -28929,29 +29044,29 @@ PDF：%3
             <translation type="unfinished" />
         </message>
         <message>
-        <source>模型输入与当前层段的 RMS 网格不匹配，需要 [1,1,%1,%2]</source>
-        <translation>Model input does not match the unit RMS grid; expected [1,1,%1,%2]</translation>
-    </message>
-    <message>
-        <source>模型输出与所选层段网格不一致</source>
-        <translation>Model output does not match the selected unit grid</translation>
-    </message>
-    <message>
-        <source>所选算法未声明地震层段输入</source>
-        <translation>The algorithm does not declare a seismic-unit input</translation>
-    </message>
-    <message>
-        <source>输入成果不属于所选地震层段，请先按该层段获取输入</source>
-        <translation>The input belongs to a different seismic unit; acquire data for this unit first</translation>
-    </message>
-    <message>
-        <source>不能创建层段预测临时输入</source>
-        <translation>Cannot create temporary input for unit prediction</translation>
-    </message>
-    <message>
-        <source>算法输出未写入本次任务的成果路径，结果未发布</source>
-        <translation>The algorithm did not write to the task output path; results were not published</translation>
-    </message>
+            <source>模型输入与当前层段的 RMS 网格不匹配，需要 [1,1,%1,%2]</source>
+            <translation>Model input does not match the unit RMS grid; expected [1,1,%1,%2]</translation>
+        </message>
+        <message>
+            <source>模型输出与所选层段网格不一致</source>
+            <translation>Model output does not match the selected unit grid</translation>
+        </message>
+        <message>
+            <source>所选算法未声明地震层段输入</source>
+            <translation>The algorithm does not declare a seismic-unit input</translation>
+        </message>
+        <message>
+            <source>输入成果不属于所选地震层段，请先按该层段获取输入</source>
+            <translation>The input belongs to a different seismic unit; acquire data for this unit first</translation>
+        </message>
+        <message>
+            <source>不能创建层段预测临时输入</source>
+            <translation>Cannot create temporary input for unit prediction</translation>
+        </message>
+        <message>
+            <source>算法输出未写入本次任务的成果路径，结果未发布</source>
+            <translation>The algorithm did not write to the task output path; results were not published</translation>
+        </message>
         <message>
             <source>analysisLayerKey（%1）与冻结单元的结果键（%2）不一致——结果键由冻结单元产生，不允许绕过单元身份</source>
             <translation>analysisLayerKey (%1) does not match the frozen unit result key (%2). The result key must come from the frozen unit.</translation>
@@ -28961,12 +29076,12 @@ PDF：%3
             <translation>Published ONNX prediction requires a frozen analysis unit with a specific subinterval S1–S4. Tensor calls without a unit do not publish project predictions.</translation>
         </message>
         <message>
-            <source>模型 &#x27;%1&#x27; 在当前工程注册表中不可用（未登记/被门控/未钉哈希）</source>
-            <translation>Model &#x27;%1&#x27; is unavailable in the current project registry (unregistered, gated, or missing a pinned hash).</translation>
+            <source>模型 '%1' 在当前工程注册表中不可用（未登记/被门控/未钉哈希）</source>
+            <translation>Model '%1' is unavailable in the current project registry (unregistered, gated, or missing a pinned hash).</translation>
         </message>
         <message>
-            <source>model_revision_changed: 模型 &#x27;%1&#x27; 与准备阶段冻结的身份不一致（冻结 %2，实际 %3）——请重新发起预测</source>
-            <translation>model_revision_changed: Model &#x27;%1&#x27; differs from its identity at preparation (expected %2, actual %3). Start the prediction again.</translation>
+            <source>model_revision_changed: 模型 '%1' 与准备阶段冻结的身份不一致（冻结 %2，实际 %3）——请重新发起预测</source>
+            <translation>model_revision_changed: Model '%1' differs from its identity at preparation (expected %2, actual %3). Start the prediction again.</translation>
         </message>
         <message>
             <source>无法证明预测提交状态（%1）——已阻断以避免重复提交，请重试或检查工程数据后重试发布</source>
@@ -28974,7 +29089,7 @@ PDF：%3
         </message>
         <message>
             <source>预测成果已提交（版本 %1），但工程已切换，展示未恢复——成果保留在原工程受管路径，可从成果目录查看</source>
-            <translation>The prediction result was committed (version %1), but the project changed before display was restored. The result remains in the original project&#x27;s managed directory.</translation>
+            <translation>The prediction result was committed (version %1), but the project changed before display was restored. The result remains in the original project's managed directory.</translation>
         </message>
         <message>
             <source>预测已取消（提交前终止，产物未发布）</source>
@@ -29000,7 +29115,11 @@ PDF：%3
             <source>图层声明（%1）与已提交版本路径（%2）不一致——展示未完成，请重试发布</source>
             <translation>Layer declaration (%1) does not match the committed version path (%2). Display is incomplete. Retry publication.</translation>
         </message>
-</context>
+    <message>
+        <location filename="../../src/workflow/predictionworkflow.cpp" line="408"/>
+        <source>预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>PreviewBasemapControl</name>
         <message>
@@ -29395,30 +29514,30 @@ PDF：%3
             <translation type="unfinished" />
         </message>
         <message>
-        <source>所选时深来源未在工区数据服务中匹配，请检查关联</source>
-        <translation>The selected time-depth source is not linked to the project data service; check its association</translation>
-    </message>
-    <message>
-        <source>深度单位</source>
-        <translation>Depth unit</translation>
-    </message>
-    <message>
-        <source>时间单位</source>
-        <translation>Time unit</translation>
-    </message>
-    <message>
-        <source>单/双程类型</source>
-        <translation>One-way/two-way time type</translation>
-    </message>
-    <message>
-        <source>时间基准</source>
-        <translation>Time datum</translation>
-    </message>
-    <message>
-        <source>时深关系存在，但%1缺失或不受支持</source>
-        <translation>Time-depth data is present, but %1 is missing or unsupported</translation>
-    </message>
-</context>
+            <source>所选时深来源未在工区数据服务中匹配，请检查关联</source>
+            <translation>The selected time-depth source is not linked to the project data service; check its association</translation>
+        </message>
+        <message>
+            <source>深度单位</source>
+            <translation>Depth unit</translation>
+        </message>
+        <message>
+            <source>时间单位</source>
+            <translation>Time unit</translation>
+        </message>
+        <message>
+            <source>单/双程类型</source>
+            <translation>One-way/two-way time type</translation>
+        </message>
+        <message>
+            <source>时间基准</source>
+            <translation>Time datum</translation>
+        </message>
+        <message>
+            <source>时深关系存在，但%1缺失或不受支持</source>
+            <translation>Time-depth data is present, but %1 is missing or unsupported</translation>
+        </message>
+    </context>
     <context>
         <name>ProjectLayerRefreshWorkflow</name>
         <message>
@@ -29432,7 +29551,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/dialogs/projectmapsettingsdialog.cpp" line="35" />
             <source>工程坐标与底图</source>
-            <translation type="unfinished" />
+            <translation>Project CRS and basemap</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/projectmapsettingsdialog.cpp" line="47" />
@@ -29608,7 +29727,7 @@ PDF：%3
             <location filename="../src/workflow/projectopen.cpp" line="45" />
             <location filename="../src/workflow/projectopen.cpp" line="82" />
             <source>打开工程</source>
-            <translation type="unfinished" />
+            <translation>Open project</translation>
         </message>
         <message>
             <location filename="../src/workflow/projectopen.cpp" line="45" />
@@ -29694,7 +29813,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="31" />
             <source>新建工程</source>
-            <translation type="unfinished" />
+            <translation>New project</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="36" />
@@ -29724,7 +29843,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="52" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="53" />
@@ -29939,7 +30058,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="213" />
             <source>工程资料设置</source>
-            <translation type="unfinished" />
+            <translation>Project data sources</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/projectsetupdialog.cpp" line="244" />
@@ -30393,7 +30512,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/datapreview/projectstatisticspage.cpp" line="249" />
             <source>%1 口</source>
-            <translation type="unfinished" />
+            <translation>%1 wells</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/projectstatisticspage.cpp" line="250" />
@@ -30528,7 +30647,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="61" />
             <source>序贯高斯模拟</source>
-            <translation type="unfinished" />
+            <translation>Sequential Gaussian simulation</translation>
         </message>
         <message>
             <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="63" />
@@ -30548,7 +30667,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="72" />
             <source>曲线</source>
-            <translation type="unfinished" />
+            <translation>Curve</translation>
         </message>
         <message>
             <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="73" />
@@ -30740,7 +30859,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="235" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/propertymodel/propertymodelpanel.cpp" line="236" />
@@ -30879,7 +30998,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/python/pythonconsolepanel.cpp" line="91" />
             <source>选择目录…</source>
-            <translation type="unfinished" />
+            <translation>Select Directory…</translation>
         </message>
         <message>
             <location filename="../src/ui/python/pythonconsolepanel.cpp" line="98" />
@@ -30964,7 +31083,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/python/pythonconsolepanel.cpp" line="322" />
             <source>%1（%2）</source>
-            <translation type="unfinished" />
+            <translation>%1 (%2)</translation>
         </message>
         <message>
             <location filename="../src/ui/python/pythonconsolepanel.cpp" line="325" />
@@ -31094,14 +31213,14 @@ PDF：%3
             <source>无法启动 Python：%1</source>
             <translation type="unfinished" />
         </message>
-    <message>
-      <source>无法确认 Python 进程树已完成清理。</source>
-      <translation>Python process tree cleanup could not be confirmed.</translation>
-    </message>
-    <message>
-      <source>未找到 Python 解释器——请安装 Python 3，或设置 PALEO_PYTHON 环境变量</source>
-      <translation>Python interpreter not found. Install Python 3 or set the PALEO_PYTHON environment variable.</translation>
-    </message>
+        <message>
+            <source>无法确认 Python 进程树已完成清理。</source>
+            <translation>Python process tree cleanup could not be confirmed.</translation>
+        </message>
+        <message>
+            <source>未找到 Python 解释器——请安装 Python 3，或设置 PALEO_PYTHON 环境变量</source>
+            <translation>Python interpreter not found. Install Python 3 or set the PALEO_PYTHON environment variable.</translation>
+        </message>
     </context>
     <context>
         <name>PythonScripting</name>
@@ -31177,7 +31296,7 @@ PDF：%3
         </message>
         <message>
             <source>compute-only 继承 prepare 或 publish 提交已计算成果的持久 operationId</source>
-            <translation>Persistent operationId from prepare (compute-only) or compute-only (publish)</translation>
+            <translation>Persistent operationId inherited by compute-only from prepare or committed by publish from computed artifacts</translation>
         </message>
         <message>
             <source>发现合成地震记录时深选择</source>
@@ -31189,7 +31308,7 @@ PDF：%3
         </message>
         <message>
             <source>每页返回候选数（1–%1，缺省 %2）</source>
-            <translation>Candidates per page (1-%1, default %2)</translation>
+            <translation>Candidates returned per page (1-%1, default %2)</translation>
         </message>
         <message>
             <source>上一页 next_cursor（绑定文档/epoch/Catalog 修订与模型头）</source>
@@ -31221,11 +31340,11 @@ PDF：%3
         </message>
         <message>
             <source>能力契约版本；v1 仅接受 1</source>
-            <translation>Capability contract version; v1 accepts only 1</translation>
+            <translation>Capability contract version; v1 accepts 1 only</translation>
         </message>
         <message>
             <source>绑定模式；v1 仅支持 pinned-value</source>
-            <translation>Binding mode; v1 supports only pinned-value</translation>
+            <translation>Binding mode; v1 supports pinned-value only</translation>
         </message>
         <message>
             <source>读取合成地震记录成果</source>
@@ -31241,7 +31360,7 @@ PDF：%3
         </message>
         <message>
             <source>起始样号（0 起，缺省 0；提供 cursor 时须省略）</source>
-            <translation>First sample index (0-based, default 0; omit when passing cursor)</translation>
+            <translation>Zero-based starting sample index (default 0; must be omitted when cursor is provided)</translation>
         </message>
         <message>
             <source>每页样点数（1–%1，缺省 %2）</source>
@@ -31249,7 +31368,7 @@ PDF：%3
         </message>
         <message>
             <source>上一页 next_cursor（绑定会话作用域与成果摘要）</source>
-            <translation>Previous page next_cursor (bound to session scope and result digests)</translation>
+            <translation>Previous page next_cursor (bound to session scope and artifact digests)</translation>
         </message>
         <message>
             <source>Ricker 子波主频（Hz，0 &lt; ricker_hz &lt; 250，缺省 25）</source>
@@ -31328,10 +31447,54 @@ PDF：%3
             <source>状态查询失败：%1</source>
             <translation>Status query failed: %1</translation>
         </message>
-    <message>
-        <source>well_facies_inputs/well_curves 所属精确 WellRef；元数据查询不读曲线数值，well_curves 返回可解析的 input_ref，不表示已验收数值或执行</source>
-        <translation>Exact WellRef for well_facies_inputs/well_curves. Metadata queries do not read numerical samples; well_curves returns resolvable input_ref values, without certifying numerical input or execution readiness.</translation>
-    </message>
+        <message>
+            <source>会话消息数超过档案结构上限（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话字段长度超过档案合同上限</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话文件不存在</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话文件不是常规文件（目录/链接伪装被拒绝）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话文件路径越过私有会话根（链接/别名被拒绝）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话文件在读取中超过 %1 MiB 上限</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话文件名与内部 id 不一致（%1），拒绝载入</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话档案 schema 版本不受支持（%1），拒绝载入</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话档案结构不合法：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话档案超过 %1 MiB 存储上限（内容保留在磁盘，仅元信息可列出）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>会话超过本机档案容量上限（%1 MiB）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>well_facies_inputs/well_curves 所属精确 WellRef；元数据查询不读曲线数值，well_curves 返回可解析的 input_ref，不表示已验收数值或执行</source>
+            <translation>Exact WellRef for well_facies_inputs/well_curves. Metadata queries do not read numerical samples; well_curves returns resolvable input_ref values, without certifying numerical input or execution readiness.</translation>
+        </message>
         <message>
             <location filename="../src/workflow/llmconnectiondiagnostics.cpp" line="333" />
             <source>stream=true 请求被当前客户端接受（真实 SSE 未独立确认）</source>
@@ -31762,81 +31925,37 @@ PDF：%3
             <source>；增量 %1 次；%2）</source>
             <translation type="unfinished" />
         </message>
-    <message>
-        <source>先用 query_project 的 well_curves 取得精确 input_ref，再显式选择同井曲线、样点窗、处理状态和 MD 基准。可信 Python 模板只分析所选窗口，报告缺失、异常、覆盖率与统计量；最多16列、8192点。prepare 冻结输入，compute-only 保存私有报告；publish 只能引用原操作并经宿主授权登记成果。不修改原始数据。</source>
-        <translation>Use query_project well_curves to obtain exact input_ref values, then select curves from one well, a sample window, processing state and MD reference. A trusted Python template reports missing and abnormal data, coverage and statistics for the selected window only, up to 16 columns and 8192 samples. prepare freezes inputs; compute-only stores a private report; publish references the original operation and requires host authorization. Original data is unchanged.</translation>
-    </message>
-    <message>
-        <source>分析 well_curves 精确引用的同井数值属性窗口：要求至少2列、完全一致的显式 MD 轴，保留逐列单位，不做插值或隐式换算。可信 Python 模板报告 Pearson 相关、共同有效点数及冗余对；结论仅适用于所选窗口，不代表全体积地震属性优选或融合。prepare、compute-only 和引用原操作的 publish 复用现有成果链路。</source>
-        <translation>Analyze selected numerical attribute windows from exact well_curves references: at least two columns with the same explicit MD axis and declared column units, without interpolation or implicit conversion. A trusted Python template reports Pearson correlation, joint valid counts and redundant pairs for the selected window only. This does not represent seismic volume attribute selection or fusion. prepare, compute-only and publish from an original operation use the existing artifact chain.</translation>
-    </message>
-    <message>
-        <source>所选数值属性相关性</source>
-        <translation>Selected numerical attribute correlation</translation>
-    </message>
-    <message>
-        <source>查询主题：summary=计数摘要；wells=井清单；horizons=层位资产清单；assets=资产清单；well_details=单井关联明细；well_curves=精确井曲线元数据续页；numeric_table_projection=精确源表的显式数值投影声明；seismic_trace_descriptor=精确地震体的采样声明；version=严格版本摘要；version_parents=完整父引用续页</source>
-        <translation>Query topic: summary=counts; wells=well list; horizons=horizon assets; assets=asset list; well_details=well links; well_curves=paged exact curve metadata; numeric_table_projection=declared numeric projection for an exact source table; seismic_trace_descriptor=sampling declaration for an exact seismic volume; version=strict version summary; version_parents=paged complete parent references</translation>
-    </message>
-    <message>
-        <source>每页条目预算：目录页1–256，缺省50；well_curves页1–16，缺省16；local_models页1–64，缺省16</source>
-        <translation>Page item budget: catalog 1–256, default 50; well_curves 1–16, default 16; local_models 1–64, default 16.</translation>
-    </message>
-    <message>
-        <source>测井曲线质量报告</source>
-        <translation>Well curve quality report</translation>
-    </message>
-    <message>
-        <source>Python 环境状态</source>
-        <translation>Python environment status</translation>
-    </message>
-    <message>
-        <source>核验宿主配置的 analysis-core 可选 Python 环境，报告缺项与版本。不安装环境，不执行用户或生成代码，不授予发布权限。</source>
-        <translation>Verify the host-configured optional analysis-core Python environment and report missing dependencies and versions. Does not install environments, run user or generated code, or grant publication permissions.</translation>
-    </message>
         <message>
-            <source>会话字段长度超过档案合同上限</source>
-            <translation type="unfinished" />
+            <source>先用 query_project 的 well_curves 取得精确 input_ref，再显式选择同井曲线、样点窗、处理状态和 MD 基准。可信 Python 模板只分析所选窗口，报告缺失、异常、覆盖率与统计量；最多16列、8192点。prepare 冻结输入，compute-only 保存私有报告；publish 只能引用原操作并经宿主授权登记成果。不修改原始数据。</source>
+            <translation>Use query_project well_curves to obtain exact input_ref values, then select curves from one well, a sample window, processing state and MD reference. A trusted Python template reports missing and abnormal data, coverage and statistics for the selected window only, up to 16 columns and 8192 samples. prepare freezes inputs; compute-only stores a private report; publish references the original operation and requires host authorization. Original data is unchanged.</translation>
         </message>
         <message>
-            <source>会话文件不存在</source>
-            <translation type="unfinished" />
+            <source>分析 well_curves 精确引用的同井数值属性窗口：要求至少2列、完全一致的显式 MD 轴，保留逐列单位，不做插值或隐式换算。可信 Python 模板报告 Pearson 相关、共同有效点数及冗余对；结论仅适用于所选窗口，不代表全体积地震属性优选或融合。prepare、compute-only 和引用原操作的 publish 复用现有成果链路。</source>
+            <translation>Analyze selected numerical attribute windows from exact well_curves references: at least two columns with the same explicit MD axis and declared column units, without interpolation or implicit conversion. A trusted Python template reports Pearson correlation, joint valid counts and redundant pairs for the selected window only. This does not represent seismic volume attribute selection or fusion. prepare, compute-only and publish from an original operation use the existing artifact chain.</translation>
         </message>
         <message>
-            <source>会话文件不是常规文件（目录/链接伪装被拒绝）</source>
-            <translation type="unfinished" />
+            <source>所选数值属性相关性</source>
+            <translation>Selected numerical attribute correlation</translation>
         </message>
         <message>
-            <source>会话文件名与内部 id 不一致（%1），拒绝载入</source>
-            <translation type="unfinished" />
+            <source>查询主题：summary=计数摘要；wells=井清单；horizons=层位资产清单；assets=资产清单；well_details=单井关联明细；well_curves=精确井曲线元数据续页；numeric_table_projection=精确源表的显式数值投影声明；seismic_trace_descriptor=精确地震体的采样声明；version=严格版本摘要；version_parents=完整父引用续页</source>
+            <translation>Query topic: summary=counts; wells=well list; horizons=horizon assets; assets=asset list; well_details=well links; well_curves=paged exact curve metadata; numeric_table_projection=declared numeric projection for an exact source table; seismic_trace_descriptor=sampling declaration for an exact seismic volume; version=strict version summary; version_parents=paged complete parent references</translation>
         </message>
         <message>
-            <source>会话文件在读取中超过 %1 MiB 上限</source>
-            <translation type="unfinished" />
+            <source>每页条目预算：目录页1–256，缺省50；well_curves页1–16，缺省16；local_models页1–64，缺省16</source>
+            <translation>Page item budget: catalog 1–256, default 50; well_curves 1–16, default 16; local_models 1–64, default 16.</translation>
         </message>
         <message>
-            <source>会话文件路径越过私有会话根（链接/别名被拒绝）</source>
-            <translation type="unfinished" />
+            <source>测井曲线质量报告</source>
+            <translation>Well curve quality report</translation>
         </message>
         <message>
-            <source>会话档案 schema 版本不受支持（%1），拒绝载入</source>
-            <translation type="unfinished" />
+            <source>Python 环境状态</source>
+            <translation>Python environment status</translation>
         </message>
         <message>
-            <source>会话档案结构不合法：%1</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>会话档案超过 %1 MiB 存储上限（内容保留在磁盘，仅元信息可列出）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>会话消息数超过档案结构上限（%1）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>会话超过本机档案容量上限（%1 MiB）</source>
-            <translation type="unfinished" />
+            <source>核验宿主配置的 analysis-core 可选 Python 环境，报告缺项与版本。不安装环境，不执行用户或生成代码，不授予发布权限。</source>
+            <translation>Verify the host-configured optional analysis-core Python environment and report missing dependencies and versions. Does not install environments, run user or generated code, or grant publication permissions.</translation>
         </message>
         <message>
             <source>临时配准源超过 500 MB，或目标文件已存在</source>
@@ -31961,11 +32080,14 @@ PDF：%3
             <location filename="../src/ai/chat/domaintools.cpp" line="401" />
             <source>入口已接线：显式引用，不读取当前选择</source>
             <translation>Available through explicit references. The current selection is ignored.</translation>
-            <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89"/>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89" />
             <source>添加断层 %1</source>
-            <translation>Add fault %1</translation>
+            <translation>添加断层 %1</translation>
         </message>
-    <message><source>快速预览（≤64×64）</source><translation type="unfinished"></translation></message>
+        <message>
+            <source>快速预览（≤64×64）</source>
+            <translation type="unfinished" />
+        </message>
         <message>
             <source>未命名层位</source>
             <translation type="unfinished" />
@@ -31984,11 +32106,11 @@ PDF：%3
         </message>
         <message>
             <source>工区范围或坐标系无效</source>
-            <translation type="unfinished" />
+            <translation>Project extent or CRS is invalid</translation>
         </message>
         <message>
             <source>工区范围样式保存失败</source>
-            <translation type="unfinished" />
+            <translation>Failed to save project-extent style</translation>
         </message>
         <message>
             <source>井 %1 的旧预测坐标与 DataService 井位不一致，不能用于地震校准</source>
@@ -32000,19 +32122,19 @@ PDF：%3
         </message>
         <message>
             <source>读取测线振幅</source>
-            <translation type="unfinished" />
+            <translation>Reading line amplitudes</translation>
         </message>
         <message>
             <source>振幅已就绪，正在加载地震层位</source>
-            <translation type="unfinished" />
+            <translation>Amplitudes ready; loading seismic horizons</translation>
         </message>
         <message>
             <source>加载地震层位</source>
-            <translation type="unfinished" />
+            <translation>Loading seismic horizons</translation>
         </message>
         <message>
             <source>地震层位加载已取消</source>
-            <translation type="unfinished" />
+            <translation>Seismic horizon load cancelled</translation>
         </message>
         <message>
             <source>快速预览（≤128×128）</source>
@@ -32026,7 +32148,6 @@ PDF：%3
             <source>预览读取均匀抽样的真实振幅；完整分辨率按原始测网逐点读取，可取消。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/io/projectsetupscan.cpp" line="130" />
             <source>%1：仅识别有界预览样本；完整记录与校验在导入时读取。</source>
@@ -32338,12 +32459,12 @@ PDF：%3
         <message>
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="52" />
             <source>地震相预测</source>
-            <translation type="unfinished" />
+            <translation>Seismic facies prediction</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="55" />
             <source>参考资料</source>
-            <translation type="unfinished" />
+            <translation>References</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="323" />
@@ -32425,7 +32546,7 @@ PDF：%3
             <location filename="../src/workflow/batchjobqueue.cpp" line="62" />
             <location filename="../src/workflow/boundaryeditrules.cpp" line="18" />
             <source>未知</source>
-            <translation type="unfinished" />
+            <translation>Unknown</translation>
         </message>
         <message>
             <location filename="../src/ui/batchjobpanel.cpp" line="72" />
@@ -32497,7 +32618,7 @@ PDF：%3
             <location filename="../src/ui/pages/importledgerdialog.h" line="129" />
             <location filename="../src/workflow/batchjobqueue.cpp" line="56" />
             <source>失败</source>
-            <translation type="unfinished" />
+            <translation>Failed</translation>
         </message>
         <message>
             <location filename="../src/ui/batchjobpanel.cpp" line="59" />
@@ -32511,7 +32632,7 @@ PDF：%3
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="210" />
             <location filename="../src/ui/dialogs/folderconfirm_results.cpp" line="19" />
             <source>%1：%2</source>
-            <translation type="unfinished" />
+            <translation>%1: %2</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="228" />
@@ -32669,7 +32790,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="232" />
             <source>属性表</source>
-            <translation type="unfinished" />
+            <translation>Attribute table</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="235" />
@@ -32703,7 +32824,7 @@ PDF：%3
             <location filename="../src/qgis/mapbooklayout.cpp" line="136" />
             <location filename="../src/ui/datapreview/previewtocpanel.cpp" line="259" />
             <source>图例</source>
-            <translation type="unfinished" />
+            <translation>Legends</translation>
         </message>
         <message>
             <location filename="../src/qgis/geologicalmaplayout.cpp" line="26" />
@@ -32915,7 +33036,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/pages/dataops/dataopsfilter.h" line="64" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/dataops/dataopsfilter.h" line="65" />
@@ -33084,7 +33205,7 @@ PDF：%3
             <location filename="../src/ui/batchjobpanel.cpp" line="61" />
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="447" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="448" />
@@ -33162,7 +33283,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/pages/validatepage.cpp" line="29" />
             <source>错误</source>
-            <translation type="unfinished" />
+            <translation>Error</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/validatepage.cpp" line="31" />
@@ -33964,7 +34085,7 @@ PDF：%3
             <location filename="../src/services/seismictaskservice_transcode.cpp" line="785" />
             <location filename="../src/workflow/batchjobqueue.cpp" line="54" />
             <source>已完成</source>
-            <translation type="unfinished" />
+            <translation>Completed</translation>
         </message>
         <message>
             <location filename="../src/services/seismictaskservice_transcode.cpp" line="787" />
@@ -34426,7 +34547,7 @@ PDF：%3
             <location filename="../src/ui/dialogs/griddingdialog.cpp" line="296" />
             <location filename="../src/ui/pages/dataopspanelops.h" line="382" />
             <source>导出失败</source>
-            <translation type="unfinished" />
+            <translation>Export failed</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/previewidentifypanel.cpp" line="201" />
@@ -34534,7 +34655,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/datapreview/previewmappage.cpp" line="284" />
             <source>识别</source>
-            <translation type="unfinished" />
+            <translation>Identify</translation>
         </message>
         <message>
             <location filename="../src/ui/datapreview/previewmappage.cpp" line="285" />
@@ -34798,112 +34919,112 @@ PDF：%3
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.h" line="156"/>
+            <location filename="../src/workflow/dataopscommandservice.h" line="156" />
             <source>数据目录不可用（工程已关闭或切换）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.h" line="159"/>
+            <location filename="../src/workflow/dataopscommandservice.h" line="159" />
             <source>找不到 %1 的对应关联（目录已在别处被改动）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.h" line="161"/>
+            <location filename="../src/workflow/dataopscommandservice.h" line="161" />
             <source>写入侧车文件失败</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="10"/>
+            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="10" />
             <source>挂接 %1→%2</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="70"/>
+            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="70" />
             <source>解挂 %1→%2</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="129"/>
+            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="129" />
             <source>转移挂接 %1：%2→%3</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="192"/>
+            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="192" />
             <source>设为主版本 %1（%2·%3）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="12"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="12" />
             <source>打标签 %1「%2」</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="13"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="13" />
             <source>去标签 %1「%2」</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="149"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="149" />
             <source>改类型 %1→%2</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="247"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="247" />
             <source>移除 %1（进可回收清单）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="248"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="248" />
             <source>恢复 %1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="243"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="243" />
             <source>批量移除</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="243"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="243" />
             <source>撤销恢复</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="302"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="302" />
             <source>批量恢复 %1 项</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="380"/>
+            <location filename="../src/workflow/dataopscommandservice_sidecars.cpp" line="380" />
             <source>批量移除 %1 项（软删）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="13"/>
+            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="13" />
             <source>改备注 %1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="16"/>
+            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="16" />
             <source>改坐标 %1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="17"/>
+            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="17" />
             <source>重命名实体 %1→%2</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="117"/>
+            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="117" />
             <source>新建实体撤销</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="62"/>
+            <location filename="../src/workflow/dataopscommandservice_entities.cpp" line="62" />
             <source>新建实体 %1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="270"/>
+            <location filename="../src/workflow/dataopscommandservice_catalog.cpp" line="270" />
             <source>重命名 %1 → %2</source>
             <translation type="unfinished" />
         </message>
@@ -37003,7 +37124,7 @@ PDF：%3
         <message>
             <location filename="../src/workflow/batchjobqueue.cpp" line="58" />
             <source>已跳过</source>
-            <translation type="unfinished" />
+            <translation>Skipped</translation>
         </message>
         <message>
             <location filename="../src/workflow/batchjobqueue.cpp" line="136" />
@@ -37249,7 +37370,7 @@ PDF：%3
         <message>
             <location filename="../src/workflow/horizonbatchexport.cpp" line="289" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/workflow/horizonbatchexport.cpp" line="301" />
@@ -37576,19 +37697,19 @@ PDF：%3
             <location filename="../src/ai/chat/chatsession.cpp" line="219" />
             <location filename="../src/ui/ai/aiassistdock.cpp" line="45" />
             <source>你</source>
-            <translation type="unfinished" />
+            <translation>You</translation>
         </message>
         <message>
             <location filename="../src/ai/chat/chatsession.cpp" line="222" />
             <location filename="../src/ui/ai/aiassistdock.cpp" line="47" />
             <source>助手</source>
-            <translation type="unfinished" />
+            <translation>Assistant</translation>
         </message>
         <message>
             <location filename="../src/ai/chat/chatsession.cpp" line="225" />
             <location filename="../src/ui/ai/aiassistdock.cpp" line="49" />
             <source>工具</source>
-            <translation type="unfinished" />
+            <translation>Tool</translation>
         </message>
         <message>
             <location filename="../src/ai/chat/chatsession.cpp" line="235" />
@@ -37704,7 +37825,7 @@ PDF：%3
             <location filename="../src/ai/chat/domaintools.cpp" line="172" />
             <location filename="../src/ui/dialogs/folderconfirm.cpp" line="54" />
             <source>测井相预测</source>
-            <translation type="unfinished" />
+            <translation>Well facies prediction</translation>
         </message>
         <message>
             <location filename="../src/ai/chat/domaintools.cpp" line="173" />
@@ -37870,7 +37991,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/ai/aiassistdock.cpp" line="43" />
             <source>系统</source>
-            <translation type="unfinished" />
+            <translation>System</translation>
         </message>
         <message>
             <location filename="../src/ui/ai/aiassistdock.cpp" line="51" />
@@ -38694,7 +38815,7 @@ PDF：%3
         <message>
             <location filename="../src/qgis/identifytool.cpp" line="31" />
             <source>要素 %1</source>
-            <translation type="unfinished" />
+            <translation>Feature %1</translation>
         </message>
         <message>
             <location filename="../src/qgis/mappingfeatureidentity.cpp" line="46" />
@@ -39665,7 +39786,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/workflow/paleomaplibrary.cpp" line="73" />
             <source>导入现有古地理图</source>
-            <translation type="unfinished" />
+            <translation>Import existing paleogeographic maps</translation>
         </message>
         <message>
             <location filename="../src/workflow/paleomaplibrary.cpp" line="73" />
@@ -39960,7 +40081,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="54" />
             <source>撤销：%1</source>
-            <translation type="unfinished" />
+            <translation>Undo: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="55" />
@@ -39970,12 +40091,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="56" />
             <source>重做</source>
-            <translation type="unfinished" />
+            <translation>Redo</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="57" />
             <source>重做：%1</source>
-            <translation type="unfinished" />
+            <translation>Redo: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/paneldepth.cpp" line="53" />
@@ -40018,204 +40139,204 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>地震层位</source>
-        <translation>Seismic horizons</translation>
-    </message>
-    <message>
-        <source>叠加地震层位</source>
-        <translation>Overlay seismic horizons</translation>
-    </message>
-    <message>
-        <source>叠加大层界面、S1–S4 小层分界及半透明层间色带；虚线为方案推导分界，实线为已解释界线。</source>
-        <translation>Overlay major horizons, S1–S4 boundaries and translucent interval bands. Dashed lines are scheme-derived; solid lines are interpreted.</translation>
-    </message>
-    <message>
-        <source>当前剖面没有可叠加层位。</source>
-        <translation>No horizons available for this section.</translation>
-    </message>
-    <message>
-        <source>当前剖面：%1 条界线。</source>
-        <translation>Current section: %1 boundaries.</translation>
-    </message>
-    <message>
-        <source>地震体缺少有效 XY 测网几何，请检查道头坐标</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>正在加载工区地震体及测网，请稍候…</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>地震体加载未完成，请重新打开连井剖面</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>工区未找到可加载的地震体，请检查数据管理中的来源</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>地震体及测网已就绪</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>地震体或 XY 测网未就绪，不能生成剖面</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <location filename="../src/services/previewdoc.cpp" line="826"/>
-        <source>加载地震层位</source>
-        <translation>Loading seismic horizons</translation>
-    </message>
-    <message>
-        <location filename="../src/services/previewdoc.cpp" line="860"/>
-        <source>地震层位加载已取消</source>
-        <translation>Seismic horizon load cancelled</translation>
-    </message>
-    <message>
-        <location filename="../src/qgis/projectmapreference.cpp" line="44"/>
-        <source>工区范围或坐标系无效</source>
-        <translation>Project extent or CRS is invalid</translation>
-    </message>
-    <message>
-        <location filename="../src/qgis/projectmapreference.cpp" line="49"/>
-        <source>工区范围样式保存失败</source>
-        <translation>Failed to save project-extent style</translation>
-    </message>
-    <message>
-        <location filename="../src/services/previewdoc.cpp" line="825"/>
-        <source>振幅已就绪，正在加载地震层位</source>
-        <translation>Amplitudes ready; loading seismic horizons</translation>
-    </message>
-    <message>
-        <location filename="../src/services/previewdoc.cpp" line="809"/>
-        <source>读取测线振幅</source>
-        <translation>Reading line amplitudes</translation>
-    </message>
-    <message>
-        <source>轨迹坐标系无效，未叠加井轨迹</source>
-        <translation>Invalid trajectory CRS; well trajectory not overlaid</translation>
-    </message>
-    <message>
-        <source>轨迹坐标转换失败，未叠加井轨迹</source>
-        <translation>Trajectory coordinate transformation failed; well trajectory not overlaid</translation>
-    </message>
-    <message>
-        <source>测斜轨迹</source>
-        <translation>Survey trajectory</translation>
-    </message>
-    <message>
-        <source>时深表 X/Y 恒定，缺少可还原斜井的 Survey，未叠加井身</source>
-        <translation>Time-depth X/Y are constant; a Survey is required to reconstruct the deviated well. Wellbore not overlaid</translation>
-    </message>
-    <message>
-        <source>测斜方位未声明为网格北，不能直接投射到地震坐标</source>
-        <translation>Survey azimuth is not declared relative to grid north; direct seismic projection is unavailable</translation>
-    </message>
-    <message>
-        <source>轨迹缺少米或英尺平面坐标，未叠加井轨迹</source>
-        <translation>Trajectory lacks planar coordinates in metres or feet; well trajectory not overlaid</translation>
-    </message>
-    <message>
-        <source>时深轨迹 · %1 点</source>
-        <translation>Time-depth trajectory · %1 points</translation>
-    </message>
-    <message>
-        <source>缺少轨迹坐标或真实测斜，未叠加井身</source>
-        <translation>Trajectory coordinates or an actual survey are missing; wellbore not overlaid</translation>
-    </message>
-    <message>
-        <source>本井有多份测斜资料，请明确采用的 Survey 表</source>
-        <translation>Multiple surveys exist for this well; select the Survey table to use</translation>
-    </message>
-    <message>
-        <source>测斜 MD 缺少米或英尺单位</source>
-        <translation>Survey MD lacks metre or foot units</translation>
-    </message>
-    <message>
-        <source>读取：%1 线程</source>
-        <translation>Read: %1 threads</translation>
-    </message>
-    <message>
-        <source>直读 SEG-Y 的并发读取线程数；切换后重取当前切片，已有缓存直接复用。分页工作区使用自身读取调度。</source>
-        <translation>Concurrent SEG-Y read workers. Changing this setting reloads the current slice; cached slices are reused. Paged workspaces use their own scheduling.</translation>
-    </message>
+            <source>地震层位</source>
+            <translation>Seismic horizons</translation>
+        </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <source>叠加地震层位</source>
+            <translation>Overlay seismic horizons</translation>
+        </message>
+        <message>
+            <source>叠加大层界面、S1–S4 小层分界及半透明层间色带；虚线为方案推导分界，实线为已解释界线。</source>
+            <translation>Overlay major horizons, S1–S4 boundaries and translucent interval bands. Dashed lines are scheme-derived; solid lines are interpreted.</translation>
+        </message>
+        <message>
+            <source>当前剖面没有可叠加层位。</source>
+            <translation>No horizons available for this section.</translation>
+        </message>
+        <message>
+            <source>当前剖面：%1 条界线。</source>
+            <translation>Current section: %1 boundaries.</translation>
+        </message>
+        <message>
+            <source>地震体缺少有效 XY 测网几何，请检查道头坐标</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>正在加载工区地震体及测网，请稍候…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>地震体加载未完成，请重新打开连井剖面</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>工区未找到可加载的地震体，请检查数据管理中的来源</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>地震体及测网已就绪</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>地震体或 XY 测网未就绪，不能生成剖面</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/services/previewdoc.cpp" line="826" />
+            <source>加载地震层位</source>
+            <translation>Loading seismic horizons</translation>
+        </message>
+        <message>
+            <location filename="../src/services/previewdoc.cpp" line="860" />
+            <source>地震层位加载已取消</source>
+            <translation>Seismic horizon load cancelled</translation>
+        </message>
+        <message>
+            <location filename="../src/qgis/projectmapreference.cpp" line="44" />
+            <source>工区范围或坐标系无效</source>
+            <translation>Project extent or CRS is invalid</translation>
+        </message>
+        <message>
+            <location filename="../src/qgis/projectmapreference.cpp" line="49" />
+            <source>工区范围样式保存失败</source>
+            <translation>Failed to save project-extent style</translation>
+        </message>
+        <message>
+            <location filename="../src/services/previewdoc.cpp" line="825" />
+            <source>振幅已就绪，正在加载地震层位</source>
+            <translation>Amplitudes ready; loading seismic horizons</translation>
+        </message>
+        <message>
+            <location filename="../src/services/previewdoc.cpp" line="809" />
+            <source>读取测线振幅</source>
+            <translation>Reading line amplitudes</translation>
+        </message>
+        <message>
+            <source>轨迹坐标系无效，未叠加井轨迹</source>
+            <translation>Invalid trajectory CRS; well trajectory not overlaid</translation>
+        </message>
+        <message>
+            <source>轨迹坐标转换失败，未叠加井轨迹</source>
+            <translation>Trajectory coordinate transformation failed; well trajectory not overlaid</translation>
+        </message>
+        <message>
+            <source>测斜轨迹</source>
+            <translation>Survey trajectory</translation>
+        </message>
+        <message>
+            <source>时深表 X/Y 恒定，缺少可还原斜井的 Survey，未叠加井身</source>
+            <translation>Time-depth X/Y are constant; a Survey is required to reconstruct the deviated well. Wellbore not overlaid</translation>
+        </message>
+        <message>
+            <source>测斜方位未声明为网格北，不能直接投射到地震坐标</source>
+            <translation>Survey azimuth is not declared relative to grid north; direct seismic projection is unavailable</translation>
+        </message>
+        <message>
+            <source>轨迹缺少米或英尺平面坐标，未叠加井轨迹</source>
+            <translation>Trajectory lacks planar coordinates in metres or feet; well trajectory not overlaid</translation>
+        </message>
+        <message>
+            <source>时深轨迹 · %1 点</source>
+            <translation>Time-depth trajectory · %1 points</translation>
+        </message>
+        <message>
+            <source>缺少轨迹坐标或真实测斜，未叠加井身</source>
+            <translation>Trajectory coordinates or an actual survey are missing; wellbore not overlaid</translation>
+        </message>
+        <message>
+            <source>本井有多份测斜资料，请明确采用的 Survey 表</source>
+            <translation>Multiple surveys exist for this well; select the Survey table to use</translation>
+        </message>
+        <message>
+            <source>测斜 MD 缺少米或英尺单位</source>
+            <translation>Survey MD lacks metre or foot units</translation>
+        </message>
+        <message>
+            <source>读取：%1 线程</source>
+            <translation>Read: %1 threads</translation>
+        </message>
+        <message>
+            <source>直读 SEG-Y 的并发读取线程数；切换后重取当前切片，已有缓存直接复用。分页工作区使用自身读取调度。</source>
+            <translation>Concurrent SEG-Y read workers. Changing this setting reloads the current slice; cached slices are reused. Paged workspaces use their own scheduling.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>不在可回收清单</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>回收状态未变化</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>实体改写未变化</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>工程会话已变更（数据目录已切换），请重新操作</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>工程会话已变更，请重新操作</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>已在可回收清单</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>批量失败已整体回滚：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>批量失败已补偿恢复</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>批量提交失败（已整体回滚）：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>数据目录未打开</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>标签未变化（已存在或不存在）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>目标实体相同</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>类型已是目标值</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>补偿失败：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>转移第二步失败（已回滚）：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>转移落盘失败（已回滚）：%1</source>
             <translation type="unfinished" />
         </message>
@@ -40442,7 +40563,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>井不属于当前解释计划</source>
             <translation>The well is outside the current interpretation plan</translation>
         </message>
-
         <message>
             <source>读取工具结果</source>
             <translation>Read tool result</translation>
@@ -40475,94 +40595,94 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>请求字节上限（UTF-8 JSON，768–65536）；宿主回包可能更小，以实际页与 nextCursor 为准</source>
             <translation>Requested byte ceiling (UTF-8 JSON, 768–65536). The host reply may be smaller; trust the page and nextCursor actually received</translation>
         </message>
-            <message>
-        <source>版本 2：prepare 以 source_version_id 和 model 冻结源栅格、网格及模型；compute-only 只接受 prepare 的 source_operation_id，生成私有三端口结果；publish 只接受 computed 的 source_operation_id，一次登记三端口并呈现图层。后两阶段不能重新指定来源、模型或参数。</source>
-        <translation>Version 2: prepare freezes source_version_id, raster grid and model. compute-only takes a prepared source_operation_id and writes three private result ports. publish takes a computed source_operation_id, commits all three ports atomically and presents layers. Later phases cannot replace the source, model or parameters.</translation>
-    </message>
-    <message>
-        <source>操作状态</source>
-        <translation>Operation status</translation>
-    </message>
-    <message>
-        <source>读取同一聊天作用域内的持久操作状态；分别报告执行、数据提交与呈现事实。</source>
-        <translation>Read persistent operation status in this chat scope, with separate execution, data commit and presentation facts.</translation>
-    </message>
-    <message>
-        <source>操作事件</source>
-        <translation>Operation events</translation>
-    </message>
-    <message>
-        <source>按 after_revision 十进制字符串读取有界事件页；历史过期明确报错，不回退第一页。</source>
-        <translation>Read a bounded event page after the decimal-string after_revision. Expired history is reported explicitly; it never restarts at the first page.</translation>
-    </message>
-    <message>
-        <source>恢复操作</source>
-        <translation>Resume operation</translation>
-    </message>
-    <message>
-        <source>恢复原操作：已提交时修复凭证或准确呈现；未提交时按冻结计划恢复。不会创建第二个业务操作。</source>
-        <translation>Resume the original operation: reconcile its receipt or exact presentation after commit, or resume its frozen plan before commit. No second business operation is created.</translation>
-    </message>
-    <message>
-        <source>取消操作</source>
-        <translation>Cancel operation</translation>
-    </message>
-    <message>
-        <source>持久化取消请求；已提交时返回 cancel_after_commit，保留成果。</source>
-        <translation>Persist cancellation intent. A committed operation returns cancel_after_commit and retains its results.</translation>
-    </message>
-    <message>
-        <source>操作结果</source>
-        <translation>Operation results</translation>
-    </message>
-    <message>
-        <source>列出原操作的准确结果端口、字节数与指纹；结果引用不暴露路径。</source>
-        <translation>List exact result ports, byte sizes and fingerprints for the original operation. Result references do not expose paths.</translation>
-    </message>
-    <message>
-        <source>读取操作结果</source>
-        <translation>Read operation result</translation>
-    </message>
-    <message>
-        <source>按准确 operation_id、port_id 和十进制 offset 读取有界二进制页，以 base64 返回。</source>
-        <translation>Read a bounded binary page by exact operation_id, port_id and decimal-string offset, returned as base64.</translation>
-    </message>
-    <message>
-        <source>发现持久操作</source>
-        <translation>Discover persistent operations</translation>
-    </message>
-    <message>
-        <source>在当前工程与当前聊天作用域内列出既有合法持久操作的准确摘要，或分页一个已授权操作的直接关系。只读快照：不执行、不恢复、不对账、不写任何业务数据；列出的是日志记录事实，当前状态须再调 paleo.operation_get 对账。清单默认按 operationId 字典序分页；relations 视图以 anchor_operation_id 为锚点呈现来源操作、同作用域消费者、计划内步骤（不可据此独立 get/resume）与父版本（catalog 版本，非 operationId）。发现不要求已知 operation_id；得到 ID 后显式调用 get/results/read 等既有工具。</source>
-        <translation>List accurate summaries of existing legal persistent operations in the current project and current chat scope, or page the direct relations of one authorized operation. Read-only snapshot: never executes, resumes, reconciles or writes business data; rows are recorded journal facts and current state requires paleo.operation_get. The list pages in operationId lexicographic order by default; the relations view anchors on anchor_operation_id and shows source operation, same-scope consumers, in-plan steps (not independently get/resume-able) and parent versions (catalog versions, not operationIds). Discovery requires no known operation_id; once an ID is found, call get/results/read explicitly.</translation>
-    </message>
-    <message>
-        <source>视图：operations=作用域清单（缺省）；relations=锚点直接关系</source>
-        <translation>View: operations=scope listing (default); relations=anchor direct relations</translation>
-    </message>
-    <message>
-        <source>按记录的 execution 字段精确筛选（仅 operations 视图）</source>
-        <translation>Exact filter on the recorded execution field (operations view only)</translation>
-    </message>
-    <message>
-        <source>按记录的 capability_id 精确筛选（仅 operations 视图）</source>
-        <translation>Exact filter on the recorded capability_id (operations view only)</translation>
-    </message>
-    <message>
-        <source>relations 视图必填：锚点操作 ID（须为当前作用域内合法 v2 操作）</source>
-        <translation>Required for the relations view: anchor operation ID (must be a legal v2 operation in the current scope)</translation>
-    </message>
-    <message>
-        <source>每页条数（1–32，缺省 16）</source>
-        <translation>Rows per page (1-32, default 16)</translation>
-    </message>
-    <message>
-        <source>本页 JSON 字节预算（2048–24576，缺省 8192）</source>
-        <translation>JSON byte budget for this page (2048-24576, default 8192)</translation>
-    </message>
-    <message>
-        <source>上一页返回的续页游标（绑定查询与快照；过期/换条件明确报错）</source>
-        <translation>Continuation cursor returned by the previous page (bound to the query and snapshot; expiry or changed conditions fail explicitly)</translation>
-    </message>
+        <message>
+            <source>版本 2：prepare 以 source_version_id 和 model 冻结源栅格、网格及模型；compute-only 只接受 prepare 的 source_operation_id，生成私有三端口结果；publish 只接受 computed 的 source_operation_id，一次登记三端口并呈现图层。后两阶段不能重新指定来源、模型或参数。</source>
+            <translation>Version 2: prepare freezes source_version_id, raster grid and model. compute-only takes a prepared source_operation_id and writes three private result ports. publish takes a computed source_operation_id, commits all three ports atomically and presents layers. Later phases cannot replace the source, model or parameters.</translation>
+        </message>
+        <message>
+            <source>操作状态</source>
+            <translation>Operation status</translation>
+        </message>
+        <message>
+            <source>读取同一聊天作用域内的持久操作状态；分别报告执行、数据提交与呈现事实。</source>
+            <translation>Read persistent operation status in this chat scope, with separate execution, data commit and presentation facts.</translation>
+        </message>
+        <message>
+            <source>操作事件</source>
+            <translation>Operation events</translation>
+        </message>
+        <message>
+            <source>按 after_revision 十进制字符串读取有界事件页；历史过期明确报错，不回退第一页。</source>
+            <translation>Read a bounded event page after the decimal-string after_revision. Expired history is reported explicitly; it never restarts at the first page.</translation>
+        </message>
+        <message>
+            <source>恢复操作</source>
+            <translation>Resume operation</translation>
+        </message>
+        <message>
+            <source>恢复原操作：已提交时修复凭证或准确呈现；未提交时按冻结计划恢复。不会创建第二个业务操作。</source>
+            <translation>Resume the original operation: reconcile its receipt or exact presentation after commit, or resume its frozen plan before commit. No second business operation is created.</translation>
+        </message>
+        <message>
+            <source>取消操作</source>
+            <translation>Cancel operation</translation>
+        </message>
+        <message>
+            <source>持久化取消请求；已提交时返回 cancel_after_commit，保留成果。</source>
+            <translation>Persist cancellation intent. A committed operation returns cancel_after_commit and retains its results.</translation>
+        </message>
+        <message>
+            <source>操作结果</source>
+            <translation>Operation results</translation>
+        </message>
+        <message>
+            <source>列出原操作的准确结果端口、字节数与指纹；结果引用不暴露路径。</source>
+            <translation>List exact result ports, byte sizes and fingerprints for the original operation. Result references do not expose paths.</translation>
+        </message>
+        <message>
+            <source>读取操作结果</source>
+            <translation>Read operation result</translation>
+        </message>
+        <message>
+            <source>按准确 operation_id、port_id 和十进制 offset 读取有界二进制页，以 base64 返回。</source>
+            <translation>Read a bounded binary page by exact operation_id, port_id and decimal-string offset, returned as base64.</translation>
+        </message>
+        <message>
+            <source>发现持久操作</source>
+            <translation>Discover persistent operations</translation>
+        </message>
+        <message>
+            <source>在当前工程与当前聊天作用域内列出既有合法持久操作的准确摘要，或分页一个已授权操作的直接关系。只读快照：不执行、不恢复、不对账、不写任何业务数据；列出的是日志记录事实，当前状态须再调 paleo.operation_get 对账。清单默认按 operationId 字典序分页；relations 视图以 anchor_operation_id 为锚点呈现来源操作、同作用域消费者、计划内步骤（不可据此独立 get/resume）与父版本（catalog 版本，非 operationId）。发现不要求已知 operation_id；得到 ID 后显式调用 get/results/read 等既有工具。</source>
+            <translation>List accurate summaries of existing legal persistent operations in the current project and current chat scope, or page the direct relations of one authorized operation. Read-only snapshot: never executes, resumes, reconciles or writes business data; rows are recorded journal facts and current state requires paleo.operation_get. The list pages in operationId lexicographic order by default; the relations view anchors on anchor_operation_id and shows source operation, same-scope consumers, in-plan steps (not independently get/resume-able) and parent versions (catalog versions, not operationIds). Discovery requires no known operation_id; once an ID is found, call get/results/read explicitly.</translation>
+        </message>
+        <message>
+            <source>视图：operations=作用域清单（缺省）；relations=锚点直接关系</source>
+            <translation>View: operations=scope listing (default); relations=anchor direct relations</translation>
+        </message>
+        <message>
+            <source>按记录的 execution 字段精确筛选（仅 operations 视图）</source>
+            <translation>Exact filter on the recorded execution field (operations view only)</translation>
+        </message>
+        <message>
+            <source>按记录的 capability_id 精确筛选（仅 operations 视图）</source>
+            <translation>Exact filter on the recorded capability_id (operations view only)</translation>
+        </message>
+        <message>
+            <source>relations 视图必填：锚点操作 ID（须为当前作用域内合法 v2 操作）</source>
+            <translation>Required for the relations view: anchor operation ID (must be a legal v2 operation in the current scope)</translation>
+        </message>
+        <message>
+            <source>每页条数（1–32，缺省 16）</source>
+            <translation>Page size (1-32, default 16)</translation>
+        </message>
+        <message>
+            <source>本页 JSON 字节预算（2048–24576，缺省 8192）</source>
+            <translation>JSON byte budget for this page (2048-24576, default 8192)</translation>
+        </message>
+        <message>
+            <source>上一页返回的续页游标（绑定查询与快照；过期/换条件明确报错）</source>
+            <translation>Continuation cursor returned by the previous page (bound to the query and snapshot; expiry or changed conditions fail explicitly)</translation>
+        </message>
         <message>
             <location filename="../src/ai/chat/domaintools.cpp" line="230" />
             <source>精确井实体标识；well_details 优先使用此字段</source>
@@ -40641,220 +40761,229 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>精确模型和 SDK 输入经宿主授权后调用；原任务和结果可恢复，未知提交不重发</source>
             <translation>Exact model and SDK input require host authorization; original jobs and results can be recovered without resubmitting unknown requests</translation>
         </message>
-        <message><source>local_models：精确本地模型名；缺省分页列出输入特征、权重指纹和输出声明，实际可用性以 prepare 为准</source><translation>local_models: Exact local model name; omit to page through input features, weight fingerprints and output declarations. Runtime availability is validated by prepare.</translation></message>
-        <message><source>每页条目预算：目录页1–256，缺省50；local_models页1–64，缺省16</source><translation>Page item budget: catalog 1–256 (default 50); local_models 1–64 (default 16).</translation></message>
-        <message><source>完整JSON页字节预算：目录页2048–65536；local_models页1024–32768；缺省8192</source><translation>Complete JSON page byte budget: catalog 2048–65536; local_models 1024–32768; default 8192.</translation></message>
         <message>
-        <source>受控 Python 计算</source>
-        <translation>Controlled Python computation</translation>
-    </message>
-    <message>
-        <source>对 well_curves 精确引用的同井窗口执行有界生成代码，限16列、8192点及16KiB UTF-8源码。必须启用独立生成代码权限并通过当前平台隔离探测；缺项拒绝执行。源码、输入、运行时及策略按内容身份冻结，每次使用新进程。只接收有界指标、表格和说明，宿主补来源证据；脚本的数值与单位声明未经独立重算。compute-only 不登记正式成果；publish 仅引用原操作并单独授权。</source>
-        <translation>Execute bounded generated code on exact same-well windows from well_curves: up to 16 columns, 8192 samples and 16 KiB of UTF-8 source. Requires separate generated-code permission and a verified platform sandbox. Freeze code, inputs, runtime and policy by content identity; use a fresh process each time. Accept only bounded metrics, tables and notes; the host adds source evidence. Generated numerical values and declared units are not independently recomputed. compute-only does not register formal results; publish references the original operation and requires separate authorization.</translation>
-    </message>
-    <message>
-        <source>Python 隔离状态</source>
-        <translation>Python sandbox status</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="30" />
-        <source>已安装</source>
-        <translation>Installed</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="31" />
-        <source>校验通过</source>
-        <translation>Verified</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="32" />
-        <source>可执行</source>
-        <translation>Ready to run</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="33" />
-        <source>未安装</source>
-        <translation>Not installed</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="34" />
-        <source>尚未选择环境</source>
-        <translation>No environment selected</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="35" />
-        <source>未启用</source>
-        <translation>Disabled</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="36" />
-        <source>当前不可执行</source>
-        <translation>Not ready to run</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="37" />
-        <source>检查未通过</source>
-        <translation>Check failed</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="38" />
-        <source>尚未检查</source>
-        <translation>Not checked</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="44" />
-        <source>是</source>
-        <translation>Yes</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="44" />
-        <source>否</source>
-        <translation>No</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="19" />
-        <source>操作已取消。</source>
-        <translation>Operation cancelled.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="21" />
-        <source>配置或授权已变更。请重新载入后再应用，当前输入仍保留。</source>
-        <translation>Configuration or permissions have changed. Reload before applying. Your current input has been kept.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="23" />
-        <source>配置已变更。请重新载入后再应用，当前输入仍保留。</source>
-        <translation>Configuration has changed. Reload before applying. Your current input has been kept.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="25" />
-        <source>交付校验未通过。请核对独立交付记录，并使用与本应用匹配的环境包。</source>
-        <translation>Delivery verification failed. Check the separate delivery record and use an environment package compatible with this application.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="26" />
-        <source>安装空间不足。旧版本已保留，请选择空间充足的专用目录。</source>
-        <translation>Not enough space for installation. The previous version has been kept. Select a dedicated directory with enough free space.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="27" />
-        <source>安装目录不可用。请使用运行时或模板各自的专用目录。</source>
-        <translation>The installation directory is unavailable. Use separate dedicated directories for the runtime and templates.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="28" />
-        <source>此环境未获执行授权。请选择已核验且允许使用的版本。</source>
-        <translation>This environment is not authorized for execution. Select a verified version that is permitted for use.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="29" />
-        <source>持久状态尚未确认。请重新载入并核对实际身份与修订号，再重试。</source>
-        <translation>The saved state has not been confirmed. Reload and check the actual identity and revision before trying again.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="30" />
-        <source>环境操作未完成。请导出诊断检查原因。</source>
-        <translation>The environment operation did not complete. Export diagnostics to investigate.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="27" />
-        <source>宿主持久配置</source>
-        <translation>Saved host configuration</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="28" />
-        <source>兼容环境变量</source>
-        <translation>Compatibility environment variables</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="29" />
-        <source>正在载入</source>
-        <translation>Loading</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="30" />
-        <source>尚未配置</source>
-        <translation>Not configured</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="71" />
-        <source>本次会话已停用相关计算权限，但持久配置仍允许执行。请保存停用或撤销配置。</source>
-        <translation>Related compute permissions have been disabled for this session, but the saved configuration still allows execution. Save the disabled settings or revoke authorization.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="73" />
-        <source>请核对运行时与清单校验码；完整性未通过时不能执行。</source>
-        <translation>Check the runtime and manifest checksums. Execution is blocked until integrity verification passes.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="75" />
-        <source>可信模板完整性未通过；运行时与生成计算状态分别检查。</source>
-        <translation>Trusted template integrity verification failed. Check the runtime and generated computation status separately.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="77" />
-        <source>生成计算当前不可执行。请检查平台隔离与资源条件；不会回退到普通进程。</source>
-        <translation>Generated computation cannot run at present. Check platform isolation and resource requirements. It will not fall back to a regular process.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="79" />
-        <source>可信分析当前不可执行。请核对平台执行后端。</source>
-        <translation>Trusted analysis cannot run at present. Check the platform execution backend.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="80" />
-        <source>安装、启用与可执行状态分别检查；启用前不会运行分析。</source>
-        <translation>Installation, enablement and readiness to run are checked separately. No analysis runs before computation is enabled.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="32" />
-        <source>无需安装（生成专用）</source>
-        <translation>Not required (generated only)</translation>
-    </message>
-    <message>
-        <source>受控数值表计算</source>
-        <translation>Controlled numeric table computation</translation>
-    </message>
-    <message>
-        <source>对宿主已确认的 source_tables 数值投影执行有界生成 Python：显式 SourceRef、tableId、投影修订、列和行窗；最多15个数值或布尔列及独立 int64 物理行轴，共16列、8192行。不猜测展示字符串的类型、单位或 null。缺投影或正式来源版本映射时拒绝，不自动升级模型。保留实际 ReadCut 和冻结字节，输出仍为有界 REPORT；不新增 CSV 或图片成果。生成权限、真实隔离、compute-only 与引用原操作 publish 沿用宿主链路；数值结果未经独立重算。</source>
-        <translation>Run bounded generated Python against a host-confirmed source_tables numeric projection using an exact SourceRef, table ID, projection revision, columns and row window. At most 15 numeric or Boolean columns plus a separate int64 physical row axis, 16 columns in total and 8192 rows. Types, units and nulls are not inferred from display strings. Missing projections or formal source-version mappings are rejected without model upgrades. The actual ReadCut and frozen bytes are retained; output remains a bounded REPORT, with no new CSV or image artifact. Generated-code permission, real isolation, compute-only and publication referencing the original operation use the host chain. Numerical results are not independently recomputed.</translation>
-    </message>
-    <message>
-        <source>numeric_table_projection/seismic_trace_descriptor 的精确 SourceRef；只读声明元数据，不扫描数值或自动推断类型、单位</source>
-        <translation>Exact SourceRef for numeric_table_projection/seismic_trace_descriptor. Read declared metadata only; do not scan values or infer types or units.</translation>
-    </message>
-    <message>
-        <source>numeric_table_projection 的精确源表十进制标识；不按工作表名回退</source>
-        <translation>Exact decimal source-table ID for numeric_table_projection; no worksheet-name fallback.</translation>
-    </message>
-    <message>
-        <source>受控地震道窗口计算</source>
-        <translation>Controlled seismic trace window computation</translation>
-    </message>
-    <message>
-        <source>对精确 SourceRef、体修订及零基文件道序号的一段样点执行有界生成 Python，最多8192点。只支持固定道长、big-endian IEEE32 的 SEG-Y rev1，显式 ms TWT/OWT、时间参考与振幅单位；不猜近邻道、不混用 MD、不整卷加载。宿主按正式来源完整 SHA 建立有界分块认证，冷扫描字节与后续范围认证 I/O 分开记录。输入与实际 ReadCut 冻结，仍只输出 REPORT；生成权限、真实隔离及单独 publish 沿现有链路。数值结果未经独立重算。</source>
-        <translation>Run bounded generated Python for an exact SourceRef, volume revision and zero-based file trace ordinal, with at most 8192 selected samples. Supports fixed-length, big-endian IEEE32 SEG-Y rev1 only, with explicit ms TWT/OWT, time reference and amplitude unit. No nearest-trace guessing, MD substitution or full-volume loading. The host builds a bounded chunk-authentication index anchored to the formal source full SHA; cold scan bytes and subsequent authenticated range I/O are reported separately. Inputs and the actual ReadCut are frozen. Output remains REPORT only; generated-code permission, real isolation and separate publication use the existing chain. Numerical results are not independently recomputed.</translation>
-    </message>
-    <message>
-        <source>seismic_trace_descriptor 的精确体十进制标识；不按名称、坐标或近邻道回退</source>
-        <translation>Exact decimal volume ID for seismic_trace_descriptor; no name, coordinate or nearest-trace fallback.</translation>
-    </message>
-    <message>
-        <source>受控 Python 表格成果</source>
-        <translation>Controlled Python table outputs</translation>
-    </message>
-    <message>
-        <source>使用显式数值表窗口和冻结的输出列声明，生成报告与单张数值表；最多16列、8192行，宿主编码CSV至多4MiB。两项成果整组验收、一次发布。源码、输入和运行时保留来源证据；生成数值和单位未经宿主独立重算。旧REPORT操作保持原有恢复方式。</source>
-        <translation>Generate a report and one numeric table from an explicit table window and frozen output columns, up to 16 columns and 8192 rows. The host encodes CSV up to 4 MiB, validates the complete group and publishes once. Source, input and runtime identities are retained; generated values and units are not independently recomputed. Existing REPORT operations keep their original recovery contract.</translation>
-    </message>
-    <message>
-        <source>受控 Python 图表成果</source>
-        <translation>Controlled Python chart outputs</translation>
-    </message>
-    <message>
-        <source>显式选择数值表或单道地震窗口，并冻结输出列与图像尺寸。生成报告、单张数值表及单张RGBA图像；宿主编码CSV和PNG，每项至多4MiB，图像至多1024×1024像素。三项整组验收、一次发布；PNG是非空间报告成果，不自动成为GIS图层。保留输入、代码、运行时及编码器来源，生成数值与像素未经独立重算。复用同一权限、隔离、恢复和认证分页链路。</source>
-        <translation>Select an explicit numeric table or single seismic trace window and freeze output columns and image dimensions. Generate one report, one numeric table and one RGBA image; the host encodes CSV and PNG up to 4 MiB each, with images up to 1024 by 1024 pixels. Validate the complete set and publish once. The PNG is a nonspatial report artifact and does not automatically become a GIS layer. Preserve input, code, runtime and encoder provenance; generated values and pixels are not independently recomputed. Reuse host permissions, isolation, recovery and authenticated pagination.</translation>
-    </message>
+            <source>local_models：精确本地模型名；缺省分页列出输入特征、权重指纹和输出声明，实际可用性以 prepare 为准</source>
+            <translation>local_models: Exact local model name; omit to page through input features, weight fingerprints and output declarations. Runtime availability is validated by prepare.</translation>
+        </message>
+        <message>
+            <source>每页条目预算：目录页1–256，缺省50；local_models页1–64，缺省16</source>
+            <translation>Page item budget: catalog 1–256 (default 50); local_models 1–64 (default 16).</translation>
+        </message>
+        <message>
+            <source>完整JSON页字节预算：目录页2048–65536；local_models页1024–32768；缺省8192</source>
+            <translation>Complete JSON page byte budget: catalog 2048–65536; local_models 1024–32768; default 8192.</translation>
+        </message>
+        <message>
+            <source>受控 Python 计算</source>
+            <translation>Controlled Python computation</translation>
+        </message>
+        <message>
+            <source>对 well_curves 精确引用的同井窗口执行有界生成代码，限16列、8192点及16KiB UTF-8源码。必须启用独立生成代码权限并通过当前平台隔离探测；缺项拒绝执行。源码、输入、运行时及策略按内容身份冻结，每次使用新进程。只接收有界指标、表格和说明，宿主补来源证据；脚本的数值与单位声明未经独立重算。compute-only 不登记正式成果；publish 仅引用原操作并单独授权。</source>
+            <translation>Execute bounded generated code on exact same-well windows from well_curves: up to 16 columns, 8192 samples and 16 KiB of UTF-8 source. Requires separate generated-code permission and a verified platform sandbox. Freeze code, inputs, runtime and policy by content identity; use a fresh process each time. Accept only bounded metrics, tables and notes; the host adds source evidence. Generated numerical values and declared units are not independently recomputed. compute-only does not register formal results; publish references the original operation and requires separate authorization.</translation>
+        </message>
+        <message>
+            <source>Python 隔离状态</source>
+            <translation>Python sandbox status</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="30" />
+            <source>已安装</source>
+            <translation>Installed</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="31" />
+            <source>校验通过</source>
+            <translation>Verified</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="32" />
+            <source>可执行</source>
+            <translation>Ready to run</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="33" />
+            <source>未安装</source>
+            <translation>Not installed</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="34" />
+            <source>尚未选择环境</source>
+            <translation>No environment selected</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="35" />
+            <source>未启用</source>
+            <translation>Disabled</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="36" />
+            <source>当前不可执行</source>
+            <translation>Not ready to run</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="37" />
+            <source>检查未通过</source>
+            <translation>Check failed</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="38" />
+            <source>尚未检查</source>
+            <translation>Not checked</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="44" />
+            <source>是</source>
+            <translation>Yes</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="44" />
+            <source>否</source>
+            <translation>No</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="19" />
+            <source>操作已取消。</source>
+            <translation>Operation cancelled.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="21" />
+            <source>配置或授权已变更。请重新载入后再应用，当前输入仍保留。</source>
+            <translation>Configuration or permissions have changed. Reload before applying. Your current input has been kept.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="23" />
+            <source>配置已变更。请重新载入后再应用，当前输入仍保留。</source>
+            <translation>Configuration has changed. Reload before applying. Your current input has been kept.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="25" />
+            <source>交付校验未通过。请核对独立交付记录，并使用与本应用匹配的环境包。</source>
+            <translation>Delivery verification failed. Check the separate delivery record and use an environment package compatible with this application.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="26" />
+            <source>安装空间不足。旧版本已保留，请选择空间充足的专用目录。</source>
+            <translation>Not enough space for installation. The previous version has been kept. Select a dedicated directory with enough free space.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="27" />
+            <source>安装目录不可用。请使用运行时或模板各自的专用目录。</source>
+            <translation>The installation directory is unavailable. Use separate dedicated directories for the runtime and templates.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="28" />
+            <source>此环境未获执行授权。请选择已核验且允许使用的版本。</source>
+            <translation>This environment is not authorized for execution. Select a verified version that is permitted for use.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="29" />
+            <source>持久状态尚未确认。请重新载入并核对实际身份与修订号，再重试。</source>
+            <translation>The saved state has not been confirmed. Reload and check the actual identity and revision before trying again.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="30" />
+            <source>环境操作未完成。请导出诊断检查原因。</source>
+            <translation>The environment operation did not complete. Export diagnostics to investigate.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="27" />
+            <source>宿主持久配置</source>
+            <translation>Saved host configuration</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="28" />
+            <source>兼容环境变量</source>
+            <translation>Compatibility environment variables</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="29" />
+            <source>正在载入</source>
+            <translation>Loading</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="30" />
+            <source>尚未配置</source>
+            <translation>Not configured</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="71" />
+            <source>本次会话已停用相关计算权限，但持久配置仍允许执行。请保存停用或撤销配置。</source>
+            <translation>Related compute permissions have been disabled for this session, but the saved configuration still allows execution. Save the disabled settings or revoke authorization.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="73" />
+            <source>请核对运行时与清单校验码；完整性未通过时不能执行。</source>
+            <translation>Check the runtime and manifest checksums. Execution is blocked until integrity verification passes.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="75" />
+            <source>可信模板完整性未通过；运行时与生成计算状态分别检查。</source>
+            <translation>Trusted template integrity verification failed. Check the runtime and generated computation status separately.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="77" />
+            <source>生成计算当前不可执行。请检查平台隔离与资源条件；不会回退到普通进程。</source>
+            <translation>Generated computation cannot run at present. Check platform isolation and resource requirements. It will not fall back to a regular process.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="79" />
+            <source>可信分析当前不可执行。请核对平台执行后端。</source>
+            <translation>Trusted analysis cannot run at present. Check the platform execution backend.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentdiagnostics.cpp" line="80" />
+            <source>安装、启用与可执行状态分别检查；启用前不会运行分析。</source>
+            <translation>Installation, enablement and readiness to run are checked separately. No analysis runs before computation is enabled.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="32" />
+            <source>无需安装（生成专用）</source>
+            <translation>Not required (generated only)</translation>
+        </message>
+        <message>
+            <source>受控数值表计算</source>
+            <translation>Controlled numeric table computation</translation>
+        </message>
+        <message>
+            <source>对宿主已确认的 source_tables 数值投影执行有界生成 Python：显式 SourceRef、tableId、投影修订、列和行窗；最多15个数值或布尔列及独立 int64 物理行轴，共16列、8192行。不猜测展示字符串的类型、单位或 null。缺投影或正式来源版本映射时拒绝，不自动升级模型。保留实际 ReadCut 和冻结字节，输出仍为有界 REPORT；不新增 CSV 或图片成果。生成权限、真实隔离、compute-only 与引用原操作 publish 沿用宿主链路；数值结果未经独立重算。</source>
+            <translation>Run bounded generated Python against a host-confirmed source_tables numeric projection using an exact SourceRef, table ID, projection revision, columns and row window. At most 15 numeric or Boolean columns plus a separate int64 physical row axis, 16 columns in total and 8192 rows. Types, units and nulls are not inferred from display strings. Missing projections or formal source-version mappings are rejected without model upgrades. The actual ReadCut and frozen bytes are retained; output remains a bounded REPORT, with no new CSV or image artifact. Generated-code permission, real isolation, compute-only and publication referencing the original operation use the host chain. Numerical results are not independently recomputed.</translation>
+        </message>
+        <message>
+            <source>numeric_table_projection/seismic_trace_descriptor 的精确 SourceRef；只读声明元数据，不扫描数值或自动推断类型、单位</source>
+            <translation>Exact SourceRef for numeric_table_projection/seismic_trace_descriptor. Read declared metadata only; do not scan values or infer types or units.</translation>
+        </message>
+        <message>
+            <source>numeric_table_projection 的精确源表十进制标识；不按工作表名回退</source>
+            <translation>Exact decimal source-table ID for numeric_table_projection; no worksheet-name fallback.</translation>
+        </message>
+        <message>
+            <source>受控地震道窗口计算</source>
+            <translation>Controlled seismic trace window computation</translation>
+        </message>
+        <message>
+            <source>对精确 SourceRef、体修订及零基文件道序号的一段样点执行有界生成 Python，最多8192点。只支持固定道长、big-endian IEEE32 的 SEG-Y rev1，显式 ms TWT/OWT、时间参考与振幅单位；不猜近邻道、不混用 MD、不整卷加载。宿主按正式来源完整 SHA 建立有界分块认证，冷扫描字节与后续范围认证 I/O 分开记录。输入与实际 ReadCut 冻结，仍只输出 REPORT；生成权限、真实隔离及单独 publish 沿现有链路。数值结果未经独立重算。</source>
+            <translation>Run bounded generated Python for an exact SourceRef, volume revision and zero-based file trace ordinal, with at most 8192 selected samples. Supports fixed-length, big-endian IEEE32 SEG-Y rev1 only, with explicit ms TWT/OWT, time reference and amplitude unit. No nearest-trace guessing, MD substitution or full-volume loading. The host builds a bounded chunk-authentication index anchored to the formal source full SHA; cold scan bytes and subsequent authenticated range I/O are reported separately. Inputs and the actual ReadCut are frozen. Output remains REPORT only; generated-code permission, real isolation and separate publication use the existing chain. Numerical results are not independently recomputed.</translation>
+        </message>
+        <message>
+            <source>seismic_trace_descriptor 的精确体十进制标识；不按名称、坐标或近邻道回退</source>
+            <translation>Exact decimal volume ID for seismic_trace_descriptor; no name, coordinate or nearest-trace fallback.</translation>
+        </message>
+        <message>
+            <source>受控 Python 表格成果</source>
+            <translation>Controlled Python table outputs</translation>
+        </message>
+        <message>
+            <source>使用显式数值表窗口和冻结的输出列声明，生成报告与单张数值表；最多16列、8192行，宿主编码CSV至多4MiB。两项成果整组验收、一次发布。源码、输入和运行时保留来源证据；生成数值和单位未经宿主独立重算。旧REPORT操作保持原有恢复方式。</source>
+            <translation>Generate a report and one numeric table from an explicit table window and frozen output columns, up to 16 columns and 8192 rows. The host encodes CSV up to 4 MiB, validates the complete group and publishes once. Source, input and runtime identities are retained; generated values and units are not independently recomputed. Existing REPORT operations keep their original recovery contract.</translation>
+        </message>
+        <message>
+            <source>受控 Python 图表成果</source>
+            <translation>Controlled Python chart outputs</translation>
+        </message>
+        <message>
+            <source>显式选择数值表或单道地震窗口，并冻结输出列与图像尺寸。生成报告、单张数值表及单张RGBA图像；宿主编码CSV和PNG，每项至多4MiB，图像至多1024×1024像素。三项整组验收、一次发布；PNG是非空间报告成果，不自动成为GIS图层。保留输入、代码、运行时及编码器来源，生成数值与像素未经独立重算。复用同一权限、隔离、恢复和认证分页链路。</source>
+            <translation>Select an explicit numeric table or single seismic trace window and freeze output columns and image dimensions. Generate one report, one numeric table and one RGBA image; the host encodes CSV and PNG up to 4 MiB each, with images up to 1024 by 1024 pixels. Validate the complete set and publish once. The PNG is a nonspatial report artifact and does not automatically become a GIS layer. Preserve input, code, runtime and encoder provenance; generated values and pixels are not independently recomputed. Reuse host permissions, isolation, recovery and authenticated pagination.</translation>
+        </message>
         <message>
             <source>ONNX Runtime 就绪：API %1，运行库 %2（%3）</source>
             <translation>ONNX Runtime ready: API %1, runtime %2 (%3)</translation>
@@ -40935,393 +41064,393 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>无法完整写入 %1</source>
             <translation>Unable to write %1 completely</translation>
         </message>
-    <message>
-        <source>只提出并检查计划，等待用户在原生面板明确计算</source>
-        <translation>Proposes and checks a plan only; waits for explicit user compute in the native panel</translation>
-    </message>
-    <message>
-        <source>计算计划提案预检</source>
-        <translation>Compute plan proposal preflight</translation>
-    </message>
-    <message>
-        <source>提出一个 v1 计算计划并只做预检：当前可组合的形状是 constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only 两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 inputs.points 的 x/y/z 数值表给出，subinterval_id 必填）。工具只严格解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并明确点击「计算私有成果」。</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>计划的非执行性标题（≤120 字符，仅展示用）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>计划的非执行性说明（≤500 字符，仅展示用）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>节点表（≤32 项）。元素字段：id、capability、contract_version、output_port、intent（仅 compute-only）、parameters、inputs；封闭词表，未知字段拒绝</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>边表（≤64 项）。元素字段：from、from_port、to、to_port；当前仅支持 IDW OUTPUT → contours RASTER</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="43"/>
-        <source>prepare：物化样本快照并冻结计划；compute-only：按冻结计划计算；publish：发布已计算结果（只给 source_operation_id）</source>
-        <translation>prepare: materialize the sample snapshot and freeze the plan; compute-only: compute from the frozen plan; publish: publish an already computed result (source_operation_id only)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="49"/>
-        <source>科学参数（形状见本 schema 的 parameters.properties）。默认值只来自 AlgorithmSpec，不在工具描述里复制；compute-only 继承时应省略</source>
-        <translation>Scientific parameters (shape: parameters.properties of this schema). Defaults come only from AlgorithmSpec and are not copied into the tool description; omit them when inheriting with compute-only</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="53"/>
-        <source>显式输入引用与冻结值（形状见本 schema 的 inputs.properties）</source>
-        <translation>Explicit input references and frozen values (shape: inputs.properties of this schema)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="94"/>
-        <source>变差模型类型（缺省 spherical）</source>
-        <translation>Variogram model type (default spherical)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="95"/>
-        <source>块金值（≥0，缺省 0）</source>
-        <translation>Nugget (≥0, default 0)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="96"/>
-        <source>部分基台（&gt;0，缺省 1；总基台=块金+部分基台）</source>
-        <translation>Partial sill (>0, default 1; total sill = nugget + partial sill)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="98"/>
-        <source>变程（&gt;0 米，缺省 1；首版无自动拟合）</source>
-        <translation>Range (>0 metres, default 1; no automatic fitting in this version)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="101"/>
-        <source>各向异性比（≥1，缺省 1=各向同性）</source>
-        <translation>Anisotropy ratio (≥1, default 1 = isotropic)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="103"/>
-        <source>长轴方位角（度 [0,360)，缺省 0）</source>
-        <translation>Long-axis azimuth (degrees [0,360), default 0)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="114"/>
-        <source>显式计算网格（样本投影坐标系，米制）：extent + 像元尺寸；网格覆盖整个 extent，跨度非整数倍时东/南边界最多外扩一个像元；不接受任意 WKT 或绝对输出路径</source>
-        <translation>Explicit computation grid (sample projected CRS, metres): extent + cell size; the grid covers the whole extent and its east/south edges may extend by at most one cell when the span is not a whole multiple; arbitrary WKT and absolute output paths are not accepted</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="121"/>
-        <source>西边界（米，有限数）</source>
-        <translation>West edge (metres, finite number)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="122"/>
-        <source>东边界（米，&gt;min_x）</source>
-        <translation>East edge (metres, >min_x)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="123"/>
-        <source>南边界（米，有限数）</source>
-        <translation>South edge (metres, finite number)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="124"/>
-        <source>北边界（米，&gt;min_y）</source>
-        <translation>North edge (metres, >min_y)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="125"/>
-        <source>像元尺寸（米，&gt;0）</source>
-        <translation>Cell size (metres, >0)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="133"/>
-        <source>邻域点数上限（缺省 16）</source>
-        <translation>Maximum neighbourhood points (default 16)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="135"/>
-        <source>搜索半径（米，≥0，0=纯最近邻；缺省 0）</source>
-        <translation>Search radius (metres, ≥0; 0 = nearest neighbours only; default 0)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="140"/>
-        <source>半径模式最少邻点（缺省 4；仅 SEARCH_RADIUS&gt;0 时生效，邻点不足的格点为 NoData）</source>
-        <translation>Minimum neighbours in radius mode (default 4; only when SEARCH_RADIUS>0; cells with fewer neighbours are NoData)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="146"/>
-        <source>实现次数（缺省 4；仅开放 OUTPUT/STD，不交付个体实现成员）</source>
-        <translation>Number of realizations (default 4; only OUTPUT/STD are delivered, individual realization members are not)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="152"/>
-        <source>随机种子（十进制字符串，缺省 "42"；同 seed 同输入逐字节复现）</source>
-        <translation>Random seed (decimal string, default "42"; the same seed and input reproduce byte for byte)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="164"/>
-        <source>%1（单位 %2，字段 %3）</source>
-        <translation>%1 (unit %2, field %3)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="170"/>
-        <source>受管点样本引用："catalog:&lt;versionId&gt;" 或受管井点层键（如 wells.T70）。宿主解析并核验其与单元的关联，不信任路径自称</source>
-        <translation>Managed point-sample reference: "catalog:&lt;versionId&gt;" or a managed well layer key (e.g. wells.T70). The host resolves it and verifies its association with the unit; a path is not trusted on its own say-so</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="177"/>
-        <source>样本因子的单因素词表 id：数值单位与字段取词表已确认值（%1）；词表单位未确认的因子须先在既有词表补齐，本工具不猜单位</source>
-        <translation>Single-factor vocabulary id of the sample factor: the value unit and field come from the confirmed vocabulary values (%1); factors whose unit is not confirmed in the vocabulary must be completed there first — this tool does not guess units</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="179"/>
-        <source>；</source>
-        <translation>; </translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="182"/>
-        <source>数值字段名（可省略=因子登记字段；给出时须与登记字段相同）</source>
-        <translation>Numeric field name (optional = the factor's registered field; if given it must equal the registered field)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="187"/>
-        <source>分析单元身份（S1–S4 子层段）；宿主做 Data Service 实体核验，Boundary/Interval/aggregate 拒绝。revision 省略=当前头修订，给出即冻结到该修订</source>
-        <translation>Analysis unit identity (S1–S4 sub-interval); the host verifies it against Data Service entities and rejects Boundary/Interval/aggregate. Omit revision = current head revision; give it to freeze that revision</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="201"/>
-        <source>compute-only：先前 prepare 操作的持久 operationId（此时不接受其他业务输入，parameters 应省略）；publish：已计算操作的 operationId（唯一输入）</source>
-        <translation>compute-only: durable operationId of the earlier prepare operation (no other business inputs are accepted then and parameters should be omitted); publish: operationId of the computed operation (the only input)</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="218"/>
-        <source>地统计普通克里金</source>
-        <translation>Geostatistical ordinary kriging</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="219"/>
-        <source>对受管井点样本做普通克里金插值（OUTPUT 估值 + VARIANCE 克里金方差栅格），成果为 catalog 受管版本，不自动显示。无约束地统计范围：不消费工程约束、屏障或协变量。prepare 物化样本快照并回包冻结计划（样本数/单位/网格/资源估算）；compute-only 按冻结计划计算；publish 仅发布已计算结果。</source>
-        <translation>Ordinary kriging of managed well-point samples (OUTPUT estimate + VARIANCE kriging-variance rasters); results are catalog-managed versions and are not displayed automatically. Unconstrained geostatistics: project constraints, barriers and covariates are not consumed. prepare materializes the sample snapshot and returns the frozen plan (sample count/unit/grid/resource estimate); compute-only computes from the frozen plan; publish only publishes an already computed result.</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="224"/>
-        <source>序贯高斯模拟</source>
-        <translation>Sequential Gaussian simulation</translation>
-    </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="225"/>
-        <source>对受管井点样本做固定种子的序贯高斯模拟（OUTPUT 均值 + STD 模拟离散度栅格；STD 是实现间的离散程度，不是克里金方差、置信度或通过阈值），成果为 catalog 受管版本，不自动显示。首版冻结 persistRealizations=false：不生成 MEMBER_n 个体实现文件。无约束地统计范围同克里金工具。</source>
-        <translation>Seeded sequential Gaussian simulation of managed well-point samples (OUTPUT mean + STD simulation-spread raster; STD is the dispersion between realizations, not a kriging variance, confidence or pass threshold); results are catalog-managed versions and are not displayed automatically. This version freezes persistRealizations=false: no MEMBER_n realization files are produced. Unconstrained geostatistics, the same scope as the kriging tool.</translation>
-    </message>
-    <message>
-        <source>地层单元 ONNX 预测</source>
-        <translation>Stratigraphic unit ONNX prediction</translation>
-    </message>
-    <message>
-        <source>对明确的地层分析单元（方案内 S1–S4 子层段）从受管地震体提取 64×64 层段窗口 RMS，交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project （local_models / version）取得精确模型名、地震体目录版本与单元引用。prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（输入不可重述，重启后仍按同一冻结输入计算）；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
-        <translation>For an explicit stratigraphic analysis unit (an S1–S4 sub-interval of the scheme), extracts a 64×64 layer-window RMS from the managed seismic volume and runs it through a local ONNX classification model that is pinned by SHA in the current project's models/ registry. Use query_project (local_models / version) first to obtain the exact model name, the seismic catalog version and the unit reference. prepare freezes the model/source/unit, materializes the input and returns a durable operationId; compute-only accepts only the prepare source_operation_id (inputs cannot be restated; after a restart the same frozen input is used); publish commits only an already computed source_operation_id without rerunning inference. Class outputs are model channel indexes with no geological label mapping; layers are never selected or shown automatically.</translation>
-    </message>
-    <message>
-        <source>调用方请求号（同一意图的幂等键；重放返回原操作事实）</source>
-        <translation>Caller request id (idempotency key of the same intent; a replay returns the original operation facts)</translation>
-    </message>
-    <message>
-        <source>执行阶段</source>
-        <translation>Execution phase</translation>
-    </message>
-    <message>
-        <source>能力契约版本；缺省 1（v1 仅接受 1）</source>
-        <translation>Capability contract version; default 1 (v1 accepts only 1)</translation>
-    </message>
-    <message>
-        <source>绑定模式；v1 仅支持 pinned-value（可省略，省略等同 pinned-value）</source>
-        <translation>Binding mode; v1 supports only pinned-value (optional; omitting it is equivalent to pinned-value)</translation>
-    </message>
-    <message>
-        <source>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId, subIntervalId, subIndex, aggregate:false}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</source>
-        <translation>prepare: {model: registry model name, seismic_version_id: seismic volume catalog version id, unit_selection: {schemeId, revision?, intervalId, subIntervalId, subIndex, aggregate:false}}; compute-only/publish: {source_operation_id} (inherited inputs cannot be restated)</translation>
-    </message>
-    <message>
-        <source>导航状态查询</source>
-        <translation>Navigation state query</translation>
-    </message>
-    <message>
-        <source>只读查询当前宿主的导航事实：文档绑定、当前业务选井（含来源）、主画布实际范围与 CRS、已打开原生预览目标及其加载/错误态。不创建视图、不全扫源数据；未创建的画布/已关闭的页面如实报不可用，不从页面标题猜身份。</source>
-        <translation>Read-only query of the current host's navigation facts: document binding, current business well selection (with origin), actual main-canvas extent and CRS, and opened native preview targets with their loading/error state. Creates no views and scans no source data; canvases not yet created or pages already closed report unavailable honestly, never guessing identities from tab titles.</translation>
-    </message>
-    <message>
-        <source>选择井</source>
-        <translation>Select wells</translation>
-    </message>
-    <message>
-        <source>按稳定井业务 ID 精确替换当前井选择（replace 语义）：先在当前工程目录核实全部 ID 都是井实体才更新，未知/错类型 ID 整批拒绝且不留部分选中。重复 ID 去重且保持首次出现顺序。只影响井选择域，不动地震线选择、解释目标或编辑状态。不收名称匹配或 QGIS FID。</source>
-        <translation>Precisely replace the current well selection by stable business well IDs (replace semantics): every ID is verified as a well entity in the current project catalog before any update; unknown or wrong-type IDs reject the whole batch with no partial selection left behind. Duplicate IDs are deduplicated preserving first-occurrence order. Only the well selection domain is affected; seismic line selection, interpretation targets and editing state are untouched. Name matching and QGIS FIDs are not accepted.</translation>
-    </message>
-    <message>
-        <source>井业务 ID 列表（1–%1 个，每项 ≤%2 字符）；语义为整批替换</source>
-        <translation>Well business ID list (1–%1 items, each ≤%2 characters); semantics are whole-batch replace</translation>
-    </message>
-    <message>
-        <source>清除井选择</source>
-        <translation>Clear well selection</translation>
-    </message>
-    <message>
-        <source>只清除井选择域（本工具定义的业务选井），不删除数据、不清解释/编辑/地震线选择。可携带 navigation_state 返回的选择修订 token：token 与当前选择不一致时报 stale_selection 不动作；当前选择含非井目标时报foreign_selection 不动作。</source>
-        <translation>Clears only the well selection domain (the business well selection defined by this tool); deletes no data and clears no interpretation/editing/seismic line selections. May carry the selection revision token returned by navigation_state: a token mismatching the current selection reports stale_selection without acting; a current selection containing non-well targets reports foreign_selection without acting.</translation>
-    </message>
-    <message>
-        <source>可选：navigation_state 返回的选择修订 token（≤%1 字符）；缺省时按当前选择内容判定</source>
-        <translation>Optional: selection revision token returned by navigation_state (≤%1 characters); defaults to judging by the current selection content</translation>
-    </message>
-    <message>
-        <source>地图定位</source>
-        <translation>Map locate</translation>
-    </message>
-    <message>
-        <source>把主画布视口移到业务目标：井 ID 列表的包络或受管图层。坐标/范围/源CRS 由宿主解析并经工程转换严格校验——非有限坐标、未知 CRS、转换失败或空范围时拒绝且旧视口不动，不回落原始坐标。center 保留当前比例尺，fit 匹配目标包络。不改变图层可见性/样式/层序；目标隐藏时如实报located_not_visible。</source>
-        <translation>Moves the main canvas viewport onto a business target: the envelope of a well ID list or a managed layer. Coordinates/extent/source CRS are resolved by the host and strictly validated through the project transform — non-finite coordinates, unknown CRS, transform failure or empty extent reject the request leaving the previous viewport untouched, with no raw-coordinate fallback. center keeps the current scale; fit matches the target envelope. Layer visibility/style/order never change; a hidden target honestly reports located_not_visible.</translation>
-    </message>
-    <message>
-        <source>井业务 ID 列表（1–%1 个）；与 layer_id 互斥</source>
-        <translation>Well business ID list (1–%1 items); mutually exclusive with layer_id</translation>
-    </message>
-    <message>
-        <source>受管图层 ID（manifest id）；与 well_ids 互斥</source>
-        <translation>Managed layer ID (manifest id); mutually exclusive with well_ids</translation>
-    </message>
-    <message>
-        <source>center=保持当前比例尺居中；fit=适配目标包络</source>
-        <translation>center=keep the current scale and center; fit=fit the target envelope</translation>
-    </message>
-    <message>
-        <source>打开井资料</source>
-        <translation>Open well view</translation>
-    </message>
-    <message>
-        <source>在原生数据页预览中打开明确版本的井资料并过滤到指定井：well_id+asset_id+version_id 须在当前工程内核实（版本归属资产、井关联已决、类型受支持：well_head/well_stratification/time_depth）。结果区分页面创建/聚焦/正文显示三个事实；外链 SHA 失配按只读策略如实失败，不写目录。不打开Office、外部网址或任意资产。</source>
-        <translation>Opens an explicitly versioned well document in the native data-page preview filtered to the specified well: well_id+asset_id+version_id must be verified in the current project (version belongs to the asset, well association resolved, type supported: well_head/well_stratification/time_depth). The result separates the three facts of page creation, focus and body display; external-link SHA mismatch fails honestly under the read-only policy without writing the catalog. Does not open Office, external URLs or arbitrary assets.</translation>
-    </message>
-    <message>
-        <source>井业务 ID（须是该资产已决关联的井）</source>
-        <translation>Well business ID (must be a resolved association of this asset)</translation>
-    </message>
-    <message>
-        <source>资产业务 ID</source>
-        <translation>Asset business ID</translation>
-    </message>
-    <message>
-        <source>固定版本 ID（不回落 currentVersion）</source>
-        <translation>Pinned version ID (never falls back to currentVersion)</translation>
-    </message>
-    <message>
-        <source>打开地震测线</source>
-        <translation>Open seismic line</translation>
-    </message>
-    <message>
-        <source>在原生二维测线页面显示明确版本地震资料的指定 inline/crossline：真实存在的线才解码呈现，越界/不存在的线拒绝（不取最近一条、不吃 SpinBox钳位）；结果区分振幅已显示与层位仍在读取的部分就绪态。不选层、不改可见性、不做时间游标或 3D 视角。</source>
-        <translation>Shows the specified inline/crossline of an explicitly versioned seismic dataset in the native 2D line page: only lines that actually exist decode and render; out-of-range or non-existent lines are rejected (no nearest-line substitution, no SpinBox clamping). The result distinguishes amplitudes already displayed from the partially ready state where horizons are still loading. Selects no layers, changes no visibility, and does no time cursor or 3D camera moves.</translation>
-    </message>
-    <message>
-        <source>地震资产业务 ID</source>
-        <translation>Seismic asset business ID</translation>
-    </message>
-    <message>
-        <source>测线轴</source>
-        <translation>Line axis</translation>
-    </message>
-    <message>
-        <source>测线号（survey 几何范围内的整数；真实存在性由解码结果判定）</source>
-        <translation>Line number (an integer within the survey geometry; actual existence is decided by the decode result)</translation>
-    </message>
-    <message>
-        <source>按业务身份选择井/定位地图/打开固定版本井资料与地震测线：临时视图导航，效果恒 Read，不写目录不改显示样式</source>
-        <translation>Select wells by business identity, locate the map, open pinned-version well documents and seismic lines: transient view navigation, effect always Read, writing no catalog and changing no display style</translation>
-    </message>
-    <message>
-        <source>上次 map_layer_get/修改回执返回的显示状态标记；与当前实际显示状态或宿主世代不符时明确拒绝（重新查询获取新标记，标记不是授权凭证）</source>
-        <translation>The display state token returned by the last map_layer_get or mutation receipt; mismatch against the actual display state or host generation is rejected explicitly (re-query for a new token; the token is not an authorization credential)</translation>
-    </message>
-    <message>
-        <source>列出受管地图图层</source>
-        <translation>List managed map layers</translation>
-    </message>
-    <message>
-        <source>列出当前工程 manifest 受管图层及其可观察显示状态（是否已实例化、树勾选、最终可见、透明度、当前具名样式、语义符号）。只读快照：查询不实例化未加载层、不切换层位、不改任何显示状态；手工添加的非受管图层不在目录内。按 layer_id 字典序分页，游标绑定当前显示修订。</source>
-        <translation>List the current project's manifest-managed layers with observable display state (materialized or not, tree check state, effective visibility, opacity, current named style, semantic symbol). Read-only snapshot: queries never materialize unloaded layers, switch horizons, or change any display state; manually added unmanaged layers are not listed. Sorted by layer_id with a cursor bound to the current display revision.</translation>
-    </message>
-    <message>
-        <source>按声明的层位精确筛选（空串=不限层的共享层）</source>
-        <translation>Filter exactly by declared horizon (empty string = horizon-agnostic shared layers)</translation>
-    </message>
-    <message>
-        <source>按声明类型精确筛选</source>
-        <translation>Filter exactly by declared type</translation>
-    </message>
-    <message>
-        <source>每页条数（1–32，缺省 16）</source>
-        <translation>Page size (1-32, default 16)</translation>
-    </message>
-    <message>
-        <source>上一页返回的续页游标（绑定筛选条件与显示修订；显示状态变化后明确报错）</source>
-        <translation>Continuation cursor returned by the previous page (bound to the filter and display revision; expired after display changes are reported explicitly)</translation>
-    </message>
-    <message>
-        <source>查询图层显示状态</source>
-        <translation>Query layer display state</translation>
-    </message>
-    <message>
-        <source>按精确 layer_id 返回该受管图层的显示状态：树勾选与最终可见（含父组隐藏原因）、透明度、当前具名样式、语义符号、是否编辑中；并列出该层当前适用的具名预设与语义符号选项（几何适配）。未实例化层如实标记（不触发加载）。不返回 QGIS 内部 ID、源路径或完整 QML。</source>
-        <translation>Return the managed layer's display state by exact layer_id: tree check state and effective visibility (including parent-group hidden reason), opacity, current named style, semantic symbol, and editing state; also the named presets and geometry-applicable semantic symbol options for this layer. Unmaterialized layers are reported honestly (loading is never triggered). QGIS internal ids, source paths, and full QML are never returned.</translation>
-    </message>
-    <message>
-        <source>设置图层可见性</source>
-        <translation>Set layer visibility</translation>
-    </message>
-    <message>
-        <source>设置当前已实例化受管图层的树勾选状态（JSON 布尔）。回读自身勾选与最终可见：父组隐藏时勾选可为 true 而最终可见为 false（不代为打开父组或其他图层）。同值设置返回 no_change。修改只进入当前工程的原生显示状态（未保存工程文件），不落 Catalog 版本、不发布。</source>
-        <translation>Set the tree check state (JSON boolean) of a currently materialized managed layer. Reads back own checked and effective visibility: with a hidden parent group, checked may be true while effective visibility is false (parent groups and other layers are never opened on the caller's behalf). Same-value sets return no_change. Mutations only enter the current project's native display state (unsaved project file); no Catalog versions are written and nothing is published.</translation>
-    </message>
-    <message>
-        <source>目标勾选状态（JSON 原生布尔）</source>
-        <translation>Target check state (JSON native boolean)</translation>
-    </message>
-    <message>
-        <source>设置图层透明度</source>
-        <translation>Set layer opacity</translation>
-    </message>
-    <message>
-        <source>对支持的矢量/栅格受管图层设置原生层透明度（0–1，JSON 原生数值，拒绝越界/NaN/文本），并回读实际值。只改显示呈现：不改像元值、要素属性、源引用或地图范围。同值返回 no_change；修改未保存为工程文件。</source>
-        <translation>Set the native layer opacity (0-1, JSON native number; out-of-range/NaN/text values are rejected) for supported vector/raster managed layers and read back the actual value. Display-only: pixel values, feature attributes, source references, and the map extent are untouched. Same-value sets return no_change; mutations are not saved to the project file.</translation>
-    </message>
-    <message>
-        <source>目标透明度（0=全透明，1=不透明）</source>
-        <translation>Target opacity (0=fully transparent, 1=opaque)</translation>
-    </message>
-    <message>
-        <source>应用图层样式</source>
-        <translation>Apply layer style</translation>
-    </message>
-    <message>
-        <source>对受管矢量/栅格图层应用受限样式：具名预设（当前图层样式管理器中已存在的名字，精确选项）或语义符号（GeoPatterns 词表 family/id，按几何适配）。两者互斥，必须恰好给一个。不接收文件路径、QML/SVG 内容或表达式。回读 currentStyle/renderer 语义锚；不适用时如实拒绝且零副作用。修改未保存为工程文件。</source>
-        <translation>Apply a restricted style to a managed vector/raster layer: a named preset (a name that already exists in the layer's style manager, an exact option) or a semantic symbol (GeoPatterns vocabulary family/id, geometry-matched). The two are mutually exclusive; exactly one must be given. File paths, QML/SVG content, and expressions are never accepted. currentStyle/renderer semantic anchors are read back; inapplicable requests are rejected honestly with zero side effects. Mutations are not saved to the project file.</translation>
-    </message>
-    <message>
-        <source>图层已存在的具名预设名（与 semantic_symbol 互斥）</source>
-        <translation>An existing named preset of the layer (mutually exclusive with semantic_symbol)</translation>
-    </message>
-    <message>
-        <source>语义符号 {family: lithology|facies|line, id: 词表稳定 id}（与 named_preset 互斥；几何不匹配会被拒绝）</source>
-        <translation>Semantic symbol {family: lithology|facies|line, id: stable vocabulary id} (mutually exclusive with named_preset; geometry mismatches are rejected)</translation>
-    </message>
-    <message>
-        <source>受管图层的显示快照与受限修改：可见性/透明度/样式经宿主 Read|Presentation 门，回执回读原生状态且未保存工程文件</source>
-        <translation>Display snapshots and restricted mutations of managed layers: visibility/opacity/styles pass the host Read|Presentation gates; receipts read back native state and note the unsaved project file</translation>
-    </message>
+        <message>
+            <source>只提出并检查计划，等待用户在原生面板明确计算</source>
+            <translation>Proposes and checks a plan only; waits for explicit user compute in the native panel</translation>
+        </message>
+        <message>
+            <source>计算计划提案预检</source>
+            <translation>Compute plan proposal preflight</translation>
+        </message>
+        <message>
+            <source>提出一个 v1 计算计划并只做预检：当前可组合的形状是 constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only 两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 inputs.points 的 x/y/z 数值表给出，subinterval_id 必填）。工具只严格解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并明确点击「计算私有成果」。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计划的非执行性标题（≤120 字符，仅展示用）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计划的非执行性说明（≤500 字符，仅展示用）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>节点表（≤32 项）。元素字段：id、capability、contract_version、output_port、intent（仅 compute-only）、parameters、inputs；封闭词表，未知字段拒绝</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="43" />
+            <source>prepare：物化样本快照并冻结计划；compute-only：按冻结计划计算；publish：发布已计算结果（只给 source_operation_id）</source>
+            <translation>prepare: materialize the sample snapshot and freeze the plan; compute-only: compute from the frozen plan; publish: publish an already computed result (source_operation_id only)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="49" />
+            <source>科学参数（形状见本 schema 的 parameters.properties）。默认值只来自 AlgorithmSpec，不在工具描述里复制；compute-only 继承时应省略</source>
+            <translation>Scientific parameters (shape: parameters.properties of this schema). Defaults come only from AlgorithmSpec and are not copied into the tool description; omit them when inheriting with compute-only</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="53" />
+            <source>显式输入引用与冻结值（形状见本 schema 的 inputs.properties）</source>
+            <translation>Explicit input references and frozen values (shape: inputs.properties of this schema)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="94" />
+            <source>变差模型类型（缺省 spherical）</source>
+            <translation>Variogram model type (default spherical)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="95" />
+            <source>块金值（≥0，缺省 0）</source>
+            <translation>Nugget (≥0, default 0)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="96" />
+            <source>部分基台（&gt;0，缺省 1；总基台=块金+部分基台）</source>
+            <translation>Partial sill (&gt;0, default 1; total sill = nugget + partial sill)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="98" />
+            <source>变程（&gt;0 米，缺省 1；首版无自动拟合）</source>
+            <translation>Range (&gt;0 metres, default 1; no automatic fitting in this version)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="101" />
+            <source>各向异性比（≥1，缺省 1=各向同性）</source>
+            <translation>Anisotropy ratio (≥1, default 1 = isotropic)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="103" />
+            <source>长轴方位角（度 [0,360)，缺省 0）</source>
+            <translation>Long-axis azimuth (degrees [0,360), default 0)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="114" />
+            <source>显式计算网格（样本投影坐标系，米制）：extent + 像元尺寸；网格覆盖整个 extent，跨度非整数倍时东/南边界最多外扩一个像元；不接受任意 WKT 或绝对输出路径</source>
+            <translation>Explicit computation grid (sample projected CRS, metres): extent + cell size; the grid covers the whole extent and its east/south edges may extend by at most one cell when the span is not a whole multiple; arbitrary WKT and absolute output paths are not accepted</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="121" />
+            <source>西边界（米，有限数）</source>
+            <translation>West edge (metres, finite number)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="122" />
+            <source>东边界（米，&gt;min_x）</source>
+            <translation>East edge (metres, &gt;min_x)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="123" />
+            <source>南边界（米，有限数）</source>
+            <translation>South edge (metres, finite number)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="124" />
+            <source>北边界（米，&gt;min_y）</source>
+            <translation>North edge (metres, &gt;min_y)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="125" />
+            <source>像元尺寸（米，&gt;0）</source>
+            <translation>Cell size (metres, &gt;0)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="133" />
+            <source>邻域点数上限（缺省 16）</source>
+            <translation>Maximum neighbourhood points (default 16)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="135" />
+            <source>搜索半径（米，≥0，0=纯最近邻；缺省 0）</source>
+            <translation>Search radius (metres, ≥0; 0 = nearest neighbours only; default 0)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="140" />
+            <source>半径模式最少邻点（缺省 4；仅 SEARCH_RADIUS&gt;0 时生效，邻点不足的格点为 NoData）</source>
+            <translation>Minimum neighbours in radius mode (default 4; only when SEARCH_RADIUS&gt;0; cells with fewer neighbours are NoData)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="146" />
+            <source>实现次数（缺省 4；仅开放 OUTPUT/STD，不交付个体实现成员）</source>
+            <translation>Number of realizations (default 4; only OUTPUT/STD are delivered, individual realization members are not)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="152" />
+            <source>随机种子（十进制字符串，缺省 "42"；同 seed 同输入逐字节复现）</source>
+            <translation>Random seed (decimal string, default "42"; the same seed and input reproduce byte for byte)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="164" />
+            <source>%1（单位 %2，字段 %3）</source>
+            <translation>%1 (unit %2, field %3)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="170" />
+            <source>受管点样本引用："catalog:&lt;versionId&gt;" 或受管井点层键（如 wells.T70）。宿主解析并核验其与单元的关联，不信任路径自称</source>
+            <translation>Managed point-sample reference: "catalog:&lt;versionId&gt;" or a managed well layer key (e.g. wells.T70). The host resolves it and verifies its association with the unit; a path is not trusted on its own say-so</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="177" />
+            <source>样本因子的单因素词表 id：数值单位与字段取词表已确认值（%1）；词表单位未确认的因子须先在既有词表补齐，本工具不猜单位</source>
+            <translation>Single-factor vocabulary id of the sample factor: the value unit and field come from the confirmed vocabulary values (%1); factors whose unit is not confirmed in the vocabulary must be completed there first — this tool does not guess units</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="179" />
+            <source>；</source>
+            <translation>; </translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="182" />
+            <source>数值字段名（可省略=因子登记字段；给出时须与登记字段相同）</source>
+            <translation>Numeric field name (optional = the factor's registered field; if given it must equal the registered field)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="187" />
+            <source>分析单元身份（S1–S4 子层段）；宿主做 Data Service 实体核验，Boundary/Interval/aggregate 拒绝。revision 省略=当前头修订，给出即冻结到该修订</source>
+            <translation>Analysis unit identity (S1–S4 sub-interval); the host verifies it against Data Service entities and rejects Boundary/Interval/aggregate. Omit revision = current head revision; give it to freeze that revision</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="201" />
+            <source>compute-only：先前 prepare 操作的持久 operationId（此时不接受其他业务输入，parameters 应省略）；publish：已计算操作的 operationId（唯一输入）</source>
+            <translation>compute-only: durable operationId of the earlier prepare operation (no other business inputs are accepted then and parameters should be omitted); publish: operationId of the computed operation (the only input)</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="218" />
+            <source>地统计普通克里金</source>
+            <translation>Geostatistical ordinary kriging</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="219" />
+            <source>对受管井点样本做普通克里金插值（OUTPUT 估值 + VARIANCE 克里金方差栅格），成果为 catalog 受管版本，不自动显示。无约束地统计范围：不消费工程约束、屏障或协变量。prepare 物化样本快照并回包冻结计划（样本数/单位/网格/资源估算）；compute-only 按冻结计划计算；publish 仅发布已计算结果。</source>
+            <translation>Ordinary kriging of managed well-point samples (OUTPUT estimate + VARIANCE kriging-variance rasters); results are catalog-managed versions and are not displayed automatically. Unconstrained geostatistics: project constraints, barriers and covariates are not consumed. prepare materializes the sample snapshot and returns the frozen plan (sample count/unit/grid/resource estimate); compute-only computes from the frozen plan; publish only publishes an already computed result.</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="224" />
+            <source>序贯高斯模拟</source>
+            <translation>Sequential Gaussian simulation</translation>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/geostatictools.cpp" line="225" />
+            <source>对受管井点样本做固定种子的序贯高斯模拟（OUTPUT 均值 + STD 模拟离散度栅格；STD 是实现间的离散程度，不是克里金方差、置信度或通过阈值），成果为 catalog 受管版本，不自动显示。首版冻结 persistRealizations=false：不生成 MEMBER_n 个体实现文件。无约束地统计范围同克里金工具。</source>
+            <translation>Seeded sequential Gaussian simulation of managed well-point samples (OUTPUT mean + STD simulation-spread raster; STD is the dispersion between realizations, not a kriging variance, confidence or pass threshold); results are catalog-managed versions and are not displayed automatically. This version freezes persistRealizations=false: no MEMBER_n realization files are produced. Unconstrained geostatistics, the same scope as the kriging tool.</translation>
+        </message>
+        <message>
+            <source>边表（≤64 项）。元素字段：from、from_port、to、to_port；当前仅支持 IDW OUTPUT → contours RASTER</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>地层单元 ONNX 预测</source>
+            <translation>Stratigraphic unit ONNX prediction</translation>
+        </message>
+        <message>
+            <source>对明确的地层分析单元（方案内 S1–S4 子层段）从受管地震体提取 64×64 层段窗口 RMS，交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project （local_models / version）取得精确模型名、地震体目录版本与单元引用。prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（输入不可重述，重启后仍按同一冻结输入计算）；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
+            <translation>For an explicit stratigraphic analysis unit (an S1–S4 sub-interval of the scheme), extracts a 64×64 layer-window RMS from the managed seismic volume and runs it through a local ONNX classification model that is pinned by SHA in the current project's models/ registry. Use query_project (local_models / version) first to obtain the exact model name, the seismic catalog version and the unit reference. prepare freezes the model/source/unit, materializes the input and returns a durable operationId; compute-only accepts only the prepare source_operation_id (inputs cannot be restated; after a restart the same frozen input is used); publish commits only an already computed source_operation_id without rerunning inference. Class outputs are model channel indexes with no geological label mapping; layers are never selected or shown automatically.</translation>
+        </message>
+        <message>
+            <source>调用方请求号（同一意图的幂等键；重放返回原操作事实）</source>
+            <translation>Caller request id (idempotency key of the same intent; a replay returns the original operation facts)</translation>
+        </message>
+        <message>
+            <source>执行阶段</source>
+            <translation>Execution phase</translation>
+        </message>
+        <message>
+            <source>能力契约版本；缺省 1（v1 仅接受 1）</source>
+            <translation>Capability contract version; default 1 (v1 accepts only 1)</translation>
+        </message>
+        <message>
+            <source>绑定模式；v1 仅支持 pinned-value（可省略，省略等同 pinned-value）</source>
+            <translation>Binding mode; v1 supports only pinned-value (optional; omitting it is equivalent to pinned-value)</translation>
+        </message>
+        <message>
+            <source>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId, subIntervalId, subIndex, aggregate:false}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</source>
+            <translation>prepare: {model: registry model name, seismic_version_id: seismic volume catalog version id, unit_selection: {schemeId, revision?, intervalId, subIntervalId, subIndex, aggregate:false}}; compute-only/publish: {source_operation_id} (inherited inputs cannot be restated)</translation>
+        </message>
+        <message>
+            <source>导航状态查询</source>
+            <translation>Navigation state query</translation>
+        </message>
+        <message>
+            <source>只读查询当前宿主的导航事实：文档绑定、当前业务选井（含来源）、主画布实际范围与 CRS、已打开原生预览目标及其加载/错误态。不创建视图、不全扫源数据；未创建的画布/已关闭的页面如实报不可用，不从页面标题猜身份。</source>
+            <translation>Read-only query of the current host's navigation facts: document binding, current business well selection (with origin), actual main-canvas extent and CRS, and opened native preview targets with their loading/error state. Creates no views and scans no source data; canvases not yet created or pages already closed report unavailable honestly, never guessing identities from tab titles.</translation>
+        </message>
+        <message>
+            <source>选择井</source>
+            <translation>Select wells</translation>
+        </message>
+        <message>
+            <source>按稳定井业务 ID 精确替换当前井选择（replace 语义）：先在当前工程目录核实全部 ID 都是井实体才更新，未知/错类型 ID 整批拒绝且不留部分选中。重复 ID 去重且保持首次出现顺序。只影响井选择域，不动地震线选择、解释目标或编辑状态。不收名称匹配或 QGIS FID。</source>
+            <translation>Precisely replace the current well selection by stable business well IDs (replace semantics): every ID is verified as a well entity in the current project catalog before any update; unknown or wrong-type IDs reject the whole batch with no partial selection left behind. Duplicate IDs are deduplicated preserving first-occurrence order. Only the well selection domain is affected; seismic line selection, interpretation targets and editing state are untouched. Name matching and QGIS FIDs are not accepted.</translation>
+        </message>
+        <message>
+            <source>井业务 ID 列表（1–%1 个，每项 ≤%2 字符）；语义为整批替换</source>
+            <translation>Well business ID list (1–%1 items, each ≤%2 characters); semantics are whole-batch replace</translation>
+        </message>
+        <message>
+            <source>清除井选择</source>
+            <translation>Clear well selection</translation>
+        </message>
+        <message>
+            <source>只清除井选择域（本工具定义的业务选井），不删除数据、不清解释/编辑/地震线选择。可携带 navigation_state 返回的选择修订 token：token 与当前选择不一致时报 stale_selection 不动作；当前选择含非井目标时报foreign_selection 不动作。</source>
+            <translation>Clears only the well selection domain (the business well selection defined by this tool); deletes no data and clears no interpretation/editing/seismic line selections. May carry the selection revision token returned by navigation_state: a token mismatching the current selection reports stale_selection without acting; a current selection containing non-well targets reports foreign_selection without acting.</translation>
+        </message>
+        <message>
+            <source>可选：navigation_state 返回的选择修订 token（≤%1 字符）；缺省时按当前选择内容判定</source>
+            <translation>Optional: selection revision token returned by navigation_state (≤%1 characters); defaults to judging by the current selection content</translation>
+        </message>
+        <message>
+            <source>地图定位</source>
+            <translation>Map locate</translation>
+        </message>
+        <message>
+            <source>把主画布视口移到业务目标：井 ID 列表的包络或受管图层。坐标/范围/源CRS 由宿主解析并经工程转换严格校验——非有限坐标、未知 CRS、转换失败或空范围时拒绝且旧视口不动，不回落原始坐标。center 保留当前比例尺，fit 匹配目标包络。不改变图层可见性/样式/层序；目标隐藏时如实报located_not_visible。</source>
+            <translation>Moves the main canvas viewport onto a business target: the envelope of a well ID list or a managed layer. Coordinates/extent/source CRS are resolved by the host and strictly validated through the project transform — non-finite coordinates, unknown CRS, transform failure or empty extent reject the request leaving the previous viewport untouched, with no raw-coordinate fallback. center keeps the current scale; fit matches the target envelope. Layer visibility/style/order never change; a hidden target honestly reports located_not_visible.</translation>
+        </message>
+        <message>
+            <source>井业务 ID 列表（1–%1 个）；与 layer_id 互斥</source>
+            <translation>Well business ID list (1–%1 items); mutually exclusive with layer_id</translation>
+        </message>
+        <message>
+            <source>受管图层 ID（manifest id）；与 well_ids 互斥</source>
+            <translation>Managed layer ID (manifest id); mutually exclusive with well_ids</translation>
+        </message>
+        <message>
+            <source>center=保持当前比例尺居中；fit=适配目标包络</source>
+            <translation>center=keep the current scale and center; fit=fit the target envelope</translation>
+        </message>
+        <message>
+            <source>打开井资料</source>
+            <translation>Open well view</translation>
+        </message>
+        <message>
+            <source>在原生数据页预览中打开明确版本的井资料并过滤到指定井：well_id+asset_id+version_id 须在当前工程内核实（版本归属资产、井关联已决、类型受支持：well_head/well_stratification/time_depth）。结果区分页面创建/聚焦/正文显示三个事实；外链 SHA 失配按只读策略如实失败，不写目录。不打开Office、外部网址或任意资产。</source>
+            <translation>Opens an explicitly versioned well document in the native data-page preview filtered to the specified well: well_id+asset_id+version_id must be verified in the current project (version belongs to the asset, well association resolved, type supported: well_head/well_stratification/time_depth). The result separates the three facts of page creation, focus and body display; external-link SHA mismatch fails honestly under the read-only policy without writing the catalog. Does not open Office, external URLs or arbitrary assets.</translation>
+        </message>
+        <message>
+            <source>井业务 ID（须是该资产已决关联的井）</source>
+            <translation>Well business ID (must be a resolved association of this asset)</translation>
+        </message>
+        <message>
+            <source>资产业务 ID</source>
+            <translation>Asset business ID</translation>
+        </message>
+        <message>
+            <source>固定版本 ID（不回落 currentVersion）</source>
+            <translation>Pinned version ID (never falls back to currentVersion)</translation>
+        </message>
+        <message>
+            <source>打开地震测线</source>
+            <translation>Open seismic line</translation>
+        </message>
+        <message>
+            <source>在原生二维测线页面显示明确版本地震资料的指定 inline/crossline：真实存在的线才解码呈现，越界/不存在的线拒绝（不取最近一条、不吃 SpinBox钳位）；结果区分振幅已显示与层位仍在读取的部分就绪态。不选层、不改可见性、不做时间游标或 3D 视角。</source>
+            <translation>Shows the specified inline/crossline of an explicitly versioned seismic dataset in the native 2D line page: only lines that actually exist decode and render; out-of-range or non-existent lines are rejected (no nearest-line substitution, no SpinBox clamping). The result distinguishes amplitudes already displayed from the partially ready state where horizons are still loading. Selects no layers, changes no visibility, and does no time cursor or 3D camera moves.</translation>
+        </message>
+        <message>
+            <source>地震资产业务 ID</source>
+            <translation>Seismic asset business ID</translation>
+        </message>
+        <message>
+            <source>测线轴</source>
+            <translation>Line axis</translation>
+        </message>
+        <message>
+            <source>测线号（survey 几何范围内的整数；真实存在性由解码结果判定）</source>
+            <translation>Line number (an integer within the survey geometry; actual existence is decided by the decode result)</translation>
+        </message>
+        <message>
+            <source>按业务身份选择井/定位地图/打开固定版本井资料与地震测线：临时视图导航，效果恒 Read，不写目录不改显示样式</source>
+            <translation>Select wells by business identity, locate the map, open pinned-version well documents and seismic lines: transient view navigation, effect always Read, writing no catalog and changing no display style</translation>
+        </message>
+        <message>
+            <source>上次 map_layer_get/修改回执返回的显示状态标记；与当前实际显示状态或宿主世代不符时明确拒绝（重新查询获取新标记，标记不是授权凭证）</source>
+            <translation>The display state token returned by the last map_layer_get or mutation receipt; mismatch against the actual display state or host generation is rejected explicitly (re-query for a new token; the token is not an authorization credential)</translation>
+        </message>
+        <message>
+            <source>列出受管地图图层</source>
+            <translation>List managed map layers</translation>
+        </message>
+        <message>
+            <source>列出当前工程 manifest 受管图层及其可观察显示状态（是否已实例化、树勾选、最终可见、透明度、当前具名样式、语义符号）。只读快照：查询不实例化未加载层、不切换层位、不改任何显示状态；手工添加的非受管图层不在目录内。按 layer_id 字典序分页，游标绑定当前显示修订。</source>
+            <translation>List the current project's manifest-managed layers with observable display state (materialized or not, tree check state, effective visibility, opacity, current named style, semantic symbol). Read-only snapshot: queries never materialize unloaded layers, switch horizons, or change any display state; manually added unmanaged layers are not listed. Sorted by layer_id with a cursor bound to the current display revision.</translation>
+        </message>
+        <message>
+            <source>按声明的层位精确筛选（空串=不限层的共享层）</source>
+            <translation>Filter exactly by declared horizon (empty string = horizon-agnostic shared layers)</translation>
+        </message>
+        <message>
+            <source>按声明类型精确筛选</source>
+            <translation>Filter exactly by declared type</translation>
+        </message>
+        <message>
+            <source>每页条数（1–32，缺省 16）</source>
+            <translation>Page size (1-32, default 16)</translation>
+        </message>
+        <message>
+            <source>上一页返回的续页游标（绑定筛选条件与显示修订；显示状态变化后明确报错）</source>
+            <translation>Continuation cursor returned by the previous page (bound to the filter and display revision; expired after display changes are reported explicitly)</translation>
+        </message>
+        <message>
+            <source>查询图层显示状态</source>
+            <translation>Query layer display state</translation>
+        </message>
+        <message>
+            <source>按精确 layer_id 返回该受管图层的显示状态：树勾选与最终可见（含父组隐藏原因）、透明度、当前具名样式、语义符号、是否编辑中；并列出该层当前适用的具名预设与语义符号选项（几何适配）。未实例化层如实标记（不触发加载）。不返回 QGIS 内部 ID、源路径或完整 QML。</source>
+            <translation>Return the managed layer's display state by exact layer_id: tree check state and effective visibility (including parent-group hidden reason), opacity, current named style, semantic symbol, and editing state; also the named presets and geometry-applicable semantic symbol options for this layer. Unmaterialized layers are reported honestly (loading is never triggered). QGIS internal ids, source paths, and full QML are never returned.</translation>
+        </message>
+        <message>
+            <source>设置图层可见性</source>
+            <translation>Set layer visibility</translation>
+        </message>
+        <message>
+            <source>设置当前已实例化受管图层的树勾选状态（JSON 布尔）。回读自身勾选与最终可见：父组隐藏时勾选可为 true 而最终可见为 false（不代为打开父组或其他图层）。同值设置返回 no_change。修改只进入当前工程的原生显示状态（未保存工程文件），不落 Catalog 版本、不发布。</source>
+            <translation>Set the tree check state (JSON boolean) of a currently materialized managed layer. Reads back own checked and effective visibility: with a hidden parent group, checked may be true while effective visibility is false (parent groups and other layers are never opened on the caller's behalf). Same-value sets return no_change. Mutations only enter the current project's native display state (unsaved project file); no Catalog versions are written and nothing is published.</translation>
+        </message>
+        <message>
+            <source>目标勾选状态（JSON 原生布尔）</source>
+            <translation>Target check state (JSON native boolean)</translation>
+        </message>
+        <message>
+            <source>设置图层透明度</source>
+            <translation>Set layer opacity</translation>
+        </message>
+        <message>
+            <source>对支持的矢量/栅格受管图层设置原生层透明度（0–1，JSON 原生数值，拒绝越界/NaN/文本），并回读实际值。只改显示呈现：不改像元值、要素属性、源引用或地图范围。同值返回 no_change；修改未保存为工程文件。</source>
+            <translation>Set the native layer opacity (0-1, JSON native number; out-of-range/NaN/text values are rejected) for supported vector/raster managed layers and read back the actual value. Display-only: pixel values, feature attributes, source references, and the map extent are untouched. Same-value sets return no_change; mutations are not saved to the project file.</translation>
+        </message>
+        <message>
+            <source>目标透明度（0=全透明，1=不透明）</source>
+            <translation>Target opacity (0=fully transparent, 1=opaque)</translation>
+        </message>
+        <message>
+            <source>应用图层样式</source>
+            <translation>Apply layer style</translation>
+        </message>
+        <message>
+            <source>对受管矢量/栅格图层应用受限样式：具名预设（当前图层样式管理器中已存在的名字，精确选项）或语义符号（GeoPatterns 词表 family/id，按几何适配）。两者互斥，必须恰好给一个。不接收文件路径、QML/SVG 内容或表达式。回读 currentStyle/renderer 语义锚；不适用时如实拒绝且零副作用。修改未保存为工程文件。</source>
+            <translation>Apply a restricted style to a managed vector/raster layer: a named preset (a name that already exists in the layer's style manager, an exact option) or a semantic symbol (GeoPatterns vocabulary family/id, geometry-matched). The two are mutually exclusive; exactly one must be given. File paths, QML/SVG content, and expressions are never accepted. currentStyle/renderer semantic anchors are read back; inapplicable requests are rejected honestly with zero side effects. Mutations are not saved to the project file.</translation>
+        </message>
+        <message>
+            <source>图层已存在的具名预设名（与 semantic_symbol 互斥）</source>
+            <translation>An existing named preset of the layer (mutually exclusive with semantic_symbol)</translation>
+        </message>
+        <message>
+            <source>语义符号 {family: lithology|facies|line, id: 词表稳定 id}（与 named_preset 互斥；几何不匹配会被拒绝）</source>
+            <translation>Semantic symbol {family: lithology|facies|line, id: stable vocabulary id} (mutually exclusive with named_preset; geometry mismatches are rejected)</translation>
+        </message>
+        <message>
+            <source>受管图层的显示快照与受限修改：可见性/透明度/样式经宿主 Read|Presentation 门，回执回读原生状态且未保存工程文件</source>
+            <translation>Display snapshots and restricted mutations of managed layers: visibility/opacity/styles pass the host Read|Presentation gates; receipts read back native state and note the unsaved project file</translation>
+        </message>
         <message>
             <location filename="../src/ai/chat/capabilityinspectiontool.cpp" line="14" />
             <source>能力目录与契约检查</source>
@@ -42835,467 +42964,467 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Zero-based starting sample index (default 0; must be omitted when cursor is provided)</translation>
         </message>
         <message>
-        <source>主剖面视图临时句柄（取自 paleo.seismic_view_list；关闭重开即失效）</source>
-        <translation>Seismic section view temporary handle (from paleo.seismic_view_list; invalidated once the view is closed and reopened)</translation>
+            <source>主剖面视图临时句柄（取自 paleo.seismic_view_list；关闭重开即失效）</source>
+            <translation>Seismic section view temporary handle (from paleo.seismic_view_list; invalidated once the view is closed and reopened)</translation>
         </message>
         <message>
-        <source>当前显示内容句柄（取自同一视图最近一次 seismic_view_get / select_slice / 修改回执的 content_ref；换线、换体、清空即失效）</source>
-        <translation>Displayed content handle (take content_ref from the latest seismic_view_get / select_slice / mutation receipt of the same view; invalidated by a line change, volume change or clear)</translation>
+            <source>当前显示内容句柄（取自同一视图最近一次 seismic_view_get / select_slice / 修改回执的 content_ref；换线、换体、清空即失效）</source>
+            <translation>Displayed content handle (take content_ref from the latest seismic_view_get / select_slice / mutation receipt of the same view; invalidated by a line change, volume change or clear)</translation>
         </message>
         <message>
-        <source>显示修订条件：原样回传同一视图最近一次 seismic_view_get 或修改回执的 state_token；与当前显示修订不符即零变更拒绝</source>
-        <translation>Display revision condition: pass back verbatim the state_token from the latest seismic_view_get or mutation receipt of the same view; a mismatch with the current display revision is rejected with zero change</translation>
+            <source>显示修订条件：原样回传同一视图最近一次 seismic_view_get 或修改回执的 state_token；与当前显示修订不符即零变更拒绝</source>
+            <translation>Display revision condition: pass back verbatim the state_token from the latest seismic_view_get or mutation receipt of the same view; a mismatch with the current display revision is rejected with zero change</translation>
         </message>
         <message>
-        <source>地震主剖面视图列表</source>
-        <translation>Seismic section view list</translation>
+            <source>地震主剖面视图列表</source>
+            <translation>Seismic section view list</translation>
         </message>
         <message>
-        <source>只读列出当前宿主已装配的原生地震主剖面实例（SeismicSectionDockWidget）及其状态：可见/隐藏、empty/loading/ready/failed 与临时 view_ref。不创建、不打开、不聚焦窗口，不加载体——用户已通过生产界面加载体/剖面是前置条件。</source>
-        <translation>Read-only list of the native seismic section instances (SeismicSectionDockWidget) assembled in the current host and their state: visible/hidden, empty/loading/ready/failed and the temporary view_ref. Never creates, opens or focuses a window and never loads a volume; a volume/section already opened by the user through the production UI is a precondition.</translation>
+            <source>只读列出当前宿主已装配的原生地震主剖面实例（SeismicSectionDockWidget）及其状态：可见/隐藏、empty/loading/ready/failed 与临时 view_ref。不创建、不打开、不聚焦窗口，不加载体——用户已通过生产界面加载体/剖面是前置条件。</source>
+            <translation>Read-only list of the native seismic section instances (SeismicSectionDockWidget) assembled in the current host and their state: visible/hidden, empty/loading/ready/failed and the temporary view_ref. Never creates, opens or focuses a window and never loads a volume; a volume/section already opened by the user through the production UI is a precondition.</translation>
         </message>
         <message>
-        <source>每页视图数（1–%1）</source>
-        <translation>Views per page (1–%1)</translation>
+            <source>每页视图数（1–%1）</source>
+            <translation>Views per page (1–%1)</translation>
         </message>
         <message>
-        <source>地震主剖面状态</source>
-        <translation>Seismic section state</translation>
+            <source>地震主剖面状态</source>
+            <translation>Seismic section state</translation>
         </message>
         <message>
-        <source>按 view_ref 回读主剖面的真实状态：实际显示内容的 content_ref、来源可信度（宿主绑定/Catalog 匹配/内容校验）、当前 displayed buffer（方向、线号、行列数、采样间隔、TWT 范围）与独立 pending 请求分栏、当前渲染/增益/视窗显示值、可执行项与阻塞原因、仍归助手所有的临时覆盖，以及 state_token。可选 axis（inline/crossline）按页返回当前已加载体的真实线号候选（每页至多 64 项）。不返回振幅数组，不改变任何显示。select_slice/set_*/clear_overrides 必须原样回传最新的 state_token；任何显示变化后旧 token 失效，需重新读取。</source>
-        <translation>Read back the real state of the section by view_ref: the content_ref of the displayed content, source trust (host binding / Catalog match / content verification), the current displayed buffer (orientation, line number, rows and columns, sample interval, TWT range) in a column separate from pending requests, the current render/gain/viewport display values, the executable operations and their blockers, the temporary overrides still owned by the assistant, and the state_token. The optional axis (inline/crossline) returns real line number candidates of the loaded volume page by page (at most 64 per page). Returns no amplitude arrays and changes no display. select_slice/set_*/clear_overrides must pass back the latest state_token verbatim; any display change invalidates the old token, so read again.</translation>
+            <source>按 view_ref 回读主剖面的真实状态：实际显示内容的 content_ref、来源可信度（宿主绑定/Catalog 匹配/内容校验）、当前 displayed buffer（方向、线号、行列数、采样间隔、TWT 范围）与独立 pending 请求分栏、当前渲染/增益/视窗显示值、可执行项与阻塞原因、仍归助手所有的临时覆盖，以及 state_token。可选 axis（inline/crossline）按页返回当前已加载体的真实线号候选（每页至多 64 项）。不返回振幅数组，不改变任何显示。select_slice/set_*/clear_overrides 必须原样回传最新的 state_token；任何显示变化后旧 token 失效，需重新读取。</source>
+            <translation>Read back the real state of the section by view_ref: the content_ref of the displayed content, source trust (host binding / Catalog match / content verification), the current displayed buffer (orientation, line number, rows and columns, sample interval, TWT range) in a column separate from pending requests, the current render/gain/viewport display values, the executable operations and their blockers, the temporary overrides still owned by the assistant, and the state_token. The optional axis (inline/crossline) returns real line number candidates of the loaded volume page by page (at most 64 per page). Returns no amplitude arrays and changes no display. select_slice/set_*/clear_overrides must pass back the latest state_token verbatim; any display change invalidates the old token, so read again.</translation>
         </message>
         <message>
-        <source>按页取真实线号候选的轴（inline=纵测线号，crossline=横测线号）</source>
-        <translation>Axis whose real line number candidates are returned page by page (inline = inline numbers, crossline = crossline numbers)</translation>
+            <source>按页取真实线号候选的轴（inline=纵测线号，crossline=横测线号）</source>
+            <translation>Axis whose real line number candidates are returned page by page (inline = inline numbers, crossline = crossline numbers)</translation>
         </message>
         <message>
-        <source>上一页轴候选的 next_cursor</source>
-        <translation>next_cursor of the previous axis candidate page</translation>
+            <source>上一页轴候选的 next_cursor</source>
+            <translation>next_cursor of the previous axis candidate page</translation>
         </message>
         <message>
-        <source>每页线号数（1–%1，缺省 %2）</source>
-        <translation>Line numbers per page (1–%1, default %2)</translation>
+            <source>每页线号数（1–%1，缺省 %2）</source>
+            <translation>Line numbers per page (1–%1, default %2)</translation>
         </message>
         <message>
-        <source>选择地震测线</source>
-        <translation>Select a seismic line</translation>
+            <source>选择地震测线</source>
+            <translation>Select a seismic line</translation>
         </message>
         <message>
-        <source>在主剖面当前已成功加载且宿主绑定有效的地震体内，选择一条真实存在的纵测线（inline）或横测线（crossline）显示。只从当前体取片，不加载任何资产/路径。真实线号用 seismic_view_get 的 axis 候选页取得（步长可 &gt;1，非法线号零副作用拒绝、不静默吸附）。任意线/井叠加/复合叠加/在途书签回放/未保存解释/活动解释或计算任务时在修改前拒绝并给具体原因。成功仅在真实数据接管且身份一致后返回新的 content_ref；后台未完成如实返回 pending。</source>
-        <translation>Within the volume currently and successfully loaded in the section with a valid host binding, display one really existing inline or crossline. Slices come only from the current volume; no asset/path is loaded. Real line numbers come from the axis candidate pages of seismic_view_get (steps may be &gt;1; an invalid line number is rejected with zero side effects and never snapped silently). Rejected before any modification with a concrete reason when an arbitrary line, well overlay, composite overlay, in-flight bookmark replay, unsaved interpretation, or an active interpretation/computation task is present. Success returns a new content_ref only once real data has taken over with a matching identity; an unfinished background extraction is reported honestly as pending.</translation>
+            <source>在主剖面当前已成功加载且宿主绑定有效的地震体内，选择一条真实存在的纵测线（inline）或横测线（crossline）显示。只从当前体取片，不加载任何资产/路径。真实线号用 seismic_view_get 的 axis 候选页取得（步长可 &gt;1，非法线号零副作用拒绝、不静默吸附）。任意线/井叠加/复合叠加/在途书签回放/未保存解释/活动解释或计算任务时在修改前拒绝并给具体原因。成功仅在真实数据接管且身份一致后返回新的 content_ref；后台未完成如实返回 pending。</source>
+            <translation>Within the volume currently and successfully loaded in the section with a valid host binding, display one really existing inline or crossline. Slices come only from the current volume; no asset/path is loaded. Real line numbers come from the axis candidate pages of seismic_view_get (steps may be &gt;1; an invalid line number is rejected with zero side effects and never snapped silently). Rejected before any modification with a concrete reason when an arbitrary line, well overlay, composite overlay, in-flight bookmark replay, unsaved interpretation, or an active interpretation/computation task is present. Success returns a new content_ref only once real data has taken over with a matching identity; an unfinished background extraction is reported honestly as pending.</translation>
         </message>
         <message>
-        <source>inline=纵测线，crossline=横测线</source>
-        <translation>inline = inline line, crossline = crossline line</translation>
+            <source>inline=纵测线，crossline=横测线</source>
+            <translation>inline = inline line, crossline = crossline line</translation>
         </message>
         <message>
-        <source>真实存在的线号（当前体该轴候选表的成员）</source>
-        <translation>A really existing line number (a member of the axis candidate table of the current volume)</translation>
+            <source>真实存在的线号（当前体该轴候选表的成员）</source>
+            <translation>A really existing line number (a member of the axis candidate table of the current volume)</translation>
         </message>
         <message>
-        <source>调整地震剖面渲染</source>
-        <translation>Adjust seismic section rendering</translation>
+            <source>调整地震剖面渲染</source>
+            <translation>Adjust seismic section rendering</translation>
         </message>
         <message>
-        <source>临时调整主剖面的渲染：八档原生色标预设之一、色标反转、密度/波形变面积/混合三种显示模式、对比度（0.2–5）、密度阈值（0–0.95）。所有字段先整体校验再一次应用并读回真实 getter，回执给出原值/实际值/changed 字段与新 state_token。不暴露任意 QWidget/QAction。临时显示不写入持久偏好；用户随后在原生界面改动某字段时该字段归用户。</source>
-        <translation>Temporarily adjust section rendering: one of eight native color map presets, color map inversion, three display modes (density / variable-area wiggle / mixed), contrast (0.2–5) and density threshold (0–0.95). All fields are validated as a whole and then applied once and read back from the real getters; the receipt gives previous/actual values, the changed fields and a new state_token. Exposes no arbitrary QWidget/QAction. Temporary display is never written to persistent preferences; a field the user later changes in the native UI belongs to the user.</translation>
+            <source>临时调整主剖面的渲染：八档原生色标预设之一、色标反转、密度/波形变面积/混合三种显示模式、对比度（0.2–5）、密度阈值（0–0.95）。所有字段先整体校验再一次应用并读回真实 getter，回执给出原值/实际值/changed 字段与新 state_token。不暴露任意 QWidget/QAction。临时显示不写入持久偏好；用户随后在原生界面改动某字段时该字段归用户。</source>
+            <translation>Temporarily adjust section rendering: one of eight native color map presets, color map inversion, three display modes (density / variable-area wiggle / mixed), contrast (0.2–5) and density threshold (0–0.95). All fields are validated as a whole and then applied once and read back from the real getters; the receipt gives previous/actual values, the changed fields and a new state_token. Exposes no arbitrary QWidget/QAction. Temporary display is never written to persistent preferences; a field the user later changes in the native UI belongs to the user.</translation>
         </message>
         <message>
-        <source>八档原生色标预设</source>
-        <translation>Eight native color map presets</translation>
+            <source>八档原生色标预设</source>
+            <translation>Eight native color map presets</translation>
         </message>
         <message>
-        <source>是否反转色标</source>
-        <translation>Whether to invert the color map</translation>
+            <source>是否反转色标</source>
+            <translation>Whether to invert the color map</translation>
         </message>
         <message>
-        <source>显示模式：density=变面积密度，wiggle_va=波形变面积，mixed=密度淡显+波形</source>
-        <translation>Display mode: density = variable-area density, wiggle_va = variable-area wiggle, mixed = faded density + wiggle</translation>
+            <source>显示模式：density=变面积密度，wiggle_va=波形变面积，mixed=密度淡显+波形</source>
+            <translation>Display mode: density = variable-area density, wiggle_va = variable-area wiggle, mixed = faded density + wiggle</translation>
         </message>
         <message>
-        <source>对比度（%1–%2）</source>
-        <translation>Contrast (%1–%2)</translation>
+            <source>对比度（%1–%2）</source>
+            <translation>Contrast (%1–%2)</translation>
         </message>
         <message>
-        <source>密度阈值（%1–%2；0=不裁）</source>
-        <translation>Density threshold (%1–%2; 0 = no clipping)</translation>
+            <source>密度阈值（%1–%2；0=不裁）</source>
+            <translation>Density threshold (%1–%2; 0 = no clipping)</translation>
         </message>
         <message>
-        <source>调整地震剖面显示增益</source>
-        <translation>Adjust seismic section display gain</translation>
+            <source>调整地震剖面显示增益</source>
+            <translation>Adjust seismic section display gain</translation>
         </message>
         <message>
-        <source>临时调整主剖面的显示增益：增益倍数（0.05–20）、极性反转、AGC 开关与时窗（20–5000 ms，道内滑动窗 RMS 归一并截幅，消费真实垂直 TWT 采样）、手动增益曲线（至多 32 个 TWT 严格递增的节点，节点增益 0.01–100；空数组=清空曲线）。显示值的计算顺序保持原生口径：极性 → 逐 TWT 增益曲线 → 垂直 AGC；原始样点不变。这些是显示变换，不是地震成果/反演/合成。一次补丁只触发一次显示缓冲重建。</source>
-        <translation>Temporarily adjust the section display gain: gain multiplier (0.05–20), polarity inversion, AGC switch and window (20–5000 ms, per-trace sliding-window RMS normalization with clipping that consumes real vertical TWT samples), and a manual gain curve (at most 32 nodes with strictly increasing TWT, node gain 0.01–100; an empty array clears the curve). The computation order of display values keeps the native order: polarity → per-TWT gain curve → vertical AGC; raw samples stay unchanged. These are display transforms, not seismic products / inversion / synthetics. One patch triggers exactly one display buffer rebuild.</translation>
+            <source>临时调整主剖面的显示增益：增益倍数（0.05–20）、极性反转、AGC 开关与时窗（20–5000 ms，道内滑动窗 RMS 归一并截幅，消费真实垂直 TWT 采样）、手动增益曲线（至多 32 个 TWT 严格递增的节点，节点增益 0.01–100；空数组=清空曲线）。显示值的计算顺序保持原生口径：极性 → 逐 TWT 增益曲线 → 垂直 AGC；原始样点不变。这些是显示变换，不是地震成果/反演/合成。一次补丁只触发一次显示缓冲重建。</source>
+            <translation>Temporarily adjust the section display gain: gain multiplier (0.05–20), polarity inversion, AGC switch and window (20–5000 ms, per-trace sliding-window RMS normalization with clipping that consumes real vertical TWT samples), and a manual gain curve (at most 32 nodes with strictly increasing TWT, node gain 0.01–100; an empty array clears the curve). The computation order of display values keeps the native order: polarity → per-TWT gain curve → vertical AGC; raw samples stay unchanged. These are display transforms, not seismic products / inversion / synthetics. One patch triggers exactly one display buffer rebuild.</translation>
         </message>
         <message>
-        <source>显示增益倍数（%1–%2）</source>
-        <translation>Display gain multiplier (%1–%2)</translation>
+            <source>显示增益倍数（%1–%2）</source>
+            <translation>Display gain multiplier (%1–%2)</translation>
         </message>
         <message>
-        <source>是否反转极性（波峰/波谷互换）</source>
-        <translation>Whether to invert polarity (peaks and troughs swapped)</translation>
+            <source>是否反转极性（波峰/波谷互换）</source>
+            <translation>Whether to invert polarity (peaks and troughs swapped)</translation>
         </message>
         <message>
-        <source>是否启用 AGC（仅垂直 TWT 剖面有效）</source>
-        <translation>Whether to enable AGC (effective only on vertical TWT sections)</translation>
+            <source>是否启用 AGC（仅垂直 TWT 剖面有效）</source>
+            <translation>Whether to enable AGC (effective only on vertical TWT sections)</translation>
         </message>
         <message>
-        <source>AGC 时窗（%1–%2 ms）</source>
-        <translation>AGC window (%1–%2 ms)</translation>
+            <source>AGC 时窗（%1–%2 ms）</source>
+            <translation>AGC window (%1–%2 ms)</translation>
         </message>
         <message>
-        <source>手动增益曲线节点 [{twt_ms, gain}]（0–%1 个；空数组=清空）</source>
-        <translation>Manual gain curve nodes [{twt_ms, gain}] (0–%1; an empty array clears)</translation>
+            <source>手动增益曲线节点 [{twt_ms, gain}]（0–%1 个；空数组=清空）</source>
+            <translation>Manual gain curve nodes [{twt_ms, gain}] (0–%1; an empty array clears)</translation>
         </message>
         <message>
-        <source>调整地震剖面视窗</source>
-        <translation>Adjust the seismic section viewport</translation>
+            <source>调整地震剖面视窗</source>
+            <translation>Adjust the seismic section viewport</translation>
         </message>
         <message>
-        <source>用 trace 列与 TWT 语义设置主剖面的视窗：fit=原生适应窗口（可带受限的纵向拉伸 0.1–20）；window=零基 trace 列区间 [trace_start, trace_end) 与 TWT ms 区间（twt_top_ms &lt; twt_bottom_ms），宿主按当前真实采样与逻辑视口换算。模型无需知道 widget 尺寸/DPR；不接收屏幕坐标、任意 pan 像素或深度。非法/完全不相交窗口拒绝；受原生缩放限制时回执 clamped=true 并给实际覆盖范围。零尺寸/隐藏未布局画布返回 viewport_ready=false。用户随后滚轮/拖动/fit/书签后该视窗组归用户。</source>
-        <translation>Set the section viewport in trace-column and TWT semantics: fit = native fit to window (optionally with a bounded vertical exaggeration 0.1–20); window = a zero-based trace-column interval [trace_start, trace_end) and a TWT ms interval (twt_top_ms &lt; twt_bottom_ms), converted by the host from the current real sampling and logical viewport. The model does not need to know widget size/DPR; screen coordinates, arbitrary pan pixels and depth are not accepted. Invalid or fully disjoint windows are rejected; when native zoom limits apply the receipt reports clamped=true with the actual coverage. A zero-size / hidden unlaid-out canvas returns viewport_ready=false. After the user scrolls/drags/fits/applies a bookmark, the viewport group belongs to the user.</translation>
+            <source>用 trace 列与 TWT 语义设置主剖面的视窗：fit=原生适应窗口（可带受限的纵向拉伸 0.1–20）；window=零基 trace 列区间 [trace_start, trace_end) 与 TWT ms 区间（twt_top_ms &lt; twt_bottom_ms），宿主按当前真实采样与逻辑视口换算。模型无需知道 widget 尺寸/DPR；不接收屏幕坐标、任意 pan 像素或深度。非法/完全不相交窗口拒绝；受原生缩放限制时回执 clamped=true 并给实际覆盖范围。零尺寸/隐藏未布局画布返回 viewport_ready=false。用户随后滚轮/拖动/fit/书签后该视窗组归用户。</source>
+            <translation>Set the section viewport in trace-column and TWT semantics: fit = native fit to window (optionally with a bounded vertical exaggeration 0.1–20); window = a zero-based trace-column interval [trace_start, trace_end) and a TWT ms interval (twt_top_ms &lt; twt_bottom_ms), converted by the host from the current real sampling and logical viewport. The model does not need to know widget size/DPR; screen coordinates, arbitrary pan pixels and depth are not accepted. Invalid or fully disjoint windows are rejected; when native zoom limits apply the receipt reports clamped=true with the actual coverage. A zero-size / hidden unlaid-out canvas returns viewport_ready=false. After the user scrolls/drags/fits/applies a bookmark, the viewport group belongs to the user.</translation>
         </message>
         <message>
-        <source>fit=适应窗口；window=显式 trace/TWT 窗口</source>
-        <translation>fit = fit to window; window = explicit trace/TWT window</translation>
+            <source>fit=适应窗口；window=显式 trace/TWT 窗口</source>
+            <translation>fit = fit to window; window = explicit trace/TWT window</translation>
         </message>
         <message>
-        <source>窗口起始 trace 列（零基，window 模式必填）</source>
-        <translation>Starting trace column of the window (zero-based; required in window mode)</translation>
+            <source>窗口起始 trace 列（零基，window 模式必填）</source>
+            <translation>Starting trace column of the window (zero-based; required in window mode)</translation>
         </message>
         <message>
-        <source>窗口结束 trace 列（不含；须大于 trace_start）</source>
-        <translation>Ending trace column of the window (exclusive; must be greater than trace_start)</translation>
+            <source>窗口结束 trace 列（不含；须大于 trace_start）</source>
+            <translation>Ending trace column of the window (exclusive; must be greater than trace_start)</translation>
         </message>
         <message>
-        <source>窗口顶 TWT（ms，有限；window 模式必填）</source>
-        <translation>Top TWT of the window (ms, finite; required in window mode)</translation>
+            <source>窗口顶 TWT（ms，有限；window 模式必填）</source>
+            <translation>Top TWT of the window (ms, finite; required in window mode)</translation>
         </message>
         <message>
-        <source>窗口底 TWT（ms，须大于 twt_top_ms）</source>
-        <translation>Bottom TWT of the window (ms; must be greater than twt_top_ms)</translation>
+            <source>窗口底 TWT（ms，须大于 twt_top_ms）</source>
+            <translation>Bottom TWT of the window (ms; must be greater than twt_top_ms)</translation>
         </message>
         <message>
-        <source>纵向拉伸（%1–%2；仅 fit 模式）</source>
-        <translation>Vertical exaggeration (%1–%2; fit mode only)</translation>
+            <source>纵向拉伸（%1–%2；仅 fit 模式）</source>
+            <translation>Vertical exaggeration (%1–%2; fit mode only)</translation>
         </message>
         <message>
-        <source>清除地震剖面临时显示覆盖</source>
-        <translation>Clear temporary seismic section display overrides</translation>
+            <source>清除地震剖面临时显示覆盖</source>
+            <translation>Clear temporary seismic section display overrides</translation>
         </message>
         <message>
-        <source>清除该主剖面当前内容中仍归助手所有的临时渲染/增益/视窗覆盖，使这些字段回到被覆盖前的用户显示；已被用户在原生界面接管的字段保持用户值，不整份写回旧快照，不新增/改写书签，不保存解释。清除后回读新的 state_token。</source>
-        <translation>Clear the temporary render/gain/viewport overrides of the current section content that still belong to the assistant, returning those fields to the user's display before the override; fields the user has since taken over in the native UI keep the user's values, without writing a whole old snapshot back, without adding or rewriting bookmarks and without saving interpretation. Read back the new state_token after clearing.</translation>
+            <source>清除该主剖面当前内容中仍归助手所有的临时渲染/增益/视窗覆盖，使这些字段回到被覆盖前的用户显示；已被用户在原生界面接管的字段保持用户值，不整份写回旧快照，不新增/改写书签，不保存解释。清除后回读新的 state_token。</source>
+            <translation>Clear the temporary render/gain/viewport overrides of the current section content that still belong to the assistant, returning those fields to the user's display before the override; fields the user has since taken over in the native UI keep the user's values, without writing a whole old snapshot back, without adding or rewriting bookmarks and without saving interpretation. Read back the new state_token after clearing.</translation>
         </message>
-    <message>
-        <source>原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好</source>
-        <translation>Observe, navigate by line number and apply temporary display tweaks on the native seismic section: queries are always Read; navigation and display edits go through the host Read|Presentation gate; temporary display is never persisted</translation>
-    </message>
-    <message>
-        <source> · 回合边界切换中</source>
-        <translation> · switching at turn boundary</translation>
-    </message>
-    <message>
-        <source> · 最近拒绝：%1</source>
-        <translation> · last rejected: %1</translation>
-    </message>
-    <message>
-        <source>切换方式：replace/add/remove</source>
-        <translation>Selection mode: replace/add/remove</translation>
-    </message>
-    <message>
-        <source>切换方式：replace=用给定精确工具集合替换当前额外声明（保留受保护核心，允许空集收拢）；add=增量追加；remove=从当前声明移除（禁止移除受保护核心）</source>
-        <translation>Selection mode: replace=replace optional declarations with the given exact tool set (keeps protected core tools; empty array collapses back to core); add=append incrementally; remove=remove from current declarations (protected core tools cannot be removed)</translation>
-    </message>
-    <message>
-        <source>声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限</source>
-        <translation>Switch budgeted tool declarations (replace/add/remove), taking effect at the turn boundary; grants no execution permission</translation>
-    </message>
-    <message>
-        <source>工具声明 r%1：%2/%3 项（%4）</source>
-        <translation>Tool declarations r%1: %2/%3 (%4)</translation>
-    </message>
-    <message>
-        <source>按需切换可用工具声明</source>
-        <translation>Switch declared tools on demand</translation>
-    </message>
-    <message>
-        <source>按预算声明下一回合可供调用的精确工具集合（mode=replace/add/remove，单次≤32个精确工具名）。声明变更在本轮工具组执行并落盘结束后，于下一回合边界与 Pi 校验接通，不发送伪造用户消息；只读核心工具（capability_inspect/read_result/select_tools）受保护不可移除。本工具只调整声明预算，不授予执行权限、不豁免宿主门禁。</source>
-        <translation>Declare the exact budgeted set of callable tools for the next model round (mode=replace/add/remove, up to 32 exact tool names per call). Changes apply at the next turn boundary after the current tool group finishes and persists, verified with Pi without injecting fake user messages; read-only core tools (capability_inspect/read_result/select_tools) are protected and cannot be removed. Adjusts declaration budgets only; grants no execution permission or host gate exemption.</translation>
-    </message>
-    <message>
-        <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
-        <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
-    </message>
-    <message>
-        <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
-        <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
-        <source>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</source>
-        <translation>metadataReady=true input_ref returned by query_project(topic='well_curves')</translation>
-    </message>
-    <message>
-        <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
-        <translation>Starting sample index (0-based canonical decimal string to prevent integer precision loss)</translation>
-    </message>
-    <message>
-        <source>表达式数学别名 [A-Za-z_][A-Za-z0-9_]{0,31}（不与保留函数重名）</source>
-        <translation>Expression mathematical alias [A-Za-z_][A-Za-z0-9_]{0,31} (must not collide with reserved function names)</translation>
-    </message>
-    <message>
-        <source>query_project(wells/well_details) 返回的完整 well_ref 对象</source>
-        <translation>Full well_ref object returned by query_project(wells/well_details)</translation>
-    </message>
-    <message>
-        <source>0–8 个别名绑定（常量表达式可空数组或省略；与 axis 严格同井/同基准/逐点同 MD）</source>
-        <translation>0–8 alias bindings (empty array or omitted for constant expressions; strictly same well, same datum, and point-by-point identical MD as axis)</translation>
-    </message>
-    <message>
-        <source>true=处理值，false=原始值；均保留源质量位</source>
-        <translation>true=processed values, false=raw values; both preserve source quality flags</translation>
-    </message>
-    <message>
-        <source>受限 curveexpr 数学表达式（≤4096 UTF-8 字节、≤1024 AST 节点、深度≤128；仅十进制常量/+ - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; || 及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp；非短路求值）</source>
-        <translation>Restricted curveexpr mathematical expression (≤4096 UTF-8 bytes, ≤1024 AST nodes, depth ≤128; decimal constants, + - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; ||, and where/min/max/abs/ln/log10/sqrt/exp/pow/clamp only; eager non-short-circuiting evaluation)</translation>
-    </message>
-    <message>
-        <source>输出助记符 [A-Za-z][A-Za-z0-9_]{0,15}（不能为 DEPT/VALID）</source>
-        <translation>Output mnemonic [A-Za-z][A-Za-z0-9_]{0,15} (cannot be DEPT/VALID)</translation>
-    </message>
-    <message>
-        <source>可选单行输出说明（≤256 字节）</source>
-        <translation>Optional single-line output description (≤256 bytes)</translation>
-    </message>
-    <message>
-        <source>可选输出单位注记（≤64 字节；状态恒为 caller_declared_unverified 且不做量纲证明，LAS 权威单位留空）</source>
-        <translation>Optional output unit annotation (≤64 bytes; status is always caller_declared_unverified without dimensional proof, authoritative LAS unit stays empty)</translation>
-    </message>
-    <message>
-        <source>测井曲线受限表达式计算</source>
-        <translation>Restricted well log curve expression computation</translation>
-    </message>
-    <message>
-        <source>在明确 WellRef、已声明 MD 真实参考轴（axis）及 0–8 个严格同轴曲线别名上，使用既有纯 C++ 受限 curveexpr DSL（四则/幂/比较/三值逻辑及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp）逐点计算一条派生曲线。不插值、不自动换算值单位、输出单位默认 unknown（不证明量纲）；where 返回选中支，但全 AST 仍求值计成本。prepare 冻结不可变快照，compute-only 产出三端口（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
-        <translation>Computes one derived curve point-by-point using the existing pure C++ restricted curveexpr DSL (arithmetic, power, comparisons, 3-valued logic, and where/min/max/abs/ln/log10/sqrt/exp/pow/clamp) over an explicit WellRef, declared MD true reference axis, and 0–8 strictly co-axial alias curves. No interpolation, no automatic value unit conversion, output unit defaults to unknown (no dimensional proof); where selects a branch value while full AST evaluation is still budgeted. prepare freezes an immutable snapshot, compute-only produces three ports (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
-    </message>
-    <message>
-        <source>prepare：{well_ref, axis, variables?, processed}；继承阶段：{source_operation_id}</source>
-        <translation>prepare: {well_ref, axis, variables?, processed}; inherited phases: {source_operation_id}</translation>
-    </message>
-    <message>
-        <source>prepare 必填：{EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}；compute-only/publish 省略</source>
-        <translation>Required for prepare: {EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}; omit for compute-only/publish</translation>
-    </message>
-    <message>
-        <source>读取曲线表达式计算成果</source>
-        <translation>Read curve expression computation results</translation>
-    </message>
-    <message>
-        <source>只读：按 summary / recipe / samples 认证读取 paleo.curve_expression 已计算或已发布成果。samples 从二进制 rows.bin 解码真实米制 MD、float64 结果或 null+numeric_status(finite/nan/pos_inf/neg_inf)、输入缺测位图与单位未验证状态；支持有界分页游标，不接受文件路径，不触发重算或显示。</source>
-        <translation>Read-only: authenticated summary/recipe/samples reads for computed or published paleo.curve_expression artifacts. samples decodes true metric MD, float64 result or null+numeric_status(finite/nan/pos_inf/neg_inf), input missing bitmask, and unverified unit status from binary rows.bin; supports bounded pagination cursors, rejects file paths, and never recomputes or displays.</translation>
-    </message>
-    <message>
-        <source>paleo.curve_expression 返回的持久 operationId</source>
-        <translation>Durable operationId returned by paleo.curve_expression</translation>
-    </message>
-    <message>
-        <source>读取视图：summary=统计摘要；recipe=完整配方与来源；samples=逐行数值与缺测位（缺省）</source>
-        <translation>Read view: summary=statistics summary; recipe=full recipe and sources; samples=row values and missingness flags (default)</translation>
-    </message>
-    <message>
-        <source>起始相对行号（0 起，仅 view=samples 且未给 cursor 时可用）</source>
-        <translation>Starting relative row index (0-based; valid only for view=samples when cursor is omitted)</translation>
-    </message>
-    <message>
-        <source>每页行数（1–%1，缺省 %2，仅 view=samples）</source>
-        <translation>Rows per page (1–%1, default %2; view=samples only)</translation>
-    </message>
-    <message>
-        <source>上一页 next_cursor（绑定作用域、视图与工件摘要）</source>
-        <translation>Previous page next_cursor (bound to scope, view, and artifact digests)</translation>
-    </message>
-    <message>
-        <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
-        <translation>Read-only authenticated paginated inspection of curve expression computation results and QC; does not trigger computation or display</translation>
-    </message>
-    <message>
-        <source>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</source>
-        <translation>Temporary main 3D view reference (from list/get; invalid after close or rebuild)</translation>
-    </message>
-    <message>
-        <source>当前已加载内容引用；换体、清空或来源重绑后必须重新读取</source>
-        <translation>Reference to the loaded content; re-read after volume change, clear, or rebind</translation>
-    </message>
-    <message>
-        <source>当前显示修订的乐观并发条件；原样回传最近 get/修改回执，stale 即零变更拒绝</source>
-        <translation>Optimistic display revision condition; return the latest get/mutation token; stale means zero-change rejection</translation>
-    </message>
-    <message>
-        <source>三维地震视图列表</source>
-        <translation>3D seismic view list</translation>
-    </message>
-    <message>
-        <source>只读分页列出宿主已登记的主三维地震实例及 loaded/unbound/unsupported/backend 状态。每页至多 16 项；不扫描全应用、不创建/显示视图、不加载地震体。</source>
-        <translation>Read-only paginated list of host-registered main 3D seismic views with loaded/unbound/unsupported/backend state. At most 16 views per page; no app-wide scan, view creation/showing, or volume loading.</translation>
-    </message>
-    <message>
-        <source>上一页 next_cursor；实例范围变化后拒绝旧游标</source>
-        <translation>Previous-page next_cursor; old cursors are rejected when the view set changes</translation>
-    </message>
-    <message>
-        <source>每页视图数（1–16）</source>
-        <translation>Views per page (1–16)</translation>
-    </message>
-    <message>
-        <source>三维地震场景状态</source>
-        <translation>3D seismic scene status</translation>
-    </message>
-    <message>
-        <source>读取当前 content_ref/state_token，以及来源、三向平面的 requested/cached/uploaded/presented、render/camera、已有层位和井、能力成本与临时覆盖。sections 限 source/planes/render/camera/horizons/wells/capabilities/overrides；horizons/wells 单节分页每页至多 32 项，cursor 由 adapter绑定实例、内容、节和实际下一项。只读元数据，不返回网格、轨迹或体数组。</source>
-        <translation>Read current content_ref/state_token plus source, three-plane requested/cached/uploaded/presented state, render/camera, existing horizons and wells, capability costs, and temporary overrides. sections are source/planes/render/camera/horizons/wells/capabilities/overrides; horizons/wells paginate at most 32 items and cursors bind instance, content, section and next item. Read-only metadata; no grids, trajectories or volume arrays.</translation>
-    </message>
-    <message>
-        <source>主三维视图临时引用</source>
-        <translation>Temporary main 3D view reference</translation>
-    </message>
-    <message>
-        <source>要读取的有限节；缺省由 adapter 返回标准摘要</source>
-        <translation>Finite sections to read; adapter returns the standard summary by default</translation>
-    </message>
-    <message>
-        <source>仅用于 sections 恰为 horizons 或 wells 的单节续页</source>
-        <translation>Only for continuation when sections is exactly horizons or wells</translation>
-    </message>
-    <message>
-        <source>叠加对象分页大小（1–32）</source>
-        <translation>Overlay page size (1–32)</translation>
-    </message>
-    <message>
-        <source>检查三维缓存平面像元</source>
-        <translation>Inspect 3D cache plane pixels</translation>
-    </message>
-    <message>
-        <source>按 view/content/plane 引用读取当前三向 seismic cache 的 1–64 个明确 buffer row/column 点。逐点返回原缓存有限浮点值或 null、data-valid、缓存质量及显示管线标识；NaN/Inf 不变成 0。不读源体，不接受世界坐标/bbox/插值/文件偏移，不承诺屏幕最终颜色或原始体精确坐标。可选 cursor 只能续传完全相同的点请求，并由 adapter 校验绑定。</source>
-        <translation>Read 1–64 explicit buffer row/column points from the current three-way seismic cache by view/content/plane reference. Return original cached finite values or null, data-valid, cache quality and display-pipeline markers per point; NaN/Inf is not changed to 0. No source-volume read, world coordinates/bbox/interpolation/file offsets, screen final color or exact source-body coordinates. Optional cursor continues the identical point request under adapter validation.</translation>
-    </message>
-    <message>
-        <source>当前内容引用</source>
-        <translation>Current content reference</translation>
-    </message>
-    <message>
-        <source>本族 get 返回的当前缓存平面引用</source>
-        <translation>Current cache-plane reference returned by this family get</translation>
-    </message>
-    <message>
-        <source>1–64 个 {row,column}，均为非负安全整数</source>
-        <translation>1–64 non-negative safe {row,column} integers</translation>
-    </message>
-    <message>
-        <source>同一点请求的有界续页游标</source>
-        <translation>Bounded continuation cursor for the identical point request</translation>
-    </message>
-    <message>
-        <source>调整三维地震相机</source>
-        <translation>Adjust the 3D seismic camera</translation>
-    </message>
-    <message>
-        <source>临时修改当前支持场景的相机，preset=isometric/top/front/side、fit=true、完整 camera {yaw,pitch,distance,target:{x,y,z}} 三者严格互斥。显式值仅是有界归一 scene frame，不是世界坐标、深度或鼠标事件。回执区分 accepted/applied/presented/hidden/pending 与实际读回；CPU fallback、未就绪 GL、用户拖动或惯性期间如实拒绝。</source>
-        <translation>Temporarily adjust the camera in a supported scene. preset=isometric/top/front/side, fit=true, or a complete camera {yaw,pitch,distance,target:{x,y,z}} are mutually exclusive. Explicit values use a bounded normalized scene frame, not world coordinates, depth or mouse events. Receipts distinguish accepted/applied/presented/hidden/pending and actual readback; CPU fallback, unready GL, user drag or inertia are rejected truthfully.</translation>
-    </message>
-    <message>
-        <source>原生相机预设</source>
-        <translation>Native camera preset</translation>
-    </message>
-    <message>
-        <source>仅 true：按当前已载几何与视口纵横比适应</source>
-        <translation>Only true: fit current loaded geometry and viewport aspect</translation>
-    </message>
-    <message>
-        <source>完整 scene-space 相机组；不提供惯性或世界坐标</source>
-        <translation>Complete scene-space camera group; no inertia or world coordinates</translation>
-    </message>
-    <message>
-        <source>调整三维地震渲染</source>
-        <translation>Adjust 3D seismic rendering</translation>
-    </message>
-    <message>
-        <source>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 minimum&lt;maximum 的有限 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</source>
-        <translation>A finite patch with at least one of: existing inline/crossline/time plane visibility (unique slots), frame_visible, a host-discovered colormap preset/optional invert, slice_alpha 0.05–1, or a finite value_range with minimum&lt;maximum. Validate the whole patch before merged recolor/upload; do not fetch slices to show, change cached values to NaN, or conflate GPU alpha with cached rgba alpha. Adapter truthfully decides TF coupling, fallback support and presentation.</translation>
-    </message>
-    <message>
-        <source>至多三项 {slot:inline|crossline|time,visible:bool}</source>
-        <translation>At most three {slot:inline|crossline|time,visible:bool} entries</translation>
-    </message>
-    <message>
-        <source>三维平面框架显隐</source>
-        <translation>3D plane frame visibility</translation>
-    </message>
-    <message>
-        <source>{preset:有界标识,invert?:bool}</source>
-        <translation>{preset:bounded identifier,invert?:bool}</translation>
-    </message>
-    <message>
-        <source>GPU 全局切片不透明度（0.05–1）</source>
-        <translation>GPU global slice opacity (0.05–1)</translation>
-    </message>
-    <message>
-        <source>{minimum,maximum} 有限幅值范围，minimum&lt;maximum</source>
-        <translation>{minimum,maximum} finite value range, minimum&lt;maximum</translation>
-    </message>
-    <message>
-        <source>调整三维地震传递函数</source>
-        <translation>Adjust the 3D seismic transfer function</translation>
-    </message>
-    <message>
-        <source>action 四选一：enable/disable 不带 preset_id/stops；preset 必须有宿主发现的 preset_id 且不带 stops；custom 必须有 2–16 个 stops 且不带 preset_id。每点 {position,alpha,rgb}，position/alpha 为 0–1 有限数，rgb 恰三个 0–255 整数，位置从 0 到 1 严格递增。复用原生 TF 管线；CPU fallback 不支持，不伪称 256 色量化等于振幅精度或仅消耗一个 LUT。</source>
-        <translation>action is one of enable/disable without preset_id/stops; preset requires a host-discovered preset_id and no stops; custom requires 2–16 stops and no preset_id. Each {position,alpha,rgb} has finite 0–1 position/alpha and exactly three 0–255 integer channels, with positions strictly increasing from 0 to 1. Reuses the native TF pipeline; CPU fallback is unsupported, and 256-level quantization is not amplitude precision or just a LUT cost.</translation>
-    </message>
-    <message>
-        <source>enable|disable|preset|custom</source>
-        <translation>enable|disable|preset|custom</translation>
-    </message>
-    <message>
-        <source>action=preset 时必填的宿主预设标识</source>
-        <translation>Required host preset identifier when action=preset</translation>
-    </message>
-    <message>
-        <source>action=custom 时必填的 2–16 个严格控制点</source>
-        <translation>Required 2–16 strict control stops when action=custom</translation>
-    </message>
-    <message>
-        <source>调整三维层位与井显隐</source>
-        <translation>Adjust 3D horizon and well visibility</translation>
-    </message>
-    <message>
-        <source>有限 patch 至少一项：horizons（至多 64 个不重复 {row_ref,visible}）、horizons_visible、wells_visible、well_labels_visible。只控制当前 native 场景已有对象；row_ref 区分重名行，不接名称/查询，不添加、重算或重新查井/层位。单项开而全局关时读回实际未呈现；fallback 不伪造三维效果。</source>
-        <translation>A finite patch with at least one of: horizons (up to 64 unique {row_ref,visible}), horizons_visible, wells_visible, well_labels_visible. Controls only existing native-scene objects; row_ref distinguishes duplicate names, accepts no names/queries, and does not add, recompute or re-query wells/horizons. An item-on/global-off state reads back as not presented; fallback does not fake 3D effects.</translation>
-    </message>
-    <message>
-        <source>已有层位行引用的显隐 patch</source>
-        <translation>Visibility patch for existing horizon row references</translation>
-    </message>
-    <message>
-        <source>已有层位全局显隐</source>
-        <translation>Existing horizons global visibility</translation>
-    </message>
-    <message>
-        <source>已驻留井轨迹显隐</source>
-        <translation>Existing well trajectory visibility</translation>
-    </message>
-    <message>
-        <source>现有井名标签显隐</source>
-        <translation>Existing well label visibility</translation>
-    </message>
-    <message>
-        <source>清除三维显示临时覆盖</source>
-        <translation>Clear temporary 3D display overrides</translation>
-    </message>
-    <message>
-        <source>仅归还当前内容中仍归本族所有的字段组，返回 restored/taken_over/no_change 与真实呈现状态。用户已接管项保持用户值；不用整份旧快照覆盖后续修改，不清解释对象、书签或全部 UI 状态。同一内容的最新 token 下无覆盖可幂等 no_change；旧 token 仍 stale。</source>
-        <translation>Restore only field groups still owned by this family on the current content, returning restored/taken_over/no_change and true presentation state. User-taken groups keep user values; no whole old snapshot overwrite, interpretation clearing, bookmark change or UI reset. With the latest token on the same content, no overrides returns idempotent no_change; old tokens remain stale.</translation>
-    </message>
+        <message>
+            <source>原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好</source>
+            <translation>Observe, navigate by line number and apply temporary display tweaks on the native seismic section: queries are always Read; navigation and display edits go through the host Read|Presentation gate; temporary display is never persisted</translation>
+        </message>
+        <message>
+            <source> · 回合边界切换中</source>
+            <translation> · switching at turn boundary</translation>
+        </message>
+        <message>
+            <source> · 最近拒绝：%1</source>
+            <translation> · last rejected: %1</translation>
+        </message>
+        <message>
+            <source>切换方式：replace/add/remove</source>
+            <translation>Selection mode: replace/add/remove</translation>
+        </message>
+        <message>
+            <source>切换方式：replace=用给定精确工具集合替换当前额外声明（保留受保护核心，允许空集收拢）；add=增量追加；remove=从当前声明移除（禁止移除受保护核心）</source>
+            <translation>Selection mode: replace=replace optional declarations with the given exact tool set (keeps protected core tools; empty array collapses back to core); add=append incrementally; remove=remove from current declarations (protected core tools cannot be removed)</translation>
+        </message>
+        <message>
+            <source>声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限</source>
+            <translation>Switch budgeted tool declarations (replace/add/remove), taking effect at the turn boundary; grants no execution permission</translation>
+        </message>
+        <message>
+            <source>工具声明 r%1：%2/%3 项（%4）</source>
+            <translation>Tool declarations r%1: %2/%3 (%4)</translation>
+        </message>
+        <message>
+            <source>按需切换可用工具声明</source>
+            <translation>Switch declared tools on demand</translation>
+        </message>
+        <message>
+            <source>按预算声明下一回合可供调用的精确工具集合（mode=replace/add/remove，单次≤32个精确工具名）。声明变更在本轮工具组执行并落盘结束后，于下一回合边界与 Pi 校验接通，不发送伪造用户消息；只读核心工具（capability_inspect/read_result/select_tools）受保护不可移除。本工具只调整声明预算，不授予执行权限、不豁免宿主门禁。</source>
+            <translation>Declare the exact budgeted set of callable tools for the next model round (mode=replace/add/remove, up to 32 exact tool names per call). Changes apply at the next turn boundary after the current tool group finishes and persists, verified with Pi without injecting fake user messages; read-only core tools (capability_inspect/read_result/select_tools) are protected and cannot be removed. Adjusts declaration budgets only; grants no execution permission or host gate exemption.</translation>
+        </message>
+        <message>
+            <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
+            <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
+        </message>
+        <message>
+            <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+            <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+            <source>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</source>
+            <translation>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</translation>
+        </message>
+        <message>
+            <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
+            <translation>Starting sample index (0-based canonical decimal string to prevent integer precision loss)</translation>
+        </message>
+        <message>
+            <source>表达式数学别名 [A-Za-z_][A-Za-z0-9_]{0,31}（不与保留函数重名）</source>
+            <translation>Expression mathematical alias [A-Za-z_][A-Za-z0-9_]{0,31} (must not collide with reserved function names)</translation>
+        </message>
+        <message>
+            <source>query_project(wells/well_details) 返回的完整 well_ref 对象</source>
+            <translation>Full well_ref object returned by query_project(wells/well_details)</translation>
+        </message>
+        <message>
+            <source>0–8 个别名绑定（常量表达式可空数组或省略；与 axis 严格同井/同基准/逐点同 MD）</source>
+            <translation>0–8 alias bindings (empty array or omitted for constant expressions; strictly same well, same datum, and point-by-point identical MD as axis)</translation>
+        </message>
+        <message>
+            <source>true=处理值，false=原始值；均保留源质量位</source>
+            <translation>true=processed values, false=raw values; both preserve source quality flags</translation>
+        </message>
+        <message>
+            <source>受限 curveexpr 数学表达式（≤4096 UTF-8 字节、≤1024 AST 节点、深度≤128；仅十进制常量/+ - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; || 及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp；非短路求值）</source>
+            <translation>Restricted curveexpr mathematical expression (≤4096 UTF-8 bytes, ≤1024 AST nodes, depth ≤128; decimal constants, + - * / ^ ! == != &lt; &lt;= &gt; &gt;= &amp;&amp; ||, and where/min/max/abs/ln/log10/sqrt/exp/pow/clamp only; eager non-short-circuiting evaluation)</translation>
+        </message>
+        <message>
+            <source>输出助记符 [A-Za-z][A-Za-z0-9_]{0,15}（不能为 DEPT/VALID）</source>
+            <translation>Output mnemonic [A-Za-z][A-Za-z0-9_]{0,15} (cannot be DEPT/VALID)</translation>
+        </message>
+        <message>
+            <source>可选单行输出说明（≤256 字节）</source>
+            <translation>Optional single-line output description (≤256 bytes)</translation>
+        </message>
+        <message>
+            <source>可选输出单位注记（≤64 字节；状态恒为 caller_declared_unverified 且不做量纲证明，LAS 权威单位留空）</source>
+            <translation>Optional output unit annotation (≤64 bytes; status is always caller_declared_unverified without dimensional proof, authoritative LAS unit stays empty)</translation>
+        </message>
+        <message>
+            <source>测井曲线受限表达式计算</source>
+            <translation>Restricted well log curve expression computation</translation>
+        </message>
+        <message>
+            <source>在明确 WellRef、已声明 MD 真实参考轴（axis）及 0–8 个严格同轴曲线别名上，使用既有纯 C++ 受限 curveexpr DSL（四则/幂/比较/三值逻辑及 where/min/max/abs/ln/log10/sqrt/exp/pow/clamp）逐点计算一条派生曲线。不插值、不自动换算值单位、输出单位默认 unknown（不证明量纲）；where 返回选中支，但全 AST 仍求值计成本。prepare 冻结不可变快照，compute-only 产出三端口（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+            <translation>Computes one derived curve point-by-point using the existing pure C++ restricted curveexpr DSL (arithmetic, power, comparisons, 3-valued logic, and where/min/max/abs/ln/log10/sqrt/exp/pow/clamp) over an explicit WellRef, declared MD true reference axis, and 0–8 strictly co-axial alias curves. No interpolation, no automatic value unit conversion, output unit defaults to unknown (no dimensional proof); where selects a branch value while full AST evaluation is still budgeted. prepare freezes an immutable snapshot, compute-only produces three ports (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
+        </message>
+        <message>
+            <source>prepare：{well_ref, axis, variables?, processed}；继承阶段：{source_operation_id}</source>
+            <translation>prepare: {well_ref, axis, variables?, processed}; inherited phases: {source_operation_id}</translation>
+        </message>
+        <message>
+            <source>prepare 必填：{EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}；compute-only/publish 省略</source>
+            <translation>Required for prepare: {EXPRESSION, OUTPUT_MNEMONIC, OUTPUT_DESCRIPTION?, OUTPUT_UNIT_ANNOTATION?}; omit for compute-only/publish</translation>
+        </message>
+        <message>
+            <source>读取曲线表达式计算成果</source>
+            <translation>Read curve expression computation results</translation>
+        </message>
+        <message>
+            <source>只读：按 summary / recipe / samples 认证读取 paleo.curve_expression 已计算或已发布成果。samples 从二进制 rows.bin 解码真实米制 MD、float64 结果或 null+numeric_status(finite/nan/pos_inf/neg_inf)、输入缺测位图与单位未验证状态；支持有界分页游标，不接受文件路径，不触发重算或显示。</source>
+            <translation>Read-only: authenticated summary/recipe/samples reads for computed or published paleo.curve_expression artifacts. samples decodes true metric MD, float64 result or null+numeric_status(finite/nan/pos_inf/neg_inf), input missing bitmask, and unverified unit status from binary rows.bin; supports bounded pagination cursors, rejects file paths, and never recomputes or displays.</translation>
+        </message>
+        <message>
+            <source>paleo.curve_expression 返回的持久 operationId</source>
+            <translation>Durable operationId returned by paleo.curve_expression</translation>
+        </message>
+        <message>
+            <source>读取视图：summary=统计摘要；recipe=完整配方与来源；samples=逐行数值与缺测位（缺省）</source>
+            <translation>Read view: summary=statistics summary; recipe=full recipe and sources; samples=row values and missingness flags (default)</translation>
+        </message>
+        <message>
+            <source>起始相对行号（0 起，仅 view=samples 且未给 cursor 时可用）</source>
+            <translation>Starting relative row index (0-based; valid only for view=samples when cursor is omitted)</translation>
+        </message>
+        <message>
+            <source>每页行数（1–%1，缺省 %2，仅 view=samples）</source>
+            <translation>Rows per page (1–%1, default %2; view=samples only)</translation>
+        </message>
+        <message>
+            <source>上一页 next_cursor（绑定作用域、视图与工件摘要）</source>
+            <translation>Previous page next_cursor (bound to scope, view, and artifact digests)</translation>
+        </message>
+        <message>
+            <source>只读认证分页读取曲线表达式计算成果与 QC；不触发计算或显示</source>
+            <translation>Read-only authenticated paginated inspection of curve expression computation results and QC; does not trigger computation or display</translation>
+        </message>
+        <message>
+            <source>主三维视图临时引用（取自本族 list/get；关闭或重建即失效）</source>
+            <translation>Temporary main 3D view reference (from list/get; invalid after close or rebuild)</translation>
+        </message>
+        <message>
+            <source>当前已加载内容引用；换体、清空或来源重绑后必须重新读取</source>
+            <translation>Reference to the loaded content; re-read after volume change, clear, or rebind</translation>
+        </message>
+        <message>
+            <source>当前显示修订的乐观并发条件；原样回传最近 get/修改回执，stale 即零变更拒绝</source>
+            <translation>Optimistic display revision condition; return the latest get/mutation token; stale means zero-change rejection</translation>
+        </message>
+        <message>
+            <source>三维地震视图列表</source>
+            <translation>3D seismic view list</translation>
+        </message>
+        <message>
+            <source>只读分页列出宿主已登记的主三维地震实例及 loaded/unbound/unsupported/backend 状态。每页至多 16 项；不扫描全应用、不创建/显示视图、不加载地震体。</source>
+            <translation>Read-only paginated list of host-registered main 3D seismic views with loaded/unbound/unsupported/backend state. At most 16 views per page; no app-wide scan, view creation/showing, or volume loading.</translation>
+        </message>
+        <message>
+            <source>上一页 next_cursor；实例范围变化后拒绝旧游标</source>
+            <translation>Previous-page next_cursor; old cursors are rejected when the view set changes</translation>
+        </message>
+        <message>
+            <source>每页视图数（1–16）</source>
+            <translation>Views per page (1–16)</translation>
+        </message>
+        <message>
+            <source>三维地震场景状态</source>
+            <translation>3D seismic scene status</translation>
+        </message>
+        <message>
+            <source>读取当前 content_ref/state_token，以及来源、三向平面的 requested/cached/uploaded/presented、render/camera、已有层位和井、能力成本与临时覆盖。sections 限 source/planes/render/camera/horizons/wells/capabilities/overrides；horizons/wells 单节分页每页至多 32 项，cursor 由 adapter绑定实例、内容、节和实际下一项。只读元数据，不返回网格、轨迹或体数组。</source>
+            <translation>Read current content_ref/state_token plus source, three-plane requested/cached/uploaded/presented state, render/camera, existing horizons and wells, capability costs, and temporary overrides. sections are source/planes/render/camera/horizons/wells/capabilities/overrides; horizons/wells paginate at most 32 items and cursors bind instance, content, section and next item. Read-only metadata; no grids, trajectories or volume arrays.</translation>
+        </message>
+        <message>
+            <source>主三维视图临时引用</source>
+            <translation>Temporary main 3D view reference</translation>
+        </message>
+        <message>
+            <source>要读取的有限节；缺省由 adapter 返回标准摘要</source>
+            <translation>Finite sections to read; adapter returns the standard summary by default</translation>
+        </message>
+        <message>
+            <source>仅用于 sections 恰为 horizons 或 wells 的单节续页</source>
+            <translation>Only for continuation when sections is exactly horizons or wells</translation>
+        </message>
+        <message>
+            <source>叠加对象分页大小（1–32）</source>
+            <translation>Overlay page size (1–32)</translation>
+        </message>
+        <message>
+            <source>检查三维缓存平面像元</source>
+            <translation>Inspect 3D cache plane pixels</translation>
+        </message>
+        <message>
+            <source>按 view/content/plane 引用读取当前三向 seismic cache 的 1–64 个明确 buffer row/column 点。逐点返回原缓存有限浮点值或 null、data-valid、缓存质量及显示管线标识；NaN/Inf 不变成 0。不读源体，不接受世界坐标/bbox/插值/文件偏移，不承诺屏幕最终颜色或原始体精确坐标。可选 cursor 只能续传完全相同的点请求，并由 adapter 校验绑定。</source>
+            <translation>Read 1–64 explicit buffer row/column points from the current three-way seismic cache by view/content/plane reference. Return original cached finite values or null, data-valid, cache quality and display-pipeline markers per point; NaN/Inf is not changed to 0. No source-volume read, world coordinates/bbox/interpolation/file offsets, screen final color or exact source-body coordinates. Optional cursor continues the identical point request under adapter validation.</translation>
+        </message>
+        <message>
+            <source>当前内容引用</source>
+            <translation>Current content reference</translation>
+        </message>
+        <message>
+            <source>本族 get 返回的当前缓存平面引用</source>
+            <translation>Current cache-plane reference returned by this family get</translation>
+        </message>
+        <message>
+            <source>1–64 个 {row,column}，均为非负安全整数</source>
+            <translation>1–64 non-negative safe {row,column} integers</translation>
+        </message>
+        <message>
+            <source>同一点请求的有界续页游标</source>
+            <translation>Bounded continuation cursor for the identical point request</translation>
+        </message>
+        <message>
+            <source>调整三维地震相机</source>
+            <translation>Adjust the 3D seismic camera</translation>
+        </message>
+        <message>
+            <source>临时修改当前支持场景的相机，preset=isometric/top/front/side、fit=true、完整 camera {yaw,pitch,distance,target:{x,y,z}} 三者严格互斥。显式值仅是有界归一 scene frame，不是世界坐标、深度或鼠标事件。回执区分 accepted/applied/presented/hidden/pending 与实际读回；CPU fallback、未就绪 GL、用户拖动或惯性期间如实拒绝。</source>
+            <translation>Temporarily adjust the camera in a supported scene. preset=isometric/top/front/side, fit=true, or a complete camera {yaw,pitch,distance,target:{x,y,z}} are mutually exclusive. Explicit values use a bounded normalized scene frame, not world coordinates, depth or mouse events. Receipts distinguish accepted/applied/presented/hidden/pending and actual readback; CPU fallback, unready GL, user drag or inertia are rejected truthfully.</translation>
+        </message>
+        <message>
+            <source>原生相机预设</source>
+            <translation>Native camera preset</translation>
+        </message>
+        <message>
+            <source>仅 true：按当前已载几何与视口纵横比适应</source>
+            <translation>Only true: fit current loaded geometry and viewport aspect</translation>
+        </message>
+        <message>
+            <source>完整 scene-space 相机组；不提供惯性或世界坐标</source>
+            <translation>Complete scene-space camera group; no inertia or world coordinates</translation>
+        </message>
+        <message>
+            <source>调整三维地震渲染</source>
+            <translation>Adjust 3D seismic rendering</translation>
+        </message>
+        <message>
+            <source>有限 patch 至少一项：现有 inline/crossline/time 平面显隐（slot 不重复）、frame_visible、宿主发现的 colormap preset/可选 invert、slice_alpha 0.05–1、或 minimum&lt;maximum 的有限 value_range。先整体校验再合并重着色/上传；不为 show 取新切片，不把缓存值改成 NaN，不把 GPU alpha 与缓存 rgba alpha 混同。TF 耦合、fallback 支持域和呈现事实由 adapter 如实裁决。</source>
+            <translation>A finite patch with at least one of: existing inline/crossline/time plane visibility (unique slots), frame_visible, a host-discovered colormap preset/optional invert, slice_alpha 0.05–1, or a finite value_range with minimum&lt;maximum. Validate the whole patch before merged recolor/upload; do not fetch slices to show, change cached values to NaN, or conflate GPU alpha with cached rgba alpha. Adapter truthfully decides TF coupling, fallback support and presentation.</translation>
+        </message>
+        <message>
+            <source>至多三项 {slot:inline|crossline|time,visible:bool}</source>
+            <translation>At most three {slot:inline|crossline|time,visible:bool} entries</translation>
+        </message>
+        <message>
+            <source>三维平面框架显隐</source>
+            <translation>3D plane frame visibility</translation>
+        </message>
+        <message>
+            <source>{preset:有界标识,invert?:bool}</source>
+            <translation>{preset:bounded identifier,invert?:bool}</translation>
+        </message>
+        <message>
+            <source>GPU 全局切片不透明度（0.05–1）</source>
+            <translation>GPU global slice opacity (0.05–1)</translation>
+        </message>
+        <message>
+            <source>{minimum,maximum} 有限幅值范围，minimum&lt;maximum</source>
+            <translation>{minimum,maximum} finite value range, minimum&lt;maximum</translation>
+        </message>
+        <message>
+            <source>调整三维地震传递函数</source>
+            <translation>Adjust the 3D seismic transfer function</translation>
+        </message>
+        <message>
+            <source>action 四选一：enable/disable 不带 preset_id/stops；preset 必须有宿主发现的 preset_id 且不带 stops；custom 必须有 2–16 个 stops 且不带 preset_id。每点 {position,alpha,rgb}，position/alpha 为 0–1 有限数，rgb 恰三个 0–255 整数，位置从 0 到 1 严格递增。复用原生 TF 管线；CPU fallback 不支持，不伪称 256 色量化等于振幅精度或仅消耗一个 LUT。</source>
+            <translation>action is one of enable/disable without preset_id/stops; preset requires a host-discovered preset_id and no stops; custom requires 2–16 stops and no preset_id. Each {position,alpha,rgb} has finite 0–1 position/alpha and exactly three 0–255 integer channels, with positions strictly increasing from 0 to 1. Reuses the native TF pipeline; CPU fallback is unsupported, and 256-level quantization is not amplitude precision or just a LUT cost.</translation>
+        </message>
+        <message>
+            <source>enable|disable|preset|custom</source>
+            <translation>enable|disable|preset|custom</translation>
+        </message>
+        <message>
+            <source>action=preset 时必填的宿主预设标识</source>
+            <translation>Required host preset identifier when action=preset</translation>
+        </message>
+        <message>
+            <source>action=custom 时必填的 2–16 个严格控制点</source>
+            <translation>Required 2–16 strict control stops when action=custom</translation>
+        </message>
+        <message>
+            <source>调整三维层位与井显隐</source>
+            <translation>Adjust 3D horizon and well visibility</translation>
+        </message>
+        <message>
+            <source>有限 patch 至少一项：horizons（至多 64 个不重复 {row_ref,visible}）、horizons_visible、wells_visible、well_labels_visible。只控制当前 native 场景已有对象；row_ref 区分重名行，不接名称/查询，不添加、重算或重新查井/层位。单项开而全局关时读回实际未呈现；fallback 不伪造三维效果。</source>
+            <translation>A finite patch with at least one of: horizons (up to 64 unique {row_ref,visible}), horizons_visible, wells_visible, well_labels_visible. Controls only existing native-scene objects; row_ref distinguishes duplicate names, accepts no names/queries, and does not add, recompute or re-query wells/horizons. An item-on/global-off state reads back as not presented; fallback does not fake 3D effects.</translation>
+        </message>
+        <message>
+            <source>已有层位行引用的显隐 patch</source>
+            <translation>Visibility patch for existing horizon row references</translation>
+        </message>
+        <message>
+            <source>已有层位全局显隐</source>
+            <translation>Existing horizons global visibility</translation>
+        </message>
+        <message>
+            <source>已驻留井轨迹显隐</source>
+            <translation>Existing well trajectory visibility</translation>
+        </message>
+        <message>
+            <source>现有井名标签显隐</source>
+            <translation>Existing well label visibility</translation>
+        </message>
+        <message>
+            <source>清除三维显示临时覆盖</source>
+            <translation>Clear temporary 3D display overrides</translation>
+        </message>
+        <message>
+            <source>仅归还当前内容中仍归本族所有的字段组，返回 restored/taken_over/no_change 与真实呈现状态。用户已接管项保持用户值；不用整份旧快照覆盖后续修改，不清解释对象、书签或全部 UI 状态。同一内容的最新 token 下无覆盖可幂等 no_change；旧 token 仍 stale。</source>
+            <translation>Restore only field groups still owned by this family on the current content, returning restored/taken_over/no_change and true presentation state. User-taken groups keep user values; no whole old snapshot overwrite, interpretation clearing, bookmark change or UI reset. With the latest token on the same content, no overrides returns idempotent no_change; old tokens remain stale.</translation>
+        </message>
         <message>
             <source>已加载主三维场景的观察、有限缓存点检查与临时显示调整：查询恒 Read，修改经宿主 Read|Presentation 门；不取片、不载入体、不写持久偏好</source>
             <translation>Observe the loaded main 3D scene, inspect limited cached pixels and apply temporary display changes: queries are always Read; changes pass the host Read|Presentation gate; no slice fetch, volume load or persistent preference write</translation>
@@ -43313,292 +43442,517 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>1–64 non-negative 32-bit {row,column} integers</translation>
         </message>
         <message>
-        <source>effective_tops 是否附带原始加载分层计数与摘要</source>
-        <translation>Whether effective_tops includes raw loaded tops counts and summary</translation>
-    </message>
+            <source>effective_tops 是否附带原始加载分层计数与摘要</source>
+            <translation>Whether effective_tops includes raw loaded tops counts and summary</translation>
+        </message>
+        <message>
+            <source>fit=适应窗口；window=显式显示深度区间</source>
+            <translation>fit = fit to window; window = explicit display depth interval</translation>
+        </message>
+        <message>
+            <source>下一页游标</source>
+            <translation>Next-page cursor</translation>
+        </message>
+        <message>
+            <source>临时调整纸面主题（classic/colored/print）、井距模式（equal/proportional）与平均缝宽（48–600 px；开地震 ≥140）。不重排井序，不重新取数，不写入持久偏好。</source>
+            <translation>Temporarily adjust paper theme (classic/colored/print), well spacing mode (equal/proportional) and average gap width (48–600 px; ≥140 when seismic is enabled). Does not reorder wells, re-fetch data or write persistent preferences.</translation>
+        </message>
+        <message>
+            <source>主连井图件临时句柄（来自 paleo.section_view_list；关闭重开即失效）</source>
+            <translation>Temporary handle of the main well-section view (from paleo.section_view_list; invalidated when closed and reopened)</translation>
+        </message>
+        <message>
+            <source>井距模式：equal=等距，proportional=坐标比例（仅显示比例）</source>
+            <translation>Well spacing mode: equal = uniform gap, proportional = coordinate-proportional (display-only scaling)</translation>
+        </message>
+        <message>
+            <source>分页候选种类：wells/tracks/datum_candidates/gaps</source>
+            <translation>Paged candidate kind: wells/tracks/datum_candidates/gaps</translation>
+        </message>
+        <message>
+            <source>分页游标</source>
+            <translation>Pagination cursor</translation>
+        </message>
+        <message>
+            <source>列出已加载连井图件</source>
+            <translation>List loaded well-section views</translation>
+        </message>
+        <message>
+            <source>只读列举主连井面板及状态（ready/busy/empty/hidden），签发临时 view_ref。不打开窗口、不选井、不读取文件、不登记栅状子图。</source>
+            <translation>Read-only listing of the main well-section panel and its state (ready/busy/empty/hidden), issuing a temporary view_ref. Never opens windows, selects wells, reads files or registers fence sub-panels.</translation>
+        </message>
+        <message>
+            <source>只读获取当前已接管主连井图件的 content_ref、state_token、frame_ref、井序、轨道与曲线句柄、基准面、布局、实际视窗及可分页候选。不触发取数或图片解码。</source>
+            <translation>Read-only fetch of content_ref, state_token, frame_ref, well order, track and curve handles, datum, layout, actual viewport and pageable candidates for the adopted main well-section view. Triggers no data fetch or image decoding.</translation>
+        </message>
+        <message>
+            <source>可选清除组列表：theme/spacing/gap/tracks/datum/window（省略=全部）</source>
+            <translation>Optional override groups to clear: theme/spacing/gap/tracks/datum/window (omit for all)</translation>
+        </message>
+        <message>
+            <source>图件内容句柄（来自最近一次 section_view_get/inspect/修改回执；换井或地震刷新即失效）</source>
+            <translation>Section content handle (from the latest section_view_get/inspect/mutation receipt; invalidated when wells change or seismic strip refreshes tops)</translation>
+        </message>
+        <message>
+            <source>在当前 MD/TVD 深度域内临时切换 depth/elevation/flatten，不切换深度域或改写源深度。elevation 检查各井有限 KB（0 合法）；flatten 仅接受有效 datum_ref，缺顶或同名多顶在提交前拒绝。</source>
+            <translation>Temporarily switch depth/elevation/flatten within the current MD/TVD domain without changing depth domain or rewriting source depths. elevation validates finite KB per well (0 allowed); flatten requires an eligible datum_ref and rejects missing or duplicate tops before applying.</translation>
+        </message>
+        <message>
+            <source>基准面模式：depth/elevation/flatten</source>
+            <translation>Datum mode: depth/elevation/flatten</translation>
+        </message>
+        <message>
+            <source>对已登记轨道/曲线句柄做临时显示投影：道宽（24–200 px）、临时显隐、道序、曲线量程（min&lt;max）、对数刻度（min&gt;0）与颜色（#RRGGBB）。保持原数据依赖，不增删轨道或触发取数；活动图片道期间拒绝变更。</source>
+            <translation>Apply a temporary display projection to registered track/curve handles: track width (24–200 px), temporary visibility, order, curve range (min&lt;max), log scale (min&gt;0) and color (#RRGGBB). Preserves underlying data dependencies without adding/removing tracks or fetching data; rejected while an image track is active.</translation>
+        </message>
+        <message>
+            <source>已加载主连井图件的结构化检查与临时显示调整：查询与检查效果恒 Read，显示修改经宿主 Read|Presentation 门；临时覆盖不写入持久配置或工程库</source>
+            <translation>Structured inspection and temporary display adjustments for the loaded main well section: read/inspect calls require Read, display edits pass the host Read|Presentation gate, and temporary overrides are never persisted to settings or project store</translation>
+        </message>
+        <message>
+            <source>平均缝宽（px，%1–%2）</source>
+            <translation>Average gap width (px, %1–%2)</translation>
+        </message>
+        <message>
+            <source>拉平候选句柄（mode=flatten 时必填，取自 datum_candidates）</source>
+            <translation>Flatten candidate handle (required when mode=flatten; from datum_candidates)</translation>
+        </message>
+        <message>
+            <source>按组清除当前连井图件中仍归助手所有的临时显示覆盖，归还用户基底；已被用户在原生界面接管的组保持用户值。幂等返回 restored/taken_over 与新 state_token。</source>
+            <translation>Clear assistant-owned temporary display overrides on the current well section by group and restore user base values; groups taken over by user actions retain user values. Idempotently returns restored/taken_over and a fresh state_token.</translation>
+        </message>
+        <message>
+            <source>显示修订令牌（来自同一图件最近一次 section_view_get/inspect/修改回执）</source>
+            <translation>Display revision token (from the latest section_view_get/inspect/mutation receipt of the same view)</translation>
+        </message>
+        <message>
+            <source>显示坐标框架句柄（window 模式必填）</source>
+            <translation>Display coordinate frame handle (required in window mode)</translation>
+        </message>
+        <message>
+            <source>显示深度底界（m，须大于 display_top）</source>
+            <translation>Bottom display depth (m; must be greater than display_top)</translation>
+        </message>
+        <message>
+            <source>显示深度顶界（m，window 模式必填）</source>
+            <translation>Top display depth (m; required in window mode)</translation>
+        </message>
+        <message>
+            <source>有界只读检查当前绘制状态：effective_tops=有效层顶及场景坐标与来源种类，gap_links=井间有效连线与改接状态，curve_availability=已载曲线元数据摘要。严格区分原始分层与地震对比替换层顶，无测斜不伪造 TVD。</source>
+            <translation>Bounded read-only inspection of current rendered state: effective_tops = effective tops with scene coordinates and source kind, gap_links = effective inter-well links and overrides, curve_availability = metadata summary of loaded curves. Distinguishes loaded tops from seismic correlation tops and never fabricates TVD without a valid survey.</translation>
+        </message>
+        <message>
+            <source>检查类别：effective_tops/gap_links/curve_availability</source>
+            <translation>Inspection kind: effective_tops/gap_links/curve_availability</translation>
+        </message>
+        <message>
+            <source>检查连井图件结构化事实</source>
+            <translation>Inspect structured well-section facts</translation>
+        </message>
+        <message>
+            <source>每页条目（1–%1）</source>
+            <translation>Items per page (1–%1)</translation>
+        </message>
+        <message>
+            <source>清除连井图件临时显示覆盖</source>
+            <translation>Clear temporary well-section display overrides</translation>
+        </message>
+        <message>
+            <source>纸面主题预设</source>
+            <translation>Paper theme preset</translation>
+        </message>
+        <message>
+            <source>读取连井图件状态</source>
+            <translation>Read well-section view state</translation>
+        </message>
+        <message>
+            <source>调整连井图件基准面</source>
+            <translation>Adjust well-section datum</translation>
+        </message>
+        <message>
+            <source>调整连井图件布局与主题</source>
+            <translation>Adjust well-section layout and theme</translation>
+        </message>
+        <message>
+            <source>调整连井图件显示视窗</source>
+            <translation>Adjust well-section display window</translation>
+        </message>
+        <message>
+            <source>调整连井既有轨道显示</source>
+            <translation>Adjust existing well-section track display</translation>
+        </message>
+        <message>
+            <source>调整连井视窗：fit=原生适应窗口，window=带当前 frame_ref 的显示深度区间 [m]；可选 start_well_ref/end_well_ref 限定当前井序中的连续井范围并水平滚动。改基准面后旧 frame_ref 失效。</source>
+            <translation>Adjust well-section viewport: fit = native fit-to-window; window = display depth interval [m] paired with the current frame_ref; optionally supply start_well_ref/end_well_ref to frame a contiguous well range by horizontal scroll. Old frame_ref becomes stale when datum changes.</translation>
+        </message>
+        <message>
+            <source>轨道显示补丁列表（1–%1 条）</source>
+            <translation>Track display patch list (1–%1 entries)</translation>
+        </message>
+        <message>
+            <source>连续井区间结束井句柄（须与 start_well_ref 成对提供）</source>
+            <translation>Ending well handle of a contiguous well range (must pair with start_well_ref)</translation>
+        </message>
+        <message>
+            <source>连续井区间起始井句柄（须与 end_well_ref 成对提供）</source>
+            <translation>Starting well handle of a contiguous well range (must pair with end_well_ref)</translation>
+        </message>
+        <message>
+            <source>限定井间缝句柄（gap_links 可选）</source>
+            <translation>Filter by inter-well gap handle (optional for gap_links)</translation>
+        </message>
+        <message>
+            <source>限定单井句柄（effective_tops/curve_availability 可选）</source>
+            <translation>Filter by single well handle (optional for effective_tops/curve_availability)</translation>
+        </message>
+        <message>
+            <source>限定轨道句柄（curve_availability 可选）</source>
+            <translation>Filter by track handle (optional for curve_availability)</translation>
+            <source>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</source>
+            <translation>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</translation>
+        </message>
+        <message>
+            <source>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</source>
+            <translation>Read-only authenticated paginated read of the clustering model, per-row cluster ids/confidence and QC; triggers no recomputation or display</translation>
+        </message>
+        <message>
+            <source>已声明物理单位（原样使用，不换算）</source>
+            <translation>Declared physical unit (used verbatim, not converted)</translation>
+        </message>
+        <message>
+            <source>特征列序 0..d-1，数组顺序须与 slot 一致</source>
+            <translation>Feature column index 0..d-1; array order must match slot</translation>
+        </message>
+        <message>
+            <source>well_curves 返回的真实曲线名（兼容验证，不按名找源）</source>
+            <translation>Real curve name returned by well_curves (compatibility check, never a lookup key)</translation>
+        </message>
+        <message>
+            <source>起始样号（0 起）</source>
+            <translation>First sample index (0-based)</translation>
+        </message>
+        <message>
+            <source>连续行窗样点数</source>
+            <translation>Row count of the contiguous window</translation>
+        </message>
+        <message>
+            <source>成功 FIT 返回的 model_ref 对象（原样回传）</source>
+            <translation>The model_ref object returned by a successful FIT (pass back verbatim)</translation>
+        </message>
+        <message>
+            <source>合同版本</source>
+            <translation>Contract version</translation>
+        </message>
+        <message>
+            <source>实现版本</source>
+            <translation>Implementation version</translation>
+        </message>
+        <message>
+            <source>FIT compute-only 返回的 operationId</source>
+            <translation>operationId returned by the FIT compute-only</translation>
+        </message>
+        <message>
+            <source>model.json 的 SHA-256</source>
+            <translation>SHA-256 of model.json</translation>
+        </message>
+        <message>
+            <source>model.json 字节数（十进制字符串）</source>
+            <translation>model.json byte size (decimal string)</translation>
+        </message>
+        <message>
+            <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类。mode=fit 用 KMeans 或对角 GMM 拟合并保存实际模型（中心/方差/权重）与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；mode=apply 用认证 model_ref 把同一模型及训练变换应用到另一口井（可不同 MD 范围/起算面），只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质标签含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照并返回持久 operationId；compute-only 继承 prepare 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json）；publish 成组提交为 agent_result 而不重算。</source>
+            <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well. mode=fit fits with KMeans or diagonal GMM and saves the actual model (centers/variances/weights) with its training transform (full-sample Welford population mean/sd, constant columns sd=1); mode=apply uses an authenticated model_ref to apply that same model and training transform to another well (different MD range/datum allowed), calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological label meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot and returns a durable operationId; compute-only inherits prepare to stage four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json); publish commits the group as agent_result without recomputing.</translation>
+        </message>
+        <message>
+            <source>prepare：{mode, well_ref, features, processed[, model_ref]}；compute-only/publish：{source_operation_id}</source>
+            <translation>prepare: {mode, well_ref, features, processed[, model_ref]}; compute-only/publish: {source_operation_id}</translation>
+        </message>
+        <message>
+            <source>fit prepare 可选：{method, k, seed, max_iterations}；apply 与继承阶段须省略</source>
+            <translation>Optional for fit prepare: {method, k, seed, max_iterations}; omit for apply and inherited phases</translation>
+        </message>
+        <message>
+            <source>读取聚类模型与逐行结果</source>
+            <translation>Read clustering model and per-row results</translation>
+        </message>
+        <message>
+            <source>只读：按 operation_id 认证读取 paleo.well_cluster 已计算或已发布成果。view=summary 返回模式、特征合同、行/缺测统计、模型语义（confidence 含义、迭代、似然回退事实、收敛原因未知）、变换摘要与 model_ref；view=model 按中心分页返回实际中心/方差/权重；view=samples 按原始行号分页返回 MD、簇码、confidence、平方距离与有效性（无效行 cluster=-1、数值为 null）。不接受文件路径，不触发重算或显示。</source>
+            <translation>Read-only: authenticated read by operation_id of a computed or published paleo.well_cluster result. view=summary returns the mode, feature contract, row/missing statistics, model semantics (confidence meaning, iterations, likelihood rollback fact, convergence reason unknown), transform summary and model_ref; view=model pages over the actual centers/variances/weights; view=samples pages by original row index returning MD, cluster id, confidence, squared distance and validity (invalid rows: cluster=-1, numeric values null). Accepts no file paths; triggers no recomputation or display.</translation>
+        </message>
+        <message>
+            <source>paleo.well_cluster 返回的 operationId</source>
+            <translation>operationId returned by paleo.well_cluster</translation>
+        </message>
+        <message>
+            <source>视图：summary / model / samples（缺省 summary）</source>
+            <translation>View: summary / model / samples (default summary)</translation>
+        </message>
+        <message>
+            <source>model：起始中心序号；samples：起始原始行号（提供 cursor 时须省略）</source>
+            <translation>model: first center index; samples: first original row index (omit when passing cursor)</translation>
+        </message>
+        <message>
+            <source>每页项数（model 1–%1 缺省 %2；samples 1–%3 缺省 %4）</source>
+            <translation>Items per page (model 1-%1 default %2; samples 1-%3 default %4)</translation>
+        </message>
+        <message>
+            <source>上一页 next_cursor（绑定会话作用域、视图与成果摘要）</source>
+            <translation>Previous page next_cursor (bound to session scope, view and artifact digest)</translation>
+        </message>
+        <message>
+            <source>fit 拟合新模型；apply 应用认证模型</source>
+            <translation>fit trains a new model; apply applies an authenticated model</translation>
+        </message>
+        <message>
+            <source>2–8 个有序特征，按 slot 升序；MD 只作行坐标不进矩阵</source>
+            <translation>2-8 ordered features in ascending slot order; MD is only the row coordinate and never enters the matrix</translation>
+        </message>
+        <message>
+            <source>显式选择读取 processed (true) 或 raw (false) 曲线值</source>
+            <translation>Explicitly select processed (true) or raw (false) curve values</translation>
+        </message>
+        <message>
+            <source>聚类方法（缺省 kmeans）</source>
+            <translation>Clustering method (default kmeans)</translation>
+        </message>
+        <message>
+            <source>请求簇数 1–32（缺省 2；实际簇数可更小）</source>
+            <translation>Requested cluster count 1-32 (default 2; effective count may be smaller)</translation>
+        </message>
+        <message>
+            <source>随机种子：uint64 十进制字符串（缺省 "42"）</source>
+            <translation>Random seed: uint64 decimal string (default "42")</translation>
+        </message>
+        <message>
+            <source>最大迭代数 1–200（缺省 100；达到上限不等于收敛）</source>
+            <translation>Maximum iterations 1-200 (default 100; hitting the limit is not convergence)</translation>
+        </message>
     <message>
-        <source>fit=适应窗口；window=显式显示深度区间</source>
-        <translation>fit = fit to window; window = explicit display depth interval</translation>
-    </message>
-    <message>
-        <source>下一页游标</source>
-        <translation>Next-page cursor</translation>
-    </message>
-    <message>
-        <source>临时调整纸面主题（classic/colored/print）、井距模式（equal/proportional）与平均缝宽（48–600 px；开地震 ≥140）。不重排井序，不重新取数，不写入持久偏好。</source>
-        <translation>Temporarily adjust paper theme (classic/colored/print), well spacing mode (equal/proportional) and average gap width (48–600 px; ≥140 when seismic is enabled). Does not reorder wells, re-fetch data or write persistent preferences.</translation>
-    </message>
-    <message>
-        <source>主连井图件临时句柄（来自 paleo.section_view_list；关闭重开即失效）</source>
-        <translation>Temporary handle of the main well-section view (from paleo.section_view_list; invalidated when closed and reopened)</translation>
-    </message>
-    <message>
-        <source>井距模式：equal=等距，proportional=坐标比例（仅显示比例）</source>
-        <translation>Well spacing mode: equal = uniform gap, proportional = coordinate-proportional (display-only scaling)</translation>
-    </message>
-    <message>
-        <source>分页候选种类：wells/tracks/datum_candidates/gaps</source>
-        <translation>Paged candidate kind: wells/tracks/datum_candidates/gaps</translation>
-    </message>
-    <message>
-        <source>分页游标</source>
-        <translation>Pagination cursor</translation>
-    </message>
-    <message>
-        <source>列出已加载连井图件</source>
-        <translation>List loaded well-section views</translation>
-    </message>
-    <message>
-        <source>只读列举主连井面板及状态（ready/busy/empty/hidden），签发临时 view_ref。不打开窗口、不选井、不读取文件、不登记栅状子图。</source>
-        <translation>Read-only listing of the main well-section panel and its state (ready/busy/empty/hidden), issuing a temporary view_ref. Never opens windows, selects wells, reads files or registers fence sub-panels.</translation>
-    </message>
-    <message>
-        <source>只读获取当前已接管主连井图件的 content_ref、state_token、frame_ref、井序、轨道与曲线句柄、基准面、布局、实际视窗及可分页候选。不触发取数或图片解码。</source>
-        <translation>Read-only fetch of content_ref, state_token, frame_ref, well order, track and curve handles, datum, layout, actual viewport and pageable candidates for the adopted main well-section view. Triggers no data fetch or image decoding.</translation>
-    </message>
-    <message>
-        <source>可选清除组列表：theme/spacing/gap/tracks/datum/window（省略=全部）</source>
-        <translation>Optional override groups to clear: theme/spacing/gap/tracks/datum/window (omit for all)</translation>
-    </message>
-    <message>
-        <source>图件内容句柄（来自最近一次 section_view_get/inspect/修改回执；换井或地震刷新即失效）</source>
-        <translation>Section content handle (from the latest section_view_get/inspect/mutation receipt; invalidated when wells change or seismic strip refreshes tops)</translation>
-    </message>
-    <message>
-        <source>在当前 MD/TVD 深度域内临时切换 depth/elevation/flatten，不切换深度域或改写源深度。elevation 检查各井有限 KB（0 合法）；flatten 仅接受有效 datum_ref，缺顶或同名多顶在提交前拒绝。</source>
-        <translation>Temporarily switch depth/elevation/flatten within the current MD/TVD domain without changing depth domain or rewriting source depths. elevation validates finite KB per well (0 allowed); flatten requires an eligible datum_ref and rejects missing or duplicate tops before applying.</translation>
-    </message>
-    <message>
-        <source>基准面模式：depth/elevation/flatten</source>
-        <translation>Datum mode: depth/elevation/flatten</translation>
-    </message>
-    <message>
-        <source>对已登记轨道/曲线句柄做临时显示投影：道宽（24–200 px）、临时显隐、道序、曲线量程（min&lt;max）、对数刻度（min&gt;0）与颜色（#RRGGBB）。保持原数据依赖，不增删轨道或触发取数；活动图片道期间拒绝变更。</source>
-        <translation>Apply a temporary display projection to registered track/curve handles: track width (24–200 px), temporary visibility, order, curve range (min&lt;max), log scale (min&gt;0) and color (#RRGGBB). Preserves underlying data dependencies without adding/removing tracks or fetching data; rejected while an image track is active.</translation>
-    </message>
-    <message>
-        <source>已加载主连井图件的结构化检查与临时显示调整：查询与检查效果恒 Read，显示修改经宿主 Read|Presentation 门；临时覆盖不写入持久配置或工程库</source>
-        <translation>Structured inspection and temporary display adjustments for the loaded main well section: read/inspect calls require Read, display edits pass the host Read|Presentation gate, and temporary overrides are never persisted to settings or project store</translation>
-    </message>
-    <message>
-        <source>平均缝宽（px，%1–%2）</source>
-        <translation>Average gap width (px, %1–%2)</translation>
-    </message>
-    <message>
-        <source>拉平候选句柄（mode=flatten 时必填，取自 datum_candidates）</source>
-        <translation>Flatten candidate handle (required when mode=flatten; from datum_candidates)</translation>
-    </message>
-    <message>
-        <source>按组清除当前连井图件中仍归助手所有的临时显示覆盖，归还用户基底；已被用户在原生界面接管的组保持用户值。幂等返回 restored/taken_over 与新 state_token。</source>
-        <translation>Clear assistant-owned temporary display overrides on the current well section by group and restore user base values; groups taken over by user actions retain user values. Idempotently returns restored/taken_over and a fresh state_token.</translation>
-    </message>
-    <message>
-        <source>显示修订令牌（来自同一图件最近一次 section_view_get/inspect/修改回执）</source>
-        <translation>Display revision token (from the latest section_view_get/inspect/mutation receipt of the same view)</translation>
-    </message>
-    <message>
-        <source>显示坐标框架句柄（window 模式必填）</source>
-        <translation>Display coordinate frame handle (required in window mode)</translation>
-    </message>
-    <message>
-        <source>显示深度底界（m，须大于 display_top）</source>
-        <translation>Bottom display depth (m; must be greater than display_top)</translation>
-    </message>
-    <message>
-        <source>显示深度顶界（m，window 模式必填）</source>
-        <translation>Top display depth (m; required in window mode)</translation>
-    </message>
-    <message>
-        <source>有界只读检查当前绘制状态：effective_tops=有效层顶及场景坐标与来源种类，gap_links=井间有效连线与改接状态，curve_availability=已载曲线元数据摘要。严格区分原始分层与地震对比替换层顶，无测斜不伪造 TVD。</source>
-        <translation>Bounded read-only inspection of current rendered state: effective_tops = effective tops with scene coordinates and source kind, gap_links = effective inter-well links and overrides, curve_availability = metadata summary of loaded curves. Distinguishes loaded tops from seismic correlation tops and never fabricates TVD without a valid survey.</translation>
-    </message>
-    <message>
-        <source>检查类别：effective_tops/gap_links/curve_availability</source>
-        <translation>Inspection kind: effective_tops/gap_links/curve_availability</translation>
-    </message>
-    <message>
-        <source>检查连井图件结构化事实</source>
-        <translation>Inspect structured well-section facts</translation>
-    </message>
-    <message>
-        <source>每页条目（1–%1）</source>
-        <translation>Items per page (1–%1)</translation>
-    </message>
-    <message>
-        <source>清除连井图件临时显示覆盖</source>
-        <translation>Clear temporary well-section display overrides</translation>
-    </message>
-    <message>
-        <source>纸面主题预设</source>
-        <translation>Paper theme preset</translation>
-    </message>
-    <message>
-        <source>读取连井图件状态</source>
-        <translation>Read well-section view state</translation>
-    </message>
-    <message>
-        <source>调整连井图件基准面</source>
-        <translation>Adjust well-section datum</translation>
-    </message>
-    <message>
-        <source>调整连井图件布局与主题</source>
-        <translation>Adjust well-section layout and theme</translation>
-    </message>
-    <message>
-        <source>调整连井图件显示视窗</source>
-        <translation>Adjust well-section display window</translation>
-    </message>
-    <message>
-        <source>调整连井既有轨道显示</source>
-        <translation>Adjust existing well-section track display</translation>
-    </message>
-    <message>
-        <source>调整连井视窗：fit=原生适应窗口，window=带当前 frame_ref 的显示深度区间 [m]；可选 start_well_ref/end_well_ref 限定当前井序中的连续井范围并水平滚动。改基准面后旧 frame_ref 失效。</source>
-        <translation>Adjust well-section viewport: fit = native fit-to-window; window = display depth interval [m] paired with the current frame_ref; optionally supply start_well_ref/end_well_ref to frame a contiguous well range by horizontal scroll. Old frame_ref becomes stale when datum changes.</translation>
-    </message>
-    <message>
-        <source>轨道显示补丁列表（1–%1 条）</source>
-        <translation>Track display patch list (1–%1 entries)</translation>
-    </message>
-    <message>
-        <source>连续井区间结束井句柄（须与 start_well_ref 成对提供）</source>
-        <translation>Ending well handle of a contiguous well range (must pair with start_well_ref)</translation>
-    </message>
-    <message>
-        <source>连续井区间起始井句柄（须与 end_well_ref 成对提供）</source>
-        <translation>Starting well handle of a contiguous well range (must pair with end_well_ref)</translation>
-    </message>
-    <message>
-        <source>限定井间缝句柄（gap_links 可选）</source>
-        <translation>Filter by inter-well gap handle (optional for gap_links)</translation>
-    </message>
-    <message>
-        <source>限定单井句柄（effective_tops/curve_availability 可选）</source>
-        <translation>Filter by single well handle (optional for effective_tops/curve_availability)</translation>
-    </message>
-    <message>
-        <source>限定轨道句柄（curve_availability 可选）</source>
-        <translation>Filter by track handle (optional for curve_availability)</translation>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_internal.h" line="89"/>
+        <source>添加断层 %1</source>
+        <translation>Add fault %1</translation>
+    </message><message>
+        <location filename="../../src/qgis/mapbooklayout.cpp" line="356"/>
+        <source>（本册没有可列条目）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingworkflow.cpp" line="1062"/>
+        <source>时深关系与所选地震体的时间基准不一致</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="51"/>
+        <source>工程为只读，数据操作不可用</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="53"/>
+        <source>撤销栈不可用</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="107"/>
+        <source>标签名不能为空</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="109"/>
+        <source>标签名过长（至多 40 字符）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="114"/>
+        <source>标签名含非法字符</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="141"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="192"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="243"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="319"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="533"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="580"/>
+        <source>资产不存在</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="147"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="249"/>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="325"/>
+        <source>资产已在可回收清单</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="153"/>
+        <source>标签已存在</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="198"/>
+        <source>标签不存在</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="222"/>
+        <source>类型不能为空</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="256"/>
+        <source>类型已是 %1</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="283"/>
+        <source>目标实体不存在（工程已变化，请重新选择）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="290"/>
+        <source>挂接目标不完整</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="367"/>
+        <source>已挂到目标实体</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="399"/>
+        <source>挂接失败（已回滚）：%1</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="405"/>
+        <source>新建关联（不可撤销）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="436"/>
+        <source>批量挂接 %1 项：%2</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="486"/>
+        <source>选中资产没有已决关联</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="518"/>
+        <source>选中资产没有可提升的非主关联</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="540"/>
+        <source>名称不能为空</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="546"/>
+        <source>名称未变化</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice.cpp" line="642"/>
+        <source>记录已清空，不可恢复</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_sidecars.cpp" line="63"/>
+        <source>打标签「%1」（%2 项）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_sidecars.cpp" line="64"/>
+        <source>去标签「%1」（%2 项）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_sidecars.cpp" line="188"/>
+        <source>批量改类型 %1 项→%2</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/dataopscommandservice_entities.cpp" line="95"/>
+        <source>%1（实体已写入目录但可见性未恢复）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="45"/>
+        <source>未执行</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="174"/>
+        <source>页账本 ok=%1 与 succeeded=%2 不符</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="177"/>
+        <source>页账本 failed=%1 与 failed=%2 不符</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="180"/>
+        <source>页账本 cancelled=%1 与 cancelled=%2 不符</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="710"/>
+        <source>用户取消（已出的版保留）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mapbookqueue.cpp" line="715"/>
+        <source>预演限额（前 %1 版）</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ai/chat/domaintools.cpp" line="967"/>
+        <source>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</source>
+        <translation>Read-only discovery of confirmed unique TimeDepth use refs for a well; reads no curve or time-depth samples</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/domaintools.cpp" line="973"/>
+        <source>只读认证分页读取合成地震记录 TWT—归一化振幅数值与 QC；不触发计算或显示</source>
+        <translation>Read-only authenticated paginated read of synthetic seismogram TWT, normalized amplitude values, and QC; triggers no compute or display</translation>
+    </message><message>
+        <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="71"/>
+        <source>时间单位</source>
+        <translation>Time unit</translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="35"/>
+        <source>名称</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="37"/>
+        <source>关联</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="40"/>
+        <source>大小</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="41"/>
+        <source>版本</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/pages/dataops/dataopsquery.cpp" line="42"/>
+        <source>时间</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ai/chat/curveexpressiontools.cpp" line="75"/>
+        <source>query_project(topic=&apos;well_curves&apos;) 返回的 metadataReady=true input_ref</source>
+        <translation>metadataReady=true input_ref returned by query_project(topic=&apos;well_curves&apos;)</translation>
+    </message><message>
+        <location filename="../../src/ai/chat/domaintools.cpp" line="985"/>
         <source>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</source>
         <translation>Managed three-phase (prepare / compute-only / publish) native multi-curve clustering model fit and apply; never auto-displays or interprets facies</translation>
-    </message>
-    <message>
-        <source>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</source>
-        <translation>Read-only authenticated paginated read of the clustering model, per-row cluster ids/confidence and QC; triggers no recomputation or display</translation>
-    </message>
-    <message>
-        <source>已声明物理单位（原样使用，不换算）</source>
-        <translation>Declared physical unit (used verbatim, not converted)</translation>
-    </message>
-    <message>
-        <source>特征列序 0..d-1，数组顺序须与 slot 一致</source>
-        <translation>Feature column index 0..d-1; array order must match slot</translation>
-    </message>
-    <message>
-        <source>well_curves 返回的真实曲线名（兼容验证，不按名找源）</source>
-        <translation>Real curve name returned by well_curves (compatibility check, never a lookup key)</translation>
-    </message>
-    <message>
-        <source>起始样号（0 起）</source>
-        <translation>First sample index (0-based)</translation>
-    </message>
-    <message>
-        <source>连续行窗样点数</source>
-        <translation>Row count of the contiguous window</translation>
-    </message>
-    <message>
-        <source>成功 FIT 返回的 model_ref 对象（原样回传）</source>
-        <translation>The model_ref object returned by a successful FIT (pass back verbatim)</translation>
-    </message>
-    <message>
-        <source>合同版本</source>
-        <translation>Contract version</translation>
-    </message>
-    <message>
-        <source>实现版本</source>
-        <translation>Implementation version</translation>
-    </message>
-    <message>
-        <source>FIT compute-only 返回的 operationId</source>
-        <translation>operationId returned by the FIT compute-only</translation>
-    </message>
-    <message>
-        <source>model.json 的 SHA-256</source>
-        <translation>SHA-256 of model.json</translation>
-    </message>
-    <message>
-        <source>model.json 字节数（十进制字符串）</source>
-        <translation>model.json byte size (decimal string)</translation>
-    </message>
-    <message>
-        <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类。mode=fit 用 KMeans 或对角 GMM 拟合并保存实际模型（中心/方差/权重）与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；mode=apply 用认证 model_ref 把同一模型及训练变换应用到另一口井（可不同 MD 范围/起算面），只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质标签含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照并返回持久 operationId；compute-only 继承 prepare 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json）；publish 成组提交为 agent_result 而不重算。</source>
-        <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well. mode=fit fits with KMeans or diagonal GMM and saves the actual model (centers/variances/weights) with its training transform (full-sample Welford population mean/sd, constant columns sd=1); mode=apply uses an authenticated model_ref to apply that same model and training transform to another well (different MD range/datum allowed), calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological label meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot and returns a durable operationId; compute-only inherits prepare to stage four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json); publish commits the group as agent_result without recomputing.</translation>
-    </message>
-    <message>
-        <source>prepare：{mode, well_ref, features, processed[, model_ref]}；compute-only/publish：{source_operation_id}</source>
-        <translation>prepare: {mode, well_ref, features, processed[, model_ref]}; compute-only/publish: {source_operation_id}</translation>
-    </message>
-    <message>
-        <source>fit prepare 可选：{method, k, seed, max_iterations}；apply 与继承阶段须省略</source>
-        <translation>Optional for fit prepare: {method, k, seed, max_iterations}; omit for apply and inherited phases</translation>
-    </message>
-    <message>
-        <source>读取聚类模型与逐行结果</source>
-        <translation>Read clustering model and per-row results</translation>
-    </message>
-    <message>
-        <source>只读：按 operation_id 认证读取 paleo.well_cluster 已计算或已发布成果。view=summary 返回模式、特征合同、行/缺测统计、模型语义（confidence 含义、迭代、似然回退事实、收敛原因未知）、变换摘要与 model_ref；view=model 按中心分页返回实际中心/方差/权重；view=samples 按原始行号分页返回 MD、簇码、confidence、平方距离与有效性（无效行 cluster=-1、数值为 null）。不接受文件路径，不触发重算或显示。</source>
-        <translation>Read-only: authenticated read by operation_id of a computed or published paleo.well_cluster result. view=summary returns the mode, feature contract, row/missing statistics, model semantics (confidence meaning, iterations, likelihood rollback fact, convergence reason unknown), transform summary and model_ref; view=model pages over the actual centers/variances/weights; view=samples pages by original row index returning MD, cluster id, confidence, squared distance and validity (invalid rows: cluster=-1, numeric values null). Accepts no file paths; triggers no recomputation or display.</translation>
-    </message>
-    <message>
-        <source>paleo.well_cluster 返回的 operationId</source>
-        <translation>operationId returned by paleo.well_cluster</translation>
-    </message>
-    <message>
-        <source>视图：summary / model / samples（缺省 summary）</source>
-        <translation>View: summary / model / samples (default summary)</translation>
-    </message>
-    <message>
-        <source>model：起始中心序号；samples：起始原始行号（提供 cursor 时须省略）</source>
-        <translation>model: first center index; samples: first original row index (omit when passing cursor)</translation>
-    </message>
-    <message>
-        <source>每页项数（model 1–%1 缺省 %2；samples 1–%3 缺省 %4）</source>
-        <translation>Items per page (model 1-%1 default %2; samples 1-%3 default %4)</translation>
-    </message>
-    <message>
-        <source>上一页 next_cursor（绑定会话作用域、视图与成果摘要）</source>
-        <translation>Previous page next_cursor (bound to session scope, view and artifact digest)</translation>
-    </message>
-    <message>
-        <source>fit 拟合新模型；apply 应用认证模型</source>
-        <translation>fit trains a new model; apply applies an authenticated model</translation>
-    </message>
-    <message>
-        <source>2–8 个有序特征，按 slot 升序；MD 只作行坐标不进矩阵</source>
-        <translation>2-8 ordered features in ascending slot order; MD is only the row coordinate and never enters the matrix</translation>
-    </message>
-    <message>
-        <source>显式选择读取 processed (true) 或 raw (false) 曲线值</source>
-        <translation>Explicitly select processed (true) or raw (false) curve values</translation>
-    </message>
-    <message>
-        <source>聚类方法（缺省 kmeans）</source>
-        <translation>Clustering method (default kmeans)</translation>
-    </message>
-    <message>
-        <source>请求簇数 1–32（缺省 2；实际簇数可更小）</source>
-        <translation>Requested cluster count 1-32 (default 2; effective count may be smaller)</translation>
-    </message>
-    <message>
-        <source>随机种子：uint64 十进制字符串（缺省 "42"）</source>
-        <translation>Random seed: uint64 decimal string (default "42")</translation>
-    </message>
-    <message>
-        <source>最大迭代数 1–200（缺省 100；达到上限不等于收敛）</source>
-        <translation>Maximum iterations 1-200 (default 100; hitting the limit is not convergence)</translation>
-    </message>
-</context>
+    </message><message>
+        <location filename="../../src/ai/chat/wellclustertools.cpp" line="138"/>
+        <source>端口</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ai/chat/wellclustertools.cpp" line="147"/>
+        <source>多曲线聚类模型拟合与应用</source>
+        <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="83"/>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="105"/>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="127"/>
+        <source>无数据</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="143"/>
+        <source>没有可套用样点表达的图层</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="145"/>
+        <source>图层「%1」不是井点因子层（缺 factor_value 或井识别字段），不套用样点表达——因子值不借其他字段冒充</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/samplepointstyle.cpp" line="163"/>
+        <source>井点因子标注表达式构建失败</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingevidencereview.cpp" line="113"/>
+        <source>AI 后台自动解释（%1 · 待复核）</source>
+        <translation>AI background explanation (%1 · Needs Review)</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingevidencereview.cpp" line="114"/>
+        <source>AI 后台自动解释（待复核）</source>
+        <translation>AI background explanation (Needs Review)</translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingevidencereview.cpp" line="115"/>
+        <source>后台自动摘要（待复核）</source>
+        <translation>Background factual summary (Needs Review)</translation>
+    </message></context>
     <context>
         <name>QgisCanvasController</name>
         <message>
@@ -43606,8 +43960,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>地图画布尚未就绪，不能复制坐标。</source>
             <translation type="unfinished" />
         </message>
-
-
     </context>
     <context>
         <name>QgisConstraintEditSession</name>
@@ -43888,7 +44240,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/qgis/qgislayerservice.cpp" line="376" />
             <source>%1：%2</source>
-            <translation type="unfinished" />
+            <translation>%1: %2</translation>
         </message>
         <message>
             <location filename="../src/qgis/qgislayerservice.cpp" line="426" />
@@ -44344,7 +44696,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/qgis/qgisstyleservice.cpp" line="593" />
             <source>方向线</source>
-            <translation type="unfinished" />
+            <translation>Direction line</translation>
         </message>
         <message>
             <location filename="../src/qgis/qgisstyleservice.cpp" line="595" />
@@ -45174,26 +45526,13 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>Python 解释器不可执行：%1</source>
             <translation type="unfinished" />
         </message>
-    <message>
-      <source>无法确认 Python 进程树已完成清理。</source>
-      <translation>Python process tree cleanup could not be confirmed.</translation>
-    </message>
+        <message>
+            <source>无法确认 Python 进程树已完成清理。</source>
+            <translation>Python process tree cleanup could not be confirmed.</translation>
+        </message>
     </context>
     <context>
         <name>SectionSetupDialog</name>
-        <message>
-            <source>预测层段与当前地震层位单元不一致，请重新选择层段</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>井点成果坐标系无效</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <source>井 %1 的旧预测坐标与 DataService 井位不一致，不能用于地震校准</source>
-            <translation type="unfinished" />
-        </message>
-
         <message>
             <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="23" />
             <source>连井剖面与时深对齐</source>
@@ -45366,32 +45705,24 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>地震体及测网就绪后可生成剖面</source>
-        <translation type="unfinished" />
-    </message>
-<message>
+            <source>地震体及测网就绪后可生成剖面</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <location filename="../src/ui/seismicsection/sectionsetupdialog.cpp" line="81" />
             <source>时深来源与地震时间基准…</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/qgis/samplepointstyle.cpp" />
-            <source>井点因子标注表达式构建失败</source>
+            <source>预测层段与当前地震层位单元不一致，请重新选择层段</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
-            <source>产物不存在或已被移动：%1</source>
+            <source>井点成果坐标系无效</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/qgis/samplepointstyle.cpp" />
-            <source>图层「%1」不是井点因子层（缺 factor_value 或井识别字段），不套用样点表达——因子值不借其他字段冒充</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/ui/layout/mapbookpanel.cpp" />
-            <source>已导出产物</source>
+            <source>井 %1 的旧预测坐标与 DataService 井位不一致，不能用于地震校准</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -45400,8 +45731,33 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
-            <source>无法打开产物：%1</source>
+            <location filename="../src/qgis/samplepointstyle.cpp" />
+            <source>没有可套用样点表达的图层</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/samplepointstyle.cpp" />
+            <source>图层「%1」不是井点因子层（缺 factor_value 或井识别字段），不套用样点表达——因子值不借其他字段冒充</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/samplepointstyle.cpp" />
+            <source>井点因子标注表达式构建失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/qgis/mapbooklayout.cpp" />
+            <source>（本册没有可列条目）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbookqueue.cpp" />
+            <source>用户取消（已出的版保留）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapbookqueue.cpp" />
+            <source>预演限额（前 %1 版）</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -45410,13 +45766,13 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/qgis/samplepointstyle.cpp" />
-            <source>没有可套用样点表达的图层</source>
+            <location filename="../src/workflow/mapbookqueue.cpp" />
+            <source>目录 %1 文件</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/layout/mapbookpanel.cpp" />
-            <source>清单 · manifest.json</source>
+            <location filename="../src/workflow/mapbookqueue.cpp" />
+            <source>目录失败</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -45431,42 +45787,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         </message>
         <message>
             <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>清单未写</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>用户取消（已出的版保留）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>登记失败，目录页随整册作废</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>目录 %1 文件</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/ui/layout/mapbookpanel.cpp" />
-            <source>目录 %1/%2 · %3</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>目录失败</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mapbookqueue.cpp" />
             <source>警告 %1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
-            <source>警告：%1</source>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" />
+            <source>已导出产物</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -45475,13 +45801,38 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>页账本 cancelled=%1 与 cancelled=%2 不符</source>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" />
+            <source>目录 %1/%2 · %3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookpanel.cpp" />
+            <source>清单 · manifest.json</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
+            <source>产物不存在或已被移动：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
+            <source>无法打开产物：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
+            <source>警告：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
+            <source>（共 %1 个文件）</source>
             <translation type="unfinished" />
         </message>
         <message>
             <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>页账本 failed=%1 与 failed=%2 不符</source>
+            <source>清单未写</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -45491,17 +45842,17 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         </message>
         <message>
             <location filename="../src/workflow/mapbookqueue.cpp" />
-            <source>预演限额（前 %1 版）</source>
+            <source>页账本 failed=%1 与 failed=%2 不符</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/layout/mapbookcontroller.cpp" />
-            <source>（共 %1 个文件）</source>
+            <location filename="../src/workflow/mapbookqueue.cpp" />
+            <source>页账本 cancelled=%1 与 cancelled=%2 不符</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/qgis/mapbooklayout.cpp" />
-            <source>（本册没有可列条目）</source>
+            <location filename="../src/workflow/mapbookqueue.cpp" />
+            <source>登记失败，目录页随整册作废</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -45576,7 +45927,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/workflow/sectionworkbench.cpp" line="298" />
             <source>所选井缺少有效井口坐标</source>
-            <translation type="unfinished" />
+            <translation>A selected well has no valid wellhead coordinates.</translation>
         </message>
         <message>
             <location filename="../src/workflow/sectionworkbench.cpp" line="307" />
@@ -45666,19 +46017,25 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>有时深资料；对齐不可用：%1</source>
-        <translation>Time-depth data present; alignment unavailable: %1</translation>
-    </message>
-    <message>
-        <source>无时深资料；不叠加井道</source>
-        <translation>No time-depth data; well overlay unavailable</translation>
-    </message>
-    <message>
-        <source>时深表：MD → TWT</source>
-        <translation>Time-depth table: MD → TWT</translation>
-    </message>
-    <message><source>缺少可用时深关系，仅显示井位</source><translation>No usable time-depth relation; well location only</translation></message>
-    <message><source>时深不能唯一反算</source><translation>Time-depth relation has no unique inverse</translation></message>
+            <source>有时深资料；对齐不可用：%1</source>
+            <translation>Time-depth data present; alignment unavailable: %1</translation>
+        </message>
+        <message>
+            <source>无时深资料；不叠加井道</source>
+            <translation>No time-depth data; well overlay unavailable</translation>
+        </message>
+        <message>
+            <source>时深表：MD → TWT</source>
+            <translation>Time-depth table: MD → TWT</translation>
+        </message>
+        <message>
+            <source>缺少可用时深关系，仅显示井位</source>
+            <translation>No usable time-depth relation; well location only</translation>
+        </message>
+        <message>
+            <source>时深不能唯一反算</source>
+            <translation>Time-depth relation has no unique inverse</translation>
+        </message>
         <message>
             <location filename="../src/workflow/sectionworkbench.cpp" line="46" />
             <source>当前地震视图与文档所选目标地震体不一致</source>
@@ -45732,7 +46089,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/io/segyreader.cpp" line="936" />
             <location filename="../src/io/segyreader.cpp" line="975" />
             <source>读取已取消</source>
-            <translation type="unfinished" />
+            <translation>Read cancelled</translation>
         </message>
     </context>
     <context>
@@ -45775,7 +46132,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         </message>
         <message>
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <source>取消在途属性任务</source>
@@ -45953,7 +46310,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>深度(m)</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/ui/seismicsection/seismicsectioncanvas_paint.cpp" line="44"/>
+        <source>仅井位：%1</source>
+        <translation>Location only: %1</translation>
+    </message></context>
     <context>
         <name>SeismicSectionDockWidget</name>
         <message>
@@ -46086,7 +46447,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         </message>
         <message>
             <source>错误</source>
-            <translation type="unfinished" />
+            <translation>Error</translation>
         </message>
         <message>
             <source>剖面图已复制到剪贴板</source>
@@ -46657,7 +47018,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         </message>
         <message>
             <source>导出失败</source>
-            <translation type="unfinished" />
+            <translation>Export failed</translation>
         </message>
         <message>
             <source>保存图像文件失败，请检查文件写入权限。</source>
@@ -46671,7 +47032,21 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>地震任务服务未注入</source>
             <translation>Seismic task service is not available.</translation>
         </message>
-    </context>
+    <message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="313"/>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="341"/>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="364"/>
+        <source>只读工程不能保存地震解释</source>
+        <translation>Cannot save seismic interpretation in a read-only project</translation>
+    </message><message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_inversion.cpp" line="122"/>
+        <source>沿井子波估计</source>
+        <translation>Along-well wavelet estimation</translation>
+    </message><message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_inversion.cpp" line="175"/>
+        <source>｜拟合相关较低，请复核井震标定后再用于解释</source>
+        <translation>| Low fit correlation; review the well-to-seismic calibration before interpretation</translation>
+    </message></context>
     <context>
         <name>SeismicTaskService</name>
         <message>
@@ -46860,23 +47235,23 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <location filename="../src/services/seismictaskservice_data.cpp" line="101"/>
-        <source>读取水平时间切片</source>
-        <translation>Reading horizontal time slice</translation>
-    </message>
-    <message>
-        <source>地震切片后端不支持分配前落实本次读取限额</source>
-        <translation>The seismic slice backend cannot enforce this read limit before allocation</translation>
-    </message>
-    <message>
-        <source>地震切片缓存超出本次预算：需要 %1 格点，允许 %2</source>
-        <translation>Cached seismic slice exceeds this budget: needs %1 cells, allowed %2</translation>
-    </message>
-    <message>
-        <source>地震切片超出本次预算：需要 %1 格点，允许 %2</source>
-        <translation>Seismic slice exceeds this budget: needs %1 cells, allowed %2</translation>
-    </message>
-</context>
+            <location filename="../src/services/seismictaskservice_data.cpp" line="101" />
+            <source>读取水平时间切片</source>
+            <translation>Reading horizontal time slice</translation>
+        </message>
+        <message>
+            <source>地震切片后端不支持分配前落实本次读取限额</source>
+            <translation>The seismic slice backend cannot enforce this read limit before allocation</translation>
+        </message>
+        <message>
+            <source>地震切片缓存超出本次预算：需要 %1 格点，允许 %2</source>
+            <translation>Cached seismic slice exceeds this budget: needs %1 cells, allowed %2</translation>
+        </message>
+        <message>
+            <source>地震切片超出本次预算：需要 %1 格点，允许 %2</source>
+            <translation>Seismic slice exceeds this budget: needs %1 cells, allowed %2</translation>
+        </message>
+    </context>
     <context>
         <name>SeismicWellTraceLocate</name>
         <message>
@@ -47089,7 +47464,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/sequenceframeworkpanel.cpp" line="144" />
             <source>诊断项</source>
-            <translation type="unfinished" />
+            <translation>Diagnostic Item</translation>
         </message>
         <message>
             <location filename="../src/ui/sequenceframeworkpanel.cpp" line="145" />
@@ -47241,7 +47616,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/services/storagegovernance.cpp" line="66" />
             <source>工程未打开</source>
-            <translation type="unfinished" />
+            <translation>No project open</translation>
         </message>
         <message>
             <location filename="../src/services/storagegovernance.cpp" line="78" />
@@ -47397,7 +47772,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/dialogs/storagegovernancedialog.cpp" line="56" />
             <source>未知</source>
-            <translation type="unfinished" />
+            <translation>Unknown</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/storagegovernancedialog.cpp" line="56" />
@@ -47498,7 +47873,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/ui/dialogs/storagegovernancedialog.cpp" line="100" />
             <location filename="../src/ui/dialogs/storagegovernancedialog.cpp" line="163" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/dialogs/storagegovernancedialog.cpp" line="102" />
@@ -47706,7 +48081,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/stratigraphypage.cpp" line="57" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/stratigraphypage.cpp" line="76" />
@@ -47774,12 +48149,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="26" />
             <source>撤销</source>
-            <translation type="unfinished" />
+            <translation>Undo</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="27" />
             <source>重做</source>
-            <translation type="unfinished" />
+            <translation>Redo</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/stratigraphypage_controls.cpp" line="31" />
@@ -48339,7 +48714,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="33" />
             <source>深度单位</source>
-            <translation type="unfinished" />
+            <translation>Depth unit</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/stratigraphypage_settings.cpp" line="33" />
@@ -48569,7 +48944,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/stratigraphypage_view.cpp" line="14" />
             <source>全图</source>
-            <translation type="unfinished" />
+            <translation>Zoom to full extent</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/stratigraphypage_view.cpp" line="15" />
@@ -48612,14 +48987,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>界线列表</source>
-        <translation>Boundary list</translation>
-    </message>
-    <message>
-        <source>MD 井道显示不需要时深或测斜；未选择关系的提示仅影响井震联合计算，不表示原始资料不存在。</source>
-        <translation>MD well tracks do not require time-depth or trajectory data. An unselected relation affects well-seismic calculations only and does not mean the source data is absent.</translation>
-    </message>
-</context>
+            <source>界线列表</source>
+            <translation>Boundary list</translation>
+        </message>
+        <message>
+            <source>MD 井道显示不需要时深或测斜；未选择关系的提示仅影响井震联合计算，不表示原始资料不存在。</source>
+            <translation>MD well tracks do not require time-depth or trajectory data. An unselected relation affects well-seismic calculations only and does not mean the source data is absent.</translation>
+        </message>
+    </context>
     <context>
         <name>StratigraphyWorkflow</name>
         <message>
@@ -48741,14 +49116,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>已加载 %1 口井，可直接进行 MD 地层对比与界线编辑。资料诊断在“更多设置与历史”中查看。</source>
-        <translation>Loaded %1 wells for MD correlation and boundary editing. Data diagnostics are available under More settings and history.</translation>
-    </message>
-    <message>
-        <source>计算完成，请复核结果；详细资料与计算诊断在“更多设置与历史”中查看。</source>
-        <translation>Calculation complete. Review the results; detailed data and calculation diagnostics are available under More settings and history.</translation>
-    </message>
-</context>
+            <source>已加载 %1 口井，可直接进行 MD 地层对比与界线编辑。资料诊断在“更多设置与历史”中查看。</source>
+            <translation>Loaded %1 wells for MD correlation and boundary editing. Data diagnostics are available under More settings and history.</translation>
+        </message>
+        <message>
+            <source>计算完成，请复核结果；详细资料与计算诊断在“更多设置与历史”中查看。</source>
+            <translation>Calculation complete. Review the results; detailed data and calculation diagnostics are available under More settings and history.</translation>
+        </message>
+    </context>
     <context>
         <name>SubIntervalSelectorBar</name>
         <message>
@@ -48870,7 +49245,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="263" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="265" />
@@ -49091,7 +49466,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/taskpanel.cpp" line="48" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/taskpanel.cpp" line="64" />
@@ -49112,7 +49487,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/ui/taskpanel.cpp" line="193" />
             <location filename="../src/ui/taskpanel.cpp" line="205" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/taskpanel.cpp" line="200" />
@@ -49133,7 +49508,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/taskpanel.cpp" line="221" />
             <source>失败</source>
-            <translation type="unfinished" />
+            <translation>Failed</translation>
         </message>
         <message>
             <location filename="../src/ui/taskpanel.cpp" line="222" />
@@ -49171,7 +49546,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/ribbontitlefit.cpp" line="258" />
             <source>更多</source>
-            <translation type="unfinished" />
+            <translation>More</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbontitlefit.cpp" line="259" />
@@ -49190,7 +49565,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/notifications/toastcard.cpp" line="90" />
             <source>错误</source>
-            <translation type="unfinished" />
+            <translation>Error</translation>
         </message>
         <message>
             <location filename="../src/ui/notifications/toastcard.cpp" line="91" />
@@ -49251,7 +49626,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/ui/pages/validatepage.cpp" line="108" />
             <location filename="../src/ui/pages/validatepage.cpp" line="119" />
             <source>运行验证</source>
-            <translation type="unfinished" />
+            <translation>Run validation</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/validatepage.cpp" line="103" />
@@ -49598,7 +49973,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/wellattachmentpanel.cpp" line="111" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/wellattachmentpanel.cpp" line="154" />
@@ -49639,7 +50014,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/wellattachmentpanel.cpp" line="323" />
             <source>%1 · %2</source>
-            <translation type="unfinished" />
+            <translation>%1 · %2</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/wellattachmentpanel.cpp" line="325" />
@@ -50025,7 +50400,33 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>测井分层沉积相属性表正在编辑，请先保存或放弃编辑，再运行预测</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="766"/>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="775"/>
+        <source>分层沉积相更新失败</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="767"/>
+        <source>；井段补偿提交失败，未能恢复</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="768"/>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="914"/>
+        <source>：%1</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="776"/>
+        <source>；井段表正在编辑，已提交的第一批未能恢复</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="913"/>
+        <source>第二批井段更新失败，且井段补偿提交失败，未能恢复%1</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/qgis/wellattributestore.cpp" line="920"/>
+        <source>第二批井段更新失败，且井段表正在编辑，已提交的第一批未能恢复</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>WellComposite</name>
         <message>
@@ -50192,7 +50593,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellcomposite/curveconfigdialog.cpp" line="208" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/curveconfigdialog.cpp" line="296" />
@@ -50606,7 +51007,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellcomposite/trackconfigdialog.cpp" line="137" />
             <source>曲线</source>
-            <translation type="unfinished" />
+            <translation>Curve</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/trackconfigdialog.cpp" line="137" />
@@ -50827,7 +51228,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="146" />
             <source>缩小</source>
-            <translation type="unfinished" />
+            <translation>Zoom out</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="147" />
@@ -50837,7 +51238,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="166" />
             <source>放大</source>
-            <translation type="unfinished" />
+            <translation>Zoom in</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="167" />
@@ -50897,7 +51298,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellcomposite/panelsetup.cpp" line="37" />
             <source>更多</source>
-            <translation type="unfinished" />
+            <translation>More</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="36" />
@@ -51262,7 +51663,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/ui/wellcomposite/paneledit.cpp" line="209" />
             <location filename="../src/ui/wellcomposite/paneltracks.cpp" line="237" />
             <source>导出失败</source>
-            <translation type="unfinished" />
+            <translation>Export failed</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/paneledit.cpp" line="211" />
@@ -51480,34 +51881,34 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>预测范围：整井（按地层组逐组）</source>
-        <translation>Prediction range: whole well (by formation group)</translation>
-    </message>
-    <message>
-        <source>整井（按地层组逐组）</source>
-        <translation>Whole well (by formation group)</translation>
-    </message>
-    <message>
-        <source>隐藏道</source>
-        <translation>Hidden tracks</translation>
-    </message>
-    <message>
-        <source>预览预测覆盖整井的有效测井样点，模型可用于全部地层段；不受当前分析层段限制。</source>
-        <translation>Preview predicts valid log samples across the whole well. The model supports all strata, independently of the selected analysis interval.</translation>
-    </message>
-    <message>
-        <source>当前井无法开始预测</source>
-        <translation>Unable to start prediction for this well</translation>
-    </message>
-<message>
+            <source>预测范围：整井（按地层组逐组）</source>
+            <translation>Prediction range: whole well (by formation group)</translation>
+        </message>
+        <message>
+            <source>整井（按地层组逐组）</source>
+            <translation>Whole well (by formation group)</translation>
+        </message>
+        <message>
+            <source>隐藏道</source>
+            <translation>Hidden tracks</translation>
+        </message>
+        <message>
+            <source>预览预测覆盖整井的有效测井样点，模型可用于全部地层段；不受当前分析层段限制。</source>
+            <translation>Preview predicts valid log samples across the whole well. The model supports all strata, independently of the selected analysis interval.</translation>
+        </message>
+        <message>
+            <source>当前井无法开始预测</source>
+            <translation>Unable to start prediction for this well</translation>
+        </message>
+        <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="182" />
             <source>请在顶部选择地震层段</source>
-            <translation type="unfinished" />
+            <translation>Select a seismic unit above</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="184" />
             <source>预测范围跟随顶部地震层段选择，成果保存到同一方案修订</source>
-            <translation type="unfinished" />
+            <translation>Prediction follows the seismic unit selected above; results retain the same scheme revision</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/panelpreviewchrome.cpp" line="31" />
@@ -51524,7 +51925,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>正在读取曲线…</source>
             <translation>Loading curve…</translation>
         </message>
-            <message>
+        <message>
             <source>井组合附属数据损坏；本次为助手只读打开，未修复该文件，本次会话对该井附属数据的修改不会持久化。</source>
             <translation>The well composite sidecar data is damaged. This is a read-only open by the assistant and the file was not repaired, so changes to this well's sidecar data are not persisted in this session.</translation>
         </message>
@@ -51532,7 +51933,23 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>无法读取 %1；本次为助手只读打开，未备份也未修复。钉注/书签/地层指派/曲线覆盖层未加载，本次会话对该井附属数据的修改不会持久化。</source>
             <translation>Cannot read %1. This is a read-only open by the assistant; the file was neither backed up nor repaired. Pins, bookmarks, stratigraphic assignments and curve overrides were not loaded, and changes to this well's sidecar data are not persisted in this session.</translation>
         </message>
-</context>
+    <message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="87"/>
+        <source>TOP 编辑尚未保存</source>
+        <translation>TOP edits not saved</translation>
+    </message><message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="88"/>
+        <source>本预览有未保存的 TOP 编辑。关闭前是否保存派生？</source>
+        <translation>This preview has unsaved TOP edits. Save derived results before closing?</translation>
+    </message><message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="89"/>
+        <source>放弃</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="89"/>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message></context>
     <context>
         <name>WellComposite::WellLegendDialog</name>
         <message>
@@ -51673,7 +52090,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellcomposite/wellpositionlegendwidget.cpp" line="473" />
             <source>曲线</source>
-            <translation type="unfinished" />
+            <translation>Curve</translation>
         </message>
         <message>
             <location filename="../src/ui/wellcomposite/wellpositionlegendwidget.cpp" line="473" />
@@ -51838,10 +52255,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>%1–%2 m</source>
-        <translation>%1–%2 m</translation>
-    </message>
-</context>
+            <source>%1–%2 m</source>
+            <translation>%1–%2 m</translation>
+        </message>
+    </context>
     <context>
         <name>WellComposite::WellSelectionDialog</name>
         <message>
@@ -52020,7 +52437,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/correlationpanel.cpp" line="55" />
             <source>连井剖面</source>
-            <translation type="unfinished" />
+            <translation>Well correlation section</translation>
         </message>
         <message>
             <location filename="../src/ui/correlationpanel.cpp" line="72" />
@@ -52111,7 +52528,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ai/wellfaciesservice.cpp" line="364" />
             <source>失败</source>
-            <translation type="unfinished" />
+            <translation>Failed</translation>
         </message>
         <message>
             <location filename="../src/ai/wellfaciesservice.cpp" line="364" />
@@ -52300,7 +52717,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/workflow/wellfaciesworkflow.cpp" line="586" />
             <source>%1（%2）</source>
-            <translation type="unfinished" />
+            <translation>%1 (%2)</translation>
         </message>
         <message>
             <location filename="../src/workflow/wellfaciesworkflow.cpp" line="645" />
@@ -52397,7 +52814,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="49" />
             <source>当前子层段内有效测井样点不足</source>
-            <translation type="unfinished" />
+            <translation>Insufficient valid log samples in this subinterval</translation>
         </message>
         <message>
             <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="58" />
@@ -52425,14 +52842,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>%1 · %2–%3 m</source>
-        <translation>%1 · %2–%3 m</translation>
-    </message>
-    <message>
-        <source>预测完成：%1 个井段（%2）· %3 个深度点 · %4；%5</source>
-        <translation>Prediction complete: %1 intervals (%2), %3 samples, %4; %5</translation>
-    </message>
-</context>
+            <source>%1 · %2–%3 m</source>
+            <translation>%1 · %2–%3 m</translation>
+        </message>
+        <message>
+            <source>预测完成：%1 个井段（%2）· %3 个深度点 · %4；%5</source>
+            <translation>Prediction complete: %1 intervals (%2), %3 samples, %4; %5</translation>
+        </message>
+    </context>
     <context>
         <name>WellFileParsers</name>
         <message>
@@ -52518,7 +52935,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/io/welllogread.cpp" line="28" />
             <source>%1：%2</source>
-            <translation type="unfinished" />
+            <translation>%1: %2</translation>
         </message>
     </context>
     <context>
@@ -52700,7 +53117,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/wellpredictionpanel.cpp" line="53" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/wellpredictionpanel.cpp" line="54" />
@@ -52939,10 +53356,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>当前子层段内有效测井样点不足</source>
-        <translation>Insufficient valid log samples in this subinterval</translation>
-    </message>
-</context>
+            <source>当前子层段内有效测井样点不足</source>
+            <translation>Insufficient valid log samples in this subinterval</translation>
+        </message>
+    </context>
     <context>
         <name>WellReadinessPanel</name>
         <message>
@@ -53268,7 +53685,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellsection/wellsectionpanel.cpp" line="388" />
             <source>导出失败</source>
-            <translation type="unfinished" />
+            <translation>Export failed</translation>
         </message>
         <message>
             <location filename="../src/ui/wellsection/wellsectionpanel.cpp" line="389" />
@@ -53283,12 +53700,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellsection/wellsectionpanel.cpp" line="470" />
             <source>选择井</source>
-            <translation type="unfinished" />
+            <translation>Select wells</translation>
         </message>
         <message>
             <location filename="../src/ui/wellsection/wellsectionpanel.cpp" line="936" />
             <source>连井剖面</source>
-            <translation type="unfinished" />
+            <translation>Well correlation section</translation>
         </message>
         <message>
             <location filename="../src/ui/wellsection/wellsectionpanel.cpp" line="1124" />
@@ -53386,7 +53803,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="326" />
             <source>曲线</source>
-            <translation type="unfinished" />
+            <translation>Curve</translation>
         </message>
         <message>
             <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="327" />
@@ -53533,7 +53950,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="500" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
     </context>
     <context>
@@ -53601,9 +54018,9 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="165" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/wellsection/wellsectiondialogs.cpp" line="160" />
             <source>时深对齐设置…</source>
             <translation type="unfinished" />
@@ -53847,17 +54264,17 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>有可用时深；叠加仍校验地震基准</source>
-        <translation>Usable time-depth data; seismic datum compatibility is checked before overlay</translation>
-    </message>
-    <message>
-        <source>有时深；时间对齐不可用，MD 井道可显示</source>
-        <translation>Time-depth data present; time alignment unavailable, MD tracks available</translation>
-    </message>
-    <message>
-        <source>无时深；MD 井道可显示</source>
-        <translation>No time-depth data; MD tracks available</translation>
-    </message>
+            <source>有可用时深；叠加仍校验地震基准</source>
+            <translation>Usable time-depth data; seismic datum compatibility is checked before overlay</translation>
+        </message>
+        <message>
+            <source>有时深；时间对齐不可用，MD 井道可显示</source>
+            <translation>Time-depth data present; time alignment unavailable, MD tracks available</translation>
+        </message>
+        <message>
+            <source>无时深；MD 井道可显示</source>
+            <translation>No time-depth data; MD tracks available</translation>
+        </message>
         <message>
             <location filename="../src/workflow/wellsectionworkflow.cpp" line="1181" />
             <source>解释选择已变化，请刷新剖面</source>
@@ -54424,7 +54841,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>对比图写入失败：%1</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/workflow/wellsitingworkflow.cpp" line="560"/>
+        <source>井网覆盖空洞层已声明，但实例化失败</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/wellsitingworkflow.cpp" line="993"/>
+        <source>计划井层已声明，但实例化失败</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>WellTopsEdit</name>
         <message>
@@ -54603,12 +55028,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/welltops/welltopseditordialog.cpp" line="136" />
             <source>校验</source>
-            <translation type="unfinished" />
+            <translation>Validating</translation>
         </message>
         <message>
             <location filename="../src/ui/welltops/welltopseditordialog.cpp" line="150" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/welltops/welltopseditordialog.cpp" line="150" />
@@ -55311,7 +55736,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/app/crossplotcontroller.cpp" line="275" />
             <source>；</source>
-            <translation type="unfinished" />
+            <translation>;</translation>
         </message>
         <message>
             <location filename="../src/app/crossplotcontroller.cpp" line="290" />
@@ -55393,7 +55818,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>选区含不可定位样本</source>
             <translation type="unfinished" />
         </message>
-    </context>
+    <message>
+        <location filename="../../src/qgis/crossplotmaplink.cpp" line="42"/>
+        <location filename="../../src/qgis/crossplotmaplink.cpp" line="111"/>
+        <source>无法建立坐标转换，请检查坐标系和基准操作。</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>paleo::crossplot::CrossplotPanel</name>
         <message>
@@ -55572,7 +56002,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/crossplot/crossplotpanel.cpp" line="422" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/crossplot/crossplotpanel.cpp" line="441" />
@@ -55683,7 +56113,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/workflow/faciesclassify.cpp" line="119" />
             <source>；</source>
-            <translation type="unfinished" />
+            <translation>;</translation>
         </message>
         <message>
             <location filename="../src/workflow/faciesclassify.cpp" line="121" />
@@ -55904,7 +56334,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/io/dataimport_log.cpp" line="122" />
             <source>%1：%2</source>
-            <translation type="unfinished" />
+            <translation>%1: %2</translation>
         </message>
         <message>
             <location filename="../src/io/dataimport_log.cpp" line="125" />
@@ -56141,7 +56571,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <context>
         <name>paleo::dataops::DataOpsUndoStack</name>
         <message>
-            <location filename="../src/workflow/dataopscommandservice_undo.cpp" line="30"/>
+            <location filename="../src/workflow/dataopscommandservice_undo.cpp" line="30" />
             <source>操作未能完成</source>
             <translation type="unfinished" />
         </message>
@@ -56371,7 +56801,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/dataopswidgets.h" line="254" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/dataopswidgets.h" line="255" />
@@ -56753,7 +57183,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/dataopsimportui.h" line="124" />
             <source>状态</source>
-            <translation type="unfinished" />
+            <translation>Status</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/dataopsimportui.h" line="124" />
@@ -56793,7 +57223,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/dataopsimportui.h" line="313" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/dataopsimportui.h" line="326" />
@@ -57723,7 +58153,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="117" />
             <source>撤销</source>
-            <translation type="unfinished" />
+            <translation>Undo</translation>
         </message>
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="69" />
@@ -57734,7 +58164,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="118" />
             <source>重做</source>
-            <translation type="unfinished" />
+            <translation>Redo</translation>
         </message>
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="72" />
@@ -57800,7 +58230,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="70" />
             <source>撤销：%1</source>
-            <translation type="unfinished" />
+            <translation>Undo: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="71" />
@@ -57810,7 +58240,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="73" />
             <source>重做：%1</source>
-            <translation type="unfinished" />
+            <translation>Redo: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/faults/faultmanagerpanel.cpp" line="223" />
@@ -57979,7 +58409,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/datalistops.h" line="114" />
             <source>撤销</source>
-            <translation type="unfinished" />
+            <translation>Undo</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalistops.h" line="114" />
@@ -57990,7 +58420,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/datalistops.h" line="115" />
             <source>重做</source>
-            <translation type="unfinished" />
+            <translation>Redo</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalistops.h" line="116" />
@@ -58024,7 +58454,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/ui/pages/datalistops.h" line="121" />
             <location filename="../src/ui/pages/datalistops.h" line="122" />
             <source>工具</source>
-            <translation type="unfinished" />
+            <translation>Tool</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalistops.h" line="120" />
@@ -58055,7 +58485,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <location filename="../src/ui/pages/datalistops.h" line="123" />
             <location filename="../src/ui/pages/datalistops.h" line="124" />
             <source>视图</source>
-            <translation type="unfinished" />
+            <translation>View</translation>
         </message>
         <message>
             <location filename="../src/ui/pages/datalistops.h" line="124" />
@@ -58083,7 +58513,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/correlation/petrophyspanel.cpp" line="83" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/correlation/petrophyspanel.cpp" line="83" />
@@ -58548,7 +58978,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/inversionpanel.cpp" line="60" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/inversionpanel.cpp" line="60" />
@@ -58679,7 +59109,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>预览：IL/XL ≤128 道，时间面 ≤64×48；完整分辨率见二维视图</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="91" />
             <source>等轴测</source>
@@ -59082,7 +59511,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="1001" />
             <source>导出失败</source>
-            <translation type="unfinished" />
+            <translation>Export failed</translation>
         </message>
         <message>
             <location filename="../src/ui/seismic3d/seismic3dviewpanel.cpp" line="1001" />
@@ -59220,7 +59649,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="91" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/seismicattrpanel.cpp" line="91" />
@@ -59286,22 +59715,22 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <context>
         <name>seismic::SeismicPickPanel</name>
         <message>
-            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="56"/>
+            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="56" />
             <source>撤销：%1</source>
             <translation>Undo: %1</translation>
         </message>
         <message>
-            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="57"/>
+            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="57" />
             <source>重做：%1</source>
             <translation>Redo: %1</translation>
         </message>
         <message>
-            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="56"/>
+            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="56" />
             <source>没有可撤销的解释变更</source>
             <translation>No interpretation edit to undo</translation>
         </message>
         <message>
-            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="57"/>
+            <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="57" />
             <source>没有可重做的解释变更</source>
             <translation>No interpretation edit to redo</translation>
         </message>
@@ -59338,7 +59767,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="97" />
             <source>重做</source>
-            <translation type="unfinished" />
+            <translation>Redo</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="105" />
@@ -59535,7 +59964,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="301" />
             <source>导出失败</source>
-            <translation type="unfinished" />
+            <translation>Export failed</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/seismicpickpanel.cpp" line="303" />
@@ -59724,12 +60153,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>深度(m)</source>
             <translation type="unfinished" />
         </message>
-        <message><source>仅井位：%1</source><translation>Location only: %1</translation></message>
-</context>
+        <message>
+            <source>仅井位：%1</source>
+            <translation>Location only: %1</translation>
+        </message>
+    </context>
     <context>
         <name>seismic::SeismicSectionDockWidget</name>
         <message>
-            <location filename="../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="312"/>
+            <location filename="../src/ui/seismicsection/seismicsectiondock_interpret.cpp" line="312" />
             <source>只读工程不能保存地震解释</source>
             <translation>Cannot save seismic interpretation in a read-only project</translation>
         </message>
@@ -59926,7 +60358,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/seismicsectiondock_bookmark.cpp" line="295" />
             <source>错误</source>
-            <translation type="unfinished" />
+            <translation>Error</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/seismicsectiondock_bookmark.cpp" line="318" />
@@ -60698,7 +61130,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="525" />
             <source>导出失败</source>
-            <translation type="unfinished" />
+            <translation>Export failed</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="525" />
@@ -60716,25 +61148,24 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
-        <source>沿井子波估计</source>
-        <translation>Along-well wavelet estimation</translation>
-    </message>
-    <message>
-        <source>｜拟合相关较低，请复核井震标定后再用于解释</source>
-        <translation> | Low fit correlation; review the well-to-seismic calibration before interpretation</translation>
-    </message>
-</context>
+            <source>沿井子波估计</source>
+            <translation>Along-well wavelet estimation</translation>
+        </message>
+        <message>
+            <source>｜拟合相关较低，请复核井震标定后再用于解释</source>
+            <translation> | Low fit correlation; review the well-to-seismic calibration before interpretation</translation>
+        </message>
+    </context>
     <context>
         <name>seismic::SeismicTaskService</name>
         <message>
             <source>读取水平时间切片</source>
-            <translation type="unfinished" />
+            <translation>Reading horizontal time slice</translation>
         </message>
         <message>
             <source>读取三维层位预览</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/services/seismictaskservice_data.cpp" line="21" />
             <location filename="../src/services/seismictaskservice_data.cpp" line="62" />
@@ -61018,7 +61449,19 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>连井剖面需要明确的文档地震体</source>
             <translation>The well section requires an explicit document seismic volume.</translation>
         </message>
-    </context>
+    <message>
+        <location filename="../../src/services/seismictaskservice_data.cpp" line="87"/>
+        <source>地震切片后端不支持分配前落实本次读取限额</source>
+        <translation>The seismic slice backend cannot enforce this read limit before allocation</translation>
+    </message><message>
+        <location filename="../../src/services/seismictaskservice_data.cpp" line="92"/>
+        <source>地震切片超出本次预算：需要 %1 格点，允许 %2</source>
+        <translation>Seismic slice exceeds this budget: needs %1 cells, allowed %2</translation>
+    </message><message>
+        <location filename="../../src/services/seismictaskservice_data.cpp" line="97"/>
+        <source>地震切片缓存超出本次预算：需要 %1 格点，允许 %2</source>
+        <translation>Cached seismic slice exceeds this budget: needs %1 cells, allowed %2</translation>
+    </message></context>
     <context>
         <name>wellsectionui::HeaderWidget</name>
         <message>
@@ -61037,8 +61480,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
     </context>
-<context>
-    <name>WellCompositePanel</name>
+    <context>
+        <name>WellCompositePanel</name>
         <message>
             <source>TOP 编辑尚未保存</source>
             <translation>TOP edits not saved</translation>
@@ -61047,31 +61490,31 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>本预览有未保存的 TOP 编辑。关闭前是否保存派生？</source>
             <translation>This preview has unsaved TOP edits. Save derived results before closing?</translation>
         </message>
-    <message>
-        <source>请在顶部选择地震层段</source>
-        <translation>Select a seismic unit above</translation>
-    </message>
-    <message>
-        <source>预测范围跟随顶部地震层段选择，成果保存到同一方案修订</source>
-        <translation>Prediction follows the seismic unit selected above; results retain the same scheme revision</translation>
-    </message>
-</context>
-<context>
-    <name>WellFacies</name>
-    <message>
-        <source>缺少段或岩性井道</source>
-        <translation>Missing formation member or lithology track</translation>
-    </message>
-    <message>
-        <source>%1：跳过 %2 个样点、%3 处缺口（%4）</source>
-        <translation>%1: skipped %2 samples and %3 gaps (%4)</translation>
-    </message>
-    <message>
-        <source>当前范围内没有可用于预测的井段</source>
-        <translation>No usable prediction interval within the current range</translation>
-    </message>
-</context>
-<context>
+        <message>
+            <source>请在顶部选择地震层段</source>
+            <translation>Select a seismic unit above</translation>
+        </message>
+        <message>
+            <source>预测范围跟随顶部地震层段选择，成果保存到同一方案修订</source>
+            <translation>Prediction follows the seismic unit selected above; results retain the same scheme revision</translation>
+        </message>
+    </context>
+    <context>
+        <name>WellFacies</name>
+        <message>
+            <source>缺少段或岩性井道</source>
+            <translation>Missing formation member or lithology track</translation>
+        </message>
+        <message>
+            <source>%1：跳过 %2 个样点、%3 处缺口（%4）</source>
+            <translation>%1: skipped %2 samples and %3 gaps (%4)</translation>
+        </message>
+        <message>
+            <source>当前范围内没有可用于预测的井段</source>
+            <translation>No usable prediction interval within the current range</translation>
+        </message>
+    </context>
+    <context>
         <name>TimeDepthAlignmentDialog</name>
         <message>
             <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="15" />
@@ -61176,7 +61619,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="48" />
             <source>取消</source>
-            <translation type="unfinished" />
+            <translation>Cancel</translation>
         </message>
         <message>
             <location filename="../src/ui/seismicsection/timedepthalignmentdialog.cpp" line="48" />
@@ -61184,16 +61627,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Select interpretation context…</translation>
         </message>
     </context>
-
     <context>
         <name>BatchTagCmd</name>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>去标签「%1」（%2 项）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>打标签「%1」（%2 项）</source>
             <translation type="unfinished" />
         </message>
@@ -61201,7 +61643,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <context>
         <name>BatchTypeOverrideCmd</name>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>批量改类型 %1 项→%2</source>
             <translation type="unfinished" />
         </message>
@@ -61209,117 +61651,117 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <context>
         <name>DataOpsCommandService</name>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>%1（实体已写入目录但可见性未恢复）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>名称不能为空</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>名称未变化</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>工程为只读，数据操作不可用</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>已挂到目标实体</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>批量挂接 %1 项：%2</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>挂接失败（已回滚）：%1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>挂接目标不完整</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>撤销栈不可用</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>新建关联（不可撤销）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>标签不存在</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>标签名不能为空</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>标签名含非法字符</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>标签名过长（至多 40 字符）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>标签已存在</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>目标实体不存在（工程已变化，请重新选择）</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>类型不能为空</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>类型已是 %1</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>记录已清空，不可恢复</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>资产不存在</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>资产已在可回收清单</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>选中资产没有可提升的非主关联</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>选中资产没有已决关联</source>
             <translation type="unfinished" />
         </message>
@@ -61327,7 +61769,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <context>
         <name>DataOpsUndoStack</name>
         <message>
-            <location filename="../src/workflow/dataopscommandservice.cpp" line="0"/>
+            <location filename="../src/workflow/dataopscommandservice.cpp" line="0" />
             <source>操作未能完成</source>
             <translation type="unfinished" />
         </message>
@@ -62042,41 +62484,41 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>RMS, envelope and coherence attribute computation</translation>
         </message>
         <message>
-            <location filename="../src/services/commandspec.cpp" line="209"/>
+            <location filename="../src/services/commandspec.cpp" line="209" />
             <source>测井曲线质量分析</source>
             <translation>Well curve quality analysis</translation>
         </message>
         <message>
-            <location filename="../src/services/commandspec.cpp" line="211"/>
+            <location filename="../src/services/commandspec.cpp" line="211" />
             <source>井曲线属性相关性分析</source>
             <translation>Well curve attribute correlation</translation>
         </message>
         <message>
-            <location filename="../src/services/commandspec.cpp" line="213"/>
+            <location filename="../src/services/commandspec.cpp" line="213" />
             <source>Python 井曲线计算</source>
             <translation>Python well curve computation</translation>
         </message>
         <message>
-            <location filename="../src/services/commandspec.cpp" line="209"/>
+            <location filename="../src/services/commandspec.cpp" line="209" />
             <source>Python 数值表计算</source>
             <translation>Python numeric table computation</translation>
         </message>
         <message>
-            <location filename="../src/services/commandspec.cpp" line="209"/>
+            <location filename="../src/services/commandspec.cpp" line="209" />
             <source>Python 地震道计算</source>
             <translation>Python seismic trace computation</translation>
         </message>
         <message>
-            <location filename="../src/services/commandspec.cpp" line="209"/>
+            <location filename="../src/services/commandspec.cpp" line="209" />
             <source>Python 数值表成果计算</source>
             <translation>Python numeric table output computation</translation>
         </message>
         <message>
-            <location filename="../src/services/commandspec.cpp" line="209"/>
+            <location filename="../src/services/commandspec.cpp" line="209" />
             <source>Python 表格与图像成果计算</source>
             <translation>Python table and image output computation</translation>
         </message>
-            <message>
+        <message>
             <source>测井岩石物理曲线</source>
             <translation>Well-log petrophysics curve</translation>
         </message>
@@ -62111,17 +62553,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
             <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
+            <source>多曲线聚类模型拟合与应用</source>
+            <translation>多曲线聚类模型拟合与应用</translation>
+        </message>
+        <message>
+            <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
+            <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
         </message>
     <message>
+        <location filename="../../src/services/commandspec.cpp" line="248"/>
         <source>多曲线聚类模型拟合与应用</source>
         <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
-    </message>
-    <message>
-        <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
-        <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
-    </message>
-</context>
-
+    </message></context>
     <context>
         <name>WellTrackSource</name>
         <message>
@@ -62189,7 +62632,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>A registered well and project model are required.</translation>
         </message>
     </context>
-
     <context>
         <name>paleo::welltrack::WellTrackSourceSession</name>
         <message>
@@ -62230,7 +62672,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Read cancelled</translation>
         </message>
     </context>
-
     <context>
         <name>AreaWellChart</name>
         <message>
@@ -62239,186 +62680,185 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>The full well log exceeds the read budget. Select a source curve to load it by depth window.</translation>
         </message>
     </context>
-<context>
-    <name>SeismicAttributeFusionClient</name>
-    <message>
-        <source>Attribute fusion cancelled.</source>
-        <translation>Attribute fusion cancelled.</translation>
-    </message>
-    <message>
-        <source>Attribute fusion requires a local HTTP service URL.</source>
-        <translation>Attribute fusion requires a local HTTP service URL.</translation>
-    </message>
-    <message>
-        <source>Attribute fusion service failed or was cancelled.</source>
-        <translation>Attribute fusion service failed or was cancelled.</translation>
-    </message>
-    <message>
-        <source>Attribute fusion timed out.</source>
-        <translation>Attribute fusion timed out.</translation>
-    </message>
-    <message>
-        <source>Cannot create fusion output directory.</source>
-        <translation>Cannot create fusion output directory.</translation>
-    </message>
-    <message>
-        <source>Cannot create fusion output directory: %1</source>
-        <translation>Cannot create fusion output directory: %1</translation>
-    </message>
-    <message>
-        <source>Cannot create fusion request directory.</source>
-        <translation>Cannot create fusion request directory.</translation>
-    </message>
-    <message>
-        <source>Cannot start fusion service: %1</source>
-        <translation>Cannot start fusion service: %1</translation>
-    </message>
-    <message>
-        <source>Cannot write fusion request file.</source>
-        <translation>Cannot write fusion request file.</translation>
-    </message>
-    <message>
-        <source>Fusion process failed (%1): %2</source>
-        <translation>Fusion process failed (%1): %2</translation>
-    </message>
-    <message>
-        <source>Fusion process returned invalid result JSON.</source>
-        <translation>Fusion process returned invalid result JSON.</translation>
-    </message>
-    <message>
-        <source>Fusion process returned no readable result within the JSON size limit: %1</source>
-        <translation>Fusion process returned no readable result within the JSON size limit: %1</translation>
-    </message>
-    <message>
-        <source>Grid spacing and outer pixel extent are inconsistent.</source>
-        <translation>Grid spacing and outer pixel extent are inconsistent.</translation>
-    </message>
-    <message>
-        <source>Input file is not readable: %1</source>
-        <translation>Input file is not readable: %1</translation>
-    </message>
-    <message>
-        <source>Interval fractions must satisfy 0 &lt;= top &lt; bottom &lt;= 1.</source>
-        <translation>Interval fractions must satisfy 0 &lt;= top &lt; bottom &lt;= 1.</translation>
-    </message>
-    <message>
-        <source>Invalid attribute fusion extent.</source>
-        <translation>Invalid attribute fusion extent.</translation>
-    </message>
-    <message>
-        <source>Invalid attribute fusion time or memory budget.</source>
-        <translation>Invalid attribute fusion time or memory budget.</translation>
-    </message>
-    <message>
-        <source>Invalid cluster count, interval or grid spacing.</source>
-        <translation>Invalid cluster count, interval or grid spacing.</translation>
-    </message>
-    <message>
-        <source>Invalid cluster statistics or nodata value.</source>
-        <translation>Invalid cluster statistics or nodata value.</translation>
-    </message>
-    <message>
-        <source>Invalid grid dimensions or raster memory budget exceeded.</source>
-        <translation>Invalid grid dimensions or raster memory budget exceeded.</translation>
-    </message>
-    <message>
-        <source>Invalid north-up grid transform.</source>
-        <translation>Invalid north-up grid transform.</translation>
-    </message>
-    <message>
-        <source>Local fusion service is unavailable. Configure PALEO_FUSION_SCRIPT to enable optional CLI execution.</source>
-        <translation>Local fusion service is unavailable. Configure PALEO_FUSION_SCRIPT to enable optional CLI execution.</translation>
-    </message>
-    <message>
-        <source>Local service HTTP %1: %2</source>
-        <translation>Local service HTTP %1: %2</translation>
-    </message>
-    <message>
-        <source>Local service request timed out.</source>
-        <translation>Local service request timed out.</translation>
-    </message>
-    <message>
-        <source>Local service returned invalid JSON.</source>
-        <translation>Local service returned invalid JSON.</translation>
-    </message>
-    <message>
-        <source>Python executable was not found: %1</source>
-        <translation>Python executable was not found: %1</translation>
-    </message>
-    <message>
-        <source>Raster binary is unreadable or has the wrong size: %1</source>
-        <translation>Raster binary is unreadable or has the wrong size: %1</translation>
-    </message>
-    <message>
-        <source>Raster binary was truncated while reading.</source>
-        <translation>Raster binary was truncated while reading.</translation>
-    </message>
-    <message>
-        <source>Raster contains an invalid cluster code.</source>
-        <translation>Raster contains an invalid cluster code.</translation>
-    </message>
-    <message>
-        <source>Raster data and classification counts are inconsistent.</source>
-        <translation>Raster data and classification counts are inconsistent.</translation>
-    </message>
-    <message>
-        <source>Result file is not readable: %1</source>
-        <translation>Result file is not readable: %1</translation>
-    </message>
-    <message>
-        <source>Seismic data and a horizon or interval window are required.</source>
-        <translation>Seismic data and a horizon or interval window are required.</translation>
-    </message>
-    <message>
-        <source>Service JSON exceeds the size limit.</source>
-        <translation>Service JSON exceeds the size limit.</translation>
-    </message>
-    <message>
-        <source>Service did not return a valid job ID.</source>
-        <translation>Service did not return a valid job ID.</translation>
-    </message>
-    <message>
-        <source>Service job did not succeed.</source>
-        <translation>Service job did not succeed.</translation>
-    </message>
-    <message>
-        <source>Service result did not succeed.</source>
-        <translation>Service result did not succeed.</translation>
-    </message>
-    <message>
-        <source>Service result has no output directory.</source>
-        <translation>Service result has no output directory.</translation>
-    </message>
-    <message>
-        <source>Service result is missing required raster files.</source>
-        <translation>Service result is missing required raster files.</translation>
-    </message>
-    <message>
-        <source>Service returned a different job ID.</source>
-        <translation>Service returned a different job ID.</translation>
-    </message>
-    <message>
-        <source>Service returned an unknown job state.</source>
-        <translation>Service returned an unknown job state.</translation>
-    </message>
-    <message>
-        <source>Service returned invalid progress.</source>
-        <translation>Service returned invalid progress.</translation>
-    </message>
-    <message>
-        <source>Service script is not readable: %1</source>
-        <translation>Service script is not readable: %1</translation>
-    </message>
-    <message>
-        <source>Unknown attribute fusion strategy.</source>
-        <translation>Unknown attribute fusion strategy.</translation>
-    </message>
-    <message>
-        <source>Unsupported raster row order, axes or coordinate unit.</source>
-        <translation>Unsupported raster row order, axes or coordinate unit.</translation>
-    </message>
-</context>
-
+    <context>
+        <name>SeismicAttributeFusionClient</name>
+        <message>
+            <source>Attribute fusion cancelled.</source>
+            <translation>Attribute fusion cancelled.</translation>
+        </message>
+        <message>
+            <source>Attribute fusion requires a local HTTP service URL.</source>
+            <translation>Attribute fusion requires a local HTTP service URL.</translation>
+        </message>
+        <message>
+            <source>Attribute fusion service failed or was cancelled.</source>
+            <translation>Attribute fusion service failed or was cancelled.</translation>
+        </message>
+        <message>
+            <source>Attribute fusion timed out.</source>
+            <translation>Attribute fusion timed out.</translation>
+        </message>
+        <message>
+            <source>Cannot create fusion output directory.</source>
+            <translation>Cannot create fusion output directory.</translation>
+        </message>
+        <message>
+            <source>Cannot create fusion output directory: %1</source>
+            <translation>Cannot create fusion output directory: %1</translation>
+        </message>
+        <message>
+            <source>Cannot create fusion request directory.</source>
+            <translation>Cannot create fusion request directory.</translation>
+        </message>
+        <message>
+            <source>Cannot start fusion service: %1</source>
+            <translation>Cannot start fusion service: %1</translation>
+        </message>
+        <message>
+            <source>Cannot write fusion request file.</source>
+            <translation>Cannot write fusion request file.</translation>
+        </message>
+        <message>
+            <source>Fusion process failed (%1): %2</source>
+            <translation>Fusion process failed (%1): %2</translation>
+        </message>
+        <message>
+            <source>Fusion process returned invalid result JSON.</source>
+            <translation>Fusion process returned invalid result JSON.</translation>
+        </message>
+        <message>
+            <source>Fusion process returned no readable result within the JSON size limit: %1</source>
+            <translation>Fusion process returned no readable result within the JSON size limit: %1</translation>
+        </message>
+        <message>
+            <source>Grid spacing and outer pixel extent are inconsistent.</source>
+            <translation>Grid spacing and outer pixel extent are inconsistent.</translation>
+        </message>
+        <message>
+            <source>Input file is not readable: %1</source>
+            <translation>Input file is not readable: %1</translation>
+        </message>
+        <message>
+            <source>Interval fractions must satisfy 0 &lt;= top &lt; bottom &lt;= 1.</source>
+            <translation>Interval fractions must satisfy 0 &lt;= top &lt; bottom &lt;= 1.</translation>
+        </message>
+        <message>
+            <source>Invalid attribute fusion extent.</source>
+            <translation>Invalid attribute fusion extent.</translation>
+        </message>
+        <message>
+            <source>Invalid attribute fusion time or memory budget.</source>
+            <translation>Invalid attribute fusion time or memory budget.</translation>
+        </message>
+        <message>
+            <source>Invalid cluster count, interval or grid spacing.</source>
+            <translation>Invalid cluster count, interval or grid spacing.</translation>
+        </message>
+        <message>
+            <source>Invalid cluster statistics or nodata value.</source>
+            <translation>Invalid cluster statistics or nodata value.</translation>
+        </message>
+        <message>
+            <source>Invalid grid dimensions or raster memory budget exceeded.</source>
+            <translation>Invalid grid dimensions or raster memory budget exceeded.</translation>
+        </message>
+        <message>
+            <source>Invalid north-up grid transform.</source>
+            <translation>Invalid north-up grid transform.</translation>
+        </message>
+        <message>
+            <source>Local fusion service is unavailable. Configure PALEO_FUSION_SCRIPT to enable optional CLI execution.</source>
+            <translation>Local fusion service is unavailable. Configure PALEO_FUSION_SCRIPT to enable optional CLI execution.</translation>
+        </message>
+        <message>
+            <source>Local service HTTP %1: %2</source>
+            <translation>Local service HTTP %1: %2</translation>
+        </message>
+        <message>
+            <source>Local service request timed out.</source>
+            <translation>Local service request timed out.</translation>
+        </message>
+        <message>
+            <source>Local service returned invalid JSON.</source>
+            <translation>Local service returned invalid JSON.</translation>
+        </message>
+        <message>
+            <source>Python executable was not found: %1</source>
+            <translation>Python executable was not found: %1</translation>
+        </message>
+        <message>
+            <source>Raster binary is unreadable or has the wrong size: %1</source>
+            <translation>Raster binary is unreadable or has the wrong size: %1</translation>
+        </message>
+        <message>
+            <source>Raster binary was truncated while reading.</source>
+            <translation>Raster binary was truncated while reading.</translation>
+        </message>
+        <message>
+            <source>Raster contains an invalid cluster code.</source>
+            <translation>Raster contains an invalid cluster code.</translation>
+        </message>
+        <message>
+            <source>Raster data and classification counts are inconsistent.</source>
+            <translation>Raster data and classification counts are inconsistent.</translation>
+        </message>
+        <message>
+            <source>Result file is not readable: %1</source>
+            <translation>Result file is not readable: %1</translation>
+        </message>
+        <message>
+            <source>Seismic data and a horizon or interval window are required.</source>
+            <translation>Seismic data and a horizon or interval window are required.</translation>
+        </message>
+        <message>
+            <source>Service JSON exceeds the size limit.</source>
+            <translation>Service JSON exceeds the size limit.</translation>
+        </message>
+        <message>
+            <source>Service did not return a valid job ID.</source>
+            <translation>Service did not return a valid job ID.</translation>
+        </message>
+        <message>
+            <source>Service job did not succeed.</source>
+            <translation>Service job did not succeed.</translation>
+        </message>
+        <message>
+            <source>Service result did not succeed.</source>
+            <translation>Service result did not succeed.</translation>
+        </message>
+        <message>
+            <source>Service result has no output directory.</source>
+            <translation>Service result has no output directory.</translation>
+        </message>
+        <message>
+            <source>Service result is missing required raster files.</source>
+            <translation>Service result is missing required raster files.</translation>
+        </message>
+        <message>
+            <source>Service returned a different job ID.</source>
+            <translation>Service returned a different job ID.</translation>
+        </message>
+        <message>
+            <source>Service returned an unknown job state.</source>
+            <translation>Service returned an unknown job state.</translation>
+        </message>
+        <message>
+            <source>Service returned invalid progress.</source>
+            <translation>Service returned invalid progress.</translation>
+        </message>
+        <message>
+            <source>Service script is not readable: %1</source>
+            <translation>Service script is not readable: %1</translation>
+        </message>
+        <message>
+            <source>Unknown attribute fusion strategy.</source>
+            <translation>Unknown attribute fusion strategy.</translation>
+        </message>
+        <message>
+            <source>Unsupported raster row order, axes or coordinate unit.</source>
+            <translation>Unsupported raster row order, axes or coordinate unit.</translation>
+        </message>
+    </context>
     <context>
         <name>WellFaciesAgentRun</name>
         <message>
@@ -62447,1218 +62887,1258 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Restore completed well facies result</translation>
         </message>
     </context>
-<context>
-    <name>PythonEnvironmentController</name>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="41" />
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="98" />
-        <source>本次会话已停用，但停用配置尚未确认保存。</source>
-        <translation>Disabled for this session, but saving the disabled settings has not been confirmed.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="41" />
-        <source>任务服务已关闭，环境操作已中断。</source>
-        <translation>The task service has shut down. The environment operation was interrupted.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="60" />
-        <source>本次会话已撤销权限，但配置尚未保存。宿主任务服务尚未就绪。</source>
-        <translation>Permissions have been revoked for this session, but the configuration has not been saved. The host task service is not ready.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="60" />
-        <source>宿主环境服务尚未就绪。</source>
-        <translation>The host environment service is not ready.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="62" />
-        <source>已有环境操作正在进行。</source>
-        <translation>An environment operation is already in progress.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="98" />
-        <source>环境操作已中断，未应用过期结果。</source>
-        <translation>The environment operation was interrupted. Stale results were not applied.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="100" />
-        <source>环境操作未产生结果。</source>
-        <translation>The environment operation produced no result.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="115" />
-        <source>载入 Python 环境</source>
-        <translation>Load Python Environment</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="120" />
-        <source>安装 Python 离线环境</source>
-        <translation>Install Offline Python Environment</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="129" />
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="191" />
-        <source>请先载入宿主配置。</source>
-        <translation>Load the host configuration first.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="132" />
-        <source>已载入的执行策略无效，请重新载入配置。</source>
-        <translation>The loaded execution policy is invalid. Reload the configuration.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="138" />
-        <source>验证并应用 Python 环境</source>
-        <translation>Verify and Apply Python Environment</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="144" />
-        <source>检查 Python 可执行状态</source>
-        <translation>Check Python Execution Readiness</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="176" />
-        <source>保存 Python 停用配置</source>
-        <translation>Save Settings with Python Disabled</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="176" />
-        <source>撤销 Python 环境授权</source>
-        <translation>Revoke Python Environment Authorization</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="186" />
-        <source>请选择有效的已批准环境身份。</source>
-        <translation>Select a valid, approved environment identity.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="193" />
-        <source>回退 Python 环境</source>
-        <translation>Roll Back Python Environment</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="199" />
-        <source>导出 Python 环境诊断</source>
-        <translation>Export Python Environment Diagnostics</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="217" />
-        <source>本次会话已撤销权限，但配置尚未保存。</source>
-        <translation>Permissions have been revoked for this session, but the configuration has not been saved.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="226" />
-        <source>离线包已安装并填入表单；验证并应用后才会使用所选环境。</source>
-        <translation>The offline package has been installed and the form populated. The selected environment will only be used after you verify and apply it.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="231" />
-        <source>Python 计算已停用并保存。</source>
-        <translation>Python computation has been disabled and the settings saved.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="232" />
-        <source>脱敏诊断已导出。</source>
-        <translation>Redacted diagnostics have been exported.</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="233" />
-        <source>配置已应用；可执行状态须单独检查。</source>
-        <translation>Configuration applied. Check execution readiness separately.</translation>
-    </message>
-</context>
-<context>
-    <name>PythonEnvironmentDialog</name>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="52" />
-        <source>Python 计算环境</source>
-        <translation>Python Compute Environment</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="65" />
-        <source>诊断项</source>
-        <translation>Diagnostic Item</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="65" />
-        <source>实际状态</source>
-        <translation>Actual Status</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="85" />
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="86" />
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="87" />
-        <source>尚未检查</source>
-        <translation>Not checked</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="89" />
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="90" />
-        <source>未启用</source>
-        <translation>Disabled</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="92" />
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="117" />
-        <source>安装</source>
-        <translation>Install</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="92" />
-        <source>运行时完整性</source>
-        <translation>Runtime integrity</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="93" />
-        <source>可信模板完整性</source>
-        <translation>Trusted template integrity</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="94" />
-        <source>可信分析</source>
-        <translation>Trusted analysis</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="94" />
-        <source>受控生成计算</source>
-        <translation>Controlled generated computation</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="95" />
-        <source>配置来源</source>
-        <translation>Configuration source</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="98" />
-        <source>安装离线环境</source>
-        <translation>Install Offline Environment</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="101" />
-        <source>选择包…</source>
-        <translation>Select Package…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="104" />
-        <source>选择离线环境包</source>
-        <translation>Select Offline Environment Package</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="108" />
-        <source>使用独立交付记录中的完整 SHA-256 校验码。</source>
-        <translation>Use the full SHA-256 checksum from the separate delivery record.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="110" />
-        <source>使用专用安装目录；运行时和可信模板分别安装。</source>
-        <translation>Use dedicated installation directories. Install the runtime and trusted templates separately.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="111" />
-        <source>选择目录…</source>
-        <translation>Select Directory…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="114" />
-        <source>选择专用安装目录</source>
-        <translation>Select Dedicated Installation Directory</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="121" />
-        <source>离线包</source>
-        <translation>Offline package</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="121" />
-        <source>交付校验码</source>
-        <translation>Delivery checksum</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="122" />
-        <source>专用安装目录</source>
-        <translation>Dedicated installation directory</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="123" />
-        <source>安装不会启用计算。请选择受信任的运行时包；可信分析还需模板包。</source>
-        <translation>Installation does not enable computation. Select a trusted runtime package. Trusted analysis also requires a template package.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="127" />
-        <source>启用计算</source>
-        <translation>Enable Computation</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="133" />
-        <source>运行时目录</source>
-        <translation>Runtime directory</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="133" />
-        <source>运行时清单校验码</source>
-        <translation>Runtime manifest checksum</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="134" />
-        <source>可信模板目录</source>
-        <translation>Trusted template directory</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="134" />
-        <source>模板清单校验码</source>
-        <translation>Template manifest checksum</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="135" />
-        <source>允许已登记的可信分析</source>
-        <translation>Allow registered trusted analyses</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="137" />
-        <source>允许受控生成计算</source>
-        <translation>Allow controlled generated computation</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="140" />
-        <source>验证并应用</source>
-        <translation>Verify and Apply</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="148" />
-        <source>重新载入配置</source>
-        <translation>Reload Configuration</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="150" />
-        <source>丢弃表单草稿并载入最新配置；其他窗口修改配置后请先重新载入。</source>
-        <translation>Discard the form draft and load the latest configuration. Reload first if another window has changed the configuration.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="152" />
-        <source>检查可执行状态</source>
-        <translation>Check Execution Readiness</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="153" />
-        <source>停用计算</source>
-        <translation>Disable Computation</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="155" />
-        <source>立即停用 Python 执行，并保存停用配置。</source>
-        <translation>Disable Python execution immediately and save the disabled settings.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="156" />
-        <source>导出诊断…</source>
-        <translation>Export Diagnostics…</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="160" />
-        <source>导出环境诊断</source>
-        <translation>Export Environment Diagnostics</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="160" />
-        <source>JSON 文件 (*.json)</source>
-        <translation>JSON files (*.json)</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="166" />
-        <source>回退到已核验版本</source>
-        <translation>Roll Back to Verified Version</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="167" />
-        <source>撤销所选版本</source>
-        <translation>Revoke Selected Version</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="204" />
-        <source>离线包已安装并填入表单；验证并应用后才会使用所选环境。</source>
-        <translation>The offline package has been installed and the form populated. The selected environment will only be used after you verify and apply it.</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="215" />
-        <source>宿主配置与完整性</source>
-        <translation>Host configuration and integrity</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="216" />
-        <source>已申请的资源上限</source>
-        <translation>Requested resource limits</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="216" />
-        <source>可信分析实测</source>
-        <translation>Trusted analysis execution check</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="216" />
-        <source>受控生成实测</source>
-        <translation>Controlled generated computation execution check</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="237" />
-        <source>正在结束当前操作，完成后关闭。</source>
-        <translation>Finishing the current operation. This window will close when it completes.</translation>
-    </message>
-</context>
-<context>
-    <name>PiChatBridge</name>
-    <message>
-        <location filename="../src/workflow/pichatbridge.cpp" line="50" />
-        <source>Pi 对话编排</source>
-        <translation>Pi conversation orchestration</translation>
-    </message>
-</context>
-<context>
-    <name>AiContextBar</name>
-    <message>
-        <source>上下文</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>暂无上下文信息</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>只读</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>本轮进行中</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>无工程上下文</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>工程简报：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>工程状态：未打开（%1）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>无宿主上下文</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>工程状态：已打开 · %1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>可写</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>层位：%1 · 地层单元：%2</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>文档标识：%1（epoch %2）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>正在进行的回合：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>归属未记录</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>回合冻结身份：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>历史回合的层位/选区以各自冻结参数为准，不沿用当前上下文</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>回合归属：空闲（历史卡各自标注归属）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>控制与导航动作受理时会重新读取当前宿主上下文</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>操作服务未接入</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>宿主状态：未知（%1）</source>
-        <translation type="unfinished" />
-    </message>
-</context>
-<context>
-    <name>AiConversationCard</name>
-    <message>
-        <source>待执行</source>
-        <translation>Pending</translation>
-    </message>
-    <message>
-        <source>执行中</source>
-        <translation>Running</translation>
-    </message>
-    <message>
-        <source>已完成</source>
-        <translation>Completed</translation>
-    </message>
-    <message>
-        <source>失败</source>
-        <translation>Failed</translation>
-    </message>
-    <message>
-        <source>详情</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>历史记录：未找到配对调用</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>历史记录：调用标识歧义</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>回合 %1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>宿主绑定已验证</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>归属未验证（旧记录未记回合）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>已完成（已提交）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果未知</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>历史留存结果（paleo.tool-result.v1 有界摘要）——当时完整出参可能大于此留存</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果缺失（无留存内容）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>参数：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>操作查询/取消/恢复未接入（无操作服务）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>操作详情</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>刷新</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>恢复</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>审阅此计划</source>
-        <translation>Review this plan</translation>
-    </message>
-</context>
-<context>
-    <name>AiOperationDetailWidget</name>
-    <message>
-        <source>刷新状态</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>恢复执行</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>事实</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>事件（按修订游标分页）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>修订</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>事件</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>下一页事件</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>重新起读</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果端口</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>端口</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>字节</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>诊断</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>读取内容</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>继续读取</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>操作 %1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>正在读取状态…</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>operationId</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>执行</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>提交</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>呈现</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>计算次数</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>取消请求</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>已请求取消（不等于已停止）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>未请求</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>提交收据</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>code</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>执行：%1 · 提交：%2 · 呈现：%3</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>事件史曾截断（最早修订 %1）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>尚有后续事件（下一页自修订 %1 起）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>请求范围已读完（至修订 %1）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>事件史已过期：最早可读修订 %1，此前事件不再可读；如需从头检视请点「重新起读」</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>事件读取失败：%1（详情见表格下方原始 code）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>暂无结果端口（%1）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>结果端口读取失败：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>读取失败：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>已到本视图呈现上限（%1 字节）——未读取部分不做校验结论</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>尚有后续</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>读取完成</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>
+    <context>
+        <name>PythonEnvironmentController</name>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="41" />
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="98" />
+            <source>本次会话已停用，但停用配置尚未确认保存。</source>
+            <translation>Disabled for this session, but saving the disabled settings has not been confirmed.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="41" />
+            <source>任务服务已关闭，环境操作已中断。</source>
+            <translation>The task service has shut down. The environment operation was interrupted.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="60" />
+            <source>本次会话已撤销权限，但配置尚未保存。宿主任务服务尚未就绪。</source>
+            <translation>Permissions have been revoked for this session, but the configuration has not been saved. The host task service is not ready.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="60" />
+            <source>宿主环境服务尚未就绪。</source>
+            <translation>The host environment service is not ready.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="62" />
+            <source>已有环境操作正在进行。</source>
+            <translation>An environment operation is already in progress.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="98" />
+            <source>环境操作已中断，未应用过期结果。</source>
+            <translation>The environment operation was interrupted. Stale results were not applied.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="100" />
+            <source>环境操作未产生结果。</source>
+            <translation>The environment operation produced no result.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="115" />
+            <source>载入 Python 环境</source>
+            <translation>Load Python Environment</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="120" />
+            <source>安装 Python 离线环境</source>
+            <translation>Install Offline Python Environment</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="129" />
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="191" />
+            <source>请先载入宿主配置。</source>
+            <translation>Load the host configuration first.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="132" />
+            <source>已载入的执行策略无效，请重新载入配置。</source>
+            <translation>The loaded execution policy is invalid. Reload the configuration.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="138" />
+            <source>验证并应用 Python 环境</source>
+            <translation>Verify and Apply Python Environment</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="144" />
+            <source>检查 Python 可执行状态</source>
+            <translation>Check Python Execution Readiness</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="176" />
+            <source>保存 Python 停用配置</source>
+            <translation>Save Settings with Python Disabled</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="176" />
+            <source>撤销 Python 环境授权</source>
+            <translation>Revoke Python Environment Authorization</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="186" />
+            <source>请选择有效的已批准环境身份。</source>
+            <translation>Select a valid, approved environment identity.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="193" />
+            <source>回退 Python 环境</source>
+            <translation>Roll Back Python Environment</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="199" />
+            <source>导出 Python 环境诊断</source>
+            <translation>Export Python Environment Diagnostics</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="217" />
+            <source>本次会话已撤销权限，但配置尚未保存。</source>
+            <translation>Permissions have been revoked for this session, but the configuration has not been saved.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="226" />
+            <source>离线包已安装并填入表单；验证并应用后才会使用所选环境。</source>
+            <translation>The offline package has been installed and the form populated. The selected environment will only be used after you verify and apply it.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="231" />
+            <source>Python 计算已停用并保存。</source>
+            <translation>Python computation has been disabled and the settings saved.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="232" />
+            <source>脱敏诊断已导出。</source>
+            <translation>Redacted diagnostics have been exported.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/pythonenvironmentcontroller.cpp" line="233" />
+            <source>配置已应用；可执行状态须单独检查。</source>
+            <translation>Configuration applied. Check execution readiness separately.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PythonEnvironmentDialog</name>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="52" />
+            <source>Python 计算环境</source>
+            <translation>Python Compute Environment</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="65" />
+            <source>诊断项</source>
+            <translation>Diagnostic Item</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="65" />
+            <source>实际状态</source>
+            <translation>Actual Status</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="85" />
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="86" />
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="87" />
+            <source>尚未检查</source>
+            <translation>Not checked</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="89" />
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="90" />
+            <source>未启用</source>
+            <translation>Disabled</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="92" />
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="117" />
+            <source>安装</source>
+            <translation>Install</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="92" />
+            <source>运行时完整性</source>
+            <translation>Runtime integrity</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="93" />
+            <source>可信模板完整性</source>
+            <translation>Trusted template integrity</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="94" />
+            <source>可信分析</source>
+            <translation>Trusted analysis</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="94" />
+            <source>受控生成计算</source>
+            <translation>Controlled generated computation</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="95" />
+            <source>配置来源</source>
+            <translation>Configuration source</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="98" />
+            <source>安装离线环境</source>
+            <translation>Install Offline Environment</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="101" />
+            <source>选择包…</source>
+            <translation>Select Package…</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="104" />
+            <source>选择离线环境包</source>
+            <translation>Select Offline Environment Package</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="108" />
+            <source>使用独立交付记录中的完整 SHA-256 校验码。</source>
+            <translation>Use the full SHA-256 checksum from the separate delivery record.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="110" />
+            <source>使用专用安装目录；运行时和可信模板分别安装。</source>
+            <translation>Use dedicated installation directories. Install the runtime and trusted templates separately.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="111" />
+            <source>选择目录…</source>
+            <translation>Select Directory…</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="114" />
+            <source>选择专用安装目录</source>
+            <translation>Select Dedicated Installation Directory</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="121" />
+            <source>离线包</source>
+            <translation>Offline package</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="121" />
+            <source>交付校验码</source>
+            <translation>Delivery checksum</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="122" />
+            <source>专用安装目录</source>
+            <translation>Dedicated installation directory</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="123" />
+            <source>安装不会启用计算。请选择受信任的运行时包；可信分析还需模板包。</source>
+            <translation>Installation does not enable computation. Select a trusted runtime package. Trusted analysis also requires a template package.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="127" />
+            <source>启用计算</source>
+            <translation>Enable Computation</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="133" />
+            <source>运行时目录</source>
+            <translation>Runtime directory</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="133" />
+            <source>运行时清单校验码</source>
+            <translation>Runtime manifest checksum</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="134" />
+            <source>可信模板目录</source>
+            <translation>Trusted template directory</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="134" />
+            <source>模板清单校验码</source>
+            <translation>Template manifest checksum</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="135" />
+            <source>允许已登记的可信分析</source>
+            <translation>Allow registered trusted analyses</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="137" />
+            <source>允许受控生成计算</source>
+            <translation>Allow controlled generated computation</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="140" />
+            <source>验证并应用</source>
+            <translation>Verify and Apply</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="148" />
+            <source>重新载入配置</source>
+            <translation>Reload Configuration</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="150" />
+            <source>丢弃表单草稿并载入最新配置；其他窗口修改配置后请先重新载入。</source>
+            <translation>Discard the form draft and load the latest configuration. Reload first if another window has changed the configuration.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="152" />
+            <source>检查可执行状态</source>
+            <translation>Check Execution Readiness</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="153" />
+            <source>停用计算</source>
+            <translation>Disable Computation</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="155" />
+            <source>立即停用 Python 执行，并保存停用配置。</source>
+            <translation>Disable Python execution immediately and save the disabled settings.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="156" />
+            <source>导出诊断…</source>
+            <translation>Export Diagnostics…</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="160" />
+            <source>导出环境诊断</source>
+            <translation>Export Environment Diagnostics</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="160" />
+            <source>JSON 文件 (*.json)</source>
+            <translation>JSON files (*.json)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="166" />
+            <source>回退到已核验版本</source>
+            <translation>Roll Back to Verified Version</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="167" />
+            <source>撤销所选版本</source>
+            <translation>Revoke Selected Version</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="204" />
+            <source>离线包已安装并填入表单；验证并应用后才会使用所选环境。</source>
+            <translation>The offline package has been installed and the form populated. The selected environment will only be used after you verify and apply it.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="215" />
+            <source>宿主配置与完整性</source>
+            <translation>Host configuration and integrity</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="216" />
+            <source>已申请的资源上限</source>
+            <translation>Requested resource limits</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="216" />
+            <source>可信分析实测</source>
+            <translation>Trusted analysis execution check</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="216" />
+            <source>受控生成实测</source>
+            <translation>Controlled generated computation execution check</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/ai/pythonenvironmentdialog.cpp" line="237" />
+            <source>正在结束当前操作，完成后关闭。</source>
+            <translation>Finishing the current operation. This window will close when it completes.</translation>
+        </message>
+    </context>
+    <context>
+        <name>PiChatBridge</name>
+        <message>
+            <location filename="../src/workflow/pichatbridge.cpp" line="50" />
+            <source>Pi 对话编排</source>
+            <translation>Pi conversation orchestration</translation>
+        </message>
+    </context>
+    <context>
+        <name>AiContextBar</name>
+        <message>
+            <source>上下文</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>暂无上下文信息</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>只读</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>本轮进行中</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>无工程上下文</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>工程简报：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>工程状态：未打开（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>无宿主上下文</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>工程状态：已打开 · %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>可写</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>层位：%1 · 地层单元：%2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>文档标识：%1（epoch %2）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>正在进行的回合：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>归属未记录</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>回合冻结身份：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>历史回合的层位/选区以各自冻结参数为准，不沿用当前上下文</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>回合归属：空闲（历史卡各自标注归属）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>控制与导航动作受理时会重新读取当前宿主上下文</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>操作服务未接入</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>宿主状态：未知（%1）</source>
+            <translation type="unfinished" />
+        </message>
+    <message>
+        <location filename="../../src/ui/ai/aicontextbar.cpp" line="95"/>
+        <source>工程未打开</source>
+        <translation>No project open</translation>
+    </message></context>
+    <context>
+        <name>AiConversationCard</name>
+        <message>
+            <source>待执行</source>
+            <translation>Pending</translation>
+        </message>
+        <message>
+            <source>执行中</source>
+            <translation>Running</translation>
+        </message>
+        <message>
+            <source>已完成</source>
+            <translation>Completed</translation>
+        </message>
+        <message>
+            <source>失败</source>
+            <translation>Failed</translation>
+        </message>
+        <message>
+            <source>详情</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>历史记录：未找到配对调用</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>历史记录：调用标识歧义</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>回合 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>宿主绑定已验证</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>归属未验证（旧记录未记回合）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>已完成（已提交）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果未知</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>历史留存结果（paleo.tool-result.v1 有界摘要）——当时完整出参可能大于此留存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果缺失（无留存内容）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>参数：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>操作查询/取消/恢复未接入（无操作服务）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>操作详情</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>刷新</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>恢复</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>审阅此计划</source>
+            <translation>Review this plan</translation>
+        </message>
+    <message>
+        <location filename="../../src/ui/ai/aiconversationcard.cpp" line="328"/>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message></context>
+    <context>
+        <name>AiOperationDetailWidget</name>
+        <message>
+            <source>刷新状态</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>恢复执行</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>事实</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>事件（按修订游标分页）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>修订</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>事件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>下一页事件</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>重新起读</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果端口</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>端口</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>字节</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>诊断</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>读取内容</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>继续读取</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>操作 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>正在读取状态…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>operationId</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>执行</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>提交</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>呈现</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计算次数</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>取消请求</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>已请求取消（不等于已停止）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>未请求</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>提交收据</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>code</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>执行：%1 · 提交：%2 · 呈现：%3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>事件史曾截断（最早修订 %1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>尚有后续事件（下一页自修订 %1 起）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>请求范围已读完（至修订 %1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>事件史已过期：最早可读修订 %1，此前事件不再可读；如需从头检视请点「重新起读」</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>事件读取失败：%1（详情见表格下方原始 code）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>暂无结果端口（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>结果端口读取失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>读取失败：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>已到本视图呈现上限（%1 字节）——未读取部分不做校验结论</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>尚有后续</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>读取完成</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>
 （已取回 %1 字节；%2）</source>
-        <translation type="unfinished" />
-    </message>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source> …（hex 仅呈现前 %1 字节，共 %2 字节）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（共 %1 字节）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>操作已提交，取消请求不影响已提交成果（cancel_after_commit）</source>
+            <translation>The operation was committed. Cancellation does not affect its saved results (cancel_after_commit).</translation>
+        </message>
+        <message>
+            <source>提交不确定（commit_uncertain）：提交状态以服务事实为准</source>
+            <translation>Commit unconfirmed (commit_uncertain). Check the service for the current commit status.</translation>
+        </message>
+        <message>
+            <source>已请求取消（等待执行面确认，不提前宣称已停止）</source>
+            <translation>Cancellation requested. Waiting for the running operation to confirm.</translation>
+        </message>
+        <message>
+            <source>取消请求失败：%1</source>
+            <translation>Cancellation request failed: %1</translation>
+        </message>
+        <message>
+            <source>恢复已受理（原 operationId 继续执行）</source>
+            <translation>Resume accepted. The operation continues under its original ID.</translation>
+        </message>
+        <message>
+            <source>恢复失败：%1</source>
+            <translation>Resume failed: %1</translation>
+        </message>
     <message>
-        <source> …（hex 仅呈现前 %1 字节，共 %2 字节）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>（共 %1 字节）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>操作已提交，取消请求不影响已提交成果（cancel_after_commit）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>提交不确定（commit_uncertain）：提交状态以服务事实为准</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>已请求取消（等待执行面确认，不提前宣称已停止）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>取消请求失败：%1</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>恢复已受理（原 operationId 继续执行）</source>
-        <translation type="unfinished" />
-    </message>
-    <message>
-        <source>恢复失败：%1</source>
-        <translation type="unfinished" />
-    </message>
-</context>
-<context>
-    <name>AiPlanPresentation</name>
-    <message>
-        <source>受理状态待确认（%1）</source>
-        <translation>Acceptance pending confirmation (%1)</translation>
-    </message>
-    <message>
-        <source>已受理（调度暂不可用：%1）</source>
-        <translation>Accepted (scheduling unavailable: %1)</translation>
-    </message>
-    <message>
-        <source>计算计划（私有成果）</source>
-        <translation>Compute plan (private result)</translation>
-    </message>
-</context>
-<context>
-    <name>AiPlanReviewWidget</name>
-    <message>
-        <source> — %1</source>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="90"/>
+        <source>取消操作</source>
+        <translation>Cancel operation</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="112"/>
+        <source>值</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 = %2（提案值·来源未核验：字符串引用不构成宿主核验的Catalogue 版本证明）</source>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="158"/>
+        <source>类型</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 · %2 → %3</source>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="158"/>
+        <source>单位</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>CRS/单位：宿主未提供核验事实，如实标注未知；grid_wkt %1</source>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="159"/>
+        <source>SHA-256</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>IDW 点集（x/y/z 数值，有界编辑）</source>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="159"/>
+        <source>编码</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>compute-only 私有计算产物：未登记正式成果库、未改地图。</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>subinterval_id（必填）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>x</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>y</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>z</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>上下文变化</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>修改未应用：%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>修改未应用：数值必须为有限数（x/y/z/数值参数）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="275"/>
+        <source>未知</source>
+        <translation>Unknown</translation>
+    </message><message>
+        <location filename="../../src/ui/ai/aioperationdetailwidget.cpp" line="70"/>
         <source>关闭</source>
         <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>删选中行</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>加一行</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>原操作 %1 · 执行 %2 · 提交 %3 · computeCount %4</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>原操作不可恢复：%1（不自动发起新计算冒充恢复）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>原操作：%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>参数</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>子步骤事实（后端返回，非独立发布）：%1 个</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>尚未预检当前修订</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>已由提案给出（未核验）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>当前值</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>待预检（当前修订尚未验证）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>打开操作详情</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>执行：%1 · 提交：%2 · 呈现：%3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>拒绝码：%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>提案</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>提案值</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>提案无法打开审阅（缺完整图或契约不符）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>无法审阅</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>服务码：%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>未命名计划</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>未打开</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>未提供</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>未知</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>来源</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>来源节点.端口</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>查看原操作</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>栅格输入由图内上游边供给（raster_path）；本入口不支持独立文件源，不提供任意文件打开回退。</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>用户修改</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>目标节点.端口</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>算法默认</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>终端成果：%1（私有计算产物，compute-only；不登记正式成果库/地图）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>终端成果：未知（预检通过时不猜测）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>节点 %1 · %2（契约 v%3）· 输出端口 %4 · 意图 %5</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>节点 %1 不在当前修订中</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>草案已不存在</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>计划审阅 — %1（修订 %2）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>计划审阅服务未接入（宿主/会话不可用）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>计划审阅（只读）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>计算中…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>计算私有成果</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>输入键</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>连接与终端成果</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>重新预检</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>问题：%1%2%3</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>附加字段(well_id)</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>预检未开始：%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>预检未通过</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>预检未通过（验证器未给出定位字段）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>预检通过·尚未执行</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>预检通过·执行资格失效（%1）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>预检通过（结构与类型可用）。注意：这不证明输入真实性、物理合理性或执行权限——来源核验与效果门在执行时由宿主裁决。</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>预检问题（首个可定位问题；修正后需重新预检）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>（字段 %1）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>终端成果：未知（预检未通过时不猜测）</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>AgentNavigation</name>
-    <message>
-        <source>目标未在期限内确认；页面可能在后台继续完成，稍后用 navigation_state 查询实际状态</source>
-        <translation>Target not confirmed within the deadline; the page may still complete in the background — query the actual state with navigation_state later</translation>
-    </message>
-</context>
-<context>
-    <name>MappingExplanationService</name>
+    </message></context>
+    <context>
+        <name>AiPlanPresentation</name>
+        <message>
+            <source>受理状态待确认（%1）</source>
+            <translation>Acceptance pending confirmation (%1)</translation>
+        </message>
+        <message>
+            <source>已受理（调度暂不可用：%1）</source>
+            <translation>Accepted (scheduling unavailable: %1)</translation>
+        </message>
+        <message>
+            <source>计算计划（私有成果）</source>
+            <translation>Compute plan (private result)</translation>
+        </message>
+    </context>
+    <context>
+        <name>AiPlanReviewWidget</name>
+        <message>
+            <source> — %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 = %2（提案值·来源未核验：字符串引用不构成宿主核验的Catalogue 版本证明）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 · %2 → %3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>CRS/单位：宿主未提供核验事实，如实标注未知；grid_wkt %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>IDW 点集（x/y/z 数值，有界编辑）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>compute-only 私有计算产物：未登记正式成果库、未改地图。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>subinterval_id（必填）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>x</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>y</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>z</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>上下文变化</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>修改未应用：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>修改未应用：数值必须为有限数（x/y/z/数值参数）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>关闭</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>删选中行</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>加一行</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>原操作 %1 · 执行 %2 · 提交 %3 · computeCount %4</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>原操作不可恢复：%1（不自动发起新计算冒充恢复）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>原操作：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>参数</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>子步骤事实（后端返回，非独立发布）：%1 个</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>尚未预检当前修订</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>已由提案给出（未核验）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>当前值</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>待预检（当前修订尚未验证）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>打开操作详情</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>执行：%1 · 提交：%2 · 呈现：%3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>拒绝码：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>提案</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>提案值</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>提案无法打开审阅（缺完整图或契约不符）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>无法审阅</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>服务码：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>未命名计划</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>未打开</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>未提供</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>未知</source>
+            <translation>Unknown</translation>
+        </message>
+        <message>
+            <source>来源</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>来源节点.端口</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>查看原操作</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>栅格输入由图内上游边供给（raster_path）；本入口不支持独立文件源，不提供任意文件打开回退。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>用户修改</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>目标节点.端口</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>算法默认</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>终端成果：%1（私有计算产物，compute-only；不登记正式成果库/地图）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>终端成果：未知（预检通过时不猜测）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>节点 %1 · %2（契约 v%3）· 输出端口 %4 · 意图 %5</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>节点 %1 不在当前修订中</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>草案已不存在</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计划审阅 — %1（修订 %2）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计划审阅服务未接入（宿主/会话不可用）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计划审阅（只读）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计算中…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计算私有成果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>输入键</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>连接与终端成果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>重新预检</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>问题：%1%2%3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>附加字段(well_id)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预检未开始：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预检未通过</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预检未通过（验证器未给出定位字段）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预检通过·尚未执行</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预检通过·执行资格失效（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预检通过（结构与类型可用）。注意：这不证明输入真实性、物理合理性或执行权限——来源核验与效果门在执行时由宿主裁决。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>预检问题（首个可定位问题；修正后需重新预检）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（字段 %1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>终端成果：未知（预检未通过时不猜测）</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
+        <name>AgentNavigation</name>
+        <message>
+            <source>目标未在期限内确认；页面可能在后台继续完成，稍后用 navigation_state 查询实际状态</source>
+            <translation>Target not confirmed within the deadline; the page may still complete in the background — query the actual state with navigation_state later</translation>
+        </message>
+    </context>
+    <context>
+        <name>MappingExplanationService</name>
         <message>
             <source>后台解释队列已满，该请求已被丢弃</source>
             <translation>Background explanation queue is full; this request was discarded</translation>
         </message>
-    <message>
-        <source>绘制/覆盖相面</source>
-        <translation>Paint / overlay facies polygon</translation>
-    </message>
-    <message>
-        <source>合并相面</source>
-        <translation>Merge facies polygons</translation>
-    </message>
-    <message>
-        <source>调整相面边界几何</source>
-        <translation>Edit facies polygon geometry</translation>
-    </message>
-    <message>
-        <source>调整相归属分类</source>
-        <translation>Reclassify facies attribution</translation>
-    </message>
-    <message>
-        <source>保存编图修订</source>
-        <translation>Save compiled map revision</translation>
-    </message>
-    <message>
-        <source>编图现状说明</source>
-        <translation>Current map compilation summary</translation>
-    </message>
-    <message>
-        <source>约 %1 km²</source>
-        <translation>approx. %1 km²</translation>
-    </message>
-    <message>
-        <source>约 %1 m²</source>
-        <translation>approx. %1 m²</translation>
-    </message>
-    <message>
-        <source>等 %1 口井</source>
-        <translation> and %1 wells in total</translation>
-    </message>
-    <message>
-        <source>AI 返回内容为空或无法解析，已自动生成本地事实摘要</source>
-        <translation>AI returned empty or unparseable output; generated local factual summary instead</translation>
-    </message>
-    <message>
-        <source>AI 生成未完成（%1），已自动生成本地事实摘要</source>
-        <translation>AI generation did not complete (%1); generated local factual summary instead</translation>
-    </message>
-    <message>
-        <source>正在后台线程生成编图解释…</source>
-        <translation>Generating mapping explanation on background thread…</translation>
-    </message>
-    <message>
-        <source>后台自动生成解释已暂停（编图仍可直接进行，可随时手动生成）</source>
-        <translation>Background auto-explanation paused (compilation remains unblocked; generate manually anytime)</translation>
-    </message>
-    <message>
-        <source>后台自动生成已开启（AI 模型：%1；独立线程运行，不阻塞编图）</source>
-        <translation>Background auto-explanation enabled (AI model: %1; runs on worker thread without blocking compilation)</translation>
-    </message>
-    <message>
-        <source>后台自动生成已开启（当前未配置 AI，将自动生成本地事实摘要；配置 AI 后自动启用 AI 生成）</source>
-        <translation>Background auto-explanation enabled (AI not configured—using local factual summaries; AI activates automatically once configured)</translation>
-    </message>
-    <message>
-        <source>后台生成编图解释（AI）</source>
-        <translation>Background mapping explanation (AI)</translation>
-    </message>
-    <message>
-        <source>后台生成编图解释摘要</source>
-        <translation>Background mapping factual summary</translation>
-    </message>
-    <message>
-        <source>AI 正在后台线程整理编图解释草稿…</source>
-        <translation>AI is drafting a mapping explanation on a background thread…</translation>
-    </message>
-    <message>
-        <source>正在后台线程整理编图事实摘要…</source>
-        <translation>Summarizing mapping facts on a background thread…</translation>
-    </message>
-    <message>
-        <source>正在后台线程调用 AI（%1）生成解释草稿…</source>
-        <translation>Calling AI (%1) on a background thread to draft explanation…</translation>
-    </message>
-    <message>
-        <source>正在后台线程生成编图事实摘要…</source>
-        <translation>Generating local factual summary on a background thread…</translation>
-    </message>
-    <message>
-        <source>已取消后台解释生成</source>
-        <translation>Background explanation generation cancelled</translation>
-    </message>
-    <message>
-        <source>你是石油地质古地理编图助手。请仅根据用户提供的当前工区与相面编辑事实，生成一段简明、专业、客观的中文编图解释说明草稿和一句简短修改目的。
+        <message>
+            <source>绘制/覆盖相面</source>
+            <translation>Paint / overlay facies polygon</translation>
+        </message>
+        <message>
+            <source>合并相面</source>
+            <translation>Merge facies polygons</translation>
+        </message>
+        <message>
+            <source>调整相面边界几何</source>
+            <translation>Edit facies polygon geometry</translation>
+        </message>
+        <message>
+            <source>调整相归属分类</source>
+            <translation>Reclassify facies attribution</translation>
+        </message>
+        <message>
+            <source>保存编图修订</source>
+            <translation>Save compiled map revision</translation>
+        </message>
+        <message>
+            <source>编图现状说明</source>
+            <translation>Current map compilation summary</translation>
+        </message>
+        <message>
+            <source>约 %1 km²</source>
+            <translation>approx. %1 km²</translation>
+        </message>
+        <message>
+            <source>约 %1 m²</source>
+            <translation>approx. %1 m²</translation>
+        </message>
+        <message>
+            <source>等 %1 口井</source>
+            <translation> and %1 wells in total</translation>
+        </message>
+        <message>
+            <source>AI 返回内容为空或无法解析，已自动生成本地事实摘要</source>
+            <translation>AI returned empty or unparseable output; generated local factual summary instead</translation>
+        </message>
+        <message>
+            <source>AI 生成未完成（%1），已自动生成本地事实摘要</source>
+            <translation>AI generation did not complete (%1); generated local factual summary instead</translation>
+        </message>
+        <message>
+            <source>正在后台线程生成编图解释…</source>
+            <translation>Generating mapping explanation on background thread…</translation>
+        </message>
+        <message>
+            <source>后台自动生成解释已暂停（编图仍可直接进行，可随时手动生成）</source>
+            <translation>Background auto-explanation paused (compilation remains unblocked; generate manually anytime)</translation>
+        </message>
+        <message>
+            <source>后台自动生成已开启（AI 模型：%1；独立线程运行，不阻塞编图）</source>
+            <translation>Background auto-explanation enabled (AI model: %1; runs on worker thread without blocking compilation)</translation>
+        </message>
+        <message>
+            <source>后台自动生成已开启（当前未配置 AI，将自动生成本地事实摘要；配置 AI 后自动启用 AI 生成）</source>
+            <translation>Background auto-explanation enabled (AI not configured—using local factual summaries; AI activates automatically once configured)</translation>
+        </message>
+        <message>
+            <source>后台生成编图解释（AI）</source>
+            <translation>Background mapping explanation (AI)</translation>
+        </message>
+        <message>
+            <source>后台生成编图解释摘要</source>
+            <translation>Background mapping factual summary</translation>
+        </message>
+        <message>
+            <source>AI 正在后台线程整理编图解释草稿…</source>
+            <translation>AI is drafting a mapping explanation on a background thread…</translation>
+        </message>
+        <message>
+            <source>正在后台线程整理编图事实摘要…</source>
+            <translation>Summarizing mapping facts on a background thread…</translation>
+        </message>
+        <message>
+            <source>正在后台线程调用 AI（%1）生成解释草稿…</source>
+            <translation>Calling AI (%1) on a background thread to draft explanation…</translation>
+        </message>
+        <message>
+            <source>正在后台线程生成编图事实摘要…</source>
+            <translation>Generating local factual summary on a background thread…</translation>
+        </message>
+        <message>
+            <source>已取消后台解释生成</source>
+            <translation>Background explanation generation cancelled</translation>
+        </message>
+        <message>
+            <source>你是石油地质古地理编图助手。请仅根据用户提供的当前工区与相面编辑事实，生成一段简明、专业、客观的中文编图解释说明草稿和一句简短修改目的。
 严格要求：
 1. 只使用给定事实，严禁编造任何未提供的井名、深度、物性数值、地震反射特征或岩心结论。
 2. 事实有限时如实指出需结合测井/地震或单因素资料复核，不得冒充已确认解释。
 3. 只输出一个 JSON 对象，格式为 {"text": "2~4句简明地质解释草稿", "reason": "1句修改目的"}，不要输出多余解释或 Markdown 标题。</source>
-        <translation>You are a petroleum geology paleogeographic mapping assistant. Using strictly the workspace and facies editing facts provided by the user, draft a concise, objective geological explanation and a one-sentence edit purpose in Chinese.
+            <translation>You are a petroleum geology paleogeographic mapping assistant. Using strictly the workspace and facies editing facts provided by the user, draft a concise, objective geological explanation and a one-sentence edit purpose in Chinese.
 Strict rules:
 1. Use only the provided facts; never invent well names, depths, petrophysical values, seismic reflections, or core conclusions.
 2. When facts are limited, honestly state that well-log/seismic or single-factor verification is needed and never impersonate a confirmed interpretation.
 3. Output only a single JSON object in the form {"text": "2-4 concise sentences", "reason": "1-sentence edit purpose"} with no extra text or Markdown headings.</translation>
-    </message>
-    <message>
-        <source>层位/单元：%1</source>
-        <translation>Horizon / unit: %1</translation>
-    </message>
-    <message>
-        <source>未指定</source>
-        <translation>Unspecified</translation>
-    </message>
-    <message>
-        <source>编图操作：%1</source>
-        <translation>Mapping operation: %1</translation>
-    </message>
-    <message>
-        <source>目标相归属：%1（编码 %2）</source>
-        <translation>Target facies: %1 (code %2)</translation>
-    </message>
-    <message>
-        <source>修改前相归属：%1（编码 %2）</source>
-        <translation>Previous facies: %1 (code %2)</translation>
-    </message>
-    <message>
-        <source>图斑面积：%1</source>
-        <translation>Polygon area: %1</translation>
-    </message>
-    <message>
-        <source>当前图件相面总数：%1</source>
-        <translation>Total facies polygons in map: %1</translation>
-    </message>
-    <message>
-        <source>图斑内井资料：%1</source>
-        <translation>Wells inside polygon: %1</translation>
-    </message>
-    <message>
-        <source>上游计算来源：%1</source>
-        <translation>Upstream derivation source: %1</translation>
-    </message>
-    <message>
-        <source>可见/关联参考图件：%1</source>
-        <translation>Visible / linked reference maps: %1</translation>
-    </message>
-    <message>
-        <source>请根据以下编图事实生成解释草稿 JSON：
+        </message>
+        <message>
+            <source>层位/单元：%1</source>
+            <translation>Horizon / unit: %1</translation>
+        </message>
+        <message>
+            <source>未指定</source>
+            <translation>Unspecified</translation>
+        </message>
+        <message>
+            <source>编图操作：%1</source>
+            <translation>Mapping operation: %1</translation>
+        </message>
+        <message>
+            <source>目标相归属：%1（编码 %2）</source>
+            <translation>Target facies: %1 (code %2)</translation>
+        </message>
+        <message>
+            <source>修改前相归属：%1（编码 %2）</source>
+            <translation>Previous facies: %1 (code %2)</translation>
+        </message>
+        <message>
+            <source>图斑面积：%1</source>
+            <translation>Polygon area: %1</translation>
+        </message>
+        <message>
+            <source>当前图件相面总数：%1</source>
+            <translation>Total facies polygons in map: %1</translation>
+        </message>
+        <message>
+            <source>图斑内井资料：%1</source>
+            <translation>Wells inside polygon: %1</translation>
+        </message>
+        <message>
+            <source>上游计算来源：%1</source>
+            <translation>Upstream derivation source: %1</translation>
+        </message>
+        <message>
+            <source>可见/关联参考图件：%1</source>
+            <translation>Visible / linked reference maps: %1</translation>
+        </message>
+        <message>
+            <source>请根据以下编图事实生成解释草稿 JSON：
 %1</source>
-        <translation>Generate the explanation draft JSON based on the following mapping facts:
+            <translation>Generate the explanation draft JSON based on the following mapping facts:
 %1</translation>
-    </message>
-    <message>
-        <source>%1层位经%2将相归属由「%3」调整为「%4」（编码 %5）</source>
-        <translation>Horizon %1 updated facies attribution from "%3" to "%4" (code %5) via %2</translation>
-    </message>
-    <message>
-        <source>%1层位经%2形成「%3」（编码 %4）相面</source>
-        <translation>Horizon %1 formed facies polygon "%3" (code %4) via %2</translation>
-    </message>
-    <message>
-        <source>%1层位执行%2（当前相面数 %3）</source>
-        <translation>Horizon %1 executed %2 (%3 facies polygons currently)</translation>
-    </message>
-    <message>
-        <source>面积%1</source>
-        <translation>area %1</translation>
-    </message>
-    <message>
-        <source>图斑内包含井：%1</source>
-        <translation>wells inside polygon: %1</translation>
-    </message>
-    <message>
-        <source>来源依据：%1</source>
-        <translation>derivation source: %1</translation>
-    </message>
-    <message>
-        <source>参考图件：%1</source>
-        <translation>reference maps: %1</translation>
-    </message>
-    <message>
-        <source>。本说明由后台自动汇总当前图件事实生成，待地质复核。</source>
-        <translation>. Automatically summarized from current map facts in the background; pending geological review.</translation>
-    </message>
-    <message>
-        <source>后台自动记录：%1（%2）</source>
-        <translation>Background auto-record: %1 (%2)</translation>
-    </message>
-    <message>
-        <source>后台自动记录：%1%2</source>
-        <translation>Background auto-record: %1%2</translation>
-    </message>
+        </message>
+        <message>
+            <source>%1层位经%2将相归属由「%3」调整为「%4」（编码 %5）</source>
+            <translation>Horizon %1 updated facies attribution from "%3" to "%4" (code %5) via %2</translation>
+        </message>
+        <message>
+            <source>%1层位经%2形成「%3」（编码 %4）相面</source>
+            <translation>Horizon %1 formed facies polygon "%3" (code %4) via %2</translation>
+        </message>
+        <message>
+            <source>%1层位执行%2（当前相面数 %3）</source>
+            <translation>Horizon %1 executed %2 (%3 facies polygons currently)</translation>
+        </message>
+        <message>
+            <source>面积%1</source>
+            <translation>area %1</translation>
+        </message>
+        <message>
+            <source>图斑内包含井：%1</source>
+            <translation>wells inside polygon: %1</translation>
+        </message>
+        <message>
+            <source>来源依据：%1</source>
+            <translation>derivation source: %1</translation>
+        </message>
+        <message>
+            <source>参考图件：%1</source>
+            <translation>reference maps: %1</translation>
+        </message>
+        <message>
+            <source>。本说明由后台自动汇总当前图件事实生成，待地质复核。</source>
+            <translation>. Automatically summarized from current map facts in the background; pending geological review.</translation>
+        </message>
+        <message>
+            <source>后台自动记录：%1（%2）</source>
+            <translation>Background auto-record: %1 (%2)</translation>
+        </message>
+        <message>
+            <source>后台自动记录：%1%2</source>
+            <translation>Background auto-record: %1%2</translation>
+        </message>
         <message>
             <location filename="../src/workflow/mappingexplanationservice.cpp" line="533" />
             <source>%1层位编图现状</source>
@@ -63674,7 +64154,15 @@ Strict rules:
             <source>%1层位执行%2</source>
             <translation>Operation on horizon %1: %2</translation>
         </message>
-</context>
+    <message>
+        <location filename="../../src/workflow/mappingexplanationservice.cpp" line="24"/>
+        <source>分割相面</source>
+        <translation type="unfinished"></translation>
+    </message><message>
+        <location filename="../../src/workflow/mappingexplanationservice.cpp" line="35"/>
+        <source>相面编辑</source>
+        <translation type="unfinished"></translation>
+    </message></context>
     <context>
         <name>MapFeaturePicker</name>
         <message>
@@ -64136,11 +64624,74 @@ Well-based suggestion: %1</translation>
             <translation>Read-only map observation: %1</translation>
         </message>
     </context>
+    <context>
+        <name>paleo::agent::welldisplay::AgentWellDisplay</name>
+        <message>
+            <source>视图未在期限内就绪；页面可能仍在后台加载，稍后用 paleo.well_view_list 查询实际状态</source>
+            <translation>The view was not ready within the deadline; the page may still be loading in the background. Query the actual state later with paleo.well_view_list</translation>
+        </message>
+    </context>
 <context>
-    <name>paleo::agent::welldisplay::AgentWellDisplay</name>
+    <name>paleo::agent::navigation::AgentNavigation</name>
     <message>
-        <source>视图未在期限内就绪；页面可能仍在后台加载，稍后用 paleo.well_view_list 查询实际状态</source>
-        <translation>The view was not ready within the deadline; the page may still be loading in the background. Query the actual state later with paleo.well_view_list</translation>
+        <location filename="../../src/workflow/agentnavigation.cpp" line="223"/>
+        <source>目标未在期限内确认；页面可能在后台继续完成，稍后用 navigation_state 查询实际状态</source>
+        <translation>Target not confirmed within the deadline; the page may still complete in the background — query the actual state with navigation_state later</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::chat::AiPlanPresentation</name>
+    <message>
+        <location filename="../../src/workflow/aiplanpresentation.cpp" line="764"/>
+        <source>计算计划（私有成果）</source>
+        <translation>Compute plan (private result)</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/aiplanpresentation.cpp" line="798"/>
+        <source>已受理（调度暂不可用：%1）</source>
+        <translation>Accepted (scheduling unavailable: %1)</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/aiplanpresentation.cpp" line="809"/>
+        <source>受理状态待确认（%1）</source>
+        <translation>Acceptance pending confirmation (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::command</name>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="19"/>
+        <source>此命令未开放给 AI 助手</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="25"/>
+        <source>能力未开放调用</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>paleo::command::CommandDispatcher</name>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="63"/>
+        <source>未登记的命令</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="71"/>
+        <source>能力目录里没有这条能力</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="82"/>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="102"/>
+        <source>命令尚未接入当前窗口</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/commanddispatcher.cpp" line="88"/>
+        <source>当前不可用</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 </TS>

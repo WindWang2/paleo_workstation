@@ -7,6 +7,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLockFile>
+#include <QCryptographicHash>
+#include <QDir>
 #include <cmath>
 #include <paleo_data/service.h>
 #include "../src/domain/mappinghorizons.h"
@@ -527,6 +529,60 @@ private slots:
     QCOMPARE( none.filteredTotal, 0 );
     QCOMPARE( none.pageCount, 0 );
     QVERIFY( none.items.isEmpty() );
+  }
+
+  static QByteArray fileSha( const QString &path )
+  {
+    QFile file( path );
+    if ( !file.open( QIODevice::ReadOnly ) )
+      return {};
+    return QCryptographicHash::hash( file.readAll(), QCryptographicHash::Sha256 );
+  }
+
+  // #971：列出/加载不得升级 schema、不得静默建默认框架；只读查询不改库。
+  void listAndLoadDoNotWriteOrBuildFramework()
+  {
+    QTemporaryDir project;
+    QVERIFY( project.isValid() );
+    const auto root = paleo::area_model::directory( project.path() );
+    {
+      paleo::data::DataService ds;
+      std::string error;
+      QVERIFY2( ds.createProject( root.toStdString(), "HY", error ), error.c_str() );
+    }
+    const QString db = root + QStringLiteral( "/data.sqlite" );
+    QVERIFY( QFileInfo::exists( db ) );
+    const auto shaBefore = fileSha( db );
+    QVERIFY( !shaBefore.isEmpty() );
+    const auto mtime = QFileInfo( db ).lastModified();
+    const auto size = QFileInfo( db ).size();
+
+    QString error;
+    QVector<SchemeChoice> schemes;
+    QVERIFY2( listProjectSchemesFromDir( project.path(), schemes, &error ), qPrintable( error ) );
+    QVERIFY( error.isEmpty() );
+    QVERIFY( schemes.isEmpty() );
+    paleo::data::StratigraphicScheme loaded;
+    QVERIFY( !loadProjectSchemeFromDir( project.path(), {}, {}, loaded, nullptr, &error ) );
+    QVERIFY( error.contains( QStringLiteral( "尚无地层方案" ) ) || !error.isEmpty() );
+
+    // 另一实例持锁时同样只读、不写库。
+    QLockFile otherWriter( root + QStringLiteral( ".write.lock" ) );
+    QVERIFY( otherWriter.tryLock( 0 ) );
+    schemes.clear();
+    error.clear();
+    QVERIFY2( listProjectSchemesFromDir( project.path(), schemes, &error ), qPrintable( error ) );
+    QVERIFY( schemes.isEmpty() );
+    otherWriter.unlock();
+
+    // 并发读（连续两次）不得因此创建方案。
+    QVector<SchemeChoice> again;
+    QVERIFY2( listProjectSchemesFromDir( project.path(), again, &error ), qPrintable( error ) );
+    QVERIFY( again.isEmpty() );
+
+    QCOMPARE( fileSha( db ), shaBefore );
+    QCOMPARE( QFileInfo( db ).size(), size );
+    QCOMPARE( QFileInfo( db ).lastModified(), mtime );
   }
 
 };

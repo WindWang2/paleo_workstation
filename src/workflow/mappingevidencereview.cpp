@@ -1096,7 +1096,8 @@ bool MappingWorkbench::hasUnpublishedChanges(const QString &id) const {
 bool MappingWorkbench::captureExplanationSnapshot(
     const QString &horizon, const QString &layerId, const QString &featureUid,
     const QString &kind, int beforeCode, const QStringList &referenceVersionIds,
-    bool applyToEditBasis, MappingExplanationRequest *out, QString *error) const {
+    bool applyToEditBasis, MappingExplanationRequest *out, QString *error,
+    const QHash<QString, QVariantMap> *formationByWell) const {
   if (!out)
     return reject(error, tr("缺少解释请求输出目标"));
   MappingExplanationRequest req;
@@ -1156,11 +1157,16 @@ bool MappingWorkbench::captureExplanationSnapshot(
           if (layer->crs().isValid() && layer->crs().mapUnits() == Qgis::DistanceUnit::Meters)
             req.areaSqm = feature.geometry().area();
           if (acceptsLocalGridCrs(layer->crs()) && m_catalog) {
-            QHash<QString, QVariantMap> formationByWell;
-            for (const auto &value : WellAttributeStore::rows(
-                     m_dir, m_layers, WellAttributeStore::Table::Formations, {}, horizon)) {
-              const auto row = value.toMap();
-              formationByWell.insert(row.value(QStringLiteral("well_id")).toString(), row);
+            QHash<QString, QVariantMap> localFormations;
+            const QHash<QString, QVariantMap> *formations = formationByWell;
+            if (!formations) {
+              // #1092：单次调用仍可就地扫描；批刷新路径传入已缓存表，避免每图斑全表 rows()。
+              for (const auto &value : WellAttributeStore::rows(
+                       m_dir, m_layers, WellAttributeStore::Table::Formations, {}, horizon)) {
+                const auto row = value.toMap();
+                localFormations.insert(row.value(QStringLiteral("well_id")).toString(), row);
+              }
+              formations = &localFormations;
             }
             const auto bbox = feature.geometry().boundingBox();
             for (const auto &entity : m_catalog->entities(QStringLiteral("well"))) {
@@ -1170,7 +1176,7 @@ bool MappingWorkbench::captureExplanationSnapshot(
                   !feature.geometry().contains(entity.surfaceX, entity.surfaceY))
                 continue;
               QVariantMap wellRow{{QStringLiteral("well_name"), entity.name}};
-              const auto formation = formationByWell.value(entity.id);
+              const auto formation = formations->value(entity.id);
               if (!formation.isEmpty() && !formation.value(QStringLiteral("facies_code")).isNull()) {
                 wellRow.insert(QStringLiteral("formation_facies_code"), formation.value(QStringLiteral("facies_code")));
                 wellRow.insert(QStringLiteral("formation_dominant"), formation.value(QStringLiteral("dominant_facies")));
@@ -1212,7 +1218,7 @@ void MappingWorkbench::materializePendingExplanations(QgsVectorLayer *layer, con
   const auto version = versionForLayer(layerId);
   const auto horizon = declaration(layerId).horizon;
   const auto schema = layerFaciesSchema(version);
-  bool modifiedSidecar = false;
+  QStringList pendingUids;
   auto it = layer->getFeatures();
   QgsFeature feature;
   while (it.nextFeature(feature)) {
@@ -1240,9 +1246,7 @@ void MappingWorkbench::materializePendingExplanations(QgsVectorLayer *layer, con
         break;
       }
     if (exists) {
-      generated.insert(QStringLiteral("materialized"), true);
-      m_generatedExplanations[layerId].insert(uid, generated);
-      modifiedSidecar = true;
+      pendingUids << uid;
       continue;
     }
     const bool ai = generated.value(QStringLiteral("ai_generated")).toBool();
@@ -1276,14 +1280,40 @@ void MappingWorkbench::materializePendingExplanations(QgsVectorLayer *layer, con
                                 interpretation.value(QStringLiteral("revision"), 0).toULongLong(),
                                 &next, &err) &&
         store(layer, feature.id(), next)) {
-      generated.insert(QStringLiteral("materialized"), true);
-      m_generatedExplanations[layerId].insert(uid, generated);
-      modifiedSidecar = true;
+      pendingUids << uid;
     }
   }
-  if (modifiedSidecar) {
-    QString writeError;
-    if (!saveDraftExplanations(layerId, &writeError))
-      emit errorOccurred(writeError.isEmpty() ? tr("自动解释草稿未能写入") : writeError);
+  // #1090：提交成功前不把 sidecar 标为 materialized，避免回滚后解释静默丢失。
+  m_pendingMaterializedUids.insert(layerId, pendingUids);
+}
+
+void MappingWorkbench::confirmMaterializedExplanations(const QString &layerId) {
+  const QStringList uids = m_pendingMaterializedUids.take(layerId);
+  if (uids.isEmpty())
+    return;
+  loadDraftExplanations(layerId);
+  auto &entries = m_generatedExplanations[layerId];
+  QHash<QString, QVariantMap> previous;
+  for (const QString &uid : uids) {
+    if (!entries.contains(uid))
+      continue;
+    auto generated = entries.value(uid);
+    if (generated.value(QStringLiteral("materialized")).toBool())
+      continue;
+    previous.insert(uid, generated);
+    generated.insert(QStringLiteral("materialized"), true);
+    entries.insert(uid, generated);
   }
+  if (previous.isEmpty())
+    return;
+  QString writeError;
+  if (!saveDraftExplanations(layerId, &writeError)) {
+    for (auto it = previous.cbegin(); it != previous.cend(); ++it)
+      entries.insert(it.key(), it.value());
+    emit errorOccurred(writeError.isEmpty() ? tr("自动解释草稿未能写入") : writeError);
+  }
+}
+
+void MappingWorkbench::abortPendingMaterializedExplanations(const QString &layerId) {
+  m_pendingMaterializedUids.remove(layerId);
 }

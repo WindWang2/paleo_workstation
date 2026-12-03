@@ -6,6 +6,8 @@
 #include <QObject>
 #include <QString>
 #include <QVariantMap>
+#include <QMutex>
+#include <QPointer>
 #include <functional>
 
 #include "../algorithms/gridsolver.h"
@@ -111,13 +113,17 @@ class SurfaceGriddingWorkflow : public QObject
   private:
   QString publishGridded(const QString &horizon, const BinnedHorizon &b,
                          const QString &tmpTif, const QVariantMap &extra, Outcome *o);
+  bool publishIsStale(int generation, DataCatalog *catalog) const;
   // 统一语义（min_curvature 口径）：只栅格化完全阻断打断线；receipts 逐条/逐部件
   // 记实际消费（栅格化出至少一格）与未用原因（P2）。
   QString buildBarrierMask(const QString &horizon, const paleo::gridsolver::GridGeometry &geom,
                            std::vector<std::uint8_t> *mask, QVariantList *receipts = nullptr) const;
 
   QgisLayerService *m_layers = nullptr;
-  DataCatalog *m_catalog = nullptr;
+  // setCatalog 与任务线程读绑定必须互斥；换工程时递增代次，排队登记前校验。
+  mutable QMutex m_bindMutex;
+  QPointer<DataCatalog> m_catalog;
   QString m_projectDir;
+  int m_projectGeneration = 0;
   QString m_barrierGpkgPath;
 };

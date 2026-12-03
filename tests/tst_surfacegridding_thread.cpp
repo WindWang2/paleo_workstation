@@ -52,6 +52,9 @@ class TestSurfaceGriddingThread : public QObject
   void workerThreadRegistersOnOwnerThread();
   void sameThreadRegistersInline();
   void edgeAlignedBarrierIsConsumedByGriddingMask();
+  void volumeReportCsvKeepsUnitAndValue(); // #1086
+  void staleGenerationDropsQueuedPublish(); // #1106
+  void unsafeHorizonNameIsSanitizedInManagedRaster(); // #1106
 };
 
 void TestSurfaceGriddingThread::workerThreadRegistersOnOwnerThread()
@@ -156,6 +159,103 @@ void TestSurfaceGriddingThread::edgeAlignedBarrierIsConsumedByGriddingMask()
            QString());
   QVERIFY2(o.barrierCells > 0,
            "edge-aligned barrier must rasterize into the last column (closed-domain contract)");
+}
+
+void TestSurfaceGriddingThread::volumeReportCsvKeepsUnitAndValue()
+{
+  SurfaceGriddingWorkflow::VolumeReport r;
+  r.cells = 4;
+  r.nullCells = 1;
+  r.positiveCells = 2;
+  r.negativeCells = 1;
+  r.cellArea = 25.0;
+  r.area = 75.0;
+  r.volume = 150.0;
+  r.absVolume = 200.0;
+  r.minThickness = 1.5;
+  r.maxThickness = 8.0;
+  r.meanThickness = 4.0;
+  for (const auto &unit : {QStringLiteral("m"), QStringLiteral("ft")}) {
+    r.linearUnit = unit;
+    const QString csv = r.csv();
+    QVERIFY2(csv.contains(QStringLiteral("cell_area_%1_2,25\n").arg(unit)), qPrintable(csv));
+    QVERIFY2(csv.contains(QStringLiteral("area_%1_2,75\n").arg(unit)), qPrintable(csv));
+    QVERIFY2(csv.contains(QStringLiteral("volume_z_units_times_area_%1_2,150\n").arg(unit)),
+             qPrintable(csv));
+    QVERIFY2(csv.contains(QStringLiteral("abs_volume_z_units_times_area_%1_2,200\n").arg(unit)),
+             qPrintable(csv));
+    QVERIFY(!csv.contains(QStringLiteral("cell_area_25_2,25")));
+  }
+}
+
+
+void TestSurfaceGriddingThread::staleGenerationDropsQueuedPublish()
+{
+  QTemporaryDir first;
+  QTemporaryDir second;
+  QVERIFY(first.isValid());
+  QVERIFY(second.isValid());
+  QString err;
+  DataCatalog catA;
+  DataCatalog catB;
+  QVERIFY2(catA.open(first.path(), &err), qPrintable(err));
+  QVERIFY2(catB.open(second.path(), &err), qPrintable(err));
+  SurfaceGriddingWorkflow wf(nullptr);
+  wf.setCatalog(&catA, first.path());
+  QSignalSpy ready(&wf, &SurfaceGriddingWorkflow::rasterReady);
+  QSignalSpy failed(&wf, &SurfaceGriddingWorkflow::griddingFailed);
+  SurfaceGriddingWorkflow::Options opt;
+  opt.cellSize = 50.0;
+  opt.useBarriers = false;
+  const QByteArray text = planeScatter();
+  QString workerErr = QStringLiteral("not run");
+  QThread *worker = QThread::create(
+      [&]
+      {
+        SurfaceGriddingWorkflow::Outcome o;
+        workerErr = wf.gridHorizonText(QStringLiteral("H1"), text, opt, nullptr, nullptr, &o);
+      });
+  worker->start();
+  QVERIFY(worker->wait(60000));
+  delete worker;
+  QCOMPARE(workerErr, QString());
+  // 登记仍在 catalog 线程队列：先换工程，再泵事件，旧结果不得写入新目录。
+  wf.setCatalog(&catB, second.path());
+  QTRY_VERIFY(failed.count() >= 1 || ready.count() >= 1);
+  QCOMPARE(ready.count(), 0);
+  QVERIFY(failed.count() >= 1);
+  QVERIFY(failed.at(0).at(1).toString().contains(QStringLiteral("工程已切换")));
+  QCOMPARE(griddedVersions(catA, nullptr), 0);
+  QCOMPARE(griddedVersions(catB, nullptr), 0);
+  QCOMPARE(leftoverGridStaging(first.path()), 0);
+  QCOMPARE(leftoverGridStaging(second.path()), 0);
+}
+
+void TestSurfaceGriddingThread::unsafeHorizonNameIsSanitizedInManagedRaster()
+{
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  QString err;
+  DataCatalog cat;
+  QVERIFY2(cat.open(tmp.path(), &err), qPrintable(err));
+  SurfaceGriddingWorkflow wf(nullptr);
+  wf.setCatalog(&cat, tmp.path());
+  QSignalSpy ready(&wf, &SurfaceGriddingWorkflow::rasterReady);
+  SurfaceGriddingWorkflow::Options opt;
+  opt.cellSize = 50.0;
+  opt.useBarriers = false;
+  SurfaceGriddingWorkflow::Outcome o;
+  QCOMPARE(wf.gridHorizonText(QStringLiteral("T4/../x"), planeScatter(), opt, nullptr, nullptr, &o),
+           QString());
+  QCOMPARE(ready.count(), 1);
+  QString managed;
+  QCOMPARE(griddedVersions(cat, &managed), 1);
+  QVERIFY(QFileInfo::exists(managed));
+  QVERIFY2(!managed.contains(QStringLiteral("..")), qPrintable(managed));
+  const QString name = QFileInfo(managed).fileName();
+  QVERIFY2(name.startsWith(QStringLiteral("GRID_")) && name.endsWith(QStringLiteral("_MINCURV.tif")),
+           qPrintable(name));
+  QVERIFY(!name.contains(QLatin1Char('/')));
 }
 
 QTEST_GUILESS_MAIN(TestSurfaceGriddingThread)

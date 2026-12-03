@@ -458,6 +458,11 @@ bool ConstraintWorkflow::generateIsopachFactor( const QString &horizon, const QS
         extra.insert(QStringLiteral("engine"), def.processingAlgId);
         extra.insert(QStringLiteral("top_layer_id"), topId);
         extra.insert(QStringLiteral("base_layer_id"), baseId);
+        extra.insert(QStringLiteral("horizon"), factorResultHorizonKey( horizon, params ));
+        extra.insert(QStringLiteral("kind"), QStringLiteral("single_factor_raster"));
+        extra.insert(QStringLiteral("manifest_layer_id"),
+                     QStringLiteral("factor.%1.%2").arg(factorResultHorizonKey(horizon, params), factorId));
+        insertStrategyId(params, extra); // #1088：unitSelection 等进版本 extra，证据可重试
         // algo-atom P1-extend：isopach 经 publishArtifacts
         const AlgorithmRunResult runResult =
             paleo::runResultFromProcessingOutput( results );
@@ -605,6 +610,7 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
             QStringLiteral("manifest_layer_id"),
             QStringLiteral("factor.%1.%2").arg(factorResultHorizonKey(horizon, params), factorId)); // C4 反链
         extra.insert(QStringLiteral("points_layer_id"), pointsId);
+        insertStrategyId(params, extra); // #1088：unitSelection 等进版本 extra，证据可重试
         // algo-atom P1-extend：distance_transform 经 publishArtifacts
         const AlgorithmRunResult runResult =
             paleo::runResultFromProcessingOutput( results );
@@ -684,9 +690,12 @@ namespace
     options.layerName = QStringLiteral( "samples" );
     options.fileEncoding = QStringLiteral( "UTF-8" );
     options.actionOnExistingFile = QgsVectorFileWriter::CreateOrOverwriteFile;
-    return QgsVectorFileWriter::writeAsVectorFormatV3(
-               &layer, path, QgsCoordinateTransformContext(), options, error )
-           == QgsVectorFileWriter::NoError;
+    const bool ok = QgsVectorFileWriter::writeAsVectorFormatV3(
+                        &layer, path, QgsCoordinateTransformContext(), options, error )
+                    == QgsVectorFileWriter::NoError;
+    if ( !ok )
+      QFile::remove( path ); // 失败可能留下不完整 GPKG，不得被 exists() 当成成功
+    return ok;
   }
 } // namespace
 
@@ -1063,10 +1072,16 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
           const QString samplesPath =
               fileStem(st.absolutePath) + QStringLiteral(".samples.gpkg");
           QString samplesErr;
-          if (m_factorTasks
-                  ? QFile::exists(samplesPath)
-                  : writeStructuralSamples(samplesPath, wells, boundaryCrs,
-                                           &samplesErr)) {
+          const bool samplesReady =
+              m_factorTasks ? results.value(QStringLiteral("_structural_samples_ok")).toBool()
+                            : writeStructuralSamples(samplesPath, wells, boundaryCrs,
+                                                     &samplesErr);
+          if (m_factorTasks && !samplesReady && results.contains(QStringLiteral("_structural_samples_error"))) {
+            // 异步写盘失败已在 worker 侧记入 results；此处不再仅凭文件存在登记。
+            qWarning() << "ConstraintWorkflow: structural samples write failed:"
+                       << results.value(QStringLiteral("_structural_samples_error")).toString();
+          }
+          if (samplesReady && QFile::exists(samplesPath)) {
             LayerDeclaration sdecl;
             sdecl.layerId = QStringLiteral("samples.%1.%2")
                                  .arg( factorResultHorizonKey( horizon, params ), factorId );
@@ -1154,8 +1169,8 @@ void ConstraintWorkflow::finalizeFactorEvidence( const QString &versionId, const
   const auto unit = paleo::strat::fromMap( params.value( QStringLiteral( "unitSelection" ) ).toMap() );
   if ( !unit.isValid() )
     return;
-  const auto result =
-      paleo::factor_evidence::confirmVersionEvidence( catalog(), projectDir(), versionId, unit );
+  const auto result = paleo::factor_evidence::publishMappingEvidence(
+      catalog(), projectDir(), versionId, unit, QStringLiteral( "single_factor" ), versionId );
   if ( !result.evidenceConfirmed )
     emit factorEvidencePending( versionId, result.pendingReason );
 }
@@ -1508,10 +1523,18 @@ bool ConstraintWorkflow::runFactorAlgorithm(
             const auto *boundary =
                 options.value("BOUNDARY").value<QgsMapLayer *>();
             QString sampleError;
-            writeStructuralSamples(stem + ".samples.gpkg", wells,
-                                   boundary ? boundary->crs()
-                                            : QgsCoordinateReferenceSystem(),
-                                   &sampleError);
+            const QString samplesPath = stem + ".samples.gpkg";
+            if (!writeStructuralSamples(samplesPath, wells,
+                                        boundary ? boundary->crs()
+                                                 : QgsCoordinateReferenceSystem(),
+                                        &sampleError)) {
+              QFile::remove(samplesPath);
+              results->insert("_structural_samples_ok", false);
+              results->insert("_structural_samples_error", sampleError);
+              return sampleError.isEmpty() ? QStringLiteral("参与井点写入失败")
+                                           : sampleError;
+            }
+            results->insert("_structural_samples_ok", true);
           }
         }
 

@@ -23,8 +23,9 @@ struct MapVersionSaveCapture;
 // PROJECT_AREA_PLAN §177/§260 发布门）。
 //
 //   保存版本 = 先校验并冻结当前编辑视图（含未提交缓冲），再做文件准备与
-//   耐久登记。只有版本行已经存在，才提交工作副本。QGIS commitChanges 会
-//   清空原生撤销栈，因此提交不能提前到准备阶段。准备失败保留缓冲和撤销。
+//   耐久登记。只有版本行已经存在，才做引用保留，随后才提交工作副本。
+//   QGIS commitChanges 会清空原生撤销栈，因此提交不能提前到准备阶段，
+//   也不能早于引用保留。准备失败或引用保留未完成时保留缓冲和撤销。
 //   耐久版本形成后工作副本提交失败时，版本仍然有效，结果标明后续未完成。
 //   发布 = result/ 快照（成果 gpkg + 绑定 PDF，只读）→ Published；发布门
 //   = 版本行上有 PDF 资产 id+SHA-256（导出登记 OUTPUT 资产后经 saveVersion
@@ -102,7 +103,7 @@ class MapVersionController : public QObject
     };
     SaveOutcome lastSaveOutcome() const { return m_lastOutcome; }
     PhaseMetrics lastSaveMetrics() const { return m_lastMetrics; }
-    enum class SaveFault { None, Export, Verify, Sql, WorkCommit };
+    enum class SaveFault { None, Export, Verify, Sql, WorkCommit, RetainCitations };
     void setSaveFaultForTest(SaveFault fault);
 
   signals:
@@ -134,6 +135,8 @@ class MapVersionController : public QObject
     quint64 m_snapshotEpoch = 0;
     QPointer<PaleoTaskService> m_tasks;
     QPointer<DataCatalog> m_catalog;
+    // MapVersionStore 不是 QObject，不能用 QPointer。所有权在装配根，本控制器
+    // 不负责删除；工程关闭须先放弃在途保存，再于 store 之前拆除控制器。
     MapVersionStore *m_store = nullptr;
     QPointer<QgisLayerService> m_layers;
     QPointer<QgisEditingService> m_editSvc;

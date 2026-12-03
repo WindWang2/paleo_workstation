@@ -68,6 +68,7 @@ struct SnapshotJob {
   QString error;
   bool cancelled = false;
   bool followUpPending = false;
+  bool retainPending = false;
   int savedVersion = 0;
   int exports = 0;
   int identityNormalizations = 0;
@@ -428,20 +429,31 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
     const auto status = m_projectStore ? m_projectStore->enqueueWrite(commit) : commit();
     if (!status.ok) { if (err && err->isEmpty()) *err = status.error; return false; }
     j.savedVersion = result.version;
-    if (m_saveCapture) m_saveCapture->version = result.version;
-    QString commitError;
-    if (!commitCapturedEdits(&commitError)) {
+    if (m_saveCapture) {
+      m_saveCapture->version = result.version;
+      m_saveCapture->pendingStage = QStringLiteral("retain");
+      m_saveCapture->provenance = j.prepared.provenance;
+    }
+    QString retainError;
+    if (m_saveFault == SaveFault::RetainCitations)
+      retainError = tr("引用保留未完成");
+    if (m_saveFault == SaveFault::RetainCitations ||
+        !retainMapCitations(m_catalog, j.input.horizon, result.version, j.prepared.provenance, &retainError)) {
       j.followUpPending = true;
-      j.error = tr("版本已保存（v%1），后续工作副本提交未完成：%2").arg(result.version).arg(commitError);
+      j.retainPending = true;
+      j.error = tr("版本已保存（v%1），引用保留未完成：%2").arg(result.version).arg(retainError);
       if (err) *err = j.error;
       emit versionSaved(j.input.horizon, result.version);
       return true;
     }
-    QString retainError;
-    if (!retainMapCitations(m_catalog, j.input.horizon, result.version, j.prepared.provenance, &retainError)) {
+    QString commitError;
+    if (!commitCapturedEdits(&commitError)) {
       j.followUpPending = true;
-      j.error = tr("版本已保存（v%1），引用保留未完成：%2").arg(result.version).arg(retainError);
+      if (m_saveCapture) m_saveCapture->pendingStage = QStringLiteral("work_commit");
+      j.error = tr("版本已保存（v%1），后续工作副本提交未完成：%2").arg(result.version).arg(commitError);
       if (err) *err = j.error;
+      emit versionSaved(j.input.horizon, result.version);
+      return true;
     }
     emit versionSaved(j.input.horizon, result.version); return true;
   };
@@ -467,7 +479,7 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
     if (job->epoch == m_snapshotEpoch) {
       if (job->prepared.committed && job->followUpPending)
         noteOutcome(SaveOutcome::Kind::SavedFollowUpPending, job->savedVersion, job->input.horizon, job->error,
-                    QStringLiteral("work_commit"));
+                    job->retainPending ? QStringLiteral("retain") : QStringLiteral("work_commit"));
       else if (job->prepared.committed) {
         noteOutcome(SaveOutcome::Kind::Saved, job->savedVersion, job->input.horizon, {}, QStringLiteral("complete"));
         QVector<LayerDeclaration> declared;

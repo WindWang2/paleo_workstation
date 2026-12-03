@@ -32259,14 +32259,12 @@ PDF：%3
             <source>prepare 只校验。compute-only 调用已有约束 IDW 核并返回暂存栅格引用。</source>
             <translation>prepare validates the inputs. compute-only runs the constrained IDW kernel and returns a staged raster reference.</translation>
         </message>
-        <message>
-            <location filename="../src/ai/chat/domaintools.cpp" line="401" />
-            <source>入口已接线：显式引用，不读取当前选择</source>
-            <translation>Available through explicit references. The current selection is ignored.</translation>
-            <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89" />
-            <source>添加断层 %1</source>
-            <translation>添加断层 %1</translation>
-        </message>
+                <message>
+    <location filename="../src/ai/chat/domaintools.cpp" line="401" />
+    <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89" />
+    <source>入口已接线：显式引用，不读取当前选择</source>
+    <translation>Available through explicit references. The current selection is ignored.</translation>
+</message>
         <message>
             <source>快速预览（≤64×64）</source>
             <translation type="unfinished" />
@@ -43342,12 +43340,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
             <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
         </message>
-        <message>
-            <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
-            <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
-            <source>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</source>
-            <translation>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</translation>
-        </message>
+                <message>
+    <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+    <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+</message>
         <message>
             <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
             <translation>Starting sample index (0-based canonical decimal string to prevent integer precision loss)</translation>
@@ -43788,12 +43784,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>限定单井句柄（effective_tops/curve_availability 可选）</source>
             <translation>Filter by single well handle (optional for effective_tops/curve_availability)</translation>
         </message>
-        <message>
-            <source>限定轨道句柄（curve_availability 可选）</source>
-            <translation>Filter by track handle (optional for curve_availability)</translation>
-            <source>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</source>
-            <translation>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</translation>
-        </message>
+                <message>
+    <source>限定轨道句柄（curve_availability 可选）</source>
+    <translation>Filter by track handle (optional for curve_availability)</translation>
+</message>
         <message>
             <source>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</source>
             <translation>Read-only authenticated paginated read of the clustering model, per-row cluster ids/confidence and QC; triggers no recomputation or display</translation>
@@ -44253,12 +44247,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
         <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
     </message>
+        <message>
+    <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+    <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+</message>
     <message>
-        <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
-        <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
-        <source>按已确认的时深口径重建井上地震层位道</source>
-        <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
-    </message>
+    <source>按已确认的时深口径重建井上地震层位道</source>
+    <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
+</message>
 <message>
             <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="268" />
             <source>属性表 — 图层已关闭</source>
@@ -62932,12 +62928,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>测井曲线受限表达式计算</source>
             <translation>Constrained well log curve expression</translation>
         </message>
-        <message>
-            <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
-            <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
-            <source>多曲线聚类模型拟合与应用</source>
-            <translation>多曲线聚类模型拟合与应用</translation>
-        </message>
+                <message>
+    <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+    <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
+</message>
         <message>
             <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
             <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>

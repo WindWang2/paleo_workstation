@@ -166,6 +166,8 @@ const Row kRows[] = {
      kUi | SurfaceAgent, "stage", "singlefactor.contours", "单井相分析/4. 等值线", "", "project"},
 
     // ---- ⑤ 编图 / ⑥ 检查发布 ----
+    {"compose.newMap", CommandKind::Workflow, "compose", QT_TRANSLATE_NOOP("PaleoCommands", "新建空白相图"), QT_TRANSLATE_NOOP("PaleoCommands", "在当前层位新建空白相图并开始绘制"), kUi,
+     "stage", "", "古地理编图/编图链", "", "project"},
     {"compose.thicknessChain", CommandKind::Workflow, "compose", QT_TRANSLATE_NOOP("PaleoCommands", "生成等厚图"), QT_TRANSLATE_NOOP("PaleoCommands", "按当前层位运行编图厚度链"), kUi,
      "stage", "", "古地理编图/编图链", "", "project"},
     {"compose.fuse", CommandKind::Workflow, "compose", QT_TRANSLATE_NOOP("PaleoCommands", "合成编图"), QT_TRANSLATE_NOOP("PaleoCommands", "融合依据生成相图"), kUi, "stage", "",

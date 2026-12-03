@@ -13271,7 +13271,11 @@ Crossline: %3 ~ %4</source>
             <source>吸附到要素 %1</source>
             <translation>Snapped to feature %1</translation>
         </message>
-    </context>
+    <message>
+            <location filename="../src/qgis/faciespartitiontool.cpp" line="153" />
+            <source>本笔已取消，左键开始绘制下一个相面。</source>
+            <translation>Drawing canceled. Left-click to start the next facies polygon.</translation>
+        </message></context>
     <context>
         <name>FaciesPinMenu</name>
         <message>
@@ -14996,11 +15000,7 @@ Crossline: %3 ~ %4</source>
             <source>此图归属界面 %1，可作为当前子层段的空间参考。</source>
             <translation>This map belongs to boundary %1 and can be displayed as a spatial reference for the current subinterval.</translation>
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="21" />
-            <source>1 · 选择基础图</source>
-            <translation type="unfinished" />
-        </message>
+
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="23" />
             <source>按当前分类填写递增阈值，例如 10, 25</source>
@@ -15021,27 +15021,14 @@ Crossline: %3 ~ %4</source>
             <source>单因素分相阈值</source>
             <translation type="unfinished" />
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25" />
-            <source>采用并显示基础图</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25" />
-            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51" />
-            <source>以此建立编图成果</source>
-            <translation type="unfinished" />
-        </message>
+
+
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="38" />
             <source>从零编制</source>
             <translation type="unfinished" />
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51" />
-            <source>新建并开始编制</source>
-            <translation type="unfinished" />
-        </message>
+
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51" />
             <source>请先导入古地理图或生成本层位的预测／单因素成果</source>
@@ -15062,11 +15049,7 @@ Crossline: %3 ~ %4</source>
             <source>阈值数须为分类数减一，且为有限递增数值</source>
             <translation type="unfinished" />
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="59" />
-            <source>生成独立成果版本，保留原始图件</source>
-            <translation type="unfinished" />
-        </message>
+
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="60" />
             <source>请先在数据管理中导入本层位古地理图，或生成单因素／地震相图。</source>
@@ -15136,12 +15119,52 @@ Crossline: %3 ~ %4</source>
             <source>使用工区边界 · %1</source>
             <translation>Use study area boundary · %1</translation>
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="122" />
-            <source>选择初始微相后，第一笔闭合面将确定整图编制范围。后续图斑在该范围内细分，首次保存前可撤销首笔。</source>
-            <translation>Choose the initial microfacies, then draw a closed polygon to set the map boundary. Subsequent polygons subdivide this area. You can undo the first polygon before the first save.</translation>
-        </message>
-    </context>
+
+    <message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25" />
+            <source>1 · 新建编图或选择基础图</source>
+            <translation>1 · Start a map or choose a base map</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="40" />
+            <source>显示基础图</source>
+            <translation>Show base map</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="96" />
+            <source>从零开始编图</source>
+            <translation>Map from scratch</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="100" />
+            <source>编图范围</source>
+            <translation>Mapping extent</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="125" />
+            <source>新建并开始编辑</source>
+            <translation>Create map and start editing</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="126" />
+            <source>将相栅格转为相面</source>
+            <translation>Convert facies raster to polygons</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="127" />
+            <source>生成综合相图与相面</source>
+            <translation>Generate integrated facies map and polygons</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="127" />
+            <source>建立副本并编辑</source>
+            <translation>Create and edit a working copy</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="147" />
+            <source>从零开始可直接新建相图。要沿用已有图件，请在下方选择基础图。</source>
+            <translation>Create a facies map from scratch, or choose an existing base map below.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="148" />
+            <source>以所选基础图建立工作副本并进入相面编辑。</source>
+            <translation>Create a working copy of the selected base map and start editing its facies polygons.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="152" />
+            <source>在画布上左键添加顶点，右键闭合并选择微相。首个相面确定编图范围，之后可在范围内继续绘制。</source>
+            <translation>Left-click to add vertices, then right-click to close the polygon and choose its microfacies. The first polygon sets the map extent. Draw subsequent polygons inside it.</translation>
+        </message></context>
     <context>
         <name>MappingEditBasis</name>
         <message>
@@ -15780,11 +15803,7 @@ Crossline: %3 ~ %4</source>
             <source>先在基础图里选择已有图件，或新建空白相图。建好后必须启用解释依据，分割相面才能完成。</source>
             <translation>Choose an existing base map or create a blank facies map. Then enable interpretation evidence before splitting facies polygons.</translation>
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="312" />
-            <source>去选基础图</source>
-            <translation>Choose a base map</translation>
-        </message>
+
         <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="315" />
             <source>解释依据已启用。建立相图之后就可以绘制，并用分割切开相面。</source>
@@ -15815,11 +15834,7 @@ Crossline: %3 ~ %4</source>
             <source>重新启用</source>
             <translation>Enable again</translation>
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="327" />
-            <source>相面已改。先检查拓扑，再保存新版本。导出要等保存之后。</source>
-            <translation>Facies polygons have changed. Check their topology, then save a new version before exporting.</translation>
-        </message>
+
         <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="328" />
             <source>去检查</source>
@@ -15830,11 +15845,7 @@ Crossline: %3 ~ %4</source>
             <source>依据已启用，可以分割相面：先在画布选中相面，再画一条穿过该面的分割线。新面继承原来的三级归属。</source>
             <translation>Evidence is enabled. To split a facies polygon, select it on the canvas and draw a split line through it. The new polygons inherit its classification at all three levels.</translation>
         </message>
-        <message>
-            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="332" />
-            <source>去编相面</source>
-            <translation>Edit facies polygons</translation>
-        </message>
+
         <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="337" />
             <source>启用后，随后的分割和改类会自动记下这些依据</source>
@@ -15862,14 +15873,8 @@ Crossline: %3 ~ %4</source>
             <source>3 保存输出</source>
             <translation>3 Save &amp; Export</translation>
         </message>
-        <message>
-            <source>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</source>
-            <translation>Select a base map or create a blank facies map to start compiling right away; explanations are optional and can be generated in the background.</translation>
-        </message>
-        <message>
-            <source>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</source>
-            <translation>Facies updated (explanation draft generating on background thread). Run topology check and save a new version without waiting.</translation>
-        </message>
+
+
         <message>
             <source>可直接继续编图；手动解释表单已改动，如需采用新说明可在下方重新启用。</source>
             <translation>You can keep compiling directly; the manual basis form has unsaved edits—re-enable below if you want to apply them.</translation>
@@ -15914,7 +15919,39 @@ Crossline: %3 ~ %4</source>
             <source>勾选地震体并设置聚类数。运行后可查看原始簇图或选择聚类面赋相。</source>
             <translation>Select a seismic volume and set the cluster count. Once clustering is complete, view the original clusters or assign facies to the cluster polygons.</translation>
         </message>
-    </context>
+    <message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="318" />
+            <source>请选择基础图。</source>
+            <translation>Choose a base map.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="323" />
+            <source>查看基础图设置</source>
+            <translation>View base map settings</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="328" />
+            <source>解释草稿正在后台生成。可继续绘制，也可检查拓扑并保存新版本。</source>
+            <translation>An interpretation draft is being generated in the background. Keep drawing, or check topology and save a new version.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="329" />
+            <source>可继续绘制相面。完成后检查拓扑、保存新版本，即可导出。</source>
+            <translation>Keep drawing facies polygons. When you finish, check topology and save a new version to export.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="335" />
+            <source>正在编辑「%1」。可在画布上继续绘制或修改相面。</source>
+            <translation>Editing “%1”. Continue drawing or modifying facies polygons on the canvas.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="336" />
+            <source>手动说明已改动，可在下方重新启用。</source>
+            <translation>You have changed the interpretation notes. Apply them again below to use the changes.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="330" />
+            <source>解释草稿正在后台生成。</source>
+            <translation>An interpretation draft is being generated in the background.</translation>
+        </message><message>
+            <location filename="../src/ui/pages/mappingtaskguide.cpp" line="338" />
+            <source>返回画布</source>
+            <translation>Return to canvas</translation>
+        </message></context>
     <context>
         <name>MappingWorkbench</name>
         <message>
@@ -21406,11 +21443,7 @@ Feature %4 · version %5</translation>
             <source>新建 / 覆盖相面</source>
             <translation>New / overlay facies polygon</translation>
         </message>
-        <message>
-            <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="21" />
-            <source>选择目标微相，左键画面，右键完成；退格删上一点，Esc 结束；自动裁切原面并限制在原覆盖内</source>
-            <translation type="unfinished" />
-        </message>
+
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="22" />
             <source>合并所选相面</source>
@@ -21461,11 +21494,7 @@ Feature %4 · version %5</translation>
             <source>请先选择需要分割的相面</source>
             <translation type="unfinished" />
         </message>
-        <message>
-            <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="74" />
-            <source>请先选择目标微相</source>
-            <translation type="unfinished" />
-        </message>
+
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="75" />
             <source>请至少选择两个相邻相面</source>
@@ -21506,7 +21535,23 @@ Feature %4 · version %5</translation>
             <source>删除所选 %1 项</source>
             <translation>Delete %1 selected items</translation>
         </message>
-    </context>
+    <message>
+            <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="22" />
+            <source>左键逐点绘制，右键闭合时确认微相。可提前选择目标微相，覆盖绘制会按已有范围裁切。</source>
+            <translation>Left-click to add vertices and right-click to close the polygon. Choose a microfacies before drawing or when you close the polygon. Overlays are clipped to the existing map extent.</translation>
+        </message><message>
+            <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="75" />
+            <source>请先设置微相分类</source>
+            <translation>Set up the microfacies classes first.</translation>
+        </message><message>
+            <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="98" />
+            <source>选择相面微相</source>
+            <translation>Choose polygon microfacies</translation>
+        </message><message>
+            <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="98" />
+            <source>这个相面属于哪个微相？</source>
+            <translation>Which microfacies does this polygon represent?</translation>
+        </message></context>
     <context>
         <name>PaleoLayerConfigPage</name>
         <message>
@@ -26508,6 +26553,22 @@ PDF：%3
             <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="605" />
             <source>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</source>
             <translation>Well order, link overrides, or the depth domain could not be written. Retry saving before closing or switching projects?</translation>
+        </message><message>
+            <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="264" />
+            <source>工作副本已打开，无法启动相面绘制：%1</source>
+            <translation>The working copy is open. Facies drawing could not start: %1</translation>
+        </message><message>
+            <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="863" />
+            <source>左键逐点绘制相面，右键闭合。未选目标微相时，闭合后选择。</source>
+            <translation>Left-click to add vertices and right-click to close the facies polygon. If you have not chosen a microfacies, you will be asked to select one.</translation>
+        </message><message>
+            <location filename="../src/ui/paleomainwindow_workbench.cpp" line="523" />
+            <source>请先选择层位</source>
+            <translation>Select a horizon first.</translation>
+        </message><message>
+            <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="429" />
+            <source>工作副本已打开，请检查工程与编图范围的坐标配准。</source>
+            <translation>The working copy is open. Check the coordinate registration of the project and the mapping extent.</translation>
         </message></context>
     <context>
         <name>PaleoMapBookController</name>
@@ -32198,14 +32259,12 @@ PDF：%3
             <source>prepare 只校验。compute-only 调用已有约束 IDW 核并返回暂存栅格引用。</source>
             <translation>prepare validates the inputs. compute-only runs the constrained IDW kernel and returns a staged raster reference.</translation>
         </message>
-        <message>
-            <location filename="../src/ai/chat/domaintools.cpp" line="401" />
-            <source>入口已接线：显式引用，不读取当前选择</source>
-            <translation>Available through explicit references. The current selection is ignored.</translation>
-            <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89" />
-            <source>添加断层 %1</source>
-            <translation>添加断层 %1</translation>
-        </message>
+                <message>
+    <location filename="../src/ai/chat/domaintools.cpp" line="401" />
+    <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89" />
+    <source>入口已接线：显式引用，不读取当前选择</source>
+    <translation>Available through explicit references. The current selection is ignored.</translation>
+</message>
         <message>
             <source>快速预览（≤64×64）</source>
             <translation type="unfinished" />
@@ -43281,12 +43340,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
             <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
         </message>
-        <message>
-            <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
-            <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
-            <source>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</source>
-            <translation>query_project(topic='well_curves') 返回的 metadataReady=true input_ref</translation>
-        </message>
+                <message>
+    <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+    <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+</message>
         <message>
             <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
             <translation>Starting sample index (0-based canonical decimal string to prevent integer precision loss)</translation>
@@ -43727,12 +43784,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>限定单井句柄（effective_tops/curve_availability 可选）</source>
             <translation>Filter by single well handle (optional for effective_tops/curve_availability)</translation>
         </message>
-        <message>
-            <source>限定轨道句柄（curve_availability 可选）</source>
-            <translation>Filter by track handle (optional for curve_availability)</translation>
-            <source>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</source>
-            <translation>受管多曲线原生聚类模型拟合与应用三阶段（prepare / compute-only / publish）；不自动显示或解释岩相</translation>
-        </message>
+                <message>
+    <source>限定轨道句柄（curve_availability 可选）</source>
+    <translation>Filter by track handle (optional for curve_availability)</translation>
+</message>
         <message>
             <source>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</source>
             <translation>Read-only authenticated paginated read of the clustering model, per-row cluster ids/confidence and QC; triggers no recomputation or display</translation>
@@ -44192,12 +44247,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
         <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
     </message>
+        <message>
+    <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+    <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+</message>
     <message>
-        <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
-        <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
-        <source>按已确认的时深口径重建井上地震层位道</source>
-        <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
-    </message>
+    <source>按已确认的时深口径重建井上地震层位道</source>
+    <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
+</message>
 <message>
             <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="268" />
             <source>属性表 — 图层已关闭</source>
@@ -46322,7 +46379,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>时深表（%1 个时间回落点未用）</source>
         <translation>Time-depth table (%1 backtracking points unused)</translation>
     </message>
-    </context>
+    <message>
+            <location filename="../src/workflow/sectionworkbench.cpp" line="241" />
+            <location filename="../src/workflow/sectionworkbench.cpp" line="273" />
+            <source>时深表无序或有效样点不足</source>
+            <translation type="unfinished" />
+        </message></context>
     <context>
         <name>SegyReader</name>
         <message>
@@ -54587,7 +54649,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>井 %1 的时深表无效（有效样点不足），未参与井间地震</source>
         <translation>Well %1: time-depth table invalid (too few valid samples); excluded from the inter-well seismic</translation>
     </message>
-    </context>
+    <message>
+            <location filename="../src/workflow/wellsectionworkflow.cpp" line="311" />
+            <source>井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震</source>
+            <translation type="unfinished" />
+        </message><message>
+            <location filename="../src/workflow/wellsectionworkflow.cpp" line="330" />
+            <source>时深表无效（有效样点不足或非单调）</source>
+            <translation type="unfinished" />
+        </message></context>
     <context>
         <name>WellSitingPanel</name>
         <message>
@@ -62858,12 +62928,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>测井曲线受限表达式计算</source>
             <translation>Constrained well log curve expression</translation>
         </message>
-        <message>
-            <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
-            <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
-            <source>多曲线聚类模型拟合与应用</source>
-            <translation>多曲线聚类模型拟合与应用</translation>
-        </message>
+                <message>
+    <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+    <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
+</message>
         <message>
             <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
             <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
@@ -62873,7 +62941,15 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>多曲线聚类模型拟合与应用</source>
             <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
         </message>
-    </context>
+    <message>
+            <location filename="../src/services/commandspec.cpp" line="169" />
+            <source>新建空白相图</source>
+            <translation>New blank facies map</translation>
+        </message>
+    <message>
+            <source>在当前层位新建空白相图并开始绘制</source>
+            <translation>Create a blank facies map for the current horizon and start drawing.</translation>
+        </message></context>
     <context>
         <name>WellTrackSource</name>
         <message>

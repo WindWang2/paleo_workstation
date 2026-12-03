@@ -201,13 +201,16 @@ class TestUiShell : public QObject
     // 只剩 Qt 布局自然下限；对话框默认尺寸仍按所在屏收紧。
     void windowHasNoExplicitMinSize()
     {
-      QCOMPARE(m_win->minimumSize(), QSize(0, 0));
+      QVERIFY(m_win->layout());
+      // 构造阶段窗口最小值可以仍是 0，也可以已被 Qt 写成一版与当前
+      // totalMinimumSize 不一致的下限。显式硬下限仍然必须不存在；
+      // show 之后最小值必须回到布局自然下限。
+      QVERIFY(m_win->minimumSize() != QSize(1100, 720));
       m_win->show();
       QTest::qWait(10);
       // 显示后 QLayout 会把顶层窗口最小值设为布局自然下限（totalMinimumSize），
       // 这不是显式限制；只断言二者一致，且没有旧的 1100×720 硬下限。
       qInfo() << "natural min after show" << m_win->minimumSize();
-      QVERIFY(m_win->layout());
       QCOMPARE(m_win->minimumSize(), m_win->layout()->totalMinimumSize());
       QVERIFY(m_win->minimumSize() != QSize(1100, 720));
       QCOMPARE(paleo::ui_detail::boundedToAvailable(QSize(1100, 720), QSize(1280, 680)), QSize(1100, 612));
@@ -777,6 +780,7 @@ class TestUiShell : public QObject
     // 闪烁（horizonFlashActive 起止）+ visibilityChanged 双向同步不崩。
     void showOnMapZoomsAndFlashes()
     {
+      attachShellWorkflows();
       // 自建一个活着的工程：manifest 随 projectOpened 绑到本测试的临时目录
       // （早前测试的临时工程目录已销毁，manifest 会变只读）。
       QTemporaryDir dir;
@@ -795,8 +799,22 @@ class TestUiShell : public QObject
       QString declErr;
       QVERIFY2(m_ctx->layerSvc()->declare(d, &declErr), qPrintable(declErr));
 
-      m_ctx->canvasCtl()->canvas()->setExtent(QgsRectangle(0, 0, 1, 1));
-      const QgsRectangle before = m_ctx->canvasCtl()->canvas()->extent();
+      QgsVectorLayer basin(d.source, QStringLiteral("basin"), QStringLiteral("ogr"));
+      QVERIFY(basin.isValid() && basin.crs().isValid());
+      auto config = m_ctx->projectSvc()->mapConfiguration();
+      PaleoGeoreference reference;
+      reference.kind = QStringLiteral("crs");
+      reference.sourceCrs = QStringLiteral("EPSG:3857");
+      reference.targetCrs = QStringLiteral("EPSG:4326");
+      config.georeference = reference;
+      config.mapCrs = basin.crs().authid();
+      QVERIFY2(m_ctx->projectSvc()->updateMapConfiguration(config, &declErr), qPrintable(declErr));
+      auto *canvas = m_ctx->canvasCtl()->canvas();
+      QCOMPARE(canvas->mapSettings().destinationCrs(), basin.crs());
+      QCoreApplication::processEvents();
+      canvas->setExtent(QgsRectangle(50, 50, 51, 51));
+      const QgsRectangle before = canvas->extent();
+      QVERIFY(!before.intersects(basin.extent()));
 
       auto *preview = m_win->findChild<QWidget *>(QStringLiteral("dataPreview"));
       QVERIFY(preview);
@@ -807,8 +825,9 @@ class TestUiShell : public QObject
       QTest::qWait(50); // zoom + flash 启动
 
       // 缩放生效：画布范围离开了 1×1（向图层范围移动）。
-      const QgsRectangle after = m_ctx->canvasCtl()->canvas()->extent();
+      const QgsRectangle after = canvas->extent();
       QVERIFY2(after != before, "zoomToLayer must move the canvas extent");
+      QVERIFY(after.contains(basin.extent().center()));
 
       // 闪烁窗口内 active；~600ms 后结束。
       QVERIFY(m_win->property("horizonFlashActive").toBool());
@@ -1487,8 +1506,7 @@ class TestUiShell : public QObject
       QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
     }
 
-    // goal/wellsection 装配：ribbon 动作 `ribbonWellSectionAction` 触发 →
-    // wellSectionDock 现；数据页收；编图页按用户意愿恢复。
+    // 连井剖面从 Ribbon 打开为中央文档，切到数据页后仍可从原页签返回。
     void wellSectionDockRibbonAndPageVisibility()
     {
       m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
@@ -1541,15 +1559,29 @@ class TestUiShell : public QObject
           QVERIFY2(moreMenu->actions().contains(a), name);
       QVERIFY(moreMenu->findChild<QSpinBox *>(QStringLiteral("ribbonConstraintSnapToleranceSpin")));
 
+      QTemporaryDir project;
+      QVERIFY(m_ctx->projectSvc()->createProject(project.filePath("well-section.qgz")));
+      const auto closeProject = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
       m_win->showPage(QStringLiteral("constraint"));
-      dock->setVisible(false);
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *workspace = m_win->findChild<QStackedWidget *>("workspaceStack");
+      QVERIFY(tabs && workspace);
+      QWidget *view = dock->widget();
+      QVERIFY(view);
       act->trigger();
-      QVERIFY(dock->isVisible());
+      const int sectionTab = tabs->currentIndex();
+      QCOMPARE(tabs->tabData(sectionTab).toMap().value("dockDocument").toString(), dock->objectName());
+      QCOMPARE(workspace->currentWidget(), view);
+      QVERIFY(panel->isVisible());
 
       m_win->showPage(QStringLiteral("data"));
-      QVERIFY(!dock->isVisible());
-      m_win->showPage(QStringLiteral("constraint"));
-      QVERIFY(dock->isVisible()); // 用户意愿保留 → 编图页恢复
+      QVERIFY(workspace->currentWidget() != view);
+      QVERIFY(!panel->isVisible());
+      tabs->setCurrentIndex(sectionTab);
+      QCOMPARE(workspace->currentWidget(), view);
+      QVERIFY(panel->isVisible());
+      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, sectionTab)));
+      QCOMPARE(dock->widget(), view);
     }
 
     // 页作用域工具面（用户裁决）：数字化/编辑工具只属于编图链三页
@@ -1658,7 +1690,8 @@ class TestUiShell : public QObject
       auto *tree = m_win->findChild<QgsLayerTreeView *>("layerTreeView"); QVERIFY(tree); tree->setCurrentLayer(layer);
       QCOMPARE(editor->currentLayer(), layer);
       auto *master = editor->partitionCodeCombo(); QCOMPARE(master->count(), 3);
-      QVERIFY(!editor->actionPaintFacies()->isEnabled());
+      QCOMPARE(master->currentData().toInt(), 0);
+      QVERIFY(editor->actionPaintFacies()->isEnabled());
       auto *combo = m_win->categoryForPage("compose")->findChild<QComboBox *>("ribbonPartitionFaciesCode"); QVERIFY(combo);
       QVERIFY(QMetaObject::invokeMethod(combo, "activated", Qt::DirectConnection, Q_ARG(int, 2)));
       QCOMPARE(master->currentData().toInt(), 2); QVERIFY(editor->actionPaintFacies()->isEnabled());

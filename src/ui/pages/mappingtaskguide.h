@@ -34,14 +34,15 @@ private:
   void focusAnchor(const QString &name);
   QString resolveDrafts();
   void chooseDraft();
-  void resumeDraft(const QString &id);
+  void resumeDraft(QString id);
   QPointer<PaleoEditingToolbar> m_editor;
   QMap<QString, QString> m_drafts;
   QHash<QString, QPointer<QAction>> m_draftTools;
-  QString m_activeDraft;
+  QString m_editingDraft;
+  QString m_lastDraft;
   quint64 m_projectEpoch = 0;
   QString m_mode;
-  MappingWorkbench *m_workbench = nullptr;
+  QPointer<MappingWorkbench> m_workbench;
   QWidget *m_page = nullptr;
   QLabel *m_hint = nullptr;
   QPushButton *m_next = nullptr;

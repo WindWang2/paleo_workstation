@@ -592,7 +592,10 @@ void PaleoMainWindow::updateWindowTitle()
 
 void PaleoMainWindow::setProjectReadOnly(bool readOnly)
 {
-  m_isProjectReadOnly = readOnly;
+  if (m_isProjectReadOnly != readOnly) {
+    m_isProjectReadOnly = readOnly;
+    emit projectReadOnlyChanged(readOnly);
+  }
   if (auto *inspector = findChild<QWidget *>(QStringLiteral("clusterPatchInspector")))
     inspector->setProperty("readOnly", readOnly);
   updateUndoProjectGate(readOnly);

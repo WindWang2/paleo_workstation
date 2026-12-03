@@ -65,6 +65,7 @@ class MappingWorkbenchCommandController : public QObject, public WorkbenchComman
         std::function<void(const QString &, const QString &)> openGraph;
         std::function<bool(const QString &, const QString &)> focusCatalogVersion;
         std::function<void()> exportMap;
+        std::function<void()> activateMappingCanvas;
     };
 
     struct Context

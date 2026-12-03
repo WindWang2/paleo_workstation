@@ -306,7 +306,8 @@ Observer::Observer(QgsVectorLayer *layer) : QObject(layer), m_layer(layer) {
     if (!m_layer || m_writing || m_finishing) return;
     if (field == m_layer->fields().indexOf(UidField)) {
       m_idsDirty = true;
-      trackIdentity(fid, uid(m_layer->getFeature(fid)));
+      // Undoing a split briefly restores the parent's UID on the disappearing child.
+      if (m_macroOpen) trackIdentity(fid, uid(m_layer->getFeature(fid)));
     }
     if (!m_macroOpen) { m_known.insert(fid, m_layer->getFeature(fid)); return; }
     // Evidence/review fields only refresh the immutable before cache. They
@@ -391,7 +392,13 @@ void Observer::remember(QgsFeatureId fid, const QgsFeature &feature) {
   if (!feature.isValid() || identity.isEmpty()) return;
   const auto owner = m_historyOwner.value(identity, identity);
   m_fidOwner.insert(fid, owner);
-  if (!m_initial.contains(owner)) m_initial.insert(owner, feature);
+  const auto initial = m_initial.find(owner);
+  if (initial == m_initial.end()) {
+    m_initial.insert(owner, feature);
+  } else if (FID_IS_NEW(initial->id()) && !FID_IS_NEW(fid)) {
+    // OGR assigned the child a provider FID on commit. Retain its original audit snapshot.
+    initial->setId(fid);
+  }
   m_recentBefore.insert(owner, feature);
   m_historyOwner.insert(identity, owner);
   if (!m_historyUids[owner].contains(identity)) m_historyUids[owner].append(identity);
@@ -650,6 +657,11 @@ QVariantList Observer::changes() const {
       const auto candidate = m_layer->getFeature(*ids.cbegin());
       if (candidate.isValid() && uid(candidate) == *alias) { current = candidate; break; }
     }
+    // Undo can remove a child both created and edited in this working buffer.
+    // A child deleted inside the current command is still a merge or split
+    // parent, so it stays in the audit until that command ends.
+    if (!current.isValid() && FID_IS_NEW(it.value().id()) && !m_deleted.contains(it.value().id()))
+      continue;
     if (current.isValid() && uid(current) == uid(it.value()) &&
         geometryFingerprint(current) == geometryFingerprint(it.value())) continue;
     const auto recent = m_recentBefore.value(it.key(), it.value());

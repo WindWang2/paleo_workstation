@@ -30,6 +30,8 @@ private slots:
   void broadcastGuardCoalesces();
   void toolGating();
   void zoomToLayerSkipsUnreachableCrs();
+  void blankDrawingInitializesOnlyAnEmptyView();
+  void drawingRevealsAnOffscreenBoundaryInCanvasCrs();
 };
 
 // (a) canvas() lazily creates a usable QgsMapCanvas offscreen
@@ -193,6 +195,41 @@ void TestCanvasTools::zoomToLayerSkipsUnreachableCrs()
   QVERIFY(canvas->extent().contains(QgsPointXY(5500, 5500)));
   QVERIFY(!canvas->extent().contains(QgsPointXY(0, 0)));
   delete layer;
+}
+
+void TestCanvasTools::blankDrawingInitializesOnlyAnEmptyView()
+{
+  QgisCanvasController ctl;
+  auto *canvas = ctl.canvas();
+  canvas->setDestinationCrs(QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt()));
+  QVERIFY(canvas->extent().isEmpty());
+  QVERIFY(ctl.prepareDrawingExtent());
+  QVERIFY(canvas->extent().contains(QgsPointXY(5000, 5000)));
+  canvas->setExtent(QgsRectangle(1230, 1440, 1530, 1720));
+  const auto parked = canvas->extent();
+  QVERIFY(ctl.prepareDrawingExtent());
+  QCOMPARE(canvas->extent(), parked);
+}
+
+void TestCanvasTools::drawingRevealsAnOffscreenBoundaryInCanvasCrs()
+{
+  QgisCanvasController ctl;
+  auto *canvas = ctl.canvas();
+  canvas->setDestinationCrs(QgsCoordinateReferenceSystem(QStringLiteral("EPSG:4326")));
+  canvas->setExtent(QgsRectangle(-10, -10, 10, 10));
+  QgsVectorLayer boundary(QStringLiteral("Polygon?crs=EPSG:3857"), "survey", "memory");
+  QgsFeature feature;
+  feature.setGeometry(QgsGeometry::fromRect(QgsRectangle(1990000, 1990000, 2010000, 2010000)));
+  QVERIFY(boundary.dataProvider()->addFeature(feature));
+  boundary.updateExtents();
+  ctl.setLayerResolver([&boundary](const QString &) { return &boundary; });
+  QVERIFY(ctl.prepareDrawingExtent("boundary.survey"));
+  QVERIFY(canvas->extent().contains(QgsPointXY(17.9663, 17.6789)));
+  QVERIFY(canvas->extent().width() < 2);
+  canvas->setExtent(QgsRectangle(17.95, 17.67, 17.97, 17.69));
+  const auto detail = canvas->extent();
+  QVERIFY(ctl.prepareDrawingExtent("boundary.survey"));
+  QCOMPARE(canvas->extent(), detail);
 }
 
 int main( int argc, char *argv[] )

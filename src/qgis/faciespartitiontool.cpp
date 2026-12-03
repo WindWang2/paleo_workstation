@@ -139,10 +139,25 @@ void FaciesPartitionTool::markIssue(const QgsGeometry &geometry) {
 }
 void FaciesPartitionTool::finish(const QgsGeometry &geometry) {
   clearPreview();
+  int code = 0;
+  if (m_operation == Paint) {
+    // A classification dialog can outlive the current tool, edit session or project.
+    const QPointer<FaciesPartitionTool> guard(this);
+    const auto chooseCode = m_targetCode;
+    code = chooseCode();
+    if (!guard || !isActive() || !m_layer || !m_layer->isEditable() || canvas()->currentLayer() != m_layer)
+      return;
+    if (!code) {
+      stopCapturing();
+      startCapturing();
+      updateHint(tr("本笔已取消，左键开始绘制下一个相面。"));
+      return;
+    }
+  }
   QString error;
   QScopedValueRollback applying(m_applying, true);
   const bool ok = m_operation == Split ? FaciesPartitionEditor::split(m_layer, geometry, &error)
-      : FaciesPartitionEditor::paint(m_layer, geometry, m_targetCode(), &error);
+      : FaciesPartitionEditor::paint(m_layer, geometry, code, &error);
   if (ok) {
     m_splitTargets.clear();
     stopCapturing();

@@ -50,6 +50,8 @@ class QgisCanvasController : public QObject
     using LayerResolver = std::function<QgsMapLayer *(const QString &layerId)>;
     void setLayerResolver(LayerResolver resolver);
     void zoomToLayer(const QString &layerId);
+    // Start a blank draft in the current view, or bring its chosen boundary into view.
+    bool prepareDrawingExtent(const QString &boundaryLayerId = {});
     // 把视野中心移到工程网格点 (x,y)（局部米）：保留当前视野宽高，
     // 视野为空时落一个 ~1km 的窗口。验证问题定位用它——井点坐标直接
     // 可用时绝不整幅栅格缩放（§4 预览壳重排）。

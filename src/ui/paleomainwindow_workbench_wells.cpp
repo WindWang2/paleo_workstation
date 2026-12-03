@@ -389,10 +389,11 @@ PaleoMainWindow::WorkbenchWells PaleoMainWindow::attachWorkbenchWells(
     auto *vector = qobject_cast<QgsVectorLayer *>(m_layerSvc->instantiate(id));
     attachAutosave(vector);
     if (edit && vector) {
+      const bool sameSession = edit->isEditing() && edit->currentLayer() == vector;
       edit->refreshFromProject();
       edit->setCurrentLayer(vector);
       const bool ok = edit->currentLayer() == vector && edit->startEditing();
-      if (ok && !edit->actionSelect()->isChecked())
+      if (ok && !sameSession && !edit->actionSelect()->isChecked())
         edit->actionSelect()->trigger();
       return ok;
     }

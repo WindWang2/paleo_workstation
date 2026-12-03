@@ -47,11 +47,13 @@
 #include "../src/services/faciesdisplaysettings.h"
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QInputDialog>
 #include <QMouseEvent>
 #include <QStatusBar>
 #include <qgsmapmouseevent.h>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QPushButton>
 #include <QSettings>
 #include <QAbstractButton>
@@ -2650,7 +2652,7 @@ private slots:
     toolbar.setProject(f.project.project()); toolbar.setLayers({layer}); toolbar.setCurrentLayer(layer);
     QVERIFY(!toolbar.actionMove()->isEnabled()); QVERIFY(!toolbar.actionReshape()->isEnabled());
     QVERIFY(!toolbar.actionDeleteFeatures()->isEnabled()); QVERIFY(!toolbar.actionCrossLayerTopo()->isEnabled());
-    QVERIFY(!toolbar.actionPaintFacies()->isEnabled()); QVERIFY(!toolbar.actionSplitFacies()->isEnabled());
+    QVERIFY(toolbar.actionPaintFacies()->isEnabled()); QVERIFY(!toolbar.actionSplitFacies()->isEnabled());
     auto *code = toolbar.findChild<QComboBox *>("partitionFaciesCode"); QVERIFY(code);
     QCOMPARE(code->count(), 6); QVERIFY(code->itemText(1).contains("→"));
     code->setCurrentIndex(code->findData(3)); QVERIFY(toolbar.actionPaintFacies()->isEnabled());
@@ -2789,6 +2791,7 @@ private slots:
     hint = page.findChild<QLabel *>("mappingTaskHint");
     QVERIFY2(hint->text().contains(QStringLiteral("直接绘制")), qPrintable(hint->text()));
     QCOMPARE(page.findChild<QWidget *>("mappingTaskGuide")->property("stage").toInt(), 1);
+    auto *start = page.findChild<QPushButton *>("baseMapStart"); QVERIFY(start && start->isVisible());
     auto *editStep = page.findChild<QPushButton *>("mappingTaskStep.edit");
     QVERIFY(!editStep->property("taskBlocked").toBool());
     QCOMPARE(page.findChild<QPushButton *>("mappingTaskNext")->property("target").toString(),
@@ -2818,6 +2821,7 @@ private slots:
     hint = page.findChild<QLabel *>("mappingTaskHint");
     QVERIFY2(hint->text().contains(QStringLiteral("检查")), qPrintable(hint->text()));
     QCOMPARE(page.findChild<QWidget *>("mappingTaskGuide")->property("stage").toInt(), 2);
+    QVERIFY(start->isVisible());
     QCOMPARE(page.findChild<QPushButton *>("mappingTaskNext")->property("target").toString(),
              QStringLiteral("workbench.checkTopology"));
     auto *guide = page.findChild<QWidget *>("mappingTaskGuide");
@@ -2868,7 +2872,7 @@ private slots:
     page.selectLayer(draft);
     QCOMPARE(guide->property("stage").toInt(), 0);
     QCOMPARE(page.findChild<QPushButton *>("mappingTaskNext")->property("target").toString(),
-             QString("mappingBaseMapSelector"));
+             QString("baseMapStart"));
   }
   void taskGuideTracksDisplayLocksAndRollback() {
     Fixture f; QVERIFY(f.init()); QString error;
@@ -2999,7 +3003,7 @@ private slots:
     QVERIFY(!f.layers.declaration("product." + version.id).layerId.isEmpty());
     QCOMPARE(guide->property("stage").toInt(), 0);
     QCOMPARE(page.findChild<QPushButton *>("mappingTaskNext")->property("target").toString(),
-             QString("mappingBaseMapSelector"));
+             QString("baseMapStart"));
 
     // A restored declaration is a real working copy even before its layer is loaded.
     QVERIFY(QFile::copy(originalPath, restoredPath));
@@ -3068,12 +3072,14 @@ private slots:
     page.resize(500, 1000); page.show(); QCoreApplication::processEvents();
     auto *category = page.findChild<QComboBox *>("baseMapCategory"); QVERIFY(category);
     QCOMPARE(category->currentData().toString(), QString("new"));
-    const auto starts = page.findChildren<QPushButton *>();
-    QPushButton *start = nullptr;
-    for (auto *button : starts) if (button->text() == QStringLiteral("新建并开始编制")) start = button;
-    QVERIFY(start); QVERIFY(start->isEnabled());
+    auto *start = page.findChild<QPushButton *>("baseMapStart");
+    QVERIFY(start && start->isHidden());
     QSignalSpy commands(&page, &MappingWorkbenchPage::commandRequested);
-    start->click(); QCOMPARE(commands.last().first().toString(), QString("newMap"));
+    auto *next = page.findChild<QPushButton *>("mappingTaskNext"); QVERIFY(next && next->isEnabled());
+    QVERIFY(next->isVisible()); QCOMPARE(next->text(), start->text());
+    next->click(); QCOMPARE(commands.size(), 1);
+    QCOMPARE(commands.first().first().toString(), QString("newMap"));
+    QCOMPARE(commands.first().at(1).toMap().value("horizon").toString(), QString("D61"));
     auto *advanced = page.findChild<QGroupBox *>("mappingComposeAdvanced"); QVERIFY(advanced);
     auto *toggle = page.findChild<QToolButton *>("mappingComposeToggle"); QVERIFY(toggle);
     QVERIFY(!toggle->isChecked());
@@ -3109,6 +3115,164 @@ private slots:
       PaleoTheme::applyLightTheme();
     }
     page.setHorizon("D62"); QVERIFY(f.work.editEvidence("D61").isEmpty());
+  }
+  void newMapStartsContinuousPainting_data() {
+    QTest::addColumn<bool>("fromRibbon");
+    QTest::newRow("sidebar-preserves-existing-view") << false;
+    QTest::newRow("ribbon-fresh-canvas") << true;
+  }
+  void newMapStartsContinuousPainting() {
+    QFETCH(bool, fromRibbon);
+    QObject context;
+    Fixture f; QVERIFY(f.init()); f.project.setParent(&context);
+    QgisCanvasController controller(&context);
+    controller.setLayerResolver([&f](const QString &id) { return f.layers.layer(id); });
+    SelectionContext selection;
+    PredictionWorkflow prediction(&f.processing, &f.layers);
+    CompositionWorkflow composition(&f.processing, &f.layers);
+    ValidationWorkflow validation(&f.layers, &f.store);
+    PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.attachWorkflows(&prediction, &f.constraints, &composition, &validation,
+                           nullptr, nullptr, &f.processing, &f.store);
+    window.attachWorkbench(&f.work);
+    window.resize(1440, 960);
+    window.show(); window.showPage("compose"); selection.setActiveHorizon("D61");
+    auto *page = window.currentWorkbenchPage(); QVERIFY(page);
+    auto *canvas = controller.canvas();
+    auto *workspace = window.findChild<QStackedWidget *>("workspaceStack"); QVERIFY(workspace);
+    auto *mapDocument = workspace->currentWidget(); QVERIFY(mapDocument->isAncestorOf(canvas));
+    auto *section = window.findChild<QDockWidget *>("wellSectionDock"); QVERIFY(section && section->widget());
+    auto *sectionDocument = section->widget();
+    auto *openSection = window.findChild<QAction *>("ribbonWellSectionAction"); QVERIFY(openSection);
+    auto *ribbonNew = window.findChild<QAction *>("ribbonNewMap");
+    auto *sourceStart = page->findChild<QPushButton *>("baseMapStart");
+    auto *guideNext = page->findChild<QPushButton *>("mappingTaskNext");
+    QVERIFY(ribbonNew && sourceStart && guideNext);
+    const auto before = f.work.products("D61");
+    window.setProjectReadOnly(true);
+    QVERIFY(!ribbonNew->isEnabled()); QVERIFY(!sourceStart->isEnabled());
+    QSignalSpy requested(page, &MappingWorkbenchPage::commandRequested);
+    ribbonNew->trigger(); guideNext->click();
+    QVERIFY(requested.isEmpty()); QCOMPARE(f.work.products("D61"), before);
+    window.setProjectReadOnly(false);
+    QVERIFY(ribbonNew->isEnabled()); QVERIFY(guideNext->isEnabled()); QVERIFY(sourceStart->isHidden());
+    QgsRectangle previousExtent;
+    if (fromRibbon) {
+      window.showPage("data");
+      window.ribbonBar()->raiseCategory(window.categoryForPage("compose"));
+      QCOMPARE(window.currentPage(), QStringLiteral("data"));
+      ribbonNew->trigger();
+    } else {
+      QCoreApplication::processEvents();
+      canvas->setExtent(QgsRectangle(4000, 8000, 4200, 8200));
+      previousExtent = canvas->extent();
+      openSection->trigger(); QCOMPARE(workspace->currentWidget(), sectionDocument);
+      guideNext->click();
+    }
+    QCOMPARE(requested.count(), 1); QCOMPARE(requested.first().first().toString(), QString("newMap"));
+    auto *editor = window.findChild<PaleoEditingToolbar *>("editingToolbar");
+    QVERIFY2(editor && editor->isEditing(), qPrintable(window.statusBar()->currentMessage()));
+    QCOMPARE(window.currentPage(), QStringLiteral("compose"));
+    QCOMPARE(workspace->currentWidget(), mapDocument);
+    auto *layer = editor->currentLayer(); QVERIFY(layer);
+    const auto draft = layer->customProperty("paleoLayerId").toString();
+    QVERIFY(draft.startsWith("draft.")); QCOMPARE(page->selectedLayer(), draft);
+    QCOMPARE(layer->featureCount(), 0);
+    QTRY_VERIFY(canvas->layers().contains(layer));
+    QVERIFY(canvas->mapSettings().hasValidSettings());
+    if (!fromRibbon) QCOMPARE(canvas->extent(), previousExtent);
+    QCOMPARE(canvas->currentLayer(), layer);
+    auto *tool = qobject_cast<FaciesPartitionTool *>(canvas->mapTool()); QVERIFY(tool);
+    auto *codes = editor->partitionCodeCombo(); QCOMPARE(codes->currentData().toInt(), 0);
+    const auto click = [tool, canvas](QPoint point, Qt::MouseButton button) {
+      QgsMapMouseEvent press(canvas, QEvent::MouseButtonPress, point, button, button, Qt::NoModifier);
+      QgsMapMouseEvent release(canvas, QEvent::MouseButtonRelease, point, button, Qt::NoButton, Qt::NoModifier);
+      tool->canvasPressEvent(&press); tool->canvasReleaseEvent(&release);
+    };
+    const auto trace = [&click](const QRect &rect) {
+      for (const auto &point : {rect.topLeft(), rect.topRight(), rect.bottomRight(), rect.bottomLeft()})
+        click(point, Qt::LeftButton);
+    };
+    const auto view = canvas->viewport()->rect();
+    const auto outline = view.adjusted(view.width()/5, view.height()/5, -view.width()/5, -view.height()/5);
+    trace(outline);
+    const auto vertices = tool->captureCurve()->numPoints(); QCOMPARE(vertices, 4);
+    QString error;
+    DerivedAssetRegistrar outputs(&f.catalog, f.dir.path());
+    const auto output = outputs.stage("reference_points", "reference", "points.geojson", &error);
+    QVERIFY2(output.isValid(), qPrintable(error));
+    QVERIFY2(MappingArtifactWriter::points(output.absolutePath,
+        {QVariantMap{{"x", 100}, {"y", 200}}}, &error), qPrintable(error));
+    QVERIFY2(outputs.commit(output, {}, "fixture",
+        {{"mapping_product", true}, {"layer_type", "vector"}, {"horizon", "D61"}}, &error), qPrintable(error));
+    const QString product = "product." + output.versionId;
+    QTRY_VERIFY(!f.work.declaration(product).layerId.isEmpty());
+    emit f.work.productReady("D61", product);
+    auto *results = page->findChild<QTreeWidget *>("workbenchResults"); QVERIFY(results);
+    bool listed = false;
+    for (int i = 0; i < results->topLevelItemCount(); ++i)
+      listed |= results->topLevelItem(i)->data(0, Qt::UserRole).toMap().value("id").toString() == product;
+    QVERIFY(listed); QCOMPARE(page->selectedLayer(), draft);
+    QCOMPARE(editor->currentLayer(), layer); QCOMPARE(canvas->currentLayer(), layer);
+    QCOMPARE(canvas->mapTool(), tool); QCOMPARE(tool->captureCurve()->numPoints(), vertices);
+    openSection->trigger(); QCOMPARE(workspace->currentWidget(), sectionDocument);
+    auto *next = page->findChild<QPushButton *>("mappingTaskNext"); QVERIFY(next);
+    QTRY_COMPARE(next->text(), QStringLiteral("返回画布"));
+    requested.clear();
+    QVERIFY(next->isEnabled()); next->click();
+    QCOMPARE(workspace->currentWidget(), mapDocument);
+    QCOMPARE(requested.count(), 1); QCOMPARE(requested.first().first().toString(), QString("resumeEdit"));
+    QCOMPARE(requested.first().at(1).toMap().value("layer").toString(), draft);
+    QCOMPARE(canvas->mapTool(), tool); QCOMPARE(tool->captureCurve()->numPoints(), vertices);
+
+    const auto finishWithPicker = [&](const QString &choice, bool switchToReadOnly = false) {
+      bool prompted = false;
+      QTimer respond;
+      respond.setSingleShot(true);
+      connect(&respond, &QTimer::timeout, this, [&] {
+        if (auto *picker = qobject_cast<QInputDialog *>(QApplication::activeModalWidget())) {
+          prompted = choice.isEmpty() || picker->comboBoxItems().contains(choice);
+          if (prompted && !choice.isEmpty()) {
+            picker->setTextValue(choice);
+            if (switchToReadOnly) window.setProjectReadOnly(true);
+            picker->accept();
+          } else {
+            picker->reject();
+          }
+        }
+      });
+      respond.start(0); click(outline.bottomLeft(), Qt::RightButton);
+      return prompted;
+    };
+    const int firstClass = codes->findData(1); QVERIFY(firstClass > 0);
+    const auto className = codes->itemText(firstClass);
+    if (fromRibbon) {
+      QVERIFY(finishWithPicker(className, true));
+      window.setProjectReadOnly(false);
+    } else {
+      QVERIFY(finishWithPicker({}));
+    }
+    QCOMPARE(layer->featureCount(), 0); QCOMPARE(canvas->mapTool(), tool);
+    QCOMPARE(layer->undoStack()->count(), 0);
+    trace(outline);
+    QVERIFY(finishWithPicker(className));
+    QCOMPARE(layer->featureCount(), 1); QCOMPARE(canvas->mapTool(), tool);
+    QCOMPARE(layer->selectedFeatures().value(0).attribute("facies_code").toInt(), 1);
+    const auto inside = outline.adjusted(outline.width()/4, outline.height()/4,
+                                         -outline.width()/4, -outline.height()/4);
+    codes->setCurrentIndex(codes->findData(2)); QCOMPARE(codes->currentData().toInt(), 2);
+    trace(inside); click(inside.bottomLeft(), Qt::RightButton);
+    QCOMPARE(layer->featureCount(), 2); QCOMPARE(canvas->mapTool(), tool);
+    QCOMPARE(layer->selectedFeatures().value(0).attribute("facies_code").toInt(), 2);
+    layer->undoStack()->undo(); QCOMPARE(layer->featureCount(), 1);
+    layer->undoStack()->undo(); QCOMPARE(layer->featureCount(), 0);
+    QTRY_COMPARE(next->text(), QStringLiteral("返回画布"));
+    QVERIFY(editor->cancelEditing());
+    QTRY_VERIFY(next->text().startsWith(QStringLiteral("继续编辑")));
+    next->click();
+    QVERIFY(editor->isEditing()); QCOMPARE(editor->currentLayer(), layer);
+    QVERIFY(qobject_cast<FaciesPartitionTool *>(canvas->mapTool()));
+    QVERIFY(editor->cancelEditing());
   }
   void editBasisEntryRestoresHiddenPanelBeforeDrawing() {
     PaleoTheme::ensureApplicationFonts(); PaleoTheme::applyLightTheme();
@@ -3218,13 +3382,26 @@ private slots:
     source.layerId = "survey.area";
     QVERIFY2(f.layers.declare(source, &error), qPrintable(error));
     QCOMPARE(f.work.mapBoundaries().size(), 2);
+    QgisCanvasController controller;
+    controller.setLayerResolver([&f](const QString &id) { return f.layers.layer(id); });
+    auto *canvas = controller.canvas();
+    canvas->setDestinationCrs(boundary.crs());
+    canvas->setExtent(QgsRectangle(5000, 8000, 5200, 8200));
+    QVERIFY(!canvas->extent().intersects(outline.boundingBox()));
     QWidget window; QStatusBar status(&window);
     MappingWorkbenchPage page("compose", &f.work, &window);
     page.setHorizon("D61");
     using paleo::workbench::MappingWorkbenchCommandController;
     MappingWorkbenchCommandController::Context context;
+    context.canvasCtl = &controller;
     context.workbench = &f.work; context.page = &page; context.dialogParent = &window; context.statusBar = &status;
-    context.show = [&](const QString &id, QString *why) { return f.layers.instantiate(id, why) != nullptr; };
+    context.show = [&](const QString &id, QString *why) {
+      auto *layer = f.layers.instantiate(id, why);
+      if (!layer) return false;
+      canvas->setLayers({layer});
+      canvas->setCurrentLayer(layer);
+      return true;
+    };
     QString draft;
     context.beginEdit = [&](const QString &id) {
       draft = id;
@@ -3240,11 +3417,17 @@ private slots:
     for (int i = 0; i < sources->count(); ++i)
       if (sources->itemData(i).toMap().value("boundary") == source.layerId) sources->setCurrentIndex(i);
     QCOMPARE(sources->currentData().toMap().value("boundary").toString(), source.layerId);
-    QVERIFY(!start->isEnabled());
+    QVERIFY(!start->isEnabled()); QVERIFY(!start->isHidden());
+    auto *next = page.findChild<QPushButton *>("mappingTaskNext"); QVERIFY(next);
+    QSignalSpy requested(&page, &MappingWorkbenchPage::commandRequested);
+    next->click(); QVERIFY(requested.isEmpty()); QVERIFY(draft.isEmpty());
     leaf->setCurrentIndex(leaf->findData(2)); QVERIFY(start->isEnabled());
-    start->click(); QVERIFY2(!draft.isEmpty(), qPrintable(status.currentMessage()));
+    QVERIFY(start->isHidden());
+    next->click(); QCOMPARE(requested.count(), 1);
+    QVERIFY2(!draft.isEmpty(), qPrintable(status.currentMessage()));
     auto *layer = qobject_cast<QgsVectorLayer *>(f.layers.layer(draft));
     QVERIFY(layer); QCOMPARE(layer->featureCount(), 2); QCOMPARE(layer->crs(), boundary.crs());
+    QTRY_VERIFY(canvas->extent().contains(outline.boundingBox()));
     QCOMPARE(layer->undoStack()->count(), 1);
     layer->undoStack()->undo(); QCOMPARE(layer->featureCount(), 0);
     layer->undoStack()->redo();

@@ -13,8 +13,10 @@ public:
   MappingBaseMapSelector(MappingWorkbench *workbench, QWidget *parent = nullptr);
   void setHorizon(const QString &horizon);
   void setReferenceBoundary(const QString &boundary);
+  void setStartBlockedReason(const QString &reason);
 signals:
   void commandRequested(const QString &action, const QVariantMap &parameters);
+  void startActionChanged();
 private:
   void refresh(); void updateState(); void issue(bool start);
   void refreshInitialFacies();
@@ -22,6 +24,7 @@ private:
   MappingWorkbench *m_workbench;
   QString m_horizon;
   QString m_referenceBoundary;
+  QString m_startBlockedReason;
   QComboBox *m_category, *m_source;
   QLineEdit *m_thresholds;
   QComboBox *m_initialFacies;

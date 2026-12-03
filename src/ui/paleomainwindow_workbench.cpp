@@ -5,6 +5,9 @@
 #include "../domain/faciestaxonomy.h"
 #include "../domain/facieshierarchy.h"
 #include "../domain/singlefactorrequest.h"
+#include "../catalog/datacatalog.h"
+#include "../services/commandspec.h"
+#include "pages/mappingbasemapselector.h"
 #include "../domain/seismicclusterproduct.h"
 #include "../qgis/qgisstyleservice.h"
 #include "../linkage/selectioncontext.h"
@@ -62,6 +65,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QStackedLayout>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QTimer>
@@ -202,6 +206,14 @@ void routeCanvasUndo(PaleoMainWindow *self, PaleoEditingToolbar *edit, MappingWo
 }
 bool matchesWorkbenchHorizon(const SelectionContext *selection,const QString &horizon) {
   return selection && (horizon==selection->activeHorizon() || horizon==paleo::strat::analysisLayerKey(selection->activeUnit()));
+}
+
+bool editingAnotherFaciesDraft(PaleoEditingToolbar *editor, QgsMapCanvas *canvas,
+                               MappingWorkbench *workbench, const QString &productId) {
+  const auto *layer = editor && editor->isEditing() ? editor->currentLayer() : nullptr;
+  if (!layer || !canvas || canvas->currentLayer() != layer) return false;
+  const auto draftId = layer->customProperty("paleoLayerId").toString();
+  return draftId != productId && draftId.startsWith(QLatin1String("draft.")) && workbench->isFaciesPolygon(draftId);
 }
 
 // C-W6（#1000，自 attachWorkbench 拆出——file-budget 闸）:工作台页签与 ribbon
@@ -407,13 +419,13 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
           });
   connect(workbench, &MappingWorkbench::productReady, this,
           [this, show, pages, workbench, openWells,
-           wellDock](const QString &h, const QString &id) {
-            // #994：选择服务可缺席（无 SelectionContext 的宿主）——只跳过
-            // 需要当前层位的上图分支，页面刷新/反馈照常。
-            const bool matchesSelection =
-                m_selection && (h == m_selection->activeHorizon() ||
-                                h == paleo::strat::analysisLayerKey(m_selection->activeUnit()));
-            if (matchesSelection) {
+           editor = QPointer<PaleoEditingToolbar>(edit), wellDock](const QString &h, const QString &id) {
+            // A result can arrive while the user is drawing. Changing the native
+            // current layer would discard the vertices in the unfinished polygon.
+            const bool keepEditing =
+                editingAnotherFaciesDraft(editor, m_canvasCtl ? m_canvasCtl->canvas() : nullptr,
+                                          workbench, id);
+            if (!keepEditing && matchesWorkbenchHorizon(m_selection, h)) {
               QString error;
               if (!show(id, &error))
                 statusBar()->showMessage(error, 10000);
@@ -427,7 +439,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
             for (auto *page : pages) {
               page->refresh();
               if (page->horizon() == h) {
-                page->selectLayer(id);
+                if (!keepEditing) page->selectLayer(id);
                 page->showMessage(tr("已生成图件：%1").arg(workbench->declaration(id).title));
               }
             }
@@ -489,7 +501,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   else if (edit) connect(edit, &PaleoEditingToolbar::editingStopped, this,
       [publishCommit](const QString &id, bool saved) { if (saved) publishCommit(id); });
   attachWorkbenchRibbonMirrors(this, pages, modes);
-  attachMappingEditBasisEntry(workbench, pages[2]);
+  attachMappingEntries(workbench, pages[2]);
   legend();
   // C-W7：完成标记只在全部接线成功后置位（与 attachWorkflows 的「成功才置位」
   // 契约同型，但两者职责不同、不合并）。此前标记在入口即写，前置失败后
@@ -497,15 +509,49 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   setProperty("workbenchAttached", true);
 }
 
-void PaleoMainWindow::attachMappingEditBasisEntry(MappingWorkbench *workbench, MappingWorkbenchPage *page) {
+void PaleoMainWindow::activateMappingCanvas(MappingWorkbenchPage *page) {
+  // A section or another dock document can occupy the centre while the compose page is active.
+  if (currentPage() != QLatin1String("compose") || (m_workspaceStack && m_workspaceStack->currentIndex() != 0))
+    showPage(QStringLiteral("compose"));
+  if (auto *tabs = findChild<QTabWidget *>("workbenchTabs.compose")) tabs->setCurrentWidget(page);
+}
+
+void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingWorkbenchPage *page) {
   const auto openBasis = [this, page] {
-    if (currentPage() != QLatin1String("compose")) showPage(QStringLiteral("compose"));
-    if (auto *tabs = findChild<QTabWidget *>("workbenchTabs.compose")) tabs->setCurrentWidget(page);
+    activateMappingCanvas(page);
     if (m_rightDock) { m_rightDock->show(); m_rightDock->raise(); }
     page->showEditBasis();
   };
   if (auto *category = categoryForPage(QStringLiteral("compose")))
     if (auto *panel = category->findChild<SARibbonPanel *>(QStringLiteral("ribbonPanel.compose.chain"))) {
+      const auto spec = paleo::command::CommandRegistry::spec(QStringLiteral("compose.newMap"));
+      auto *newMap = new QAction(PaleoIcons::qgisTheme("mActionNewMap.svg"),
+                                 QCoreApplication::translate("PaleoCommands", spec.title), page);
+      newMap->setObjectName(QStringLiteral("ribbonNewMap"));
+      auto *selector = page->findChild<MappingBaseMapSelector *>();
+      const auto tip = QCoreApplication::translate("PaleoCommands", spec.tooltip);
+      newMap->setWhatsThis(tip);
+      const auto updateNewMap = [this, page, workbench, selector, newMap, tip] {
+        QString reason;
+        const auto *catalog = workbench->catalog();
+        if (m_projectSvc && m_projectSvc->isOpening()) reason = tr("工程正在打开，请稍候");
+        else if (!catalog || !catalog->isOpen()) reason = tr("请先打开工程");
+        else if (isProjectReadOnly() || catalog->refusesWrites()) reason = tr("工程处于只读模式");
+        else if (page->horizon().isEmpty()) reason = tr("请先选择层位");
+        newMap->setEnabled(reason.isEmpty());
+        newMap->setToolTip(reason.isEmpty() ? tip : reason);
+        if (selector) selector->setStartBlockedReason(reason);
+      };
+      connect(page, &MappingWorkbenchPage::horizonChanged, newMap, updateNewMap);
+      connect(workbench, &MappingWorkbench::catalogBound, newMap, updateNewMap);
+      if (m_projectSvc) connect(m_projectSvc, &QgisProjectService::openActiveChanged, newMap, updateNewMap);
+      connect(this, &PaleoMainWindow::projectReadOnlyChanged, newMap, updateNewMap);
+      updateNewMap();
+      bindActionCommand(newMap, spec.commandId, [page = QPointer<MappingWorkbenchPage>(page)](const QVariantMap &) {
+        if (page) emit page->commandRequested(QStringLiteral("newMap"), {{"horizon", page->horizon()}});
+      });
+      panel->addLargeAction(newMap);
+      panel->moveAction(panel->actionIndex(newMap), 0);
       auto *basis = new QAction(PaleoIcons::qgisTheme("mActionFormAnnotation.svg"), tr("解释依据…"), this);
       basis->setObjectName(QStringLiteral("ribbonEditBasis"));
       basis->setToolTip(tr("可选：查看后台自动生成的解释草稿，或手动补充本次解释说明与修改目的（编图不必需预先填写）。"));

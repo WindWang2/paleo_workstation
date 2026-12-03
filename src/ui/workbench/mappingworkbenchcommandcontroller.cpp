@@ -30,7 +30,9 @@
 #include "../edittools/editingtoolbar.h"  // 命令分支用 PaleoEditingToolbar 完整类型
 #include "../pages/wellpredictionpanel.h"
 
+#include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDockWidget>
@@ -250,6 +252,22 @@ WbCmdStep runWorkbenchQueryFamily(const CommandContext &d,
   return WbCmdStep::Handled;
 }
 
+bool activateDraftDrawing(const CommandContext &d, const QString &draft, int code, QString *error) {
+  if (!d.edit || !d.workbench->isFaciesPolygon(draft)) return true;
+  auto *paint = d.edit->actionPaintFacies();
+  if (code) {
+    auto *choices = d.edit->partitionCodeCombo();
+    choices->setCurrentIndex(choices->findData(code));
+  }
+  if (paint->isEnabled()) paint->trigger();
+  if (!paint->isChecked()) {
+    *error = WorkbenchText::tr("工作副本已打开，无法启动相面绘制：%1").arg(paint->toolTip());
+    return false;
+  }
+  if (d.canvasCtl && d.canvasCtl->canvas()) d.canvasCtl->canvas()->setFocus(Qt::OtherFocusReason);
+  return true;
+}
+
 // 编辑族：labels / welltracks / selectHierarchy / displayLevel / pinFaciesLevel /
 // featureDisplayLevel / 证据四动作 / assignFacies / referencePanel /
 // references / compare / consistency / polygonize / copy / save。
@@ -340,6 +358,9 @@ WbCmdStep runWorkbenchEditFamily(const CommandContext &d,
         d.workbench->suppressNextProductZoom();
         ok = d.show(id, &error) && d.beginEdit(id);
         d.workbench->clearSuppressedProductZoom();
+        if (ok) ok = activateDraftDrawing(d, id, 0, &error);
+      } else if (d.canvasCtl && d.canvasCtl->canvas() && !d.canvasCtl->canvas()->mapTool()) {
+        ok = activateDraftDrawing(d, id, 0, &error);
       }
       if (ok) {
         d.page->selectLayer(id);
@@ -354,8 +375,10 @@ WbCmdStep runWorkbenchEditFamily(const CommandContext &d,
     ok = !draft.isEmpty();
     if (ok && d.edit) {
       // productReady 已显示工作副本；重复 show 会把编辑中的局部视图缩回全图。
-      ok = d.beginEdit(draft);
-      if (!ok)
+      ok = d.beginEdit && d.beginEdit(draft);
+      if (ok)
+        ok = activateDraftDrawing(d, draft, 0, &error);
+      else
         error = WorkbenchText::tr("副本已创建，请先结束其他图层的编辑");
     }
   } else if (action == "save") {
@@ -400,7 +423,13 @@ bool startBlankMap(const CommandContext &d, const QString &horizon, const QVaria
     if (error->isEmpty()) *error = WorkbenchText::tr("空白图已创建，请先结束其他图层的编辑");
     return false;
   }
-  return boundary.isEmpty() || d.workbench->seedMapBoundary(draft, boundary, code, error);
+  if (!boundary.isEmpty() && !d.workbench->seedMapBoundary(draft, boundary, code, error))
+    return false;
+  if (d.canvasCtl && !d.canvasCtl->prepareDrawingExtent(source)) {
+    *error = WorkbenchText::tr("工作副本已打开，请检查工程与编图范围的坐标配准。");
+    return false;
+  }
+  return activateDraftDrawing(d, draft, boundary.isEmpty() ? 0 : code, error);
 }
 
 // 生命周期族：delete / import / draw / factor / contours / compose / schema。
@@ -780,7 +809,8 @@ void MappingWorkbenchCommandController::handleCommand(const QString &action, con
   const auto h = p.value("horizon").toString(),
              id = p.value("layer").toString();
   const auto inputs = p.value("inputs").toStringList();
-  if ((action == "newMap" || action == "copy" || action == "resumeEdit") && d.edit && d.edit->isEditing()) {
+  const bool entersDraft = action == "newMap" || action == "copy" || action == "resumeEdit";
+  if (entersDraft && d.edit && d.edit->isEditing()) {
     QPointer<QgsVectorLayer> previous = d.edit->currentLayer();
     const auto previousId = previous ? previous->customProperty("paleoLayerId").toString() : QString();
     if (action != "resumeEdit" || previousId != id) {
@@ -797,6 +827,7 @@ void MappingWorkbenchCommandController::handleCommand(const QString &action, con
       if (!postModalUsable(d, action, &error) || (d.projectSession && session != d.projectSession())) return;
     }
   }
+  if (entersDraft && d.navigation.activateMappingCanvas) d.navigation.activateMappingCanvas();
   // C-W1：分派由单份目录的 family 直达唯一处理入口，不再依次试探四段
   // Skip 链——登记与分族不再可能漏配。
   WbCmdStep step = WbCmdStep::Skip;
@@ -834,6 +865,8 @@ void MappingWorkbenchCommandController::handleCommand(const QString &action, con
     message = statusDetail;
   else if (action == "save")
     message = WorkbenchText::tr("画布编辑已保存，当前成果版本为 v%1。").arg(d.workbench->versionForLayer(id).versionNumber);
+  else if ((action == "newMap" || action == "copy") && d.edit && d.edit->actionPaintFacies()->isChecked())
+    message = WorkbenchText::tr("左键逐点绘制相面，右键闭合。未选目标微相时，闭合后选择。");
   else if (action == "predict")
     message = WorkbenchText::tr("预测已在后台执行，进度见底栏任务中心；完成后自动登记并显示图件。");
   else if (action == "impactAnalysis")

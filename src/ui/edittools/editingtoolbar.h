@@ -157,6 +157,7 @@ class PaleoEditingToolbar : public QWidget
     void installCanvasUndoShortcuts( QWidget *canvas );
     void uncheckTools();
     void updatePartitionControls(const QString &noEdit);
+    int choosePaintCode();
     void mergePartition();
     bool allowMutation();
     void installTool( class QgsMapTool *tool ); // teardown-aware swap on the canvas

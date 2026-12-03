@@ -5,6 +5,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QComboBox>
+#include <QInputDialog>
 #include <QMenu>
 #include <QSignalBlocker>
 #include <QStatusBar>
@@ -18,7 +19,7 @@ void PaleoEditingToolbar::buildPartitionControls() {
   mActionSplitFacies->setProperty("hint", tr("先选面，左键画分割线，右键完成；退格删上一点，Esc 结束；继承三级归属并同步共边"));
   mActionPaintFacies = menu->addAction(PaleoIcons::qgisTheme("mActionAddPolygon.svg"), tr("新建 / 覆盖相面"));
   mActionPaintFacies->setObjectName("actionPaintFacies"); mActionPaintFacies->setCheckable(true);
-  mActionPaintFacies->setProperty("hint", tr("选择目标微相，左键画面，右键完成；退格删上一点，Esc 结束；自动裁切原面并限制在原覆盖内"));
+  mActionPaintFacies->setProperty("hint", tr("左键逐点绘制，右键闭合时确认微相。可提前选择目标微相，覆盖绘制会按已有范围裁切。"));
   mActionMergeFacies = menu->addAction(PaleoIcons::qgisTheme("mActionMergeFeatures.svg"), tr("合并所选相面"));
   mActionMergeFacies->setObjectName("actionMergeFacies");
   mActionMergeFacies->setProperty("hint", tr("合并相邻面；不同微相必须明确选择目标微相，所有来源与证据保留待复核"));
@@ -71,7 +72,7 @@ void PaleoEditingToolbar::updatePartitionControls(const QString &noEdit) {
   const auto gate = [](QAction *a, const QString &why) { a->setEnabled(why.isEmpty());
     a->setToolTip(why.isEmpty() ? a->property("hint").toString() : why); a->setStatusTip(a->toolTip()); };
   gate(mActionSplitFacies, !reason.isEmpty() ? reason : FaciesPartitionEditor::selectionSize(layer) == 0 ? tr("请先选择需要分割的相面") : QString());
-  gate(mActionPaintFacies, !reason.isEmpty() ? reason : mPartitionCode->currentData().toInt() == 0 ? tr("请先选择目标微相") : QString());
+  gate(mActionPaintFacies, !reason.isEmpty() ? reason : rows.isEmpty() ? tr("请先设置微相分类") : QString());
   gate(mActionMergeFacies, !reason.isEmpty() ? reason : FaciesPartitionEditor::selectionSize(layer) < 2 ? tr("请至少选择两个相邻相面") : QString());
   if (partition) {
     for (auto *action : {mActionMove, mActionReshape, mActionDeleteFeatures})
@@ -82,6 +83,31 @@ void PaleoEditingToolbar::updatePartitionControls(const QString &noEdit) {
     mActionAddPolygon->setEnabled(mActionPaintFacies->isEnabled());
   }
 }
+
+int PaleoEditingToolbar::choosePaintCode() {
+  if (!mPartitionCode->isEnabled()) return 0;
+  const int selected = mPartitionCode->currentData().toInt();
+  if (selected) return selected;
+  const QPointer<QComboBox> combo(mPartitionCode);
+  const auto layer = combo->property("layer");
+  const auto schema = combo->property("schema");
+  QStringList names;
+  for (int i = 1; i < combo->count(); ++i)
+    names << combo->itemText(i);
+  if (names.isEmpty()) return 0;
+  bool accepted = false;
+  const auto name = QInputDialog::getItem(window(), tr("选择相面微相"), tr("这个相面属于哪个微相？"),
+                                          names, 0, false, &accepted);
+  if (!accepted || !combo || !combo->isEnabled() || combo->property("layer") != layer ||
+      combo->property("schema") != schema)
+    return 0;
+  const int index = combo->findText(name);
+  if (index <= 0) return 0;
+  const int code = combo->itemData(index).toInt();
+  combo->setCurrentIndex(index);
+  return code;
+}
+
 void PaleoEditingToolbar::mergePartition() {
   if (!mActionMergeFacies->isEnabled() || !allowMutation() || !startEditing()) return;
   auto *layer = currentLayer(); QString error;

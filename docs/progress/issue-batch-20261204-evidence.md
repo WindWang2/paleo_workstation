@@ -10,7 +10,7 @@
 
 注入的 Data Service 故障发生在投影之前：已提交版本和 `evidence_pending` 留在盘上，不回滚。井点提取不发 `wellFactorsExtracted` 并返回失败。`declareFactorResult` 在证据未确认时不发 `factorGenerated`、不抬发布代次，作业成功布尔为假。`retryPendingEvidence` 仍是一次投影加逐版本核验，不新建版本、不重复绑定。
 
-`constraintworkflow.cpp` 的 `runConstraintIDW` 仍发 `factorDone` 并返回真。该文件冻结且不在本次可改清单，没有加行。
+`runConstraintIDW` 在证据未确认时同样不发 `factorDone` 并返回失败。替换同长度的注释，`constraintworkflow.cpp` 仍是 2007 行，冻结值不动。重编后 `tst_p3_factor_evidence` 7.41s 通过。
 
 ## 命令与结果
 

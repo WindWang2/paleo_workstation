@@ -7,6 +7,18 @@
 # 扫描面：src 下每个顶层目录（#1122）。src/ui 的 1000/200 阈值与判定不放宽。
 # long 冻结的是条数。2026-12-04 按实测初冻当时已超限的非 ui 文件/函数与超长行，
 # 不抬已有 ui 冻结值，不拆文件换绿。以下保留 #502/#538/#554 原始注记。
+# 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
+# 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
+# 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
+# startAttributeVolume 487→496、startTimeSliceAttribute 451→460；
+# constraintfactorjobs_factor.cpp file 1569→1587、generateFactor 288→294、
+# generateStructuralFactor 398→403；constraintworkflow.cpp file 1974→2007；
+# mappingworkbench_impact.cpp file 1644→1646、computeImpactWith 239→241；
+# mappingworkbench_predict.cpp fn:predict 423→431。
+# 同期缩短并下调：paleoalgorithms.cpp file 1359→1358、processAlgorithm 621→620；
+# capabilitygateway.cpp file 1165→1162；mappingworkbench_edit.cpp file 1173→1153
+# （long 回到阈值内，删行）；mappingworkbench_predict.cpp file 1076→1058
+# （long 删行）；attachConstraintPage 646→640。
 # 阈值（1000/200）不放宽；拆分先例：方向 96/97（ctor 编排主文件 + 域 TU +
 # *_internal.h）。TOP5 拆分（seismic3dviewpanel / entitypanel /
 # wellsectionpanel / mappingworkbenchpage，另 io/segyreader.cpp 非本闸范围）
@@ -130,8 +142,8 @@ src/algorithms/gridsolver.cpp:fn:solveMinimumCurvature:426
 src/algorithms/inversion/lowfreq.cpp:fn:lowFreqImpedance:213
 src/algorithms/inversion/sparse.cpp:fn:sparseSpikeInversion:220
 src/algorithms/mincurvature.cpp:fn:processAlgorithm:241
-src/algorithms/paleoalgorithms.cpp:file:1359
-src/algorithms/paleoalgorithms.cpp:fn:processAlgorithm:621
+src/algorithms/paleoalgorithms.cpp:file:1358
+src/algorithms/paleoalgorithms.cpp:fn:processAlgorithm:620
 src/algorithms/singlefactor/contouravoidance.cpp:fn:avoidContourBuffers:209
 src/algorithms/singlefactor/fieldcontours.cpp:file:1305
 src/algorithms/singlefactor/fieldcontours.cpp:fn:buildMesh:203
@@ -230,9 +242,9 @@ src/services/pythonseismictrace_selection.cpp:long:5
 src/services/seismicdataaccess.cpp:long:6
 src/services/seismicdataaccess.h:long:3
 src/services/seismicsectionhorizons.cpp:long:1
-src/services/seismictaskservice_attr.cpp:file:1192
-src/services/seismictaskservice_attr.cpp:fn:startAttributeVolume:487
-src/services/seismictaskservice_attr.cpp:fn:startTimeSliceAttribute:451
+src/services/seismictaskservice_attr.cpp:file:1210
+src/services/seismictaskservice_attr.cpp:fn:startAttributeVolume:496
+src/services/seismictaskservice_attr.cpp:fn:startTimeSliceAttribute:460
 src/services/seismictaskservice_data.cpp:long:2
 src/services/seismictaskservice_interp.cpp:file:1323
 src/services/seismictaskservice_interp.cpp:fn:startVolumePropagation:257
@@ -295,15 +307,15 @@ src/workflow/aichattoolrunner_traceinversion.cpp:fn:runTraceInversionRead:273
 src/workflow/aichattoolrunner_wellcluster.cpp:fn:runWellClusterRead:308
 src/workflow/analysisresultsync.cpp:long:1
 src/workflow/batchjobqueue.cpp:file:1228
-src/workflow/capabilitygateway.cpp:file:1165
+src/workflow/capabilitygateway.cpp:file:1162
 src/workflow/capabilitygateway.cpp:fn:executeSeismic:392
 src/workflow/capabilityhost_native.cpp:long:1
 src/workflow/capabilityrecovery.cpp:long:3
 src/workflow/compositionworkflow.cpp:file:1042
 src/workflow/constraintfactorjobs_contours.cpp:fn:generateCartographicWork:330
-src/workflow/constraintfactorjobs_factor.cpp:file:1569
-src/workflow/constraintfactorjobs_factor.cpp:fn:generateFactor:288
-src/workflow/constraintfactorjobs_factor.cpp:fn:generateStructuralFactor:398
+src/workflow/constraintfactorjobs_factor.cpp:file:1587
+src/workflow/constraintfactorjobs_factor.cpp:fn:generateFactor:294
+src/workflow/constraintfactorjobs_factor.cpp:fn:generateStructuralFactor:403
 src/workflow/constraintfactorjobs_factor.cpp:fn:runFactorAlgorithm:206
 src/workflow/constraintfactorjobs_geostat.cpp:file:1926
 src/workflow/constraintfactorjobs_geostat.cpp:fn:publishGeostatJob:266
@@ -312,7 +324,7 @@ src/workflow/constraintfactorjobs_interpretive.cpp:fn:publishInterpretiveContour
 src/workflow/constraintfactorjobs_localdirection.cpp:fn:publishLocalDirectionJob:210
 src/workflow/constraintwellfactors.cpp:file:1412
 src/workflow/constraintwellfactors.cpp:fn:extractWellFactorsImpl:239
-src/workflow/constraintworkflow.cpp:file:1974
+src/workflow/constraintworkflow.cpp:file:2007
 src/workflow/constraintworkflow.cpp:fn:addConstraintInternal:210
 src/workflow/documentsession_bindings.cpp:long:1
 src/workflow/evidenceinteraction.cpp:long:3
@@ -328,16 +340,14 @@ src/workflow/mappingevidencereview.cpp:long:1
 src/workflow/mappingworkbench.cpp:file:1361
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238
 src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
-src/workflow/mappingworkbench_edit.cpp:file:1173
+src/workflow/mappingworkbench_edit.cpp:file:1153
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
-src/workflow/mappingworkbench_edit.cpp:long:1
-src/workflow/mappingworkbench_impact.cpp:file:1644
-src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:239
+src/workflow/mappingworkbench_impact.cpp:file:1646
+src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241
 src/workflow/mappingworkbench_impact.cpp:fn:recomputePlan:220
-src/workflow/mappingworkbench_predict.cpp:file:1076
+src/workflow/mappingworkbench_predict.cpp:file:1058
 src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:398
-src/workflow/mappingworkbench_predict.cpp:fn:predict:423
-src/workflow/mappingworkbench_predict.cpp:long:1
+src/workflow/mappingworkbench_predict.cpp:fn:predict:431
 src/workflow/mappingworkflow.cpp:file:1161
 src/workflow/mappingworkflow.cpp:fn:runThicknessChain:285
 src/workflow/paleomaplibrary.cpp:long:1

@@ -4,6 +4,9 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QtConcurrent>
+
+#include <stdexcept>
 
 #include <qgsproject.h>
 #include <qgsrectangle.h>
@@ -14,6 +17,7 @@
 #include "../src/qgis/qgisruntime.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/services/paleotaskservice.h" // FE-002：真实并发上限
+#include "../src/services/jobrunner.h"        // #1010：future 异常转任务错误
 #include "../src/algorithms/paleoalgorithms.h" // FE-002：真实网格策略守卫
 #include "perfbudget_relax.h"
 
@@ -160,6 +164,37 @@ private slots:
       threw = true;
     }
     QVERIFY2(threw, "cell budget guard must reject >1e8-cell grids");
+
+    // #1012：约束 IDW 用 400 万上限，不改三引擎共享的 1 亿默认。
+    bool threwConstraint = false;
+    try {
+      PaleoAlgoGuards::gridDimsForExtent(ext, 10.0 / 3000.0,
+                                         PaleoAlgoGuards::kConstraintIdwMaxCells);
+    } catch (const QgsProcessingException &) {
+      threwConstraint = true;
+    }
+    QVERIFY2(threwConstraint, "constraint IDW budget must reject >4e6 cells");
+    const auto idwOk = PaleoAlgoGuards::gridDimsForExtent(
+        ext, 10.0 / 2048.0, PaleoAlgoGuards::kConstraintIdwMaxCells);
+    QCOMPARE(idwOk.cols, 2048);
+    QCOMPARE(idwOk.rows, 2048);
+  }
+
+  void futureResultBecomesTaskError()
+  {
+    auto future = QtConcurrent::run([]() -> int {
+      throw std::runtime_error("boom");
+      return 1;
+    });
+    int value = 0;
+    QString error;
+    // result() 自己等待。不要在辅助函数外 waitForFinished：
+    // Qt 6.11 会在那里把 worker 异常直接抛进测试槽。
+    QVERIFY(!paleo::jobs::takeFutureResult(future, &value, &error));
+    QCOMPARE(error, QStringLiteral("boom"));
+    auto ok = QtConcurrent::run([]() -> int { return 7; });
+    QVERIFY(paleo::jobs::takeFutureResult(ok, &value, &error));
+    QCOMPARE(value, 7);
   }
 };
 

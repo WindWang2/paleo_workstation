@@ -878,11 +878,8 @@ ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedPa
   if (!idw.ok) {
     result.ok = false;
     result.recomputed = false;
-    result.code = idw.code;
-    const bool stopped = idw.code.contains(QStringLiteral("Canceled")) || idw.code.contains(QStringLiteral("取消"));
-    result.execution = stopped ? QStringLiteral("cancelled") : QStringLiteral("failed");
-    if (stopped)
-      result.code = QStringLiteral("cancelled");
+    result.code = idw.cancelled ? QStringLiteral("cancelled") : idw.code;
+    result.execution = idw.cancelled ? QStringLiteral("cancelled") : QStringLiteral("failed");
     return finish(log, record, result, false, {});
   }
   noteIssuedResult(request.documentId, idw.rasterPath);

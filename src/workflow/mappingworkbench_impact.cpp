@@ -463,19 +463,21 @@ bool MappingWorkbench::computeImpactWith(
           const auto candidates = index.intersects(
               QgsRectangle(center.x(), center.y(), center.x(), center.y()));
           for (const auto id : candidates) {
-            QgsFeature f = layer->getFeature(id);
-            if (!f.hasGeometry() ||
-                !f.geometry().contains(center.x(), center.y()))
-              continue;
             const auto info = infos.value(id);
             // #199：uid 缺失（无 paleo_feature_uid 字段或空值）时静默跳过，
             // 会让受影响清单与保护计数归零，影响分析据此宣称「无人工解释受
             // 影响」的假象。用图层内行号构造替代键（seen 按子图层重建，层内
             // 唯一），并如实标注身份缺失——「无图元身份」是可见事实。
+            // #1108：身份已在建索引时读入 infos。先看 seen，再 getFeature，
+            // 同一图斑盖住多个变化中心时不重复读 OGR。
             const bool identityMissing = info.uid.isEmpty();
             const QString identityKey =
                 identityMissing ? QStringLiteral("row:%1").arg(id) : info.uid;
             if (seen.contains(identityKey))
+              continue;
+            QgsFeature f = layer->getFeature(id);
+            if (!f.hasGeometry() ||
+                !f.geometry().contains(center.x(), center.y()))
               continue;
             seen.insert(identityKey);
             affected << QVariantMap{

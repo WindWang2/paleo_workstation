@@ -85,6 +85,7 @@ struct FrozenIdwJob {
 
 struct FrozenIdwResult {
   bool ok = false;
+  bool cancelled = false; // #1022：取消只看这个标志，不看中英文消息子串
   QString code;
   QString rasterPath;
   int width = 0;

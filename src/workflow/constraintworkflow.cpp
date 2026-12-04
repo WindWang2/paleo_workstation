@@ -14,6 +14,7 @@
 #include "../algorithms/geostat/kriging.h"     // KrigingParams / KrigingResult（方向18）
 #include "../algorithms/geostat/sgs.h"         // SgsParams / SgsResult（方向18）
 #include "../algorithms/geostat/variogram.h"   // 变差函数模型（方向18）
+#include "../algorithms/paleoalgorithms.h"    // #1012 约束 IDW 像元预算
 #include "../algorithms/rasterout.h"          // PaleoRasterOut / createFloatRaster
 #include "../catalog/datacatalog.h"
 #include "../algorithms/singlefactor/cartographicworkfile.h"
@@ -38,6 +39,7 @@
 #include <paleo_data/service.h>
 
 #include <QDateTime>
+#include <qgsexception.h>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -1662,6 +1664,19 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
   QgsMapLayer *points = layers->instantiate( pointsLayerId, error );
   if ( !points )
     return false;
+  // #1012：与 generateFactor / 算法内 barrierMask 同一 400 万预算，超限先失败。
+  try
+  {
+    PaleoAlgoGuards::gridDimsForExtent(
+        PaleoAlgoGuards::paddedGridExtent( points->extent(), cellSize ), cellSize,
+        PaleoAlgoGuards::kConstraintIdwMaxCells );
+  }
+  catch ( const QgsProcessingException & )
+  {
+    paleo::workflow_detail::setError(
+        error, tr( "单因素网格超过 400 万像元，请增大像元大小或缩小输入范围" ) );
+    return false;
+  }
 
   // T26：IDW 单因素栅格落 artifacts/derived + DERIVED 版本（父版本 = 井点图层
   // 与约束图层的文件源版本）。
@@ -1894,6 +1909,12 @@ QgsVectorLayer *memoryLines(const QVariantList &lines, QString *error) {
 
 FrozenIdwResult runFrozenConstraintIdw(const FrozenIdwJob &job) {
   FrozenIdwResult result;
+  const auto stopped = [&job] { return job.cancelled && job.cancelled(); };
+  if (stopped()) {
+    result.cancelled = true;
+    result.code = QStringLiteral("cancelled");
+    return result;
+  }
   if (!(job.cellSize > 0.0) || !std::isfinite(job.cellSize)) {
     result.code = QStringLiteral("missing_required");
     return result;
@@ -1941,6 +1962,16 @@ FrozenIdwResult runFrozenConstraintIdw(const FrozenIdwJob &job) {
     params.insert(QStringLiteral("LOCAL_GRID_WKT"), gridWkt);
   if (lines)
     params.insert(QStringLiteral("CONSTRAINTS"), QVariant::fromValue(static_cast<QgsMapLayer *>(lines)));
+  try {
+    PaleoAlgoGuards::gridDimsForExtent(
+        PaleoAlgoGuards::paddedGridExtent(points->extent(), job.cellSize), job.cellSize,
+        PaleoAlgoGuards::kConstraintIdwMaxCells);
+  } catch (const QgsProcessingException &) {
+    delete lines;
+    delete points;
+    result.code = QStringLiteral("grid_budget_exceeded");
+    return result;
+  }
   QString error;
   QgisProcessingService::ProcessingHooks hooks;
   hooks.cancelled = job.cancelled;
@@ -1948,7 +1979,9 @@ FrozenIdwResult runFrozenConstraintIdw(const FrozenIdwJob &job) {
   delete lines;
   delete points;
   if (outputs.isEmpty()) {
-    result.code = error.isEmpty() ? QStringLiteral("idw_failed") : error;
+    result.cancelled = stopped();
+    result.code = result.cancelled ? QStringLiteral("cancelled")
+                                   : (error.isEmpty() ? QStringLiteral("idw_failed") : error);
     return result;
   }
   result.rasterPath = outputs.value(QStringLiteral("OUTPUT")).toString();

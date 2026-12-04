@@ -7,7 +7,11 @@
 #include <QString>
 #include <QThread>
 
+#include <QException>
+#include <QFuture>
+
 #include <atomic>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <type_traits>
@@ -16,6 +20,46 @@
 #include "paleotaskservice.h"
 
 namespace paleo::jobs {
+
+// #1010：裸 QFuture::result() 会把 worker 异常重抛成 QUnhandledException。
+// 调用点用它转成任务错误，口径与 JobRunner compute 的 catch 一致。
+inline QString futureExceptionText(const std::exception &e) {
+  const QString text = QString::fromUtf8(e.what());
+  return text.isEmpty() ? QObject::tr("任务异常") : text;
+}
+
+// QtConcurrent 把非 QException 包进 QUnhandledException。result() 再抛时
+// 先拆出原始异常，文案与 JobRunner 在 worker 里直接 catch std::exception 一致。
+template <typename T>
+bool takeFutureResult(const QFuture<T> &future, T *out, QString *error) {
+  try {
+    if (out)
+      *out = future.result();
+    return true;
+  } catch (const QUnhandledException &wrapped) {
+    if (error) {
+      const std::exception_ptr inner = wrapped.exception();
+      if (inner) {
+        try {
+          std::rethrow_exception(inner);
+        } catch (const std::exception &e) {
+          *error = futureExceptionText(e);
+        } catch (...) {
+          *error = QObject::tr("未命名异常");
+        }
+      } else {
+        *error = futureExceptionText(wrapped);
+      }
+    }
+  } catch (const std::exception &e) {
+    if (error)
+      *error = futureExceptionText(e);
+  } catch (...) {
+    if (error)
+      *error = QObject::tr("未命名异常");
+  }
+  return false;
+}
 
 /// compute 段的取消轮询点：返回 true 表示已被请求取消。compute 侧在循环里自查。
 using CancelFn = std::function<bool()>;

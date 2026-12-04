@@ -12,6 +12,7 @@
 #include "../qgis/layervocabulary.h"
 #include "../metadata/layermanifest.h"
 #include "../workflow/workflows.h"
+#include "../workflow/constraintfactorjobs_internal.h" // #1101 结束时再读临时路径
 #include "../workflow/constraintjobs.h" // #558：job 族完整定义（原内嵌 workflows.h）
 #include "../workflow/mappingworkbench.h"
 #include "pages/mappingworkbenchpage.h"
@@ -434,7 +435,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
         [this, constraint, constraintPage](
             const QString &title, const QString &failText,
             const QString &stageText, int stagePercent,
-            const QStringList &dropPaths, const QString &dropOnCancelExtra,
+            const std::function<QStringList()> &tempPaths,
             const std::function<QString(PaleoTask *)> &compute,
             const std::function<bool(QString *)> &publish,
             const std::function<void(const QString &)> &fail) {
@@ -444,54 +445,48 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                                              PaleoTask::Priority::High, true);
           m_factorTask = task;
           connect(task, &PaleoTask::finished, this,
-                  [this, constraintPage, failText, dropPaths, dropOnCancelExtra,
-                   publish, fail, task] {
+                  [this, constraintPage, failText, tempPaths, publish, fail, task] {
                     const auto clearTask = [this, task] {
                       if (m_factorTask == task)
                         m_factorTask.clear();
                     };
-                    // #481 P2-1：删除语义收进 workflow——按目录名前缀判定
-                    //（paleo-sf- 开头才删），路径任意位置含该串的无关目录
-                    //（用户目录名撞串）不再被误删。
-                    const auto dropTemp = [](const QString &path) {
-                      PaleoWorkflowDiscardFactorTempTree(path);
+                    // #1101：结束时再读作业路径。prepare 尚未赋值，按值捕获会漏删。
+                    // 删除仍只认 paleo-sf- 目录名前缀。
+                    const auto dropTemps = [tempPaths] {
+                      for (const QString &p : tempPaths ? tempPaths() : QStringList())
+                        PaleoWorkflowDiscardFactorTempTree(p);
                     };
                     if (!constraintPage)
                     {
-                      for (const QString &p : dropPaths)
-                        dropTemp(p);
+                      dropTemps();
                       clearTask();
                       return;
                     }
-                    if (task->state() == PaleoTask::State::Cancelled)
+                    if (task->state() == PaleoTask::State::Cancelled ||
+                        task->state() != PaleoTask::State::Succeeded)
                     {
-                      for (const QString &p : dropPaths)
-                        dropTemp(p);
-                      if (!dropOnCancelExtra.isEmpty())
-                        dropTemp(dropOnCancelExtra);
+                      dropTemps();
                       constraintPage->setRunBusy(false);
-                      if (auto *statusLabel =
-                              constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                        statusLabel->setText(tr("已取消"));
+                      if (task->state() == PaleoTask::State::Cancelled)
+                      {
+                        if (auto *statusLabel =
+                                constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
+                          statusLabel->setText(tr("已取消"));
+                      }
+                      else
+                        fail(task->errorText().isEmpty() ? failText : task->errorText());
                       clearTask();
                       return;
                     }
-                    if (task->state() != PaleoTask::State::Succeeded)
-                    {
-                      for (const QString &p : dropPaths)
-                        dropTemp(p);
-                      constraintPage->setRunBusy(false);
-                      fail(task->errorText().isEmpty() ? failText : task->errorText());
-                      clearTask();
-                      return;
-                    }
-                    // 发布是临界区：任务已结束，不再 requestCancel。
                     constraintPage->noteRunStage(tr("正在保存"), 95);
                     QString pubErr;
                     const bool published = publish(&pubErr);
                     constraintPage->setRunBusy(false);
                     if (!published)
+                    {
+                      dropTemps();
                       fail(pubErr.isEmpty() ? failText : pubErr);
+                    }
                     else
                       constraintPage->noteRunStage(tr("正在保存"), 100);
                     clearTask();
@@ -541,7 +536,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                   tr("解释性等值线 %1").arg(horizon),
                   tr("解释性等值线生成失败"),
                   tr("正在准备"), 5,
-                  {job->workPath}, job->contourPath,
+                  [job] { return factorTempPathsAtCleanup(job->workPath, job->contourPath); },
                   [job](PaleoTask *running) -> QString {
                     const bool ok =
                         ConstraintWorkflow::computeInterpretiveContourJob(
@@ -603,7 +598,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                   tr("等值线 %1").arg(horizon),
                   tr("等值线生成失败"),
                   tr("正在生成等值线"), 10,
-                  {job->outputPath}, QString(),
+                  [job] { return factorTempPathsAtCleanup(job->outputPath); },
                   [job](PaleoTask *running) -> QString {
                     const bool ok =
                         ConstraintWorkflow::computeAnalysisContourJob(

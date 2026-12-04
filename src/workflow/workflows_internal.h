@@ -4,9 +4,13 @@
 #include "workflowerrors_internal.h"
 
 #include <QDateTime>
+#include <QJsonDocument>
 #include <QMetaType>
 #include <QString>
+#include <QVariantList>
 #include <QVariantMap>
+
+#include "../domain/faciescatalog.h"
 
 #include <gdal.h>
 
@@ -36,6 +40,36 @@ class DerivedAssetRegistrar;
 #endif
 
 namespace paleo::workflow_detail {
+
+// #1016：预测写井与编辑写井共用。缺省 method/jobId 时编辑路径不写预测字段。
+inline QVariantList wellAttributeUpdates(const QVariantList &points, const QVariantList &schema,
+                                        const QString &horizon, bool predicted,
+                                        const QString &method = {}, const QString &jobId = {}) {
+  QVariantList updates;
+  for (const auto &v : points) {
+    const auto point = v.toMap();
+    if (point.value("depth_mock").toBool()) continue; // 合成深度只供旧结果展示，不能维护真实井段。
+    const auto intervals = QJsonDocument::fromJson(point.value("facies_intervals").toString().toUtf8()).toVariant().toList();
+    for (const auto &value : intervals) {
+      const auto interval = value.toMap();
+      const auto code = interval.value("code");
+      const auto name = FaciesCatalog::find(schema, code).value("name").toString();
+      const auto hierarchy = FaciesCatalog::attributes(schema, code);
+      QVariantMap row{{"well_id", point.value("id")}, {"horizon", horizon},
+        {"top_md", interval.value("top")}, {"base_md", interval.value("bottom")},
+        {"facies_code", code}, {"facies", hierarchy.value("facies_name")},
+        {"sub_facies", hierarchy.value("subfacies")},
+        {"micro_facies", hierarchy.value("microfacies")}, {"facies_pattern", QStringLiteral("")}};
+      if (predicted) { row.insert("predicted_facies", name); row.insert("model", point.value("prediction_model", method)); row.insert("job_id", point.value("prediction_job_id", jobId)); }
+      if (predicted && point.contains("prediction_status")) {
+        row.insert("prediction_status", point.value("prediction_status"));
+        row.insert("prediction_reason", point.value("prediction_reason"));
+      }
+      updates << row;
+    }
+  }
+  return updates;
+}
 
 /// 约束层 GPKG datasource 的层位过滤子句（|subset=horizon='…'）。
 /// 层位名是用户输入：单引号按 SQL 方式翻倍转义，杜绝 subset 失效/过滤注入

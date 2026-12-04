@@ -65,7 +65,7 @@ src/ui/pages/mappingworkbenchpage.cpp:fn:updateState:273
 src/ui/pages/wellsitingpanel.cpp:fn:WellSitingPanel:223
 src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:395
 src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:368
-src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:646
+src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:640
 src/ui/paleomainwindow_attach_data.cpp:fn:attachDataPage:220
 src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:468
 src/ui/paleomainwindow_sections.cpp:fn:attachSections:240

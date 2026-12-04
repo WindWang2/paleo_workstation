@@ -57,6 +57,7 @@ struct VectorSnapshotSource {
   std::shared_ptr<QgsVectorLayerFeatureSource> source;
   Qgis::WkbType geometryType;
   qint64 count = 0;
+  bool dropFid = false; // 可编辑图层：worker 写盘时丢掉 fid，避免新增要素复用 provider fid
 };
 struct SnapshotJob {
   quint64 epoch = 0;
@@ -94,8 +95,20 @@ bool computeSnapshot(SnapshotJob &job, const paleo::jobs::CancelFn &cancel,
         path = job.temporary->filePath(QString::number(n) + ".gpkg");
         QgsVectorFileWriter::SaveVectorOptions options; options.driverName = "GPKG";
         options.layerName = "features"; options.fileEncoding = "UTF-8";
+        QgsFields writerFields = vector.source->fields();
+        QVector<int> keep;
+        if (vector.dropFid) {
+          QgsFields filtered;
+          for (int i = 0; i < writerFields.count(); ++i) {
+            if (writerFields.at(i).name().compare(QStringLiteral("fid"), Qt::CaseInsensitive) == 0)
+              continue;
+            keep << i;
+            filtered.append(writerFields.at(i));
+          }
+          writerFields = filtered;
+        }
         std::unique_ptr<QgsVectorFileWriter> writer(QgsVectorFileWriter::create(path,
-            vector.source->fields(), vector.geometryType, vector.source->crs(), QgsCoordinateTransformContext(), options));
+            writerFields, vector.geometryType, vector.source->crs(), QgsCoordinateTransformContext(), options));
         if (!writer || writer->hasError() != QgsVectorFileWriter::NoError) {
           job.error = writer ? writer->errorMessage() : QStringLiteral("无法创建矢量快照写入器"); return false;
         }
@@ -103,7 +116,17 @@ bool computeSnapshot(SnapshotJob &job, const paleo::jobs::CancelFn &cancel,
         auto features = vector.source->getFeatures(); QgsFeature feature; qint64 count = 0;
         while (features.nextFeature(feature)) {
           if (cancel()) { job.cancelled = true; return false; }
-          if (!writer->addFeature(feature)) { job.error = writer->lastError(); return false; }
+          bool added = false;
+          if (vector.dropFid) {
+            QgsFeature row(writerFields);
+            for (int i = 0; i < keep.size(); ++i)
+              row.setAttribute(i, feature.attribute(keep.at(i)));
+            row.setGeometry(feature.geometry());
+            added = writer->addFeature(row);
+          } else {
+            added = writer->addFeature(feature);
+          }
+          if (!added) { job.error = writer->lastError(); return false; }
           if (++count % 256 == 0) progress(20.0 * (n + double(count) / qMax<qint64>(1, vector.count)) / qMax<qsizetype>(1, job.vectors.size()), "encode");
         }
         features.close(); writer.reset();
@@ -191,11 +214,27 @@ void MapVersionController::abandonForProjectClose() {
 
 bool MapVersionController::startSaveVersion(const QString &horizon, const QVariantMap &provenance, QString *error) {
   if (!m_tasks) {
-    const auto result = saveVersion(horizon, provenance, error);
-    const bool saved = result.version > 0;
-    const bool followUp = m_lastOutcome.kind == SaveOutcome::Kind::SavedFollowUpPending;
-    emit snapshotFinished(horizon, "save", saved, false, followUp ? m_lastOutcome.message : (error ? *error : QString()));
-    return saved;
+    // #975：与异步分支同一组忙/声明/只读预检。没有任务服务时拒绝，
+    // 不在界面线程走更弱的 saveVersion。
+    if (!m_store || snapshotBusy()) {
+      if (error) *error = tr("已有地图快照任务或版本存储不可用");
+      emit snapshotFinished(horizon, "save", false, false, error ? *error : QString());
+      return false;
+    }
+    QVector<LayerDeclaration> gateDeclarations;
+    if (m_layers && !m_layers->tryDeclared(&gateDeclarations, error)) {
+      emit snapshotFinished(horizon, "save", false, false, error ? *error : QString());
+      return false;
+    }
+    if (m_store->isReadOnly()) {
+      if (error) *error = tr("工程不可写，保存被拒绝");
+      emit snapshotFinished(horizon, "save", false, false, error ? *error : QString());
+      return false;
+    }
+    if (error) *error = tr("地图快照需要任务服务，已拒绝在界面线程降级保存");
+    noteOutcome(SaveOutcome::Kind::Rejected, 0, horizon, error ? *error : QString(), QStringLiteral("executor"));
+    emit snapshotFinished(horizon, "save", false, false, error ? *error : QString());
+    return false;
   }
   MapVersion resumed;
   if (resumePendingWorkCommit(horizon, &resumed, error)) {
@@ -357,10 +396,10 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
           {"expression", layer->expressionField(n)}};
     const auto key = paleo::evidence::fingerprint(QVariantMap{{"uri", decl.source}, {"fields", fieldDefinitions},
         {"crs", layer->crs().toWkt()}, {"subset", layer->subsetString()}, {"native_layer", layer->id()}, {"version", layer->customProperty("paleoVersionId")}});
-    std::unique_ptr<QgsVectorLayer> editView;
-    auto *sourceLayer = MappingArtifactWriter::snapshotEditView(layer, &editView, error);
-    if (!sourceLayer) return false;
-    VectorSnapshotSource source{decl.layerId, key, std::make_shared<QgsVectorLayerFeatureSource>(sourceLayer), sourceLayer->wkbType()};
+    // #1098：不在 GUI 线程全量克隆可编辑要素。FeatureSource 在本线程只拷编辑
+    // 缓冲（变更集），要素迭代留在已有后台 computeSnapshot。fid 冲突在写盘时丢掉。
+    VectorSnapshotSource source{decl.layerId, key, std::make_shared<QgsVectorLayerFeatureSource>(layer), layer->wkbType()};
+    source.dropFid = layer->isEditable();
     source.count = layer->featureCount();
     job->vectors << source;
   }
@@ -509,8 +548,20 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
 
 bool MapVersionController::startPublish(const QString &horizon, const QString &residualSummary, QString *error) {
   if (!m_tasks) {
-    const auto result = publish(horizon, residualSummary, error);
-    emit snapshotFinished(horizon, "publish", !result.isEmpty(), false, error ? *error : QString()); return !result.isEmpty();
+    // #975：与异步发布同一组忙/声明预检。没有任务服务时拒绝降级同步发布。
+    if (!m_store || snapshotBusy()) {
+      if (error) *error = tr("已有地图快照任务或版本存储不可用");
+      emit snapshotFinished(horizon, "publish", false, false, error ? *error : QString());
+      return false;
+    }
+    QVector<LayerDeclaration> gateDeclarations;
+    if (m_layers && !m_layers->tryDeclared(&gateDeclarations, error)) {
+      emit snapshotFinished(horizon, "publish", false, false, error ? *error : QString());
+      return false;
+    }
+    if (error) *error = tr("地图快照需要任务服务，已拒绝在界面线程降级发布");
+    emit snapshotFinished(horizon, "publish", false, false, error ? *error : QString());
+    return false;
   }
   if (!m_store || snapshotBusy()) { if (error) *error = tr("已有地图快照任务或版本存储不可用"); return false; }
   QVector<LayerDeclaration> declarations;

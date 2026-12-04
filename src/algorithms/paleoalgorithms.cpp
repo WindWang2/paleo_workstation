@@ -212,12 +212,12 @@ GDALDatasetH PaleoRasterOut::createDoubleRaster( const QString &outPath, int nCo
 namespace PaleoAlgoGuards
 {
 
-GridDims gridDimsForExtent( const QgsRectangle &extent, double cellSize )
+GridDims gridDimsForExtent( const QgsRectangle &extent, double cellSize, qint64 maxCells )
 {
-  // 同 horizonbinner 的上限：1 亿像元（≈400MB float 带 + 守卫路径整网格
-  // 标注数组）。维度各自另守 INT_MAX，防 double→int 截断 UB。
+  // 维度各自另守 INT_MAX，防 double→int 截断 UB。像元总数默认 1 亿；
+  // 调用方可收紧（约束 IDW 为 400 万），不能靠改共享默认值。
   constexpr double kMaxDim = 2147483647.0;
-  constexpr qint64 kMaxCellCount = 100'000'000;
+  const qint64 cellBudget = maxCells > 0 ? maxCells : kSharedMaxCellCount;
   const double colsD = std::ceil( extent.width() / cellSize );
   const double rowsD = std::ceil( extent.height() / cellSize );
   if ( !( colsD >= 1.0 ) || !( rowsD >= 1.0 ) || colsD > kMaxDim || rowsD > kMaxDim )
@@ -227,14 +227,14 @@ GridDims gridDimsForExtent( const QgsRectangle &extent, double cellSize )
         .arg( extent.width() )
         .arg( extent.height() ) );
   const qint64 cells = static_cast<qint64>( colsD ) * static_cast<qint64>( rowsD );
-  if ( cells > kMaxCellCount )
+  if ( cells > cellBudget )
     throw QgsProcessingException( QStringLiteral(
         "Requested output grid %1x%2 (%3 cells) exceeds the %4-cell budget — "
         "increase CELL_SIZE or reduce the input extent" )
         .arg( static_cast<qint64>( colsD ) )
         .arg( static_cast<qint64>( rowsD ) )
         .arg( cells )
-        .arg( kMaxCellCount ) );
+        .arg( cellBudget ) );
   return { static_cast<int>( colsD ), static_cast<int>( rowsD ) };
 }
 
@@ -564,12 +564,11 @@ QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &paramet
   // still gets one cell of padding so the wells land inside the grid instead
   // of collapsing the whole extent.
   const QgsRectangle raw = source->sourceExtent();
-  const double xPad = raw.width() > 0.0 ? raw.width() * 0.1 : cellSize;
-  const double yPad = raw.height() > 0.0 ? raw.height() * 0.1 : cellSize;
-  QgsRectangle extent( raw.xMinimum() - xPad, raw.yMinimum() - yPad,
-                       raw.xMaximum() + xPad, raw.yMaximum() + yPad );
+  // #1012：外扩与 400 万像元预算和单因素入口、冻结 IDW 入口同一函数。
+  // 超限在 barrierMask 分配之前抛出，不先做巨量分配。
+  const QgsRectangle extent = PaleoAlgoGuards::paddedGridExtent( raw, cellSize );
   const PaleoAlgoGuards::GridDims dims =
-      PaleoAlgoGuards::gridDimsForExtent( extent, cellSize );
+      PaleoAlgoGuards::gridDimsForExtent( extent, cellSize, PaleoAlgoGuards::kConstraintIdwMaxCells );
   const int nCols = dims.cols;
   const int nRows = dims.rows;
 

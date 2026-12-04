@@ -4,6 +4,7 @@
 // 函数体逐字未动，仅按子域归位到独立 TU。
 #include <QDebug>
 #include "mappingexplanationservice.h"
+#include "workflows_internal.h"
 #include "mappingworkbench.h"
 #include "../algorithms/faciesmapping/formationdominance.h"
 #include "../catalog/purgelease.h"
@@ -71,33 +72,6 @@ void fail(QString *error, const QString &text) {
 }
 QString uid() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
 QString filePath(const QString &source) { return source.section('|', 0, 0); }
-QVariantList wellAttributeUpdates(const QVariantList &points, const QVariantList &schema,
-                                  const QString &horizon, bool predicted, const QString &method = {}, const QString &jobId = {}) {
-  QVariantList updates;
-  for (const auto &v : points) {
-    const auto point = v.toMap();
-    if (point.value("depth_mock").toBool()) continue; // 合成深度只供旧结果展示，不能维护真实井段。
-    const auto intervals = QJsonDocument::fromJson(point.value("facies_intervals").toString().toUtf8()).toVariant().toList();
-    for (const auto &value : intervals) {
-      const auto interval = value.toMap();
-      const auto code = interval.value("code");
-      const auto name = FaciesCatalog::find(schema, code).value("name").toString();
-      const auto hierarchy = FaciesCatalog::attributes(schema, code);
-      QVariantMap row{{"well_id", point.value("id")}, {"horizon", horizon},
-        {"top_md", interval.value("top")}, {"base_md", interval.value("bottom")},
-        {"facies_code", code}, {"facies", hierarchy.value("facies_name")},
-        {"sub_facies", hierarchy.value("subfacies")},
-        {"micro_facies", hierarchy.value("microfacies")}, {"facies_pattern", QStringLiteral("")}};
-      if (predicted) { row.insert("predicted_facies", name); row.insert("model", point.value("prediction_model", method)); row.insert("job_id", point.value("prediction_job_id", jobId)); }
-      if (predicted && point.contains("prediction_status")) {
-        row.insert("prediction_status", point.value("prediction_status"));
-        row.insert("prediction_reason", point.value("prediction_reason"));
-      }
-      updates << row;
-    }
-  }
-  return updates;
-}
 } // namespace
 
 void MappingWorkbench::setTaskService(PaleoTaskService *tasks) {
@@ -353,7 +327,10 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     });
     connect(watcher, &QFutureWatcherBase::finished, this,
             [this, watcher, request, cancelled, files, snapshotHorizon, horizonPath, horizonVersion, fingerprint] {
-      const auto clustered = watcher->result();
+      SeismicClusterResult clustered;
+      QString taken;
+      if (!paleo::jobs::takeFutureResult(watcher->future(), &clustered, &taken))
+        clustered.error = taken;
       watcher->deleteLater();
       if (m_request.id != request.id || cancelled->load())
         return;
@@ -470,7 +447,12 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
   });
   connect(watcher, &QFutureWatcherBase::finished, this,
           [this, watcher, id = request.id, cancelled, preparationError] {
-    const auto ranges = watcher->result();
+    QVector<QPair<double, double>> ranges;
+    QString taken;
+    if (!paleo::jobs::takeFutureResult(watcher->future(), &ranges, &taken)) {
+      if (preparationError)
+        *preparationError = taken;
+    }
     watcher->deleteLater();
     if (m_request.id != id || cancelled->load())
       return;
@@ -1014,7 +996,7 @@ void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) 
         emit predictionDetailChanged(tr("更新工区测井及地层预测信息"));
         bool maintained = WellAttributeStore::mergeIntervalsAndFormations(
             m_catalog, m_dir, m_layers,
-            wellAttributeUpdates(points, schema, request.horizon, true, result.method, request.id) + skippedIntervalRows,
+            paleo::workflow_detail::wellAttributeUpdates(points, schema, request.horizon, true, result.method, request.id) + skippedIntervalRows,
             formationRows, &error, /*onlyMissing=*/true);
         if (maintained)
           ensureWellBaseLayers();

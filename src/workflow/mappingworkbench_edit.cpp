@@ -113,33 +113,6 @@ QVariantMap importCrsProvenance(const QgsCoordinateReferenceSystem &crs) {
                                "coordinates stored as-is per explicit import"));
   return meta;
 }
-QVariantList wellAttributeUpdates(const QVariantList &points, const QVariantList &schema,
-                                  const QString &horizon, bool predicted, const QString &method = {}, const QString &jobId = {}) {
-  QVariantList updates;
-  for (const auto &v : points) {
-    const auto point = v.toMap();
-    if (point.value("depth_mock").toBool()) continue; // 合成深度只供旧结果展示，不能维护真实井段。
-    const auto intervals = QJsonDocument::fromJson(point.value("facies_intervals").toString().toUtf8()).toVariant().toList();
-    for (const auto &value : intervals) {
-      const auto interval = value.toMap();
-      const auto code = interval.value("code");
-      const auto name = FaciesCatalog::find(schema, code).value("name").toString();
-      const auto hierarchy = FaciesCatalog::attributes(schema, code);
-      QVariantMap row{{"well_id", point.value("id")}, {"horizon", horizon},
-        {"top_md", interval.value("top")}, {"base_md", interval.value("bottom")},
-        {"facies_code", code}, {"facies", hierarchy.value("facies_name")},
-        {"sub_facies", hierarchy.value("subfacies")},
-        {"micro_facies", hierarchy.value("microfacies")}, {"facies_pattern", QStringLiteral("")}};
-      if (predicted) { row.insert("predicted_facies", name); row.insert("model", point.value("prediction_model", method)); row.insert("job_id", point.value("prediction_job_id", jobId)); }
-      if (predicted && point.contains("prediction_status")) {
-        row.insert("prediction_status", point.value("prediction_status"));
-        row.insert("prediction_reason", point.value("prediction_reason"));
-      }
-      updates << row;
-    }
-  }
-  return updates;
-}
 } // namespace
 
 namespace {
@@ -649,7 +622,7 @@ bool MappingWorkbench::syncSavedWellAttributes(const CatalogVersion &version, QS
   }
   const auto schema = version.extra.value("facies").toList();
   return WellAttributeStore::mergeIntervals(m_catalog, m_dir, m_layers,
-             wellAttributeUpdates(points, schema, version.extra.value("horizon").toString(), false), error) &&
+             paleo::workflow_detail::wellAttributeUpdates(points, schema, version.extra.value("horizon").toString(), false), error) &&
          WellAttributeStore::mergeFormations(m_catalog, m_dir, m_layers,
              wellFormationUpdates(points, schema, false), error);
 }
@@ -795,7 +768,10 @@ bool MappingWorkbench::removeProduct(const QString &layerId, QString *error, boo
     auto *cleanup = new QFutureWatcher<paleo::assetops::PurgeOutcome>(this);
     connect(cleanup, &QFutureWatcher<paleo::assetops::PurgeOutcome>::finished, this,
         [this, cleanup, projectDir] {
-          const auto result = cleanup->result();
+          paleo::assetops::PurgeOutcome result;
+          QString taken;
+          if (!paleo::jobs::takeFutureResult(cleanup->future(), &result, &taken))
+            result.leftoverFiles << taken;
           cleanup->deleteLater();
           if (!result.leftoverFiles.isEmpty()) {
             const auto message = tr("图件记录已删除，以下受管文件未能移除：%1").arg(result.leftoverFiles.join("；"));
@@ -817,7 +793,11 @@ bool MappingWorkbench::removeProduct(const QString &layerId, QString *error, boo
     paleo::tasks::track(
         m_taskSvc, cleanup, future, tr("回收已删除图件的文件"), false,
         [future] {
-          return future.result().leftoverFiles.isEmpty()
+          paleo::assetops::PurgeOutcome result;
+          QString taken;
+          if (!paleo::jobs::takeFutureResult(future, &result, &taken))
+            return taken.isEmpty() ? QStringLiteral("任务异常") : taken;
+          return result.leftoverFiles.isEmpty()
                      ? QString()
                      : QStringLiteral("部分图件文件未能回收");
         },

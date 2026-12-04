@@ -234,13 +234,15 @@ class TestCWorkbenchCommands : public QObject
     QgisCanvasController canvasCtl;
     SelectionContext selection;
     std::unique_ptr<PaleoMainWindow> window;
-    bool init()
+    bool init(bool attach = true)
     {
       if (!f.init())
         return false;
       selection.setActiveHorizon(QStringLiteral("D61"));
       window = std::make_unique<PaleoMainWindow>(&canvasCtl, &f.project, &f.layers,
                                                   nullptr, &selection);
+      if (!attach)
+        return true;
       window->attachWorkbench(&f.work);
       return !window->findChildren<MappingWorkbenchPage *>().isEmpty();
     }
@@ -290,6 +292,41 @@ class TestCWorkbenchCommands : public QObject
       QVERIFY(find(QStringLiteral("cancel"))->effect == Effect::Read);
       QVERIFY(find(QStringLiteral("show"))->effect == Effect::Read);
       QVERIFY(find(QStringLiteral("exportVector"))->effect == Effect::Read);
+      // #983：静态成功文案在目录上；运行时动作留空，由 successMessage 按事实生成。
+      const auto *show = find(QStringLiteral("show"));
+      QVERIFY(show && show->success);
+      QCOMPARE(QString::fromUtf8(show->success), QStringLiteral("已在画布显示并定位选中图件。"));
+      QVERIFY(find(QStringLiteral("save"))->success == nullptr);
+      QVERIFY(find(QStringLiteral("captureEditEvidence"))->success == nullptr);
+      SuccessFacts facts;
+      facts.ok = true;
+      facts.versionNumber = 7;
+      QCOMPARE(successMessage(*find(QStringLiteral("save")), facts),
+               QStringLiteral("画布编辑已保存，当前成果版本为 v7。"));
+      facts = {};
+      facts.ok = true;
+      QCOMPARE(successMessage(*find(QStringLiteral("newMap")), facts),
+               QStringLiteral("操作完成，图件与版本已更新。"));
+      facts.paintFacies = true;
+      QCOMPARE(successMessage(*find(QStringLiteral("copy")), facts),
+               QStringLiteral("左键逐点绘制相面，右键闭合。未选目标微相时，闭合后选择。"));
+    }
+
+    void workbenchAttachFlagIsMemberNotProperty()
+    {
+      WindowFixture w;
+      QVERIFY(w.init(false));
+      QVERIFY(!w.window->isWorkbenchAttached());
+      w.window->attachWorkbench(nullptr);
+      QVERIFY(!w.window->isWorkbenchAttached());
+      QVERIFY(!w.window->property("workbenchAttached").toBool());
+      w.window->attachWorkbench(&w.f.work);
+      QVERIFY(w.window->isWorkbenchAttached());
+      QVERIFY(!w.window->property("workbenchAttached").toBool());
+      const int pages = w.window->findChildren<MappingWorkbenchPage *>().size();
+      QVERIFY(pages > 0);
+      w.window->attachWorkbench(&w.f.work);
+      QCOMPARE(w.window->findChildren<MappingWorkbenchPage *>().size(), pages);
     }
 
     void everyActionIsClaimedByItsDeclaredFamily()

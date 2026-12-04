@@ -24,6 +24,7 @@ class PaleoDockManager : public QObject
   Q_OBJECT
 public:
   explicit PaleoDockManager(QMainWindow *window, const QString &settingsKey);
+  ~PaleoDockManager() override;
   void addDock(Qt::DockWidgetArea area, QDockWidget *dock);
   void removeDock(QDockWidget *dock);
   void captureDefaultLayout();
@@ -52,6 +53,7 @@ private:
   void pollDrag();
   void updateDrag(const QPoint &global, Qt::KeyboardModifiers modifiers);
   void endDrag(bool commit);
+  void setAppDragFilter(bool on);
   void showLayoutMessage(const QString &text);
   QMainWindow *m_window;
   QString m_settingsKey;
@@ -64,6 +66,7 @@ private:
   QPoint m_pointerPosition;
   QPoint m_lastSystemCursor;
   bool m_dragging = false;
+  bool m_appDragFilter = false; // 仅拖动期间挂上 qApp，平时不进全应用热路径
   Qt::DockWidgetArea m_target = Qt::NoDockWidgetArea;
   QTimer m_dragTimer;
   QTimer m_crampTimer; // R7 #886：主窗 resize → fitIfCentralCramped（合并）

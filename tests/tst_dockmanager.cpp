@@ -3,6 +3,8 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QPaintEvent>
 #include <QScrollArea>
 #include <QScreen>
 #include <QScrollBar>
@@ -11,7 +13,26 @@
 #include <QStatusBar>
 #include <QVBoxLayout>
 #include <QWindow>
+#include "../src/ui/interactionhighlight.h"
 #include "../src/ui/paleodockmanager.h"
+#include "../src/ui/paleotheme.h"
+
+class CountingDockManager : public PaleoDockManager
+{
+public:
+  using PaleoDockManager::PaleoDockManager;
+  int calls = 0;
+  int paints = 0;
+
+protected:
+  bool eventFilter(QObject *object, QEvent *event) override
+  {
+    ++calls;
+    if (event->type() == QEvent::Paint)
+      ++paints;
+    return PaleoDockManager::eventFilter(object, event);
+  }
+};
 
 class TestDockManager : public QObject
 {
@@ -467,6 +488,43 @@ private slots:
     window.resize(900, 800);
     QTRY_VERIFY2(center->width() >= window.width() / 2 - 16,
                  qPrintable(QStringLiteral("center=%1 window=%2").arg(center->width()).arg(window.width())));
+  }
+
+  // #993：空闲的多个 DockManager 不挂 qApp。无关对象的 paint/鼠标进不了过滤器。
+  void idleManagersIgnoreForeignEvents()
+  {
+    QMainWindow first;
+    QMainWindow second;
+    first.resize(400, 300);
+    second.resize(400, 300);
+    CountingDockManager a(&first, QStringLiteral("test/filter-a"));
+    CountingDockManager b(&second, QStringLiteral("test/filter-b"));
+    auto *dock = new QDockWidget(QStringLiteral("D"));
+    dock->setWidget(new QLabel(QStringLiteral("x")));
+    a.addDock(Qt::LeftDockWidgetArea, dock);
+    QWidget foreign;
+    a.calls = b.calls = a.paints = b.paints = 0;
+    QPaintEvent paint(QRect(0, 0, 8, 8));
+    QCoreApplication::sendEvent(&foreign, &paint);
+    QMouseEvent move(QEvent::MouseMove, QPointF(1, 1), QPointF(1, 1), Qt::NoButton,
+                     Qt::NoButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&foreign, &move);
+    QCOMPARE(a.calls, 0);
+    QCOMPARE(b.calls, 0);
+    QCOMPARE(a.paints, 0);
+    QCOMPARE(b.paints, 0);
+  }
+
+  // #1001：交互高亮取当前主题 primary，填充沿用 alpha 60。
+  void interactionHighlightUsesThemePrimary()
+  {
+    const QColor stroke = paleo::ui::interactionStroke();
+    QCOMPARE(stroke, PaleoTheme::tokens().primary);
+    const QColor fill = paleo::ui::interactionFill();
+    QCOMPARE(fill.red(), stroke.red());
+    QCOMPARE(fill.green(), stroke.green());
+    QCOMPARE(fill.blue(), stroke.blue());
+    QCOMPARE(fill.alpha(), 60);
   }
 };
 QTEST_MAIN(TestDockManager)

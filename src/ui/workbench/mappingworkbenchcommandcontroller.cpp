@@ -52,6 +52,7 @@
 #include <qgsvectorlayer.h>
 
 namespace {
+// #998：翻译上下文固定 PaleoMainWindow（与迁出前主窗 tr 一致），.ts 不因类名丢失。
 class WorkbenchText { Q_DECLARE_TR_FUNCTIONS(PaleoMainWindow) };
 
 // review-fix M5：工作台命令失败除页内/状态栏 10s 提示外，同步入账 ErrorHub
@@ -854,77 +855,28 @@ void MappingWorkbenchCommandController::handleCommand(const QString &action, con
     ok = false;
     error = WorkbenchText::tr("操作未执行：%1 未被其声明处理族受理（登记与实现不一致）").arg(action);
   }
-  QString message;
-  // 分支已产出量化详情（像元数/报告路径/逐条 reason）时直接复用为成功文案：
-  // 走下方通用分支会让 10s「操作完成，图件与版本已更新。」盖掉详情，
-  // 这类命令唯一的量化结果反馈随之不可见。
-  const bool detailed = ok && !statusDetail.isEmpty();
-  if (!ok)
-    message = error.isEmpty() ? WorkbenchText::tr("操作未完成，请检查输入。") : error;
-  else if (detailed)
-    message = statusDetail;
-  else if (action == "save")
-    message = WorkbenchText::tr("画布编辑已保存，当前成果版本为 v%1。").arg(d.workbench->versionForLayer(id).versionNumber);
-  else if ((action == "newMap" || action == "copy") && d.edit && d.edit->actionPaintFacies()->isChecked())
-    message = WorkbenchText::tr("左键逐点绘制相面，右键闭合。未选目标微相时，闭合后选择。");
-  else if (action == "predict")
-    message = WorkbenchText::tr("预测已在后台执行，进度见底栏任务中心；完成后自动登记并显示图件。");
-  else if (action == "impactAnalysis")
-    message = WorkbenchText::tr("影响分析已在后台执行，进度见任务中心；完成后状态栏提示结果。");
-  else if (action == "compareRecompute")
-    message = WorkbenchText::tr("重算对比已在后台执行，进度见任务中心；完成后状态栏提示结果。");
-  else if (action == "polygonize")
-    message = d.workbench->polygonizeBusy()
-                  ? WorkbenchText::tr("相栅格转相面已在后台执行，进度见底栏任务中心；完成后自动登记并显示在对应地层组。")
-                  : WorkbenchText::tr("相栅格已转为相面。");
-  else if (action == "compose" || action == "factor" || action == "contours")
-    message =
-        WorkbenchText::tr("任务已提交，进度和取消操作见任务中心；完成后显示结果。");
-  else if (action == "wellattributes")
-    message = WorkbenchText::tr("已打开测井矢量属性表；保存后更新井道与单因素输入。");
-  else if (action == "wellformations")
-    message = WorkbenchText::tr("已打开分层沉积相属性表；每口井每个地层单元（组/段）一行。解释微相用于维护当前解释，预测微相保留模型结果；厚度、占比和覆盖率来自相段汇总，直接改名不重算。");
-  else if (action == "cancel")
-    message = WorkbenchText::tr("已请求取消预测。");
-  else if (action == "show")
-    message = WorkbenchText::tr("已在画布显示并定位选中图件。");
-  else if (action == "compare" || action == "references" || action == "referencePanel")
-    message =
-        WorkbenchText::tr("已打开证据联动面板；可选择参考图件、添加并排视图，并开关范围与光标联动。");
-  else if (action == "catalog")
-    message = WorkbenchText::tr("已在数据管理中定位图件的保存版本和来源谱系。");
-  else if (action == "displayLevel")
-    message = WorkbenchText::tr("相图显示层级、标注与图例已更新。");
-  else if (action == "pinFaciesLevel") {
-    // #754：固定相显示层级单独文案并带上层级名；display_mode=auto 为解除固定。
-    const QString mode = p.value("display_mode").toString();
-    message = mode == QStringLiteral("auto")
-                  ? WorkbenchText::tr("已解除相显示层级固定，恢复跟随图层。")
-                  : WorkbenchText::tr("已固定相显示层级：%1。").arg(FaciesHierarchy::title(mode));
+  // #983：成功文案从动作目录派生。量化详情优先，避免被默认句盖掉。
+  paleo::workbenchcmd::SuccessFacts facts;
+  facts.ok = ok;
+  facts.error = error;
+  facts.statusDetail = statusDetail;
+  facts.declarationOnly = declarationOnly;
+  if (ok && action == QLatin1String("save") && d.workbench)
+    facts.versionNumber = d.workbench->versionForLayer(id).versionNumber;
+  if (ok && (action == QLatin1String("newMap") || action == QLatin1String("copy")) &&
+      d.edit && d.edit->actionPaintFacies())
+    facts.paintFacies = d.edit->actionPaintFacies()->isChecked();
+  if (ok && action == QLatin1String("polygonize") && d.workbench)
+    facts.polygonizeBusy = d.workbench->polygonizeBusy();
+  if (ok && action == QLatin1String("consistency") && d.workbench)
+    facts.consistencyQueued = d.workbench->consistencyQueued();
+  if (ok && action == QLatin1String("pinFaciesLevel")) {
+    facts.pinMode = p.value(QStringLiteral("display_mode")).toString();
+    if (facts.pinMode != QLatin1String("auto"))
+      facts.pinTitle = FaciesHierarchy::title(facts.pinMode);
   }
-  else if (action == "addEvidence" || action == "removeEvidence")
-    message = WorkbenchText::tr("解释证据已更新，可撤销；保存图件版本后持久化。");
-  else if (action == "labels")
-    message = WorkbenchText::tr("选中图件的标注已更新。");
-  else if (action == "schema")
-    message = WorkbenchText::tr("当前层位相分类已保存，已有图件保留原分类。");
-  else if (action == "draw")
-    message = WorkbenchText::tr("请在画布逐点绘制约束线，右键结束，Esc 取消。");
-  else if (action == "assignFacies")
-    message = WorkbenchText::tr("选中要素的相类别已更新，请保存编辑以登记新版本。");
-  else if (action == "welltracks")
-    message = WorkbenchText::tr("已打开井道与预测相修订面板。");
-  else if (action == "consistency")
-    // #751：同步路径当场出报告、后台路径转任务中心——按 queued 标志分流，
-    // 两条文案都不再是死分支（此前 consistency 被 :565 先捕获，本分支永不达）。
-    message = d.workbench->consistencyQueued()
-                  ? WorkbenchText::tr("任务已提交，进度和取消操作见任务中心；完成后显示结果。")
-                  : WorkbenchText::tr("已生成地震相与测井相一致性报告并留档；双击逐井行可在画布定位。");
-  else if (action == "delete")
-    message = declarationOnly ? WorkbenchText::tr("已从工程移除未登记图件，原始文件已保留。")
-                              : WorkbenchText::tr("已删除图件及版本记录，受管文件正在后台清理。");
-  else
-    message = WorkbenchText::tr("操作完成，图件与版本已更新。");
+  const QString message = paleo::workbenchcmd::successMessage(*spec, facts);
+  const bool detailed = ok && !statusDetail.isEmpty();
   if (d.page) d.page->showMessage(message);
   if (d.statusBar) d.statusBar->showMessage(message, detailed ? 20000 : 10000);
   if (!ok && action == "delete")

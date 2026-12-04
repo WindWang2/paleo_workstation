@@ -1,5 +1,4 @@
 // 层：视图
-// token 例外：DESIGN 数据符号例外：QGIS 测区空间覆盖的蓝色描边/透明填充。（tools/ui-token-exceptions.json 精确计数）。
 // paleomainwindow 本体（方向 83 拆分后）：壳生命周期域——构造/析构/关窗、
 // buildShell 六段编排（各段实现见 paleomainwindow_docks/_status/_errorhub/
 // _ribbon/_shortcuts.cpp）、主题切换、窗口状态与画布范围持久化、工程边界
@@ -16,6 +15,9 @@
 #include "paleodockmanager.h"
 
 #include "paleotheme.h" // T32：焦点环/mono 数字面 token 出口；暗色翻案 token 全集
+#include "interactionhighlight.h" // #1001：闪烁定位取主题 primary
+#include "metadata/faultsetstore.h" // #1003：析构处 unique_ptr 需完整类型
+#include "metadata/wellsectionstore.h"
 #include "paleoribbon.h" // SARibbon 壳公用件：主题/命令镜像
 #include "correlationpanel.h"
 #include "datapreview/datapreviewtabs.h"
@@ -247,10 +249,8 @@ PaleoMainWindow::~PaleoMainWindow()
     delete m_sectionCaptureTool;
     m_sectionCaptureTool = nullptr;
   }
-  // 剖面编辑/断层两库为裸指针（非 QObject 无父子回收），析构补口——
-  // 换工程重绑路径有 delete，进程退出前不回收会拖住 project.sqlite 句柄。
-  delete m_wellSectionStore;
-  delete m_wellSectionFaultStore;
+  // #1003：剖面编辑/断层两库是 unique_ptr 成员（非 QObject），随本析构回收，
+  // 换工程重绑走 reset。这里不再手工 delete。
 }
 
 void PaleoMainWindow::applyCurrentPageProfile()
@@ -394,8 +394,8 @@ void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
     delete oldBand;
   }
 
-  // 闪烁定位（T29 spec ~300–500ms）：#1B73D0 半透明多边形橡皮带盖住图层
-  // 范围，100ms 一闪 ×4 后自毁。交互蓝只做交互反馈，不做常驻装饰
+  // 闪烁定位（T29 spec ~300–500ms）：主题 primary 半透明多边形橡皮带盖住
+  // 图层范围，100ms 一闪 ×4 后自毁。交互色只做交互反馈，不做常驻装饰
   //（DESIGN.md：交互色不兼装饰）。
   auto *band = new QgsRubberBand(cv, Qgis::GeometryType::Polygon);
   band->setParent(cv);
@@ -403,8 +403,8 @@ void PaleoMainWindow::flashHorizonLayer(QgsMapLayer *layer)
   m_horizonFlashBand = band;
   band->setToGeometry(QgsGeometry::fromRect(layer->extent()),
                       layer->crs());
-  band->setColor(QColor(27, 115, 208, 60)); // #1B73D0 @ ~24% 填充透明度
-  band->setStrokeColor(QColor(QStringLiteral("#1B73D0")));
+  band->setColor(paleo::ui::interactionFill());
+  band->setStrokeColor(paleo::ui::interactionStroke());
   band->setWidth(2);
   setProperty("horizonFlashActive", true);
   auto *timer = new QTimer(this);

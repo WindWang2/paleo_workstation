@@ -490,27 +490,6 @@
     "reason": "DESIGN 数据符号例外：QGIS 顶点编辑的白色顶点与红色拖拽标记（原有覆盖符号）。"
   },
   {
-    "file": "src/ui/paleomainwindow.cpp",
-    "rule": "hex",
-    "source": "band->setStrokeColor(QColor(QStringLiteral(\"#1B73D0\")));",
-    "count": 1,
-    "reason": "DESIGN 数据符号例外：QGIS 测区空间覆盖的蓝色描边/透明填充。"
-  },
-  {
-    "file": "src/ui/paleomainwindow.cpp",
-    "rule": "rgb",
-    "source": "band->setColor(QColor(27, 115, 208, 60));",
-    "count": 1,
-    "reason": "DESIGN 数据符号例外：QGIS 测区空间覆盖的蓝色描边/透明填充。"
-  },
-  {
-    "file": "src/ui/paleomainwindow_sections.cpp",
-    "rule": "hex",
-    "source": "band->setColor(QColor(\"#1B73D0\"));",
-    "count": 1,
-    "reason": "DESIGN 数据符号例外：剖面路径的 QGIS 地图橡皮筋描边。"
-  },
-  {
     "file": "src/ui/seismic3d/seismic3dcolormap.cpp",
     "rule": "rgb",
     "source": "cmap.setStops({stop(0.0f, QColor(10, 10, 30)), stop(0.35f, QColor(183, 28, 28)),",

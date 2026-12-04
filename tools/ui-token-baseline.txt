@@ -32,4 +32,6 @@
 #             删除原 boundaryBand 两条已不存在的颜色例外）。
 #           → 337（井震曲线道独立绘制，删除旧画布绿色回落字面量例外）。
 #           → 335（斜井轨迹绘制改用主题 token，删除两条已不存在的颜色例外）。
-335
+#           → 332（#1001：闪烁定位与剖面路径橡皮筋改走主题 primary，
+#             删除 paleomainwindow.cpp / paleomainwindow_sections.cpp 三条例外）。
+332

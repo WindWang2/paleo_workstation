@@ -13,9 +13,10 @@
 //   - MappingWorkbenchCommandController 按 spec.family 直达唯一处理入口，
 //     不再「先试三族再兜底」；族内漏写分支 → 运行时落入「未被声明族受理」
 //     的显式失败（与未知动作同样入账 ErrorHub）；
-//   - C-W2 准入适配器按 spec.caps／spec.effect 判断依赖缺失与只读拒绝。
-// 特殊结果（量化详情、后台提交、删除仅移除声明）仍由对应处理分支在运行
-// 时决定；表的 Outcome 只是入口文案链的基线口径。
+//   - C-W2 准入适配器按 spec.caps／spec.effect 判断依赖缺失与只读拒绝；
+//   - 成功文案挂在 spec.success（静态）或 successMessage（运行时事实）。
+//     登记、分派和提示不再各维护一张动作名字符串表。
+// 量化详情、删除双文案、绘制相面等依赖运行时事实，由 SuccessFacts 传入。
 namespace paleo::workbenchcmd
 {
 
@@ -38,11 +39,11 @@ enum class Effect : unsigned char
     Mutating,
 };
 
-// 基础结果策略（入口文案链的派生口径）：
-//   Standard  — 通用成功文案（分支可有专属覆盖）；
+// 基础结果策略：
+//   Standard  — spec.success 静态文案，或空串表示共享默认；
 //   Queued    — 后台任务提交（任务中心可见/可取消）；
-//   Detailed  — 分支产出量化详情文案（statusDetail）；
-//   Removal   — 删除：按 declarationOnly 双文案；
+//   Detailed  — 分支产出量化详情（statusDetail），目录不写静态文案；
+//   Removal   — 删除：按 declarationOnly 双文案（运行时）；
 //   FlowOwned — EditFlow 分支自行 notify 收尾，入口不再覆盖。
 enum class Outcome : unsigned char
 {
@@ -82,11 +83,29 @@ enum Cap : unsigned
 
 struct ActionSpec
 {
-    const char *id;   // 稳定动作 ID（commandRequested 协议字符串）
-    Family family;    // 唯一处理入口
-    Effect effect;    // 副作用分类（准入）
-    Outcome outcome;  // 基础结果策略（文案链）
-    unsigned caps;    // 必需上下文能力位（准入）
+    const char *id;      // 稳定动作 ID（commandRequested 协议字符串）
+    Family family;       // 唯一处理入口
+    Effect effect;       // 副作用分类（准入）
+    Outcome outcome;     // 基础结果策略
+    unsigned caps;       // 必需上下文能力位（准入）
+    // 静态成功文案：QT_TRANSLATE_NOOP("PaleoMainWindow", ...)；
+    // nullptr = 运行时或流程自有；"" = 共享默认「操作完成…」。
+    const char *success;
+};
+
+// handleCommand 收尾时的运行时事实。空 workbench 时不要填需要回调的字段。
+struct SuccessFacts
+{
+    bool ok = false;
+    QString error;
+    QString statusDetail;
+    int versionNumber = 0;
+    bool paintFacies = false;
+    bool polygonizeBusy = false;
+    bool consistencyQueued = false;
+    bool declarationOnly = false;
+    QString pinMode;
+    QString pinTitle;
 };
 
 // 全量动作目录（顺序无关；id 必须唯一——catalogIntegrity 校验）。
@@ -98,8 +117,12 @@ const ActionSpec *find(const QString &action);
 // 能力位缺失的人类可读原因（顿号串联具体依赖名）；caps 无缺失返回空串。
 QString missingCapsReason(unsigned caps);
 
-// 表完整性自检（供测试与装配期断言）：id 唯一、枚举值合法、无未知位。
-// 返回问题描述列表；空列表 = 通过。
+// 表完整性自检（供测试与装配期断言）：id 唯一、枚举值合法、无未知位、
+// 成功文案策略与 outcome 一致。返回问题描述列表；空列表 = 通过。
 QStringList catalogIntegrity();
+
+// 成功/失败提示。静态文案走 spec.success；运行时事实走 facts。
+// 翻译上下文是 PaleoMainWindow。
+QString successMessage(const ActionSpec &spec, const SuccessFacts &facts);
 
 } // namespace paleo::workbenchcmd

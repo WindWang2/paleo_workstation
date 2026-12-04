@@ -10,7 +10,7 @@
 // 的 action）显式登记表。runWorkbenchCommand 只受理登记表内动作：未登记动作、
 // 或已登记却无分支受理的动作一律按失败回报（此前三族全 Skip 时落到「操作完成」
 // 的默认成功文案）。tst_mappingworkbench 校验页面所有按钮动作 ⊆ 登记表。
-// C-W1（#983）：登记、处理族、必需能力与副作用分类收敛为单份描述
+// C-W1（#983）：登记、处理族、必需能力、副作用和成功文案收敛为单份描述
 // workbench/workbenchactioncatalog.h——knownActions 由目录派生，不再平行维护。
 namespace paleo::workbenchcmd {
 

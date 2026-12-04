@@ -1,4 +1,7 @@
 // 层：视图
+// #998：本 TU 只做装配（bindWorkbenchSelection、attachWorkbenchCommands）。
+// 编辑流本体是 MappingWorkbenchCommandController::runMappingEditFlow。
+// 用户可见文案的 tr 上下文保持 PaleoMainWindow，已有 .ts 不因类名失效。
 #include "paleomainwindow.h"
 #include "../linkage/selectioncontext.h"
 #include "../qgis/qgiscanvascontroller.h"

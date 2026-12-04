@@ -13,10 +13,12 @@
 
 #include <QDir>
 #include <QDomDocument>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QScopeGuard>
+#include <QThread>
 
 #include <qgsmaplayer.h>
 #include <qgspathresolver.h>
@@ -45,6 +47,14 @@ namespace
     for (auto setting = legacy.firstChildElement(); !setting.isNull(); setting = setting.nextSiblingElement())
       if (setting.tagName().contains(QStringLiteral("snap"), Qt::CaseInsensitive)) return true;
     return false;
+  }
+
+  void waitForOpenFuture(QFuture<void> &future, int budgetMs)
+  {
+    QElapsedTimer clock;
+    clock.start();
+    while (!future.isFinished() && clock.elapsed() < budgetMs)
+      QThread::msleep(20);
   }
 
   void embedGeoreferenceProperty(QgsProject *project,
@@ -115,11 +125,22 @@ QgisProjectService::~QgisProjectService()
   // shutdown 的 pool->clear() 丢弃——那种 future 永不到终态，无条件
   // waitForFinished 会把析构挂死。只等「已开跑」的读取器（worker 入口置
   // started）；排队读取由 clear()/future 取消负责丢弃。
-  // ProjectLoadState 只在本 TU 之外定义（前向声明），析构里读不到它的成员；
-  // QFuture::isStarted() 是同语义的等价判据（runnable 已被线程取走即真，
-  // 排队未出队为假），且不需要完整类型。
-  if (m_openFuture.isStarted())
-    m_openFuture.waitForFinished(); // provider/runtime 析构前排空独立读取器
+  // #968：有任务服务时保持排空语义（GUI 退出前 future 已结束则立即返回）。
+  // 无任务服务的测试壳不能无限等——到点再取消并短等。单例必须在子对象
+  // 销毁前复位，且只在仍指向本工程时复位。
+  if (m_openFuture.isStarted() && !m_openFuture.isFinished()) {
+    if (m_taskService) {
+      m_openFuture.waitForFinished();
+    } else {
+      waitForOpenFuture(m_openFuture, 2000);
+      if (!m_openFuture.isFinished()) {
+        m_openFuture.cancel();
+        waitForOpenFuture(m_openFuture, 200);
+      }
+    }
+  }
+  if (QgsProject::instance() == m_project)
+    QgsProject::setInstance(nullptr);
 }
 
 QgsProject *QgisProjectService::project() const

@@ -25,6 +25,8 @@ struct Prepared {
   qint64 fileBytes=0;
 };
 QJsonObject verifiedHelpers();
+// 空串表示某一锁定快照的哈希已命中。否则按 bwrap、systemd 工具、libseccomp、哈希不符的顺序给原因。
+QString linuxHelperLockReason();
 QProcessEnvironment helperEnvironment();
 QStringList scopeArguments(const QString &unit,const ExecutionPolicy &policy);
 QString prepareEnvelope(const Launch &request,Prepared &prepared);

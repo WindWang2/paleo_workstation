@@ -213,9 +213,9 @@ QJsonObject describeToolDeclaration(const AiToolSpec &spec) {
   return declaration;
 }
 
-// 静态路由事实：dispatchAiTool 的 NotFound 之外都说明存在静态路由分支；
-// 空实参触发的 Disabled（缺必填）在这里只证明「有路由」，不是参数结论——
-// 该早退分支不填 target，如实留空并指引 check 携真实实参取 target。
+// 静态路由事实：dispatchAiTool 的 NotFound 之外都说明存在静态路由分支。
+// 用户可见回显不写内部 dispatch.target（文件/模块路径，#1130）。
+// 空实参早退只证明「有路由」，target_note 说明应改用 check 看路由状态。
 QJsonObject describeToolRoute(const QString &name) {
   const AiToolDispatch dispatch = dispatchAiTool(name, QJsonObject{});
   QJsonObject route;
@@ -223,11 +223,11 @@ QJsonObject describeToolRoute(const QString &name) {
   route.insert(QStringLiteral("status"), registered
       ? QStringLiteral("static_route_registered")
       : QStringLiteral("declaration_only"));
-  if (!dispatch.target.isEmpty())
-    route.insert(QStringLiteral("target"), dispatch.target);
-  else if (registered)
+  if (registered)
     route.insert(QStringLiteral("target_note"),
-        QStringLiteral("empty probe arguments hit the validation early-return; use check with real arguments for the route target"));
+        dispatch.target.isEmpty()
+            ? QStringLiteral("empty probe arguments hit the validation early-return; use check with real arguments for route status")
+            : QStringLiteral("static route is registered; internal dispatch target is omitted"));
   route.insert(QStringLiteral("argument_validation"), QStringLiteral("per_call_or_check"));
   route.insert(QStringLiteral("turn_negotiation"),
       QStringLiteral("directory presence does not add this tool to the current turn's frozen tool table"));
@@ -437,8 +437,9 @@ QJsonObject checkToolCandidate(const QJsonObject &candidate, const InspectionHos
       ? QStringLiteral("not_registered")
       : (dispatch.status == AiToolDispatchStatus::Routed ? QStringLiteral("routed")
                                                          : QStringLiteral("routed_arguments_invalid")));
-  if (!dispatch.target.isEmpty())
-    route.insert(QStringLiteral("target"), dispatch.target);
+  if (dispatch.status != AiToolDispatchStatus::NotFound)
+    route.insert(QStringLiteral("target_note"),
+        QStringLiteral("internal dispatch target is omitted from the user-visible route"));
   if (!dispatch.note.isEmpty())
     route.insert(QStringLiteral("note"), dispatch.note);
   out.insert(QStringLiteral("route"), route);

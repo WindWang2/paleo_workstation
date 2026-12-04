@@ -1,5 +1,8 @@
 // 层：测试壳
 #include "services/pythonsandboxprovider.h"
+#include "services/pythonprocess_linux_lock.h"
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QtTest>
 #include <QtConcurrent>
 #include <QFutureWatcher>
@@ -80,6 +83,34 @@ private slots:
     auto different=std::make_shared<VerifiedRuntime>(*runtime->snapshot().runtime);different->manifestSha256=QString(64,'a');
     SandboxRequest request;request.policy=runtime->policy();request.runtime=different;
     QCOMPARE(completed(QtConcurrent::run([&]{return provider.run(request);})).code,QString("python_runtime_changed"));
+  }
+  void linuxHelperLockReasonsStaySpecificWithoutRelaxingHashes() {
+    using namespace paleo::python::process_detail::linux_native;
+    QVERIFY(linuxHelperLockReasonFromPresence(true, true, true, true).isEmpty());
+    QCOMPARE(linuxHelperLockReasonFromPresence(false, false, false, false),
+             QString("python_linux_bwrap_missing"));
+    QCOMPARE(linuxHelperLockReasonFromPresence(true, false, false, false),
+             QString("python_linux_systemd_missing"));
+    QCOMPARE(linuxHelperLockReasonFromPresence(true, true, false, false),
+             QString("python_linux_seccomp_missing"));
+    QCOMPARE(linuxHelperLockReasonFromPresence(true, true, true, false),
+             QString("python_linux_helper_hash_mismatch"));
+    const auto profiles = QJsonDocument::fromJson(LinuxHelperLock).array();
+    QCOMPARE(profiles.size(), 2);
+    QCOMPARE(profiles.at(0).toObject().value("bwrap").toString(), QString("bubblewrap 0.12.0"));
+    QCOMPARE(profiles.at(0).toObject().value("systemd").toString(),
+             QString("systemd 261 (261.2-1-arch)"));
+    QCOMPARE(profiles.at(1).toObject().value("bwrap").toString(), QString("bubblewrap 0.13.1"));
+    QCOMPARE(profiles.at(1).toObject().value("systemd").toString(),
+             QString("systemd 262 (262.1-1-arch)"));
+    for (const auto &item : profiles) {
+      bool pinned = false;
+      for (const auto &file : item.toObject().value("files").toArray())
+        if (file.toObject().value("path").toString() == QLatin1String("/usr/lib/libseccomp.so.2.6.0"))
+          pinned = true;
+      QVERIFY(pinned);
+      QVERIFY(!item.toObject().value("files").toArray().isEmpty());
+    }
   }
 };
 QTEST_GUILESS_MAIN(TestPythonSandboxReadiness)

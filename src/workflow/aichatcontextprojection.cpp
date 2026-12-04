@@ -171,6 +171,13 @@ qsizetype singleToolDeclarationBytes(const AiToolSpec &tool) {
   return toolDeclarationBytes({tool});
 }
 
+int toolSchemaTokens(const QVector<AiToolSpec> &tools) {
+  if (tools.isEmpty())
+    return 0;
+  return estimateTokensSaturated(QString::fromUtf8(toolDeclarationsJson(tools)),
+                                 std::numeric_limits<int>::max() / 4);
+}
+
 int estimateProtocolTokens(const ChatMessage &message, int ceiling) {
   return estimateTokensSaturated(
     QString::fromUtf8(compactJson(message.toProtocolJson())), ceiling);
@@ -204,14 +211,22 @@ ContextProjection projectChatRequest(const ChatSession &session,
   ContextProjection result;
   ContextProjectionDiagnostics &diagnostics = result.diagnostics;
 
-  // ---- 固定成本分账（W6）：不挤历史窗，只如实报告 ----
+  // ---- 固定成本分账：prompt 与 maxTokens 不挤历史窗。tools[] schema
+  // 估算 token 计入 6000（#1129）。字节或 token 超限都拒绝，不静默删声明。 ----
   diagnostics.systemPromptTokens =
     estimateTokensSaturated(systemPrompt, limits.historyTokenBudget);
   diagnostics.maxTokensReserved = config.maxTokens;
-  diagnostics.toolDeclarationBytes =
-    tools.isEmpty() ? 0 : toolDeclarationsJson(tools).size();
-  if (diagnostics.toolDeclarationBytes > limits.maxToolDeclarationsBytes) {
-    // 冻结声明过大 = 宿主配置问题：明确拒绝，不静默删协商工具或改 schema。
+  const QByteArray schemaJson = tools.isEmpty() ? QByteArray() : toolDeclarationsJson(tools);
+  diagnostics.toolDeclarationBytes = schemaJson.size();
+  const int schemaCeiling =
+    limits.historyTokenBudget >= std::numeric_limits<int>::max() - 1
+      ? std::numeric_limits<int>::max()
+      : limits.historyTokenBudget + 1;
+  diagnostics.toolSchemaTokens = schemaJson.isEmpty()
+    ? 0
+    : estimateTokensSaturated(QString::fromUtf8(schemaJson), schemaCeiling);
+  if (diagnostics.toolDeclarationBytes > limits.maxToolDeclarationsBytes ||
+      diagnostics.toolSchemaTokens > limits.historyTokenBudget) {
     diagnostics.rejectionCode = QStringLiteral("tool_declarations_exceed_budget");
     return result;
   }
@@ -247,7 +262,7 @@ ContextProjection projectChatRequest(const ChatSession &session,
   // 计价上限取 budget+1：饱和计数仍保留「恰好等于」与「超过」的区分——
   // cost==budget 可纳入、cost==budget+1 判超限（累加面有界，比较不失真）。 ----
   QVector<TurnView> kept; // 新→旧收集，装配时倒序
-  qint64 remaining = limits.historyTokenBudget;
+  qint64 remaining = limits.historyTokenBudget - diagnostics.toolSchemaTokens;
   // +1 前钳上限：退化的 INT_MAX 预算不制造有符号溢出（此时等值即极限）。
   const int tokenCeiling =
     limits.historyTokenBudget >= std::numeric_limits<int>::max() - 1
@@ -288,8 +303,8 @@ ContextProjection projectChatRequest(const ChatSession &session,
     diagnostics.droppedEmptyAssistants += turn.droppedEmptyAssistants;
     kept.append(turn);
   }
-  diagnostics.historyTokens =
-    int(qMax<qint64>(0, limits.historyTokenBudget - remaining));
+  diagnostics.historyTokens = int(qMax<qint64>(
+    0, limits.historyTokenBudget - diagnostics.toolSchemaTokens - remaining));
   diagnostics.keptTurns = int(kept.size());
 
   // ---- 装配：唯一宿主 System（固定提示 + 有界截断说明合并）+ 连续后缀 ----

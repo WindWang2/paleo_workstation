@@ -54,6 +54,9 @@ void SeismicMapLink::setSeismicLayer(QgsVectorLayer *lineLayer, const QString &i
 
   m_layer = lineLayer;
   m_idField = idField;
+  m_identityIndex.clear();
+  m_indexDirty = true;
+  m_indexBuilds = 0;
   if (!m_layer)
     return;
 
@@ -86,6 +89,16 @@ void SeismicMapLink::setSeismicLayer(QgsVectorLayer *lineLayer, const QString &i
               lineIds << f.attribute(idx).toString();
             m_ctx->setSelection(lineIds, QStringLiteral("seismic_map"));
           });
+  connect(m_layer, &QgsVectorLayer::featureAdded, this, &SeismicMapLink::invalidateIndex);
+  connect(m_layer, &QgsVectorLayer::featureDeleted, this, &SeismicMapLink::invalidateIndex);
+  connect(m_layer, &QgsVectorLayer::updatedFields, this, &SeismicMapLink::invalidateIndex);
+  connect(m_layer, &QgsVectorLayer::attributeValueChanged, this,
+          [this](QgsFeatureId, int field, const QVariant &) {
+            if (m_layer && field == m_layer->fields().indexOf(m_idField))
+              invalidateIndex();
+          });
+  connect(m_layer, &QgsVectorLayer::editingStopped, this, &SeismicMapLink::invalidateIndex);
+  connect(m_layer, &QgsVectorLayer::afterRollBack, this, &SeismicMapLink::invalidateIndex);
 }
 
 QgsVectorLayer *SeismicMapLink::seismicLayer() const
@@ -285,6 +298,27 @@ bool SeismicMapLink::isWellSelectionOrigin(const QString &origin)
          origin == QLatin1String("evidence_well"); // 审查修复（I4-R6）：证据井来源同属井域
 }
 
+void SeismicMapLink::invalidateIndex() { m_indexDirty = true; }
+
+void SeismicMapLink::rebuildIndex()
+{
+  if (!m_indexDirty || !m_layer)
+    return;
+  m_identityIndex.clear();
+  const int index = m_layer->fields().indexOf(m_idField);
+  if (index < 0)
+    return;
+  ++m_indexBuilds;
+  QgsFeatureRequest request;
+  request.setSubsetOfAttributes(QgsAttributeList{index});
+  request.setFlags(Qgis::FeatureRequestFlag::NoGeometry);
+  QgsFeatureIterator features = m_layer->getFeatures(request);
+  QgsFeature feature;
+  while (features.nextFeature(feature))
+    m_identityIndex[feature.attribute(index).toString()].insert(feature.id());
+  m_indexDirty = false;
+}
+
 void SeismicMapLink::onContextSelection(const QStringList &ids, const QString &origin)
 {
   if (!m_layer || origin == QLatin1String("seismic_map"))
@@ -298,18 +332,11 @@ void SeismicMapLink::onContextSelection(const QStringList &ids, const QString &o
   if (idx < 0)
     return;
 
+  // ID→FID 索引按图层编辑信号失效，选择同步不再每次整层扫描（#963）。
+  rebuildIndex();
   QgsFeatureIds fids;
-  QgsFeatureRequest req;
-  req.setSubsetOfAttributes(QgsAttributeList{idx});
-  req.setFlags(Qgis::FeatureRequestFlag::NoGeometry);
-  // PW-063（缓解）：ids 先建哈希集——每要素 O(1) 判定，整体 O(N+M) 而非 O(N·M)。
-  // 与 WellMapLink 的实现合并（LayerIdentitySync）仍待后续。
-  const QSet<QString> idSet(ids.cbegin(), ids.cend());
-  QgsFeature f;
-  QgsFeatureIterator it = m_layer->getFeatures(req);
-  while (it.nextFeature(f))
-    if (idSet.contains(f.attribute(idx).toString()))
-      fids.insert(f.id());
+  for (const QString &id : ids)
+    fids.unite(m_identityIndex.value(id));
 
   {
     const QSignalBlocker blocker(m_layer);

@@ -5,6 +5,7 @@
 #include "workflow/aichatcontextprojection.h"
 #include "workflow/aichatcontroller.h"
 #include "workflow/chattoolselection.h"
+#include "workflow/toolreplybudget.h"
 #include "ai/chat/domaintools.h"
 #include "services/toolresultprotocol.h"
 
@@ -120,6 +121,7 @@ private slots:
   void saturationOnHugeSingleMessage();
   void fixedCostsReportedSeparatelyFromHistory();
   void multiByteTextNeverClipped();
+  void toolSchemaTokensConsumeHistoryBudget();
 };
 
 void TestH1ContextProjection::defaultsMatchControllerConstants() {
@@ -350,7 +352,7 @@ void TestH1ContextProjection::legacyToolResultsPricedAtEnvelopeForm() {
     // 计价 ~12 token 也放得下（旧实现会纳入），但终形 envelope 计价
     // ~55 token 超限——必须整轮截断。
     limits.historyTokenBudget = 40;
-    const auto projection = project(sessionWithLegacyTurn(), limits);
+    const auto projection = project(sessionWithLegacyTurn(), limits, {});
     QVERIFY(projection.diagnostics.sendable);
     QCOMPARE(projection.diagnostics.keptTurns, 1);
     QCOMPARE(keptUserTexts(projection), QStringList{QStringLiteral("新问")});
@@ -359,7 +361,7 @@ void TestH1ContextProjection::legacyToolResultsPricedAtEnvelopeForm() {
   {
     ContextProjectionLimits limits;
     limits.historyTokenBudget = 200;
-    const auto projection = project(sessionWithLegacyTurn(), limits);
+    const auto projection = project(sessionWithLegacyTurn(), limits, {});
     QVERIFY(projection.diagnostics.sendable);
     QVERIFY(wireHasToolCallId(projection, QStringLiteral("c")));
     for (const ChatMessage &item : projection.messages)
@@ -492,8 +494,8 @@ void TestH1ContextProjection::saturationOnHugeSingleMessage() {
 }
 
 void TestH1ContextProjection::fixedCostsReportedSeparatelyFromHistory() {
-  // 分账：宿主 prompt/工具声明/输出预留只报告，不挤 6000 历史窗——
-  // 大 prompt 不影响空历史投影的可发送性。
+  // 分账：宿主 prompt 与输出预留不挤 6000。schema token 另计入历史窗，
+  // 本例的小声明远低于 6000，空历史仍然可发送且 historyTokens 仍是 0。
   ChatSession session = makeSession();
   const QString bigPrompt(AiChatController::kHistoryTokenBudget - 10, QChar(0x5ca9));
   const auto projection = project(session, {}, makeTools(), bigPrompt);
@@ -501,11 +503,62 @@ void TestH1ContextProjection::fixedCostsReportedSeparatelyFromHistory() {
   QCOMPARE(projection.diagnostics.historyTokens, 0);
   QVERIFY(projection.diagnostics.systemPromptTokens > 0);
   QVERIFY(projection.diagnostics.toolDeclarationBytes > 0);
+  QVERIFY(projection.diagnostics.toolSchemaTokens > 0);
+  QVERIFY(projection.diagnostics.toolSchemaTokens < AiChatController::kHistoryTokenBudget);
   QCOMPARE(projection.diagnostics.maxTokensReserved, 512);
   QVERIFY(projection.diagnostics.requestBodyBytes > 0);
   // 无工具时声明成本为零（空表不上送）。
   const auto bare = project(session, {}, {});
   QCOMPARE(bare.diagnostics.toolDeclarationBytes, 0);
+  QCOMPARE(bare.diagnostics.toolSchemaTokens, 0);
+}
+
+void TestH1ContextProjection::toolSchemaTokensConsumeHistoryBudget() {
+  AiToolSpec fat;
+  fat.name = QStringLiteral("paleo.query_project");
+  fat.description = QString(80, QChar(0x5ca9));
+  ContextProjectionLimits tiny;
+  tiny.historyTokenBudget = 30;
+  const auto over = project(makeSession(), tiny, {fat});
+  QVERIFY(!over.diagnostics.sendable);
+  QCOMPARE(over.diagnostics.rejectionCode, QStringLiteral("tool_declarations_exceed_budget"));
+  QVERIFY(over.diagnostics.toolSchemaTokens > tiny.historyTokenBudget);
+
+  AiToolSpec spec;
+  spec.name = QStringLiteral("echo");
+  spec.description = QString(10, QChar(0x5ca9));
+  const int schema = paleo::chat::toolSchemaTokens({spec});
+  QVERIFY(schema >= 10);
+
+  ChatSession session = makeSession();
+  session.messages.append(message(ChatRole::User, QString(120, QChar(0x5ca9))));
+  session.messages.append(message(ChatRole::Assistant, QStringLiteral("答")));
+  session.messages.append(message(ChatRole::User, QStringLiteral("当前")));
+  ContextProjectionLimits bareLimits;
+  bareLimits.historyTokenBudget = 400;
+  const auto without = project(session, bareLimits, {});
+  QVERIFY(without.diagnostics.sendable);
+  QCOMPARE(without.diagnostics.keptTurns, 2);
+  QCOMPARE(without.diagnostics.toolSchemaTokens, 0);
+
+  ContextProjectionLimits charged = bareLimits;
+  charged.historyTokenBudget = without.diagnostics.historyTokens + schema - 1;
+  QVERIFY(charged.historyTokenBudget > schema);
+  const auto withTools = project(session, charged, {spec});
+  QVERIFY(withTools.diagnostics.sendable);
+  QCOMPARE(withTools.diagnostics.toolSchemaTokens, schema);
+  QCOMPARE(keptUserTexts(withTools), QStringList{QStringLiteral("当前")});
+  QVERIFY(withTools.diagnostics.droppedTurns >= 1);
+  QVERIFY(withTools.diagnostics.historyTokens + schema <= charged.historyTokenBudget);
+
+  const int base = paleo::chat::replyQuotaBytes(
+      1, without.diagnostics.historyTokens, charged.historyTokenBudget, 32);
+  const int used = paleo::chat::replyQuotaBytes(
+      1, without.diagnostics.historyTokens + schema, charged.historyTokenBudget, 32);
+  QVERIFY(used <= base);
+  const int wider = paleo::chat::replyQuotaBytes(
+      1, without.diagnostics.historyTokens + schema + 40, charged.historyTokenBudget, 32);
+  QVERIFY(wider <= used);
 }
 
 void TestH1ContextProjection::multiByteTextNeverClipped() {

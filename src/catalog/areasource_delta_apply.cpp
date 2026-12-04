@@ -108,10 +108,8 @@ bool ensureSurvey(DataCatalog &catalog,Cache &cache,const QJsonObject &row,QStri
   const auto sampling=QJsonDocument::fromJson(row.value("sampling").toString().toUtf8()).object();
   entity.inlineMin=geometry.value("inlineMin").toDouble();entity.inlineMax=geometry.value("inlineMax").toDouble();
   entity.xlineMin=geometry.value("crosslineMin").toDouble();entity.xlineMax=geometry.value("crosslineMax").toDouble();
-  const auto unit=sampling.value("timeUnit").toString().toLower();
-  const double factor=unit=="ms"?1000:unit=="us"?1:unit=="s"?1000000:0;
-  entity.sampleIntervalUs=sampling.value("sampleInterval").toDouble()*factor;
-  entity.startTimeMs=factor?sampling.value("firstTime").toDouble()*factor/1000:0;
+  if(!assignSurveyTimeAxis(sampling.value("timeUnit").toString(),sampling.value("sampleInterval").toDouble(),
+      sampling.value("firstTime").toDouble(),&entity.sampleIntervalUs,&entity.startTimeMs,error))return false;
   entity.extra["areaModelGeometry"]=geometry.toVariantMap();entity.extra["areaModelSampling"]=sampling.toVariantMap();
   if(!(exists?catalog.updateEntity(entity,error):catalog.addEntity(entity,error)))return false;
   cache.surveys.insert(modelId,entity.id);return true;

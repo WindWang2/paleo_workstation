@@ -692,6 +692,58 @@ private slots:
       }
     }
   }
+  void surveyTimeAxisConvertsSecondsAndRejectsUnknownUnits() {
+    const auto projectWith = [](const QString &root, const paleo::data::SeismicVolume &volume, std::string *detail) {
+      paleo::data::DataService model;
+      if (!model.createProject(paleo::area_model::directory(root).toStdString(), "time-axis", *detail)) return false;
+      const auto path = root + "/volume.sgy";
+      const QByteArray bytes = QByteArrayLiteral("volume");
+      QFile file(path);
+      if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return false;
+      file.close();
+      const auto sha = QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().toStdString();
+      paleo::data::ParsedFile parsed; parsed.kind = "test"; parsed.status = "parsed";
+      parsed.volumes.push_back(volume);
+      long long source = 0;
+      const bool imported = model.importPreparedFile(path.toStdString(), path.toStdString(), path.toStdString(), sha, parsed, source, *detail);
+      model.closeProject();
+      return imported;
+    };
+    QTemporaryDir secondsDir;
+    QVERIFY2(secondsDir.isValid(), qPrintable(secondsDir.errorString()));
+    const auto secondsProject = secondsDir.filePath("project");
+    paleo::data::SeismicVolume seconds;
+    seconds.volumeName = "Seconds";
+    seconds.sampling.timeUnit = "s";
+    seconds.sampling.sampleInterval = 0.004;
+    seconds.sampling.firstTime = 1.25;
+    std::string detail;
+    QVERIFY2(projectWith(secondsProject, seconds, &detail),
+             qPrintable(QString::fromUtf8(detail) + QStringLiteral(" root=") + secondsProject));
+    DataCatalog catalog; QString error;
+    QVERIFY2(catalog.open(secondsProject, &error), qPrintable(error));
+    QVERIFY2(registerAreaSources(catalog, &error), qPrintable(error));
+    const auto surveys = catalog.storedEntities("seismic_survey");
+    QCOMPARE(surveys.size(), 1);
+    QCOMPARE(surveys.front().sampleIntervalUs, 4000.0);
+    QCOMPARE(surveys.front().startTimeMs, 1250.0);
+
+    QTemporaryDir unknownDir;
+    QVERIFY2(unknownDir.isValid(), qPrintable(unknownDir.errorString()));
+    const auto unknownProject = unknownDir.filePath("project");
+    paleo::data::SeismicVolume unknown;
+    unknown.volumeName = "Unknown";
+    unknown.sampling.timeUnit = "samples";
+    unknown.sampling.sampleInterval = 4;
+    unknown.sampling.firstTime = 0;
+    QVERIFY2(projectWith(unknownProject, unknown, &detail),
+             qPrintable(QString::fromUtf8(detail) + QStringLiteral(" root=") + unknownProject));
+    DataCatalog rejected;
+    QVERIFY2(rejected.open(unknownProject, &error), qPrintable(error));
+    QVERIFY(!registerAreaSources(rejected, &error));
+    QVERIFY2(error.contains(QStringLiteral("测网时间单位无法换算")), qPrintable(error));
+    QCOMPARE(rejected.storedEntities("seismic_survey").size(), 0);
+  }
 };
 QTEST_GUILESS_MAIN(TestAreaModel)
 #include "tst_areamodel.moc"

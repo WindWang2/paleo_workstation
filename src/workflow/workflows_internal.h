@@ -60,7 +60,11 @@ inline QVariantList wellAttributeUpdates(const QVariantList &points, const QVari
         {"facies_code", code}, {"facies", hierarchy.value("facies_name")},
         {"sub_facies", hierarchy.value("subfacies")},
         {"micro_facies", hierarchy.value("microfacies")}, {"facies_pattern", QStringLiteral("")}};
-      if (predicted) { row.insert("predicted_facies", name); row.insert("model", point.value("prediction_model", method)); row.insert("job_id", point.value("prediction_job_id", jobId)); }
+      if (predicted) {
+        row.insert("predicted_facies", name);
+        row.insert("model", point.value("prediction_model", method));
+        row.insert("job_id", point.value("prediction_job_id", jobId));
+      }
       if (predicted && point.contains("prediction_status")) {
         row.insert("prediction_status", point.value("prediction_status"));
         row.insert("prediction_reason", point.value("prediction_reason"));

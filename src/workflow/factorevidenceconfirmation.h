@@ -43,9 +43,20 @@ Confirmation confirmVersionEvidence( DataCatalog *catalog, const QString &projec
 // #1004：统一的编图证据发布入口（单因素/插值/样点）。先投影再核验目标绑定，
 // 失败写入 evidence_pending 供幂等重试；不因 DS 失败回滚已提交的受管版本。
 // kind / payloadRef 记入 pending 明细，便于区分栅格、QC 与井点。
+// 确认成功时版本 extra.evidence_ref 指向 catalog.<versionId>；若版本带
+// qc_path，另登记 catalog.<versionId>/qc 并写入 extra.qc_evidence_ref。
 Confirmation publishMappingEvidence( DataCatalog *catalog, const QString &projectDir,
                                      const QString &versionId, const paleo::strat::UnitSelection &unit,
                                      const QString &kind, const QString &payloadRef );
+
+// 单元无效（legacy）视为无需证据、可以报成功。单元有效时必须确认；
+// 未确认时 *reason 为精确原因，版本与 evidence_pending 已留在盘上。
+bool mappingEvidenceReady( DataCatalog *catalog, const QString &projectDir,
+                           const QString &versionId, const paleo::strat::UnitSelection &unit,
+                           const QString &kind, const QString &payloadRef, QString *reason = nullptr );
+
+// 测试注入：下一次发布在投影前失败，不建绑定、不回滚已提交版本。
+void setEvidencePublishFailureForTest( bool fail );
 
 // 列出带 evidence_pending 标记的版本（恢复工作清单；绑定本身仍是权威事实）。
 QStringList pendingEvidenceVersions( DataCatalog *catalog );

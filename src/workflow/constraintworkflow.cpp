@@ -1781,22 +1781,22 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
           return false;
         }
 
-        // P3/W6：受管版本已提交——立即核验权威证据绑定并持久化未完成步骤。
+        // 证据未确认不发 factorDone。版本与 evidence_pending 已留下，不回滚。
         finalizeFactorEvidence( st.versionId, identityParams );
-
+        const QString blocked = property( "factorEvidenceBlocked" ).toString();
+        setProperty( "factorEvidenceBlocked", QString() );
+        if ( !blocked.isEmpty() )
+          return paleo::workflow_detail::setError( error, blocked ), false;
         LayerDeclaration decl;
         decl.layerId = QStringLiteral("factor.%1.idw").arg(analysisKey);
         decl.horizon = analysisKey;
         decl.type = QStringLiteral("raster");
         decl.source = st.absolutePath;
         decl.group = QStringLiteral("04_SingleFactor");
-        // 声明 factor.<层位>.idw 之前抬代次。同一字节的新文件也算改指向。
         ++m_publishGeneration;
         if (!layers->declare(decl, error))
           return false;
-
-        paleo::workflow_detail::stampLayerAssetLink(
-            layers, decl.layerId, st.assetId); // C4：已实例化层补盖资产关联
+        paleo::workflow_detail::stampLayerAssetLink(layers, decl.layerId, st.assetId);
         emit factorDone(analysisKey, decl.layerId);
         return true;
       },

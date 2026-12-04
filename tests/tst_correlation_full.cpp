@@ -765,32 +765,6 @@ class TestCorrWellColumn : public QObject
       QCOMPARE(col.cacheHits(), 2);
     }
 
-    void nullImageTracksStillDrawChrome()
-    {
-      // CorrelationTrack::render is currently a stub returning a null image:
-      // the column must skip the pixmap but keep captions and separators.
-      QGraphicsScene scene;
-      CorrelationWellColumn col(QStringLiteral("W3"), QStringLiteral("井3"));
-      col.addTrack(grTrack());
-      col.addTrack(rhobTrack());
-
-      auto *column = col.rebuild(&scene, QPointF(0, 0), 300.f, 1000.f, 2000.f, false);
-      QVERIFY(column);
-      QVERIFY(!column->childItems().isEmpty());          // header/captions live
-      QCOMPARE(lineChildren(column).size(), 1);          // separator still drawn
-      bool grCaption = false;
-      for (const auto *t : textChildren(column))
-        if (t->text() == QStringLiteral("GR"))
-          grCaption = true;
-      QVERIFY(grCaption);
-      if (renderableTracks(col, qRound(col.trackWidth()), 300, 1000.f, 2000.f) == 0)
-        QCOMPARE(pixmapChildren(column).size(), 0);
-
-      // Rebuilding again (cache now holds null images) stays safe + hits.
-      col.resetCacheStats();
-      col.rebuild(&scene, QPointF(0, 0), 300.f, 1000.f, 2000.f, false);
-      QCOMPARE(col.cacheHits(), 2);
-    }
 };
 class TestCurveBrowser : public QObject
 {

@@ -13,6 +13,7 @@
 #include <cpl_error.h>
 #include <gdal.h>
 #include <ogr_api.h>
+#include <ogr_spatialref.h>
 #include <ogr_srs_api.h>
 
 #include <cmath>
@@ -53,7 +54,8 @@ OGRLayerH createLayer(GDALDatasetH dataset, const char *table, OGRwkbGeometryTyp
                       std::initializer_list<Field> fields)
 {
   const Crs crs(OSRNewSpatialReference(nullptr), OSRDestroySpatialReference);
-  if (OSRSetFromUserInput(crs.get(), DataCatalog::localGridCrsWkt().toUtf8().constData()) != OGRERR_NONE)
+  if (OSRSetFromUserInputEx(crs.get(), DataCatalog::localGridCrsWkt().toUtf8().constData(),
+                            OGRSpatialReference::SET_FROM_USER_INPUT_LIMITATIONS_get()) != OGRERR_NONE)
     return nullptr;
   const auto layer = GDALDatasetCreateLayer(dataset, table, crs.get(), type, nullptr);
   if (!layer)

@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：持久化
 #include "constraintstore.h"
 #include "gdalreg_internal.h"
 #include "catalog/datacatalog.h"

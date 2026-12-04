@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：解析
 #include "lasparser.h"
 #include "../domain/wellnumeric.h"
 #include "ioerrors_internal.h"

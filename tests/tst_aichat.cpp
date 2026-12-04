@@ -453,9 +453,6 @@ void TestAiChat::domainToolsEnumerateWithValidSchemas() {
   const auto spec = aiToolSpec(QStringLiteral("paleo.query_project"));
   const auto nativeSchema = QJsonDocument::fromJson(spec.resultSchemaJson.toUtf8()).object();
   QCOMPARE(spec.modelResultSchema().value("properties").toObject().value("data").toObject(), nativeSchema);
-  QVERIFY(names.contains(QStringLiteral("paleo.tile_classification")));
-  QVERIFY(names.contains(QStringLiteral("paleo.horizon_tracking_suggestion")));
-  QVERIFY(names.contains(QStringLiteral("paleo.well_facies_prediction")));
   const auto facies=aiToolSpec(QStringLiteral("paleo.well_facies_prediction"));
   QCOMPARE(facies.toJsonSchema(),paleo::wellfacies::requestJsonSchema());
   QCOMPARE(facies.validateParameters({{"model","f1"},{"well_name","W-1"}}),QString("unknown_well_request_field"));

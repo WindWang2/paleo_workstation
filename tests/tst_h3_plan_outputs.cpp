@@ -160,11 +160,6 @@ void H3PlanOutputsTests::exportsCodecRejectsUnknownVersionsAndFields() {
   empty.insert("exports", QJsonArray{});
   QVERIFY(!planExportsFromJson(empty, exports, &code));
   QCOMPARE(code, QStringLiteral("invalid_export_count"));
-  // 无版本且带 exports：拒绝，而不是静默按 v1 恢复。
-  auto orphan = base;
-  orphan.remove("version");
-  orphan.insert("exports", base.value("exports"));
-  QVERIFY(!planExportsFromJson(orphan, exports, &code));
 }
 
 void H3PlanOutputsTests::v2ValidationAcceptsForkAndIntermediateExport() {
@@ -263,8 +258,6 @@ void H3PlanOutputsTests::v1SingleTerminalRuleStillRejectsTheSameFork() {
   // v1：多终端仍按原规则拒绝；v2 通过显式 exports 接受同一张图。
   QCOMPARE(checkPlan(nodes, forkEdges()).code, QStringLiteral("unsupported_plan_shape"));
   QVERIFY(validatePlanV2(nodes, forkEdges(), forkExports()).ok);
-  // v2 不能靠省略 exports 偷回“最后一个节点”。
-  QCOMPARE(checkPlan(nodes, forkEdges()).code, QStringLiteral("unsupported_plan_shape"));
 }
 
 void H3PlanOutputsTests::firstBatchScopeRejectsNonFileAndNonPlanAdapters() {

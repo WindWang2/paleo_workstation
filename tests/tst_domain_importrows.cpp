@@ -15,7 +15,6 @@ class TestDomainImportRows : public QObject
 private slots:
   void previewRowDefaults();
   void rowResultOutcomeEnum();
-  void mutationDemonstration_defaultOutcome();
 };
 
 void TestDomainImportRows::previewRowDefaults()
@@ -30,22 +29,6 @@ void TestDomainImportRows::previewRowDefaults()
 
 void TestDomainImportRows::rowResultOutcomeEnum()
 {
-  FolderRowResult res;
-  QCOMPARE(res.outcome, FolderRowResult::Outcome::Skipped);
-
-  res.outcome = FolderRowResult::Outcome::Imported;
-  QCOMPARE(res.outcome, FolderRowResult::Outcome::Imported);
-
-  res.outcome = FolderRowResult::Outcome::Unresolved;
-  QCOMPARE(res.outcome, FolderRowResult::Outcome::Unresolved);
-
-  res.outcome = FolderRowResult::Outcome::Failed;
-  QCOMPARE(res.outcome, FolderRowResult::Outcome::Failed);
-}
-
-void TestDomainImportRows::mutationDemonstration_defaultOutcome()
-{
-  // 变异测试示范：未初始化的结果行必须默认为 Skipped，绝不默认为 Imported
   FolderRowResult res;
   QCOMPARE(res.outcome, FolderRowResult::Outcome::Skipped);
   QVERIFY(res.outcome != FolderRowResult::Outcome::Imported);

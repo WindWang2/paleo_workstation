@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：导入编排
 // 方向57：dataimportservice.cpp 只留生命周期（构造/析构/工程切换）与各入口
 // wrapper。格式族执行面在 dataimport_<族>.cpp；会话/登记基座在
 // dataimport_session.cpp；公共 API 见 dataimportservice.h（零改动）。

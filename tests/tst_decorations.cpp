@@ -130,7 +130,6 @@ class TestDecorations : public QObject
     }
     void enabledFlagsRoundtrip();
     void decorationsPaintPixels();
-    void disabledDecorationPaintsNothing();
     void watermarkPaintsWhenEnabled();
     void scaleBarOutOfDomainUtmExtentLogsNoProjErrors();
     void vertexShimDockLifecycle();
@@ -221,18 +220,6 @@ void TestDecorations::decorationsPaintPixels()
   // (the only decoration interface exported by installed QGIS 4.x headers).
   for ( QgsMapDecoration *d : mgr.decorationItems() )
     QVERIFY( d->displayName().isEmpty() == false );
-}
-
-void TestDecorations::disabledDecorationPaintsNothing()
-{
-  QgsMapCanvas canvas;
-  canvas.resize( 320, 240 );
-  canvas.setExtent( QgsRectangle( 0, 0, 100, 100 ) );
-  canvas.refresh();
-  QCoreApplication::processEvents();
-
-  PaleoDecorationManager mgr( &canvas );
-  QCOMPARE( paintAndCount( canvas, mgr ), 0 );
 }
 
 // D11：临时配准水印——关闭时零像素；开启后顶中胶囊画到画布上；

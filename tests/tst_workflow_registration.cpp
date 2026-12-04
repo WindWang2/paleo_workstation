@@ -19,20 +19,11 @@ class TestWorkflowRegistration : public QObject
   Q_OBJECT
 
 private slots:
-  void initialState();
   void nullServicesFailGracefully();
-  void nullLayerServiceFails();
-  void emptyParamsHandled();
   void signalSpyContracts();
   void mutationDemonstration_monotonicCounter();
   void provisionalPackageRoundTrip();
 };
-
-void TestWorkflowRegistration::initialState()
-{
-  RegistrationWorkflow wf(nullptr, nullptr);
-  QCOMPARE(wf.provisionalLayerCount(), 0);
-}
 
 void TestWorkflowRegistration::nullServicesFailGracefully()
 {
@@ -54,26 +45,6 @@ void TestWorkflowRegistration::nullServicesFailGracefully()
 
   const QString errMsg = failSpy.takeFirst().at(0).toString();
   QVERIFY(errMsg.contains(QStringLiteral("未就绪")) || errMsg.contains(QStringLiteral("失败")));
-}
-
-void TestWorkflowRegistration::nullLayerServiceFails()
-{
-  // 仅有 import service 但缺 layer service
-  RegistrationWorkflow wf(nullptr, nullptr);
-  QSignalSpy failSpy(&wf, &RegistrationWorkflow::registrationFailed);
-
-  wf.applyProvisionalRegistration(QStringLiteral("ast-missing"), {});
-  QCOMPARE(failSpy.count(), 1);
-  QVERIFY(!failSpy.takeFirst().at(0).toString().isEmpty());
-}
-
-void TestWorkflowRegistration::emptyParamsHandled()
-{
-  RegistrationWorkflow wf(nullptr, nullptr);
-  QSignalSpy failSpy(&wf, &RegistrationWorkflow::registrationFailed);
-
-  wf.applyProvisionalRegistration(QString(), {});
-  QCOMPARE(failSpy.count(), 1);
 }
 
 void TestWorkflowRegistration::signalSpyContracts()

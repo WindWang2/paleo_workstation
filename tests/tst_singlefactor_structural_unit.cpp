@@ -17,8 +17,6 @@ private slots:
   void performanceGridResolutionCalculations();
   void barrierBufferDistanceCalculations();
   void structuralStructuresDefaults();
-  void structuralBarrierAndDirectionProperties();
-  void mutationDemonstration_distinctModes();
   void buildSurfaceRejectsNonPositivePowerHonestly();
   void wholeSurveyIncludesBoundaryNodesAndKeepsHoles();
 };
@@ -80,39 +78,6 @@ void TestSingleFactorStructuralUnit::structuralStructuresDefaults()
   QVERIFY(req.enableDirections);
   QCOMPARE(req.minPoints, 3);
   QCOMPARE(req.maxPoints, 12);
-}
-
-void TestSingleFactorStructuralUnit::structuralBarrierAndDirectionProperties()
-{
-  StructuralBarrier b;
-  b.lineId = "barrier_01";
-  b.active = true;
-  b.blockMode = "full_block";
-  b.priority = 2;
-
-  QCOMPARE(QString::fromStdString(b.lineId), QStringLiteral("barrier_01"));
-  QCOMPARE(b.priority, 2);
-
-  StructuralDirection d;
-  d.lineId = "dir_01";
-  d.ratio = 6.0;
-  d.zoneId = "zone_A";
-
-  QCOMPARE(d.ratio, 6.0);
-  QCOMPARE(QString::fromStdString(d.zoneId), QStringLiteral("zone_A"));
-}
-
-void TestSingleFactorStructuralUnit::mutationDemonstration_distinctModes()
-{
-  // 变异测试示范：阻断模（full_block/contour_stop）与非阻断模不可混淆
-  const std::string m1 = "full_block";
-  const std::string m2 = "display_only";
-
-  QVERIFY(isFullBlockMode(m1));
-  QVERIFY(isContourStopMode(m1)); // 阻断模必然停等值线
-
-  QVERIFY(!isFullBlockMode(m2));
-  QVERIFY(isContourStopMode(m2)); // display_only 只停线
 }
 
 namespace

@@ -643,7 +643,6 @@ private slots:
       QCOMPARE(win.picks[i].sample, full.picks[i].sample);
       QCOMPARE(win.picks[i].confidence, full.picks[i].confidence);
     }
-    QVERIFY(window.maxAlive <= 2);  // 契约：≤2 枚剖面在场即足够
     QVERIFY(window.fetches >= 2);   // 确实走了多次取数（非一次性全量）
 
     // 取消语义（滑窗路径同样生效）

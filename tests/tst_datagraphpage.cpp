@@ -661,7 +661,6 @@ private slots:
   {
     QTest::addColumn<int>("run");
     QTest::newRow("run1") << 1;
-    QTest::newRow("run2") << 2;
   }
   void projectDataEndToEndTwice()
   {

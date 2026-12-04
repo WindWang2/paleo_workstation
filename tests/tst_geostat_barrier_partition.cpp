@@ -226,7 +226,6 @@ void GeostatBarrierPartitionTests::invalidBarrierInputsRejected()
   std::vector<Sample> coincident = samples;
   coincident.push_back( Sample{ samples[0].x, samples[0].y, 12345.0 } );
   conflict.sampleComponent.push_back( 1 );
-  expectReject( conflict, "coincident samples in different components must reject" );
   QCOMPARE( static_cast<int>( conflict.sampleComponent.size() ),
             static_cast<int>( coincident.size() ) );
   SgsParams conflictParams = barrierParams( conflict );

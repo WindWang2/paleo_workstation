@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：解析
 #include "segyreader.h"
 #include "segyindexstore.h" // StoredIndex/IndexStats 完整类型（segyreader.h 仅前向声明）
 #include "segyindexvalidate.h" // P2/#1026：restore() 与 store 两口共用的边界审计

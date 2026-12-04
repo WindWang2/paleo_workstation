@@ -22,11 +22,123 @@
 #include <gdal.h>
 #include <qgsapplication.h>
 #include <qgsfeatureiterator.h>
+#include <qgsfeaturerequest.h>
 #include <qgsgeometry.h>
+#include <qgsproviderregistry.h>
+#include <qgsprovidermetadata.h>
+#include <qgsvectordataprovider.h>
 #include <qgsvectorlayer.h>
 #include <qgsrasterlayer.h>
 #include <memory>
 #include <thread>
+
+namespace {
+struct CountStore {
+  QgsFields fields;
+  QHash<QgsFeatureId, QgsFeature> features;
+  QHash<QgsFeatureId, int> reads;
+  QgsCoordinateReferenceSystem crs;
+  QgsRectangle extent;
+};
+QHash<QString, std::shared_ptr<CountStore>> &countStores() {
+  static QHash<QString, std::shared_ptr<CountStore>> stores;
+  return stores;
+}
+class CountingFeatureIterator final : public QgsAbstractFeatureIterator {
+public:
+  CountingFeatureIterator(const std::shared_ptr<CountStore> &store, const QgsFeatureRequest &request)
+      : QgsAbstractFeatureIterator(request), mStore(store) {
+    if (request.filterType() == Qgis::FeatureRequestFilterType::Fid)
+      mIds << request.filterFid();
+    else
+      mIds = mStore->features.keys();
+    mIt = mIds.cbegin();
+  }
+  bool rewind() override { mIt = mIds.cbegin(); return true; }
+  bool close() override { mClosed = true; return true; }
+protected:
+  bool fetchFeature(QgsFeature &feature) override {
+    if (!mStore || mClosed) return false;
+    while (mIt != mIds.cend()) {
+      const auto id = *mIt++;
+      const auto found = mStore->features.constFind(id);
+      if (found == mStore->features.constEnd()) continue;
+      feature = found.value();
+      mStore->reads[id] += 1;
+      return true;
+    }
+    return false;
+  }
+private:
+  std::shared_ptr<CountStore> mStore;
+  QList<QgsFeatureId> mIds;
+  QList<QgsFeatureId>::const_iterator mIt;
+};
+class CountingFeatureSource final : public QgsAbstractFeatureSource {
+public:
+  explicit CountingFeatureSource(const std::shared_ptr<CountStore> &store) : mStore(store) {}
+  QgsFeatureIterator getFeatures(const QgsFeatureRequest &request) override {
+    return QgsFeatureIterator(new CountingFeatureIterator(mStore, request));
+  }
+private:
+  std::shared_ptr<CountStore> mStore;
+};
+class CountingProvider final : public QgsVectorDataProvider {
+public:
+  CountingProvider(const QString &uri, const QgsDataProvider::ProviderOptions &options, Qgis::DataProviderReadFlags flags)
+      : QgsVectorDataProvider(uri, options, flags), mStore(countStores().value(uri)) {}
+  QgsAbstractFeatureSource *featureSource() const override { return new CountingFeatureSource(mStore); }
+  QgsFeatureIterator getFeatures(const QgsFeatureRequest &request = QgsFeatureRequest()) const override {
+    return QgsFeatureIterator(new CountingFeatureIterator(mStore, request));
+  }
+  Qgis::WkbType wkbType() const override { return Qgis::WkbType::Polygon; }
+  long long featureCount() const override { return mStore ? mStore->features.size() : 0; }
+  QgsFields fields() const override { return mStore ? mStore->fields : QgsFields(); }
+  QgsCoordinateReferenceSystem crs() const override { return mStore ? mStore->crs : QgsCoordinateReferenceSystem(); }
+  QgsRectangle extent() const override { return mStore ? mStore->extent : QgsRectangle(); }
+  bool isValid() const override { return mStore != nullptr; }
+  QString name() const override { return QStringLiteral("paleo_count"); }
+  QString description() const override { return QStringLiteral("counting vector provider"); }
+private:
+  std::shared_ptr<CountStore> mStore;
+};
+class CountingProviderMetadata final : public QgsProviderMetadata {
+public:
+  CountingProviderMetadata()
+      : QgsProviderMetadata(QStringLiteral("paleo_count"), QStringLiteral("counting vector provider")) {}
+  QgsDataProvider *createProvider(const QString &uri, const QgsDataProvider::ProviderOptions &options,
+                                  Qgis::DataProviderReadFlags flags = Qgis::DataProviderReadFlags()) override {
+    return new CountingProvider(uri, options, flags);
+  }
+};
+void registerCountingProvider() {
+  static bool once = false;
+  if (once) return;
+  once = true;
+  QgsProviderRegistry::instance()->registerProvider(new CountingProviderMetadata());
+}
+bool writeConstRaster(const QString &path, double value, int cols, int rows, QString *error) {
+  GDALDriverH driver = GDALGetDriverByName("GTiff");
+  if (!driver) {
+    if (error) *error = QStringLiteral("缺少 GTiff 驱动");
+    return false;
+  }
+  GDALDatasetH dataset = GDALCreate(driver, path.toUtf8().constData(), cols, rows, 1, GDT_Float64, nullptr);
+  if (!dataset) {
+    if (error) *error = QStringLiteral("无法创建 %1").arg(path);
+    return false;
+  }
+  double transform[6] = {0.0, 10.0, 0.0, rows * 10.0, 0.0, -10.0};
+  GDALSetGeoTransform(dataset, transform);
+  const auto wkt = QgsCoordinateReferenceSystem(QStringLiteral("EPSG:3857")).toWkt().toUtf8();
+  GDALSetProjection(dataset, wkt.constData());
+  QVector<double> samples(cols * rows, value);
+  GDALRasterIO(GDALGetRasterBand(dataset, 1), GF_Write, 0, 0, cols, rows, samples.data(), cols, rows,
+               GDT_Float64, 0, 0);
+  GDALClose(dataset);
+  return true;
+}
+}
 
 class TestImpactRecompute : public QObject {
   Q_OBJECT
@@ -969,6 +1081,105 @@ private slots:
     QVERIFY2(args.at(1).toString().contains(QStringLiteral("取消")),
              qPrintable(args.at(1).toString()));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.versionCompareBusy(), 5000);
+  }
+
+  // #1108：一个图斑盖住许多变化像元中心时，该 fid 的 getFeature/getFeatures 只发生一次。
+  void onePolygonIsReadOnce() {
+    registerCountingProvider();
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    constexpr int cols = 20;
+    constexpr int rows = 20;
+    const auto beforePath = dir.filePath(QStringLiteral("before.tif"));
+    const auto afterPath = dir.filePath(QStringLiteral("after.tif"));
+    QString error;
+    QVERIFY2(writeConstRaster(beforePath, 0.0, cols, rows, &error), qPrintable(error));
+    QVERIFY2(writeConstRaster(afterPath, 100.0, cols, rows, &error), qPrintable(error));
+    const auto beforeRaster = std::make_shared<QgsRasterLayer>(beforePath, QStringLiteral("before"), QStringLiteral("gdal"));
+    const auto afterRaster = std::make_shared<QgsRasterLayer>(afterPath, QStringLiteral("after"), QStringLiteral("gdal"));
+    QVERIFY(beforeRaster->isValid());
+    QVERIFY(afterRaster->isValid());
+    QCOMPARE(beforeRaster->extent(), afterRaster->extent());
+    QCOMPARE(beforeRaster->width(), cols);
+    QCOMPARE(beforeRaster->height(), rows);
+
+    const auto store = std::make_shared<CountStore>();
+    store->fields.append(QgsField(QStringLiteral("paleo_feature_uid"), QMetaType::Type::QString));
+    store->fields.append(QgsField(QStringLiteral("paleo_interpretation"), QMetaType::Type::QString));
+    store->crs = QgsCoordinateReferenceSystem(QStringLiteral("EPSG:3857"));
+    store->extent = QgsRectangle(0, 0, cols * 10.0, rows * 10.0);
+    QgsFeature polygon(store->fields);
+    polygon.setId(1);
+    polygon.setValid(true);
+    polygon.setAttribute(0, QStringLiteral("poly-1"));
+    polygon.setAttribute(1, QString());
+    polygon.setGeometry(QgsGeometry::fromWkt(QStringLiteral("POLYGON((0 0, 200 0, 200 200, 0 200, 0 0))")));
+    QVERIFY(polygon.hasGeometry());
+    store->features.insert(1, polygon);
+    countStores().insert(QStringLiteral("poly-1"), store);
+    const auto polygons = std::make_shared<QgsVectorLayer>(QStringLiteral("poly-1"), QStringLiteral("poly"),
+                                                           QStringLiteral("paleo_count"));
+    QVERIFY2(polygons->isValid(), qPrintable(polygons->error().message()));
+    QCOMPARE(polygons->featureCount(), qint64(1));
+    store->reads.clear();
+
+    MappingWorkbench::ImpactJob job;
+    job.dir = dir.path();
+    MappingWorkbench::ImpactJob::Product product;
+    product.versionId = QStringLiteral("composed-1");
+    product.candidate = true;
+    product.facies = QVariantList{QVariantMap{{QStringLiteral("code"), 1}}, QVariantMap{{QStringLiteral("code"), 2}}};
+    product.thresholds = {50.0};
+    product.grid.extent = beforeRaster->extent();
+    product.grid.cols = beforeRaster->width();
+    product.grid.rows = beforeRaster->height();
+    const auto makeInput = [](const QString &id, const QString &path) {
+      MappingWorkbench::ImpactJob::Input input;
+      input.layerId = QStringLiteral("factor.sand");
+      input.versionId = id;
+      input.effectiveId = id;
+      input.priority = 1;
+      input.effective.id = id;
+      input.effective.managed = false;
+      input.effective.path = path;
+      input.effective.extra = QVariantMap{{QStringLiteral("layer_type"), QStringLiteral("raster")},
+                                          {QStringLiteral("kind"), QStringLiteral("single_factor_raster")},
+                                          {QStringLiteral("factor_id"), QStringLiteral("sand")},
+                                          {QStringLiteral("layer_id"), QStringLiteral("factor.sand")}};
+      return input;
+    };
+    product.baseInputs = {makeInput(QStringLiteral("before"), beforePath)};
+    product.subInputs = {makeInput(QStringLiteral("after"), afterPath)};
+    CatalogVersion child;
+    child.id = QStringLiteral("polygons-1");
+    child.extra = QVariantMap{{QStringLiteral("layer_id"), QStringLiteral("facies.D61")},
+                              {QStringLiteral("kind"), QStringLiteral("facies_polygons")}};
+    product.children = {child};
+    job.products = {product};
+
+    const MappingWorkbench::VersionLayerOpener opener =
+        [&](const CatalogVersion &version) -> std::shared_ptr<QgsMapLayer> {
+      if (version.id == QLatin1String("before")) return beforeRaster;
+      if (version.id == QLatin1String("after")) return afterRaster;
+      if (version.id == QLatin1String("polygons-1")) return polygons;
+      return {};
+    };
+    store->reads.clear();
+    QVERIFY2(MappingWorkbench::computeImpactWith(job, {}, {}, opener), qPrintable(job.error));
+    const auto determined = job.result.value(QStringLiteral("determined")).toList();
+    QCOMPARE(determined.size(), 1);
+    const auto entry = determined.first().toMap();
+    QVERIFY(entry.value(QStringLiteral("changed_cells")).toLongLong() > 1);
+    const auto affected = entry.value(QStringLiteral("affected_features")).toList();
+    QCOMPARE(affected.size(), 1);
+    QCOMPARE(affected.first().toMap().value(QStringLiteral("feature_uid")).toString(), QStringLiteral("poly-1"));
+    const int reads = store->reads.value(1);
+    std::fprintf(stderr, "impact polygon fid reads=%d changed_cells=%lld affected=%lld\n", reads,
+                 static_cast<long long>(entry.value(QStringLiteral("changed_cells")).toLongLong()),
+                 static_cast<long long>(affected.size()));
+    qInfo("impact polygon fid reads=%d changed_cells=%lld", reads,
+          static_cast<long long>(entry.value(QStringLiteral("changed_cells")).toLongLong()));
+    QCOMPARE(reads, 1);
   }
 
   static int countKind(const DataCatalog &catalog, const QString &kind) {    int n = 0;

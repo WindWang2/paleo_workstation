@@ -1,5 +1,15 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <algorithm>
+#include <atomic>
+#include <cstdio>
 #include <QtTest>
+#include <QThread>
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <psapi.h>
+#endif
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QFile>
@@ -31,6 +41,67 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/workflow/mapversioncontroller.h"
+
+namespace {
+struct ProcessBytes {
+  qint64 commit = -1;
+  qint64 working = -1;
+};
+ProcessBytes processBytes() {
+  ProcessBytes result;
+#ifdef Q_OS_WIN
+  using QueryMemory = BOOL(WINAPI *)(HANDLE, PPROCESS_MEMORY_COUNTERS, DWORD);
+  const auto query = reinterpret_cast<QueryMemory>(
+      GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "K32GetProcessMemoryInfo"));
+  PROCESS_MEMORY_COUNTERS counters{};
+  counters.cb = sizeof(counters);
+  if (query && query(GetCurrentProcess(), &counters, sizeof(counters))) {
+    result.commit = qint64(counters.PagefileUsage);
+    result.working = qint64(counters.WorkingSetSize);
+  }
+#else
+  QFile status(QStringLiteral("/proc/self/status"));
+  if (status.open(QIODevice::ReadOnly)) {
+    for (const auto &line : QString::fromUtf8(status.readAll()).split('\n')) {
+      const auto fields = line.split(' ', Qt::SkipEmptyParts);
+      if (fields.size() < 2) continue;
+      if (fields.first() == QLatin1String("VmSize:")) result.commit = fields.at(1).toLongLong() * 1024;
+      if (fields.first() == QLatin1String("VmRSS:")) result.working = fields.at(1).toLongLong() * 1024;
+    }
+  }
+#endif
+  return result;
+}
+qint64 byteGrowth(qint64 before, qint64 after) {
+  if (before < 0 || after < 0) return -1;
+  return std::max<qint64>(0, after - before);
+}
+bool writePointGpkg(const QString &path, int count, QString *error) {
+  QgsFields fields;
+  fields.append(QgsField(QStringLiteral("facies_code"), QMetaType::Type::Int));
+  QgsVectorFileWriter::SaveVectorOptions options;
+  options.driverName = QStringLiteral("GPKG");
+  options.layerName = QStringLiteral("facies_polygons");
+  options.fileEncoding = QStringLiteral("UTF-8");
+  std::unique_ptr<QgsVectorFileWriter> writer(QgsVectorFileWriter::create(
+      path, fields, Qgis::WkbType::Point, QgsCoordinateReferenceSystem(QStringLiteral("EPSG:3857")),
+      QgsCoordinateTransformContext(), options));
+  if (!writer || writer->hasError() != QgsVectorFileWriter::NoError) {
+    if (error) *error = writer ? writer->errorMessage() : QStringLiteral("无法创建规模夹具");
+    return false;
+  }
+  for (int n = 0; n < count; ++n) {
+    QgsFeature feature(fields);
+    feature.setAttribute(0, n % 7);
+    feature.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(n % 1000, n / 1000)));
+    if (!writer->addFeature(feature)) {
+      if (error) *error = writer->lastError();
+      return false;
+    }
+  }
+  return true;
+}
+}
 
 // 地图快照规模记录。时间、字节和内存只写入 BASELINE 行，不断言未测过的墙钟阈值。
 class TestMapSnapshotScale : public QObject {
@@ -254,6 +325,119 @@ private slots:
     qInfo("BASELINE mapsnapshot_cancel_added_version = %d", afterCancel > beforeCancel ? 1 : 0);
     qInfo("BASELINE mapsnapshot_vmhwm_kb = %lld", peakKb());
     QVERIFY(tasks.shutdown());
+  }
+  // #1098：只计界面准备（startSaveVersion 排队到 launchSaveSnapshot 交出任务），
+  // 不含夹具。工作线程被占住，准备阶段的提交内存不能装下一份 N 个几何的 QgsFeatureList。
+  void editableCommittedPrepareDoesNotClone() {
+    for (const int count : {10000, 100000}) {
+      Fixture fixture;
+      QVERIFY(fixture.init());
+      QString error;
+      const auto path = fixture.dir.filePath("facies.gpkg");
+      QVERIFY2(writePointGpkg(path, count, &error), qPrintable(error));
+      LayerDeclaration decl;
+      decl.layerId = QStringLiteral("facies.D61");
+      decl.horizon = QStringLiteral("D61");
+      decl.type = QStringLiteral("vector");
+      decl.source = path + QStringLiteral("|layername=facies_polygons");
+      QVERIFY2(fixture.layers.declare(decl, &error), qPrintable(error));
+      auto *layer = qobject_cast<QgsVectorLayer *>(fixture.layers.instantiate(decl.layerId, &error));
+      QVERIFY2(layer, qPrintable(error));
+      QCOMPARE(layer->featureCount(), qint64(count));
+      QVERIFY2(layer->startEditing(), "已提交要素的图层未能进入编辑");
+      QVERIFY(layer->isEditable());
+
+      QgsFeatureList fullList;
+      fullList.reserve(count);
+      const auto listBefore = processBytes();
+      qint64 touch = 0;
+      for (int n = 0; n < count; ++n) {
+        QgsFeature feature;
+        feature.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(n % 1000, n / 1000)));
+        feature.setId(n + 1);
+        touch += qint64(feature.geometry().boundingBox().xMinimum());
+        fullList.append(feature);
+      }
+      const auto listAfter = processBytes();
+      const auto fullBytes = byteGrowth(listBefore.commit, listAfter.commit);
+      std::fprintf(stderr, "mapsnapshot full_list count=%d commit_bytes=%lld touch=%lld\n",
+                   count, static_cast<long long>(fullBytes), static_cast<long long>(touch));
+      QVERIFY2(fullBytes > qint64(count) * 48, "QgsFeatureList 计量没有增长，无法对比准备阶段");
+
+      PaleoTaskService tasks;
+      tasks.setMaxWorkerThreads(1);
+      fixture.controller.setTaskService(&tasks);
+      const auto occupied = std::make_shared<std::atomic_bool>(false);
+      const auto release = std::make_shared<std::atomic_bool>(false);
+      struct ReleaseGuard {
+        std::shared_ptr<std::atomic_bool> flag;
+        PaleoTaskService *tasks = nullptr;
+        MapVersionController *controller = nullptr;
+        ~ReleaseGuard() {
+          if (controller) controller->cancelSnapshot();
+          if (flag) flag->store(true);
+          if (tasks) tasks->shutdown();
+        }
+      } guard;
+      guard.flag = release;
+      guard.tasks = &tasks;
+      guard.controller = &fixture.controller;
+      tasks.start(QStringLiteral("prep-blocker"), [occupied, release](PaleoTask *) {
+        occupied->store(true);
+        while (!release->load()) QThread::msleep(5);
+        return QString();
+      });
+      QElapsedTimer occupiedWait;
+      occupiedWait.start();
+      while (!occupied->load() && occupiedWait.elapsed() < 5000)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+      QVERIFY2(occupied->load(), "准备阶段的工作线程占位没有开始");
+
+      int snapshotTasks = 0;
+      QString finishedError;
+      bool finishedEarly = false;
+      const auto addedConn = connect(&tasks, &PaleoTaskService::taskAdded, &fixture.controller,
+                                     [&](PaleoTask *) { ++snapshotTasks; });
+      const auto finishedConn = connect(&fixture.controller, &MapVersionController::snapshotFinished,
+                                        &fixture.controller,
+                                        [&](const QString &, const QString &, bool success, bool, const QString &message) {
+                                          if (!success) { finishedEarly = true; finishedError = message; }
+                                        });
+      const auto before = processBytes();
+      QElapsedTimer clock;
+      clock.start();
+      QVERIFY2(fixture.controller.startSaveVersion(QStringLiteral("D61"), {{QStringLiteral("scale"), QStringLiteral("prepare")}}, &error),
+               qPrintable(error));
+      QElapsedTimer wait;
+      wait.start();
+      while (snapshotTasks < 1 && !finishedEarly && wait.elapsed() < 20000)
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+      const auto prepMs = clock.elapsed();
+      const auto after = processBytes();
+      disconnect(addedConn);
+      disconnect(finishedConn);
+      const auto prepCommit = byteGrowth(before.commit, after.commit);
+      const auto prepWorking = byteGrowth(before.working, after.working);
+      const qint64 memoryLimit = count >= 100000 ? fullBytes / 4 : fullBytes / 2;
+      std::fprintf(stderr,
+                   "mapsnapshot prep count=%d prep_ms=%lld prep_commit_bytes=%lld prep_working_bytes=%lld "
+                   "full_list_commit_bytes=%lld memory_limit_bytes=%lld tasks=%d\n",
+                   count, static_cast<long long>(prepMs), static_cast<long long>(prepCommit),
+                   static_cast<long long>(prepWorking), static_cast<long long>(fullBytes),
+                   static_cast<long long>(memoryLimit), snapshotTasks);
+      qInfo("mapsnapshot prep count=%d prep_ms=%lld prep_commit_bytes=%lld prep_working_bytes=%lld full_list_commit_bytes=%lld",
+            count, static_cast<long long>(prepMs), static_cast<long long>(prepCommit),
+            static_cast<long long>(prepWorking), static_cast<long long>(fullBytes));
+      QVERIFY2(!finishedEarly, qPrintable(finishedError));
+      QVERIFY2(snapshotTasks >= 1, "launchSaveSnapshot 没有把快照任务交出去");
+      QVERIFY2(prepMs < 15000, qPrintable(QStringLiteral("准备阶段 %1 ms").arg(prepMs)));
+      QVERIFY2(prepCommit >= 0, "读不到进程提交内存");
+      QVERIFY2(prepCommit < memoryLimit,
+               qPrintable(QStringLiteral("准备阶段提交内存 %1 字节，不低于 %2 个几何的 QgsFeatureList（%3）")
+                              .arg(prepCommit).arg(count).arg(memoryLimit)));
+      QCOMPARE(layer->featureCount(), qint64(count));
+      QVERIFY(layer->isEditable());
+    }
   }
 };
 int main(int argc, char **argv) {

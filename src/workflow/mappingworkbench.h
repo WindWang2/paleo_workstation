@@ -27,6 +27,7 @@ class QgisProjectService;
 class QgsFeature;
 class QgsMapLayer;
 class QgsVectorLayer;
+class TestImpactRecompute;
 class ConstraintWorkflow;
 class PaleoTask;
 class PaleoTaskService;
@@ -500,6 +501,7 @@ public:
   bool commitPolygonize(PolygonizeJob &job, QString *error);
 
 private:
+  friend class TestImpactRecompute; // 读次断言直接驱动 computeImpactWith
   // 证据索引后台同步作业快照（纯数据；compute 在 worker 线程用本地 Index）。
   struct IndexSyncJob {
     QString dir;

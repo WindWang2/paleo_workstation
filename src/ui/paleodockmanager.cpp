@@ -73,7 +73,30 @@ PaleoDockManager::PaleoDockManager(QMainWindow *window, const QString &settingsK
   }
   m_dragTimer.setInterval(16);
   connect(&m_dragTimer, &QTimer::timeout, this, &PaleoDockManager::pollDrag);
-  qApp->installEventFilter(this);
+  // #993：平时只听本窗口。全应用过滤器仅在拖动期间挂上，多实例不再线性
+  // 分摊 paint/鼠标热路径。
+  m_window->installEventFilter(this);
+}
+
+PaleoDockManager::~PaleoDockManager()
+{
+  setAppDragFilter(false);
+  if (m_window)
+    m_window->removeEventFilter(this);
+  for (const auto &dock : m_docks)
+    if (dock)
+      dock->removeEventFilter(this);
+}
+
+void PaleoDockManager::setAppDragFilter(bool on)
+{
+  if (on == m_appDragFilter || !qApp)
+    return;
+  if (on)
+    qApp->installEventFilter(this);
+  else
+    qApp->removeEventFilter(this);
+  m_appDragFilter = on;
 }
 
 void PaleoDockManager::addDock(Qt::DockWidgetArea area, QDockWidget *dock)
@@ -93,6 +116,7 @@ void PaleoDockManager::addDock(Qt::DockWidgetArea area, QDockWidget *dock)
     dock->setWidget(scroll);
   }
   m_docks.append(dock);
+  dock->installEventFilter(this);
   dock->setProperty("paleo.defaultDockArea", int(area));
   // Qt keeps placeholders for docks constructed after restoreState (e.g. wells).
   // Restore BEFORE adding: addDockWidget would consume the saved placeholder.
@@ -105,6 +129,8 @@ void PaleoDockManager::removeDock(QDockWidget *dock)
 {
   if (m_dragDock == dock)
     endDrag(false);
+  if (dock)
+    dock->removeEventFilter(this);
   m_docks.removeAll(dock);
   m_window->removeDockWidget(dock);
 }
@@ -275,6 +301,20 @@ QMenu *PaleoDockManager::createMenu(QWidget *parent)
 
 bool PaleoDockManager::eventFilter(QObject *object, QEvent *event)
 {
+  // #993：非拖动时只处理窗口 chrome 与停靠标题按下。paint 及无关鼠标
+  // 在进 dock 查找之前返回，且平时不挂 qApp。
+  const auto type = event->type();
+  const bool chrome = object == m_window &&
+                      (type == QEvent::Resize || type == QEvent::Hide || type == QEvent::Show);
+  const bool press = type == QEvent::MouseButtonPress ||
+                     type == QEvent::NonClientAreaMouseButtonPress;
+  const bool dragEvent = m_dragDock &&
+                         (type == QEvent::MouseMove || type == QEvent::NonClientAreaMouseMove ||
+                          type == QEvent::MouseButtonRelease ||
+                          type == QEvent::NonClientAreaMouseButtonRelease ||
+                          type == QEvent::KeyPress);
+  if (!chrome && !press && !dragEvent)
+    return false;
   // R7 #886：主窗口缩窗时与布局设计器同口径——中央区被侧栏挤到不足一半才自动让位
   // （合并到下一轮事件循环，拖拽缩窗期间只跑一次）。
   if (object == m_window && m_window->isWindow() && event->type() == QEvent::Resize)
@@ -311,6 +351,7 @@ bool PaleoDockManager::eventFilter(QObject *object, QEvent *event)
       m_pointerPosition = m_pressPosition;
       m_lastSystemCursor = QCursor::pos();
       m_dragTimer.start();
+      setAppDragFilter(true);
     }
   }
   if (m_dragDock && event->type() == QEvent::KeyPress &&
@@ -407,6 +448,7 @@ void PaleoDockManager::endDrag(bool commit)
   m_dragging = false;
   m_target = Qt::NoDockWidgetArea;
   m_dragTimer.stop();
+  setAppDragFilter(false);
   for (auto *guide : m_guides)
     guide->hide();
   m_preview->hide();

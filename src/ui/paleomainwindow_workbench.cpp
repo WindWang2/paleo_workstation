@@ -271,7 +271,7 @@ MappingWorkbenchPage *PaleoMainWindow::currentWorkbenchPage() const {
 }
 
 void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInteraction *evidence) {
-  if (!workbench || property("workbenchAttached").toBool())
+  if (!workbench || m_workbenchAttached)
     return;
   // C-W7：前置校验——必要基础对象（页面栈宿主、画布控制器）先于任何页面栈
   // 改动确认在场；失败直接返回且**不置完成标记**，装配可整体重试。
@@ -506,7 +506,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   // C-W7：完成标记只在全部接线成功后置位（与 attachWorkflows 的「成功才置位」
   // 契约同型，但两者职责不同、不合并）。此前标记在入口即写，前置失败后
   // 重试会被幂等守卫挡掉，半装配状态被当成已完成。
-  setProperty("workbenchAttached", true);
+  m_workbenchAttached = true;
 }
 
 void PaleoMainWindow::activateMappingCanvas(MappingWorkbenchPage *page) {

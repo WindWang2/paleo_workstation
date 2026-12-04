@@ -1,10 +1,11 @@
 // 层：视图
-// token 例外：DESIGN 数据符号例外：剖面路径的 QGIS 地图橡皮筋描边。（tools/ui-token-exceptions.json 精确计数）。
+// 剖面路径橡皮筋描边走主题 primary（interactionhighlight.h）。
 #include "linkage/seismicmaplink.h"
 #include "paleomainwindow_internal.h" // setSectionLinkVolume 定义
 #include "linkage/selectioncontext.h"
 #include "paleoicons.h"
 #include "paleomainwindow.h"
+#include "interactionhighlight.h" // #1001：路径橡皮筋取主题 primary
 #include "qgis/qgiscanvascontroller.h"
 #include "qgis/seismicsectiontool.h"
 #include "catalog/datacatalog.h"
@@ -225,7 +226,7 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
   auto routeHorizon = std::make_shared<QString>();
   auto *band = new QgsRubberBand(m_canvasCtl->canvas(), Qgis::GeometryType::Line);
   band->setObjectName(QStringLiteral("seismicSectionRouteBand"));
-  band->setColor(QColor("#1B73D0"));
+  band->setColor(paleo::ui::interactionStroke());
   band->setWidth(2);
   auto refresh = [workbench, setup, dock, link] {
     refreshSectionCandidates(workbench,setup,dock,link);

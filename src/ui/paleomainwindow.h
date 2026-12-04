@@ -246,6 +246,8 @@ class PaleoMainWindow : public SARibbonMainWindow
     // Swap right-dock placeholder panels for the real page panels (§42.2),
     // bound to the workflow orchestrators. Call after AppContext assembly.
     void attachWorkbench(MappingWorkbench *workbench, class EvidenceInteraction *evidence = nullptr);
+    // #999：工作台装配是否已完成。只读成员开关，不读动态属性。
+    bool isWorkbenchAttached() const { return m_workbenchAttached; }
     // C-W5（#997）：当前**可见**工作台页的类型化解析——画布固定层级/右键菜单
     // 的反馈出口按触发时刻的页签解析，不捕获 pages[0]。当前不是工作台页
     //（数据/布局等）或未装配时返回 nullptr。
@@ -543,9 +545,10 @@ public:
     WellSectionPanel *m_wellSectionPanel = nullptr;
     WellSectionWorkflow *m_wellSectionWf = nullptr;
     bool m_lithoSyncConnected = false; // #213：岩性选择→预测服务推送已接线
-    metadata::WellSectionStore *m_wellSectionStore = nullptr;
+    // #1003：非 QObject，由本窗独占；析构随成员回收，不再手工 delete。
+    std::unique_ptr<metadata::WellSectionStore> m_wellSectionStore;
     bool m_wellSectionEditsDirty = false;
-    FaultSetStore *m_wellSectionFaultStore = nullptr;
+    std::unique_ptr<FaultSetStore> m_wellSectionFaultStore;
     class WellSectionFenceWidget *m_wellSectionFence = nullptr;
     class WellSectionMapBand *m_wellSectionBand = nullptr;
     QPointer<WellCorrelationPanel> m_corrPanel; // 底栏测井对比（attachPages 创建）
@@ -687,6 +690,8 @@ public:
     // 遗留悬空引用（后续用例段错误）。测试套件会二次触达同一窗口——
     // 入口早退，见 attachWorkflows 注释。
     bool m_workflowsAttached = false;
+    // #999：attachWorkbench 成功后才置位。与 m_workflowsAttached 职责不同，不合并。
+    bool m_workbenchAttached = false;
     PaleoDecorationManager *m_decorMgr = nullptr; // D11 临时配准水印等画布装饰
     int m_provisionalLayers = 0;   // 已上图的临时配准图层数（>0 → 水印）
     QString m_currentPage;

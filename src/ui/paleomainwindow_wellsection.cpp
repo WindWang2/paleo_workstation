@@ -88,8 +88,8 @@ void PaleoMainWindow::clearWellSectionStores()
   }
   pushLithoSelectionsToPrediction(); // 选择表已清空：预测回落默认仲裁
   if (m_wellSectionFence) m_wellSectionFence->setStore(nullptr, nullptr);
-  delete m_wellSectionStore; m_wellSectionStore = nullptr;
-  delete m_wellSectionFaultStore; m_wellSectionFaultStore = nullptr;
+  m_wellSectionStore.reset();
+  m_wellSectionFaultStore.reset();
   if (m_wellSectionPanel)
     m_wellSectionPanel->setFaultsAvailable(false, tr("工程内无断层解释"));
 }
@@ -112,11 +112,11 @@ bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *b
       QgsMessageLog::logMessage(tr("连井剖面编辑库打开失败：%1").arg(error), QStringLiteral("Paleo"));
       return false;
     }
-    m_wellSectionStore = sections.release();
-    m_wellSectionFaultStore = faults.release();
+    m_wellSectionStore = std::move(sections);
+    m_wellSectionFaultStore = std::move(faults);
     *boundPath = store->metaDbPath();
   }
-  m_wellSectionWf->setFaultSetStore(m_wellSectionFaultStore);
+  m_wellSectionWf->setFaultSetStore(m_wellSectionFaultStore.get());
   paleo::fault::FaultSet probe;
   const bool has = m_wellSectionFaultStore->load(probe, &error) && probe.faultCount() > 0;
   m_wellSectionPanel->setFaultsAvailable(has, has ? QString() : tr("工程内无断层解释"));
@@ -130,7 +130,7 @@ bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *b
         }
     m_wellSectionBand->setWellLayer(wells, QStringLiteral("id"));
   }
-  if (m_wellSectionFence) m_wellSectionFence->setStore(m_wellSectionStore, m_wellSectionFaultStore);
+  if (m_wellSectionFence) m_wellSectionFence->setStore(m_wellSectionStore.get(), m_wellSectionFaultStore.get());
   // #213：剖面页的解释岩性资产选择（含整表恢复）→ 推给测井预测服务，预测输入
   // 的岩性与界面展示同源。连接只需建一次；恢复路径由
   // setLithoAssetSelections 的逐条广播触发（本函数先于恢复调用）。
@@ -495,8 +495,8 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
             fp.catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
             fp.selection = m_selection;
             fp.tasks = taskSvc;
-            fp.store = m_wellSectionStore;
-            fp.faultStore = m_wellSectionFaultStore;
+            fp.store = m_wellSectionStore.get();
+            fp.faultStore = m_wellSectionFaultStore.get();
             fp.choices = toChoices(wf->wellChoices());
             auto *fence = new WellSectionFenceWidget(fp, this);
             fence->setAttribute(Qt::WA_DeleteOnClose);

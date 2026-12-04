@@ -18,8 +18,10 @@
 //   · 历史工具结果先适配成最终 envelope 形态再计价（content、工具名/ID、
 //     arguments、tool_call_id 与协议结构开销都算），杜绝「按短字符串收费、
 //     按大 envelope 发送」。
-//   · 6000 历史估算 token 预算语义不变（仍只管历史消息窗）；宿主固定
-//     prompt、冻结工具声明、输出 maxTokens 单独分账，只报告不挤历史窗。
+//   · 6000 历史估算 token 预算：宿主固定 prompt 与输出 maxTokens 仍单独
+//     分账、不挤历史窗。随请求上送的 tools[] schema 估算 token 计入同一
+//     6000（#1129）。超预算时按既有规则丢掉更旧轮；schema 本身超过 6000
+//     则拒绝（tool_declarations_exceed_budget），不把声明留在预算外。
 //   · 独立字节保护：请求体 ≤ maxRequestBodyBytes、工具声明序列化 ≤
 //     maxToolDeclarationsBytes——超限拒绝并报告宿主配置问题，不为过门
 //     削减协商工具或改写 schema。
@@ -68,12 +70,14 @@ struct ContextProjectionDiagnostics {
   bool olderContentBeyondScan = false;
   // 有内容未随请求发送（丢弃/排除/窗外）→ system 块内合并截断说明。
   bool truncated = false;
-  // 历史（含当前轮）最终协议形态的估算 token；饱和在 historyTokenBudget。
+  // 历史消息（含当前轮）最终协议形态的估算 token，不含 schema；饱和在
+  // historyTokenBudget。schema 另记 toolSchemaTokens，二者共用 6000。
   int historyTokens = 0;
-  // 分账（只报告，不占历史窗）：宿主固定 prompt / 冻结工具声明序列化
-  // 字节 / 配置输出预留（max_tokens 原值，不宣称等于模型 token window）。
+  // 分账：宿主固定 prompt / 声明字节 / max_tokens 只报告。toolSchemaTokens
+  // 是随请求上送的 tools[] 估算 token，占用历史窗。
   int systemPromptTokens = 0;
   qint64 toolDeclarationBytes = 0;
+  int toolSchemaTokens = 0;
   int maxTokensReserved = 0;
   // 最终请求体序列化字节（含 messages+tools+标量字段）；sendable 时有效。
   qint64 requestBodyBytes = 0;
@@ -103,6 +107,9 @@ ContextProjection projectChatRequest(const ChatSession &session,
 QJsonArray serializeToolDeclarations(const QVector<AiToolSpec> &tools);
 qsizetype toolDeclarationBytes(const QVector<AiToolSpec> &tools);
 qsizetype singleToolDeclarationBytes(const AiToolSpec &tool);
+// 与 LlmClient 上送同形的 tools[] 估算 token。空表为 0。不在 6000 处饱和，
+// 供回复配额把 schema 算进已用 token。
+int toolSchemaTokens(const QVector<AiToolSpec> &tools);
 
 QByteArray serializeChatRequestBody(const QVector<ChatMessage> &messages,
                                     const QVector<AiToolSpec> &tools,

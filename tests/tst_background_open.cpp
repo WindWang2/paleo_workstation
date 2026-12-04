@@ -1,5 +1,7 @@
 #include <QtTest>
 #include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QPointer>
 #include <QFutureWatcher>
 #include <QSemaphore>
 #include <QScopeGuard>
@@ -466,6 +468,63 @@ private slots:
     release->release();
     QTRY_COMPARE(drained.count(), 1);
     QCOMPARE(opened.count(), 0); QVERIFY(!service.isOpening()); QCOMPARE(service.projectPath(), path);
+  }
+  void destructorResetsProjectSingleton() {
+    QPointer<QgsProject> owned;
+    {
+      QgisProjectService service;
+      owned = service.project();
+      QCOMPARE(QgsProject::instance(), owned.data());
+    }
+    // instance() 在空单例上会新建工程，不能要求它保持 nullptr。
+    // QPointer 在地址被复用时仍能证明原工程已销毁。
+    QVERIFY(owned.isNull());
+    QgisProjectService next;
+    QCOMPARE(QgsProject::instance(), next.project());
+    QVERIFY(owned.isNull());
+    QVERIFY(next.project() != owned.data());
+  }
+  void hostlessOpenDestructorWaitIsBounded() {
+    QTemporaryDir directory;
+    auto *service = new QgisProjectService;
+    QPointer<QgsProject> owned = service->project();
+    const QString path = directory.filePath(QStringLiteral("project.qgz"));
+    QVERIFY(service->createProject(path));
+    auto hold = std::make_shared<std::atomic_bool>(true);
+    auto entered = std::make_shared<std::atomic_bool>(false);
+    auto left = std::make_shared<std::atomic_bool>(false);
+    service->setOpenPreparation([hold, entered, left](const QString &) {
+      return [hold, entered, left] {
+        entered->store(true);
+        while (hold->load())
+          QThread::msleep(20);
+        left->store(true);
+      };
+    });
+    QVERIFY(service->openProjectAsync(path));
+    QTRY_VERIFY_WITH_TIMEOUT(entered->load(), 10000);
+    QElapsedTimer clock;
+    clock.start();
+    delete service;
+    const qint64 elapsed = clock.elapsed();
+    QVERIFY(elapsed >= 1500);
+    QVERIFY(elapsed < 5000);
+    hold->store(false);
+    QTRY_VERIFY_WITH_TIMEOUT(left->load(), 5000);
+    QVERIFY(owned.isNull());
+  }
+  void drainedTaskServiceDestructorDoesNotBlock() {
+    PaleoTaskService tasks;
+    QElapsedTimer clock;
+    clock.start();
+    QPointer<QgsProject> owned;
+    {
+      QgisProjectService service;
+      service.setTaskService(&tasks);
+      owned = service.project();
+    }
+    QVERIFY(clock.elapsed() < 1000);
+    QVERIFY(owned.isNull());
   }
 };
 int main(int argc, char **argv) {

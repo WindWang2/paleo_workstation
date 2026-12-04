@@ -280,9 +280,11 @@ void TestI5CapabilityInspection::describeToolReflectsRealContractAndHonestRelati
   const auto sections = payloadJson(query).value("sections").toObject();
   const auto route = sections.value("route").toObject();
   QCOMPARE(route.value("status").toString(), QStringLiteral("static_route_registered"));
-  // 空探针实参走 dispatch 早退分支时不虚构 target（target_note 说明取法）。
-  QVERIFY(route.contains(QStringLiteral("target")) ||
-          route.contains(QStringLiteral("target_note")));
+  // #1130：用户可见 route 不回显内部 dispatch.target。
+  QVERIFY(!route.contains(QStringLiteral("target")));
+  QVERIFY(route.contains(QStringLiteral("target_note")));
+  QVERIFY(!route.value(QStringLiteral("target_note")).toString().contains(QStringLiteral("workflow/")));
+  QVERIFY(!route.value(QStringLiteral("target_note")).toString().contains(QStringLiteral(".h:")));
   // AiToolSpec-only：不伪造 capabilityId（resolveAlias 无命中——真实冲突
   // 时同一路径报 alias_collision，注册表当前无冲突项，见 aliasCollisions）。
   const auto related = sections.value("related").toObject();
@@ -435,6 +437,10 @@ void TestI5CapabilityInspection::checkToolCandidateReturnsRealValidatorIssues() 
   const auto validCheck = payloadJson(valid).value("check").toObject();
   QCOMPARE(validCheck.value("route").toObject().value("status").toString(),
            QStringLiteral("routed"));
+  QVERIFY(!validCheck.value("route").toObject().contains(QStringLiteral("target")));
+  QVERIFY(!validCheck.value("route").toObject().value("target_note").toString().contains(QStringLiteral("workflow/")));
+  QVERIFY(!validCheck.value("route").toObject().value("note").toString().contains(QStringLiteral(".h:")));
+  QCOMPARE(validCheck.value("target").toString(), QStringLiteral("tool"));
   QCOMPARE(validCheck.value("parameterAssessment").toObject().value("status").toString(),
            QStringLiteral("valid"));
   // 只读工程 + Read 效果 → policy allowed；runtime 恒 not_checked（并存不折算）。

@@ -1,11 +1,13 @@
 // 层：功能
 #pragma once
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QString>
 #include <QStringList>
 #include <QVector>
 #include <memory>
+#include <qgsfeatureid.h>
 #include <vector>
 #include <glm/glm.hpp>
 #include <qgspointxy.h>
@@ -39,6 +41,8 @@ class SeismicMapLink : public QObject
 
     void setSeismicLayer(QgsVectorLayer *lineLayer, const QString &idField = QStringLiteral("line_id"));
     QgsVectorLayer *seismicLayer() const;
+    // 选择同步的 ID→FID 索引重建次数（缓存命中不再整层扫描）。
+    int identityIndexBuilds() const { return m_indexBuilds; }
 
     // I4（W3）：可信井来源隔离——井域 origin（井层回声/数据页/预览页/
     // Agent 导航/井层重绑恢复）的选择载荷只含井业务 ID，不得触发地震线层
@@ -105,10 +109,15 @@ class SeismicMapLink : public QObject
   private:
     void extractMappedRoute(const QVector<QgsPointXY> &mapPoints,const QString &title,
                             const QStringList &wellIds,const std::vector<seismic::SectionWellInfo> &sectionWells);
+    void invalidateIndex();
+    void rebuildIndex();
     QPointer<QgsMapCanvas> m_canvas;
     SelectionContext *m_ctx;
     QPointer<QgsVectorLayer> m_layer;
     QString m_idField;
+    QHash<QString, QgsFeatureIds> m_identityIndex;
+    bool m_indexDirty = true;
+    int m_indexBuilds = 0;
 
     QgsVertexMarker *m_cursorMarker = nullptr;
     SurveyGridGeometry m_gridGeom;

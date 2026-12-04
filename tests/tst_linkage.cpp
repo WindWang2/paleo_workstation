@@ -8,7 +8,10 @@
 #include <qgsvectorlayer.h>
 
 #include "../src/linkage/selectioncontext.h"
+#include "../src/linkage/seismicmaplink.h"
 #include "../src/linkage/wellmaplink.h"
+#include <qgsfield.h>
+#include <qgsgeometry.h>
 
 // linkage/ acceptance (§41.3 broadcast hub + §31 well–map linkage).
 // Fixture: testdata/golden.gpkg 'wells' — fid 1..3, id="1..3", well="W1..W3".
@@ -291,6 +294,90 @@ private slots:
     QCOMPARE(ids.size(), 2);
     QVERIFY(ids.contains(QStringLiteral("W1")));
     QVERIFY(ids.contains(QStringLiteral("W3")));
+  }
+
+  // #963：地震线选择走 ID→FID 缓存。增删改与字段更新使索引失效；
+  // 第二次同步不得重扫。换层不恢复选择。
+  void seismicSelectionUsesIdentityIndex()
+  {
+    QgsVectorLayer layer(QStringLiteral("Point?crs=EPSG:4326&field=line_id:string"),
+                         QStringLiteral("lines"), QStringLiteral("memory"));
+    QVERIFY(layer.isValid());
+    // QGIS 4：QgsVectorLayer::addFeature 没有编辑缓冲就直接返回 false。
+    const auto addLine = [&](QgsVectorLayer &target, const QString &id) -> bool {
+      QgsFeature feature(target.fields());
+      feature.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(1, 2)));
+      feature.setAttribute(target.fields().indexOf(QStringLiteral("line_id")), id);
+      const bool opened = !target.isEditable();
+      if (opened && !target.startEditing())
+        return false;
+      if (!target.addFeature(feature))
+        return false;
+      return !opened || target.commitChanges();
+    };
+    QVERIFY(addLine(layer, QStringLiteral("L1")));
+    QVERIFY(addLine(layer, QStringLiteral("L1")));
+    QVERIFY(addLine(layer, QStringLiteral("L2")));
+
+    SelectionContext context;
+    SeismicMapLink link(nullptr, &context);
+    link.setSeismicLayer(&layer, QStringLiteral("line_id"));
+    QCOMPARE(link.identityIndexBuilds(), 0);
+
+    context.setSelection({QStringLiteral("L1")}, QStringLiteral("horizon"));
+    QCOMPARE(layer.selectedFeatureIds().size(), 2);
+    QCOMPARE(link.identityIndexBuilds(), 1);
+    context.setSelection({QStringLiteral("L2")}, QStringLiteral("horizon"));
+    QCOMPARE(layer.selectedFeatureIds().size(), 1);
+    QCOMPARE(link.identityIndexBuilds(), 1);
+    context.setSelection({}, QStringLiteral("horizon"));
+    QVERIFY(layer.selectedFeatureIds().isEmpty());
+    QCOMPARE(link.identityIndexBuilds(), 1);
+
+    QVERIFY(addLine(layer, QStringLiteral("L3")));
+    context.setSelection({QStringLiteral("L3")}, QStringLiteral("horizon"));
+    QCOMPARE(link.identityIndexBuilds(), 2);
+    QCOMPARE(layer.selectedFeatureIds().size(), 1);
+
+    QVERIFY(layer.startEditing());
+    const int idField = layer.fields().indexOf(QStringLiteral("line_id"));
+    QVERIFY(layer.changeAttributeValue(*layer.selectedFeatureIds().constBegin(), idField,
+                                       QStringLiteral("L9")));
+    QVERIFY(layer.commitChanges());
+    context.setSelection({QStringLiteral("L9")}, QStringLiteral("horizon"));
+    QCOMPARE(link.identityIndexBuilds(), 3);
+    QCOMPARE(layer.selectedFeatureIds().size(), 1);
+
+    QVERIFY(layer.startEditing());
+    QVERIFY(layer.deleteFeature(*layer.selectedFeatureIds().constBegin()));
+    QVERIFY(layer.commitChanges());
+    context.setSelection({}, QStringLiteral("panel"));
+    QVERIFY(layer.selectedFeatureIds().isEmpty());
+    QCOMPARE(link.identityIndexBuilds(), 4);
+    context.setSelection({QStringLiteral("L9")}, QStringLiteral("panel"));
+    QVERIFY(layer.selectedFeatureIds().isEmpty());
+    QCOMPARE(link.identityIndexBuilds(), 4);
+
+    QVERIFY(layer.dataProvider()->addAttributes(
+        {QgsField(QStringLiteral("note"), QMetaType::QString)}));
+    layer.updateFields();
+    context.setSelection({QStringLiteral("L2")}, QStringLiteral("panel"));
+    QCOMPARE(link.identityIndexBuilds(), 5);
+    QCOMPARE(layer.selectedFeatureIds().size(), 1);
+
+    QgsVectorLayer replacement(QStringLiteral("Point?crs=EPSG:4326&field=line_id:string"),
+                               QStringLiteral("lines2"), QStringLiteral("memory"));
+    QVERIFY(replacement.isValid());
+    QVERIFY(addLine(replacement, QStringLiteral("L2")));
+    link.setSeismicLayer(&replacement, QStringLiteral("line_id"));
+    QVERIFY(replacement.selectedFeatureIds().isEmpty());
+    QCOMPARE(link.identityIndexBuilds(), 0);
+    context.setSelection({QStringLiteral("L2")}, QStringLiteral("well_map"));
+    QVERIFY(replacement.selectedFeatureIds().isEmpty());
+    QCOMPARE(link.identityIndexBuilds(), 0);
+    context.setSelection({QStringLiteral("L2")}, QStringLiteral("horizon"));
+    QCOMPARE(replacement.selectedFeatureIds().size(), 1);
+    QCOMPARE(link.identityIndexBuilds(), 1);
   }
 };
 

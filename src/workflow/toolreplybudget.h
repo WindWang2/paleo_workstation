@@ -14,6 +14,8 @@ namespace paleo::chat {
 // token 的 2 倍作为字节预算（当前字符近似口径下 ASCII JSON 的保守上界），
 // 再夹在协议最小值与单页上限之间。估算器不是精确 tokenizer——这里只保证
 // 回包字节有界，不宣称等于模型的真实 token 成本。
+// toolTokens 含本轮随请求上送的 tools[] schema（#1129）。6000 仍是整轮上限，
+// schema 与对话历史共用，不能只截历史而把声明算在预算外。
 inline int replyQuotaBytes(int pendingResults, int toolTokens, int historyTokenBudget,
                            int minimumReplyTokens) {
   const int reserved = (pendingResults > 0 ? pendingResults - 1 : 0) * minimumReplyTokens;

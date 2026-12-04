@@ -13,6 +13,8 @@ git clone https://github.com/WindWang2/paleo_workstation.git && cd paleo_worksta
 
 **宿主要求**：Linux x86_64 或 Windows x86_64。当前 Linux 二进制闭包要求 glibc ≥ 2.43，较低版本宿主需在目标系统源码构建；Windows 依赖和运行库须使用同一条 Qt/QGIS 链。各路线的磁盘与工具链要求见 [BUILDING.md](BUILDING.md)。
 
+**Linux 强沙箱快照**（`src/services/pythonprocess_linux_lock.h`）：代码只接受两套已经哈希锁定的宿主，不按发行版名称放行。其一是 bubblewrap 0.12.0 与 systemd 261 (261.2-1-arch)；其二是 bubblewrap 0.13.1 与 systemd 262 (262.1-1-arch)。两套都钉住 `/usr/lib/libseccomp.so.2.6.0`。bwrap、systemctl/systemd-run、libseccomp 缺失，或任一锁定文件哈希不符时，就绪检查给出对应原因并保持 fail-closed。不会为了覆盖更多发行版去掉哈希校验。
+
 ## 开发入口 `./paleo-dev`
 
 | verb | 作用 |

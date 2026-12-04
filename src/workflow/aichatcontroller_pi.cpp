@@ -76,6 +76,7 @@ void AiChatController::startEngineTurn(const QJsonObject &context) {
   }
   m_turnPrompt = buildSystemPrompt(m_turnTools, brief);
   m_toolTokens = estimateTokens(m_turnPrompt) + qMin(config.maxTokens, kHistoryTokenBudget / 2);
+  m_toolTokens += paleo::chat::toolSchemaTokens(m_turnTools);
   m_turnFrozen = true;
   const auto code = paleo::chat::validateInvocationBindings(m_session);
   for (qsizetype index = m_session.messages.size(); index > 0; --index) {
@@ -274,11 +275,13 @@ void AiChatController::onSnapshotActivated(quint64 revision, const QString &dige
   }
   const paleo::chat::StagedToolSelection staged = *m_inFlightBoundarySelection;
   m_inFlightBoundarySelection.reset();
+  const int previousSchemaTokens = paleo::chat::toolSchemaTokens(m_turnTools);
   m_activeSnapshot = staged.snapshot;
   m_turnTools = m_activeSnapshot.specs();
   const QString newPrompt = buildSystemPrompt(m_turnTools, m_projectBrief);
   const int deltaPromptTokens = qMax(0, estimateTokens(newPrompt) - estimateTokens(m_turnPrompt));
-  m_toolTokens += deltaPromptTokens;
+  const int schemaDelta = paleo::chat::toolSchemaTokens(m_turnTools) - previousSchemaTokens;
+  m_toolTokens = qMax(0, m_toolTokens + deltaPromptTokens + schemaDelta);
   m_turnPrompt = newPrompt;
   m_selectionLedger.turnConfigBytesUsed += m_activeSnapshot.wireBytes;
   m_selectionLedger.piRetainedHistoryBytes += staged.deltaHistoryBytes;

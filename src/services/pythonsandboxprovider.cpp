@@ -42,9 +42,18 @@ QJsonObject platformState() {
 #ifdef Q_OS_WIN
   auto state=windowsSandboxReadiness();state["ready"]=false;return state;
 #elif defined(Q_OS_LINUX)
-  return {{"code",QT_VERSION>=QT_VERSION_CHECK(6,7,0)?"ok":"python_sandbox_qt_unsupported"},
+  QString blocker;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+  blocker = linuxSandboxReadinessCode();
+#endif
+  const QString code = blocker.isEmpty()
+      ? QString(QT_VERSION >= QT_VERSION_CHECK(6, 7, 0) ? "ok" : "python_sandbox_qt_unsupported")
+      : blocker;
+  return {{"code", code},
     {"backend","linux-sealed-bwrap-cgroup.v1"},{"checksAtStart",true},{"network",false},{"processDiskWrites",false},
-    {"cpuParallelismLimit",1},{"threadCountEnforced",true},{"ready",false}};
+    {"cpuParallelismLimit",1},{"threadCountEnforced",true},{"ready",false},
+    {"lockedSnapshot", QStringLiteral("bubblewrap 0.12.0 + systemd 261 (261.2-1-arch); "
+                                     "bubblewrap 0.13.1 + systemd 262 (262.1-1-arch); libseccomp.so.2.6.0")}};
 #else
   return unavailable("python_sandbox_unavailable");
 #endif

@@ -85,6 +85,9 @@ QString strongPrepare(const SandboxRequest &request,process_detail::Launch &nati
   return {};
 }
 }
+QString linuxSandboxReadinessCode() {
+  return process_detail::linux_native::linuxHelperLockReason();
+}
 SandboxResult runLinuxSandbox(const SandboxRequest &original) {
   SandboxResult result;
   SandboxRequest request;

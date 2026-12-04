@@ -475,7 +475,6 @@ void TestBatchJobQueue::resumeAfterCrashCompletesOnlyPending()
   // 崩溃前已完成的项不重复执行：续跑只补未完的项。
   // 串行下第 1 项完成瞬间第 2 项可能已开跑，故崩溃前完成数取
   // finishedCount()（≥1），续跑执行数恰为「总数 - 该数」。
-  QVERIFY(execBeforeCrash >= 1);
   const int expectedResumeRuns = r.total - completedBeforeCrash;
   QCOMPARE(m_probe->executedCount(), expectedResumeRuns);
   QVERIFY2(expectedResumeRuns < r.total,

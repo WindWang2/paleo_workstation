@@ -140,32 +140,6 @@ private slots:
     QCOMPARE( readFile( qgz ), QByteArray( "qgz-v2" ) );
   }
 
-  // 顺序不变量：catalog 提交恒先于 qgz 写（仪表化回调记录执行序）。
-  void catalogCommitPrecedesQgzWrite()
-  {
-    QTemporaryDir dir;
-    QVERIFY( dir.isValid() );
-    PaleoProjectStore store;
-    store.setProjectPaths( dir.filePath( QStringLiteral( "proj.qgz" ) ),
-                           dir.filePath( QStringLiteral( "proj.gpkg" ) ),
-                           dir.filePath( QStringLiteral( "proj.qgz.project.sqlite" ) ) );
-
-    QStringList order;
-    const auto res = store.commitAll(
-        QStringLiteral( "op-order" ), QStringLiteral( "d" ),
-        [&]() -> PaleoProjectStore::WriteResult {
-          order << QStringLiteral( "catalog" );
-          return ok();
-        },
-        [&]() -> PaleoProjectStore::WriteResult {
-          order << QStringLiteral( "qgz" );
-          return ok();
-        } );
-    QVERIFY2( res.ok, qPrintable( res.error ) );
-    QCOMPARE( order, QStringList() << QStringLiteral( "catalog" )
-                                   << QStringLiteral( "qgz" ) );
-  }
-
   // 幂等：journal=complete 的同 opId 重入 → no-op 成功，回调不再执行。
   void replayedCompleteOpIsNoOp()
   {

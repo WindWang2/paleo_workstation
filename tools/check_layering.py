@@ -105,7 +105,10 @@ SRC = os.path.join(REPO, "src")
 VOCAB = os.path.join(REPO, "tools", "layering_vocab.json")
 BASELINE = os.path.join(REPO, "tools", "layering-baseline.txt")
 QGS_BASELINE = os.path.join(REPO, "tools", "qgs-audit-baseline.txt")
+PALEO_DATA_BASELINE = os.path.join(REPO, "tools", "paleo-data-include-baseline.txt")
 TRANSITIVE_BASELINE = os.path.join(REPO, "tools", "transitive-baseline.txt")
+IO_ROLE_FORBID = {}
+PALEO_DATA_WHITELIST = set()
 
 
 def load_vocab(path=VOCAB):
@@ -119,6 +122,15 @@ def load_vocab(path=VOCAB):
         ui_meta = set(data["ui_metadata_whitelist"])
         # qgs_audit_whitelist 可缺省（旧词表兼容）：缺省 = 空豁免面，只会更严。
         qgs_wl = set(str(x) for x in data.get("qgs_audit_whitelist", []))
+        global IO_ROLE_FORBID, PALEO_DATA_WHITELIST
+        raw_roles = data.get("io_role_forbidden_includes") or {}
+        IO_ROLE_FORBID = {}
+        if isinstance(raw_roles, dict):
+            for role, names in raw_roles.items():
+                IO_ROLE_FORBID[str(role)] = [
+                    os.path.basename(str(item)).lower() for item in names]
+        PALEO_DATA_WHITELIST = set(
+            str(item) for item in data.get("paleo_data_include_whitelist", []))
     except (OSError, KeyError, TypeError, ValueError) as exc:
         print(f"FAIL 词表 {path} 不可用：{exc}", file=sys.stderr)
         print("       新模块须先登记 tools/layering_vocab.json（scripts/new_module.sh 会同步）。",
@@ -224,6 +236,16 @@ def check_file(path):
         violations.append(("layer-marker-mismatch", 0,
                            f"层标记不匹配：标注为 `// 层：{tag}`，所属目录 `{layer_dir}` 应为 `// 层：{expected_layer}`"))
 
+    # #1027：opt-in。只有头 8 行声明了 io 角色、且词表给出禁表时才查 include。
+    io_role = None
+    if layer_dir == "io" and IO_ROLE_FORBID:
+        role_m = re.search(r"//\s*io\s*角色：\s*(\S+)", "\n".join(lines[:8]))
+        if role_m:
+            io_role = role_m.group(1).strip()
+            if io_role not in IO_ROLE_FORBID:
+                violations.append(("io-role-unknown", 0, f"未知 io 角色 `{io_role}`"))
+                io_role = None
+
     for n, line in enumerate(lines, 1):
         inc = INC_RE.match(line)
         if inc:
@@ -243,6 +265,11 @@ def check_file(path):
                     violations.append(("data-qgis-include", n, line.strip()))
                 elif (LAYERS.get(layer_dir) == "数据" or layer_dir in {"domain", "catalog", "io", "metadata", "services", "algorithms"}) and (LAYERS.get(dst) == "功能" or dst in {"workflow", "linkage", "ai"}):
                     violations.append(("data-functional-include", n, line.strip()))
+
+            if io_role:
+                base = os.path.basename(inc.group(1)).lower()
+                if base in IO_ROLE_FORBID.get(io_role, []):
+                    violations.append(("io-role-include", n, line.strip()))
 
             if layer_dir in QTWIDGETS_BAN:
                 name = inc.group(1)
@@ -830,6 +857,50 @@ def run_qgs_audit(strict=False, baseline_path=None):
     return 0
 
 
+# ---------------- #970：paleo_data 直连冻结（不进已归零的 layering-baseline） ----------------
+# 视图改走 services 入口之后，新的 `#include <paleo_data/...>` 不得再冒出来。
+# 现状文件写入 tools/paleo-data-include-baseline.txt，只缩不涨。白名单为空。
+
+def collect_paleo_data_includes():
+    """直接 include paleo_data/ 的 src 文件（src/ 相对路径，含 src/ 前缀）。"""
+    offenders = set()
+    for path in iter_sources():
+        rel = "src/" + os.path.relpath(path, SRC).replace(os.sep, "/")
+        if rel in PALEO_DATA_WHITELIST:
+            continue
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    inc = INC_RE.match(line)
+                    if inc and "paleo_data/" in inc.group(1).replace("\\", "/"):
+                        offenders.add(rel)
+                        break
+        except OSError:
+            continue
+    return offenders
+
+
+def run_paleo_data_audit(strict=False, baseline_path=None):
+    baseline = load_path_baseline(baseline_path or PALEO_DATA_BASELINE)
+    offenders = collect_paleo_data_includes()
+    new = sorted(offenders - baseline)
+    shrunk = sorted(baseline - offenders)
+    for path in new:
+        print(f"FAIL {path} 直接 include paleo_data/（#970：新代码走已有服务入口，"
+              f"不把 Data Service 会话再散进新文件）")
+    for path in shrunk:
+        print(f"NOTE baseline 可收缩：{path}（已无 paleo_data 直连，请删除该行）")
+    print(f"paleo-data-include：直连 {len(offenders)}（baseline {len(baseline)}，"
+          f"新增 {len(new)}，可收缩 {len(shrunk)}）——现状冻结、只缩不涨。")
+    if new:
+        return 1
+    if strict and shrunk:
+        print(f"\n--strict：paleo_data baseline 有 {len(shrunk)} 条可收缩——"
+              f"收敛后删除对应行再合入。")
+        return 1
+    return 0
+
+
 # ---------------- #984：--link-audit（include 与 target_link_libraries 边一致性闸） ----------------
 # 静态解析 CMakeLists.txt + cmake/*.cmake（跳过 verify-*.cmake）里的
 # add_library / target_sources / target_link_libraries，核对：
@@ -1132,6 +1203,28 @@ def selftest():
         ("services/x.cpp",
          '// 层：功能\n#include <QString>\n',
          {"layer-marker-mismatch"}),
+        # #1027：未声明角色的 io 文件 include 编排头仍绿；声明后越界变红。
+        ("io/plain.cpp",
+         '// 层：数据\n#include "dataimportservice.h"\n',
+         set()),
+        ("io/parser.h",
+         '// 层：数据\n// io 角色：解析\n#include "lasdoc.h"\n',
+         set()),
+        ("io/parser.h",
+         '// 层：数据\n// io 角色：解析\n#include "dataimportservice.h"\n',
+         {"io-role-include"}),
+        ("io/store.h",
+         '// 层：数据\n// io 角色：持久化\n#include "ingestplan.h"\n',
+         {"io-role-include"}),
+        ("io/store.h",
+         '// 层：数据\n// io 角色：持久化\n#include "../metadata/paleoprojectstore.h"\n',
+         set()),
+        ("io/orch.h",
+         '// 层：数据\n// io 角色：导入编排\n#include "../catalog/datacatalog.h"\n',
+         set()),
+        ("io/typo.h",
+         '// 层：数据\n// io 角色：不是角色\n#include <QString>\n',
+         {"io-role-unknown"}),
     ]
 
     global SRC
@@ -1511,15 +1604,42 @@ def selftest():
             if run_link_audit(la_root) != 1:
                 print("SELFTEST FAIL link-audit: CMake 目标链接成环必须红")
                 failures += 1
+    # #970：paleo_data 直连用独立 baseline，不进已归零的 layering-baseline。
+    paleo_cases = 0
+    with tempfile.TemporaryDirectory() as pd_tmp:
+        SRC = pd_tmp
+        os.makedirs(os.path.join(pd_tmp, "ui"))
+        open(os.path.join(pd_tmp, "ui", "a.cpp"), "w", encoding="utf-8").write(
+            '#include <paleo_data/service.h>\n')
+        open(os.path.join(pd_tmp, "ui", "b.cpp"), "w", encoding="utf-8").write(
+            '#include <QString>\n')
+        pd_base = os.path.join(pd_tmp, "pd.txt")
+
+        def pd_rc(text, strict):
+            open(pd_base, "w", encoding="utf-8").write(text)
+            with contextlib.redirect_stdout(io.StringIO()):
+                return run_paleo_data_audit(strict=strict, baseline_path=pd_base)
+
+        paleo_cases = 3
+        if pd_rc("# empty\n", False) != 1:
+            print("SELFTEST FAIL paleo_data: 新直连必须红")
+            failures += 1
+        if pd_rc("src/ui/a.cpp\n", True) != 0:
+            print("SELFTEST FAIL paleo_data: 冻结等值严格应绿")
+            failures += 1
+        if pd_rc("src/ui/a.cpp\nsrc/ui/gone.cpp\n", True) != 1:
+            print("SELFTEST FAIL paleo_data: 可收缩在 strict 下必须红")
+            failures += 1
     BASELINE = orig_baseline
     SRC = orig_src
     if failures:
         print(f"selftest：{failures} 处夹具失败")
         return 1
-    print(f"selftest 通过：{len(cases)} 文件夹具 + 2 词表外置夹具 + "
+    print(f"selftest 通过：{len(cases)} 文件夹具（含 io 角色）+ 2 词表外置夹具 + "
           f"5 strict 语义夹具 + 7 transitive 夹具 + 3 重头出闸夹具 + "
           f"2 symbol-audit 夹具 + 6 transitive 闸门逻辑夹具 + "
-          f"5 transitive 闸门端到端夹具 + 6 qgs-audit 夹具 + 5 link-audit 夹具全部命中预期。")
+          f"5 transitive 闸门端到端夹具 + 6 qgs-audit 夹具 + 5 link-audit 夹具 + "
+          f"{paleo_cases} paleo_data 夹具全部命中预期。")
     return 0
 
 
@@ -1617,7 +1737,10 @@ def main(argv=None):
         if link_audit:
             rc = max(rc, run_link_audit())
         return rc
-    return run_check(strict=strict, baseline_path=baseline)
+    rc = run_check(strict=strict, baseline_path=baseline)
+    # #970：默认路径与 --strict 同时跑 paleo_data 直连闸。不放进 run_check，
+    # 避免 selftest 夹具树（以及已归零的 layering-baseline）被这份冻结清单牵动。
+    return max(rc, run_paleo_data_audit(strict=strict))
 
 
 if __name__ == "__main__":

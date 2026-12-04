@@ -3146,6 +3146,54 @@ private slots:
     QVERIFY(QFileInfo::exists(QDir(dir).filePath(QStringLiteral("f.prj"))));
   }
 
+  // #1126：计划期族成员在复制前消失时，必需成员（.shx）失败不得仍报 Imported，
+  // 且工程目录不留下只有主件的半套 shapefile。
+  void shapefileRequiredMemberCopyFailureIsNotImported()
+  {
+    PaleoTempDir tmp;
+    const QString projectDir = tmp.filePath(QStringLiteral("proj"));
+    QVERIFY(QDir().mkpath(projectDir));
+    auto stack = makeStack(projectDir);
+    QVERIFY(stack != nullptr);
+    DataImportService &svc = *stack->importSvc;
+    DataCatalog *cat = svc.catalog();
+    using Outcome = FolderRowResult::Outcome;
+
+    const QString root = tmp.filePath(QStringLiteral("area"));
+    QVERIFY(QDir().mkpath(root));
+    QVERIFY(writeFile(QDir(root).filePath(QStringLiteral("f.shp")), QByteArrayLiteral("shp-bytes")));
+    QVERIFY(writeFile(QDir(root).filePath(QStringLiteral("f.shx")), QByteArrayLiteral("shx-bytes")));
+    QVERIFY(writeFile(QDir(root).filePath(QStringLiteral("f.dbf")), QByteArrayLiteral("dbf-bytes")));
+    QVERIFY(writeFile(QDir(root).filePath(QStringLiteral("f.prj")), QByteArrayLiteral("prj-bytes")));
+
+    IngestPlan plan = buildIngestPlan(root, *cat);
+    const PlannedItem *fam = nullptr;
+    for (const PlannedItem &it : plan.items)
+      if (it.path.endsWith(QLatin1String("f.shp")))
+        fam = &it;
+    QVERIFY(fam != nullptr);
+    QVERIFY(fam->members.contains(QDir(root).filePath(QStringLiteral("f.shx"))));
+    QVERIFY(QFile::remove(QDir(root).filePath(QStringLiteral("f.shx"))));
+
+    QString err;
+    const auto rows = executeIngestPlan(plan, svc, {}, &err);
+    const auto famRow = std::find_if(rows.begin(), rows.end(), [](const auto &r) {
+      return r.path.endsWith(QLatin1String("f.shp"));
+    });
+    QVERIFY(famRow != rows.end());
+    QCOMPARE(famRow->outcome, Outcome::Failed);
+    QVERIFY(famRow->outcome != Outcome::Imported);
+    QVERIFY(famRow->message.contains(QStringLiteral("族成员复制失败")));
+    QVERIFY(famRow->message.contains(QStringLiteral("f.shx")));
+    for (const CatalogAsset &a : cat->assets())
+      QVERIFY(a.displayName != QStringLiteral("f.shp"));
+    QDirIterator leftover(projectDir,
+                          {QStringLiteral("f.shp"), QStringLiteral("f.shx"),
+                           QStringLiteral("f.dbf"), QStringLiteral("f.prj")},
+                          QDir::Files, QDirIterator::Subdirectories);
+    QVERIFY(!leftover.hasNext());
+  }
+
   // 单文件入口走同一 planner：已注册文件标 duplicateOfVersionId +
   // decision=skip；importProjectFileEx 的「仍导入」语义不变——dedup 结局
   // AlreadyStored + 指回已存在资产。

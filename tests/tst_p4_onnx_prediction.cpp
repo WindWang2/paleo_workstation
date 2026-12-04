@@ -284,11 +284,6 @@ private slots:
     GDALAllRegister();
   }
 
-  void cleanup()
-  {
-    // 同 tst_workflows 安全网：清 singleton-project 遗留。
-  }
-
   // ---- P4-W1：准入探测 ----
 
 #if PALEO_HAVE_ORT

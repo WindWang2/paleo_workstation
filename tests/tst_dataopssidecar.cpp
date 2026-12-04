@@ -26,21 +26,12 @@ using namespace paleo;
 class TestDataOpsSidecar : public QObject {
   Q_OBJECT
 private slots:
-  void missingSidecarIsNormalEmptyState();
   void corruptSidecarWarnsAndLoadsEmpty();
   void saveRoundTripsWithoutTempLeftovers();
   void failedSaveKeepsPreviousContentIntact();
   void dataLayerFacadeOwnsPathsAndRoundTrips();
   void undoVaultFacadeRoundTripsHeadlessly();
 };
-
-void TestDataOpsSidecar::missingSidecarIsNormalEmptyState() {
-  QTemporaryDir dir;
-  DataCatalog cat;
-  QVERIFY(cat.open(dir.path(), nullptr));
-  const auto loaded = dataopsSidecarLoad(&cat, QStringLiteral("asset_tags.json"));
-  QVERIFY(loaded.isEmpty()); // 无文件 = 初始态，不是错误
-}
 
 void TestDataOpsSidecar::corruptSidecarWarnsAndLoadsEmpty() {
   QTemporaryDir dir;

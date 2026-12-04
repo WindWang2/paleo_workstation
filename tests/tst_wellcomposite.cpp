@@ -52,10 +52,6 @@ class TestWellComposite : public QObject
   Q_OBJECT
 
 private slots:
-  void initTestCase()
-  {
-  }
-
   // goal/ui-experience-polish：Ctrl+G 键盘直达跳深度对话框（模态驱动器
   // 关闭——只验可达性）。
   void ctrlGOpensGotoDepthDialog()

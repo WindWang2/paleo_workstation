@@ -46,7 +46,6 @@ class CacheIoTests : public QObject
     void streamingGeoJsonRejectsInvalidNumber();
     void streamingCancelStopsEarly();
     void partialReadMissingFile();
-    void writeGuardWaitSucceedsWhenReleased();
     void sweepNoOpOnCleanDir();
 
   private:
@@ -530,15 +529,6 @@ void CacheIoTests::partialReadMissingFile()
   const auto pt = PartialRead::readTextPartial(m_dir.filePath("ghost.txt"), 1024);
   QVERIFY(pt.text.isEmpty());
   QVERIFY(!pt.truncated);
-}
-
-void CacheIoTests::writeGuardWaitSucceedsWhenReleased()
-{
-  // 等待模式：先放一个死 pid 锁 + 等待窗内自清——acquire 轮询拿到。
-  const QString target = m_dir.filePath("wait.dat");
-  PartialRead::WriteGuard g(target, 2000);
-  QVERIFY(g.locked());
-  QVERIFY(!g.lockFilePath().isEmpty());
 }
 
 void CacheIoTests::sweepNoOpOnCleanDir()

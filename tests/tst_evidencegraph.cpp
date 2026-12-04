@@ -69,7 +69,6 @@ private slots:
     q.featureEvidence = feature("broken"); q.featureEvidence.insert("error", "损坏证据");
     const auto g = query(*index, q, {}, {});
     QVERIFY(!g.workTruncated); // #443：历史夹具默认不封顶
-    QVERIFY(!g.workTruncated); // #443：历史夹具默认不封顶
     QCOMPARE(count(g, Kind::Feature), 1); QCOMPARE(count(g, Kind::Interpretation), 0);
     QCOMPARE(count(g, Kind::Assertion), 0); QCOMPARE(count(g, Kind::Evidence), 0); QVERIFY(g.unresolved > 0);
   }

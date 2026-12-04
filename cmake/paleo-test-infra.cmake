@@ -260,19 +260,27 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_ui_size.py --strict)
   add_test(NAME ui_size_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_ui_size.py --selftest)
-  # #538：函数体规模闸（src/ui 单函数 ≤200 行 + 单文件 ≤1000 行，baseline
-  # 只缩不涨）接入 ctest——与 ui_size（只闸 >1000 行文件）互补：本闸管函数体
-  # 与冻结值回升/可收紧/可收缩四态。接线时已做只缩不涨对账（删 3 行回到阈值
-  # 内 + 下调 5 个冻结值，见 file-budget-baseline.txt 头注）。接线时曾计划把
-  # 残余回升记入 known-reds（#538）；此后基线已收敛，check_file_budget.py
-  # --strict 现为 0 新增、0 回升。known-reds.json 仅保留 linux-perf 观察车道
-  # 的计时项，不再登记 file_budget。本闸按 --strict 绿门运行，不靠上调基线换绿。
+  # #538/#1122/#981：src 各顶层单文件 ≤1000 行、单函数 ≤200 行、物理行
+  # ≤180 字符。src/ui 阈值不放宽。baseline 只缩不涨；--strict 绿门，不靠
+  # 上调已有 ui 冻结值换绿。known-reds.json 不再登记 file_budget。
   add_test(NAME file_budget COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_file_budget.py)
   add_test(NAME file_budget_strict COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_file_budget.py --strict)
   add_test(NAME file_budget_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_file_budget.py --selftest)
+  # #1128：永久 QSKIP/QEXPECT_FAIL 须带原因类别。存量未分类冻结，不把跳过记成通过。
+  add_test(NAME qskip_reasons COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_qskip_reasons.py)
+  add_test(NAME qskip_reasons_strict COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_qskip_reasons.py --strict)
+  add_test(NAME qskip_reasons_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_qskip_reasons.py --selftest)
+  # #967：随包 share/paleo/licenses/<组件> 必须在 NOTICE.md 有条目。不判定项目自身许可。
+  add_test(NAME notice_coverage COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_notice_coverage.py)
+  add_test(NAME notice_coverage_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_notice_coverage.py --selftest)
   # #77：i18n 裸字面量门禁（#44「无 CI 门禁」收口）。脚本按自身位置定位
   # src/，WORKING_DIRECTORY 显式钉源码根作双保险。
   add_test(NAME i18n COMMAND ${PALEO_PYTHON3}

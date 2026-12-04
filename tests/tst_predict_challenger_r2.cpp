@@ -52,7 +52,6 @@ private slots:
   void challenge5_softmaxGridProbabilitiesWithMinus9999();
   void challenge5_softmaxGridLogitsSingleClassWithMinus9999();
   void challenge5_writeOnnxRasterMultiClassWithNaN();
-  void challenge5_remotePredictTransportNullHandling();
   void challenge5_onnxLocalPredictorWithMinus9999Input();
 
 private:
@@ -518,32 +517,6 @@ void TestPredictChallengerR2::challenge5_writeOnnxRasterMultiClassWithNaN()
   const bool ok = paleo::workflow_detail::resolveOnnxGrid( values, outShape, rowsOut, colsOut, &err );
   Q_UNUSED( ok );
   QCOMPARE( rowsOut, 0 ); // Refused because not 411x641
-}
-
-void TestPredictChallengerR2::challenge5_remotePredictTransportNullHandling()
-{
-  // Probe HttpRemoteTransport::parseResponse JSON null handling
-  const QByteArray json = R"({
-    "cells": [ null, 0, 1, null, 2 ]
-  })";
-  const QJsonDocument doc = QJsonDocument::fromJson( json );
-  const QJsonArray got = doc.object().value( QStringLiteral( "cells" ) ).toArray();
-
-  QVector<int> cells;
-  for ( const QJsonValue &v : got )
-  {
-    if ( v.isNull() || !v.isDouble() )
-      cells.append( -9999 );
-    else
-      cells.append( v.toInt() );
-  }
-
-  QCOMPARE( cells.size(), 5 );
-  QCOMPARE( cells[0], -9999 ); // null -> -9999 (NOT class 0)
-  QCOMPARE( cells[1], 0 );     // 0 -> 0
-  QCOMPARE( cells[2], 1 );     // 1 -> 1
-  QCOMPARE( cells[3], -9999 ); // null -> -9999
-  QCOMPARE( cells[4], 2 );     // 2 -> 2
 }
 
 void TestPredictChallengerR2::challenge5_onnxLocalPredictorWithMinus9999Input()

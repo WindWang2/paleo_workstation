@@ -1,11 +1,24 @@
-# file-budget-baseline —— 视图层规模现状冻结清单（#502，tools/check_file_budget.py）。
-# 格式：每行 `<src 相对路径>:<kind>:<冻结值>`，kind = file（单文件 >1000 行）
-# 或 fn:<函数名>（函数体 >200 行，行数含起止行）。
-# 语义（只缩不涨，与 layering/qgs-audit baseline 同族）：
-#   - baseline 外的新超标 → FAIL；
-#   - 当前值 > 冻结值（回升）→ FAIL；
-#   - 当前值 < 冻结值（仍超标）→ NOTE 可收紧（--strict 红——防「瘦了又胖回去」）；
-#   - 回到阈值内 → NOTE 可收缩删行（--strict 红）。
+# file-budget-baseline —— src 各顶层规模现状冻结清单（#502/#1122/#981，tools/check_file_budget.py）。
+# 格式：每行 `<src 相对路径>:<kind>:<冻结值>`。
+# kind = file（单文件 >1000 行）| fn:<函数名>（函数体 >200 行，含起止行）
+#        | long（该文件物理行长度 >180 字符的条数，#981）。
+# 语义（只缩不涨）：baseline 外新超标 FAIL；当前值 > 冻结值 FAIL；
+# 当前值 < 冻结值（仍超标）--strict 可收紧；回到阈值内 --strict 可收缩删行。
+# 扫描面：src 下每个顶层目录（#1122）。src/ui 的 1000/200 阈值与判定不放宽。
+# long 冻结的是条数。2026-12-04 按实测初冻当时已超限的非 ui 文件/函数与超长行，
+# 不抬已有 ui 冻结值，不拆文件换绿。以下保留 #502/#538/#554 原始注记。
+# 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
+# 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
+# 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
+# startAttributeVolume 487→496、startTimeSliceAttribute 451→460；
+# constraintfactorjobs_factor.cpp file 1569→1587、generateFactor 288→294、
+# generateStructuralFactor 398→403；constraintworkflow.cpp file 1974→2007；
+# mappingworkbench_impact.cpp file 1644→1646、computeImpactWith 239→241；
+# mappingworkbench_predict.cpp fn:predict 423→431。
+# 同期缩短并下调：paleoalgorithms.cpp file 1359→1358、processAlgorithm 621→620；
+# capabilitygateway.cpp file 1165→1162；mappingworkbench_edit.cpp file 1173→1153
+# （long 回到阈值内，删行）；mappingworkbench_predict.cpp file 1076→1058
+# （long 删行）；attachConstraintPage 646→640。
 # 阈值（1000/200）不放宽；拆分先例：方向 96/97（ctor 编排主文件 + 域 TU +
 # *_internal.h）。TOP5 拆分（seismic3dviewpanel / entitypanel /
 # wellsectionpanel / mappingworkbenchpage，另 io/segyreader.cpp 非本闸范围）
@@ -85,3 +98,283 @@ src/ui/wellsection/wellsectiondialogs.cpp:fn:WellSectionTracksDialog:256
 src/ui/wellsection/wellsectionpanel.cpp:file:1502
 src/ui/wellsection/wellsectionpanel.cpp:fn:WellSectionPanel:425
 src/ui/welltops/welltopseditordialog.cpp:file:1006
+src/ai/chat/curveexpressiontools.cpp:long:2
+src/ai/chat/domaintools.cpp:file:1060
+src/ai/chat/domaintools.cpp:fn:builtinAiToolSpecs:283
+src/ai/chat/domaintools.cpp:fn:dispatchAiTool:221
+src/ai/chat/domaintools.cpp:long:5
+src/ai/chat/llmclient.cpp:fn:send:209
+src/ai/chat/mapdisplaytools.cpp:long:5
+src/ai/chat/mapobservationtools.cpp:long:4
+src/ai/chat/navigationtools.cpp:long:6
+src/ai/chat/operationdiscoverytools.cpp:long:1
+src/ai/chat/operationtools.cpp:long:2
+src/ai/chat/petrophystools.cpp:long:2
+src/ai/chat/pythonanalysistools.cpp:long:7
+src/ai/chat/seismicdisplaytools.cpp:fn:appendAgentSeismicDisplayTools:256
+src/ai/chat/seismicdisplaytools.cpp:fn:validateSeismicDisplayArguments:270
+src/ai/chat/synthetictools.cpp:long:3
+src/ai/chat/traceinversiontools.cpp:long:3
+src/ai/chat/unitonnxtools.cpp:long:1
+src/ai/chat/wellclustertools.cpp:long:2
+src/ai/chat/welldisplaytools.cpp:fn:appendAgentWellDisplayTools:242
+src/ai/chat/welldisplaytools.cpp:fn:validateWellDisplayArguments:235
+src/ai/chat/wellsectiondisplaytools.cpp:fn:appendAgentWellSectionDisplayTools:222
+src/ai/horizonsuggest.cpp:fn:suggestHorizonTracking:207
+src/ai/onnxpredictionservice.cpp:fn:loadModelMeta:339
+src/ai/tileinference.cpp:fn:runTileInference:244
+src/algorithms/cluster/cluster.cpp:fn:gmm:202
+src/algorithms/curveexpr.cpp:file:1030
+src/algorithms/distancetransform.cpp:fn:processAlgorithm:264
+src/algorithms/distancetransform.cpp:long:1
+src/algorithms/evolution/compare.cpp:fn:compareFacies:298
+src/algorithms/faciesmapping/candidateboundaries.cpp:fn:extractCandidateRegions:248
+src/algorithms/faciesmapping/faciesqa.cpp:fn:runFaciesQa:434
+src/algorithms/faciespolygonize.cpp:file:1710
+src/algorithms/faciespolygonize.cpp:fn:processAlgorithm:309
+src/algorithms/faciespolygonize.cpp:long:1
+src/algorithms/faultsurface/faultsurface.cpp:file:1231
+src/algorithms/faultsurface/faultsurface.cpp:fn:buildFaultSurface:243
+src/algorithms/geostat/sgs.cpp:fn:sgs:495
+src/algorithms/geostat/sgs3.cpp:fn:sgs3:380
+src/algorithms/geostat/variogram.cpp:fn:experimentalVariogram:204
+src/algorithms/gridsolver.cpp:fn:solveMinimumCurvature:426
+src/algorithms/inversion/lowfreq.cpp:fn:lowFreqImpedance:213
+src/algorithms/inversion/sparse.cpp:fn:sparseSpikeInversion:220
+src/algorithms/mincurvature.cpp:fn:processAlgorithm:241
+src/algorithms/paleoalgorithms.cpp:file:1358
+src/algorithms/paleoalgorithms.cpp:fn:processAlgorithm:620
+src/algorithms/singlefactor/contouravoidance.cpp:fn:avoidContourBuffers:209
+src/algorithms/singlefactor/fieldcontours.cpp:file:1305
+src/algorithms/singlefactor/fieldcontours.cpp:fn:buildMesh:203
+src/algorithms/singlefactor/localdirectionalgorithm.cpp:file:1515
+src/algorithms/singlefactor/localdirectionalgorithm.cpp:fn:processAlgorithm:325
+src/algorithms/singlefactor/localidw.cpp:file:1303
+src/algorithms/singlefactor/localidw.cpp:fn:evaluateBatch:442
+src/algorithms/singlefactor/localidw.cpp:fn:evaluateLocalIdw:297
+src/algorithms/singlefactor/structural.cpp:fn:buildStructuralSurface:437
+src/algorithms/singlefactor/structuralalgorithm.cpp:fn:processAlgorithm:527
+src/algorithms/stratgrid/objectmodel.cpp:fn:placeObjects:221
+src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
+src/app/appcontext.cpp:file:1034
+src/app/appcontext.cpp:fn:AppContext:366
+src/app/appcontext.cpp:fn:bindProjectOpened:285
+src/app/main.cpp:fn:main:466
+src/app/mkproject.cpp:file:1082
+src/app/mkproject.cpp:fn:main:381
+src/app/mkproject.cpp:fn:runManifest:266
+src/catalog/areasource_delta_apply.cpp:long:1
+src/catalog/datacatalog_projection.cpp:long:1
+src/domain/constraintsemantics.cpp:fn:decideByMethod:229
+src/domain/documentrelation.cpp:long:7
+src/domain/documentsource.h:long:1
+src/domain/evidenceconflict.cpp:fn:analyze:323
+src/domain/interpretationevidence.cpp:long:3
+src/domain/litholexicon.cpp:long:1
+src/domain/welltopsedit.cpp:fn:validate:207
+src/io/attrgridout.cpp:fn:writeTimeSliceGeoTiff:243
+src/io/constraintstore.cpp:file:1162
+src/io/constraintstore.cpp:fn:migrateLegacyCrsLocked:229
+src/io/cuttingsdoc.cpp:fn:parseTextCuttings:308
+src/io/dataimport_file.cpp:fn:importOneFile:386
+src/io/dataimport_folder.cpp:fn:produceItem:204
+src/io/dlisparser.cpp:file:1595
+src/io/dlisparser.cpp:fn:parseEflr:301
+src/io/dlisparser.cpp:fn:walk:338
+src/io/horizonnativegrid.cpp:long:1
+src/io/ingestplan.cpp:file:1052
+src/io/lasparser.cpp:file:1257
+src/io/lisparser.cpp:file:1333
+src/io/lisparser.cpp:fn:walkRecords:420
+src/io/originalpackage.cpp:fn:validSegment:268
+src/io/outsourceworkbook.cpp:file:1613
+src/io/perffixtures.cpp:long:1
+src/io/projectsetupmaps.cpp:long:1
+src/io/projectsetupscan.cpp:long:1
+src/io/segyreader.cpp:file:1769
+src/io/sfpkgreader.cpp:fn:readSfPackage:211
+src/io/streaming.cpp:fn:feed:207
+src/io/wellcompositexml.cpp:file:1135
+src/io/wellcompositexml.cpp:fn:parseComprehensiveWellDevice:505
+src/io/wellcompositexml.cpp:fn:writeComprehensiveWellXml:214
+src/io/wellcompositexml.cpp:long:2
+src/io/welltable.cpp:long:2
+src/io/welltableprojection.cpp:long:1
+src/io/welltabletext.cpp:long:1
+src/metadata/mapsnapshot.cpp:long:1
+src/metadata/mapversionstore.cpp:file:1343
+src/metadata/nativereference.cpp:long:2
+src/qgis/geologicalmaplayout.cpp:long:1
+src/qgis/layoutexport.cpp:file:1063
+src/qgis/layoutexport.cpp:fn:buildHorizonMapLayout:220
+src/qgis/layoutexport.cpp:fn:exportLayout:239
+src/qgis/mappingartifactwriter.cpp:file:1024
+src/qgis/qgislayerservice.cpp:long:1
+src/qgis/qgisstyleservice.cpp:file:1029
+src/qgis/seismicwellcalibration.cpp:long:1
+src/qgis/wellattributestore.cpp:file:1004
+src/selfcheck/perfgroup.cpp:fn:runAll:222
+src/services/analysisunitcontext.cpp:long:1
+src/services/commandspec.cpp:long:8
+src/services/curveexpressioncontract.cpp:fn:decodeCurveExpressionRequest:231
+src/services/curveexpressionresult.cpp:fn:computeCurveExpression:436
+src/services/datagraph.cpp:file:1060
+src/services/datagraph.cpp:fn:buildIndex:330
+src/services/datagraph.cpp:fn:query:478
+src/services/datagraph.cpp:long:1
+src/services/documentrelationresolver.cpp:long:2
+src/services/faciesclassificationservice.cpp:fn:classify:215
+src/services/petrophysatomresult.cpp:fn:computePetrophysCurve:224
+src/services/petrophyscomputeservice.cpp:file:1371
+src/services/petrophyscomputeservice.cpp:fn:computeWell:214
+src/services/petrophyscomputeservice.cpp:fn:loadWellCurves:231
+src/services/previewdoc.cpp:file:1269
+src/services/previewdoc.cpp:long:1
+src/services/projectquery_curves.cpp:long:2
+src/services/pythongenerated.cpp:long:1
+src/services/pythonnumerictable_selection.cpp:long:1
+src/services/pythonoutputjson.cpp:long:1
+src/services/pythonprocess_linux_lock.h:long:1
+src/services/pythonprocess_windows_launch.cpp:long:4
+src/services/pythonruntime_probe.cpp:long:1
+src/services/pythonseismictrace_metadata.cpp:long:5
+src/services/pythonseismictrace_selection.cpp:long:5
+src/services/seismicdataaccess.cpp:long:6
+src/services/seismicdataaccess.h:long:3
+src/services/seismicsectionhorizons.cpp:long:1
+src/services/seismictaskservice_attr.cpp:file:1210
+src/services/seismictaskservice_attr.cpp:fn:startAttributeVolume:496
+src/services/seismictaskservice_attr.cpp:fn:startTimeSliceAttribute:460
+src/services/seismictaskservice_data.cpp:long:2
+src/services/seismictaskservice_interp.cpp:file:1323
+src/services/seismictaskservice_interp.cpp:fn:startVolumePropagation:257
+src/services/seismictaskservice_slice.cpp:file:1104
+src/services/seismictaskservice_slice.cpp:fn:startAttributeSlice:411
+src/services/seismictaskservice_slice.cpp:long:1
+src/services/seismictaskservice_transcode.cpp:fn:startPagedTranscodeImpl:230
+src/services/seismictaskservice_transcode.cpp:long:1
+src/services/synthetictraceinputs.cpp:fn:materializeSyntheticTracePlan:271
+src/services/traceinversionresult.cpp:fn:computeTraceRelativeInversion:316
+src/services/wellclusterresult.cpp:fn:computeWellClusterOutputs:250
+src/ui/correlation/petrophyspanel.cpp:long:1
+src/ui/datapreview/datapreviewtabs_content.cpp:long:1
+src/ui/datapreview/datapreviewtabseismic.cpp:long:5
+src/ui/decorations/paleodecorations.cpp:long:1
+src/ui/dialogs/dataserviceimportwizard.cpp:long:1
+src/ui/dialogs/geologicalexportdialog.cpp:long:1
+src/ui/dialogs/importsourcedialog.cpp:long:6
+src/ui/dialogs/projectsetupdialog.cpp:long:10
+src/ui/edittools/editingtoolbar.cpp:long:1
+src/ui/evolution/evolutionplayerpanel.cpp:long:1
+src/ui/help/whatsthiscatalog.cpp:long:1
+src/ui/layers/layerpropertiesdialog.cpp:long:1
+src/ui/layout/layoutitempanel.cpp:long:1
+src/ui/pages/constraintpage_interpolation.cpp:long:4
+src/ui/pages/constraintpage_wellfactors.cpp:long:2
+src/ui/pages/datagraphpanels.cpp:long:1
+src/ui/pages/entitypanel.cpp:long:1
+src/ui/pages/mappingbasemapselector.cpp:long:1
+src/ui/pages/mappingworkbenchpage.cpp:long:5
+src/ui/pages/stratigraphypage.cpp:long:10
+src/ui/pages/stratigraphypage_controls.cpp:long:15
+src/ui/pages/stratigraphypage_editors.cpp:long:16
+src/ui/pages/stratigraphypage_options.cpp:long:1
+src/ui/pages/stratigraphypage_preview.cpp:long:1
+src/ui/pages/stratigraphypage_results.cpp:long:10
+src/ui/pages/stratigraphypage_settings.cpp:long:14
+src/ui/pages/stratigraphypage_templates.cpp:long:6
+src/ui/pages/stratigraphypage_view.cpp:long:2
+src/ui/pages/stratigraphyresultplot.cpp:long:1
+src/ui/paleomainwindow_docks.cpp:long:1
+src/ui/paleomainwindow_paleomaps.cpp:long:1
+src/ui/paleotheme.cpp:long:2
+src/ui/seismic3d/seismic3dviewpanel.cpp:long:4
+src/ui/seismicsection/seismicsectiondock_setup.cpp:long:2
+src/ui/seismicsection/timedepthalignmentdialog.cpp:long:4
+src/ui/wellcomposite/curveconfigdialog.cpp:long:3
+src/ui/wellcomposite/trackpatterns.cpp:long:1
+src/ui/wellcomposite/wellpositionlegendwidget.cpp:long:1
+src/workflow/agentcapabilityinspection.cpp:fn:runDescribe:242
+src/workflow/agentnavigation.cpp:fn:run:219
+src/workflow/aiassistworkflow.cpp:fn:writeTileProducts:215
+src/workflow/aichattoolrunner.cpp:fn:startNext:235
+src/workflow/aichattoolrunner_curveexpression.cpp:fn:runCurveExpressionRead:314
+src/workflow/aichattoolrunner_petrophys.cpp:fn:runPetrophysCurveRead:203
+src/workflow/aichattoolrunner_readiness.cpp:fn:readinessForSpecInContext:289
+src/workflow/aichattoolrunner_readiness.cpp:long:1
+src/workflow/aichattoolrunner_synthetic.cpp:fn:runSyntheticTraceRead:279
+src/workflow/aichattoolrunner_traceinversion.cpp:fn:runTraceInversionRead:273
+src/workflow/aichattoolrunner_wellcluster.cpp:fn:runWellClusterRead:308
+src/workflow/analysisresultsync.cpp:long:1
+src/workflow/batchjobqueue.cpp:file:1228
+src/workflow/capabilitygateway.cpp:file:1162
+src/workflow/capabilitygateway.cpp:fn:executeSeismic:392
+src/workflow/capabilityhost_native.cpp:long:1
+src/workflow/capabilityrecovery.cpp:long:3
+src/workflow/compositionworkflow.cpp:file:1042
+src/workflow/constraintfactorjobs_contours.cpp:fn:generateCartographicWork:330
+src/workflow/constraintfactorjobs_factor.cpp:file:1587
+src/workflow/constraintfactorjobs_factor.cpp:fn:generateFactor:294
+src/workflow/constraintfactorjobs_factor.cpp:fn:generateStructuralFactor:403
+src/workflow/constraintfactorjobs_factor.cpp:fn:runFactorAlgorithm:206
+src/workflow/constraintfactorjobs_geostat.cpp:file:1926
+src/workflow/constraintfactorjobs_geostat.cpp:fn:publishGeostatJob:266
+src/workflow/constraintfactorjobs_geostat.cpp:fn:runGeostatCokriging:250
+src/workflow/constraintfactorjobs_interpretive.cpp:fn:publishInterpretiveContourJob:282
+src/workflow/constraintfactorjobs_localdirection.cpp:fn:publishLocalDirectionJob:210
+src/workflow/constraintwellfactors.cpp:file:1412
+src/workflow/constraintwellfactors.cpp:fn:extractWellFactorsImpl:239
+src/workflow/constraintworkflow.cpp:file:2007
+src/workflow/constraintworkflow.cpp:fn:addConstraintInternal:210
+src/workflow/documentsession_bindings.cpp:long:1
+src/workflow/evidenceinteraction.cpp:long:3
+src/workflow/evolutionworkflow.cpp:fn:analyzePair:283
+src/workflow/faciesclassify.cpp:fn:write:216
+src/workflow/geologicalexport.cpp:fn:start:207
+src/workflow/geologicalexport.cpp:long:3
+src/workflow/geostatatomoperation.cpp:fn:capture:224
+src/workflow/horizonbatchexport.cpp:fn:startAsync:235
+src/workflow/inversionworkflow.cpp:fn:computeInversionJob:253
+src/workflow/mappingevidencereview.cpp:file:1319
+src/workflow/mappingevidencereview.cpp:long:1
+src/workflow/mappingworkbench.cpp:file:1361
+src/workflow/mappingworkbench.cpp:fn:styleLayer:238
+src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
+src/workflow/mappingworkbench_edit.cpp:file:1153
+src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
+src/workflow/mappingworkbench_impact.cpp:file:1646
+src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241
+src/workflow/mappingworkbench_impact.cpp:fn:recomputePlan:220
+src/workflow/mappingworkbench_predict.cpp:file:1058
+src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:398
+src/workflow/mappingworkbench_predict.cpp:fn:predict:431
+src/workflow/mappingworkflow.cpp:file:1161
+src/workflow/mappingworkflow.cpp:fn:runThicknessChain:285
+src/workflow/paleomaplibrary.cpp:long:1
+src/workflow/pichatbridge.cpp:long:1
+src/workflow/predictionworkflow.cpp:file:1085
+src/workflow/predictionworkflow.cpp:fn:computePredictionJob:213
+src/workflow/predictionworkflow.cpp:fn:preparePredictionJob:292
+src/workflow/projectsetup_area.cpp:long:2
+src/workflow/propertymodelworkflow.cpp:file:1482
+src/workflow/propertymodelworkflow.cpp:fn:computeSnapshot:343
+src/workflow/pythongeneratedoperation.cpp:long:2
+src/workflow/pythongeneratedoutputoperation.cpp:long:1
+src/workflow/pythongeneratedoutputworker.cpp:long:1
+src/workflow/pythonnumerictableoperation.cpp:long:1
+src/workflow/pythonscriptworker.cpp:long:1
+src/workflow/pythonseismictraceoperation.cpp:long:2
+src/workflow/realizationworkflow.cpp:file:1385
+src/workflow/realizationworkflow.cpp:fn:deriveAllStatisticsAsync:348
+src/workflow/realizationworkflow.cpp:fn:deriveStatistics:226
+src/workflow/realizationworkflow.cpp:fn:differenceOfMeansAsync:263
+src/workflow/sectionworkbench.cpp:fn:sectionWells:245
+src/workflow/stratigraphygeometry.cpp:long:8
+src/workflow/stratigraphyworkflow.cpp:long:11
+src/workflow/stratigraphyworkflow_edit.cpp:long:1
+src/workflow/stratigraphyworkflow_settings.cpp:long:1
+src/workflow/surfacegridding.cpp:fn:gridHorizonText:252
+src/workflow/wellfaciesworkflow.cpp:long:1
+src/workflow/wellpredictionservice.cpp:fn:prepare:205
+src/workflow/wellsectionworkflow.cpp:file:1291
+src/workflow/wellsitingworkflow.cpp:file:1559

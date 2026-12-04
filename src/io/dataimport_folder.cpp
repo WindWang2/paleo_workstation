@@ -598,8 +598,13 @@ DataImportService::produceItem(ImportSession &s, const PlannedItem &item, QStrin
                       : (item.note.isEmpty() ? QStringLiteral("已跳过")
                                              : item.note);
     // shp 族补齐：重复跳过的族顺带把缺的成员拷进已注册版本目录（幂等修复）。
-    if (!item.members.isEmpty() && !item.duplicateOfVersionId.isEmpty())
-      copyBundleMembersIntoVersion(s, item, item.duplicateOfVersionId, &row.message);
+    // 必需成员复制失败是错误结果，不能仍以跳过成功返回。
+    if (!item.members.isEmpty() && !item.duplicateOfVersionId.isEmpty() &&
+        !copyBundleMembersIntoVersion(s, item, item.duplicateOfVersionId, &row.message))
+    {
+      row.outcome = FolderRowResult::Outcome::Failed;
+      return row;
+    }
     if (!item.duplicateOfVersionId.isEmpty())
     {
       const auto existing = cat->versionById(item.duplicateOfVersionId);
@@ -624,8 +629,13 @@ DataImportService::produceItem(ImportSession &s, const PlannedItem &item, QStrin
       row.outcome = FolderRowResult::Outcome::Skipped;
       row.message = QStringLiteral("已在库，幂等跳过");
       row.assetId = hit.assetId;
-      if (!item.members.isEmpty())
-        copyBundleMembersIntoVersion(s, item, hit.id, &row.message);
+      if (!item.members.isEmpty() &&
+          !copyBundleMembersIntoVersion(s, item, hit.id, &row.message))
+      {
+        row.outcome = FolderRowResult::Outcome::Failed;
+        row.assetId.clear();
+        return row;
+      }
       appendStoredWellReport(hit);
       return row;
     }
@@ -686,9 +696,11 @@ DataImportService::produceItem(ImportSession &s, const PlannedItem &item, QStrin
                       : row.message + QStringLiteral("；") +
                             summary.notes.join(QStringLiteral("；"));
 
-  // shp 族：主件入库成功后把其余成员拷进同一受管 RAW 版本目录。
-  // 必需成员失败不得仍报 Imported，并回滚本行刚写入的暂存版本。
-  if (!item.members.isEmpty() && res.outcome == ImportOutcome::Imported)
+  // shp 族：主件入库或同字节命中后，把其余成员拷进同一受管 RAW 版本目录。
+  // 必需成员失败不得仍报 Imported。本行新建的版本回滚；已在库的版本不删。
+  if (!item.members.isEmpty() &&
+      (res.outcome == ImportOutcome::Imported ||
+       res.outcome == ImportOutcome::AlreadyStored))
   {
     CatalogVersion raw;
     for (const CatalogVersion &v : cat->versionsForAsset(res.assetId))
@@ -697,13 +709,16 @@ DataImportService::produceItem(ImportSession &s, const PlannedItem &item, QStrin
         raw = v;
         break;
       }
+    // 同字节命中的外链版本没有受管目录，保持原 dedup 成功语义。
+    if (res.outcome == ImportOutcome::AlreadyStored && raw.id.isEmpty())
+      return row;
     // 受管导入必须能定位 RAW 版本才能拷成员；只建索引（外链）则无需拷贝。
     const bool copyOk = raw.id.isEmpty()
                             ? bool(s.linkExternal)
                             : copyBundleMembersIntoVersion(s, item, raw.id, &row.message);
     if (!copyOk)
     {
-      if (rowCheckpoint.isValid())
+      if (res.outcome == ImportOutcome::Imported && rowCheckpoint.isValid())
         paleo::dataimport_detail::rollbackFailedRow(s, rowCheckpoint);
       row.outcome = FolderRowResult::Outcome::Failed;
       row.assetId.clear();

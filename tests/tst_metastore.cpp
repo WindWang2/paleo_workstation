@@ -509,7 +509,7 @@ private slots:
         }
         else
         {
-          QVERIFY(!m.all().isEmpty() ? true : true); // 读面不炸即可
+          (void)m.all(); // 读面不炸即可，不把恒真三元当断言
           QVERIFY2(tablesOf(db).isEmpty(),
                    qPrintable(QStringLiteral("manifest tables: %1 (v=%2)")
                                   .arg(tablesOf(db).join(QLatin1Char(',')))

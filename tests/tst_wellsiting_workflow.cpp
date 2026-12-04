@@ -98,7 +98,6 @@ class TestWellSitingWorkflow : public QObject
     void exports();
     void asyncComputeMatchesSync(); // #820
     void setCatalogDropsInFlightDiagnosis(); // WF-11
-    void cleanupTestCase();
 };
 
 void TestWellSitingWorkflow::initTestCase()
@@ -679,10 +678,6 @@ void TestWellSitingWorkflow::setCatalogDropsInFlightDiagnosis()
   QVERIFY(a.wf.lastDiagnosisSummary().isEmpty());
   QVERIFY(!QFile::exists(
       dest.dir.filePath(QStringLiteral("artifacts/layers/wellsiting_holes.gpkg"))));
-}
-
-void TestWellSitingWorkflow::cleanupTestCase()
-{
 }
 
 int main( int argc, char *argv[] )

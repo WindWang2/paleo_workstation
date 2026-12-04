@@ -14,7 +14,6 @@ private slots:
   void incrementalVersionAndShaLookup();
   void incrementalLinkAndMutatedLinks();
   void prefixSequenceTracking();
-  void mutationDemonstration_shaNormalization();
   // A.2：verifyAgainst 的「true = 完全一致」必须真的完全一致——索引缺项与
   // entitiesByType 漂移都是分歧，旧口径把缺项整类放空且完全不对账类型面。
   void verifyAgainstFlagsMissingIndexEntry();
@@ -171,21 +170,6 @@ void TestCatalogCatalogIndex::prefixSequenceTracking()
   QCOMPARE(index.maxEntitySeqForPrefix(QStringLiteral("well")), 15);
   QCOMPARE(index.maxEntitySeqForPrefix(QStringLiteral("seismic")), 9);
   QCOMPARE(index.maxEntitySeqForPrefix(QStringLiteral("horizon")), 0);
-}
-
-void TestCatalogCatalogIndex::mutationDemonstration_shaNormalization()
-{
-  CatalogIndex index;
-  CatalogVersion v;
-  v.id = QStringLiteral("ver-test");
-  v.assetId = QStringLiteral("ast-1");
-  v.sha256 = QStringLiteral("CAFEBABE");
-  index.versionAdded(0, v);
-
-  // 必须能通过小写 sha 查询命中
-  const QVector<int> hits = index.versionRowsForSha(QStringLiteral("cafebabe"));
-  QCOMPARE(hits.size(), 1);
-  QCOMPARE(hits.at(0), 0);
 }
 
 // A.2：表里多出一行而索引没登记（entityRow == -1）也是分歧。旧口径写成

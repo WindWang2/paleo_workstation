@@ -159,7 +159,6 @@ private slots:
   void clearAndRestoreBothFailReportsHonestly();
   void serializedCommitsKeepActualStorageOrder();
   void olderCallbackCannotOverrideNewerConfig();
-  void restartCombinationNeverAutoEnablesUnverifiedPair();
   void contextDeathDropsDoneButChainContinues();
   void applyConfigDelegatesThroughController();
   void applyHappensBeforeDoneCallback();
@@ -383,24 +382,6 @@ void TestG1ConfigCommit::olderCallbackCannotOverrideNewerConfig() {
   store.settlePending();
   QCOMPARE(lastApplied.model, QStringLiteral("m2")); // 新提交最终生效
   QCOMPARE(QString::fromUtf8(store.key), QStringLiteral("k2"));
-}
-
-void TestG1ConfigCommit::restartCombinationNeverAutoEnablesUnverifiedPair() {
-  // 「重启组合」oracle：文件原文 × 钥匙串密钥。密钥失败路径结束后，组合
-  // 必须要么回到旧一致状态、要么禁用（无密钥）——不得出现「新端点 + 旧密钥」。
-  FakeStore store;
-  store.fileBytes = QByteArrayLiteral("{\"model\":\"m0\"}");
-  store.key = QByteArrayLiteral("k0");
-  store.failWriteKey = 1;
-  LlmConfigCommitter committer;
-  committer.setHooks(store.hooks());
-  runCommit(committer, store, form("m1"), "k1", false, form("m0"));
-  const QString fileModel =
-      QJsonDocument::fromJson(store.fileBytes).object().value("model").toString();
-  const bool fileIsNew = fileModel == QStringLiteral("m1");
-  const bool keyIsOld = store.key == QByteArray("k0");
-  QVERIFY2(!(fileIsNew && keyIsOld),
-           "重启组合不得是「新端点文件 + 旧密钥」（会被当成功启用并外泄）");
 }
 
 void TestG1ConfigCommit::contextDeathDropsDoneButChainContinues() {

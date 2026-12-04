@@ -32,7 +32,6 @@ private slots:
     const QString original =
         QStringLiteral("/tmp/paleo 数据/工区 A/line-01_观测.sgy");
     const std::filesystem::path p = paleo::toFsPath(original);
-    QVERIFY(std::filesystem::path(p) == p); // 拷贝构造无副作用
     QCOMPARE(paleo::fromFsPath(p), original);
   }
 

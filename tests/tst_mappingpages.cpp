@@ -657,7 +657,6 @@ class FactorPageTests : public QObject
 {
   Q_OBJECT
   private slots:
-    void constructsWithNullServices(); // 基座冒烟：拆分后类仍可构造
     void registryVocabularyComplete();
     void dualZoneWidgetsAndLegacyNames();
     void generateFactorPayload();
@@ -693,12 +692,6 @@ class FactorPageTests : public QObject
     void wellFactorCacheInvalidatesOnLayerFileEdit(); // U10/S5：wells 图层文件就地编辑后缓存失效
     void parseLevelsAboveCapCountsDropped();       // U9：固定级别数上限——超限 token 按 dropped 计数（UI 层）
 };
-
-void FactorPageTests::constructsWithNullServices()
-{
-  ConstraintPage page(nullptr);
-  QVERIFY(page.findChild<QTableWidget *>(QStringLiteral("thicknessTable")));
-}
 
 void FactorPageTests::registryVocabularyComplete()
 {

@@ -154,6 +154,10 @@ jobs:
           python3 tools/check_ui_tokens.py --selftest
           python3 tools/check_file_budget.py --strict
           python3 tools/check_file_budget.py --selftest
+          python3 tools/check_qskip_reasons.py --strict
+          python3 tools/check_qskip_reasons.py --selftest
+          python3 tools/check_notice_coverage.py
+          python3 tools/check_notice_coverage.py --selftest
           python3 tools/check_i18n.py
           python3 tools/check_i18n.py --selftest
           python3 tools/check_ts_stale.py

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# 视图层规模防增长闸（#502）：src/ui 单文件 ≤1000 行 / 单函数 ≤200 行。
+# 源码规模防增长闸（#502/#1122/#981）：src 各顶层单文件 ≤1000 行 /
+# 单函数 ≤200 行，且物理行 ≤180 字符。src/ui 的阈值与判定不放宽。
 #
 # 用法：
 #   check_file_budget.py [--root PATH] [--baseline PATH] [--strict]
@@ -26,7 +27,7 @@
 # override/final/尾置返回/构造初始化列表的 `{`…`}` 配对块；括号内出现的
 # 块（lambda 实参等）不计。启发式的误差由 baseline 冻结值吸收——名字对
 # 不上的新超标仍会红。行数含起止行（开 `{` 行到配对 `}` 行）。
-"""视图层规模防增长闸（#502）：src/ui 单文件 ≤1000 行 / 单函数 ≤200 行，baseline 只缩不涨。"""
+"""源码规模防增长闸：src 各顶层单文件 ≤1000 行 / 单函数 ≤200 行 / 物理行 ≤180 字符，baseline 只缩不涨。"""
 import argparse
 import re
 import sys
@@ -41,6 +42,10 @@ REPO = Path(__file__).resolve().parents[1]
 BASELINE = REPO / "tools" / "file-budget-baseline.txt"
 FILE_LIMIT = 1000
 FN_LIMIT = 200
+# #981：压成超长单行不能绕过函数行数闸。180 对齐审查里「一行多语句」的
+# 证据；更长的存量行写入 baseline（kind=long，值为该文件超长行条数），
+# 只缩不涨。合法长字符串因此不会在引入闸门时立刻全红。
+LONG_LINE_LIMIT = 180
 
 _CODE_ONLY_RE = re.compile(
     r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', re.S)
@@ -150,18 +155,30 @@ def iter_functions(stripped):
     return out
 
 
+def iter_source_files(root):
+    """src 下每个顶层目录的 .h/.cpp（#1122）。不扫 src 根上的散文件。"""
+    src = root / "src"
+    if not src.is_dir():
+        return
+    for top in sorted(p for p in src.iterdir() if p.is_dir()):
+        for path in sorted(top.rglob("*")):
+            if path.is_file() and path.suffix in (".h", ".cpp"):
+                yield path
+
+
 def collect_violations(root):
-    """→ {(rel_path, kind): value}；kind = 'file' 或 'fn:<name>'。"""
-    ui = root / "src" / "ui"
+    """→ {(rel_path, kind): value}；kind = 'file'、'long' 或 'fn:<name>'。"""
     out = {}
-    for p in sorted(ui.rglob("*")):
-        if p.suffix not in (".h", ".cpp"):
-            continue
+    for p in iter_source_files(root):
         rel = str(p.relative_to(root)).replace("\\", "/")  # 形如 src/ui/x.cpp
         raw = p.read_text(encoding="utf-8", errors="replace")
-        n_lines = len(raw.splitlines())
+        lines = raw.splitlines()
+        n_lines = len(lines)
         if n_lines > FILE_LIMIT:
             out[(rel, "file")] = n_lines
+        long_n = sum(1 for line in lines if len(line) > LONG_LINE_LIMIT)
+        if long_n:
+            out[(rel, "long")] = long_n
         stripped = strip_comments_and_strings(raw)
         for name, s, e in iter_functions(stripped):
             if e - s + 1 > FN_LIMIT:
@@ -189,13 +206,27 @@ def load_baseline(path):
     return entries
 
 
+def _limit_of(kind):
+    if kind == "file":
+        return FILE_LIMIT
+    if kind == "long":
+        return LONG_LINE_LIMIT
+    return FN_LIMIT
+
+
+def _measure(kind, value):
+    if kind == "long":
+        return f"{value} 条物理行 > {LONG_LINE_LIMIT} 字符"
+    return f"{value} 行"
+
+
 def run(root, baseline_path, strict=False):
     baseline = load_baseline(baseline_path)
     cur = collect_violations(root)
     new, grown, tighten, shrink, residue = [], [], [], [], []
     for (path, kind), value in sorted(cur.items()):
         frozen = baseline.get((path, kind))
-        limit = FILE_LIMIT if kind == "file" else FN_LIMIT
+        limit = _limit_of(kind)
         if frozen is None:
             new.append((path, kind, value, limit))
         elif value > frozen:
@@ -206,21 +237,24 @@ def run(root, baseline_path, strict=False):
             residue.append((path, kind, value))
     gone = sorted(set(baseline) - set(cur))
     for path, kind, value, limit in new:
-        print(f"FAIL {path} [{kind}] {value} 行 > {limit}——新增超标（#502 防增长闸），"
-              f"拆分或登记 baseline 冻结须给理由")
+        print(f"FAIL {path} [{kind}] {_measure(kind, value)} > {limit}——新增超标"
+              f"（#502/#1122/#981 防增长闸），拆分或登记 baseline 冻结须给理由")
     for path, kind, value, frozen in grown:
-        print(f"FAIL {path} [{kind}] {value} 行 > baseline 冻结 {frozen}——"
+        print(f"FAIL {path} [{kind}] {_measure(kind, value)} > baseline 冻结 {frozen}——"
               f"超标面回升，只缩不涨")
     for path, kind, value, frozen in tighten:
-        print(f"NOTE {path} [{kind}] {value} 行 < 冻结 {frozen}——可收紧，"
+        print(f"NOTE {path} [{kind}] {_measure(kind, value)} < 冻结 {frozen}——可收紧，"
               f"请把 tools/file-budget-baseline.txt 该行数值下调")
     for key in gone:
         print(f"NOTE baseline 可收缩：{key[0]}:{key[1]}（已回到阈值内，请删除该行）")
     n_over = len(cur)
-    print(f"file-budget：超标 {n_over} 项（file {sum(1 for (_p, k) in cur if k == 'file')}"
-          f" / fn {sum(1 for (_p, k) in cur if k != 'file')}），"
+    n_file = sum(1 for (_p, k) in cur if k == "file")
+    n_long = sum(1 for (_p, k) in cur if k == "long")
+    n_fn = n_over - n_file - n_long
+    print(f"file-budget：超标 {n_over} 项（file {n_file} / fn {n_fn} / long {n_long}），"
           f"baseline {len(baseline)}，新增 {len(new)}，回升 {len(grown)}，"
-          f"可收紧 {len(tighten)}，可收缩 {len(gone)}——阈值 1000/200 不放宽。")
+          f"可收紧 {len(tighten)}，可收缩 {len(gone)}——"
+          f"阈值 1000/200/{LONG_LINE_LIMIT} 不放宽。")
     rc = 0
     if new or grown:
         rc = 1
@@ -281,6 +315,24 @@ def selftest():
     # (f) 坏行 baseline（格式错）不炸、按无条目处理 → 新超标红
     check_tree("坏 baseline 行按无条目", {"src/ui/big.cpp": big_file},
                "garbage line\n", False, 1)
+    # (g) #1122：非 ui 顶层与 ui 同一阈值。新超标红，冻结等值绿，回升红。
+    check_tree("非 ui 新超标文件红", {"src/io/big.cpp": big_file}, "# empty\n", False, 1)
+    check_tree("非 ui 冻结等值严格绿", {"src/workflow/big.cpp": big_file},
+               f"src/workflow/big.cpp:file:{FILE_LIMIT + 1}\n", True, 0)
+    check_tree("非 ui 冻结回升红", {"src/algorithms/big.cpp": big_file_grown},
+               f"src/algorithms/big.cpp:file:{FILE_LIMIT + 1}\n", False, 1)
+    # (h) #981：超长物理行。存量条数写入 baseline；新增或条数回升红。
+    wide = "int packed = 1; " + ("x" * 200) + ";\n"
+    check_tree("新超长行红", {"src/ui/wide.cpp": wide}, "# empty\n", False, 1)
+    check_tree("超长行冻结严格绿", {"src/services/wide.cpp": wide},
+               "src/services/wide.cpp:long:1\n", True, 0)
+    check_tree("超长行回升红", {"src/io/wide.cpp": wide + wide},
+               "src/io/wide.cpp:long:1\n", False, 1)
+    check_tree("超长行收缩非严格绿", {"src/algorithms/wide.cpp": wide},
+               "src/algorithms/wide.cpp:long:2\n", False, 0)
+    check_tree("超长行收缩严格红", {"src/algorithms/wide.cpp": wide},
+               "src/algorithms/wide.cpp:long:2\n", True, 1)
+    check_tree("短行不误伤", {"src/domain/a.cpp": "int x = 1;\n"}, "# empty\n", True, 0)
 
     # 启发式夹具：控制流/lambda/初始化列表不误计，类内成员函数与命名空间
     # 内自由函数要计。
@@ -320,7 +372,7 @@ def selftest():
             print("SELFTEST FAIL", f)
         return 1
     print(f"check_file_budget selftest: PASS（{len(cases)} 夹具："
-          f"净/新增/冻结/回升/收缩/严格/坏行/启发式）")
+          f"净/新增/冻结/回升/收缩/严格/坏行/非 ui/超长行/启发式）")
     return 0
 
 

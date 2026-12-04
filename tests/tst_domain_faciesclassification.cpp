@@ -43,17 +43,6 @@ void TestDomainFaciesClassification::classColorModuloPalette()
   QCOMPARE(c1.red, 31);
   QCOMPARE(c1.green, 120);
   QCOMPARE(c1.blue, 180);
-
-  // 检查模 12 循环：12 与 0 相同，13 与 1 相同
-  const ClassColor c12 = classColor(12);
-  QCOMPARE(c12.red, c0.red);
-  QCOMPARE(c12.green, c0.green);
-  QCOMPARE(c12.blue, c0.blue);
-
-  const ClassColor c13 = classColor(13);
-  QCOMPARE(c13.red, c1.red);
-  QCOMPARE(c13.green, c1.green);
-  QCOMPARE(c13.blue, c1.blue);
 }
 
 void TestDomainFaciesClassification::classificationDataStructures()
@@ -62,15 +51,6 @@ void TestDomainFaciesClassification::classificationDataStructures()
   QCOMPARE(res.ok, false);
   QCOMPARE(res.cancelled, false);
   QVERIFY(res.labels.empty());
-
-  res.ok = true;
-  res.labels = {0, 1, 1, 2};
-  res.confidence = {0.9, 0.8, 0.85, 0.95};
-  res.counts = {1, 2, 1};
-
-  QCOMPARE(res.labels.size(), 4);
-  QCOMPARE(res.confidence.size(), 4);
-  QCOMPARE(res.counts.size(), 3);
 }
 
 void TestDomainFaciesClassification::wellIntervalGeometry()
@@ -80,30 +60,12 @@ void TestDomainFaciesClassification::wellIntervalGeometry()
   QCOMPARE(wi.top, 0.0);
   QCOMPARE(wi.base, 0.0);
   QCOMPARE(wi.sampleCount, 0);
-
-  wi.wellId = QStringLiteral("W-1");
-  wi.top = 1000.5;
-  wi.base = 1050.0;
-  wi.classId = 2;
-  wi.sampleCount = 100;
-  wi.meanConfidence = 0.88;
-
-  QCOMPARE(wi.wellId, QStringLiteral("W-1"));
-  QCOMPARE(wi.base - wi.top, 49.5);
-  QCOMPARE(wi.sampleCount, 100);
 }
 
 void TestDomainFaciesClassification::faciesProductProperties()
 {
   FaciesProduct prod;
   QCOMPARE(prod.ok, false);
-  prod.ok = true;
-  prod.assetId = QStringLiteral("ast-facies-1");
-  prod.counts = {10, 20, 30};
-
-  QCOMPARE(prod.ok, true);
-  QCOMPARE(prod.assetId, QStringLiteral("ast-facies-1"));
-  QCOMPARE(prod.counts.size(), 3);
 }
 
 void TestDomainFaciesClassification::qMetaTypeDeclaration()

@@ -1,4 +1,5 @@
 #include <QtTest>
+#include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
@@ -8,6 +9,7 @@
 #include <QPlainTextEdit>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QUndoStack>
 
 #include <qgsapplication.h>
 #include <qgscoordinatereferencesystem.h>
@@ -25,6 +27,7 @@
 #include "../src/metadata/mapversionstore.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/faciespartitioneditor.h"
+#include "../src/qgis/faciespartitionstate.h"
 #include "../src/qgis/mappingartifactwriter.h"
 #include "../src/qgis/mappingfeatureidentity.h"
 #include "../src/qgis/qgiseditingservice.h"
@@ -34,6 +37,7 @@
 #include "../src/services/paleotaskservice.h"
 #include "../src/ui/pages/mappingworkbenchpage.h"
 #include "../src/workflow/workflows.h"
+#include "../src/workflow/workflows_internal.h"
 #include "../src/workflow/mapediteventhistory.h"
 #include "../src/workflow/mappingworkbench.h"
 #include "../src/workflow/mapversioncontroller.h"
@@ -53,6 +57,138 @@ CatalogVersion versionWith(const QString &id, const QVariantList &events, const 
         {"parent_version_id", parent}, {"parent_encoding", parent.isEmpty() ? "cumulative" : "delta"}});
   }
   return version;
+}
+QVariantList hierarchySchema() {
+  QVariantList schema;
+  const QStringList parents{"河流", "河流", "三角洲", "三角洲", "湖泊"};
+  const QStringList children{"河道", "河道", "河道", "河道", "浅湖"};
+  const QStringList leaves{"主槽", "边滩", "主槽", "边滩", "湖泥"};
+  for (int i = 0; i < 5; ++i)
+    schema << QVariantMap{{"code", i + 1},
+                          {"name", parents[i] + leaves[i]},
+                          {"facies", parents[i]},
+                          {"subfacies", children[i]},
+                          {"microfacies", leaves[i]},
+                          {"color", i < 2 ? "#97B4CE" : "#F2D28B"}};
+  return schema;
+}
+struct EditBench {
+  QTemporaryDir dir;
+  DataCatalog catalog;
+  QgisProjectService project;
+  PaleoProjectStore store;
+  LayerManifest manifest{dir.filePath(QStringLiteral("project.sqlite"))};
+  QgisLayerService layers{&project, &manifest};
+  QgisProcessingService processing{&store};
+  ConstraintWorkflow constraints{&processing, &layers};
+  MappingWorkbench work{&layers, &processing, &project, &constraints};
+  bool open() {
+    if (!dir.isValid() || !catalog.open(dir.path()) || !project.createProject(dir.filePath(QStringLiteral("project.qgz"))) ||
+        !manifest.open())
+      return false;
+    store.setProjectPaths(project.projectPath(), dir.filePath(QStringLiteral("project.gpkg")),
+                          dir.filePath(QStringLiteral("project.sqlite")));
+    constraints.setStore(&store);
+    constraints.setCatalog(&catalog, dir.path());
+    project.setDeclarationProvider([this](QVector<LayerDeclaration> *out, QString *error) {
+      return layers.tryDeclared(out, error);
+    });
+    processing.setProject(project.project());
+    work.bindCatalog(&catalog, dir.path());
+    return true;
+  }
+};
+struct GridCase {
+  const char *name;
+  QgsCoordinateReferenceSystem crs;
+  bool accept;
+  bool projectGrid;
+};
+QVector<GridCase> localGridCases() {
+  QgsCoordinateReferenceSystem other;
+  other.createFromWkt(QStringLiteral(
+      "ENGCRS[\"Shifted metre grid\",EDATUM[\"Other engineering datum\"],CS[Cartesian,2],"
+      "AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],"
+      "AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]]]"));
+  return {{"project", QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt()), true, true},
+          {"engineering", other, true, false},
+          {"geographic", QgsCoordinateReferenceSystem::fromEpsgId(4326), false, false},
+          {"projected", QgsCoordinateReferenceSystem::fromEpsgId(3857), false, false},
+          {"invalid", QgsCoordinateReferenceSystem(), false, false}};
+}
+bool saveOneGeometry(EditBench &bench, QgsVectorLayer *layer, const QString &draft, const QString &wkt,
+                     QString *versionId, QString *eventId, QString *error) {
+  if (!layer->startEditing()) {
+    if (error) *error = QStringLiteral("无法开始编辑");
+    return false;
+  }
+  QgsFeature feature;
+  if (!layer->getFeatures().nextFeature(feature)) {
+    if (error) *error = QStringLiteral("工作副本没有图斑");
+    return false;
+  }
+  layer->beginEditCommand(QStringLiteral("revise"));
+  QgsGeometry geometry = QgsGeometry::fromWkt(wkt);
+  if (!layer->changeGeometry(feature.id(), geometry)) {
+    if (error) *error = QStringLiteral("无法修改几何");
+    return false;
+  }
+  layer->endEditCommand();
+  auto *observer = MappingFeatureIdentity::Observer::of(layer);
+  if (!observer || observer->changes().size() != 1) {
+    if (error)
+      *error = QStringLiteral("本轮空间变更数 %1").arg(observer ? observer->changes().size() : -1);
+    return false;
+  }
+  if (!layer->commitChanges()) {
+    if (error) *error = layer->commitErrors().join(';');
+    return false;
+  }
+  if (!bench.work.saveEditingVersion(draft, error)) return false;
+  const auto saved = bench.work.versionForLayer(draft);
+  const auto events = saved.extra.value(QStringLiteral("spatial_edit_events")).toList();
+  if (events.size() != 1 || saved.id.isEmpty()) {
+    if (error) *error = QStringLiteral("本轮事件数 %1").arg(events.size());
+    return false;
+  }
+  if (versionId) *versionId = saved.id;
+  if (eventId) *eventId = events.first().toMap().value(QStringLiteral("event_id")).toString();
+  return eventId && !eventId->isEmpty();
+}
+bool roundStoresOnlyItself(const DataCatalog &catalog, const QString &versionId, const QString &eventId,
+                           const QString &parentId, QString *error) {
+  const auto saved = catalog.versionById(versionId);
+  const auto events = saved.extra.value(QStringLiteral("spatial_edit_events")).toList();
+  if (events.size() != 1 || events.first().toMap().value(QStringLiteral("event_id")).toString() != eventId) {
+    if (error) *error = QStringLiteral("版本 %1 的本轮事件不是 1 条").arg(versionId);
+    return false;
+  }
+  const auto link = saved.extra.value(QStringLiteral("spatial_edit_history")).toMap();
+  if (link.value(QStringLiteral("schema")).toString() != QLatin1String(paleo::mapedit::kSpatialHistorySchema)) {
+    if (error) *error = QStringLiteral("版本 %1 不是增量编辑历史").arg(versionId);
+    return false;
+  }
+  if (!parentId.isEmpty() && link.value(QStringLiteral("parent_version_id")).toString() != parentId) {
+    if (error) *error = QStringLiteral("版本 %1 的父版本不是上一轮").arg(versionId);
+    return false;
+  }
+  return true;
+}
+bool writeBoundary(const QString &path, const QgsCoordinateReferenceSystem &crs, QString *error) {
+  QgsVectorLayer memory(QStringLiteral("Polygon?field=name:string"), QStringLiteral("boundary"), QStringLiteral("memory"));
+  if (!memory.isValid() || !memory.dataProvider()) return false;
+  if (crs.isValid()) memory.setCrs(crs);
+  QgsFeature feature(memory.fields());
+  feature.setAttribute(0, QStringLiteral("edge"));
+  feature.setGeometry(QgsGeometry::fromWkt(QStringLiteral("POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))")));
+  QgsFeatureList features{feature};
+  if (!memory.dataProvider()->addFeatures(features)) return false;
+  QgsVectorFileWriter::SaveVectorOptions options;
+  options.driverName = QStringLiteral("GPKG");
+  options.layerName = QStringLiteral("boundary");
+  return QgsVectorFileWriter::writeAsVectorFormatV3(
+             &memory, path, QgsProject::instance()->transformContext(), options, error) ==
+         QgsVectorFileWriter::NoError;
 }
 }
 
@@ -551,6 +687,244 @@ private slots:
     QVERIFY(historyView);
     QVERIFY(historyView->toPlainText().contains("图件空间编辑历史"));
     QVERIFY(!page.findChild<QPlainTextEdit *>("faciesEvidenceHistory")->toPlainText().contains("图件空间编辑历史"));
+  }
+
+  // #1014：连续几轮各改一次几何。每一版 spatial_edit_events 只含本轮，
+  // 沿 parent_version_id 能拼回全部事件；登记成功后的失败重试不追加。
+  void successiveEditsStoreOnlyTheRound() {
+    EditBench bench;
+    QVERIFY(bench.open());
+    QString error;
+    const auto draft = bench.work.createBlankMap(QStringLiteral("D61"), &error);
+    QVERIFY2(!draft.isEmpty(), qPrintable(error));
+    auto *layer = qobject_cast<QgsVectorLayer *>(bench.layers.instantiate(draft, &error));
+    QVERIFY(layer);
+    bench.work.styleLayer(draft);
+    QVERIFY(MappingFeatureIdentity::Observer::attach(layer, &error));
+    const auto schema = bench.work.versionForLayer(draft).extra.value(QStringLiteral("facies")).toList();
+    QVERIFY(!schema.isEmpty());
+    const int code = schema.first().toMap().value(QStringLiteral("code")).toInt();
+    QVERIFY2(bench.work.setEditEvidence(QStringLiteral("D61"),
+                                         {{QStringLiteral("text"), QStringLiteral("砂厚高值区与井相支持河道展布")},
+                                          {QStringLiteral("reason"), QStringLiteral("调整河道边界")}},
+                                         &error),
+             qPrintable(error));
+    QVERIFY(layer->startEditing());
+    QVERIFY2(FaciesPartitionEditor::paint(
+                 layer, QgsGeometry::fromWkt(QStringLiteral("POLYGON((0 0, 20 0, 20 20, 0 20, 0 0))")), code, &error),
+             qPrintable(error));
+    QVERIFY2(layer->commitChanges(), qPrintable(layer->commitErrors().join(';')));
+    const QStringList shapes{QStringLiteral("POLYGON((1 0, 21 0, 21 20, 1 20, 1 0))"),
+                             QStringLiteral("POLYGON((1 0, 11 0, 21 0, 21 20, 1 20, 1 0))"),
+                             QStringLiteral("POLYGON((1 0, 11 0, 21 0, 21 10, 21 20, 1 20, 1 0))")};
+    QStringList versionIds;
+    QStringList eventIds;
+    for (int round = 0; round < 2; ++round) {
+      QString versionId;
+      QString eventId;
+      QVERIFY2(saveOneGeometry(bench, layer, draft, shapes.at(round), &versionId, &eventId, &error), qPrintable(error));
+      QVERIFY2(roundStoresOnlyItself(bench.catalog, versionId, eventId,
+                                    versionIds.isEmpty() ? QString() : versionIds.last(), &error),
+               qPrintable(error));
+      versionIds << versionId;
+      eventIds << eventId;
+    }
+    // 第二轮已经落盘、持久重试记录还在：重放不得再写一版，也不得复制上一轮事件。
+    const auto mid = bench.catalog.versionById(versionIds.last());
+    QFile journal(bench.dir.filePath(QStringLiteral("artifacts/working/%1/pending-save").arg(draft)));
+    QVERIFY(journal.open(QIODevice::WriteOnly));
+    QVERIFY(journal.write(mid.extra.value(QStringLiteral("edit_save_token")).toString().toLatin1()) > 0);
+    journal.close();
+    {
+      MappingWorkbench reopened{&bench.layers, &bench.processing, &bench.project, &bench.constraints};
+      reopened.bindCatalog(&bench.catalog, bench.dir.path());
+      QCOMPARE(reopened.pendingEditSave(draft), MappingWorkbench::EditSaveStage::WellSync);
+      QVERIFY2(reopened.saveEditingVersion(draft, &error), qPrintable(error));
+      QCOMPARE(reopened.versionForLayer(draft).id, versionIds.last());
+      QCOMPARE(reopened.versionForLayer(draft).extra.value(QStringLiteral("spatial_edit_events")).toList().size(), 1);
+      QCOMPARE(reopened.versionForLayer(draft).extra.value(QStringLiteral("spatial_edit_events")).toList().first().toMap()
+                   .value(QStringLiteral("event_id")).toString(),
+               eventIds.last());
+      QCOMPARE(reopened.pendingEditSave(draft), MappingWorkbench::EditSaveStage::Idle);
+    }
+    QCOMPARE(bench.catalog.versionById(versionIds.first()).extra.value(QStringLiteral("spatial_edit_events")).toList().size(), 1);
+    {
+      QString versionId;
+      QString eventId;
+      QVERIFY2(saveOneGeometry(bench, layer, draft, shapes.at(2), &versionId, &eventId, &error), qPrintable(error));
+      QVERIFY2(roundStoresOnlyItself(bench.catalog, versionId, eventId, versionIds.last(), &error), qPrintable(error));
+      versionIds << versionId;
+      eventIds << eventId;
+    }
+    QCOMPARE(bench.catalog.versionById(versionIds.at(1)).extra.value(QStringLiteral("spatial_edit_events")).toList().size(), 1);
+    const auto history = bench.work.spatialEditHistory(versionIds.last(), {}, 50, {});
+    const auto rows = history.value(QStringLiteral("events")).toList();
+    QCOMPARE(rows.size(), eventIds.size());
+    QStringList rebuilt;
+    for (const auto &row : rows) rebuilt << row.toMap().value(QStringLiteral("event_id")).toString();
+    QCOMPARE(rebuilt, eventIds);
+    QVERIFY2(history.value(QStringLiteral("complete")).toBool(),
+             qPrintable(history.value(QStringLiteral("diagnostics")).toStringList().join(QStringLiteral(" | "))));
+  }
+
+  // #1015：安装成功后把覆盖范围 sidecar 换成垃圾。再次 styleLayer、编辑命令
+  // 结束和撤销/重做都不得因为重读 sidecar 报错，已安装的编辑器保持有效。
+  void styleLayerIgnoresUnreadableFootprintSidecar() {
+    EditBench bench;
+    QVERIFY(bench.open());
+    QString error;
+    QVERIFY2(bench.work.saveFacies(QStringLiteral("D61"), hierarchySchema(), &error), qPrintable(error));
+    QgsVectorLayer grid(QStringLiteral("Polygon?field=facies_code:integer"), QStringLiteral("grid"), QStringLiteral("memory"));
+    grid.setCrs(QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt()));
+    QgsFeatureList features;
+    for (int i = 0; i < 2; ++i) {
+      QgsFeature feature(grid.fields());
+      feature.setAttribute(QStringLiteral("facies_code"), i + 1);
+      feature.setGeometry(QgsGeometry::fromRect(QgsRectangle(i * 100, 0, (i + 1) * 100, 100)));
+      features << feature;
+    }
+    QVERIFY(grid.dataProvider()->addFeatures(features));
+    const QString path = bench.dir.filePath(QStringLiteral("grid.gpkg"));
+    QVERIFY2(MappingArtifactWriter::vectorSnapshot(&grid, path, &error), qPrintable(error));
+    LayerDeclaration declaration;
+    declaration.layerId = QStringLiteral("input.grid");
+    declaration.horizon = QStringLiteral("D61");
+    declaration.type = QStringLiteral("vector");
+    declaration.group = QStringLiteral("05_Composition");
+    declaration.title = QStringLiteral("grid");
+    declaration.source = path + QStringLiteral("|layername=features");
+    QVERIFY2(bench.layers.declare(declaration, &error), qPrintable(error));
+    const QString draft = bench.work.copyForEditing(declaration.layerId, {}, &error);
+    QVERIFY2(!draft.isEmpty(), qPrintable(error));
+    auto *copy = qobject_cast<QgsVectorLayer *>(bench.layers.instantiate(draft, &error));
+    QVERIFY2(copy, qPrintable(error));
+    bench.work.styleLayer(draft);
+    QVERIFY(FaciesPartitionState::hasFrozenFootprint(copy));
+    QVERIFY(FaciesPartitionEditor::isPartition(copy));
+    const auto signature = FaciesPartitionState::bindingSignature(copy);
+    const auto frozen = FaciesPartitionState::frozenFootprint(copy);
+    QVERIFY(!signature.isEmpty());
+    QVERIFY(!frozen.isEmpty());
+    const auto sidecar = bench.dir.filePath(
+        bench.work.versionForLayer(draft).extra.value(QString::fromLatin1(FaciesPartitionState::kFootprintPathKey)).toString());
+    QVERIFY2(QFile::exists(sidecar), qPrintable(sidecar));
+    const int installs = FaciesPartitionEditor::installCount();
+    const int reads = FaciesPartitionState::footprintReadCount();
+    {
+      QFile junk(sidecar);
+      QVERIFY(junk.open(QIODevice::WriteOnly | QIODevice::Truncate));
+      QCOMPARE(junk.write("not-a-footprint"), qint64(15));
+    }
+    QSignalSpy errors(&bench.work, &MappingWorkbench::errorOccurred);
+    const auto footprintErrors = [&] {
+      QStringList texts;
+      for (const auto &row : errors) {
+        const auto text = row.at(0).toString();
+        if (text.contains(QStringLiteral("覆盖")) || text.contains(QStringLiteral("footprint"), Qt::CaseInsensitive))
+          texts << text;
+      }
+      return texts;
+    };
+    bench.work.styleLayer(draft);
+    QCOMPARE(footprintErrors(), QStringList{});
+    QCOMPARE(FaciesPartitionEditor::installCount(), installs);
+    QCOMPARE(FaciesPartitionState::footprintReadCount(), reads);
+    QVERIFY(copy->startEditing());
+    const auto fid = copy->allFeatureIds().values().first();
+    const int field = copy->fields().indexOf(QStringLiteral("facies_code"));
+    QVERIFY(field >= 0);
+    const int beforeCode = copy->getFeature(fid).attribute(field).toInt();
+    copy->beginEditCommand(QStringLiteral("retouch"));
+    QVERIFY(copy->changeAttributeValue(fid, field, beforeCode == 1 ? 2 : 1));
+    copy->endEditCommand();
+    QCoreApplication::processEvents();
+    QCOMPARE(footprintErrors(), QStringList{});
+    QCOMPARE(FaciesPartitionEditor::installCount(), installs);
+    QCOMPARE(FaciesPartitionState::footprintReadCount(), reads);
+    QVERIFY(copy->undoStack()->canUndo());
+    copy->undoStack()->undo();
+    QCoreApplication::processEvents();
+    QVERIFY(copy->undoStack()->canRedo());
+    copy->undoStack()->redo();
+    QCoreApplication::processEvents();
+    QCOMPARE(footprintErrors(), QStringList{});
+    QCOMPARE(FaciesPartitionEditor::installCount(), installs);
+    QCOMPARE(FaciesPartitionState::footprintReadCount(), reads);
+    QCOMPARE(FaciesPartitionState::bindingSignature(copy), signature);
+    QCOMPARE(FaciesPartitionState::frozenFootprint(copy), frozen);
+    QVERIFY(FaciesPartitionState::hasFrozenFootprint(copy));
+    QVERIFY(FaciesPartitionEditor::isPartition(copy));
+    QVERIFY(copy->rollBack());
+  }
+
+  // #1016：同一组 CRS 与同一组井段同时走编辑导入、证据复核和预测/编辑写井。
+  void sharedLocalGridAndWellAttributeVector() {
+    const auto cases = localGridCases();
+    QCOMPARE(cases.size(), 5);
+    for (const auto &item : cases) {
+      if (QLatin1String(item.name) != QLatin1String("invalid"))
+        QVERIFY2(item.crs.isValid(), item.name);
+      QCOMPARE(paleo::workflow_detail::isLocalGridCrs(item.crs), item.accept);
+      QCOMPARE(paleo::workflow_detail::isProjectLocalGridCrs(item.crs), item.projectGrid);
+      QCOMPARE(paleo::workflow_detail::acceptsLocalGrid(item.crs), item.accept);
+    }
+    const QVariantList schema{QVariantMap{{QStringLiteral("code"), 1},
+                                          {QStringLiteral("name"), QStringLiteral("主槽")},
+                                          {QStringLiteral("facies"), QStringLiteral("河流")},
+                                          {QStringLiteral("subfacies"), QStringLiteral("河道")},
+                                          {QStringLiteral("microfacies"), QStringLiteral("主槽")}}};
+    const QString intervals = QStringLiteral("[{\"code\":1,\"top\":10,\"bottom\":20}]");
+    const QVariantList points{QVariantMap{{QStringLiteral("id"), QStringLiteral("W-real")},
+                                          {QStringLiteral("depth_mock"), false},
+                                          {QStringLiteral("facies_intervals"), intervals}},
+                              QVariantMap{{QStringLiteral("id"), QStringLiteral("W-mock")},
+                                          {QStringLiteral("depth_mock"), true},
+                                          {QStringLiteral("facies_intervals"), intervals}}};
+    const auto edited = paleo::workflow_detail::wellAttributeUpdates(points, schema, QStringLiteral("D61"), false);
+    const auto predicted = paleo::workflow_detail::wellAttributeUpdates(
+        points, schema, QStringLiteral("D61"), true, QStringLiteral("knn"), QStringLiteral("job-7"));
+    QCOMPARE(edited.size(), 1);
+    QCOMPARE(predicted.size(), 1);
+    QCOMPARE(edited.first().toMap().value(QStringLiteral("well_id")).toString(), QStringLiteral("W-real"));
+    QCOMPARE(predicted.first().toMap().value(QStringLiteral("well_id")).toString(), QStringLiteral("W-real"));
+    QCOMPARE(edited.first().toMap().value(QStringLiteral("facies_code")).toInt(), 1);
+    QCOMPARE(predicted.first().toMap().value(QStringLiteral("facies_code")).toInt(), 1);
+    QVERIFY(!edited.first().toMap().contains(QStringLiteral("predicted_facies")));
+    QVERIFY(!edited.first().toMap().contains(QStringLiteral("job_id")));
+    QCOMPARE(predicted.first().toMap().value(QStringLiteral("predicted_facies")).toString(), QStringLiteral("主槽"));
+    QCOMPARE(predicted.first().toMap().value(QStringLiteral("model")).toString(), QStringLiteral("knn"));
+    QCOMPARE(predicted.first().toMap().value(QStringLiteral("job_id")).toString(), QStringLiteral("job-7"));
+
+    EditBench bench;
+    QVERIFY(bench.open());
+    QString error;
+    const auto draft = bench.work.createBlankMap(QStringLiteral("D61"), &error);
+    QVERIFY2(!draft.isEmpty(), qPrintable(error));
+    auto *layer = qobject_cast<QgsVectorLayer *>(bench.layers.instantiate(draft, &error));
+    QVERIFY(layer);
+    bench.work.styleLayer(draft);
+    const auto facies = bench.work.versionForLayer(draft).extra.value(QStringLiteral("facies")).toList();
+    QVERIFY(!facies.isEmpty());
+    const int code = facies.first().toMap().value(QStringLiteral("code")).toInt();
+    QVERIFY(layer->startEditing());
+    QVERIFY2(FaciesPartitionEditor::paint(
+                 layer, QgsGeometry::fromWkt(QStringLiteral("POLYGON((0 0, 30 0, 30 30, 0 30, 0 0))")), code, &error),
+             qPrintable(error));
+    QVERIFY2(layer->commitChanges(), qPrintable(layer->commitErrors().join(';')));
+    QgsFeature painted;
+    QVERIFY(layer->getFeatures().nextFeature(painted));
+    for (const auto &item : cases) {
+      const QString path = bench.dir.filePath(QStringLiteral("boundary-%1.gpkg").arg(QLatin1String(item.name)));
+      QVERIFY2(writeBoundary(path, item.crs, &error), qPrintable(error));
+      error.clear();
+      const bool imported = bench.work.importBoundaryLayer(path, &error);
+      QCOMPARE(imported, item.accept);
+      if (!item.accept)
+        QVERIFY2(error.contains(QStringLiteral("局部米制")), qPrintable(QLatin1String(item.name) + ": " + error));
+      layer->setCrs(item.crs);
+      const auto evidence = bench.work.featureEvidence(draft, {painted.id()});
+      QCOMPARE(evidence.contains(QStringLiteral("wells_in_feature_unavailable")), !item.accept);
+    }
   }
 
   void editableAsyncSaveKeepsFeaturesAndLocalCrs() {

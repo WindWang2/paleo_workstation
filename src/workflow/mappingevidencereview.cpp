@@ -1,6 +1,7 @@
 // 层：功能
 #include "mappingworkbench.h"
 #include "mappingexplanationservice.h"
+#include "workflows_internal.h"
 #include "../domain/interpretationevidence.h"
 #include "../domain/predictionevidence.h"
 #include "../domain/evidenceconflict.h"
@@ -42,18 +43,6 @@ QVariantMap target(const QgsFeature &f, const CatalogVersion &v, const QString &
   return {{"feature_uid", MappingFeatureIdentity::uid(f)}, {"horizon", horizon},
     {"version_id", v.id}, {"asset_id", v.assetId}, {"geometry_hash", MappingFeatureIdentity::geometryFingerprint(f)},
     {"facies_code", f.attribute("facies_code")}, {"facies_schema_hash", paleo::evidence::fingerprint(v.extra.value("facies"))}};
-}
-// G04：井口空间关联只认工程局部网格。与 mappingworkbench_edit.cpp 的
-// acceptsLocalGrid 同口径——项目网格同 WKT 直达；OGR 往返基准名漂移后
-// 仍接受「米制工程 CRS」（坐标语义同一，严格 == 会误伤合法 GPKG 成果）。
-bool acceptsLocalGridCrs(const QgsCoordinateReferenceSystem &c) {
-  const auto local = QgsCoordinateReferenceSystem::fromWkt(
-      DataCatalog::localGridCrsWkt());
-  if (c == local || (c.isValid() && local.isValid() && c.toWkt() == local.toWkt()))
-    return true;
-  return c.isValid() && !c.isGeographic() &&
-         c.mapUnits() == Qgis::DistanceUnit::Meters &&
-         c.type() == Qgis::CrsType::Engineering;
 }
 bool store(QgsVectorLayer *v, QgsFeatureId fid, const paleo::evidence::Revision &r) {
   for (const auto &field : {"facies_evidence", "paleo_interpretation"})
@@ -312,7 +301,7 @@ QVariantMap MappingWorkbench::featureEvidence(const QString &id, const QList<qin
     QVariantList wellsInFeature;
     const auto horizon = declaration(id).horizon;
     QHash<QString, QVariantMap> formationByWell;
-    if (!acceptsLocalGridCrs(v->crs())) {
+    if (!paleo::workflow_detail::acceptsLocalGrid(v->crs())) {
       out.insert("wells_in_feature_unavailable",
                  tr("图斑图层坐标不是本工程局部米制网格，井口空间关联不可用"));
     } else if (m_catalog) {
@@ -1156,7 +1145,7 @@ bool MappingWorkbench::captureExplanationSnapshot(
         if (feature.hasGeometry()) {
           if (layer->crs().isValid() && layer->crs().mapUnits() == Qgis::DistanceUnit::Meters)
             req.areaSqm = feature.geometry().area();
-          if (acceptsLocalGridCrs(layer->crs()) && m_catalog) {
+          if (paleo::workflow_detail::acceptsLocalGrid(layer->crs()) && m_catalog) {
             QHash<QString, QVariantMap> localFormations;
             const QHash<QString, QVariantMap> *formations = formationByWell;
             if (!formations) {

@@ -87,19 +87,9 @@ QString filePath(const QString &source) { return source.section('|', 0, 0); }
 // 必须留痕——来源 CRS 与工程网格不同一时，导入 provenance 记
 // crs_verified=false + crs_source（坐标仅按用户断言推测，非核实）。
 // 带基准的投影/地理 CRS 仍拒绝（那种文件应该配准/投影，不该猜）。
-bool isLocalGridCrs(const QgsCoordinateReferenceSystem &c) {
-  return c.isValid() && !c.isGeographic() &&
-         c.mapUnits() == Qgis::DistanceUnit::Meters &&
-         c.type() == Qgis::CrsType::Engineering;
-}
-bool isProjectLocalGridCrs(const QgsCoordinateReferenceSystem &c) {
-  const auto local = QgsCoordinateReferenceSystem::fromWkt(
-      DataCatalog::localGridCrsWkt());
-  return c == local || (c.isValid() && local.isValid() && c.toWkt() == local.toWkt());
-}
-bool acceptsLocalGrid(const QgsCoordinateReferenceSystem &c) {
-  return isProjectLocalGridCrs(c) || isLocalGridCrs(c);
-}
+// 判定只在 workflows_internal.h；本 TU 与证据复核共用，不再私藏一份。
+using paleo::workflow_detail::acceptsLocalGrid;
+using paleo::workflow_detail::isProjectLocalGridCrs;
 // 导入 provenance：坐标含义是「已核实」（文件 CRS 与工程网格同一）还是
 // 「用户断言推测」（外来米制工程 CRS）。req：历史/外来坐标不得静默当作已核实。
 QVariantMap importCrsProvenance(const QgsCoordinateReferenceSystem &crs) {

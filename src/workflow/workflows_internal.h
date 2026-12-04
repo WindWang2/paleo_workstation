@@ -10,9 +10,12 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include "../catalog/datacatalog.h"
 #include "../domain/faciescatalog.h"
 
 #include <gdal.h>
+#include <qgis.h>
+#include <qgscoordinatereferencesystem.h>
 
 class QgisLayerService;
 class QObject;
@@ -73,6 +76,28 @@ inline QVariantList wellAttributeUpdates(const QVariantList &points, const QVari
     }
   }
   return updates;
+}
+
+// #1016：编辑导入与证据复核共用这一道门。工程网格按 QGIS 相等或 WKT 全等直达
+// （OGR 往返会改基准名，严格 == 会误伤合法成果）。其余米制工程 CRS 也接受，
+// 与画布写入门 constraintcrs::toStoreWkt 有意不同：画布只认同一 CRS 或显式
+// 坐标操作，导入是用户断言「文件就在本工程局部网格」并另记 crs_verified。
+inline bool isProjectLocalGridCrs(const QgsCoordinateReferenceSystem &c)
+{
+  const auto local = QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
+  return c == local || (c.isValid() && local.isValid() && c.toWkt() == local.toWkt());
+}
+
+inline bool isLocalGridCrs(const QgsCoordinateReferenceSystem &c)
+{
+  return c.isValid() && !c.isGeographic() &&
+         c.mapUnits() == Qgis::DistanceUnit::Meters &&
+         c.type() == Qgis::CrsType::Engineering;
+}
+
+inline bool acceptsLocalGrid(const QgsCoordinateReferenceSystem &c)
+{
+  return isProjectLocalGridCrs(c) || isLocalGridCrs(c);
 }
 
 /// 约束层 GPKG datasource 的层位过滤子句（|subset=horizon='…'）。

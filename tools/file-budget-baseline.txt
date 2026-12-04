@@ -20,6 +20,9 @@
 # 同期缩短并下调：paleoalgorithms.cpp file 1359→1358、processAlgorithm 621→620；
 # capabilitygateway.cpp file 1165→1162；mappingworkbench_edit.cpp file 1173→1153
 # （long 回到阈值内，删行）；mappingworkbench_predict.cpp file 1076→1058
+# 2026-12-04 edit-history：局部网格门收进 workflows_internal.h，删除两份私有副本。
+# mappingworkbench_edit.cpp file 1153→1143；mappingevidencereview.cpp file 1319→1308。
+# registerEditingVersion 与 styleLayer 行数未变，不改这两条冻结值。
 # （long 删行）；attachConstraintPage 646→640。
 # 2026-12-04 #1004 证据未确认改为失败返回（仍超标，下调实测值）：
 # constraintfactorjobs_factor.cpp file 1587→1586（证据门注释换短，
@@ -342,12 +345,12 @@ src/workflow/geologicalexport.cpp:long:3
 src/workflow/geostatatomoperation.cpp:fn:capture:224
 src/workflow/horizonbatchexport.cpp:fn:startAsync:235
 src/workflow/inversionworkflow.cpp:fn:computeInversionJob:253
-src/workflow/mappingevidencereview.cpp:file:1319
+src/workflow/mappingevidencereview.cpp:file:1308
 src/workflow/mappingevidencereview.cpp:long:1
 src/workflow/mappingworkbench.cpp:file:1361
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238
 src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
-src/workflow/mappingworkbench_edit.cpp:file:1153
+src/workflow/mappingworkbench_edit.cpp:file:1143
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
 src/workflow/mappingworkbench_impact.cpp:file:1646
 src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241

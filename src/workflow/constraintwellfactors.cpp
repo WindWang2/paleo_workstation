@@ -988,8 +988,7 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
     }
     m_wellFactorRows = result->rows;
     m_wellFactorMessage = result->message + tr(" 井点结果已保存为 v%1。").arg(st.versionNumber);
-    // #1004：所有单因素都走统一证据发布，不再只给 sandratio 写 DS。
-    // 砂地比额外按井绑定指标；权威确认一律 publishMappingEvidence。
+    // #1004：砂地比仍按井绑定指标。证据未确认不发成功信号，也不回滚已提交版本。
     const auto unitSel = paleo::strat::fromMap(params.value(QStringLiteral("unitSelection")).toMap());
     if (factorId == QLatin1String("sandratio") && unitSel.isValid()) {
       const auto bind = paleo::strat::autoBindSandRatioExtraction(
@@ -997,16 +996,14 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
       if (!bind.message.isEmpty())
         m_wellFactorMessage += QLatin1Char(' ') + bind.message;
     }
-    if (unitSel.isValid()) {
-      const auto confirmation = paleo::factor_evidence::publishMappingEvidence(
-          catalog(), projectDir(), st.versionId, unitSel,
-          QStringLiteral("single_factor"), st.versionId);
-      if (!confirmation.evidenceConfirmed) {
-        m_wellFactorMessage += tr(" 证据发布未完成（已提交 v%1）：%2")
-                                   .arg(st.versionNumber)
-                                   .arg(confirmation.pendingReason);
-        emit factorEvidencePending(st.versionId, confirmation.pendingReason);
-      }
+    QString evidenceReason;
+    if (!paleo::factor_evidence::mappingEvidenceReady(
+            catalog(), projectDir(), st.versionId, unitSel, QStringLiteral("single_factor"),
+            st.versionId, &evidenceReason)) {
+      if (publishError)
+        *publishError = evidenceReason;
+      emit factorEvidencePending(st.versionId, evidenceReason);
+      return false;
     }
     m_preparedWellFactors = {{"horizon", horizon},
                              {"factor_id", factorId},
@@ -1057,9 +1054,11 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
   }
   auto failureConnection = std::make_shared<QMetaObject::Connection>();
   *failureConnection = connect(this, &ConstraintWorkflow::factorJobFailed, this,
-                               [this, result, horizon, factorId](const QString &message) {
+                               [this, result, horizon, factorId, versionId = st.versionId](const QString &message) {
                                  m_wellFactorRows = result->rows;
                                  m_wellFactorMessage = message;
+                                 if (catalog() && catalog()->versionById(versionId).extra.contains(QStringLiteral("evidence_pending")))
+                                   return;
                                  emit wellFactorsExtracted(horizon, factorId);
                                });
   auto endConnection = std::make_shared<QMetaObject::Connection>();

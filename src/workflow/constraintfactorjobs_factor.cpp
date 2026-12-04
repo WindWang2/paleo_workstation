@@ -1168,24 +1168,20 @@ bool ConstraintWorkflow::generateSurferIdwFactor( const QString &horizon, const 
   return publishLocalDirectionJob( job, error );
 }
 
-// 三个单因素引擎（IDW / paleo_isopach / paleo_distance_transform）共用同一份
-// 收尾：样式 best-effort 落盘（写失败不拦栅格成果）+ factor.<horizon>.<factorId>
-// 栅格声明 + C4 资产关联补盖 + factorGenerated。声明失败不发成功信号。
-// P3/W6：发布尾部证据确认收口——受管版本已提交后，核验权威 DS 绑定是否
-// 存在（复用幂等投影器）；未确认则持久化剩余步骤（版本 extra.evidence_pending）
-// 并发 factorEvidencePending(versionId, reason)。失败不回滚已提交产物，
-// 不把部分成功伪装成完整成功；legacy 工程无冻结单元则无证据可登记。
+// 证据未确认不发 factorGenerated。已提交版本与 evidence_pending 保留。
+// legacy 无冻结单元不拦。声明失败同样不发成功信号。
 void ConstraintWorkflow::finalizeFactorEvidence( const QString &versionId, const QVariantMap &params )
 {
-  if ( versionId.isEmpty() )
-    return;
+  setProperty( "factorEvidenceBlocked", QString() );
   const auto unit = paleo::strat::fromMap( params.value( QStringLiteral( "unitSelection" ) ).toMap() );
-  if ( !unit.isValid() )
+  if ( versionId.isEmpty() || !unit.isValid() )
     return;
   const auto result = paleo::factor_evidence::publishMappingEvidence(
       catalog(), projectDir(), versionId, unit, QStringLiteral( "single_factor" ), versionId );
-  if ( !result.evidenceConfirmed )
-    emit factorEvidencePending( versionId, result.pendingReason );
+  if ( result.evidenceConfirmed )
+    return;
+  setProperty( "factorEvidenceBlocked", result.pendingReason );
+  emit factorEvidencePending( versionId, result.pendingReason );
 }
 
 // P3/W7：按持久化工作清单定向补确认（幂等；不重算、不建新版本）。
@@ -1219,6 +1215,9 @@ bool ConstraintWorkflow::declareFactorResult( QgisLayerService *layers,
   // P4：本版本色带（写失败时退回共用预设引用）。
   decl.styleRef = versionedStyle.isEmpty() ? def.styleRef : QFileInfo( versionedStyle ).completeBaseName();
   decl.title = tr( "%1·%2" ).arg( def.title, horizon );
+  const QString blocked = property( "factorEvidenceBlocked" ).toString();
+  setProperty( "factorEvidenceBlocked", QString() );
+  if ( !blocked.isEmpty() ) { paleo::workflow_detail::setError( error, blocked ); return false; }
   // 新成果路径即使字节与旧栅格相同，也已经换了图层源。先抬代次，再改声明。
   ++m_publishGeneration;
   if ( !layers->declare( decl, error ) )

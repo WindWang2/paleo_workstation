@@ -59,6 +59,120 @@ bool writePendingFlag( DataCatalog *catalog, const QString &versionId, const QVa
   return catalog->updateVersionExtra( versionId, QStringLiteral( "evidence_pending" ), pending, &error );
 }
 
+QString qcEvidenceId( const QString &versionId )
+{
+  return QStringLiteral( "catalog." ) + versionId + QStringLiteral( "/qc" );
+}
+
+bool &evidencePublishFailureFlag()
+{
+  static bool fail = false;
+  return fail;
+}
+
+bool qcBindingPresent( const std::vector<paleo::data::SubIntervalResultBinding> &bindings,
+                       const QString &versionId )
+{
+  const auto id = qcEvidenceId( versionId ).toStdString();
+  for( const auto &b : bindings )
+    if( b.id == id )
+      return true;
+  return false;
+}
+
+// 插值旁路 QC 不是独立受管版本。有 qc_path 时用稳定 id 登记一条证据，
+// 重试先查再插，避免第二条绑定。
+bool ensureQcSidecarEvidence( const QString &projectDir, const QString &versionId,
+                              const paleo::strat::UnitSelection &unit, const QVariantMap &extra,
+                              QString *reason )
+{
+  const QString qcPath = extra.value( QStringLiteral( "qc_path" ) ).toString();
+  if( qcPath.isEmpty() )
+    return true;
+  paleo::data::DataService ds;
+  QString openError;
+  if( !paleo::strat::openProjectDataService( projectDir, ds, &openError ) )
+  {
+    if( reason )
+      *reason = openError.isEmpty() ? QStringLiteral( "Data Service 不可用" ) : openError;
+    return false;
+  }
+  std::vector<paleo::data::SubIntervalResultBinding> bindings;
+  std::string detail;
+  if( !ds.listSubIntervalResults( unit.schemeId.toStdString(), {}, bindings, detail ) )
+  {
+    if( reason )
+      *reason = QString::fromStdString( detail.empty() ? std::string( "绑定查询失败" ) : detail );
+    return false;
+  }
+  if( qcBindingPresent( bindings, versionId ) )
+    return true;
+  paleo::data::SubIntervalResultBinding binding, stored;
+  binding.id = qcEvidenceId( versionId ).toStdString();
+  binding.kind = "single_factor";
+  binding.schemeId = unit.schemeId.toStdString();
+  binding.schemeRevision.value = unit.revision.toStdString();
+  binding.interval.value = unit.intervalId.toStdString();
+  binding.aggregate = true;
+  binding.assetRef = versionId.toStdString();
+  binding.status = "current";
+  const QString qcSha = extra.value( QStringLiteral( "qc_sha256" ) ).toString();
+  binding.inputFingerprint = ( versionId + QLatin1Char( '|' ) + qcSha ).toStdString();
+  const QVariantMap payload{ { QStringLiteral( "role" ), QStringLiteral( "qc_sidecar" ) },
+                             { QStringLiteral( "qc_path" ), qcPath },
+                             { QStringLiteral( "qc_sha256" ), qcSha },
+                             { QStringLiteral( "versionId" ), versionId },
+                             { QStringLiteral( "evidenceRef" ), qcEvidenceId( versionId ) } };
+  binding.detailJson = QJsonDocument( QJsonObject::fromVariantMap( payload ) ).toJson( QJsonDocument::Compact ).toStdString();
+  std::string error;
+  if( ds.bindSubIntervalResult( binding, stored, error ) )
+    return true;
+  bindings.clear();
+  std::string again;
+  if( ds.listSubIntervalResults( unit.schemeId.toStdString(), {}, bindings, again ) &&
+      qcBindingPresent( bindings, versionId ) )
+    return true;
+  if( reason )
+    *reason = QString::fromStdString( error.empty() ? std::string( "QC 证据登记失败" ) : error );
+  return false;
+}
+
+bool writeEvidenceReferences( DataCatalog *catalog, const QString &versionId, bool hasQc, QString *reason )
+{
+  QString error;
+  if( !catalog->updateVersionExtra( versionId, QStringLiteral( "evidence_ref" ),
+                                    expectedBindingId( versionId ), &error ) )
+  {
+    if( reason )
+      *reason = error.isEmpty() ? QStringLiteral( "证据引用写入失败" ) : error;
+    return false;
+  }
+  if( !hasQc )
+    return true;
+  if( !catalog->updateVersionExtra( versionId, QStringLiteral( "qc_evidence_ref" ),
+                                    qcEvidenceId( versionId ), &error ) )
+  {
+    if( reason )
+      *reason = error.isEmpty() ? QStringLiteral( "QC 证据引用写入失败" ) : error;
+    return false;
+  }
+  return true;
+}
+
+void rememberPending( Confirmation &out, DataCatalog *catalog, const QString &versionId,
+                      const paleo::strat::UnitSelection &unit )
+{
+  if( out.pendingReason.isEmpty() )
+    out.pendingReason = QStringLiteral( "权威证据未确认" );
+  QVariantMap pending;
+  pending.insert( QStringLiteral( "step" ), QStringLiteral( "ds_binding" ) );
+  pending.insert( QStringLiteral( "error" ), out.pendingReason );
+  pending.insert( QStringLiteral( "bindingId" ), out.bindingId );
+  pending.insert( QStringLiteral( "unitKey" ), paleo::strat::analysisLayerKey( unit ) );
+  if( catalog )
+    writePendingFlag( catalog, versionId, pending );
+}
+
 } // namespace
 
 namespace
@@ -81,21 +195,25 @@ Confirmation verifyAfterProjection( DataCatalog *catalog, const QString &project
     return out;
   }
   QString reason;
+  const auto extra = catalog->versionById( versionId ).extra;
   if( syncError.isEmpty() && bindingExists( projectDir, unit, versionId, &reason ) )
   {
+    QString sidecarError;
+    const bool hasQc = !extra.value( QStringLiteral( "qc_path" ) ).toString().isEmpty();
+    if( !ensureQcSidecarEvidence( projectDir, versionId, unit, extra, &sidecarError ) ||
+        !writeEvidenceReferences( catalog, versionId, hasQc, &sidecarError ) )
+    {
+      out.pendingReason = sidecarError;
+      rememberPending( out, catalog, versionId, unit );
+      return out;
+    }
     out.evidenceConfirmed = true;
     if( catalog->versionById( versionId ).extra.contains( QStringLiteral( "evidence_pending" ) ) )
       writePendingFlag( catalog, versionId, {} );
     return out;
   }
   out.pendingReason = syncError.isEmpty() ? reason : syncError;
-  QVariantMap pending;
-  pending.insert( QStringLiteral( "step" ), QStringLiteral( "ds_binding" ) );
-  pending.insert( QStringLiteral( "error" ), out.pendingReason );
-  pending.insert( QStringLiteral( "bindingId" ), out.bindingId );
-  pending.insert( QStringLiteral( "unitKey" ),
-                  paleo::strat::analysisLayerKey( unit ) );
-  writePendingFlag( catalog, versionId, pending );
+  rememberPending( out, catalog, versionId, unit );
   return out;
 }
 } // namespace
@@ -104,9 +222,35 @@ Confirmation confirmVersionEvidence( DataCatalog *catalog, const QString &projec
                                      const QString &versionId, const paleo::strat::UnitSelection &unit )
 {
   // 单次确认（发布尾部即时调用）：跑一次既有幂等投影后核验目标绑定。
+  // 测试注入在投影前失败，避免把故障伪装成已有绑定。
+  if( evidencePublishFailureFlag() )
+    return verifyAfterProjection( catalog, projectDir, versionId, unit,
+                                  QStringLiteral( "注入的 Data Service 故障" ) );
   return verifyAfterProjection( catalog, projectDir, versionId, unit,
                                 syncAnalysisResults( catalog, projectDir ) );
 }
+
+bool mappingEvidenceReady( DataCatalog *catalog, const QString &projectDir, const QString &versionId,
+                           const paleo::strat::UnitSelection &unit, const QString &kind,
+                           const QString &payloadRef, QString *reason )
+{
+  if( !unit.isValid() )
+    return true;
+  if( versionId.isEmpty() )
+  {
+    if( reason )
+      *reason = QStringLiteral( "受管版本不存在" );
+    return false;
+  }
+  const auto result = publishMappingEvidence( catalog, projectDir, versionId, unit, kind, payloadRef );
+  if( result.evidenceConfirmed )
+    return true;
+  if( reason )
+    *reason = result.pendingReason.isEmpty() ? QStringLiteral( "权威证据未确认" ) : result.pendingReason;
+  return false;
+}
+
+void setEvidencePublishFailureForTest( bool fail ) { evidencePublishFailureFlag() = fail; }
 
 Confirmation publishMappingEvidence( DataCatalog *catalog, const QString &projectDir,
                                      const QString &versionId, const paleo::strat::UnitSelection &unit,

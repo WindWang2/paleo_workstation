@@ -13,4 +13,4 @@ target_sources(paleo_workflow PRIVATE
   src/workflow/factorevidenceconfirmation.cpp)
 
 add_paleo_test(tst_p3_factor_identity LIBS paleo_workflow paleo_qgis Paleo::paleo_data_service)
-add_paleo_test(tst_p3_factor_evidence LIBS paleo_workflow Paleo::paleo_data_service)
+add_paleo_test(tst_p3_factor_evidence LIBS paleo_workflow paleo_qgis Paleo::paleo_data_service)

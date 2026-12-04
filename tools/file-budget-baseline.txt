@@ -19,6 +19,11 @@
 # capabilitygateway.cpp file 1165→1162；mappingworkbench_edit.cpp file 1173→1153
 # （long 回到阈值内，删行）；mappingworkbench_predict.cpp file 1076→1058
 # （long 删行）；attachConstraintPage 646→640。
+# 2026-12-04 #1004 证据未确认改为失败返回（仍超标，下调实测值）：
+# constraintfactorjobs_factor.cpp file 1587→1586（证据门注释换短，
+# generateFactor / generateStructuralFactor 函数体未改）；
+# constraintwellfactors.cpp file 1412→1411、extractWellFactorsImpl 239→238
+# （未确认不再继续报 wellFactorsExtracted）。
 # 阈值（1000/200）不放宽；拆分先例：方向 96/97（ctor 编排主文件 + 域 TU +
 # *_internal.h）。TOP5 拆分（seismic3dviewpanel / entitypanel /
 # wellsectionpanel / mappingworkbenchpage，另 io/segyreader.cpp 非本闸范围）
@@ -313,7 +318,7 @@ src/workflow/capabilityhost_native.cpp:long:1
 src/workflow/capabilityrecovery.cpp:long:3
 src/workflow/compositionworkflow.cpp:file:1042
 src/workflow/constraintfactorjobs_contours.cpp:fn:generateCartographicWork:330
-src/workflow/constraintfactorjobs_factor.cpp:file:1587
+src/workflow/constraintfactorjobs_factor.cpp:file:1586
 src/workflow/constraintfactorjobs_factor.cpp:fn:generateFactor:294
 src/workflow/constraintfactorjobs_factor.cpp:fn:generateStructuralFactor:403
 src/workflow/constraintfactorjobs_factor.cpp:fn:runFactorAlgorithm:206
@@ -322,8 +327,8 @@ src/workflow/constraintfactorjobs_geostat.cpp:fn:publishGeostatJob:266
 src/workflow/constraintfactorjobs_geostat.cpp:fn:runGeostatCokriging:250
 src/workflow/constraintfactorjobs_interpretive.cpp:fn:publishInterpretiveContourJob:282
 src/workflow/constraintfactorjobs_localdirection.cpp:fn:publishLocalDirectionJob:210
-src/workflow/constraintwellfactors.cpp:file:1412
-src/workflow/constraintwellfactors.cpp:fn:extractWellFactorsImpl:239
+src/workflow/constraintwellfactors.cpp:file:1411
+src/workflow/constraintwellfactors.cpp:fn:extractWellFactorsImpl:238
 src/workflow/constraintworkflow.cpp:file:2007
 src/workflow/constraintworkflow.cpp:fn:addConstraintInternal:210
 src/workflow/documentsession_bindings.cpp:long:1

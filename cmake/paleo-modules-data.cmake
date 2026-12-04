@@ -261,6 +261,7 @@ add_library(paleo_services STATIC
   src/services/nativerunners.cpp                    # algo-atom：hztrack 等 services 侧 native 包装
   src/services/projectdata.cpp                      # 读侧门面（catalog.json + LayerManifest）
   src/services/paleotaskservice.cpp                 # D1/D2 异步任务框架
+  src/services/synctaskexecutor.cpp                 # 同步测试执行器（与生产终态同一入口）
   src/services/jobrunner.cpp                        # 方向20：统一三段式 JobRunner（作业框架）
   src/services/seismicmapping.cpp                   # 测网几何↔inline/xline/CDP
   src/services/seismichorizoncluster.cpp             # 层位窗反射特征聚类（Mock 相解释）

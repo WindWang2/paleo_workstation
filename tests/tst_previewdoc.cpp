@@ -17,6 +17,7 @@
 #include "../src/services/previewdoc.h"
 #include "../src/services/sectiondoc.h" // SectionDoc 完整定义（QSignalSpy 取参）
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/synctaskexecutor.h"
 #include "perfbudget_relax.h"
 
 #include <QCoreApplication>
@@ -93,7 +94,8 @@ private slots:
   void initTestCase() { QVERIFY(QgisRuntime::isInitialized()); }
   // ---- wave/data-foundation ----
   void lasHeaderFacadeMatchesAndIsFast();     // T1：header-only 出参一致且快
-  void requestLasSyncFallbackEmitsBeforeReturn(); // T1：无任务服务同步降级
+  void requestLasSyncFallbackEmitsBeforeReturn(); // T1：同步执行器，载荷与全量解析一致
+  void missingExecutorFailsImmediately(); // #975：空服务不解码、不解析
   void requestLasGenerationsDiscardStale();   // T1：世代号压制陈旧结果
   void simultaneousLasResultsKeepUiResponsive();
   void catalogRecoveredFromBackupForwards();  // T5：门面转发恢复告警
@@ -205,8 +207,8 @@ private slots:
     QVERIFY(doc.catalogOpenError().isEmpty());
   }
 
-  // 同步路径（无任务服务）：成功/失败/源缺失三态各自发对信号，
-  // 且信号在 requestSection 返回前已发（同步旧路径语义）。
+  // 同步测试执行器：成功/失败/源缺失三态各自发对信号。终态与生产一样排队，
+  // 返回后泵一次事件；载荷断言不放宽。
   void sectionSyncThreeStates()
   {
     QTemporaryDir tmp;
@@ -216,7 +218,9 @@ private slots:
     auto stack = makeStack(projectDir);
     QVERIFY(stack != nullptr);
 
-    PreviewDocService doc(stack->importSvc.get()); // 无任务服务 → 同步
+    paleo::tasks::SyncTaskExecutor tasks;
+    PreviewDocService doc(stack->importSvc.get());
+    doc.setTaskService(&tasks);
     QSignalSpy readySpy(&doc, &PreviewDocService::seismicSectionReady);
     QSignalSpy failSpy(&doc, &PreviewDocService::seismicSectionFailed);
 
@@ -226,6 +230,7 @@ private slots:
     // 成功：inline 测线解码出 traces。
     doc.requestSection(sgy.assetId, sgy.versionId, sgy.absPath, sgy.managed,
                        sgy.sha, /*isInline=*/true, /*lineNo=*/1000);
+    QCoreApplication::processEvents();
     QCOMPARE(readySpy.count(), 1);
     QCOMPARE(failSpy.count(), 0);
     QCOMPARE(readySpy.at(0).at(0).toString(), sgy.assetId);
@@ -237,6 +242,7 @@ private slots:
     // 失败：不存在的测线号 → seismicSectionFailed（原因如实）。
     doc.requestSection(sgy.assetId, sgy.versionId, sgy.absPath, sgy.managed,
                        sgy.sha, true, /*lineNo=*/999999);
+    QCoreApplication::processEvents();
     QCOMPARE(failSpy.count(), 1);
     QVERIFY(!failSpy.at(0).at(1).toString().isEmpty());
 
@@ -245,6 +251,7 @@ private slots:
     doc.requestSection(sgy.assetId, sgy.versionId,
                        tmp.filePath(QStringLiteral("gone.sgy")), sgy.managed,
                        sgy.sha, true, 1000);
+    QCoreApplication::processEvents();
     QCOMPARE(failSpy.count(), 2);
   }
 
@@ -258,19 +265,23 @@ private slots:
     auto stack = makeStack(projectDir);
     QVERIFY(stack != nullptr);
 
+    paleo::tasks::SyncTaskExecutor tasks;
     PreviewDocService doc(stack->importSvc.get());
+    doc.setTaskService(&tasks);
     QSignalSpy readySpy(&doc, &PreviewDocService::seismicSectionReady);
     const SgyRef sgy = importSgy(stack.get());
     QVERIFY(!sgy.assetId.isEmpty());
 
     doc.requestSection(sgy.assetId, sgy.versionId, sgy.absPath, sgy.managed,
                        sgy.sha, true, 1000);
+    QCoreApplication::processEvents();
     QCOMPARE(readySpy.count(), 1);
 
     doc.releaseSection(sgy.assetId);
     // 重新解码仍成功（reader 缓存重建）。
     doc.requestSection(sgy.assetId, sgy.versionId, sgy.absPath, sgy.managed,
                        sgy.sha, true, 1000);
+    QCoreApplication::processEvents();
     QCOMPARE(readySpy.count(), 2);
   }
 
@@ -289,7 +300,9 @@ private slots:
     const SgyRef sgy = importSgy(stack.get());
     QVERIFY(!sgy.assetId.isEmpty());
 
+    paleo::tasks::SyncTaskExecutor tasks;
     PreviewDocService doc(stack->importSvc.get());
+    doc.setTaskService(&tasks);
     QSignalSpy failSpy(&doc, &PreviewDocService::seismicSectionFailed);
 
     doc.requestSection(sgy.assetId, sgy.versionId, sgy.absPath,
@@ -297,6 +310,7 @@ private slots:
                        QStringLiteral("00000000000000000000000000000000"
                                       "00000000000000000000000000000000"),
                        true, 1000);
+    QCoreApplication::processEvents();
     QCOMPARE(failSpy.count(), 1);
     QVERIFY2(failSpy.at(0).at(1).toString().contains(QStringLiteral("SHA"),
                                                    Qt::CaseInsensitive)
@@ -402,19 +416,22 @@ void TestPreviewDoc::lasHeaderFacadeMatchesAndIsFast()
     }
   }
 
-  // T1：无任务服务 → 同步降级——lasReady 在 requestLas 返回前已发。
+  // T1：同步测试执行器与全量解析同载荷。终态经生产 applyFinish 排队，
+  // 再经 16ms 移交；曲线名断言不放宽。
 void TestPreviewDoc::requestLasSyncFallbackEmitsBeforeReturn()
 {
     QTemporaryDir tmp;
     QVERIFY(tmp.isValid());
     auto stack = TestPreviewDoc::makeStack(tmp.path());
     QVERIFY(stack != nullptr);
-    PreviewDocService doc(stack->importSvc.get()); // 无 setTaskService
+    paleo::tasks::SyncTaskExecutor tasks;
+    PreviewDocService doc(stack->importSvc.get());
+    doc.setTaskService(&tasks);
 
     const QString las = TestPreviewDoc::fixture(QStringLiteral("A1.Las"));
     QSignalSpy ready(&doc, &PreviewDocService::lasReady);
     doc.requestLas(QStringLiteral("k1"), las);
-    QCOMPARE(ready.count(), 1); // 同步路径：返回前已发
+    QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 1, 2000);
     const QStringList names = ready.at(0).at(1).toStringList();
     QVERIFY(!names.isEmpty());
 
@@ -427,7 +444,33 @@ void TestPreviewDoc::requestLasSyncFallbackEmitsBeforeReturn()
 
     doc.releaseLas(QStringLiteral("k1"));
     doc.requestLas(QStringLiteral("k1"), las);
-    QCOMPARE(ready.count(), 2); // release 后同 key 重新可用
+    QTRY_COMPARE_WITH_TIMEOUT(ready.count(), 2, 2000); // release 后同 key 重新可用
+  }
+
+void TestPreviewDoc::missingExecutorFailsImmediately()
+{
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString projectDir = tmp.filePath(QStringLiteral("proj"));
+    QVERIFY(QDir().mkpath(projectDir));
+    auto stack = TestPreviewDoc::makeStack(projectDir);
+    QVERIFY(stack != nullptr);
+    PreviewDocService doc(stack->importSvc.get());
+    QSignalSpy ready(&doc, &PreviewDocService::seismicSectionReady);
+    QSignalSpy failed(&doc, &PreviewDocService::seismicSectionFailed);
+    const SgyRef sgy = importSgy(stack.get());
+    QVERIFY2(!sgy.assetId.isEmpty(), "mini_seismic 导入失败");
+    doc.requestSection(sgy.assetId, sgy.versionId, sgy.absPath, sgy.managed, sgy.sha, true, 1000);
+    QCOMPARE(ready.count(), 0);
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(1).toString(), paleo::tasks::missingExecutor().message);
+
+    QSignalSpy lasReady(&doc, &PreviewDocService::lasReady);
+    QSignalSpy lasFailed(&doc, &PreviewDocService::lasFailed);
+    doc.requestLas(QStringLiteral("k1"), fixture(QStringLiteral("A1.Las")));
+    QCOMPARE(lasReady.count(), 0);
+    QCOMPARE(lasFailed.count(), 1);
+    QCOMPARE(lasFailed.at(0).at(1).toString(), paleo::tasks::missingExecutor().message);
   }
 
   // T1：任务池路径——同 key 新请求作废旧代（陈旧 lasReady 压制在发射前）。

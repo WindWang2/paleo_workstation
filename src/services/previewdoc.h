@@ -57,7 +57,7 @@ class SeismicTaskService;
 //   · 新请求协作取消同资产仍在跑的任务；
 //   · 外链入库 SHA-256 复验每资产每会话一次；失配 → 失败信号 + 下游
 //     DERIVED 如实标过时（catalog 写、幂等，GUI 线程直调）；
-//   · 无任务服务时同步旧路径（测试/小环境行为不变）。
+//   · 无任务服务时剖面解码立即失败，不在界面线程执行。
 // 工区模型库根目录（<project>/artifacts/metadata/area-model）。ui 层不得
 // 直接 include io/areamodel.h（层白名单），统一经此转发（previewdoc_area.cpp）。
 QString areaModelDirectory(const QString &projectDir);
@@ -305,7 +305,7 @@ class PreviewDocService : public QObject
     // 前向声明即可。要触碰成员的消费 TU include services/sectiondoc.h。
     struct SectionDoc;
     // 请求解码一条测线；同资产重复请求自动作废上一代。结果经信号回来
-    // （无任务服务时同步执行、请求返回前信号已发——与旧同步路径一致）。
+    // （无任务服务时立即失败，不在界面线程解码）。
     // A-W2：consumer 非空时该请求归属此消费者——世代号/在途取消按
     // 「consumer|assetId」隔离：两个视图同资产不同测线互不顶替，快速换线
     // 只作废本消费者旧代；consumer 析构自动取消其请求。空 consumer 保持
@@ -333,8 +333,8 @@ class PreviewDocService : public QObject
     // ---- LAS 数据异步填充（T1：GUI 线程零同步整文件解析）----
     // requestLas 在任务池整份解析 LAS（协作取消 + 每 key 世代号防陈旧），
     // 结果经 lasReady 回 GUI。key 是调用方稳定的键（资产 id / 井 id）——
-    // 同 key 新请求自动作废旧代，旧任务请求取消。无任务服务时同步执行、
-    // 返回前信号已发（与 requestSection 同一降级口径）。GUI 消费路径建议
+    // 同 key 新请求自动作废旧代，旧任务请求取消。无任务服务时立即失败，
+    // 不在界面线程解析。GUI 消费路径建议
     // 先用 lasHeaderAt 铺曲线名，再 requestLas 补数据行。
     // siblingPaths 与 absPath 在同一次后台任务里解析数据体。某个兄弟文件
     // 解析失败则跳过该文件，不让本次请求失败。空列表 = 只解析 absPath。
@@ -362,7 +362,7 @@ class PreviewDocService : public QObject
     // 后台构建瓦片金字塔（Lazy→Eager 补齐）+ GDAL 外部 .ovr 概览——
     // 完成后 QGIS 渲染自动走概览，大图全图首渲不再整幅降采样重读。
     // 幂等：已就绪/在途/已失败（会话内）不重复；同一资产在途时新请求合并。
-    // 无任务服务时同步执行（测试/小环境）。外链源不建 .ovr（不写用户目录
+    // 无任务服务时立即失败（测试需注入同步执行器）。外链源不建 .ovr（不写用户目录
     // 外的边车），仅工程内瓦片缓存。
     void ensureRasterPyramidVersion(const QString &assetId);
     // 会话内是否已就绪（含同步路径）；视图可据此决定是否提示。

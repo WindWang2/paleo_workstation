@@ -32,7 +32,8 @@ public:
     // QThreadPool::clear() can discard an unstarted, non-cancellable job at
     // shutdown. It never produced a result and must not publish a success.
     if (!m_claimed.load() && m_task)
-      postFinish(QObject::tr("任务在执行前已随工作台关闭"));
+      paleo::tasks::queueTaskFinish(m_task.data(),
+                                    QObject::tr("任务在执行前已随工作台关闭"));
   }
 
   static void submit(QThreadPool *pool, PaleoTask *task,
@@ -59,14 +60,8 @@ private:
   {
     if (m_claimed.exchange(true))
       return;
-    postFinish({});
+    paleo::tasks::queueTaskFinish(m_task.data(), {});
     m_work = {};
-  }
-
-  void postFinish(const QString &error)
-  {
-    QMetaObject::invokeMethod(m_task.data(), "applyFinish", Qt::QueuedConnection,
-                              Q_ARG(QString, error));
   }
 
   void run()
@@ -76,27 +71,10 @@ private:
     PaleoTask *t = m_task;
     if (!t)
       return;
-    QString error;
-    try
-    {
-      // 排队期间已被取消（工程切换 beginNewSession / 用户取消）：不跑 work，
-      // 直接落 Cancelled——旧工程的任务不该在新工程里开始读写。
-      if (m_work && !t->cancelRequested())
-        error = m_work(t);
-    }
-    catch (const std::exception &e)
-    {
-      error = QString::fromLocal8Bit(e.what());
-    }
-    catch (...)
-    {
-      error = QStringLiteral("任务内部异常");
-    }
-    // Task objects are never deleted while running (service keeps them until
-    // clearFinished), but a shutdown may orphan the event loop — the queued
-    // invoke is simply dropped then. applyFinish is private/Q_INVOKABLE —
-    // string-based invoke reaches it without friending the runner.
-    postFinish(error);
+    // 排队期间已被取消（工程切换 beginNewSession / 用户取消）：runTaskBody
+    // 不跑 work，直接落 Cancelled——旧工程的任务不该在新工程里开始读写。
+    // 关停可能拆掉事件循环，排队的 applyFinish 会被丢掉。
+    paleo::tasks::queueTaskFinish(t, paleo::tasks::runTaskBody(t, m_work));
   }
 
   std::atomic_bool m_claimed{false};
@@ -118,6 +96,29 @@ void interruptTasks(const QVector<PaleoTask *> &tasks, bool includeApplication)
       task->requestInterruption();
 }
 } // namespace
+
+namespace paleo::tasks {
+
+QString runTaskBody(PaleoTask *task, const std::function<QString(PaleoTask *)> &work) {
+  if (!task || !work || task->cancelRequested())
+    return {};
+  try {
+    return work(task);
+  } catch (const std::exception &e) {
+    return QString::fromLocal8Bit(e.what());
+  } catch (...) {
+    return QStringLiteral("任务内部异常");
+  }
+}
+
+void queueTaskFinish(PaleoTask *task, const QString &error) {
+  if (!task)
+    return;
+  // applyFinish 是 private/Q_INVOKABLE。字符串调用够得到，不必把 runner 做成友元。
+  QMetaObject::invokeMethod(task, "applyFinish", Qt::QueuedConnection, Q_ARG(QString, error));
+}
+
+} // namespace paleo::tasks
 
 PaleoTask::PaleoTask(qint64 id, const QString &title, const QString &layerId,
                      QObject *parent)
@@ -401,8 +402,13 @@ PaleoTask *PaleoTaskService::start(const QString &title,
   if (!task)
     return nullptr;
   // QThreadPool 优先级：数值大者先出队（D4.6 预取 Low 不挡用户点击 High）。
-  TaskRunner::submit(m_pool, task, std::move(work), priority);
+  dispatch(task, std::move(work), priority);
   return task;
+}
+
+void PaleoTaskService::dispatch(PaleoTask *task, std::function<QString(PaleoTask *)> work,
+                                PaleoTask::Priority priority) {
+  TaskRunner::submit(m_pool, task, std::move(work), priority);
 }
 
 quint64 PaleoTaskService::beginNewSession()
@@ -416,7 +422,7 @@ PaleoTask *PaleoTaskService::startApplication(const QString &title,
     std::function<QString(PaleoTask *)> work, PaleoTask::Priority priority, bool quiet) {
   auto *task = createTask(title, {}, quiet, PaleoTask::Scope::Application);
   if (!task) return nullptr;
-  TaskRunner::submit(m_pool, task, std::move(work), priority);
+  dispatch(task, std::move(work), priority);
   return task;
 }
 

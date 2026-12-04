@@ -7,6 +7,8 @@
 # 扫描面：src 下每个顶层目录（#1122）。src/ui 的 1000/200 阈值与判定不放宽。
 # long 冻结的是条数。2026-12-04 按实测初冻当时已超限的非 ui 文件/函数与超长行，
 # 不抬已有 ui 冻结值，不拆文件换绿。以下保留 #502/#538/#554 原始注记。
+# #975（2026-12-04）：previewdoc.cpp 去掉三处空任务服务内联，file 1269→1257
+# （仍超 1000，只下调）。long:1 保留，层位预览目录那一行仍超过 180。
 # 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
 # 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
 # 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
@@ -233,7 +235,7 @@ src/services/petrophysatomresult.cpp:fn:computePetrophysCurve:224
 src/services/petrophyscomputeservice.cpp:file:1371
 src/services/petrophyscomputeservice.cpp:fn:computeWell:214
 src/services/petrophyscomputeservice.cpp:fn:loadWellCurves:231
-src/services/previewdoc.cpp:file:1269
+src/services/previewdoc.cpp:file:1257
 src/services/previewdoc.cpp:long:1
 src/services/projectquery_curves.cpp:long:2
 src/services/pythongenerated.cpp:long:1

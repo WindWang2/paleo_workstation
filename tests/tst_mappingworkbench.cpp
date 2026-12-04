@@ -26,6 +26,7 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/services/errorhub.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/synctaskexecutor.h"
 #include "../src/ui/edittools/editingtoolbar.h"
 #include "../src/ui/edittools/vertexeditortools.h"
 #include "../src/ui/pages/mappingworkbenchpage.h"
@@ -6079,6 +6080,7 @@ private slots:
   void faciesConsistencyReportsWellVsSeismic() {
     // facies-ux 4：选任一侧，另一侧自动取同层位最新结果；逐井取样与栅格
     // 一致、混淆矩阵计数守恒、报告 JSON 原子留档。
+    paleo::tasks::SyncTaskExecutor polygonTasks;
     Fixture f;
     QVERIFY(f.init());
     QVERIFY(!f.well("A", 10, 20).isEmpty());
@@ -6106,6 +6108,7 @@ private slots:
     }
     const auto input = f.seismic();
     QVERIFY(!input.isEmpty());
+    f.work.setTaskService(&polygonTasks);
     QVERIFY2(f.work.predict("D61", "seismic", {input}, &error), qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(), 5000);
     const auto raster = f.latest("seismic_prediction");
@@ -6182,6 +6185,7 @@ private slots:
     QVERIFY(f.work.faciesConsistency(QStringLiteral("nope"), &error).isEmpty());
   }
   void seismicClustersRunWithoutWellsOrFaciesSchema() {
+    paleo::tasks::SyncTaskExecutor polygonTasks;
     Fixture f;
     QVERIFY(f.init());
     f.work.setPredictionService(nullptr);
@@ -6197,6 +6201,7 @@ private slots:
     QVERIFY(!f.work.predict("D61", "seismic_clusters", {volume.assetId}, &error, horizon, 65));
     QVERIFY(error.contains("64"));
     error.clear();
+    f.work.setTaskService(&polygonTasks);
     QVERIFY2(f.work.predict("D61", "seismic_clusters", {volume.assetId}, &error, horizon, 2), qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(), 30000);
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.polygonizeBusy(), 30000);
@@ -6362,6 +6367,7 @@ private slots:
     QVERIFY(error.contains(QStringLiteral("已改变")));
   }
   void seismicClusterWellPreviewFreezesVotesAndPublishesSeparateVersions() {
+    paleo::tasks::SyncTaskExecutor polygonTasks;
     Fixture f; QVERIFY(f.init()); QString error;
     QVERIFY2(f.work.saveFacies("D61", FaciesCatalog::defaults().mid(0, 7), &error), qPrintable(error)); // explicit seven-class numerical fixture
 
@@ -6383,6 +6389,7 @@ private slots:
       return st.versionId;
     };
     QSignalSpy errors(&f.work, &MappingWorkbench::errorOccurred);
+    f.work.setTaskService(&polygonTasks);
     QVERIFY2(f.work.predict("D61", "seismic_mock", {volume.assetId}, &error, horizon, 2), qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(), 30000);
     QVERIFY2(errors.isEmpty(), errors.isEmpty() ? "" : qPrintable(errors.first().first().toString()));
@@ -6567,6 +6574,7 @@ private slots:
     QVERIFY(layer->rollBack());
   }
   void seismicToPolygonToEditableVersions() {
+    paleo::tasks::SyncTaskExecutor polygonTasks;
     Fixture f;
     QVERIFY(f.init());
     const auto input = f.seismic();
@@ -6574,6 +6582,7 @@ private slots:
     QString error;
     QSignalSpy ready(&f.work, &MappingWorkbench::productReady),
         errors(&f.work, &MappingWorkbench::errorOccurred);
+    f.work.setTaskService(&polygonTasks);
     QVERIFY2(f.work.predict("D61", "seismic", {input}, &error),
              qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(), 5000);
@@ -6666,6 +6675,14 @@ private slots:
   //（takeLabelingResults 非空）——样式应用、标注注册、渲染三段一起守。
   // facies-ux 1：相栅格转面走任务中心（后台、可见、可取消、单飞），完成
   // 后经 productReady 收尾；取消与工程重绑不登记任何版本。
+  void polygonizeMissingExecutorFailsImmediately() {
+    Fixture f;
+    QVERIFY(f.init());
+    QString error = QStringLiteral("untouched");
+    QVERIFY(!f.work.startPolygonize(QStringLiteral("missing-layer"), &error));
+    QCOMPARE(error, paleo::tasks::missingExecutor().message);
+    QVERIFY(!f.work.polygonizeBusy());
+  }
   void polygonizeRunsAsCancellableBackgroundTask() {
     Fixture f;
     QVERIFY(f.init());

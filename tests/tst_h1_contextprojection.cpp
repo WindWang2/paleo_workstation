@@ -228,7 +228,7 @@ void TestH1ContextProjection::truncationNoteMergedIntoSingleSystemBlock() {
     if (item.role == ChatRole::System) {
       ++systemMessages;
       QVERIFY(item.content.contains(QStringLiteral("H1 宿主系统提示")));
-      QVERIFY(item.content.contains(QStringLiteral("截断")));
+      QVERIFY(item.content.contains(QStringLiteral("（更早的对话已按上下文预算截断）")));
     }
   QCOMPARE(systemMessages, 1);
   const QStringList users = keptUserTexts(projection);

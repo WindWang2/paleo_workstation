@@ -248,14 +248,10 @@ bool ensureSurvey(DataCatalog &catalog, paleo::data::DataService &service, const
     entity.name = q(volume.volumeName);
     entity.inlineMin = volume.geometry.inlineMin; entity.inlineMax = volume.geometry.inlineMax;
     entity.xlineMin = volume.geometry.crosslineMin; entity.xlineMax = volume.geometry.crosslineMax;
-    const QString timeUnit = q(volume.sampling.timeUnit);
-    if (timeUnit.compare("ms", Qt::CaseInsensitive) == 0) {
-      entity.sampleIntervalUs = volume.sampling.sampleInterval * 1000.0;
-      entity.startTimeMs = volume.sampling.firstTime;
-    } else if (timeUnit.compare("us", Qt::CaseInsensitive) == 0) {
-      entity.sampleIntervalUs = volume.sampling.sampleInterval;
-      entity.startTimeMs = volume.sampling.firstTime / 1000.0;
-    }
+    if (!paleo::area_projection::assignSurveyTimeAxis(
+            q(volume.sampling.timeUnit), volume.sampling.sampleInterval, volume.sampling.firstTime,
+            &entity.sampleIntervalUs, &entity.startTimeMs, error))
+      return false;
     entity.extra.insert(QStringLiteral("areaModelVolumeId"), qlonglong(row.id));
     surveyId = entity.id;
     if (!catalog.addEntity(entity, error)) return false;

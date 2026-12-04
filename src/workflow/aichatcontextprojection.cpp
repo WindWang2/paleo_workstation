@@ -321,7 +321,7 @@ ContextProjection projectChatRequest(const ChatSession &session,
     if (diagnostics.excludedTurns > 0)
       note += QStringLiteral("；%1 轮历史记录不完整，未随请求发送")
                 .arg(diagnostics.excludedTurns);
-    note += QLatin1Char('）');
+    note += QStringLiteral("）");
     system.content += QStringLiteral("\n") + note;
   }
   result.messages.append(system);

@@ -427,6 +427,7 @@ bool MappingWorkbench::computeImpactWith(
         }
         struct FeatureInfo {
           QString uid, reviewStatus, interpretationId;
+          QgsGeometry geometry;
         };
         QgsSpatialIndex index;
         QHash<QgsFeatureId, FeatureInfo> infos;
@@ -455,6 +456,7 @@ bool MappingWorkbench::computeImpactWith(
               info.reviewStatus = interpretation.value("status").toString();
               info.interpretationId = interpretation.value("id").toString();
             }
+            info.geometry = f.geometry();
             infos.insert(f.id(), info);
           }
         }
@@ -468,16 +470,14 @@ bool MappingWorkbench::computeImpactWith(
             // 会让受影响清单与保护计数归零，影响分析据此宣称「无人工解释受
             // 影响」的假象。用图层内行号构造替代键（seen 按子图层重建，层内
             // 唯一），并如实标注身份缺失——「无图元身份」是可见事实。
-            // #1108：身份已在建索引时读入 infos。先看 seen，再 getFeature，
-            // 同一图斑盖住多个变化中心时不重复读 OGR。
+            // #1108：身份与几何已在建索引时读入 infos。先看 seen，再判定包含，
+            // 同一图斑盖住多个变化中心时不重复读要素。
             const bool identityMissing = info.uid.isEmpty();
             const QString identityKey =
                 identityMissing ? QStringLiteral("row:%1").arg(id) : info.uid;
             if (seen.contains(identityKey))
               continue;
-            QgsFeature f = layer->getFeature(id);
-            if (!f.hasGeometry() ||
-                !f.geometry().contains(center.x(), center.y()))
+            if (!info.geometry.contains(center.x(), center.y()))
               continue;
             seen.insert(identityKey);
             affected << QVariantMap{

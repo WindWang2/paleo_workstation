@@ -144,8 +144,8 @@ bool validWorkingEvidence(QgsVectorLayer *layer, const QString &horizon,
   return true;
 }
 
-// wellAttributeUpdates 在 workflows_internal.h，predict/edit 共用一份。
-// uid/isLocalGridCrs/acceptsLocalGrid 仍留在各 TU（导入坐标门是有意分叉）。
+// wellAttributeUpdates / acceptsLocalGrid 在 workflows_internal.h，三处共用一份。
+// uid 仍留各 TU。导入门与画布 toStoreWkt 有意分叉，不再各写一份判定。
 bool writeJson(const QString &path, const QVariant &value, QString *error) {
   QSaveFile f(path);
   const auto bytes = QJsonDocument::fromVariant(value).toJson();

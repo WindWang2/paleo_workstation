@@ -3,6 +3,7 @@
 // 类契约仍在 workflows.h（公共 API 零改动）；族间共享辅助经
 // constraintfactorjobs_internal.h。
 #include "capabilitygateway.h"
+#include "../algorithms/paleoalgorithms.h" // #1012 与约束 IDW 共用像元预算
 #include "../algorithms/ensemblestats.h" // StatsRequest（方向47 集合统计派生）
 #include "../algorithms/geostat/kriging.h" // KrigingParams / KrigingResult（方向18）
 #include "../algorithms/geostat/sgs.h"       // SgsParams / SgsResult（方向18）
@@ -58,6 +59,7 @@
 #include <gdal.h>
 #include <ogr_spatialref.h>
 #include <qgscoordinatereferencesystem.h>
+#include <qgsexception.h>
 #include <qgsfeature.h>
 #include <qgsfeatureiterator.h>
 #include <qgsfeaturerequest.h>
@@ -133,13 +135,19 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
     auto *points = layers->instantiate(pointsId, error);
     if (!points)
       return false;
-    const auto extent = points->extent();
     const double cell =
         params.value("cellSize", def.defaultParams.value("cellSize", 1.0)).toDouble();
-    if (!std::isfinite(cell) || cell <= 0 ||
-        std::ceil(std::max(extent.width() * 1.2, cell * 2) / cell) *
-                std::ceil(std::max(extent.height() * 1.2, cell * 2) / cell) >
-            4 * 1024 * 1024) {
+    bool overBudget = !std::isfinite(cell) || cell <= 0;
+    if (!overBudget) {
+      try {
+        PaleoAlgoGuards::gridDimsForExtent(
+            PaleoAlgoGuards::paddedGridExtent(points->extent(), cell), cell,
+            PaleoAlgoGuards::kConstraintIdwMaxCells);
+      } catch (const QgsProcessingException &) {
+        overBudget = true;
+      }
+    }
+    if (overBudget) {
       paleo::workflow_detail::setError(
           error, tr("单因素网格超过 400 万像元，请增大像元大小或缩小输入范围"));
       return false;
@@ -1072,16 +1080,21 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
           const QString samplesPath =
               fileStem(st.absolutePath) + QStringLiteral(".samples.gpkg");
           QString samplesErr;
-          const bool samplesReady =
-              m_factorTasks ? results.value(QStringLiteral("_structural_samples_ok")).toBool()
-                            : writeStructuralSamples(samplesPath, wells, boundaryCrs,
-                                                     &samplesErr);
-          if (m_factorTasks && !samplesReady && results.contains(QStringLiteral("_structural_samples_error"))) {
-            // 异步写盘失败已在 worker 侧记入 results；此处不再仅凭文件存在登记。
-            qWarning() << "ConstraintWorkflow: structural samples write failed:"
-                       << results.value(QStringLiteral("_structural_samples_error")).toString();
+          bool samplesReady = false;
+          if (m_factorTasks) {
+            samplesReady = results.value(QStringLiteral("_structural_samples_ok")).toBool();
+            if (!samplesReady)
+              samplesErr = results.value(QStringLiteral("_structural_samples_error")).toString();
+          } else {
+            samplesReady = writeStructuralSamples(samplesPath, wells, boundaryCrs, &samplesErr);
           }
-          if (samplesReady && QFile::exists(samplesPath)) {
+          // #1018：sidecar 写失败进入结果错误，不能只警告后继续宣称因素成功。
+          if (!samplesReady) {
+            paleo::workflow_detail::setError(
+                error, samplesErr.isEmpty() ? tr("参与井点写入失败") : samplesErr);
+            return false;
+          }
+          if (QFile::exists(samplesPath)) {
             LayerDeclaration sdecl;
             sdecl.layerId = QStringLiteral("samples.%1.%2")
                                  .arg( factorResultHorizonKey( horizon, params ), factorId );
@@ -1318,7 +1331,12 @@ bool ConstraintWorkflow::runFactorWork(
                        session != m_factorTasks->session()) {
               task->requestCancel();
             } else {
-              error = watcher->result();
+              QString computed;
+              QString taken;
+              if (!paleo::jobs::takeFutureResult(watcher->future(), &computed, &taken))
+                error = taken;
+              else
+                error = computed;
               if (error.isEmpty()) {
                 task->reportStage("publish", 98);
                 pending->published = publish(&error);

@@ -44,12 +44,28 @@ class PreparedHull
 // Issue #33 的算法侧同款）。
 namespace PaleoAlgoGuards
 {
+  // 三引擎共享上限。约束 IDW 另用更紧的 400 万像元（与单因素入口同档），
+  // 不得把下面这个共享上限改小。
+  inline constexpr qint64 kSharedMaxCellCount = 100'000'000;
+  inline constexpr qint64 kConstraintIdwMaxCells = 4LL * 1024 * 1024;
+
   struct GridDims
   {
     int cols = 0;
     int rows = 0;
   };
-  GridDims gridDimsForExtent( const QgsRectangle &extent, double cellSize );
+  // maxCells 默认仍是三引擎共享的 1 亿。约束 IDW 传入 kConstraintIdwMaxCells。
+  GridDims gridDimsForExtent( const QgsRectangle &extent, double cellSize,
+                              qint64 maxCells = kSharedMaxCellCount );
+
+  // 与 ConstraintIDWAlgorithm 成图域同一外扩：每边 10%，零宽轴至少一格。
+  inline QgsRectangle paddedGridExtent( const QgsRectangle &raw, double cellSize )
+  {
+    const double xPad = raw.width() > 0.0 ? raw.width() * 0.1 : cellSize;
+    const double yPad = raw.height() > 0.0 ? raw.height() * 0.1 : cellSize;
+    return QgsRectangle( raw.xMinimum() - xPad, raw.yMinimum() - yPad,
+                         raw.xMaximum() + xPad, raw.yMaximum() + yPad );
+  }
 
   // 地理 CRS 的单位告警文案（度 ≠ 米）。算法不因此拒绝——行为保持兼容
   //（历史数据/测试即用 4326 直算），原因态经 Processing feedback 透出。

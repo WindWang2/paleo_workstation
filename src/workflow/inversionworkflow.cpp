@@ -886,6 +886,14 @@ InversionWorkflow::PublishResult InversionWorkflow::publishInversionJob(
         setError(error, result.error);
         return result;
     }
+    // #976：prepare 时记下的工程目录与登记器当前目录不一致，说明结果要写进另一个工程。
+    if (!job.req.projectDirectory.isEmpty() &&
+        QDir::cleanPath(job.req.projectDirectory) != QDir::cleanPath(registrar.projectDir()))
+    {
+        result.error = QStringLiteral("工程已切换，旧反演结果已丢弃");
+        setError(error, result.error);
+        return result;
+    }
     const QString name = job.req.displayName.isEmpty()
                              ? QStringLiteral("波阻抗体·%1").arg(job.req.method)
                              : job.req.displayName;

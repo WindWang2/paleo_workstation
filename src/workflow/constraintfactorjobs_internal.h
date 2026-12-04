@@ -29,6 +29,18 @@ inline QString factorResultHorizonKey( const QString &horizon, const QVariantMap
   return key.isEmpty() ? horizon : key;
 }
 
+// #1101：等值线清理在任务结束时再读路径。prepare 尚未填写 output/work 路径，
+// 调用方不得提前按值拷走。
+inline QStringList factorTempPathsAtCleanup( const QString &primary, const QString &extra = {} )
+{
+  QStringList paths;
+  if ( !primary.isEmpty() )
+    paths << primary;
+  if ( !extra.isEmpty() && extra != primary )
+    paths << extra;
+  return paths;
+}
+
 // 约束/井因子仍按界面名：参数 constraintHorizon 优先，否则入口 horizon。
 inline QString factorConstraintHorizonKey( const QString &horizon, const QVariantMap &params )
 {

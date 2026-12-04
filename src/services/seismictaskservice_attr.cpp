@@ -672,6 +672,15 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
               return; // 被顶替：静默丢弃（cancelled≠failed）
             if (!onFinished)
               return;
+            // #976：发起时钉上的任务会话与当前会话不一致 → 旧工程结果不提交。
+            if (taskService_ && task->session() != taskService_->session())
+            {
+              SeismicAttrTimeSliceResult stale;
+              stale.attrId = result->attrId;
+              stale.error = QStringLiteral("工程会话已切换，属性结果已丢弃");
+              onFinished(false, stale);
+              return;
+            }
             if (task->state() == PaleoTask::State::Succeeded)
               onFinished(true, *result);
             else if (task->state() == PaleoTask::State::Cancelled)
@@ -1174,6 +1183,15 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
               return; // 被顶替：静默丢弃（cancelled≠failed）
             if (!onFinished)
               return;
+            // #976：发起时钉上的任务会话与当前会话不一致 → 旧工程结果不提交。
+            if (taskService_ && task->session() != taskService_->session())
+            {
+              SeismicAttrVolumeResult stale;
+              stale.attrId = result->attrId;
+              stale.error = QStringLiteral("工程会话已切换，属性结果已丢弃");
+              onFinished(false, stale);
+              return;
+            }
             if (task->state() == PaleoTask::State::Succeeded)
               onFinished(true, *result);
             else if (task->state() == PaleoTask::State::Cancelled)

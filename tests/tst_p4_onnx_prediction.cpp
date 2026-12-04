@@ -432,7 +432,7 @@ private slots:
       QString err;
       QVERIFY( !wf.preparePredictionJob( QStringLiteral( "T70" ), QStringLiteral( "onnx:seg3" ),
                                          QVariantMap(), &job, &err ) );
-      QVERIFY2( err.contains( QStringLiteral( "冻结分析单元" ) ), qPrintable( err ) );
+      QVERIFY2( err.contains( QStringLiteral( "完整层段" ) ), qPrintable( err ) );
       QVERIFY( !job.prepared );
       QVERIFY( !job.staging.isValid() ); // 未 stage——准入失败不占受管目录
     }
@@ -444,7 +444,7 @@ private slots:
       params.insert( QStringLiteral( "analysisLayerKey" ), QStringLiteral( "T70" ) );
       QVERIFY( !wf.preparePredictionJob( QStringLiteral( "T70" ), QStringLiteral( "onnx:seg3" ),
                                          params, &job, &err ) );
-      QVERIFY2( err.contains( QStringLiteral( "冻结分析单元" ) ), qPrintable( err ) );
+      QVERIFY2( err.contains( QStringLiteral( "完整层段" ) ), qPrintable( err ) );
     }
     // 空 unitSelection map（共享段按无单元走 legacy 路径）同样在 ONNX 分支
     // 前置拒绝——不能靠空 map 既绕过冻结又通过 contains 判定。
@@ -455,7 +455,7 @@ private slots:
       params.insert( QStringLiteral( "unitSelection" ), QVariantMap() );
       QVERIFY( !wf.preparePredictionJob( QStringLiteral( "T70" ), QStringLiteral( "onnx:seg3" ),
                                          params, &job, &err ) );
-      QVERIFY2( err.contains( QStringLiteral( "冻结分析单元" ) ), qPrintable( err ) );
+      QVERIFY2( err.contains( QStringLiteral( "完整层段" ) ), qPrintable( err ) );
       QVERIFY( !job.staging.isValid() );
     }
     QCOMPARE( failSpy.count(), 3 );

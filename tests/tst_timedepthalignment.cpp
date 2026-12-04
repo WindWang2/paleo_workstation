@@ -68,8 +68,8 @@ private slots:
     QVERIFY(!readonlyDialog.findChild<QPushButton*>("saveTimeDepthSemantics")->isEnabled());
   }
   // 时深口径确认后，井上按旧口径物化的地震层位道必须跟着重建：此前确认只写口径，
-  // '地震层位'/'地震小层' 道与 '地震层位标志层' 仍是导入期算出的深度。重建原地刷新未被
-  // 修改的生成道（道与标志层对象 id 不变），并发布方案新修订。
+  // '地震层位' 道与 '地震层位标志层' 仍是导入期算出的深度。重建只保留完整层位道，
+  // 原地刷新未被修改的生成道（道与标志层对象 id 不变），并发布方案新修订。
   void confirmedSemanticsRebuildSeismicTracks(){
     QTemporaryDir temp;const auto project=temp.path()+"/project";DataService ds;std::string error;
     QVERIFY(ds.createProject(utf8(paleo::area_model::directory(project)),"Rebuild",error));
@@ -99,7 +99,8 @@ private slots:
       WellPlotData plot;if(!ds.readWellPlotData(wellId,{},plot,error))return std::numeric_limits<double>::quiet_NaN();
       for(const auto& group:plot.markers)for(const auto& m:group.value.markers)if(m.markerName==name)return m.depthValue;
       return std::numeric_limits<double>::quiet_NaN();};
-    const auto before=tracks();QCOMPARE(before.size(),size_t(2));const auto markersBefore=markers();QCOMPARE(markersBefore.size(),size_t(1));
+    const auto before=tracks();QCOMPARE(before.size(),size_t(1));QCOMPARE(before.front().name,QStringLiteral("地震层位"));
+    const auto markersBefore=markers();QCOMPARE(markersBefore.size(),size_t(1));
     QVERIFY(std::abs(markerDepth("TA")-1000.)<1e-6&&std::abs(markerDepth("TB")-1100.)<1e-6);
     // 再加入同井第二份点更多的时深表。若不尊重显式选择，重建会错误地选它；
     // 保存口径时必须把第一份写入逐井优选，后续重建仍用第一份。
@@ -122,7 +123,7 @@ private slots:
     std::vector<CorrelationTimeDepthPreference> preferences;QVERIFY(ds.readCorrelationTimeDepthPreferences(preferences,error));
     QCOMPARE(preferences.size(),size_t(1));QCOMPARE(preferences.front().wellId,wellId);QCOMPARE(preferences.front().timeDepthId,tables.front().id);
     QVERIFY2(paleo::refreshSeismicStratigraphyTracks(project,&detail,{},&summary),qPrintable(detail));
-    QCOMPARE(summary.value("matchedWells").toInt(),1);QCOMPARE(summary.value("refreshedTracks").toInt(),2);
+    QCOMPARE(summary.value("matchedWells").toInt(),1);QCOMPARE(summary.value("refreshedTracks").toInt(),1);
     QVERIFY(summary.value("revision").toString()!=QString::fromStdString(built.revision.value));
     const auto after=tracks();QCOMPARE(after.size(),before.size());
     for(size_t i=0;i<after.size();++i){QCOMPARE(after[i].id,before[i].id);QCOMPARE(after[i].name,before[i].name);}

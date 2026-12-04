@@ -15,8 +15,10 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QLabel>
+#include <QFileInfo>
 #include <QPainter>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -311,7 +313,17 @@ private slots:
     QVERIFY2(input.ready(), qPrintable(input.reason));
     QCOMPARE(input.rows, expected.rows);
   }
-  void initTestCase() { qputenv("XDG_DATA_HOME", m_cacheHome.path().toUtf8()); }
+  void initTestCase() {
+    // Windows 不使用 XDG_DATA_HOME。Qt 测试路径避免触碰真实应用缓存；每个用例再清空
+    // 本套件自己的缓存，防止旧结果抢在新请求前回放或串到下一口井。
+    QStandardPaths::setTestModeEnabled(true);
+    qputenv("XDG_DATA_HOME", m_cacheHome.path().toUtf8());
+  }
+  void init() {
+    const QString cache = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) +
+                          QStringLiteral("/paleo/well-facies");
+    if (QFileInfo::exists(cache)) QVERIFY(QDir(cache).removeRecursively());
+  }
   void cleanupTestCase() {
     const QString report =
         qEnvironmentVariable("PALEO_WELL_FACIES_TEST_REPORT");

@@ -64,8 +64,8 @@ private slots:
     QVERIFY(service.listStratigraphicSchemeRevisions(id, revisions, detail)); QCOMPARE(revisions.size(), size_t(2));
   }
   // 每批导入收尾都重建井震框架。此前同井同方案的生成道只增不减：每收尾一次就给每口井
-  // 再添一对 '地震层位'/'地震小层' 道和一个标志层对象，井道图上同名道叠着画。现在物化后
-  // 未被修改的生成道原地刷新——道与标志层对象 id 不变，方案修订照常推进。
+  // 重复添加生成道与标志层对象，井道图上同名道叠着画。现在只物化完整层位道，且未被修改的
+  // 生成道原地刷新——道与标志层对象 id 不变，方案修订照常推进。
   void laterBatchesRefreshGeneratedTracksInPlace() {
     QTemporaryDir temp; const auto project = temp.filePath("project");
     paleo::data::DataService service; std::string detail;
@@ -107,7 +107,8 @@ private slots:
       std::vector<paleo::data::DataEntry> tracks, markers;
       QVERIFY(service.listData("intervals", td1->id, tracks, detail)); QVERIFY(service.listData("markers", td1->id, markers, detail));
       std::sort(tracks.begin(), tracks.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
-      QCOMPARE(tracks.size(), size_t(2)); QCOMPARE(markers.size(), size_t(1));
+      QCOMPARE(tracks.size(), size_t(1)); QCOMPARE(markers.size(), size_t(1));
+      QCOMPARE(tracks[0].name, QStringLiteral("地震层位"));
       paleo::data::WellPlotData plot; QVERIFY(service.readWellPlotData(td1->id, {}, plot, detail));
       bool top = false, bottom = false;
       for (const auto& group : plot.markers)
@@ -116,9 +117,9 @@ private slots:
           bottom |= marker.markerName == "TB" && std::abs(marker.depthValue - 1100.0) < 1e-6;
         }
       QVERIFY(top && bottom);
-      if (batch == 0) { trackIds = {tracks[0].id, tracks[1].id}; markerIds = {markers[0].id}; }
+      if (batch == 0) { trackIds = {tracks[0].id}; markerIds = {markers[0].id}; }
       else {
-        QCOMPARE(tracks[0].id, trackIds[0]); QCOMPARE(tracks[1].id, trackIds[1]); QCOMPARE(markers[0].id, markerIds[0]);
+        QCOMPARE(tracks[0].id, trackIds[0]); QCOMPARE(markers[0].id, markerIds[0]);
       }
       std::vector<paleo::data::StratigraphicSchemeRevisionSummary> revisions;
       QVERIFY(service.listStratigraphicSchemeRevisions("default", revisions, detail)); QCOMPARE(revisions.size(), size_t(batch + 1));

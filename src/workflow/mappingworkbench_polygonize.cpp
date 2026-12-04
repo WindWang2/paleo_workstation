@@ -10,6 +10,7 @@
 #include "../qgis/qgisprocessingservice.h"
 #include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
+#include "../services/synctaskexecutor.h"
 #include <QDir>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -266,8 +267,8 @@ void MappingWorkbench::cancelPolygonize() {
 
 bool MappingWorkbench::startPolygonize(const QString &id, QString *error) {
   if (!m_taskSvc) {
-    // 无任务服务（测试壳）：同步跑，收尾语义一致。
-    return !polygonize(id, error).isEmpty();
+    fail(error, paleo::tasks::missingExecutor().message);
+    return false;
   }
   using paleo::jobs::JobRunner;
   if (!m_polygonizeRunner) {

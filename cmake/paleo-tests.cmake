@@ -310,6 +310,7 @@ add_paleo_test(tst_mapping LIBS paleo_workflow)
 # ---- wave2 async-ux (D1/D2 异步任务框架 + 任务页进度条) ----
 add_paleo_test(tst_taskservice LIBS paleo_ui)
 add_paleo_test(tst_futuretask LIBS paleo_services) # #479 futuretask.h 专测
+add_paleo_test(tst_synctaskexecutor LIBS paleo_services) # #975 同步执行器与生产终态对拍
 add_paleo_test(tst_threeway)          # 伞式（全栈，兼容样本）
 add_paleo_test(tst_chips LIBS paleo_ui)
 add_paleo_test(tst_versions LIBS paleo_workflow)

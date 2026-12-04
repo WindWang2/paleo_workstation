@@ -222,6 +222,11 @@ signals:
   void taskAdded(PaleoTask *task);
   void tasksChanged(); // 行集合变化（新增/清理），面板据此重建
 
+protected:
+  // 子类只替换调度。终态仍走 queueTaskFinish → applyFinish。
+  virtual void dispatch(PaleoTask *task, std::function<QString(PaleoTask *)> work,
+                        PaleoTask::Priority priority);
+
 private:
   friend class PaleoTask;
   void onTaskFinished(PaleoTask *task);
@@ -240,3 +245,10 @@ private:
   QVector<PaleoTask *> m_tasks;
   QThreadPool *m_pool = nullptr; // D4.5 专用 ≤4 工作线程池
 };
+
+namespace paleo::tasks {
+// 与线程池 worker 同一入口：取消位已置则不调用 work；异常转错误串。
+QString runTaskBody(PaleoTask *task, const std::function<QString(PaleoTask *)> &work);
+// 与生产回包相同：排队到任务线程的 applyFinish，不在 start() 内同步发 finished。
+void queueTaskFinish(PaleoTask *task, const QString &error);
+}

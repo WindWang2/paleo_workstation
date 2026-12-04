@@ -13,6 +13,7 @@
 #include "ui/datapreview/previewsectionpanel.h"
 #include "ui/wellsection/wellsectionpanel.h"
 #include "services/paleotaskservice.h"
+#include "services/synctaskexecutor.h"
 #include "services/seismicdataaccess.h"
 #include "services/seismicdataprojection.h"
 #include "services/sectiondoc.h"
@@ -345,9 +346,12 @@ private slots:
       ok=success;gap=section;error=why;done=true;
     },&selected);
     QTRY_VERIFY_WITH_TIMEOUT(done,10000);QVERIFY(!ok);QVERIFY(!gap);QVERIFY(!error.isEmpty());
+    paleo::tasks::SyncTaskExecutor sync;
     DataImportService imports(nullptr);imports.setProjectDir(project);PreviewDocService preview(&imports);
+    preview.setTaskService(&sync);
     QSignalSpy ready(&preview,&PreviewDocService::seismicSectionReady);
-    preview.requestSection("synthetic",{},path,false,{},true,101);QCOMPARE(ready.size(),1);
+    preview.requestSection("synthetic",{},path,false,{},true,101);
+    QTRY_COMPARE_WITH_TIMEOUT(ready.size(),1,5000);
     const auto doc=qvariant_cast<PreviewDocService::SectionDoc>(ready.front()[1]);QCOMPARE(doc.horizons.curves.size(),size_t(2));
   }
 };

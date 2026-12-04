@@ -22,6 +22,7 @@
 #include "../io/wellcompositexml.h"
 #include "../io/wellfileparsers.h"
 #include "paleotaskservice.h"
+#include "synctaskexecutor.h"
 #include "welllogset.h"
 #include "sectiondoc.h" // SectionDoc 完整定义（信号载荷构造/metatype 注册）
 #include "seismictaskservice.h"
@@ -926,12 +927,7 @@ void PreviewDocService::requestSection(const QString &assetId,
             [apply, task]() { apply(task->state(), task->errorText()); });
   }
   else
-  {
-    // 无任务服务（测试/小环境）：同步旧路径，行为与接线前一致。
-    const QString err = work(nullptr);
-    apply(err.isEmpty() ? PaleoTask::State::Succeeded : PaleoTask::State::Failed,
-          err);
-  }
+    apply(PaleoTask::State::Failed, paleo::tasks::missingExecutor().message);
 }
 
 void PreviewDocService::releaseSection(const QString &assetId, QObject *consumer)
@@ -1077,12 +1073,7 @@ void PreviewDocService::requestLas(const QString &key, const QString &absPath,
     });
   }
   else
-  {
-    // 无任务服务（测试/小环境）：同步旧路径，行为与接线前一致。
-    const QString err = work(nullptr);
-    apply(err.isEmpty() ? PaleoTask::State::Succeeded : PaleoTask::State::Failed,
-          err);
-  }
+    apply(PaleoTask::State::Failed, paleo::tasks::missingExecutor().message);
 }
 
 void PreviewDocService::deliverNextLasResult()
@@ -1262,8 +1253,5 @@ void PreviewDocService::ensureRasterPyramidVersion(const QString &assetId)
     });
   }
   else
-  {
-    // 无任务服务（测试/小环境）：同步旧路径。
-    apply(work(nullptr).isEmpty());
-  }
+    apply(false);
 }

@@ -8,6 +8,7 @@
 #include "../../workflow/workflows.h"    // signal names
 #include "../../workflow/boundarysemantics.h" // C2：相界地质语义类型词表（单类型首发）
 #include "../../domain/singlefactorrequest.h" // 制图工作场不进融合清单
+#include "analysispagehorizon.h"
 #include "../../qgis/layervocabulary.h"
 #include "../../qgis/qgislayerservice.h" // declared() — forward-declares Qgs*, none included
 #include "../../metadata/layermanifest.h" // LayerDeclaration fields
@@ -208,7 +209,7 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
   auto *batchExport = new QPushButton(tr("批量出图（按层位组）"), this);
   batchExport->setObjectName(QStringLiteral("batchFigureExportButton"));
   batchExport->setAccessibleName(tr("批量出图"));
-  batchExport->setToolTip(tr("[legacy] 按界面 chip 组批导出；层段分析成果请用 UnitSelection / SubIntervalId 归属。"));
+  batchExport->setToolTip(tr("按选定的地震界限批量导出图件。"));
   connect(batchExport, &QPushButton::clicked, this,
           [this] { emit batchFigureExportRequested(); });
 
@@ -311,8 +312,8 @@ ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWid
     if (status && layers && layers->tryDeclared(&declared))
     {
       const bool anyRaster = std::any_of(
-          declared.cbegin(), declared.cend(), [](const LayerDeclaration &d) {
-            return d.type.compare(QLatin1String("raster"), Qt::CaseInsensitive) == 0;
+          declared.cbegin(), declared.cend(), [this](const LayerDeclaration &d) {
+            return isRaster(d) && !paleo::ui_detail::retiredAnalysisHorizon(this, d.horizon);
           });
       if (anyRaster)
         status->setText(tr("没有相编码栅格，这一工区不从厚度生成相"));
@@ -610,6 +611,7 @@ void ComposePage::refreshFactors()
   QVector<LayerDeclaration> declared;
   if (!layers || !layers->tryDeclared(&declared))
     return;
+  declared.removeIf([this](const LayerDeclaration &d) { return paleo::ui_detail::retiredAnalysisHorizon(this, d.horizon); });
   const QString horizon = property(kComposeHorizonProp).toString();
   const QSet<QString> checkedFactors = checkedLayerIds(list);
   list->clear();

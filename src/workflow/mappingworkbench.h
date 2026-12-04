@@ -63,6 +63,7 @@ public:
   ~MappingWorkbench() override;
   void bindCatalog(DataCatalog *catalog, const QString &projectDir);
   void setAnalysisUnit(const paleo::strat::UnitSelection &unit);
+  void setRetiredAnalysisHorizons(const QSet<QString> &horizons);
   paleo::strat::UnitSelection analysisUnit() const { return m_analysisUnit; }
   // 只读目录访问（影响分析/反查等 UI 编排用）。
   DataCatalog *catalog() const { return m_catalog; }
@@ -635,6 +636,7 @@ private:
   QVariantMap wellRequestEntry(const QVariantMap &row, const QString &horizon) const;
   QString m_dir;
   paleo::strat::UnitSelection m_analysisUnit;
+  QSet<QString> m_retiredAnalysisHorizons;
   double m_displayScale = 0;
   bool m_suppressNextProductZoom = false;
   QHash<QString, QVariantMap> m_draftEvidence;

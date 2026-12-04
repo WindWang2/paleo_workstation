@@ -194,8 +194,8 @@ SectionPointProjection projectPoint(const std::vector<RouteSegment>& segments,
 }
 
 SectionPointProjection projectPointOnSection(const std::vector<glm::dvec2>& line,
-    const std::vector<double>& distances,const glm::dvec2& point) {
-    return projectPoint(routeSegments(line, {}), distances, point, false);
+    const std::vector<double>& traceDistancesM,const glm::dvec2& point) {
+    return projectPoint(routeSegments(line, {}), traceDistancesM, point, false);
 }
 
 std::optional<std::pair<WellTrajSample, WellTrajSample>> clipWellPathSegment(
@@ -240,7 +240,7 @@ void selectSectionHorizonTies(SectionWellInfo& well, double bufferDistanceM) {
 }
 
 void projectSectionHorizonTies(std::vector<SectionWellInfo>& wells, const SectionHorizons& horizons) {
-    const auto sampled = [](const auto& curve) { return !curve.internalEdge && !curve.timesMs.empty(); };
+    const auto sampled = [](const auto& curve) { return !curve.timesMs.empty(); };
     const bool hasHorizons = std::any_of(horizons.curves.begin(), horizons.curves.end(), sampled);
     for (auto& well : wells) {
         if (!hasHorizons || !well.mdTimeDepth) {

@@ -237,11 +237,11 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
             const auto bind = analysisBind();
             if (!bind.hasUnit || bind.analysisKey.isEmpty())
             {
-              status(tr("厚度链须先在顶部层段选择器选定子层段（本阶段标定目标 %1）")
+              status(tr("厚度链须先在顶部层段选择器选择分析范围（本阶段标定目标 %1）")
                          .arg(AreaRules::active().targetHorizon));
               return;
             }
-            // 几何仍按父单元上界面；发布行挂稳定 SubIntervalId（publishIdentity）。
+            // 几何仍按父单元上界面；发布行挂稳定 IntervalId（publishIdentity）。
             const QString geom =
                 !bind.constraintHorizon.isEmpty() ? bind.constraintHorizon : bind.analysisKey;
             QString err;
@@ -293,7 +293,7 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
       }
     }
     if (primary) settings.primaryLayerId = primary->id();
-    // An imported boundary map can be visible as a reference while a subinterval
+    // An imported boundary map can be visible as a reference while an interval
     // is selected. Its printed title and publication record belong to that map.
     const auto primaryLayer = primary && m_layerSvc
         ? m_layerSvc->declaration(primary->customProperty("paleoLayerId").toString()) : LayerDeclaration{};

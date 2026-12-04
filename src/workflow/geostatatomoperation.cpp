@@ -110,8 +110,7 @@ QVariantMap unitIdentityMap( const paleo::strat::UnitSelection &unit )
   map.insert( QStringLiteral( "schemeId" ), unit.schemeId );
   map.insert( QStringLiteral( "revision" ), unit.revision );
   map.insert( QStringLiteral( "intervalId" ), unit.intervalId );
-  map.insert( QStringLiteral( "subIntervalId" ), unit.subIntervalId );
-  map.insert( QStringLiteral( "aggregate" ), false );
+  map.insert( QStringLiteral( "aggregate" ), true );
   return map;
 }
 
@@ -121,7 +120,6 @@ QVariantMap publishExtra( const GeostatFrozenPlan &plan, const QString &portId )
   const QVariantMap &unit = plan.unit;
   QVariantMap extra;
   extra.insert( QStringLiteral( "unitSelection" ), unit );
-  extra.insert( QStringLiteral( "subIntervalId" ), unit.value( QStringLiteral( "subIntervalId" ) ) );
   extra.insert( QStringLiteral( "intervalId" ), unit.value( QStringLiteral( "intervalId" ) ) );
   extra.insert( QStringLiteral( "schemeId" ), unit.value( QStringLiteral( "schemeId" ) ) );
   extra.insert( QStringLiteral( "schemeRevision" ), unit.value( QStringLiteral( "revision" ) ) );
@@ -166,7 +164,7 @@ QJsonObject planSummary( const GeostatFrozenPlan &plan )
   summary.insert( "grid_cols", plan.grid.cols );
   summary.insert( "grid_rows", plan.grid.rows );
   summary.insert( "cell_size", plan.grid.pixelWidth );
-  summary.insert( "subinterval_id", plan.unit.value( QStringLiteral( "subIntervalId" ) ).toString() );
+  summary.insert( "interval_id", plan.unit.value( QStringLiteral( "intervalId" ) ).toString() );
   summary.insert( "constraints_applied", QStringLiteral( "none" ) );
   summary.insert( "peak_bytes", double( plan.estimate.peakBytes ) );
   if( plan.method == GeostatMethod::Sgs )
@@ -490,8 +488,7 @@ CapabilityPreparation capture( GeostatMethod method, const GeostatAtomProviders 
   if( !requested.isValid() )
     return fail( QStringLiteral( "geostat_unit_incomplete" ) );
   paleo::strat::UnitSelection frozenUnit;
-  if( !paleo::strat::freezeAnalysisUnit( request.projectDir, requested, frozenUnit, nullptr,
-                                         /*allowAggregate=*/false ) )
+  if( !paleo::strat::freezeAnalysisUnit( request.projectDir, requested, frozenUnit, nullptr ) )
     return fail( QStringLiteral( "geostat_unit_invalid" ) );
 
   const QString versionId =
@@ -517,16 +514,15 @@ CapabilityPreparation capture( GeostatMethod method, const GeostatAtomProviders 
                                : manifestLayerKey;
   // 样本↔单元的可验证关联（证据不足不盖 verified）：
   //   一、井点层键挂冻结单元父上界面——工程既有约定（UI 链 wellsLayerIdFor 同口径）；
-  //   二、版本自带同一单元身份：scheme/interval/sub 三元组逐字一致（修订是几何
-  //       版本，不改变单元身份；仅 subIntervalId 相同不足以证明关联）。
+  //   二、版本自带同一方案和完整层段的身份。
   const bool horizonMatched = layerKey.startsWith( QStringLiteral( "wells." ) ) &&
                               layerKey.mid( 6 ) == frozenUnit.topBoundary;
   const QVariantMap versionUnit = version.extra.value( QStringLiteral( "unitSelection" ) ).toMap();
-  const bool unitMatched =
-      versionUnit.value( QStringLiteral( "schemeId" ) ).toString() == frozenUnit.schemeId &&
-      versionUnit.value( QStringLiteral( "intervalId" ) ).toString() == frozenUnit.intervalId &&
-      versionUnit.value( QStringLiteral( "subIntervalId" ) ).toString() == frozenUnit.subIntervalId;
-  if( !horizonMatched && !unitMatched )
+  const auto sampleUnit = paleo::strat::fromMap( versionUnit );
+  const bool unitMatched = sampleUnit.isValid() && sampleUnit.schemeId == frozenUnit.schemeId &&
+                           sampleUnit.intervalId == frozenUnit.intervalId;
+  if( paleo::strat::isRetiredAnalysisResult( version.extra ) ||
+      ( versionUnit.isEmpty() ? !horizonMatched : !unitMatched ) )
     return fail( QStringLiteral( "geostat_sample_unit_unverified" ) );
 
   // 冻结计划（物化前字段；快照凭据、实际样本数与估算由 worker 补齐）。

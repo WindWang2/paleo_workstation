@@ -305,7 +305,7 @@ QVariantMap unitIdentity( const paleo::strat::UnitSelection &unit )
   return QVariantMap{ { "schemeId", unit.schemeId },
                       { "revision", unit.revision },
                       { "intervalId", unit.intervalId },
-                      { "subIntervalId", unit.subIntervalId } };
+                      { "aggregate", true } };
 }
 
 // -5..55、cell 10 → 6×6：行 0（y=50）没有样本，其余格心落在井点上。
@@ -350,7 +350,7 @@ struct ProjectFixture
     return staged.versionId;
   }
 
-  // DS 方案（T70/T71 边界 → 区间 [T70,T71]，S1 子层段）+ 受管井点版本
+  // DS 方案（T70/T71 边界 → 真实层段 [T70,T71]）+ 受管井点版本
   // wells.T70（字段 sand_thick：单因素词表 sandthick 的登记字段）。
   bool build( Host &h )
   {
@@ -396,7 +396,7 @@ struct ProjectFixture
       return false;
     committed = scheme;
     s1 = paleo::strat::makeSelection(
-        scheme, QString::fromStdString( scheme.intervals.front().id.value ), 1 );
+        scheme, QString::fromStdString( scheme.intervals.front().id.value ));
     ds.closeProject();
     if( !s1.isValid() )
       return false;
@@ -600,8 +600,8 @@ private slots:
     QCOMPARE( sample.value( "association" ).toString(), QStringLiteral( "layer_key" ) );
     QCOMPARE( sample.value( "version_id" ).toString(), fixture.wellsVersion );
     QCOMPARE( sample.value( "crs_authid" ).toString(), QStringLiteral( "EPSG:3857" ) );
-    QCOMPARE( plan.value( "unit" ).toObject().value( "subIntervalId" ).toString(),
-              fixture.s1.subIntervalId );
+    QCOMPARE( plan.value( "unit" ).toObject().value( "intervalId" ).toString(),
+              fixture.s1.intervalId );
     QCOMPARE( plan.value( "unit" ).toObject().value( "revision" ).toString(), fixture.s1.revision );
     const QJsonObject estimate = plan.value( "resource_estimate" ).toObject();
     QCOMPARE( estimate.value( "sample_bytes" ).toDouble(), double( 25 * ( 24 + 48 ) ) );
@@ -709,14 +709,14 @@ private slots:
               QStringLiteral( "geostat:ordinary_kriging" ) );
     QCOMPARE( estimateVersion.extra.value( "value_unit" ).toString(), QStringLiteral( "m" ) );
     QCOMPARE( estimateVersion.extra.value( "factor_id" ).toString(), QStringLiteral( "sandthick" ) );
-    QCOMPARE( estimateVersion.extra.value( "subIntervalId" ).toString(), fixture.s1.subIntervalId );
+    QCOMPARE( estimateVersion.extra.value( "intervalId" ).toString(), fixture.s1.intervalId );
     QCOMPARE( estimateVersion.extra.value( "schemeRevision" ).toString(), fixture.s1.revision );
     QCOMPARE( estimateVersion.extra.value( "crs_authid" ).toString(), QStringLiteral( "EPSG:3857" ) );
     QCOMPARE( estimateVersion.extra.value( "source_sha256" ).toString(),
               sample.value( "source_sha256" ).toString() );
     QCOMPARE( estimateVersion.extra.value( "finite_cells" ).toInt(), 36 );
     QCOMPARE( estimateVersion.extra.value( "constraints_applied" ).toString(), QStringLiteral( "none" ) );
-    QVERIFY( !estimateVersion.extra.contains( QStringLiteral( "subinterval_verified" ) ) );
+    QVERIFY( !estimateVersion.extra.contains( QStringLiteral( "interval_verified" ) ) );
     QCOMPARE( varianceVersion.parentVersionIds, expectedParents );
     // 发布后的 retention 仍完整（发布记录 + 派生版本 + 快照都在册）。
     const paleo::storage::OperationRetention afterPublish = paleo::storage::operationRetention( h.projectDir );
@@ -835,7 +835,7 @@ private slots:
       QCOMPARE( version.extra.value( "field" ).toString(), QStringLiteral( "sand_thick" ) );
       QCOMPARE( version.extra.value( "value_unit" ).toString(), QStringLiteral( "m" ) );
       QCOMPARE( version.extra.value( "crs_authid" ).toString(), QStringLiteral( "EPSG:3857" ) );
-      QCOMPARE( version.extra.value( "subIntervalId" ).toString(), fixture.s1.subIntervalId );
+      QCOMPARE( version.extra.value( "intervalId" ).toString(), fixture.s1.intervalId );
       QCOMPARE( version.extra.value( "schemeRevision" ).toString(), fixture.s1.revision );
       QCOMPARE( version.extra.value( "source_version_id" ).toString(), fixture.wellsVersion );
       QCOMPARE( version.extra.value( "seed" ).toString(), bigSeed );
@@ -865,7 +865,7 @@ private slots:
       QVariantMap inputs;
       QString expected;
     };
-    // 伪造 S9：DS 实体核验失败。
+    // 退休的子层身份在输入校验阶段拒绝。
     QVariantMap fake = unitIdentity( fixture.s1 );
     fake.insert( "subIntervalId", QStringLiteral( "S9" ) );
     // 旧方案修订：按修订读取方案失败（不静默换当前头）。
@@ -885,7 +885,7 @@ private slots:
     QVariantMap wrongField = sampleInputs( fixture );
     wrongField.insert( "field", QStringLiteral( "z" ) );
     const QList<Case> cases{
-      { QStringLiteral( "reject-fake" ), fake, QStringLiteral( "geostat_unit_invalid" ) },
+      { QStringLiteral( "reject-fake" ), fake, QStringLiteral( "geostat_input_unit_incomplete" ) },
       { QStringLiteral( "reject-stale" ), stale, QStringLiteral( "geostat_unit_invalid" ) },
       { QStringLiteral( "reject-interval" ), otherInterval, QStringLiteral( "geostat_unit_invalid" ) },
       { QStringLiteral( "reject-version" ), noSample, QStringLiteral( "geostat_sample_version_missing" ) },
@@ -941,10 +941,10 @@ private slots:
     QVERIFY( !otherHorizon.isEmpty() );
     QCOMPARE( prepareCode( QStringLiteral( "assoc-horizon" ), QStringLiteral( "catalog:" ) + otherHorizon ),
               QStringLiteral( "geostat_sample_unit_unverified" ) );
-    // 版本单元身份：仅 subIntervalId 相同、schemeId 不同 / intervalId 不同。
+    // 版本单元身份：相同修订下，方案或层段不同。
     QVariantMap versionUnit{ { "schemeId", QStringLiteral( "scheme-other" ) },
                              { "intervalId", fixture.s1.intervalId },
-                             { "subIntervalId", fixture.s1.subIntervalId } };
+                             { "revision", fixture.s1.revision } };
     const QString wrongScheme = fixture.addWells( h, QStringLiteral( "wrongScheme" ), QString(),
                                                   QVariantMap{ { "unitSelection", versionUnit } } );
     QVERIFY( !wrongScheme.isEmpty() );
@@ -1301,7 +1301,7 @@ private slots:
     QVERIFY( compute.ok );
     const ExecuteResult result = h.run( compute.request, QStringLiteral( "rev-compute" ) );
     QVERIFY2( result.ok, qPrintable( result.code ) );
-    QCOMPARE( result.summary.value( "subinterval_id" ).toString(), fixture.s1.subIntervalId );
+    QCOMPARE( result.summary.value( "interval_id" ).toString(), fixture.s1.intervalId );
     QCOMPARE( result.summary.value( "source_version_id" ).toString(), fixture.wellsVersion );
     const Decoded stale = prepareRequest( QStringLiteral( "rev-stale" ), fixture );
     QVERIFY( stale.ok );

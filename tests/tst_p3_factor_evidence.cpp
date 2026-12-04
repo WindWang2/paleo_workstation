@@ -70,7 +70,7 @@ struct EvidenceFixture
         "scheme", "scheme", {"TOP", "BASE"}, {{wells.front().id, {{"TOP", 100.}, {"BASE", 200.}}}});
     if (!ds.commitStratigraphicScheme(draft, {}, scheme, issues, detail))
       return false;
-    unit = paleo::strat::makeSelection(scheme, QString::fromStdString(scheme.intervals.front().id.value), 1);
+    unit = paleo::strat::makeSelection(scheme, QString::fromStdString(scheme.intervals.front().id.value));
     schemeId = unit.schemeId;
     return unit.isValid();
   }
@@ -201,10 +201,9 @@ private slots:
     QVERIFY(f.init());
     // 带宿主核验标记 + 冻结单元 + 受信算法契约 → single_factor 绑定。
     QVariantMap verified;
-    verified.insert(QStringLiteral("subinterval_verified"), true);
+    verified.insert(QStringLiteral("interval_verified"), true);
     verified.insert(QStringLiteral("algorithm_id"), QStringLiteral("paleo:paleo_constraint_idw"));
     verified.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(f.unit));
-    verified.insert(QStringLiteral("subIntervalId"), f.unit.subIntervalId);
     verified.insert(QStringLiteral("intervalId"), f.unit.intervalId);
     verified.insert(QStringLiteral("schemeId"), f.unit.schemeId);
     verified.insert(QStringLiteral("schemeRevision"), f.unit.revision);

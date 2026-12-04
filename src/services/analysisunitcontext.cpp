@@ -19,24 +19,18 @@ QString analysisProjectCrs(const QString &project,QString *error){
   return QString::fromStdString(coordinates.coordinateSystem);
 }
 bool freezeAnalysisUnit(const QString &project,const UnitSelection &requested,UnitSelection &frozen,
-                        QString *error,bool allowAggregate){
+                        QString *error){
   frozen={};if(error)error->clear();
   const auto fail=[&](const QString &reason){if(error)*error=reason;return false;};
-  if(!requested.isValid()||(!allowAggregate&&requested.aggregate))
-    return fail(QStringLiteral("请先选择地震层位单元及具体子层段 S1–S4"));
+  if(!requested.isValid())
+    return fail(QStringLiteral("请先选择相邻地震层位之间的层段"));
   paleo::data::DataService ds;std::string detail;paleo::data::StratigraphicScheme scheme;
   if(!ds.openProjectReadOnly(area_model::directory(project).toStdString(),detail)||
      !ds.readStratigraphicScheme(requested.schemeId.toStdString(),requested.revision.toStdString(),scheme,detail))
     return fail(QString::fromStdString(detail));
   const auto *interval=fw::findInterval(scheme,{requested.intervalId.toStdString()});
   if(!interval||interval->status!="valid")return fail(QStringLiteral("所选地震层位单元不存在或顶底关系无效"));
-  int index=0;
-  if(!requested.aggregate){
-    const auto *sub=fw::findSubInterval(scheme,{requested.subIntervalId.toStdString()});
-    if(!sub||sub->interval!=interval->id)return fail(QStringLiteral("子层段与所选地震层位单元不一致"));
-    index=sub->index;
-  }
-  frozen=makeSelection(scheme,requested.intervalId,index);
+  frozen=makeSelection(scheme,requested.intervalId);
   return frozen.isValid()&&!frozen.revision.isEmpty();
 }
 bool analysisUnitGeometryCurrent(const QString &project,const UnitSelection &unit,QString *error){
@@ -52,14 +46,13 @@ bool analysisUnitGeometryCurrentFor(const QString &project,const UnitSelection &
     if(error)*error=QString::fromStdString(detail.empty()?"分析层段身份不完整":detail);return false;
   }
   const auto *interval=fw::findInterval(old,{unit.intervalId.toStdString()});
-  const auto *sub=fw::findSubInterval(old,{unit.subIntervalId.toStdString()});
-  if(!interval || (!unit.aggregate && (!sub || sub->interval!=interval->id)) ||
+  if(!interval ||
      (dependency==AnalysisGeometryDependency::WellRange && wellId<=0)) {
     if(error)*error=QStringLiteral("分析依赖缺少有效单元或明确井编号");return false;
   }
   paleo::data::SubIntervalResultBinding binding;
-  binding.interval={unit.intervalId.toStdString()};binding.subInterval={unit.subIntervalId.toStdString()};
-  binding.aggregate=unit.aggregate;binding.wellId=wellId;
+  binding.interval={unit.intervalId.toStdString()};
+  binding.aggregate=true;binding.wellId=wellId;
   if(dependency==AnalysisGeometryDependency::WellRange)binding.kind="well_facies";
   else if(dependency==AnalysisGeometryDependency::SeismicSurface)binding.kind="seismic_facies";
   const auto expected=fw::resultGeometryFingerprint(old,binding);
@@ -72,15 +65,8 @@ paleo::data::WellSubIntervalRange analysisWellRange(const paleo::data::Stratigra
   const bool native=modelWellId>0&&std::any_of(scheme.wellOccurrences.begin(),scheme.wellOccurrences.end(),[&](const auto &o){
     return o.wellId==modelWellId&&o.interval.value==unit.intervalId.toStdString();});
   const auto id=native||entityId.isEmpty()?modelWellId:stableWellKey(entityId);
-  if(!unit.aggregate)return fw::wellRange(scheme,id,{unit.subIntervalId.toStdString()});
-  paleo::data::WellSubIntervalRange combined;combined.resolved=true;combined.provisional=false;combined.wellId=id;
-  for(const auto *sub:fw::subIntervalsOf(scheme,{unit.intervalId.toStdString()})){
-    const auto r=fw::wellRange(scheme,id,sub->id);if(!r.resolved)return r;
-    if(!std::isfinite(combined.top)||r.top<combined.top)combined.top=r.top;
-    if(!std::isfinite(combined.bottom)||r.bottom>combined.bottom)combined.bottom=r.bottom;
-    combined.depthType=r.depthType;combined.depthUnit=r.depthUnit;combined.provisional|=r.provisional;
-  }
-  combined.index=4;combined.resolved=std::isfinite(combined.top)&&combined.bottom>combined.top;return combined;
+  if(!unit.isValid()) return {};
+  return fw::wellIntervalRange(scheme,id,{unit.intervalId.toStdString()});
 }
 WellComposite::ComprehensiveWellData scopeWellData(const WellComposite::ComprehensiveWellData &data,
     const paleo::data::WellSubIntervalRange &range){
@@ -90,7 +76,7 @@ WellComposite::ComprehensiveWellData scopeWellData(const WellComposite::Comprehe
     const auto original=curve;curve.depths.clear();curve.values.clear();
     for(qsizetype i=0;i<original.depths.size();++i){
       const double depth=original.depths[i];
-      if(!valid||!std::isfinite(depth)||depth<range.top||depth>range.bottom||(depth==range.bottom&&range.index!=4))continue;
+      if(!valid||!std::isfinite(depth)||depth<range.top||depth>range.bottom)continue;
       curve.depths.append(original.depths[i]);if(i<original.values.size())curve.values.append(original.values[i]);
     }
   }
@@ -98,8 +84,7 @@ WellComposite::ComprehensiveWellData scopeWellData(const WellComposite::Comprehe
     intervals.erase(std::remove_if(intervals.begin(),intervals.end(),[&](const auto &row){return !valid||!std::isfinite(row.topDepth)||!std::isfinite(row.bottomDepth)||row.bottomDepth<=row.topDepth||row.bottomDepth<=range.top||row.topDepth>=range.bottom;}),intervals.end());
     for(auto &row:intervals){
       row.topDepth=std::max(double(row.topDepth),range.top);
-      // S4 includes its last sample; retain an existing category covering that endpoint.
-      if(range.index!=4)row.bottomDepth=std::min(double(row.bottomDepth),range.bottom);
+      row.bottomDepth=std::min(double(row.bottomDepth),range.bottom);
     }
   };
   clip(scoped.formationIntervals);clip(scoped.stratigraphyIntervals);clip(scoped.lithologyIntervals);
@@ -110,7 +95,7 @@ QJsonArray scopeWellRows(const QJsonArray &rows,const paleo::data::WellSubInterv
   if(!range.resolved||range.depthType!="MD"||range.depthUnit!="m")return scoped;
   for(const auto &row:rows){
     const double d=row.toObject().value(QStringLiteral("深度")).toDouble(NAN);
-    if(std::isfinite(d)&&d>=range.top&&(d<range.bottom||(range.index==4&&d==range.bottom)))scoped.append(row);
+    if(std::isfinite(d)&&d>=range.top&&d<=range.bottom)scoped.append(row);
   }
   return scoped;
 }

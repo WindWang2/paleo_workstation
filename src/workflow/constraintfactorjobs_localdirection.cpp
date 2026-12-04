@@ -80,7 +80,7 @@ bool ConstraintWorkflow::prepareLocalDirectionJob( const QString &horizon, const
   // 单元；成果键=layerToken，约束/井点键=父单元上界面（冻结结果覆盖调用方键）。
   paleo::constraint_identity::FrozenAnalysisIdentity identity;
   if ( !paleo::constraint_identity::resolveAnalysisIdentity(
-           projectDir(), horizon, params, paleo::constraint_identity::AggregatePolicy::Reject,
+           projectDir(), horizon, params,
            identity, error ) )
     return false;
   identity.enrichParams( params );

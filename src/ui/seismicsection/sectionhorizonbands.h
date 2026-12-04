@@ -18,17 +18,11 @@ inline bool horizonPointIsFinite(const QPointF& point){return std::isfinite(poin
 inline void paintSectionHorizonBands(QPainter& painter,const QRectF& clip,const SectionHorizons& overlay,
                                      const HorizonPixelAt& pixelAt,QVector<HorizonBandLabel>& labels){
   QHash<QString,const SectionHorizonCurve *> curves;
-  QHash<QString,QString> parent;
   for(const auto& curve:overlay.curves)curves.insert(curve.id,&curve);
-  for(const auto& band:overlay.bands)if(!band.subdivision)parent.insert(band.id,band.name);
   for(const auto& band:overlay.bands){
-    if(!band.subdivision&&std::any_of(overlay.bands.begin(),overlay.bands.end(),[&](const auto& other){
-      return other.subdivision&&other.id.startsWith(band.id+QStringLiteral(":S"));}))continue;
     const auto *top=curves.value(band.topCurveId),*base=curves.value(band.bottomCurveId);
     if(!top||!base)continue;
-    const auto parentId=band.id.left(band.id.lastIndexOf(QStringLiteral(":S")));
-    auto color=PaleoTheme::sectionHorizonColor(parent.value(parentId,band.name));
-    if(band.subdivision)color=color.lighter(100+12*(band.subdivision-1));
+    const auto color=PaleoTheme::sectionHorizonColor(band.name);
     auto fill=color;fill.setAlphaF(.20f);
     QVector<QPointF> upper,lower;QRectF bestLabel;
     const double w=painter.fontMetrics().horizontalAdvance(band.name)+8,h=painter.fontMetrics().height()+4;

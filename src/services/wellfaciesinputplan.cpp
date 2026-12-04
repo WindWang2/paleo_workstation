@@ -75,17 +75,11 @@ PreparedInput prepareInput(const InputJob &job,const std::function<bool()> &canc
     WellComposite::FormationInterval formation;
     formation.topDepth=float(window.topMd);formation.bottomDepth=float(window.bottomMd);
     formation.name=unitLabel;
-    formation.unitType=job.request.scope.unit.aggregate?QStringLiteral("地震层位"):QStringLiteral("地震小层");
+    formation.unitType=QStringLiteral("地震层位");
     chart.formationIntervals.append(formation);
     chart.maxDepth=formation.bottomDepth;
-    // Honor [top,bottom) for S1-S3/aggregate. S4's endpoint is allowed only where both auxiliary records cover it.
-    for(auto &curve:chart.continuousCurves) {
-      while(!curve.depths.isEmpty() && curve.depths.last()>=window.bottomMd && job.request.scope.unit.subIndex!=4) {
-        curve.depths.removeLast();curve.values.removeLast();
-      }
-    }
     QVector<WellFaciesInput> segments;QStringList skipped;
-    const auto first=prepareWellFaciesInput(chart,job.model,&segments,&skipped,job.request.scope.unit.subIndex==4,
+    const auto first=prepareWellFaciesInput(chart,job.model,&segments,&skipped,true,
       WellFaciesSourcePolicy::DeclaredSdkValues);
     if(segments.isEmpty())return fail("no_valid_input_segment",first.reason);
     for(const auto &reason:skipped)out.skipped.append(window.key+": "+reason);

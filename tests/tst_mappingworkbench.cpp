@@ -1112,7 +1112,7 @@ private slots:
     QCOMPARE(page->horizon(), QString("D62"));
     paleo::strat::UnitSelection unit;
     unit.schemeId="test"; unit.revision="revision";
-    unit.intervalId="interval"; unit.subIntervalId="sub.test";
+    unit.intervalId="interval"; unit.aggregate=true;
     selection.setActiveUnit(unit);
     QCOMPARE(page->horizon(), paleo::strat::analysisLayerKey(unit));
     selection.setActiveHorizon("D63");
@@ -3352,7 +3352,7 @@ private slots:
     auto draft=paleo::strat::draftScheme("test","test",{"A","B"},{});
     paleo::data::StratigraphicScheme scheme;std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},scheme,issues,detail));
-    auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId,1);
+    auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId);
     const auto key=paleo::strat::analysisLayerKey(unit);
     QVERIFY(f.work.createBlankMap(key,&error).isEmpty());
     f.work.setAnalysisUnit(unit);const auto map=f.work.createBlankMap(key,&error);QVERIFY2(!map.isEmpty(),qPrintable(error));
@@ -5246,24 +5246,26 @@ private slots:
     auto draft=paleo::strat::draftScheme("unit","test",{"T30","T70"},tops);
     paleo::data::StratigraphicScheme scheme; std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},scheme,issues,detail));
-    const auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId,1);
+    const auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId);
     const auto key=paleo::strat::analysisLayerKey(unit);f.work.setAnalysisUnit(unit);
     installRemotePrediction(&f.work,RemotePredictConfig{},nullptr,{},&f.work);
     QSignalSpy readiness(&f.work,&MappingWorkbench::wellReadinessReady);
     QVERIFY2(f.work.checkWellReadiness(key,{"A"},&error),qPrintable(error));
     QTRY_COMPARE_WITH_TIMEOUT(readiness.size(),1,10000);
     QVERIFY2(readiness.first()[2].toString().isEmpty(),qPrintable(readiness.first()[2].toString()));
-    QVERIFY(readiness.first()[1].toList().first().toMap().value("ready").toBool());
+    QVERIFY2(readiness.first()[1].toList().first().toMap().value("ready").toBool(),
+             qPrintable(readiness.first()[1].toList().first().toMap().value("reason").toString()));
     QCOMPARE(server.bodies.size(),0);
     QSignalSpy failures(&f.work,&MappingWorkbench::errorOccurred);
     QVERIFY2(f.work.predict(key,"wells",{"A"},&error),qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(),10000);
     QVERIFY2(failures.isEmpty(),failures.isEmpty()?"":qPrintable(failures.first()[0].toString()));
-    QCOMPARE(server.bodies.size(),1);
-    const auto rows=server.bodies.first().value("wells").toArray().first().toObject().value("rows").toArray();
-    QCOMPARE(rows.size(),2);
+    QCOMPARE(server.bodies.size(),2);
+    QJsonArray rows;
+    for(const auto &body:server.bodies){const auto batch=body.value("wells").toArray().first().toObject().value("rows").toArray();for(const auto &row:batch)rows.append(row);}
+    QCOMPARE(rows.size(),4);
     QCOMPARE(rows.first().toObject().value("GR").toDouble(),130.);
-    for(const auto &row:rows){const auto depth=row.toObject().value(QStringLiteral("深度")).toDouble();QVERIFY(depth>=1000&&depth<1060);}
+    for(const auto &row:rows){const auto depth=row.toObject().value(QStringLiteral("深度")).toDouble();QVERIFY(depth>=1000&&depth<=1240&&depth!=1090);}
     QString product;
     for(const auto &row:f.work.products(key))if(row.toMap().value("kind")=="wells_prediction")product=row.toMap().value("id").toString();
     QVERIFY(!product.isEmpty());
@@ -5273,7 +5275,7 @@ private slots:
     std::vector<paleo::data::SubIntervalResultBinding> bindings;
     QVERIFY(ds.listSubIntervalResults(scheme.id,{},bindings,detail));
     bool native=false;
-    for(const auto &b:bindings)if(b.assetRef==version.id.toStdString()&&b.wellId==nativeId){native=true;QCOMPARE(b.status,std::string("current"));QCOMPARE(b.subInterval.value,unit.subIntervalId.toStdString());}
+    for(const auto &b:bindings)if(b.assetRef==version.id.toStdString()&&b.wellId==nativeId){native=true;QCOMPARE(b.status,std::string("current"));QCOMPARE(b.interval.value,unit.intervalId.toStdString());}
     QVERIFY(native);
     // Publishing stores this unit's formation row. A repeat run must use the
     // frozen scheme window once, rather than append a second copy from history.
@@ -5286,12 +5288,12 @@ private slots:
       QVERIFY2(failures.isEmpty(),failures.isEmpty()?"":qPrintable(failures.first()[0].toString()));
       const auto rows=WellAttributeStore::rows(f.dir.path(),&f.layers,WellAttributeStore::Table::Formations,"A",key);
       QCOMPARE(rows.size(),1);QCOMPARE(rows.first().toMap().value("top_md").toDouble(),stale?1002.:1000.);
-      QCOMPARE(rows.first().toMap().value("base_md").toDouble(),stale?1059.:1060.); // preserve maintained interpretation
+      QCOMPARE(rows.first().toMap().value("base_md").toDouble(),stale?1059.:1240.); // preserve maintained interpretation
       QString latest;int number=0;for(const auto &entry:f.work.products(key)){const auto row=entry.toMap();
         if(row.value("kind")=="wells_prediction"&&row.value("version").toInt()>number){latest=row.value("id").toString();number=row.value("version").toInt();}}
       auto *output=qobject_cast<QgsVectorLayer *>(f.layers.instantiate(latest));QVERIFY(output&&output->isValid());
       QgsFeature feature;QVERIFY(output->getFeatures().nextFeature(feature));
-      QCOMPARE(feature.attribute("formation_top").toDouble(),1000.);QCOMPARE(feature.attribute("formation_base").toDouble(),1060.);
+      QCOMPARE(feature.attribute("formation_top").toDouble(),1000.);QCOMPARE(feature.attribute("formation_base").toDouble(),1240.);
     }
   }
   void wellsRemoteApiProducesCurrentFormationVectorAndUpdatesArea() {
@@ -6216,13 +6218,13 @@ private slots:
     paleo::data::DataService ds;
     std::string detail;
     QVERIFY(ds.openProject(paleo::area_model::directory(f.dir.path()).toStdString(), detail));
-    auto draft = paleo::strat::draftScheme("scheme", "test", {"A", "B"}, {});
+    auto draft = paleo::strat::draftScheme("scheme", "test", {"A", "B", "C"}, {});
     paleo::data::StratigraphicScheme scheme;
     std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY2(ds.commitStratigraphicScheme(draft, {}, scheme, issues, detail), detail.c_str());
     const auto interval = paleo::strat::selectorOptions(scheme).front().intervalId;
-    const auto original = paleo::strat::makeSelection(scheme, interval, 1);
-    const auto other = paleo::strat::makeSelection(scheme, interval, 2);
+    const auto original = paleo::strat::makeSelection(scheme, interval);
+    const auto other = paleo::strat::makeSelection(scheme, paleo::strat::selectorOptions(scheme).back().intervalId);
     const auto key = paleo::strat::analysisLayerKey(original);
     f.work.setAnalysisUnit(other);
 

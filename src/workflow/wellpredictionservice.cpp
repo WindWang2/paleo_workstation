@@ -245,9 +245,9 @@ void WellPredictionService::prepare() {
       if(!range.resolved||range.depthType!="MD"||range.depthUnit!="m")
         skip(int(sources.size()),QString::fromStdString(range.reason.empty()?"当前井在所选地震层段缺少 MD 米深度窗":range.reason));
       else {
-        m_unitRanges.insert(int(sources.size()),{{"top",range.top},{"bottom",range.bottom},{"index",range.index}});
+        m_unitRanges.insert(int(sources.size()),{{"top",range.top},{"bottom",range.bottom}});
         WellComposite::FormationInterval f;f.name=m_request.horizon;f.topDepth=float(range.top);f.bottomDepth=float(range.bottom);
-        f.unitType=QStringLiteral("地震小层");source.data.formationIntervals.append(f);
+        f.unitType=QStringLiteral("地震层位");source.data.formationIntervals.append(f);
       }
     }
     if (!unit.isValid() && modelWellId > 0 && !m_dir.isEmpty() && QFileInfo::exists(m_dir + QStringLiteral("/artifacts/metadata/area-model/data.sqlite"))) {
@@ -268,7 +268,7 @@ void WellPredictionService::prepare() {
         stratFormation.name = m_request.horizon;
         stratFormation.topDepth = float(slices.front().topDepth);
         stratFormation.bottomDepth = float(slices.front().bottomDepth);
-        stratFormation.unitType = QString::fromStdString(slices.front().trackName.empty() ? "地震小层" : slices.front().trackName);
+        stratFormation.unitType = QString::fromStdString(slices.front().trackName.empty() ? "地震层位" : slices.front().trackName);
         source.data.formationIntervals.append(stratFormation);
       }
     }
@@ -379,17 +379,17 @@ void WellPredictionService::plan(const QVector<WellFaciesModel> &models) {
     if(!m_request.unitSelection.isEmpty()){
       const auto selected=m_unitRanges.value(i);
       range.resolved=!selected.isEmpty();range.depthType="MD";range.depthUnit="m";
-      range.top=selected.value("top").toDouble();range.bottom=selected.value("bottom").toDouble();range.index=selected.value("index").toInt();
+      range.top=selected.value("top").toDouble();range.bottom=selected.value("bottom").toDouble();
       input=paleo::strat::scopeWellData(input,range);
     }
     auto planned = m_request.unitSelection.isEmpty()
         ? planWellFaciesFormationRun(input,models,m_request.horizon)
-        : planWellFaciesRuns(input,models,{});
+        : planWellFaciesRuns(input,models,{},true,true);
     if(!m_request.unitSelection.isEmpty()&&planned.ready()){
       QVector<WellFaciesRun> runs;
       for(auto run:planned.runs){run.input.rows=paleo::strat::scopeWellRows(run.input.rows,range);if(run.input.rows.size()>=run.model.window)runs.append(run);}
       planned.runs=runs;
-      if(runs.isEmpty())planned.reason=tr("当前子层段内有效测井样点不足");
+      if(runs.isEmpty())planned.reason=tr("当前层段内有效测井样点不足");
     }
     if (!planned.ready()) { skip(i, planned.reason); continue; }
     QString classError;
@@ -446,8 +446,9 @@ void WellPredictionService::finish() {
         ? std::numeric_limits<double>::quiet_NaN() : currentFormation->bottomDepth;
     double previousBottom = top;
     for (const auto &iv : merged.intervals) {
+      // 窗口 1 的孤立实测点可以形成 top == bottom 的点区间；不向两侧捏造覆盖。
       if (!std::isfinite(iv.topDepth) || !std::isfinite(iv.bottomDepth) ||
-          iv.bottomDepth <= iv.topDepth || iv.topDepth < previousBottom - 1e-6 ||
+          iv.bottomDepth < iv.topDepth || iv.topDepth < previousBottom - 1e-6 ||
           iv.bottomDepth > base + 1e-6) {
         skip(i, tr("远端结果井段深度无效或相互重叠"));
         break;

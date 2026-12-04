@@ -17,15 +17,15 @@ private slots:
   void consumerInvalidationProjectsAtomicallyAndPreservesFrozenInputs() {
     QTemporaryDir dir;paleo::data::DataService ds;std::string error;QString detail;
     QVERIFY(ds.createProject((dir.path()+"/artifacts/metadata/area-model").toStdString(),"scoped results",error));
-    auto draft=paleo::strat::draftScheme("scoped","scoped",{"A","B"},
-      {{17,{{"A",1000.},{"B",1080.}}},{18,{{"A",2000.},{"B",2080.}}}});
+    auto draft=paleo::strat::draftScheme("scoped","scoped",{"A","B","C"},
+      {{17,{{"A",1000.},{"B",1080.},{"C",1160.}}},{18,{{"A",2000.},{"B",2080.},{"C",2160.}}}});
     draft.boundaries[0].seismicHorizonResourceId=10;draft.boundaries[1].seismicHorizonResourceId=20;
     paleo::data::StratigraphicScheme head,other;std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},head,issues,error));draft.id="unrelated";
     QVERIFY(ds.commitStratigraphicScheme(draft,{},other,issues,error));
     const auto interval=QString::fromStdString(head.intervals.front().id.value);
-    const auto s2=paleo::strat::makeSelection(head,interval,2),s4=paleo::strat::makeSelection(head,interval,4);
-    const auto otherUnit=paleo::strat::makeSelection(other,QString::fromStdString(other.intervals.front().id.value),2);
+    const auto ab=paleo::strat::makeSelection(head,interval),bc=paleo::strat::makeSelection(head,QString::fromStdString(head.intervals.back().id.value));
+    const auto otherUnit=paleo::strat::makeSelection(other,QString::fromStdString(other.intervals.front().id.value));
     DataCatalog catalog;QVERIFY(catalog.open(dir.path(),&detail));
     const QByteArray rawBytes="synthetic immutable SEG-Y bytes",cacheBytes="synthetic immutable SF3P bytes";
     {QFile file(dir.filePath("volume.sgy"));QVERIFY(file.open(QIODevice::WriteOnly));QCOMPARE(file.write(rawBytes),qint64(rawBytes.size()));}
@@ -41,16 +41,16 @@ private slots:
       if(well>0)version.extra.insert("analysisWellId",well);
       return catalog.addVersion(version,&detail);
     };
-    QVERIFY(add("well-1","well_facies_prediction",s2,17,{rawVersion.id}));
-    QVERIFY(add("well-2","well_facies_prediction",s2,18,{rawVersion.id}));
-    QVERIFY(add("seismic-s2","prediction_raster",s2,0,{rawVersion.id}));
-    QVERIFY(add("seismic-s4","prediction_raster",s4,0,{rawVersion.id}));
+    QVERIFY(add("well-1","well_facies_prediction",ab,17,{rawVersion.id}));
+    QVERIFY(add("well-2","well_facies_prediction",ab,18,{rawVersion.id}));
+    QVERIFY(add("seismic-ab","prediction_raster",ab,0,{rawVersion.id}));
+    QVERIFY(add("seismic-bc","prediction_raster",bc,0,{rawVersion.id}));
     QVERIFY(add("other-result","prediction_raster",otherUnit,0,{rawVersion.id}));
-    QVERIFY(add("map-s2","edited_facies",{},0,{"seismic-s2-v1"}));
-    QVERIFY(add("map-child","composed_facies",{},0,{"map-s2-v1"}));
+    QVERIFY(add("map-ab","edited_facies",{},0,{"seismic-ab-v1"}));
+    QVERIFY(add("map-child","composed_facies",{},0,{"map-ab-v1"}));
     const auto originals=catalog.versions();
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
-    auto changed=head;for(auto &well:changed.wellOccurrences)if(well.wellId==17)well.internal[1]=1048.;
+    auto changed=head;for(auto &well:changed.wellOccurrences)if(well.wellId==17)well.top+=5.;
     paleo::data::StratigraphicScheme wellHead;QVERIFY(ds.commitStratigraphicScheme(changed,head.revision.value,wellHead,issues,error));
     auto staged=catalog.createStagingCopy(QString());QCOMPARE(syncAnalysisResults(staged.get(),dir.path()),QString());
     QVERIFY(!staged->journal().isEmpty());QVERIFY(!catalog.versionById("well-1-v1").extra.value("stale").toBool());
@@ -62,20 +62,20 @@ private slots:
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
     QVERIFY(catalog.versionById("well-1-v1").extra.value("stale").toBool());
     QVERIFY(!catalog.versionById("well-2-v1").extra.value("stale").toBool());
-    QVERIFY(!catalog.versionById("seismic-s2-v1").extra.value("stale").toBool());
-    QVERIFY(!catalog.versionById("seismic-s4-v1").extra.value("stale").toBool());
-    changed=wellHead;changed.divisions.front().fractions={.25,.6,.75};paleo::data::StratigraphicScheme divided;
-    QVERIFY(ds.commitStratigraphicScheme(changed,wellHead.revision.value,divided,issues,error));
+    QVERIFY(!catalog.versionById("seismic-ab-v1").extra.value("stale").toBool());
+    QVERIFY(!catalog.versionById("seismic-bc-v1").extra.value("stale").toBool());
+    changed=wellHead;changed.boundaries.front().seismicHorizonResourceId=88;paleo::data::StratigraphicScheme upperSurfaceChanged;
+    QVERIFY(ds.commitStratigraphicScheme(changed,wellHead.revision.value,upperSurfaceChanged,issues,error));
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
-    for(const auto &id:{"seismic-s2-v1","map-s2-v1","map-child-v1"})QVERIFY(catalog.versionById(id).extra.value("stale").toBool());
-    for(const auto &id:{"seismic-s4-v1","other-result-v1","raw-v1"})QVERIFY(!catalog.versionById(id).extra.value("stale").toBool());
-    const auto currentUnit=paleo::strat::makeSelection(divided,interval,2);
+    for(const auto &id:{"seismic-ab-v1","map-ab-v1","map-child-v1"})QVERIFY(catalog.versionById(id).extra.value("stale").toBool());
+    for(const auto &id:{"seismic-bc-v1","other-result-v1","raw-v1"})QVERIFY(!catalog.versionById(id).extra.value("stale").toBool());
+    const auto currentUnit=paleo::strat::makeSelection(upperSurfaceChanged,interval);
     QVERIFY(add("current-well-2","well_facies_prediction",currentUnit,18,{rawVersion.id}));
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
-    auto rebound=divided;rebound.boundaries.front().seismicHorizonResourceId=99;paleo::data::StratigraphicScheme surface;
-    QVERIFY(ds.commitStratigraphicScheme(rebound,divided.revision.value,surface,issues,error));
+    auto rebound=upperSurfaceChanged;rebound.boundaries.back().seismicHorizonResourceId=99;paleo::data::StratigraphicScheme surface;
+    QVERIFY(ds.commitStratigraphicScheme(rebound,upperSurfaceChanged.revision.value,surface,issues,error));
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
-    QVERIFY(catalog.versionById("seismic-s4-v1").extra.value("stale").toBool());
+    QVERIFY(catalog.versionById("seismic-bc-v1").extra.value("stale").toBool());
     QVERIFY(!catalog.versionById("current-well-2-v1").extra.value("stale").toBool());
     QCOMPARE(catalog.versionById("current-well-2-v1").extra.value("unitSelection").toMap(),paleo::strat::toMap(currentUnit));
     const auto revision=catalog.catalogRevision();QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());QCOMPARE(catalog.catalogRevision(),revision);
@@ -84,11 +84,11 @@ private slots:
       QCOMPARE(version.parentVersionIds,old.parentVersionIds);QCOMPARE(version.extra.value("unitSelection"),old.extra.value("unitSelection"));
     }
     paleo::data::StratigraphicScheme historical;QVERIFY(ds.readStratigraphicScheme(head.id,head.revision.value,historical,error));
-    QCOMPARE(historical.boundaries.front().seismicHorizonResourceId,10LL);QVERIFY(std::isnan(historical.wellOccurrences.front().internal[1]));
+    QCOMPARE(historical.boundaries.front().seismicHorizonResourceId,10LL);QCOMPARE(historical.wellOccurrences.front().top,head.wellOccurrences.front().top);
     {QFile file(dir.filePath("volume.sgy"));QVERIFY(file.open(QIODevice::ReadOnly));QCOMPARE(file.readAll(),rawBytes);}
     {QFile file(dir.filePath("volume.sf3p"));QVERIFY(file.open(QIODevice::ReadOnly));QCOMPARE(file.readAll(),cacheBytes);}
     QVERIFY(catalog.open(dir.path(),&detail));QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
-    QVERIFY(catalog.versionById("seismic-s4-v1").extra.value("stale").toBool());
+    QVERIFY(catalog.versionById("seismic-bc-v1").extra.value("stale").toBool());
     QVERIFY(!catalog.versionById("current-well-2-v1").extra.value("stale").toBool());
   }
   void batchInvalidationKeepsUnaffectedNativeWellChildrenCurrent() {
@@ -98,7 +98,7 @@ private slots:
       {{17,{{"A",1000.},{"B",1080.}}},{18,{{"A",2000.},{"B",2080.}}}});
     paleo::data::StratigraphicScheme head;std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},head,issues,error));
-    const auto unit=paleo::strat::makeSelection(head,QString::fromStdString(head.intervals.front().id.value),2);
+    const auto unit=paleo::strat::makeSelection(head,QString::fromStdString(head.intervals.front().id.value));
     DataCatalog catalog;QVERIFY(catalog.open(dir.path(),&detail));
     QVariantList supporting;
     for(int id:{17,18}) {
@@ -109,7 +109,7 @@ private slots:
     CatalogVersion version;version.id="batch-v1";version.assetId=asset.id;version.stage="DERIVED";
     version.extra={{"unitSelection",paleo::strat::toMap(unit)},{"supporting_wells",supporting}};QVERIFY(catalog.addVersion(version,&detail));
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
-    auto changed=head;for(auto &well:changed.wellOccurrences)if(well.wellId==17)well.internal[1]=1048.;
+    auto changed=head;for(auto &well:changed.wellOccurrences)if(well.wellId==17)well.top+=5.;
     paleo::data::StratigraphicScheme next;QVERIFY(ds.commitStratigraphicScheme(changed,head.revision.value,next,issues,error));
     for(int repeat=0;repeat<2;++repeat) {
       QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
@@ -124,7 +124,7 @@ private slots:
     auto draft=paleo::strat::draftScheme("test","test",{"A","B"},{{17,{{"A",1000.},{"B",1080.}}}});
     paleo::data::StratigraphicScheme head;std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},head,issues,error));
-    const auto unit=paleo::strat::makeSelection(head,paleo::strat::selectorOptions(head).first().intervalId,1);
+    const auto unit=paleo::strat::makeSelection(head,paleo::strat::selectorOptions(head).first().intervalId);
     DataCatalog catalog;QString detail;QVERIFY(catalog.open(dir.path(),&detail));
     CatalogEntity well;well.id="native-well";well.entityType="well";well.name="W";well.extra.insert("areaModelWellId",17);
     QVERIFY(catalog.addEntity(well,&detail));CatalogAsset asset;asset.id="batch";asset.type="wells_prediction";QVERIFY(catalog.addAsset(asset,&detail));
@@ -133,9 +133,9 @@ private slots:
     QVERIFY(catalog.addVersion(version,&detail));QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
     std::vector<paleo::data::SubIntervalResultBinding> bindings;QVERIFY(ds.listSubIntervalResults(head.id,{},bindings,error));QCOMPARE(bindings.size(),size_t(2));
-    int native=0;for(const auto &binding:bindings){QCOMPARE(binding.status,std::string("current"));if(binding.wellId==17){++native;QCOMPARE(binding.subInterval.value,unit.subIntervalId.toStdString());}}
+    int native=0;for(const auto &binding:bindings){QCOMPARE(binding.status,std::string("current"));if(binding.wellId==17){++native;QCOMPARE(binding.interval.value,unit.intervalId.toStdString());}}
     QCOMPARE(native,1);
-    auto changed=head;changed.divisions.front().fractions={.2,.5,.75};changed.divisions.front().mode="interpreted";
+    auto changed=head;changed.wellOccurrences.front().bottom+=5.;
     paleo::data::StratigraphicScheme next;QVERIFY(ds.commitStratigraphicScheme(changed,head.revision.value,next,issues,error));
     QCOMPARE(syncAnalysisResults(&catalog,dir.path()),QString());
     ds.closeProject();QVERIFY(ds.openProject((dir.path()+"/artifacts/metadata/area-model").toStdString(),error));
@@ -148,7 +148,7 @@ private slots:
     auto draft=paleo::strat::draftScheme("test","test",{"A","B"},{});
     paleo::data::StratigraphicScheme head; std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY(ds.commitStratigraphicScheme(draft,{},head,issues,error));
-    const auto unit=paleo::strat::makeSelection(head,paleo::strat::selectorOptions(head).first().intervalId,1);
+    const auto unit=paleo::strat::makeSelection(head,paleo::strat::selectorOptions(head).first().intervalId);
     DataCatalog catalog; QString detail; QVERIFY(catalog.open(dir.path(),&detail));
     CatalogAsset input; input.id="input"; input.type="single_factor"; QVERIFY(catalog.addAsset(input,&detail));
     CatalogVersion source; source.id="input-v1"; source.assetId=input.id; source.stage="DERIVED";
@@ -196,10 +196,10 @@ private slots:
     QVERIFY(ds.readStratigraphicScheme("project-default", {}, first, detail));
     QVERIFY(!first.revision.empty());
     const auto options=paleo::strat::selectorOptions(first);
-    const auto unit=paleo::strat::makeSelection(first,options.first().intervalId,1);
-    const auto range=paleo::data::framework::wellRange(first,paleo::strat::stableWellKey(well.id),{unit.subIntervalId.toStdString()});
+    const auto unit=paleo::strat::makeSelection(first,options.first().intervalId);
+    const auto range=paleo::data::framework::wellIntervalRange(first,paleo::strat::stableWellKey(well.id),{unit.intervalId.toStdString()});
     QVERIFY(range.resolved);
-    QCOMPARE(range.top,1000.0); QCOMPARE(range.bottom,1025.0);
+    QCOMPARE(range.top,1000.0); QCOMPARE(range.bottom,1100.0);
     QCOMPARE(ensureProjectAnalysisScheme(&catalog, dir.path(), {"D61","D62"}), QString());
     QVERIFY(ds.readStratigraphicScheme("project-default", {}, again, detail));
     QCOMPARE(again.revision.value,first.revision.value);
@@ -211,8 +211,8 @@ private slots:
     QCOMPARE(ensureProjectAnalysisScheme(&catalog, dir.path(), {"D61","D62"}), QString());
     QVERIFY(ds.readStratigraphicScheme("project-default", {}, again, detail));
     QVERIFY(again.revision.value!=first.revision.value);
-    const auto updated=paleo::data::framework::wellRange(again,paleo::strat::stableWellKey(well.id),{unit.subIntervalId.toStdString()});
-    QCOMPARE(updated.bottom,1050.0);
+    const auto updated=paleo::data::framework::wellIntervalRange(again,paleo::strat::stableWellKey(well.id),{unit.intervalId.toStdString()});
+    QCOMPARE(updated.bottom,1200.0);
   }
   void immutableVersionsSurviveRetryAndInvalidation() {
     QTemporaryDir dir;
@@ -225,7 +225,7 @@ private slots:
     std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY2(ds.commitStratigraphicScheme(draft, {}, head, issues, error), error.c_str());
     const auto options = paleo::strat::selectorOptions(head);
-    auto unit = paleo::strat::makeSelection(head, options.first().intervalId, 2);
+    auto unit = paleo::strat::makeSelection(head, options.first().intervalId);
     DataCatalog catalog;
     QString detail;
     QVERIFY2(catalog.open(dir.path(), &detail), qPrintable(detail));
@@ -245,7 +245,7 @@ private slots:
     QVERIFY(ds.listSubIntervalResults(head.id, {}, results, error));
     QCOMPARE(results.size(), size_t(1));
     QCOMPARE(results.front().assetRef, std::string("prediction-v1"));
-    QCOMPARE(results.front().subInterval.value, unit.subIntervalId.toStdString());
+    QCOMPARE(results.front().interval.value, unit.intervalId.toStdString());
     QVERIFY(catalog.updateVersionExtra(version.id, {{"stale", true}}, &detail));
     QCOMPARE(syncAnalysisResults(&catalog, dir.path()), QString());
     QVERIFY(ds.listSubIntervalResults(head.id, {}, results, error));

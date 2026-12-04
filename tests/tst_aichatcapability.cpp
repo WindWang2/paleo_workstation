@@ -20,7 +20,7 @@ ChatToolCall prepareCall(const QString &id) {
       {QStringLiteral("parameters"), QJsonObject{{QStringLiteral("FIELD"), QStringLiteral("z")},
                                                  {QStringLiteral("CELL_SIZE"), 10.0}}},
       {QStringLiteral("inputs"), QJsonObject{{QStringLiteral("points_ref"), QStringLiteral("ver-points")},
-                                             {QStringLiteral("subinterval_id"), QStringLiteral("sub-1")}}}};
+                                             {QStringLiteral("interval_id"), QStringLiteral("TOP-BASE")}}}};
   return {id, QStringLiteral("paleo.constraint_idw"),
           QString::fromUtf8(QJsonDocument(arguments).toJson(QJsonDocument::Compact))};
 }
@@ -225,7 +225,7 @@ private slots:
     QVERIFY(prepareChatToolRequest(request, call.name, arguments, QStringLiteral("test"),
                                    QStringLiteral("document"), project.path()).isEmpty());
     if (!expectedSuccess)
-      request.inputs.remove(QStringLiteral("subinterval_id"));
+      request.inputs.remove(QStringLiteral("interval_id"));
     ExecuteResult result;
     bool completed = false;
     auto *task = startCapabilityTask(&tasks, this, QStringLiteral("prepare"), request,

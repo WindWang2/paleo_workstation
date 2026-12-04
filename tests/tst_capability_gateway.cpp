@@ -96,7 +96,7 @@ private slots:
   void seismicGroupBudgetAndCache();
   void envelopeBatchDoesNotRejectCoherence();
   void constraintPlanAndBarriers();
-  void intervalsStaySplit();
+  void actualIntervalsKeepTheirIdentity();
   void toolProtocol();
   void planAndBudgetClaims();
   void reviewFixes();
@@ -362,7 +362,7 @@ void TestCapabilityGateway::constraintPlanAndBarriers() {
   request.operationDir = dir.path();
   request.parameters = user;
   request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-  request.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+  request.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
   request.inputs.insert(QStringLiteral("constraints_ref"), QStringLiteral("ver-lines"));
   const ExecuteResult planned = paleo::capability::execute(request);
   QVERIFY2(planned.ok, qPrintable(planned.code));
@@ -389,22 +389,21 @@ void TestCapabilityGateway::constraintPlanAndBarriers() {
   QCOMPARE(paleo::capability::execute(request).code, QStringLiteral("revision_not_a_value_store"));
 }
 
-void TestCapabilityGateway::intervalsStaySplit() {
-  const QStringList boundaries{QStringLiteral("T70"), QStringLiteral("T71")};
+void TestCapabilityGateway::actualIntervalsKeepTheirIdentity() {
+  const QStringList boundaries{QStringLiteral("T70"), QStringLiteral("T71"), QStringLiteral("T72")};
   QCOMPARE(paleo::strat::classifyLabel(QStringLiteral("T70"), boundaries).kind, paleo::strat::LabelKind::Boundary);
   QCOMPARE(paleo::strat::classifyLabel(QStringLiteral("T70-T71"), boundaries).kind, paleo::strat::LabelKind::Interval);
   const auto scheme = paleo::strat::draftScheme(QStringLiteral("sch"), QStringLiteral("name"), boundaries, {},
                                                 QStringLiteral("MD"));
   const auto options = paleo::strat::selectorOptions(scheme);
-  QCOMPARE(options.size(), 1);
-  QCOMPARE(options[0].subIntervalIds.size(), 4);
-  QVERIFY(options[0].label != options[0].subIntervalIds[0]);
+  QCOMPARE(options.size(), 2);
+  QVERIFY(options[0].intervalId != options[1].intervalId);
   QTemporaryDir dir;
   ExecuteRequest request = depthRequest(dir.path(), QStringLiteral("intervals"));
   QVariantList intervals;
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < options.size(); ++i) {
     QVariantMap row;
-    row.insert(QStringLiteral("intervalId"), options[0].subIntervalIds[i]);
+    row.insert(QStringLiteral("intervalId"), options[i].intervalId);
     row.insert(QStringLiteral("occurrenceId"), QStringLiteral("occ-%1").arg(i));
     row.insert(QStringLiteral("kind"), QStringLiteral("interval"));
     intervals.append(row);
@@ -412,7 +411,7 @@ void TestCapabilityGateway::intervalsStaySplit() {
   request.inputs.insert(QStringLiteral("intervals"), intervals);
   const ExecuteResult result = paleo::capability::execute(request);
   QVERIFY2(result.ok, qPrintable(result.code));
-  QCOMPARE(result.summary.value(QStringLiteral("occurrenceIds")).toStringList().size(), 4);
+  QCOMPARE(result.summary.value(QStringLiteral("occurrenceIds")).toStringList().size(), 2);
   request.clientRequestId = QStringLiteral("surface");
   QVariantMap surface;
   surface.insert(QStringLiteral("intervalId"), QStringLiteral("T70"));
@@ -469,7 +468,7 @@ void TestCapabilityGateway::planAndBudgetClaims() {
                                        {QStringLiteral("z"), 1.0}}};
   QVector<PlanNode> nodes{{QStringLiteral("idw"), QStringLiteral("constraint.idw"), 1, QStringLiteral("OUTPUT"),
                           {}, {}, {{QStringLiteral("points"), points},
-                                   {QStringLiteral("subinterval_id"), QStringLiteral("S1")}}},
+                                   {QStringLiteral("interval_id"), QStringLiteral("TOP-BASE")}}},
                          {QStringLiteral("contours"), QStringLiteral("singlefactor.contours"), 1,
                           QStringLiteral("LINES"), {}, {{QStringLiteral("CONTOUR_LEVEL"), 0.5}}, {}}};
   QVector<PlanEdge> edges{{QStringLiteral("idw"), QStringLiteral("OUTPUT"), QStringLiteral("contours"),

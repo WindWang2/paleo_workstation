@@ -67,7 +67,7 @@ bool WellFaciesWorkflow::scopePlanToUnit(QString *error, WellComposite::Comprehe
     paleo::data::WellIntervalLogQuery q;
     q.wellIds = {m_data.modelWellId};
     q.stratigraphy.source =
-        (m_stratTrackName == QStringLiteral("地震小层") || m_stratTrackName == QStringLiteral("地震层位"))
+        m_stratTrackName == QStringLiteral("地震层位")
             ? paleo::data::StratigraphicTrackSource::SeismicFramework
             : paleo::data::StratigraphicTrackSource::WellIntervalTrack;
     q.stratigraphy.schemeId = m_stratSchemeId.toStdString();
@@ -100,8 +100,7 @@ bool WellFaciesWorkflow::scopePlanToUnit(QString *error, WellComposite::Comprehe
       QJsonArray rows;
       for (const auto &value : run.input.rows) {
         const double depth = value.toObject().value(QStringLiteral("深度")).toDouble(NAN);
-        // 与子层段口径一致：半开区间 [top, bottom)，相邻层段不重复取点。
-        if (std::isfinite(depth) && depth >= slice.topDepth && depth < slice.bottomDepth)
+        if (std::isfinite(depth) && depth >= slice.topDepth && depth <= slice.bottomDepth)
           rows.append(value);
       }
       if (rows.size() < run.model.window) continue;
@@ -112,8 +111,8 @@ bool WellFaciesWorkflow::scopePlanToUnit(QString *error, WellComposite::Comprehe
     if (runs.isEmpty()) { *error = tr("当前层段内有效测井样点不足"); return false; }
     return true;
   }
-  if (!m_analysisUnit.isValid() || m_analysisUnit.aggregate) {
-    *error = tr("请先选择具体分析子层段（S1–S4）"); return false;
+  if (!m_analysisUnit.isValid()) {
+    *error = tr("请先选择相邻地震层位之间的分析层段"); return false;
   }
   paleo::strat::UnitSelection frozen;
   if(!paleo::strat::freezeAnalysisUnit(projectDir(),m_analysisUnit,frozen,error))return false;
@@ -140,7 +139,7 @@ bool WellFaciesWorkflow::scopePlanToUnit(QString *error, WellComposite::Comprehe
     runs.append(run);
   }
   m_plan.runs = runs;
-  if (runs.isEmpty()) { *error = tr("当前子层段内有效测井样点不足"); return false; }
+  if (runs.isEmpty()) { *error = tr("当前层段内有效测井样点不足"); return false; }
   return true;
 }
 

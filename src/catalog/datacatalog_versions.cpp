@@ -471,6 +471,10 @@ paleo::strat::UnitSelection analysisResultUnitSelection(const DataCatalog *catal
   QStringList pending;
   CatalogVersion current = version;
   for (;;) {
+    if (paleo::strat::isRetiredAnalysisResult(current.extra)) {
+      if (inconsistent) *inconsistent = true;
+      return {};
+    }
     auto field = current.extra.value("unitSelection");
     if (field.isNull() || (field.canConvert<QVariantMap>() && field.toMap().isEmpty()))
       field = current.extra.value("algorithm_parameters").toMap().value("unitSelection");

@@ -127,14 +127,14 @@ private slots:
         QVERIFY2(writer.commitStratigraphicScheme(draft,{},scheme,issues,detail),detail.c_str());
         const auto choices=paleo::strat::selectorOptions(scheme);QCOMPARE(choices.size(),2);
         r.use.context.schemeId=QString::fromStdString(scheme.id);r.use.context.schemeRevision=QString::fromStdString(scheme.revision.value);
-        r.use.context.intervalId=choices[0].intervalId;r.use.context.subIntervalId=choices[0].subIntervalIds[0];
+        r.use.context.intervalId=choices[0].intervalId;r.use.context.aggregate=true;
         sql(r.selected.modelDirectory,"INSERT INTO volumes(source_id,name,path,geometry,sampling) VALUES(?,'volume','offline.sgy','invalid geometry','invalid sampling')",{r.selected.ref.sourceId});
         const auto volumeId=sql(r.selected.modelDirectory,"SELECT max(id) FROM volumes").toLongLong();paleo::data::DataObjectDescriptor volume;
         QVERIFY(writer.describeDataObject(paleo::data::DataObjectKind::SeismicVolume,volumeId,volume,detail));
         r.use.context.targetVolume=ModelObjectRef{r.selected.ref,ObjectKind::SeismicVolume,volumeId,QString::fromStdString(volume.revision)};r.targetVolume=r.selected;
         QVERIFY(QFile::remove(r.selected.path));auto result=resolveDocumentRelation(r);QVERIFY2(result.ok,qPrintable(result.error));
         const auto correct=r.use.context;
-        r.use.context.subIntervalId=choices[1].subIntervalIds[0];QCOMPARE(resolveDocumentRelation(r).code,QString("context_revision_invalid"));
+        r.use.context.intervalId="missing-interval";QCOMPARE(resolveDocumentRelation(r).code,QString("context_revision_invalid"));
         r.use.context=correct;r.use.context.schemeRevision="missing";QCOMPARE(resolveDocumentRelation(r).code,QString("context_revision_invalid"));
         r.use.context=correct;sql(r.selected.modelDirectory,"UPDATE volumes SET sampling='changed' WHERE id=?",{volumeId});
         QCOMPARE(resolveDocumentRelation(r).code,QString("object_revision_changed"));

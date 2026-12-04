@@ -6,7 +6,9 @@
 #include "services/subintervalfactors.h"
 #include "paleo_data/service.h"
 #include <QFileInfo>
+#include <algorithm>
 #include <cmath>
+#include <map>
 
 QString ensureProjectAnalysisScheme(DataCatalog *catalog, const QString &projectDir, const QStringList &boundaries) {
   if (!catalog || catalog->refusesWrites() || boundaries.size() < 2 ||
@@ -60,14 +62,25 @@ QString ensureProjectAnalysisScheme(DataCatalog *catalog, const QString &project
   if (previous.id.empty() && !haveRange) return {};
   auto candidate = paleo::strat::draftScheme("project-default", QStringLiteral("工程默认"), boundaries, tops);
   candidate.note = marker;
-  for (auto &division : candidate.divisions)
-    for (const auto &old : previous.divisions) if (old.interval == division.interval) division = old;
-  for (auto &well : candidate.wellOccurrences)
-    for (const auto &old : previous.wellOccurrences)
-      if (old.wellId == well.wellId && old.interval == well.interval) {
-        well.internal = old.internal; well.internalStatus = old.internalStatus; well.locked = old.locked;
-      }
-  if (!previous.id.empty() && paleo::data::framework::impactedSubIntervals(previous, candidate).empty()) return {};
+  // The automatic well-top table has one occurrence per well and horizon pair.
+  std::map<std::pair<long long, std::string>, std::string> occurrenceIds;
+  for (const auto &old : previous.wellOccurrences)
+    occurrenceIds.emplace(std::make_pair(old.wellId, old.interval.value), old.occurrenceId);
+  for (auto &occurrence : candidate.wellOccurrences) {
+    const auto id = occurrenceIds.find({occurrence.wellId, occurrence.interval.value});
+    if (id != occurrenceIds.end()) occurrence.occurrenceId = id->second;
+  }
+  if (!previous.id.empty() && candidate.intervals.size() == previous.intervals.size()) {
+    const bool same = std::all_of(candidate.intervals.begin(), candidate.intervals.end(), [&](const auto &interval) {
+      paleo::data::SubIntervalResultBinding binding;
+      binding.interval = interval.id;
+      binding.aggregate = true;
+      return paleo::data::framework::findInterval(previous, interval.id) &&
+             paleo::data::framework::resultGeometryFingerprint(previous,binding) ==
+             paleo::data::framework::resultGeometryFingerprint(candidate,binding);
+    });
+    if (same) return {};
+  }
   paleo::data::StratigraphicScheme stored;
   std::vector<paleo::data::FrameworkIssue> issues;
   std::string detail;

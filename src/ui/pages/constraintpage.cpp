@@ -9,6 +9,7 @@
 
 #include "../../linkage/selectioncontext.h"
 #include "../../domain/stratigraphicunit.h"
+#include "analysispagehorizon.h"
 
 #include "../../qgis/qgislayerservice.h"
 #include "../../services/singlefactordef.h"
@@ -70,12 +71,12 @@ ConstraintPage::ConstraintPage( ConstraintWorkflow *wf, QWidget *parent )
   auto *scopeLabel=new QLabel(this);
   scopeLabel->setObjectName(QStringLiteral("factorAnalysisUnit"));
   scopeLabel->setAccessibleName(tr("当前地震层段"));
-  scopeLabel->setToolTip(tr("与顶部地震层位单元同步；请在顶部选择父单元及 S1–S4 或综合。"));
+  scopeLabel->setToolTip(tr("显示顶部层段选择器选定的分析范围。"));
   scopeLabel->hide();lay->addWidget(scopeLabel);
   auto *horizons = new QComboBox( this );
   horizons->setObjectName( QStringLiteral( "horizonCombo" ) );
   horizons->setAccessibleName( tr( "单因素图层位" ) );
-  horizons->setToolTip( tr( "[legacy] 历史层位下拉（兼容）。层段分析请用画布父单元→S1–S4；单因素/井因子成果身份走 UnitSelection，勿依赖本框字符串。" ) );
+  horizons->setToolTip( tr( "浏览旧工程的层位。单因素和井因子分析使用画布顶部选定的层段。" ) );
   // whatsThis 留给 help::applyWhatsThis 目录回填（tst_shortcuts_shell 校验目录全文）；
   // 此处写入会让 applyWhatsThis 因非空而跳过，目录文案永远落不到控件上。
   lay->addWidget( horizons );
@@ -423,7 +424,7 @@ void ConstraintPage::refreshFactorLayers() {
   QVariantMap generated;
   if (svc)
     for (const auto &d : declared)
-      if (d.horizon == analysisKey && d.layerId.startsWith(prefix))
+      if (d.horizon == analysisKey && d.layerId.startsWith(prefix) && !paleo::ui_detail::retiredAnalysisHorizon(this, d.horizon))
         generated.insert(d.layerId.mid(prefix.size()), d.layerId);
   setProperty(kFactorGenProp, generated);
   // 「（旧输入）」按分析键记在属性里：refreshFactorLayers 任何一次重声明都会

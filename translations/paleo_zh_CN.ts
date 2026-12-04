@@ -1737,11 +1737,7 @@
         <source>[legacy] 编图厚度链仍跟顶部界面 chip；层段分析请用画布「层段分析」选择器（UnitSelection）。</source>
         <translation>[legacy] 编图厚度链仍跟顶部界面 chip；层段分析请用画布「层段分析」选择器（UnitSelection）。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/composepage.cpp" line="180"/>
-        <source>[legacy] 按界面 chip 组批导出；层段分析成果请用 UnitSelection / SubIntervalId 归属。</source>
-        <translation>[legacy] 按界面 chip 组批导出；层段分析成果请用 UnitSelection / SubIntervalId 归属。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/composepage.cpp" line="572"/>
         <source>先在顶部层位 chip 选择层位</source>
@@ -2113,7 +2109,11 @@
         <source>目标层：%1（保存图层当前选中要素）</source>
         <translation>目标层：%1（保存图层当前选中要素）</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/ui/pages/composepage.cpp" line="211"/>
+        <source>按选定的地震界限批量导出图件。</source>
+        <translation>按选定的地震界限批量导出图件。</translation>
+    </message></context>
 <context>
     <name>CompositionWorkflow</name>
     <message>
@@ -2452,16 +2452,8 @@
         <translation>自动（典型采样间隔的三倍）</translation>
     </message>
 
-    <message>
-        <location filename="../src/ui/pages/constraintpage.cpp" line="70"/>
-        <source>[legacy] 历史层位下拉（兼容）。层段分析请用画布父单元→S1–S4；单因素/井因子成果身份走 UnitSelection，勿依赖本框字符串。</source>
-        <translation>[legacy] 历史层位下拉（兼容）。层段分析请用画布父单元→S1–S4；单因素/井因子成果身份走 UnitSelection，勿依赖本框字符串。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage.cpp" line="71"/>
-        <source>&lt;b&gt;层位（legacy）&lt;/b&gt;&lt;p&gt;旧工程按单一界面名取输入。启用层段分析后，输入仍取父单元上界面，成果写入对应子层段。&lt;/p&gt;</source>
-        <translation>&lt;b&gt;层位（legacy）&lt;/b&gt;&lt;p&gt;旧工程按单一界面名取输入。启用层段分析后，输入仍取父单元上界面，成果写入对应子层段。&lt;/p&gt;</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/pages/constraintpage.cpp" line="59"/>
         <source>单因素成图步骤</source>
@@ -4382,28 +4374,14 @@
         <source>按有效井值自动推荐值域与等值线间距，默认参数即可成图。</source>
         <translation>按有效井值自动推荐值域与等值线间距，默认参数即可成图。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_generate.cpp" line="397"/>
-        <source>输入：请先在顶部层段选择器选定子层段；层位下拉不可驱动分析</source>
-        <translation>输入：请先在顶部层段选择器选定子层段；层位下拉不可驱动分析</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/pages/constraintpage_generate.cpp" line="555"/>
-        <source>请先在顶部层段选择器选定子层段；层位下拉不可驱动分析。</source>
-        <translation>请先在顶部层段选择器选定子层段；层位下拉不可驱动分析。</translation>
-    </message>
+
+
     <message>
         <source>当前地震层段</source>
         <translation>当前地震层段</translation>
     </message>
-    <message>
-        <source>与顶部地震层位单元同步；请在顶部选择父单元及 S1–S4 或综合。</source>
-        <translation>与顶部地震层位单元同步；请在顶部选择父单元及 S1–S4 或综合。</translation>
-    </message>
-    <message>
-        <source>请在顶部选择地震层位单元及 S1–S4 或综合</source>
-        <translation>请在顶部选择地震层位单元及 S1–S4 或综合</translation>
-    </message>
+
+
     <message>
         <source>所选地震层段厚度（MD）</source>
         <translation>所选地震层段厚度（MD）</translation>
@@ -4452,7 +4430,27 @@
         <source>自动（典型采样间隔的三倍）</source>
         <translation>自动（典型采样间隔的三倍）</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/ui/pages/constraintpage.cpp" line="73"/>
+        <source>显示顶部层段选择器选定的分析范围。</source>
+        <translation>显示顶部层段选择器选定的分析范围。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/constraintpage.cpp" line="78"/>
+        <source>浏览旧工程的层位。单因素和井因子分析使用画布顶部选定的层段。</source>
+        <translation>浏览旧工程的层位。单因素和井因子分析使用画布顶部选定的层段。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/constraintpage_generate.cpp" line="555"/>
+        <source>请先在顶部层段选择器选择分析范围。</source>
+        <translation>请先在顶部层段选择器选择分析范围。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="372"/>
+        <source>请在顶部选择相邻地震界限之间的层段</source>
+        <translation>请在顶部选择相邻地震界限之间的层段</translation>
+    </message><message>
+        <location filename="../src/ui/pages/constraintpage_generate.cpp" line="397"/>
+        <source>输入：请先在顶部层段选择器选择分析范围</source>
+        <translation>输入：请先在顶部层段选择器选择分析范围</translation>
+    </message></context>
 <context>
     <name>ConstraintWorkflow</name>
     <message>
@@ -15065,10 +15063,7 @@ Crossline: %3 ~ %4</source>
     </message></context>
 <context>
     <name>MappingBaseMapSelector</name>
-    <message>
-        <source>此图归属界面 %1，可作为当前子层段的空间参考。</source>
-        <translation>此图归属界面 %1，可作为当前子层段的空间参考。</translation>
-    </message>
+
 
     <message>
         <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="23"/>
@@ -15233,6 +15228,35 @@ Crossline: %3 ~ %4</source>
         <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="152"/>
         <source>在画布上左键添加顶点，右键闭合并选择微相。首个相面确定编图范围，之后可在范围内继续绘制。</source>
         <translation>在画布上左键添加顶点，右键闭合并选择微相。首个相面确定编图范围，之后可在范围内继续绘制。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="21"/>
+        <source>1 · 选择基础图</source>
+        <translation>1 · 选择基础图</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25"/>
+        <source>采用并显示基础图</source>
+        <translation>采用并显示基础图</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25"/>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51"/>
+        <source>以此建立编图成果</source>
+        <translation>以此建立编图成果</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51"/>
+        <source>新建并开始编制</source>
+        <translation>新建并开始编制</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="59"/>
+        <source>生成独立成果版本，保留原始图件</source>
+        <translation>生成独立成果版本，保留原始图件</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="122"/>
+        <source>选择初始微相后，第一笔闭合面将确定整图编制范围。后续图斑在该范围内细分，首次保存前可撤销首笔。</source>
+        <translation>选择初始微相后，第一笔闭合面将确定整图编制范围。后续图斑在该范围内细分，首次保存前可撤销首笔。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="125"/>
+        <source>此图归属界面 %1，可作为当前层段的空间参考。</source>
+        <translation>此图归属界面 %1，可作为当前层段的空间参考。</translation>
     </message></context>
 <context>
     <name>MappingEditBasis</name>
@@ -16019,6 +16043,24 @@ Crossline: %3 ~ %4</source>
         <location filename="../src/ui/pages/mappingtaskguide.cpp" line="338"/>
         <source>返回画布</source>
         <translation>返回画布</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="312"/>
+        <source>去选基础图</source>
+        <translation>去选基础图</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="327"/>
+        <source>相面已改。先检查拓扑，再保存新版本。导出要等保存之后。</source>
+        <translation>相面已改。先检查拓扑，再保存新版本。导出要等保存之后。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/mappingtaskguide.cpp" line="332"/>
+        <source>去编相面</source>
+        <translation>去编相面</translation>
+    </message><message>
+        <source>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</source>
+        <translation>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</translation>
+    </message><message>
+        <source>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</source>
+        <translation>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</translation>
     </message></context>
 <context>
     <name>MappingWorkbench</name>
@@ -19180,11 +19222,7 @@ Crossline: %3 ~ %4</source>
         <translation>地震层位窗聚类／预测服务 · 结果待复核
 选择一个地震体，或勾选一口／多口井。结果按当前层位与相分类生成。测井仅节选当前地层顶底深范围调用远端服务，每口井显示一个预测微相点及其亚相、相归属，并同步工区井段与地层预测信息。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="109"/>
-        <source>Mock：先保存当前层段测井相预测；从所选地震体读取当前 S1–S4 顶底界内的反射特征聚类，按簇内测井相多数票定类，无井簇仅从已有测井类别中随机选择。旧界面工程仍用 ±12 ms 窗。</source>
-        <translation>Mock：先保存本层位测井相预测；沿层位提取 ±12 ms 地震反射窗聚类，按簇内测井相多数票定类，无井簇仅从测井已有类别中随机选择。解释需地质复核。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="119"/>
         <source>地震层段窗聚类 → 微相图（Mock）</source>
@@ -21632,6 +21670,14 @@ Crossline: %3 ~ %4</source>
         <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="98"/>
         <source>这个相面属于哪个微相？</source>
         <translation>这个相面属于哪个微相？</translation>
+    </message><message>
+        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="21"/>
+        <source>选择目标微相，左键画面，右键完成；退格删上一点，Esc 结束；自动裁切原面并限制在原覆盖内</source>
+        <translation>选择目标微相，左键画面，右键完成；退格删上一点，Esc 结束；自动裁切原面并限制在原覆盖内</translation>
+    </message><message>
+        <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="74"/>
+        <source>请先选择目标微相</source>
+        <translation>请先选择目标微相</translation>
     </message></context>
 <context>
     <name>PaleoLayerConfigPage</name>
@@ -22978,11 +23024,7 @@ Crossline: %3 ~ %4</source>
         <source>界面编辑模式的当前层位（上方层位条）。</source>
         <translation>界面编辑模式的当前层位（上方层位条）。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/paleomainwindow_status.cpp" line="86"/>
-        <source>层段分析模式的当前父单元/子层段；与界面编辑层位独立，切换不重置地图。</source>
-        <translation>层段分析模式的当前父单元/子层段；与界面编辑层位独立，切换不重置地图。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/paleomainwindow_status.cpp" line="166"/>
         <source>取消打开</source>
@@ -25862,39 +25904,16 @@ PDF：%3
         <source>请先保存编辑，再输出图件。</source>
         <translation>请先保存编辑，再输出图件。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="88"/>
-        <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="345"/>
-        <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="385"/>
-        <location filename="../src/ui/paleomainwindow_attach_predict.cpp" line="79"/>
-        <source>分析须先在顶部层段选择器选定子层段；层位下拉不可驱动分析</source>
-        <translation>分析须先在顶部层段选择器选定子层段；层位下拉不可驱动分析</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/paleomainwindow_attach_mapping.cpp" line="232"/>
-        <source>厚度链须先在顶部层段选择器选定子层段（本阶段标定目标 %1）</source>
-        <translation>厚度链须先在顶部层段选择器选定子层段（本阶段标定目标 %1）</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="93"/>
-        <source>编图合成须先在顶部层段选择器选定子层段；层位下拉不可驱动分析</source>
-        <translation>编图合成须先在顶部层段选择器选定子层段；层位下拉不可驱动分析</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="124"/>
-        <source>相多边形须先在顶部层段选择器选定子层段；层位下拉不可驱动分析</source>
-        <translation>相多边形须先在顶部层段选择器选定子层段；层位下拉不可驱动分析</translation>
-    </message>
+
+
+
+
     <message>
         <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="110"/>
         <source>合成编图失败，请检查所选图层与当前层段</source>
         <translation>合成编图失败，请检查所选图层与当前层段</translation>
     </message>
-    <message>
-        <location filename="../src/ui/paleomainwindow_docks.cpp" line="224"/>
-        <source>切换当前地层界限（地震层位是地层界限，不是地层单元）。用于界限查看/编辑；层段分析请用下方父单元与 S1–S4。</source>
-        <translation>切换当前地层界限（地震层位是地层界限，不是地层单元）。用于界限查看/编辑；层段分析请用下方父单元与 S1–S4。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/paleomainwindow_docks.cpp" line="223"/>
         <location filename="../src/ui/paleomainwindow_docks.cpp" line="304"/>
@@ -26665,6 +26684,33 @@ PDF：%3
         <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="429"/>
         <source>工作副本已打开，请检查工程与编图范围的坐标配准。</source>
         <translation>工作副本已打开，请检查工程与编图范围的坐标配准。</translation>
+    </message><message>
+        <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="88"/>
+        <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="351"/>
+        <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="391"/>
+        <location filename="../src/ui/paleomainwindow_attach_predict.cpp" line="79"/>
+        <source>分析须先在顶部层段选择器选择分析范围</source>
+        <translation>分析须先在顶部层段选择器选择分析范围</translation>
+    </message><message>
+        <location filename="../src/ui/paleomainwindow_docks.cpp" line="229"/>
+        <source>切换当前地层界限（地震层位是地层界限，不是地层单元）。用于查看和编辑界限。请在层段选择器中选择分析范围。</source>
+        <translation>切换当前地层界限（地震层位是地层界限，不是地层单元）。用于查看和编辑界限。请在层段选择器中选择分析范围。</translation>
+    </message><message>
+        <location filename="../src/ui/paleomainwindow_attach_mapping.cpp" line="240"/>
+        <source>厚度链须先在顶部层段选择器选择分析范围（本阶段标定目标 %1）</source>
+        <translation>厚度链须先在顶部层段选择器选择分析范围（本阶段标定目标 %1）</translation>
+    </message><message>
+        <location filename="../src/ui/paleomainwindow_status.cpp" line="100"/>
+        <source>显示当前分析层段。切换层段时保留地图视角和当前编辑层位。</source>
+        <translation>显示当前分析层段。切换层段时保留地图视角和当前编辑层位。</translation>
+    </message><message>
+        <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="126"/>
+        <source>相多边形须先在顶部层段选择器选择分析范围</source>
+        <translation>相多边形须先在顶部层段选择器选择分析范围</translation>
+    </message><message>
+        <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="95"/>
+        <source>编图合成须先在顶部层段选择器选择分析范围</source>
+        <translation>编图合成须先在顶部层段选择器选择分析范围</translation>
     </message></context>
 <context>
     <name>PaleoMapBookController</name>
@@ -28054,11 +28100,7 @@ PDF：%3
 </context>
 <context>
     <name>PaleoWhatsThis</name>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="81"/>
-        <source>地震相范围：Slice=切片预测；Interval=子层段掩膜综合。二者分列，禁止切片冒充整段。</source>
-        <translation>地震相范围：Slice=切片预测；Interval=子层段掩膜综合。二者分列，禁止切片冒充整段。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/help/whatsthiscatalog.cpp" line="82"/>
         <source>Interval 最低覆盖率；低于阈值拒绝发布层段综合。</source>
@@ -28089,11 +28131,7 @@ PDF：%3
         <source>按当前分析层段深度窗提交测井相预测；成果带 SubIntervalId。</source>
         <translation>按当前分析层段深度窗提交测井相预测；成果带 SubIntervalId。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="86"/>
-        <source>历史层位下拉（兼容）。层段分析优先用画布父单元→S1–S4；成果身份为 SubIntervalId。</source>
-        <translation>历史层位下拉（兼容）。层段分析优先用画布父单元→S1–S4；成果身份为 SubIntervalId。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/help/whatsthiscatalog.cpp" line="30"/>
         <source>工作流页签：按数据管理、地层对比、智能预测、单因素图、智能编图、验证的顺序切换六个工作页。</source>
@@ -28124,11 +28162,7 @@ PDF：%3
         <source>帮助菜单：快捷键总表、「这是什么？」模式与关于信息。</source>
         <translation>帮助菜单：快捷键总表、「这是什么？」模式与关于信息。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="36"/>
-        <source>界限切换：地震层位是地层界限（不是地层单元）。点击界限切换当前界限，地图与各页随之刷新；有图层正在编辑时会拒绝切换。层段分析请用父单元与 S1–S4。</source>
-        <translation>界限切换：地震层位是地层界限（不是地层单元）。点击界限切换当前界限，地图与各页随之刷新；有图层正在编辑时会拒绝切换。层段分析请用父单元与 S1–S4。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/help/whatsthiscatalog.cpp" line="37"/>
         <source>结束当前地图操作（绘制、编辑、拾取等）；尚未保存的图层编辑会保留。</source>
@@ -28239,51 +28273,15 @@ PDF：%3
         <source>界面编辑模式的当前层位（上方层位条）；绘制约束与井因子仍按此界面。分析请看「分析层段」。</source>
         <translation>界面编辑模式的当前层位（上方层位条）；绘制约束与井因子仍按此界面。分析请看「分析层段」。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="43"/>
-        <source>当前分析层段（父单元/S1–S4）；与层位条独立，切换不重置地图或编辑。</source>
-        <translation>当前分析层段（父单元/S1–S4）；与层位条独立，切换不重置地图或编辑。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="44"/>
-        <source>层段分析选择：先选父层间单元（如 T70–T71），再选 S1–S4 或综合；各分析页共用同一选择。</source>
-        <translation>层段分析选择：先选父层间单元（如 T70–T71），再选 S1–S4 或综合；各分析页共用同一选择。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="45"/>
-        <source>父层间单元：相邻两条界面构成；展开「状态」可查看四个子层段就绪情况。</source>
-        <translation>父层间单元：相邻两条界面构成；展开「状态」可查看四个子层段就绪情况。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="46"/>
-        <source>子层段 S1（自上而下第一段）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</source>
-        <translation>子层段 S1（自上而下第一段）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="47"/>
-        <source>子层段 S2（自上而下第二段）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</source>
-        <translation>子层段 S2（自上而下第二段）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="48"/>
-        <source>子层段 S3（自上而下第三段）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</source>
-        <translation>子层段 S3（自上而下第三段）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="49"/>
-        <source>子层段 S4（自上而下第四段，含底界）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</source>
-        <translation>子层段 S4（自上而下第四段，含底界）。选中后单因素/编图/相分析按稳定子层段 ID 归属。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="50"/>
-        <source>父单元显式综合（厚度加权）；缺任一子层段成果时综合不可用。</source>
-        <translation>父单元显式综合（厚度加权）；缺任一子层段成果时综合不可用。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="51"/>
-        <source>展开查看四个子层段的完整性/可用资料/受影响状态（红绿灯，接 DS occurrence 与成果绑定）。</source>
-        <translation>展开查看四个子层段的完整性/可用资料/受影响状态（红绿灯，接 DS occurrence 与成果绑定）。</translation>
-    </message>
+
+
+
+
+
+
+
+
+
     <message>
         <location filename="../src/ui/help/whatsthiscatalog.cpp" line="52"/>
         <source>层段分析模式标识；与上方界面编辑层位条分工，互不重置对方状态。</source>
@@ -28309,26 +28307,14 @@ PDF：%3
         <source>显示界面计算、模板划分与版本保存的状态，以及需复核的来源和约定问题。</source>
         <translation>显示界面计算、模板划分与版本保存的状态，以及需复核的来源和约定问题。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="80"/>
-        <source>沉积相 / 地震相 / 测井相。地震相切片预测与层段综合分列；测井相走井面板，砂地比等单因素按子层段深度窗。</source>
-        <translation>沉积相 / 地震相 / 测井相。地震相切片预测与层段综合分列；测井相走井面板，砂地比等单因素按子层段深度窗。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="87"/>
-        <source>[legacy] 历史层位下拉（兼容）。层段分析优先用画布「层段分析」选择器；成果身份为 SubIntervalId / UnitSelection。</source>
-        <translation>[legacy] 历史层位下拉（兼容）。层段分析优先用画布「层段分析」选择器；成果身份为 SubIntervalId / UnitSelection。</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/help/whatsthiscatalog.cpp" line="88"/>
         <source>选择预测算法；下方参数区按所选算法重建。</source>
         <translation>选择预测算法；下方参数区按所选算法重建。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="89"/>
-        <source>按层段分析选择（父单元/S1–S4）或层位下拉运行；成果登记 Data Service，可供编图证据拉取。</source>
-        <translation>按层段分析选择（父单元/S1–S4）或层位下拉运行；成果登记 Data Service，可供编图证据拉取。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/help/whatsthiscatalog.cpp" line="90"/>
         <source>取消正在运行的预测。</source>
@@ -28554,11 +28540,7 @@ PDF：%3
         <source>（快捷键：%1）</source>
         <translation>（快捷键：%1）</translation>
     </message>
-    <message>
-        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="137"/>
-        <source>选择测井相预测的地层道与单元范围（支持地震小层、地震层位及其他地质分层道）。</source>
-        <translation>选择测井相预测的地层道与单元范围（支持地震小层、地震层位及其他地质分层道）。</translation>
-    </message>
+
     <message>
         <source>数据预览预测整井；单井相分析按当前分析层段预测。</source>
         <translation>数据预览预测整井；单井相分析按当前分析层段预测。</translation>
@@ -28567,11 +28549,52 @@ PDF：%3
         <source>测井相网络模型可用于全部地层段；整井预览覆盖有效测井，分析页按所选层段取数。</source>
         <translation>测井相网络模型可用于全部地层段；整井预览覆盖有效测井，分析页按所选层段取数。</translation>
     </message>
-    <message>
-        <source>数据预览对整井有效测井样点预测，不受地图层段限制；单井相分析仍按所选子层段预测。</source>
-        <translation>数据预览对整井有效测井样点预测，不受地图层段限制；单井相分析仍按所选子层段预测。</translation>
-    </message>
-</context>
+
+<message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="83"/>
+        <source>在所选层段运行预测，成果登记到 Data Service 后可用于编图。</source>
+        <translation>在所选层段运行预测，成果登记到 Data Service 后可用于编图。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="132"/>
+        <source>数据预览对整井有效测井样点预测，不受地图层段限制；单井相分析仍按所选层段预测。</source>
+        <translation>数据预览对整井有效测井样点预测，不受地图层段限制；单井相分析仍按所选层段预测。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="43"/>
+        <source>显示当前分析层段。切换层段时保留地图视角和编辑会话。</source>
+        <translation>显示当前分析层段。切换层段时保留地图视角和编辑会话。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="74"/>
+        <source>沉积相 / 地震相 / 测井相。地震相切片预测与层段综合分列；测井相走井面板，砂地比等单因素按层段深度窗。</source>
+        <translation>沉积相 / 地震相 / 测井相。地震相切片预测与层段综合分列；测井相走井面板，砂地比等单因素按层段深度窗。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="80"/>
+        <source>浏览旧工程的层位。分析范围由画布顶部的层段选择器确定。</source>
+        <translation>浏览旧工程的层位。分析范围由画布顶部的层段选择器确定。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="81"/>
+        <source>浏览旧工程的层位。单因素分析使用画布顶部选定的层段。</source>
+        <translation>浏览旧工程的层位。单因素分析使用画布顶部选定的层段。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="36"/>
+        <source>界限切换：地震层位是地层界限（不是地层单元）。点击界限切换当前界限，地图与各页随之刷新；有图层正在编辑时会拒绝切换。请在层段选择器中选择分析范围。</source>
+        <translation>界限切换：地震层位是地层界限（不是地层单元）。点击界限切换当前界限，地图与各页随之刷新；有图层正在编辑时会拒绝切换。请在层段选择器中选择分析范围。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="75"/>
+        <source>选择切片预测或按所选层段的顶底界汇总。</source>
+        <translation>选择切片预测或按所选层段的顶底界汇总。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="44"/>
+        <source>选择地层方案、修订和分析层段，各分析页共用同一选择。</source>
+        <translation>选择地层方案、修订和分析层段，各分析页共用同一选择。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="131"/>
+        <source>选择测井相预测的地层道与单元范围（支持地震层位和实测地质分层道）。</source>
+        <translation>选择测井相预测的地层道与单元范围（支持地震层位和实测地质分层道）。</translation>
+    </message><message>
+        <location filename="../src/ui/help/whatsthiscatalog.cpp" line="45"/>
+        <source>选择相邻两条地震界限之间的层段，例如 T70–T71。</source>
+        <translation>选择相邻两条地震界限之间的层段，例如 T70–T71。</translation>
+    </message></context>
 <context>
     <name>PetroPhysPanel</name>
     <message>
@@ -28813,11 +28836,7 @@ PDF：%3
 </context>
 <context>
     <name>PredictPage</name>
-    <message>
-        <location filename="../src/ui/pages/predictpage.cpp" line="50"/>
-        <source>[legacy] 历史层位下拉（兼容旧工程）。层段分析请用画布父单元→S1–S4；分析路径以 UnitSelection / SubIntervalId 为成果身份，勿依赖本框字符串。</source>
-        <translation>[legacy] 历史层位下拉（兼容旧工程）。层段分析请用画布父单元→S1–S4；分析路径以 UnitSelection / SubIntervalId 为成果身份，勿依赖本框字符串。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/predictpage_seismic.cpp" line="28"/>
         <location filename="../src/ui/pages/predictpage_seismic.cpp" line="34"/>
@@ -28834,11 +28853,7 @@ PDF：%3
         <source>层段综合（Interval）</source>
         <translation>层段综合（Interval）</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/predictpage_seismic.cpp" line="39"/>
-        <source>Slice=单一切片预测，不得冒充整段；Interval=子层段掩膜内可验证聚合（weighted_mode）。</source>
-        <translation>Slice=单一切片预测，不得冒充整段；Interval=子层段掩膜内可验证聚合（weighted_mode）。</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/predictpage_seismic.cpp" line="42"/>
         <location filename="../src/ui/pages/predictpage_seismic.cpp" line="47"/>
@@ -28907,11 +28922,7 @@ PDF：%3
         <source>沉积相 / 地震相 / 测井相。地震相若仅有时间切片模型，结果标注为「切片预测」，层段综合需可验证聚合，不得把单切片冒充整段。</source>
         <translation>沉积相 / 地震相 / 测井相。地震相若仅有时间切片模型，结果标注为「切片预测」，层段综合需可验证聚合，不得把单切片冒充整段。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/predictpage.cpp" line="796"/>
-        <source>测井相预测按井读取曲线、分层并匹配模型，请在测井相预测面板运行；本页用于沉积相 / 地震相。层段分析请用画布父单元→S1–S4；砂地比等单因素在约束页按子层段深度窗提取</source>
-        <translation>测井相预测按井读取曲线、分层并匹配模型，请在测井相预测面板运行；本页用于沉积相 / 地震相。层段分析请用画布父单元→S1–S4；砂地比等单因素在约束页按子层段深度窗提取</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/predictpage.cpp" line="96"/>
         <source>预测类型</source>
@@ -29165,11 +29176,7 @@ PDF：%3
         <source>按顶部层段选择器（UnitSelection）运行预测；层位下拉仅 legacy，不可驱动分析。中间与最终结果登记到 Data Service，可供编图证据拉取。</source>
         <translation>按顶部层段选择器（UnitSelection）运行预测；层位下拉仅 legacy，不可驱动分析。中间与最终结果登记到 Data Service，可供编图证据拉取。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/pages/predictpage.cpp" line="805"/>
-        <source>不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）；层位下拉仅 legacy，不可驱动分析</source>
-        <translation>不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）；层位下拉仅 legacy，不可驱动分析</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/pages/predictpage.cpp" line="841"/>
         <source>可运行：层段 %1 · 算法 %2（输入图层与数据在运行时再次校验）</source>
@@ -29191,6 +29198,22 @@ PDF：%3
         <location filename="../../src/ui/pages/predictpage.cpp" line="852"/>
         <source>可运行：层段 %1 · 模型 %2（按当前层段 RMS 切片推理；「高级 / 调试」张量仅作可选覆盖）</source>
         <translation>可运行：层段 %1 · 模型 %2（按当前层段 RMS 切片推理；「高级 / 调试」张量仅作可选覆盖）</translation>
+    </message><message>
+        <location filename="../src/ui/pages/predictpage_seismic.cpp" line="39"/>
+        <source>切片预测使用单一切片，层段预测在所选顶底界之间按加权众数聚合。</source>
+        <translation>切片预测使用单一切片，层段预测在所选顶底界之间按加权众数聚合。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/predictpage.cpp" line="797"/>
+        <source>测井相预测按井读取曲线、分层并匹配模型，请在测井相预测面板运行；本页用于沉积相和地震相，请在画布顶部选择分析层段。砂地比等单因素在约束页按层段深度窗提取</source>
+        <translation>测井相预测按井读取曲线、分层并匹配模型，请在测井相预测面板运行；本页用于沉积相和地震相，请在画布顶部选择分析层段。砂地比等单因素在约束页按层段深度窗提取</translation>
+    </message><message>
+        <location filename="../src/ui/pages/predictpage.cpp" line="51"/>
+        <source>浏览旧工程的层位。预测使用画布顶部选定的层段。</source>
+        <translation>浏览旧工程的层位。预测使用画布顶部选定的层段。</translation>
+    </message><message>
+        <location filename="../src/ui/pages/predictpage.cpp" line="806"/>
+        <source>请先在顶部层段选择器中选择预测范围。</source>
+        <translation>请先在顶部层段选择器中选择预测范围。</translation>
     </message></context>
 <context>
     <name>PredictionWorkflow</name>
@@ -29344,10 +29367,7 @@ PDF：%3
             <source>analysisLayerKey（%1）与冻结单元的结果键（%2）不一致——结果键由冻结单元产生，不允许绕过单元身份</source>
             <translation>analysisLayerKey（%1）与冻结单元的结果键（%2）不一致——结果键由冻结单元产生，不允许绕过单元身份</translation>
         </message>
-        <message>
-            <source>正式 ONNX 预测需要先冻结分析单元（方案内具体子层段 S1–S4）；未带单元的张量调用不产生工区预测成果</source>
-            <translation>正式 ONNX 预测需要先冻结分析单元（方案内具体子层段 S1–S4）；未带单元的张量调用不产生工区预测成果</translation>
-        </message>
+
         <message>
             <source>模型 &#x27;%1&#x27; 在当前工程注册表中不可用（未登记/被门控/未钉哈希）</source>
             <translation>模型 &#x27;%1&#x27; 在当前工程注册表中不可用（未登记/被门控/未钉哈希）</translation>
@@ -29392,6 +29412,14 @@ PDF：%3
         <location filename="../../src/workflow/predictionworkflow.cpp" line="408"/>
         <source>预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果</source>
         <translation>预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果</translation>
+    </message><message>
+        <location filename="../src/workflow/predictionworkflow.cpp" line="444"/>
+        <source>正式 ONNX 预测需要先冻结分析单元（方案内相邻地震层位之间的层段）；未带单元的张量调用不产生工区预测成果</source>
+        <translation>正式 ONNX 预测需要先冻结分析单元（方案内相邻地震层位之间的层段）；未带单元的张量调用不产生工区预测成果</translation>
+    </message><message>
+        <location filename="../src/workflow/predictionworkflow.cpp" line="407"/>
+        <source>预测须先选定方案内实际顶底界之间的完整层段；层位名不可驱动正式成果</source>
+        <translation>预测须先选定方案内实际顶底界之间的完整层段；层位名不可驱动正式成果</translation>
     </message></context>
 <context>
     <name>PreviewBasemapControl</name>
@@ -40337,11 +40365,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>按左方向键收窄、右方向键加宽此证据视图</source>
         <translation>按左方向键收窄、右方向键加宽此证据视图</translation>
     </message>
-    <message>
-        <location filename="../src/workflow/seismicresultpublisher.cpp" line="11"/>
-        <source>请先在画布层段分析条选择具体子层段（S1–S4），再发布层段综合</source>
-        <translation>请先在画布层段分析条选择具体子层段（S1–S4），再发布层段综合</translation>
-    </message>
+
     <message>
         <location filename="../src/workflow/seismicresultpublisher.cpp" line="22"/>
         <source>请填写至少一行切片投票（相码,权重）</source>
@@ -40450,10 +40474,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>叠加地震层位</source>
         <translation>叠加地震层位</translation>
     </message>
-    <message>
-        <source>叠加大层界面、S1–S4 小层分界及半透明层间色带；虚线为方案推导分界，实线为已解释界线。</source>
-        <translation>叠加大层界面、S1–S4 小层分界及半透明层间色带；虚线为方案推导分界，实线为已解释界线。</translation>
-    </message>
+
     <message>
         <source>当前剖面没有可叠加层位。</source>
         <translation>当前剖面没有可叠加层位。</translation>
@@ -41368,10 +41389,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>计算计划提案预检</source>
         <translation>计算计划提案预检</translation>
     </message>
-    <message>
-        <source>提出一个 v1 计算计划并只做预检：当前可组合的形状是 constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only 两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 inputs.points 的 x/y/z 数值表给出，subinterval_id 必填）。工具只严格解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并明确点击「计算私有成果」。</source>
-        <translation>提出一个 v1 计算计划并只做预检：当前可组合的形状是 constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only 两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 inputs.points 的 x/y/z 数值表给出，subinterval_id 必填）。工具只严格解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并明确点击「计算私有成果」。</translation>
-    </message>
+
     <message>
         <source>计划的非执行性标题（≤120 字符，仅展示用）</source>
         <translation>计划的非执行性标题（≤120 字符，仅展示用）</translation>
@@ -41509,11 +41527,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>数值字段名（可省略=因子登记字段；给出时须与登记字段相同）</source>
         <translation>数值字段名（可省略=因子登记字段；给出时须与登记字段相同）</translation>
     </message>
-    <message>
-        <location filename="../src/ai/chat/geostatictools.cpp" line="187"/>
-        <source>分析单元身份（S1–S4 子层段）；宿主做 Data Service 实体核验，Boundary/Interval/aggregate 拒绝。revision 省略=当前头修订，给出即冻结到该修订</source>
-        <translation>分析单元身份（S1–S4 子层段）；宿主做 Data Service 实体核验，Boundary/Interval/aggregate 拒绝。revision 省略=当前头修订，给出即冻结到该修订</translation>
-    </message>
+
     <message>
         <location filename="../src/ai/chat/geostatictools.cpp" line="201"/>
         <source>compute-only：先前 prepare 操作的持久 operationId（此时不接受其他业务输入，parameters 应省略）；publish：已计算操作的 operationId（唯一输入）</source>
@@ -41547,10 +41561,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>地层单元 ONNX 预测</source>
         <translation>地层单元 ONNX 预测</translation>
     </message>
-    <message>
-        <source>对明确的地层分析单元（方案内 S1–S4 子层段）从受管地震体提取 64×64 层段窗口 RMS，交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project （local_models / version）取得精确模型名、地震体目录版本与单元引用。prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（输入不可重述，重启后仍按同一冻结输入计算）；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
-        <translation>对明确的地层分析单元（方案内 S1–S4 子层段）从受管地震体提取 64×64 层段窗口 RMS，交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project （local_models / version）取得精确模型名、地震体目录版本与单元引用。prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（输入不可重述，重启后仍按同一冻结输入计算）；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</translation>
-    </message>
+
     <message>
         <source>调用方请求号（同一意图的幂等键；重放返回原操作事实）</source>
         <translation>调用方请求号（同一意图的幂等键；重放返回原操作事实）</translation>
@@ -41567,10 +41578,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>绑定模式；v1 仅支持 pinned-value（可省略，省略等同 pinned-value）</source>
         <translation>绑定模式；v1 仅支持 pinned-value（可省略，省略等同 pinned-value）</translation>
     </message>
-    <message>
-        <source>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId, subIntervalId, subIndex, aggregate:false}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</source>
-        <translation>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId, subIntervalId, subIndex, aggregate:false}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</translation>
-    </message>
+
     <message>
         <source>导航状态查询</source>
         <translation>导航状态查询</translation>
@@ -44320,6 +44328,30 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/services/petrophyscomputeservice.cpp" line="684"/>
         <source>%1：时间域副文件无法按时深表转到 MD：%2</source>
         <translation>%1：时间域副文件无法按时深表转到 MD：%2</translation>
+    </message><message>
+        <location filename="../src/ai/chat/geostatictools.cpp" line="187"/>
+        <source>实际地震层位之间的层段。省略修订时使用当前方案修订。</source>
+        <translation>实际地震层位之间的层段。省略修订时使用当前方案修订。</translation>
+    </message><message>
+        <location filename="../src/ai/chat/unitonnxtools.cpp" line="100"/>
+        <source>对明确的地层分析单元（方案内相邻地震层位之间的完整层段）从受管地震体提取 64×64 层段窗口 RMS，交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project （local_models / version）取得精确模型名、地震体目录版本与单元引用。prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（输入不可重述，重启后仍按同一冻结输入计算）；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
+        <translation>对明确的地层分析单元（方案内相邻地震层位之间的完整层段）从受管地震体提取 64×64 层段窗口 RMS，交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project （local_models / version）取得精确模型名、地震体目录版本与单元引用。prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（输入不可重述，重启后仍按同一冻结输入计算）；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</translation>
+    </message><message>
+        <location filename="../src/ai/chat/planpreviewtool.cpp" line="11"/>
+        <source>提出一个 v1 计算计划并只做预检：当前可组合的形状是 constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only 两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 inputs.points 的 x/y/z 数值表给出，interval_id 必填）。工具只严格解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并明确点击「计算私有成果」。</source>
+        <translation>提出一个 v1 计算计划并只做预检：当前可组合的形状是 constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only 两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 inputs.points 的 x/y/z 数值表给出，interval_id 必填）。工具只严格解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并明确点击「计算私有成果」。</translation>
+    </message><message>
+        <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="15"/>
+        <source>显示已解释的地震层位，并在方案关联的顶底界之间填充层间色带。</source>
+        <translation>显示已解释的地震层位，并在方案关联的顶底界之间填充层间色带。</translation>
+    </message><message>
+        <location filename="../src/workflow/seismicresultpublisher.cpp" line="11"/>
+        <source>请先在画布层段分析条选择相邻地震层位之间的层段，再发布层段综合</source>
+        <translation>请先在画布层段分析条选择相邻地震层位之间的层段，再发布层段综合</translation>
+    </message><message>
+        <location filename="../src/ai/chat/unitonnxtools.cpp" line="121"/>
+        <source>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</source>
+        <translation>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</translation>
     </message></context>
 <context>
     <name>QgisCanvasController</name>
@@ -49545,36 +49577,20 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>方案 %1 / 修订 %2</source>
         <translation>方案 %1 / 修订 %2</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="856"/>
-        <source>%1 · 请选择父单元与子层段（S1–S4）</source>
-        <translation>%1 · 请选择父单元与子层段（S1–S4）</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="859"/>
         <source>%1 · 当前：%2</source>
         <translation>%1 · 当前：%2</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="858"/>
-        <source>%1 · 当前：%2（综合需各子层段成果齐全）</source>
-        <translation>%1 · 当前：%2（综合需各子层段成果齐全）</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="436"/>
         <source>已加载地层方案「%1」修订 %2</source>
         <translation>已加载地层方案「%1」修订 %2</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="390"/>
-        <source>当前父单元尚未派生四子层段。</source>
-        <translation>当前父单元尚未派生四子层段。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="264"/>
-        <source>展开查看当前父单元四个子层段的完整性/可用资料/受影响状态（红绿灯）。</source>
-        <translation>展开查看当前父单元四个子层段的完整性/可用资料/受影响状态（红绿灯）。</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="150"/>
         <source>地层解释方案</source>
@@ -49625,67 +49641,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>下一页修订</source>
         <translation>下一页修订</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="244"/>
-        <source>父层间单元</source>
-        <translation>父层间单元</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="245"/>
-        <source>父层间单元（相邻两条界限，如 T70–T71）。展开「状态」可查看四个子层段的井出现与成果红绿灯。</source>
-        <translation>父层间单元（相邻两条界限，如 T70–T71）。展开「状态」可查看四个子层段的井出现与成果红绿灯。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="263"/>
-        <source>状态</source>
-        <translation>状态</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="265"/>
-        <source>展开子层段状态</source>
-        <translation>展开子层段状态</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="321"/>
-        <source>子层段 S%1（自上而下第 %1 段）。选中后单因素/编图/相分析按稳定子层段 ID 归属，不拆分界限名。</source>
-        <translation>子层段 S%1（自上而下第 %1 段）。选中后单因素/编图/相分析按稳定子层段 ID 归属，不拆分界限名。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="324"/>
-        <source>分析层段：S%1</source>
-        <translation>分析层段：S%1</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="335"/>
-        <source>综合</source>
-        <translation>综合</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="340"/>
-        <source>父单元显式综合（厚度加权）。不是任一子层段；缺任一子层段成果时综合结果不可用。</source>
-        <translation>父单元显式综合（厚度加权）。不是任一子层段；缺任一子层段成果时综合结果不可用。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="342"/>
-        <source>分析层段：父单元综合</source>
-        <translation>分析层段：父单元综合</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="383"/>
-        <source>请选择父层间单元。</source>
-        <translation>请选择父层间单元。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="396"/>
-        <source> · 当前选中</source>
-        <translation> · 当前选中</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="399"/>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="840"/>
-        <source>综合：当前选中（需 S1–S4 齐全才可出综合成果）</source>
-        <translation>综合：当前选中（需 S1–S4 齐全才可出综合成果）</translation>
-    </message>
+
+
+
+
+
+
+
+
+
+
+
+
     <message>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="614"/>
         <source>搜索方案…</source>
@@ -49706,16 +49673,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>无匹配修订</source>
         <translation>无匹配修订</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="939"/>
-        <source>请先选择父层间单元。</source>
-        <translation>请先选择父层间单元。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="946"/>
-        <source>该父单元尚未派生完整四子层段，请检查解释方案。</source>
-        <translation>该父单元尚未派生完整四子层段，请检查解释方案。</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="688"/>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="720"/>
@@ -49728,16 +49687,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>共%1</source>
         <translation>共%1</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="836"/>
-        <source> · &lt;b&gt;当前&lt;/b&gt;</source>
-        <translation> · &lt;b&gt;当前&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="793"/>
-        <source>子层段红绿灯：绿=成果齐全，黄=部分/待定，红=成果失效，灰=暂无记录。</source>
-        <translation>子层段红绿灯：绿=成果齐全，黄=部分/待定，红=成果失效，灰=暂无记录。</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="124"/>
         <source>层段分析选择</source>
@@ -49748,59 +49699,49 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>层段分析</source>
         <translation>层段分析</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="138"/>
-        <source>层段分析模式：选择方案/修订、父单元与 S1–S4；与「界限」切换（地震层位 = 地层界限，非地层单元）独立，不切换地图图层或中断编辑。</source>
-        <translation>层段分析模式：选择方案/修订、父单元与 S1–S4；与「界限」切换（地震层位 = 地层界限，非地层单元）独立，不切换地图图层或中断编辑。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="375"/>
-        <source>尚未加载界限名单——请先打开工程并确认层序界限。</source>
-        <translation>尚未加载界限名单——请先打开工程并确认层序界限。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="794"/>
-        <source>当前为工程草稿方案，井出现来自界限名单；打开含层段方案的工区后可切换修订。
-红绿灯：绿=成果齐全，黄=部分/待定，红=成果失效，灰=暂无记录。</source>
-        <translation>当前为工程草稿方案，井出现来自界限名单；打开含层段方案的工区后可切换修订。
-红绿灯：绿=成果齐全，黄=部分/待定，红=成果失效，灰=暂无记录。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="847"/>
-        <source>未加载界限——打开工程后自动按层序界限生成父单元。</source>
-        <translation>未加载界限——打开工程后自动按层序界限生成父单元。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="817"/>
-        <source>灰</source>
-        <translation>灰</translation>
-    </message>
+
+
+
+
+
     <message>
         <location filename="../src/ui/subintervalselectorbar.cpp" line="849"/>
         <source>界限不足——至少需要两条相邻界限才能分析层段。</source>
         <translation>界限不足——至少需要两条相邻界限才能分析层段。</translation>
     </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="417"/>
-        <source>界限不足两条，无法构成父层间单元。请在工程参数中配置层序界限。</source>
-        <translation>界限不足两条，无法构成父层间单元。请在工程参数中配置层序界限。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="820"/>
-        <source>红</source>
-        <translation>红</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="818"/>
-        <source>绿</source>
-        <translation>绿</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/subintervalselectorbar.cpp" line="819"/>
-        <source>黄</source>
-        <translation>黄</translation>
-    </message>
-</context>
+
+
+
+
+<message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="593"/>
+        <source>%1 · 请选择分析层段</source>
+        <translation>%1 · 请选择分析层段</translation>
+    </message><message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="209"/>
+        <source>分析层段</source>
+        <translation>分析层段</translation>
+    </message><message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="109"/>
+        <source>层段分析模式：选择地层方案、修订和相邻界限之间的层段；与「界限」切换（地震层位 = 地层界限，非地层单元）独立，不切换地图图层或中断编辑。</source>
+        <translation>层段分析模式：选择地层方案、修订和相邻界限之间的层段；与「界限」切换（地震层位 = 地层界限，非地层单元）独立，不切换地图图层或中断编辑。</translation>
+    </message><message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="584"/>
+        <source>未加载界限——打开工程后自动按层序界限生成层段。</source>
+        <translation>未加载界限——打开工程后自动按层序界限生成层段。</translation>
+    </message><message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="280"/>
+        <source>界限不足两条，无法构成层段。请在工程参数中配置层序界限。</source>
+        <translation>界限不足两条，无法构成层段。请在工程参数中配置层序界限。</translation>
+    </message><message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="210"/>
+        <source>选择层段</source>
+        <translation>选择层段</translation>
+    </message><message>
+        <location filename="../src/ui/subintervalselectorbar.cpp" line="211"/>
+        <source>选择相邻两条地震界限之间的层段。</source>
+        <translation>选择相邻两条地震界限之间的层段。</translation>
+    </message></context>
 <context>
     <name>SurveyTimeSectionWidget</name>
     <message>
@@ -51712,16 +51653,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>分析层段：未选</source>
         <translation>分析层段：未选</translation>
     </message>
-    <message>
-        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="39"/>
-        <source>测井相按子层段深度窗提交；请用画布上方父单元→S1–S4 选择条切换。此处只读显示，不改地图编辑层位。</source>
-        <translation>测井相按子层段深度窗提交；请用画布上方父单元→S1–S4 选择条切换。此处只读显示，不改地图编辑层位。</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="42"/>
-        <source>&lt;b&gt;分析层段&lt;/b&gt;&lt;p&gt;测井相预测归属稳定 SubIntervalId。切换请用画布层段分析条；本标签只反映 SelectionContext::activeUnit。&lt;/p&gt;</source>
-        <translation>&lt;b&gt;分析层段&lt;/b&gt;&lt;p&gt;测井相预测归属稳定 SubIntervalId。切换请用画布层段分析条；本标签只反映 SelectionContext::activeUnit。&lt;/p&gt;</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="52"/>
         <source>网络测井相模型版本；层段身份由上方分析层段决定，不在此下拉选择界面名。</source>
@@ -51744,11 +51677,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>测井相预测服务尚未连接</source>
         <translation>测井相预测服务尚未连接</translation>
     </message>
-    <message>
-        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="70"/>
-        <source>&lt;b&gt;预测相&lt;/b&gt;&lt;p&gt;按当前分析层段深度窗提交测井相预测；成果带 SubIntervalId，可供编图证据拉取。&lt;/p&gt;</source>
-        <translation>&lt;b&gt;预测相&lt;/b&gt;&lt;p&gt;按当前分析层段深度窗提交测井相预测；成果带 SubIntervalId，可供编图证据拉取。&lt;/p&gt;</translation>
-    </message>
+
     <message>
         <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="72"/>
         <source>停止等待</source>
@@ -52267,16 +52196,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>测井相地层道范围</source>
         <translation>测井相地层道范围</translation>
     </message>
-    <message>
-        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="63"/>
-        <source>选择单井相预测的地层道与单元范围（支持地震小层、地震层位及其他地层道）</source>
-        <translation>选择单井相预测的地层道与单元范围（支持地震小层、地震层位及其他地层道）</translation>
-    </message>
-    <message>
-        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="65"/>
-        <source>&lt;b&gt;测井相地层道范围&lt;/b&gt;&lt;p&gt;可切换地震小层（T70-T72-S1..S4）、地震层位或其他地质分层道（组、段）截取测井相预测输入。&lt;/p&gt;</source>
-        <translation>&lt;b&gt;测井相地层道范围&lt;/b&gt;&lt;p&gt;可切换地震小层（T70-T72-S1..S4）、地震层位或其他地质分层道（组、段）截取测井相预测输入。&lt;/p&gt;</translation>
-    </message>
+
+
     <message>
         <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="66"/>
         <source>跟随分析层段 / 全部地层组</source>
@@ -52351,6 +52272,26 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/ui/wellcomposite/paneledit.cpp" line="89"/>
         <source>取消</source>
         <translation>取消</translation>
+    </message><message>
+        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="44"/>
+        <source>&lt;b&gt;分析层段&lt;/b&gt;&lt;p&gt;测井相预测归属当前分析层段。切换请用画布层段分析条；本标签只反映 SelectionContext::activeUnit。&lt;/p&gt;</source>
+        <translation>&lt;b&gt;分析层段&lt;/b&gt;&lt;p&gt;测井相预测归属当前分析层段。切换请用画布层段分析条；本标签只反映 SelectionContext::activeUnit。&lt;/p&gt;</translation>
+    </message><message>
+        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="68"/>
+        <source>&lt;b&gt;测井相地层道范围&lt;/b&gt;&lt;p&gt;可按地震层位或实测地质分层道（组、段）截取测井相预测输入。&lt;/p&gt;</source>
+        <translation>&lt;b&gt;测井相地层道范围&lt;/b&gt;&lt;p&gt;可按地震层位或实测地质分层道（组、段）截取测井相预测输入。&lt;/p&gt;</translation>
+    </message><message>
+        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="83"/>
+        <source>&lt;b&gt;预测相&lt;/b&gt;&lt;p&gt;按当前分析层段深度窗提交测井相预测；成果按层段保存，可用于编图。&lt;/p&gt;</source>
+        <translation>&lt;b&gt;预测相&lt;/b&gt;&lt;p&gt;按当前分析层段深度窗提交测井相预测；成果按层段保存，可用于编图。&lt;/p&gt;</translation>
+    </message><message>
+        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="41"/>
+        <source>测井相预测使用所选层段的深度范围，可在画布上方切换层段。此处只读显示，不改地图编辑层位。</source>
+        <translation>测井相预测使用所选层段的深度范围，可在画布上方切换层段。此处只读显示，不改地图编辑层位。</translation>
+    </message><message>
+        <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="66"/>
+        <source>选择单井相预测的地层道与单元范围（支持地震层位和实测地层道）</source>
+        <translation>选择单井相预测的地层道与单元范围（支持地震层位和实测地层道）</translation>
     </message></context>
 <context>
     <name>WellComposite::WellLegendDialog</name>
@@ -53204,11 +53145,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>已停止本地等待；已受理任务仍可能在服务端执行</source>
         <translation>已停止本地等待；已受理任务仍可能在服务端执行</translation>
     </message>
-    <message>
-        <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="23"/>
-        <source>请先选择具体分析子层段（S1–S4）</source>
-        <translation>请先选择具体分析子层段（S1–S4）</translation>
-    </message>
+
     <message>
         <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="26"/>
         <source>当前井身份未唯一解析</source>
@@ -53219,11 +53156,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>分析层段缺少有效 MD 米深度窗</source>
         <translation>分析层段缺少有效 MD 米深度窗</translation>
     </message>
-    <message>
-        <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="49"/>
-        <source>当前子层段内有效测井样点不足</source>
-        <translation>当前子层段内有效测井样点不足</translation>
-    </message>
+
     <message>
         <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="58"/>
         <source>%1 · %2 测井相</source>
@@ -53257,7 +53190,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>预测完成：%1 个井段（%2）· %3 个深度点 · %4；%5</source>
         <translation>预测完成：%1 个井段（%2）· %3 个深度点 · %4；%5</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="115"/>
+        <source>请先选择相邻地震层位之间的分析层段</source>
+        <translation>请先选择相邻地震层位之间的分析层段</translation>
+    </message></context>
 <context>
     <name>WellFileParsers</name>
     <message>
@@ -53769,11 +53706,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>远端结果未覆盖当前地层 %1</source>
         <translation>远端结果未覆盖当前地层 %1</translation>
     </message>
-    <message>
-        <source>当前子层段内有效测井样点不足</source>
-        <translation>当前子层段内有效测井样点不足</translation>
-    </message>
-</context>
+
+<message>
+        <location filename="../src/workflow/wellpredictionservice.cpp" line="392"/>
+        <source>当前层段内有效测井样点不足</source>
+        <translation>当前层段内有效测井样点不足</translation>
+    </message></context>
 <context>
     <name>WellReadinessPanel</name>
     <message>
@@ -63202,10 +63140,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>Input file is not readable: %1</source>
         <translation>无法读取输入文件：%1</translation>
     </message>
-    <message>
-        <source>Interval fractions must satisfy 0 &lt;= top &lt; bottom &lt;= 1.</source>
-        <translation>层段比例须满足 0 ≤ 顶比例 &lt; 底比例 ≤ 1。</translation>
-    </message>
+
     <message>
         <source>Invalid attribute fusion extent.</source>
         <translation>属性融合范围无效。</translation>
@@ -64157,10 +64092,7 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>compute-only 私有计算产物：未登记正式成果库、未改地图。</source>
         <translation>compute-only 私有计算产物：未登记正式成果库、未改地图。</translation>
     </message>
-    <message>
-        <source>subinterval_id（必填）</source>
-        <translation>subinterval_id（必填）</translation>
-    </message>
+
     <message>
         <source>x</source>
         <translation>x</translation>
@@ -64405,7 +64337,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>终端成果：未知（预检未通过时不猜测）</source>
         <translation>终端成果：未知（预检未通过时不猜测）</translation>
     </message>
-</context>
+<message>
+        <location filename="../src/ui/ai/aiplanreviewwidget.cpp" line="153"/>
+        <source>层段 ID（必填）</source>
+        <translation>层段 ID（必填）</translation>
+    </message></context>
 <context>
     <name>AgentNavigation</name>
     <message>

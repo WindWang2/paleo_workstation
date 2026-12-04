@@ -76,7 +76,7 @@ PrepareInputs decodePrepareInputs(const QVariantMap &inputs) {
     return fail("unit_required_inputs");
   const auto unit = inputs.value(QStringLiteral("unit_selection")).toMap();
   out.unit = paleo::strat::fromMap(unit);
-  if (!out.unit.isValid() || out.unit.aggregate) return fail("unit_selection_invalid");
+  if (!out.unit.isValid()) return fail("unit_selection_invalid");
   return out;
 }
 

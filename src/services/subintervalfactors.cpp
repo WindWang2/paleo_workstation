@@ -18,8 +18,6 @@ namespace paleo::strat
 namespace
 {
 
-namespace fw = paleo::data::framework;
-
 bool sandIn( const wellsection::LithoSegment &seg, const paleo::domain::LithoLexicon *lex )
 {
   if ( lex && !seg.litho.isEmpty() )
@@ -68,8 +66,7 @@ BindResult bindKind( paleo::data::DataService &ds, const UnitSelection &sel, con
   b.schemeId = sel.schemeId.toStdString();
   b.schemeRevision.value = sel.revision.toStdString();
   b.interval.value = sel.intervalId.toStdString();
-  b.subInterval.value = sel.subIntervalId.toStdString();
-  b.aggregate = sel.aggregate;
+  b.aggregate = true;
   b.wellId = wellId;
   b.assetRef = assetRef.toStdString();
   b.status = status.toStdString();
@@ -89,7 +86,7 @@ BindResult bindKind( paleo::data::DataService &ds, const UnitSelection &sel, con
       detailOut = doc.object().toVariantMap();
   }
   r.evidenceRow = evidenceRowForBinding(
-    kind, sel.schemeId, sel.revision, sel.intervalId, sel.subIntervalId, sel.aggregate, wellId, assetRef,
+    kind, sel.schemeId, sel.revision, sel.intervalId, wellId, assetRef,
     QString::fromStdString( r.stored.status ), detailOut );
   return r;
 }
@@ -130,58 +127,6 @@ std::optional<double> sandThicknessInRange( const QVector<wellsection::LithoSegm
   if ( !any )
     return std::nullopt;
   return sand;
-}
-
-SandRatioMetrics sandRatioForWellSubInterval( const paleo::data::StratigraphicScheme &scheme,
-                                              const QString &subIntervalId, qlonglong wellId,
-                                              const QVector<wellsection::LithoSegment> &segments,
-                                              const paleo::domain::LithoLexicon *lexicon,
-                                              const SandRatioBins &bins )
-{
-  SandRatioMetrics m;
-  const auto range =
-    fw::wellRange( scheme, wellId, paleo::data::SubIntervalId{ subIntervalId.toStdString() } );
-  if ( !range.resolved )
-  {
-    m.reason = range.reason.empty() ? QStringLiteral( "井在该子层段无有效顶底" )
-                                    : QString::fromStdString( range.reason );
-    return m;
-  }
-  const auto sand = sandThicknessInRange( segments, range.top, range.bottom, lexicon );
-  if ( !sand )
-  {
-    m.topMd = range.top;
-    m.bottomMd = range.bottom;
-    m.thicknessMd = range.bottom - range.top;
-    m.reason = QStringLiteral( "子层段内无岩性段可累计砂厚" );
-    return m;
-  }
-  return makeSandRatioMetrics( range.top, range.bottom, *sand, bins );
-}
-
-SandRatioMetrics sandRatioForProvisionalSub( double parentTopMd, double parentBottomMd, int subIndex1to4,
-                                             const QVector<wellsection::LithoSegment> &segments,
-                                             const paleo::domain::LithoLexicon *lexicon,
-                                             const SandRatioBins &bins )
-{
-  double top = 0, bottom = 0;
-  if ( !provisionalSubRange( parentTopMd, parentBottomMd, subIndex1to4, &top, &bottom ) )
-  {
-    SandRatioMetrics m;
-    m.reason = QStringLiteral( "等比子层段深度窗无效" );
-    return m;
-  }
-  const auto sand = sandThicknessInRange( segments, top, bottom, lexicon );
-  if ( !sand )
-  {
-    SandRatioMetrics m;
-    m.topMd = top;
-    m.bottomMd = bottom;
-    m.thicknessMd = bottom - top;
-    m.reason = QStringLiteral( "子层段内无岩性段可累计砂厚" );
-    return m;
-  }
-  return makeSandRatioMetrics( top, bottom, *sand, bins );
 }
 
 BindResult bindSandRatioFactor( paleo::data::DataService &ds, const UnitSelection &sel, qlonglong wellId,
@@ -274,7 +219,7 @@ SandRatioMetrics metricsFromKnownRatio( double topMd, double bottomMd, double sa
   }
   if ( !std::isfinite( topMd ) || !std::isfinite( bottomMd ) || !( bottomMd > topMd ) )
   {
-    m.reason = QStringLiteral( "子层段顶底无效或倒置" );
+    m.reason = QStringLiteral( "层段顶底无效或倒置" );
     return m;
   }
   const double thickness = bottomMd - topMd;
@@ -286,9 +231,9 @@ AutoBindReport autoBindSandRatioExtraction( const QString &projectDir, const Uni
                                             double parentTopMd, double parentBottomMd )
 {
   AutoBindReport report;
-  if ( !sel.isValid() || sel.aggregate )
+  if ( !sel.isValid() )
   {
-    report.message = QStringLiteral( "无有效子层段选择，跳过 DS 绑定" );
+    report.message = QStringLiteral( "无有效层段选择，跳过 DS 绑定" );
     return report;
   }
   const QString root = paleo::area_model::directory( projectDir );
@@ -339,8 +284,11 @@ AutoBindReport autoBindSandRatioExtraction( const QString &projectDir, const Uni
     double bottom = row.value( QStringLiteral( "windowBottomMd" ) ).toDouble( &okBottom );
     if ( !okTop || !okBottom || !( bottom > top ) )
     {
-      if ( sel.subIndex >= 1 && sel.subIndex <= 4 && haveParent )
-        provisionalSubRange( parentTopMd, parentBottomMd, sel.subIndex, &top, &bottom );
+      if ( haveParent )
+      {
+        top = parentTopMd;
+        bottom = parentBottomMd;
+      }
       else
       {
         ++report.skipped;
@@ -379,9 +327,9 @@ SeismicPublishReport publishSeismicSliceAggregate( paleo::data::DataService &ds,
                                                    bool alsoBindSlices, const QString &sliceAssetPrefix )
 {
   SeismicPublishReport report;
-  if ( !sel.isValid() || sel.aggregate )
+  if ( !sel.isValid() )
   {
-    report.error = QStringLiteral( "层段综合需要有效子层段 UnitSelection" );
+    report.error = QStringLiteral( "层段综合需要有效层段 UnitSelection" );
     return report;
   }
   report.aggregate = aggregateSeismicSliceVotes( votes, minCoverage );
@@ -418,6 +366,8 @@ QVariantList evidenceRowsFromBindings( const std::vector<paleo::data::SubInterva
   QVariantList rows;
   for ( const auto &b : bindings )
   {
+    if ( !b.aggregate || !b.subInterval.empty() )
+      continue;
     const QString kind = QString::fromStdString( b.kind );
     if ( !kinds.isEmpty() && !kinds.contains( kind ) )
       continue;
@@ -430,7 +380,7 @@ QVariantList evidenceRowsFromBindings( const std::vector<paleo::data::SubInterva
     }
     rows.append( evidenceRowForBinding(
       kind, QString::fromStdString( b.schemeId ), QString::fromStdString( b.schemeRevision.value ),
-      QString::fromStdString( b.interval.value ), QString::fromStdString( b.subInterval.value ), b.aggregate,
+      QString::fromStdString( b.interval.value ),
       b.wellId, QString::fromStdString( b.assetRef ), QString::fromStdString( b.status ), detail ) );
   }
   return rows;
@@ -634,7 +584,7 @@ bool loadProjectSchemeFromDir( const QString &projectDir, const QString &schemeI
       std::string nativeError;
       if ( ds.listSubIntervalResults( out.id, {}, *bindings, nativeError ) )
         return true;
-      detail = QStringLiteral( "列举子层段成果失败：%1" ).arg( QString::fromStdString( nativeError ) );
+      detail = QStringLiteral( "列举层段成果失败：%1" ).arg( QString::fromStdString( nativeError ) );
       return false;
     } );
   }
@@ -700,21 +650,18 @@ bool queryProjectSeismicHorizonWindow( const QString &projectDir, const UnitSele
                                        const std::function<bool()> &cancelled )
 {
   out = {};
-  paleo::data::DataService ds;
-  if ( !openProjectDataService( projectDir, ds, error ) )
+  if ( !sel.isValid() || !query.target.subIntervalId.empty() || query.target.subIndex != 0 )
+  {
+    if ( error ) *error = QStringLiteral( "请选择相邻地震层位之间的完整层段" );
     return false;
-  if ( !sel.schemeId.isEmpty() )
-    query.target.schemeId = sel.schemeId.toStdString();
-  if ( !sel.revision.isEmpty() )
-    query.target.revision = sel.revision.toStdString();
-  if ( !sel.subIntervalId.isEmpty() )
-    query.target.subIntervalId.value = sel.subIntervalId.toStdString();
-  if ( !sel.intervalId.isEmpty() )
-    query.target.intervalId.value = sel.intervalId.toStdString();
-  if ( sel.subIndex >= 1 && sel.subIndex <= 4 )
-    query.target.subIndex = sel.subIndex;
-  if ( query.target.unitName.empty() && !sel.displayName.isEmpty() )
-    query.target.unitName = sel.displayName.toStdString();
+  }
+  paleo::data::DataService ds;
+  if ( !openProjectStore( projectDir, ds, true, error ) )
+    return false;
+  query.target.unitName.clear();
+  query.target.schemeId = sel.schemeId.toStdString();
+  query.target.revision = sel.revision.toStdString();
+  query.target.intervalId.value = sel.intervalId.toStdString();
   std::string err;
   if ( !ds.readSeismicHorizonWindow( query, out, err, cancelled ) )
   {

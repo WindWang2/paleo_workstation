@@ -71,7 +71,7 @@ private:
   QLabel *m_nodeFacts = nullptr;
   QTableWidget *m_params = nullptr;   // 参数：提案值/当前值/来源
   QTableWidget *m_points = nullptr;   // IDW 点集 x/y/z/well_id（有界编辑）
-  QLineEdit *m_subinterval = nullptr; // IDW 必填 subinterval_id（有界编辑）
+  QLineEdit *m_interval = nullptr; // IDW 必填 interval_id（有界编辑）
   QLabel *m_inputNotes = nullptr;     // ref/CRS 诚实性注记（提案值·未核验）
   QTableWidget *m_edges = nullptr;
   QLabel *m_terminal = nullptr;

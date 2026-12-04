@@ -417,10 +417,10 @@ class TestFactorWorkflow : public QObject
       paleo::strat::WellTopTable tops;
       for(const auto &native:wells){CatalogEntity entity;entity.id=QString::fromStdString(native.name);entity.name=entity.id;entity.entityType="well";
         entity.extra.insert("areaModelWellId",native.id);entity.hasSurface=entity.id!="GR-2";entity.coordinateStatus=entity.hasSurface?"untransformed":"missing";
-        entity.surfaceX=entity.id=="GR-0"?300000:301000;entity.surfaceY=entity.id=="GR-0"?2350000:2351000;QVERIFY(f.catalog.addEntity(entity,&error));tops.insert(native.id,{{"TOP",100},{"BASE",260}});}
+        entity.surfaceX=entity.id=="GR-0"?300000:301000;entity.surfaceY=entity.id=="GR-0"?2350000:2351000;QVERIFY(f.catalog.addEntity(entity,&error));tops.insert(native.id,{{"TOP",100},{"BASE",140}});}
       auto draft=paleo::strat::draftScheme("scheme","scheme",{"TOP","BASE"},tops);paleo::data::StratigraphicScheme scheme;std::vector<paleo::data::FrameworkIssue> issues;
       QVERIFY2(ds.commitStratigraphicScheme(draft,{},scheme,issues,detail),detail.c_str());ds.closeProject();QVERIFY(QFile::remove(raw));
-      const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value),1);
+      const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value));
       ConstraintWorkflow workflow(&f.proc,&f.layers);workflow.setCatalog(&f.catalog,f.dir.path());
       const QVariantMap params{{"factorMode","auto"},{"unitSelection",paleo::strat::toMap(unit)},{"grSandBaseline",20.},{"grShaleBaseline",80.}};
       QVERIFY2(workflow.extractWellFactors("TOP","sandratio",params,&error),qPrintable(error));int mapped=0,calculated=0;
@@ -429,7 +429,7 @@ class TestFactorWorkflow : public QObject
         if(row.value("well_name")!="GR-1"){QVERIFY(row.value("estimated").toBool());QCOMPARE(row.value("coverage").toDouble(),1.);QVERIFY(row.value("grLogSetId").toLongLong()>0);}}
       QCOMPARE(mapped,2);QCOMPARE(calculated,3);
       QVERIFY(ds.openProjectReadOnly(root.toStdString(),detail));std::vector<paleo::data::SubIntervalResultBinding> bindings;
-      QVERIFY(ds.listSubIntervalResults(unit.schemeId.toStdString(),{unit.subIntervalId.toStdString()},bindings,detail));
+      QVERIFY(ds.listSubIntervalResults(unit.schemeId.toStdString(),{},bindings,detail));
       // P3/W5：发布尾部即时投影（syncAnalysisResults）按同一权威规则登记证据：
       // 3 个井级砂地比绑定 + 1 个井点样版本绑定（well_factor_points 资产 type
       // 含 "factor"，与显式后台同步同口径——只是更早可见）。
@@ -469,7 +469,7 @@ class TestFactorWorkflow : public QObject
       QVERIFY(!requested.isEmpty());QJsonArray summary;
       for(const auto &top:requested){
         auto unit=paleo::strat::UnitSelection{};
-        for(const auto &interval:scheme.intervals){auto candidate=paleo::strat::makeSelection(scheme,QString::fromStdString(interval.id.value),1);if(candidate.topBoundary==top)unit=candidate;}
+        for(const auto &interval:scheme.intervals){auto candidate=paleo::strat::makeSelection(scheme,QString::fromStdString(interval.id.value));if(candidate.topBoundary==top)unit=candidate;}
         QVERIFY2(unit.isValid(),qPrintable(top));const auto key=paleo::strat::analysisLayerKey(unit);
         QVariantMap params{{"factorMode","auto"},{"unitSelection",paleo::strat::toMap(unit)},
                            {"analysisLayerKey",key},{"constraintHorizon",top},{"cellSize",250.},{"method",structural?"structural_idw":"idw"}};
@@ -500,7 +500,7 @@ class TestFactorWorkflow : public QObject
         CatalogVersion rasterVersion;for(const auto &v:catalog.versions())if(DataCatalog::resolvedVersionPath(project,v)==raster->source())rasterVersion=v;
         QVERIFY(!rasterVersion.id.isEmpty());QVERIFY(rasterVersion.parentVersionIds.contains(input));QCOMPARE(analysisResultUnitSelection(&catalog,rasterVersion),unit);
         QVERIFY2(ds.openProjectReadOnly(paleo::area_model::directory(project).toStdString(),detail),detail.c_str());
-        std::vector<paleo::data::SubIntervalResultBinding> bindings;QVERIFY(ds.listSubIntervalResults(unit.schemeId.toStdString(),{unit.subIntervalId.toStdString()},bindings,detail));ds.closeProject();
+        std::vector<paleo::data::SubIntervalResultBinding> bindings;QVERIFY(ds.listSubIntervalResults(unit.schemeId.toStdString(),{},bindings,detail));ds.closeProject();
         QVERIFY(std::any_of(bindings.begin(),bindings.end(),[&](const auto &b){return b.kind=="single_factor"&&b.assetRef==rasterVersion.id.toStdString()&&b.status=="current";}));
         DataCatalog reopened;QVERIFY2(reopened.open(project,&error),qPrintable(error));
         ConstraintWorkflow restored(&processing,&layers);restored.setCatalog(&reopened,project);
@@ -536,25 +536,23 @@ class TestFactorWorkflow : public QObject
       CatalogEntity well; well.id="well-model";well.name="SYNTH-1";well.entityType="well";
       well.hasSurface=true;well.surfaceX=1;well.surfaceY=2;well.coordinateStatus="untransformed";
       well.extra.insert("areaModelWellId",wells.front().id); QVERIFY(f.catalog.addEntity(well,&error));
-      auto draft=paleo::strat::draftScheme("scheme","scheme",{"TOP","BASE"},{{wells.front().id,{{"TOP",100.},{"BASE",200.}}}});
-      draft.wellOccurrences.front().internal={110.,150.,180.};
-      draft.wellOccurrences.front().internalStatus={"confirmed","confirmed","confirmed"};
+      auto draft=paleo::strat::draftScheme("scheme","scheme",{"TOP","BASE","LOWER"},{{wells.front().id,{{"TOP",100.},{"BASE",200.},{"LOWER",300.}}}});
       paleo::data::StratigraphicScheme scheme; std::vector<paleo::data::FrameworkIssue> issues;
       QVERIFY2(ds.commitStratigraphicScheme(draft,{},scheme,issues,detail),detail.c_str()); ds.closeProject();
       QVERIFY(QFile::remove(raw));
-      const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value),2);
+      const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.front().id.value));
       ConstraintWorkflow workflow(&f.proc,&f.layers);workflow.setCatalog(&f.catalog,f.dir.path());
       const QVariantMap params{{"factorMode","auto"},{"unitSelection",paleo::strat::toMap(unit)}};
       QVERIFY2(workflow.extractWellFactors("TOP","sandratio",params,&error),qPrintable(error));
       auto row=workflow.wellFactorRows().front().toMap(); QVERIFY2(row.value("contributing").toBool(),qPrintable(row.value("reason").toString()));
-      QCOMPARE(row.value("value").toDouble(),.375);
-      const auto other=paleo::strat::makeSelection(scheme,unit.intervalId,1);
+      QCOMPARE(row.value("value").toDouble(),.25);
+      const auto other=paleo::strat::makeSelection(scheme,QString::fromStdString(scheme.intervals.back().id.value));
       const QVariantMap otherParams{{"factorMode","auto"},{"unitSelection",paleo::strat::toMap(other)}};
       QVERIFY(workflow.preparedWellFactorVersion("TOP","sandratio",otherParams).isEmpty());
       QVERIFY(!workflow.restoreWellFactors("TOP","sandratio",otherParams,&error));
       QVERIFY(!workflow.preparedWellFactorVersion("TOP","sandratio",params).isEmpty());
       QVERIFY2(workflow.extractWellFactors("TOP","strathick",params,&error),qPrintable(error));
-      QCOMPARE(workflow.wellFactorRows().front().toMap().value("value").toDouble(),40.);
+      QCOMPARE(workflow.wellFactorRows().front().toMap().value("value").toDouble(),100.);
     }
     void savedWellFactorsAreReadAcrossWorkflowAndLayerRestart()
     {

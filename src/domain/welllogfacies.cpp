@@ -179,23 +179,22 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
          f.name.trimmed().endsWith(QStringLiteral("段")) ||
          (!isGroupName(f) && !f.name.trimmed().isEmpty())))
       segments.append(f);
-  if (segments.isEmpty()) {
+  if (segments.isEmpty())
+    for (const auto &f : data.formationIntervals)
+      if (f.unitType == QStringLiteral("地震层位") && !f.name.trimmed().isEmpty())
+        segments.append(f);
+  if (segments.isEmpty())
+    for (const auto &f : data.seismicIntervals)
+      if (!f.name.trimmed().isEmpty())
+        segments.append(f);
+  if (segments.isEmpty())
     for (const auto &f : data.formationIntervals)
       if (f.unitType == QStringLiteral("地震小层") && !f.name.trimmed().isEmpty())
         segments.append(f);
-    if (segments.isEmpty())
-      for (const auto &f : data.seismicSubIntervals)
-        if (!f.name.trimmed().isEmpty())
-          segments.append(f);
-    if (segments.isEmpty())
-      for (const auto &f : data.formationIntervals)
-        if (f.unitType == QStringLiteral("地震层位") && !f.name.trimmed().isEmpty())
-          segments.append(f);
-    if (segments.isEmpty())
-      for (const auto &f : data.seismicIntervals)
-        if (!f.name.trimmed().isEmpty())
-          segments.append(f);
-  }
+  if (segments.isEmpty())
+    for (const auto &f : data.seismicSubIntervals)
+      if (!f.name.trimmed().isEmpty())
+        segments.append(f);
   if (segments.isEmpty())
     return fail(tr("缺少段井道（只有组分层，不能代替段）"));
   // A well group is a task partition, never a restriction inferred from model metadata.
@@ -236,15 +235,15 @@ static WellFaciesInput prepareGroupInput(const ComprehensiveWellData &data,
     bool inGroup = !restrictToGroup;
     if (restrictToGroup) {
       for (const auto &f : data.formationIntervals)
-        if (depth >= f.topDepth && depth < f.bottomDepth &&
+        if (depth >= f.topDepth && (depth < f.bottomDepth || (includeFinalBottom && depth == data.maxDepth && depth == f.bottomDepth)) &&
             matchesFormationGroup(f.name, groupName))
           inGroup = true;
       for (const auto &f : data.stratigraphyIntervals)
-        if (depth >= f.topDepth && depth < f.bottomDepth &&
+        if (depth >= f.topDepth && (depth < f.bottomDepth || (includeFinalBottom && depth == data.maxDepth && depth == f.bottomDepth)) &&
             matchesFormationGroup(f.formation, groupName))
           inGroup = true;
       for (const auto &f : segments)
-        if (depth >= f.topDepth && depth < f.bottomDepth &&
+        if (depth >= f.topDepth && (depth < f.bottomDepth || (includeFinalBottom && depth == data.maxDepth && depth == f.bottomDepth)) &&
             matchesFormationGroup(f.name, groupName))
           inGroup = true;
     }
@@ -390,7 +389,7 @@ bool parseWellFaciesResult(const QJsonObject &json, const QString &wellName,
 }
 WellFaciesPlan planWellFaciesRuns(const ComprehensiveWellData &data,
                                   const QVector<WellFaciesModel> &models,
-                                  const QString &preferredModelId,bool allowPartial) {
+                                  const QString &preferredModelId,bool allowPartial, bool includeFinalBottom) {
   WellFaciesPlan plan;
   if (models.isEmpty()) {
     plan.reason = tr("没有可调用的测井相模型，请刷新模型");
@@ -417,7 +416,7 @@ WellFaciesPlan planWellFaciesRuns(const ComprehensiveWellData &data,
     }
     const auto label=group.isEmpty()?tr("整井"):group;
     QVector<WellFaciesInput> inputs;
-    const auto prepared=prepareGroupInput(data,*model,group,allowPartial?&inputs:nullptr,allowPartial?&plan.skipped:nullptr);
+    const auto prepared=prepareGroupInput(data,*model,group,allowPartial?&inputs:nullptr,allowPartial?&plan.skipped:nullptr,includeFinalBottom);
     if(!allowPartial&&prepared.ready())inputs.append(prepared);
     if(inputs.isEmpty()){
       plan.skipped<<tr("%1（%2）").arg(label,prepared.reason);

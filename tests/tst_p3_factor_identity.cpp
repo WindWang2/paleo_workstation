@@ -1,8 +1,8 @@
 // 层：测试壳
 // P3/W1–W3：单因素/插值引擎入口的稳定单元身份、同一身份贯穿与父版本核验。
 // 夹具：真实 Data Service 方案（井+顶底）+ 声明式井点层（direct 因子值），
-// 覆盖验收矩阵：无单元/伪造 subinterval/错修订/Boundary/aggregate 拒绝；
-// S1/S2 同顶界不碰撞；伪造 prepared/父版本被核验；显示名不改身份。
+// 覆盖验收矩阵：无单元、伪造子层段及错误修订的拒绝；
+// 相邻真实层段的产物各自归属；伪造 prepared/父版本被核验；显示名不改身份。
 #include <QtTest>
 #include <gdal.h>
 #include <qgsapplication.h>
@@ -45,7 +45,7 @@ struct SchemeFixture
   LayerManifest manifest{dir.filePath(QStringLiteral("project.sqlite"))};
   QgisLayerService layers{&projectSvc, &manifest};
   QgisProcessingService proc{&store};
-  paleo::strat::UnitSelection s1, s2;
+  paleo::strat::UnitSelection upper, lower;
   QString schemeId, revision, intervalId;
 
   bool init()
@@ -81,12 +81,13 @@ struct SchemeFixture
     well.wellInfo.wellheadY = 4000000;
     well.defaultDepthInfo.depthType = "MD";
     well.defaultDepthInfo.depthUnit = "m";
-    paleo::data::IntervalTrack track; // 岩性道：S 窗内有砂有泥，保证 direct/auto 都可用
+    paleo::data::IntervalTrack track; // 岩性道：两个层段各有砂岩与泥岩，保证 direct/auto 都可用
     track.trackName = "岩性";
     track.trackType = "岩性";
     track.depthInfo = well.defaultDepthInfo;
     for (const auto &v : {std::tuple{80., 100., "泥岩"}, std::tuple{100., 130., "砂岩"},
-                          std::tuple{130., 200., "泥岩"}}) {
+                          std::tuple{130., 170., "泥岩"}, std::tuple{170., 180., "砂岩"},
+                          std::tuple{180., 200., "泥岩"}}) {
       paleo::data::GeologicalInterval row;
       row.topDepth = std::get<0>(v);
       row.bottomDepth = std::get<1>(v);
@@ -117,17 +118,17 @@ struct SchemeFixture
     paleo::data::StratigraphicScheme scheme;
     std::vector<paleo::data::FrameworkIssue> issues;
     auto draft = paleo::strat::draftScheme(
-        "scheme", "scheme", {"TOP", "BASE"},
-        {{wells.front().id, {{"TOP", 100.}, {"BASE", 200.}}}});
+        "scheme", "scheme", {"TOP", "MID", "BASE"},
+        {{wells.front().id, {{"TOP", 100.}, {"MID", 150.}, {"BASE", 200.}}}});
     if (!ds.commitStratigraphicScheme(draft, {}, scheme, issues, detail))
       return false;
     ds.closeProject();
     schemeId = QString::fromStdString(scheme.id);
     revision = QString::fromStdString(scheme.revision.value);
     intervalId = QString::fromStdString(scheme.intervals.front().id.value);
-    s1 = paleo::strat::makeSelection(scheme, intervalId, 1);
-    s2 = paleo::strat::makeSelection(scheme, intervalId, 2);
-    return s1.isValid() && s2.isValid() && QFile::remove(raw);
+    upper = paleo::strat::makeSelection(scheme, intervalId);
+    lower = paleo::strat::makeSelection(scheme, QString::fromStdString(scheme.intervals.back().id.value));
+    return upper.isValid() && lower.isValid() && QFile::remove(raw);
   }
 
   // 声明带 z 值的井点层（direct 提取的真实输入层）。
@@ -164,7 +165,7 @@ QVariantMap runParams(const paleo::strat::UnitSelection &unit)
                      {QStringLiteral("valueField"), QStringLiteral("z")},
                      {QStringLiteral("unitSelection"), paleo::strat::toMap(unit)},
                      {QStringLiteral("analysisLayerKey"), paleo::strat::analysisLayerKey(unit)},
-                     {QStringLiteral("constraintHorizon"), QStringLiteral("TOP")},
+                     {QStringLiteral("constraintHorizon"), unit.topBoundary},
                      {QStringLiteral("method"), QStringLiteral("idw")},
                      {QStringLiteral("cellSize"), 1.0}};
 }
@@ -186,16 +187,16 @@ private slots:
     const auto versionsBefore = f.catalog.versions().size();
     QString error;
     QVERIFY(!workflow.generateFactor(QStringLiteral("TOP"), QStringLiteral("sandthick"), {}, &error));
-    QVERIFY(error.contains(QStringLiteral("子层段")));
+    QVERIFY(error.contains(QStringLiteral("层段")));
     QVERIFY(!workflow.extractWellFactors(QStringLiteral("TOP"), QStringLiteral("sandthick"), {}, &error));
-    QVERIFY(error.contains(QStringLiteral("子层段")));
+    QVERIFY(error.contains(QStringLiteral("层段")));
     QVERIFY(!workflow.runConstraintIDW(QStringLiteral("TOP"), QStringLiteral("wells.main"),
                                        QStringLiteral("z"), 1.0, &error));
-    QVERIFY(error.contains(QStringLiteral("子层段")));
+    QVERIFY(error.contains(QStringLiteral("层段")));
     QCOMPARE(f.catalog.versions().size(), versionsBefore); // 无孤儿新产物
   }
 
-  // W1：伪造 subinterval / 错 scheme/revision / Boundary 冒充 / aggregate 成图全部拒绝。
+  // W1：拒绝伪造的子层段、方案及修订。
   void forgedAndInvalidUnitsRejected()
   {
     SchemeFixture f;
@@ -205,64 +206,55 @@ private slots:
     workflow.setCatalog(&f.catalog, f.dir.path());
     const auto versionsBefore = f.catalog.versions().size();
     QString error;
-    auto params = runParams(f.s1);
+    auto params = runParams(f.upper);
     // 伪造 subinterval（不在方案内）
     auto forged = params;
-    auto unit = f.s1;
+    auto unit = f.upper;
     unit.subIntervalId = QStringLiteral("T70");
     forged.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(unit));
     QVERIFY(!workflow.generateFactor(paleo::strat::analysisLayerKey(unit), QStringLiteral("sandthick"), forged, &error));
     QVERIFY(!error.isEmpty());
     // 错修订
     auto stale = params;
-    unit = f.s1;
+    unit = f.upper;
     unit.revision = QStringLiteral("deadbeef");
     stale.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(unit));
-    QVERIFY(!workflow.generateFactor(paleo::strat::analysisLayerKey(f.s1), QStringLiteral("sandthick"), stale, &error));
+    QVERIFY(!workflow.generateFactor(paleo::strat::analysisLayerKey(f.upper), QStringLiteral("sandthick"), stale, &error));
     QVERIFY(!error.isEmpty());
     // 错 scheme
     auto wrongScheme = params;
-    unit = f.s1;
+    unit = f.upper;
     unit.schemeId = QStringLiteral("no-such-scheme");
     wrongScheme.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(unit));
-    QVERIFY(!workflow.generateFactor(paleo::strat::analysisLayerKey(f.s1), QStringLiteral("sandthick"), wrongScheme, &error));
+    QVERIFY(!workflow.generateFactor(paleo::strat::analysisLayerKey(f.upper), QStringLiteral("sandthick"), wrongScheme, &error));
     QVERIFY(!error.isEmpty());
-    // aggregate 冒充成图单元（正式成图按 S1–S4 运行）
-    auto agg = params;
-    paleo::strat::UnitSelection aggregate;
-    aggregate.schemeId = f.schemeId;
-    aggregate.revision = f.revision;
-    aggregate.intervalId = f.intervalId;
-    aggregate.aggregate = true;
-    agg.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(aggregate));
-    QVERIFY(!workflow.generateFactor(QStringLiteral("agg-%1").arg(f.intervalId), QStringLiteral("sandthick"), agg, &error));
-    QVERIFY(error.contains(QStringLiteral("S1–S4")) || !error.isEmpty());
     QCOMPARE(f.catalog.versions().size(), versionsBefore);
   }
 
-  // W2：同 T70–T71（同顶界 TOP）的 S1/S2 各自成图——层键/版本归属/父版本不碰撞。
-  void siblingSubIntervalsShareTopWithoutCollision()
+  // W2：相邻的 TOP–MID 和 MID–BASE 各自生成独立的图层和结果版本。
+  void adjacentIntervalsDoNotCollide()
   {
     SchemeFixture f;
     QVERIFY(f.init());
-    f.declareWells(QStringLiteral("wells.main"), QStringLiteral("TOP"));
+    QVERIFY(!f.declareWells(QStringLiteral("wells.upper"), f.upper.topBoundary).isEmpty());
+    QVERIFY(!f.declareWells(QStringLiteral("wells.lower"), f.lower.topBoundary).isEmpty());
     ConstraintWorkflow workflow(&f.proc, &f.layers);
     workflow.setCatalog(&f.catalog, f.dir.path());
     QString error;
-    const QString key1 = paleo::strat::analysisLayerKey(f.s1);
-    const QString key2 = paleo::strat::analysisLayerKey(f.s2);
+    const QString key1 = paleo::strat::analysisLayerKey(f.upper);
+    const QString key2 = paleo::strat::analysisLayerKey(f.lower);
     QVERIFY(key1 != key2);
 
-    QVERIFY2(workflow.extractWellFactors(QStringLiteral("TOP"), QStringLiteral("sandthick"), runParams(f.s1), &error, nullptr), qPrintable(error));
-    QString points1 = workflow.preparedWellFactorVersion(QStringLiteral("TOP"), QStringLiteral("sandthick"), runParams(f.s1));
+    QVERIFY2(workflow.extractWellFactors(QStringLiteral("TOP"), QStringLiteral("sandthick"), runParams(f.upper), &error, nullptr), qPrintable(error));
+    QString points1 = workflow.preparedWellFactorVersion(QStringLiteral("TOP"), QStringLiteral("sandthick"), runParams(f.upper));
     QVERIFY(!points1.isEmpty());
-    QVERIFY2(workflow.generateFactor(key1, QStringLiteral("sandthick"), runParams(f.s1), &error), qPrintable(error));
+    QVERIFY2(workflow.generateFactor(key1, QStringLiteral("sandthick"), runParams(f.upper), &error), qPrintable(error));
 
-    QVERIFY(workflow.extractWellFactors(QStringLiteral("TOP"), QStringLiteral("sandthick"), runParams(f.s2), &error, nullptr));
-    QString points2 = workflow.preparedWellFactorVersion(QStringLiteral("TOP"), QStringLiteral("sandthick"), runParams(f.s2));
+    QVERIFY2(workflow.extractWellFactors(f.lower.topBoundary, QStringLiteral("sandthick"), runParams(f.lower), &error, nullptr), qPrintable(error));
+    QString points2 = workflow.preparedWellFactorVersion(QStringLiteral("MID"), QStringLiteral("sandthick"), runParams(f.lower));
     QVERIFY(!points2.isEmpty());
     QVERIFY(points1 != points2);
-    QVERIFY(workflow.generateFactor(key2, QStringLiteral("sandthick"), runParams(f.s2), &error));
+    QVERIFY(workflow.generateFactor(key2, QStringLiteral("sandthick"), runParams(f.lower), &error));
 
     // 各自的主栅格层键与版本互不碰撞，extra.horizon 指向各自稳定键。
     CatalogVersion v1, v2;
@@ -282,27 +274,27 @@ private slots:
     QVERIFY(v2.parentVersionIds.contains(points2));
     QVERIFY(!v1.parentVersionIds.contains(points2));
     QVERIFY(!v2.parentVersionIds.contains(points1));
-    QCOMPARE(paleo::strat::fromMap(v1.extra.value(QStringLiteral("unitSelection")).toMap()), f.s1);
-    QCOMPARE(paleo::strat::fromMap(v2.extra.value(QStringLiteral("unitSelection")).toMap()), f.s2);
-    // 样点层键不共用（S1/S2 同顶界 TOP 也不再碰撞）：井点版本各自登记的
+    QCOMPARE(paleo::strat::fromMap(v1.extra.value(QStringLiteral("unitSelection")).toMap()), f.upper);
+    QCOMPARE(paleo::strat::fromMap(v2.extra.value(QStringLiteral("unitSelection")).toMap()), f.lower);
+    // 样点层键不共用，各井点版本登记的
     // manifest_layer_id 指向各自单元键。
     const auto wf1 = f.catalog.versionById(points1);
     const auto wf2 = f.catalog.versionById(points2);
     QCOMPARE(wf1.extra.value(QStringLiteral("manifest_layer_id")).toString(),
              QStringLiteral("wellfactor.%1.sandthick").arg(key1));
     QCOMPARE(wf2.extra.value(QStringLiteral("manifest_layer_id")).toString(),
-             QStringLiteral("wellfactor.%2.sandthick").arg(key2));
+             QStringLiteral("wellfactor.%1.sandthick").arg(key2));
     // 投影后各自获得指向真实单元的 single_factor 绑定。
     QVERIFY2(syncAnalysisResults(&f.catalog, f.dir.path()).isEmpty(), "projection must succeed");
     paleo::data::DataService ds;
     std::string detail;
     QVERIFY(ds.openProjectReadOnly(area_model::directory(f.dir.path()).toStdString(), detail));
-    for (const auto &unit : {f.s1, f.s2}) {
+    for (const auto &unit : {f.upper, f.lower}) {
       std::vector<paleo::data::SubIntervalResultBinding> bindings;
-      QVERIFY(ds.listSubIntervalResults(f.schemeId.toStdString(), paleo::data::SubIntervalId{unit.subIntervalId.toStdString()}, bindings, detail));
-      const auto version = unit == f.s1 ? v1 : v2;
+      QVERIFY(ds.listSubIntervalResults(f.schemeId.toStdString(), {}, bindings, detail));
+      const auto version = unit == f.upper ? v1 : v2;
       QVERIFY(std::any_of(bindings.begin(), bindings.end(), [&](const auto &b) {
-        return b.kind == "single_factor" && b.id == "catalog." + version.id.toStdString();
+        return b.kind == "single_factor" && b.interval.value == unit.intervalId.toStdString() && b.id == "catalog." + version.id.toStdString();
       }));
     }
   }
@@ -317,23 +309,23 @@ private slots:
     workflow.setCatalog(&f.catalog, f.dir.path());
     QString error;
     // 伪造 prepared 标志：无真实提取快照时不得短路——要么真实提取，要么明确失败。
-    auto forged = runParams(f.s1);
+    auto forged = runParams(f.upper);
     forged.insert(QStringLiteral("factorInputPrepared"), true);
     const auto versionsBefore = f.catalog.versions().size();
-    QVERIFY2(workflow.generateFactor(paleo::strat::analysisLayerKey(f.s1), QStringLiteral("sandthick"), forged, &error), qPrintable(error));
+    QVERIFY2(workflow.generateFactor(paleo::strat::analysisLayerKey(f.upper), QStringLiteral("sandthick"), forged, &error), qPrintable(error));
     // 引擎自行完成提取：结果版本成为父版本，伪造标志没有省掉任何核验。
     CatalogVersion raster;
     for (const auto &v : f.catalog.versions())
       if (v.extra.value(QStringLiteral("manifest_layer_id")).toString() ==
-          QStringLiteral("factor.%1.sandthick").arg(paleo::strat::analysisLayerKey(f.s1)))
+          QStringLiteral("factor.%1.sandthick").arg(paleo::strat::analysisLayerKey(f.upper)))
         raster = v;
     QVERIFY(!raster.id.isEmpty());
     QVERIFY(!raster.parentVersionIds.isEmpty());
     // 伪造父版本 id：数值前拒绝，不进入发布血缘。
-    auto withFakeParents = runParams(f.s1);
+    auto withFakeParents = runParams(f.upper);
     withFakeParents.insert(QStringLiteral("parentVersionIds"),
                            QStringList{QStringLiteral("not-a-version")});
-    QVERIFY(!workflow.generateFactor(paleo::strat::analysisLayerKey(f.s1), QStringLiteral("sandthick"), withFakeParents, &error));
+    QVERIFY(!workflow.generateFactor(paleo::strat::analysisLayerKey(f.upper), QStringLiteral("sandthick"), withFakeParents, &error));
     QVERIFY(error.contains(QStringLiteral("父版本")));
     // +2 = 真实井点提取版本 + 栅格主结果版本；伪造父版本请求不新增任何版本。
     QCOMPARE(f.catalog.versions().size(), versionsBefore + 2);
@@ -344,18 +336,18 @@ private slots:
   {
     SchemeFixture f;
     QVERIFY(f.init());
-    auto renamed = f.s1;
+    auto renamed = f.upper;
     renamed.displayName = QStringLiteral("T7 混淆名 T70");
-    QVERIFY(paleo::strat::analysisLayerKey(renamed) == paleo::strat::analysisLayerKey(f.s1));
+    QVERIFY(paleo::strat::analysisLayerKey(renamed) == paleo::strat::analysisLayerKey(f.upper));
     const auto map = paleo::strat::toMap(renamed);
-    QCOMPARE(map.value(QStringLiteral("subIntervalId")).toString(), f.s1.subIntervalId);
+    QCOMPARE(map.value(QStringLiteral("intervalId")).toString(), f.upper.intervalId);
     paleo::constraint_identity::FrozenAnalysisIdentity identity;
     QString error;
     QVERIFY(paleo::constraint_identity::resolveAnalysisIdentity(
         f.dir.path(), QStringLiteral("TOP"),
         QVariantMap{{QStringLiteral("unitSelection"), map}},
-        paleo::constraint_identity::AggregatePolicy::Reject, identity, &error));
-    QCOMPARE(identity.analysisLayerKey, paleo::strat::analysisLayerKey(f.s1));
+        identity, &error));
+    QCOMPARE(identity.analysisLayerKey, paleo::strat::analysisLayerKey(f.upper));
     QCOMPARE(identity.constraintHorizon, QStringLiteral("TOP"));
   }
 
@@ -376,13 +368,13 @@ private slots:
     QString error;
     QVERIFY(paleo::constraint_identity::resolveAnalysisIdentity(
         dir.path(), QStringLiteral("T1"), {},
-        paleo::constraint_identity::AggregatePolicy::Reject, identity, &error));
+        identity, &error));
     QVERIFY(!identity.hasUnit);
     QCOMPARE(identity.analysisLayerKey, QStringLiteral("T1"));
     QCOMPARE(identity.constraintHorizon, QStringLiteral("T1"));
   }
 
-  // W4：宿主 constraint.idw 冻结——单元核验、subinterval 匹配、引用解析为父版本。
+  // W4：宿主 constraint.idw 冻结——单元核验、层段匹配、引用解析为父版本。
   void hostConstraintIdwFreezeResolvesUnitAndParents()
   {
     SchemeFixture f;
@@ -408,92 +400,49 @@ private slots:
 
     paleo::constraint_identity::ConstraintIdwFrozenContext ctx;
     QString code = paleo::constraint_identity::freezeConstraintIdwContext(
-        f.dir.path(), &f.catalog, f.s1, f.s1.subIntervalId,
+        f.dir.path(), &f.catalog, f.upper, f.upper.intervalId,
         QStringLiteral("catalog:") + st.versionId, {}, ctx);
     QCOMPARE(code, QString());
-    QCOMPARE(ctx.unit.subIntervalId, f.s1.subIntervalId);
+    QCOMPARE(ctx.unit.intervalId, f.upper.intervalId);
     QCOMPARE(ctx.parentVersionIds, QStringList{st.versionId});
 
     // 引用解析失败（不存在的版本）→ 不臆造父版本，也不崩溃
     code = paleo::constraint_identity::freezeConstraintIdwContext(
-        f.dir.path(), &f.catalog, f.s1, f.s1.subIntervalId,
+        f.dir.path(), &f.catalog, f.upper, f.upper.intervalId,
         QStringLiteral("catalog:not-a-version"), {}, ctx);
     QCOMPARE(code, QString());
     QVERIFY(ctx.parentVersionIds.isEmpty());
 
     // 层键引用同样解析
     code = paleo::constraint_identity::freezeConstraintIdwContext(
-        f.dir.path(), &f.catalog, f.s1, {}, QStringLiteral("wellfactor.sample.sandthick"), {}, ctx);
+        f.dir.path(), &f.catalog, f.upper, {}, QStringLiteral("wellfactor.sample.sandthick"), {}, ctx);
     QCOMPARE(code, QString());
     QCOMPARE(ctx.parentVersionIds, QStringList{st.versionId});
 
-    // subinterval 不匹配 → 明确拒绝
+    // 层段不匹配 → 明确拒绝
     code = paleo::constraint_identity::freezeConstraintIdwContext(
-        f.dir.path(), &f.catalog, f.s1, QStringLiteral("S9"), {}, {}, ctx);
-    QCOMPARE(code, QStringLiteral("subinterval_mismatch"));
+        f.dir.path(), &f.catalog, f.upper, QStringLiteral("S9"), {}, {}, ctx);
+    QCOMPARE(code, QStringLiteral("interval_mismatch"));
 
     // 无有效单元 → 拒绝
     code = paleo::constraint_identity::freezeConstraintIdwContext(
         f.dir.path(), &f.catalog, paleo::strat::UnitSelection{}, {}, {}, {}, ctx);
     QCOMPARE(code, QStringLiteral("constraint_idw_requires_unit"));
 
-    // aggregate 冒充 → 拒绝（冻结实体核验）
-    paleo::strat::UnitSelection agg;
-    agg.schemeId = f.schemeId;
-    agg.revision = f.revision;
-    agg.intervalId = f.intervalId;
-    agg.aggregate = true;
-    code = paleo::constraint_identity::freezeConstraintIdwContext(
-        f.dir.path(), &f.catalog, agg, {}, {}, {}, ctx);
-    QCOMPARE(code, QStringLiteral("constraint_idw_unit_invalid"));
-
     // #1005：调用方注入的 parent_version_ids 必须被丢弃，只保留宿主从
-    // points_ref 解析出的真实版本。
+    // points_ref 解析出的真实版本；身份键使用完整层段 interval_id。
     paleo::capability::ExecuteRequest request;
-    request.inputs.insert(QStringLiteral("subinterval_id"), f.s1.subIntervalId);
+    request.inputs.insert(QStringLiteral("interval_id"), f.upper.intervalId);
     request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("catalog:") + st.versionId);
     request.inputs.insert(QStringLiteral("parent_version_ids"), QStringList{QStringLiteral("forged-parent")});
     QCOMPARE(paleo::constraint_identity::freezeConstraintIdwRequest(
-                 request, f.dir.path(), &f.catalog, f.s1),
+                 request, f.dir.path(), &f.catalog, f.upper),
              QString());
     QCOMPARE(request.inputs.value(QStringLiteral("parent_version_ids")).toStringList(),
              QStringList{st.versionId});
-    QVERIFY(request.inputs.value(QStringLiteral("unit_selection")).toMap().value(
-                QStringLiteral("subIntervalId")).toString() == f.s1.subIntervalId);
-  }
-
-  // #972：同层段 S1/S2 成果键不碰撞；工程已有方案时预测入口拒绝缺单元。
-  void predictionAndKeysRequireStableSubinterval()
-  {
-    SchemeFixture f;
-    QVERIFY(f.init());
-    QVERIFY(paleo::constraint_identity::projectHasAnalysisScheme(f.dir.path()));
-    const auto key1 = paleo::strat::analysisLayerKey(f.s1);
-    const auto key2 = paleo::strat::analysisLayerKey(f.s2);
-    QVERIFY(!key1.isEmpty());
-    QVERIFY(!key2.isEmpty());
-    QVERIFY(key1 != key2);
-
-    paleo::constraint_identity::FrozenAnalysisIdentity identity;
-    QString error;
-    QVERIFY(!paleo::constraint_identity::resolveAnalysisIdentity(
-        f.dir.path(), QStringLiteral("T1"), {},
-        paleo::constraint_identity::AggregatePolicy::Reject, identity, &error));
-    QVERIFY(error.contains(QStringLiteral("子层段")));
-
-    QVariantMap withUnit{{QStringLiteral("unitSelection"), paleo::strat::toMap(f.s1)}};
-    QVERIFY(paleo::constraint_identity::resolveAnalysisIdentity(
-        f.dir.path(), QStringLiteral("T1"), withUnit,
-        paleo::constraint_identity::AggregatePolicy::Reject, identity, &error));
-    QCOMPARE(identity.analysisLayerKey, key1);
-
-    PredictionWorkflow wf(&f.proc, &f.layers);
-    wf.setCatalog(&f.catalog, f.dir.path());
-    PredictionWorkflow::PredictionJob job;
-    QVERIFY(!wf.preparePredictionJob(QStringLiteral("T1"),
-                                     QStringLiteral("paleo:paleo_geological_smoothing"),
-                                     {}, &job, &error));
-    QVERIFY(error.contains(QStringLiteral("子层段")));
+    QCOMPARE(request.inputs.value(QStringLiteral("unit_selection")).toMap().value(
+                 QStringLiteral("intervalId")).toString(), f.upper.intervalId);
+    QVERIFY(request.inputs.value(QStringLiteral("interval_verified")).toBool());
   }
 };
 

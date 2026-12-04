@@ -378,9 +378,10 @@ SeismicClusterResult clusterSeismicStratigraphicWindow(const QString &projectDir
     const std::function<void(int)> &progress,const std::function<bool()> &cancel){
   SeismicClusterResult failure;paleo::data::StratigraphicScheme scheme;
   if(!paleo::strat::loadProjectSchemeFromDir(projectDir,schemeId,revision,scheme,nullptr,&failure.error))return failure;
-  const auto *sub=paleo::data::framework::resolveSubInterval(scheme,targetUnitOrHorizon.toStdString());
-  if(!sub){failure.error=QStringLiteral("请选择具体的地震子层段 S1–S4");return failure;}
-  const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(sub->interval.value),sub->index);
+  const auto *interval=paleo::data::framework::resolveInterval(scheme,targetUnitOrHorizon.toStdString());
+  if(!interval){failure.error=QStringLiteral("请选择相邻地震层位之间的层段");return failure;}
+  const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(interval->id.value));
+  if(!unit.isValid()){failure.error=QStringLiteral("所选层段的顶底关系无效");return failure;}
   const auto path=paleo::seismicProjectSource(projectDir,{},&failure.error);if(path.isEmpty())return failure;
   return clusterSeismicStratigraphicWindow(projectDir,unit,path,clusterCount,progress,cancel);
 }

@@ -39,6 +39,9 @@ class SelectionContext : public QObject
     QString origin() const { return m_origin; }    // who set it: "canvas" | "wellpanel" | "tree" | ...
     QString activeHorizon() const { return m_horizon; }
     paleo::strat::UnitSelection activeUnit() const { return m_unit; }
+    const QSet<QString> &retiredAnalysisHorizons() const { return m_retiredAnalysisHorizons; }
+    bool isRetiredAnalysisHorizon(const QString &horizon) const;
+    void setAnalysisHorizonIdentities(const QSet<QString> &boundaries, const QSet<QString> &retired);
     SelectionTarget target() const { return m_target; }
     quint64 targetGeneration() const { return m_targetGeneration; }
     QString targetOrigin() const { return m_targetOrigin; }
@@ -57,6 +60,7 @@ class SelectionContext : public QObject
     void selectionChanged(const QStringList &ids, const QString &origin);
     void activeHorizonChanged(const QString &horizon);
     void activeUnitChanged(const paleo::strat::UnitSelection &unit);
+    void analysisHorizonIdentitiesChanged();
     void targetChanged(const SelectionTarget &target, const QString &origin,
                        quint64 generation);
 
@@ -68,6 +72,7 @@ class SelectionContext : public QObject
     QStringList m_ids;
     QString m_origin, m_horizon;
     paleo::strat::UnitSelection m_unit;
+    QSet<QString> m_analysisBoundaries, m_retiredAnalysisHorizons;
     int m_broadcastDepth = 0;
     bool m_pending = false;
     QStringList m_pendingIds;

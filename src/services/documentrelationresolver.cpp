@@ -48,9 +48,7 @@ bool checkScheme(data::DataService &service,const InterpretationContext &context
     if(QString::fromStdString(scheme.id)!=context.schemeId || QString::fromStdString(scheme.revision.value)!=context.schemeRevision) {error=QStringLiteral("方案固定修订不匹配");return false;}
     const auto *interval=data::framework::findInterval(scheme,{context.intervalId.toStdString()});
     if(!interval || interval->status!="valid") {error=QStringLiteral("父层间单元不存在或无效");return false;}
-    if(context.aggregate)return true;
-    const auto *sub=data::framework::findSubInterval(scheme,{context.subIntervalId.toStdString()});
-    if(!sub || sub->interval!=interval->id || sub->status!="valid") {error=QStringLiteral("子层段不存在、无效或不属于指定父单元");return false;}
+    if(!context.subIntervalId.isEmpty()){error=QStringLiteral("请选择该修订中相邻界面之间的完整层段");return false;}
     return true;
 }
 }

@@ -36,7 +36,7 @@ void PredictPage::setupSeismicMaskChrome(QVBoxLayout *lay)
                  tr("时间切片（Slice）"), QStringLiteral("slice"));
   scope->addItem(PaleoIcons::qgisTheme(QStringLiteral("processingAlgorithm.svg")),
                  tr("层段综合（Interval）"), QStringLiteral("interval"));
-  scope->setToolTip(tr("Slice=单一切片预测，不得冒充整段；Interval=子层段掩膜内可验证聚合（weighted_mode）。"));
+  scope->setToolTip(tr("切片预测使用单一切片，层段预测在所选顶底界之间按加权众数聚合。"));
   v->addWidget(scope);
 
   auto *covCap = caption(tr("层段综合最低覆盖率"), box);

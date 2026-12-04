@@ -144,14 +144,12 @@ private slots:
     for(int col=0;col<section.columns;++col)query.columns.push_back({section.inlineNumbers[col],section.crosslineNumbers[col],section.traceIndexes[col]>=0});
     QElapsedTimer clock;clock.start();paleo::data::SectionHorizonResult result;
     QVERIFY2(ds.readSectionHorizons(query,result,error),error.c_str());
-    int major=0,minor=0;
+    QVERIFY(!result.curves.empty());
     for(const auto& curve:result.curves){
       QCOMPARE(curve.timesMs.size(),size_t(section.columns));
-      if(curve.internalEdge)++minor;else ++major;
       for(int col=0;col<section.columns;++col)if(section.traceIndexes[col]<0)QVERIFY(std::isnan(curve.timesMs[col]));
     }
-    QVERIFY(major>0);if(!result.schemeId.empty())QVERIFY(minor>0);
-    qInfo()<<"Section horizon overlay"<<"columns"<<section.columns<<"major"<<major<<"internal"<<minor<<"bands"<<result.bands.size()<<"elapsed_ms"<<clock.elapsed();
+    qInfo()<<"Section horizon overlay"<<"columns"<<section.columns<<"horizons"<<result.curves.size()<<"bands"<<result.bands.size()<<"elapsed_ms"<<clock.elapsed();
     for(const auto& band:result.bands){
       const auto exists=[&](const auto& id){return std::any_of(result.curves.begin(),result.curves.end(),[&](const auto& c){return c.id==id;});};
       QVERIFY(exists(band.topCurveId));QVERIFY(exists(band.bottomCurveId));
@@ -179,8 +177,8 @@ private slots:
       QSet<qlonglong> groups;int samples=0;
       for(const auto &curve:data.continuousCurves){QVERIFY(curve.modelLogSetId>0);groups.insert(curve.modelLogSetId);samples+=curve.depths.size();}
       QVERIFY(samples>0);QJsonArray units;
-      for(const auto &sub:scheme.subIntervals){
-        const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(sub.interval.value),sub.index);
+      for(const auto &interval:scheme.intervals){
+        const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(interval.id.value));
         const auto range=paleo::strat::analysisWellRange(scheme,unit,{},found->id);
         if(!range.resolved){units.append(QJsonObject{{"unit",paleo::strat::layerToken(unit)},{"ready",false},{"reason",QString::fromStdString(range.reason)}});continue;}
         if(models.isEmpty())continue;
@@ -198,8 +196,8 @@ private slots:
       RemotePredictionRequest request;request.id="acceptance-native-batch";request.kind="wells";request.facies=FaciesCatalog::defaults();
       for(const auto &row:results){const auto name=row.toObject().value("well").toString();const auto ids=catalog.wellsMatchingName(name);QCOMPARE(ids.size(),1);
         request.wells.append(QVariantMap{{"id",ids.first()},{"name",name}});}
-      for(const auto &sub:scheme.subIntervals){const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(sub.interval.value),sub.index);
-        if(paleo::strat::layerToken(unit)=="T70-T72-S1"){request.unitSelection=paleo::strat::toMap(unit);request.horizon=paleo::strat::layerToken(unit);break;}}
+      for(const auto &interval:scheme.intervals){const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(interval.id.value));
+        if(paleo::strat::layerToken(unit)=="agg-T70-T72"){request.unitSelection=paleo::strat::toMap(unit);request.horizon=paleo::strat::layerToken(unit);break;}}
       QVERIFY(!request.unitSelection.isEmpty());WellPredictionService service;service.bindCatalog(&catalog,project);
       QSignalSpy checked(&service,&WellPredictionService::readinessReady);service.check(request);QTRY_COMPARE_WITH_TIMEOUT(checked.size(),1,60000);
       QVERIFY2(checked.first()[2].toString().isEmpty(),qPrintable(checked.first()[2].toString()));
@@ -238,9 +236,9 @@ private slots:
     paleo::data::StratigraphicScheme scheme;QVERIFY(ds.readStratigraphicScheme("default",{},scheme,error));
     DataCatalog catalog;catalog.setLockedReadOnly(true);QVERIFY(catalog.open(project,&detail));
     const auto availability=paleo::analysisReadiness(&catalog,project);QJsonArray batches;
-    for(const auto *token:{"T30-T32-S1","T70-T72-S1"}){
+    for(const auto *token:{"agg-T30-T32","agg-T70-T72"}){
       RemotePredictionRequest request;request.id=QStringLiteral("diagnostic-")+token;request.horizon=token;request.kind="wells";request.facies=FaciesCatalog::defaults();
-      for(const auto &sub:scheme.subIntervals){const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(sub.interval.value),sub.index);
+      for(const auto &interval:scheme.intervals){const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(interval.id.value));
         if(paleo::strat::layerToken(unit)==token){request.unitSelection=paleo::strat::toMap(unit);break;}}
       QVERIFY(!request.unitSelection.isEmpty());
       for(const auto &well:catalog.entities("well"))if(availability.value(well.id).hasCurves&&well.hasSurface&&std::isfinite(well.surfaceX)&&std::isfinite(well.surfaceY))
@@ -289,9 +287,9 @@ private slots:
     QJsonObject inventory{{"totalWells",int(wells.size())},{"withCurves",withCurves},{"withTracks",withTracks},{"timeDepthOnly",timeDepthOnly},{"locatedCurves",locatedCurves}};
     paleo::data::StratigraphicScheme scheme;QVERIFY(ds.readStratigraphicScheme("default",{},scheme,error));
     QHash<qlonglong,QVector<wellsection::LithoSegment>> lithologies;QJsonArray scopes;
-    for(const auto *token:{"T30-T32-S1","T70-T72-S1"}){
+    for(const auto *token:{"agg-T30-T32","agg-T70-T72"}){
       paleo::strat::UnitSelection unit;
-      for(const auto &sub:scheme.subIntervals){const auto candidate=paleo::strat::makeSelection(scheme,QString::fromStdString(sub.interval.value),sub.index);
+      for(const auto &interval:scheme.intervals){const auto candidate=paleo::strat::makeSelection(scheme,QString::fromStdString(interval.id.value));
         if(paleo::strat::layerToken(candidate)==token){unit=candidate;break;}}
       QVERIFY(unit.isValid());QJsonArray factors;int thickness=0,sand=0,locatedThickness=0,locatedSand=0;
       for(const auto &well:wells){
@@ -457,15 +455,15 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(extracted.size(),1,60000);const auto strip=extracted.first()[1].value<wellsection::SeismicStrip>();
     QVERIFY2(strip.anyValid(),qPrintable(strip.gaps.isEmpty()?strip.status:strip.gaps.first().reason));
     const auto majorLinks=wellsection::correlationLinks(wells[0],wells[1],&strip.gaps.first());
-    for(const auto &curve:strip.gaps.first().horizons.curves)if(!curve.internalEdge)
+    for(const auto &curve:strip.gaps.first().horizons.curves)
       qInfo()<<"Section endpoints"<<curve.name<<curve.timesMs.front()<<curve.timesMs.back()<<"finite"<<std::count_if(curve.timesMs.begin(),curve.timesMs.end(),[](double t){return std::isfinite(t);})<<"columns"<<curve.timesMs.size();
     for(const auto &well:wells)qInfo()<<"Well TD coverage"<<well.name<<well.timeDepth->model.points().front().depthM<<well.timeDepth->model.points().back().depthM<<well.timeDepth->model.points().front().timeMs<<well.timeDepth->model.points().back().timeMs;
     QVERIFY(majorLinks.size()>2);
     QJsonArray majorNames;
     for(const auto &link:majorLinks){
-      majorNames.append(link.name);QVERIFY(!link.name.contains("/S"));
+      majorNames.append(link.name);
       const auto found=std::find_if(strip.gaps.first().horizons.curves.begin(),strip.gaps.first().horizons.curves.end(),[&](const auto &c){return c.name==link.name;});
-      QVERIFY(found!=strip.gaps.first().horizons.curves.end());QCOMPARE(found->internalEdge,0);
+      QVERIFY(found!=strip.gaps.first().horizons.curves.end());
       QVERIFY(std::abs(wells[0].timeDepth->twtAt(link.leftMd)-found->timesMs.front())<1e-7);
       QVERIFY(std::abs(wells[1].timeDepth->twtAt(link.rightMd)-found->timesMs.back())<1e-7);
       for(int side=0;side<2;++side)for(const auto &top:*wells[side].correlationTops)if(top.name==link.name){
@@ -514,8 +512,7 @@ private slots:
       samples.amplitudes.resize(gap.values.size());for(int c=0;c<gap.columns;++c)for(int s=0;s<gap.samples;++s)samples.amplitudes[size_t(c)*gap.samples+s]=gap.values[size_t(s)*gap.columns+c];
       std::vector<float> distances(gap.columnDistancesM.begin(),gap.columnDistancesM.end());
       seismic::SeismicSectionCanvas canvas;canvas.resize(1600,1000);canvas.setSectionData(paleo::seismicSectionImage(samples),float(gap.stepMs),gap.startMs,distances);
-      auto majors=gap.horizons;std::erase_if(majors.curves,[](const auto &c){return c.internalEdge;});std::erase_if(majors.bands,[](const auto &b){return b.subdivision;});
-      canvas.setColorMap(seismic::SectionColorMapType::Grayscale);canvas.setHorizonOverlays(majors);canvas.setHorizonOverlaysVisible(true);canvas.setWells(projected);canvas.setShowWellCurves(true);
+      canvas.setColorMap(seismic::SectionColorMapType::Grayscale);canvas.setHorizonOverlays(gap.horizons);canvas.setHorizonOverlaysVisible(true);canvas.setWells(projected);canvas.setShowWellCurves(true);
       QVERIFY(canvas.grabCanvasImage().save(preview+"-twt.png"));
     }
     for(const auto &well:overlays)if(ids.contains(well.wellId)){
@@ -559,8 +556,8 @@ private slots:
     QSet<qlonglong> logged;
     for(const auto &well:wells){std::vector<paleo::data::DataEntry> curves;QVERIFY(ds.listData("curves",well.id,curves,error));if(!curves.empty())logged.insert(well.id);}
     int best=-1;auto selection=paleo::strat::UnitSelection{};
-    for(const auto &sub:scheme.subIntervals){
-      const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(sub.interval.value),sub.index);int ready=0;
+    for(const auto &interval:scheme.intervals){
+      const auto unit=paleo::strat::makeSelection(scheme,QString::fromStdString(interval.id.value));int ready=0;
       for(const auto &well:wells)if(logged.contains(well.id)&&paleo::strat::analysisWellRange(scheme,unit,"catalog-"+QString::number(well.id),well.id).resolved)++ready;
       if(ready>best){best=ready;selection=unit;}
     }
@@ -571,10 +568,10 @@ private slots:
       if(rows||!logged.contains(well.id))continue;
       paleo::data::WellIntervalLogQuery query;query.wellIds={well.id};query.stratigraphy.source=paleo::data::StratigraphicTrackSource::SeismicFramework;
       query.stratigraphy.schemeId=selection.schemeId.toStdString();query.stratigraphy.revision=selection.revision.toStdString();
-      query.stratigraphy.subIntervalId.value=selection.subIntervalId.toStdString();
+      query.stratigraphy.intervalId.value=selection.intervalId.toStdString();
       std::vector<paleo::data::WellStratigraphicLogSlice> slices;QVERIFY(ds.queryWellLogsByStratigraphy(query,slices,error));
       if(slices.empty()||!slices.front().resolved)continue;
-      for(const auto depth:slices.front().featureTable.depths){QVERIFY(depth>=range.top);QVERIFY(depth<range.bottom||(range.index==4&&depth==range.bottom));}
+      for(const auto depth:slices.front().featureTable.depths){QVERIFY(depth>=range.top);QVERIFY(depth<=range.bottom);}
       rows=int(slices.front().featureTable.depths.size());
     }
     QVERIFY(rows>0);
@@ -611,7 +608,7 @@ private slots:
     }
     QVERIFY(!tops.isEmpty());
     auto draft = paleo::strat::draftScheme("qa-formation-md", QStringLiteral("验收井段·") + formation, {top, base}, tops);
-    draft.note = "Acceptance: source formation MD bounds; four equal provisional subdivisions, not interpreted horizons.";
+    draft.note = "Acceptance: source formation MD bounds; intervals follow recorded bounding horizons.";
     paleo::data::StratigraphicScheme stored; std::vector<paleo::data::FrameworkIssue> issues;
     QVERIFY2(ds.commitStratigraphicScheme(draft, {}, stored, issues, error), error.c_str());
     report["createdSourceFormationFramework"] = QJsonObject{{"formation", formation}, {"wells", tops.size()}, {"revision", QString::fromStdString(stored.revision.value)}};

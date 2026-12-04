@@ -23,16 +23,20 @@ QVariantMap snapshot(const DataCatalog *cat) {
   QSet<QString> seen; QMap<QString, QSet<QString>> stages; QMap<QString, int> maps; int mapCount = 0, versions = 0, outputCount = 0;
   for (const auto &a : cat->assets()) {
     const auto current = cat->currentVersion(a.id);
-    if (a.type == "paleogeographic_map") { ++mapCount; ++maps[current.extra.value("horizon").toString()]; }
+    if (a.type == "paleogeographic_map") {
+      ++mapCount;
+      if (!paleo::strat::isRetiredAnalysisResult(current.extra)) ++maps[current.extra.value("horizon").toString()];
+    }
     for (const auto &v : cat->versionsForAsset(a.id)) {
       ++versions; const auto h = v.extra.value("horizon").toString(), kind = v.extra.value("kind").toString();
-      if (!h.isEmpty()) seen.insert(h.toUpper());
+      if (v.stage == "OUTPUT") ++outputCount;
+      if (paleo::strat::isRetiredAnalysisResult(v.extra)) continue;
+      if (!h.isEmpty()) seen.insert(h);
       if (kind == "wells_prediction") stages[h].insert("well");
       if (kind == "seismic_prediction") stages[h].insert("seismic");
       if (kind == "single_factor_raster" || kind == "single_factor_cartographic_work") stages[h].insert("factor");
       if (kind == "composed_facies" || kind == "edited_facies" || kind == "facies_polygons") stages[h].insert("map");
       if (v.stage == "OUTPUT") {
-        ++outputCount;
         const auto exports = v.extra.value("map_exports").toList();
         if (!h.isEmpty()) stages[h].insert("output");
         for (const auto &e : exports) stages[e.toMap().value("context").toMap().value("horizon").toString()].insert("output");
@@ -43,9 +47,9 @@ QVariantMap snapshot(const DataCatalog *cat) {
   // C3…D72）不是通用层位，空工程不应显示。证据 = 已登记层序界面实体、任一
   // 成果版本/出图引用的层位；工程目录自带 project_area.json 显式配置名单时全列。
   for (const auto &sb : cat->entities("sequence_boundary"))
-    if (!sb.extra.value("pending").toBool()) seen.insert(sb.name.toUpper());
-  for (auto it = stages.cbegin(); it != stages.cend(); ++it) if (!it.value().isEmpty()) seen.insert(it.key().toUpper());
-  for (auto it = maps.cbegin(); it != maps.cend(); ++it) seen.insert(it.key().toUpper());
+    if (!sb.extra.value("pending").toBool()) seen.insert(sb.name);
+  for (auto it = stages.cbegin(); it != stages.cend(); ++it) if (!it.value().isEmpty()) seen.insert(it.key());
+  for (auto it = maps.cbegin(); it != maps.cend(); ++it) seen.insert(it.key());
   const auto dir = AreaRules::activeProjectDir();
   const bool configured = !dir.isEmpty() && QFileInfo::exists(AreaRules::configFilePath(dir));
   QVariantList horizons; QVariantMap counts;
@@ -53,15 +57,23 @@ QVariantMap snapshot(const DataCatalog *cat) {
   auto horizonOrder = mappingHorizons();
   paleo::data::StratigraphicScheme scheme;
   const bool nativeScheme=paleo::strat::loadProjectSchemeFromDir(cat->projectDir(),{},{},scheme);
+  QSet<QString> retired;
   if (nativeScheme) {
     horizonOrder.clear();
-    for (const auto &sub : scheme.subIntervals)
-      horizonOrder << paleo::strat::layerToken(paleo::strat::makeSelection(scheme,QString::fromStdString(sub.interval.value),sub.index));
+    for (const auto &option : paleo::strat::selectorOptions(scheme))
+      horizonOrder << paleo::strat::layerToken(paleo::strat::makeSelection(scheme, option.intervalId));
+    for (const auto &sub : scheme.subIntervals) retired.insert(QString::fromStdString(sub.id.value));
+    for (const auto &boundary : scheme.boundaries) {
+      retired.remove(QString::fromStdString(boundary.id.value));
+      retired.remove(QString::fromStdString(boundary.name));
+    }
   }
   auto recorded=seen.values();std::sort(recorded.begin(),recorded.end());
-  for (const auto &h:recorded) if(!horizonOrder.contains(h)) horizonOrder << h;
+  for (const auto &h:recorded)
+    if (!h.isEmpty() && !horizonOrder.contains(h) && !retired.contains(h) &&
+        !paleo::strat::isRetiredLayerHorizon(h)) horizonOrder << h;
   for (const auto &h : horizonOrder) {
-    if (!nativeScheme && !configured && !seen.contains(h.toUpper())) continue;
+    if (!nativeScheme && !configured && !seen.contains(h)) continue;
     QVariantMap row{{"horizon", h}, {"existing_maps", maps.value(h)}};
     for (const auto &stage : {"well", "seismic", "factor", "map", "output"}) {
       const bool present = stages[h].contains(stage); row.insert(stage, present);

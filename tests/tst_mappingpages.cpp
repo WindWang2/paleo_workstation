@@ -2280,6 +2280,16 @@ void ComposePageTests::fusionListListsOnlyRasterFactors()
                                   QStringLiteral("raster"), QStringLiteral("04_SingleFactor")), &err));
   QVERIFY(layers.declare(makeDecl(QStringLiteral("factor.T1.poro"), QStringLiteral("T1"),
                                   QStringLiteral("raster"), QStringLiteral("04_SingleFactor")), &err));
+  const auto retired = makeDecl(QStringLiteral("factor.sub-0123456789abcdef.sandthick"),
+                                QStringLiteral("sub-0123456789abcdef"),
+                                QStringLiteral("raster"), QStringLiteral("04_SingleFactor"));
+  QVERIFY(layers.declare(retired, &err));
+  const auto retiredNamed = makeDecl(QStringLiteral("factor.named.net"), QStringLiteral("Upper-Lower-S1"),
+                                     QStringLiteral("raster"), QStringLiteral("04_SingleFactor"));
+  QVERIFY(layers.declare(retiredNamed, &err));
+  const auto interpreted = makeDecl(QStringLiteral("factor.manual.net"), QStringLiteral("T70-T72-S1"),
+                                    QStringLiteral("raster"), QStringLiteral("04_SingleFactor"));
+  QVERIFY(layers.declare(interpreted, &err));
   // B 的成果：等值线是 04_SingleFactor 下的矢量（子组 + 平组两种写法），
   // 都不是融合输入——清单只认栅格因素。
   QVERIFY(layers.declare(makeDecl(QStringLiteral("contours.T1.sandthick"), QStringLiteral("T1"),
@@ -2289,15 +2299,22 @@ void ComposePageTests::fusionListListsOnlyRasterFactors()
   QVERIFY(layers.declare(makeDecl(QStringLiteral("facies.T1"), QStringLiteral("T1"),
                                   QStringLiteral("vector"), QStringLiteral("05_PaleoMap")), &err));
 
+  SelectionContext context;
+  context.setAnalysisHorizonIdentities({interpreted.horizon}, {interpreted.horizon, retiredNamed.horizon});
   ComposePage page(nullptr, &layers);
+  page.setProperty("paleo.selection", QVariant::fromValue(static_cast<QObject *>(&context)));
+  page.refreshFactors();
   auto *list = page.findChild<QListWidget *>(QStringLiteral("factorList"));
   QVERIFY(list);
-  QCOMPARE(list->count(), 2);
+  QCOMPARE(list->count(), 3);
   QStringList ids;
   for (int i = 0; i < list->count(); ++i)
     ids << list->item(i)->data(Qt::UserRole).toString();
   QVERIFY(ids.contains(QStringLiteral("factor.T1.sandthick")));
   QVERIFY(ids.contains(QStringLiteral("factor.T1.poro")));
+  QVERIFY(!ids.contains(retired.layerId));
+  QVERIFY(!ids.contains(retiredNamed.layerId));
+  QVERIFY(ids.contains(interpreted.layerId));
   QVERIFY(!ids.contains(QStringLiteral("contours.T1.sandthick")));
   QVERIFY(!ids.contains(QStringLiteral("contours.T1.poro")));
 

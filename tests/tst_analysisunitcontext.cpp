@@ -30,8 +30,11 @@ class AnalysisUnitContextTest:public QObject {
     const auto input=dir.filePath("picks.txt");if(!SeismicHorizonFixture::writeFile(input,"synthetic"))return false;
     paleo::data::ParsedFile parsed;parsed.kind="test";parsed.status="parsed";
     for(int k=0;k<2;++k){paleo::data::SeismicHorizon h;h.horizonName=k?"B":"A";h.timeUnit="ms";h.timeType="TWT";
-     for(int il=100;il<104;++il)for(int xl=2000;xl<2004;++xl)
-      h.points.push_back({il,xl,double((xl-2000)*10),double((il-100)*20),il==101&&xl==2001?NAN:(negative?-160.+k*80:80.+k*80)});
+     for(int il=100;il<104;++il)for(int xl=2000;xl<2004;++xl){
+      const double pick = k ? 160. + 4. * (xl-2000) : 80. + 4. * (il-100);
+      const double twt = negative ? pick - 240. : pick;
+      h.points.push_back({il,xl,double((xl-2000)*10),double((il-100)*20),il==101&&xl==2001?NAN:twt});
+     }
      parsed.horizons.push_back(h);
     }
     long long id=0;if(!ds.importPreparedFile(input.toStdString(),input.toStdString(),input.toStdString(),
@@ -45,11 +48,11 @@ class AnalysisUnitContextTest:public QObject {
    std::vector<paleo::data::FrameworkIssue> issues;
    return ds.commitStratigraphicScheme(draft,{},scheme,issues,detail);
   }
-  UnitSelection unit(int index=1)const{return makeSelection(scheme,selectorOptions(scheme).first().intervalId,index);}
+  UnitSelection unit()const{return makeSelection(scheme,selectorOptions(scheme).first().intervalId);}
  };
 private slots:
  void geometryGuardsTrackOnlyConsumedWellOrSeismicSurface(){
-  Fixture f;QVERIFY(f.init(true));const auto original=f.unit(2);std::string error;
+  Fixture f;QVERIFY(f.init(true));const auto original=f.unit();std::string error;
   auto edited=f.scheme;
   for(auto &occurrence:edited.wellOccurrences)if(occurrence.wellId!=17){occurrence.top+=10;occurrence.bottom+=10;}
   paleo::data::StratigraphicScheme shifted;std::vector<paleo::data::FrameworkIssue> issues;
@@ -58,7 +61,7 @@ private slots:
   QVERIFY(analysisUnitGeometryCurrentFor(f.project,original,AnalysisGeometryDependency::WellRange,17));
   QVERIFY(analysisUnitGeometryCurrentFor(f.project,original,AnalysisGeometryDependency::SeismicSurface));
   QVERIFY(!analysisUnitGeometryCurrentFor(f.project,original,AnalysisGeometryDependency::WellRange,0));
-  const auto frozen=makeSelection(shifted,selectorOptions(shifted).first().intervalId,2);
+  const auto frozen=makeSelection(shifted,selectorOptions(shifted).first().intervalId);
   edited=shifted;
   std::swap(edited.boundaries[0].seismicHorizonResourceId,edited.boundaries[1].seismicHorizonResourceId);
   paleo::data::StratigraphicScheme rebound;
@@ -68,23 +71,23 @@ private slots:
  }
  void scopeDataClipsBeforeValidationAndDoesNotInventSamples(){
   Fixture f;QVERIFY(f.init());WellComposite::ComprehensiveWellData data;
-  WellComposite::CurveData curve;curve.name="GR";curve.depths={990,1000,1010,1020,1030,NAN};curve.values={NAN,1,2,3,NAN,5};
+  WellComposite::CurveData curve;curve.name="GR";curve.depths={990,1000,1010,1080,1090,NAN};curve.values={NAN,1,2,3,NAN,5};
   data.continuousCurves.append(curve);
   WellComposite::FormationInterval formation;formation.name="A";formation.topDepth=990;formation.bottomDepth=1040;
   data.formationIntervals.append(formation);
   const auto scoped=scopeWellData(data,analysisWellRange(f.scheme,f.unit(),"well-native",17));
-  QCOMPARE(scoped.continuousCurves.first().depths,(QVector<float>{1000,1010}));
-  QCOMPARE(scoped.continuousCurves.first().values,(QVector<float>{1,2}));
-  QCOMPARE(scoped.formationIntervals.first().topDepth,1000.f);QCOMPARE(scoped.formationIntervals.first().bottomDepth,1020.f);
+  QCOMPARE(scoped.continuousCurves.first().depths,(QVector<float>{1000,1010,1080}));
+  QCOMPARE(scoped.continuousCurves.first().values,(QVector<float>{1,2,3}));
+  QCOMPARE(scoped.formationIntervals.first().topDepth,1000.f);QCOMPARE(scoped.formationIntervals.first().bottomDepth,1040.f);
   auto invalid=analysisWellRange(f.scheme,f.unit(),"well-native",17);invalid.resolved=false;
   const auto empty=scopeWellData(data,invalid);QVERIFY(empty.continuousCurves.first().depths.isEmpty());QVERIFY(empty.formationIntervals.isEmpty());
   data.continuousCurves.first().depths={1060,1070,1080,1090};data.continuousCurves.first().values={1,2,3,4};
   data.formationIntervals.first().bottomDepth=1090;
   WellComposite::LithologyInterval lithology;lithology.topDepth=990;lithology.bottomDepth=1090;lithology.lithoName=QStringLiteral("砂岩");
   data.lithologyIntervals.append(lithology);
-  const auto last=scopeWellData(data,analysisWellRange(f.scheme,f.unit(4),"well-native",17));
+  const auto last=scopeWellData(data,analysisWellRange(f.scheme,f.unit(),"well-native",17));
   WellFaciesModel model{"local","local","1",{},{"GR"},{QStringLiteral("河口坝")},2};
-  const auto input=prepareWellFaciesInput(last,model);QVERIFY2(input.ready(),qPrintable(input.reason));QCOMPARE(input.rows.size(),3);
+  const auto input=prepareWellFaciesInput(last,model,nullptr,nullptr,true);QVERIFY2(input.ready(),qPrintable(input.reason));QCOMPARE(input.rows.size(),3);
  }
  void nativeIdentityWinsAndMissingNativeDoesNotFallback(){
   Fixture f;QVERIFY(f.init());auto unit=f.unit();
@@ -93,24 +96,14 @@ private slots:
   auto changed=f.scheme;for(auto &o:changed.wellOccurrences)if(o.wellId==17){o.status="top_missing";o.top=paleo::data::Missing;}
   QVERIFY(!analysisWellRange(changed,unit,"well-native",17).resolved);
  }
- void windowsPartitionSamplesAndRespectNonuniformDivision(){
-  Fixture f;QVERIFY(f.init());QJsonArray rows;for(int i=0;i<=80;++i)rows.append(QJsonObject{{"深度",1000+i},{"GR",i}});
-  int total=0;QSet<int> used;
-  for(int index=1;index<=4;++index){const auto range=analysisWellRange(f.scheme,f.unit(index),"well-native",17);
-   const auto scoped=scopeWellRows(rows,range);QCOMPARE(scoped.size(),qsizetype(index==4?21:20));total+=scoped.size();
-   for(const auto &row:scoped){const int depth=row.toObject().value("深度").toInt();QVERIFY(!used.contains(depth));used.insert(depth);}
-  }
-  QCOMPARE(total,81);auto changed=f.scheme;changed.divisions.front().fractions={.1,.5,.9};
-  const auto range=analysisWellRange(changed,f.unit(2),"well-native",17);QCOMPARE(range.top,1008.);QCOMPARE(range.bottom,1040.);
- }
  void freezesIdentityAndRejectsCrossIntervalOrChangedGeometry(){
   Fixture f;QVERIFY(f.init());UnitSelection frozen;QString error;auto selection=f.unit();selection.revision.clear();
   QVERIFY2(freezeAnalysisUnit(f.project,selection,frozen,&error),qPrintable(error));QCOMPARE(frozen.revision,QString::fromStdString(f.scheme.revision.value));
   auto bad=selection;bad.intervalId="unrelated";QVERIFY(!freezeAnalysisUnit(f.project,bad,selection,&error));
-  auto changed=f.scheme;changed.divisions.front().fractions={.2,.5,.75};changed.divisions.front().mode="interpreted";
+  auto changed=f.scheme;changed.wellOccurrences.front().bottom+=20.;
   paleo::data::StratigraphicScheme next;std::vector<paleo::data::FrameworkIssue> issues;std::string detail;
   QVERIFY(f.ds.commitStratigraphicScheme(changed,f.scheme.revision.value,next,issues,detail));
-  QVERIFY(!analysisUnitGeometryCurrent(f.project,frozen,&error));QVERIFY(analysisUnitGeometryCurrent(f.project,f.unit(4),&error));
+  QVERIFY(!analysisUnitGeometryCurrent(f.project,frozen,&error));QVERIFY(analysisUnitGeometryCurrent(f.project,makeSelection(next,frozen.intervalId),&error));
  }
  void signedTimeIsPreservedWithoutAbsOrExtrapolation(){
   Fixture f;QVERIFY(f.init(true,true));paleo::data::SeismicHorizonWindowResult window;QString error;
@@ -125,8 +118,11 @@ private slots:
   QCOMPARE(window.schemeRevision.value,f.scheme.revision.value);
   for(const auto &t:window.traces){
    if(t.inlineNumber==101&&t.crosslineNumber==2001){QCOMPARE(t.status,2);continue;}
-   QCOMPARE(t.windowTopTimeMs,80.);QCOMPARE(t.windowBottomTimeMs,100.);QVERIFY(t.firstSampleTimeMs>=80.);
-   QVERIFY(t.firstSampleTimeMs+(t.nativeSampleCount-1)*window.sampleIntervalMs<100.);
+   const double topPick = 80. + 4. * (t.inlineNumber-100);
+   const double bottomPick = 160. + 4. * (t.crosslineNumber-2000);
+   QCOMPARE(t.windowTopTimeMs,topPick);QCOMPARE(t.windowBottomTimeMs,bottomPick);
+   QCOMPARE(t.firstSampleTimeMs,topPick);
+   QCOMPARE(t.firstSampleTimeMs+(t.nativeSampleCount-1)*window.sampleIntervalMs,bottomPick);
    for(int sample=0;sample<window.fixedSampleCount;++sample)QVERIFY(std::isfinite(window.amplitudes[size_t(&t-window.traces.data())*window.fixedSampleCount+sample]));
   }
   const auto input=prepareSeismicUnitInput(f.project,f.unit(),f.source);QVERIFY2(input.error.isEmpty(),qPrintable(input.error));

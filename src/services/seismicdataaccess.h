@@ -13,7 +13,7 @@ class SeismicDataAccess {
 public:
  bool open(const QString& path, QString *error);
  bool openProjectSource(const QString& project,const QString& path,QString *error);
- bool openModelVolume(const document::SourceRecord &source,const document::ModelObjectRef &volume,QString *error);
+ bool openModelVolume(const document::SourceRecord &source,const document::ModelObjectRef &reference,QString *error);
  bool registered() const { return m_volume>0; }
  bool coordinatesMatchProject() const {return m_unit=="m"&&m_service.projectCrsUnit()=="m"&&m_crs==m_service.projectCrs();}
  bool volume(data::SeismicVolume& result,std::string& error);

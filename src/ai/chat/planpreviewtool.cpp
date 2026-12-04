@@ -12,7 +12,7 @@ void appendAgentPlanPreviewTool(QVector<AiToolSpec> &specs) {
     "提出一个 v1 计算计划并只做预检：当前可组合的形状是 "
     "constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only "
     "两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 "
-    "inputs.points 的 x/y/z 数值表给出，subinterval_id 必填）。工具只严格"
+    "inputs.points 的 x/y/z 数值表给出，interval_id 必填）。工具只严格"
     "解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；"
     "不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并"
     "明确点击「计算私有成果」。");

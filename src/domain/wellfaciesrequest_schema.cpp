@@ -20,10 +20,10 @@ QJsonObject requestJsonSchema() {
      "model_well_id","model_head","model_available"});
   const auto context=object({{"documentId",text()},{"modelStoreId",QJsonObject{{"const","area-model"}}},
     {"purpose",QJsonObject{{"const","facies-analysis"}}},{"schemeId",text()},{"schemeRevision",text()},
-    {"intervalId",text()},{"subIntervalId",text(true)},{"aggregate",QJsonObject{{"type","boolean"}}}},
+    {"intervalId",text()},{"subIntervalId",QJsonObject{{"const",""}}},{"aggregate",QJsonObject{{"const",true}}}},
     {"documentId","modelStoreId","purpose","schemeId","schemeRevision","intervalId","subIntervalId","aggregate"});
-  const auto scope=object({{"schemeId",text()},{"revision",text()},{"intervalId",text()},{"subIntervalId",text(true)},
-    {"aggregate",QJsonObject{{"type","boolean"}}},{"subIndex",QJsonObject{{"type","integer"},{"minimum",0},{"maximum",4}}},
+  const auto scope=object({{"schemeId",text()},{"revision",text()},{"intervalId",text()},{"subIntervalId",QJsonObject{{"const",""}}},
+    {"aggregate",QJsonObject{{"const",true}}},{"subIndex",QJsonObject{{"const",0}}},
     {"occurrenceKeys",QJsonObject{{"type","array"},{"maxItems",32},{"uniqueItems",true},{"items",text()}}}},
     {"schemeId","revision","intervalId","subIntervalId","aggregate","subIndex"});
   return object({{"contract_version",QJsonObject{{"const",2}}},{"client_request_id",text()},

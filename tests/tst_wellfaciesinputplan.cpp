@@ -83,12 +83,13 @@ private slots:
     QVERIFY(out.curves.front().curveId>0);QVERIFY(out.curves.front().sourceId>0);QVERIFY(out.curves.front().logSetId>0);
     QCOMPARE(out.curves.front().sourceFingerprint,QString::fromLatin1(QCryptographicHash::hash("synthetic",QCryptographicHash::Sha256).toHex()));
     QSet<int>depths;
-    for(int i=0;i<out.segments.size();++i){const auto &segment=out.segments[i];QCOMPARE(segment.rows.size(),10);
+    for(int i=0;i<out.segments.size();++i){const auto &segment=out.segments[i];QCOMPARE(segment.rows.size(),11);
       QCOMPARE(segment.modelLabels,f.job.model.labels);QVERIFY(!segment.facies.isEmpty());
       const auto body=QJsonDocument::fromJson(out.requestBodies[i]).object();QCOMPARE(body.value("modelVersionId").toString(),"model");
       for(const auto &row:segment.rows){const auto d=row.toObject().value(QStringLiteral("深度")).toDouble();
-        QVERIFY(d<110||d>=200);depths.insert(int(d));}}
-    QCOMPARE(depths.size(),20);QCOMPARE(out.requestHashes.size(),2);QVERIFY(out.requestHashes[0]!=out.requestHashes[1]);
+        QVERIFY((d>=100&&d<=110)||(d>=200&&d<=210));depths.insert(int(d));}}
+    for(int offset=0;offset<=10;++offset){QVERIFY(depths.contains(100+offset));QVERIFY(depths.contains(200+offset));}
+    QCOMPARE(depths.size(),22);QCOMPARE(out.requestHashes.size(),2);QVERIFY(out.requestHashes[0]!=out.requestHashes[1]);
     QCOMPARE(out.inputHash.size(),64);QCOMPARE(out.featureSchemaHash.size(),64);
     QCOMPARE(out.sourceManifest.value("occurrences").toArray().size(),2);
   }
@@ -299,22 +300,6 @@ private slots:
     json.insert("well_name","other well");QVERIFY(!wf::requestFromJson(json,parsed,&code));QCOMPARE(code,"unknown_well_request_field");
     json.remove("well_name");auto scope=json.value("unit_scope").toObject();scope.insert("aggregate","true");
     json.insert("unit_scope",scope);QVERIFY(!wf::requestFromJson(json,parsed,&code));
-  }
-  void finalSubIntervalIncludesItsBottomOnly() {
-    Fixture f;QVERIFY2(f.init(),f.error.c_str());data::StratigraphicScheme scheme,saved;
-    QVERIFY(f.service.readStratigraphicScheme(f.job.request.scope.unit.schemeId.toStdString(),{},scheme,f.error));
-    const auto previous=scheme.revision.value;
-    for(auto &occ:scheme.wellOccurrences)occ.bottom=occ.top+8.;
-    std::vector<data::FrameworkIssue>issues;QVERIFY2(f.service.commitStratigraphicScheme(scheme,previous,saved,issues,f.error),f.error.c_str());
-    auto &unit=f.job.request.scope.unit;unit.aggregate=false;unit.revision=QString::fromStdString(saved.revision.value);
-    f.job.request.context.aggregate=false;f.job.request.context.schemeRevision=unit.revision;
-    for(int index:{1,4}) {
-      const auto it=std::find_if(saved.subIntervals.begin(),saved.subIntervals.end(),[index](const auto &sub){return sub.index==index;});
-      QVERIFY(it!=saved.subIntervals.end());unit.subIndex=index;unit.subIntervalId=QString::fromStdString(it->id.value);
-      f.job.request.context.subIntervalId=unit.subIntervalId;
-      const auto out=wf::prepareInput(f.job);QVERIFY2(out.ok,qPrintable(out.error));QCOMPARE(out.segments.size(),2);
-      for(const auto &input:out.segments)QCOMPARE(input.rows.size(),index==4?3:2);
-    }
   }
 };
 QTEST_GUILESS_MAIN(WellFaciesInputPlanTest)

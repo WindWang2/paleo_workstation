@@ -670,7 +670,7 @@ class TestUiShell : public QObject
     }
 
     // 2026-10-30（#829 窄窗溢出）：层段分析条宽度不够时折成两行——第一行「界限」+
-    // 方案/修订，第二行父单元 + S1–S4 + 综合 + 状态；宽窗仍单行，任何宽度下控件不越界。
+    // 方案/修订，第二行层段与状态；宽窗仍单行，任何宽度下控件不越界。
     void subIntervalBarWrapsOnNarrowWidth()
     {
       auto *bar = m_win->findChild<QWidget *>(QStringLiteral("subIntervalSelectorBar"));
@@ -687,8 +687,8 @@ class TestUiShell : public QObject
       QCOMPARE(bar->findChild<QComboBox *>(QStringLiteral("subIntervalSchemeCombo"))->parentWidget(), primary);
       QCOMPARE(bar->findChild<QComboBox *>(QStringLiteral("subIntervalRevisionCombo"))->parentWidget(), primary);
       QCOMPARE(bar->findChild<QComboBox *>(QStringLiteral("subIntervalParentCombo"))->parentWidget(), secondary);
-      QCOMPARE(bar->findChild<QToolButton *>(QStringLiteral("subIntervalExpand"))->parentWidget(), secondary);
       const QSize before = m_win->size();
+      const auto restoreSize = qScopeGuard([this, before] { m_win->resize(before); });
       m_win->showPage(QStringLiteral("compose"));
       m_win->show();
       QVERIFY(QTest::qWaitForWindowExposed(m_win));
@@ -705,15 +705,15 @@ class TestUiShell : public QObject
           QVERIFY2(secondary->geometry().top() >= primary->geometry().bottom(), "second row sits below the first");
         else
           QCOMPARE(secondary->geometry().top(), primary->geometry().top());
-        for (QToolButton *b : secondary->findChildren<QToolButton *>())
-          if (b->isVisibleTo(bar))
-            QVERIFY2(inside(b), qPrintable(b->objectName()));
+        QVERIFY(inside(bar->findChild<QComboBox *>(QStringLiteral("subIntervalParentCombo"))));
         QVERIFY(inside(lead));
       };
       check(2400, false);
-      check(1024, true);
+      const auto margins = bar->layout()->contentsMargins();
+      const int narrow = margins.left() + margins.right() +
+                         qMax(primary->sizeHint().width(), secondary->minimumSizeHint().width());
+      check(narrow, true);
       check(2400, false); // 拉宽后恢复单行
-      m_win->resize(before);
     }
 
     // A4/A2（2026-10-30）：「界限」按钮与 Ctrl+K 定位器两条界限入口真实可用；
@@ -2394,9 +2394,9 @@ class TestUiShell : public QObject
       source.source = QStringLiteral("memory:Point");
       QVERIFY(m_ctx->manifest()->upsert(source));
       QVERIFY(projects->writeProject());
-      auto *sub = m_win->findChild<QToolButton *>("subIntervalS1");
-      QVERIFY(sub && sub->isEnabled());
-      sub->click();
+      auto *interval = m_win->findChild<QComboBox *>("subIntervalParentCombo");
+      QVERIFY(interval && interval->count() > 0);
+      interval->setCurrentIndex(0);
       QVERIFY(m_ctx->selection()->activeUnit().isValid());
 
       QVERIFY(projects->createProject(second.filePath("second.qgz")));
@@ -3064,14 +3064,16 @@ class TestUiShell : public QObject
       QVERIFY(dock && open && manager && tabs);
       auto *horizons = dock->findChild<QToolButton *>("sectionHorizonToggle");
       QVERIFY(horizons);
+      dock->showHorizonConnections();
+      QVERIFY(horizons->isChecked());
       for (bool shown : {true, false}) {
         dock->setVisible(shown);
         open->trigger();
         QVERIFY(dock->isHidden());
         QVERIFY(!dock->isAncestorOf(horizons));
         horizons->setChecked(false);
-        dock->showMajorHorizonConnections();
-        QVERIFY(horizons->isChecked());
+        dock->showHorizonConnections();
+        QVERIFY(!horizons->isChecked()); // An explicit user hide is preserved on later connections.
         const auto state = m_win->saveState();
         const auto intent = manager->captureIntent();
         QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, tabs->currentIndex())));

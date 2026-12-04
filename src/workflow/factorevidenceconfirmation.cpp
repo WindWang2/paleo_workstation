@@ -33,7 +33,7 @@ bool bindingExists( const QString &projectDir, const paleo::strat::UnitSelection
   std::vector<paleo::data::SubIntervalResultBinding> bindings;
   std::string detail;
   if( !ds.listSubIntervalResults( unit.schemeId.toStdString(),
-                                  paleo::data::SubIntervalId{ unit.subIntervalId.toStdString() },
+                                  {},
                                   bindings, detail ) )
   {
     if( reason )
@@ -42,7 +42,9 @@ bool bindingExists( const QString &projectDir, const paleo::strat::UnitSelection
   }
   const QString id = expectedBindingId( versionId );
   for( const auto &b : bindings )
-    if( b.id == id.toStdString() && b.assetRef == versionId.toStdString() )
+    if( b.id == id.toStdString() && b.assetRef == versionId.toStdString() &&
+        b.schemeRevision.value == unit.revision.toStdString() &&
+        b.interval.value == unit.intervalId.toStdString() && b.subInterval.empty() && b.aggregate )
       return true;
   if( reason )
     *reason = QStringLiteral( "目标绑定 %1 尚未登记" ).arg( id );
@@ -92,7 +94,7 @@ Confirmation verifyAfterProjection( DataCatalog *catalog, const QString &project
   pending.insert( QStringLiteral( "error" ), out.pendingReason );
   pending.insert( QStringLiteral( "bindingId" ), out.bindingId );
   pending.insert( QStringLiteral( "unitKey" ),
-                  paleo::strat::analysisLayerKey( unit, unit.subIntervalId ) );
+                  paleo::strat::analysisLayerKey( unit ) );
   writePendingFlag( catalog, versionId, pending );
   return out;
 }

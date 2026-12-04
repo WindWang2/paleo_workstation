@@ -834,19 +834,19 @@ ExecuteResult executeContour(const ExecuteRequest &request, const ValidatedParam
 ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedParams &params, OperationLog *log,
                                 OperationLog::Record record) {
   const QString pointsRef = request.inputs.value(QStringLiteral("points_ref")).toString();
-  const QString subinterval = request.inputs.value(QStringLiteral("subinterval_id")).toString();
+  const QString intervalId = request.inputs.value(QStringLiteral("interval_id")).toString();
   const QVariantList pointRows = request.inputs.value(QStringLiteral("points")).toList();
   if (pointsRef.isEmpty() && pointRows.isEmpty())
     return finish(log, record, rejected(QStringLiteral("missing_required"), QStringLiteral("points_ref")), false, {});
-  if (subinterval.isEmpty())
-    return finish(log, record, rejected(QStringLiteral("missing_required"), QStringLiteral("subinterval_id")), false, {});
+  if (intervalId.isEmpty())
+    return finish(log, record, rejected(QStringLiteral("missing_required"), QStringLiteral("interval_id")), false, {});
   if (request.inputs.value(QStringLiteral("ignore_barriers")).toBool())
     return finish(log, record, rejected(QStringLiteral("barrier_downgrade_refused")), false, {});
   const QString intent = request.publishIntent.isEmpty() ? QStringLiteral("prepare") : request.publishIntent;
   ExecuteResult result;
   result.summary.insert(QStringLiteral("effective"), params.effective);
   result.summary.insert(QStringLiteral("points_ref"), pointsRef);
-  result.summary.insert(QStringLiteral("subinterval_id"), subinterval);
+  result.summary.insert(QStringLiteral("interval_id"), intervalId);
   result.summary.insert(QStringLiteral("constraints_ref"), request.inputs.value(QStringLiteral("constraints_ref")).toString());
   result.summary.insert(QStringLiteral("kernel"), QStringLiteral("ConstraintIDWAlgorithm::processAlgorithm"));
   result.commitState = QStringLiteral("not_requested");
@@ -929,10 +929,10 @@ ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedPa
   // hosted Recovery 链、后台任务拒 publish、nativeWorker 强制 compute-only），
   // 仅进程内直调可及——同一验证口径防止绕开 Host 出无归属产物。
   const QVariantMap frozenUnit = request.inputs.value(QStringLiteral("unit_selection")).toMap();
-  if (frozenUnit.isEmpty() || !request.inputs.value(QStringLiteral("subinterval_verified")).toBool() ||
-      request.inputs.value(QStringLiteral("subinterval_id")).toString() !=
-          frozenUnit.value(QStringLiteral("subIntervalId")).toString())
-    return finish(log, record, rejected(QStringLiteral("subinterval_not_verified")), false, {});
+  if (frozenUnit.isEmpty() || !request.inputs.value(QStringLiteral("interval_verified")).toBool() ||
+      request.inputs.value(QStringLiteral("interval_id")).toString() !=
+          frozenUnit.value(QStringLiteral("intervalId")).toString())
+    return finish(log, record, rejected(QStringLiteral("interval_not_verified")), false, {});
   AlgorithmSpec spec = AlgorithmSpecRegistry::specAtVersion(QStringLiteral("paleo:paleo_constraint_idw"), 1);
   AlgorithmOutputArtifact artifact;
   artifact.portId = QStringLiteral("OUTPUT");
@@ -940,13 +940,12 @@ ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedPa
   artifact.extra.insert(QStringLiteral("operationId"), record.operationId);
   // 宿主冻结的单元身份随成员 extra 入册（commitSet 成员 extra 合并语义）。
   artifact.extra.insert(QStringLiteral("unitSelection"), frozenUnit);
-  artifact.extra.insert(QStringLiteral("subIntervalId"), frozenUnit.value(QStringLiteral("subIntervalId")));
   artifact.extra.insert(QStringLiteral("intervalId"), frozenUnit.value(QStringLiteral("intervalId")));
   artifact.extra.insert(QStringLiteral("schemeId"), frozenUnit.value(QStringLiteral("schemeId")));
   artifact.extra.insert(QStringLiteral("schemeRevision"), frozenUnit.value(QStringLiteral("revision")));
   artifact.extra.insert(QStringLiteral("algorithm_id"), QStringLiteral("paleo:paleo_constraint_idw"));
   artifact.extra.insert(QStringLiteral("kind"), QStringLiteral("single_factor_raster"));
-  artifact.extra.insert(QStringLiteral("subinterval_verified"), true);
+  artifact.extra.insert(QStringLiteral("interval_verified"), true);
   QString receipt;
   // #1005：父版本只从 points_ref / constraints_ref 由宿主解析，不采信调用方
   // 注入的 parent_version_ids（与 freezeConstraintIdwRequest 同一纪律）。

@@ -31,7 +31,7 @@ private slots:
     QVERIFY(legacy&&label);page.refreshAnalysisUnit();QVERIFY(legacy->isHidden());QVERIFY(!label->isHidden());
     QVERIFY(!page.findChild<QPushButton *>("extractWellFactorsButton")->isEnabled());
     paleo::strat::UnitSelection unit;unit.schemeId="scheme";unit.revision="r1";unit.intervalId="T70-T72";
-    unit.subIntervalId="S2";unit.subIndex=2;unit.topBoundary="T70";unit.bottomBoundary="T72";unit.displayName=QStringLiteral("T70–T72/S2");
+    unit.aggregate=true;unit.topBoundary="T70";unit.bottomBoundary="T72";unit.displayName=QStringLiteral("T70–T72");
     selection.setActiveUnit(unit);page.refreshAnalysisUnit();page.setHorizons({"C3","D61"});
     QCOMPARE(label->text(),unit.displayName);QCOMPARE(legacy->currentText(),QString("T70"));QCOMPARE(legacy->count(),1);
     QCOMPARE(page.wellFactorParams().value("unitSelection").toMap(),paleo::strat::toMap(unit));
@@ -40,8 +40,6 @@ private slots:
     QSignalSpy extraction(&page,&ConstraintPage::extractWellFactorsRequested);
     page.findChild<QPushButton *>("extractWellFactorsButton")->click();QCOMPARE(extraction.size(),1);
     QCOMPARE(extraction.first()[1].toString(),QString("T70"));QCOMPARE(extraction.first()[2].toMap().value("unitSelection").toMap(),paleo::strat::toMap(unit));
-    unit.aggregate=true;unit.subIntervalId.clear();unit.subIndex=0;unit.displayName=QStringLiteral("T70–T72/综合");
-    selection.setActiveUnit(unit);page.refreshAnalysisUnit();QCOMPARE(label->text(),unit.displayName);
     selection.clearActiveUnit();page.refreshAnalysisUnit();QCOMPARE(legacy->count(),0);
     QVERIFY(!page.findChild<QPushButton *>("extractWellFactorsButton")->isEnabled());
   }
@@ -63,18 +61,18 @@ private slots:
   void factorResultsUseSelectedRevisionForPointsAndMaps() {
     QTemporaryDir dir;DataCatalog catalog;QString error;QVERIFY(catalog.open(dir.path(),&error));
     paleo::strat::UnitSelection unit;unit.schemeId="scheme";unit.revision="r1";unit.intervalId="parent";
-    unit.subIntervalId="S1";unit.subIndex=1;unit.topBoundary="TOP";
+    unit.aggregate=true;unit.topBoundary="TOP";
     const auto add=[&](QString id,QString kind,QString horizon,paleo::strat::UnitSelection selection) {
       CatalogAsset asset;asset.id="ast-"+id;asset.type=kind;QVERIFY(catalog.addAsset(asset,&error));
       CatalogVersion version;version.id=id;version.assetId=asset.id;version.path=id+".gpkg";version.versionNumber=1;
       version.extra={{"kind",kind},{"factor_id","sandthick"},{"horizon",horizon},{"unitSelection",paleo::strat::toMap(selection)}};
       QVERIFY(catalog.addVersion(version,&error));
     };
-    add("points","well_factor_points","TOP",unit);add("raster","single_factor_raster","S1",unit);
+    add("points","well_factor_points","TOP",unit);add("raster","single_factor_raster","agg-parent",unit);
     CatalogAsset contour;contour.id="contour";contour.type="contour_lines";QVERIFY(catalog.addAsset(contour,&error));
     CatalogVersion line;line.id="line";line.assetId=contour.id;line.path="line.gpkg";line.parentVersionIds={"raster"};
-    line.extra={{"kind","contour_lines"},{"horizon","S1"},{"factor_layer_id","factor.S1.sandthick"}};QVERIFY(catalog.addVersion(line,&error));
-    auto other=unit;other.revision="r2";add("other","single_factor_raster","S1",other);
+    line.extra={{"kind","contour_lines"},{"horizon","agg-parent"},{"factor_layer_id","factor.agg-parent.sandthick"}};QVERIFY(catalog.addVersion(line,&error));
+    auto other=unit;other.revision="r2";add("other","single_factor_raster","agg-parent",other);
     ConstraintWorkflow wf(nullptr,nullptr);wf.setCatalog(&catalog,dir.path());ConstraintPage page(&wf);
     SelectionContext selection;selection.setActiveUnit(unit);page.setProperty("paleo.selection",QVariant::fromValue<QObject *>(&selection));
     page.setHorizons({"TOP"});page.refreshAnalysisUnit();page.refreshFactorResults();
@@ -85,20 +83,20 @@ private slots:
     ConstraintPage page(nullptr);page.setHorizons({"TOP"});SelectionContext selection;
     page.setProperty("paleo.selection",QVariant::fromValue<QObject *>(&selection));
     paleo::strat::UnitSelection unit;unit.schemeId="scheme";unit.revision="revision";
-    unit.intervalId="parent";unit.subIntervalId="sub-A";unit.subIndex=1;unit.topBoundary="TOP";
-    selection.setActiveUnit(unit);page.noteFactorLayer("sandthick","factor.sub-A.sandthick");
+    unit.intervalId="unit-A";unit.aggregate=true;unit.topBoundary="TOP";
+    selection.setActiveUnit(unit);page.noteFactorLayer("sandthick","factor.agg-unit-A.sandthick");
     page.refreshAnalysisUnit();
-    QVERIFY(page.property("paleo.page.factorstale.sub-A").toStringList().isEmpty());
+    QVERIFY(page.property("paleo.page.factorstale.agg-unit-A").toStringList().isEmpty());
     auto *factors=page.findChild<QTableWidget *>("factorTable");QVERIFY(factors);
-    page.noteFactorLayer("sandratio","factor.sub-A.sandratio");
+    page.noteFactorLayer("sandratio","factor.agg-unit-A.sandratio");
     for(int row=0;row<factors->rowCount();++row)
       factors->item(row,0)->setCheckState(factors->item(row,0)->data(Qt::UserRole).toString()=="sandratio"?Qt::Checked:Qt::Unchecked);
-    QVERIFY(page.property("paleo.page.factorstale.sub-A").toStringList().isEmpty());
+    QVERIFY(page.property("paleo.page.factorstale.agg-unit-A").toStringList().isEmpty());
     const auto first=page.wellFactorParams().value("unitSelection").toMap();
-    unit.subIntervalId="sub-B";unit.subIndex=2;selection.setActiveUnit(unit);page.refreshAnalysisUnit();
+    unit.intervalId="unit-B";selection.setActiveUnit(unit);page.refreshAnalysisUnit();
     const auto second=page.wellFactorParams().value("unitSelection").toMap();
-    QVERIFY(first!=second);QCOMPARE(second.value("subIntervalId").toString(),QString("sub-B"));
-    QVERIFY(page.property("paleo.page.factorstale.sub-B").toStringList().isEmpty());
+    QVERIFY(first!=second);QCOMPARE(second.value("intervalId").toString(),QString("unit-B"));
+    QVERIFY(page.property("paleo.page.factorstale.agg-unit-B").toStringList().isEmpty());
   }
   void modelWellTabSelectsEntityInsteadOfSyntheticAsset() {
     QTemporaryDir tmp; PaleoProjectStore store; DataImportService service(&store);

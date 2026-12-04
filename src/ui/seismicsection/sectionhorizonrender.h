@@ -30,11 +30,10 @@ inline void paintSectionHorizons(QPainter& painter,const QRectF& clip,const Sect
       connected=true;
       if(!haveLabel&&clip.contains(point)){anchor=point;haveLabel=true;}
     }
-    const auto color=PaleoTheme::sectionHorizonColor(curve.name.section(QLatin1Char('/'),0,0));
-    QPen line(color,curve.internalEdge?.9:1.6);line.setCosmetic(true);
-    if(curve.provisional)line.setStyle(Qt::DashLine);
+    const auto color=PaleoTheme::sectionHorizonColor(curve.name);
+    QPen line(color,1.6);line.setCosmetic(true);
     auto halo=line;auto paper=ink.onPrimary;paper.setAlphaF(.65f);halo.setColor(paper);
-    halo.setWidthF(line.widthF()+(curve.internalEdge?.6:1.0));
+    halo.setWidthF(line.widthF()+1.0);
     painter.strokePath(path,halo);painter.strokePath(path,line);
     if(!haveLabel)continue;
     const auto text=painter.fontMetrics().elidedText(curve.name,Qt::ElideRight,std::max(1,int(clip.width()/2)));

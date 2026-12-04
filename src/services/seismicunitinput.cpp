@@ -46,7 +46,7 @@ bool readSeismicAnalysisWindow(const QString &project,const UnitSelection &unit,
   paleo::data::SeismicHorizonWindowQuery query;query.volumeId=volumeId;
   query.undeclaredTimeUnit="ms";query.undeclaredTimeType="TWT"; // current survey's explicit display convention
   query.target.schemeId=frozen.schemeId.toStdString();query.target.revision=frozen.revision.toStdString();
-  query.target.intervalId.value=frozen.intervalId.toStdString();query.target.subIntervalId.value=frozen.subIntervalId.toStdString();
+  query.target.intervalId.value=frozen.intervalId.toStdString();
   query.inlineStride=std::max(1,(info.inlineCount+63)/64);query.crosslineStride=std::max(1,(info.crosslineCount+63)/64);
   query.resampledSampleCount=16;query.computeDepthRange=false;query.maxValues=1048576;
   const QFileInfo before(QString::fromStdString(volume.dataFile));const auto size=before.size();const auto modified=before.lastModified();

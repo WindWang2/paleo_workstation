@@ -369,7 +369,7 @@ void ConstraintPage::refreshAnalysisUnit() {
     }
     horizon->hide();label->show();
     label->setText(unit.isValid()?(unit.displayName.isEmpty()?paleo::strat::layerToken(unit):unit.displayName):
-        tr("请在顶部选择地震层位单元及 S1–S4 或综合"));
+        tr("请在顶部选择相邻地震界限之间的层段"));
     child<QLabel>(this,"factorHorizonCaption")->setText(tr("当前地震层段"));
     auto *factors=child<QTableWidget>(this,"factorTable");
     for(int row=0;row<factors->rowCount();++row){

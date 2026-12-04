@@ -135,7 +135,7 @@ void TestCapabilityRound2::idwComputesReadableRaster() {
   request.parameters.insert(QStringLiteral("FIELD"), QStringLiteral("z"));
   request.parameters.insert(QStringLiteral("CELL_SIZE"), 25.0);
   request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-  request.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+  request.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
   request.inputs.insert(QStringLiteral("points"), squarePoints());
   ExecuteResult computed;
   if (background) {
@@ -168,7 +168,7 @@ void TestCapabilityRound2::idwThenContourPassesTheRaster() {
                QStringLiteral("compute-only"),
                {{QStringLiteral("FIELD"), QStringLiteral("z")}, {QStringLiteral("CELL_SIZE"), 25.0}},
                {{QStringLiteral("points_ref"), QStringLiteral("ver-points")},
-                {QStringLiteral("subinterval_id"), QStringLiteral("sub-1")},
+                {QStringLiteral("interval_id"), QStringLiteral("TOP-BASE")},
                 {QStringLiteral("points"), squarePoints()}}};
   PlanNode contour{QStringLiteral("contours|,等值线"), QStringLiteral("singlefactor.contours"), 1, QStringLiteral("LINES"),
                    QStringLiteral("compute-only"), {{QStringLiteral("CONTOUR_LEVEL"), 5.0}}, {}};
@@ -197,7 +197,7 @@ void TestCapabilityRound2::runningCancelStopsBeforePublish() {
   request.parameters.insert(QStringLiteral("FIELD"), QStringLiteral("z"));
   request.parameters.insert(QStringLiteral("CELL_SIZE"), 25.0);
   request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-  request.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+  request.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
   request.inputs.insert(QStringLiteral("points"), squarePoints());
   request.onRunning = [&](const QString &operationId) {
     paleo::capability::OperationLog log(request.operationDir);
@@ -228,7 +228,7 @@ void TestCapabilityRound2::invalidPlanStartsNoChildOperation() {
   PlanNode first{QStringLiteral("first"), QStringLiteral("constraint.idw"), 1, QStringLiteral("OUTPUT"),
                  {}, {{QStringLiteral("CELL_SIZE"), 25.0}},
                  {{QStringLiteral("points"), squarePoints()},
-                  {QStringLiteral("subinterval_id"), QStringLiteral("S1")}}};
+                  {QStringLiteral("interval_id"), QStringLiteral("TOP-BASE")}}};
   // The first node is valid; a missing downstream scalar must stop the entire
   // plan before even accepting the first child into operations.json.
   PlanNode last{QStringLiteral("last"), QStringLiteral("singlefactor.contours"), 1, QStringLiteral("LINES")};
@@ -253,7 +253,7 @@ void TestCapabilityRound2::badPointValueIsRejected() {
   request.parameters.insert(QStringLiteral("FIELD"), QStringLiteral("z"));
   request.parameters.insert(QStringLiteral("CELL_SIZE"), 25.0);
   request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-  request.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+  request.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
   QVariantList points = squarePoints();
   QVariantMap bad = points.first().toMap();
   bad.insert(QStringLiteral("z"), QStringLiteral("not-a-number"));
@@ -270,7 +270,7 @@ void TestCapabilityRound2::rasterUsesLocalGrid() {
   request.parameters.insert(QStringLiteral("FIELD"), QStringLiteral("z"));
   request.parameters.insert(QStringLiteral("CELL_SIZE"), 25.0);
   request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-  request.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+  request.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
   request.inputs.insert(QStringLiteral("points"), squarePoints());
   const ExecuteResult computed = paleo::capability::execute(request);
   QVERIFY2(computed.ok, qPrintable(computed.code));
@@ -292,7 +292,7 @@ void TestCapabilityRound2::issuedRasterDoesNotCrossDocuments() {
   request.parameters.insert(QStringLiteral("FIELD"), QStringLiteral("z"));
   request.parameters.insert(QStringLiteral("CELL_SIZE"), 25.0);
   request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-  request.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+  request.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
   request.inputs.insert(QStringLiteral("points"), squarePoints());
   const ExecuteResult computed = paleo::capability::execute(request);
   QVERIFY2(computed.ok, qPrintable(computed.code));
@@ -312,7 +312,7 @@ void TestCapabilityRound2::frozenPointsAndLinesRejectPartialRows() {
   request.parameters.insert(QStringLiteral("FIELD"), QStringLiteral("z"));
   request.parameters.insert(QStringLiteral("CELL_SIZE"), 25.0);
   request.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-  request.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+  request.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
   QVariantList points = squarePoints();
   QVariantMap incomplete = points.first().toMap();
   incomplete.remove(QStringLiteral("z"));
@@ -336,7 +336,7 @@ void TestCapabilityRound2::frozenPointsAndLinesRejectPartialRows() {
     next.parameters.insert(QStringLiteral("FIELD"), QStringLiteral("z"));
     next.parameters.insert(QStringLiteral("CELL_SIZE"), 25.0);
     next.inputs.insert(QStringLiteral("points_ref"), QStringLiteral("ver-points"));
-    next.inputs.insert(QStringLiteral("subinterval_id"), QStringLiteral("sub-1"));
+    next.inputs.insert(QStringLiteral("interval_id"), QStringLiteral("TOP-BASE"));
     next.inputs.insert(QStringLiteral("points"), squarePoints());
     next.inputs.insert(QStringLiteral("lines"), lines);
     return paleo::capability::execute(next);

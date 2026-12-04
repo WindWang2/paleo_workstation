@@ -106,7 +106,7 @@ public:
     void showArbitraryLineEditor();                    // D5.1 多段折线路径编辑器
     void showWellSideTrace();                          // D5.6 井旁道小图（最近井）
     void computeSyntheticOverlays();                   // D5.4
-    void showMajorHorizonConnections(); // Applies to the next linked section request.
+    void showHorizonConnections();
 
     // ---- D4 解释工具 ----
     const SeismicInterpretationSession &interpretationSession() const { return m_session; }
@@ -231,7 +231,6 @@ private slots:
 private:
     void updateWellTrajectories(const std::vector<SectionWellInfo> &projected,
                                 const std::vector<double> &distances);
-    bool m_majorHorizonConnectionsNext=false;
     void setupUi();
     void setupHorizonOverlayControl(QWidget *toolbar);
     void setupDisplayBar(QWidget *parent);          // D2.x 显示控制行
@@ -257,6 +256,7 @@ private:
     // 0 = 既有合同）
     qint64 m_nextSliceLimit = 0;
     QPointer<QToolButton> m_horizonOverlayToggle;
+    bool m_horizonVisibilityChosen = false;
     std::shared_ptr<const SgyVolume> m_volume;
     bool m_wellTraceBusy = false; // PW-100：井旁道异步提取在途
     // 井旁道单线提取在途任务（SeismicTaskService 通道，#773）：退出/销毁时

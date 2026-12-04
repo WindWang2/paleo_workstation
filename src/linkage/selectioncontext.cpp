@@ -14,6 +14,22 @@ SelectionContext::SelectionContext(QObject *parent) : QObject(parent) {
   qRegisterMetaType<paleo::strat::UnitSelection>();
 }
 
+bool SelectionContext::isRetiredAnalysisHorizon(const QString &horizon) const
+{
+  return !m_analysisBoundaries.contains(horizon) &&
+         (m_retiredAnalysisHorizons.contains(horizon) || paleo::strat::isRetiredLayerHorizon(horizon));
+}
+
+void SelectionContext::setAnalysisHorizonIdentities(const QSet<QString> &boundaries, const QSet<QString> &retired)
+{
+  const auto excluded = retired - boundaries;
+  if (m_analysisBoundaries == boundaries && m_retiredAnalysisHorizons == excluded)
+    return;
+  m_analysisBoundaries = boundaries;
+  m_retiredAnalysisHorizons = excluded;
+  emit analysisHorizonIdentitiesChanged();
+}
+
 void SelectionContext::setTarget(const SelectionTarget &target, const QString &origin)
 {
   // A late response for another horizon must not replace the current target.

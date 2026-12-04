@@ -6,7 +6,7 @@
 #include <QSet>
 #include <cmath>
 
-// paleo.unit_onnx_predict（unit.onnx_predict v1）：明确地层分析单元（S1–S4）
+// paleo.unit_onnx_predict（unit.onnx_predict v1）：明确地层分析单元
 // 的层段窗口 RMS → 钉权重本地 ONNX 分类推理。三段式与 tile v2 同语义：
 // prepare 冻结并物化输入（持久 operationId）、compute-only 私有推理、
 // publish 只提交已计算的 source 操作；后两段不接受重述输入。
@@ -23,11 +23,6 @@ bool safeName(const QString &name) {
          !name.contains(QLatin1Char('\\')) && !name.contains(QChar(0));
 }
 
-bool strictSubIndex(const QJsonValue &value) {
-  if (!value.isDouble()) return false;
-  const double number = value.toDouble();
-  return std::isfinite(number) && number == std::floor(number) && number >= 1 && number <= 4;
-}
 } // namespace
 
 bool isUnitOnnxTool(const QString &name) {
@@ -62,17 +57,20 @@ QString validateUnitOnnxToolArguments(const QJsonObject &arguments) {
     const auto selection = unit.toObject();
     for (auto it = selection.constBegin(); it != selection.constEnd(); ++it)
       if (!unitSelectionKeys().contains(it.key())) return QStringLiteral("unit_selection_invalid");
-    for (const auto &key : {QStringLiteral("schemeId"), QStringLiteral("intervalId"), QStringLiteral("subIntervalId")}) {
+    for (const auto &key : {QStringLiteral("schemeId"), QStringLiteral("intervalId")}) {
       const auto value = selection.value(key);
       if (!value.isString() || value.toString().isEmpty() || value.toString().size() > 256)
         return QStringLiteral("unit_selection_invalid");
     }
+    if (selection.contains(QStringLiteral("subIntervalId")) &&
+        selection.value(QStringLiteral("subIntervalId")) != QJsonValue(QStringLiteral("")))
+      return QStringLiteral("unit_selection_invalid");
     if (selection.contains(QStringLiteral("aggregate")) &&
         (!selection.value(QStringLiteral("aggregate")).isBool() ||
-         selection.value(QStringLiteral("aggregate")).toBool()))
+         !selection.value(QStringLiteral("aggregate")).toBool()))
       return QStringLiteral("unit_selection_invalid");
     if (selection.contains(QStringLiteral("subIndex")) &&
-        !strictSubIndex(selection.value(QStringLiteral("subIndex"))))
+        selection.value(QStringLiteral("subIndex")) != QJsonValue(0))
       return QStringLiteral("unit_selection_invalid");
     return QString();
   }
@@ -100,7 +98,7 @@ void appendAgentUnitOnnxTools(QVector<AiToolSpec> &specs) {
   tool.name = QLatin1String(paleo::kUnitOnnxToolName);
   tool.title = QObject::tr("地层单元 ONNX 预测");
   tool.description = QObject::tr(
-      "对明确的地层分析单元（方案内 S1–S4 子层段）从受管地震体提取 64×64 层段窗口 RMS，"
+      "对明确的地层分析单元（方案内相邻地震层位之间的完整层段）从受管地震体提取 64×64 层段窗口 RMS，"
       "交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project "
       "（local_models / version）取得精确模型名、地震体目录版本与单元引用。"
       "prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 "
@@ -121,7 +119,7 @@ void appendAgentUnitOnnxTools(QVector<AiToolSpec> &specs) {
        {QStringLiteral("pinned-value"), QStringLiteral("follow-object-head"), QStringLiteral("follow-selection")}},
       {QStringLiteral("inputs"), QStringLiteral("object"),
        QObject::tr("prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, "
-                  "unit_selection: {schemeId, revision?, intervalId, subIntervalId, subIndex, aggregate:false}}；"
+                  "unit_selection: {schemeId, revision?, intervalId}}；"
                   "compute-only/publish：{source_operation_id}（继承输入不可重述）"),
        true, {}},
   };

@@ -92,7 +92,7 @@ private:
     }
     const auto options=paleo::strat::selectorOptions(scheme);
     if (options.isEmpty())return nullptr;
-    selection.setActiveUnit(paleo::strat::makeSelection(scheme,options.front().intervalId,1));
+    selection.setActiveUnit(paleo::strat::makeSelection(scheme,options.front().intervalId));
     data.closeProject();
     if (!selection.activeUnit().isValid() || selection.activeUnit().revision.isEmpty())return nullptr;
     const auto key=paleo::strat::analysisLayerKey(selection.activeUnit());
@@ -162,9 +162,11 @@ private slots:
     const int violationsBefore = DataCatalog::threadViolationCount();
 
     PaleoTaskService taskSvc(&f.store);
+    const auto analysisUnit = selection.activeUnit();
     PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
     win.attachWorkflows(&wf, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
+    selection.setActiveUnit(analysisUnit);
     auto *predictPage = win.findChild<PredictPage *>();
     QVERIFY(predictPage);
 
@@ -221,9 +223,11 @@ private slots:
     PredictionWorkflow wf(&f.proc, &f.layers);
     wf.setCatalog(&f.catalog, f.dir.path());
     PaleoTaskService taskSvc(&f.store);
+    const auto analysisUnit = selection.activeUnit();
     PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
     win.attachWorkflows(&wf, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
+    selection.setActiveUnit(analysisUnit);
     auto *predictPage = win.findChild<PredictPage *>();
     QVERIFY(predictPage);
 

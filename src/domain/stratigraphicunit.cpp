@@ -2,6 +2,7 @@
 #include "stratigraphicunit.h"
 
 #include <QCryptographicHash>
+#include <QJsonValue>
 #include <QRegularExpression>
 #include <QVariantMap>
 
@@ -12,7 +13,7 @@ QString cacheKey( const UnitSelection &selection, const QString &unitFingerprint
 {
   if ( !selection.isValid() )
     return {};
-  const QString unit = selection.aggregate ? QStringLiteral( "agg:" ) + selection.intervalId : selection.subIntervalId;
+  const QString unit = QStringLiteral( "agg:" ) + selection.intervalId;
   const QByteArray text = QStringList{ selection.schemeId, selection.revision, unit, unitFingerprint, parameterSha256 }
                             .join( QChar( 0x1f ) )
                             .toUtf8();
@@ -23,7 +24,34 @@ QString layerToken( const UnitSelection &selection )
 {
   if ( !selection.isValid() )
     return {};
-  return selection.aggregate ? QStringLiteral( "agg-" ) + selection.intervalId : selection.subIntervalId;
+  return QStringLiteral( "agg-" ) + selection.intervalId;
+}
+
+bool isRetiredLayerHorizon( const QString &horizon )
+{
+  static const QRegularExpression generated( QStringLiteral( R"(^sub-[0-9a-f]{16}$)" ) );
+  return generated.match( horizon ).hasMatch();
+}
+
+bool isRetiredAnalysisResult( const QVariantMap &metadata )
+{
+  const auto retiredUnit = []( const QVariantMap &unit ) {
+    return !unit.value( QStringLiteral( "subIntervalId" ) ).toString().isEmpty() ||
+           unit.value( QStringLiteral( "subIndex" ) ).toInt() > 0;
+  };
+  if ( retiredUnit( metadata.value( QStringLiteral( "unitSelection" ) ).toMap() ) ||
+       retiredUnit( metadata.value( QStringLiteral( "algorithm_parameters" ) ).toMap()
+                      .value( QStringLiteral( "unitSelection" ) ).toMap() ) )
+    return true;
+  const auto sub = metadata.value( QStringLiteral( "subIntervalId" ) ).toString();
+  // Older composition versions copied the plain horizon name into subIntervalId.
+  if ( !sub.isEmpty() && ( !metadata.value( QStringLiteral( "intervalId" ) ).toString().isEmpty() ||
+                           isRetiredLayerHorizon( sub ) ) )
+    return true;
+  for ( const auto key : { "horizon", "source_horizon", "analysisLayerKey" } )
+    if ( isRetiredLayerHorizon( metadata.value( QLatin1String( key ) ).toString() ) )
+      return true;
+  return false;
 }
 
 LabelClassification classifyLabel( const QString &label, const QStringList &orderedBoundaries )
@@ -38,7 +66,7 @@ LabelClassification classifyLabel( const QString &label, const QStringList &orde
     out.top = text;
     return out;
   }
-  static const QRegularExpression re( QStringLiteral( R"(^(.+?)\s*[-–—~]\s*(.+?)(?:\s*/\s*S([1-4]))?$)" ) );
+  static const QRegularExpression re( QStringLiteral( R"(^(.+?)\s*[-–—~]\s*(.+?)$)" ) );
   const auto m = re.match( text );
   if ( !m.hasMatch() )
     return out;
@@ -53,22 +81,8 @@ LabelClassification classifyLabel( const QString &label, const QStringList &orde
     out.kind = LabelKind::NonAdjacent;
     return out;
   }
-  if ( !m.captured( 3 ).isEmpty() )
-  {
-    out.kind = LabelKind::SubInterval;
-    out.subIndex = m.captured( 3 ).toInt();
-  }
-  else
-    out.kind = LabelKind::Interval;
+  out.kind = LabelKind::Interval;
   return out;
-}
-
-bool requiresSubInterval( const QString &resultKind )
-{
-  static const QStringList kinds{ QStringLiteral( "well_facies" ), QStringLiteral( "seismic_facies" ),
-                                  QStringLiteral( "single_factor" ), QStringLiteral( "map" ),
-                                  QStringLiteral( "thickness" ), QStringLiteral( "well_tie" ) };
-  return kinds.contains( resultKind );
 }
 
 QVector<QPair<QString, QString>> adjacentIntervals( const QStringList &orderedBoundaries )
@@ -87,11 +101,7 @@ QVariantMap toMap( const UnitSelection &selection )
   m.insert( QStringLiteral( "schemeId" ), selection.schemeId );
   m.insert( QStringLiteral( "revision" ), selection.revision );
   m.insert( QStringLiteral( "intervalId" ), selection.intervalId );
-  if ( !selection.aggregate )
-    m.insert( QStringLiteral( "subIntervalId" ), selection.subIntervalId );
   m.insert( QStringLiteral( "aggregate" ), selection.aggregate );
-  if ( selection.subIndex > 0 )
-    m.insert( QStringLiteral( "subIndex" ), selection.subIndex );
   if ( !selection.displayName.isEmpty() )
     m.insert( QStringLiteral( "displayName" ), selection.displayName );
   if ( !selection.topBoundary.isEmpty() )
@@ -104,11 +114,26 @@ QVariantMap toMap( const UnitSelection &selection )
 UnitSelection fromMap( const QVariantMap &map )
 {
   UnitSelection s;
+  for ( const auto name : { "schemeId", "intervalId", "revision", "subIntervalId" } )
+  {
+    const QLatin1String key( name );
+    if ( map.contains( key ) && map.value( key ).metaType().id() != QMetaType::QString )
+      return {};
+  }
+  if ( map.contains( QStringLiteral( "aggregate" ) ) &&
+       map.value( QStringLiteral( "aggregate" ) ).metaType().id() != QMetaType::Bool )
+    return {};
+  if ( map.contains( QStringLiteral( "subIndex" ) ) )
+  {
+    const auto index = QJsonValue::fromVariant( map.value( QStringLiteral( "subIndex" ) ) );
+    if ( !index.isDouble() || index.toDouble() != 0 )
+      return {};
+  }
   s.schemeId = map.value( QStringLiteral( "schemeId" ) ).toString();
   s.revision = map.value( QStringLiteral( "revision" ) ).toString();
   s.intervalId = map.value( QStringLiteral( "intervalId" ) ).toString();
   s.subIntervalId = map.value( QStringLiteral( "subIntervalId" ) ).toString();
-  s.aggregate = map.value( QStringLiteral( "aggregate" ) ).toBool();
+  s.aggregate = map.value( QStringLiteral( "aggregate" ), true ).toBool();
   s.subIndex = map.value( QStringLiteral( "subIndex" ) ).toInt();
   s.displayName = map.value( QStringLiteral( "displayName" ) ).toString();
   s.topBoundary = map.value( QStringLiteral( "topBoundary" ) ).toString();

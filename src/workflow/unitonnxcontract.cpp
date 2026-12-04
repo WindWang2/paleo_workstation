@@ -44,19 +44,18 @@ bool boundedText(const QString &value, int maximum) {
          !value.contains('\n') && !value.contains('\r');
 }
 
-// 冻结单元必须是方案内具体 S1–S4 子层段（freezeAnalysisUnit 的产出形态）：
-// 具体 revision、无 aggregate、subIndex 1..4。显示名字段允许存在但不参与身份。
+// 冻结单元必须是方案内相邻地震层位之间的完整层段（freezeAnalysisUnit 的产出形态）：
+// 固定的 revision 和完整层段身份。显示名字段允许存在但不参与身份。
 bool frozenUnitShape(const QJsonObject &unit) {
   const QStringList allowed{"schemeId", "revision", "intervalId", "subIntervalId",
                             "aggregate", "subIndex", "displayName", "topBoundary", "bottomBoundary"};
   for (auto it = unit.constBegin(); it != unit.constEnd(); ++it)
     if (!allowed.contains(it.key())) return false;
   const auto selection = paleo::strat::fromMap(unit.toVariantMap());
-  if (!selection.isValid() || selection.aggregate || selection.revision.isEmpty() ||
-      selection.subIndex < 1 || selection.subIndex > paleo::strat::kSubIntervalCount)
+  if (!selection.isValid() || selection.revision.isEmpty())
     return false;
   return unit.value("revision").isString() && unit.value("intervalId").isString() &&
-         unit.value("subIntervalId").isString() && unit.value("schemeId").isString();
+         unit.value("schemeId").isString();
 }
 
 QJsonObject hashBody(const QJsonObject &plan) {

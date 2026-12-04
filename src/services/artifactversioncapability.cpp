@@ -20,13 +20,13 @@ QJsonObject frozenUnit(const paleo::strat::UnitSelection &unit, bool &truncated)
   if (!unit.isValid() || unit.revision.isEmpty()) return {};
   // Never shorten an identifier into a different, seemingly valid reference.
   if (unit.schemeId.size() > 256 || unit.revision.size() > 256 ||
-      unit.intervalId.size() > 256 || unit.subIntervalId.size() > 256) {
+      unit.intervalId.size() > 256) {
     truncated = true;
     return {};
   }
   truncated |= unit.displayName.size() > 256;
   return {{"schemeId",unit.schemeId},{"revision",unit.revision},{"intervalId",unit.intervalId},
-          {"subIntervalId",unit.subIntervalId},{"aggregate",unit.aggregate},{"displayName",unit.displayName.left(256)}};
+          {"aggregate",true},{"displayName",unit.displayName.left(256)}};
 }
 }
 QString ArtifactVersionCapability::id() {return QStringLiteral("catalog.version.describe.v1");}

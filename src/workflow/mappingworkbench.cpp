@@ -488,11 +488,8 @@ bool MappingWorkbench::ready(const QString &h, QString *error, const paleo::stra
     paleo::data::StratigraphicScheme scheme;
     if(unit.revision.isEmpty()){fail(error,tr("请先选择有效编图层位"));return false;}
     if(!paleo::strat::loadProjectSchemeFromDir(m_dir,unit.schemeId,unit.revision,scheme,nullptr,error))return false;
-    const auto *sub=paleo::data::framework::findSubInterval(scheme,{unit.subIntervalId.toStdString()});
-    const bool valid=unit.aggregate
-        ? paleo::data::framework::findInterval(scheme,{unit.intervalId.toStdString()})!=nullptr
-        : sub && sub->interval.value==unit.intervalId.toStdString();
-    if(!valid) {
+    const auto *interval = paleo::data::framework::findInterval(scheme,{unit.intervalId.toStdString()});
+    if(!unit.isValid() || !interval || interval->status!="valid") {
       fail(error,tr("请先选择有效编图层位"));return false;
     }
   }
@@ -696,6 +693,8 @@ QVariantList MappingWorkbench::products(const QString &h) const {
     // 无层位声明（井位/测区/底图）在任何视图都保留。
     const auto v = versionForLayer(d.layerId);
     const auto e = v.extra;
+    if (m_retiredAnalysisHorizons.contains(d.horizon) || paleo::strat::isRetiredLayerHorizon(d.horizon) ||
+        paleo::strat::isRetiredAnalysisResult(e)) continue;
     // Current aliases remain in the layer tree; the result list shows one row
     // per immutable version plus each writable draft.
     if (e.value("mapping_product").toBool() &&

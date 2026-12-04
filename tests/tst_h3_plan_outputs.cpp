@@ -85,7 +85,7 @@ PlanNode idwNode(const QString &id = QStringLiteral("idw")) {
   return {id, QStringLiteral("constraint.idw"), 1, QStringLiteral("OUTPUT"), QStringLiteral("compute-only"),
           {{QStringLiteral("FIELD"), QStringLiteral("z")}, {QStringLiteral("CELL_SIZE"), 25.0}},
           {{QStringLiteral("points"), idwPoints()}, {QStringLiteral("points_ref"), QStringLiteral("v-points")},
-           {QStringLiteral("subinterval_id"), QStringLiteral("S1")}}};
+           {QStringLiteral("interval_id"), QStringLiteral("TOP-BASE")}}};
 }
 
 PlanNode contourNode(const QString &id, double level) {

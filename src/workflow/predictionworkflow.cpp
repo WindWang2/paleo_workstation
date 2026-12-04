@@ -365,9 +365,9 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
 
   // P4-W2（#972 预测入口）：带 unitSelection 的预测先冻结有效分析单元——
   // 结果键从冻结单元产生，不再采信调用方 analysisLayerKey/horizon 字符串；
-  // Boundary（如 T70）、伪造 S 编号、不支持的 aggregate 由 freezeAnalysisUnit
+  // Boundary（如 T70）和历史小层由 freezeAnalysisUnit
   // 的方案校验拒绝，显示名不参与身份。无单元的调用：onnx 引擎在下方分支
-  // 前置拒绝（正式地质预测必须落在 S1–S4 分析单位上；无单元张量调用不经
+  // 前置拒绝（正式地质预测必须落在 完整地震层段上；无单元张量调用不经
   // 正式发布入口，低层 PaleoOnnxService::runTensor* 按原合同独立可用）；
   // Processing 引擎维持 legacy 可选单元合同（生产 UI 恒带单元；多输入算法
   // 的单元化语义属因子链，不在本任务改写）。
@@ -400,12 +400,11 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
   }
   else
   {
-    // #972：工程已有地层方案时，正式预测（seismic_facies）必须冻结子层单元；
+    // 工程已有地层方案时，正式预测（seismic_facies）必须冻结完整层段；
     // 无方案的 legacy 工区仍可用层位名作为只读兼容键。
-    if ( paleo::strat::requiresSubInterval( QStringLiteral( "seismic_facies" ) )
-         && paleo::constraint_identity::projectHasAnalysisScheme( m_projectDir ) )
+    if ( paleo::constraint_identity::projectHasAnalysisScheme( m_projectDir ) )
     {
-      const QString msg = tr( "预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果" );
+      const QString msg = tr( "预测须先选定方案内实际顶底界之间的完整层段；层位名不可驱动正式成果" );
       paleo::workflow_detail::setError( error, msg );
       emit predictionFailed( horizon, msg );
       return false;
@@ -452,7 +451,7 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
     // 无单元成果保持只读兼容，不迁移）。共享段的空 unitSelection map 走
     // legacy 路径（不冻结），这里以「冻结结果非空」为准拒绝。
     if ( job->params.value( QStringLiteral( "unitSelection" ) ).toMap().isEmpty() )
-      return fail( tr( "正式 ONNX 预测需要先冻结分析单元（方案内具体子层段 S1–S4）；"
+      return fail( tr( "正式 ONNX 预测需要先冻结分析单元（方案内相邻地震层位之间的层段）；"
                        "未带单元的张量调用不产生工区预测成果" ) );
 
     // P4-W1：准入探测前置（与 compute/loadModelMeta、预测页同一诊断）——

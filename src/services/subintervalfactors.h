@@ -22,7 +22,7 @@ namespace paleo::domain
 class LithoLexicon;
 }
 
-// services/ — 子层段砂地比/井相/地震相成果：取数、分类、写入 Data Service、编图证据行。
+// services/ — 层段砂地比/井相/地震相成果：取数、分类、写入 Data Service、编图证据行。
 namespace paleo::strat
 {
 
@@ -33,19 +33,6 @@ qlonglong stableWellKey( const QString &entityId );
 // sandIn：优先 lexicon.isSand(litho)，否则名称含「砂」/Sand。
 std::optional<double> sandThicknessInRange( const QVector<wellsection::LithoSegment> &segments, double topMd,
                                             double bottomMd, const paleo::domain::LithoLexicon *lexicon );
-
-// 在已提交方案上解析井 × 子层段深度窗并合成砂地比；失败时 metrics.ok=false。
-SandRatioMetrics sandRatioForWellSubInterval( const paleo::data::StratigraphicScheme &scheme,
-                                              const QString &subIntervalId, qlonglong wellId,
-                                              const QVector<wellsection::LithoSegment> &segments,
-                                              const paleo::domain::LithoLexicon *lexicon = nullptr,
-                                              const SandRatioBins &bins = {} );
-
-// 无已提交方案时：由父单元顶底 + 子层段序号（1..4）等比窗合成砂地比（provisional）。
-SandRatioMetrics sandRatioForProvisionalSub( double parentTopMd, double parentBottomMd, int subIndex1to4,
-                                             const QVector<wellsection::LithoSegment> &segments,
-                                             const paleo::domain::LithoLexicon *lexicon = nullptr,
-                                             const SandRatioBins &bins = {} );
 
 struct BindResult
 {
@@ -83,7 +70,7 @@ struct AutoBindReport
 
 // 单因素提取收口：当 UnitSelection 有效且工程有 area-model 时，对 contributing
 // 井行自动 bindSandRatioFactor + bindWellFaciesFromSandRatio。
-// 深度窗优先行内 windowTopMd/windowBottomMd；否则用 parentTop/Bottom+subIndex 等比窗。
+// 深度窗优先行内 windowTopMd/windowBottomMd；否则使用给定的完整顶底深度。
 // DS 不可用或选择无效 → attempted=false，不抛错（提取本身已成功）。
 AutoBindReport autoBindSandRatioExtraction( const QString &projectDir, const UnitSelection &sel,
                                             const QVariantList &rows, const QString &assetRef,
@@ -184,7 +171,7 @@ struct PagedLabeledChoices
 PagedLabeledChoices pageLabeledChoices( const QVector<LabeledIdChoice> &all, const QString &filter, int page,
                                         int pageSize = kSchemeRevisionPageSize );
 
-// 按 UnitSelection（四等分小层 S1..S4 或父层位）从工程 DataService 读取逐道变时窗/变深窗地震数据。
+// 按 UnitSelection 指定的完整层段从工程 DataService 读取逐道变时窗/变深窗地震数据。
 bool queryProjectSeismicHorizonWindow( const QString &projectDir, const UnitSelection &sel,
                                        paleo::data::SeismicHorizonWindowQuery query,
                                        paleo::data::SeismicHorizonWindowResult &out,
@@ -196,7 +183,7 @@ bool listProjectStratigraphicTracks( const QString &projectDir,
                                      std::vector<paleo::data::StratigraphicTrackDescriptor> &out,
                                      QString *error = nullptr );
 
-// 按地层/四等分小层从工程 DataService 提取单井或多井测井曲线与辅助层段道切片。
+// 按完整地震层段从工程 DataService 提取单井或多井测井曲线与辅助层段道切片。
 bool queryProjectWellLogsByStratigraphy( const QString &projectDir,
                                          const paleo::data::WellIntervalLogQuery &query,
                                          std::vector<paleo::data::WellStratigraphicLogSlice> &out,

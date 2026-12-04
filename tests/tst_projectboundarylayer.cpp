@@ -44,7 +44,7 @@ private slots:
     QVERIFY2(layer, qPrintable(error)); QCOMPARE(layer->customProperty("paleoLayerId").toString(), boundaryId);
     QVERIFY(!qobject_cast<QgsVectorLayer *>(layer)->supportsEditing());
     QCOMPARE(service.instantiate(boundaryId), layer); QCOMPARE(QgsProject::instance()->mapLayers().size(), 1);
-    service.setActiveHorizon("T30-T32-S1"); service.setActiveHorizon("T70-T72-S1");
+    service.setActiveHorizon("agg-T30-T32"); service.setActiveHorizon("agg-T70-T72");
     QCOMPARE(service.instantiate(boundaryId), layer); QCOMPARE(QgsProject::instance()->mapLayers().size(), 1);
     const auto qgz = tmp.filePath("project.qgz"); QVERIFY(QgsProject::instance()->write(qgz));
     QVERIFY(QgsProject::instance()->read(qgz));

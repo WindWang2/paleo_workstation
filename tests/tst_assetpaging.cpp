@@ -262,7 +262,7 @@ private slots:
     QVERIFY(dir.isValid());
     DataImportService importer;
     importer.setProjectDir(dir.path());
-    const QString horizon = QStringLiteral("T70-T72-S1");
+    const QString horizon = QStringLiteral("agg-T70-T72");
     const auto historical = [&](const QString &name) {
       const QVariantMap layer{{"version_id", "source"}, {"title", name}};
       const QVariantMap context{{"horizon", horizon}, {"layers", QVariantList{layer, layer}}};

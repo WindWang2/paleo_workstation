@@ -37,6 +37,11 @@ void bindWorkbenchPageHorizon(MappingWorkbenchPage *page, SelectionContext *sele
 
 void PaleoMainWindow::bindWorkbenchSelection(MappingWorkbench *workbench) {
   if (m_selection) {
+    const auto syncRetired = [this, workbench] {
+      workbench->setRetiredAnalysisHorizons(m_selection->retiredAnalysisHorizons());
+    };
+    syncRetired();
+    connect(m_selection, &SelectionContext::analysisHorizonIdentitiesChanged, workbench, syncRetired);
     workbench->setAnalysisUnit(m_selection->activeUnit());
     connect(m_selection, &SelectionContext::activeUnitChanged,
             workbench, &MappingWorkbench::setAnalysisUnit);

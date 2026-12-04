@@ -7,6 +7,7 @@
 // 分相语义与机器可处理错误。装配走生产 bindChatToolRunner（app/aiwiring.cpp），
 // 与产品同源；单元/地震/模型夹具与 tst_p4_onnx_prediction 同口径。
 #include <QtTest>
+#include <array>
 #include "fixtures/documentsourcefixture.h"
 #include "app/aiwiring.h"
 #include "app/capabilityhostwiring.h"
@@ -117,16 +118,16 @@ struct Fixture
     paleo::data::ParsedFile parsed;
     parsed.kind = "test";
     parsed.status = "parsed";
-    for (int k = 0; k < 2; ++k)
+    for (int k = 0; k < 3; ++k)
     {
       paleo::data::SeismicHorizon h;
-      h.horizonName = k ? "B" : "A";
+      h.horizonName = std::array{"A", "B", "C"}[k];
       h.timeUnit = "ms";
       h.timeType = "TWT";
       for (int il = 100; il < 104; ++il)
         for (int xl = 2000; xl < 2004; ++xl)
           h.points.push_back({il, xl, double((xl - 2000) * 10), double((il - 100) * 20),
-                              il == 101 && xl == 2001 ? NAN : (80.0 + k * 80.0)});
+                              il == 101 && xl == 2001 ? NAN : (80.0 + k * 40.0)});
       parsed.horizons.push_back(h);
     }
     long long id = 0;
@@ -135,9 +136,9 @@ struct Fixture
                                parsed, id, detail))
       return false;
     WellTopTable tops;
-    tops[17] = {{QStringLiteral("A"), 1000}, {QStringLiteral("B"), 1080}};
+    tops[17] = {{QStringLiteral("A"), 1000}, {QStringLiteral("B"), 1040}, {QStringLiteral("C"), 1080}};
     auto draft = draftScheme(QStringLiteral("i2"), QStringLiteral("test"),
-                             {QStringLiteral("A"), QStringLiteral("B")}, tops);
+                             {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}, tops);
     std::vector<paleo::data::DataEntry> horizons;
     if (!ds.listData("horizons", 0, horizons, detail))
       return false;
@@ -149,9 +150,9 @@ struct Fixture
     return ds.commitStratigraphicScheme(draft, {}, scheme, issues, detail);
   }
 
-  UnitSelection unit(int subIndex = 1) const
+  UnitSelection unit(int index = 1) const
   {
-    return makeSelection(scheme, selectorOptions(scheme).first().intervalId, subIndex);
+    return makeSelection(scheme, selectorOptions(scheme).at(index-1).intervalId);
   }
 
   // 把地震体登记为 catalog 的 RAW 未受管版本（受管血缘锚点，P4 同口径）。
@@ -269,10 +270,10 @@ struct Fixture
     return out;
   }
 
-  QJsonObject unitInputs(int subIndex = 1)
+  QJsonObject unitInputs(int index = 1)
   {
     return QJsonObject{{"model", "seg3"}, {"seismic_version_id", seismicVersionId},
-                       {"unit_selection", QJsonObject::fromVariantMap(toMap(unit(subIndex)))}};
+                       {"unit_selection", QJsonObject::fromVariantMap(toMap(unit(index)))}};
   }
 
   QJsonObject phase(const QString &key, const QString &phaseName, const QJsonObject &inputs,
@@ -284,9 +285,9 @@ struct Fixture
     return call(kTool, args);
   }
 
-  QJsonObject prepare(const QString &key, int subIndex = 1, const QJsonObject &extra = {})
+  QJsonObject prepare(const QString &key, int index = 1, const QJsonObject &extra = {})
   {
-    return phase(key, kPrepare, unitInputs(subIndex), extra);
+    return phase(key, kPrepare, unitInputs(index), extra);
   }
 
   QJsonObject inherit(const QString &key, const QString &phaseName, const QString &source)
@@ -315,8 +316,7 @@ private slots:
     QCOMPARE(spec.exposure, CapabilityExposure::Callable);
     // Pi bridge 与 builtin 共用同一份工具快照：单工具 schema 预算 16 KiB。
     QVERIFY(QJsonDocument(spec.toJsonSchema()).toJson(QJsonDocument::Compact).size() < 16 * 1024);
-    const QJsonObject unit{{"schemeId", "s"}, {"intervalId", "i"}, {"subIntervalId", "S1"}, {"subIndex", 1},
-                           {"aggregate", false}};
+    const QJsonObject unit{{"schemeId", "s"}, {"revision", "r1"}, {"intervalId", "i"}};
     const QJsonObject goodInputs{{"model", "seg3"}, {"seismic_version_id", "v1"}, {"unit_selection", unit}};
     const auto prepare = [&](QJsonValue inputs, QJsonObject extra = {}) {
       QJsonObject args{{"client_request_id", "k"}, {"publish_intent", kPrepare}, {"inputs", inputs}};
@@ -346,7 +346,7 @@ private slots:
     accepted(prepare(goodInputs));
     accepted(prepare(goodInputs, QJsonObject{{"contract_version", 1}, {"binding_mode", "pinned-value"}}));
     // 显示字段合法但不参与身份（宿主按方案派生/核验）。
-    accepted(prepare(withUnit({{"displayName", "T70–T71/S2"}, {"topBoundary", "A"}, {"bottomBoundary", "B"}})));
+    accepted(prepare(withUnit({{"displayName", "T70–T71"}, {"topBoundary", "A"}, {"bottomBoundary", "B"}})));
     // 自授权/路径/脚本/任意 handler：都不是本工具的参数。
     for (const auto &key : {QStringLiteral("approved"), QStringLiteral("actor"), QStringLiteral("caller_scope"),
                             QStringLiteral("parameters"), QStringLiteral("output_path"), QStringLiteral("model_path"),
@@ -364,15 +364,15 @@ private slots:
     rejected(prepare(QJsonObject{{"model", "seg3"}, {"seismic_version_id", ""}, {"unit_selection", unit}}));
     rejected(prepare(QJsonObject{{"model", "seg3"}, {"seismic_version_id", "v1"}, {"unit_selection", "T70"}}));
     // 单元形状：必须是方案内具体 S1–S4 子段；声称已核验/给图层键都不构成证据。
-    rejected(prepare(withUnit({{"aggregate", true}})));
-    rejected(prepare(withUnit({}, true)));  // 整个 Interval（无子段）
-    rejected(prepare(withUnit({{"subIndex", 0}})));
+    accepted(prepare(withUnit({{"aggregate", true}})));
+    rejected(prepare(withUnit({{"intervalId", ""}})));
+    accepted(prepare(withUnit({{"subIndex", 0}})));
     rejected(prepare(withUnit({{"subIndex", 5}})));
     rejected(prepare(withUnit({{"subIndex", 2.5}})));
     rejected(prepare(withUnit({{"subIndex", "2"}})));  // 文本整数只属宿主内部宽松档
     rejected(prepare(withUnit({{"verified", true}})));
     rejected(prepare(withUnit({{"analysisLayerKey", "T70"}})));
-    rejected(prepare(withUnit({{"subIntervalId", ""}})));
+    rejected(prepare(withUnit({{"subIntervalId", "retired-child"}})));
     // 阶段/请求号/版本/绑定模式。
     rejected(QJsonObject{{"client_request_id", "k"}, {"publish_intent", "execute"}, {"inputs", goodInputs}});
     rejected(QJsonObject{{"client_request_id", "k"}, {"inputs", goodInputs}});
@@ -438,7 +438,7 @@ private slots:
     QVERIFY(replay.value("toolOk").toBool());
     QCOMPARE(replay.value("operationId").toString(), prepareId);
     QCOMPARE(f.get(prepareId).value("computeCount").toInt(), 0);
-    // 同键异图（换成 S2）→ 冲突，且不产生第二个 prepare。
+    // 同键异图（更换层段）→ 冲突，且不产生第二个 prepare。
     const auto conflict = f.prepare("p1", 2);
     QVERIFY(!conflict.value("toolOk").toBool());
     QCOMPARE(conflict.value("code").toString(), QStringLiteral("idempotency_conflict"));
@@ -705,10 +705,10 @@ private slots:
       return inputs;
     };
     // aggregate / 整个 Interval：工具形状闸即拒。
-    QVERIFY(!f.phase("bad1", kPrepare, withUnit({{"aggregate", true}, {"subIndex", 0}}, true))
+    QVERIFY(!f.phase("bad1", kPrepare, withUnit({{"intervalId", ""}}, true))
                 .value("toolOk")
                 .toBool());
-    QVERIFY(!f.phase("bad2", kPrepare, withUnit({{"subIndex", 0}}, true)).value("toolOk").toBool());
+    QVERIFY(!f.phase("bad2", kPrepare, withUnit({{"schemeId", ""}}, true)).value("toolOk").toBool());
     // subIndex 越界：工具表面即拒（error 文本，无 code、无 operation）。
     const auto shapeRejected = f.phase("bad3", kPrepare, withUnit({{"subIndex", 9}}));
     QVERIFY(!shapeRejected.value("toolOk").toBool());
@@ -717,7 +717,7 @@ private slots:
     // 形状合法但方案里不存在的子段 id：物化段 freezeAnalysisUnit 拒绝——没有
     // operation 产物，错误是机器码。
     const auto forged = f.phase(
-        "bad4", kPrepare, withUnit({{"subIntervalId", f.unit().subIntervalId + QStringLiteral("-forged")}}));
+        "bad4", kPrepare, withUnit({{"intervalId", f.unit().intervalId + QStringLiteral("-forged")}}));
     QVERIFY(!forged.value("toolOk").toBool());
     QCOMPARE(forged.value("code").toString(), QStringLiteral("unit_selection_invalid"));
     QVERIFY(forged.value("operationId").toString().isEmpty());
@@ -787,7 +787,7 @@ private slots:
     QVERIFY2(recovered.value("toolOk").toBool(), qPrintable(text(recovered)));
   }
 
-  // 合法 S1 与 S2、同一地震来源和模型：各自冻结单元身份；有效 mask 与真实
+  // 两个相邻层段、同一地震来源和模型：各自冻结单元身份；有效 mask 与真实
   // SeismicUnitInput 一致（validCells 对拍），父引用只含实际来源。
   void siblingUnitsMatchTheRealServiceThroughTheChain()
   {
@@ -807,7 +807,7 @@ private slots:
       const auto direct = prepareSeismicUnitInput(f.data.project, units[index], f.seismicSource, {});
       QVERIFY2(direct.error.isEmpty(), qPrintable(direct.error));
       QCOMPARE(computed.value("validCells").toInt(), direct.validCells);
-      QCOMPARE(computed.value("unitKey").toString(), units[index].subIntervalId);
+      QCOMPARE(computed.value("unitKey").toString(), layerToken(units[index]));
       QCOMPARE(computed.value("sourceVersionId").toString(), f.seismicVersionId);
       QCOMPARE(computed.value("modelSha256").toString(), PaleoOnnxService::sha256OfFile(f.modelPath()));
     }

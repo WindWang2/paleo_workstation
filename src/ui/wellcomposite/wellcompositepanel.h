@@ -201,7 +201,7 @@ public:
 
 signals:
   void previewVisibilityChanged(bool visible);
-  void boundaryDepthEdited(const QString &name, double md);
+  void boundaryDepthEdited(const QString &name, double md, bool freePlacement);
   void faciesDataChanged(const WellComposite::ComprehensiveWellData &data);
   void faciesPredictionRequested();
   void faciesCancelRequested();
@@ -248,7 +248,7 @@ private slots:
   void onTrackVisibilityChanged(int trackIndex);        // D1.10 + D1.8 记忆
   void onTrackOrderOrWidthChanged();                    // D1.8 记忆
   void onBookmarkMenuAboutToShow();                     // D2.6
-  void onMarkerMoved(const QString &name, double newDepth); // D3.1 接编辑栈
+  void onMarkerMoved(const QString &name, double newDepth, bool freePlacement); // D3.1 接编辑栈
 
 private:
   void setupPreviewFooter(QBoxLayout *root);

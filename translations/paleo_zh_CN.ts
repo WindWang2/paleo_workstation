@@ -5914,7 +5914,12 @@
         <source>约束库缺少坐标系：无法把硬屏障变换到计算域栅格化</source>
         <translation>约束库缺少坐标系：无法把硬屏障变换到计算域栅格化</translation>
     </message>
-  </context>
+      <message>
+        <location filename="../../src/workflow/constraintfactorjobs_factor.cpp" line="1094"/>
+        <source>参与井点写入失败</source>
+        <translation>参与井点写入失败</translation>
+    </message>
+</context>
 <context>
     <name>CrossplotSources</name>
     <message>
@@ -15060,7 +15065,17 @@ Crossline: %3 ~ %4</source>
         <location filename="../../src/workflow/mapversioncontroller.cpp" line="515"/>
         <source>引用保留未完成</source>
         <translation>引用保留未完成</translation>
-    </message></context>
+    </message>    <message>
+        <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="234"/>
+        <source>地图快照需要任务服务，已拒绝在界面线程降级保存</source>
+        <translation>地图快照需要任务服务，已拒绝在界面线程降级保存</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="562"/>
+        <source>地图快照需要任务服务，已拒绝在界面线程降级发布</source>
+        <translation>地图快照需要任务服务，已拒绝在界面线程降级发布</translation>
+    </message>
+</context>
 <context>
     <name>MappingBaseMapSelector</name>
 
@@ -44352,7 +44367,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/ai/chat/unitonnxtools.cpp" line="121"/>
         <source>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</source>
         <translation>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</translation>
-    </message></context>
+    </message>    <message>
+        <location filename="../../src/services/jobrunner.h" line="28"/>
+        <source>任务异常</source>
+        <translation>任务异常</translation>
+    </message>
+    <message>
+        <location filename="../../src/services/jobrunner.h" line="48"/>
+        <location filename="../../src/services/jobrunner.h" line="59"/>
+        <source>未命名异常</source>
+        <translation>未命名异常</translation>
+    </message>
+</context>
 <context>
     <name>QgisCanvasController</name>
     <message>
@@ -49419,6 +49445,160 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>MD 井道显示不需要时深或测斜；未选择关系的提示仅影响井震联合计算，不表示原始资料不存在。</source>
         <translation>MD 井道显示不需要时深或测斜；未选择关系的提示仅影响井震联合计算，不表示原始资料不存在。</translation>
     </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage.cpp" line="57"/>
+        <source>置信度</source>
+        <translation>置信度</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage.cpp" line="91"/>
+        <source>
+置信度：%1（非概率）</source>
+        <translation>
+置信度：%1（非概率）</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage.cpp" line="95"/>
+        <source>
+候选：%1 m · 证据 %2（非概率）</source>
+        <translation>
+候选：%1 m · 证据 %2（非概率）</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="84"/>
+        <source>Web 聚类…</source>
+        <translation>Web 聚类…</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="85"/>
+        <source>Web 层序</source>
+        <translation>Web 层序</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="87"/>
+        <source>请先勾选参与层序复现的井</source>
+        <translation>请先勾选参与层序复现的井</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="91"/>
+        <source>Web 连井</source>
+        <translation>Web 连井</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="91"/>
+        <source>请至少勾选两口井进行连井复现</source>
+        <translation>请至少勾选两口井进行连井复现</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="46"/>
+        <source>请至少勾选两口井后进行 Web 聚类</source>
+        <translation>请至少勾选两口井后进行 Web 聚类</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="48"/>
+        <source>Web 井群分组与人工修订</source>
+        <translation>Web 井群分组与人工修订</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="50"/>
+        <source>依据与灵敏度随分组保存；可修订分组，原始计算与人工修订标记同时保留。</source>
+        <translation>依据与灵敏度随分组保存；可修订分组，原始计算与人工修订标记同时保留。</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="53"/>
+        <source>人工旋回 + GR + PACE</source>
+        <translation>人工旋回 + GR + PACE</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="54"/>
+        <source>人工旋回</source>
+        <translation>人工旋回</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="55"/>
+        <source>GR 形态</source>
+        <translation>GR 形态</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="56"/>
+        <source>PACE</source>
+        <translation>PACE</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="57"/>
+        <source>聚类依据</source>
+        <translation>聚类依据</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="58"/>
+        <source>灵敏度</source>
+        <translation>灵敏度</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="59"/>
+        <source>预览分组</source>
+        <translation>预览分组</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="17"/>
+        <source>Web 连井复现 · 匹配与路由冲突</source>
+        <translation>Web 连井复现 · 匹配与路由冲突</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="22"/>
+        <source>匹配 %1 条 · 接受路由 %2 条 · 冲突 %3 条</source>
+        <translation>匹配 %1 条 · 接受路由 %2 条 · 冲突 %3 条</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="29"/>
+        <source>冲突只报告，不自动移动端点。人工连线仍走现有连井编辑链路，并保持高于自动层位连线的优先级。</source>
+        <translation>冲突只报告，不自动移动端点。人工连线仍走现有连井编辑链路，并保持高于自动层位连线的优先级。</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
+        <source>左井</source>
+        <translation>左井</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
+        <source>左层序</source>
+        <translation>左层序</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
+        <source>右井</source>
+        <translation>右井</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
+        <source>右层序</source>
+        <translation>右层序</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
+        <source>匹配分</source>
+        <translation>匹配分</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53"/>
+        <source>路由</source>
+        <translation>路由</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53"/>
+        <source>冲突对象</source>
+        <translation>冲突对象</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53"/>
+        <source>原因</source>
+        <translation>原因</translation>
+    </message>
+    <message>
+        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="68"/>
+        <source>未发现路由交叉冲突。</source>
+        <translation>未发现路由交叉冲突。</translation>
+    </message>
 </context>
 <context>
     <name>StratigraphyWorkflow</name>
@@ -49547,6 +49727,21 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>计算完成，请复核结果；详细资料与计算诊断在“更多设置与历史”中查看。</source>
         <translation>计算完成，请复核结果；详细资料与计算诊断在“更多设置与历史”中查看。</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="55"/>
+        <source>请先保存当前人工修订，再运行 Web 聚类</source>
+        <translation>请先保存当前人工修订，再运行 Web 聚类</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="65"/>
+        <source>请先保存当前人工修订，再运行 Web 层序</source>
+        <translation>请先保存当前人工修订，再运行 Web 层序</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="74"/>
+        <source>请先保存当前人工修订，再运行 Web 连井</source>
+        <translation>请先保存当前人工修订，再运行 Web 连井</translation>
     </message>
 </context>
 <context>
@@ -61549,6 +61744,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>｜拟合相关较低，请复核井震标定后再用于解释</source>
         <translation>｜拟合相关较低，请复核井震标定后再用于解释</translation>
     </message>
+    <message>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_track.cpp" line="67"/>
+        <location filename="../../src/ui/seismicsection/seismicsectiondock_track.cpp" line="244"/>
+        <location filename="../../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="309"/>
+        <location filename="../../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="580"/>
+        <source>地震任务服务未注入</source>
+        <translation>地震任务服务未注入</translation>
+    </message>
 </context>
 <context>
     <name>seismic::SeismicTaskService</name>
@@ -65094,6 +65297,49 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../src/workflow/commanddispatcher.cpp" line="88"/>
         <source>当前不可用</source>
         <translation>当前不可用</translation>
+    </message>
+</context>
+<context>
+    <name>StratigraphyWebWorkflow</name>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="148"/>
+        <source>工程只读，不能运行地层对比复现</source>
+        <translation>工程只读，不能运行地层对比复现</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="149"/>
+        <source>请打开可写工程并等待当前任务完成</source>
+        <translation>请打开可写工程并等待当前任务完成</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="161"/>
+        <source>任务已取消</source>
+        <translation>任务已取消</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="180"/>
+        <source>无法启动地层对比复现任务</source>
+        <translation>无法启动地层对比复现任务</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="195"/>
+        <source>地层对比复现计算完成，请复核结果</source>
+        <translation>地层对比复现计算完成，请复核结果</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="205"/>
+        <source>地层对比 · Web 聚类</source>
+        <translation>地层对比 · Web 聚类</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="230"/>
+        <source>地层对比 · Web 层序</source>
+        <translation>地层对比 · Web 层序</translation>
+    </message>
+    <message>
+        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="254"/>
+        <source>地层对比 · Web 连井</source>
+        <translation>地层对比 · Web 连井</translation>
     </message>
 </context>
 </TS>

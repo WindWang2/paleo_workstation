@@ -52,15 +52,19 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  m_section->setLayoutMode(WellComposite::MultiWellView::LayoutMode::Row);
  m_section->setToolTip(tr("单击预览井道拾取 MD，拖动界线修改解释；带 * 的派生曲线需重算相应段。"));
  scroll->setWidget(m_section);splitter->addWidget(scroll);
- m_results=new QTableWidget(0,7,splitter);m_results->setObjectName(QStringLiteral("stratigraphyResults"));
+ m_results=new QTableWidget(0,8,splitter);m_results->setObjectName(QStringLiteral("stratigraphyResults"));
  m_results->setAccessibleName(tr("地层划分结果"));m_results->setSelectionBehavior(QAbstractItemView::SelectRows);
- m_results->setHorizontalHeaderLabels({tr("井"),tr("界面／旋回"),tr("级别"),tr("顶深 MD（m）"),tr("底深 MD（m）"),tr("来源／方向"),tr("状态")});
+ m_results->setHorizontalHeaderLabels({tr("井"),tr("界面／旋回"),tr("级别"),tr("顶深 MD（m）"),tr("底深 MD（m）"),tr("来源／方向"),tr("状态"),tr("置信度")});
  m_results->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);m_results->horizontalHeader()->setStretchLastSection(true);
  m_results->setEditTriggers(QAbstractItemView::NoEditTriggers);splitter->addWidget(m_results);m_results->hide();splitter->setStretchFactor(0,3);splitter->setStretchFactor(1,1);
  body->addWidget(splitter,5);buildEditor(body);layout->addLayout(body,1);
  connect(workflow,&StratigraphyWorkflow::documentReplaced,this,[this]{m_reloadPreview=true;clearSelection();const auto view=QJsonDocument::fromJson(QByteArray::fromStdString(m_workflow->document().viewStateJson)).object();m_flatten->setCurrentIndex(std::max(0,m_flatten->findData(view["flatten"].toString())));m_scope->setCurrentIndex(std::max(0,m_scope->findData(view["segmentScope"].toString())));});
  connect(workflow,&StratigraphyWorkflow::changed,this,&StratigraphyPage::refresh);
  connect(workflow,&StratigraphyWorkflow::statusChanged,this,&StratigraphyPage::setStatus);
+ connect(workflow,&StratigraphyWorkflow::webResultReady,this,[this](const QJsonObject& payload){
+  if(payload.value("kind").toString()==QStringLiteral("crosswell"))
+   QTimer::singleShot(0,this,[this,payload]{showWebCrosswell(payload);});
+ });
  connect(workflow,&StratigraphyWorkflow::busyChanged,this,[this](bool busy){m_wells->setEnabled(!busy);for(auto* panel:m_section->findChildren<WellComposite::WellCompositePanel*>())panel->setBoundaryAnnotationMode(true,m_workflow->canEdit());});
  connect(workflow,&StratigraphyWorkflow::boundarySelected,this,[this](qlonglong well,const QString& id){selectObject(well,id);});
  connect(m_wells,&QListWidget::currentItemChanged,this,[this](QListWidgetItem* item){if(item){m_selectedWell=item->data(Qt::UserRole).toLongLong();m_selectedObject.clear();}});
@@ -81,7 +85,18 @@ void StratigraphyPage::selectObject(qlonglong well,const QString& id,bool cycle)
  for(const auto& row:m_workflow->rows())if(row.wellId==well&&row.id==id&&row.cycle==cycle) {
   m_name->setText(row.name);m_depth->setValue(row.top);m_lock->setChecked(row.locked);
   if(cycle){m_level->setCurrentIndex(m_level->findData(row.level.toInt()));m_direction->setCurrentIndex(m_direction->findData(row.direction));}
-  m_source->setText(tr("%1 / %2\n来源：%3 · %4\n初始深度：%5 m").arg(row.well,row.name,row.source,row.status).arg(row.original,0,'f',3));m_source->setToolTip(row.evidence);break;
+  QString evidenceText=tr("%1 / %2\n来源：%3 · %4\n初始深度：%5 m").arg(row.well,row.name,row.source,row.status).arg(row.original,0,'f',3);
+  const auto evidence=QJsonDocument::fromJson(row.evidence.toUtf8()).object();
+  if(evidence.contains("confidence"))
+   evidenceText+=tr("\n置信度：%1（非概率）").arg(evidence.value("confidence").toDouble(),0,'f',3);
+  const auto alternatives=evidence.value("alternatives").toArray();
+  for(const auto& value:alternatives){
+   const auto candidate=value.toObject();
+   evidenceText+=tr("\n候选：%1 m · 证据 %2（非概率）")
+     .arg(candidate.value("depth").toDouble(),0,'f',3)
+     .arg(candidate.value("probability").toDouble(),0,'f',3);
+  }
+   m_source->setText(evidenceText);m_source->setToolTip(row.evidence);break;
  }
  highlightSelection();
 }
@@ -104,7 +119,11 @@ void StratigraphyPage::refresh() {
  if(current!=previous){QSignalBlocker blocker(m_wells);m_wells->clear();for(const auto& well:wells){auto* item=new QListWidgetItem(well.name,m_wells);item->setData(Qt::UserRole,well.id);item->setCheckState(checked.contains(well.id)?Qt::Checked:Qt::Unchecked);}}
  const auto rows=m_workflow->rows();QSignalBlocker tableBlock(m_results);m_results->setRowCount(rows.size());
  for(int i=0;i<rows.size();++i){const auto& r=rows[i];const QString direction=r.direction==1?tr("正旋回"):r.direction==-1?tr("反旋回"):tr("方向待定");
-  const QStringList cells={r.well,r.name,r.level,QString::number(r.top,'f',3),QString::number(r.bottom,'f',3),r.cycle?direction:r.source,r.status+(r.locked?tr(" · 保护"):QString())};
+   const auto evidence=QJsonDocument::fromJson(r.evidence.toUtf8()).object();const double confidence=evidence.value("confidence").toDouble(-1.0);
+   const QString confidenceText=confidence>=0?QString::number(confidence,'f',3):QStringLiteral("—");
+  const QStringList cells={r.well,r.name,r.level,QString::number(r.top,'f',3),
+   QString::number(r.bottom,'f',3),r.cycle?direction:r.source,
+   r.status+(r.locked?tr(" · 保护"):QString()),confidenceText};
   for(int c=0;c<cells.size();++c)m_results->setItem(i,c,new QTableWidgetItem(cells[c]));
  }
  if (m_saved->isVisible()) refreshVersions();

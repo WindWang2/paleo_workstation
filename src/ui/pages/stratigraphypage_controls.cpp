@@ -81,7 +81,14 @@ void StratigraphyPage::buildAdvanced(QBoxLayout* layout) {
  button(tr("坐标与时深…"),"stratigraphyGeometry",[this]{showGeometry();});
  button(tr("算法参数…"),"algorithmParameters",[this]{showAlgorithms();});button(tr("资料与计算诊断…"),"stratigraphyDiagnostics",[this]{showDiagnostics();});
  button(tr("井序…"),"stratigraphyWellOrder",[this]{showWellOrder();});
- button(tr("井群分组…"),"stratigraphyClusters",[this]{showClustering();});
+ button(tr("Web 聚类…"),"webClustering",[this]{showClustering();});
+ button(tr("Web 层序"),"webSequence",[this]{
+  const auto ids=selectedWells();
+  if(ids.isEmpty()){setStatus(tr("请先勾选参与层序复现的井"));return;}
+  const auto reference=ids.contains(m_selectedWell)?m_selectedWell:ids.first();
+  m_workflow->runWebSequence(ids,reference);
+ });
+ button(tr("Web 连井"),"webCrosswell",[this]{const auto ids=selectedWells();if(ids.size()<2){setStatus(tr("请至少勾选两口井进行连井复现"));return;}m_workflow->runWebCrosswell(ids);});
  button(tr("应用分层到工程"),"activateStratigraphy",[this]{m_workflow->activateClassification(m_selectedWell);});
  m_flatten=new QComboBox(widget);m_flatten->setObjectName(QStringLiteral("flattenDatum"));m_flatten->addItem(tr("真实 MD"),QString());
  for(const char* r:{"T70","T72","T73","T80"})m_flatten->addItem(tr("拉平 %1").arg(QLatin1String(r)),QLatin1String(r));row->addWidget(m_flatten);

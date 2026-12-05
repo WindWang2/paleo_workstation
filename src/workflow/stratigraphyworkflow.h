@@ -7,8 +7,12 @@
 #include <memory>
 #include <functional>
 #include <QJsonObject>
+#include <QPair>
+#include "domain/stratigraphywebtypes.h"
 namespace paleo::data { struct InterpretationDocument; struct CorrelationAlgorithmProfile; struct InterpretationClustering; struct InterpretationSeries; }
 class PaleoTaskService;
+class StratigraphyWebWorkflow;
+namespace metadata { struct StratigraphyWebRecord; }
 namespace WellComposite { struct ComprehensiveWellData; }
 struct StratigraphyWell { qlonglong id; QString name; };
 struct StratigraphyRow { qlonglong wellId; QString well, id, name, level, status; double top, bottom;
@@ -66,7 +70,14 @@ public:
  void setGeometrySettings(const QJsonObject& value);
  void setViewOptions(const QJsonObject& value);
  paleo::data::InterpretationClustering previewClustering(int count);
- void saveClustering(const paleo::data::InterpretationClustering& value);
+  paleo::data::InterpretationClustering previewWebClustering(const QList<qlonglong> &wellIds, paleo::stratigraphy_web::ClusterMethod method, int count, double sensitivity);
+  void saveClustering(const paleo::data::InterpretationClustering& value);
+  void runWebClustering(const QList<qlonglong> &wellIds, paleo::stratigraphy_web::ClusterMethod method, int count, double sensitivity);
+  void runWebSequence(const QList<qlonglong> &wellIds, qlonglong referenceWellId);
+  void runWebCrosswell(const QList<qlonglong> &wellIds);
+  bool isWebRunning() const;
+  QJsonObject webResult() const;
+  metadata::StratigraphyWebRecord loadWebResult(const QString &interpretationId, const QString &revision, QString *error = nullptr) const;
  QList<StratigraphyResource> resources(qlonglong well, const QString &kind) const;
  void chooseResource(qlonglong well, const QString &kind, qlonglong id);
  StratigraphyConventions conventions() const;
@@ -75,6 +86,8 @@ public:
  void save();
  void activateClassification(qlonglong wellId);
  void moveBoundary(qlonglong well, const QString &boundary, double md);
+ void moveBoundaryWithSnap(qlonglong well, const QString &boundary, double md, bool freePlacement);
+ QPair<double, double> boundaryDragRange(qlonglong well, const QString &boundary) const;
  void editBoundary(qlonglong well,const QString& boundary,double md,const QString& name,bool locked);
  void addBoundary(qlonglong well,double md,const QString& name,const QString& role={});
  void removeBoundary(qlonglong well,const QString& boundary);
@@ -90,8 +103,10 @@ signals:
  void classificationChanged(const QStringList &horizons);
  void boundarySelected(qlonglong well,const QString& boundary);
  void documentReplaced();
+ void webResultReady(const QJsonObject &payload);
 private:
  bool edit(const std::function<void(paleo::data::InterpretationDocument&)>& change);
+ void bindWebWorkflow();
  void runCalculation(const QList<qlonglong>& wells,int mode,const QString& segment={},const QList<StratigraphyAssignment>& assignments={});
  struct State;
  std::unique_ptr<State> d;

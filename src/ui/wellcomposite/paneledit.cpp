@@ -100,10 +100,10 @@ void WellCompositePanel::setHighContrast(bool on)
   m_canvas->setHighContrast(on);
 }
 
-void WellCompositePanel::onMarkerMoved(const QString &name, double newDepth)
+void WellCompositePanel::onMarkerMoved(const QString &name, double newDepth, bool freePlacement)
 {
   if (m_boundaryAnnotationMode) {
-    if (m_boundaryAnnotationEditable) emit boundaryDepthEdited(name, newDepth);
+    if (m_boundaryAnnotationEditable) emit boundaryDepthEdited(name, newDepth, freePlacement);
     return;
   }
   if (!m_editSession)

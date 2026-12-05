@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+# 层：测试壳
+"""Generate frozen numeric goldens from the independent stratigraphy Web project."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import sys
+import tempfile
+
+import numpy as np
+import scipy
+from scipy.interpolate import PchipInterpolator
+from scipy.signal import find_peaks
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = Path(__file__).resolve().parent
+SCHEMA = "paleo.stratigraphy-web.numeric-golden.v1"
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def clean(value):
+    if isinstance(value, np.ndarray):
+        return clean(value.tolist())
+    if isinstance(value, (np.floating, float)):
+        number = float(value)
+        return number if math.isfinite(number) else None
+    if isinstance(value, (np.integer, int)):
+        return int(value)
+    if isinstance(value, dict):
+        return {str(key): clean(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [clean(item) for item in value]
+    return value
+
+
+def verify_sources(reference: Path, manifest: dict) -> list[dict]:
+    rows = []
+    for relative, expected in manifest["sources"].items():
+        path = reference / relative
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        actual = sha256(path)
+        if actual != expected:
+            raise ValueError(f"SHA mismatch for {relative}: {actual} != {expected}")
+        rows.append({"path": relative, "sha256": actual})
+    return rows
+
+
+def load_modules(reference: Path):
+    sys.path.insert(0, str(reference))
+    import algorithms
+    import interpretation_workspace.internal_events as events
+    import interpretation_workspace.partition as partition
+    import blind_correlation.formation_locator as locator
+    import blind_correlation.pace_direction as pace_direction
+    import blind_correlation.workflow.crosswell as crosswell
+    import blind_correlation.workflow.features as features
+    from blind_correlation.contracts import (
+        BlindTargetWell, ConstrainedCorrelationInput, CurveSeries,
+        FormationBoundaryConstraint, ManualCycleTemplate, ReferenceWellTemplate,
+    )
+    from blind_correlation.internal_sequence import InternalSequenceConfig, InternalSequenceCorrelator
+    return algorithms, events, partition, locator, pace_direction, crosswell, features
+
+
+def build_cases(reference: Path) -> list[dict]:
+    algorithms, events, partition, locator, pace_direction, crosswell, features = load_modules(reference)
+    from blind_correlation.contracts import (
+        BlindTargetWell, ConstrainedCorrelationInput, CurveSeries,
+        FormationBoundaryConstraint, ManualCycleTemplate, ReferenceWellTemplate,
+    )
+    from blind_correlation.internal_sequence import InternalSequenceConfig, InternalSequenceCorrelator
+    cases: list[dict] = []
+
+    def add(name: str, kind: str, inputs: dict, expected: dict, tolerance: float = 1e-9):
+        cases.append({"name": name, "kind": kind, "inputs": clean(inputs),
+                      "expected": clean(expected), "tolerance": tolerance})
+
+    depth = np.array([0., 1., 2., 3., 10., 11., 12., 13.])
+    values = np.array([0., 1., 2., 3., 10., 11., 12., 13.])
+    grid = np.array([0., 1., 2., 3., 4., 10., 11., 12., 13.])
+    add("resample_gap", "array", {"depth": depth, "values": values, "grid": grid, "maxGap": 2.0},
+        {"values": events.sample(depth, values, grid)})
+
+    segmented = np.array([0., 1., 2., np.nan, np.nan, 10., 11., 12.])
+    add("gaussian_segmented", "array", {"values": segmented, "sigma": 1.0},
+        {"values": events.smooth(segmented, 1.0)})
+
+    signal = np.array([0., 1., 0., 2., 0., 1., 0., 3., 0.])
+    peaks, properties = find_peaks(signal, distance=2, prominence=.5)
+    add("find_peaks", "indices", {"values": signal, "distance": 2, "prominence": .5},
+        {"indices": peaks, "prominences": properties["prominences"]}, 0.0)
+
+    x = np.array([0., 1., 2., 3.])
+    y = np.array([0., 1., 4., 2.])
+    query = np.array([0., .5, 1.5, 2.5, 3.])
+    add("pchip", "array", {"x": x, "y": y, "query": query},
+        {"values": PchipInterpolator(x, y)(query)})
+
+    left = np.array([0., 1., 2., 3., 2., 1., 0.])
+    right = np.array([0., 1., 2., 3., 4., 3., 2., 1., 0.])
+    add("dtw_similarity", "scalar", {"left": left, "right": right, "bandFraction": .18},
+        {"value": locator._dtw_similarity(left, right, .18)})
+
+    pace_input = 50. + 10. * np.sin(np.arange(40) / 3.) + 2. * np.cos(np.arange(40) / 1.7)
+    add("burg_pace_reverse", "array", {"values": pace_input, "order": 5, "direction": "reverse"},
+        {"values": algorithms.InpefaCalculator.calculate_global_inpefa(
+            pace_input, ar_order=5, direction="reverse")})
+
+    direction_depth = np.arange(100, dtype=float)
+    direction_values = 50. + .08 * direction_depth + 3. * np.sin(direction_depth / 7.)
+    add("pace_interval_direction", "object",
+        {"depth": direction_depth, "values": direction_values, "top": 20., "bottom": 80.},
+        pace_direction.pace_interval_direction(direction_depth, direction_values, 20., 80.))
+
+    add("robust_zscore", "array", {"values": np.array([1., 2., 3., 4., 100.])},
+        {"values": features.zscore(np.array([1., 2., 3., 4., 100.]))})
+
+    class Bank:
+        def interval(self, top, bottom):
+            start = int(top)
+            stop = int(bottom)
+            return np.sin(np.arange(start, stop) / 2.)
+
+    bank = Bank()
+    left_intervals = [{"topMd": 0., "bottomMd": 10.}, {"topMd": 10., "bottomMd": 20.}]
+    right_intervals = [{"topMd": 0., "bottomMd": 10.}, {"topMd": 10., "bottomMd": 20.},
+                       {"topMd": 20., "bottomMd": 30.}]
+    matches, skipped_left, skipped_right = crosswell.ordered_interval_matches(
+        left_intervals, right_intervals, bank, bank)
+    add("needleman_wunsch", "object", {"left": left_intervals, "right": right_intervals},
+        {"matches": matches, "skippedLeft": skipped_left, "skippedRight": skipped_right}, 0.0)
+
+    manual_left = {"sequence": [
+        {"relative_thickness": .4, "thickness_m": 40., "sign": 1, "top_rel": 0.},
+        {"relative_thickness": .6, "thickness_m": 60., "sign": -1, "top_rel": .4}],
+        "formation_thickness_m": 100.}
+    manual_right = {"sequence": [
+        {"relative_thickness": .5, "thickness_m": 50., "sign": 1, "top_rel": 0.},
+        {"relative_thickness": .5, "thickness_m": 50., "sign": -1, "top_rel": .5}],
+        "formation_thickness_m": 100.}
+    add("manual_distance", "scalar", {"left": manual_left, "right": manual_right},
+        {"value": partition.manual_distance(manual_left, manual_right)})
+
+    matrix = np.full((6, 6), 2.)
+    matrix[:3, :3] = 0.
+    matrix[3:, 3:] = 0.
+    add("cluster_average", "labels", {"matrix": matrix, "count": 0, "sensitivity": 55},
+        {"labels": partition.cluster(matrix, 0, 55)}, 0.0)
+    add("cluster_count", "labels", {"matrix": matrix, "count": 3, "sensitivity": 55},
+        {"labels": partition.cluster(matrix, 3, 55)}, 0.0)
+
+    def reference_signal(depth: float) -> float:
+        base = 50. + 10. * math.sin(depth / 27.) + 5. * math.sin(depth / 8.)
+        if depth >= 320.:
+            base += 16.
+        if depth >= 470.:
+            base -= 24.
+        if depth >= 620.:
+            base += 20.
+        return base
+
+    reference_depth = tuple(float(value) for value in range(0, 1001, 2))
+    target_depth = tuple(float(value) for value in range(0, 1101, 2))
+    reference_curve = CurveSeries(reference_depth, {"GR": tuple(reference_signal(value) for value in reference_depth)})
+    target_curve = CurveSeries(target_depth, {"GR": tuple(1.6 * reference_signal((value - 50.) / 1.1) + 7. for value in target_depth)})
+    cycles = (
+        ManualCycleTemplate("sq4", 200., 320., "正旋回", 1),
+        ManualCycleTemplate("sq3", 320., 470., "反旋回", -1),
+        ManualCycleTemplate("sq2", 470., 620., "正旋回", 1),
+        ManualCycleTemplate("sq1", 620., 800., "反旋回", -1),
+    )
+    reference = ReferenceWellTemplate(
+        well_id="REF-1", curve=reference_curve, source_log="ref.csv", source_sha256="ref",
+        formation_top=200., formation_bottom=800., manual_cycles=cycles, x=0., y=0.)
+    target = BlindTargetWell(
+        well_id="TARGET-1", curve=target_curve, source_log="target.csv", source_sha256="target",
+        x=100., y=0.)
+    algorithm_input = ConstrainedCorrelationInput(
+        target=target, references=(reference,),
+        boundary_constraint=FormationBoundaryConstraint(
+            mode="hard", top_md=270., bottom_md=930., source="manual_review"))
+    prediction = InternalSequenceCorrelator(
+        InternalSequenceConfig(allow_partial_sequence=True, use_lithology_score=False)
+    ).predict(algorithm_input)
+    add("internal_sequence_default", "object",
+        {"referenceDepth": reference_depth, "targetDepth": target_depth,
+         "referenceValues": reference_curve.channels["GR"], "targetValues": target_curve.channels["GR"],
+         "cycles": [cycle.to_dict() for cycle in cycles], "top": 270., "bottom": 930.},
+        {"boundaries": [boundary.depth_md for boundary in prediction.boundaries],
+         "sequenceIds": [sequence.sequence_id for sequence in prediction.sequences],
+         "sequenceTops": [sequence.top_md for sequence in prediction.sequences],
+         "sequenceBottoms": [sequence.bottom_md for sequence in prediction.sequences],
+         "confidence": prediction.confidence, "method": prediction.method}, 1e-6)
+    return cases
+
+
+def generate(reference: Path, manifest_path: Path) -> tuple[dict, dict]:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    sources = verify_sources(reference, manifest)
+    cases = build_cases(reference)
+    payload = {
+        "schema": SCHEMA,
+        "reference": manifest["reference"],
+        "sources": sources,
+        "packages": {"python": platform.python_version(), "numpy": np.__version__,
+                     "scipy": scipy.__version__},
+        "cases": cases,
+    }
+    provenance = {
+        "schema": "paleo.stratigraphy-web.reference-run.v1",
+        "reference": manifest["reference"],
+        "packages": payload["packages"],
+        "sources": sources,
+    }
+    return payload, provenance
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--reference", required=True, type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--manifest", type=Path, default=HERE / "reference_manifest.json")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    payload, provenance = generate(args.reference.resolve(), args.manifest)
+    encoded = (json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True,
+                          allow_nan=False) + "\n").encode("utf-8")
+    if args.check:
+        if not args.out.is_file():
+            print(f"FAIL missing {args.out}")
+            return 1
+        if args.out.read_bytes() != encoded:
+            print(f"FAIL golden differs: {args.out}")
+            return 1
+        print(f"PASS {len(payload['cases'])} cases match byte-for-byte")
+        return 0
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_bytes(encoded)
+    provenance["golden"] = str(args.out)
+    provenance["goldenSha256"] = hashlib.sha256(encoded).hexdigest()
+    (HERE / "last_run.json").write_text(
+        json.dumps(provenance, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
+    print(f"WROTE {args.out} ({len(payload['cases'])} cases)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

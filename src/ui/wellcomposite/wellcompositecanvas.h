@@ -4,6 +4,8 @@
 #include <QWidget>
 #include <QScrollBar>
 #include <QVector>
+#include <QPair>
+#include <functional>
 #include <memory>
 
 #include "wellcompositetrack.h"
@@ -122,6 +124,10 @@ public:
   // --- 标志层线（渲染/吸附/读数/gap/编辑共用数据面） ---
   void setMarkerLines(const QVector<DepthTools::MarkerLine> &markers);
   QVector<DepthTools::MarkerLine> markerLines() const { return m_markers; }
+  using MarkerDragRangeCallback = std::function<QPair<double, double>(const QString &)>;
+  void setMarkerDragRangeCallback(MarkerDragRangeCallback callback) {
+    m_markerDragRangeCallback = std::move(callback);
+  }
   // D2.12 gap 高亮
   void setGapThresholdMeters(double meters) { m_gapThresholdM = qMax(0.0, meters); }
   double gapThresholdMeters() const { return m_gapThresholdM; }
@@ -196,7 +202,7 @@ signals:
   void pinEditRequested(int pinIndex);
 
   // D3.x 编辑意图
-  void markerMoved(const QString &markerName, double newDepth);
+  void markerMoved(const QString &markerName, double newDepth, bool freePlacement);
   void markerSelected(const QString &markerName);
   void markerContextMenuRequested(const QString &markerName, double depth);
 
@@ -257,6 +263,7 @@ private:
   // D2.3 / 标志层 / gap / 编辑
   QList<DepthPin> m_pins;
   QVector<DepthTools::MarkerLine> m_markers;
+  MarkerDragRangeCallback m_markerDragRangeCallback;
   double m_gapThresholdM = 0.0;
   bool m_editMode = false;
 

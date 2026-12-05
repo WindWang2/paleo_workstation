@@ -1,5 +1,6 @@
 // 层：功能
 #include "stratigraphyworkflow_state.h"
+#include "stratigraphywebworkflow.h"
 #include "../services/stratigraphyediting.h"
 #include "stratigraphygeometry.h"
 #include <paleo_stratigraphy/core.h>
@@ -31,7 +32,7 @@ const InterpretationDocument& StratigraphyWorkflow::document() const{return d->d
 bool StratigraphyWorkflow::hasUnsavedChanges() const{return d->dirty;}
 bool StratigraphyWorkflow::canUndo() const{return canEdit()&&!d->history.empty();}
 bool StratigraphyWorkflow::canRedo() const{return canEdit()&&!d->future.empty();}
-void StratigraphyWorkflow::cancel(){if(d->task)d->task->requestCancel();}
+void StratigraphyWorkflow::cancel(){if(d->task)d->task->requestCancel();if(d->web)d->web->cancel();}
 bool StratigraphyWorkflow::edit(const std::function<void(InterpretationDocument&)>& change) {
  if(!canEdit())return false;
  auto before=d->geometry();const auto editCount=d->document.edits.size();const bool dirty=d->dirty;

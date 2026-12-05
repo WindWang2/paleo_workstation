@@ -1,0 +1,170 @@
+// 层：功能
+#include "stratigraphyworkflow_state.h"
+#include "stratigraphywebworkflow.h"
+#include "stratigraphywebadapter.h"
+#include "metadata/stratigraphywebstore.h"
+
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QUuid>
+
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+const paleo::data::InterpretationBoundary *findBoundary(
+    const paleo::data::InterpretationDocument &document, qlonglong wellId,
+    const QString &boundaryId) {
+  for (const auto &well : document.wells)
+    if (well.wellId == wellId)
+      for (const auto &boundary : well.boundaries)
+        if (boundary.id == boundaryId.toStdString())
+          return &boundary;
+  return nullptr;
+}
+
+} // namespace
+
+void StratigraphyWorkflow::bindWebWorkflow() {
+  d->web.reset();
+  d->web = std::make_unique<StratigraphyWebWorkflow>(d->tasks, this);
+  connect(d->web.get(), &StratigraphyWebWorkflow::busyChanged, this,
+          [this](bool busy) { emit busyChanged(busy); });
+  connect(d->web.get(), &StratigraphyWebWorkflow::statusChanged, this,
+          [this](const QString &message) { emit statusChanged(message); });
+  connect(d->web.get(), &StratigraphyWebWorkflow::resultReady, this,
+          [this](const QJsonObject &payload) {
+            d->webResult = payload;
+            emit webResultReady(payload);
+          });
+  connect(d->web.get(), &StratigraphyWebWorkflow::documentChanged, this, [this] {
+    if (!d->project.isEmpty())
+      setProject(d->project, d->readOnly);
+  });
+  if (!d->project.isEmpty())
+    d->web->setProject(d->project,
+                       d->project + QStringLiteral("/artifacts/metadata/project.sqlite"),
+                       d->readOnly);
+}
+
+void StratigraphyWorkflow::runWebClustering(const QList<qlonglong> &wellIds,
+                                            paleo::stratigraphy_web::ClusterMethod method,
+                                            int count, double sensitivity) {
+  if (d->dirty) {
+    emit statusChanged(tr("请先保存当前人工修订，再运行 Web 聚类"));
+    return;
+  }
+  if (d->web)
+    d->web->runClustering(wellIds, method, count, sensitivity);
+}
+
+void StratigraphyWorkflow::runWebSequence(const QList<qlonglong> &wellIds,
+                                          qlonglong referenceWellId) {
+  if (d->dirty) {
+    emit statusChanged(tr("请先保存当前人工修订，再运行 Web 层序"));
+    return;
+  }
+  if (d->web)
+    d->web->runSequence(wellIds, referenceWellId);
+}
+
+void StratigraphyWorkflow::runWebCrosswell(const QList<qlonglong> &wellIds) {
+  if (d->dirty) {
+    emit statusChanged(tr("请先保存当前人工修订，再运行 Web 连井"));
+    return;
+  }
+  if (d->web)
+    d->web->runCrosswell(wellIds);
+}
+
+bool StratigraphyWorkflow::isWebRunning() const {
+  return d->web && d->web->isRunning();
+}
+
+QJsonObject StratigraphyWorkflow::webResult() const {
+  return d->webResult;
+}
+
+metadata::StratigraphyWebRecord StratigraphyWorkflow::loadWebResult(
+    const QString &interpretationId, const QString &revision, QString *error) const {
+  if (!d->web)
+    return {};
+  return d->web->loadResult(interpretationId, revision, error);
+}
+
+paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering(
+    const QList<qlonglong> &wellIds, paleo::stratigraphy_web::ClusterMethod method,
+    int count, double sensitivity) {
+  if (!canEdit())
+    return {};
+  try {
+    auto preview = d->document;
+    const std::vector<long long> ids(wellIds.begin(), wellIds.end());
+    const auto runId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    paleo::stratigraphy_web::computeClustering(preview, ids, method, count,
+                                               sensitivity, runId);
+    return preview.clusterings.back();
+  } catch (const std::exception &error) {
+    emit statusChanged(QString::fromUtf8(error.what()));
+    return {};
+  }
+}
+
+QPair<double, double> StratigraphyWorkflow::boundaryDragRange(
+    qlonglong wellId, const QString &boundaryId) const {
+  const auto *boundary = findBoundary(d->document, wellId, boundaryId);
+  if (!boundary || !std::isfinite(boundary->md))
+    return {};
+  std::vector<double> depths;
+  for (const auto &well : d->document.wells)
+    if (well.wellId == wellId)
+      for (const auto &candidate : well.boundaries)
+        if (std::isfinite(candidate.md) && !candidate.role.starts_with("candidate:"))
+          depths.push_back(candidate.md);
+  std::sort(depths.begin(), depths.end());
+  depths.erase(std::unique(depths.begin(), depths.end()), depths.end());
+  double lower = boundary->md - 1000.0;
+  double upper = boundary->md + 1000.0;
+  for (double depth : depths) {
+    if (depth < boundary->md)
+      lower = std::max(lower, depth);
+    else if (depth > boundary->md)
+      upper = std::min(upper, depth);
+  }
+  return {lower + 2.0, upper - 2.0};
+}
+
+void StratigraphyWorkflow::moveBoundaryWithSnap(qlonglong wellId,
+                                                const QString &boundaryId,
+                                                double md, bool freePlacement) {
+  double finalDepth = md;
+  if (!freePlacement) {
+    const auto *boundary = findBoundary(d->document, wellId, boundaryId);
+    if (boundary) {
+      const auto evidence = QJsonDocument::fromJson(
+          QByteArray::fromStdString(boundary->evidenceJson)).object();
+      const auto alternatives = evidence.value("alternatives").toArray();
+      double bestDistance = 6.0;
+      double bestProbability = -1.0;
+      for (const auto &value : alternatives) {
+        const auto candidate = value.toObject();
+        const double depth = candidate.value("depth").toDouble();
+        const double probability = candidate.value("probability").toDouble();
+        const double distance = std::abs(depth - md);
+        if (distance <= bestDistance + 1e-9 &&
+            (distance < bestDistance - 1e-9 ||
+             (std::abs(distance - bestDistance) <= 1e-9 &&
+              probability > bestProbability))) {
+          bestDistance = distance;
+          bestProbability = probability;
+          finalDepth = depth;
+        }
+      }
+    }
+  }
+  const auto range = boundaryDragRange(wellId, boundaryId);
+  if (range.second > range.first)
+    finalDepth = std::clamp(finalDepth, range.first, range.second);
+  moveBoundary(wellId, boundaryId, finalDepth);
+}

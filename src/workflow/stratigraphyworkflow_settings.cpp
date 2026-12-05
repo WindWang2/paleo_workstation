@@ -54,7 +54,10 @@ InterpretationClustering StratigraphyWorkflow::previewClustering(int count) {
  }catch(const std::exception& e){emit statusChanged(QString::fromUtf8(e.what()));return {};}
 }
 void StratigraphyWorkflow::saveClustering(const InterpretationClustering& value) {
- if(!canEdit()||value.members.empty())return;auto groups=value;groups.id=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();groups.version="1";groups.name="GR形态分组";
+ if(!canEdit()||value.members.empty())return;
+ auto groups=value;groups.id=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
+ if(groups.version.empty())groups.version="1";
+ if(groups.name.empty())groups.name="井群分组";
  DataService service;std::string error;if(!service.openProject(d->path.toStdString(),error)||!service.saveClustering(groups,error)){emit statusChanged(QString::fromStdString(error));return;}
  d->document.clusterings.push_back(groups);d->document.activeClusteringId=groups.id;d->dirty=true;emit changed();emit statusChanged(tr("已保存井群分组及人工修订记录"));
 }

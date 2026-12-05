@@ -42,6 +42,9 @@ QGIS 作为工程常驻的中央地图视图。Ribbon 选择保留当前可视�
 
 算法定义见 [Data_service 算法说明](../vendor/Data_service/docs/stratigraphy-algorithms.md)，
 接入与验证记录见 [版本实现记录](progress/facies-stratigraphy-20261029.md)。
+独立 Web 项目聚类、层序与连井主链的 C++ 复现范围和验收口径见
+[地层对比 Web 算法复现方案](planning/STRATIGRAPHY_WEB_REPRODUCTION_PLAN.md)，
+实施与 28 井工程对拍证据见[实施记录](progress/stratigraphy-web-reproduction-20261205.md)。
 
 ## 分析层段
 

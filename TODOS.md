@@ -9,6 +9,16 @@
 原始点不变、跨来源批量确认及实际 HY 验证见
 [连井时深修复记录](docs/progress/petrel-well-section-alignment-20261103.md)。
 
+## P1 — 地层对比 Web 算法复现（2026-12-05）
+
+状态：**主链已实施，工程对拍通过；地质精度与正式桌面验收待补**。按独立 Web 项目的聚类、层序生成和连井主链进行 C++ 复现；
+Python 原码仅作开发期黄金对照，不进入默认运行时。第一版范围、源码 SHA、算法契约、
+Data_service 扩展、工作包和验收标准见
+[地层对比 Web 算法复现方案](docs/planning/STRATIGRAPHY_WEB_REPRODUCTION_PLAN.md)，
+实际命令、28 井对拍、性能基线和未覆盖项见
+[实施记录](docs/progress/stratigraphy-web-reproduction-20261205.md)。
+默认 `internal_sequence` 主链已复现；试验 `canonical_events` 与实验分支保持 unsupported。
+
 ## P1 — Data_service 类型化数据与版本事务统一（2026-10-28）
 
 2026-11-06 已形成[统一模型目标设计](docs/architecture/UNIFIED_DOCUMENT_MODEL.md)、

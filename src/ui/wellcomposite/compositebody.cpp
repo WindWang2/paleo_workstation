@@ -351,10 +351,18 @@ void WellCompositeBody::mouseMoveEvent(QMouseEvent *event)
     if (idx >= 0)
     {
       double newDepth = m_canvas->yToDepth(event->pos().y()) + m_canvas->m_markerDragGrabOffset;
-      // D3.1 吸附到整刻度（6px 阈值内才贴）
-      const double gridStep = DepthTools::niceStepFor(m_canvas->pxPerMeter());
-      const double thresholdM = 6.0 / m_canvas->pxPerMeter();
-      newDepth = DepthTools::snapDepth(newDepth, {}, thresholdM, false, true, gridStep);
+      const bool freePlacement = event->modifiers().testFlag(Qt::AltModifier);
+      if (!freePlacement) {
+        // D3.1 吸附到整刻度（6px 阈值内才贴）
+        const double gridStep = DepthTools::niceStepFor(m_canvas->pxPerMeter());
+        const double thresholdM = 6.0 / m_canvas->pxPerMeter();
+        newDepth = DepthTools::snapDepth(newDepth, {}, thresholdM, false, true, gridStep);
+      }
+      if (m_canvas->m_markerDragRangeCallback) {
+        const auto range = m_canvas->m_markerDragRangeCallback(m_canvas->m_markerDragName);
+        if (range.second > range.first)
+          newDepth = qBound(range.first, newDepth, range.second);
+      }
       markers[idx].first = qBound(m_canvas->minDepth(), newDepth, m_canvas->maxDepth());
       m_canvas->m_markerDragIndex = idx; // 拖拽高亮跟随真实被拖线
       m_canvas->setMarkerLines(markers);
@@ -432,7 +440,7 @@ void WellCompositeBody::mouseReleaseEvent(QMouseEvent *event)
     for (const auto &m : markers)
       if (m.second == m_canvas->m_markerDragName)
       {
-        emit m_canvas->markerMoved(m.second, m.first);
+        emit m_canvas->markerMoved(m.second, m.first, event->modifiers().testFlag(Qt::AltModifier));
         break;
       }
     update();

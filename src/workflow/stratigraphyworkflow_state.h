@@ -5,6 +5,8 @@
 #include <paleo_stratigraphy/quick_workflow.h>
 #include <QPointer>
 
+class StratigraphyWebWorkflow;
+
 struct StratigraphyWorkflow::State {
  PaleoTaskService* tasks=nullptr;QPointer<PaleoTask> task;
  QString path,project;quint64 generation=0;bool readOnly=false,dirty=false;
@@ -22,6 +24,8 @@ struct StratigraphyWorkflow::State {
   std::vector<Well> wells;
  };
  std::vector<Geometry> history,future;
+ std::unique_ptr<StratigraphyWebWorkflow> web;
+ QJsonObject webResult;
  Geometry geometry() const;
  void restore(const Geometry& state);
  void remember(){history.push_back(geometry());if(history.size()>100)history.erase(history.begin());future.clear();}

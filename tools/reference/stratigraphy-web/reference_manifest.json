@@ -1,0 +1,21 @@
+{
+  "schema": "paleo.stratigraphy-web.reference.v1",
+  "reference": "独立Web项目_20261004",
+  "sources": {
+    "interpretation_workspace/partition.py": "9c4b74e0ac669c3a9bc55479804e86eeafa413cf53f687e0ee7db40ebde5ed92",
+    "interpretation_workspace/internal_workflow.py": "8bbc173877ac9a5d5979d7ed09fe7ae5e006ed17709e5a7282d71f0e90f880c8",
+    "interpretation_workspace/internal_events.py": "d96e931847e28348be707f54d919f2029fa600d64cd38dc11700cefb38df8944",
+    "interpretation_workspace/segment_framework.py": "f807683ed2183fc5c2c0c84ab4ae9ffca9ba55b77660a712ed2bf50dc4ccbb79",
+    "interpretation_workspace/adapters.py": "626909b81786abbdc9cb22ed5dab6e196473568e540ea5cb86021089d34f66cd",
+    "interpretation_workspace/correlation_view.py": "5f5e2eab73d7a6852844deb518a67d7f51589adb0257926537deb5630b23e607",
+    "interpretation_workspace/correlation_routing.py": "7a7fa3b682923a1e910e17552f25ffe0bdb7bb658c89cf6f43d7f6a632e714b7",
+    "blind_correlation/internal_sequence.py": "51445c5a07d02ffa86ed49f49237af862470b2033a5bbafa5d0f16b7789b982a",
+    "blind_correlation/formation_locator.py": "c2ed704ad9e43ef0f931c42b52e1f74e2a7ab9fdee4e0576f157e781d84a101c",
+    "blind_correlation/pace_direction.py": "02dba2399420f800fe56f7b1fe3615ae556979fa512ea176d81123a0c7d36434",
+    "blind_correlation/workflow/features.py": "0eb55dedb81527aa4bc47fb6768d1dbcdf3235b9bf8a8c6bc06b40914566a3b6",
+    "blind_correlation/workflow/crosswell.py": "4ed03b93c48c12e7d24aa2ace266cdb6fce564f31767a0e717860ef7b0277ee0",
+    "blind_correlation/workflow/regional.py": "2c345149dedc71f344f64c59c0befaa7d6509c525983c4843ead1dac22dcf13d",
+    "algorithms.py": "639a1b33bb8c87ca7c3c0582efce9540e572b44b6620a6a9cb596e63bdf4caa1",
+    "enping-correlation-integration/artifacts/development-v0.4/sequence_templates.json": "b9c639ff1c9bfe194e8439f4905402400e8fdd3495047beecc5601bbce011cb2"
+  }
+}

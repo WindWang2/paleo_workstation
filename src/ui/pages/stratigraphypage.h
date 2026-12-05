@@ -2,6 +2,7 @@
 #pragma once
 #include <QWidget>
 #include <QHash>
+#include <QJsonObject>
 class StratigraphyWorkflow;
 class QListWidget;
 class QTableWidget;
@@ -39,6 +40,7 @@ private:
  void highlightSelection();
  void showGeometry();
  void showClustering();
+ void showWebCrosswell(const QJsonObject& payload);
  void startHorizons();
  void updateAvailability();
  bool confirmReplace();

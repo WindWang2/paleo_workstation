@@ -69,6 +69,10 @@ void mouse(QWidget* viewport,QEvent::Type type,const QPoint& point,Qt::MouseButt
 class StratigraphyEditingTest:public QObject {
  Q_OBJECT
 private slots:
+ void initTestCase() {
+  const QByteArray temp=QCoreApplication::applicationDirPath().toUtf8();
+  qputenv("TMPDIR",temp);qputenv("TEMP",temp);qputenv("TMP",temp);
+ }
  void hiddenPageLoadsCurrentWellsAndHistoryOnDemand() {
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
   StratigraphyWorkflow workflow(nullptr);
@@ -293,7 +297,35 @@ private slots:
   wf.loadWells({fixture.first,fixture.second});QVERIFY(wf.isRunning());wf.addBoundary(fixture.first,120,"busy edit");QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),15000);
   QCOMPARE(wf.document().wells.size(),size_t(2));QVERIFY(!wf.tracks().isEmpty());QVERIFY(well(wf,fixture.first).boundaries.empty());QVERIFY(well(wf,fixture.first).cycles.empty());QVERIFY(!wf.canSubdivide({fixture.first,fixture.second}));
  }
- void perWellSegmentTemplatesPreserveReferenceAndRecommendGroup() {
+ void webEngineButtonsAndConfidenceColumn() {
+   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
+   StratigraphyPage page(&wf);page.show();QVERIFY(QTest::qWaitForWindowExposed(&page));
+   QVERIFY(page.findChild<QPushButton*>("webClustering"));QVERIFY(page.findChild<QPushButton*>("webSequence"));QVERIFY(page.findChild<QPushButton*>("webCrosswell"));
+   auto* table=page.findChild<QTableWidget*>("stratigraphyResults");QVERIFY(table);QCOMPARE(table->columnCount(),8);
+   QCOMPARE(table->horizontalHeaderItem(7)->text(),QString("置信度"));
+  }
+  void webClusteringPreviewPreservesMethodAndManualRevision() {
+   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
+   auto groups=wf.previewWebClustering({fixture.first,fixture.second},paleo::stratigraphy_web::ClusterMethod::Hybrid,2,55);
+   QCOMPARE(groups.members.size(),size_t(2));QVERIFY(groups.method.starts_with("web_hybrid"));
+   groups.members.front().group=1;groups.members.front().manual=true;wf.saveClustering(groups);
+   QVERIFY(!wf.document().activeClusteringId.empty());bool found=false;
+   for(const auto& value:wf.document().clusterings)if(value.id==wf.document().activeClusteringId){found=true;QVERIFY(value.method.starts_with("web_hybrid"));QVERIFY(value.members.front().manual);}
+   QVERIFY(found);
+  }
+  void webBoundarySnapAndDragRange() {
+   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
+   DataService service;std::string detail;QVERIFY(service.openProject(paleo::area_model::directory(fixture.directory.path()).toStdString(),detail));
+   auto doc=wf.document();for(auto& well:doc.wells)if(well.wellId==fixture.first)for(auto& boundary:well.boundaries)if(boundary.id=="internal")
+    boundary.evidenceJson=QJsonDocument(QJsonObject{{"confidence",0.42},{"alternatives",QJsonArray{QJsonObject{{"depth",128.0},{"probability",0.7}},QJsonObject{{"depth",126.0},{"probability",0.6}}}}}).toJson(QJsonDocument::Compact).toStdString();
+   InterpretationCommitResult saved;QVERIFY2(service.commitInterpretation(doc,{doc.revision,"web-evidence"},saved,detail),detail.c_str());wf.setProject(fixture.directory.path(),false);
+   const auto range=wf.boundaryDragRange(fixture.first,"internal");QCOMPARE(range.first,112.0);QCOMPARE(range.second,138.0);
+   wf.moveBoundaryWithSnap(fixture.first,"internal",127.0,false);QCOMPARE(boundary(wf,fixture.first,"internal").md,128.0);
+   QCOMPARE(boundary(wf,fixture.first,"internal").source,std::string("manual"));QVERIFY(boundary(wf,fixture.first,"internal").locked);
+   wf.undo();wf.moveBoundaryWithSnap(fixture.first,"internal",127.0,true);QCOMPARE(boundary(wf,fixture.first,"internal").md,127.0);
+   QCOMPARE(boundary(wf,fixture.first,"internal").originalMd,125.0);QVERIFY(wf.canUndo());
+  }
+  void perWellSegmentTemplatesPreserveReferenceAndRecommendGroup() {
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
   QSignalSpy status(&wf,&StratigraphyWorkflow::statusChanged);wf.makeTemplate(fixture.first,"Synthetic manual E12",0);
   const auto templates=wf.templates();QVERIFY2(!templates.isEmpty(),status.isEmpty()?"no template":qPrintable(status.last()[0].toString()));

@@ -3,7 +3,7 @@
 #include <paleo_data/service.h>
 #include "../services/stratigraphyexport.h"
 using namespace paleo::data;
-bool StratigraphyWorkflow::isRunning() const{return bool(d->task);}
+bool StratigraphyWorkflow::isRunning() const{return bool(d->task)||isWebRunning();}
 void StratigraphyWorkflow::exportCurve(const InterpretationSeries& series,const QString& path) {
  QString error;if(!exportStratigraphySeries(series,path,error))emit statusChanged(tr("导出失败：%1").arg(error));else emit statusChanged(tr("完整计算曲线已导出"));
 }

@@ -19,6 +19,8 @@
 
 ## 后续实施规划
 
+- [地层对比 Web 算法复现方案](planning/STRATIGRAPHY_WEB_REPRODUCTION_PLAN.md)
+- [地层对比 Web 算法复现实施记录](progress/stratigraphy-web-reproduction-20261205.md)
 - [Agent 调用可靠性整改计划](planning/AGENT_CALL_READINESS_PLAN.md)
 - [受控 Python Agent 环境实施计划](planning/CONTROLLED_PYTHON_AGENT_PLAN.md)
 - [Python 交付、数据成果扩展与 Pi Agent 后续计划（待实施）](planning/PYTHON_DELIVERY_AND_PI_AGENT_PLAN.md)

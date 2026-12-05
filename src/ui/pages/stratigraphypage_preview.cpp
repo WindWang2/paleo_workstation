@@ -21,10 +21,10 @@ void StratigraphyPage::connectPreview(WellComposite::WellCompositePanel *panel, 
  const auto select=[this,well](const QString& label){selectObject(well,m_markerIds.value(QString::number(well)+QLatin1Char('/')+label));};
  connect(panel->canvas(),&WellCompositeCanvas::markerSelected,this,select);
  connect(panel->canvas(),&WellCompositeCanvas::markerContextMenuRequested,this,[select](const QString& label,double){select(label);});
- connect(panel,&WellComposite::WellCompositePanel::boundaryDepthEdited,this,[this,well](const QString& label,double md){
+ connect(panel,&WellComposite::WellCompositePanel::boundaryDepthEdited,this,[this,well](const QString& label,double md,bool freePlacement){
   if(m_refreshing)return;
   const auto id=m_markerIds.value(QString::number(well)+QLatin1Char('/')+label);if(id.isEmpty())return;
-  m_workflow->moveBoundary(well,id,md);
+  m_workflow->moveBoundaryWithSnap(well,id,md,freePlacement);
   refreshPreview(); // 拒绝越界等非法编辑时也立即回显工作流中的合法位置。
  });
 }
@@ -60,6 +60,10 @@ void StratigraphyPage::refreshPreview() {
    markers.append({row.top,label});m_markerIds[QString::number(well)+QLatin1Char('/')+label]=row.id;
   }
   panel->canvas()->setMarkerLines(markers);panel->setBoundaryAnnotationMode(true,m_workflow->canEdit());
+   panel->canvas()->setMarkerDragRangeCallback([this,well](const QString& label){
+    const auto id=m_markerIds.value(QString::number(well)+QLatin1Char('/')+label);
+    return id.isEmpty()?QPair<double,double>{}:m_workflow->boundaryDragRange(well,id);
+   });
   // 只更新已有曲线的显示数据，人工改线时保留预览的道顺序、宽度和显隐状态。
   for(const auto& base:panel->canvas()->tracks())if(auto curve=std::dynamic_pointer_cast<CurveTrack>(base)) {
    auto values=curve->curves();

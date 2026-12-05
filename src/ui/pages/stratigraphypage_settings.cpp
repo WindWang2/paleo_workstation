@@ -10,6 +10,8 @@
 #include <QScrollArea>
 #include <QLineEdit>
 #include <QDoubleSpinBox>
+#include <QSpinBox>
+#include <QPushButton>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QTableWidget>
@@ -41,13 +43,44 @@ void StratigraphyPage::showGeometry() {
  m_workflow->setGeometrySettings(settings);
 }
 void StratigraphyPage::showClustering() {
- if(!m_workflow->canEdit())return;const int size=int(m_workflow->document().wells.size());if(size<2){setStatus(tr("至少加载两口井后进行分组"));return;}
- bool ok=false;const int count=QInputDialog::getInt(this,tr("曲线形态分组"),tr("分组数量"),std::min(3,size),1,std::min(8,size),1,&ok);if(!ok)return;
- auto groups=m_workflow->previewClustering(count);if(groups.members.empty())return;
- QDialog dialog(this);dialog.setWindowTitle(tr("井群分组与人工修订"));auto* layout=new QVBoxLayout(&dialog);auto* note=new QLabel(tr("分组用于推荐同类参考井；具有人工解释的井才能作为标准井。可修订分组，原始计算与人工修订标记同时保留。"),&dialog);note->setWordWrap(true);layout->addWidget(note);
- auto* table=new QTableWidget(int(groups.members.size()),2,&dialog);table->setHorizontalHeaderLabels({tr("井"),tr("分组")});table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);layout->addWidget(table);
- for(size_t i=0;i<groups.members.size();++i){QString name;for(const auto& w:m_workflow->document().wells)if(w.wellId==groups.members[i].wellId)name=QString::fromStdString(w.name);table->setItem(int(i),0,new QTableWidgetItem(name));auto* combo=new QComboBox(table);for(int g=0;g<count;++g)combo->addItem(tr("组 %1").arg(g+1),g);combo->setCurrentIndex(groups.members[i].group);table->setCellWidget(int(i),1,combo);}
- buttons(dialog,layout);if(dialog.exec()!=QDialog::Accepted)return;
+ if(!m_workflow->canEdit())return;const auto ids=selectedWells();const int size=ids.size();if(size<2){setStatus(tr("请至少勾选两口井后进行 Web 聚类"));return;}
+ QDialog dialog(this);dialog.setObjectName(QStringLiteral("stratigraphyClusteringDialog"));
+ dialog.setWindowTitle(tr("Web 井群分组与人工修订"));
+ paleo::ui_detail::resizeWithinScreen(&dialog,QSize(720,520));auto* layout=new QVBoxLayout(&dialog);
+ auto* note=new QLabel(tr("依据与灵敏度随分组保存；可修订分组，原始计算与人工修订标记同时保留。"),&dialog);note->setWordWrap(true);layout->addWidget(note);
+ auto* form=new QFormLayout;layout->addLayout(form);auto* count=new QSpinBox(&dialog);count->setRange(1,std::min(8,size));count->setValue(std::min(3,size));form->addRow(tr("分组数量"),count);
+ auto* method=new QComboBox(&dialog);
+ method->addItem(tr("人工旋回 + GR + PACE"),static_cast<int>(paleo::stratigraphy_web::ClusterMethod::Hybrid));
+ method->addItem(tr("人工旋回"),static_cast<int>(paleo::stratigraphy_web::ClusterMethod::Manual));
+ method->addItem(tr("GR 形态"),static_cast<int>(paleo::stratigraphy_web::ClusterMethod::Gr));
+ method->addItem(tr("PACE"),static_cast<int>(paleo::stratigraphy_web::ClusterMethod::Pace));
+ form->addRow(tr("聚类依据"),method);
+ auto* sensitivity=new QDoubleSpinBox(&dialog);sensitivity->setRange(0,100);sensitivity->setDecimals(1);sensitivity->setValue(55);form->addRow(tr("灵敏度"),sensitivity);
+ auto* preview=new QPushButton(tr("预览分组"),&dialog);layout->addWidget(preview);
+ auto* table=new QTableWidget(0,2,&dialog);table->setObjectName(QStringLiteral("webClusteringMembers"));table->setHorizontalHeaderLabels({tr("井"),tr("分组")});table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);layout->addWidget(table,1);
+ paleo::data::InterpretationClustering groups;
+ const auto refresh=[&]{
+  groups=m_workflow->previewWebClustering(ids,
+   static_cast<paleo::stratigraphy_web::ClusterMethod>(method->currentData().toInt()),
+   count->value(),sensitivity->value());
+  table->setRowCount(int(groups.members.size()));
+  for(size_t i=0;i<groups.members.size();++i){
+   QString name;
+   for(const auto& w:m_workflow->document().wells)
+    if(w.wellId==groups.members[i].wellId)name=QString::fromStdString(w.name);
+   table->setItem(int(i),0,new QTableWidgetItem(name));
+   auto* combo=new QComboBox(table);
+   for(int g=0;g<count->value();++g)combo->addItem(tr("组 %1").arg(g+1),g);
+   combo->setCurrentIndex(groups.members[i].group);
+   table->setCellWidget(int(i),1,combo);
+  }
+ };
+ connect(preview,&QPushButton::clicked,&dialog,refresh);
+ connect(count,&QSpinBox::valueChanged,&dialog,[&]{table->setRowCount(0);groups={};});
+ connect(method,&QComboBox::currentIndexChanged,&dialog,[&]{table->setRowCount(0);groups={};});
+ connect(sensitivity,&QDoubleSpinBox::valueChanged,&dialog,[&]{table->setRowCount(0);groups={};});
+ auto* accept=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(accept);connect(accept,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(accept,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+ if(dialog.exec()!=QDialog::Accepted||groups.members.empty())return;
  for(size_t i=0;i<groups.members.size();++i){const int n=qobject_cast<QComboBox*>(table->cellWidget(int(i),1))->currentData().toInt();groups.members[i].manual=n!=groups.members[i].group;groups.members[i].group=n;}m_workflow->saveClustering(groups);
 }
 void StratigraphyPage::startHorizons() {

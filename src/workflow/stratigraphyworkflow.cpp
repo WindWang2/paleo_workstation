@@ -1,5 +1,6 @@
 // 层：功能
 #include "stratigraphyworkflow_state.h"
+#include "stratigraphywebworkflow.h"
 #include "stratigraphygeometry.h"
 #include "../io/areamodel.h"
 #include "catalog/wellavailability.h"
@@ -59,11 +60,12 @@ bool cachedCurveWells(const QString &project, QList<StratigraphyWell> &wells) {
 
 }
 StratigraphyWorkflow::StratigraphyWorkflow(PaleoTaskService *tasks,QObject *parent)
- :QObject(parent),d(std::make_unique<State>()) { d->tasks=tasks; }
+ :QObject(parent),d(std::make_unique<State>()) { d->tasks=tasks; bindWebWorkflow(); }
 StratigraphyWorkflow::~StratigraphyWorkflow() { if(d->task) d->task->requestCancel(); }
-void StratigraphyWorkflow::setTaskService(PaleoTaskService *tasks) { d->tasks=tasks; }
+void StratigraphyWorkflow::setTaskService(PaleoTaskService *tasks) { d->tasks=tasks; bindWebWorkflow(); }
 void StratigraphyWorkflow::setProject(const QString &project,bool readOnly) {
  ++d->generation; if(d->task) d->task->requestCancel(); d->task=nullptr;
+ if(d->web) d->web->setProject(project,project.isEmpty()?QString():project+QStringLiteral("/artifacts/metadata/project.sqlite"),readOnly);
  d->project=project;d->path=project.isEmpty()?QString():paleo::area_model::directory(project);
  d->readOnly=readOnly; d->dirty=false;d->wells.clear(); d->document={};d->history.clear();d->future.clear();d->preferred={};
  d->documentError.clear();
@@ -99,7 +101,7 @@ void StratigraphyWorkflow::setProject(const QString &project,bool readOnly) {
 }
 QString StratigraphyWorkflow::documentLoadError() const {return d->documentError;}
 QList<StratigraphyWell> StratigraphyWorkflow::wells() const {return d->wells;}
-bool StratigraphyWorkflow::canEdit() const {return !d->path.isEmpty()&&!d->readOnly&&!d->task;}
+bool StratigraphyWorkflow::canEdit() const {return !d->path.isEmpty()&&!d->readOnly&&!d->task&&!isWebRunning();}
 void StratigraphyWorkflow::refreshWells() {
  if(d->task||d->path.isEmpty())return;
  if(cachedCurveWells(d->project,d->wells)){emit changed();return;}

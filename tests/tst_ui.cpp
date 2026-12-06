@@ -3252,6 +3252,138 @@ class TestUiShell : public QObject
       m_ctx->projectSvc()->closeProject();
     }
 
+    void openViewsRestoreAfterProjectReopen()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      const QString path = dir.filePath(QStringLiteral("restore-views.qgz"));
+      QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->show();
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *well = m_win->findChild<QDockWidget *>("wellSectionDock");
+      auto *seismic = m_win->findChild<QDockWidget *>("seismicSectionDock");
+      QVERIFY(tabs && well && seismic);
+      WorkspaceDockDocuments::open(m_win, well);
+      WorkspaceDockDocuments::open(m_win, seismic);
+      int seismicIndex = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+            QStringLiteral("seismicSectionDock"))
+          seismicIndex = index;
+      QVERIFY(seismicIndex >= 0);
+      tabs->setCurrentIndex(seismicIndex);
+
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QVERIFY(m_ctx->projectSvc()->openProject(path));
+      QTRY_VERIFY_WITH_TIMEOUT(tabs->count() >= 3, 5000);
+      int wellIndex = -1;
+      seismicIndex = -1;
+      for (int index = 0; index < tabs->count(); ++index) {
+        const QString id = tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString();
+        if (id == QStringLiteral("wellSectionDock")) wellIndex = index;
+        if (id == QStringLiteral("seismicSectionDock")) seismicIndex = index;
+      }
+      QVERIFY(wellIndex >= 0 && seismicIndex >= 0);
+      QCOMPARE(tabs->currentIndex(), seismicIndex);
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    void restoredDocumentStaysActiveWhileDashboardOpen()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      const QString path = dir.filePath(QStringLiteral("restore-dashboard.qgz"));
+      QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->show();
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *well = m_win->findChild<QDockWidget *>("wellSectionDock");
+      auto *seismic = m_win->findChild<QDockWidget *>("seismicSectionDock");
+      QVERIFY(tabs && well && seismic);
+      WorkspaceDockDocuments::open(m_win, well);
+      WorkspaceDockDocuments::open(m_win, seismic);
+      int seismicIndex = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+            QStringLiteral("seismicSectionDock"))
+          seismicIndex = index;
+      QVERIFY(seismicIndex >= 0);
+      tabs->setCurrentIndex(seismicIndex);
+
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QVERIFY(m_ctx->projectSvc()->openProject(path));
+      auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
+      QVERIFY(preview);
+      preview->openProjectDashboard();
+      QTRY_VERIFY_WITH_TIMEOUT(tabs->count() >= 3, 5000);
+      seismicIndex = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+            QStringLiteral("seismicSectionDock"))
+          seismicIndex = index;
+      QVERIFY(seismicIndex >= 0);
+      QCOMPARE(tabs->currentIndex(), seismicIndex);
+      QVERIFY(preview->tabCount() > 0);
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    void restoreSkippedWhenProjectChangedBeforeItRan()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      const QString path = dir.filePath(QStringLiteral("restore-skipped.qgz"));
+      QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->show();
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *well = m_win->findChild<QDockWidget *>("wellSectionDock");
+      QVERIFY(tabs && well);
+      WorkspaceDockDocuments::open(m_win, well);
+      QVERIFY([tabs] {
+        for (int index = 0; index < tabs->count(); ++index)
+          if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+              QStringLiteral("wellSectionDock"))
+            return true;
+        return false;
+      }());
+
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QVERIFY(m_ctx->projectSvc()->openProject(path));
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QCOMPARE(tabs->count(), 0);
+    }
+
+    void restored3dDocumentHasVolume()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      const QString path = dir.filePath(QStringLiteral("restore-3d.qgz"));
+      QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->show();
+      QString error;
+      const QString asset = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/segy/synthetic_4x5.sgy"), &error);
+      QVERIFY2(!asset.isEmpty(), qPrintable(error));
+      auto *open3d = m_win->findChild<QAction *>("ribbonActionSeismic3D");
+      QVERIFY(open3d);
+      open3d->trigger();
+      auto *panel = m_win->seismic3dPanel();
+      QVERIFY(panel);
+      QTRY_VERIFY_WITH_TIMEOUT(panel->volume() != nullptr, 15000);
+
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QVERIFY(m_ctx->projectSvc()->openProject(path));
+      QTRY_VERIFY_WITH_TIMEOUT(panel->volume() != nullptr, 15000);
+      m_ctx->projectSvc()->closeProject();
+    }
+
     void sectionCommandsReuseNativeViewsInCentralDocuments()
     {
       attachShellWorkflows();

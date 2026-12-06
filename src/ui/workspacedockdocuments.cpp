@@ -121,6 +121,50 @@ bool WorkspaceDockDocuments::isDocumentOpen(const QString &name) const
   return m_documents.contains(name) && indexOf(name) >= 0;
 }
 
+QVariantList WorkspaceDockDocuments::saveSession() const
+{
+  QVariantList session;
+  const int active = m_tabs->currentIndex();
+  for (int index = 0; index < m_tabs->count(); ++index) {
+    const auto data = m_tabs->tabData(index).toMap();
+    const QString id = data.contains(QStringLiteral("dockDocument"))
+                           ? data.value(QStringLiteral("dockDocument")).toString()
+                           : data.value(QStringLiteral("document")).toString();
+    if (id.isEmpty()) continue; // 固定的面不进会话
+    session.append(QVariantMap{{QStringLiteral("id"), id},
+                                {QStringLiteral("active"), index == active}});
+  }
+  return session;
+}
+
+int WorkspaceDockDocuments::restoreSession(const QVariantList &session,
+                                            const std::function<void(const QString &id)> &prepare)
+{
+  if (session.isEmpty()) return 0;
+  if (m_tabs->count() == 0)
+    showSurface(QStringLiteral("compose"), QStringLiteral("compose"), {}, {}, true);
+  int restored = 0;
+  QString activeId;
+  for (const QVariant &entry : session) {
+    const auto map = entry.toMap();
+    const QString id = map.value(QStringLiteral("id")).toString();
+    if (id.isEmpty()) continue;
+    QDockWidget *dock = m_tabs->window()->findChild<QDockWidget *>(id);
+    const auto factory = m_factories.constFind(id);
+    if (!dock && factory == m_factories.cend()) continue;
+    if (prepare) prepare(id);
+    const bool opened = dock ? openDock(dock) : openDocument(id);
+    if (!opened) continue;
+    ++restored;
+    if (map.value(QStringLiteral("active")).toBool()) activeId = id;
+  }
+  if (!activeId.isEmpty()) {
+    const int index = indexOf(activeId);
+    if (index >= 0) m_tabs->setCurrentIndex(index);
+  }
+  return restored;
+}
+
 void WorkspaceDockDocuments::promote(QDockWidget *dock)
 {
   const QString name = dock->objectName();

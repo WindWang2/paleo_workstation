@@ -148,6 +148,7 @@ add_library(paleo_ui STATIC
   src/ui/workbench/clusterpatchinspector.cpp
   src/ui/workspacefocus.cpp
   src/ui/workspacedockdocuments.cpp
+  src/ui/workspacedockdocuments_session.cpp
   src/ui/workbench/mappingreferencecontroller.h
   src/ui/workbench/workbenchcommandhandler.h             # #749：工作台命令处理器接口
   src/ui/paleomainwindow_workbench_evidence.cpp   # #473：证据面板/图谱联动接线

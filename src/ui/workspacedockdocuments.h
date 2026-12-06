@@ -28,6 +28,9 @@ public:
   void registerDocument(const QString &name, std::function<QWidget *()> create);
   bool openDocument(const QString &name);
   bool isDocumentOpen(const QString &name) const;
+  QVariantList saveSession() const;
+  int restoreSession(const QVariantList &session,
+                     const std::function<void(const QString &id)> &prepare = {});
   void showSurface(const QString &surface, const QString &pageId, const QString &title,
                    const QString &mapTitle, bool projectOpen);
   bool activate(int index);

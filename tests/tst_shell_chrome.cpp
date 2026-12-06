@@ -16,6 +16,7 @@
 #include <QSettings>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QTabBar>
 #include <QTemporaryDir>
 #include <QToolButton>
 
@@ -27,6 +28,7 @@
 #include "../src/ui/paleodockmanager.h"
 #include "../src/services/toolavailability.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/windowsizing_internal.h"
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/pages/pageshared.h"
@@ -1100,6 +1102,58 @@ private slots:
     QTest::qWait(60);
     expectGated(true, "project closed");
     expectDndGated(true, "project closed");
+  }
+
+  void openViewsSurviveWindowClose()
+  {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow first(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                          m_ctx->selection());
+    first.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
+                          m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
+                          m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
+                          m_ctx->layoutSvc(), m_ctx->taskSvc());
+    first.show();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("survive.qgz"))));
+    first.showPage(QStringLiteral("compose"));
+    auto *tabs = first.findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
+    auto *well = first.findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
+    auto *seismic = first.findChild<QDockWidget *>(QStringLiteral("seismicSectionDock"));
+    QVERIFY(tabs && well && seismic);
+    WorkspaceDockDocuments::open(&first, well);
+    WorkspaceDockDocuments::open(&first, seismic);
+    int seismicIndex = -1;
+    for (int index = 0; index < tabs->count(); ++index)
+      if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+          QStringLiteral("seismicSectionDock"))
+        seismicIndex = index;
+    QVERIFY(seismicIndex >= 0);
+    tabs->setCurrentIndex(seismicIndex);
+    first.saveWindowState();
+    m_ctx->projectSvc()->closeProject();
+    QCoreApplication::processEvents();
+
+    QgisCanvasController secondCanvas(m_ctx);
+    PaleoMainWindow second(&secondCanvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                           m_ctx->selection());
+    second.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
+                           m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
+                           m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
+                           m_ctx->layoutSvc(), m_ctx->taskSvc());
+    second.show();
+    QVERIFY(m_ctx->projectSvc()->openProject(project.filePath(QStringLiteral("survive.qgz"))));
+    auto *restoredTabs = second.findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
+    QVERIFY(restoredTabs);
+    QTRY_VERIFY_WITH_TIMEOUT(restoredTabs->count() >= 3, 5000);
+    int restoredSeismic = -1;
+    for (int index = 0; index < restoredTabs->count(); ++index)
+      if (restoredTabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+          QStringLiteral("seismicSectionDock"))
+        restoredSeismic = index;
+    QVERIFY(restoredSeismic >= 0);
+    QCOMPARE(restoredTabs->currentIndex(), restoredSeismic);
+    m_ctx->projectSvc()->closeProject();
   }
 };
 

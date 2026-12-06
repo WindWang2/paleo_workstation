@@ -414,10 +414,12 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
     // projectOpened 的同步槽先完成目录绑定；新建、同步打开与后台打开共用此入口。
     QTimer::singleShot(0, this, [this, dataPage, preview, session, page] {
       if (!m_projectSvc || m_projectSvc->sessionId() != session || m_projectSvc->projectPath().isEmpty()) return;
-      if (preview->tabCount() > 0 || currentPage() != page) return; // 保留显式导航。
-      showPage(QStringLiteral("data"));
-      preview->openProjectDashboard();
-      dataPage->selectAsset(QStringLiteral("project_dashboard"));
+      if (preview->tabCount() == 0 && currentPage() == page) { // 保留显式导航。
+        showPage(QStringLiteral("data"));
+        preview->openProjectDashboard();
+        dataPage->selectAsset(QStringLiteral("project_dashboard"));
+      }
+      restoreViewSession(session); // D6：看板动作之后，不论看板有没有开
     });
   };
   connect(m_projectSvc, &QgisProjectService::projectOpened, this, schedule);

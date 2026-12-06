@@ -6,6 +6,7 @@
 #include "paleomainwindow.h"
 #include "workspacefocus.h"
 #include "workspacedockdocuments.h"
+#include "workspacedockdocuments_session.h"
 #include <QSettings>
 #include "paleomainwindow_internal.h"
 #include "../workflow/projectsetup.h"
@@ -808,6 +809,11 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
       m_stratigraphy->setProject({}, false);
       if (auto *unit = findChild<SubIntervalSelectorBar *>())
         unit->reloadFromProject({}, {});
+      if (m_workspaceDocuments && !m_projectSvc->projectPath().isEmpty()) {
+        QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+        saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),
+                        readRecentProjects());
+      }
       m_workspaceDocuments->closeAll();
     });
   }
@@ -839,6 +845,26 @@ void PaleoMainWindow::saveWindowState()
   }
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
+  if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty())
+    saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),
+                    readRecentProjects());
+}
+
+void PaleoMainWindow::restoreViewSession(quint64 openedSession)
+{
+  if (!m_workspaceDocuments || !m_projectSvc) return;
+  const QString path = m_projectSvc->projectPath();
+  // 工程已经切走或关掉：什么都不做。
+  if (m_projectSvc->sessionId() != openedSession || path.isEmpty()) return;
+  QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+  const auto session = loadViewSession(s, path);
+  // 新工程会话：上一工程的自动装载记账不得让恢复路径跳过体同步。
+  m_seismicAutoLoadedPaths.clear();
+  // 地震类文档先做体同步，否则大体积数据不在，视口是空的。
+  m_workspaceDocuments->restoreSession(session, [this](const QString &id) {
+    if (id == QLatin1String("seismicSectionDock") || id == QLatin1String("seismic3dDock"))
+      syncSeismicVolumeToDocks();
+  });
 }
 
 void PaleoMainWindow::restoreWindowState()

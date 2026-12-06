@@ -133,3 +133,50 @@ tst_wellsection_ui
 - 三维浮动窗口不提供提升，这是 W1-1 探针失败后的有意降级。
 - `tst_shell_chrome::pagePolicyHidesLayerTreeOnDataOnly` 仍为既有基线 `SEGFAULT`，本次未覆盖。
 - L2 PI 工具声明预算问题仍作为基线阻塞保留，未混入 W1。
+
+## W2：按工程保存与恢复标签会话
+
+### 实现
+
+- 新增 `src/ui/workspacedockdocuments_session.{h,cpp}`：按工程路径 SHA-1 写入 `viewDocuments/project/<摘要>/session`，只保留最近 10 个工程的会话。
+- `WorkspaceDockDocuments` 增加 `saveSession()` / `restoreSession(session, prepare)`：保存可关闭文档顺序与活动项，跳过未知/畸形条目，空标签条先补地图面。
+- `saveWindowState()` 和关工程前保存会话；恢复接在工区看板延后回调之后，并校验工程会话号与路径。
+- 地震类文档恢复前清理上一工程的自动装载记账，再同步体数据，避免恢复出的三维文档为空。
+- 集成覆盖：工程重开恢复、看板打开时恢复文档仍为当前标签、工程切走后跳过恢复、三维体重建、关窗口后恢复、切工程不串标签、只读工程恢复且工程文件不变。
+
+### 验证
+
+```text
+tst_workspacedocuments => 24 passed, 0 failed
+tst_ui::openViewsRestoreAfterProjectReopen => pass
+tst_ui::restoredDocumentStaysActiveWhileDashboardOpen => pass
+tst_ui::restoreSkippedWhenProjectChangedBeforeItRan => pass
+tst_ui::restored3dDocumentHasVolume => pass
+tst_shell_chrome::openViewsSurviveWindowClose => pass
+tst_shell_projectlifecycle::switchingProjectDoesNotCarryPreviousTabs => pass
+tst_shell_projectlifecycle::readOnlyProjectRestoresViewsWithoutTouchingProjectFile => pass
+tst_ui => full run pass
+tst_shell_projectlifecycle => full run pass
+```
+
+源码闸门全部通过：
+
+- `check_layering.py --strict`
+- `check_layering.py --symbol-audit`
+- `check_layering.py --qgs-audit --strict`
+- `check_layering.py --link-audit`
+- `check_qgis_spread.py --strict`
+- `check_ui_invariants.py --strict`
+- `check_ui_size.py --strict`
+- `check_ui_tokens.py --strict`
+- `check_file_budget.py --strict`
+- `check_i18n.py`
+- `check_ts_stale.py`
+- `check_docs_drift.py`
+- `check_layering.py --transitive --strict --qgis-include vendor/osgeo4w/apps/qgis/include`
+
+### 已知限制
+
+- `tst_shell_chrome` 全量仍包含既有基线 `SEGFAULT`；W2 只验证了新增的 `openViewsSurviveWindowClose`。
+- Windows 原生桌面的“关工程再打开 / 关窗口再启动 / 打开后立刻切走”人工验收尚未执行；当前为 offscreen 自动化。
+- L2 PI 工具声明预算问题仍作为基线阻塞保留，未混入 W2。

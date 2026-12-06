@@ -1,12 +1,15 @@
 // 层：测试壳
 #include "../src/ui/workspacedockdocuments.h"
+#include "../src/ui/workspacedockdocuments_session.h"
 
 #include <QDockWidget>
 #include <QLabel>
 #include <QMainWindow>
+#include <QSettings>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTabBar>
+#include <QTemporaryDir>
 #include <QVBoxLayout>
 #include <QtTest>
 
@@ -65,6 +68,15 @@ private slots:
   void showSurfaceKeepsMapFirstAndTracksPage();
   void mapSurfaceIsNotClosable();
   void showSurfaceWithoutProjectAddsNoMap();
+  void sessionRoundTripRestoresOrderAndActive();
+  void unknownDocumentIsSkipped();
+  void malformedSessionEntryIsSkipped();
+  void unrestorableActiveLeavesDefault();
+  void restoreWithEmptyStripAddsMapFirst();
+  void restoreCallsPrepareBeforeOpening();
+  void viewSessionSettingsRoundTrip();
+  void sessionPrunedToRecentProjects();
+  void emptySessionOpensNothing();
 };
 
 void tst_WorkspaceDockDocuments::openPromotesDockContentOnceAndActivatesExisting()
@@ -254,6 +266,149 @@ void tst_WorkspaceDockDocuments::showSurfaceWithoutProjectAddsNoMap()
   QCOMPARE(f.tabs->count(), 1);
   QCOMPARE(f.tabs->tabData(0).toMap().value(QStringLiteral("surface")).toString(),
            QStringLiteral("data"));
+}
+
+void tst_WorkspaceDockDocuments::sessionRoundTripRestoresOrderAndActive()
+{
+  Fixture f;
+  auto *well = f.addDock(QStringLiteral("wellSectionDock"));
+  auto *seismic = f.addDock(QStringLiteral("seismicSectionDock"));
+  f.addSurface(QStringLiteral("data"));
+  QVERIFY(f.docs.openDock(well));
+  QVERIFY(f.docs.openDock(seismic));
+  f.tabs->setCurrentIndex(2);
+  const QVariantList session = f.docs.saveSession();
+
+  f.docs.closeAll();
+  QCOMPARE(f.docs.restoreSession(session), 2);
+  QCOMPARE(f.tabs->count(), 3);
+  QCOMPARE(f.tabs->tabData(1).toMap().value(QStringLiteral("dockDocument")).toString(),
+           QStringLiteral("wellSectionDock"));
+  QCOMPARE(f.tabs->tabData(2).toMap().value(QStringLiteral("dockDocument")).toString(),
+           QStringLiteral("seismicSectionDock"));
+  QCOMPARE(f.tabs->currentIndex(), 2);
+}
+
+void tst_WorkspaceDockDocuments::unknownDocumentIsSkipped()
+{
+  Fixture f;
+  auto *well = f.addDock(QStringLiteral("wellSectionDock"));
+  f.addSurface(QStringLiteral("data"));
+  const QVariantList session{
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("missing")}},
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("wellSectionDock")}}};
+
+  QCOMPARE(f.docs.restoreSession(session), 1);
+  QCOMPARE(f.tabs->count(), 2);
+  QCOMPARE(f.tabs->tabData(1).toMap().value(QStringLiteral("dockDocument")).toString(),
+           QStringLiteral("wellSectionDock"));
+}
+
+void tst_WorkspaceDockDocuments::malformedSessionEntryIsSkipped()
+{
+  Fixture f;
+  auto *well = f.addDock(QStringLiteral("wellSectionDock"));
+  f.addSurface(QStringLiteral("data"));
+  const QVariantList session{
+      QVariant(42),
+      QVariantMap{{QStringLiteral("active"), true}},
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("wellSectionDock")}}};
+
+  QCOMPARE(f.docs.restoreSession(session), 1);
+  QCOMPARE(f.tabs->count(), 2);
+  QCOMPARE(f.tabs->tabData(1).toMap().value(QStringLiteral("dockDocument")).toString(),
+           QStringLiteral("wellSectionDock"));
+}
+
+void tst_WorkspaceDockDocuments::unrestorableActiveLeavesDefault()
+{
+  Fixture f;
+  auto *well = f.addDock(QStringLiteral("wellSectionDock"));
+  f.addSurface(QStringLiteral("data"));
+  const QVariantList session{
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("wellSectionDock")},
+                  {QStringLiteral("active"), false}},
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("missing")},
+                  {QStringLiteral("active"), true}}};
+
+  QCOMPARE(f.docs.restoreSession(session), 1);
+  QCOMPARE(f.tabs->count(), 2);
+  QCOMPARE(f.tabs->currentIndex(), 1);
+}
+
+void tst_WorkspaceDockDocuments::restoreWithEmptyStripAddsMapFirst()
+{
+  Fixture f;
+  auto *well = f.addDock(QStringLiteral("wellSectionDock"));
+  const QVariantList session{
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("wellSectionDock")}}};
+
+  QCOMPARE(f.docs.restoreSession(session), 1);
+  QCOMPARE(f.tabs->count(), 2);
+  QCOMPARE(f.tabs->tabData(0).toMap().value(QStringLiteral("surface")).toString(),
+           QStringLiteral("compose"));
+  QCOMPARE(f.tabs->tabData(1).toMap().value(QStringLiteral("dockDocument")).toString(),
+           QStringLiteral("wellSectionDock"));
+}
+
+void tst_WorkspaceDockDocuments::restoreCallsPrepareBeforeOpening()
+{
+  Fixture f;
+  auto *well = f.addDock(QStringLiteral("wellSectionDock"));
+  auto *seismic = f.addDock(QStringLiteral("seismicSectionDock"));
+  f.addSurface(QStringLiteral("data"));
+  const QVariantList session{
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("wellSectionDock")}},
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("seismicSectionDock")}}};
+  QStringList prepared;
+  QCOMPARE(f.docs.restoreSession(session, [&prepared](const QString &id) { prepared << id; }), 2);
+  QCOMPARE(prepared, QStringList({QStringLiteral("wellSectionDock"),
+                                  QStringLiteral("seismicSectionDock")}));
+}
+
+void tst_WorkspaceDockDocuments::viewSessionSettingsRoundTrip()
+{
+  QTemporaryDir dir;
+  QSettings settings(dir.filePath(QStringLiteral("views.ini")), QSettings::IniFormat);
+  const QVariantList session{
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("wellSectionDock")},
+                  {QStringLiteral("active"), true}}};
+  saveViewSession(settings, QStringLiteral("/tmp/project"), session,
+                  QStringList{QStringLiteral("/tmp/project")});
+  QCOMPARE(loadViewSession(settings, QStringLiteral("/tmp/project")), session);
+
+  settings.clear();
+  saveViewSession(settings, QString(), session, QStringList{QStringLiteral("/tmp/project")});
+  QVERIFY(settings.allKeys().isEmpty());
+}
+
+void tst_WorkspaceDockDocuments::sessionPrunedToRecentProjects()
+{
+  QTemporaryDir dir;
+  QSettings settings(dir.filePath(QStringLiteral("views.ini")), QSettings::IniFormat);
+  const QVariantList session{
+      QVariantMap{{QStringLiteral("id"), QStringLiteral("wellSectionDock")}}};
+  QStringList paths;
+  for (int index = 0; index < 12; ++index) {
+    const QString path = QStringLiteral("/tmp/project%1").arg(index);
+    paths << path;
+    saveViewSession(settings, path, session, paths);
+  }
+  const QStringList recent = paths.mid(2, 10);
+  saveViewSession(settings, paths.last(), session, recent);
+
+  QVERIFY(loadViewSession(settings, paths.at(0)).isEmpty());
+  QVERIFY(loadViewSession(settings, paths.at(1)).isEmpty());
+  for (const QString &path : recent)
+    QCOMPARE(loadViewSession(settings, path), session);
+}
+
+void tst_WorkspaceDockDocuments::emptySessionOpensNothing()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  QCOMPARE(f.docs.restoreSession({}), 0);
+  QCOMPARE(f.tabs->count(), 1);
 }
 
 QTEST_MAIN(tst_WorkspaceDockDocuments)

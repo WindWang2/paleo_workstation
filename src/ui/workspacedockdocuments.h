@@ -20,7 +20,10 @@ public:
     std::function<QString()> currentPage;
     std::function<void(const QString &pageId)> showPage;
     std::function<void()> showStartup;
+    std::function<bool(const QString &id)> openDocument; // 可选：没有工厂的标识交给宿主开（预览页）
+    std::function<bool(const QString &id)> mayClose;     // 可选：关标签前否决（未保存编辑询问）
   };
+  void setHost(const Host &host) { m_host = host; }
 
   WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host);
   static void open(QWidget *window, QDockWidget *dock);
@@ -38,9 +41,16 @@ public:
   void closeAll();
   QVariantMap promotedDockVisibility() const;
   void restoreDockVisibility(QWidget *window, const QVariantMap &visibility);
+  // 把一个已经建好的控件登记为无原宿主文档（预览页）。owned=false 时关闭只摘标签不销毁。
+  bool adoptDocument(const QString &name, QWidget *content, const QString &title, bool owned = true);
+  void renameDocument(const QString &name, const QString &title);
+  bool isDocumentVisible(const QString &name) const; // 当前标签就是它
+  QString currentSurface() const;                     // 当前标签是面时返回面名，否则空
+  int count() const;
 
 signals:
   void openFailed(const QString &name);
+  void documentClosed(const QString &name); // 文档被关闭（销毁或退回原宿主）后发出
 
 private:
   void promote(QDockWidget *dock);
@@ -56,6 +66,7 @@ private:
     bool wasShown = false;
     QMetaObject::Connection requestedDock;
     QMetaObject::Connection visibility;
+    bool owned = true;
   };
   QTabBar *m_tabs;
   QStackedWidget *m_stack;

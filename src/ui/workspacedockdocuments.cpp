@@ -94,6 +94,9 @@ bool WorkspaceDockDocuments::openDocument(const QString &name)
   }
   const auto factory = m_factories.constFind(name);
   if (factory == m_factories.cend()) {
+    // 没有登记工厂的标识（预览页按页键）交给宿主开；宿主也开不了才如实失败。
+    if (m_host.openDocument && m_host.openDocument(name) && isDocumentOpen(name))
+      return true;
     emit openFailed(name);
     return false;
   }
@@ -151,7 +154,7 @@ int WorkspaceDockDocuments::restoreSession(const QVariantList &session,
     if (id.isEmpty()) continue;
     QDockWidget *dock = m_tabs->window()->findChild<QDockWidget *>(id);
     const auto factory = m_factories.constFind(id);
-    if (!dock && factory == m_factories.cend()) continue;
+    if (!dock && factory == m_factories.cend() && !m_host.openDocument) continue;
     if (prepare) prepare(id);
     const bool opened = dock ? openDock(dock) : openDocument(id);
     if (!opened) continue;
@@ -221,13 +224,19 @@ bool WorkspaceDockDocuments::activate(int index)
 
 void WorkspaceDockDocuments::release(int index, bool restoreVisibility)
 {
-  const auto document = m_documents.take(key(index));
+  const QString name = key(index);
+  const auto document = m_documents.take(name);
   if (!document.content) return;
   disconnect(document.requestedDock);
   disconnect(document.visibility);
   if (!document.dock) {
     m_stack->removeWidget(document.content);
-    delete document.content;
+    // 工作区页（资料图谱等）不归文档类所有：只摘标签，由登记方收回。
+    if (document.owned)
+      delete document.content;
+    else
+      document.content->hide();
+    emit documentClosed(name);
     return;
   }
   document.dock->setProperty("workspaceCentralDocument", false);
@@ -235,6 +244,7 @@ void WorkspaceDockDocuments::release(int index, bool restoreVisibility)
   document.dock->setWidget(document.content);
   document.content->show();
   if (restoreVisibility && document.wasShown) showDock(document.dock, true);
+  emit documentClosed(name);
 }
 
 void WorkspaceDockDocuments::showSurface(const QString &surface, const QString &pageId,
@@ -273,6 +283,9 @@ void WorkspaceDockDocuments::showSurface(const QString &surface, const QString &
 void WorkspaceDockDocuments::onCloseRequested(int index)
 {
   if (m_tabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose")) return;
+  const QString id = key(index);
+  // 关闭前先问宿主（未保存的 TOP 编辑）：被否决则标签原样保留。
+  if (!id.isEmpty() && m_host.mayClose && !m_host.mayClose(id)) return;
   release(index, true);
   m_tabs->removeTab(index);
   if (m_tabs->count() == 0) m_host.showStartup();
@@ -284,9 +297,14 @@ void WorkspaceDockDocuments::onCurrentChanged(int index)
   const auto data = m_tabs->tabData(index).toMap();
   if (data.contains(QStringLiteral("dockDocument")) || data.contains(QStringLiteral("document"))) {
     const QString page = m_host.currentPage();
-    if (page == QLatin1String("correlation") || page == QLatin1String("data") ||
-        page == QLatin1String("startup")) {
-      m_host.showPage(QStringLiteral("compose"));
+    // 预览文档属于数据管理页；停靠文档属于画布页。
+    const bool preview = data.value(QStringLiteral("document")).toString().startsWith(
+        QLatin1String("preview:"));
+    const bool leave = preview ? page != QLatin1String("data")
+                               : (page == QLatin1String("correlation") || page == QLatin1String("data") ||
+                                  page == QLatin1String("startup"));
+    if (leave) {
+      m_host.showPage(preview ? QStringLiteral("data") : QStringLiteral("compose"));
       const QSignalBlocker block(m_tabs);
       m_tabs->setCurrentIndex(index);
     }
@@ -336,4 +354,60 @@ void WorkspaceDockDocuments::restoreDockVisibility(QWidget *window, const QVaria
     if (auto *dock = window->findChild<QDockWidget *>(it.key(), Qt::FindDirectChildrenOnly))
       showDock(dock, it.value().toBool());
   }
+}
+
+bool WorkspaceDockDocuments::adoptDocument(const QString &name, QWidget *content, const QString &title,
+                                           bool owned)
+{
+  if (name.isEmpty() || !content)
+    return false;
+  int index = indexOf(name);
+  if (index >= 0) {
+    m_tabs->setCurrentIndex(index);
+    activate(index);
+    return true;
+  }
+  if (m_documents.contains(name))
+    return false;
+  Document document{{}, content, content->focusWidget(), false, {}, {}, owned};
+  m_documents.insert(name, document);
+  content->setWindowTitle(title);
+  m_stack->addWidget(content);
+  {
+    const QSignalBlocker block(m_tabs);
+    index = m_tabs->addTab(title.isEmpty() ? name : title);
+    m_tabs->setTabData(index, QVariantMap{{QStringLiteral("document"), name}});
+    m_tabs->setTabToolTip(index, m_tabs->tabText(index));
+  }
+  m_tabs->setCurrentIndex(index);
+  activate(index);
+  return true;
+}
+
+void WorkspaceDockDocuments::renameDocument(const QString &name, const QString &title)
+{
+  const int index = indexOf(name);
+  if (index < 0 || title.isEmpty())
+    return;
+  m_tabs->setTabText(index, title);
+  m_tabs->setTabToolTip(index, title);
+}
+
+bool WorkspaceDockDocuments::isDocumentVisible(const QString &name) const
+{
+  const int index = indexOf(name);
+  return index >= 0 && m_tabs->currentIndex() == index;
+}
+
+QString WorkspaceDockDocuments::currentSurface() const
+{
+  const int index = m_tabs->currentIndex();
+  if (index < 0)
+    return {};
+  return m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString();
+}
+
+int WorkspaceDockDocuments::count() const
+{
+  return m_tabs->count();
 }

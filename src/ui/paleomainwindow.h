@@ -98,6 +98,7 @@ private:
 
 class StratigraphyWorkflow;
 class StratigraphyPage;
+class WorkspaceDockDocuments;
 class QTabBar;
 class QStackedWidget;
 class QSplitter;
@@ -574,6 +575,7 @@ public:
 
     StratigraphyWorkflow *m_stratigraphy = nullptr;
     StratigraphyPage *m_stratigraphyPage = nullptr;
+    WorkspaceDockDocuments *m_workspaceDocuments = nullptr;
     QTabBar *m_visualizationTabs = nullptr;
     QList<QPointer<QDockWidget>> m_correlationHiddenDocks;
     QStackedWidget *m_centerStack = nullptr;   // page0=startup, page1=workspace

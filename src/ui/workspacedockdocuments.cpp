@@ -2,6 +2,7 @@
 #include "workspacedockdocuments.h"
 
 #include "paleomainwindow.h"
+#include "workspacefocus.h"
 #include <QAction>
 #include <QApplication>
 #include <QDockWidget>
@@ -31,6 +32,8 @@ WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *st
         (doc->content == now || doc->content->isAncestorOf(now)))
       doc->lastFocus = now;
   });
+  connect(m_tabs, &QTabBar::tabCloseRequested, this, &WorkspaceDockDocuments::onCloseRequested);
+  connect(m_tabs, &QTabBar::currentChanged, this, &WorkspaceDockDocuments::onCurrentChanged);
 }
 
 QString WorkspaceDockDocuments::key(int index) const
@@ -133,6 +136,41 @@ void WorkspaceDockDocuments::release(int index, bool restoreVisibility)
   document.dock->setWidget(document.content);
   document.content->show();
   if (restoreVisibility && document.wasShown) showDock(document.dock, true);
+}
+
+void WorkspaceDockDocuments::onCloseRequested(int index)
+{
+  if (m_tabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose")) return;
+  release(index, true);
+  m_tabs->removeTab(index);
+  if (m_tabs->count() == 0) m_host.showStartup();
+}
+
+void WorkspaceDockDocuments::onCurrentChanged(int index)
+{
+  if (index < 0) return;
+  const auto data = m_tabs->tabData(index).toMap();
+  if (data.contains(QStringLiteral("dockDocument"))) {
+    const QString page = m_host.currentPage();
+    if (page == QLatin1String("correlation") || page == QLatin1String("data") ||
+        page == QLatin1String("startup")) {
+      m_host.showPage(QStringLiteral("compose"));
+      const QSignalBlocker block(m_tabs);
+      m_tabs->setCurrentIndex(index);
+    }
+    activate(index);
+  } else {
+    m_host.showPage(data.value(QStringLiteral("page")).toString());
+  }
+}
+
+void WorkspaceDockDocuments::closeAll()
+{
+  const QSignalBlocker blocker(m_tabs);
+  clear();
+  setWorkspaceDocumentCaption(m_tabs, QStringLiteral("data"), {});
+  setWorkspaceDocumentCaption(m_tabs, QStringLiteral("compose"), {});
+  while (m_tabs->count()) m_tabs->removeTab(0);
 }
 
 void WorkspaceDockDocuments::clear()

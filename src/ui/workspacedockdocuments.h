@@ -27,12 +27,15 @@ public:
   bool openDock(QDockWidget *dock);
   bool activate(int index);
   void release(int index, bool restoreVisibility);
-  void clear();
+  void closeAll();
   QVariantMap promotedDockVisibility() const;
   void restoreDockVisibility(QWidget *window, const QVariantMap &visibility);
 
 private:
   void promote(QDockWidget *dock);
+  void onCloseRequested(int index);
+  void onCurrentChanged(int index);
+  void clear();
   QString key(int index) const;
   int indexOf(const QString &name) const;
   struct Document {

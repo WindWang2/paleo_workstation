@@ -765,29 +765,9 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   host.currentPage = [this] { return m_currentPage; };
   host.showPage = [this](const QString &pageId) { showPage(pageId); };
   host.showStartup = [this] { showStartup(); };
-  auto *documents = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack, host);
-  connect(m_visualizationTabs, &QTabBar::tabCloseRequested, this, [this, documents](int index) {
-    if (m_visualizationTabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose")) return;
-    documents->release(index, true);
-    m_visualizationTabs->removeTab(index);
-    if (m_visualizationTabs->count() == 0) showStartup();
-  });
+  m_workspaceDocuments = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack, host);
   installWorkspaceFocus(this, m_visualizationTabs, visualLayout);
   visualLayout->addWidget(m_workspaceStack, 1);
-  connect(m_visualizationTabs, &QTabBar::currentChanged, this, [this, documents](int index) {
-    if (index < 0) return;
-    if (m_visualizationTabs->tabData(index).toMap().contains(QStringLiteral("dockDocument"))) {
-      if (m_currentPage == QLatin1String("correlation") || m_currentPage == QLatin1String("data") ||
-          m_currentPage == QLatin1String("startup")) {
-        showPage(QStringLiteral("compose"));
-        const QSignalBlocker block(m_visualizationTabs);
-        m_visualizationTabs->setCurrentIndex(index);
-      }
-      documents->activate(index);
-    } else {
-      showPage(m_visualizationTabs->tabData(index).toMap().value(QStringLiteral("page")).toString());
-    }
-  });
   m_centerStack->addWidget(visualizations);
 
   m_stratigraphy = new StratigraphyWorkflow(m_taskSvc, this);
@@ -823,15 +803,11 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
       const QString dir = QFileInfo(path).absolutePath();
       m_stratigraphy->setProject(dir, m_projectSvc->isReadOnly());
     });
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this, documents] {
+    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this] {
       m_stratigraphy->setProject({}, false);
       if (auto *unit = findChild<SubIntervalSelectorBar *>())
         unit->reloadFromProject({}, {});
-      QSignalBlocker blocker(m_visualizationTabs);
-      documents->clear();
-      setWorkspaceDocumentCaption(m_visualizationTabs, QStringLiteral("data"), {});
-      setWorkspaceDocumentCaption(m_visualizationTabs, QStringLiteral("compose"), {});
-      while (m_visualizationTabs->count()) m_visualizationTabs->removeTab(0);
+      m_workspaceDocuments->closeAll();
     });
   }
 

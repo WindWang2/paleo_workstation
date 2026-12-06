@@ -71,3 +71,65 @@ ctest --test-dir build --output-on-failure -j1 \
 
 - `tst_shell_chrome::pagePolicyHidesLayerTreeOnDataOnly` 仍在既有基线失败点发生 `SEGFAULT`；本次 W0 未修改该页面策略路径。
 - Windows 原生窗口下的浅色/深色人工桌面验收尚未执行；当前验证为 offscreen 自动化。
+
+## W1：三维地震与栅状图进标签
+
+### 实现
+
+- 新增 `seismic3dDocumentSurvivesReparent` 探针：停靠状态往返相机保持；浮动状态直接搬入中央区会重建 OpenGL 上下文并复位相机，实测约 172–201 ms。
+- 按探针结论增加门禁：三维 dock 设置 `workspaceAllowFloatingPromotion=false`，浮动时只显示/抬起面板，不提升为中央文档。
+- 三维 Ribbon 入口改走 `WorkspaceDockDocuments::open(this, m_seismic3dDock)`，随后 `fitToBounds()` 和 `update()`。
+- `WorkspaceDockDocuments` 增加 `registerDocument` / `openDocument` / `isDocumentOpen` / `openFailed`，支持无原宿主文档；关闭时销毁内容。
+- 栅状图工厂迁入文档管理器，标签数据键为 `document=fence`；工程关闭时随 `closeAll()` 销毁。
+- 保留栅状图反向联动：fence 内深度域/井距动作同步主面板并触发保存。
+
+### 验证
+
+```text
+tst_workspacedocuments => 15 passed
+tst_ui::seismic3dDocumentSurvivesReparent => native Windows 3 passed, 0 failed
+tst_ui::fenceTabReverseSyncReachesPanel => pass
+tst_ui::fenceClosesWithProject => pass
+tst_ui::restoredFenceFillsWhenWellsArrive => pass
+W1 regression set => 11/11 passed
+```
+
+W1 回归集：
+
+```text
+tst_workspacedocuments
+tst_ui
+tst_dockmanager
+tst_shortcuts_shell
+tst_seismic_sectionui
+tst_seismic_3dui
+tst_m5_seismic3d_native
+tst_m5_seismic3d_contract
+tst_l2_seismic_display_contract
+tst_m2_wellsection_display_contract
+tst_wellsection_ui
+```
+
+源码闸门：
+
+- `check_layering.py --strict`
+- `check_layering.py --symbol-audit`
+- `check_layering.py --qgs-audit --strict`
+- `check_layering.py --link-audit`
+- `check_qgis_spread.py --strict`
+- `check_ui_invariants.py --strict`
+- `check_ui_size.py --strict`
+- `check_ui_tokens.py --strict`
+- `check_file_budget.py --strict`
+- `check_i18n.py`
+- `check_ts_stale.py`
+- `check_docs_drift.py`
+- `check_layering.py --transitive --strict --qgis-include vendor/osgeo4w/apps/qgis/include`
+
+`attachWellSection` 从 419 行降至 403 行，`file-budget-baseline.txt` 同步下调。
+
+### 已知限制
+
+- 三维浮动窗口不提供提升，这是 W1-1 探针失败后的有意降级。
+- `tst_shell_chrome::pagePolicyHidesLayerTreeOnDataOnly` 仍为既有基线 `SEGFAULT`，本次未覆盖。
+- L2 PI 工具声明预算问题仍作为基线阻塞保留，未混入 W1。

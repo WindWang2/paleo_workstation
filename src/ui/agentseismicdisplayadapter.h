@@ -16,7 +16,8 @@ class SeismicSectionDockWidget;
 // ui/agentseismicdisplayadapter.h — L2：原生地震剖面导航与显示原子的视图侧适配器。
 //
 // 实现 services/agentseismicdisplayaccess.h 的 Access：以 SeismicSectionDockWidget
-// 的真实状态（画布内容/修订、dock 的 Agent 显示层）为唯一事实源维护视图表，
+// 的真实状态（画布内容/修订、dock 的 Agent 显示层）为唯一事实源维护视图表；
+// 内容提升进中央文档区后按内容控件判断可见性，仍以停靠面板判断普通显隐，
 // 签发随机临时句柄（view_ref/content_ref，不含对象地址/路径/数组下标）与绑定
 // 内容代次 + 显示修订的 state_token，把 JSON 合同解码为主剖面 typed 调用并把
 // 真实读回拼成回执。只接有限语义接口，不做对象名驱动的通用控件自动化，
@@ -31,8 +32,8 @@ public:
   ~AgentSeismicDisplayAdapter() override;
 
 protected:
-  // 主剖面 Hide/Show 事件：关闭期间旧句柄仍可观察，重新显示的瞬间即重签——不依赖
-  // 下一次工具调用恰好撞见隐藏态（用户在两次调用之间关闭重开也不会漏）。
+  // 主剖面及其内容控件的 Hide/Show 事件：关闭期间旧句柄仍可观察，重新显示的瞬间即重签
+  // ——不依赖下一次工具调用恰好撞见隐藏态（用户在两次调用之间关闭重开也不会漏）。
   bool eventFilter(QObject *watched, QEvent *event) override;
 
 public:
@@ -62,6 +63,7 @@ private:
 
   void syncViews();
   View *viewByRef(const QString &viewRef);
+  bool viewVisible(const View &view) const;
   // 关闭重开即新视图实例（旧 view_ref 失效）
   void observeVisibility(View &view);
   QString contentRefFor(View &view);

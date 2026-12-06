@@ -166,7 +166,7 @@ DataPreviewTabs::WellViewFacts DataPreviewTabs::openWellViewVersion(
     facts.detail = tr("预览页面未能创建");
     return facts;
   }
-  facts.pageFocused = m_tabs->currentWidget() == page;
+  facts.pageFocused = currentPageWidget() == page;
   facts.state = classifyWellBodyState(page, v.assetId, wellId);
   facts.showsWell = facts.state == QLatin1String("shown");
   facts.versionId = page->property("previewVersionId").toString();

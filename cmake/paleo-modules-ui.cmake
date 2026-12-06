@@ -148,6 +148,7 @@ add_library(paleo_ui STATIC
   src/ui/workbench/clusterpatchinspector.cpp
   src/ui/workspacefocus.cpp
   src/ui/workspacedockdocuments.cpp
+  src/ui/workspacedockdocuments_session.cpp
   src/ui/workbench/mappingreferencecontroller.h
   src/ui/workbench/workbenchcommandhandler.h             # #749：工作台命令处理器接口
   src/ui/paleomainwindow_workbench_evidence.cpp   # #473：证据面板/图谱联动接线
@@ -241,6 +242,7 @@ add_library(paleo_ui STATIC
   src/ui/datapreview/datapreviewtabs_well.cpp       # 方向97：井过滤族正文 + LAS 挂起应用析出
   src/ui/datapreview/datapreviewtabs_overlay.cpp    # 方向97：D2.10 同目录组图析出
   src/ui/datapreview/datapreviewtabs.cpp           # §4 data-page preview tabs
+  src/ui/datapreview/datapreviewtabs_documents.cpp # W4：预览页进中央标签（接文档类；不接时仍是页内标签）
   src/ui/datapreview/datapreviewtabseismic.cpp     # 方向20 轮4：seismic 预览分支析出
   src/ui/datapreview/timeslicereadcontrols.cpp
   src/ui/datapreview/datapreviewtabhorizon.cpp      # 方向20 轮4：horizon 预览分支析出

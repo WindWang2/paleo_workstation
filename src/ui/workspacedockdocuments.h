@@ -4,7 +4,9 @@
 #include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QStringList>
 #include <QVariantMap>
+#include <functional>
 
 class QDockWidget;
 class QStackedWidget;
@@ -15,16 +17,52 @@ class WorkspaceDockDocuments final : public QObject
 {
   Q_OBJECT
 public:
-  WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack);
+  struct Host {
+    std::function<QString()> currentPage;
+    std::function<void(const QString &pageId)> showPage;
+    std::function<void()> showStartup;
+    std::function<bool(const QString &id)> openDocument; // 可选：没有工厂的标识交给宿主开（预览页）
+    std::function<bool(const QString &id)> mayClose;     // 可选：关标签前否决（未保存编辑询问）
+  };
+  void setHost(const Host &host) { m_host = host; }
+
+  WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host);
   static void open(QWidget *window, QDockWidget *dock);
+  bool openDock(QDockWidget *dock);
+  void registerDocument(const QString &name, std::function<QWidget *()> create);
+  bool openDocument(const QString &name);
+  bool isDocumentOpen(const QString &name) const;
+  QVariantList saveSession() const;
+  int restoreSession(const QVariantList &session,
+                     const std::function<void(const QString &id)> &prepare = {});
+  void showSurface(const QString &surface, const QString &pageId, const QString &title,
+                   const QString &mapTitle, bool projectOpen);
   bool activate(int index);
   void release(int index, bool restoreVisibility);
-  void clear();
+  void closeAll();
   QVariantMap promotedDockVisibility() const;
   void restoreDockVisibility(QWidget *window, const QVariantMap &visibility);
+  // 把一个已经建好的控件登记为无原宿主文档（预览页）。owned=false 时关闭只摘标签不销毁。
+  bool adoptDocument(const QString &name, QWidget *content, const QString &title, bool owned = true);
+  void renameDocument(const QString &name, const QString &title);
+  bool isDocumentVisible(const QString &name) const; // 当前标签就是它
+  QString currentSurface() const;                     // 当前标签是面时返回面名，否则空
+  int count() const;
+  QStringList documentNames() const;      // 标签顺序下的全部文档标识（面不在内）
+  QString currentDocumentId() const;      // 当前标签是文档时返回标识，否则空
+  QWidget *currentDocumentContent() const;
+  bool closeDocument(const QString &name, bool askHost); // 关闭指定文档；askHost 时先问宿主
+
+signals:
+  void openFailed(const QString &name);
+  void documentClosed(const QString &name); // 文档被关闭（销毁或退回原宿主）后发出
+  void currentChanged(const QString &id);   // 当前标签切换：文档标识，面为空
 
 private:
   void promote(QDockWidget *dock);
+  void onCloseRequested(int index);
+  void onCurrentChanged(int index);
+  void clear();
   QString key(int index) const;
   int indexOf(const QString &name) const;
   struct Document {
@@ -34,8 +72,11 @@ private:
     bool wasShown = false;
     QMetaObject::Connection requestedDock;
     QMetaObject::Connection visibility;
+    bool owned = true;
   };
   QTabBar *m_tabs;
   QStackedWidget *m_stack;
+  Host m_host;
   QHash<QString, Document> m_documents;
+  QHash<QString, std::function<QWidget *()>> m_factories;
 };

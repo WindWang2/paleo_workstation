@@ -3,6 +3,7 @@
 // 原生地层对比页的中央面与 dock 显隐编排）、地层对比页进出时的 dock
 // 保存/恢复、任务驱动的底栏自动露出。自本体移入，逻辑逐行保持。
 #include "paleomainwindow.h"
+#include "workspacedockdocuments.h"
 #include "workspacefocus.h"
 #include "paleomainwindow_internal.h"
 
@@ -166,36 +167,20 @@ void PaleoMainWindow::showPage(const QString &pageId)
         m_correlationHiddenDocks.append(dock);
   }
   m_currentPage = pageId;
-  if (m_visualizationTabs) {
-    const QString surface = pageId == QLatin1String("data") ? QStringLiteral("data") :
-                            pageId == QLatin1String("correlation") ? QStringLiteral("correlation") : QStringLiteral("compose");
-    QSignalBlocker blocker(m_visualizationTabs);
-    // The embedded QGIS canvas is a project view, available without opening a task.
-    if (m_projectSvc && !m_projectSvc->projectPath().isEmpty()) {
-      bool hasMap = false;
-      for (int i=0; i<m_visualizationTabs->count(); ++i)
-        hasMap |= m_visualizationTabs->tabData(i).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose");
-      if (!hasMap) {
-        const int map = m_visualizationTabs->addTab(tr("QGIS 视图"));
-        m_visualizationTabs->setTabData(map, QVariantMap{{QStringLiteral("surface"), QStringLiteral("compose")},
-                                                       {QStringLiteral("page"), QStringLiteral("compose")}});
-        m_visualizationTabs->setTabButton(map, QTabBar::LeftSide, nullptr);
-        m_visualizationTabs->setTabButton(map, QTabBar::RightSide, nullptr);
-      }
-    }
-    int tab = -1;
-    for (int i=0; i<m_visualizationTabs->count(); ++i)
-      if (m_visualizationTabs->tabData(i).toMap().value(QStringLiteral("surface")).toString() == surface) tab = i;
-    if (tab < 0) {
-      tab = m_visualizationTabs->addTab(surface == "data" ? tr("数据可视化") : surface == "correlation" ? tr("地层对比") : tr("QGIS 视图"));
-      if (surface == QLatin1String("compose")) {
-        m_visualizationTabs->setTabButton(tab, QTabBar::LeftSide, nullptr);
-        m_visualizationTabs->setTabButton(tab, QTabBar::RightSide, nullptr);
-      }
-    }
-    m_visualizationTabs->setTabData(tab, QVariantMap{{QStringLiteral("surface"), surface}, {QStringLiteral("page"), pageId}});
-    refreshWorkspaceDocumentCaptions(m_visualizationTabs);
-    m_visualizationTabs->setCurrentIndex(tab);
+  bool toMap = true;
+  if (m_workspaceDocuments) {
+    // W4（D6）：数据管理页没有固定面——中央区保持当前文档；当前是别的面或标签条为空时退回地图。
+    const bool dataPage = pageId == QLatin1String("data");
+    const QString current = m_workspaceDocuments->currentSurface();
+    toMap = !dataPage || m_workspaceDocuments->count() == 0 ||
+            (!current.isEmpty() && current != QLatin1String("compose"));
+    const QString surface = pageId == QLatin1String("correlation") ? QStringLiteral("correlation")
+                                                                   : QStringLiteral("compose");
+    const QString title = surface == QLatin1String("correlation") ? tr("地层对比") : tr("QGIS 视图");
+    if (toMap)
+      m_workspaceDocuments->showSurface(surface, dataPage ? QStringLiteral("compose") : pageId, title,
+                                        tr("QGIS 视图"),
+                                        m_projectSvc && !m_projectSvc->projectPath().isEmpty());
   }
   // 编图过程不必需预先填写解释说明（解释可后台自动生成，非阻断步骤）。
 
@@ -220,13 +205,11 @@ void PaleoMainWindow::showPage(const QString &pageId)
       !m_projectSvc->projectPath().isEmpty())
     m_centerStack->setCurrentIndex(1);
 
-  // 数据管理页是列表面（数据列表 + 数据预览），其余四页是画布面。井上
-  // 图层状态不受影响——回到画布页照常看图。
-  if (m_workspaceStack)
-    m_workspaceStack->setCurrentIndex(pageId == QLatin1String("data") ? 1 :
-                                      pageId == QLatin1String("correlation") ? 2 : 0);
-  if (m_previewTabs)
-    m_previewTabs->setVisible(pageId == QLatin1String("data"));
+  // 数据管理页是列表面（数据列表 + 中央预览文档），其余四页是画布面。井上
+  // 图层状态不受影响——回到画布页照常看图。W4：数据页的中央区由文档类决定
+  //（当前文档或地图），这里不再切到预览组件。
+  if (m_workspaceStack && (pageId != QLatin1String("data") || toMap))
+    m_workspaceStack->setCurrentIndex(pageId == QLatin1String("correlation") ? 2 : 0);
 
   if (m_projectSvc && !m_projectSvc->projectPath().isEmpty() && kEditingToolPages.contains(pageId))
     prepareMappingReferenceDock();

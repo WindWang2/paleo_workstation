@@ -24,6 +24,7 @@
 #include "../src/app/appcontext.h"
 #include "../src/qgis/qgiscanvascontroller.h"
 #include "../src/ui/help/whatsthiscatalog.h"
+#include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/ui/shortcuts/shortcutcatalog.h"
@@ -161,6 +162,11 @@ private slots:
     QTest::keyClick(m_win, Qt::Key_3, Qt::ControlModifier); // Ctrl+3
     QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
     QCOMPARE(m_win->ribbonBar()->currentIndex(), 2);
+    // W4：数据管理页没有固定标签；Ctrl+Tab 要回到数据页，标签条里得有一个预览文档（看板）。
+    auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(preview);
+    preview->openProjectDashboard();
+    QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
     m_win->showPage(QStringLiteral("predict"));
     QTest::keyClick(m_win, Qt::Key_Tab, Qt::ControlModifier); // Ctrl+Tab
     QCOMPARE(m_win->currentPage(), QStringLiteral("data"));

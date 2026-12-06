@@ -6,6 +6,7 @@
 #include "paleomainwindow.h"
 #include "workspacefocus.h"
 #include "workspacedockdocuments.h"
+#include "workspacedockdocuments_session.h"
 #include <QSettings>
 #include "paleomainwindow_internal.h"
 #include "../workflow/projectsetup.h"
@@ -684,6 +685,7 @@ void PaleoMainWindow::buildPageDocks()
   // ---- seismic 3D viewport dock ----
   m_seismic3dDock = new QDockWidget(tr("三维地震视口 (3D)"), this);
   m_seismic3dDock->setObjectName(QStringLiteral("seismic3dDock"));
+  m_seismic3dDock->setProperty("workspaceAllowFloatingPromotion", false); // W1-1: floating reparent resets the GL camera.
   m_seismic3dPanel = new seismic::Seismic3DViewPanel(m_seismic3dDock);
   m_seismic3dPanel->setObjectName(QStringLiteral("seismic3dPanel"));
   m_seismic3dDock->setWidget(m_seismic3dPanel);
@@ -761,29 +763,17 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   m_visualizationTabs->setExpanding(false);
   m_visualizationTabs->setUsesScrollButtons(true);
   m_visualizationTabs->setTabsClosable(true);
-  auto *documents = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack);
-  connect(m_visualizationTabs, &QTabBar::tabCloseRequested, this, [this, documents](int index) {
-    if (m_visualizationTabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose")) return;
-    documents->release(index, true);
-    m_visualizationTabs->removeTab(index);
-    if (m_visualizationTabs->count() == 0) showStartup();
-  });
+  WorkspaceDockDocuments::Host host;
+  host.currentPage = [this] { return m_currentPage; };
+  host.showPage = [this](const QString &pageId) { showPage(pageId); };
+  host.showStartup = [this] { showStartup(); };
+  // W4：预览页是中央文档——没有工厂的 preview:<页键> 交给预览组件开，关标签前问未保存 TOP。
+  host.openDocument = [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); };
+  host.mayClose = [this](const QString &id) { return !m_previewTabs || m_previewTabs->mayCloseDocument(id); };
+  m_workspaceDocuments = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack, host);
+  if (m_previewTabs) m_previewTabs->setWorkspaceDocuments(m_workspaceDocuments);
   installWorkspaceFocus(this, m_visualizationTabs, visualLayout);
   visualLayout->addWidget(m_workspaceStack, 1);
-  connect(m_visualizationTabs, &QTabBar::currentChanged, this, [this, documents](int index) {
-    if (index < 0) return;
-    if (m_visualizationTabs->tabData(index).toMap().contains(QStringLiteral("dockDocument"))) {
-      if (m_currentPage == QLatin1String("correlation") || m_currentPage == QLatin1String("data") ||
-          m_currentPage == QLatin1String("startup")) {
-        showPage(QStringLiteral("compose"));
-        const QSignalBlocker block(m_visualizationTabs);
-        m_visualizationTabs->setCurrentIndex(index);
-      }
-      documents->activate(index);
-    } else {
-      showPage(m_visualizationTabs->tabData(index).toMap().value(QStringLiteral("page")).toString());
-    }
-  });
   m_centerStack->addWidget(visualizations);
 
   m_stratigraphy = new StratigraphyWorkflow(m_taskSvc, this);
@@ -819,15 +809,16 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
       const QString dir = QFileInfo(path).absolutePath();
       m_stratigraphy->setProject(dir, m_projectSvc->isReadOnly());
     });
-    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this, documents] {
+    connect(m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this] {
       m_stratigraphy->setProject({}, false);
       if (auto *unit = findChild<SubIntervalSelectorBar *>())
         unit->reloadFromProject({}, {});
-      QSignalBlocker blocker(m_visualizationTabs);
-      documents->clear();
-      setWorkspaceDocumentCaption(m_visualizationTabs, QStringLiteral("data"), {});
-      setWorkspaceDocumentCaption(m_visualizationTabs, QStringLiteral("compose"), {});
-      while (m_visualizationTabs->count()) m_visualizationTabs->removeTab(0);
+      if (m_workspaceDocuments && !m_projectSvc->projectPath().isEmpty()) {
+        QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+        saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),
+                        readRecentProjects());
+      }
+      m_workspaceDocuments->closeAll();
     });
   }
 
@@ -858,6 +849,26 @@ void PaleoMainWindow::saveWindowState()
   }
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
+  if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty())
+    saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),
+                    readRecentProjects());
+}
+
+int PaleoMainWindow::restoreViewSession(quint64 openedSession)
+{
+  if (!m_workspaceDocuments || !m_projectSvc) return 0;
+  const QString path = m_projectSvc->projectPath();
+  // 工程已经切走或关掉：什么都不做。
+  if (m_projectSvc->sessionId() != openedSession || path.isEmpty()) return 0;
+  QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+  const auto session = loadViewSession(s, path);
+  // 新工程会话：上一工程的自动装载记账不得让恢复路径跳过体同步。
+  m_seismicAutoLoadedPaths.clear();
+  // 地震类文档先做体同步，否则大体积数据不在，视口是空的。
+  return m_workspaceDocuments->restoreSession(session, [this](const QString &id) {
+    if (id == QLatin1String("seismicSectionDock") || id == QLatin1String("seismic3dDock"))
+      syncSeismicVolumeToDocks();
+  });
 }
 
 void PaleoMainWindow::restoreWindowState()

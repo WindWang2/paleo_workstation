@@ -10,13 +10,18 @@
 #include <QDeadlineTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QMainWindow>
 #include <QSettings>
+#include <QStackedWidget>
+#include <QTabBar>
 #include <QThread>
+#include <QVBoxLayout>
 
 #include <atomic>
 #include <memory>
 
 #include "l2_seismic_display_fixture.h"
+#include "ui/workspacedockdocuments.h"
 
 using namespace l2_fixture;
 using seismic::SeismicSectionDockWidget;
@@ -76,6 +81,7 @@ private slots:
     }
 
     void closeReopenResignsHandles();
+    void promotedSectionIsReportedVisible();
     void hiddenDockIsReportedAndNeverReopenedByTools();
     void volumeSwitchInvalidatesHandlesAndReturnsOwned();
     void adapterDestroyClosesInFlightSelectWithoutDangling();
@@ -122,6 +128,50 @@ void TestL2SeismicDisplayLifecycle::closeReopenResignsHandles()
     QVERIFY(string(viewOf(reopened), "content_ref").startsWith(QLatin1String("sc-")));
     // 工具从不代替用户重开/聚焦窗口：hidden 期间 list 只报告，不改可见性。
     QCOMPARE(listed.payload().value(QStringLiteral("views")).toArray().size(), 1);
+}
+
+void TestL2SeismicDisplayLifecycle::promotedSectionIsReportedVisible()
+{
+    NativeHost &host = *m_host;
+    QMainWindow window;
+    auto *tabs = new QTabBar;
+    auto *stack = new QStackedWidget;
+    auto *central = new QWidget;
+    auto *layout = new QVBoxLayout(central);
+    layout->addWidget(tabs);
+    layout->addWidget(stack);
+    window.setCentralWidget(central);
+    tabs->setTabsClosable(true);
+    const int surface = tabs->addTab(QStringLiteral("data"));
+    tabs->setTabData(surface, QVariantMap{{QStringLiteral("surface"), QStringLiteral("data")},
+                                        {QStringLiteral("page"), QStringLiteral("data")}});
+    WorkspaceDockDocuments::Host documentsHost;
+    documentsHost.currentPage = [] { return QStringLiteral("data"); };
+    documentsHost.showPage = [](const QString &) {};
+    documentsHost.showStartup = [] {};
+    WorkspaceDockDocuments documents(tabs, stack, documentsHost);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+    QWidget *content = host.dock.widget();
+    WorkspaceDockDocuments::open(&window, &host.dock);
+    QVERIFY(host.dock.widget() == nullptr);
+    QVERIFY(stack->indexOf(content) >= 0);
+    QTest::qWait(20);
+    const Outcome promoted = host.get();
+    QVERIFY2(promoted.ok(), qPrintable(compact(promoted.payload())));
+    QCOMPARE(viewOf(promoted).value(QStringLiteral("visible")).toBool(), true);
+
+    documents.release(1, true);
+    tabs->removeTab(1);
+    QVERIFY(host.dock.widget() == content);
+    QVERIFY(host.dock.isVisible());
+    QTest::qWait(20);
+    QCOMPARE(viewOf(host.get()).value(QStringLiteral("visible")).toBool(), true);
+
+    host.dock.hide();
+    QTest::qWait(20);
+    QCOMPARE(viewOf(host.get()).value(QStringLiteral("visible")).toBool(), false);
 }
 
 void TestL2SeismicDisplayLifecycle::hiddenDockIsReportedAndNeverReopenedByTools()

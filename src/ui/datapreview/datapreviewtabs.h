@@ -1,6 +1,7 @@
 // 层：视图
 #pragma once
 #include <QHash>
+#include <QIcon>
 #include <QPointer>
 #include <QSet>
 #include <QString>
@@ -19,6 +20,7 @@ class QLabel;
 class QgsRectangle;
 class QTabWidget;
 class QVBoxLayout;
+class WorkspaceDockDocuments;
 struct CatalogAsset;
 struct CatalogVersion;
 struct EntityAssetLink;
@@ -171,6 +173,18 @@ class DataPreviewTabs : public QWidget
     void setSourceRelocationHandler(RelocationHandler handler) {m_sourceRelocation=std::move(handler);}
     void setDocumentSession(paleo::document::DocumentSession *session);
 
+    // ---- W4：预览页进中央标签（datapreviewtabs_documents.cpp）----
+    // 接上文档类后，每个预览页是中央标签条上的一个文档，登记名 preview:<页键>：
+    // 资料页的页键就是 assetId；看板/测区全景用固定键；资料图谱用 "graph"。
+    // 不接文档类（独立测试环境）时保持自带标签条，行为不变。
+    static QString documentIdPrefix();
+    static QString documentIdForAsset(const QString &key);
+    static QString assetKeyForDocument(const QString &id);
+    void setWorkspaceDocuments(WorkspaceDockDocuments *documents);
+    bool openDocumentById(const QString &id); // 宿主 opener：按标识重开，开不了返回 false
+    bool mayCloseDocument(const QString &id); // 关标签前询问未保存 TOP；false = 保留标签
+    QString currentAssetKey() const;          // 当前预览页的页键，没有则空
+
   signals:
     void graphRequested(const QString &assetId, const QString &versionId);
     void activePreviewCaptionChanged(const QString &title, const QString &detail);
@@ -264,6 +278,16 @@ class DataPreviewTabs : public QWidget
     QSet<QString> m_rebuildDeferred;
     void focusWellIfNeeded(const QString &assetId, QWidget *page);
     void updateTabTitle(const QString &assetId); // 文件名 + 过滤后缀（井/测线）
+    // W4 中央模式：页进文档类，自带标签条只在没接文档类时用（datapreviewtabs_documents.cpp）。
+    void showPageAsDocument(const QString &key, QWidget *page, const QString &title, bool owned = true,
+                            const QIcon &icon = QIcon());
+    void focusPage(const QString &key, QWidget *page);
+    void disposeAsset(const QString &assetId); // 页关闭后的登记清理（两条关闭路径共用）
+    static bool resolveUnsavedEdits(QWidget *page); // 未保存 TOP 询问；false = 用户取消
+    QWidget *currentPageWidget() const;
+    QStringList previewKeys() const; // 中央模式下按标签顺序的页键
+    int pageOrder(QWidget *page) const;
+    void onDocumentCurrentChanged(const QString &id);
     // 井过滤型正文（well_head / well_stratification / time_depth）：
     // wellName 为空 → 「先选择一口井」占位；否则按该井过滤渲染。
     // 方向97：buildContent 的 wellFilterable 分支析出到 datapreviewtabs_well.cpp
@@ -423,4 +447,8 @@ class DataPreviewTabs : public QWidget
     // 发现失配时记一份并 rebuildAssetTab，重入的 buildContent 直接据此上屏
     // （不再整读一遍大文件）；「重新定位文件」后清空重验。
     QHash<QString, QString> m_shaFailedOfVersion;
+
+    // ---- W4 中央模式 ----
+    QHash<QString, QPointer<QWidget>> m_workspacePages; // 页键 → 工作区页（资料图谱，不归文档类所有）
+    QPointer<WorkspaceDockDocuments> m_documents;
 };

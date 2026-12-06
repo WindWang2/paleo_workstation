@@ -98,6 +98,7 @@ private:
 
 class StratigraphyWorkflow;
 class StratigraphyPage;
+class WorkspaceDockDocuments;
 class QTabBar;
 class QStackedWidget;
 class QSplitter;
@@ -242,6 +243,7 @@ class PaleoMainWindow : public SARibbonMainWindow
     void restoreWindowState();
     void saveCanvasExtent();       // write current canvas extent into the project
     void restoreCanvasExtent();    // apply stored extent after project opens
+    int restoreViewSession(quint64 openedSession); // 返回恢复出的文档数（W4 D7：为 0 才开看板）
 
     // Swap right-dock placeholder panels for the real page panels (§42.2),
     // bound to the workflow orchestrators. Call after AppContext assembly.
@@ -574,6 +576,7 @@ public:
 
     StratigraphyWorkflow *m_stratigraphy = nullptr;
     StratigraphyPage *m_stratigraphyPage = nullptr;
+    WorkspaceDockDocuments *m_workspaceDocuments = nullptr;
     QTabBar *m_visualizationTabs = nullptr;
     QList<QPointer<QDockWidget>> m_correlationHiddenDocks;
     QStackedWidget *m_centerStack = nullptr;   // page0=startup, page1=workspace

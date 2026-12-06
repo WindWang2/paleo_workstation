@@ -11,6 +11,8 @@
 #include <QComboBox>
 #include <QAction>
 #include <QAbstractButton>
+#include <QDockWidget>
+#include <QTabBar>
 #include <QDateTime>
 #include <QDialog>
 #include <QDomDocument>
@@ -58,6 +60,8 @@
 #include "../src/ui/notifications/paleonotify.h"
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/ui/workspacedockdocuments.h"
+#include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/workflow/faultinterpretationcontroller.h"
 #include "../src/workflow/surfacegridding.h"
@@ -1137,6 +1141,106 @@ private slots:
     if (m_ctx->aiChat())
       QVERIFY2(m_ctx->aiChat()->projectBrief().contains(QStringLiteral("未打开")),
                qPrintable(m_ctx->aiChat()->projectBrief()));
+  }
+
+  void switchingProjectDoesNotCarryPreviousTabs()
+  {
+    QTemporaryDir dirA, dirB;
+    const QString pathA = dirA.filePath(QStringLiteral("tabs-a.qgz"));
+    const QString pathB = dirB.filePath(QStringLiteral("tabs-b.qgz"));
+    QVERIFY(m_ctx->projectSvc()->createProject(pathA));
+    QApplication::processEvents();
+    m_win->showPage(QStringLiteral("compose"));
+    auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
+    auto *well = m_win->findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
+    QVERIFY(tabs && well);
+    WorkspaceDockDocuments::open(m_win, well);
+    const auto hasWellTab = [tabs] {
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+            QStringLiteral("wellSectionDock"))
+          return true;
+      return false;
+    };
+    QVERIFY(hasWellTab());
+    // W4-4：预览文档同样随工程关闭，不带入下一个工程。
+    QString error;
+    const QString asset = m_ctx->importSvc()->importProjectFile(
+        QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+    QVERIFY2(!asset.isEmpty(), qPrintable(error));
+    auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(preview);
+    preview->openAsset(asset);
+    const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
+    const auto hasPreviewTab = [tabs, &previewId] {
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
+          return true;
+      return false;
+    };
+    QVERIFY(hasPreviewTab());
+
+    QVERIFY(m_ctx->projectSvc()->createProject(pathB));
+    QApplication::processEvents();
+    QTRY_VERIFY_WITH_TIMEOUT(!hasWellTab(), 5000);
+    QVERIFY(!hasPreviewTab());
+    QTRY_COMPARE_WITH_TIMEOUT(preview->tabCount(), 1, 5000); // 新工程只剩自己的默认看板
+    QCOMPARE(preview->currentAssetKey(), QStringLiteral("project_dashboard"));
+    m_ctx->closeProject();
+  }
+
+  void readOnlyProjectRestoresViewsWithoutTouchingProjectFile()
+  {
+    QTemporaryDir project;
+    const QString path = project.filePath(QStringLiteral("readonly-views.qgz"));
+    QVERIFY(m_ctx->projectSvc()->createProject(path));
+    QApplication::processEvents();
+    m_win->showPage(QStringLiteral("compose"));
+    auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
+    auto *well = m_win->findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
+    QVERIFY(tabs && well);
+    WorkspaceDockDocuments::open(m_win, well);
+    // W4-4：预览文档也在会话里；只读工程恢复它不得写工程文件。
+    QString error;
+    const QString asset = m_ctx->importSvc()->importProjectFile(
+        QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+    QVERIFY2(!asset.isEmpty(), qPrintable(error));
+    auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(preview);
+    preview->openAsset(asset);
+    const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
+    m_ctx->projectSvc()->closeProject();
+    QApplication::processEvents();
+
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QByteArray before = file.readAll();
+    file.close();
+    QTemporaryDir writableRoot;
+    auto *service = m_ctx->projectSvc();
+    service->setWritableProjectRoot(writableRoot.path());
+    const auto restoreRoot = qScopeGuard([service] { service->setWritableProjectRoot({}); });
+    QVERIFY(service->openProject(path));
+    QVERIFY(m_ctx->isProjectReadOnly());
+    QApplication::processEvents();
+    const auto hasWellTab = [tabs] {
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+            QStringLiteral("wellSectionDock"))
+          return true;
+      return false;
+    };
+    const auto hasPreviewTab = [tabs, &previewId] {
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
+          return true;
+      return false;
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(hasWellTab(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(hasPreviewTab(), 5000);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), before);
+    m_ctx->closeProject();
   }
 
   void reopeningPreservesSavedSnapping_data()

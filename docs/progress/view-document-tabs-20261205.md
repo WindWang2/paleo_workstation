@@ -247,3 +247,42 @@ W3 建议作为独立小包实施（只改适配器内部）：文档类补 `isV
 
 - 只读评估：上述行号逐一核对自 `cdcec331` 的源码和测试。
 - `python tools/check_docs_drift.py` 通过；本包没有代码改动，没有新跑测试。
+
+## W4：数据预览并入中央标签
+
+决策 V6（2026-12-05）：并入。详细方案 `docs/planning/VIEW_DOCUMENT_TABS_W4_PLAN.md`；`docs/PROJECT_AREA_PLAN.md` §4 与 `DESIGN.md` 的中央可视化页签条款先改后动代码。
+
+### 实现
+
+- 登记名 `preview:<页键>`：资料页的页键就是 `assetId`，看板 `project_dashboard`、测区全景 `survey_area`、资料图谱 `graph` 用固定键。
+- `WorkspaceDockDocuments`：`adoptDocument`（建好的控件直接登记）、`Host::openDocument`（没有工厂的标识交给宿主开）、`Host::mayClose`（关标签前否决）、`renameDocument` / `isDocumentVisible` / `currentSurface` / `documentNames` / `closeDocument`、`documentClosed` / `currentChanged` 信号；工作区页 `owned=false` 关闭只摘标签；重点击当前标签重新同步画面。
+- `DataPreviewTabs` 双模式（`datapreviewtabs_documents.cpp`）：接上文档类后，`openAsset` / `openWorkspace` / 看板 / 测区全景 / 模型井把页登记为中央文档；关标签经宿主 `mayClose` 复用 `resolveUnsavedEdits()` 询问未保存 TOP；页销毁后经 `documentClosed` 做导航回执收口、服务侧缓存释放、视图代次作废；标题改写走 `renameDocument`；`tabCount` / `assetIdAt` / `versionIdAt` / `currentAssetKey` 在中央模式按文档顺序回答；井曲线视图 `focused` 与导航事实按当前文档算。不接文档类时保持自带标签条。
+- 主窗：`showPage("data")` 不再补「数据可视化」固定面，中央区保持当前文档，当前是地层对比面或标签条为空时退回地图；预览文档被激活时切到数据管理页；资料图谱入口不再硬切堆叠面板。
+- 看板与恢复：延后动作先按会话恢复，恢复出 0 个文档、标签条里没有任何文档且页面未变才开看板（已开过停靠文档也视为显式导航）。
+- 会话：预览文档随工程保存；重开经宿主 opener 按 `assetId` 重开到资产当前版本（不恢复上次手选版本，已知限制）；切工程不带入；只读工程恢复不写工程文件；关窗口再开照常恢复。
+- 行数：`datapreviewtabs.cpp` 887 → 876（上限 1000）；新文件 `datapreviewtabs_documents.cpp` 188 行；`attachDataPage`（冻结 220 行）未动，接线放在 `buildVisualizationWorkspace` / `attachProjectDashboard`。
+
+### 验证
+
+```text
+tst_workspacedocuments => 35 passed, 0 failed（W4 新增 11 例：adopt、mayClose 否决、opener 回退、恢复走 opener、重命名/可见性查询、非拥有文档只摘不删、预览文档归属数据页、文档名/当前文档、closeDocument、currentChanged、重点击当前标签）
+tst_datapreview_documents => 8 passed, 0 failed（新文件：看板成文档并关闭、索引 API 按文档顺序、工作区页复用、mayClose、opener 重开、独立模式不变）
+tst_ui => 62 passed, 0 failed, 10 skipped（新增 dataPageHasNoFixedSurface、previewDocumentActivationSwitchesToDataPage、dashboardDefersToRestoredPreviews；改写 dataPageKeepsCurrentDocumentWithoutSurface 等旧模型断言）
+tst_shell_projectlifecycle => switchingProjectDoesNotCarryPreviousTabs / readOnlyProjectRestoresViewsWithoutTouchingProjectFile 含预览文档，pass
+tst_shell_chrome::openViewsSurviveWindowClose => 含预览文档，pass
+ctest 回归集（18 项，-j1）=> 最终 14 通过 / 4 失败：tst_datapreview_documents 一处按地址比较的新断言修正后经 ctest 单项复验通过；tst_shortcuts_shell 修正后 15 passed。4 个失败均为既有基线：tst_datapreview（4 条同首跑）、tst_i4_navigation_atoms（1 条同首跑）、tst_k2_well_display_views（5 条同首跑）、tst_shell_chrome（顺序相关 SEGFAULT，见已知限制）。
+tst_datapreview 独立模式 => 40 passed, 4 failed, 1 skipped——4 条失败与主 checkout 首跑基线（qtest-first-run，12-05 18:51）完全相同（wellLogPreviewShowsCuttingsLithologyTrack、seismicTabLabelsAndTieMarker、seismicDefaultsToTieWellInline、xml_compositeSheetDefaultsToChartAndSwitches），非本包引入
+原生窗口冒烟（QT_QPA_PLATFORM=windows）tst_ui::dataPageHasNoFixedSurface / previewDocumentActivationSwitchesToDataPage / dashboardDefersToRestoredPreviews => 5 passed, 0 failed（含 init/cleanup）；人工桌面验收未执行。
+```
+
+源码闸门全部通过（13 项）：layering strict / symbol / qgs / link、qgis_spread、ui_invariants、ui_size、ui_tokens、file_budget、i18n、ts_stale、docs_drift、transitive（含 QGIS 头路径）。
+
+### 已知限制
+
+- 跨进程恢复只按 `assetId` 重开到资产当前版本，不恢复上次手选的历史版本（会话只存标识）。
+- 「最大化预览」按钮在预览组件自带的页内标签条角上，中央模式下不可见；行为保留（收起两侧 dock）并由 `previewMaximizeRestoresDockLayout` 覆盖，是否重新安置待设计裁决。
+- 中央堆叠面板的最小尺寸随已打开的预览文档页变化：窗口 `resize` 后要等布局请求落定再量几何（`mappingWorkbenchCanvasRibbonAndReferences` 已按此调整）。
+- `tst_shell_chrome` 全量仍有顺序相关的 `SEGFAULT`：ctest 串行时与基线相同崩在 `pagePolicyHidesLayerTreeOnDataOnly`（本分支单跑该用例通过）；`workspaceFocusRestoresDocumentLayoutAndIntent → openViewsSurviveWindowClose` 配对必崩（崩点在后一用例开头漂移），去掉前置用例里的看板文档后仍崩，换成 `importCommandsAreGatedUntilProjectOpens` 作后继则通过；各用例单跑均通过。判为被基线早期崩溃遮蔽的既有问题，非本包引入，已记录待查。
+- `tst_i4_navigation_atoms::dispatchRoutesExactNamesOnly` 与 `tst_k2_well_display_views` 的 5 条失败同主 checkout 首跑基线（非本包引入）。
+- L2 PI 工具声明预算问题仍作为基线阻塞保留。
+- 原生 Windows 桌面的人工验收未执行：数据管理页选资产出中央标签、带未保存 TOP 的井道图关标签弹询问、切到编图页再点预览标签回数据管理页、关工程重开恢复预览、切工程不串、看板在无会话时打开有会话时按会话——这些只有 offscreen 自动化。

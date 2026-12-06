@@ -42,24 +42,22 @@ void DataPreviewTabs::openSurveyArea()
   pageLay->addWidget(content ? content : stateLabel(tr("无法生成测区地图"), page, true), 1);
   if (content) attachOnlineBasemap(content);
 
-  const int idx = m_tabs->addTab(page, PaleoIcons::qgisTheme(QStringLiteral("mIconPolygonLayer.svg")), tr("测区全景地图"));
   m_pageOfAsset.insert(key, page);
-  m_tabs->setVisible(true);
-  m_emptyLabel->setVisible(false);
-  m_tabs->setCurrentIndex(idx);
+  showPageAsDocument(key, page, tr("测区全景地图"), true,
+                    PaleoIcons::qgisTheme(QStringLiteral("mIconPolygonLayer.svg")));
 }
 
 void DataPreviewTabs::openProjectDashboard()
 {
   const QString key = QStringLiteral("project_dashboard");
   if (auto *existing = m_pageOfAsset.value(key)) {
-    m_tabs->setCurrentWidget(existing); return;
+    focusPage(key, existing); return;
   }
   auto *page = new ProjectStatisticsPage(m_doc ? m_doc->catalog() : nullptr, m_doc, this);
   connect(page, &ProjectStatisticsPage::surveyMapRequested, this, &DataPreviewTabs::openSurveyArea);
-  const int index = m_tabs->addTab(page, PaleoIcons::qgisTheme(QStringLiteral("mLayoutItemChart.svg")), tr("工区看板"));
   m_pageOfAsset.insert(key, page);
-  m_emptyLabel->hide(); m_tabs->show(); m_tabs->setCurrentIndex(index);
+  showPageAsDocument(key, page, tr("工区看板"), true,
+                    PaleoIcons::qgisTheme(QStringLiteral("mLayoutItemChart.svg")));
 }
 
 namespace {

@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QStringList>
 #include <QVariantMap>
 #include <functional>
 
@@ -47,10 +48,15 @@ public:
   bool isDocumentVisible(const QString &name) const; // 当前标签就是它
   QString currentSurface() const;                     // 当前标签是面时返回面名，否则空
   int count() const;
+  QStringList documentNames() const;      // 标签顺序下的全部文档标识（面不在内）
+  QString currentDocumentId() const;      // 当前标签是文档时返回标识，否则空
+  QWidget *currentDocumentContent() const;
+  bool closeDocument(const QString &name, bool askHost); // 关闭指定文档；askHost 时先问宿主
 
 signals:
   void openFailed(const QString &name);
   void documentClosed(const QString &name); // 文档被关闭（销毁或退回原宿主）后发出
+  void currentChanged(const QString &id);   // 当前标签切换：文档标识，面为空
 
 private:
   void promote(QDockWidget *dock);

@@ -294,6 +294,7 @@ void WorkspaceDockDocuments::onCloseRequested(int index)
 void WorkspaceDockDocuments::onCurrentChanged(int index)
 {
   if (index < 0) return;
+  emit currentChanged(m_documents.contains(key(index)) ? key(index) : QString());
   const auto data = m_tabs->tabData(index).toMap();
   if (data.contains(QStringLiteral("dockDocument")) || data.contains(QStringLiteral("document"))) {
     const QString page = m_host.currentPage();
@@ -410,4 +411,40 @@ QString WorkspaceDockDocuments::currentSurface() const
 int WorkspaceDockDocuments::count() const
 {
   return m_tabs->count();
+}
+
+QStringList WorkspaceDockDocuments::documentNames() const
+{
+  QStringList names;
+  for (int index = 0; index < m_tabs->count(); ++index) {
+    const QString name = key(index);
+    if (!name.isEmpty())
+      names << name;
+  }
+  return names;
+}
+
+QString WorkspaceDockDocuments::currentDocumentId() const
+{
+  const QString name = key(m_tabs->currentIndex());
+  return m_documents.contains(name) ? name : QString();
+}
+
+QWidget *WorkspaceDockDocuments::currentDocumentContent() const
+{
+  const auto doc = m_documents.constFind(currentDocumentId());
+  return doc != m_documents.cend() ? doc->content.data() : nullptr;
+}
+
+bool WorkspaceDockDocuments::closeDocument(const QString &name, bool askHost)
+{
+  const int index = indexOf(name);
+  if (index < 0)
+    return false;
+  if (askHost && m_host.mayClose && !m_host.mayClose(name))
+    return false;
+  release(index, true);
+  m_tabs->removeTab(index);
+  if (m_tabs->count() == 0) m_host.showStartup();
+  return true;
 }

@@ -254,6 +254,8 @@ set_tests_properties(tst_previewmap_perf PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_datapreview LIBS paleo_ui)
 target_compile_definitions(tst_datapreview PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+# W4：预览页进中央标签（docs/planning/VIEW_DOCUMENT_TABS_W4_PLAN.md）
+add_paleo_test(tst_datapreview_documents LIBS paleo_ui)
 # ---- W7 新接缝测试（docs/UI_LAYER_PLAN.md）----
 add_paleo_test(tst_folderimport LIBS paleo_workflow paleo_ui)
 add_paleo_test(tst_agentattachmentimport LIBS paleo_workflow)

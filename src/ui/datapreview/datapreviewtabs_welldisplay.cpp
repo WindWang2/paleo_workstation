@@ -167,11 +167,11 @@ QVector<DataPreviewTabs::WellDisplayPage> DataPreviewTabs::wellDisplayPages() co
   QVector<DataPreviewTabs::WellDisplayPage> out;
   for (auto it = m_wellDisplayPages.constBegin(); it != m_wellDisplayPages.constEnd(); ++it) {
     DataPreviewTabs::WellDisplayPage entry = it.value();
-    entry.focused = entry.page && m_tabs->currentWidget() == entry.page;
+    entry.focused = entry.page && currentPageWidget() == entry.page;
     out.append(entry);
   }
   std::stable_sort(out.begin(), out.end(), [this](const auto &a, const auto &b) {
-    return m_tabs->indexOf(a.page) < m_tabs->indexOf(b.page);
+    return pageOrder(a.page) < pageOrder(b.page);
   });
   return out;
 }
@@ -189,7 +189,7 @@ DataPreviewTabs::WellDisplayOpenFacts DataPreviewTabs::wellDisplayOpenFacts(cons
     facts.detail = tr("预览页面未能创建");
     return facts;
   }
-  facts.pageFocused = m_tabs->currentWidget() == page;
+  facts.pageFocused = currentPageWidget() == page;
   facts.versionId = page->property("previewVersionId").toString();
   const auto it = m_wellDisplayPages.constFind(assetId);
   if (it != m_wellDisplayPages.constEnd() && it.value().page == page)
@@ -307,7 +307,7 @@ void DataPreviewTabs::openCurveViewAsync(
                   tr("该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本"));
     needsUser.page = existing;
     needsUser.pageOpen = true;
-    needsUser.pageFocused = m_tabs->currentWidget() == existing;
+    needsUser.pageFocused = currentPageWidget() == existing;
     return deliver(needsUser);
   }
   // 外链版本先过版本精确 SHA 闸：Agent 只读打开失配只回报，不写 Catalog。
@@ -351,7 +351,7 @@ void DataPreviewTabs::openCurveViewAsync(
                           tr("该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本"));
             needsUser.page = current;
             needsUser.pageOpen = true;
-            needsUser.pageFocused = m_tabs->currentWidget() == current;
+            needsUser.pageFocused = currentPageWidget() == current;
             return deliver(needsUser);
           }
           deliver(openCurveViewSync(assetId, versionId, wellId));

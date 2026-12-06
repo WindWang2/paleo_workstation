@@ -28,8 +28,9 @@ QString basemapPrefix(const QString &pageName)
 
 bool DataPreviewTabs::applyBasemapToCurrentMap(const QString &spec)
 {
-  if (!isVisible() || !m_tabs || !m_tabs->currentWidget()) return false;
-  auto *control = m_tabs->currentWidget()->findChild<PreviewBasemapControl *>();
+  QWidget *current = currentPageWidget(); // 中央模式下本组件不可见，页在中央区
+  if (!current) return false;
+  auto *control = current->findChild<PreviewBasemapControl *>();
   if (!control || !control->isVisible()) return false;
   control->applyChoice(spec);
   return true;

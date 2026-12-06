@@ -169,7 +169,7 @@ void DataPreviewTabs::setDocumentSession(paleo::document::DocumentSession *sessi
   m_document=session;
   if(!session)return;
   connect(session,&paleo::document::DocumentSession::interpretationChanged,this,[this](const QString &wellId) {
-    const QString focused=assetIdAt(m_tabs->currentIndex());
+    const QString focused=currentAssetKey();
     QVector<QPair<qlonglong,QString>> wells;
     const auto keys=m_pageOfAsset.keys();
     for(const auto &key:keys) {
@@ -275,7 +275,7 @@ void DataPreviewTabs::openModelWell(qlonglong modelWellId, const QString &wellNa
   const QString key = QStringLiteral("model-well:%1").arg(modelWellId);
   if (QWidget *existing = m_pageOfAsset.value(key))
   {
-    m_tabs->setCurrentIndex(m_tabs->indexOf(existing));
+    focusPage(key, existing);
     return;
   }
   const QString title = wellName.isEmpty() ? tr("井 %1").arg(modelWellId) : wellName;
@@ -283,11 +283,8 @@ void DataPreviewTabs::openModelWell(qlonglong modelWellId, const QString &wellNa
   auto *pageLay = new QVBoxLayout(page);
   pageLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm,
                               PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
-  const int idx = m_tabs->addTab(page, title);
   m_pageOfAsset.insert(key, page);
-  m_tabs->setVisible(true);
-  m_emptyLabel->setVisible(false);
-  m_tabs->setCurrentIndex(idx);
+  showPageAsDocument(key, page, title);
 
   auto *chart = new WellComposite::WellCompositePanel(page, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
   const QString project = catalogProjectDir(m_doc->catalog());

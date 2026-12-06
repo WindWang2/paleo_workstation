@@ -84,6 +84,9 @@ private slots:
   void renameAndVisibilityQueries();
   void unownedDocumentIsHiddenNotDeleted();
   void previewDocumentActivationSwitchesToDataPage();
+  void documentNamesFollowTabOrder();
+  void closeDocumentHonorsVetoAndRemoves();
+  void currentChangedReportsDocumentIds();
 };
 
 void tst_WorkspaceDockDocuments::openPromotesDockContentOnceAndActivatesExisting()
@@ -574,6 +577,53 @@ void tst_WorkspaceDockDocuments::previewDocumentActivationSwitchesToDataPage()
   f.tabs->setCurrentIndex(1);
   QCOMPARE(f.page, QStringLiteral("data")); // 预览文档属于数据管理页
   QCOMPARE(f.tabs->currentIndex(), 1);
+}
+
+void tst_WorkspaceDockDocuments::documentNamesFollowTabOrder()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), new QLabel(QStringLiteral("a")), QStringLiteral("A")));
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:b"), new QLabel(QStringLiteral("b")), QStringLiteral("B")));
+
+  QCOMPARE(f.docs.documentNames(), (QStringList{QStringLiteral("preview:a"), QStringLiteral("preview:b")}));
+  QCOMPARE(f.docs.currentDocumentId(), QStringLiteral("preview:b"));
+  QWidget *b = f.stack->currentWidget();
+  QCOMPARE(f.docs.currentDocumentContent(), b);
+  f.tabs->setCurrentIndex(0);
+  QCOMPARE(f.docs.currentDocumentId(), QString());
+  QVERIFY(f.docs.currentDocumentContent() == nullptr);
+}
+
+void tst_WorkspaceDockDocuments::closeDocumentHonorsVetoAndRemoves()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  auto host = blankHost(&f.page);
+  host.mayClose = [](const QString &id) { return id != QLatin1String("preview:keep"); };
+  f.docs.setHost(host);
+  QPointer<QWidget> kept = new QLabel(QStringLiteral("kept"));
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:keep"), kept, QStringLiteral("keep")));
+
+  QVERIFY(!f.docs.closeDocument(QStringLiteral("preview:keep"), true)); // 询问被否决：保留
+  QVERIFY(!kept.isNull());
+  QVERIFY(!f.docs.closeDocument(QStringLiteral("preview:ghost"), true)); // 没有这个文档
+  QVERIFY(f.docs.closeDocument(QStringLiteral("preview:keep"), false));  // 不问（工程收尾）
+  QVERIFY(kept.isNull());
+  QCOMPARE(f.tabs->count(), 1);
+}
+
+void tst_WorkspaceDockDocuments::currentChangedReportsDocumentIds()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  QSignalSpy changed(&f.docs, &WorkspaceDockDocuments::currentChanged);
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), new QLabel(QStringLiteral("a")), QStringLiteral("A")));
+  QCOMPARE(changed.count(), 1);
+  QCOMPARE(changed.last().at(0).toString(), QStringLiteral("preview:a"));
+  f.tabs->setCurrentIndex(0);
+  QCOMPARE(changed.count(), 2);
+  QCOMPARE(changed.last().at(0).toString(), QString());
 }
 
 QTEST_MAIN(tst_WorkspaceDockDocuments)

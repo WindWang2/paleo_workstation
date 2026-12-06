@@ -110,6 +110,7 @@
 // 数值列 JetBrains Mono 9pt 右对齐；语义色 #F29900(警告)/#E53935(失败)。
 // ---------------------------------------------------------------------------
 #include "datapreviewtabs_internal.h"
+#include "../workspacedockdocuments.h" // W4：接上文档类后预览页进中央标签
 // 匿名命名空间已抽成内部头（方向20 轮4）——用 using 引入，避免给 300+ 处
 // 调用点逐个加限定（那会把纯机械改动铺满 diff，掩盖真正的结构变更）。
 using namespace paleo::datapreview_detail;
@@ -236,7 +237,7 @@ void DataPreviewTabs::clearDetails(const QString &assetId)
 
 void DataPreviewTabs::syncDetails()
 {
-  const QString active = assetIdAt(m_tabs->currentIndex());
+  const QString active = currentAssetKey();
   bool any = false;
   for (auto it = m_detailsOfAsset.cbegin(); it != m_detailsOfAsset.cend(); ++it)
     if (it.value()) {
@@ -418,22 +419,28 @@ void DataPreviewTabs::setProject(QgsProject *project)
     QTimer::singleShot(0, this, [this] {
       // QPointer：当前页若就是被重建的测区页会随删除自动置空——
       // 跳过恢复，新页保持当前；其他页则指针仍有效，可安全恢复。
-      const QPointer<QWidget> keep = m_tabs->currentWidget();
+      const QPointer<QWidget> keep = currentPageWidget();
+      const QString keepKey = currentAssetKey();
       openSurveyArea();
       if (keep)
-        m_tabs->setCurrentWidget(keep);
+        focusPage(keepKey, keep);
     });
 }
 
 int DataPreviewTabs::tabCount() const
 {
-  return m_tabs->count();
+  return m_documents ? previewKeys().size() : m_tabs->count();
 }
 
 void DataPreviewTabs::openWorkspace(QWidget *widget, const QString &title)
 {
   if (!widget) return;
   widget->setProperty("paleo.workspacePage", true);
+  if (m_documents) { // 资料图谱：控件归 DataPage 所有，只借挂进中央区
+    m_workspacePages.insert(QStringLiteral("graph"), widget);
+    showPageAsDocument(QStringLiteral("graph"), widget, title, false);
+    return;
+  }
   int index = m_tabs->indexOf(widget);
   if (index < 0) index = m_tabs->addTab(widget, title);
   m_emptyLabel->hide(); m_tabs->show(); m_tabs->setCurrentIndex(index); widget->show();
@@ -441,6 +448,8 @@ void DataPreviewTabs::openWorkspace(QWidget *widget, const QString &title)
 
 QString DataPreviewTabs::assetIdAt(int index) const
 {
+  if (m_documents)
+    return previewKeys().value(index, QString());
   QWidget *w = m_tabs->widget(index);
   if (!w)
     return QString();
@@ -455,38 +464,14 @@ bool DataPreviewTabs::closeAssetTab(const QString &assetId, bool promptEdits)
   QWidget *page = m_pageOfAsset.value(assetId);
   if (!page)
     return false;
-  if (promptEdits) {
-    if (auto *self = qobject_cast<WellComposite::WellCompositePanel *>(page))
-      if (!self->resolveUnsavedEdits())
-        return false;
-    const auto panels = page->findChildren<WellComposite::WellCompositePanel *>();
-    for (auto *panel : panels)
-      if (!panel->resolveUnsavedEdits())
-        return false;
-  }
-  // I4：typed 导航挂起回执随页关闭收口（cancelled——晚到的解码结果无人
-  // 等待，不产生第二终态）。
-  dropNavigationWatch(assetId, QStringLiteral("cancelled"), tr("预览页面已关闭"));
+  if (promptEdits && !resolveUnsavedEdits(page))
+    return false;
+  if (m_documents)
+    return m_documents->closeDocument(documentIdForAsset(assetId), false); // 销毁后经 documentClosed 收口
   const int idx = m_tabs->indexOf(page);
   if (idx >= 0)
     m_tabs->removeTab(idx);
-  m_pageOfAsset.remove(assetId);
-  clearDetails(assetId);
-  m_wellEntityOfAsset.remove(assetId);
-  m_titleSuffixOfAsset.remove(assetId);
-  m_chosenVersionOfAsset.remove(assetId);
-  forgetWellDisplay(assetId); // K2：视图代次作废，旧句柄不再可解析
-  // D1：标签关掉即释放该资产的索引缓存（持有文件句柄级状态）与世代号；
-  // 进行中的解码任务请求取消——结果没人等了。
-  if (m_doc)
-  {
-    // A-W2：本标签自己的请求自己收口——只取消本消费者的在途解码/解析，
-    // 其他视图读同资产不受影响。
-    m_doc->releaseSection(assetId, this);
-    m_doc->releaseLas(assetId, this); // F1：同口径释放 LAS 解析世代号/取消在途
-  }
-  m_pendingSection.remove(assetId);
-  m_pendingLas.remove(assetId);
+  disposeAsset(assetId);
   page->setParent(nullptr); // 摘出子树再推迟删除，关闭后 findChild 不再命中
   page->deleteLater();
   if (m_tabs->count() == 0)
@@ -502,6 +487,8 @@ void DataPreviewTabs::closeAllTabs()
   const QStringList ids = m_pageOfAsset.keys();
   for (const QString &id : ids)
     closeAssetTab(id, false);
+  if (m_documents)
+    m_documents->closeDocument(documentIdForAsset(QStringLiteral("graph")), false); // 资料图谱不在 m_pageOfAsset 里
   // 不在 m_pageOfAsset 里登记的页（理论上没有）一并摘掉，确保空态。
   while (m_tabs->count() > 0)
   {
@@ -634,7 +621,7 @@ void DataPreviewTabs::updateTabTitle(const QString &assetId)
   if (!page)
     return;
   const int idx = m_tabs->indexOf(page);
-  if (idx < 0)
+  if (idx < 0 && !m_documents)
     return;
   const CatalogVersion shown = !m_doc ? CatalogVersion()
       : m_chosenVersionOfAsset.value(assetId).isEmpty() ? m_doc->catalog()->currentVersion(assetId)
@@ -653,10 +640,14 @@ void DataPreviewTabs::updateTabTitle(const QString &assetId)
   // 标题带「过时」徽标——下游产物过期在数据页如实可见。
   if (shown.extra.value(QStringLiteral("stale")).toBool())
     title += QStringLiteral(" · ") + tr("过时");
-  m_tabs->setTabText(idx, title);
   const QString caption = shown.id.isEmpty() ? title : workspaceVersionCaption(title, shown.versionNumber);
   page->setProperty("workspaceCaption", caption);
   page->setProperty("workspaceCaptionDetail", shown.sourceUri);
+  if (m_documents) {
+    m_documents->renameDocument(documentIdForAsset(assetId), title);
+    return;
+  }
+  m_tabs->setTabText(idx, title);
   if (idx == m_tabs->currentIndex())
     emit activePreviewCaptionChanged(caption, shown.sourceUri);
 }
@@ -719,7 +710,7 @@ void DataPreviewTabs::openAsset(const QString &assetId)
     return;
   if (QWidget *existing = m_pageOfAsset.value(assetId))
   {
-    m_tabs->setCurrentIndex(m_tabs->indexOf(existing)); // 重选聚焦（§4）
+    focusPage(assetId, existing); // 重选聚焦（§4）
     focusWellIfNeeded(assetId, existing);
     return;
   }
@@ -732,11 +723,8 @@ void DataPreviewTabs::openAsset(const QString &assetId)
   QLabel *loading = loadingLabel(displayName.isEmpty() ? assetId : displayName, page);
   pageLay->addWidget(loading, 1);
 
-  const int idx = m_tabs->addTab(page, displayName.isEmpty() ? assetId : displayName);
   m_pageOfAsset.insert(assetId, page);
-  m_tabs->setVisible(true);
-  m_emptyLabel->setVisible(false);
-  m_tabs->setCurrentIndex(idx);
+  showPageAsDocument(assetId, page, displayName.isEmpty() ? assetId : displayName);
   loading->repaint(); // 「正在读取」+文件名在同步读取前先可见（§4）
 
   m_buildingContent = true;
@@ -751,7 +739,8 @@ void DataPreviewTabs::openAsset(const QString &assetId)
 
 QString DataPreviewTabs::versionIdAt(int index) const
 {
-  QWidget *page = index >= 0 && index < m_tabs->count() ? m_tabs->widget(index) : nullptr;
+  QWidget *page = m_documents ? m_pageOfAsset.value(previewKeys().value(index))
+                              : index >= 0 && index < m_tabs->count() ? m_tabs->widget(index) : nullptr;
   return page ? page->property("previewVersionId").toString() : QString();
 }
 

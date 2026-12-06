@@ -25,6 +25,9 @@ public:
   WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host);
   static void open(QWidget *window, QDockWidget *dock);
   bool openDock(QDockWidget *dock);
+  void registerDocument(const QString &name, std::function<QWidget *()> create);
+  bool openDocument(const QString &name);
+  bool isDocumentOpen(const QString &name) const;
   void showSurface(const QString &surface, const QString &pageId, const QString &title,
                    const QString &mapTitle, bool projectOpen);
   bool activate(int index);
@@ -32,6 +35,9 @@ public:
   void closeAll();
   QVariantMap promotedDockVisibility() const;
   void restoreDockVisibility(QWidget *window, const QVariantMap &visibility);
+
+signals:
+  void openFailed(const QString &name);
 
 private:
   void promote(QDockWidget *dock);
@@ -52,4 +58,5 @@ private:
   QStackedWidget *m_stack;
   Host m_host;
   QHash<QString, Document> m_documents;
+  QHash<QString, std::function<QWidget *()>> m_factories;
 };

@@ -420,8 +420,7 @@ void PaleoMainWindow::bindSeismicViewCommands()
     syncSeismicVolumeToDocks();
     if (!m_seismic3dDock)
       return;
-    m_seismic3dDock->show();
-    m_seismic3dDock->raise();
+    WorkspaceDockDocuments::open(this, m_seismic3dDock);
     if (m_seismic3dPanel && m_seismic3dPanel->viewport()) {
       m_seismic3dPanel->viewport()->fitToBounds();
       m_seismic3dPanel->viewport()->update();

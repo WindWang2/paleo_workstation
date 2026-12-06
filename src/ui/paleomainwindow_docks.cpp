@@ -684,6 +684,7 @@ void PaleoMainWindow::buildPageDocks()
   // ---- seismic 3D viewport dock ----
   m_seismic3dDock = new QDockWidget(tr("三维地震视口 (3D)"), this);
   m_seismic3dDock->setObjectName(QStringLiteral("seismic3dDock"));
+  m_seismic3dDock->setProperty("workspaceAllowFloatingPromotion", false); // W1-1: floating reparent resets the GL camera.
   m_seismic3dPanel = new seismic::Seismic3DViewPanel(m_seismic3dDock);
   m_seismic3dPanel->setObjectName(QStringLiteral("seismic3dPanel"));
   m_seismic3dDock->setWidget(m_seismic3dPanel);

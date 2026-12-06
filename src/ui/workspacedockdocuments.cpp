@@ -38,7 +38,9 @@ WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *st
 
 QString WorkspaceDockDocuments::key(int index) const
 {
-  return m_tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString();
+  const auto data = m_tabs->tabData(index).toMap();
+  const QString dock = data.value(QStringLiteral("dockDocument")).toString();
+  return dock.isEmpty() ? data.value(QStringLiteral("document")).toString() : dock;
 }
 
 int WorkspaceDockDocuments::indexOf(const QString &name) const
@@ -62,6 +64,12 @@ void WorkspaceDockDocuments::open(QWidget *window, QDockWidget *dock)
 bool WorkspaceDockDocuments::openDock(QDockWidget *dock)
 {
   if (!dock) return false;
+  const QVariant floatingPromotion = dock->property("workspaceAllowFloatingPromotion");
+  if (dock->isFloating() && floatingPromotion.isValid() && !floatingPromotion.toBool()) {
+    dock->show();
+    dock->raise();
+    return false;
+  }
   if (m_tabs->count() == 0) {
     dock->show();
     dock->raise();
@@ -69,6 +77,48 @@ bool WorkspaceDockDocuments::openDock(QDockWidget *dock)
   }
   promote(dock);
   return indexOf(dock->objectName()) >= 0;
+}
+
+void WorkspaceDockDocuments::registerDocument(const QString &name, std::function<QWidget *()> create)
+{
+  if (!name.isEmpty() && create) m_factories.insert(name, std::move(create));
+}
+
+bool WorkspaceDockDocuments::openDocument(const QString &name)
+{
+  int index = indexOf(name);
+  if (index >= 0) {
+    m_tabs->setCurrentIndex(index);
+    activate(index);
+    return true;
+  }
+  const auto factory = m_factories.constFind(name);
+  if (factory == m_factories.cend()) {
+    emit openFailed(name);
+    return false;
+  }
+  QWidget *content = factory.value()();
+  if (!content) {
+    emit openFailed(name);
+    return false;
+  }
+  Document document{{}, content, content->focusWidget(), false, {}, {}};
+  m_documents.insert(name, document);
+  m_stack->addWidget(content);
+  {
+    const QSignalBlocker block(m_tabs);
+    index = m_tabs->addTab(content->windowTitle().isEmpty() ? name : content->windowTitle());
+    m_tabs->setTabData(index, QVariantMap{{QStringLiteral("document"), name}});
+    m_tabs->setTabToolTip(index, m_tabs->tabText(index));
+  }
+  m_tabs->setCurrentIndex(index);
+  activate(index);
+  return true;
+}
+
+bool WorkspaceDockDocuments::isDocumentOpen(const QString &name) const
+{
+  return m_documents.contains(name) && indexOf(name) >= 0;
 }
 
 void WorkspaceDockDocuments::promote(QDockWidget *dock)
@@ -128,9 +178,14 @@ bool WorkspaceDockDocuments::activate(int index)
 void WorkspaceDockDocuments::release(int index, bool restoreVisibility)
 {
   const auto document = m_documents.take(key(index));
-  if (!document.content || !document.dock) return;
+  if (!document.content) return;
   disconnect(document.requestedDock);
   disconnect(document.visibility);
+  if (!document.dock) {
+    m_stack->removeWidget(document.content);
+    delete document.content;
+    return;
+  }
   document.dock->setProperty("workspaceCentralDocument", false);
   m_stack->removeWidget(document.content);
   document.dock->setWidget(document.content);
@@ -183,7 +238,7 @@ void WorkspaceDockDocuments::onCurrentChanged(int index)
 {
   if (index < 0) return;
   const auto data = m_tabs->tabData(index).toMap();
-  if (data.contains(QStringLiteral("dockDocument"))) {
+  if (data.contains(QStringLiteral("dockDocument")) || data.contains(QStringLiteral("document"))) {
     const QString page = m_host.currentPage();
     if (page == QLatin1String("correlation") || page == QLatin1String("data") ||
         page == QLatin1String("startup")) {

@@ -53,6 +53,9 @@ class tst_WorkspaceDockDocuments final : public QObject {
   Q_OBJECT
 private slots:
   void openPromotesDockContentOnceAndActivatesExisting();
+  void freeDocumentCreatesActivatesAndClosesOnce();
+  void failedCreateLeavesNoTab();
+  void closingFreeDocumentDestroysContent();
   void activatingDockDocumentLeavesDataPage();
   void closingDockDocumentReturnsContentToItsDock();
   void closingLastTabReturnsToStartup();
@@ -80,6 +83,69 @@ void tst_WorkspaceDockDocuments::openPromotesDockContentOnceAndActivatesExisting
   QVERIFY(f.docs.openDock(dock));
   QCOMPARE(f.tabs->count(), 2);
   QCOMPARE(f.tabs->currentIndex(), 1);
+}
+
+void tst_WorkspaceDockDocuments::freeDocumentCreatesActivatesAndClosesOnce()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  int created = 0;
+  f.docs.registerDocument(QStringLiteral("free"), [&]() -> QWidget * {
+    ++created;
+    return new QLabel(QStringLiteral("free document"));
+  });
+
+  QVERIFY(f.docs.openDocument(QStringLiteral("free")));
+  QVERIFY(f.docs.isDocumentOpen(QStringLiteral("free")));
+  QCOMPARE(created, 1);
+  QCOMPARE(f.tabs->count(), 2);
+  QCOMPARE(f.tabs->tabData(1).toMap().value(QStringLiteral("document")).toString(),
+           QStringLiteral("free"));
+  QWidget *content = f.stack->currentWidget();
+  QVERIFY(content);
+  QCOMPARE(f.page, QStringLiteral("compose"));
+
+  f.tabs->setCurrentIndex(0);
+  QVERIFY(f.docs.openDocument(QStringLiteral("free")));
+  QCOMPARE(created, 1);
+  QCOMPARE(f.tabs->currentIndex(), 1);
+  QCOMPARE(f.stack->currentWidget(), content);
+
+  QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabCloseRequested", Q_ARG(int, 1)));
+  QCOMPARE(f.tabs->count(), 1);
+  QVERIFY(!f.docs.isDocumentOpen(QStringLiteral("free")));
+  QVERIFY(f.stack->indexOf(content) < 0);
+}
+
+void tst_WorkspaceDockDocuments::failedCreateLeavesNoTab()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  QSignalSpy failed(&f.docs, &WorkspaceDockDocuments::openFailed);
+  f.docs.registerDocument(QStringLiteral("broken"), []() -> QWidget * { return nullptr; });
+
+  QVERIFY(!f.docs.openDocument(QStringLiteral("broken")));
+  QCOMPARE(f.tabs->count(), 1);
+  QVERIFY(!f.docs.isDocumentOpen(QStringLiteral("broken")));
+  QCOMPARE(failed.count(), 1);
+  QCOMPARE(failed.first().at(0).toString(), QStringLiteral("broken"));
+}
+
+void tst_WorkspaceDockDocuments::closingFreeDocumentDestroysContent()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  QPointer<QWidget> content;
+  f.docs.registerDocument(QStringLiteral("free"), [&]() -> QWidget * {
+    content = new QLabel(QStringLiteral("free document"));
+    return content;
+  });
+  QVERIFY(f.docs.openDocument(QStringLiteral("free")));
+  QVERIFY(content);
+
+  QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabCloseRequested", Q_ARG(int, 1)));
+  QVERIFY(content.isNull());
+  QCOMPARE(f.tabs->count(), 1);
 }
 
 void tst_WorkspaceDockDocuments::activatingDockDocumentLeavesDataPage()

@@ -3,6 +3,7 @@
 // 取数（连井剖面）+ SeismicTaskService 井间缝 + catalog 变更去抖刷新 +
 // 逐工区井集持久化。
 #include "paleomainwindow.h"
+#include "workspacedockdocuments.h"
 #include "windowsizing_internal.h"
 
 #include "catalog/datacatalog.h"
@@ -67,6 +68,32 @@ fromStoreOverrides(const QVector<metadata::WellSectionLinkOverride> &in) {
   for (const metadata::WellSectionLinkOverride &o : in)
     out.push_back({o.leftWellId, o.rightWellId, o.topName, o.connected});
   return out;
+}
+
+WellSectionFenceWidget *createFence(DataCatalog *catalog, SelectionContext *selection,
+                                   PaleoTaskService *tasks, metadata::WellSectionStore *store,
+                                   FaultSetStore *faultStore,
+                                   const QVector<WellSectionPanel::WellChoice> &choices,
+                                   WellSectionPanel *panel,
+                                   const std::function<void()> &saveSectionEdits,
+                                   QWidget *parent)
+{
+  WellSectionFenceWidget::Params params;
+  params.catalog = catalog;
+  params.selection = selection;
+  params.tasks = tasks;
+  params.store = store;
+  params.faultStore = faultStore;
+  params.choices = choices;
+  auto *fence = new WellSectionFenceWidget(params, parent);
+  QObject::connect(fence, &WellSectionFenceWidget::depthDomainChanged, panel,
+                   [panel, saveSectionEdits](wellsection::DepthDomain domain) {
+                     panel->setDepthDomain(domain);
+                     saveSectionEdits();
+                   });
+  QObject::connect(fence, &WellSectionFenceWidget::spacingModeChanged, panel,
+                   [panel](wellsection::SpacingMode mode) { panel->setSpacingMode(mode); });
+  return fence;
 }
 } // namespace
 
@@ -482,43 +509,27 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
           [syncBand](int, const QVector<wellsection::Well> &,
                      const QStringList &) { syncBand(); });
 
-  // 栅状图（fence）：面板入口 → 单实例窗（交点井联动在部件内部接线）。
-  connect(panel, &WellSectionPanel::fenceRequested, this,
-          [this, wf, taskSvc, panel, saveSectionEdits] {
-            if (m_wellSectionFence)
-            {
-              m_wellSectionFence->raise();
-              m_wellSectionFence->activateWindow();
-              return;
-            }
-            WellSectionFenceWidget::Params fp;
-            fp.catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
-            fp.selection = m_selection;
-            fp.tasks = taskSvc;
-            fp.store = m_wellSectionStore.get();
-            fp.faultStore = m_wellSectionFaultStore.get();
-            fp.choices = toChoices(wf->wellChoices());
-            auto *fence = new WellSectionFenceWidget(fp, this);
-            fence->setAttribute(Qt::WA_DeleteOnClose);
-            fence->setWindowFlags(Qt::Window);
-            paleo::ui_detail::resizeWithinScreen(fence, QSize(1100, 700)); // R6 #844
-            m_wellSectionFence = fence;
-            // 反向一致性：fence 内用户域/井距动作 → 主面板（程序化 setter
-            // 不发信号，与正向接线无环路）。域动作同属用户驱动 → 一并落库
-            // （深度域是剖面状态，方向 69）。
-            connect(fence, &WellSectionFenceWidget::depthDomainChanged, panel,
-                    [panel, saveSectionEdits](wellsection::DepthDomain domain) {
-                      panel->setDepthDomain(domain);
-                      saveSectionEdits();
-                    });
-            connect(fence, &WellSectionFenceWidget::spacingModeChanged, panel,
-                    [panel](wellsection::SpacingMode mode) {
-                      panel->setSpacingMode(mode);
-                    });
-            connect(fence, &QObject::destroyed, this,
-                    [this] { m_wellSectionFence = nullptr; });
-            fence->show();
-          });
+  // 栅状图（fence）：面板入口 → 中央文档；工厂只建内容，标签生命周期归文档类。
+  connect(panel, &WellSectionPanel::fenceRequested, this, [this] {
+    if (m_workspaceDocuments)
+      m_workspaceDocuments->openDocument(QStringLiteral("fence"));
+  });
+  if (m_workspaceDocuments) {
+    m_workspaceDocuments->registerDocument(
+        QStringLiteral("fence"), [this, wf, taskSvc, panel, saveSectionEdits]() -> QWidget * {
+          auto *fence = createFence(m_previewDoc ? m_previewDoc->catalog() : nullptr,
+                                    m_selection, taskSvc, m_wellSectionStore.get(),
+                                    m_wellSectionFaultStore.get(),
+                                    toChoices(wf->wellChoices()), panel,
+                                    saveSectionEdits, this);
+          if (!fence)
+            return nullptr;
+          m_wellSectionFence = fence;
+          connect(fence, &QObject::destroyed, this,
+                  [this] { m_wellSectionFence = nullptr; });
+          return fence;
+        });
+  }
   // #124：工程即将切换——作废在途取数/井间缝（迟到结果按世代丢弃）并清空
   // 面板。新工程在 projectOpened 恢复，catalog 去抖仍负责后续数据刷新；
   // 恢复为空时面板保持空，不再残留上一工程的井。

@@ -1,5 +1,9 @@
 #include <QtTest>
 #include <QClipboard>
+#include <QElapsedTimer>
+#include <QGuiApplication>
+#include <QImage>
+#include <QPainter>
 #include <QTemporaryDir>
 #include <QLabel>
 #include <QStatusBar>
@@ -57,6 +61,9 @@
 #include "../src/ui/datapreview/previewprofilepanel.h"
 #include "../src/ui/datapreview/previewmapstates.h"
 #include "../src/ui/seismic3d/seismic3dfallback.h"
+#include "../src/ui/seismic3d/seismic3dviewpanel.h"
+#include "../src/domain/seismic/sgyvolume.h"
+#include "../src/services/fspathutils.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/ui/dialogs/folderconfirm.h"
 #include "../src/ui/faults/faultmanagerpanel.h"
@@ -81,6 +88,7 @@
 #include "../src/services/previewdoc.h"
 #include "../src/services/errorhub.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/correlation/petrophyspanel.h"
 #include "../src/ui/correlation/curvebrowser.h"
 #include "../src/ui/correlation/depthruler.h"
@@ -103,6 +111,8 @@
 #include "../src/ui/paleoribbon.h"
 #include "../src/ui/paleodockmanager.h"
 #include "../src/ui/wellcomposite/wellcompositepanel.h"
+#include "../src/ui/wellsection/fencewidget.h"
+#include "../src/ui/wellsection/wellsectionpanel.h"
 #include "../src/workflow/derivedassets.h"
 #include "../src/workflow/mappingworkbench.h"
 #include <QDialog>
@@ -2956,6 +2966,290 @@ class TestUiShell : public QObject
         QVERIFY(setTheme(false));
       }
       m_win->showPage(QStringLiteral("compose"));QCOMPARE(workspace->currentIndex(),0);
+    }
+
+    void seismic3dDocumentSurvivesReparent()
+    {
+      if (QGuiApplication::platformName() == QLatin1String("offscreen"))
+        QSKIP("W1-1 requires a native Windows OpenGL window; offscreen cannot validate context rebuilds.");
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("seismic3d-reparent.qgz")));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->resize(1400, 900);
+      m_win->show();
+      auto *dock = m_win->seismic3dDock();
+      auto *panel = m_win->seismic3dPanel();
+      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
+      QVERIFY(dock && panel && panel->viewport() && stack);
+      const QString sgy = QFINDTESTDATA("../testdata/segy/synthetic_4x5.sgy");
+      QVERIFY(!sgy.isEmpty());
+      auto volume = std::make_shared<seismic::SgyVolume>();
+      std::string error;
+      QVERIFY2(volume->Load(paleo::toFsPath(sgy), error), error.c_str());
+      panel->setVolume(volume);
+
+      const auto waitForGl = [panel] {
+        return QTest::qWaitFor([panel] { return panel->viewport()->isGlReady(); }, 10000);
+      };
+      const auto variedFrame = [](const QImage &image) {
+        if (image.isNull() || image.width() < 2 || image.height() < 2)
+          return false;
+        const QColor first = image.pixelColor(0, 0);
+        for (int y = 0; y < image.height(); y += 7) {
+          for (int x = 0; x < image.width(); x += 7) {
+            if (image.pixelColor(x, y) != first)
+              return true;
+          }
+        }
+        return false;
+      };
+      const auto capture = [&](const char *step) {
+        const QImage frame = panel->viewport()->grabViewportImage();
+        QVERIFY2(!frame.isNull(), step);
+        QVERIFY2(variedFrame(frame), step);
+      };
+      const auto sameCamera = [](const seismic::SeismicCameraController::CameraState &left,
+                                 const seismic::SeismicCameraController::CameraState &right) {
+        return left.yaw == right.yaw && left.pitch == right.pitch &&
+               left.distance == right.distance && left.target == right.target;
+      };
+      const auto setCamera = [panel] {
+        seismic::SeismicCameraController::CameraState state;
+        state.yaw = -31.0f;
+        state.pitch = 24.0f;
+        state.distance = 7.5f;
+        state.target = {0.2f, 0.3f, 0.4f};
+        panel->viewport()->restoreCamera(state);
+        return state;
+      };
+
+      QWidget *content = dock->widget();
+      qInfo() << "W1-1 dock content" << content << content->metaObject()->className()
+              << "panel" << panel << "panel parent" << panel->parentWidget();
+      QVERIFY(content && content->isAncestorOf(panel));
+      dock->show();
+      QVERIFY(QTest::qWaitForWindowExposed(dock));
+      QVERIFY(waitForGl());
+      const seismic::SeismicCameraController::CameraState dockedCamera = setCamera();
+      QTest::qWait(80);
+      capture("docked baseline");
+
+      stack->addWidget(content);
+      stack->setCurrentWidget(content);
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      capture("docked to central stack");
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
+
+      dock->setWidget(content);
+      content->show();
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      capture("central stack back to dock");
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
+
+      stack->addWidget(content);
+      stack->setCurrentWidget(content);
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      capture("docked to central stack again");
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), dockedCamera));
+      dock->setWidget(content);
+      content->show();
+
+      dock->setFloating(true);
+      dock->show();
+      dock->raise();
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      const seismic::SeismicCameraController::CameraState floatingCamera = setCamera();
+      QTest::qWait(80);
+      capture("floating baseline");
+
+      QElapsedTimer rebuild;
+      rebuild.start();
+      stack->addWidget(content);
+      stack->setCurrentWidget(content);
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      capture("floating to central stack");
+      qInfo() << "W1-1 floating reparent milliseconds" << rebuild.elapsed()
+              << "cameraPreserved" << sameCamera(panel->viewport()->camera().state(), floatingCamera);
+
+      dock->setWidget(content);
+      content->show();
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      QTest::qWait(80);
+      capture("floating central stack back to dock");
+
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      QVERIFY(tabs);
+      const int count = tabs->count();
+      const seismic::SeismicCameraController::CameraState guardedCamera = setCamera();
+      QTest::qWait(80);
+      WorkspaceDockDocuments::open(m_win, dock);
+      QCoreApplication::processEvents();
+      QCOMPARE(tabs->count(), count);
+      QVERIFY(dock->isFloating());
+      QVERIFY(!dock->isHidden());
+      QVERIFY(sameCamera(panel->viewport()->camera().state(), guardedCamera));
+      capture("floating open stays in panel");
+
+      dock->setFloating(false);
+      dock->show();
+      QCoreApplication::processEvents();
+      QVERIFY(waitForGl());
+      const seismic::SeismicCameraController::CameraState promotedCamera = setCamera();
+      QTest::qWait(80);
+      auto *open3d = m_win->findChild<QAction *>("ribbonActionSeismic3D");
+      QVERIFY(open3d);
+      open3d->trigger();
+      QCoreApplication::processEvents();
+      QCOMPARE(tabs->count(), count + 1);
+      QCOMPARE(stack->currentWidget(), content);
+      QVERIFY(dock->isHidden());
+      capture("docked ribbon action promotes content");
+      const int promoted = tabs->currentIndex();
+      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, promoted)));
+      QCOMPARE(dock->widget(), content);
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    void fenceTabReverseSyncReachesPanel()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("fence-reverse.qgz")));
+      QString error;
+      const QString heads = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/ExportWellHead.dat"), &error);
+      QVERIFY2(!heads.isEmpty(), qPrintable(error));
+      const QString las = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+      QVERIFY2(!las.isEmpty(), qPrintable(error));
+      auto *catalog = m_ctx->importSvc()->catalog();
+      const auto wells = catalog->entities(QStringLiteral("well"));
+      QVERIFY(!wells.isEmpty());
+      const QString wellId = wells.first().id;
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->show();
+      auto *mainPanel = m_win->findChild<WellSectionPanel *>("wellSectionPanel");
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
+      QVERIFY(mainPanel && tabs && stack);
+      auto *fenceButton = mainPanel->findChild<QToolButton *>("wellSectionFenceButton");
+      QVERIFY(fenceButton);
+      fenceButton->click();
+      QCoreApplication::processEvents();
+      auto *fence = m_win->findChild<WellSectionFenceWidget *>("wellSectionFenceWidget");
+      QVERIFY(fence);
+      QCOMPARE(tabs->tabData(tabs->currentIndex()).toMap().value(QStringLiteral("document")).toString(),
+               QStringLiteral("fence"));
+      QCOMPARE(stack->currentWidget(), fence);
+      fence->setSections({QStringList{wellId}});
+      QCOMPARE(fence->sectionCount(), 1);
+      auto *section = fence->sectionPanel(0);
+      QVERIFY(section);
+      qRegisterMetaType<wellsection::DepthDomain>();
+      qRegisterMetaType<wellsection::SpacingMode>();
+      section->setDepthDomain(wellsection::DepthDomain::TVD);
+      QVERIFY(QMetaObject::invokeMethod(section, "depthDomainChanged",
+                                       Q_ARG(wellsection::DepthDomain, wellsection::DepthDomain::TVD)));
+      QCOMPARE(mainPanel->depthDomain(), wellsection::DepthDomain::TVD);
+      section->setSpacingMode(wellsection::SpacingMode::Proportional);
+      QVERIFY(QMetaObject::invokeMethod(section, "spacingModeChanged",
+                                       Q_ARG(wellsection::SpacingMode,
+                                             wellsection::SpacingMode::Proportional)));
+      QCOMPARE(mainPanel->spacingMode(), wellsection::SpacingMode::Proportional);
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    void fenceClosesWithProject()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("fence-close.qgz")));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->show();
+      auto *mainPanel = m_win->findChild<WellSectionPanel *>("wellSectionPanel");
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      QVERIFY(mainPanel && tabs);
+      auto *fenceButton = mainPanel->findChild<QToolButton *>("wellSectionFenceButton");
+      QVERIFY(fenceButton);
+      fenceButton->click();
+      QCoreApplication::processEvents();
+      QPointer<WellSectionFenceWidget> fence = m_win->findChild<WellSectionFenceWidget *>(
+          "wellSectionFenceWidget");
+      QVERIFY(fence);
+      QVERIFY(tabs->tabData(tabs->currentIndex()).toMap().contains(QStringLiteral("document")));
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QVERIFY(fence.isNull());
+      for (int index = 0; index < tabs->count(); ++index)
+        QVERIFY(!tabs->tabData(index).toMap().contains(QStringLiteral("document")));
+      QTemporaryDir reopened;
+      QVERIFY(m_ctx->projectSvc()->createProject(reopened.filePath("fence-reopened.qgz")));
+      QCoreApplication::processEvents();
+    }
+
+    void restoredFenceFillsWhenWellsArrive()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("fence-late-wells.qgz")));
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->resize(1400, 900);
+      m_win->show();
+      auto *mainPanel = m_win->findChild<WellSectionPanel *>("wellSectionPanel");
+      QVERIFY(mainPanel);
+      auto *fenceButton = mainPanel->findChild<QToolButton *>("wellSectionFenceButton");
+      QVERIFY(fenceButton);
+      fenceButton->click();
+      QCoreApplication::processEvents();
+      auto *fence = m_win->findChild<WellSectionFenceWidget *>("wellSectionFenceWidget");
+      QVERIFY(fence);
+      auto *preview = fence->findChild<QWidget *>("wellSectionFencePreview");
+      QVERIFY(preview);
+      preview->resize(420, 220);
+      const auto renderPreview = [preview] {
+        QImage image(preview->size(), QImage::Format_ARGB32);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        preview->render(&painter);
+        return image;
+      };
+      const QImage before = renderPreview();
+      QString error;
+      const QString heads = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/ExportWellHead.dat"), &error);
+      QVERIFY2(!heads.isEmpty(), qPrintable(error));
+      const QString las = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+      QVERIFY2(!las.isEmpty(), qPrintable(error));
+      QFile sourceLas(QFINDTESTDATA("../testdata/project_area/A1.Las"));
+      QVERIFY(sourceLas.open(QIODevice::ReadOnly));
+      QByteArray a2Bytes = sourceLas.readAll();
+      sourceLas.close();
+      a2Bytes.replace("WELL.  A1  :", "WELL.  A2  :")
+          .replace("XCRD .m                  5288.670", "XCRD .m                  3720.830")
+          .replace("YCRD .m                  8219.940", "YCRD .m                  3899.600");
+      QFile a2Las(dir.filePath(QStringLiteral("A2.Las")));
+      QVERIFY(a2Las.open(QIODevice::WriteOnly));
+      a2Las.write(a2Bytes);
+      a2Las.close();
+      const QString las2 = m_ctx->importSvc()->importProjectFile(a2Las.fileName(), &error);
+      QVERIFY2(!las2.isEmpty(), qPrintable(error));
+      QTest::qWait(700);
+      QCoreApplication::processEvents();
+      QVERIFY2(renderPreview() != before,
+               "late well choices must repaint the already-open fence preview");
+      m_ctx->projectSvc()->closeProject();
     }
 
     void sectionCommandsReuseNativeViewsInCentralDocuments()

@@ -69,8 +69,10 @@ void tst_DataPreviewDocuments::dashboardBecomesCentralDocumentAndCloses()
   QCOMPARE(f.page, QStringLiteral("startup"));
 
   f.preview.openProjectDashboard();
-  QCOMPARE(f.tabs.count(), 1); // 重开得新页
-  QVERIFY(f.stack.currentWidget() != page);
+  QCOMPARE(f.tabs.count(), 1); // 重开得新页：旧页已销毁（地址可能被复用，不比裸指针）
+  QVERIFY(guard.isNull());
+  QVERIFY(f.stack.currentWidget());
+  QCOMPARE(f.preview.currentAssetKey(), QStringLiteral("project_dashboard"));
 }
 
 void tst_DataPreviewDocuments::indexApiFollowsDocumentOrder()

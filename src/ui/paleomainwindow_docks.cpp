@@ -761,7 +761,11 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   m_visualizationTabs->setExpanding(false);
   m_visualizationTabs->setUsesScrollButtons(true);
   m_visualizationTabs->setTabsClosable(true);
-  auto *documents = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack);
+  WorkspaceDockDocuments::Host host;
+  host.currentPage = [this] { return m_currentPage; };
+  host.showPage = [this](const QString &pageId) { showPage(pageId); };
+  host.showStartup = [this] { showStartup(); };
+  auto *documents = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack, host);
   connect(m_visualizationTabs, &QTabBar::tabCloseRequested, this, [this, documents](int index) {
     if (m_visualizationTabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose")) return;
     documents->release(index, true);

@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QVariantMap>
+#include <functional>
 
 class QDockWidget;
 class QStackedWidget;
@@ -15,8 +16,15 @@ class WorkspaceDockDocuments final : public QObject
 {
   Q_OBJECT
 public:
-  WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack);
+  struct Host {
+    std::function<QString()> currentPage;
+    std::function<void(const QString &pageId)> showPage;
+    std::function<void()> showStartup;
+  };
+
+  WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host);
   static void open(QWidget *window, QDockWidget *dock);
+  bool openDock(QDockWidget *dock);
   bool activate(int index);
   void release(int index, bool restoreVisibility);
   void clear();
@@ -37,5 +45,6 @@ private:
   };
   QTabBar *m_tabs;
   QStackedWidget *m_stack;
+  Host m_host;
   QHash<QString, Document> m_documents;
 };

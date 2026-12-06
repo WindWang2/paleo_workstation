@@ -22,8 +22,8 @@ void showDock(QDockWidget *dock, bool visible)
 }
 }
 
-WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack)
-    : QObject(tabs), m_tabs(tabs), m_stack(stack)
+WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host)
+    : QObject(tabs), m_tabs(tabs), m_stack(stack), m_host(host)
 {
   connect(qApp, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) {
     auto doc = m_documents.find(key(m_tabs->currentIndex()));
@@ -48,13 +48,24 @@ int WorkspaceDockDocuments::indexOf(const QString &name) const
 void WorkspaceDockDocuments::open(QWidget *window, QDockWidget *dock)
 {
   if (!dock) return;
-  auto *documents = window->findChild<WorkspaceDockDocuments *>();
-  if (documents && documents->m_tabs->count() > 0) {
-    documents->promote(dock);
-  } else {
+  if (auto *documents = window->findChild<WorkspaceDockDocuments *>())
+    documents->openDock(dock);
+  else {
     dock->show();
     dock->raise();
   }
+}
+
+bool WorkspaceDockDocuments::openDock(QDockWidget *dock)
+{
+  if (!dock) return false;
+  if (m_tabs->count() == 0) {
+    dock->show();
+    dock->raise();
+    return true;
+  }
+  promote(dock);
+  return indexOf(dock->objectName()) >= 0;
 }
 
 void WorkspaceDockDocuments::promote(QDockWidget *dock)

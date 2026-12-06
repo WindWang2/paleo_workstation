@@ -145,7 +145,11 @@ void TestL2SeismicDisplayLifecycle::promotedSectionIsReportedVisible()
     const int surface = tabs->addTab(QStringLiteral("data"));
     tabs->setTabData(surface, QVariantMap{{QStringLiteral("surface"), QStringLiteral("data")},
                                         {QStringLiteral("page"), QStringLiteral("data")}});
-    WorkspaceDockDocuments documents(tabs, stack);
+    WorkspaceDockDocuments::Host documentsHost;
+    documentsHost.currentPage = [] { return QStringLiteral("data"); };
+    documentsHost.showPage = [](const QString &) {};
+    documentsHost.showStartup = [] {};
+    WorkspaceDockDocuments documents(tabs, stack, documentsHost);
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
 

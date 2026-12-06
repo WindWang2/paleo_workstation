@@ -29,6 +29,7 @@
 #include "../src/services/toolavailability.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/workspacedockdocuments.h"
+#include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/windowsizing_internal.h"
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/pages/pageshared.h"
@@ -1129,6 +1130,20 @@ private slots:
           QStringLiteral("seismicSectionDock"))
         seismicIndex = index;
     QVERIFY(seismicIndex >= 0);
+    // W4-4：预览文档也随窗口关闭保存，重开窗口后由会话经宿主 opener 恢复。
+    QString error;
+    const QString asset = m_ctx->importSvc()->importProjectFile(
+        QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+    QVERIFY2(!asset.isEmpty(), qPrintable(error));
+    auto *firstPreview = first.findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(firstPreview);
+    firstPreview->openAsset(asset);
+    const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
+    int previewIndex = -1;
+    for (int index = 0; index < tabs->count(); ++index)
+      if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
+        previewIndex = index;
+    QVERIFY(previewIndex >= 0);
     tabs->setCurrentIndex(seismicIndex);
     first.saveWindowState();
     m_ctx->projectSvc()->closeProject();
@@ -1153,6 +1168,14 @@ private slots:
         restoredSeismic = index;
     QVERIFY(restoredSeismic >= 0);
     QCOMPARE(restoredTabs->currentIndex(), restoredSeismic);
+    int restoredPreview = -1;
+    for (int index = 0; index < restoredTabs->count(); ++index)
+      if (restoredTabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
+        restoredPreview = index;
+    QVERIFY(restoredPreview >= 0); // W4-4：预览文档随会话恢复
+    auto *secondPreview = second.findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(secondPreview);
+    QVERIFY(secondPreview->currentAssetKey().isEmpty() || secondPreview->currentAssetKey() == previewId.mid(8));
     m_ctx->projectSvc()->closeProject();
   }
 };

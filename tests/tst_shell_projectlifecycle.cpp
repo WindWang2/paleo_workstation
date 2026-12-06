@@ -61,6 +61,7 @@
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/workspacedockdocuments.h"
+#include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/workflow/faultinterpretationcontroller.h"
 #include "../src/workflow/surfacegridding.h"
@@ -1162,10 +1163,29 @@ private slots:
       return false;
     };
     QVERIFY(hasWellTab());
+    // W4-4：预览文档同样随工程关闭，不带入下一个工程。
+    QString error;
+    const QString asset = m_ctx->importSvc()->importProjectFile(
+        QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+    QVERIFY2(!asset.isEmpty(), qPrintable(error));
+    auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(preview);
+    preview->openAsset(asset);
+    const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
+    const auto hasPreviewTab = [tabs, &previewId] {
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
+          return true;
+      return false;
+    };
+    QVERIFY(hasPreviewTab());
 
     QVERIFY(m_ctx->projectSvc()->createProject(pathB));
     QApplication::processEvents();
     QTRY_VERIFY_WITH_TIMEOUT(!hasWellTab(), 5000);
+    QVERIFY(!hasPreviewTab());
+    QTRY_COMPARE_WITH_TIMEOUT(preview->tabCount(), 1, 5000); // 新工程只剩自己的默认看板
+    QCOMPARE(preview->currentAssetKey(), QStringLiteral("project_dashboard"));
     m_ctx->closeProject();
   }
 
@@ -1180,6 +1200,15 @@ private slots:
     auto *well = m_win->findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
     QVERIFY(tabs && well);
     WorkspaceDockDocuments::open(m_win, well);
+    // W4-4：预览文档也在会话里；只读工程恢复它不得写工程文件。
+    QString error;
+    const QString asset = m_ctx->importSvc()->importProjectFile(
+        QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+    QVERIFY2(!asset.isEmpty(), qPrintable(error));
+    auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(preview);
+    preview->openAsset(asset);
+    const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
     m_ctx->projectSvc()->closeProject();
     QApplication::processEvents();
 
@@ -1201,7 +1230,14 @@ private slots:
           return true;
       return false;
     };
+    const auto hasPreviewTab = [tabs, &previewId] {
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
+          return true;
+      return false;
+    };
     QTRY_VERIFY_WITH_TIMEOUT(hasWellTab(), 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(hasPreviewTab(), 5000);
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), before);
     m_ctx->closeProject();

@@ -34,6 +34,7 @@
 #include "../src/domain/faciescatalog.h"
 #include "../src/io/dataimportservice.h" // 测试可直触 io（断言 DataImportService 信号）
 #include "../src/linkage/selectioncontext.h"
+#include "../src/linkage/threewaylocator.h"
 #include "../src/ui/horizonchipbar.h"
 #include "../src/domain/mappinghorizons.h"
 #include <qgslocator.h>
@@ -3012,6 +3013,50 @@ class TestUiShell : public QObject
       section->toggleViewAction()->trigger();
       QCOMPARE(section->widget(), view);
       QVERIFY(!section->isHidden());
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    void closedDataTabReturnsWhenReenteringDataPage()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("surface-tabs.qgz")));
+      m_win->showPage(QStringLiteral("data"));
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      QVERIFY(tabs);
+      int dataTab = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == QLatin1String("data"))
+          dataTab = index;
+      QVERIFY(dataTab >= 0);
+      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, dataTab)));
+      QVERIFY(!m_win->currentPage().isEmpty());
+      m_win->showPage(QStringLiteral("data"));
+      dataTab = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == QLatin1String("data"))
+          dataTab = index;
+      QCOMPARE(dataTab, tabs->currentIndex());
+      QVERIFY(dataTab >= 0);
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    void locatorBottomTabOpensWellSectionDocument()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("locator-tab.qgz")));
+      m_win->showPage(QStringLiteral("compose"));
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *dock = m_win->findChild<QDockWidget *>("wellSectionDock");
+      QVERIFY(tabs && dock && dock->widget());
+      QWidget *view = dock->widget();
+      emit m_win->findChild<ThreeWayLocator *>()->bottomTabFocusRequested(QStringLiteral("correlation"));
+      QCoreApplication::processEvents();
+      QCOMPARE(tabs->tabData(tabs->currentIndex()).toMap().value(QStringLiteral("dockDocument")).toString(),
+               QStringLiteral("wellSectionDock"));
+      QCOMPARE(m_win->findChild<QStackedWidget *>("workspaceStack")->currentWidget(), view);
+      QVERIFY(dock->isHidden());
       m_ctx->projectSvc()->closeProject();
     }
 

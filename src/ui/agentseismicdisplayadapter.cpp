@@ -9,6 +9,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QRegularExpression>
+#include <QTimer>
 #include <QUuid>
 
 #include <algorithm>
@@ -244,6 +245,7 @@ QString stateOf(const AgentDisplay *agent, const seismic::SeismicSectionCanvas *
 
 struct AgentSeismicDisplayAdapter::View {
     QPointer<seismic::SeismicSectionDockWidget> dock;
+    QPointer<QWidget> content;
     QString viewRef;
     QString contentRef;
     quint64 contentSerial = 0;
@@ -295,9 +297,12 @@ void AgentSeismicDisplayAdapter::registerDock(seismic::SeismicSectionDockWidget 
         return;
     auto *view = new View;
     view->dock = dock;
+    view->content = dock->widget();
     view->viewRef = QStringLiteral("sv-") + randomHex(sd::kHandleHexLength);
-    view->lastVisible = dock->isVisible();
+    view->lastVisible = viewVisible(*view);
     dock->installEventFilter(this);
+    if (view->content)
+        view->content->installEventFilter(this);
     m_views.append(view);
 }
 
@@ -306,12 +311,17 @@ bool AgentSeismicDisplayAdapter::eventFilter(QObject *watched, QEvent *event) {
     if (type != QEvent::Show && type != QEvent::Hide)
         return QObject::eventFilter(watched, event);
     for (View *view : std::as_const(m_views)) {
-        if (view->dock != watched)
+        if (view->dock != watched && view->content != watched)
             continue;
-        if (type == QEvent::Hide)
-            view->lastVisible = false; // 隐藏期间旧句柄仍可观察（visible=false）
-        else
-            observeVisibility(*view);  // 重新显示 = 新视图实例：立即重签
+        const QPointer<seismic::SeismicSectionDockWidget> dock = view->dock;
+        QTimer::singleShot(0, this, [this, dock] {
+            for (View *candidate : std::as_const(m_views)) {
+                if (candidate->dock == dock) {
+                    observeVisibility(*candidate);
+                    break;
+                }
+            }
+        });
         break;
     }
     return QObject::eventFilter(watched, event);
@@ -330,8 +340,17 @@ AgentSeismicDisplayAdapter::View *AgentSeismicDisplayAdapter::viewByRef(const QS
     return nullptr;
 }
 
+bool AgentSeismicDisplayAdapter::viewVisible(const View &view) const
+{
+    if (!view.dock)
+        return false;
+    if (view.dock->property("workspaceCentralDocument").toBool() && view.content)
+        return view.content->isVisible();
+    return view.dock->isVisible();
+}
+
 void AgentSeismicDisplayAdapter::observeVisibility(View &view) {
-    const bool visible = view.dock->isVisible();
+    const bool visible = viewVisible(view);
     // 关闭重开 = 新视图实例：旧 view_ref 与 content_ref 失效
     if (visible && !view.lastVisible) {
         view.viewRef = QStringLiteral("sv-") + randomHex(sd::kHandleHexLength);
@@ -365,7 +384,7 @@ QString AgentSeismicDisplayAdapter::tokenFor(View &view) const {
 }
 
 QString AgentSeismicDisplayAdapter::presentationOf(View &view) const {
-    return view.dock->isVisible() ? QStringLiteral("pending") : QStringLiteral("hidden");
+    return viewVisible(view) ? QStringLiteral("pending") : QStringLiteral("hidden");
 }
 
 QJsonObject AgentSeismicDisplayAdapter::precheck(const QString &viewRef, const QString &contentRef,

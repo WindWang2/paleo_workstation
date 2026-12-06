@@ -175,21 +175,20 @@ DataPreviewTabs::DataPreviewTabs(QWidget *parent)
     }
   });
   connect(m_tabs, &QTabWidget::currentChanged, this, [this](int index) {
+    const QString key = assetIdAt(index);
+    QWidget *page = m_tabs->widget(index);
     if (index >= 0)
-      focusWellIfNeeded(assetIdAt(index), m_tabs->widget(index));
+      focusWellIfNeeded(key, page);
     syncDetails();
-    auto *page = m_tabs->widget(index);
+    emitActivePreviewContext(key, page);
     emit activePreviewCaptionChanged(page && page->property("workspaceCaption").isValid()
         ? page->property("workspaceCaption").toString() : m_tabs->tabText(index),
         page ? page->property("workspaceCaptionDetail").toString() : QString());
   });
   m_tabs->tabBar()->setContextMenuPolicy(Qt::CustomContextMenu);
   connect(m_tabs->tabBar(), &QWidget::customContextMenuRequested, this, [this](const QPoint &point) {
-    const int index = m_tabs->tabBar()->tabAt(point); const QString asset = assetIdAt(index);
-    if (asset.isEmpty() || asset == QLatin1String("survey_area") || asset == QLatin1String("project_dashboard")) return;
-    const QString version = versionIdAt(index);
-    QMenu menu(this); auto *graph = menu.addAction(tr("查看资料关联图谱"));
-    if (menu.exec(m_tabs->tabBar()->mapToGlobal(point)) == graph) emit graphRequested(asset, version);
+    const int index = m_tabs->tabBar()->tabAt(point);
+    showGraphContextMenu(assetIdAt(index), m_tabs->tabBar()->mapToGlobal(point));
   });
   // D7 最大化 affordance：右上角 checkable 钮，切换时只发意图信号——实际
   // 分栏尺寸由 shell 决定。空态时 tabs 隐藏，按钮随之隐藏。
@@ -437,6 +436,10 @@ void DataPreviewTabs::openWorkspace(QWidget *widget, const QString &title)
   if (!widget) return;
   widget->setProperty("paleo.workspacePage", true);
   if (m_documents) { // 资料图谱：控件归 DataPage 所有，只借挂进中央区
+    trackWorkspaceContext(widget);
+    m_graphContext = QVariantMap{{QStringLiteral("assetId"), widget->property("paleo.graph.assetId")},
+                                 {QStringLiteral("versionId"), widget->property("paleo.graph.versionId")},
+                                 {QStringLiteral("entityId"), widget->property("paleo.graph.entityId")}};
     m_workspacePages.insert(QStringLiteral("graph"), widget);
     showPageAsDocument(QStringLiteral("graph"), widget, title, false);
     return;
@@ -710,12 +713,16 @@ void DataPreviewTabs::openAsset(const QString &assetId)
     return;
   if (QWidget *existing = m_pageOfAsset.value(assetId))
   {
-    focusPage(assetId, existing); // 重选聚焦（§4）
+    focusPage(assetId, existing); // 重选聚焦（§4）：已开历史版本优先于 catalog 当前版本
     focusWellIfNeeded(assetId, existing);
     return;
   }
+  DataCatalog *catalog = m_doc->catalog();
+  if (!catalog || !catalog->isOpen() || catalog->assetById(assetId).id.isEmpty() ||
+      catalog->currentVersion(assetId).id.isEmpty())
+    return;
 
-  const QString displayName = m_doc->catalog()->assetById(assetId).displayName;
+  const QString displayName = catalog->assetById(assetId).displayName;
   QWidget *page = new QWidget(this);
   auto *pageLay = new QVBoxLayout(page);
   pageLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);

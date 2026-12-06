@@ -88,6 +88,13 @@ private slots:
   void closeDocumentHonorsVetoAndRemoves();
   void currentChangedReportsDocumentIds();
   void clickingCurrentDocumentTabReshowsIt();
+  void documentStateTracksLifetimeAndVisibility();
+  void sameCurrentTabRoutesAfterStartup();
+  void activePreviewCloseFallbackPreservesDataPage();
+  void lastTabCloseEmitsEmptyDocumentId();
+  void sessionCapKeepsActiveAndOrder();
+  void restoreSessionFiltersBeforeCap();
+  void documentTitleAndCentralContextMenu();
 };
 
 void tst_WorkspaceDockDocuments::openPromotesDockContentOnceAndActivatesExisting()
@@ -167,6 +174,7 @@ void tst_WorkspaceDockDocuments::closingFreeDocumentDestroysContent()
   QVERIFY(content);
 
   QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabCloseRequested", Q_ARG(int, 1)));
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   QVERIFY(content.isNull());
   QCOMPARE(f.tabs->count(), 1);
 }
@@ -449,6 +457,7 @@ void tst_WorkspaceDockDocuments::adoptDocumentActivatesAndClosesOnce()
   QCOMPARE(f.tabs->tabText(1), QStringLiteral("A1 · IL1315")); // 重开不改标题
 
   QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabCloseRequested", Q_ARG(int, 1)));
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   QVERIFY(content.isNull());
   QVERIFY(!f.docs.isDocumentOpen(QStringLiteral("preview:ast-1")));
   QCOMPARE(closed.count(), 1);
@@ -477,6 +486,7 @@ void tst_WorkspaceDockDocuments::mayCloseVetoKeepsTab()
   QVERIFY(f.docs.isDocumentOpen(QStringLiteral("preview:keep")));
 
   QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabCloseRequested", Q_ARG(int, 2)));
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   QCOMPARE(f.tabs->count(), 2);
   QVERIFY(dropped.isNull());
   QCOMPARE(asked, (QStringList{QStringLiteral("preview:keep"), QStringLiteral("preview:drop")}));
@@ -610,6 +620,7 @@ void tst_WorkspaceDockDocuments::closeDocumentHonorsVetoAndRemoves()
   QVERIFY(!kept.isNull());
   QVERIFY(!f.docs.closeDocument(QStringLiteral("preview:ghost"), true)); // 没有这个文档
   QVERIFY(f.docs.closeDocument(QStringLiteral("preview:keep"), false));  // 不问（工程收尾）
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   QVERIFY(kept.isNull());
   QCOMPARE(f.tabs->count(), 1);
 }
@@ -640,6 +651,181 @@ void tst_WorkspaceDockDocuments::clickingCurrentDocumentTabReshowsIt()
   QVERIFY(f.stack->currentWidget() != content.data());
   QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabBarClicked", Q_ARG(int, 1)));
   QCOMPARE(f.stack->currentWidget(), content.data()); // 重点击当前标签：画面跟回标签
+}
+
+void tst_WorkspaceDockDocuments::documentStateTracksLifetimeAndVisibility()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  auto *content = new QWidget;
+  auto *descendant = new QLabel(QStringLiteral("child"), content);
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), content, QStringLiteral("A"), false));
+  f.window.show();
+  QVERIFY(QTest::qWaitForWindowExposed(&f.window));
+
+  const auto exact = WorkspaceDockDocuments::stateFor(content);
+  const auto child = WorkspaceDockDocuments::stateFor(descendant);
+  QVERIFY(exact.open);
+  QVERIFY(exact.visible);
+  QVERIFY(exact.generation > 0);
+  QCOMPARE(child.open, exact.open);
+  QCOMPARE(child.visible, exact.visible);
+  QCOMPARE(child.generation, exact.generation);
+
+  f.tabs->setCurrentIndex(0);
+  const auto hidden = WorkspaceDockDocuments::stateFor(content);
+  QVERIFY(hidden.open);
+  QVERIFY(!hidden.visible);
+  QCOMPARE(hidden.generation, exact.generation);
+
+  f.docs.release(1, false);
+  f.tabs->removeTab(1);
+  const auto released = WorkspaceDockDocuments::stateFor(content);
+  QVERIFY(!released.open);
+  QVERIFY(!released.visible);
+  QCOMPARE(released.generation, exact.generation);
+
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), content, QStringLiteral("A"), false));
+  const auto reopened = WorkspaceDockDocuments::stateFor(content);
+  QVERIFY(reopened.open);
+  QVERIFY(reopened.visible);
+  QVERIFY(reopened.generation > exact.generation);
+
+  QLabel native;
+  native.show();
+  QVERIFY(QTest::qWaitForWindowExposed(&native));
+  const auto fallback = WorkspaceDockDocuments::stateFor(&native);
+  QVERIFY(!fallback.open);
+  QVERIFY(fallback.visible);
+  QCOMPARE(fallback.generation, quint64(0));
+}
+
+void tst_WorkspaceDockDocuments::sameCurrentTabRoutesAfterStartup()
+{
+  Fixture f;
+  f.addSurface(QStringLiteral("data"));
+  auto *content = new QLabel(QStringLiteral("preview"));
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), content, QStringLiteral("A")));
+  auto *other = new QLabel(QStringLiteral("other"));
+  f.stack->addWidget(other);
+  f.stack->setCurrentWidget(other);
+  f.page = QStringLiteral("startup");
+  QSignalSpy activated(&f.docs, &WorkspaceDockDocuments::documentUserActivated);
+
+  QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabBarClicked", Q_ARG(int, 1)));
+  QCOMPARE(f.page, QStringLiteral("data"));
+  QCOMPARE(f.stack->currentWidget(), content);
+  QCOMPARE(activated.count(), 1);
+  QCOMPARE(activated.first().at(0).toString(), QStringLiteral("preview:a"));
+}
+
+void tst_WorkspaceDockDocuments::activePreviewCloseFallbackPreservesDataPage()
+{
+  Fixture f;
+  const QSignalBlocker blocker(f.tabs);
+  const int surface = f.tabs->addTab(QStringLiteral("map"));
+  f.tabs->setTabData(surface, QVariantMap{{QStringLiteral("surface"), QStringLiteral("compose")},
+                                         {QStringLiteral("page"), QStringLiteral("compose")}});
+  auto *map = new QLabel(QStringLiteral("map"));
+  f.stack->addWidget(map);
+  auto host = blankHost(&f.page);
+  host.showPage = [&f, map](const QString &id) {
+    f.page = id;
+    if (id == QLatin1String("compose")) f.stack->setCurrentWidget(map);
+  };
+  f.docs.setHost(host);
+  auto *content = new QLabel(QStringLiteral("preview"));
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), content, QStringLiteral("A")));
+  QCOMPARE(f.page, QStringLiteral("data"));
+  QSignalSpy changed(&f.docs, &WorkspaceDockDocuments::currentChanged);
+
+  QVERIFY(f.docs.closeDocument(QStringLiteral("preview:a"), false));
+  QCOMPARE(f.tabs->currentIndex(), surface);
+  QCOMPARE(f.page, QStringLiteral("data"));
+  QCOMPARE(f.stack->currentWidget(), map);
+  QVERIFY(!changed.isEmpty());
+  QCOMPARE(changed.last().at(0).toString(), QString());
+}
+
+void tst_WorkspaceDockDocuments::lastTabCloseEmitsEmptyDocumentId()
+{
+  Fixture f;
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), new QLabel(QStringLiteral("preview")),
+                               QStringLiteral("A")));
+  QSignalSpy changed(&f.docs, &WorkspaceDockDocuments::currentChanged);
+  QVERIFY(f.docs.closeDocument(QStringLiteral("preview:a"), false));
+  QCOMPARE(f.tabs->count(), 0);
+  QCOMPARE(f.page, QStringLiteral("startup"));
+  QVERIFY(!changed.isEmpty());
+  QCOMPARE(changed.last().at(0).toString(), QString());
+}
+
+void tst_WorkspaceDockDocuments::sessionCapKeepsActiveAndOrder()
+{
+  Fixture f;
+  for (int index = 0; index < 10; ++index) {
+    const QString id = QStringLiteral("free%1").arg(index);
+    f.docs.registerDocument(id, [id] { return new QLabel(id); });
+    QVERIFY(f.docs.openDocument(id));
+  }
+  const QVariantList session = f.docs.saveSession();
+  QCOMPARE(session.size(), 8);
+  QStringList ids;
+  for (const QVariant &entry : session)
+    ids << entry.toMap().value(QStringLiteral("id")).toString();
+  QCOMPARE(ids, (QStringList{QStringLiteral("free0"), QStringLiteral("free1"),
+                            QStringLiteral("free2"), QStringLiteral("free3"),
+                            QStringLiteral("free4"), QStringLiteral("free5"),
+                            QStringLiteral("free6"), QStringLiteral("free9")}));
+  QVERIFY(session.last().toMap().value(QStringLiteral("active")).toBool());
+}
+
+void tst_WorkspaceDockDocuments::restoreSessionFiltersBeforeCap()
+{
+  Fixture f;
+  auto host = blankHost(&f.page);
+  QStringList opened;
+  host.canOpenDocument = [](const QString &id) {
+    return id.startsWith(QStringLiteral("preview:ok"));
+  };
+  host.openDocument = [&f, &opened](const QString &id) {
+    opened << id;
+    return f.docs.adoptDocument(id, new QLabel(id), id);
+  };
+  f.docs.setHost(host);
+  QVariantList session;
+  for (int index = 0; index < 10; ++index) {
+    session.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("preview:ok%1").arg(index)},
+                               {QStringLiteral("active"), index == 9}});
+    if (index == 2)
+      session.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("preview:stale")},
+                                 {QStringLiteral("active"), false}});
+    if (index == 4)
+      session.append(QVariantMap{{QStringLiteral("id"), QStringLiteral("preview:ok1")},
+                                 {QStringLiteral("active"), false}});
+  }
+
+  QCOMPARE(f.docs.restoreSession(session), 8);
+  const QStringList expected{QStringLiteral("preview:ok0"), QStringLiteral("preview:ok1"),
+                             QStringLiteral("preview:ok2"), QStringLiteral("preview:ok3"),
+                             QStringLiteral("preview:ok4"), QStringLiteral("preview:ok5"),
+                             QStringLiteral("preview:ok6"), QStringLiteral("preview:ok9")};
+  QCOMPARE(opened, expected);
+  QCOMPARE(f.docs.documentNames(), expected);
+  QCOMPARE(f.docs.currentDocumentId(), QStringLiteral("preview:ok9"));
+}
+
+void tst_WorkspaceDockDocuments::documentTitleAndCentralContextMenu()
+{
+  Fixture f;
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), new QLabel(QStringLiteral("preview")),
+                               QStringLiteral("A · GR")));
+  QCOMPARE(f.docs.documentTitle(QStringLiteral("preview:a")), QStringLiteral("A · GR"));
+  QCOMPARE(f.docs.documentTitle(QStringLiteral("preview:missing")), QString());
+  QSignalSpy menu(&f.docs, &WorkspaceDockDocuments::documentContextMenuRequested);
+  emit f.tabs->customContextMenuRequested(QPoint(2, 2));
+  QCOMPARE(menu.count(), 1);
+  QCOMPARE(menu.first().at(0).toString(), QStringLiteral("preview:a"));
 }
 
 QTEST_MAIN(tst_WorkspaceDockDocuments)

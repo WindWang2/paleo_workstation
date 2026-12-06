@@ -181,13 +181,18 @@ class DataPreviewTabs : public QWidget
     static QString documentIdForAsset(const QString &key);
     static QString assetKeyForDocument(const QString &id);
     void setWorkspaceDocuments(WorkspaceDockDocuments *documents);
+    bool canRestoreDocumentById(const QString &id) const; // 无副作用恢复校验
     bool openDocumentById(const QString &id); // 宿主 opener：按标识重开，开不了返回 false
     bool mayCloseDocument(const QString &id); // 关标签前询问未保存 TOP；false = 保留标签
     QString currentAssetKey() const;          // 当前预览页的页键，没有则空
+    bool activateLastPreview();               // 最大化等动作先聚焦一个已开预览
+    QString currentVersionId() const;
+    QString previewTitle(const QString &key) const;
 
   signals:
     void graphRequested(const QString &assetId, const QString &versionId);
     void activePreviewCaptionChanged(const QString &title, const QString &detail);
+    void activePreviewContextChanged(const QVariantMap &context);
     void versionContextChanged(const QString &assetId, const QString &versionId);
     // well_head 标签被选中/聚焦时，地图高亮该井（§4）。
     void wellSelected(const QString &wellEntityId);
@@ -282,12 +287,15 @@ class DataPreviewTabs : public QWidget
     void showPageAsDocument(const QString &key, QWidget *page, const QString &title, bool owned = true,
                             const QIcon &icon = QIcon());
     void focusPage(const QString &key, QWidget *page);
+    void emitActivePreviewContext(const QString &key, QWidget *page);
+    void showGraphContextMenu(const QString &key, const QPoint &globalPos);
     void disposeAsset(const QString &assetId); // 页关闭后的登记清理（两条关闭路径共用）
     static bool resolveUnsavedEdits(QWidget *page); // 未保存 TOP 询问；false = 用户取消
     QWidget *currentPageWidget() const;
     QStringList previewKeys() const; // 中央模式下按标签顺序的页键
     int pageOrder(QWidget *page) const;
     void onDocumentCurrentChanged(const QString &id);
+    void trackWorkspaceContext(QWidget *widget);
     // 井过滤型正文（well_head / well_stratification / time_depth）：
     // wellName 为空 → 「先选择一口井」占位；否则按该井过滤渲染。
     // 方向97：buildContent 的 wellFilterable 分支析出到 datapreviewtabs_well.cpp
@@ -451,4 +459,5 @@ class DataPreviewTabs : public QWidget
     // ---- W4 中央模式 ----
     QHash<QString, QPointer<QWidget>> m_workspacePages; // 页键 → 工作区页（资料图谱，不归文档类所有）
     QPointer<WorkspaceDockDocuments> m_documents;
+    QVariantMap m_graphContext; // 资料图谱激活时的资产/版本/实体快照
 };

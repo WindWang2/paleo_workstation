@@ -430,12 +430,18 @@ void PaleoMainWindow::buildCenterArea()
       widths.clear();
     }
   });
+  const auto resetMaxIfEmpty = [this] {
+    if (m_previewTabs && m_previewTabs->tabCount() == 0 && m_previewMaximized)
+      if (auto *button = m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
+        button->setChecked(false);
+  };
+  if (m_workspaceDocuments) {
+    connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this, resetMaxIfEmpty);
+    connect(m_workspaceDocuments, &WorkspaceDockDocuments::documentClosed, this, resetMaxIfEmpty,
+            Qt::QueuedConnection); // removeTab 后再判断是否已无预览
+  }
   if (auto *inner = m_previewTabs->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs")))
-    connect(inner, &QTabWidget::currentChanged, this, [this, inner](int) {
-      if (inner->count() == 0 && m_previewMaximized)
-        if (auto *button = m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton")))
-          button->setChecked(false);
-    });
+    connect(inner, &QTabWidget::currentChanged, this, resetMaxIfEmpty);
 
   // ---- T31 空态：地图没有图层时画布上的居中指引（共享组件）----
   if (m_canvasCtl)
@@ -768,10 +774,34 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   host.showPage = [this](const QString &pageId) { showPage(pageId); };
   host.showStartup = [this] { showStartup(); };
   // W4：预览页是中央文档——没有工厂的 preview:<页键> 交给预览组件开，关标签前问未保存 TOP。
+  host.canOpenDocument = [this](const QString &id) {
+    return m_previewTabs && m_previewTabs->canRestoreDocumentById(id);
+  };
   host.openDocument = [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); };
   host.mayClose = [this](const QString &id) { return !m_previewTabs || m_previewTabs->mayCloseDocument(id); };
   m_workspaceDocuments = new WorkspaceDockDocuments(m_visualizationTabs, m_workspaceStack, host);
   if (m_previewTabs) m_previewTabs->setWorkspaceDocuments(m_workspaceDocuments);
+  connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
+          [this](const QString &id) {
+    if (id != QStringLiteral("seismicSectionDock") && id != QStringLiteral("seismic3dDock"))
+      return;
+    QTimer::singleShot(0, this, [this, id] {
+      if (!m_projectSvc || m_projectSvc->isOpening() || m_projectSvc->projectPath().isEmpty() ||
+          !m_workspaceDocuments || m_workspaceDocuments->currentDocumentId() != id)
+        return;
+      if (id == QStringLiteral("seismic3dDock")) {
+        if (m_seismic3dPanel && !m_seismic3dPanel->volume())
+          syncSeismicVolumeToDocks(false);
+      } else if (m_seismicSectionDock && !m_seismicSectionDock->volume()) {
+        syncSeismicVolumeToDocks(false);
+      }
+    });
+  });
+  connect(m_workspaceDocuments, &WorkspaceDockDocuments::documentUserActivated, this,
+          [this](const QString &id) {
+    if (id == QStringLiteral("seismicSectionDock") || id == QStringLiteral("seismic3dDock"))
+      syncSeismicVolumeToDocks(true); // 用户明确点击：允许加载 >2GB 体
+  });
   installWorkspaceFocus(this, m_visualizationTabs, visualLayout);
   visualLayout->addWidget(m_workspaceStack, 1);
   m_centerStack->addWidget(visualizations);
@@ -864,10 +894,8 @@ int PaleoMainWindow::restoreViewSession(quint64 openedSession)
   const auto session = loadViewSession(s, path);
   // 新工程会话：上一工程的自动装载记账不得让恢复路径跳过体同步。
   m_seismicAutoLoadedPaths.clear();
-  // 地震类文档先做体同步，否则大体积数据不在，视口是空的。
-  return m_workspaceDocuments->restoreSession(session, [this](const QString &id) {
-    if (id == QLatin1String("seismicSectionDock") || id == QLatin1String("seismic3dDock"))
-      syncSeismicVolumeToDocks();
+  return m_workspaceDocuments->restoreSession(session, {}, [this, openedSession] {
+    return !m_projectSvc || m_projectSvc->sessionId() != openedSession || m_projectSvc->isOpening();
   });
 }
 

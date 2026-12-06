@@ -37,6 +37,7 @@
 #include <QFileDialog>
 #include <QLabel>
 #include <QPushButton>
+#include <QSignalBlocker>
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QTimer>
@@ -70,6 +71,43 @@ auto connectCatalogRefresh(DataCatalog *catalog, QgisProjectService *project, Da
       if (*pending) refresh();
     });
   return refresh;
+}
+
+void connectPreviewContext(DataPage *dataPage, DataPreviewTabs *preview)
+{
+  QObject::connect(preview, &DataPreviewTabs::activePreviewContextChanged, preview,
+          [preview, dataPage](const QVariantMap &context) {
+            if (preview->property("paleo.versionNavigation").toBool())
+              return;
+            const QString key = context.value(QStringLiteral("key")).toString();
+            const QString assetId = context.value(QStringLiteral("assetId")).toString();
+            const QString versionId = context.value(QStringLiteral("versionId")).toString();
+            const QString entityId = context.value(QStringLiteral("entityId")).toString();
+            if (key.isEmpty()) {
+              dataPage->selectAsset(QString());
+              return;
+            }
+            if (key == QLatin1String("project_dashboard") || key == QLatin1String("survey_area")) {
+              dataPage->selectAsset(key);
+              return;
+            }
+            if (key == QLatin1String("graph")) {
+              if (!entityId.isEmpty()) {
+                const QSignalBlocker block(dataPage); // 图谱上下文不再次激活关联资产
+                dataPage->selectAssetsForEntities({entityId});
+              }
+              else if (!versionId.isEmpty()) dataPage->focusVersion(assetId, versionId);
+              else if (!assetId.isEmpty()) dataPage->selectAsset(assetId);
+              else dataPage->selectAsset(QString());
+              return;
+            }
+            if (key.startsWith(QLatin1String("model-well:"))) {
+              dataPage->selectAsset(key);
+              return;
+            }
+            if (!versionId.isEmpty()) dataPage->focusVersion(key, versionId);
+            else dataPage->selectAsset(key);
+          });
 }
 }
 
@@ -245,10 +283,9 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
               [preview, dataPage](const QString &assetId) {
                 dataPage->selectAsset(assetId);
                 // 已有预览可能保留历史版本；列表重选不能用 latest 覆盖它。
-                auto *tabs = preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs"));
-                if (tabs && preview->assetIdAt(tabs->currentIndex()) == assetId)
+                if (preview->currentAssetKey() == assetId)
                 {
-                  const QString vid = preview->versionIdAt(tabs->currentIndex());
+                  const QString vid = preview->currentVersionId();
                   if (!vid.isEmpty()) dataPage->focusVersion(assetId, vid);
                 }
               });
@@ -263,21 +300,7 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
         if (m_workspaceStack)
           m_workspaceStack->setCurrentIndex(0);
       });
-      if (auto *inner = preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs")))
-      {
-        connect(inner, &QTabWidget::currentChanged, this, [preview, dataPage](int idx) {
-          if (idx >= 0 && preview && dataPage && !preview->property("paleo.versionNavigation").toBool())
-          {
-            const QString aid = preview->assetIdAt(idx);
-            if (!aid.isEmpty())
-            {
-              const QString vid = preview->versionIdAt(idx);
-              if (!vid.isEmpty()) dataPage->focusVersion(aid, vid);
-              else dataPage->selectAsset(aid);
-            }
-          }
-        });
-      }
+      connectPreviewContext(dataPage, preview);
       // well_head 预览 / 井树选中 → 地图高亮该井（§4；Direction B 经 SelectionContext）。
       if (m_selection)
       {
@@ -367,6 +390,9 @@ void PaleoMainWindow::openDataGraph(const QString &asset, const QString &version
   else if (!asset.isEmpty()) dataPage->selectAsset(asset);
   else if (!entity.isEmpty()) dataPage->selectAssetsForEntities({entity});
   auto *graph = dataPage->graphPage();
+  graph->setProperty("paleo.graph.assetId", asset);
+  graph->setProperty("paleo.graph.versionId", version);
+  graph->setProperty("paleo.graph.entityId", entity);
   graph->setPresentation(dataPage->listPanel()->graphPresentation());
   m_previewTabs->openWorkspace(graph, tr("资料图谱"));
   if (lineage) graph->openLineage(asset, version);

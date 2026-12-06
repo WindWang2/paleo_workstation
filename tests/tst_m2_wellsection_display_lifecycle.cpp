@@ -5,20 +5,26 @@
 #include "linkage/selectioncontext.h"
 #include "metadata/wellsectionstore.h"
 #include "ui/wellsection/wellsectiondialogs.h"
+#include "ui/workspacedockdocuments.h"
 
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QDockWidget>
 #include <QGraphicsView>
+#include <QMainWindow>
 #include <QJsonDocument>
 #include <QMenu>
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QStackedWidget>
+#include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <cmath>
 #include <memory>
 
@@ -71,6 +77,7 @@ private slots:
   void idempotentClearAndStaleToken();
   void persistentStoreAndQSettingsIsolation();
   void contentReloadStripBusyCloseReopenFenceAndDestruction();
+  void hiddenHostPromotedPanelKeepsHandlesUntilRelease();
 };
 
 void TestM2WellSectionDisplayLifecycle::userTakeoverSameValueAndTracksDialogAcceptVsCancel() {
@@ -563,6 +570,95 @@ void TestM2WellSectionDisplayLifecycle::contentReloadStripBusyCloseReopenFenceAn
   const Outcome deadRes = runDisplay(orch, QLatin1String(ws::kViewListTool), {});
   QVERIFY(!deadRes.ok());
   QCOMPARE(deadRes.code(), QStringLiteral("wellsection_display_provider_unavailable"));
+}
+
+void TestM2WellSectionDisplayLifecycle::hiddenHostPromotedPanelKeepsHandlesUntilRelease()
+{
+  SettingsGuard sg;
+  SelectionContext ctx;
+  auto *panel = new WellSectionPanel(&ctx); // dock/window 持有，避免栈对象被 QObject 父对象二次删除
+  panel->setSection(alignmentReadyWells());
+  QMainWindow window;
+  auto *tabs = new QTabBar;
+  auto *stack = new QStackedWidget;
+  auto *central = new QWidget;
+  auto *layout = new QVBoxLayout(central);
+  layout->addWidget(tabs);
+  layout->addWidget(stack);
+  window.setCentralWidget(central);
+  tabs->setTabsClosable(true);
+  const int surface = tabs->addTab(QStringLiteral("data"));
+  tabs->setTabData(surface, QVariantMap{{QStringLiteral("surface"), QStringLiteral("data")},
+                                      {QStringLiteral("page"), QStringLiteral("data")}});
+  auto *hostDock = new QDockWidget(QStringLiteral("well"), &window);
+  hostDock->setObjectName(QStringLiteral("wellSectionDock"));
+  hostDock->setWidget(panel);
+  window.addDockWidget(Qt::BottomDockWidgetArea, hostDock);
+  hostDock->hide();
+
+  AgentWellSectionDisplayAdapter adapter(hostDock, panel);
+  ws::AgentWellSectionDisplay orch;
+  orch.setAccess(&adapter, &adapter);
+  WorkspaceDockDocuments::Host documentsHost;
+  documentsHost.currentPage = [] { return QStringLiteral("data"); };
+  documentsHost.showPage = [](const QString &) {};
+  documentsHost.showStartup = [] {};
+  WorkspaceDockDocuments documents(tabs, stack, documentsHost);
+  window.show();
+  QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+  WorkspaceDockDocuments::open(&window, hostDock);
+  QTest::qWait(20);
+  QVERIFY(hostDock->widget() == nullptr);
+  QVERIFY(hostDock->isHidden());
+  SessionHandles first = snapshotView(orch);
+  QVERIFY(first.view.value(QStringLiteral("visible")).toBool());
+  QCOMPARE(first.view.value(QStringLiteral("presentation")).toString(), QStringLiteral("presented"));
+
+  const Outcome lay = runDisplay(
+      orch, QLatin1String(ws::kSetLayoutTool),
+      {{QStringLiteral("view_ref"), first.vref},
+       {QStringLiteral("content_ref"), first.cref},
+       {QStringLiteral("state_token"), first.tok},
+       {QStringLiteral("theme_id"), QStringLiteral("print")}});
+  QVERIFY2(lay.ok(), qPrintable(QJsonDocument(lay.payload()).toJson(QJsonDocument::Compact)));
+  QVERIFY(panel->agentDisplay()->ownedGroups() != 0);
+
+  QCloseEvent hostClose;
+  QApplication::sendEvent(hostDock, &hostClose); // host Close 也必须还原 Agent 接管
+  QCoreApplication::processEvents(QEventLoop::AllEvents, 50);
+  QCOMPARE(panel->agentDisplay()->ownedGroups(), quint32(0));
+  first = snapshotView(orch); // host Close 清空旧内容句柄；以新句柄验证标签切换稳定性
+
+  tabs->setCurrentIndex(surface);
+  QTest::qWait(20);
+  SessionHandles hidden = snapshotView(orch, first.vref);
+  QCOMPARE(hidden.vref, first.vref);
+  QCOMPARE(hidden.cref, first.cref);
+  QVERIFY(!hidden.view.value(QStringLiteral("visible")).toBool());
+  QCOMPARE(hidden.view.value(QStringLiteral("presentation")).toString(), QStringLiteral("hidden"));
+
+  tabs->setCurrentIndex(1);
+  QTest::qWait(20);
+  SessionHandles shown = snapshotView(orch, first.vref);
+  QCOMPARE(shown.vref, first.vref);
+  QCOMPARE(shown.cref, first.cref);
+  QVERIFY(shown.view.value(QStringLiteral("visible")).toBool());
+  QCOMPARE(shown.view.value(QStringLiteral("presentation")).toString(), QStringLiteral("presented"));
+
+  documents.release(1, true);
+  tabs->removeTab(1);
+  QTest::qWait(20);
+  const Outcome stale = runDisplay(orch, QLatin1String(ws::kViewGetTool),
+                                   {{QStringLiteral("view_ref"), first.vref}});
+  QVERIFY(!stale.ok());
+  QCOMPARE(stale.code(), QStringLiteral("invalid_view_ref"));
+  QVERIFY(hostDock->widget() == panel);
+
+  WorkspaceDockDocuments::open(&window, hostDock);
+  QTest::qWait(20);
+  SessionHandles reopened = snapshotView(orch);
+  QVERIFY(reopened.vref != first.vref);
 }
 
 QTEST_MAIN(TestM2WellSectionDisplayLifecycle)

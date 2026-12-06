@@ -143,7 +143,8 @@ void DataListPanel::selectAssetInViews(const QString &assetId)
   // 切回树视图由 setViewMode 补建并还原）——10k 资产的树全项迭代与
   // clearSelection 在表格/图标等视图下是纯开销。
   const bool treeActive = !m_viewStack || m_viewStack->currentIndex() == 0;
-  if (assetId == QLatin1String("project_dashboard") || assetId == QLatin1String("survey_area")) {
+  if (assetId.isEmpty() || assetId == QLatin1String("graph") ||
+      assetId == QLatin1String("project_dashboard") || assetId == QLatin1String("survey_area")) {
     auto *table = findChild<QTableWidget *>(QStringLiteral("assetTable"));
     if (table) { const QSignalBlocker block(table); table->clearSelection(); }
     if (m_iconView) { const QSignalBlocker block(m_iconView); m_iconView->clearSelection(); }
@@ -152,11 +153,13 @@ void DataListPanel::selectAssetInViews(const QString &assetId)
     m_pageSelection.clear(); m_selKeep.snapshotIds({});
     if (m_tree && treeActive) {
       const QSignalBlocker block(m_tree); m_tree->clearSelection();
-      for (QTreeWidgetItemIterator it(m_tree); *it; ++it)
-        if ((*it)->data(0, Qt::UserRole).toString() == assetId) {
-          m_tree->setCurrentItem(*it); if ((*it)->parent()) (*it)->parent()->setExpanded(true);
-          m_tree->scrollToItem(*it); break;
-        }
+      if (!assetId.isEmpty() && assetId != QLatin1String("graph")) {
+        for (QTreeWidgetItemIterator it(m_tree); *it; ++it)
+          if ((*it)->data(0, Qt::UserRole).toString() == assetId) {
+            m_tree->setCurrentItem(*it); if ((*it)->parent()) (*it)->parent()->setExpanded(true);
+            m_tree->scrollToItem(*it); break;
+          }
+      }
     }
     refreshSelectionBadge(); return;
   }

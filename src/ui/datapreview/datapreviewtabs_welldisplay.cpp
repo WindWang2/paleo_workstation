@@ -293,7 +293,7 @@ void DataPreviewTabs::openCurveViewAsync(
   QWidget *reusable = nullptr;
   if (wellDisplayReuseable(assetId, v.id, wellId, &reusable))
   {
-    m_tabs->setCurrentIndex(m_tabs->indexOf(reusable));
+    focusPage(assetId, reusable);
     return deliver(wellDisplayOpenFacts(assetId));
   }
   // 切版本/重建会替换现有页：含未保存解释编辑时交还用户处理——不自动保存、丢弃
@@ -301,7 +301,7 @@ void DataPreviewTabs::openCurveViewAsync(
   QWidget *existing = m_pageOfAsset.value(assetId);
   if (pageHasUnsavedWellEdits(existing))
   {
-    m_tabs->setCurrentIndex(m_tabs->indexOf(existing));
+    focusPage(assetId, existing);
     WellDisplayOpenFacts needsUser =
         openFacts(assetId, versionId, wellId, QStringLiteral("needs_user"), QString(),
                   tr("该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本"));
@@ -333,7 +333,7 @@ void DataPreviewTabs::openCurveViewAsync(
           QWidget *nowReusable = nullptr;
           if (wellDisplayReuseable(assetId, versionId, wellId, &nowReusable))
           {
-            m_tabs->setCurrentIndex(m_tabs->indexOf(nowReusable));
+            focusPage(assetId, nowReusable);
             return deliver(wellDisplayOpenFacts(assetId));
           }
           QWidget *current = m_pageOfAsset.value(assetId);
@@ -345,7 +345,7 @@ void DataPreviewTabs::openCurveViewAsync(
           }
           if (pageHasUnsavedWellEdits(current))
           {
-            m_tabs->setCurrentIndex(m_tabs->indexOf(current));
+            focusPage(assetId, current);
             WellDisplayOpenFacts needsUser =
                 openFacts(assetId, versionId, wellId, QStringLiteral("needs_user"), QString(),
                           tr("该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本"));

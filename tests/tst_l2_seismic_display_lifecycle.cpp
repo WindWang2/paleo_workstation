@@ -39,17 +39,25 @@ QString string(const QJsonObject &object, const char *key)
 }
 
 // #421 同款闸闩：占满并发槽，让被测取片确定性排队，直到 release 放行。
-void saturateGate(seismic::SeismicTaskService &svc, std::atomic_bool &release)
+bool saturateGate(seismic::SeismicTaskService &svc, std::atomic_bool &release)
 {
     for (int i = 0; i < seismic::SeismicTaskService::kMaxConcurrentTasks; ++i)
         svc.startBounded(QStringLiteral("filler-%1").arg(i),
                          [&release](::PaleoTask *) {
-                             for (QDeadlineTimer timer(30'000);
-                                  !release.load(std::memory_order_acquire) && !timer.hasExpired();)
-                                 QThread::msleep(5);
-                             return QString();
-                         },
-                         QString(), /*quiet=*/true);
+                              for (QDeadlineTimer timer(30'000);
+                                   !release.load(std::memory_order_acquire) && !timer.hasExpired();)
+                                  QThread::msleep(5);
+                              return QString();
+                          },
+                          QString(), /*quiet=*/true);
+    QDeadlineTimer deadline(5000);
+    while (svc.activeTaskCount() < seismic::SeismicTaskService::kMaxConcurrentTasks &&
+           !deadline.hasExpired())
+        QTest::qWait(1);
+    const bool saturated = svc.activeTaskCount() >= seismic::SeismicTaskService::kMaxConcurrentTasks;
+    if (!saturated)
+        release = true; // 不把未占满的闸门留给后续用例
+    return saturated;
 }
 
 } // namespace
@@ -85,6 +93,7 @@ private slots:
     void hiddenDockIsReportedAndNeverReopenedByTools();
     void volumeSwitchInvalidatesHandlesAndReturnsOwned();
     void adapterDestroyClosesInFlightSelectWithoutDangling();
+    void releaseDuringInFlightSelectRejectsStaleHandle();
     void orchestratorCancelDropsReceiptAndKeepsVisibleFact();
     void timeSliceModeBlocksNavigationAndViewport();
     void missingSourceFileFailsHonestlyWithoutLeakingPaths();
@@ -161,12 +170,41 @@ void TestL2SeismicDisplayLifecycle::promotedSectionIsReportedVisible()
     const Outcome promoted = host.get();
     QVERIFY2(promoted.ok(), qPrintable(compact(promoted.payload())));
     QCOMPARE(viewOf(promoted).value(QStringLiteral("visible")).toBool(), true);
+    const QString oldView = string(viewOf(promoted), "view_ref");
+    const QString oldContent = string(viewOf(promoted), "content_ref");
+    const Outcome set = host.call(tool(sd::kSetRenderTool),
+                                  NativeHost::mutateArgs(promoted, {{QStringLiteral("contrast"), 1.3}}));
+    QVERIFY2(set.ok(), qPrintable(compact(set.payload())));
+
+    tabs->setCurrentIndex(surface);
+    QTest::qWait(20);
+    const Outcome hidden = host.call(tool(sd::kViewGetTool),
+                                     {{QStringLiteral("view_ref"), oldView}});
+    QVERIFY2(hidden.ok(), qPrintable(compact(hidden.payload())));
+    QCOMPARE(string(viewOf(hidden), "view_ref"), oldView);
+    QCOMPARE(string(viewOf(hidden), "content_ref"), oldContent);
+    QCOMPARE(viewOf(hidden).value(QStringLiteral("visible")).toBool(), false);
+    QCOMPARE(viewOf(hidden).value(QStringLiteral("agent_overrides")).toObject()
+                 .value(QStringLiteral("count")).toInt(), 1);
+
+    tabs->setCurrentIndex(1);
+    QTest::qWait(20);
+    const Outcome shown = host.call(tool(sd::kViewGetTool),
+                                    {{QStringLiteral("view_ref"), oldView}});
+    QVERIFY2(shown.ok(), qPrintable(compact(shown.payload())));
+    QCOMPARE(string(viewOf(shown), "view_ref"), oldView);
+    QCOMPARE(string(viewOf(shown), "content_ref"), oldContent);
+    QCOMPARE(viewOf(shown).value(QStringLiteral("visible")).toBool(), true);
 
     documents.release(1, true);
     tabs->removeTab(1);
     QVERIFY(host.dock.widget() == content);
     QVERIFY(host.dock.isVisible());
     QTest::qWait(20);
+    const Outcome stale = host.call(tool(sd::kViewGetTool),
+                                    {{QStringLiteral("view_ref"), oldView}});
+    QVERIFY(!stale.ok());
+    QCOMPARE(stale.code(), QStringLiteral("invalid_view_ref"));
     QCOMPARE(viewOf(host.get()).value(QStringLiteral("visible")).toBool(), true);
 
     host.dock.hide();
@@ -261,12 +299,12 @@ void TestL2SeismicDisplayLifecycle::adapterDestroyClosesInFlightSelectWithoutDan
     auto late = std::make_unique<::AgentSeismicDisplayAdapter>(&host.dock);
     host.display.setAccess(late.get(), late.get());
     std::atomic_bool release{false};
-    saturateGate(host.svc, release); // 取片排队：回执悬挂
+    QVERIFY(saturateGate(host.svc, release)); // 取片排队：回执悬挂
     const Outcome got = host.get();
     Outcome pending;
     request(host.display, tool(sd::kSelectSliceTool), host.selectArgs(got, QStringLiteral("inline"), 1012), pending);
     QTest::qWait(50);
-    QVERIFY(!pending.delivered());
+    QVERIFY2(!pending.delivered(), qPrintable(compact(pending.payload())));
     QVERIFY(host.agent()->pending().active && host.agent()->pending().agentOwned);
     // 适配器销毁：在途回执被关闭——编排器不再收到任何触达已销毁适配器的回调；
     // 供给自动失效（owner 守卫），工具如实报不可用。
@@ -291,7 +329,7 @@ void TestL2SeismicDisplayLifecycle::adapterDestroyClosesInFlightSelectWithoutDan
     // 切换供给会关闭在途回执但不取消 dock 任务：原生取片通道单在途，第二次取片在
     // dock 任务收口前被如实拒绝（task_busy），不会排到已被作废的回执后面。
     release = false;
-    saturateGate(host.svc, release);
+    QVERIFY(saturateGate(host.svc, release));
     Outcome superseded;
     request(host.display, tool(sd::kSelectSliceTool), host.selectArgs(fresh, QStringLiteral("inline"), 1003), superseded);
     QTest::qWait(50);
@@ -307,12 +345,55 @@ void TestL2SeismicDisplayLifecycle::adapterDestroyClosesInFlightSelectWithoutDan
     QVERIFY(!superseded.delivered());
 }
 
+void TestL2SeismicDisplayLifecycle::releaseDuringInFlightSelectRejectsStaleHandle()
+{
+    NativeHost &host = *m_host;
+    QMainWindow window;
+    auto *tabs = new QTabBar;
+    auto *stack = new QStackedWidget;
+    auto *central = new QWidget;
+    auto *layout = new QVBoxLayout(central);
+    layout->addWidget(tabs);
+    layout->addWidget(stack);
+    window.setCentralWidget(central);
+    tabs->setTabsClosable(true);
+    const int surface = tabs->addTab(QStringLiteral("data"));
+    tabs->setTabData(surface, QVariantMap{{QStringLiteral("surface"), QStringLiteral("data")},
+                                        {QStringLiteral("page"), QStringLiteral("data")}});
+    WorkspaceDockDocuments::Host documentsHost;
+    documentsHost.currentPage = [] { return QStringLiteral("data"); };
+    documentsHost.showPage = [](const QString &) {};
+    documentsHost.showStartup = [] {};
+    WorkspaceDockDocuments documents(tabs, stack, documentsHost);
+    window.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&window));
+    WorkspaceDockDocuments::open(&window, &host.dock);
+    QTest::qWait(20);
+
+    const Outcome got = host.get();
+    std::atomic_bool release{false};
+    QVERIFY(saturateGate(host.svc, release));
+    Outcome pending;
+    request(host.display, tool(sd::kSelectSliceTool),
+            host.selectArgs(got, QStringLiteral("inline"), 1012), pending);
+    QTest::qWait(50);
+    QVERIFY2(!pending.delivered(), qPrintable(compact(pending.payload())));
+    documents.release(1, false); // 不重显 dock：让回调只观察到文档生命周期变化
+    tabs->removeTab(1);
+    release = true;
+    QVERIFY(waitFor([&] { return !host.agent()->pending().active; }));
+    QVERIFY(waitDelivered(pending, 5000));
+    QVERIFY(!pending.ok());
+    QVERIFY(pending.code() == QStringLiteral("invalid_view_ref") ||
+            pending.code() == QStringLiteral("view_closed"));
+}
+
 void TestL2SeismicDisplayLifecycle::orchestratorCancelDropsReceiptAndKeepsVisibleFact()
 {
     NativeHost &host = *m_host;
     const Outcome got = host.get();
     std::atomic_bool release{false};
-    saturateGate(host.svc, release);
+    QVERIFY(saturateGate(host.svc, release));
     Outcome pending;
     request(host.display, tool(sd::kSelectSliceTool), host.selectArgs(got, QStringLiteral("inline"), 1000), pending);
     QTest::qWait(50);

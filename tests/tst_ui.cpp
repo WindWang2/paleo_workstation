@@ -3220,6 +3220,7 @@ class TestUiShell : public QObject
       QVERIFY(tabs->tabData(tabs->currentIndex()).toMap().contains(QStringLiteral("document")));
       m_ctx->projectSvc()->closeProject();
       QCoreApplication::processEvents();
+      QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
       QVERIFY(fence.isNull());
       for (int index = 0; index < tabs->count(); ++index)
         QVERIFY(!tabs->tabData(index).toMap().contains(QStringLiteral("document")));

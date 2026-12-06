@@ -3,6 +3,7 @@
 #include "services/agentnavigationaccess.h"
 #include "wellsection/wellsection_agentdisplay.h"
 #include "wellsection/wellsectionpanel.h"
+#include "workspacedockdocuments.h"
 
 #include <QCryptographicHash>
 #include <QEvent>
@@ -11,6 +12,7 @@
 #include <QPair>
 #include <QRegularExpression>
 #include <QScrollBar>
+#include <QTimer>
 #include <QUuid>
 #include <algorithm>
 #include <cmath>
@@ -145,7 +147,10 @@ void AgentWellSectionDisplayAdapter::registerPanel(QWidget *hostWidget, WellSect
   v->hostWidget = watched;
   v->panel = panel;
   v->viewRef = QStringLiteral("xv-") + randomHex(ws::kHandleHexLength);
-  v->lastVisible = watched->isVisible() && panel->isVisible();
+  const auto document = WorkspaceDockDocuments::stateFor(panel);
+  v->documentOpen = document.open;
+  v->documentGeneration = document.generation;
+  v->lastVisible = viewVisible(*v);
   watched->installEventFilter(this);
   if (watched != panel)
     panel->installEventFilter(this);
@@ -157,16 +162,26 @@ bool AgentWellSectionDisplayAdapter::eventFilter(QObject *watched, QEvent *event
   const QEvent::Type t = event->type();
   if (t != QEvent::Show && t != QEvent::Hide && t != QEvent::Close)
     return QObject::eventFilter(watched, event);
-  for (View *v : std::as_const(m_views)) {
-    if (v->hostWidget != watched && v->panel != watched)
+  for (View *view : std::as_const(m_views)) {
+    if (view->hostWidget != watched && view->panel != watched)
       continue;
-    if (t == QEvent::Close && v->panel && v->panel->agentDisplayIfCreated())
-      v->panel->agentDisplayIfCreated()->onClose();
-    if (t == QEvent::Hide || t == QEvent::Close) {
-      v->lastVisible = false;
-    } else {
-      observeVisibility(*v);
-    }
+    const QPointer<WellSectionPanel> panel = view->panel;
+    if (t == QEvent::Close && panel && panel->agentDisplayIfCreated())
+      panel->agentDisplayIfCreated()->onClose();
+    const auto observe = [this, panel] {
+      if (!panel)
+        return;
+      for (View *candidate : std::as_const(m_views)) {
+        if (candidate->panel == panel) {
+          observeVisibility(*candidate);
+          break;
+        }
+      }
+    };
+    if (panel && !WorkspaceDockDocuments::stateFor(panel).open)
+      observe(); // 原生停靠（含提升后释放）：保留每次 Hide/Show 的同步语义
+    else
+      QTimer::singleShot(0, this, observe); // 中央标签：读取切换后的最终状态
     break;
   }
   return QObject::eventFilter(watched, event);
@@ -186,17 +201,44 @@ AgentWellSectionDisplayAdapter::viewByRef(const QString &viewRef) {
   return nullptr;
 }
 
+bool AgentWellSectionDisplayAdapter::viewVisible(const View &view) const
+{
+  if (!view.panel)
+    return false;
+  return WorkspaceDockDocuments::stateFor(view.panel).visible;
+}
+
+void AgentWellSectionDisplayAdapter::invalidateLifetime(View &view) {
+  view.viewRef = QStringLiteral("xv-") + randomHex(ws::kHandleHexLength);
+  view.contentRef.clear();
+  view.frameRef.clear();
+  view.contentSerial = 0;
+  view.frameSerial = 0;
+  view.wellRefs.clear();
+  view.wellIndexByRef.clear();
+  view.trackRefs.clear();
+  view.trackBaseByRef.clear();
+  view.curveRefs.clear();
+  view.curveTargetByRef.clear();
+  view.gapRefs.clear();
+  view.gapIndexByRef.clear();
+  view.datumTopByRef.clear();
+  view.datumRefByTop.clear();
+  view.topRefByKey.clear();
+}
+
 void AgentWellSectionDisplayAdapter::observeVisibility(View &view) {
-  const bool vis = view.panel && view.panel->isVisible() &&
-                   (!view.hostWidget || view.hostWidget->isVisible());
-  if (vis && !view.lastVisible) {
-    view.viewRef = QStringLiteral("xv-") + randomHex(ws::kHandleHexLength);
-    view.contentRef.clear();
-    view.frameRef.clear();
-    view.contentSerial = 0;
-    view.frameSerial = 0;
-  }
-  view.lastVisible = vis;
+  if (!view.panel)
+    return;
+  const auto document = WorkspaceDockDocuments::stateFor(view.panel);
+  const bool lifetimeChanged = document.generation != view.documentGeneration ||
+                               document.open != view.documentOpen;
+  const bool native = !document.open;
+  if (lifetimeChanged || (native && document.visible && !view.lastVisible))
+    invalidateLifetime(view);
+  view.lastVisible = document.visible;
+  view.documentOpen = document.open;
+  view.documentGeneration = document.generation;
 }
 
 void AgentWellSectionDisplayAdapter::syncContentHandles(View &view) {
@@ -372,6 +414,8 @@ QJsonObject AgentWellSectionDisplayAdapter::list(const QJsonObject &request) {
   syncViews();
   if (m_views.isEmpty())
     return result(false, QStringLiteral("wellsection_display_provider_unavailable"));
+  for (View *v : std::as_const(m_views))
+    if (v->panel) observeVisibility(*v); // 先稳定生命周期，再签列表游标
   QStringList refs;
   for (View *v : std::as_const(m_views))
     refs << v->viewRef;
@@ -400,7 +444,6 @@ QJsonObject AgentWellSectionDisplayAdapter::list(const QJsonObject &request) {
   const int end = int(std::min<qsizetype>(m_views.size(), qsizetype(offset) + pageSize));
   for (int i = offset; i < end; ++i) {
     View *v = m_views.at(i);
-    observeVisibility(*v);
     AgentDisplay *agent = v->panel->agentDisplay();
     const QString cref = contentRefFor(*v);
     const QStringList blockers = agent->displayBlockerCodes();

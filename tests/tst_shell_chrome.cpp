@@ -13,6 +13,7 @@
 #include <QDir>
 #include <QLineEdit>
 #include <QMenu>
+#include <QPointer>
 #include <QSettings>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -158,7 +159,10 @@ private slots:
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
                         m_ctx->layoutSvc(), m_ctx->taskSvc());
     win.attachWorkbench(m_ctx->mappingWorkbench());
-    const auto closeProject = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+    const auto closeProject = qScopeGuard([this] {
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents(); // 不把工程关闭队列带进下一用例
+    });
     win.resize(1440, 900);
     win.show();
     win.activateWindow();
@@ -1112,45 +1116,54 @@ private slots:
   void openViewsSurviveWindowClose()
   {
     QTemporaryDir project;
-    QgisCanvasController canvas(m_ctx);
-    PaleoMainWindow first(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
-                          m_ctx->selection());
-    first.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
-                          m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
-                          m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
-                          m_ctx->layoutSvc(), m_ctx->taskSvc());
-    first.show();
-    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("survive.qgz"))));
-    first.showPage(QStringLiteral("compose"));
-    auto *tabs = first.findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
-    auto *well = first.findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
-    auto *seismic = first.findChild<QDockWidget *>(QStringLiteral("seismicSectionDock"));
-    QVERIFY(tabs && well && seismic);
-    WorkspaceDockDocuments::open(&first, well);
-    WorkspaceDockDocuments::open(&first, seismic);
-    int seismicIndex = -1;
-    for (int index = 0; index < tabs->count(); ++index)
-      if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
-          QStringLiteral("seismicSectionDock"))
-        seismicIndex = index;
-    QVERIFY(seismicIndex >= 0);
-    // W4-4：预览文档也随窗口关闭保存，重开窗口后由会话经宿主 opener 恢复。
-    QString error;
-    const QString asset = m_ctx->importSvc()->importProjectFile(
-        QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
-    QVERIFY2(!asset.isEmpty(), qPrintable(error));
-    auto *firstPreview = first.findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
-    QVERIFY(firstPreview);
-    firstPreview->openAsset(asset);
-    const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
-    int previewIndex = -1;
-    for (int index = 0; index < tabs->count(); ++index)
-      if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
-        previewIndex = index;
-    QVERIFY(previewIndex >= 0);
-    tabs->setCurrentIndex(seismicIndex);
-    first.saveWindowState();
-    m_ctx->projectSvc()->closeProject();
+    QString previewId;
+    QPointer<PaleoMainWindow> firstGuard;
+    {
+      QgisCanvasController canvas(m_ctx);
+      PaleoMainWindow first(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                            m_ctx->selection());
+      firstGuard = &first;
+      first.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
+                            m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
+                            m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
+                            m_ctx->layoutSvc(), m_ctx->taskSvc());
+      first.show();
+      QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("survive.qgz"))));
+      first.showPage(QStringLiteral("compose"));
+      auto *tabs = first.findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
+      auto *well = first.findChild<QDockWidget *>(QStringLiteral("wellSectionDock"));
+      auto *seismic = first.findChild<QDockWidget *>(QStringLiteral("seismicSectionDock"));
+      QVERIFY(tabs && well && seismic);
+      WorkspaceDockDocuments::open(&first, well);
+      WorkspaceDockDocuments::open(&first, seismic);
+      int seismicIndex = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("dockDocument")).toString() ==
+            QStringLiteral("seismicSectionDock"))
+          seismicIndex = index;
+      QVERIFY(seismicIndex >= 0);
+      // W4-4：预览文档也随窗口关闭保存，重开窗口后由会话经宿主 opener 恢复。
+      QString error;
+      const QString asset = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+      QVERIFY2(!asset.isEmpty(), qPrintable(error));
+      auto *firstPreview = first.findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+      QVERIFY(firstPreview);
+      firstPreview->openAsset(asset);
+      previewId = DataPreviewTabs::documentIdForAsset(asset);
+      int previewIndex = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == previewId)
+          previewIndex = index;
+      QVERIFY(previewIndex >= 0);
+      tabs->setCurrentIndex(seismicIndex);
+      first.saveWindowState();
+      first.close(); // 工程仍打开：覆盖 closeEvent → saveWindowState 的会话保存
+      QCoreApplication::processEvents();
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+    }
+    QVERIFY(firstGuard.isNull()); // 第二个 shell 创建前，第一个必须真正析构
     QCoreApplication::processEvents();
 
     QgisCanvasController secondCanvas(m_ctx);

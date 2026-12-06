@@ -7,11 +7,15 @@
 #include <QApplication>
 #include <QDockWidget>
 #include <QScrollArea>
+#include <QScopedValueRollback>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QTimer>
 #include <QVariantMap>
+
+#include <algorithm>
 
 namespace {
 void showDock(QDockWidget *dock, bool visible)
@@ -34,10 +38,77 @@ WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *st
   });
   connect(m_tabs, &QTabBar::tabCloseRequested, this, &WorkspaceDockDocuments::onCloseRequested);
   connect(m_tabs, &QTabBar::currentChanged, this, &WorkspaceDockDocuments::onCurrentChanged);
+  m_tabs->setContextMenuPolicy(Qt::CustomContextMenu);
+  connect(m_tabs, &QWidget::customContextMenuRequested, this, [this](const QPoint &point) {
+    const int index = m_tabs->tabAt(point);
+    const QString id = key(index);
+    if (!id.isEmpty()) emit documentContextMenuRequested(id, m_tabs->mapToGlobal(point));
+  });
   // 重点击当前标签不触发 currentChanged：画面被别处拨走（如 requestShowOnMainCanvas）时跟回标签。
   connect(m_tabs, &QTabBar::tabBarClicked, this, [this](int index) {
-    if (index == m_tabs->currentIndex()) activate(index);
+    selectAndActivate(index);
+    const QString id = key(index);
+    if (!id.isEmpty()) emit documentUserActivated(id);
   });
+}
+
+void WorkspaceDockDocuments::pruneGenerations()
+{
+  for (auto it = m_generations.begin(); it != m_generations.end();) {
+    if (it->first.isNull())
+      it = m_generations.erase(it);
+    else
+      ++it;
+  }
+}
+
+quint64 WorkspaceDockDocuments::nextGeneration(QWidget *content)
+{
+  if (!content)
+    return 0;
+  pruneGenerations();
+  const quint64 generation = m_nextDocumentGeneration++;
+  m_generations.erase(std::remove_if(m_generations.begin(), m_generations.end(),
+                                     [content](const auto &entry) {
+                                       return entry.first.data() == content;
+                                     }),
+                      m_generations.end());
+  m_generations.append({content, generation});
+  return generation;
+}
+
+WorkspaceDockDocuments::DocumentState WorkspaceDockDocuments::stateFor(const QWidget *widget)
+{
+  if (!widget)
+    return {};
+  auto *documents = widget->window()->findChild<WorkspaceDockDocuments *>();
+  if (!documents)
+    return {false, widget->isVisible(), 0};
+  documents->pruneGenerations();
+  for (auto it = documents->m_documents.cbegin(); it != documents->m_documents.cend(); ++it) {
+    const QWidget *content = it.value().content.data();
+    if (!content || (content != widget && !content->isAncestorOf(widget)))
+      continue;
+    const int index = documents->indexOf(it.key());
+    const bool open = index >= 0;
+    const bool visible = open && documents->m_tabs->currentIndex() == index &&
+                         documents->m_stack->currentWidget() == content &&
+                         content->isVisible() && widget->isVisible();
+    quint64 generation = 0;
+    for (const auto &entry : documents->m_generations) {
+      if (entry.first.data() == content) {
+        generation = entry.second;
+        break;
+      }
+    }
+    return {open, visible, generation};
+  }
+  for (const auto &entry : documents->m_generations) {
+    const QWidget *content = entry.first.data();
+    if (content && (content == widget || content->isAncestorOf(widget)))
+      return {false, widget->isVisible(), entry.second};
+  }
+  return {false, widget->isVisible(), 0};
 }
 
 QString WorkspaceDockDocuments::key(int index) const
@@ -91,11 +162,8 @@ void WorkspaceDockDocuments::registerDocument(const QString &name, std::function
 bool WorkspaceDockDocuments::openDocument(const QString &name)
 {
   int index = indexOf(name);
-  if (index >= 0) {
-    m_tabs->setCurrentIndex(index);
-    activate(index);
-    return true;
-  }
+  if (index >= 0)
+    return selectAndActivate(index);
   const auto factory = m_factories.constFind(name);
   if (factory == m_factories.cend()) {
     // 没有登记工厂的标识（预览页按页键）交给宿主开；宿主也开不了才如实失败。
@@ -109,6 +177,7 @@ bool WorkspaceDockDocuments::openDocument(const QString &name)
     emit openFailed(name);
     return false;
   }
+  nextGeneration(content);
   Document document{{}, content, content->focusWidget(), false, {}, {}};
   m_documents.insert(name, document);
   m_stack->addWidget(content);
@@ -118,9 +187,7 @@ bool WorkspaceDockDocuments::openDocument(const QString &name)
     m_tabs->setTabData(index, QVariantMap{{QStringLiteral("document"), name}});
     m_tabs->setTabToolTip(index, m_tabs->tabText(index));
   }
-  m_tabs->setCurrentIndex(index);
-  activate(index);
-  return true;
+  return selectAndActivate(index);
 }
 
 bool WorkspaceDockDocuments::isDocumentOpen(const QString &name) const
@@ -132,12 +199,26 @@ QVariantList WorkspaceDockDocuments::saveSession() const
 {
   QVariantList session;
   const int active = m_tabs->currentIndex();
+  QList<int> documentIndices;
   for (int index = 0; index < m_tabs->count(); ++index) {
     const auto data = m_tabs->tabData(index).toMap();
     const QString id = data.contains(QStringLiteral("dockDocument"))
                            ? data.value(QStringLiteral("dockDocument")).toString()
                            : data.value(QStringLiteral("document")).toString();
-    if (id.isEmpty()) continue; // 固定的面不进会话
+    if (!id.isEmpty()) documentIndices.append(index);
+  }
+  QList<int> selected;
+  if (documentIndices.contains(active)) selected.append(active);
+  for (int index : documentIndices) {
+    if (selected.size() >= 8) break;
+    if (!selected.contains(index)) selected.append(index);
+  }
+  std::sort(selected.begin(), selected.end());
+  for (int index : selected) {
+    const auto data = m_tabs->tabData(index).toMap();
+    const QString id = data.contains(QStringLiteral("dockDocument"))
+                           ? data.value(QStringLiteral("dockDocument")).toString()
+                           : data.value(QStringLiteral("document")).toString();
     session.append(QVariantMap{{QStringLiteral("id"), id},
                                 {QStringLiteral("active"), index == active}});
   }
@@ -145,29 +226,56 @@ QVariantList WorkspaceDockDocuments::saveSession() const
 }
 
 int WorkspaceDockDocuments::restoreSession(const QVariantList &session,
-                                            const std::function<void(const QString &id)> &prepare)
+                                            const std::function<void(const QString &id)> &prepare,
+                                            const std::function<bool()> &cancel)
 {
   if (session.isEmpty()) return 0;
+  struct Entry {
+    QString id;
+    bool active = false;
+    int order = 0;
+  };
+  QList<Entry> valid;
+  QSet<QString> seen;
+  int order = 0;
+  for (const QVariant &value : session) {
+    const auto map = value.toMap();
+    const QString id = map.value(QStringLiteral("id")).toString();
+    if (id.isEmpty() || seen.contains(id)) continue;
+    seen.insert(id);
+    QDockWidget *dock = m_tabs->window()->findChild<QDockWidget *>(id);
+    const bool factory = m_factories.contains(id);
+    const bool hostCanOpen = m_host.canOpenDocument ? m_host.canOpenDocument(id)
+                                                   : (m_host.openDocument != nullptr);
+    if (!dock && !factory && !hostCanOpen) continue;
+    valid.append({id, map.value(QStringLiteral("active")).toBool(), order++});
+  }
+  int activeOrder = -1;
+  for (int index = 0; index < valid.size(); ++index)
+    if (valid.at(index).active) { activeOrder = index; break; }
+  QList<int> selected;
+  if (activeOrder >= 0) selected.append(activeOrder);
+  for (int index = 0; index < valid.size() && selected.size() < 8; ++index)
+    if (!selected.contains(index)) selected.append(index);
+  std::sort(selected.begin(), selected.end());
+
   if (m_tabs->count() == 0)
     showSurface(QStringLiteral("compose"), QStringLiteral("compose"), {}, {}, true);
   int restored = 0;
   QString activeId;
-  for (const QVariant &entry : session) {
-    const auto map = entry.toMap();
-    const QString id = map.value(QStringLiteral("id")).toString();
-    if (id.isEmpty()) continue;
-    QDockWidget *dock = m_tabs->window()->findChild<QDockWidget *>(id);
-    const auto factory = m_factories.constFind(id);
-    if (!dock && factory == m_factories.cend() && !m_host.openDocument) continue;
-    if (prepare) prepare(id);
-    const bool opened = dock ? openDock(dock) : openDocument(id);
+  for (int index : selected) {
+    if (cancel && cancel()) break;
+    const Entry entry = valid.at(index);
+    QDockWidget *dock = m_tabs->window()->findChild<QDockWidget *>(entry.id);
+    if (prepare) prepare(entry.id);
+    const bool opened = dock ? openDock(dock) : openDocument(entry.id);
     if (!opened) continue;
     ++restored;
-    if (map.value(QStringLiteral("active")).toBool()) activeId = id;
+    if (entry.active) activeId = entry.id;
   }
   if (!activeId.isEmpty()) {
     const int index = indexOf(activeId);
-    if (index >= 0) m_tabs->setCurrentIndex(index);
+    if (index >= 0) selectAndActivate(index);
   }
   return restored;
 }
@@ -179,6 +287,7 @@ void WorkspaceDockDocuments::promote(QDockWidget *dock)
   if (index < 0) {
     QWidget *content = dock->widget();
     if (!content) return;
+    nextGeneration(content);
     Document document{dock, content, content->focusWidget(), !dock->isHidden(), {}, {}};
     dock->setProperty("workspaceCentralDocument", true);
     showDock(dock, false);
@@ -187,8 +296,7 @@ void WorkspaceDockDocuments::promote(QDockWidget *dock)
     document.requestedDock = connect(dock->toggleViewAction(), &QAction::triggered, this, [this, dock, name](bool shown) {
       const int tab = indexOf(name);
       if (!shown || tab < 0) return;
-      release(tab, false);
-      m_tabs->removeTab(tab);
+      finishClose(tab, false, false);
       // Closing the active tab can apply the fallback page's dock policy.
       // The user's explicit request to open this panel takes precedence.
       showDock(dock, true);
@@ -208,8 +316,7 @@ void WorkspaceDockDocuments::promote(QDockWidget *dock)
     m_tabs->setTabData(index, QVariantMap{{QStringLiteral("dockDocument"), name}});
     m_tabs->setTabToolTip(index, dock->windowTitle());
   }
-  m_tabs->setCurrentIndex(index);
-  activate(index);
+  selectAndActivate(index);
 }
 
 bool WorkspaceDockDocuments::activate(int index)
@@ -236,10 +343,12 @@ void WorkspaceDockDocuments::release(int index, bool restoreVisibility)
   if (!document.dock) {
     m_stack->removeWidget(document.content);
     // 工作区页（资料图谱等）不归文档类所有：只摘标签，由登记方收回。
-    if (document.owned)
-      delete document.content;
-    else
+    if (document.owned) {
+      document.content->setParent(nullptr);
+      document.content->deleteLater();
+    } else {
       document.content->hide();
+    }
     emit documentClosed(name);
     return;
   }
@@ -255,50 +364,54 @@ void WorkspaceDockDocuments::showSurface(const QString &surface, const QString &
                                          const QString &title, const QString &mapTitle,
                                          bool projectOpen)
 {
-  const QSignalBlocker blocker(m_tabs);
-  const auto surfaceOf = [this](int index) {
-    return m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString();
-  };
-  const auto find = [&](const QString &which) {
-    for (int index = 0; index < m_tabs->count(); ++index)
-      if (surfaceOf(index) == which) return index;
-    return -1;
-  };
-  const auto add = [&](const QString &which, const QString &text) {
-    const int index = m_tabs->addTab(text);
-    m_tabs->setTabData(index, QVariantMap{{QStringLiteral("surface"), which},
-                                          {QStringLiteral("page"), QStringLiteral("compose")}});
-    if (which == QLatin1String("compose")) {
-      m_tabs->setTabButton(index, QTabBar::LeftSide, nullptr);
-      m_tabs->setTabButton(index, QTabBar::RightSide, nullptr);
-    }
-    return index;
-  };
-  if (projectOpen && surface != QStringLiteral("compose") && find(QStringLiteral("compose")) < 0)
-    add(QStringLiteral("compose"), mapTitle);
-  int tab = find(surface);
-  if (tab < 0) tab = add(surface, title);
-  m_tabs->setTabData(tab, QVariantMap{{QStringLiteral("surface"), surface},
-                                      {QStringLiteral("page"), pageId}});
-  refreshWorkspaceDocumentCaptions(m_tabs);
-  m_tabs->setCurrentIndex(tab);
+  int tab = -1;
+  {
+    const QSignalBlocker blocker(m_tabs);
+    const auto surfaceOf = [this](int index) {
+      return m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString();
+    };
+    const auto find = [&](const QString &which) {
+      for (int index = 0; index < m_tabs->count(); ++index)
+        if (surfaceOf(index) == which) return index;
+      return -1;
+    };
+    const auto add = [&](const QString &which, const QString &text) {
+      const int index = m_tabs->addTab(text);
+      m_tabs->setTabData(index, QVariantMap{{QStringLiteral("surface"), which},
+                                            {QStringLiteral("page"), QStringLiteral("compose")}});
+      if (which == QLatin1String("compose")) {
+        m_tabs->setTabButton(index, QTabBar::LeftSide, nullptr);
+        m_tabs->setTabButton(index, QTabBar::RightSide, nullptr);
+      }
+      return index;
+    };
+    if (projectOpen && surface != QStringLiteral("compose") && find(QStringLiteral("compose")) < 0)
+      add(QStringLiteral("compose"), mapTitle);
+    tab = find(surface);
+    if (tab < 0) tab = add(surface, title);
+    m_tabs->setTabData(tab, QVariantMap{{QStringLiteral("surface"), surface},
+                                        {QStringLiteral("page"), pageId}});
+    refreshWorkspaceDocumentCaptions(m_tabs);
+    m_tabs->setCurrentIndex(tab);
+  }
+  // 面切换由 showPage 负责页面/堆叠路由；这里只通知文档观察者清空旧预览上下文，
+  // 不再走 selectAndActivate，避免 showPage → showSurface → showPage 重入。
+  if (!m_routing)
+    emit currentChanged(QString());
 }
 
-void WorkspaceDockDocuments::onCloseRequested(int index)
+void WorkspaceDockDocuments::routeCurrent(int index, const QString &forcedPage)
 {
-  if (m_tabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose")) return;
-  const QString id = key(index);
-  // 关闭前先问宿主（未保存的 TOP 编辑）：被否决则标签原样保留。
-  if (!id.isEmpty() && m_host.mayClose && !m_host.mayClose(id)) return;
-  release(index, true);
-  m_tabs->removeTab(index);
-  if (m_tabs->count() == 0) m_host.showStartup();
-}
-
-void WorkspaceDockDocuments::onCurrentChanged(int index)
-{
-  if (index < 0) return;
-  emit currentChanged(m_documents.contains(key(index)) ? key(index) : QString());
+  if (m_routing)
+    return;
+  QScopedValueRollback<bool> routing(m_routing, true);
+  ++m_routeSerial;
+  if (index < 0) {
+    emit currentChanged(QString());
+    return;
+  }
+  const QString id = m_documents.contains(key(index)) ? key(index) : QString();
+  emit currentChanged(id);
   const auto data = m_tabs->tabData(index).toMap();
   if (data.contains(QStringLiteral("dockDocument")) || data.contains(QStringLiteral("document"))) {
     const QString page = m_host.currentPage();
@@ -308,15 +421,77 @@ void WorkspaceDockDocuments::onCurrentChanged(int index)
     const bool leave = preview ? page != QLatin1String("data")
                                : (page == QLatin1String("correlation") || page == QLatin1String("data") ||
                                   page == QLatin1String("startup"));
-    if (leave) {
+    if (leave)
       m_host.showPage(preview ? QStringLiteral("data") : QStringLiteral("compose"));
+    if (m_tabs->currentIndex() != index) {
       const QSignalBlocker block(m_tabs);
       m_tabs->setCurrentIndex(index);
     }
     activate(index);
   } else {
-    m_host.showPage(data.value(QStringLiteral("page")).toString());
+    m_host.showPage(forcedPage.isEmpty() ? data.value(QStringLiteral("page")).toString()
+                                         : forcedPage);
   }
+}
+
+bool WorkspaceDockDocuments::selectAndActivate(int index)
+{
+  if (index < 0)
+    return false;
+  const quint64 before = m_routeSerial;
+  if (m_tabs->currentIndex() == index)
+    routeCurrent(index);
+  else
+    m_tabs->setCurrentIndex(index);
+  if (m_routeSerial == before)
+    routeCurrent(index);
+  return m_tabs->currentIndex() == index;
+}
+
+void WorkspaceDockDocuments::finishClose(int index, bool restoreVisibility, bool askHost)
+{
+  if (index < 0 || m_tabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose"))
+    return;
+  const QString id = key(index);
+  if (askHost && !id.isEmpty() && m_host.mayClose && !m_host.mayClose(id))
+    return;
+  // mayClose 可能进入模态事件循环，期间标签顺序/当前项会变化；按稳定标识重新定位。
+  if (!id.isEmpty()) {
+    index = indexOf(id);
+    if (index < 0)
+      return;
+  }
+  const bool wasActive = m_tabs->currentIndex() == index;
+  const QString priorPage = m_host.currentPage();
+  {
+    const QSignalBlocker block(m_tabs);
+    release(index, restoreVisibility);
+    m_tabs->removeTab(index);
+  }
+  if (m_tabs->count() == 0) {
+    emit currentChanged(QString());
+    m_host.showStartup();
+    return;
+  }
+  if (!wasActive)
+    return;
+  int fallback = m_tabs->currentIndex();
+  if (fallback < 0) fallback = 0;
+  QString forcedPage;
+  if (priorPage == QLatin1String("data") &&
+      m_tabs->tabData(fallback).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose"))
+    forcedPage = QStringLiteral("data");
+  routeCurrent(fallback, forcedPage);
+}
+
+void WorkspaceDockDocuments::onCloseRequested(int index)
+{
+  finishClose(index, true, true);
+}
+
+void WorkspaceDockDocuments::onCurrentChanged(int index)
+{
+  routeCurrent(index);
 }
 
 void WorkspaceDockDocuments::closeAll()
@@ -326,6 +501,7 @@ void WorkspaceDockDocuments::closeAll()
   setWorkspaceDocumentCaption(m_tabs, QStringLiteral("data"), {});
   setWorkspaceDocumentCaption(m_tabs, QStringLiteral("compose"), {});
   while (m_tabs->count()) m_tabs->removeTab(0);
+  emit currentChanged(QString());
 }
 
 void WorkspaceDockDocuments::clear()
@@ -367,13 +543,11 @@ bool WorkspaceDockDocuments::adoptDocument(const QString &name, QWidget *content
   if (name.isEmpty() || !content)
     return false;
   int index = indexOf(name);
-  if (index >= 0) {
-    m_tabs->setCurrentIndex(index);
-    activate(index);
-    return true;
-  }
+  if (index >= 0)
+    return selectAndActivate(index);
   if (m_documents.contains(name))
     return false;
+  nextGeneration(content);
   Document document{{}, content, content->focusWidget(), false, {}, {}, owned};
   m_documents.insert(name, document);
   content->setWindowTitle(title);
@@ -384,9 +558,7 @@ bool WorkspaceDockDocuments::adoptDocument(const QString &name, QWidget *content
     m_tabs->setTabData(index, QVariantMap{{QStringLiteral("document"), name}});
     m_tabs->setTabToolTip(index, m_tabs->tabText(index));
   }
-  m_tabs->setCurrentIndex(index);
-  activate(index);
-  return true;
+  return selectAndActivate(index);
 }
 
 void WorkspaceDockDocuments::renameDocument(const QString &name, const QString &title)
@@ -396,6 +568,12 @@ void WorkspaceDockDocuments::renameDocument(const QString &name, const QString &
     return;
   m_tabs->setTabText(index, title);
   m_tabs->setTabToolTip(index, title);
+}
+
+QString WorkspaceDockDocuments::documentTitle(const QString &name) const
+{
+  const int index = indexOf(name);
+  return index < 0 ? QString() : m_tabs->tabText(index);
 }
 
 bool WorkspaceDockDocuments::isDocumentVisible(const QString &name) const
@@ -442,13 +620,22 @@ QWidget *WorkspaceDockDocuments::currentDocumentContent() const
 
 bool WorkspaceDockDocuments::closeDocument(const QString &name, bool askHost)
 {
-  const int index = indexOf(name);
+  int index = indexOf(name);
   if (index < 0)
     return false;
+  const QPointer<QWidget> original = m_documents.value(name).content;
   if (askHost && m_host.mayClose && !m_host.mayClose(name))
     return false;
-  release(index, true);
-  m_tabs->removeTab(index);
-  if (m_tabs->count() == 0) m_host.showStartup();
-  return true;
+  index = indexOf(name); // 模态询问期间标签可能被关闭、重排或同名重开
+  if (index < 0 || m_documents.value(name).content != original)
+    return false; // 同名新实例不是本次请求要关闭的文档
+  finishClose(index, true, false);
+  return !isDocumentOpen(name);
+}
+
+void WorkspaceDockDocuments::userActivateCurrent()
+{
+  const QString id = currentDocumentId();
+  if (!id.isEmpty())
+    emit documentUserActivated(id);
 }

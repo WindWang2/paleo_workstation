@@ -25,6 +25,8 @@ public:
   WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host);
   static void open(QWidget *window, QDockWidget *dock);
   bool openDock(QDockWidget *dock);
+  void showSurface(const QString &surface, const QString &pageId, const QString &title,
+                   const QString &mapTitle, bool projectOpen);
   bool activate(int index);
   void release(int index, bool restoreVisibility);
   void closeAll();

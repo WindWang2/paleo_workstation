@@ -138,6 +138,39 @@ void WorkspaceDockDocuments::release(int index, bool restoreVisibility)
   if (restoreVisibility && document.wasShown) showDock(document.dock, true);
 }
 
+void WorkspaceDockDocuments::showSurface(const QString &surface, const QString &pageId,
+                                         const QString &title, const QString &mapTitle,
+                                         bool projectOpen)
+{
+  const QSignalBlocker blocker(m_tabs);
+  const auto surfaceOf = [this](int index) {
+    return m_tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString();
+  };
+  const auto find = [&](const QString &which) {
+    for (int index = 0; index < m_tabs->count(); ++index)
+      if (surfaceOf(index) == which) return index;
+    return -1;
+  };
+  const auto add = [&](const QString &which, const QString &text) {
+    const int index = m_tabs->addTab(text);
+    m_tabs->setTabData(index, QVariantMap{{QStringLiteral("surface"), which},
+                                          {QStringLiteral("page"), QStringLiteral("compose")}});
+    if (which == QLatin1String("compose")) {
+      m_tabs->setTabButton(index, QTabBar::LeftSide, nullptr);
+      m_tabs->setTabButton(index, QTabBar::RightSide, nullptr);
+    }
+    return index;
+  };
+  if (projectOpen && surface != QStringLiteral("compose") && find(QStringLiteral("compose")) < 0)
+    add(QStringLiteral("compose"), mapTitle);
+  int tab = find(surface);
+  if (tab < 0) tab = add(surface, title);
+  m_tabs->setTabData(tab, QVariantMap{{QStringLiteral("surface"), surface},
+                                      {QStringLiteral("page"), pageId}});
+  refreshWorkspaceDocumentCaptions(m_tabs);
+  m_tabs->setCurrentIndex(tab);
+}
+
 void WorkspaceDockDocuments::onCloseRequested(int index)
 {
   if (m_tabs->tabData(index).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose")) return;

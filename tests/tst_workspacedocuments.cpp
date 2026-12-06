@@ -59,6 +59,9 @@ private slots:
   void closeAllClearsStripAndReturnsDockContent();
   void openWithEmptyStripShowsDock();
   void closingSurfaceTabRemovesOnlyTheTab();
+  void showSurfaceKeepsMapFirstAndTracksPage();
+  void mapSurfaceIsNotClosable();
+  void showSurfaceWithoutProjectAddsNoMap();
 };
 
 void tst_WorkspaceDockDocuments::openPromotesDockContentOnceAndActivatesExisting()
@@ -146,6 +149,45 @@ void tst_WorkspaceDockDocuments::closingSurfaceTabRemovesOnlyTheTab()
   QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabCloseRequested", Q_ARG(int, 0)));
   QCOMPARE(f.tabs->count(), 0);
   QVERIFY(f.stack->indexOf(surface) >= 0);
+}
+
+void tst_WorkspaceDockDocuments::showSurfaceKeepsMapFirstAndTracksPage()
+{
+  Fixture f;
+  f.docs.showSurface(QStringLiteral("data"), QStringLiteral("data"),
+                     QStringLiteral("数据"), QStringLiteral("地图"), true);
+  f.docs.showSurface(QStringLiteral("compose"), QStringLiteral("predict"),
+                     QStringLiteral("地图"), QStringLiteral("地图"), true);
+
+  QCOMPARE(f.tabs->count(), 2);
+  QCOMPARE(f.tabs->tabData(0).toMap().value(QStringLiteral("surface")).toString(),
+           QStringLiteral("compose"));
+  QCOMPARE(f.tabs->tabData(0).toMap().value(QStringLiteral("page")).toString(),
+           QStringLiteral("predict"));
+  QCOMPARE(f.tabs->tabData(1).toMap().value(QStringLiteral("surface")).toString(),
+           QStringLiteral("data"));
+  QCOMPARE(f.tabs->currentIndex(), 0);
+}
+
+void tst_WorkspaceDockDocuments::mapSurfaceIsNotClosable()
+{
+  Fixture f;
+  f.docs.showSurface(QStringLiteral("compose"), QStringLiteral("compose"),
+                     QStringLiteral("地图"), QStringLiteral("地图"), true);
+
+  QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabCloseRequested", Q_ARG(int, 0)));
+  QCOMPARE(f.tabs->count(), 1);
+}
+
+void tst_WorkspaceDockDocuments::showSurfaceWithoutProjectAddsNoMap()
+{
+  Fixture f;
+  f.docs.showSurface(QStringLiteral("data"), QStringLiteral("data"),
+                     QStringLiteral("数据"), QStringLiteral("地图"), false);
+
+  QCOMPARE(f.tabs->count(), 1);
+  QCOMPARE(f.tabs->tabData(0).toMap().value(QStringLiteral("surface")).toString(),
+           QStringLiteral("data"));
 }
 
 QTEST_MAIN(tst_WorkspaceDockDocuments)

@@ -3,6 +3,7 @@
 // 原生地层对比页的中央面与 dock 显隐编排）、地层对比页进出时的 dock
 // 保存/恢复、任务驱动的底栏自动露出。自本体移入，逻辑逐行保持。
 #include "paleomainwindow.h"
+#include "workspacedockdocuments.h"
 #include "workspacefocus.h"
 #include "paleomainwindow_internal.h"
 
@@ -166,36 +167,13 @@ void PaleoMainWindow::showPage(const QString &pageId)
         m_correlationHiddenDocks.append(dock);
   }
   m_currentPage = pageId;
-  if (m_visualizationTabs) {
+  if (m_workspaceDocuments) {
     const QString surface = pageId == QLatin1String("data") ? QStringLiteral("data") :
                             pageId == QLatin1String("correlation") ? QStringLiteral("correlation") : QStringLiteral("compose");
-    QSignalBlocker blocker(m_visualizationTabs);
-    // The embedded QGIS canvas is a project view, available without opening a task.
-    if (m_projectSvc && !m_projectSvc->projectPath().isEmpty()) {
-      bool hasMap = false;
-      for (int i=0; i<m_visualizationTabs->count(); ++i)
-        hasMap |= m_visualizationTabs->tabData(i).toMap().value(QStringLiteral("surface")) == QStringLiteral("compose");
-      if (!hasMap) {
-        const int map = m_visualizationTabs->addTab(tr("QGIS 视图"));
-        m_visualizationTabs->setTabData(map, QVariantMap{{QStringLiteral("surface"), QStringLiteral("compose")},
-                                                       {QStringLiteral("page"), QStringLiteral("compose")}});
-        m_visualizationTabs->setTabButton(map, QTabBar::LeftSide, nullptr);
-        m_visualizationTabs->setTabButton(map, QTabBar::RightSide, nullptr);
-      }
-    }
-    int tab = -1;
-    for (int i=0; i<m_visualizationTabs->count(); ++i)
-      if (m_visualizationTabs->tabData(i).toMap().value(QStringLiteral("surface")).toString() == surface) tab = i;
-    if (tab < 0) {
-      tab = m_visualizationTabs->addTab(surface == "data" ? tr("数据可视化") : surface == "correlation" ? tr("地层对比") : tr("QGIS 视图"));
-      if (surface == QLatin1String("compose")) {
-        m_visualizationTabs->setTabButton(tab, QTabBar::LeftSide, nullptr);
-        m_visualizationTabs->setTabButton(tab, QTabBar::RightSide, nullptr);
-      }
-    }
-    m_visualizationTabs->setTabData(tab, QVariantMap{{QStringLiteral("surface"), surface}, {QStringLiteral("page"), pageId}});
-    refreshWorkspaceDocumentCaptions(m_visualizationTabs);
-    m_visualizationTabs->setCurrentIndex(tab);
+    const QString title = surface == QLatin1String("data") ? tr("数据可视化") :
+                          surface == QLatin1String("correlation") ? tr("地层对比") : tr("QGIS 视图");
+    m_workspaceDocuments->showSurface(surface, pageId, title, tr("QGIS 视图"),
+                                      m_projectSvc && !m_projectSvc->projectPath().isEmpty());
   }
   // 编图过程不必需预先填写解释说明（解释可后台自动生成，非阻断步骤）。
 

@@ -255,7 +255,7 @@ class TestUiShell : public QObject
       auto *visuals = m_win->findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
       QVERIFY(visuals);
       const int n = visuals->count();
-      QVERIFY2(n >= 3, qPrintable(QString::number(n)));
+      QVERIFY2(n >= 2, qPrintable(QString::number(n))); // W4：数据管理页没有固定面，只剩地图与地层对比
       const auto pageOf = [visuals](int i) {
         return visuals->tabData(i).toMap().value(QStringLiteral("page")).toString();
       };
@@ -1129,6 +1129,8 @@ class TestUiShell : public QObject
       QVERIFY(options->isHidden());
     }
 
+    // W4：预览页是中央文档，本来就占满中央区；「最大化预览」只剩收起两侧 dock 的作用，
+    // 按钮仍在页内标签条角上（中央模式下不可见），行为经信号照常可测。
     void previewMaximizeRestoresDockLayout()
     {
       m_win->resize(1600, 1000);
@@ -1138,26 +1140,31 @@ class TestUiShell : public QObject
       auto *dock = m_win->findChild<QDockWidget *>("dataListDock");
       auto *right = m_win->findChild<QDockWidget *>("pagePanelDock");
       auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
-      auto *inner = preview->findChild<QTabWidget *>("dataPreviewTabs");
+      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
       auto *button = preview->findChild<QToolButton *>("previewMaxButton");
-      QVERIFY(dock && right && inner && button);
+      QVERIFY(dock && right && stack && button);
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("maximize.qgz")));
+      QTRY_VERIFY_WITH_TIMEOUT(preview->tabCount() >= 1, 5000); // 看板延后动作先落定
+      preview->openProjectDashboard();
+      QWidget *document = stack->currentWidget();
+      QVERIFY(document && document->objectName() != QStringLiteral("dataPreview"));
       right->show();
-      inner->addTab(new QLabel("preview"), "test");
       QTest::qWait(30);
       m_win->resizeDocks({dock}, {340}, Qt::Horizontal);
       QTest::qWait(30);
       const int width = dock->width();
-      const int before = preview->width();
+      const int before = stack->width();
       button->setChecked(true);
       QTest::qWait(30);
       QVERIFY(dock->isHidden());
       QVERIFY(right->isHidden());
-      QVERIFY(preview->width() > before);
+      QVERIFY(stack->width() > before);
       button->setChecked(false);
       QTest::qWait(30);
       QCOMPARE(dock->width(), width);
       QVERIFY(!right->isHidden());
-      inner->removeTab(0);
+      m_ctx->projectSvc()->closeProject();
     }
 
     // #154/#156：换工程清工程作用域视图——预览标签全关、测井对比井集清空；
@@ -1194,9 +1201,7 @@ class TestUiShell : public QObject
       QVERIFY(m_ctx->projectSvc()->createProject(dirB.filePath(QStringLiteral("b.qgz"))));
       QCOMPARE(preview->tabCount(), 0);   // #154：旧工程标签不残留
       QCOMPARE(corr->wellCount(), 0);     // #156：旧工程井集不残留
-      auto *tabs = preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs"));
-      QVERIFY(tabs);
-      QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QStringLiteral("project_dashboard"));
+      QTRY_COMPARE(preview->currentAssetKey(), QStringLiteral("project_dashboard")); // W4：看板是中央文档
       QCOMPARE(preview->tabCount(), 1); // 新工区只留下自己的默认看板。
 
       QVERIFY(m_ctx->projectSvc()->openProject(qgzA));
@@ -1292,7 +1297,9 @@ class TestUiShell : public QObject
       QVERIFY2(!asset.isEmpty(), qPrintable(error));
       preview->openAsset(asset);
       m_win->findChild<DataPage *>()->selectAsset(asset);
-      auto *well = preview->findChild<WellComposite::WellCompositePanel *>();
+      auto *central = m_win->findChild<QStackedWidget *>("workspaceStack");
+      QVERIFY(central);
+      auto *well = central->currentWidget()->findChild<WellComposite::WellCompositePanel *>(); // W4：预览页在中央区
       QVERIFY(well);
       for (const QString &page : {"data", "compose"}) {
         m_win->showPage(page);
@@ -1585,10 +1592,18 @@ class TestUiShell : public QObject
       QCOMPARE(workspace->currentWidget(), view);
       QVERIFY(panel->isVisible());
 
-      m_win->showPage(QStringLiteral("data"));
+      int mapTab = -1;
+      for (int index = 0; index < tabs->count(); ++index)
+        if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == QStringLiteral("compose"))
+          mapTab = index;
+      QVERIFY(mapTab >= 0);
+      tabs->setCurrentIndex(mapTab);
       QVERIFY(workspace->currentWidget() != view);
       QVERIFY(!panel->isVisible());
-      tabs->setCurrentIndex(sectionTab);
+      m_win->showPage(QStringLiteral("data")); // W4 D6：数据管理页没有固定面，中央区保持当前标签
+      QCOMPARE(tabs->currentIndex(), mapTab);
+      tabs->setCurrentIndex(sectionTab); // 停靠文档属于画布页：点它切回 compose 页并显示
+      QCOMPARE(m_win->currentPage(), QStringLiteral("compose"));
       QCOMPARE(workspace->currentWidget(), view);
       QVERIFY(panel->isVisible());
       QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, sectionTab)));
@@ -1847,27 +1862,37 @@ class TestUiShell : public QObject
 
     // 数据页是列表面（用户裁决）：中央工作区切到数据面（数据列表 + 预览），
     // 编图链四页切到画布面（层位 chips + 画布）。预览分栏显隐沿用旧约（预览只在数据页）。
-    void dataPageHidesCanvasForLists()
+    // W4（D6）：数据管理页没有固定面——中央区保持当前文档（没有文档时是地图），
+    // 不再切到预览组件；四个画布页照常落在索引 0。
+    void dataPageKeepsCurrentDocumentWithoutSurface()
     {
-      auto *dock = m_win->findChild<QDockWidget *>(QStringLiteral("dataListDock"));
       auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
       auto *workspaceStack = m_win->findChild<QStackedWidget *>(QStringLiteral("workspaceStack"));
-      QVERIFY(dock && preview && workspaceStack);
+      auto *tabs = m_win->findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
+      QVERIFY(preview && workspaceStack && tabs);
+      auto hasDataSurface = [tabs] {
+        for (int index = 0; index < tabs->count(); ++index)
+          if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == QStringLiteral("data"))
+            return true;
+        return false;
+      };
 
       m_win->showPage(QStringLiteral("data"));
-      QCOMPARE(workspaceStack->currentIndex(), 1);
-      QVERIFY(!preview->isHidden());
+      QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
+      QVERIFY(!hasDataSurface());
+      QCOMPARE(workspaceStack->currentIndex(), 0); // 没有文档：地图
+      QVERIFY(workspaceStack->currentWidget() != preview);
 
       for (const QString &p : {QStringLiteral("predict"), QStringLiteral("constraint"),
                                QStringLiteral("compose"), QStringLiteral("validate")})
       {
         m_win->showPage(p);
         QCOMPARE(workspaceStack->currentIndex(), 0);
-        QVERIFY2(preview->isHidden(), qPrintable(p));
       }
       m_win->showPage(QStringLiteral("data"));
-      QCOMPARE(workspaceStack->currentIndex(), 1);
-      QVERIFY(!preview->isHidden());
+      QVERIFY(!hasDataSurface());
+      QCOMPARE(workspaceStack->currentIndex(), 0);
+      QVERIFY(workspaceStack->currentWidget() != preview);
     }
 
     // 面板管理（右键 dock 标题栏 = 顶栏「面板」钮）：createPopupMenu
@@ -1904,7 +1929,7 @@ class TestUiShell : public QObject
 
     // Ribbon 工作流五页与工作区视图联动：
     // 1. 五个页签全部就位且文案对齐设计（数据管理 / 智能预测 / 单因素图 / 智能编图 / 验证）；
-    // 2. 数据管理页处于数据面（index 1：数据列表 + 数据预览）；
+    // 2. 数据管理页没有固定面（W4）：没有文档时中央区是地图（index 0），不再切到预览组件；
     // 3. 预测/单因素/智能编图/验证页处于画布面（index 0：层位 chips + QgsMapCanvas）。
     void ribbonWorkflowCategoriesAndWorkspaceSwitching()
     {
@@ -1932,9 +1957,10 @@ class TestUiShell : public QObject
       auto *workspaceStack = m_win->findChild<QStackedWidget *>(QStringLiteral("workspaceStack"));
       QVERIFY(workspaceStack);
 
-      // 数据管理页：工作区展示列表与预览分栏（index 1）
+      // 数据管理页：没有固定面，没有文档时中央区是地图（index 0）；预览组件永不直接上屏
       m_win->showPage(QStringLiteral("data"));
-      QCOMPARE(workspaceStack->currentIndex(), 1);
+      QCOMPARE(workspaceStack->currentIndex(), 0);
+      QVERIFY(workspaceStack->currentWidget() != m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview")));
 
       // 智能预测、单因素图、智能编图、验证页：工作区展示 QGIS 画布与层位栏（index 0）
       for (const QString &p : {QStringLiteral("predict"), QStringLiteral("constraint"),
@@ -1944,9 +1970,9 @@ class TestUiShell : public QObject
         QCOMPARE(workspaceStack->currentIndex(), 0);
       }
 
-      // 切回数据管理页再次验证幂等性
+      // 切回数据管理页再次验证幂等性（W4：同上，地图留在中央区）
       m_win->showPage(QStringLiteral("data"));
-      QCOMPARE(workspaceStack->currentIndex(), 1);
+      QCOMPARE(workspaceStack->currentIndex(), 0);
     }
     // Reproducible audit of the production shell, using native widgets and
     // isolated synthetic project data. No user settings or files are touched.
@@ -2710,6 +2736,7 @@ class TestUiShell : public QObject
         QTRY_VERIFY(!firstReferenceCanvas->isDrawing() && !newReference->canvas()->isDrawing());
         QVERIFY(m_win->grab().save(qa + "/evidence-panels-light.png"));
       }
+      QCoreApplication::processEvents(); // 先把 resize 之后的布局请求落定再量基准（W4 后中央区随文档页变化）
       const QRect panelGeometry = evidencePanel->geometry();
       evidencePanel->findChild<QPushButton *>("referenceAddView")->click();
       QCOMPARE(evidencePanel->views().size(), twoViewCount + 1);
@@ -2850,7 +2877,10 @@ class TestUiShell : public QObject
       int map=-1;
       for(int i=0;i<visuals->count();++i)if(visuals->tabData(i).toMap().value(QStringLiteral("surface"))==QStringLiteral("compose"))map=i;
       QVERIFY(map>=0);
-      m_win->showPage(QStringLiteral("data"));const int before=workspace->currentIndex();
+      m_win->showPage(QStringLiteral("data"));
+      // W4：看板延后动作先把默认看板开成中央文档，再验证画布常驻
+      QTRY_VERIFY_WITH_TIMEOUT(m_win->findChild<DataPreviewTabs *>()->tabCount() >= 1, 5000);
+      const int before=workspace->currentIndex();
       m_win->ribbonBar()->raiseCategory(m_win->categoryForPage(QStringLiteral("compose")));
       QCoreApplication::processEvents();QCOMPARE(workspace->currentIndex(),before);
       const int count=visuals->count();
@@ -3442,28 +3472,111 @@ class TestUiShell : public QObject
       m_ctx->projectSvc()->closeProject();
     }
 
-    void closedDataTabReturnsWhenReenteringDataPage()
+    // W4（docs/planning/VIEW_DOCUMENT_TABS_W4_PLAN.md D6）：数据管理页没有固定面，
+    // 中央区保持当前文档；取代 W0 的“数据页标签关掉后再进数据页补回”。
+    void dataPageHasNoFixedSurface()
     {
       attachShellWorkflows();
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("surface-tabs.qgz")));
-      m_win->showPage(QStringLiteral("data"));
+      m_win->show();
       auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
-      QVERIFY(tabs);
-      int dataTab = -1;
+      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
+      QVERIFY(tabs && stack);
+      auto hasSurface = [tabs](const QString &surface) {
+        for (int index = 0; index < tabs->count(); ++index)
+          if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == surface)
+            return true;
+        return false;
+      };
+      QTRY_VERIFY_WITH_TIMEOUT(tabs->count() >= 2, 5000); // 地图 + 工区看板（没有会话时看板照开）
+      QVERIFY(hasSurface(QStringLiteral("compose")));
+      QVERIFY(!hasSurface(QStringLiteral("data"))); // 「数据可视化」固定面不再存在
+      int dashboard = -1;
       for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == QLatin1String("data"))
-          dataTab = index;
-      QVERIFY(dataTab >= 0);
-      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, dataTab)));
-      QVERIFY(!m_win->currentPage().isEmpty());
-      m_win->showPage(QStringLiteral("data"));
-      dataTab = -1;
-      for (int index = 0; index < tabs->count(); ++index)
-        if (tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString() == QLatin1String("data"))
-          dataTab = index;
-      QCOMPARE(dataTab, tabs->currentIndex());
-      QVERIFY(dataTab >= 0);
+        if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() ==
+            QStringLiteral("preview:project_dashboard"))
+          dashboard = index;
+      QVERIFY(dashboard >= 0);
+      QCOMPARE(tabs->currentIndex(), dashboard);
+      QWidget *page = stack->currentWidget();
+      QVERIFY(page && page->objectName() != QStringLiteral("dataPreview"));
+
+      m_win->showPage(QStringLiteral("data")); // 进数据管理页：中央区保持当前文档
+      QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
+      QCOMPARE(tabs->currentIndex(), dashboard);
+      QCOMPARE(stack->currentWidget(), page);
+      QVERIFY(!hasSurface(QStringLiteral("data")));
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    void previewDocumentActivationSwitchesToDataPage()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("preview-page.qgz")));
+      m_win->show();
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
+      QVERIFY(tabs && stack);
+      QTRY_VERIFY_WITH_TIMEOUT(tabs->count() >= 2, 5000);
+      const int dashboard = tabs->currentIndex();
+      QWidget *page = stack->currentWidget();
+      QVERIFY(dashboard >= 0 && page);
+      QCOMPARE(tabs->tabData(dashboard).toMap().value(QStringLiteral("document")).toString(),
+               QStringLiteral("preview:project_dashboard")); // 看板是中央文档
+
+      m_win->showPage(QStringLiteral("compose")); // 去编图页
+      QCOMPARE(m_win->currentPage(), QStringLiteral("compose"));
+      tabs->setCurrentIndex(dashboard); // 点回预览标签：回到数据管理页
+      QCoreApplication::processEvents();
+      QCOMPARE(m_win->currentPage(), QStringLiteral("data"));
+      QCOMPARE(stack->currentWidget(), page);
+      m_ctx->projectSvc()->closeProject();
+    }
+
+    // W4 D7/D8：看板让位给会话恢复；预览文档按 assetId 经宿主 opener 重开。
+    void dashboardDefersToRestoredPreviews()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      const QString path = dir.filePath("preview-session.qgz");
+      QVERIFY(m_ctx->projectSvc()->createProject(path));
+      m_win->show();
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
+      QVERIFY(tabs && preview);
+      QTRY_VERIFY_WITH_TIMEOUT(tabs->count() >= 2, 5000);
+      QString error;
+      const QString asset = m_ctx->importSvc()->importProjectFile(
+          QFINDTESTDATA("../testdata/project_area/A1.Las"), &error);
+      QVERIFY2(!asset.isEmpty(), qPrintable(error));
+      preview->openAsset(asset);
+      auto documentIndex = [tabs](const QString &id) {
+        for (int index = 0; index < tabs->count(); ++index)
+          if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == id)
+            return index;
+        return -1;
+      };
+      const QString previewId = DataPreviewTabs::documentIdForAsset(asset);
+      QVERIFY(documentIndex(previewId) >= 0);
+      QCOMPARE(preview->currentAssetKey(), asset);
+      QVERIFY(tabs->tabText(documentIndex(previewId)).contains(QStringLiteral("A1")));
+
+      // 关掉看板标签，只留这条预览：重开工程按会话恢复，不再自动开看板。
+      const int dashboard = documentIndex(QStringLiteral("preview:project_dashboard"));
+      QVERIFY(dashboard >= 0);
+      QVERIFY(QMetaObject::invokeMethod(tabs, "tabCloseRequested", Q_ARG(int, dashboard)));
+      QVERIFY(documentIndex(QStringLiteral("preview:project_dashboard")) < 0);
+      tabs->setCurrentIndex(documentIndex(previewId));
+
+      m_ctx->projectSvc()->closeProject();
+      QCoreApplication::processEvents();
+      QVERIFY(m_ctx->projectSvc()->openProject(path));
+      QTRY_VERIFY_WITH_TIMEOUT(documentIndex(previewId) >= 0, 5000);
+      QVERIFY(documentIndex(QStringLiteral("preview:project_dashboard")) < 0);
+      QCOMPARE(tabs->currentIndex(), documentIndex(previewId));
+      QCOMPARE(preview->currentAssetKey(), asset);
       m_ctx->projectSvc()->closeProject();
     }
 
@@ -3501,16 +3614,27 @@ class TestUiShell : public QObject
       m_win->show();
       m_win->showPage(QStringLiteral("data"));
       auto *preview = m_win->findChild<DataPreviewTabs *>("dataPreview");
-      auto *tabs = preview ? preview->findChild<QTabWidget *>("dataPreviewTabs") : nullptr;
+      auto *tabs = m_win->findChild<QTabBar *>("visualizationTabs");
+      auto *stack = m_win->findChild<QStackedWidget *>("workspaceStack");
       auto *focus = m_win->findChild<QToolButton *>("workspaceFocusButton");
-      QVERIFY(tabs && focus);
+      QVERIFY(preview && tabs && stack && focus);
+      QTRY_VERIFY_WITH_TIMEOUT(preview->tabCount() >= 1, 5000); // W4：看板延后动作先落定
       preview->openAsset(asset);
-      QTRY_VERIFY(tabs->currentWidget() && tabs->tabText(tabs->currentIndex()).contains(QFileInfo(source).completeBaseName()));
-      QWidget *document = tabs->currentWidget();
+      const QString documentId = DataPreviewTabs::documentIdForAsset(asset);
+      auto documentIndex = [tabs, &documentId] {
+        for (int index = 0; index < tabs->count(); ++index)
+          if (tabs->tabData(index).toMap().value(QStringLiteral("document")).toString() == documentId)
+            return index;
+        return -1;
+      };
+      QTRY_VERIFY(documentIndex() >= 0);
+      QVERIFY(tabs->tabText(documentIndex()).contains(QFileInfo(source).completeBaseName()));
+      QWidget *document = stack->currentWidget();
       QTRY_VERIFY(document->isVisible());
       focus->click();
       QVERIFY(focus->isChecked());
-      QCOMPARE(tabs->currentWidget(), document);
+      QCOMPARE(tabs->currentIndex(), documentIndex());
+      QCOMPARE(stack->currentWidget(), document);
       const QString capture = qEnvironmentVariable("PALEO_WORKSPACE_IMAGE_CAPTURE");
       if (!capture.isEmpty()) {
         QTest::qWait(400);
@@ -3518,7 +3642,7 @@ class TestUiShell : public QObject
       }
       focus->click();
       QVERIFY(!focus->isChecked());
-      QCOMPARE(tabs->currentWidget(), document);
+      QCOMPARE(stack->currentWidget(), document);
     }
 
     void promotedSeismicDocumentPreservesDockLayoutAndHorizonControl()

@@ -243,7 +243,7 @@ class PaleoMainWindow : public SARibbonMainWindow
     void restoreWindowState();
     void saveCanvasExtent();       // write current canvas extent into the project
     void restoreCanvasExtent();    // apply stored extent after project opens
-    void restoreViewSession(quint64 openedSession);
+    int restoreViewSession(quint64 openedSession); // 返回恢复出的文档数（W4 D7：为 0 才开看板）
 
     // Swap right-dock placeholder panels for the real page panels (§42.2),
     // bound to the workflow orchestrators. Call after AppContext assembly.

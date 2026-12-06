@@ -87,6 +87,7 @@ private slots:
   void documentNamesFollowTabOrder();
   void closeDocumentHonorsVetoAndRemoves();
   void currentChangedReportsDocumentIds();
+  void clickingCurrentDocumentTabReshowsIt();
 };
 
 void tst_WorkspaceDockDocuments::openPromotesDockContentOnceAndActivatesExisting()
@@ -624,6 +625,21 @@ void tst_WorkspaceDockDocuments::currentChangedReportsDocumentIds()
   f.tabs->setCurrentIndex(0);
   QCOMPARE(changed.count(), 2);
   QCOMPARE(changed.last().at(0).toString(), QString());
+}
+
+void tst_WorkspaceDockDocuments::clickingCurrentDocumentTabReshowsIt()
+{
+  Fixture f;
+  f.stack->addWidget(new QLabel(QStringLiteral("map"))); // 堆叠面板里另有一页
+  f.addSurface(QStringLiteral("data"));
+  QPointer<QWidget> content = new QLabel(QStringLiteral("doc"));
+  QVERIFY(f.docs.adoptDocument(QStringLiteral("preview:a"), content, QStringLiteral("A")));
+  QCOMPARE(f.stack->currentWidget(), content.data());
+
+  f.stack->setCurrentIndex(0); // 别处把堆叠面板拨到了地图（如 requestShowOnMainCanvas）
+  QVERIFY(f.stack->currentWidget() != content.data());
+  QVERIFY(QMetaObject::invokeMethod(f.tabs, "tabBarClicked", Q_ARG(int, 1)));
+  QCOMPARE(f.stack->currentWidget(), content.data()); // 重点击当前标签：画面跟回标签
 }
 
 QTEST_MAIN(tst_WorkspaceDockDocuments)

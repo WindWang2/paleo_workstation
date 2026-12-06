@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_data — 数据管理页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "workspacedockdocuments.h" // W4：看板让位给已开文档/会话恢复
 #include "workspacefocus.h"
 #include "pages/datagraphpage.h"
 #include "taskpanel.h"
@@ -370,8 +371,7 @@ void PaleoMainWindow::openDataGraph(const QString &asset, const QString &version
   m_previewTabs->openWorkspace(graph, tr("资料图谱"));
   if (lineage) graph->openLineage(asset, version);
   else graph->openRelations(asset, version, entity);
-  if (m_workspaceStack) m_workspaceStack->setCurrentWidget(m_previewTabs);
-}
+} // W4：资料图谱是中央文档（openWorkspace 已登记并激活），不再硬切堆叠面板
 void PaleoMainWindow::openTaskCenter() {
   if (!m_bottomDock) return;
   exitWorkspaceFocus(this);
@@ -414,12 +414,15 @@ void PaleoMainWindow::attachProjectDashboard(DataPage *dataPage, DataPreviewTabs
     // projectOpened 的同步槽先完成目录绑定；新建、同步打开与后台打开共用此入口。
     QTimer::singleShot(0, this, [this, dataPage, preview, session, page] {
       if (!m_projectSvc || m_projectSvc->sessionId() != session || m_projectSvc->projectPath().isEmpty()) return;
-      if (preview->tabCount() == 0 && currentPage() == page) { // 保留显式导航。
+      // W4 D7：先按会话恢复；恢复不出任何文档且页面没变才开看板（看板自己也是预览文档）。
+      const int restored = restoreViewSession(session);
+      // 已开过任何文档（含停靠文档）也视为显式导航：不把看板压到用户刚开的视图上。
+      const bool noDocuments = !m_workspaceDocuments || m_workspaceDocuments->documentNames().isEmpty();
+      if (restored == 0 && noDocuments && preview->tabCount() == 0 && currentPage() == page) {
         showPage(QStringLiteral("data"));
         preview->openProjectDashboard();
         dataPage->selectAsset(QStringLiteral("project_dashboard"));
       }
-      restoreViewSession(session); // D6：看板动作之后，不论看板有没有开
     });
   };
   connect(m_projectSvc, &QgisProjectService::projectOpened, this, schedule);

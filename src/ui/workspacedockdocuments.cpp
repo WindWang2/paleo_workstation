@@ -34,6 +34,10 @@ WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *st
   });
   connect(m_tabs, &QTabBar::tabCloseRequested, this, &WorkspaceDockDocuments::onCloseRequested);
   connect(m_tabs, &QTabBar::currentChanged, this, &WorkspaceDockDocuments::onCurrentChanged);
+  // 重点击当前标签不触发 currentChanged：画面被别处拨走（如 requestShowOnMainCanvas）时跟回标签。
+  connect(m_tabs, &QTabBar::tabBarClicked, this, [this](int index) {
+    if (index == m_tabs->currentIndex()) activate(index);
+  });
 }
 
 QString WorkspaceDockDocuments::key(int index) const

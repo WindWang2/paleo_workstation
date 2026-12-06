@@ -164,6 +164,10 @@ private slots:
     win.activateWindow();
     QCoreApplication::processEvents();
     QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("focus.qgz"))));
+    // W4：数据管理页没有固定标签；显式开一个预览文档（看板），标签条里才有两个标签可切。
+    auto *preview = win.findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+    QVERIFY(preview);
+    preview->openProjectDashboard();
     win.showPage(QStringLiteral("compose"));
     auto *tabs = win.findChild<QTabBar *>(QStringLiteral("visualizationTabs"));
     auto *left = win.findChild<PaleoDockWidget *>(QStringLiteral("layerTreeDock"));

@@ -4,9 +4,13 @@
 // 不接文档类（独立测试环境）时各入口仍是页内标签。资料页归中央区所有、关闭即销毁，
 // 销毁后由 documentClosed 收口登记；工作区页（资料图谱）不归文档类所有，关闭只摘标签。
 #include "datapreviewtabs.h"
+#include "../pages/datagraphpage.h"
 #include "../wellcomposite/wellcompositepanel.h"
 #include "../workspacedockdocuments.h"
 
+#include <QMenu>
+#include <QMetaMethod>
+#include <QRegularExpression>
 #include <QTabWidget>
 
 #include "datapreviewtabs_internal.h"
@@ -33,11 +37,17 @@ void DataPreviewTabs::setWorkspaceDocuments(WorkspaceDockDocuments *documents)
 {
   if (m_documents == documents)
     return;
+  if (m_documents)
+    disconnect(m_documents, nullptr, this, nullptr);
   m_documents = documents;
   if (!documents)
     return;
   connect(documents, &WorkspaceDockDocuments::currentChanged, this,
           &DataPreviewTabs::onDocumentCurrentChanged);
+  connect(documents, &WorkspaceDockDocuments::documentContextMenuRequested, this,
+          [this](const QString &id, const QPoint &globalPos) {
+            showGraphContextMenu(assetKeyForDocument(id), globalPos);
+          });
   connect(documents, &WorkspaceDockDocuments::documentClosed, this, [this](const QString &id) {
     const QString key = assetKeyForDocument(id);
     if (key.isEmpty())
@@ -51,20 +61,72 @@ void DataPreviewTabs::setWorkspaceDocuments(WorkspaceDockDocuments *documents)
   });
 }
 
+bool DataPreviewTabs::canRestoreDocumentById(const QString &id) const
+{
+  const QString key = assetKeyForDocument(id);
+  if (key.isEmpty())
+    return false;
+  if (key == QLatin1String("project_dashboard") || key == QLatin1String("survey_area"))
+    return true;
+  if (key == QLatin1String("graph"))
+    return m_workspacePages.contains(key) ||
+           isSignalConnected(QMetaMethod::fromSignal(&DataPreviewTabs::graphRequested));
+  if (key.startsWith(QLatin1String("model-well:"))) {
+    const QString number = key.mid(11);
+    static const QRegularExpression canonical(QStringLiteral("^[1-9][0-9]*$"));
+    if (!canonical.match(number).hasMatch())
+      return false;
+    bool ok = false;
+    const qlonglong modelWellId = number.toLongLong(&ok);
+    if (!ok || modelWellId <= 0 || QString::number(modelWellId) != number)
+      return false;
+    return m_doc && !m_doc->entityIdForModelWell(modelWellId).isEmpty();
+  }
+  if (!m_doc)
+    return false;
+  DataCatalog *catalog = m_doc->catalog();
+  return catalog && catalog->isOpen() && !catalog->assetById(key).id.isEmpty() &&
+         !catalog->currentVersion(key).id.isEmpty();
+}
+
 bool DataPreviewTabs::openDocumentById(const QString &id)
 {
   const QString key = assetKeyForDocument(id);
   if (key.isEmpty())
-    return false; // 不是预览文档
+    return false;
   if (key == QLatin1String("project_dashboard")) {
     openProjectDashboard();
-    return true;
+    return m_pageOfAsset.contains(key) &&
+           (!m_documents || m_documents->isDocumentOpen(id) || m_tabs->indexOf(m_pageOfAsset.value(key)) >= 0);
   }
   if (key == QLatin1String("survey_area")) {
     openSurveyArea();
-    return true;
+    return m_pageOfAsset.contains(key) &&
+           (!m_documents || m_documents->isDocumentOpen(id) || m_tabs->indexOf(m_pageOfAsset.value(key)) >= 0);
   }
-  openAsset(key); // 资料页：没有目录或资产不存在时开不出来
+  if (key == QLatin1String("graph")) {
+    if (QWidget *page = m_workspacePages.value(key)) {
+      // 关闭后的工作区页仍由 DataPage 持有：重新登记，不能再走 focusPage →
+      // openDocument → host opener，否则会递归重入。
+      showPageAsDocument(key, page, page->windowTitle().isEmpty() ? tr("资料图谱") : page->windowTitle(), false);
+      return !m_documents || m_documents->isDocumentOpen(id) || m_tabs->indexOf(page) >= 0;
+    }
+    emit graphRequested(QString(), QString());
+    QWidget *page = m_workspacePages.value(key);
+    return page && (!m_documents || m_documents->isDocumentOpen(id) || m_tabs->indexOf(page) >= 0);
+  }
+  if (key.startsWith(QLatin1String("model-well:"))) {
+    if (!canRestoreDocumentById(id))
+      return false;
+    const qlonglong modelWellId = key.mid(11).toLongLong();
+    const QString entityId = m_doc->entityIdForModelWell(modelWellId);
+    const QString name = m_doc->catalog()->entityById(entityId).name;
+    openModelWell(modelWellId, name);
+    return m_pageOfAsset.contains(key);
+  }
+  if (!canRestoreDocumentById(id))
+    return false;
+  openAsset(key);
   return m_pageOfAsset.contains(key);
 }
 
@@ -73,7 +135,7 @@ bool DataPreviewTabs::mayCloseDocument(const QString &id)
   const QString key = assetKeyForDocument(id);
   if (key.isEmpty())
     return true; // 不是预览文档：不替别人决定
-  QWidget *page = m_pageOfAsset.value(key);
+  const QPointer<QWidget> page = m_pageOfAsset.value(key);
   return !page || resolveUnsavedEdits(page);
 }
 
@@ -82,6 +144,35 @@ QString DataPreviewTabs::currentAssetKey() const
   if (m_documents)
     return assetKeyForDocument(m_documents->currentDocumentId());
   return assetIdAt(m_tabs->currentIndex());
+}
+
+bool DataPreviewTabs::activateLastPreview()
+{
+  if (!m_documents)
+    return false;
+  const QStringList keys = previewKeys();
+  if (keys.isEmpty())
+    return false;
+  return m_documents->openDocument(documentIdForAsset(keys.last()));
+}
+
+QString DataPreviewTabs::currentVersionId() const
+{
+  QWidget *page = currentPageWidget();
+  return page ? page->property("previewVersionId").toString() : QString();
+}
+
+QString DataPreviewTabs::previewTitle(const QString &key) const
+{
+  if (m_documents)
+    return m_documents->documentTitle(documentIdForAsset(key));
+  QWidget *page = m_pageOfAsset.value(key);
+  if (!page)
+    page = m_workspacePages.value(key);
+  if (!page)
+    return QString();
+  const int index = m_tabs->indexOf(page);
+  return index >= 0 ? m_tabs->tabText(index) : page->windowTitle();
 }
 
 QStringList DataPreviewTabs::previewKeys() const
@@ -141,17 +232,106 @@ void DataPreviewTabs::focusPage(const QString &key, QWidget *page)
   m_tabs->setCurrentIndex(m_tabs->indexOf(page));
 }
 
+void DataPreviewTabs::trackWorkspaceContext(QWidget *widget)
+{
+  auto *graph = qobject_cast<DataGraphPage *>(widget);
+  if (!graph || graph->property("paleo.graphContextTracked").toBool())
+    return;
+  graph->setProperty("paleo.graphContextTracked", true);
+  connect(graph, &DataGraphPage::assetFocusRequested, this, [this, graph](const QString &assetId) {
+    m_graphContext.insert(QStringLiteral("assetId"), assetId);
+    m_graphContext.insert(QStringLiteral("versionId"), QString());
+    m_graphContext.insert(QStringLiteral("entityId"), QString());
+    graph->setProperty("paleo.graph.assetId", assetId);
+    graph->setProperty("paleo.graph.versionId", QString());
+    graph->setProperty("paleo.graph.entityId", QString());
+  });
+  connect(graph, &DataGraphPage::versionFocusRequested, this,
+          [this, graph](const QString &assetId, const QString &versionId) {
+    m_graphContext.insert(QStringLiteral("assetId"), assetId);
+    m_graphContext.insert(QStringLiteral("versionId"), versionId);
+    m_graphContext.insert(QStringLiteral("entityId"), QString());
+    graph->setProperty("paleo.graph.assetId", assetId);
+    graph->setProperty("paleo.graph.versionId", versionId);
+    graph->setProperty("paleo.graph.entityId", QString());
+  });
+  connect(graph, &DataGraphPage::entityFocusRequested, this, [this, graph](const QString &entityId) {
+    m_graphContext.insert(QStringLiteral("assetId"), QString());
+    m_graphContext.insert(QStringLiteral("versionId"), QString());
+    m_graphContext.insert(QStringLiteral("entityId"), entityId);
+    graph->setProperty("paleo.graph.assetId", QString());
+    graph->setProperty("paleo.graph.versionId", QString());
+    graph->setProperty("paleo.graph.entityId", entityId);
+  });
+}
+
+void DataPreviewTabs::emitActivePreviewContext(const QString &key, QWidget *page)
+{
+  QVariantMap context;
+  context.insert(QStringLiteral("key"), key);
+  QString assetId;
+  QString versionId;
+  QString entityId;
+  if (key == QLatin1String("graph")) {
+    assetId = m_graphContext.value(QStringLiteral("assetId")).toString();
+    versionId = m_graphContext.value(QStringLiteral("versionId")).toString();
+    entityId = m_graphContext.value(QStringLiteral("entityId")).toString();
+  } else if (!key.isEmpty() && key != QLatin1String("project_dashboard") &&
+             key != QLatin1String("survey_area")) {
+    if (key.startsWith(QLatin1String("model-well:"))) {
+      if (m_doc)
+        entityId = m_doc->entityIdForModelWell(key.mid(11).toLongLong());
+    } else {
+      assetId = key;
+      if (m_doc)
+        entityId = m_doc->entityIdForAsset(key);
+    }
+    if (page)
+      versionId = page->property("previewVersionId").toString();
+  }
+  context.insert(QStringLiteral("assetId"), assetId);
+  context.insert(QStringLiteral("versionId"), versionId);
+  context.insert(QStringLiteral("entityId"), entityId);
+  emit activePreviewContextChanged(context);
+}
+
+void DataPreviewTabs::showGraphContextMenu(const QString &key, const QPoint &globalPos)
+{
+  if (key.isEmpty() || key == QLatin1String("project_dashboard") ||
+      key == QLatin1String("survey_area") || key == QLatin1String("graph") ||
+      key.startsWith(QLatin1String("model-well:")))
+    return;
+  QWidget *page = m_pageOfAsset.value(key);
+  const QString version = page ? page->property("previewVersionId").toString() : QString();
+  QMenu menu(this);
+  auto *graph = menu.addAction(tr("查看资料关联图谱"));
+  if (menu.exec(globalPos) == graph)
+    emit graphRequested(key, version);
+}
+
 void DataPreviewTabs::onDocumentCurrentChanged(const QString &id)
 {
-  const QString key = assetKeyForDocument(id);
-  QWidget *page = m_pageOfAsset.value(key);
-  if (!page)
-    return; // 工作区页（资料图谱）没有井高亮和版本上下文
-  focusWellIfNeeded(key, page);
   syncDetails();
-  const QString versionId = page->property("previewVersionId").toString();
-  if (!versionId.isEmpty())
-    emit versionContextChanged(key, versionId); // 数据列表跟随当前预览的版本（原页内标签接线）
+  const QString key = assetKeyForDocument(id);
+  if (key.isEmpty()) {
+    emitActivePreviewContext(key, nullptr);
+    return;
+  }
+  QWidget *page = m_pageOfAsset.value(key);
+  if (key == QLatin1String("graph")) {
+    page = m_workspacePages.value(key);
+    if (page) {
+      page->setProperty("paleo.graph.assetId", m_graphContext.value(QStringLiteral("assetId")));
+      page->setProperty("paleo.graph.versionId", m_graphContext.value(QStringLiteral("versionId")));
+      page->setProperty("paleo.graph.entityId", m_graphContext.value(QStringLiteral("entityId")));
+    }
+  } else if (page) {
+    focusWellIfNeeded(key, page);
+  }
+  emitActivePreviewContext(key, page);
+  const QString versionId = page ? page->property("previewVersionId").toString() : QString();
+  if (!versionId.isEmpty() && key != QLatin1String("graph"))
+    emit versionContextChanged(key, versionId);
 }
 
 bool DataPreviewTabs::resolveUnsavedEdits(QWidget *page)

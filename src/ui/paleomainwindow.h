@@ -509,7 +509,7 @@ public:
     // 属性断言起止。
     void flashHorizonLayer(QgsMapLayer *layer);
     // includeLargeVolumes 为 false 时跳过超过 2GB 的体。打开工程走这条，避免索引整卷大 SEG-Y。
-    void syncSeismicVolumeToDocks(bool includeLargeVolumes = true);
+    void syncSeismicVolumeToDocks(bool includeLargeVolumes = false);
     void attachSections(SeismicMapLink *link);
     void showTimeDepthAlignment(const QStringList &ids);
     void showInterpretationSelection(const QStringList &ids);
@@ -763,6 +763,7 @@ public:
                      std::function<QString()> disabledReason = {});
     QAction *bindActionCommand(QAction *action, const QString &commandId,
                                std::function<void(const QVariantMap &)> handler);
+    void bindPreviewMaximizeCommand(QAction *action, QToolButton *button, DataPreviewTabs *preview);
     QAction *routeCommand(QAction *action, const QString &commandId, const QVariantMap &params = {});
     bool triggerCommand(const QString &commandId, const QVariantMap &params = {});
     void bindProjectCommands();      // 文件菜单 / 起始页 / 右键菜单 / 页快捷键的处理器

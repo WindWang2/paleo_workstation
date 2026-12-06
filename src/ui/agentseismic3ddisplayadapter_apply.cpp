@@ -443,7 +443,7 @@ QJsonObject AgentSeismic3DDisplayAdapter::beginMutation(
     pending->changed = changed;
     pending->failedSlots = failedSlots;
     pending->requested = requested;
-    pending->visible = view.panel->isVisible();
+    pending->visible = viewVisible(view);
     pending->fallback = view.panel->isFallbackActive();
     pending->targetContentRevision = view.panel->agentBridge().contentRevision();
     const auto state = view.panel->agentBridge().state();

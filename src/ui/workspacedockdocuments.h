@@ -3,9 +3,11 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPoint>
 #include <QPointer>
 #include <QStringList>
 #include <QVariantMap>
+#include <QVector>
 #include <functional>
 
 class QDockWidget;
@@ -21,8 +23,9 @@ public:
     std::function<QString()> currentPage;
     std::function<void(const QString &pageId)> showPage;
     std::function<void()> showStartup;
-    std::function<bool(const QString &id)> openDocument; // 可选：没有工厂的标识交给宿主开（预览页）
-    std::function<bool(const QString &id)> mayClose;     // 可选：关标签前否决（未保存编辑询问）
+    std::function<bool(const QString &id)> canOpenDocument; // 可选：会话恢复前无副作用校验
+    std::function<bool(const QString &id)> openDocument;    // 可选：没有工厂的标识交给宿主开（预览页）
+    std::function<bool(const QString &id)> mayClose;        // 可选：关标签前否决（未保存编辑询问）
   };
   void setHost(const Host &host) { m_host = host; }
 
@@ -34,7 +37,8 @@ public:
   bool isDocumentOpen(const QString &name) const;
   QVariantList saveSession() const;
   int restoreSession(const QVariantList &session,
-                     const std::function<void(const QString &id)> &prepare = {});
+                     const std::function<void(const QString &id)> &prepare = {},
+                     const std::function<bool()> &cancel = {});
   void showSurface(const QString &surface, const QString &pageId, const QString &title,
                    const QString &mapTitle, bool projectOpen);
   bool activate(int index);
@@ -52,16 +56,32 @@ public:
   QString currentDocumentId() const;      // 当前标签是文档时返回标识，否则空
   QWidget *currentDocumentContent() const;
   bool closeDocument(const QString &name, bool askHost); // 关闭指定文档；askHost 时先问宿主
+  void userActivateCurrent(); // 用户明确激活当前文档（快捷键等），用于大体积按需加载
+  QString documentTitle(const QString &name) const;
+
+  struct DocumentState {
+    bool open = false;
+    bool visible = false;
+    quint64 generation = 0;
+  };
+  static DocumentState stateFor(const QWidget *widget);
 
 signals:
   void openFailed(const QString &name);
   void documentClosed(const QString &name); // 文档被关闭（销毁或退回原宿主）后发出
   void currentChanged(const QString &id);   // 当前标签切换：文档标识，面为空
+  void documentUserActivated(const QString &id); // 用户明确点击文档标签（含当前标签）
+  void documentContextMenuRequested(const QString &id, const QPoint &globalPos);
 
 private:
   void promote(QDockWidget *dock);
   void onCloseRequested(int index);
   void onCurrentChanged(int index);
+  void routeCurrent(int index, const QString &forcedPage = {});
+  bool selectAndActivate(int index);
+  void finishClose(int index, bool restoreVisibility, bool askHost);
+  void pruneGenerations();
+  quint64 nextGeneration(QWidget *content);
   void clear();
   QString key(int index) const;
   int indexOf(const QString &name) const;
@@ -79,4 +99,8 @@ private:
   Host m_host;
   QHash<QString, Document> m_documents;
   QHash<QString, std::function<QWidget *()>> m_factories;
+  QVector<QPair<QPointer<QWidget>, quint64>> m_generations;
+  quint64 m_nextDocumentGeneration = 1;
+  quint64 m_routeSerial = 0;
+  bool m_routing = false;
 };

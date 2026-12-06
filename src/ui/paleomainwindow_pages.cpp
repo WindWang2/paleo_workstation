@@ -208,7 +208,9 @@ void PaleoMainWindow::showPage(const QString &pageId)
   // 数据管理页是列表面（数据列表 + 中央预览文档），其余四页是画布面。井上
   // 图层状态不受影响——回到画布页照常看图。W4：数据页的中央区由文档类决定
   //（当前文档或地图），这里不再切到预览组件。
-  if (m_workspaceStack && (pageId != QLatin1String("data") || toMap))
+  if (m_workspaceStack &&
+      (pageId != QLatin1String("data") || toMap ||
+       (m_workspaceDocuments && m_workspaceDocuments->currentSurface() == QLatin1String("compose"))))
     m_workspaceStack->setCurrentIndex(pageId == QLatin1String("correlation") ? 2 : 0);
 
   if (m_projectSvc && !m_projectSvc->projectPath().isEmpty() && kEditingToolPages.contains(pageId))

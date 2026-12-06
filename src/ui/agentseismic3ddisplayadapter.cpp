@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QTimer>
 #include <QUuid>
 
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include "seismic3d/seismic3dviewpanel.h"
 #include "seismic3d/seismic3dviewportwidget_agent.h"
 #include "services/agentnavigationaccess.h"
+#include "workspacedockdocuments.h"
 
 namespace s3d = paleo::agent::seismic3ddisplay;
 
@@ -143,7 +145,10 @@ void AgentSeismic3DDisplayAdapter::registerPanel(seismic::Seismic3DViewPanel *pa
     auto *view = new View;
     view->panel = panel;
     view->viewRef = QStringLiteral("s3v-") + randomHex(16);
-    view->lastVisible = panel->isVisible();
+    const auto document = WorkspaceDockDocuments::stateFor(panel);
+    view->documentOpen = document.open;
+    view->documentGeneration = document.generation;
+    view->lastVisible = viewVisible(*view);
     panel->installEventFilter(this);
     hookBridge(*view);
     m_views.append(view);
@@ -174,29 +179,66 @@ void AgentSeismic3DDisplayAdapter::hookBridge(View &view) {
 bool AgentSeismic3DDisplayAdapter::eventFilter(QObject *watched, QEvent *event) {
     if (event->type() != QEvent::Show && event->type() != QEvent::Hide)
         return QObject::eventFilter(watched, event);
-    for (View *view : std::as_const(m_views)) {
-        if (view->panel != watched)
-            continue;
-        if (event->type() == QEvent::Hide) {
-            if (m_pending && m_pending->panel == view->panel)
-                finishPending(false, QStringLiteral("hidden"),
-                              QStringLiteral("view_hidden_before_presentation"));
-            restoreAll(*view);
-            view->lastVisible = false;
-            view->observedStateRevision = view->panel->agentBridge().state().stateRevision;
-        } else if (!view->lastVisible) {
-            view->lastVisible = true;
-            view->viewRef = QStringLiteral("s3v-") + randomHex(16);
-            view->contentRef.clear();
-            view->contentSerial = 0;
-            view->bases.clear();
-            view->owned.clear();
-            view->takenOver.clear();
-            view->observedStateRevision = view->panel->agentBridge().state().stateRevision;
+    const QPointer<seismic::Seismic3DViewPanel> panel = qobject_cast<seismic::Seismic3DViewPanel *>(watched);
+    if (!panel)
+        return QObject::eventFilter(watched, event);
+    const auto observe = [this, panel] {
+        for (View *view : std::as_const(m_views)) {
+            if (view->panel == panel) {
+                observeVisibility(*view);
+                break;
+            }
         }
-        break;
-    }
+    };
+    if (!WorkspaceDockDocuments::stateFor(panel).open)
+        observe(); // 原生停靠（含提升后释放）：保留每次 Hide/Show 的同步语义
+    else
+        QTimer::singleShot(0, this, observe); // 中央标签：读取切换后的最终状态
     return QObject::eventFilter(watched, event);
+}
+
+bool AgentSeismic3DDisplayAdapter::viewVisible(const View &view) const {
+    if (!view.panel)
+        return false;
+    return WorkspaceDockDocuments::stateFor(view.panel).visible;
+}
+
+void AgentSeismic3DDisplayAdapter::invalidateLifetime(View &view) {
+    if (!view.panel)
+        return;
+    view.viewRef = QStringLiteral("s3v-") + randomHex(16);
+    view.contentRef.clear();
+    view.contentSerial = 0;
+    view.bases.clear();
+    view.owned.clear();
+    view.takenOver.clear();
+    view.observedStateRevision = view.panel->agentBridge().state().stateRevision;
+}
+
+void AgentSeismic3DDisplayAdapter::observeVisibility(View &view) {
+    if (!view.panel)
+        return;
+    const auto document = WorkspaceDockDocuments::stateFor(view.panel);
+    const bool lifetimeChanged = document.generation != view.documentGeneration ||
+                                 document.open != view.documentOpen;
+    const bool native = !document.open;
+    if (lifetimeChanged || (native && document.visible && !view.lastVisible)) {
+        if (m_pending && m_pending->panel == view.panel)
+            finishPending(false, QStringLiteral("hidden"),
+                          QStringLiteral("view_hidden_before_presentation"));
+        restoreAll(view);
+        invalidateLifetime(view);
+    } else if (!document.visible && view.lastVisible && native) {
+        // 原生停靠面板真的隐藏：沿用失败/还原语义。中央标签隐藏只更新可见事实，
+        // 句柄与归属保留；在途 patch 由 pollPending 按 applied/view_hidden 收口。
+        if (m_pending && m_pending->panel == view.panel)
+            finishPending(false, QStringLiteral("hidden"),
+                          QStringLiteral("view_hidden_before_presentation"));
+        restoreAll(view);
+    }
+    view.lastVisible = document.visible;
+    view.documentOpen = document.open;
+    view.documentGeneration = document.generation;
 }
 
 void AgentSeismic3DDisplayAdapter::syncViews() {
@@ -273,6 +315,9 @@ QJsonObject AgentSeismic3DDisplayAdapter::precheck(const QString &viewRef,
         return errorResult(QStringLiteral("invalid_view_ref"), QStringLiteral("view_ref"));
     if (!found->panel)
         return errorResult(QStringLiteral("view_closed"), QStringLiteral("view_ref"));
+    observeVisibility(*found);
+    if (found->viewRef != viewRef)
+        return errorResult(QStringLiteral("invalid_view_ref"), QStringLiteral("view_ref"));
     syncContent(*found);
     const QString currentContent = found->contentRef;
     if (currentContent.isEmpty() && !allowEmptyContent)
@@ -391,6 +436,8 @@ QJsonObject AgentSeismic3DDisplayAdapter::list(const QJsonObject &request) {
     syncViews();
     if (m_views.isEmpty())
         return errorResult(QStringLiteral("seismic3d_display_provider_unavailable"));
+    for (View *view : std::as_const(m_views))
+        if (view->panel) observeVisibility(*view); // 先稳定生命周期，再签列表游标
     QStringList refs;
     for (View *view : std::as_const(m_views))
         refs << view->viewRef;
@@ -417,7 +464,7 @@ QJsonObject AgentSeismic3DDisplayAdapter::list(const QJsonObject &request) {
         const auto state = view->panel->agentBridge().state();
         QJsonObject item{
             {QStringLiteral("view_ref"), view->viewRef},
-            {QStringLiteral("visible"), state.visible},
+            {QStringLiteral("visible"), viewVisible(*view)},
             {QStringLiteral("state"), stateName(state)},
             {QStringLiteral("backend"), state.backend},
             {QStringLiteral("loaded"), state.loaded},
@@ -658,7 +705,7 @@ QJsonObject AgentSeismic3DDisplayAdapter::viewFacts(View &view) const {
         {QStringLiteral("view_ref"), view.viewRef},
         {QStringLiteral("state"), stateName(state)},
         {QStringLiteral("backend"), state.backend},
-        {QStringLiteral("visible"), state.visible},
+        {QStringLiteral("visible"), viewVisible(view)},
         {QStringLiteral("busy"), state.busy},
         {QStringLiteral("loaded"), state.loaded},
         {QStringLiteral("source_bound"), state.sourceBound},

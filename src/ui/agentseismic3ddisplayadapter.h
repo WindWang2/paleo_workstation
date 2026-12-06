@@ -65,6 +65,8 @@ private:
         quint64 contentSerial = 0;
         quint64 observedStateRevision = 0;
         bool lastVisible = false;
+        bool documentOpen = false;
+        quint64 documentGeneration = 0;
         bool bridgeHooked = false;
         QHash<QString, seismic::AgentSeismic3DPanelState> bases;
         QSet<QString> owned;
@@ -96,6 +98,9 @@ private:
 
     void syncViews();
     View *viewByRef(const QString &viewRef);
+    bool viewVisible(const View &view) const;
+    void observeVisibility(View &view);
+    void invalidateLifetime(View &view);
     void hookBridge(View &view);
     void syncContent(View &view);
     QString contentRefFor(View &view);

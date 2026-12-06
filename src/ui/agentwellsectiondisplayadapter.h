@@ -62,6 +62,8 @@ private:
     quint64 contentSerial = 0;
     quint64 frameSerial = 0;
     bool lastVisible = false;
+    bool documentOpen = false;
+    quint64 documentGeneration = 0;
 
     QStringList wellRefs;
     QHash<QString, int> wellIndexByRef;
@@ -79,7 +81,9 @@ private:
   void syncViews();
   View *viewByRef(const QString &viewRef);
   bool eventFilter(QObject *watched, QEvent *event) override;
+  bool viewVisible(const View &view) const;
   void observeVisibility(View &view);
+  void invalidateLifetime(View &view);
   void syncContentHandles(View &view);
   QString contentRefFor(View &view);
   QString frameRefFor(View &view);

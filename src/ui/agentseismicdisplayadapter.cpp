@@ -3,6 +3,7 @@
 #include "seismicsection/seismicsection_agentdisplay.h"
 #include "seismicsection/seismicsectiondockwidget.h"
 #include "services/agentnavigationaccess.h" // sanitizeModelText（路径折叠）
+#include "workspacedockdocuments.h"
 
 #include <QCryptographicHash>
 #include <QEvent>
@@ -250,6 +251,8 @@ struct AgentSeismicDisplayAdapter::View {
     QString contentRef;
     quint64 contentSerial = 0;
     bool lastVisible = false;
+    bool documentOpen = false;
+    quint64 documentGeneration = 0;
 };
 
 AgentSeismicDisplayAdapter::AgentSeismicDisplayAdapter(seismic::SeismicSectionDockWidget *dock,
@@ -299,6 +302,9 @@ void AgentSeismicDisplayAdapter::registerDock(seismic::SeismicSectionDockWidget 
     view->dock = dock;
     view->content = dock->widget();
     view->viewRef = QStringLiteral("sv-") + randomHex(sd::kHandleHexLength);
+    const auto document = WorkspaceDockDocuments::stateFor(view->content);
+    view->documentOpen = document.open;
+    view->documentGeneration = document.generation;
     view->lastVisible = viewVisible(*view);
     dock->installEventFilter(this);
     if (view->content)
@@ -314,14 +320,19 @@ bool AgentSeismicDisplayAdapter::eventFilter(QObject *watched, QEvent *event) {
         if (view->dock != watched && view->content != watched)
             continue;
         const QPointer<seismic::SeismicSectionDockWidget> dock = view->dock;
-        QTimer::singleShot(0, this, [this, dock] {
+        const auto observe = [this, dock] {
             for (View *candidate : std::as_const(m_views)) {
                 if (candidate->dock == dock) {
                     observeVisibility(*candidate);
                     break;
                 }
             }
-        });
+        };
+        QWidget *stateWidget = view->content ? view->content.data() : qobject_cast<QWidget *>(watched);
+        if (!WorkspaceDockDocuments::stateFor(stateWidget).open)
+            observe(); // 原生停靠（含提升后释放）：保留每次 Hide/Show 的同步语义
+        else
+            QTimer::singleShot(0, this, observe); // 中央标签：读取切换后的最终状态
         break;
     }
     return QObject::eventFilter(watched, event);
@@ -344,19 +355,27 @@ bool AgentSeismicDisplayAdapter::viewVisible(const View &view) const
 {
     if (!view.dock)
         return false;
-    if (view.dock->property("workspaceCentralDocument").toBool() && view.content)
-        return view.content->isVisible();
+    if (view.content)
+        return WorkspaceDockDocuments::stateFor(view.content).visible;
     return view.dock->isVisible();
 }
 
 void AgentSeismicDisplayAdapter::observeVisibility(View &view) {
-    const bool visible = viewVisible(view);
-    // 关闭重开 = 新视图实例：旧 view_ref 与 content_ref 失效
-    if (visible && !view.lastVisible) {
+    if (!view.dock)
+        return;
+    const auto document = WorkspaceDockDocuments::stateFor(view.content);
+    const bool lifetimeChanged = document.generation != view.documentGeneration ||
+                                 document.open != view.documentOpen;
+    const bool native = !document.open;
+    // 关闭重开或中央文档释放 = 新视图实例；普通中央标签隐藏只更新可见事实。
+    if (lifetimeChanged || (native && document.visible && !view.lastVisible)) {
         view.viewRef = QStringLiteral("sv-") + randomHex(sd::kHandleHexLength);
         view.contentRef.clear();
+        view.contentSerial = 0;
     }
-    view.lastVisible = visible;
+    view.lastVisible = document.visible;
+    view.documentOpen = document.open;
+    view.documentGeneration = document.generation;
 }
 
 QString AgentSeismicDisplayAdapter::contentRefFor(View &view) {
@@ -425,6 +444,8 @@ QJsonObject AgentSeismicDisplayAdapter::list(const QJsonObject &request) {
     syncViews();
     if (m_views.isEmpty())
         return result(false, QStringLiteral("seismic_display_provider_unavailable"));
+    for (View *view : std::as_const(m_views))
+        if (view->dock) observeVisibility(*view); // 先稳定生命周期，再签列表游标
     QStringList refs;
     for (View *view : std::as_const(m_views))
         refs << view->viewRef;
@@ -448,7 +469,6 @@ QJsonObject AgentSeismicDisplayAdapter::list(const QJsonObject &request) {
     const int end = int(std::min<qsizetype>(m_views.size(), qsizetype(offset) + pageSize));
     for (int i = offset; i < end; ++i) {
         View *view = m_views.at(i);
-        observeVisibility(*view);
         if (view->dock->agentDisplay())
             view->dock->agentDisplay()->syncUserDrift();
         AgentDisplay *agent = view->dock->agentDisplay();
@@ -786,7 +806,11 @@ QJsonObject AgentSeismicDisplayAdapter::selectOutcome(const QString &viewRef, bo
     View *view = viewByRef(viewRef);
     if (!view)
         return result(false, QStringLiteral("view_closed"), {{QStringLiteral("status"), QStringLiteral("cancelled")}});
+    const QString requestedRef = view->viewRef;
     observeVisibility(*view);
+    if (view->viewRef != requestedRef)
+        return result(false, QStringLiteral("invalid_view_ref"),
+                      {{QStringLiteral("status"), QStringLiteral("cancelled")}});
     AgentDisplay *agent = view->dock->agentDisplay();
     QJsonObject facts{{QStringLiteral("view_ref"), view->viewRef},
                        {QStringLiteral("displayed"), displayedJson(agent->content())},

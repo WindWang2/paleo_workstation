@@ -4,6 +4,7 @@
 // 真源在 shortcuts/shortcutcatalog（main.page.<页 id> / main.page.next/prev）；
 // buildRibbon 在页签创建后、tab 切换接线前调用（原行序）。
 #include "paleomainwindow.h"
+#include "workspacedockdocuments.h"
 
 #include "pages/pageshared.h"        // kPageIds（页序 = 工作流链序）
 #include "shortcuts/shortcutcatalog.h" // 方向63：快捷键中央注册表
@@ -32,6 +33,7 @@ void PaleoMainWindow::registerPageShortcuts()
       if (!m_visualizationTabs || m_visualizationTabs->count() == 0) return;
       const int n = m_visualizationTabs->count();
       m_visualizationTabs->setCurrentIndex((m_visualizationTabs->currentIndex() + step + n) % n);
+      if (m_workspaceDocuments) m_workspaceDocuments->userActivateCurrent();
     };
     auto *nextSc = paleo::shortcuts::bindShortcut(QStringLiteral("main.page.next"), this);
     nextSc->setObjectName(QStringLiteral("pageShortcut.next"));

@@ -2,6 +2,7 @@
 // W4：DataPreviewTabs 接上 WorkspaceDockDocuments 后，预览页是中央标签条上的文档
 // （docs/planning/VIEW_DOCUMENT_TABS_W4_PLAN.md §4.2）。不接文档类时保持自带标签条。
 #include "../src/ui/datapreview/datapreviewtabs.h"
+#include "../src/ui/pages/datagraphpage.h"
 #include "../src/ui/workspacedockdocuments.h"
 
 #include <QLabel>
@@ -41,6 +42,11 @@ private slots:
   void workspacePageIsHiddenNotDeletedAndReused();
   void mayCloseDocumentAnswerForMissingAndWorkspacePages();
   void openDocumentByIdReopensKnownKeys();
+  void openDocumentByIdRestoresGraphWorkspaceThroughRequest();
+  void closedGraphDocumentReopensWithoutRecursion();
+  void graphFocusContextSurvivesTabRoundTrip();
+  void activateLastPreviewFocusesLatestDocument();
+  void contextApisFollowCentralDocuments();
   void standaloneModeKeepsInnerTabs();
 };
 
@@ -61,7 +67,8 @@ void tst_DataPreviewDocuments::dashboardBecomesCentralDocumentAndCloses()
 
   QPointer<QWidget> guard(page);
   QVERIFY(QMetaObject::invokeMethod(&f.tabs, "tabCloseRequested", Q_ARG(int, 0)));
-  QVERIFY(guard.isNull()); // 资料页归中央区所有：关闭即销毁
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  QVERIFY(guard.isNull()); // 资料页归中央区所有：关闭后延迟销毁
   QCOMPARE(closed.count(), 1);
   QCOMPARE(f.tabs.count(), 0);
   QCOMPARE(f.preview.tabCount(), 0);
@@ -127,10 +134,94 @@ void tst_DataPreviewDocuments::openDocumentByIdReopensKnownKeys()
   Fixture f;
   QVERIFY(f.preview.openDocumentById(QStringLiteral("preview:project_dashboard")));
   QCOMPARE(f.tabs.count(), 1);
+  QSignalSpy graph(&f.preview, &DataPreviewTabs::graphRequested);
   QVERIFY(!f.preview.openDocumentById(QStringLiteral("preview:graph"))); // 没有可重开的页
+  QCOMPARE(graph.count(), 1);
+  QCOMPARE(f.tabs.count(), 1);
   QVERIFY(!f.preview.openDocumentById(QStringLiteral("seismicSectionDock"))); // 不是预览文档
   QVERIFY(!f.preview.openDocumentById(QStringLiteral("preview:ast-1"))); // 没有目录：开不了
   QCOMPARE(f.tabs.count(), 1);
+}
+
+void tst_DataPreviewDocuments::openDocumentByIdRestoresGraphWorkspaceThroughRequest()
+{
+  Fixture f;
+  QSignalSpy graph(&f.preview, &DataPreviewTabs::graphRequested);
+  connect(&f.preview, &DataPreviewTabs::graphRequested, &f.preview,
+          [&f](const QString &, const QString &) {
+            f.preview.openWorkspace(new QLabel(QStringLiteral("graph")), QStringLiteral("资料图谱"));
+          });
+  QVERIFY(f.preview.openDocumentById(QStringLiteral("preview:graph")));
+  QCOMPARE(graph.count(), 1);
+  QCOMPARE(f.tabs.count(), 1);
+  QCOMPARE(f.documentAt(0), QStringLiteral("preview:graph"));
+  QCOMPARE(f.preview.currentAssetKey(), QStringLiteral("graph"));
+}
+
+void tst_DataPreviewDocuments::closedGraphDocumentReopensWithoutRecursion()
+{
+  Fixture f;
+  QPointer<QWidget> graph = new QLabel(QStringLiteral("graph"));
+  f.preview.openWorkspace(graph, QStringLiteral("资料图谱"));
+  connect(&f.preview, &DataPreviewTabs::graphRequested, &f.preview,
+          [&f, graph](const QString &, const QString &) {
+            f.preview.openWorkspace(graph, QStringLiteral("资料图谱"));
+          });
+  QVERIFY(QMetaObject::invokeMethod(&f.tabs, "tabCloseRequested", Q_ARG(int, 0)));
+  QVERIFY(!graph.isNull());
+  QVERIFY(f.preview.openDocumentById(QStringLiteral("preview:graph")));
+  QCOMPARE(f.tabs.count(), 1);
+  QVERIFY(f.stack.currentWidget() == graph);
+}
+
+void tst_DataPreviewDocuments::graphFocusContextSurvivesTabRoundTrip()
+{
+  Fixture f;
+  auto *graph = new DataGraphPage;
+  f.preview.openWorkspace(graph, QStringLiteral("资料图谱"));
+  emit graph->versionFocusRequested(QStringLiteral("ast-1"), QStringLiteral("ver-1"));
+  f.preview.openProjectDashboard();
+  QSignalSpy context(&f.preview, &DataPreviewTabs::activePreviewContextChanged);
+  f.tabs.setCurrentIndex(0);
+  QCOMPARE(context.count(), 1);
+  QVariantMap payload = context.first().at(0).toMap();
+  QCOMPARE(payload.value(QStringLiteral("assetId")).toString(), QStringLiteral("ast-1"));
+  QCOMPARE(payload.value(QStringLiteral("versionId")).toString(), QStringLiteral("ver-1"));
+  f.tabs.setCurrentIndex(1);
+  f.tabs.setCurrentIndex(0);
+  payload = context.last().at(0).toMap();
+  QCOMPARE(payload.value(QStringLiteral("assetId")).toString(), QStringLiteral("ast-1"));
+  QCOMPARE(payload.value(QStringLiteral("versionId")).toString(), QStringLiteral("ver-1"));
+}
+
+void tst_DataPreviewDocuments::activateLastPreviewFocusesLatestDocument()
+{
+  Fixture f;
+  f.preview.openProjectDashboard();
+  f.preview.openWorkspace(new QLabel(QStringLiteral("graph")), QStringLiteral("资料图谱"));
+  f.tabs.setCurrentIndex(0);
+  QVERIFY(f.preview.activateLastPreview());
+  QCOMPARE(f.tabs.currentIndex(), 1);
+  QCOMPARE(f.preview.currentAssetKey(), QStringLiteral("graph"));
+}
+
+void tst_DataPreviewDocuments::contextApisFollowCentralDocuments()
+{
+  Fixture f;
+  f.preview.openProjectDashboard();
+  f.preview.openWorkspace(new QLabel(QStringLiteral("graph")), QStringLiteral("资料图谱"));
+  QCOMPARE(f.preview.previewTitle(QStringLiteral("project_dashboard")), QStringLiteral("工区看板"));
+  QCOMPARE(f.preview.previewTitle(QStringLiteral("graph")), QStringLiteral("资料图谱"));
+  QVERIFY(f.preview.currentVersionId().isEmpty());
+  QSignalSpy context(&f.preview, &DataPreviewTabs::activePreviewContextChanged);
+  f.tabs.setCurrentIndex(0);
+  QCOMPARE(context.count(), 1);
+  QCOMPARE(context.first().at(0).toMap().value(QStringLiteral("key")).toString(),
+           QStringLiteral("project_dashboard"));
+  f.tabs.setCurrentIndex(1);
+  QCOMPARE(context.count(), 2);
+  QCOMPARE(context.last().at(0).toMap().value(QStringLiteral("key")).toString(),
+           QStringLiteral("graph"));
 }
 
 void tst_DataPreviewDocuments::standaloneModeKeepsInnerTabs()

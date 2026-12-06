@@ -1,11 +1,16 @@
 // 层：测试壳
 #include <QtEndian>
 #include <QFile>
+#include <QDockWidget>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QMainWindow>
 #include <QSettings>
+#include <QStackedWidget>
+#include <QTabBar>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QVBoxLayout>
 
 #include <cmath>
 #include <cstring>
@@ -17,8 +22,10 @@
 #include "services/seismictaskservice.h"
 #include "services/fspathutils.h"
 #include "ui/agentseismic3ddisplayadapter.h"
+#include "ui/seismic3d/seismic3dcolormap.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"
 #include "ui/seismic3d/seismic3dviewportwidget.h"
+#include "ui/workspacedockdocuments.h"
 
 using namespace seismic;
 
@@ -392,6 +399,126 @@ private slots:
             [](QJsonObject) {});
         QCOMPARE(stale.value(QStringLiteral("code")).toString(), QStringLiteral("stale_row_ref"));
         Q_UNUSED(service);
+    }
+
+    void centralDocumentLifetimeKeepsHandlesUntilRelease()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("m5-central.sgy"));
+        QVERIFY(writeM5Segy(path));
+        auto volume = loadVolume(path);
+        QVERIFY(volume);
+        PaleoTaskService tasks;
+        SeismicTaskService service(&tasks);
+        auto *panel = new Seismic3DViewPanel; // dock/window 持有，避免栈对象被二次删除
+        panel->setTaskService(&service);
+        panel->setVolume(volume);
+        panel->setInline(1001);
+        panel->setCrossline(2002);
+        panel->setTimeSample(16);
+        AgentSeismic3DSourceBinding binding;
+        binding.hostLoadGeneration = 1;
+        binding.assetId = QStringLiteral("asset-central");
+        binding.versionId = QStringLiteral("version-central");
+        binding.volumeIdentity = volume.get();
+        panel->agentBridge().bindSource(binding);
+        QTRY_VERIFY_WITH_TIMEOUT(panel->agentBridge().state().planes[0].ready &&
+                                     panel->agentBridge().state().planes[1].ready &&
+                                     panel->agentBridge().state().planes[2].ready,
+                                 15000);
+        const QString baseColor = panel->agentBridge().state().colorMap.name();
+        QString targetColor = Seismic3DColorMap::presetNames().first();
+        if (targetColor == baseColor)
+            targetColor = Seismic3DColorMap::presetNames().last();
+
+        QMainWindow window;
+        auto *tabs = new QTabBar;
+        auto *stack = new QStackedWidget;
+        auto *central = new QWidget;
+        auto *layout = new QVBoxLayout(central);
+        layout->addWidget(tabs);
+        layout->addWidget(stack);
+        window.setCentralWidget(central);
+        tabs->setTabsClosable(true);
+        const int surface = tabs->addTab(QStringLiteral("data"));
+        tabs->setTabData(surface, QVariantMap{{QStringLiteral("surface"), QStringLiteral("data")},
+                                             {QStringLiteral("page"), QStringLiteral("data")}});
+        auto *dock = new QDockWidget(QStringLiteral("3D"), &window);
+        dock->setObjectName(QStringLiteral("seismic3dDock"));
+        dock->setWidget(panel);
+        window.addDockWidget(Qt::RightDockWidgetArea, dock);
+        dock->hide();
+        AgentSeismic3DDisplayAdapter adapter(panel); // 声明在 window 后，先于 window 析构
+        WorkspaceDockDocuments::Host host;
+        host.currentPage = [] { return QStringLiteral("data"); };
+        host.showPage = [](const QString &) {};
+        host.showStartup = [] {};
+        WorkspaceDockDocuments documents(tabs, stack, host);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        WorkspaceDockDocuments::open(&window, dock);
+        QTRY_VERIFY_WITH_TIMEOUT(([&] {
+            const auto state = panel->agentBridge().state();
+            return state.glReady || state.fallbackActive;
+        })(), 15000);
+
+        const QString viewRef = adapter.list({}).value(QStringLiteral("views")).toArray()
+                                    .first().toObject().value(QStringLiteral("view_ref")).toString();
+        QJsonObject get = adapter.get(viewRef, {});
+        QVERIFY(get.value(QStringLiteral("ok")).toBool());
+        const QString contentRef = references(get).value(QStringLiteral("content_ref")).toString();
+        QVERIFY(adapter.get(viewRef, {}).value(QStringLiteral("view")).toObject()
+                    .value(QStringLiteral("visible")).toBool());
+        bool done = false;
+        QJsonObject receipt;
+        const QJsonObject accepted = adapter.setRender(
+            viewRef, contentRef, get.value(QStringLiteral("state_token")).toString(),
+            QJsonObject{{QStringLiteral("colormap"), QJsonObject{{QStringLiteral("preset"), targetColor}}}},
+            [&done, &receipt](QJsonObject value) { receipt = value; done = true; });
+        if (accepted.value(QStringLiteral("status")).toString() == QLatin1String("unchanged")) {
+            receipt = accepted;
+            done = true;
+        } else {
+            QVERIFY2(accepted.isEmpty() || accepted.value(QStringLiteral("ok")).toBool(),
+                     qPrintable(QJsonDocument(accepted).toJson(QJsonDocument::Compact)));
+        }
+        QTRY_VERIFY_WITH_TIMEOUT(done, 5000);
+        QVERIFY2(receipt.value(QStringLiteral("ok")).toBool(),
+                 qPrintable(QJsonDocument(receipt).toJson(QJsonDocument::Compact)));
+        QCOMPARE(adapter.get(viewRef, {}).value(QStringLiteral("view")).toObject()
+                     .value(QStringLiteral("overrides")).toObject()
+                     .value(QStringLiteral("owned")).toArray().size(), 1);
+
+        tabs->setCurrentIndex(surface);
+        QTest::qWait(20);
+        QJsonObject hidden = adapter.get(viewRef, {});
+        QVERIFY(hidden.value(QStringLiteral("ok")).toBool());
+        QCOMPARE(hidden.value(QStringLiteral("view")).toObject().value(QStringLiteral("view_ref")).toString(),
+                 viewRef);
+        QCOMPARE(hidden.value(QStringLiteral("view")).toObject().value(QStringLiteral("content_ref")).toString(),
+                 contentRef);
+        QCOMPARE(hidden.value(QStringLiteral("view")).toObject().value(QStringLiteral("visible")).toBool(), false);
+        QCOMPARE(hidden.value(QStringLiteral("view")).toObject()
+                     .value(QStringLiteral("overrides")).toObject()
+                     .value(QStringLiteral("owned")).toArray().size(), 1);
+
+        tabs->setCurrentIndex(1);
+        QTest::qWait(20);
+        QJsonObject shown = adapter.get(viewRef, {});
+        QVERIFY(shown.value(QStringLiteral("ok")).toBool());
+        QCOMPARE(shown.value(QStringLiteral("view")).toObject().value(QStringLiteral("view_ref")).toString(), viewRef);
+        QCOMPARE(shown.value(QStringLiteral("view")).toObject().value(QStringLiteral("content_ref")).toString(), contentRef);
+        QCOMPARE(shown.value(QStringLiteral("view")).toObject().value(QStringLiteral("visible")).toBool(), true);
+
+        tabs->setCurrentIndex(surface); // 隐藏的非当前文档关闭：不依赖 Show/Hide 也要失效
+        QTest::qWait(20);
+        documents.release(1, true);
+        tabs->removeTab(1);
+        QTest::qWait(20);
+        QVERIFY(!adapter.get(viewRef, {}).value(QStringLiteral("ok")).toBool());
+        QCOMPARE(adapter.get(viewRef, {}).value(QStringLiteral("code")).toString(),
+                 QStringLiteral("invalid_view_ref"));
+        QCOMPARE(panel->agentBridge().state().colorMap.name(), baseColor);
     }
 
     void propertyPayloadRejectsDisplayMutation()

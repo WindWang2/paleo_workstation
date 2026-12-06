@@ -71,7 +71,37 @@ void relayoutRibbonCategories(SARibbonBar *bar) {
   PaleoRibbon::enableAdaptiveCollapse(bar);
   PaleoRibbon::enableTitleRowFit(bar); // 标题行页签优先
 }
+
+void wirePreviewMaximize(QAction *action, DataPreviewTabs *preview,
+                         WorkspaceDockDocuments *documents)
+{
+  const auto sync = [action, preview] {
+    const bool any = preview->tabCount() > 0;
+    action->setEnabled(any);
+    action->setToolTip(any ? PaleoMainWindow::tr("预览占满数据面（数据列表与右侧面板隐藏）")
+                           : PaleoMainWindow::tr("先在数据列表里选一条数据打开预览"));
+  };
+  if (documents) {
+    QObject::connect(documents, &WorkspaceDockDocuments::currentChanged, action, sync);
+    QObject::connect(documents, &WorkspaceDockDocuments::documentClosed, action, sync,
+                     Qt::QueuedConnection); // removeTab 后再读 tabCount
+  }
+  sync();
+}
 } // namespace
+
+void PaleoMainWindow::bindPreviewMaximizeCommand(QAction *action, QToolButton *button,
+                                                 DataPreviewTabs *preview)
+{
+  bindActionCommand(action, QStringLiteral("data.preview.maximize"),
+                    [button = QPointer<QToolButton>(button), preview = QPointer<DataPreviewTabs>(preview)](
+                        const QVariantMap &params) {
+    if (preview && preview->tabCount() > 0)
+      preview->activateLastPreview();
+    if (button)
+      button->setChecked(CommandActionBinder::targetChecked(params, button->isChecked()));
+  });
+}
 
 void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
                                         ConstraintPage *constraint, ComposePage *compose,
@@ -261,33 +291,23 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     auto *maxBtn = m_previewTabs
                        ? m_previewTabs->findChild<QToolButton *>(QStringLiteral("previewMaxButton"))
                        : nullptr;
-    auto *inner = m_previewTabs
-                      ? m_previewTabs->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs"))
-                      : nullptr;
-    if (maxBtn && inner)
+    auto *preview = m_previewTabs;
+    auto *documents = m_workspaceDocuments;
+    if (maxBtn && preview)
     {
       SARibbonPanel *vp = panel(cat, tr("数据预览"), "ribbonPanel.data.preview");
       QAction *maxAct = newAction(tr("最大化预览"), PaleoIcons::maximize(), QString(),
                                   "ribbonPreviewMaximize");
       maxAct->setCheckable(true);
       maxAct->setWhatsThis(tr("预览占满数据面（数据列表与右侧面板隐藏）"));
-      commandAction(maxAct, "data.preview.maximize", [maxBtn = QPointer<QToolButton>(maxBtn)](const QVariantMap &p) {
-        if (maxBtn) maxBtn->setChecked(CommandActionBinder::targetChecked(p, maxBtn->isChecked())); // 缺 checked = 取反
-      });
+      bindPreviewMaximizeCommand(maxAct, maxBtn, preview);
       connect(maxBtn, &QAbstractButton::toggled, maxAct, [maxAct](bool on) {
         maxAct->setChecked(on);
         maxAct->setText(on ? tr("还原预览") : tr("最大化预览"));
         maxAct->setIcon(on ? PaleoIcons::restore() : PaleoIcons::maximize());
       });
       // 没有打开的预览时不可用（禁用必带原因，§35）。
-      const auto syncMax = [maxAct, inner] {
-        const bool any = inner->count() > 0;
-        maxAct->setEnabled(any);
-        maxAct->setToolTip(any ? tr("预览占满数据面（数据列表与右侧面板隐藏）")
-                               : tr("先在数据列表里选一条数据打开预览"));
-      };
-      connect(inner, &QTabWidget::currentChanged, maxAct, syncMax);
-      syncMax();
+      wirePreviewMaximize(maxAct, preview, documents);
       addLarge(vp, maxAct);
     }
 
@@ -417,7 +437,7 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
 void PaleoMainWindow::bindSeismicViewCommands()
 {
   bindCommand(QStringLiteral("view.seismic3d"), [this](const QVariantMap &) {
-    syncSeismicVolumeToDocks();
+    syncSeismicVolumeToDocks(true);
     if (!m_seismic3dDock)
       return;
     WorkspaceDockDocuments::open(this, m_seismic3dDock);
@@ -427,7 +447,7 @@ void PaleoMainWindow::bindSeismicViewCommands()
     }
   });
   bindCommand(QStringLiteral("view.seismic2d"), [this](const QVariantMap &) {
-    syncSeismicVolumeToDocks();
+    syncSeismicVolumeToDocks(true);
     WorkspaceDockDocuments::open(this, m_seismicSectionDock);
   });
 }

@@ -7,10 +7,13 @@
 #include "services/previewdoc.h"
 #include "ui/pages/datapage.h"
 #include "ui/datapreview/datapreviewtabs.h"
+#include "ui/workspacedockdocuments.h"
 #include "ui/pages/constraintpage.h"
 #include "linkage/selectioncontext.h"
 #include "workflow/workflows.h"
 #include <QTabWidget>
+#include <QTabBar>
+#include <QStackedWidget>
 #include <QComboBox>
 #include <QLabel>
 #include <QPushButton>
@@ -129,6 +132,61 @@ private slots:
     QString error; CatalogAsset asset; asset.id = "new-result"; asset.type = "well_facies_prediction";
     QVERIFY(service.catalog()->addAsset(asset, &error));
     QCOMPARE(tabs->tabText(tabs->currentIndex()), QString("SYNTH-1"));
+  }
+  void openDocumentByIdRestoresModelWellAndRejectsInvalidIds() {
+    QTemporaryDir tmp;
+    PaleoProjectStore store;
+    DataImportService service(&store);
+    service.setProjectDir(tmp.path());
+    QString error;
+    CatalogEntity well;
+    well.id = "well-projected";
+    well.name = "SYNTH-1";
+    well.entityType = "well";
+    well.extra.insert("areaModelWellId", 42);
+    QVERIFY(service.catalog()->addEntity(well, &error));
+
+    QTabBar tabs;
+    QStackedWidget stack;
+    WorkspaceDockDocuments::Host host;
+    host.currentPage = [] { return QStringLiteral("data"); };
+    host.showPage = [](const QString &) {};
+    host.showStartup = [] {};
+    WorkspaceDockDocuments documents(&tabs, &stack, host);
+    DataPreviewTabs preview;
+    preview.setImportService(&service);
+    preview.setWorkspaceDocuments(&documents);
+
+    QVERIFY(preview.openDocumentById(QStringLiteral("preview:model-well:42")));
+    QCOMPARE(tabs.count(), 1);
+    QCOMPARE(tabs.tabText(0), QStringLiteral("SYNTH-1"));
+    QCOMPARE(preview.currentAssetKey(), QStringLiteral("model-well:42"));
+    const int count = tabs.count();
+    for (const QString &id : {QStringLiteral("preview:model-well:0"),
+                              QStringLiteral("preview:model-well:042"),
+                              QStringLiteral("preview:model-well:+42"),
+                              QStringLiteral("preview:model-well:abc"),
+                              QStringLiteral("preview:model-well:999")})
+      QVERIFY(!preview.openDocumentById(id));
+    QCOMPARE(tabs.count(), count);
+
+    CatalogEntity duplicate = well;
+    duplicate.id = "well-duplicate";
+    duplicate.name = "SYNTH-2";
+    QVERIFY(service.catalog()->addEntity(duplicate, &error));
+    QVERIFY(!preview.openDocumentById(QStringLiteral("preview:model-well:42")));
+    QCOMPARE(tabs.count(), count);
+  }
+  void openDocumentByIdRejectsMissingAssetWithoutCreatingTab() {
+    QTemporaryDir tmp;
+    PaleoProjectStore store;
+    DataImportService service(&store);
+    service.setProjectDir(tmp.path());
+    PreviewDocService doc(&service);
+    DataPreviewTabs preview;
+    preview.setDocService(&doc);
+    QVERIFY(!preview.openDocumentById(QStringLiteral("preview:missing-asset")));
+    QCOMPARE(preview.tabCount(), 0);
   }
 };
 QTEST_MAIN(TestModelWellSelection)

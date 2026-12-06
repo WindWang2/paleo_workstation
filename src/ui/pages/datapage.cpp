@@ -342,6 +342,18 @@ void DataPage::selectAssetsForEntities(const QStringList &entityIds)
 
 void DataPage::selectAsset(const QString &assetId)
 {
+  if (assetId.isEmpty() || assetId == QLatin1String("graph")) {
+    setProperty("paleo.page.versionId", QString());
+    // 离开预览时只清数据列表/实体面板，不清图谱内部焦点；切回图谱继续原位置。
+    setProperty("paleo.page.assetId", QString());
+    setProperty("paleo.page.entityId", QString());
+    if (m_entityPanel) {
+      m_entityPanel->setContext(QString(), QString());
+      m_entityPanel->refresh();
+    }
+    if (m_listPanel) m_listPanel->selectAssetInViews(assetId);
+    return;
+  }
   if (assetId.startsWith(QLatin1String("model-well:"))) {
     const auto *doc = docService();
     const QString well = doc ? doc->entityIdForModelWell(assetId.mid(11).toLongLong()) : QString();

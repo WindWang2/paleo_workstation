@@ -1,6 +1,6 @@
 {
   "golden": "tests\\fixtures\\stratigraphy-web\\numeric_golden.json",
-  "goldenSha256": "6e21a704b8e3a71a05a47714c137b50877a6b0e7bc4aaf900b35abfd760660e7",
+  "goldenSha256": "1677356cc297da7f5ae0e600eeb8b0988ab912aab41dacca2ec9474f0b4b8881",
   "packages": {
     "numpy": "2.4.4",
     "python": "3.13.9",

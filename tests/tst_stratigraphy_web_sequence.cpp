@@ -7,6 +7,7 @@
 #include <QJsonObject>
 
 #include "algorithms/stratigraphy/sequence_engine.h"
+#include "algorithms/stratigraphy/sequence_orchestration.h"
 #include "algorithms/stratigraphy/sequence_refinement.h"
 #include "algorithms/stratigraphy/wavelet.h"
 
@@ -50,6 +51,7 @@ private slots:
   void pathHypothesesGolden();
   void refineGolden();
   void waveletGolden();
+  void anchoredGolden();
   void observedLimitKeepsTerminal();
   void invalidInputsRejected();
 };
@@ -177,6 +179,56 @@ void TestStratigraphyWebSequence::waveletGolden() {
   QCOMPARE(evidence.validTwoScaleSamples, qc.value("validTwoScaleSamples").toInt());
   QCOMPARE(evidence.totalSamples, qc.value("totalSamples").toInt());
   QCOMPARE(evidence.finiteRawSamples, qc.value("finiteRawSamples").toInt());
+}
+
+void TestStratigraphyWebSequence::anchoredGolden() {
+  const auto test = goldenCase("internal_sequence_anchored");
+  const auto input = test.value("inputs").toObject();
+  paleo::stratigraphy_web::CurveSeries target;
+  target.depth = array(input.value("targetDepth"));
+  target.channels["GR"] = array(input.value("targetValues"));
+  paleo::stratigraphy_web::ReferenceWell reference;
+  reference.curve.depth = array(input.value("referenceDepth"));
+  reference.curve.channels["GR"] = array(input.value("referenceValues"));
+  reference.formationTop = input.value("formationTop").toDouble();
+  reference.formationBottom = input.value("formationBottom").toDouble();
+  for (const auto &value : input.value("cycles").toArray()) {
+    const auto cycle = value.toObject();
+    reference.cycles.push_back({cycle.value("sequenceId").toString().toStdString(),
+                                cycle.value("top").toDouble(),
+                                cycle.value("bottom").toDouble(),
+                                cycle.value("sign").toInt()});
+  }
+  std::vector<paleo::stratigraphy_web::SequenceAnchor> anchors;
+  for (const auto &value : input.value("anchors").toArray()) {
+    const auto row = value.toObject();
+    anchors.push_back({row.value("templateIndex").toInt(), row.value("depth").toDouble()});
+  }
+  const auto orchestrated = paleo::stratigraphy_web::predictAnchoredSegments(
+      target, reference, anchors, input.value("bottomIsObservedLimit").toBool(),
+      paleo::stratigraphy_web::SequenceConfig{}, input.value("waveletWeight").toDouble());
+  const auto expected = test.value("expected").toObject();
+  const auto depths = array(expected.value("depths"));
+  QCOMPARE(orchestrated.depths.size(), depths.size());
+  for (std::size_t i = 0; i < depths.size(); ++i)
+    QVERIFY(std::abs(orchestrated.depths[i] - depths[i]) <= test.value("tolerance").toDouble());
+  const auto signs = expected.value("signs").toArray();
+  QCOMPARE(orchestrated.signs.size(), static_cast<std::size_t>(signs.size()));
+  for (std::size_t i = 0; i < signs.size(); ++i)
+    QCOMPARE(orchestrated.signs[i], signs.at(static_cast<qsizetype>(i)).toInt());
+  const auto segments = expected.value("segments").toArray();
+  QCOMPARE(orchestrated.segments.size(), static_cast<std::size_t>(segments.size()));
+  for (std::size_t i = 0; i < segments.size(); ++i) {
+    const auto row = segments.at(static_cast<qsizetype>(i)).toObject();
+    QVERIFY(std::abs(orchestrated.segments[i].top - row.value("top").toDouble()) <= 1e-9);
+    QVERIFY(std::abs(orchestrated.segments[i].bottom - row.value("bottom").toDouble()) <= 1e-9);
+    QCOMPARE(orchestrated.segments[i].referenceCycles, row.value("referenceCycles").toInt());
+    const auto segmentDepths = array(row.value("depths"));
+    QCOMPARE(orchestrated.segments[i].refinement.depths.size(), segmentDepths.size());
+    for (std::size_t j = 0; j < segmentDepths.size(); ++j)
+      QVERIFY(std::abs(orchestrated.segments[i].refinement.depths[j] - segmentDepths[j]) <=
+              test.value("tolerance").toDouble());
+  }
 }
 
 void TestStratigraphyWebSequence::observedLimitKeepsTerminal() {

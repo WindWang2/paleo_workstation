@@ -222,6 +222,44 @@ def build_cases(reference: Path) -> list[dict]:
          "selected": selector.get("selected"),
          "pathCount": int(selector.get("pathCount", 0))}, 1e-6)
 
+    # anchored segmentation: replicate adapters.internal_cycles orchestration —
+    # hard-constrained per-segment predict + refine, concatenated paths.
+    from dataclasses import replace as dc_replace
+    anchor_positions = [0, 2, len(cycles)]
+    anchor_depths = {0: 270.0, 2: 500.0, len(cycles): 930.0}
+    merged_path = []
+    merged_signs = []
+    segment_rows = []
+    sorted_templates = sorted(cycles, key=lambda c: c.top)
+    for left, right in zip(anchor_positions, anchor_positions[1:]):
+        subset = sorted_templates[left:right]
+        rtop = reference.formation_top if left == 0 else subset[0].top
+        rbottom = reference.formation_bottom if right == len(cycles) else subset[-1].bottom
+        subref = dc_replace(reference, formation_top=rtop, formation_bottom=rbottom,
+                            manual_cycles=tuple(subset))
+        constraint = FormationBoundaryConstraint(
+            "hard", anchor_depths[left], anchor_depths[right],
+            source="workspace_manual_framework", confirmed=False,
+            bottom_is_observed_limit=False)
+        seg_pred = InternalSequenceCorrelator(
+            InternalSequenceConfig(allow_partial_sequence=True, use_lithology_score=False)
+        ).predict(ConstrainedCorrelationInput(target, (subref,), constraint))
+        seg_selected, seg_selector = refine_internal_path(seg_pred, target, PredictionConfig())
+        merged_path.extend(seg_selected if not merged_path else seg_selected[1:])
+        merged_signs.extend(c.sign for c in subset[:len(seg_selected) - 1])
+        segment_rows.append({"top": anchor_depths[left], "bottom": anchor_depths[right],
+                             "depths": [float(v) for v in seg_selected],
+                             "referenceCycles": len(subset)})
+    add("internal_sequence_anchored", "object",
+        {"referenceDepth": reference_depth, "targetDepth": target_depth,
+         "referenceValues": reference_curve.channels["GR"], "targetValues": target_curve.channels["GR"],
+         "cycles": [cycle.to_dict() for cycle in cycles],
+         "formationTop": reference.formation_top, "formationBottom": reference.formation_bottom,
+         "anchors": [{"templateIndex": pos, "depth": anchor_depths[pos]} for pos in anchor_positions],
+         "bottomIsObservedLimit": False, "waveletWeight": 0.25},
+        {"depths": [float(v) for v in merged_path], "signs": [int(v) for v in merged_signs],
+         "segments": segment_rows}, 1e-6)
+
     wavelet_depth = np.arange(200.0, 300.5, 0.5)
     wavelet_gr = 50.0 + 12.0 * np.sin(wavelet_depth / 9.0) + 5.0 * np.cos(wavelet_depth / 2.7)
     gap = int(np.searchsorted(wavelet_depth, 245.0))

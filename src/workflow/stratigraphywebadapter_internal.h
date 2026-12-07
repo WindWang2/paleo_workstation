@@ -3,14 +3,20 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <map>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "algorithms/stratigraphy/clustering.h"
+#include <paleo_data/interpretation.h>
+
 #include "algorithms/stratigraphy/sequence_engine.h"
+#include "algorithms/stratigraphy/sequence_orchestration.h"
 
 namespace paleo::data {
 struct InterpretationClustering;
+struct InterpretationCycle;
 struct InterpretationDocument;
 struct WellInterpretation;
 }
@@ -29,6 +35,30 @@ void applyClustering(paleo::data::InterpretationDocument &document,
                      const std::vector<WellEvidence> &evidence,
                      ClusterMethod method, int count, double sensitivity,
                      const QString &runId);
+
+// Anchor-segment orchestration plan mirroring interpretation_workspace
+// adapters._cycle_context: framework endpoints, protected interior anchors,
+// continuous-chain validation and object reuse context.
+struct AnchoredSequencePlan {
+  std::vector<SequenceAnchor> anchors;
+  bool bottomIsObservedLimit = false;
+  double topMd = 0.0;
+  double endMd = 0.0;
+  std::vector<paleo::data::InterpretationCycle> existing;
+  std::vector<std::string> existingChainBoundaryIds;
+  std::map<int, std::string> anchorBoundaryIds;
+  std::set<std::string> otherLevelEndpointIds;
+  std::vector<std::string> replaceCycleIds;
+};
+
+std::optional<AnchoredSequencePlan> buildAnchoredSequencePlan(
+    const paleo::data::WellInterpretation &well, int templateCount, int level,
+    std::string *error);
+
+void applyAnchoredSequence(paleo::data::WellInterpretation &well,
+                           const OrchestratedSequence &orchestrated,
+                           const AnchoredSequencePlan &plan,
+                           const QString &runId);
 
 void applySequencePrediction(paleo::data::WellInterpretation &well,
                              const SequencePrediction &prediction,

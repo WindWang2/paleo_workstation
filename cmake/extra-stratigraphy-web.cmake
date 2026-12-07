@@ -1,6 +1,7 @@
 # Stratigraphy Web-compatible numeric kernel and golden tests.
 target_sources(paleo_store PRIVATE src/metadata/stratigraphywebstore.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebadapter.cpp)
+target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebadapter_anchor.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebworkflow.cpp)
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_web.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_web.cpp)
@@ -16,6 +17,7 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratigraphy/sequence_features.cpp
   src/algorithms/stratigraphy/sequence_engine.cpp
   src/algorithms/stratigraphy/sequence_refinement.cpp
+  src/algorithms/stratigraphy/sequence_orchestration.cpp
   src/algorithms/stratigraphy/wavelet.cpp
   src/algorithms/stratigraphy/crosswell.cpp
   src/algorithms/stratigraphy/routing.cpp)

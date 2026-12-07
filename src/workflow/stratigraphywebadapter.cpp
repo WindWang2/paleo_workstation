@@ -15,7 +15,11 @@
 #include "algorithms/stratigraphy/clustering.h"
 #include "algorithms/stratigraphy/crosswell.h"
 #include "algorithms/stratigraphy/routing.h"
+#include <paleo_stratigraphy/core.h>
+
+#include "algorithms/stratigraphy/normalize.h"
 #include "algorithms/stratigraphy/sequence_engine.h"
+#include "algorithms/stratigraphy/sequence_orchestration.h"
 
 namespace paleo::stratigraphy_web {
 namespace {
@@ -41,9 +45,13 @@ std::optional<std::pair<double, double>> frameOf(const paleo::data::WellInterpre
 }
 
 CurveSeries curveOf(const paleo::data::WellInterpretation &well) {
+  // Web blind_correlation/data.py row semantics: sentinel/invalid samples are
+  // dropped before the engine ever sees the curve.
+  const auto normalized = normalizeLogCurve(well.input.log.axis, well.input.log.values,
+                                            -20.0, 500.0);
   CurveSeries curve;
-  curve.depth = well.input.log.axis;
-  curve.channels["GR"] = well.input.log.values;
+  curve.depth = normalized.depth;
+  curve.channels["GR"] = normalized.values;
   return curve;
 }
 
@@ -349,12 +357,59 @@ QJsonObject computeSequence(paleo::data::InterpretationDocument &document,
     const auto input = makeSequenceInput(*target, *reference);
     if (!input)
       continue;
-    const auto prediction = predictInternalSequence(*input);
-    applySequencePrediction(*target, prediction, *referenceModel, runId);
-    QJsonObject row = sequencePayload(prediction);
-    row["wellId"] = id;
-    wells.append(row);
+    std::string planError;
+    const auto plan = buildAnchoredSequencePlan(*target,
+        static_cast<int>(referenceModel->cycles.size()), 4, &planError);
+    if (!plan) {
+      QJsonObject row;
+      row["wellId"] = id;
+      row["error"] = QString::fromStdString(planError);
+      wells.append(row);
+      continue;
+    }
+    try {
+      const auto orchestrated = predictAnchoredSegments(input->target, input->reference,
+          plan->anchors, plan->bottomIsObservedLimit);
+      applyAnchoredSequence(*target, orchestrated, *plan, runId);
+      QJsonObject row;
+      row["wellId"] = id;
+      QJsonArray depths;
+      for (double depth : orchestrated.depths)
+        depths.append(depth);
+      row["boundaries"] = depths;
+      QJsonArray signs;
+      for (int sign : orchestrated.signs)
+        signs.append(sign);
+      row["signs"] = signs;
+      QJsonArray segments;
+      for (const auto &segment : orchestrated.segments) {
+        QJsonObject row2;
+        row2["top"] = segment.top;
+        row2["bottom"] = segment.bottom;
+        row2["referenceCycles"] = segment.referenceCycles;
+        row2["method"] = QString::fromStdString(segment.method);
+        row2["selector"] = QString::fromStdString(segment.refinement.selected);
+        row2["refined"] = segment.refinement.changed;
+        row2["pathCount"] = segment.refinement.pathCount;
+        if (!segment.refinement.reason.empty())
+          row2["refineReason"] = QString::fromStdString(segment.refinement.reason);
+        segments.append(row2);
+      }
+      row["segments"] = segments;
+      row["anchorCount"] = static_cast<int>(plan->anchors.size());
+      wells.append(row);
+    } catch (const std::exception &error) {
+      QJsonObject row;
+      row["wellId"] = id;
+      row["error"] = QString::fromUtf8(error.what());
+      wells.append(row);
+    }
   }
+  // Algorithm rewrites replace cycle objects; persistent links whose endpoints
+  // vanished become dangling, and links revive when stable ids reappear.
+  const int reconciled = paleo::stratigraphy::reconcileLinkEndpoints(document);
+  if (reconciled > 0)
+    result["reconciledLinkCount"] = reconciled;
   result["wells"] = wells;
   return result;
 }
@@ -362,56 +417,157 @@ QJsonObject computeSequence(paleo::data::InterpretationDocument &document,
 QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
                              const std::vector<long long> &wellIds,
                              const QString &runId) {
-  std::vector<FeatureBank> banks;
-  std::vector<std::vector<CrosswellInterval>> intervals;
-  std::vector<QStringList> sequenceIds;
+  // stratigraphy-web/crosswell-links/v1 production path: matches become
+  // persistent link objects in the interpretation document instead of
+  // run-payload-only rows. Manual and confirmed links are never rewritten;
+  // review-state algorithm links in scope are replaced by the new generation.
+  struct WellData {
+    long long id = 0;
+    const paleo::data::WellInterpretation *well = nullptr;
+    FeatureBank bank{CurveSeries{}};
+    std::map<std::string, std::pair<std::vector<CrosswellInterval>, std::vector<std::string>>> levels;
+  };
+  std::vector<WellData> data;
   for (long long id : wellIds) {
     const auto well = std::find_if(document.wells.begin(), document.wells.end(),
         [&](const auto &value) { return value.wellId == id; });
     if (well == document.wells.end())
       continue;
-    CurveSeries curve;
-    curve.depth = well->input.log.axis;
-    curve.channels["GR"] = well->input.log.values;
-    banks.emplace_back(curve);
-    std::vector<CrosswellInterval> rows;
-    QStringList ids;
-    const auto cycles = orderedCycles(*well);
-    for (const auto *cycle : cycles) {
-      const auto *top = boundaryNamed(*well, cycle->topBoundaryId);
-      const auto *bottom = boundaryNamed(*well, cycle->bottomBoundaryId);
-      if (!top || !bottom)
+    WellData row;
+    row.id = id;
+    row.well = &*well;
+    row.bank = FeatureBank(curveOf(*well));
+    for (const auto &cycle : well->cycles) {
+      const auto *top = boundaryNamed(*well, cycle.topBoundaryId);
+      const auto *bottom = boundaryNamed(*well, cycle.bottomBoundaryId);
+      if (!top || !bottom || !(bottom->md > top->md))
         continue;
-      rows.push_back({top->md, bottom->md, false});
-      ids.push_back(QString::fromStdString(cycle->id));
+      const std::string level = cycle.level == 3 ? "L3" : cycle.level == 4 ? "L4" : "local";
+      auto &target = row.levels[level];
+      target.first.push_back({top->md, bottom->md, false});
+      target.second.push_back(cycle.id);
     }
-    intervals.push_back(std::move(rows));
-    sequenceIds.push_back(std::move(ids));
+    data.push_back(std::move(row));
   }
+
+  // Section order: deterministic MST over wellhead coordinates when every
+  // well carries finite coordinates, otherwise the caller's given order
+  // (the Web workspace contract is user-specified order; MST is the natural
+  // section order used when no manual order applies).
+  std::vector<std::pair<std::size_t, std::size_t>> pairs;
+  bool haveCoordinates = data.size() >= 2;
+  std::vector<SpatialWell> spatial;
+  for (const auto &row : data) {
+    const double x = row.well->input.well.wellheadX;
+    const double y = row.well->input.well.wellheadY;
+    if (!std::isfinite(x) || !std::isfinite(y))
+      haveCoordinates = false;
+    spatial.push_back({std::to_string(row.id), x, y});
+  }
+  if (haveCoordinates) {
+    std::map<std::string, std::size_t> position;
+    for (std::size_t i = 0; i < data.size(); ++i)
+      position[std::to_string(data[i].id)] = i;
+    for (const auto &pair : spatialPairs(spatial)) {
+      const auto left = position.find(pair.left);
+      const auto right = position.find(pair.right);
+      if (left != position.end() && right != position.end())
+        pairs.emplace_back(left->second, right->second);
+    }
+  }
+  if (pairs.empty())
+    for (std::size_t i = 0; i + 1 < data.size(); ++i)
+      pairs.emplace_back(i, i + 1);
+
+  // Replace in-scope review-state algorithm links; everything confirmed or
+  // manual survives untouched regardless of scope.
+  std::set<long long> scopeWells;
+  for (const auto &row : data)
+    scopeWells.insert(row.id);
+  document.links.erase(std::remove_if(document.links.begin(), document.links.end(),
+      [&](const auto &link) {
+        return link.source == "algorithm" && link.status == "review" &&
+            scopeWells.count(link.left.wellId) && scopeWells.count(link.right.wellId);
+      }), document.links.end());
+
   QJsonObject result;
   result["kind"] = "crosswell";
   result["runId"] = runId;
+  result["schema"] = "stratigraphy-web/crosswell-links/v1";
+  result["ordering"] = haveCoordinates ? "spatial_mst" : "given";
   QJsonArray matches;
   std::vector<RouteRequest> routes;
-  for (std::size_t i = 0; i + 1 < banks.size(); ++i) {
-    const auto alignment = orderedIntervalMatches(intervals[i], intervals[i + 1],
-                                                  banks[i], banks[i + 1]);
-    for (const auto &match : alignment.matches) {
-      const QString id = QStringLiteral("link-%1-%2-%3")
-                             .arg(i).arg(match.left).arg(match.right);
-      matches.append(QJsonObject{{"id", id},
-          {"leftWellId", static_cast<qlonglong>(wellIds[i])},
-          {"rightWellId", static_cast<qlonglong>(wellIds[i + 1])},
-          {"leftSequenceId", sequenceIds[i][static_cast<int>(match.left)]},
-          {"rightSequenceId", sequenceIds[i + 1][static_cast<int>(match.right)]},
-          {"score", match.score}});
-      routes.push_back({id.toStdString(), static_cast<int>(i), static_cast<int>(i + 1),
-          intervals[i][static_cast<std::size_t>(match.left)].topMd,
-          intervals[i + 1][static_cast<std::size_t>(match.right)].topMd,
-          i * 1000.0 + 400.0, (i + 1) * 1000.0 - 400.0, 3, 0.0});
+  int createdLinks = 0;
+  int skippedDuplicates = 0;
+  for (const auto &[leftIndex, rightIndex] : pairs) {
+    const auto &left = data[leftIndex];
+    const auto &right = data[rightIndex];
+    for (const std::string level : {"L3", "L4", "local"}) {
+      const auto leftLevel = left.levels.find(level);
+      const auto rightLevel = right.levels.find(level);
+      if (leftLevel == left.levels.end() || rightLevel == right.levels.end())
+        continue;
+      const auto &leftRows = leftLevel->second.first;
+      const auto &rightRows = rightLevel->second.first;
+      if (leftRows.empty() || rightRows.empty())
+        continue;
+      const auto alignment = orderedIntervalMatches(leftRows, rightRows, left.bank, right.bank);
+      for (const auto &match : alignment.matches) {
+        const std::string &leftObject = leftLevel->second.second[static_cast<std::size_t>(match.left)];
+        const std::string &rightObject = rightLevel->second.second[static_cast<std::size_t>(match.right)];
+        // Never duplicate a manual or confirmed link covering the same objects.
+        const auto duplicate = std::find_if(document.links.begin(), document.links.end(),
+            [&](const auto &link) {
+              const auto covers = [&](const paleo::data::InterpretationLinkEndpoint &a,
+                                      const paleo::data::InterpretationLinkEndpoint &b) {
+                return a.type == "cycles" && b.type == "cycles" &&
+                    ((a.wellId == left.id && a.objectId == leftObject &&
+                      b.wellId == right.id && b.objectId == rightObject) ||
+                     (a.wellId == right.id && a.objectId == rightObject &&
+                      b.wellId == left.id && b.objectId == leftObject));
+              };
+              return covers(link.left, link.right);
+            });
+        if (duplicate != document.links.end()) {
+          ++skippedDuplicates;
+          continue;
+        }
+        paleo::data::InterpretationLink link;
+        link.id = "weblink-" + leftObject + "-" + rightObject;
+        link.left.wellId = left.id;
+        link.left.type = "cycles";
+        link.left.objectId = leftObject;
+        link.right.wellId = right.id;
+        link.right.type = "cycles";
+        link.right.objectId = rightObject;
+        link.status = "review";
+        link.source = "algorithm";
+        link.score = match.score;
+        link.level = level;
+        link.runId = runId.toStdString();
+        document.links.push_back(link);
+        ++createdLinks;
+
+        const QString matchId = QString::fromStdString(link.id);
+        matches.append(QJsonObject{{"id", matchId},
+            {"leftWellId", static_cast<qlonglong>(left.id)},
+            {"rightWellId", static_cast<qlonglong>(right.id)},
+            {"leftSequenceId", QString::fromStdString(leftObject)},
+            {"rightSequenceId", QString::fromStdString(rightObject)},
+            {"level", QString::fromStdString(level)},
+            {"score", match.score}});
+        routes.push_back({link.id, static_cast<int>(leftIndex), static_cast<int>(rightIndex),
+            leftRows[static_cast<std::size_t>(match.left)].topMd,
+            rightRows[static_cast<std::size_t>(match.right)].topMd,
+            static_cast<double>(leftIndex) * 1000.0 + 400.0,
+            static_cast<double>(rightIndex) * 1000.0 - 400.0, 3, 0.0});
+      }
     }
   }
   result["matches"] = matches;
+  result["createdLinkCount"] = createdLinks;
+  result["skippedDuplicateCount"] = skippedDuplicates;
+  result["persistedLinkCount"] = static_cast<int>(document.links.size());
   const auto routing = planRoutes(routes);
   result["acceptedRouteCount"] = static_cast<int>(routing.routes.size());
   result["conflictCount"] = static_cast<int>(routing.conflicts.size());

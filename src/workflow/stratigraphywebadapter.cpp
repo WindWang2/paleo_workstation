@@ -4,9 +4,11 @@
 #include "stratigraphyworkflow_state.h"
 
 #include <QJsonArray>
+#include <QCryptographicHash>
 #include <QJsonDocument>
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 #include <limits>
 
@@ -87,6 +89,7 @@ std::vector<WellEvidence> collectWellEvidence(const paleo::data::InterpretationD
     if (!frame)
       continue;
     WellEvidence evidence;
+    evidence.wellId = id;
     evidence.gr = profile(found->input.log.axis, found->input.log.values,
                           frame->first, frame->second, 96);
     std::vector<ManualCycle> manual;
@@ -160,15 +163,35 @@ void applyClustering(paleo::data::InterpretationDocument &document,
   clustering.id = "web-cluster-" + runId.toStdString();
   clustering.version = "1";
   clustering.name = "Web compatible well clustering";
-  clustering.inputFingerprint = runId.toStdString();
+  {
+    QString canonical;
+    for (const auto &well : evidence) {
+      canonical += QString::number(well.wellId) + QLatin1Char('|');
+      if (well.gr)
+        for (double v : *well.gr)
+          canonical += QString::number(v, 'g', 17) + QLatin1Char(',');
+      for (const auto &pace : well.pace)
+        for (double v : pace)
+          canonical += QString::number(v, 'g', 17) + QLatin1Char(';');
+      if (well.manual)
+        for (const auto &cycle : well.manual->sequence)
+          canonical += QString::number(cycle.relativeThickness, 'g', 17) + QLatin1Char(':')
+              + QString::number(cycle.thicknessM, 'g', 17) + QLatin1Char(':')
+              + QString::number(cycle.topRel, 'g', 17) + QLatin1Char(':')
+              + QString::number(cycle.sign) + QLatin1Char('#');
+      canonical += QLatin1Char('\n');
+    }
+    clustering.inputFingerprint = QString::fromLatin1(
+        QCryptographicHash::hash(canonical.toUtf8(), QCryptographicHash::Sha256).toHex()).toStdString();
+  }
   clustering.method = method == ClusterMethod::Hybrid ? "web_hybrid_average_linkage/v1"
       : method == ClusterMethod::Manual ? "web_manual_average_linkage/v1"
       : method == ClusterMethod::Gr ? "web_gr_average_linkage/v1"
                                     : "web_pace_average_linkage/v1";
   clustering.parametersJson = QJsonDocument(clusteringPayload(clustering, matrix, quality))
       .toJson(QJsonDocument::Compact).toStdString();
-  for (std::size_t i = 0; i < wellIds.size() && i < labels.size(); ++i)
-    clustering.members.push_back({wellIds[i], labels[i], false});
+  for (std::size_t i = 0; i < evidence.size() && i < labels.size(); ++i)
+    clustering.members.push_back({evidence[i].wellId, labels[i], false});
   document.clusterings.erase(std::remove_if(document.clusterings.begin(), document.clusterings.end(),
       [&](const auto &value) { return value.id == clustering.id; }), document.clusterings.end());
   document.clusterings.push_back(std::move(clustering));
@@ -195,6 +218,17 @@ void applySequencePrediction(paleo::data::WellInterpretation &well,
   well.cycles.erase(std::remove_if(well.cycles.begin(), well.cycles.end(), [&](const auto &cycle) {
     return cycle.segmentId == segment && cycle.source == "algorithm";
   }), well.cycles.end());
+  {
+    std::set<std::string> referenced;
+    for (const auto &cycle : well.cycles) {
+      referenced.insert(cycle.topBoundaryId);
+      referenced.insert(cycle.bottomBoundaryId);
+    }
+    well.boundaries.erase(std::remove_if(well.boundaries.begin(), well.boundaries.end(),
+        [&](const auto &boundary) {
+          return boundary.id.rfind("webseq-", 0) == 0 && !referenced.count(boundary.id);
+        }), well.boundaries.end());
+  }
   std::vector<std::string> ids;
   for (std::size_t i = 0; i < prediction.boundaries.size(); ++i) {
     paleo::data::InterpretationBoundary boundary;

@@ -64,16 +64,17 @@ def load_modules(reference: Path):
     import blind_correlation.pace_direction as pace_direction
     import blind_correlation.workflow.crosswell as crosswell
     import blind_correlation.workflow.features as features
+    import validation.dev0accuracy_wavelet_core as wavelet_core
     from blind_correlation.contracts import (
         BlindTargetWell, ConstrainedCorrelationInput, CurveSeries,
         FormationBoundaryConstraint, ManualCycleTemplate, ReferenceWellTemplate,
     )
     from blind_correlation.internal_sequence import InternalSequenceConfig, InternalSequenceCorrelator
-    return algorithms, events, partition, locator, pace_direction, crosswell, features
+    return algorithms, events, partition, locator, pace_direction, crosswell, features, wavelet_core
 
 
 def build_cases(reference: Path) -> list[dict]:
-    algorithms, events, partition, locator, pace_direction, crosswell, features = load_modules(reference)
+    algorithms, events, partition, locator, pace_direction, crosswell, features, wavelet_core = load_modules(reference)
     from blind_correlation.contracts import (
         BlindTargetWell, ConstrainedCorrelationInput, CurveSeries,
         FormationBoundaryConstraint, ManualCycleTemplate, ReferenceWellTemplate,
@@ -192,6 +193,11 @@ def build_cases(reference: Path) -> list[dict]:
     prediction = InternalSequenceCorrelator(
         InternalSequenceConfig(allow_partial_sequence=True, use_lithology_score=False)
     ).predict(algorithm_input)
+    hypotheses = [
+        {"depthsMd": [float(depth) for depth in row["depthsMd"]],
+         "finalScore": float(row["finalScore"])}
+        for row in prediction.diagnostics.get("pathHypotheses", [])
+    ]
     add("internal_sequence_default", "object",
         {"referenceDepth": reference_depth, "targetDepth": target_depth,
          "referenceValues": reference_curve.channels["GR"], "targetValues": target_curve.channels["GR"],
@@ -200,7 +206,82 @@ def build_cases(reference: Path) -> list[dict]:
          "sequenceIds": [sequence.sequence_id for sequence in prediction.sequences],
          "sequenceTops": [sequence.top_md for sequence in prediction.sequences],
          "sequenceBottoms": [sequence.bottom_md for sequence in prediction.sequences],
-         "confidence": prediction.confidence, "method": prediction.method}, 1e-6)
+         "confidence": prediction.confidence, "method": prediction.method,
+         "censoringActive": bool(prediction.diagnostics.get("censoringActive")),
+         "pathHypotheses": hypotheses}, 1e-6)
+
+    from blind_correlation.workflow.regional import refine_internal_path, PredictionConfig
+    refined, selector = refine_internal_path(prediction, target, PredictionConfig())
+    add("internal_sequence_refine", "object",
+        {"targetDepth": target_depth, "targetValues": target_curve.channels["GR"],
+         "baseline": [boundary.depth_md for boundary in prediction.boundaries],
+         "censoringActive": bool(prediction.diagnostics.get("censoringActive")),
+         "pathHypotheses": hypotheses, "waveletWeight": 0.25},
+        {"depths": [float(value) for value in refined],
+         "changed": bool(selector.get("changed")),
+         "selected": selector.get("selected"),
+         "pathCount": int(selector.get("pathCount", 0))}, 1e-6)
+
+    wavelet_depth = np.arange(200.0, 300.5, 0.5)
+    wavelet_gr = 50.0 + 12.0 * np.sin(wavelet_depth / 9.0) + 5.0 * np.cos(wavelet_depth / 2.7)
+    gap = int(np.searchsorted(wavelet_depth, 245.0))
+    wavelet_depth = np.concatenate([wavelet_depth[:gap], wavelet_depth[gap:] + 4.0])
+    evidence = wavelet_core.multiscale(wavelet_depth, wavelet_gr, 210.0, 290.0)
+    # input normalization: data.py row semantics on a shuffled GR series with
+    # sentinels, non-finite values, duplicates and reversed order.
+    rng = np.random.default_rng(7)
+    base_depth = np.arange(100.0, 220.0, 0.5)
+    base_gr = 60.0 + 10.0 * np.sin(base_depth / 8.0)
+    rows = list(zip(base_depth.tolist(), base_gr.tolist()))
+    rows.append((150.0, -999.25))      # sentinel value row, dropped
+    rows.append((-999.0, 80.0))        # sentinel depth row, dropped
+    rows.append((160.0, float("nan"))) # non-finite value row, dropped
+    rows.append((170.0, 600.0))        # outside GR range, dropped
+    rows.append((180.0, 65.0))         # duplicate of 180.0 replaced by later row
+    rows.append((180.0, 66.5))
+    rows.append((-5.0, 70.0))          # negative depth, dropped
+    rng.shuffle(rows)
+    samples = sorted(
+        (d, v) for d, v in rows
+        if np.isfinite(d) and np.isfinite(v) and d >= 0.0
+        and not any(abs(d - s_) < 1e-6 for s_ in (-999.0, -999.25, -9999.0, -99999.0))
+        and not any(abs(v - s_) < 1e-6 for s_ in (-999.0, -999.25, -9999.0, -99999.0))
+        and -20.0 < v <= 500.0
+    )
+    deduped = []
+    for sample in samples:
+        if deduped and abs(sample[0] - deduped[-1][0]) < 1e-8:
+            deduped[-1] = sample
+        else:
+            deduped.append(sample)
+    def encode(value):
+        if isinstance(value, float) and not np.isfinite(value):
+            return "nan" if np.isnan(value) else ("inf" if value > 0 else "-inf")
+        return value
+
+    add("normalize_gr_curve", "object",
+        {"depth": [encode(row[0]) for row in rows], "values": [encode(row[1]) for row in rows],
+         "validLower": -20.0, "validUpper": 500.0, "maxPoints": 8000},
+        {"depth": [row[0] for row in deduped], "values": [row[1] for row in deduped],
+         "originalSampleCount": len(deduped)}, 1e-9)
+
+    # decimation above 8000 points uses round-half-even uniform indices.
+    big_depth = (100.0 + np.arange(12000) * 0.125).tolist()
+    big_gr = (70.0 + 5.0 * np.sin(np.arange(12000) / 40.0)).tolist()
+    count = len(big_depth)
+    step = (count - 1) / (8000 - 1)
+    selected = sorted({round(index * step) for index in range(8000)})
+    add("normalize_decimate", "object",
+        {"depth": big_depth, "gr": big_gr, "validLower": -20.0, "validUpper": 500.0,
+         "maxPoints": 8000},
+        {"depth": [big_depth[i] for i in selected], "values": [big_gr[i] for i in selected],
+         "originalSampleCount": count}, 1e-9)
+
+    add("wavelet_multiscale", "object",
+        {"depth": wavelet_depth, "gr": wavelet_gr, "top": 210.0, "bottom": 290.0},
+        {"depth": evidence["depth"], "feature": evidence["feature"],
+         "validScaleCount": evidence["validScaleCount"].astype(int),
+         "qc": evidence["qc"]}, 1e-9)
     return cases
 
 

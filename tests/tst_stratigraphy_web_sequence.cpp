@@ -7,6 +7,8 @@
 #include <QJsonObject>
 
 #include "algorithms/stratigraphy/sequence_engine.h"
+#include "algorithms/stratigraphy/sequence_refinement.h"
+#include "algorithms/stratigraphy/wavelet.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,18 +16,22 @@
 
 namespace {
 
-QJsonObject sequenceGolden() {
+QJsonObject goldenCase(const char *name) {
   QFile file(QStringLiteral(PALEO_STRATIGRAPHY_WEB_GOLDEN_DIR "/numeric_golden.json"));
   if (!file.open(QIODevice::ReadOnly))
     qFatal("Cannot open stratigraphy Web golden");
   const auto root = QJsonDocument::fromJson(file.readAll()).object();
   for (const auto &value : root.value("cases").toArray()) {
     const auto object = value.toObject();
-    if (object.value("name").toString() == "internal_sequence_default")
+    if (object.value("name").toString() == QLatin1String(name))
       return object;
   }
-  qFatal("Missing internal_sequence_default golden");
+  qFatal("Missing stratigraphy Web golden case %s", name);
   return {};
+}
+
+QJsonObject sequenceGolden() {
+  return goldenCase("internal_sequence_default");
 }
 
 std::vector<double> array(const QJsonValue &value) {
@@ -41,6 +47,9 @@ class TestStratigraphyWebSequence : public QObject {
   Q_OBJECT
 private slots:
   void defaultGolden();
+  void pathHypothesesGolden();
+  void refineGolden();
+  void waveletGolden();
   void observedLimitKeepsTerminal();
   void invalidInputsRejected();
 };
@@ -77,6 +86,97 @@ void TestStratigraphyWebSequence::defaultGolden() {
     QCOMPARE(actual.sequences[i].sequenceId, ids.at(static_cast<qsizetype>(i)).toString());
   QVERIFY(std::abs(actual.confidence - expected.value("confidence").toDouble()) <= 1e-8);
   QCOMPARE(actual.method, expected.value("method").toString());
+}
+
+void TestStratigraphyWebSequence::pathHypothesesGolden() {
+  const auto test = sequenceGolden();
+  const auto input = test.value("inputs").toObject();
+  paleo::stratigraphy_web::SequenceInput request;
+  request.target.depth = array(input.value("targetDepth"));
+  request.target.channels["GR"] = array(input.value("targetValues"));
+  request.reference.curve.depth = array(input.value("referenceDepth"));
+  request.reference.curve.channels["GR"] = array(input.value("referenceValues"));
+  request.reference.formationTop = 200.0;
+  request.reference.formationBottom = 800.0;
+  for (const auto &value : input.value("cycles").toArray()) {
+    const auto cycle = value.toObject();
+    request.reference.cycles.push_back({cycle.value("sequenceId").toString().toStdString(),
+                                        cycle.value("top").toDouble(),
+                                        cycle.value("bottom").toDouble(),
+                                        cycle.value("sign").toInt()});
+  }
+  request.topMd = input.value("top").toDouble();
+  request.bottomMd = input.value("bottom").toDouble();
+  const auto actual = paleo::stratigraphy_web::predictInternalSequence(request);
+  const auto expected = test.value("expected").toObject();
+  QCOMPARE(actual.censoringActive, expected.value("censoringActive").toBool());
+  const auto hypotheses = expected.value("pathHypotheses").toArray();
+  QCOMPARE(actual.pathHypotheses.size(), static_cast<std::size_t>(hypotheses.size()));
+  for (std::size_t i = 0; i < hypotheses.size(); ++i) {
+    const auto hypothesis = hypotheses.at(static_cast<qsizetype>(i)).toObject();
+    const auto depths = array(hypothesis.value("depthsMd"));
+    QCOMPARE(actual.pathHypotheses[i].depths.size(), depths.size());
+    for (std::size_t j = 0; j < depths.size(); ++j)
+      QVERIFY(std::abs(actual.pathHypotheses[i].depths[j] - depths[j]) <= 1e-6);
+    QVERIFY(std::abs(actual.pathHypotheses[i].finalScore - hypothesis.value("finalScore").toDouble()) <= 1e-6);
+  }
+}
+
+void TestStratigraphyWebSequence::refineGolden() {
+  const auto test = goldenCase("internal_sequence_refine");
+  const auto input = test.value("inputs").toObject();
+  paleo::stratigraphy_web::SequencePrediction prediction;
+  const auto baseline = array(input.value("baseline"));
+  for (double depth : baseline) {
+    paleo::stratigraphy_web::BoundaryPrediction boundary;
+    boundary.depth = depth;
+    prediction.boundaries.push_back(boundary);
+  }
+  prediction.censoringActive = input.value("censoringActive").toBool();
+  for (const auto &value : input.value("pathHypotheses").toArray()) {
+    const auto hypothesis = value.toObject();
+    paleo::stratigraphy_web::SequencePathHypothesis row;
+    row.depths = array(hypothesis.value("depthsMd"));
+    row.finalScore = hypothesis.value("finalScore").toDouble();
+    prediction.pathHypotheses.push_back(std::move(row));
+  }
+  paleo::stratigraphy_web::CurveSeries target;
+  target.depth = array(input.value("targetDepth"));
+  target.channels["GR"] = array(input.value("targetValues"));
+  const auto refined = paleo::stratigraphy_web::refineSequencePath(prediction, target,
+      input.value("waveletWeight").toDouble());
+  const auto expected = test.value("expected").toObject();
+  const auto depths = array(expected.value("depths"));
+  QCOMPARE(refined.depths.size(), depths.size());
+  for (std::size_t i = 0; i < depths.size(); ++i)
+    QVERIFY(std::abs(refined.depths[i] - depths[i]) <= test.value("tolerance").toDouble());
+  QCOMPARE(refined.changed, expected.value("changed").toBool());
+  QCOMPARE(refined.pathCount, expected.value("pathCount").toInt());
+  QCOMPARE(QString::fromStdString(refined.selected), expected.value("selected").toString());
+}
+
+void TestStratigraphyWebSequence::waveletGolden() {
+  const auto test = goldenCase("wavelet_multiscale");
+  const auto input = test.value("inputs").toObject();
+  const auto evidence = paleo::stratigraphy_web::multiscaleWaveletEvidence(
+      array(input.value("depth")), array(input.value("gr")),
+      input.value("top").toDouble(), input.value("bottom").toDouble());
+  const auto expected = test.value("expected").toObject();
+  const auto depth = array(expected.value("depth"));
+  const auto feature = array(expected.value("feature"));
+  const auto valid = expected.value("validScaleCount").toArray();
+  QCOMPARE(evidence.depth.size(), depth.size());
+  QCOMPARE(evidence.feature.size(), feature.size());
+  for (std::size_t i = 0; i < feature.size(); ++i) {
+    QVERIFY(std::abs(evidence.depth[i] - depth[i]) <= 1e-9);
+    QVERIFY(std::abs(evidence.feature[i] - feature[i]) <= test.value("tolerance").toDouble());
+    QCOMPARE(evidence.validScaleCount[i], valid.at(static_cast<qsizetype>(i)).toInt());
+  }
+  const auto qc = expected.value("qc").toObject();
+  QCOMPARE(evidence.contiguousRuns, qc.value("contiguousRuns").toInt());
+  QCOMPARE(evidence.validTwoScaleSamples, qc.value("validTwoScaleSamples").toInt());
+  QCOMPARE(evidence.totalSamples, qc.value("totalSamples").toInt());
+  QCOMPARE(evidence.finiteRawSamples, qc.value("finiteRawSamples").toInt());
 }
 
 void TestStratigraphyWebSequence::observedLimitKeepsTerminal() {

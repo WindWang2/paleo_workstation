@@ -11,6 +11,7 @@
 #include "algorithms/stratigraphy/dtw.h"
 #include "algorithms/stratigraphy/filters.h"
 #include "algorithms/stratigraphy/interpolation.h"
+#include "algorithms/stratigraphy/normalize.h"
 #include "algorithms/stratigraphy/pace_direction.h"
 #include "algorithms/stratigraphy/resample.h"
 
@@ -86,6 +87,8 @@ private slots:
   void robustZScoreGolden();
   void needlemanWunschAnalytic();
   void percentileFilterAnalytic();
+  void normalizeGolden();
+  void normalizeDecimateGolden();
   void invalidInputsAreExplicit();
 };
 
@@ -215,6 +218,61 @@ void TestStratigraphyWebNumeric::percentileFilterAnalytic() {
   QVERIFY(std::isnan(actual[3]));
   QVERIFY(std::abs(actual[1] - 2.0) < 1e-12);
   QVERIFY(std::abs(actual[5] - 20.0) < 1e-12);
+}
+
+void TestStratigraphyWebNumeric::normalizeGolden() {
+  const auto test = namedCase(QStringLiteral("normalize_gr_curve"));
+  const auto input = test.value("inputs").toObject();
+  const auto decode = [](const QJsonValue &value) {
+    std::vector<double> result;
+    for (const auto &item : value.toArray()) {
+      if (item.isString()) {
+        const auto text = item.toString();
+        if (text == QLatin1String("nan"))
+          result.push_back(std::numeric_limits<double>::quiet_NaN());
+        else if (text == QLatin1String("inf"))
+          result.push_back(std::numeric_limits<double>::infinity());
+        else
+          result.push_back(-std::numeric_limits<double>::infinity());
+      } else {
+        result.push_back(item.toDouble());
+      }
+    }
+    return result;
+  };
+  const auto normalized = paleo::stratigraphy_web::normalizeLogCurve(
+      decode(input.value("depth")), decode(input.value("values")),
+      input.value("validLower").toDouble(), input.value("validUpper").toDouble(),
+      input.value("maxPoints").toInt());
+  const auto expected = test.value("expected").toObject();
+  const auto expectedDepth = array(expected.value("depth"));
+  const auto expectedValues = array(expected.value("values"));
+  QCOMPARE(normalized.originalSampleCount, expected.value("originalSampleCount").toInt());
+  QCOMPARE(normalized.depth.size(), expectedDepth.size());
+  QCOMPARE(normalized.values.size(), expectedValues.size());
+  for (std::size_t i = 0; i < expectedDepth.size(); ++i) {
+    QVERIFY(std::abs(normalized.depth[i] - expectedDepth[i]) <= test.value("tolerance").toDouble());
+    QVERIFY(std::abs(normalized.values[i] - expectedValues[i]) <= test.value("tolerance").toDouble());
+  }
+}
+
+void TestStratigraphyWebNumeric::normalizeDecimateGolden() {
+  const auto test = namedCase(QStringLiteral("normalize_decimate"));
+  const auto input = test.value("inputs").toObject();
+  const auto normalized = paleo::stratigraphy_web::normalizeLogCurve(
+      array(input.value("depth")), array(input.value("gr")),
+      input.value("validLower").toDouble(), input.value("validUpper").toDouble(),
+      input.value("maxPoints").toInt());
+  const auto expected = test.value("expected").toObject();
+  const auto expectedDepth = array(expected.value("depth"));
+  const auto expectedValues = array(expected.value("values"));
+  QCOMPARE(normalized.originalSampleCount, expected.value("originalSampleCount").toInt());
+  QCOMPARE(normalized.depth.size(), expectedDepth.size());
+  QCOMPARE(normalized.values.size(), expectedValues.size());
+  for (std::size_t i = 0; i < expectedDepth.size(); ++i) {
+    QVERIFY(std::abs(normalized.depth[i] - expectedDepth[i]) <= test.value("tolerance").toDouble());
+    QVERIFY(std::abs(normalized.values[i] - expectedValues[i]) <= test.value("tolerance").toDouble());
+  }
 }
 
 void TestStratigraphyWebNumeric::invalidInputsAreExplicit() {

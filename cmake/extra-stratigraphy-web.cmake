@@ -8,12 +8,15 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratigraphy/resample.cpp
   src/algorithms/stratigraphy/filters.cpp
   src/algorithms/stratigraphy/interpolation.cpp
+  src/algorithms/stratigraphy/normalize.cpp
   src/algorithms/stratigraphy/dtw.cpp
   src/algorithms/stratigraphy/pace_direction.cpp
   src/algorithms/stratigraphy/clustering.cpp
   src/algorithms/stratigraphy/spatial_partition.cpp
   src/algorithms/stratigraphy/sequence_features.cpp
   src/algorithms/stratigraphy/sequence_engine.cpp
+  src/algorithms/stratigraphy/sequence_refinement.cpp
+  src/algorithms/stratigraphy/wavelet.cpp
   src/algorithms/stratigraphy/crosswell.cpp
   src/algorithms/stratigraphy/routing.cpp)
 

@@ -70,6 +70,7 @@ public:
   };
 
   explicit MultiWellView(QWidget *parent = nullptr);
+  ~MultiWellView() override;
 
   void setLayoutMode(LayoutMode mode);
   LayoutMode layoutMode() const { return m_mode; }

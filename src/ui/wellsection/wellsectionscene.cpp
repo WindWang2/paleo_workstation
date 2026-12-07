@@ -232,6 +232,14 @@ HeaderWidget::HeaderWidget(RenderState *st, QWidget *parent)
   setToolTip(tr("←/→ 选井，Ctrl+←/→ 移动井，Delete 从剖面移除，菜单键打开菜单"));
 }
 
+void HeaderWidget::setAllowRemove(bool allow)
+{
+  m_allowRemove = allow;
+  setToolTip(m_allowRemove
+                 ? tr("←/→ 选井，Ctrl+←/→ 移动井，Delete 从剖面移除，菜单键打开菜单")
+                 : tr("←/→ 选井，Ctrl+←/→ 移动井"));
+}
+
 void HeaderWidget::relayout()
 {
   setFixedHeight(headerHeight());
@@ -463,6 +471,8 @@ void HeaderWidget::paintEvent(QPaintEvent *)
 
 void HeaderWidget::showColumnMenu(int col, const QPoint &globalPos)
 {
+  if (!m_allowRemove)
+    return;
   // 菜单动作按井 id 锚定（opt-02）：非模态 popup 存续期间井集可能被
   // 重建（catalog 去抖重灌 / 删井后序号前移）——按 id 重定位目标列，
   // 与 GapItem 链接菜单同口径；id 已不存在则不动作（不误删别井）。
@@ -520,11 +530,16 @@ void HeaderWidget::keyPressEvent(QKeyEvent *e)
     break;
   case Qt::Key_Delete:
   case Qt::Key_Backspace:
-    emit removeRequested(c);
-    m_focusCol = qMin(c, m_st->wells.size() - 1);
+    if (m_allowRemove)
+    {
+      emit removeRequested(c);
+      m_focusCol = qMin(c, m_st->wells.size() - 1);
+    }
     break;
   case Qt::Key_Menu:
   {
+    if (!m_allowRemove)
+      break;
     m_focusCol = c;
     const double cx =
         (m_st->columnLeft(c) + m_st->columnRight(c)) * 0.5 - m_scrollX;
@@ -574,7 +589,7 @@ void HeaderWidget::mousePressEvent(QMouseEvent *e)
     m_dragging = false;
     m_insertAt = -1;
   }
-  else if (e->button() == Qt::RightButton && col >= 0)
+  else if (e->button() == Qt::RightButton && col >= 0 && m_allowRemove)
   {
     m_focusCol = col;
     showColumnMenu(col, e->globalPosition().toPoint());

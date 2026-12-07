@@ -13,7 +13,9 @@ namespace paleo::data { struct InterpretationDocument; struct CorrelationAlgorit
 class PaleoTaskService;
 class StratigraphyWebWorkflow;
 namespace metadata { struct StratigraphyWebRecord; }
+namespace paleo::stratigraphy_web { struct SectionLink; }
 namespace WellComposite { struct ComprehensiveWellData; }
+namespace wellsection { struct Well; struct Top; }
 struct StratigraphyWell { qlonglong id; QString name; };
 struct StratigraphyRow { qlonglong wellId; QString well, id, name, level, status; double top, bottom;
  bool cycle=false,locked=false;int direction=0;QString source,evidence,segment,parent;double original=0;QString role; };
@@ -42,6 +44,14 @@ public:
  // 显式提示，不得把「有曲线」当作装载成功。
  bool previewWellData(qlonglong well, WellComposite::ComprehensiveWellData *data, QString *error,
                       bool *baseLoaded=nullptr) const;
+ bool previewSectionWell(qlonglong well, const QStringList &mnemonics,
+                         wellsection::Well *out,
+                         QVector<wellsection::Top> *referenceTops = nullptr,
+                         QStringList *availableMnemonics = nullptr,
+                         QString *error = nullptr,
+                         bool *baseLoaded = nullptr) const;
+ std::vector<paleo::stratigraphy_web::SectionLink> sectionLinksForPair(
+     qlonglong leftWellId, qlonglong rightWellId) const;
  void undo();
  void redo();
  bool canUndo() const;
@@ -50,6 +60,8 @@ public:
  bool isRunning() const;
  void exportCurve(const paleo::data::InterpretationSeries& series,const QString& path);
  const paleo::data::InterpretationDocument& document() const;
+ QList<qlonglong> documentWellIds() const;
+ QString viewStateJson() const;
  // #828：最近一次打开工程读取解释失败的原因（读取失败/列表失败）；无解释方案
  // 与读取成功均为空。界面据此区分「没有解释」与「读不出来」。
  QString documentLoadError() const;

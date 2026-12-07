@@ -1,9 +1,33 @@
 // 层：功能
 #include "stratigraphyworkflow_state.h"
+#include "stratigraphysectionlinks.h"
+#include "../services/areawellchart.h"
 #include "../services/previewdoc.h"
 #include "../domain/wellcompositemodel.h"
+#include "../domain/wellnumeric.h"
+#include "../domain/wellsection.h"
+#include "../io/lasalias.h"
+#include <QHash>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
+
+QList<qlonglong> StratigraphyWorkflow::documentWellIds() const {
+  QList<qlonglong> ids;
+  ids.reserve(qsizetype(d->document.wells.size()));
+  for (const auto &w : d->document.wells)
+    ids.append(w.wellId);
+  return ids;
+}
+
+QString StratigraphyWorkflow::viewStateJson() const {
+  return QString::fromStdString(d->document.viewStateJson);
+}
+
+std::vector<paleo::stratigraphy_web::SectionLink> StratigraphyWorkflow::sectionLinksForPair(
+    qlonglong leftWellId, qlonglong rightWellId) const {
+  return paleo::stratigraphy_web::resolveSectionLinks(d->document, leftWellId, rightWellId);
+}
 
 bool StratigraphyWorkflow::previewWellData(qlonglong well,
     WellComposite::ComprehensiveWellData *data, QString *error, bool *baseLoaded) const {
@@ -37,4 +61,98 @@ bool StratigraphyWorkflow::previewWellData(qlonglong well,
     }
   }
   return !data->isEmpty();
+}
+
+bool StratigraphyWorkflow::previewSectionWell(qlonglong well, const QStringList &mnemonics,
+                                              wellsection::Well *out,
+                                              QVector<wellsection::Top> *referenceTops,
+                                              QStringList *availableMnemonics,
+                                              QString *error,
+                                              bool *baseLoaded) const {
+  if (!out) return false;
+  WellComposite::ComprehensiveWellData comp;
+  if (!previewWellData(well, &comp, error, baseLoaded)) return false;
+
+  *out = {};
+  out->id = QString::number(well);
+  out->name = comp.wellName;
+  if (out->name.isEmpty()) {
+    for (const auto &docWell : d->document.wells)
+      if (docWell.wellId == well) {
+        out->name = QString::fromStdString(docWell.name);
+        break;
+      }
+  }
+  if (out->name.isEmpty()) out->name = out->id;
+  out->x = comp.x;
+  out->y = comp.y;
+
+  QSet<QString> seenNames;
+  for (const auto &c : comp.continuousCurves) {
+    out->curves.append({c.name, c.name, c.unit, c.depths, c.values});
+    if (availableMnemonics) {
+      const QString upper = c.name.toUpper();
+      if (!seenNames.contains(upper)) {
+        seenNames.insert(upper);
+        availableMnemonics->append(c.name);
+      }
+    }
+  }
+
+  auto &aliases = LasAliasMap::shared();
+  for (const QString &req : mnemonics) {
+    if (req.isEmpty() || out->curve(req) != nullptr) continue;
+    const QString want = aliases.canonicalCurve(req);
+    const WellComposite::CurveData *best = nullptr;
+    qsizetype bestCount = -1;
+    for (const auto &c : comp.continuousCurves) {
+      if (aliases.canonicalCurve(c.name) != want) continue;
+      const qsizetype usable = std::count_if(c.values.cbegin(), c.values.cend(), [](float v) {
+        return !paleo::wellnumeric::isNullCurveValue(v);
+      });
+      if (usable > bestCount) {
+        best = &c;
+        bestCount = usable;
+      }
+    }
+    if (best)
+      out->curves.append({req, best->name, best->unit, best->depths, best->values});
+  }
+
+  if (!d->project.isEmpty())
+    readAreaWellLithology(d->project, well, out->litho, nullptr);
+  if (out->litho.isEmpty() && !comp.lithologyIntervals.isEmpty()) {
+    for (const auto &iv : comp.lithologyIntervals) {
+      if (!std::isfinite(iv.topDepth) || !std::isfinite(iv.bottomDepth) ||
+          iv.bottomDepth <= iv.topDepth)
+        continue;
+      out->litho.append({double(iv.topDepth), double(iv.bottomDepth),
+                         iv.lithoName, wellsection::LithoSource::Interpreted, QString()});
+    }
+  }
+
+  if (referenceTops) {
+    referenceTops->clear();
+    QHash<QString, double> shallowest;
+    const auto addTop = [&](const QString &name, double md) {
+      if (name.isEmpty() || !std::isfinite(md)) return;
+      auto it = shallowest.find(name);
+      if (it == shallowest.end() || md < it.value())
+        shallowest.insert(name, md);
+    };
+    if (!comp.seismicIntervals.isEmpty()) {
+      for (const auto &iv : comp.seismicIntervals) addTop(iv.name, double(iv.topDepth));
+    } else if (!comp.standardHorizons.isEmpty()) {
+      for (const auto &h : comp.standardHorizons) addTop(h.second, h.first);
+    } else {
+      for (const auto &iv : comp.formationIntervals) addTop(iv.name, double(iv.topDepth));
+    }
+    for (auto it = shallowest.cbegin(); it != shallowest.cend(); ++it)
+      referenceTops->append({it.key(), it.value()});
+    std::sort(referenceTops->begin(), referenceTops->end(),
+              [](const wellsection::Top &a, const wellsection::Top &b) {
+                return a.md < b.md;
+              });
+  }
+  return true;
 }

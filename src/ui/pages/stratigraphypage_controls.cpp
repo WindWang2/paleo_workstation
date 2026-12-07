@@ -4,7 +4,7 @@
 #include "../shortcuts/shortcutcatalog.h"
 #include <QShortcut>
 #include "../../workflow/stratigraphyworkflow.h"
-#include "../wellcomposite/multiwellview.h"
+#include "stratigraphysectionview.h"
 #include <paleo_data/interpretation.h>
 #include <QBoxLayout>
 #include <QFormLayout>
@@ -22,7 +22,13 @@ void StratigraphyPage::buildActions(QBoxLayout* layout) {
  auto* rowHolder=new QWidget(this);rowHolder->setVisible(false);
  auto* row=new QHBoxLayout(rowHolder);
 
- const auto button=[this,row](const QString& text,const char* name,const auto& fn){auto* b=new QPushButton(text,this);b->setObjectName(QLatin1String(name));row->addWidget(b);connect(b,&QPushButton::clicked,this,fn);return b;};
+ const auto button=[this,row](const QString& text,const char* name,const auto& fn){
+  auto* b=new QPushButton(text,this);
+  b->setObjectName(QLatin1String(name));
+  row->addWidget(b);
+  connect(b,&QPushButton::clicked,this,fn);
+  return b;
+ };
  auto* load=button(tr("加载井道图"),"loadCorrelationWells",[this]{if(confirmReplace())m_workflow->loadWells(selectedWells());});
  // Web 对齐引导式流程（workspace 六步的原生映射）：主行即流程顺序——
  // ①井群聚类（确定哪些井可连）→ ②大层框架（区域界面）→ ③框架内层序
@@ -66,7 +72,12 @@ cluster->setToolTip(tr("第一步：按相似性把井分组——同组的井�
  button(tr("计算结果…"),"stratigraphyResultsButton",[this]{showResults();});
  auto* cancel=button(tr("取消计算"),"cancelStratigraphy",[this]{m_workflow->cancel();});cancel->hide();
  row->addStretch();
- const auto update=[this,load,horizons,divide,save,undo,redo]{const bool enabled=m_workflow->canEdit();for(auto* b:{load,horizons,divide,save})b->setEnabled(enabled);undo->setEnabled(m_workflow->canUndo());redo->setEnabled(m_workflow->canRedo());};
+ const auto update=[this,load,horizons,divide,save,undo,redo]{
+  const bool enabled=m_workflow->canEdit();
+  for(auto* b:{load,horizons,divide,save})b->setEnabled(enabled);
+  undo->setEnabled(m_workflow->canUndo());
+  redo->setEnabled(m_workflow->canRedo());
+ };
  connect(m_workflow,&StratigraphyWorkflow::changed,this,update);
  connect(m_workflow,&StratigraphyWorkflow::busyChanged,this,[update,cancel](bool busy){update();cancel->setVisible(busy);});update();
 }
@@ -136,7 +147,13 @@ void StratigraphyPage::buildEditor(QBoxLayout* layout) {
 void StratigraphyPage::buildAdvanced(QBoxLayout* layout) {
  auto* widget=new QWidget(this);widget->setObjectName(QStringLiteral("stratigraphyAdvanced"));auto* box=new QVBoxLayout(widget);
  auto* row=new QHBoxLayout;box->addLayout(row);
- const auto button=[this,row](const QString& text,const char* name,const auto& fn){auto* b=new QPushButton(text,this);b->setObjectName(QLatin1String(name));row->addWidget(b);connect(b,&QPushButton::clicked,this,fn);return b;};
+ const auto button=[this,row](const QString& text,const char* name,const auto& fn){
+  auto* b=new QPushButton(text,this);
+  b->setObjectName(QLatin1String(name));
+  row->addWidget(b);
+  connect(b,&QPushButton::clicked,this,fn);
+  return b;
+ };
  button(tr("项目约定…"),"stratigraphyConventions",[this]{showConventions();});button(tr("选择输入资料…"),"stratigraphyInputs",[this]{chooseResource();});
  button(tr("坐标与时深…"),"stratigraphyGeometry",[this]{showGeometry();});
  button(tr("算法参数…"),"algorithmParameters",[this]{showAlgorithms();});button(tr("资料与计算诊断…"),"stratigraphyDiagnostics",[this]{showDiagnostics();});

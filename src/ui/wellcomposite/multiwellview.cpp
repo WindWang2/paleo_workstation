@@ -201,23 +201,23 @@ public:
           (leftId && rightId) ? m_owner->correlationLinkSet(leftId, rightId) : nullptr;
       if (set && !set->links.isEmpty())
       {
+        const auto &t = PaleoTheme::tokens();
         for (const auto &row : linkGeometries(left.first, left.second, right.first, right.second, *set))
         {
           const auto &link = *row.link;
-          // DESIGN.md tokens: warning #F29900 = 待复核；error #E53935 = 阻断
-          // 不一致（悬挂端点——对象已删但连接保留，绝不静默丢）；确认连接
-          // 沿用既有对比线 #B45309。manual 加粗表达人工优先级。
-          QColor color(QStringLiteral("#B45309"));
+          // DESIGN.md tokens: warning = 待复核；error = 阻断不一致（悬挂端点）；
+          // warningText = 确认连接。manual 加粗表达人工优先级。
+          QColor color = t.warningText;
           Qt::PenStyle style = Qt::SolidLine;
           double width = 1.4;
           if (link.status == QLatin1String("review"))
           {
-            color = QColor(QStringLiteral("#F29900"));
+            color = t.warning;
             style = Qt::DashDotLine;
           }
           if (link.dangling)
           {
-            color = QColor(QStringLiteral("#E53935"));
+            color = t.error;
             style = Qt::DashLine;
           }
           if (link.source == QLatin1String("manual"))
@@ -233,7 +233,7 @@ public:
         continue;
       }
 
-      p.setPen(QPen(QColor(QStringLiteral("#B45309")), 1.4, Qt::DashDotLine));
+      p.setPen(QPen(PaleoTheme::tokens().warningText, 1.4, Qt::DashDotLine));
       for (const auto &lm : lc->markerLines())
       {
         for (const auto &rm : rc->markerLines())
@@ -254,7 +254,7 @@ public:
     // 连井编辑手势的实时几何反馈：新连接皮筋（弯折预览已编进路径）。
     if (m_drag == Drag::NewLink)
     {
-      p.setPen(QPen(QColor(QStringLiteral("#1B73D0")), 1.6, Qt::DashLine));
+      p.setPen(QPen(PaleoTheme::tokens().primary, 1.6, Qt::DashLine));
       p.drawLine(m_dragStartPos, m_mousePos);
     }
   }
@@ -414,6 +414,15 @@ MultiWellView::MultiWellView(QWidget *parent)
   };
   m_overlay->hide();
   relayout();
+}
+
+MultiWellView::~MultiWellView()
+{
+  m_linkScroll = false;
+  for (WellCompositePanel *panel : m_panels)
+    if (panel && panel->canvas())
+      panel->canvas()->disconnect(this);
+  m_panels.clear();
 }
 
 int MultiWellView::capacity() const

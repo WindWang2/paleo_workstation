@@ -11,8 +11,9 @@
 #include <QLabel>
 #include <QTableWidget>
 #include <QScopeGuard>
-#include "../src/ui/wellcomposite/multiwellview.h"
-#include "../src/ui/wellcomposite/editsession.h"
+#include "../src/ui/pages/stratigraphysectionview.h"
+#include "../src/ui/wellcomposite/wellcompositepanel.h"
+#include "../src/ui/wellsection/wellsectionstyle.h"
 #include <QMouseEvent>
 #include <QJsonDocument>
 #include <QImage>
@@ -92,14 +93,14 @@ private slots:
   toggle->click();
   QCOMPARE(saved->currentData().toString(),fixture.interpretation);
   QCOMPARE(revisions->currentData().toString(),fixture.revision);
-  wells->item(0)->setCheckState(Qt::Checked);
+  wells->item(0)->setCheckState(Qt::Unchecked);
   page.hide();
   workflow.setProject({},false);
   QCOMPARE(wells->count(),0);
   workflow.setProject(fixture.directory.path(),false);
   page.show();
   QCOMPARE(wells->count(),2);
-  QCOMPARE(wells->item(0)->checkState(),Qt::Unchecked);
+  QCOMPARE(wells->item(0)->checkState(),Qt::Checked);
   page.hide();
   workflow.setProject({},false);
   page.show();
@@ -116,13 +117,13 @@ private slots:
   PaleoTaskService tasks;StratigraphyWorkflow wf(&tasks);wf.setProject(fixture.directory.path(),false);
   StratigraphyPage page(&wf);page.show();QVERIFY(QTest::qWaitForWindowExposed(&page));
   auto* list=page.findChild<QListWidget*>("stratigraphyWells");QVERIFY(list);QCOMPARE(list->count(),2);
-  for(int i=0;i<list->count();++i)QCOMPARE(list->item(i)->checkState(),Qt::Unchecked);
-  list->item(0)->setCheckState(Qt::Checked);wf.refreshWells();
+  for(int i=0;i<list->count();++i)QCOMPARE(list->item(i)->checkState(),Qt::Checked);
+  list->item(1)->setCheckState(Qt::Unchecked);wf.refreshWells();
   QCOMPARE(list->item(0)->checkState(),Qt::Checked);QCOMPARE(list->item(1)->checkState(),Qt::Unchecked);
   page.findChild<QPushButton*>("loadCorrelationWells")->click();
   QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),15000);
   QCOMPARE(wf.document().wells.size(),size_t(1));
-  auto* section=page.findChild<WellComposite::MultiWellView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->panelCount(),1);
+  auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->wellCount(),1);
   auto* status=page.findChild<QLabel*>("stratigraphyStatus");QVERIFY(status);
   QVERIFY(status->text().contains("MD"));QVERIFY(!status->text().contains(QStringLiteral("未选择时深")));QVERIFY(!status->text().contains('\n'));
   QVERIFY(!wf.document().wells.front().input.warnings.empty()); // Raw alignment diagnostics remain available in history.
@@ -143,15 +144,24 @@ private slots:
   auto reset=qScopeGuard([]{WellComposite::WellCompositePanel::setFaciesWorkflowFactory({});});
   StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
   StratigraphyPage page(&wf);page.resize(1800,1100);page.show();QTest::qWait(60);
-  auto* section=page.findChild<WellComposite::MultiWellView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->panelCount(),2);
+  auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->wellCount(),2);
   QCOMPARE(factories,0); // Comparison must not fetch models or subscribe to prediction availability.
-  for(int i=0;i<section->panelCount();++i){auto* panel=section->panelAt(i);QVERIFY(panel);
-   auto* top=panel->findChild<QWidget*>("wellCompositeTopBar");auto* footer=panel->findChild<QWidget*>("wellPreviewFooter");QVERIFY(top&&footer);
-   QVERIFY(!panel->findChild<QToolButton*>("btnPredictFacies")->isVisible());
-   QVERIFY(!panel->findChild<QLabel*>("lblFaciesPredictionStatus")->isVisible());
-   QVERIFY(!panel->findChild<QLabel*>("lblCompReadout")->isVisible());
-   QVERIFY(panel->canvas()->height()>=panel->height()-top->height()-footer->height()-4*PaleoTheme::tokens().spacingXs);
-  }
+  QCOMPARE(section->themeId(),QStringLiteral("colored"));
+  const auto tpl=section->sectionTemplate();
+  QCOMPARE(tpl.topFilter,wellsection::TopFilter::All);
+  QCOMPARE(tpl.tracks.size(),5);
+  QCOMPARE(tpl.tracks[0].kind,wellsection::TrackKind::Zone);
+  QCOMPARE(tpl.tracks[1].kind,wellsection::TrackKind::Curve);
+  QVERIFY(tpl.tracks[1].sandFill);
+  QCOMPARE(tpl.tracks[2].kind,wellsection::TrackKind::Depth);
+  QCOMPARE(tpl.tracks[3].kind,wellsection::TrackKind::Lithology);
+  QCOMPARE(tpl.tracks[4].kind,wellsection::TrackKind::Curve);
+  QCOMPARE(tpl.tracks[4].curves.size(),2);
+  QVERIFY(section->linkCount()>=4);
+  auto* bar=section->findChild<QWidget*>("stratigraphySectionToolBar");
+  auto* header=section->findChild<QWidget*>("stratigraphySectionHeader");
+  QVERIFY(bar&&header&&section->canvasViewport());
+  QVERIFY(section->canvasViewport()->height()>=section->height()-bar->height()-header->height()-4*PaleoTheme::tokens().spacingXs);
   auto* table=page.findChild<QTableWidget*>("stratigraphyResults");QVERIFY(table);QVERIFY(!table->isVisible());
   auto* tableToggle=page.findChild<QPushButton*>("stratigraphyTableToggle");QVERIFY(tableToggle);tableToggle->click();QVERIFY(table->isVisible());tableToggle->click();QVERIFY(!table->isVisible());
   auto* range=page.findChild<QDoubleSpinBox*>("displayTop");QVERIFY(range);QVERIFY(!range->isVisible());
@@ -163,12 +173,12 @@ private slots:
   PaleoTaskService tasks;StratigraphyWorkflow wf(&tasks);wf.setProject(project,false);
   StratigraphyPage page(&wf);page.show();QVERIFY(QTest::qWaitForWindowExposed(&page));
   auto* list=page.findChild<QListWidget*>("stratigraphyWells");QVERIFY(list);QVERIFY(list->count()>0);
-  for(int i=0;i<list->count();++i)QCOMPARE(list->item(i)->checkState(),Qt::Unchecked);
-  list->item(0)->setCheckState(Qt::Checked);
+  for(int i=0;i<list->count();++i)QCOMPARE(list->item(i)->checkState(),Qt::Checked);
+  for(int i=1;i<list->count();++i)list->item(i)->setCheckState(Qt::Unchecked);
   page.findChild<QPushButton*>("loadCorrelationWells")->click();
   QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),60000);
   QCOMPARE(wf.document().wells.size(),size_t(1));
-  auto* section=page.findChild<WellComposite::MultiWellView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->panelCount(),1);
+  auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->wellCount(),1);
   const auto axis=wf.document().wells.front().input.log.axis;QVERIFY(axis.size()>4);
   const double top=axis[axis.size()/4],bottom=axis[axis.size()*3/4];QVERIFY(bottom>top);
   list->setCurrentRow(0);auto* role=page.findChild<QComboBox*>("newBoundaryRole");auto* depth=page.findChild<QDoubleSpinBox*>("boundaryMd");auto* add=page.findChild<QPushButton*>("addBoundary");QVERIFY(role&&depth&&add);
@@ -232,24 +242,22 @@ private slots:
   PaleoTheme::applyLightTheme();
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
   StratigraphyPage page(&wf);page.resize(1800,1100);page.show();QTest::qWait(100);
-  auto* section=page.findChild<WellComposite::MultiWellView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->panelCount(),2);
-  auto* panel=section->panelAt(0);QVERIFY(panel);auto* canvas=panel->canvas();auto* view=canvas->depthViewport();QVERIFY(view);
-  // #880：道总宽不得钉成井柱 panel 的最小宽（窄预览区靠画布自带横滚）。
-  QVERIFY(panel->minimumWidth()<qRound(canvas->totalTracksWidth()));
-  const auto id=panel->property("wellId").toLongLong();QCOMPARE(id,fixture.first);
+  auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->wellCount(),2);
+  auto* view=section->canvasViewport();QVERIFY(view);
+  const auto id=section->wellIdAt(0);QCOMPARE(id,fixture.first);
   WellComposite::ComprehensiveWellData preview;QVERIFY(PreviewDocService::wellCompositeForWell(paleo::area_model::directory(fixture.directory.path()),id,&preview,&error));
-  QCOMPARE(preview.continuousCurves.size(),2);QCOMPARE(panel->currentData().continuousCurves.size(),3);
-  QCOMPARE(panel->currentData().continuousCurves[1].name,preview.continuousCurves[1].name);
-  QCOMPARE(panel->currentData().continuousCurves[1].values,preview.continuousCurves[1].values);
-  auto firstTrack=canvas->tracks().front();const auto firstWidth=firstTrack->width();
+  QCOMPARE(preview.continuousCurves.size(),2);
+  const auto* w0=section->wellAt(0);QVERIFY(w0);QVERIFY(w0->curves.size()>=3);
+  const auto* grCurve=w0->curve("GR");QVERIFY(grCurve);
+  QCOMPARE(grCurve->values,preview.continuousCurves[0].values);
   for(const auto& track:wf.tracks())QVERIFY2(!track.mnemonic.contains("CDMT"),"Cycle-index CDMT must not be rendered as a depth track");
-  const auto point=[canvas](double md){return QPoint(40,qRound(canvas->depthToY(md)));};
+  const auto point=[section,first=fixture.first](double md){return section->pointForWellMd(first,md);};
   auto* md=page.findChild<QDoubleSpinBox*>("boundaryMd");auto* name=page.findChild<QLineEdit*>("boundaryName");QVERIFY(md&&name);
   QTest::mouseClick(view,Qt::LeftButton,Qt::NoModifier,point(120));QCoreApplication::processEvents();
-  QVERIFY2(std::abs(md->value()-120)<.5,qPrintable(QString("picked=%1, viewport=%2x%3, y=%4, range=%5..%6").arg(md->value()).arg(view->width()).arg(view->height()).arg(point(120).y()).arg(canvas->visibleTopDepth()).arg(canvas->visibleBottomDepth())));md->setValue(120);name->setText("Native graph pick");page.findChild<QPushButton*>("addBoundary")->click();
+  QVERIFY2(std::abs(md->value()-120)<.5,qPrintable(QString("picked=%1, viewport=%2x%3, y=%4").arg(md->value()).arg(view->width()).arg(view->height()).arg(point(120).y())));md->setValue(120);name->setText("Native graph pick");page.findChild<QPushButton*>("addBoundary")->click();
   const auto added=well(wf,fixture.first).boundaries.back().id;QCOMPARE(boundary(wf,fixture.first,added).md,120.);
   auto* flatten=page.findChild<QComboBox*>("flattenDatum");QVERIFY(flatten);flatten->setCurrentIndex(flatten->findData("T70"));QCoreApplication::processEvents();
-  QVERIFY(std::abs(canvas->depthToY(110)-section->panelAt(1)->canvas()->depthToY(120))<=1);
+  QVERIFY(std::abs(section->boundarySceneY(fixture.first,QStringLiteral("T70"))-section->boundarySceneY(fixture.second,QStringLiteral("T70")))<=1.0);
   const auto start=point(120),end=point(123);
   mouse(view,QEvent::MouseButtonPress,start,Qt::LeftButton,Qt::LeftButton);
   mouse(view,QEvent::MouseMove,(start+end)/2,Qt::NoButton,Qt::LeftButton);
@@ -257,25 +265,41 @@ private slots:
   mouse(view,QEvent::MouseButtonRelease,end,Qt::LeftButton,Qt::NoButton);
   QTRY_VERIFY(std::abs(boundary(wf,fixture.first,added).md-123)<.5);
   wf.undo();QCOMPARE(boundary(wf,fixture.first,added).md,120.);wf.redo();QVERIFY(std::abs(boundary(wf,fixture.first,added).md-123)<.5);
+  const auto cancelStart=point(123),cancelEnd=point(128);
+  mouse(view,QEvent::MouseButtonPress,cancelStart,Qt::LeftButton,Qt::LeftButton);
+  mouse(view,QEvent::MouseMove,cancelEnd,Qt::NoButton,Qt::LeftButton);
+  QTest::keyClick(view,Qt::Key_Escape);
+  mouse(view,QEvent::MouseButtonRelease,cancelEnd,Qt::LeftButton,Qt::NoButton);
+  QVERIFY(std::abs(boundary(wf,fixture.first,added).md-123)<.5);
   page.findChild<QDoubleSpinBox*>("displayTop")->setValue(0);page.findChild<QDoubleSpinBox*>("displayBottom")->setValue(30);page.findChild<QPushButton*>("applyDisplayRange")->click();
-  QVERIFY(std::abs(section->displayDepthRange().first)<.01);QVERIFY(std::abs(section->displayDepthRange().second-30)<.01);const auto imagePath=fixture.directory.filePath("all-wells.png");QVERIFY(section->grab().save(imagePath));QImage exported(imagePath);QVERIFY(!exported.isNull());QVERIFY(exported.width()>300);QVERIFY(exported.height()>300);
+  QVERIFY(std::abs(section->displayDepthRange().first)<.01);QVERIFY(std::abs(section->displayDepthRange().second-30)<.01);
+  const auto imagePath=fixture.directory.filePath("all-wells.png");QVERIFY(section->exportTo(imagePath));QImage exported(imagePath);QVERIFY(!exported.isNull());QVERIFY(exported.width()>300);QVERIFY(exported.height()>300);
   page.findChild<QPushButton*>("fitFormation")->click();QVERIFY(section->displayDepthRange().first<0);QVERIFY(section->displayDepthRange().second>80);
-  QCOMPARE(section->panelAt(0),panel);QCOMPARE(canvas->tracks().front(),firstTrack);QCOMPARE(firstTrack->width(),firstWidth);
-  QVERIFY(!panel->editSession()->isDirty());
-  const double oldPpm=canvas->pxPerMeter();canvas->setZoomFactor(canvas->zoomFactor()*1.2);canvas->setScrollDepth(115);
-  QVERIFY(canvas->pxPerMeter()>oldPpm);QVERIFY(std::abs(canvas->pxPerMeter()-section->panelAt(1)->canvas()->pxPerMeter())<.01);
-  QVERIFY(std::abs(canvas->depthToY(110)-section->panelAt(1)->canvas()->depthToY(120))<=1);
+  const QImage rendered=section->renderImage();QVERIFY(!rendered.isNull());
+  const int gapX=qRound(section->wellAt(0)?(16.0+section->sectionTemplate().columnWidth()+20.0):100.0);
+  bool hasCorrelationBandPixel=false;
+  for(int y=80;y<rendered.height()-10&&gapX<rendered.width();++y){
+   const QColor c=rendered.pixelColor(gapX,y);
+   if(c.red()<250||c.green()<250||c.blue()<250){hasCorrelationBandPixel=true;break;}
+  }
+  QVERIFY2(hasCorrelationBandPixel,"Expected colored inter-well correlation lines/bands in gap");
+  const double oldPpm=section->pxPerMeter();section->zoomDepth(1.2);
+  QVERIFY(section->pxPerMeter()>oldPpm);
+  QVERIFY(std::abs(section->boundarySceneY(fixture.first,QStringLiteral("T70"))-section->boundarySceneY(fixture.second,QStringLiteral("T70")))<=1.0);
   page.findChild<QPushButton*>("fitFormation")->click();
   QCoreApplication::processEvents();
-  auto* secondCanvas=section->panelAt(1)->canvas();
-  QVERIFY(std::abs(view->mapTo(section,QPoint(0,qRound(canvas->depthToY(110)))).y()-secondCanvas->depthViewport()->mapTo(section,QPoint(0,qRound(secondCanvas->depthToY(120)))).y())<=1);
+  QVERIFY(std::abs(section->pointForWellMd(fixture.first,110).y()-section->pointForWellMd(fixture.second,120).y())<=1);
   const auto capture=qEnvironmentVariable("PALEO_VISUAL_CAPTURE");if(!capture.isEmpty()){QDir().mkpath(capture);QVERIFY(page.grab().save(capture+"/native-stratigraphy-annotated.png"));}
   wf.setViewOptions({{"flatten","T70"},{"top",0.},{"bottom",30.}});wf.save();const auto saved=QString::fromStdString(wf.document().revision);
   flatten->setCurrentIndex(0);QVERIFY(wf.loadVersion(fixture.interpretation,saved));
   QTRY_VERIFY(std::abs(section->displayDepthRange().first)<.01&&std::abs(section->displayDepthRange().second-30)<.01);
   QVERIFY(wf.loadVersion(fixture.interpretation,fixture.revision));QCOMPARE(md->value(),0.);QVERIFY(name->text().isEmpty());
-  wf.setProject(fixture.directory.path(),true);QVERIFY(!section->panelAt(0)->canvas()->editMode());
-  section->panelAt(0)->setEditMode(true);QVERIFY(!section->panelAt(0)->canvas()->editMode());
+  wf.setProject(fixture.directory.path(),true);QVERIFY(!section->isEditable());
+  const auto roStart=point(110),roEnd=point(115);
+  mouse(view,QEvent::MouseButtonPress,roStart,Qt::LeftButton,Qt::LeftButton);
+  mouse(view,QEvent::MouseMove,roEnd,Qt::NoButton,Qt::LeftButton);
+  mouse(view,QEvent::MouseButtonRelease,roEnd,Qt::LeftButton,Qt::NoButton);
+  QCOMPARE(boundary(wf,fixture.first,"T70").md,110.);
  }
  void candidateAdoptionProfilesGeometryAndExport() {
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
@@ -346,6 +370,43 @@ private slots:
    wf.redo();QCOMPARE(wf.document().links.size(),size_t(1));
    wf.removeLink(id);QVERIFY(wf.document().links.empty());
    wf.undo();QCOMPARE(wf.document().links.size(),size_t(1));
+  }
+  void sectionPersistentLinksAndInteractiveLinkEdit() {
+   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
+   StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
+   StratigraphyPage page(&wf);page.resize(1800,1100);page.show();QTest::qWait(80);
+   auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");
+   QVERIFY(section);QCOMPARE(section->wellCount(),2);
+   auto* view=section->canvasViewport();QVERIFY(view);
+   page.cmdSetLinkEditMode(true);
+   QVERIFY(page.linkEditModeActive());QVERIFY(section->linkEditMode());
+   const QPoint leftPt=section->pointForWellMd(fixture.first,125.0);
+   const QPoint rightPt=section->pointForWellMd(fixture.second,136.5);
+   mouse(view,QEvent::MouseButtonPress,leftPt,Qt::LeftButton,Qt::LeftButton);
+   mouse(view,QEvent::MouseMove,(leftPt+rightPt)/2,Qt::NoButton,Qt::LeftButton);
+   mouse(view,QEvent::MouseButtonRelease,rightPt,Qt::LeftButton,Qt::NoButton);
+   QCoreApplication::processEvents();
+   QCOMPARE(wf.document().links.size(),size_t(1));
+   QCOMPARE(wf.document().links.front().source,std::string("manual"));
+   QCOMPARE(wf.document().links.front().left.objectId,std::string("internal"));
+   const auto* set=section->correlationLinkSet(fixture.first,fixture.second);
+   QVERIFY(set);QCOMPARE(set->links.size(),1);
+   QCOMPARE(section->linkCount(),1);
+   const auto& lnk=set->links.front();
+   const QPoint pL=section->pointForWellMd(fixture.first,lnk.leftMd);
+   const QPoint pR=section->pointForWellMd(fixture.second,lnk.rightMd);
+   const QPoint mid((pL.x()+pR.x())/2,(pL.y()+pR.y())/2);
+   const QPoint bent=mid+QPoint(80,0);
+   mouse(view,QEvent::MouseButtonPress,mid,Qt::LeftButton,Qt::LeftButton);
+   mouse(view,QEvent::MouseMove,bent,Qt::NoButton,Qt::LeftButton);
+   mouse(view,QEvent::MouseButtonRelease,bent,Qt::LeftButton,Qt::NoButton);
+   QCoreApplication::processEvents();
+   QVERIFY(wf.document().links.front().controlOffset>0.1);
+   wf.undo();
+   QCOMPARE(wf.document().links.front().controlOffset,0.0);
+   QVERIFY(std::abs(section->correlationLinkSet(fixture.first,fixture.second)->links.front().controlOffset)<1e-6);
+   page.cmdSetLinkEditMode(false);
+   QVERIFY(!section->linkEditMode());
   }
   void perWellSegmentTemplatesPreserveReferenceAndRecommendGroup() {
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);

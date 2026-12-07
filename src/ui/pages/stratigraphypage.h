@@ -8,7 +8,7 @@ class QListWidget;
 class QTableWidget;
 class QLabel;
 class QMenu;
-namespace WellComposite { class MultiWellView; class WellCompositePanel; }
+class StratigraphySectionView;
 class QBoxLayout;class QComboBox;class QLineEdit;class QDoubleSpinBox;class QCheckBox;
 class StratigraphyPage : public QWidget {
  Q_OBJECT
@@ -34,7 +34,7 @@ private:
  void setStatus(const QString& message);
  void refresh();
  void refreshPreview();
- void connectPreview(WellComposite::WellCompositePanel *panel, qlonglong well);
+ void wireSectionLinks();
  void showConventions();
  void chooseResource();
  void buildActions(QBoxLayout* layout);
@@ -67,7 +67,7 @@ private:
  QHash<qlonglong,int> m_clusterGroups;
  QTableWidget *m_results;
  QLabel *m_status;
- WellComposite::MultiWellView *m_section=nullptr;
+ StratigraphySectionView *m_section=nullptr;
  bool m_reloadPreview=true;
  bool m_refreshing=false;
  bool m_refreshPending=true;
@@ -80,6 +80,4 @@ private:
  QComboBox *m_level=nullptr,*m_direction=nullptr,*m_flatten=nullptr,*m_scope=nullptr,*m_template=nullptr;
  QComboBox *m_saved=nullptr,*m_revision=nullptr;
  QLabel* m_source=nullptr;
- QHash<QString,QString> m_markerIds;
-
 };

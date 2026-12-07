@@ -75,7 +75,6 @@ src/services/welltracksource.h
 src/ui/pages/stratigraphypage.cpp
 src/ui/pages/stratigraphypage_controls.cpp
 src/ui/pages/stratigraphypage_editors.cpp
-src/ui/pages/stratigraphypage_preview.cpp
 src/ui/pages/stratigraphypage_settings.cpp
 src/ui/subintervalselectorbar.h
 src/workflow/analysisframework.cpp

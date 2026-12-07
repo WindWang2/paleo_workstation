@@ -54,104 +54,107 @@ void GapItem::paint(QPainter *p, const QStyleOptionGraphicsItem *option,
   if (seismicDrawn)
     paintSeismic(p, exposed, *gap);
 
-  // 连线分 Effective/断开两组：断开画细虚线示意（可右键重连），不参与
-  // 层段带/高亮带的闭合几何。
-  const QVector<wellsection::Link> allLks = m_st->linksForGap(m_index);
-  const bool seismicLinks=a.correlationTops||b.correlationTops||(gap&&!gap->horizons.curves.empty());
-  QVector<wellsection::Link> lks;   // 连接中的
-  QVector<wellsection::Link> broken; // 用户断开的
-  for (const auto &lk : allLks) {
-    if (wellsection::linkConnected(m_st->linkOverrides, a.id, b.id, lk.name))
-      lks.push_back(lk);
-    else
-      broken.push_back(lk);
-  }
-  // 地震底图上描线先铺一圈纸面光晕，连线不被波形吃掉。
-  const auto stroke = [&](const QPainterPath &path, const QPen &pen) {
-    if (seismicDrawn)
-    {
-      QColor halo = m_st->theme.paper;
-      halo.setAlpha(200);
-      p->strokePath(path, QPen(halo, pen.widthF() + 2.5));
-    }
-    p->strokePath(path, pen);
-  };
-
-  // 2. 层段带（zoneFill）：单一闭合子路径——连线 k 正向 + 右端竖边 +
-  //    连线 k+1 反向（connectPath 衔接；addPath 会各自按弦闭合，填成
-  //    弦—曲线细楔而非整带）。任一端 y 换算不出（坏表井 TVD 域）→ 跳过
-  //    该带（不出带不伪造）。
-  if (m_st->theme.zoneFill && lks.size() >= 2)
+  if (!m_st->customLinkGaps.contains(m_index))
   {
-    for (int k = 0; k + 1 < lks.size(); ++k)
-    {
-      QPainterPath top = linkPath(lks[k]);
-      QPainterPath bot = linkPath(lks[k + 1]);
-      if (top.isEmpty() || bot.isEmpty())
-        continue;
-      if(top.toSubpathPolygons().size()!=1||bot.toSubpathPolygons().size()!=1)continue;
-      QPainterPath band = top;
-      band.connectPath(bot.toReversed());
-      band.closeSubpath();
-      QColor c = seismicLinks?PaleoTheme::sectionHorizonColor(lks[k].name):wellsection::zoneColor(m_st->zoneOrder.indexOf(lks[k].name));
-      c.setAlpha(seismicLinks?51:140);
-      p->fillPath(band, c);
+    // 连线分 Effective/断开两组：断开画细虚线示意（可右键重连），不参与
+    // 层段带/高亮带的闭合几何。
+    const QVector<wellsection::Link> allLks = m_st->linksForGap(m_index);
+    const bool seismicLinks=a.correlationTops||b.correlationTops||(gap&&!gap->horizons.curves.empty());
+    QVector<wellsection::Link> lks;   // 连接中的
+    QVector<wellsection::Link> broken; // 用户断开的
+    for (const auto &lk : allLks) {
+      if (wellsection::linkConnected(m_st->linkOverrides, a.id, b.id, lk.name))
+        lks.push_back(lk);
+      else
+        broken.push_back(lk);
     }
-  }
+    // 地震底图上描线先铺一圈纸面光晕，连线不被波形吃掉。
+    const auto stroke = [&](const QPainterPath &path, const QPen &pen) {
+      if (seismicDrawn)
+      {
+        QColor halo = m_st->theme.paper;
+        halo.setAlpha(200);
+        p->strokePath(path, QPen(halo, pen.widthF() + 2.5));
+      }
+      p->strokePath(path, pen);
+    };
 
-  // 高亮段的两条边界连线。
-  const wellsection::Link *la = nullptr, *lb = nullptr;
-  if (!m_st->activeTop.isEmpty())
+    // 2. 层段带（zoneFill）：单一闭合子路径——连线 k 正向 + 右端竖边 +
+    //    连线 k+1 反向（connectPath 衔接；addPath 会各自按弦闭合，填成
+    //    弦—曲线细楔而非整带）。任一端 y 换算不出（坏表井 TVD 域）→ 跳过
+    //    该带（不出带不伪造）。
+    if (m_st->theme.zoneFill && lks.size() >= 2)
+    {
+      for (int k = 0; k + 1 < lks.size(); ++k)
+      {
+        QPainterPath top = linkPath(lks[k]);
+        QPainterPath bot = linkPath(lks[k + 1]);
+        if (top.isEmpty() || bot.isEmpty())
+          continue;
+        if(top.toSubpathPolygons().size()!=1||bot.toSubpathPolygons().size()!=1)continue;
+        QPainterPath band = top;
+        band.connectPath(bot.toReversed());
+        band.closeSubpath();
+        QColor c = seismicLinks?PaleoTheme::sectionHorizonColor(lks[k].name):wellsection::zoneColor(m_st->zoneOrder.indexOf(lks[k].name));
+        c.setAlpha(seismicLinks?51:140);
+        p->fillPath(band, c);
+      }
+    }
+
+    // 高亮段的两条边界连线。
+    const wellsection::Link *la = nullptr, *lb = nullptr;
+    if (!m_st->activeTop.isEmpty())
+      for (const auto &lk : lks)
+      {
+        if (lk.name == m_st->activeTop)
+          la = &lk;
+        if (lk.name == m_st->baseTop)
+          lb = &lk;
+      }
+
+    // 3. 高亮段带：active 路径 + base 反向路径闭合成单一子路径（端点
+    //    换算不出 → 跳过，同上）。
+    if (la && lb)
+    {
+      QPainterPath top = linkPath(*la);
+      QPainterPath bot = linkPath(*lb);
+      if (!top.isEmpty() && !bot.isEmpty() && top.toSubpathPolygons().size()==1 && bot.toSubpathPolygons().size()==1)
+      {
+        QPainterPath band = top;
+        band.connectPath(bot.toReversed());
+        band.closeSubpath();
+        QColor hc = highlightColor();
+        hc.setAlpha(55);
+        p->fillPath(band, hc);
+      }
+    }
+
+    // 4. 分层连线（S 形贝塞尔或直线）；高亮两界的名字不画灰线——
+    //    随后只画主色 2px 边界，避免灰线与蓝线并肩。hover 中的连线加粗。
     for (const auto &lk : lks)
     {
-      if (lk.name == m_st->activeTop)
-        la = &lk;
-      if (lk.name == m_st->baseTop)
-        lb = &lk;
+      if (&lk == la || &lk == lb)
+        continue;
+      QPen pen(seismicLinks?PaleoTheme::sectionHorizonColor(lk.name):m_st->theme.link,seismicLinks?1.6:m_st->theme.linkWidth);
+      if (lk.name == m_hoverLink)
+        pen.setWidthF(pen.widthF() + 1.2);
+      stroke(linkPath(lk), pen);
     }
-
-  // 3. 高亮段带：active 路径 + base 反向路径闭合成单一子路径（端点
-  //    换算不出 → 跳过，同上）。
-  if (la && lb)
-  {
-    QPainterPath top = linkPath(*la);
-    QPainterPath bot = linkPath(*lb);
-    if (!top.isEmpty() && !bot.isEmpty() && top.toSubpathPolygons().size()==1 && bot.toSubpathPolygons().size()==1)
+    // 4b. 断开的连线：细虚线示意断点（右键可重连）。
+    for (const auto &lk : broken)
     {
-      QPainterPath band = top;
-      band.connectPath(bot.toReversed());
-      band.closeSubpath();
-      QColor hc = highlightColor();
-      hc.setAlpha(55);
-      p->fillPath(band, hc);
+      QPen pen(m_st->theme.frame, 1.0, Qt::DashLine);
+      if (lk.name == m_hoverLink)
+        pen.setWidthF(pen.widthF() + 1.0);
+      stroke(linkPath(lk), pen);
     }
+    // 5. 高亮边界（主色 2px，沿同一连线几何）。
+    const QPen hiPen(highlightColor(), 2.0);
+    if (la)
+      stroke(linkPath(*la), hiPen);
+    if (lb)
+      stroke(linkPath(*lb), hiPen);
   }
-
-  // 4. 分层连线（S 形贝塞尔或直线）；高亮两界的名字不画灰线——
-  //    随后只画主色 2px 边界，避免灰线与蓝线并肩。hover 中的连线加粗。
-  for (const auto &lk : lks)
-  {
-    if (&lk == la || &lk == lb)
-      continue;
-    QPen pen(seismicLinks?PaleoTheme::sectionHorizonColor(lk.name):m_st->theme.link,seismicLinks?1.6:m_st->theme.linkWidth);
-    if (lk.name == m_hoverLink)
-      pen.setWidthF(pen.widthF() + 1.2);
-    stroke(linkPath(lk), pen);
-  }
-  // 4b. 断开的连线：细虚线示意断点（右键可重连）。
-  for (const auto &lk : broken)
-  {
-    QPen pen(m_st->theme.frame, 1.0, Qt::DashLine);
-    if (lk.name == m_hoverLink)
-      pen.setWidthF(pen.widthF() + 1.0);
-    stroke(linkPath(lk), pen);
-  }
-  // 5. 高亮边界（主色 2px，沿同一连线几何）。
-  const QPen hiPen(highlightColor(), 2.0);
-  if (la)
-    stroke(linkPath(*la), hiPen);
-  if (lb)
-    stroke(linkPath(*lb), hiPen);
 
   // 6. 不可绘原因（地震开且缝无效；tooltip 在面板侧挂，不在 paint 里改）。
   if(seismicDrawn)paintSeismicHorizons(p,exposed,*gap);

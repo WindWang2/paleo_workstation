@@ -13,6 +13,7 @@ struct StratigraphyWorkflow::State {
  QString documentError; // #828：打开工程读取解释失败的原因（空 = 无失败）
  QList<StratigraphyWell> wells;paleo::data::InterpretationDocument document;
  paleo::data::CorrelationInputRequest preferred;
+ QStringList lastCaptureFailures;
  struct Geometry {
   struct Well {
    long long id;

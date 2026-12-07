@@ -106,7 +106,19 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
     {
       paleo::data::DataService service;
       std::string openError;
-      if (service.openProjectReadOnly(d->path.toStdString(), openError)) {
+      bool opened = service.openProjectReadOnly(d->path.toStdString(), openError);
+      if (!opened) {
+        // 只读打开在 WAL/锁场景可能失败——回退读写打开（捕获本身不写库），
+        // 并把真实情况显式报出，不再静默跳过。
+        const std::string roError = openError;
+        openError.clear();
+        opened = service.openProject(d->path.toStdString(), openError);
+        if (!opened)
+          emit statusChanged(tr("无法打开工区数据存储：%1；只读打开也失败：%2")
+                                 .arg(QString::fromStdString(openError))
+                                 .arg(QString::fromStdString(roError)));
+      }
+      if (opened) {
         // 逐井隔离捕获：captureCorrelationInputs 是全有或全无的——一口无资料
         // 井会让整批失败；逐井 capture 让坏井跳过、好井照聚。
         std::vector<paleo::data::CorrelationWellInput> capturedInputs;
@@ -127,8 +139,7 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
                                QString::fromStdString(captureError).left(40) + QStringLiteral(")"));
           }
         }
-        if (!failedWells.isEmpty())
-          emit statusChanged(tr("%1 口井输入捕获失败：%2").arg(failedWells.size()).arg(failedWells.join(tr("、")).left(220)));
+        d->lastCaptureFailures = failedWells;
         {
           for (const auto &input : capturedInputs) {
             auto found = std::find_if(preview.wells.begin(), preview.wells.end(),
@@ -154,7 +165,10 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
           if (well.wellId == id && !well.input.log.axis.empty())
             ++usable;
       if (usable < 2) {
-        emit statusChanged(tr("可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线").arg(usable));
+        QString detail;
+        if (!d->lastCaptureFailures.isEmpty())
+          detail = tr("；捕获失败：") + d->lastCaptureFailures.join(tr("、")).left(200);
+        emit statusChanged(tr("可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线%2").arg(usable).arg(detail));
         return {};
       }
     }

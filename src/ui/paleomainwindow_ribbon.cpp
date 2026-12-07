@@ -171,15 +171,16 @@ void PaleoMainWindow::buildRibbon()
     linkEditAction->setToolTip(tr("人工改接模态：剖面内拖画人工连接、拖动弯折、右键删除/重置。"));
     linkEditAction->setWhatsThis(linkEditAction->toolTip());
     edit->addLargeAction(linkEditAction);
-    bindCommand("stratigraphy.linkEdit", [this, linkEditAction](const QVariantMap &) {
+    // checkable 动作：route 把勾选态放在 checked 参数里——处理器照办即可，
+    // 不再手动 toggle（否则 route+connect 双路径翻转抵消）。
+    bindCommand("stratigraphy.linkEdit", [this, linkEditAction](const QVariantMap &params) {
       if (!m_stratigraphyPage) return;
       showPage("correlation");
-      m_stratigraphyPage->cmdSetLinkEditMode(!m_stratigraphyPage->linkEditModeActive());
+      const bool target = params.contains("checked")
+          ? params.value("checked").toBool()
+          : !m_stratigraphyPage->linkEditModeActive();
+      m_stratigraphyPage->cmdSetLinkEditMode(target);
       linkEditAction->setChecked(m_stratigraphyPage->linkEditModeActive());
-    });
-    connect(linkEditAction, &QAction::toggled, this, [this](bool on) {
-      if (m_stratigraphyPage && m_stratigraphyPage->linkEditModeActive() != on)
-        m_stratigraphyPage->cmdSetLinkEditMode(on);
     });
     routeCommand(linkEditAction, "stratigraphy.linkEdit");
     pageCmd(edit, "stratigraphy.undoEdit", tr("撤销"), tr("撤销上一步编辑（含连井连接创建/弯折/删除）。"),

@@ -167,7 +167,7 @@ src/algorithms/singlefactor/structuralalgorithm.cpp:fn:processAlgorithm:527
 src/algorithms/stratgrid/objectmodel.cpp:fn:placeObjects:221
 src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
 src/app/appcontext.cpp:file:1034
-src/app/appcontext.cpp:fn:AppContext:366
+src/app/appcontext.cpp:fn:AppContext:365
 src/app/appcontext.cpp:fn:bindProjectOpened:285
 src/app/main.cpp:fn:main:466
 src/app/mkproject.cpp:file:1082

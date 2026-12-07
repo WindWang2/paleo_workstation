@@ -72,10 +72,9 @@ void DataListPanel::setDocService(PreviewDocService *doc)
   m_storageController->setCatalog(doc ? doc->catalog() : nullptr);
 }
 
-DataListPanel::DataListPanel(QWidget *parent)
-  : QWidget(parent)
+DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *storageController) : QWidget(parent)
 {
-  m_storageController = new StorageGovernanceController(this);
+  m_storageController = storageController ? storageController : new StorageGovernanceController(this);
   connect(m_storageController, &StorageGovernanceController::assetsPurged, this,
           [this](const QStringList &ids) {
             for (const auto &id : ids)

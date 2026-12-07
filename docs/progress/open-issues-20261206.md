@@ -9,7 +9,7 @@ worktree 基于 `origin/master@81c3d36e` 完成。
 | #955 | 补 `python3-six` 到 OSGeo4W 直接包、过滤索引、离线锁；新增 `osgeo4w_lock` ctest 校验 manifest/index/lock 三者一致 | `check_osgeo4w_lock.py` 116 包一致；`pin_osgeo4w --selftest`、`test_osgeo4w_offline` 通过 |
 | #967 | 新增根 `LICENSE`（AGPL-3.0）；NOTICE/README/安装树/便携包同步；`notice_coverage` 检查根许可与 NOTICE 声明；新增 `check_release_licenses.py` 正式打包闸门，MAMCL 等未授权组件默认阻断，内部构建显式豁免 | `check_notice_coverage.py` 通过（12 个随包组件，0 缺项）；`release_licenses_selftest`、`test_package_portable` 通过 |
 | #969 | Linux readiness 增加 `diagnostics.checks` 分项（bwrap/systemd/seccomp/hash/userManager）和支持矩阵；新增 `docs/linux-python-sandbox.md` | `tst_pythonsandboxreadiness` 9 passed |
-| #973 | 新增组装根棘轮闸门 `check_composition_root.py`，冻结 UI 内 22 处业务对象构造；新增 `src/app/README.md` | `composition_root` 通过，基线只减不增 |
+| #973 | 新增组装根棘轮闸门 `check_composition_root.py`；`StorageGovernanceController` 改为 `AppContext` 持有并注入主窗/数据页；新增 `src/app/README.md` 与无主窗依赖图测试 | `composition_root` 通过；`tst_appcontext_drain::serviceGraphBuildsWithoutMainWindow` 通过 |
 | #976 | 新增 `PaleoTask::belongsToSession()`，迁移地震属性与编图编辑提交点；新增会话切换测试 | `tst_synctaskexecutor` 5 passed |
 | #977 | UI 直接写 catalog 清零；实体角色走 `assetassociation::apply`，锚深走 `WellAttachmentOps`；新增 `catalog_writes` 闸门 | `catalog_writes` 通过 |
 | #978 | 抽出 `MappingPredictionSession`，集中请求/参数/取消令牌；预测路径改用会话组件 | `tst_mappingworkbench` 149 passed，1 条既有画布 extent 基线失败 |

@@ -47,6 +47,7 @@ namespace paleo::fault {
 class FaultInterpretationController;
 }
 class ProjectDataFacade;
+class StorageGovernanceController;
 class MappingWorkflow;
 class MappingWorkbench;
 class EvidenceInteraction;
@@ -132,6 +133,7 @@ class AppContext : public QObject
     // 消费侧按「服务未注入」如实降级。
     PreviewDocService *previewDoc() const { return m_previewDoc; }
     seismic::SeismicTaskService *seismicTaskSvc() const { return m_seismicTaskSvc; }
+    StorageGovernanceController *storageGovernance() const { return m_storageGovernance; }
     // A-W6：退出排空已开始——本任务族生产者（交会清单刷新、预览请求）
     // 停止接受新请求。drainTasks() 置位，进程生命周期内不逆转。
     bool previewsQuiesced() const { return m_previewQuiesced; }
@@ -241,6 +243,7 @@ class AppContext : public QObject
     PaleoTaskService *m_taskSvc = nullptr;
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr; // A-W1 共享（Qt 父对象持有）
     PreviewDocService *m_previewDoc = nullptr;               // A-W1 共享（同上）
+    StorageGovernanceController *m_storageGovernance = nullptr;
     bool m_previewQuiesced = false;                          // A-W6 排空门
     paleo::document::DocumentSession *m_documentSession = nullptr;
     paleo::capability::CapabilityHost *m_capabilityHost = nullptr;

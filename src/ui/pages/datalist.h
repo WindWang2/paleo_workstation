@@ -72,7 +72,8 @@ class DataListPanel : public QWidget
     m_plannedVisible = std::move( visible );
   }
 
-    explicit DataListPanel(QWidget *parent = nullptr);
+    explicit DataListPanel(QWidget *parent = nullptr,
+                           StorageGovernanceController *storageController = nullptr);
 
     // 门面下发（DataPage 的 "paleo.page.importsvc" 动态属性 → 本面板）。
     void setDocService(PreviewDocService *doc);

@@ -12,6 +12,7 @@ class DataListPanel;
 class QgisProjectService;
 class PreviewDocService;
 class DataGraphPage;
+class StorageGovernanceController;
 
 // ui/pages/datapage — 数据管理兼容薄壳（W5 分家后）：内部由
 // DataListPanel（导入+列表）与 EntityPanel（实体数据视图）组成，公共
@@ -24,7 +25,8 @@ class DataPage : public QWidget
 {
   Q_OBJECT
   public:
-    explicit DataPage(QWidget *parent = nullptr);
+    explicit DataPage(QWidget *parent = nullptr,
+                      StorageGovernanceController *storageController = nullptr);
     // 实体数据视图段——壳可把它重新挂到别处（EntityPanel 本体）。
     QWidget *entityViewSection() const { return m_entityPanel; }
 

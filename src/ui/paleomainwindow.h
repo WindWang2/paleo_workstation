@@ -311,6 +311,8 @@ class PaleoMainWindow : public SARibbonMainWindow
     // attachWorkflows 沿用窗口自建兜底（行为与接线前一致）。
     void setSharedPreviewServices(PreviewDocService *previewDoc,
                                   seismic::SeismicTaskService *seismicSvc);
+    // #973：组装根共享存储治理控制器；未注入时数据页回退本地实例。
+    void setStorageGovernanceController(class StorageGovernanceController *controller);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -603,6 +605,7 @@ public:
     LayerTreePanel *m_layerPanel = nullptr;
     QgisLayerProfileService *m_profileSvc = nullptr;
     QPointer<MappingWorkbench> m_workbench; // 编图链三页的测井基础图层保证在场
+    class StorageGovernanceController *m_storageGovernance = nullptr;
     paleo::workbench::MappingReferencePanelRegistry *m_referencePanelRegistry = nullptr;
     QgisLabelZOrder *m_labelZOrder = nullptr; // 标注随图层 z 序（labelsWithLayer 打标器）
     LayerPropertiesDialog *m_layerProps = nullptr;

@@ -19,7 +19,7 @@
 
 using namespace paleo::pagesinternal;
 
-DataPage::DataPage(QWidget *parent)
+DataPage::DataPage(QWidget *parent, StorageGovernanceController *storageController)
   : QWidget(parent)
 {
   setMinimumWidth(0);
@@ -27,7 +27,7 @@ DataPage::DataPage(QWidget *parent)
 
   // W5 分家：列表侧（导入段 + 列表段）与实体视图段各自成件；壳按 ribbon
   // 布局重新安放（entityViewSection() 返回 EntityPanel 本体，可按名摘挂）。
-  m_listPanel = new DataListPanel(this);
+  m_listPanel = new DataListPanel(this, storageController);
   m_entityPanel = new EntityPanel(this);
   m_graphPage = new DataGraphPage(this);
   m_graphPage->hide();

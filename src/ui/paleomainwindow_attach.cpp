@@ -465,6 +465,11 @@ void PaleoMainWindow::setSharedPreviewServices(PreviewDocService *previewDoc,
   m_sharedSeismicSvc = seismicSvc;
 }
 
+void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController *controller)
+{
+  m_storageGovernance = controller;
+}
+
 void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc,
                                              PaleoTaskService *taskSvc)
 {
@@ -520,7 +525,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // 数据管理页（ribbon 布局）：DataPage 本体进中央「数据列表」；实体数据
   // 视图段挂到右 dock 第 0 页「数据属性」；导入段藏起——导入命令在 ribbon
   // 「数据导入」组（镜像这些按钮，门控/原因仍写在按钮上）。
-  auto *dataPage = new DataPage(m_dataListHost ? m_dataListHost : host);
+  auto *dataPage = new DataPage(m_dataListHost ? m_dataListHost : host, m_storageGovernance);
   auto *dataProps = new QWidget(host);
   dataProps->setObjectName(QStringLiteral("dataPropertiesPage"));
   {

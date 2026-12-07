@@ -13,6 +13,7 @@
 #include "../services/imagelod.h"
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/mappingworkbench.h"
+#include "../workflow/storagegovernancecontroller.h"
 #include "../workflow/evidenceinteraction.h"
 #include "../workflow/projectlayerrefresh.h"
 #include "../workflow/welltrajectorylayer.h" // goal/well-trajectory 轨迹线层组装
@@ -182,7 +183,6 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   if (const QByteArray inj = qgetenv("PALEO_STARTUP_INJECT_DELAY_MS"); !inj.isEmpty())
     QThread::msleep(qMax<qint64>(0, inj.toLongLong()));
   StartupTrace::mark(QStringLiteral("qgis_app_ready")); // QgsApplication+initQgis 完
-
   m_store = new PaleoProjectStore(this);
   m_taskSvc = new PaleoTaskService(m_store, this);
   paleo::imagelod::FullImageCache::shared().setTaskService(m_taskSvc);
@@ -219,7 +219,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   // 真实占用经 SeismicCacheBudgetAdapter 纳入统一预算（A-W5）。窗口装配
   // （main.cpp setSharedPreviewServices）只取用不重建。
   m_seismicTaskSvc = new seismic::SeismicTaskService(m_taskSvc, 256, this);
-  m_previewDoc = new PreviewDocService(m_import, this);
+  m_storageGovernance = new StorageGovernanceController(this); m_previewDoc = new PreviewDocService(m_import, this);
   m_previewDoc->setTaskService(m_taskSvc);
   m_previewDoc->setSeismicTaskService(m_seismicTaskSvc);
   m_documentSession = new paleo::document::DocumentSession(m_store, m_taskSvc, this);

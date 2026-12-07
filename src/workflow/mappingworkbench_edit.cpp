@@ -12,7 +12,7 @@
 #include "../domain/faciestaxonomy.h"
 #include "../domain/mappinghorizons.h"
 #include "../domain/singlefactorrequest.h"
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../io/lasparser.h"
 #include "../qgis/facieshierarchyrenderer.h"
 #include "../qgis/faciespartitioneditor.h"
@@ -34,7 +34,6 @@
 #include "derivedassets.h"
 #include "evidencerecord.h"
 #include "../domain/interpretationevidence.h"
-
 #include <QCryptographicHash>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -947,8 +946,12 @@ bool MappingWorkbench::publishConstraintImport(
                               "|layername=features", {}, fingerprint);
   if (inputId.isEmpty()) { transaction.abort(); return false; }
   const auto source = versionForLayer(inputId);
-  QSignalBlocker workflowSignals(m_constraints);
-  QSignalBlocker layerSignals(m_layers);
+  m_constraints->beginBatchUpdate(); m_layers->beginBatchUpdate();
+  bool batchCommitted = false;
+  const auto finishBatch = qScopeGuard([&] {
+    m_constraints->endBatchUpdate(batchCommitted);
+    m_layers->endBatchUpdate(batchCommitted);
+  });
   // P5 W4：一次批量预验证 + 一次存储事务 + 一次内存/视图同步（不再逐条
   // addConstraint 造成 N 次全量扫描与 N 个事务）。
   QStringList created;
@@ -980,10 +983,7 @@ bool MappingWorkbench::publishConstraintImport(
     rollback(); return false;
   }
   const bool saved = true;
-  layerSignals.unblock();
-  workflowSignals.unblock();
-  emit m_layers->layerDeclared(QStringLiteral("constraints.%1").arg(h));
-  emit m_constraints->constraintLineUpdated(QString());
+  batchCommitted = true;
   emit changed();
   return saved;
 }
@@ -1126,7 +1126,7 @@ bool MappingWorkbench::startConstraintImport(const QString &h, const QString &pa
               return;
             }
             if (catalog != m_catalog || m_dir != projectDir || !m_constraints ||
-                (m_taskSvc && task->session() != m_taskSvc->session())) {
+                !task->belongsToSession(m_taskSvc)) {
               task->discardPublication();
               clearSlot();
               return;

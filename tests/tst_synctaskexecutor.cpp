@@ -10,6 +10,7 @@ class TestSyncTaskExecutor : public QObject {
 private slots:
   void readonlyBusyCancelAndFailureMatch();
   void missingExecutorDoesNotRun();
+  void sessionGuardRejectsDocumentTaskAfterSessionChange();
 };
 
 #define CHECK_SAME_VERDICT(production, sync) \
@@ -78,6 +79,22 @@ void TestSyncTaskExecutor::readonlyBusyCancelAndFailureMatch() {
   QCOMPARE(threw.state, int(PaleoTask::State::Failed));
   QVERIFY(threw.ran);
   QVERIFY(!threw.accepted);
+}
+
+void TestSyncTaskExecutor::sessionGuardRejectsDocumentTaskAfterSessionChange() {
+  PaleoTaskService service;
+  auto *document = service.start(
+      QStringLiteral("document"), [](PaleoTask *) { return QString(); }, QString(), true);
+  auto *application = service.startApplication(
+      QStringLiteral("application"), [](PaleoTask *) { return QString(); });
+  QVERIFY(document);
+  QVERIFY(application);
+  QVERIFY(document->belongsToSession(&service));
+  QVERIFY(application->belongsToSession(&service));
+  service.beginNewSession();
+  QVERIFY(!document->belongsToSession(&service));
+  QVERIFY(application->belongsToSession(&service));
+  QVERIFY(document->belongsToSession(nullptr));
 }
 
 void TestSyncTaskExecutor::missingExecutorDoesNotRun() {

@@ -72,10 +72,8 @@ void runConstraintPageIdw(ConstraintWorkflow *constraint,
                           PaleoTask *factorTask,
                           const QString &pageHorizon)
 {
-  auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel"));
-  const auto fail = [status](const QString &msg) {
-    if (status)
-      status->setText(msg);
+  const auto fail = [constraintPage](const QString &msg) {
+    constraintPage->showStatus(msg);
     QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
   };
   if (constraint->factorBusy() || (factorTask && factorTask->running())) {
@@ -349,13 +347,11 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               const auto run = makeAnalysisRun(m_selection, horizon, params);
               if (!run.bind.hasUnit || run.bind.analysisKey.isEmpty())
               {
-                if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(tr("分析须先在顶部层段选择器选择分析范围"));
+                constraintPage->showStatus(tr("分析须先在顶部层段选择器选择分析范围"));
                 return;
               }
               if (!constraint->startWellFactorExtraction(run.bind.constraintHorizon, factorId, run.params, &error))
-                if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(error);
+                constraintPage->showStatus(error);
             });
     connect(constraint, &ConstraintWorkflow::factorJobStateChanged,
             constraintPage, &ConstraintPage::setRunBusy);
@@ -370,15 +366,12 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
     connect(constraint, &ConstraintWorkflow::factorJobFailed, constraintPage,
             [constraintPage](const QString &error) {
               constraintPage->setProperty("paleo.page.runoutcome", error);
-              if (auto *status = constraintPage->findChild<QLabel *>(
-                      QStringLiteral("statusLabel")))
-                status->setText(error);
+              constraintPage->showStatus(error);
             });
     connect(constraint, &ConstraintWorkflow::factorJobCancelled, constraintPage, [constraintPage] {
       const auto message = tr("任务已取消或输入已变更；已保存的成果仍可引用。");
       constraintPage->setProperty("paleo.page.runoutcome", message);
-      if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-        status->setText(message);
+      constraintPage->showStatus(message);
     });
     connect(
         constraintPage, &ConstraintPage::generateFactorRequested, this,
@@ -389,8 +382,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
           const auto run = makeAnalysisRun(m_selection, horizon, params);
           if (!run.bind.hasUnit || run.bind.analysisKey.isEmpty())
           {
-            if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-              status->setText(tr("分析须先在顶部层段选择器选择分析范围"));
+            constraintPage->showStatus(tr("分析须先在顶部层段选择器选择分析范围"));
             return;
           }
           bool ready = !(m_factorTask && m_factorTask->running()) && !constraint->factorBusy()
@@ -399,9 +391,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
           if (ready && m_workbench && !constraint->loadConstraints(run.bind.constraintHorizon).isEmpty())
             ready = !m_workbench->snapshotConstraints(run.bind.constraintHorizon, {}, &error).isEmpty();
           if (!ready || !constraint->generateFactor(run.bind.analysisKey, factorId, run.params, &error)) {
-            if (auto *status = constraintPage->findChild<QLabel *>(
-                    QStringLiteral("statusLabel")))
-              status->setText(error.isEmpty()
+            constraintPage->showStatus(error.isEmpty()
                                   ? tr("已有单因素任务，请在任务中心查看进度")
                                   : error);
           }
@@ -469,9 +459,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                       constraintPage->setRunBusy(false);
                       if (task->state() == PaleoTask::State::Cancelled)
                       {
-                        if (auto *statusLabel =
-                                constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                          statusLabel->setText(tr("已取消"));
+                        constraintPage->showStatus(tr("已取消"));
                       }
                       else
                         fail(task->errorText().isEmpty() ? failText : task->errorText());
@@ -499,13 +487,9 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                                          ? factorLayerId.mid(QStringLiteral("factor.").size())
                                               .section(QLatin1Char('.'), 0, 0)
                                          : QString();
-              auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel"));
-              auto *hint = constraintPage->findChild<QLabel *>(QStringLiteral("factorContourHint"));
-              const auto fail = [status, hint](const QString &msg) {
-                if (status)
-                  status->setText(msg);
-                if (hint)
-                  hint->setText(msg);
+              const auto fail = [constraintPage](const QString &msg) {
+                constraintPage->showStatus(msg);
+                constraintPage->setFactorContourHint(msg);
                 QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
               };
               if (!m_taskSvc)
@@ -561,13 +545,9 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                                          ? factorLayerId.mid(QStringLiteral("factor.").size())
                                               .section(QLatin1Char('.'), 0, 0)
                                          : QString();
-              auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel"));
-              auto *hint = constraintPage->findChild<QLabel *>(QStringLiteral("factorContourHint"));
-              const auto fail = [status, hint](const QString &msg) {
-                if (status)
-                  status->setText(msg);
-                if (hint)
-                  hint->setText(msg);
+              const auto fail = [constraintPage](const QString &msg) {
+                constraintPage->showStatus(msg);
+                constraintPage->setFactorContourHint(msg);
                 QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
               };
               if (!m_taskSvc)
@@ -734,8 +714,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
       QString error;
       const bool ok = beginConstraintEdit(horizon) && constraint->updateConstraintLines(ids, patch, &error);
       if (!ok)
-        if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-          status->setText(error.isEmpty() ? tr("约束编辑不可用，请检查编辑会话与资产状态") : error);
+        constraintPage->showStatus(error.isEmpty() ? tr("约束编辑不可用，请检查编辑会话与资产状态") : error);
     });
     // ---- 方向23：已绘约束线编辑面 ----
     // 删除：store 落盘删除 + 已实例化的 constraints.<horizon> 图层重载。
@@ -743,8 +722,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
             [this, constraint, constraintPage, beginConstraintEdit](const QString &horizon, const QString &id) {
               if (!beginConstraintEdit(horizon))
               {
-                if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(tr("约束编辑不可用，请检查编辑会话与资产状态"));
+                constraintPage->showStatus(tr("约束编辑不可用，请检查编辑会话与资产状态"));
                 return;
               }
               QString err;
@@ -774,8 +752,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
             [this, constraint, constraintPage, beginConstraintEdit](const QString &horizon, const QString &id, const QString &semantic) {
               if (!beginConstraintEdit(horizon))
               {
-                if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(tr("约束编辑不可用，请检查编辑会话与资产状态"));
+                constraintPage->showStatus(tr("约束编辑不可用，请检查编辑会话与资产状态"));
                 return;
               }
               QString err;
@@ -791,8 +768,7 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
       auto *toolbar = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
       if (!layer || !toolbar)
       {
-        if (auto *status = constraintPage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-          status->setText(tr("约束编辑不可用，请检查编辑会话与资产状态"));
+        constraintPage->showStatus(tr("约束编辑不可用，请检查编辑会话与资产状态"));
         return;
       }
       if (layer->selectedFeatureCount() == 0)

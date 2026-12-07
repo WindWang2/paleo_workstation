@@ -131,13 +131,15 @@ void PaleoMainWindow::syncSeismicVolumeToDocks(bool includeLargeVolumes)
         origin = cat->entityById(link.entityId).startTimeMs;
         break;
       }
-    auto *status = findChild<QLabel *>(QStringLiteral("projectSeismicLoadStatus"));
-    auto *progress = findChild<QProgressBar *>(QStringLiteral("projectSeismicLoadProgress"));
+    auto *status = m_projectSeismicLoadStatus.data();
+    auto *progress = m_projectSeismicLoadProgress.data();
     if (!status) {
       status = new QLabel(this);
       status->setObjectName(QStringLiteral("projectSeismicLoadStatus"));
+      m_projectSeismicLoadStatus = status;
       progress = new QProgressBar(this);
       progress->setObjectName(QStringLiteral("projectSeismicLoadProgress"));
+      m_projectSeismicLoadProgress = progress;
       progress->setMaximumWidth(paleo::ui_detail::charColumns(progress, 22)); // R6 #845
       statusBar()->addPermanentWidget(status);
       statusBar()->addPermanentWidget(progress);

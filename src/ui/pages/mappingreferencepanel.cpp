@@ -1,5 +1,6 @@
 // 层：视图
 #include "mappingreferencepanel.h"
+#include "../workbench/mappingreferencepanelregistry.h"
 
 #include "../../qgis/projectscope.h"
 #include "../../qgis/referenceview.h"
@@ -31,9 +32,12 @@
 #include <functional>
 #include <memory>
 MappingReferencePanel::MappingReferencePanel(QgsMapCanvas *mainCanvas,
-                                             QgsProject *project, QWidget *parent)
+                                             QgsProject *project, QWidget *parent,
+                                             paleo::workbench::MappingReferencePanelRegistry *registry)
     : QWidget(parent)
 {
+  if (registry)
+    registry->add(this);
   setObjectName(QStringLiteral("mappingReferencePanel"));
   auto *layout = new QVBoxLayout(this);
   const auto &tokens = PaleoTheme::tokens();
@@ -366,8 +370,9 @@ private:
 } // namespace
 
 MappingEvidencePanel::MappingEvidencePanel(QgsMapCanvas *mainCanvas, QgsProject *project,
-                                           QWidget *parent)
-    : QWidget(parent), m_mainCanvas(mainCanvas), m_project(project)
+                                           QWidget *parent,
+                                           paleo::workbench::MappingReferencePanelRegistry *registry)
+    : QWidget(parent), m_mainCanvas(mainCanvas), m_project(project), m_registry(registry)
 {
   setObjectName(QStringLiteral("mappingEvidencePanel"));
   setProperty("paleo.scrollHost", true); // 内部滚动仅作用于视图区，工具行保持可见。
@@ -448,7 +453,7 @@ MappingEvidencePanel::MappingEvidencePanel(QgsMapCanvas *mainCanvas, QgsProject 
 
 MappingReferencePanel *MappingEvidencePanel::addView()
 {
-  auto *view = new MappingReferencePanel(m_mainCanvas, m_project, m_scroll->widget());
+  auto *view = new MappingReferencePanel(m_mainCanvas, m_project, m_scroll->widget(), m_registry);
   view->setSources(m_sources, m_horizon);
   view->setViewActive(m_active);
   const int index = int(m_views.size());
@@ -497,6 +502,8 @@ void MappingEvidencePanel::removeView(MappingReferencePanel *view)
   const auto index = m_views.indexOf(view);
   if (index < 0) return;
   m_autoFill = false;
+  if (m_registry)
+    m_registry->remove(view);
   m_views.removeAt(index);
   if (index < m_pendingSources.size()) m_pendingSources.removeAt(index);
   m_widths.remove(view);

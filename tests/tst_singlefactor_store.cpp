@@ -5,7 +5,7 @@
 #include <windows.h> // 持零共享句柄构造「主文件被占用」（B.5 失败窗口）
 #endif
 
-#include "io/constraintstore.h"
+#include "metadata/constraintstore.h"
 
 #include <gdal.h>
 #include <ogr_api.h>

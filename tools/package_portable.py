@@ -237,6 +237,8 @@ def is_release_dll(path: Path) -> bool:
 
 def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path, gdal: Path,
                           office: Path):
+    files.copy(REPO_ROOT / "LICENSE", "share/paleo/licenses/LICENSE", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "NOTICE.md", "share/paleo/licenses/NOTICE.md", "source", REPO_ROOT)
     for source, destination in ((qt / "resources", "resources"),
                                 (qt / "translations", "translations"),
                                 (gis / "resources", "qgis/resources"),

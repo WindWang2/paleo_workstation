@@ -7,7 +7,7 @@
 #include <QHash>
 #include <functional>
 #include <memory>
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 
 class QgsVectorLayer;
 class PaleoProjectStore;

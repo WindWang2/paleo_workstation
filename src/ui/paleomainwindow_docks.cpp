@@ -153,6 +153,10 @@ QWidget *makeStartupPage()
   auto *fromAreaBtn =
       new QPushButton(QCoreApplication::translate("PaleoMainWindow", "从工区文件夹新建"), page);
   fromAreaBtn->setObjectName(QStringLiteral("importFromFolderButton"));
+  outer->setProperty("paleo.startup.newProject", QVariant::fromValue(newBtn));
+  outer->setProperty("paleo.startup.openProject", QVariant::fromValue(openBtn));
+  outer->setProperty("paleo.startup.importFromFolder", QVariant::fromValue(fromAreaBtn));
+  outer->setProperty("paleo.startup.recentProjects", QVariant::fromValue(list));
   paleo::pagesinternal::markPrimaryButton(newBtn);
   newBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionFileNew.svg")));
   openBtn->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionFileOpen.svg")));
@@ -291,6 +295,10 @@ void PaleoMainWindow::buildCenterArea()
   m_centerStack->setObjectName(QStringLiteral("centerStack"));
 
   QWidget *startup = makeStartupPage();
+  m_newProjectButton = startup->property("paleo.startup.newProject").value<QPushButton *>();
+  m_openProjectButton = startup->property("paleo.startup.openProject").value<QPushButton *>();
+  m_importFromFolderButton = startup->property("paleo.startup.importFromFolder").value<QPushButton *>();
+  m_recentProjectsList = startup->property("paleo.startup.recentProjects").value<QListWidget *>();
   m_centerStack->addWidget(startup); // index 0
 
   // 工作区两面（用户裁决：数据管理是列表面，另外四页以 QGIS 画布为主）：
@@ -451,20 +459,21 @@ void PaleoMainWindow::buildCenterArea()
                                     "地图上还没有图层 — 先在「数据管理」导入工区文件夹，或在「智能预测」运行预测"),
         m_canvasCtl->canvas());
     mapEmpty->setObjectName(QStringLiteral("mapEmptyState")); // tst_ui 依赖的稳定名
+    m_mapEmptyState = mapEmpty;
     mapEmpty->raise();
   }
 
   // Startup-page actions: dialogs only exist when a real platform is present;
   // offscreen the buttons exist but stay inert (no modal QFileDialog).
   // U1：起始页三钮与文件菜单是同一批命令的两个入口（处理器见 paleomainwindow_commands.cpp）。
-  for (const auto &[button, command] : {std::pair{"openProjectButton", "project.open"},
-                                        std::pair{"newProjectButton", "project.new"},
-                                        std::pair{"importFromFolderButton", "project.newFromFolder"}})
-    if (auto *btn = startup->findChild<QPushButton *>(QLatin1String(button)))
-      connect(btn, &QPushButton::clicked, this,
+  for (const auto &[button, command] : {std::pair{m_newProjectButton.data(), "project.new"},
+                                        std::pair{m_openProjectButton.data(), "project.open"},
+                                        std::pair{m_importFromFolderButton.data(), "project.newFromFolder"}})
+    if (button)
+      connect(button, &QPushButton::clicked, this,
               [this, id = QLatin1String(command)] { triggerCommand(id); });
-  if (auto *list = startup->findChild<QListWidget *>(QStringLiteral("recentProjectsList")))
-    connect(list, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
+  if (m_recentProjectsList)
+    connect(m_recentProjectsList, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
       const QString p = item ? item->data(Qt::UserRole).toString() : QString();
       if (p.isEmpty() || !m_projectSvc)
         return;
@@ -563,7 +572,7 @@ void PaleoMainWindow::buildLayerTreeDock()
   {
     // PaleoEmptyStateLabel 无 Q_OBJECT（Qt 6.11 findChild static_assert 拒绝）——
     // 经 QLabel 基类查（该块只用 setVisible，无派生面）。
-    auto *mapEmpty = findChild<QLabel *>(QStringLiteral("mapEmptyState"));
+    auto *mapEmpty = m_mapEmptyState.data();
     const auto updateEmptyStates = [proj, mapEmpty]() {
       if (mapEmpty)
         mapEmpty->setVisible(proj->mapLayers().isEmpty());

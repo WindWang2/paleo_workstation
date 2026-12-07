@@ -5,7 +5,7 @@
 //  不声称没有实测的数据通过性能验收，也不伪造硬门）。
 #include "../src/catalog/datacatalog.h"
 #include "../src/domain/faciescatalog.h"
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include "../src/metadata/layermanifest.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/mappingartifactwriter.h"

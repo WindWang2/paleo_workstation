@@ -195,8 +195,8 @@ void PaleoMainWindow::buildStatusBar()
         cancelOpen->setEnabled(true);
         cancelOpen->setFocus(Qt::OtherFocusReason);
       }
-      for (const auto &name : {"openProjectButton", "newProjectButton", "importFromFolderButton"})
-        if (auto *button = findChild<QPushButton *>(QString::fromLatin1(name)))
+      for (auto *button : {m_openProjectButton.data(), m_newProjectButton.data(), m_importFromFolderButton.data()})
+        if (button)
           button->setEnabled(!active);
     });
     connect(m_projectSvc, &QgisProjectService::openProgress, this,

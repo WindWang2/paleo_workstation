@@ -77,6 +77,18 @@ void applyIntervalAnalysisTips(QComboBox *types, QComboBox *horizons, QPushButto
 //   · historyList：manifest 当前层位的预测结果声明，行内「显示」发
 //     showResultRequested(layerId)；layerDeclared 变化即刷新。
 // ---------------------------------------------------------------------------
+void PredictPage::showStatus(const QString &message)
+{
+  if (auto *status = findChild<QLabel *>(QStringLiteral("statusLabel")))
+    status->setText(message);
+}
+
+void PredictPage::setOnnxGridCaption(const QString &message)
+{
+  if (auto *caption = findChild<QLabel *>(QStringLiteral("onnxGridCaption")))
+    caption->setText(message);
+}
+
 PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidget *parent)
   : QWidget(parent)
 {

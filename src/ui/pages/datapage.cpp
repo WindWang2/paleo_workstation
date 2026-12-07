@@ -159,6 +159,11 @@ void DataPage::wireDataOps()
   connect(paletteSc, &QShortcut::activated, this, &DataPage::openCommandPalette);
 }
 
+void DataPage::setImportToolsEnabled(bool enabled, const QString &reason)
+{
+  m_listPanel->setImportToolsEnabled(enabled, reason);
+}
+
 void DataPage::openCommandPalette()
 {
   using namespace paleo::dataops;

@@ -25,6 +25,7 @@
 #include <qgsvectorlayerlabeling.h>
 
 #include "../src/algorithms/paleoalgorithms.h"
+#include "../src/services/algorithmspec.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/qgiseditingservice.h"
 #include "../src/qgis/qgislayoutservice.h"
@@ -199,6 +200,16 @@ private slots:
     QVERIFY(!ids.contains(QStringLiteral("native:buffer")));
     for (const QString &id : ids)
       QVERIFY2(id.startsWith(QStringLiteral("paleo")), qPrintable(id));
+    // #986：provider 注册必须与 AlgorithmSpec 的 processing 元数据一致，
+    // 不允许出现只在一侧登记的算法。
+    QStringList expected;
+    for (const auto &spec : AlgorithmSpecRegistry::allSpecsProjection())
+      if (spec.engine == QStringLiteral("processing") && spec.complete && !expected.contains(spec.id))
+        expected.append(spec.id);
+    expected.sort();
+    QStringList actual = ids;
+    actual.sort();
+    QCOMPARE(actual, expected);
   }
 
   // (g) applyStyle loads stylesRoot/<ref>.qml; availableStyles lists basenames

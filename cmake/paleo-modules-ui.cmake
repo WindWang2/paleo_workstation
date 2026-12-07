@@ -36,7 +36,7 @@ add_library(paleo_workflow STATIC
   src/workflow/projectlayerrefresh.cpp
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
-  src/workflow/mappingworkbench.cpp
+  src/workflow/mappingworkbench.cpp src/workflow/mappingworkbench_unit.cpp
   src/workflow/mappingworkbench_clusterpatches.cpp
   src/workflow/mappingworkbench_readiness.cpp     # 预测专项：测井批量准备检查（干跑）
   src/workflow/mappingworkbench_predict.cpp       # 预测管线（predict/finish/任务行）——core-deepening A-R2 拆分
@@ -53,6 +53,7 @@ add_library(paleo_workflow STATIC
   src/workflow/compositionworkflow.cpp               # 方向20 轮4：③综合编图（按类边界析出）
   src/workflow/predictionworkflow.cpp              # 方向20 轮4：①智能预测（按类边界析出）
   src/workflow/constraintworkflow.cpp              # 方向20 轮4：②约束与单因素（按类边界析出）
+  src/workflow/constraintworkflow_batch.cpp        # #989：批量通知延迟/失败清空
   src/workflow/constraintwellfactors.cpp
   src/workflow/constraintfactorjobs.cpp            # 方向20 轮4：②的单因素作业面；方向57 只留统一异步面
   src/workflow/constraintfactorjobs_factor.cpp     # 方向57：基础因子生成族（idw/isopach/welldist/structural/surfer）
@@ -142,6 +143,7 @@ add_library(paleo_ui STATIC
   src/ui/paleomainwindow_workbench_editflow.cpp
   src/ui/workbench/impactoutcome.cpp            # #740：后台影响/对比终态文案（纯函数）
   src/ui/workbench/mappingworkbenchcommandcontroller.cpp  # #749：制图工作台命令控制器（原 #473 _commands.cpp）
+  src/ui/workbench/mappingreferencepanelregistry.cpp       # #989：参考面板显式注册表
   src/ui/workbench/mappingworkbenchcommandcontroller.h    # #749：Q_OBJECT 头（AUTOMOC）
   src/ui/workbench/mappingreferencecontroller.cpp
   src/ui/workbench/workspacecomparison.cpp

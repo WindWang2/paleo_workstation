@@ -129,13 +129,13 @@ void attachWellPanelActions(PaleoMainWindow *self, MappingWorkbench *workbench,
             if (v && v->isEditable() && v->undoStack()->canUndo()) {
               v->undoStack()->undo();
               v->triggerRepaint();
-              emit workbench->faciesEdited(id);
+              workbench->notifyFaciesEdited(id);
             } else if (auto *autosave = DraftAutosave::of(v);
                        autosave && autosave->canUndo()) {
               // 已自动保存的修订：按自带历史写回旧值并再次自动保存。
               QString error;
               if (autosave->undo(&error))
-                emit workbench->faciesEdited(id);
+                workbench->notifyFaciesEdited(id);
               else
                 self->statusBar()->showMessage(error, 10000);
             }
@@ -178,7 +178,7 @@ void attachCanvasFaciesMenu(PaleoMainWindow *self, MappingWorkbench *workbench,
                              // C-W5：触发时刻解析当前可见工作台页——切页后反馈
                              // 属于当前上下文，目标图层 id 仍是右键对象。
                              if (auto *page = self->currentWorkbenchPage()) {
-                               emit page->commandRequested(
+                               page->requestCommand(
                                    QStringLiteral("pinFaciesLevel"),
                                    {{"layer", id}, {"pin_key", key}, {"display_mode", mode}});
                                return;

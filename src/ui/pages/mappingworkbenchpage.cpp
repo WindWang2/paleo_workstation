@@ -40,7 +40,6 @@
 #include <QVBoxLayout>
 #include <algorithm>
 #include <climits>
-
 MappingWorkbenchPage::MappingWorkbenchPage(const QString &mode,
                                            MappingWorkbench *workbench,
                                            QWidget *parent)

@@ -505,10 +505,11 @@ void WellAttachmentPanel::clearAnchorForRow(int row)
                             .arg(r.fileName)))
     return;
   QString err;
-  if (!m_cat->updateVersionExtra(r.versionId, QStringLiteral("depthMd"), {},
-                                 &err))
+  paleo::DepthInputStatus st = paleo::DepthInputStatus::Ok;
+  if (!paleo::WellAttachmentOps(m_cat).setDepthAnchor(r.versionId, QString(), &st, &err))
   {
-    setStatus(tr("清除锚深失败：%1").arg(err), false);
+    const QString reason = paleo::WellAttachmentOps::reasonText(st);
+    setStatus(tr("清除锚深失败：%1").arg(reason.isEmpty() ? err : reason), false);
     return;
   }
   setStatus(tr("已清除锚深（%1 回到未锚定）").arg(r.fileName), true);

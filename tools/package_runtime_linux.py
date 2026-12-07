@@ -188,6 +188,8 @@ def stage_linux_resources(files, prefix, data_root):
                            "Translations=share/qt6/translations\n", encoding="ascii")
     launcher = files.copy(LAUNCHER, "paleo-portable", "source", REPO_ROOT)
     launcher.chmod(0o755)
+    files.copy(REPO_ROOT / "LICENSE", "share/paleo/licenses/LICENSE", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "NOTICE.md", "share/paleo/licenses/NOTICE.md", "source", REPO_ROOT)
     files.copy(REPO_ROOT / "vendor/office-editor-NOTICE.txt",
                "share/paleo/licenses/office-editor/NOTICE.txt", "source", REPO_ROOT)
     return target

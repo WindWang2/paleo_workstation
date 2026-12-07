@@ -22,6 +22,9 @@ class QComboBox;
 class QDialog;
 class QMenu;
 class QLabel;
+class QListWidget;
+class QProgressBar;
+class QPushButton;
 class QTableWidget;
 class QTimer;
 class QToolButton;
@@ -149,6 +152,7 @@ class ValidatePage;
 class WellCorrelationPanel;
 class WellSectionPanel;
 class MappingWorkbenchPage; // #473：attachWorkbench 子域接线段的参数面
+namespace paleo::workbench { class MappingReferencePanelRegistry; }
 class WellPredictionPanel;  // #473：井预测修订域句柄（WorkbenchWells）
 class EvidenceInteraction;  // #473：证据域接线段参数（原 attachWorkbench 内联声明）
 namespace metadata {
@@ -581,6 +585,13 @@ public:
     QList<QPointer<QDockWidget>> m_correlationHiddenDocks;
     QStackedWidget *m_centerStack = nullptr;   // page0=startup, page1=workspace
     QStackedWidget *m_workspaceStack = nullptr; // page0=画布面，page1=数据面，page2=地层对比
+    QPointer<QPushButton> m_newProjectButton;
+    QPointer<QPushButton> m_openProjectButton;
+    QPointer<QPushButton> m_importFromFolderButton;
+    QPointer<QListWidget> m_recentProjectsList;
+    QPointer<QLabel> m_mapEmptyState;
+    QPointer<QLabel> m_projectSeismicLoadStatus;
+    QPointer<QProgressBar> m_projectSeismicLoadProgress;
     PaleoDockWidget *m_dataListDock = nullptr;
     QWidget *m_dataListHost = nullptr;
     DataPreviewTabs *m_previewTabs = nullptr;
@@ -592,6 +603,7 @@ public:
     LayerTreePanel *m_layerPanel = nullptr;
     QgisLayerProfileService *m_profileSvc = nullptr;
     QPointer<MappingWorkbench> m_workbench; // 编图链三页的测井基础图层保证在场
+    paleo::workbench::MappingReferencePanelRegistry *m_referencePanelRegistry = nullptr;
     QgisLabelZOrder *m_labelZOrder = nullptr; // 标注随图层 z 序（labelsWithLayer 打标器）
     LayerPropertiesDialog *m_layerProps = nullptr;
     bool m_profileReplayQueued = false; // 层位切换后的页面档案重放去抖旗标

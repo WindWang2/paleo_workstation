@@ -1,8 +1,8 @@
 {
   "index": {
     "path": "x86_64/setup.ini",
-    "sha256": "76faf7e82e54858989a3a2cae108bb66b42bcf023fadbd7f5ae0cfffa16893a0",
-    "size": 48788
+    "sha256": "6c233fe8778320898b9f831fcf921ca422a5d6946e380429bb39df58cb0df9d4",
+    "size": 50234
   },
   "packages": {
     "arrow-cpp": {
@@ -538,6 +538,12 @@
       "sha256": "9be0f0fd9c6ad8cef9489f116f7df3da3a7eeca7560d2f91b035b09241900c30",
       "size": 1712212,
       "version": "6.17.2-1"
+    },
+    "python3-six": {
+      "path": "x86_64/release/python3/python3-six/python3-six-1.17.0-1.tar.bz2",
+      "sha256": "c6b24d27c3ac42e34bfb6d5049319348d9209720cfbbf0eb73efbc8e8a7d3082",
+      "size": 10111,
+      "version": "1.17.0-1"
     },
     "python3-tzdata": {
       "path": "x86_64/release/python3/python3-tzdata/python3-tzdata-2026.6-1.tar.bz2",

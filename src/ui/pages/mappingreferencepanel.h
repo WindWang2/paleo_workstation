@@ -19,6 +19,7 @@ class QgsMapLayer;
 class QgsProject;
 class PaleoDecorationManager;
 class ReferenceView;
+namespace paleo::workbench { class MappingReferencePanelRegistry; }
 
 // 私有参考画布，不接管主图图层、编辑目标或地图工具；来源由宿主编排。
 class MappingReferencePanel : public QWidget
@@ -26,7 +27,8 @@ class MappingReferencePanel : public QWidget
   Q_OBJECT
 public:
   MappingReferencePanel(QgsMapCanvas *mainCanvas, QgsProject *project,
-                        QWidget *parent = nullptr);
+                        QWidget *parent = nullptr,
+                        paleo::workbench::MappingReferencePanelRegistry *registry = nullptr);
   ~MappingReferencePanel() override;
   void setSources(const QVariantList &sources, const QString &activeHorizon);
   void selectSource(const QString &id);
@@ -86,7 +88,8 @@ class MappingEvidencePanel : public QWidget
   Q_OBJECT
 public:
   MappingEvidencePanel(QgsMapCanvas *mainCanvas, QgsProject *project,
-                       QWidget *parent = nullptr);
+                       QWidget *parent = nullptr,
+                       paleo::workbench::MappingReferencePanelRegistry *registry = nullptr);
   void setSources(const QVariantList &sources, const QString &activeHorizon);
   void clearReferences(const QString &message = {});
   void setViewActive(bool active);
@@ -157,6 +160,7 @@ private:
   QLabel *m_count;
   QLabel *m_emptyHint = nullptr; // D-12：全部视图关闭后的空态引导
   QList<MappingReferencePanel *> m_views;
+  paleo::workbench::MappingReferencePanelRegistry *m_registry = nullptr;
   QList<QWidget *> m_handles;                    // 与 m_views 一一对应的右缘拖动手柄
   QHash<MappingReferencePanel *, int> m_widths;  // 用户指定宽度；缺省走默认宽度
   QList<int> m_savedWidths;                      // QSettings 中按序号保存的宽度

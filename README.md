@@ -1,5 +1,7 @@
 # Paleo Workbench
 
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
+
 古地理/地质解释与编图工作台。Qt6 Widgets 桌面应用，vendored QGIS 4.2.x LTS 提供 GIS 底座（渲染/图层/CRS/编辑/符号化/布局），地质业务（井-震-平面联动、约束建模、AI 预测、验证、发布）由本项目实现。主程序与原生业务模块以 **C++20** 实现，不依赖 PyQGIS 或 Python GUI 作为主程序运行基础；开发工具链与用户显式启用的可选脚本功能（脚本控制台/REPL/MAMCL）使用独立 Python 环境；脚本与历史原件的边界详见 [docs/CPP_PRIMARY_BOUNDARY.md](docs/CPP_PRIMARY_BOUNDARY.md)。
 
 ## Quickstart
@@ -13,7 +15,7 @@ git clone https://github.com/WindWang2/paleo_workstation.git && cd paleo_worksta
 
 **宿主要求**：Linux x86_64 或 Windows x86_64。当前 Linux 二进制闭包要求 glibc ≥ 2.43，较低版本宿主需在目标系统源码构建；Windows 依赖和运行库须使用同一条 Qt/QGIS 链。各路线的磁盘与工具链要求见 [BUILDING.md](BUILDING.md)。
 
-**Linux 强沙箱快照**（`src/services/pythonprocess_linux_lock.h`）：代码只接受两套已经哈希锁定的宿主，不按发行版名称放行。其一是 bubblewrap 0.12.0 与 systemd 261 (261.2-1-arch)；其二是 bubblewrap 0.13.1 与 systemd 262 (262.1-1-arch)。两套都钉住 `/usr/lib/libseccomp.so.2.6.0`。bwrap、systemctl/systemd-run、libseccomp 缺失，或任一锁定文件哈希不符时，就绪检查给出对应原因并保持 fail-closed。不会为了覆盖更多发行版去掉哈希校验。
+**Linux 强沙箱快照**（`src/services/pythonprocess_linux_lock.h`）：代码只接受两套已经哈希锁定的宿主，不按发行版名称放行。其一是 bubblewrap 0.12.0 与 systemd 261 (261.2-1-arch)；其二是 bubblewrap 0.13.1 与 systemd 262 (262.1-1-arch)。两套都钉住 `/usr/lib/libseccomp.so.2.6.0`。bwrap、systemctl/systemd-run、libseccomp 缺失，或任一锁定文件哈希不符时，就绪检查给出对应原因并保持 fail-closed。不会为了覆盖更多发行版去掉哈希校验。完整支持矩阵、内核/cgroup 要求和 readiness 分项诊断见 [Linux 受控 Python 强沙箱](docs/linux-python-sandbox.md)。
 
 ## 开发入口 `./paleo-dev`
 
@@ -51,6 +53,11 @@ git clone https://github.com/WindWang2/paleo_workstation.git && cd paleo_worksta
 
 已有本机依赖时，按 [Windows 环境说明](BUILDING.md#windows-本机开发localdeps-统一链方向-72)
 配置同链 Qt/QGIS，再使用 `build` / `test`。不要混用不同 Qt 版本的头文件和运行库。
+
+## 许可
+
+本项目采用 [AGPL-3.0-only](LICENSE)；第三方组件归属与再分发条件见
+[NOTICE.md](NOTICE.md)。随包许可文件位于 `share/paleo/licenses/`。
 
 ## 文档
 

@@ -12,6 +12,7 @@
 #include "pythonsandbox_windows.h"
 #elif defined(Q_OS_LINUX)
 #include "pythonsandbox_linux.h"
+#include "pythonprocess_linux_internal.h"
 #endif
 
 namespace paleo::python {
@@ -49,11 +50,15 @@ QJsonObject platformState() {
   const QString code = blocker.isEmpty()
       ? QString(QT_VERSION >= QT_VERSION_CHECK(6, 7, 0) ? "ok" : "python_sandbox_qt_unsupported")
       : blocker;
-  return {{"code", code},
+  QJsonObject state{{"code", code},
     {"backend","linux-sealed-bwrap-cgroup.v1"},{"checksAtStart",true},{"network",false},{"processDiskWrites",false},
     {"cpuParallelismLimit",1},{"threadCountEnforced",true},{"ready",false},
     {"lockedSnapshot", QStringLiteral("bubblewrap 0.12.0 + systemd 261 (261.2-1-arch); "
                                      "bubblewrap 0.13.1 + systemd 262 (262.1-1-arch); libseccomp.so.2.6.0")}};
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+  state.insert("diagnostics", process_detail::linux_native::linuxHelperLockDiagnostics());
+#endif
+  return state;
 #else
   return unavailable("python_sandbox_unavailable");
 #endif

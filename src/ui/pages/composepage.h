@@ -53,6 +53,9 @@ class ComposePage : public QWidget
     // 方向 25 M6：版面库——壳喂当前工程的版面名单（layoutSvc->layoutNames()），
     // 页面只列不查；选中行的打开/删除意图走信号，批量出图走整页动作。
     void setLayoutNames(const QStringList &names);
+    void showStatus(const QString &message);
+    void requestPdfExport();
+    void appendPublishAdvisory(const QString &message);
 
   signals:
     void fuseRequested(const QStringList &factorLayerIds);

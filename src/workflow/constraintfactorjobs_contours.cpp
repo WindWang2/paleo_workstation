@@ -13,7 +13,7 @@
 #include "../domain/arearules.h"
 #include "../domain/singlefactorrequest.h" // 制图工作场不进融合/分相
 #include "../domain/singlefactorstrategy.h"
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/factorcontour.h"
 #include "../qgis/factorstylewriter.h"

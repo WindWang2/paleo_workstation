@@ -57,6 +57,24 @@ QString linuxHelperLockReason() {
   const bool seccomp = QFileInfo::exists(QStringLiteral("/usr/lib/libseccomp.so.2.6.0"));
   return linuxHelperLockReasonFromPresence(bwrap, systemd, seccomp, false);
 }
+QJsonObject linuxHelperLockDiagnostics() {
+  const bool bwrap = QFileInfo::exists(QStringLiteral("/usr/bin/bwrap"));
+  const bool systemd = QFileInfo::exists(QStringLiteral("/usr/bin/systemctl")) &&
+                       QFileInfo::exists(QStringLiteral("/usr/bin/systemd-run"));
+  const bool seccomp = QFileInfo::exists(QStringLiteral("/usr/lib/libseccomp.so.2.6.0"));
+  const bool matched = !verifiedHelpers().isEmpty();
+  const bool userManager = !helperEnvironment().isEmpty();
+  QJsonObject checks{{"bwrap", bwrap}, {"systemdTools", systemd},
+                     {"seccompLibrary", seccomp}, {"helperHashMatched", matched},
+                     {"userManager", userManager}};
+  QString code = linuxHelperLockReasonFromPresence(bwrap, systemd, seccomp, matched);
+  if (code.isEmpty() && !userManager)
+    code = QStringLiteral("python_linux_user_manager_missing");
+  return {{"code", code.isEmpty() ? QStringLiteral("ok") : code},
+          {"ready", code.isEmpty()}, {"checks", checks},
+          {"supportedProfiles", QJsonArray{QStringLiteral("bubblewrap 0.12.0 + systemd 261 (261.2-1-arch)"),
+                                            QStringLiteral("bubblewrap 0.13.1 + systemd 262 (262.1-1-arch)")}}};
+}
 QProcessEnvironment helperEnvironment() {
   const auto uid=::getuid();const auto path=QStringLiteral("/run/user/%1").arg(uid);
   const auto raw=QFile::encodeName(path);struct stat st{};

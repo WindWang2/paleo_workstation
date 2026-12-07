@@ -1,7 +1,7 @@
 // 层：测试
 // #122：网格化 worker 不得跨线程写活 catalog——stage/commit 回到 catalog 所属线程。
 #include "catalog/datacatalog.h"
-#include "io/constraintstore.h"
+#include "metadata/constraintstore.h"
 #include "workflow/surfacegridding.h"
 
 #include <QDir>

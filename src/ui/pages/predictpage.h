@@ -29,6 +29,8 @@ class PredictPage : public QWidget
     // 只判页面真实掌握的事实（层段选择/算法/类型/运行库/输入映射），数据级校验
     // 仍由 workflow 在运行时做——不另立一套与推理不一致的规则。
     void updateReadiness();
+    void showStatus(const QString &message);
+    void setOnnxGridCaption(const QString &message);
 
   public slots:
     // m2(A) 任务化运行：busy=true → 运行禁用（带 reason tooltip）+ 取消按钮

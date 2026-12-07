@@ -501,6 +501,50 @@ paleo::strat::UnitSelection analysisResultUnitSelection(const DataCatalog *catal
   }
 }
 
+bool resolveDerivedAnalysisUnit(const DataCatalog *catalog,
+    const QStringList &parentVersionIds, const QVariantMap &declaredExtra,
+    paleo::strat::UnitSelection *out, bool *conflict)
+{
+  if (conflict) *conflict = false;
+  if (out) *out = {};
+  if (!catalog) return false;
+
+  paleo::strat::UnitSelection resolved;
+  const auto explicitField = declaredExtra.value(QStringLiteral("unitSelection"));
+  // 生产调用常写入空 map 表示“未声明”；只有非空声明才参与一致性校验。
+  const bool hasExplicit = !explicitField.isNull() &&
+      (!explicitField.canConvert<QVariantMap>() || !explicitField.toMap().isEmpty());
+  if (hasExplicit) {
+    resolved = paleo::strat::fromMap(explicitField.toMap());
+    if (!resolved.isValid()) {
+      if (conflict) *conflict = true;
+      return false;
+    }
+  }
+
+  for (const QString &parentId : parentVersionIds) {
+    const auto parent = catalog->versionById(parentId);
+    if (parent.id.isEmpty()) {
+      if (conflict) *conflict = true;
+      return false;
+    }
+    bool inconsistent = false;
+    const auto parentUnit = analysisResultUnitSelection(catalog, parent, &inconsistent);
+    if (inconsistent) {
+      if (conflict) *conflict = true;
+      return false;
+    }
+    if (!parentUnit.isValid()) continue;
+    if (resolved.isValid() && resolved != parentUnit) {
+      if (conflict) *conflict = true;
+      return false;
+    }
+    if (!resolved.isValid()) resolved = parentUnit;
+  }
+  if (out) *out = resolved;
+  return true;
+}
+
 CatalogVersion DataCatalog::currentVersion(const QString &assetId) const
 {
   if (!noteRead("currentVersion"))

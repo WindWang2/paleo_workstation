@@ -66,10 +66,8 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
     connect(predictPage, &PredictPage::runRequested, this,
             [this, pred, predictPage](const QString &horizon, const QString &algId,
                                       const QVariantMap &params) {
-              auto *status = predictPage->findChild<QLabel *>(QStringLiteral("statusLabel"));
-              const auto logFail = [status](const QString &msg) {
-                if (status)
-                  status->setText(msg);
+              const auto logFail = [predictPage](const QString &msg) {
+                predictPage->showStatus(msg);
                 QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"), Qgis::Critical);
               };
               // 层段分析：只认 UnitSelection；页内 horizon 字符串不可驱动分析键。
@@ -126,7 +124,7 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
                                    predictPage->updateProgress(pct);
                                });
               QObject::connect(task, &PaleoTask::finished, predictPage,
-                               [this, predictPage, pred, job, status, logFail, task] {
+                               [this, predictPage, pred, job, logFail, task] {
                                  predictPage->setRunBusy(false);
                                  if (task->state() == PaleoTask::State::Cancelled)
                                  {
@@ -148,8 +146,7 @@ void PaleoMainWindow::attachPredictPage(PredictPage *predictPage,
                                        : tr("预测已取消，但成果已提交（版本 %1）——"
                                             "未清理已提交产物，可重试发布恢复展示")
                                              .arg(job->committedVersionId);
-                                   if (status)
-                                     status->setText(msg);
+                                   predictPage->showStatus(msg);
                                    QgsMessageLog::logMessage(msg, QStringLiteral("Paleo"),
                                                              Qgis::MessageLevel::Warning);
                                    return;

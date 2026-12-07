@@ -206,8 +206,35 @@ bool QgisLayerService::declareWithPresentationMarker(const LayerDeclaration &dec
   if(capture && !rememberPresentationState(decl.layerId,decl.source)) {
     setError(error,QStringLiteral("native_presentation_state_unavailable"));return false;
   }
-  emit layerDeclared(decl.layerId);
+  notifyLayerDeclared(decl.layerId);
   return true;
+}
+
+void QgisLayerService::beginBatchUpdate()
+{
+  ++m_batchDepth;
+}
+
+void QgisLayerService::endBatchUpdate(bool flush)
+{
+  if (m_batchDepth > 0)
+    --m_batchDepth;
+  if (m_batchDepth)
+    return;
+  const auto pending = flush ? m_pendingLayerDeclared : QStringList{};
+  m_pendingLayerDeclared.clear();
+  for (const auto &id : pending)
+    emit layerDeclared(id);
+}
+
+void QgisLayerService::notifyLayerDeclared(const QString &layerId)
+{
+  if (m_batchDepth > 0) {
+    if (!m_pendingLayerDeclared.contains(layerId))
+      m_pendingLayerDeclared.append(layerId);
+    return;
+  }
+  emit layerDeclared(layerId);
 }
 
 QgsMapLayer *QgisLayerService::instantiate(const QString &layerId, QString *error)
@@ -408,7 +435,7 @@ bool QgisLayerService::removeDeclarations(const QStringList &layerIds, QString *
     }
   if (!m_manifest->removeMany(layerIds, error)) return false;
   if (project && !nativeIds.isEmpty()) project->removeMapLayers(nativeIds);
-  emit layerDeclared(layerIds.size() == 1 ? layerIds.first() : QString());
+  notifyLayerDeclared(layerIds.size() == 1 ? layerIds.first() : QString());
   return true;
 }
 

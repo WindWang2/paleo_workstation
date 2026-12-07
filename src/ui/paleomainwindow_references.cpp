@@ -221,7 +221,8 @@ PaleoDockWidget *PaleoMainWindow::prepareMappingReferenceDock()
         dock->setObjectName(QStringLiteral("mappingReferenceDock"));
         dock->setProperty("paleo.mappingReference", true);
         auto *controller = new MappingReferenceController(
-            *dock, *m_workbench, *m_canvasCtl, *m_layerSvc, m_projectSvc, *m_selection);
+            *dock, *m_workbench, *m_canvasCtl, *m_layerSvc, m_projectSvc, *m_selection,
+            m_referencePanelRegistry);
         const bool restored = restoreDockWidget(dock);
         if (!restored) {
             addDockWidget(Qt::BottomDockWidgetArea, dock);

@@ -2,6 +2,7 @@
 #pragma once
 #include <functional>
 #include <QObject>
+#include "metadata/localgridcrs.h"
 #include <QPair>
 #include <QSet>
 #include <QString>
@@ -423,15 +424,7 @@ class DataCatalog : public QObject
     // QgsCoordinateTransform（PROJ 对无基准 CRS 造不出坐标操作，transform
     // isValid()==false）。禁用任何 +proj=eqc：eqc 必须带椭球，椭球意味着
     // 大地基准，会把局部米反投成经纬度。4326 只留在源标签上。
-    static QString localGridCrsWkt()
-    {
-      return QStringLiteral(
-          "ENGCRS[\"Paleo local engineering grid\","
-          "EDATUM[\"Local engineering datum\"],"
-          "CS[Cartesian,2],"
-          "AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1,ID[\"EPSG\",9001]]],"
-          "AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1,ID[\"EPSG\",9001]]]]");
-    }
+    static QString localGridCrsWkt() { return paleo::metadata::localGridCrsWkt(); }
 
     // ---- 审计 02 M-8：produce-then-commit（导入 worker 不碰活 catalog）----
     // 线程纪律：活 catalog 只被它所属线程（thread()）读写。跨线程写一律拒绝

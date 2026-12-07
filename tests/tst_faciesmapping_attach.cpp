@@ -5,7 +5,7 @@
 
 #include "../src/app/appcontext.h"
 #include "../src/catalog/datacatalog.h"
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include "../src/io/dataimportservice.h"
 #include "../src/qgis/qgiscanvascontroller.h"
 #include "../src/qgis/qgislayerservice.h"

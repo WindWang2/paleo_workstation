@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QHash>
 #include <QStringList>
+#include "mappingreferencepanelregistry.h"
 
 class MappingEvidencePanel;
 class MappingReferencePanel;
@@ -23,7 +24,8 @@ class MappingReferenceController final : public QObject
 public:
     MappingReferenceController(QDockWidget &dock, MappingWorkbench &workbench,
                                QgisCanvasController &canvas, QgisLayerService &layers,
-                               QgisProjectService *project, SelectionContext &selection);
+                               QgisProjectService *project, SelectionContext &selection,
+                               MappingReferencePanelRegistry *registry = nullptr);
     bool showSource(const QString &layerId, QString *error);
     QStringList comparisonSources(const QString &primaryId);
     MappingEvidencePanel *panel() const { return m_panel; }

@@ -1,8 +1,8 @@
 // 层：数据
-// io 角色：持久化
+// metadata 角色：约束 GPKG 持久化
 #include "constraintstore.h"
 #include "gdalreg_internal.h"
-#include "catalog/datacatalog.h"
+#include "localgridcrs.h"
 #include <gdal.h>
 #include <ogr_api.h>
 #include <ogr_geometry.h>
@@ -299,7 +299,7 @@ bool assignGeometry(OGRFeatureH feature, const QString &wkt, QString *error) {
 }
 // P0-2：库约定 CRS（本地工程网格 WKT）→ OGR SRS 句柄；解析失败返回 null。
 OGRSpatialReferenceH newStoreSrs() {
-  const QByteArray wkt = DataCatalog::localGridCrsWkt().toUtf8();
+  const QByteArray wkt = paleo::metadata::localGridCrsWkt().toUtf8();
   char *text = const_cast<char *>(wkt.constData());
   OGRSpatialReferenceH srs = OSRNewSpatialReference(nullptr);
   if (srs && OSRImportFromWkt(srs, &text) != OGRERR_NONE) {
@@ -762,7 +762,7 @@ ConstraintStore::CrsStorageStatus ConstraintStore::inspectCrsStorage() const {
     }
     CPLFree(wkt);
     if (status.hasSrs) {
-      status.isStoreCrs = status.srsWkt == DataCatalog::localGridCrsWkt();
+      status.isStoreCrs = status.srsWkt == paleo::metadata::localGridCrsWkt();
       if (!status.isStoreCrs) {
         OGRSpatialReferenceH store = newStoreSrs();
         status.isStoreCrs = store && OSRIsSame(srs, store) != 0;
@@ -925,7 +925,7 @@ bool ConstraintStore::migrateLegacyCrsLocked(QString *error, QString *backupPath
     return restoreFileFromBackup(m_gpkgPath, backup, restoreError);
   };
   {
-    const QByteArray wkt = DataCatalog::localGridCrsWkt().toUtf8();
+    const QByteArray wkt = paleo::metadata::localGridCrsWkt().toUtf8();
     // 复用同定义条目（幂等重放不堆积 SRS 行）；否则分配 max(srs_id)+1。
     QString existing;
     {

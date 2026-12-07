@@ -250,6 +250,9 @@ class ConstraintWorkflow : public QObject
     bool importConstraintBatch(const QString &horizon,
                                const QVector<paleo::ImportedConstraintRecord> &records,
                                QString *error = nullptr, QStringList *createdOut = nullptr);
+    // 批量约束写入期间延迟约束通知；成功/失败都由所有者统一 flush，不屏蔽其他监听者。
+    void beginBatchUpdate();
+    void endBatchUpdate(bool flush = true);
 
     // PR457-closure 二轮（P0-2 可达性）：约束库 CRS 存储契约的 workflow 门面——
     // 视图层不直接依赖 io。state：0=无约束层/无库 1=legacy CRS-less（坐标按
@@ -393,6 +396,11 @@ class ConstraintWorkflow : public QObject
     QVariantList m_thicknessRows;
     QString m_thicknessMessage;
     QHash<QString, QString> m_constraintSnapshots; // L-01：约束快照路径 typed 镜像
+    int m_batchDepth = 0;
+    QStringList m_pendingConstraintUpdates;
+    QStringList m_pendingConstraintAdded;
+    void notifyConstraintLineUpdated(const QString &constraintId);
+    void notifyConstraintAdded(const QString &constraintId);
     // 主线6：strathick 的等厚引擎分派（paleo:paleo_isopach，INPUT_TOP/
     // INPUT_BASE 双构造面栅格）。params：topLayerId/baseLayerId（声明图层
     // id，必填）+ negativeToNodata（默认 true，倒置层序折 nodata）。

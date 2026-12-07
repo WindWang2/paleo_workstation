@@ -37,6 +37,7 @@ class DataPage : public QWidget
     DataListPanel *listPanel() const { return m_listPanel; }
     DataGraphPage *graphPage() const { return m_graphPage; }
     void setProjectService(QgisProjectService *project) { m_entityPanel->setProjectService(project); }
+    void setImportToolsEnabled(bool enabled, const QString &reason = {});
 
   public slots:
     void refreshAssetTable();                     // 资产表/树 + 实体视图一并重取

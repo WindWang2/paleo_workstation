@@ -2,7 +2,7 @@
 #include "qgisconstrainteditsession.h"
 #include "constraintcrs.h"
 #include "qgiseditingservice.h"
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../metadata/paleoprojectstore.h"
 #include <QFileInfo>
 #include <QUndoStack>

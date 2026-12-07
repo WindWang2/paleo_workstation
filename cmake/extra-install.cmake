@@ -102,6 +102,10 @@ string(CONFIGURE [=[
 ]=] _paleo_office_install_script @ONLY)
 install(CODE "${_paleo_office_install_script}")
 
+# 项目自身许可与第三方归属必须随安装树交付。
+install(FILES LICENSE NOTICE.md
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses)
+
 # 字体已嵌入程序；安装树同时保留可独立阅读的许可与来源清单。
 install(FILES resources/fonts/OFL-IBMPlex.txt resources/fonts/OFL.txt
               resources/fonts/README.md resources/fonts/ibm-plex.lock.json

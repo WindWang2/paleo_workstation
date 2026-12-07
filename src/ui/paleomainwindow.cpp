@@ -25,6 +25,7 @@
 #include "edittools/editingtoolbar.h"
 #include "horizonchipbar.h"
 #include "subintervalselectorbar.h"
+#include "workbench/mappingworkbenchcommandcontroller.h"
 #include "../domain/mappinghorizons.h"
 #include "layout/mapbookcontroller.h" // #148：工程关闭时 resetProject
 #include "layout/mapbookpanel.h"
@@ -136,6 +137,7 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
   , m_tools(tools)
   , m_selection(selection)
 {
+  m_referencePanelRegistry = new paleo::workbench::MappingReferencePanelRegistry(this);
   // 暗色翻案（DESIGN.md 决策日志 2026-09-28）：main() 落的浅色只是无用户
   // 设置时的缺省；窗口构造按 QSettings 显式钉一次（读取无副作用——写只
   // 发生在用户切换主题时，测试路径不产生新写者）。
@@ -537,21 +539,14 @@ void PaleoMainWindow::refreshMappingHorizons()
   {
     const QString tgt = AreaRules::active().targetHorizon;
     const QString base = baseHorizonFor(tgt);
-    if (auto *l = findChild<QLabel *>(QStringLiteral("thicknessCaption")))
-      l->setText(tr("%1→%2 厚度样本").arg(tgt, base));
+    if (auto *validate = findChild<ValidatePage *>())
+      validate->setAnalysisCaptions(tgt, base);
+    if (auto *predict = findChild<PredictPage *>())
+      predict->setOnnxGridCaption(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
     if (auto *t = findChild<QTableWidget *>(QStringLiteral("thicknessTable")))
       t->setHorizontalHeaderLabels(
           {tr("井名"), tr("%1 TVD").arg(tgt), tr("%1 TVD").arg(base),
            tr("层间速度或原因")});
-    if (auto *l = findChild<QLabel *>(QStringLiteral("residualCaption")))
-      l->setText(tr("%1 时间残差").arg(tgt));
-    if (auto *l = findChild<QLabel *>(QStringLiteral("residualSummaryLabel")))
-      if (l->property("paleo.residual.placeholder").toBool())
-        l->setText(tr("还没有计算 %1 残差").arg(tgt));
-    if (auto *t = findChild<QTableWidget *>(QStringLiteral("residualTable")))
-      t->setAccessibleName(tr("%1 残差表").arg(tgt));
-    if (auto *l = findChild<QLabel *>(QStringLiteral("onnxGridCaption")))
-      l->setText(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
   }
 }
 
@@ -717,8 +712,8 @@ void PaleoMainWindow::resetProjectScopedState()
   if (m_seismicOpenTask)
     m_seismicOpenTask->requestCancel();
   m_seismicOpenPath.clear();
-  if (auto *status = findChild<QLabel *>(QStringLiteral("projectSeismicLoadStatus")))
-    status->hide();
+  if (m_projectSeismicLoadStatus)
+    m_projectSeismicLoadStatus->hide();
   if (auto *progress = findChild<QProgressBar *>(QStringLiteral("projectSeismicLoadProgress")))
     progress->hide();
   // #158：3D 视图与剖面 dock 的地震体清空；新工程若有地震，打开后由

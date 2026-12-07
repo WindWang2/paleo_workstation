@@ -20,7 +20,7 @@
 #include "../algorithms/singlefactor/cartographicworkfile.h"
 #include "../domain/arearules.h"
 #include "../domain/singlefactorrequest.h"  // 制图工作场不进融合/分相
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/factorcontour.h"
 #include "../qgis/factorstylewriter.h"
@@ -1099,7 +1099,7 @@ bool ConstraintWorkflow::updateConstraintLines(const QStringList &ids, const QVa
   else
     m_inMemoryConstraints = rows;
   for (auto it = updates.cbegin(); it != updates.cend(); ++it)
-    emit constraintLineUpdated(it.key());
+    notifyConstraintLineUpdated(it.key());
   return true;
 }
 
@@ -1459,12 +1459,12 @@ bool ConstraintWorkflow::importConstraintBatch( const QString &horizon,
     paleo::workflow_detail::setError(
         error, tr( "约束已批量保存，但图层声明失败：%1（重新加载后可见）" ).arg( declareError ) );
     for ( const auto &row : batch )
-      emit constraintAdded( row.id );
+      notifyConstraintAdded( row.id );
     return true;
   }
   syncConstraintGeometryViews( layers, cs, horizon, m_geometryTypes->lookup( cs, horizon ) );
   for ( const auto &row : batch )
-    emit constraintAdded( row.id );
+    notifyConstraintAdded( row.id );
   return true;
 }
 

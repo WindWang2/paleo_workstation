@@ -13,7 +13,7 @@
 #include "../domain/mappinghorizons.h"
 #include "../domain/singlefactorrequest.h"
 #include "../domain/wellnumeric.h"
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../io/lasparser.h"
 #include "../io/welllogread.h"
 #include "../qgis/facieshierarchyrenderer.h"
@@ -88,8 +88,8 @@ void MappingWorkbench::beginPredictionTask(const QString &title) {
   auto *task = m_taskSvc->beginExternal(title);
   m_task = task;
   task->setNavigationContext({{"catalog_path", m_catalog ? m_catalog->catalogPath() : QString()},
-      {"graph_focus", m_request.sourceVersionIds.isEmpty() ? QString() : QStringLiteral("version:") + m_request.sourceVersionIds.first()},
-      {"request_id", m_request.id}, {"horizon", m_request.horizon}});
+      {"graph_focus", m_predictionSession.request.sourceVersionIds.isEmpty() ? QString() : QStringLiteral("version:") + m_predictionSession.request.sourceVersionIds.first()},
+      {"request_id", m_predictionSession.request.id}, {"horizon", m_predictionSession.request.horizon}});
   connect(task, &PaleoTask::cancelAsked, this, [this, task] {
     if (m_task == task)
       cancelPrediction();
@@ -309,20 +309,20 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     }
     const bool snapshotHorizon = !useDataServiceWindow && source == SeismicHorizonSource::Scatter;
     auto fingerprint = std::make_shared<DerivedFileFingerprint>();
-    m_request = request;
-    m_predictionParameters = {
+    m_predictionSession.request = request;
+    m_predictionSession.parameters = {
       {"unitSelection",request.unitSelection}, {"cluster_count", clusterCount},
       {"horizon_source_format", useDataServiceWindow ? "dataservice_horizon_window" : (source == SeismicHorizonSource::Scatter ? "smi_xyz_inline_crossline" : "time_raster")},
       {"horizon_source_uri", useDataServiceWindow ? (m_dir + QStringLiteral("/artifacts/metadata/area-model/data.sqlite")) : QFileInfo(horizonPath).absoluteFilePath()}};
     beginPredictionTask(tr("地震聚类 · %1").arg(h));
     if (m_task)
       m_task->reportDetail(tr("后台读取地震道与层位窗"));
-    m_mockCancelled = std::make_shared<std::atomic_bool>(false);
-    auto cancelled = m_mockCancelled;
+    m_predictionSession.mockCancelled = std::make_shared<std::atomic_bool>(false);
+    auto cancelled = m_predictionSession.mockCancelled;
     auto *watcher = new QFutureWatcher<SeismicClusterResult>(this);
     connect(watcher, &QFutureWatcherBase::progressValueChanged, this,
             [this, request](int value) {
-      if (m_request.id == request.id)
+      if (m_predictionSession.request.id == request.id)
         emit predictionProgress(value);
     });
     connect(watcher, &QFutureWatcherBase::finished, this,
@@ -332,12 +332,12 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
       if (!paleo::jobs::takeFutureResult(watcher->future(), &clustered, &taken))
         clustered.error = taken;
       watcher->deleteLater();
-      if (m_request.id != request.id || cancelled->load())
+      if (m_predictionSession.request.id != request.id || cancelled->load())
         return;
-      m_mockCancelled.reset();
+      m_predictionSession.mockCancelled.reset();
       if (!clustered.error.isEmpty()) {
-        m_request = {};
-        m_predictionParameters.clear();
+        m_predictionSession.request = {};
+        m_predictionSession.parameters.clear();
         endPredictionTask(clustered.error);
         emit predictionBusyChanged(false);
         emit errorOccurred(clustered.error);
@@ -361,14 +361,14 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
         snapExtra.insert( QStringLiteral( "z_units" ), QStringLiteral( "ms" ) );
         if (!st.isValid() || !paleo::publishArtifacts( registrar, st, snapRun, parents, horizonPath,
                                                        snapExtra, &error )) {
-          m_request = {};
-          m_predictionParameters.clear();
+          m_predictionSession.request = {};
+          m_predictionSession.parameters.clear();
           endPredictionTask(error);
           emit predictionBusyChanged(false);
           emit errorOccurred(error);
           return;
         }
-        m_request.sourceVersionIds << st.versionId;
+        m_predictionSession.request.sourceVersionIds << st.versionId;
       }
       publishRawClusters(clustered, *fingerprint);
     });
@@ -413,10 +413,10 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
         }));
     return true;
   }
-  m_mockCancelled.reset();
-  m_predictionParameters.clear();
-  if(!request.unitSelection.isEmpty())m_predictionParameters.insert("unitSelection",request.unitSelection);
-  m_request = request;
+  m_predictionSession.mockCancelled.reset();
+  m_predictionSession.parameters.clear();
+  if(!request.unitSelection.isEmpty())m_predictionSession.parameters.insert("unitSelection",request.unitSelection);
+  m_predictionSession.request = request;
   beginPredictionTask(request.kind == "wells"
                           ? tr("智能预测 · %1 · 测井 %2 口井（每井一个预测相）")
                                 .arg(h).arg(request.wells.size())
@@ -436,13 +436,13 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
   // 测井：后台读各井曲线深度范围 → 回主线程补进请求 → 提交预测服务。
   auto cancelled = std::make_shared<std::atomic_bool>(false);
   auto preparationError = std::make_shared<QString>();
-  m_prepareCancelled = cancelled;
+  m_predictionSession.prepareCancelled = cancelled;
   if (m_task)
     m_task->reportDetail(tr("后台读取 %1 口井的测井曲线").arg(logPaths.size()));
   auto *watcher = new QFutureWatcher<QVector<QPair<double, double>>>(this);
   connect(watcher, &QFutureWatcherBase::progressValueChanged, this,
           [this, id = request.id, total = logPaths.size()](int done) {
-    if (m_task && m_request.id == id)
+    if (m_task && m_predictionSession.request.id == id)
       m_task->reportDetail(tr("读取测井曲线 %1/%2").arg(done).arg(total));
   });
   connect(watcher, &QFutureWatcherBase::finished, this,
@@ -454,12 +454,12 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
         *preparationError = taken;
     }
     watcher->deleteLater();
-    if (m_request.id != id || cancelled->load())
+    if (m_predictionSession.request.id != id || cancelled->load())
       return;
-    m_prepareCancelled.reset();
+    m_predictionSession.prepareCancelled.reset();
     if (!preparationError->isEmpty()) {
-      m_request = {};
-      m_predictionParameters.clear();
+      m_predictionSession.request = {};
+      m_predictionSession.parameters.clear();
       endPredictionTask(*preparationError);
       emit predictionBusyChanged(false);
       emit errorOccurred(*preparationError);
@@ -468,8 +468,8 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     // 仅「无测井链接」的井（空路径）才走占位深度；PW-007：占位井数量写进
     // 预测参数（随版本溯源落盘）并在任务详情中明示，不再只是请求内部标记。
     QStringList mockWells;
-    for (qsizetype i = 0; i < m_request.wells.size() && i < ranges.size(); ++i) {
-      auto well = m_request.wells[i].toMap();
+    for (qsizetype i = 0; i < m_predictionSession.request.wells.size() && i < ranges.size(); ++i) {
+      auto well = m_predictionSession.request.wells[i].toMap();
       const bool measured = std::isfinite(ranges[i].first) &&
                             ranges[i].second > ranges[i].first;
       well.insert("depth_top", measured ? ranges[i].first : 0.0);
@@ -477,19 +477,19 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
       well.insert("depth_mock", !measured);
       if (!measured)
         mockWells << well.value("name", well.value("well_id")).toString();
-      m_request.wells[i] = well;
+      m_predictionSession.request.wells[i] = well;
     }
     if (!mockWells.isEmpty()) {
-      m_predictionParameters.insert("depth_mock_wells", mockWells);
-      m_predictionParameters.insert("depth_mock_count", int(mockWells.size()));
+      m_predictionSession.parameters.insert("depth_mock_wells", mockWells);
+      m_predictionSession.parameters.insert("depth_mock_count", int(mockWells.size()));
     }
     if (m_task)
       m_task->reportDetail(
           mockWells.isEmpty()
-              ? tr("已提交 %1 口井，等待预测服务返回").arg(m_request.wells.size())
+              ? tr("已提交 %1 口井，等待预测服务返回").arg(m_predictionSession.request.wells.size())
               : tr("已提交 %1 口井（其中 %2 口无测井、使用占位深度 0–120 m），等待预测服务返回")
-                    .arg(m_request.wells.size()).arg(mockWells.size()));
-    m_remote->start(m_request);
+                    .arg(m_predictionSession.request.wells.size()).arg(mockWells.size()));
+    m_remote->start(m_predictionSession.request);
   });
   watcher->setFuture(QtConcurrent::run(
       paleo::tasks::pool(m_taskSvc),
@@ -547,8 +547,8 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
 }
 void MappingWorkbench::publishRawClusters(const SeismicClusterResult &clusters,
                                          const DerivedFileFingerprint &raster) {
-  const auto request = m_request;
-  auto parameters = m_predictionParameters;
+  const auto request = m_predictionSession.request;
+  auto parameters = m_predictionSession.parameters;
   for (auto it = clusters.parameters.cbegin(); it != clusters.parameters.cend(); ++it)
     parameters.insert(it.key(), it.value());
   parameters.insert("method", "seismic-window-kmeans-v1");
@@ -583,8 +583,8 @@ void MappingWorkbench::publishRawClusters(const SeismicClusterResult &clusters,
     if (!startPolygonize(layer, &polygonError))
       emit errorOccurred(tr("聚类栅格已保存，可重试生成聚类面：%1").arg(polygonError));
   }
-  m_request = {};
-  m_predictionParameters.clear();
+  m_predictionSession.request = {};
+  m_predictionSession.parameters.clear();
   endPredictionTask(error);
   emit predictionBusyChanged(false);
   if (!error.isEmpty()) emit errorOccurred(error);
@@ -592,7 +592,7 @@ void MappingWorkbench::publishRawClusters(const SeismicClusterResult &clusters,
 
 void MappingWorkbench::cancelPrediction() {
   cancelPredictionTask();
-  // 准备检查干跑不占 m_request（busy()=false），原先此处不会 cancel 测井服务，
+  // 准备检查干跑不占 m_predictionSession.request（busy()=false），原先此处不会 cancel 测井服务，
   // 也不会清 m_readinessId——面板一直等 wellReadinessReady，卡在「正在检查…」。
   if (!m_readinessId.isEmpty()) {
     const QString horizon = m_readinessHorizon;
@@ -603,42 +603,42 @@ void MappingWorkbench::cancelPrediction() {
       m_wellRemote->cancel();
     emit wellReadinessReady(horizon, {}, tr("检查已中止：工区已切换或预测已取消"));
   }
-  // 先摘 m_request 再取消服务：服务在 cancel() 里同步 emit failed(id,"已取消")，
-  // 而 failed 槽按 id == m_request.id 过滤（mappingworkbench.cpp）。原先顺序
-  // 是「先取消服务、再清 m_request」，于是用户主动取消被翻译成 errorOccurred，
+  // 先摘 m_predictionSession.request 再取消服务：服务在 cancel() 里同步 emit failed(id,"已取消")，
+  // 而 failed 槽按 id == m_predictionSession.request.id 过滤（mappingworkbench.cpp）。原先顺序
+  // 是「先取消服务、再清 m_predictionSession.request」，于是用户主动取消被翻译成 errorOccurred，
   // 弹出「编图操作未完成：已取消」——把成功操作报成失败；且地震路径（router
   // 发 failed）会弹、测井路径（WellPredictionService::cancel 不发）不弹，行为
   // 分裂。此处提前清空后，两类服务的 failed 都被既有 id 闸门丢弃；真实失败时
-  // m_request 完好，errorOccurred 行为一字不变。
+  // m_predictionSession.request 完好，errorOccurred 行为一字不变。
   const bool was = busy();
-  const QString kind = m_request.kind;
-  m_request = {};
-  m_predictionParameters.clear();
-  if (m_mockCancelled)
-    m_mockCancelled->store(true);
-  else if (m_prepareCancelled)
-    m_prepareCancelled->store(true); // 还在读曲线，预测服务尚未提交
+  const QString kind = m_predictionSession.request.kind;
+  m_predictionSession.request = {};
+  m_predictionSession.parameters.clear();
+  if (m_predictionSession.mockCancelled)
+    m_predictionSession.mockCancelled->store(true);
+  else if (m_predictionSession.prepareCancelled)
+    m_predictionSession.prepareCancelled->store(true); // 还在读曲线，预测服务尚未提交
   else if (kind == QLatin1String("wells") && m_wellRemote)
     m_wellRemote->cancel();
   else if (m_remote)
     m_remote->cancel();
-  m_mockCancelled.reset();
-  m_prepareCancelled.reset();
+  m_predictionSession.mockCancelled.reset();
+  m_predictionSession.prepareCancelled.reset();
   if (was)
     emit predictionBusyChanged(false);
 }
 void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) {
   auto result=response;
-  if(!m_request.unitSelection.isEmpty()&&result.cells.size()==m_request.samples.size())
-    for(qsizetype i=0;i<result.cells.size();++i)if(!std::isfinite(m_request.samples[i]))result.cells[i]=-9999;
-  if (result.request.id != m_request.id || !m_catalog || !m_catalog->isOpen())
+  if(!m_predictionSession.request.unitSelection.isEmpty()&&result.cells.size()==m_predictionSession.request.samples.size())
+    for(qsizetype i=0;i<result.cells.size();++i)if(!std::isfinite(m_predictionSession.request.samples[i]))result.cells[i]=-9999;
+  if (result.request.id != m_predictionSession.request.id || !m_catalog || !m_catalog->isOpen())
     return;
-  const auto request = m_request;
+  const auto request = m_predictionSession.request;
   const auto geometryUse=request.kind=="seismic"?paleo::strat::AnalysisGeometryDependency::SeismicSurface:
     paleo::strat::AnalysisGeometryDependency::LegacyGlobal;
   if(!request.unitSelection.isEmpty()&&!paleo::strat::analysisUnitGeometryCurrentFor(m_dir,
       paleo::strat::fromMap(request.unitSelection),geometryUse))
-    m_predictionParameters.insert("stale",true);
+    m_predictionSession.parameters.insert("stale",true);
   // Validate the response against the frozen request before publishing any
   // artifact.
   const auto schema = result.facies.isEmpty() ? request.facies : result.facies;
@@ -912,7 +912,7 @@ void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) 
     if (ok) {
       emit predictionProgress(98);
       emit predictionDetailChanged(tr("登记并显示预测图件"));
-      auto parameters = m_predictionParameters;
+      auto parameters = m_predictionSession.parameters;
       if(!request.crsWkt.isEmpty())parameters.insert("result_crs",request.crsWkt);
       if(result.method.startsWith(QLatin1String("mock-horizon-window-kmeans")))parameters.insert("window_half_ms",12.0);
       if (result.currentFormationOnly) {
@@ -1012,8 +1012,8 @@ void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) 
     }
   }
   QDir(stageDir).removeRecursively();
-  m_request = {};
-  m_predictionParameters.clear();
+  m_predictionSession.request = {};
+  m_predictionSession.parameters.clear();
   if (error.isEmpty()) {
     emit predictionDetailChanged(request.kind == "wells"
         ? tr("预测完成：成功 %1 口，未预测 %2 口").arg(points.size() - skippedWells).arg(skippedWells)

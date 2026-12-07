@@ -17,7 +17,7 @@
 #include <qgsproject.h>
 
 #include "../src/catalog/datacatalog.h"
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include "../src/metadata/layermanifest.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/faciespartitioneditor.h"

@@ -52,6 +52,7 @@
 #include "paleoicons.h"
 #include "paleotheme.h"
 #include "paleomainwindow.h"
+#include "workbench/mappingreferencepanelregistry.h"
 #include "workspacefocus.h"
 #include "domain/mapproductcaption.h"
 #include "commandactionbinder.h"
@@ -85,7 +86,6 @@
 #include <qgsrasterlayer.h>
 #include <qgsrasterrenderer.h>
 #include <qgsvectorlayer.h>
-
 // ---------------------------------------------------------------------------
 // #473 拆分：attachWorkbench 入口只留幂等守卫 + 页签构建 + 顺序编排
 //（本函数原 1060 行）。各子域编排体逐字平移（行为守恒）：
@@ -244,7 +244,7 @@ void attachWorkbenchRibbonMirrors(PaleoMainWindow *self,
     if (!action || !tabs)
       continue;
     auto *primary = pages[b.page]->commandButton(b.command);
-    auto *legacy = tabs->widget(1)->findChild<QPushButton *>(b.legacy);
+    auto *legacy = pages[b.page]->commandButton(b.legacy);
     action->setMenu(nullptr);
     auto bind = [action, primary, legacy](int index) {
       PaleoRibbon::mirror(action, index == 0 ? primary : legacy, true, false);
@@ -369,7 +369,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
         if (currentPage() != QLatin1String("compose")) return;
         if (edit->currentLayer() && workbench->needsEditEvidence(edit->currentLayer()->customProperty("paleoLayerId").toString())) return;
         // 首次绘面给出入口；用户关闭过参考面板后，不因再次绘面反复拉起。
-        if (!findChildren<MappingReferencePanel *>().isEmpty()) return;
+        if (m_referencePanelRegistry && !m_referencePanelRegistry->panels().isEmpty()) return;
         QString error;
         compare(QString(), &error);
         m_canvasCtl->canvas()->setFocus();

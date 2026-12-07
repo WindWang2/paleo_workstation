@@ -76,6 +76,8 @@ class DataListPanel : public QWidget
 
     // 门面下发（DataPage 的 "paleo.page.importsvc" 动态属性 → 本面板）。
     void setDocService(PreviewDocService *doc);
+    // 导入入口门控（只读/工具不可用）：由页面统一写按钮态和原因 tooltip。
+    void setImportToolsEnabled(bool enabled, const QString &reason = {});
 
     // 工程态探针（壳接线）：拖入导入与五个导入入口同一道门——面板够不到
     // QgisProjectService，由壳供一个只读判断；未接线时按「有工程」放行，

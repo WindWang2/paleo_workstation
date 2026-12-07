@@ -104,6 +104,27 @@ namespace
 // ---------------------------------------------------------------------------
 // ComposePage — ③综合编图
 // ---------------------------------------------------------------------------
+void ComposePage::showStatus(const QString &message)
+{
+  if (auto *status = findChild<QLabel *>(QStringLiteral("statusLabel")))
+    status->setText(message);
+}
+
+void ComposePage::requestPdfExport()
+{
+  emit exportPdfRequested();
+}
+
+void ComposePage::appendPublishAdvisory(const QString &message)
+{
+  if (message.isEmpty())
+    return;
+  if (auto *button = findChild<QPushButton *>(QStringLiteral("publishButton"))) {
+    const QString current = button->toolTip();
+    button->setToolTip(current.isEmpty() ? message : current + QLatin1Char('\n') + message);
+  }
+}
+
 ComposePage::ComposePage(CompositionWorkflow *wf, QgisLayerService *layers, QWidget *parent)
   : QWidget(parent)
 {

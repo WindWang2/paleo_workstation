@@ -673,7 +673,7 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
             if (!onFinished)
               return;
             // #976：发起时钉上的任务会话与当前会话不一致 → 旧工程结果不提交。
-            if (taskService_ && task->session() != taskService_->session())
+            if (!task->belongsToSession(taskService_))
             {
               SeismicAttrTimeSliceResult stale;
               stale.attrId = result->attrId;
@@ -1184,7 +1184,7 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
             if (!onFinished)
               return;
             // #976：发起时钉上的任务会话与当前会话不一致 → 旧工程结果不提交。
-            if (taskService_ && task->session() != taskService_->session())
+            if (!task->belongsToSession(taskService_))
             {
               SeismicAttrVolumeResult stale;
               stale.attrId = result->attrId;

@@ -106,18 +106,11 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
     {
       paleo::data::DataService service;
       std::string openError;
-      bool opened = service.openProjectReadOnly(d->path.toStdString(), openError);
-      if (!opened) {
-        // 只读打开在 WAL/锁场景可能失败——回退读写打开（捕获本身不写库），
-        // 并把真实情况显式报出，不再静默跳过。
-        const std::string roError = openError;
-        openError.clear();
-        opened = service.openProject(d->path.toStdString(), openError);
-        if (!opened)
-          emit statusChanged(tr("无法打开工区数据存储：%1；只读打开也失败：%2")
-                                 .arg(QString::fromStdString(openError))
-                                 .arg(QString::fromStdString(roError)));
-      }
+      // 捕获会写库（输入快照/曲线窗元数据持久化是可追溯性设计的一部分），
+      // 只读打开注定失败——与计算路径同款读写打开。
+      bool opened = service.openProject(d->path.toStdString(), openError);
+      if (!opened)
+        emit statusChanged(tr("无法打开工区数据存储：%1").arg(QString::fromStdString(openError)));
       if (opened) {
         // 逐井隔离捕获：captureCorrelationInputs 是全有或全无的——一口无资料
         // 井会让整批失败；逐井 capture 让坏井跳过、好井照聚。

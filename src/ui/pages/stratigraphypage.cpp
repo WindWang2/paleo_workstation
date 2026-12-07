@@ -11,6 +11,8 @@
 #include <QLabel>
 #include <QSplitter>
 #include <QShowEvent>
+#include <QMenu>
+#include <QToolButton>
 #include <QSignalBlocker>
 #include <QSet>
 #include <QComboBox>
@@ -43,8 +45,32 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  m_status=new QLabel(tr("加载井道图，计算区域界面并划分旋回；单击井道拾取深度，选中界线可拖动或编辑。"),this);
  m_status->setObjectName(QStringLiteral("stratigraphyStatus"));m_status->setWordWrap(false);m_status->setMinimumWidth(0);m_status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
  m_status->setTextFormat(Qt::PlainText);m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);layout->addWidget(m_status);
- auto* body=new QHBoxLayout;m_wells=new QListWidget(this);
- m_wells->setObjectName(QStringLiteral("stratigraphyWells"));m_wells->setAccessibleName(tr("参与对比的井"));body->addWidget(m_wells,1);
+ auto* body=new QHBoxLayout;
+ // 井列表面板：选择辅助行（全选/反选/按聚类分组选）+ 列表本体——聚类着色后
+ // 按组选井加载是主流程（Web：同色的井才可以连）。
+ auto* wellPanel=new QWidget(this);
+ auto* wellLayout=new QVBoxLayout(wellPanel);wellLayout->setContentsMargins(0,0,0,0);wellLayout->setSpacing(2);
+ auto* selRow=new QHBoxLayout;selRow->setSpacing(2);
+ auto* allBtn=new QToolButton(wellPanel);allBtn->setText(tr("全选"));allBtn->setObjectName(QStringLiteral("stratigraphySelectAll"));
+ auto* invBtn=new QToolButton(wellPanel);invBtn->setText(tr("反选"));invBtn->setObjectName(QStringLiteral("stratigraphySelectInvert"));
+ auto* grpBtn=new QToolButton(wellPanel);grpBtn->setText(tr("按分组选择"));grpBtn->setObjectName(QStringLiteral("stratigraphySelectGroup"));
+ grpBtn->setPopupMode(QToolButton::InstantPopup);
+ m_groupMenu=new QMenu(grpBtn);grpBtn->setMenu(m_groupMenu);
+ selRow->addWidget(allBtn);selRow->addWidget(invBtn);selRow->addWidget(grpBtn);selRow->addStretch(1);
+ wellLayout->addLayout(selRow);
+ m_wells=new QListWidget(wellPanel);
+ m_wells->setObjectName(QStringLiteral("stratigraphyWells"));m_wells->setAccessibleName(tr("参与对比的井"));
+ wellLayout->addWidget(m_wells,1);
+ body->addWidget(wellPanel,1);
+ const auto setAllChecked=[this](Qt::CheckState state){for(int i=0;i<m_wells->count();++i)m_wells->item(i)->setCheckState(state);};
+ connect(allBtn,&QToolButton::clicked,this,[setAllChecked](){setAllChecked(Qt::Checked);});
+ connect(invBtn,&QToolButton::clicked,this,[this](){for(int i=0;i<m_wells->count();++i){auto* it=m_wells->item(i);it->setCheckState(it->checkState()==Qt::Checked?Qt::Unchecked:Qt::Checked);}});
+ connect(m_groupMenu,&QMenu::triggered,this,[this](QAction* action){
+  const int group=action->data().toInt();
+  for(int i=0;i<m_wells->count();++i){auto* it=m_wells->item(i);
+   const bool inGroup=m_clusterGroups.value(it->data(Qt::UserRole).toLongLong(),-1)==group;
+   it->setCheckState(inGroup?Qt::Checked:Qt::Unchecked);}
+ });
  auto* splitter=new QSplitter(Qt::Vertical,this);
  splitter->setObjectName(QStringLiteral("stratigraphySplit"));
  auto* scroll=new SectionScrollArea(splitter);scroll->setWidgetResizable(true);
@@ -88,6 +114,18 @@ void StratigraphyPage::applyClusterColors() {
  const auto& document=m_workflow->document();
  for(const auto& clustering:document.clusterings)if(clustering.id==document.activeClusteringId)
   for(const auto& member:clustering.members)groups[qlonglong(member.wellId)]=member.group;
+ m_clusterGroups=groups;
+ if(m_groupMenu){
+  m_groupMenu->clear();
+  QHash<int,int> counts;
+  for(auto it=groups.constBegin();it!=groups.constEnd();++it)counts[it.value()]++;
+  QList<int> sorted=counts.keys();std::sort(sorted.begin(),sorted.end());
+  for(int group:sorted){
+   auto* action=m_groupMenu->addAction(tr("组 %1（%2 口）——仅选中本组").arg(group+1).arg(counts.value(group)));
+   action->setData(group);
+  }
+  if(sorted.isEmpty())m_groupMenu->addAction(tr("（尚未保存聚类分组）"))->setEnabled(false);
+ }
  const QSignalBlocker colorBlock(m_wells); // 着色不是用户勾选，不触发持久化回环
  for(int i=0;i<m_wells->count();++i){
   auto* item=m_wells->item(i);

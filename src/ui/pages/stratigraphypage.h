@@ -7,6 +7,7 @@ class StratigraphyWorkflow;
 class QListWidget;
 class QTableWidget;
 class QLabel;
+class QMenu;
 namespace WellComposite { class MultiWellView; class WellCompositePanel; }
 class QBoxLayout;class QComboBox;class QLineEdit;class QDoubleSpinBox;class QCheckBox;
 class StratigraphyPage : public QWidget {
@@ -62,6 +63,8 @@ private:
  void applyClusterColors(); // 井列表按相似聚类分组着色（Web workspace 语义）
  StratigraphyWorkflow *m_workflow;
  QListWidget *m_wells;
+ QMenu *m_groupMenu=nullptr;
+ QHash<qlonglong,int> m_clusterGroups;
  QTableWidget *m_results;
  QLabel *m_status;
  WellComposite::MultiWellView *m_section=nullptr;

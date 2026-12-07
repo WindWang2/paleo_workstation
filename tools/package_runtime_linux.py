@@ -188,6 +188,8 @@ def stage_linux_resources(files, prefix, data_root):
                            "Translations=share/qt6/translations\n", encoding="ascii")
     launcher = files.copy(LAUNCHER, "paleo-portable", "source", REPO_ROOT)
     launcher.chmod(0o755)
+    files.copy(REPO_ROOT / "LICENSE", "share/paleo/licenses/LICENSE", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "NOTICE.md", "share/paleo/licenses/NOTICE.md", "source", REPO_ROOT)
     files.copy(REPO_ROOT / "vendor/office-editor-NOTICE.txt",
                "share/paleo/licenses/office-editor/NOTICE.txt", "source", REPO_ROOT)
     return target
@@ -333,6 +335,8 @@ def main():
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--verify-only", type=Path)
+    parser.add_argument("--allow-unlicensed", action="store_true",
+                        help="Internal build only: permit components with unresolved licenses")
     try:
         args = parser.parse_args()
         if args.verify_only:
@@ -348,6 +352,9 @@ def main():
             stage = Path(scratch) / "runtime"
             stage.mkdir()
             stage_linux(PackageFiles(stage), args.build_dir.resolve(strict=True), Path(scratch))
+            from check_release_licenses import check_release_licenses
+            check_release_licenses(stage, args.allow_unlicensed or
+                                   os.environ.get("PALEO_ALLOW_UNLICENSED") == "1")
             verify_linux(stage)
             if output.exists() or output.is_symlink():
                 raise ValueError(f"Output directory already exists: {output}")

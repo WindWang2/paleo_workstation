@@ -11,6 +11,7 @@
 
 class QThreadPool;
 class PaleoProjectStore;
+class PaleoTaskService;
 
 // services/ — PaleoTaskService: 异步任务注册中心 + 池化执行（autoplan pass-2
 // 批准的 D1/D2）。SEG-Y 道索引/SHA 校验、LAS 解析、层位装箱、单线解码、文件
@@ -59,6 +60,9 @@ public:
   // （#235——取消投递与自然完成之间的窄窗防线）。其他提交路径如需同款
   // 防线，自行在登记入口比对，勿假设框架已兜底。
   quint64 session() const { return m_session; }
+  // 统一 stale-session 判定：文档任务必须与当前服务会话一致；Application 任务
+  // 不随工程切换失效。供 raw start/beginExternal 的提交点复用。
+  bool belongsToSession(const PaleoTaskService *service) const;
 
   bool cancellable() const { return m_cancellable.load(); }
   void setCancellable(bool value) {

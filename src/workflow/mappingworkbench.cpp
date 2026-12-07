@@ -8,12 +8,13 @@
 #include "mapversionvalidation_internal.h"
 #include "../algorithms/faciesmapping/formationdominance.h"
 #include "../catalog/purgelease.h"
+#include "../catalog/catalogversionunit.h"
 #include "../domain/faciescatalog.h"
 #include "../domain/faciestaxonomy.h"
 #include "../domain/interpretationevidence.h"
 #include "../domain/mappinghorizons.h"
 #include "../domain/singlefactorrequest.h"
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../io/lasparser.h"
 #include "../services/wellreadiness.h"
 #include "../qgis/facieshierarchyrenderer.h"
@@ -68,7 +69,6 @@
 #include <qgsrasterlayer.h>
 #include <qgsunittypes.h>
 #include <qgsvectorlayer.h>
-
 namespace {
 void fail(QString *error, const QString &text) {
   if (error)
@@ -235,10 +235,10 @@ MappingWorkbench::~MappingWorkbench() {
   m_explanationSvc = nullptr;
   if (m_constraints)
     m_constraints->setPropertyEditStack(nullptr);
-  if (m_mockCancelled)
-    m_mockCancelled->store(true);
-  if (m_prepareCancelled)
-    m_prepareCancelled->store(true);
+  if (m_predictionSession.mockCancelled)
+    m_predictionSession.mockCancelled->store(true);
+  if (m_predictionSession.prepareCancelled)
+    m_predictionSession.prepareCancelled->store(true);
 }
 void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   cancelClusterWellPreview();
@@ -422,7 +422,7 @@ void MappingWorkbench::setWellPredictionService(WellPredictionService *service) 
     service->bindCatalog(m_catalog, m_dir);
     connect(service, &WellPredictionService::detailChanged, this,
             [this](const QString &id, const QString &detail) {
-      if (id != m_request.id) return;
+      if (id != m_predictionSession.request.id) return;
       emit predictionDetailChanged(detail);
     });
     connect(service, &WellPredictionService::readinessReady, this,
@@ -454,14 +454,14 @@ void MappingWorkbench::connectPredictionService(RemotePredictionService *service
           &MappingWorkbench::finishPrediction);
   connect(service, &RemotePredictionService::progress, this,
           [this](const QString &id, int p) {
-            if (id == m_request.id)
+            if (id == m_predictionSession.request.id)
               emit predictionProgress(p);
           });
   connect(service, &RemotePredictionService::failed, this,
           [this](const QString &id, const QString &message) {
-            if (id != m_request.id)
+            if (id != m_predictionSession.request.id)
               return;
-            m_request = {};
+            m_predictionSession.request = {};
             endPredictionTask(message);
             emit predictionBusyChanged(false);
             emit errorOccurred(message);
@@ -742,6 +742,8 @@ QString MappingWorkbench::record(const QString &path, const QString &h,
                                  QString *error, const QString &suffix,
                                  const QString &assetKey,
                                  const DerivedFileFingerprint *fingerprint) {
+  if (!prepareRecordUnit(h, parents, extra, error))
+    return {};
   DataCatalog::BatchSave transaction(m_catalog);
   DerivedAssetRegistrar r(m_catalog, m_dir);
   auto st = r.stage(
@@ -790,8 +792,6 @@ QString MappingWorkbench::record(const QString &path, const QString &h,
     extra.insert("spatial_edit_events", events);
   }
   extra.insert("mapping_product", true);
-  if(!extra.contains("unitSelection") && parents.empty() && m_analysisUnit.isValid() && h==paleo::strat::analysisLayerKey(m_analysisUnit))
-    extra.insert("unitSelection",paleo::strat::toMap(m_analysisUnit));
   extra.insert("layer_id", id);
   extra.insert("horizon", h);
   extra.insert("kind", kind);

@@ -19,7 +19,7 @@
 #include <qgsvectorlayer.h>
 
 #include "../src/catalog/datacatalog.h"
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include "../src/metadata/layermanifest.h"
 #include "../src/metadata/paleoprojectfile.h"
 #include "../src/metadata/paleoprojectstore.h"

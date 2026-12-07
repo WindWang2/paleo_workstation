@@ -31,7 +31,7 @@
 #include "../src/services/singlefactordef.h"
 #include "../src/workflow/workflows.h"
 #include "../src/workflow/constraintjobs.h" // #558：job 族完整定义（原内嵌 workflows.h）
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include <QJsonArray>
 #include <optional>
 

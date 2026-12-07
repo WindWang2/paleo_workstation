@@ -52,6 +52,33 @@ struct FrozenCompose {
   QVariantList unresolved;
 };
 
+// 预测会话状态：请求、参数和取消令牌同生命周期。MappingWorkbench 只做 façade，
+// 具体预测路径通过该组件读写会话，避免继续把状态散落在 god class 字段中。
+struct MappingPredictionSession
+{
+  RemotePredictionRequest request;
+  QVariantMap parameters;
+  std::shared_ptr<std::atomic_bool> mockCancelled;
+  std::shared_ptr<std::atomic_bool> prepareCancelled;
+
+  bool busy() const { return !request.id.isEmpty(); }
+  bool current(const QString &id) const { return !id.isEmpty() && request.id == id; }
+  void cancel()
+  {
+    if (mockCancelled)
+      mockCancelled->store(true);
+    if (prepareCancelled)
+      prepareCancelled->store(true);
+  }
+  void reset()
+  {
+    request = {};
+    parameters.clear();
+    mockCancelled.reset();
+    prepareCancelled.reset();
+  }
+};
+
 // One project-bound catalog writer; all QGIS/catalog mutations run on its GUI
 // thread.
 struct ClusterWellPreview;
@@ -112,7 +139,7 @@ public:
                const QStringList &ids, QString *error,
                const QString &horizonFile = {}, int clusterCount = 4);
   void cancelPrediction();
-  bool busy() const { return !m_request.id.isEmpty(); }
+  bool busy() const { return m_predictionSession.busy(); }
   // 同步转面（无任务服务的壳/测试；自动编图在未注入任务服务时也走这里）。
   QString polygonize(const QString &layerId, QString *error);
   QVariantList clusterPatchChoices(const QString &layerId, QString *error, qint64 firstFid = 0, int limit = 129) const;
@@ -364,6 +391,8 @@ public:
   QVariantList consistencyCandidates(const QString &horizon) const;
   int labelMode(const QString &id) const;
   bool setLabelMode(const QString &id, int mode, QString *error);
+  // 状态所有者入口：视图只提交意图，由工作流完成不变量后发 faciesEdited。
+  void notifyFaciesEdited(const QString &layerId);
 signals:
   void consistencyReady(const QVariantMap &report);
   void catalogBound();
@@ -425,6 +454,8 @@ private:
   QVariantList wellSourcesForSurface(const CatalogVersion &surface, paleo::strat::UnitSelection &unit, QString *error);
   bool saveFaciesForUnit(const QString &horizon, const QVariantList &items,
                          const paleo::strat::UnitSelection &unit, QString *error);
+  bool prepareRecordUnit(const QString &horizon, const QStringList &parents,
+                         QVariantMap &extra, QString *error);
   QString schemaVersion(const QString &horizon) const;
   QString record(const QString &path, const QString &horizon,
                  const QString &kind, const QString &title, const QString &type,
@@ -646,11 +677,7 @@ private:
   bool m_manualEvidenceRequired = false;
   bool m_catalogSyncQueued = false;
   bool m_consistencyQueued = false; // #751：见 consistencyQueued()
-  RemotePredictionRequest m_request;
-  QVariantMap m_predictionParameters;
-  std::shared_ptr<std::atomic_bool> m_mockCancelled;
-  // 测井预测的取数阶段（后台读 LAS 深度范围，读完才提交预测服务）。
-  std::shared_ptr<std::atomic_bool> m_prepareCancelled;
+  MappingPredictionSession m_predictionSession;
   QPointer<PaleoTaskService> m_taskSvc;
   QPointer<PaleoTask> m_task;
   QPointer<PaleoTask> m_constraintImportTask; // #1019：与单因素槽互不占用

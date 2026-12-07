@@ -4,7 +4,7 @@
 
 #include "../ai/onnxpredictionservice.h" // ORT-free header; symbol refs are PALEO_HAVE_ORT-guarded
 #include "../catalog/datacatalog.h"      // localGridCrsWkt — ONNX 栅格落在局部测网
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../domain/arearules.h"
 #include "../domain/singlefactorrequest.h" // 制图工作场不进融合/分相
 #include "../metadata/paleoprojectstore.h"

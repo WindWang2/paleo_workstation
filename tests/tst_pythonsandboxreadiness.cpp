@@ -67,6 +67,14 @@ private slots:
     const auto state=completed(QtConcurrent::run([&]{return provider.inspect();}));const auto code=state.value("code").toString();
     QVERIFY(!code.isEmpty());QVERIFY(code!="python_readiness_worker_required");QCOMPARE(runtime->policy().json(),original);
     QCOMPARE(state.value("ready").toBool(),code=="ok");QCOMPARE(provider.snapshot(),state);
+#if defined(Q_OS_LINUX)
+    const auto diagnostics=state.value("diagnostics").toObject();
+    QVERIFY(diagnostics.contains("checks"));
+    const auto checks=diagnostics.value("checks").toObject();
+    for(const auto &key:{"bwrap","systemdTools","seccompLibrary","helperHashMatched","userManager"})
+      QVERIFY(checks.contains(QLatin1String(key)));
+    QCOMPARE(diagnostics.value("supportedProfiles").toArray().size(),2);
+#endif
     const auto expected=qEnvironmentVariable("PALEO_EXPECT_SANDBOX_READINESS_CODE");if(!expected.isEmpty())QCOMPARE(code,expected);
     else if(qEnvironmentVariable("PALEO_REQUIRE_AGENT_PYTHON_EXECUTION")=="1")QVERIFY2(state.value("ready").toBool(),qPrintable(code));
     if(qEnvironmentVariable("PALEO_TEST_AGENT_PYTHON_ROOT").isEmpty()) {

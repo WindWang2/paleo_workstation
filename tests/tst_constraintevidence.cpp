@@ -6,7 +6,7 @@
 #include <gdal.h>
 #include <ogr_api.h>
 #include <cpl_error.h>
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 
 namespace {
 bool execute(const QString &path, const char *query) {

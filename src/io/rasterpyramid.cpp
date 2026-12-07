@@ -1,6 +1,6 @@
 // 层：数据
 #include "rasterpyramid.h"
-#include "gdalreg_internal.h"
+#include "metadata/gdalreg_internal.h"
 
 #include "pathcanon.h"
 

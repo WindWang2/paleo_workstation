@@ -23,27 +23,26 @@ void PaleoMainWindow::publishSeismicMaskAggregate(PredictPage *page, PredictionW
 {
   const auto binding = paleo::strat::bindAnalysis(m_selection);
   const auto feedback = publishSeismicAggregate(workflow ? workflow->projectDir() : QString(), binding.unit, params);
-  if (auto *status = page ? page->findChild<QLabel *>(QStringLiteral("statusLabel")) : nullptr)
-    status->setText(feedback.message);
+  if (page)
+    page->showStatus(feedback.message);
   if (feedback.ok) statusBar()->showMessage(feedback.message, 8000);
 }
 void PaleoMainWindow::attachPredictPageTools(PredictPage *predictPage, PredictionWorkflow *pred)
 {
   if (!predictPage)
     return;
-  auto *status = predictPage->findChild<QLabel *>(QStringLiteral("statusLabel"));
+
   const QString envRoot =
       QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) +
       QStringLiteral("/external/mamcl");
   auto *pyenv = new PythonEnvService(envRoot, this);
   auto *mamcl = new MamclTool(pyenv, this);
   connect(predictPage, &PredictPage::mamclLaunchRequested, mamcl, &MamclTool::open);
-  connect(predictPage, &PredictPage::wellFaciesPanelRequested, this, [this, status] {
+  connect(predictPage, &PredictPage::wellFaciesPanelRequested, this, [this, predictPage] {
     showPage(QStringLiteral("data"));
     const QString hint = tr("已切到「数据管理」：在数据列表中打开一口井的综合显示，"
                             "在测井相面板选择模型、检查输入并运行预测");
-    if (status)
-      status->setText(hint);
+    predictPage->showStatus(hint);
     statusBar()->showMessage(hint, 10000);
   });
   connect(predictPage, &PredictPage::seismicMaskPublishRequested, this,
@@ -51,14 +50,12 @@ void PaleoMainWindow::attachPredictPageTools(PredictPage *predictPage, Predictio
             publishSeismicMaskAggregate(predictPage, pred, params);
           });
   connect(mamcl, &MamclTool::busyChanged, predictPage, &PredictPage::setMamclBusy);
-  connect(mamcl, &MamclTool::statusMessage, predictPage, [status](const QString &msg) {
-    if (status)
-      status->setText(msg);
+  connect(mamcl, &MamclTool::statusMessage, predictPage, [predictPage](const QString &msg) {
+    predictPage->showStatus(msg);
   });
   // QgsMessageLog 接线留在 attach_predict.cpp（基线内 TU），避免本文件新增 Qgs 散布。
-  connect(mamcl, &MamclTool::launchFinished, predictPage, [status](bool ok, const QString &msg) {
-    if (status)
-      status->setText(msg);
+  connect(mamcl, &MamclTool::launchFinished, predictPage, [predictPage](bool ok, const QString &msg) {
+    predictPage->showStatus(msg);
     Q_UNUSED(ok);
   });
 

@@ -74,6 +74,26 @@ namespace
 
 } // namespace
 
+void ValidatePage::showStatus(const QString &message)
+{
+  if (auto *status = findChild<QLabel *>(QStringLiteral("statusLabel")))
+    status->setText(message);
+}
+
+void ValidatePage::setAnalysisCaptions(const QString &targetHorizon, const QString &baseHorizon)
+{
+  if (auto *caption = findChild<QLabel *>(QStringLiteral("residualCaption")))
+    caption->setText(tr("%1 时间残差").arg(targetHorizon));
+  if (auto *summary = findChild<QLabel *>(QStringLiteral("residualSummaryLabel")))
+    if (summary->property("paleo.residual.placeholder").toBool())
+      summary->setText(tr("还没有计算 %1 残差").arg(targetHorizon));
+  if (auto *table = findChild<QTableWidget *>(QStringLiteral("residualTable"))) {
+    table->setAccessibleName(tr("%1 残差表").arg(targetHorizon));
+    table->setHorizontalHeaderLabels({tr("井名"), tr("%1 残差或原因").arg(targetHorizon), tr("阈值")});
+  }
+  Q_UNUSED(baseHorizon);
+}
+
 ValidatePage::ValidatePage(ValidationWorkflow *wf, QWidget *parent)
   : QWidget(parent)
 {

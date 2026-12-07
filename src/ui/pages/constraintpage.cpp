@@ -39,6 +39,23 @@ using namespace paleo::constraintpage_internal;
 // _constraints/_sections.cpp（见 constraintpage.h private 区段图）。
 // ---------------------------------------------------------------------------
 
+void ConstraintPage::showStatus(const QString &message)
+{
+  if (auto *status = findChild<QLabel *>(QStringLiteral("statusLabel")))
+    status->setText(message);
+}
+
+void ConstraintPage::setFactorContourHint(const QString &message)
+{
+  if (auto *hint = findChild<QLabel *>(QStringLiteral("factorContourHint")))
+    hint->setText(message);
+}
+
+void ConstraintPage::beginDraw(const QString &horizon, const QString &shape, int faciesCode)
+{
+  emit drawConstraintRequested(horizon, shape, faciesCode);
+}
+
 ConstraintPage::ConstraintPage( ConstraintWorkflow *wf, QWidget *parent )
   : QWidget( parent )
 {

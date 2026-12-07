@@ -2,6 +2,7 @@
 #pragma once
 
 #include "workbenchcommandhandler.h"
+#include "mappingreferencepanelregistry.h"
 
 #include <QHash>
 #include <QList>
@@ -14,6 +15,7 @@ class MappingWorkbench;
 class MappingWorkbenchPage;
 class PaleoEditingToolbar;
 class ConstraintPage;
+class MappingReferencePanel;
 class WellPredictionPanel;
 class QDockWidget;
 class QStatusBar;
@@ -85,6 +87,7 @@ class MappingWorkbenchCommandController : public QObject, public WorkbenchComman
         Navigation navigation;
         QPointer<PaleoEditingToolbar> edit;
         QPointer<ConstraintPage> constraint;
+        QPointer<MappingReferencePanelRegistry> referencePanels;
         QPointer<WellPredictionPanel> wellPanel;
         QPointer<QDockWidget> wellDock;
         LegendFn legend;

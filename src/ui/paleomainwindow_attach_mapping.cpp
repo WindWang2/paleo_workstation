@@ -64,8 +64,7 @@ void PaleoMainWindow::attachMapping(MappingWorkflow *mapping, MapVersionControll
   connect(versions, &MapVersionController::snapshotQueryProgress, this,
           [this, composePage](const QString &h, qint64 checked, qint64 total) {
     if (m_selection && m_selection->activeHorizon() == h)
-      if (auto *label = composePage->findChild<QLabel *>("statusLabel"))
-        label->setText(tr("正在校验证据：%1/%2 个要素，可取消").arg(checked).arg(total));
+      composePage->showStatus(tr("正在校验证据：%1/%2 个要素，可取消").arg(checked).arg(total));
   });
   // A terminal result from an earlier project session is deliberately dropped,
   // but its busy transition must still release the current page's save gate.
@@ -75,12 +74,12 @@ void PaleoMainWindow::attachMapping(MappingWorkflow *mapping, MapVersionControll
   connect(versions, &MapVersionController::snapshotFinished, this,
           [this, composePage, versions](const QString &h, const QString &operation, bool success, bool cancelled, const QString &error) {
     if (m_selection && m_selection->activeHorizon() == h) {
-      if (auto *label = composePage->findChild<QLabel *>("statusLabel")) {
+      if (composePage) {
         const auto outcome = versions->lastSaveOutcome();
         const bool followUp = operation == QLatin1String("save") &&
             outcome.kind == MapVersionController::SaveOutcome::Kind::SavedFollowUpPending;
         const bool unchanged = cancelled && outcome.version <= 0;
-        label->setText(followUp ? (error.isEmpty() ? tr("版本已保存，后续操作未完成") : error)
+        composePage->showStatus(followUp ? (error.isEmpty() ? tr("版本已保存，后续操作未完成") : error)
             : success && !error.isEmpty() && operation == QLatin1String("save") ? error
             : success ? operation == "save" ? tr("成果版本已保存") : tr("成果快照已发布")
             : unchanged ? tr("快照任务已取消，原成果保持不变")
@@ -116,8 +115,7 @@ void PaleoMainWindow::attachMappingPublishGate(ComposePage *composePage,
                                                DataCatalog *catalog)
 {
   const auto status = [composePage](const QString &text) {
-    if (auto *label = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-      label->setText(text);
+    composePage->showStatus(text);
   };
   const auto activeHorizon = [this]() -> QString {
     return m_selection ? m_selection->activeHorizon() : QString();
@@ -142,12 +140,7 @@ void PaleoMainWindow::attachMappingPublishGate(ComposePage *composePage,
     page->setVersionState(v.version, v.state == QLatin1String("Published"));
     // B 包 staleness-lite advisory：目标工程里有过时下游产物 → 发布按钮
     // tooltip 如实列出（可见但不阻断——enable 态仍由 setPublishState 决定）。
-    const QString advisory = MapVersionController::stalePublishAdvisory(catalog);
-    if (!advisory.isEmpty())
-      if (auto *btn = page->findChild<QPushButton *>(QStringLiteral("publishButton")))
-        btn->setToolTip(btn->toolTip().isEmpty()
-                            ? advisory
-                            : btn->toolTip() + QLatin1Char('\n') + advisory);
+    page->appendPublishAdvisory(MapVersionController::stalePublishAdvisory(catalog));
     page->setSnapshotBusy(versions->snapshotBusy());
   };
   m_refreshPublishGate = refreshPublishGate;
@@ -207,8 +200,7 @@ void PaleoMainWindow::attachMappingExport(ComposePage *composePage,
                                           DataCatalog *catalog)
 {
   const auto status = [composePage](const QString &text) {
-    if (auto *label = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-      label->setText(text);
+    composePage->showStatus(text);
   };
   const auto activeHorizon = [this]() -> QString {
     return m_selection ? m_selection->activeHorizon() : QString();
@@ -378,8 +370,7 @@ void PaleoMainWindow::attachMappingVersions(ComposePage *composePage,
                                             MapVersionController *versions)
 {
   const auto status = [composePage](const QString &text) {
-    if (auto *label = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-      label->setText(text);
+    composePage->showStatus(text);
   };
   const auto activeHorizon = [this]() -> QString {
     return m_selection ? m_selection->activeHorizon() : QString();
@@ -396,6 +387,9 @@ void PaleoMainWindow::attachMappingVersions(ComposePage *composePage,
             QVariantMap provenance;
             provenance.insert(QStringLiteral("saved_from"),
                               QStringLiteral("compose_page"));
+            if (m_selection && m_selection->activeUnit().isValid())
+              provenance.insert(QStringLiteral("unitSelection"),
+                                paleo::strat::toMap(m_selection->activeUnit()));
             QString err;
             if (versions->startSaveVersion(h, provenance, &err)) status(tr("正在保存成果快照，可在任务中心查看进度或取消"));
             else

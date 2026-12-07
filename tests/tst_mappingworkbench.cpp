@@ -68,7 +68,7 @@
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/decorations/paleodecorations.h"
 #include "../src/ui/wellcomposite/wellcompositecanvas.h"
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include "../src/io/areamodel.h"
 #include "../src/qgis/qgiseditingservice.h"
 #include "../src/workflow/derivedassets.h"

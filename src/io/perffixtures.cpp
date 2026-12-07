@@ -1,6 +1,6 @@
 // 层：数据
 #include "perffixtures.h"
-#include "gdalreg_internal.h"
+#include "metadata/gdalreg_internal.h"
 
 #include "../catalog/datacatalog.h"
 

@@ -27,6 +27,8 @@ struct Prepared {
 QJsonObject verifiedHelpers();
 // 空串表示某一锁定快照的哈希已命中。否则按 bwrap、systemd 工具、libseccomp、哈希不符的顺序给原因。
 QString linuxHelperLockReason();
+// readiness 的分项诊断：presence/hash/user-manager 各自独立报告，调用方仍以 code fail-closed。
+QJsonObject linuxHelperLockDiagnostics();
 QProcessEnvironment helperEnvironment();
 QStringList scopeArguments(const QString &unit,const ExecutionPolicy &policy);
 QString prepareEnvelope(const Launch &request,Prepared &prepared);

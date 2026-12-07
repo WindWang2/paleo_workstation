@@ -47,7 +47,7 @@ public:
   using PaleoVertexTool::canvasReleaseEvent;
   using PaleoVertexTool::canvasDoubleClickEvent;
 };
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/qgiseditingservice.h"
 #include "../src/qgis/qgisruntime.h"

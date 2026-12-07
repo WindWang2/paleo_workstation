@@ -127,6 +127,11 @@ PaleoTask::PaleoTask(qint64 id, const QString &title, const QString &layerId,
   m_clock.start();
 }
 
+bool PaleoTask::belongsToSession(const PaleoTaskService *service) const
+{
+  return !service || m_scope == Scope::Application || m_session == service->session();
+}
+
 int PaleoTask::percent() const
 {
   if (m_state == State::Succeeded)

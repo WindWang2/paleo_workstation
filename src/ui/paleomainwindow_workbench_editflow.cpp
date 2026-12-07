@@ -74,6 +74,7 @@ void PaleoMainWindow::attachWorkbenchCommands(
   context.taskService = [this] { return m_taskSvc; };
   context.edit = edit;
   context.constraint = constraint;
+  context.referencePanels = m_referencePanelRegistry;
   context.wellPanel = wells.panel;
   context.wellDock = wells.dock;
   context.legend = legend;
@@ -108,7 +109,7 @@ void PaleoMainWindow::attachWorkbenchCommands(
   };
   context.navigation.exportMap = [this] {
     if (auto *compose = findChild<ComposePage *>())
-      emit compose->exportPdfRequested();
+      compose->requestPdfExport();
   };
   // C-W2：宿主状态钩子——触发时刻现读（只读翻转/工程切换即时生效）。
   context.projectSession = [this] { return m_projectSvc ? m_projectSvc->sessionId() : 0; };

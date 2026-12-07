@@ -1,5 +1,5 @@
 // 层：数据
-// io 角色：持久化
+// metadata 角色：约束 GPKG 持久化
 #pragma once
 #include <QString>
 #include <QVector>

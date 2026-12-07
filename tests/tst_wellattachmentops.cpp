@@ -5,8 +5,10 @@
 // 空串、单位后缀、非正数、数值溢出）没有直接锁定。parseDepthInput 是 static 纯
 // 函数，本矩阵不建 catalog、不起 QApplication，直锁拒收分类与 out 语义。
 #include <QtTest>
+#include <QTemporaryDir>
 
 #include "workflow/wellattachmentops.h"
+#include "catalog/datacatalog.h"
 
 #include <QString>
 
@@ -23,6 +25,8 @@ class WellAttachmentOpsTests : public QObject
     void garbageAndOverflowRejected();
     void rejectionLeavesOutUntouched();
     void reasonTextIsNonEmptyForEveryRejection();
+    void resultBoundaryKeepsStableCodesAndContext();
+    void resultBoundaryWritesAndClearsAnchor();
 };
 
 void WellAttachmentOpsTests::blankClearsAnchor()
@@ -127,6 +131,53 @@ void WellAttachmentOpsTests::rejectionLeavesOutUntouched()
   QCOMPARE(out, 1500.0);
 }
 
+void WellAttachmentOpsTests::resultBoundaryKeepsStableCodesAndContext()
+{
+  paleo::WellAttachmentOps ops(nullptr);
+  paleo::DepthInputStatus status = paleo::DepthInputStatus::Ok;
+  const auto badUnit = ops.setDepthAnchorResult(QStringLiteral("v1"),
+                                                QStringLiteral("100ft"), &status);
+  QVERIFY(!badUnit);
+  QCOMPARE(badUnit.code(), QStringLiteral("depth_bad_unit"));
+  QCOMPARE(badUnit.context().value("versionId").toString(), QStringLiteral("v1"));
+  QCOMPARE(badUnit.context().value("inputStatus").toInt(),
+           int(paleo::DepthInputStatus::BadUnit));
+  QCOMPARE(status, paleo::DepthInputStatus::BadUnit);
+
+  const auto noCatalog = ops.setDepthAnchorResult(QStringLiteral("v1"),
+                                                  QStringLiteral("100 m"), &status);
+  QVERIFY(!noCatalog);
+  QCOMPARE(noCatalog.code(), QStringLiteral("catalog_not_open"));
+  QCOMPARE(status, paleo::DepthInputStatus::Ok);
+}
+
+void WellAttachmentOpsTests::resultBoundaryWritesAndClearsAnchor()
+{
+  QTemporaryDir dir;
+  DataCatalog catalog;
+  QString error;
+  QVERIFY(catalog.open(dir.path(), &error));
+  CatalogAsset asset;
+  asset.id = QStringLiteral("attachment");
+  asset.type = QStringLiteral("well_image");
+  QVERIFY(catalog.addAsset(asset, &error));
+  CatalogVersion version;
+  version.id = QStringLiteral("attachment-v1");
+  version.assetId = asset.id;
+  version.stage = QStringLiteral("RAW");
+  version.path = QStringLiteral("attachment.png");
+  QVERIFY(catalog.addVersion(version, &error));
+
+  paleo::WellAttachmentOps ops(&catalog);
+  const auto written = ops.setDepthAnchorResult(version.id, QStringLiteral("1500 m"));
+  QVERIFY2(written, qPrintable(written.message()));
+  QCOMPARE(catalog.versionById(version.id).extra.value("depthMd").toDouble(), 1500.0);
+
+  const auto cleared = ops.setDepthAnchorResult(version.id, QString());
+  QVERIFY2(cleared, qPrintable(cleared.message()));
+  QVERIFY(!catalog.versionById(version.id).extra.contains("depthMd"));
+}
+
 void WellAttachmentOpsTests::reasonTextIsNonEmptyForEveryRejection()
 {
   // reasonText 是唯一文案出口：Ok/Clear 无文案，三种拒收都必须有非空 reason
@@ -138,5 +189,5 @@ void WellAttachmentOpsTests::reasonTextIsNonEmptyForEveryRejection()
   QVERIFY(!paleo::WellAttachmentOps::reasonText(paleo::DepthInputStatus::BadUnit).isEmpty());
 }
 
-QTEST_APPLESS_MAIN(WellAttachmentOpsTests)
+QTEST_GUILESS_MAIN(WellAttachmentOpsTests)
 #include "tst_wellattachmentops.moc"

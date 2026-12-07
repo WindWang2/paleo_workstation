@@ -88,6 +88,8 @@ enum class WbCmdStep { Skip, Handled, Return };
 
 using CommandContext = paleo::workbench::MappingWorkbenchCommandController::Context;
 
+
+
 // C-W4：模态边界（删除确认/文件与参数对话框）返回后的统一复核——嵌套事件
 // 循环期间宿主、页面、依赖、只读或工程会话都可能变化；与触发前同一准入
 // 口径（WorkbenchAdmission::admit），不能拿冻结的旧上下文继续当执行授权。
@@ -488,9 +490,10 @@ WbCmdStep runWorkbenchLifecycleFamily(const CommandContext &d,
       deleteCanvas->freeze(wasFrozen);
       if (!wasFrozen) deleteCanvas->refresh();
       if (ok) {
-        for (auto *view : d.dialogParent->findChildren<MappingReferencePanel *>())
-          if (versionIds.contains(view->property("paleo.referenceVersion").toString()))
-            view->clearReference(WorkbenchText::tr("所选证据版本已删除，请选择其他证据。"));
+        if (d.referencePanels)
+          for (auto *view : d.referencePanels->panels())
+            if (versionIds.contains(view->property("paleo.referenceVersion").toString()))
+              view->clearReference(WorkbenchText::tr("所选证据版本已删除，请选择其他证据。"));
         if (!d.wellPanel->layerId().isEmpty() &&
             d.workbench->versionForLayer(d.wellPanel->layerId()).id.isEmpty()) {
           d.wellPanel->clear();
@@ -541,7 +544,7 @@ WbCmdStep runWorkbenchLifecycleFamily(const CommandContext &d,
     }
   } else if (action == "draw") {
     if (d.constraint) {
-      d.constraint->drawConstraintRequested(h, "line", -1);
+      d.constraint->beginDraw(h, "line", -1);
       d.page->showMessage(
           WorkbenchText::tr("在画布逐点绘制约束线，右键结束；Esc 取消。"));
       return WbCmdStep::Return;
@@ -586,7 +589,9 @@ bool runMappingEditFlow(const CommandContext &d, const QString &action,
     QVariantList references;
     QSet<QString> seen;
     const auto *catalog = d.workbench->catalog();
-    for (auto *view : d.dialogParent->findChildren<MappingReferencePanel *>()) {
+    const auto views = d.referencePanels ? d.referencePanels->panels()
+                                         : QList<MappingReferencePanel *>{};
+    for (auto *view : views) {
       if (!view->isVisible() || !view->hasReference() || !catalog)
         continue;
       // Use the version displayed by the reference view, even if a newer one exists.

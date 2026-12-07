@@ -21,10 +21,11 @@ namespace paleo::workbench {
 
 MappingReferenceController::MappingReferenceController(
     QDockWidget &dock, MappingWorkbench &workbench, QgisCanvasController &canvas,
-    QgisLayerService &layers, QgisProjectService *project, SelectionContext &selection)
+    QgisLayerService &layers, QgisProjectService *project, SelectionContext &selection,
+    MappingReferencePanelRegistry *registry)
     : QObject(&dock), m_workbench(&workbench), m_layers(&layers), m_project(project),
       m_selection(&selection),
-      m_panel(new MappingEvidencePanel(canvas.canvas(), project ? project->project() : nullptr, &dock))
+      m_panel(new MappingEvidencePanel(canvas.canvas(), project ? project->project() : nullptr, &dock, registry))
 {
     dock.setWidget(m_panel);
     const auto sizeDock = [&dock, panel = m_panel] {

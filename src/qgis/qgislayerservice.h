@@ -55,6 +55,9 @@ class QgisLayerService : public QObject
 
     void setActiveHorizon(const QString &horizon);               // materialize active, release others
     QString activeHorizon() const { return m_activeHorizon; }
+    // 批量声明期间延迟 layerDeclared 到 endBatchUpdate；所有监听者仍收到完整更新。
+    void beginBatchUpdate();
+    void endBatchUpdate(bool flush = true);
 
   signals:
     void layerInstantiated(const QString &layerId);
@@ -93,4 +96,7 @@ class QgisLayerService : public QObject
     QgisEditingService *m_editSvc = nullptr;
     QHash<QString, QPointer<QgsMapLayer>> m_instances; // layerId -> safe guarded layer
     QString m_activeHorizon;
+    int m_batchDepth = 0;
+    QStringList m_pendingLayerDeclared;
+    void notifyLayerDeclared(const QString &layerId);
 };

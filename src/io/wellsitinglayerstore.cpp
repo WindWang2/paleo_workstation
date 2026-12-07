@@ -1,6 +1,6 @@
 // 层：数据
 #include "wellsitinglayerstore.h"
-#include "gdalreg_internal.h"
+#include "metadata/gdalreg_internal.h"
 #include "../catalog/datacatalog.h"
 #include "../domain/wellsitinghole.h"
 

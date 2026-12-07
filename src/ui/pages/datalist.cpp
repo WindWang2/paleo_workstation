@@ -45,6 +45,26 @@
 #include <QTreeWidgetItem>
 using namespace paleo::pagesinternal;
 
+void DataListPanel::setImportToolsEnabled(bool enabled, const QString &reason)
+{
+  for (const char *name : {"importAddData", "importOfflineBasemap", "importWells", "importWellLogs", "importSeismic",
+                           "importBoundary", "importFolder", "importFiles", "importPaleomap", "importPaleomapFolder"})
+    if (auto *button = findChild<QPushButton *>(QLatin1String(name))) {
+      if (enabled) {
+        button->setEnabled(true);
+        if (button->property("paleoGateSavedTip").isValid()) {
+          button->setToolTip(button->property("paleoGateSavedTip").toString());
+          button->setProperty("paleoGateSavedTip", QVariant());
+        }
+      } else {
+        if (!button->property("paleoGateSavedTip").isValid())
+          button->setProperty("paleoGateSavedTip", button->toolTip());
+        button->setEnabled(false);
+        button->setToolTip(reason.isEmpty() ? tr("数据目录打开失败 — 导入暂不可用（见状态栏）") : reason);
+      }
+    }
+}
+
 void DataListPanel::setDocService(PreviewDocService *doc)
 {
   m_doc = doc;
@@ -52,10 +72,9 @@ void DataListPanel::setDocService(PreviewDocService *doc)
   m_storageController->setCatalog(doc ? doc->catalog() : nullptr);
 }
 
-DataListPanel::DataListPanel(QWidget *parent)
-  : QWidget(parent)
+DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *storageController) : QWidget(parent)
 {
-  m_storageController = new StorageGovernanceController(this);
+  m_storageController = storageController ? storageController : new StorageGovernanceController(this);
   connect(m_storageController, &StorageGovernanceController::assetsPurged, this,
           [this](const QStringList &ids) {
             for (const auto &id : ids)

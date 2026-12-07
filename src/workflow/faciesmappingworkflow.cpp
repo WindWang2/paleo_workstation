@@ -13,7 +13,7 @@
 #include "workflows_internal.h"
 
 #include "../catalog/datacatalog.h"
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/wellattributestore.h"
 #include "../io/atomicwrite.h"

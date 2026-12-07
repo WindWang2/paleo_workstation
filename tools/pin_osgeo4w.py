@@ -31,6 +31,7 @@ SETUP_INI_URL = "https://download.osgeo.org/osgeo4w/v2/x86_64/setup.ini"
 DIRECT_PACKAGES = [
     "qgis", "qgis-devel", "qt6-devel", "qt6-oci", "gdal-devel", "proj-devel",
     "geos-devel", "sqlite3-devel", "qscintilla-qt6-devel", "zlib-devel",
+    "python3-six",
 ]
 
 

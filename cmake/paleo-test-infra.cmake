@@ -124,12 +124,15 @@ file(MAKE_DIRECTORY "${PALEO_QTEST_FIRST_RUN_DIR}")
 # ctest LABEL（CI -L 分步用，不拆 job）。
 # 注册行保持单行；并行合并冲突时保留双方行。
 function(add_paleo_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 apt "" "" "LIBS")
+  cmake_parse_arguments(PARSE_ARGV 1 apt "" "" "LIBS;SOURCES;MODULE")
   set(_libs ${apt_LIBS})
   if(NOT _libs)
     set(_libs paleo_core)
   endif()
-  add_executable(${name} tests/${name}.cpp)
+  if(NOT apt_SOURCES)
+    set(apt_SOURCES tests/${name}.cpp)
+  endif()
+  add_executable(${name} ${apt_SOURCES})
   paleo_test_link_sandbox(${name})
   target_link_libraries(${name} PRIVATE ${_libs} Qt6::Test)
   target_compile_definitions(${name} PRIVATE FIXTURE_GPKG="${FIXTURE_GPKG}")
@@ -137,15 +140,19 @@ function(add_paleo_test name)
            -o "${PALEO_QTEST_FIRST_RUN_DIR}/${name}.txt,txt")
   paleo_test_sandbox(${name})
   set(_label core)
-  foreach(_l IN LISTS _libs)
-    # #484 P3：带下划线的模块子库（paleo_qgis_attribute_table/paleo_ui_deps 等）
-    # 原正则 ^paleo_[a-z]+$ 匹配不到 → 静默回落 core（tst_mappingworkbench 实例）。
-    # 取首段（qgis/ui/…）与「首模块决定 LABEL」契约一致；paleo_core 伞仍排除。
-    if(_l MATCHES "^paleo_([a-z][a-z0-9_]*)$" AND NOT _l STREQUAL "paleo_core")
-      string(REGEX REPLACE "^paleo_([a-z]+).*$" "\\1" _label "${_l}")
-      break()
-    endif()
-  endforeach()
+  if(apt_MODULE)
+    set(_label "${apt_MODULE}")
+  else()
+    foreach(_l IN LISTS _libs)
+      # #484 P3：带下划线的模块子库（paleo_qgis_attribute_table/paleo_ui_deps 等）
+      # 原正则 ^paleo_[a-z]+$ 匹配不到 → 静默回落 core（tst_mappingworkbench 实例）。
+      # 取首段（qgis/ui/…）与「首模块决定 LABEL」契约一致；paleo_core 伞仍排除。
+      if(_l MATCHES "^paleo_([a-z][a-z0-9_]*)$" AND NOT _l STREQUAL "paleo_core")
+        string(REGEX REPLACE "^paleo_([a-z]+).*$" "\\1" _label "${_l}")
+        break()
+      endif()
+    endforeach()
+  endif()
   set_tests_properties(${name} PROPERTIES LABELS "${_label}")
 endfunction()
 
@@ -276,7 +283,7 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_qskip_reasons.py --strict)
   add_test(NAME qskip_reasons_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_qskip_reasons.py --selftest)
-  # #967：随包 share/paleo/licenses/<组件> 必须在 NOTICE.md 有条目。不判定项目自身许可。
+  # #967：根 LICENSE/NOTICE 声明 AGPL-3.0-only；随包组件必须在 NOTICE.md 有条目。
   add_test(NAME notice_coverage COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_notice_coverage.py)
   add_test(NAME notice_coverage_selftest COMMAND ${PALEO_PYTHON3}
@@ -333,6 +340,21 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_role_tables.py)
   add_test(NAME role_tables_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_role_tables.py --selftest)
+  # #977：视图层只读 catalog；写操作必须经 workflow/服务命令。
+  add_test(NAME catalog_writes COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_catalog_writes.py)
+  # #979：模块源码归属可从 cmake/module-sources.json 单入口枚举。
+  add_test(NAME module_sources COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_module_sources.py --check)
+  # #973：UI 内业务对象构造只减不增；新增应移到 src/app 组装根。
+  add_test(NAME composition_root COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_composition_root.py)
+  # #980：测试模块归属清单与 add_paleo_test 注册一致。
+  add_test(NAME test_modules COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_test_modules.py --check)
+  # #955：manifest / 离线索引 / 离线锁三者一致。
+  add_test(NAME osgeo4w_lock COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_osgeo4w_lock.py)
   set_tests_properties(layering layering_strict layering_selftest
                        layering_symbol_audit layering_transitive
                        layering_qgs_audit layering_link_audit
@@ -346,11 +368,11 @@ if(PALEO_PYTHON3)
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
-                       role_tables role_tables_selftest
+                       role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock
                        PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
-                       role_tables role_tables_selftest
+                       role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
   # #767：Python 闸门项此前会在源码树留下字节码（tools/__pycache__/…、
   # tests/__pycache__/…）——ctest 跑完工作树即脏（git status 噪音），且跨平台
@@ -374,7 +396,7 @@ if(PALEO_PYTHON3)
       qgis_versions qgis_versions_selftest
       qgis_resources_selftest env_redset_validate env_redset_selftest
       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
-      role_tables role_tables_selftest)
+      role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock)
   set_tests_properties(${_paleo_py_gates}
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
 endif()
@@ -402,6 +424,12 @@ set_tests_properties(extra_manifest_selftest cpp_mainline cpp_mainline_selftest
 add_test(NAME portable_package_selftest COMMAND ${PALEO_PYTHON3}
          ${CMAKE_SOURCE_DIR}/tools/test_package_portable.py)
 set_tests_properties(portable_package_selftest PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+# #967：正式打包许可闸门自测（未授权组件默认阻断，内部豁免显式）。
+add_test(NAME release_licenses_selftest COMMAND ${PALEO_PYTHON3}
+         ${CMAKE_SOURCE_DIR}/tools/check_release_licenses.py --selftest)
+set_tests_properties(release_licenses_selftest PROPERTIES
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
 if(UNIX)
   add_test(NAME ci_ctest_gate_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/test_ci_ctest_gate.py)

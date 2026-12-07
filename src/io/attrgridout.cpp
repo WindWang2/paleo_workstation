@@ -2,7 +2,7 @@
 #include "io/attrgridout.h"
 #include "ioerrors_internal.h"
 #include "algorithms/projectgeotiff.h"
-#include "io/gdalreg_internal.h" // P2：进程内幂等注册（writer 跑在任务 worker 线程，
+#include "metadata/gdalreg_internal.h" // P2：进程内幂等注册（writer 跑在任务 worker 线程，
                                  // 裸 GDALAllRegister 非线程安全——并发扫描会
                                  // 在 GDALRegister_* 里 SIGSEGV）
 #include "metadata/atomicfile.h" // P2/#1024：paleoReplaceFile/paleoSyncDir

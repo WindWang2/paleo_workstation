@@ -105,24 +105,40 @@ bool WellAttachmentOps::setDepthAnchor(const QString &versionId,
                                        DepthInputStatus *status,
                                        QString *error)
 {
+  const auto result = setDepthAnchorResult(versionId, text, status);
+  if (!result && error)
+    *error = result.message();
+  return result.hasValue();
+}
+
+VoidResult WellAttachmentOps::setDepthAnchorResult(const QString &versionId,
+                                                    const QString &text,
+                                                    DepthInputStatus *status)
+{
   double depth = 0.0;
   const DepthInputStatus st = parseDepthInput(text, &depth);
   if (status)
     *status = st;
+  const QVariantMap context{{QStringLiteral("versionId"), versionId},
+                            {QStringLiteral("inputStatus"), int(st)}};
+  if (st == DepthInputStatus::NotFinite)
+    return VoidResult::error(QStringLiteral("depth_not_finite"), reasonText(st), context);
+  if (st == DepthInputStatus::NonPositive)
+    return VoidResult::error(QStringLiteral("depth_non_positive"), reasonText(st), context);
+  if (st == DepthInputStatus::BadUnit)
+    return VoidResult::error(QStringLiteral("depth_bad_unit"), reasonText(st), context);
   if (!m_catalog)
-  {
-    if (error)
-      *error = QStringLiteral("catalog not open");
-    return false;
-  }
-  if (st == DepthInputStatus::Clear)
-    return m_catalog->updateVersionExtra(versionId,
-                                         QStringLiteral("depthMd"), {},
-                                         error);
-  if (st != DepthInputStatus::Ok)
-    return false;
-  return m_catalog->updateVersionExtra(versionId, QStringLiteral("depthMd"),
-                                       depth, error);
+    return VoidResult::error(QStringLiteral("catalog_not_open"),
+                             QStringLiteral("catalog not open"), context);
+  QString writeError;
+  const bool ok = st == DepthInputStatus::Clear
+      ? m_catalog->updateVersionExtra(versionId, QStringLiteral("depthMd"), {}, &writeError)
+      : m_catalog->updateVersionExtra(versionId, QStringLiteral("depthMd"), depth, &writeError);
+  if (!ok)
+    return VoidResult::error(QStringLiteral("depth_write_failed"),
+                             writeError.isEmpty() ? QStringLiteral("depth write failed") : writeError,
+                             context);
+  return VoidResult::ok(Unit{});
 }
 
 QString WellAttachmentOps::reasonText(DepthInputStatus status)

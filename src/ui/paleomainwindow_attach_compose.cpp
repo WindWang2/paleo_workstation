@@ -94,8 +94,8 @@ void runComposeFuse(CompositionWorkflow *compose, ComposePage *composePage,
   {
     err = PaleoMainWindow::tr("编图合成须先在顶部层段选择器选择分析范围");
     QgsMessageLog::logMessage(err, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
-    if (auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-      status->setText(err);
+    if (composePage)
+      composePage->showStatus(err);
     return;
   }
   // 成果归属挂稳定 IntervalId（analysisKey=layerToken）
@@ -107,8 +107,8 @@ void runComposeFuse(CompositionWorkflow *compose, ComposePage *composePage,
     // 全在 workflow 的 err 里），不再静默吞掉。
     if (!err.isEmpty())
       QgsMessageLog::logMessage(err, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
-    if (auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-      status->setText(err.isEmpty()
+    if (composePage)
+      composePage->showStatus(err.isEmpty()
                           ? PaleoMainWindow::tr("合成编图失败，请检查所选图层与当前层段")
                           : err);
   }
@@ -215,8 +215,8 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                   m_selection ? m_selection->activeHorizon() : QString();
               if (!active.isEmpty() && h != active)
               {
-                if (auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(tr("相界已生成：%1（当前层位 %2，未进入编辑）")
+                if (composePage)
+                  composePage->showStatus(tr("相界已生成：%1（当前层位 %2，未进入编辑）")
                                       .arg(layerId, active));
                 return;
               }
@@ -235,15 +235,14 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                     tr("相界工作副本铺设失败：%1").arg(prepErr), QStringLiteral("Paleo"),
                     Qgis::MessageLevel::Warning);
                 revealDeclaredLayer(layerId, true);
-                if (auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(tr("相界已生成，但未进入编辑：%1").arg(prepErr));
+                if (composePage)
+                  composePage->showStatus(tr("相界已生成，但未进入编辑：%1").arg(prepErr));
                 return;
               }
               target = prepared;
               revealDeclaredLayer(target, true);
               QgsMapLayer *l = m_layerSvc->instantiate(target);
               auto *vl = qobject_cast<QgsVectorLayer *>(l);
-              auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel"));
               auto *editTb = findChild<PaleoEditingToolbar *>(QStringLiteral("editingToolbar"));
               if (vl && editTb && m_canvasCtl)
               {
@@ -252,8 +251,8 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                 editTb->actionVertexEdit()->trigger(); // 自动开编辑（走编辑服务纪律）+ 装顶点工具
                 if (editTb->isEditing() && editTb->currentLayer() == vl)
                 {
-                  if (status)
-                    status->setText(tr("相界就绪，已进入编辑：%1（顶点工具 — 选中要素改属性）")
+                  if (composePage)
+                    composePage->showStatus(tr("相界就绪，已进入编辑：%1（顶点工具 — 选中要素改属性）")
                                         .arg(layerId));
                   return;
                 }
@@ -261,8 +260,8 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               // 降级：选中层 + 文案提示手动进入编辑（如实报告，不假装在编辑）。
               if (vl && m_canvasCtl)
                 m_canvasCtl->canvas()->setCurrentLayer(vl);
-              if (status)
-                status->setText(tr("相界就绪：%1 — 请在「要素编辑」组手动进入编辑")
+              if (composePage)
+                composePage->showStatus(tr("相界就绪：%1 — 请在「要素编辑」组手动进入编辑")
                                     .arg(layerId));
             });
 
@@ -274,14 +273,14 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               QString err;
               if (compose->saveFaciesAttributes(layerId, attrs, &err))
               {
-                if (auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(tr("相属性已写入编辑缓冲：%1（随「保存编辑」提交）")
+                if (composePage)
+                  composePage->showStatus(tr("相属性已写入编辑缓冲：%1（随「保存编辑」提交）")
                                       .arg(layerId));
               }
               else
               {
-                if (auto *status = composePage->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                  status->setText(err.isEmpty() ? tr("相属性保存失败") : err);
+                if (composePage)
+                  composePage->showStatus(err.isEmpty() ? tr("相属性保存失败") : err);
                 if (!err.isEmpty())
                   QgsMessageLog::logMessage(err, QStringLiteral("Paleo"),
                                             Qgis::MessageLevel::Warning);
@@ -293,22 +292,20 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
             [this, compose, composePage](const QString &layerId) {
               if (!compose)
                 return;
-              auto *status =
-                  composePage->findChild<QLabel *>(QStringLiteral("statusLabel"));
               QString err;
               const QVariantList issues = compose->runFaciesBoundaryQa(layerId, &err);
               if (!err.isEmpty())
               {
-                if (status)
-                  status->setText(err);
+                if (composePage)
+                  composePage->showStatus(err);
                 QgsMessageLog::logMessage(err, QStringLiteral("Paleo"),
                                           Qgis::MessageLevel::Warning);
                 return;
               }
               if (issues.isEmpty())
               {
-                if (status)
-                  status->setText(tr("边界核查通过：%1 无核查项").arg(layerId));
+                if (composePage)
+                  composePage->showStatus(tr("边界核查通过：%1 无核查项").arg(layerId));
                 return;
               }
               // 报告有名有因：状态栏给条数 + 首条，全量逐条进消息日志。
@@ -326,8 +323,8 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                 QgsMessageLog::logMessage(
                     tr("边界核查 %1：%2").arg(layerId, line), QStringLiteral("Paleo"),
                     Qgis::MessageLevel::Warning);
-              if (status)
-                status->setText(tr("边界核查：%1 项核查项（%2；全部见消息日志）")
+              if (composePage)
+                composePage->showStatus(tr("边界核查：%1 项核查项（%2；全部见消息日志）")
                                     .arg(QString::number(issues.size()), lines.first()));
             });
 
@@ -495,7 +492,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
               // 同族口径用 QPointer 守窗口本体（startAsync 不接收 context 对象，
               // 守卫只能落在 report 内）。
               const QPointer<PaleoMainWindow> self(this);
-              const QPointer<QWidget> page(composePage);
+              const QPointer<ComposePage> page(composePage);
               const auto report = [self, page](const PaleoHorizonBatchExport::Result &result,
                                                bool cancelled) {
                 QStringList lines{result.summary()};
@@ -508,8 +505,7 @@ void PaleoMainWindow::attachComposePage(ComposePage *composePage,
                 if (self)
                   PaleoNotify::report(self, tr("批量出图"), lines.join(QLatin1Char('\n')));
                 if (page)
-                  if (auto *status = page->findChild<QLabel *>(QStringLiteral("statusLabel")))
-                    status->setText(result.summary());
+                  page->showStatus(result.summary());
               };
               // UIS-03：任务中心驱动（逐层位出图，层位间界面可响应、可取消）；
               // 无任务服务时保留同步旧路径。

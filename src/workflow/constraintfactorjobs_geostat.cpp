@@ -15,7 +15,7 @@
 #include "../catalog/datacatalog.h"
 #include "../domain/arearules.h"
 #include "../domain/singlefactorrequest.h" // 制图工作场不进融合/分相
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/factorcontour.h"
 #include "../qgis/geostatcovariatesampler.h" // P3：协变量跨 CRS 采样（井位/格点同实现）

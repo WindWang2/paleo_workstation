@@ -7,7 +7,7 @@
 #include "../algorithms/rasteralgebra.h"
 #include "../algorithms/surfacevolumes.h"
 #include "../catalog/datacatalog.h"
-#include "../io/constraintstore.h"
+#include "../metadata/constraintstore.h"
 #include "../io/horizonbinner.h"
 #include "derivedassets.h"
 #include "../io/pathsegment.h"

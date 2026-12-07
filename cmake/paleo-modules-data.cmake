@@ -102,6 +102,7 @@ add_library(paleo_store STATIC
   src/metadata/mapversionstore.cpp                  # 版本/发布状态机落表（meta sqlite）
   src/metadata/layouttemplatestore.cpp              # 版式模板库语义索引（方向 25；catalog 存内容）
   src/metadata/metastore.cpp                        # project.sqlite user_version 门
+  src/metadata/constraintstore.cpp                   # 约束 GPKG 持久化（#1027：io→metadata）
   src/catalog/frameworkstore.cpp                    # 方向28：格架落库（catalog 资产 + 受管版本）
   src/metadata/wellsitingstore.cpp                  # 方向34：布井方案集单行文档表
   src/metadata/projectlock.cpp                      # 两实例同开一工程写互斥（QLockFile）
@@ -211,7 +212,6 @@ add_library(paleo_io STATIC
   src/io/welllogread.cpp                           # 方向44：井曲线格式分派门面
   src/io/sourceprobe.cpp                           # Bounded scan-only identity candidates
   src/io/segyreader.cpp                             # wave/segy
-  src/io/constraintstore.cpp                        # wave/constraint-gpkg
   src/io/wellsitinglayerstore.cpp
   src/io/wellfileparsers.cpp                        # well head / tops / TD text parsers
   src/io/horizonbinner.cpp                          # horizon scatter -> binned time raster

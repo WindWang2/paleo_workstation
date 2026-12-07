@@ -77,6 +77,10 @@ class ConstraintPage : public QWidget
     void restoreWellFactorDisplay();
     void refreshFactorResults();
     void refreshFactorLayers();
+    // typed shell/controller API：状态由页面自己写，外部不再按 objectName 找 QLabel。
+    void showStatus(const QString &message);
+    void setFactorContourHint(const QString &message);
+    void beginDraw(const QString &horizon, const QString &shape, int faciesCode);
   signals:
     void drawConstraintRequested(const QString &horizon, const QString &shape, int faciesCode);
     void runIdwRequested(const QString &horizon);

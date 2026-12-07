@@ -18073,7 +18073,19 @@ Crossline: %3 ~ %4</source>
     <location filename="../../src/workflow/mappingeditcontext.cpp" line="331" />
     <source>约束导入发布失败</source>
     <translation>约束导入发布失败</translation>
-</message></context>
+</message>    <message>
+        <source>成果父版本的分析层段不一致或声明无效，已拒绝发布</source>
+        <translation>成果父版本的分析层段不一致或声明无效，已拒绝发布</translation>
+    </message>
+    <message>
+        <source>成果分析层段解析失败，已拒绝发布</source>
+        <translation>成果分析层段解析失败，已拒绝发布</translation>
+    </message>
+    <message>
+        <source>成果分析层段与父版本不一致，已拒绝发布</source>
+        <translation>成果分析层段与父版本不一致，已拒绝发布</translation>
+    </message>
+</context>
 <context>
     <name>MappingWorkbenchPage</name>
     <message>
@@ -50321,6 +50333,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/ui/pages/validatepage.cpp" line="294"/>
         <source>共 %1 个问题 · 选中后按回车或双击定位；含剖面位置的行可在数据页查看。</source>
         <translation>共 %1 个问题 · 选中后按回车或双击定位；含剖面位置的行可在数据页查看。</translation>
+    </message>
+    <message>
+        <source>%1 残差或原因</source>
+        <translation>%1 残差或原因</translation>
     </message>
 </context>
 <context>

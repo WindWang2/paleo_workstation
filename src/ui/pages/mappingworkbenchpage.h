@@ -33,6 +33,7 @@ public:
   void refresh();
   void selectLayer(const QString &id);
   void showMessage(const QString &message);
+  void requestCommand(const QString &action, const QVariantMap &parameters = {}) { emit commandRequested(action, parameters); }
   void showEditBasis();
   QPushButton *commandButton(const QString &name) const;
   QString mode() const { return m_mode; }

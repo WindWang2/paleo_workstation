@@ -82,13 +82,13 @@ src/ui/pages/datalist_tree.cpp:fn:buildNavTreeSpec:556
 src/ui/pages/entitypanel.cpp:file:1453
 src/ui/pages/entitypanel.cpp:fn:buildD4Ui:224
 src/ui/pages/entitypanel.cpp:fn:refresh:778
-src/ui/pages/mappingworkbenchpage.cpp:file:1160
+src/ui/pages/mappingworkbenchpage.cpp:file:1159
 src/ui/pages/mappingworkbenchpage.cpp:fn:MappingWorkbenchPage:355
 src/ui/pages/mappingworkbenchpage.cpp:fn:updateState:273
 src/ui/pages/wellsitingpanel.cpp:fn:WellSitingPanel:223
 src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:395
-src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:368
-src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:640
+src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:364
+src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:618
 src/ui/paleomainwindow_attach_data.cpp:fn:attachDataPage:205
 src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:468
 src/ui/paleomainwindow_sections.cpp:fn:attachSections:240
@@ -167,7 +167,7 @@ src/algorithms/singlefactor/structuralalgorithm.cpp:fn:processAlgorithm:527
 src/algorithms/stratgrid/objectmodel.cpp:fn:placeObjects:221
 src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
 src/app/appcontext.cpp:file:1034
-src/app/appcontext.cpp:fn:AppContext:366
+src/app/appcontext.cpp:fn:AppContext:365
 src/app/appcontext.cpp:fn:bindProjectOpened:285
 src/app/main.cpp:fn:main:466
 src/app/mkproject.cpp:file:1082
@@ -183,8 +183,8 @@ src/domain/interpretationevidence.cpp:long:3
 src/domain/litholexicon.cpp:long:1
 src/domain/welltopsedit.cpp:fn:validate:207
 src/io/attrgridout.cpp:fn:writeTimeSliceGeoTiff:243
-src/io/constraintstore.cpp:file:1162
-src/io/constraintstore.cpp:fn:migrateLegacyCrsLocked:229
+src/metadata/constraintstore.cpp:file:1162
+src/metadata/constraintstore.cpp:fn:migrateLegacyCrsLocked:229
 src/io/cuttingsdoc.cpp:fn:parseTextCuttings:308
 src/io/dataimport_file.cpp:fn:importOneFile:386
 src/io/dataimport_folder.cpp:fn:produceItem:204

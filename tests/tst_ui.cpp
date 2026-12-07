@@ -29,7 +29,7 @@
 #include <QJsonObject>
 #include "../src/ui/pages/constraintpage.h"
 #include "../src/ui/windowsizing_internal.h"
-#include "../src/io/constraintstore.h"
+#include "../src/metadata/constraintstore.h"
 #include "../src/workflow/workflows.h"
 #include "helpers/visualcapture.h"
 #include "mockremotepredictionservice.h"

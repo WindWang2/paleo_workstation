@@ -1,5 +1,6 @@
 // 层：视图
 #include "entitypanel.h"
+#include "../../workflow/assetassociation.h"
 #include "../windowsizing_internal.h"
 #include "../../workflow/derivationworkflow.h"
 #include <QHideEvent>
@@ -42,7 +43,6 @@
 #include <functional>
 #include <memory>
 #include <tuple>
-
 using namespace paleo::pagesinternal;
 
 namespace
@@ -472,7 +472,7 @@ void EntityPanel::buildD4Ui()
       nl.role = dlg.newRole();
       nl.isPrimary = false;
       QString err;
-      if (cat->addLink(nl, &err))
+      if (paleo::assetassociation::apply(cat, {nl.assetId, nl.entityId, nl.role, 0, -1, false}, &err))
       {
         if (m_history)
           m_history->push(tr("角色变更 %1：%2→%3")

@@ -2,14 +2,17 @@
 # 挂载点纪律见 CMakeLists.txt「并行开发挂点」段：源文件与测试一律放本文件，
 # 禁止直接改 CMakeLists.txt 的模块源列表（并行分支在此汇合零冲突）。
 #
-# 编排层落 src/workflow（层：功能）——它要 include paleo_services 的
-# jobrunner 三段式并调既有工作流；src/services 禁引 workflow/*（层契约）。
-target_sources(paleo_workflow PRIVATE
+# #1011：BatchQueue/BatchJobPanel 目前没有生产 executor 装配，属于实验性
+# 非生产组件。它们不编入 paleo_workflow/paleo_ui，也不进入应用目标；仅由
+# 独立静态库承载，供契约测试链接。接入生产前必须补真实 executor、进度、
+# 取消与恢复入口，并补端到端测试。
+add_library(paleo_batchqueue STATIC
   src/workflow/batchjobqueue.cpp)
+target_link_libraries(paleo_batchqueue PUBLIC paleo_services Qt6::Core)
 
-# 批次进度面板（视图层，只观察编排层信号）。
-target_sources(paleo_ui PRIVATE
+add_library(paleo_batchjobpanel STATIC
   src/ui/batchjobpanel.cpp)
+target_link_libraries(paleo_batchjobpanel PUBLIC paleo_ui paleo_batchqueue)
 
-add_paleo_test(tst_batchjobqueue LIBS paleo_workflow)  # 幂等/恢复/隔离/取消/熔断/报告
-add_paleo_test(tst_batchjobpanel LIBS paleo_ui)          # 面板只观察信号：行/汇总/可见性轮询
+add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
+add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel paleo_ui)  # 面板只观察信号

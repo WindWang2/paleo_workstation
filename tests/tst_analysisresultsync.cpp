@@ -5,6 +5,7 @@
 #include <QCryptographicHash>
 #include <cmath>
 #include "catalog/datacatalog.h"
+#include "catalog/catalogversionunit.h"
 #include "services/stratigraphicsubintervals.h"
 #include "services/subintervalfactors.h"
 #include "workflow/analysisresultsync.h"
@@ -14,6 +15,52 @@
 class AnalysisResultSyncTest : public QObject {
   Q_OBJECT
 private slots:
+  void derivedUnitInheritsParentsAndRejectsConflicts() {
+    QTemporaryDir dir;
+    DataCatalog catalog;
+    QString detail;
+    QVERIFY(catalog.open(dir.path(), &detail));
+    const auto add = [&](const QString &id, const paleo::strat::UnitSelection &unit) {
+      CatalogAsset asset;
+      asset.id = id;
+      asset.type = QStringLiteral("prediction_raster");
+      QVERIFY(catalog.addAsset(asset, &detail));
+      CatalogVersion version;
+      version.id = id + QStringLiteral("-v1");
+      version.assetId = id;
+      version.stage = QStringLiteral("DERIVED");
+      version.path = id + QStringLiteral(".tif");
+      version.extra.insert(QStringLiteral("unitSelection"), paleo::strat::toMap(unit));
+      QVERIFY(catalog.addVersion(version, &detail));
+    };
+    paleo::strat::UnitSelection s1;
+    s1.schemeId = QStringLiteral("scheme");
+    s1.revision = QStringLiteral("r1");
+    s1.intervalId = QStringLiteral("S1");
+    paleo::strat::UnitSelection s2 = s1;
+    s2.intervalId = QStringLiteral("S2");
+    add(QStringLiteral("s1"), s1);
+    add(QStringLiteral("s2"), s2);
+
+    paleo::strat::UnitSelection resolved;
+    bool conflict = false;
+    QVERIFY(resolveDerivedAnalysisUnit(&catalog, {QStringLiteral("s1-v1")}, {}, &resolved, &conflict));
+    QVERIFY(!conflict);
+    QCOMPARE(resolved, s1);
+    QVERIFY(!resolveDerivedAnalysisUnit(&catalog, {QStringLiteral("s1-v1"), QStringLiteral("s2-v1")}, {}, &resolved, &conflict));
+    QVERIFY(conflict);
+    QVERIFY(!resolveDerivedAnalysisUnit(&catalog, {QStringLiteral("s1-v1")},
+        {{QStringLiteral("unitSelection"), paleo::strat::toMap(s2)}}, &resolved, &conflict));
+    QVERIFY(conflict);
+    QVERIFY(resolveDerivedAnalysisUnit(&catalog, {QStringLiteral("s1-v1")},
+        {{QStringLiteral("unitSelection"), QVariantMap{}}}, &resolved, &conflict));
+    QVERIFY(!conflict);
+    QCOMPARE(resolved, s1);
+    QVERIFY(!resolveDerivedAnalysisUnit(&catalog, {QStringLiteral("s1-v1")},
+        {{QStringLiteral("unitSelection"), QStringLiteral("malformed")}}, &resolved, &conflict));
+    QVERIFY(conflict);
+  }
+
   void consumerInvalidationProjectsAtomicallyAndPreservesFrozenInputs() {
     QTemporaryDir dir;paleo::data::DataService ds;std::string error;QString detail;
     QVERIFY(ds.createProject((dir.path()+"/artifacts/metadata/area-model").toStdString(),"scoped results",error));

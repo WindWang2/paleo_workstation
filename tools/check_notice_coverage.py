@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# 随包许可覆盖闸（#967）：打包脚本拷进 share/paleo/licenses/<组件> 的组件，
-# NOTICE.md 必须点名。不判定 paleo_workstation 自身许可，不要求根 LICENSE。
+# 随包许可覆盖闸（#967）：根 LICENSE/NOTICE 必须存在且项目许可口径一致；
+# 打包脚本拷进 share/paleo/licenses/<组件> 的组件，NOTICE.md 必须点名。
 #
 #   check_notice_coverage.py [--root PATH]
 #   check_notice_coverage.py --selftest
-"""随包组件缺 NOTICE 条目则失败。"""
+"""项目许可与随包组件 NOTICE 覆盖检查。"""
 import argparse
 import re
 import sys
@@ -45,17 +45,27 @@ def run(root):
             print(f"FAIL 缺少打包脚本 {rel}")
             return 1
         texts.append(path.read_text(encoding="utf-8", errors="replace"))
+    license_path = root / "LICENSE"
+    if not license_path.is_file():
+        print("FAIL 缺少根 LICENSE")
+        return 1
+    license_text = license_path.read_text(encoding="utf-8", errors="replace")
+    if "GNU AFFERO GENERAL PUBLIC LICENSE" not in license_text or "Version 3, 19 November 2007" not in license_text:
+        print("FAIL 根 LICENSE 不是 AGPL-3.0 全文")
+        return 1
     notice_path = root / "NOTICE.md"
     if not notice_path.is_file():
         print("FAIL 缺少 NOTICE.md")
         return 1
     notice = notice_path.read_text(encoding="utf-8", errors="replace")
+    if "AGPL-3.0-only" not in notice or "LICENSE" not in notice:
+        print("FAIL NOTICE.md 未声明 AGPL-3.0-only 或未指向根 LICENSE")
+        return 1
     found = components_in("\n".join(texts))
     missing = missing_components(texts, notice)
     for name in missing:
         print(f"FAIL 随包组件 `{name}`（share/paleo/licenses/{name}）在 NOTICE.md 无条目")
-    print(f"notice-coverage：随包组件 {len(found)}，缺条目 {len(missing)}。"
-          f"不判定项目自身许可。")
+    print(f"notice-coverage：项目 AGPL-3.0-only；随包组件 {len(found)}，缺条目 {len(missing)}。")
     return 1 if missing else 0
 
 
@@ -68,6 +78,9 @@ def selftest():
             (root / "tools").mkdir()
             for name, text in scripts.items():
                 (root / "tools" / name).write_text(text, encoding="utf-8")
+            (root / "LICENSE").write_text(
+                "GNU AFFERO GENERAL PUBLIC LICENSE\nVersion 3, 19 November 2007\n",
+                encoding="utf-8")
             (root / "NOTICE.md").write_text(notice, encoding="utf-8")
             # run() reads the fixed script names; map the two required files.
             import contextlib
@@ -80,14 +93,16 @@ def selftest():
         "package_portable.py": 'files.copy(src, "share/paleo/licenses/freexl/NOTICE.txt", "source")\n',
         "package_runtime_linux.py": 'destination = "share/paleo/licenses/deb/pkg/copyright"\n',
     }
-    check("两条都在绿", both, "FreeXL 与 deb 闭包。\n", 0)
-    check("缺 freexl 红", both, "只有 deb。\n", 1)
-    check("大小写可匹配", both, "FREEXL 与 DEB。\n", 0)
+    agpl = "项目采用 AGPL-3.0-only，见 LICENSE。\n"
+    check("两条都在绿", both, agpl + "FreeXL 与 deb 闭包。\n", 0)
+    check("缺 freexl 红", both, agpl + "只有 deb。\n", 1)
+    check("大小写可匹配", both, agpl + "FREEXL 与 DEB。\n", 0)
     empty = {
         "package_portable.py": "no license dest\n",
         "package_runtime_linux.py": "no license dest\n",
     }
-    check("无随包目标绿", empty, "项目许可未定稿。\n", 0)
+    check("无随包目标绿", empty, agpl, 0)
+    check("缺项目许可声明红", empty, "只有第三方条目。\n", 1)
     failures = [f"{d}: rc={r} 期望 {w}" for d, r, w in cases if r != w]
     if failures:
         for item in failures:

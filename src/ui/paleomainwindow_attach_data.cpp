@@ -136,33 +136,11 @@ void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
 // 与工程门取与——目录禁令解除≠全局门放开，谁的禁令用谁的理由。
 void PaleoMainWindow::setImportToolsEnabled(bool enabled)
 {
-  bool toolsOk = true;
-  QString toolsReason;
-  if (enabled && m_tools)
-    toolsOk = m_tools->check(QString(), &toolsReason);
-  for (const char *name : {"importAddData", "importOfflineBasemap", "importWells", "importWellLogs", "importSeismic",
-                           "importBoundary", "importFolder", "importFiles", "importPaleomap", "importPaleomapFolder"})
-    if (auto *btn = findChild<QPushButton *>(QLatin1String(name)))
-    {
-      if (enabled && toolsOk)
-      {
-        btn->setEnabled(true);
-        if (btn->property("paleoGateSavedTip").isValid())
-        {
-          btn->setToolTip(btn->property("paleoGateSavedTip").toString());
-          btn->setProperty("paleoGateSavedTip", QVariant());
-        }
-      }
-      else
-      {
-        if (!btn->property("paleoGateSavedTip").isValid())
-          btn->setProperty("paleoGateSavedTip", btn->toolTip());
-        btn->setEnabled(false);
-        btn->setToolTip(enabled && !toolsOk
-                            ? toolsReason
-                            : tr("数据目录打开失败 — 导入暂不可用（见状态栏）"));
-      }
-    }
+  QString reason;
+  if (enabled && m_tools && !m_tools->check(QString(), &reason))
+    enabled = false;
+  if (auto *data = findChild<DataPage *>())
+    data->setImportToolsEnabled(enabled, reason);
 }
 
 void PaleoMainWindow::attachDataPage(DataPage *dataPage,

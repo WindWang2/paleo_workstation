@@ -424,6 +424,12 @@ set_tests_properties(extra_manifest_selftest cpp_mainline cpp_mainline_selftest
 add_test(NAME portable_package_selftest COMMAND ${PALEO_PYTHON3}
          ${CMAKE_SOURCE_DIR}/tools/test_package_portable.py)
 set_tests_properties(portable_package_selftest PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+# #967：正式打包许可闸门自测（未授权组件默认阻断，内部豁免显式）。
+add_test(NAME release_licenses_selftest COMMAND ${PALEO_PYTHON3}
+         ${CMAKE_SOURCE_DIR}/tools/check_release_licenses.py --selftest)
+set_tests_properties(release_licenses_selftest PROPERTIES
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
 if(UNIX)
   add_test(NAME ci_ctest_gate_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/test_ci_ctest_gate.py)

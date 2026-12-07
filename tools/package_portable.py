@@ -292,6 +292,8 @@ def main():
     parser.add_argument("--verify-only", type=Path)
     parser.add_argument("--zip", action="store_true")
     parser.add_argument("--skip-python", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--allow-unlicensed", action="store_true",
+                        help="Internal build only: permit components with unresolved licenses")
     args = parser.parse_args()
     try:
         if args.verify_only:
@@ -323,6 +325,9 @@ def main():
             files.write([*PI_LOCKS, "vendor/osgeo4w-offline.lock.json", "vendor/manifest.json",
                          "vendor/opencl-source.lock.json", "vendor/pdal-arrow-source.lock.json",
                          "vendor/office-editor-required.txt", "vendor/fetch-ranuts-document.sh"])
+            from check_release_licenses import check_release_licenses
+            check_release_licenses(package, args.allow_unlicensed or
+                                   os.environ.get("PALEO_ALLOW_UNLICENSED") == "1")
             if args.verify:
                 verify_windows(package)
             package.rename(output)

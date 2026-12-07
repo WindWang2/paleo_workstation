@@ -114,9 +114,17 @@ std::vector<WellEvidence> collectWellEvidence(const paleo::data::InterpretationD
         [&](const auto &well) { return well.wellId == id; });
     if (found == document.wells.end())
       continue;
-    const auto frame = frameOf(*found);
-    if (!frame)
-      continue;
+    auto frame = frameOf(*found);
+    if (!frame) {
+      // Web 语义：聚类是大层框架之前的第一步——无框架井回退到 GR 观测范围，
+      // 否则全部静默跳过导致距离矩阵为空。
+      double lo = std::numeric_limits<double>::max(), hi = -lo;
+      for (double depth : found->input.log.axis)
+        if (std::isfinite(depth)) { lo = std::min(lo, depth); hi = std::max(hi, depth); }
+      if (!(hi > lo))
+        continue;
+      frame = std::make_pair(lo, hi);
+    }
     WellEvidence evidence;
     evidence.wellId = id;
     evidence.gr = profile(found->input.log.axis, found->input.log.values,

@@ -15,7 +15,7 @@ worktree 基于 `origin/master@81c3d36e` 完成。
 | #978 | 抽出 `MappingPredictionSession`，集中请求/参数/取消令牌；预测路径改用会话组件 | `tst_mappingworkbench` 149 passed，1 条既有画布 extent 基线失败 |
 | #979 | 新增 `cmake/module-sources.json` 与 `check_module_sources.py`，从 extra 挂点生成模块源码清单并校验无跨模块重复 | `module_sources` 通过（16 个模块） |
 | #980 | `add_paleo_test` 支持 `SOURCES`/`MODULE`；新增 `tests/README.md` 与 `tests/test-modules.json`/`check_test_modules.py` | `test_modules` 通过（30 个模块） |
-| #982 | 新增 `paleo::Result<T>`/`VoidResult` 值类型，固定 code/message/context 语义 | `tst_result` 5 passed |
+| #982 | 新增 `paleo::Result<T>`/`VoidResult` 值类型；`WellAttachmentOps::setDepthAnchorResult()` 作为首个真实边界，稳定错误码 + versionId/inputStatus context，旧 bool 包装保留 | `tst_result` 5 passed；`tst_wellattachmentops` 12 passed |
 | #986 | provider 注册与 `AlgorithmSpec` processing 条目逐项对账，防止新增算法漏注册 | `tst_services2::paleoAlgorithmIdsFiltered` 通过 |
 | #987 | 页面新增 typed API（`showStatus`/`setAnalysisCaptions`/`requestPdfExport`/`appendPublishAdvisory` 等），主窗不再 `findChild<QLabel/QPushButton>` | `tst_ui` 62 passed；`catalog_writes`/UI 闸门通过 |
 | #989 | 新增批量通知 API（失败不广播成功）；移除共享服务 `QSignalBlocker` 和外部伪发信号；参考面板改显式注册表 | `tst_mappingworkbench`/`tst_ui` 通过 |

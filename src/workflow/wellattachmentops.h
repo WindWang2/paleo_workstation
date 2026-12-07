@@ -2,6 +2,7 @@
 #pragma once
 #include <QString>
 #include <QVector>
+#include "../services/result.h"
 
 class DataCatalog;
 
@@ -61,6 +62,11 @@ class WellAttachmentOps
     bool setDepthAnchor(const QString &versionId, const QString &text,
                         DepthInputStatus *status = nullptr,
                         QString *error = nullptr);
+    // #982：同一写入的结构化边界。code 稳定（depth_not_finite /
+    // depth_non_positive / depth_bad_unit / catalog_not_open /
+    // depth_write_failed），context 保留 versionId 与 inputStatus。
+    VoidResult setDepthAnchorResult(const QString &versionId, const QString &text,
+                                    DepthInputStatus *status = nullptr);
 
     // reason 的用户文案（唯一出口——视图层经此 tr()）。
     static QString reasonText(DepthInputStatus status);

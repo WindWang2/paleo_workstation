@@ -62,6 +62,8 @@ struct RenderState {
   bool seismicCmapInvert = false;
   QString activeTop, baseTop;          // 高亮地层段（activeTop 空 = 无高亮）
   int selected = -1;                   // 选中井序号（-1 无）
+  QString selectedCycleWellId;         // 选中旋回所属井 id（well.id）
+  QString selectedCycleId;             // 选中旋回 id（空 = 无）
   QStringList zoneOrder;               // orderedTopNames → zoneFill 取色序
   QVector<wellsection::LinkOverride> linkOverrides; // 连线断开/重连（用户编辑）
   QSet<int> customLinkGaps;                       // 外部持久连线接管的缝隙（GapItem 跳过旧同名连线与填充）
@@ -173,6 +175,8 @@ class ColumnItem : public QGraphicsItem
                           const QRectF &exposed);
     void paintImageTrack(QPainter *p, const QRectF &trackRect,
                          const QRectF &exposed, const QTransform &world);
+    void paintCycleTrack(QPainter *p, const QRectF &trackRect,
+                         const QRectF &exposed);
     // 原图 QPixmap 命中挪到 LRU 尾；新图插入并按 kFullCacheEntries 淘汰
     // （优先丢不在当前可见原图集合里的）。
     void noteFullPixmapUse(quint64 key);

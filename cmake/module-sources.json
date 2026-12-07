@@ -747,6 +747,7 @@
     "src/workflow/stratigraphyworkflow.h",
     "src/workflow/stratigraphyworkflow_edit.cpp",
     "src/workflow/stratigraphyworkflow_preview.cpp",
+    "src/workflow/stratigraphyworkflow_sequence.cpp",
     "src/workflow/stratigraphyworkflow_settings.cpp",
     "src/workflow/stratigraphyworkflow_templates.cpp",
     "src/workflow/stratigraphyworkflow_versions.cpp",

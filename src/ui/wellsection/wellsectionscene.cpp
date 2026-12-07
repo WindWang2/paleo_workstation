@@ -185,6 +185,53 @@ QStringList wrapCaptionClamped(const QString &text, double w,
                                Qt::ElideRight, int(w));
   return lines;
 }
+
+void sectionCycleLevels(const RenderState &st, bool *hasL3, bool *hasL4)
+{
+  bool l3 = false, l4 = false;
+  for (const wellsection::Well &well : st.wells)
+    for (const wellsection::CycleSegment &c : well.cycles)
+      if (c.level == 3)
+        l3 = true;
+      else
+        l4 = true;
+  if (hasL3) *hasL3 = l3;
+  if (hasL4) *hasL4 = l4;
+}
+
+void paintCycleHeaderCell(QPainter *p, const QRectF &cell,
+                          const QString &title, bool hasL3, bool hasL4,
+                          const QColor &frameColor, const QColor &textColor)
+{
+  p->setPen(textColor);
+  if (hasL3 && hasL4)
+  {
+    const double midY = cell.top() + cell.height() * 0.5;
+    const double midX = cell.left() + cell.width() * 0.5;
+    p->drawText(QRectF(cell.left(), cell.top(), cell.width(), cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, title);
+    p->setPen(QPen(frameColor, 0.8));
+    p->drawLine(QPointF(cell.left(), midY), QPointF(cell.right(), midY));
+    p->drawLine(QPointF(midX, midY), QPointF(midX, cell.bottom()));
+    p->setPen(textColor);
+    p->drawText(QRectF(cell.left(), midY, cell.width() * 0.5, cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, QObject::tr("三级"));
+    p->drawText(QRectF(midX, midY, cell.width() * 0.5, cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, QObject::tr("四级"));
+    return;
+  }
+  if (hasL3 || hasL4)
+  {
+    const double midY = cell.top() + cell.height() * 0.5;
+    p->drawText(QRectF(cell.left(), cell.top(), cell.width(), cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, title);
+    p->drawText(QRectF(cell.left(), midY, cell.width(), cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine,
+                hasL3 ? QObject::tr("三级") : QObject::tr("四级"));
+    return;
+  }
+  p->drawText(cell, Qt::AlignCenter | Qt::TextSingleLine, title);
+}
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -291,6 +338,13 @@ int HeaderWidget::headerHeight() const
                                          w, fm)
                                         .size());
         n += capLines;
+      }
+      else if (tr.kind == wellsection::TrackKind::Cycle)
+      {
+        bool hasL3 = false, hasL4 = false;
+        sectionCycleLevels(*m_st, &hasL3, &hasL4);
+        if (hasL3 || hasL4)
+          n += 1;
       }
     }
     lines = qMax(lines, n);
@@ -424,6 +478,13 @@ void HeaderWidget::paintContents(QPainter *p, double xOffset) const
           ls += wrapCaption(scaleOf(cs), twIn, cfm);
           col = cs.color.isValid() ? cs.color : m_st->theme.text;
         }
+        else if (tr.kind == wellsection::TrackKind::Cycle)
+        {
+          bool hasL3 = false, hasL4 = false;
+          sectionCycleLevels(*m_st, &hasL3, &hasL4);
+          paintCycleHeaderCell(p, cell, title, hasL3, hasL4,
+                               m_st->theme.frame, m_st->theme.text);
+        }
         else if (tr.kind == wellsection::TrackKind::Lithology)
         {
           // 口径诚实（方向 69 来源标注）：解释段带资产来源；回落 GR
@@ -434,7 +495,8 @@ void HeaderWidget::paintContents(QPainter *p, double xOffset) const
           col = w.litho.isEmpty() ? QColor(QStringLiteral("#7A7A7A"))
                                   : m_st->theme.text;
         }
-        drawLines(cell, ls, col);
+        if (tr.kind != wellsection::TrackKind::Cycle)
+          drawLines(cell, ls, col);
       }
       p->restore();
       x += tw;

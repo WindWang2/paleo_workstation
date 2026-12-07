@@ -114,8 +114,14 @@ void StratigraphyPage::refreshPreview() {
   if (!row.cycle) ++names[row.wellId][row.name];
 
  QHash<qlonglong, QVector<StratigraphySectionView::BoundaryMarker>> byWell;
+ QHash<qlonglong, QVector<wellsection::CycleSegment>> cyclesByWell;
  for (const auto &row : rows) {
-  if (row.cycle) continue;
+  if (row.cycle) {
+   cyclesByWell[row.wellId].append(
+       {row.id, row.name, row.level.toInt(), row.direction, row.top, row.bottom,
+        row.source, row.status, row.segment});
+   continue;
+  }
   const bool regional = row.role == QLatin1String("T70") ||
                         row.role == QLatin1String("T72") ||
                         row.role == QLatin1String("T73") ||
@@ -154,6 +160,7 @@ void StratigraphyPage::refreshPreview() {
 
  m_section->updateDerivedCurves(derivedByWell);
  m_section->setBoundaries(byWell);
+ m_section->setCycles(cyclesByWell);
  m_section->setCorrelationLinkSets(sets);
  m_section->setEditable(m_workflow->canEdit());
  m_section->setDatumMarker(m_flatten->currentData().toString());

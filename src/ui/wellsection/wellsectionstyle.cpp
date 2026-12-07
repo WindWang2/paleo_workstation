@@ -31,6 +31,8 @@ QString TrackSpec::displayTitle() const
       return QObject::tr("相代码");
     case TrackKind::Image:
       return QObject::tr("图片");
+    case TrackKind::Cycle:
+      return QObject::tr("旋回");
     case TrackKind::Curve:
     {
       QStringList labels;
@@ -144,6 +146,7 @@ const char *kindKey(TrackKind k)
     case TrackKind::Lithology: return "lithology";
     case TrackKind::Facies: return "facies";
     case TrackKind::Image: return "image";
+    case TrackKind::Cycle: return "cycle";
   }
   return "curve";
 }
@@ -156,6 +159,7 @@ bool kindFromKey(const QString &s, TrackKind *k)
   if (s == QLatin1String("lithology")) { *k = TrackKind::Lithology; return true; }
   if (s == QLatin1String("facies")) { *k = TrackKind::Facies; return true; }
   if (s == QLatin1String("image")) { *k = TrackKind::Image; return true; }
+  if (s == QLatin1String("cycle")) { *k = TrackKind::Cycle; return true; }
   return false;
 }
 

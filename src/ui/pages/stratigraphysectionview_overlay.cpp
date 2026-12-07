@@ -368,6 +368,11 @@ bool StratigraphySectionView::eventFilter(QObject *watched, QEvent *event)
         }
         return true;
       }
+      if (const wellsection::CycleSegment *chit = hitCycle(col, sp.x(), sp.y()))
+      {
+        emit cycleSelected(wid, chit->id);
+        return true;
+      }
       m_pickPressCol = col;
       m_panning = false;
       m_pickPressPos = me->pos();
@@ -379,6 +384,11 @@ bool StratigraphySectionView::eventFilter(QObject *watched, QEvent *event)
       if (const BoundaryMarker *hit = hitBoundary(col, sp.y()))
       {
         emit boundarySelected(m_baseWells[col].wellId, hit->id);
+        return true;
+      }
+      if (const wellsection::CycleSegment *chit = hitCycle(col, sp.x(), sp.y()))
+      {
+        emit cycleSelected(m_baseWells[col].wellId, chit->id);
         return true;
       }
     }
@@ -420,9 +430,7 @@ bool StratigraphySectionView::eventFilter(QObject *watched, QEvent *event)
         return true;
       }
     }
-    const int col = m_st.columnAtX(sp.x());
-    const BoundaryMarker *hit = (col >= 0 && m_editable) ? hitBoundary(col, sp.y()) : nullptr;
-    m_view->viewport()->setCursor((hit && !hit->isCandidate) ? Qt::SizeVerCursor : Qt::ArrowCursor);
+    updateIdleHover(sp);
     return false;
   }
   else if (event->type() == QEvent::MouseButtonRelease)
@@ -472,6 +480,31 @@ bool StratigraphySectionView::eventFilter(QObject *watched, QEvent *event)
   return QWidget::eventFilter(watched, event);
 }
 
+void StratigraphySectionView::updateIdleHover(const QPointF &sp)
+{
+  const int col = m_st.columnAtX(sp.x());
+  const BoundaryMarker *hit = (col >= 0 && m_editable) ? hitBoundary(col, sp.y()) : nullptr;
+  if (hit && !hit->isCandidate)
+  {
+    m_view->viewport()->setCursor(Qt::SizeVerCursor);
+    return;
+  }
+  if (const wellsection::CycleSegment *chit = (col >= 0 ? hitCycle(col, sp.x(), sp.y()) : nullptr))
+  {
+    m_view->viewport()->setCursor(Qt::PointingHandCursor);
+    const QString levelText = chit->level == 3 ? tr("三级") : tr("四级");
+    const QString dirText = chit->direction > 0 ? tr("正旋回")
+                          : chit->direction < 0 ? tr("反旋回")
+                                                : tr("方向待定");
+    updateReadout(tr("%1 · %2（%3 · %4）%5–%6 m")
+                      .arg(m_st.wells[col].name, chit->name, levelText, dirText)
+                      .arg(chit->topMd, 0, 'f', 1)
+                      .arg(chit->baseMd, 0, 'f', 1));
+    return;
+  }
+  m_view->viewport()->setCursor(Qt::ArrowCursor);
+}
+
 const StratigraphySectionView::BoundaryMarker *StratigraphySectionView::hitBoundary(
     int col, double sceneY) const
 {
@@ -499,6 +532,98 @@ const StratigraphySectionView::BoundaryMarker *StratigraphySectionView::hitBound
     }
   }
   return best;
+}
+
+const wellsection::CycleSegment *StratigraphySectionView::hitCycle(
+    int col, double sceneX, double sceneY) const
+{
+  if (col < 0 || col >= m_st.wells.size() || !std::isfinite(sceneX) || !std::isfinite(sceneY))
+    return nullptr;
+  const double colLeft = m_st.columnLeft(col);
+  double x = colLeft;
+  bool inCycleTrack = false;
+  double trackLeft = 0.0, trackWidth = 0.0;
+  for (const auto &tr : m_st.tpl.tracks)
+  {
+    const double tw = qBound(24, tr.width, 200);
+    if (tr.kind == wellsection::TrackKind::Cycle && sceneX >= x && sceneX <= x + tw)
+    {
+      inCycleTrack = true;
+      trackLeft = x;
+      trackWidth = tw;
+      break;
+    }
+    x += tw;
+  }
+  if (!inCycleTrack)
+    return nullptr;
+
+  bool hasL3 = false, hasL4 = false;
+  for (const auto &well : m_st.wells)
+    for (const auto &c : well.cycles)
+      if (c.level == 3) hasL3 = true; else hasL4 = true;
+  const bool split = hasL3 && hasL4;
+  const bool wantL3 = split && (sceneX < trackLeft + trackWidth * 0.5);
+
+  const double md = m_st.mdOfDisplay(col, m_st.displayAtY(sceneY));
+  if (!std::isfinite(md))
+    return nullptr;
+
+  const wellsection::CycleSegment *best = nullptr;
+  double bestSpan = std::numeric_limits<double>::infinity();
+  for (const auto &c : m_st.wells[col].cycles)
+  {
+    if (split && ((c.level == 3) != wantL3))
+      continue;
+    if (c.topMd <= md && md <= c.baseMd)
+    {
+      const double span = c.baseMd - c.topMd;
+      if (span < bestSpan)
+      {
+        bestSpan = span;
+        best = &c;
+      }
+    }
+  }
+  return best;
+}
+
+QPoint StratigraphySectionView::pointForWellCycle(qlonglong wellId, const QString &cycleId) const
+{
+  const int col = columnIndexForWell(wellId);
+  if (col < 0 || col >= m_st.wells.size() || cycleId.isEmpty())
+    return {};
+  const wellsection::CycleSegment *found = nullptr;
+  for (const auto &c : m_st.wells[col].cycles)
+    if (c.id == cycleId)
+    {
+      found = &c;
+      break;
+    }
+  if (!found)
+    return {};
+
+  bool hasL3 = false, hasL4 = false;
+  for (const auto &well : m_st.wells)
+    for (const auto &c : well.cycles)
+      if (c.level == 3) hasL3 = true; else hasL4 = true;
+  const bool split = hasL3 && hasL4;
+
+  double x = m_st.columnLeft(col);
+  for (const auto &tr : m_st.tpl.tracks)
+  {
+    const double tw = qBound(24, tr.width, 200);
+    if (tr.kind == wellsection::TrackKind::Cycle)
+    {
+      const double sx = split
+          ? (found->level == 3 ? x + tw * 0.25 : x + tw * 0.75)
+          : (x + tw * 0.5);
+      const double sy = m_st.yForMd(col, (found->topMd + found->baseMd) * 0.5);
+      return std::isfinite(sy) ? m_view->mapFromScene(QPointF(sx, sy)) : QPoint{};
+    }
+    x += tw;
+  }
+  return {};
 }
 
 void StratigraphySectionView::applyLiveDragMd(int col, const QString &label, double md)

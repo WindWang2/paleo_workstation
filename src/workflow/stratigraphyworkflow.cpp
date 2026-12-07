@@ -3,6 +3,7 @@
 #include "stratigraphywebworkflow.h"
 #include "stratigraphygeometry.h"
 #include "../io/areamodel.h"
+#include "../io/lasalias.h"
 #include "catalog/wellavailability.h"
 #include "catalog/areawellprojection.h"
 #include "../services/paleotaskservice.h"
@@ -160,7 +161,10 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
     for(const auto id:wells){
      CorrelationWellSelection input;input.wellId=id;
      std::vector<DataEntry> curves;require(service.listData("curves",id,curves,error),error);
-     const auto usable=std::find_if(curves.begin(),curves.end(),[](const auto& curve){return curve.count>0;});
+     auto usable=std::find_if(curves.begin(),curves.end(),[](const auto& curve){
+      return curve.count>0&&LasAliasMap::shared().canonicalCurve(QString::fromStdString(curve.name))==QLatin1String("GR");
+     });
+     if(usable==curves.end())usable=std::find_if(curves.begin(),curves.end(),[](const auto& curve){return curve.count>0;});
      if(usable==curves.end())throw std::runtime_error("所选井没有可读取的曲线");
      input.curveId=usable->id;
      const auto chosen=std::find_if(preferred.wells.begin(),preferred.wells.end(),[id](const auto& well){return well.wellId==id;});

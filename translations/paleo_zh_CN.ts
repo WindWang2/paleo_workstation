@@ -65357,5 +65357,475 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>地层对比 · Web 连井</source>
         <translation>地层对比 · Web 连井</translation>
     </message>
+    <message>
+        <source> · 未定位井 %1（按等距绘制）</source>
+        <translation> · 未定位井 %1（按等距绘制）</translation>
+    </message>
+    <message>
+        <source> · 连井编辑</source>
+        <translation> · 连井编辑</translation>
+    </message>
+    <message>
+        <source>%1 m · 自由</source>
+        <translation>%1 m · 自由</translation>
+    </message>
+    <message>
+        <source>%1 · %2（%3 · %4）%5–%6 m</source>
+        <translation>%1 · %2（%3 · %4）%5–%6 m</translation>
+    </message>
+    <message>
+        <source>%1 · %2（已登记模板）</source>
+        <translation>%1 · %2（已登记模板）</translation>
+    </message>
+    <message>
+        <source>%1 · 就绪 %2/%3 口井</source>
+        <translation>%1 · 就绪 %2/%3 口井</translation>
+    </message>
+    <message>
+        <source>%1 口井无测井曲线资料，已自动排除：%2</source>
+        <translation>%1 口井无测井曲线资料，已自动排除：%2</translation>
+    </message>
+    <message>
+        <source>%1 口井有多份曲线候选，已默认采用第一份（更多设置→选择输入资料…可改选重算）：%2</source>
+        <translation>%1 口井有多份曲线候选，已默认采用第一份（更多设置→选择输入资料…可改选重算）：%2</translation>
+    </message>
+    <message>
+        <source>%1（当前方案 %2 个四级旋回）</source>
+        <translation>%1（当前方案 %2 个四级旋回）</translation>
+    </message>
+    <message>
+        <source>E12（T70–T72）</source>
+        <translation>E12（T70–T72）</translation>
+    </message>
+    <message>
+        <source>E3（T72–T73）</source>
+        <translation>E3（T72–T73）</translation>
+    </message>
+    <message>
+        <source>E4（T73–T80）</source>
+        <translation>E4（T73–T80）</translation>
+    </message>
+    <message>
+        <source>PNG 图像 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)</source>
+        <translation>PNG 图像 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)</translation>
+    </message>
+    <message>
+        <source>←/→ 选井，Ctrl+←/→ 移动井</source>
+        <translation>←/→ 选井，Ctrl+←/→ 移动井</translation>
+    </message>
+    <message>
+        <source>①井群聚类</source>
+        <translation>①井群聚类</translation>
+    </message>
+    <message>
+        <source>①井群聚类…</source>
+        <translation>①井群聚类…</translation>
+    </message>
+    <message>
+        <source>②大层框架</source>
+        <translation>②大层框架</translation>
+    </message>
+    <message>
+        <source>③ 框架内层序</source>
+        <translation>③ 框架内层序</translation>
+    </message>
+    <message>
+        <source>③Web 层序</source>
+        <translation>③Web 层序</translation>
+    </message>
+    <message>
+        <source>③划分层序</source>
+        <translation>③划分层序</translation>
+    </message>
+    <message>
+        <source>③框架内层序</source>
+        <translation>③框架内层序</translation>
+    </message>
+    <message>
+        <source>④Web 连井</source>
+        <translation>④Web 连井</translation>
+    </message>
+    <message>
+        <source>④多井连井</source>
+        <translation>④多井连井</translation>
+    </message>
+    <message>
+        <source>【%1 口井】%2——%3</source>
+        <translation>【%1 口井】%2——%3</translation>
+    </message>
+    <message>
+        <source>三级</source>
+        <translation>三级</translation>
+    </message>
+    <message>
+        <source>井群聚类</source>
+        <translation>井群聚类</translation>
+    </message>
+    <message>
+        <source>人工改接模态：剖面内拖画人工连接、弯折、删除</source>
+        <translation>人工改接模态：剖面内拖画人工连接、弯折、删除</translation>
+    </message>
+    <message>
+        <source>人工改接模态：剖面内拖画人工连接、拖动弯折、右键删除/重置。</source>
+        <translation>人工改接模态：剖面内拖画人工连接、拖动弯折、右键删除/重置。</translation>
+    </message>
+    <message>
+        <source>仍有资料无法自动匹配，请检查数据管理。</source>
+        <translation>仍有资料无法自动匹配，请检查数据管理。</translation>
+    </message>
+    <message>
+        <source>作为标准参考井保留</source>
+        <translation>作为标准参考井保留</translation>
+    </message>
+    <message>
+        <source>候选 %1</source>
+        <translation>候选 %1</translation>
+    </message>
+    <message>
+        <source>全部完整段（E12 / E3 / E4）</source>
+        <translation>全部完整段（E12 / E3 / E4）</translation>
+    </message>
+    <message>
+        <source>划分方式</source>
+        <translation>划分方式</translation>
+    </message>
+    <message>
+        <source>删除连接</source>
+        <translation>删除连接</translation>
+    </message>
+    <message>
+        <source>剖面显示主题（彩色分层 / 经典 / 简洁）</source>
+        <translation>剖面显示主题（彩色分层 / 经典 / 简洁）</translation>
+    </message>
+    <message>
+        <source>单击井道拾取 MD，拖动界线修改解释；带 * 的派生曲线需重算相应段。</source>
+        <translation>单击井道拾取 MD，拖动界线修改解释；带 * 的派生曲线需重算相应段。</translation>
+    </message>
+    <message>
+        <source>可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线%2</source>
+        <translation>可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线%2</translation>
+    </message>
+    <message>
+        <source>四级</source>
+        <translation>四级</translation>
+    </message>
+    <message>
+        <source>地层对比连井剖面</source>
+        <translation>地层对比连井剖面</translation>
+    </message>
+    <message>
+        <source>地层对比连井剖面画布</source>
+        <translation>地层对比连井剖面画布</translation>
+    </message>
+    <message>
+        <source>多井连井</source>
+        <translation>多井连井</translation>
+    </message>
+    <message>
+        <source>大层框架</source>
+        <translation>大层框架</translation>
+    </message>
+    <message>
+        <source>对比流程</source>
+        <translation>对比流程</translation>
+    </message>
+    <message>
+        <source>导出连井剖面图（PNG / PDF / SVG / CSV）</source>
+        <translation>导出连井剖面图（PNG / PDF / SVG / CSV）</translation>
+    </message>
+    <message>
+        <source>将从工区层位补齐 %1</source>
+        <translation>将从工区层位补齐 %1</translation>
+    </message>
+    <message>
+        <source>就绪层段</source>
+        <translation>就绪层段</translation>
+    </message>
+    <message>
+        <source>就绪（%1）</source>
+        <translation>就绪（%1）</translation>
+    </message>
+    <message>
+        <source>已有旋回</source>
+        <translation>已有旋回</translation>
+    </message>
+    <message>
+        <source>开启后在剖面上拖画人工连接：从一口井道拖入相邻井道创建连接；
+拖动既有连接横向弯折；右键连接删除或重置弯折。退出恢复界线编辑。</source>
+        <translation>开启后在剖面上拖画人工连接：从一口井道拖入相邻井道创建连接；
+拖动既有连接横向弯折；右键连接删除或重置弯折。退出恢复界线编辑。</translation>
+    </message>
+    <message>
+        <source>开始划分</source>
+        <translation>开始划分</translation>
+    </message>
+    <message>
+        <source>恩平组规范固定序列（E12 6 / E3 4 / E4 4 曲线事件解码）</source>
+        <translation>恩平组规范固定序列（E12 6 / E3 4 / E4 4 曲线事件解码）</translation>
+    </message>
+    <message>
+        <source>恩平规范序列 (6/4/4)</source>
+        <translation>恩平规范序列 (6/4/4)</translation>
+    </message>
+    <message>
+        <source>所选井均缺少可用曲线资料：%1</source>
+        <translation>所选井均缺少可用曲线资料：%1</translation>
+    </message>
+    <message>
+        <source>把勾选井的道图加载到对比剖面</source>
+        <translation>把勾选井的道图加载到对比剖面</translation>
+    </message>
+    <message>
+        <source>把勾选井的道图加载到对比剖面。</source>
+        <translation>把勾选井的道图加载到对比剖面。</translation>
+    </message>
+    <message>
+        <source>把当前分层与连井连接整体保存为版本</source>
+        <translation>把当前分层与连井连接整体保存为版本</translation>
+    </message>
+    <message>
+        <source>把当前分层与连井连接整体保存为版本。</source>
+        <translation>把当前分层与连井连接整体保存为版本。</translation>
+    </message>
+    <message>
+        <source>拖动 %1 · MD %2 m</source>
+        <translation>拖动 %1 · MD %2 m</translation>
+    </message>
+    <message>
+        <source>按分组选择</source>
+        <translation>按分组选择</translation>
+    </message>
+    <message>
+        <source>按段规范序列（6/4/4 曲线事件解码）</source>
+        <translation>按段规范序列（6/4/4 曲线事件解码）</translation>
+    </message>
+    <message>
+        <source>撤销上一步编辑（含连井连接创建/弯折/删除）。</source>
+        <translation>撤销上一步编辑（含连井连接创建/弯折/删除）。</translation>
+    </message>
+    <message>
+        <source>改接与编辑</source>
+        <translation>改接与编辑</translation>
+    </message>
+    <message>
+        <source>旋回</source>
+        <translation>旋回</translation>
+    </message>
+    <message>
+        <source>无法启动框架内层序任务</source>
+        <translation>无法启动框架内层序任务</translation>
+    </message>
+    <message>
+        <source>无法打开工区数据存储：%1</source>
+        <translation>无法打开工区数据存储：%1</translation>
+    </message>
+    <message>
+        <source>显示/隐藏界线结果表。</source>
+        <translation>显示/隐藏界线结果表。</translation>
+    </message>
+    <message>
+        <source>显示或隐藏界线结果表</source>
+        <translation>显示或隐藏界线结果表</translation>
+    </message>
+    <message>
+        <source>未生成旋回（%1）%2</source>
+        <translation>未生成旋回（%1）%2</translation>
+    </message>
+    <message>
+        <source>查看计算任务结果</source>
+        <translation>查看计算任务结果</translation>
+    </message>
+    <message>
+        <source>查看计算任务结果。</source>
+        <translation>查看计算任务结果。</translation>
+    </message>
+    <message>
+        <source>标准井 / 模板</source>
+        <translation>标准井 / 模板</translation>
+    </message>
+    <message>
+        <source>标准井匹配</source>
+        <translation>标准井匹配</translation>
+    </message>
+    <message>
+        <source>标准井匹配（Web 半马尔可夫 + 小波融合）</source>
+        <translation>标准井匹配（Web 半马尔可夫 + 小波融合）</translation>
+    </message>
+    <message>
+        <source>框架内层序</source>
+        <translation>框架内层序</translation>
+    </message>
+    <message>
+        <source>框架内层序完成（%1）：%2 口井共 %3 个旋回%4；请复核并保存分层版本</source>
+        <translation>框架内层序完成（%1）：%2 口井共 %3 个旋回%4；请复核并保存分层版本</translation>
+    </message>
+    <message>
+        <source>检查说明</source>
+        <translation>检查说明</translation>
+    </message>
+    <message>
+        <source>没有可计算的井——所选井全部缺少测井曲线资料，请先在数据管理补齐。</source>
+        <translation>没有可计算的井——所选井全部缺少测井曲线资料，请先在数据管理补齐。</translation>
+    </message>
+    <message>
+        <source>目标层段</source>
+        <translation>目标层段</translation>
+    </message>
+    <message>
+        <source>相似聚类 组 %1——同组的井才可以连井对比</source>
+        <translation>相似聚类 组 %1——同组的井才可以连井对比</translation>
+    </message>
+    <message>
+        <source>第一步：按相似性把井分组——同组的井才可以连井对比。 依据可选人工旋回+GR+PACE 混合、人工旋回、GR 形态或 PACE。</source>
+        <translation>第一步：按相似性把井分组——同组的井才可以连井对比。 依据可选人工旋回+GR+PACE 混合、人工旋回、GR 形态或 PACE。</translation>
+    </message>
+    <message>
+        <source>第一步：按相似性把井分组（人工旋回+GR+PACE）——同组的井才可以连井对比。</source>
+        <translation>第一步：按相似性把井分组（人工旋回+GR+PACE）——同组的井才可以连井对比。</translation>
+    </message>
+    <message>
+        <source>第一步：按相似性把井分组，同组的井才可以连井对比</source>
+        <translation>第一步：按相似性把井分组，同组的井才可以连井对比</translation>
+    </message>
+    <message>
+        <source>第三步（Web 复现口径）：锚点分段编排+小波路径重选的层序划分。</source>
+        <translation>第三步（Web 复现口径）：锚点分段编排+小波路径重选的层序划分。</translation>
+    </message>
+    <message>
+        <source>第三步：按统一模板在框架内划分旋回层序</source>
+        <translation>第三步：按统一模板在框架内划分旋回层序</translation>
+    </message>
+    <message>
+        <source>第三步：按统一模板在框架内划分旋回层序。</source>
+        <translation>第三步：按统一模板在框架内划分旋回层序。</translation>
+    </message>
+    <message>
+        <source>第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。</source>
+        <translation>第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。</translation>
+    </message>
+    <message>
+        <source>第二步：计算区域界面，建立大层框架</source>
+        <translation>第二步：计算区域界面，建立大层框架</translation>
+    </message>
+    <message>
+        <source>第四步：自动生成井间连接（L3/L4 多层级+MST 井序），结果持久化。</source>
+        <translation>第四步：自动生成井间连接（L3/L4 多层级+MST 井序），结果持久化。</translation>
+    </message>
+    <message>
+        <source>第四步：自动生成井间连接（L3/L4 多层级），结果持久化并画到剖面上。</source>
+        <translation>第四步：自动生成井间连接（L3/L4 多层级），结果持久化并画到剖面上。</translation>
+    </message>
+    <message>
+        <source>第四步：自动生成井间连接，结果持久化</source>
+        <translation>第四步：自动生成井间连接，结果持久化</translation>
+    </message>
+    <message>
+        <source>组 %1（%2 口）——仅选中本组</source>
+        <translation>组 %1（%2 口）——仅选中本组</translation>
+    </message>
+    <message>
+        <source>统一模板</source>
+        <translation>统一模板</translation>
+    </message>
+    <message>
+        <source>统一模板传播</source>
+        <translation>统一模板传播</translation>
+    </message>
+    <message>
+        <source>统一模板传播（保留 L3/L4 层次）</source>
+        <translation>统一模板传播（保留 L3/L4 层次）</translation>
+    </message>
+    <message>
+        <source>缩放到完整剖面</source>
+        <translation>缩放到完整剖面</translation>
+    </message>
+    <message>
+        <source>缩放到完整剖面。</source>
+        <translation>缩放到完整剖面。</translation>
+    </message>
+    <message>
+        <source>缺失 T70/T72/T73/T80 时从本井层位/标志层补齐框架（不覆盖已有界线）</source>
+        <translation>缺失 T70/T72/T73/T80 时从本井层位/标志层补齐框架（不覆盖已有界线）</translation>
+    </message>
+    <message>
+        <source>缺少 %1 边界，其余段可划分</source>
+        <translation>缺少 %1 边界，其余段可划分</translation>
+    </message>
+    <message>
+        <source>缺少段顶底界（T70/T72/T73/T80），需先建立大层框架或补充层位</source>
+        <translation>缺少段顶底界（T70/T72/T73/T80），需先建立大层框架或补充层位</translation>
+    </message>
+    <message>
+        <source>聚类准备：正在读取井资料 %1/%2…</source>
+        <translation>聚类准备：正在读取井资料 %1/%2…</translation>
+    </message>
+    <message>
+        <source>自动优选（有标准井优先 Web 匹配，否则按恩平 6/4/4 规范事件解码）</source>
+        <translation>自动优选（有标准井优先 Web 匹配，否则按恩平 6/4/4 规范事件解码）</translation>
+    </message>
+    <message>
+        <source>视图与工具</source>
+        <translation>视图与工具</translation>
+    </message>
+    <message>
+        <source>计算结果</source>
+        <translation>计算结果</translation>
+    </message>
+    <message>
+        <source>请先勾选参与框架内层序划分的井</source>
+        <translation>请先勾选参与框架内层序划分的井</translation>
+    </message>
+    <message>
+        <source>请先在左侧勾选参与框架内层序划分的井</source>
+        <translation>请先在左侧勾选参与框架内层序划分的井</translation>
+    </message>
+    <message>
+        <source>请在左侧勾选井并点击「加载井道图」</source>
+        <translation>请在左侧勾选井并点击「加载井道图」</translation>
+    </message>
+    <message>
+        <source>输入资料、井序、模板、版本历史等高级面板</source>
+        <translation>输入资料、井序、模板、版本历史等高级面板</translation>
+    </message>
+    <message>
+        <source>输入资料选择、井序、模板、版本历史等高级面板。</source>
+        <translation>输入资料选择、井序、模板、版本历史等高级面板。</translation>
+    </message>
+    <message>
+        <source>连井编辑</source>
+        <translation>连井编辑</translation>
+    </message>
+    <message>
+        <source>重做已撤销的编辑</source>
+        <translation>重做已撤销的编辑</translation>
+    </message>
+    <message>
+        <source>重做已撤销的编辑。</source>
+        <translation>重做已撤销的编辑。</translation>
+    </message>
+    <message>
+        <source>重置弯折</source>
+        <translation>重置弯折</translation>
+    </message>
+    <message>
+        <source>（尚未保存聚类分组）</source>
+        <translation>（尚未保存聚类分组）</translation>
+    </message>
+    <message>
+        <source>（无资料或计算警告）</source>
+        <translation>（无资料或计算警告）</translation>
+    </message>
+    <message>
+        <source>（自动选择标准井 / 模板）</source>
+        <translation>（自动选择标准井 / 模板）</translation>
+    </message>
+    <message>
+        <source>（部分跳过 %1 项，见诊断）</source>
+        <translation>（部分跳过 %1 项，见诊断）</translation>
+    </message>
+    <message>
+        <source>；捕获失败：</source>
+        <translation>；捕获失败：</translation>
+    </message>
 </context>
 </TS>

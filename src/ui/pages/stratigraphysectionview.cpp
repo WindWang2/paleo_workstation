@@ -38,6 +38,11 @@ wellsection::SectionTemplate defaultStratigraphyTemplate()
   for (auto &track : tpl.tracks)
     if (track.kind == wellsection::TrackKind::Zone)
       track.title = QObject::tr("层位");
+  wellsection::TrackSpec cycle;
+  cycle.kind = wellsection::TrackKind::Cycle;
+  cycle.title = QObject::tr("旋回");
+  cycle.width = 64;
+  tpl.tracks << cycle;
   return tpl;
 }
 
@@ -291,6 +296,7 @@ void StratigraphySectionView::clearWells()
 {
   m_baseWells.clear();
   m_boundariesByWell.clear();
+  m_cyclesByWell.clear();
   m_linkSets.clear();
   m_st.customLinkGaps.clear();
   m_availableMnemonics.clear();
@@ -330,6 +336,20 @@ void StratigraphySectionView::setBoundaries(const QHash<qlonglong, QVector<Bound
     rebuildItems();
   else
     applyLayout();
+}
+
+void StratigraphySectionView::setCycles(
+    const QHash<qlonglong, QVector<wellsection::CycleSegment>> &byWell)
+{
+  m_cyclesByWell = byWell;
+  for (int i = 0; i < m_baseWells.size() && i < m_st.wells.size(); ++i)
+    m_st.wells[i].cycles = m_cyclesByWell.value(m_baseWells[i].wellId);
+  if (m_header)
+    m_header->relayout();
+  for (auto *it : m_colItems)
+    it->update();
+  if (m_overlayItem)
+    m_overlayItem->update();
 }
 
 void StratigraphySectionView::updateDerivedCurves(
@@ -454,12 +474,15 @@ void StratigraphySectionView::setDragRangeCallback(DragRangeCallback cb)
 }
 
 void StratigraphySectionView::setSelectionHighlight(qlonglong wellId, const QString &boundaryId,
-                                                    double cycleTop, double cycleBottom)
+                                                    double cycleTop, double cycleBottom,
+                                                    const QString &cycleId)
 {
   m_selectedWellId = wellId;
   m_selectedBoundaryId = boundaryId;
   m_selectedCycleTop = cycleTop;
   m_selectedCycleBottom = cycleBottom;
+  m_st.selectedCycleWellId = cycleId.isEmpty() ? QString() : QString::number(wellId);
+  m_st.selectedCycleId = cycleId;
   if (!boundaryId.isEmpty() || (std::isfinite(cycleTop) && cycleBottom > cycleTop))
   {
     m_pickedWellId = 0;
@@ -468,6 +491,8 @@ void StratigraphySectionView::setSelectionHighlight(qlonglong wellId, const QStr
   m_st.selected = columnIndexForWell(wellId);
   if (m_header)
     m_header->update();
+  for (auto *it : m_colItems)
+    it->update();
   if (m_overlayItem)
     m_overlayItem->update();
 }
@@ -767,6 +792,7 @@ void StratigraphySectionView::rebuildState(bool keepViewRange)
     {
       w.tops = wi.referenceTops;
     }
+    w.cycles = m_cyclesByWell.value(wi.wellId);
     unfiltered.append(std::move(w));
   }
 

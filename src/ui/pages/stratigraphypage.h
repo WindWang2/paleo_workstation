@@ -55,6 +55,7 @@ private:
  void highlightSelection();
  void showGeometry();
  void showClustering();
+ void showSequenceDialog();
  void showWebCrosswell(const QJsonObject& payload);
  void startHorizons();
  void updateAvailability();

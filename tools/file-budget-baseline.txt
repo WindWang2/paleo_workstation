@@ -104,7 +104,7 @@ src/ui/seismicsection/seismicsectiondock_setup.cpp:fn:setupUi:383
 src/ui/shortcuts/shortcutcatalog.cpp:fn:catalogEntries:218
 src/ui/wellcomposite/panelsetup.cpp:fn:setupUi:339
 src/ui/wellcomposite/wellpositionlegendwidget.cpp:fn:setupUi:262
-src/ui/wellsection/wellsectiondialogs.cpp:fn:WellSectionTracksDialog:256
+src/ui/wellsection/wellsectiondialogs.cpp:fn:WellSectionTracksDialog:247
 src/ui/wellsection/wellsectionpanel.cpp:file:1502
 src/ui/wellsection/wellsectionpanel.cpp:fn:WellSectionPanel:425
 src/ui/welltops/welltopseditordialog.cpp:file:1006
@@ -285,7 +285,7 @@ src/ui/pages/datagraphpanels.cpp:long:1
 src/ui/pages/entitypanel.cpp:long:1
 src/ui/pages/mappingbasemapselector.cpp:long:1
 src/ui/pages/mappingworkbenchpage.cpp:long:5
-src/ui/pages/stratigraphypage.cpp:long:9
+src/ui/pages/stratigraphypage.cpp:long:8
 src/ui/pages/stratigraphypage_controls.cpp:long:13
 src/ui/pages/stratigraphypage_editors.cpp:long:16
 src/ui/pages/stratigraphypage_options.cpp:long:1

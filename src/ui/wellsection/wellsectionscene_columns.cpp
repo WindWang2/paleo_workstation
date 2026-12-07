@@ -126,6 +126,9 @@ void ColumnItem::paint(QPainter *p, const QStyleOptionGraphicsItem *option,
       case wellsection::TrackKind::Image:
         paintImageTrack(p, trRect, exposed, p->worldTransform());
         break;
+      case wellsection::TrackKind::Cycle:
+        paintCycleTrack(p, trRect, exposed);
+        break;
     }
     x += tw;
     ++trackIdx;
@@ -534,6 +537,98 @@ void ColumnItem::paintFaciesTrack(QPainter *p, const QRectF &trackRect,
                   QString::number(seg.classId));
     }
   }
+}
+
+void ColumnItem::paintCycleTrack(QPainter *p, const QRectF &trackRect,
+                                 const QRectF &exposed)
+{
+  const wellsection::Well &w = m_st->wells[m_index];
+  bool hasL3 = false, hasL4 = false;
+  for (const wellsection::Well &well : m_st->wells)
+    for (const wellsection::CycleSegment &c : well.cycles)
+      if (c.level == 3)
+        hasL3 = true;
+      else
+        hasL4 = true;
+
+  const bool split = hasL3 && hasL4;
+  p->save();
+  p->setClipRect(trackRect.intersected(exposed));
+  p->setRenderHint(QPainter::Antialiasing, true);
+
+  if (split)
+  {
+    QColor div = m_st->theme.frame;
+    div.setAlpha(110);
+    p->setPen(QPen(div, 0.8));
+    p->drawLine(QPointF(trackRect.center().x(), exposed.top()),
+                QPointF(trackRect.center().x(), exposed.bottom()));
+  }
+
+  QFont labelFont = p->font();
+  labelFont.setPointSize(PaleoTheme::kLabelPt);
+  const QFontMetricsF fm(labelFont);
+  QColor pillBg = PaleoTheme::tokens(PaleoTheme::Theme::Light).surface;
+  pillBg.setAlpha(185);
+
+  for (const wellsection::CycleSegment &c : w.cycles)
+  {
+    const double y0 = m_st->yForMd(m_index, c.topMd);
+    const double y1 = m_st->yForMd(m_index, c.baseMd);
+    if (!std::isfinite(y0) || !std::isfinite(y1) || !(y1 > y0))
+      continue;
+    if (y1 < exposed.top() || y0 > exposed.bottom())
+      continue;
+
+    const QRectF lane = split
+        ? (c.level == 3
+               ? QRectF(trackRect.left(), y0, trackRect.width() * 0.5, y1 - y0)
+               : QRectF(trackRect.center().x(), y0, trackRect.width() * 0.5, y1 - y0))
+        : QRectF(trackRect.left(), y0, trackRect.width(), y1 - y0);
+
+    const double pad = std::max(2.0, lane.width() * 0.08);
+    const double left = lane.left() + pad;
+    const double right = lane.right() - pad;
+    if (right <= left)
+      continue;
+    const double mid = (left + right) * 0.5;
+
+    QPolygonF poly;
+    if (c.direction > 0)
+      poly << QPointF(mid, y0) << QPointF(right, y1) << QPointF(left, y1);
+    else if (c.direction < 0)
+      poly << QPointF(left, y0) << QPointF(right, y0) << QPointF(mid, y1);
+    else
+      poly << QPointF(left, y0) << QPointF(right, y0) << QPointF(right, y1) << QPointF(left, y1);
+
+    QColor fill = PaleoTheme::cyclePolarityColor(c.direction);
+    fill.setAlpha(230);
+    const bool selected = !m_st->selectedCycleId.isEmpty() &&
+                          w.id == m_st->selectedCycleWellId &&
+                          c.id == m_st->selectedCycleId;
+    const bool dashed = !selected &&
+                        (c.direction == 0 ||
+                         (c.source == QLatin1String("algorithm") &&
+                          c.status != QLatin1String("confirmed")));
+    QPen pen(PaleoTheme::cycleStrokeColor(selected), selected ? 2.0 : 0.85,
+             dashed ? Qt::DashLine : Qt::SolidLine);
+    p->setBrush(fill);
+    p->setPen(pen);
+    p->drawPolygon(poly);
+
+    if ((y1 - y0) >= 14.0 && lane.width() >= 20.0 && !c.name.isEmpty())
+    {
+      const QString label = fm.elidedText(c.name, Qt::ElideRight, int(lane.width() - 4.0));
+      const double tw = std::min(lane.width() - 2.0, fm.horizontalAdvance(label) + 4.0);
+      const double th = fm.height();
+      const QRectF textRect(mid - tw * 0.5, (y0 + y1) * 0.5 - th * 0.5, tw, th);
+      p->fillRect(textRect, pillBg);
+      p->setFont(labelFont);
+      p->setPen(m_st->theme.text);
+      p->drawText(textRect, Qt::AlignCenter | Qt::TextSingleLine, label);
+    }
+  }
+  p->restore();
 }
 
 // 双击图片锚 → 激活回调（面板接：编辑锚深对话框）。命中取本帧绘制

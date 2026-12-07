@@ -37,7 +37,7 @@ void StratigraphyPage::buildActions(QBoxLayout* layout) {
 cluster->setToolTip(tr("第一步：按相似性把井分组——同组的井才可以连井对比。 依据可选人工旋回+GR+PACE 混合、人工旋回、GR 形态或 PACE。"));
  auto* horizons=button(tr("②大层框架"),"autoResolveBoundaries",[this]{startHorizons();});
  horizons->setToolTip(tr("第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。"));
- auto* divide=button(tr("③划分层序"),"autoDivideCycles",[this]{m_workflow->calculate(selectedWells(),true,m_scope->currentData().toString());});
+ auto* divide=button(tr("③划分层序"),"autoDivideCycles",[this]{showSequenceDialog();});
  divide->setToolTip(tr("第三步：按统一模板在框架内划分旋回层序。"));
  auto* webseq=button(tr("③Web 层序"),"webSequence",[this]{
   const auto ids=selectedWells();
@@ -87,7 +87,7 @@ void StratigraphyPage::cmdPressButton(const QString& objectName) {
  if(auto* b=findChild<QPushButton*>(objectName))b->click();
 }
 void StratigraphyPage::cmdDivideSequences() {
- m_workflow->calculate(selectedWells(),true,m_scope->currentData().toString());
+ showSequenceDialog();
 }
 void StratigraphyPage::cmdRunWebSequenceStep() {
  const auto ids=selectedWells();

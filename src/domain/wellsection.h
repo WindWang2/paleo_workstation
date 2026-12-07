@@ -58,6 +58,18 @@ struct ImageAnchor {
   QSize fullSize;      // 原图像素尺寸（EXIF 修正后）
 };
 
+struct CycleSegment {
+  QString id;
+  QString name;
+  int level = 4;
+  int direction = 0;
+  double topMd = 0.0;
+  double baseMd = 0.0;
+  QString source;
+  QString status;
+  QString segmentId;
+};
+
 struct FaciesSegment {
   double topMd = 0;
   double baseMd = 0;
@@ -119,6 +131,7 @@ struct Well {
   QVector<FaciesSegment> facies; // 交会分类井层段（catalog 派生资产）
   QVector<LithoSegment> litho;   // 解释岩性段（catalog 资产或岩屑录井文件，可空 = GR 回落）
   QVector<ImageAnchor> images;   // 图片道锚（岩心/薄片照片，md 升序）
+  QVector<CycleSegment> cycles;  // 层序旋回段（地层对比 L3/L4 旋回）
   std::optional<TimeDepth> timeDepth;
   // 时深不可用的原因注记（装配层填：服务拒绝「…尚未确认」/ Petrel 整表
   // 拒收 / 坏表等；空 = 无注记——未挂链或成功）。井间地震缝用它把

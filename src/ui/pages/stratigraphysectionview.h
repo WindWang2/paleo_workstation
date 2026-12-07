@@ -63,6 +63,7 @@ public:
   void clearWells();
   void setBaseWells(const QVector<WellInput> &wells, const QStringList &availableMnemonics);
   void setBoundaries(const QHash<qlonglong, QVector<BoundaryMarker>> &byWell);
+  void setCycles(const QHash<qlonglong, QVector<wellsection::CycleSegment>> &byWell);
   void updateDerivedCurves(const QHash<qlonglong, QVector<wellsection::Curve>> &curvesByWell);
 
   void setEditable(bool editable);
@@ -82,7 +83,8 @@ public:
   void setDragRangeCallback(DragRangeCallback cb);
 
   void setSelectionHighlight(qlonglong wellId, const QString &boundaryId,
-                             double cycleTop = qQNaN(), double cycleBottom = qQNaN());
+                             double cycleTop = qQNaN(), double cycleBottom = qQNaN(),
+                             const QString &cycleId = QString());
   void clearPickedDepth();
 
   void setSectionTemplate(const wellsection::SectionTemplate &t);
@@ -111,11 +113,13 @@ public:
   double pxPerMeter() const { return m_st.pxPerMeter; }
   qreal boundarySceneY(qlonglong wellId, const QString &label) const;
   QPoint pointForWellMd(qlonglong wellId, double md) const;
+  QPoint pointForWellCycle(qlonglong wellId, const QString &cycleId) const;
   QWidget *canvasViewport() const;
 
 signals:
   void depthPicked(qlonglong wellId, double md);
   void boundarySelected(qlonglong wellId, const QString &boundaryId);
+  void cycleSelected(qlonglong wellId, const QString &cycleId);
   void boundaryMoved(qlonglong wellId, const QString &boundaryId, double newMd, bool freePlacement);
   void wellSelected(qlonglong wellId);
   void wellOrderChanged(const QList<qlonglong> &order);
@@ -144,8 +148,10 @@ private:
   void rebuildGapWidths();
   void syncToolbarState();
   void updateReadout(const QString &text = QString());
+  void updateIdleHover(const QPointF &scenePos);
   void openTracksDialog();
   const BoundaryMarker *hitBoundary(int col, double sceneY) const;
+  const wellsection::CycleSegment *hitCycle(int col, double sceneX, double sceneY) const;
   void applyLiveDragMd(int col, const QString &label, double md);
   void emitRangeChanged();
   int columnIndexForWell(qlonglong wellId) const;
@@ -160,6 +166,7 @@ private:
 
   QVector<WellInput> m_baseWells;
   QHash<qlonglong, QVector<BoundaryMarker>> m_boundariesByWell;
+  QHash<qlonglong, QVector<wellsection::CycleSegment>> m_cyclesByWell;
   QVector<CorrelationLinkSet> m_linkSets;
   QStringList m_availableMnemonics;
 

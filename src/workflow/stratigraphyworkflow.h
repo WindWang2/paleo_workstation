@@ -27,6 +27,34 @@ struct StratigraphyIssue { qlonglong well;QString field,message;QList<qlonglong>
 struct StratigraphyTrack { qlonglong wellId; QString name, mnemonic; QVector<float> depths, values; };
 struct StratigraphyResource { qlonglong id; QString name; };
 struct StratigraphyConventions { QString depthType, depthUnit, timeUnit, evidence; bool provisional=false; };
+enum class StratigraphySequenceMethod { Auto = 0, WebSemimarkov = 1, CanonicalEvents = 2, UniformTemplate = 3 };
+struct StratigraphySequenceRequest {
+ QList<qlonglong> wellIds;
+ QString segmentScope;
+ StratigraphySequenceMethod method = StratigraphySequenceMethod::Auto;
+ qlonglong referenceWellId = 0;
+ QString referenceTemplateKey;
+ bool seedFrameworkFromProject = true;
+};
+struct StratigraphyReferenceOption { QString label; qlonglong wellId = 0; QString templateKey; QString sourceKind; };
+struct StratigraphySequencePreflightRow {
+ qlonglong wellId = 0;
+ QString wellName;
+ bool ready = false;
+ bool seededFramework = false;
+ QStringList readySegments;
+ QStringList missingSegments;
+ int existingCycles = 0;
+ int protectedAnchors = 0;
+ QString note;
+};
+struct StratigraphySequencePreflight {
+ QList<StratigraphySequencePreflightRow> rows;
+ QList<StratigraphyReferenceOption> references;
+ int readyWellCount = 0;
+ bool hasManualReference = false;
+ QString summary;
+};
 class StratigraphyWorkflow : public QObject {
  Q_OBJECT
 public:
@@ -95,6 +123,8 @@ public:
  StratigraphyConventions conventions() const;
  void setConventions(const StratigraphyConventions &value);
  void calculate(const QList<qlonglong> &wells, bool subdivide,const QString& segment={});
+ StratigraphySequencePreflight preflightSequences(const StratigraphySequenceRequest &request) const;
+ void divideFrameworkSequences(const StratigraphySequenceRequest &request);
  void save();
  void activateClassification(qlonglong wellId);
  void moveBoundary(qlonglong well, const QString &boundary, double md);

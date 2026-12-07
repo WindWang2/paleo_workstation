@@ -90,6 +90,8 @@ QString trackKindKey(wellsection::TrackKind k) {
     return QStringLiteral("facies");
   case wellsection::TrackKind::Image:
     return QStringLiteral("image");
+  case wellsection::TrackKind::Cycle:
+    return QStringLiteral("cycle");
   }
   return QStringLiteral("curve");
 }

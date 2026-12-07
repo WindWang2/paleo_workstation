@@ -1318,6 +1318,7 @@ Tools declared in the current round (interpret results and side effects faithful
         </message>
         <message>
             <location filename="../../src/ui/ai/aitoolresultview.cpp" line="556" />
+            <location filename="../../src/ui/ai/aitoolresultview.cpp" line="558" />
             <source>%1：%2</source>
             <translation>%1: %2</translation>
         </message>
@@ -1715,7 +1716,6 @@ Tools declared in the current round (interpret results and side effects faithful
             <source>[legacy] 编图厚度链仍跟顶部界面 chip；层段分析请用画布「层段分析」选择器（UnitSelection）。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/composepage.cpp" line="572" />
             <source>先在顶部层位 chip 选择层位</source>
@@ -2087,11 +2087,12 @@ Tools declared in the current round (interpret results and side effects faithful
             <source>目标层：%1（保存图层当前选中要素）</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/pages/composepage.cpp" line="211" />
             <source>按选定的地震界限批量导出图件。</source>
             <translation>Export maps in batches for the selected seismic boundaries.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>CompositionWorkflow</name>
         <message>
@@ -2429,8 +2430,6 @@ Tools declared in the current round (interpret results and side effects faithful
             <source>自动（典型采样间隔的三倍）</source>
             <translation>Auto (3× typical sample interval)</translation>
         </message>
-
-
         <message>
             <location filename="../src/ui/pages/constraintpage.cpp" line="59" />
             <source>单因素成图步骤</source>
@@ -4350,14 +4349,10 @@ Tools declared in the current round (interpret results and side effects faithful
             <source>按有效井值自动推荐值域与等值线间距，默认参数即可成图。</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <source>当前地震层段</source>
             <translation>Current seismic interval</translation>
         </message>
-
-
         <message>
             <source>所选地震层段厚度（MD）</source>
             <translation>Selected seismic interval thickness (MD)</translation>
@@ -4406,27 +4401,32 @@ Tools declared in the current round (interpret results and side effects faithful
             <source>自动（典型采样间隔的三倍）</source>
             <translation>Auto (3× typical sample interval)</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/pages/constraintpage.cpp" line="73" />
             <source>显示顶部层段选择器选定的分析范围。</source>
             <translation>Shows the analysis range selected in the interval selector above the canvas.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/constraintpage.cpp" line="78" />
             <source>浏览旧工程的层位。单因素和井因子分析使用画布顶部选定的层段。</source>
             <translation>Browse horizons in older projects. Single-factor and well-factor analyses use the interval selected above the canvas.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="555" />
             <source>请先在顶部层段选择器选择分析范围。</source>
             <translation>Select an analysis interval above the canvas first.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/constraintpage_wellfactors.cpp" line="372" />
             <source>请在顶部选择相邻地震界限之间的层段</source>
             <translation>Select an interval between adjacent seismic boundaries above the canvas</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/constraintpage_generate.cpp" line="397" />
             <source>输入：请先在顶部层段选择器选择分析范围</source>
             <translation>Input: Select an analysis interval above the canvas first</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>ConstraintWorkflow</name>
         <message>
@@ -5890,11 +5890,11 @@ Tools declared in the current round (interpret results and side effects faithful
             <translation type="unfinished" />
         </message>
         <message>
-        <location filename="../../src/workflow/constraintfactorjobs_factor.cpp" line="1094"/>
-        <source>参与井点写入失败</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
+            <location filename="../../src/workflow/constraintfactorjobs_factor.cpp" line="1094" />
+            <source>参与井点写入失败</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
     <context>
         <name>CrossplotSources</name>
         <message>
@@ -11068,19 +11068,22 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
             <source>头扫描未取得曲线目录（无 CHANNEL/FRAME 或全部为白名单子结构）</source>
             <translation type="unfinished" />
         </message>
-    <message>
-        <location filename="../../src/io/dlisparser.cpp" line="1207"/>
-        <source>逻辑记录段有后继但下一段无前驱位</source>
-        <translation>Logical record segment has a successor, but the next segment has no predecessor bit</translation>
-    </message><message>
-        <location filename="../../src/io/dlisparser.cpp" line="1304"/>
-        <source>逻辑记录段校验和位置越界（段长 %1）</source>
-        <translation>Logical record segment checksum position is out of bounds (segment length %1)</translation>
-    </message><message>
-        <location filename="../../src/io/dlisparser.cpp" line="1326"/>
-        <source>逻辑记录段校验和不匹配（声明 0x%1，计算 0x%2）</source>
-        <translation>Logical record segment checksum mismatch (declared 0x%1, computed 0x%2)</translation>
-    </message></context>
+        <message>
+            <location filename="../../src/io/dlisparser.cpp" line="1207" />
+            <source>逻辑记录段有后继但下一段无前驱位</source>
+            <translation>Logical record segment has a successor, but the next segment has no predecessor bit</translation>
+        </message>
+        <message>
+            <location filename="../../src/io/dlisparser.cpp" line="1304" />
+            <source>逻辑记录段校验和位置越界（段长 %1）</source>
+            <translation>Logical record segment checksum position is out of bounds (segment length %1)</translation>
+        </message>
+        <message>
+            <location filename="../../src/io/dlisparser.cpp" line="1326" />
+            <source>逻辑记录段校验和不匹配（声明 0x%1，计算 0x%2）</source>
+            <translation>Logical record segment checksum mismatch (declared 0x%1, computed 0x%2)</translation>
+        </message>
+    </context>
     <context>
         <name>DraftAutosave</name>
         <message>
@@ -12538,11 +12541,12 @@ Crossline: %3 ~ %4</source>
             <source>正在编辑「%1」——先保存或放弃编辑，再切换演化帧</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../../src/ui/evolution/evolutionplayerpanel.cpp" line="162" />
             <source>正在编辑未保存内容——先保存或放弃编辑，再切换演化帧</source>
             <translation>Unsaved edits—save or discard them before switching evolution frames</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>EvolutionWorkflow</name>
         <message>
@@ -13274,11 +13278,12 @@ Crossline: %3 ~ %4</source>
             <source>吸附到要素 %1</source>
             <translation>Snapped to feature %1</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/qgis/faciespartitiontool.cpp" line="153" />
             <source>本笔已取消，左键开始绘制下一个相面。</source>
             <translation>Drawing canceled. Left-click to start the next facies polygon.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>FaciesPinMenu</name>
         <message>
@@ -13915,11 +13920,12 @@ Crossline: %3 ~ %4</source>
             <source>这一阶段还没有这个层位的栅格</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../../src/ui/horizonchipbar.cpp" line="108" />
             <source>正在编辑未保存内容——先保存或放弃编辑，再切换层位</source>
             <translation>Unsaved edits—save or discard them before switching horizons</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>HorizonLocatorFilter</name>
         <message>
@@ -14997,20 +15003,18 @@ Crossline: %3 ~ %4</source>
             <translation type="unfinished" />
         </message>
         <message>
-        <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="234"/>
-        <source>地图快照需要任务服务，已拒绝在界面线程降级保存</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="562"/>
-        <source>地图快照需要任务服务，已拒绝在界面线程降级发布</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
+            <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="234" />
+            <source>地图快照需要任务服务，已拒绝在界面线程降级保存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/mapversioncontroller_async.cpp" line="562" />
+            <source>地图快照需要任务服务，已拒绝在界面线程降级发布</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
     <context>
         <name>MappingBaseMapSelector</name>
-
-
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="23" />
             <source>按当前分类填写递增阈值，例如 10, 25</source>
@@ -15031,14 +15035,11 @@ Crossline: %3 ~ %4</source>
             <source>单因素分相阈值</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="38" />
             <source>从零编制</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51" />
             <source>请先导入古地理图或生成本层位的预测／单因素成果</source>
@@ -15059,7 +15060,6 @@ Crossline: %3 ~ %4</source>
             <source>阈值数须为分类数减一，且为有限递增数值</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="60" />
             <source>请先在数据管理中导入本层位古地理图，或生成单因素／地震相图。</source>
@@ -15129,81 +15129,98 @@ Crossline: %3 ~ %4</source>
             <source>使用工区边界 · %1</source>
             <translation>Use study area boundary · %1</translation>
         </message>
-
-    <message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25" />
             <source>1 · 新建编图或选择基础图</source>
             <translation>1 · Start a map or choose a base map</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="40" />
             <source>显示基础图</source>
             <translation>Show base map</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="96" />
             <source>从零开始编图</source>
             <translation>Map from scratch</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="100" />
             <source>编图范围</source>
             <translation>Mapping extent</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="125" />
             <source>新建并开始编辑</source>
             <translation>Create map and start editing</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="126" />
             <source>将相栅格转为相面</source>
             <translation>Convert facies raster to polygons</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="127" />
             <source>生成综合相图与相面</source>
             <translation>Generate integrated facies map and polygons</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="127" />
             <source>建立副本并编辑</source>
             <translation>Create and edit a working copy</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="147" />
             <source>从零开始可直接新建相图。要沿用已有图件，请在下方选择基础图。</source>
             <translation>Create a facies map from scratch, or choose an existing base map below.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="148" />
             <source>以所选基础图建立工作副本并进入相面编辑。</source>
             <translation>Create a working copy of the selected base map and start editing its facies polygons.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="152" />
             <source>在画布上左键添加顶点，右键闭合并选择微相。首个相面确定编图范围，之后可在范围内继续绘制。</source>
             <translation>Left-click to add vertices, then right-click to close the polygon and choose its microfacies. The first polygon sets the map extent. Draw subsequent polygons inside it.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="21" />
             <source>1 · 选择基础图</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25" />
             <source>采用并显示基础图</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="25" />
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51" />
             <source>以此建立编图成果</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="51" />
             <source>新建并开始编制</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="59" />
             <source>生成独立成果版本，保留原始图件</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="122" />
             <source>选择初始微相后，第一笔闭合面将确定整图编制范围。后续图斑在该范围内细分，首次保存前可撤销首笔。</source>
             <translation>Choose the initial microfacies, then draw a closed polygon to set the map boundary. Subsequent polygons subdivide this area. You can undo the first polygon before the first save.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingbasemapselector.cpp" line="125" />
             <source>此图归属界面 %1，可作为当前层段的空间参考。</source>
             <translation>This map belongs to boundary %1 and can serve as a spatial reference for the current interval.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>MappingEditBasis</name>
         <message>
@@ -15842,7 +15859,6 @@ Crossline: %3 ~ %4</source>
             <source>先在基础图里选择已有图件，或新建空白相图。建好后必须启用解释依据，分割相面才能完成。</source>
             <translation>Choose an existing base map or create a blank facies map. Then enable interpretation evidence before splitting facies polygons.</translation>
         </message>
-
         <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="315" />
             <source>解释依据已启用。建立相图之后就可以绘制，并用分割切开相面。</source>
@@ -15873,7 +15889,6 @@ Crossline: %3 ~ %4</source>
             <source>重新启用</source>
             <translation>Enable again</translation>
         </message>
-
         <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="328" />
             <source>去检查</source>
@@ -15884,7 +15899,6 @@ Crossline: %3 ~ %4</source>
             <source>依据已启用，可以分割相面：先在画布选中相面，再画一条穿过该面的分割线。新面继承原来的三级归属。</source>
             <translation>Evidence is enabled. To split a facies polygon, select it on the canvas and draw a split line through it. The new polygons inherit its classification at all three levels.</translation>
         </message>
-
         <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="337" />
             <source>启用后，随后的分割和改类会自动记下这些依据</source>
@@ -15912,8 +15926,6 @@ Crossline: %3 ~ %4</source>
             <source>3 保存输出</source>
             <translation>3 Save &amp; Export</translation>
         </message>
-
-
         <message>
             <source>可直接继续编图；手动解释表单已改动，如需采用新说明可在下方重新启用。</source>
             <translation>You can keep compiling directly; the manual basis form has unsaved edits—re-enable below if you want to apply them.</translation>
@@ -15958,57 +15970,70 @@ Crossline: %3 ~ %4</source>
             <source>勾选地震体并设置聚类数。运行后可查看原始簇图或选择聚类面赋相。</source>
             <translation>Select a seismic volume and set the cluster count. Once clustering is complete, view the original clusters or assign facies to the cluster polygons.</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="318" />
             <source>请选择基础图。</source>
             <translation>Choose a base map.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="323" />
             <source>查看基础图设置</source>
             <translation>View base map settings</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="328" />
             <source>解释草稿正在后台生成。可继续绘制，也可检查拓扑并保存新版本。</source>
             <translation>An interpretation draft is being generated in the background. Keep drawing, or check topology and save a new version.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="329" />
             <source>可继续绘制相面。完成后检查拓扑、保存新版本，即可导出。</source>
             <translation>Keep drawing facies polygons. When you finish, check topology and save a new version to export.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="335" />
             <source>正在编辑「%1」。可在画布上继续绘制或修改相面。</source>
             <translation>Editing “%1”. Continue drawing or modifying facies polygons on the canvas.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="336" />
             <source>手动说明已改动，可在下方重新启用。</source>
             <translation>You have changed the interpretation notes. Apply them again below to use the changes.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="330" />
             <source>解释草稿正在后台生成。</source>
             <translation>An interpretation draft is being generated in the background.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="338" />
             <source>返回画布</source>
             <translation>Return to canvas</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="312" />
             <source>去选基础图</source>
             <translation>Choose a base map</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="327" />
             <source>相面已改。先检查拓扑，再保存新版本。导出要等保存之后。</source>
             <translation>Facies polygons have changed. Check their topology, then save a new version before exporting.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/mappingtaskguide.cpp" line="332" />
             <source>去编相面</source>
             <translation>Edit facies polygons</translation>
-        </message><message>
+        </message>
+        <message>
             <source>选择基础图或新建空白相图即可直接开始编图；解释说明非必需，可在后台自动生成。</source>
             <translation>Select a base map or create a blank facies map to start compiling right away; explanations are optional and can be generated in the background.</translation>
-        </message><message>
+        </message>
+        <message>
             <source>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</source>
             <translation>Facies updated (explanation draft generating on background thread). Run topology check and save a new version without waiting.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>MappingWorkbench</name>
         <message>
@@ -18007,7 +18032,20 @@ Crossline: %3 ~ %4</source>
         </message>
         <message>
             <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1167" />
+            <location filename="../../src/workflow/mappingeditcontext.cpp" line="331" />
             <source>约束导入发布失败</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>成果父版本的分析层段不一致或声明无效，已拒绝发布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>成果分析层段解析失败，已拒绝发布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>成果分析层段与父版本不一致，已拒绝发布</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -19163,7 +19201,6 @@ Crossline: %3 ~ %4</source>
 选择一个地震体，或勾选一口／多口井。结果按当前层位与相分类生成。测井仅节选当前地层顶底深范围调用远端服务，每口井显示一个预测微相点及其亚相、相归属，并同步工区井段与地层预测信息。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/mappingworkbenchpage.cpp" line="119" />
             <source>地震层段窗聚类 → 微相图（Mock）</source>
@@ -21496,7 +21533,6 @@ Feature %4 · version %5</translation>
             <source>新建 / 覆盖相面</source>
             <translation>New / overlay facies polygon</translation>
         </message>
-
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="22" />
             <source>合并所选相面</source>
@@ -21547,7 +21583,6 @@ Feature %4 · version %5</translation>
             <source>请先选择需要分割的相面</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="75" />
             <source>请至少选择两个相邻相面</source>
@@ -21588,31 +21623,37 @@ Feature %4 · version %5</translation>
             <source>删除所选 %1 项</source>
             <translation>Delete %1 selected items</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="22" />
             <source>左键逐点绘制，右键闭合时确认微相。可提前选择目标微相，覆盖绘制会按已有范围裁切。</source>
             <translation>Left-click to add vertices and right-click to close the polygon. Choose a microfacies before drawing or when you close the polygon. Overlays are clipped to the existing map extent.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="75" />
             <source>请先设置微相分类</source>
             <translation>Set up the microfacies classes first.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="98" />
             <source>选择相面微相</source>
             <translation>Choose polygon microfacies</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="98" />
             <source>这个相面属于哪个微相？</source>
             <translation>Which microfacies does this polygon represent?</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="21" />
             <source>选择目标微相，左键画面，右键完成；退格删上一点，Esc 结束；自动裁切原面并限制在原覆盖内</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/edittools/editingtoolbar_partition.cpp" line="74" />
             <source>请先选择目标微相</source>
             <translation type="unfinished" />
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>PaleoLayerConfigPage</name>
         <message>
@@ -22958,7 +22999,6 @@ Feature %4 · version %5</translation>
             <source>界面编辑模式的当前层位（上方层位条）。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/paleomainwindow_status.cpp" line="166" />
             <source>取消打开</source>
@@ -25819,16 +25859,11 @@ PDF：%3
             <source>请先保存编辑，再输出图件。</source>
             <translation type="unfinished" />
         </message>
-
-
-
-
         <message>
             <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="110" />
             <source>合成编图失败，请检查所选图层与当前层段</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="223" />
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="304" />
@@ -26523,114 +26558,135 @@ PDF：%3
             <translation>Open a project first</translation>
         </message>
         <message>
+            <location filename="../../src/ui/paleomainwindow.cpp" line="554" />
+            <source>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</source>
+            <translation>Production runs use RMS slices from the selected interval as input; manual tensors under Advanced / Debug are optional overrides only</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="212" />
+            <source>无法启动草稿相图任务（输出准备失败或已有任务在进行）</source>
+            <translation>Cannot start draft facies task (output preparation failed or another task is already running)</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="214" />
+            <source>草稿相图失败：无法启动任务</source>
+            <translation>Draft facies failed: unable to start task</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="305" />
+            <source>草稿相图未提交</source>
+            <translation>Draft facies not committed</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_attach_shell.cpp" line="84" />
+            <source>正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）</source>
+            <translation>Unsaved edits—save or discard them before switching horizons (locator switch refused)</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="575" />
+            <source>连井剖面保存失败</source>
+            <translation>Failed to save well section</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="576" />
+            <source>井序或连线改接未能写入。</source>
+            <translation>Well order or link overrides could not be written.</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="583" />
+            <source>连井剖面存储未绑定</source>
+            <translation>Well-section store is not bound</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="586" />
+            <source>连井剖面面板不可用</source>
+            <translation>Well-section panel is unavailable</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="604" />
+            <source>连井剖面尚未保存</source>
+            <translation>Well section has unsaved changes</translation>
+        </message>
+        <message>
+            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="605" />
+            <source>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</source>
+            <translation>Well order, link overrides, or the depth domain could not be written. Retry saving before closing or switching projects?</translation>
+        </message>
+        <message>
             <location filename="../../src/ui/paleomainwindow_timedepth.cpp" line="124" />
             <source>井</source>
             <translation>Well</translation>
         </message>
-    <message>
-        <source>重建地震层位道</source>
-        <translation>Rebuild seismic horizon tracks</translation>
-    </message>
-    <message>
-        <source>地震层位道已按确认的时深口径重建：%1 口井，%2 条层位/时深提示见日志；已打开的井道图需重新打开</source>
-        <translation>Seismic horizon tracks rebuilt with the confirmed time-depth convention: %1 wells, %2 horizon/time-depth hints in the log; reopen open well charts</translation>
-    </message>
-    <message>
-        <source>地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开</source>
-        <translation>Seismic horizon tracks rebuilt with the confirmed time-depth convention: %1 wells; reopen open well charts</translation>
-    </message>
-    <message>
-        <source>地震层位道未重建：%1</source>
-        <translation>Seismic horizon tracks not rebuilt: %1</translation>
-    </message>
-<message>
-            <location filename="../../src/ui/paleomainwindow.cpp" line="554" />
-            <source>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</source>
-            <translation>Production runs use RMS slices from the selected interval as input; manual tensors under Advanced / Debug are optional overrides only</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="212" />
-            <source>无法启动草稿相图任务（输出准备失败或已有任务在进行）</source>
-            <translation>Cannot start draft facies task (output preparation failed or another task is already running)</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="214" />
-            <source>草稿相图失败：无法启动任务</source>
-            <translation>Draft facies failed: unable to start task</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_attach_models.cpp" line="305" />
-            <source>草稿相图未提交</source>
-            <translation>Draft facies not committed</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_attach_shell.cpp" line="84" />
-            <source>正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）</source>
-            <translation>Unsaved edits—save or discard them before switching horizons (locator switch refused)</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="575" />
-            <source>连井剖面保存失败</source>
-            <translation>Failed to save well section</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="576" />
-            <source>井序或连线改接未能写入。</source>
-            <translation>Well order or link overrides could not be written.</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="583" />
-            <source>连井剖面存储未绑定</source>
-            <translation>Well-section store is not bound</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="586" />
-            <source>连井剖面面板不可用</source>
-            <translation>Well-section panel is unavailable</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="604" />
-            <source>连井剖面尚未保存</source>
-            <translation>Well section has unsaved changes</translation>
-        </message><message>
-            <location filename="../../src/ui/paleomainwindow_wellsection.cpp" line="605" />
-            <source>井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？</source>
-            <translation>Well order, link overrides, or the depth domain could not be written. Retry saving before closing or switching projects?</translation>
-        </message><message>
+        <message>
+            <source>重建地震层位道</source>
+            <translation>Rebuild seismic horizon tracks</translation>
+        </message>
+        <message>
+            <source>地震层位道已按确认的时深口径重建：%1 口井，%2 条层位/时深提示见日志；已打开的井道图需重新打开</source>
+            <translation>Seismic horizon tracks rebuilt with the confirmed time-depth convention: %1 wells, %2 horizon/time-depth hints in the log; reopen open well charts</translation>
+        </message>
+        <message>
+            <source>地震层位道已按确认的时深口径重建：%1 口井；已打开的井道图需重新打开</source>
+            <translation>Seismic horizon tracks rebuilt with the confirmed time-depth convention: %1 wells; reopen open well charts</translation>
+        </message>
+        <message>
+            <source>地震层位道未重建：%1</source>
+            <translation>Seismic horizon tracks not rebuilt: %1</translation>
+        </message>
+        <message>
             <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="264" />
             <source>工作副本已打开，无法启动相面绘制：%1</source>
             <translation>The working copy is open. Facies drawing could not start: %1</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="863" />
             <source>左键逐点绘制相面，右键闭合。未选目标微相时，闭合后选择。</source>
             <translation>Left-click to add vertices and right-click to close the facies polygon. If you have not chosen a microfacies, you will be asked to select one.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/paleomainwindow_workbench.cpp" line="523" />
             <source>请先选择层位</source>
             <translation>Select a horizon first.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/workbench/mappingworkbenchcommandcontroller.cpp" line="429" />
             <source>工作副本已打开，请检查工程与编图范围的坐标配准。</source>
             <translation>The working copy is open. Check the coordinate registration of the project and the mapping extent.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="88" />
             <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="351" />
             <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="391" />
             <location filename="../src/ui/paleomainwindow_attach_predict.cpp" line="79" />
             <source>分析须先在顶部层段选择器选择分析范围</source>
             <translation>Select an interval above the canvas before starting analysis</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/paleomainwindow_docks.cpp" line="229" />
             <source>切换当前地层界限（地震层位是地层界限，不是地层单元）。用于查看和编辑界限。请在层段选择器中选择分析范围。</source>
             <translation>Switch the current stratigraphic boundary for viewing and editing. Seismic horizons represent stratigraphic boundaries. Use the interval selector to choose the analysis range.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/paleomainwindow_attach_mapping.cpp" line="240" />
             <source>厚度链须先在顶部层段选择器选择分析范围（本阶段标定目标 %1）</source>
             <translation>Select an interval above the canvas before running the thickness workflow (calibration target: %1)</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/paleomainwindow_status.cpp" line="100" />
             <source>显示当前分析层段。切换层段时保留地图视角和当前编辑层位。</source>
             <translation>Shows the current analysis interval. Switching intervals preserves the map view and the horizon being edited.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="126" />
             <source>相多边形须先在顶部层段选择器选择分析范围</source>
             <translation>Select an interval above the canvas before creating facies polygons</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="95" />
             <source>编图合成须先在顶部层段选择器选择分析范围</source>
             <translation>Select an interval above the canvas before composing a map</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>PaleoMapBookController</name>
         <message>
@@ -26897,6 +26953,7 @@ PDF：%3
         </message>
         <message>
             <location filename="../../src/workflow/mapbookqueue.cpp" line="565" />
+            <location filename="../../src/workflow/mapbookqueue.cpp" line="555" />
             <source>登记失败，目录页随整册作废</source>
             <translation type="unfinished" />
         </message>
@@ -28027,7 +28084,6 @@ PDF：%3
     </context>
     <context>
         <name>PaleoWhatsThis</name>
-
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="82" />
             <source>Interval 最低覆盖率；低于阈值拒绝发布层段综合。</source>
@@ -28058,7 +28114,6 @@ PDF：%3
             <source>按当前分析层段深度窗提交测井相预测；成果带 SubIntervalId。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="30" />
             <source>工作流页签：按数据管理、地层对比、智能预测、单因素图、智能编图、验证的顺序切换六个工作页。</source>
@@ -28089,7 +28144,6 @@ PDF：%3
             <source>帮助菜单：快捷键总表、「这是什么？」模式与关于信息。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="37" />
             <source>结束当前地图操作（绘制、编辑、拾取等）；尚未保存的图层编辑会保留。</source>
@@ -28200,15 +28254,6 @@ PDF：%3
             <source>界面编辑模式的当前层位（上方层位条）；绘制约束与井因子仍按此界面。分析请看「分析层段」。</source>
             <translation type="unfinished" />
         </message>
-
-
-
-
-
-
-
-
-
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="52" />
             <source>层段分析模式标识；与上方界面编辑层位条分工，互不重置对方状态。</source>
@@ -28234,14 +28279,11 @@ PDF：%3
             <source>显示界面计算、模板划分与版本保存的状态，以及需复核的来源和约定问题。</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="88" />
             <source>选择预测算法；下方参数区按所选算法重建。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="90" />
             <source>取消正在运行的预测。</source>
@@ -28467,7 +28509,6 @@ PDF：%3
             <source>（快捷键：%1）</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <source>数据预览预测整井；单井相分析按当前分析层段预测。</source>
             <translation>Data preview predicts the whole well; single-well facies analysis uses the selected interval.</translation>
@@ -28476,52 +28517,62 @@ PDF：%3
             <source>测井相网络模型可用于全部地层段；整井预览覆盖有效测井，分析页按所选层段取数。</source>
             <translation>Well facies models support all strata. Preview predicts valid logs across the well; analysis uses the selected interval.</translation>
         </message>
-
-    <message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="83" />
             <source>在所选层段运行预测，成果登记到 Data Service 后可用于编图。</source>
             <translation>Run prediction for the selected interval. Once registered with the Data Service, the result is available for mapping.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="132" />
             <source>数据预览对整井有效测井样点预测，不受地图层段限制；单井相分析仍按所选层段预测。</source>
             <translation>Data preview predicts all valid log samples across the entire well. Single-well facies analysis predicts within the selected interval.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="43" />
             <source>显示当前分析层段。切换层段时保留地图视角和编辑会话。</source>
             <translation>Shows the current analysis interval. Switching intervals preserves the map view and the editing session.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="74" />
             <source>沉积相 / 地震相 / 测井相。地震相切片预测与层段综合分列；测井相走井面板，砂地比等单因素按层段深度窗。</source>
             <translation>Sedimentary, seismic and log facies. Seismic facies supports slice prediction and interval aggregation. Use the well panel for log facies. Single factors such as net-to-gross use the interval depth range.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="80" />
             <source>浏览旧工程的层位。分析范围由画布顶部的层段选择器确定。</source>
             <translation>Browse horizons in older projects. The interval selector above the canvas sets the analysis range.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="81" />
             <source>浏览旧工程的层位。单因素分析使用画布顶部选定的层段。</source>
             <translation>Browse horizons in older projects. Single-factor analysis uses the interval selected above the canvas.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="36" />
             <source>界限切换：地震层位是地层界限（不是地层单元）。点击界限切换当前界限，地图与各页随之刷新；有图层正在编辑时会拒绝切换。请在层段选择器中选择分析范围。</source>
             <translation>Select a seismic horizon to view its stratigraphic boundary. The map and pages update together. Finish any active layer edits before switching boundaries. Use the interval selector to choose the analysis range.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="75" />
             <source>选择切片预测或按所选层段的顶底界汇总。</source>
             <translation>Choose slice prediction or aggregate between the top and base of the selected interval.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="44" />
             <source>选择地层方案、修订和分析层段，各分析页共用同一选择。</source>
             <translation>Choose the stratigraphic scheme, revision and analysis interval shared by the analysis pages.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="131" />
             <source>选择测井相预测的地层道与单元范围（支持地震层位和实测地质分层道）。</source>
             <translation>Choose the stratigraphic track and unit range for log facies prediction. Seismic horizons and measured geological stratigraphy tracks are supported.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/help/whatsthiscatalog.cpp" line="45" />
             <source>选择相邻两条地震界限之间的层段，例如 T70–T71。</source>
             <translation>Choose an interval between adjacent seismic boundaries, such as T70–T71.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>PetroPhysPanel</name>
         <message>
@@ -28763,7 +28814,6 @@ PDF：%3
     </context>
     <context>
         <name>PredictPage</name>
-
         <message>
             <location filename="../src/ui/pages/predictpage_seismic.cpp" line="28" />
             <location filename="../src/ui/pages/predictpage_seismic.cpp" line="34" />
@@ -28780,7 +28830,6 @@ PDF：%3
             <source>层段综合（Interval）</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/predictpage_seismic.cpp" line="42" />
             <location filename="../src/ui/pages/predictpage_seismic.cpp" line="47" />
@@ -28846,7 +28895,6 @@ PDF：%3
             <source>沉积相 / 地震相 / 测井相。地震相若仅有时间切片模型，结果标注为「切片预测」，层段综合需可验证聚合，不得把单切片冒充整段。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="96" />
             <source>预测类型</source>
@@ -29100,7 +29148,6 @@ PDF：%3
             <source>按顶部层段选择器（UnitSelection）运行预测；层位下拉仅 legacy，不可驱动分析。中间与最终结果登记到 Data Service，可供编图证据拉取。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="841" />
             <source>可运行：层段 %1 · 算法 %2（输入图层与数据在运行时再次校验）</source>
@@ -29110,35 +29157,42 @@ PDF：%3
             <source>ONNX 运行时不可用：%1</source>
             <translation>ONNX runtime unavailable: %1</translation>
         </message>
-    <message>
+        <message>
             <location filename="../../src/ui/pages/predictpage.cpp" line="231" />
             <source>不可运行：请先在顶部层段选择器选定子层段（S1–S4 或父单元综合）</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../../src/ui/pages/predictpage.cpp" line="153" />
             <source>正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../../src/ui/pages/predictpage.cpp" line="852" />
             <source>可运行：层段 %1 · 模型 %2（按当前层段 RMS 切片推理；「高级 / 调试」张量仅作可选覆盖）</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/predictpage_seismic.cpp" line="39" />
             <source>切片预测使用单一切片，层段预测在所选顶底界之间按加权众数聚合。</source>
             <translation>Slice prediction uses a single slice. Interval prediction aggregates by weighted mode between the selected top and base.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="797" />
             <source>测井相预测按井读取曲线、分层并匹配模型，请在测井相预测面板运行；本页用于沉积相和地震相，请在画布顶部选择分析层段。砂地比等单因素在约束页按层段深度窗提取</source>
             <translation>Run log facies prediction in the log facies panel, which reads each well's curves and stratigraphy and matches a model. For sedimentary or seismic facies on this page, select an analysis interval above the canvas. Use the Constraints page to extract single factors such as net-to-gross within the interval depth range.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="51" />
             <source>浏览旧工程的层位。预测使用画布顶部选定的层段。</source>
             <translation>Browse horizons in older projects. Prediction uses the interval selected above the canvas.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/pages/predictpage.cpp" line="806" />
             <source>请先在顶部层段选择器中选择预测范围。</source>
             <translation>Select a prediction interval above the canvas first.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>PredictionWorkflow</name>
         <message>
@@ -29291,7 +29345,6 @@ PDF：%3
             <source>analysisLayerKey（%1）与冻结单元的结果键（%2）不一致——结果键由冻结单元产生，不允许绕过单元身份</source>
             <translation>analysisLayerKey (%1) does not match the frozen unit result key (%2). The result key must come from the frozen unit.</translation>
         </message>
-
         <message>
             <source>模型 '%1' 在当前工程注册表中不可用（未登记/被门控/未钉哈希）</source>
             <translation>Model '%1' is unavailable in the current project registry (unregistered, gated, or missing a pinned hash).</translation>
@@ -29337,15 +29390,17 @@ PDF：%3
             <source>预测须先选定方案内具体子层段（S1–S4）；层位名不可驱动正式成果</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../src/workflow/predictionworkflow.cpp" line="444" />
             <source>正式 ONNX 预测需要先冻结分析单元（方案内相邻地震层位之间的层段）；未带单元的张量调用不产生工区预测成果</source>
             <translation>Freeze the analysis interval between adjacent seismic horizons in the scheme before running ONNX prediction. A tensor call without an interval cannot produce a project prediction.</translation>
-        </message><message>
-        <location filename="../src/workflow/predictionworkflow.cpp" line="407"/>
-        <source>预测须先选定方案内实际顶底界之间的完整层段；层位名不可驱动正式成果</source>
-        <translation>Prediction requires selecting a complete interval between the actual top and base boundaries in the scheme; a horizon name cannot drive a formal result</translation>
-    </message></context>
+        </message>
+        <message>
+            <location filename="../src/workflow/predictionworkflow.cpp" line="407" />
+            <source>预测须先选定方案内实际顶底界之间的完整层段；层位名不可驱动正式成果</source>
+            <translation>Prediction requires selecting a complete interval between the actual top and base boundaries in the scheme; a horizon name cannot drive a formal result</translation>
+        </message>
+    </context>
     <context>
         <name>PreviewBasemapControl</name>
         <message>
@@ -32302,12 +32357,12 @@ PDF：%3
             <source>prepare 只校验。compute-only 调用已有约束 IDW 核并返回暂存栅格引用。</source>
             <translation>prepare validates the inputs. compute-only runs the constrained IDW kernel and returns a staged raster reference.</translation>
         </message>
-                <message>
-    <location filename="../src/ai/chat/domaintools.cpp" line="401" />
-    <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89" />
-    <source>入口已接线：显式引用，不读取当前选择</source>
-    <translation>Available through explicit references. The current selection is ignored.</translation>
-</message>
+        <message>
+            <location filename="../src/ai/chat/domaintools.cpp" line="401" />
+            <location filename="../src/ui/seismicsection/seismicsectiondock_internal.h" line="89" />
+            <source>入口已接线：显式引用，不读取当前选择</source>
+            <translation>Available through explicit references. The current selection is ignored.</translation>
+        </message>
         <message>
             <source>快速预览（≤64×64）</source>
             <translation type="unfinished" />
@@ -40257,7 +40312,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>按左方向键收窄、右方向键加宽此证据视图</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/workflow/seismicresultpublisher.cpp" line="22" />
             <source>请填写至少一行切片投票（相码,权重）</source>
@@ -40366,7 +40420,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>叠加地震层位</source>
             <translation>Overlay seismic horizons</translation>
         </message>
-
         <message>
             <source>当前剖面没有可叠加层位。</source>
             <translation>No horizons available for this section.</translation>
@@ -41289,7 +41342,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>计算计划提案预检</source>
             <translation>Compute plan proposal preflight</translation>
         </message>
-
         <message>
             <source>计划的非执行性标题（≤120 字符，仅展示用）</source>
             <translation type="unfinished" />
@@ -41427,7 +41479,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>数值字段名（可省略=因子登记字段；给出时须与登记字段相同）</source>
             <translation>Numeric field name (optional = the factor's registered field; if given it must equal the registered field)</translation>
         </message>
-
         <message>
             <location filename="../src/ai/chat/geostatictools.cpp" line="201" />
             <source>compute-only：先前 prepare 操作的持久 operationId（此时不接受其他业务输入，parameters 应省略）；publish：已计算操作的 operationId（唯一输入）</source>
@@ -41461,7 +41512,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>地层单元 ONNX 预测</source>
             <translation>Stratigraphic unit ONNX prediction</translation>
         </message>
-
         <message>
             <source>调用方请求号（同一意图的幂等键；重放返回原操作事实）</source>
             <translation>Caller request id (idempotency key of the same intent; a replay returns the original operation facts)</translation>
@@ -41478,7 +41528,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>绑定模式；v1 仅支持 pinned-value（可省略，省略等同 pinned-value）</source>
             <translation>Binding mode; v1 supports only pinned-value (optional; omitting it is equivalent to pinned-value)</translation>
         </message>
-
         <message>
             <source>导航状态查询</source>
             <translation>Navigation state query</translation>
@@ -43363,10 +43412,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
             <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
         </message>
-                <message>
-    <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
-    <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
-</message>
+        <message>
+            <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
+            <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
+        </message>
+        <message>
+            <source>按已确认的时深口径重建井上地震层位道</source>
+            <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
+        </message>
         <message>
             <source>起始样本下标（0 起规范十进制字符串，防整数精度丢失）</source>
             <translation>Starting sample index (0-based canonical decimal string to prevent integer precision loss)</translation>
@@ -43807,10 +43860,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>限定单井句柄（effective_tops/curve_availability 可选）</source>
             <translation>Filter by single well handle (optional for effective_tops/curve_availability)</translation>
         </message>
-                <message>
-    <source>限定轨道句柄（curve_availability 可选）</source>
-    <translation>Filter by track handle (optional for curve_availability)</translation>
-</message>
+        <message>
+            <source>限定轨道句柄（curve_availability 可选）</source>
+            <translation>Filter by track handle (optional for curve_availability)</translation>
+        </message>
         <message>
             <source>只读认证分页读取聚类模型、逐行簇码/置信度与 QC；不触发重算或显示</source>
             <translation>Read-only authenticated paginated read of the clustering model, per-row cluster ids/confidence and QC; triggers no recomputation or display</translation>
@@ -43940,6 +43993,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../../src/workflow/mappingworkflow.cpp" line="1062" />
             <source>时深关系与所选地震体的时间基准不一致</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="268" />
+            <source>属性表 — 图层已关闭</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="270" />
+            <source>图层已关闭，无法继续浏览属性</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -44110,6 +44173,56 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation type="unfinished" />
         </message>
         <message>
+            <location filename="../../src/workflow/mapbookqueue.cpp" line="164" />
+            <source>页账本 ok=%1 与 succeeded=%2 不符</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/mapbookqueue.cpp" line="167" />
+            <source>页账本 failed=%1 与 failed=%2 不符</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/mapbookqueue.cpp" line="170" />
+            <source>页账本 cancelled=%1 与 cancelled=%2 不符</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/mapbookqueue.cpp" line="700" />
+            <source>用户取消（已出的版保留）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/mapbookqueue.cpp" line="705" />
+            <source>预演限额（前 %1 版）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="794" />
+            <source>装配井相柱的输出为空</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="801" />
+            <source>需要层位</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="807" />
+            <source>未打开工程，无法读取井相柱</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="896" />
+            <source>当前层位有井相记录但缺少有效井位坐标</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="898" />
+            <source>当前层位没有井相柱，请先完成井相解释或导入井段/地层相</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
             <location filename="../../src/ai/chat/domaintools.cpp" line="967" />
             <source>只读发现给定井的已确认唯一 TimeDepth 用途引用；不读取曲线或时深样点</source>
             <translation>Read-only discovery of confirmed unique TimeDepth use refs for a well; reads no curve or time-depth samples</translation>
@@ -44206,142 +44319,78 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>后台自动摘要（待复核）</source>
             <translation>Background factual summary (Needs Review)</translation>
         </message>
-    <message>
-        <location filename="../../src/services/petrophyscomputeservice.cpp" line="520"/>
-        <source>%1：测井计算需要明确且一致的 MD 基准和米/英尺单位；时间域曲线须先按时深表转到 MD。</source>
-        <translation type="unfinished"></translation>
-    </message><message>
-        <location filename="../../src/services/petrophyscomputeservice.cpp" line="559"/>
-        <source>%1：时间域驱动曲线在无时深表时不能当作深度轴计算</source>
-        <translation type="unfinished"></translation>
-    </message><message>
-        <location filename="../../src/services/petrophyscomputeservice.cpp" line="567"/>
-        <source>%1：时间域驱动曲线无法按时深表转到 MD：%2</source>
-        <translation type="unfinished"></translation>
-    </message><message>
-        <location filename="../../src/services/petrophyscomputeservice.cpp" line="670"/>
-        <source>%1：时间域副文件没有可用的时间索引，无法转到 MD</source>
-        <translation type="unfinished"></translation>
-    </message><message>
-        <location filename="../../src/services/petrophyscomputeservice.cpp" line="676"/>
-        <source>%1：时间域副文件在无时深表时不能按深度线性重采样</source>
-        <translation type="unfinished"></translation>
-    </message><message>
-        <location filename="../../src/services/petrophyscomputeservice.cpp" line="684"/>
-        <source>%1：时间域副文件无法按时深表转到 MD：%2</source>
-        <translation type="unfinished"></translation>
-    </message><message>
-        <source>原生地震主剖面的观察、线号导航与临时显示调整：查询效果恒 Read，导航与显示修改经宿主 Read|Presentation 门；临时显示不写入持久偏好</source>
-        <translation>Observe, navigate by line number and apply temporary display tweaks on the native seismic section: queries are always Read; navigation and display edits go through the host Read|Presentation gate; temporary display is never persisted</translation>
-    </message>
-    <message>
-        <source> · 回合边界切换中</source>
-        <translation> · switching at turn boundary</translation>
-    </message>
-    <message>
-        <source> · 最近拒绝：%1</source>
-        <translation> · last rejected: %1</translation>
-    </message>
-    <message>
-        <source>切换方式：replace/add/remove</source>
-        <translation>Selection mode: replace/add/remove</translation>
-    </message>
-    <message>
-        <source>切换方式：replace=用给定精确工具集合替换当前额外声明（保留受保护核心，允许空集收拢）；add=增量追加；remove=从当前声明移除（禁止移除受保护核心）</source>
-        <translation>Selection mode: replace=replace optional declarations with the given exact tool set (keeps protected core tools; empty array collapses back to core); add=append incrementally; remove=remove from current declarations (protected core tools cannot be removed)</translation>
-    </message>
-    <message>
-        <source>声明预算切换（replace/add/remove），回合边界生效；不授予工具执行权限</source>
-        <translation>Switch budgeted tool declarations (replace/add/remove), taking effect at the turn boundary; grants no execution permission</translation>
-    </message>
-    <message>
-        <source>工具声明 r%1：%2/%3 项（%4）</source>
-        <translation>Tool declarations r%1: %2/%3 (%4)</translation>
-    </message>
-    <message>
-        <source>按需切换可用工具声明</source>
-        <translation>Switch declared tools on demand</translation>
-    </message>
-    <message>
-        <source>按预算声明下一回合可供调用的精确工具集合（mode=replace/add/remove，单次≤32个精确工具名）。声明变更在本轮工具组执行并落盘结束后，于下一回合边界与 Pi 校验接通，不发送伪造用户消息；只读核心工具（capability_inspect/read_result/select_tools）受保护不可移除。本工具只调整声明预算，不授予执行权限、不豁免宿主门禁。</source>
-        <translation>Declare the exact budgeted set of callable tools for the next model round (mode=replace/add/remove, up to 32 exact tool names per call). Changes apply at the next turn boundary after the current tool group finishes and persists, verified with Pi without injecting fake user messages; read-only core tools (capability_inspect/read_result/select_tools) are protected and cannot be removed. Adjusts declaration budgets only; grants no execution permission or host gate exemption.</translation>
-    </message>
-    <message>
-        <source>精确 paleo.* 工具名列表（≤32 项；add/remove 非空，replace 可为空集以收拢回核心）</source>
-        <translation>List of exact paleo.* tool names (at most 32 items; non-empty for add/remove; empty allowed for replace to collapse back to core)</translation>
-    </message>
         <message>
-    <source>精确工具名列表（如 paleo.asset_lineage，≤32 项）；不得传入 capability/algorithm/command 标识。请先用 paleo.capability_inspect 发现可用工具</source>
-    <translation>List of exact tool names (such as paleo.asset_lineage, up to 32 items); do not pass capability/algorithm/command IDs. Discover available tools with paleo.capability_inspect first</translation>
-</message>
-    <message>
-    <source>按已确认的时深口径重建井上地震层位道</source>
-    <translation>Rebuilding well seismic horizon tracks with the confirmed time-depth convention</translation>
-</message>
-<message>
-            <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="268" />
-            <source>属性表 — 图层已关闭</source>
+            <location filename="../../src/services/petrophyscomputeservice.cpp" line="520" />
+            <source>%1：测井计算需要明确且一致的 MD 基准和米/英尺单位；时间域曲线须先按时深表转到 MD。</source>
             <translation type="unfinished" />
-        </message><message>
-            <location filename="../../src/ui/datapreview/previewidentifypanel.cpp" line="270" />
-            <source>图层已关闭，无法继续浏览属性</source>
+        </message>
+        <message>
+            <location filename="../../src/services/petrophyscomputeservice.cpp" line="559" />
+            <source>%1：时间域驱动曲线在无时深表时不能当作深度轴计算</source>
             <translation type="unfinished" />
-        </message><message>
-            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="794" />
-            <source>装配井相柱的输出为空</source>
+        </message>
+        <message>
+            <location filename="../../src/services/petrophyscomputeservice.cpp" line="567" />
+            <source>%1：时间域驱动曲线无法按时深表转到 MD：%2</source>
             <translation type="unfinished" />
-        </message><message>
-            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="801" />
-            <source>需要层位</source>
+        </message>
+        <message>
+            <location filename="../../src/services/petrophyscomputeservice.cpp" line="670" />
+            <source>%1：时间域副文件没有可用的时间索引，无法转到 MD</source>
             <translation type="unfinished" />
-        </message><message>
-            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="807" />
-            <source>未打开工程，无法读取井相柱</source>
+        </message>
+        <message>
+            <location filename="../../src/services/petrophyscomputeservice.cpp" line="676" />
+            <source>%1：时间域副文件在无时深表时不能按深度线性重采样</source>
             <translation type="unfinished" />
-        </message><message>
-            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="896" />
-            <source>当前层位有井相记录但缺少有效井位坐标</source>
+        </message>
+        <message>
+            <location filename="../../src/services/petrophyscomputeservice.cpp" line="684" />
+            <source>%1：时间域副文件无法按时深表转到 MD：%2</source>
             <translation type="unfinished" />
-        </message><message>
-            <location filename="../../src/workflow/faciesmappingworkflow.cpp" line="898" />
-            <source>当前层位没有井相柱，请先完成井相解释或导入井段/地层相</source>
-            <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ai/chat/geostatictools.cpp" line="187" />
             <source>实际地震层位之间的层段。省略修订时使用当前方案修订。</source>
             <translation>Interval between interpreted seismic horizons. Omit the revision to use the current scheme revision.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ai/chat/unitonnxtools.cpp" line="100" />
             <source>对明确的地层分析单元（方案内相邻地震层位之间的完整层段）从受管地震体提取 64×64 层段窗口 RMS，交给当前工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。先用 query_project （local_models / version）取得精确模型名、地震体目录版本与单元引用。prepare 冻结模型/来源/单元并物化输入，返回持久 operationId；compute-only 只接受 prepare 的 source_operation_id（输入不可重述，重启后仍按同一冻结输入计算）；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。</source>
             <translation>Extract a 64×64 interval-window RMS input from a managed seismic volume across the complete interval between adjacent seismic horizons in a specified scheme. Run the local ONNX classifier pinned by SHA in the project's models/ registry. Use query_project (local_models / version) to obtain the exact model name, seismic catalog version and unit reference. prepare freezes the model, source and unit, materializes the input and returns a persistent operationId. compute-only accepts only the prepare source_operation_id and uses those frozen inputs even after restart. publish accepts a computed source_operation_id and registers its result without rerunning inference. Classes are model channel indices without geological label mappings. Layer selection and display are manual.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ai/chat/planpreviewtool.cpp" line="11" />
             <source>提出一个 v1 计算计划并只做预检：当前可组合的形状是 constraint.idw（OUTPUT）→ singlefactor.contours（RASTER）的 compute-only 两步图，终端输出单一私有成果。输入为有类型 nodes/edges（IDW 点集用 inputs.points 的 x/y/z 数值表给出，interval_id 必填）。工具只严格解码并调用既有整图预检，返回规范化参数、执行顺序与首个可定位问题；不会开始任何计算——执行须由用户在原生审阅面板中修改、重新预检并明确点击「计算私有成果」。</source>
             <translation>Propose a v1 computation plan for preflight. The supported two-step compute-only graph connects constraint.idw (OUTPUT) to singlefactor.contours (RASTER) and produces a single private result. Supply typed nodes/edges, numeric x/y/z rows in inputs.points and a required interval_id. The tool decodes the plan, runs graph preflight, and returns normalized parameters, execution order and the first identifiable issue. To run it, edit and recheck the plan in the native review panel and click Compute private result.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/seismicsection/sectionhorizoncontrols.h" line="15" />
             <source>显示已解释的地震层位，并在方案关联的顶底界之间填充层间色带。</source>
             <translation>Show interpreted seismic horizons and fill the interval between each top and base linked by the scheme.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/workflow/seismicresultpublisher.cpp" line="11" />
             <source>请先在画布层段分析条选择相邻地震层位之间的层段，再发布层段综合</source>
             <translation>Select an interval between adjacent seismic horizons above the canvas before publishing an interval aggregate.</translation>
-        </message><message>
-        <location filename="../src/ai/chat/unitonnxtools.cpp" line="121"/>
-        <source>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</source>
-        <translation>prepare: {model: registry model name, seismic_version_id: seismic volume catalog version ID, unit_selection: {schemeId, revision?, intervalId}}. compute-only/publish: {source_operation_id}; both inherit the original inputs.</translation>
-    </message>    <message>
-        <location filename="../../src/services/jobrunner.h" line="28"/>
-        <source>任务异常</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/services/jobrunner.h" line="48"/>
-        <location filename="../../src/services/jobrunner.h" line="59"/>
-        <source>未命名异常</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
+        </message>
+        <message>
+            <location filename="../src/ai/chat/unitonnxtools.cpp" line="121" />
+            <source>prepare：{model: 注册表模型名, seismic_version_id: 地震体目录版本 id, unit_selection: {schemeId, revision?, intervalId}}；compute-only/publish：{source_operation_id}（继承输入不可重述）</source>
+            <translation>prepare: {model: registry model name, seismic_version_id: seismic volume catalog version ID, unit_selection: {schemeId, revision?, intervalId}}. compute-only/publish: {source_operation_id}; both inherit the original inputs.</translation>
+        </message>
+        <message>
+            <location filename="../../src/services/jobrunner.h" line="28" />
+            <source>任务异常</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/services/jobrunner.h" line="48" />
+            <location filename="../../src/services/jobrunner.h" line="59" />
+            <source>未命名异常</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
     <context>
         <name>QgisCanvasController</name>
         <message>
@@ -46429,20 +46478,21 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>请为当前解释上下文选择目标地震体</source>
             <translation>Choose a target seismic volume for this interpretation context</translation>
         </message>
-    <message>
-        <source>时深表有效样点不足</source>
-        <translation>Time-depth table has too few valid samples</translation>
-    </message>
-    <message>
-        <source>时深表（%1 个时间回落点未用）</source>
-        <translation>Time-depth table (%1 backtracking points unused)</translation>
-    </message>
-    <message>
+        <message>
+            <source>时深表有效样点不足</source>
+            <translation>Time-depth table has too few valid samples</translation>
+        </message>
+        <message>
+            <source>时深表（%1 个时间回落点未用）</source>
+            <translation>Time-depth table (%1 backtracking points unused)</translation>
+        </message>
+        <message>
             <location filename="../src/workflow/sectionworkbench.cpp" line="241" />
             <location filename="../src/workflow/sectionworkbench.cpp" line="273" />
             <source>时深表无序或有效样点不足</source>
             <translation type="unfinished" />
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>SegyReader</name>
         <message>
@@ -49395,158 +49445,158 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>MD well tracks do not require time-depth or trajectory data. An unselected relation affects well-seismic calculations only and does not mean the source data is absent.</translation>
         </message>
         <message>
-        <location filename="../../src/ui/pages/stratigraphypage.cpp" line="57"/>
-        <source>置信度</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage.cpp" line="91"/>
-        <source>
+            <location filename="../../src/ui/pages/stratigraphypage.cpp" line="57" />
+            <source>置信度</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage.cpp" line="91" />
+            <source>
 置信度：%1（非概率）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage.cpp" line="95"/>
-        <source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage.cpp" line="95" />
+            <source>
 候选：%1 m · 证据 %2（非概率）</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="84"/>
-        <source>Web 聚类…</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="85"/>
-        <source>Web 层序</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="87"/>
-        <source>请先勾选参与层序复现的井</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="91"/>
-        <source>Web 连井</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="91"/>
-        <source>请至少勾选两口井进行连井复现</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="46"/>
-        <source>请至少勾选两口井后进行 Web 聚类</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="48"/>
-        <source>Web 井群分组与人工修订</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="50"/>
-        <source>依据与灵敏度随分组保存；可修订分组，原始计算与人工修订标记同时保留。</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="53"/>
-        <source>人工旋回 + GR + PACE</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="54"/>
-        <source>人工旋回</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="55"/>
-        <source>GR 形态</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="56"/>
-        <source>PACE</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="57"/>
-        <source>聚类依据</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="58"/>
-        <source>灵敏度</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="59"/>
-        <source>预览分组</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="17"/>
-        <source>Web 连井复现 · 匹配与路由冲突</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="22"/>
-        <source>匹配 %1 条 · 接受路由 %2 条 · 冲突 %3 条</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="29"/>
-        <source>冲突只报告，不自动移动端点。人工连线仍走现有连井编辑链路，并保持高于自动层位连线的优先级。</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
-        <source>左井</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
-        <source>左层序</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
-        <source>右井</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
-        <source>右层序</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35"/>
-        <source>匹配分</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53"/>
-        <source>路由</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53"/>
-        <source>冲突对象</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53"/>
-        <source>原因</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="68"/>
-        <source>未发现路由交叉冲突。</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="84" />
+            <source>Web 聚类…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="85" />
+            <source>Web 层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="87" />
+            <source>请先勾选参与层序复现的井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="91" />
+            <source>Web 连井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_controls.cpp" line="91" />
+            <source>请至少勾选两口井进行连井复现</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="46" />
+            <source>请至少勾选两口井后进行 Web 聚类</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="48" />
+            <source>Web 井群分组与人工修订</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="50" />
+            <source>依据与灵敏度随分组保存；可修订分组，原始计算与人工修订标记同时保留。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="53" />
+            <source>人工旋回 + GR + PACE</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="54" />
+            <source>人工旋回</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="55" />
+            <source>GR 形态</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="56" />
+            <source>PACE</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="57" />
+            <source>聚类依据</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="58" />
+            <source>灵敏度</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_settings.cpp" line="59" />
+            <source>预览分组</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="17" />
+            <source>Web 连井复现 · 匹配与路由冲突</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="22" />
+            <source>匹配 %1 条 · 接受路由 %2 条 · 冲突 %3 条</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="29" />
+            <source>冲突只报告，不自动移动端点。人工连线仍走现有连井编辑链路，并保持高于自动层位连线的优先级。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35" />
+            <source>左井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35" />
+            <source>左层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35" />
+            <source>右井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35" />
+            <source>右层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="35" />
+            <source>匹配分</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53" />
+            <source>路由</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53" />
+            <source>冲突对象</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="53" />
+            <source>原因</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/ui/pages/stratigraphypage_web.cpp" line="68" />
+            <source>未发现路由交叉冲突。</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
     <context>
         <name>StratigraphyWorkflow</name>
         <message>
@@ -49676,21 +49726,21 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Calculation complete. Review the results; detailed data and calculation diagnostics are available under More settings and history.</translation>
         </message>
         <message>
-        <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="55"/>
-        <source>请先保存当前人工修订，再运行 Web 聚类</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="65"/>
-        <source>请先保存当前人工修订，再运行 Web 层序</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="74"/>
-        <source>请先保存当前人工修订，再运行 Web 连井</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
+            <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="55" />
+            <source>请先保存当前人工修订，再运行 Web 聚类</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="65" />
+            <source>请先保存当前人工修订，再运行 Web 层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphyworkflow_web.cpp" line="74" />
+            <source>请先保存当前人工修订，再运行 Web 连井</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
     <context>
         <name>SubIntervalSelectorBar</name>
         <message>
@@ -49719,20 +49769,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>方案 %1 / 修订 %2</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="859" />
             <source>%1 · 当前：%2</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="436" />
             <source>已加载地层方案「%1」修订 %2</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="150" />
             <source>地层解释方案</source>
@@ -49783,18 +49829,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>下一页修订</source>
             <translation type="unfinished" />
         </message>
-
-
-
-
-
-
-
-
-
-
-
-
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="614" />
             <source>搜索方案…</source>
@@ -49815,8 +49849,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>无匹配修订</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="688" />
             <location filename="../src/ui/subintervalselectorbar.cpp" line="720" />
@@ -49829,8 +49861,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>共%1</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="124" />
             <source>层段分析选择</source>
@@ -49841,49 +49871,47 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>层段分析</source>
             <translation type="unfinished" />
         </message>
-
-
-
-
-
         <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="849" />
             <source>界限不足——至少需要两条相邻界限才能分析层段。</source>
             <translation type="unfinished" />
         </message>
-
-
-
-
-    <message>
+        <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="593" />
             <source>%1 · 请选择分析层段</source>
             <translation>%1 · Select an analysis interval</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="209" />
             <source>分析层段</source>
             <translation>Analysis interval</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="109" />
             <source>层段分析模式：选择地层方案、修订和相邻界限之间的层段；与「界限」切换（地震层位 = 地层界限，非地层单元）独立，不切换地图图层或中断编辑。</source>
             <translation>Choose a stratigraphic scheme, revision and interval between adjacent boundaries. The boundary selector controls the current seismic horizon independently. Selecting an interval preserves the map layers and the editing session.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="584" />
             <source>未加载界限——打开工程后自动按层序界限生成层段。</source>
             <translation>No boundaries loaded. Opening a project builds intervals from its sequence boundaries.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="280" />
             <source>界限不足两条，无法构成层段。请在工程参数中配置层序界限。</source>
             <translation>At least two boundaries are needed to form an interval. Configure sequence boundaries in the project settings.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="210" />
             <source>选择层段</source>
             <translation>Select interval</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/subintervalselectorbar.cpp" line="211" />
             <source>选择相邻两条地震界限之间的层段。</source>
             <translation>Choose an interval between adjacent seismic boundaries.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>SurveyTimeSectionWidget</name>
         <message>
@@ -50265,6 +50293,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <message>
             <location filename="../src/ui/pages/validatepage.cpp" line="294" />
             <source>共 %1 个问题 · 选中后按回车或双击定位；含剖面位置的行可在数据页查看。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 残差或原因</source>
             <translation type="unfinished" />
         </message>
     </context>
@@ -51794,8 +51826,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>分析层段：未选</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="52" />
             <source>网络测井相模型版本；层段身份由上方分析层段决定，不在此下拉选择界面名。</source>
@@ -51818,7 +51848,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>测井相预测服务尚未连接</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="72" />
             <source>停止等待</source>
@@ -52336,8 +52365,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>测井相地层道范围</source>
             <translation type="unfinished" />
         </message>
-
-
         <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="66" />
             <source>跟随分析层段 / 全部地层组</source>
@@ -52416,27 +52443,32 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>取消</source>
             <translation>Cancel</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="44" />
             <source>&lt;b&gt;分析层段&lt;/b&gt;&lt;p&gt;测井相预测归属当前分析层段。切换请用画布层段分析条；本标签只反映 SelectionContext::activeUnit。&lt;/p&gt;</source>
             <translation>&lt;b&gt;Analysis interval&lt;/b&gt;&lt;p&gt;Log facies predictions belong to the current analysis interval. Change it using the interval selector above the canvas. This label shows SelectionContext::activeUnit.&lt;/p&gt;</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="68" />
             <source>&lt;b&gt;测井相地层道范围&lt;/b&gt;&lt;p&gt;可按地震层位或实测地质分层道（组、段）截取测井相预测输入。&lt;/p&gt;</source>
             <translation>&lt;b&gt;Stratigraphic track for log facies&lt;/b&gt;&lt;p&gt;Limit log facies prediction inputs using seismic horizons or measured geological stratigraphy tracks (formations and members).&lt;/p&gt;</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="83" />
             <source>&lt;b&gt;预测相&lt;/b&gt;&lt;p&gt;按当前分析层段深度窗提交测井相预测；成果按层段保存，可用于编图。&lt;/p&gt;</source>
             <translation>&lt;b&gt;Predicted facies&lt;/b&gt;&lt;p&gt;Run log facies prediction within the depth range of the current interval. Results are saved by interval and can be used in maps.&lt;/p&gt;</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="41" />
             <source>测井相预测使用所选层段的深度范围，可在画布上方切换层段。此处只读显示，不改地图编辑层位。</source>
             <translation>Log facies prediction uses the depth range of the selected interval. Change the interval above the canvas. This read-only display preserves the horizon being edited.</translation>
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/ui/wellcomposite/panelfacieschrome.cpp" line="66" />
             <source>选择单井相预测的地层道与单元范围（支持地震层位和实测地层道）</source>
             <translation>Choose the stratigraphic track and unit range for single-well facies prediction (seismic horizons and measured stratigraphy tracks are supported).</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>WellComposite::WellLegendDialog</name>
         <message>
@@ -52807,11 +52839,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>综合柱状图 %1</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../../src/ui/wellcomposite/exportengine.cpp" line="130" />
             <source>1:%1（已按高度上限折减）</source>
             <translation type="unfinished" />
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>WellCompositeTrack</name>
         <message>
@@ -53287,7 +53320,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>已停止本地等待；已受理任务仍可能在服务端执行</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="26" />
             <source>当前井身份未唯一解析</source>
@@ -53298,7 +53330,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>分析层段缺少有效 MD 米深度窗</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="58" />
             <source>%1 · %2 测井相</source>
@@ -53332,11 +53363,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>预测完成：%1 个井段（%2）· %3 个深度点 · %4；%5</source>
             <translation>Prediction complete: %1 intervals (%2), %3 samples, %4; %5</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/workflow/wellfaciesworkflow_unit.cpp" line="115" />
             <source>请先选择相邻地震层位之间的分析层段</source>
             <translation>First select an analysis interval between adjacent seismic horizons.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>WellFileParsers</name>
         <message>
@@ -53729,13 +53761,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>预测相</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="167" />
             <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="172" />
             <location filename="../../src/ui/pages/wellpredictionpanel.cpp" line="176" />
             <source>工程处于只读模式，写操作已禁用</source>
             <translation type="unfinished" />
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>WellPredictionService</name>
         <message>
@@ -53848,12 +53881,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>远端结果未覆盖当前地层 %1</source>
             <translation type="unfinished" />
         </message>
-
-    <message>
+        <message>
             <location filename="../src/workflow/wellpredictionservice.cpp" line="392" />
             <source>当前层段内有效测井样点不足</source>
             <translation>Too few valid log samples in the current interval.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>WellReadinessPanel</name>
         <message>
@@ -54769,27 +54802,29 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>请为所选分层方案指定目标地震体</source>
             <translation>Select a target seismic volume for the stratigraphic scheme.</translation>
         </message>
-    <message>
-        <source>井 %1 的时深表有 %2 个时间回落点，已按导入期同口径剔除后使用</source>
-        <translation>Well %1: its time-depth table has %2 backtracking points; they were dropped the same way as at import and the rest is used</translation>
-    </message>
-    <message>
-        <source>时深表无效（有效样点不足）</source>
-        <translation>Time-depth table invalid (too few valid samples)</translation>
-    </message>
-    <message>
-        <source>井 %1 的时深表无效（有效样点不足），未参与井间地震</source>
-        <translation>Well %1: time-depth table invalid (too few valid samples); excluded from the inter-well seismic</translation>
-    </message>
-    <message>
+        <message>
+            <source>井 %1 的时深表有 %2 个时间回落点，已按导入期同口径剔除后使用</source>
+            <translation>Well %1: its time-depth table has %2 backtracking points; they were dropped the same way as at import and the rest is used</translation>
+        </message>
+        <message>
+            <source>时深表无效（有效样点不足）</source>
+            <translation>Time-depth table invalid (too few valid samples)</translation>
+        </message>
+        <message>
+            <source>井 %1 的时深表无效（有效样点不足），未参与井间地震</source>
+            <translation>Well %1: time-depth table invalid (too few valid samples); excluded from the inter-well seismic</translation>
+        </message>
+        <message>
             <location filename="../src/workflow/wellsectionworkflow.cpp" line="311" />
             <source>井 %1 的时深表无效（有效样点不足或非单调），未参与井间地震</source>
             <translation type="unfinished" />
-        </message><message>
+        </message>
+        <message>
             <location filename="../src/workflow/wellsectionworkflow.cpp" line="330" />
             <source>时深表无效（有效样点不足或非单调）</source>
             <translation type="unfinished" />
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>WellSitingPanel</name>
         <message>
@@ -61663,14 +61698,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation> | Low fit correlation; review the well-to-seismic calibration before interpretation</translation>
         </message>
         <message>
-        <location filename="../../src/ui/seismicsection/seismicsectiondock_track.cpp" line="67"/>
-        <location filename="../../src/ui/seismicsection/seismicsectiondock_track.cpp" line="244"/>
-        <location filename="../../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="309"/>
-        <location filename="../../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="580"/>
-        <source>地震任务服务未注入</source>
-        <translation type="unfinished">Seismic task service is not available.</translation>
-    </message>
-</context>
+            <location filename="../../src/ui/seismicsection/seismicsectiondock_track.cpp" line="67" />
+            <location filename="../../src/ui/seismicsection/seismicsectiondock_track.cpp" line="244" />
+            <location filename="../../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="309" />
+            <location filename="../../src/ui/seismicsection/seismicsectiondockwidget.cpp" line="580" />
+            <source>地震任务服务未注入</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
     <context>
         <name>seismic::SeismicTaskService</name>
         <message>
@@ -63068,10 +63103,10 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>测井曲线受限表达式计算</source>
             <translation>Constrained well log curve expression</translation>
         </message>
-                <message>
-    <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
-    <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
-</message>
+        <message>
+            <source>在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。</source>
+            <translation>Evaluates the existing pure C++ restricted curveexpr DSL point-by-point over an explicit WellRef, declared MD reference axis, and 0–8 strictly co-axial alias curves, without interpolation or automatic value unit conversion; output unit defaults to unknown. prepare freezes an immutable snapshot, compute-only generates three-port private artifacts (expression.las/rows.bin/qc.json), and publish commits agent_result without recomputing.</translation>
+        </message>
         <message>
             <source>对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。</source>
             <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
@@ -63081,15 +63116,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>多曲线聚类模型拟合与应用</source>
             <translation>Native clustering over an explicit contiguous row window of 2-8 ordered curves of one well: fit uses KMeans or diagonal GMM and saves the actual model with its training transform (full-sample Welford population mean/sd, constant columns sd=1); apply uses an authenticated model_ref to apply that same model and training transform to another well, calling predict only without refitting or re-estimating means. Cluster ids are the raw 0-based center order with no geological meaning; confidence is the relative squared-distance margin for KMeans (1 when k=1) and the maximum posterior for GMM, neither a geological confidence. prepare materializes an immutable numeric snapshot, compute-only generates four private ports (MODEL.json/LABELS.las/ROWS.bin/QC.json), publish commits the group without recomputing.</translation>
         </message>
-    <message>
+        <message>
             <location filename="../src/services/commandspec.cpp" line="169" />
             <source>新建空白相图</source>
             <translation>New blank facies map</translation>
         </message>
-    <message>
+        <message>
             <source>在当前层位新建空白相图并开始绘制</source>
             <translation>Create a blank facies map for the current horizon and start drawing.</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>WellTrackSource</name>
         <message>
@@ -63263,7 +63299,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>Input file is not readable: %1</source>
             <translation>Input file is not readable: %1</translation>
         </message>
-
         <message>
             <source>Invalid attribute fusion extent.</source>
             <translation>Invalid attribute fusion extent.</translation>
@@ -64223,7 +64258,6 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>compute-only 私有计算产物：未登记正式成果库、未改地图。</source>
             <translation type="unfinished" />
         </message>
-
         <message>
             <source>x</source>
             <translation type="unfinished" />
@@ -64468,11 +64502,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>终端成果：未知（预检未通过时不猜测）</source>
             <translation type="unfinished" />
         </message>
-    <message>
+        <message>
             <location filename="../src/ui/ai/aiplanreviewwidget.cpp" line="153" />
             <source>层段 ID（必填）</source>
             <translation>Interval ID (required)</translation>
-        </message></context>
+        </message>
+    </context>
     <context>
         <name>AgentNavigation</name>
         <message>
@@ -65229,47 +65264,516 @@ Well-based suggestion: %1</translation>
             <translation type="unfinished" />
         </message>
     </context>
-<context>
-    <name>StratigraphyWebWorkflow</name>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="148"/>
-        <source>工程只读，不能运行地层对比复现</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="149"/>
-        <source>请打开可写工程并等待当前任务完成</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="161"/>
-        <source>任务已取消</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="180"/>
-        <source>无法启动地层对比复现任务</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="195"/>
-        <source>地层对比复现计算完成，请复核结果</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="205"/>
-        <source>地层对比 · Web 聚类</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="230"/>
-        <source>地层对比 · Web 层序</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="254"/>
-        <source>地层对比 · Web 连井</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
+    <context>
+        <name>StratigraphyWebWorkflow</name>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="148" />
+            <source>工程只读，不能运行地层对比复现</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="149" />
+            <source>请打开可写工程并等待当前任务完成</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="161" />
+            <source>任务已取消</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="180" />
+            <source>无法启动地层对比复现任务</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="195" />
+            <source>地层对比复现计算完成，请复核结果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="205" />
+            <source>地层对比 · Web 聚类</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="230" />
+            <source>地层对比 · Web 层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../../src/workflow/stratigraphywebworkflow.cpp" line="254" />
+            <source>地层对比 · Web 连井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source> · 未定位井 %1（按等距绘制）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source> · 连井编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 m · 自由</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 · %2（%3 · %4）%5–%6 m</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 · %2（已登记模板）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 · 就绪 %2/%3 口井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 口井无测井曲线资料，已自动排除：%2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1 口井有多份曲线候选，已默认采用第一份（更多设置→选择输入资料…可改选重算）：%2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1（当前方案 %2 个四级旋回）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>E12（T70–T72）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>E3（T72–T73）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>E4（T73–T80）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>PNG 图像 (*.png);;PDF 文档 (*.pdf);;SVG 矢量图 (*.svg);;层位井深表 CSV (*.csv)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>←/→ 选井，Ctrl+←/→ 移动井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>①井群聚类</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>①井群聚类…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>②大层框架</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>③ 框架内层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>③Web 层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>③划分层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>③框架内层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>④Web 连井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>④多井连井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>【%1 口井】%2——%3</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>三级</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>井群聚类</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>人工改接模态：剖面内拖画人工连接、弯折、删除</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>人工改接模态：剖面内拖画人工连接、拖动弯折、右键删除/重置。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>仍有资料无法自动匹配，请检查数据管理。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>作为标准参考井保留</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>候选 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>全部完整段（E12 / E3 / E4）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>划分方式</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>删除连接</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>剖面显示主题（彩色分层 / 经典 / 简洁）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>单击井道拾取 MD，拖动界线修改解释；带 * 的派生曲线需重算相应段。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线%2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>四级</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>地层对比连井剖面</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>地层对比连井剖面画布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>多井连井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>大层框架</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>对比流程</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>导出连井剖面图（PNG / PDF / SVG / CSV）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>将从工区层位补齐 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>就绪层段</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>就绪（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>已有旋回</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>开启后在剖面上拖画人工连接：从一口井道拖入相邻井道创建连接；
+拖动既有连接横向弯折；右键连接删除或重置弯折。退出恢复界线编辑。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>开始划分</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>恩平组规范固定序列（E12 6 / E3 4 / E4 4 曲线事件解码）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>恩平规范序列 (6/4/4)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>所选井均缺少可用曲线资料：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>把勾选井的道图加载到对比剖面</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>把勾选井的道图加载到对比剖面。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>把当前分层与连井连接整体保存为版本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>把当前分层与连井连接整体保存为版本。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>拖动 %1 · MD %2 m</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>按分组选择</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>按段规范序列（6/4/4 曲线事件解码）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>撤销上一步编辑（含连井连接创建/弯折/删除）。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>改接与编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>旋回</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>无法启动框架内层序任务</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>无法打开工区数据存储：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>显示/隐藏界线结果表。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>显示或隐藏界线结果表</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>未生成旋回（%1）%2</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>查看计算任务结果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>查看计算任务结果。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>标准井 / 模板</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>标准井匹配</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>标准井匹配（Web 半马尔可夫 + 小波融合）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>框架内层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>框架内层序完成（%1）：%2 口井共 %3 个旋回%4；请复核并保存分层版本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>检查说明</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>没有可计算的井——所选井全部缺少测井曲线资料，请先在数据管理补齐。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>目标层段</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>相似聚类 组 %1——同组的井才可以连井对比</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第一步：按相似性把井分组——同组的井才可以连井对比。 依据可选人工旋回+GR+PACE 混合、人工旋回、GR 形态或 PACE。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第一步：按相似性把井分组（人工旋回+GR+PACE）——同组的井才可以连井对比。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第一步：按相似性把井分组，同组的井才可以连井对比</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第三步（Web 复现口径）：锚点分段编排+小波路径重选的层序划分。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第三步：按统一模板在框架内划分旋回层序</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第三步：按统一模板在框架内划分旋回层序。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第二步：计算区域界面，建立大层框架</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第四步：自动生成井间连接（L3/L4 多层级+MST 井序），结果持久化。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第四步：自动生成井间连接（L3/L4 多层级），结果持久化并画到剖面上。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>第四步：自动生成井间连接，结果持久化</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>组 %1（%2 口）——仅选中本组</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>统一模板</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>统一模板传播</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>统一模板传播（保留 L3/L4 层次）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>缩放到完整剖面</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>缩放到完整剖面。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>缺失 T70/T72/T73/T80 时从本井层位/标志层补齐框架（不覆盖已有界线）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>缺少 %1 边界，其余段可划分</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>缺少段顶底界（T70/T72/T73/T80），需先建立大层框架或补充层位</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>聚类准备：正在读取井资料 %1/%2…</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>自动优选（有标准井优先 Web 匹配，否则按恩平 6/4/4 规范事件解码）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>视图与工具</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>计算结果</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>请先勾选参与框架内层序划分的井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>请先在左侧勾选参与框架内层序划分的井</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>请在左侧勾选井并点击「加载井道图」</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>输入资料、井序、模板、版本历史等高级面板</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>输入资料选择、井序、模板、版本历史等高级面板。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>连井编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>重做已撤销的编辑</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>重做已撤销的编辑。</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>重置弯折</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（尚未保存聚类分组）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（无资料或计算警告）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（自动选择标准井 / 模板）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（部分跳过 %1 项，见诊断）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>；捕获失败：</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
 </TS>

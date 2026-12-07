@@ -81,6 +81,9 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  connect(m_section,&StratigraphySectionView::boundarySelected,this,[this](qlonglong well,const QString& id){
   selectObject(well,id,false);
  });
+ connect(m_section,&StratigraphySectionView::cycleSelected,this,[this](qlonglong well,const QString& id){
+  selectObject(well,id,true);
+ });
  connect(m_section,&StratigraphySectionView::boundaryMoved,this,
    [this](qlonglong well,const QString& id,double md,bool freePlacement){
     if(m_refreshing)return;
@@ -247,7 +250,10 @@ void StratigraphyPage::showEvent(QShowEvent* event){
   });
  }
 }
-void StratigraphyPage::updateAvailability(){if(auto* b=findChild<QPushButton*>(QStringLiteral("autoDivideCycles")))b->setEnabled(m_workflow->canSubdivide(selectedWells(),m_scope->currentData().toString()));}
+void StratigraphyPage::updateAvailability(){
+ if(auto* b=findChild<QPushButton*>(QStringLiteral("autoDivideCycles")))
+  b->setEnabled(m_workflow->canEdit());
+}
 void StratigraphyPage::highlightSelection(){
  if(!m_section)return;
  if(m_selectedWell<=0||m_selectedObject.isEmpty()){
@@ -256,8 +262,10 @@ void StratigraphyPage::highlightSelection(){
  }
  for(const auto& row:m_workflow->rows()){
   if(row.wellId==m_selectedWell&&row.id==m_selectedObject&&row.cycle==m_selectedCycle){
-   if(m_selectedCycle)m_section->setSelectionHighlight(m_selectedWell,{},row.top,row.bottom);
-   else m_section->setSelectionHighlight(m_selectedWell,row.id);
+   if(m_selectedCycle)
+    m_section->setSelectionHighlight(m_selectedWell,{},row.top,row.bottom,row.id);
+   else
+    m_section->setSelectionHighlight(m_selectedWell,row.id);
    return;
   }
  }

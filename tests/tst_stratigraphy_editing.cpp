@@ -15,6 +15,8 @@
 #include "../src/ui/wellcomposite/wellcompositepanel.h"
 #include "../src/ui/wellsection/wellsectionstyle.h"
 #include <QMouseEvent>
+#include <QCryptographicHash>
+#include <QDir>
 #include <QJsonDocument>
 #include <QImage>
 #include <algorithm>
@@ -149,7 +151,7 @@ private slots:
   QCOMPARE(section->themeId(),QStringLiteral("colored"));
   const auto tpl=section->sectionTemplate();
   QCOMPARE(tpl.topFilter,wellsection::TopFilter::All);
-  QCOMPARE(tpl.tracks.size(),5);
+  QCOMPARE(tpl.tracks.size(),6);
   QCOMPARE(tpl.tracks[0].kind,wellsection::TrackKind::Zone);
   QCOMPARE(tpl.tracks[1].kind,wellsection::TrackKind::Curve);
   QVERIFY(tpl.tracks[1].sandFill);
@@ -157,6 +159,7 @@ private slots:
   QCOMPARE(tpl.tracks[3].kind,wellsection::TrackKind::Lithology);
   QCOMPARE(tpl.tracks[4].kind,wellsection::TrackKind::Curve);
   QCOMPARE(tpl.tracks[4].curves.size(),2);
+  QCOMPARE(tpl.tracks[5].kind,wellsection::TrackKind::Cycle);
   QVERIFY(section->linkCount()>=4);
   auto* bar=section->findChild<QWidget*>("stratigraphySectionToolBar");
   auto* header=section->findChild<QWidget*>("stratigraphySectionHeader");
@@ -276,6 +279,11 @@ private slots:
   const auto imagePath=fixture.directory.filePath("all-wells.png");QVERIFY(section->exportTo(imagePath));QImage exported(imagePath);QVERIFY(!exported.isNull());QVERIFY(exported.width()>300);QVERIFY(exported.height()>300);
   page.findChild<QPushButton*>("fitFormation")->click();QVERIFY(section->displayDepthRange().first<0);QVERIFY(section->displayDepthRange().second>80);
   const QImage rendered=section->renderImage();QVERIFY(!rendered.isNull());
+  const QString captureDir=qEnvironmentVariable("PALEO_VISUAL_CAPTURE");
+  if(!captureDir.isEmpty()){
+   QDir().mkpath(captureDir);
+   QVERIFY(rendered.save(captureDir+"/cycle-track.png"));
+  }
   const int gapX=qRound(section->wellAt(0)?(16.0+section->sectionTemplate().columnWidth()+20.0):100.0);
   bool hasCorrelationBandPixel=false;
   for(int y=80;y<rendered.height()-10&&gapX<rendered.width();++y){
@@ -418,6 +426,126 @@ private slots:
   for(const auto& row:rows)if(row.well==fixture.second){QCOMPARE(row.key,key);QVERIFY(row.choices[0].sameGroup);}
   const auto other=wf.prepareAssignments("E3",key);QCOMPARE(other.size(),2);for(const auto& row:other){QVERIFY(row.key.isEmpty());QVERIFY(row.choices.isEmpty());}
   QCOMPARE(boundary(wf,fixture.first,"internal").md,125.);QCOMPARE(boundary(wf,fixture.second,"internal").md,135.);
+ }
+ void cycleTrackRenderingAndClickSelection() {
+  PaleoTheme::applyLightTheme();
+  Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
+  StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
+  // Flip one L4 cycle to negative (-1) so both positive (+1 rose) and negative (-1 blue) appear.
+  wf.editCycle(fixture.first,"lower","Lower",4,-1);
+  StratigraphyPage page(&wf);page.resize(1800,1100);page.show();QTest::qWait(80);
+  auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");
+  QVERIFY(section);QCOMPARE(section->wellCount(),2);
+  const QImage rendered=section->renderImage();QVERIFY(!rendered.isNull());
+  const QString captureDir=qEnvironmentVariable("PALEO_VISUAL_CAPTURE");
+  if(!captureDir.isEmpty()){
+   QDir().mkpath(captureDir);
+   QVERIFY(rendered.save(captureDir+"/cycle-track.png"));
+  }
+  // Locate the 旋回 track x-span inside the first column (16px margin + sum of tracks 0..4).
+  const auto tpl=section->sectionTemplate();
+  int cycleX0=16;
+  for(int i=0;i<5;++i)cycleX0+=qBound(24,tpl.tracks[i].width,200);
+  const int cycleX1=cycleX0+qBound(24,tpl.tracks[5].width,200);
+  const QColor rose=PaleoTheme::cyclePolarityColor(1);
+  const QColor blue=PaleoTheme::cyclePolarityColor(-1);
+  bool hasRose=false,hasBlue=false;
+  for(int y=60;y<rendered.height()-5;++y){
+   for(int x=cycleX0;x<cycleX1&&x<rendered.width();++x){
+    const QColor c=rendered.pixelColor(x,y);
+    if(std::abs(c.red()-rose.red())<25&&std::abs(c.green()-rose.green())<25&&std::abs(c.blue()-rose.blue())<25)hasRose=true;
+    if(std::abs(c.red()-blue.red())<25&&std::abs(c.green()-blue.green())<25&&std::abs(c.blue()-blue.blue())<25)hasBlue=true;
+   }
+  }
+  QVERIFY2(hasRose,"Expected positive rose cycle triangle pixels in cycle track");
+  QVERIFY2(hasBlue,"Expected negative blue cycle triangle pixels in cycle track");
+  const QPoint clickPt=section->pointForWellCycle(fixture.first,"lower");
+  QVERIFY(!clickPt.isNull());
+  QTest::mouseClick(section->canvasViewport(),Qt::LeftButton,Qt::NoModifier,clickPt);
+  QCoreApplication::processEvents();
+  auto* nameEdit=page.findChild<QLineEdit*>("boundaryName");
+  auto* levelCombo=page.findChild<QComboBox*>("cycleLevel");
+  auto* dirCombo=page.findChild<QComboBox*>("cycleDirection");
+  QVERIFY(nameEdit&&levelCombo&&dirCombo);
+  QCOMPARE(nameEdit->text(),QString("Lower"));
+  QCOMPARE(levelCombo->currentData().toInt(),4);
+  QCOMPARE(dirCombo->currentData().toInt(),-1);
+ }
+ void divideFrameworkSequencesSeedsProjectIntervalsAndCreatesCycles() {
+  QTemporaryDir dir;QVERIFY(dir.isValid());
+  DataService ds;std::string detail;
+  const std::string modelDir=paleo::area_model::directory(dir.path()).toStdString();
+  QVERIFY2(ds.createProject(modelDir,"SYNTHETIC SEQ",detail),detail.c_str());
+  const QString srcPath=dir.filePath("src.txt");
+  QFile f(srcPath);QVERIFY(f.open(QIODevice::WriteOnly));f.write("seed");f.close();
+  paleo::data::ParsedFile parsed;parsed.path=srcPath.toStdString();parsed.kind="test";parsed.status="parsed";
+  for(int w=0;w<2;++w){
+   paleo::data::WellDataset wd;wd.wellInfo.wellName="SEQ-W"+std::to_string(w+1);
+   wd.defaultDepthInfo.depthType="MD";wd.defaultDepthInfo.depthUnit="m";
+   paleo::data::LogSet logs;logs.logSetName="logs";logs.depthInfo=wd.defaultDepthInfo;
+   paleo::data::LogCurve gr;gr.curveName="GR";gr.curveUnit="API";
+   for(int d=3600;d<=4400;++d){
+    logs.samplingAxis.depthValues.push_back(double(d));
+    gr.sampleValues.push_back(65.0+25.0*std::sin((d-3600+w*5)*0.11)+12.0*std::cos((d-3600)*0.27));
+   }
+   logs.logCurves.push_back(std::move(gr));wd.wellbore.logSets.push_back(std::move(logs));
+   paleo::data::IntervalTrack ivs;ivs.trackName="地震层位";ivs.trackType="地震层位";ivs.depthInfo=wd.defaultDepthInfo;
+   const struct{const char* n;double a,b;} segs[]={{"T70-T72",3700,3900},{"T72-T73",3900,4050},{"T73-T80",4050,4300}};
+   for(const auto& s:segs){
+    paleo::data::GeologicalInterval row;row.intervalName=s.n;row.topDepth=s.a;row.bottomDepth=s.b;
+    ivs.intervals.push_back(std::move(row));
+   }
+   wd.wellbore.intervalTracks.push_back(std::move(ivs));
+   parsed.wells.push_back(std::move(wd));
+  }
+  const auto sha=QCryptographicHash::hash("seed",QCryptographicHash::Sha256).toHex().toStdString();
+  long long sourceId=0;
+  QVERIFY2(ds.importPreparedFile(srcPath.toStdString(),srcPath.toStdString(),srcPath.toStdString(),sha,parsed,sourceId,detail),detail.c_str());
+  std::vector<WellSummary> summaries;QVERIFY(ds.listWells(summaries,detail));QCOMPARE(summaries.size(),size_t(2));
+  ds.closeProject();
+
+  PaleoTaskService tasks;StratigraphyWorkflow wf(&tasks);wf.setProject(dir.path(),false);
+  StratigraphyPage page(&wf);page.resize(1600,900);page.show();QTest::qWait(40);
+  // Load ONLY well 0 first (simulating checked != loaded!).
+  wf.loadWells({summaries[0].id});
+  QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),15000);
+  QCOMPARE(wf.document().wells.size(),size_t(1));
+
+  StratigraphySequenceRequest req;
+  req.wellIds={summaries[0].id,summaries[1].id};
+  req.method=StratigraphySequenceMethod::Auto;
+  req.seedFrameworkFromProject=true;
+  const auto pre=wf.preflightSequences(req);
+  QCOMPARE(pre.readyWellCount,2);
+  QVERIFY(pre.rows[0].seededFramework);
+  QCOMPARE(pre.rows[0].readySegments,QStringList({"E12","E3","E4"}));
+
+  QSignalSpy statusSpy(&wf,&StratigraphyWorkflow::statusChanged);
+  wf.divideFrameworkSequences(req);
+  QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),30000);
+  QCOMPARE(wf.document().wells.size(),size_t(2));
+  for(const auto& w:wf.document().wells){
+   int l4=0;
+   for(const auto& c:w.cycles)if(c.level==4)++l4;
+   QCOMPARE(l4,14); // 6 (E12) + 4 (E3) + 4 (E4)
+  }
+  auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");
+  QVERIFY(section);QCOMPARE(section->wellCount(),2);
+  QVERIFY(section->renderImage().height()>200);
+
+  // Also test WebSemimarkov matching using well 0 as reference to divide well 1.
+  StratigraphySequenceRequest webReq;
+  webReq.wellIds={summaries[0].id,summaries[1].id};
+  webReq.method=StratigraphySequenceMethod::WebSemimarkov;
+  webReq.referenceWellId=summaries[0].id;
+  webReq.seedFrameworkFromProject=true;
+  wf.divideFrameworkSequences(webReq);
+  QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),30000);
+  const auto& w1=well(wf,summaries[1].id);
+  int w1L4=0;
+  for(const auto& c:w1.cycles)if(c.level==4)++w1L4;
+  QCOMPARE(w1L4,14);
+  QVERIFY(wf.canUndo());
  }
 };
 QTEST_MAIN(StratigraphyEditingTest)

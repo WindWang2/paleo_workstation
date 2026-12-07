@@ -74,6 +74,24 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  refresh();
 }
 void StratigraphyPage::setStatus(const QString& message){m_status->setToolTip(message);m_status->setText(message.simplified());}
+void StratigraphyPage::applyClusterColors() {
+ if(!m_wells||!m_workflow)return;
+ // 井按相似聚类着色（对齐 Web workspace「井按相似聚类着色」）：同组同色——
+ // 哪些井可连一目了然。色板取 DESIGN.md 主色 token 的浅色调，8 色循环。
+ static const char* tints[]={"#D6E7FA","#DFF0DF","#FFE3C2","#FDDCDA","#B9D6F5","#BFE0BF","#FFD199","#F9BDB9"};
+ QHash<qlonglong,int> groups;
+ const auto& document=m_workflow->document();
+ for(const auto& clustering:document.clusterings)if(clustering.id==document.activeClusteringId)
+  for(const auto& member:clustering.members)groups[qlonglong(member.wellId)]=member.group;
+ for(int i=0;i<m_wells->count();++i){
+  auto* item=m_wells->item(i);
+  const auto found=groups.constFind(item->data(Qt::UserRole).toLongLong());
+  if(found==groups.constEnd()){item->setBackground(QBrush());item->setToolTip(QString());continue;}
+  const int group=found.value();
+  item->setBackground(QColor(QLatin1String(tints[group%8])));
+  item->setToolTip(tr("相似聚类 组 %1——同组的井才可以连井对比").arg(group+1));
+ }
+}
 QList<qlonglong> StratigraphyPage::selectedWells() const {
  if(!m_wells)return {};
  QList<qlonglong> ids;for(int i=0;i<m_wells->count();++i)if(m_wells->item(i)->checkState()==Qt::Checked)ids.append(m_wells->item(i)->data(Qt::UserRole).toLongLong());return ids;
@@ -117,6 +135,7 @@ void StratigraphyPage::refresh() {
  QList<qlonglong> previous;QSet<qlonglong> checked;for(int i=0;i<m_wells->count();++i){auto* item=m_wells->item(i);const auto id=item->data(Qt::UserRole).toLongLong();previous.append(id);if(item->checkState()==Qt::Checked)checked.insert(id);}
  QList<qlonglong> current;for(const auto& w:wells)current.append(w.id);
  if(current!=previous){QSignalBlocker blocker(m_wells);m_wells->clear();for(const auto& well:wells){auto* item=new QListWidgetItem(well.name,m_wells);item->setData(Qt::UserRole,well.id);item->setCheckState(checked.contains(well.id)?Qt::Checked:Qt::Unchecked);}}
+ applyClusterColors();
  const auto rows=m_workflow->rows();QSignalBlocker tableBlock(m_results);m_results->setRowCount(rows.size());
  for(int i=0;i<rows.size();++i){const auto& r=rows[i];const QString direction=r.direction==1?tr("正旋回"):r.direction==-1?tr("反旋回"):tr("方向待定");
    const auto evidence=QJsonDocument::fromJson(r.evidence.toUtf8()).object();const double confidence=evidence.value("confidence").toDouble(-1.0);

@@ -81,7 +81,7 @@ void StratigraphyPage::showClustering() {
  connect(sensitivity,&QDoubleSpinBox::valueChanged,&dialog,[&]{table->setRowCount(0);groups={};});
  auto* accept=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(accept);connect(accept,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(accept,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
  if(dialog.exec()!=QDialog::Accepted||groups.members.empty())return;
- for(size_t i=0;i<groups.members.size();++i){const int n=qobject_cast<QComboBox*>(table->cellWidget(int(i),1))->currentData().toInt();groups.members[i].manual=n!=groups.members[i].group;groups.members[i].group=n;}m_workflow->saveClustering(groups);
+ for(size_t i=0;i<groups.members.size();++i){const int n=qobject_cast<QComboBox*>(table->cellWidget(int(i),1))->currentData().toInt();groups.members[i].manual=n!=groups.members[i].group;groups.members[i].group=n;}m_workflow->saveClustering(groups);applyClusterColors();
 }
 void StratigraphyPage::startHorizons() {
  const auto ids=selectedWells();if(!m_workflow->selectionMatches(ids)&&!confirmReplace())return;

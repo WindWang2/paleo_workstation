@@ -13,6 +13,19 @@ class StratigraphyPage : public QWidget {
  Q_OBJECT
 public:
  explicit StratigraphyPage(StratigraphyWorkflow *workflow,QWidget *parent=nullptr);
+ // ribbon「地层对比」选项卡命令面——与页内按钮行同一实现，两处入口。
+ // 流程顺序对齐 Web workspace：聚类分组 → 大层框架 → 框架内层序 → 多井连井。
+ void cmdClusterWells() { showClustering(); }
+ void cmdComputeFramework() { startHorizons(); }
+ void cmdDivideSequences();
+ void cmdRunWebSequenceStep();
+ void cmdRunCrosswellStep();
+ void cmdSaveVersion();
+ void cmdUndoEdit();
+ void cmdRedoEdit();
+ void cmdFitAll() { fitFormation(); }
+ void cmdSetLinkEditMode(bool on);
+ bool linkEditModeActive() const;
 protected:
  void showEvent(QShowEvent *event) override;
 private:
@@ -45,6 +58,7 @@ private:
  void updateAvailability();
  bool confirmReplace();
  QList<qlonglong> selectedWells() const;
+ void applyClusterColors(); // 井列表按相似聚类分组着色（Web workspace 语义）
  StratigraphyWorkflow *m_workflow;
  QListWidget *m_wells;
  QTableWidget *m_results;

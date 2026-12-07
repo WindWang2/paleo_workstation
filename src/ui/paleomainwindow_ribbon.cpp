@@ -16,6 +16,7 @@
 #include "../workflow/commanddispatcher.h"
 #include "ribboncollapse.h"  // #860 分组自适应折叠
 #include "shortcuts/shortcutcatalog.h"
+#include "pages/stratigraphypage.h"
 #include "help/helpsurface.h" // 方向63 帮助面（菜单 + F1 总表挂主窗）
 #include "pages/pageshared.h" // kPageIds（页签序）
 #include "datapreview/datapreviewtabs.h" // mapConfigurationChanged 重开测区标签
@@ -128,6 +129,68 @@ void PaleoMainWindow::buildRibbon()
   addTask(categoryForPage("correlation")->addPanel(tr("视图")), "correlation", "view.open.correlation",
           tr("打开地层对比"), "mActionElevationProfile.svg", "correlation",
           tr("打开原生连井曲线与分层结果，使用当前工区的数据服务。"));
+  // ---- 地层对比流程组：Web workspace 六步的原生 ribbon 映射 ----
+  // 聚类分组（确定可连井群）→ 大层框架 → 框架内层序 → 多井连井；
+  // 页内按钮行与这里是同一实现（StratigraphyPage 命令面）。
+  if (auto *corr = categoryForPage("correlation"))
+  {
+    const auto pageCmd = [this](SARibbonPanel *panel, const QString &commandId, const QString &label,
+                               const QString &help, const char *icon, auto &&fn) {
+      auto *action = new QAction(PaleoIcons::qgisTheme(QLatin1String(icon)), label, panel);
+      action->setObjectName(QStringLiteral("ribbonStratigraphy.") + commandId);
+      action->setToolTip(help);
+      action->setWhatsThis(help);
+      panel->addLargeAction(action);
+      bindCommand(commandId, [this, fn = std::forward<decltype(fn)>(fn)](const QVariantMap &) {
+        if (!m_stratigraphyPage) return;
+        showPage("correlation");
+        fn();
+      });
+      routeCommand(action, commandId);
+      return action;
+    };
+    auto *flow = corr->addPanel(tr("对比流程"));
+    pageCmd(flow, "stratigraphy.cluster", tr("①井群聚类"),
+            tr("第一步：按相似性把井分组（人工旋回+GR+PACE）——同组的井才可以连井对比。"),
+            "mActionSplitFeatures.svg", [this] { m_stratigraphyPage->cmdClusterWells(); });
+    pageCmd(flow, "stratigraphy.framework", tr("②大层框架"),
+            tr("第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。"),
+            "mActionAddRasterLayer.svg", [this] { m_stratigraphyPage->cmdComputeFramework(); });
+    pageCmd(flow, "stratigraphy.sequence", tr("③框架内层序"),
+            tr("第三步：按统一模板在框架内划分旋回层序。"),
+            "mActionSplitParts.svg", [this] { m_stratigraphyPage->cmdDivideSequences(); });
+    pageCmd(flow, "stratigraphy.crosswell", tr("④多井连井"),
+            tr("第四步：自动生成井间连接（L3/L4 多层级），结果持久化并画到剖面上。"),
+            "mActionJoinLines.svg", [this] { m_stratigraphyPage->cmdRunCrosswellStep(); });
+
+    auto *edit = corr->addPanel(tr("改接与编辑"));
+    auto *linkEditAction = new QAction(PaleoIcons::qgisTheme(QLatin1String("mActionEditNodesTool.svg")),
+                                       tr("连井编辑"), edit);
+    linkEditAction->setObjectName(QStringLiteral("ribbonStratigraphy.linkEdit"));
+    linkEditAction->setCheckable(true);
+    linkEditAction->setToolTip(tr("人工改接模态：剖面内拖画人工连接、拖动弯折、右键删除/重置。"));
+    linkEditAction->setWhatsThis(linkEditAction->toolTip());
+    edit->addLargeAction(linkEditAction);
+    bindCommand("stratigraphy.linkEdit", [this, linkEditAction](const QVariantMap &) {
+      if (!m_stratigraphyPage) return;
+      showPage("correlation");
+      m_stratigraphyPage->cmdSetLinkEditMode(!m_stratigraphyPage->linkEditModeActive());
+      linkEditAction->setChecked(m_stratigraphyPage->linkEditModeActive());
+    });
+    connect(linkEditAction, &QAction::toggled, this, [this](bool on) {
+      if (m_stratigraphyPage && m_stratigraphyPage->linkEditModeActive() != on)
+        m_stratigraphyPage->cmdSetLinkEditMode(on);
+    });
+    routeCommand(linkEditAction, "stratigraphy.linkEdit");
+    pageCmd(edit, "stratigraphy.undoEdit", tr("撤销"), tr("撤销上一步编辑（含连井连接创建/弯折/删除）。"),
+            "mActionUndo.svg", [this] { m_stratigraphyPage->cmdUndoEdit(); });
+    pageCmd(edit, "stratigraphy.redoEdit", tr("重做"), tr("重做已撤销的编辑。"),
+            "mActionRedo.svg", [this] { m_stratigraphyPage->cmdRedoEdit(); });
+    pageCmd(edit, "stratigraphy.saveVersion", tr("保存分层版本"),
+            tr("把当前分层与连井连接整体保存为版本。"),
+            "mActionFileSave.svg", [this] { m_stratigraphyPage->cmdSaveVersion(); });
+  }
+
   auto *wellTasks = categoryForPage("predict")->addPanel(tr("分析任务"));
   addTask(wellTasks, "predict", "view.open.wellPrediction", tr("井预测"), "mIconPointLayer.svg", "predict",
           tr("按当前地层预测井的相分类并保存井预测结果。"), "well_log_facies");

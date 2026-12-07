@@ -6,6 +6,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QCoreApplication>
 #include <QUuid>
 
 #include <algorithm>
@@ -116,7 +117,11 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
         // 井会让整批失败；逐井 capture 让坏井跳过、好井照聚。
         std::vector<paleo::data::CorrelationWellInput> capturedInputs;
         QStringList failedWells;
+        int captureIndex = 0;
         for (long long id : ids) {
+          ++captureIndex;
+          emit statusChanged(tr("聚类准备：正在读取井资料 %1/%2…").arg(captureIndex).arg(int(ids.size())));
+          QCoreApplication::processEvents();
           const auto onePlan = paleo::stratigraphy::planQuickInputs(service, {id}, d->preferred);
           paleo::data::CorrelationInputSnapshot one;
           std::string captureError;

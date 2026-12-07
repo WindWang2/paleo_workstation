@@ -69,6 +69,7 @@ OrchestratedSequence predictAnchoredSegments(
     diagnostic.referenceCycles = static_cast<int>(subref.cycles.size());
     diagnostic.method = prediction.method;
     diagnostic.refinement = refinement;
+    diagnostic.prediction = prediction;
     result.segments.push_back(std::move(diagnostic));
   }
   return result;

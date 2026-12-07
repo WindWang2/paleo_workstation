@@ -209,6 +209,38 @@ void applyAnchoredSequence(paleo::data::WellInterpretation &well,
         }), well.boundaries.end());
   }
 
+  // Positional evidence: merged positions map back to their segment boundary
+  // so drag-adjust snapping keeps candidate depths and confidence.
+  std::vector<QJsonObject> evidenceByPosition(orchestrated.depths.size());
+  {
+    std::size_t offset = 0;
+    for (std::size_t segmentIndex = 0; segmentIndex < orchestrated.segments.size(); ++segmentIndex) {
+      const auto &segment = orchestrated.segments[segmentIndex];
+      const auto count = segment.refinement.depths.size();
+      for (std::size_t j = 0; j < count; ++j) {
+        const std::size_t merged = offset + j;
+        if (merged >= orchestrated.depths.size() || evidenceByPosition[merged].isEmpty() == false)
+          continue;
+        QJsonObject evidence;
+        evidence["method"] = QString::fromStdString(segment.method);
+        evidence["selector"] = QString::fromStdString(segment.refinement.selected);
+        evidence["refined"] = segment.refinement.changed;
+        evidence["segmentIndex"] = static_cast<int>(segmentIndex);
+        if (j < segment.prediction.boundaries.size()) {
+          const auto &boundary = segment.prediction.boundaries[j];
+          evidence["confidence"] = boundary.confidence;
+          QJsonArray alternatives;
+          for (const auto &alternative : boundary.alternatives)
+            alternatives.append(QJsonObject{{"depth", alternative.depth},
+                                            {"probability", alternative.probability}});
+          evidence["alternatives"] = alternatives;
+        }
+        evidenceByPosition[merged] = evidence;
+      }
+      offset += count > 0 ? count - 1 : 0;
+    }
+  }
+
   std::vector<std::string> ids;
   for (std::size_t i = 0; i < orchestrated.depths.size(); ++i) {
     const double depth = orchestrated.depths[i];
@@ -230,6 +262,8 @@ void applyAnchoredSequence(paleo::data::WellInterpretation &well,
       boundary.source = "algorithm";
       boundary.status = "review";
       boundary.locked = false;
+      if (!evidenceByPosition[i].isEmpty())
+        boundary.evidenceJson = QJsonDocument(evidenceByPosition[i]).toJson(QJsonDocument::Compact).toStdString();
       ids.push_back(boundary.id);
       well.boundaries.push_back(std::move(boundary));
       continue;
@@ -242,6 +276,8 @@ void applyAnchoredSequence(paleo::data::WellInterpretation &well,
         boundary.originalMd = depth;
         boundary.source = "algorithm";
         boundary.status = "review";
+        if (!evidenceByPosition[i].isEmpty())
+          boundary.evidenceJson = QJsonDocument(evidenceByPosition[i]).toJson(QJsonDocument::Compact).toStdString();
         found = true;
         break;
       }

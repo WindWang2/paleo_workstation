@@ -22,6 +22,9 @@ struct SegmentDiagnostic {
   int referenceCycles = 0;
   std::string method;
   SequenceRefinement refinement;
+  // Baseline semi-Markov prediction of the segment; boundary confidences and
+  // alternatives are annotated against the un-refined path positions.
+  SequencePrediction prediction;
 };
 
 struct OrchestratedSequence {

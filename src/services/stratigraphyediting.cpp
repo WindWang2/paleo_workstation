@@ -58,6 +58,13 @@ void move(InterpretationDocument& d,long long id,const std::string& target,doubl
  auto& w=well(d,id);const auto old=boundary(w,target);
  if(std::abs(old.md-md)<1e-8)return;
  paleo::stratigraphy::moveBoundary(w,target,md);
+ // crosswell-links/v1: geometry edits demote confirmed links touching the
+ // boundary itself or any cycle using it as an endpoint.
+ {
+  std::vector<std::string> affected{target};
+  for(const auto& c:w.cycles)if(c.topBoundaryId==target||c.bottomBoundaryId==target)affected.push_back(c.id);
+  paleo::stratigraphy::reviewLinksForGeometryChange(d,id,affected,"boundary moved");
+ }
  if(regional(old.role))w.warnings.push_back("段界已修改，请复核相邻段并按需重新计算曲线与旋回");
  audit(d,target,"move_boundary",{{"md",old.md}},{{"md",md},{"locked",true}});
 }
@@ -110,7 +117,11 @@ void remove(InterpretationDocument& d,long long id,const std::string& target) {
  if(a->parentId!=z->parentId||a->segmentId!=z->segmentId)throw std::runtime_error("不能跨越三级层序或区域段界合并");
  a->bottomBoundaryId=z->bottomBoundaryId;if(a->direction!=z->direction)a->direction=0;
  a->templateIdentity.clear();a->templateVersion.clear();a->source="manual";a->status="review";const auto segment=a->segmentId;
+ const auto removedCycleId=z->id;
  w.cycles.erase(z);std::erase_if(w.boundaries,[&](const auto& x){return x.id==target;});
+ paleo::stratigraphy::markLinksDangling(d,id,{target,removedCycleId},"endpoint objects removed by cycle merge");
+ paleo::stratigraphy::reviewLinksForGeometryChange(d,id,{a->id},"cycle merged with neighbor");
+ paleo::stratigraphy::reconcileLinkEndpoints(d);
  staleCdmt(w,segment);audit(d,target,"merge_adjacent_cycles");
 }
 std::string confirm(InterpretationDocument& d,long long id,const std::string& target) {
@@ -125,6 +136,7 @@ std::string confirm(InterpretationDocument& d,long long id,const std::string& ta
   }else b=candidate;
   for(auto& s:w.series)s.status="stale";
  }else{b.locked=true;b.status="confirmed";}
+ if(adopted!=target)paleo::stratigraphy::reconcileLinkEndpoints(d);
  audit(d,adopted,"confirm_or_adopt_boundary");return adopted;
 }
 void cycle(InterpretationDocument& d,long long id,const std::string& target,const std::string& name,int level,int direction) {

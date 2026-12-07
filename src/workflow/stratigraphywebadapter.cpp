@@ -34,6 +34,24 @@ const paleo::data::InterpretationBoundary *boundaryNamed(
   return nullptr;
 }
 
+const paleo::data::InterpretationBoundary *boundaryById(
+    const paleo::data::WellInterpretation &well, const std::string &id) {
+  for (const auto &boundary : well.boundaries)
+    if (boundary.id == id)
+      return &boundary;
+  return nullptr;
+}
+
+// Cycle endpoint references are object ids; falling back to the name/role
+// alias keeps legacy fixtures (id == name) working without conflating the
+// namespace in production documents.
+const paleo::data::InterpretationBoundary *endpointBoundary(
+    const paleo::data::WellInterpretation &well, const std::string &id) {
+  if (const auto *boundary = boundaryById(well, id))
+    return boundary;
+  return boundaryNamed(well, id);
+}
+
 std::optional<std::pair<double, double>> frameOf(const paleo::data::WellInterpretation &well) {
   const auto *top = boundaryNamed(well, "T70");
   const auto *bottom = boundaryNamed(well, "T80");
@@ -62,8 +80,8 @@ std::vector<const paleo::data::InterpretationCycle *> orderedCycles(
     if (cycle.level == 4)
       cycles.push_back(&cycle);
   std::sort(cycles.begin(), cycles.end(), [&](const auto *left, const auto *right) {
-    const auto *a = boundaryNamed(well, left->topBoundaryId);
-    const auto *b = boundaryNamed(well, right->topBoundaryId);
+    const auto *a = endpointBoundary(well, left->topBoundaryId);
+    const auto *b = endpointBoundary(well, right->topBoundaryId);
     return a && b ? a->md < b->md : left->id < right->id;
   });
   return cycles;
@@ -102,8 +120,8 @@ std::vector<WellEvidence> collectWellEvidence(const paleo::data::InterpretationD
                           frame->first, frame->second, 96);
     std::vector<ManualCycle> manual;
     for (const auto *cycle : orderedCycles(*found)) {
-      const auto *top = boundaryNamed(*found, cycle->topBoundaryId);
-      const auto *bottom = boundaryNamed(*found, cycle->bottomBoundaryId);
+      const auto *top = endpointBoundary(*found, cycle->topBoundaryId);
+      const auto *bottom = endpointBoundary(*found, cycle->bottomBoundaryId);
       if (!top || !bottom || !(bottom->md > top->md))
         continue;
       manual.push_back({(bottom->md - top->md) / (frame->second - frame->first),
@@ -134,8 +152,8 @@ std::optional<ReferenceWell> makeReferenceWell(const paleo::data::WellInterpreta
   reference.formationTop = frame->first;
   reference.formationBottom = frame->second;
   for (const auto *cycle : orderedCycles(well)) {
-    const auto *top = boundaryNamed(well, cycle->topBoundaryId);
-    const auto *bottom = boundaryNamed(well, cycle->bottomBoundaryId);
+    const auto *top = endpointBoundary(well, cycle->topBoundaryId);
+    const auto *bottom = endpointBoundary(well, cycle->bottomBoundaryId);
     if (top && bottom)
       reference.cycles.push_back({cycle->id, top->md, bottom->md, cycle->direction});
   }
@@ -438,8 +456,8 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
     row.well = &*well;
     row.bank = FeatureBank(curveOf(*well));
     for (const auto &cycle : well->cycles) {
-      const auto *top = boundaryNamed(*well, cycle.topBoundaryId);
-      const auto *bottom = boundaryNamed(*well, cycle.bottomBoundaryId);
+      const auto *top = endpointBoundary(*well, cycle.topBoundaryId);
+      const auto *bottom = endpointBoundary(*well, cycle.bottomBoundaryId);
       if (!top || !bottom || !(bottom->md > top->md))
         continue;
       const std::string level = cycle.level == 3 ? "L3" : cycle.level == 4 ? "L4" : "local";

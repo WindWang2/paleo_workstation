@@ -17,6 +17,8 @@
 #include "algorithms/stratigraphy/routing.h"
 #include <paleo_stratigraphy/core.h>
 
+#include <optional>
+
 #include "algorithms/stratigraphy/normalize.h"
 #include "algorithms/stratigraphy/sequence_engine.h"
 #include "algorithms/stratigraphy/sequence_orchestration.h"
@@ -442,7 +444,7 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
   struct WellData {
     long long id = 0;
     const paleo::data::WellInterpretation *well = nullptr;
-    FeatureBank bank{CurveSeries{}};
+    std::optional<FeatureBank> bank;
     std::map<std::string, std::pair<std::vector<CrosswellInterval>, std::vector<std::string>>> levels;
   };
   std::vector<WellData> data;
@@ -454,7 +456,7 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
     WellData row;
     row.id = id;
     row.well = &*well;
-    row.bank = FeatureBank(curveOf(*well));
+    row.bank.emplace(curveOf(*well));
     for (const auto &cycle : well->cycles) {
       const auto *top = endpointBoundary(*well, cycle.topBoundaryId);
       const auto *bottom = endpointBoundary(*well, cycle.bottomBoundaryId);
@@ -529,7 +531,7 @@ QJsonObject computeCrosswell(paleo::data::InterpretationDocument &document,
       const auto &rightRows = rightLevel->second.first;
       if (leftRows.empty() || rightRows.empty())
         continue;
-      const auto alignment = orderedIntervalMatches(leftRows, rightRows, left.bank, right.bank);
+      const auto alignment = orderedIntervalMatches(leftRows, rightRows, *left.bank, *right.bank);
       for (const auto &match : alignment.matches) {
         const std::string &leftObject = leftLevel->second.second[static_cast<std::size_t>(match.left)];
         const std::string &rightObject = rightLevel->second.second[static_cast<std::size_t>(match.right)];

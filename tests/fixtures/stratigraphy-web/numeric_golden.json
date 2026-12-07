@@ -768,7 +768,7 @@
           730.5,
           930.0
         ],
-        "censoringActive": 0,
+        "censoringActive": false,
         "confidence": 0.27888718638635324,
         "method": "multiscale_pace_fischer_warp_prior_semimarkov_dtw_v4",
         "pathHypotheses": [
@@ -3904,7 +3904,7 @@
     },
     {
       "expected": {
-        "changed": 1,
+        "changed": true,
         "depths": [
           270.0,
           399.0,
@@ -3923,7 +3923,7 @@
           730.5,
           930.0
         ],
-        "censoringActive": 0,
+        "censoringActive": false,
         "pathHypotheses": [
           {
             "depthsMd": [
@@ -6051,7 +6051,7 @@
             "templateIndex": 4
           }
         ],
-        "bottomIsObservedLimit": 0,
+        "bottomIsObservedLimit": false,
         "cycles": [
           {
             "bottom": 320.0,

@@ -30,6 +30,8 @@ def sha256(path: Path) -> str:
 def clean(value):
     if isinstance(value, np.ndarray):
         return clean(value.tolist())
+    if isinstance(value, (np.bool_, bool)):
+        return bool(value)
     if isinstance(value, (np.floating, float)):
         number = float(value)
         return number if math.isfinite(number) else None

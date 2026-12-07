@@ -89,6 +89,7 @@ void TestStratigraphyWebAdapter::collectsEvidenceAndReference() {
 }
 
 void TestStratigraphyWebAdapter::appliesClusteringAndSequence() {
+  try {
   paleo::data::InterpretationDocument document;
   document.name = "test";
   document.wells = {well(1), well(2, 2.0)};
@@ -105,6 +106,9 @@ void TestStratigraphyWebAdapter::appliesClusteringAndSequence() {
   QVERIFY(crosswell.contains("conflicts"));
   const auto issues = paleo::stratigraphy::validateInterpretation(document.wells[1]);
   QVERIFY2(issues.empty(), issues.empty() ? "" : issues.front().c_str());
+  } catch (const std::exception &error) {
+    QFAIL(qPrintable(QStringLiteral("exception: %1").arg(QString::fromUtf8(error.what()))));
+  }
 }
 
 QTEST_GUILESS_MAIN(TestStratigraphyWebAdapter)

@@ -27,17 +27,26 @@ worktree `paleo_workstation-stratalign`，分支 `codex/stratigraphy-web-align`�
 - 构建环境注意：`build-env.local.sh` 的 PATH 条目必须用 `/c/...` 形式
   （`C:/...` 会被 MSYS 错误转换导致 freexl 的 powershell 找不到 cl.exe）。
 
+## 第二轮完成（编排 + 连井格式）
+
+7. **adapter 锚点分段编排**（`sequence_orchestration.{h,cpp}` +
+   `stratigraphywebadapter_anchor.cpp`）：predictAnchoredSegments 逐锚点段
+   硬约束预测+refine+拼接；buildAnchoredSequencePlan 实现保护点校验
+   （计数不符/链不连续/保护点无模板序位/框架切穿旋回全部拒绝）；
+   applyAnchoredSequence 对象复用（锚点深度复用、计数匹配时内部链 id 复用、
+   他级端点排除、孤儿 webseq 清理保留复用候选）、证据回写保拖动吸附。
+8. **stratigraphy-web/crosswell-links/v1 持久化格式**：SDK 文档对象 +
+   序列化（schema 3 条件升级、旧版显式拒绝）、文档校验、生命周期
+   （编辑降级/删除 dangling/复活/reconcile）、人工编辑接线（move/merge/adopt）。
+   格式文档 `docs/stratigraphy-web-crosswell-links-v1.md`。
+9. **computeCrosswell 重写**：持久 link 对象、L3/L4/local 多层级、
+   MST 井序（坐标齐全）或给定顺序、review 算法连接替换、manual/confirmed
+   永不重写、对象 id 派生稳定连接 id。
+10. **旋回端点解析修复**：按对象 id 查找（生产 uuid id 不再落空）。
+
 ## 未完成（按优先级）
 
-1. **全量构建 + ctest 验证**（后台构建完成后）。
-2. **adapter 锚点分段编排**（todo 6）：makeSequenceInput 目前整段单框架；
-   需按 Web `internal_cycles` 锚点排序、逐段预测+refine、拼接、对象复用
-   （len 匹配复用 cycle id、同深度复用 boundary id、replaceCycleIds、
-   bottomIsObservedLimit）。
-3. **连井 link 持久化格式 v1**（todo 7，用户明确要求）：设计已核清 Web 语义
-   ——link={id, left/right{wellId,type,objectId|depth}, status review/confirmed,
-   source algorithm/manual, score, controlOffset, locked, dangling, reviewReason}，
-   编辑失效降级 review、对象删除保留 dangling、人工优先+弯折路由。
-   Paleo 需新增 schema 版本化持久模型并接 WellSectionPanel。
-4. **连井 MST 井序 + L3/L4/local 多层级**（todo 8）。
-5. sequencePayload 写入 refine 诊断与引擎版本指纹。
+1. **ctest 全组对拍验证**（最终增量构建完成后）。
+2. **WellSectionPanel 消费持久连接**（按 link 对象绘制、人工改接写回
+   controlOffset、manual 优先路由）——目前是数据层完整、渲染层未接。
+3. sequencePayload 写入引擎版本指纹；28 井黄金按需重生成覆盖 refine。

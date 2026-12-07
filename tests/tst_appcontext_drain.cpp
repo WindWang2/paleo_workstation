@@ -13,7 +13,32 @@ class TestAppContextDrain : public QObject
   Q_OBJECT
 private slots:
   void stuckWorkerKeepsServicesAlive();
+  void serviceGraphBuildsWithoutMainWindow();
 };
+
+void TestAppContextDrain::serviceGraphBuildsWithoutMainWindow()
+{
+  AppContext ctx(QStringLiteral("/usr"));
+  QVERIFY2(ctx.ready(), "AppContext failed to bring up QgisRuntime");
+  // #973：业务依赖图由组装根独立构建，不依赖 PaleoMainWindow。
+  QVERIFY(ctx.projectSvc());
+  QVERIFY(ctx.layerSvc());
+  QVERIFY(ctx.processingSvc());
+  QVERIFY(ctx.editingSvc());
+  QVERIFY(ctx.store());
+  QVERIFY(ctx.manifest());
+  QVERIFY(ctx.importSvc());
+  QVERIFY(ctx.taskSvc());
+  QVERIFY(ctx.previewDoc());
+  QVERIFY(ctx.seismicTaskSvc());
+  QVERIFY(ctx.predictionWf());
+  QVERIFY(ctx.constraintWf());
+  QVERIFY(ctx.compositionWf());
+  QVERIFY(ctx.validationWf());
+  QVERIFY(ctx.mappingWorkbench());
+  QVERIFY(ctx.versionStore());
+  QVERIFY(ctx.versionCtl());
+}
 
 void TestAppContextDrain::stuckWorkerKeepsServicesAlive()
 {

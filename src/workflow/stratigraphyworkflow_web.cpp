@@ -107,11 +107,19 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
       paleo::data::DataService service;
       std::string openError;
       if (service.openProjectReadOnly(d->path.toStdString(), openError)) {
-        const auto plan = paleo::stratigraphy::planQuickInputs(service, ids, d->preferred);
-        paleo::data::CorrelationInputSnapshot snapshot;
-        std::string captureError;
-        if (service.captureCorrelationInputs(plan.request, snapshot, captureError, {})) {
-          for (const auto &input : snapshot.wells) {
+        // 逐井隔离捕获：captureCorrelationInputs 是全有或全无的——一口无资料
+        // 井会让整批失败；逐井 capture 让坏井跳过、好井照聚。
+        std::vector<paleo::data::CorrelationWellInput> capturedInputs;
+        for (long long id : ids) {
+          const auto onePlan = paleo::stratigraphy::planQuickInputs(service, {id}, d->preferred);
+          paleo::data::CorrelationInputSnapshot one;
+          std::string captureError;
+          if (service.captureCorrelationInputs(onePlan.request, one, captureError, {}))
+            for (auto &w : one.wells)
+              capturedInputs.push_back(std::move(w));
+        }
+        {
+          for (const auto &input : capturedInputs) {
             auto found = std::find_if(preview.wells.begin(), preview.wells.end(),
                 [&](const auto &w) { return w.wellId == input.wellId; });
             if (found != preview.wells.end())
@@ -127,6 +135,18 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
       }
     }
     const auto runId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    // 证据为空时给出可操作提示，而非裸抛矩阵错误——引导用户排查资料。
+    {
+      size_t usable = 0;
+      for (const auto &well : preview.wells)
+        for (long long id : ids)
+          if (well.wellId == id && !well.input.log.axis.empty())
+            ++usable;
+      if (usable < 2) {
+        emit statusChanged(tr("可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线").arg(usable));
+        return {};
+      }
+    }
     paleo::stratigraphy_web::computeClustering(preview, ids, method, count,
                                                sensitivity, runId);
     return preview.clusterings.back();

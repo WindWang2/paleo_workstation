@@ -65,7 +65,24 @@ void StratigraphyPage::showAlgorithms() {
 }
 void StratigraphyPage::showDiagnostics() {
  const auto& doc=m_workflow->document();QStringList text{tr("MD 井道显示不需要时深或测斜；未选择关系的提示仅影响井震联合计算，不表示原始资料不存在。")};
- for(const auto& w:doc.wells){text.append(QString::fromStdString(w.name));for(const auto& warning:w.warnings)text.append(QString::fromStdString(warning));}
+ {
+  // 聚合去重：同一警告在几十上百口井重复出现时，压成一行+井数+代表井名，
+  // 不再逐井平铺刷屏（#A 修复）；无问题的井不再占行。
+  QHash<QString,QPair<int,QStringList>> grouped;
+  for(const auto& w:doc.wells){
+   QStringList seen;
+   for(const auto& warning:w.warnings){
+    const QString message=QString::fromStdString(warning);
+    if(seen.contains(message))continue;
+    seen.append(message);
+    auto& entry=grouped[message];entry.first++;
+    if(entry.second.size()<5)entry.second.append(QString::fromStdString(w.name));
+   }
+  }
+  if(grouped.isEmpty())text.append(tr("（无资料或计算警告）"));
+  else for(auto it=grouped.constBegin();it!=grouped.constEnd();++it)
+   text.append(tr("【%1 口井】%2——%3").arg(it.value().first).arg(it.value().second.join(tr("、"))).arg(it.key()));
+ }
  for(const auto& run:doc.runs){text.append(QString::fromStdString(run.kind+" · "+run.status));text.append(QString::fromStdString(run.parametersJson));text.append(QString::fromStdString(run.diagnosticsJson));}
  QDialog dialog(this);dialog.setWindowTitle(tr("资料与计算诊断"));paleo::ui_detail::resizeWithinScreen(&dialog,QSize(850,600));auto* layout=new QVBoxLayout(&dialog);auto* view=new QPlainTextEdit(&dialog);view->setReadOnly(true);view->setPlainText(text.join('\n'));layout->addWidget(view);acceptButtons(dialog,layout);dialog.exec();
 }

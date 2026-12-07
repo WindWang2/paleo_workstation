@@ -1,5 +1,5 @@
 // 层：功能
-#include "stratigraphywebadapter_internal.h"
+#include "stratigraphywebanchor.h"
 #include "stratigraphyworkflow_state.h"
 
 #include <QJsonArray>
@@ -10,7 +10,9 @@
 #include <cmath>
 #include <set>
 
+#include "algorithms/stratigraphy/sequence_engine.h"
 #include "algorithms/stratigraphy/sequence_orchestration.h"
+#include "algorithms/stratigraphy/sequence_refinement.h"
 
 namespace paleo::stratigraphy_web {
 

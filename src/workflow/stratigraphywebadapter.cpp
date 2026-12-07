@@ -22,6 +22,7 @@
 #include "algorithms/stratigraphy/normalize.h"
 #include "algorithms/stratigraphy/sequence_engine.h"
 #include "algorithms/stratigraphy/sequence_orchestration.h"
+#include "algorithms/stratigraphy/sequence_refinement.h"
 
 namespace paleo::stratigraphy_web {
 namespace {

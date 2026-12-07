@@ -1,6 +1,7 @@
 // 层：视图
 #include "stratigraphypage.h"
 #include "../../workflow/stratigraphyworkflow.h"
+#include "../../workflow/stratigraphysectionlinks.h"
 #include "../wellcomposite/multiwellview.h"
 #include "../paleotheme.h"
 #include <paleo_data/interpretation.h>
@@ -73,6 +74,34 @@ void StratigraphyPage::refreshPreview() {
    }
    curve->setCurves(values);
   }
+ }
+ // stratigraphy-web/crosswell-links/v1 consumption: resolve the persistent
+ // document links of every adjacent well pair into overlay display geometry.
+ // Pairs without persistent links keep the legacy same-name fallback inside
+ // the overlay; manual/confirmed/dangling styling is decided there.
+ {
+  QVector<CorrelationLinkSet> sets;
+  qlonglong previousWell=0;bool havePrevious=false;
+  for(int i=0;i<m_section->slotCount();++i)if(auto* panel=m_section->panelAt(i)) {
+   const qlonglong well=panel->property("wellId").toLongLong();
+   if(well&&havePrevious) {
+    const auto resolved=paleo::stratigraphy_web::resolveSectionLinks(
+        m_workflow->document(),previousWell,well);
+    if(!resolved.empty()) {
+     CorrelationLinkSet set;set.leftWellId=previousWell;set.rightWellId=well;
+     for(const auto& link:resolved) {
+      CorrelationLinkDisplay row;
+      row.leftMd=link.leftMd;row.rightMd=link.rightMd;row.name=link.name;
+      row.status=link.status;row.source=link.source;row.level=link.level;
+      row.controlOffset=link.controlOffset;row.dangling=link.dangling;row.linkId=link.linkId;
+      set.links.append(row);
+     }
+     sets.append(set);
+    }
+   }
+   if(well){previousWell=well;havePrevious=true;}
+  }
+  m_section->setCorrelationLinkSets(sets);
  }
  m_section->setDatumMarker(m_flatten->currentData().toString());
  m_section->setLinkScroll(true);

@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPainter>
+#include <QPainterPath>
 #include <QResizeEvent>
 #include <QSplitter>
 #include <QVBoxLayout>
@@ -61,6 +62,69 @@ public:
       WellCompositeCanvas *lc = left.first->canvas();
       WellCompositeCanvas *rc = right.first->canvas();
 
+      // stratigraphy-web/crosswell-links/v1 consumption: a well pair carrying
+      // persistent links draws exactly those (the durable model is
+      // authoritative); pairs without any fall back to same-name matching.
+      const qlonglong leftId = left.first->property("wellId").toLongLong();
+      const qlonglong rightId = right.first->property("wellId").toLongLong();
+      const CorrelationLinkSet *set =
+          (leftId && rightId) ? m_owner->correlationLinkSet(leftId, rightId) : nullptr;
+      if (set && !set->links.isEmpty())
+      {
+        const double gapWidth = double(right.second.left() - left.second.right());
+        for (const auto &link : set->links)
+        {
+          if (link.leftMd < lc->visibleTopDepth() || link.leftMd > lc->visibleBottomDepth())
+            continue;
+          if (link.rightMd < rc->visibleTopDepth() || link.rightMd > rc->visibleBottomDepth())
+            continue;
+          const qreal y1 = left.second.top() + lc->depthToY(link.leftMd);
+          const qreal y2 = right.second.top() + rc->depthToY(link.rightMd);
+          const QPointF start(left.second.right(), y1);
+          const QPointF end(right.second.left(), y2);
+
+          // DESIGN.md tokens: warning #F29900 = 待复核；error #E53935 = 阻断
+          // 不一致（悬挂端点——对象已删但连接保留，绝不静默丢）；确认连接
+          // 沿用既有对比线 #B45309。manual 加粗表达人工优先级。
+          QColor color(QStringLiteral("#B45309"));
+          Qt::PenStyle style = Qt::SolidLine;
+          double width = 1.4;
+          if (link.status == QLatin1String("review"))
+          {
+            color = QColor(QStringLiteral("#F29900"));
+            style = Qt::DashDotLine;
+          }
+          if (link.dangling)
+          {
+            color = QColor(QStringLiteral("#E53935"));
+            style = Qt::DashLine;
+          }
+          if (link.source == QLatin1String("manual"))
+          {
+            style = Qt::SolidLine; // manual intent is never dashed by status alone
+            width += 0.6;
+            if (link.dangling)
+              style = Qt::DashLine;
+          }
+          p.setPen(QPen(color, width, style));
+
+          if (std::abs(link.controlOffset) > 1e-9)
+          {
+            // controlOffset: manual routing bend as a fraction of the gap
+            // width, applied to the quadratic control point at mid-height.
+            QPainterPath path(start);
+            const QPointF control((start.x() + end.x()) * 0.5 + link.controlOffset * gapWidth,
+                                  (start.y() + end.y()) * 0.5);
+            path.quadTo(control, end);
+            p.drawPath(path);
+          }
+          else
+            p.drawLine(start, end);
+        }
+        continue;
+      }
+
+      p.setPen(QPen(QColor(QStringLiteral("#B45309")), 1.4, Qt::DashDotLine));
       for (const auto &lm : lc->markerLines())
       {
         for (const auto &rm : rc->markerLines())
@@ -282,6 +346,22 @@ void MultiWellView::onPanelViewportChanged(double top, double bottom, double spa
   }
   m_syncingScroll = false;
   m_overlay->update();
+}
+
+void MultiWellView::setCorrelationLinkSets(const QVector<CorrelationLinkSet> &sets)
+{
+  m_linkSets = sets;
+  if (m_overlay)
+    m_overlay->update();
+}
+
+const CorrelationLinkSet *MultiWellView::correlationLinkSet(qlonglong leftWellId,
+                                                            qlonglong rightWellId) const
+{
+  for (const auto &set : m_linkSets)
+    if (set.leftWellId == leftWellId && set.rightWellId == rightWellId)
+      return &set;
+  return nullptr;
 }
 
 QVector<QPair<QString, QString>> MultiWellView::correlationPairs() const

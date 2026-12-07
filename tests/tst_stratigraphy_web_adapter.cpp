@@ -5,6 +5,7 @@
 
 #include "workflow/stratigraphywebadapter.h"
 #include "workflow/stratigraphywebadapter_internal.h"
+#include "workflow/stratigraphysectionlinks.h"
 
 #include <cmath>
 
@@ -70,6 +71,7 @@ class TestStratigraphyWebAdapter : public QObject {
 private slots:
   void collectsEvidenceAndReference();
   void appliesClusteringAndSequence();
+  void resolvesPersistentSectionLinks();
 };
 
 void TestStratigraphyWebAdapter::collectsEvidenceAndReference() {
@@ -109,6 +111,97 @@ void TestStratigraphyWebAdapter::appliesClusteringAndSequence() {
   } catch (const std::exception &error) {
     QFAIL(qPrintable(QStringLiteral("exception: %1").arg(QString::fromUtf8(error.what()))));
   }
+}
+
+void TestStratigraphyWebAdapter::resolvesPersistentSectionLinks() {
+  paleo::data::InterpretationDocument document;
+  document.wells = {well(1), well(2, 2.0)};
+
+  // cycles endpoint: resolves to the cycle's top boundary depth.
+  paleo::data::InterpretationLink cycleLink;
+  cycleLink.id = "weblink-c0-c0";
+  cycleLink.left.wellId = 1;
+  cycleLink.left.type = "cycles";
+  cycleLink.left.objectId = "c0";
+  cycleLink.right.wellId = 2;
+  cycleLink.right.type = "cycles";
+  cycleLink.right.objectId = "c0";
+  cycleLink.status = "confirmed";
+  cycleLink.source = "algorithm";
+  cycleLink.score = 0.8;
+  document.links.push_back(cycleLink);
+
+  // free-depth manual endpoint with a routing bend.
+  paleo::data::InterpretationLink manualLink;
+  manualLink.id = "manual-1";
+  manualLink.left.wellId = 1;
+  manualLink.left.type = "depth";
+  manualLink.left.depth = 150.0;
+  manualLink.right.wellId = 2;
+  manualLink.right.type = "boundaries";
+  manualLink.right.objectId = "m";
+  manualLink.status = "confirmed";
+  manualLink.source = "manual";
+  manualLink.controlOffset = 0.3;
+  document.links.push_back(manualLink);
+
+  // dangling endpoint: object id does not exist anymore.
+  paleo::data::InterpretationLink danglingLink;
+  danglingLink.id = "gone-1";
+  danglingLink.left.wellId = 1;
+  danglingLink.left.type = "cycles";
+  danglingLink.left.objectId = "deleted-cycle";
+  danglingLink.right.wellId = 2;
+  danglingLink.right.type = "cycles";
+  danglingLink.right.objectId = "c1";
+  danglingLink.status = "review";
+  danglingLink.source = "algorithm";
+  document.links.push_back(danglingLink);
+
+  const auto resolved = paleo::stratigraphy_web::resolveSectionLinks(document, 1, 2);
+  QCOMPARE(resolved.size(), std::size_t(3));
+
+  // Sorted by leftMd: c0 top = 100 first, manual 150 second, dangling last
+  // (its left endpoint is unresolvable → NaN sorts behind by construction of
+  // the comparator on finite values; only relative order of the first two is
+  // asserted strictly).
+  const auto &first = resolved.front();
+  QCOMPARE(first.linkId, QStringLiteral("weblink-c0-c0"));
+  QCOMPARE(first.leftMd, 100.0);   // cycle c0 top boundary T70 at 100
+  QCOMPARE(first.rightMd, 100.0);
+  QCOMPARE(first.status, QStringLiteral("confirmed"));
+  QCOMPARE(first.source, QStringLiteral("algorithm"));
+  QVERIFY(!first.dangling);
+
+  bool sawManual = false;
+  bool sawDangling = false;
+  for (const auto &row : resolved) {
+    if (row.linkId == QLatin1String("manual-1")) {
+      sawManual = true;
+      QCOMPARE(row.leftMd, 150.0);   // free depth verbatim
+      QCOMPARE(row.rightMd, 150.0);  // boundary object "m" at 150
+      QCOMPARE(row.controlOffset, 0.3);
+      QCOMPARE(row.source, QStringLiteral("manual"));
+      QVERIFY(!row.dangling);
+    }
+    if (row.linkId == QLatin1String("gone-1")) {
+      sawDangling = true;
+      QVERIFY(row.dangling);
+      QVERIFY(!std::isfinite(row.leftMd));
+      QCOMPARE(row.rightMd, 150.0);  // cycle c1 top boundary "m" at 150
+    }
+  }
+  QVERIFY(sawManual);
+  QVERIFY(sawDangling);
+
+  // Reverse orientation resolves with endpoints swapped into display order.
+  const auto reversed = paleo::stratigraphy_web::resolveSectionLinks(document, 2, 1);
+  QCOMPARE(reversed.size(), std::size_t(3));
+  QCOMPARE(reversed.front().linkId, QStringLiteral("weblink-c0-c0"));
+  QCOMPARE(reversed.front().leftMd, 100.0);
+
+  // Unrelated well pairs resolve empty.
+  QVERIFY(paleo::stratigraphy_web::resolveSectionLinks(document, 1, 99).empty());
 }
 
 QTEST_GUILESS_MAIN(TestStratigraphyWebAdapter)

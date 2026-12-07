@@ -2,6 +2,7 @@
 target_sources(paleo_store PRIVATE src/metadata/stratigraphywebstore.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebadapter.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebadapter_anchor.cpp)
+target_sources(paleo_workflow PRIVATE src/workflow/stratigraphysectionlinks.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebworkflow.cpp)
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_web.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_web.cpp)

@@ -738,6 +738,7 @@
     "src/workflow/stratigraphygeometry.cpp",
     "src/workflow/stratigraphywebadapter.cpp",
     "src/workflow/stratigraphywebadapter_anchor.cpp",
+    "src/workflow/stratigraphysectionlinks.cpp",
     "src/workflow/stratigraphywebworkflow.cpp",
     "src/workflow/stratigraphyworkflow.cpp",
     "src/workflow/stratigraphyworkflow.h",

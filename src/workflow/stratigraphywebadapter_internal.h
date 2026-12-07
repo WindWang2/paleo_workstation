@@ -9,17 +9,12 @@
 #include <vector>
 
 #include "algorithms/stratigraphy/clustering.h"
-#include <paleo_data/interpretation.h>
+// #970: complete paleo_data types arrive through the sanctioned SDK service
+// entry, never a direct paleo_data include in workflow-layer headers.
+#include <paleo_stratigraphy/core.h>
 
 #include "algorithms/stratigraphy/sequence_engine.h"
 #include "algorithms/stratigraphy/sequence_orchestration.h"
-
-namespace paleo::data {
-struct InterpretationClustering;
-struct InterpretationCycle;
-struct InterpretationDocument;
-struct WellInterpretation;
-}
 
 namespace paleo::stratigraphy_web {
 

@@ -49,5 +49,27 @@ InterpretationLink {
   L3/L4/local 多层级 `ordered_interval_matches`；连接 id 由端点对象 id
   派生（`weblink-<left>-<right>`），跨运行稳定；payload 携带
   `schema/ordering/createdLinkCount/persistedLinkCount`。
-- 剖面图渲染消费持久连接（待办：WellSectionPanel 按 link 对象绘制，
-  人工改接写回 controlOffset，manual 优先）。
+
+## 消费链路（已实现）
+
+- **解析**：`workflow/stratigraphysectionlinks.cpp` 的
+  `resolveSectionLinks(document, leftWellId, rightWellId)` 把持久连接解析
+  成显示几何——cycles 端点取旋回顶界深度、boundaries 端点取当前 md、
+  depth 端点自由深度原样；对象缺失按 dangling 保留（绝不静默丢）；
+  NaN 端点排尾保持严格弱序；同深 manual 优先。
+- **渲染**：地层对比页 MultiWellView overlay（`setCorrelationLinkSets`）。
+  任一井对存在持久连接即不再回退同名标志层匹配——持久模型权威；
+  无持久连接的井对保持 legacy 行为。样式按 DESIGN.md token：
+  review = warning `#F29900` 点划线；dangling = error `#E53935` 虚线；
+  confirmed 沿用 `#B45309`；manual 实线加粗（人工优先级）；
+  `controlOffset` 按缝宽比例弯折二次贝塞尔控制点。
+- **编辑生命周期**：界面拖动/属性改深（move/properties 共用
+  demoteLinksForBoundaryMove）→ 触及连接降级 review；旋回合并 →
+  被删对象连接 dangling + 幸存侧降级；算法重算 → reconcile 复活/悬挂。
+
+## 剩余缺口
+
+- 交互式人工改接（拖出新手动连接、拖拽调整 controlOffset 弯折量）尚未
+  实现——overlay 当前鼠标透明，渲染消费与生命周期已闭环，写回路径只
+  覆盖几何编辑触发的降级/悬挂/复活。手动连接的创建入口属新增交互
+  特性，不在 Web 对齐口径内。

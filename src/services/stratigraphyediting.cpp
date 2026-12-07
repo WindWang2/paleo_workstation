@@ -52,25 +52,28 @@ void rebuild(WellInterpretation& w,const std::string& segment) {
   c.topBoundaryId=bs[i-1]->id;c.bottomBoundaryId=bs[i]->id;c.source="manual";c.status="review";w.cycles.push_back(c);
  }
 }
+void demoteLinksForBoundaryMove(InterpretationDocument& d,long long wellId,
+                                const WellInterpretation& w,const std::string& target) {
+ // crosswell-links/v1: geometry edits demote confirmed links touching the
+ // boundary itself or any cycle using it as an endpoint.
+ std::vector<std::string> affected{target};
+ for(const auto& c:w.cycles)if(c.topBoundaryId==target||c.bottomBoundaryId==target)affected.push_back(c.id);
+ paleo::stratigraphy::reviewLinksForGeometryChange(d,wellId,affected,"boundary moved");
+}
 }
 namespace paleo::stratigraphy_edit {
 void move(InterpretationDocument& d,long long id,const std::string& target,double md) {
  auto& w=well(d,id);const auto old=boundary(w,target);
  if(std::abs(old.md-md)<1e-8)return;
  paleo::stratigraphy::moveBoundary(w,target,md);
- // crosswell-links/v1: geometry edits demote confirmed links touching the
- // boundary itself or any cycle using it as an endpoint.
- {
-  std::vector<std::string> affected{target};
-  for(const auto& c:w.cycles)if(c.topBoundaryId==target||c.bottomBoundaryId==target)affected.push_back(c.id);
-  paleo::stratigraphy::reviewLinksForGeometryChange(d,id,affected,"boundary moved");
- }
+ demoteLinksForBoundaryMove(d,id,w,target);
  if(regional(old.role))w.warnings.push_back("段界已修改，请复核相邻段并按需重新计算曲线与旋回");
  audit(d,target,"move_boundary",{{"md",old.md}},{{"md",md},{"locked",true}});
 }
 void properties(InterpretationDocument& d,long long id,const std::string& target,double md,
                 const std::string& name,bool locked) {
- auto& w=well(d,id);if(std::abs(boundary(w,target).md-md)>1e-8)paleo::stratigraphy::moveBoundary(w,target,md);
+ auto& w=well(d,id);
+ if(std::abs(boundary(w,target).md-md)>1e-8){paleo::stratigraphy::moveBoundary(w,target,md);demoteLinksForBoundaryMove(d,id,w,target);}
  auto& b=boundary(w,target);if(!b.role.empty()&&b.role!="cycle")b.name=b.role;else if(!name.empty())b.name=name;
  b.locked=locked;audit(d,target,"edit_boundary",{},{{"md",md},{"name",QString::fromStdString(b.name)},{"locked",locked}});
 }

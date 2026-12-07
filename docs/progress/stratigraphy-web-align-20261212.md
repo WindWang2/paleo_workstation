@@ -44,9 +44,30 @@ worktree `paleo_workstation-stratalign`，分支 `codex/stratigraphy-web-align`�
    永不重写、对象 id 派生稳定连接 id。
 10. **旋回端点解析修复**：按对象 id 查找（生产 uuid id 不再落空）。
 
-## 未完成（按优先级）
+## 第三轮完成（验证闭环 + 渲染消费）
 
-1. **ctest 全组对拍验证**（最终增量构建完成后）。
-2. **WellSectionPanel 消费持久连接**（按 link 对象绘制、人工改接写回
-   controlOffset、manual 优先路由）——目前是数据层完整、渲染层未接。
-3. sequencePayload 写入引擎版本指纹；28 井黄金按需重生成覆盖 refine。
+11. **ctest 全组 9/9 通过**（numeric/cluster/spatial/sequence/crosswell/
+    store/adapter/workflow/real）。修复 FeatureBank 默认成员初始化即抛、
+    黄金布尔序列化（Python bool 是 int 子类）、旋回端点按 id 解析。
+    测试 DLL 解析序：osgeo4w apps/qgis/bin + apps/Qt6/bin + bin。
+12. **28 井真实黄金 refine 口径闭合**：生成器对每井 predict 后跑
+    refine_internal_path（PredictionConfig 默认），C++ 侧
+    refineSequencePath 逐值对拍——8/28 井小波重选改径，
+    selector/pathCount/changed/深度全部一致，7.7 秒。
+13. **properties() 深度编辑接线降级**（与 move 共用
+    demoteLinksForBoundaryMove）。
+14. **渲染消费闭环**：resolveSectionLinks（workflow 解析器）+
+    MultiWellView overlay 持久连接绘制——持久连接权威的井对不再回退
+    同名匹配；review/dangling/manual/controlOffset 样式按 DESIGN.md
+    token；resolver/overlay 均有测试。
+15. **paleo-data-include 闸门合规**：workflow 新头文件改走
+    paleo_stratigraphy/core.h sanctioned 入口（#970）。
+
+## 剩余缺口（诚实清单）
+
+1. 交互式人工改接（拖出手动连接、交互调 controlOffset）未实现——
+   overlay 鼠标透明；写回路径覆盖几何编辑降级/悬挂/复活，不含手动
+   连接创建。属新增交互特性，非 Web 对齐口径。
+2. sequencePayload 未写引擎版本指纹。
+3. 编辑服务 link 生命周期目前靠编译验证 + SDK 单测，缺 services 层
+   直接集成测试（move/properties/merge 的降级/悬挂断言）。

@@ -30,6 +30,32 @@ namespace WellComposite
 
 class WellSelectionDialog;
 
+// Persistent crosswell link display geometry (stratigraphy-web/crosswell-links/v1
+// consumption). The workflow resolver converts document links into this plain
+// view struct; the overlay draws them instead of same-name marker matching
+// whenever a well pair carries any persistent links. Depths are MD per well,
+// matching the panel canvases' marker depth domain.
+struct CorrelationLinkDisplay
+{
+  double leftMd = 0.0;
+  double rightMd = 0.0;
+  QString name;          // display identity
+  QString status;        // review | confirmed
+  QString source;        // algorithm | manual
+  QString level;         // L3 | L4 | local
+  double controlOffset = 0.0; // manual routing bend, fraction of gap width
+  bool dangling = false; // endpoint object deleted — warn, never silently drop
+  QString linkId;        // persistent object id (edit back-reference)
+};
+
+// Persistent links for one adjacent well pair (document well ids).
+struct CorrelationLinkSet
+{
+  qlonglong leftWellId = 0;
+  qlonglong rightWellId = 0;
+  QVector<CorrelationLinkDisplay> links;
+};
+
 class MultiWellView : public QWidget
 {
   Q_OBJECT
@@ -66,6 +92,15 @@ public:
   // D5.3 correlation lines 开关
   void setShowCorrelationLines(bool on);
   bool showCorrelationLines() const { return m_showCorrelation; }
+
+  // 持久连井连接（crosswell-links/v1）：按文档井 id 对键控。任一井对存
+  // 在持久连接时，overlay 对该井对只画持久连接（数据模型权威），不再回
+  // 退同名标志层匹配；无持久连接的井对保持 legacy 行为。空数组 = 清除。
+  void setCorrelationLinkSets(const QVector<CorrelationLinkSet> &sets);
+  void clearCorrelationLinkSets() { setCorrelationLinkSets({}); }
+  // 查询某井对的持久连接（overlay 绘制/测试观察）；无 → nullptr。
+  const CorrelationLinkSet *correlationLinkSet(qlonglong leftWellId,
+                                               qlonglong rightWellId) const;
   // 同名标志层连线对（测试观察）：((井A, 名), (井B, 名)) 屏幕连线由 overlay 画
   QVector<QPair<QString, QString>> correlationPairs() const;
 
@@ -105,6 +140,7 @@ private:
   QStringList m_availableWells;
   QStringList m_selectedWells;
   QList<WellCompositePanel *> m_panels; // 槽位数组（可含 nullptr）
+  QVector<CorrelationLinkSet> m_linkSets; // 持久连井连接（键 = 文档井 id 对）
   // D.8 当前布局在用的占位标签（relayout 每轮重建，旧标签出布局后即删）
   QList<QLabel *> m_placeholders;
   QWidget *m_overlay = nullptr;

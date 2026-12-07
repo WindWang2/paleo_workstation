@@ -101,6 +101,31 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
   try {
     auto preview = d->document;
     const std::vector<long long> ids(wellIds.begin(), wellIds.end());
+    // 聚类是流程第一步，不依赖加载/划分状态：直接从数据服务捕获曲线输入，
+    // 覆写到预览副本——文档未加载的井也能聚；已有解释的井保留旋回证据。
+    {
+      paleo::data::DataService service;
+      std::string openError;
+      if (service.openProjectReadOnly(d->path.toStdString(), openError)) {
+        const auto plan = paleo::stratigraphy::planQuickInputs(service, ids, d->preferred);
+        paleo::data::CorrelationInputSnapshot snapshot;
+        std::string captureError;
+        if (service.captureCorrelationInputs(plan.request, snapshot, captureError, {})) {
+          for (const auto &input : snapshot.wells) {
+            auto found = std::find_if(preview.wells.begin(), preview.wells.end(),
+                [&](const auto &w) { return w.wellId == input.wellId; });
+            if (found != preview.wells.end())
+              found->input = input;
+            else {
+              paleo::data::WellInterpretation well;
+              well.wellId = input.wellId;
+              well.input = input;
+              preview.wells.push_back(std::move(well));
+            }
+          }
+        }
+      }
+    }
     const auto runId = QUuid::createUuid().toString(QUuid::WithoutBraces);
     paleo::stratigraphy_web::computeClustering(preview, ids, method, count,
                                                sensitivity, runId);

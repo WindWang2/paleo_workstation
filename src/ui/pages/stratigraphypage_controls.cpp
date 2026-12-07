@@ -18,7 +18,10 @@
 #include <QSignalBlocker>
 #include <QTableWidget>
 void StratigraphyPage::buildActions(QBoxLayout* layout) {
- auto* row=new QHBoxLayout;layout->addLayout(row);
+ // ribbon 承载全部命令：按钮行收进不可见容器——对象保留作命令实现
+ auto* rowHolder=new QWidget(this);rowHolder->setVisible(false);
+ auto* row=new QHBoxLayout(rowHolder);
+
  const auto button=[this,row](const QString& text,const char* name,const auto& fn){auto* b=new QPushButton(text,this);b->setObjectName(QLatin1String(name));row->addWidget(b);connect(b,&QPushButton::clicked,this,fn);return b;};
  auto* load=button(tr("加载井道图"),"loadCorrelationWells",[this]{if(confirmReplace())m_workflow->loadWells(selectedWells());});
  // Web 对齐引导式流程（workspace 六步的原生映射）：主行即流程顺序——
@@ -69,6 +72,9 @@ cluster->setToolTip(tr("第一步：按相似性把井分组——同组的井�
 }
 
 // ---- ribbon 命令面实现（与按钮行共享同一代码路径） ----
+void StratigraphyPage::cmdPressButton(const QString& objectName) {
+ if(auto* b=findChild<QPushButton*>(objectName))b->click();
+}
 void StratigraphyPage::cmdDivideSequences() {
  m_workflow->calculate(selectedWells(),true,m_scope->currentData().toString());
 }

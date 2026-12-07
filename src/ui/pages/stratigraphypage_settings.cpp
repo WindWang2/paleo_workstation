@@ -44,14 +44,7 @@ void StratigraphyPage::showGeometry() {
 }
 void StratigraphyPage::showClustering() {
  if(!m_workflow->canEdit())return;const auto ids=selectedWells();const int size=ids.size();if(size<2){setStatus(tr("请至少勾选两口井后进行 Web 聚类"));return;}
- // 聚类是流程第一步，但距离矩阵需要井曲线输入——文档未加载时先自动
- // 触发加载，加载完成后再打开分组对话框（不再空矩阵报错）。
- int missing=0;for(const auto id:ids){bool found=false;for(const auto& w:m_workflow->document().wells)if(w.wellId==id&&!w.input.log.axis.empty()){found=true;break;}if(!found)++missing;}
- if(missing>0) {
-  setStatus(tr("正在加载井资料（聚类需要曲线输入），加载完成后请再次点击井群聚类…"));
-  m_workflow->loadWells(ids);
-  return;
- }
+
  QDialog dialog(this);dialog.setObjectName(QStringLiteral("stratigraphyClusteringDialog"));
  dialog.setWindowTitle(tr("Web 井群分组与人工修订"));
  paleo::ui_detail::resizeWithinScreen(&dialog,QSize(720,520));auto* layout=new QVBoxLayout(&dialog);

@@ -189,6 +189,23 @@ void PaleoMainWindow::buildRibbon()
     pageCmd(edit, "stratigraphy.saveVersion", tr("保存分层版本"),
             tr("把当前分层与连井连接整体保存为版本。"),
             "mActionFileSave.svg", [this] { m_stratigraphyPage->cmdSaveVersion(); });
+
+    auto *view = corr->addPanel(tr("视图与工具"));
+    pageCmd(view, "stratigraphy.loadWells", tr("加载井道图"),
+            tr("把勾选井的道图加载到对比剖面。"),
+            "mActionAddLayer.svg", [this] { m_stratigraphyPage->cmdPressButton("loadCorrelationWells"); });
+    pageCmd(view, "stratigraphy.fitAll", tr("全图"),
+            tr("缩放到完整剖面。"),
+            "mActionZoomFullExtent.svg", [this] { m_stratigraphyPage->cmdFitAll(); });
+    pageCmd(view, "stratigraphy.resultsTable", tr("界线列表"),
+            tr("显示/隐藏界线结果表。"),
+            "mActionOpenTable.svg", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyTableToggle"); });
+    pageCmd(view, "stratigraphy.advanced", tr("更多设置与历史"),
+            tr("输入资料选择、井序、模板、版本历史等高级面板。"),
+            "mActionSettings.svg", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyAdvancedToggle"); });
+    pageCmd(view, "stratigraphy.results", tr("计算结果…"),
+            tr("查看计算任务结果。"),
+            "mActionInspectRaster.svg", [this] { m_stratigraphyPage->cmdPressButton("stratigraphyResultsButton"); });
   }
 
   auto *wellTasks = categoryForPage("predict")->addPanel(tr("分析任务"));

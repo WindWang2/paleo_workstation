@@ -26,6 +26,7 @@ public:
  void cmdFitAll() { fitFormation(); }
  void cmdSetLinkEditMode(bool on);
  bool linkEditModeActive() const;
+ void cmdPressButton(const QString& objectName); // ribbon 桥：触发页内既有按钮（含高级面板命令）
 protected:
  void showEvent(QShowEvent *event) override;
 private:

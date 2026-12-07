@@ -68,7 +68,12 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  connect(workflow,&StratigraphyWorkflow::busyChanged,this,[this](bool busy){m_wells->setEnabled(!busy);for(auto* panel:m_section->findChildren<WellComposite::WellCompositePanel*>())panel->setBoundaryAnnotationMode(true,m_workflow->canEdit());});
  connect(workflow,&StratigraphyWorkflow::boundarySelected,this,[this](qlonglong well,const QString& id){selectObject(well,id);});
  connect(m_wells,&QListWidget::currentItemChanged,this,[this](QListWidgetItem* item){if(item){m_selectedWell=item->data(Qt::UserRole).toLongLong();m_selectedObject.clear();}});
- connect(m_wells,&QListWidget::itemChanged,this,[this]{updateAvailability();});
+ connect(m_wells,&QListWidget::itemChanged,this,[this]{
+  updateAvailability();
+  if(m_refreshing)return;
+  QStringList ids;for(int i=0;i<m_wells->count();++i)if(m_wells->item(i)->checkState()==Qt::Checked)ids.append(QString::number(m_wells->item(i)->data(Qt::UserRole).toLongLong()));
+  m_workflow->setViewOptions({{"checkedWells",ids.join(',')}});
+ });
  connect(m_scope,&QComboBox::currentIndexChanged,this,[this]{updateAvailability();});
  connect(m_results,&QTableWidget::cellClicked,this,[this](int row,int){const auto rows=m_workflow->rows();if(row<rows.size())selectObject(rows[row].wellId,rows[row].id,rows[row].cycle);});
  refresh();
@@ -83,6 +88,7 @@ void StratigraphyPage::applyClusterColors() {
  const auto& document=m_workflow->document();
  for(const auto& clustering:document.clusterings)if(clustering.id==document.activeClusteringId)
   for(const auto& member:clustering.members)groups[qlonglong(member.wellId)]=member.group;
+ const QSignalBlocker colorBlock(m_wells); // 着色不是用户勾选，不触发持久化回环
  for(int i=0;i<m_wells->count();++i){
   auto* item=m_wells->item(i);
   const auto found=groups.constFind(item->data(Qt::UserRole).toLongLong());
@@ -134,7 +140,19 @@ void StratigraphyPage::refresh() {
  m_refreshing=true;const auto wells=m_workflow->wells();
  QList<qlonglong> previous;QSet<qlonglong> checked;for(int i=0;i<m_wells->count();++i){auto* item=m_wells->item(i);const auto id=item->data(Qt::UserRole).toLongLong();previous.append(id);if(item->checkState()==Qt::Checked)checked.insert(id);}
  QList<qlonglong> current;for(const auto& w:wells)current.append(w.id);
- if(current!=previous){QSignalBlocker blocker(m_wells);m_wells->clear();for(const auto& well:wells){auto* item=new QListWidgetItem(well.name,m_wells);item->setData(Qt::UserRole,well.id);item->setCheckState(checked.contains(well.id)?Qt::Checked:Qt::Unchecked);}}
+ if(current!=previous){
+  // 工作井组语义（对齐 Web workspace）：checked=在组内参与每一步。
+  // 勾选集持久化在文档 viewState；首次（无持久状态）默认全选——
+  // Web 的组内井默认全部参与，排除才取消勾选。
+  QSet<qlonglong> persist;bool hasPersist=false;
+  const auto viewObj=QJsonDocument::fromJson(QByteArray::fromStdString(m_workflow->document().viewStateJson)).object();
+  const auto stored=viewObj["checkedWells"].toString();
+  if(!stored.isEmpty()){hasPersist=true;for(const auto& part:stored.split(','))persist.insert(part.toLongLong());}
+  QSignalBlocker blocker(m_wells);m_wells->clear();
+  for(const auto& well:wells){auto* item=new QListWidgetItem(well.name,m_wells);item->setData(Qt::UserRole,well.id);
+   const bool on=hasPersist?persist.contains(well.id):(checked.isEmpty()||checked.contains(well.id));
+   item->setCheckState(on?Qt::Checked:Qt::Unchecked);}
+ }
  applyClusterColors();
  const auto rows=m_workflow->rows();QSignalBlocker tableBlock(m_results);m_results->setRowCount(rows.size());
  for(int i=0;i<rows.size();++i){const auto& r=rows[i];const QString direction=r.direction==1?tr("正旋回"):r.direction==-1?tr("反旋回"):tr("方向待定");

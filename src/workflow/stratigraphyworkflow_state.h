@@ -22,6 +22,9 @@ struct StratigraphyWorkflow::State {
    std::vector<std::pair<std::string,std::string>> seriesStates;
   };
   std::vector<Well> wells;
+  // crosswell-links/v1: document-level persistent links ride the same
+  // undo/redo snapshots as the well geometry they reference.
+  std::vector<paleo::data::InterpretationLink> links;
  };
  std::vector<Geometry> history,future;
  std::unique_ptr<StratigraphyWebWorkflow> web;

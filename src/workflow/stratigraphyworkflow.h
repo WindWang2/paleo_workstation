@@ -94,6 +94,13 @@ public:
  void confirmBoundary(qlonglong well,const QString& boundary);
  void editCycle(qlonglong well,const QString& cycle,const QString& name,int level,int direction);
  void editHierarchy(qlonglong well,const QString& segment,const QList<StratigraphyGroup>& groups);
+ // crosswell-links/v1 manual authoring (edit mode in the section overlay):
+ // object ids non-empty snap the endpoint to that boundary object, otherwise
+ // the depth is a free endpoint. All three ride the undo/redo chain.
+ void addManualLink(qlonglong leftWell,const QString& leftObject,double leftDepth,
+                    qlonglong rightWell,const QString& rightObject,double rightDepth);
+ void removeLink(const QString& linkId);
+ void setLinkControlOffset(const QString& linkId,double offset);
  void makeTemplate(qlonglong well,const QString& name,double tolerance);
 signals:
  void changed();

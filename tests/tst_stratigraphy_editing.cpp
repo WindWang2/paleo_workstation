@@ -325,6 +325,28 @@ private slots:
    wf.undo();wf.moveBoundaryWithSnap(fixture.first,"internal",127.0,true);QCOMPARE(boundary(wf,fixture.first,"internal").md,127.0);
    QCOMPARE(boundary(wf,fixture.first,"internal").originalMd,125.0);QVERIFY(wf.canUndo());
   }
+  void manualLinkAuthoringUndoRedo() {
+   // crosswell-links/v1 交互写回：人工连接创建/弯折/删除全部走 undo 快照，
+   // 快照必须含 document.links——否则撤销链静默损坏连接模型。
+   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
+   StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
+   QVERIFY(wf.document().links.empty());
+   wf.addManualLink(fixture.first,"internal",125.0,fixture.second,"",136.5);
+   QCOMPARE(wf.document().links.size(),size_t(1));
+   const auto id=QString::fromStdString(wf.document().links.front().id);
+   QCOMPARE(wf.document().links.front().source,std::string("manual"));
+   QCOMPARE(wf.document().links.front().status,std::string("confirmed"));
+   QCOMPARE(wf.document().links.front().left.objectId,std::string("internal"));
+   QCOMPARE(wf.document().links.front().right.type,std::string("depth"));
+   wf.setLinkControlOffset(id,0.4);
+   QCOMPARE(wf.document().links.front().controlOffset,0.4);
+   wf.undo();QCOMPARE(wf.document().links.front().controlOffset,0.0);
+   wf.redo();QCOMPARE(wf.document().links.front().controlOffset,0.4);
+   wf.undo();wf.undo();QVERIFY(wf.document().links.empty());
+   wf.redo();QCOMPARE(wf.document().links.size(),size_t(1));
+   wf.removeLink(id);QVERIFY(wf.document().links.empty());
+   wf.undo();QCOMPARE(wf.document().links.size(),size_t(1));
+  }
   void perWellSegmentTemplatesPreserveReferenceAndRecommendGroup() {
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
   QSignalSpy status(&wf,&StratigraphyWorkflow::statusChanged);wf.makeTemplate(fixture.first,"Synthetic manual E12",0);

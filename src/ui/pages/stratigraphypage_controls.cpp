@@ -27,6 +27,12 @@ void StratigraphyPage::buildActions(QBoxLayout* layout) {
  auto* undo=button(tr("撤销"),"undoInterpretation",[this]{m_workflow->undo();});
  auto* redo=button(tr("重做"),"redoInterpretation",[this]{m_workflow->redo();});
  button(tr("全图"),"fitFormation",[this]{fitFormation();});
+ // crosswell-links/v1 人工改接模态开关：开启后剖面 overlay 捕获鼠标——
+ // 井道间拖画新建手动连接、拖动既有连接横向弯折（controlOffset）、
+ // 右键连接删除/重置弯折；退出恢复面板交互。
+ auto* linkEdit=button(tr("连井编辑"),"crosswellLinkEditMode",[this](bool checked){m_section->setLinkEditMode(checked);});
+ linkEdit->setCheckable(true);
+ linkEdit->setToolTip(tr("开启后在剖面上拖画人工连接：从一口井道拖入相邻井道创建连接；\n拖动既有连接横向弯折；右键连接删除或重置弯折。退出恢复界线编辑。"));
  auto* list=button(tr("界线列表"),"stratigraphyTableToggle",[this](bool shown){if(m_results)m_results->setVisible(shown);});list->setCheckable(true);
  // #869：页内键盘撤销/重做（键序登记在 ShortcutCatalog stratigraphy.*；按钮禁用时 click 无效）。
  connect(paleo::shortcuts::bindShortcut(QStringLiteral("stratigraphy.undo"),this),&QShortcut::activated,undo,&QPushButton::click);

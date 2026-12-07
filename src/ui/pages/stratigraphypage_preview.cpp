@@ -5,6 +5,8 @@
 #include "../wellcomposite/multiwellview.h"
 #include "../paleotheme.h"
 #include <paleo_data/interpretation.h>
+#include <QMenu>
+#include "../wellcomposite/wellcompositecanvas.h"
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QLabel>
@@ -102,6 +104,53 @@ void StratigraphyPage::refreshPreview() {
    if(well){previousWell=well;havePrevious=true;}
   }
   m_section->setCorrelationLinkSets(sets);
+ }
+ // 连井编辑手势接线（一次性）：拖画新建/弯折调整/右键菜单。
+ if(!m_section->property("linkGesturesWired").toBool()) {
+  m_section->setProperty("linkGesturesWired",true);
+  // 端点捕捉：落点深度 4 像素容差内存在界线对象则引用对象，否则自由深度。
+  const auto snap=[this](qlonglong well,double md,QString* objectId)->double {
+   double best=md;QString bestId;double bestDist=qQNaN();
+   for(const auto& row:m_workflow->rows())if(row.wellId==well&&!row.cycle) {
+    const double dist=std::abs(row.top-md);
+    if(!std::isfinite(bestDist)||dist<bestDist){bestDist=dist;best=row.top;bestId=row.id;}
+   }
+   // 容差按首块面板约 4 像素折算深度；拿不到面板退化为 1m。
+   double tolerance=1.0;
+   for(int i=0;i<m_section->slotCount();++i)if(auto* panel=m_section->panelAt(i)) {
+    auto* canvas=panel->canvas();
+    const double span=canvas->visibleBottomDepth()-canvas->visibleTopDepth();
+    const int height=canvas->depthViewport()?canvas->depthViewport()->height():0;
+    if(span>0&&height>0){tolerance=span/qMax(1,height)*4.0;break;}
+   }
+   if(!bestId.isEmpty()&&bestDist<=tolerance){*objectId=bestId;return best;}
+   objectId->clear();return md;
+  };
+  connect(m_section,&WellComposite::MultiWellView::manualLinkDragged,this,
+          [this,snap](qlonglong lw,double ld,qlonglong rw,double rd){
+   QString leftObject,rightObject;
+   const double leftDepth=snap(lw,ld,&leftObject);
+   const double rightDepth=snap(rw,rd,&rightObject);
+   m_workflow->addManualLink(lw,leftObject,leftDepth,rw,rightObject,rightDepth);
+  });
+  connect(m_section,&WellComposite::MultiWellView::linkBendDragged,this,
+          [this](const QString& linkId,double offset){m_workflow->setLinkControlOffset(linkId,offset);});
+  connect(m_section,&WellComposite::MultiWellView::linkMenuRequested,this,
+          [this](const QString& linkId,const QPoint& globalPos){
+   QString objectId,status;double offset=0.0;bool found=false;
+   for(const auto& link:m_workflow->document().links)if(link.id==linkId.toStdString()) {
+    objectId=QString::fromStdString(link.id);status=QString::fromStdString(link.status);
+    offset=link.controlOffset;found=true;break;
+   }
+   if(!found)return;
+   QMenu menu(this);
+   auto* remove=menu.addAction(tr("删除连接"));
+   QAction* reset=nullptr;
+   if(std::abs(offset)>1e-9)reset=menu.addAction(tr("重置弯折"));
+   auto* chosen=menu.exec(globalPos);
+   if(chosen==remove)m_workflow->removeLink(linkId);
+   else if(reset&&chosen==reset)m_workflow->setLinkControlOffset(linkId,0.0);
+  });
  }
  m_section->setDatumMarker(m_flatten->currentData().toString());
  m_section->setLinkScroll(true);

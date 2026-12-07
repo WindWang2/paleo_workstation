@@ -101,6 +101,13 @@ public:
   // 查询某井对的持久连接（overlay 绘制/测试观察）；无 → nullptr。
   const CorrelationLinkSet *correlationLinkSet(qlonglong leftWellId,
                                                qlonglong rightWellId) const;
+
+  // 连井编辑模式（模态）：开启后 overlay 捕获鼠标——从一口井道内拖入相邻
+  // 井道创建人工连接；拖到既有连接附近横向拖动调整 controlOffset 弯折；
+  // 右键连接弹菜单。模式期间面板自身的鼠标交互暂停（overlay 盖住），
+  // 退出即恢复透明穿透。默认关闭。
+  void setLinkEditMode(bool on);
+  bool linkEditMode() const { return m_linkEditMode; }
   // 同名标志层连线对（测试观察）：((井A, 名), (井B, 名)) 屏幕连线由 overlay 画
   QVector<QPair<QString, QString>> correlationPairs() const;
 
@@ -121,6 +128,13 @@ public:
 signals:
   void layoutModeChanged(LayoutMode mode);
   void linkScrollChanged(bool link);
+  void linkEditModeChanged(bool on);
+  // 连井编辑手势产物（深度为各井 MD）。对象捕捉/写入由壳层编排——
+  // overlay 只报几何事实，不碰文档模型。
+  void manualLinkDragged(qlonglong leftWell, double leftMd,
+                         qlonglong rightWell, double rightMd);
+  void linkBendDragged(const QString &linkId, double controlOffset);
+  void linkMenuRequested(const QString &linkId, const QPoint &globalPos);
 
 private slots:
   void onPanelViewportChanged(double top, double bottom, double span);
@@ -141,6 +155,7 @@ private:
   QStringList m_selectedWells;
   QList<WellCompositePanel *> m_panels; // 槽位数组（可含 nullptr）
   QVector<CorrelationLinkSet> m_linkSets; // 持久连井连接（键 = 文档井 id 对）
+  bool m_linkEditMode = false;
   // D.8 当前布局在用的占位标签（relayout 每轮重建，旧标签出布局后即删）
   QList<QLabel *> m_placeholders;
   QWidget *m_overlay = nullptr;

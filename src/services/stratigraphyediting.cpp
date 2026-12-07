@@ -174,3 +174,69 @@ void hierarchy(InterpretationDocument& d,long long id,const std::string& segment
  staleCdmt(w,segment);audit(d,segment,"rebuild_manual_L3_groups");
 }
 }
+
+namespace paleo::stratigraphy_edit {
+namespace {
+const InterpretationBoundary* findBoundary(const WellInterpretation& w,const std::string& id) {
+ for(const auto& b:w.boundaries)if(b.id==id)return &b;
+ return nullptr;
+}
+bool sameEndpoint(const InterpretationLinkEndpoint& a,long long wellId,
+                  const LinkEndpointSpec& spec) {
+ if(a.wellId!=wellId)return false;
+ if(!spec.objectId.empty())return a.type=="boundaries"&&a.objectId==spec.objectId;
+ return a.type=="depth"&&std::abs(a.depth-spec.depth)<1e-6;
+}
+}
+std::string addManualLink(InterpretationDocument& d,const LinkEndpointSpec& left,
+                          const LinkEndpointSpec& right) {
+ if(left.wellId==right.wellId)throw std::runtime_error("连井连接须连接两口不同的井");
+ const WellInterpretation* leftWell=nullptr;const WellInterpretation* rightWell=nullptr;
+ for(const auto& w:d.wells) {
+  if(w.wellId==left.wellId)leftWell=&w;
+  if(w.wellId==right.wellId)rightWell=&w;
+ }
+ if(!leftWell||!rightWell)throw std::runtime_error("连接的井未加载到解释文档");
+ if(!left.objectId.empty()&&!findBoundary(*leftWell,left.objectId))throw std::runtime_error("连接端点界面不存在");
+ if(!right.objectId.empty()&&!findBoundary(*rightWell,right.objectId))throw std::runtime_error("连接端点界面不存在");
+ if(left.objectId.empty()&&!std::isfinite(left.depth))throw std::runtime_error("自由深度端点须为有限深度");
+ if(right.objectId.empty()&&!std::isfinite(right.depth))throw std::runtime_error("自由深度端点须为有限深度");
+ // Duplicate authoring returns the existing manual link instead of stacking.
+ for(auto& link:d.links) {
+  const bool forward=sameEndpoint(link.left,left.wellId,left)&&sameEndpoint(link.right,right.wellId,right);
+  const bool reverse=sameEndpoint(link.left,right.wellId,right)&&sameEndpoint(link.right,left.wellId,left);
+  if((forward||reverse)&&link.source=="manual")return link.id;
+ }
+ InterpretationLink link;
+ link.id=uid();
+ link.left.wellId=left.wellId;
+ link.right.wellId=right.wellId;
+ for(int side=0;side<2;++side) {
+  const auto& spec=side==0?left:right;
+  auto& endpoint=side==0?link.left:link.right;
+  if(!spec.objectId.empty()){endpoint.type="boundaries";endpoint.objectId=spec.objectId;}
+  else{endpoint.type="depth";endpoint.depth=spec.depth;}
+ }
+ link.status="confirmed";
+ link.source="manual";
+ link.level="local";
+ d.links.push_back(link);
+ audit(d,link.id,"add_manual_link");
+ return link.id;
+}
+void removeLink(InterpretationDocument& d,const std::string& linkId) {
+ const auto it=std::find_if(d.links.begin(),d.links.end(),[&](const auto& l){return l.id==linkId;});
+ if(it==d.links.end())throw std::runtime_error("连接不存在");
+ audit(d,linkId,"remove_manual_link");
+ d.links.erase(it);
+}
+void setLinkControlOffset(InterpretationDocument& d,const std::string& linkId,double offset) {
+ auto it=std::find_if(d.links.begin(),d.links.end(),[&](const auto& l){return l.id==linkId;});
+ if(it==d.links.end())throw std::runtime_error("连接不存在");
+ const double clamped=std::max(-1.0,std::min(1.0,offset));
+ if(std::abs(it->controlOffset-clamped)<1e-9)return;
+ const double before=it->controlOffset;
+ it->controlOffset=clamped;
+ audit(d,linkId,"set_link_control_offset",{{"controlOffset",before}},{{"controlOffset",clamped}});
+}
+}

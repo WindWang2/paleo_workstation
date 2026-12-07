@@ -6,6 +6,7 @@
 #include "workflow/stratigraphywebadapter.h"
 #include "workflow/stratigraphywebadapter_internal.h"
 #include "workflow/stratigraphysectionlinks.h"
+#include "services/stratigraphyediting.h"
 
 #include <cmath>
 
@@ -72,6 +73,7 @@ private slots:
   void collectsEvidenceAndReference();
   void appliesClusteringAndSequence();
   void resolvesPersistentSectionLinks();
+  void manualLinkAuthoringRoundtrip();
 };
 
 void TestStratigraphyWebAdapter::collectsEvidenceAndReference() {
@@ -111,6 +113,65 @@ void TestStratigraphyWebAdapter::appliesClusteringAndSequence() {
   } catch (const std::exception &error) {
     QFAIL(qPrintable(QStringLiteral("exception: %1").arg(QString::fromUtf8(error.what()))));
   }
+}
+
+void TestStratigraphyWebAdapter::manualLinkAuthoringRoundtrip() {
+  paleo::data::InterpretationDocument document;
+  document.wells = {well(1), well(2, 2.0)};
+
+  // Object-snapped endpoint + free-depth endpoint.
+  paleo::stratigraphy_edit::LinkEndpointSpec left;
+  left.wellId = 1;
+  left.objectId = "m";
+  paleo::stratigraphy_edit::LinkEndpointSpec right;
+  right.wellId = 2;
+  right.depth = 148.5;
+  const std::string id = paleo::stratigraphy_edit::addManualLink(document, left, right);
+  QVERIFY(!id.empty());
+  QCOMPARE(document.links.size(), std::size_t(1));
+  const auto &created = document.links.front();
+  QCOMPARE(created.source, std::string("manual"));
+  QCOMPARE(created.status, std::string("confirmed")); // user intent is born confirmed
+  QCOMPARE(created.left.type, std::string("boundaries"));
+  QCOMPARE(created.left.objectId, std::string("m"));
+  QCOMPARE(created.right.type, std::string("depth"));
+  QCOMPARE(created.right.depth, 148.5);
+
+  // Duplicate authoring returns the same link instead of stacking.
+  QCOMPARE(paleo::stratigraphy_edit::addManualLink(document, left, right), id);
+  QCOMPARE(document.links.size(), std::size_t(1));
+  // Reverse orientation is also a duplicate.
+  paleo::stratigraphy_edit::LinkEndpointSpec rleft;
+  rleft.wellId = 2;
+  rleft.depth = 148.5;
+  paleo::stratigraphy_edit::LinkEndpointSpec rright;
+  rright.wellId = 1;
+  rright.objectId = "m";
+  QCOMPARE(paleo::stratigraphy_edit::addManualLink(document, rleft, rright), id);
+  QCOMPARE(document.links.size(), std::size_t(1));
+
+  // Bend clamping and clearing.
+  paleo::stratigraphy_edit::setLinkControlOffset(document, id, 5.0);
+  QCOMPARE(document.links.front().controlOffset, 1.0);
+  paleo::stratigraphy_edit::setLinkControlOffset(document, id, -0.25);
+  QCOMPARE(document.links.front().controlOffset, -0.25);
+
+  // Same-well and missing-object validation.
+  paleo::stratigraphy_edit::LinkEndpointSpec bad = left;
+  bad.wellId = 1;
+  QVERIFY_EXCEPTION_THROWN(
+      paleo::stratigraphy_edit::addManualLink(document, left, bad), std::runtime_error);
+  paleo::stratigraphy_edit::LinkEndpointSpec ghost;
+  ghost.wellId = 2;
+  ghost.objectId = "no-such-boundary";
+  QVERIFY_EXCEPTION_THROWN(
+      paleo::stratigraphy_edit::addManualLink(document, left, ghost), std::runtime_error);
+
+  // Removal.
+  paleo::stratigraphy_edit::removeLink(document, id);
+  QVERIFY(document.links.empty());
+  QVERIFY_EXCEPTION_THROWN(paleo::stratigraphy_edit::removeLink(document, id),
+                           std::runtime_error);
 }
 
 void TestStratigraphyWebAdapter::resolvesPersistentSectionLinks() {

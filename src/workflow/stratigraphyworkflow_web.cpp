@@ -110,14 +110,25 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
         // 逐井隔离捕获：captureCorrelationInputs 是全有或全无的——一口无资料
         // 井会让整批失败；逐井 capture 让坏井跳过、好井照聚。
         std::vector<paleo::data::CorrelationWellInput> capturedInputs;
+        QStringList failedWells;
         for (long long id : ids) {
           const auto onePlan = paleo::stratigraphy::planQuickInputs(service, {id}, d->preferred);
           paleo::data::CorrelationInputSnapshot one;
           std::string captureError;
-          if (service.captureCorrelationInputs(onePlan.request, one, captureError, {}))
+          if (service.captureCorrelationInputs(onePlan.request, one, captureError, {})) {
             for (auto &w : one.wells)
               capturedInputs.push_back(std::move(w));
+          } else {
+            QString name = QString::number(id);
+            for (const auto &summary : onePlan.wellSummaries)
+              if (summary.wellId == id)
+                name = QString::fromStdString(summary.name);
+            failedWells.append(name + QStringLiteral("(") +
+                               QString::fromStdString(captureError).left(40) + QStringLiteral(")"));
+          }
         }
+        if (!failedWells.isEmpty())
+          emit statusChanged(tr("%1 口井输入捕获失败：%2").arg(failedWells.size()).arg(failedWells.join(tr("、")).left(220)));
         {
           for (const auto &input : capturedInputs) {
             auto found = std::find_if(preview.wells.begin(), preview.wells.end(),

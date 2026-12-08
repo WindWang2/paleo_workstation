@@ -363,9 +363,9 @@ if(PALEO_PYTHON3)
   # src/ui/** 源归属与新增 add_paleo_test 重链（裸 paleo_ui / paleo_core）。
   # 默认 warn：只打 NOTE，exit 0，不阻断；升 error 档见 docs/build-gate.md
   # 「升档」——给 ui_target_sources / test_link_policy 两项追加 --level error（或环境变量 PALEO_BUILD_GATE_LEVEL=error）。
-  # 地震路径存量断言开关 --seismic-enforce 留待 C2a（paleo_ui_seismic）合并后打开。
+  # E2 S2: C2a on master; enable --seismic-enforce (see docs/planning/BUILD_GATE_E2_CALENDAR.md).
   add_test(NAME ui_target_sources COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py)
+           ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py --seismic-enforce)
   add_test(NAME ui_target_sources_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py --selftest)
   add_test(NAME test_link_policy COMMAND ${PALEO_PYTHON3}

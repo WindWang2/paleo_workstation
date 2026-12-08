@@ -1,5 +1,8 @@
 # E2：编译门禁 Gate warn → error 日历（2026-12-08）
 
+> **进度（2026-12-08）**：S2 已打开——ui_target_sources 带 --seismic-enforce。S3 观察期开始；S4 另 PR。
+
+
 > 对应 2026-12-08 gstack 范围锁定的 **E2「Gate 翻 error 时间表」**：
 > 「C2a + 第一撮 C3 之后再定日历；先 warn」。本文把这句落成可执行的阶段、
 > 进入条件与验证命令。

@@ -888,7 +888,7 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
   inspector->setReadOnly(isProjectReadOnly());
   tasks->setParent(tabs);
   tabs->addTab(tasks, tr("任务"));
-  tabs->addTab(inspector, tr("对象属性"));
+  tabs->addTab(inspector, tr("选中上下文"));
   if (scroll) scroll->setWidget(tabs);
   else m_rightDock->setWidget(tabs);
   auto *canvas = m_canvasCtl->canvas();
@@ -916,8 +916,10 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
     tabs->setProperty("inspectorManuallyHidden", false);
   });
   if (auto *open = findChild<QToolButton *>("workspaceInspectorButton")) {
-    connect(open, &QToolButton::clicked, tabs, [this, tabs, inspector] {
-      if (!m_rightDock->isHidden() && inspector->hasSelection()) tabs->setCurrentIndex(1);
+    // 文档条「选中」入口：始终切到选中上下文页，避免整页任务表单抢首屏。
+    connect(open, &QToolButton::clicked, tabs, [tabs] {
+      tabs->setCurrentIndex(1);
+      tabs->setProperty("preferTask", false);
     });
   }
   undoRouter()->registerScope(inspector, nullptr, {

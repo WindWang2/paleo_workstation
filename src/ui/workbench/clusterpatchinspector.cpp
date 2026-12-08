@@ -36,6 +36,7 @@ QLabel *label(QWidget *parent, const char *name) {
 ClusterPatchInspector::ClusterPatchInspector(MappingWorkbench *workbench, QWidget *parent)
     : QWidget(parent), m_workbench(workbench) {
   setObjectName(QStringLiteral("clusterPatchInspector"));
+  setAccessibleName(tr("选中上下文"));
   auto *layout = new QVBoxLayout(this);
   layout->setSpacing(PaleoTheme::tokens().spacingSm);
   m_heading = label(this, "clusterInspectorTitle");
@@ -44,6 +45,9 @@ ClusterPatchInspector::ClusterPatchInspector(MappingWorkbench *workbench, QWidge
   m_source = label(this, "clusterInspectorSource");
   PaleoTheme::applyThemedStyleSheet(m_source, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   layout->addWidget(m_source);
+  m_next = label(this, "clusterInspectorNext");
+  PaleoTheme::applyThemedStyleSheet(m_next, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  layout->addWidget(m_next);
   createEditor();
   layout->addWidget(m_editor);
   m_feedback = label(this, "clusterInspectorStatus");
@@ -151,6 +155,9 @@ bool ClusterPatchInspector::inspect(const QString &layer, qint64 fid) {
   const int suggestion = m_target->findData(m_row.value("well_suggestion"));
   if (suggestion >= 0) evidence += tr("\n井建议：%1").arg(m_target->itemText(suggestion));
   m_evidence->setText(evidence);
+  m_next->setText(m_readOnly
+      ? tr("下一步：工程只读，可查看当前微相与井证据。")
+      : tr("下一步：选择目标微相后「应用到草稿」，确认后可「保存新版本」。"));
   m_editor->show();
   updateScope();
   refresh();
@@ -163,8 +170,9 @@ void ClusterPatchInspector::clearSelection() {
   m_row.clear();
   m_schema.clear();
   m_count = 0;
-  m_heading->setText(tr("对象属性"));
-  m_source->setText(tr("在地图上点选一个聚类图斑，查看微相和井证据。"));
+  m_heading->setText(tr("未选中对象"));
+  m_source->setText(tr("在地图上点选一个聚类图斑。"));
+  m_next->setText(tr("选中后这里会回答：选中了什么、依据（版本与井证据）、下一步能做什么。"));
   m_editor->hide();
   m_feedback->clear();
   m_scopeIds.clear();
@@ -260,7 +268,6 @@ bool ClusterPatchInspector::save(const QString &layer, bool activate) {
   if (!draft.cursor || m_readOnly || m_workbench->versionForLayer(layer).id != draft.version) return false;
   QString error;
   const auto fid = m_row.value("feature_id", -1).toLongLong();
-  const auto key = layer; // productReady may synchronously switch the displayed map.
   QVariantList assignments;
   for (qsizetype i = 0; i < draft.cursor; ++i) {
     auto edit = draft.edits.at(i).toMap();
@@ -268,9 +275,10 @@ bool ClusterPatchInspector::save(const QString &layer, bool activate) {
     edit.remove("preview_ids");
     assignments << edit;
   }
-  const auto output = m_workbench->saveClusterAssignments(key, assignments, draft.schema, &error);
+  // layer 为调用方持有的 const QString&；saveClusterAssignments 内同步切图不改入参。
+  const auto output = m_workbench->saveClusterAssignments(layer, assignments, draft.schema, &error);
   if (output.isEmpty()) { m_feedback->setText(error); return false; }
-  m_drafts.remove(key);
+  m_drafts.remove(layer);
   refresh();
   if (activate) emit versionSaved(output, fid);
   return true;

@@ -8,9 +8,11 @@
 #include <iterator>
 
 #include <QAbstractButton>
+#include <QApplication>
 #include <QAction>
 #include <QDockWidget>
 #include <QDir>
+#include <QEvent>
 #include <QLineEdit>
 #include <QMenu>
 #include <QPointer>
@@ -553,6 +555,62 @@ private slots:
                  qPrintable(QStringLiteral("round %1 page %2: dataListDock hidden=%3")
                                 .arg(round).arg(id).arg(list->isHidden())));
       }
+  }
+
+  // 左栏收敛方案 A（N3）：文档条「导航」的提示按页面语义写明会开/收哪一个左栏；
+  // 点击仍按原规则切换（data 页 → dataListDock，其余 → layerTreeDock），不改显隐策略。
+  void navigationButtonTipNamesLeftDockForPage()
+  {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.show();
+    auto *navigation = win.findChild<QToolButton *>(QStringLiteral("workspaceNavigationButton"));
+    QDockWidget *left = dock(win, "layerTreeDock");
+    QDockWidget *list = dock(win, "dataListDock");
+    QVERIFY(navigation && left && list);
+
+    // 提示在悬停（ToolTip 事件）时按当前页面刷新；测试用同一事件路径读取。
+    const auto tipAfterHover = [navigation] {
+      QEvent tip(QEvent::ToolTip);
+      QApplication::sendEvent(navigation, &tip);
+      return navigation->toolTip();
+    };
+    const QString dataTip = QStringLiteral("显示或收起左侧『数据列表』");
+    const QString layerTip = QStringLiteral("显示或收起左侧『图层』");
+
+    win.showPage(QStringLiteral("data"));
+    QCOMPARE(tipAfterHover(), dataTip);
+    {
+      const bool listHidden = list->isHidden();
+      const bool leftHidden = left->isHidden();
+      navigation->click();
+      QCOMPARE(list->isHidden(), !listHidden);
+      QCOMPARE(left->isHidden(), leftHidden);
+      navigation->click(); // 还原，避免影响后续页面
+      QCOMPARE(list->isHidden(), listHidden);
+    }
+
+    for (const QString &id : {QStringLiteral("predict"), QStringLiteral("compose"),
+                              QStringLiteral("correlation")})
+    {
+      win.showPage(id);
+      QVERIFY2(tipAfterHover() == layerTip,
+               qPrintable(QStringLiteral("page %1: tip='%2'").arg(id, navigation->toolTip())));
+    }
+
+    win.showPage(QStringLiteral("predict"));
+    {
+      const bool listHidden = list->isHidden();
+      const bool leftHidden = left->isHidden();
+      navigation->click();
+      QCOMPARE(left->isHidden(), !leftHidden);
+      QCOMPARE(list->isHidden(), listHidden);
+    }
+
+    // 回到数据页，提示随之回到「数据列表」。
+    win.showPage(QStringLiteral("data"));
+    QCOMPARE(tipAfterHover(), dataTip);
   }
 
   // F/B：窗口停在最小尺寸时 ribbon 内容放不下，SARibbon 的左右滚动钮出现；它们是纯图标按钮，

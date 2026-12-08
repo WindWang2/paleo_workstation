@@ -79,7 +79,7 @@ const Row kRows[] = {
     {"view.open.data", CommandKind::View, "data", QT_TRANSLATE_NOOP("PaleoCommands", "打开数据视图"), QT_TRANSLATE_NOOP("PaleoCommands", "打开当前工程的数据列表与资料预览。"), kUi,
      "ui", "", "数据管理/视图"},
     {"view.open.correlation", CommandKind::View, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "打开地层对比"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "打开原生连井曲线与分层结果，使用当前工区的数据服务。"), kUi, "ui", "", "地层对比/视图"},
+     QT_TRANSLATE_NOOP("PaleoCommands", "打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。"), kUi, "ui", "", "地层对比/视图"},
     {"view.open.wellPrediction", CommandKind::View, "well", QT_TRANSLATE_NOOP("PaleoCommands", "井预测"),
      QT_TRANSLATE_NOOP("PaleoCommands", "按当前地层预测井的相分类并保存井预测结果。"), kUi, "ui", "", "单井相分析/分析任务"},
     {"view.open.singleFactor", CommandKind::View, "well", QT_TRANSLATE_NOOP("PaleoCommands", "编制单因素图"),
@@ -121,7 +121,7 @@ const Row kRows[] = {
     {"view.params", CommandKind::View, "view", QT_TRANSLATE_NOOP("PaleoCommands", "参数面板"), QT_TRANSLATE_NOOP("PaleoCommands", "显示/隐藏右侧参数面板"), kUi},
     {"view.attributeTable", CommandKind::View, "view", QT_TRANSLATE_NOOP("PaleoCommands", "属性表"), QT_TRANSLATE_NOOP("PaleoCommands", "在底部面板打开图层属性表"), kUi},
     {"view.releases", CommandKind::View, "release", QT_TRANSLATE_NOOP("PaleoCommands", "发布记录"), QT_TRANSLATE_NOOP("PaleoCommands", "在底部面板查看已发布的版本"), kUi},
-    {"view.wellSection", CommandKind::View, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "连井剖面"), QT_TRANSLATE_NOOP("PaleoCommands", "按地层连井：多井对比、分层连线与井间地震"),
+    {"view.wellSection", CommandKind::View, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "连井剖面"), QT_TRANSLATE_NOOP("PaleoCommands", "打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。"),
      kUi},
     {"view.sectionWorkbench", CommandKind::View, "seismic", QT_TRANSLATE_NOOP("PaleoCommands", "井震剖面"), QT_TRANSLATE_NOOP("PaleoCommands", "打开井震剖面工作台"), kUi},
     {"view.seismic3d", CommandKind::View, "seismic", QT_TRANSLATE_NOOP("PaleoCommands", "三维视口"), QT_TRANSLATE_NOOP("PaleoCommands", "打开三维地震体立体视口"), kUi},
@@ -168,7 +168,7 @@ const Row kRows[] = {
      "数据管理/数据列表"},
     {"data.graph.open", CommandKind::View, "data", QT_TRANSLATE_NOOP("PaleoCommands", "资料图谱"), QT_TRANSLATE_NOOP("PaleoCommands", "查看文件资料关联、版本与成果来源"), kUi, "ui",
      "", "数据管理/数据列表"},
-    {"data.preview.maximize", CommandKind::View, "data", QT_TRANSLATE_NOOP("PaleoCommands", "最大化预览"), QT_TRANSLATE_NOOP("PaleoCommands", "预览占满数据面（数据列表与右侧面板隐藏）"),
+    {"data.preview.maximize", CommandKind::View, "data", QT_TRANSLATE_NOOP("PaleoCommands", "最大化预览"), QT_TRANSLATE_NOOP("PaleoCommands", "暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）"),
      kUi, "ui", "", "数据管理/数据预览"},
 
     // ---- ③ 井分析 / 单因素四步 ----

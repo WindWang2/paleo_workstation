@@ -721,6 +721,12 @@ switch ($Verb) {
       throw "measure 需要 Git Bash。安装 Git for Windows，或在已加载 MSVC 的 Git Bash 里直接运行：bash tools/measure_incremental.sh build src/ui/seismicsection/seismicsectioncanvas_paint.cpp build/incremental-baseline.jsonl"
     }
     Enter-MsvcEnvironment
+    # Git Bash 会把 usr\bin 插到 PATH 前面；其中的 link.exe 是 Unix link，
+    # 会劫持 FreeXL 等自定义命令里的 MSVC link.exe。measure 前剔掉。
+    $env:Path = (
+      $env:Path -split ';' |
+      Where-Object { $_ -and ($_ -notmatch '(?i)[\\/]Git[\\/]usr[\\/]bin$') }
+    ) -join ';'
     $measureArgs = @()
     if ($Arg) { $measureArgs += $Arg }
     if ($Rest) { $measureArgs += $Rest }

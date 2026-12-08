@@ -6,10 +6,12 @@
 # 失败排查（E10 精神）：若 configure/链接后地震符号缺失或增量仍整库重链 paleo_ui，
 # 下一条命令（在构建目录）：
 #   ninja -t explain paleo_ui_seismic
-#   ninja -t targets all | rg paleo_ui_seismic
+#   ninja -t targets all | rg 'paleo_ui_(seismic|theme)'
+#   nm -C libpaleo_ui_theme.a | rg 'PaleoTheme::'
 #   python tools/check_module_sources.py --check
 #   python tools/check_layering.py --link-audit
-# 核对 A–I 挂点是否仍有 seismic3d|seismicsection 漏挂在裸 paleo_ui。
+# 核对 A–I 挂点是否仍有 seismic3d|seismicsection 漏挂在裸 paleo_ui；
+# Theme 缺失则先查 paleo_ui_theme 是否进入链接闭包。
 
 add_library(paleo_ui_seismic STATIC)
 
@@ -92,6 +94,7 @@ target_include_directories(paleo_ui_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # 禁止链回 paleo_ui（防环）。paleo_services 已 PUBLIC 传递 domain/store/algorithms。
 target_link_libraries(paleo_ui_seismic
   PUBLIC
+    paleo_ui_theme
     paleo_ui_deps
     paleo_services
     paleo_domain
@@ -102,18 +105,12 @@ target_link_libraries(paleo_ui_seismic
 # 生产切分：子库必须进入应用链接闭包（经 paleo_ui → paleo_app）。
 target_link_libraries(paleo_ui PUBLIC paleo_ui_seismic)
 
-# ---- 静态库符号环：paleo_ui_seismic ⇄ paleo_ui（#1178 linux-perf 链接失败）----
-# 地震源引用仍留在 paleo_ui 的 PaleoTheme（volumeframerenderer.cpp 等）；反向 paleo_ui
-# 的主窗/agent 适配器又引用 seismic 符号。GNU ld 单遍扫描：链接行是 libpaleo_ui.a 在前、
-# libpaleo_ui_seismic.a 在后，测例直接实例化 VolumeFrameRenderer（tst_seismic_baseline/
-# tst_seismic_budgets）时 paleo_ui.a 里的 paleotheme.cpp.o 未被拉入 →
-# undefined reference to PaleoTheme::currentTheme()/tokens()。
-# 处理：两库放进同一个 RESCAN 链接组（GNU ld/gold/lld → --start-group/--end-group）。
-# 不写 target_link_libraries(paleo_ui_seismic ... paleo_ui)，CMake 目标图仍无环
-# （link-audit 通过）；$<TARGET_FILE:> 避免「目标链接自身」的生成期错误。
-# 只挂在 paleo_ui 上：paleo_ui_seismic 经 paleo_ui PUBLIC 传递的使用方都会带上该组；
-# 若把该组也挂到 paleo_ui_seismic，会触发 CMake「SOURCES 依赖自身」生成错误。
-# MSVC link.exe 对静态库多遍解析，且 MSVC 不支持 RESCAN（CMake 退化为普通罗列，可能重复
-# 列出），预期无害——Windows 侧待 vendor 基建恢复后再由 CI 验证。
+# ---- 静态库符号环：paleo_ui_seismic ⇄ paleo_ui（壳侧粘合，非 Theme）----
+# Theme 已迁 paleo_ui_theme（C2a-theme）：C3 只链 paleo_ui_seismic 即可经 PUBLIC
+# 传递解析 PaleoTheme。此处 RESCAN 仍保留，覆盖「paleo_ui 主窗/agent 适配器 ⇄
+# seismic 符号」的剩余静态环（与 Theme 无关）。不写
+# target_link_libraries(paleo_ui_seismic ... paleo_ui)，CMake 目标图无环。
+# 只挂在 paleo_ui 上；挂到 paleo_ui_seismic 会触发「SOURCES 依赖自身」。
+# MSVC 不支持 RESCAN（退化为普通罗列），预期无害。
 set_property(TARGET paleo_ui APPEND PROPERTY INTERFACE_LINK_LIBRARIES
   "$<LINK_GROUP:RESCAN,$<TARGET_FILE:paleo_ui>,$<TARGET_FILE:paleo_ui_seismic>>")

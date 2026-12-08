@@ -300,12 +300,11 @@ add_library(paleo_ui STATIC
   src/ui/layers/layertreepanel.cpp                 # 图层树面板
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-ui-seismic.cmake）
-  src/ui/paleotheme.cpp                            # DESIGN.md 字体/色 token
+  # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-ui-theme.cmake）
   src/ui/paleoicons.cpp                            # ribbon 图标出口
   src/ui/paleoribbon.cpp                           # SARibbon 壳公用件
   src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
   src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先
-  resources/paleo_fonts.qrc
 )
 target_link_libraries(paleo_ui PUBLIC paleo_deps paleo_ui_deps paleo_qgis paleo_workflow paleo_services
   paleo_store paleo_linkage paleo_domain paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)

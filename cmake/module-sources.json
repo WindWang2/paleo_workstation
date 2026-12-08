@@ -631,6 +631,10 @@
     "src/ui/seismicsection/timedepthalignmentdialog.cpp",
     "src/ui/seismicsection/timedepthalignmentdialog.h"
   ],
+  "paleo_ui_theme": [
+    "src/ui/paleotheme.cpp",
+    "src/ui/paleotheme.h"
+  ],
   "paleo_workflow": [
     "src/workflow/agentcapabilityinspection.cpp",
     "src/workflow/agentmapdisplay.cpp",

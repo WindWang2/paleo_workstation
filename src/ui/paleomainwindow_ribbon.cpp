@@ -128,7 +128,7 @@ void PaleoMainWindow::buildRibbon()
           tr("打开当前工程的数据列表与资料预览。"));
   addTask(categoryForPage("correlation")->addPanel(tr("视图")), "correlation", "view.open.correlation",
           tr("打开地层对比"), "mActionElevationProfile.svg", "correlation",
-          tr("打开原生连井曲线与分层结果，使用当前工区的数据服务。"));
+          tr("打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。"));
   // ---- 地层对比流程组：Web workspace 六步的原生 ribbon 映射 ----
   // 聚类分组（确定可连井群）→ 大层框架 → 框架内层序 → 多井连井；
   // 页内按钮行与这里是同一实现（StratigraphyPage 命令面）。

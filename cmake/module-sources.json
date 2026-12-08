@@ -700,11 +700,6 @@
     "src/workflow/constraintanalysisidentity.cpp",
     "src/workflow/constraintuseplan.cpp",
     "src/workflow/curveexpressionoperation.cpp",
-    "src/workflow/dataopscommandservice.cpp",
-    "src/workflow/dataopscommandservice_catalog.cpp",
-    "src/workflow/dataopscommandservice_entities.cpp",
-    "src/workflow/dataopscommandservice_sidecars.cpp",
-    "src/workflow/dataopscommandservice_undo.cpp",
     "src/workflow/depthconversionworkflow.cpp",
     "src/workflow/documentsession_timedepth.cpp",
     "src/workflow/evidenceinteraction.cpp",
@@ -799,5 +794,13 @@
     "src/workflow/wellsectionexport.cpp",
     "src/workflow/wellsectionworkflow.cpp",
     "src/workflow/welltrajectorylayer.cpp"
+  ],
+  "paleo_workflow_dataops": [
+    "src/workflow/dataopscommandservice.cpp",
+    "src/workflow/dataopscommandservice.h",
+    "src/workflow/dataopscommandservice_catalog.cpp",
+    "src/workflow/dataopscommandservice_entities.cpp",
+    "src/workflow/dataopscommandservice_sidecars.cpp",
+    "src/workflow/dataopscommandservice_undo.cpp"
   ]
 }

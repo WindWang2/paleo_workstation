@@ -9964,7 +9964,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="194" />
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="201" />
-            <source>暂时收起数据列表和属性面板，让预览占满工作区</source>
+            <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -23146,8 +23146,8 @@ Feature %4 · version %5</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="131" />
-            <source>打开原生连井曲线与分层结果，使用当前工区的数据服务。</source>
-            <translation>Open native well-correlation curves and tops using the current work area's data service.</translation>
+            <source>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</source>
+            <translation>Open the “地层对比” surface on the central tab bar: cycle division, native well-correlation curves and tops. It is not the “连井剖面” document.</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="132" />
@@ -24403,8 +24403,8 @@ PDF：%3
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="154" />
-            <source>按地层连井：多井对比、分层连线与井间地震</source>
-            <translation>Correlate wells by interval: multi-well comparison, top connections and inter-well seismic</translation>
+            <source>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</source>
+            <translation>Open the “连井剖面” document: multi-well comparison, top connections and inter-well seismic. It is not the “地层对比” surface of the top workflow.</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="163" />
@@ -24658,8 +24658,8 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="260" />
             <location filename="../src/ui/ribbonpanels.cpp" line="271" />
-            <source>预览占满数据面（数据列表与右侧面板隐藏）</source>
-            <translation>Let the preview fill the data page (hides the data list and right panel)</translation>
+            <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
+            <translation>Temporarily collapse the data list and properties panel so the preview fills the workspace (different from “专注” on the document strip)</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="272" />
@@ -26457,8 +26457,8 @@ PDF：%3
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_workbench.cpp" line="807" />
-            <source>对象属性</source>
-            <translation>Object properties</translation>
+            <source>选中上下文</source>
+        <translation>Selection Context</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_pages.cpp" line="265" />
@@ -62497,8 +62497,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Open stratigraphic correlation</translation>
         </message>
         <message>
-            <source>打开原生连井曲线与分层结果，使用当前工区的数据服务。</source>
-            <translation>Open native well-correlation curves and tops using the current work area's data service.</translation>
+            <source>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</source>
+            <translation>Open the “地层对比” surface on the central tab bar: cycle division, native well-correlation curves and tops. It is not the “连井剖面” document.</translation>
         </message>
         <message>
             <source>井预测</source>
@@ -62561,8 +62561,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Well correlation section</translation>
         </message>
         <message>
-            <source>按地层连井：多井对比、分层连线与井间地震</source>
-            <translation>Correlate wells by interval: multi-well comparison, top connections and inter-well seismic</translation>
+            <source>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</source>
+            <translation>Open the “连井剖面” document: multi-well comparison, top connections and inter-well seismic. It is not the “地层对比” surface of the top workflow.</translation>
         </message>
         <message>
             <source>井震剖面</source>
@@ -62761,8 +62761,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Maximize preview</translation>
         </message>
         <message>
-            <source>预览占满数据面（数据列表与右侧面板隐藏）</source>
-            <translation>Let the preview fill the data page (hides the data list and right panel)</translation>
+            <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
+            <translation>Temporarily collapse the data list and properties panel so the preview fills the workspace (different from “专注” on the document strip)</translation>
         </message>
         <message>
             <source>运行预测</source>
@@ -64917,6 +64917,22 @@ Strict rules:
     </context>
     <context>
         <name>ClusterPatchInspector</name>
+    <message>
+        <source>选中上下文</source>
+        <translation>Selection Context</translation>
+    </message>
+    <message>
+        <source>选中后这里会回答：选中了什么、依据（版本与井证据）、下一步能做什么。</source>
+        <translation>After you select something, this panel answers: what is selected, the evidence (version and well support), and what you can do next.</translation>
+    </message>
+    <message>
+        <source>下一步：选择目标微相后「应用到草稿」，确认后可「保存新版本」。</source>
+        <translation>Next: pick a target microfacies, Apply to draft, then Save as a new version.</translation>
+    </message>
+    <message>
+        <source>下一步：工程只读，可查看当前微相与井证据。</source>
+        <translation>Next: the project is read-only; you can review the current microfacies and well evidence.</translation>
+    </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="126" />
             <source>
@@ -64971,13 +64987,13 @@ Entire cluster: %2</translation>
         </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="142" />
-            <source>在地图上点选一个聚类图斑，查看微相和井证据。</source>
-            <translation>Select a cluster patch on the map to see its microfacies and supporting wells.</translation>
+            <source>在地图上点选一个聚类图斑。</source>
+            <translation>Click a cluster patch on the map.</translation>
         </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="141" />
-            <source>对象属性</source>
-            <translation>Object properties</translation>
+            <source>未选中对象</source>
+        <translation>Nothing selected</translation>
         </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="205" />
@@ -65168,8 +65184,8 @@ Well-based suggestion: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="57" />
-            <source>属性</source>
-            <translation>Properties</translation>
+            <source>选中</source>
+        <translation>Selection</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="153" />
@@ -65178,13 +65194,18 @@ Well-based suggestion: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="65" />
-            <source>打开当前文档或所选对象的属性</source>
-            <translation>Open properties for this document or the selected object</translation>
+            <source>打开右侧「选中上下文」：查看选中了什么、依据与下一步</source>
+            <translation>Open the right-hand Selection Context: what is selected, the evidence, and next steps</translation>
         </message>
         <message>
-            <location filename="../src/ui/workspacefocus.cpp" line="63" />
-            <source>显示或收起当前文档的导航栏</source>
-            <translation>Show or hide this document’s navigation panel</translation>
+            <location filename="../src/ui/workspacefocus.cpp" line="161" />
+            <source>显示或收起左侧『数据列表』</source>
+            <translation>Show or hide the left “Data list”</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workspacefocus.cpp" line="162" />
+            <source>显示或收起左侧『图层』</source>
+            <translation>Show or hide the left “Layers”</translation>
         </message>
     </context>
     <context>

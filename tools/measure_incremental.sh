@@ -23,6 +23,20 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Windows + Git Bash: usr/bin/link.exe shadows MSVC link.exe used by FreeXL custom
+# commands. Prefer Hostx64 tools at the front when VCToolsInstallDir is set
+# (paleo-dev.ps1 measure enters MSVC first).
+if [[ -n "${VCToolsInstallDir:-}" ]]; then
+  _msvc_bin="${VCToolsInstallDir}bin/Hostx64/x64"
+  if [[ -x "${_msvc_bin}/link.exe" || -f "${_msvc_bin}/link.exe" ]]; then
+    case ":${PATH}:" in
+      *":${_msvc_bin}:"*) ;;
+      *) export PATH="${_msvc_bin}:${PATH}" ;;
+    esac
+  fi
+  unset _msvc_bin
+fi
+
 DEFAULT_SRC="src/ui/seismicsection/seismicsectioncanvas_paint.cpp"
 COPY_CMD="bash tools/measure_incremental.sh build $DEFAULT_SRC build/incremental-baseline.jsonl"
 PRE_LOG="/tmp/paleo-incr-pre.log"

@@ -677,7 +677,6 @@
     "tst_h4_operation_list_tool",
     "tst_h5_plan_presentation",
     "tst_h5_plan_preview",
-    "tst_h6_modeldiagnostics",
     "tst_h7_resultwire",
     "tst_horizonbatchexport",
     "tst_i3_map_display_atoms",
@@ -780,5 +779,8 @@
   ],
   "workflow_unitonnx": [
     "tst_unit_onnx_operation"
+  ],
+  "workflow_llmdiagnostics": [
+    "tst_h6_modeldiagnostics"
   ]
 }

@@ -1,14 +1,8 @@
 # Stratigraphy Web-compatible numeric kernel and golden tests.
 target_sources(paleo_store PRIVATE src/metadata/stratigraphywebstore.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebadapter.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebadapter_anchor.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphysectionlinks.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebworkflow.cpp)
+# stratigraphy web/adapter/crosswell workflow 源已迁 paleo_workflow_stratigraphy
+# （见 cmake/extra-workflow-stratigraphy.cmake / E7）。
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_web.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_web.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_seqref.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_sequence.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_crosswell.cpp)
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratigraphy/resample.cpp
   src/algorithms/stratigraphy/filters.cpp
@@ -54,10 +48,10 @@ target_compile_definitions(tst_stratigraphy_web_crosswell PRIVATE
 add_paleo_test(tst_stratigraphy_web_store LIBS paleo_store Qt6::Sql)
 
 add_paleo_test(tst_stratigraphy_web_adapter
-  LIBS paleo_workflow paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
+  LIBS paleo_workflow_stratigraphy paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
 
 add_paleo_test(tst_stratigraphy_web_workflow
-  LIBS paleo_workflow paleo_algorithms paleo_services Paleo::paleo_stratigraphy_service Paleo::paleo_data_service Qt6::Sql Qt6::Widgets)
+  LIBS paleo_workflow_stratigraphy paleo_algorithms paleo_services Paleo::paleo_stratigraphy_service Paleo::paleo_data_service Qt6::Sql Qt6::Widgets)
 
 add_paleo_test(tst_stratigraphy_web_real
   LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)

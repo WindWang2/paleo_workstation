@@ -1,6 +1,6 @@
 # 原生地层对比
 
-地层对比使用当前 Paleo 工程的工区数据服务，井道图直接复用数据预览的 `WellCompositePanel` / `WellCompositeCanvas`，以既有 `MultiWellView` 横向排列各井，配合分层结果表。
+地层对比使用当前 Paleo 工程的工区数据服务，中央井道图自 #1177 起为 `StratigraphySectionView`（`src/ui/pages/stratigraphysectionview*.cpp`，复用连井剖面 `wellsectionui` 渲染核与 `SectionTemplate::defaults()`），配合分层结果表。`MultiWellView`（`src/ui/wellcomposite/`）不再是地层对比页的主视图，只作为测试/平行面保留。
 输入、区域界面、三级／四级旋回、标准模板及运行记录保存为工区内的解释修订。
 
 ## 操作流程
@@ -30,6 +30,23 @@
 “计算结果”查看完整曲线、质量标记、参数、来源及数值分页，并可导出完整 CSV。
 费舍尔 CDMT 的轴为有序旋回序号，数值是厚度偏离平均值的累计量，单位米。
 不能将该序号轴当作 MD 深度画到井道；MD 派生曲线则与原始 GR 按同一深度对齐。
+
+## 两条显示路径：产品路径与 MultiWell 平行面
+
+| | 产品路径（地层对比页） | 平行面（MultiWellView） |
+|---|---|---|
+| 组件 | `StratigraphySectionView`，由 `StratigraphyPage::m_section` 持有 | `WellComposite::MultiWellView` 及其 `correlationOverlay`（`src/ui/wellcomposite/multiwellview.cpp`） |
+| 入口 | Ribbon「地层对比」→「打开地层对比」或「对比流程」①–④，`showPage("correlation")` | 无产品入口；`src/` 内无生产实例化，仅测试（`tests/tst_wellcomposite_multiwell.cpp`）使用 |
+| 中央标签条 | `showPage("correlation")` → `WorkspaceDockDocuments::showSurface("correlation", …)`，中央标签条补出「地层对比」**固定面标签**（内容在 `m_workspaceStack` 第 2 页） | 不在中央标签条路径上 |
+| 人工改接 | **已接**：Ribbon「改接与编辑 → 连井编辑」（`stratigraphy.linkEdit`）进入连井编辑模态；拖画人工连接、拖动弯折、右键确认/删除，经 `stratigraphypage_preview.cpp` 写回 workflow `addManualLink` / `setLinkControlOffset` / `removeLink` | 组件内有 `setLinkEditMode`，但默认关闭，overlay 保持 `WA_TransparentForMouseEvents`；无生产调用方接入 |
+
+进度记录 [Web 对齐进展](progress/stratigraphy-web-align-20261212.md) 与
+[crosswell-links/v1 格式说明](stratigraphy-web-crosswell-links-v1.md) 的「剩余缺口」里
+「交互式人工改接未实现——overlay 鼠标透明」一句，是 #1177 早期轮次的快照，
+只对 **MultiWell overlay 平行面**仍可能字面成立；**产品路径已做完**。
+它也不表示「对比还没进中央标签条」：地层对比已经是中央**面标签**。
+若后续有缺口，是「面模型 vs 可关文档」的产品取舍（连井/地震走 dock→`open`
+升格文档，对比是固定面），另议。
 
 ## 数据与视图
 

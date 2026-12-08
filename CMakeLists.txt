@@ -57,6 +57,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-ui-notify.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-ui-patterns.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-ui-seismic.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-ui-wellsection.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-capability-host.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-well-facies.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-catalog-sqlite.cmake"

@@ -11,18 +11,13 @@ target_sources(paleo_qgis PRIVATE src/qgis/wellsectionmapband.cpp)
 target_link_libraries(paleo_store PUBLIC paleo_domain)
 # 方向 98 ⑤：wellsectionscene 按域分 TU（columns/images/seismicgap/faults，
 # 共享 internal.h——零改动拆分）。
+# E8-1：wellsectionstyle/scene*/panel*/dialogs/fencewidget → paleo_ui_wellsection
+# （cmake/extra-ui-wellsection.cmake）；壳侧主窗粘合仍留 paleo_ui。
 target_sources(paleo_ui PRIVATE
-  src/ui/wellsection/wellsectionstyle.cpp
-  src/ui/wellsection/wellsectionscene.cpp
-  src/ui/wellsection/wellsectionscene_columns.cpp
-  src/ui/wellsection/wellsectionscene_images.cpp
-  src/ui/wellsection/wellsectionscene_seismicgap.cpp
-  src/ui/wellsection/wellsectionscene_faults.cpp
-  src/ui/wellsection/wellsectionpanel.cpp
-  src/ui/wellsection/wellsectionpanel_preferences.cpp
-  src/ui/wellsection/wellsectiondialogs.cpp
-  src/ui/wellsection/fencewidget.cpp
   src/ui/paleomainwindow_wellsection.cpp)
+
+# E8-2 先行：纯渲染核测例瘦链到子库（经 PUBLIC 可解析 Theme/Icons/Notify/Patterns）。
+# tst_wellsection_ui 仍链 paleo_ui（含 qgis/wellsectionmapband + 壳侧头）。
 
 add_paleo_test(tst_wellsection LIBS paleo_domain)
 add_paleo_test(tst_wellsection_workflow LIBS paleo_workflow paleo_store)
@@ -30,4 +25,4 @@ target_link_libraries(tst_wellsection_workflow PRIVATE Paleo::paleo_data_service
 add_paleo_test(tst_wellsection_ui LIBS paleo_ui)
 
 # 方向 79：图片道深化——LOD 装载/缓存键代际失效/放大全载/锚双击 + 面板 CRUD。
-add_paleo_test(tst_wellsection_imagetrack LIBS paleo_ui)
+add_paleo_test(tst_wellsection_imagetrack LIBS paleo_ui_wellsection)

@@ -4,6 +4,60 @@
 clang-tidy 门禁、ET1 消费侧收口、构建加速、sanitizer 档、CI 三段化、
 新模块脚手架。TODOS.md 递延项不在此重复，文末附本方向新增递延。
 
+<a id="incremental-hello-world"></a>
+
+## 增量 Hello World（C0/E1 唯一抄作业）与 E10 失败分支
+
+近程主线 C0 → Gate → C2a 的第一步：让「改一个地震 cpp，到底重编/重链了什么」
+有**唯一一条**可抄的命令，并且失败时直接告诉你下一条该敲什么。与 BUILDING.md
+顶部「增量 Hello World」小节同口径。
+
+**唯一抄作业**（仓库根目录；已有 Ninja 构建树）：
+
+```bash
+bash tools/measure_incremental.sh build src/ui/seismicsection/seismicsectioncanvas_paint.cpp build/incremental-baseline.jsonl
+```
+
+- 位置参数 `[build-dir] [源文件] [输出jsonl]`；默认源文件已从 `src/app/appcontext.cpp`
+  改为地震剖面 paint TU（`paleo_ui`）。CI 的趋势步骤仍显式传 appcontext，口径不变。
+- `PALEO_JOBS` 默认 4。
+- 成功时：JSON 计数（字段与顺序不变）→ 按 target 分组的重编 TU / 重链清单 →
+  原始日志路径 `/tmp/paleo-incr.log`（预检 `/tmp/paleo-incr-pre.log`）→ 下一步 explain 命令。
+- Windows：PowerShell 里 `.\paleo-dev.ps1 measure [build-dir] [源文件] [输出jsonl]`
+  （先进 MSVC 环境，再调 Git Bash 跑同一脚本）；或在已加载 MSVC（vcvars/VsDevCmd）
+  的 Git Bash 里直接跑上面的 bash 命令。核对 `build/CMakeCache.txt`：
+  `CMAKE_GENERATOR` = Ninja、`CMAKE_BUILD_TYPE` = RelWithDebInfo、
+  `CMAKE_CXX_COMPILER_LAUNCHER`（ccache/sccache，可为空）。
+- **T6 结论不变：不落地 PCH。**
+
+### E10：失败分支与下一条命令
+
+| 分支 | 看到什么 | 下一条命令（可复制） |
+|---|---|---|
+| 1. 预检红（exit 2，`MEASURE_TREE_NOT_SETTLED`） | `build tree was not up to date; the preflight build settled it`。预检本身把欠着的输出构建掉了（上次构建中断、切分支/拉代码、CONFIGURE_DEPENDS 重扫），所以这次测量不能算「单文件改动」 | 原样再跑一次同一条 measure：`bash tools/measure_incremental.sh build src/ui/seismicsection/seismicsectioncanvas_paint.cpp build/incremental-baseline.jsonl` |
+| 2. 用法/环境错（exit 2） | `source not found` / `build dir not configured` / `… has no build.ninja`（非 Ninja 生成器）/ `unknown option` | 按提示的用法示例：`bash tools/measure_incremental.sh build src/ui/seismicsection/seismicsectioncanvas_paint.cpp build/incremental-baseline.jsonl`；非 Ninja 目录则新建 `build-ninja`（`-G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo`） |
+| 3. 构建红（exit 2） | `preflight build failed` / `incremental build failed`，日志已打印到 stderr | 修掉日志里的编译/链接错误后原样重跑同一条 measure（日志路径在报错行里） |
+| 4. 绿但无感（exit 0，但摘要里重编/重链范围明显偏大） | 摘要按 target 列出的重链里仍有一大串与本次改动无关的 target，或 `paleo_ui` 静态库照旧重链 | `ninja -C build -d explain <摘要里的某个重链产物>`，例如 `ninja -C build -d explain libpaleo_ui.a`（MSVC 为 `paleo_ui.lib`） |
+
+**预检反复红**：连续两次原样重跑都报 `MEASURE_TREE_NOT_SETTLED` 时，看预检日志
+`/tmp/paleo-incr-pre.log` 里 `[i/N]` 行是什么：若是 `Re-running CMake` / glob 重扫之外的
+真实编译链接，说明有东西每次 configure 都在变（生成文件时间戳、CONFIGURE_DEPENDS
+抖动）；先 `cmake --build build` 跑到 `ninja: no work to do.` 再测。
+
+**怎么读 `ninja -d explain`**（分支 4）：
+
+```bash
+ninja -C build -d explain libpaleo_ui.a
+```
+
+- `ninja explain: output <X> older than most recent input <Y>`：X 的某个输入 Y 比它新。
+- `ninja explain: <X> is dirty`：X 因为上游脏而要重做，顺着往上游找根因。
+- 对「绿但无感」：确认是哪条依赖把无关 target 拉进来——C2a 时对照详案的挂点清单
+  （漏挂）、检查 PUBLIC 依赖是否过粗；若只剩链接隔离收益，如实记录「仅链接隔离」。
+- **不要用 `ninja -n` 当增量证据**：本仓记录过 kitware ninja 在 regen console 边 +
+  dry-run 组合下把真实工作漏报为空（见下文 T1）。以真实构建日志
+  （measure 的 `/tmp/paleo-incr.log`）和 `ninja -d explain` 的真实构建为准。
+
 ## T1 测试链接瘦身
 
 契约：`add_paleo_test(name [LIBS ...])`——单参回退 `paleo_core` 伞

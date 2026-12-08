@@ -30,6 +30,7 @@
 - [实施计划与验收条件](planning/task_plan.md)
 - [现状依据与待核实事项](planning/findings.md)
 - [规划与实施进度](planning/progress.md)
+- [E2 编译门禁 Gate warn → error 日历](planning/BUILD_GATE_E2_CALENDAR.md)
 
 需求是否关闭以 TODOS 为准；planning files 记录批次、证据和实际执行结果。
 

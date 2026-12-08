@@ -40,11 +40,9 @@ add_paleo_test(tst_realprojectacceptance LIBS paleo_ui paleo_workflow Paleo::pal
 add_paleo_test(tst_modelwellselection LIBS paleo_ui Paleo::paleo_data_service)
 target_link_libraries(tst_wellcomposite PRIVATE Paleo::paleo_data_service)
 
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow.cpp src/workflow/stratigraphyworkflow.h)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_edit.cpp src/workflow/stratigraphyworkflow_versions.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphygeometry.cpp src/workflow/stratigraphyworkflow_settings.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_templates.cpp)
-target_link_libraries(paleo_workflow PRIVATE Paleo::paleo_stratigraphy_service)
+# stratigraphy workflow 源已迁 paleo_workflow_stratigraphy（见 cmake/extra-workflow-stratigraphy.cmake / E7）。
+# Paleo::paleo_stratigraphy_service 由子库 PUBLIC 链入，经 paleo_workflow PUBLIC 传递。
+
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage.cpp src/ui/pages/stratigraphypage.h)
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_options.cpp)
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_controls.cpp src/ui/pages/stratigraphypage_editors.cpp)
@@ -76,11 +74,10 @@ add_paleo_test(tst_stratigraphy_storage LIBS Paleo::paleo_stratigraphy_service Q
 
 target_include_directories(tst_stratigraphy_storage PRIVATE vendor/Data_service/src)
 target_link_libraries(tst_stratigraphy_storage PRIVATE Qt6::Sql)
-add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow paleo_services Paleo::paleo_data_service)
+add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow_stratigraphy paleo_services Paleo::paleo_data_service)
 
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_preview.cpp src/ui/wellcomposite/multiwellview_range.cpp)
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphysectionview.cpp src/ui/pages/stratigraphysectionview.h src/ui/pages/stratigraphysectionview_overlay.cpp src/ui/pages/stratigraphysectionview_links.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_preview.cpp)
 
 target_sources(paleo_services PRIVATE src/services/seismicworkspacepaths.cpp src/services/seismicdataaccess.cpp src/services/seismicdataprojection.cpp src/services/seismiclinecache.cpp)
 target_sources(paleo_services PRIVATE src/services/seismictaskservice_data.cpp)

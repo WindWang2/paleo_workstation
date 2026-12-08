@@ -369,7 +369,7 @@ if(PALEO_PYTHON3)
   add_test(NAME ui_target_sources_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py --selftest)
   add_test(NAME test_link_policy COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py)
+           ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py --level error)
   add_test(NAME test_link_policy_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py --selftest)
   # #955：manifest / 离线索引 / 离线锁三者一致。

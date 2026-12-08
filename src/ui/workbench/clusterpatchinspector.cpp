@@ -268,7 +268,6 @@ bool ClusterPatchInspector::save(const QString &layer, bool activate) {
   if (!draft.cursor || m_readOnly || m_workbench->versionForLayer(layer).id != draft.version) return false;
   QString error;
   const auto fid = m_row.value("feature_id", -1).toLongLong();
-  const auto key = layer; // productReady may synchronously switch the displayed map.
   QVariantList assignments;
   for (qsizetype i = 0; i < draft.cursor; ++i) {
     auto edit = draft.edits.at(i).toMap();
@@ -276,9 +275,10 @@ bool ClusterPatchInspector::save(const QString &layer, bool activate) {
     edit.remove("preview_ids");
     assignments << edit;
   }
-  const auto output = m_workbench->saveClusterAssignments(key, assignments, draft.schema, &error);
+  // layer 为调用方持有的 const QString&；saveClusterAssignments 内同步切图不改入参。
+  const auto output = m_workbench->saveClusterAssignments(layer, assignments, draft.schema, &error);
   if (output.isEmpty()) { m_feedback->setText(error); return false; }
-  m_drafts.remove(key);
+  m_drafts.remove(layer);
   refresh();
   if (activate) emit versionSaved(output, fid);
   return true;

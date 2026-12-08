@@ -101,8 +101,10 @@ cmake -P 零 Python 依赖；口径见 docs/CPP_PRIMARY_BOUNDARY.md）。
 **合入前流程（#863）**：开 PR / 请求合入前先 `git fetch && git rebase origin/master`，
 rebase 后**重跑 Source gates**（至少 `tools/check_file_budget.py --strict` 等上列脚本，
 或 `ctest -LE 'core|perf'` 的无标签闸门项）——基线类闸门（file_budget/layering
-等）在并行 PR 间会互相顶掉余量，旧基底上的绿不代表合入后的绿。本仓暂无 PR 模板，
-此条即 checklist。
+等）在并行 PR 间会互相顶掉余量，旧基底上的绿不代表合入后的绿。PR 模板见
+`.github/pull_request_template.md`（含 Gate「构建组件归属」清单：新 ui 源进哪个
+`paleo_*`、新测试为何链 `paleo_ui`/`paleo_core`；规则见 `docs/build-gate.md`），
+此条与模板共同构成 checklist。
 并行度上限：构建/测试一律 `-j8` 以内（`cmake --build -j8`、`ctest -j8`）——
 用户要求限制编译资源占用，不要用 `$(nproc)`。
 **依赖来源：项目使用的第三方库必须由仓库管理，包括 QGIS、Qt、GDAL、PROJ、

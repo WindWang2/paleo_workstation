@@ -352,6 +352,19 @@ if(PALEO_PYTHON3)
   # #980：测试模块归属清单与 add_paleo_test 注册一致。
   add_test(NAME test_modules COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_test_modules.py --check)
+  # Gate（编译门禁，警告档）G1/G2：相对 merge-base(origin/master) 的「新增」
+  # src/ui/** 源归属与新增 add_paleo_test 重链（裸 paleo_ui / paleo_core）。
+  # 默认 warn：只打 NOTE，exit 0，不阻断；升 error 档见 docs/build-gate.md
+  # 「升档」——给 ui_target_sources / test_link_policy 两项追加 --level error（或环境变量 PALEO_BUILD_GATE_LEVEL=error）。
+  # 地震路径存量断言开关 --seismic-enforce 留待 C2a（paleo_ui_seismic）合并后打开。
+  add_test(NAME ui_target_sources COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py)
+  add_test(NAME ui_target_sources_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_ui_target_sources.py --selftest)
+  add_test(NAME test_link_policy COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py)
+  add_test(NAME test_link_policy_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py --selftest)
   # #955：manifest / 离线索引 / 离线锁三者一致。
   add_test(NAME osgeo4w_lock COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_osgeo4w_lock.py)
@@ -368,11 +381,11 @@ if(PALEO_PYTHON3)
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
-                       role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock
+                       role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
                        PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
-                       role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock
+                       role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
   # #767：Python 闸门项此前会在源码树留下字节码（tools/__pycache__/…、
   # tests/__pycache__/…）——ctest 跑完工作树即脏（git status 噪音），且跨平台
@@ -396,7 +409,7 @@ if(PALEO_PYTHON3)
       qgis_versions qgis_versions_selftest
       qgis_resources_selftest env_redset_validate env_redset_selftest
       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
-      role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock)
+      role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest)
   set_tests_properties(${_paleo_py_gates}
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
 endif()

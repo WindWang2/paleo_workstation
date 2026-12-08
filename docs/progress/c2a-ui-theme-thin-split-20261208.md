@@ -20,3 +20,6 @@ paleo_ui_theme  ←── paleo_ui_seismic  ←── paleo_ui（PUBLIC）
 
 ## 盒子限制
 完整 Qt/QGIS configure/ninja 未在本盒跑。玩具工程 `/workspace/pw-theme-link-toy`：只链 seismic → 缺 Theme 符号失败；再链 theme → 解析成功。
+
+## C3 变基
+`refactor/c3-seismic-test-links-20261208` 已变基到含本提交的 C2a tip；14 个测例继续只链 `paleo_ui_seismic`（不回退伞式 `paleo_ui`）。过时注释「Theme 在 paleo_ui」已改为指向 `paleo_ui_theme`。

@@ -15,7 +15,6 @@ set_tests_properties(tst_faultsurface PROPERTIES RUN_SERIAL TRUE)
 
 add_paleo_test(tst_faultsurfaceworkflow LIBS paleo_workflow)
 
-target_sources(paleo_ui PRIVATE
-  src/ui/seismic3d/faultsurfacerenderer.cpp)
+# C2a：faultsurfacerenderer → paleo_ui_seismic
 
 add_paleo_test(tst_faultsurfaceview LIBS paleo_ui)

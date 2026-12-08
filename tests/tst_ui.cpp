@@ -3001,7 +3001,7 @@ class TestUiShell : public QObject
     void seismic3dDocumentSurvivesReparent()
     {
       if (QGuiApplication::platformName() == QLatin1String("offscreen"))
-        QSKIP("W1-1 requires a native Windows OpenGL window; offscreen cannot validate context rebuilds.");
+        QSKIP("[platform] W1-1 requires a native Windows OpenGL window; offscreen cannot validate context rebuilds.");
       attachShellWorkflows();
       QTemporaryDir dir;
       QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("seismic3d-reparent.qgz")));

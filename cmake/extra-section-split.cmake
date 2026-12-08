@@ -5,17 +5,4 @@
 #
 # 拆分不改任何类定义（两头文件公共区 diff 零变更），只是把成员函数的定义
 # 按控制器族重新分布到多个翻译单元；链接面符号集完全等价。
-target_sources(paleo_ui PRIVATE
-  src/ui/seismicsection/seismicsectiondock_setup.cpp
-  src/ui/seismicsection/seismicsectiondock_bookmark.cpp
-  src/ui/seismicsection/seismicsectiondock_attr.cpp
-  src/ui/seismicsection/seismicsectiondock_interpret.cpp
-  src/ui/seismicsection/seismicsectiondock_track.cpp
-  src/ui/seismicsection/seismicsectiondock_wells.cpp
-  src/ui/seismicsection/seismicsectiondock_inversion.cpp
-  src/ui/seismicsection/seismicsectioncanvas_params.cpp
-  src/ui/seismicsection/seismicsectioncanvas_nav.cpp
-  src/ui/seismicsection/seismicsectioncanvas_render.cpp
-  src/ui/seismicsection/seismicsectioncanvas_paint.cpp
-  src/ui/seismicsection/seismicsectioncanvas_interact.cpp
-)
+# C2a：上列 12 个拆分 TU 已迁入 paleo_ui_seismic（cmake/extra-ui-seismic.cmake）。

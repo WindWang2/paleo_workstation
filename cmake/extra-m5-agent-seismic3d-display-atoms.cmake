@@ -12,16 +12,12 @@ target_sources(paleo_ai PRIVATE
 target_sources(paleo_workflow PRIVATE
   src/workflow/agentseismic3ddisplay.cpp
   src/workflow/aichattoolrunner_seismic3ddisplay.cpp)
+# C2a：seismic3d*agent* → paleo_ui_seismic；adapter/主窗粘合留 paleo_ui
 target_sources(paleo_ui PRIVATE
   src/ui/agentseismic3ddisplayadapter.h
   src/ui/agentseismic3ddisplayadapter.cpp
   src/ui/agentseismic3ddisplayadapter_apply.cpp
-  src/ui/paleomainwindow_agent_seismic3ddisplay.cpp
-  src/ui/seismic3d/seismic3dviewpanel_agent.h
-  src/ui/seismic3d/seismic3dviewpanel_agent.cpp
-  src/ui/seismic3d/seismic3dviewpanel_agent_apply.cpp
-  src/ui/seismic3d/seismic3dviewportwidget_agent.h
-  src/ui/seismic3d/seismic3dviewportwidget_agent.cpp)
+  src/ui/paleomainwindow_agent_seismic3ddisplay.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentseismic3ddisplaywiring.cpp)
 

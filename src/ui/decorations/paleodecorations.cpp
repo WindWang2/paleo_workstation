@@ -73,25 +73,27 @@ namespace
 
 namespace PaleoDecorationTheme
 {
-  namespace
+  // 真源 = PaleoTheme::currentTheme()：与 applyTheme 同步，避免 paleotheme ↔ decorations
+  // 反向依赖（否则 paleo_ui_theme 无法薄拆，C3 只链 paleo_ui_seismic 会缺 Theme 符号）。
+  void setDark( bool /*dark*/ )
   {
-    bool gDark = false;
+    // 兼容保留：历史调用方/测试名仍提及 setDark；状态以 currentTheme 为准。
   }
-  void setDark( bool dark ) { gDark = dark; }
-  bool isDark() { return gDark; }
+  bool isDark() { return PaleoTheme::currentTheme() == PaleoTheme::Theme::Dark; }
   const PaleoTheme::ThemeTokens &themeTokens()
-  { return PaleoTheme::tokens(gDark ? PaleoTheme::Theme::Dark : PaleoTheme::Theme::Light); }
+  { return PaleoTheme::tokens(); }
   QColor card()
   {
-    QColor color = gDark ? themeTokens().surfaceAlt : themeTokens().surface;
-    color.setAlpha(gDark ? 200 : 170); // DESIGN：地图装饰保留半透明承载卡。
+    const bool dark = isDark();
+    QColor color = dark ? themeTokens().surfaceAlt : themeTokens().surface;
+    color.setAlpha(dark ? 200 : 170); // DESIGN：地图装饰保留半透明承载卡。
     return color;
   }
   QColor ink() { return themeTokens().text; }
   QColor inkSoft()
   {
     QColor color = themeTokens().textMuted;
-    color.setAlpha(gDark ? 120 : 90); // 比例尺次级刻度的原有透明度。
+    color.setAlpha(isDark() ? 120 : 90); // 比例尺次级刻度的原有透明度。
     return color;
   }
   QColor border() { return themeTokens().border; }

@@ -48,7 +48,7 @@ private:
   QList<qint64> m_scopeIds;
   qint64 m_count = 0;
   bool m_readOnly = false;
-  QLabel *m_heading, *m_source, *m_current, *m_evidence, *m_countLabel, *m_feedback;
+  QLabel *m_heading, *m_source, *m_next, *m_current, *m_evidence, *m_countLabel, *m_feedback;
   QWidget *m_editor;
   QCheckBox *m_whole;
   QComboBox *m_target;

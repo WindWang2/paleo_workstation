@@ -78,7 +78,7 @@ void wirePreviewMaximize(QAction *action, DataPreviewTabs *preview,
   const auto sync = [action, preview] {
     const bool any = preview->tabCount() > 0;
     action->setEnabled(any);
-    action->setToolTip(any ? PaleoMainWindow::tr("预览占满数据面（数据列表与右侧面板隐藏）")
+    action->setToolTip(any ? PaleoMainWindow::tr("暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）")
                            : PaleoMainWindow::tr("先在数据列表里选一条数据打开预览"));
   };
   if (documents) {
@@ -190,7 +190,7 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
   if (m_wellSectionDock)
   {
     wellSectionAct = commandAction(newAction(tr("连井剖面"), icon("mLayoutItemElevationProfile.svg"),
-                                             tr("按地层连井：多井对比、分层连线与井间地震"),
+                                             tr("打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。"),
                                              "ribbonWellSectionAction"),
                                    "view.wellSection", [this](const QVariantMap &) {
       WorkspaceDockDocuments::open(this, m_wellSectionDock);
@@ -299,7 +299,7 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
       QAction *maxAct = newAction(tr("最大化预览"), PaleoIcons::maximize(), QString(),
                                   "ribbonPreviewMaximize");
       maxAct->setCheckable(true);
-      maxAct->setWhatsThis(tr("预览占满数据面（数据列表与右侧面板隐藏）"));
+      maxAct->setWhatsThis(tr("暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）"));
       bindPreviewMaximizeCommand(maxAct, maxBtn, preview);
       connect(maxBtn, &QAbstractButton::toggled, maxAct, [maxAct](bool on) {
         maxAct->setChecked(on);

@@ -80,6 +80,10 @@ target_link_libraries(paleo_ui PUBLIC paleo_ui_wellsection)
 # 适配器/页壳 ⇄ wellsection 符号」的剩余静态环。不写
 # target_link_libraries(paleo_ui_wellsection ... paleo_ui)，CMake 目标图无环。
 # 只挂在 paleo_ui 上；挂到子库会触发「SOURCES 依赖自身」。
-# MSVC 不支持 RESCAN（退化为普通罗列），预期无害。
-set_property(TARGET paleo_ui APPEND PROPERTY INTERFACE_LINK_LIBRARIES
-  "$<LINK_GROUP:RESCAN,$<TARGET_FILE:paleo_ui>,$<TARGET_FILE:paleo_ui_wellsection>>")
+# MSVC / 部分生成器不支持 LINK_GROUP:RESCAN：CMake 会在 Generate 阶段硬失败，
+# 而非“退化为普通罗列”。仅在探测到支持时挂接；MSVC 靠已有 PUBLIC 子库边 +
+# 链接器多遍扫描习惯覆盖剩余静态环（与 Linux ld.bfd RESCAN 同目的）。
+if(CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
+  set_property(TARGET paleo_ui APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+    "$<LINK_GROUP:RESCAN,$<TARGET_FILE:paleo_ui>,$<TARGET_FILE:paleo_ui_wellsection>>")
+endif()

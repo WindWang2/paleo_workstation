@@ -745,9 +745,6 @@
     "tst_smoke_realdata",
     "tst_snapshotquery",
     "tst_storagegovernance",
-    "tst_stratigraphy_model",
-    "tst_stratigraphy_web_adapter",
-    "tst_stratigraphy_web_workflow",
     "tst_surfacegridding_thread",
     "tst_timedepthperf",
     "tst_unit_onnx_noort",
@@ -762,6 +759,11 @@
     "tst_welltracksourcesession",
     "tst_workflow_registration",
     "tst_workflows"
+  ],
+  "workflow_stratigraphy": [
+    "tst_stratigraphy_model",
+    "tst_stratigraphy_web_adapter",
+    "tst_stratigraphy_web_workflow"
   ],
   "workflow_results": [
     "tst_chatresults",

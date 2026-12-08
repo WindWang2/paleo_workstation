@@ -166,14 +166,20 @@ static void verifyMapPatchInspector(MockUnitFixture &f, const QString &layerId) 
   auto *panel = window.findChild<ClusterPatchInspector *>();
   auto *tabs = window.findChild<QTabWidget *>("workspaceContextTabs");
   QVERIFY(panel && tabs);
+  QCOMPARE(tabs->tabText(1), QStringLiteral("选中上下文"));
+  auto *title = panel->findChild<QLabel *>("clusterInspectorTitle");
+  auto *next = panel->findChild<QLabel *>("clusterInspectorNext");
   auto *target = panel->findChild<QComboBox *>("clusterInspectorTarget");
   auto *whole = panel->findChild<QCheckBox *>("clusterInspectorWhole");
   auto *apply = panel->findChild<QPushButton *>("clusterInspectorApply");
   auto *save = panel->findChild<QPushButton *>("clusterInspectorSave");
   auto *status = panel->findChild<QLabel *>("clusterInspectorStatus");
-  QVERIFY(target && whole && apply && save && status);
+  QVERIFY(title && next && target && whole && apply && save && status);
   const auto *sourceLabel = panel->findChild<QLabel *>("clusterInspectorSource");
   QVERIFY(sourceLabel);
+  // U2：空态先回答「点选后看什么」，不默认展开整页工作流表单。
+  QCOMPARE(title->text(), QStringLiteral("未选中对象"));
+  QVERIFY(next->text().contains(QStringLiteral("选中了什么")));
   const auto source = f.work.versionForLayer(layerId);
   const auto path = DataCatalog::resolvedVersionPath(f.project, source);
   QSignalSpy versions(&f.work, &MappingWorkbench::productReady);
@@ -191,14 +197,20 @@ static void verifyMapPatchInspector(MockUnitFixture &f, const QString &layerId) 
   QTRY_VERIFY(dock->isVisible());
   QVERIFY(sourceLabel->text().contains(f.unit().displayName));
   QVERIFY(!sourceLabel->text().contains(analysisLayerKey(f.unit())));
+  QVERIFY(next->text().contains(QStringLiteral("下一步")));
+  QVERIFY(title->text().contains(QStringLiteral("图斑")) || title->text().contains(QStringLiteral("要素"))
+          || title->text().contains(QStringLiteral("簇")));
   dock->hide();
   click();
   QVERIFY(dock->isHidden());
   open->click();
   QTRY_VERIFY(dock->isVisible());
+  QCOMPARE(tabs->currentIndex(), 1); // U2：文档条「选中」始终打开选中上下文页
   tabs->setCurrentIndex(0);
   click();
   QCOMPARE(tabs->currentIndex(), 0);
+  open->click();
+  QCOMPARE(tabs->currentIndex(), 1);
   tabs->setCurrentIndex(1);
   QCoreApplication::processEvents();
   QVERIFY(!whole->isChecked());

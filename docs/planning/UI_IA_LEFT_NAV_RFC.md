@@ -1,6 +1,7 @@
 # UI-IA 左栏数据主导航收敛 RFC（详案原「U3 左栏收敛」）
 
 - 状态：**RFC（只文档）**。本文件不改源码、不改测试、不改 CMake；落地另开 PR，方案与时机需用户拍板。
+- 进展（2026-12-08）：近程 **方案 A 已由 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196) 落地**（N2 提示文案 + N3 对账测试；PR 开放中，尚未合入 master）。**近程方案 A 关闭**；方案 B/C 仍按原计划待拍板，本轮不动。详见 §10。
 - 取证基线：`origin/master` `9ffd714c`（#1177 合入后）。U0/E11、U2、命令路由的事实取自开放 PR [#1183](https://github.com/WindWang2/paleo_workstation/pull/1183)、[#1185](https://github.com/WindWang2/paleo_workstation/pull/1185)、[#1191](https://github.com/WindWang2/paleo_workstation/pull/1191)（均为未合并分支）。
 - 范围来源：近程详案 §4.5.3「U3 — 左栏收敛设计」（仓外 2026-12-08 方案文档）：「目标心智：左边『数据/井震列表』单一主导航；图层树降为地图情境工具」「先出设计 RFC（可放 `docs/planning/`）→ 再小 PR 改 data 页默认」。
 
@@ -10,7 +11,7 @@
 
 左侧现在有两个独立 dock——**「数据列表」`dataListDock`** 与 **「图层」`layerTreeDock`**，由**页面语义**（`showPage` 的 `pageId`）二选一：数据管理页只亮数据列表，其余画布页只亮图层树，地层对比页与起始页全收起。两者在页策略下**不会同时出现**，所以「双导航」不是左右并排的视觉重复，而是**心智上有两个“左边”**：用户在不同工作流页看到的左栏内容、标题、搜索框都不同，且文档条「导航」按钮按页面而不是按中央文档挑选 dock。
 
-建议近程走 **方案 A「不改行为，先把入口说清」**：文档条「导航」按钮的提示写明当前会开/收哪一个左栏；两个 dock 标题维持不变。中期候选 **方案 B「同一左栏、两个页签（资料 | 图层）」**，需要先验证 QGIS 图层树与数据列表在同一 dock 内的尺寸/意愿交互。详案的**大胆假设（方案 C：数据列表为唯一默认左栏，图层树仅在 QGIS 面需要时浮出）**与设计稿「左侧：地图显示可收起的图层树」相抵触，**近程不采纳**，列为待拍板。
+建议近程走 **方案 A「不改行为，先把入口说清」**（**已由 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196) 落地，近程关闭**）：文档条「导航」按钮的提示写明当前会开/收哪一个左栏；两个 dock 标题维持不变。中期候选 **方案 B「同一左栏、两个页签（资料 | 图层）」**，需要先验证 QGIS 图层树与数据列表在同一 dock 内的尺寸/意愿交互。详案的**大胆假设（方案 C：数据列表为唯一默认左栏，图层树仅在 QGIS 面需要时浮出）**与设计稿「左侧：地图显示可收起的图层树」相抵触，**近程不采纳**，列为待拍板。
 
 ## 1. 现状
 
@@ -60,7 +61,7 @@ else { if (s.left && s.left->userWantsVisible()) s.left->setProgrammaticVisible(
 
 | 入口 | 行为 | 问题 |
 | --- | --- | --- |
-| 中央文档条「导航」按钮 `workspaceNavigationButton`（`src/ui/workspacefocus.cpp:57`） | `toggleDock(currentPage() == "data" ? "dataListDock" : "layerTreeDock")`（`:72-73`） | 提示写「显示或收起**当前文档**的导航栏」（`:61`），实际按**页面语义**挑选，不看中央当前文档 |
+| 中央文档条「导航」按钮 `workspaceNavigationButton`（`src/ui/workspacefocus.cpp:57`） | `toggleDock(currentPage() == "data" ? "dataListDock" : "layerTreeDock")`（`:72-73`） | 提示写「显示或收起**当前文档**的导航栏」（`:61`），实际按**页面语义**挑选，不看中央当前文档。**此提示已由 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196) 改为按页面写明左侧『数据列表』/『图层』，见 §10** |
 | 「布局」按钮 → 「布局与面板」菜单（`src/ui/paleodockmanager.cpp:234`、`:271`） | 逐个列出所有 dock 的 `toggleViewAction`，含「数据列表」「图层」；「移动面板」可把任一 dock 停到任一侧或浮动 | 两个左 dock 同时列出，用户可手动把两者同时打开（页策略只在切页时重算） |
 | 右栏 Ribbon「参数」钮 | 右 dock 的 `toggleViewAction` | 与左栏无关 |
 
@@ -97,7 +98,7 @@ W4 后中央标签条同时承载面（「QGIS 视图」「地层对比」）、
 
 | 方案 | 做法 | 优点 | 代价 / 风险 | 近程 |
 | --- | --- | --- | --- | --- |
-| **A 入口说清**（推荐近程） | 不改显隐策略；文档条「导航」按钮提示改为按当前左栏写明「显示或收起左侧『数据列表』/『图层』」；在 DESIGN / 本 RFC 写清两个左 dock 的分工 | 零行为风险；不动 `userWantsVisible` 与布局恢复；测试全保留 | 只解决「说不清」，不解决「两个左边」 | ✅ 可做 |
+| **A 入口说清**（推荐近程） | 不改显隐策略；文档条「导航」按钮提示改为按当前左栏写明「显示或收起左侧『数据列表』/『图层』」；在 DESIGN / 本 RFC 写清两个左 dock 的分工 | 零行为风险；不动 `userWantsVisible` 与布局恢复；测试全保留 | 只解决「说不清」，不解决「两个左边」 | ✅ 已由 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196) 落地，近程关闭 |
 | **B 同一左栏两页签** | 把 `dataListDock` 与 `layerTreeDock` 在左侧 tabify 成一个 dock 组，页签「资料」「图层」；默认页签按页面语义选（`data` → 资料；画布页 → 图层）；用户可手点切换 | 左侧只有一个“槽”，宽度不叠加；图层树仍一键可达；符合「数据主导航 + 地图情境工具」 | 需验证：tabify 后 `userWantsVisible` 与布局保存/恢复、专注/最大化遮蔽、地层对比收起恢复、页策略在切页时是否抢页签；QGIS 图层树尺寸提示（`dockScrollHost` 对两个导航 dock 用 `spacingLg*9`） | 中期候选，先 spike |
 | **C 数据列表唯一默认**（详案大胆假设） | 所有非地层对比页默认左栏 = 数据列表；图层树默认收起，仅用户显式打开或仅 QGIS 面 | 心智最单一 | 与设计稿「地图显示可收起的图层树」冲突；编图/预测页用户常用图层显隐与顺序；需改 `repeatedPageCyclingKeepsDockPolicy` 等多个测试；旧布局恢复意愿 | ❌ 近程不做，待拍板 |
 | D 合并为一棵树 | 数据目录与图层树合并成同一棵树（资料节点下挂图层） | 物理上一个导航 | 数据模型不同（Catalog 资产/版本 vs `QgsProject` 图层），工作量大，牵动拖放/右键/档案 | ❌ 不做 |
@@ -109,8 +110,8 @@ W4 后中央标签条同时承载面（「QGIS 视图」「地层对比」）、
 | # | 切片 | 内容 | 风险 |
 | --- | --- | --- | --- |
 | N1 | 本 RFC | 现状 / 目标心智 / 方案 / 与 U2 关系 | 无 |
-| N2 | 「导航」按钮提示对齐 | `workspaceNavigationButton` 提示按当前页面语义写成「显示或收起左侧『数据列表』」或「显示或收起左侧『图层』」，不再笼统说「当前文档的导航栏」；同步翻译 | 低：只改 tooltip |
-| N3 | 页策略对账测试补一条（可选） | 在 `tst_shell_chrome` 补：文档条「导航」在 `data` 页切的是 `dataListDock`、在画布页切的是 `layerTreeDock` | 低 |
+| N2 | 「导航」按钮提示对齐 | `workspaceNavigationButton` 提示按当前页面语义写成「显示或收起左侧『数据列表』」或「显示或收起左侧『图层』」，不再笼统说「当前文档的导航栏」；同步翻译 | 低：只改 tooltip。**已由 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196) 落地** |
+| N3 | 页策略对账测试补一条（可选） | 在 `tst_shell_chrome` 补：文档条「导航」在 `data` 页切的是 `dataListDock`、在画布页切的是 `layerTreeDock` | 低。**已由 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196) 落地**（`navigationButtonTipNamesLeftDockForPage`） |
 | N4 | 方案 B spike（中期前置） | 只在分支验证左侧 tabify 两个 dock 的布局保存/恢复与意愿，不提 PR 合并 | 中 |
 
 ### 不做（近程）
@@ -147,7 +148,7 @@ U2（[#1185](https://github.com/WindWang2/paleo_workstation/pull/1185)）把右�
 | 序 | PR | 类型 | 依赖 |
 | --- | --- | --- | --- |
 | 0 | 本 RFC：`docs(ui): 左栏数据主导航收敛 RFC` | 文档 | — |
-| 1 | N2 「导航」按钮提示对齐（+ N3 测试，可选） | 文案 / 测试 | 本 RFC 认可方案 A |
+| 1 | N2 「导航」按钮提示对齐（+ N3 测试，可选） | 文案 / 测试 | 本 RFC 认可方案 A。**已开 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196)** |
 | 2 | N4 方案 B spike：左侧 tabify 两 dock 的布局 / 意愿验证 | 实验分支，不合并 | 用户认可方案 B 方向 |
 | 3 | 方案 B 落地（若 spike 通过）或维持现状 | UX | 用户拍板 |
 
@@ -159,7 +160,7 @@ U2（[#1185](https://github.com/WindWang2/paleo_workstation/pull/1185)）把右�
 
 ## 8. 待拍板
 
-1. 近程是否只做方案 A（入口说清），还是直接开方案 B spike？
+1. ~~近程是否只做方案 A（入口说清），还是直接开方案 B spike？~~ 方案 A 已由 [#1196](https://github.com/WindWang2/paleo_workstation/pull/1196) 落地，近程关闭。剩下的是：方案 B 是否开 spike（N4）？
 2. 详案大胆假设（方案 C：数据列表唯一默认左栏）是否放弃？本 RFC 建议放弃其「地图上也不默认显示图层树」的读法，保留「数据列表为主、图层树为地图情境工具」的读法。
 3. 左栏跟随的是**页面语义**（现状）还是**中央文档类型**（设计稿左侧行的字面意思）？若改为按中央文档，需要让左栏监听 `WorkspaceDockDocuments::currentChanged`，属于中期改动。
 4. 左栏选中的井 / 图层，将来是否进入 U2 右栏「选中上下文」？
@@ -174,3 +175,22 @@ U2（[#1185](https://github.com/WindWang2/paleo_workstation/pull/1185)）把右�
 - 布局菜单：`src/ui/paleodockmanager.cpp:234`、`:266-271`
 - 测试：`tests/tst_shell_chrome.cpp:363-556`、`tests/tst_ui.cpp:1103`
 - 设计稿：`docs/designs/WORKSPACE_FIRST_UI_PLAN.md` §二 左侧行、§四 01 数据管理行
+
+## 10. 方案 A 落地对账（[#1196](https://github.com/WindWang2/paleo_workstation/pull/1196)）
+
+[#1196](https://github.com/WindWang2/paleo_workstation/pull/1196)（分支 `ui/left-nav-plan-a-tooltip-20261208`，基于 `origin/master` `9ffd714c`，独立于本 RFC 分支）落地了 §4 的 **N2 + N3**，即近程 **方案 A「不改行为，先把入口说清」**。**近程方案 A 就此关闭**；方案 B（N4 spike）与方案 C 仍待 §8 拍板，本轮不动。
+
+| 切片 | #1196 的做法 | 结论 |
+| --- | --- | --- |
+| N2 提示对齐 | `src/ui/workspacefocus.cpp` 新增 `navigationTargetsDataList()`（`currentPage() == "data"`），提示与点击共用这一个判断：数据管理页「显示或收起左侧『数据列表』」，其余页面语义「显示或收起左侧『图层』」（该分支 `:152-164`）。悬停 / 键盘聚焦到「导航」时刷新提示（事件过滤，`:109-113`）。`translations/paleo_zh_CN.ts`、`translations/paleo_en.ts` 删旧串「显示或收起当前文档的导航栏」，加两条新串（英文 `Show or hide the left “Data list”` / `Show or hide the left “Layers”`） | 与 §4 N2 一致 |
+| N3 对账测试 | `tests/tst_shell_chrome.cpp` 新增 `navigationButtonTipNamesLeftDockForPage`（该分支 `:562`）：`data` 页提示为数据列表文案且点击只翻转 `dataListDock`；`predict` / `compose` / `correlation` 提示为图层文案；`predict` 页点击只翻转 `layerTreeDock`；回到 `data` 页提示复原 | 与 §4 N3 一致，且同时核对了提示与点击目标 |
+| 行为不变 | 点击分支只把内联三元换成 `navigationTargetsDataList()`，逻辑等价；不改 `applyPageDockPolicy`、dock 标题、`userWantsVisible`、布局保存/恢复 | 符合 §4「不做」 |
+
+#1196 自述验证（盒子 Linux，RelWithDebInfo）：`tst_shell_chrome`、`l10n`、`check_ts_stale` 3/3 通过；新用例单独 PASS；`tools/sync_en_ts_skeleton.py --check` zh=en=13049。Windows 本机人工走查未做（§7 第三项仍待）。
+
+仍存在的边界（#1196 已知，不改）：
+
+- 地层对比页 / 起始页按页策略两个左 dock 都收起，但「导航」点击仍切换 `layerTreeDock`；提示写「左侧『图层』」，与点击目标一致，与页策略的「全收起」不一致。这是现状行为，留给方案 B / §8 第 3 条一起考虑。
+- 提示已弹出期间切页，已弹出的提示不刷新；下次悬停会刷新。
+
+§1、§1.4 的现状描述仍以取证基线 `9ffd714c` 为准，未回写；#1196 合入 master 后再把 §1.4 的旧提示行改为新文案。

@@ -114,8 +114,23 @@ void StratigraphyPage::refreshPreview() {
 
  const auto rows = m_workflow->rows();
  QHash<qlonglong, QHash<QString, int>> names;
- for (const auto &row : rows)
-  if (!row.cycle) ++names[row.wellId][row.name];
+ QHash<qlonglong, QVector<double>> l3MdsByWell;
+ QHash<qlonglong, QVector<double>> l4MdsByWell;
+ for (const auto &row : rows) {
+  if (!row.cycle) {
+   ++names[row.wellId][row.name];
+  } else if (row.level == QLatin1String("3")) {
+   l3MdsByWell[row.wellId] << row.top << row.bottom;
+  } else if (row.level == QLatin1String("4")) {
+   l4MdsByWell[row.wellId] << row.top << row.bottom;
+  }
+ }
+ const auto matchesAnyMd = [](const QVector<double> &mds, double md) {
+  for (double v : mds)
+   if (std::isfinite(v) && std::abs(v - md) <= 0.15)
+    return true;
+  return false;
+ };
 
  QHash<qlonglong, QVector<StratigraphySectionView::BoundaryMarker>> byWell;
  QHash<qlonglong, QVector<wellsection::CycleSegment>> cyclesByWell;
@@ -136,7 +151,10 @@ void StratigraphyPage::refreshPreview() {
              ? row.name + QStringLiteral(" [%1]").arg(row.id)
              : row.name);
   const bool isCandidate = row.role.startsWith(QLatin1String("candidate:"));
-  byWell[row.wellId].append({row.id, label, row.top, isCandidate});
+  const bool isL4Only = !regional && !isCandidate &&
+                        matchesAnyMd(l4MdsByWell.value(row.wellId), row.top) &&
+                        !matchesAnyMd(l3MdsByWell.value(row.wellId), row.top);
+  byWell[row.wellId].append({row.id, label, row.top, isCandidate, isL4Only});
  }
 
  QHash<qlonglong, QVector<wellsection::Curve>> derivedByWell;

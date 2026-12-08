@@ -831,15 +831,55 @@ private slots:
   QVERIFY2(hasDraftRed,"Expected crimson cycle correlation links rendered in gap");
   QVERIFY2(hasManualTeal,"Expected teal manual correlation link rendered in gap");
 
-  wf.confirmLink(candidateConfirmId);
+  // Verify a pure L4 correlation curve renders as a dashed line (alternating
+  // stroke and gap pixels along its midpoint), and stays dashed after confirmLink.
+  double pureL4LeftBot=-1.0,pureL4RightBot=-1.0;
+  QString pureL4LinkId;
+  for(const auto& lk:set12->links){
+   if(lk.level=="L4"&&lk.source=="algorithm"&&std::isfinite(lk.leftBottomMd)&&
+      std::abs(lk.leftBottomMd-3675.0)<2.0){
+    pureL4LeftBot=lk.leftBottomMd;pureL4RightBot=lk.rightBottomMd;pureL4LinkId=lk.linkId;
+    break;
+   }
+  }
+  QVERIFY2(!pureL4LinkId.isEmpty(),"Expected pure-L4 bottom link near 3675 m");
+  const int midGapX=qRound(16.0+section->sectionTemplate().columnWidth()+
+      (section->wellCount()>=2?0.5*(rendered.width()-32.0-3.0*section->sectionTemplate().columnWidth())/2.0:40.0));
+  const auto hasDashedRun=[&](const QImage& img,const QColor& strokeCol){
+   int yTop=img.height()/10,yBot=img.height()/4;
+   for(int y=yTop;y<=yBot;++y){
+    bool sawHit=false,sawMiss=false;
+    for(int dx=-14;dx<=14;++dx){
+     const int x=qBound(gap0X0,midGapX+dx,img.width()-1);
+     bool colMatch=false;
+     for(int dy=-2;dy<=2;++dy){
+      const int sy=qBound(0,y+dy,img.height()-1);
+      const QColor c=img.pixelColor(x,sy);
+      if(std::abs(c.red()-strokeCol.red())<40&&std::abs(c.green()-strokeCol.green())<40&&std::abs(c.blue()-strokeCol.blue())<40){
+       colMatch=true;break;
+      }
+     }
+     if(colMatch)sawHit=true;else sawMiss=true;
+    }
+    if(sawHit&&sawMiss)return true;
+   }
+   return false;
+  };
+  QVERIFY2(hasDashedRun(rendered,draftRed),"Expected dashed L4 stroke run in gap");
+  Q_UNUSED(pureL4LeftBot);Q_UNUSED(pureL4RightBot);
+
+  wf.confirmLink(pureL4LinkId);
   const auto afterConfirm=wf.sectionLinksForPair(w1,w2);
-  const auto foundConfirmed=std::find_if(afterConfirm.begin(),afterConfirm.end(),[&](const auto& l){return l.linkId==candidateConfirmId;});
+  const auto foundConfirmed=std::find_if(afterConfirm.begin(),afterConfirm.end(),[&](const auto& l){return l.linkId==pureL4LinkId;});
   QVERIFY(foundConfirmed!=afterConfirm.end());
   QCOMPARE(foundConfirmed->source,QStringLiteral("manual"));
   QCOMPARE(foundConfirmed->status,QStringLiteral("confirmed"));
+  QCoreApplication::processEvents();
+  const QImage confirmedImg=section->renderImage();
+  QVERIFY2(hasDashedRun(confirmedImg,manualTeal),"Expected confirmed L4 link to remain dashed");
   wf.undo();
   const auto afterUndo=wf.sectionLinksForPair(w1,w2);
-  const auto foundUndo=std::find_if(afterUndo.begin(),afterUndo.end(),[&](const auto& l){return l.linkId==candidateConfirmId;});
+  const auto foundUndo=std::find_if(afterUndo.begin(),afterUndo.end(),[&](const auto& l){return l.linkId==pureL4LinkId;});
   QVERIFY(foundUndo!=afterUndo.end());
   QCOMPARE(foundUndo->source,QStringLiteral("algorithm"));
 

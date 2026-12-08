@@ -134,11 +134,18 @@ void ColumnItem::paint(QPainter *p, const QStyleOptionGraphicsItem *option,
     ++trackIdx;
   }
 
-  // 分层界线：可见顶各一条，横贯整列（y 经当前深度域映射）。
-  p->setPen(QPen(m_st->theme.link, 1.0));
+  // 分层界线：可见顶各一条，横贯整列（y 经当前深度域映射；纯四级旋回界线用虚线）。
   for (const wellsection::Top &t : w.tops)
   {
-    if(w.correlationTops)p->setPen(QPen(PaleoTheme::sectionHorizonColor(t.name),1.6));
+    const QColor c = w.correlationTops ? PaleoTheme::sectionHorizonColor(t.name)
+                                       : m_st->theme.link;
+    QPen pen(c, t.dashed ? 1.1 : (w.correlationTops ? 1.6 : 1.0));
+    if (t.dashed)
+    {
+      pen.setStyle(Qt::CustomDashLine);
+      pen.setDashPattern({5.0, 3.5});
+    }
+    p->setPen(pen);
     const double y = m_st->yForMd(m_index, t.md);
     if (std::isfinite(y) && y >= exposed.top() - 1 && y <= exposed.bottom() + 1)
       p->drawLine(QPointF(left, y), QPointF(colRect.right(), y));

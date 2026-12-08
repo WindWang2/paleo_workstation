@@ -21,6 +21,7 @@ namespace wellsection {
 struct Top {
   QString name;
   double md = qQNaN();
+  bool dashed = false;
 };
 
 // 一条测井曲线：mnemonic 是请求/模板助记名（如 GR），sourceMnemonic 是
@@ -173,6 +174,7 @@ struct Link {
   QString name;
   double leftMd = 0;
   double rightMd = 0;
+  bool dashed = false;
 };
 QVector<Link> links(const Well &left, const Well &right);
 

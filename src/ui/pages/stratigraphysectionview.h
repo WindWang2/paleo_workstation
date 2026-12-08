@@ -32,6 +32,7 @@ public:
     QString label;
     double md = qQNaN();
     bool isCandidate = false;
+    bool isL4Only = false;
   };
   struct WellInput {
     qlonglong wellId = 0;

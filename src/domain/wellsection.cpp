@@ -18,19 +18,24 @@ bool Well::hasCoordinates() const {
 
 namespace {
 // 同名顶取最浅有限 MD；只有一个顶时原样返回。
-double shallowestTopMd(const QVector<Top> &tops, const QString &name) {
+double shallowestTopMd(const QVector<Top> &tops, const QString &name, bool *dashedOut = nullptr) {
   double best = qQNaN();
+  bool bestDashed = false;
   bool found = false;
   for (const Top &t : tops) {
     if (t.name != name)
       continue;
     if (!found) {
       best = t.md;
+      bestDashed = t.dashed;
       found = true;
     }
-    if (std::isfinite(t.md) && (!std::isfinite(best) || t.md < best))
+    if (std::isfinite(t.md) && (!std::isfinite(best) || t.md < best)) {
       best = t.md;
+      bestDashed = t.dashed;
+    }
   }
+  if (dashedOut) *dashedOut = bestDashed;
   return found ? best : qQNaN();
 }
 } // namespace
@@ -92,11 +97,12 @@ QVector<Link> links(const Well &left, const Well &right) {
       }
     if (dup)
       continue;
+    bool rightDashed = false;
     const double leftMd = shallowestTopMd(lt, t.name);
-    const double rightMd = shallowestTopMd(rt, t.name);
+    const double rightMd = shallowestTopMd(rt, t.name, &rightDashed);
     if (!std::isfinite(leftMd) || !std::isfinite(rightMd))
       continue;
-    out.push_back({t.name, leftMd, rightMd});
+    out.push_back({t.name, leftMd, rightMd, t.dashed || rightDashed});
   }
   return out;
 }

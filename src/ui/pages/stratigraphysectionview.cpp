@@ -780,7 +780,7 @@ void StratigraphySectionView::rebuildState(bool keepViewRange)
     QVector<wellsection::Top> tops;
     for (const auto &m : m_boundariesByWell.value(wi.wellId))
       if (!m.isCandidate && std::isfinite(m.md))
-        tops.append({m.label, m.md});
+        tops.append({m.label, m.md, m.isL4Only});
     if (!tops.isEmpty())
     {
       std::sort(tops.begin(), tops.end(), [](const auto &a, const auto &b) {

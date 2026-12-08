@@ -171,12 +171,17 @@ void paintCycleTierStrokes(
     const QPainterPath top = makePath(lk->leftMd, lk->rightMd, off);
     const bool confirmed = lk->status == QLatin1String("confirmed");
     const bool isManual = lk->source == QLatin1String("manual");
+    const bool isL4 = lvl == QLatin1String("L4");
     QColor color = isManual ? PaleoTheme::crosswellManualColor()
                             : PaleoTheme::crosswellDraftColor(lvl);
-    Qt::PenStyle style = confirmed ? Qt::SolidLine : Qt::DashLine;
     double w = confirmed ? (baseWidth + 0.3) : baseWidth;
     if (lk->linkId == hoverLinkId) w += 1.0;
-    p->setPen(QPen(color, w, style));
+    QPen pen(color, w, Qt::SolidLine);
+    if (isL4) {
+      pen.setStyle(Qt::CustomDashLine);
+      pen.setDashPattern({5.0, 3.5});
+    }
+    p->setPen(pen);
     p->setBrush(Qt::NoBrush);
     if (!top.isEmpty()) {
       const double yl = st.yForMd(gapIdx, lk->leftMd);

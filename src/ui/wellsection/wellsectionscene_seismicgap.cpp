@@ -135,7 +135,13 @@ void GapItem::paint(QPainter *p, const QStyleOptionGraphicsItem *option,
     {
       if (&lk == la || &lk == lb)
         continue;
-      QPen pen(seismicLinks?PaleoTheme::sectionHorizonColor(lk.name):m_st->theme.link,seismicLinks?1.6:m_st->theme.linkWidth);
+      const double w = lk.dashed ? 1.2 : (seismicLinks ? 1.6 : m_st->theme.linkWidth);
+      QPen pen(seismicLinks?PaleoTheme::sectionHorizonColor(lk.name):m_st->theme.link, w);
+      if (lk.dashed)
+      {
+        pen.setStyle(Qt::CustomDashLine);
+        pen.setDashPattern({5.0, 3.5});
+      }
       if (lk.name == m_hoverLink)
         pen.setWidthF(pen.widthF() + 1.2);
       stroke(linkPath(lk), pen);

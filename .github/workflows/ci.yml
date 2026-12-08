@@ -176,6 +176,9 @@ jobs:
           python3 tools/test_make_appimage.py
           python3 tools/check_docs_drift.py
           python3 tools/check_docs_drift.py --selftest
+          # UI-IA U3：命令 → 中央面 / 文档路由登记与 CommandSpec 对账。
+          python3 tools/check_command_view_routing.py
+          python3 tools/check_command_view_routing.py --selftest
             python3 tools/check_agent_python_runtime.py
             python3 tools/check_agent_python_runtime.py --selftest
             python3 tools/check_agent_python_scripts.py

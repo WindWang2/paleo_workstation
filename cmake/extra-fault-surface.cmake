@@ -17,4 +17,5 @@ add_paleo_test(tst_faultsurfaceworkflow LIBS paleo_workflow)
 
 # C2a：faultsurfacerenderer → paleo_ui_seismic
 
-add_paleo_test(tst_faultsurfaceview LIBS paleo_ui)
+# C3 第二撮：faultsurfacerenderer + 3D/剖面视口均在 paleo_ui_seismic
+add_paleo_test(tst_faultsurfaceview LIBS paleo_ui_seismic)

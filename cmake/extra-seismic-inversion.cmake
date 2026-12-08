@@ -31,7 +31,7 @@ set_tests_properties(tst_inversion_workflow PROPERTIES RUN_SERIAL TRUE)
 # C2a：inversionpanel → paleo_ui_seismic
 
 # 面板是薄表单（信号/回填/诚实文案），offscreen 可测。
-add_paleo_test(tst_inversion_panel LIBS paleo_ui)
+add_paleo_test(tst_inversion_panel LIBS paleo_ui_seismic)
 
 # 性能门：263k 级合成体全量反演墙钟 + 道并行加速比（RUN_SERIAL 防抖动）。
 add_paleo_test(tst_inversion_perf LIBS paleo_workflow)

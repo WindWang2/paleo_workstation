@@ -22,10 +22,13 @@ target_sources(paleo_app PRIVATE
   src/app/agentseismic3ddisplaywiring.cpp)
 
 add_paleo_test(tst_m5_seismic3d_contract LIBS paleo_workflow paleo_ai paleo_services)
+# paleo_ui_link_reason: 依赖 ui/agentseismic3ddisplayadapter（adapter 仍在裸 paleo_ui）
 add_paleo_test(tst_m5_seismic3d_native LIBS paleo_ui paleo_workflow paleo_services paleo_domain)
+# paleo_ui_link_reason: 依赖 ui/agentseismic3ddisplayadapter（adapter 仍在裸 paleo_ui）
 add_paleo_test(tst_m5_seismic3d_render LIBS paleo_ui paleo_workflow paleo_services paleo_domain)
 target_compile_definitions(tst_m5_seismic3d_render PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+# paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismic3ddisplayadapter（裸 paleo_ui）
 add_paleo_test(tst_m5_seismic3d_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_ui
   Paleo::paleo_data_service)
 target_compile_definitions(tst_m5_seismic3d_pi PRIVATE

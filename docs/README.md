@@ -24,6 +24,7 @@
 - [地层对比 Web 算法复现实施记录](progress/stratigraphy-web-reproduction-20261205.md)
 - [视图统一管理与标签页实施方案](planning/VIEW_DOCUMENT_TABS_PLAN.md)
 - [视图统一管理与标签页实施记录](progress/view-document-tabs-20261205.md)
+- [UI-IA U3：命令 → 中央「面 / 文档」路由登记（2026-12-08）](progress/ui-ia-u3-cmd-routing-20261208.md)
 - [UI-IA 近程对账：U0 身份文案 + E11 预览最大化可见性（2026-12-08）](progress/ui-ia-u0-e11-20261208.md)
 - [Agent 调用可靠性整改计划](planning/AGENT_CALL_READINESS_PLAN.md)
 - [受控 Python Agent 环境实施计划](planning/CONTROLLED_PYTHON_AGENT_PLAN.md)

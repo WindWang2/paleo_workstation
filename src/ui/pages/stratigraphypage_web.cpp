@@ -137,6 +137,12 @@ void StratigraphyPage::showSequenceDialog() {
   seedCheck->setChecked(true);
   form->addRow(QString(), seedCheck);
 
+  auto *manualCheck = new QCheckBox(
+      tr("优先载入工区已有人工旋回（保留人工解释并作标准参考井）"), &dialog);
+  manualCheck->setObjectName(QStringLiteral("sequenceImportManual"));
+  manualCheck->setChecked(true);
+  form->addRow(QString(), manualCheck);
+
   auto *summary = new QLabel(&dialog);
   summary->setObjectName(QStringLiteral("sequencePreflightSummary"));
   summary->setWordWrap(true);
@@ -163,6 +169,7 @@ void StratigraphyPage::showSequenceDialog() {
     req.method = static_cast<StratigraphySequenceMethod>(methodCombo->currentData().toInt());
     req.segmentScope = scopeCombo->currentData().toString();
     req.seedFrameworkFromProject = seedCheck->isChecked();
+    req.importProjectManualCycles = manualCheck->isChecked();
     const QVariant refData = refCombo->currentData();
     if (refData.isValid()) {
       const auto map = refData.toMap();
@@ -207,6 +214,7 @@ void StratigraphyPage::showSequenceDialog() {
   connect(scopeCombo, &QComboBox::currentIndexChanged, &dialog, refreshPreflight);
   connect(refCombo, &QComboBox::currentIndexChanged, &dialog, refreshPreflight);
   connect(seedCheck, &QCheckBox::toggled, &dialog, refreshPreflight);
+  connect(manualCheck, &QCheckBox::toggled, &dialog, refreshPreflight);
   refreshPreflight();
 
   if (dialog.exec() != QDialog::Accepted)

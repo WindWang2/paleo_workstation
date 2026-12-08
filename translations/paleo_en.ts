@@ -65775,5 +65775,49 @@ Well-based suggestion: %1</translation>
             <source>；捕获失败：</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <source>%1 · 所选井 0/%2 就绪（工区另有 %3 口恩平组人工标准井可选）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>%1（工区人工标准井 · %2 四级 / %3 三级）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>(开放底)</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>优先载入工区已有人工旋回（保留人工解释并作标准参考井）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>工区已有人工旋回（%1 四级 / %2 三级），将载入并保护</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>支持开放底（观测到 %1 m）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>本井不含恩平组 T70/T72/T73/T80 框架（需先建立大层框架或选择恩平组井）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>目标层段底界超出 GR 观测（%1 m），请改用「标准井匹配」或检查框架</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>缺少可用 GR 测井曲线</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（含载入人工 %1 个）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <source>（部分跳过 %1 项）</source>
+            <translation type="unfinished" />
+        </message>
     </context>
 </TS>

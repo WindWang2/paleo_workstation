@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cmath>
 #include <paleo_data/service.h>
+#include <paleo_stratigraphy/workflow.h>
 #include "../src/io/areamodel.h"
 #include "../src/workflow/stratigraphyworkflow.h"
 #include "../src/ui/pages/stratigraphypage.h"
@@ -546,6 +547,141 @@ private slots:
   for(const auto& c:w1.cycles)if(c.level==4)++w1L4;
   QCOMPARE(w1L4,14);
   QVERIFY(wf.canUndo());
+ }
+ void projectManualLibraryReferenceAndOpenBottomSequence() {
+  QTemporaryDir dir;QVERIFY(dir.isValid());
+  DataService ds;std::string detail;
+  const std::string modelDir=paleo::area_model::directory(dir.path()).toStdString();
+  QVERIFY2(ds.createProject(modelDir,"SYNTHETIC LIBREF",detail),detail.c_str());
+  const QString srcPath=dir.filePath("libref.txt");
+  QFile f(srcPath);QVERIFY(f.open(QIODevice::WriteOnly));f.write("libref");f.close();
+  paleo::data::ParsedFile parsed;parsed.path=srcPath.toStdString();parsed.kind="test";parsed.status="parsed";
+
+  auto addGrLog=[](paleo::data::WellDataset& wd,int d0,int d1,double phase){
+   paleo::data::LogSet logs;logs.logSetName="logs";logs.depthInfo=wd.defaultDepthInfo;
+   paleo::data::LogCurve gr;gr.curveName="GR";gr.curveUnit="API";
+   for(int d=d0;d<=d1;++d){
+    logs.samplingAxis.depthValues.push_back(double(d));
+    gr.sampleValues.push_back(65.0+25.0*std::sin((d-d0+phase)*0.11)+12.0*std::cos((d-d0)*0.27));
+   }
+   logs.logCurves.push_back(std::move(gr));wd.wellbore.logSets.push_back(std::move(logs));
+  };
+
+  auto makeIv=[](int id,const char* nm,int ord,double a,double b){
+   paleo::data::GeologicalInterval gi;gi.intervalId=id;gi.intervalName=nm;gi.displayOrder=ord;gi.topDepth=a;gi.bottomDepth=b;return gi;
+  };
+  {
+   paleo::data::WellDataset wd;wd.wellInfo.wellName="REF-1";
+   wd.defaultDepthInfo.depthType="MD";wd.defaultDepthInfo.depthUnit="m";
+   addGrLog(wd,3400,4500,0.0);
+   paleo::data::IntervalTrack segs;segs.trackName="段";segs.trackType="地层";segs.depthInfo=wd.defaultDepthInfo;
+   segs.intervals.push_back(makeIv(1,"恩一,二段",0,3651.6,3857.0));
+   segs.intervals.push_back(makeIv(2,"恩三段",1,3857.0,4142.0));
+   segs.intervals.push_back(makeIv(3,"恩四段",2,4142.0,4380.0));
+   wd.wellbore.intervalTracks.push_back(std::move(segs));
+
+   paleo::data::IntervalTrack l4;l4.trackName="四级";l4.trackType="旋回";l4.depthInfo.depthType="MD";l4.depthInfo.depthUnit="m";
+   const struct{const char* n;double a,b;} rows14[]={
+    {"正旋回",3652,3673},{"正旋回",3673,3734},{"反旋回",3734,3789},{"正旋回",3789,3802},
+    {"反旋回",3802,3853},{"正旋回",3853,3858},{"反旋回",3858,3961},{"正旋回",3961,3987},
+    {"反旋回",3987,4044},{"正旋回",4044,4142},{"反旋回",4142,4192},{"正旋回",4192,4242},
+    {"反旋回",4242,4292},{"正旋回",4292,4380}
+   };
+   int oid=1;
+   for(const auto& r:rows14){
+    paleo::data::GeologicalInterval gi;gi.intervalId=oid++;gi.intervalName=r.n;gi.topDepth=r.a;gi.bottomDepth=r.b;
+    l4.intervals.push_back(std::move(gi));
+   }
+   wd.wellbore.intervalTracks.push_back(std::move(l4));
+
+   paleo::data::IntervalTrack l3;l3.trackName="三级";l3.trackType="旋回";l3.depthInfo.depthType="MD";l3.depthInfo.depthUnit="m";
+   const struct{const char* n;double a,b;} rows7[]={
+    {"正旋回",3652,3734},{"反旋回",3734,3853},{"正旋回",3853,3858},{"反旋回",3858,3961},
+    {"正旋回",3961,4142},{"反旋回",4142,4292},{"正旋回",4292,4380}
+   };
+   for(const auto& r:rows7){
+    paleo::data::GeologicalInterval gi;gi.intervalId=oid++;gi.intervalName=r.n;gi.topDepth=r.a;gi.bottomDepth=r.b;
+    l3.intervals.push_back(std::move(gi));
+   }
+   wd.wellbore.intervalTracks.push_back(std::move(l3));
+   parsed.wells.push_back(std::move(wd));
+  }
+
+  {
+   paleo::data::WellDataset wd;wd.wellInfo.wellName="TGT-CLOSED";
+   wd.defaultDepthInfo.depthType="MD";wd.defaultDepthInfo.depthUnit="m";
+   addGrLog(wd,3400,4500,4.0);
+   paleo::data::IntervalTrack ivs;ivs.trackName="地震层位";ivs.trackType="地震层位";ivs.depthInfo=wd.defaultDepthInfo;
+   ivs.intervals.push_back(makeIv(10,"T70-T72",0,3700,3900));
+   ivs.intervals.push_back(makeIv(11,"T72-T73",1,3900,4050));
+   ivs.intervals.push_back(makeIv(12,"T73-T80",2,4050,4300));
+   wd.wellbore.intervalTracks.push_back(std::move(ivs));
+   parsed.wells.push_back(std::move(wd));
+  }
+
+  {
+   paleo::data::WellDataset wd;wd.wellInfo.wellName="TGT-OPEN";
+   wd.defaultDepthInfo.depthType="MD";wd.defaultDepthInfo.depthUnit="m";
+   addGrLog(wd,3400,3900,8.0);
+   paleo::data::IntervalTrack ivs;ivs.trackName="地震层位";ivs.trackType="地震层位";ivs.depthInfo=wd.defaultDepthInfo;
+   ivs.intervals.push_back(makeIv(20,"T70-T72",0,3700,4020));
+   wd.wellbore.intervalTracks.push_back(std::move(ivs));
+   parsed.wells.push_back(std::move(wd));
+  }
+
+  const auto sha=QCryptographicHash::hash("libref",QCryptographicHash::Sha256).toHex().toStdString();
+  long long sourceId=0;
+  QVERIFY2(ds.importPreparedFile(srcPath.toStdString(),srcPath.toStdString(),srcPath.toStdString(),sha,parsed,sourceId,detail),detail.c_str());
+  std::vector<WellSummary> summaries;QVERIFY(ds.listWells(summaries,detail));QCOMPARE(summaries.size(),size_t(3));
+  ds.closeProject();
+
+  PaleoTaskService tasks;StratigraphyWorkflow wf(&tasks);wf.setProject(dir.path(),false);
+  const long long refId=summaries[0].id,closedId=summaries[1].id,openId=summaries[2].id;
+
+  StratigraphySequenceRequest req;
+  req.wellIds={closedId,openId};
+  req.method=StratigraphySequenceMethod::Auto;
+  const auto preAuto=wf.preflightSequences(req);
+  QVERIFY(preAuto.hasManualReference);
+  QCOMPARE(preAuto.readyWellCount,2);
+  QVERIFY(preAuto.rows[1].openBottom);
+
+  StratigraphySequenceRequest reqCan=req;
+  reqCan.method=StratigraphySequenceMethod::CanonicalEvents;
+  const auto preCan=wf.preflightSequences(reqCan);
+  QVERIFY(!preCan.rows[1].ready);
+
+  StratigraphySequenceRequest runAll;
+  runAll.wellIds={refId,closedId,openId};
+  runAll.method=StratigraphySequenceMethod::Auto;
+  wf.divideFrameworkSequences(runAll);
+  QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),30000);
+  QCOMPARE(wf.document().wells.size(),size_t(3));
+
+  const auto& wRef=well(wf,refId);
+  QCOMPARE(int(std::count_if(wRef.cycles.begin(),wRef.cycles.end(),[](const auto& c){return c.level==4;})),14);
+  QCOMPARE(int(std::count_if(wRef.cycles.begin(),wRef.cycles.end(),[](const auto& c){return c.level==3;})),7);
+  QVERIFY(paleo::stratigraphy::validateInterpretation(wRef).empty());
+
+  const auto& wClosed=well(wf,closedId);
+  QCOMPARE(int(std::count_if(wClosed.cycles.begin(),wClosed.cycles.end(),[](const auto& c){return c.level==4;})),14);
+  QCOMPARE(int(std::count_if(wClosed.cycles.begin(),wClosed.cycles.end(),[](const auto& c){return c.level==3;})),7);
+  QVERIFY(paleo::stratigraphy::validateInterpretation(wClosed).empty());
+  const bool hasConfidence=std::any_of(wClosed.boundaries.begin(),wClosed.boundaries.end(),[](const auto& b){
+   return !b.evidenceJson.empty()&&QJsonDocument::fromJson(QByteArray::fromStdString(b.evidenceJson)).object().contains("confidence");
+  });
+  QVERIFY(hasConfidence);
+
+  const auto& wOpen=well(wf,openId);
+  QVERIFY(!wOpen.cycles.empty());
+  QVERIFY(paleo::stratigraphy::validateInterpretation(wOpen).empty());
+  QVERIFY(std::any_of(wOpen.boundaries.begin(),wOpen.boundaries.end(),[](const auto& b){
+   return b.role=="observed_limit"&&b.md<=3900.01;
+  }));
+
+  QSignalSpy savedSpy(&wf,&StratigraphyWorkflow::saved);
+  wf.save();
+  QCOMPARE(savedSpy.count(),1);
  }
 };
 QTEST_MAIN(StratigraphyEditingTest)

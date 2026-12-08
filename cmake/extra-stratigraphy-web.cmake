@@ -6,6 +6,7 @@ target_sources(paleo_workflow PRIVATE src/workflow/stratigraphysectionlinks.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphywebworkflow.cpp)
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_web.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_web.cpp)
+target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_seqref.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_sequence.cpp)
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratigraphy/resample.cpp

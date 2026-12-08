@@ -35,6 +35,7 @@ struct StratigraphySequenceRequest {
  qlonglong referenceWellId = 0;
  QString referenceTemplateKey;
  bool seedFrameworkFromProject = true;
+ bool importProjectManualCycles = true;
 };
 struct StratigraphyReferenceOption { QString label; qlonglong wellId = 0; QString templateKey; QString sourceKind; };
 struct StratigraphySequencePreflightRow {
@@ -42,6 +43,8 @@ struct StratigraphySequencePreflightRow {
  QString wellName;
  bool ready = false;
  bool seededFramework = false;
+ bool openBottom = false;
+ bool hasProjectManualCycles = false;
  QStringList readySegments;
  QStringList missingSegments;
  int existingCycles = 0;
@@ -52,6 +55,7 @@ struct StratigraphySequencePreflight {
  QList<StratigraphySequencePreflightRow> rows;
  QList<StratigraphyReferenceOption> references;
  int readyWellCount = 0;
+ int projectReadyWellCount = 0;
  bool hasManualReference = false;
  QString summary;
 };

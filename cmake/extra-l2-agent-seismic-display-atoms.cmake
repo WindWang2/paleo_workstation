@@ -34,11 +34,14 @@ add_paleo_test(tst_l2_seismic_display_contract LIBS paleo_workflow paleo_ai pale
 # 真实主剖面：真实 SEG-Y（非连续 IL/XL、非零首样、零道、NaN）+ 真实 SeismicTaskService +
 # SeismicSectionDockWidget + 生产适配器与编排（apply/回读、一次 patch 一次重建、
 # state_stale、用户接管、清除、视窗换算、线号取片、预算限额）。
+# paleo_ui_link_reason: 依赖 ui/agentseismicdisplayadapter（adapter/主窗粘合仍在裸 paleo_ui）
 add_paleo_test(tst_l2_seismic_display_native LIBS paleo_workflow paleo_ai paleo_ui)
 # 生命周期：关闭重开/换体/适配器销毁/阻塞原因与取消收口。
+# paleo_ui_link_reason: 依赖 agentseismicdisplayadapter + workspacedockdocuments（裸 paleo_ui）
 add_paleo_test(tst_l2_seismic_display_lifecycle LIBS paleo_workflow paleo_ai paleo_ui)
 # 真实 Pi 进程完整回合：随构建交付的锁定 Pi/Node 运行时 + 回环受控模型端点 →
 # 生产工具列表/Controller/Runner/Host → 真实地震主剖面。
+# paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismicdisplayadapter（裸 paleo_ui）
 add_paleo_test(tst_l2_seismic_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_ui
   Paleo::paleo_data_service)
 target_compile_definitions(tst_l2_seismic_display_pi PRIVATE

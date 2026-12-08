@@ -37,4 +37,5 @@ add_paleo_test(tst_faultinterp LIBS paleo_workflow paleo_linkage paleo_store)
 
 # 剖面 UI：IL 拾取落账+回显、时间切片拒拾、任意线身份稳定、联动高亮、
 # 面板树/切割意图、保存重开全闭环还原（offscreen）
+# paleo_ui_link_reason: 依赖 ui/faults/faultmanagerpanel（仍在裸 paleo_ui；剖面 dock 已在 seismic）
 add_paleo_test(tst_faultsectionui LIBS paleo_ui paleo_workflow paleo_linkage paleo_store)

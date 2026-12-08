@@ -13,6 +13,6 @@ target_sources(paleo_ui PRIVATE src/ui/paleomainwindow_timedepth.cpp)
 target_sources(paleo_ui PRIVATE src/ui/paleomainwindow_sections.cpp)
 add_paleo_test(tst_sections_alignment LIBS paleo_ui_seismic)
 add_paleo_test(tst_timedepthalignment LIBS paleo_ui_seismic Paleo::paleo_data_service)
-# paleo_ui_link_reason: 测例调用 PaleoTheme::ensureApplicationFonts/bodyFont（符号在 paleo_ui）
-add_paleo_test(tst_deviatedseismic LIBS paleo_ui paleo_workflow Paleo::paleo_data_service)
+# C3 第二撮：Theme 经 seismic PUBLIC；canvas 在 paleo_ui_seismic
+add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_inversion_native LIBS paleo_workflow Paleo::paleo_data_service)

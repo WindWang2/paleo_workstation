@@ -36,8 +36,8 @@ add_paleo_test(tst_seismic_transcode LIBS paleo_services)
 
 # P5 Phase 2 剖面 2D：三模/阈值极性/AGC/曲线/双刻度/纹理缓存/LOD 预算/
 # 8 档色标/导出/卷帘/道头卡/书签/复制/原因态
-# paleo_ui_link_reason: 测例调用 apply*/pinRenderEnvironment 且仍依赖壳侧 UI 面；Theme 已在 paleo_ui_theme（经 seismic PUBLIC 传递，本测例因壳侧面仍链 paleo_ui）
-add_paleo_test(tst_seismic_sectionui LIBS paleo_ui)
+# C3 第二撮：Theme 经 paleo_ui_seismic → paleo_ui_theme PUBLIC；剖面 UI 均在子库
+add_paleo_test(tst_seismic_sectionui LIBS paleo_ui_seismic)
 
 # C2a：上列 seismic3d 源已迁入 paleo_ui_seismic（cmake/extra-ui-seismic.cmake）。
 

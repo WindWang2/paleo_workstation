@@ -36,6 +36,7 @@ add_paleo_test(tst_dataserviceimportwizard LIBS paleo_ui paleo_workflow paleo_io
 target_link_libraries(paleo_services PRIVATE Paleo::paleo_data_service)
 target_link_libraries(paleo_workflow PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_areamodel LIBS paleo_io paleo_services paleo_workflow Paleo::paleo_data_service)
+# paleo_ui_link_reason: 依赖 wellsectionpanel（裸 paleo_ui）；地震 canvas 已在 seismic
 add_paleo_test(tst_realprojectacceptance LIBS paleo_ui paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_modelwellselection LIBS paleo_ui Paleo::paleo_data_service)
 target_link_libraries(tst_wellcomposite PRIVATE Paleo::paleo_data_service)

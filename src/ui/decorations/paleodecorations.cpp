@@ -84,15 +84,16 @@ namespace PaleoDecorationTheme
   { return PaleoTheme::tokens(); }
   QColor card()
   {
-    QColor color = gDark ? themeTokens().surfaceAlt : themeTokens().surface;
-    color.setAlpha(gDark ? 200 : 170); // DESIGN：地图装饰保留半透明承载卡。
+    const bool dark = isDark();
+    QColor color = dark ? themeTokens().surfaceAlt : themeTokens().surface;
+    color.setAlpha(dark ? 200 : 170); // DESIGN：地图装饰保留半透明承载卡。
     return color;
   }
   QColor ink() { return themeTokens().text; }
   QColor inkSoft()
   {
     QColor color = themeTokens().textMuted;
-    color.setAlpha(gDark ? 120 : 90); // 比例尺次级刻度的原有透明度。
+    color.setAlpha(isDark() ? 120 : 90); // 比例尺次级刻度的原有透明度。
     return color;
   }
   QColor border() { return themeTokens().border; }

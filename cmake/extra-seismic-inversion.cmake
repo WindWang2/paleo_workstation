@@ -28,8 +28,7 @@ target_sources(paleo_workflow PRIVATE
 add_paleo_test(tst_inversion_workflow LIBS paleo_workflow)
 set_tests_properties(tst_inversion_workflow PROPERTIES RUN_SERIAL TRUE)
 
-target_sources(paleo_ui PRIVATE
-  src/ui/seismicsection/inversionpanel.cpp)
+# C2a：inversionpanel → paleo_ui_seismic
 
 # 面板是薄表单（信号/回填/诚实文案），offscreen 可测。
 add_paleo_test(tst_inversion_panel LIBS paleo_ui)

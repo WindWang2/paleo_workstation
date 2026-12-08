@@ -1,8 +1,8 @@
 {
   "index": {
     "path": "x86_64/setup.ini",
-    "sha256": "6c233fe8778320898b9f831fcf921ca422a5d6946e380429bb39df58cb0df9d4",
-    "size": 50234
+    "sha256": "0827d0e72ead3656b2c39b508c01a4b5843d3b5c2bfad478be7c5eb5233abcde",
+    "size": 49180
   },
   "packages": {
     "arrow-cpp": {

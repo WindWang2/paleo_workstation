@@ -29,6 +29,9 @@ namespace PaleoTheme
   // Stratigraphy cycle polarity symbols, aligned with Web WorkspaceCycleGlyph (DESIGN.md).
   QColor cyclePolarityColor(int direction);
   QColor cycleStrokeColor(bool selected);
+  // Crosswell correlation link symbols, aligned with Web WorkspaceCorrelation (DESIGN.md).
+  QColor crosswellDraftColor(const QString &level);
+  QColor crosswellManualColor();
   // DESIGN.md typography tokens。
   constexpr int kDisplayPt = 15; // 图件标题 chip、页级标题 (15pt)
   constexpr int kTitlePt = 12;   // 标题 (12pt)

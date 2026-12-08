@@ -89,6 +89,15 @@ void StratigraphyWorkflow::removeLink(const QString& linkId) {
 void StratigraphyWorkflow::setLinkControlOffset(const QString& linkId,double offset) {
  edit([&](auto& doc){paleo::stratigraphy_edit::setLinkControlOffset(doc,linkId.toStdString(),offset);});
 }
+bool StratigraphyWorkflow::canConfirmLink(const QString& linkId) const {
+ const std::string target=linkId.toStdString();
+ for(const auto& lk:d->document.links)
+  if(lk.id==target)return lk.source!="manual"||lk.status!="confirmed";
+ return false;
+}
+void StratigraphyWorkflow::confirmLink(const QString& linkId) {
+ edit([&](auto& doc){paleo::stratigraphy_edit::confirmLink(doc,linkId.toStdString());});
+}
 void StratigraphyWorkflow::reorderWells(const QList<qlonglong>& order) {
  if(!canEdit()||order.size()!=qsizetype(d->document.wells.size()))return;
  auto reordered=d->document.wells;std::set<qlonglong> unique;

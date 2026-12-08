@@ -52,12 +52,16 @@ void StratigraphyPage::wireSectionLinks() {
  connect(m_section, &StratigraphySectionView::linkMenuRequested, this,
          [this](const QString &linkId, double controlOffset, const QPoint &globalPos) {
   QMenu menu(this);
+  QAction *confirm = m_workflow->canConfirmLink(linkId)
+      ? menu.addAction(tr("确认并采用为人工连线"))
+      : nullptr;
   auto *remove = menu.addAction(tr("删除连接"));
   QAction *reset = nullptr;
   if (std::abs(controlOffset) > 1e-9)
    reset = menu.addAction(tr("重置弯折"));
   auto *chosen = menu.exec(globalPos);
-  if (chosen == remove) m_workflow->removeLink(linkId);
+  if (confirm && chosen == confirm) m_workflow->confirmLink(linkId);
+  else if (chosen == remove) m_workflow->removeLink(linkId);
   else if (reset && chosen == reset) m_workflow->setLinkControlOffset(linkId, 0.0);
  });
 }
@@ -152,8 +156,23 @@ void StratigraphyPage::refreshPreview() {
   set.leftWellId = lw;
   set.rightWellId = rw;
   for (const auto &link : resolved) {
-   set.links.append({link.leftMd, link.rightMd, link.name, link.status, link.source,
-                     link.level, link.controlOffset, link.dangling, link.linkId});
+   StratigraphySectionView::CorrelationLink item;
+   item.leftMd = link.leftMd;
+   item.rightMd = link.rightMd;
+   item.name = link.name;
+   item.status = link.status;
+   item.source = link.source;
+   item.level = link.level;
+   item.controlOffset = link.controlOffset;
+   item.dangling = link.dangling;
+   item.linkId = link.linkId;
+   item.leftBottomMd = link.leftBottomMd;
+   item.rightBottomMd = link.rightBottomMd;
+   item.direction = link.direction;
+   item.score = link.score;
+   item.conflict = link.conflict;
+   item.reviewReason = link.reviewReason;
+   set.links.append(std::move(item));
   }
   sets.append(std::move(set));
  }

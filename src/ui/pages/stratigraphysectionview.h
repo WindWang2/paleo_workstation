@@ -48,6 +48,12 @@ public:
     double controlOffset = 0.0;
     bool dangling = false;
     QString linkId;
+    double leftBottomMd = qQNaN();
+    double rightBottomMd = qQNaN();
+    int direction = 0;
+    double score = 0.0;
+    bool conflict = false;
+    QString reviewReason;
   };
   struct CorrelationLinkSet {
     qlonglong leftWellId = 0;
@@ -160,6 +166,8 @@ private:
                                     double controlOffset) const;
   QString hitPersistentLink(const QPointF &scenePos, int *gapOut = nullptr,
                             double *offsetOut = nullptr) const;
+  void paintPersistentLinks(QPainter *p) const;
+  QString linkHoverSummary(const QString &linkId) const;
   bool handleLinkEditEvent(QObject *watched, QEvent *event);
 
   enum class LinkDrag { None, NewLink, Bend };

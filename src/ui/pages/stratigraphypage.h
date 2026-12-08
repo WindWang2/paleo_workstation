@@ -56,6 +56,7 @@ private:
  void showGeometry();
  void showClustering();
  void showSequenceDialog();
+ void showCrosswellDialog();
  void showWebCrosswell(const QJsonObject& payload);
  void startHorizons();
  void updateAvailability();
@@ -81,4 +82,5 @@ private:
  QComboBox *m_level=nullptr,*m_direction=nullptr,*m_flatten=nullptr,*m_scope=nullptr,*m_template=nullptr;
  QComboBox *m_saved=nullptr,*m_revision=nullptr;
  QLabel* m_source=nullptr;
+ bool m_openCrosswellReportOnFinish=false;
 };

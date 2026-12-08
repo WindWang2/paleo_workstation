@@ -5,6 +5,7 @@
 
 #include <QString>
 
+#include <limits>
 #include <vector>
 
 namespace paleo::stratigraphy_web {
@@ -19,10 +20,16 @@ struct SectionLink {
   QString name;          // display identity (link name or endpoint object name)
   QString status;        // review | confirmed
   QString source;        // algorithm | manual
-  QString level;         // L3 | L4 | local
+  QString level;         // L3 | L4 | local | horizon
   double controlOffset = 0.0; // manual routing bend, fraction of gap width
   bool dangling = false;
   QString linkId;        // persistent object id (edit back-reference)
+  double leftBottomMd = std::numeric_limits<double>::quiet_NaN();
+  double rightBottomMd = std::numeric_limits<double>::quiet_NaN();
+  int direction = 0;     // cycle polarity (+1/-1/0) for ribbon tint
+  double score = 0.0;    // matching similarity score in [0, 1]
+  bool conflict = false; // ordered-corridor crossing detected by planRoutes
+  QString reviewReason;
 };
 
 // Resolve the persistent links spanning (leftWellId, rightWellId) in either

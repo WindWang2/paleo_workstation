@@ -169,119 +169,7 @@ public:
   }
 
 private:
-  void paintPersistentLinks(QPainter *p) const
-  {
-    const auto &st = m_owner->m_st;
-    const auto &t = PaleoTheme::tokens();
-    const bool colored = (m_owner->m_themeId == QLatin1String("colored"));
-
-    for (int gapIdx : st.customLinkGaps)
-    {
-      if (gapIdx < 0 || gapIdx + 1 >= m_owner->m_baseWells.size() || gapIdx + 1 >= st.wells.size())
-        continue;
-      const auto *set = m_owner->correlationLinkSet(
-          m_owner->m_baseWells[gapIdx].wellId, m_owner->m_baseWells[gapIdx + 1].wellId);
-      if (!set || set->links.isEmpty())
-        continue;
-
-      const double x0 = st.columnRight(gapIdx);
-      const double x1 = st.columnLeft(gapIdx + 1);
-      QVector<const StratigraphySectionView::CorrelationLink *> resolved;
-      QVector<QPainterPath> paths;
-      resolved.reserve(set->links.size());
-      paths.reserve(set->links.size());
-      for (const auto &lk : set->links)
-      {
-        const double off =
-            (m_owner->m_linkDrag == StratigraphySectionView::LinkDrag::Bend &&
-             m_owner->m_bendLinkId == lk.linkId)
-                ? m_owner->m_bendLive
-                : lk.controlOffset;
-        const QPainterPath path =
-            m_owner->persistentLinkPath(gapIdx, lk.leftMd, lk.rightMd, off);
-        if (!lk.dangling && !path.isEmpty())
-        {
-          resolved.append(&lk);
-          paths.append(path);
-        }
-      }
-
-      if (st.theme.zoneFill && paths.size() >= 2)
-      {
-        for (int k = 0; k + 1 < paths.size(); ++k)
-        {
-          QPainterPath band = paths[k];
-          band.connectPath(paths[k + 1].toReversed());
-          band.closeSubpath();
-          const QString &name = resolved[k]->name;
-          QColor fill = colored
-                            ? PaleoTheme::sectionHorizonColor(name)
-                            : wellsection::zoneColor(st.zoneOrder.indexOf(name));
-          fill.setAlpha(colored ? 51 : 140);
-          p->fillPath(band, fill);
-        }
-      }
-
-      for (const auto &lk : set->links)
-      {
-        const double off =
-            (m_owner->m_linkDrag == StratigraphySectionView::LinkDrag::Bend &&
-             m_owner->m_bendLinkId == lk.linkId)
-                ? m_owner->m_bendLive
-                : lk.controlOffset;
-        const QPainterPath path =
-            m_owner->persistentLinkPath(gapIdx, lk.leftMd, lk.rightMd, off);
-        QColor color = colored ? PaleoTheme::sectionHorizonColor(lk.name) : st.theme.link;
-        Qt::PenStyle style = Qt::SolidLine;
-        double width = colored ? 1.6 : st.theme.linkWidth;
-        if (lk.status == QLatin1String("review"))
-        {
-          color = t.warning;
-          style = Qt::DashDotLine;
-        }
-        if (lk.dangling)
-        {
-          color = t.error;
-          style = Qt::DashLine;
-        }
-        if (lk.source == QLatin1String("manual"))
-        {
-          if (!lk.dangling)
-            style = Qt::SolidLine;
-          width += 0.6;
-        }
-        if (lk.linkId == m_owner->m_hoverLinkId)
-          width += 1.0;
-        p->setPen(QPen(color, width, style));
-        p->setBrush(Qt::NoBrush);
-        if (!path.isEmpty())
-        {
-          p->drawPath(path);
-          continue;
-        }
-        const double yl = std::isfinite(lk.leftMd) ? st.yForMd(gapIdx, lk.leftMd) : qQNaN();
-        const double yr = std::isfinite(lk.rightMd) ? st.yForMd(gapIdx + 1, lk.rightMd) : qQNaN();
-        if (std::isfinite(yl))
-        {
-          const double stub = std::min(28.0, (x1 - x0) * 0.4);
-          p->drawLine(QPointF(x0, yl), QPointF(x0 + stub, yl));
-          p->drawEllipse(QPointF(x0 + stub, yl), 3.0, 3.0);
-        }
-        else if (std::isfinite(yr))
-        {
-          const double stub = std::min(28.0, (x1 - x0) * 0.4);
-          p->drawLine(QPointF(x1, yr), QPointF(x1 - stub, yr));
-          p->drawEllipse(QPointF(x1 - stub, yr), 3.0, 3.0);
-        }
-      }
-    }
-
-    if (m_owner->m_linkDrag == StratigraphySectionView::LinkDrag::NewLink)
-    {
-      p->setPen(QPen(t.primary, 1.6, Qt::DashLine));
-      p->drawLine(m_owner->m_linkDragStartScene, m_owner->m_linkDragCurrentScene);
-    }
-  }
+  void paintPersistentLinks(QPainter *p) const { m_owner->paintPersistentLinks(p); }
 
   StratigraphySectionView *m_owner = nullptr;
 };
@@ -389,6 +277,16 @@ bool StratigraphySectionView::eventFilter(QObject *watched, QEvent *event)
       if (const wellsection::CycleSegment *chit = hitCycle(col, sp.x(), sp.y()))
       {
         emit cycleSelected(m_baseWells[col].wellId, chit->id);
+        return true;
+      }
+    }
+    if (me->button() == Qt::RightButton && col < 0 && m_editable)
+    {
+      double off = 0.0;
+      const QString hit = hitPersistentLink(sp, nullptr, &off);
+      if (!hit.isEmpty())
+      {
+        emit linkMenuRequested(hit, off, me->globalPosition().toPoint());
         return true;
       }
     }
@@ -501,6 +399,28 @@ void StratigraphySectionView::updateIdleHover(const QPointF &sp)
                       .arg(chit->topMd, 0, 'f', 1)
                       .arg(chit->baseMd, 0, 'f', 1));
     return;
+  }
+  if (col < 0)
+  {
+    const QString hit = hitPersistentLink(sp);
+    if (hit != m_hoverLinkId)
+    {
+      m_hoverLinkId = hit;
+      if (m_overlayItem)
+        m_overlayItem->update();
+    }
+    if (!hit.isEmpty())
+    {
+      m_view->viewport()->setCursor(Qt::PointingHandCursor);
+      updateReadout(linkHoverSummary(hit));
+      return;
+    }
+  }
+  else if (!m_hoverLinkId.isEmpty())
+  {
+    m_hoverLinkId.clear();
+    if (m_overlayItem)
+      m_overlayItem->update();
   }
   m_view->viewport()->setCursor(Qt::ArrowCursor);
 }
@@ -652,204 +572,4 @@ void StratigraphySectionView::applyLiveDragMd(int col, const QString &label, dou
     m_gapItems[col]->update();
   if (m_overlayItem)
     m_overlayItem->update();
-}
-
-QPainterPath StratigraphySectionView::persistentLinkPath(
-    int gapIdx, double leftMd, double rightMd, double controlOffset) const
-{
-  if (gapIdx < 0 || gapIdx + 1 >= m_st.wells.size() ||
-      !std::isfinite(leftMd) || !std::isfinite(rightMd))
-    return {};
-  const double yl = m_st.yForMd(gapIdx, leftMd);
-  const double yr = m_st.yForMd(gapIdx + 1, rightMd);
-  if (!std::isfinite(yl) || !std::isfinite(yr))
-    return {};
-  const double x0 = m_st.columnRight(gapIdx);
-  const double x1 = m_st.columnLeft(gapIdx + 1);
-  const QPointF p0(x0, yl);
-  const QPointF p1(x1, yr);
-  QPainterPath path(p0);
-  if (std::abs(controlOffset) > 1e-9)
-  {
-    const QPointF ctrl((x0 + x1) * 0.5 + controlOffset * (x1 - x0), (yl + yr) * 0.5);
-    path.quadTo(ctrl, p1);
-  }
-  else if (m_st.theme.curvedLinks)
-  {
-    const double midX = (x0 + x1) * 0.5;
-    path.cubicTo(QPointF(midX, yl), QPointF(midX, yr), QPointF(x1, yr));
-  }
-  else
-  {
-    path.lineTo(p1);
-  }
-  return path;
-}
-
-QString StratigraphySectionView::hitPersistentLink(
-    const QPointF &scenePos, int *gapOut, double *offsetOut) const
-{
-  QString best;
-  double bestDist = 6.0;
-  for (int gapIdx : m_st.customLinkGaps)
-  {
-    if (gapIdx < 0 || gapIdx + 1 >= m_baseWells.size())
-      continue;
-    const auto *set = correlationLinkSet(
-        m_baseWells[gapIdx].wellId, m_baseWells[gapIdx + 1].wellId);
-    if (!set)
-      continue;
-    for (const auto &lk : set->links)
-    {
-      const double off =
-          (m_linkDrag == LinkDrag::Bend && m_bendLinkId == lk.linkId)
-              ? m_bendLive
-              : lk.controlOffset;
-      const QPainterPath path =
-          persistentLinkPath(gapIdx, lk.leftMd, lk.rightMd, off);
-      for (const auto &poly : path.toSubpathPolygons())
-      {
-        for (int k = 1; k < poly.size(); ++k)
-        {
-          const QPointF a = poly[k - 1];
-          const QPointF b = poly[k];
-          const QPointF d = b - a;
-          const double len2 = QPointF::dotProduct(d, d);
-          const double u = len2 > 0.0
-                               ? qBound(0.0, QPointF::dotProduct(scenePos - a, d) / len2, 1.0)
-                               : 0.0;
-          const double dist = QLineF(scenePos, a + u * d).length();
-          if (dist < bestDist)
-          {
-            bestDist = dist;
-            best = lk.linkId;
-            if (gapOut)
-              *gapOut = gapIdx;
-            if (offsetOut)
-              *offsetOut = lk.controlOffset;
-          }
-        }
-      }
-    }
-  }
-  return best;
-}
-
-bool StratigraphySectionView::handleLinkEditEvent(QObject *, QEvent *event)
-{
-  if (event->type() == QEvent::MouseButtonPress)
-  {
-    auto *me = static_cast<QMouseEvent *>(event);
-    const QPointF sp = m_view->mapToScene(me->pos());
-    if (me->button() == Qt::RightButton)
-    {
-      double off = 0.0;
-      const QString hit = hitPersistentLink(sp, nullptr, &off);
-      if (!hit.isEmpty())
-        emit linkMenuRequested(hit, off, me->globalPosition().toPoint());
-      return true;
-    }
-    if (me->button() != Qt::LeftButton)
-      return false;
-    int hitGap = -1;
-    double off = 0.0;
-    const QString hit = hitPersistentLink(sp, &hitGap, &off);
-    if (!hit.isEmpty() && hitGap >= 0)
-    {
-      m_linkDrag = LinkDrag::Bend;
-      m_bendLinkId = hit;
-      m_bendGapWidth = std::max(1.0, m_st.columnLeft(hitGap + 1) - m_st.columnRight(hitGap));
-      m_bendMidX = (m_st.columnRight(hitGap) + m_st.columnLeft(hitGap + 1)) * 0.5;
-      m_bendLive = off;
-      m_view->viewport()->setCursor(Qt::SizeHorCursor);
-      if (m_overlayItem)
-        m_overlayItem->update();
-      return true;
-    }
-    const int col = m_st.columnAtX(sp.x());
-    const double md = (col >= 0 && col < m_baseWells.size())
-                          ? m_st.mdOfDisplay(col, m_st.displayAtY(sp.y()))
-                          : qQNaN();
-    if (std::isfinite(md))
-    {
-      m_linkDrag = LinkDrag::NewLink;
-      m_linkDragCol = col;
-      m_linkDragWellId = m_baseWells[col].wellId;
-      m_linkDragStartMd = md;
-      m_linkDragStartScene = sp;
-      m_linkDragCurrentScene = sp;
-      m_view->viewport()->setCursor(Qt::CrossCursor);
-      if (m_overlayItem)
-        m_overlayItem->update();
-      return true;
-    }
-    return false;
-  }
-  if (event->type() == QEvent::MouseMove)
-  {
-    auto *me = static_cast<QMouseEvent *>(event);
-    const QPointF sp = m_view->mapToScene(me->pos());
-    if (m_linkDrag == LinkDrag::Bend)
-    {
-      m_bendLive = qBound(-1.0, 2.0 * (sp.x() - m_bendMidX) / m_bendGapWidth, 1.0);
-      if (m_overlayItem)
-        m_overlayItem->update();
-      return true;
-    }
-    if (m_linkDrag == LinkDrag::NewLink)
-    {
-      m_linkDragCurrentScene = sp;
-      if (m_overlayItem)
-        m_overlayItem->update();
-      return true;
-    }
-    const QString hit = hitPersistentLink(sp);
-    if (hit != m_hoverLinkId)
-    {
-      m_hoverLinkId = hit;
-      if (m_overlayItem)
-        m_overlayItem->update();
-    }
-    m_view->viewport()->setCursor(hit.isEmpty() ? Qt::CrossCursor : Qt::SizeHorCursor);
-    return true;
-  }
-  if (event->type() == QEvent::MouseButtonRelease)
-  {
-    auto *me = static_cast<QMouseEvent *>(event);
-    if (me->button() != Qt::LeftButton || m_linkDrag == LinkDrag::None)
-      return false;
-    if (m_linkDrag == LinkDrag::Bend)
-    {
-      const QString id = m_bendLinkId;
-      const double off = m_bendLive;
-      m_linkDrag = LinkDrag::None;
-      m_view->viewport()->setCursor(Qt::CrossCursor);
-      if (m_overlayItem)
-        m_overlayItem->update();
-      emit linkBendDragged(id, off);
-      return true;
-    }
-    const QPointF sp = m_view->mapToScene(me->pos());
-    const int endCol = m_st.columnAtX(sp.x());
-    const double endMd = (endCol >= 0 && endCol < m_baseWells.size())
-                             ? m_st.mdOfDisplay(endCol, m_st.displayAtY(sp.y()))
-                             : qQNaN();
-    const int startCol = m_linkDragCol;
-    const qlonglong startWell = m_linkDragWellId;
-    const double startMd = m_linkDragStartMd;
-    m_linkDrag = LinkDrag::None;
-    m_view->viewport()->setCursor(Qt::CrossCursor);
-    if (m_overlayItem)
-      m_overlayItem->update();
-    if (std::isfinite(endMd) && startCol >= 0 && std::abs(endCol - startCol) == 1 &&
-        m_baseWells[endCol].wellId != startWell)
-    {
-      if (startCol < endCol)
-        emit manualLinkDragged(startWell, startMd, m_baseWells[endCol].wellId, endMd);
-      else
-        emit manualLinkDragged(m_baseWells[endCol].wellId, endMd, startWell, startMd);
-    }
-    return true;
-  }
-  return false;
 }

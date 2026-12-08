@@ -25,6 +25,7 @@
 #include <paleo_stratigraphy/workflow.h>
 #include "../src/io/areamodel.h"
 #include "../src/workflow/stratigraphyworkflow.h"
+#include "../src/workflow/stratigraphysectionlinks.h"
 #include "../src/ui/pages/stratigraphypage.h"
 #include "../src/services/previewdoc.h"
 #include "../src/ui/paleotheme.h"
@@ -679,6 +680,170 @@ private slots:
    return b.role=="observed_limit"&&b.md<=3900.01;
   }));
 
+  QSignalSpy savedSpy(&wf,&StratigraphyWorkflow::saved);
+  wf.save();
+  QCOMPARE(savedSpy.count(),1);
+ }
+ void multiWellCrosswellPreflightCorrelateAndRender() {
+  PaleoTheme::applyLightTheme();
+  QTemporaryDir dir;QVERIFY(dir.isValid());
+  DataService ds;std::string detail;
+  const std::string modelDir=paleo::area_model::directory(dir.path()).toStdString();
+  QVERIFY2(ds.createProject(modelDir,"SYNTHETIC CROSSWELL",detail),detail.c_str());
+  const QString srcPath=dir.filePath("crosswell.txt");
+  QFile f(srcPath);QVERIFY(f.open(QIODevice::WriteOnly));f.write("cw");f.close();
+  paleo::data::ParsedFile parsed;parsed.path=srcPath.toStdString();parsed.kind="test";parsed.status="parsed";
+
+  auto makeIv=[](int id,const char* nm,int ord,double a,double b){
+   paleo::data::GeologicalInterval gi;gi.intervalId=id;gi.intervalName=nm;gi.displayOrder=ord;gi.topDepth=a;gi.bottomDepth=b;return gi;
+  };
+  auto buildWell=[&](const std::string& name,double wx,double shift,bool withManual){
+   paleo::data::WellDataset wd;wd.wellInfo.wellName=name;wd.wellInfo.wellheadX=wx;wd.wellInfo.wellheadY=0.0;
+   wd.defaultDepthInfo.depthType="MD";wd.defaultDepthInfo.depthUnit="m";
+   paleo::data::LogSet logs;logs.logSetName="logs";logs.depthInfo=wd.defaultDepthInfo;
+   paleo::data::LogCurve gr;gr.curveName="GR";gr.curveUnit="API";
+   for(int d=3500;d<=4450;++d){
+    logs.samplingAxis.depthValues.push_back(double(d));
+    gr.sampleValues.push_back(65.0+25.0*std::sin((d-3500-shift)*0.09)+10.0*std::cos((d-3500-shift)*0.23));
+   }
+   logs.logCurves.push_back(std::move(gr));wd.wellbore.logSets.push_back(std::move(logs));
+   paleo::data::IntervalTrack ivs;ivs.trackName="地震层位";ivs.trackType="地震层位";ivs.depthInfo=wd.defaultDepthInfo;
+   ivs.intervals.push_back(makeIv(1,"T70-T72",0,3650+shift,3850+shift));
+   ivs.intervals.push_back(makeIv(2,"T72-T73",1,3850+shift,4100+shift));
+   ivs.intervals.push_back(makeIv(3,"T73-T80",2,4100+shift,4350+shift));
+   wd.wellbore.intervalTracks.push_back(std::move(ivs));
+   if(withManual){
+    paleo::data::IntervalTrack l4;l4.trackName="四级";l4.trackType="旋回";l4.depthInfo=wd.defaultDepthInfo;
+    const struct{const char* n;double a,b;} r14[]={
+     {"正旋回",3650,3675},{"正旋回",3675,3725},{"反旋回",3725,3765},{"正旋回",3765,3795},{"反旋回",3795,3825},{"正旋回",3825,3850},
+     {"反旋回",3850,3910},{"正旋回",3910,3975},{"反旋回",3975,4040},{"正旋回",4040,4100},
+     {"反旋回",4100,4160},{"正旋回",4160,4225},{"反旋回",4225,4290},{"正旋回",4290,4350}
+    };
+    int oid=10;
+    for(const auto& r:r14)l4.intervals.push_back(makeIv(oid++,r.n,oid,r.a+shift,r.b+shift));
+    wd.wellbore.intervalTracks.push_back(std::move(l4));
+    paleo::data::IntervalTrack l3;l3.trackName="三级";l3.trackType="旋回";l3.depthInfo=wd.defaultDepthInfo;
+    const struct{const char* n;double a,b;} r7[]={
+     {"正旋回",3650,3725},{"反旋回",3725,3795},{"正旋回",3795,3850},
+     {"反旋回",3850,3975},{"正旋回",3975,4100},{"反旋回",4100,4225},{"正旋回",4225,4350}
+    };
+    for(const auto& r:r7)l3.intervals.push_back(makeIv(oid++,r.n,oid,r.a+shift,r.b+shift));
+    wd.wellbore.intervalTracks.push_back(std::move(l3));
+   }
+   parsed.wells.push_back(std::move(wd));
+  };
+  buildWell("CW-W1",0.0,0.0,true);
+  buildWell("CW-W3",2000.0,30.0,false);
+  buildWell("CW-W2",500.0,15.0,true);
+
+  const auto sha=QCryptographicHash::hash("cw",QCryptographicHash::Sha256).toHex().toStdString();
+  long long sourceId=0;
+  QVERIFY2(ds.importPreparedFile(srcPath.toStdString(),srcPath.toStdString(),srcPath.toStdString(),sha,parsed,sourceId,detail),detail.c_str());
+  std::vector<WellSummary> summaries;QVERIFY(ds.listWells(summaries,detail));QCOMPARE(summaries.size(),size_t(3));
+  qlonglong w1=0,w2=0,w3=0;
+  for(const auto& s:summaries){
+   if(s.name=="CW-W1")w1=s.id;
+   else if(s.name=="CW-W2")w2=s.id;
+   else if(s.name=="CW-W3")w3=s.id;
+  }
+  QVERIFY(w1>0&&w2>0&&w3>0);
+  ds.closeProject();
+
+  PaleoTaskService tasks;StratigraphyWorkflow wf(&tasks);wf.setProject(dir.path(),false);
+  StratigraphyPage page(&wf);page.resize(1800,1050);page.show();QTest::qWait(50);
+
+  wf.loadWells({w1,w3,w2});
+  QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),15000);
+  StratigraphySequenceRequest seqReq;seqReq.wellIds={w1,w3,w2};seqReq.method=StratigraphySequenceMethod::Auto;
+  wf.divideFrameworkSequences(seqReq);
+  QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),30000);
+  QVERIFY(wf.hasUnsavedChanges());
+
+  StratigraphyCrosswellRequest cwReq;
+  cwReq.wellIds={w1,w3,w2};
+  cwReq.ordering=StratigraphyCrosswellOrder::SpatialMst;
+  cwReq.method=StratigraphyCrosswellMethod::Auto;
+  cwReq.levels=StratigraphyCrosswellLevels::L3AndL4;
+  cwReq.minimumScore=0.45;
+  const auto pre=wf.preflightCrosswell(cwReq);
+  QCOMPARE(pre.readyWellCount,3);
+  QCOMPARE(pre.pairCount,2);
+  QCOMPARE(pre.plannedOrder,QList<qlonglong>({w1,w2,w3}));
+
+  wf.addManualLink(w1,{},3660.0,w2,{},3675.0);
+  QVERIFY(wf.hasUnsavedChanges());
+
+  QSignalSpy cwSpy(&wf,&StratigraphyWorkflow::crosswellCompleted);
+  wf.correlateMultiWells(cwReq);
+  QTRY_VERIFY_WITH_TIMEOUT(!wf.isRunning(),30000);
+  QCOMPARE(cwSpy.count(),1);
+  const auto report=cwSpy.first().first().toJsonObject();
+  QCOMPARE(report.value("kind").toString(),QStringLiteral("crosswell"));
+  QCOMPARE(report.value("ordering").toString(),QStringLiteral("spatial_mst"));
+  QVERIFY(report.value("horizonLinkCount").toInt()>=4);
+  QVERIFY(report.value("l3LinkCount").toInt()>0);
+  QVERIFY(report.value("l4LinkCount").toInt()>0);
+  QVERIFY(report.value("preservedManualCount").toInt()>=1);
+  QCOMPARE(wf.documentWellIds(),QList<qlonglong>({w1,w2,w3}));
+
+  auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");
+  QVERIFY(section);
+  QTRY_VERIFY(section->wellCount()==3);
+  QCOMPARE(section->wellIdAt(0),w1);
+  QCOMPARE(section->wellIdAt(1),w2);
+  QCOMPARE(section->wellIdAt(2),w3);
+  const auto* set12=section->correlationLinkSet(w1,w2);
+  const auto* set23=section->correlationLinkSet(w2,w3);
+  QVERIFY(set12&&set23);
+  QVERIFY(set12->links.size()>5);
+  QVERIFY(set23->links.size()>5);
+  bool sawManual12=false,sawCycleBottom=false,sawHorizon12=false;
+  QString candidateConfirmId;
+  for(const auto& lk:set12->links){
+   if(lk.source=="manual")sawManual12=true;
+   if(lk.level=="horizon")sawHorizon12=true;
+   if(lk.level=="L4"&&std::isfinite(lk.leftBottomMd)&&std::isfinite(lk.rightBottomMd)){
+    sawCycleBottom=true;
+    if(candidateConfirmId.isEmpty()&&lk.source=="algorithm")candidateConfirmId=lk.linkId;
+   }
+  }
+  QVERIFY(sawManual12&&sawHorizon12&&sawCycleBottom&&!candidateConfirmId.isEmpty());
+
+  QTest::qWait(80);
+  const QImage rendered=section->renderImage();QVERIFY(!rendered.isNull());
+  const QString captureDir=qEnvironmentVariable("PALEO_VISUAL_CAPTURE");
+  if(!captureDir.isEmpty()){
+   QDir().mkpath(captureDir);
+   QVERIFY(rendered.save(captureDir+"/crosswell-links.png"));
+  }
+  const int gap0X0=qRound(16.0+section->sectionTemplate().columnWidth()+4.0);
+  const int gap0X1=gap0X0+40;
+  const QColor draftRed=PaleoTheme::crosswellDraftColor("L4");
+  const QColor manualTeal=PaleoTheme::crosswellManualColor();
+  bool hasDraftRed=false,hasManualTeal=false;
+  for(int y=40;y<rendered.height()-10;++y){
+   for(int x=gap0X0;x<gap0X1&&x<rendered.width();++x){
+    const QColor c=rendered.pixelColor(x,y);
+    if(std::abs(c.red()-draftRed.red())<35&&std::abs(c.green()-draftRed.green())<35&&std::abs(c.blue()-draftRed.blue())<35)hasDraftRed=true;
+    if(std::abs(c.red()-manualTeal.red())<35&&std::abs(c.green()-manualTeal.green())<35&&std::abs(c.blue()-manualTeal.blue())<35)hasManualTeal=true;
+   }
+  }
+  QVERIFY2(hasDraftRed,"Expected crimson cycle correlation links rendered in gap");
+  QVERIFY2(hasManualTeal,"Expected teal manual correlation link rendered in gap");
+
+  wf.confirmLink(candidateConfirmId);
+  const auto afterConfirm=wf.sectionLinksForPair(w1,w2);
+  const auto foundConfirmed=std::find_if(afterConfirm.begin(),afterConfirm.end(),[&](const auto& l){return l.linkId==candidateConfirmId;});
+  QVERIFY(foundConfirmed!=afterConfirm.end());
+  QCOMPARE(foundConfirmed->source,QStringLiteral("manual"));
+  QCOMPARE(foundConfirmed->status,QStringLiteral("confirmed"));
+  wf.undo();
+  const auto afterUndo=wf.sectionLinksForPair(w1,w2);
+  const auto foundUndo=std::find_if(afterUndo.begin(),afterUndo.end(),[&](const auto& l){return l.linkId==candidateConfirmId;});
+  QVERIFY(foundUndo!=afterUndo.end());
+  QCOMPARE(foundUndo->source,QStringLiteral("algorithm"));
+
+  for(const auto& w:wf.document().wells)QVERIFY(paleo::stratigraphy::validateInterpretation(w).empty());
   QSignalSpy savedSpy(&wf,&StratigraphyWorkflow::saved);
   wf.save();
   QCOMPARE(savedSpy.count(),1);

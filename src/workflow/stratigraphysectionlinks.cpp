@@ -1,9 +1,14 @@
 // 层：功能
 #include "stratigraphysectionlinks.h"
+#include "algorithms/stratigraphy/routing.h"
+
+#include <QObject>
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
+#include <unordered_set>
 
 namespace paleo::stratigraphy_web {
 
@@ -33,12 +38,14 @@ const data::InterpretationCycle *cycleById(const data::WellInterpretation &well,
   return nullptr;
 }
 
-// Resolve one endpoint to its current display depth. Returns NaN when the
-// referenced object no longer exists (the durable link keeps the reference
-// as dangling instead of being silently dropped).
+// Resolve one endpoint to its current display depth (and bottom depth + polarity
+// when referencing a cycle). Returns NaN when the referenced object no longer
+// exists so dangling links are preserved with explicit warning state.
 double endpointMd(const data::WellInterpretation *well,
                   const data::InterpretationLinkEndpoint &endpoint,
-                  std::string *objectName) {
+                  std::string *objectName,
+                  double *bottomMdOut = nullptr,
+                  int *directionOut = nullptr) {
   if (!well)
     return std::numeric_limits<double>::quiet_NaN();
   if (endpoint.type == "depth")
@@ -55,12 +62,66 @@ double endpointMd(const data::WellInterpretation *well,
     if (const auto *cycle = cycleById(*well, endpoint.objectId)) {
       if (objectName)
         *objectName = cycle->name;
+      if (directionOut && *directionOut == 0)
+        *directionOut = cycle->direction;
+      if (bottomMdOut) {
+        if (const auto *bottom = boundaryById(*well, cycle->bottomBoundaryId))
+          *bottomMdOut = bottom->md;
+      }
       if (const auto *top = boundaryById(*well, cycle->topBoundaryId))
         return top->md;
     }
     return std::numeric_limits<double>::quiet_NaN();
   }
   return std::numeric_limits<double>::quiet_NaN();
+}
+
+int routePriority(const SectionLink &row) {
+  if (row.source == QLatin1String("manual"))
+    return row.status == QLatin1String("confirmed") ? 0 : 1;
+  if (row.level == QLatin1String("horizon"))
+    return 2;
+  if (row.level == QLatin1String("L4"))
+    return 3;
+  if (row.level == QLatin1String("L3"))
+    return 4;
+  return 5;
+}
+
+void evaluatePairRoutingConflicts(std::vector<SectionLink> &rows) {
+  std::vector<RouteRequest> requests;
+  requests.reserve(rows.size() * 2);
+  for (const auto &row : rows) {
+    if (row.dangling || !std::isfinite(row.leftMd) || !std::isfinite(row.rightMd))
+      continue;
+    const int prio = routePriority(row);
+    const std::string baseId = row.linkId.toStdString();
+    requests.push_back({baseId, 0, 1, row.leftMd, row.rightMd, 0.0, 100.0, prio, 0.0});
+    if (std::isfinite(row.leftBottomMd) && std::isfinite(row.rightBottomMd)) {
+      requests.push_back(
+          {baseId + "#bot", 0, 1, row.leftBottomMd, row.rightBottomMd, 0.0, 100.0, prio, 0.0});
+    }
+  }
+  if (requests.size() < 2)
+    return;
+  const auto routing = planRoutes(requests);
+  std::unordered_set<std::string> conflictingIds;
+  for (const auto &c : routing.conflicts) {
+    std::string id = c.id;
+    const std::size_t suffixPos = id.rfind("#bot");
+    if (suffixPos != std::string::npos && suffixPos + 4 == id.size())
+      id.erase(suffixPos);
+    conflictingIds.insert(std::move(id));
+  }
+  if (conflictingIds.empty())
+    return;
+  for (auto &row : rows) {
+    if (conflictingIds.count(row.linkId.toStdString()) > 0) {
+      row.conflict = true;
+      if (row.reviewReason.isEmpty())
+        row.reviewReason = QObject::tr("端点对应顺序冲突，连线留待复核；解释点未移动");
+    }
+  }
 }
 
 } // namespace
@@ -82,8 +143,11 @@ std::vector<SectionLink> resolveSectionLinks(
     const auto &leftEndpoint = forward ? link.left : link.right;
     const auto &rightEndpoint = forward ? link.right : link.left;
     std::string leftName, rightName;
-    const double leftMd = endpointMd(leftWell, leftEndpoint, &leftName);
-    const double rightMd = endpointMd(rightWell, rightEndpoint, &rightName);
+    double leftBottom = std::numeric_limits<double>::quiet_NaN();
+    double rightBottom = std::numeric_limits<double>::quiet_NaN();
+    int direction = 0;
+    const double leftMd = endpointMd(leftWell, leftEndpoint, &leftName, &leftBottom, &direction);
+    const double rightMd = endpointMd(rightWell, rightEndpoint, &rightName, &rightBottom, &direction);
     const bool leftMissing = !std::isfinite(leftMd);
     const bool rightMissing = !std::isfinite(rightMd);
     if (leftMissing && rightMissing)
@@ -91,12 +155,20 @@ std::vector<SectionLink> resolveSectionLinks(
     SectionLink row;
     row.leftMd = leftMd;
     row.rightMd = rightMd;
+    row.leftBottomMd = leftBottom;
+    row.rightBottomMd = rightBottom;
+    row.direction = direction;
+    row.score = link.score;
     row.dangling = link.dangling || leftMissing || rightMissing;
     row.status = QString::fromStdString(link.status);
     row.source = QString::fromStdString(link.source);
-    row.level = QString::fromStdString(link.level);
+    const bool isHorizonLink =
+        link.left.type == "boundaries" && link.right.type == "boundaries" &&
+        (link.level == "horizon" || link.id.rfind("weblink-hor-", 0) == 0);
+    row.level = isHorizonLink ? QStringLiteral("horizon") : QString::fromStdString(link.level);
     row.controlOffset = link.controlOffset;
     row.linkId = QString::fromStdString(link.id);
+    row.reviewReason = QString::fromStdString(link.reviewReason);
     if (!link.name.empty())
       row.name = QString::fromStdString(link.name);
     else if (!leftName.empty())
@@ -107,6 +179,10 @@ std::vector<SectionLink> resolveSectionLinks(
       row.name = QString::fromStdString(link.id);
     result.push_back(std::move(row));
   }
+
+  // Evaluate inter-well ordered-corridor crossing conflicts across all active
+  // ties in this gap before sorting for paint and hit-testing.
+  evaluatePairRoutingConflicts(result);
 
   // Manual priority: at equal left depth the manual link wins hit-testing and
   // band ordering. Unresolvable (NaN) endpoints sort behind finite depths so

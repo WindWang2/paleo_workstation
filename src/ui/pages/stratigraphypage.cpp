@@ -120,6 +120,11 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
   if(payload.value("kind").toString()==QStringLiteral("crosswell"))
    QTimer::singleShot(0,this,[this,payload]{showWebCrosswell(payload);});
  });
+ connect(workflow,&StratigraphyWorkflow::crosswellCompleted,this,[this](const QJsonObject& payload){
+  if(!m_openCrosswellReportOnFinish)return;
+  m_openCrosswellReportOnFinish=false;
+  QTimer::singleShot(0,this,[this,payload]{showWebCrosswell(payload);});
+ });
  connect(workflow,&StratigraphyWorkflow::busyChanged,this,[this](bool busy){
   m_wells->setEnabled(!busy);
   if(m_section)m_section->setEditable(m_workflow->canEdit());

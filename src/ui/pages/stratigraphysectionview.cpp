@@ -926,6 +926,18 @@ void StratigraphySectionView::updateReadout(const QString &text)
   QString s = tr("%1 口井").arg(m_baseWells.size());
   if (!m_st.datum.flattenTop.isEmpty())
     s += tr(" · 拉平于 %1").arg(m_st.datum.flattenTop);
+  if (!m_linkSets.isEmpty()) {
+    int totalLinks = 0, conflicts = 0;
+    for (const auto &set : m_linkSets) {
+      totalLinks += set.links.size();
+      for (const auto &lk : set.links)
+        if (lk.conflict) ++conflicts;
+    }
+    if (totalLinks > 0)
+      s += tr(" · 连线 %1").arg(totalLinks);
+    if (conflicts > 0)
+      s += tr("（冲突 %1）").arg(conflicts);
+  }
   if (m_linkEditMode)
     s += tr(" · 连井编辑");
   if (m_spacing == wellsection::SpacingMode::Proportional && m_baseWells.size() >= 2)

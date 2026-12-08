@@ -46,7 +46,7 @@ cluster->setToolTip(tr("第一步：按相似性把井分组——同组的井�
   m_workflow->runWebSequence(ids,reference);
  });
  webseq->setToolTip(tr("第三步（Web 复现口径）：锚点分段编排+小波路径重选的层序划分。"));
- auto* webcross=button(tr("④Web 连井"),"webCrosswell",[this]{const auto ids=selectedWells();if(ids.size()<2){setStatus(tr("请至少勾选两口井进行连井复现"));return;}m_workflow->runWebCrosswell(ids);});
+ auto* webcross=button(tr("④多井连井"),"webCrosswell",[this]{showCrosswellDialog();});
  webcross->setToolTip(tr("第四步：自动生成井间连接（L3/L4 多层级+MST 井序），结果持久化。"));
  auto* save=button(tr("保存分层版本"),"saveInterpretation",[this]{m_workflow->setViewOptions({{"flatten",m_flatten->currentData().toString()},{"segmentScope",m_scope->currentData().toString()}});m_workflow->save();});
  auto* undo=button(tr("撤销"),"undoInterpretation",[this]{m_workflow->undo();});
@@ -96,9 +96,7 @@ void StratigraphyPage::cmdRunWebSequenceStep() {
  m_workflow->runWebSequence(ids,reference);
 }
 void StratigraphyPage::cmdRunCrosswellStep() {
- const auto ids=selectedWells();
- if(ids.size()<2){setStatus(tr("请至少勾选两口井进行连井复现"));return;}
- m_workflow->runWebCrosswell(ids);
+ showCrosswellDialog();
 }
 void StratigraphyPage::cmdSaveVersion() {
  m_workflow->setViewOptions({{"flatten",m_flatten->currentData().toString()},{"segmentScope",m_scope->currentData().toString()}});

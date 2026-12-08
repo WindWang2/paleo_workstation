@@ -239,4 +239,15 @@ void setLinkControlOffset(InterpretationDocument& d,const std::string& linkId,do
  it->controlOffset=clamped;
  audit(d,linkId,"set_link_control_offset",{{"controlOffset",before}},{{"controlOffset",clamped}});
 }
+void confirmLink(InterpretationDocument& d,const std::string& linkId) {
+ auto it=std::find_if(d.links.begin(),d.links.end(),[&](const auto& l){return l.id==linkId;});
+ if(it==d.links.end())throw std::runtime_error("连接不存在");
+ const std::string prevStatus=it->status,prevSource=it->source;
+ it->status="confirmed";
+ it->source="manual";
+ it->locked=true;
+ it->reviewReason.clear();
+ audit(d,linkId,"confirm_link",{{"status",QString::fromStdString(prevStatus)},{"source",QString::fromStdString(prevSource)}},
+       {{"status","confirmed"},{"source","manual"},{"locked",true}});
+}
 }

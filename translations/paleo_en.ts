@@ -65819,5 +65819,267 @@ Well-based suggestion: %1</translation>
             <source>（部分跳过 %1 项）</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <source>
+井序：%1</source>
+        <translation>
+井序：%1</translation>
+    </message>
+    <message>
+        <source> · </source>
+        <translation> · </translation>
+    </message>
+    <message>
+        <source> · 相似分 %1</source>
+        <translation> · 相似分 %1</translation>
+    </message>
+    <message>
+        <source> · 连线 %1</source>
+        <translation> · 连线 %1</translation>
+    </message>
+    <message>
+        <source>GR / 井位</source>
+        <translation>GR / 井位</translation>
+    </message>
+    <message>
+        <source>GR 曲线特征序贯匹配（Web 互相关 DP）</source>
+        <translation>GR 曲线特征序贯匹配（Web 互相关 DP）</translation>
+    </message>
+    <message>
+        <source>GR+旋回就绪</source>
+        <translation>GR+旋回就绪</translation>
+    </message>
+    <message>
+        <source>GR✓</source>
+        <translation>GR✓</translation>
+    </message>
+    <message>
+        <source>④ 多井连井</source>
+        <translation>④ 多井连井</translation>
+    </message>
+    <message>
+        <source>三级 + 四级旋回</source>
+        <translation>三级 + 四级旋回</translation>
+    </message>
+    <message>
+        <source>三级 / 四级</source>
+        <translation>三级 / 四级</translation>
+    </message>
+    <message>
+        <source>井对</source>
+        <translation>井对</translation>
+    </message>
+    <message>
+        <source>井序模式</source>
+        <translation>井序模式</translation>
+    </message>
+    <message>
+        <source>仅三级旋回</source>
+        <translation>仅三级旋回</translation>
+    </message>
+    <message>
+        <source>仅四级旋回</source>
+        <translation>仅四级旋回</translation>
+    </message>
+    <message>
+        <source>保持当前剖面井序（连线与相邻井柱严格对齐）</source>
+        <translation>保持当前剖面井序（连线与相邻井柱严格对齐）</translation>
+    </message>
+    <message>
+        <source>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</source>
+        <translation>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</translation>
+    </message>
+    <message>
+        <source>匹配分 / 方式</source>
+        <translation>匹配分 / 方式</translation>
+    </message>
+    <message>
+        <source>匹配方式</source>
+        <translation>匹配方式</translation>
+    </message>
+    <message>
+        <source>参与连井范围</source>
+        <translation>参与连井范围</translation>
+    </message>
+    <message>
+        <source>右井 MD (m)</source>
+        <translation>右井 MD (m)</translation>
+    </message>
+    <message>
+        <source>右对象</source>
+        <translation>右对象</translation>
+    </message>
+    <message>
+        <source>同步追踪同名大层界面（T70 / T72 / T73 / T80）</source>
+        <translation>同步追踪同名大层界面（T70 / T72 / T73 / T80）</translation>
+    </message>
+    <message>
+        <source>坐标✓</source>
+        <translation>坐标✓</translation>
+    </message>
+    <message>
+        <source>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</source>
+        <translation>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</translation>
+    </message>
+    <message>
+        <source>多井连井结果与路由冲突</source>
+        <translation>多井连井结果与路由冲突</translation>
+    </message>
+    <message>
+        <source>大层</source>
+        <translation>大层</translation>
+    </message>
+    <message>
+        <source>大层界线</source>
+        <translation>大层界线</translation>
+    </message>
+    <message>
+        <source>完成后弹出匹配与路由冲突明细表</source>
+        <translation>完成后弹出匹配与路由冲突明细表</translation>
+    </message>
+    <message>
+        <source>左 %1 m ↔ 右 %2 m</source>
+        <translation>左 %1 m ↔ 右 %2 m</translation>
+    </message>
+    <message>
+        <source>左 %1–%2 m ↔ 右 %3–%4 m</source>
+        <translation>左 %1–%2 m ↔ 右 %3–%4 m</translation>
+    </message>
+    <message>
+        <source>左井 MD (m)</source>
+        <translation>左井 MD (m)</translation>
+    </message>
+    <message>
+        <source>左侧列表已勾选井（%1 口）</source>
+        <translation>左侧列表已勾选井（%1 口）</translation>
+    </message>
+    <message>
+        <source>左对象 / 级别</source>
+        <translation>左对象 / 级别</translation>
+    </message>
+    <message>
+        <source>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</source>
+        <translation>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</translation>
+    </message>
+    <message>
+        <source>开始连井</source>
+        <translation>开始连井</translation>
+    </message>
+    <message>
+        <source>当前剖面已加载井（%1 口）</source>
+        <translation>当前剖面已加载井（%1 口）</translation>
+    </message>
+    <message>
+        <source>按井位空间邻近重排井序 (Spatial MST)</source>
+        <translation>按井位空间邻近重排井序 (Spatial MST)</translation>
+    </message>
+    <message>
+        <source>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</source>
+        <translation>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</translation>
+    </message>
+    <message>
+        <source>无 GR（序位匹配）</source>
+        <translation>无 GR（序位匹配）</translation>
+    </message>
+    <message>
+        <source>无GR</source>
+        <translation>无GR</translation>
+    </message>
+    <message>
+        <source>无坐标</source>
+        <translation>无坐标</translation>
+    </message>
+    <message>
+        <source>无大层界线且无旋回，需先划分或导入层位</source>
+        <translation>无大层界线且无旋回，需先划分或导入层位</translation>
+    </message>
+    <message>
+        <source>无旋回；仅按 %1 个大层界面连井</source>
+        <translation>无旋回；仅按 %1 个大层界面连井</translation>
+    </message>
+    <message>
+        <source>无旋回；将从工区层位补齐 %1 个大层仅连大层</source>
+        <translation>无旋回；将从工区层位补齐 %1 个大层仅连大层</translation>
+    </message>
+    <message>
+        <source>无法启动多井连井任务</source>
+        <translation>无法启动多井连井任务</translation>
+    </message>
+    <message>
+        <source>查看上次连井报告…</source>
+        <translation>查看上次连井报告…</translation>
+    </message>
+    <message>
+        <source>特征相似阈值</source>
+        <translation>特征相似阈值</translation>
+    </message>
+    <message>
+        <source>确认并采用为人工连线</source>
+        <translation>确认并采用为人工连线</translation>
+    </message>
+    <message>
+        <source>端点对应顺序冲突，连线留待复核；解释点未移动</source>
+        <translation>端点对应顺序冲突，连线留待复核；解释点未移动</translation>
+    </message>
+    <message>
+        <source>端点缺失</source>
+        <translation>端点缺失</translation>
+    </message>
+    <message>
+        <source>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</source>
+        <translation>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</translation>
+    </message>
+    <message>
+        <source>自上而下序位对应（直接对齐旋回序号）</source>
+        <translation>自上而下序位对应（直接对齐旋回序号）</translation>
+    </message>
+    <message>
+        <source>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</source>
+        <translation>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</translation>
+    </message>
+    <message>
+        <source>自动载入工区人工旋回</source>
+        <translation>自动载入工区人工旋回</translation>
+    </message>
+    <message>
+        <source>自动载入工区已有人工旋回（支持未划分井直接参与连井）</source>
+        <translation>自动载入工区已有人工旋回（支持未划分井直接参与连井）</translation>
+    </message>
+    <message>
+        <source>补齐大层</source>
+        <translation>补齐大层</translation>
+    </message>
+    <message>
+        <source>计划连井顺序：%1</source>
+        <translation>计划连井顺序：%1</translation>
+    </message>
+    <message>
+        <source>请至少加载或勾选两口井再运行多井连井</source>
+        <translation>请至少加载或勾选两口井再运行多井连井</translation>
+    </message>
+    <message>
+        <source>请至少选择或加载两口井</source>
+        <translation>请至少选择或加载两口井</translation>
+    </message>
+    <message>
+        <source>连井层级</source>
+        <translation>连井层级</translation>
+    </message>
+    <message>
+        <source>连线</source>
+        <translation>连线</translation>
+    </message>
+    <message>
+        <source>连线 %1（%2 · %3） · %4</source>
+        <translation>连线 %1（%2 · %3） · %4</translation>
+    </message>
+    <message>
+        <source>顺序冲突·待复核</source>
+        <translation>顺序冲突·待复核</translation>
+    </message>
+    <message>
+        <source>（冲突 %1）</source>
+        <translation>（冲突 %1）</translation>
+    </message>
+</context>
 </TS>

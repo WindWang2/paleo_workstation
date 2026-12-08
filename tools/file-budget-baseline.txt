@@ -286,7 +286,7 @@ src/ui/pages/entitypanel.cpp:long:1
 src/ui/pages/mappingbasemapselector.cpp:long:1
 src/ui/pages/mappingworkbenchpage.cpp:long:5
 src/ui/pages/stratigraphypage.cpp:long:8
-src/ui/pages/stratigraphypage_controls.cpp:long:13
+src/ui/pages/stratigraphypage_controls.cpp:long:12
 src/ui/pages/stratigraphypage_editors.cpp:long:16
 src/ui/pages/stratigraphypage_options.cpp:long:1
 src/ui/pages/stratigraphypage_results.cpp:long:10

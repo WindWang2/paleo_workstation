@@ -40,4 +40,6 @@ void removeLink(paleo::data::InterpretationDocument&, const std::string& linkId)
 // [-1, 1]); zero clears the bend. Provenance/status are unchanged.
 void setLinkControlOffset(paleo::data::InterpretationDocument&, const std::string& linkId,
                           double offset);
+// Promote an algorithm/review link to confirmed manual correlation link.
+void confirmLink(paleo::data::InterpretationDocument&, const std::string& linkId);
 }

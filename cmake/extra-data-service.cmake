@@ -79,7 +79,7 @@ target_link_libraries(tst_stratigraphy_storage PRIVATE Qt6::Sql)
 add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow paleo_services Paleo::paleo_data_service)
 
 target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_preview.cpp src/ui/wellcomposite/multiwellview_range.cpp)
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphysectionview.cpp src/ui/pages/stratigraphysectionview.h src/ui/pages/stratigraphysectionview_overlay.cpp)
+target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphysectionview.cpp src/ui/pages/stratigraphysectionview.h src/ui/pages/stratigraphysectionview_overlay.cpp src/ui/pages/stratigraphysectionview_links.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/stratigraphyworkflow_preview.cpp)
 
 target_sources(paleo_services PRIVATE src/services/seismicworkspacepaths.cpp src/services/seismicdataaccess.cpp src/services/seismicdataprojection.cpp src/services/seismiclinecache.cpp)

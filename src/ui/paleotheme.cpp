@@ -806,6 +806,12 @@ QColor cyclePolarityColor(int direction) {
 QColor cycleStrokeColor(bool selected) {
   return selected ? hx("#13769F") : hx("#839BA6");
 }
+QColor crosswellDraftColor(const QString &level) {
+  return level == QLatin1String("L3") ? hx("#9B2C34") : hx("#BD4147");
+}
+QColor crosswellManualColor() {
+  return hx("#3D7E89");
+}
 }
 
 // Graph-specific presentation, approved by the 2026-10-24 visual correction.

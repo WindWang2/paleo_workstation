@@ -230,9 +230,13 @@ void TestStratigraphyWebAdapter::resolvesPersistentSectionLinks() {
   QCOMPARE(first.linkId, QStringLiteral("weblink-c0-c0"));
   QCOMPARE(first.leftMd, 100.0);   // cycle c0 top boundary T70 at 100
   QCOMPARE(first.rightMd, 100.0);
+  QCOMPARE(first.leftBottomMd, 150.0);
+  QCOMPARE(first.rightBottomMd, 150.0);
+  QCOMPARE(first.direction, 1);
   QCOMPARE(first.status, QStringLiteral("confirmed"));
   QCOMPARE(first.source, QStringLiteral("algorithm"));
   QVERIFY(!first.dangling);
+  QVERIFY(!first.conflict);
 
   bool sawManual = false;
   bool sawDangling = false;

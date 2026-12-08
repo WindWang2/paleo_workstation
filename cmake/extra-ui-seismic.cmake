@@ -101,3 +101,19 @@ target_link_libraries(paleo_ui_seismic
 
 # 生产切分：子库必须进入应用链接闭包（经 paleo_ui → paleo_app）。
 target_link_libraries(paleo_ui PUBLIC paleo_ui_seismic)
+
+# ---- 静态库符号环：paleo_ui_seismic ⇄ paleo_ui（#1178 linux-perf 链接失败）----
+# 地震源引用仍留在 paleo_ui 的 PaleoTheme（volumeframerenderer.cpp 等）；反向 paleo_ui
+# 的主窗/agent 适配器又引用 seismic 符号。GNU ld 单遍扫描：链接行是 libpaleo_ui.a 在前、
+# libpaleo_ui_seismic.a 在后，测例直接实例化 VolumeFrameRenderer（tst_seismic_baseline/
+# tst_seismic_budgets）时 paleo_ui.a 里的 paleotheme.cpp.o 未被拉入 →
+# undefined reference to PaleoTheme::currentTheme()/tokens()。
+# 处理：两库放进同一个 RESCAN 链接组（GNU ld/gold/lld → --start-group/--end-group）。
+# 不写 target_link_libraries(paleo_ui_seismic ... paleo_ui)，CMake 目标图仍无环
+# （link-audit 通过）；$<TARGET_FILE:> 避免「目标链接自身」的生成期错误。
+# 只挂在 paleo_ui 上：paleo_ui_seismic 经 paleo_ui PUBLIC 传递的使用方都会带上该组；
+# 若把该组也挂到 paleo_ui_seismic，会触发 CMake「SOURCES 依赖自身」生成错误。
+# MSVC link.exe 对静态库多遍解析，且 MSVC 不支持 RESCAN（CMake 退化为普通罗列，可能重复
+# 列出），预期无害——Windows 侧待 vendor 基建恢复后再由 CI 验证。
+set_property(TARGET paleo_ui APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+  "$<LINK_GROUP:RESCAN,$<TARGET_FILE:paleo_ui>,$<TARGET_FILE:paleo_ui_seismic>>")

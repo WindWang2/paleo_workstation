@@ -11,6 +11,7 @@
 - [C++ 主线与可选 Python 边界](CPP_PRIMARY_BOUNDARY.md)
 - [UI 分层契约](UI_LAYER_PLAN.md)
 - [设计系统](../DESIGN.md)
+- [UI-IA U2：右栏选中上下文检查器试点（2026-12-08）](progress/ui-ia-u2-inspector-20261208.md)
 - [平台与依赖来源](PLATFORM_MATRIX.md)
 - [结构审查与整理记录（2026-11-13）](progress/structure-review-20261113.md)
 - [合并后的平台审查与整理（2026-11-14）](progress/platform-review-20261114.md)

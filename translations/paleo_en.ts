@@ -26457,8 +26457,8 @@ PDF：%3
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_workbench.cpp" line="807" />
-            <source>对象属性</source>
-            <translation>Object properties</translation>
+            <source>选中上下文</source>
+        <translation>Selection Context</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_pages.cpp" line="265" />
@@ -64917,6 +64917,22 @@ Strict rules:
     </context>
     <context>
         <name>ClusterPatchInspector</name>
+    <message>
+        <source>选中上下文</source>
+        <translation>Selection Context</translation>
+    </message>
+    <message>
+        <source>选中后这里会回答：选中了什么、依据（版本与井证据）、下一步能做什么。</source>
+        <translation>After you select something, this panel answers: what is selected, the evidence (version and well support), and what you can do next.</translation>
+    </message>
+    <message>
+        <source>下一步：选择目标微相后「应用到草稿」，确认后可「保存新版本」。</source>
+        <translation>Next: pick a target microfacies, Apply to draft, then Save as a new version.</translation>
+    </message>
+    <message>
+        <source>下一步：工程只读，可查看当前微相与井证据。</source>
+        <translation>Next: the project is read-only; you can review the current microfacies and well evidence.</translation>
+    </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="126" />
             <source>
@@ -64971,13 +64987,13 @@ Entire cluster: %2</translation>
         </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="142" />
-            <source>在地图上点选一个聚类图斑，查看微相和井证据。</source>
-            <translation>Select a cluster patch on the map to see its microfacies and supporting wells.</translation>
+            <source>在地图上点选一个聚类图斑。</source>
+            <translation>Click a cluster patch on the map.</translation>
         </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="141" />
-            <source>对象属性</source>
-            <translation>Object properties</translation>
+            <source>未选中对象</source>
+        <translation>Nothing selected</translation>
         </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="205" />
@@ -65168,8 +65184,8 @@ Well-based suggestion: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="57" />
-            <source>属性</source>
-            <translation>Properties</translation>
+            <source>选中</source>
+        <translation>Selection</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="153" />
@@ -65178,8 +65194,8 @@ Well-based suggestion: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="65" />
-            <source>打开当前文档或所选对象的属性</source>
-            <translation>Open properties for this document or the selected object</translation>
+            <source>打开右侧「选中上下文」：查看选中了什么、依据与下一步</source>
+            <translation>Open the right-hand Selection Context: what is selected, the evidence, and next steps</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="63" />

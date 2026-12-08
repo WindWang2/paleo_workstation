@@ -26535,8 +26535,8 @@ PDF：%3
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_workbench.cpp" line="807"/>
-        <source>对象属性</source>
-        <translation>对象属性</translation>
+        <source>选中上下文</source>
+        <translation>选中上下文</translation>
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_pages.cpp" line="265"/>
@@ -64969,6 +64969,22 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
 <context>
     <name>ClusterPatchInspector</name>
     <message>
+        <source>选中上下文</source>
+        <translation>选中上下文</translation>
+    </message>
+    <message>
+        <source>选中后这里会回答：选中了什么、依据（版本与井证据）、下一步能做什么。</source>
+        <translation>选中后这里会回答：选中了什么、依据（版本与井证据）、下一步能做什么。</translation>
+    </message>
+    <message>
+        <source>下一步：选择目标微相后「应用到草稿」，确认后可「保存新版本」。</source>
+        <translation>下一步：选择目标微相后「应用到草稿」，确认后可「保存新版本」。</translation>
+    </message>
+    <message>
+        <source>下一步：工程只读，可查看当前微相与井证据。</source>
+        <translation>下一步：工程只读，可查看当前微相与井证据。</translation>
+    </message>
+    <message>
         <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="126"/>
         <source>
 井预测有分歧</source>
@@ -65022,13 +65038,13 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </message>
     <message>
         <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="142"/>
-        <source>在地图上点选一个聚类图斑，查看微相和井证据。</source>
-        <translation>在地图上点选一个聚类图斑，查看微相和井证据。</translation>
+        <source>在地图上点选一个聚类图斑。</source>
+        <translation>在地图上点选一个聚类图斑。</translation>
     </message>
     <message>
         <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="141"/>
-        <source>对象属性</source>
-        <translation>对象属性</translation>
+        <source>未选中对象</source>
+        <translation>未选中对象</translation>
     </message>
     <message>
         <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="205"/>
@@ -65219,8 +65235,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </message>
     <message>
         <location filename="../src/ui/workspacefocus.cpp" line="57"/>
-        <source>属性</source>
-        <translation>属性</translation>
+        <source>选中</source>
+        <translation>选中</translation>
     </message>
     <message>
         <location filename="../src/ui/workspacefocus.cpp" line="153"/>
@@ -65229,8 +65245,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </message>
     <message>
         <location filename="../src/ui/workspacefocus.cpp" line="65"/>
-        <source>打开当前文档或所选对象的属性</source>
-        <translation>打开当前文档或所选对象的属性</translation>
+        <source>打开右侧「选中上下文」：查看选中了什么、依据与下一步</source>
+        <translation>打开右侧「选中上下文」：查看选中了什么、依据与下一步</translation>
     </message>
     <message>
         <location filename="../src/ui/workspacefocus.cpp" line="63"/>

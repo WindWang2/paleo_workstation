@@ -55,12 +55,12 @@ public:
     tabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     row->addWidget(tabs, 1);
     auto *navigation = button(strip, "workspaceNavigationButton", tr("导航"));
-    auto *inspector = button(strip, "workspaceInspectorButton", tr("属性"));
+    auto *inspector = button(strip, "workspaceInspectorButton", tr("选中"));
     m_toggle = button(strip, "workspaceFocusButton", tr("专注"));
     navigation->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
     navigation->setToolTip(tr("显示或收起当前文档的导航栏"));
     inspector->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionIdentify.svg")));
-    inspector->setToolTip(tr("打开当前文档或所选对象的属性"));
+    inspector->setToolTip(tr("打开右侧「选中上下文」：查看选中了什么、依据与下一步"));
     m_toggle->setIcon(PaleoIcons::maximize());
     m_toggle->setCheckable(true);
     m_toggle->setToolTip(tr("切换专注工作区 (F8)"));

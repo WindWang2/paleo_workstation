@@ -1,6 +1,5 @@
 // 层：视图
 #include "paleotheme.h"
-#include "decorations/paleodecorations.h"
 
 #include <QApplication>
 #include <QEvent>
@@ -454,9 +453,9 @@ namespace PaleoTheme
     // currentTheme 先落再换 palette：ApplicationPaletteChange 事件风暴里
     // 的活体样式重算要读到新主题（builder 里调 tokens() 缺省取当前）。
     themeRef() = theme;
-    // #481：装饰件主题（比例尺/指北针/图例卡片）随全局主题接线——
-    // setDark 此前全仓零调用，暗色下装饰件仍按浅色 token 渲染（死接线）。
-    PaleoDecorationTheme::setDark(theme == Theme::Dark);
+    // #481 / C2a-theme：装饰件主题真源改为 PaleoTheme::currentTheme()
+    //（见 PaleoDecorationTheme::isDark），此处不再反向调用 setDark，
+    // 以便 paleotheme 可独立进 paleo_ui_theme，测例只链 paleo_ui_seismic 即可解析 Theme。
     QApplication::setPalette(palette(theme));
     QApplication::setFont(bodyFont());
     qApp->setStyleSheet(controlStyleSheet(theme) + itemViewStyleSheet(theme) +

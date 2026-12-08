@@ -197,14 +197,14 @@ DataPreviewTabs::DataPreviewTabs(QWidget *parent)
   maxBtn->setCheckable(true);
   maxBtn->setText(tr("最大化预览"));
   maxBtn->setAccessibleName(tr("最大化预览"));
-  maxBtn->setToolTip(tr("暂时收起数据列表和属性面板，让预览占满工作区"));
+  maxBtn->setToolTip(tr("暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）"));
   // QGIS 主题没有最大化/还原语义——PaleoIcons 自绘，随勾选态切换。
   maxBtn->setIcon(PaleoIcons::maximize());
   maxBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   connect(maxBtn, &QToolButton::toggled, this, [this, maxBtn](bool on) {
     maxBtn->setText(on ? tr("还原预览") : tr("最大化预览"));
     maxBtn->setIcon(on ? PaleoIcons::restore() : PaleoIcons::maximize());
-    maxBtn->setToolTip(on ? tr("恢复最大化前的面板布局") : tr("暂时收起数据列表和属性面板，让预览占满工作区"));
+    maxBtn->setToolTip(on ? tr("恢复最大化前的面板布局") : tr("暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）"));
     emit previewMaximizeToggled(on);
   });
   m_tabs->setCornerWidget(maxBtn, Qt::TopRightCorner);

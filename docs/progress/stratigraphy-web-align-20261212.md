@@ -63,7 +63,12 @@ worktree `paleo_workstation-stratalign`，分支 `codex/stratigraphy-web-align`�
 15. **paleo-data-include 闸门合规**：workflow 新头文件改走
     paleo_stratigraphy/core.h sanctioned 入口（#970）。
 
-## 剩余缺口（诚实清单）
+## 剩余缺口（诚实清单，记录于本轮）
+
+> 订正（2026-12-08）：第 1 条是本轮第三轮时点的快照，且只针对
+> `MultiWellView` overlay 这条平行面。同一 PR #1177 后续提交已把
+> 交互式人工改接接到产品路径 `StratigraphySectionView`。两条路径的区分见
+> 文末「订正：产品路径与 MultiWell 平行面」。
 
 1. 交互式人工改接（拖出手动连接、交互调 controlOffset）未实现——
    overlay 鼠标透明；写回路径覆盖几何编辑降级/悬挂/复活，不含手动
@@ -71,3 +76,23 @@ worktree `paleo_workstation-stratalign`，分支 `codex/stratigraphy-web-align`�
 2. sequencePayload 未写引擎版本指纹。
 3. 编辑服务 link 生命周期目前靠编译验证 + SDK 单测，缺 services 层
    直接集成测试（move/properties/merge 的降级/悬挂断言）。
+
+## 订正：产品路径与 MultiWell 平行面（2026-12-08）
+
+上文「剩余缺口」第 1 条容易被读成「地层对比的人工改接还没做」或
+「对比还没进中央标签条」。以 `master`（`9ffd714c`，#1177）源码为准，
+两条路径要分开看：
+
+| 路径 | 组件 | 人工改接 | 中央标签条 |
+|---|---|---|---|
+| **产品路径** | `StratigraphySectionView`（`src/ui/pages/stratigraphysectionview*.cpp`），地层对比页 `StratigraphyPage::m_section` | **已接**：Ribbon「地层对比 → 改接与编辑 → 连井编辑」（`stratigraphy.linkEdit`）先 `showPage("correlation")`，再 `cmdSetLinkEditMode`；`manualLinkDragged` / `linkBendDragged` / `linkMenuRequested` 在 `stratigraphypage_preview.cpp` 写回 workflow `addManualLink` / `setLinkControlOffset` / 删除、确认 | **已在**：`showPage("correlation")` → `WorkspaceDockDocuments::showSurface("correlation", …)`，中央标签条补出「地层对比」**固定面标签**，内容在 `m_workspaceStack` 第 2 页 |
+| **平行面** | `MultiWellView` correlation overlay（`src/ui/wellcomposite/multiwellview.cpp`，`correlationOverlay`） | 组件内已有 `MultiWellView::setLinkEditMode`（开启后 overlay 不再鼠标穿透，可拖画/弯折/右键并转发信号）；**默认关闭**，此时 overlay 保持 `WA_TransparentForMouseEvents`。`src/` 内没有生产调用方接入该模式或消费这些信号，仅 `tests/tst_wellcomposite_multiwell.cpp` 使用该组件 | 不在产品中央区路径上 |
+
+结论：
+
+- 第 1 条对 **MultiWell overlay 平行面**（默认鼠标穿透、未接产品壳）仍可字面成立；
+  对**产品路径 SectionView** 已不成立。
+- 地层对比经 `showSurface("correlation")` 已经是中央标签条上的**面标签**。
+  它不是连井/地震那种 dock→`open` 升格的可关文档；若有后续缺口，是
+  「面模型 vs 可关文档」的产品取舍（另议），**不是**「没进标签条」。
+- DESIGN.md「Decisions Log」2026-12-08 条与本节一致。

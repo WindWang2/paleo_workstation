@@ -280,7 +280,7 @@ tst_datapreview 独立模式 => 40 passed, 4 failed, 1 skipped——4 条失败�
 ### 已知限制
 
 - 跨进程恢复只按 `assetId` 重开到资产当前版本，不恢复上次手选的历史版本（会话只存标识）。
-- 「最大化预览」按钮在预览组件自带的页内标签条角上，中央模式下不可见；行为保留（收起两侧 dock）并由 `previewMaximizeRestoresDockLayout` 覆盖，是否重新安置待设计裁决。
+- 「最大化预览」按钮在预览组件自带的页内标签条角上，中央模式下不可见；行为保留（收起两侧 dock）并由 `previewMaximizeRestoresDockLayout` 覆盖，是否重新安置待设计裁决。（2026-12-08 裁决：不重新安置；正式可见入口是数据管理 Ribbon「数据预览」组与 Ctrl+K 命令，见 [UI-IA 近程对账 U0/E11](ui-ia-u0-e11-20261208.md)。）
 - 中央堆叠面板的最小尺寸随已打开的预览文档页变化：窗口 `resize` 后要等布局请求落定再量几何（`mappingWorkbenchCanvasRibbonAndReferences` 已按此调整）。
 - `tst_shell_chrome` 全量仍有顺序相关的 `SEGFAULT`：ctest 串行时与基线相同崩在 `pagePolicyHidesLayerTreeOnDataOnly`（本分支单跑该用例通过）；`workspaceFocusRestoresDocumentLayoutAndIntent → openViewsSurviveWindowClose` 配对必崩（崩点在后一用例开头漂移），去掉前置用例里的看板文档后仍崩，换成 `importCommandsAreGatedUntilProjectOpens` 作后继则通过；各用例单跑均通过。判为被基线早期崩溃遮蔽的既有问题，非本包引入，已记录待查。
 - `tst_i4_navigation_atoms::dispatchRoutesExactNamesOnly` 与 `tst_k2_well_display_views` 的 5 条失败同主 checkout 首跑基线（非本包引入）。

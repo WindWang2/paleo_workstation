@@ -634,8 +634,6 @@
     "tst_constraintstore",
     "tst_dataexport",
     "tst_datagraph",
-    "tst_dataops_commands",
-    "tst_dataops_receipts",
     "tst_depthconversion",
     "tst_derivedassets",
     "tst_deviation_realarea",
@@ -764,6 +762,10 @@
     "tst_stratigraphy_model",
     "tst_stratigraphy_web_adapter",
     "tst_stratigraphy_web_workflow"
+  ],
+  "workflow_dataops": [
+    "tst_dataops_commands",
+    "tst_dataops_receipts"
   ],
   "workflow_results": [
     "tst_chatresults",

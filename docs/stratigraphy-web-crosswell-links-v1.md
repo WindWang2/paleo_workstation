@@ -57,7 +57,10 @@ InterpretationLink {
   成显示几何——cycles 端点取旋回顶界深度、boundaries 端点取当前 md、
   depth 端点自由深度原样；对象缺失按 dangling 保留（绝不静默丢）；
   NaN 端点排尾保持严格弱序；同深 manual 优先。
-- **渲染**：地层对比页 MultiWellView overlay（`setCorrelationLinkSets`）。
+- **渲染**：产品路径是地层对比页的 `StratigraphySectionView`
+  （`stratigraphypage_preview.cpp` 灌入 `CorrelationLinkSet`）；
+  `MultiWellView` overlay（`setCorrelationLinkSets`）同步支持持久连接绘制，
+  是测试/平行面（见下文「剩余缺口」订正）。
   任一井对存在持久连接即不再回退同名标志层匹配——持久模型权威；
   无持久连接的井对保持 legacy 行为。样式按 DESIGN.md token：
   review = warning `#F29900` 点划线；dangling = error `#E53935` 虚线；
@@ -73,3 +76,17 @@ InterpretationLink {
   实现——overlay 当前鼠标透明，渲染消费与生命周期已闭环，写回路径只
   覆盖几何编辑触发的降级/悬挂/复活。手动连接的创建入口属新增交互
   特性，不在 Web 对齐口径内。
+
+  > **订正（2026-12-08）**：上条是 #1177 早期轮次的快照，只对
+  > `MultiWellView` overlay 平行面成立。产品路径已接：地层对比页主视图
+  > `StratigraphySectionView` 支持 Ribbon「地层对比 → 改接与编辑 →
+  > 连井编辑」（`stratigraphy.linkEdit`）进入连井编辑模态，拖画人工连接、
+  > 拖动弯折、右键确认/删除，经 `stratigraphypage_preview.cpp` 写回
+  > workflow `addManualLink` / `setLinkControlOffset` / `removeLink`。
+  > `MultiWellView` overlay 组件内也有 `setLinkEditMode`，但默认关闭
+  > （保持 `WA_TransparentForMouseEvents`），且 `src/` 无生产调用方接入。
+  > 另：地层对比经 `showPage("correlation")` →
+  > `showSurface("correlation")` 已是中央标签条上的**面标签**；若有缺口，
+  > 是「面模型 vs 可关文档」的产品取舍，不是「没进标签条」。
+  > 两条路径对照见
+  > [Web 对齐进展的订正节](progress/stratigraphy-web-align-20261212.md#订正产品路径与-multiwell-平行面2026-12-08)。

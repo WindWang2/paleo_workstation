@@ -11,6 +11,7 @@
 - [C++ 主线与可选 Python 边界](CPP_PRIMARY_BOUNDARY.md)
 - [UI 分层契约](UI_LAYER_PLAN.md)
 - [设计系统](../DESIGN.md)
+- [UI-IA U2：右栏选中上下文检查器试点（2026-12-08）](progress/ui-ia-u2-inspector-20261208.md)
 - [平台与依赖来源](PLATFORM_MATRIX.md)
 - [结构审查与整理记录（2026-11-13）](progress/structure-review-20261113.md)
 - [合并后的平台审查与整理（2026-11-14）](progress/platform-review-20261114.md)
@@ -23,6 +24,7 @@
 - [地层对比 Web 算法复现实施记录](progress/stratigraphy-web-reproduction-20261205.md)
 - [视图统一管理与标签页实施方案](planning/VIEW_DOCUMENT_TABS_PLAN.md)
 - [视图统一管理与标签页实施记录](progress/view-document-tabs-20261205.md)
+- [UI-IA 近程对账：U0 身份文案 + E11 预览最大化可见性（2026-12-08）](progress/ui-ia-u0-e11-20261208.md)
 - [Agent 调用可靠性整改计划](planning/AGENT_CALL_READINESS_PLAN.md)
 - [受控 Python Agent 环境实施计划](planning/CONTROLLED_PYTHON_AGENT_PLAN.md)
 - [Python 交付、数据成果扩展与 Pi Agent 后续计划（待实施）](planning/PYTHON_DELIVERY_AND_PI_AGENT_PLAN.md)
@@ -30,6 +32,7 @@
 - [实施计划与验收条件](planning/task_plan.md)
 - [现状依据与待核实事项](planning/findings.md)
 - [规划与实施进度](planning/progress.md)
+- [E2 编译门禁 Gate warn → error 日历](planning/BUILD_GATE_E2_CALENDAR.md)
 
 需求是否关闭以 TODOS 为准；planning files 记录批次、证据和实际执行结果。
 

@@ -37,18 +37,7 @@ add_paleo_test(tst_seismic_transcode LIBS paleo_services)
 # 8 档色标/导出/卷帘/道头卡/书签/复制/原因态
 add_paleo_test(tst_seismic_sectionui LIBS paleo_ui)
 
-# P5 Phase 3 三维：colormap（D3.5）与 GL 回退件（D3.9）源挂进 paleo_ui
-# （根模块表只读；新文件经此处追加，与测试挂载同模式）
-target_sources(paleo_ui PRIVATE
-  src/ui/seismic3d/seismic3dcolormap.cpp
-  src/ui/seismic3d/seismic3dfallback.cpp)
-
-# wave/seismic-3d-viz：传递函数（D7.1 模型+编辑器）+ 层位面（D7.3）源挂
-# paleo_ui（同上模式）
-target_sources(paleo_ui PRIVATE
-  src/ui/seismic3d/seismic3dtf.cpp
-  src/ui/seismic3d/seismic3dtfeditor.cpp
-  src/ui/seismic3d/horizonsurfacerenderer.cpp)
+# C2a：上列 seismic3d 源已迁入 paleo_ui_seismic（cmake/extra-ui-seismic.cmake）。
 
 # P5 Phase 3 三维：colormap/堆叠体渲染/拖面联动/井位/多体/相机书签/回退/fps
 add_paleo_test(tst_seismic_3dui LIBS paleo_ui)
@@ -65,8 +54,7 @@ add_paleo_test(tst_seismic_highdpi LIBS paleo_ui)
 target_compile_definitions(tst_seismic_highdpi PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 
-# P5 Phase 4 解释：拾取面板
-target_sources(paleo_ui PRIVATE src/ui/seismicsection/seismicpickpanel.cpp)
+# C2a：seismicpickpanel → paleo_ui_seismic
 
 # P5 Phase 4 解释：追踪/网格化/会话/资产登记全链路/undo/CSV
 add_paleo_test(tst_seismic_interpret LIBS paleo_ui paleo_store)
@@ -89,9 +77,7 @@ target_compile_definitions(tst_seismic_budgets PRIVATE
 # 进度单调/SATR 资产登记 roundtrip（核函数数值面在 tst_seismicattr）
 add_paleo_test(tst_seismicattrsvc LIBS paleo_services)
 
-# goal/seismic-attributes — 属性面板源 + UI 面：面板意图信号/画布叠加生命
-# 周期/offscreen 全链（面板 → 任务 → 叠加上图，三类属性）/登记闭环
-target_sources(paleo_ui PRIVATE src/ui/seismicsection/seismicattrpanel.cpp)
+# goal/seismic-attributes — 属性面板 UI 面（源已迁 paleo_ui_seismic；测试仍经 paleo_ui PUBLIC 闭包）
 add_paleo_test(tst_seismicattrui LIBS paleo_ui)
 
 # goal/seismic-attributes — 性能面：合成体比率门（属性 ≤6× 切片提取基线，

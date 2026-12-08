@@ -299,23 +299,12 @@ add_library(paleo_ui STATIC
   src/ui/constraintdrawcontroller.cpp
   src/ui/layers/layertreepanel.cpp                 # 图层树面板
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
-  src/ui/seismic3d/seismiccameracontroller.cpp     # 3D 视口相机/渲染器
-  src/ui/seismic3d/seismicslicerenderer.cpp
-  src/ui/seismic3d/volumeframerenderer.cpp
-  src/ui/seismic3d/seismic3dviewportwidget.cpp
-  src/ui/seismic3d/seismic3dviewportwidget_scene.cpp
-  src/ui/seismic3d/seismic3dviewpanel.cpp
-  src/ui/seismic3d/seismic3dviewpanel_volume.cpp            # 换体入口 TU（full-audit-20261020 拆分）
-  src/ui/seismic3d/seismic3dviewpanel_sweep.cpp             # D7.4 扫掠动画 TU（file 预算纪律拆分）
-  src/ui/seismicsection/seismicsectioncanvas.cpp   # 2D 任意线/井剖面 dock
-  src/ui/seismicsection/seismicsectiondockwidget.cpp
-  src/ui/paleotheme.cpp                            # DESIGN.md 字体/色 token
+  # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-ui-seismic.cmake）
+  # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-ui-theme.cmake）
   src/ui/paleoicons.cpp                            # ribbon 图标出口
   src/ui/paleoribbon.cpp                           # SARibbon 壳公用件
   src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
   src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先
-  resources/seismic_shaders.qrc
-  resources/paleo_fonts.qrc
 )
 target_link_libraries(paleo_ui PUBLIC paleo_deps paleo_ui_deps paleo_qgis paleo_workflow paleo_services
   paleo_store paleo_linkage paleo_domain paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)

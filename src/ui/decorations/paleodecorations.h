@@ -99,6 +99,7 @@ class QWidget;
 // 跟随 UI 主题。浅色 = 既有硬编码色；暗色取 DESIGN dark 块 token。
 namespace PaleoDecorationTheme
 {
+  // setDark 兼容保留；isDark/色值真源 = PaleoTheme::currentTheme()。
   void setDark( bool dark );
   bool isDark();
   QColor card();            // 半透明承载卡片底

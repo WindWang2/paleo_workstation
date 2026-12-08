@@ -8,11 +8,9 @@ target_sources(paleo_ai PRIVATE
 target_sources(paleo_workflow PRIVATE
   src/workflow/agentwellsectiondisplay.cpp
   src/workflow/aichattoolrunner_wellsectiondisplay.cpp)
+# E8-1：wellsection_agentdisplay* → paleo_ui_wellsection（cmake/extra-ui-wellsection.cmake）；
+# adapter / 主窗粘合仍留 paleo_ui（与 C2a seismic Agent 适配器留壳同理）。
 target_sources(paleo_ui PRIVATE
-  src/ui/wellsection/wellsection_agentdisplay.h
-  src/ui/wellsection/wellsection_agentdisplay.cpp
-  src/ui/wellsection/wellsection_agentdisplay_ops.cpp
-  src/ui/wellsection/wellsection_agentdisplay_inspect.cpp
   src/ui/agentwellsectiondisplayadapter.h
   src/ui/agentwellsectiondisplayadapter.cpp
   src/ui/agentwellsectiondisplayadapter_ops.cpp

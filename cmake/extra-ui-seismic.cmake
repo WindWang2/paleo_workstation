@@ -6,12 +6,13 @@
 # 失败排查（E10 精神）：若 configure/链接后地震符号缺失或增量仍整库重链 paleo_ui，
 # 下一条命令（在构建目录）：
 #   ninja -t explain paleo_ui_seismic
-#   ninja -t targets all | rg 'paleo_ui_(seismic|theme)'
+#   ninja -t targets all | rg 'paleo_ui_(seismic|theme|notify|icons|patterns)'
 #   nm -C libpaleo_ui_theme.a | rg 'PaleoTheme::'
+#   nm -C libpaleo_ui_notify.a | rg 'PaleoNotify::'
 #   python tools/check_module_sources.py --check
 #   python tools/check_layering.py --link-audit
 # 核对 A–I 挂点是否仍有 seismic3d|seismicsection 漏挂在裸 paleo_ui；
-# Theme 缺失则先查 paleo_ui_theme 是否进入链接闭包。
+# Theme/Notify 缺失则先查 paleo_ui_theme / paleo_ui_notify 是否进入链接闭包。
 
 add_library(paleo_ui_seismic STATIC)
 
@@ -95,6 +96,7 @@ target_include_directories(paleo_ui_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_seismic
   PUBLIC
     paleo_ui_theme
+    paleo_ui_notify
     paleo_ui_deps
     paleo_services
     paleo_domain
@@ -106,9 +108,9 @@ target_link_libraries(paleo_ui_seismic
 target_link_libraries(paleo_ui PUBLIC paleo_ui_seismic)
 
 # ---- 静态库符号环：paleo_ui_seismic ⇄ paleo_ui（壳侧粘合，非 Theme）----
-# Theme 已迁 paleo_ui_theme（C2a-theme）：C3 只链 paleo_ui_seismic 即可经 PUBLIC
-# 传递解析 PaleoTheme。此处 RESCAN 仍保留，覆盖「paleo_ui 主窗/agent 适配器 ⇄
-# seismic 符号」的剩余静态环（与 Theme 无关）。不写
+# Theme/Notify 已迁 paleo_ui_theme / paleo_ui_notify（C2a-theme + E8-0b）：C3 只链
+# paleo_ui_seismic 即可经 PUBLIC 传递解析 PaleoTheme/PaleoNotify。此处 RESCAN
+# 仍保留，覆盖「paleo_ui 主窗/agent 适配器 ⇄ seismic 符号」的剩余静态环。不写
 # target_link_libraries(paleo_ui_seismic ... paleo_ui)，CMake 目标图无环。
 # 只挂在 paleo_ui 上；挂到 paleo_ui_seismic 会触发「SOURCES 依赖自身」。
 # MSVC 不支持 RESCAN（退化为普通罗列），预期无害。

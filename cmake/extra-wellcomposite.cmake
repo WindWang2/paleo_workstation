@@ -24,7 +24,7 @@ target_sources(paleo_ui PRIVATE
   src/ui/wellcomposite/exportengine.cpp         # D4.4–D4.10 导出引擎/图例
 )
 target_sources(paleo_ui PRIVATE
-  src/ui/wellcomposite/patterncatalog.cpp     # D4.2/D4.3 花纹库 + JSON 相映射
+  # E8-0b：patterncatalog.cpp → paleo_ui_patterns（cmake/extra-ui-patterns.cmake）
   src/ui/wellcomposite/depthtransform.cpp     # D6.x MD↔TVD/KB/TWT/采样/LOD
   src/ui/wellcomposite/multiwellview.cpp      # D5.x 多井对比容器
 )

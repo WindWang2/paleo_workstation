@@ -22,7 +22,8 @@ target_compile_definitions(tst_seismic_perf PRIVATE
 
 # P5 Phase 0 基线实测：索引冷/热、切片冷/热、双通道转码、体素、离屏 3D
 # 帧率、峰值 RSS（输出 = docs/seismic/BASELINE.md 数据源；共享夹具目录）。
-add_paleo_test(tst_seismic_baseline LIBS paleo_ui)
+# C3 第一撮：下列纯地震 UI 测例改链 paleo_ui_seismic（勿回退伞式 paleo_ui）。
+add_paleo_test(tst_seismic_baseline LIBS paleo_ui_seismic)
 # RUN_SERIAL：BASELINE 墙钟量测在并行负载下失真（tst_perf 先例）。
 set_tests_properties(tst_seismic_baseline PROPERTIES RUN_SERIAL TRUE)
 target_compile_definitions(tst_seismic_baseline PRIVATE
@@ -35,36 +36,38 @@ add_paleo_test(tst_seismic_transcode LIBS paleo_services)
 
 # P5 Phase 2 剖面 2D：三模/阈值极性/AGC/曲线/双刻度/纹理缓存/LOD 预算/
 # 8 档色标/导出/卷帘/道头卡/书签/复制/原因态
+# paleo_ui_link_reason: 测例调用 PaleoTheme::apply*/pinRenderEnvironment（符号在 paleo_ui，不在 paleo_ui_seismic）
 add_paleo_test(tst_seismic_sectionui LIBS paleo_ui)
 
 # C2a：上列 seismic3d 源已迁入 paleo_ui_seismic（cmake/extra-ui-seismic.cmake）。
 
 # P5 Phase 3 三维：colormap/堆叠体渲染/拖面联动/井位/多体/相机书签/回退/fps
+# paleo_ui_link_reason: 依赖 ui/datapreview/timeslicereadcontrols（仍在裸 paleo_ui）
 add_paleo_test(tst_seismic_3dui LIBS paleo_ui)
 
 # wave/seismic-3d-viz：传递函数实时性/任意斜剖面栅栏/层位面井轨迹/动画扫掠
-add_paleo_test(tst_seismic_3dviz LIBS paleo_ui)
+add_paleo_test(tst_seismic_3dviz LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3dviz PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
 # goal/highdpi-20261007：高 DPI 验收（QT_SCALE_FACTOR=2 子进程重入 + FBO 直渲
 # + 拾取 dpr 无关对拍；DESIGN.md「High DPI」）
-add_paleo_test(tst_seismic_highdpi LIBS paleo_ui)
+add_paleo_test(tst_seismic_highdpi LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_highdpi PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 
 # C2a：seismicpickpanel → paleo_ui_seismic
 
 # P5 Phase 4 解释：追踪/网格化/会话/资产登记全链路/undo/CSV
-add_paleo_test(tst_seismic_interpret LIBS paleo_ui paleo_store)
+add_paleo_test(tst_seismic_interpret LIBS paleo_ui_seismic)
 
 # P5 Phase 5 井震：合成记录/任意线缓存/井轨迹/多井开关/任意线提取
-add_paleo_test(tst_seismic_welltie LIBS paleo_ui)
+add_paleo_test(tst_seismic_welltie LIBS paleo_ui_seismic)
 
 # P5 Phase 6 性能与可靠性：时延/帧率预算入基线、错误分类、内存评估、
 # 并发闸 ≤4、取消无悬挂、自动保存点
-add_paleo_test(tst_seismic_budgets LIBS paleo_ui)
+add_paleo_test(tst_seismic_budgets LIBS paleo_ui_seismic)
 # RUN_SERIAL：时延/帧率墙钟预算在 -j8 并行负载下偶发超限（tst_perf 先例：
 # 计时抖动关回串行基线）。
 set_tests_properties(tst_seismic_budgets PROPERTIES RUN_SERIAL TRUE)
@@ -77,8 +80,8 @@ target_compile_definitions(tst_seismic_budgets PRIVATE
 # 进度单调/SATR 资产登记 roundtrip（核函数数值面在 tst_seismicattr）
 add_paleo_test(tst_seismicattrsvc LIBS paleo_services)
 
-# goal/seismic-attributes — 属性面板 UI 面（源已迁 paleo_ui_seismic；测试仍经 paleo_ui PUBLIC 闭包）
-add_paleo_test(tst_seismicattrui LIBS paleo_ui)
+# goal/seismic-attributes — 属性面板 UI 面（C3：直接链 paleo_ui_seismic）
+add_paleo_test(tst_seismicattrui LIBS paleo_ui_seismic)
 
 # goal/seismic-attributes — 性能面：合成体比率门（属性 ≤6× 切片提取基线，
 # 机器无关）+ PALEO_REAL_PROJECT_AREA 门控真机实测（BASELINE 行誊档案）

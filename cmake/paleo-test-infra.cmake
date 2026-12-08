@@ -334,6 +334,13 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_docs_drift.py)
   add_test(NAME docs_drift_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_docs_drift.py --selftest)
+  # UI-IA U3：命令 → 中央「面 / 文档」路由登记对账——CommandSpec 每个命令 id 在
+  # docs/progress/ui-ia-u3-cmd-routing-20261208.md 登记表恰好一行；落点 / 路由只取词表；
+  # 证据 `路径::片段` 仍存在。新增命令必须补登记。
+  add_test(NAME command_view_routing COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_command_view_routing.py)
+  add_test(NAME command_view_routing_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_command_view_routing.py --selftest)
   # #642：角色双表一致性——catalogroles（UI 树面）与 roleregistry（链接
   # 词表）的 key 集合必须相等；selftest 合成夹具验证漏登形态能打红。
   add_test(NAME role_tables COMMAND ${PALEO_PYTHON3}
@@ -367,11 +374,11 @@ if(PALEO_PYTHON3)
                        file_budget file_budget_strict file_budget_selftest
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
-                       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
+                       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
                        role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock
                        PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(qgis_resources_selftest env_redset_validate env_redset_selftest
-                       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
+                       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
                        role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
   # #767：Python 闸门项此前会在源码树留下字节码（tools/__pycache__/…、
@@ -395,7 +402,7 @@ if(PALEO_PYTHON3)
       file_budget file_budget_strict file_budget_selftest
       qgis_versions qgis_versions_selftest
       qgis_resources_selftest env_redset_validate env_redset_selftest
-      pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest
+      pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
       role_tables role_tables_selftest catalog_writes module_sources composition_root test_modules osgeo4w_lock)
   set_tests_properties(${_paleo_py_gates}
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")

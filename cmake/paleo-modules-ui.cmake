@@ -270,7 +270,6 @@ add_library(paleo_ui STATIC
   src/ui/pages/wellattachmentpanel.cpp           # 方向79：井附件管理面板（清单/行内编辑/软删意图）
   src/ui/webviewpanel.cpp                          # embedded web shell (lazy, degradable)
   src/ui/wellcomposite/wellcompositetrack.cpp      # ResFormStar 多道综合柱状图（D1.11 道头基类）
-  src/ui/wellcomposite/trackpatterns.cpp           # 方向 66：道图案工厂（岩性/相纹理）
   src/ui/wellcomposite/trackcolumns.cpp            # 方向 66：基础六道（标尺/文本/地层/岩性/取芯/图片）
   src/ui/wellcomposite/trackcurves.cpp             # 方向 66：曲线充填与符号道
   src/ui/wellcomposite/trackcompound.cpp           # 方向 66：地层系统组/沉积相复合道

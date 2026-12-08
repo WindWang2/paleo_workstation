@@ -548,7 +548,6 @@
     "src/ui/wellcomposite/panelagentdisplay.cpp",
     "src/ui/wellcomposite/panelagentdisplay_persist.cpp",
     "src/ui/wellcomposite/panelpreviewchrome.cpp",
-    "src/ui/wellcomposite/patterncatalog.cpp",
     "src/ui/wellcomposite/standardcurvetracks.cpp",
     "src/ui/wellcomposite/stratassignment.cpp",
     "src/ui/wellcomposite/topseditor.cpp",
@@ -573,6 +572,22 @@
     "src/ui/wellsection/wellsectionstyle.cpp",
     "src/ui/workbench/workbenchactioncatalog.cpp",
     "src/ui/workbench/workbenchadmission.cpp"
+  ],
+  "paleo_ui_icons": [
+    "src/ui/paleoicons.cpp",
+    "src/ui/paleoicons.h"
+  ],
+  "paleo_ui_notify": [
+    "src/ui/notifications/notificationcenter.cpp",
+    "src/ui/notifications/notificationcenter.h",
+    "src/ui/notifications/paleonotify.cpp",
+    "src/ui/notifications/paleonotify.h",
+    "src/ui/notifications/toastcard.cpp",
+    "src/ui/notifications/toastcard.h"
+  ],
+  "paleo_ui_patterns": [
+    "src/ui/wellcomposite/patterncatalog.cpp",
+    "src/ui/wellcomposite/patterncatalog.h"
   ],
   "paleo_ui_seismic": [
     "src/ui/seismic3d/faultsurfacerenderer.cpp",

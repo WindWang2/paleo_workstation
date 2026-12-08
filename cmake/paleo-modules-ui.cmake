@@ -122,9 +122,7 @@ add_library(paleo_ui STATIC
   src/ui/pages/datagraphpanels.cpp
   src/ui/datapreview/officepreviewwidget.cpp
   src/ui/datapreview/datapreviewtabxml.cpp
-  src/ui/notifications/notificationcenter.cpp      # 方向64：错误呈现（通知卡/severe 模态/状态栏）
-  src/ui/notifications/toastcard.cpp               # 方向64：通知卡（预建池复用）
-  src/ui/notifications/paleonotify.cpp             # 方向64：视图层错误/确认统一出口
+  # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-ui-notify.cmake）
   src/ui/notifications/errorhistorypanel.cpp       # 方向64：错误历史面板（过滤/复制/清空）
   src/ui/symbols/symbolpickerpanel.cpp             # 方向31：符号选择器面板（花纹/线型浏览 + 语义过滤）
   src/ui/pages/mappingworkbenchpage.cpp
@@ -301,7 +299,7 @@ add_library(paleo_ui STATIC
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-ui-seismic.cmake）
   # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-ui-theme.cmake）
-  src/ui/paleoicons.cpp                            # ribbon 图标出口
+  # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-ui-icons.cmake）
   src/ui/paleoribbon.cpp                           # SARibbon 壳公用件
   src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
   src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先

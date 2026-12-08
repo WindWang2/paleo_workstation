@@ -65233,9 +65233,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>打开当前文档或所选对象的属性</translation>
     </message>
     <message>
-        <location filename="../src/ui/workspacefocus.cpp" line="63"/>
-        <source>显示或收起当前文档的导航栏</source>
-        <translation>显示或收起当前文档的导航栏</translation>
+        <location filename="../src/ui/workspacefocus.cpp" line="161"/>
+        <source>显示或收起左侧『数据列表』</source>
+        <translation>显示或收起左侧『数据列表』</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/workspacefocus.cpp" line="162"/>
+        <source>显示或收起左侧『图层』</source>
+        <translation>显示或收起左侧『图层』</translation>
     </message>
 </context>
     <context>

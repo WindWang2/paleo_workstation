@@ -65182,9 +65182,14 @@ Well-based suggestion: %1</translation>
             <translation>Open properties for this document or the selected object</translation>
         </message>
         <message>
-            <location filename="../src/ui/workspacefocus.cpp" line="63" />
-            <source>显示或收起当前文档的导航栏</source>
-            <translation>Show or hide this document’s navigation panel</translation>
+            <location filename="../src/ui/workspacefocus.cpp" line="161" />
+            <source>显示或收起左侧『数据列表』</source>
+            <translation>Show or hide the left “Data list”</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/workspacefocus.cpp" line="162" />
+            <source>显示或收起左侧『图层』</source>
+            <translation>Show or hide the left “Layers”</translation>
         </message>
     </context>
     <context>

@@ -8,6 +8,7 @@
 #include "shortcuts/shortcutcatalog.h"
 
 #include <QApplication>
+#include <QEvent>
 #include <QBoxLayout>
 #include <QKeyEvent>
 #include <QShortcut>
@@ -58,7 +59,9 @@ public:
     auto *inspector = button(strip, "workspaceInspectorButton", tr("属性"));
     m_toggle = button(strip, "workspaceFocusButton", tr("专注"));
     navigation->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
-    navigation->setToolTip(tr("显示或收起当前文档的导航栏"));
+    // 左栏收敛方案 A（N2）：提示按页面语义写明按钮会开/收哪一个左栏，与下方点击分支同一判断。
+    m_navigation = navigation;
+    syncNavigationToolTip();
     inspector->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionIdentify.svg")));
     inspector->setToolTip(tr("打开当前文档或所选对象的属性"));
     m_toggle->setIcon(PaleoIcons::maximize());
@@ -69,8 +72,7 @@ public:
     row->addWidget(m_toggle);
     layout->addWidget(strip);
     connect(navigation, &QToolButton::clicked, this, [this] {
-      toggleDock(m_window->currentPage() == QLatin1String("data") ?
-                 "dataListDock" : "layerTreeDock");
+      toggleDock(navigationTargetsDataList() ? "dataListDock" : "layerTreeDock");
     });
     connect(inspector, &QToolButton::clicked, this, [this] {
       exit();
@@ -104,6 +106,11 @@ public:
 protected:
   bool eventFilter(QObject *receiver, QEvent *event) override
   {
+    // 悬停/键盘聚焦到「导航」时按当前页面刷新提示（切页没有现成信号可接）。
+    if (m_navigation && receiver == m_navigation &&
+        (event->type() == QEvent::ToolTip || event->type() == QEvent::Enter ||
+         event->type() == QEvent::HoverEnter || event->type() == QEvent::FocusIn))
+      syncNavigationToolTip();
     if (!m_masked) return false;
     if (event->type() == QEvent::Show && receiver->parent() == m_window) {
       if (auto *dock = qobject_cast<QDockWidget *>(receiver)) {
@@ -141,6 +148,21 @@ protected:
   }
 
 private:
+  // 与页策略一致：数据管理页左侧是「数据列表」，其余页面语义对应「图层」。
+  bool navigationTargetsDataList() const
+  {
+    return m_window->currentPage() == QLatin1String("data");
+  }
+
+  void syncNavigationToolTip()
+  {
+    if (!m_navigation) return;
+    const QString tip = navigationTargetsDataList()
+        ? tr("显示或收起左侧『数据列表』")
+        : tr("显示或收起左侧『图层』");
+    if (m_navigation->toolTip() != tip) m_navigation->setToolTip(tip);
+  }
+
   void toggleDock(const char *name)
   {
     exit();
@@ -222,6 +244,7 @@ private:
   PaleoMainWindow *m_window;
   QTabBar *m_tabs;
   QToolButton *m_toggle = nullptr;
+  QToolButton *m_navigation = nullptr;
   QPointer<QWidget> m_previousFocus;
   QList<QPointer<QDockWidget>> m_visible, m_frontTabs;
   SARibbonBar::RibbonStyles m_style;

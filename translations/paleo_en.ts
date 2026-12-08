@@ -9964,7 +9964,7 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</source>
         <message>
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="194" />
             <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="201" />
-            <source>暂时收起数据列表和属性面板，让预览占满工作区</source>
+            <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -23146,8 +23146,8 @@ Feature %4 · version %5</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="131" />
-            <source>打开原生连井曲线与分层结果，使用当前工区的数据服务。</source>
-            <translation>Open native well-correlation curves and tops using the current work area's data service.</translation>
+            <source>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</source>
+            <translation>Open the “地层对比” surface on the central tab bar: cycle division, native well-correlation curves and tops. It is not the “连井剖面” document.</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="132" />
@@ -24403,8 +24403,8 @@ PDF：%3
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="154" />
-            <source>按地层连井：多井对比、分层连线与井间地震</source>
-            <translation>Correlate wells by interval: multi-well comparison, top connections and inter-well seismic</translation>
+            <source>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</source>
+            <translation>Open the “连井剖面” document: multi-well comparison, top connections and inter-well seismic. It is not the “地层对比” surface of the top workflow.</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="163" />
@@ -24658,8 +24658,8 @@ PDF：%3
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="260" />
             <location filename="../src/ui/ribbonpanels.cpp" line="271" />
-            <source>预览占满数据面（数据列表与右侧面板隐藏）</source>
-            <translation>Let the preview fill the data page (hides the data list and right panel)</translation>
+            <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
+            <translation>Temporarily collapse the data list and properties panel so the preview fills the workspace (different from “专注” on the document strip)</translation>
         </message>
         <message>
             <location filename="../src/ui/ribbonpanels.cpp" line="272" />
@@ -62497,8 +62497,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Open stratigraphic correlation</translation>
         </message>
         <message>
-            <source>打开原生连井曲线与分层结果，使用当前工区的数据服务。</source>
-            <translation>Open native well-correlation curves and tops using the current work area's data service.</translation>
+            <source>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</source>
+            <translation>Open the “地层对比” surface on the central tab bar: cycle division, native well-correlation curves and tops. It is not the “连井剖面” document.</translation>
         </message>
         <message>
             <source>井预测</source>
@@ -62561,8 +62561,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Well correlation section</translation>
         </message>
         <message>
-            <source>按地层连井：多井对比、分层连线与井间地震</source>
-            <translation>Correlate wells by interval: multi-well comparison, top connections and inter-well seismic</translation>
+            <source>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</source>
+            <translation>Open the “连井剖面” document: multi-well comparison, top connections and inter-well seismic. It is not the “地层对比” surface of the top workflow.</translation>
         </message>
         <message>
             <source>井震剖面</source>
@@ -62761,8 +62761,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Maximize preview</translation>
         </message>
         <message>
-            <source>预览占满数据面（数据列表与右侧面板隐藏）</source>
-            <translation>Let the preview fill the data page (hides the data list and right panel)</translation>
+            <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
+            <translation>Temporarily collapse the data list and properties panel so the preview fills the workspace (different from “专注” on the document strip)</translation>
         </message>
         <message>
             <source>运行预测</source>

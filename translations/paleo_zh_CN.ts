@@ -10010,8 +10010,8 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
     <message>
         <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="194"/>
         <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="201"/>
-        <source>暂时收起数据列表和属性面板，让预览占满工作区</source>
-        <translation>暂时收起数据列表和属性面板，让预览占满工作区</translation>
+        <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
+        <translation>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</translation>
     </message>
     <message>
         <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="201"/>
@@ -23199,8 +23199,8 @@ Crossline: %3 ~ %4</source>
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="131"/>
-        <source>打开原生连井曲线与分层结果，使用当前工区的数据服务。</source>
-        <translation>打开原生连井曲线与分层结果，使用当前工区的数据服务。</translation>
+        <source>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</source>
+        <translation>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</translation>
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_ribbon.cpp" line="132"/>
@@ -24470,8 +24470,8 @@ PDF：%3
     </message>
     <message>
         <location filename="../src/ui/ribbonpanels.cpp" line="154"/>
-        <source>按地层连井：多井对比、分层连线与井间地震</source>
-        <translation>按地层连井：多井对比、分层连线与井间地震</translation>
+        <source>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</source>
+        <translation>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</translation>
     </message>
     <message>
         <location filename="../src/ui/ribbonpanels.cpp" line="163"/>
@@ -24725,8 +24725,8 @@ PDF：%3
     <message>
         <location filename="../src/ui/ribbonpanels.cpp" line="260"/>
         <location filename="../src/ui/ribbonpanels.cpp" line="271"/>
-        <source>预览占满数据面（数据列表与右侧面板隐藏）</source>
-        <translation>预览占满数据面（数据列表与右侧面板隐藏）</translation>
+        <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
+        <translation>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</translation>
     </message>
     <message>
         <location filename="../src/ui/ribbonpanels.cpp" line="272"/>
@@ -62556,8 +62556,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>打开地层对比</translation>
     </message>
     <message>
-        <source>打开原生连井曲线与分层结果，使用当前工区的数据服务。</source>
-        <translation>打开原生连井曲线与分层结果，使用当前工区的数据服务。</translation>
+        <source>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</source>
+        <translation>打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。</translation>
     </message>
     <message>
         <source>井预测</source>
@@ -62620,8 +62620,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>连井剖面</translation>
     </message>
     <message>
-        <source>按地层连井：多井对比、分层连线与井间地震</source>
-        <translation>按地层连井：多井对比、分层连线与井间地震</translation>
+        <source>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</source>
+        <translation>打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。</translation>
     </message>
     <message>
         <source>井震剖面</source>
@@ -62820,8 +62820,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>最大化预览</translation>
     </message>
     <message>
-        <source>预览占满数据面（数据列表与右侧面板隐藏）</source>
-        <translation>预览占满数据面（数据列表与右侧面板隐藏）</translation>
+        <source>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</source>
+        <translation>暂时收起数据列表和属性面板，让预览占满工作区（不同于文档条上的「专注」）</translation>
     </message>
     <message>
         <source>运行预测</source>

@@ -17,11 +17,13 @@ target_sources(paleo_ui_icons PRIVATE
 
 target_include_directories(paleo_ui_icons PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
-# Theme token + QGIS GUI（qgsapplication::getThemeIcon）；不回链 paleo_ui。
+# Theme token + QGIS GUI（QgsApplication::getThemeIcon）；不回链 paleo_ui。
+# paleo_ui_deps 只挂 qgis_gui 库路径，不含头文件；头在 paleo_qgis_core_deps。
+# paleo_qgis_iface = core_deps + ui_deps，一次拿齐 include + GUI/Qt。
 target_link_libraries(paleo_ui_icons
   PUBLIC
     paleo_ui_theme
-    paleo_ui_deps
+    paleo_qgis_iface
 )
 
 target_link_libraries(paleo_ui PUBLIC paleo_ui_icons)

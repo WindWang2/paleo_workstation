@@ -107,6 +107,8 @@ warn 档（默认）违规行以 `NOTE [G1]` / `NOTE [G2]` 开头；error 档以
 
 ## 升档（warn → error）
 
+- **E2 S2（2026-12-08）已打开** `--seismic-enforce`（`cmake/paleo-test-infra.cmake` -> `ui_target_sources`）。阶段日历：[BUILD_GATE_E2_CALENDAR](planning/BUILD_GATE_E2_CALENDAR.md)。
+
 时机按 E2：C2a + C3 之后再定日历。升档方法二选一：
 
 1. `cmake/paleo-test-infra.cmake` 中给 `ui_target_sources` / `test_link_policy` 两项命令追加 `--level error`；

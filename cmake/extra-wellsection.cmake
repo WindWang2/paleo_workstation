@@ -17,12 +17,14 @@ target_sources(paleo_ui PRIVATE
   src/ui/paleomainwindow_wellsection.cpp)
 
 # E8-2 先行：纯渲染核测例瘦链到子库（经 PUBLIC 可解析 Theme/Icons/Notify/Patterns）。
-# tst_wellsection_ui 仍链 paleo_ui（含 qgis/wellsectionmapband + 壳侧头）。
+# C3 wellsection 测例瘦链：tst_wellsection_ui 直接 include 的 ui 头仅 wellsection 子库
+# （fence/dialogs/panel/scene/style）+ paleotheme（paleo_ui_theme）；qgis/wellsectionmapband
+# 在 paleo_qgis，经 paleo_linkage/paleo_workflow PUBLIC 传递进入链接闭包。故改链子库。
 
 add_paleo_test(tst_wellsection LIBS paleo_domain)
 add_paleo_test(tst_wellsection_workflow LIBS paleo_workflow paleo_store)
 target_link_libraries(tst_wellsection_workflow PRIVATE Paleo::paleo_data_service)
-add_paleo_test(tst_wellsection_ui LIBS paleo_ui)
+add_paleo_test(tst_wellsection_ui LIBS paleo_ui_wellsection)
 
 # 方向 79：图片道深化——LOD 装载/缓存键代际失效/放大全载/锚双击 + 面板 CRUD。
 add_paleo_test(tst_wellsection_imagetrack LIBS paleo_ui_wellsection)

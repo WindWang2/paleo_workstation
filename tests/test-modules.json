@@ -578,8 +578,6 @@
     "tst_wellfacies",
     "tst_welllog_defaultview",
     "tst_welllog_ui",
-    "tst_wellsection_imagetrack",
-    "tst_wellsection_ui",
     "tst_wellsiting_panel",
     "tst_welltopseditor_ui",
     "tst_workbench_impactoutcome",
@@ -603,6 +601,10 @@
     "tst_seismicattrui",
     "tst_seismicmapping",
     "tst_timedepthalignment"
+  ],
+  "ui_wellsection": [
+    "tst_wellsection_imagetrack",
+    "tst_wellsection_ui"
   ],
   "workflow": [
     "tst_agent_noort",

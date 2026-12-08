@@ -224,11 +224,11 @@ target_compile_definitions(tst_fspath PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
 add_paleo_test(tst_coldstart LIBS paleo_io) # 方向21：数据路径冷启动分段（catalog/索引/LAS 首触 vs 二触）
-add_paleo_test(tst_seismic_3d LIBS paleo_ui)
+add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3d PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_seismic_section LIBS paleo_ui)
+add_paleo_test(tst_seismic_section LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_section PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -321,7 +321,7 @@ add_paleo_test(tst_mapsnapshot_scale LIBS paleo_workflow) # 10k/100k 快照实�
 
 # ---- wave3/derived-publish (T26/D10/D15 + §40 速度模型与 CDP 映射) ----
 add_paleo_test(tst_derivedassets LIBS paleo_workflow)
-add_paleo_test(tst_seismicmapping LIBS paleo_ui)
+add_paleo_test(tst_seismicmapping LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismicmapping PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 

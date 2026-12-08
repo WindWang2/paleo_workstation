@@ -22,6 +22,7 @@ add_paleo_test(tst_faultoffset LIBS paleo_algorithms)
 add_paleo_test(tst_sgsfill LIBS paleo_algorithms)
 add_paleo_test(tst_objectmodel LIBS paleo_algorithms)
 add_paleo_test(tst_propworkflow LIBS paleo_workflow)
+# paleo_ui_link_reason: 主测 propertymodelpanel；虽用 seismic3d 视口，面板仍在裸 paleo_ui
 add_paleo_test(tst_propmodelpanel LIBS paleo_ui)
 add_paleo_test(tst_propmodelperf LIBS paleo_workflow)
 target_compile_definitions(tst_propmodelperf PRIVATE

@@ -1,5 +1,5 @@
 ﻿# paleo-dev.ps1 — Windows sibling of ./paleo-dev (§44.1).
-# Verbs: bootstrap [fetch-only] | bootstrap-native | build | test | selfcheck | checkenv | ensure-resources | clean-vendor <dep> | diagdeps <test>
+# Verbs: bootstrap [fetch-only] | bootstrap-native | build | test | selfcheck | checkenv | ensure-resources | clean-vendor <dep> | diagdeps <test> | measure [build-dir] [源文件] [输出jsonl]
 #   bootstrap fetch-only : 只取依赖（OSGeo4W + ORT），不编译不自检——CI 用它让
 #                          编译错误落在 Build 步骤而不是 Vendor 步骤（#134）。
 #   build                : $env:CI 已设时 ninja -k 0，一次暴露全部编译错误。
@@ -9,10 +9,14 @@
 #                          定位（MISSING 即加载器 0xC0000135 的根因候选）。
 #   checkenv             : Qt 编译/运行链一致性自检（方向 72 防回归）。
 #   ensure-resources     : validate or restore the locked QGIS resource database.
+#   measure              : C0/E1 增量 Hello World——进入 MSVC 环境后用 Git Bash 跑
+#                          tools/measure_incremental.sh（默认 touch 地震剖面 paint TU，
+#                          打印按 target 分组的重编/重链摘要）。
 
 param(
   [Parameter(Mandatory=$true, Position=0)][string]$Verb,
-  [Parameter(Position=1)][string]$Arg
+  [Parameter(Position=1)][string]$Arg,
+  [Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -700,5 +704,34 @@ switch ($Verb) {
       if (Test-Path $target) { Remove-Item -Recurse -Force $target; Write-Host "removed $target" }
     }
   }
-  default { throw "unknown verb '$Verb' — bootstrap [fetch-only]|build|test|selfcheck|checkenv|ensure-resources|clean-vendor" }
+  'measure' {
+    # C0/E1：Windows 薄封装。measure_incremental.sh 是 bash，且增量构建需要 cl/link
+    # 在 PATH 上，所以这里先进入 MSVC 环境，再交给 Git Bash 执行同一条脚本。
+    $gitBash = $null
+    foreach ($programFiles in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+      if (-not $programFiles) { continue }
+      $candidate = Join-Path $programFiles 'Git\bin\bash.exe'
+      if (Test-Path -LiteralPath $candidate) { $gitBash = $candidate; break }
+    }
+    if (-not $gitBash) {
+      $onPath = Get-Command bash.exe -ErrorAction SilentlyContinue
+      if ($onPath -and $onPath.Source -notmatch '\\Windows\\System32\\') { $gitBash = $onPath.Source }
+    }
+    if (-not $gitBash) {
+      throw "measure 需要 Git Bash。安装 Git for Windows，或在已加载 MSVC 的 Git Bash 里直接运行：bash tools/measure_incremental.sh build src/ui/seismicsection/seismicsectioncanvas_paint.cpp build/incremental-baseline.jsonl"
+    }
+    Enter-MsvcEnvironment
+    $measureArgs = @()
+    if ($Arg) { $measureArgs += $Arg }
+    if ($Rest) { $measureArgs += $Rest }
+    Push-Location $Root
+    try {
+      & $gitBash 'tools/measure_incremental.sh' @measureArgs
+      $measureExit = $LASTEXITCODE
+    } finally {
+      Pop-Location
+    }
+    exit $measureExit
+  }
+  default { throw "unknown verb '$Verb' — bootstrap [fetch-only]|build|test|selfcheck|checkenv|ensure-resources|clean-vendor|measure" }
 }

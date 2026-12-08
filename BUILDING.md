@@ -17,6 +17,77 @@
 - 新构建使用仓库控制的 QGIS 前缀。自编译路线先按 `vendor/superbuild/README.md`
   准备并激活前缀，再配置主项目。
 
+<a id="incremental-hello-world"></a>
+
+## 增量 Hello World：改一个地震 cpp 到底重编了什么（C0/E1）
+
+已有一棵 Ninja 构建树时，**只需要抄这一条命令**（在仓库根目录执行）：
+
+```bash
+bash tools/measure_incremental.sh build src/ui/seismicsection/seismicsectioncanvas_paint.cpp build/incremental-baseline.jsonl
+```
+
+三个位置参数依次是 `[build-dir] [要 touch 的源文件] [追加写入的 jsonl]`，都可省略；
+省略源文件时默认就是上面这个地震剖面 paint TU（`paleo_ui`）。并行度默认
+`PALEO_JOBS=4`，可用环境变量覆盖。`bash tools/measure_incremental.sh --help` 打印用法。
+脚本会先做一次预检（必须 no-op），再 touch 该源文件、计时增量构建，最后输出：
+一行 JSON 计数（与 CI 趋势口径相同，字段不变）+ **按 target 分组**的重编 TU / 重链清单
++ 原始日志路径。
+
+样例输出（原样摘自盒子 Linux 上的一次运行，用的是**玩具 Ninja 工程**：`paleo_ui`
+含同路径的占位 TU，`app`/`tst_x` 链 `paleo_ui`。只展示输出格式，**不是**
+paleo_workstation 的实测基线；`tu_total` 统计的是本仓 `src/` 下的 .cpp 数）：
+
+```text
+== done ==
+{"date":"2026-12-08T15:05:35+08:00","source":"/workspace/devex-c0-probe/src/ui/seismicsection/seismicsectioncanvas_paint.cpp","tu_total":1274,"ninja_targets":116,"steps_run":4,"tu_recompiled":1,"link_steps":3,"wall_ms":148,"tu_ratio":0.000785,"step_ratio":0.034483,"jobs":4,"uname":"Linux_6.12.113+_x86_64"}
+ratios: tu 1/1274, steps 4/116 (absolute wall 148ms is machine-local, recorded only)
+
+== 增量摘要（按 target 分组）==
+touch: /workspace/devex-c0-probe/src/ui/seismicsection/seismicsectioncanvas_paint.cpp
+重编 TU: 1
+  paleo_ui (1)
+    - src/ui/seismicsection/seismicsectioncanvas_paint.cpp
+重链: 3
+  paleo_ui (1)
+    - static library  libpaleo_ui.a
+  tst_x (1)
+    - executable  tst_x
+  app (1)
+    - executable  app
+原始日志: /tmp/paleo-incr.log （预检: /tmp/paleo-incr-pre.log）
+jsonl: /workspace/devex-c0-probe/out.jsonl
+下一步: 若上面列出的重编/重链范围超出预期（构建是绿的但增量无感），查它为什么被重做：
+  ninja -C /workspace/devex-c0-probe/b -d explain libpaleo_ui.a
+  （看真实构建的 explain；不要用 ninja -n 当增量证据。分支说明见 docs/progress/devex.md#incremental-hello-world）
+```
+
+**Windows 怎么跑这条命令**（脚本是 bash，且增量构建要用到 `cl`/`link`）：
+
+- 推荐：在 PowerShell 里运行 `.\paleo-dev.ps1 measure`。它会先进入 MSVC 环境
+  （与 `.\paleo-dev.ps1 build` 相同），再用 Git for Windows 的 `bash.exe` 执行
+  上面同一条脚本，参数原样透传，退出码原样返回。
+- 或者：从「Developer PowerShell for VS」/ 已执行 `vcvars64.bat` 的终端启动
+  Git Bash（子进程继承 MSVC 环境），在 Git Bash 里运行上面那条 `bash tools/...`。
+  直接打开的普通 Git Bash 通常没有 `cl` 在 PATH 上。
+- 跑之前核对这棵树是不是增量友好的日常档（查 `build/CMakeCache.txt`）：
+
+  ```bash
+  grep -E '^(CMAKE_GENERATOR:INTERNAL|CMAKE_BUILD_TYPE:STRING|CMAKE_CXX_COMPILER_LAUNCHER:[A-Z]+)=' build/CMakeCache.txt
+  ```
+
+  - `CMAKE_GENERATOR` 应为 `Ninja`。历史目录若是 Visual Studio 生成器（没有
+    `build.ninja`），**新建**一个 Ninja 目录，不要在旧目录上以为已经是 Ninja；
+    measure 遇到这种情况会以 `MEASURE_BUILD_NOT_NINJA` 退出并给出命令。
+  - `CMAKE_BUILD_TYPE` 日常档为 `RelWithDebInfo`（`paleo-dev.ps1 build` 默认）。
+  - `CMAKE_CXX_COMPILER_LAUNCHER` 有值表示挂了 ccache/sccache；configure 时也会
+    打印 `compile cache launcher: …`。没装缓存工具则为空，不影响测量。
+
+**失败时的下一条命令（E10）** 与「绿但无感」怎么查，见
+[docs/progress/devex.md 的同名小节](docs/progress/devex.md#incremental-hello-world)。
+
+> T6 结论不变：**不落地 PCH**；增量收益走 ccache/sccache + Ninja。
+
 ## Data_service 子模块
 
 `vendor/Data_service` 以 Git submodule 引入
@@ -426,7 +497,9 @@ Debian 闭包升级时，在目标发行版且已配置 QGIS 官方 apt 源的�
 ## 性能度量与 CI 产物
 
 Phase 0 和早期增量构建的绝对耗时保留在 `docs/perf/` 与交付账本中，不能代表当前规模。
-当前增量构建使用 `tools/measure_incremental.sh`，记录实际重编 TU、构建步骤及比率：
+当前增量构建使用 `tools/measure_incremental.sh`，记录实际重编 TU、构建步骤及比率，
+并按 target 列出重编 TU / 重链产物。日常抄作业（地震样本）见顶部
+[增量 Hello World](#incremental-hello-world)；下面是 CI 沿用的 appcontext 样本：
 
 ```bash
 tools/measure_incremental.sh build src/app/appcontext.cpp build/incremental-baseline.jsonl

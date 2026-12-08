@@ -19,6 +19,7 @@
 #include "algorithms/stratigraphy/crosswell.h"
 #include "algorithms/stratigraphy/routing.h"
 #include "algorithms/stratigraphy/sequence_engine.h"
+#include "algorithms/stratigraphy/sequence_refinement.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -255,6 +256,19 @@ void TestStratigraphyWebReal::realDataParityAndPerformance() {
     for (int i = 0; i < expectedBoundaries.size(); ++i)
       QVERIFY2(compareNumber(number(expectedBoundaries.at(i)), prediction.boundaries.at(i).depth,
                              1e-6, target.id + QStringLiteral(" boundary %1").arg(i)),
+               qPrintable(target.id));
+    // Workbench parity: the semi-Markov baseline is re-selected through
+    // runtime_wavelet_fusion before display. Compare the refined path the
+    // same way the Web workbench presents it.
+    const auto refinement = paleo::stratigraphy_web::refineSequencePath(prediction, curveOf(target));
+    QCOMPARE(testCase.value("refineSelector").toString(), QString::fromStdString(refinement.selected));
+    QCOMPARE(testCase.value("refineChanged").toBool(), refinement.changed);
+    QCOMPARE(testCase.value("refinePathCount").toInt(), refinement.pathCount);
+    const auto expectedRefined = testCase.value("refinedBoundaries").toArray();
+    QCOMPARE(expectedRefined.size(), qint64(refinement.depths.size()));
+    for (int i = 0; i < expectedRefined.size(); ++i)
+      QVERIFY2(compareNumber(number(expectedRefined.at(i)), refinement.depths.at(i),
+                             1e-6, target.id + QStringLiteral(" refined boundary %1").arg(i)),
                qPrintable(target.id));
     const auto expectedIds = testCase.value("sequenceIds").toArray();
     QCOMPARE(expectedIds.size(), qint64(prediction.sequences.size()));

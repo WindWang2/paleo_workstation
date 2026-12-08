@@ -3,6 +3,7 @@
 #include "stratigraphywebworkflow.h"
 #include "stratigraphygeometry.h"
 #include "../io/areamodel.h"
+#include "../io/lasalias.h"
 #include "catalog/wellavailability.h"
 #include "catalog/areawellprojection.h"
 #include "../services/paleotaskservice.h"
@@ -160,7 +161,10 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
     for(const auto id:wells){
      CorrelationWellSelection input;input.wellId=id;
      std::vector<DataEntry> curves;require(service.listData("curves",id,curves,error),error);
-     const auto usable=std::find_if(curves.begin(),curves.end(),[](const auto& curve){return curve.count>0;});
+     auto usable=std::find_if(curves.begin(),curves.end(),[](const auto& curve){
+      return curve.count>0&&LasAliasMap::shared().canonicalCurve(QString::fromStdString(curve.name))==QLatin1String("GR");
+     });
+     if(usable==curves.end())usable=std::find_if(curves.begin(),curves.end(),[](const auto& curve){return curve.count>0;});
      if(usable==curves.end())throw std::runtime_error("所选井没有可读取的曲线");
      input.curveId=usable->id;
      const auto chosen=std::find_if(preferred.wells.begin(),preferred.wells.end(),[id](const auto& well){return well.wellId==id;});
@@ -171,7 +175,7 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
     InterpretationDocument loaded;loaded.id=QUuid::createUuid().toString(QUuid::WithoutBraces).toStdString();
     loaded.name="地层对比";loaded.created=QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toStdString();
     loaded.profile=result->profile;loaded.viewStateJson=result->viewStateJson;loaded.snapshot=std::move(snapshot);loaded.projectId=loaded.snapshot.projectId;
-    for(const auto& input:loaded.snapshot.wells){WellInterpretation w;w.wellId=input.wellId;w.name=input.well.wellName;w.input=input;w.warnings=input.warnings;loaded.wells.push_back(std::move(w));}
+    for(const auto& input:loaded.snapshot.wells){WellInterpretation w;w.wellId=input.wellId;w.name=input.well.wellName;w.input=input;for(const auto& warn:input.warnings)if(std::find(w.warnings.begin(),w.warnings.end(),warn)==w.warnings.end())w.warnings.push_back(warn);loaded.wells.push_back(std::move(w));}
     *result=std::move(loaded);
    } else if(mode>=3) {
     if(result->wells.empty())throw std::runtime_error("请先加载井资料");
@@ -204,7 +208,7 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
     }
     *result=calculateHorizons(doc,g,cancel);
     for(const auto &issue:selection.issues)for(auto &well:result->wells)
-     if(!issue.wellId||issue.wellId==well.wellId)well.warnings.push_back(issue.message);
+     if((!issue.wellId||issue.wellId==well.wellId)&&std::find(well.warnings.begin(),well.warnings.end(),issue.message)==well.warnings.end())well.warnings.push_back(issue.message);
     for(auto& well:result->wells)for(auto& boundary:well.boundaries){auto evidence=QJsonDocument::fromJson(QByteArray::fromStdString(boundary.evidenceJson)).object();evidence["timeDepthResourceId"]=QString::number(well.input.timeDepthId);boundary.evidenceJson=QJsonDocument(evidence).toJson(QJsonDocument::Compact).toStdString();}
     if(!result->runs.empty()) {
      auto parameters=QJsonDocument::fromJson(QByteArray::fromStdString(result->runs.back().parametersJson)).object();
@@ -232,7 +236,7 @@ void StratigraphyWorkflow::runCalculation(const QList<qlonglong> &wells,int mode
     view["uniformTemplatePlan"]=QJsonDocument::fromJson(QByteArray::fromStdString(plan.recommendationJson)).object();
     result->viewStateJson=QJsonDocument(view).toJson(QJsonDocument::Compact).toStdString();
     for(const auto &issue:plan.issues)for(auto &well:result->wells)
-     if(!issue.wellId||issue.wellId==well.wellId)well.warnings.push_back(issue.message);
+     if((!issue.wellId||issue.wellId==well.wellId)&&std::find(well.warnings.begin(),well.warnings.end(),issue.message)==well.warnings.end())well.warnings.push_back(issue.message);
     *result=deriveForSegments(*result,g,cancel,{},segment.toStdString());
     *result=propagateTemplates(*result,plan.assignments,g,cancel,{},segment.toStdString());
     if(!result->runs.empty()) {

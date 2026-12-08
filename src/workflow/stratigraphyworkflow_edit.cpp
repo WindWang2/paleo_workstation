@@ -20,13 +20,13 @@ StratigraphyWorkflow::State::Geometry StratigraphyWorkflow::State::geometry() co
  Geometry result;for(const auto& w:document.wells) {
   Geometry::Well item{w.wellId,w.boundaries,w.cycles,w.warnings,{}};
   for(const auto& s:w.series)item.seriesStates.emplace_back(s.id,s.status);result.wells.push_back(std::move(item));
- }return result;
+ }result.links=document.links;return result;
 }
 void StratigraphyWorkflow::State::restore(const Geometry& state) {
  for(const auto& item:state.wells)for(auto& w:document.wells)if(w.wellId==item.id) {
   w.boundaries=item.boundaries;w.cycles=item.cycles;w.warnings=item.warnings;
   for(auto& s:w.series)for(const auto& [id,status]:item.seriesStates)if(s.id==id)s.status=status;
- }dirty=true;
+ }document.links=state.links;dirty=true;
 }
 const InterpretationDocument& StratigraphyWorkflow::document() const{return d->document;}
 bool StratigraphyWorkflow::hasUnsavedChanges() const{return d->dirty;}
@@ -74,6 +74,29 @@ void StratigraphyWorkflow::editHierarchy(qlonglong well,const QString& segment,c
  std::vector<paleo::stratigraphy_edit::Group> values;
  for(const auto& g:groups)values.push_back({g.cycle.toStdString(),g.number,g.direction});
  edit([&](auto& doc){paleo::stratigraphy_edit::hierarchy(doc,well,segment.toStdString(),values);});
+}
+void StratigraphyWorkflow::addManualLink(qlonglong leftWell,const QString& leftObject,double leftDepth,
+                                         qlonglong rightWell,const QString& rightObject,double rightDepth) {
+ edit([&](auto& doc){
+  paleo::stratigraphy_edit::LinkEndpointSpec left;left.wellId=leftWell;left.objectId=leftObject.toStdString();left.depth=leftDepth;
+  paleo::stratigraphy_edit::LinkEndpointSpec right;right.wellId=rightWell;right.objectId=rightObject.toStdString();right.depth=rightDepth;
+  paleo::stratigraphy_edit::addManualLink(doc,left,right);
+ });
+}
+void StratigraphyWorkflow::removeLink(const QString& linkId) {
+ edit([&](auto& doc){paleo::stratigraphy_edit::removeLink(doc,linkId.toStdString());});
+}
+void StratigraphyWorkflow::setLinkControlOffset(const QString& linkId,double offset) {
+ edit([&](auto& doc){paleo::stratigraphy_edit::setLinkControlOffset(doc,linkId.toStdString(),offset);});
+}
+bool StratigraphyWorkflow::canConfirmLink(const QString& linkId) const {
+ const std::string target=linkId.toStdString();
+ for(const auto& lk:d->document.links)
+  if(lk.id==target)return lk.source!="manual"||lk.status!="confirmed";
+ return false;
+}
+void StratigraphyWorkflow::confirmLink(const QString& linkId) {
+ edit([&](auto& doc){paleo::stratigraphy_edit::confirmLink(doc,linkId.toStdString());});
 }
 void StratigraphyWorkflow::reorderWells(const QList<qlonglong>& order) {
  if(!canEdit()||order.size()!=qsizetype(d->document.wells.size()))return;

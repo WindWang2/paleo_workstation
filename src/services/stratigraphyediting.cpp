@@ -52,18 +52,28 @@ void rebuild(WellInterpretation& w,const std::string& segment) {
   c.topBoundaryId=bs[i-1]->id;c.bottomBoundaryId=bs[i]->id;c.source="manual";c.status="review";w.cycles.push_back(c);
  }
 }
+void demoteLinksForBoundaryMove(InterpretationDocument& d,long long wellId,
+                                const WellInterpretation& w,const std::string& target) {
+ // crosswell-links/v1: geometry edits demote confirmed links touching the
+ // boundary itself or any cycle using it as an endpoint.
+ std::vector<std::string> affected{target};
+ for(const auto& c:w.cycles)if(c.topBoundaryId==target||c.bottomBoundaryId==target)affected.push_back(c.id);
+ paleo::stratigraphy::reviewLinksForGeometryChange(d,wellId,affected,"boundary moved");
+}
 }
 namespace paleo::stratigraphy_edit {
 void move(InterpretationDocument& d,long long id,const std::string& target,double md) {
  auto& w=well(d,id);const auto old=boundary(w,target);
  if(std::abs(old.md-md)<1e-8)return;
  paleo::stratigraphy::moveBoundary(w,target,md);
+ demoteLinksForBoundaryMove(d,id,w,target);
  if(regional(old.role))w.warnings.push_back("段界已修改，请复核相邻段并按需重新计算曲线与旋回");
  audit(d,target,"move_boundary",{{"md",old.md}},{{"md",md},{"locked",true}});
 }
 void properties(InterpretationDocument& d,long long id,const std::string& target,double md,
                 const std::string& name,bool locked) {
- auto& w=well(d,id);if(std::abs(boundary(w,target).md-md)>1e-8)paleo::stratigraphy::moveBoundary(w,target,md);
+ auto& w=well(d,id);
+ if(std::abs(boundary(w,target).md-md)>1e-8){paleo::stratigraphy::moveBoundary(w,target,md);demoteLinksForBoundaryMove(d,id,w,target);}
  auto& b=boundary(w,target);if(!b.role.empty()&&b.role!="cycle")b.name=b.role;else if(!name.empty())b.name=name;
  b.locked=locked;audit(d,target,"edit_boundary",{},{{"md",md},{"name",QString::fromStdString(b.name)},{"locked",locked}});
 }
@@ -110,7 +120,11 @@ void remove(InterpretationDocument& d,long long id,const std::string& target) {
  if(a->parentId!=z->parentId||a->segmentId!=z->segmentId)throw std::runtime_error("不能跨越三级层序或区域段界合并");
  a->bottomBoundaryId=z->bottomBoundaryId;if(a->direction!=z->direction)a->direction=0;
  a->templateIdentity.clear();a->templateVersion.clear();a->source="manual";a->status="review";const auto segment=a->segmentId;
+ const auto removedCycleId=z->id;
  w.cycles.erase(z);std::erase_if(w.boundaries,[&](const auto& x){return x.id==target;});
+ paleo::stratigraphy::markLinksDangling(d,id,{target,removedCycleId},"endpoint objects removed by cycle merge");
+ paleo::stratigraphy::reviewLinksForGeometryChange(d,id,{a->id},"cycle merged with neighbor");
+ paleo::stratigraphy::reconcileLinkEndpoints(d);
  staleCdmt(w,segment);audit(d,target,"merge_adjacent_cycles");
 }
 std::string confirm(InterpretationDocument& d,long long id,const std::string& target) {
@@ -125,6 +139,7 @@ std::string confirm(InterpretationDocument& d,long long id,const std::string& ta
   }else b=candidate;
   for(auto& s:w.series)s.status="stale";
  }else{b.locked=true;b.status="confirmed";}
+ if(adopted!=target)paleo::stratigraphy::reconcileLinkEndpoints(d);
  audit(d,adopted,"confirm_or_adopt_boundary");return adopted;
 }
 void cycle(InterpretationDocument& d,long long id,const std::string& target,const std::string& name,int level,int direction) {
@@ -157,5 +172,82 @@ void hierarchy(InterpretationDocument& d,long long id,const std::string& segment
   w.cycles.push_back(p);
  }
  staleCdmt(w,segment);audit(d,segment,"rebuild_manual_L3_groups");
+}
+}
+
+namespace paleo::stratigraphy_edit {
+namespace {
+const InterpretationBoundary* findBoundary(const WellInterpretation& w,const std::string& id) {
+ for(const auto& b:w.boundaries)if(b.id==id)return &b;
+ return nullptr;
+}
+bool sameEndpoint(const InterpretationLinkEndpoint& a,long long wellId,
+                  const LinkEndpointSpec& spec) {
+ if(a.wellId!=wellId)return false;
+ if(!spec.objectId.empty())return a.type=="boundaries"&&a.objectId==spec.objectId;
+ return a.type=="depth"&&std::abs(a.depth-spec.depth)<1e-6;
+}
+}
+std::string addManualLink(InterpretationDocument& d,const LinkEndpointSpec& left,
+                          const LinkEndpointSpec& right) {
+ if(left.wellId==right.wellId)throw std::runtime_error("连井连接须连接两口不同的井");
+ const WellInterpretation* leftWell=nullptr;const WellInterpretation* rightWell=nullptr;
+ for(const auto& w:d.wells) {
+  if(w.wellId==left.wellId)leftWell=&w;
+  if(w.wellId==right.wellId)rightWell=&w;
+ }
+ if(!leftWell||!rightWell)throw std::runtime_error("连接的井未加载到解释文档");
+ if(!left.objectId.empty()&&!findBoundary(*leftWell,left.objectId))throw std::runtime_error("连接端点界面不存在");
+ if(!right.objectId.empty()&&!findBoundary(*rightWell,right.objectId))throw std::runtime_error("连接端点界面不存在");
+ if(left.objectId.empty()&&!std::isfinite(left.depth))throw std::runtime_error("自由深度端点须为有限深度");
+ if(right.objectId.empty()&&!std::isfinite(right.depth))throw std::runtime_error("自由深度端点须为有限深度");
+ // Duplicate authoring returns the existing manual link instead of stacking.
+ for(auto& link:d.links) {
+  const bool forward=sameEndpoint(link.left,left.wellId,left)&&sameEndpoint(link.right,right.wellId,right);
+  const bool reverse=sameEndpoint(link.left,right.wellId,right)&&sameEndpoint(link.right,left.wellId,left);
+  if((forward||reverse)&&link.source=="manual")return link.id;
+ }
+ InterpretationLink link;
+ link.id=uid();
+ link.left.wellId=left.wellId;
+ link.right.wellId=right.wellId;
+ for(int side=0;side<2;++side) {
+  const auto& spec=side==0?left:right;
+  auto& endpoint=side==0?link.left:link.right;
+  if(!spec.objectId.empty()){endpoint.type="boundaries";endpoint.objectId=spec.objectId;}
+  else{endpoint.type="depth";endpoint.depth=spec.depth;}
+ }
+ link.status="confirmed";
+ link.source="manual";
+ link.level="local";
+ d.links.push_back(link);
+ audit(d,link.id,"add_manual_link");
+ return link.id;
+}
+void removeLink(InterpretationDocument& d,const std::string& linkId) {
+ const auto it=std::find_if(d.links.begin(),d.links.end(),[&](const auto& l){return l.id==linkId;});
+ if(it==d.links.end())throw std::runtime_error("连接不存在");
+ audit(d,linkId,"remove_manual_link");
+ d.links.erase(it);
+}
+void setLinkControlOffset(InterpretationDocument& d,const std::string& linkId,double offset) {
+ auto it=std::find_if(d.links.begin(),d.links.end(),[&](const auto& l){return l.id==linkId;});
+ if(it==d.links.end())throw std::runtime_error("连接不存在");
+ const double clamped=std::max(-1.0,std::min(1.0,offset));
+ if(std::abs(it->controlOffset-clamped)<1e-9)return;
+ const double before=it->controlOffset;
+ it->controlOffset=clamped;
+ audit(d,linkId,"set_link_control_offset",{{"controlOffset",before}},{{"controlOffset",clamped}});
+}
+void confirmLink(InterpretationDocument& d,const std::string& linkId) {
+ auto it=std::find_if(d.links.begin(),d.links.end(),[&](const auto& l){return l.id==linkId;});
+ if(it==d.links.end())throw std::runtime_error("连接不存在");
+ const std::string prevStatus=it->status,prevSource=it->source;
+ it->status="confirmed";
+ it->source="manual";
+ it->locked=true;
+ it->reviewReason.clear();
+ audit(d,linkId,"confirm_link",{{"status",QString::fromStdString(prevStatus)},{"source",QString::fromStdString(prevSource)}},
+       {{"status","confirmed"},{"source","manual"},{"locked",true}});
 }
 }

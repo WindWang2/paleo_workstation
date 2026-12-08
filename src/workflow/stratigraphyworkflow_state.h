@@ -13,6 +13,7 @@ struct StratigraphyWorkflow::State {
  QString documentError; // #828：打开工程读取解释失败的原因（空 = 无失败）
  QList<StratigraphyWell> wells;paleo::data::InterpretationDocument document;
  paleo::data::CorrelationInputRequest preferred;
+ QStringList lastCaptureFailures;
  struct Geometry {
   struct Well {
    long long id;
@@ -22,6 +23,9 @@ struct StratigraphyWorkflow::State {
    std::vector<std::pair<std::string,std::string>> seriesStates;
   };
   std::vector<Well> wells;
+  // crosswell-links/v1: document-level persistent links ride the same
+  // undo/redo snapshots as the well geometry they reference.
+  std::vector<paleo::data::InterpretationLink> links;
  };
  std::vector<Geometry> history,future;
  std::unique_ptr<StratigraphyWebWorkflow> web;

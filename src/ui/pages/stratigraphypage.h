@@ -7,19 +7,34 @@ class StratigraphyWorkflow;
 class QListWidget;
 class QTableWidget;
 class QLabel;
-namespace WellComposite { class MultiWellView; class WellCompositePanel; }
+class QMenu;
+class StratigraphySectionView;
 class QBoxLayout;class QComboBox;class QLineEdit;class QDoubleSpinBox;class QCheckBox;
 class StratigraphyPage : public QWidget {
  Q_OBJECT
 public:
  explicit StratigraphyPage(StratigraphyWorkflow *workflow,QWidget *parent=nullptr);
+ // ribbon「地层对比」选项卡命令面——与页内按钮行同一实现，两处入口。
+ // 流程顺序对齐 Web workspace：聚类分组 → 大层框架 → 框架内层序 → 多井连井。
+ void cmdClusterWells() { showClustering(); }
+ void cmdComputeFramework() { startHorizons(); }
+ void cmdDivideSequences();
+ void cmdRunWebSequenceStep();
+ void cmdRunCrosswellStep();
+ void cmdSaveVersion();
+ void cmdUndoEdit();
+ void cmdRedoEdit();
+ void cmdFitAll() { fitFormation(); }
+ void cmdSetLinkEditMode(bool on);
+ bool linkEditModeActive() const;
+ void cmdPressButton(const QString& objectName); // ribbon 桥：触发页内既有按钮（含高级面板命令）
 protected:
  void showEvent(QShowEvent *event) override;
 private:
  void setStatus(const QString& message);
  void refresh();
  void refreshPreview();
- void connectPreview(WellComposite::WellCompositePanel *panel, qlonglong well);
+ void wireSectionLinks();
  void showConventions();
  void chooseResource();
  void buildActions(QBoxLayout* layout);
@@ -40,16 +55,21 @@ private:
  void highlightSelection();
  void showGeometry();
  void showClustering();
+ void showSequenceDialog();
+ void showCrosswellDialog();
  void showWebCrosswell(const QJsonObject& payload);
  void startHorizons();
  void updateAvailability();
  bool confirmReplace();
  QList<qlonglong> selectedWells() const;
+ void applyClusterColors(); // 井列表按相似聚类分组着色（Web workspace 语义）
  StratigraphyWorkflow *m_workflow;
  QListWidget *m_wells;
+ QMenu *m_groupMenu=nullptr;
+ QHash<qlonglong,int> m_clusterGroups;
  QTableWidget *m_results;
  QLabel *m_status;
- WellComposite::MultiWellView *m_section=nullptr;
+ StratigraphySectionView *m_section=nullptr;
  bool m_reloadPreview=true;
  bool m_refreshing=false;
  bool m_refreshPending=true;
@@ -62,6 +82,5 @@ private:
  QComboBox *m_level=nullptr,*m_direction=nullptr,*m_flatten=nullptr,*m_scope=nullptr,*m_template=nullptr;
  QComboBox *m_saved=nullptr,*m_revision=nullptr;
  QLabel* m_source=nullptr;
- QHash<QString,QString> m_markerIds;
-
+ bool m_openCrosswellReportOnFinish=false;
 };

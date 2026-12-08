@@ -6,6 +6,7 @@
 
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QCoreApplication>
 #include <QUuid>
 
 #include <algorithm>
@@ -101,7 +102,74 @@ paleo::data::InterpretationClustering StratigraphyWorkflow::previewWebClustering
   try {
     auto preview = d->document;
     const std::vector<long long> ids(wellIds.begin(), wellIds.end());
+    // 聚类是流程第一步，不依赖加载/划分状态：直接从数据服务捕获曲线输入，
+    // 覆写到预览副本——文档未加载的井也能聚；已有解释的井保留旋回证据。
+    {
+      paleo::data::DataService service;
+      std::string openError;
+      // 捕获会写库（输入快照/曲线窗元数据持久化是可追溯性设计的一部分），
+      // 只读打开注定失败——与计算路径同款读写打开。
+      bool opened = service.openProject(d->path.toStdString(), openError);
+      if (!opened)
+        emit statusChanged(tr("无法打开工区数据存储：%1").arg(QString::fromStdString(openError)));
+      if (opened) {
+        // 逐井隔离捕获：captureCorrelationInputs 是全有或全无的——一口无资料
+        // 井会让整批失败；逐井 capture 让坏井跳过、好井照聚。
+        std::vector<paleo::data::CorrelationWellInput> capturedInputs;
+        QStringList failedWells;
+        int captureIndex = 0;
+        for (long long id : ids) {
+          ++captureIndex;
+          emit statusChanged(tr("聚类准备：正在读取井资料 %1/%2…").arg(captureIndex).arg(int(ids.size())));
+          QCoreApplication::processEvents();
+          const auto onePlan = paleo::stratigraphy::planQuickInputs(service, {id}, d->preferred);
+          paleo::data::CorrelationInputSnapshot one;
+          std::string captureError;
+          if (service.captureCorrelationInputs(onePlan.request, one, captureError, {})) {
+            for (auto &w : one.wells)
+              capturedInputs.push_back(std::move(w));
+          } else {
+            QString name = QString::number(id);
+            for (const auto &summary : onePlan.wellSummaries)
+              if (summary.wellId == id)
+                name = QString::fromStdString(summary.name);
+            failedWells.append(name + QStringLiteral("(") +
+                               QString::fromStdString(captureError).left(40) + QStringLiteral(")"));
+          }
+        }
+        d->lastCaptureFailures = failedWells;
+        {
+          for (const auto &input : capturedInputs) {
+            auto found = std::find_if(preview.wells.begin(), preview.wells.end(),
+                [&](const auto &w) { return w.wellId == input.wellId; });
+            if (found != preview.wells.end())
+              found->input = input;
+            else {
+              paleo::data::WellInterpretation well;
+              well.wellId = input.wellId;
+              well.input = input;
+              preview.wells.push_back(std::move(well));
+            }
+          }
+        }
+      }
+    }
     const auto runId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    // 证据为空时给出可操作提示，而非裸抛矩阵错误——引导用户排查资料。
+    {
+      size_t usable = 0;
+      for (const auto &well : preview.wells)
+        for (long long id : ids)
+          if (well.wellId == id && !well.input.log.axis.empty())
+            ++usable;
+      if (usable < 2) {
+        QString detail;
+        if (!d->lastCaptureFailures.isEmpty())
+          detail = tr("；捕获失败：") + d->lastCaptureFailures.join(tr("、")).left(200);
+        emit statusChanged(tr("可聚类的井不足（%1 口有曲线资料，至少需要 2 口）——请检查所选井是否已导入测井曲线%2").arg(usable).arg(detail));
+        return {};
+      }
+    }
     paleo::stratigraphy_web::computeClustering(preview, ids, method, count,
                                                sensitivity, runId);
     return preview.clusterings.back();

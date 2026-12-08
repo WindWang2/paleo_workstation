@@ -4,7 +4,7 @@
 #include "../shortcuts/shortcutcatalog.h"
 #include <QShortcut>
 #include "../../workflow/stratigraphyworkflow.h"
-#include "../wellcomposite/multiwellview.h"
+#include "stratigraphysectionview.h"
 #include <paleo_data/interpretation.h>
 #include <QBoxLayout>
 #include <QFormLayout>
@@ -18,15 +18,46 @@
 #include <QSignalBlocker>
 #include <QTableWidget>
 void StratigraphyPage::buildActions(QBoxLayout* layout) {
- auto* row=new QHBoxLayout;layout->addLayout(row);
- const auto button=[this,row](const QString& text,const char* name,const auto& fn){auto* b=new QPushButton(text,this);b->setObjectName(QLatin1String(name));row->addWidget(b);connect(b,&QPushButton::clicked,this,fn);return b;};
+ // ribbon 承载全部命令：按钮行收进不可见容器——对象保留作命令实现
+ auto* rowHolder=new QWidget(this);rowHolder->setVisible(false);
+ auto* row=new QHBoxLayout(rowHolder);
+
+ const auto button=[this,row](const QString& text,const char* name,const auto& fn){
+  auto* b=new QPushButton(text,this);
+  b->setObjectName(QLatin1String(name));
+  row->addWidget(b);
+  connect(b,&QPushButton::clicked,this,fn);
+  return b;
+ };
  auto* load=button(tr("加载井道图"),"loadCorrelationWells",[this]{if(confirmReplace())m_workflow->loadWells(selectedWells());});
- auto* horizons=button(tr("计算区域界面"),"autoResolveBoundaries",[this]{startHorizons();});
- auto* divide=button(tr("按统一模板划分"),"autoDivideCycles",[this]{m_workflow->calculate(selectedWells(),true,m_scope->currentData().toString());});
+ // Web 对齐引导式流程（workspace 六步的原生映射）：主行即流程顺序——
+ // ①井群聚类（确定哪些井可连）→ ②大层框架（区域界面）→ ③框架内层序
+ // （统一模板 / Web 层序复现）→ ④多井连井 → 人工改接 → 保存。
+ auto* cluster=button(tr("①井群聚类…"),"webClustering",[this]{showClustering();});
+cluster->setToolTip(tr("第一步：按相似性把井分组——同组的井才可以连井对比。 依据可选人工旋回+GR+PACE 混合、人工旋回、GR 形态或 PACE。"));
+ auto* horizons=button(tr("②大层框架"),"autoResolveBoundaries",[this]{startHorizons();});
+ horizons->setToolTip(tr("第二步：计算区域界面（T70/T72/T73/T80），建立大层框架。"));
+ auto* divide=button(tr("③划分层序"),"autoDivideCycles",[this]{showSequenceDialog();});
+ divide->setToolTip(tr("第三步：按统一模板在框架内划分旋回层序。"));
+ auto* webseq=button(tr("③Web 层序"),"webSequence",[this]{
+  const auto ids=selectedWells();
+  if(ids.isEmpty()){setStatus(tr("请先勾选参与层序复现的井"));return;}
+  const auto reference=ids.contains(m_selectedWell)?m_selectedWell:ids.first();
+  m_workflow->runWebSequence(ids,reference);
+ });
+ webseq->setToolTip(tr("第三步（Web 复现口径）：锚点分段编排+小波路径重选的层序划分。"));
+ auto* webcross=button(tr("④多井连井"),"webCrosswell",[this]{showCrosswellDialog();});
+ webcross->setToolTip(tr("第四步：自动生成井间连接（L3/L4 多层级+MST 井序），结果持久化。"));
  auto* save=button(tr("保存分层版本"),"saveInterpretation",[this]{m_workflow->setViewOptions({{"flatten",m_flatten->currentData().toString()},{"segmentScope",m_scope->currentData().toString()}});m_workflow->save();});
  auto* undo=button(tr("撤销"),"undoInterpretation",[this]{m_workflow->undo();});
  auto* redo=button(tr("重做"),"redoInterpretation",[this]{m_workflow->redo();});
  button(tr("全图"),"fitFormation",[this]{fitFormation();});
+ // crosswell-links/v1 人工改接模态开关：开启后剖面 overlay 捕获鼠标——
+ // 井道间拖画新建手动连接、拖动既有连接横向弯折（controlOffset）、
+ // 右键连接删除/重置弯折；退出恢复面板交互。
+ auto* linkEdit=button(tr("连井编辑"),"crosswellLinkEditMode",[this](bool checked){m_section->setLinkEditMode(checked);});
+ linkEdit->setCheckable(true);
+ linkEdit->setToolTip(tr("开启后在剖面上拖画人工连接：从一口井道拖入相邻井道创建连接；\n拖动既有连接横向弯折；右键连接删除或重置弯折。退出恢复界线编辑。"));
  auto* list=button(tr("界线列表"),"stratigraphyTableToggle",[this](bool shown){if(m_results)m_results->setVisible(shown);});list->setCheckable(true);
  // #869：页内键盘撤销/重做（键序登记在 ShortcutCatalog stratigraphy.*；按钮禁用时 click 无效）。
  connect(paleo::shortcuts::bindShortcut(QStringLiteral("stratigraphy.undo"),this),&QShortcut::activated,undo,&QPushButton::click);
@@ -41,10 +72,48 @@ void StratigraphyPage::buildActions(QBoxLayout* layout) {
  button(tr("计算结果…"),"stratigraphyResultsButton",[this]{showResults();});
  auto* cancel=button(tr("取消计算"),"cancelStratigraphy",[this]{m_workflow->cancel();});cancel->hide();
  row->addStretch();
- const auto update=[this,load,horizons,divide,save,undo,redo]{const bool enabled=m_workflow->canEdit();for(auto* b:{load,horizons,divide,save})b->setEnabled(enabled);undo->setEnabled(m_workflow->canUndo());redo->setEnabled(m_workflow->canRedo());};
+ const auto update=[this,load,horizons,divide,save,undo,redo]{
+  const bool enabled=m_workflow->canEdit();
+  for(auto* b:{load,horizons,divide,save})b->setEnabled(enabled);
+  undo->setEnabled(m_workflow->canUndo());
+  redo->setEnabled(m_workflow->canRedo());
+ };
  connect(m_workflow,&StratigraphyWorkflow::changed,this,update);
  connect(m_workflow,&StratigraphyWorkflow::busyChanged,this,[update,cancel](bool busy){update();cancel->setVisible(busy);});update();
 }
+
+// ---- ribbon 命令面实现（与按钮行共享同一代码路径） ----
+void StratigraphyPage::cmdPressButton(const QString& objectName) {
+ if(auto* b=findChild<QPushButton*>(objectName))b->click();
+}
+void StratigraphyPage::cmdDivideSequences() {
+ showSequenceDialog();
+}
+void StratigraphyPage::cmdRunWebSequenceStep() {
+ const auto ids=selectedWells();
+ if(ids.isEmpty()){setStatus(tr("请先勾选参与层序复现的井"));return;}
+ const auto reference=ids.contains(m_selectedWell)?m_selectedWell:ids.first();
+ m_workflow->runWebSequence(ids,reference);
+}
+void StratigraphyPage::cmdRunCrosswellStep() {
+ showCrosswellDialog();
+}
+void StratigraphyPage::cmdSaveVersion() {
+ m_workflow->setViewOptions({{"flatten",m_flatten->currentData().toString()},{"segmentScope",m_scope->currentData().toString()}});
+ m_workflow->save();
+}
+void StratigraphyPage::cmdUndoEdit() { m_workflow->undo(); }
+void StratigraphyPage::cmdRedoEdit() { m_workflow->redo(); }
+void StratigraphyPage::cmdSetLinkEditMode(bool on) {
+ if(!m_section)return;
+ m_section->setLinkEditMode(on);
+ if(auto* b=findChild<QPushButton*>(QStringLiteral("crosswellLinkEditMode")))
+  if(b->isChecked()!=on)b->setChecked(on); // 同步页内开关的视觉态（clicked 不随编程态触发）
+}
+bool StratigraphyPage::linkEditModeActive() const {
+ return m_section?m_section->linkEditMode():false;
+}
+
 void StratigraphyPage::buildEditor(QBoxLayout* layout) {
  auto* editor=new QWidget(this);editor->setObjectName(QStringLiteral("stratigraphyEditor"));
  auto* form=new QFormLayout(editor);m_name=new QLineEdit(editor);m_name->setObjectName(QStringLiteral("boundaryName"));
@@ -76,19 +145,17 @@ void StratigraphyPage::buildEditor(QBoxLayout* layout) {
 void StratigraphyPage::buildAdvanced(QBoxLayout* layout) {
  auto* widget=new QWidget(this);widget->setObjectName(QStringLiteral("stratigraphyAdvanced"));auto* box=new QVBoxLayout(widget);
  auto* row=new QHBoxLayout;box->addLayout(row);
- const auto button=[this,row](const QString& text,const char* name,const auto& fn){auto* b=new QPushButton(text,this);b->setObjectName(QLatin1String(name));row->addWidget(b);connect(b,&QPushButton::clicked,this,fn);return b;};
+ const auto button=[this,row](const QString& text,const char* name,const auto& fn){
+  auto* b=new QPushButton(text,this);
+  b->setObjectName(QLatin1String(name));
+  row->addWidget(b);
+  connect(b,&QPushButton::clicked,this,fn);
+  return b;
+ };
  button(tr("项目约定…"),"stratigraphyConventions",[this]{showConventions();});button(tr("选择输入资料…"),"stratigraphyInputs",[this]{chooseResource();});
  button(tr("坐标与时深…"),"stratigraphyGeometry",[this]{showGeometry();});
  button(tr("算法参数…"),"algorithmParameters",[this]{showAlgorithms();});button(tr("资料与计算诊断…"),"stratigraphyDiagnostics",[this]{showDiagnostics();});
  button(tr("井序…"),"stratigraphyWellOrder",[this]{showWellOrder();});
- button(tr("Web 聚类…"),"webClustering",[this]{showClustering();});
- button(tr("Web 层序"),"webSequence",[this]{
-  const auto ids=selectedWells();
-  if(ids.isEmpty()){setStatus(tr("请先勾选参与层序复现的井"));return;}
-  const auto reference=ids.contains(m_selectedWell)?m_selectedWell:ids.first();
-  m_workflow->runWebSequence(ids,reference);
- });
- button(tr("Web 连井"),"webCrosswell",[this]{const auto ids=selectedWells();if(ids.size()<2){setStatus(tr("请至少勾选两口井进行连井复现"));return;}m_workflow->runWebCrosswell(ids);});
  button(tr("应用分层到工程"),"activateStratigraphy",[this]{m_workflow->activateClassification(m_selectedWell);});
  m_flatten=new QComboBox(widget);m_flatten->setObjectName(QStringLiteral("flattenDatum"));m_flatten->addItem(tr("真实 MD"),QString());
  for(const char* r:{"T70","T72","T73","T80"})m_flatten->addItem(tr("拉平 %1").arg(QLatin1String(r)),QLatin1String(r));row->addWidget(m_flatten);

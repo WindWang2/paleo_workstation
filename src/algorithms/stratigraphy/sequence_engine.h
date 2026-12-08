@@ -113,6 +113,11 @@ struct SequenceTransitionDiagnostic {
   double smoothPenalty = 0.0;
 };
 
+struct SequencePathHypothesis {
+  std::vector<double> depths;
+  double finalScore = 0.0;
+};
+
 struct SequencePrediction {
   std::vector<BoundaryPrediction> boundaries;
   std::vector<SequenceIntervalPrediction> sequences;
@@ -127,6 +132,8 @@ struct SequencePrediction {
   bool advancedEvidenceAvailable = false;
   bool globalWarpAccepted = false;
   bool conservativePositionMode = false;
+  bool censoringActive = false;
+  std::vector<SequencePathHypothesis> pathHypotheses;
   std::vector<double> globalWarpDepths;
   std::string method = "multiscale_pace_fischer_warp_prior_semimarkov_dtw_v4";
 };

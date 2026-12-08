@@ -420,6 +420,23 @@ SequencePrediction predictInternalSequence(const SequenceInput &input,
                            censorPenalty, input.bottomMd);
   if (conservative)
     applyConservativeProjection(paths, groups, matrices, config);
+  const bool censoringActive = !terminalMatrices.empty();
+  std::vector<SequencePathHypothesis> hypotheses;
+  hypotheses.reserve(paths.size());
+  for (const auto &path : paths) {
+    SequencePathHypothesis hypothesis;
+    for (std::size_t level = 0; level + 1 < path.indices.size(); ++level)
+      hypothesis.depths.push_back(groups[level][static_cast<std::size_t>(path.indices[level])].depth);
+    if (!path.indices.empty()) {
+      if (path.matchedSequenceCount >= 0)
+        hypothesis.depths.push_back(path.censoredBottom);
+      else
+        hypothesis.depths.push_back(groups[path.indices.size() - 1]
+            [static_cast<std::size_t>(path.indices.back())].depth);
+    }
+    hypothesis.finalScore = path.score;
+    hypotheses.push_back(std::move(hypothesis));
+  }
   const std::size_t consideredCount = std::min(paths.size(),
       static_cast<std::size_t>(config.alternativePathCount));
   std::vector<Path> considered(paths.begin(), paths.begin() + consideredCount);
@@ -499,6 +516,8 @@ SequencePrediction predictInternalSequence(const SequenceInput &input,
   const double margin = considered.size() > 1 ? best.score - considered[1].score : best.score;
   result.confidence = detail::clamp(.65 * meanConfidence +
       .35 * std::min(1.0, std::max(0.0, margin) / .8), 0.0, 1.0);
+  result.censoringActive = censoringActive;
+  result.pathHypotheses = std::move(hypotheses);
   result.bestPathScore = best.score;
   result.runnerUpMargin = margin;
   result.beamPathCount = static_cast<int>(paths.size());

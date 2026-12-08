@@ -44,6 +44,7 @@ void StratigraphyPage::showGeometry() {
 }
 void StratigraphyPage::showClustering() {
  if(!m_workflow->canEdit())return;const auto ids=selectedWells();const int size=ids.size();if(size<2){setStatus(tr("请至少勾选两口井后进行 Web 聚类"));return;}
+
  QDialog dialog(this);dialog.setObjectName(QStringLiteral("stratigraphyClusteringDialog"));
  dialog.setWindowTitle(tr("Web 井群分组与人工修订"));
  paleo::ui_detail::resizeWithinScreen(&dialog,QSize(720,520));auto* layout=new QVBoxLayout(&dialog);
@@ -81,19 +82,27 @@ void StratigraphyPage::showClustering() {
  connect(sensitivity,&QDoubleSpinBox::valueChanged,&dialog,[&]{table->setRowCount(0);groups={};});
  auto* accept=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&dialog);layout->addWidget(accept);connect(accept,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);connect(accept,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
  if(dialog.exec()!=QDialog::Accepted||groups.members.empty())return;
- for(size_t i=0;i<groups.members.size();++i){const int n=qobject_cast<QComboBox*>(table->cellWidget(int(i),1))->currentData().toInt();groups.members[i].manual=n!=groups.members[i].group;groups.members[i].group=n;}m_workflow->saveClustering(groups);
+ for(size_t i=0;i<groups.members.size();++i){const int n=qobject_cast<QComboBox*>(table->cellWidget(int(i),1))->currentData().toInt();groups.members[i].manual=n!=groups.members[i].group;groups.members[i].group=n;}m_workflow->saveClustering(groups);applyClusterColors();
 }
 void StratigraphyPage::startHorizons() {
  const auto ids=selectedWells();if(!m_workflow->selectionMatches(ids)&&!confirmReplace())return;
  const auto issues=m_workflow->inputIssues(ids);if(issues.isEmpty()){m_workflow->calculate(ids,false);return;}
- QDialog dialog(this);dialog.setWindowTitle(tr("仅处理未能自动匹配的资料"));paleo::ui_detail::resizeWithinScreen(&dialog,QSize(850,420));auto* layout=new QVBoxLayout(&dialog);
- auto* note=new QLabel(tr("唯一来源已自动选择。缺失资料请先在数据管理中补齐；多个候选仅需明确选择一个来源。"),&dialog);note->setWordWrap(true);layout->addWidget(note);
- auto* table=new QTableWidget(issues.size(),3,&dialog);table->setHorizontalHeaderLabels({tr("井／界面"),tr("待确认来源"),tr("说明")});table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);layout->addWidget(table);
- for(int i=0;i<issues.size();++i){const auto& issue=issues[i];QString name;for(const auto& w:m_workflow->wells())if(w.id==issue.well)name=w.name;table->setItem(i,0,new QTableWidgetItem(name+" · "+issue.field));table->setItem(i,2,new QTableWidgetItem(issue.message));auto* combo=new QComboBox(table);combo->addItem(tr("请选择一个来源"),0);
-  const QString category=issue.field=="curve"?QStringLiteral("curves"):issue.field.startsWith("horizon:")?QStringLiteral("horizons"):QStringLiteral("intervals");
-  for(const auto& resource:m_workflow->resources(issue.field.startsWith("horizon:")?0:issue.well,category))if(issue.candidates.contains(resource.id))combo->addItem(resource.name,resource.id);table->setCellWidget(i,1,combo);
+ // 永不阻断：无候选井自动排除并告知；多候选井默认采用第一份直接算下去——
+ // 改选走「更多设置→选择输入资料…」后重算，状态栏明示默认采用了哪些。
+ QStringList blocked,picked;
+ QList<qlonglong> computeIds=ids;
+ for(const auto& issue:issues) {
+  QString name;for(const auto& w:m_workflow->wells())if(w.id==issue.well)name=w.name;
+  if(issue.candidates.isEmpty()){if(!blocked.contains(name))blocked.append(name);computeIds.removeAll(issue.well);continue;}
+  QString kind=issue.field;if(kind=="curve")kind="curves";else if(kind.startsWith("horizon:"))kind=kind.mid(8);
+  m_workflow->chooseResource(issue.well,kind,issue.candidates.first());
+  if(!picked.contains(name))picked.append(name);
  }
- buttons(dialog,layout);if(dialog.exec()!=QDialog::Accepted)return;
- for(int i=0;i<issues.size();++i){const auto id=qobject_cast<QComboBox*>(table->cellWidget(i,1))->currentData().toLongLong();if(!id)continue;QString kind=issues[i].field;if(kind=="curve")kind="curves";else if(kind.startsWith("horizon:"))kind=kind.mid(8);m_workflow->chooseResource(issues[i].well,kind,id);}
- if(!m_workflow->inputIssues(ids).isEmpty()){setStatus(tr("仍有资料缺失或来源待确认，请补齐后再计算。"));return;}m_workflow->calculate(ids,false);
+ if(computeIds.isEmpty()){setStatus(tr("没有可计算的井——所选井全部缺少测井曲线资料，请先在数据管理补齐。"));return;}
+ if(!m_workflow->inputIssues(computeIds).isEmpty()){setStatus(tr("仍有资料无法自动匹配，请检查数据管理。"));return;}
+ m_workflow->calculate(computeIds,false);
+ QStringList notes;
+ if(!picked.isEmpty())notes.append(tr("%1 口井有多份曲线候选，已默认采用第一份（更多设置→选择输入资料…可改选重算）：%2").arg(picked.size()).arg(picked.join(tr("、"))));
+ if(!blocked.isEmpty())notes.append(tr("%1 口井无测井曲线资料，已自动排除：%2").arg(blocked.size()).arg(blocked.join(tr("、"))));
+ if(!notes.isEmpty())setStatus(notes.join(tr("；")));
 }

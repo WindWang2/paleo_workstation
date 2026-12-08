@@ -251,6 +251,75 @@ private slots:
     QVERIFY(view.correlationPairs().isEmpty());
   }
 
+  // ---- stratigraphy-web/crosswell-links/v1: persistent link sets ----
+  void testPersistentCorrelationLinks()
+  {
+    MultiWellView view;
+    view.resize(1200, 800);
+    view.setLayoutMode(MultiWellView::LayoutMode::Dual);
+
+    auto *p1 = new WellCompositePanel(&view);
+    p1->setProjectName(QStringLiteral("MW-Link1"));
+    QVERIFY(p1->loadLasCurves(QStringLiteral("A1"), oneCurve(QStringLiteral("GR")), twoForms()));
+    p1->setProperty("wellId", 41);
+    auto *p2 = new WellCompositePanel(&view);
+    p2->setProjectName(QStringLiteral("MW-Link2"));
+    QVERIFY(p2->loadLasCurves(QStringLiteral("A2"), oneCurve(QStringLiteral("GR")), twoForms()));
+    p2->setProperty("wellId", 42);
+    view.setPanel(0, p1);
+    view.setPanel(1, p2);
+    p1->canvas()->setMarkerLines({{1300.0, QStringLiteral("T35")}});
+    p2->canvas()->setMarkerLines({{1350.0, QStringLiteral("T35")}});
+
+    // No persistent links yet: lookup misses, legacy same-name matching active.
+    QVERIFY(!view.correlationLinkSet(41, 42));
+    QCOMPARE(view.correlationPairs().size(), 1);
+
+    CorrelationLinkSet set;
+    set.leftWellId = 41;
+    set.rightWellId = 42;
+    CorrelationLinkDisplay link;
+    link.leftMd = 1300.0;
+    link.rightMd = 1350.0;
+    link.name = QStringLiteral("SQ1");
+    link.status = QStringLiteral("confirmed");
+    link.source = QStringLiteral("manual");
+    link.controlOffset = 0.25;
+    link.linkId = QStringLiteral("manual-1");
+    set.links.append(link);
+    CorrelationLinkDisplay bent;
+    bent.leftMd = 1500.0;
+    bent.rightMd = 1560.0;
+    bent.name = QStringLiteral("SQ2");
+    bent.status = QStringLiteral("review");
+    bent.source = QStringLiteral("algorithm");
+    bent.dangling = true;
+    bent.linkId = QStringLiteral("weblink-a-b");
+    set.links.append(bent);
+    view.setCorrelationLinkSets({set});
+
+    const CorrelationLinkSet *hit = view.correlationLinkSet(41, 42);
+    QVERIFY(hit);
+    QCOMPARE(hit->links.size(), 2);
+    QCOMPARE(hit->links.at(0).linkId, QStringLiteral("manual-1"));
+    QCOMPARE(hit->links.at(0).controlOffset, 0.25);
+    QVERIFY(hit->links.at(1).dangling);
+    QVERIFY(!view.correlationLinkSet(42, 41)); // orientation matters: display order
+    QVERIFY(!view.correlationLinkSet(41, 43));
+
+    // Render the overlay with persistent links present (exercises the bent
+    // path, review/dangling styling and the visibility gating without
+    // crashing); grab is the closest reproducible paint probe.
+    view.show();
+    QApplication::processEvents();
+    const QImage image = view.grab().toImage();
+    QVERIFY(!image.isNull());
+
+    // Clearing restores pure legacy behavior.
+    view.clearCorrelationLinkSets();
+    QVERIFY(!view.correlationLinkSet(41, 42));
+  }
+
   // ---- D5.4 datum 校平 ----
   void testDatumAlign()
   {

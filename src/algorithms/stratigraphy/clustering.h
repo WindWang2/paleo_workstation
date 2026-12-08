@@ -22,6 +22,8 @@ struct ManualSequence {
 };
 
 struct WellEvidence {
+  // Adapter-populated identity of the source well; the algorithm core ignores it.
+  long long wellId = -1;
   std::optional<ManualSequence> manual;
   std::optional<std::vector<double>> gr;
   std::vector<std::vector<double>> pace;

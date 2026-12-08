@@ -1,9 +1,9 @@
 // 层：视图
 #include "stratigraphypage.h"
+#include "stratigraphysectionview.h"
+#include "../../domain/wellsection.h"
 #include "../../workflow/stratigraphyworkflow.h"
 #include "../paleotheme.h"
-#include "../wellcomposite/multiwellview.h"
-#include <QScrollArea>
 #include <QBoxLayout>
 #include <QListWidget>
 #include <QTableWidget>
@@ -11,6 +11,8 @@
 #include <QLabel>
 #include <QSplitter>
 #include <QShowEvent>
+#include <QMenu>
+#include <QToolButton>
 #include <QSignalBlocker>
 #include <QSet>
 #include <QComboBox>
@@ -18,22 +20,13 @@
 #include <QDoubleSpinBox>
 #include <QCheckBox>
 #include "../notifications/paleonotify.h"
-#include <QGraphicsView>
 #include <QPushButton>
 #include <QTimer>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <paleo_data/interpretation.h>
 #include <algorithm>
-namespace {
-// QSplitter 首次布局按「sizeHint×拉伸系数」分配初始高度。剖面滚动区的 sizeHint 仅为内容提示
-// （~22px），3:1 拉伸会落成剖面 1/4；给它与结果表默认提示（192px）同量级的高度提示，
-// 3:1 拉伸才落成剖面约 3/4（D9.1 禁程序化 setSizes，宽高只由拉伸系数与用户拖动决定）。
-class SectionScrollArea final : public QScrollArea {
-public:
- using QScrollArea::QScrollArea;
- QSize sizeHint() const override { const QSize base=QScrollArea::sizeHint(); return {base.width(),std::max(base.height(),192)}; }
-};
-}
+#include <cmath>
 StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* parent)
  :QWidget(parent),m_workflow(workflow) {
  setObjectName(QStringLiteral("stratigraphyPage"));
@@ -43,15 +36,77 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
  m_status=new QLabel(tr("加载井道图，计算区域界面并划分旋回；单击井道拾取深度，选中界线可拖动或编辑。"),this);
  m_status->setObjectName(QStringLiteral("stratigraphyStatus"));m_status->setWordWrap(false);m_status->setMinimumWidth(0);m_status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
  m_status->setTextFormat(Qt::PlainText);m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);layout->addWidget(m_status);
- auto* body=new QHBoxLayout;m_wells=new QListWidget(this);
- m_wells->setObjectName(QStringLiteral("stratigraphyWells"));m_wells->setAccessibleName(tr("参与对比的井"));body->addWidget(m_wells,1);
+ auto* body=new QHBoxLayout;
+ // 井列表面板：选择辅助行（全选/反选/按聚类分组选）+ 列表本体——聚类着色后
+ // 按组选井加载是主流程（Web：同色的井才可以连）。
+ auto* wellPanel=new QWidget(this);
+ auto* wellLayout=new QVBoxLayout(wellPanel);
+ wellLayout->setContentsMargins(0,0,0,0);
+ wellLayout->setSpacing(t.spacingXs);
+ auto* selRow=new QHBoxLayout;
+ selRow->setSpacing(t.spacingXs);
+ auto* allBtn=new QToolButton(wellPanel);allBtn->setText(tr("全选"));allBtn->setObjectName(QStringLiteral("stratigraphySelectAll"));
+ auto* invBtn=new QToolButton(wellPanel);invBtn->setText(tr("反选"));invBtn->setObjectName(QStringLiteral("stratigraphySelectInvert"));
+ auto* grpBtn=new QToolButton(wellPanel);grpBtn->setText(tr("按分组选择"));grpBtn->setObjectName(QStringLiteral("stratigraphySelectGroup"));
+ grpBtn->setPopupMode(QToolButton::InstantPopup);
+ m_groupMenu=new QMenu(grpBtn);grpBtn->setMenu(m_groupMenu);
+ selRow->addWidget(allBtn);selRow->addWidget(invBtn);selRow->addWidget(grpBtn);selRow->addStretch(1);
+ wellLayout->addLayout(selRow);
+ m_wells=new QListWidget(wellPanel);
+ m_wells->setObjectName(QStringLiteral("stratigraphyWells"));m_wells->setAccessibleName(tr("参与对比的井"));
+ wellLayout->addWidget(m_wells,1);
+ body->addWidget(wellPanel,1);
+ const auto setAllChecked=[this](Qt::CheckState state){for(int i=0;i<m_wells->count();++i)m_wells->item(i)->setCheckState(state);};
+ connect(allBtn,&QToolButton::clicked,this,[setAllChecked](){setAllChecked(Qt::Checked);});
+ connect(invBtn,&QToolButton::clicked,this,[this](){for(int i=0;i<m_wells->count();++i){auto* it=m_wells->item(i);it->setCheckState(it->checkState()==Qt::Checked?Qt::Unchecked:Qt::Checked);}});
+ connect(m_groupMenu,&QMenu::triggered,this,[this](QAction* action){
+  const int group=action->data().toInt();
+  for(int i=0;i<m_wells->count();++i){auto* it=m_wells->item(i);
+   const bool inGroup=m_clusterGroups.value(it->data(Qt::UserRole).toLongLong(),-1)==group;
+   it->setCheckState(inGroup?Qt::Checked:Qt::Unchecked);}
+ });
  auto* splitter=new QSplitter(Qt::Vertical,this);
  splitter->setObjectName(QStringLiteral("stratigraphySplit"));
- auto* scroll=new SectionScrollArea(splitter);scroll->setWidgetResizable(true);
- m_section=new WellComposite::MultiWellView(scroll);m_section->setObjectName(QStringLiteral("stratigraphySection"));
- m_section->setLayoutMode(WellComposite::MultiWellView::LayoutMode::Row);
- m_section->setToolTip(tr("单击预览井道拾取 MD，拖动界线修改解释；带 * 的派生曲线需重算相应段。"));
- scroll->setWidget(m_section);splitter->addWidget(scroll);
+ m_section=new StratigraphySectionView(splitter);
+ m_section->setObjectName(QStringLiteral("stratigraphySection"));
+ m_section->setToolTip(tr("单击井道拾取 MD，拖动界线修改解释；带 * 的派生曲线需重算相应段。"));
+ m_section->setDragRangeCallback([this](qlonglong well,const QString& id){
+  return m_workflow->boundaryDragRange(well,id);
+ });
+ splitter->addWidget(m_section);
+ connect(m_section,&StratigraphySectionView::depthPicked,this,[this](qlonglong well,double md){
+  clearSelection();m_selectedWell=well;m_depth->setValue(md);m_name->clear();
+  m_source->setText(tr("已拾取 MD %1 m；填写名称后新增内部界线。区域段须有明确的顶底界面。").arg(md,0,'f',3));
+ });
+ connect(m_section,&StratigraphySectionView::boundarySelected,this,[this](qlonglong well,const QString& id){
+  selectObject(well,id,false);
+ });
+ connect(m_section,&StratigraphySectionView::cycleSelected,this,[this](qlonglong well,const QString& id){
+  selectObject(well,id,true);
+ });
+ connect(m_section,&StratigraphySectionView::boundaryMoved,this,
+   [this](qlonglong well,const QString& id,double md,bool freePlacement){
+    if(m_refreshing)return;
+    m_workflow->moveBoundaryWithSnap(well,id,md,freePlacement);
+    refreshPreview();
+   });
+ connect(m_section,&StratigraphySectionView::wellSelected,this,[this](qlonglong well){
+  m_selectedWell=well;
+ });
+ connect(m_section,&StratigraphySectionView::wellOrderChanged,this,[this](const QList<qlonglong>& order){
+  if(m_workflow->canEdit())m_workflow->reorderWells(order);
+ });
+ connect(m_section,&StratigraphySectionView::templateMnemonicsChanged,this,[this]{
+  m_reloadPreview=true;refreshPreview();
+ });
+ connect(m_section,&StratigraphySectionView::fitRequested,this,[this]{fitFormation();});
+ connect(m_section,&StratigraphySectionView::displayDepthRangeChanged,this,
+   [this](double top,double bottom){
+    if(!m_rangeTop||!m_rangeBottom)return;
+    const QSignalBlocker bTop(m_rangeTop);const QSignalBlocker bBot(m_rangeBottom);
+    m_rangeTop->setValue(top);m_rangeBottom->setValue(bottom);
+   });
+ wireSectionLinks();
  m_results=new QTableWidget(0,8,splitter);m_results->setObjectName(QStringLiteral("stratigraphyResults"));
  m_results->setAccessibleName(tr("地层划分结果"));m_results->setSelectionBehavior(QAbstractItemView::SelectRows);
  m_results->setHorizontalHeaderLabels({tr("井"),tr("界面／旋回"),tr("级别"),tr("顶深 MD（m）"),tr("底深 MD（m）"),tr("来源／方向"),tr("状态"),tr("置信度")});
@@ -65,15 +120,60 @@ StratigraphyPage::StratigraphyPage(StratigraphyWorkflow* workflow,QWidget* paren
   if(payload.value("kind").toString()==QStringLiteral("crosswell"))
    QTimer::singleShot(0,this,[this,payload]{showWebCrosswell(payload);});
  });
- connect(workflow,&StratigraphyWorkflow::busyChanged,this,[this](bool busy){m_wells->setEnabled(!busy);for(auto* panel:m_section->findChildren<WellComposite::WellCompositePanel*>())panel->setBoundaryAnnotationMode(true,m_workflow->canEdit());});
+ connect(workflow,&StratigraphyWorkflow::crosswellCompleted,this,[this](const QJsonObject& payload){
+  if(!m_openCrosswellReportOnFinish)return;
+  m_openCrosswellReportOnFinish=false;
+  QTimer::singleShot(0,this,[this,payload]{showWebCrosswell(payload);});
+ });
+ connect(workflow,&StratigraphyWorkflow::busyChanged,this,[this](bool busy){
+  m_wells->setEnabled(!busy);
+  if(m_section)m_section->setEditable(m_workflow->canEdit());
+ });
  connect(workflow,&StratigraphyWorkflow::boundarySelected,this,[this](qlonglong well,const QString& id){selectObject(well,id);});
  connect(m_wells,&QListWidget::currentItemChanged,this,[this](QListWidgetItem* item){if(item){m_selectedWell=item->data(Qt::UserRole).toLongLong();m_selectedObject.clear();}});
- connect(m_wells,&QListWidget::itemChanged,this,[this]{updateAvailability();});
+ connect(m_wells,&QListWidget::itemChanged,this,[this]{
+  updateAvailability();
+  if(m_refreshing)return;
+  QStringList ids;for(int i=0;i<m_wells->count();++i)if(m_wells->item(i)->checkState()==Qt::Checked)ids.append(QString::number(m_wells->item(i)->data(Qt::UserRole).toLongLong()));
+  m_workflow->setViewOptions({{"checkedWells",ids.join(',')}});
+ });
  connect(m_scope,&QComboBox::currentIndexChanged,this,[this]{updateAvailability();});
  connect(m_results,&QTableWidget::cellClicked,this,[this](int row,int){const auto rows=m_workflow->rows();if(row<rows.size())selectObject(rows[row].wellId,rows[row].id,rows[row].cycle);});
  refresh();
 }
 void StratigraphyPage::setStatus(const QString& message){m_status->setToolTip(message);m_status->setText(message.simplified());}
+void StratigraphyPage::applyClusterColors() {
+ if(!m_wells||!m_workflow)return;
+ // 井按相似聚类着色（对齐 Web workspace「井按相似聚类着色」）：同组同色——
+ // 哪些井可连一目了然。色板复用领域层 zoneColor，无硬编码色字面量。
+ QHash<qlonglong,int> groups;
+ const auto& document=m_workflow->document();
+ for(const auto& clustering:document.clusterings)if(clustering.id==document.activeClusteringId)
+  for(const auto& member:clustering.members)groups[qlonglong(member.wellId)]=member.group;
+ m_clusterGroups=groups;
+ if(m_groupMenu){
+  m_groupMenu->clear();
+  QHash<int,int> counts;
+  for(auto it=groups.constBegin();it!=groups.constEnd();++it)counts[it.value()]++;
+  QList<int> sorted=counts.keys();std::sort(sorted.begin(),sorted.end());
+  for(int group:sorted){
+   auto* action=m_groupMenu->addAction(tr("组 %1（%2 口）——仅选中本组").arg(group+1).arg(counts.value(group)));
+   action->setData(group);
+  }
+  if(sorted.isEmpty())m_groupMenu->addAction(tr("（尚未保存聚类分组）"))->setEnabled(false);
+ }
+ const QSignalBlocker colorBlock(m_wells); // 着色不是用户勾选，不触发持久化回环
+ for(int i=0;i<m_wells->count();++i){
+  auto* item=m_wells->item(i);
+  const auto found=groups.constFind(item->data(Qt::UserRole).toLongLong());
+  if(found==groups.constEnd()){item->setBackground(QBrush());item->setToolTip(QString());continue;}
+  const int group=found.value();
+  QColor tint=wellsection::zoneColor(group);
+  tint.setAlpha(90);
+  item->setBackground(tint);
+  item->setToolTip(tr("相似聚类 组 %1——同组的井才可以连井对比").arg(group+1));
+ }
+}
 QList<qlonglong> StratigraphyPage::selectedWells() const {
  if(!m_wells)return {};
  QList<qlonglong> ids;for(int i=0;i<m_wells->count();++i)if(m_wells->item(i)->checkState()==Qt::Checked)ids.append(m_wells->item(i)->data(Qt::UserRole).toLongLong());return ids;
@@ -107,7 +207,7 @@ void StratigraphyPage::refresh() {
   if (m_reloadPreview && m_workflow->wells().isEmpty() && m_workflow->document().wells.empty()) {
    const QSignalBlocker blocker(m_wells);
    m_wells->clear();
-   m_section->clearPanels();
+   m_section->clearWells();
    m_results->setRowCount(0);
   }
   return;
@@ -116,7 +216,20 @@ void StratigraphyPage::refresh() {
  m_refreshing=true;const auto wells=m_workflow->wells();
  QList<qlonglong> previous;QSet<qlonglong> checked;for(int i=0;i<m_wells->count();++i){auto* item=m_wells->item(i);const auto id=item->data(Qt::UserRole).toLongLong();previous.append(id);if(item->checkState()==Qt::Checked)checked.insert(id);}
  QList<qlonglong> current;for(const auto& w:wells)current.append(w.id);
- if(current!=previous){QSignalBlocker blocker(m_wells);m_wells->clear();for(const auto& well:wells){auto* item=new QListWidgetItem(well.name,m_wells);item->setData(Qt::UserRole,well.id);item->setCheckState(checked.contains(well.id)?Qt::Checked:Qt::Unchecked);}}
+ if(current!=previous){
+  // 工作井组语义（对齐 Web workspace）：checked=在组内参与每一步。
+  // 勾选集持久化在文档 viewState；首次（无持久状态）默认全选——
+  // Web 的组内井默认全部参与，排除才取消勾选。
+  QSet<qlonglong> persist;bool hasPersist=false;
+  const auto viewObj=QJsonDocument::fromJson(QByteArray::fromStdString(m_workflow->document().viewStateJson)).object();
+  const auto stored=viewObj["checkedWells"].toString();
+  if(!stored.isEmpty()){hasPersist=true;for(const auto& part:stored.split(','))persist.insert(part.toLongLong());}
+  QSignalBlocker blocker(m_wells);m_wells->clear();
+  for(const auto& well:wells){auto* item=new QListWidgetItem(well.name,m_wells);item->setData(Qt::UserRole,well.id);
+   const bool on=hasPersist?persist.contains(well.id):(checked.isEmpty()||checked.contains(well.id));
+   item->setCheckState(on?Qt::Checked:Qt::Unchecked);}
+ }
+ applyClusterColors();
  const auto rows=m_workflow->rows();QSignalBlocker tableBlock(m_results);m_results->setRowCount(rows.size());
  for(int i=0;i<rows.size();++i){const auto& r=rows[i];const QString direction=r.direction==1?tr("正旋回"):r.direction==-1?tr("反旋回"):tr("方向待定");
    const auto evidence=QJsonDocument::fromJson(r.evidence.toUtf8()).object();const double confidence=evidence.value("confidence").toDouble(-1.0);
@@ -142,13 +255,24 @@ void StratigraphyPage::showEvent(QShowEvent* event){
   });
  }
 }
-void StratigraphyPage::updateAvailability(){if(auto* b=findChild<QPushButton*>(QStringLiteral("autoDivideCycles")))b->setEnabled(m_workflow->canSubdivide(selectedWells(),m_scope->currentData().toString()));}
+void StratigraphyPage::updateAvailability(){
+ if(auto* b=findChild<QPushButton*>(QStringLiteral("autoDivideCycles")))
+  b->setEnabled(m_workflow->canEdit());
+}
 void StratigraphyPage::highlightSelection(){
  if(!m_section)return;
- for(int i=0;i<m_section->slotCount();++i)if(auto* panel=m_section->panelAt(i)) {
-  double depth=qQNaN();
-  if(panel->property("wellId").toLongLong()==m_selectedWell)
-   for(const auto& row:m_workflow->rows())if(row.wellId==m_selectedWell&&row.id==m_selectedObject&&row.cycle==m_selectedCycle){depth=row.top;break;}
-  panel->canvas()->setHoverDepth(depth);
+ if(m_selectedWell<=0||m_selectedObject.isEmpty()){
+  m_section->setSelectionHighlight(m_selectedWell,{});
+  return;
  }
+ for(const auto& row:m_workflow->rows()){
+  if(row.wellId==m_selectedWell&&row.id==m_selectedObject&&row.cycle==m_selectedCycle){
+   if(m_selectedCycle)
+    m_section->setSelectionHighlight(m_selectedWell,{},row.top,row.bottom,row.id);
+   else
+    m_section->setSelectionHighlight(m_selectedWell,row.id);
+   return;
+  }
+ }
+ m_section->setSelectionHighlight(m_selectedWell,{});
 }

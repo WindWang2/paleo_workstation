@@ -3,17 +3,19 @@
 
 #include <QJsonObject>
 #include <QString>
+#include <map>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "algorithms/stratigraphy/clustering.h"
-#include "algorithms/stratigraphy/sequence_engine.h"
+// #970: complete paleo_data types arrive through the sanctioned SDK service
+// entry, never a direct paleo_data include in workflow-layer headers.
+#include <paleo_stratigraphy/core.h>
 
-namespace paleo::data {
-struct InterpretationClustering;
-struct InterpretationDocument;
-struct WellInterpretation;
-}
+#include "algorithms/stratigraphy/sequence_engine.h"
+#include "algorithms/stratigraphy/sequence_orchestration.h"
+#include "stratigraphywebanchor.h"
 
 namespace paleo::stratigraphy_web {
 

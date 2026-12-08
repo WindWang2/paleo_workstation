@@ -62,8 +62,11 @@ struct RenderState {
   bool seismicCmapInvert = false;
   QString activeTop, baseTop;          // 高亮地层段（activeTop 空 = 无高亮）
   int selected = -1;                   // 选中井序号（-1 无）
+  QString selectedCycleWellId;         // 选中旋回所属井 id（well.id）
+  QString selectedCycleId;             // 选中旋回 id（空 = 无）
   QStringList zoneOrder;               // orderedTopNames → zoneFill 取色序
   QVector<wellsection::LinkOverride> linkOverrides; // 连线断开/重连（用户编辑）
+  QSet<int> customLinkGaps;                       // 外部持久连线接管的缝隙（GapItem 跳过旧同名连线与填充）
   QVector<wellsection::FaultTrace> faultTraces; // 断层投绘（数据来自 workflow）
   QVector<double> pathFractions;      // 井路径累计长分数（断层横向映射节点）
   bool faultsOn = false;
@@ -172,6 +175,8 @@ class ColumnItem : public QGraphicsItem
                           const QRectF &exposed);
     void paintImageTrack(QPainter *p, const QRectF &trackRect,
                          const QRectF &exposed, const QTransform &world);
+    void paintCycleTrack(QPainter *p, const QRectF &trackRect,
+                         const QRectF &exposed);
     // 原图 QPixmap 命中挪到 LRU 尾；新图插入并按 kFullCacheEntries 淘汰
     // （优先丢不在当前可见原图集合里的）。
     void noteFullPixmapUse(quint64 key);
@@ -292,6 +297,7 @@ class HeaderWidget : public QWidget
   Q_OBJECT
   public:
     explicit HeaderWidget(RenderState *st, QWidget *parent = nullptr);
+    void setAllowRemove(bool allow);
     void setScrollOffset(int x);
     // 模板/道宽变更后由面板调用：标题行 + 动态题注行高。
     void relayout();
@@ -336,6 +342,7 @@ class HeaderWidget : public QWidget
     bool m_dragging = false;
     int m_insertAt = -1; // 拖排插入位（画主色标记线）
     int m_focusCol = -1; // 键盘焦点列
+    bool m_allowRemove = true;
 };
 
 // 视图：identity 变换，缩放 = 改布局参数。Ctrl+滚轮 = 深度缩放（锚定

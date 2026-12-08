@@ -132,6 +132,7 @@ def generate(reference: Path) -> tuple[dict, dict, dict]:
     registry = json.loads(registry_path.read_text(encoding="utf-8"))
     registry_sha = sha256(registry_path)
     from blind_correlation.data import index_log_files, load_whole_log_curve
+    from blind_correlation.workflow.regional import PredictionConfig, refine_internal_path
     from well_ids import normalize_well_id
     log_index = index_log_files(reference / "CSV_Output")
     rows = sorted(registry["wells"], key=lambda row: row["id"])
@@ -228,7 +229,18 @@ def generate(reference: Path) -> tuple[dict, dict, dict]:
         started = time.perf_counter()
         try:
             prediction = correlator.predict(ConstrainedCorrelationInput(target, (reference_template,), constraint))
+            # Workbench parity: every predicted segment goes through
+            # refine_internal_path with the default PredictionConfig
+            # (internal_selector="runtime_wavelet_fusion", wavelet_weight=.25).
+            # With no protected anchors the orchestration degenerates to a
+            # single segment, so per-segment refine on the whole prediction is
+            # exactly what the Web workbench displays.
+            refined, selector = refine_internal_path(prediction, target, PredictionConfig())
             sequence.append({"targetWellId": target_row["id"], "referenceWellId": reference_row["id"],
+                             "refinedBoundaries": [float(depth) for depth in refined],
+                             "refineChanged": bool(selector.get("changed")),
+                             "refineSelector": str(selector.get("selected")),
+                             "refinePathCount": int(selector.get("pathCount", 0)),
                              "boundaries": [boundary.depth_md for boundary in prediction.boundaries],
                              "boundaryConfidences": [boundary.confidence for boundary in prediction.boundaries],
                              "sequenceIds": [item.sequence_id for item in prediction.sequences],

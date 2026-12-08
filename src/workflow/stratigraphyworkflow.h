@@ -13,7 +13,9 @@ namespace paleo::data { struct InterpretationDocument; struct CorrelationAlgorit
 class PaleoTaskService;
 class StratigraphyWebWorkflow;
 namespace metadata { struct StratigraphyWebRecord; }
+namespace paleo::stratigraphy_web { struct SectionLink; }
 namespace WellComposite { struct ComprehensiveWellData; }
+namespace wellsection { struct Well; struct Top; }
 struct StratigraphyWell { qlonglong id; QString name; };
 struct StratigraphyRow { qlonglong wellId; QString well, id, name, level, status; double top, bottom;
  bool cycle=false,locked=false;int direction=0;QString source,evidence,segment,parent;double original=0;QString role; };
@@ -25,6 +27,74 @@ struct StratigraphyIssue { qlonglong well;QString field,message;QList<qlonglong>
 struct StratigraphyTrack { qlonglong wellId; QString name, mnemonic; QVector<float> depths, values; };
 struct StratigraphyResource { qlonglong id; QString name; };
 struct StratigraphyConventions { QString depthType, depthUnit, timeUnit, evidence; bool provisional=false; };
+enum class StratigraphySequenceMethod { Auto = 0, WebSemimarkov = 1, CanonicalEvents = 2, UniformTemplate = 3 };
+struct StratigraphySequenceRequest {
+ QList<qlonglong> wellIds;
+ QString segmentScope;
+ StratigraphySequenceMethod method = StratigraphySequenceMethod::Auto;
+ qlonglong referenceWellId = 0;
+ QString referenceTemplateKey;
+ bool seedFrameworkFromProject = true;
+ bool importProjectManualCycles = true;
+};
+struct StratigraphyReferenceOption { QString label; qlonglong wellId = 0; QString templateKey; QString sourceKind; };
+struct StratigraphySequencePreflightRow {
+ qlonglong wellId = 0;
+ QString wellName;
+ bool ready = false;
+ bool seededFramework = false;
+ bool openBottom = false;
+ bool hasProjectManualCycles = false;
+ QStringList readySegments;
+ QStringList missingSegments;
+ int existingCycles = 0;
+ int protectedAnchors = 0;
+ QString note;
+};
+struct StratigraphySequencePreflight {
+ QList<StratigraphySequencePreflightRow> rows;
+ QList<StratigraphyReferenceOption> references;
+ int readyWellCount = 0;
+ int projectReadyWellCount = 0;
+ bool hasManualReference = false;
+ QString summary;
+};
+enum class StratigraphyCrosswellOrder { CurrentSection = 0, SpatialMst = 1 };
+enum class StratigraphyCrosswellMethod { Auto = 0, FeatureSimilarity = 1, TopDownOrdinal = 2 };
+enum class StratigraphyCrosswellLevels { L3AndL4 = 0, L4Only = 1, L3Only = 2 };
+struct StratigraphyCrosswellRequest {
+ QList<qlonglong> wellIds;
+ StratigraphyCrosswellOrder ordering = StratigraphyCrosswellOrder::CurrentSection;
+ StratigraphyCrosswellMethod method = StratigraphyCrosswellMethod::Auto;
+ StratigraphyCrosswellLevels levels = StratigraphyCrosswellLevels::L3AndL4;
+ bool includeHorizons = true;
+ bool seedFrameworkFromProject = true;
+ bool importProjectManualCycles = true;
+ double minimumScore = 0.55;
+};
+struct StratigraphyCrosswellPreflightRow {
+ qlonglong wellId = 0;
+ QString wellName;
+ bool loaded = false;
+ bool hasGr = false;
+ bool hasCoords = false;
+ bool hasProjectManualCycles = false;
+ int horizonCount = 0;
+ int l3Count = 0;
+ int l4Count = 0;
+ QString note;
+};
+struct StratigraphyCrosswellPreflight {
+ QList<StratigraphyCrosswellPreflightRow> rows;
+ QList<qlonglong> plannedOrder;
+ QStringList plannedOrderNames;
+ int readyWellCount = 0;
+ int cycleWellCount = 0;
+ int horizonWellCount = 0;
+ int pairCount = 0;
+ int existingManualLinks = 0;
+ QString summary;
+};
 class StratigraphyWorkflow : public QObject {
  Q_OBJECT
 public:
@@ -42,6 +112,14 @@ public:
  // 显式提示，不得把「有曲线」当作装载成功。
  bool previewWellData(qlonglong well, WellComposite::ComprehensiveWellData *data, QString *error,
                       bool *baseLoaded=nullptr) const;
+ bool previewSectionWell(qlonglong well, const QStringList &mnemonics,
+                         wellsection::Well *out,
+                         QVector<wellsection::Top> *referenceTops = nullptr,
+                         QStringList *availableMnemonics = nullptr,
+                         QString *error = nullptr,
+                         bool *baseLoaded = nullptr) const;
+ std::vector<paleo::stratigraphy_web::SectionLink> sectionLinksForPair(
+     qlonglong leftWellId, qlonglong rightWellId) const;
  void undo();
  void redo();
  bool canUndo() const;
@@ -50,6 +128,8 @@ public:
  bool isRunning() const;
  void exportCurve(const paleo::data::InterpretationSeries& series,const QString& path);
  const paleo::data::InterpretationDocument& document() const;
+ QList<qlonglong> documentWellIds() const;
+ QString viewStateJson() const;
  // #828：最近一次打开工程读取解释失败的原因（读取失败/列表失败）；无解释方案
  // 与读取成功均为空。界面据此区分「没有解释」与「读不出来」。
  QString documentLoadError() const;
@@ -83,6 +163,10 @@ public:
  StratigraphyConventions conventions() const;
  void setConventions(const StratigraphyConventions &value);
  void calculate(const QList<qlonglong> &wells, bool subdivide,const QString& segment={});
+ StratigraphySequencePreflight preflightSequences(const StratigraphySequenceRequest &request) const;
+ void divideFrameworkSequences(const StratigraphySequenceRequest &request);
+ StratigraphyCrosswellPreflight preflightCrosswell(const StratigraphyCrosswellRequest &request) const;
+ void correlateMultiWells(const StratigraphyCrosswellRequest &request);
  void save();
  void activateClassification(qlonglong wellId);
  void moveBoundary(qlonglong well, const QString &boundary, double md);
@@ -94,6 +178,15 @@ public:
  void confirmBoundary(qlonglong well,const QString& boundary);
  void editCycle(qlonglong well,const QString& cycle,const QString& name,int level,int direction);
  void editHierarchy(qlonglong well,const QString& segment,const QList<StratigraphyGroup>& groups);
+ // crosswell-links/v1 manual authoring (edit mode in the section overlay):
+ // object ids non-empty snap the endpoint to that boundary object, otherwise
+ // the depth is a free endpoint. All three ride the undo/redo chain.
+ void addManualLink(qlonglong leftWell,const QString& leftObject,double leftDepth,
+                    qlonglong rightWell,const QString& rightObject,double rightDepth);
+ void removeLink(const QString& linkId);
+ void setLinkControlOffset(const QString& linkId,double offset);
+ bool canConfirmLink(const QString& linkId) const;
+ void confirmLink(const QString& linkId);
  void makeTemplate(qlonglong well,const QString& name,double tolerance);
 signals:
  void changed();
@@ -104,6 +197,7 @@ signals:
  void boundarySelected(qlonglong well,const QString& boundary);
  void documentReplaced();
  void webResultReady(const QJsonObject &payload);
+ void crosswellCompleted(const QJsonObject &report);
 private:
  bool edit(const std::function<void(paleo::data::InterpretationDocument&)>& change);
  void bindWebWorkflow();

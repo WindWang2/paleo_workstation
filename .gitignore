@@ -64,3 +64,4 @@ artifacts/portable/
 build-env.sh
 build-env.local.sh
 /vendor/osgeo4w*.bootstrap.lock
+probe-obj/

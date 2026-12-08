@@ -185,6 +185,53 @@ QStringList wrapCaptionClamped(const QString &text, double w,
                                Qt::ElideRight, int(w));
   return lines;
 }
+
+void sectionCycleLevels(const RenderState &st, bool *hasL3, bool *hasL4)
+{
+  bool l3 = false, l4 = false;
+  for (const wellsection::Well &well : st.wells)
+    for (const wellsection::CycleSegment &c : well.cycles)
+      if (c.level == 3)
+        l3 = true;
+      else
+        l4 = true;
+  if (hasL3) *hasL3 = l3;
+  if (hasL4) *hasL4 = l4;
+}
+
+void paintCycleHeaderCell(QPainter *p, const QRectF &cell,
+                          const QString &title, bool hasL3, bool hasL4,
+                          const QColor &frameColor, const QColor &textColor)
+{
+  p->setPen(textColor);
+  if (hasL3 && hasL4)
+  {
+    const double midY = cell.top() + cell.height() * 0.5;
+    const double midX = cell.left() + cell.width() * 0.5;
+    p->drawText(QRectF(cell.left(), cell.top(), cell.width(), cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, title);
+    p->setPen(QPen(frameColor, 0.8));
+    p->drawLine(QPointF(cell.left(), midY), QPointF(cell.right(), midY));
+    p->drawLine(QPointF(midX, midY), QPointF(midX, cell.bottom()));
+    p->setPen(textColor);
+    p->drawText(QRectF(cell.left(), midY, cell.width() * 0.5, cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, QObject::tr("三级"));
+    p->drawText(QRectF(midX, midY, cell.width() * 0.5, cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, QObject::tr("四级"));
+    return;
+  }
+  if (hasL3 || hasL4)
+  {
+    const double midY = cell.top() + cell.height() * 0.5;
+    p->drawText(QRectF(cell.left(), cell.top(), cell.width(), cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine, title);
+    p->drawText(QRectF(cell.left(), midY, cell.width(), cell.height() * 0.5),
+                Qt::AlignCenter | Qt::TextSingleLine,
+                hasL3 ? QObject::tr("三级") : QObject::tr("四级"));
+    return;
+  }
+  p->drawText(cell, Qt::AlignCenter | Qt::TextSingleLine, title);
+}
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -230,6 +277,14 @@ HeaderWidget::HeaderWidget(RenderState *st, QWidget *parent)
   // review-fix M7：版头可 Tab 进入，键盘可选列/移列/移除（此前仅鼠标）。
   setFocusPolicy(Qt::StrongFocus);
   setToolTip(tr("←/→ 选井，Ctrl+←/→ 移动井，Delete 从剖面移除，菜单键打开菜单"));
+}
+
+void HeaderWidget::setAllowRemove(bool allow)
+{
+  m_allowRemove = allow;
+  setToolTip(m_allowRemove
+                 ? tr("←/→ 选井，Ctrl+←/→ 移动井，Delete 从剖面移除，菜单键打开菜单")
+                 : tr("←/→ 选井，Ctrl+←/→ 移动井"));
 }
 
 void HeaderWidget::relayout()
@@ -283,6 +338,13 @@ int HeaderWidget::headerHeight() const
                                          w, fm)
                                         .size());
         n += capLines;
+      }
+      else if (tr.kind == wellsection::TrackKind::Cycle)
+      {
+        bool hasL3 = false, hasL4 = false;
+        sectionCycleLevels(*m_st, &hasL3, &hasL4);
+        if (hasL3 || hasL4)
+          n += 1;
       }
     }
     lines = qMax(lines, n);
@@ -416,6 +478,13 @@ void HeaderWidget::paintContents(QPainter *p, double xOffset) const
           ls += wrapCaption(scaleOf(cs), twIn, cfm);
           col = cs.color.isValid() ? cs.color : m_st->theme.text;
         }
+        else if (tr.kind == wellsection::TrackKind::Cycle)
+        {
+          bool hasL3 = false, hasL4 = false;
+          sectionCycleLevels(*m_st, &hasL3, &hasL4);
+          paintCycleHeaderCell(p, cell, title, hasL3, hasL4,
+                               m_st->theme.frame, m_st->theme.text);
+        }
         else if (tr.kind == wellsection::TrackKind::Lithology)
         {
           // 口径诚实（方向 69 来源标注）：解释段带资产来源；回落 GR
@@ -426,7 +495,8 @@ void HeaderWidget::paintContents(QPainter *p, double xOffset) const
           col = w.litho.isEmpty() ? QColor(QStringLiteral("#7A7A7A"))
                                   : m_st->theme.text;
         }
-        drawLines(cell, ls, col);
+        if (tr.kind != wellsection::TrackKind::Cycle)
+          drawLines(cell, ls, col);
       }
       p->restore();
       x += tw;
@@ -463,6 +533,8 @@ void HeaderWidget::paintEvent(QPaintEvent *)
 
 void HeaderWidget::showColumnMenu(int col, const QPoint &globalPos)
 {
+  if (!m_allowRemove)
+    return;
   // 菜单动作按井 id 锚定（opt-02）：非模态 popup 存续期间井集可能被
   // 重建（catalog 去抖重灌 / 删井后序号前移）——按 id 重定位目标列，
   // 与 GapItem 链接菜单同口径；id 已不存在则不动作（不误删别井）。
@@ -520,11 +592,16 @@ void HeaderWidget::keyPressEvent(QKeyEvent *e)
     break;
   case Qt::Key_Delete:
   case Qt::Key_Backspace:
-    emit removeRequested(c);
-    m_focusCol = qMin(c, m_st->wells.size() - 1);
+    if (m_allowRemove)
+    {
+      emit removeRequested(c);
+      m_focusCol = qMin(c, m_st->wells.size() - 1);
+    }
     break;
   case Qt::Key_Menu:
   {
+    if (!m_allowRemove)
+      break;
     m_focusCol = c;
     const double cx =
         (m_st->columnLeft(c) + m_st->columnRight(c)) * 0.5 - m_scrollX;
@@ -574,7 +651,7 @@ void HeaderWidget::mousePressEvent(QMouseEvent *e)
     m_dragging = false;
     m_insertAt = -1;
   }
-  else if (e->button() == Qt::RightButton && col >= 0)
+  else if (e->button() == Qt::RightButton && col >= 0 && m_allowRemove)
   {
     m_focusCol = col;
     showColumnMenu(col, e->globalPosition().toPoint());

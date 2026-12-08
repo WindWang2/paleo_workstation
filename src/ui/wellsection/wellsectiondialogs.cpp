@@ -64,6 +64,26 @@ void pickSwatch(QToolButton *btn, QWidget *parent, const QString &title)
   if (picked.isValid())
     setSwatch(btn, picked);
 }
+
+template <class Fn>
+void populateTrackAddMenu(QMenu *menu, Fn &&onTrack)
+{
+  const struct { const char *text; wellsection::TrackKind kind; } kinds[] = {
+      {"小层", wellsection::TrackKind::Zone},
+      {"曲线", wellsection::TrackKind::Curve},
+      {"深度", wellsection::TrackKind::Depth},
+      {"岩性", wellsection::TrackKind::Lithology},
+      {"相代码充填", wellsection::TrackKind::Facies},
+      {"图片道（岩心/薄片照片）", wellsection::TrackKind::Image},
+      {"旋回", wellsection::TrackKind::Cycle},
+  };
+  for (const auto &entry : kinds)
+  {
+    QAction *a = menu->addAction(QObject::tr(entry.text));
+    const auto k = entry.kind;
+    QObject::connect(a, &QAction::triggered, menu, [onTrack, k] { onTrack(k); });
+  }
+}
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -333,16 +353,7 @@ WellSectionTracksDialog::WellSectionTracksDialog(
   addBtn->setText(tr("添加"));
   addBtn->setPopupMode(QToolButton::InstantPopup);
   auto *addMenu = new QMenu(addBtn);
-  const auto addAction = [&](const QString &text, wellsection::TrackKind k) {
-    QAction *a = addMenu->addAction(text);
-    connect(a, &QAction::triggered, this, [this, k] { addTrack(k); });
-  };
-  addAction(tr("小层"), wellsection::TrackKind::Zone);
-  addAction(tr("曲线"), wellsection::TrackKind::Curve);
-  addAction(tr("深度"), wellsection::TrackKind::Depth);
-  addAction(tr("岩性"), wellsection::TrackKind::Lithology);
-  addAction(tr("相代码充填"), wellsection::TrackKind::Facies);
-  addAction(tr("图片道（岩心/薄片照片）"), wellsection::TrackKind::Image);
+  populateTrackAddMenu(addMenu, [this](wellsection::TrackKind k) { addTrack(k); });
   addBtn->setMenu(addMenu);
   auto *removeBtn = new QToolButton(this);
   removeBtn->setObjectName(QStringLiteral("wellSectionTrackRemoveButton"));
@@ -712,6 +723,8 @@ void WellSectionTracksDialog::addTrack(wellsection::TrackKind kind)
   t.width = 56;
   if (kind == wellsection::TrackKind::Image)
     t.width = 90; // 照片道宽（等比缩放基准）
+  else if (kind == wellsection::TrackKind::Cycle)
+    t.width = 64;
   if (kind == wellsection::TrackKind::Curve)
   {
     wellsection::CurveStyle c;

@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPainter>
+#include <QPainterPath>
 #include <QResizeEvent>
 #include <QSplitter>
 #include <QVBoxLayout>
@@ -18,7 +19,8 @@ namespace WellComposite
 {
 
 namespace {
-// overlay：透明覆盖层画 correlation 线（D5.3）
+// overlay：透明覆盖层画 correlation 线（D5.3）。连井编辑模式下转为交互
+// 态——捕获鼠标做人工连接拖画/弯折调整/右键菜单，退出恢复透明穿透。
 class CorrelationOverlay : public QWidget
 {
 public:
@@ -30,6 +32,149 @@ public:
     raise();
   }
 
+  // 编辑手势产物回调（owner 构造时注入，转发为 MultiWellView 信号——
+  // 匿名命名空间类不能是 QObject 友元）。
+  std::function<void(qlonglong, double, qlonglong, double)> onManualLink;
+  std::function<void(const QString &, double)> onBendLink;
+  std::function<void(const QString &, const QPoint &)> onLinkMenu;
+
+  void setEditMode(bool on)
+  {
+    if (m_editMode == on)
+      return;
+    m_editMode = on;
+    setAttribute(Qt::WA_TransparentForMouseEvents, !on);
+    setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
+    m_drag = Drag::None;
+    update();
+  }
+
+  // 面板画布矩形（容器坐标，与 paint 共用同一份几何事实）。
+  QList<QPair<WellCompositePanel *, QRect>> panelGeometries() const
+  {
+    QList<QPair<WellCompositePanel *, QRect>> geom;
+    for (int i = 0; i < m_owner->slotCount(); ++i)
+    {
+      WellCompositePanel *panel = m_owner->panelAt(i);
+      if (!panel || !panel->isVisible())
+        continue;
+      QWidget *canvas = panel->canvas()->depthViewport();
+      if (!canvas)
+        continue;
+      const QPoint tl = canvas->mapTo(m_owner, QPoint(0, 0));
+      geom << qMakePair(panel, QRect(tl, canvas->size()));
+    }
+    return geom;
+  }
+
+  // 一条持久连接的显示几何（弯折后）。hit-test 与 paint 共用。
+  static QPainterPath linkPath(const QPointF &start, const QPointF &end,
+                               double controlOffset, double gapWidth)
+  {
+    QPainterPath path(start);
+    if (std::abs(controlOffset) > 1e-9)
+    {
+      const QPointF control((start.x() + end.x()) * 0.5 + controlOffset * gapWidth,
+                            (start.y() + end.y()) * 0.5);
+      path.quadTo(control, end);
+    }
+    else
+      path.lineTo(end);
+    return path;
+  }
+
+  struct LinkGeometry
+  {
+    const CorrelationLinkDisplay *link = nullptr;
+    QPointF start, end;
+    double gapWidth = 1.0;
+    QPainterPath path;
+  };
+
+  // 指定相邻井对的可见持久连接几何（含弯折与实时拖动预览）。
+  QList<LinkGeometry> linkGeometries(WellCompositePanel *leftPanel, const QRect &leftRect,
+                                     WellCompositePanel *rightPanel, const QRect &rightRect,
+                                     const CorrelationLinkSet &set) const
+  {
+    QList<LinkGeometry> rows;
+    WellCompositeCanvas *lc = leftPanel->canvas();
+    WellCompositeCanvas *rc = rightPanel->canvas();
+    const double gapWidth = double(rightRect.left() - leftRect.right());
+    for (const auto &link : set.links)
+    {
+      if (link.leftMd < lc->visibleTopDepth() || link.leftMd > lc->visibleBottomDepth())
+        continue;
+      if (link.rightMd < rc->visibleTopDepth() || link.rightMd > rc->visibleBottomDepth())
+        continue;
+      LinkGeometry row;
+      row.link = &link;
+      row.start = QPointF(leftRect.right(), leftRect.top() + lc->depthToY(link.leftMd));
+      row.end = QPointF(rightRect.left(), rightRect.top() + rc->depthToY(link.rightMd));
+      row.gapWidth = gapWidth;
+      double offset = link.controlOffset;
+      if (m_drag == Drag::Bend && m_bendLinkId == link.linkId)
+        offset = m_bendLive;
+      row.path = linkPath(row.start, row.end, offset, gapWidth);
+      rows.append(row);
+    }
+    return rows;
+  }
+
+  // 命中持久连接（6px 阈值，折线化采样）。空串 = 未命中。
+  QString hitLink(const QPointF &pt) const
+  {
+    const auto geom = panelGeometries();
+    QString best;
+    double bestDist = 6.0;
+    for (int g = 1; g < geom.size(); ++g)
+    {
+      const auto &left = geom.at(g - 1);
+      const auto &right = geom.at(g);
+      const qlonglong leftId = left.first->property("wellId").toLongLong();
+      const qlonglong rightId = right.first->property("wellId").toLongLong();
+      const CorrelationLinkSet *set =
+          (leftId && rightId) ? m_owner->correlationLinkSet(leftId, rightId) : nullptr;
+      if (!set)
+        continue;
+      for (const auto &row : linkGeometries(left.first, left.second, right.first, right.second, *set))
+      {
+        for (const auto &polygon : row.path.toSubpathPolygons())
+          for (int k = 1; k < polygon.size(); ++k)
+          {
+            const QPointF prev = polygon[k - 1], cur = polygon[k];
+            const QPointF d = cur - prev;
+            const double len2 = QPointF::dotProduct(d, d);
+            double u = len2 > 0.0 ? QPointF::dotProduct(pt - prev, d) / len2 : 0.0;
+            u = qBound(0.0, u, 1.0);
+            const double dist = QLineF(pt, prev + u * d).length();
+            if (dist < bestDist)
+            {
+              bestDist = dist;
+              best = row.link->linkId;
+            }
+          }
+      }
+    }
+    return best;
+  }
+
+  // 命中面板画布 → 面板与深度（MD）；不在任何画布内 → nullptr。
+  WellCompositePanel *panelAtPoint(const QPointF &pt, double *depthOut,
+                                   QList<QPair<WellCompositePanel *, QRect>> *geomOut = nullptr) const
+  {
+    const auto geom = panelGeometries();
+    if (geomOut)
+      *geomOut = geom;
+    for (const auto &[panel, rect] : geom)
+      if (rect.contains(pt.toPoint()))
+      {
+        if (depthOut)
+          *depthOut = panel->canvas()->yToDepth(pt.y() - rect.top());
+        return panel;
+      }
+    return nullptr;
+  }
+
   void paintEvent(QPaintEvent *) override
   {
     if (!m_owner || !m_owner->showCorrelationLines())
@@ -39,21 +184,7 @@ public:
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setPen(QPen(QColor(QStringLiteral("#B45309")), 1.4, Qt::DashDotLine));
 
-    // 相邻可见面板之间：同名标志层 (x1,y1)-(x2,y2) 直线
-    QList<QPair<WellCompositePanel *, QRect>> geom;
-    for (int i = 0; i < m_owner->slotCount(); ++i)
-    {
-      WellCompositePanel *panel = m_owner->panelAt(i);
-      if (!panel || !panel->isVisible())
-        continue;
-      // 面板画布 body 区域映射到容器坐标
-      QWidget *canvas = panel->canvas()->depthViewport();
-      if (!canvas)
-        continue;
-      const QPoint tl = canvas->mapTo(m_owner, QPoint(0, 0));
-      geom << qMakePair(panel, QRect(tl, canvas->size()));
-    }
-
+    const auto geom = panelGeometries();
     for (int g = 1; g < geom.size(); ++g)
     {
       const auto &left = geom.at(g - 1);
@@ -61,6 +192,48 @@ public:
       WellCompositeCanvas *lc = left.first->canvas();
       WellCompositeCanvas *rc = right.first->canvas();
 
+      // stratigraphy-web/crosswell-links/v1 consumption: a well pair carrying
+      // persistent links draws exactly those (the durable model is
+      // authoritative); pairs without any fall back to same-name matching.
+      const qlonglong leftId = left.first->property("wellId").toLongLong();
+      const qlonglong rightId = right.first->property("wellId").toLongLong();
+      const CorrelationLinkSet *set =
+          (leftId && rightId) ? m_owner->correlationLinkSet(leftId, rightId) : nullptr;
+      if (set && !set->links.isEmpty())
+      {
+        const auto &t = PaleoTheme::tokens();
+        for (const auto &row : linkGeometries(left.first, left.second, right.first, right.second, *set))
+        {
+          const auto &link = *row.link;
+          // DESIGN.md tokens: warning = 待复核；error = 阻断不一致（悬挂端点）；
+          // warningText = 确认连接。manual 加粗表达人工优先级。
+          QColor color = t.warningText;
+          Qt::PenStyle style = Qt::SolidLine;
+          double width = 1.4;
+          if (link.status == QLatin1String("review"))
+          {
+            color = t.warning;
+            style = Qt::DashDotLine;
+          }
+          if (link.dangling)
+          {
+            color = t.error;
+            style = Qt::DashLine;
+          }
+          if (link.source == QLatin1String("manual"))
+          {
+            style = Qt::SolidLine; // manual intent is never dashed by status alone
+            width += 0.6;
+            if (link.dangling)
+              style = Qt::DashLine;
+          }
+          p.setPen(QPen(color, width, style));
+          p.drawPath(row.path);
+        }
+        continue;
+      }
+
+      p.setPen(QPen(PaleoTheme::tokens().warningText, 1.4, Qt::DashDotLine));
       for (const auto &lm : lc->markerLines())
       {
         for (const auto &rm : rc->markerLines())
@@ -77,12 +250,145 @@ public:
         }
       }
     }
+
+    // 连井编辑手势的实时几何反馈：新连接皮筋（弯折预览已编进路径）。
+    if (m_drag == Drag::NewLink)
+    {
+      p.setPen(QPen(PaleoTheme::tokens().primary, 1.6, Qt::DashLine));
+      p.drawLine(m_dragStartPos, m_mousePos);
+    }
+  }
+
+  void mousePressEvent(QMouseEvent *e) override
+  {
+    if (!m_editMode)
+      return;
+    if (e->button() == Qt::RightButton)
+    {
+      const QString hit = hitLink(e->pos());
+      if (!hit.isEmpty() && onLinkMenu)
+        onLinkMenu(hit, e->globalPosition().toPoint());
+      return;
+    }
+    if (e->button() != Qt::LeftButton)
+      return;
+
+    // 弯折优先于新建：落在既有连接附近即拖动弯折。
+    const QString hit = hitLink(e->pos());
+    if (!hit.isEmpty())
+    {
+      const auto geom = panelGeometries();
+      for (int g = 1; g < geom.size() && m_drag != Drag::Bend; ++g)
+      {
+        const auto &left = geom.at(g - 1);
+        const auto &right = geom.at(g);
+        const qlonglong leftId = left.first->property("wellId").toLongLong();
+        const qlonglong rightId = right.first->property("wellId").toLongLong();
+        const CorrelationLinkSet *set =
+            (leftId && rightId) ? m_owner->correlationLinkSet(leftId, rightId) : nullptr;
+        if (!set)
+          continue;
+        for (const auto &row : linkGeometries(left.first, left.second, right.first, right.second, *set))
+          if (row.link->linkId == hit)
+          {
+            m_drag = Drag::Bend;
+            m_bendLinkId = hit;
+            m_bendGapWidth = row.gapWidth;
+            m_bendMidX = (row.start.x() + row.end.x()) * 0.5;
+            m_bendLive = row.link->controlOffset;
+            break;
+          }
+      }
+      if (m_drag == Drag::Bend)
+      {
+        m_mousePos = e->pos();
+        update();
+        return;
+      }
+    }
+
+    double depth = 0.0;
+    if (auto *panel = panelAtPoint(e->pos(), &depth))
+    {
+      m_drag = Drag::NewLink;
+      m_dragWell = panel->property("wellId").toLongLong();
+      m_dragDepth = depth;
+      m_dragStartPos = e->pos();
+      m_mousePos = e->pos();
+      update();
+    }
+  }
+
+  void mouseMoveEvent(QMouseEvent *e) override
+  {
+    if (m_drag == Drag::None)
+      return;
+    m_mousePos = e->pos();
+    if (m_drag == Drag::Bend)
+    {
+      // 视觉弯折顶点是二次贝塞尔控制点位移的一半——让顶点跟随鼠标，
+      // 控制量取位移两倍折算缝宽比例，夹取 [-1, 1]。
+      m_bendLive = qBound(-1.0, 2.0 * (e->pos().x() - m_bendMidX) / qMax(1.0, m_bendGapWidth), 1.0);
+    }
+    update();
+  }
+
+  void mouseReleaseEvent(QMouseEvent *e) override
+  {
+    if (e->button() != Qt::LeftButton || m_drag == Drag::None)
+      return;
+    if (m_drag == Drag::Bend)
+    {
+      if (onBendLink)
+        onBendLink(m_bendLinkId, m_bendLive);
+      m_drag = Drag::None;
+      update();
+      return;
+    }
+    // 新建连接：落点必须在相邻的另一口井画布内。
+    QList<QPair<WellCompositePanel *, QRect>> geom;
+    double endDepth = 0.0;
+    auto *endPanel = panelAtPoint(e->pos(), &endDepth, &geom);
+    const qlonglong endWell = endPanel ? endPanel->property("wellId").toLongLong() : 0;
+    if (endPanel && endWell && m_dragWell && endWell != m_dragWell)
+    {
+      int startIndex = -1, endIndex = -1;
+      for (int i = 0; i < geom.size(); ++i)
+      {
+        if (geom.at(i).first->property("wellId").toLongLong() == m_dragWell)
+          startIndex = i;
+        if (geom.at(i).first == endPanel)
+          endIndex = i;
+      }
+      if (startIndex >= 0 && endIndex >= 0 && std::abs(endIndex - startIndex) == 1 && onManualLink)
+      {
+        // 统一按显示序左→右发出，壳层不必判断方向。
+        if (startIndex < endIndex)
+          onManualLink(m_dragWell, m_dragDepth, endWell, endDepth);
+        else
+          onManualLink(endWell, endDepth, m_dragWell, m_dragDepth);
+      }
+    }
+    m_drag = Drag::None;
+    update();
   }
 
 private:
+  enum class Drag { None, NewLink, Bend };
   MultiWellView *m_owner = nullptr;
+  bool m_editMode = false;
+  Drag m_drag = Drag::None;
+  qlonglong m_dragWell = 0;
+  double m_dragDepth = 0.0;
+  QPointF m_dragStartPos;
+  QPointF m_mousePos;
+  QString m_bendLinkId;
+  double m_bendGapWidth = 1.0;
+  double m_bendMidX = 0.0;
+  double m_bendLive = 0.0;
 };
 } // namespace
+
 
 // ----------------------------------------------------------------------------
 // MultiWellView
@@ -96,8 +402,27 @@ MultiWellView::MultiWellView(QWidget *parent)
   lay->setSpacing(PaleoTheme::tokens().spacingXs);
 
   m_overlay = new CorrelationOverlay(this);
+  auto *overlay = static_cast<CorrelationOverlay *>(m_overlay);
+  overlay->onManualLink = [this](qlonglong lw, double ld, qlonglong rw, double rd) {
+    emit manualLinkDragged(lw, ld, rw, rd);
+  };
+  overlay->onBendLink = [this](const QString &id, double offset) {
+    emit linkBendDragged(id, offset);
+  };
+  overlay->onLinkMenu = [this](const QString &id, const QPoint &pos) {
+    emit linkMenuRequested(id, pos);
+  };
   m_overlay->hide();
   relayout();
+}
+
+MultiWellView::~MultiWellView()
+{
+  m_linkScroll = false;
+  for (WellCompositePanel *panel : m_panels)
+    if (panel && panel->canvas())
+      panel->canvas()->disconnect(this);
+  m_panels.clear();
 }
 
 int MultiWellView::capacity() const
@@ -282,6 +607,31 @@ void MultiWellView::onPanelViewportChanged(double top, double bottom, double spa
   }
   m_syncingScroll = false;
   m_overlay->update();
+}
+
+void MultiWellView::setLinkEditMode(bool on)
+{
+  if (m_linkEditMode == on)
+    return;
+  m_linkEditMode = on;
+  static_cast<CorrelationOverlay *>(m_overlay)->setEditMode(on);
+  emit linkEditModeChanged(on);
+}
+
+void MultiWellView::setCorrelationLinkSets(const QVector<CorrelationLinkSet> &sets)
+{
+  m_linkSets = sets;
+  if (m_overlay)
+    m_overlay->update();
+}
+
+const CorrelationLinkSet *MultiWellView::correlationLinkSet(qlonglong leftWellId,
+                                                            qlonglong rightWellId) const
+{
+  for (const auto &set : m_linkSets)
+    if (set.leftWellId == leftWellId && set.rightWellId == rightWellId)
+      return &set;
+  return nullptr;
 }
 
 QVector<QPair<QString, QString>> MultiWellView::correlationPairs() const

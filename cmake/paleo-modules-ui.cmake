@@ -153,6 +153,7 @@ add_library(paleo_ui STATIC
   src/ui/workbench/workbenchcommandhandler.h             # #749：工作台命令处理器接口
   src/ui/paleomainwindow_workbench_evidence.cpp   # #473：证据面板/图谱联动接线
   src/ui/paleomainwindow_workbench_wells.cpp      # #473：井面板 dock/自动保存/修订链
+  src/ui/paleomainwindow_unsaved.cpp                # 未保存编辑收口（自 _workbench.cpp 平移，ui_size 闸）
   src/ui/paleomainwindow.cpp
   src/ui/paleomainwindow_docks.cpp               # 壳构建：中央面与 dock 族（方向83）
   src/ui/paleomainwindow_status.cpp              # 状态栏族（方向83）

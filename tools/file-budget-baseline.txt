@@ -60,6 +60,9 @@
 # attachShellSurfaces 548→477（attachMapBookSurface）。
 # 2026-11-21 预览 TOC 拖拽序：rowsMoved 体抽出 syncRowsFromListOrder，
 # PreviewTocPanel 构造 284→271。
+# 2026-12-09 master 闸门回归修复：commandspec.cpp long 8→0（删行；9 条 Agent 命令
+# 描述串拆成相邻字面量，拼接文本逐字节不变）。paleomainwindow_workbench.cpp 拆出
+# 未保存编辑收口段后回到 1000 行内，不登 file 条目。
 src/ui/correlation/petrophyspanel.cpp:fn:buildUi:220
 src/ui/crossplot/crossplotpanel.cpp:fn:CrossplotPanel:239
 src/ui/datapreview/datapreviewtabgeojson.cpp:fn:buildGeoJsonContent:407
@@ -225,7 +228,6 @@ src/qgis/seismicwellcalibration.cpp:long:1
 src/qgis/wellattributestore.cpp:file:1004
 src/selfcheck/perfgroup.cpp:fn:runAll:222
 src/services/analysisunitcontext.cpp:long:1
-src/services/commandspec.cpp:long:8
 src/services/curveexpressioncontract.cpp:fn:decodeCurveExpressionRequest:231
 src/services/curveexpressionresult.cpp:fn:computeCurveExpression:436
 src/services/datagraph.cpp:file:1060

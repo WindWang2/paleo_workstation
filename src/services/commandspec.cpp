@@ -121,7 +121,8 @@ const Row kRows[] = {
     {"view.params", CommandKind::View, "view", QT_TRANSLATE_NOOP("PaleoCommands", "参数面板"), QT_TRANSLATE_NOOP("PaleoCommands", "显示/隐藏右侧参数面板"), kUi},
     {"view.attributeTable", CommandKind::View, "view", QT_TRANSLATE_NOOP("PaleoCommands", "属性表"), QT_TRANSLATE_NOOP("PaleoCommands", "在底部面板打开图层属性表"), kUi},
     {"view.releases", CommandKind::View, "release", QT_TRANSLATE_NOOP("PaleoCommands", "发布记录"), QT_TRANSLATE_NOOP("PaleoCommands", "在底部面板查看已发布的版本"), kUi},
-    {"view.wellSection", CommandKind::View, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "连井剖面"), QT_TRANSLATE_NOOP("PaleoCommands", "打开「连井剖面」文档：多井对比、分层连线与井间地震。与顶部工作流的「地层对比」面不是同一视图。"),
+    {"view.wellSection", CommandKind::View, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "连井剖面"), QT_TRANSLATE_NOOP("PaleoCommands", "打开「连井剖面」文档：多井对比、分层连线与井间地震。"
+                                                                                                                                    "与顶部工作流的「地层对比」面不是同一视图。"),
      kUi},
     {"view.sectionWorkbench", CommandKind::View, "seismic", QT_TRANSLATE_NOOP("PaleoCommands", "井震剖面"), QT_TRANSLATE_NOOP("PaleoCommands", "打开井震剖面工作台"), kUi},
     {"view.seismic3d", CommandKind::View, "seismic", QT_TRANSLATE_NOOP("PaleoCommands", "三维视口"), QT_TRANSLATE_NOOP("PaleoCommands", "打开三维地震体立体视口"), kUi},
@@ -252,36 +253,45 @@ const Row kRows[] = {
      QT_TRANSLATE_NOOP("PaleoCommands", "RMS、包络与相干属性计算"), SurfaceAgent, "stage", "seismic.attributes.compute"},
     // I1 地统计原子：无约束地统计，复用工具表同一中文源串，不新增 ribbon 入口。
     {"geostat.kriging", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "地统计普通克里金"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "对受管井点样本做普通克里金插值（OUTPUT 估值 + VARIANCE 克里金方差栅格），成果为 catalog 受管版本，不自动显示。无约束地统计范围：不消费工程约束、屏障或协变量。prepare 物化样本快照并回包冻结计划（样本数/单位/网格/资源估算）；compute-only 按冻结计划计算；publish 仅发布已计算结果。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对受管井点样本做普通克里金插值（OUTPUT 估值 + VARIANCE 克里金方差栅格），成果为 catalog 受管版本，不自动显示。无约束地统计范围：不消费工程约束、屏障或协变量。prepare 物化样本快照并回包冻结计划（样本数/单位/网格/资源估算）；"
+                                        "compute-only 按冻结计划计算；publish 仅发布已计算结果。"),
      SurfaceAgent, "stage", "geostat.kriging"},
     {"geostat.sgs", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "序贯高斯模拟"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "对受管井点样本做固定种子的序贯高斯模拟（OUTPUT 均值 + STD 模拟离散度栅格；STD 是实现间的离散程度，不是克里金方差、置信度或通过阈值），成果为 catalog 受管版本，不自动显示。首版冻结 persistRealizations=false：不生成 MEMBER_n 个体实现文件。无约束地统计范围同克里金工具。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对受管井点样本做固定种子的序贯高斯模拟（OUTPUT 均值 + STD 模拟离散度栅格；STD 是实现间的离散程度，不是克里金方差、置信度或通过阈值），成果为 catalog 受管版本，不自动显示。首版冻结 persistRealizations=false："
+                                        "不生成 MEMBER_n 个体实现文件。无约束地统计范围同克里金工具。"),
      SurfaceAgent, "stage", "geostat.sgs"},
     // J1 测井岩石物理原子：复用工具表同一中文名称；成果是受管计算曲线（LAS+QC），
     // 不写回 well_log 模型。Agent-only，不新增 ribbon 入口。
     {"well.petrophysics_curve", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "测井岩石物理曲线"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一（泥质含量×4、孔隙度×3、Archie 含水饱和度）计算一条派生曲线：prepare 物化有限数值快照并回包冻结事实，compute-only 按冻结计划计算（私有成果，不发布），publish 成组提交 LAS+QC 为 catalog 受管 agent_result 版本，不重复计算。成果不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对一口明确的井、一个已声明 MD 的有限采样窗，用闭合的八种命名公式之一（泥质含量×4、孔隙度×3、Archie 含水饱和度）计算一条派生曲线：prepare 物化有限数值快照并回包冻结事实，compute-only 按冻结计划计算（私有成果，不发布），"
+                                        "publish 成组提交 LAS+QC 为 catalog 受管 agent_result 版本，不重复计算。成果不写入 Data_service 测井模型，不自动设主选、编辑地层或改变显示。"),
      SurfaceAgent, "stage", "well.petrophysics_curve"},
     // K1 单道相对阻抗反演原子：Agent-only，不新增 ribbon 入口。
     {"seismic.trace_relative_inversion", CommandKind::Compute, "seismic", QT_TRANSLATE_NOOP("PaleoCommands", "单道相对阻抗反演"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=去均值对数相对阻抗，sparse_spike=种子 1 递推相对阻抗；固定 lowFreq=nullptr，不输出绝对声阻抗），要求显式 Ricker 子波与正 amplitude_scale。prepare 物化全道与子波快照，compute-only 生成四端口私有成果（REFLECTIVITY.f32/RELATIVE.f32/WAVELET.json/QC.json），publish 成组提交而不重算。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对已投影地震体的单条完整 TWT 道执行相对阻抗反演（bandlimited=去均值对数相对阻抗，sparse_spike=种子 1 递推相对阻抗；固定 lowFreq=nullptr，不输出绝对声阻抗），要求显式 Ricker 子波与正 amplitude_scale。"
+                                        "prepare 物化全道与子波快照，compute-only 生成四端口私有成果（REFLECTIVITY.f32/RELATIVE.f32/WAVELET.json/QC.json），publish 成组提交而不重算。"),
      SurfaceAgent, "stage", "seismic.trace_relative_inversion"},
     // L1 井曲线合成地震记录原子：Agent-only，不新增 ribbon 入口。
     {"well.synthetic_trace", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "井曲线合成地震记录"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 < ricker_hz < 250，缺省 25 Hz）。prepare 物化不可变数值快照，compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le/AMPLITUDE.f32le/QC.json），publish 成组提交而不重算。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "基于已声明 MD/单位/起算面的 AC、DEN 同轴连续窗口及已确认逐井 TimeDepth 选择，计算固定 2 ms 步长零相位 Ricker 归一化合成地震记录（0 < ricker_hz < 250，缺省 25 Hz）。prepare 物化不可变数值快照，"
+                                        "compute-only 仅继承 prepare 生成三端口私有成果（TIME.f64le/AMPLITUDE.f32le/QC.json），publish 成组提交而不重算。"),
      SurfaceAgent, "stage", "well.synthetic_trace"},
     // M4 受管测井曲线受限表达式原子：Agent-only，不新增 ribbon 入口。
     {"well.curve_expression", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "测井曲线受限表达式计算"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "在明确 WellRef、已声明 MD 参考轴及 0–8 个严格同轴别名曲线上执行既有纯 C++ 受限 curveexpr DSL 逐点求值，不插值、不自动换算值单位，输出单位默认 unknown。prepare 冻结不可变快照，"
+                                        "compute-only 生成三端口私有成果（expression.las/rows.bin/qc.json），publish 提交 agent_result 而不重算。"),
      SurfaceAgent, "stage", "well.curve_expression"},
     // M1 多曲线聚类模型拟合与应用原子：Agent-only，不新增 ribbon 入口。
     {"well.cluster_model", CommandKind::Compute, "well", QT_TRANSLATE_NOOP("PaleoCommands", "多曲线聚类模型拟合与应用"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对同一口井 2–8 条有序曲线的显式连续行窗做原生聚类：fit 用 KMeans 或对角 GMM 拟合并保存实际模型与训练变换（全样本 Welford 总体 mean/sd，常量列 sd=1）；apply 用认证 model_ref 把同一模型及训练变换应用到另一口井，"
+                                        "只做 predict 不重拟合、不重估均值。簇码是模型中心的原始 0-based 顺序，无地质含义；confidence 在 KMeans 为相对平方距离 margin（k=1 恒 1）、在 GMM 为最大 posterior，均非地质置信度。"
+                                        "prepare 物化不可变数值快照，compute-only 生成四端口私有成果（MODEL.json/LABELS.las/ROWS.bin/QC.json），publish 成组提交而不重算。"),
      SurfaceAgent, "stage", "well.cluster_model"},
     // I2 地层单元 ONNX 原子：能力是 Callable，但此前缺这一行——登记表自检
     // （agentSurfaceIsExactlyCallableCapabilities）在基线上即差这一项；按 I1 同款补齐。
     {"unit.onnx_predict", CommandKind::Compute, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "地层单元 ONNX 预测"),
-     QT_TRANSLATE_NOOP("PaleoCommands", "对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "对明确的地层分析单元从受管地震体提取 64×64 层段窗口 RMS，交给工程 models/ 注册表内钉 SHA 的本地 ONNX 分类模型推理。prepare 冻结模型/来源/单元并物化输入；"
+                                        "compute-only 只接受 prepare 的 source_operation_id；publish 只提交已计算的 source_operation_id，不重复推理。类别输出是模型通道索引，不带地质标签映射；不自动选择或显示图层。"),
      SurfaceAgent, "stage", "unit.onnx_predict"},
     {"python.generated_outputs", CommandKind::Compute, "data", QT_TRANSLATE_NOOP("PaleoCommands", "Python 表格与图像成果计算"), "",
      SurfaceAgent, "stage", "python.generated_outputs", "", "", "project"},

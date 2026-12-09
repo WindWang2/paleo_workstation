@@ -8,6 +8,7 @@
 #include "../paleotheme.h"
 #include "../paleoicons.h"
 #include "../../catalog/datacatalog.h"
+#include "../../workflow/assetassociation.h"
 #include "../../workflow/dataopscommandservice.h"
 #include "dataops/dataopsmodel.h"
 #include "dataops/dataopsselection.h"
@@ -359,7 +360,7 @@ void DataListPanel::renderAssetPage()
                     break;
                   }
                 QString err;
-                if (!cat->attachLink(idx, eid, &err))
+                if (!paleo::assetassociation::attachLink(cat, idx, eid, &err))
                 {
                   qWarning() << "DataPage attachLink failed:" << err;
                   refreshAssetTable();
@@ -420,7 +421,7 @@ void DataListPanel::renderAssetPage()
                 // 身份寻址（T28）：撤销的是这条挂接，不是某个行号。
                 const int idx = indexOfLink(cat, assetId, role, entityId);
                 QString err;
-                if (idx < 0 || !cat->setLinkUnresolved(idx, &err))
+                if (idx < 0 || !paleo::assetassociation::setLinkUnresolved(cat, idx, &err))
                 {
                   qWarning() << "DataPage setLinkUnresolved failed:" << err;
                   refreshAssetTable();
@@ -432,7 +433,7 @@ void DataListPanel::renderAssetPage()
                 {
                   const int pIdx = indexOfLink(cat, demotedAssetId, demotedRole,
                                                demotedEntityId);
-                  if (pIdx >= 0 && !cat->setLinkPrimary(pIdx, &err))
+                  if (pIdx >= 0 && !paleo::assetassociation::setLinkPrimary(cat, pIdx, &err))
                     qWarning() << "DataPage restore demoted primary failed:" << err;
                 }
                 // note 记忆保留（撤销后的未决徽标 tooltip 用），undo 记录消费
@@ -471,7 +472,7 @@ void DataListPanel::renderAssetPage()
                   return;
                 const int idx = indexOfLink(cat, assetId, role, eid);
                 QString err;
-                if (idx < 0 || !cat->setLinkPrimary(idx, &err))
+                if (idx < 0 || !paleo::assetassociation::setLinkPrimary(cat, idx, &err))
                 {
                   qWarning() << "DataPage setLinkPrimary failed:" << err;
                 }

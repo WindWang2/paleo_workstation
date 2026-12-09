@@ -623,6 +623,7 @@
     "tst_algorithm_output_set",
     "tst_analysisresultsync",
     "tst_artifact_version_capability",
+    "tst_assetassociation",
     "tst_assetops",
     "tst_background_open",
     "tst_boundaryeditrules",

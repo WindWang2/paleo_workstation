@@ -350,6 +350,8 @@ if(PALEO_PYTHON3)
   # #977：视图层只读 catalog；写操作必须经 workflow/服务命令。
   add_test(NAME catalog_writes COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_catalog_writes.py)
+  add_test(NAME catalog_writes_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_catalog_writes.py --selftest)
   # #979：模块源码归属可从 cmake/module-sources.json 单入口枚举。
   add_test(NAME module_sources COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_module_sources.py --check)

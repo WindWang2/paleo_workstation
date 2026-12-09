@@ -41,4 +41,27 @@ bool apply(DataCatalog *cat, const Change &change, QString *error) {
   }
   return batch.flush(error);
 }
+
+namespace {
+// 调用方持有的是 QPointer 守下来的裸指针：壳换绑/销毁后为空，拒绝而不解引用。
+// 这是调用方已先行判空的防御分支，诊断串不进翻译（同 catalog 层的越界原因）。
+bool requireCatalog(DataCatalog *cat, QString *error) {
+  if (cat) return true;
+  if (error) *error = QStringLiteral("catalog unavailable");
+  return false;
+}
+} // namespace
+
+bool addEntity(DataCatalog *cat, const CatalogEntity &entity, QString *error) {
+  return requireCatalog(cat, error) && cat->addEntity(entity, error);
+}
+bool attachLink(DataCatalog *cat, int index, const QString &entityId, QString *error) {
+  return requireCatalog(cat, error) && cat->attachLink(index, entityId, error);
+}
+bool setLinkUnresolved(DataCatalog *cat, int index, QString *error) {
+  return requireCatalog(cat, error) && cat->setLinkUnresolved(index, error);
+}
+bool setLinkPrimary(DataCatalog *cat, int index, QString *error) {
+  return requireCatalog(cat, error) && cat->setLinkPrimary(index, error);
+}
 }

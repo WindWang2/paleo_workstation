@@ -150,6 +150,9 @@ add_paleo_test(tst_wellattachmentpanel LIBS paleo_ui)        # 方向79：井附
 # #763：井附件锚深输入解析矩阵（parseDepthInput 纯函数直接锁定：.5/1,5/空串/
 # 单位后缀/非正数/溢出/reasonText 有无契约）——此前只被视图层测试间接覆盖。
 add_paleo_test(tst_wellattachmentops LIBS paleo_workflow)
+# #977：资料关联门面直接测试——视图层改经门面写 catalog 后，锁逐参转发的目录终态
+# （挂接不夺主/置未决/升主降旧主/新建实体）、拒绝原因透传与空目录指针拒绝。
+add_paleo_test(tst_assetassociation LIBS paleo_workflow)
 add_paleo_test(tst_drawctl LIBS paleo_ui)
 add_paleo_test(tst_procdialog LIBS paleo_qgis)
 add_paleo_test(tst_rehydrate)                               # 伞式（app 面全栈，兼容样本）

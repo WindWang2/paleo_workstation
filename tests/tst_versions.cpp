@@ -21,6 +21,7 @@
 #include "../src/services/paleotaskservice.h"
 #include "../src/metadata/mapsnapshot.h"
 #include "../src/catalog/datacatalog.h"
+#include "../src/domain/stratigraphicunit.h"
 
 #include <qgsapplication.h>
 #include <qgsfeature.h>
@@ -92,6 +93,50 @@ class TestVersions : public QObject
         if ( res != QgsVectorFileWriter::WriterError::NoError )
             return QString();
         return path;
+    }
+
+    // #972：一条代表地图图层的目录版本（extra.layer_id 指向图层；有层段时带
+    // unitSelection），供地图保存的证据冻结段解析。
+    static bool addLayerVersion( DataCatalog &catalog, const QString &layerId,
+                                 const paleo::strat::UnitSelection &unit, const QString &path,
+                                 QString *error )
+    {
+        const QString key = QString( layerId ).replace( QLatin1Char( '.' ), QLatin1Char( '-' ) );
+        CatalogAsset asset;
+        asset.id = QStringLiteral( "asset-" ) + key;
+        asset.type = QStringLiteral( "document" );
+        if ( !catalog.addAsset( asset, error ) )
+            return false;
+        CatalogVersion version;
+        version.id = QStringLiteral( "ver-" ) + key;
+        version.assetId = asset.id;
+        version.stage = QStringLiteral( "RAW" );
+        version.managed = false;
+        version.path = path;
+        version.sha256 = DataCatalog::sha256FileHex( path );
+        version.extra.insert( QStringLiteral( "layer_id" ), layerId );
+        if ( unit.isValid() )
+            version.extra.insert( QStringLiteral( "unitSelection" ), paleo::strat::toMap( unit ) );
+        return catalog.addVersion( version, error );
+    }
+
+    static LayerDeclaration faciesLayer( const QString &layerId, const QString &gpkg )
+    {
+        LayerDeclaration d;
+        d.layerId = layerId;
+        d.horizon = QStringLiteral( "D61" );
+        d.type = QStringLiteral( "vector" );
+        d.source = QStringLiteral( "%1|layername=facies_polygons" ).arg( gpkg );
+        return d;
+    }
+
+    static paleo::strat::UnitSelection unitAt( const QString &intervalId )
+    {
+        paleo::strat::UnitSelection unit;
+        unit.schemeId = QStringLiteral( "scheme" );
+        unit.revision = QStringLiteral( "r1" );
+        unit.intervalId = intervalId;
+        return unit;
     }
 
     static QString makePdf( const QString &path )
@@ -274,6 +319,90 @@ class TestVersions : public QObject
         QTRY_VERIFY_WITH_TIMEOUT( !f.controller.snapshotBusy(), 15000 );
         QVERIFY( tasks.shutdown() );
     }
+
+    // #972：地图版本的 provenance 冻结证据层的分析层段身份（取证据层目录版本的
+    // unitSelection 血统）。层段一致（含与无层段旧版本混排）→ unit_selection；全都
+    // 无层段（界线名约束图、旧版本）→ 不写该键、照常保存；分属不同层段 → 披露
+    // unit_conflicts，不拒绝。
+    void unitSelectionIsFrozenFromEvidenceVersions()
+    {
+        Fixture f;
+        QVERIFY( f.init() );
+        DataCatalog catalog;
+        QVERIFY( catalog.open( f.dir.path() ) );
+        f.controller.setCatalog( &catalog );
+        const QString gpkg = makeFaciesGpkg( f.dir.filePath( QStringLiteral( "facies-unit.gpkg" ) ) );
+        QVERIFY( !gpkg.isEmpty() );
+        QString err;
+        QVERIFY( f.layers.declare( faciesLayer( QStringLiteral( "facies.D61" ), gpkg ), &err ) );
+        QVERIFY( f.layers.declare( faciesLayer( QStringLiteral( "polys.D61" ), gpkg ), &err ) );
+        QVERIFY2( addLayerVersion( catalog, QStringLiteral( "facies.D61" ), unitAt( QStringLiteral( "S1" ) ),
+                                   gpkg, &err ), qPrintable( err ) );
+        // 第二个证据层是无层段的旧版本：不构成冲突，层段身份照常冻结。
+        QVERIFY2( addLayerVersion( catalog, QStringLiteral( "polys.D61" ), {}, gpkg, &err ),
+                  qPrintable( err ) );
+
+        const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), QVariantMap(), &err );
+        QVERIFY2( saved.version > 0, qPrintable( err ) );
+        const auto frozen = QJsonDocument::fromJson( saved.provenance.toUtf8() ).object();
+        QVERIFY2( frozen.contains( "unit_selection" ), qPrintable( saved.provenance ) );
+        QVERIFY( !frozen.contains( "unit_conflicts" ) );
+        QVERIFY( paleo::strat::fromMap( frozen.value( "unit_selection" ).toObject().toVariantMap() )
+                 == unitAt( QStringLiteral( "S1" ) ) );
+    }
+
+    void unitlessEvidenceSavesWithoutUnitSelection()
+    {
+        // 无层段的旧版本 / 界线名图件：不写 unit_selection，也不算冲突。
+        Fixture f;
+        QVERIFY( f.init() );
+        DataCatalog catalog;
+        QVERIFY( catalog.open( f.dir.path() ) );
+        f.controller.setCatalog( &catalog );
+        const QString gpkg = makeFaciesGpkg( f.dir.filePath( QStringLiteral( "facies-legacy.gpkg" ) ) );
+        QVERIFY( !gpkg.isEmpty() );
+        QString err;
+        QVERIFY( f.layers.declare( faciesLayer( QStringLiteral( "facies.D61" ), gpkg ), &err ) );
+        QVERIFY2( addLayerVersion( catalog, QStringLiteral( "facies.D61" ), {}, gpkg, &err ),
+                  qPrintable( err ) );
+
+        const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), QVariantMap(), &err );
+        QVERIFY2( saved.version > 0, qPrintable( err ) );
+        const auto frozen = QJsonDocument::fromJson( saved.provenance.toUtf8() ).object();
+        QVERIFY( frozen.value( "catalog_bound" ).toBool() );
+        QVERIFY( !frozen.contains( "unit_selection" ) );
+        QVERIFY( !frozen.contains( "unit_conflicts" ) );
+    }
+
+    void conflictingEvidenceUnitsAreDisclosedNotRejected()
+    {
+        // 两个证据层分属 S1 / S2：图件无法归属单一层段——披露冲突，仍可保存。
+        Fixture f;
+        QVERIFY( f.init() );
+        DataCatalog catalog;
+        QVERIFY( catalog.open( f.dir.path() ) );
+        f.controller.setCatalog( &catalog );
+        const QString gpkg = makeFaciesGpkg( f.dir.filePath( QStringLiteral( "facies-mixed.gpkg" ) ) );
+        QVERIFY( !gpkg.isEmpty() );
+        QString err;
+        QVERIFY( f.layers.declare( faciesLayer( QStringLiteral( "facies.D61" ), gpkg ), &err ) );
+        QVERIFY( f.layers.declare( faciesLayer( QStringLiteral( "polys.D61" ), gpkg ), &err ) );
+        QVERIFY2( addLayerVersion( catalog, QStringLiteral( "facies.D61" ), unitAt( QStringLiteral( "S1" ) ),
+                                   gpkg, &err ), qPrintable( err ) );
+        QVERIFY2( addLayerVersion( catalog, QStringLiteral( "polys.D61" ), unitAt( QStringLiteral( "S2" ) ),
+                                   gpkg, &err ), qPrintable( err ) );
+
+        const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), QVariantMap(), &err );
+        QVERIFY2( saved.version > 0, qPrintable( err ) );
+        const auto frozen = QJsonDocument::fromJson( saved.provenance.toUtf8() ).object();
+        QVERIFY( !frozen.contains( "unit_selection" ) );
+        const auto conflicts = frozen.value( "unit_conflicts" ).toArray();
+        QCOMPARE( conflicts.size(), 1 );
+        QCOMPARE( conflicts.first().toObject().value( "layer_id" ).toString(), QString( "polys.D61" ) );
+        QCOMPARE( conflicts.first().toObject().value( "version_id" ).toString(), QString( "ver-polys-D61" ) );
+        QCOMPARE( conflicts.first().toObject().value( "reason" ).toString(), QString( "conflict" ) );
+    }
+
 
     // #480 P2-2：多层原生提交非原子——层 A 提交成功（落盘、undo 已清）后
     // 层 B 失败 → 无版本快照的已提交编辑。错误必须显式披露「已提交未出版」

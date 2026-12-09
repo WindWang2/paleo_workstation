@@ -63,6 +63,8 @@
 # 2026-12-09 master 闸门回归修复：commandspec.cpp long 8→0（删行；9 条 Agent 命令
 # 描述串拆成相邻字面量，拼接文本逐字节不变）。paleomainwindow_workbench.cpp 拆出
 # 未保存编辑收口段后回到 1000 行内，不登 file 条目。
+# 2026-12-09 #989：mappingworkbench_edit.cpp file 1143→1141（删未使用的 <QSignalBlocker>
+# 与重复的 <QSet> 两条 include）；registerEditingVersion 行数未变。
 src/ui/correlation/petrophyspanel.cpp:fn:buildUi:220
 src/ui/crossplot/crossplotpanel.cpp:fn:CrossplotPanel:239
 src/ui/datapreview/datapreviewtabgeojson.cpp:fn:buildGeoJsonContent:407
@@ -351,7 +353,7 @@ src/workflow/mappingevidencereview.cpp:long:1
 src/workflow/mappingworkbench.cpp:file:1361
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238
 src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
-src/workflow/mappingworkbench_edit.cpp:file:1143
+src/workflow/mappingworkbench_edit.cpp:file:1141
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
 src/workflow/mappingworkbench_impact.cpp:file:1646
 src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241

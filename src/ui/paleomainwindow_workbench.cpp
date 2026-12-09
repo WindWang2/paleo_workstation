@@ -549,7 +549,7 @@ void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingW
       connect(this, &PaleoMainWindow::projectReadOnlyChanged, newMap, updateNewMap);
       updateNewMap();
       bindActionCommand(newMap, spec.commandId, [page = QPointer<MappingWorkbenchPage>(page)](const QVariantMap &) {
-        if (page) emit page->commandRequested(QStringLiteral("newMap"), {{"horizon", page->horizon()}});
+        if (page) page->requestCommand(QStringLiteral("newMap"), {{"horizon", page->horizon()}});
       });
       panel->addLargeAction(newMap);
       panel->moveAction(panel->actionIndex(newMap), 0);

@@ -3,8 +3,25 @@
 target_sources(paleo_services PRIVATE
   src/services/shortcutregistry.cpp      # 数据层：条目/查重/上下文解析（无 QtWidgets）
 )
-target_sources(paleo_ui PRIVATE
+# bindShortcut 被 paleo_ui_seismic 的 seismicsectiondock_setup.cpp 引用。
+# 目录仍挂 paleo_ui 时，只链子库的 tst_seismic_3d 在 MSVC 上 LNK2019。
+# 提到公共 STATIC，供 paleo_ui / paleo_ui_seismic 共用；目录不挪。
+add_library(paleo_ui_shortcuts STATIC)
+target_sources(paleo_ui_shortcuts PRIVATE
   src/ui/shortcuts/shortcutcatalog.cpp    # 全仓键位唯一真源 + QShortcut/QAction 绑定入口
+  src/ui/shortcuts/shortcutcatalog.h
+)
+target_include_directories(paleo_ui_shortcuts PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_shortcuts
+  PUBLIC
+    paleo_ui_theme
+    paleo_services
+    Qt6::Widgets
+)
+target_link_libraries(paleo_ui PUBLIC paleo_ui_shortcuts)
+target_link_libraries(paleo_ui_seismic PUBLIC paleo_ui_shortcuts)
+
+target_sources(paleo_ui PRIVATE
   src/ui/shortcuts/shortcutsheetdialog.cpp # F1 快捷键总表（分组/搜索/复制单条）
   src/ui/help/helpsurface.cpp             # 帮助菜单：总表 / 这是什么？ / 关于
   src/ui/help/whatsthiscatalog.cpp        # 核心控件 whatsThis 清单与回填

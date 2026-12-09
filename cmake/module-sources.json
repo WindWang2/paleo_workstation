@@ -526,7 +526,6 @@
     "src/ui/python/pythonconsolepanel.cpp",
     "src/ui/python/pythonreplpanel.cpp",
     "src/ui/realization/realizationpanel.cpp",
-    "src/ui/shortcuts/shortcutcatalog.cpp",
     "src/ui/shortcuts/shortcutsheetdialog.cpp",
     "src/ui/wellcomposite/chronostratcolors.cpp",
     "src/ui/wellcomposite/defaultlayout.cpp",
@@ -831,5 +830,9 @@
     "src/workflow/llmdiagnosticreport.h",
     "src/workflow/llmmodelinventory.cpp",
     "src/workflow/llmmodelinventory.h"
+  ],
+  "paleo_ui_shortcuts": [
+    "src/ui/shortcuts/shortcutcatalog.cpp",
+    "src/ui/shortcuts/shortcutcatalog.h"
   ]
 }

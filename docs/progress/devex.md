@@ -43,6 +43,9 @@ bash tools/measure_incremental.sh build src/ui/seismicsection/seismicsectioncanv
 `/tmp/paleo-incr-pre.log` 里 `[i/N]` 行是什么：若是 `Re-running CMake` / glob 重扫之外的
 真实编译链接，说明有东西每次 configure 都在变（生成文件时间戳、CONFIGURE_DEPENDS
 抖动）；先 `cmake --build build` 跑到 `ninja: no work to do.` 再测。
+若 `[i/N]` 只有 `prepare-pi-runtime.cmake` 和 “Verifying and staging the bundled Pi runtime”，
+那是 `add_custom_target(paleo_pi_supply/paleo_pi_runtime)` 每次构建都会执行的校验，不是欠账。
+measure 已把这两步从预检判定和 `steps_run` 里排除。
 
 **怎么读 `ninja -d explain`**（分支 4）：
 

@@ -2,6 +2,7 @@
 // EntityPanel D4.6 实体 CRUD（新建/重命名/删除；file-budget 拆分自 entitypanel.cpp）
 
 #include "entitypanel.h"
+#include "../../workflow/assetassociation.h"
 #include "../../workflow/derivationworkflow.h"
 #include <QHideEvent>
 #include <QSet>
@@ -133,7 +134,7 @@ void EntityPanel::beginCreateEntity()
   else
   {
     QString err;
-    if (!m_ctx.cat->addEntity(e, &err))
+    if (!paleo::assetassociation::addEntity(m_ctx.cat, e, &err))
     {
       emit statusMessage(tr("新建实体失败：%1").arg(err));
       return;

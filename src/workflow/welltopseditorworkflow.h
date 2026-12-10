@@ -3,6 +3,8 @@
 #include <QString>
 #include <QVector>
 
+#include <memory>
+
 #include "../domain/wellrecords.h"
 #include "../domain/welltopsedit.h"
 
@@ -33,6 +35,12 @@ class WellTopsEditorWorkflow
 {
 public:
   WellTopsEditorWorkflow(DataCatalog *catalog, const QString &projectDir);
+  // #973 第二批：构造收归本层工厂——对话框级会话对象仍由调用方持有，
+  // 但 src/ui 不再出现业务对象构造表达式（composition-root 闸门口径）。
+  // 这是有意的会话级例外：AppContext 持有共享/工程级服务，不为每个对话框
+  // 单例化编辑器；工厂只统一构造默认值，不转移所有权。
+  static std::unique_ptr<WellTopsEditorWorkflow> create(DataCatalog *catalog,
+                                                        const QString &projectDir);
 
   struct CommitOutcome
   {

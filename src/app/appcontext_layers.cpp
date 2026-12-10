@@ -7,6 +7,10 @@
 #include "../io/dataimportservice.h"
 #include "../linkage/wellmaplink.h"
 #include "../metadata/projectlock.h"
+#include "../metadata/faultsetstore.h"
+#include "../metadata/paleoprojectstore.h"
+#include "../metadata/wellsectionstore.h"
+#include <QDebug>
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgislayerorganizer.h"
 #include "../qgis/qgislayerservice.h"
@@ -21,6 +25,30 @@
 #include <qgsrectangle.h>
 #include <qgssinglesymbolrenderer.h>
 #include <qgsvectorlayer.h>
+
+void AppContext::rebindWellSectionStores(const QString &metaPath, bool writable)
+{
+  // #973 第二批：连井剖面两库与 m_faultStore 同款值重绑——对象地址不变，主窗、
+  // 剖面 workflow 与栅状图持有的非拥有指针在换工程时不悬空；只读态随可写性重设。
+  m_wellSectionStore.rebind(metaPath, m_store);
+  m_wellSectionStore.setReadOnly(!writable);
+  QString error;
+  if (!m_wellSectionStore.open(&error))
+    qWarning() << "AppContext: well section store open failed" << metaPath << error;
+  m_wellSectionFaultStore = FaultSetStore(metaPath, m_store);
+  m_wellSectionFaultStore.setReadOnly(!writable);
+  if (!m_wellSectionFaultStore.open(&error))
+    qWarning() << "AppContext: well section fault store open failed" << metaPath << error;
+}
+
+void AppContext::resetWellSectionStores()
+{
+  // 释放上一工程的库绑定（值复位不改地址）；主窗在 projectAboutToClose 已先
+  // 摘掉自己的指针，这里的复位只影响晚于关闭信号到来的读取，按空库如实报错。
+  m_wellSectionStore.rebind(QString(), nullptr);
+  m_wellSectionStore.setReadOnly(false);
+  m_wellSectionFaultStore = FaultSetStore(QString(), nullptr);
+}
 
 void AppContext::restoreProjectLayers(const QString &directory, quint64 session, bool wellsPrepared,
                                      bool trajectoriesPrepared, int phase)

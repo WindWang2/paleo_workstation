@@ -310,10 +310,13 @@ class PaleoMainWindow : public SARibbonMainWindow
     // A-W1（#974）/ #973：注入组装根（AppContext）共享的预览门面与任务服务。
     // 只暂存，attachWorkflows 装配时取用（之后的调用不改已接线实例）；幂等。
     // 预览门面未注入（测试/小环境）时沿用窗口自建兜底；地震/测井计算任务服务
-    // 未注入则不接线（#973：窗口不自建业务对象，相关入口如实降级）。
+    // 未注入则不接线（#973：窗口不自建业务对象，相关入口如实降级）。剖面两库
+    // 给空 = 剖面编辑落库/断层投影不可用；两参无默认值，装配点须显式给值。
     void setSharedServices(PreviewDocService *previewDoc,
                            seismic::SeismicTaskService *seismicSvc,
-                           paleo::petrophys::PetroPhysTaskService *petroPhysSvc);
+                           paleo::petrophys::PetroPhysTaskService *petroPhysSvc,
+                           metadata::WellSectionStore *wellSectionStore,
+                           FaultSetStore *wellSectionFaultStore);
     // #973：组装根共享存储治理控制器；未注入时数据页回退本地实例。
     void setStorageGovernanceController(class StorageGovernanceController *controller);
 
@@ -556,10 +559,13 @@ public:
     WellSectionPanel *m_wellSectionPanel = nullptr;
     WellSectionWorkflow *m_wellSectionWf = nullptr;
     bool m_lithoSyncConnected = false; // #213：岩性选择→预测服务推送已接线
-    // #1003：非 QObject，由本窗独占；析构随成员回收，不再手工 delete。
-    std::unique_ptr<metadata::WellSectionStore> m_wellSectionStore;
+    // #1003/#973 第二批：非拥有——组装根（AppContext 值成员）持有并随工程重绑；
+    // 本窗只在 bindWellSectionStores 接上，clearWellSectionStores 置空，不自建。
+    metadata::WellSectionStore *m_wellSectionStore = nullptr;
     bool m_wellSectionEditsDirty = false;
-    std::unique_ptr<FaultSetStore> m_wellSectionFaultStore;
+    FaultSetStore *m_wellSectionFaultStore = nullptr;
+    metadata::WellSectionStore *m_sharedWellSectionStore = nullptr;   // setSharedServices 暂存
+    FaultSetStore *m_sharedWellSectionFaultStore = nullptr;           // 同上
     class WellSectionFenceWidget *m_wellSectionFence = nullptr;
     class WellSectionMapBand *m_wellSectionBand = nullptr;
     QPointer<WellCorrelationPanel> m_corrPanel; // 底栏测井对比（attachPages 创建）

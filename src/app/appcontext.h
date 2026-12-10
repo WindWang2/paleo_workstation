@@ -10,6 +10,7 @@
 // Construct once in main(); owns all services; PaleoMainWindow receives them.
 #include "metadata/faultsetstore.h"
 #include "metadata/wellsitingstore.h"
+#include "metadata/wellsectionstore.h"
 class ProjectDirLock;
 class ProjectLayerRefreshWorkflow;
 class PreviewDocService;
@@ -124,6 +125,10 @@ class AppContext : public QObject
     // SelectionContext 联动 + 切割镜像层）。存储随工程打开重绑（值成员，
     // 控制器持有稳定地址）。
     paleo::fault::FaultInterpretationController *faultCtl() const { return m_faultCtl; }
+    // #973 第二批：连井剖面两库归组装根（值成员，projectOpened 重绑，地址稳定——
+    // 主窗/剖面 workflow/栅状图持有的非拥有指针在换工程时不悬空）。
+    metadata::WellSectionStore *wellSectionStore() { return &m_wellSectionStore; }
+    FaultSetStore *wellSectionFaultStore() { return &m_wellSectionFaultStore; }
 
     // pass-2 D1/D2：异步任务注册中心（QThreadPool 执行 + 字节进度 + 10s 窗口
     // ETA + 协作取消），任务页轮询它渲染进度条；长 IO 经它上 worker。
@@ -188,6 +193,9 @@ class AppContext : public QObject
     bool acquireProjectLock(const QString &projectDir, bool creating, QString *error,
                             bool *cancelled);
     void releaseProjectSession();
+    // #973 第二批：剖面两库随工程开关注入/释放（实现在 appcontext_layers.cpp）。
+    void rebindWellSectionStores(const QString &metaPath, bool writable);
+    void resetWellSectionStores();
     // #483：projectOpened 的绑定体（原 ~260 行内联 lambda 抽出，纯机械搬移）。
     // 顺序敏感：锁接管 → 只读降级 → store/meta 重绑 → journal 恢复 → manifest
     // rehydrate → 派生 workflow/catalog 重绑 → 图层树规整。
@@ -242,6 +250,8 @@ class AppContext : public QObject
     MapVersionStore *m_versionStore = nullptr;
     MapVersionController *m_versionCtl = nullptr;
     FaultSetStore m_faultStore{QString(), nullptr}; // projectOpened 值重绑
+    metadata::WellSectionStore m_wellSectionStore; // #973 值成员，rebind 重绑
+    FaultSetStore m_wellSectionFaultStore{QString(), nullptr}; // #973 剖面第二实例，值重绑
     paleo::fault::FaultInterpretationController *m_faultCtl = nullptr;
     PaleoTaskService *m_taskSvc = nullptr;
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr; // A-W1 共享（Qt 父对象持有）

@@ -57,7 +57,7 @@ class WellSectionFenceWidget : public QWidget
     void setSections(const QVector<QStringList> &sections);
     // 换工程重绑存储（壳层调用；落库目标跟随新 project.sqlite）。well 节库
     // 与断层库同源换绑——两指针原子更新，rebuild 时各节工作流取到新实例
-    //（旧实例随换工程被壳层释放，悬垂转发即 UAF）。
+    //（实例归组装根值成员，换工程值重绑不换地址，#973 第二批）。
     void setStore(metadata::WellSectionStore *store,
                   FaultSetStore *faultStore);
     // 工程级剖面状态 + 视图同步（方向 69：深度域随工程落库 round-trip；

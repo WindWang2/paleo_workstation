@@ -115,35 +115,30 @@ void PaleoMainWindow::clearWellSectionStores()
   }
   pushLithoSelectionsToPrediction(); // 选择表已清空：预测回落默认仲裁
   if (m_wellSectionFence) m_wellSectionFence->setStore(nullptr, nullptr);
-  m_wellSectionStore.reset();
-  m_wellSectionFaultStore.reset();
+  m_wellSectionStore = nullptr;      // #973 第二批：非拥有，只摘指针不删库
+  m_wellSectionFaultStore = nullptr;
   if (m_wellSectionPanel)
     m_wellSectionPanel->setFaultsAvailable(false, tr("工程内无断层解释"));
 }
 
 bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *boundPath)
 {
-  if (!store || store->metaDbPath().isEmpty()) {
+  if (!store || store->metaDbPath().isEmpty() || !m_sharedWellSectionStore ||
+      !m_sharedWellSectionFaultStore) {
     clearWellSectionStores(); boundPath->clear(); return false;
   }
-  const bool sameProject = m_wellSectionStore && m_wellSectionFaultStore &&
-      *boundPath == store->metaDbPath() && m_wellSectionStore->isReadOnly() == store->isReadOnly();
+  // #973 第二批：两库由组装根（AppContext 值成员）随 projectOpened 重绑并打开，
+  // 主窗只接非拥有指针，不再自建；值成员地址稳定，重绑不悬空消费方指针。
+  m_wellSectionStore = m_sharedWellSectionStore;
+  m_wellSectionFaultStore = m_sharedWellSectionFaultStore;
   QString error;
-  if (!sameProject) {
-    clearWellSectionStores();
-    boundPath->clear();
-    auto sections = std::make_unique<metadata::WellSectionStore>(store->metaDbPath(), store);
-    auto faults = std::make_unique<FaultSetStore>(store->metaDbPath(), store);
-    sections->setReadOnly(store->isReadOnly()); faults->setReadOnly(store->isReadOnly());
-    if (!sections->open(&error) || !faults->open(&error)) {
-      QgsMessageLog::logMessage(tr("连井剖面编辑库打开失败：%1").arg(error), QStringLiteral("Paleo"));
-      return false;
-    }
-    m_wellSectionStore = std::move(sections);
-    m_wellSectionFaultStore = std::move(faults);
-    *boundPath = store->metaDbPath();
+  // 打开校验保持旧语义（open 幂等）：库打不开即绑定失败，不把失败读成「无存档」。
+  if (!m_wellSectionStore->open(&error) || !m_wellSectionFaultStore->open(&error)) {
+    QgsMessageLog::logMessage(tr("连井剖面编辑库打开失败：%1").arg(error), QStringLiteral("Paleo"));
+    clearWellSectionStores(); boundPath->clear(); return false;
   }
-  m_wellSectionWf->setFaultSetStore(m_wellSectionFaultStore.get());
+  *boundPath = store->metaDbPath();
+  m_wellSectionWf->setFaultSetStore(m_wellSectionFaultStore);
   paleo::fault::FaultSet probe;
   const bool has = m_wellSectionFaultStore->load(probe, &error) && probe.faultCount() > 0;
   m_wellSectionPanel->setFaultsAvailable(has, has ? QString() : tr("工程内无断层解释"));
@@ -157,7 +152,7 @@ bool PaleoMainWindow::bindWellSectionStores(PaleoProjectStore *store, QString *b
         }
     m_wellSectionBand->setWellLayer(wells, QStringLiteral("id"));
   }
-  if (m_wellSectionFence) m_wellSectionFence->setStore(m_wellSectionStore.get(), m_wellSectionFaultStore.get());
+  if (m_wellSectionFence) m_wellSectionFence->setStore(m_wellSectionStore, m_wellSectionFaultStore);
   // #213：剖面页的解释岩性资产选择（含整表恢复）→ 推给测井预测服务，预测输入
   // 的岩性与界面展示同源。连接只需建一次；恢复路径由
   // setLithoAssetSelections 的逐条广播触发（本函数先于恢复调用）。
@@ -518,8 +513,8 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
     m_workspaceDocuments->registerDocument(
         QStringLiteral("fence"), [this, wf, taskSvc, panel, saveSectionEdits]() -> QWidget * {
           auto *fence = createFence(m_previewDoc ? m_previewDoc->catalog() : nullptr,
-                                    m_selection, taskSvc, m_wellSectionStore.get(),
-                                    m_wellSectionFaultStore.get(),
+                                    m_selection, taskSvc, m_wellSectionStore,
+                                    m_wellSectionFaultStore,
                                     toChoices(wf->wellChoices()), panel,
                                     saveSectionEdits, this);
           if (!fence)

@@ -385,10 +385,10 @@ int main(int argc, char *argv[])
   if (auto *stratigraphy = window.findChild<StratigraphyWorkflow *>())
     QObject::connect(stratigraphy, &StratigraphyWorkflow::classificationChanged,
                      &ctx, &AppContext::refreshAnalysisResults);
-  // A-W1（#974）/ #973：注入组装根共享的预览门面与任务服务——主窗、数据
-  // 预览、剖面 dock、3D 浏览共用同一任务面与缓存；attachWorkflows 不再自建
-  // 重复的 256MiB 地震缓存，也不再自建测井计算批任务服务。
-  window.setSharedServices(ctx.previewDoc(), ctx.seismicTaskSvc(), ctx.petroPhysSvc()); window.setStorageGovernanceController(ctx.storageGovernance());
+  // A-W1（#974）/ #973：注入组装根共享的预览门面与任务服务——主窗、数据预览、剖面
+  // dock、3D 浏览共用同一任务面与缓存，不再自建重复缓存与剖面两库（第二批）。
+  window.setSharedServices(ctx.previewDoc(), ctx.seismicTaskSvc(), ctx.petroPhysSvc(),
+                           ctx.wellSectionStore(), ctx.wellSectionFaultStore()); window.setStorageGovernanceController(ctx.storageGovernance());
   window.attachWorkflows(ctx.predictionWf(), ctx.constraintWf(),
                          ctx.compositionWf(), ctx.validationWf(), ctx.importSvc(),
                          ctx.seismicLink(), ctx.processingSvc(), ctx.store(),

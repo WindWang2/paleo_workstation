@@ -606,9 +606,8 @@ bool AppContext::acquireProjectLock(const QString &projectDir, bool creating, QS
 
 void AppContext::closeProject()
 {
-  // 经工程服务关闭：发 projectAboutToClose（面板清状态、在途任务取消）→
-  // 清 QgsProject → projectClosed → releaseProjectSession()。工程服务已无
-  // 工程时直接释放会话资源（幂等）。
+  // 经工程服务关闭：发 projectAboutToClose（面板清状态、在途任务取消）→ 清 QgsProject
+  // → projectClosed → releaseProjectSession()。工程服务已无工程时直接释放会话资源（幂等）。
   const bool hadProject = m_projectSvc && !m_projectSvc->projectPath().isEmpty();
   if (m_projectSvc) m_projectSvc->closeProject();
   if (!hadProject)
@@ -643,6 +642,7 @@ void AppContext::releaseProjectSession()
     m_import->catalog()->setLockedReadOnly(true); // The previous catalog has no active write lock.
 
   // M-06: 显式重置断层解释与井位编排器，杜绝跨会话脏数据残留
+  resetWellSectionStores(); // #973 第二批：先松剖面两库的工程绑定
   if (m_faultCtl)
     m_faultCtl->reset();
   if (m_wellsitingWf) {
@@ -931,10 +931,9 @@ void AppContext::bindProjectOpened(const QString &qgzPath)
     }
   }
 
-  // goal/fault-interpretation：FaultSet 存储值重绑本工程 meta 库并
-  // 读回；工程有断层时切割镜像层上图（内存层由模型整刷）。
-  // catalog 角色：有 seismic_survey 实体及其地震体资产时挂上下文
-  //（首次写断层时 ensure "fault" 角色链接，幂等）。
+  // goal/fault-interpretation：FaultSet 存储值重绑本工程 meta 库并读回；工程有断层时
+  // 切割镜像层上图（内存层由模型整刷）。catalog 角色：有 seismic_survey 实体及其
+  // 地震体资产时挂上下文（首次写断层时 ensure "fault" 角色链接，幂等）。
   m_faultStore = FaultSetStore(metaPath, m_store);
   m_faultStore.setReadOnly(!writable); // 值重绑带回可写默认——重设
   QString faultStoreErr;
@@ -944,6 +943,7 @@ void AppContext::bindProjectOpened(const QString &qgzPath)
   QString faultErr;
   if (!m_faultCtl->reload(&faultErr))
     qWarning() << "AppContext: fault set reload failed" << faultErr;
+  rebindWellSectionStores(metaPath, writable); // #973 第二批：剖面两库同款值重绑
 
   // 方向34：布井方案集存储值重绑本工程 meta 库；编排器接上
   // catalog（planned 实体）与 store。

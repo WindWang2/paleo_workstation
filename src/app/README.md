@@ -4,19 +4,21 @@
 
 ## 现状与棘轮
 
-历史原因，`src/ui` 仍有 22 处以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这 22 处：
+历史原因，`src/ui` 仍有 17 处以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这 17 处：
 
 - 新增 `new *Workflow|Service|Controller|Store` 在 `src/ui` 即红（含带命名空间限定的写法，如 `new seismic::SeismicTaskService`；`composition_root_selftest` 钉住这一形态）；
 - 删除一处后必须同步下调基线（只减不增）；
 - 新功能需要业务对象时，优先在 `AppContext` 创建并经 `setSharedServices` / `attach*` 注入。
 
-闸门边界：只数 `new` 表达式（含命名空间限定名；注释与字符串里的字样不算）。`std::make_unique` / `std::make_shared` 与栈构造不在闸内——`src/ui` 现有 11 处（`make_unique` 4 处、栈构造 7 处），扩闸前要先定这些存量是登记初冻还是先迁出。
+闸门边界（2026-12-10 第二批扩闸）：数 `new` 表达式与 `std::make_unique` / `std::make_shared`；视图自有类豁免须同时满足「定义在 `src/ui`」与「在评审白名单内」（`WellCompositeStore`、`ConstraintDrawController` 等 6 个）；白名单之外的 `src/ui` 新定义业务类照计，仅前置声明在 `src/ui`、定义在别层的仍算；找不到定义的保守计违规。栈构造的临时对象不在闸内（`src/ui` 现有 7 处，同步即用即毁、无生命周期问题，属「视图直接调业务 API」的另一类收敛，另列）。
+
+2026-12-10（#973 第二批）：`WellSectionStore` / 剖面用 `FaultSetStore` 迁为 `AppContext` 值成员，随 `projectOpened` 重绑、关闭会话复位，主窗改持非拥有指针不再自建；`WellTopsEditorWorkflow` 改经 workflow 层工厂 `WellTopsEditorWorkflow::create` 创建（对话框级会话对象所有权不变，构造表达式移出视图）。基线 22 → 17 条：5 处被点名的类本就定义在 src/ui（ConstraintDrawController 等），属视图自有类型，按新口径合法收缩。
 
 2026-12-10（#973 第一批）：`SeismicTaskService` / `PetroPhysTaskService` 的窗口自建兜底已移除，两服务由 `AppContext` 持有并经 `setSharedServices` 注入；窗口未收到注入时不再自建：测井计算面板禁用，地震体装载与剖面提取入口不接线（剖面设置框此时提示「工区未找到可加载的地震体」，不单独区分原因）。
 
 ## 目标
 
-1. 共享服务（PreviewDocService、SeismicTaskService、PetroPhysTaskService、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；
+1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；
 2. 视图只接收窄接口或 `std::function` 回调；
 3. 移除 `WellCompositePanel::setSelectionContextProvider` / `setFaciesWorkflowFactory` 等进程级静态注入；
 4. 用 `tst_aiwiring` / 组装根测试覆盖“无主窗也能构建业务依赖图”。

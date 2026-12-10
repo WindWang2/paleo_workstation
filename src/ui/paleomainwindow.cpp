@@ -251,8 +251,8 @@ PaleoMainWindow::~PaleoMainWindow()
     delete m_sectionCaptureTool;
     m_sectionCaptureTool = nullptr;
   }
-  // #1003：剖面编辑/断层两库是 unique_ptr 成员（非 QObject），随本析构回收，
-  // 换工程重绑走 reset。这里不再手工 delete。
+  // #1003/#973 第二批：剖面编辑/断层两库归组装根（AppContext 值成员），本窗
+  // 只持非拥有指针，换工程由组装根值重绑；析构无需处理。
 }
 
 void PaleoMainWindow::applyCurrentPageProfile()

@@ -16,6 +16,12 @@
 
 #include <algorithm>
 
+std::unique_ptr<WellTopsEditorWorkflow> WellTopsEditorWorkflow::create(
+    DataCatalog *catalog, const QString &projectDir)
+{
+  return std::make_unique<WellTopsEditorWorkflow>(catalog, projectDir);
+}
+
 namespace
 {
 using paleo::workflow_detail::setError;

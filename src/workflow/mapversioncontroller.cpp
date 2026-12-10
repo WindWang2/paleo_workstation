@@ -13,6 +13,7 @@
 #include "../io/timedeptool.h"
 #include "../io/wellfileparsers.h"
 #include "../catalog/datacatalog.h"
+#include "../catalog/catalogversionunit.h"
 #include "../metadata/layermanifest.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/qgislayerservice.h"
@@ -42,6 +43,39 @@
 namespace
 {
 using paleo::workflow_detail::setError;
+
+// #972：证据层的分析层段身份随证据一并冻结。逐层解析目录版本的 unitSelection
+// 血统：一致 → 地图版本带 unit_selection（可追溯到有效层段）；分属不同层段或
+// 血统损坏 → 只披露 unit_conflicts，不拒绝——已退役版本与真正的层段冲突共用
+// 同一个不一致标志，界线名约束图和无层段的旧版本必须继续可保存。
+struct FrozenUnits
+{
+  paleo::strat::UnitSelection unit;
+  QVariantList conflicts;
+
+  void add( const DataCatalog *catalog, const CatalogVersion &version, const QString &layerId )
+  {
+    bool inconsistent = false;
+    const auto resolved = analysisResultUnitSelection( catalog, version, &inconsistent );
+    // 无层段的证据层（旧版本）不构成冲突：只有两边都有层段且不同才算。
+    if ( inconsistent || ( unit.isValid() && resolved.isValid() && !( unit == resolved ) ) )
+    {
+      conflicts << QVariantMap{{"layer_id", layerId}, {"version_id", version.id},
+                               {"reason", inconsistent ? "inconsistent" : "conflict"}};
+      return;
+    }
+    if ( !unit.isValid() )
+      unit = resolved;
+  }
+
+  void freeze( QVariantMap *provenance ) const
+  {
+    if ( unit.isValid() && conflicts.isEmpty() )
+      provenance->insert( "unit_selection", paleo::strat::toMap( unit ) );
+    if ( !conflicts.isEmpty() )
+      provenance->insert( "unit_conflicts", conflicts );
+  }
+};
 } // namespace
 
 MapVersionController::MapVersionController( MapVersionStore *store, QgisLayerService *layers,
@@ -141,6 +175,7 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
   // #438：成果目录 Blocking / 损坏证据校验必须在 commitChanges / undo 清空之前。
   // 失败时编辑缓冲与撤销栈保持原样，map_versions 也不写新行。
   QVariantList versionSnapshots;
+  FrozenUnits units; // #972：证据层的分析层段身份
   if (m_catalog) {
     QHash<QString, CatalogVersion> byLayer;
     for (const auto &version : m_catalog->versions()) {
@@ -172,10 +207,12 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
       versionSnapshots << QVariantMap{{"layer_id", decl.layerId}, {"version_id", version.id},
                                      {"asset_id", version.assetId}, {"sha256", version.sha256},
                                      {"evidence", map}, {"stale", version.extra.value("stale")}};
+      units.add( m_catalog, version, decl.layerId );
     }
   }
   frozenProvenance.insert("evidence_snapshot", versionSnapshots);
   frozenProvenance.insert("catalog_bound", !versionSnapshots.isEmpty());
+  units.freeze( &frozenProvenance ); // #972
   if (!featurePrevalidated)
     frozenProvenance.insert("cited_sources", scan.citedSources(m_catalog));
   if (!droppedLayers.isEmpty())

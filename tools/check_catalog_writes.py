@@ -25,6 +25,46 @@ MUTATORS = (
 )
 PATTERNS = tuple(re.compile(r"->\s*%s\s*\(" % name) for name in MUTATORS)
 
+# #977 第一批查询边界：datapreview 是「只读预览」子树，已完成 CatalogQuery
+# 迁移。这里的禁令不是「不许读 catalog」，而是不许重新拿回可写能力：
+#   * 非 const DataCatalog*/& 或 QPointer<DataCatalog> 作为成员/参数/局部类型；
+#   * 直接调用 PreviewDocService::catalog()（视图读路径应走 catalogQuery()；
+#     确需写时必须像 OfficePreviewSession::commitEdit(m_doc, ...) 一样把意图
+#     交给 workflow，而不是把可写指针带进视图）。
+# const DataCatalog* 本身没有写能力，暂不硬禁；新代码优先 CatalogQuery（带
+# 生命周期置空语义）。后续子树迁移后把目录追加进 QUERY_BOUNDARY_ROOTS。
+QUERY_BOUNDARY_ROOTS = ("src/ui/datapreview",)
+QUERY_ACCESSOR = re.compile(r"->\s*catalog\s*\(\s*\)")
+QUERY_POINTER = re.compile(r"\b(const\s+)?DataCatalog\s*[*&]")
+QUERY_QPOINTER = re.compile(r"\bQPointer\s*<\s*(const\s+)?DataCatalog\s*>")
+
+
+def query_boundary_violation(line):
+    if QUERY_ACCESSOR.search(line):
+        return True
+    match = QUERY_POINTER.search(line)
+    if match and not match.group(1):
+        return True
+    match = QUERY_QPOINTER.search(line)
+    return bool(match and not match.group(1))
+
+
+def scan_query_boundary(root=ROOT):
+    problems = []
+    for relative in QUERY_BOUNDARY_ROOTS:
+        base = root / relative
+        if not base.exists():
+            continue
+        sources = sorted(path for pattern in ("*.cpp", "*.h") for path in base.rglob(pattern))
+        for path in sources:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for number, line in enumerate(text.splitlines(), 1):
+                if line.lstrip().startswith("//"):
+                    continue
+                if query_boundary_violation(line):
+                    problems.append(f"{path.relative_to(root).as_posix()}:{number}: {line.strip()}")
+    return problems
+
 
 def scan(root=ROOT):
     problems = []
@@ -43,12 +83,18 @@ def scan(root=ROOT):
 
 def run(root=ROOT):
     problems = scan(root)
-    if problems:
-        print(f"FAIL 视图层直接写 DataCatalog：{len(problems)} 处")
-        for item in problems[:40]:
-            print("  -", item)
+    boundary = scan_query_boundary(root)
+    if problems or boundary:
+        if problems:
+            print(f"FAIL 视图层直接写 DataCatalog：{len(problems)} 处")
+            for item in problems[:40]:
+                print("  -", item)
+        if boundary:
+            print(f"FAIL 已迁移预览子树重新拿可写 catalog 能力：{len(boundary)} 处")
+            for item in boundary[:40]:
+                print("  -", item)
         return 1
-    print("catalog-writes：视图层未发现直接写 DataCatalog")
+    print("catalog-writes：视图层未发现直接写 DataCatalog；datapreview 查询边界干净")
     return 0
 
 
@@ -84,6 +130,30 @@ def selftest():
         expect(len(scan(root)) == 1, "视图头文件里的内联写调用也应被打红")
         header_sample.unlink()
         expect(not scan(root), "注释行 / 查询面 / 门面调用不应被打红")
+
+        preview_dir = root / "src/ui/datapreview"
+        preview_dir.mkdir(parents=True)
+        preview_sample = preview_dir / "sample.cpp"
+        preview_sample.write_text(
+            "  auto *cat = m_doc->catalog();\n"
+            "  DataCatalog *raw = nullptr;\n"
+            "  const DataCatalog *readOnly = nullptr;\n"
+            "  DataCatalog &ref = *raw;\n"
+            "  QPointer<DataCatalog> member;\n"
+            "  QPointer<const DataCatalog> readOnlyMember;\n"
+            "  const CatalogQuery query = m_doc->catalogQuery();\n"
+            "  // m_doc->catalog()\n",
+            encoding="utf-8")
+        boundary = scan_query_boundary(root)
+        expect(len(boundary) == 4,
+               f"预览边界合成树应报 4 处，实报 {len(boundary)}：{boundary}")
+        preview_sample.write_text(
+            "  const DataCatalog *readOnly = nullptr;\n"
+            "  QPointer<const DataCatalog> readOnlyMember;\n"
+            "  const CatalogQuery query = m_doc->catalogQuery();\n"
+            "  OfficePreviewSession::commitEdit(m_doc, asset, parent, saved, &error);\n",
+            encoding="utf-8")
+        expect(not scan_query_boundary(root), "CatalogQuery / const 读指针 / workflow 命令调用不应触发预览边界")
     if ok:
         print("catalog-writes selftest：OK")
     return 0 if ok else 1

@@ -10,8 +10,9 @@
 
 #include <functional>
 
+#include "../../catalog/catalogquery.h" // #977：同目录组图只读目录查询
+
 class QWidget;
-class DataCatalog;
 struct CatalogVersion;
 
 // ui/datapreview/previewmapstates — 预览地图页的状态页与会话记忆
@@ -50,7 +51,7 @@ QPair<QString, QString> stageGeorefPairIfNeeded( const QString &imagePath,
 // resolveAbs 把版本解析成绝对路径（调用方持 PreviewDocService 门面）。
 // 返回 (assetId, displayName) 列表，不含 anchorPath 自身。
 QVector<QPair<QString, QString>> siblingMappableAssets(
-    DataCatalog *catalog, const QString &anchorPath,
+    CatalogQuery catalog, const QString &anchorPath,
     const std::function<QString( const CatalogVersion & )> &resolveAbs );
 
 // 可支持的预览类型清单（D2.12 文案用）。

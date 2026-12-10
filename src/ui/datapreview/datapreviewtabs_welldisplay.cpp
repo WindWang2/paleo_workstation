@@ -224,7 +224,7 @@ DataPreviewTabs::WellDisplayOpenFacts DataPreviewTabs::openCurveViewSync(const Q
     m_wellDisplayOpenTarget = previousTarget;
   });
   Q_UNUSED(restoreDepth);
-  DataCatalog *cat = m_doc->catalog();
+  CatalogQuery cat = m_doc->catalogQuery();
   if (m_chosenVersionOfAsset.value(assetId) != versionId)
   {
     // 版本切换：取消旧世代并释放旧句柄（openVersion 同口径），旧视图代次作废。

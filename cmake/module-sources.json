@@ -626,6 +626,10 @@
     "src/ui/seismicsection/timedepthalignmentdialog.cpp",
     "src/ui/seismicsection/timedepthalignmentdialog.h"
   ],
+  "paleo_ui_shortcuts": [
+    "src/ui/shortcuts/shortcutcatalog.cpp",
+    "src/ui/shortcuts/shortcutcatalog.h"
+  ],
   "paleo_ui_theme": [
     "src/ui/paleotheme.cpp",
     "src/ui/paleotheme.h"
@@ -794,7 +798,24 @@
     "src/workflow/wellpredictionreview.cpp",
     "src/workflow/wellsectionexport.cpp",
     "src/workflow/wellsectionworkflow.cpp",
+    "src/workflow/wellsectionworkflow_previewdoc.cpp",
     "src/workflow/welltrajectorylayer.cpp"
+  ],
+  "paleo_workflow_dataops": [
+    "src/workflow/dataopscommandservice.cpp",
+    "src/workflow/dataopscommandservice.h",
+    "src/workflow/dataopscommandservice_catalog.cpp",
+    "src/workflow/dataopscommandservice_entities.cpp",
+    "src/workflow/dataopscommandservice_sidecars.cpp",
+    "src/workflow/dataopscommandservice_undo.cpp"
+  ],
+  "paleo_workflow_llmdiagnostics": [
+    "src/workflow/llmconnectiondiagnostics.cpp",
+    "src/workflow/llmconnectiondiagnostics.h",
+    "src/workflow/llmdiagnosticreport.cpp",
+    "src/workflow/llmdiagnosticreport.h",
+    "src/workflow/llmmodelinventory.cpp",
+    "src/workflow/llmmodelinventory.h"
   ],
   "paleo_workflow_stratigraphy": [
     "src/workflow/stratigraphygeometry.cpp",
@@ -814,25 +835,5 @@
     "src/workflow/stratigraphyworkflow_templates.cpp",
     "src/workflow/stratigraphyworkflow_versions.cpp",
     "src/workflow/stratigraphyworkflow_web.cpp"
-  ],
-  "paleo_workflow_dataops": [
-    "src/workflow/dataopscommandservice.cpp",
-    "src/workflow/dataopscommandservice.h",
-    "src/workflow/dataopscommandservice_catalog.cpp",
-    "src/workflow/dataopscommandservice_entities.cpp",
-    "src/workflow/dataopscommandservice_sidecars.cpp",
-    "src/workflow/dataopscommandservice_undo.cpp"
-  ],
-  "paleo_workflow_llmdiagnostics": [
-    "src/workflow/llmconnectiondiagnostics.cpp",
-    "src/workflow/llmconnectiondiagnostics.h",
-    "src/workflow/llmdiagnosticreport.cpp",
-    "src/workflow/llmdiagnosticreport.h",
-    "src/workflow/llmmodelinventory.cpp",
-    "src/workflow/llmmodelinventory.h"
-  ],
-  "paleo_ui_shortcuts": [
-    "src/ui/shortcuts/shortcutcatalog.cpp",
-    "src/ui/shortcuts/shortcutcatalog.h"
   ]
 }

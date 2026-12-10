@@ -56,7 +56,7 @@ LayerT *pinPreviewCrsToLayer(PreviewMapPage *page, LayerT *layer)
 
 namespace
 {
-  QVariantList previewFacies(const DataCatalog *catalog, const CatalogAsset &asset,
+  QVariantList previewFacies(CatalogQuery catalog, const CatalogAsset &asset,
                              const CatalogVersion &version)
   {
     const auto frozen = version.extra.value(QStringLiteral("facies")).toList();
@@ -104,7 +104,7 @@ namespace
 } // namespace
 
 QWidget *DataPreviewTabs::buildMapProductContent(
-    DataCatalog *cat, const CatalogAsset &asset, const CatalogVersion &v,
+    CatalogQuery cat, const CatalogAsset &asset, const CatalogVersion &v,
     const QString &abs, const QString &assetId, QWidget *host, QVBoxLayout *lay)
 {
   const QString layerType = v.extra.value(QStringLiteral("source_type"), v.extra.value(QStringLiteral("layer_type"))).toString();

@@ -19,7 +19,7 @@ using namespace paleo::datapreview_detail;
 // buildContent 的 wellFilterable 分支（well_head/well_stratification/time_depth）
 // 析出（方向97）：单井直滤/死胡同文案/多井下拉框语义逐字节不变。
 QWidget *DataPreviewTabs::buildWellFilteredContent(
-    DataCatalog *cat, const CatalogAsset &asset, const QString &abs,
+    CatalogQuery cat, const CatalogAsset &asset, const QString &abs,
     const QString &assetId, const QVector<QPair<QString, QString>> &wells,
     QWidget *host, QVBoxLayout *lay)
 {
@@ -290,7 +290,7 @@ QWidget *DataPreviewTabs::buildWellBody(const CatalogAsset &asset, const QString
     const QString status =
         wellEntityId.isEmpty()
             ? QString()
-            : m_doc->catalog()->entityById(wellEntityId).coordinateStatus;
+            : m_doc->catalogQuery()->entityById(wellEntityId).coordinateStatus;
     // T27：坐标状态中文化 + text-muted（计划 §4：这些状态仍用 #5D6E80）。
     addField(tr("坐标状态"), coordinateStatusText(status), false, true);
     grid->addStretch(1);
@@ -302,7 +302,7 @@ QWidget *DataPreviewTabs::buildWellBody(const CatalogAsset &asset, const QString
       if (r.x > -99990.0 && r.y > -99990.0) // 坐标哨兵过滤
         addMemoryPoint(wellsVl, r.x, r.y, r.name,
                        (rec && matchWell(r.name)) ? QStringLiteral("highlight")
-                         : QStringLiteral("well"), uniqueWellPointId(m_doc->catalog(), r.name));
+                         : QStringLiteral("well"), uniqueWellPointId(m_doc->catalogQuery(), r.name));
     stylePointLayer(wellsVl, true);
     auto *mapPage = new PreviewMapPage(holder);
     mapPage->setTaskService(m_doc ? m_doc->taskService() : nullptr);

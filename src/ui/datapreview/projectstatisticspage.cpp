@@ -138,7 +138,7 @@ void clearGrid(QGridLayout *grid, QVector<QWidget *> &cards)
 }
 } // namespace
 
-ProjectStatisticsPage::ProjectStatisticsPage(DataCatalog *catalog, PreviewDocService *doc,
+ProjectStatisticsPage::ProjectStatisticsPage(CatalogQuery catalog, PreviewDocService *doc,
                                              QWidget *parent)
     : QWidget(parent), m_catalog(catalog), m_doc(doc)
 {
@@ -228,7 +228,7 @@ ProjectStatisticsPage::ProjectStatisticsPage(DataCatalog *catalog, PreviewDocSer
   timer->setInterval(100);
   connect(timer, &QTimer::timeout, this, &ProjectStatisticsPage::refresh);
   if (catalog)
-    connect(catalog, &DataCatalog::changed, timer, qOverload<>(&QTimer::start));
+    connect(catalog.get(), &DataCatalog::changed, timer, qOverload<>(&QTimer::start));
   refresh();
 }
 

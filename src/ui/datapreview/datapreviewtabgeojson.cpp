@@ -111,7 +111,7 @@ using namespace paleo::datapreview_detail;
 // 丢弃的 page 形参同名但无关，故本函数签名不收它。
 
 QWidget *DataPreviewTabs::buildGeoJsonContent(
-    DataCatalog *cat, const CatalogAsset &asset, const CatalogVersion &v,
+    CatalogQuery cat, const CatalogAsset &asset, const CatalogVersion &v,
     const QString &abs, const QString &assetId, QWidget *host, QVBoxLayout *lay)
 {
   // 矢量层（私有，不进 QgsProject）——先建层再取属性键：大文件路径的键集合

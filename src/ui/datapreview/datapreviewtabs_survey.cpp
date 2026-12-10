@@ -53,7 +53,7 @@ void DataPreviewTabs::openProjectDashboard()
   if (auto *existing = m_pageOfAsset.value(key)) {
     focusPage(key, existing); return;
   }
-  auto *page = new ProjectStatisticsPage(m_doc ? m_doc->catalog() : nullptr, m_doc, this);
+  auto *page = new ProjectStatisticsPage(m_doc ? m_doc->catalogQuery() : CatalogQuery(), m_doc, this);
   connect(page, &ProjectStatisticsPage::surveyMapRequested, this, &DataPreviewTabs::openSurveyArea);
   m_pageOfAsset.insert(key, page);
   showPageAsDocument(key, page, tr("工区看板"), true,
@@ -291,9 +291,9 @@ QWidget *DataPreviewTabs::buildSurveyAreaContent(QWidget *page)
 QgsRectangle DataPreviewTabs::loadSurveyWells(QgsVectorLayer *wellsVl)
 {
   QgsRectangle extent;
-  if (!m_doc || !m_doc->catalog())
+  if (!m_doc || !m_doc->catalogQuery())
     return extent;
-  for (const CatalogEntity &well : m_doc->catalog()->entities(QStringLiteral("well")))
+  for (const CatalogEntity &well : m_doc->catalogQuery()->entities(QStringLiteral("well")))
   {
     if (!well.hasSurface || !std::isfinite(well.surfaceX) || !std::isfinite(well.surfaceY))
       continue;
@@ -310,9 +310,9 @@ void DataPreviewTabs::wireWellNavigation(PreviewMapPage *page, QgsVectorLayer *l
   WellPointNavigation::install(page->mapCanvas()->canvas(), layer,
       {tools->tool(PreviewMapToolManager::kPan), tools->tool(PreviewMapToolManager::kIdentify)},
       [this](const QString &id) {
-    if (!m_doc || m_doc->catalog()->entityById(id).entityType != "well") return;
+    if (!m_doc || m_doc->catalogQuery()->entityById(id).entityType != "well") return;
     emit wellSelected(id);
-    const auto links = m_doc->catalog()->linksForEntity(id);
+    const auto links = m_doc->catalogQuery()->linksForEntity(id);
     // 井位点击首选测井道图；无测井时依次回退井头、分层、时深。
     for (const auto &role : {QStringLiteral("well_log"), QStringLiteral("well_head"), QStringLiteral("tops"), QStringLiteral("time_depth")})
       for (const auto &link : links)

@@ -324,8 +324,8 @@ void DataPreviewTabs::attachDoc(PreviewDocService *doc)
   if (m_doc)
     disconnect(m_doc, nullptr, this, nullptr);
   if (m_catalogForTitles)
-    disconnect(m_catalogForTitles, nullptr, this, nullptr);
-  m_catalogForTitles = nullptr;
+    disconnect(m_catalogForTitles.get(), nullptr, this, nullptr);
+  m_catalogForTitles.clear();
   m_doc = doc;
   if (!m_doc)
     return;
@@ -390,9 +390,9 @@ void DataPreviewTabs::attachDoc(PreviewDocService *doc)
   // B 包 staleness-lite：stale 标记可能来自其它标签的 sha 复验或上游版本
   // 取代——catalog 任一变更后重算已开标签的「过时」徽标（GUI 线程直连，
   // 不必重建标签）。换绑服务时先断旧 catalog（上面已断）。
-  m_catalogForTitles = m_doc->catalog();
+  m_catalogForTitles = m_doc->catalogQuery();
   if (m_catalogForTitles)
-    connect(m_catalogForTitles, &DataCatalog::changed, this, [this]() {
+    connect(m_catalogForTitles.get(), &DataCatalog::changed, this, [this]() {
       for (auto it = m_pageOfAsset.constBegin(); it != m_pageOfAsset.constEnd(); ++it)
         updateTabTitle(it.key());
     });
@@ -583,7 +583,7 @@ QWidget *DataPreviewTabs::failureState(const QString &assetId, const QString &re
 {
   // §4 失败态：「读取失败」+原因+文件名+「重试」。重试 = 重建该标签。
   const QString name =
-      m_doc ? m_doc->catalog()->assetById(assetId).displayName : assetId;
+      m_doc ? m_doc->catalogQuery()->assetById(assetId).displayName : assetId;
   auto *box = new QWidget(parent);
   auto *l = new QVBoxLayout(box);
   l->setContentsMargins(0, 0, 0, 0);
@@ -607,7 +607,7 @@ void DataPreviewTabs::focusWellIfNeeded(const QString &assetId, QWidget *page)
   // §4：well_head 标签的选中井在地图上高亮。多井标签只报该标签已选中的井
   // ——没有选中就不报，绝不拿第一条链接糊弄（m_wellEntityOfAsset 在
   // 唯一已决井/下拉框选择时写入）。
-  const CatalogAsset asset = m_doc->catalog()->assetById(assetId);
+  const CatalogAsset asset = m_doc->catalogQuery()->assetById(assetId);
   if (asset.type != QLatin1String("well_head"))
     return;
   const QString wellId = m_wellEntityOfAsset.value(assetId);
@@ -627,10 +627,10 @@ void DataPreviewTabs::updateTabTitle(const QString &assetId)
   if (idx < 0 && !m_documents)
     return;
   const CatalogVersion shown = !m_doc ? CatalogVersion()
-      : m_chosenVersionOfAsset.value(assetId).isEmpty() ? m_doc->catalog()->currentVersion(assetId)
+      : m_chosenVersionOfAsset.value(assetId).isEmpty() ? m_doc->catalogQuery()->currentVersion(assetId)
       : m_doc->versionForPreview(m_chosenVersionOfAsset.value(assetId));
   QString title =
-      m_doc ? m_doc->catalog()->assetById(assetId).displayName : assetId;
+      m_doc ? m_doc->catalogQuery()->assetById(assetId).displayName : assetId;
   const QString mapTitle = paleo::ui_detail::mapOutputTitle(shown);
   if (!mapTitle.isEmpty())
     title = shown.fileName.isEmpty() ? mapTitle : mapTitle + QStringLiteral(" · ") + shown.fileName;
@@ -694,7 +694,7 @@ void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
     }
     delete it;
   }
-  const QString name = m_doc->catalog()->assetById(assetId).displayName;
+  const QString name = m_doc->catalogQuery()->assetById(assetId).displayName;
   QLabel *loading = loadingLabel(name.isEmpty() ? assetId : name, page);
   pageLay->addWidget(loading, 1);
   loading->repaint(); // 「正在读取」先可见，随后同步读
@@ -717,7 +717,7 @@ void DataPreviewTabs::openAsset(const QString &assetId)
     focusWellIfNeeded(assetId, existing);
     return;
   }
-  DataCatalog *catalog = m_doc->catalog();
+  CatalogQuery catalog = m_doc->catalogQuery();
   if (!catalog || !catalog->isOpen() || catalog->assetById(assetId).id.isEmpty() ||
       catalog->currentVersion(assetId).id.isEmpty())
     return;
@@ -780,8 +780,8 @@ void DataPreviewTabs::openAssetForWell(const QString &assetId, const QString &we
   if (!wellId.isEmpty())
   {
     m_wellEntityOfAsset[assetId] = wellId;
-    if (m_doc->catalog())
-      m_titleSuffixOfAsset[assetId] = m_doc->catalog()->entityById(wellId).name;
+    if (m_doc->catalogQuery())
+      m_titleSuffixOfAsset[assetId] = m_doc->catalogQuery()->entityById(wellId).name;
   }
   openAsset(assetId);
   QWidget *page = m_pageOfAsset.value(assetId);

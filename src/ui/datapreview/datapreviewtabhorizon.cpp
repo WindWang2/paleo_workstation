@@ -110,7 +110,7 @@ using namespace paleo::datapreview_detail;
 // 但无关），故本函数签名里不收它。
 
 QWidget *DataPreviewTabs::buildHorizonContent(
-    DataCatalog *cat, const CatalogAsset &asset, const CatalogVersion &v,
+    CatalogQuery cat, const CatalogAsset &asset, const CatalogVersion &v,
     const QString &assetId, const QString &linkedBoundary,
     QWidget *host, QVBoxLayout *lay)
 {
@@ -550,7 +550,7 @@ QWidget *DataPreviewTabs::buildRawHorizonContent(
   auto *status = caption8(tr("正在读取原始层位…"), host);
   layout->addWidget(status);
   const QString source = m_doc->absolutePathForVersion(version);
-  const QString cacheAsset = PreviewRenderCache::projectAssetKey(m_doc->catalog()->projectDir(), assetId);
+  const QString cacheAsset = PreviewRenderCache::projectAssetKey(m_doc->catalogQuery()->projectDir(), assetId);
   m_doc->requestHorizonPreview(source, host,
       [this, host, layout, status, source, assetId, version, cacheAsset](const PreviewDocService::HorizonPreview &result) {
     if (!result.error.isEmpty()) {

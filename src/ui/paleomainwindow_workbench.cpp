@@ -94,6 +94,7 @@
 //   - 命令分发 lambda 链 → workbench/mappingworkbenchcommandcontroller（#749，原 _commands.cpp）
 //   - 图例/上图/参考窗（显示编排域）→ 下方三个工厂（留在本 TU，含
 //     Qt::white 纸面色 token 例外所在行）
+//   （后续拆分）未保存编辑收口 resolve*Drafts/Edits → _unsaved.cpp（ui_size 闸）
 // ---------------------------------------------------------------------------
 
 namespace {
@@ -548,7 +549,7 @@ void PaleoMainWindow::attachMappingEntries(MappingWorkbench *workbench, MappingW
       connect(this, &PaleoMainWindow::projectReadOnlyChanged, newMap, updateNewMap);
       updateNewMap();
       bindActionCommand(newMap, spec.commandId, [page = QPointer<MappingWorkbenchPage>(page)](const QVariantMap &) {
-        if (page) emit page->commandRequested(QStringLiteral("newMap"), {{"horizon", page->horizon()}});
+        if (page) page->requestCommand(QStringLiteral("newMap"), {{"horizon", page->horizon()}});
       });
       panel->addLargeAction(newMap);
       panel->moveAction(panel->actionIndex(newMap), 0);
@@ -947,56 +948,3 @@ void PaleoMainWindow::attachClusterInspector(MappingWorkbench *workbench, const 
   }
 }
 
-bool PaleoMainWindow::resolveClusterDrafts() {
-  auto *panel = findChild<ClusterPatchInspector *>();
-  return !panel || panel->resolveDrafts();
-}
-
-bool PaleoMainWindow::resolveFaciesDrafts() {
-  const auto pages = findChildren<MappingWorkbenchPage *>();
-  for (auto *page : pages)
-    if (page && !page->resolveFaciesDrafts())
-      return false;
-  return true;
-}
-
-bool PaleoMainWindow::resolveCompositeEdits() {
-  QList<WellComposite::WellCompositePanel *> dirty;
-  for (auto *panel : findChildren<WellComposite::WellCompositePanel *>())
-    if (panel && panel->hasUnsavedDerivedEdits())
-      dirty << panel;
-  if (dirty.isEmpty())
-    return true;
-  const auto choice = PaleoNotify::askSaveDiscard(
-      this, PaleoNotify::AskIcon::Question, tr("TOP 编辑尚未保存"),
-      tr("有 %1 个井预览包含未保存的 TOP 编辑。").arg(dirty.size()),
-      tr("保存派生"), tr("放弃"), tr("取消"));
-  if (choice == PaleoNotify::SaveChoice::Cancel)
-    return false;
-  if (choice == PaleoNotify::SaveChoice::Save)
-    for (auto *panel : dirty)
-      if (!panel->saveDerived())
-        return false;
-  return true;
-}
-
-bool PaleoMainWindow::resolveInterpretationEdits() {
-  auto *dock = m_seismicSectionDock;
-  if (!dock || !dock->hasUnsavedInterpretation())
-    return true;
-  const auto choice = PaleoNotify::askSaveDiscard(
-      this, PaleoNotify::AskIcon::Warning, tr("地震解释尚未保存"),
-      tr("剖面拾取未能写入磁盘。关闭或切换工程前是否重试保存？"),
-      tr("保存"), tr("放弃"), tr("取消"));
-  if (choice == PaleoNotify::SaveChoice::Cancel)
-    return false;
-  if (choice == PaleoNotify::SaveChoice::Save) {
-    QString err;
-    if (!dock->saveInterpretationSession(&err)) {
-      PaleoNotify::warning(this, tr("会话保存失败"),
-                           err.isEmpty() ? tr("解释拾取仍未写入。") : err);
-      return false;
-    }
-  }
-  return true;
-}

@@ -1,0 +1,68 @@
+// 层：视图
+// paleomainwindow_unsaved — 未保存编辑的收口询问：切工程 / 关闭前依次结算簇补丁
+// 草稿、相图草稿、井预览 TOP 编辑与地震解释会话（由 paleomainwindow.cpp 的保存
+// 守卫逐项调用）。四个 resolve* 函数逐字平移自 paleomainwindow_workbench.cpp，
+// 行为守恒——#1185 接入簇补丁检查器后该文件到 1002 行，超 ui_size 闸 1000 行
+// 上限。这段不碰画布，故不随 workbench 的 Qgs 直连入册。私有成员访问经
+// paleomainwindow.h 的成员函数声明（同 #473 拆分段先例）。
+#include "paleomainwindow.h"
+
+#include "notifications/paleonotify.h"
+#include "pages/mappingworkbenchpage.h"
+#include "seismicsection/seismicsectiondockwidget.h"
+#include "wellcomposite/wellcompositepanel.h"
+#include "workbench/clusterpatchinspector.h"
+
+bool PaleoMainWindow::resolveClusterDrafts() {
+  auto *panel = findChild<ClusterPatchInspector *>();
+  return !panel || panel->resolveDrafts();
+}
+
+bool PaleoMainWindow::resolveFaciesDrafts() {
+  const auto pages = findChildren<MappingWorkbenchPage *>();
+  for (auto *page : pages)
+    if (page && !page->resolveFaciesDrafts())
+      return false;
+  return true;
+}
+
+bool PaleoMainWindow::resolveCompositeEdits() {
+  QList<WellComposite::WellCompositePanel *> dirty;
+  for (auto *panel : findChildren<WellComposite::WellCompositePanel *>())
+    if (panel && panel->hasUnsavedDerivedEdits())
+      dirty << panel;
+  if (dirty.isEmpty())
+    return true;
+  const auto choice = PaleoNotify::askSaveDiscard(
+      this, PaleoNotify::AskIcon::Question, tr("TOP 编辑尚未保存"),
+      tr("有 %1 个井预览包含未保存的 TOP 编辑。").arg(dirty.size()),
+      tr("保存派生"), tr("放弃"), tr("取消"));
+  if (choice == PaleoNotify::SaveChoice::Cancel)
+    return false;
+  if (choice == PaleoNotify::SaveChoice::Save)
+    for (auto *panel : dirty)
+      if (!panel->saveDerived())
+        return false;
+  return true;
+}
+
+bool PaleoMainWindow::resolveInterpretationEdits() {
+  auto *dock = m_seismicSectionDock;
+  if (!dock || !dock->hasUnsavedInterpretation())
+    return true;
+  const auto choice = PaleoNotify::askSaveDiscard(
+      this, PaleoNotify::AskIcon::Warning, tr("地震解释尚未保存"),
+      tr("剖面拾取未能写入磁盘。关闭或切换工程前是否重试保存？"),
+      tr("保存"), tr("放弃"), tr("取消"));
+  if (choice == PaleoNotify::SaveChoice::Cancel)
+    return false;
+  if (choice == PaleoNotify::SaveChoice::Save) {
+    QString err;
+    if (!dock->saveInterpretationSession(&err)) {
+      PaleoNotify::warning(this, tr("会话保存失败"),
+                           err.isEmpty() ? tr("解释拾取仍未写入。") : err);
+      return false;
+    }
+  }
+  return true;
+}

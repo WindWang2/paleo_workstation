@@ -53,8 +53,6 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QScopedValueRollback>
-#include <QSet>
-#include <QSignalBlocker>
 #include <qgsvectorfilewriter.h>
 #include <QTemporaryDir>
 #include <QUuid>

@@ -60,7 +60,7 @@ void MappingTaskGuide::resumeDraft(QString id) {
   if (!page || !m_drafts.contains(id)) return;
   const QPointer<MappingTaskGuide> guard(this);
   const QPointer<QAction> tool = id == m_editingDraft ? nullptr : m_draftTools.value(id);
-  emit page->commandRequested(QStringLiteral("resumeEdit"), {{"layer", id}, {"horizon", page->horizon()}});
+  page->requestCommand(QStringLiteral("resumeEdit"), {{"layer", id}, {"horizon", page->horizon()}});
   if (guard && m_editor && m_editor->isEditing() && FaciesPartitionEditor::declaredLayerId(m_editor->currentLayer()) == id &&
       tool && tool->isEnabled() && !tool->isChecked()) tool->trigger();
 }

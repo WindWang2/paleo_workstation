@@ -244,6 +244,11 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 **实测（2026-12-01，codex/paleo-m2-agent-wellsection-display-atoms-20261201）：paleomainwindow.cpp 987 行（家族 40 TU）**
 新增 `_agent_wellsectiondisplay.cpp` 承载 M2 连井图件显示适配器工厂
 （`attachAgentWellSectionDisplay`——主 WellSectionPanel 的窄接线，本 TU 不直连 Qgs）。
+**实测（2026-12-09，codex/fix-gate-reds-20261209）：paleomainwindow.cpp 983 行（家族 41 TU）**
+`paleomainwindow_workbench.cpp` 在 #1185 接入簇补丁检查器后到 1002 行，超出 1000 行上限
+（`ui_size` 闸红）。把文件末尾的四个未保存编辑收口函数（`resolveClusterDrafts` /
+`resolveFaciesDrafts` / `resolveCompositeEdits` / `resolveInterpretationEdits`）逐字平移到
+`_unsaved.cpp`，原文件回到 948 行；这段不碰画布，不新增 Qgs 直连入册。主窗文件本身未动。
 
 撤销作用域由当前窗口内的焦点和编辑模式决定。Qt 原生历史由 `QUndoGroup` 管理，
 断层和工作台属性历史通过同一路由查询可用性和执行结果。项目切换、只读状态和

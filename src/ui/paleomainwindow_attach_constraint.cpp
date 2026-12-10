@@ -333,8 +333,8 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                     page->setHorizon(declaration.horizon);
                     page->refresh();
                     page->selectLayer(id);
-                    emit page->commandRequested(QStringLiteral("show"),
-                                                {{"layer", id}, {"horizon", declaration.horizon}});
+                    page->requestCommand(QStringLiteral("show"),
+                                         {{"layer", id}, {"horizon", declaration.horizon}});
                     break;
                   }
                 }

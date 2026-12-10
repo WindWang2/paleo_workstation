@@ -4,7 +4,7 @@ src/ui/pages/datagraphpage.cpp:51:DataGraphWorkflow
 src/ui/pages/datalist.cpp:77:StorageGovernanceController
 src/ui/pages/entitypanel.cpp:403:DerivationWorkflow
 src/ui/paleomainwindow_attach.cpp:178:SurfaceGriddingWorkflow
-src/ui/paleomainwindow_attach.cpp:481:PreviewDocService
+src/ui/paleomainwindow_attach.cpp:483:PreviewDocService
 src/ui/paleomainwindow_attach_constraint.cpp:177:ConstraintDrawController
 src/ui/paleomainwindow_attach_constraint.cpp:659:TypedConstraintDrawController
 src/ui/paleomainwindow_attach_constraint.cpp:792:RealizationWorkflow

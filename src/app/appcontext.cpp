@@ -39,6 +39,7 @@
 #include "../services/paleotaskservice.h"
 #include "../services/previewdoc.h" // A-W1：共享预览门面（组装根拥有）
 #include "../services/seismictaskservice.h" // A-W1：共享地震任务服务
+#include "../services/petrophyscomputeservice.h" // #973：测井计算批任务服务（组装根持有）
 #include "../services/scriptrunner.h"  // 方向68：Python 脚本运行服务
 #include "../services/pythonrepl.h"    // 方向68：REPL 会话桥（实验性）
 #include "../workflow/pythonconsolecontroller.h" // 方向68：脚本面编排
@@ -66,7 +67,6 @@
 #include "../metadata/mapversionstore.h"
 #include "../metadata/metastore.h"
 #include "../workflow/mapversioncontroller.h"
-
 #include <QApplication>
 #include <QThread>
 #include <QDir>
@@ -214,11 +214,11 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
       });
 
   m_import = new DataImportService(m_store, this);
-  // A-W1（#974）：共享预览/地震服务收归组装根——主窗、数据预览、剖面
-  // dock 与 3D 浏览经注入共用同一任务面与 256MiB 数据缓存；SgyDataCache
-  // 真实占用经 SeismicCacheBudgetAdapter 纳入统一预算（A-W5）。窗口装配
-  // （main.cpp setSharedPreviewServices）只取用不重建。
+  // A-W1（#974）：共享预览/地震服务收归组装根——主窗、数据预览、剖面 dock 与 3D 浏览
+  // 经注入共用同一任务面与 256MiB 数据缓存（SgyDataCache 占用经 SeismicCacheBudgetAdapter
+  // 纳入统一预算，A-W5）；窗口装配（main.cpp setSharedServices）只取用不重建；#973 测井计算批任务服务同归此处。
   m_seismicTaskSvc = new seismic::SeismicTaskService(m_taskSvc, 256, this);
+  m_petroPhysSvc = new paleo::petrophys::PetroPhysTaskService(m_taskSvc, m_store, this);
   m_storageGovernance = new StorageGovernanceController(this); m_previewDoc = new PreviewDocService(m_import, this);
   m_previewDoc->setTaskService(m_taskSvc);
   m_previewDoc->setSeismicTaskService(m_seismicTaskSvc);

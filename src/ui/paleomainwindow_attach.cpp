@@ -22,7 +22,7 @@
 #include "../metadata/paleoprojectstore.h"
 #include "../metadata/layermanifest.h"
 #include "../services/previewdoc.h"
-#include "../services/petrophyscomputeservice.h" // #558：m_petroPhysSvc 建批/析构需完整类型（不再经 paleomainwindow.h）
+#include "../services/petrophyscomputeservice.h" // #558/#973：startBatch 需完整类型（服务本体属组装根）
 #include "../services/toolavailability.h" // check/availabilityChanged（导入命令门控）
 #include "pages/pagepanels.h"
 #include "pages/pageshared.h"
@@ -456,13 +456,15 @@ void attachWellCompositeDerived(PaleoMainWindow *win, DataCatalog *catalog)
 }
 } // namespace
 
-void PaleoMainWindow::setSharedPreviewServices(PreviewDocService *previewDoc,
-                                               seismic::SeismicTaskService *seismicSvc)
+void PaleoMainWindow::setSharedServices(PreviewDocService *previewDoc,
+                                        seismic::SeismicTaskService *seismicSvc,
+                                        paleo::petrophys::PetroPhysTaskService *petroPhysSvc)
 {
-  // A-W1：只记录待用实例（attachWorkflows 统一接线）；重复调用以最后一次
-  // 为准，空参可解除共享（回退窗口自建兜底）。幂等、不重建连接。
+  // A-W1/#973：只暂存待用实例（attachWorkflows 装配时取用，之后的调用不改
+  // 已接线实例）；重复调用以最后一次为准，空参即不接对应服务。
   m_sharedPreviewDoc = previewDoc;
   m_sharedSeismicSvc = seismicSvc;
+  m_sharedPetroPhysSvc = petroPhysSvc;
 }
 
 void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController *controller)
@@ -470,19 +472,18 @@ void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController
   m_storageGovernance = controller;
 }
 
-void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc,
-                                             PaleoTaskService *taskSvc)
+void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc)
 {
   // A-W1（#974）：优先组装根共享实例（AppContext 拥有，main.cpp 注入）；
-  // 未注入（测试/小环境）沿用窗口自建兜底，行为与接线前一致。
+  // 预览门面未注入（测试/小环境）沿用窗口自建兜底，行为与接线前一致。
+  // #973：地震任务服务只取注入——窗口不再自建业务对象，未注入相关入口降级。
   if (m_sharedPreviewDoc)
     m_previewDoc = m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览共用）
   else if (importSvc)
     m_previewDoc = new PreviewDocService(importSvc, this);
   if (m_sharedSeismicSvc)
     m_seismicTaskSvc = m_sharedSeismicSvc;
-  else if (taskSvc && !m_seismicTaskSvc)
-    m_seismicTaskSvc = new seismic::SeismicTaskService(taskSvc, 256, this);
+  m_petroPhysSvc = m_sharedPetroPhysSvc; // #973：同口径——装配时取用，此后不再变
   if (m_seismicTaskSvc && m_seismic3dPanel)
     m_seismic3dPanel->setTaskService(m_seismicTaskSvc);
 }
@@ -511,7 +512,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   m_taskSvc = taskSvc; if (m_stratigraphy) m_stratigraphy->setTaskService(taskSvc);
   m_projectStore = store; // #275：三入口（网格化/编辑分层/面运算）调用时现取 gpkg
   m_importSvc = importSvc; // 「从工区文件夹新建」直达入口
-  resolvePreviewServices(importSvc, taskSvc); // A-W1（#974）：共享优先/兜底不变
+  resolvePreviewServices(importSvc); // A-W1（#974）/#973：共享优先；任务服务只取注入
 
   // Replace placeholders in page order (data, predict, constraint, compose, validate).
   while (stack->count() > 0)
@@ -595,10 +596,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // goal/petrophysics-logs：测井计算面板（视图只发意图信号）+ 壳层编排：
   // 井集 = 连井面板当前井 → catalog 解析 LAS → PetroPhysTaskService 批任务
   // （进度/取消/产物落盘走写队列 + catalog DERIVED 登记）→ 结果曲线并回
-  // 曲线集（mergeComputedCurves，上轨由用户勾选驱动）。
-  if (taskSvc && !m_petroPhysSvc)
-    m_petroPhysSvc = new paleo::petrophys::PetroPhysTaskService(
-        taskSvc, store, this); // #558：Qt 父子持有（parent=this）
+  // 曲线集（mergeComputedCurves，上轨由用户勾选驱动）。#973：服务经 setSharedServices 注入。
   if (auto *bottomTabs = findChild<QTabWidget *>(QStringLiteral("bottomTabs")))
   {
     auto *petroPanel = new paleo::petrophys::PetroPhysPanel(bottomTabs);
@@ -664,9 +662,11 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                 petroPanel->setBusy(true);
                 m_petroPhysTask = m_petroPhysSvc->startBatch(
                     req, catalog, projDir + QStringLiteral("/artifacts/derived/petrophys"),
-                    [this, petroPanel, corrPanel, req, entityToPanel, runGeneration = m_petroPhysGeneration](
+                    // #973：批任务服务由组装根持有、可比本窗长寿——窗口/面板已销毁即不回调界面。
+                    [self = QPointer<PaleoMainWindow>(this), petroPanel = QPointer<paleo::petrophys::PetroPhysPanel>(petroPanel),
+                     corrPanel = QPointer<WellCorrelationPanel>(corrPanel), req, entityToPanel, runGeneration = m_petroPhysGeneration](
                         bool ok, const paleo::petrophys::PetroPhysTaskService::BatchResult &res) {
-                      if (runGeneration != m_petroPhysGeneration) return;
+                      if (!self || !petroPanel || runGeneration != self->m_petroPhysGeneration) return;
                       int merged = 0;
                       if (corrPanel)
                       {
@@ -715,7 +715,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
     }
     else
     {
-      petroPanel->setEnabled(false); // 无任务服务（测试/小环境）：不可用如实降级
+      petroPanel->setEnabled(false); // 未注入批任务服务（#973）：不可用如实降级
     }
   }
 

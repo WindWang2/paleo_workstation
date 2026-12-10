@@ -159,7 +159,7 @@ private slots:
     PetroPhysTaskService petroSvc(&taskSvc, nullptr);
     SelectionContext selection;
     PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
-    win.setSharedServices(nullptr, nullptr, &petroSvc);
+    win.setSharedServices(nullptr, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
     win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
 
@@ -238,7 +238,7 @@ private slots:
     {
       SelectionContext selection;
       PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
-      win.setSharedServices(nullptr, nullptr, &petroSvc);
+      win.setSharedServices(nullptr, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc, nullptr, nullptr, nullptr,
                           nullptr, nullptr, &taskSvc);
       win.refreshCorrelationWells();

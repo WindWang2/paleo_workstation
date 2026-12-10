@@ -91,7 +91,7 @@ WellTopsEditorDialog::WellTopsEditorDialog(DataCatalog *catalog, const QString &
   : QDialog(parent)
   , m_catalog(catalog)
   , m_assetId(assetId)
-  , m_workflow(std::make_unique<WellTopsEditorWorkflow>(catalog, projectDir))
+  , m_workflow(WellTopsEditorWorkflow::create(catalog, projectDir)) // #973：工厂在 workflow 层
 {
   setObjectName(QStringLiteral("wellTopsEditorDialog"));
   setWindowTitle(tr("编辑分层"));

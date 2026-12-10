@@ -458,13 +458,17 @@ void attachWellCompositeDerived(PaleoMainWindow *win, DataCatalog *catalog)
 
 void PaleoMainWindow::setSharedServices(PreviewDocService *previewDoc,
                                         seismic::SeismicTaskService *seismicSvc,
-                                        paleo::petrophys::PetroPhysTaskService *petroPhysSvc)
+                                        paleo::petrophys::PetroPhysTaskService *petroPhysSvc,
+                                        metadata::WellSectionStore *wellSectionStore,
+                                        FaultSetStore *wellSectionFaultStore)
 {
   // A-W1/#973：只暂存待用实例（attachWorkflows 装配时取用，之后的调用不改
   // 已接线实例）；重复调用以最后一次为准，空参即不接对应服务。
   m_sharedPreviewDoc = previewDoc;
   m_sharedSeismicSvc = seismicSvc;
   m_sharedPetroPhysSvc = petroPhysSvc;
+  m_sharedWellSectionStore = wellSectionStore;       // #973 第二批：剖面两库同口径（空 = 落库降级）
+  m_sharedWellSectionFaultStore = wellSectionFaultStore;
 }
 
 void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController *controller)

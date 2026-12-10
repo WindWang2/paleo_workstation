@@ -30,6 +30,9 @@ private:
   std::unique_ptr<PaleoMainWindow> window() {
     auto w = std::make_unique<PaleoMainWindow>(m_ctx->canvasCtl(), m_ctx->projectSvc(),
         m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    // #973 第二批：剖面编辑落库依赖注入的两库；其余服务本套件不用，保持空。
+    w->setSharedServices(nullptr, nullptr, nullptr, m_ctx->wellSectionStore(),
+                         m_ctx->wellSectionFaultStore());
     w->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(), m_ctx->processingSvc(),
         m_ctx->store(), m_ctx->editingSvc(), m_ctx->layoutSvc(), m_ctx->taskSvc());

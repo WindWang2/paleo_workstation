@@ -145,7 +145,7 @@ private:
   QPointer<PaleoTaskService> m_tasks;
   QPointer<seismic::SeismicTaskService> m_seismicTasks;
   QPointer<SectionWorkbench> m_workbench;
-  FaultSetStore *m_faultStore = nullptr; // 拥有方为壳层（非 QObject）
+  FaultSetStore *m_faultStore = nullptr; // 拥有方为组装根（AppContext 值成员，#973 第二批）
   int m_generation = 0;
   int m_seismicGeneration = 0;
   QPointer<PaleoTask> m_sectionTask;

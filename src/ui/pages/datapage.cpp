@@ -164,6 +164,11 @@ void DataPage::setImportToolsEnabled(bool enabled, const QString &reason)
   m_listPanel->setImportToolsEnabled(enabled, reason);
 }
 
+void DataPage::setImportSectionVisible(bool visible)
+{
+  m_listPanel->setImportSectionVisible(visible);
+}
+
 void DataPage::openCommandPalette()
 {
   using namespace paleo::dataops;

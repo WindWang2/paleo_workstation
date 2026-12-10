@@ -79,6 +79,9 @@ class DataListPanel : public QWidget
     void setDocService(PreviewDocService *doc);
     // 导入入口门控（只读/工具不可用）：由页面统一写按钮态和原因 tooltip。
     void setImportToolsEnabled(bool enabled, const QString &reason = {});
+    // 壳在数据页改为「列表 + 预览」布局后收起整段导入工具；内部仍由本面板
+    // 定位自己的 dataImportSection。
+    void setImportSectionVisible(bool visible);
 
     // 工程态探针（壳接线）：拖入导入与五个导入入口同一道门——面板够不到
     // QgisProjectService，由壳供一个只读判断；未接线时按「有工程」放行，

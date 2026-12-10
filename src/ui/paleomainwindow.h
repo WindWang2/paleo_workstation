@@ -18,6 +18,7 @@
 
 class PaleoDockManager;
 class AiAssistDock;
+class QAction;
 class QComboBox;
 class QDialog;
 class QMenu;
@@ -460,6 +461,9 @@ public:
     // 单因素图页的显示设置与编辑参数保留溢出菜单快捷入口。
     void addEditingSettingsMenu(QMenu *menu, PaleoEditingToolbar *editTb);
     void addDataImportRibbon(SARibbonCategory *category, DataPage *data);
+    // 工程闸门动作的显式登记表（ribbon 动作由壳创建并持有；applyProjectGate
+    // 不再按 objectName 回查对象树）。返回同一指针，便于镜像表达式内联登记。
+    QAction *registerProjectGateAction(QAction *action);
     void bindSeismicViewCommands();
     void bindEditingCommands(PaleoEditingToolbar *editTb);
     void addFaciesDisplayPanel(SARibbonCategory *category);
@@ -606,6 +610,14 @@ public:
     PaleoDockWidget *m_dataListDock = nullptr;
     QWidget *m_dataListHost = nullptr;
     DataPreviewTabs *m_previewTabs = nullptr;
+    // attachWorkflows/attachWorkbench 建成即登记的工作流页句柄；壳跨页编排只走
+    // 类型化 API，不再按页面类/objectName 在对象树里找回同一页。
+    QPointer<DataPage> m_dataPage;
+    QPointer<PredictPage> m_predictPage;
+    QPointer<ConstraintPage> m_constraintPage;
+    QPointer<ComposePage> m_composePage;
+    QPointer<ValidatePage> m_validatePage;
+    QPointer<MappingWorkbenchPage> m_mappingPredictPage;
     bool m_previewMaximized = false;
     PaleoDockWidget *m_leftDock = nullptr;
     PaleoDockWidget *m_rightDock = nullptr;
@@ -724,6 +736,9 @@ public:
     int m_provisionalLayers = 0;   // 已上图的临时配准图层数（>0 → 水印）
     QString m_currentPage;
     bool m_isProjectReadOnly = false;
+    // 工程闸门的 ribbon 动作注册表与跨 ribbon 复用的设计器动作句柄。
+    QVector<QPointer<QAction>> m_projectGateActions;
+    QPointer<QAction> m_designerAction;
     QPointer<QgsRubberBand> m_horizonFlashBand;
     QPointer<QTimer> m_horizonFlashTimer;
 

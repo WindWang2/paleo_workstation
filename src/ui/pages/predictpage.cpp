@@ -186,7 +186,7 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
   // currentIndexChanged，双接同一槽 = 一遍选择两遍全量重建（删旧控件 +
   // 快照 carry + 按 schema 重建）；且程序化 setCurrentIndex（setAlgorithms
   // 重填、测试驱动）只发 currentIndexChanged，接 activated 会漏重建。
-  const auto refreshForm = [this] { rebuildSchemaForm(); };
+  const auto refreshForm = [this] { rebuildSchemaForm(); syncSeismicMaskChrome(); };
   connect(algos, &QComboBox::currentIndexChanged, this, refreshForm);
   connect(types, &QComboBox::currentIndexChanged, this, refreshForm);
 

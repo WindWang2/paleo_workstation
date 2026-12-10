@@ -50,6 +50,26 @@ namespace
   {
     return d.type.compare(QLatin1String("raster"), Qt::CaseInsensitive) == 0;
   }
+
+  void applyProjectGateState(QPushButton *button, bool enabled, const QString &reason)
+  {
+    if (!button)
+      return;
+    if (enabled)
+    {
+      button->setEnabled(true);
+      if (button->property("paleoGateSavedTip").isValid())
+      {
+        button->setToolTip(button->property("paleoGateSavedTip").toString());
+        button->setProperty("paleoGateSavedTip", QVariant());
+      }
+      return;
+    }
+    if (!button->property("paleoGateSavedTip").isValid())
+      button->setProperty("paleoGateSavedTip", button->toolTip());
+    button->setEnabled(false);
+    button->setToolTip(reason);
+  }
   bool inGroup(const LayerDeclaration &d, const char *group)
   {
     return d.group == QLatin1String(group) ||
@@ -108,6 +128,12 @@ void ComposePage::showStatus(const QString &message)
 {
   if (auto *status = findChild<QLabel *>(QStringLiteral("statusLabel")))
     status->setText(message);
+}
+
+void ComposePage::setOutputToolsEnabled(bool enabled, const QString &reason)
+{
+  for (const char *name : {"saveVersionButton", "exportPdfButton", "openDesignerButton"})
+    applyProjectGateState(findChild<QPushButton *>(QLatin1String(name)), enabled, reason);
 }
 
 void ComposePage::requestPdfExport()

@@ -65,6 +65,12 @@ void DataListPanel::setImportToolsEnabled(bool enabled, const QString &reason)
     }
 }
 
+void DataListPanel::setImportSectionVisible(bool visible)
+{
+  if (auto *section = findChild<QWidget *>(QStringLiteral("dataImportSection")))
+    section->setVisible(visible);
+}
+
 void DataListPanel::setDocService(PreviewDocService *doc)
 {
   m_doc = doc;

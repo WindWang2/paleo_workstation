@@ -139,8 +139,8 @@ void PaleoMainWindow::setImportToolsEnabled(bool enabled)
   QString reason;
   if (enabled && m_tools && !m_tools->check(QString(), &reason))
     enabled = false;
-  if (auto *data = findChild<DataPage *>())
-    data->setImportToolsEnabled(enabled, reason);
+  if (m_dataPage)
+    m_dataPage->setImportToolsEnabled(enabled, reason);
 }
 
 void PaleoMainWindow::attachDataPage(DataPage *dataPage,

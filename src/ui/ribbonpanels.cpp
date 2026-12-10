@@ -323,8 +323,8 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
   if (SARibbonCategory *cat = categoryForPage(QStringLiteral("predict")))
   {
     SARibbonPanel *p = panel(cat, tr("预测运行"), "ribbonPanel.predict.run");
-    addLarge(p, mirrored(predict, "runButton", "predict.run", tr("运行预测"), icon("mActionStart.svg"),
-                      "ribbonRunPrediction"),
+    addLarge(p, registerProjectGateAction(mirrored(predict, "runButton", "predict.run", tr("运行预测"), icon("mActionStart.svg"),
+                      "ribbonRunPrediction")),
           true);
     addLarge(p, paramsAct);
     if (attrAct)
@@ -355,8 +355,8 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
   if (SARibbonCategory *cat = categoryForPage(QStringLiteral("compose")))
   {
     SARibbonPanel *p = panel(cat, tr("编图链"), "ribbonPanel.compose.chain");
-    addLarge(p, mirrored(compose, "thicknessChainButton", "compose.thicknessChain", tr("生成等厚图"),
-                      icon("processingAlgorithm.svg"), "ribbonThicknessChain", true),
+    addLarge(p, registerProjectGateAction(mirrored(compose, "thicknessChainButton", "compose.thicknessChain", tr("生成等厚图"),
+                      icon("processingAlgorithm.svg"), "ribbonThicknessChain", true)),
           true);
     addSmall(p, mirrored(compose, "fuseButton", "compose.fuse", tr("合成编图"), icon("processingModel.svg"),
                       "ribbonFuse"));
@@ -370,9 +370,9 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     navPanel(cat);
 
     SARibbonPanel *op = panel(cat, tr("图件输出"), "ribbonPanel.compose.output");
-    addLarge(op, mirrored(compose, "exportPdfButton", "compose.export.pdf", tr("导出地质图"), icon("mActionSaveAsPDF.svg"),
-                       "ribbonExportPdf"));
-    if (QAction *designer = commandBinder()->bindNative(findChild<QAction *>(QStringLiteral("ribbonDesignerAction")),
+    addLarge(op, registerProjectGateAction(mirrored(compose, "exportPdfButton", "compose.export.pdf", tr("导出地质图"), icon("mActionSaveAsPDF.svg"),
+                       "ribbonExportPdf")));
+    if (QAction *designer = commandBinder()->bindNative(m_designerAction.data(),
                                                         QStringLiteral("compose.designer")))
     {
       addSmall(op, designer); // R6 #860：次要输出改小按钮，1920 少横向溢出
@@ -394,8 +394,8 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     }
 
     // R6 #860：版本动作并入「图件输出」，少一组标题/分隔，1920 少 › 滚动
-    addSmall(op, mirrored(compose, "saveVersionButton", "compose.saveVersion", tr("保存版本"), icon("mActionFileSaveAs.svg"),
-                       "ribbonSaveVersion", true));
+    addSmall(op, registerProjectGateAction(mirrored(compose, "saveVersionButton", "compose.saveVersion", tr("保存版本"), icon("mActionFileSaveAs.svg"),
+                       "ribbonSaveVersion", true)));
     addSmall(op, mirrored(compose, "publishButton", "compose.publish", tr("发布"), icon("mActionSharing.svg"),
                        "ribbonPublish"));
     addSmall(op, toValidate);
@@ -405,8 +405,8 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
   if (SARibbonCategory *cat = categoryForPage(QStringLiteral("validate")))
   {
     SARibbonPanel *p = panel(cat, tr("验证"), "ribbonPanel.validate.run");
-    addLarge(p, mirrored(validate, "runButton", "validate.run", tr("运行验证"), icon("mActionStart.svg"),
-                      "ribbonRunValidation"),
+    addLarge(p, registerProjectGateAction(mirrored(validate, "runButton", "validate.run", tr("运行验证"), icon("mActionStart.svg"),
+                      "ribbonRunValidation")),
           true);
     addLarge(p, paramsAct);
     QAction *section = mirrored(validate, "openSeismicSectionButton", "validate.openSection", tr("看这条剖面"),
@@ -657,10 +657,10 @@ void PaleoMainWindow::buildConstraintRibbon(SARibbonCategory *cat, ConstraintPag
 
   SARibbonPanel *lines = panel(cat, tr("2. 约束线（可选）"), "ribbonPanel.constraint.constraints");
   SARibbonPanel *ip = panel(cat, tr("3. 生成等值图"), "ribbonPanel.constraint.idw");
-  addLarge(ip, mirrored(constraint, "factorOneClickButton", "singlefactor.oneclick", tr("生成等值图"),
-                        icon("processingModel.svg"), "ribbonFactorOneClick", false, false), true);
-  QAction *runFactor = mirrored(constraint, "generateFactorButton", "constraint.idw", tr("生成单因素图"),
-                                icon("mActionStart.svg"), "ribbonRunIdw", false, false);
+  addLarge(ip, registerProjectGateAction(mirrored(constraint, "factorOneClickButton", "singlefactor.oneclick", tr("生成等值图"),
+                        icon("processingModel.svg"), "ribbonFactorOneClick", false, false)), true);
+  QAction *runFactor = registerProjectGateAction(mirrored(constraint, "generateFactorButton", "constraint.idw", tr("生成单因素图"),
+                                icon("mActionStart.svg"), "ribbonRunIdw", false, false));
   if (auto *method = constraint ? constraint->findChild<QComboBox *>(QStringLiteral("factorMethodCombo")) : nullptr) {
     const auto updateMethod = [runFactor, method] {
       if (runFactor) runFactor->setText(QObject::tr("生成 · %1").arg(method->currentText()));
@@ -792,7 +792,7 @@ void PaleoMainWindow::addDataImportRibbon(SARibbonCategory *category, DataPage *
   for (const auto &entry : entries) {
     auto *button = data ? data->findChild<QAbstractButton *>(QLatin1String(entry.button)) : nullptr; if (!button) continue;
     auto *action = new QAction(PaleoIcons::qgisTheme(QLatin1String(entry.icon)), tr(entry.text), this); action->setObjectName(QLatin1String(entry.action));
-    PaleoRibbon::mirror(action, button);
+    PaleoRibbon::mirror(registerProjectGateAction(action), button);
     commandBinder()->bindMirror(action, QLatin1String(entry.command));
     if (entry.large) panel->addLargeAction(action); else panel->addSmallAction(action);
   }

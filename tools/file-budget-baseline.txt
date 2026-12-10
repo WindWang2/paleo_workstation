@@ -11,6 +11,8 @@
 # （仍超 1000，只下调）。long:1 保留，层位预览目录那一行仍超过 180。
 # #973（2026-12-10）：主窗不再自建测井计算批任务服务，attachWorkflows 395→394
 # （仍超 200，只下调）；appcontext.cpp / AppContext 构造 / main 冻结值不变（净零行）。
+# #987（2026-12-10）：主窗页面接口类型化，findChild 查找收进 QPointer 成员直访，
+# attachWorkflows 394→375（仍超 200，只下调）。
 # 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
 # 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
 # 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
@@ -93,7 +95,7 @@ src/ui/pages/mappingworkbenchpage.cpp:file:1159
 src/ui/pages/mappingworkbenchpage.cpp:fn:MappingWorkbenchPage:355
 src/ui/pages/mappingworkbenchpage.cpp:fn:updateState:273
 src/ui/pages/wellsitingpanel.cpp:fn:WellSitingPanel:223
-src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:394
+src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:375
 src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:364
 src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:618
 src/ui/paleomainwindow_attach_data.cpp:fn:attachDataPage:205

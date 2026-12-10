@@ -38,6 +38,9 @@ public:
   QPushButton *commandButton(const QString &name) const;
   QString mode() const { return m_mode; }
   void selectEvidenceSource(const QString &id);
+  // 预测页任务向导的类型选择（wells/seismic/seismic_mock 等 stable id）；
+  // 非 predict 模式或未知 id 返回 false，不改当前选择。
+  bool selectPredictionKind(const QString &kindId);
   QString horizon() const { return m_horizon; }
   QString selectedLayer() const;
   void setEvidenceSnapshot(const QVariantMap &snapshot);

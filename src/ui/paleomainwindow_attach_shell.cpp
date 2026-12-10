@@ -529,14 +529,14 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
   }
   attachMapBookSurface();
 
-  // 图件设计 entry (wave/layout-designer): create a print layout via the
-  // layout service and open the designer shell dialog non-modally. 入口在
-  // 「智能编图 › 图件输出」组（buildRibbonPanels 按 objectName 取这颗动作）。
+  // 图件设计入口：经 layout service 非模态打开设计器；buildRibbonPanels 复用本处登记的句柄。
   if (layoutSvc)
   {
     auto *designerAct = new QAction(
         PaleoIcons::qgisTheme(QStringLiteral("mActionNewLayout.svg")), tr("图件设计"), this);
     designerAct->setObjectName(QStringLiteral("ribbonDesignerAction"));
+    m_designerAction = designerAct;
+    registerProjectGateAction(designerAct);
     designerAct->setToolTip(tr("新建布局并打开图件设计器"));
     designerAct->setWhatsThis(tr("新建布局并打开图件设计器"));
     connect(designerAct, &QAction::triggered, this, [this, layoutSvc] {

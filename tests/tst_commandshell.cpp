@@ -11,6 +11,8 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
+#include <QDir>
 #include <QFile>
 #include <QMenu>
 #include <QPushButton>
@@ -18,6 +20,7 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QTabWidget>
 #include <QTemporaryDir>
 #include <QTranslator>
 #include <QToolButton>
@@ -34,6 +37,8 @@
 #include "../src/qgis/commandlocatorfilter.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/paleoribbon.h"
+#include "../src/ui/pages/predictpage.h"
+#include "../src/ui/pages/mappingworkbenchpage.h"
 #include "../src/ui/shortcuts/shortcutcatalog.h"
 #include "../src/workflow/commanddispatcher.h"
 
@@ -323,6 +328,28 @@ private slots:
     QCOMPARE(btn->isChecked(), before);
   }
 
+  void predictionViewCommandsUseTypedPageSelection()
+  {
+    CommandDispatcher *d = m_win->commandDispatcher();
+    auto *predict = m_win->findChild<PredictPage *>();
+    auto *types = predict ? predict->findChild<QComboBox *>(QStringLiteral("predictTypeCombo")) : nullptr;
+    auto *tabs = m_win->findChild<QTabWidget *>(QStringLiteral("workbenchTabs.predict"));
+    auto *workPage = tabs ? tabs->findChild<MappingWorkbenchPage *>() : nullptr;
+    auto *kind = workPage ? workPage->findChild<QComboBox *>(QStringLiteral("predictionKind")) : nullptr;
+    QVERIFY(types && kind);
+    QString reason;
+    QVERIFY2(d->trigger(QStringLiteral("view.open.wellPrediction"), d->currentContext(), {}, &reason),
+             qPrintable(reason));
+    QCOMPARE(types->currentData().toString(), QStringLiteral("well_log_facies"));
+    QCOMPARE(kind->currentData().toString(), QStringLiteral("wells"));
+    QVERIFY2(d->trigger(QStringLiteral("view.open.seismicFacies"), d->currentContext(), {}, &reason),
+             qPrintable(reason));
+    QCOMPARE(types->currentData().toString(), QStringLiteral("seismic_facies"));
+    QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_mock"));
+    predict->selectPredictionType(QStringLiteral("sedimentary_facies")); // 共享主窗：还原后续用例的默认态
+    workPage->selectPredictionKind(QStringLiteral("wells"));
+  }
+
   // 镜像型可勾选命令：显式 checked 不再一律 click 翻转；缺 checked = 翻转。
   void checkableMirrorHonoursTargetState()
   {
@@ -455,6 +482,33 @@ private slots:
       QVERIFY2(!re.match(src).hasMatch(), rel);
       QVERIFY2(!src.contains(QStringLiteral("->click()")), rel);
     }
+  }
+
+  void noPageInternalObjectNameLookupInShellSources()
+  {
+    // #987 第一批棘轮：壳与页面之间只走 typed API。以下控件名属于页面内部
+    // 实现，paleomainwindow_*.cpp 再次出现即说明壳开始按 objectName 回查。
+    const QStringList forbidden{QStringLiteral("thicknessTable"), QStringLiteral("predictTypeCombo"),
+                                QStringLiteral("predictionKind"), QStringLiteral("idwField"),
+                                QStringLiteral("idwCellSize"), QStringLiteral("dataImportSection")};
+    const QDir uiDir(QStringLiteral(PALEO_SOURCE_DIR "/src/ui"));
+    const QStringList shells = uiDir.entryList({QStringLiteral("paleomainwindow*.cpp")}, QDir::Files, QDir::Name);
+    QVERIFY(!shells.isEmpty());
+    for (const QString &file : shells)
+    {
+      QFile f(uiDir.absoluteFilePath(file));
+      QVERIFY2(f.open(QIODevice::ReadOnly), qPrintable(file));
+      const QString src = QString::fromUtf8(f.readAll());
+      for (const QString &name : forbidden)
+        QVERIFY2(!src.contains(name), qPrintable(file + QStringLiteral(" reintroduced ") + name));
+    }
+    QFile attach(uiDir.absoluteFilePath(QStringLiteral("paleomainwindow_attach.cpp")));
+    QVERIFY(attach.open(QIODevice::ReadOnly));
+    const QString attachSrc = QString::fromUtf8(attach.readAll());
+    QVERIFY2(!attachSrc.contains(QStringLiteral("findChild<QAction")),
+             "project-gate ribbon actions must be registered explicitly, not rediscovered by objectName");
+    QVERIFY2(!attachSrc.contains(QStringLiteral("findChild<QAbstractButton")),
+             "project-gate page buttons must be owned by typed page APIs, not rediscovered by objectName");
   }
 
   void realDocumentRebindReleasesRuntimeHooksWithoutAnotherHostCall()

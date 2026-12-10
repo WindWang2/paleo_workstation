@@ -15,12 +15,12 @@
 #include "../io/lascache.h"
 #include "../io/lasdoc.h" // LasCurve/LasDoc/LasHeaderInfo（契约类型；解析入口不再直触）
 #include "../io/outsourceworkbook.h" // readWorkbook（workbookPreviewAt 出参来源）
-#include "../io/welllogread.h" // 方向44：格式分派
+#include "../io/projectwelllogread.h" // 方向44：格式分派
 #include "seismicdataaccess.h"
 #include "../io/streaming.h" // F3：GeoJSON 流式统计（无 DOM 增量扫描）
 #include "../io/timedeptool.h"
 #include "../io/wellcompositexml.h"
-#include "../io/wellfileparsers.h"
+#include "../io/wellfileread.h"
 #include "paleotaskservice.h"
 #include "synctaskexecutor.h"
 #include "welllogset.h"
@@ -335,7 +335,7 @@ bool PreviewDocService::lasHeaderAt(const QString &absPath, LasHeaderInfo *out,
                                     QString *error)
 {
   LasHeaderInfo info;
-  if (!WellLogRead::parseHeader(absPath, info, error)) return false;
+  if (!ProjectWellLogRead::parseHeader(absPath, info, error)) return false;
   if (out) *out = info;
   return true;
 }

@@ -2,7 +2,7 @@
 #include "fixtures/documentsourcefixture.h"
 #include "services/documentsourceprobe.h"
 #include "io/dataimportservice.h"
-#include "io/welllogread.h"
+#include "io/projectwelllogread.h"
 #include "metadata/documentsourcestore.h"
 #include <QJsonDocument>
 #include <QSqlDatabase>
@@ -216,7 +216,7 @@ private slots:
         QCOMPARE(newBinding.value("storeIdentity").toString(),record.ref.modelStoreId);QCOMPARE(f.databaseHash(originalBinding),originalHash);
         QCOMPARE(f.session.sourceForVersion(next.id).ref,record.ref);
         f.session.close();f.imports.setProjectDir(f.project);QVERIFY(f.session.bind(f.imports.catalog(),f.meta,"native-regression",false,&f.error));
-        LasHeaderInfo header;QList<LasCurve> curves;QVERIFY2(WellLogRead::parse(moved,header,curves,&f.error),qPrintable(f.error));
+        LasHeaderInfo header;QList<LasCurve> curves;QVERIFY2(ProjectWellLogRead::parse(moved,header,curves,&f.error),qPrintable(f.error));
         QCOMPARE(curves.size(),2);QCOMPARE(curves[1].values[0],-999.0);QVERIFY(std::isnan(curves[1].values[1]));QCOMPARE(curves[1].values[2],-20.0);
         QCOMPARE(f.databaseHash(originalBinding),originalHash);
     }
@@ -241,7 +241,7 @@ private slots:
         const auto recovered=qvariant_cast<SourceCommandResult>(finished.front().front());QVERIFY2(recovered.ok,qPrintable(recovered.error));QVERIFY(!f.session.recoveryRequired());
         QCOMPARE(QDir(f.project+"/artifacts/metadata/native-relocations").entryList(QDir::Dirs|QDir::NoDotAndDotDot),roots);
         f.session.close();f.imports.setProjectDir(f.project);LasHeaderInfo header;QList<LasCurve> curves;
-        QVERIFY2(WellLogRead::parse(moved,header,curves,&f.error),qPrintable(f.error));QCOMPARE(f.databaseHash(originalBinding),oldHash);
+        QVERIFY2(ProjectWellLogRead::parse(moved,header,curves,&f.error),qPrintable(f.error));QCOMPARE(f.databaseHash(originalBinding),oldHash);
     }
 };
 QTEST_GUILESS_MAIN(TestDocumentRelocation)

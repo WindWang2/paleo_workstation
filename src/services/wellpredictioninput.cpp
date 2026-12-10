@@ -2,7 +2,7 @@
 #include "wellpredictioninput.h"
 #include "areawellchart.h"
 #include "io/areamodel.h"
-#include "io/welllogread.h"
+#include "io/projectwelllogread.h"
 #include "domain/welllogfacies.h"
 #include "domain/wellnumeric.h"
 #include <paleo_data/service.h>
@@ -42,8 +42,8 @@ bool readFileWellPredictionCurves(const QVector<WellCurveRef> &refs,WellComposit
   for(const auto &ref:refs){
     if(cancelled&&cancelled())return false;
     if(!docs.contains(ref.path)){
-      const auto format=WellLogRead::detect(ref.path);formats.insert(ref.path,format);
-      LasHeaderInfo header;LasDoc parsed;parsed.ok=WellLogRead::parse(ref.path,format,header,parsed.curves,&parsed.error);
+      const auto format=ProjectWellLogRead::detect(ref.path);formats.insert(ref.path,format);
+      LasHeaderInfo header;LasDoc parsed;parsed.ok=ProjectWellLogRead::parse(ref.path,format,header,parsed.curves,&parsed.error);
       parsed.curveNames=header.curveNames;docs.insert(ref.path,{header,parsed});
     }
     const auto &header=docs[ref.path].first;const auto &doc=docs[ref.path].second;

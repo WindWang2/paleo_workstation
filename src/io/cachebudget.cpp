@@ -1,10 +1,12 @@
 // 层：数据
 #include "cachebudget.h"
+#include "largeallocationaudit.h"
 
-#include <QDateTime>
 #include <QSettings>
 
 #include <algorithm>
+
+static_assert(CacheBudgetManager::kLargeAllocThreshold == paleo::io::kLargeAllocationThreshold);
 
 CacheBudgetManager *CacheBudgetManager::instance()
 {
@@ -192,26 +194,26 @@ QVector<CacheBudgetManager::NamedStats> CacheBudgetManager::allStats() const
 
 void CacheBudgetManager::noteLargeAllocation(const QString &where, qint64 bytes)
 {
-  if (bytes < kLargeAllocThreshold)
-    return;
-  QMutexLocker lock(&m_mutex);
-  LargeAlloc a;
-  a.where = where;
-  a.bytes = bytes;
-  a.whenMs = QDateTime::currentMSecsSinceEpoch();
-  m_largeAllocs.prepend(a);
-  while (m_largeAllocs.size() > 256)
-    m_largeAllocs.removeLast();
+  paleo::io::noteLargeAllocation(where, bytes);
 }
 
 QVector<CacheBudgetManager::LargeAlloc> CacheBudgetManager::largeAllocations(int maxCount) const
 {
-  QMutexLocker lock(&m_mutex);
-  return m_largeAllocs.mid(0, qMax(0, maxCount));
+  const auto entries = paleo::io::largeAllocations(maxCount);
+  QVector<LargeAlloc> out;
+  out.reserve(entries.size());
+  for (const auto &entry : entries)
+  {
+    LargeAlloc copy;
+    copy.where = entry.where;
+    copy.bytes = entry.bytes;
+    copy.whenMs = entry.whenMs;
+    out.append(copy);
+  }
+  return out;
 }
 
 void CacheBudgetManager::clearLargeAllocations()
 {
-  QMutexLocker lock(&m_mutex);
-  m_largeAllocs.clear();
+  paleo::io::clearLargeAllocations();
 }

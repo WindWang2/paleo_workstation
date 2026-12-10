@@ -1,9 +1,9 @@
 // 层：数据
+// io 角色：解析
 #include "boundedread.h" // PW-076
 #include "wellcompositexml.h"
 #include "outsourceworkbook.h"
 #include "xmlstreamsafety.h" // P1-W3：井斜/时深收集器的 DTD/解析错误策略
-
 #include <QFile>
 #include <QBuffer>
 #include <QFileInfo>

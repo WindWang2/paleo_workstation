@@ -182,6 +182,8 @@
     "src/io/importclassification.cpp",
     "src/io/importrecovery.cpp",
     "src/io/inflight.h",
+    "src/io/largeallocationaudit.cpp",
+    "src/io/largeallocationaudit.h",
     "src/io/lasalias.cpp",
     "src/io/lasalias.h",
     "src/io/lascache.cpp",
@@ -203,6 +205,8 @@
     "src/io/projectcoordinates.cpp",
     "src/io/projectsetupmaps.cpp",
     "src/io/projectsetupscan.cpp",
+    "src/io/projectwelllogread.cpp",
+    "src/io/projectwelllogread.h",
     "src/io/rasterpyramid.cpp",
     "src/io/rasterpyramid.h",
     "src/io/sectiontopscsv.cpp",
@@ -218,6 +222,7 @@
     "src/io/streaming.h",
     "src/io/wellfactorfile.cpp",
     "src/io/wellfileread.cpp",
+    "src/io/wellfileread.h",
     "src/io/welllayerdepthimport.cpp",
     "src/io/welllogtext.cpp",
     "src/io/welllogtext_convert.cpp",
@@ -626,6 +631,10 @@
     "src/ui/seismicsection/timedepthalignmentdialog.cpp",
     "src/ui/seismicsection/timedepthalignmentdialog.h"
   ],
+  "paleo_ui_shortcuts": [
+    "src/ui/shortcuts/shortcutcatalog.cpp",
+    "src/ui/shortcuts/shortcutcatalog.h"
+  ],
   "paleo_ui_theme": [
     "src/ui/paleotheme.cpp",
     "src/ui/paleotheme.h"
@@ -796,6 +805,22 @@
     "src/workflow/wellsectionworkflow.cpp",
     "src/workflow/welltrajectorylayer.cpp"
   ],
+  "paleo_workflow_dataops": [
+    "src/workflow/dataopscommandservice.cpp",
+    "src/workflow/dataopscommandservice.h",
+    "src/workflow/dataopscommandservice_catalog.cpp",
+    "src/workflow/dataopscommandservice_entities.cpp",
+    "src/workflow/dataopscommandservice_sidecars.cpp",
+    "src/workflow/dataopscommandservice_undo.cpp"
+  ],
+  "paleo_workflow_llmdiagnostics": [
+    "src/workflow/llmconnectiondiagnostics.cpp",
+    "src/workflow/llmconnectiondiagnostics.h",
+    "src/workflow/llmdiagnosticreport.cpp",
+    "src/workflow/llmdiagnosticreport.h",
+    "src/workflow/llmmodelinventory.cpp",
+    "src/workflow/llmmodelinventory.h"
+  ],
   "paleo_workflow_stratigraphy": [
     "src/workflow/stratigraphygeometry.cpp",
     "src/workflow/stratigraphysectionlinks.cpp",
@@ -814,25 +839,5 @@
     "src/workflow/stratigraphyworkflow_templates.cpp",
     "src/workflow/stratigraphyworkflow_versions.cpp",
     "src/workflow/stratigraphyworkflow_web.cpp"
-  ],
-  "paleo_workflow_dataops": [
-    "src/workflow/dataopscommandservice.cpp",
-    "src/workflow/dataopscommandservice.h",
-    "src/workflow/dataopscommandservice_catalog.cpp",
-    "src/workflow/dataopscommandservice_entities.cpp",
-    "src/workflow/dataopscommandservice_sidecars.cpp",
-    "src/workflow/dataopscommandservice_undo.cpp"
-  ],
-  "paleo_workflow_llmdiagnostics": [
-    "src/workflow/llmconnectiondiagnostics.cpp",
-    "src/workflow/llmconnectiondiagnostics.h",
-    "src/workflow/llmdiagnosticreport.cpp",
-    "src/workflow/llmdiagnosticreport.h",
-    "src/workflow/llmmodelinventory.cpp",
-    "src/workflow/llmmodelinventory.h"
-  ],
-  "paleo_ui_shortcuts": [
-    "src/ui/shortcuts/shortcutcatalog.cpp",
-    "src/ui/shortcuts/shortcutcatalog.h"
   ]
 }

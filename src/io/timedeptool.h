@@ -1,6 +1,10 @@
 // 层：数据
+// io 角色：解析
 #pragma once
-#include "wellfileparsers.h"
+#include <QtGlobal>
+#include <QString>
+
+#include "../domain/wellrecords.h" // TimeDepthTable（纯记录类型；不拖入井表解析入口）
 
 // io/ — 时深工具（PROJECT_AREA_PLAN §3 autoplan）：TVD 对 TD 表 TVD 列线性插值
 // 得 TIME(ms)；井分层 TVD 空时用 MD 对 MD 列。契约：

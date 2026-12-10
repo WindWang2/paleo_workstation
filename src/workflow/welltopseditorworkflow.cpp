@@ -6,6 +6,7 @@
 #include "../domain/arearules.h"
 #include "../io/atomicwrite.h"
 #include "../io/wellfileparsers.h"
+#include "../io/wellfileread.h"
 #include "derivedassets.h"
 
 #include <QCoreApplication>

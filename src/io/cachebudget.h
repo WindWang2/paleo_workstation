@@ -79,8 +79,11 @@ class CacheBudgetManager
     };
     QVector<NamedStats> allStats() const;
 
-    // ---- D6.6 大对象分配审计：单次 >10MB 的缓冲分配登记处 ----
+    // ---- D6.6 大对象分配审计：单次 ≥10 MiB 的缓冲分配登记处 ----
     // （解析器/索引装载读大文件前的自报；selfcheck 输出审计面。）
+    // 存储实现已下沉到 largeallocationaudit：解析器只依赖解析支撑头，
+    // 不再为一条审计遥测反向拖入缓存预算/逐出子系统。这里保留原对外面；
+    // 公共头不把解析支撑头继续扇出给缓存消费方（.cpp 内做窄转换）。
     struct LargeAlloc
     {
         QString where;
@@ -97,12 +100,11 @@ class CacheBudgetManager
 
     void notifyPressure();
 
-    mutable QMutex m_mutex; // 保护下面全部字段（缓存注册/处理器/审计）
+    mutable QMutex m_mutex; // 保护下面全部字段（缓存注册/预算/处理器；审计锁在 largeallocationaudit）
     QWaitCondition m_evictionZeroCond;
     QVector<EvictableCache *> m_caches;
     qint64 m_budgetBytes = kDefaultBudgetMiB * 1024 * 1024;
     int m_lastNotifiedTier = 0; // 0=安全 1=>75% 2=>90%；跨档才广播，防刷屏
     QHash<quint64, PressureHandler> m_handlers;
     quint64 m_nextHandlerId = 1;
-    QVector<LargeAlloc> m_largeAllocs;
 };

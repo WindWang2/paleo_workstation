@@ -4,6 +4,7 @@
 
 #include "io/cachecore.h"
 #include "io/cachebudget.h"
+#include "io/largeallocationaudit.h"
 #include "io/lrucache.h"
 
 #include <QDir>
@@ -203,6 +204,16 @@ void CacheCoreTests::budgetLargeAllocAudit()
   QCOMPARE(allocs.first().bytes, qint64(42 * 1024 * 1024));
   mgr->clearLargeAllocations();
   QVERIFY(mgr->largeAllocations().isEmpty());
+
+  // #1027：审计存储本身不依赖 CacheBudgetManager；兼容转发必须与
+  // 解析器可直接使用的独立支撑头看到同一份记录。
+  paleo::io::clearLargeAllocations();
+  paleo::io::noteLargeAllocation(QStringLiteral("parser/direct"), 11 * 1024 * 1024);
+  const auto direct = paleo::io::largeAllocations();
+  QCOMPARE(direct.size(), 1);
+  QCOMPARE(direct.first().where, QStringLiteral("parser/direct"));
+  QCOMPARE(mgr->largeAllocations().size(), 1);
+  paleo::io::clearLargeAllocations();
 }
 
 namespace

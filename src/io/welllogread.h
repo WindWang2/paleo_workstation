@@ -1,32 +1,24 @@
 // 层：数据
+// io 角色：解析
 #pragma once
 #include <QList>
 #include <QString>
 #include <QStringList>
 
-#include "lasdoc.h" // LasHeaderInfo / LasCurve / LasDoc / LasIssue（井曲线文档契约）
+#include "lasdoc.h" // WellLogFormat / LasHeaderInfo / LasCurve / LasDoc / LasIssue（井曲线文档契约）
 
 class QByteArray;
 
-// io/ — 井曲线格式分派门面：LAS / DLIS / LIS / SpreadsheetML / text.
-// 统一进 LasParser 同构契约（LasHeaderInfo/LasCurve），消费面（welllogset/
-// lascache/preview/导入井名提取）无感格式差异。
+// io/ — 井曲线纯格式分派门面：LAS / DLIS / LIS / SpreadsheetML / text.
+// 统一进 LasParser 同构契约（LasHeaderInfo/LasCurve），消费面无感格式差异。
+// 本门面只按源文件字节解析，不知道 catalog / Data_service native model；
+// 工程内持久化绑定优先的读面在 projectwelllogread.h。
 //
 // 分派规则：内容嗅探优先（DlisParser::sniff / LisParser::sniff），
 // 扩展名只为已支持格式兜底；未知内容明确返回 Unknown，不猜 XML 结构。
 //
 // 失败诚实面：所有失败逐条给因（截断/坏段/非法布局），issue 流与
 // LasParser::parseDoc 同口径；本门面不吞错、不改写错误文本。
-
-enum class WellLogFormat
-{
-  Las,
-  Dlis,
-  Lis,
-  SpreadsheetXml,
-  Text,
-  Unknown,
-};
 
 class WellLogRead
 {
@@ -54,22 +46,22 @@ class WellLogRead
                       LasHeaderInfo &header, QList<LasCurve> &curves,
                       QString *error = nullptr, QList<LasIssue> *issues = nullptr);
 
-    // 表头快照（welllogset 目录扫描）。LAS/DLIS/LIS 保持 header-only；
+    // 表头快照。LAS/DLIS/LIS 保持 header-only；
     // XML/文本验证整份文件后返回快照，避免坏行以成功表头进入正式目录。
     static bool parseHeader(const QString &path, LasHeaderInfo &out,
                             QString *error = nullptr,
                             QList<LasIssue> *issues = nullptr);
-    // Reuse an existing content sniff, retaining native-model priority and the
-    // same complete XML/text validation as the ordinary header entry point.
+    // Reuse an existing content sniff while retaining the same complete
+    // XML/text validation as the ordinary header entry point.
     static bool parseHeader(const QString &path, WellLogFormat format, LasHeaderInfo &out,
                             QString *error = nullptr,
                             QList<LasIssue> *issues = nullptr);
 
-    // 整文件数据读（welllogset readCurveTvd 等）。
+    // 整文件数据读。
     static bool parseCurves(const QString &path, QStringList &curveNames,
                             QList<LasCurve> &curves, QString *error = nullptr,
                             QList<LasIssue> *issues = nullptr);
 
-    // lascache 载荷解析（LasDoc 形态）。
+    // LasDoc 形态载荷解析。
     static LasDoc parseDoc(const QString &path, QList<LasIssue> *issues = nullptr);
 };

@@ -15,7 +15,7 @@
 #include "../domain/wellnumeric.h"
 #include "../metadata/constraintstore.h"
 #include "../io/lasparser.h"
-#include "../io/welllogread.h"
+#include "../io/projectwelllogread.h"
 #include "../qgis/facieshierarchyrenderer.h"
 #include "../qgis/factorstylewriter.h"
 #include "../qgis/layervocabulary.h"
@@ -502,12 +502,12 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
           double top = std::numeric_limits<double>::infinity(), bottom = -top;
           LasHeaderInfo header;
           QList<LasCurve> curves;
-          const auto format = path.isEmpty() ? WellLogFormat::Unknown : WellLogRead::detect(path);
+          const auto format = path.isEmpty() ? WellLogFormat::Unknown : ProjectWellLogRead::detect(path);
           // 空路径（有坐标无测井链接的井）不算 explicitAxis——保持 depth_mock
           // 回退路径，不以空文件名报 MD 测深错误（R2-M1：C-8 重构曾丢守卫）。
           const bool explicitAxis = !path.isEmpty() && format != WellLogFormat::Las;
           QString readError;
-          const bool parsed = !path.isEmpty() && WellLogRead::parse(path, format, header, curves, &readError) && !curves.isEmpty();
+          const bool parsed = !path.isEmpty() && ProjectWellLogRead::parse(path, format, header, curves, &readError) && !curves.isEmpty();
           // 深度单位：与 wellpredictionservice 的 normalizeDepthCurve 同口径（PW-006）
           // ——LAS 也必须换算（DEPT.FT 不能按米发出）；LAS 空单位按米（遗留），
           // 显式轴空单位与任何未知单位都拒绝。

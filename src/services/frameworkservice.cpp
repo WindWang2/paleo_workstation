@@ -5,7 +5,7 @@
 #include <QSet>
 
 #include "../domain/mappinghorizons.h"
-#include "../io/wellfileparsers.h"
+#include "../io/wellfileread.h"
 
 namespace SequenceFramework
 {

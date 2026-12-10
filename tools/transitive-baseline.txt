@@ -54,8 +54,11 @@ func_qtwidgets_edges: 0
 # 2026-10-31 合并 #830/#831 后全闸复测为 4；同步收缩，不保留可收缩余量。
 ui_qtwidgets_notes: 4
 # 2026-11-25 岩石物理的统计值与算法头解耦；用固定 QGIS 头实测。
-heavy_edges: 46
-heavy_tus: 39
+# 2026-12-10 #1027 第一批：timedeptool.h 只依赖 domain/wellrecords 记录类型，
+# 不再传递 wellfileparsers 解析入口；projectwelllogread 公共头只带 lasdoc 轻契约，
+# cachebudget 公共头不扇出 largeallocationaudit。实测 46/39→45/37，只缩下调。
+heavy_edges: 45
+heavy_tus: 37
 # ---- 2026-10-19 审计第三轮 G1-06（已被 #578 超越）----
 # 本轮曾按 #474 先例带归因 re-pin 87→88（+1 TU 归因 #562 拆分
 # ui/paleomainwindow_paleomaps.cpp，出闸边恒 52）；#578 削掉两条头扇出根后

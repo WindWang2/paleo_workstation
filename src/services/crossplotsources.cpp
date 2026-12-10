@@ -5,7 +5,7 @@
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "domain/seismic/sgyvolume.h"
 #include "io/lascache.h"
-#include "io/welllogread.h"
+#include "io/projectwelllogread.h"
 #include "domain/wellnumeric.h"
 #include "io/sattrio.h"
 #include "io/segyreader.h"
@@ -259,16 +259,16 @@ SampleResult CrossplotSources::load(const QVector<SourceSpec> &specs,
       if (!documents.contains(s.path)) {
         LasHeaderInfo header;
         LasDoc parsed;
-        if (WellLogRead::detect(s.path) == WellLogFormat::Las) {
+        if (ProjectWellLogRead::detect(s.path) == WellLogFormat::Las) {
           parsed = LasCache::shared().load(s.path);
           QString headerErr;
-          if (!WellLogRead::parseHeader(s.path, header, &headerErr) && header.indexBasis.isEmpty())
+          if (!ProjectWellLogRead::parseHeader(s.path, header, &headerErr) && header.indexBasis.isEmpty())
             header.indexBasis = parsed.curves.isEmpty()
                                     ? QString()
                                     : paleo::wellnumeric::indexBasisFromCurve(
                                           parsed.curves.first().name, parsed.curves.first().unit);
         } else {
-          parsed.ok = WellLogRead::parse(s.path, header, parsed.curves, &parsed.error);
+          parsed.ok = ProjectWellLogRead::parse(s.path, header, parsed.curves, &parsed.error);
           parsed.curveNames = header.curveNames;
         }
         documents.insert(s.path, {header, parsed});
@@ -287,7 +287,7 @@ SampleResult CrossplotSources::load(const QVector<SourceSpec> &specs,
       // 时间域或非米/英尺单位不得再按「数值当米」交会。
       // 仅 LAS 且空单位的遗留 MD 仍按米；CSV/XML 的无单位「MD」须拒绝。
       const bool lasLegacyMd =
-          WellLogRead::detect(s.path) == WellLogFormat::Las &&
+          ProjectWellLogRead::detect(s.path) == WellLogFormat::Las &&
           doc.curves.first().unit.trimmed().isEmpty();
       const bool mdName =
           paleo::wellnumeric::isMeasuredDepthMnemonic(doc.curves.first().name);

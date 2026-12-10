@@ -14,6 +14,7 @@
 #include "io/dataimportservice.h"
 #include "io/lasparser.h"
 #include "io/wellfileparsers.h"
+#include "io/wellfileread.h"
 #include "io/welltable.h"
 #include "io/timedeptool.h"
 #include "io/ziparchive.h"

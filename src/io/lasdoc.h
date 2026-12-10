@@ -8,11 +8,23 @@
 
 #include "../domain/wellnumeric.h" // kLasDefaultNull（LasHeaderInfo 缺省 NULL）
 
-// io/ — LAS 2.x 测井曲线的纯类型门面（从 lasparser.h 拆出；解析入口仍在
+// io/ — 井曲线文档的纯类型门面（LAS 2.x 契约为主，从 lasparser.h 拆出；解析入口仍在
 // lasparser.h，视图只消费这里的值类型 + services/previewdoc.h 门面）。
 // 方向 59：LasHeaderInfo/LasIssue 一并迁入——las/dlis/lis/welllogread/
 // lascache 共用的「井曲线文档契约」全部落位本头（纯类型、零解析入口），
 // lasparser.h 只留解析入口，公共头不再互相扇出重头。
+
+// 井曲线源格式标签。只是值类型/分派结果，不含嗅探或解析入口；
+// 内容嗅探实现仍在 welllogread.h。
+enum class WellLogFormat
+{
+  Las,
+  Dlis,
+  Lis,
+  SpreadsheetXml,
+  Text,
+  Unknown,
+};
 
 // ~C 段一条曲线定义 + ~A 数据行（NULL token → NaN）。curves[0] 是 DEPT
 // 索引道。

@@ -5,7 +5,7 @@
 #include "ioerrors_internal.h"
 #include "../domain/wellnumeric.h"
 
-#include "cachebudget.h"
+#include "largeallocationaudit.h"
 #include "encodingdetect.h"
 
 #include <QFile>
@@ -843,7 +843,7 @@ LasDoc LasParser::parseDoc(const QString &path, QList<LasIssue> *issues)
     addIssue(issues, LasIssue::Severity::Error, LasIssue::Category::Oversize, 0, doc.error);
     return doc;
   }
-  CacheBudgetManager::instance()->noteLargeAllocation(
+  paleo::io::noteLargeAllocation(
       QStringLiteral("LasParser::parseDoc(%1)").arg(info.fileName()), size);
   QByteArray raw = f.readAll();
   if (EncodingDetect::hasUtf16Bom(raw))

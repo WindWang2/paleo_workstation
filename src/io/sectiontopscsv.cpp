@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：解析
 #include "sectiontopscsv.h"
 #include <cmath>
 

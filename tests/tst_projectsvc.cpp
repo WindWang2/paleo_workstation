@@ -14,7 +14,7 @@
 #include "../src/metadata/projectlock.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/io/dataimportservice.h"
-#include "../src/io/welllogread.h"
+#include "../src/io/projectwelllogread.h"
 
 #include <qgscoordinatetransform.h>
 #include <qgsmaplayer.h>
@@ -58,7 +58,7 @@ private slots:
     PaleoProjectStore store; DataImportService imports(&store); imports.setProjectDir(dir.path());
     const auto version=imports.catalog()->currentVersion(asset);
     LasHeaderInfo header; QList<LasCurve> curves;
-    QVERIFY2(WellLogRead::parse(imports.catalog()->versionFilePath(version),header,curves,&error),qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(imports.catalog()->versionFilePath(version),header,curves,&error),qPrintable(error));
     QCOMPARE(curves.size(),2); QCOMPARE(curves[1].values[1],-30.0);
   }
   void catalogFailurePreservesCurrentProject()

@@ -1,4 +1,6 @@
 // 层：数据
+// io 角色：持久化
+#include "wellfileread.h"
 #include "wellfileparsers.h"
 #include "nativemodel.h"
 #include "lasparser.h"

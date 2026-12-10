@@ -84,6 +84,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-idw-hullclip.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-install.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-io-perf.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-io-boundary.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-mamcl.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-mapping.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-p5-mapbook-delivery.cmake"

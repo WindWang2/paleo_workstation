@@ -16,8 +16,8 @@
 #include "io/lascache.h"
 #include "io/lasparser.h"
 #include "io/laswriter.h"
-#include "io/welllogread.h"
-#include "io/wellfileparsers.h" // parseTimeDepthText（方向44 TIME 基准对齐）
+#include "io/projectwelllogread.h"
+#include "io/wellfileread.h" // readTimeDepth（工程内 native model 优先）
 #include "metadata/paleoprojectstore.h"
 #include "errorhub.h" // #556：深度单位假设/非单调 NaN 风险入账（用户可见）
 #include "welllogset.h"
@@ -509,7 +509,7 @@ bool additionalLogGridIsMd(const QString &path, QString basis, const QList<LasCu
   if (basis.isEmpty())
   {
     LasHeaderInfo header;
-    if (!WellLogRead::parseHeader(path, header, error)) return false;
+    if (!ProjectWellLogRead::parseHeader(path, header, error)) return false;
     basis = header.indexBasis;
   }
   if (basis.isEmpty() && !curves.isEmpty())

@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：解析
 #include "boundedread.h" // PW-076
 #include "welltabletext.h"
 #include "sectiontopscsv.h"

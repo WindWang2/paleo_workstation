@@ -5,7 +5,7 @@
 
 #include "catalog/datacatalog.h"
 #include "io/timedeptool.h"     // 方向44：TIME 基准逆插值
-#include "io/welllogread.h"     // 方向44：LAS/DLIS/LIS 统一分派（无感格式差异）
+#include "io/projectwelllogread.h"     // 方向44：LAS/DLIS/LIS 统一分派（无感格式差异）
 
 #include <QFileInfo>
 #include <QFile>
@@ -27,7 +27,7 @@
 #endif
 
 // 已决 well_log 的只读并集。目录优先使用受管版本元数据，缺失时由
-// WellLogRead 读取格式表头；旧 XML/文本回退可能读取数据体，但不写 catalog。
+// ProjectWellLogRead 读取格式表头；旧 XML/文本回退可能读取数据体，但不写 catalog。
 // readCurveTvd 显式读取采样，并通过轨迹逐点 MD→TVD。
 // wellLogFiles 与 wellCurveIndex 各扫一次，告警来自同一套判定。
 
@@ -67,7 +67,7 @@ namespace
 #endif
   }
   // 外链文件（managed=false、无 logCurveNames）每次 wellCurveIndex 都要走
-  // WellLogRead::parseHeader——SpreadsheetML 需整本流式解析，几十个文件即
+  // ProjectWellLogRead::parseHeader——SpreadsheetML 需整本流式解析，几十个文件即
   // 分钟级。此缓存按路径、长度及修改/变更/创建时间记住头和格式；
   // warmHeaderCache 允许调用方在后台线程先行填满。
   struct CachedHeader
@@ -119,9 +119,9 @@ namespace
     entry.mtimeMs = mtimeMs;
     entry.changed = changed;
     entry.birthTimeMs = birthTimeMs;
-    const auto detected = WellLogRead::detect(path);
-    entry.format = WellLogRead::formatTag(detected);
-    entry.ok = WellLogRead::parseHeader(path, detected, entry.header, &entry.error);
+    const auto detected = ProjectWellLogRead::detect(path);
+    entry.format = ProjectWellLogRead::formatTag(detected);
+    entry.ok = ProjectWellLogRead::parseHeader(path, detected, entry.header, &entry.error);
     if (changed.valid)
     {
       QMutexLocker lock(&headerCacheMutex());
@@ -299,7 +299,7 @@ namespace
         header.wellName = link.storedWellName;
         header.indexBasis = link.storedIndexBasis;
         header.sawAscii = true;
-        format = WellLogRead::formatTag(WellLogRead::detect(link.path));
+        format = ProjectWellLogRead::formatTag(ProjectWellLogRead::detect(link.path));
       }
       else if (!parseHeaderCached(source, header, &error, &format))
       {
@@ -404,7 +404,7 @@ namespace
 
 void WellLogSet::warmHeaderCache(const QStringList &paths)
 {
-  // 只做文件解析（WellLogRead 自由函数，可跨线程），不触碰 catalog。
+  // 只做工程读面解析（ProjectWellLogRead 自由函数，可跨线程），不触碰 catalog。
   for (const QString &path : paths)
   {
     LasHeaderInfo header;
@@ -541,7 +541,7 @@ bool WellLogSet::readCurveTvd(const WellCurveRef &ref,
   QList<LasCurve> curves;
   LasHeaderInfo header;
   QString perr;
-  if (!WellLogRead::parse(ref.path, header, curves, &perr))
+  if (!ProjectWellLogRead::parse(ref.path, header, curves, &perr))
   {
     if (error)
       *error = QStringLiteral("%1: %2").arg(ref.path, perr);
@@ -558,7 +558,7 @@ bool WellLogSet::readCurveTvd(const WellCurveRef &ref,
 
   const LasCurve &depths = curves.at(0);
   const LasCurve &values = curves.at(ref.column);
-  const auto format = WellLogRead::detect(ref.path);
+  const auto format = ProjectWellLogRead::detect(ref.path);
   const bool strictAxis = format == WellLogFormat::Text || format == WellLogFormat::SpreadsheetXml;
   if (strictAxis && (header.indexBasis != QLatin1String("MD") ||
                     !paleo::wellnumeric::depthScaleToMetres(depths.unit)))

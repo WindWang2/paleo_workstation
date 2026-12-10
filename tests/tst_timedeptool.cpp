@@ -2,6 +2,7 @@
 #include <QFile>
 
 #include "../src/io/timedeptool.h"
+#include "../src/io/wellfileparsers.h"
 
 // plan §3/§10：TVD 对 TVD 列线性插值；井分层 TVD 空用 MD 对 MD 列。
 // 行保持文件顺序——不排序、不夹取、不外推；-99999 行在单调性与样点数

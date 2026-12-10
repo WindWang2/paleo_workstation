@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "notes": "ONNX Runtime archive and OSGeo4W installer pins. The Ubuntu 26.04 QGIS package closure is pinned separately in deb-closure.lock. See docs/PALEO_QGIS_PLAN.md §39/ET1. qgis_family granularity: the OSGeo4W installer accepts package names only (no per-package version pin), so this field pins the x.y family; paleo-dev.ps1 derives its installed.db family gate from it (single source). Cross-route version consistency (superbuild exact == deb closure upstream == manifest family) is enforced by tools/check_qgis_versions.py.",
+  "notes": "ONNX Runtime archive and OSGeo4W installer pins. The Ubuntu 26.04 QGIS package closure is pinned separately in deb-closure.lock. See docs/PALEO_QGIS_PLAN.md §39/ET1. OSGeo4W's top-level osgeo4w-setup.exe URL is mutable upstream; installer_source records that the pinned executable is extracted from bin/osgeo4w-setup.exe inside the locked setup package, and mirrors lists reviewed fallback package hosts. qgis_family granularity: the OSGeo4W installer accepts package names only (no per-package version pin), so this field pins the x.y family; paleo-dev.ps1 derives its installed.db family gate from it (single source). Cross-route version consistency (superbuild exact == deb closure upstream == manifest family) is enforced by tools/check_qgis_versions.py.",
   "deps": {
     "zstd-source": {
       "version": "1.5.7",
@@ -11,7 +11,11 @@
     "osgeo4w": {
       "platform": "windows-x64",
       "site": "https://download.osgeo.org/osgeo4w/v2",
+      "mirrors": [
+        "https://ftp2.osuosl.org/pub/osgeo/download/osgeo4w/v2"
+      ],
       "installer_url": "https://download.osgeo.org/osgeo4w/v2/osgeo4w-setup.exe",
+      "installer_source": "setup-package:bin/osgeo4w-setup.exe",
       "installer_sha256": "6746638d273334ffae3f813ce964023c5655fdf33eb82bd4ce1a97340c684798",
       "qgis_family": "4.2.x",
       "native_packages": [
@@ -33,7 +37,8 @@
         "sqlite3-devel": "3.54.1-1",
         "qscintilla-qt6-devel": "2.14.1-3",
         "zlib-devel": "1.4-1",
-        "python3-six": "1.17.0-1"
+        "python3-six": "1.17.0-1",
+        "setup": "1.1.2-17"
       },
       "closure": {
         "arrow-cpp": "26.0.0-1",

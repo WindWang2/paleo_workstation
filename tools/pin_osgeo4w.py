@@ -32,6 +32,9 @@ DIRECT_PACKAGES = [
     "qgis", "qgis-devel", "qt6-devel", "qt6-oci", "gdal-devel", "proj-devel",
     "geos-devel", "sqlite3-devel", "qscintilla-qt6-devel", "zlib-devel",
     "python3-six",
+    # setup 不只是 base 的传递依赖：离线供货还从它的归档中提取受钉安装器。
+    # 直接声明可防上游调整 base requires 时安装器来源静默消失（#955）。
+    "setup",
 ]
 
 
@@ -126,6 +129,7 @@ def refresh(setup_ini_text, manifest_path=MANIFEST):
 
 
 def selftest():
+    assert "setup" in DIRECT_PACKAGES, "setup 必须作为受钉安装器来源显式直连包"
     fixture = """arch: x86_64
 
 @ base

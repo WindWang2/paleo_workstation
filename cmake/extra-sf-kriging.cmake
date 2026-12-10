@@ -7,19 +7,22 @@
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/singlefactor/krigingsurface.cpp)
 
-target_sources(paleo_io PRIVATE
+# #1027：ZIP/SFPKG/外委工作簿都是纯格式字节读写，编入可独立链接的
+# paleo_io_parse；zlib 链接与 PALEO_HAVE_ZLIB 编译定义随 ziparchive 收进该子库
+# （cmake/paleo-modules-data.cmake）。
+target_sources(paleo_io_parse PRIVATE
+  src/io/ziparchive.h
   src/io/ziparchive.cpp
+  src/io/sfpkg_internal.h
+  src/io/sfpkgreader.h
   src/io/sfpkgreader.cpp
+  src/io/outsourceworkbook.h
   src/io/outsourceworkbook.cpp)
-
-# .sfpkg/.xlsx 的 ZIP deflate 解压复用 SDK 选择的 Zlib。
-target_link_libraries(paleo_io PRIVATE ZLIB::ZLIB)
-target_compile_definitions(paleo_io PRIVATE PALEO_HAVE_ZLIB=1)
 
 add_paleo_test(tst_singlefactor_kriging LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_variogram_barrier LIBS paleo_algorithms)
-add_paleo_test(tst_io_sfpkg LIBS paleo_io)
-add_paleo_test(tst_io_outsource LIBS paleo_io)
+add_paleo_test(tst_io_sfpkg LIBS paleo_io_parse)
+add_paleo_test(tst_io_outsource LIBS paleo_io_parse)
 
 target_sources(paleo_domain PRIVATE
   src/domain/singlefactorstrategy.cpp)

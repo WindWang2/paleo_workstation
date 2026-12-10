@@ -8,10 +8,12 @@ add_paleo_test(tst_foo)                            # 新测试
 target_compile_definitions(tst_foo PRIVATE ...)    # 测试宏
 ```
 
-常用 owner target：paleo_domain paleo_algorithms paleo_store paleo_qgis paleo_io
-paleo_services paleo_linkage paleo_workflow paleo_ui paleo_app paleo_ai(条件)，
+常用 owner target：paleo_domain paleo_algorithms paleo_store paleo_qgis paleo_io_parse
+paleo_io paleo_services paleo_linkage paleo_workflow paleo_ui paleo_app paleo_ai(条件)，
 以及已登记的具名域子库（paleo_ui_seismic / paleo_ui_wellsection /
 paleo_workflow_dataops / paleo_services_pythonanalysis 等）。
+`paleo_io_parse` 只收 #1027 界定的纯格式解析/字节读写源；导入编排、持久化适配、
+缓存索引与 areamodel 仍归 `paleo_io`。
 
 ## 模块源码归属（#979）
 

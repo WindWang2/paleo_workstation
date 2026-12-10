@@ -3,8 +3,9 @@
 #
 # 布线：
 #   paleo_io        + cachecore/cachebudget/lrucache/lascache/lasalias/
-#                    inflight/encodingdetect/partialread/pathcanon/streaming/
+#                    inflight/partialread/pathcanon/streaming/
 #                    shacache/perffixtures/benchreport/segyindexstore/rasterpyramid
+#   paleo_io_parse  + encodingdetect（纯字节解码；#1027 解析子库）
 #   paleo_store     + catalog/catalogindex
 #   paleo_selfcheck + perfgroup（perf 组，QCoreApplication 即可）
 #   zstd 可用则 paleo_io 链 zstd（D2.4/D1 压缩；缺失降级未压缩路径）
@@ -28,8 +29,6 @@ target_sources(paleo_io PRIVATE
   src/io/lascache.cpp
   src/io/lasalias.h
   src/io/lasalias.cpp
-  src/io/encodingdetect.h
-  src/io/encodingdetect.cpp
   src/io/pathcanon.h
   src/io/partialread.h
   src/io/partialread.cpp
@@ -47,6 +46,11 @@ target_sources(paleo_io PRIVATE
   src/io/perffixtures.cpp
   src/io/benchreport.h
   src/io/benchreport.cpp
+)
+
+target_sources(paleo_io_parse PRIVATE
+  src/io/encodingdetect.h
+  src/io/encodingdetect.cpp
 )
 
 target_sources(paleo_store PRIVATE

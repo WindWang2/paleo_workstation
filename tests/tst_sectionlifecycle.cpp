@@ -195,6 +195,8 @@ private slots:
     QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
     m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
                                 m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
+                             m_ctx->petroPhysSvc()); // #973：与 main.cpp 同一装配
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),

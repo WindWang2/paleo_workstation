@@ -14,7 +14,7 @@
 #include "../domain/importrows.h"   // FolderPreviewRow / FolderRowResult（T22 静态面，W2 下沉 domain）
 #include "notifications/paleonotify.h" // #282 maybeSaveProject 询问三选一（SaveChoice）
 #include "../qgis/commandlocatorentry.h"   // Ctrl+K 命令过滤器数据行（无 QGIS 依赖）
-#include "../services/seismictaskservice.h" // m_seismicTaskSvc unique_ptr 需完整类型
+#include "../services/seismictaskservice.h" // m_seismicTaskSvc 的完整类型（非拥有指针）
 
 class PaleoDockManager;
 class AiAssistDock;
@@ -56,8 +56,9 @@ class SeismicTaskService;
 }
 
 namespace paleo::petrophys {
-// #558：m_petroPhysSvc unique_ptr 头面只留声明——完整类型（含
-// algorithms/petrophys 链）在实现 TU（paleomainwindow.cpp / _attach.cpp）。
+// #558/#973：m_petroPhysSvc 头面只留声明——服务由组装根持有（AppContext，
+// 经 setSharedServices 注入）；完整类型（含 algorithms/petrophys 链）在
+// 实现 TU（paleomainwindow_attach.cpp）。
 class PetroPhysTaskService;
 }
 
@@ -306,11 +307,13 @@ class PaleoMainWindow : public SARibbonMainWindow
     void attachErrorHub(ErrorHub *hub);
     void showErrorHistory();
     void attachDocumentSession(paleo::document::DocumentSession *session);
-    // A-W1（#974）：注入组装根（AppContext）共享的预览门面/地震服务。
-    // 须在 attachWorkflows 之前调用；幂等。未注入（测试/小环境）时
-    // attachWorkflows 沿用窗口自建兜底（行为与接线前一致）。
-    void setSharedPreviewServices(PreviewDocService *previewDoc,
-                                  seismic::SeismicTaskService *seismicSvc);
+    // A-W1（#974）/ #973：注入组装根（AppContext）共享的预览门面与任务服务。
+    // 只暂存，attachWorkflows 装配时取用（之后的调用不改已接线实例）；幂等。
+    // 预览门面未注入（测试/小环境）时沿用窗口自建兜底；地震/测井计算任务服务
+    // 未注入则不接线（#973：窗口不自建业务对象，相关入口如实降级）。
+    void setSharedServices(PreviewDocService *previewDoc,
+                           seismic::SeismicTaskService *seismicSvc,
+                           paleo::petrophys::PetroPhysTaskService *petroPhysSvc);
     // #973：组装根共享存储治理控制器；未注入时数据页回退本地实例。
     void setStorageGovernanceController(class StorageGovernanceController *controller);
 
@@ -319,8 +322,8 @@ signals:
 
 private:
     // A-W1 的装配分步（attachWorkflows/attachSections 已超函数体预算，只减不增）：
-    // 共享实例优先、窗口兜底自建；dock 服务注入先于 link 早退。守卫在助手内。
-    void resolvePreviewServices(DataImportService *importSvc, PaleoTaskService *taskSvc);
+    // 预览门面共享优先/窗口兜底，任务服务只取注入；dock 服务注入先于 link 早退，守卫在助手内。
+    void resolvePreviewServices(DataImportService *importSvc);
     seismic::SeismicSectionDockWidget *attachSectionDockService(SeismicMapLink *link);
 
 public:
@@ -618,11 +621,12 @@ public:
     // goal/fault-interpretation：断层管理面板 dock（attachFaults 建一次）
     QDockWidget *m_faultPanelDock = nullptr;
     paleo::fault::FaultManagerPanel *m_faultPanel = nullptr;
-    // A-W1：非拥有——共享注入时属 AppContext；测试兜底自建时 Qt 父对象
-    //（本窗）持有。
+    // A-W1/#973：非拥有——属 AppContext（setSharedServices 注入）；窗口不自建，
+    // 未注入即空。
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr;
     PreviewDocService *m_sharedPreviewDoc = nullptr;   // A-W1 组装根共享实例
     seismic::SeismicTaskService *m_sharedSeismicSvc = nullptr;
+    paleo::petrophys::PetroPhysTaskService *m_sharedPetroPhysSvc = nullptr; // #973 待装配实例
     QPointer<class PaleoTask> m_seismicOpenTask;
     QString m_seismicOpenPath;
     quint64 m_seismicOpenGeneration = 0;
@@ -630,8 +634,8 @@ public:
     //（每次同步装一个），同体不重复触发（防 A/B 轮换互踢）。
     QSet<QString> m_seismicAutoLoadedPaths;
     // goal/petrophysics-logs：测井计算批任务（面板只发意图，编排在此）。
-    // #558：Qt 父子持有（构造点 parent=this，见 paleomainwindow_attach.cpp）——
-    // 头面只留前置声明，algorithms/petrophys 链不再经本头扇出。
+    // #558/#973：非拥有——服务属组装根（AppContext 持有，setSharedServices
+    // 暂存、装配时取用）；头面只留前置声明，algorithms/petrophys 链不再经本头扇出。
     paleo::petrophys::PetroPhysTaskService *m_petroPhysSvc = nullptr;
     QPointer<class PaleoTask> m_petroPhysTask;
     bool m_folderImportActive = false; // 文件夹导入期间抑制逐文件开预览标签

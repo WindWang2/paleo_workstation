@@ -199,7 +199,8 @@ class TestUiShell : public QObject
               m_ctx->styleSvc());
       m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
                                   m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
-      m_win->setSharedPreviewServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc());
+      m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
+                               m_ctx->petroPhysSvc());
     }
 
     void cleanupTestCase()

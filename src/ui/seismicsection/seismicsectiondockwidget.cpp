@@ -44,8 +44,8 @@ SeismicSectionDockWidget::SeismicSectionDockWidget(const QString &title, QWidget
     setupUi();
     agentDisplayInstall(); // L2：Agent 显示接缝（构造即装配）
     // A-W1（#974）：不再自建私有 PaleoTaskService/SeismicTaskService——
-    // 服务经 setTaskService 由装配注入（attachSections 无条件先于早退注入）。
-    // 未注入时提取入口如实给出「服务未注入」，不静默回退到私有池。
+    // 服务经 setTaskService 由装配注入（attachSections 在主窗拿到注入时先于
+    // 早退注入，#973）。未注入时提取入口如实给出「服务未注入」，不静默回退到私有池。
 }
 
 // 迟到回调由 QPointer 守卫兜底（无 UAF）；这里取消是为归还并发闸——

@@ -56,6 +56,7 @@ class MapVersionController;
 class PaleoTaskService;
 namespace paleo::document {class DocumentSession;}
 namespace paleo::capability {class CapabilityHost;}
+namespace paleo::petrophys {class PetroPhysTaskService;}
 
 class AppContext : public QObject
 {
@@ -133,6 +134,8 @@ class AppContext : public QObject
     // 消费侧按「服务未注入」如实降级。
     PreviewDocService *previewDoc() const { return m_previewDoc; }
     seismic::SeismicTaskService *seismicTaskSvc() const { return m_seismicTaskSvc; }
+    // #973：测井计算批任务服务同归组装根（主窗只编排，不再自建）。
+    paleo::petrophys::PetroPhysTaskService *petroPhysSvc() const { return m_petroPhysSvc; }
     StorageGovernanceController *storageGovernance() const { return m_storageGovernance; }
     // A-W6：退出排空已开始——本任务族生产者（交会清单刷新、预览请求）
     // 停止接受新请求。drainTasks() 置位，进程生命周期内不逆转。
@@ -243,6 +246,7 @@ class AppContext : public QObject
     PaleoTaskService *m_taskSvc = nullptr;
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr; // A-W1 共享（Qt 父对象持有）
     PreviewDocService *m_previewDoc = nullptr;               // A-W1 共享（同上）
+    paleo::petrophys::PetroPhysTaskService *m_petroPhysSvc = nullptr; // #973 测井计算批任务（Qt 父对象持有）
     StorageGovernanceController *m_storageGovernance = nullptr;
     bool m_previewQuiesced = false;                          // A-W6 排空门
     paleo::document::DocumentSession *m_documentSession = nullptr;

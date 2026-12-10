@@ -229,6 +229,12 @@ private slots:
     void onPrintImage();
 
 private:
+    // #989：sectionExtractionFinished 由 dock 自己发出——异步回调经守卫
+    // 指针只调本方法，不替本组件伪发信号。
+    void notifySectionExtractionFinished(bool success, const QString &message)
+    {
+      emit sectionExtractionFinished(success, message);
+    }
     void updateWellTrajectories(const std::vector<SectionWellInfo> &projected,
                                 const std::vector<double> &distances);
     void setupUi();

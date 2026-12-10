@@ -273,7 +273,7 @@ void WellCompositeBody::wheelEvent(QWheelEvent *event)
                               ? m_canvas->yToDepth(event->position().y())
                               : m_canvas->yToDepth(height() * 0.5);
     m_canvas->setZoomFactor(m_canvas->zoomFactor() * factor, anchor);
-    emit m_canvas->userViewportNavigated(); // K2：用户手势改了测深视口
+    m_canvas->notifyUserViewportNavigated(); // K2：用户手势改了测深视口
     event->accept();
     return;
   }
@@ -283,7 +283,7 @@ void WellCompositeBody::wheelEvent(QWheelEvent *event)
   if (event->modifiers() & Qt::ShiftModifier)
     step *= 5.0;
   m_canvas->setScrollDepth(m_canvas->scrollDepth() - step);
-  emit m_canvas->userViewportNavigated(); // K2：用户手势改了测深视口
+  m_canvas->notifyUserViewportNavigated(); // K2：用户手势改了测深视口
   event->accept();
 }
 
@@ -299,7 +299,7 @@ void WellCompositeBody::mousePressEvent(QMouseEvent *event)
     {
       m_canvas->m_markerDragIndex = hit;
       m_canvas->m_markerDragName = m_canvas->markerLines().at(hit).second;
-      emit m_canvas->markerSelected(m_canvas->m_markerDragName);
+      m_canvas->notifyMarkerSelected(m_canvas->m_markerDragName);
       m_canvas->m_markerDragOrigDepth = m_canvas->markerLines().at(hit).first;
       m_canvas->m_markerDragGrabOffset =
           m_canvas->markerLines().at(hit).first - m_canvas->yToDepth(event->pos().y());
@@ -390,7 +390,7 @@ void WellCompositeBody::mouseMoveEvent(QMouseEvent *event)
     // 纵向拖拽平移深度
     const double deltaDepth = -dy / m_canvas->pxPerMeter();
     m_canvas->setScrollDepth(m_canvas->scrollDepth() + deltaDepth, true);
-    emit m_canvas->userViewportNavigated(); // K2：用户拖拽平移测深
+    m_canvas->notifyUserViewportNavigated(); // K2：用户拖拽平移测深
 
     // 横向拖拽平移井道
     const double totalW = m_canvas->totalTracksWidth();
@@ -440,7 +440,7 @@ void WellCompositeBody::mouseReleaseEvent(QMouseEvent *event)
     for (const auto &m : markers)
       if (m.second == m_canvas->m_markerDragName)
       {
-        emit m_canvas->markerMoved(m.second, m.first, event->modifiers().testFlag(Qt::AltModifier));
+        m_canvas->notifyMarkerMoved(m.second, m.first, event->modifiers().testFlag(Qt::AltModifier));
         break;
       }
     update();
@@ -463,7 +463,7 @@ void WellCompositeBody::mouseReleaseEvent(QMouseEvent *event)
       double d1 = m_canvas->yToDepth(rb.bottom());
       if (d0 > d1)
         std::swap(d0, d1);
-      emit m_canvas->intervalSelected(d0, d1);
+      m_canvas->notifyIntervalSelected(d0, d1);
     }
     event->accept();
     return;
@@ -474,7 +474,7 @@ void WellCompositeBody::mouseReleaseEvent(QMouseEvent *event)
     m_isPanning = false;
     if (event->button() == Qt::LeftButton &&
         (event->pos() - m_pressPos).manhattanLength() < 4)
-      emit m_canvas->depthClicked(m_canvas->yToDepth(event->pos().y()));
+      m_canvas->notifyDepthClicked(m_canvas->yToDepth(event->pos().y()));
     setCursor(Qt::ArrowCursor);
     event->accept();
     return;
@@ -490,7 +490,7 @@ void WellCompositeBody::mouseDoubleClickEvent(QMouseEvent *event)
   ImageDepthItem image;
   if (event->button() == Qt::LeftButton && imageAt(event->pos(), &image))
   {
-    emit m_canvas->imagePreviewRequested(image);
+    m_canvas->notifyImagePreviewRequested(image);
     event->accept();
     return;
   }
@@ -499,7 +499,7 @@ void WellCompositeBody::mouseDoubleClickEvent(QMouseEvent *event)
   const int trackIdx = m_canvas->trackIndexAtX(event->pos().x());
   if (trackIdx >= 0 && m_canvas->tracks().at(trackIdx)->type() == TrackType::DepthScale)
   {
-    emit m_canvas->pinCreateRequested(m_canvas->yToDepth(event->pos().y()));
+    m_canvas->notifyPinCreateRequested(m_canvas->yToDepth(event->pos().y()));
     event->accept();
     return;
   }
@@ -507,7 +507,7 @@ void WellCompositeBody::mouseDoubleClickEvent(QMouseEvent *event)
   // 双击一键复位缩放
   m_canvas->setScaleRatio(QStringLiteral("自适应"));
   m_canvas->resetZoom();
-  emit m_canvas->userViewportNavigated(); // K2：用户双击复位测深视口
+  m_canvas->notifyUserViewportNavigated(); // K2：用户双击复位测深视口
   event->accept();
 }
 
@@ -536,11 +536,11 @@ void WellCompositeBody::contextMenuEvent(QContextMenuEvent *event)
         QAction *actDel = pinMenu.addAction(tr("删除钉注"));
         QAction *pickedPin = pinMenu.exec(event->globalPos());
         if (pickedPin == actEdit)
-          emit m_canvas->pinEditRequested(i);
+          m_canvas->notifyPinEditRequested(i);
         else if (pickedPin == actJump)
         {
           // 用户主动跳深度：测深视窗归用户（与书签跳转同口径）。
-          emit m_canvas->userViewportNavigated();
+          m_canvas->notifyUserViewportNavigated();
           m_canvas->setScrollDepth(pins.at(i).depth);
         }
         else if (pickedPin == actDel)
@@ -562,7 +562,7 @@ void WellCompositeBody::contextMenuEvent(QContextMenuEvent *event)
     const int hit = markerHitTest(event->pos().y(), &lineDepth);
     if (hit >= 0)
     {
-      emit m_canvas->markerContextMenuRequested(m_canvas->markerLines().at(hit).second, lineDepth);
+      m_canvas->notifyMarkerContextMenuRequested(m_canvas->markerLines().at(hit).second, lineDepth);
       event->accept();
       return;
     }
@@ -631,37 +631,37 @@ void WellCompositeBody::openTrackContextMenu(const QPoint &pos, int trackIndex)
 
   if (picked == actImage)
   {
-    emit m_canvas->imagePreviewRequested(image);
+    m_canvas->notifyImagePreviewRequested(image);
   }
   else if (picked == actHide)
   {
     track->setVisible(false);
     m_canvas->syncScrollBars();
     m_canvas->updateAll();
-    emit m_canvas->trackVisibilityChanged(trackIndex);
+    m_canvas->notifyTrackVisibilityChanged(trackIndex);
   }
   else if (picked == actDuplicate)
   {
-    emit m_canvas->trackDuplicationRequested(trackIndex);
+    m_canvas->notifyTrackDuplicationRequested(trackIndex);
   }
   else if (picked == actCsv)
   {
-    emit m_canvas->trackCsvRequested(trackIndex);
+    m_canvas->notifyTrackCsvRequested(trackIndex);
   }
   else if (picked == actGoto)
   {
-    emit m_canvas->gotoDepthRequested();
+    m_canvas->notifyGotoDepthRequested();
   }
   else if (picked == actConfig)
   {
-    emit m_canvas->trackConfigRequested(trackIndex);
+    m_canvas->notifyTrackConfigRequested(trackIndex);
   }
   else if (picked == actRemove)
   {
     if (documentTrackId.isEmpty())
       m_canvas->removeTrack(trackIndex);
     else
-      emit m_canvas->documentTrackRemovalRequested(documentTrackId);
+      m_canvas->notifyDocumentTrackRemovalRequested(documentTrackId);
   }
 }
 
@@ -693,7 +693,7 @@ void WellCompositeBody::endRubberBand()
     double d1 = m_canvas->yToDepth(rb.bottom());
     if (d0 > d1)
       std::swap(d0, d1);
-    emit m_canvas->intervalSelected(d0, d1);
+    m_canvas->notifyIntervalSelected(d0, d1);
   }
 }
 

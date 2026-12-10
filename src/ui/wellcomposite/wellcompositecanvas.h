@@ -53,6 +53,9 @@ public:
   int trackCount() const { return m_tracks.size(); }
   // D1.3 拖拽换位提交目标（from→to；to 按「插入到该序之前」语义）
   void moveTrack(int fromIndex, int toIndex);
+  // 隐藏道恢复（HiddenTrackBar 请求）：置可见 + 重排 + 广播 trackVisibilityChanged——
+  // 序列所有权在画布，面板不替画布伪发该信号（#989）。已可见/越界为空操作。
+  void restoreTrackVisibility(int index);
 
   // --- 深度与比例尺控制 ---
   void setDepthRange(double minDepth, double maxDepth);
@@ -219,6 +222,26 @@ private:
   void refreshScaleTracks();
   friend class WellCompositeHeader;
   friend class WellCompositeBody;
+
+  // #989 信号所有权：下列意图/手势信号由画布自己发出。body/header 是画布的
+  // 内部输入面（gesture 探测层），侦到手势后直调对应 forwarder——不替画布
+  // 伪发信号。与 notifyViewportChanged 同一先例。
+  void notifyUserViewportNavigated() { emit userViewportNavigated(); }
+  void notifyMarkerSelected(const QString &name) { emit markerSelected(name); }
+  void notifyMarkerMoved(const QString &name, double newDepth, bool freePlacement) { emit markerMoved(name, newDepth, freePlacement); }
+  void notifyMarkerContextMenuRequested(const QString &name, double depth) { emit markerContextMenuRequested(name, depth); }
+  void notifyIntervalSelected(double topDepth, double bottomDepth) { emit intervalSelected(topDepth, bottomDepth); }
+  void notifyDepthClicked(double depth) { emit depthClicked(depth); }
+  void notifyImagePreviewRequested(const WellComposite::ImageDepthItem &item) { emit imagePreviewRequested(item); }
+  void notifyPinCreateRequested(double depth) { emit pinCreateRequested(depth); }
+  void notifyPinEditRequested(int pinIndex) { emit pinEditRequested(pinIndex); }
+  void notifyTrackVisibilityChanged(int trackIndex) { emit trackVisibilityChanged(trackIndex); }
+  void notifyTrackWidthChanged(int trackIndex) { emit trackWidthChanged(trackIndex); }
+  void notifyTrackDuplicationRequested(int trackIndex) { emit trackDuplicationRequested(trackIndex); }
+  void notifyTrackCsvRequested(int trackIndex) { emit trackCsvRequested(trackIndex); }
+  void notifyTrackConfigRequested(int trackIndex) { emit trackConfigRequested(trackIndex); }
+  void notifyDocumentTrackRemovalRequested(const QString &id) { emit documentTrackRemovalRequested(id); }
+  void notifyGotoDepthRequested() { emit gotoDepthRequested(); }
 
   // D2.8 视口跨度夹取；返回 true 表示发生了修正
   bool clampViewportToLimits(double *scrollDepth, double pxPerMeterTarget) const;

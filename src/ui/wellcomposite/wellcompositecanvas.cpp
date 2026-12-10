@@ -111,6 +111,16 @@ void WellCompositeCanvas::setTracks(const QList<std::shared_ptr<WellTrack>> &tra
   updateAll();
 }
 
+void WellCompositeCanvas::restoreTrackVisibility(int index)
+{
+  if (index < 0 || index >= m_tracks.size() || m_tracks.at(index)->isVisible())
+    return;
+  m_tracks.at(index)->setVisible(true);
+  syncScrollBars();
+  updateAll();
+  emit trackVisibilityChanged(index);
+}
+
 void WellCompositeCanvas::moveTrack(int fromIndex, int toIndex)
 {
   if (fromIndex < 0 || fromIndex >= m_tracks.size())

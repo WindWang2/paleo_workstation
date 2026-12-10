@@ -373,7 +373,7 @@ int main(int argc, char *argv[])
         QObject::connect(wf, &WellFaciesWorkflow::factorMaintenanceRequested, &window, [&ctx, wf] {
           QString error;
           if (!ctx.constraintWf()->maintainWellFactors(ctx.selection()->activeHorizon(), &error))
-            emit wf->statusChanged(error);
+            wf->reportFactorMaintenanceFailure(error);
         });
         return wf;
       });

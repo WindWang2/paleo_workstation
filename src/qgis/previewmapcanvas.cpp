@@ -626,10 +626,10 @@ PaleoCoordinateMapTool *PreviewMapCanvas::beginCoordinatePick()
   if ( !m_canvas ) return nullptr;
   if ( auto *previous = PaleoCoordinateMapTool::fromMapTool( m_canvas->mapTool() ) )
   {
-    // 当前 mapTool 仍是拾取工具 ⇒ 上一轮未完成：补发 cancelled 让宿主的
-    // restore 回调（重开被隐藏的对话框）有机会执行，再拆旧工具——否则
-    // 坐标对话框被永久孤儿化。
-    emit previous->cancelled();
+    // 当前 mapTool 仍是拾取工具 ⇒ 上一轮未完成：由旧工具自身补发 cancelled
+    // 让宿主的 restore 回调（重开被隐藏的对话框）有机会执行，再拆旧工具——
+    // 否则坐标对话框被永久孤儿化（#989：信号所有权在工具，外部不伪发）。
+    previous->cancelIfActive();
     previous->deleteLater();
   }
   auto *tool = new PaleoCoordinateMapTool( m_canvas );

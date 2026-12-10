@@ -90,14 +90,14 @@ void PaleoMainWindow::buildCoordinateTools(QLabel *coordLabel)
     });
     connect(dialog->editor(), &PaleoCoordinateEditor::mapPickRequested, this,
             [this, canvas, dialog](PaleoCoordinateEditor *editor) {
-              // 顶替旧工具前补发 cancelled：另一个入口（布井辅助地图布点）
-              // 共用 m_sitingPickTool，只 deleteLater 不发取消会把本对话框的
-              // restore 回调孤儿化——对话框永久隐藏且无提示。仅对仍挂在画布
-              // 上的旧工具补发（已完成的 native 已自清，再发会把早已关闭的
-              // 对话框重新拉起）。
+              // 顶替旧工具前由其自身补发 cancelled（#989：信号所有权在
+              // 工具，cancelIfActive 内部判活——外部不再伪发）：另一个入口
+              //（布井辅助地图布点）共用 m_sitingPickTool，只 deleteLater
+              // 不发取消会把本对话框的 restore 回调孤儿化——对话框永久隐藏
+              // 且无提示。已完成的 native 已自清，cancelIfActive 判活为假
+              // 不再补发（再发会把早已关闭的对话框重新拉起）。
               if (m_sitingPickTool) {
-                if (m_sitingPickTool->isActiveOnCanvas())
-                  emit m_sitingPickTool->cancelled();
+                m_sitingPickTool->cancelIfActive();
                 m_sitingPickTool->deleteLater();
               }
               auto *tool = new PaleoCoordinateMapTool(canvas);

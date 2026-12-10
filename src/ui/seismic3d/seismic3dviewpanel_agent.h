@@ -173,7 +173,7 @@ public:
     quint64 noteCacheAdopted(int slot, int cachedIndex, int lodAtDispatch, bool provisional);
     void noteRequestedChanged();
     void noteUserField(const QString &group);
-    void userSetHorizonVisibleAt(int index, bool visible);
+    bool userSetHorizonVisibleAt(int index, bool visible);
     void beforeOverlayDatasetChange();
     void noteOverlayDatasetChanged(quint64 vertexCount);
     void noteWellsDatasetChanged();

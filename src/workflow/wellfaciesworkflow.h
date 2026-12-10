@@ -40,6 +40,9 @@ public:
   // 注入后逐组预测各进任务中心（非 quiet：数据页会自动露出底栏任务页）；
   // 不注入（测试/无任务面）则只走状态行。
   void setTaskService(PaleoTaskService *tasks);
+  // factorMaintenanceRequested 的组装根应答通道：代跑失败的原因经本方法
+  // 回到 workflow，statusChanged 由 workflow 自己发出（#989：外部不伪发）。
+  void reportFactorMaintenanceFailure(const QString &error) { emit statusChanged(error); }
   void requestAttributeTable(bool factors = false);
   // 打开地层优势相矢量表（welllog.formations）；与智能预测页同一张表。
   void requestFormationTable();

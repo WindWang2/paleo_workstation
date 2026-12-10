@@ -203,7 +203,7 @@ class PreviewProfilePanel::ProfileChart : public QWidget
       else
       {
         m_hoverX = -1.0;
-        emit m_host->hoverReadoutChanged( QString() );
+        m_host->notifyHoverReadout( QString() );
       }
       update();
     }
@@ -211,7 +211,7 @@ class PreviewProfilePanel::ProfileChart : public QWidget
     void leaveEvent( QEvent * ) override
     {
       m_hoverX = -1.0;
-      emit m_host->hoverReadoutChanged( QString() );
+      m_host->notifyHoverReadout( QString() );
       update();
     }
 
@@ -291,7 +291,7 @@ class PreviewProfilePanel::ProfileChart : public QWidget
     {
       if ( m_hoverX < 0.0 )
       {
-        emit m_host->hoverReadoutChanged( QString() );
+        m_host->notifyHoverReadout( QString() );
         return;
       }
       QString text = QObject::tr( "距离 %1 m" ).arg( QString::number( m_hoverX, 'f', 1 ) );
@@ -305,7 +305,7 @@ class PreviewProfilePanel::ProfileChart : public QWidget
                     .arg( s.name, QString::number( v, 'f', 2 ) );
         text += QObject::tr( " 坡度 %1" ).arg( QString::number( slope, 'f', 4 ) );
       }
-      emit m_host->hoverReadoutChanged( text );
+      m_host->notifyHoverReadout( text );
     }
 
     PreviewProfilePanel *m_host = nullptr;

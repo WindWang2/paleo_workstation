@@ -50,6 +50,9 @@ class PreviewProfilePanel : public QWidget
 
   private:
     friend class ProfileChart;
+    // #989：hoverReadoutChanged 由面板自己发出——内嵌图表只上报文本，
+    // 不替宿主伪发信号。
+    void notifyHoverReadout( const QString &text ) { emit hoverReadoutChanged( text ); }
     void rebuildLegend();
     void exportCsv();
     void exportPng();

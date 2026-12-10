@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
 #include <QObject>
+#include <qgis.h>
 #include <QPoint>
 #include <QPointer>
 #include <functional>
@@ -24,6 +25,11 @@ public:
   Result choose(QgsVectorLayer *layer, const QPoint &position, bool modifying,
                 const std::function<void(qint64)> &apply);
   void clear();
+
+signals:
+  // #989：messageEmitted 归宿主工具自己发——picker 只发自己的转发信号，
+  // 构造函数里信号对信号接到宿主（Qt 转发惯例），不替宿主伪发。
+  void messageRequested(const QString &message, Qgis::MessageLevel level);
 
 private:
   void highlight(QgsVectorLayer *layer, qint64 id);

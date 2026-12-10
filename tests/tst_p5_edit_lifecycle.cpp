@@ -257,6 +257,8 @@ private slots:
     QVERIFY(f.init());
     QString error;
     QStringList created;
+    // #989：批量成功逐条通知、失败整批静默（通知所有权验收的工作流层半）。
+    QSignalSpy addedSpy(&f.constraints, &ConstraintWorkflow::constraintAdded);
     quint64 before = ConstraintStore::debugLoadCount();
     QVERIFY2(f.constraints.importConstraintBatch("T70", lineRecords(100), &error,
                                                  &created),
@@ -292,8 +294,11 @@ private slots:
     bad.append({"POLYGON((0 0, 10 0, 0 10, 10 10, 0 0))",
                 QStringLiteral("break_line"), {}});
     bad.append({"LINESTRING(50 0, 60 0)", QStringLiteral("break_line"), {}});
+    const int addedBeforeBadBatch = addedSpy.count();
     QVERIFY(!f.constraints.importConstraintBatch("T72", bad, &error));
     QCOMPARE(f.rowCount("T72"), 0);
+    // 失败整批零成功通知（一条都不发——预验证拒绝发生在任何写入/通知前）。
+    QCOMPARE(addedSpy.count(), addedBeforeBadBatch);
     // 他人写入（另一实例越过 workflow 落一条 c-N）后，编号索引经 revision
     // 失效重扫，不撞身份。
     ConstraintStore outsider(f.store.gpkgPath());

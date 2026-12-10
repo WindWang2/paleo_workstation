@@ -64,35 +64,6 @@ QString MinimumCurvatureAlgorithm::shortHelpString() const
     "(PALEO_DIST_TO_DATA_MAX/MEAN, in map units)." );
 }
 
-void MinimumCurvatureAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Input point layer" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorPoint ) ) );
-  addParameter( new QgsProcessingParameterField(
-      QStringLiteral( "FIELD" ), QStringLiteral( "Z value field" ), QVariant(),
-      QStringLiteral( "INPUT" ), Qgis::ProcessingFieldParameterDataType::Numeric ) );
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Constraint lines (optional)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ),
-      QVariant(), true ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "TENSION" ),
-      QStringLiteral( "Tension T in [0,1): 0 = minimum curvature, larger suppresses "
-                      "overshoot" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.25, true, 0.0, 0.999 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MAX_SWEEPS" ), QStringLiteral( "Iteration sweep limit" ),
-      Qgis::ProcessingNumberParameterType::Integer, 500, true, 1 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ),
-      Qgis::ProcessingNumberParameterType::Double, 1.0, false, 1e-9 ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Gridded surface raster" ) ) );
-  addOutput( new QgsProcessingOutputString(
-      QStringLiteral( "CONSTRAINT_RECEIPTS" ), QStringLiteral( "Per-constraint consumption receipts (JSON array)" ) ) );
-}
-
 QVariantMap MinimumCurvatureAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                          QgsProcessingContext &context,
                                                          QgsProcessingFeedback *feedback )

@@ -1353,49 +1353,6 @@ QString FaciesPolygonizeAlgorithm::shortHelpString() const
       "as PROVENANCE and stored on the GeoPackage." );
 }
 
-void FaciesPolygonizeAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterRasterLayer(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Classified facies raster" ) ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "SMOOTH" ), QStringLiteral( "Majority smoothing passes (3×3)" ),
-      Qgis::ProcessingNumberParameterType::Integer, 1, true, 0.0, 10.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MIN_CELLS" ), QStringLiteral( "Minimum part size (cells)" ),
-      Qgis::ProcessingNumberParameterType::Integer, 4, true, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MIN_FRACTION" ),
-      QStringLiteral( "Minimum part size (fraction of same-class median component)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0025, true, 0.0, 1.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MIN_AREA" ), QStringLiteral( "Minimum part area (map units²)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0, true, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "SIMPLIFY" ), QStringLiteral( "Coverage simplify tolerance" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0, true, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "BOUNDARY_SMOOTH" ),
-      QStringLiteral( "Boundary smoothing passes (Chaikin)" ),
-      Qgis::ProcessingNumberParameterType::Integer, 2, true, 0.0, 5.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "SNAP_TOLERANCE" ), QStringLiteral( "Constraint snap distance" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0, true, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "ANGLE_TOLERANCE" ), QStringLiteral( "Constraint angle tolerance (degrees)" ),
-      Qgis::ProcessingNumberParameterType::Double, 15.0, true, 0.0, 90.0 ) );
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "VALUE_RANGES" ),
-      QStringLiteral( "Class value ranges JSON ({code: [min, max]})" ),
-      QVariant(), true, true ) );
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "CONSTRAINTS" ),
-      QStringLiteral( "Constraint lines, polygons, or points" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorAnyGeometry ),
-      QVariant(), true ) );
-  addParameter( new QgsProcessingParameterVectorDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Facies polygons" ) ) );
-}
-
 QVariantMap FaciesPolygonizeAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                         QgsProcessingContext &context,
                                                         QgsProcessingFeedback *feedback )

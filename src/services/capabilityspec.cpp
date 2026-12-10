@@ -49,51 +49,89 @@ CapabilitySpec wellFaciesAdapter() {
   return spec;
 }
 
-const QVector<CapabilitySpec> &table() {
-  static const QVector<CapabilitySpec> specs = {
-      make(QStringLiteral("depth.convert_batch"), CapabilityKind::Compute,
-           QStringLiteral("native:depth_batch_convert"), CapabilityExposure::Callable,
-           QStringLiteral("well-sample batch over VelocityModel; raster grid keeps its own policy"),
-           {QStringLiteral("paleo.depth_convert_batch")}, {QStringLiteral("batch")}),
-      make(QStringLiteral("seismic.attributes.compute"), CapabilityKind::Compute,
-           QStringLiteral("native:seismic_attribute_group"), CapabilityExposure::Callable,
-           QStringLiteral("RMS, envelope and coherence share one owned buffer"),
-           {QStringLiteral("paleo.seismic_attribute_group")},
-           {QStringLiteral("rms:finite-halo"), QStringLiteral("envelope:whole-trace"),
-            QStringLiteral("coherence:finite-halo")}),
-      make(QStringLiteral("constraint.idw"), CapabilityKind::Compute, QStringLiteral("paleo:paleo_constraint_idw"),
-           CapabilityExposure::Callable,
-           QStringLiteral("parameter contract is shared; the numeric kernel remains ConstraintIDWAlgorithm"),
-           {QStringLiteral("paleo.constraint_idw")}, {QStringLiteral("global")}),
-      make(QStringLiteral("facies.draft.publish"), CapabilityKind::Command,
-           QStringLiteral("paleo:facies_draft_mapping"), CapabilityExposure::Internal,
-           QStringLiteral("output-set spec is shared; agent execution is not opened"), {},
-           {QStringLiteral("global")}),
-      make(QStringLiteral("singlefactor.contours"), CapabilityKind::Compute, QStringLiteral("native:factor_contour"),
-           CapabilityExposure::Callable, QStringLiteral("reads an issued raster result and extracts fixed-level contours"),
-           {}, {QStringLiteral("global")}),
-      // I1 地统计原子：引用 geostat v2 精确算法契约（显式变差参数；旧 v1
-      // 保持 UI 语义不动）。工厂与语义见 services/geostaticapabilityspec。
-      paleo::geostat_atom::krigingCapabilitySpec(),
-      paleo::geostat_atom::sgsCapabilitySpec(),
-      wellFaciesAdapter(),
-      paleo::python::summaryCapabilitySpec(),
-      paleo::python::analysisCapabilitySpec(paleo::python::AnalysisKind::WellQuality),
-      paleo::python::analysisCapabilitySpec(paleo::python::AnalysisKind::AttributeCorrelation),
-      paleo::python::generatedCapabilitySpec(),
-      paleo::python::numericTableCapabilitySpec(),
-      paleo::python::seismicTraceCapabilitySpec(),
-      paleo::python::tableOutputsCapabilitySpec(),
-      paleo::python::generatedOutputsCapabilitySpec(),
-      paleo::unitOnnxCapabilitySpec(), // I2：unit.onnx_predict（地层单元 RMS → 本地 ONNX）
-      paleo::petrophys_atom::petrophysCurveCapabilitySpec(), // J1：well.petrophysics_curve（原生测井岩石物理曲线）
-      paleo::trace_inversion_atom::traceRelativeInversionCapabilitySpec(), // K1：seismic.trace_relative_inversion（受管单道相对阻抗反演）
-      paleo::synthetic_atom::syntheticTraceCapabilitySpec(), // L1：well.synthetic_trace（受管井曲线合成地震记录）
-      paleo::curve_expr_atom::curveExpressionCapabilitySpec(), // M4：well.curve_expression（受管测井曲线受限表达式）
-      paleo::well_cluster::wellClusterCapabilitySpec(), // M1：well.cluster_model（受管多曲线原生聚类模型拟合与应用）
+// #986：1:1 算法能力不再手抄。身份/版本/暴露面/别名由 AlgorithmSpec.capability
+// 给出，算法版本、取消/恢复语义从算法本体继承；publishEffect/operatorShapes
+// 的默认值按 exposure 与 executionShape 推导。
+QVector<CapabilitySpec> algorithmDrivenCapabilities() {
+  QVector<CapabilitySpec> unordered;
+  for (const AlgorithmSpec &algorithm : AlgorithmSpecRegistry::allSpecsProjection()) {
+    const AlgorithmCapabilityBinding &binding = algorithm.capability;
+    if (binding.capabilityId.isEmpty())
+      continue;
+    CapabilitySpec spec;
+    spec.capabilityId = binding.capabilityId;
+    spec.contractVersion = binding.contractVersion;
+    spec.kind = binding.kind;
+    spec.algorithmId = algorithm.id;
+    spec.algorithmContractVersion = algorithm.contractVersion;
+    spec.exposure = binding.exposure;
+    spec.exposureReason = binding.exposureReason;
+    spec.aliases = binding.aliases;
+    spec.publishEffect = binding.publishEffect.isEmpty()
+                             ? (binding.exposure == CapabilityExposure::Callable ? QStringLiteral("optional")
+                                                                                   : QStringLiteral("none"))
+                             : binding.publishEffect;
+    spec.cancelSupported = algorithm.cancelSupported;
+    spec.resumeSupported = algorithm.resumeSupported;
+    spec.restartable = binding.restartable;
+    spec.operatorShapes = binding.operatorShapes;
+    if (spec.operatorShapes.isEmpty() && algorithm.executionShape != AlgorithmExecutionShape::Unspecified)
+      spec.operatorShapes = {executionShapeName(algorithm.executionShape)};
+    spec.executionEffects = binding.executionEffects;
+    unordered.append(spec);
+  }
+
+  // 目录顺序是既有 agent/UI 可见面；它不属于算法契约本体。前五条保持
+  // 原 capabilityspec.cpp 手抄表顺序，未来新增绑定按注册表顺序排在后。
+  const QStringList historicalOrder = {
+    QStringLiteral("depth.convert_batch"),
+    QStringLiteral("seismic.attributes.compute"),
+    QStringLiteral("constraint.idw"),
+    QStringLiteral("facies.draft.publish"),
+    QStringLiteral("singlefactor.contours"),
   };
+  QVector<CapabilitySpec> rows;
+  for (const QString &id : historicalOrder) {
+    for (int i = 0; i < unordered.size(); ++i) {
+      if (unordered.at(i).capabilityId == id) {
+        rows.append(unordered.at(i));
+        unordered.removeAt(i);
+        break;
+      }
+    }
+  }
+  for (const CapabilitySpec &spec : unordered)
+    rows.append(spec);
+  return rows;
+}
+
+const QVector<CapabilitySpec> &table() {
+  static const QVector<CapabilitySpec> specs = [] {
+    QVector<CapabilitySpec> rows = algorithmDrivenCapabilities();
+    // I1 地统计原子：引用 geostat v2 精确算法契约（显式变差参数；旧 v1
+    // 保持 UI 语义不动）。工厂与语义见 services/geostaticapabilityspec。
+    rows.append(paleo::geostat_atom::krigingCapabilitySpec());
+    rows.append(paleo::geostat_atom::sgsCapabilitySpec());
+    rows.append(wellFaciesAdapter());
+    rows.append(paleo::python::summaryCapabilitySpec());
+    rows.append(paleo::python::analysisCapabilitySpec(paleo::python::AnalysisKind::WellQuality));
+    rows.append(paleo::python::analysisCapabilitySpec(paleo::python::AnalysisKind::AttributeCorrelation));
+    rows.append(paleo::python::generatedCapabilitySpec());
+    rows.append(paleo::python::numericTableCapabilitySpec());
+    rows.append(paleo::python::seismicTraceCapabilitySpec());
+    rows.append(paleo::python::tableOutputsCapabilitySpec());
+    rows.append(paleo::python::generatedOutputsCapabilitySpec());
+    rows.append(paleo::unitOnnxCapabilitySpec());
+    rows.append(paleo::petrophys_atom::petrophysCurveCapabilitySpec());
+    rows.append(paleo::trace_inversion_atom::traceRelativeInversionCapabilitySpec());
+    rows.append(paleo::synthetic_atom::syntheticTraceCapabilitySpec());
+    rows.append(paleo::curve_expr_atom::curveExpressionCapabilitySpec());
+    rows.append(paleo::well_cluster::wellClusterCapabilitySpec());
+    return rows;
+  }();
   return specs;
 }
+
 
 } // namespace
 

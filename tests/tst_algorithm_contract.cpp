@@ -12,6 +12,7 @@ private slots:
   void exposureIsNotComplete();
   void constraintDefaultsStayOnTheSpec();
   void aliasesDoNotCollide();
+  void algorithmDrivenCapabilityRows();
 };
 
 void TestAlgorithmContract::versionAndParams() {
@@ -79,6 +80,59 @@ void TestAlgorithmContract::constraintDefaultsStayOnTheSpec() {
   QVERIFY(!effective.effective.contains(QStringLiteral("FACIES_CODE")));
   const auto latest = validateAndFillParams(QStringLiteral("paleo:paleo_constraint_idw"), 9, user);
   QCOMPARE(latest.code, QStringLiteral("unsupported_version"));
+}
+
+void TestAlgorithmContract::algorithmDrivenCapabilityRows() {
+  // #986：这些行不再手写在 capabilityspec.cpp；身份/暴露面/别名挂在对应
+  // AlgorithmSpec.capability，算法版本与 cancel/resume 从算法契约继承。
+  const QStringList ids = {
+    QStringLiteral("depth.convert_batch"),
+    QStringLiteral("seismic.attributes.compute"),
+    QStringLiteral("constraint.idw"),
+    QStringLiteral("facies.draft.publish"),
+    QStringLiteral("singlefactor.contours"),
+  };
+  const QVector<CapabilitySpec> all = CapabilityRegistry::all();
+  QVERIFY(all.size() >= ids.size());
+  for (int i = 0; i < ids.size(); ++i)
+    QCOMPARE(all.at(i).capabilityId, ids.at(i)); // 原手抄表前五条目录顺序不变
+
+  for (const QString &id : ids) {
+    const CapabilitySpec spec = CapabilityRegistry::spec(id, 1);
+    QVERIFY2(!spec.capabilityId.isEmpty(), qPrintable(id));
+    QVERIFY2(!spec.algorithmId.isEmpty(), qPrintable(id));
+    QVERIFY2(!AlgorithmSpecRegistry::spec(spec.algorithmId).id.isEmpty(), qPrintable(spec.algorithmId));
+    QCOMPARE(spec.algorithmContractVersion, AlgorithmSpecRegistry::spec(spec.algorithmId).contractVersion);
+    QVERIFY(spec.restartable);
+  }
+
+  const CapabilitySpec depth = CapabilityRegistry::spec(QStringLiteral("depth.convert_batch"), 1);
+  QCOMPARE(depth.algorithmId, QStringLiteral("native:depth_batch_convert"));
+  QCOMPARE(depth.aliases, QStringList{QStringLiteral("paleo.depth_convert_batch")});
+  QCOMPARE(depth.operatorShapes, QStringList{QStringLiteral("batch")});
+  QVERIFY(depth.cancelSupported);
+  QCOMPARE(depth.publishEffect, QStringLiteral("optional"));
+
+  const CapabilitySpec seismic = CapabilityRegistry::spec(QStringLiteral("seismic.attributes.compute"), 1);
+  QCOMPARE(seismic.operatorShapes, QStringList({QStringLiteral("rms:finite-halo"),
+                                                QStringLiteral("envelope:whole-trace"),
+                                                QStringLiteral("coherence:finite-halo")}));
+
+  const CapabilitySpec idw = CapabilityRegistry::spec(QStringLiteral("constraint.idw"), 1);
+  QCOMPARE(idw.algorithmId, QStringLiteral("paleo:paleo_constraint_idw"));
+  QCOMPARE(idw.aliases, QStringList{QStringLiteral("paleo.constraint_idw")});
+  QCOMPARE(idw.operatorShapes, QStringList{QStringLiteral("global")});
+  QVERIFY(idw.cancelSupported);
+
+  const CapabilitySpec facies = CapabilityRegistry::spec(QStringLiteral("facies.draft.publish"), 1);
+  QCOMPARE(facies.kind, CapabilityKind::Command);
+  QCOMPARE(facies.exposure, CapabilityExposure::Internal);
+  QCOMPARE(facies.publishEffect, QStringLiteral("none"));
+  QVERIFY(!facies.cancelSupported);
+
+  const CapabilitySpec contours = CapabilityRegistry::spec(QStringLiteral("singlefactor.contours"), 1);
+  QCOMPARE(contours.algorithmId, QStringLiteral("native:factor_contour"));
+  QCOMPARE(contours.operatorShapes, QStringList{QStringLiteral("global")});
 }
 
 void TestAlgorithmContract::aliasesDoNotCollide() {

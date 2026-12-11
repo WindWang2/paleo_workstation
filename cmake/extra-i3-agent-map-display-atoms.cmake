@@ -7,7 +7,7 @@ target_sources(paleo_workflow PRIVATE
   src/workflow/aichattoolrunner_display.cpp)
 target_sources(paleo_qgis PRIVATE
   src/qgis/agentmapdisplayadapter.cpp)
-target_sources(paleo PRIVATE
+target_sources(paleo_app PRIVATE
   src/app/agentmapdisplaywiring.cpp)
 # GUI 证据走真实 LayerTreePanel/属性业务页（手动 PALEO_I3_GUI_EVIDENCE_DIR
 # 触发；offscreen 车道只跑断言），故链接 paleo_ui。

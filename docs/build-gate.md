@@ -22,7 +22,8 @@ PR 模板要求作者写明 target 归属。
 
 扫描面：`CMakeLists.txt` + `cmake/**/*.cmake`，**含基座 `cmake/paleo-modules-ui.cmake`**
 与全部 `cmake/extra-*.cmake`（排除 `cmake/verify-*.cmake` 自检夹具里的合成文本）。
-注意 `tools/check_module_sources.py` 只扫 `extra-*.cmake`，Gate 的扫描面更宽。
+注意 `tools/check_module_sources.py` 只扫生产构建图的固定基座文件与 `extra-*.cmake`
+（`cmake/verify-*.cmake` 自检夹具不算）；Gate 的扫描面更宽。
 
 ## 基线：什么算「新增」
 

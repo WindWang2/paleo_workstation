@@ -8,8 +8,22 @@ add_paleo_test(tst_foo)                            # 新测试
 target_compile_definitions(tst_foo PRIVATE ...)    # 测试宏
 ```
 
-可用 target：paleo_domain paleo_algorithms paleo_store paleo_qgis paleo_io
-paleo_services paleo_linkage paleo_workflow paleo_ui paleo_app paleo_ai(条件)
+常用 owner target：paleo_domain paleo_algorithms paleo_store paleo_qgis paleo_io
+paleo_services paleo_linkage paleo_workflow paleo_ui paleo_app paleo_ai(条件)，
+以及已登记的具名域子库（paleo_ui_seismic / paleo_ui_wellsection /
+paleo_workflow_dataops / paleo_services_pythonanalysis 等）。
+
+## 模块源码归属（#979）
+
+`cmake/module-sources.json` 是唯一枚举入口，由
+`python tools/check_module_sources.py` 生成，`module_sources` ctest 项校验。
+口径：源码 owner 是直接编译它的 first-party target；具名域子库是独立 owner，
+不折叠回裸模块；`paleo` / `paleo_mkproject` / `paleo_selfcheck` / 树外
+`paleo_office_renderer` 等可执行文件单独列在 `executables`，不算模块 owner。
+清单也记录每个模块的**直接** `target_link_libraries` 依赖。它是配置无关的
+静态并集（例如 ORT 条件分支仍在册），用于归属审计，不表示某次 configure
+必然生成全部条件 target。新增/移动源码或调整链接后必须重新生成；
+`module_sources_selftest` 以合成夹具看守解析器正反路径。
 
 ## 根 CMakeLists.txt 的结构拆分（paleo-*.cmake）
 

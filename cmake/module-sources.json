@@ -778,6 +778,7 @@
         "paleo_services_pythonruntime",
         "paleo_services_query",
         "paleo_services_toolresults",
+        "paleo_services_vdb",
         "paleo_store"
       ]
     },
@@ -922,6 +923,16 @@
       ],
       "links": [
         "Qt6::Core"
+      ]
+    },
+    "paleo_services_vdb": {
+      "sources": [
+        "src/services/vdbsettings.cpp"
+      ],
+      "links": [
+        "Paleo::vdb_exchange",
+        "Qt6::Core",
+        "paleo_domain"
       ]
     },
     "paleo_store": {

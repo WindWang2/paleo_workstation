@@ -36,3 +36,9 @@ target_compile_definitions(tst_vdbgateway_contract PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
 
 add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)
+
+# PR-C Task 2：线格式记录 ↔ Paleo 表格文本的适配器。编进 paleo_io：分层表要调
+# 同库的 writeWellLayerTable，尺子是同库的四个井文本解析器。
+target_sources(paleo_io PRIVATE src/io/vdbwellrecords.cpp)
+
+add_paleo_test(tst_vdbwellrecords LIBS paleo_io)

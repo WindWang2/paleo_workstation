@@ -85,7 +85,9 @@ target_sources(paleo_ui_vdb PRIVATE
   src/ui/vdb/vdbdownloadpage.cpp
   src/ui/vdb/vdbdownloadpage_datasets.cpp
   src/ui/vdb/vdbexchangepanel.h
-  src/ui/vdb/vdbexchangepanel.cpp)
+  src/ui/vdb/vdbexchangepanel.cpp
+  src/ui/vdb/vdbpanelwiring.h
+  src/ui/vdb/vdbpanelwiring.cpp)
 target_include_directories(paleo_ui_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_vdb
   PUBLIC
@@ -96,3 +98,4 @@ target_link_libraries(paleo_ui_vdb
 target_link_libraries(paleo_ui PUBLIC paleo_ui_vdb)
 add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbdownloadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
+add_paleo_test(tst_vdbpanelwiring LIBS paleo_ui_vdb paleo_workflow_vdb)

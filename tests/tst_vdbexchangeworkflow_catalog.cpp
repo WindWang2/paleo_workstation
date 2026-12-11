@@ -2,6 +2,35 @@
 #include "vdbexchangeworkflow_testfixture.h"
 #include <QTimer>
 
+namespace {
+// 资源页落点：平台给的总数由测试定，查询原样记录下来。
+class PageWorkflow final : public FakeWorkflow {
+public:
+  using FakeWorkflow::FakeWorkflow;
+  qint64 total = -1;
+  int pageCalls = 0;
+  QVector<VdbResourceQuery> queries;
+  VdbLastSelection remembered;
+  int saves = 0;
+protected:
+  VdbError resourcePage(VdbGateway &, const VdbResourceQuery &query, QVector<VdbResource> *out,
+                        qint64 *totalOut) override {
+    ++pageCalls;
+    queries.append(query);
+    VdbResource row;
+    row.resourceId = "r-" + query.bot;
+    row.typeCode = "VDB_1";
+    *out = {row};
+    if (totalOut) *totalOut = total;
+    return {};
+  }
+  void saveLastSelection(const VdbLastSelection &last) override {
+    remembered = last;
+    ++saves;
+  }
+};
+} // namespace
+
 class TestVdbExchangeWorkflowCatalog : public QObject {
   Q_OBJECT
 private slots:
@@ -10,6 +39,8 @@ private slots:
   void catalogObjectsMergesAllBots();
   void loadResourcesRejectsEmptyQuery_data();
   void loadResourcesRejectsEmptyQuery();
+  void loadResourcesReportsTotal();
+  void rememberLastSelectionGoesThroughTheSeam();
   void lateCatalogCallbacksAreDroppedAfterDestruction();
   void catalogPostJobRejectionReportsConfiguration();
 };
@@ -89,12 +120,58 @@ void TestVdbExchangeWorkflowCatalog::loadResourcesRejectsEmptyQuery() {
   const int before = h.workflow.interactivePosts;
   bool called = false;
   VdbError error;
-  QCOMPARE(h.workflow.loadResources(query, [&](const QVector<VdbResource> &, const VdbError &value) {
+  QCOMPARE(h.workflow.loadResources(query, [&](const QVector<VdbResource> &, qint64, const VdbError &value) {
     called = true; error = value;
   }), qint64(0));
   QVERIFY(called);
   QCOMPARE(error.kind, VdbErrorKind::InvalidInput);
   QCOMPARE(h.workflow.interactivePosts, before);
+}
+
+void TestVdbExchangeWorkflowCatalog::loadResourcesReportsTotal() {
+  ImportProject project;
+  PaleoTaskService tasks;
+  VdbEngine engine;
+  VdbTransferStore store;
+  FolderImportWorkflow importer(&project.service, &tasks);
+  PageWorkflow workflow(&engine, &importer, &tasks, &store);
+  VdbResourceQuery query;
+  query.bot = "well"; query.typeIds = {"type-1"}; query.current = 2; query.size = 100;
+  QVector<VdbResource> rows;
+  qint64 total = 0;
+  VdbError error;
+  QVERIFY(workflow.loadResources(query, [&](const QVector<VdbResource> &value, qint64 count, const VdbError &failure) {
+    rows = value; total = count; error = failure;
+  }) > 0);
+  QVERIFY(!error.has());
+  QCOMPARE(total, qint64(-1)); // 平台没给总数
+  QCOMPARE(rows.size(), 1);
+  QCOMPARE(workflow.pageCalls, 1);
+  QCOMPARE(workflow.queries.first().current, 2); // 分页参数原样到网关
+  QCOMPARE(workflow.queries.first().size, 100);
+  workflow.total = 234;
+  QVERIFY(workflow.loadResources(query, [&](const QVector<VdbResource> &, qint64 count, const VdbError &) {
+    total = count;
+  }) > 0);
+  QCOMPARE(total, qint64(234));
+  QCOMPARE(workflow.pageCalls, 2);
+}
+
+// “记住筛选”由编排落盘（视图层不碰 QSettings）；经可替换落点，测试不写注册表。
+void TestVdbExchangeWorkflowCatalog::rememberLastSelectionGoesThroughTheSeam() {
+  ImportProject project;
+  PaleoTaskService tasks;
+  VdbEngine engine;
+  VdbTransferStore store;
+  FolderImportWorkflow importer(&project.service, &tasks);
+  PageWorkflow workflow(&engine, &importer, &tasks, &store);
+  QCOMPARE(workflow.saves, 0);
+  workflow.rememberLastSelection({"SRC", "PKG-1", "AREA-1", "WELL-A"});
+  QCOMPARE(workflow.saves, 1);
+  QCOMPARE(workflow.remembered.source, QString("SRC"));
+  QCOMPARE(workflow.remembered.package, QString("PKG-1"));
+  QCOMPARE(workflow.remembered.workArea, QString("AREA-1"));
+  QCOMPARE(workflow.remembered.object, QString("WELL-A"));
 }
 
 void TestVdbExchangeWorkflowCatalog::lateCatalogCallbacksAreDroppedAfterDestruction() {
@@ -109,7 +186,7 @@ void TestVdbExchangeWorkflowCatalog::lateCatalogCallbacksAreDroppedAfterDestruct
   bool called = false;
   workflow->loadCatalog([&](const VdbCatalogSnapshot &, const VdbError &) { called = true; });
   VdbResourceQuery query; query.bot = "well"; query.typeIds = {"type-1"};
-  workflow->loadResources(query, [&](const QVector<VdbResource> &, const VdbError &) { called = true; });
+  workflow->loadResources(query, [&](const QVector<VdbResource> &, qint64, const VdbError &) { called = true; });
   QCOMPARE(workflow->deferredInteractiveJobs.size(), 2);
   const auto callbacks = workflow->deferredInteractiveJobs;
   for (const auto &callback : callbacks) QTimer::singleShot(0, workflow.get(), callback);
@@ -128,7 +205,7 @@ void TestVdbExchangeWorkflowCatalog::catalogPostJobRejectionReportsConfiguration
     catalogCalled = true; catalogError = error;
   }), qint64(0));
   VdbResourceQuery query; query.bot = "well"; query.typeIds = {"type-1"};
-  QCOMPARE(h.workflow.loadResources(query, [&](const QVector<VdbResource> &, const VdbError &error) {
+  QCOMPARE(h.workflow.loadResources(query, [&](const QVector<VdbResource> &, qint64, const VdbError &error) {
     resourcesCalled = true; resourcesError = error;
   }), qint64(0));
   QVERIFY(catalogCalled); QVERIFY(resourcesCalled);

@@ -1,0 +1,630 @@
+// 层：测试壳
+// tst_vdbpanelwiring — VDB 面板 ⇄ 编排接线的离线契约（PR-C Task 5b）。
+// 假编排沿用 vdbexchangeworkflow_testfixture.h 的落点：交互通道的作业攥在测试手里，想什么时候应答就什么时候应答。
+#include <QApplication>
+#include <QComboBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTableWidget>
+#include <QTest>
+#include <QTreeWidget>
+
+#include "../src/services/vdbgateway.h"
+#include "../src/ui/vdb/vdbdownloadpage.h"
+#include "../src/ui/vdb/vdberrortext.h"
+#include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbpanelwiring.h"
+#include "vdbexchangeworkflow_testfixture.h"
+
+#include <memory>
+
+using namespace paleo::vdb;
+
+namespace {
+
+class HeldWorkflow final : public FakeWorkflow {
+public:
+  HeldWorkflow(VdbEngine *engine, FolderImportWorkflow *importer, PaleoTaskService *tasks,
+               VdbTransferStore *store)
+      : FakeWorkflow(engine, importer, tasks, store) {}
+  struct Held {
+    VdbEngine::Job job;
+    VdbEngine::Done done;
+  };
+  QVector<Held> held;                        // 交互通道上等测试应答的作业
+  QHash<QString, QVector<VdbResource>> rows; // 按“关键字/对象类型”给的资源页
+  QHash<QString, qint64> totals;            // 按对象类型给的总数（没给的按 -1）
+  QVector<VdbLastSelection> remembered;     // 经编排的“记住筛选”落点收到的
+  VdbError resourceFailure;
+  int resourceCalls = 0;
+  int downloadCalls = 0;
+
+  int heldCount() const { return held.size(); }
+  // 应答第 index 个挂起的作业：force 非空直接按它失败，否则跑作业体（走下面的假网关落点）。
+  void answerAt(int index, const VdbError &force = {}) {
+    const Held item = held.takeAt(index);
+    VdbJobContext context{[] { return false; }, [](const QString &, qint64, qint64) {}};
+    const VdbError error = force.has() ? force : item.job(heldGateway, context);
+    if (item.done) item.done(error);
+  }
+  void answerFront(const VdbError &force = {}) { answerAt(0, force); }
+  void notifySettingsChanged() { emit settingsChanged(); }
+  void notifyProjectChanged() { emit projectChanged(); }
+
+protected:
+  qint64 postJob(VdbLane lane, const VdbEngine::Job &job, const VdbEngine::Done &done) override {
+    if (lane != VdbLane::Interactive) return FakeWorkflow::postJob(lane, job, done);
+    held.append({job, done});
+    return ++nextHeldId;
+  }
+  VdbError catalogIdentity(VdbGateway &, const VdbConnectionSettings &, VdbCatalogSnapshot *snapshot) override {
+    snapshot->loginName = "sim-user";
+    snapshot->sources = {{"source-id", "SRC", "来源软件"}};
+    snapshot->packages = {{"PKG-1", QString(), "上传记录一"}};
+    snapshot->workAreas = {{"AREA-1", "AREA", "工区一"}};
+    return catalogError;
+  }
+  VdbError catalogDatasets(VdbGateway &, bool upload, const QString &, QVector<VdbDataset> *out) override {
+    *out = upload ? QVector<VdbDataset>{}
+                  : QVector<VdbDataset>{{"T1", "VDB_1", "井头", "well", {}},
+                                         {"T3", "VDB_3", "井分层", "wellbore", {}}};
+    return {};
+  }
+  VdbError catalogObjects(VdbGateway &, const QString &, QVector<VdbChoice> *out) override {
+    *out = {{"WELL-A", "WELL-A", "井 A"}};
+    return {};
+  }
+  VdbError catalogCoordinateSystems(VdbGateway &, QVector<VdbCrs> *out) override {
+    out->clear();
+    return {};
+  }
+  VdbError resourcePage(VdbGateway &, const VdbResourceQuery &query, QVector<VdbResource> *out,
+                        qint64 *total) override {
+    ++resourceCalls;
+    if (resourceFailure.has()) return resourceFailure;
+    *out = rows.value(query.resourceName + QLatin1Char('/') + query.bot);
+    if (total) *total = totals.value(query.bot, -1);
+    return {};
+  }
+  void saveLastSelection(const VdbLastSelection &last) override { remembered.append(last); }
+  VdbError requestDownload(VdbGateway &api, const QString &bot, const QString &typeId,
+                           const QStringList &ids, QVector<VdbDownloadLog> *out) override {
+    ++downloadCalls;
+    if (requestError.has()) return requestError;
+    return FakeWorkflow::requestDownload(api, bot, typeId, ids, out);
+  }
+
+private:
+  VdbGateway heldGateway; // 假平台落点（基类的同名成员是私有的，这里自备一个）
+  qint64 nextHeldId = 2000000;
+};
+
+struct HeldHarness {
+  ImportProject project;
+  PaleoTaskService tasks;
+  VdbEngine engine;
+  VdbTransferStore store;
+  ProjectDataFacade facade;
+  FolderImportWorkflow importer;
+  HeldWorkflow workflow;
+  HeldHarness() : importer(&project.service, &tasks), workflow(&engine, &importer, &tasks, &store) {
+    facade.setCatalog(project.service.catalog(), project.directory.path());
+    workflow.setProject(&facade, project.service.catalog());
+    store.open(project.service.catalog(), nullptr);
+  }
+};
+
+struct FakeHost {
+  QVector<QVector<VdbDownloadResult>> finished;
+  QStringList located;
+  QVector<VdbLastSelection> remembered;
+  VdbPanelHost callbacks() {
+    VdbPanelHost host;
+    host.finished = [this](const QVector<VdbDownloadResult> &results) { finished.append(results); };
+    host.locate = [this](const QString &assetId) { located.append(assetId); };
+    host.remember = [this](const VdbLastSelection &last) { remembered.append(last); };
+    return host;
+  }
+};
+
+QString labelText(QWidget *root) {
+  auto *label = root->findChild<QLabel *>("vdbConnectionStatus");
+  return label ? label->text() : QString();
+}
+
+QString emptyText(QWidget *page) {
+  auto *label = page->findChild<QLabel *>("vdbEmptyState");
+  return label ? label->text() : QString();
+}
+
+int messageBoxes() {
+  int count = 0;
+  for (QWidget *widget : QApplication::topLevelWidgets())
+    if (qobject_cast<QMessageBox *>(widget)) ++count;
+  return count;
+}
+
+VdbResource namedRow(const QString &id, const QString &name) {
+  VdbResource row;
+  row.resourceId = id;
+  row.resourceName = name;
+  row.typeCode = "VDB_1";
+  row.typeId = "T1";
+  row.bot = "well";
+  return row;
+}
+
+int rowCount(VdbExchangePanel &panel) {
+  return panel.downloadPage()->findChild<QTableWidget *>("vdbResourceTable")->rowCount();
+}
+
+QTableWidget *resourceTable(VdbExchangePanel &panel) {
+  return panel.downloadPage()->findChild<QTableWidget *>("vdbResourceTable");
+}
+
+QVector<VdbResource> rows(int count, const QString &name) {
+  QVector<VdbResource> out;
+  for (int i = 0; i < count; ++i) out.append(namedRow(QStringLiteral("r%1").arg(i), name));
+  return out;
+}
+
+// 显示面板、应答目录读取；返回时页面已发出第一轮查询（两个对象类型各一条，挂在 held 里）。
+void connectCatalog(HeldHarness &h, VdbExchangePanel &panel) {
+  panel.show();
+  QTRY_COMPARE(h.workflow.heldCount(), 1);
+  h.workflow.answerFront();
+  QTRY_COMPARE(h.workflow.heldCount(), 2);
+}
+
+} // namespace
+
+class TestVdbPanelWiring : public QObject {
+  Q_OBJECT
+private slots:
+  void showingThePanelConnectsLazily();
+  void catalogSuccessConnectsAndFillsThePage();
+  void ticketFailureShowsHintWithoutPopup();
+  void otherCatalogErrorsShowTheReason();
+  void resourceQueriesFanOutPerObjectType();
+  void staleResourceRepliesAreDropped();
+  void resourceFailureClearsTheTable();
+  void downloadRunsOneJobAndSettlesBusy();
+  void downloadStaysBusyUntilTheJobSettles();
+  void locateIsForwardedToTheHost();
+  void transferRecordsDriveStatusAndLocate();
+  void projectChangeClearsStaleResults();
+  void pageCountIsTheWidestQuery();
+  void selectionIsRememberedOncePerChange();
+  void savedSettingsReconnect();
+  void filtersAreRememberedThroughTheHost();
+  void destroyedPartnersStopCallbacks();
+};
+
+void TestVdbPanelWiring::showingThePanelConnectsLazily() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  QCOMPARE(h.workflow.heldCount(), 0); // 构造面板和接线都不连平台
+  panel.show();
+  QTRY_COMPARE(h.workflow.heldCount(), 1);
+  panel.hide();
+  panel.show(); // 目录在途：不重复发
+  QCOMPARE(h.workflow.heldCount(), 1);
+  h.workflow.answerFront();
+  QTRY_COMPARE(h.workflow.heldCount(), 2); // 页面自己发的第一轮查询
+  panel.hide();
+  panel.show(); // 已连上：不再读目录
+  QTest::qWait(400);
+  QCOMPARE(h.workflow.heldCount(), 2);
+  QVERIFY(labelText(&panel).contains(QStringLiteral("已连接")));
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+}
+
+void TestVdbPanelWiring::catalogSuccessConnectsAndFillsThePage() {
+  HeldHarness h;
+  h.workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
+  h.workflow.rows.insert(QStringLiteral("/wellbore"), {namedRow("r3", "分层一")});
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  connectCatalog(h, panel);
+  const QString text = labelText(&panel);
+  QVERIFY(text.contains(QStringLiteral("已连接")));
+  QVERIFY(text.contains(QStringLiteral("sim-user")));
+  QVERIFY(text.contains(QStringLiteral("已授权 2 个数据集")));
+  QCOMPARE(h.workflow.resourceCalls, 0);
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+  QCOMPARE(h.workflow.resourceCalls, 2);
+  auto *table = resourceTable(panel);
+  QCOMPARE(table->rowCount(), 2); // 按发出顺序合并
+  QCOMPARE(table->item(0, 1)->text(), QStringLiteral("井头一"));
+  QCOMPARE(table->item(1, 1)->text(), QStringLiteral("分层一"));
+}
+
+void TestVdbPanelWiring::ticketFailureShowsHintWithoutPopup() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  panel.show();
+  QTRY_COMPARE(h.workflow.heldCount(), 1);
+  h.workflow.answerFront({VdbErrorKind::Authentication, QStringLiteral("raw ticket failure")});
+  QCOMPARE(messageBoxes(), 0);
+  QVERIFY(labelText(&panel).contains(QStringLiteral("未连接")));
+  QVERIFY(labelText(&panel).contains(QStringLiteral("数智 CEC")));
+  QVERIFY(!labelText(&panel).contains(QStringLiteral("raw ticket failure")));
+  QVERIFY(emptyText(panel.downloadPage()).contains(QStringLiteral("尚未连接")));
+  QTest::qWait(400);
+  QCOMPARE(h.workflow.heldCount(), 0); // 没连上：页面不发查询
+  QVERIFY(host.finished.isEmpty());
+}
+
+void TestVdbPanelWiring::otherCatalogErrorsShowTheReason() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  panel.show();
+  QTRY_COMPARE(h.workflow.heldCount(), 1);
+  h.workflow.answerFront({VdbErrorKind::Network, QStringLiteral("socket closed")});
+  QCOMPARE(messageBoxes(), 0);
+  QVERIFY(labelText(&panel).contains(QStringLiteral("未连接")));
+  QVERIFY(labelText(&panel).contains(vdbErrorText({VdbErrorKind::Network, {}})));
+  QVERIFY(!labelText(&panel).contains(QStringLiteral("socket closed")));
+}
+
+void TestVdbPanelWiring::resourceQueriesFanOutPerObjectType() {
+  HeldHarness h;
+  h.workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
+  h.workflow.rows.insert(QStringLiteral("/wellbore"), {namedRow("r3", "分层一")});
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  connectCatalog(h, panel);
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+  QCOMPARE(h.workflow.resourceCalls, 2); // 每个对象类型一条查询，各应答一次
+  QCOMPARE(rowCount(panel), 2);
+  auto *tree = panel.findChild<QTreeWidget *>("vdbDatasetTree");
+  QVERIFY(tree);
+  tree->topLevelItem(0)->setCheckState(0, Qt::Unchecked);
+  tree->topLevelItem(1)->setCheckState(0, Qt::Unchecked);
+  QTest::qWait(450); // 空列表：只清空表格，不问编排
+  QCOMPARE(h.workflow.heldCount(), 0);
+  QCOMPARE(h.workflow.resourceCalls, 2);
+  QCOMPARE(rowCount(panel), 0);
+}
+
+void TestVdbPanelWiring::staleResourceRepliesAreDropped() {
+  HeldHarness h;
+  h.workflow.rows.insert(QStringLiteral("/well"), {namedRow("old", "旧结果")});
+  h.workflow.rows.insert(QStringLiteral("/wellbore"), {namedRow("old-b", "旧分层")});
+  h.workflow.rows.insert(QStringLiteral("a/well"), {namedRow("new", "新结果")});
+  h.workflow.rows.insert(QStringLiteral("a/wellbore"), {namedRow("new-b", "新分层")});
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  connectCatalog(h, panel); // 第一轮挂在 held[0..1]
+  panel.downloadPage()->findChild<QLineEdit *>("vdbSearch")->setText("a");
+  QTRY_COMPARE(h.workflow.heldCount(), 4); // 第二轮挂在 held[2..3]
+  h.workflow.answerAt(2);
+  h.workflow.answerAt(2); // 第二轮先回
+  auto *table = resourceTable(panel);
+  QCOMPARE(table->rowCount(), 2);
+  QCOMPARE(table->item(0, 1)->text(), QStringLiteral("新结果"));
+  h.workflow.answerAt(0);
+  h.workflow.answerAt(0); // 第一轮迟到：丢弃
+  QCOMPARE(table->rowCount(), 2);
+  QCOMPARE(table->item(0, 1)->text(), QStringLiteral("新结果"));
+  QCOMPARE(table->item(1, 1)->text(), QStringLiteral("新分层"));
+}
+
+void TestVdbPanelWiring::resourceFailureClearsTheTable() {
+  HeldHarness h;
+  h.workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  connectCatalog(h, panel);
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+  QCOMPARE(rowCount(panel), 1);
+  h.workflow.resourceFailure = {VdbErrorKind::Network, QStringLiteral("boom")};
+  panel.downloadPage()->findChild<QLineEdit *>("vdbSearch")->setText("a");
+  QTRY_COMPARE(h.workflow.heldCount(), 2);
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+  auto *page = panel.downloadPage();
+  QTRY_COMPARE(rowCount(panel), 0);
+  QVERIFY(emptyText(page).contains(vdbErrorText({VdbErrorKind::Network, {}})));
+  QVERIFY(!emptyText(page).contains(QStringLiteral("boom")));
+  QVERIFY(!page->property("vdbBusy").toBool());
+}
+
+void TestVdbPanelWiring::downloadRunsOneJobAndSettlesBusy() {
+  HeldHarness h;
+  h.workflow.requestError = {VdbErrorKind::RemoteFailure, QStringLiteral("platform said no")};
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  auto *page = panel.downloadPage();
+  page->setConnected(true);
+  page->setProjectOpen(true, false, QString());
+  page->setResources({resource("r1", "VDB_1"), resource("r2", "VDB_1")}, 2);
+  auto *table = resourceTable(panel);
+  table->item(0, 0)->setCheckState(Qt::Checked);
+  table->item(1, 0)->setCheckState(Qt::Checked);
+  auto *download = page->findChild<QPushButton *>("vdbDownloadButton");
+  QVERIFY(download->isEnabled());
+  download->click(); // 申请转换就失败：这一单随即结束
+  QCOMPARE(h.workflow.downloadCalls, 1); // 同一数据集的两条资源并成一次申请
+  QTRY_COMPARE(host.finished.size(), 1);
+  QCOMPARE(host.finished.first().size(), 2);
+  for (const auto &result : host.finished.first()) QVERIFY(result.outcome == VdbDownloadOutcome::Failed);
+  QVERIFY(!page->property("vdbBusy").toBool()); // 结束后不留忙碌
+  QVERIFY(download->isEnabled());
+  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("失败"));
+}
+
+void TestVdbPanelWiring::downloadStaysBusyUntilTheJobSettles() {
+  HeldHarness h;
+  h.workflow.captureImport = true;
+  h.workflow.records.insert("r1", wire("VDB_1", "A1"));
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  auto *page = panel.downloadPage();
+  page->setConnected(true);
+  page->setProjectOpen(true, false, QString());
+  page->setResources({resource("r1", "VDB_1")}, 1);
+  resourceTable(panel)->item(0, 0)->setCheckState(Qt::Checked);
+  auto *download = page->findChild<QPushButton *>("vdbDownloadButton");
+  download->click();
+  QCOMPARE(h.workflow.downloadCalls, 1);
+  QTRY_VERIFY(h.workflow.capturedImportDone);
+  QVERIFY(page->property("vdbBusy").toBool()); // 导入没回：仍在途
+  QVERIFY(!download->isEnabled());
+  QVERIFY(host.finished.isEmpty());
+  h.workflow.capturedImportDone({}, QString(), false);
+  QTRY_COMPARE(host.finished.size(), 1);
+  QCOMPARE(host.finished.first().size(), 1);
+  QTRY_VERIFY(!page->property("vdbBusy").toBool());
+}
+
+void TestVdbPanelWiring::locateIsForwardedToTheHost() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  auto *page = panel.downloadPage();
+  page->setConnected(true); // 带结果的行只在连上平台后出现；没连接时资源表整体禁用
+  page->setResources({resource("r1", "VDB_1")}, 1);
+  VdbDownloadResult imported;
+  imported.resourceId = "r1";
+  imported.outcome = VdbDownloadOutcome::Imported;
+  imported.assetId = "asset-1";
+  page->setResults({imported});
+  auto *locate = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 6));
+  QVERIFY(locate && locate->isEnabled());
+  locate->click();
+  QCOMPARE(host.located, QStringList{"asset-1"});
+}
+
+void TestVdbPanelWiring::savedSettingsReconnect() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  connectCatalog(h, panel);
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+  QCOMPARE(h.workflow.heldCount(), 0);
+  h.workflow.notifySettingsChanged();
+  QCOMPARE(h.workflow.heldCount(), 1); // 重新读一次目录
+  h.workflow.answerFront();
+  QTRY_COMPARE(h.workflow.heldCount(), 2);
+  QVERIFY(labelText(&panel).contains(QStringLiteral("已连接")));
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+}
+
+void TestVdbPanelWiring::filtersAreRememberedThroughTheHost() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  connectCatalog(h, panel);
+  QCOMPARE(host.remembered.size(), 1); // 目录回来后的第一轮
+  const auto select = [&panel](const char *name, const QVariant &data) {
+    auto *combo = panel.findChild<QComboBox *>(name);
+    QVERIFY(combo);
+    const int index = combo->findData(data);
+    QVERIFY(index >= 0);
+    combo->setCurrentIndex(index);
+  };
+  select("vdbSourceFilter", "SRC");
+  select("vdbPackageFilter", "PKG-1");
+  select("vdbWorkAreaFilter", "AREA-1");
+  select("vdbObjectFilter", QStringLiteral("井 A")); // 对象筛选用的是对象名称，不是 id
+  QTRY_COMPARE(host.remembered.size(), 2);
+  QCOMPARE(host.remembered.last().source, QStringLiteral("SRC"));
+  QCOMPARE(host.remembered.last().package, QStringLiteral("PKG-1"));
+  QCOMPARE(host.remembered.last().workArea, QStringLiteral("AREA-1"));
+  QCOMPARE(host.remembered.last().object, QStringLiteral("井 A"));
+  for (int i = 0; i < 4; ++i) h.workflow.answerFront(); // 两轮各两条，都应答掉
+}
+
+void TestVdbPanelWiring::destroyedPartnersStopCallbacks() {
+  auto first = std::make_unique<HeldHarness>();
+  FakeHost host;
+  {
+    VdbExchangePanel panel;
+    connectVdbPanel(&panel, &first->workflow, host.callbacks());
+    panel.show();
+    QTRY_COMPARE(first->workflow.heldCount(), 1);
+  } // 面板先销毁：接线对象挂在它下面，一起没了
+  first->workflow.answerFront(); // 迟到的目录应答：没有面板可回填，也不崩
+  QTest::qWait(400);
+  QVERIFY(host.finished.isEmpty());
+
+  auto second = std::make_unique<HeldHarness>();
+  second->workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &second->workflow, host.callbacks());
+  connectCatalog(*second, panel);
+  second->workflow.answerFront();
+  second->workflow.answerFront();
+  QCOMPARE(rowCount(panel), 1);
+  second.reset(); // 作业都已应答：编排析构不等超时
+  panel.downloadPage()->findChild<QLineEdit *>("vdbSearch")->setText("late");
+  QTest::qWait(450);
+  QCOMPARE(rowCount(panel), 1); // 没有编排可问：表格原样保留
+}
+
+// 状态列取自传输记录（设计 §5.2、§5.3-7）：以前会话导入的资源也显示“已导入”并且能定位；
+// 失败的原因在状态格的 tooltip 里。
+void TestVdbPanelWiring::transferRecordsDriveStatusAndLocate() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  auto *page = panel.downloadPage();
+  page->setConnected(true);
+  page->setResources({resource("r1", "VDB_1"), resource("r2", "VDB_3")}, 2);
+  VdbTransferRecord imported, failed;
+  imported.resourceId = "r1";
+  imported.assetId = "asset-1";
+  imported.stage = VdbTransferStage::Imported;
+  failed.resourceId = "r2";
+  failed.stage = VdbTransferStage::Failed;
+  failed.errorText = "平台转换失败";
+  h.store.add(imported);
+  h.store.add(failed);
+  auto *table = resourceTable(panel);
+  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("已导入"));
+  QCOMPARE(table->item(1, 5)->text(), QStringLiteral("失败"));
+  QCOMPARE(table->item(1, 5)->toolTip(), QStringLiteral("平台转换失败"));
+  auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 6));
+  QVERIFY(locate && locate->isEnabled());
+  locate->click();
+  QCOMPARE(host.located, QStringList{"asset-1"});
+}
+
+// 换了工程：上个工程的结果不能留着——否则“定位”会带着上个工程的资产号去选。
+void TestVdbPanelWiring::projectChangeClearsStaleResults() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  auto *page = panel.downloadPage();
+  page->setConnected(true);
+  page->setProjectOpen(true, false, QString());
+  page->setResources({resource("r1", "VDB_1")}, 1);
+  VdbDownloadResult imported;
+  imported.resourceId = "r1";
+  imported.outcome = VdbDownloadOutcome::Imported;
+  imported.assetId = "asset-in-the-old-project";
+  page->setResults({imported});
+  auto *before = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 6));
+  QVERIFY(before && before->isEnabled());
+  h.workflow.notifyProjectChanged();
+  auto *after = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 6));
+  QVERIFY(after && !after->isEnabled());
+  QCOMPARE(resourceTable(panel)->item(0, 5)->text(), QStringLiteral("—"));
+  after->click();
+  QVERIFY(host.located.isEmpty());
+}
+
+// 每个对象类型各查各的第 N 页：总页数取最大的那个，不是把两个查询的总数加起来；总数未知时，
+// 只要有一个查询的页是满的就还有下一页。
+void TestVdbPanelWiring::pageCountIsTheWidestQuery() {
+  struct State {
+    int rowCount = 0;
+    int pageCount = 0;
+    bool hasNext = false;
+    int resourceCalls = 0;
+  };
+  // 断言都放在 lambda 外面：QCOMPARE 里的 return 会让带返回值的 lambda 被推导成 void。
+  const auto load = [](HeldHarness &h, int wellRows, qint64 wellTotal, int wellboreRows,
+                       qint64 wellboreTotal) {
+    h.workflow.rows.insert(QStringLiteral("/well"), rows(wellRows, QStringLiteral("井头")));
+    h.workflow.totals.insert(QStringLiteral("well"), wellTotal);
+    h.workflow.rows.insert(QStringLiteral("/wellbore"), rows(wellboreRows, QStringLiteral("分层")));
+    h.workflow.totals.insert(QStringLiteral("wellbore"), wellboreTotal);
+    FakeHost host;
+    VdbExchangePanel panel;
+    connectVdbPanel(&panel, &h.workflow, host.callbacks());
+    connectCatalog(h, panel);
+    h.workflow.answerFront();
+    h.workflow.answerFront();
+    State state;
+    state.rowCount = resourceTable(panel)->rowCount();
+    state.pageCount = panel.downloadPage()->pageCount();
+    state.hasNext = panel.findChild<QPushButton *>("vdbNextPage")->isEnabled();
+    state.resourceCalls = h.workflow.resourceCalls;
+    return state;
+  };
+  HeldHarness narrow;
+  auto state = load(narrow, 60, 60, 80, 80);
+  QCOMPARE(state.resourceCalls, 2); // 每个对象类型一条查询，各应答一次
+  QCOMPARE(state.rowCount, 140);
+  QCOMPARE(state.pageCount, 1); // 60 + 80 = 140 行，但两个查询都只有 1 页
+  QVERIFY(!state.hasNext);
+
+  HeldHarness wide;
+  state = load(wide, 100, 150, 80, 80);
+  QCOMPARE(state.resourceCalls, 2);
+  QCOMPARE(state.rowCount, 180);
+  QCOMPARE(state.pageCount, 2);
+  QVERIFY(state.hasNext);
+
+  HeldHarness unknown;
+  state = load(unknown, 100, -1, 3, -1); // 平台没给总数；well 的页是满的
+  QCOMPARE(state.rowCount, 103);
+  QCOMPARE(state.pageCount, 0);
+  QVERIFY(state.hasNext);
+}
+
+// “记住筛选”经编排落盘（视图层不碰 QSettings）；同一组筛选只写一次——翻页、改勾数据集不算改筛选。
+void TestVdbPanelWiring::selectionIsRememberedOncePerChange() {
+  HeldHarness h;
+  h.workflow.rows.insert(QStringLiteral("/well"), rows(100, QStringLiteral("井头")));
+  h.workflow.totals.insert(QStringLiteral("well"), 300);
+  VdbExchangePanel panel; // 宿主不给 remember：走编排
+  connectVdbPanel(&panel, &h.workflow);
+  connectCatalog(h, panel);
+  QCOMPARE(h.workflow.remembered.size(), 1);
+  auto *page = panel.downloadPage();
+  page->setResources(rows(100, QStringLiteral("井头")), 300);
+  panel.findChild<QPushButton *>("vdbNextPage")->click(); // 翻页：同一组筛选
+  QTRY_COMPARE(h.workflow.heldCount(), 4); // 第一轮的两条还没答，加上第二轮的两条
+  h.workflow.answerFront();
+  h.workflow.answerFront();
+  h.workflow.answerFront(); // 第一轮的两条（已作废）
+  h.workflow.answerFront();
+  QCOMPARE(h.workflow.remembered.size(), 1);
+  auto *tree = panel.findChild<QTreeWidget *>("vdbDatasetTree");
+  QVERIFY(tree);
+  tree->topLevelItem(1)->setCheckState(0, Qt::Unchecked); // 只少勾一个数据集：筛选没变
+  QTRY_COMPARE(h.workflow.heldCount(), 1);
+  h.workflow.answerFront();
+  QCOMPARE(h.workflow.remembered.size(), 1);
+  auto *source = panel.findChild<QComboBox *>("vdbSourceFilter");
+  QVERIFY(source);
+  const int index = source->findData("SRC");
+  QVERIFY(index >= 0);
+  source->setCurrentIndex(index);
+  QTRY_COMPARE(h.workflow.remembered.size(), 2);
+  QCOMPARE(h.workflow.remembered.last().source, QStringLiteral("SRC"));
+  QTRY_COMPARE(h.workflow.heldCount(), 1); // 这时只剩 well 一个对象类型勾着
+  h.workflow.answerFront();
+}
+
+QTEST_MAIN(TestVdbPanelWiring)
+#include "tst_vdbpanelwiring.moc"
+

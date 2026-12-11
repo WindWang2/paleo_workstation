@@ -87,8 +87,11 @@ public:
   qint64 applySettings(const VdbConnectionSettings &settings, bool save,
                        const std::function<void(const VdbError &, const VdbCatalogSnapshot &)> &done);
   qint64 loadCatalog(const std::function<void(const VdbCatalogSnapshot &, const VdbError &)> &done);
+  // 回调多一个 total：平台的资源总数，没给时是 -1（分页用）。一次查询只针对一个对象类型。
   qint64 loadResources(const VdbResourceQuery &query,
-                       const std::function<void(const QVector<VdbResource> &, const VdbError &)> &done);
+                       const std::function<void(const QVector<VdbResource> &, qint64 total, const VdbError &)> &done);
+  // 记住下载页上次的筛选（写应用设置，下次读目录时带回）。视图经它转交，不直接碰 QSettings。
+  void rememberLastSelection(const VdbLastSelection &last);
 
   // 传输通道：申请转换、轮询、取文件、解码、转表格；回到界面线程后导入、写 extra 与传输记录。
   // 返回作业号，同时在任务面板登记一个任务。没有打开的工程时返回 0 并发出一条失败结果。
@@ -127,8 +130,11 @@ protected:
                                    QVector<VdbDataset> *out);
   virtual VdbError catalogObjects(VdbGateway &gateway, const QString &bot, QVector<VdbChoice> *out);
   virtual VdbError catalogCoordinateSystems(VdbGateway &gateway, QVector<VdbCrs> *out);
+  virtual VdbError resourcePage(VdbGateway &gateway, const VdbResourceQuery &query,
+                                QVector<VdbResource> *out, qint64 *total);
   virtual void importFiles(PaleoTask *task, const QStringList &paths, const QMap<QString, QString> &overrides,
                            const std::function<bool()> &projectStillCurrent, const FolderRowResultSink &done);
+  virtual void saveLastSelection(const VdbLastSelection &last);
 
 private:
   struct DownloadJob {

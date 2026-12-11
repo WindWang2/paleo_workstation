@@ -113,24 +113,32 @@ qint64 VdbExchangeWorkflow::loadCatalog(
   return id;
 }
 
+VdbError VdbExchangeWorkflow::resourcePage(VdbGateway &gateway, const VdbResourceQuery &query,
+                                           QVector<VdbResource> *out, qint64 *total) {
+  return gateway.resources(query, out, total);
+}
+
 qint64 VdbExchangeWorkflow::loadResources(const VdbResourceQuery &query,
-    const std::function<void(const QVector<VdbResource> &, const VdbError &)> &done) {
+    const std::function<void(const QVector<VdbResource> &, qint64, const VdbError &)> &done) {
   if (query.bot.trimmed().isEmpty() || query.typeIds.isEmpty()) {
-    if (done) done({}, {VdbErrorKind::InvalidInput, QStringLiteral("VDB resource query needs bot and typeIds")});
+    if (done) done({}, -1, {VdbErrorKind::InvalidInput, QStringLiteral("VDB resource query needs bot and typeIds")});
     return 0;
   }
   auto resources = std::make_shared<QVector<VdbResource>>();
+  auto total = std::make_shared<qint64>(-1);
   const auto settings = m_settings;
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
   const qint64 id = postTrackedJob(VdbLane::Interactive,
-      [settings, query, resources](VdbGateway &gateway, const VdbJobContext &) {
+      [alive, settings, query, resources, total](VdbGateway &gateway, const VdbJobContext &) {
+        if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
         gateway.applySettings(settings);
-        return gateway.resources(query, resources.get());
+        return alive->resourcePage(gateway, query, resources.get(), total.get());
       },
-      [alive, done, resources](const VdbError &error) {
-        if (alive && done) done(*resources, error);
+      [alive, done, resources, total](const VdbError &error) {
+        if (alive && done) done(*resources, *total, error);
       });
-  if (id <= 0 && done) done(*resources, {VdbErrorKind::Configuration, QStringLiteral("VDB 引擎未接受作业")});
+  if (id <= 0 && done)
+    done(*resources, -1, {VdbErrorKind::Configuration, QStringLiteral("VDB 引擎未接受作业")});
   return id;
 }
 

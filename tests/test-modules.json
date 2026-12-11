@@ -605,7 +605,8 @@
   ],
   "ui_vdb": [
     "tst_vdbdownloadpage",
-    "tst_vdbpanel"
+    "tst_vdbpanel",
+    "tst_vdbpanelwiring"
   ],
   "ui_wellsection": [
     "tst_wellsection_imagetrack",

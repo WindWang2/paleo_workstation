@@ -1478,7 +1478,9 @@
         "src/ui/vdb/vdberrortext.cpp",
         "src/ui/vdb/vdberrortext.h",
         "src/ui/vdb/vdbexchangepanel.cpp",
-        "src/ui/vdb/vdbexchangepanel.h"
+        "src/ui/vdb/vdbexchangepanel.h",
+        "src/ui/vdb/vdbpanelwiring.cpp",
+        "src/ui/vdb/vdbpanelwiring.h"
       ],
       "links": [
         "Qt6::Widgets",

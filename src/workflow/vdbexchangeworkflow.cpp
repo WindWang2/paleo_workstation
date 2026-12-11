@@ -133,6 +133,12 @@ qint64 VdbExchangeWorkflow::postTrackedJob(VdbLane lane, const VdbEngine::Job &j
   return state->id;
 }
 
+void VdbExchangeWorkflow::rememberLastSelection(const VdbLastSelection &last) {
+  if (!m_destroying) saveLastSelection(last);
+}
+
+void VdbExchangeWorkflow::saveLastSelection(const VdbLastSelection &last) { saveVdbLastSelection(last); }
+
 VdbError VdbExchangeWorkflow::requestDownload(VdbGateway &gateway, const QString &bot,
     const QString &typeId, const QStringList &resourceIds, QVector<VdbDownloadLog> *out) {
   return gateway.requestDownload(bot, typeId, resourceIds, out);

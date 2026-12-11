@@ -107,6 +107,12 @@ bool PaleoCoordinateMapTool::isActiveOnCanvas() const
          m_native->canvas()->mapTool() == m_native.data();
 }
 
+void PaleoCoordinateMapTool::cancelIfActive()
+{
+  if (isActiveOnCanvas())
+    emit cancelled();
+}
+
 PaleoCoordinateMapTool *PaleoCoordinateMapTool::fromMapTool(QgsMapTool *tool)
 {
   return tool ? qobject_cast<PaleoCoordinateMapTool *>(

@@ -169,8 +169,9 @@ void PaleoMainWindow::attachWellSiting(WellSitingWorkflow *wf)
       // 被孤儿化、对话框永久隐藏（paleomainwindow_coordinates 同款）；仅
       // 对仍挂在画布上的旧工具补发，已完成的不再打扰。
       if (m_sitingPickTool) {
-        if (m_sitingPickTool->isActiveOnCanvas())
-          emit m_sitingPickTool->cancelled();
+        // #989：cancelled 归工具自己发——cancelIfActive 内部判活，
+        // 顶替方只按序调用 + deleteLater，不再替工具伪发。
+        m_sitingPickTool->cancelIfActive();
         m_sitingPickTool->deleteLater();
       }
       auto *tool = new PaleoCoordinateMapTool(m_canvasCtl->canvas());

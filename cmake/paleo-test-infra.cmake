@@ -283,6 +283,13 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_qskip_reasons.py --strict)
   add_test(NAME qskip_reasons_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_qskip_reasons.py --selftest)
+  # #989：信号所有权闸——除 self/guard 自续体与 m_project 框架驱动两类
+  # 书面裁决外，src 里禁止 emit <obj>-> 替别的对象伪发信号（正确做法 =
+  # 所有者提供 notify*/report* 方法，外部直调）。无 baseline 纯政策闸。
+  add_test(NAME signal_ownership COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_signal_ownership.py)
+  add_test(NAME signal_ownership_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_signal_ownership.py --selftest)
   # #967：根 LICENSE/NOTICE 声明 AGPL-3.0-only；随包组件必须在 NOTICE.md 有条目。
   add_test(NAME notice_coverage COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_notice_coverage.py)
@@ -419,6 +426,7 @@ if(PALEO_PYTHON3)
       ui_tokens ui_tokens_strict ui_tokens_selftest
       ui_size ui_size_strict ui_size_selftest
       file_budget file_budget_strict file_budget_selftest
+      signal_ownership signal_ownership_selftest
       qgis_versions qgis_versions_selftest
       qgis_resources_selftest env_redset_validate env_redset_selftest
       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest

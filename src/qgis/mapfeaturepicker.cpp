@@ -54,6 +54,10 @@ QList<Hit> candidates(QgsMapCanvas *canvas, QgsVectorLayer *layer, QPoint pos) {
 
 MapFeaturePicker::MapFeaturePicker(QgsMapCanvas *canvas, QgsMapTool *owner)
     : m_canvas(canvas), m_owner(owner) {
+  // 信号对信号转发：picker 报信经宿主工具的 messageEmitted 出道——
+  // 发射动作由框架代宿主完成，picker 不替宿主伪发（#989）。
+  if (m_owner)
+    connect(this, &MapFeaturePicker::messageRequested, m_owner.data(), &QgsMapTool::messageEmitted);
   connect(canvas, &QgsMapCanvas::currentLayerChanged, this, [this] { clear(); });
   connect(canvas, &QgsMapCanvas::mapToolSet, this, [this] { clear(); });
   // Canvas graphics items belong to the scene when its view is destroyed first.
@@ -101,7 +105,7 @@ MapFeaturePicker::Result MapFeaturePicker::choose(QgsVectorLayer *layer, const Q
   try {
     hits = candidates(m_canvas, layer, position);
   } catch (const QgsCsException &error) {
-    emit m_owner->messageEmitted(error.what(), Qgis::MessageLevel::Warning);
+    emit messageRequested(error.what(), Qgis::MessageLevel::Warning);
     return Result::Failed;
   }
   if (hits.isEmpty()) return Result::Empty;
@@ -129,7 +133,7 @@ MapFeaturePicker::Result MapFeaturePicker::choose(QgsVectorLayer *layer, const Q
         if (std::any_of(hitsNow.begin(), hitsNow.end(), [id](const Hit &hit) { return hit.id == id; }))
           apply(id);
       } catch (const QgsCsException &error) {
-        emit m_owner->messageEmitted(error.what(), Qgis::MessageLevel::Warning);
+        emit messageRequested(error.what(), Qgis::MessageLevel::Warning);
       }
     });
   }

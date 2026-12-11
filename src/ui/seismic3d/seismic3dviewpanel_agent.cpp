@@ -381,13 +381,15 @@ void AgentSeismic3DPanelBridge::noteRequestedChanged() {
     noteStateChanged();
 }
 
-void AgentSeismic3DPanelBridge::userSetHorizonVisibleAt(int index, bool visible) {
+bool AgentSeismic3DPanelBridge::userSetHorizonVisibleAt(int index, bool visible) {
+    // #989：horizonVisibilityChanged 是面板信号——桥只落实状态（视口/菜单/
+    // agent 记账）并回报是否落实，不替面板伪发；面板在 setHorizonVisibleAt 自己发出。
     if (index < 0 || index >= panel_->overlayHorizonNames_.size())
-        return;
+        return false;
     noteUserField(QStringLiteral("horizon:%1").arg(index));
     panel_->viewport_->setHorizonVisible(index, visible);
     panel_->rebuildOverlayMenu();
-    emit panel_->horizonVisibilityChanged(panel_->overlayHorizonNames_.value(index), visible);
+    return true;
 }
 
 void AgentSeismic3DPanelBridge::noteUserField(const QString &group) {

@@ -371,11 +371,8 @@ void WellCompositePanel::setupUi()
   connectDefaultLayoutButton();
   connect(m_canvas, &WellCompositeCanvas::gotoDepthRequested, this, &WellCompositePanel::openGotoDepthDialog);
   connect(m_hiddenBar, &HiddenTrackBar::trackRestoreIndexRequested, this, [this](int i) {
-    if (i < 0 || i >= m_canvas->trackCount() || m_canvas->tracks().at(i)->isVisible()) return;
-    m_canvas->tracks().at(i)->setVisible(true);
-    m_canvas->syncScrollBars();
-    m_canvas->updateAll();
-    emit m_canvas->trackVisibilityChanged(i);
+    // 恢复序列（置可见 + 重排 + 广播）所有权在画布——面板只转发请求（#989）。
+    m_canvas->restoreTrackVisibility(i);
   });
 
   // ---- 深度交互接线（D2.2/D2.3）----

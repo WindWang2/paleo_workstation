@@ -13,6 +13,8 @@
 # （仍超 200，只下调）；appcontext.cpp / AppContext 构造 / main 冻结值不变（净零行）。
 # #987（2026-12-10）：主窗页面接口类型化，findChild 查找收进 QPointer 成员直访，
 # attachWorkflows 394→375（仍超 200，只下调）。
+# #989（2026-12-10）：轨道可见恢复序列收归画布所有者，panelsetup setupUi 339→336
+# （仍超 200，只下调）。
 # 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
 # 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
 # 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
@@ -113,7 +115,7 @@ src/ui/seismicsection/seismicsectioncanvas_paint.cpp:fn:paintEvent:599
 src/ui/seismicsection/seismicsectiondock_setup.cpp:fn:setupDisplayBar:253
 src/ui/seismicsection/seismicsectiondock_setup.cpp:fn:setupUi:383
 src/ui/shortcuts/shortcutcatalog.cpp:fn:catalogEntries:218
-src/ui/wellcomposite/panelsetup.cpp:fn:setupUi:339
+src/ui/wellcomposite/panelsetup.cpp:fn:setupUi:336
 src/ui/wellcomposite/wellpositionlegendwidget.cpp:fn:setupUi:262
 src/ui/wellsection/wellsectiondialogs.cpp:fn:WellSectionTracksDialog:247
 src/ui/wellsection/wellsectionpanel.cpp:file:1502

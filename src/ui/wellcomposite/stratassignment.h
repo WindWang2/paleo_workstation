@@ -16,6 +16,7 @@
 // 不猜；指派存 sidecar，不污染源数据。词表来自国际年代色标表
 // （chronostratcolors：系 14 + 统 40+ + 区域组 13）。
 
+class QComboBox;
 class QTableWidget;
 
 namespace WellComposite
@@ -52,6 +53,8 @@ public slots:
 
 private:
   void rebuildRow(int row);
+  // 系 → 统词表级联重填（用户改选与程序化预填共用的本体，#989）
+  void refillSeriesForSystem(QComboBox *sysCombo, QComboBox *serCombo);
 
   QStringList m_layerNames;
   QList<StratAssignment> m_assignments;

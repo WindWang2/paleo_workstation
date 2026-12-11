@@ -176,7 +176,7 @@ void WellCompositeHeader::mouseMoveEvent(QMouseEvent *event)
       m_canvas->tracks().at(trackIdx)->setWidth(newW);
       m_canvas->syncScrollBars();
       m_canvas->updateAll();
-      emit m_canvas->trackWidthChanged(trackIdx);
+      m_canvas->notifyTrackWidthChanged(trackIdx);
     }
     event->accept();
     return;

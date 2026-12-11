@@ -392,7 +392,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                 guard->agentDisplayOnContentFailed(request, error); // L2
                 // 书签/定位的重放视口随失败提取作废——不污染后续成功切片
                 guard->m_hasPendingViewReplay = false;
-                emit guard->sectionExtractionFinished(false, error);
+                guard->notifySectionExtractionFinished(false, error);
                 return;
             }
             if (!image || image->width <= 0 || image->height <= 0 || image->values.empty()) {
@@ -403,7 +403,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
                     guard->tr("%1\n该线无有效地震道（工区覆盖范围外）").arg(title));
                 guard->agentDisplayOnContentFailed(request, guard->tr("空切片")); // L2
                 guard->m_hasPendingViewReplay = false;
-                emit guard->sectionExtractionFinished(false, guard->tr("空切片"));
+                guard->notifySectionExtractionFinished(false, guard->tr("空切片"));
                 return;
             }
 
@@ -454,7 +454,7 @@ void SeismicSectionDockWidget::extractSliceAsync(SgySliceType type, int index) {
             }
             guard->agentDisplayOnContentLoaded(request); // L2
             guard->refreshInterpretationOverlay();
-            emit guard->sectionExtractionFinished(true, QString());
+            guard->notifySectionExtractionFinished(true, QString());
         }, sliceLimit.maxValues > 0 ? &sliceLimit : nullptr);
     m_sliceTask = rawTask;
 
@@ -634,7 +634,7 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
         guard->m_progressBar->hide();
         if (!ok) {
           guard->setLineTitle(guard->tr("剖面提取失败：%1").arg(error));
-          emit guard->sectionExtractionFinished(false, error);
+          guard->notifySectionExtractionFinished(false, error);
           return;
         }
         std::vector<glm::dvec2> route = mapPolyline;
@@ -667,7 +667,7 @@ void SeismicSectionDockWidget::extractSectionFromVolumeAsync(
         // 与切片路径同拍刷新解释叠加：剖面身份变了（任意线），
         // FaultSet 棒按新身份重新过滤回显（goal/fault-interpretation）。
         guard->refreshInterpretationOverlay();
-        emit guard->sectionExtractionFinished(true, QString());
+        guard->notifySectionExtractionFinished(true, QString());
       },selection);
 }
 

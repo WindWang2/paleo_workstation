@@ -283,6 +283,29 @@ void TestCoordinateInputs::mapToolPicksAndCancels()
   QTRY_COMPARE_WITH_TIMEOUT(rightCancelled.count(), 1, 2000);
   QTRY_VERIFY_WITH_TIMEOUT(canvas.mapTool() == nullptr, 1000);
   QCoreApplication::processEvents();
+  // #989：程序化顶替补偿收归工具自身——仍挂画布时 cancelIfActive 发出
+  // cancelled；不挂画布（已完成/未装）则静默，不打扰早已关闭的宿主。
+  auto *progTool = new PaleoCoordinateMapTool(&canvas);
+  QSignalSpy progCancelled(progTool, &PaleoCoordinateMapTool::cancelled);
+  canvas.setMapTool(progTool->nativeTool());
+  QVERIFY(progTool->isActiveOnCanvas());
+  progTool->cancelIfActive();
+  QTRY_COMPARE_WITH_TIMEOUT(progCancelled.count(), 1, 2000);
+  // 补偿只发信号——拆工具仍是顶替方责任（deleteLater 后 native 自清画布）。
+  QVERIFY(progTool->isActiveOnCanvas());
+  progTool->deleteLater();
+  QCoreApplication::processEvents();
+  QTest::qWait(20);
+  QTRY_VERIFY_WITH_TIMEOUT(canvas.mapTool() == nullptr, 1000);
+  // 从未挂上画布的工具：cancelIfActive 静默（顶替补偿不复活已完成对话）。
+  auto *idleTool = new PaleoCoordinateMapTool(&canvas);
+  QSignalSpy idleCancelled(idleTool, &PaleoCoordinateMapTool::cancelled);
+  QVERIFY(!idleTool->isActiveOnCanvas());
+  idleTool->cancelIfActive();
+  QCoreApplication::processEvents();
+  QCOMPARE(idleCancelled.count(), 0);
+  idleTool->deleteLater();
+  QCoreApplication::processEvents();
 }
 
 void TestCoordinateInputs::extentUsesActualMapAndLayer()

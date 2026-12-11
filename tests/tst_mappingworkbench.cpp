@@ -7582,6 +7582,54 @@ private slots:
     QVERIFY2(error.contains(QStringLiteral("局部米制坐标")), qPrintable(error));
     QVERIFY(f.constraints.loadConstraints("D61").isEmpty());
   }
+  // #989 验收：批量导入的通知所有权——成功导入时两个独立监听者收到完整且
+  // 一致的更新序列（不坍缩、不丢失、不偏心）；失败导入不产生任何成功通知。
+  void constraintImportBatchNotifiesAllListenersConsistently() {
+    Fixture f;
+    QVERIFY(f.init());
+    QString error;
+    const QString base =
+        QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath(
+            "fixtures/singlefactor/structural_synthetic");
+    // 两个独立监听者模拟两个互不知情的消费面（图层树 / 约束视图）。
+    QSignalSpy addedA(&f.constraints, &ConstraintWorkflow::constraintAdded);
+    QSignalSpy addedB(&f.constraints, &ConstraintWorkflow::constraintAdded);
+    QSignalSpy declaredA(&f.layers, &QgisLayerService::layerDeclared);
+    QSignalSpy declaredB(&f.layers, &QgisLayerService::layerDeclared);
+    QSignalSpy changedSpy(&f.work, &MappingWorkbench::changed);
+    QVERIFY2(f.work.importConstraints("D61", base + "/directions.shp", "auto",
+                                      &error),
+             qPrintable(error));
+    // 完整：4 条约束逐一通知——批量合并不吞掉任何一条新建通知。
+    QCOMPARE(addedA.count(), 4);
+    // 一致：两个监听者收到逐条相同的序列。
+    QCOMPARE(addedB.count(), addedA.count());
+    for (int i = 0; i < addedA.count(); ++i)
+      QCOMPARE(addedB.at(i), addedA.at(i));
+    QCOMPARE(declaredB.count(), declaredA.count());
+    for (int i = 0; i < declaredA.count(); ++i)
+      QCOMPARE(declaredB.at(i), declaredA.at(i));
+    QVERIFY(declaredA.count() >= 1);
+    QVERIFY(changedSpy.count() >= 1);
+    // 失败导入（坐标门拒绝）：无成功通知——没有 constraintAdded、没有
+    // layerDeclared、没有 changed。
+    addedA.clear(); addedB.clear();
+    declaredA.clear(); declaredB.clear();
+    changedSpy.clear();
+    const QString path = f.dir.filePath("foreign-batch.geojson");
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"({"type":"FeatureCollection","features":[
+      {"type":"Feature","properties":{"type":"break_line"},
+       "geometry":{"type":"LineString","coordinates":[[108.0,36.0],[108.1,36.1]]}}]})");
+    file.close();
+    QVERIFY(!f.work.importConstraints("D61", path, "auto", &error));
+    QCOMPARE(addedA.count(), 0);
+    QCOMPARE(addedB.count(), 0);
+    QCOMPARE(declaredA.count(), 0);
+    QCOMPARE(declaredB.count(), 0);
+    QCOMPARE(changedSpy.count(), 0);
+  }
   void removeUnregisteredProductPreservesDataAndOtherLayers() {
     Fixture f;
     QVERIFY(f.init());

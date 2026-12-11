@@ -1315,7 +1315,7 @@ void Seismic3DViewPanel::setHorizonVisible(const QString &name, bool visible) {
 }
 
 void Seismic3DViewPanel::setHorizonVisibleAt(int index, bool visible) {
-    agentBridge().userSetHorizonVisibleAt(index, visible);
+    if (agentBridge().userSetHorizonVisibleAt(index, visible)) emit horizonVisibilityChanged(overlayHorizonNames_.value(index), visible);
 }
 
 bool Seismic3DViewPanel::isHorizonVisible(const QString &name) const {

@@ -139,15 +139,10 @@ StratAssignmentDialog::StratAssignmentDialog(const QStringList &layerNames,
     memberEdit->addItem(QString());
     m_table->setCellWidget(r, 4, memberEdit);
 
-    // 系选择级联填充统词表
+    // 系选择级联填充统词表（级联本体在 refillSeriesForSystem——
+    // 用户改选经信号直调同一函数，程序化预填不伪发 combo 信号，#989）
     connect(sysCombo, &QComboBox::currentIndexChanged, this, [this, sysCombo, serCombo]() {
-      const QString sys = sysCombo->currentData().toString();
-      serCombo->blockSignals(true);
-      serCombo->clear();
-      serCombo->addItem(QString(), QString());
-      for (const QString &s : ChronostratColors::seriesOfSystem(sys))
-        serCombo->addItem(s, s);
-      serCombo->blockSignals(false);
+      refillSeriesForSystem(sysCombo, serCombo);
     });
 
     rebuildRow(r);
@@ -160,6 +155,17 @@ StratAssignmentDialog::StratAssignmentDialog(const QStringList &layerNames,
   root->addWidget(buttons);
 }
 
+void StratAssignmentDialog::refillSeriesForSystem(QComboBox *sysCombo, QComboBox *serCombo)
+{
+  const QString sys = sysCombo->currentData().toString();
+  serCombo->blockSignals(true);
+  serCombo->clear();
+  serCombo->addItem(QString(), QString());
+  for (const QString &s : ChronostratColors::seriesOfSystem(sys))
+    serCombo->addItem(s, s);
+  serCombo->blockSignals(false);
+}
+
 void StratAssignmentDialog::rebuildRow(int row)
 {
   if (row < 0 || row >= m_assignments.size())
@@ -169,8 +175,10 @@ void StratAssignmentDialog::rebuildRow(int row)
   {
     const int idx = sys->findData(a.system);
     sys->setCurrentIndex(idx >= 0 ? idx : 0);
-    // 触发统词表级联
-    emit sys->currentIndexChanged(idx >= 0 ? idx : 0);
+    // 统词表级联直调（#989：程序化预填不替 combo 伪发 currentIndexChanged；
+    // 系索引实际变化时信号级联已自燃，此处直调幂等补一遍覆盖未变情形）。
+    if (auto *ser = qobject_cast<QComboBox *>(m_table->cellWidget(row, 2)))
+      refillSeriesForSystem(sys, ser);
   }
   if (auto *ser = qobject_cast<QComboBox *>(m_table->cellWidget(row, 2)))
   {

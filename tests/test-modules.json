@@ -709,6 +709,7 @@
     "tst_m3_tool_selection_planner",
     "tst_m5_seismic3d_contract",
     "tst_mapping",
+    "tst_mappingevidenceindexsync",
     "tst_mapsnapshot_scale",
     "tst_nativeevidenceguard",
     "tst_onnxworkflow",

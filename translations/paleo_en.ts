@@ -15464,6 +15464,94 @@ Crossline: %3 ~ %4</source>
         </message>
     </context>
     <context>
+        <name>MappingEvidenceIndexSync</name>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="58" />
+            <source>工程已切换，索引同步结果已丢弃</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="88" />
+            <source>请先打开工程</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="110" />
+            <source>证据索引同步正在进行</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="127" />
+            <source>证据索引同步</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="141" />
+            <source>请先打开工程再检索证据</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="149" />
+            <source>证据反向索引不可用：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="219" />
+            <source>来源版本已不在目录（检索时核验）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="225" />
+            <source>来源版本文件已缺失（检索时核验）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="245" />
+            <source>未知的检索类型：%1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="257" />
+            <source>待复核：图斑复核标记</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="258" />
+            <source>待复核：解释状态 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="260" />
+            <source>反驳关联（%1）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="262" />
+            <source>引用来源版本 %1</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="265" />
+            <source>来源未钉定版本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="266" />
+            <source>来源或来源图元缺失（索引标记）</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="268" />
+            <source>文本命中</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingevidenceindexsync.cpp" line="293" />
+            <source>图斑 %1…</source>
+            <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
         <name>MappingEvidencePanel</name>
         <message>
             <location filename="../src/ui/pages/mappingreferencepanel.cpp" line="331" />
@@ -17579,91 +17667,6 @@ Crossline: %3 ~ %4</source>
         <message>
             <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1302" />
             <source>成果版本对比（像元级 diff）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1401" />
-            <source>工程已切换，索引同步结果已丢弃</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1431" />
-            <source>请先打开工程</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1453" />
-            <source>证据索引同步正在进行</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1470" />
-            <source>证据索引同步</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1483" />
-            <source>请先打开工程再检索证据</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1491" />
-            <source>证据反向索引不可用：%1</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1561" />
-            <source>来源版本已不在目录（检索时核验）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1567" />
-            <source>来源版本文件已缺失（检索时核验）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1587" />
-            <source>未知的检索类型：%1</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1599" />
-            <source>待复核：图斑复核标记</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1600" />
-            <source>待复核：解释状态 %1</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1602" />
-            <source>反驳关联（%1）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1604" />
-            <source>引用来源版本 %1</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1607" />
-            <source>来源未钉定版本</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1608" />
-            <source>来源或来源图元缺失（索引标记）</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1610" />
-            <source>文本命中</source>
-            <translation type="unfinished" />
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1635" />
-            <source>图斑 %1…</source>
             <translation type="unfinished" />
         </message>
         <message>

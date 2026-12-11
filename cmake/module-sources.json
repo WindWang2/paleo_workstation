@@ -1588,6 +1588,7 @@
         "src/workflow/mappingbasemaps.cpp",
         "src/workflow/mappingeditcontext.cpp",
         "src/workflow/mappingeditsave.cpp",
+        "src/workflow/mappingevidenceindexsync.cpp",
         "src/workflow/mappingevidencereview.cpp",
         "src/workflow/mappingexplanationservice.cpp",
         "src/workflow/mappinghierarchy.cpp",

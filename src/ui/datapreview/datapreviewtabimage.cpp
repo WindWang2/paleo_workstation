@@ -112,7 +112,7 @@ using namespace paleo::datapreview_detail;
 // Q_UNUSED 丢弃的 page 形参同名但无关，故本函数签名不收它。
 
 QWidget *DataPreviewTabs::buildImageReferenceContent(
-    DataCatalog *cat, const CatalogAsset &asset, const CatalogVersion &v,
+    CatalogQuery cat, const CatalogAsset &asset, const CatalogVersion &v,
     const QString &abs, const QString &assetId, QWidget *host, QVBoxLayout *lay)
 {
   // D2.7：有 world file/配准边车 → 栅格上图；未配准 → 图片查看器 + 引导。

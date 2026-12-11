@@ -11,7 +11,7 @@ using namespace paleo::datapreview_detail;
 
 // ---- D2.10 同目录组图：叠一层同目录可地图化资产（geojson/带配准图片/
 // 层位栅格）。不支持的类型如实跳过，不造假层。----
-void DataPreviewTabs::addSiblingOverlayButton(DataCatalog *catalog, const QString &sourcePath,
+void DataPreviewTabs::addSiblingOverlayButton(CatalogQuery catalog, const QString &sourcePath,
                                                const QString &assetId, PreviewMapPage *page, QWidget *owner)
 {
   const auto siblings = PreviewMapStates::siblingMappableAssets(
@@ -44,7 +44,7 @@ void DataPreviewTabs::addSiblingOverlayLayer(PreviewMapPage *page, const QString
 {
   if (!page || !m_doc || sibAssetId.isEmpty())
     return;
-  DataCatalog *cat = m_doc->catalog();
+  CatalogQuery cat = m_doc->catalogQuery();
   const CatalogAsset asset = cat->assetById(sibAssetId);
   if (asset.id.isEmpty())
     return;

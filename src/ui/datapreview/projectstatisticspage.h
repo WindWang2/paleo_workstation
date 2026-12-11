@@ -3,8 +3,8 @@
 #include <QPointer>
 #include <QVector>
 #include <QWidget>
+#include "../../catalog/catalogquery.h" // #977：看板只读目录查询
 #include "../../services/previewdoc.h" // AreaPlanarRanges（值类型门面）
-class DataCatalog;
 class QGridLayout;
 class QVBoxLayout;
 class QScrollArea;
@@ -15,7 +15,7 @@ class ProjectStatisticsPage : public QWidget
   Q_OBJECT
 public:
   // doc 可空（既有测试壳只给 catalog）：空时不取三视图范围，取景回退角点/井位并集。
-  explicit ProjectStatisticsPage(DataCatalog *catalog, PreviewDocService *doc = nullptr,
+  explicit ProjectStatisticsPage(CatalogQuery catalog, PreviewDocService *doc = nullptr,
                                  QWidget *parent = nullptr);
 signals:
   void surveyMapRequested();
@@ -30,7 +30,7 @@ private:
   void requestAreaRanges();
   void buildSurveyMapCard();
   void arrangeCards();
-  QPointer<DataCatalog> m_catalog;
+  CatalogQuery m_catalog;
   QPointer<PreviewDocService> m_doc;
   QScrollArea *m_scroll = nullptr;
   QVBoxLayout *m_content = nullptr;

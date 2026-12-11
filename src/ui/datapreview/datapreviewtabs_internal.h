@@ -8,6 +8,8 @@
 // 拆到独立文件后必须跨 TU 可见，故抽成内部头。
 // 只放**多分支共用**的短工具与小组件；单分支专用的留在该分支文件里。
 
+#include "../../catalog/catalogquery.h" // #977：预览辅助只持查询能力
+
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
@@ -177,7 +179,7 @@ inline std::shared_ptr<bool> rasterStyleTouchedGuard(
 // 表」，第一条 RAW 恒为最初那个已不存在的路径——取第一条会让预览永远停在
 // 「找不到源文件」，且每次重试都白往 catalog 追加一条重复 RAW。空 id =
 // 该资产没有 RAW 版本。
-inline CatalogVersion latestRawVersion(const DataCatalog *cat, const QString &assetId)
+inline CatalogVersion latestRawVersion(CatalogQuery cat, const QString &assetId)
 {
   CatalogVersion raw;
   for (const CatalogVersion &cv : cat->versionsForAsset(assetId))
@@ -547,7 +549,7 @@ inline QgsVectorLayer *makeMemoryPointLayer( const QString &name, QWidget *owner
   return vl;
 }
 
-inline QString uniqueWellPointId(DataCatalog *catalog, const QString &name)
+inline QString uniqueWellPointId(CatalogQuery catalog, const QString &name)
 {
   const auto ids = catalog->wellsMatchingName(name);
   return ids.size() == 1 ? ids.front() : QString();
@@ -806,7 +808,7 @@ inline void applyFaciesRendererToLayer( QgsVectorLayer *vlayer, const QString &f
   vlayer->triggerRepaint();
 }
 
-inline QString catalogProjectDir(const DataCatalog *cat)
+inline QString catalogProjectDir(CatalogQuery cat)
 {
   if (!cat)
     return {};

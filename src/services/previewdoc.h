@@ -21,6 +21,7 @@
 //（QDebug operator<< 对 QList<T> 做 __is_base_of<QList<T>,T>，不完全 T
 // 直接 C2139——方向 59 实测）。SectionDoc 值形态需要 domain/sectiontrace.h，
 // 拆细头 sectiondoc.h；其余契约类型只留前向声明（出参全是指针/引用）。
+#include "../catalog/catalogquery.h" // #977：只读边界能力句柄（轻量前向包装）
 #include "../io/lasdoc.h" // LasCurve/LasDoc/LasHeaderInfo（白名单纯类型门面）
 
 class DataCatalog;
@@ -100,7 +101,10 @@ class PreviewDocService : public QObject
     ~PreviewDocService() override;
 
     DataImportService *importService() const { return m_svc; }
+    // catalog() 仍是壳唯一写实例（workflow/装配根使用）；视图读路径用
+    // catalogQuery()——返回类型在编译期只保留 const 查询面（#977）。
     DataCatalog *catalog() const;
+    CatalogQuery catalogQuery() const;
     QString absolutePathForVersion(const CatalogVersion &version) const;
     CatalogVersion versionForPreview(const QString &versionId) const;
     QString entityIdForAsset(const QString &assetId) const;

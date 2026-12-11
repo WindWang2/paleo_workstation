@@ -215,7 +215,7 @@ QString detectWorldFile( const QString &imagePath )
 }
 
 QVector<QPair<QString, QString>> siblingMappableAssets(
-    DataCatalog *catalog, const QString &anchorPath,
+    CatalogQuery catalog, const QString &anchorPath,
     const std::function<QString( const CatalogVersion & )> &resolveAbs )
 {
   QVector<QPair<QString, QString>> out;

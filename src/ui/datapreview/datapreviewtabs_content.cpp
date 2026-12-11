@@ -29,7 +29,7 @@ bool hasPreviewType(const QString &type)
 
 QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
 {
-  DataCatalog *cat = m_doc->catalog();
+  CatalogQuery cat = m_doc->catalogQuery();
   const CatalogAsset asset = cat->assetById(assetId);
   if (asset.id.isEmpty())
     return nullptr;
@@ -139,9 +139,9 @@ QWidget *DataPreviewTabs::buildContent(const QString &assetId, QWidget *page)
     const QString &editAsset = assetId; // 引用绑定：lambda 捕获时才拷一份
     const QString editParent = sourceVersion.id;
     connect(office, &OfficePreviewWidget::editSaved, host, [this, office, editAsset, editParent](const QString &saved) {
-      if (!m_doc || !m_doc->catalog()) return;
+      if (!m_doc || !m_doc->catalogQuery()) return;
       QString error;
-      if (OfficePreviewSession::commitEdit(m_doc->catalog(), editAsset, editParent, saved, &error))
+      if (OfficePreviewSession::commitEdit(m_doc, editAsset, editParent, saved, &error))
         office->showMessage(tr("已另存为工程中的新版本，原件未改"));
       else
         office->showMessage(error, true);
@@ -247,7 +247,7 @@ QString DataPreviewTabs::externalShaGateError(const QString &assetId,
   const QString failedBefore = m_shaFailedOfVersion.value(sourceVersion.id);
   if (!failedBefore.isEmpty())
     return failedBefore;
-  DataCatalog *cat = m_doc->catalog();
+  CatalogQuery cat = m_doc->catalogQuery();
   if (!cat)
     return QString();
   const CatalogAsset asset = cat->assetById(assetId);

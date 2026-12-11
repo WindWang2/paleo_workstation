@@ -127,7 +127,7 @@ QVector<WellComposite::FormationInterval> displayedFormations(
 }
 
 QWidget *DataPreviewTabs::buildWellLogContent(
-    DataCatalog *cat, const CatalogAsset &asset, const CatalogVersion &v,
+    CatalogQuery cat, const CatalogAsset &asset, const CatalogVersion &v,
     const QString &abs, const QString &assetId,
     const QVector<QPair<QString, QString>> &wells, bool auxOnly,
     const QVector<EntityAssetLink> &links, QWidget *host, QVBoxLayout *lay)
@@ -222,7 +222,7 @@ QWidget *DataPreviewTabs::buildWellLogContent(
   QVector<WellComposite::LithologyInterval> lithology;
   if (!linkedWell.isEmpty())
   {
-    WellSectionWorkflow lithoSource(cat);
+    WellSectionWorkflow lithoSource(m_doc);
     const QVector<wellsection::LithoSegment> segments =
         lithoSource.lithologiesFor({linkedWell}).value(linkedWell);
     lithology.reserve(segments.size());

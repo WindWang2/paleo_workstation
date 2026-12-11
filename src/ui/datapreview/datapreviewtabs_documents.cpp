@@ -84,7 +84,7 @@ bool DataPreviewTabs::canRestoreDocumentById(const QString &id) const
   }
   if (!m_doc)
     return false;
-  DataCatalog *catalog = m_doc->catalog();
+  CatalogQuery catalog = m_doc->catalogQuery();
   return catalog && catalog->isOpen() && !catalog->assetById(key).id.isEmpty() &&
          !catalog->currentVersion(key).id.isEmpty();
 }
@@ -120,7 +120,7 @@ bool DataPreviewTabs::openDocumentById(const QString &id)
       return false;
     const qlonglong modelWellId = key.mid(11).toLongLong();
     const QString entityId = m_doc->entityIdForModelWell(modelWellId);
-    const QString name = m_doc->catalog()->entityById(entityId).name;
+    const QString name = m_doc->catalogQuery()->entityById(entityId).name;
     openModelWell(modelWellId, name);
     return m_pageOfAsset.contains(key);
   }

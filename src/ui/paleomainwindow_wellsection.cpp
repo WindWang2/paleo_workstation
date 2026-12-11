@@ -170,7 +170,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   if (!m_wellSectionPanel || !m_previewDoc || !m_previewDoc->catalog())
     return;
   auto *panel = m_wellSectionPanel;
-  auto *wf = new WellSectionWorkflow(m_previewDoc->catalog(), this);
+  auto *wf = new WellSectionWorkflow(m_previewDoc, this);
   m_wellSectionWf = wf;
   wf->setTaskService(taskSvc);
   if (m_seismicTaskSvc)

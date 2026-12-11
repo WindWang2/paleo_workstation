@@ -82,6 +82,7 @@ add_library(paleo_store STATIC
   src/metadata/documentsourcestore.cpp
   src/catalog/purgelease.cpp
   src/catalog/datacatalog.cpp                       # 生命周期/open/落盘面（方向 99 拆分主 TU）
+  src/catalog/catalogquery.cpp                      # #977：视图侧只读 catalog 能力句柄
   src/catalog/datacatalog_entities.cpp              # 实体族：add/查询/井名匹配/前缀 id
   src/catalog/datacatalog_pages.cpp
   src/catalog/catalogindex_pages.cpp
@@ -243,6 +244,7 @@ add_library(paleo_services STATIC
   src/services/datagraph.cpp
   src/services/toolavailability.cpp
   src/services/previewdoc.cpp                       # W1 数据页唯一数据门面
+  src/services/previewdoc_catalogquery.cpp          # #977：CatalogQuery 只读出口（file-budget 小 TU）
   src/services/previewdoc_survey.cpp                # 工区三视图平面范围（取景用）
   src/services/previewdoc_xml.cpp
   src/services/singlefactordef.cpp                  # m2：单因素定义注册表

@@ -3,6 +3,7 @@
 #include "officepreviewsession.h"
 #include "../catalog/datacatalog.h"
 #include "../services/futuretask.h"
+#include "../services/previewdoc.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -543,6 +544,14 @@ void OfficePreviewSession::stop()
   }
   m_saves.reset();
   m_sourceCopy.reset();
+}
+
+bool OfficePreviewSession::commitEdit(PreviewDocService *document, const QString &assetId,
+                                      const QString &parentVersionId, const QString &savedFile,
+                                      QString *error)
+{
+  // workflow 层从预览门面取回唯一写实例；视图只递交门面，不持可写 catalog。
+  return commitEdit(document ? document->catalog() : nullptr, assetId, parentVersionId, savedFile, error);
 }
 
 bool OfficePreviewSession::commitEdit(DataCatalog *catalog, const QString &assetId, const QString &parentVersionId,

@@ -194,7 +194,7 @@ QWidget *DataPreviewTabs::buildAuxiliaryXmlContent(const QString &abs, const QSt
                                                    QWidget *host, QVBoxLayout *lay, const QString &expectedSha, bool reference)
 {
   auto *chart = new WellComposite::WellCompositePanel(host, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
-  chart->setProjectName(catalogProjectDir(m_doc ? m_doc->catalog() : nullptr));
+  chart->setProjectName(catalogProjectDir(m_doc ? m_doc->catalogQuery() : CatalogQuery()));
   chart->setObjectName("wellCompositePanel");
   auto *hint = new QLabel(tr("正在后台读取井道图与数据列表…"), host);
   hint->setWordWrap(true);
@@ -245,7 +245,7 @@ QWidget *DataPreviewTabs::buildAuxiliaryXmlContent(const QString &abs, const QSt
       stack->insertWidget(0, failure); stack->setCurrentIndex(selected);
     }
   });
-  const auto *catalog = m_doc ? m_doc->catalog() : nullptr;
+  const CatalogQuery catalog = m_doc ? m_doc->catalogQuery() : CatalogQuery();
   const auto version = catalog ? catalog->currentVersion(assetId) : CatalogVersion{};
   const auto chosen = m_chosenVersionOfAsset.value(assetId);
   const qlonglong modelSource = (chosen.isEmpty() || chosen == version.id) && version.stage == "RAW"
@@ -288,7 +288,7 @@ void DataPreviewTabs::openModelWell(qlonglong modelWellId, const QString &wellNa
   showPageAsDocument(key, page, title);
 
   auto *chart = new WellComposite::WellCompositePanel(page, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
-  const QString project = catalogProjectDir(m_doc->catalog());
+  const QString project = catalogProjectDir(m_doc->catalogQuery());
   chart->setProjectName(project);
   auto *hint = new QLabel(tr("正在后台从数据基座读取 %1 的井道图…").arg(title), page);
   hint->setWordWrap(true);

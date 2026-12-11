@@ -433,6 +433,7 @@
     "tst_catalog",
     "tst_catalog_catalogindex",
     "tst_catalog_integrity",
+    "tst_catalogquery",
     "tst_catalogroles",
     "tst_catalogstore",
     "tst_commitcoord",
@@ -762,26 +763,26 @@
     "tst_workflow_registration",
     "tst_workflows"
   ],
-  "workflow_stratigraphy": [
-    "tst_stratigraphy_model",
-    "tst_stratigraphy_web_adapter",
-    "tst_stratigraphy_web_workflow"
-  ],
   "workflow_dataops": [
     "tst_dataops_commands",
     "tst_dataops_receipts"
   ],
+  "workflow_llmdiagnostics": [
+    "tst_h6_modeldiagnostics"
+  ],
   "workflow_results": [
     "tst_chatresults",
     "tst_h7_resultbudget"
+  ],
+  "workflow_stratigraphy": [
+    "tst_stratigraphy_model",
+    "tst_stratigraphy_web_adapter",
+    "tst_stratigraphy_web_workflow"
   ],
   "workflow_tile": [
     "tst_tile_operation"
   ],
   "workflow_unitonnx": [
     "tst_unit_onnx_operation"
-  ],
-  "workflow_llmdiagnostics": [
-    "tst_h6_modeldiagnostics"
   ]
 }

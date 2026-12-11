@@ -227,7 +227,7 @@ QString backendStatusText(const seismic::SeismicBackendStatus &s, const QString 
 }
 
 QWidget *DataPreviewTabs::buildSeismicContent(
-    DataCatalog *cat, const CatalogAsset &asset, const CatalogVersion &v,
+    CatalogQuery cat, const CatalogAsset &asset, const CatalogVersion &v,
     const QString &abs, const QString &assetId,
     const QVector<EntityAssetLink> &links, QWidget *host, QVBoxLayout *lay)
 {

@@ -10,6 +10,7 @@
 #include <functional>
 #include <memory>
 
+#include "../../catalog/catalogquery.h"  // #977：预览读路径只持查询能力
 #include "../../services/previewdoc.h"   // 数据页预览的唯一数据门面（W1）
 
 class DataImportService;
@@ -225,7 +226,7 @@ class DataPreviewTabs : public QWidget
                                  const QString &abs, bool auxOnly,
                                  const QVariantMap &versionExtra, QWidget *host);
     QWidget *buildReferenceDocumentContent(const QString &path, QWidget *host, QVBoxLayout *layout);
-    QWidget *buildMapProductContent(DataCatalog *cat, const CatalogAsset &asset,
+    QWidget *buildMapProductContent(CatalogQuery cat, const CatalogAsset &asset,
                                     const CatalogVersion &v, const QString &abs,
                                     const QString &assetId,
                                     QWidget *host, QVBoxLayout *lay);
@@ -241,17 +242,17 @@ class DataPreviewTabs : public QWidget
     // 方向20 轮4：buildContent 的「geojson / boundary(.geojson)」分支析出到
     // datapreviewtabgeojson.cpp。双条件匹配（geojson 类型，或 boundary 类型且
     // 文件名以 .geojson 结尾）仍留在 buildContent 调用点。
-    QWidget *buildGeoJsonContent(DataCatalog *cat, const CatalogAsset &asset,
+    QWidget *buildGeoJsonContent(CatalogQuery cat, const CatalogAsset &asset,
                                  const CatalogVersion &v, const QString &abs,
                                  const QString &assetId,
                                  QWidget *host, QVBoxLayout *lay);
     // 方向20 轮4：buildContent 的「image_reference」分支析出到 datapreviewtabimage.cpp。
-    QWidget *buildImageReferenceContent(DataCatalog *cat, const CatalogAsset &asset,
+    QWidget *buildImageReferenceContent(CatalogQuery cat, const CatalogAsset &asset,
                                        const CatalogVersion &v, const QString &abs,
                                        const QString &assetId,
                                        QWidget *host, QVBoxLayout *lay);
     // 方向20 轮4：buildContent 的「well_log」分支析出到 datapreviewtabwelllog.cpp。
-    QWidget *buildWellLogContent(DataCatalog *cat, const CatalogAsset &asset,
+    QWidget *buildWellLogContent(CatalogQuery cat, const CatalogAsset &asset,
                                  const CatalogVersion &v, const QString &abs,
                                  const QString &assetId,
                                  const QVector<QPair<QString, QString>> &wells, bool auxOnly,
@@ -260,13 +261,13 @@ class DataPreviewTabs : public QWidget
     // 方向20 轮4：buildContent 的「horizon」分支析出到 datapreviewtabhorizon.cpp。
     QWidget *buildRawHorizonContent(const CatalogVersion &version, const QString &assetId,
                                    QWidget *host, QVBoxLayout *layout);
-    QWidget *buildHorizonContent(DataCatalog *cat, const CatalogAsset &asset,
+    QWidget *buildHorizonContent(CatalogQuery cat, const CatalogAsset &asset,
                                  const CatalogVersion &v, const QString &assetId,
                                  const QString &linkedBoundary,
                                  QWidget *host, QVBoxLayout *lay);
     // 方向20 轮4：buildContent 的「seismic」分支按资产类型析出到
     // datapreviewtabseismic.cpp。输入全是 buildContent 已算好的局部量（不重算）。
-    QWidget *buildSeismicContent(DataCatalog *cat, const CatalogAsset &asset,
+    QWidget *buildSeismicContent(CatalogQuery cat, const CatalogAsset &asset,
                                  const CatalogVersion &v, const QString &abs,
                                  const QString &assetId,
                                  const QVector<EntityAssetLink> &links,
@@ -300,7 +301,7 @@ class DataPreviewTabs : public QWidget
     // wellName 为空 → 「先选择一口井」占位；否则按该井过滤渲染。
     // 方向97：buildContent 的 wellFilterable 分支析出到 datapreviewtabs_well.cpp
     //（单井直滤/死胡同/多井下拉框；输入是 buildContent 已算好的局部量）。
-    QWidget *buildWellFilteredContent(DataCatalog *cat, const CatalogAsset &asset,
+    QWidget *buildWellFilteredContent(CatalogQuery cat, const CatalogAsset &asset,
                                       const QString &abs, const QString &assetId,
                                       const QVector<QPair<QString, QString>> &wells,
                                       QWidget *host, QVBoxLayout *lay);
@@ -323,7 +324,7 @@ class DataPreviewTabs : public QWidget
 
     // D2.10 同目录组图：把另一资产的地图层叠进本预览页（geojson/带配准
     // 图片/层位栅格；不支持的类型如实跳过）。
-    void addSiblingOverlayButton(DataCatalog *catalog, const QString &sourcePath,
+    void addSiblingOverlayButton(CatalogQuery catalog, const QString &sourcePath,
                                   const QString &assetId, PreviewMapPage *page, QWidget *owner);
     void addSiblingOverlayLayer(PreviewMapPage *page, const QString &sibAssetId,
                                 const QString &sibName, QWidget *owner);
@@ -398,7 +399,7 @@ class DataPreviewTabs : public QWidget
   QPointer<QgsProject> m_project;
   // 「过时」徽标刷新接线（B 包 staleness-lite）：当前服务 catalog 的
   // changed() → 重算已开标签标题。换绑服务时先断开（见 setImportService）。
-  DataCatalog *m_catalogForTitles = nullptr;
+  CatalogQuery m_catalogForTitles;
   QTabWidget *m_tabs = nullptr;
     QLabel *m_emptyLabel = nullptr;
     QHash<QString, QWidget *> m_pageOfAsset;

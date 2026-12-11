@@ -309,7 +309,7 @@ private slots:
     const QString stored = DataCatalog::resolvedVersionPath(project.path(), derived);
     QCOMPARE(readAll(stored), QByteArray("new-bytes"));
     QCOMPARE(hashOf(rawPath), before);
-    QVERIFY2(!OfficePreviewSession::commitEdit(nullptr, asset.id, raw.id, saved, &error), qPrintable(error));
+    QVERIFY2(!OfficePreviewSession::commitEdit(static_cast<DataCatalog *>(nullptr), asset.id, raw.id, saved, &error), qPrintable(error));
     QVERIFY(error.contains(QStringLiteral("未打开")));
   }
 };

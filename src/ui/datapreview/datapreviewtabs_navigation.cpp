@@ -125,7 +125,7 @@ DataPreviewTabs::WellViewFacts DataPreviewTabs::openWellViewVersion(
     return facts;
   }
   facts.assetId = v.assetId;
-  DataCatalog *cat = m_doc->catalog();
+  CatalogQuery cat = m_doc->catalogQuery();
   const CatalogAsset asset = cat ? cat->assetById(v.assetId) : CatalogAsset();
   if (!asset.id.isEmpty() && asset.type != QLatin1String("well_head") &&
       asset.type != QLatin1String("well_stratification") &&
@@ -189,7 +189,7 @@ QString DataPreviewTabs::classifyWellBodyState(QWidget *page, const QString &ass
     return QStringLiteral("well_not_in_file");
   if (m_wellEntityOfAsset.value(assetId) != wellId)
     return QStringLiteral("select_well"); // combo 未接受目标井：保真失败
-  DataCatalog *cat = m_doc ? m_doc->catalog() : nullptr;
+  CatalogQuery cat = m_doc ? m_doc->catalogQuery() : CatalogQuery();
   const QString type = cat ? cat->assetById(assetId).type : QString();
   if (type == QLatin1String("well_stratification")) {
     auto *table = page->findChild<QTableWidget *>(QStringLiteral("topsTable"));
@@ -238,7 +238,7 @@ void DataPreviewTabs::openSeismicLineVersion(
     return;
   }
   const QString assetId = v.assetId;
-  DataCatalog *cat = m_doc->catalog();
+  CatalogQuery cat = m_doc->catalogQuery();
   const CatalogAsset asset = cat ? cat->assetById(assetId) : CatalogAsset();
   if (!asset.id.isEmpty() && asset.type != QLatin1String("seismic")) {
     deliver(assetId, v.id, axis, lineNumber, QStringLiteral("rejected"),
@@ -427,7 +427,7 @@ QJsonObject DataPreviewTabs::navigationPreviewSnapshot() const
   QJsonArray previews;
   if (!m_doc)
     return QJsonObject{{QStringLiteral("items"), previews}};
-  DataCatalog *cat = m_doc->catalog();
+  CatalogQuery cat = m_doc->catalogQuery();
   const QStringList assetIds = m_pageOfAsset.keys();
   for (int i = 0; i < assetIds.size() && i < kSnapshotPreviewsCap; ++i) {
     const QString &assetId = assetIds.at(i);

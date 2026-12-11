@@ -11,6 +11,7 @@
 
 class DataCatalog;
 class FaultSetStore;
+class PreviewDocService;
 class PaleoTask;
 class PaleoTaskService;
 class SectionWorkbench;
@@ -39,6 +40,10 @@ public:
   };
   SeismicSource seismicSource(const QString& preferredPath = {}) const;
   explicit WellSectionWorkflow(DataCatalog *catalog, QObject *parent = nullptr);
+  // 视图侧入口（#977）：只递交预览门面，不把可写 DataCatalog* 带进视图
+  // 局部量；写能力仍在 workflow 内解析。DataCatalog* 构造保留给装配根/
+  // workflow/测试等命令侧调用方。
+  explicit WellSectionWorkflow(PreviewDocService *document, QObject *parent = nullptr);
   ~WellSectionWorkflow() override; // 取消在途任务
   void setTaskService(PaleoTaskService *svc); // null → 同步构建
   void setDocumentSession(paleo::document::DocumentSession *session);

@@ -1,6 +1,6 @@
 // 层：功能
 #include "../domain/faciescatalog.h"
-#include "../io/welllogread.h"
+#include "../io/projectwelllogread.h"
 #include "../domain/wellnumeric.h"
 #include "../qgis/mappingartifactwriter.h"
 #include "../qgis/qgislayerservice.h"
@@ -32,7 +32,7 @@ LasDoc MappingWorkbench::predictionLog(const QString &versionId) const {
   const auto path = DataCatalog::resolvedVersionPath(
       m_dir, m_catalog->versionById(versionId));
   LasHeaderInfo header;
-  result.ok = WellLogRead::parse(path, header, result.curves, &result.error);
+  result.ok = ProjectWellLogRead::parse(path, header, result.curves, &result.error);
   result.curveNames = header.curveNames;
   // 米制归一对全部格式生效：预测区间的入库侧（normalizeDepthCurve）对 LAS 与
   // 文本曲线都已归一到米，对比视图必须同口径，否则英尺井的曲线与相带错轴。

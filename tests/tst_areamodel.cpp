@@ -4,7 +4,7 @@
 #include <cmath>
 #include <paleo_data/service.h>
 #include "io/areamodel.h"
-#include "io/welllogread.h"
+#include "io/projectwelllogread.h"
 #include "services/previewdoc.h"
 #include "domain/wellcompositemodel.h"
 #include "catalog/areawellprojection.h"
@@ -533,11 +533,11 @@ private slots:
     QCOMPARE(entries.size(), size_t(1));
     QVERIFY(service.updateCurveValue(entries[0].id, 0, 88.0, detail)); service.closeProject();
     LasHeaderInfo header; QList<LasCurve> curves;
-    QVERIFY2(WellLogRead::parse(path, header, curves, &error), qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(path, header, curves, &error), qPrintable(error));
     QCOMPARE(curves[1].values[0], 88.0);
     // Incremental directory import must preserve the user's model edit.
     QVERIFY(paleo::area_model::importDirectory(project, input, report, &error));
-    QVERIFY(WellLogRead::parse(path, header, curves, &error)); QCOMPARE(curves[1].values[0], 88.0);
+    QVERIFY(ProjectWellLogRead::parse(path, header, curves, &error)); QCOMPARE(curves[1].values[0], 88.0);
     // A cached missing source must become visible after a DB/WAL update.
     const QString second = input + "/second.las";
     long long sourceId = 0; paleo::data::DataService reader;

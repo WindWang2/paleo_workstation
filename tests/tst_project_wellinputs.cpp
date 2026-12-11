@@ -2,7 +2,7 @@
 #include "domain/mappinghorizons.h"
 #include "domain/welllogfacies.h"
 #include "io/cuttingsdoc.h"
-#include "io/welllogread.h"
+#include "io/projectwelllogread.h"
 #include "metadata/layermanifest.h"
 #include "metadata/paleoprojectstore.h"
 #include "qgis/qgislayerservice.h"
@@ -71,7 +71,7 @@ private slots:
         return r.mnemonic.compare("GR", Qt::CaseInsensitive) == 0;
       });
       QVERIFY2(found != refs.cend(), qPrintable(well.name + ": no GR"));
-      const auto doc = WellLogRead::parseDoc(found->path);
+      const auto doc = ProjectWellLogRead::parseDoc(found->path);
       QVERIFY(found->column > 0 && found->column < doc.curves.size());
       ComprehensiveWellData data;
       data.wellName = well.name;

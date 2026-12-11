@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：解析
 #pragma once
 
 // 方向70（Unity 清障）：paleo_io 的 sattrio/lasparser/horizonbinner/

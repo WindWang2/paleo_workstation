@@ -7,7 +7,7 @@
 #include "importrecovery.h"
 
 #include "importclassification.h"
-#include "welllogread.h" // 方向44：井名提取分派
+#include "welllogread.h" // 方向44：候选源字节井名提取分派（不查 native snapshot）
 #include "../domain/projectclassifier.h"
 #include "../domain/sidecarvocab.h"
 #include "wellfileparsers.h"

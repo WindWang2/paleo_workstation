@@ -7,7 +7,7 @@
 #include "../domain/wellnumeric.h"
 #include "../services/futuretask.h"
 #include "derivedassets.h"
-#include "io/welllogread.h"
+#include "io/projectwelllogread.h"
 #include "io/wellfileparsers.h"
 #include "services/welllogset.h"
 #include "services/areawellchart.h"
@@ -546,8 +546,8 @@ std::vector<seismic::SectionWellInfo> SectionWorkbench::sectionWells(
         LasDoc doc;
         LasHeaderInfo header;
         const auto &path = refs.first().path;
-        const auto format = WellLogRead::detect(path);
-        doc.ok = WellLogRead::parse(path, format, header, doc.curves, &doc.error);
+        const auto format = ProjectWellLogRead::detect(path);
+        doc.ok = ProjectWellLogRead::parse(path, format, header, doc.curves, &doc.error);
         doc.curveNames = header.curveNames;
         if (doc.ok && format != WellLogFormat::Las && header.indexBasis != QLatin1String("MD")) {
           doc.ok = false;

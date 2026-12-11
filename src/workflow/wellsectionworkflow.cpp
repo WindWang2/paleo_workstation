@@ -11,7 +11,7 @@
 #include "io/lasalias.h"
 #include "io/lascache.h"
 #include "io/lasdoc.h"
-#include "io/welllogread.h"
+#include "io/projectwelllogread.h"
 #include "io/wellfileparsers.h"
 #include "metadata/faultsetstore.h"
 #include "sectionworkbench.h"
@@ -460,12 +460,12 @@ void WellSectionWorkflow::loadCurveBodies(Shared &shared,
   for (const QString &path : order) {
     if (task && task->cancelRequested())
       return;
-    const auto format = WellLogRead::detect(path);
+    const auto format = ProjectWellLogRead::detect(path);
     const bool explicitAxis = format != WellLogFormat::Las;
     LasDoc doc;
     LasHeaderInfo header;
     if (explicitAxis) {
-      doc.ok = WellLogRead::parse(path, format, header, doc.curves, &doc.error);
+      doc.ok = ProjectWellLogRead::parse(path, format, header, doc.curves, &doc.error);
       doc.curveNames = header.curveNames;
       if (doc.ok && header.indexBasis != QLatin1String("MD")) {
         doc.ok = false;

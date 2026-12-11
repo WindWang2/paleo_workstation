@@ -4,7 +4,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../io/lasparser.h"
-#include "../io/welllogread.h"
+#include "../io/projectwelllogread.h"
 #include "../services/jobrunner.h"
 #include "../services/projectdata.h"
 #include "../services/welllogset.h"
@@ -1180,9 +1180,9 @@ PropertyModelRequest PropertyModelWorkflow::requestFromCatalog(const QString &to
     LasHeaderInfo header;
     QList<LasCurve> curves;
     QString readError;
-    const auto format = WellLogRead::detect(ref.path);
+    const auto format = ProjectWellLogRead::detect(ref.path);
     const bool explicitAxis = format != WellLogFormat::Las;
-    if (!WellLogRead::parse(ref.path, format, header, curves, &readError) || ref.column >= curves.size())
+    if (!ProjectWellLogRead::parse(ref.path, format, header, curves, &readError) || ref.column >= curves.size())
     {
       if (explicitAxis) { setError(error, tr("%1：测井曲线无法读取：%2").arg(ent.name, readError)); return {}; }
       continue;

@@ -18,10 +18,10 @@ struct LasCurve;
 
 // 一口井的已决 well_log 文件集，以及跨文件曲线并集。
 // 文件本体仍由原有资产/版本管理。目录优先使用受管版本的曲线元数据；
-// 旧版本与外链通过 WellLogRead 读头（新 XML/文本回退需完整解析）。
+// 旧版本与外链通过 ProjectWellLogRead 读头（新 XML/文本回退需完整解析）。
 // readCurveTvd 按列读取数据体，沿用来源/别名协议。调用方在 catalog 所属线程使用。
 // catalog 为空、未打开，或 wellId 为空 → 空结果。
-// well_log 来源由 WellLogRead 分派 LAS / DLIS / LIS / SpreadsheetML / 文本，
+// well_log 来源由 ProjectWellLogRead 分派 LAS / DLIS / LIS / SpreadsheetML / 文本，
 // indexBasis 透出各文件基准（"MD"/"TVD"/"TVDSS"/"TIME"/"" 未知）。
 
 struct WellLogFile
@@ -33,7 +33,7 @@ struct WellLogFile
   int ordinal = 0;
   QStringList curveNames;  // parseHeader 的 ~C 列序，curves[0] 为深度索引
   QString indexBasis;      // 深度基准（方向44）："MD"/"TVD"/"TVDSS"/"TIME"/""（未知）
-  QString format;          // "las"/"dlis"/"lis"/"spreadsheetml"/"text"/"unknown"（WellLogRead 分派口径）
+  QString format;          // "las"/"dlis"/"lis"/"spreadsheetml"/"text"/"unknown"（ProjectWellLogRead 分派口径）
 };
 
 struct WellCurveRef

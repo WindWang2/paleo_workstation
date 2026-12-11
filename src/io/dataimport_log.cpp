@@ -1,7 +1,7 @@
 // 层：数据
 #include "dataimport_log.h"
 #include "dataimport_internal.h"
-#include "welllogread.h"
+#include "welllogread.h" // 导入检查读取候选源当前字节；committed native snapshot 由工程读面负责
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QFile>

@@ -21,7 +21,6 @@
 #include "horizonbinner.h"
 #include "ingestplan.h"
 #include "importclassification.h"
-#include "welllogread.h" // 方向44：井名提取分派
 #include "../domain/projectclassifier.h"
 #include "segyreader.h"
 #include "wellcompositexml.h"

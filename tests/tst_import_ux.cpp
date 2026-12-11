@@ -14,7 +14,7 @@
 #include "../src/io/importrecovery.h"
 #include "../src/io/ingestplan.h"
 #include "../src/io/shacache.h"
-#include "../src/io/welllogread.h"
+#include "../src/io/projectwelllogread.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/services/welllogset.h"
 #include "importuxfixtures.h"
@@ -290,7 +290,7 @@ private slots:
     const auto version = h.catalog()->currentVersion(asset);
     LasHeaderInfo stored, parsed;
     QVERIFY(WellLogSet::storedHeader(version, &stored));
-    QVERIFY2(WellLogRead::parseHeader(h.service->absolutePath(asset), parsed, &error), qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parseHeader(h.service->absolutePath(asset), parsed, &error), qPrintable(error));
     QCOMPARE(stored.curveNames, parsed.curveNames);
     QCOMPARE(stored.wellName, parsed.wellName);
     QCOMPARE(stored.indexBasis, parsed.indexBasis);
@@ -815,7 +815,7 @@ private slots:
     QCOMPARE(feet.tvd, feet.md);
     LasHeaderInfo header;
     QList<LasCurve> values;
-    QVERIFY2(WellLogRead::parse(res.path, header, values, &error), qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(res.path, header, values, &error), qPrintable(error));
     QCOMPARE(header.indexBasis, QStringLiteral("MD"));
     QCOMPARE(values.first().unit, QStringLiteral("ft"));
     QCOMPARE(values.first().values, QVector<double>({3280, 3282}));

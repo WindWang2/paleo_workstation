@@ -5,7 +5,7 @@
 
 #include "../domain/wellnumeric.h"
 #include "pathcanon.h"
-#include "welllogread.h" // 方向44：LAS/DLIS/LIS 分派
+#include "projectwelllogread.h" // 方向44：LAS/DLIS/LIS 分派
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -324,7 +324,7 @@ LasDoc LasCache::load(const QString &path, QList<LasIssue> *issues)
         QElapsedTimer parseTimer;
         parseTimer.start();
         auto diag = std::make_shared<QList<LasIssue>>();
-        LasDoc doc = WellLogRead::parseDoc(path, diag.get()); // 方向44：格式分派
+        LasDoc doc = ProjectWellLogRead::parseDoc(path, diag.get()); // 方向44：格式分派
         {
           QMutexLocker lock(&m_timingsMutex);
           m_timings.coldParseNs = parseTimer.nsecsElapsed();

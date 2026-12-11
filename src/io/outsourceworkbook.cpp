@@ -1,7 +1,7 @@
 // 层：数据
+// io 角色：解析
 #include "boundedread.h" // PW-076
 #include "outsourceworkbook.h"
-
 #include "xmlstreamsafety.h" // P1-W3：统一 DTD/解析错误策略
 #include "ziparchive.h"
 #include "domain/wellnumeric.h"

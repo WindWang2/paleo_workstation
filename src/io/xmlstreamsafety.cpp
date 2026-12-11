@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：解析
 #include "xmlstreamsafety.h"
 
 namespace paleo::io::xmlsafe

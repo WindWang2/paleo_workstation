@@ -4,9 +4,11 @@
 #include <QTemporaryDir>
 #include <paleo_data/service.h>
 #include "io/dataimportservice.h"
+#include "io/dataimport_log.h"
+#include "io/projectwelllogread.h"
 #include "io/welllogread.h"
 #include "io/lascache.h"
-#include "io/wellfileparsers.h"
+#include "io/wellfileread.h"
 #include "io/nativemodel.h"
 #include "io/areamodel.h"
 #include "metadata/paleoprojectstore.h"
@@ -79,7 +81,7 @@ private slots:
       QVERIFY2(!path.contains("/native-model/"), qPrintable(path));
     }
     LasHeaderInfo header; QList<LasCurve> curves;
-    QVERIFY2(WellLogRead::parse(source, header, curves, &error), qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(source, header, curves, &error), qPrintable(error));
     QCOMPARE(curves[1].values[0], 88.0);
     QFile original(source); QVERIFY(original.open(QIODevice::ReadOnly)); QCOMPARE(original.readAll(), content());
   }
@@ -117,11 +119,11 @@ private slots:
     QVERIFY(std::isnan(logs.logCurves.front().sampleValues[1]));
     reader.closeProject();
     LasHeaderInfo header; QList<LasCurve> curves;
-    QVERIFY2(WellLogRead::parse(path,header,curves,&error),qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(path,header,curves,&error),qPrintable(error));
     QCOMPARE(curves.size(),2); QCOMPARE(curves[1].values[0],-999.0);
     QVERIFY(std::isnan(curves[1].values[1])); QCOMPARE(curves[1].values[2],-20.0);
     imports.setProjectDir(project); // Reopen and register bindings from the persisted catalog.
-    QVERIFY2(WellLogRead::parse(path,header,curves,&error),qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(path,header,curves,&error),qPrintable(error));
     QVERIFY(LasCache::shared().load(path).ok);
     const auto report=paleo::storage::scan(paleo::storage::snapshot(imports.catalog()));
     QVERIFY(report.complete);
@@ -130,8 +132,37 @@ private slots:
     // A damaged native model must be reported, even when RAW is still readable.
     QVERIFY(QFile::setPermissions(database,QFile::permissions(database)|QFileDevice::WriteOwner));
     QFile corrupt(database); QVERIFY(corrupt.open(QIODevice::WriteOnly|QIODevice::Append)); corrupt.write("damaged"); corrupt.close();
-    QVERIFY(!WellLogRead::parse(path,header,curves,&error)); QVERIFY(!error.isEmpty());
+    QVERIFY(!ProjectWellLogRead::parse(path,header,curves,&error)); QVERIFY(!error.isEmpty());
+    // 纯格式门面不知道 native-model 绑定：同一份仍可读的 RAW 字节必须能
+    // 脱离损坏的持久化投影解析。持久化感知面不得借这条路径掩盖损坏。
+    QString rawError;
+    QVERIFY2(WellLogRead::parse(path,header,curves,&rawError),qPrintable(rawError));
     QVERIFY(!LasCache::shared().load(path).ok);
+  }
+  void importInspectionReadsCurrentBytesWhenProjectReadRejectsDrift() {
+    QTemporaryDir temp; const auto source=writeSource(temp);
+    const auto project=temp.filePath("project"); QString error;
+    PaleoProjectStore store; DataImportService imports(&store); imports.setProjectDir(project);
+    DataImportService::ImportOptions options; options.linkExternal=true; options.forceType="well_log";
+    QVERIFY2(!imports.importProjectFile(source,options,&error).isEmpty(),qPrintable(error));
+
+    QByteArray changed=content();
+    changed.replace(QByteArrayLiteral("100 -999\n"),QByteArrayLiteral("100 42\n"));
+    QVERIFY(changed!=content());
+    QFile file(source); QVERIFY(file.open(QIODevice::WriteOnly|QIODevice::Truncate));
+    QCOMPARE(file.write(changed),qint64(changed.size())); file.close();
+
+    // 工程读面的 committed native object 仍受 Data_service 来源身份核验：
+    // 外链源漂移必须如实失败，不能静默继续给旧快照，也不能回退 RAW 掩盖。
+    // 导入检查读的是候选源文件当前字节。两面不能互相借道。
+    LasHeaderInfo header; QList<LasCurve> curves;
+    QVERIFY(!ProjectWellLogRead::parse(source,header,curves,&error));
+    QVERIFY(!error.isEmpty());
+    paleo::dataimport_detail::LogInspection inspection;
+    QVERIFY2(paleo::dataimport_detail::inspectLog(source,inspection,&error),qPrintable(error));
+    QCOMPARE(inspection.curves[1].values[0],42.0);
+    QVERIFY2(WellLogRead::parse(source,header,curves,&error),qPrintable(error));
+    QCOMPARE(curves[1].values[0],42.0);
   }
   void wellTablesAndDerivedVersions() {
     QTemporaryDir temp; const auto project=temp.filePath("project");
@@ -188,7 +219,7 @@ private slots:
     QVERIFY(QDir(temp.path()).rename("before","after"));
     PaleoProjectStore store; DataImportService imports(&store); imports.setProjectDir(after);
     LasHeaderInfo header; QList<LasCurve> curves;
-    QVERIFY2(WellLogRead::parse(QDir(after).filePath(relative),header,curves,&error),qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(QDir(after).filePath(relative),header,curves,&error),qPrintable(error));
     QCOMPARE(curves[1].values[0],-999.0);
   }
   void cancelledSessionPublishesNothing() {
@@ -207,7 +238,7 @@ private slots:
   void legacyRawStillReads() {
     QTemporaryDir temp; const auto source=writeSource(temp);
     LasHeaderInfo header; QList<LasCurve> curves; QString error;
-    QVERIFY2(WellLogRead::parse(source,header,curves,&error),qPrintable(error));
+    QVERIFY2(ProjectWellLogRead::parse(source,header,curves,&error),qPrintable(error));
     QCOMPARE(curves[1].values[0],-999.0);
   }
   void closingAnotherProjectRemovesItsExternalBindings() {
@@ -227,7 +258,7 @@ private slots:
     QVERIFY(QFile::setPermissions(database,QFile::permissions(database)|QFileDevice::WriteOwner));
     QFile corrupt(database); QVERIFY(corrupt.open(QIODevice::WriteOnly|QIODevice::Append)); corrupt.write("bad"); corrupt.close();
     LasHeaderInfo header; QList<LasCurve> curves;
-    QVERIFY(!WellLogRead::parse(source,header,curves,&error));
+    QVERIFY(!ProjectWellLogRead::parse(source,header,curves,&error));
     QVERIFY(error.contains("SHA-256"));
   }
 };

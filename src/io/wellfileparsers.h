@@ -14,20 +14,12 @@
 // io/ — project_area 井文本解析器（列契约来自 plan §3 / SMI 格式）。
 // 一份多井文件 = 一个资产 + 每井一条关联；预览按当前井过滤，不拆文件。
 // 记录类型在 domain/wellrecords.h（视图读门面），这里只留解析入口。
+// 本头只暴露纯文本/字节流解析与序列化。工程内 native-model 绑定优先的
+// 持久化感知读取入口在 wellfileread.h；解析器不反向知道 catalog 或
+// Data_service 绑定。
 
 QVector<WellHeadRecord> parseWellHeadText(const QByteArray &text);
 QVector<WellHeadRecord> parseWellHeadText(const QByteArray &text, WellParseReport *report);
-
-// Committed native versions read through Data_service. Unbound legacy files
-// retain the text parsers; a broken bound model fails without RAW fallback.
-bool readWellHeads(const QString &path, QVector<WellHeadRecord> &rows,
-                   QString *error = nullptr, WellParseReport *report = nullptr);
-bool readWellTops(const QString &path, QVector<WellTopRecord> &rows,
-                  QString *error = nullptr, WellParseReport *report = nullptr);
-bool readTimeDepth(const QString &path, TimeDepthTable &table,
-                   QString *error = nullptr, QString *parseNote = nullptr);
-// parseNote：解析完成但零可用行（Petrel 整表拒收/全哨兵）时的首个诊断；
-// false 仅表示 IO 失败（error 承载）。
 
 QVector<WellTopRecord> parseWellTopsText(const QByteArray &text);
 QVector<WellTopRecord> parseWellTopsText(const QByteArray &text, WellParseReport *report);

@@ -2,7 +2,7 @@
 #include "projectdata.h"
 #include "catalog/datacatalog.h"
 #include "io/areamodel.h"
-#include "io/wellfileparsers.h"
+#include "io/wellfileread.h"
 #include "wellpathpositions.h"
 #include <paleo_data/service.h>
 #include <QFile>

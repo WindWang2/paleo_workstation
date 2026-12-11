@@ -6,7 +6,7 @@
 #include "domain/wellsection.h"
 #include "io/dataimportservice.h"
 #include "io/welltable.h"
-#include "io/wellfileparsers.h"
+#include "io/wellfileread.h"
 #include "io/checkshotexchange.h"
 #include "io/importclassification.h"
 #include "metadata/paleoprojectfile.h"

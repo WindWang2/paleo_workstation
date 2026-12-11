@@ -7,6 +7,7 @@
 #include "../domain/mappinghorizons.h"
 #include "../io/wellcompositexml.h"
 #include "../io/wellfileparsers.h"
+#include "../io/wellfileread.h"
 #include "../io/nativemodel.h"
 #include "../io/areamodel.h"
 #include <paleo_data/service.h>

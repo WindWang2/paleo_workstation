@@ -241,13 +241,20 @@ def selftest_g2():
                "add_paleo_test(tst_new_ui LIBS paleo_services paleo_ui)\n"
                "add_paleo_test(tst_new_core)\n"
                "add_paleo_test(tst_new_deps LIBS paleo_ui_deps)\n"
-               "add_paleo_test(tst_new_multi\n  LIBS paleo_workflow\n  paleo_ui)\n")
+               "add_paleo_test(tst_new_multi\n  LIBS paleo_workflow\n  paleo_ui)\n"
+               "add_paleo_test_batch(tst_batch_runner\n"
+               "  MODULE ui\n"
+               "  LIBS paleo_ui\n"
+               "  TESTS tst_batch_one tst_batch_two\n"
+               "  SOURCES tests/ui/tst_batch_one.cpp tests/ui/tst_batch_two.cpp)\n")
         rc, out = capture(g2.run, root)
         c.expect("warn 档 exit 0", rc == 0, out)
         c.expect("抓到新增 LIBS paleo_ui", "测试：tst_new_ui（" in out, out)
         c.expect("抓到省略 LIBS 默认 paleo_core",
                  "测试：tst_new_core（" in out and "省略 LIBS" in out, out)
         c.expect("多行 LIBS 也能抓到", "测试：tst_new_multi（" in out, out)
+        c.expect("batch TESTS 逐项展开", "测试：tst_batch_one（" in out and "测试：tst_batch_two（" in out, out)
+        c.expect("batch runner 本身不算测试", "tst_batch_runner" not in out, out)
         c.expect("paleo_ui_deps 不报", "tst_new_deps" not in out, out)
         c.expect("输出豁免格式", "# paleo_ui_link_reason:" in out and "# paleo_core_link_reason:" in out, out)
         c.expect("输出文档锚点", "docs/build-gate.md#g2" in out, out)

@@ -8,6 +8,7 @@
 // 故计时断言独立成 perf 标签测试（由 paleo-test-labels.cmake 统一登记），功能测试
 // 只留字节一致性与缓存命中计数等语义断言。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/perffixtures.h"
 #include "io/rasterpyramid.h"
@@ -74,5 +75,5 @@ void CachePyramidPerfTests::cacheHitCountsAreSemantic()
   QCOMPARE(b.samples, a.samples);
 }
 
-QTEST_MAIN(CachePyramidPerfTests)
+PALEO_QTEST_MAIN(CachePyramidPerfTests)
 #include "tst_cache_pyramid_perf.moc"

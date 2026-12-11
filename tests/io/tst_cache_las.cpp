@@ -1,12 +1,13 @@
 // tst_cache_las — wave/io-perf-cache D1.1/D1.2/D1.10：LasCache 两级缓存、
 // 一致性失效、损坏自愈、并发合并。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/lascache.h"
 #include "io/lascachecodec_p.h"
 #include "io/lasdoc.h" // LasDoc（缓存载荷契约）
 #include "io/perffixtures.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -503,5 +504,5 @@ void CacheLasTests::coalescedRidersReceiveIssues()
   QCOMPARE(issuesB.size(), single.size()); // 旧实现：搭车者 0 条
 }
 
-QTEST_MAIN(CacheLasTests)
+PALEO_QTEST_MAIN(CacheLasTests)
 #include "tst_cache_las.moc"

@@ -122,7 +122,7 @@ def run(root=ROOT, level="warn", base="origin/master", baseline_file=None,
         core = sorted(n for n, v in cur.tests.items() if "paleo_core" in test_libs(v))
         deps = sorted(n for n, v in cur.tests.items() if "paleo_ui_deps" in test_libs(v))
         print(f"测试链接存量（G3 口径：\\bpaleo_ui\\b 精确匹配，排除 paleo_ui_*）")
-        print(f"  add_paleo_test 共 {len(cur.tests)} 个")
+        print(f"  逻辑测试注册共 {len(cur.tests)} 个（add_paleo_test + batch TESTS）")
         print(f"  LIBS 含裸 paleo_ui：{len(ui)}")
         print(f"  LIBS 含 paleo_core（含省略 LIBS 默认）：{len(core)}")
         print(f"  LIBS 含 paleo_ui_deps（不计入上面 paleo_ui）：{len(deps)}")
@@ -136,7 +136,7 @@ def run(root=ROOT, level="warn", base="origin/master", baseline_file=None,
         return 2
     findings, st = analyze(cur, b)
     print(f"Gate G2（新测试链接，{'error' if level == 'error' else 'warn'} 档）：基线 = {desc}")
-    print(f"  add_paleo_test 共 {st['tests']} 个；存量 LIBS 含裸 paleo_ui {st['stock_ui']}"
+    print(f"  逻辑测试注册共 {st['tests']} 个（add_paleo_test + batch TESTS）；存量 LIBS 含裸 paleo_ui {st['stock_ui']}"
           f"（155 口径，paleo_ui_deps 不计），含 paleo_core {st['stock_core']}；相对基线新增测试 {st['new_tests']} 个")
     violations = 0
     for f in findings:

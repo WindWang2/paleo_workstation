@@ -39,6 +39,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import build_gate_common as cmake_scan
+
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_LIST = REPO / "tools" / "env_redset.json"
 DEFAULT_DOC = REPO / "tools" / "documented_redset.json"
@@ -291,15 +293,60 @@ def validate_documented_not_perf(documented, labels_cmake=None):
         raise Fail(f"documented_redset 包含 perf 标签条目（必过车道 -LE perf 下无效）：{dead}")
 
 
+TEST_CALL_KEYWORDS = {"LIBS", "SOURCES", "MODULE", "TESTS"}
+
+
+def registered_cmake_tests(root=REPO):
+    """CMake 静态注册名并集：add_paleo_test / add_paleo_test_batch TESTS / add_test。
+    verify-*.cmake 里的合成 CMake 文本不算注册；条件分支仍按静态并集计。"""
+    root = Path(root)
+    registered = set()
+    files = []
+    if (root / "CMakeLists.txt").is_file():
+        files.append(root / "CMakeLists.txt")
+    files.extend(p for p in sorted((root / "cmake").glob("*.cmake"))
+                 if not p.name.startswith("verify-"))
+    for path in files:
+        text = path.read_text(encoding="utf-8", errors="replace")
+        code, _comments = cmake_scan.mask_comments(text)
+        for call, body, _sl, _el, _end in cmake_scan.iter_calls(
+                code, ["add_paleo_test", "add_paleo_test_batch", "add_test"]):
+            tokens = body.split()
+            if not tokens:
+                continue
+            if call == "add_paleo_test":
+                registered.add(tokens[0])
+                continue
+            if call == "add_test":
+                if len(tokens) >= 2 and tokens[0].upper() == "NAME":
+                    registered.add(tokens[1])
+                continue
+            mode = None
+            for token in tokens[1:]:
+                if token in TEST_CALL_KEYWORDS:
+                    mode = token
+                    continue
+                if mode == "TESTS":
+                    registered.add(token)
+    return registered
+
+
 def validate_registered(entries):
-    """名单里的测试名必须在 CMake 中注册（add_paleo_test(X / add_test(NAME X）。"""
-    text = ""
-    for f in [REPO / "CMakeLists.txt", *sorted((REPO / "cmake").glob("*.cmake"))]:
-        text += f.read_text(encoding="utf-8", errors="replace")
-    missing = [t for t in entries
-               if not re.search(r"(add_paleo_test\(\s*|add_test\(\s*NAME\s+)" + re.escape(t) + r"[\s)]", text)]
+    """名单里的测试名必须在 CMake 中注册。"""
+    registered = registered_cmake_tests()
+    missing = [t for t in entries if t not in registered]
     if missing:
         raise Fail(f"名单里的测试未在 CMake 注册：{missing}")
+
+
+def test_source_path(test):
+    """tests 可平铺也可按模块子目录组织；返回首个同名测试源。"""
+    tests = REPO / "tests"
+    flat = tests / f"{test}.cpp"
+    if flat.is_file():
+        return flat
+    matches = sorted(tests.rglob(f"{test}.cpp"))
+    return matches[0] if matches else flat
 
 
 def compare_runs(entries, first, second):
@@ -614,6 +661,24 @@ def selftest():
             and not _review_overdue(None) and not _review_overdue("2026/10/16")
             and not _review_overdue("not-a-date")):
         failures.append("复审到期判定（_review_overdue）错误")
+    # #980：注册探测必须同时认得单测与合并 runner 的 TESTS 列表，且不能
+    # 被 verify-*.cmake 自检夹具里的合成文本骗到。
+    with tempfile.TemporaryDirectory() as td:
+        fixture = Path(td)
+        (fixture / "cmake").mkdir()
+        (fixture / "cmake/extra.cmake").write_text(
+            "add_paleo_test(tst_plain LIBS paleo_io)\n"
+            "add_paleo_test_batch(tst_batch_runner\n"
+            "  MODULE io LIBS paleo_io TESTS tst_batch_a tst_batch_b)\n"
+            "add_test(NAME tst_manual COMMAND x)\n",
+            encoding="utf-8")
+        (fixture / "cmake/verify-fixture.cmake").write_text(
+            "add_paleo_test(tst_synthetic LIBS paleo_io)\n", encoding="utf-8")
+        got = registered_cmake_tests(fixture)
+        want = {"tst_plain", "tst_batch_a", "tst_batch_b", "tst_manual"}
+        if not want <= got or "tst_synthetic" in got:
+            failures.append(f"registered_cmake_tests 合并 runner 解析异常：{sorted(got)}")
+
     # 仓库真名单必须结构合法且全部已注册；豁免正则须命中各测试源码里的
     # 预算断言文案（样本按 QVERIFY2 消息格式手写，测试文案改了这里会红）。
     samples = {
@@ -633,7 +698,7 @@ def selftest():
             if any(p.search("Compared values are not the same") for p in pats):
                 failures.append(f"仓库名单 {test} 的 expect_fail 过宽（命中 QCOMPARE 失败）")
         for test in samples:
-            src = (REPO / "tests" / f"{test}.cpp").read_text(encoding="utf-8")
+            src = test_source_path(test).read_text(encoding="utf-8")
             for frag in {"tst_cache_las": ["0.5×cold parse median"], "tst_singlefactor_perf": ["S median", "cell ratio"],
                          "tst_startup_trace": ["启动比率", "中位", "> 门"]}[test]:
                 if frag not in src:
@@ -655,7 +720,7 @@ def selftest():
                 failures.append("documented_redset tst_wellcomposite_visual 的 expect_fail 不命中样本")
             if any(p.search("Compared values are not the same") for p in dpats):
                 failures.append("documented_redset tst_wellcomposite_visual 的 expect_fail 过宽")
-            src_vis = (REPO / "tests" / "tst_wellcomposite_visual.cpp").read_text(encoding="utf-8")
+            src_vis = test_source_path("tst_wellcomposite_visual").read_text(encoding="utf-8")
             if "抽样点超容差" not in src_vis:
                 failures.append("tst_wellcomposite_visual.cpp 已无 '抽样点超容差' 文案")
     except Fail as e:

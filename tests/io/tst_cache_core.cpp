@@ -1,6 +1,7 @@
 // tst_cache_core — wave/io-perf-cache D6 基建：LruCache / CacheBudgetManager /
 // 版本化缓存文件格式（cachecore）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/cachecore.h"
 #include "io/cachebudget.h"
@@ -525,5 +526,5 @@ void CacheCoreTests::lruThreadSafety()
   QCOMPARE(cache.bytes(), qint64(0));
 }
 
-QTEST_MAIN(CacheCoreTests)
+PALEO_QTEST_MAIN(CacheCoreTests)
 #include "tst_cache_core.moc"

@@ -61,24 +61,41 @@ target_sources(paleo_selfcheck PRIVATE
 target_link_libraries(paleo_selfcheck PRIVATE paleo_io paleo_store)
 
 # ---- 测试（命名匹配 ctest -R 'perf|cache|catalog|import|index|layering'）----
-add_paleo_test(tst_cache_core LIBS paleo_io)
-add_paleo_test(tst_cache_las LIBS paleo_io)
+# #980 第一批：8 个 cache/io QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱、label 与 RUN_SERIAL/perf 属性不变，只是不再重复链接 8 份
+# paleo_io 静态闭包。合并资格已审计：无跨 TU 非静态符号冲突、无文件作用域
+# 状态夹具；后续批次加入前也必须做同样审计。
+add_paleo_test_batch(tst_cache_io_batch
+  MODULE io
+  LIBS paleo_io
+  TESTS
+    tst_cache_core
+    tst_cache_las
+    tst_perf_las
+    tst_cache_segyindex
+    tst_perf_segyindex
+    tst_cache_pyramid
+    tst_cache_pyramid_perf
+    tst_cache_io
+  SOURCES
+    tests/io/tst_cache_core.cpp
+    tests/io/tst_cache_las.cpp
+    tests/io/tst_perf_las.cpp
+    tests/io/tst_cache_segyindex.cpp
+    tests/io/tst_perf_segyindex.cpp
+    tests/io/tst_cache_pyramid.cpp
+    tests/io/tst_cache_pyramid_perf.cpp
+    tests/io/tst_cache_io.cpp)
 add_paleo_test(tst_import_geoaffine LIBS paleo_io) # BIZ-07（方向58）：仿射参数有限性/零缩放闸
 # RUN_SERIAL：cold<50ms/warm<5ms 墙钟预算在并行 IO 负载下偶发超限——
 # 计时抖动关回串行基线（同 CMakeLists tst_perf 先例）。
 set_tests_properties(tst_cache_las PROPERTIES RUN_SERIAL TRUE)
-add_paleo_test(tst_perf_las LIBS paleo_io)
-add_paleo_test(tst_cache_segyindex LIBS paleo_io)
-add_paleo_test(tst_perf_segyindex LIBS paleo_io)
-add_paleo_test(tst_cache_pyramid LIBS paleo_io)
 # #758：LRU 命中墙钟比率门（warmMs < coldMs/2.0，零余量）从
 # tst_cache_pyramid::tileLruHitFast 拆出独立成 perf 标签测试（perf + RUN_SERIAL
 # 由 cmake/paleo-test-labels.cmake 统一登记）——功能测试只留字节一致性与命中计数
 # 等语义断言，-LE perf 不再丢瓦片金字塔的功能覆盖。
-add_paleo_test(tst_cache_pyramid_perf LIBS paleo_io)
 add_paleo_test(tst_perf_catalog LIBS paleo_io)
 add_paleo_test(tst_cache_async LIBS paleo_services)
-add_paleo_test(tst_cache_io LIBS paleo_io)
 add_paleo_test(tst_perf_regress LIBS paleo_io paleo_store)
 # 审计 01 M5：基线按源码树绝对路径找（构建目录在源码树外也能命中）。
 target_compile_definitions(tst_perf_regress PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

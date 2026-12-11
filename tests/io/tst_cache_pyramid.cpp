@@ -1,6 +1,7 @@
 // tst_cache_pyramid — wave/io-perf-cache D3：栅格瓦片金字塔的构建/瓦片 API/
 // nodata 压缩/LRU/统计/并发/失效。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/perffixtures.h"
 #include "io/rasterpyramid.h"
@@ -290,7 +291,7 @@ void CachePyramidTests::crashResidueStateWithoutOffsetSelfHeals()
   QVERIFY(qAbs(double(t2.samples.at(0)) - expect) < 0.01);
 }
 
-QTEST_MAIN(CachePyramidTests)
+PALEO_QTEST_MAIN(CachePyramidTests)
 void CachePyramidTests::tileDetectsSourceChangeWithoutEnsure()
 {
   // PW-105：只调 tile()（不先 ensure）时，源被覆盖为不同尺寸也必须拿到新数据，

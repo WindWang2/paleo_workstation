@@ -46,6 +46,10 @@ include("${CMAKE_SOURCE_DIR}/cmake/paleo-tests.cmake")
 #   target_sources(paleo_<模块> PRIVATE src/.../foo.cpp)
 #   add_paleo_test(tst_foo)
 # 禁止直接改本文件的模块源列表——并行分支在此汇合零冲突。
+# 归属口径（#979）：owner = 直接编译源文件的 first-party target；具名域子库
+#（paleo_ui_seismic / paleo_workflow_dataops 等）是独立 owner，入口/工具可执行
+# 文件不是模块。cmake/module-sources.json 是由 tools/check_module_sources.py
+# 生成并校验的唯一枚举入口；新增/移动源码后必须刷新，禁止手工维护失真副本。
 # 显式清单登记替代隐式 GLOB，根治构建目录漂移与测试漏注（P1-14 / TEST-01）
 set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-well-logtext.cmake"

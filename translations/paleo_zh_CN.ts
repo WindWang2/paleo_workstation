@@ -13453,6 +13453,14 @@ Crossline: %3 ~ %4</source>
         <translation>后台任务已关闭，请重试。</translation>
     </message>
     <message>
+        <source>无法复用当前任务执行导入</source>
+        <translation>无法复用当前任务执行导入</translation>
+    </message>
+    <message>
+        <source>调用方任务已关闭，未执行导入</source>
+        <translation>调用方任务已关闭，未执行导入</translation>
+    </message>
+    <message>
         <location filename="../src/workflow/folderimport.cpp" line="317"/>
         <source>扫描工区文件夹</source>
         <translation>扫描工区文件夹</translation>

@@ -1856,6 +1856,24 @@
         "paleo_ai_onnx",
         "paleo_services"
       ]
+    },
+    "paleo_workflow_vdb": {
+      "sources": [
+        "src/workflow/vdbexchangeworkflow.cpp",
+        "src/workflow/vdbexchangeworkflow.h",
+        "src/workflow/vdbexchangeworkflow_catalog.cpp",
+        "src/workflow/vdbexchangeworkflow_download.cpp",
+        "src/workflow/vdbexchangeworkflow_import.cpp"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_domain",
+        "paleo_io",
+        "paleo_services",
+        "paleo_services_vdb",
+        "paleo_store",
+        "paleo_workflow"
+      ]
     }
   },
   "executables": {

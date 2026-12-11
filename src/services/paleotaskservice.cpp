@@ -366,6 +366,7 @@ PaleoTask *PaleoTaskService::createTask(const QString &title,
   // Observers may destroy a task synchronously before it has entered the pool.
   connect(task, &QObject::destroyed, this, [this, task, layerId, id=task->id()] {
     m_tasks.removeAll(task);
+    m_dispatchedTasks.remove(task);
     if(m_store && !layerId.isEmpty())m_store->releaseLayerBusy(layerId,QStringLiteral("task-%1").arg(id));
   });
   if (m_store && !layerId.isEmpty())
@@ -412,9 +413,22 @@ PaleoTask *PaleoTaskService::start(const QString &title,
   PaleoTask *task = createTask(title, layerId, quiet);
   if (!task)
     return nullptr;
+  m_dispatchedTasks.insert(task);
   // QThreadPool 优先级：数值大者先出队（D4.6 预取 Low 不挡用户点击 High）。
   dispatch(task, std::move(work), priority);
   return task;
+}
+
+bool PaleoTaskService::dispatchOnTask(PaleoTask *task, std::function<QString(PaleoTask *)> work,
+                                      PaleoTask::Priority priority)
+{
+  if (!task || !work || m_shutdownRequested || !m_tasks.contains(task) ||
+      !task->belongsToSession(this) || !task->running() || task->cancelRequested() ||
+      m_dispatchedTasks.contains(task))
+    return false;
+  m_dispatchedTasks.insert(task);
+  dispatch(task, std::move(work), priority);
+  return true;
 }
 
 void PaleoTaskService::dispatch(PaleoTask *task, std::function<QString(PaleoTask *)> work,
@@ -433,6 +447,7 @@ PaleoTask *PaleoTaskService::startApplication(const QString &title,
     std::function<QString(PaleoTask *)> work, PaleoTask::Priority priority, bool quiet) {
   auto *task = createTask(title, {}, quiet, PaleoTask::Scope::Application);
   if (!task) return nullptr;
+  m_dispatchedTasks.insert(task);
   dispatch(task, std::move(work), priority);
   return task;
 }
@@ -465,6 +480,7 @@ int PaleoTaskService::runningCount() const
 
 void PaleoTaskService::onTaskFinished(PaleoTask *task)
 {
+  m_dispatchedTasks.remove(task);
   if (m_store && !task->layerId().isEmpty())
   {
     // 每任务恰一次 finished（applyFinish 幂等闸保证）——终态无条件摘掉自己
@@ -495,6 +511,7 @@ void PaleoTaskService::removeTask(PaleoTask *task)
   if (i < 0 || task->running())
     return;
   m_tasks.removeAt(i);
+  m_dispatchedTasks.remove(task);
   task->deleteLater();
   emit tasksChanged();
 }
@@ -514,6 +531,7 @@ void PaleoTaskService::pruneFinished()
     if (!t->running() && !t->quiet())
     {
       m_tasks.removeAt(i);
+      m_dispatchedTasks.remove(t);
       t->deleteLater();
       --finished;
     }
@@ -527,6 +545,7 @@ void PaleoTaskService::clearFinished()
   for (int i = m_tasks.size() - 1; i >= 0; --i)
     if (!m_tasks[i]->running())
     {
+      m_dispatchedTasks.remove(m_tasks[i]);
       m_tasks[i]->deleteLater();
       m_tasks.removeAt(i);
     }

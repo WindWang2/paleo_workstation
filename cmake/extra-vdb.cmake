@@ -50,3 +50,26 @@ add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)
 target_sources(paleo_io PRIVATE src/io/vdbwellrecords.cpp)
 
 add_paleo_test(tst_vdbwellrecords LIBS paleo_io)
+
+# PR-C Task 4：下载并导入编排。独立子库避免 paleo_workflow 回链成环。
+add_library(paleo_workflow_vdb STATIC)
+target_sources(paleo_workflow_vdb PRIVATE
+  src/workflow/vdbexchangeworkflow.h
+  src/workflow/vdbexchangeworkflow.cpp
+  src/workflow/vdbexchangeworkflow_catalog.cpp
+  src/workflow/vdbexchangeworkflow_download.cpp
+  src/workflow/vdbexchangeworkflow_import.cpp)
+target_include_directories(paleo_workflow_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_workflow_vdb
+  PUBLIC
+    paleo_services_vdb
+    paleo_io
+    paleo_domain
+    Qt6::Core
+  PRIVATE
+    paleo_workflow
+    paleo_store
+    paleo_services)
+add_paleo_test(tst_vdbexchangeworkflow LIBS paleo_workflow_vdb paleo_workflow)
+add_paleo_test(tst_vdbexchangeworkflow_catalog LIBS paleo_workflow_vdb paleo_workflow)
+add_paleo_test(tst_vdbexchangeworkflow_lifecycle LIBS paleo_workflow_vdb paleo_workflow)

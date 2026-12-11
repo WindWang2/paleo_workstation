@@ -20,6 +20,10 @@ constexpr auto kDevelopmentHttp = "developmentHttp";
 constexpr auto kInactivityTimeoutMs = "inactivityTimeoutMs";
 constexpr auto kMaxDownloadBytes = "maxDownloadBytes";
 constexpr auto kEntryEnabled = "entryEnabled";
+constexpr auto kLastSource = "lastSource";
+constexpr auto kLastPackage = "lastPackage";
+constexpr auto kLastWorkArea = "lastWorkArea";
+constexpr auto kLastObject = "lastObject";
 
 bool reject(QString *error, const QString &message) {
   if (error) *error = message;
@@ -76,6 +80,32 @@ void saveVdbConnectionSettings(const VdbConnectionSettings &settings, QSettings 
   target.setValue(kInactivityTimeoutMs, settings.inactivityTimeoutMs);
   target.setValue(kMaxDownloadBytes, settings.maxDownloadBytes);
   target.setValue(kEntryEnabled, settings.entryEnabled);
+  target.endGroup();
+}
+
+VdbLastSelection loadVdbLastSelection(QSettings *store) {
+  const std::unique_ptr<QSettings> owned(store ? nullptr
+                                                : new QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")));
+  QSettings &settings = store ? *store : *owned;
+  VdbLastSelection result;
+  settings.beginGroup(QStringLiteral("vdb"));
+  result.source = settings.value(kLastSource).toString();
+  result.package = settings.value(kLastPackage).toString();
+  result.workArea = settings.value(kLastWorkArea).toString();
+  result.object = settings.value(kLastObject).toString();
+  settings.endGroup();
+  return result;
+}
+
+void saveVdbLastSelection(const VdbLastSelection &selection, QSettings *store) {
+  const std::unique_ptr<QSettings> owned(store ? nullptr
+                                                : new QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")));
+  QSettings &target = store ? *store : *owned;
+  target.beginGroup(QStringLiteral("vdb"));
+  target.setValue(kLastSource, selection.source);
+  target.setValue(kLastPackage, selection.package);
+  target.setValue(kLastWorkArea, selection.workArea);
+  target.setValue(kLastObject, selection.object);
   target.endGroup();
 }
 

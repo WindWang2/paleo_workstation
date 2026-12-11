@@ -13392,6 +13392,14 @@ Crossline: %3 ~ %4</source>
             <translation>The background task closed. Please try again.</translation>
         </message>
         <message>
+            <source>无法复用当前任务执行导入</source>
+            <translation>Cannot run the import on the supplied task.</translation>
+        </message>
+        <message>
+            <source>调用方任务已关闭，未执行导入</source>
+            <translation>The supplied task closed; the import was not run.</translation>
+        </message>
+        <message>
             <location filename="../src/workflow/folderimport.cpp" line="317" />
             <source>扫描工区文件夹</source>
             <translation type="unfinished" />

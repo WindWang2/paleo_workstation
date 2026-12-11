@@ -12,6 +12,16 @@ namespace paleo::vdb {
 VdbConnectionSettings loadVdbConnectionSettings(QSettings *store = nullptr);
 void saveVdbConnectionSettings(const VdbConnectionSettings &settings, QSettings *store = nullptr);
 
+// 下载页上次选择的四个筛选值；只存稳定 id，不存显示名或平台凭据。
+struct VdbLastSelection {
+  QString source;
+  QString package;
+  QString workArea;
+  QString object;
+};
+VdbLastSelection loadVdbLastSelection(QSettings *store = nullptr);
+void saveVdbLastSelection(const VdbLastSelection &selection, QSettings *store = nullptr);
+
 // 能否拿去建连接。失败时 error 是英文原文，界面把它作为配置错误（VdbErrorKind::Configuration）的补充信息。
 bool validateVdbConnectionSettings(const VdbConnectionSettings &settings, QString *error);
 

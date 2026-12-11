@@ -50,6 +50,8 @@ struct FolderImportWorkflow::ImportJob
   quint64 taskSession = 0;
   bool batch = false;
   QPointer<PaleoTask> task;
+  QPointer<PaleoTask> suppliedTask; // 调用方已建任务：复用，不另建导入任务
+  bool supplied = false;            // 即使 suppliedTask 已空也不得退化为新建任务
   std::shared_ptr<std::atomic_bool> cancelled = std::make_shared<std::atomic_bool>(false);
   bool finished = false;
   int attempts = 0;
@@ -170,11 +172,24 @@ void FolderImportWorkflow::runImportJob(std::shared_ptr<ImportJob> job)
     finishImport(job, session.get());
     return;
   }
-  PaleoTask *task = m_taskSvc->start(
-      job->title, [session, produce = job->produce](PaleoTask *t) -> QString {
-        produce(*session, t); // worker：只写 session，活 catalog 零接触
-        return session->error;
-      });
+  auto work = [session, produce = job->produce](PaleoTask *t) -> QString {
+    produce(*session, t); // worker：只写 session，活 catalog 零接触
+    return session->error;
+  };
+  PaleoTask *task = nullptr;
+  if (job->supplied) {
+    if (!job->suppliedTask) {
+      finishImport(job, nullptr, tr("调用方任务已关闭，未执行导入"), true);
+      return;
+    }
+    if (!m_taskSvc->dispatchOnTask(job->suppliedTask, work)) {
+      finishImport(job, nullptr, tr("无法复用当前任务执行导入"), job->suppliedTask->cancelRequested());
+      return;
+    }
+    task = job->suppliedTask;
+  } else {
+    task = m_taskSvc->start(job->title, work);
+  }
   if (!alive) return;
   job->task = task;
   QPointer<DataImportService> svc = m_svc;
@@ -208,7 +223,8 @@ void FolderImportWorkflow::runImportJob(std::shared_ptr<ImportJob> job)
     }
     // 取消过的作业不重做（用户已叫停）：冲突按失败落行。
     const bool mayRetry =
-        job->attempts < kMaxImportAttempts && !job->cancelled->load() && !task->cancelRequested();
+        job->attempts < kMaxImportAttempts && !job->supplied &&
+        !job->cancelled->load() && !task->cancelRequested();
     // 统一在 owner 提交前复核：覆盖最后一次 worker 检查到 GUI commit 的窄窗。
     // 取消/worker 失败均整批丢弃，不能把 produce 的半份 journal 当成果提交。
     const bool cancelled = taskServiceStopped() || !m_taskSvc || job->taskSession != m_taskSvc->session() ||
@@ -256,12 +272,15 @@ FolderImportWorkflow::CancelImport FolderImportWorkflow::makeImportJob(const QSt
                                          const BatchProduce &produce,
                                          const QString &ledgerDir,
                                          const ImportDone &done,
-                                         const ProjectGuard &projectStillCurrent)
+                                         const ProjectGuard &projectStillCurrent,
+                                         PaleoTask *task)
 {
   const QDateTime started = QDateTime::currentDateTime();
   auto job = std::make_shared<ImportJob>();
   job->title = title;
   job->batch = true;
+  job->supplied = task != nullptr;
+  job->suppliedTask = task;
   job->projectStillCurrent = projectStillCurrent;
   // 进度口径（两口径逐字同型）：扫描段 total==0（跑马灯 + 文件名
   // detail），执行段 total=行数（reportBytes + 路径 detail）；false =
@@ -393,7 +412,7 @@ void FolderImportWorkflow::previewAsync(
     PaleoTask *task = !service || service->shutdownRequested() ? nullptr : service->start(
         title, [session, produce, outRows, outErr](PaleoTask *t) -> QString {
           *outRows = produce(*session, outErr.get(),
-                             [t](int seen, const QString &path) {
+                             [t](int, const QString &path) {
                                t->reportDetail(tr("扫描 %1").arg(QFileInfo(path).fileName()));
                                return !t->cancelRequested();
                              });
@@ -668,8 +687,9 @@ FolderImportWorkflow::CancelImport FolderImportWorkflow::importFiles(const QStri
                                         const QStringList &skippedPaths,
                                         const QStringList &previewedPaths,
                                         const QMap<QString, QString> &nameOverrides,
-                                        const QMap<QString, QVariantMap> &tableMappings,
-                                        const ProjectGuard &projectStillCurrent, std::optional<bool> linkExternal)
+                                       const QMap<QString, QVariantMap> &tableMappings,
+                                       const ProjectGuard &projectStillCurrent, std::optional<bool> linkExternal,
+                                       PaleoTask *task)
 {
   if (taskServiceStopped()) {
     if (done) done({}, tr("已取消导入，未写入工程"), true);
@@ -703,7 +723,7 @@ FolderImportWorkflow::CancelImport FolderImportWorkflow::importFiles(const QStri
           DataImportService::produceFiles(s, paths, overrides, forceImportPaths, progress,
                                           nameOverrides);
         },
-        ledgerDir, done, projectStillCurrent);
+        ledgerDir, done, projectStillCurrent, task);
   }
   const QDateTime started = QDateTime::currentDateTime();
   setBatchActive(true);

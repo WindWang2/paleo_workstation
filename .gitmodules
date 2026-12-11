@@ -1,3 +1,6 @@
 [submodule "vendor/Data_service"]
 	path = vendor/Data_service
 	url = https://github.com/changyanyanchang/Data_service.git
+[submodule "vendor/vdb-simulator"]
+	path = vendor/vdb-simulator
+	url = https://github.com/changyanyanchang/VDB-simulator.git

@@ -370,7 +370,7 @@ VdbError VdbGateway::requestDownload(const QString &bot, const QString &typeId, 
     // 引擎按 DownloadItem 收（resourceId 必填，bo / bot / resourceName 可省）；这里只给 resourceId，
     // 目标软件在请求顶层的 bot 里。引擎自带的契约测试也是这么调的。
     std::vector<engine::DownloadItem> items;
-    for (const auto &id : resourceIds) items.push_back({toWire(id)});
+    for (const auto &id : resourceIds) items.push_back({toWire(id), {}, {}, {}});
     const auto logs = transport.requestDownload(toWire(bot), toWire(typeId), items);
     QVector<VdbDownloadLog> rows;
     rows.reserve(int(logs.size()));

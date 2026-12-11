@@ -39,6 +39,7 @@ private slots:
   void defaultsKeepTheEntryHidden();
   void roundTrip();
   void validation();
+  void certificatePathsAreShared();
 };
 
 void TestVdbSettings::defaultsKeepTheEntryHidden() {
@@ -158,6 +159,24 @@ void TestVdbSettings::validation() {
   settings.intermediateCaFile = certs.filePath(QStringLiteral("issue.pem"));
   QVERIFY(writeFile(settings.intermediateCaFile));
   QVERIFY(validateVdbConnectionSettings(settings, &error));
+
+  settings.intermediateCaFile = QStringLiteral("   "); // 全是空白 = 没给下级 CA，照样放行
+  QVERIFY(validateVdbConnectionSettings(settings, &error));
+  settings.intermediateCaFile = QStringLiteral("  ") + missing + QStringLiteral("  "); // 去掉空白后读不开的仍然拒
+  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  settings.intermediateCaFile.clear();
+  settings.trustAnchorFile = QStringLiteral(" ") + certs.filePath(QStringLiteral("root.pem")) + QStringLiteral(" ");
+  QVERIFY(validateVdbConnectionSettings(settings, &error)); // 首尾空白不算路径的一部分
+}
+
+// 校验和网关用的是同一份路径：空白怎么归一只有这一处口径。
+void TestVdbSettings::certificatePathsAreShared() {
+  VdbConnectionSettings settings;
+  settings.trustAnchorFile = QStringLiteral(" C:/certs/root.pem\n");
+  settings.intermediateCaFile = QStringLiteral("\t ");
+  const auto paths = vdbCertificatePaths(settings);
+  QCOMPARE(paths.anchor, QStringLiteral("C:/certs/root.pem"));
+  QVERIFY(paths.intermediate.isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TestVdbSettings)

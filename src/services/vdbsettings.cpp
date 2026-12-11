@@ -101,14 +101,22 @@ bool validateVdbConnectionSettings(const VdbConnectionSettings &settings, QStrin
   } else if (scheme == QStringLiteral("https")) {
     if (settings.developmentHttp)
       return reject(error, QStringLiteral("An HTTPS VDB must not use the development HTTP mode"));
-    if (!readableFile(settings.trustAnchorFile))
+    const auto certificates = vdbCertificatePaths(settings);
+    if (!readableFile(certificates.anchor))
       return reject(error, QStringLiteral("An HTTPS VDB needs a readable trust anchor certificate"));
-    if (!settings.intermediateCaFile.trimmed().isEmpty() && !readableFile(settings.intermediateCaFile))
+    if (!certificates.intermediate.isEmpty() && !readableFile(certificates.intermediate))
       return reject(error, QStringLiteral("The intermediate CA certificate is not a readable file"));
   } else {
     return reject(error, QStringLiteral("VDB base URL must use http or https"));
   }
   return true;
+}
+
+VdbCertificatePaths vdbCertificatePaths(const VdbConnectionSettings &settings) {
+  VdbCertificatePaths paths;
+  paths.anchor = settings.trustAnchorFile.trimmed();
+  paths.intermediate = settings.intermediateCaFile.trimmed();
+  return paths;
 }
 
 } // namespace paleo::vdb

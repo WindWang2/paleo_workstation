@@ -10,13 +10,20 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMap>
+#include <QPointer>
 #include <QProcess>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
+
+#include <functional>
+#include <limits>
+#include <utility>
+#include <vector>
 
 using namespace paleo::vdb;
 
@@ -26,7 +33,7 @@ QString errorText(const VdbError &error) {
 }
 
 // 回环桩（引擎自带夹具的精简版，不引引擎的测试头）：一台 QTcpServer 既当本机取票代理，又当平台。
-// 按路径应答，并记下票据和次数，供断言用。第一张票在平台上一律过期（401），换到的票才放行。
+// 按路径应答，并记下票据和次数，供断言用。默认第一张票在平台上过期（401），换到的票才放行。
 class LoopbackStub {
 public:
   LoopbackStub() {
@@ -36,17 +43,40 @@ public:
     });
   }
   bool listening = false;
-  bool rejectTickets = false; // /getTicket 一律回“本机没有委派凭据”
+  bool rejectTickets = false;   // /getTicket 一律回“本机没有委派凭据”
+  int expiredTickets = 1;       // 票号不超过它的票据在平台上一律过期（401）；0 = 都不过期
+  qint64 pageTotal = 0;         // 工区分页应答里报的总条数
+  bool holdPlatform = false;    // 平台应答先扣住，等 release()：用例借此在网关调用进行中插进一段代码
+  bool dropSubmissions = false; // 提交（POST saveResourceList）读完后直接断开、不应答
   int ticketRequests = 0;
   int pageRequests = 0;
-  QStringList ticketsSeen;     // 平台请求带来的票据，按先后
-  QString fault;               // 桩遇到的不合预期的请求；用例断言它为空
+  int catalogRequests = 0;      // 上传前取“可上传的数据集目录”的次数
+  int submitPosts = 0;          // 平台收到的提交次数
+  QStringList ticketsSeen;      // 平台请求带来的票据，按先后
+  QString fault;                // 桩遇到的不合预期的请求；用例断言它为空
 
   quint16 port() const { return server.serverPort(); }
   QString baseUrl() const { return QStringLiteral("http://127.0.0.1:%1/vdb").arg(port()); }
   QString serverError() const { return server.errorString(); }
 
+  // 放行扣住的平台应答。
+  void release() {
+    const auto pending = held;
+    held.clear();
+    for (const auto &item : pending) {
+      if (!item.socket) continue; // 引擎那边已经放弃这个请求
+      item.socket->write(item.bytes);
+      item.socket->disconnectFromHost();
+    }
+  }
+
 private:
+  struct Held {
+    QPointer<QTcpSocket> socket;
+    QByteArray bytes;
+  };
+  std::vector<Held> held;
+
   // 引擎每次请求新开连接，所以一个连接只服务一个请求。
   void accept(QTcpSocket *socket) {
     auto *buffer = new QByteArray;
@@ -66,8 +96,21 @@ private:
       if (buffer->size() < split + 4 + length) return;
       socket->setProperty("served", true);
       const QString target = QString::fromLatin1(requestLine.value(1));
+      if (dropSubmissions && target.startsWith(QLatin1String("/vdb/exchange/saveResourceList"))) {
+        // 读完就断：平台可能已经收下，客户端无从知道结果。
+        ++submitPosts;
+        socket->disconnectFromHost();
+        return;
+      }
       const auto body = QJsonDocument::fromJson(buffer->mid(split + 4, length)).object();
-      socket->write(respond(target, headers, body));
+      const auto bytes = respond(target, headers, body);
+      const bool helper = target.startsWith(QLatin1String("/getTicket")) ||
+                          target.startsWith(QLatin1String("/decryptTicket"));
+      if (holdPlatform && !helper) {
+        held.push_back({socket, bytes});
+        return;
+      }
+      socket->write(bytes);
       socket->disconnectFromHost();
     });
     QObject::connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
@@ -102,15 +145,42 @@ private:
     ticketsSeen << QString::fromLatin1(ticket);
     const auto path = QUrl(target).path();
     if (path == QLatin1String("/vdb/resource/pageBosByArea")) ++pageRequests;
-    if (ticket == QByteArray("ticket-1"))
+    // 票据是桩自己发的 "ticket-N"。
+    const auto number = ticket.mid(7).toInt();
+    if (number >= 1 && number <= expiredTickets)
       return reply(401, "Unauthorized",
                    {{"code", 401}, {"data", QJsonValue::Null}, {"msg", "session expired"}});
     if (path == QLatin1String("/vdb/resource/pageBosByArea")) {
       auto current = QUrlQuery(QUrl(target)).queryItemValue(QStringLiteral("current")).toInt();
       if (current < 1) current = 1;
-      return reply(200, "OK", ok(QJsonObject{{"current", current}, {"total", 0}, {"records", QJsonArray()}}));
+      return reply(200, "OK",
+                   ok(QJsonObject{{"current", current}, {"total", pageTotal}, {"records", QJsonArray()}}));
+    }
+    if (path == QLatin1String("/vdb/resource/modelResources")) {
+      ++catalogRequests;
+      return reply(200, "OK", ok(uploadCatalog()));
+    }
+    if (path == QLatin1String("/vdb/exchange/saveResourceList")) {
+      ++submitPosts;
+      return reply(200, "OK", ok(QJsonArray{QStringLiteral("stub-log")}));
     }
     return reply(200, "OK", ok(QJsonArray()));
+  }
+
+  // 上传前引擎要拿“可上传的数据集目录”核对资源和元数据（exchange.cpp 的 prepareSubmission）。
+  // 形状照引擎自带测试 transport_tests.cpp 的 datasets()：一个数据集、一个对象类型、一个必填字段。
+  static QJsonArray uploadCatalog() {
+    const QJsonArray fields{QJsonObject{{"metaCode", "unit"},
+                                        {"metaName", "Unit"},
+                                        {"metaDataType", "string"},
+                                        {"required", true}}};
+    const QJsonArray groups{QJsonObject{{"bot", "well"}, {"metaDataDtos", fields}}};
+    const QJsonObject dataset{{"typeId", "type"},
+                              {"typeCode", "VDB_3"},
+                              {"isTable", 1},
+                              {"botPts", QString::fromLatin1("{\"well\":[\"a\"]}")},
+                              {"metaFeilds", groups}};
+    return {dataset};
   }
 
   static QByteArray reply(int status, const char *reason, const QJsonObject &body) {
@@ -172,7 +242,12 @@ public:
     return !m_settings.baseUrl.isEmpty() && m_settings.helperPort > 0;
   }
   ~Simulator() {
+#ifdef Q_OS_WIN
+    // Windows 上 terminate() 拦不住控制台里的 Python（没有窗口可关），直接结束进程。
+    m_process.kill();
+#else
     m_process.terminate();
+#endif
     if (!m_process.waitForFinished(3000)) {
       m_process.kill();
       m_process.waitForFinished(1000);
@@ -210,16 +285,64 @@ QString waitForSuccess(VdbGateway &gateway, const QString &logId, int timeoutMs 
     QTest::qWait(200);
   }
 }
+
+// 在网关调用进行中执行 action，返回 action 是否真的落在调用里面。引擎每个请求里跑一层嵌套事件循环，
+// 零延时定时器会在那里面触发；桩扣住平台应答，保证调用不会在 action 之前返回。
+template <class Call> bool actDuring(LoopbackStub &stub, const std::function<void()> &action, Call call) {
+  stub.holdPlatform = true;
+  bool inCall = false, acted = false;
+  QTimer::singleShot(0, [&] {
+    acted = inCall;
+    action();
+    stub.holdPlatform = false;
+    stub.release();
+  });
+  inCall = true;
+  call();
+  inCall = false;
+  return acted;
+}
+
+// 一条能过引擎核对的上传项（数据集目录见 LoopbackStub::uploadCatalog）。
+VdbUploadItem stubUploadItem() {
+  VdbUploadItem item;
+  item.bo = QStringLiteral("a");
+  item.bot = QStringLiteral("well");
+  item.resourceId = QStringLiteral("local");
+  item.resourceName = QStringLiteral("freeze");
+  item.typeId = QStringLiteral("type");
+  item.fileIds = {QStringLiteral("in-file"), QStringLiteral("aux")};
+  item.metadata.append({QStringLiteral("unit"), QString(), QString(), QStringLiteral("\"m\""), true});
+  return item;
+}
 } // namespace
 
 class TestVdbGatewayContract : public QObject {
   Q_OBJECT
 private slots:
   void invalidSettingsAreReportedBeforeAnyRequest();
+  void invalidSettingsDoNotCreateTheDestinationDirectory();
   void simulatorDownloadsWellHeaders();
   void expiredSessionIsRetriedOnce();
+  void persistentExpiryStopsAfterOneRetry();
   void rejectedCredentialIsNotRetried();
+  void unknownSubmissionOutcomeIsNotResent();
+  void entryEnabledOnlyChangeKeepsTheConnection();
+  void pageTotalIsPassedThrough();
+  void cancelCheckSetDuringACallLeavesTheCallAlone();
+  void callMadeDuringACallIsRefused();
+  void settingsChangedDuringACallApplyAtTheNextCall(); // 放最后：修复前这一条是 use-after-free
 };
+
+void TestVdbGatewayContract::invalidSettingsDoNotCreateTheDestinationDirectory() {
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  VdbGateway gateway;
+  gateway.applySettings(VdbConnectionSettings{});
+  const QString path = dir.filePath(QStringLiteral("nested/VDB_1.json"));
+  QVERIFY(gateway.download(QStringLiteral("file"), path, nullptr).kind == VdbErrorKind::Configuration);
+  QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("nested")))); // 校验没过，不在盘上留目录
+}
 
 void TestVdbGatewayContract::invalidSettingsAreReportedBeforeAnyRequest() {
   VdbGateway gateway;
@@ -277,6 +400,7 @@ void TestVdbGatewayContract::simulatorDownloadsWellHeaders() {
   QVERIFY2(!listed.has(), qPrintable(errorText(listed)));
   QVERIFY(!resources.isEmpty());
   const auto &first = resources.front();
+  QCOMPARE(first.typeId, wellHeaderTypeId); // 清单里只有勾选的数据集（别的数据集的行引擎已滤掉）
 
   QVector<VdbDownloadLog> logs;
   const auto requested = gateway.requestDownload(first.bot, first.typeId, {first.resourceId}, &logs);
@@ -337,6 +461,136 @@ void TestVdbGatewayContract::rejectedCredentialIsNotRetried() {
   QCOMPARE(stub.ticketRequests, 1);
   QVERIFY(stub.ticketsSeen.isEmpty());
   QVERIFY(areas.isEmpty());
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 先登录，之后每张票在平台上都过期：重取一次、重试一次，然后如实报 Authentication，不再循环。
+void TestVdbGatewayContract::persistentExpiryStopsAfterOneRetry() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  stub.expiredTickets = (std::numeric_limits<int>::max)();
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  QVERIFY2(!gateway.authenticate().has(), "authenticate failed");
+  QVector<VdbChoice> areas;
+  const auto error = gateway.workAreas(1, 20, &areas);
+  QVERIFY2(error.kind == VdbErrorKind::Authentication, qPrintable(errorText(error)));
+  QCOMPARE(stub.ticketRequests, 2); // 第一张，加重取的那张
+  QCOMPARE(stub.pageRequests, 2);   // 原调用，加重试
+  QVERIFY(areas.isEmpty());
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 提交发出去之后连接断了：平台可能已经收下。网关报 SubmissionUnknown，不重发，也不去重取票。
+void TestVdbGatewayContract::unknownSubmissionOutcomeIsNotResent() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  stub.expiredTickets = 0;
+  stub.dropSubmissions = true;
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  QStringList logs;
+  const auto error = gateway.submit({stubUploadItem()}, {}, QString(), &logs);
+  QVERIFY2(error.kind == VdbErrorKind::SubmissionUnknown, qPrintable(errorText(error)));
+  QCOMPARE(stub.submitPosts, 1);
+  QCOMPARE(stub.catalogRequests, 1);
+  QCOMPARE(stub.ticketRequests, 1); // 这不是会话失效，不走重取票
+  QVERIFY(logs.isEmpty());
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 只改界面开关不重建连接：平台上用的还是原来那张票。
+void TestVdbGatewayContract::entryEnabledOnlyChangeKeepsTheConnection() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  stub.expiredTickets = 0;
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  QVERIFY2(!gateway.authenticate().has(), "authenticate failed");
+  QCOMPARE(stub.ticketRequests, 1);
+  auto settings = gateway.settings();
+  settings.entryEnabled = true;
+  gateway.applySettings(settings);
+  QVERIFY(gateway.settings().entryEnabled);
+  QVector<VdbChoice> areas;
+  const auto error = gateway.workAreas(1, 20, &areas);
+  QVERIFY2(!error.has(), qPrintable(errorText(error)));
+  QCOMPARE(stub.ticketsSeen, (QStringList{QStringLiteral("ticket-1")}));
+  QCOMPARE(stub.ticketRequests, 1);
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 分页的平台总条数要交给界面（资源表翻页，设计 §5.3），不传就不写。
+void TestVdbGatewayContract::pageTotalIsPassedThrough() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  stub.pageTotal = 7;
+  stub.expiredTickets = 0;
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  QVector<VdbChoice> areas;
+  qint64 total = -1;
+  const auto error = gateway.workAreas(1, 20, &areas, &total);
+  QVERIFY2(!error.has(), qPrintable(errorText(error)));
+  QCOMPARE(total, 7);
+  QVERIFY(areas.isEmpty()); // 这一页没有行，总条数照样报出来
+  QVERIFY2(!gateway.workAreas(1, 20, &areas).has(), "without the total pointer");
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 下面三个用例都是“调用进行中，同线程的排队回调经引擎的嵌套事件循环插进来”。
+void TestVdbGatewayContract::cancelCheckSetDuringACallLeavesTheCallAlone() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  QVERIFY2(!gateway.authenticate().has(), "authenticate failed");
+  QVector<VdbChoice> areas;
+  VdbError error;
+  const auto acted = actDuring(
+      stub, [&] { gateway.setCancelCheck([] { return true; }); },
+      [&] { error = gateway.workAreas(1, 20, &areas); });
+  QVERIFY(acted);
+  QVERIFY2(!error.has(), qPrintable(errorText(error))); // 引擎正在用的回调不在半路换掉
+  // 下一次调用开头才换上。
+  QVERIFY(gateway.workAreas(1, 20, &areas).kind == VdbErrorKind::Cancelled);
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+void TestVdbGatewayContract::callMadeDuringACallIsRefused() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  QVERIFY2(!gateway.authenticate().has(), "authenticate failed");
+  QVector<VdbChoice> areas;
+  VdbError outer, nested;
+  const auto acted = actDuring(
+      stub, [&] { nested = gateway.workAreas(1, 20, &areas); },
+      [&] { outer = gateway.workAreas(1, 20, &areas); });
+  QVERIFY(acted);
+  QVERIFY2(!outer.has(), qPrintable(errorText(outer)));
+  QVERIFY(nested.kind == VdbErrorKind::InvalidInput);
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 调用进行中改设置：进行中的调用不受影响，新设置从下一次调用开始生效。
+void TestVdbGatewayContract::settingsChangedDuringACallApplyAtTheNextCall() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  QVERIFY2(!gateway.authenticate().has(), "authenticate failed");
+  QVector<VdbChoice> areas;
+  VdbError error;
+  const auto acted = actDuring(
+      stub, [&] { gateway.applySettings(VdbConnectionSettings{}); },
+      [&] { error = gateway.workAreas(1, 20, &areas); });
+  QVERIFY(acted);
+  QVERIFY2(!error.has(), qPrintable(errorText(error)));
+  QCOMPARE(stub.ticketRequests, 2); // 401 一次重取，和没改设置时一样
+  QVERIFY(gateway.settings().baseUrl.isEmpty());
+  QVERIFY(gateway.workAreas(1, 20, &areas).kind == VdbErrorKind::Configuration);
   QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
 }
 

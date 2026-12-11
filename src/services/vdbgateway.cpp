@@ -45,18 +45,33 @@ VdbError translate(const engine::TransportError &error) {
 
 VdbError configuration(const QString &message) { return {VdbErrorKind::Configuration, message, 0}; }
 
+VdbError busyError() {
+  return {VdbErrorKind::InvalidInput, QStringLiteral("VdbGateway is already running a call"), 0};
+}
+
+// 标记一次调用正在进行；异常出去也复位。
+struct InCall {
+  bool &flag;
+  explicit InCall(bool &flag) : flag(flag) { flag = true; }
+  ~InCall() { flag = false; }
+  InCall(const InCall &) = delete;
+  InCall &operator=(const InCall &) = delete;
+};
+
 engine::TransportSettings wireSettings(const VdbConnectionSettings &settings) {
   engine::TransportSettings wire;
   wire.software = toWire(settings.software.trimmed());
   wire.softwareVersion = toWire(settings.softwareVersion.trimmed());
   wire.expectedBaseUrl = toWire(settings.baseUrl.trimmed());
+  // 证书路径按校验时同一份口径归一（vdbCertificatePaths）：全是空白的下级 CA 当作没给。
+  const auto certificates = vdbCertificatePaths(settings);
   // 明文 HTTP 只对应本机回环模拟器；HTTPS 只给根证书是开发自签，另给下级 CA 是现场链。
   wire.trust = settings.developmentHttp
                    ? engine::TrustMode::DevelopmentHttp
-                   : (settings.intermediateCaFile.isEmpty() ? engine::TrustMode::DevelopmentHttps
-                                                            : engine::TrustMode::SiteHttps);
-  wire.trustAnchorFile = toWire(settings.trustAnchorFile);
-  wire.intermediateCaFile = toWire(settings.intermediateCaFile);
+                   : (certificates.intermediate.isEmpty() ? engine::TrustMode::DevelopmentHttps
+                                                          : engine::TrustMode::SiteHttps);
+  wire.trustAnchorFile = toWire(certificates.anchor);
+  wire.intermediateCaFile = toWire(certificates.intermediate);
   wire.helperPort = settings.helperPort;
   wire.inactivityTimeoutMs = settings.inactivityTimeoutMs;
   wire.maxDownloadBytes = settings.maxDownloadBytes;
@@ -111,36 +126,44 @@ std::vector<engine::UploadResource> toWireUploads(const QVector<VdbUploadItem> &
 
 struct VdbGateway::Impl {
   VdbConnectionSettings settings;
-  QString connection; // connectionKey(settings)；与设置不一致说明连接要重建
+  QString transportKey; // 现有连接按哪份连接设置建的（connectionKey）；和当前设置不一致就重建
   std::unique_ptr<engine::Transport> transport;
-  VdbError pending; // 上一次重建连接失败的原因
   std::function<bool()> cancelled;
+  bool cancelStale = false; // 连接上的取消回调还没跟上 cancelled
+  bool busy = false;        // 有一次调用正在进行
 
-  // 按当前设置建连接。失败不抛异常：原因留给之后的每次调用。
+  // 每次调用开头把连接对齐到当前设置：调用进行中改掉的东西到这里才生效（约定见 vdbgateway.h）。
+  // 失败不抛异常，原因直接返回；下次调用会重新校验、重建。
   VdbError rebuild() {
+    if (transport) {
+      if (transportKey != connectionKey(settings)) transport.reset();
+      else if (cancelStale) {
+        transport->setCancelCheck(cancelled);
+        cancelStale = false;
+      }
+    }
     if (transport) return {};
     QString error;
-    if (!validateVdbConnectionSettings(settings, &error)) {
-      pending = configuration(error);
-      return pending;
-    }
+    if (!validateVdbConnectionSettings(settings, &error)) return configuration(error);
     try {
-      transport = std::make_unique<engine::Transport>(wireSettings(settings));
-      transport->setCancelCheck(cancelled);
-      pending = {};
+      auto fresh = std::make_unique<engine::Transport>(wireSettings(settings));
+      fresh->setCancelCheck(cancelled);
+      cancelStale = false;
+      transportKey = connectionKey(settings);
+      transport = std::move(fresh);
       return {};
     } catch (const engine::TransportError &failure) {
-      transport.reset();
-      pending = translate(failure);
-      return pending;
+      return translate(failure);
     }
   }
 
-  // 平台回 401 时引擎已经清掉会话：重取票一次再重试。其余错误（含“提交结果未知”）原样返回，
-  // 绝不自动重发。
+  // 平台回 401（引擎已清掉会话）、还没取过票（请求没发出去）、本机代理解票被拒：都当会话失效，
+  // 重取票一次再重试。其余错误（含“提交结果未知”）原样返回，绝不自动重发。
   template <class Operation> VdbError guarded(Operation &&operation) {
+    if (busy) return busyError(); // 同一条连接不能并发用（嵌套事件循环里插进来的调用）
     const auto error = rebuild();
     if (error.has()) return error;
+    const InCall inCall(busy);
     try {
       operation(*transport);
       return {};
@@ -161,21 +184,23 @@ VdbGateway::VdbGateway() : impl(std::make_unique<Impl>()) {}
 VdbGateway::~VdbGateway() = default;
 
 void VdbGateway::applySettings(const VdbConnectionSettings &settings) {
-  if (connectionKey(settings) != impl->connection) impl->transport.reset();
+  // 只记下；连接留到下一次调用开头对齐，调用进行中改设置也不例外（不碰正在用的连接）。
   impl->settings = settings;
-  impl->connection = connectionKey(settings);
 }
 
 const VdbConnectionSettings &VdbGateway::settings() const { return impl->settings; }
 
 void VdbGateway::setCancelCheck(const std::function<bool()> &cancelled) {
   impl->cancelled = cancelled;
-  if (impl->transport) impl->transport->setCancelCheck(cancelled);
+  if (impl->busy) impl->cancelStale = true; // 引擎正在用它，下一次调用开头再换
+  else if (impl->transport) impl->transport->setCancelCheck(cancelled);
 }
 
 VdbError VdbGateway::authenticate() {
+  if (impl->busy) return busyError();
   const auto error = impl->rebuild();
   if (error.has()) return error;
+  const InCall inCall(impl->busy);
   try {
     impl->transport->authenticate();
     return {};
@@ -191,9 +216,10 @@ VdbError VdbGateway::localUser(QString *loginName) {
   });
 }
 
-VdbError VdbGateway::workAreas(int current, int size, QVector<VdbChoice> *out) {
+VdbError VdbGateway::workAreas(int current, int size, QVector<VdbChoice> *out, qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
     const auto page = transport.workAreas(current, size);
+    if (total) *total = page.total;
     QVector<VdbChoice> rows;
     rows.reserve(int(page.records.size()));
     for (const auto &record : page.records)
@@ -202,9 +228,11 @@ VdbError VdbGateway::workAreas(int current, int size, QVector<VdbChoice> *out) {
   });
 }
 
-VdbError VdbGateway::projects(int current, int size, const QString &name, QVector<VdbProject> *out) {
+VdbError VdbGateway::projects(int current, int size, const QString &name, QVector<VdbProject> *out,
+                              qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
     const auto page = transport.projects(current, size, toWire(name), {});
+    if (total) *total = page.total;
     QVector<VdbProject> rows;
     rows.reserve(int(page.records.size()));
     for (const auto &record : page.records)
@@ -213,9 +241,11 @@ VdbError VdbGateway::projects(int current, int size, const QString &name, QVecto
   });
 }
 
-VdbError VdbGateway::packages(int current, int size, const QString &software, QVector<VdbChoice> *out) {
+VdbError VdbGateway::packages(int current, int size, const QString &software, QVector<VdbChoice> *out,
+                              qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
     const auto page = transport.packages(current, size, toWire(software));
+    if (total) *total = page.total;
     QVector<VdbChoice> rows;
     rows.reserve(int(page.records.size()));
     for (const auto &record : page.records)
@@ -246,9 +276,10 @@ VdbError VdbGateway::receivers(QStringList *out) {
 }
 
 VdbError VdbGateway::objects(const QString &bot, int current, int size, const QString &projectId,
-                             QVector<VdbChoice> *out) {
+                             QVector<VdbChoice> *out, qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
     const auto page = transport.objects(toWire(bot), current, size, toWire(projectId), {});
+    if (total) *total = page.total;
     QVector<VdbChoice> rows;
     rows.reserve(int(page.records.size()));
     for (const auto &record : page.records)
@@ -294,7 +325,7 @@ VdbError VdbGateway::datasets(bool upload, const QString &packageId, QVector<Vdb
   });
 }
 
-VdbError VdbGateway::resources(const VdbResourceQuery &query, QVector<VdbResource> *out) {
+VdbError VdbGateway::resources(const VdbResourceQuery &query, QVector<VdbResource> *out, qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
     engine::ResourceQuery wire;
     wire.bot = toWire(query.bot);
@@ -305,6 +336,7 @@ VdbError VdbGateway::resources(const VdbResourceQuery &query, QVector<VdbResourc
     wire.current = query.current;
     wire.size = query.size;
     const auto page = transport.resources(wire);
+    if (total) *total = page.total;
     QVector<VdbResource> rows;
     rows.reserve(int(page.records.size()));
     for (const auto &record : page.records)
@@ -356,8 +388,9 @@ VdbError VdbGateway::statuses(const QStringList &logIds, QVector<VdbExchangeStat
 }
 
 VdbError VdbGateway::download(const QString &fileId, const QString &destination, VdbDownloadReceipt *receipt) {
-  QDir().mkpath(QFileInfo(destination).absolutePath());
   return impl->guarded([&](engine::Transport &transport) {
+    // 连接校验过了才建目录：设置不对时不在盘上留空目录。
+    QDir().mkpath(QFileInfo(destination).absolutePath());
     const auto got = transport.download(toWire(fileId), toWire(destination));
     VdbDownloadReceipt row;
     row.bytes = got.bytes;

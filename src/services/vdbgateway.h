@@ -13,8 +13,12 @@
 namespace paleo::vdb {
 
 // 引擎网关：Paleo 里唯一 include paleo_data/* 的文件（#970 白名单）。
-// 一个实例只属于一个线程，由 VdbEngine 的通道线程持有。设置变更后下一次调用按新设置重建连接；
-// 平台会话过期（401）时自动重取票并重试一次。所有失败都通过 VdbError 返回，不抛异常。
+// 一个实例只属于一个线程，由 VdbEngine 的通道线程持有。所有失败都通过 VdbError 返回，不抛异常。
+// 平台会话过期（401）时自动重取票并重试一次。
+//
+// 引擎每个请求里都跑一层嵌套事件循环，调用进行中同线程的排队回调可能插进来，所以约定：
+//  - 改设置、换取消回调，都只记下，下一次调用开头才落到连接上（不碰正在用的连接）；
+//  - 调用进行中再进来一次调用，直接返回 InvalidInput。
 class VdbGateway {
 public:
   VdbGateway();
@@ -29,17 +33,21 @@ public:
   VdbError authenticate();
   VdbError localUser(QString *loginName);
 
-  VdbError workAreas(int current, int size, QVector<VdbChoice> *out);
-  VdbError projects(int current, int size, const QString &name, QVector<VdbProject> *out);
-  VdbError packages(int current, int size, const QString &software, QVector<VdbChoice> *out);
+  // 分页的调用把平台报的总条数写进 total（界面翻页用）；不传就不写。
+  VdbError workAreas(int current, int size, QVector<VdbChoice> *out, qint64 *total = nullptr);
+  VdbError projects(int current, int size, const QString &name, QVector<VdbProject> *out,
+                    qint64 *total = nullptr);
+  VdbError packages(int current, int size, const QString &software, QVector<VdbChoice> *out,
+                    qint64 *total = nullptr);
   // 下载页筛选条与上传页头要的几个下拉。
   VdbError sources(QVector<VdbChoice> *out);                 // 来源软件
   VdbError relatedSoftware(QVector<VdbChoice> *out);         // 可直发的目标软件
   VdbError receivers(QStringList *out);                      // 接收人用户名
-  VdbError objects(const QString &bot, int current, int size, const QString &projectId, QVector<VdbChoice> *out);
+  VdbError objects(const QString &bot, int current, int size, const QString &projectId,
+                   QVector<VdbChoice> *out, qint64 *total = nullptr);
   VdbError coordinateSystems(bool byCode, int current, int size, const QString &keyword, QVector<VdbCrs> *out);
   VdbError datasets(bool upload, const QString &packageId, QVector<VdbDataset> *out);
-  VdbError resources(const VdbResourceQuery &query, QVector<VdbResource> *out);
+  VdbError resources(const VdbResourceQuery &query, QVector<VdbResource> *out, qint64 *total = nullptr);
   VdbError requestDownload(const QString &bot, const QString &typeId, const QStringList &resourceIds,
                            QVector<VdbDownloadLog> *out);
   VdbError statuses(const QStringList &logIds, QVector<VdbExchangeStatus> *out);

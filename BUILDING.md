@@ -293,9 +293,9 @@ $env:PALEO_CTEST_ARGS = '-j1 -LE perf --no-tests=error'
 ./paleo-dev.ps1 test
 ```
 
-`vendor/osgeo4w-offline.lock.json` 固定安装器、离线索引及每个归档的字节数和 SHA-256。bootstrap 先校验镜像，再以本地安装模式运行安装器，最后逐包校对 `installed.db`（包含 OSGeo4W 的打包修订号）。缺包或坏包会指出文件，原样保留以供诊断。用同一份锁从可信缓存补齐它，再重新运行。每次准备都会重新核对缓存。首次从锁内归档安装并编译补件后记录前缀文件摘要；复用时逐文件核对。没有文件摘要的旧安装树或锁变更后的安装树应移到其他目录，由 bootstrap 在目标路径重装。
+`vendor/osgeo4w-offline.lock.json` 固定安装器、离线索引及每个归档的字节数和 SHA-256。OSGeo4W 顶层 `osgeo4w-setup.exe` URL 会在原位变化，不能作为稳定钉版来源；bootstrap 不再下载它，而是从锁内 `setup` 包归档解出 `bin/osgeo4w-setup.exe` 并逐项核对大小与 SHA-256。bootstrap 先校验镜像，再以本地安装模式运行该安装器，最后逐包校对 `installed.db`（包含 OSGeo4W 的打包修订号）；缺包、额外包和版本漂移会分别点名包名及期望/实际版本。每次准备都会重新核对缓存。联网模式下缓存坏档会移入 `vendor/cache/osgeo4w-offline/rejected/` 保留诊断并按锁重下；离线模式不会联网修补，缺档或坏档会指出文件、锁内路径及期望/实际大小和 SHA-256。归档下载按大小优先调度，在 canonical site 与 manifest `mirrors` 间分配初始端点并轮换重试，锁内 SHA-256 始终是唯一信任根。首次从锁内归档安装并编译补件后记录前缀文件摘要；复用时逐文件核对。没有文件摘要的旧安装树或锁变更后的安装树应移到其他目录，由 bootstrap 在目标路径重装。
 
-有意升级时，准备 OSGeo4W 官方 `setup.ini` 中当前范围选中的归档与安装器。先用 `python -B tools/pin_osgeo4w.py --setup-ini <完整索引>` 更新 manifest，再用 `python -B tools/osgeo4w_offline.py generate --cache <镜像根> --installer <安装器> --index <新索引> --lock <新锁>` 生成新文件。镜像根下应有 `x86_64/setup.ini` 及 `x86_64/release`；生成命令写入新文件，避免覆盖当前锁。审查锁差异及上游来源、复跑本地离线验收后替换仓库中的索引与锁。保存按锁验证的缓存，供滚动上游下架历史包后重放。
+有意升级时，准备 OSGeo4W 官方 `setup.ini` 中当前范围选中的归档（含 `setup` 包）。先用 `python -B tools/pin_osgeo4w.py --setup-ini <完整索引>` 更新 manifest，再用 `python -B tools/osgeo4w_offline.py generate --cache <镜像根> --index <新索引> --lock <新锁>` 生成新文件。镜像根下应有 `x86_64/setup.ini` 及 `x86_64/release`；生成命令写入新文件，避免覆盖当前锁。锁内的安装器摘要取自 `setup` 包内嵌的 `bin/osgeo4w-setup.exe`，不要改用顶层可变的 `osgeo4w-setup.exe` 下载；若 generate 报告内嵌安装器与 manifest 摘要不同，必须把该差异作为上游变更审查后有意更新 `installer_sha256` 再重跑。审查锁差异及上游来源、复跑本地离线验收后替换仓库中的索引与锁。保存按锁验证的缓存，供滚动上游下架历史包后重放。
 
 Windows 桌面前缀中的 PDAL 2.10.0 读写插件由锁定的上游源码重编译，以匹配 Arrow 26、Parquet 与 GDAL 3.13.3。源文件、头文件包及兼容补丁的 SHA-256 记录在 `vendor/pdal-arrow-source.lock.json`，离线输入位于 `vendor/cache/tarballs/pdal-arrow/`。OSGeo4W 原始归档维持既有锁定。新前缀会写入、重新读取跨行组的 Parquet 三维点，并用 GDAL 独立复验。可分别运行 `python tools/check_pdal_arrow.py vendor/osgeo4w` 和 `python tools/osgeo4w_prefix.py verify vendor/osgeo4w` 复验功能及完整收据。
 

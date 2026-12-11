@@ -166,6 +166,10 @@ jobs:
           python3 tools/sync_en_ts_skeleton.py --selftest
           python3 tools/check_qgis_versions.py
           python3 tools/check_qgis_versions.py --selftest
+          # #955：OSGeo4W manifest/index/离线锁（含 setup 包内嵌安装器口径）
+          # 在 lint 早失败，不等 Windows 四个分片各自下载到一半才暴露锁漂移。
+          python3 tools/check_osgeo4w_lock.py
+          python3 tools/test_osgeo4w_offline.py
           python3 tools/check_ci_scripts.py
           python3 tools/check_ci_scripts.py --selftest
           python3 tools/check_env_redset.py --validate
@@ -179,10 +183,10 @@ jobs:
           # UI-IA U3：命令 → 中央面 / 文档路由登记与 CommandSpec 对账。
           python3 tools/check_command_view_routing.py
           python3 tools/check_command_view_routing.py --selftest
-            python3 tools/check_agent_python_runtime.py
-            python3 tools/check_agent_python_runtime.py --selftest
-            python3 tools/check_agent_python_scripts.py
-            python3 tools/check_agent_python_scripts.py --selftest
+          python3 tools/check_agent_python_runtime.py
+          python3 tools/check_agent_python_runtime.py --selftest
+          python3 tools/check_agent_python_scripts.py
+          python3 tools/check_agent_python_scripts.py --selftest
           python3 tools/check_agent_python_delivery.py
           python3 tools/check_agent_python_delivery.py --selftest
           python3 tools/check_pi_agent.py

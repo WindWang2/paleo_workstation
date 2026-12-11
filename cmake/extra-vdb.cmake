@@ -5,6 +5,9 @@ if(NOT TARGET Paleo::vdb_exchange)
   message(FATAL_ERROR "vendor/Data_service 不含 Paleo::vdb_exchange：先把子模块升到含 VDB 引擎的提交")
 endif()
 
+# 线格式记录的非内联成员（domain/vdbtypes.cpp）：值的 JSON 往返归数据层，不经过网关。
+target_sources(paleo_domain PRIVATE src/domain/vdbtypes.cpp)
+
 add_library(paleo_services_vdb STATIC)
 target_sources(paleo_services_vdb PRIVATE
   src/services/vdbengine.cpp

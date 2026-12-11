@@ -314,6 +314,7 @@
         "src/domain/stratigraphicunit.cpp",
         "src/domain/subintervalfacies.cpp",
         "src/domain/types.cpp",
+        "src/domain/vdbtypes.cpp",
         "src/domain/wellcompositemodel.cpp",
         "src/domain/wellfaciescontract.cpp",
         "src/domain/wellfaciesrequest.cpp",

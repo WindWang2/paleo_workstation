@@ -103,13 +103,67 @@ string(CONFIGURE [=[
 install(CODE "${_paleo_office_install_script}")
 
 # 项目自身许可与第三方归属必须随安装树交付。
-install(FILES LICENSE NOTICE.md
+install(FILES LICENSE NOTICE.md docs/licensing.md
   DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses)
 
 # 字体已嵌入程序；安装树同时保留可独立阅读的许可与来源清单。
 install(FILES resources/fonts/OFL-IBMPlex.txt resources/fonts/OFL.txt
               resources/fonts/README.md resources/fonts/ibm-plex.lock.json
         DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/fonts)
+
+# 静态编入 paleo 二进制的 vendored 源码不会出现在 PE/ELF 依赖闭包里；
+# 其许可文本必须显式随安装树交付。无许可的 SBM/MAMCL 不在这里“补齐文本”，
+# 由正式包闸门继续按未裁决组件拦截。
+install(FILES vendor/saribbon/LICENSE
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/saribbon)
+install(FILES vendor/segyio/License.md vendor/segyio/PATCHES.md
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/segyio)
+install(FILES vendor/glm/copying.txt
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/glm)
+install(FILES vendor/qgis_attribute_table/COPYING
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/qgis_attribute_table)
+install(FILES vendor/licenses/embedded/zstd/LICENSE vendor/licenses/embedded/zstd/COPYING
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/zstd)
+
+# SBM/Data_service 当前没有可核验再分发许可；这些文件不是授权替代品，
+# 只是内部诊断包也必须携带的上游/修改证据。正式外发仍由 release gate 阻断。
+install(FILES vendor/sbm/README.md vendor/sbm/PATCHES.md
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/sbm)
+install(FILES vendor/Data_service/THIRD_PARTY_NOTICES.md
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/data-service)
+install(FILES vendor/Data_service/vendor/delaunator/LICENSE
+              vendor/Data_service/vendor/delaunator/NOTICE.txt
+              vendor/Data_service/vendor/delaunator/THIRD-PARTY-NOTICES
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/delaunator)
+install(FILES vendor/Data_service/vendor/paleo_io/NOTICE.txt
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/paleo_io)
+
+# ranuts/document 的 dist 产物本身不带上游 LICENSE/NOTICE；从钉版源码树
+# 冻结这些证据，保证二进制包读者能看到 AGPL、Section 7 附加条款、
+# 修改清单、商标/Logo 约束和字体许可说明。
+install(FILES vendor/office-editor-NOTICE.txt
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/office-editor
+        RENAME NOTICE.txt)
+install(FILES vendor/ONLYOFFICE-AGPL-3.0.txt
+              vendor/ONLYOFFICE-NOTICE.txt
+              vendor/ONLYOFFICE-FONT-LICENSES.md
+              vendor/CC-BY-SA-4.0.txt
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/office-editor)
+install(FILES vendor/licenses/embedded/sheetjs/LICENSE
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/office-editor
+        RENAME sheetjs-Apache-2.0.txt)
+install(FILES vendor/licenses/embedded/sheetjs/ATTRIBUTION.txt
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses/office-editor
+        RENAME sheetjs-ATTRIBUTION.txt)
+
+install(FILES vendor/licenses/README.md vendor/licenses/components.json
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses)
+install(DIRECTORY vendor/licenses/office-fonts
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses)
+install(DIRECTORY vendor/licenses/office-webjs
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses)
+install(DIRECTORY vendor/licenses/mamcl
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/paleo/licenses)
 
 if(NOT WIN32)
   # 安装树只用 $ORIGIN 相对 RUNPATH：不把源码树/构建树绝对路径带进安装产物。
@@ -136,7 +190,7 @@ if(TARGET paleo_freexl_runtime)
   install(FILES "${_paleo_freexl_runtime}" DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
-if(WIN32 AND TARGET paleo_freexl_runtime)
+if(TARGET paleo_freexl_runtime)
   install(FILES vendor/Data_service/vendor/freexl/NOTICE.txt
     vendor/Data_service/vendor/freexl/LGPL-2.1.txt
     vendor/Data_service/vendor/freexl/spreadsheet_compat.patch

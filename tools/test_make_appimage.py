@@ -21,6 +21,8 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "tools" / "make_appimage.sh"
 
+import check_release_licenses as license_gate
+
 
 def compile_elf(compiler: str, source: Path, output: Path, extra_args=()):
     cmd = [compiler, str(source), "-o", str(output), *extra_args]
@@ -40,6 +42,21 @@ def build_minimal_elf(cc: str, scratch: Path, name: str, shared: bool = False, e
     out = scratch / name
     compile_elf(cc, src, out, extra_args)
     return out
+
+
+def populate_license_payload(appdir: Path):
+    """Populate the nonempty license files required by the release gate."""
+    required = (license_gate.PROJECT_REQUIRED + license_gate.VENDORED_REQUIRED
+                + license_gate.OFFICE_REQUIRED)
+    for relative in required:
+        target = appdir / "usr" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("license fixture\n", encoding="utf-8")
+    license_gate.write_corpus_fixtures(appdir / "usr")
+    deb = appdir / "usr/share/paleo/licenses/deb/qgis/copyright"
+    deb.parent.mkdir(parents=True, exist_ok=True)
+    deb.write_text("Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n",
+                   encoding="utf-8")
 
 
 def populate_valid_appdir(appdir: Path, exe: Path, plugin_so: Path):
@@ -69,6 +86,7 @@ def populate_valid_appdir(appdir: Path, exe: Path, plugin_so: Path):
     (appdir / "usr/share/qgis/resources/srs.db").write_bytes(b"sqlite-fixture")
     (appdir / "usr/share/gdal/epsg.wkt").write_text("fixture\n", encoding="utf-8")
     (appdir / "usr/share/proj/proj.db").write_bytes(b"proj-fixture")
+    populate_license_payload(appdir)
 
 
 @unittest.skipIf(os.name == "nt", "make_appimage.sh is Linux-only")
@@ -177,6 +195,12 @@ class MakeAppImageTests(unittest.TestCase):
             compile_elf(self.cc, main_src, build / "paleo", (f"-L{prefix / 'lib'}", "-lpaleo_helper_956", "-Wl,--no-as-needed"))
             (build / "paleo").chmod(0o755)
 
+            office = build / "office-editor"
+            for rel in (REPO_ROOT / "vendor/office-editor-required.txt").read_text(encoding="utf-8").splitlines():
+                target = office / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("office fixture\n", encoding="utf-8")
+
             web_exe = build_minimal_elf(self.cc, root, "web_exe")
             plugin_so = build_minimal_elf(self.cc, root, "plugin_so", shared=True)
 
@@ -202,11 +226,23 @@ class MakeAppImageTests(unittest.TestCase):
             missing = self.run_script("--build-dir", str(build), "--prefix", str(root / "no-such-prefix"), "--stage-only")
             self.assertNotEqual(missing.returncode, 0)
 
-            # Valid vendored prefix stages, bundles libpaleo_helper_956.so, patches RPATH, and passes verify_appdir.
+            # Valid vendored prefix stages all license evidence, but the formal gate still
+            # blocks unresolved SBM/Data_service components unless the explicit internal
+            # diagnostic escape is used.
+            strict = self.run_script(
+                "--build-dir", str(build),
+                "--prefix", str(prefix),
+                "--stage-only",
+                env={"PALEO_MAMCL_ROOT": str(root / "no-venv")},
+            )
+            self.assertNotEqual(strict.returncode, 0, strict.stdout + strict.stderr)
+            self.assertIn("SBM", strict.stdout + strict.stderr)
+
             res = self.run_script(
                 "--build-dir", str(build),
                 "--prefix", str(prefix),
                 "--stage-only",
+                "--allow-unlicensed",
                 env={"PALEO_MAMCL_ROOT": str(root / "no-venv")},
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)

@@ -65,6 +65,19 @@ set(source_arguments
   -DSUPERBUILD_PREFIX=<INSTALL_DIR>
   "-DCMAKE_INSTALL_RPATH=$ORIGIN|$ORIGIN/../lib|$ORIGIN/../..")
 
+function(paleo_upstream_license_step target)
+  set(patch_dir "${ARGN}")
+  ExternalProject_Add_Step(${target} upstream-licenses
+    COMMAND "${CMAKE_COMMAND}"
+      -DCOMPONENT=${target}
+      -DSOURCE_DIR=<SOURCE_DIR>
+      -DINSTALL_DIR=<INSTALL_DIR>
+      "-DPATCH_DIR=${patch_dir}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/install-upstream-licenses.cmake"
+    DEPENDEES install
+    COMMENT "Copying ${target} license evidence into share/paleo-source-licenses")
+endfunction()
+
 function(paleo_debian_source_command variable package)
   set(${variable}
     "${CMAKE_COMMAND}" -DSOURCE_PACKAGE=${package}
@@ -81,6 +94,7 @@ ExternalProject_Add(zlib
   CONFIGURE_COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> --libdir=<INSTALL_DIR>/lib --shared
   BUILD_COMMAND "${MAKE_EXECUTABLE}" -j${SUPERBUILD_JOBS}
   INSTALL_COMMAND "${MAKE_EXECUTABLE}" install)
+paleo_upstream_license_step(zlib)
 
 paleo_source_archive(zstd_archive "https://github.com/meta/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz")
 ExternalProject_Add(zstd
@@ -94,6 +108,7 @@ ExternalProject_Add(zstd
   CMAKE_ARGS ${source_arguments}
              -DZSTD_BUILD_PROGRAMS=OFF -DZSTD_BUILD_TESTS=OFF
   ${source_build})
+paleo_upstream_license_step(zstd)
 
 paleo_debian_source_command(sqlite_download sqlite3)
 # Keep the SQLite capabilities used by the Debian Qt SQL driver and GIS tools.
@@ -117,6 +132,7 @@ ExternalProject_Add(sqlite
     --enable-threadsafe --enable-load-extension --enable-json
   BUILD_COMMAND "${MAKE_EXECUTABLE}" -j${SUPERBUILD_JOBS}
   INSTALL_COMMAND "${MAKE_EXECUTABLE}" install)
+paleo_upstream_license_step(sqlite)
 
 paleo_source_archive(geos_archive "${GEOS_URL}")
 ExternalProject_Add(geos
@@ -128,6 +144,7 @@ ExternalProject_Add(geos
   LIST_SEPARATOR |
   CMAKE_ARGS ${source_arguments} -DBUILD_TESTING=OFF
   ${source_build})
+paleo_upstream_license_step(geos)
 
 paleo_source_archive(proj_archive "${PROJ_URL}")
 ExternalProject_Add(proj
@@ -141,6 +158,7 @@ ExternalProject_Add(proj
              -DEXE_SQLITE3=<INSTALL_DIR>/bin/sqlite3
              -DPROJ_DATA_PATH=<INSTALL_DIR>/share/proj
   ${source_build})
+paleo_upstream_license_step(proj)
 
 paleo_source_archive(gdal_archive "${GDAL_URL}")
 ExternalProject_Add(gdal
@@ -153,6 +171,7 @@ ExternalProject_Add(gdal
   CMAKE_ARGS ${source_arguments} -DBUILD_TESTING=OFF
              -DBUILD_PYTHON_BINDINGS=OFF -DBUILD_JAVA_BINDINGS=OFF -DBUILD_CSHARP_BINDINGS=OFF
   ${source_build})
+paleo_upstream_license_step(gdal)
 
 paleo_source_archive(qgis_archive "${QGIS_URL}")
 ExternalProject_Add(qgis
@@ -174,6 +193,7 @@ ExternalProject_Add(qgis
              -DWITH_INTERNAL_SPATIALINDEX=ON -DWITH_PYTHON=OFF -DWITH_BINDINGS=OFF
              -DWITH_QGIS_PROCESS=OFF -DENABLE_TESTS=OFF
   ${source_build})
+paleo_upstream_license_step(qgis "${CMAKE_CURRENT_SOURCE_DIR}/patches")
 
 add_custom_target(source_receipt ALL
   COMMAND "${SOURCE_PYTHON}" "${receipt_tool}" finish "${SUPERBUILD_PREFIX}" --build "${CMAKE_BINARY_DIR}"

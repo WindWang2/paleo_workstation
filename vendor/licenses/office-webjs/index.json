@@ -1,0 +1,5079 @@
+{
+  "schema": "paleo-office-webjs-license-index/v1",
+  "generator": "tools/build_office_webjs_license_index.py",
+  "upstream": {
+    "repository": "https://github.com/ranuts/document",
+    "commit": "82cb9f68617383c1b3a00865a5880069cbdf2d92",
+    "version": "v0.0.6",
+    "licenseSnapshotCommand": "pnpm licenses list --prod --json",
+    "pnpmLockSha256": "8ad9da3c55150eec34f0065044d09a13f407c6d6b99de836cdf080a3a6a2b205",
+    "packageJsonSha256": "d7c36c344cc148a4d856e078e3a6ed60cfd6e6d0a43a968ed163e3368191a8b1"
+  },
+  "scope": {
+    "relationship": "conservative production-dependency superset",
+    "explanation": "pnpm reports production dependencies for the pinned upstream workspace. Vite tree-shaking can omit some packages from the shipped chunks, so this closure is intentionally over-inclusive. Workspace-local ranuts packages are covered by the ranuts/document AGPL license rather than listed as npm dependencies; OnlyOffice runtime assets, fonts, Monaco and SheetJS are separate rows in vendor/licenses/components.json.",
+    "notClearance": "This inventory freezes license metadata and text evidence. It does not by itself prove that every nested third-party notice inside every package is complete, nor does it replace AGPL/LGPL corresponding-source obligations."
+  },
+  "summary": {
+    "packageNames": 199,
+    "packageInstances": 207,
+    "evidenceFileReferences": 225,
+    "uniqueTextFiles": 115,
+    "licenseInstanceCounts": {
+      "(MPL-2.0 OR Apache-2.0)": 1,
+      "Apache-2.0": 16,
+      "BSD-2-Clause": 1,
+      "BSD-3-Clause": 13,
+      "ISC": 35,
+      "LGPL-2.1+": 1,
+      "MIT": 138,
+      "Unlicense": 2
+    },
+    "instancesMissingPackageRootLicenseFile": [
+      "@lit-labs/ssr-dom-shim@1.6.0",
+      "standardwebhooks@1.0.0"
+    ],
+    "instancesUsingUpstreamLicenseSupplement": [
+      "@lit-labs/ssr-dom-shim@1.6.0",
+      "standardwebhooks@1.0.0"
+    ],
+    "instancesUnresolvedLicenseFile": []
+  },
+  "packages": [
+    {
+      "name": "@antfu/install-pkg",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/antfu/install-pkg#readme",
+      "description": "Install package programmatically.",
+      "instances": [
+        {
+          "version": "1.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@antfu+install-pkg@1.1.0",
+          "packageJsonSha256": "8c7b6dea4253a3b963d3358acd659f111cf4d470b32d88667963a22f10ba2e14",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/67cd5e903c1f908edfa27c25606fa806ce629d9a8ddb7d83019d9fd1f83f7fde.txt",
+              "sha256": "67cd5e903c1f908edfa27c25606fa806ce629d9a8ddb7d83019d9fd1f83f7fde",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@anthropic-ai/sdk",
+      "author": "Anthropic",
+      "homepage": "https://github.com/anthropics/anthropic-sdk-typescript#readme",
+      "description": "The official TypeScript library for the Anthropic API",
+      "instances": [
+        {
+          "version": "0.106.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@anthropic-ai+sdk@0.106.0",
+          "packageJsonSha256": "c750088da32a0026038e32cf3b2c18906235d17a2c72e67bde46b1eb43709c0f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/8bf96984ff8bcfae7e48cae76a529e8a25317ba9e02abf7fd3cc64fdf95657a6.txt",
+              "sha256": "8bf96984ff8bcfae7e48cae76a529e8a25317ba9e02abf7fd3cc64fdf95657a6",
+              "bytes": 1056
+            },
+            {
+              "kind": "license",
+              "sourceName": "src/internal/qs/LICENSE.md",
+              "text": "texts/d8c77eaffed7f1f874b97f66ee47a557ae24fd59bae8ae14f9b1b84f26a94d2f.txt",
+              "sha256": "d8c77eaffed7f1f874b97f66ee47a557ae24fd59bae8ae14f9b1b84f26a94d2f",
+              "bytes": 1588
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@babel/runtime",
+      "author": "The Babel Team",
+      "homepage": "https://babel.dev/docs/en/next/babel-runtime",
+      "description": "babel's modular runtime helpers",
+      "instances": [
+        {
+          "version": "7.29.7",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@babel+runtime@7.29.7",
+          "packageJsonSha256": "8c4bf20c55e3f3a93df034b12746bf72185cf2acb0ef52847a3465d6e67c61e7",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76.txt",
+              "sha256": "117da2af0d4ce0fe1c8e19b5cff9dcd806adf973d328d27b11d4448c4ff24f76",
+              "bytes": 1106
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@braintree/sanitize-url",
+      "author": "",
+      "homepage": "https://github.com/braintree/sanitize-url#readme",
+      "description": "A url sanitizer",
+      "instances": [
+        {
+          "version": "7.1.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@braintree+sanitize-url@7.1.2",
+          "packageJsonSha256": "bf8403a53853179dea3f07e59ea4b2a0abcd26b77317898b7ce524538411ac9e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/0984740e0c3d725c8044dec7edcefe1dbce180ef5a7bc710c251e19607000158.txt",
+              "sha256": "0984740e0c3d725c8044dec7edcefe1dbce180ef5a7bc710c251e19607000158",
+              "bytes": 1066
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@chevrotain/types",
+      "author": "Shahar Soel",
+      "homepage": "https://chevrotain.io/documentation/",
+      "description": "Type Signatures and API Website for Chevrotain",
+      "instances": [
+        {
+          "version": "11.1.2",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@chevrotain+types@11.1.2",
+          "packageJsonSha256": "1134c5448312e92b1c2065beb7c9c83c218388d3bba97513497ed680e71b1007",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.txt",
+              "text": "texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt",
+              "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+              "bytes": 11358
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@iconify/types",
+      "author": "Vjacheslav Trushkin",
+      "homepage": "https://github.com/iconify/iconify",
+      "description": "Types for Iconify data",
+      "instances": [
+        {
+          "version": "2.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@iconify+types@2.0.0",
+          "packageJsonSha256": "15c74b419c62404968d62e4dfa2346c29903b96534e9e8133c7b336638154d55",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license.txt",
+              "text": "texts/045ce74712fc613fdd74d1c55f5140a08d623836ff2aca44132b38d68fbc67ad.txt",
+              "sha256": "045ce74712fc613fdd74d1c55f5140a08d623836ff2aca44132b38d68fbc67ad",
+              "bytes": 1096
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@iconify/utils",
+      "author": "Vjacheslav Trushkin",
+      "homepage": "https://iconify.design/docs/libraries/utils/",
+      "description": "Common functions for working with Iconify icon sets used by various packages.",
+      "instances": [
+        {
+          "version": "3.1.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@iconify+utils@3.1.4",
+          "packageJsonSha256": "153585a334cd996e6ff5c12a43577b8a7d56b827145be0276e1849d22c8552ce",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license.txt",
+              "text": "texts/a86793ac023162ce98b91899601c15f6712f44943163c4f92a0a4bf89152b3bf.txt",
+              "sha256": "a86793ac023162ce98b91899601c15f6712f44943163c4f92a0a4bf89152b3bf",
+              "bytes": 1083
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@khmyznikov/pwa-install",
+      "author": "khmyznikov",
+      "homepage": "https://github.com/khmyznikov/pwa-install#readme",
+      "description": "PWA install dialog provide more convenience user experience and fix lack of native dialogs in some browsers.",
+      "instances": [
+        {
+          "version": "0.6.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@khmyznikov+pwa-install@0.6_0ce9c6d839316a7ec2d06d950ee47cfb",
+          "packageJsonSha256": "3a894bf991546e76a84895f0d9d351d2e5df0741d6a50d809643f90fdb6b3e09",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/0f8a1becb5dc526cb5564f9f11518b1d5c2252041d5cb09ac3983e516a3597d7.txt",
+              "sha256": "0f8a1becb5dc526cb5564f9f11518b1d5c2252041d5cb09ac3983e516a3597d7",
+              "bytes": 1093
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@lit-labs/ssr-dom-shim",
+      "author": "Google LLC",
+      "homepage": "https://github.com/lit/lit/tree/main/packages/labs/ssr-dom-shim",
+      "description": "DOM shim for Lit Server Side Rendering (SSR)",
+      "instances": [
+        {
+          "version": "1.6.0",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "@lit-labs+ssr-dom-shim@1.6.0",
+          "packageJsonSha256": "0eff2c40abb6c1ffdbe0a614924ca0094c021c73f16959ec553805062f1e9aea",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "vendor/licenses/embedded/webjs-upstream/lit-BSD-3-Clause.txt",
+              "text": "texts/c94b94b40b85a5083dea825ae844b1cedb40dd425685362c135e143265dd6cd4.txt",
+              "sha256": "c94b94b40b85a5083dea825ae844b1cedb40dd425685362c135e143265dd6cd4",
+              "bytes": 1561,
+              "provenance": "upstream-supplement",
+              "note": "npm artifact omits the license file; supplement frozen from lit/lit upstream LICENSE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@lit/react",
+      "author": "Google LLC",
+      "homepage": "https://lit.dev/",
+      "description": "A React component wrapper for web components.",
+      "instances": [
+        {
+          "version": "1.0.8",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "@lit+react@1.0.8_@types+react@19.2.15",
+          "packageJsonSha256": "8d773efdd9f91a7b4dc080856b1dace5caa63e54bc5f05bb28b7fbfc2b7435ee",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1.txt",
+              "sha256": "45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1",
+              "bytes": 1517
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@lit/reactive-element",
+      "author": "Google LLC",
+      "homepage": "https://lit.dev/",
+      "description": "A simple low level base class for creating fast, lightweight web components",
+      "instances": [
+        {
+          "version": "2.1.2",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "@lit+reactive-element@2.1.2",
+          "packageJsonSha256": "71099ad5c6f15cbea26035d1bf151fd9d0957b79867bc5c3999e24b903f0b2ae",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1.txt",
+              "sha256": "45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1",
+              "bytes": 1517
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@mermaid-js/parser",
+      "author": "Yokozuna59",
+      "homepage": "https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/parser/#readme",
+      "description": "MermaidJS parser",
+      "instances": [
+        {
+          "version": "1.2.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@mermaid-js+parser@1.2.0",
+          "packageJsonSha256": "e7162caf870c2a887739644abbb7105305612886d311897948fd31a704895e55",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/d374061c40bfb6f99c5033290caefda97a9b3e7e477e5ee02f487143ef2177e8.txt",
+              "sha256": "d374061c40bfb6f99c5033290caefda97a9b3e7e477e5ee02f487143ef2177e8",
+              "bytes": 1077
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@mlc-ai/web-llm",
+      "author": "",
+      "homepage": "https://github.com/mlc-ai/web-llm",
+      "description": "Hardware accelerated language model chats on browsers",
+      "instances": [
+        {
+          "version": "0.2.84",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@mlc-ai+web-llm@0.2.84",
+          "packageJsonSha256": "f0a72e8869768501fbba3bb981a23232fa99c8ff43967ce65a8179547f68b0ba",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/d412ab9d5ac17e6931705aac01e5a0d323da5acd2e89a2c19aa8fc05becc59ad.txt",
+              "sha256": "d412ab9d5ac17e6931705aac01e5a0d323da5acd2e89a2c19aa8fc05becc59ad",
+              "bytes": 11737
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/core",
+      "author": "Pine Wu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "Core of Shiki",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+core@4.4.3",
+          "packageJsonSha256": "6be2505b2d7126e85be18534800a1209abe8f36c5db1708a5c673ae4371ff593",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/engine-javascript",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "Engine for Shiki using JavaScript's native RegExp",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+engine-javascript@4.4.3",
+          "packageJsonSha256": "c6799e1242c83946bf10b03cc88eb3a9516cc1be18d66a147ffd7f437374ad9c",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/engine-oniguruma",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "Engine for Shiki using Oniguruma RegExp engine in WebAssembly",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+engine-oniguruma@4.4.3",
+          "packageJsonSha256": "e4f4bea4eb1e2bc0561dd49897e8766410e206fdcd7f6fd2489d8fcd7689f538",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/langs",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "TextMate grammars for Shiki in ESM",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+langs@4.4.3",
+          "packageJsonSha256": "4f7fa8f6cdcc563787938b89a876ed32529f926846e1d9ab32b01db32a688ae3",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/primitive",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "Tokenizer primitives of Shiki",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+primitive@4.4.3",
+          "packageJsonSha256": "70e7d7f9810c66eb07945d0f160a03ffba3df8da2dde2a4696e843424db3b50c",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/themes",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "TextMate themes for Shiki in ESM",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+themes@4.4.3",
+          "packageJsonSha256": "840510ed5d0711d1f307e470669843d94746fdf76c8190590943f174f01682c8",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/types",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "Type definitions for Shiki",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+types@4.4.3",
+          "packageJsonSha256": "3c7872a10ba8250b510e7f0bd8d13a913592c6268678144db4c32a50bbb05502",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@shikijs/vscode-textmate",
+      "author": "Microsoft Corporation",
+      "homepage": "https://github.com/shikijs/vscode-textmate#readme",
+      "description": "Shiki's fork of `vscode-textmate`",
+      "instances": [
+        {
+          "version": "10.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@shikijs+vscode-textmate@10.0.2",
+          "packageJsonSha256": "7c0323216a2ac6184a0009f1f5bd9fc3bfde8dbc0a1346b02781fc64baa66bad",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.md",
+              "text": "texts/b5cb7ff7859e7d282d98fc43ab081b0dda5dc659dc3385cf65740c759a7e6a6c.txt",
+              "sha256": "b5cb7ff7859e7d282d98fc43ab081b0dda5dc659dc3385cf65740c759a7e6a6c",
+              "bytes": 1083
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@stablelib/base64",
+      "author": "Dmitry Chestnykh",
+      "homepage": "https://github.com/StableLib/stablelib/tree/master/packages/base64",
+      "description": "Base64 encoding and decoding",
+      "instances": [
+        {
+          "version": "1.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@stablelib+base64@1.0.1",
+          "packageJsonSha256": "7821116cc9ab0fb2542c1407ac5e34ff78bcc70b2d1295b753a9ea16134b3df7",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/1605b77bebe018db1fc27bd22fbcdeed1335c617937a124299a8b042b42b0fb6.txt",
+              "sha256": "1605b77bebe018db1fc27bd22fbcdeed1335c617937a124299a8b042b42b0fb6",
+              "bytes": 1110
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-608",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/608",
+      "description": "CTA-608/CEA-608 closed captioning functionality",
+      "instances": [
+        {
+          "version": "1.0.2",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-608@1.0.2",
+          "packageJsonSha256": "bc5edc55b80692b642a4d3cb3cec291c9e40604c3d3f72e48746f085b189109d",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5994a6fd6ce598174918ed40464bda1cf7f9a43248912bc62134b6020c6641c8.txt",
+              "sha256": "5994a6fd6ce598174918ed40464bda1cf7f9a43248912bc62134b6020c6641c8",
+              "bytes": 10955
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-cmcd",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/cmcd",
+      "description": "Common Media Client Data (CMCD) encoding and decoding",
+      "instances": [
+        {
+          "version": "2.3.2",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-cmcd@2.3.2_@svta+_1a4d623c5055be78cab181f3656e13d8",
+          "packageJsonSha256": "955b1bc107d3c546ec64c69415fdfe0d84fc702e06f286789c72fb62109e3415",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5994a6fd6ce598174918ed40464bda1cf7f9a43248912bc62134b6020c6641c8.txt",
+              "sha256": "5994a6fd6ce598174918ed40464bda1cf7f9a43248912bc62134b6020c6641c8",
+              "bytes": 10955
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-cmsd",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/cmsd",
+      "description": "Common Media Server Data (CMSD) encoding and decoding",
+      "instances": [
+        {
+          "version": "1.0.6",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-cmsd@1.0.6_@svta+_a45fa66f974ef80dc69bad65e2fc9a5d",
+          "packageJsonSha256": "71a6d6dcc77c92bfd5761adc6e7d6d18f2287d7635f997392c3753cd8a453280",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5994a6fd6ce598174918ed40464bda1cf7f9a43248912bc62134b6020c6641c8.txt",
+              "sha256": "5994a6fd6ce598174918ed40464bda1cf7f9a43248912bc62134b6020c6641c8",
+              "bytes": 10955
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-cta",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/cta",
+      "description": "Common functionality for CTA standards including CTA-608/CEA-608",
+      "instances": [
+        {
+          "version": "1.0.6",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-cta@1.0.6_@svta+c_47f15f9807789ab3ff76ba161bd22d8e",
+          "packageJsonSha256": "e136cb71542532424d45f4ee27fb2619789535d250695dcf5b1862fef17f8ff0",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62.txt",
+              "sha256": "95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62",
+              "bytes": 11366
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-dash",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/dash",
+      "description": "DASH manifest parsing functionality",
+      "instances": [
+        {
+          "version": "1.0.6",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-dash@1.0.6_@svta+cml-utils@1.5.0",
+          "packageJsonSha256": "c6a841018f2f78fb7bd09a0119a8c5290f44749d40008ac9c234e15f6d81bb10",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62.txt",
+              "sha256": "95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62",
+              "bytes": 11366
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-id3",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/id3",
+      "description": "ID3 tag parsing functionality",
+      "instances": [
+        {
+          "version": "1.0.6",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-id3@1.0.6_@svta+cml-utils@1.5.0",
+          "packageJsonSha256": "98a710e8b5e947a5113eef5e182eaa7bd9d1b9afdf3fd9549aaafaaa6d119c6e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62.txt",
+              "sha256": "95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62",
+              "bytes": 11366
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-request",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/request",
+      "description": "Common Media Request and Response types",
+      "instances": [
+        {
+          "version": "1.0.12",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-request@1.0.12_@s_78219fbf252e14437744b4e134e2b2fb",
+          "packageJsonSha256": "0d0859ef653c52a0992e205cfb1b8c2ef8996dfaa6bb37c63b0a195c3b6dd2fc",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62.txt",
+              "sha256": "95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62",
+              "bytes": 11366
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-structured-field-values",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/structured-field-values",
+      "description": "RFC8941 Structured Field Values implementation",
+      "instances": [
+        {
+          "version": "1.1.3",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-structured-field-_768e62342577e287c609c4eefdc75781",
+          "packageJsonSha256": "cf83f2aedb4e7a3cef6e8eeb31974cd6dc96197f964b39f8ff1e3716f3a8d367",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62.txt",
+              "sha256": "95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62",
+              "bytes": 11366
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-utils",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/utils",
+      "description": "Common utility functions for media processing",
+      "instances": [
+        {
+          "version": "1.5.0",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-utils@1.5.0",
+          "packageJsonSha256": "3a8735b7354a1af65fe7fc4bfdc01980d088aba8f42b11e0a9b58f57907237f9",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62.txt",
+              "sha256": "95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62",
+              "bytes": 11366
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@svta/cml-xml",
+      "author": "",
+      "homepage": "https://github.com/streaming-video-technology-alliance/common-media-library/tree/main/libs/xml",
+      "description": "XML parsing utilities",
+      "instances": [
+        {
+          "version": "1.1.4",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "@svta+cml-xml@1.1.4_@svta+cml-utils@1.5.0",
+          "packageJsonSha256": "cf832fa49cd767dd063e427b10dbdccb82ee2f04a747e4eec11803e773adbef5",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62.txt",
+              "sha256": "95cdf13a152329c8a60cf739d442f578a172727f0584bff42406126719312f62",
+              "bytes": 11366
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3",
+      "description": "TypeScript definitions for d3",
+      "instances": [
+        {
+          "version": "7.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3@7.4.3",
+          "packageJsonSha256": "612cc581eb1f2a78535211a375e5533e54cad62b1b3ef9d1fb0f6141225e03f8",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-array",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-array",
+      "description": "TypeScript definitions for d3-array",
+      "instances": [
+        {
+          "version": "3.2.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-array@3.2.2",
+          "packageJsonSha256": "5ca42ef98f3a66be59b30c9e414338e8d36d96a2690e716a02b4c02366aa1dfb",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-axis",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-axis",
+      "description": "TypeScript definitions for d3-axis",
+      "instances": [
+        {
+          "version": "3.0.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-axis@3.0.6",
+          "packageJsonSha256": "0b224f3f6d9d7e3476b3ba1ed4bb077036b68e59cc3175a5a8d097eb81fa5b04",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-brush",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-brush",
+      "description": "TypeScript definitions for d3-brush",
+      "instances": [
+        {
+          "version": "3.0.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-brush@3.0.6",
+          "packageJsonSha256": "d7fa4a11ebdb52a9f3164889def010456711606b97c7e9ee708cd3b451e1d90a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-chord",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-chord",
+      "description": "TypeScript definitions for d3-chord",
+      "instances": [
+        {
+          "version": "3.0.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-chord@3.0.6",
+          "packageJsonSha256": "f99ebd601b1733d9de83a2884663e86bbc951fa78e9793bc631e6f2531822b3b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-color",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-color",
+      "description": "TypeScript definitions for d3-color",
+      "instances": [
+        {
+          "version": "3.1.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-color@3.1.3",
+          "packageJsonSha256": "409ac013405caa33f42ed394d92b357fde96b950ee4d5bbfb7de8d6dbebe6f37",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-contour",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-contour",
+      "description": "TypeScript definitions for d3-contour",
+      "instances": [
+        {
+          "version": "3.0.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-contour@3.0.6",
+          "packageJsonSha256": "d2cf87c34417dcc3d768952eea73afd79b2b95ff9d2cb343beab5aad2c38d506",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-delaunay",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-delaunay",
+      "description": "TypeScript definitions for d3-delaunay",
+      "instances": [
+        {
+          "version": "6.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-delaunay@6.0.4",
+          "packageJsonSha256": "731fe55196ae8e190e4d1915210762cc5c9ba5c04d0441f946e7d430d271f26f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-dispatch",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-dispatch",
+      "description": "TypeScript definitions for d3-dispatch",
+      "instances": [
+        {
+          "version": "3.0.7",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-dispatch@3.0.7",
+          "packageJsonSha256": "77912c8f702e7f86fe1c0f2fb14527b8d935aa9914dcd72c794f49e12b273368",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-drag",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-drag",
+      "description": "TypeScript definitions for d3-drag",
+      "instances": [
+        {
+          "version": "3.0.7",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-drag@3.0.7",
+          "packageJsonSha256": "8d2695642e6eaf9da61aac7a1044aa23b42167ddd3eae3bbad7ed4a422e997a4",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-dsv",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-dsv",
+      "description": "TypeScript definitions for d3-dsv",
+      "instances": [
+        {
+          "version": "3.0.7",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-dsv@3.0.7",
+          "packageJsonSha256": "8195fbbcbe8f31e541bd806bdcc1676b7b81fedfcaa91c5ed0ae8338b04ab34a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-ease",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-ease",
+      "description": "TypeScript definitions for d3-ease",
+      "instances": [
+        {
+          "version": "3.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-ease@3.0.2",
+          "packageJsonSha256": "7ba99c6eb0a18cfb6dd35693feed30f23cf992d73e60c346840a5acb35ce1e50",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-fetch",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-fetch",
+      "description": "TypeScript definitions for d3-fetch",
+      "instances": [
+        {
+          "version": "3.0.7",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-fetch@3.0.7",
+          "packageJsonSha256": "2fbb9422b82bdab5398f1d46be4fed5a4313617c8c4b8da0b0733f8ae86c25e6",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-force",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-force",
+      "description": "TypeScript definitions for d3-force",
+      "instances": [
+        {
+          "version": "3.0.10",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-force@3.0.10",
+          "packageJsonSha256": "f031ab14873cd6a6f89d66e4ca857f630aac450ea0c6cee661a672d8f20149f4",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-format",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-format",
+      "description": "TypeScript definitions for d3-format",
+      "instances": [
+        {
+          "version": "3.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-format@3.0.4",
+          "packageJsonSha256": "1f375ba5676aa5e0e5547b652c9460f180cd3dcdc3b6471698aa9e7b51f6059e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-geo",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-geo",
+      "description": "TypeScript definitions for d3-geo",
+      "instances": [
+        {
+          "version": "3.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-geo@3.1.0",
+          "packageJsonSha256": "1f8f3b5e418b3f25b9a68104a97e250b15c65e07d1624f71ce21bb503009c94d",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-hierarchy",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-hierarchy",
+      "description": "TypeScript definitions for d3-hierarchy",
+      "instances": [
+        {
+          "version": "3.1.7",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-hierarchy@3.1.7",
+          "packageJsonSha256": "abb3887f41c9bacb91b7b7556bdc875fdc706dea16af894fdd68427d0c702630",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-interpolate",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-interpolate",
+      "description": "TypeScript definitions for d3-interpolate",
+      "instances": [
+        {
+          "version": "3.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-interpolate@3.0.4",
+          "packageJsonSha256": "751bcbf0a81dc0b5e507e535e29d9c27b7132b74b3b950594391f9eea0b46a76",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-path",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-path",
+      "description": "TypeScript definitions for d3-path",
+      "instances": [
+        {
+          "version": "3.1.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-path@3.1.1",
+          "packageJsonSha256": "c59e734c59ae49aba1a5ec160abd11d7f7b6af728751aede04a2e1bce9b9627c",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-polygon",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-polygon",
+      "description": "TypeScript definitions for d3-polygon",
+      "instances": [
+        {
+          "version": "3.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-polygon@3.0.2",
+          "packageJsonSha256": "a765390e06ee3bfc0a82a558ebe6f2b6cb18d900b216890c3995d3d844517471",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-quadtree",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-quadtree",
+      "description": "TypeScript definitions for d3-quadtree",
+      "instances": [
+        {
+          "version": "3.0.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-quadtree@3.0.6",
+          "packageJsonSha256": "0eff23c2369d7731fc6b2be5f0da323439837d71850801962e79a273b81411d4",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-random",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-random",
+      "description": "TypeScript definitions for d3-random",
+      "instances": [
+        {
+          "version": "3.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-random@3.0.4",
+          "packageJsonSha256": "82a5890088ca1a4c7ea7ae5c238acc816bae78ea83567c9e85a5c734c7b31d80",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-scale",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-scale",
+      "description": "TypeScript definitions for d3-scale",
+      "instances": [
+        {
+          "version": "4.0.9",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-scale@4.0.9",
+          "packageJsonSha256": "190c9e78aa278d267bed85d1a67e3d88d9bc98e27002dc2fa7d7b8d5254f6261",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-scale-chromatic",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-scale-chromatic",
+      "description": "TypeScript definitions for d3-scale-chromatic",
+      "instances": [
+        {
+          "version": "3.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-scale-chromatic@3.1.0",
+          "packageJsonSha256": "c5f158d5ae88be0c01ea3021a074de5faaf9605ae2b6de8d86d5e9f6346ae9d8",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-selection",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-selection",
+      "description": "TypeScript definitions for d3-selection",
+      "instances": [
+        {
+          "version": "3.0.11",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-selection@3.0.11",
+          "packageJsonSha256": "4d7bc2d92b94604f71f7eede9800b6d6f546906d27807b540b4aa25946417781",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-shape",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-shape",
+      "description": "TypeScript definitions for d3-shape",
+      "instances": [
+        {
+          "version": "3.1.8",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-shape@3.1.8",
+          "packageJsonSha256": "71b56a4fd6a49860b5556b718df5b745d07cd439079e96907e654c8e834c5802",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-time",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-time",
+      "description": "TypeScript definitions for d3-time",
+      "instances": [
+        {
+          "version": "3.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-time@3.0.4",
+          "packageJsonSha256": "11b8e23aeea3f0024c293deb135e8d84c4b6013874b11eb8f2659d2db1d53432",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-time-format",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-time-format",
+      "description": "TypeScript definitions for d3-time-format",
+      "instances": [
+        {
+          "version": "4.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-time-format@4.0.3",
+          "packageJsonSha256": "1ec3f8d96fd4d7a53824317d42311d8a2c168f290c7d92bf6cdf80f909b18bef",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-timer",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-timer",
+      "description": "TypeScript definitions for d3-timer",
+      "instances": [
+        {
+          "version": "3.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-timer@3.0.2",
+          "packageJsonSha256": "3be7bbce108834ebe5b901437fd40e87fa57a7c1d52c4aaa33152b71f87f3314",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-transition",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-transition",
+      "description": "TypeScript definitions for d3-transition",
+      "instances": [
+        {
+          "version": "3.0.9",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-transition@3.0.9",
+          "packageJsonSha256": "cd880a8ea664d612d89e8e33b3abd7511e655306e72567ef31e26e760ce6d052",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/d3-zoom",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-zoom",
+      "description": "TypeScript definitions for d3-zoom",
+      "instances": [
+        {
+          "version": "3.0.8",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+d3-zoom@3.0.8",
+          "packageJsonSha256": "14b452dbc4b6aae9fec09aa243b76f359bf4defa05be5e2dc2e0e045ec82ebff",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/dom-chromium-installation-events",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/dom-chromium-installation-events",
+      "description": "TypeScript definitions for dom-chromium-installation-events",
+      "instances": [
+        {
+          "version": "101.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+dom-chromium-installation-events@101.0.4",
+          "packageJsonSha256": "6a737247c3867aeec072a3b387c4a8b6e2220e047aee45c05360797f0db6fa96",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/geojson",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/geojson",
+      "description": "TypeScript definitions for geojson",
+      "instances": [
+        {
+          "version": "7946.0.16",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+geojson@7946.0.16",
+          "packageJsonSha256": "488a70ed7c01bc30ceb90f667a141e80c4a7d31ee805d8d7d4498f82b014a522",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/hast",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/hast",
+      "description": "TypeScript definitions for hast",
+      "instances": [
+        {
+          "version": "3.0.5",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+hast@3.0.5",
+          "packageJsonSha256": "403fd6e55486fc6d7ebf23c0642649421ca48a291296ba467d298e391e327466",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/mdast",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/mdast",
+      "description": "TypeScript definitions for mdast",
+      "instances": [
+        {
+          "version": "4.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+mdast@4.0.4",
+          "packageJsonSha256": "5a41865d64d4cedba58313fad775cf56bd0474d724343172bcea9f8ad24db563",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/react",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react",
+      "description": "TypeScript definitions for react",
+      "instances": [
+        {
+          "version": "19.2.15",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+react@19.2.15",
+          "packageJsonSha256": "6039c6407971acc897c34ebfc369574a3656c3aa912fb3e77a210210f3d61068",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/trusted-types",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/trusted-types",
+      "description": "TypeScript definitions for trusted-types",
+      "instances": [
+        {
+          "version": "2.0.7",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+trusted-types@2.0.7",
+          "packageJsonSha256": "d94dd03da4746a07038ad9310cffda7070648d0bd3c040a3a3a3f7cd72e9c872",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/unist",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/unist",
+      "description": "TypeScript definitions for unist",
+      "instances": [
+        {
+          "version": "3.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+unist@3.0.3",
+          "packageJsonSha256": "9aaa6fc2ba9d3eacf1888c727b8b0bf47e4cd9e8e39908a6c91683c39a9bdcd7",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@types/web-app-manifest",
+      "author": "",
+      "homepage": "https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/web-app-manifest",
+      "description": "TypeScript definitions for web-app-manifest",
+      "instances": [
+        {
+          "version": "1.0.9",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@types+web-app-manifest@1.0.9",
+          "packageJsonSha256": "7266c86bcd1c22779f6abad1c7960e2b3e919ac5d7c1406078bcbf7fd52761b5",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt",
+              "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383",
+              "bytes": 1141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@ungap/structured-clone",
+      "author": "Andrea Giammarchi",
+      "homepage": "https://github.com/ungap/structured-clone#readme",
+      "description": "A structuredClone polyfill",
+      "instances": [
+        {
+          "version": "1.3.3",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "@ungap+structured-clone@1.3.3",
+          "packageJsonSha256": "b788dd5af217ffc1dc4e07aab670c3d2c702a8d95aeec3224b5810284ff9746c",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/dc6d4961d8b6ee747231582ae9c53ce1d66bf76bc9f5a28f554c0e97210953bf.txt",
+              "sha256": "dc6d4961d8b6ee747231582ae9c53ce1d66bf76bc9f5a28f554c0e97210953bf",
+              "bytes": 765
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@upsetjs/venn.js",
+      "author": "Ben Frederickson",
+      "homepage": "https://github.com/upsetjs/venn.js",
+      "description": "Area Proportional Venn and Euler Diagrams",
+      "instances": [
+        {
+          "version": "2.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "@upsetjs+venn.js@2.0.0",
+          "packageJsonSha256": "85b7f745cd064a9647133512750a867c556140bc23f8eb962a191810ac53f892",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/6a3508febf2cfccfee96597394543a6154a4bb0b1f91f28404be42c09e9fcb54.txt",
+              "sha256": "6a3508febf2cfccfee96597394543a6154a4bb0b1f91f28404be42c09e9fcb54",
+              "bytes": 1106
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bcp-47-match",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/bcp-47-match#readme",
+      "description": "Match BCP 47 language tags with language ranges per RFC 4647",
+      "instances": [
+        {
+          "version": "2.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "bcp-47-match@2.0.3",
+          "packageJsonSha256": "08459c12d21339d166f8c92ff383214dd10d1ae40f1c07130ee0e9e081148f6b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/3deefaee9d13b2f578671d459a89f2fc3dbe3a12cddf88984517a858e4ee6f76.txt",
+              "sha256": "3deefaee9d13b2f578671d459a89f2fc3dbe3a12cddf88984517a858e4ee6f76",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ccount",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/ccount#readme",
+      "description": "Count how often a character (or substring) is used in a string",
+      "instances": [
+        {
+          "version": "2.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "ccount@2.0.1",
+          "packageJsonSha256": "007abbcac7038e503a221330fac2515793aa0dfba231b2d54734d2af76b32ed9",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf.txt",
+              "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "character-entities-html4",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/character-entities-html4#readme",
+      "description": "Map of named character references from HTML 4",
+      "instances": [
+        {
+          "version": "2.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "character-entities-html4@2.1.0",
+          "packageJsonSha256": "20b0c6f32ba0c1a0152d4fa5f6650f7345ac7ac36c1e115f7c50bc7f85178aa6",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf.txt",
+              "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "character-entities-legacy",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/character-entities-legacy#readme",
+      "description": "List of legacy HTML named character references that don’t need a trailing semicolon",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "character-entities-legacy@3.0.0",
+          "packageJsonSha256": "51e40ca4e6f95c4bc6f2141f8dbb262ffcc33580c40742702f3579cb3bdf2a64",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf.txt",
+              "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "codem-isoboxer",
+      "author": "Sjoerd Tieleman",
+      "homepage": "https://github.com/madebyhiro/codem-isoboxer",
+      "description": "A lightweight JavaScript MP4 (MPEG-4, ISOBMFF) file/box parser.",
+      "instances": [
+        {
+          "version": "0.3.10",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "codem-isoboxer@0.3.10",
+          "packageJsonSha256": "a3dfc9b906bbe0c68aedb1fd062a426756ba5c5d536083e7521ea37dafd7c047",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.txt",
+              "text": "texts/368761542e7c78eb14e789217043b89997b47fb61afd836bc1469bf0e09314a0.txt",
+              "sha256": "368761542e7c78eb14e789217043b89997b47fb61afd836bc1469bf0e09314a0",
+              "bytes": 1088
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "comma-separated-tokens",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/comma-separated-tokens#readme",
+      "description": "Parse and stringify comma-separated tokens",
+      "instances": [
+        {
+          "version": "2.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "comma-separated-tokens@2.0.3",
+          "packageJsonSha256": "c474231549263b0173a3d66f4fc1c4bac2c7517390b2a8e3f09ea1a1f401726b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "commander",
+      "author": "TJ Holowaychuk",
+      "homepage": "https://github.com/tj/commander.js#readme",
+      "description": "the complete solution for node.js command-line programs",
+      "instances": [
+        {
+          "version": "7.2.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "commander@7.2.0",
+          "packageJsonSha256": "6084a630c84c4592c94550c39acf8190907255a3a9f5c55b51e261638b6256e8",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/04512a63dce4d2d506ad612dc0bd7681ccf6e3655f7b6eaef7dfac8323d1ec0b.txt",
+              "sha256": "04512a63dce4d2d506ad612dc0bd7681ccf6e3655f7b6eaef7dfac8323d1ec0b",
+              "bytes": 1098
+            }
+          ]
+        },
+        {
+          "version": "8.3.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "commander@8.3.0",
+          "packageJsonSha256": "5f5944b2fa479bf68003ca239940f8ad9cae893ddfc3662272a1855dfb9ce4db",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/04512a63dce4d2d506ad612dc0bd7681ccf6e3655f7b6eaef7dfac8323d1ec0b.txt",
+              "sha256": "04512a63dce4d2d506ad612dc0bd7681ccf6e3655f7b6eaef7dfac8323d1ec0b",
+              "bytes": 1098
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cose-base",
+      "author": "",
+      "homepage": "https://github.com/iVis-at-Bilkent/cose-base#readme",
+      "description": "Core module for compound spring embedder based layout styles",
+      "instances": [
+        {
+          "version": "1.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "cose-base@1.0.3",
+          "packageJsonSha256": "6ad123316489a605fb81e73d46c903111bb4bce147a22ac01c8ccb0ad761ce24",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5fb3cf4a14c3c5af6e473a192df8bca10c77754e3a0c6492c79fb92a76a5478a.txt",
+              "sha256": "5fb3cf4a14c3c5af6e473a192df8bca10c77754e3a0c6492c79fb92a76a5478a",
+              "bytes": 1081
+            }
+          ]
+        },
+        {
+          "version": "2.2.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "cose-base@2.2.0",
+          "packageJsonSha256": "6c83ae210757f78ecdd147d0e4cd6caab1a69ceb2f0c331d69962f1254c8410f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5fb3cf4a14c3c5af6e473a192df8bca10c77754e3a0c6492c79fb92a76a5478a.txt",
+              "sha256": "5fb3cf4a14c3c5af6e473a192df8bca10c77754e3a0c6492c79fb92a76a5478a",
+              "bytes": 1081
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "csstype",
+      "author": "Fredrik Nicol",
+      "homepage": "https://github.com/frenic/csstype#readme",
+      "description": "Strict TypeScript and Flow types for style based on MDN data",
+      "instances": [
+        {
+          "version": "3.2.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "csstype@3.2.3",
+          "packageJsonSha256": "c818b74a9bc1556488b7ec2a65399224738f6619228f9a6491c5c02ca91f849e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e.txt",
+              "sha256": "11d55bd4541c75ee7879547ac49089c489163dae49551389713c3d026cab383e",
+              "bytes": 1062
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cytoscape",
+      "author": "",
+      "homepage": "http://js.cytoscape.org",
+      "description": "Graph theory (a.k.a. network) library for analysis and visualisation",
+      "instances": [
+        {
+          "version": "3.34.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "cytoscape@3.34.1",
+          "packageJsonSha256": "23c0a5b9043856e592f6524f6b25e8a0a8ae6e708ac523b26a962816e240e7ab",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/eb319c6e6f233607f71e8e2f450391751883cfc0eeb3ca7ef574c13d1d9c2203.txt",
+              "sha256": "eb319c6e6f233607f71e8e2f450391751883cfc0eeb3ca7ef574c13d1d9c2203",
+              "bytes": 1082
+            },
+            {
+              "kind": "license",
+              "sourceName": "license-update.mjs",
+              "text": "texts/4a5a644717fc90d678e8fbbc537a08452d0566726710eef47b196abd6363e635.txt",
+              "sha256": "4a5a644717fc90d678e8fbbc537a08452d0566726710eef47b196abd6363e635",
+              "bytes": 1416
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cytoscape-cose-bilkent",
+      "author": "",
+      "homepage": "https://github.com/cytoscape/cytoscape.js-cose-bilkent",
+      "description": "The CoSE layout for Cytoscape.js by Bilkent with enhanced compound node placement",
+      "instances": [
+        {
+          "version": "4.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "cytoscape-cose-bilkent@4.1.0_cytoscape@3.34.1",
+          "packageJsonSha256": "4c35d10eb2a9aae4a113d3b452bb0de10ccf00a1d13ca31cf03b90fe2b6cb6b1",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/440fc58a56a12814e417d2b341da89b050da052dc75bdb235607d37ec5fe74ef.txt",
+              "sha256": "440fc58a56a12814e417d2b341da89b050da052dc75bdb235607d37ec5fe74ef",
+              "bytes": 1084
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cytoscape-fcose",
+      "author": "iVis-at-Bilkent",
+      "homepage": "https://github.com/iVis-at-Bilkent/cytoscape.js-fcose",
+      "description": "The fCoSE layout for Cytoscape.js by Bilkent with fast compound node placement",
+      "instances": [
+        {
+          "version": "2.2.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "cytoscape-fcose@2.2.0_cytoscape@3.34.1",
+          "packageJsonSha256": "0c2803ff9ff6f99335b41d993d44a64fc419bfec19c042e2a1e3d2cc5ee1fc31",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/2837634f403949215760fcdd2fa1ed0c64875d02099ecc8318c704b852f1421d.txt",
+              "sha256": "2837634f403949215760fcdd2fa1ed0c64875d02099ecc8318c704b852f1421d",
+              "bytes": 1079
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org",
+      "description": "Data-Driven Documents",
+      "instances": [
+        {
+          "version": "7.9.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3@7.9.0",
+          "packageJsonSha256": "7b8169c299e9b62e31dd518dfff1f5cc456856f0fd6a1afcfcd5f260317beb88",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4.txt",
+              "sha256": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-array",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-array/",
+      "description": "Array manipulation, ordering, searching, summarizing, etc.",
+      "instances": [
+        {
+          "version": "2.12.1",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "d3-array@2.12.1",
+          "packageJsonSha256": "0a5cb18279a6b414607e0120d604adc9055a923a42e20d44a190ef97d5ee24b7",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/0747bebeb06b10954913149be9b9a8bdf6fad3e6fdcbd9f9524e7a94c13d2cea.txt",
+              "sha256": "0747bebeb06b10954913149be9b9a8bdf6fad3e6fdcbd9f9524e7a94c13d2cea",
+              "bytes": 1475
+            }
+          ]
+        },
+        {
+          "version": "3.2.4",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-array@3.2.4",
+          "packageJsonSha256": "f9e9dc28e2a9bfe32a0a80dda5c9f8bb49758ee112f4418e2b5662787f1bf500",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4.txt",
+              "sha256": "3e6849627f74ff73c257a3ae1efb574015d94fc1035c05ec3c15805165efcbc4",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-axis",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-axis/",
+      "description": "Displays automatic reference lines for scales.",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-axis@3.0.0",
+          "packageJsonSha256": "0589f34ffb722e637370fdd1b15add37e495908cffed3400f7c7a6f4c3f61b4a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-brush",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-brush/",
+      "description": "Select a one- or two-dimensional region using the mouse or touch.",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-brush@3.0.0",
+          "packageJsonSha256": "9f48acbb467528d508b56d698f8c2a5ae10596b2f13b673ae55332f84d2ed1ff",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-chord",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-chord/",
+      "description": "Visualize relationships or network flow with an aesthetically-pleasing circular layout.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-chord@3.0.1",
+          "packageJsonSha256": "391e64d2ddb978f71e3c6ef70a6b7c07aec76a3ef01a8b0cae0756ba095a2bf4",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-color",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-color/",
+      "description": "Color spaces! RGB, HSL, Cubehelix, Lab and HCL (Lch).",
+      "instances": [
+        {
+          "version": "3.1.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-color@3.1.0",
+          "packageJsonSha256": "3de1c3c467f09ffc0372c8b765f8981535c22e1d9f944d17a35ee37df1033516",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884.txt",
+              "sha256": "faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-contour",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-contour/",
+      "description": "Compute contour polygons using marching squares.",
+      "instances": [
+        {
+          "version": "4.0.2",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-contour@4.0.2",
+          "packageJsonSha256": "083a62853a155014fef0b29b6b5593615a401f7623879416ec451c14e7ab437b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e51cba0e4fa1d8c078e15319868f2b90188f413f9ce9dac1043b62db32901e93.txt",
+              "sha256": "e51cba0e4fa1d8c078e15319868f2b90188f413f9ce9dac1043b62db32901e93",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-delaunay",
+      "author": "Mike Bostock",
+      "homepage": "https://github.com/d3/d3-delaunay",
+      "description": "Compute the Voronoi diagram of a set of two-dimensional points.",
+      "instances": [
+        {
+          "version": "6.0.4",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-delaunay@6.0.4",
+          "packageJsonSha256": "09f79afc33a93b385e501649f7658b22a4c02087f920806ca69eec16ef7db094",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/582c3022bd01942336095f92b58a90b1be624dc547d987555c6c956512dd24c1.txt",
+              "sha256": "582c3022bd01942336095f92b58a90b1be624dc547d987555c6c956512dd24c1",
+              "bytes": 757
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-dispatch",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-dispatch/",
+      "description": "Register named callbacks and call them with arguments.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-dispatch@3.0.1",
+          "packageJsonSha256": "6d9bb49819ec45e2187304df1b25e731c246d646cd2eb5aa2fe06e6c9cc7ad84",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-drag",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-drag/",
+      "description": "Drag and drop SVG, HTML or Canvas using mouse or touch input.",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-drag@3.0.0",
+          "packageJsonSha256": "daecac22c0dfda72109fdd75e3817a15082a6f58d9bdc1380d77e06f7f44c218",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-dsv",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-dsv/",
+      "description": "A parser and formatter for delimiter-separated values, such as CSV and TSV",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-dsv@3.0.1",
+          "packageJsonSha256": "c68575e440326257ed202503f45acb60e4cc495aaabbff20fb378fe30b196285",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7842a82012622e5a37bfe4f6c1b67cd3bae6350716b5bf87f36cea0bdc1319dc.txt",
+              "sha256": "7842a82012622e5a37bfe4f6c1b67cd3bae6350716b5bf87f36cea0bdc1319dc",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-ease",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-ease/",
+      "description": "Easing functions for smooth animation.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "d3-ease@3.0.1",
+          "packageJsonSha256": "393518c7886852c8cdeae42a54065c3ba54eddb701dd2da98c6d048f92cbc91c",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/b989d9085148d21ff64a75e14462aefa06b2589a55553b07b1460c70081c7d08.txt",
+              "sha256": "b989d9085148d21ff64a75e14462aefa06b2589a55553b07b1460c70081c7d08",
+              "bytes": 1504
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-fetch",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-fetch/",
+      "description": "Convenient parsing for Fetch.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-fetch@3.0.1",
+          "packageJsonSha256": "a7724256da7509e817d69ccaf5d4fe434a209f56930c4e9165c350ee07ec0cb9",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/ffdc17dc9040006bddeb891c95bfbb492e86d6bc64a4a4233666febab1be35e0.txt",
+              "sha256": "ffdc17dc9040006bddeb891c95bfbb492e86d6bc64a4a4233666febab1be35e0",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-force",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-force/",
+      "description": "Force-directed graph layout using velocity Verlet integration.",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-force@3.0.0",
+          "packageJsonSha256": "ca4e64d4d988c7e9e6cbb9c095a1f6ec76b7d246e175fa76b3af76341d45924b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-format",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-format/",
+      "description": "Format numbers for human consumption.",
+      "instances": [
+        {
+          "version": "3.1.2",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-format@3.1.2",
+          "packageJsonSha256": "0227cabd3bc479f158f6a7435cafdbdeaed76d35b8917cf3fcfe2c367e46e37e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3.txt",
+              "sha256": "2a6d2d5f32ba0b755ddbc1c833f766e30cdbe6ebe9a6d4e3e24427721f0b63d3",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-geo",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-geo/",
+      "description": "Shapes and calculators for spherical coordinates.",
+      "instances": [
+        {
+          "version": "3.1.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-geo@3.1.1",
+          "packageJsonSha256": "7a1f5988dd414fb49fdf6e7ab11854cc3071b507378833a93ec90440ea7c7491",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/3e3edc1224eec9c39cd26491a21304a62883c1e5b6a65c5283ccc7a6cc94baee.txt",
+              "sha256": "3e3edc1224eec9c39cd26491a21304a62883c1e5b6a65c5283ccc7a6cc94baee",
+              "bytes": 1857
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-hierarchy",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-hierarchy/",
+      "description": "Layout algorithms for visualizing hierarchical data.",
+      "instances": [
+        {
+          "version": "3.1.2",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-hierarchy@3.1.2",
+          "packageJsonSha256": "5b3864284fb2b406f453a0eddd475f4fcd15c9a5302ff76cdce5d95442d93168",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-interpolate",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-interpolate/",
+      "description": "Interpolate numbers, colors, strings, arrays, objects, whatever!",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-interpolate@3.0.1",
+          "packageJsonSha256": "3e2ce33f9d7072b6bfedbae949c1df546e187994e44b6f4b3795abeb63914613",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-path",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-path/",
+      "description": "Serialize Canvas path commands to SVG.",
+      "instances": [
+        {
+          "version": "1.0.9",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "d3-path@1.0.9",
+          "packageJsonSha256": "706ea3f593b24b6e212afac23ce215bad68ed2962eec5b4f6ede66699dc8892d",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/b8265327ab678f554800e71188b1cc6b1ff57522e292d2b1c0be66f27cf328b6.txt",
+              "sha256": "b8265327ab678f554800e71188b1cc6b1ff57522e292d2b1c0be66f27cf328b6",
+              "bytes": 1475
+            }
+          ]
+        },
+        {
+          "version": "3.1.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-path@3.1.0",
+          "packageJsonSha256": "1aae497436309c84e7db7e5a2a11b1cc78bbba98f26088e4e71079cd725bdc89",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/a09b0d6d76e768fca2085fad05743ee81ddd11946bcda160a3cf5e1081a479aa.txt",
+              "sha256": "a09b0d6d76e768fca2085fad05743ee81ddd11946bcda160a3cf5e1081a479aa",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-polygon",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-polygon/",
+      "description": "Operations for two-dimensional polygons.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-polygon@3.0.1",
+          "packageJsonSha256": "278d338397a74243df7f4f54faac606c0180e93971202e6f1d90f88abf9d5f62",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-quadtree",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-quadtree/",
+      "description": "Two-dimensional recursive spatial subdivision.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-quadtree@3.0.1",
+          "packageJsonSha256": "33a6359ba16b818144a5a99f598f791564995b4dc7a059eb4a22796c49861091",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-random",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-random/",
+      "description": "Generate random numbers from various distributions.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-random@3.0.1",
+          "packageJsonSha256": "20d46ca899a23c9c72a392f54715cab78dc01b3f6775a820a728eabeb9d0928f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-sankey",
+      "author": "Mike Bostock",
+      "homepage": "https://github.com/d3/d3-sankey",
+      "description": "Visualize flow between nodes in a directed acyclic network.",
+      "instances": [
+        {
+          "version": "0.12.3",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "d3-sankey@0.12.3",
+          "packageJsonSha256": "aa6b0219ffc5d7c957d3a47b063cea5e40dd1cb6427d04308e15634dcf2b22a2",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/2bf785e778d67a4f5266cffcd4f2cc5bb98cde73791666e7efeb8002ba32dfa5.txt",
+              "sha256": "2bf785e778d67a4f5266cffcd4f2cc5bb98cde73791666e7efeb8002ba32dfa5",
+              "bytes": 1471
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-scale",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-scale/",
+      "description": "Encodings that map abstract data to visual representation.",
+      "instances": [
+        {
+          "version": "4.0.2",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-scale@4.0.2",
+          "packageJsonSha256": "75f7dfe869b2e6d1cbecd380f939f218ca046a26313c4e623aa52d6352a9b51b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-scale-chromatic",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-scale-chromatic/",
+      "description": "Sequential, diverging and categorical color schemes.",
+      "instances": [
+        {
+          "version": "3.1.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-scale-chromatic@3.1.0",
+          "packageJsonSha256": "9d60cf2445659495a3698fa2d8d643a6eb7febcf3ebcede83c3feb260cfa6f82",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/0986d93944902cca9af86824b6a641b4b7c2d10602fc510c433a8bcd443919fe.txt",
+              "sha256": "0986d93944902cca9af86824b6a641b4b7c2d10602fc510c433a8bcd443919fe",
+              "bytes": 1423
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-selection",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-selection/",
+      "description": "Data-driven DOM manipulation: select elements and join them to data.",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-selection@3.0.0",
+          "packageJsonSha256": "adbb86f6d93c60a3789af9be6f6cdc40127ce15f63187a1e94c46fe26b0776ec",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-shape",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-shape/",
+      "description": "Graphical primitives for visualization, such as lines and areas.",
+      "instances": [
+        {
+          "version": "1.3.7",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "d3-shape@1.3.7",
+          "packageJsonSha256": "3b576e17e95aa1a499f6ef44b75d29e08b2f3f040c2dfa84408dd40c22ac9a5b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7eea8533ea92bd8c32a901e89ecb0305890905bb12711449565ddff96891146d.txt",
+              "sha256": "7eea8533ea92bd8c32a901e89ecb0305890905bb12711449565ddff96891146d",
+              "bytes": 1475
+            }
+          ]
+        },
+        {
+          "version": "3.2.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-shape@3.2.0",
+          "packageJsonSha256": "c3d084a64bc3c85c407db4282be588a42484c4dc2639bb0a21424fe29ff38335",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884.txt",
+              "sha256": "faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-time",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-time/",
+      "description": "A calculator for humanity’s peculiar conventions of time.",
+      "instances": [
+        {
+          "version": "3.1.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-time@3.1.0",
+          "packageJsonSha256": "f145cd8f545cc98527d75c3717be9159616680fe5ba312c350828b44857e1ee6",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884.txt",
+              "sha256": "faa682e3e430941f958d26180458f5934a62f58dac4d70ccdd15608c15d0f884",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-time-format",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-time-format/",
+      "description": "A JavaScript time formatter and parser inspired by strftime and strptime.",
+      "instances": [
+        {
+          "version": "4.1.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-time-format@4.1.0",
+          "packageJsonSha256": "98ffed8c2cf40a4d279b4346b73c09e38cbce40a96fa11caa69a174dea7cbf55",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-timer",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-timer/",
+      "description": "An efficient queue capable of managing thousands of concurrent animations.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-timer@3.0.1",
+          "packageJsonSha256": "d2b6cb2200728b60982aa30c4caf787f0bda2c066ef9176282ab54ba656403cb",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-transition",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-transition/",
+      "description": "Animated transitions for D3 selections.",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-transition@3.0.1_d3-selection@3.0.0",
+          "packageJsonSha256": "6ee7ce4fb0e59ee6be93d5a5fb33db804add32dbb3afb6c753659b99084fde84",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "d3-zoom",
+      "author": "Mike Bostock",
+      "homepage": "https://d3js.org/d3-zoom/",
+      "description": "Pan and zoom SVG, HTML or Canvas using mouse or touch input.",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "d3-zoom@3.0.0",
+          "packageJsonSha256": "0adc45c5f4e5830e8c639c3953761e73e9493f1cb5f3dea6abc2249adb8ff2a9",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee.txt",
+              "sha256": "e008c5e25a6be382593089c29bfabbc553c6378eee02895aec46ce396cc404ee",
+              "bytes": 731
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dagre-d3-es",
+      "author": "",
+      "homepage": "https://github.com/tbo47/dagre-es#readme",
+      "description": "",
+      "instances": [
+        {
+          "version": "7.0.14",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "dagre-d3-es@7.0.14",
+          "packageJsonSha256": "24643bcd30aef3932d4776eae974005354e34eb1036c24e6090b8a38b05fcc8e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.md",
+              "text": "texts/d01eb84ccce437dbf5fd40853bceea0f287930920acea066597a4a25ead63858.txt",
+              "sha256": "d01eb84ccce437dbf5fd40853bceea0f287930920acea066597a4a25ead63858",
+              "bytes": 1328
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dashjs",
+      "author": "Dash Industry Forum",
+      "homepage": "https://github.com/Dash-Industry-Forum/dash.js#readme",
+      "description": "A reference client implementation for the playback of MPEG DASH via Javascript and compliant browsers.",
+      "instances": [
+        {
+          "version": "5.2.0",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "dashjs@5.2.0_@svta+cml-cta@_6e8680075f1c91ecd050e52740b4ab34",
+          "packageJsonSha256": "b3b859999beb532abfed2bf18610e43f5365171c96ccd34c355bda073f3bc964",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.md",
+              "text": "texts/f7cc4ba24850cc564766c75923d07c3d22fa27f304285f4d25ecffeaec964e28.txt",
+              "sha256": "f7cc4ba24850cc564766c75923d07c3d22fa27f304285f4d25ecffeaec964e28",
+              "bytes": 1785
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/legacy/umd/dash.all.min.js.LICENSE.txt",
+              "text": "texts/6afa2aeb2f859ec67333971d05de07ff333c5761baaf8d9766e18d402467f0fc.txt",
+              "sha256": "6afa2aeb2f859ec67333971d05de07ff333c5761baaf8d9766e18d402467f0fc",
+              "bytes": 545
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/legacy/umd/dash.mediaplayer.min.js.LICENSE.txt",
+              "text": "texts/6afa2aeb2f859ec67333971d05de07ff333c5761baaf8d9766e18d402467f0fc.txt",
+              "sha256": "6afa2aeb2f859ec67333971d05de07ff333c5761baaf8d9766e18d402467f0fc",
+              "bytes": 545
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/legacy/umd/dash.offline.min.js.LICENSE.txt",
+              "text": "texts/b7f91307774a1a2e8f6c001c01f87526716fe624e7b70b3420738fd23ae216f0.txt",
+              "sha256": "b7f91307774a1a2e8f6c001c01f87526716fe624e7b70b3420738fd23ae216f0",
+              "bytes": 327
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/legacy/umd/dash.protection.min.js.LICENSE.txt",
+              "text": "texts/8c9946dfc859a2bfb26cc541125631cd96e7110fa20a702eb19275c9d1658805.txt",
+              "sha256": "8c9946dfc859a2bfb26cc541125631cd96e7110fa20a702eb19275c9d1658805",
+              "bytes": 163
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/legacy/umd/dash.reporting.min.js.LICENSE.txt",
+              "text": "texts/8c9946dfc859a2bfb26cc541125631cd96e7110fa20a702eb19275c9d1658805.txt",
+              "sha256": "8c9946dfc859a2bfb26cc541125631cd96e7110fa20a702eb19275c9d1658805",
+              "bytes": 163
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/modern/esm/dash.all.min.js.LICENSE.txt",
+              "text": "texts/cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670.txt",
+              "sha256": "cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670",
+              "bytes": 381
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/modern/esm/dash.mediaplayer.min.js.LICENSE.txt",
+              "text": "texts/cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670.txt",
+              "sha256": "cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670",
+              "bytes": 381
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/modern/esm/dash.offline.min.js.LICENSE.txt",
+              "text": "texts/843c744616c171f24616375dfbdbc61c8c66f37e7dfd33f901bba90842db8b24.txt",
+              "sha256": "843c744616c171f24616375dfbdbc61c8c66f37e7dfd33f901bba90842db8b24",
+              "bytes": 163
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/modern/umd/dash.all.min.js.LICENSE.txt",
+              "text": "texts/cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670.txt",
+              "sha256": "cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670",
+              "bytes": 381
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/modern/umd/dash.mediaplayer.min.js.LICENSE.txt",
+              "text": "texts/cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670.txt",
+              "sha256": "cfd1ec4de22f2e75338aeeccf1ec01afe14407646c6c2f8e2df2dceccd631670",
+              "bytes": 381
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/modern/umd/dash.offline.min.js.LICENSE.txt",
+              "text": "texts/843c744616c171f24616375dfbdbc61c8c66f37e7dfd33f901bba90842db8b24.txt",
+              "sha256": "843c744616c171f24616375dfbdbc61c8c66f37e7dfd33f901bba90842db8b24",
+              "bytes": 163
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dayjs",
+      "author": "iamkun",
+      "homepage": "https://day.js.org",
+      "description": "2KB immutable date time library alternative to Moment.js with the same modern API ",
+      "instances": [
+        {
+          "version": "1.11.21",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "dayjs@1.11.21",
+          "packageJsonSha256": "dcb46b4045ace466baa3972d8d85d81f9036ac0ca23f48a8fe77d0d786de0400",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5faab7526d055651be3aab769d58897be6bd91f3d39d137f25f12dba1b31d5dc.txt",
+              "sha256": "5faab7526d055651be3aab769d58897be6bd91f3d39d137f25f12dba1b31d5dc",
+              "bytes": 1072
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "delaunator",
+      "author": "Vladimir Agafonkin",
+      "homepage": "https://github.com/mapbox/delaunator#readme",
+      "description": "An incredibly fast JavaScript library for Delaunay triangulation of 2D points",
+      "instances": [
+        {
+          "version": "5.1.0",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "delaunator@5.1.0",
+          "packageJsonSha256": "5b934aa3dc1e415e5e4f7cd60bc223b0782253e46fb42eff32cab8570c2e8bb5",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/0b348fff56384b43dbb37593906904e56d0f9deb51eae590d4dc6d427fbf1808.txt",
+              "sha256": "0b348fff56384b43dbb37593906904e56d0f9deb51eae590d4dc6d427fbf1808",
+              "bytes": 738
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dequal",
+      "author": "Luke Edwards",
+      "homepage": "https://github.com/lukeed/dequal#readme",
+      "description": "A tiny (304B to 489B) utility for check for deep equality",
+      "instances": [
+        {
+          "version": "2.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "dequal@2.0.3",
+          "packageJsonSha256": "a41e430cd3d990700f1544c5ffece552449ab758d778fa34ad5458cf6ec35d6b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/306fa513e39b23a6e8747520de761809d206b99800ef41907b530226574c59ae.txt",
+              "sha256": "306fa513e39b23a6e8747520de761809d206b99800ef41907b530226574c59ae",
+              "bytes": 1114
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "devlop",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/devlop#readme",
+      "description": "Do things in development and nothing otherwise",
+      "instances": [
+        {
+          "version": "1.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "devlop@1.1.0",
+          "packageJsonSha256": "fbb56102cf3bd0e07a8075bfda80825b3ccd78a37642c92cef54a55fbed709dd",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/6f296a5eccc1dc96714bb94ebaa9cac25b0a1467d74cc5263ac4d0646ab01f62.txt",
+              "sha256": "6f296a5eccc1dc96714bb94ebaa9cac25b0a1467d74cc5263ac4d0646ab01f62",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dompurify",
+      "author": "Dr.-Ing. Mario Heiderich, Cure53",
+      "homepage": "https://github.com/cure53/DOMPurify",
+      "description": "DOMPurify is a DOM-only, super-fast, uber-tolerant XSS sanitizer for HTML, MathML and SVG. It runs as JavaScript and works in all modern browsers, as well as in Node.js (via jsdom). DOMPurify is written by security people who have vast background in web attacks and XSS. Fear not.",
+      "instances": [
+        {
+          "version": "3.4.13",
+          "license": "(MPL-2.0 OR Apache-2.0)",
+          "metadataLicense": "(MPL-2.0 OR Apache-2.0)",
+          "pnpmStoreKey": "dompurify@3.4.13",
+          "packageJsonSha256": "493392213f3bd640a5167c7e2f72e2e87b99de29405620cca9d568b59b7c14ec",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt",
+              "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+              "bytes": 11358
+            },
+            {
+              "kind": "license",
+              "sourceName": "LICENSE-MPL",
+              "text": "texts/fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85.txt",
+              "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+              "bytes": 16726
+            },
+            {
+              "kind": "license",
+              "sourceName": "src/license_header",
+              "text": "texts/5803fa925ae1703b9c752921c95a321570e6cabf06fcf2de895ddaf1687cebef.txt",
+              "sha256": "5803fa925ae1703b9c752921c95a321570e6cabf06fcf2de895ddaf1687cebef",
+              "bytes": 192
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "es-toolkit",
+      "author": "",
+      "homepage": "https://es-toolkit.dev",
+      "description": "A state-of-the-art, high-performance JavaScript utility library with a small bundle size and strong type annotations.",
+      "instances": [
+        {
+          "version": "1.50.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "es-toolkit@1.50.0",
+          "packageJsonSha256": "11a8cbc26ef4c9f78c51cfbb10fb40142a81a16c96f1f321c8688974b4b9a77a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/51f3674294d988d89dbebd31273baaeb3c697a15482d9699b14d1fded2e132a7.txt",
+              "sha256": "51f3674294d988d89dbebd31273baaeb3c697a15482d9699b14d1fded2e132a7",
+              "bytes": 1077
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "es6-promise",
+      "author": "Yehuda Katz, Tom Dale, Stefan Penner and contributors",
+      "homepage": "https://github.com/stefanpenner/es6-promise",
+      "description": "A lightweight library that provides tools for organizing asynchronous code",
+      "instances": [
+        {
+          "version": "4.2.8",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "es6-promise@4.2.8",
+          "packageJsonSha256": "826b8a2e3aae373dfacdb92d4aa0669db71a2b853826c0bea2e0f479fccea72d",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/da852e222c72bc04a0a9046aac35f2e5d33775a8ea9f1d8f59b1cfd195ef9bb0.txt",
+              "sha256": "da852e222c72bc04a0a9046aac35f2e5d33775a8ea9f1d8f59b1cfd195ef9bb0",
+              "bytes": 1097
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "events",
+      "author": "Irakli Gozalishvili",
+      "homepage": "https://github.com/Gozala/events#readme",
+      "description": "Node's event emitter for all engines.",
+      "instances": [
+        {
+          "version": "3.3.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "events@3.3.0",
+          "packageJsonSha256": "878ad3687fef7efe3757c1872a3af998c95197129a7445d632486a9591ee542e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/631987b7616a325a5b97566c232418481ddf7dbb5ecadefb991e791876cc2599.txt",
+              "sha256": "631987b7616a325a5b97566c232418481ddf7dbb5ecadefb991e791876cc2599",
+              "bytes": 1081
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fast-deep-equal",
+      "author": "Evgeny Poberezkin",
+      "homepage": "https://github.com/epoberezkin/fast-deep-equal#readme",
+      "description": "Fast deep equal",
+      "instances": [
+        {
+          "version": "3.1.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "fast-deep-equal@3.1.3",
+          "packageJsonSha256": "a5c63940db0260739be9e2ac67f3aac268df4db5770420ee4e34e493152f97d2",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7bf9b2de73a6b356761c948d0e9eeb4be6c1270bd04c79cd489c1e400ffdfc1a.txt",
+              "sha256": "7bf9b2de73a6b356761c948d0e9eeb4be6c1270bd04c79cd489c1e400ffdfc1a",
+              "bytes": 1074
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fast-sha256",
+      "author": "Dmitry Chestnykh",
+      "homepage": "https://github.com/dchest/fast-sha256-js#readme",
+      "description": "SHA-256, HMAC and PBKDF2 implementation with typed arrays for modern browsers and Node.js",
+      "instances": [
+        {
+          "version": "1.3.0",
+          "license": "Unlicense",
+          "metadataLicense": "Unlicense",
+          "pnpmStoreKey": "fast-sha256@1.3.0",
+          "packageJsonSha256": "d312f1993364bfb4f217f820ff7f9e0a6b1d87930bfc2605138ab660e8d29806",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd.txt",
+              "sha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd",
+              "bytes": 1210
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hachure-fill",
+      "author": "Preet Shihn",
+      "homepage": "https://github.com/pshihn/hachure-fill#readme",
+      "description": "Fill a polygon with lines ",
+      "instances": [
+        {
+          "version": "0.5.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "hachure-fill@0.5.2",
+          "packageJsonSha256": "d241a905b23070ba1a1a821b60b6cb69fff02939416ca8ec5d7ea81fbc40c2dc",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5e807b516a9be9229ed459880bf353a336e2d947867247290680d437017be391.txt",
+              "sha256": "5e807b516a9be9229ed459880bf353a336e2d947867247290680d437017be391",
+              "bytes": 1068
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hast-util-to-html",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/hast-util-to-html#readme",
+      "description": "hast utility to serialize to HTML",
+      "instances": [
+        {
+          "version": "9.0.5",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "hast-util-to-html@9.0.5",
+          "packageJsonSha256": "e79f8c1a0d5dd456a581956f5d85fa6e65edddb20f2950bfa9d7b3920f5b3f39",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb.txt",
+              "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hast-util-whitespace",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/hast-util-whitespace#readme",
+      "description": "hast utility to check if a node is inter-element whitespace",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "hast-util-whitespace@3.0.0",
+          "packageJsonSha256": "50a1eeeab4c354912b9f61e5b7aad22762dcbd96f740e58146f303bc4826f0b4",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hls.js",
+      "author": "",
+      "homepage": "https://github.com/video-dev/hls.js",
+      "description": "JavaScript HLS client using MediaSourceExtension",
+      "instances": [
+        {
+          "version": "1.6.17",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "hls.js@1.6.17",
+          "packageJsonSha256": "591490ac56dcd7382a6180665ee87769b63e4db48dbc48ea2688dc3526609e8f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db.txt",
+              "sha256": "ca8773cf798c7ed997d4dd7c8e23c348699f8d5b7462636694cc14de6cda12db",
+              "bytes": 1338
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "html-entities",
+      "author": "Marat Dulin",
+      "homepage": "https://github.com/mdevils/html-entities#readme",
+      "description": "Fastest HTML entities encode/decode library.",
+      "instances": [
+        {
+          "version": "2.6.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "html-entities@2.6.0",
+          "packageJsonSha256": "618898818bcf19a672c1394399e12c09a1a730b7a83d1b9224af8e29ce3dd908",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/10b2831912dc4dc91b25429511e6c74f901eebf64b625328f8fd08dd9c3cf8fe.txt",
+              "sha256": "10b2831912dc4dc91b25429511e6c74f901eebf64b625328f8fd08dd9c3cf8fe",
+              "bytes": 1055
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "html-void-elements",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/html-void-elements#readme",
+      "description": "List of HTML void tag names",
+      "instances": [
+        {
+          "version": "3.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "html-void-elements@3.0.0",
+          "packageJsonSha256": "d891d652c57b77d4a14970d348bf99cb483b8074b835a5a9382d2936330ce049",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "iconv-lite",
+      "author": "Alexander Shtuchkin",
+      "homepage": "https://github.com/ashtuchkin/iconv-lite",
+      "description": "Convert character encodings in pure javascript.",
+      "instances": [
+        {
+          "version": "0.6.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "iconv-lite@0.6.3",
+          "packageJsonSha256": "3a9582fd121f841c245d1fcf84ef0b9e41c94b785b8d7eb63f9f5aec9bad0b98",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d.txt",
+              "sha256": "ac779f7314c74f232ef847ea86e714abe25cf6eeb5cc97b69451b74e2af6492d",
+              "bytes": 1064
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "immediate",
+      "author": "",
+      "homepage": "https://github.com/calvinmetcalf/immediate#readme",
+      "description": "A cross browser microtask library",
+      "instances": [
+        {
+          "version": "3.0.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "immediate@3.0.6",
+          "packageJsonSha256": "1e40d711ce5348d237f7a2093d1707ca7c34fc56369f6be10c8e2dc9bcae0a96",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.txt",
+              "text": "texts/809e66de579fb7d92503848bbe6d1f348f4f6521a71e5d294fe7cc0c87a3b4ff.txt",
+              "sha256": "809e66de579fb7d92503848bbe6d1f348f4f6521a71e5d294fe7cc0c87a3b4ff",
+              "bytes": 1115
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "import-meta-resolve",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/import-meta-resolve#readme",
+      "description": "Resolve things like Node.js — ponyfill for `import.meta.resolve`",
+      "instances": [
+        {
+          "version": "4.2.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "import-meta-resolve@4.2.0",
+          "packageJsonSha256": "41e75cac3cc4460b5e442cd4ab60907ba24a01b8a081c3fd8a84371b8f76d39b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/8770a1a4b69ee722636643e81340ce4a8f0b8415b1c568487edc9062338bfcc7.txt",
+              "sha256": "8770a1a4b69ee722636643e81340ce4a8f0b8415b1c568487edc9062338bfcc7",
+              "bytes": 3493
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "imsc",
+      "author": "Pierre-Anthony Lemieux",
+      "homepage": "https://github.com/sandflow/imscJS",
+      "description": "Renders IMSC documents to HTML5 fragments",
+      "instances": [
+        {
+          "version": "1.1.5",
+          "license": "BSD-2-Clause",
+          "metadataLicense": "BSD-2-Clause",
+          "pnpmStoreKey": "imsc@1.1.5",
+          "packageJsonSha256": "52d02fddb4de1d8fb9ffb08236636ba5e40dc189672e4a544b182097b61457ca",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7c691d19d38b8d3c071a6167b519a2e632cf63280b5140e7848e419928a8c9c2.txt",
+              "sha256": "7c691d19d38b8d3c071a6167b519a2e632cf63280b5140e7848e419928a8c9c2",
+              "bytes": 1344
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "internmap",
+      "author": "Mike Bostock",
+      "homepage": "https://github.com/mbostock/internmap/",
+      "description": "Map and Set with automatic key interning",
+      "instances": [
+        {
+          "version": "1.0.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "internmap@1.0.1",
+          "packageJsonSha256": "a6efdf59894675406a01d1ddcc0a381889cab2a90ac55fd29e80e9138dbb3b35",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f.txt",
+              "sha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f",
+              "bytes": 726
+            }
+          ]
+        },
+        {
+          "version": "2.0.3",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "internmap@2.0.3",
+          "packageJsonSha256": "b94bd846fb96743a86d527a3d0a3ad1bd5b1ffd3cd1109e6b115ebaef59dd195",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f.txt",
+              "sha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f",
+              "bytes": 726
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "jschardet",
+      "author": "António Afonso",
+      "homepage": "https://github.com/aadsm/jschardet#readme",
+      "description": "Character encoding auto-detection in JavaScript (port of python's chardet)",
+      "instances": [
+        {
+          "version": "3.1.4",
+          "license": "LGPL-2.1+",
+          "metadataLicense": "LGPL-2.1+",
+          "pnpmStoreKey": "jschardet@3.1.4",
+          "packageJsonSha256": "63d6c2b6fc0a29886fc7e7763fab0d88314342c860890142c33e229c004b08a5",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/9b872a8a070b8ad329c4bd380fb1bf0000f564c75023ec8e1e6803f15364b9e9.txt",
+              "sha256": "9b872a8a070b8ad329c4bd380fb1bf0000f564c75023ec8e1e6803f15364b9e9",
+              "bytes": 26461
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "json-schema-to-ts",
+      "author": "Thomas Aribart",
+      "homepage": "https://github.com/ThomasAribart/json-schema-to-ts#readme",
+      "description": "Infer typescript types from your JSON schemas!",
+      "instances": [
+        {
+          "version": "3.1.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "json-schema-to-ts@3.1.1",
+          "packageJsonSha256": "9439fa620a0f7a930950239ec4445d902c7d29590cddf0985a83bea531b2e81e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/18a2bfd070b08bd1cc538c90f59989a9523e070e72fe9a9068593c3e82f44fa7.txt",
+              "sha256": "18a2bfd070b08bd1cc538c90f59989a9523e070e72fe9a9068593c3e82f44fa7",
+              "bytes": 1071
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "katex",
+      "author": "",
+      "homepage": "https://katex.org",
+      "description": "Fast math typesetting for the web.",
+      "instances": [
+        {
+          "version": "0.16.47",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "katex@0.16.47",
+          "packageJsonSha256": "940355baf91a1b07d0b42c15e38edb25704cd5a7020b2d1aceeca37708e35b29",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3.txt",
+              "sha256": "766ccc1f306c885aa45542a9846bbd0a505b27a0374f146778171c2254ce18e3",
+              "bytes": 1107
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "khroma",
+      "author": "",
+      "homepage": "https://github.com/fabiospampinato/khroma#readme",
+      "description": "A collection of functions for manipulating CSS colors, inspired by SASS.",
+      "instances": [
+        {
+          "version": "2.1.0",
+          "license": "MIT",
+          "metadataLicense": "Unknown",
+          "pnpmStoreKey": "khroma@2.1.0",
+          "packageJsonSha256": "0d2145738d3cab828da4c5724b45e0dd2577c0ce84503c956d76897e93fa7de2",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/66b333b0f66759a0b710459e03f7029abe17f4358114a128d2c972e642961b49.txt",
+              "sha256": "66b333b0f66759a0b710459e03f7029abe17f4358114a128d2c972e642961b49",
+              "bytes": 1105
+            }
+          ],
+          "licenseOverrideNote": "pnpm metadata reported Unknown; package-root license file is the MIT text"
+        }
+      ]
+    },
+    {
+      "name": "layout-base",
+      "author": "",
+      "homepage": "https://github.com/iVis-at-Bilkent/layout-base#readme",
+      "description": "Basic layout model and some utilities for Cytoscape.js layout extensions",
+      "instances": [
+        {
+          "version": "1.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "layout-base@1.0.2",
+          "packageJsonSha256": "d327a9a670ab7eb53814afd7bc89f467b62ae25e93ece34c3c5a2f5830761935",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf.txt",
+              "sha256": "eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf",
+              "bytes": 1069
+            }
+          ]
+        },
+        {
+          "version": "2.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "layout-base@2.0.1",
+          "packageJsonSha256": "99d1ba119dbd99ca770d7ce03ebc57e6f1721b944ae02d2a1d65cf2843d33ed2",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf.txt",
+              "sha256": "eabb762d8a95109a39c9be3247325529a5239a7aca327d909c3ccdc41f3a06bf",
+              "bytes": 1069
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lie",
+      "author": "",
+      "homepage": "https://github.com/calvinmetcalf/lie#readme",
+      "description": "A basic but performant promise implementation",
+      "instances": [
+        {
+          "version": "3.1.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "lie@3.1.1",
+          "packageJsonSha256": "21ee7d381cd5f4ee00ec0a017b206bc390904b3a2ccca65b8e4c1a43f6b893fb",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license.md",
+              "text": "texts/2a714679422aa639925ee1f9382e7fc4f9883c8f4b1452a21efe6ba589028484.txt",
+              "sha256": "2a714679422aa639925ee1f9382e7fc4f9883c8f4b1452a21efe6ba589028484",
+              "bytes": 1063
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lit",
+      "author": "Google LLC",
+      "homepage": "https://lit.dev/",
+      "description": "A library for building fast, lightweight web components",
+      "instances": [
+        {
+          "version": "3.3.3",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "lit@3.3.3",
+          "packageJsonSha256": "b96d657d4a2e94394569b6a0f25881a4e4908a2682094d20d3b251ef7e1198a6",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1.txt",
+              "sha256": "45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1",
+              "bytes": 1517
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lit-element",
+      "author": "Google LLC",
+      "homepage": "https://lit.dev/",
+      "description": "A simple base class for creating fast, lightweight web components",
+      "instances": [
+        {
+          "version": "4.2.2",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "lit-element@4.2.2",
+          "packageJsonSha256": "30f4bdf2fa9f991060faa0b1e54fde10fe8923bf339aea38dfbfafa14e16928d",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1.txt",
+              "sha256": "45d31799d0db956cc3eb5469346abbd9b7025babc5ff29fab10d7095da992ef1",
+              "bytes": 1517
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lit-html",
+      "author": "Google LLC",
+      "homepage": "https://lit.dev/",
+      "description": "HTML templates literals in JavaScript",
+      "instances": [
+        {
+          "version": "3.3.3",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "lit-html@3.3.3",
+          "packageJsonSha256": "9c0052af049941508481d808ff092dc8b9077faa58dad60316c24832089487e6",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/2b66f9390afde29edfe4314daff93f01fb182e1178053e228120178987e5db75.txt",
+              "sha256": "2b66f9390afde29edfe4314daff93f01fb182e1178053e228120178987e5db75",
+              "bytes": 1518
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "localforage",
+      "author": "Mozilla",
+      "homepage": "https://github.com/localForage/localForage",
+      "description": "Offline storage, improved.",
+      "instances": [
+        {
+          "version": "1.10.0",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "localforage@1.10.0",
+          "packageJsonSha256": "e5a426e722f3f0102707e265921ff82e41a850136659e21faba48f1dba27026a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/8c3c0576866d6c22f56cbe65b8ef20e63c8aa75ec58f8cd139a242edb42bf8f1.txt",
+              "sha256": "8c3c0576866d6c22f56cbe65b8ef20e63c8aa75ec58f8cd139a242edb42bf8f1",
+              "bytes": 11337
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "lodash-es",
+      "author": "John-David Dalton",
+      "homepage": "https://lodash.com/custom-builds",
+      "description": "Lodash exported as ES modules.",
+      "instances": [
+        {
+          "version": "4.18.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "lodash-es@4.18.1",
+          "packageJsonSha256": "83d054ea84cf0efe4db931cf24c4ca9dde533a0e49779d26176be9d43061c903",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc.txt",
+              "sha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc",
+              "bytes": 1952
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "loglevel",
+      "author": "Tim Perry",
+      "homepage": "https://github.com/pimterry/loglevel",
+      "description": "Minimal lightweight logging for JavaScript, adding reliable log level methods to any available console.log methods",
+      "instances": [
+        {
+          "version": "1.9.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "loglevel@1.9.2",
+          "packageJsonSha256": "aa689ceb5c6fa7468424cc5734d221eeb1aabc99cb37702942307018866e0685",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE-MIT",
+              "text": "texts/18e8cf5f0dbaf13d9562e93b9bef79aff2acff18fab698c2d589d2159375a1f9.txt",
+              "sha256": "18e8cf5f0dbaf13d9562e93b9bef79aff2acff18fab698c2d589d2159375a1f9",
+              "bytes": 1075
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "marked",
+      "author": "Christopher Jeffrey",
+      "homepage": "https://marked.js.org",
+      "description": "A markdown parser built for speed",
+      "instances": [
+        {
+          "version": "16.4.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "marked@16.4.2",
+          "packageJsonSha256": "78e27dac3c5de404026c6f703b8c0adf1900f9067c8bd16fa83b058f0fb34aa9",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.md",
+              "text": "texts/8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c.txt",
+              "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c",
+              "bytes": 2942
+            }
+          ]
+        },
+        {
+          "version": "18.0.9",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "marked@18.0.9",
+          "packageJsonSha256": "959ac34ce9cbdf6275c9ae4d1cae69d590450680e65bcb979b077c892c811375",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c.txt",
+              "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c",
+              "bytes": 2942
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mdast-util-to-hast",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/mdast-util-to-hast#readme",
+      "description": "mdast utility to transform to hast",
+      "instances": [
+        {
+          "version": "13.2.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "mdast-util-to-hast@13.2.1",
+          "packageJsonSha256": "aa1e17fedf46914534ba0c67016734edc6d0fc919057556eb1034160f795b596",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mermaid",
+      "author": "Knut Sveidqvist",
+      "homepage": "https://github.com/mermaid-js/mermaid#readme",
+      "description": "Markdown-ish syntax for generating flowcharts, mindmaps, sequence diagrams, class diagrams, gantt charts, git graphs and more.",
+      "instances": [
+        {
+          "version": "11.16.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "mermaid@11.16.1",
+          "packageJsonSha256": "5aa9ec13c028ef286462f847211921f972c1f285ed4087fb9ed654daa40246a4",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80.txt",
+              "sha256": "ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80",
+              "bytes": 1089
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-character",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/micromark/micromark/tree/main#readme",
+      "description": "micromark utility to handle character codes",
+      "instances": [
+        {
+          "version": "2.1.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "micromark-util-character@2.1.1",
+          "packageJsonSha256": "bf43c5df782cf1cf985d89a8f01fd1a7b7b4bae9bf2b9c07e633c2379b1dbd7f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb.txt",
+              "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-encode",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/micromark/micromark/tree/main#readme",
+      "description": "micromark utility to encode dangerous html characters",
+      "instances": [
+        {
+          "version": "2.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "micromark-util-encode@2.0.1",
+          "packageJsonSha256": "1758618d3101cb94280c1ddb827bb329790f7d95058cdc616d50352811c7d5ba",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb.txt",
+              "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-sanitize-uri",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/micromark/micromark/tree/main#readme",
+      "description": "micromark utility to sanitize urls",
+      "instances": [
+        {
+          "version": "2.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "micromark-util-sanitize-uri@2.0.1",
+          "packageJsonSha256": "a694d9800a68d5d52916675f9231c16bf7e764658a9045d86b74c29736b59dd6",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb.txt",
+              "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-symbol",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/micromark/micromark/tree/main#readme",
+      "description": "micromark utility with symbols",
+      "instances": [
+        {
+          "version": "2.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "micromark-util-symbol@2.0.1",
+          "packageJsonSha256": "713151401c413cbfd443283e5e721f914b06b8f3a372e9821139bde73e3c909d",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb.txt",
+              "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "micromark-util-types",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/micromark/micromark/tree/main#readme",
+      "description": "micromark utility with a couple of typescript types",
+      "instances": [
+        {
+          "version": "2.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "micromark-util-types@2.0.2",
+          "packageJsonSha256": "4bf761498edc00e674903db57fc6a8cf478677363adc776b8ac115771e791cd3",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb.txt",
+              "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mpegts.js",
+      "author": "zheng qian",
+      "homepage": "https://github.com/xqq/mpegts.js#readme",
+      "description": "HTML5 MPEG2-TS Stream Player",
+      "instances": [
+        {
+          "version": "1.8.1",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "mpegts.js@1.8.1",
+          "packageJsonSha256": "26db92101066bd974d31f338eaba18c1264a6dd13b4597e62481af615eaa01fb",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd.txt",
+              "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+              "bytes": 11357
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/mpegts.js.LICENSE.txt",
+              "text": "texts/dc4d5273f129801a2575dcb2649d5ad2ca06be1334c9be2a8f7929118e0e8668.txt",
+              "sha256": "dc4d5273f129801a2575dcb2649d5ad2ca06be1334c9be2a8f7929118e0e8668",
+              "bytes": 365
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "oniguruma-parser",
+      "author": "Steven Levithan",
+      "homepage": "https://github.com/slevithan/oniguruma-parser#readme",
+      "description": "Parse, validate, traverse, transform, and optimize Oniguruma regular expressions",
+      "instances": [
+        {
+          "version": "0.12.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "oniguruma-parser@0.12.2",
+          "packageJsonSha256": "a75775cd614ede7295da1e604e957de52c0e3b504d947d5429a7b42328a03c4a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/5fe78c91b36c6147ed0b6ab1631ce731165b7dd5e00482be1f027d46d12a8082.txt",
+              "sha256": "5fe78c91b36c6147ed0b6ab1631ce731165b7dd5e00482be1f027d46d12a8082",
+              "bytes": 1077
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "oniguruma-to-es",
+      "author": "Steven Levithan",
+      "homepage": "https://github.com/slevithan/oniguruma-to-es#readme",
+      "description": "Convert Oniguruma patterns to native JavaScript RegExp",
+      "instances": [
+        {
+          "version": "4.3.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "oniguruma-to-es@4.3.6",
+          "packageJsonSha256": "eeae5d6810e67ab54855e297969912a157570a16af8a1d5d734313fb8653a05b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/c1a5a1ebc88f3e0f3caa04c0af52bf8f3a5405a467337a09594ae1ad149cec83.txt",
+              "sha256": "c1a5a1ebc88f3e0f3caa04c0af52bf8f3a5405a467337a09594ae1ad149cec83",
+              "bytes": 1077
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "package-manager-detector",
+      "author": "Anthony Fu",
+      "homepage": "https://github.com/antfu-collective/package-manager-detector#readme",
+      "description": "Package manager detector",
+      "instances": [
+        {
+          "version": "1.8.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "package-manager-detector@1.8.0",
+          "packageJsonSha256": "d0f0d249f71cfb0563914aa3f98eeb771715f1dfa29b6b899ffa88ab9a7515ca",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/05c365176db3cc00e951c44b921c809c75b8e99d2d724f7daf00381e26fb0850.txt",
+              "sha256": "05c365176db3cc00e951c44b921c809c75b8e99d2d724f7daf00381e26fb0850",
+              "bytes": 1102
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "path-browserify",
+      "author": "James Halliday",
+      "homepage": "https://github.com/browserify/path-browserify",
+      "description": "the path module from node core for browsers",
+      "instances": [
+        {
+          "version": "1.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "path-browserify@1.0.1",
+          "packageJsonSha256": "8adb61e752398b45fbcf7bc35f254b74302622b100e49915a4905e74c97acb42",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/a22b9d5763f574e5db347c30acc0b33eaf4846767c03d2e27d012e864e79a824.txt",
+              "sha256": "a22b9d5763f574e5db347c30acc0b33eaf4846767c03d2e27d012e864e79a824",
+              "bytes": 1071
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "path-data-parser",
+      "author": "Preet Shihn",
+      "homepage": "https://github.com/pshihn/path-data-parser#readme",
+      "description": "Yet another SVG path parser. This one's tiny",
+      "instances": [
+        {
+          "version": "0.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "path-data-parser@0.1.0",
+          "packageJsonSha256": "1884945b4f9fd552dcca06898c56499ed4a898684a436bbc849a3c6097c7d082",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71.txt",
+              "sha256": "e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71",
+              "bytes": 1068
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "points-on-curve",
+      "author": "Preet Shihn",
+      "homepage": "https://github.com/pshihn/bezier-points#readme",
+      "description": "Estimate points on a bezier curve or a set of connexted bezier curves",
+      "instances": [
+        {
+          "version": "0.2.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "points-on-curve@0.2.0",
+          "packageJsonSha256": "835d5ecc4efec6b433f782113e33970ee748a141f8b78781dfd8aa7178c21ec2",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71.txt",
+              "sha256": "e9754a00aebde654e80f40bcf41dab667d6a41dfbbd2912bcf14fb07d468bf71",
+              "bytes": 1068
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "points-on-path",
+      "author": "Preet Shihn",
+      "homepage": "https://github.com/pshihn/points-on-path#readme",
+      "description": "Estimate points on a SVG path",
+      "instances": [
+        {
+          "version": "0.2.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "points-on-path@0.2.1",
+          "packageJsonSha256": "98809bf45b801b635d4e552d4782982d294f1383542f14f1ef8eca1c8ad62813",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/b6fc1f7f1d96a48bc97176f3dcef959e364c5c17ba44167511de421500a86c6c.txt",
+              "sha256": "b6fc1f7f1d96a48bc97176f3dcef959e364c5c17ba44167511de421500a86c6c",
+              "bytes": 1062
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "property-information",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/property-information#readme",
+      "description": "Info on the properties and attributes of the web platform",
+      "instances": [
+        {
+          "version": "7.2.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "property-information@7.2.0",
+          "packageJsonSha256": "6cacc66c65e31d11d9d4e5677c1375667faf334e585b69a9d319a0ca25676530",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b.txt",
+              "sha256": "5d0698266086f217bb11ea0499d33453e401fe479fb9126ad04e625e63d3557b",
+              "bytes": 1101
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ranui",
+      "author": "chaxus",
+      "homepage": "https://ran.chaxus.com/src/ranui/",
+      "description": "A framework-agnostic Web Components UI library built on native custom elements, with TypeScript types, light/dark theming, SSR and PWA support.",
+      "instances": [
+        {
+          "version": "0.5.0-alpha.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "ranui@0.5.0-alpha.6_@svta+c_dc848f45db989e0c50efdbd15b37dda3",
+          "packageJsonSha256": "2857c2b92fa6ea3512060dc69cc88a0280f98c797287db4cad23a6546da1fd4b",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/d8bffc26fe68f429e4763a465c2065a33ed6b438871090447a4af911deef646f.txt",
+              "sha256": "d8bffc26fe68f429e4763a465c2065a33ed6b438871090447a4af911deef646f",
+              "bytes": 1063
+            },
+            {
+              "kind": "license",
+              "sourceName": "dist/fonts/OFL-LICENSE.txt",
+              "text": "texts/930853ee1daa68554d9e35c8a9175affb74f699fad9a5da6ee5ebe76379d9137.txt",
+              "sha256": "930853ee1daa68554d9e35c8a9175affb74f699fad9a5da6ee5ebe76379d9137",
+              "bytes": 4368
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ranuts",
+      "author": "",
+      "homepage": "https://ran.chaxus.com/src/ranuts/",
+      "description": "Tree-shakeable TypeScript utility library: DOM/BOM helpers, string/object/number/color utils, debounce/throttle/compose, a 2D rendering engine and a virtual DOM.",
+      "instances": [
+        {
+          "version": "0.4.1-alpha.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "ranuts@0.4.1-alpha.2",
+          "packageJsonSha256": "9c9105a702162ae61e421ca8411576cfd3b9174f9bd5fa4abe6f67756d86b85c",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/d8bffc26fe68f429e4763a465c2065a33ed6b438871090447a4af911deef646f.txt",
+              "sha256": "d8bffc26fe68f429e4763a465c2065a33ed6b438871090447a4af911deef646f",
+              "bytes": 1063
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "regex",
+      "author": "Steven Levithan",
+      "homepage": "https://github.com/slevithan/regex#readme",
+      "description": "Regex template tag with extended syntax, context-aware interpolation, and always-on best practices",
+      "instances": [
+        {
+          "version": "6.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "regex@6.1.0",
+          "packageJsonSha256": "91d3d42167c1cf9916ad1ea679b180aff8eae1de790f37a0eace9344800f798e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/3d19c2b6246b3072547af2bd05e6b4c09bd3d15955590f1f1e1d20382c919a49.txt",
+              "sha256": "3d19c2b6246b3072547af2bd05e6b4c09bd3d15955590f1f1e1d20382c919a49",
+              "bytes": 1072
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "regex-recursion",
+      "author": "Steven Levithan",
+      "homepage": "https://github.com/slevithan/regex-recursion#readme",
+      "description": "Recursive matching plugin for Regex+",
+      "instances": [
+        {
+          "version": "6.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "regex-recursion@6.0.2",
+          "packageJsonSha256": "fb7a673e9f4fe10615fe0c73df0f334fbfcab22c7c746e58aa935f5f3bec6d48",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/3d19c2b6246b3072547af2bd05e6b4c09bd3d15955590f1f1e1d20382c919a49.txt",
+              "sha256": "3d19c2b6246b3072547af2bd05e6b4c09bd3d15955590f1f1e1d20382c919a49",
+              "bytes": 1072
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "regex-utilities",
+      "author": "Steven Levithan",
+      "homepage": "https://github.com/slevithan/regex-utilities#readme",
+      "description": "Tiny helpers for processing regex syntax",
+      "instances": [
+        {
+          "version": "2.3.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "regex-utilities@2.3.0",
+          "packageJsonSha256": "1bc06b0bd5e8335ccba85b924093267325e6a73cad3ad0ea389468b03303e11e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/8ca7af4f6c753e5ab8388e1078d94ce4650723bba4b0d4dfe562fbd45fb4a4e6.txt",
+              "sha256": "8ca7af4f6c753e5ab8388e1078d94ce4650723bba4b0d4dfe562fbd45fb4a4e6",
+              "bytes": 1072
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "remend",
+      "author": "Hayden Bleasel",
+      "homepage": "https://streamdown.ai/docs/termination",
+      "description": "Self-healing markdown. Intelligently parses and styles incomplete Markdown blocks.",
+      "instances": [
+        {
+          "version": "1.3.0",
+          "license": "Apache-2.0",
+          "metadataLicense": "Apache-2.0",
+          "pnpmStoreKey": "remend@1.3.0",
+          "packageJsonSha256": "d8d5de8e70165199bf4fc46eb5758828d5206da35fe386e0ca4001f91e27e32f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/b4f9adb7c568904834d0dd6cc98d16c390d21ca32fc17ae7a267715269bd5529.txt",
+              "sha256": "b4f9adb7c568904834d0dd6cc98d16c390d21ca32fc17ae7a267715269bd5529",
+              "bytes": 552
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "robust-predicates",
+      "author": "Vladimir Agafonkin",
+      "homepage": "https://github.com/mourner/robust-predicates#readme",
+      "description": "Fast robust predicates for computational geometry",
+      "instances": [
+        {
+          "version": "3.0.3",
+          "license": "Unlicense",
+          "metadataLicense": "Unlicense",
+          "pnpmStoreKey": "robust-predicates@3.0.3",
+          "packageJsonSha256": "55881c0db678074120592e7de7cc2418c265e2ec6cbb51f9c02794db2ee20813",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd.txt",
+              "sha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd",
+              "bytes": 1210
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "roughjs",
+      "author": "Preet Shihn",
+      "homepage": "https://roughjs.com",
+      "description": "Create graphics using HTML Canvas or SVG with a hand-drawn, sketchy, appearance.",
+      "instances": [
+        {
+          "version": "4.6.6",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "roughjs@4.6.6",
+          "packageJsonSha256": "5e7a5b1b095c0f529236f758a579f9e21736745f7cca5ea413f680584d73915a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/dca9a392272606ac748ac0976a2a1133f14eef841c27beaa51a844d53c56a09d.txt",
+              "sha256": "dca9a392272606ac748ac0976a2a1133f14eef841c27beaa51a844d53c56a09d",
+              "bytes": 1068
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "rw",
+      "author": "Mike Bostock",
+      "homepage": "https://github.com/mbostock/rw",
+      "description": "Now stdin and stdout are files.",
+      "instances": [
+        {
+          "version": "1.3.3",
+          "license": "BSD-3-Clause",
+          "metadataLicense": "BSD-3-Clause",
+          "pnpmStoreKey": "rw@1.3.3",
+          "packageJsonSha256": "fab2990ee3291e24cc50dffc322ca1196d11ace53382e4d507020de599b03f40",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/e273680c43c2ab5bb3b50af28de6a08000b333396834db7bf6129cd6f130c9cd.txt",
+              "sha256": "e273680c43c2ab5bb3b50af28de6a08000b333396834db7bf6129cd6f130c9cd",
+              "bytes": 1429
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "safer-buffer",
+      "author": "Nikita Skovoroda",
+      "homepage": "https://github.com/ChALkeR/safer-buffer#readme",
+      "description": "Modern Buffer API polyfill without footguns",
+      "instances": [
+        {
+          "version": "2.1.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "safer-buffer@2.1.2",
+          "packageJsonSha256": "4247a3a63c45a6a7ced1557fe4dd9d2a163af4915d594b95e5867b69a53edb52",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/4bc935e71be198c67ddf3c2b5fddb195f6edc182bfc155a96a6db61b44b494b9.txt",
+              "sha256": "4bc935e71be198c67ddf3c2b5fddb195f6edc182bfc155a96a6db61b44b494b9",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sax",
+      "author": "Isaac Z. Schlueter",
+      "homepage": "https://github.com/isaacs/sax-js#readme",
+      "description": "An evented streaming XML parser in JavaScript",
+      "instances": [
+        {
+          "version": "1.2.1",
+          "license": "ISC",
+          "metadataLicense": "ISC",
+          "pnpmStoreKey": "sax@1.2.1",
+          "packageJsonSha256": "dd81034acb4d841e91c75f9ab7d005493607071cef1d7d93dcae1f95691355ca",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/3098be2717081cfe2b88a0faa221cb4f2326720cb8ce869199a9d6234f219319.txt",
+              "sha256": "3098be2717081cfe2b88a0faa221cb4f2326720cb8ce869199a9d6234f219319",
+              "bytes": 2011
+            },
+            {
+              "kind": "license",
+              "sourceName": "LICENSE-W3C.html",
+              "text": "texts/066b84cfd245e2ba8c6940aba7d63465c027550906301d8104be07cbb8398c46.txt",
+              "sha256": "066b84cfd245e2ba8c6940aba7d63465c027550906301d8104be07cbb8398c46",
+              "bytes": 11861
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shiki",
+      "author": "Pine Wu",
+      "homepage": "https://github.com/shikijs/shiki#readme",
+      "description": "A beautiful Syntax Highlighter.",
+      "instances": [
+        {
+          "version": "4.4.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "shiki@4.4.3",
+          "packageJsonSha256": "32193ba597df51030db4e977523f999014e837c5faff1743c9dff5f0f9eaa3cd",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee.txt",
+              "sha256": "7a9d8d01038aeacf9e5bcdabbddf2a7815200dce9fc1118468cc553e00ae3eee",
+              "bytes": 1121
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "space-separated-tokens",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/space-separated-tokens#readme",
+      "description": "Parse and stringify space separated tokens",
+      "instances": [
+        {
+          "version": "2.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "space-separated-tokens@2.0.2",
+          "packageJsonSha256": "ca188b0d34a0cfcfa025597058c3302401155788219f78682243a34f8e5092f1",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "standardwebhooks",
+      "author": "Standard Webhooks",
+      "homepage": "https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries/javascript",
+      "description": "Standard Webhooks for TypeScript",
+      "instances": [
+        {
+          "version": "1.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "standardwebhooks@1.0.0",
+          "packageJsonSha256": "bd74e59fd554715c321fef0be1a8fc301b5a188f6d1c090c583eeaa66b9e6b11",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "vendor/licenses/embedded/webjs-upstream/standardwebhooks-MIT.txt",
+              "text": "texts/7fc0e108ffa3c85ff70f06077588445b16a564da88aa4f4905dc3b3636a75536.txt",
+              "sha256": "7fc0e108ffa3c85ff70f06077588445b16a564da88aa4f4905dc3b3636a75536",
+              "bytes": 1078,
+              "provenance": "upstream-supplement",
+              "note": "npm artifact omits the license file; supplement frozen from standard-webhooks libraries/javascript/LICENSE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stringify-entities",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/stringify-entities#readme",
+      "description": "Serialize (encode) HTML character references",
+      "instances": [
+        {
+          "version": "4.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "stringify-entities@4.0.4",
+          "packageJsonSha256": "76ab255c4aa582d55d726e40a16910d1cef0d5fc4cf47018d4c957c695d2d341",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10.txt",
+              "sha256": "9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10",
+              "bytes": 1106
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "stylis",
+      "author": "Sultan Tarimo",
+      "homepage": "https://github.com/thysultan/stylis.js",
+      "description": "A Light–weight CSS Preprocessor",
+      "instances": [
+        {
+          "version": "4.4.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "stylis@4.4.0",
+          "packageJsonSha256": "cc5379e3eef2d7ea3d3a6c5732dd5d263609cbf32eaa3974b1a2e584e1c5091a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/88c579c6ee44b41137a21321190d177982e5b17d4fa1b83a4a2e3ea325a8fc9a.txt",
+              "sha256": "88c579c6ee44b41137a21321190d177982e5b17d4fa1b83a4a2e3ea325a8fc9a",
+              "bytes": 1078
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "temml",
+      "author": "",
+      "homepage": "https://temml.org",
+      "description": "TeX to MathML conversion in JavaScript.",
+      "instances": [
+        {
+          "version": "0.13.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "temml@0.13.4",
+          "packageJsonSha256": "6395e88aef9b66c2fcae7a0367d524cf3a35727d909b00a7d5d455705218ff3f",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/12b4e5592a12baaf50637881f2cb9d66667b26b8d51a73cd8f0d6bcefe176ab6.txt",
+              "sha256": "12b4e5592a12baaf50637881f2cb9d66667b26b8d51a73cd8f0d6bcefe176ab6",
+              "bytes": 1074
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tinyexec",
+      "author": "James Garbutt",
+      "homepage": "https://github.com/tinylibs/tinyexec#readme",
+      "description": "A minimal library for executing processes in Node",
+      "instances": [
+        {
+          "version": "1.3.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "tinyexec@1.3.0",
+          "packageJsonSha256": "1af9bca34246fe10d477b7528a00b1c4b8ff7c3bcdca2aeac740977c184fcef2",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/f95f668fe64081ddb4153b322e34fdd719b991285ed08177d5ad7133b7988d92.txt",
+              "sha256": "f95f668fe64081ddb4153b322e34fdd719b991285ed08177d5ad7133b7988d92",
+              "bytes": 1065
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "trim-lines",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/trim-lines#readme",
+      "description": "Remove spaces and tabs around line-breaks",
+      "instances": [
+        {
+          "version": "3.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "trim-lines@3.0.1",
+          "packageJsonSha256": "c279da1994b06098ed6f7fde2755c78c017e91e245c35bb4770232f116597c21",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10.txt",
+              "sha256": "9f084fac69d8cf1e6ce983ba5a3499c7695ed74a26ec625c38f0fd19fddd5e10",
+              "bytes": 1106
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ts-algebra",
+      "author": "Thomas Aribart",
+      "homepage": "https://github.com/ThomasAribart/ts-algebra#readme",
+      "description": "Types on steroids 💊",
+      "instances": [
+        {
+          "version": "2.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "ts-algebra@2.0.0",
+          "packageJsonSha256": "6c6f692e1a3ad9943c77b5fa4eb04b0f63cb708353c67dcc5d86b35b2f7e5c30",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/18a2bfd070b08bd1cc538c90f59989a9523e070e72fe9a9068593c3e82f44fa7.txt",
+              "sha256": "18a2bfd070b08bd1cc538c90f59989a9523e070e72fe9a9068593c3e82f44fa7",
+              "bytes": 1071
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ts-dedent",
+      "author": "Tamino Martinius",
+      "homepage": "https://github.com/tamino-martinius/node-ts-dedent#readme",
+      "description": "TypeScript package which smartly trims and strips indentation from multi-line strings",
+      "instances": [
+        {
+          "version": "2.3.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "ts-dedent@2.3.0",
+          "packageJsonSha256": "a801e4a43bbb717224ee7e1326dfc4dfacf4bb63a0abb71900a297c171a45de1",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE",
+              "text": "texts/eff13095d9d762c3bd9dda74370c81e2130c28f2691bc455603abf973bac25b9.txt",
+              "sha256": "eff13095d9d762c3bd9dda74370c81e2130c28f2691bc455603abf973bac25b9",
+              "bytes": 1073
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unist-util-is",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/unist-util-is#readme",
+      "description": "unist utility to check if a node passes a test",
+      "instances": [
+        {
+          "version": "6.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "unist-util-is@6.0.1",
+          "packageJsonSha256": "0838fa706c4cbda37f47ac4c915fab0b6be3c99aeeb81060d22ec6532fae6272",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/82974dbf2639d13edab95c32ed9cb6c0867ede272cd2e07ce47ce8548fe55c05.txt",
+              "sha256": "82974dbf2639d13edab95c32ed9cb6c0867ede272cd2e07ce47ce8548fe55c05",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unist-util-position",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/unist-util-position#readme",
+      "description": "unist utility to get the position of a node",
+      "instances": [
+        {
+          "version": "5.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "unist-util-position@5.0.0",
+          "packageJsonSha256": "dc3ad29ef3bd19907cbeeda81cf6ea872f15cfff319b4663c7206d16a2a1cf40",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf.txt",
+              "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unist-util-stringify-position",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/unist-util-stringify-position#readme",
+      "description": "unist utility to serialize a node, position, or point as a human readable location",
+      "instances": [
+        {
+          "version": "4.0.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "unist-util-stringify-position@4.0.0",
+          "packageJsonSha256": "2fb7e8fcbf4e701e62f07887bd9f16e699e29c87a19acd128c11788fb9e27c0e",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unist-util-visit",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/unist-util-visit#readme",
+      "description": "unist utility to visit nodes",
+      "instances": [
+        {
+          "version": "5.1.0",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "unist-util-visit@5.1.0",
+          "packageJsonSha256": "98bf89a2331cae3cb26b4ad27a1cc78cb0f00edb9a7534491b111a34423e9a8a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf.txt",
+              "sha256": "63cb98b3f6abfb3c3592c16f88253c1bdc834087bf52671e8ce5609e4eb693cf",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "unist-util-visit-parents",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/syntax-tree/unist-util-visit-parents#readme",
+      "description": "unist utility to recursively walk over nodes, with ancestral information",
+      "instances": [
+        {
+          "version": "6.0.2",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "unist-util-visit-parents@6.0.2",
+          "packageJsonSha256": "6b00f27056337866d9206719b72a62c299a11903cdf622f307c92059723845e1",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "uuid",
+      "author": "",
+      "homepage": "https://github.com/uuidjs/uuid#readme",
+      "description": "RFC9562 UUIDs",
+      "instances": [
+        {
+          "version": "14.0.1",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "uuid@14.0.1",
+          "packageJsonSha256": "c799ba49b586a7205ed6c0b6c1b06052118f6d0ed98cdad46af3f682658d5758",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "LICENSE.md",
+              "text": "texts/beaa6b04fb82e41dd2ad679e19e27953afb5999b1abbb455b6564e78ebfeb332.txt",
+              "sha256": "beaa6b04fb82e41dd2ad679e19e27953afb5999b1abbb455b6564e78ebfeb332",
+              "bytes": 1109
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vfile",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/vfile/vfile#readme",
+      "description": "Virtual file format for text processing",
+      "instances": [
+        {
+          "version": "6.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "vfile@6.0.3",
+          "packageJsonSha256": "359ca117da48c3c42c73b9032369a412c5ad3462549d85aba090461e35227745",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/05811400116ed61f1a7693b78fe8ca6598c155a12f3978e609db4df648a4cb3d.txt",
+              "sha256": "05811400116ed61f1a7693b78fe8ca6598c155a12f3978e609db4df648a4cb3d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vfile-message",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/vfile/vfile-message#readme",
+      "description": "vfile utility to create a virtual message",
+      "instances": [
+        {
+          "version": "4.0.3",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "vfile-message@4.0.3",
+          "packageJsonSha256": "407fa964ad59ce6c07cd50f0e6c77366744b952910a5bbb64def63a55bf6a82d",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb.txt",
+              "sha256": "dd1081884a92952802f4803110a6bb543acea9a814c786d58605b4c1219b5ebb",
+              "bytes": 1094
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "zwitch",
+      "author": "Titus Wormer",
+      "homepage": "https://github.com/wooorm/zwitch#readme",
+      "description": "Handle values based on a property",
+      "instances": [
+        {
+          "version": "2.0.4",
+          "license": "MIT",
+          "metadataLicense": "MIT",
+          "pnpmStoreKey": "zwitch@2.0.4",
+          "packageJsonSha256": "01d215553746b3bd19ae5b31cab656830d38e40b6edea656b9b18256916cda0a",
+          "files": [
+            {
+              "kind": "license",
+              "sourceName": "license",
+              "text": "texts/ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d.txt",
+              "sha256": "ca4662cb5d1b738fbe5350c0d5485ba11773b4b7208974082ae6e129a52d631d",
+              "bytes": 1099
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

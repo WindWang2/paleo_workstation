@@ -401,6 +401,10 @@ python3 tools/package_runtime_linux.py --verify-only build/paleo-portable
 
 两端包内的 `RUNTIME_SOURCES.json` 记录文件来源、大小和 SHA-256，
 `share/paleo/supply` 和 `share/paleo/licenses` 保留供货锁及许可。
+许可口径、copyleft 分析和当前外发阻断见 [docs/licensing.md](docs/licensing.md)。
+打包器会调用 `tools/check_release_licenses.py`：缺少必需许可文件或许可索引
+引用的证据文本/hash 不匹配总是失败；Data_service/SBM/MAMCL 等未闭环组件默认阻断正式包。`--allow-unlicensed` /
+`PALEO_ALLOW_UNLICENSED=1` 只用于内部诊断包，不产生外发授权。
 搬移到新路径后用 `--verify-only` 复验完整性、GIS 数据库和坐标变换。
 便携包包含 Pi 对话运行时。受控 Python 分析环境可单独部署。
 

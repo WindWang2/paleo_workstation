@@ -1,6 +1,18 @@
 The Office editor is built from ranuts/document v0.0.6, pinned by
-vendor/fetch-ranuts-document.sh. It includes the AGPL-3.0 OnlyOffice WASM
-editor. When distributing the editor, provide its corresponding source
-and retain its ONLYOFFICE attribution.
+vendor/fetch-ranuts-document.sh at commit
+82cb9f68617383c1b3a00865a5880069cbdf2d92:
 
 https://github.com/ranuts/document/tree/82cb9f68617383c1b3a00865a5880069cbdf2d92
+
+ranuts/document and the embedded OnlyOffice WASM/editor components are licensed
+under AGPL-3.0. When distributing the editor, provide the corresponding source
+for the pinned upstream, local integration/build scripts and modifications, and
+retain all copyright, license, logo, trademark and Appropriate Legal Notices.
+OnlyOffice GUI elements, illustrations, icons and technical text are also
+subject to CC BY-SA 4.0 as described in ONLYOFFICE-NOTICE.txt.
+
+Additional bundled-component evidence is distributed beside this file:
+SheetJS CE Apache-2.0 texts in this directory, decoded font evidence in
+../office-fonts/, and the conservative npm production-dependency license
+inventory in ../office-webjs/. Monaco Editor license and third-party notices
+remain in the editor payload's web-apps/vendor/monaco directories.

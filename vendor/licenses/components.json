@@ -1,0 +1,671 @@
+{
+  "schema": "paleo.component-license-inventory.v1",
+  "created": "2026-12-11",
+  "statusLegend": {
+    "conditional-redistribution": "License/notice evidence exists, but shipment is lawful only when the stated obligations and the artifact-level blockers are satisfied.",
+    "blocked-no-license": "No verifiable copyright license/grant; must not enter a formal outgoing artifact.",
+    "blocked-owner-decision": "License text exists or is partly known, but the owner/product/legal decision required by #967 is not recorded.",
+    "blocked-proprietary-unreviewed": "Contains proprietary or unresolved rows; must not enter a formal outgoing artifact.",
+    "needs-license-review": "Evidence is incomplete or internally uncertain; do not treat as cleared.",
+    "needs-owner-validation": "Redistribution depends on owner-controlled proprietary/toolchain/service terms.",
+    "excluded-current-closure": "Present in dependency supply or historical artifacts but intentionally filtered out of the current release closure; verify in fresh output.",
+    "service-use-restricted": "Remote service/data use restriction; not a bundled binary component.",
+    "service-use-conditional": "Remote service/data use requiring attribution and operational policy compliance; not a bundled binary component."
+  },
+  "detailedInventories": {
+    "osgeo4w": "vendor/licenses/osgeo4w/index.json",
+    "officeFonts": "vendor/licenses/office-fonts/index.json",
+    "officeWebJs": "vendor/licenses/office-webjs/index.json",
+    "mamclPython": "vendor/licenses/mamcl/index.json",
+    "appimageRuntime": "vendor/licenses/appimage-runtime/index.json"
+  },
+  "components": [
+    {
+      "id": "paleo-workstation",
+      "kind": "project",
+      "upstream": "https://github.com/WindWang2/paleo_workstation",
+      "version": "source tree",
+      "license": "AGPL-3.0-only",
+      "copyleft": "strong-copyleft",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "LICENSE",
+        "NOTICE.md"
+      ],
+      "notes": "Project license landed in #1176. Binary distribution must preserve notices and provide corresponding source under AGPL/GPL-family obligations."
+    },
+    {
+      "id": "data-service",
+      "kind": "static-linked-submodule",
+      "upstream": "https://github.com/changyanyanchang/Data_service",
+      "version": "7d39f4c7495cc05fcce99c31103caf65a30b2a59",
+      "license": "NOASSERTION",
+      "copyleft": "",
+      "releaseStatus": "blocked-no-license",
+      "modifications": "Pinned submodule is clean at the recorded commit; host build embeds it through add_subdirectory.",
+      "evidence": [
+        "vendor/Data_service/THIRD_PARTY_NOTICES.md"
+      ],
+      "notes": "No LICENSE/COPYING upstream, including current main as checked on 2026-12-11. Statically linked into paleo binaries, so its absence is a release blocker even though it does not appear as a DLL/SO dependency."
+    },
+    {
+      "id": "sbm",
+      "kind": "static-linked-vendored-source",
+      "upstream": "https://github.com/changyanyanchang/Seismic-Body-Management",
+      "version": "aae56c77f8233e206523717ad8fdd854b3a5156e",
+      "license": "NOASSERTION",
+      "copyleft": "",
+      "releaseStatus": "blocked-no-license",
+      "modifications": "Extensive local patches are enumerated in vendor/sbm/PATCHES.md.",
+      "evidence": [
+        "vendor/sbm/README.md",
+        "vendor/sbm/PATCHES.md"
+      ],
+      "notes": "Upstream publishes no top-level license. The code is compiled into paleo_sbm and therefore into shipped executables."
+    },
+    {
+      "id": "segyio",
+      "kind": "static-linked-vendored-source",
+      "upstream": "https://github.com/equinor/segyio",
+      "version": "v2.0.0-alpha.1",
+      "license": "LGPL-3.0-or-later",
+      "copyleft": "weak-copyleft",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Local overflow/provenance patches in vendor/segyio/PATCHES.md.",
+      "evidence": [
+        "vendor/segyio/License.md",
+        "vendor/segyio/PATCHES.md"
+      ],
+      "notes": "Exact-version PyPI metadata exposes LGPL-3.0-or-later; local License.md is the LGPL-3.0 text. Combined-work/source notices must be preserved."
+    },
+    {
+      "id": "glm",
+      "kind": "header-only-vendored-source",
+      "upstream": "https://github.com/g-truc/glm",
+      "version": "1.1.0",
+      "license": "MIT OR LicenseRef-Happy-Bunny",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/glm/copying.txt"
+      ],
+      "notes": "Upstream offers a choice of MIT or Happy Bunny license. The paleo inventory uses the permissive MIT path but ships the complete upstream copying.txt."
+    },
+    {
+      "id": "saribbon",
+      "kind": "static-linked-vendored-source",
+      "upstream": "https://github.com/czyt1988/SARibbon",
+      "version": "v2.9.5 / a21d30c2a8495da92c7db3adcdc124699b0f2a60",
+      "license": "MIT",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Only upstream amalgamated SARibbon.h/SARibbon.cpp are vendored; build configuration documented in README.",
+      "evidence": [
+        "vendor/saribbon/README.md",
+        "vendor/saribbon/LICENSE"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "qgis-attribute-table",
+      "kind": "static-linked-vendored-source",
+      "upstream": "https://github.com/qgis/QGIS",
+      "version": "final-4_2_2",
+      "license": "GPL-2.0-or-later",
+      "copyleft": "strong-copyleft",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Embedding changes are described in vendor/qgis_attribute_table/README.md.",
+      "evidence": [
+        "vendor/qgis_attribute_table/README.md",
+        "vendor/qgis_attribute_table/COPYING"
+      ],
+      "notes": "This is a strong-copyleft QGIS application/gui source subset compiled into paleo."
+    },
+    {
+      "id": "delaunator-cpp",
+      "kind": "header-only-vendored-source",
+      "upstream": "https://github.com/delfrrr/delaunator-cpp",
+      "version": "c1521f6e879881232dcddabd6c2ddb6187e8714b",
+      "license": "MIT",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Only include/delaunator.hpp is used, without local modifications.",
+      "evidence": [
+        "vendor/Data_service/vendor/delaunator/LICENSE",
+        "vendor/Data_service/vendor/delaunator/NOTICE.txt",
+        "vendor/Data_service/vendor/delaunator/THIRD-PARTY-NOTICES"
+      ],
+      "notes": "Header SHA-256 c32873a9416d925f348bc559d87ea028238b9dba7db3bac052cb1460ac9fa25d. It is a C++ port of mapbox/delaunator (ISC)."
+    },
+    {
+      "id": "paleo-io-ziparchive",
+      "kind": "static-linked-source-copy",
+      "upstream": "https://github.com/WindWang2/paleo_workstation",
+      "version": "integration baseline 71881c2 / paleo_workstation-sync-20261027",
+      "license": "AGPL-3.0-only (as part of paleo_workstation); historical copy carried no separate license",
+      "copyleft": "strong-copyleft",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Namespace changed to paleo::data::zip in Data_service to avoid collisions.",
+      "evidence": [
+        "vendor/Data_service/vendor/paleo_io/NOTICE.txt"
+      ],
+      "notes": "Treated as project-owned code rather than a third-party license grant. Its provenance is preserved because the historical copy predates the root license cleanup."
+    },
+    {
+      "id": "freexl",
+      "kind": "shared-runtime",
+      "upstream": "https://www.gaia-gis.it/fossil/freexl/index",
+      "version": "2.0.0",
+      "license": "MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later",
+      "copyleft": "weak-or-strong-copyleft-choice",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Windows/compat patch is shipped as spreadsheet_compat.patch.",
+      "evidence": [
+        "vendor/Data_service/vendor/freexl/NOTICE.txt",
+        "vendor/Data_service/vendor/freexl/LGPL-2.1.txt",
+        "vendor/Data_service/vendor/freexl/spreadsheet_compat.patch",
+        "vendor/Data_service/vendor/freexl/freexl-2.0.0/COPYING"
+      ],
+      "notes": "The tri-license gives an LGPL path suitable for the combined copyleft distribution; notices and modification evidence are mandatory."
+    },
+    {
+      "id": "zstd",
+      "kind": "linked-library",
+      "upstream": "https://github.com/facebook/zstd",
+      "version": "1.5.7",
+      "license": "BSD-3-Clause OR GPL-2.0-only",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/embedded/zstd/LICENSE",
+        "vendor/licenses/embedded/zstd/COPYING",
+        "vendor/manifest.json"
+      ],
+      "notes": "paleo uses the library under the BSD-3-Clause path; both upstream texts ship because the upstream project is dual-licensed."
+    },
+    {
+      "id": "onnxruntime",
+      "kind": "shared-runtime",
+      "upstream": "https://github.com/microsoft/onnxruntime",
+      "version": "1.30.0 / f2c39fe2f838cf35ce7da92824f5a5e3ee6e88a7",
+      "license": "MIT",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/manifest.json",
+        "vendor/onnxruntime/LICENSE (when vendored)",
+        "vendor/onnxruntime/ThirdPartyNotices.txt (when vendored)"
+      ],
+      "notes": "NuGet archive SHA-256 30df119bd9164eaa187666d93147448fdd4a9a1a3caf83f1505daf7af2d1c5d2. ThirdPartyNotices is large and must ship with the DLL/SO."
+    },
+    {
+      "id": "opencl-headers-loader",
+      "kind": "linked-library",
+      "upstream": "https://github.com/KhronosGroup/OpenCL-ICD-Loader",
+      "version": "2026.05.29",
+      "license": "Apache-2.0",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/opencl-source.lock.json",
+        "OSGeo4W share/doc/paleo-opencl/headers-LICENSE",
+        "OSGeo4W share/doc/paleo-opencl/loader-LICENSE"
+      ],
+      "notes": "OpenCL.dll is staged explicitly on Windows. The license evidence is in the managed prefix and copied through share/doc license material."
+    },
+    {
+      "id": "pdal-arrow-plugins",
+      "kind": "compiled-plugin",
+      "upstream": "https://github.com/PDAL/PDAL",
+      "version": "2.10.0 / bfe12d25949e3c10f6856a5665cd85d593cecdfb",
+      "license": "BSD-3-Clause AND MIT (nlohmann/json)",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "Plugin source/patch inputs are pinned in vendor/pdal-arrow-source.lock.json.",
+      "evidence": [
+        "vendor/pdal-arrow-source.lock.json",
+        "vendor/patches/pdal-arrow-notices.txt"
+      ],
+      "notes": "Binary runtime pieces come from OSGeo4W; exact runtime mapping is in osgeo4w-runtime-map.json."
+    },
+    {
+      "id": "pi-agent-runtime",
+      "kind": "bundled-runtime",
+      "upstream": "https://github.com/earendil-works/pi",
+      "version": "core 1.5.2 / c3cc91632d0a1950fb122605b190233f2aa0006e",
+      "license": "MIT",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/pi/source.lock.json",
+        "packaged libexec/pi-agent/generations/*/licenses/pi/LICENSE.txt"
+      ],
+      "notes": "Runtime version pi-core-1.5.2-c3cc91632d0a-node-22.23.5-a2. Hashes and generated bundle provenance are pinned."
+    },
+    {
+      "id": "node-runtime",
+      "kind": "bundled-runtime",
+      "upstream": "https://nodejs.org/",
+      "version": "22.23.5",
+      "license": "MIT AND LicenseRef-Node-third-party-composite",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/pi/source.lock.json",
+        "packaged libexec/pi-agent/generations/*/licenses/node/LICENSE.txt"
+      ],
+      "notes": "Node LICENSE.txt contains required third-party notices. Official SHA256 metadata is pinned; signature verification is currently false in source.lock.json."
+    },
+    {
+      "id": "esbuild",
+      "kind": "bundled-build/runtime-tool",
+      "upstream": "https://github.com/evanw/esbuild",
+      "version": "0.28.2",
+      "license": "MIT",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/pi/source.lock.json",
+        "packaged libexec/pi-agent/generations/*/licenses/third-party/esbuild.LICENSE.md"
+      ],
+      "notes": "Used in the pinned pi runtime generation."
+    },
+    {
+      "id": "typebox",
+      "kind": "bundled-javascript-dependency",
+      "upstream": "https://github.com/sinclairzx81/typebox",
+      "version": "as pinned by pi package-lock",
+      "license": "MIT",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/pi/source.lock.json",
+        "packaged libexec/pi-agent/generations/*/licenses/third-party/THIRD_PARTY_NOTICES/typebox-LICENSE"
+      ],
+      "notes": "Transitive pi runtime notice is already generated into each runtime generation."
+    },
+    {
+      "id": "project-fonts",
+      "kind": "embedded-resource-fonts",
+      "upstream": "https://github.com/IBM/plex plus Google Noto/JetBrains Mono",
+      "version": "IBM Plex Sans SC 1.1.0; other files as vendored",
+      "license": "OFL-1.1",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "resources/fonts/README.md",
+        "resources/fonts/OFL.txt",
+        "resources/fonts/OFL-IBMPlex.txt",
+        "resources/fonts/ibm-plex.lock.json"
+      ],
+      "notes": "IBM Plex pinned commit 71f558992315a12ca1f06a2215d57962a1992162. Noto/JetBrains exact file provenance is weaker than IBM; improve lock data if these files are updated."
+    },
+    {
+      "id": "ranuts-document-editor",
+      "kind": "bundled-web-editor",
+      "upstream": "https://github.com/ranuts/document",
+      "version": "v0.0.6 / 82cb9f68617383c1b3a00865a5880069cbdf2d92",
+      "license": "AGPL-3.0",
+      "copyleft": "strong-copyleft-network",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/office-editor-required.txt",
+        "vendor/office-editor-NOTICE.txt",
+        "vendor/ONLYOFFICE-AGPL-3.0.txt",
+        "vendor/ONLYOFFICE-NOTICE.txt"
+      ],
+      "notes": "Upstream package metadata and LICENSE identify AGPL-3.0. Shipment is conditional on preserving AGPL/ONLYOFFICE notices, Section 7 logo/trademark constraints, corresponding source, and clearing the separate font/Web-JS review rows."
+    },
+    {
+      "id": "onlyoffice-x2t-wasm",
+      "kind": "bundled-wasm-component",
+      "upstream": "https://github.com/cryptpad/onlyoffice-x2t-wasm",
+      "version": "as pinned inside ranuts/document v0.0.6",
+      "license": "AGPL-3.0 plus upstream NOTICE constraints",
+      "copyleft": "strong-copyleft-network",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/ONLYOFFICE-AGPL-3.0.txt",
+        "vendor/ONLYOFFICE-NOTICE.txt",
+        "vendor/ONLYOFFICE-FONT-LICENSES.md"
+      ],
+      "notes": "The built dist payload contains no license files itself; this repository freezes surrounding evidence. Shipment is conditional on retaining ONLYOFFICE marks/legal notices, supplying corresponding source, and clearing the separate font/Web-JS review rows."
+    },
+    {
+      "id": "onlyoffice-fonts",
+      "kind": "bundled-font-closure",
+      "upstream": "multiple upstream font projects",
+      "version": "as shipped by ranuts/document v0.0.6",
+      "license": "OFL/GPL-font-exception/Ubuntu/IPA/Liberation/other mixed; several review-needed rows",
+      "copyleft": "",
+      "releaseStatus": "needs-license-review",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/office-fonts/index.json",
+        "vendor/licenses/office-fonts/texts"
+      ],
+      "notes": "209 catalog faces in 203 files plus 2 ran-fonts assets. Counts include 10 unclear embedded-evidence files and multiple GPL-family rows requiring exact license/exception review. The upstream claim that fonts are open is not sufficient clearance."
+    },
+    {
+      "id": "sheetjs-ce",
+      "kind": "bundled-javascript-library",
+      "upstream": "https://sheetjs.com/ / https://github.com/SheetJS/sheetjs",
+      "version": "0.20.1 (embedded in ranuts/document v0.0.6)",
+      "license": "Apache-2.0",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "No local modification is recorded; the minified upstream artifact is bundled as libs/sheetjs/xlsx.full.min.js.",
+      "evidence": [
+        "vendor/licenses/embedded/sheetjs/LICENSE",
+        "vendor/licenses/embedded/sheetjs/ATTRIBUTION.txt"
+      ],
+      "notes": "Bundled file SHA-256 d39b727e9d4d07fd5768bd0dead5f39590921dfda5ac9f6442adbad122d9f958. The artifact preserves a SheetJS copyright header; the Apache-2.0 text and attribution are shipped centrally because the dist file does not carry the full license."
+    },
+    {
+      "id": "monaco-editor",
+      "kind": "bundled-javascript-editor-component",
+      "upstream": "https://github.com/microsoft/monaco-editor",
+      "version": "as shipped inside ranuts/document v0.0.6; exact upstream version not yet inventoried",
+      "license": "MIT AND LicenseRef-Monaco-third-party-composite",
+      "copyleft": "",
+      "releaseStatus": "needs-license-review",
+      "modifications": "",
+      "evidence": [
+        "docs/licensing.md",
+        "vendor/ONLYOFFICE-NOTICE.txt"
+      ],
+      "notes": "The office payload carries web-apps/vendor/monaco/monaco/LICENSE and ThirdPartyNotices.txt (and the monaco-for-ie copies). Exact version correspondence and completeness of those notices still need review."
+    },
+    {
+      "id": "office-web-js-runtime",
+      "kind": "bundled-javascript-dependency-closure",
+      "upstream": "ranui/ranuts/@khmyznikov/pwa-install and their transitive runtime dependencies",
+      "version": "as pinned by ranuts/document v0.0.6 pnpm-lock.yaml",
+      "license": "MIT/ISC/BSD/Apache/MPL-or-Apache/Unlicense mixed plus one LGPL-2.1+ row",
+      "copyleft": "weak-copyleft",
+      "releaseStatus": "needs-license-review",
+      "modifications": "Vite/rollup tree-shakes and minifies the upstream web runtime into the ranuts/document dist payload.",
+      "evidence": [
+        "vendor/fetch-ranuts-document.sh",
+        "tools/build_office_webjs_license_index.py",
+        "vendor/licenses/embedded/webjs-upstream/README.md",
+        "vendor/licenses/office-webjs/index.json",
+        "vendor/licenses/office-webjs/texts",
+        "docs/licensing.md"
+      ],
+      "notes": "Conservative production-dependency superset: 199 package names / 207 exact instances, with 115 deduplicated license/notice evidence texts frozen from the pinned upstream node_modules. Two instances (@lit-labs/ssr-dom-shim and standardwebhooks) omit package-root license files in their npm artifacts, so frozen upstream license supplements are used and explicitly marked; nested notices and the exact tree-shaken subset still need review, and LGPL jschardet keeps corresponding-source/replacement obligations. Do not treat this closure as cleared until those rows are resolved."
+    },
+    {
+      "id": "mamcl",
+      "kind": "bundled-external-python-tool",
+      "upstream": "third-party delivered archive",
+      "version": "W04_v0.2.1_20260924",
+      "license": "NOASSERTION",
+      "copyleft": "",
+      "releaseStatus": "blocked-no-license",
+      "modifications": "",
+      "evidence": [
+        "vendor/mamcl/NOTICE.md",
+        "vendor/licenses/mamcl/index.json",
+        "vendor/mamcl/MAMCL_software_W04_v0.2.1_20260924.zip"
+      ],
+      "notes": "ZIP SHA-256 5650a172ce3054da17e9703c38822d85625843c9db4ce6d56b292017dfb8ce5a. 75 archive entries contain no LICENSE/COPYING/NOTICE."
+    },
+    {
+      "id": "mamcl-python-dependencies",
+      "kind": "python-wheel-closure",
+      "upstream": "PyPI packages in MAMCL requirements lock",
+      "version": "locked universal requirements, 64 packages",
+      "license": "mixed BSD/MIT/Apache/PSF plus NVIDIA proprietary/NOASSERTION rows",
+      "copyleft": "",
+      "releaseStatus": "blocked-proprietary-unreviewed",
+      "modifications": "",
+      "evidence": [
+        "vendor/mamcl/MAMCL_software_W04_v0.2.1_20260924.requirements.lock",
+        "vendor/licenses/mamcl/index.json"
+      ],
+      "notes": "At least 16 CUDA/NVIDIA rows are proprietary or NOASSERTION. AppImage venv bundling physically distributes these wheels; metadata corrections for initial scan errors are documented in index.json."
+    },
+    {
+      "id": "osgeo4w-windows-closure",
+      "kind": "binary-dependency-closure",
+      "upstream": "https://download.osgeo.org/osgeo4w/v2",
+      "version": "versions in vendor/osgeo4w-offline.lock.json",
+      "license": "mixed; see per-package expressions",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/osgeo4w/index.json",
+        "vendor/licenses/osgeo4w/texts",
+        "generated share/paleo/licenses/osgeo4w-runtime-map.json"
+      ],
+      "notes": "116 pinned packages are inventoried. The copied pre-change Windows baseline mapped to 61 runtime packages after excluding license payload pseudo-files; new SQLite-only filtering should remove oci/libmysql/qt6-oci. A fresh package must regenerate and verify the exact map."
+    },
+    {
+      "id": "qt6",
+      "kind": "framework-closure",
+      "upstream": "https://www.qt.io/",
+      "version": "OSGeo4W 6.11.3-1 on Windows; Linux locked distro version",
+      "license": "LGPL/GPL/commercial module-dependent plus QtWebEngine/Chromium composite",
+      "copyleft": "mixed-copyleft",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/osgeo4w/index.json",
+        "Qt SPDX SBOMs copied when available",
+        "Linux share/doc/*/copyright files"
+      ],
+      "notes": "QtWebEngine/Chromium has many nested licenses. SBOM/copyright evidence is necessary but source-correspondence documentation remains a compliance task."
+    },
+    {
+      "id": "qgis",
+      "kind": "embedded-gis-framework",
+      "upstream": "https://github.com/qgis/QGIS",
+      "version": "4.2.3 runtime; qgis_attribute_table final-4_2_2 subset",
+      "license": "GPL-2.0-or-later plus data/license composites",
+      "copyleft": "strong-copyleft",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/osgeo4w/index.json",
+        "share/paleo/licenses/qgis LICENSE/COPYING",
+        "superbuild source-build/qgis evidence"
+      ],
+      "notes": "Strong copyleft is compatible in direction with AGPL-3.0-only project distribution, but corresponding-source/source-offer text must be explicit."
+    },
+    {
+      "id": "msvc-runtime",
+      "kind": "system-runtime-redistributable",
+      "upstream": "https://learn.microsoft.com/visualstudio/",
+      "version": "OSGeo4W msvcrt2019 package / Visual Studio 2019+ runtime files",
+      "license": "LicenseRef-Microsoft-VisualCpp-Runtime",
+      "copyleft": "",
+      "releaseStatus": "needs-owner-validation",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/osgeo4w/index.json",
+        "vendor/licenses/osgeo4w/texts"
+      ],
+      "notes": "msvcp140*, vcomp140 and vcruntime140* are copied into the Windows closure. Redistribution depends on Microsoft Visual Studio redistributable terms and the producing organization holding the required license/rights."
+    },
+    {
+      "id": "oracle-instant-client",
+      "kind": "database-client-library",
+      "upstream": "https://www.oracle.com/database/technologies/instant-client.html",
+      "version": "OSGeo4W oci 21.13-1",
+      "license": "LicenseRef-Oracle-Free-Use-Terms-and-Conditions",
+      "copyleft": "",
+      "releaseStatus": "excluded-current-closure",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/osgeo4w/index.json",
+        "vendor/licenses/osgeo4w/texts"
+      ],
+      "notes": "Historical baseline contained oci.dll/qsqloci.dll. Current packagers copy only qsqlite/libqsqlite, so Oracle should be absent from fresh artifacts; verify the generated runtime map before release."
+    },
+    {
+      "id": "mysql-client",
+      "kind": "database-client-library",
+      "upstream": "https://www.mysql.com/",
+      "version": "OSGeo4W libmysql pinned version",
+      "license": "GPL-2.0-only WITH Universal-FOSS-exception-1.0",
+      "copyleft": "",
+      "releaseStatus": "excluded-current-closure",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/osgeo4w/index.json",
+        "vendor/licenses/osgeo4w/texts"
+      ],
+      "notes": "Historical baseline contained libmysql.dll/qsqlmysql.dll. Current SQLite-only plugin filtering should remove this client closure."
+    },
+    {
+      "id": "linux-deb-closure",
+      "kind": "binary-dependency-closure",
+      "upstream": "Ubuntu/Debian/QGIS deb repositories",
+      "version": "versions in vendor/deb-closure.lock or superbuild/debian13-base.lock",
+      "license": "mixed per-package licenses",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/deb-closure.lock",
+        "vendor/superbuild/debian13-base.lock",
+        "packaged share/paleo/licenses/deb/*/copyright"
+      ],
+      "notes": "The prior inspection found 915 deb rows in the locked closure. Debian copyright files are copied per package into release trees; they are the detailed license inventory for this closure."
+    },
+    {
+      "id": "superbuild-source-closure",
+      "kind": "source-built-dependency-closure",
+      "upstream": "upstream zlib/zstd/sqlite/geos/proj/gdal/qgis plus Debian base packages",
+      "version": "versions in vendor/superbuild locks/CMakeLists.txt",
+      "license": "mixed per-project licenses",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/superbuild/CMakeLists.txt",
+        "vendor/superbuild/install-upstream-licenses.cmake",
+        "packaged share/paleo/licenses/source-build"
+      ],
+      "notes": "New license-harvest steps have not yet been build-validated on Linux x86_64 in this worktree."
+    },
+    {
+      "id": "ca-certificates",
+      "kind": "runtime-data",
+      "upstream": "Debian ca-certificates / Mozilla root store",
+      "version": "pinned in vendor/runtime-ca-certificates.lock.json",
+      "license": "MPL-2.0 plus Debian packaging notices",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/runtime-ca-certificates.lock.json",
+        "packaged share/paleo/licenses/ca-certificates/copyright"
+      ],
+      "notes": "Linux package uses Debian ca-certificates. Windows actually ships Qt apps/qt6/certs/rootcerts.pem and the OSGeo4W package member map attributes it to qca-qt6; the qca row now records MPL-2.0 for that PEM."
+    },
+    {
+      "id": "appimage-runtime",
+      "kind": "appimage-bootstrap-runtime",
+      "upstream": "https://github.com/AppImage/type2-runtime",
+      "version": "release 20251108 / binary SHA-256 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
+      "license": "LicenseRef-AppImage-runtime-composite",
+      "copyleft": "",
+      "releaseStatus": "needs-license-review",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/appimage-runtime/index.json",
+        "vendor/licenses/appimage-runtime/LICENSE",
+        "tools/make_appimage.sh"
+      ],
+      "notes": "Upstream LICENSE lists statically linked musl, libfuse, squashfuse, zstd and zlib license references. The release build also uses Alpine package versions not represented by a complete SBOM; exact nested-license correspondence needs further review."
+    },
+    {
+      "id": "proj-epsg-data",
+      "kind": "runtime-geodetic-data",
+      "upstream": "https://epsg.org/",
+      "version": "as pinned in PROJ runtime data",
+      "license": "MIT-style PROJ AND LicenseRef-EPSG-Terms-of-Use",
+      "copyleft": "",
+      "releaseStatus": "conditional-redistribution",
+      "modifications": "",
+      "evidence": [
+        "vendor/licenses/osgeo4w/index.json",
+        "vendor/licenses/osgeo4w/texts",
+        "share/proj/proj.db"
+      ],
+      "notes": "EPSG terms restrict profit ascribed to the dataset itself and require attribution/term compliance. Product pricing/distribution posture should be reviewed before commercial release."
+    },
+    {
+      "id": "esri-online-basemaps",
+      "kind": "remote-map-service",
+      "upstream": "https://www.esri.com/",
+      "version": "service current at runtime",
+      "license": "Esri master agreement / ArcGIS Online access-use constraints",
+      "copyleft": "",
+      "releaseStatus": "service-use-restricted",
+      "modifications": "",
+      "evidence": [
+        "src/qgis/onlinebasemap.cpp",
+        "src/workflow/geologicalexport.cpp"
+      ],
+      "notes": "The application streams tiles for display and records attribution; dataexportwriter explicitly does not download tiles into exports. Offline MBTiles import is user-supplied. Systematic harvesting/redistribution is not licensed by this inventory."
+    },
+    {
+      "id": "openstreetmap-basemap",
+      "kind": "remote-map-service",
+      "upstream": "https://operations.osmfoundation.org/policies/tiles/",
+      "version": "service current at runtime",
+      "license": "ODbL data plus OSM tile usage policy",
+      "copyleft": "",
+      "releaseStatus": "service-use-conditional",
+      "modifications": "",
+      "evidence": [
+        "src/qgis/onlinebasemap.cpp"
+      ],
+      "notes": "Application attribution is present and comments say no bulk prefetch. Service policy compliance is operational, not a copyright redistribution grant for bundled tiles."
+    },
+    {
+      "id": "opentopomap-basemap",
+      "kind": "remote-map-service",
+      "upstream": "https://opentopomap.org/about",
+      "version": "service current at runtime",
+      "license": "CC-BY-SA style attribution plus OSM data terms",
+      "copyleft": "",
+      "releaseStatus": "service-use-conditional",
+      "modifications": "",
+      "evidence": [
+        "src/qgis/onlinebasemap.cpp"
+      ],
+      "notes": "Remote service only; no tiles are bundled by paleo."
+    },
+    {
+      "id": "nasa-gibs-basemaps",
+      "kind": "remote-map-service",
+      "upstream": "https://nasa-gibs.github.io/gibs-api-docs/",
+      "version": "service current at runtime",
+      "license": "NASA data use guidance/acknowledgement terms",
+      "copyleft": "",
+      "releaseStatus": "service-use-conditional",
+      "modifications": "",
+      "evidence": [
+        "src/qgis/onlinebasemap.cpp"
+      ],
+      "notes": "Remote service only; attribution is encoded in the source table."
+    }
+  ]
+}

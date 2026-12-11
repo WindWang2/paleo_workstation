@@ -26,6 +26,23 @@ vendor/fetch-ranuts-document.sh text eol=lf
 /vendor/osgeo4w-offline.lock.json text eol=lf
 /vendor/opencl-source.lock.json text eol=lf
 /vendor/pdal-arrow-source.lock.json text eol=lf
+# License inventories hash upstream evidence byte-for-byte; Git must not normalize
+# the frozen license/notice texts or the hashes become platform-dependent. Keep
+# evidence payloads binary-safe, normalize project-authored indexes/docs to LF,
+# and disable whitespace repair/checks only for verbatim upstream evidence.
+/vendor/licenses/** -text
+/vendor/licenses/**/*.json text eol=lf
+/vendor/licenses/**/*.md text eol=lf
+/vendor/licenses/**/texts/*.txt -whitespace
+/vendor/licenses/appimage-runtime/LICENSE -whitespace
+/vendor/licenses/embedded/sheetjs/LICENSE -whitespace
+/vendor/licenses/embedded/sheetjs/ATTRIBUTION.txt -whitespace
+/vendor/licenses/embedded/webjs-upstream/*.txt -whitespace
+/vendor/licenses/embedded/zstd/LICENSE -whitespace
+/vendor/licenses/embedded/zstd/COPYING -whitespace
+/vendor/ONLYOFFICE-*.txt -text -whitespace
+/vendor/ONLYOFFICE-FONT-LICENSES.md -text
+/vendor/CC-BY-SA-4.0.txt -text -whitespace
 # Unified diff uses a single space for an empty context line.
 /vendor/patches/pdal-arrow26.patch text eol=lf whitespace=-blank-at-eol
 /tools/paleo-portable-linux.sh text eol=lf

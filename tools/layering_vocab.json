@@ -17,7 +17,10 @@
     "持久化不得 include 导入编排头。未声明角色的文件不因此变红。",
     "paleo_data 不是 src 顶层模块。直接 include paleo_data/ 的文件冻结在",
     "tools/paleo-data-include-baseline.txt（只缩不涨）；paleo_data_include_whitelist",
-    "只放已裁决的永久豁免，空表 = 无豁免。"
+    "只放已裁决的永久豁免，空表 = 无豁免。",
+    "现册 1 条（2026-12-11）：services/vdbgateway.cpp——VDB 引擎网关，Paleo 唯一直接使用",
+    "Data_service 引擎（Paleo::vdb_exchange）头的文件；引擎类型不出这个 .cpp，其余代码只看",
+    "domain/vdbtypes.h 的纯数据。"
   ],
   "layers": {
     "domain": "数据",
@@ -72,5 +75,5 @@
     "持久化": ["dataimportservice.h", "ingestplan.h"],
     "导入编排": []
   },
-  "paleo_data_include_whitelist": []
+  "paleo_data_include_whitelist": ["src/services/vdbgateway.cpp"]
 }

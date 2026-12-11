@@ -7,6 +7,7 @@ endif()
 
 add_library(paleo_services_vdb STATIC)
 target_sources(paleo_services_vdb PRIVATE
+  src/services/vdbgateway.cpp
   src/services/vdbsettings.cpp)
 
 target_include_directories(paleo_services_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -23,3 +24,8 @@ target_link_libraries(paleo_services_vdb
 target_link_libraries(paleo_services PUBLIC paleo_services_vdb)
 
 add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
+
+# 契约测试默认起仓库钉住的模拟器子模块；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
+add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb)
+target_compile_definitions(tst_vdbgateway_contract PRIVATE
+  PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")

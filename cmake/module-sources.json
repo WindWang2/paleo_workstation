@@ -1335,6 +1335,7 @@
         "paleo_ui_seismic",
         "paleo_ui_shortcuts",
         "paleo_ui_theme",
+        "paleo_ui_vdb",
         "paleo_ui_wellsection",
         "paleo_workflow"
       ]
@@ -1465,6 +1466,25 @@
       ],
       "links": [
         "Qt6::Widgets"
+      ]
+    },
+    "paleo_ui_vdb": {
+      "sources": [
+        "src/ui/vdb/vdbconnectiondialog.cpp",
+        "src/ui/vdb/vdbconnectiondialog.h",
+        "src/ui/vdb/vdbdownloadpage.cpp",
+        "src/ui/vdb/vdbdownloadpage.h",
+        "src/ui/vdb/vdbdownloadpage_datasets.cpp",
+        "src/ui/vdb/vdberrortext.cpp",
+        "src/ui/vdb/vdberrortext.h",
+        "src/ui/vdb/vdbexchangepanel.cpp",
+        "src/ui/vdb/vdbexchangepanel.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_ui_theme",
+        "paleo_workflow_vdb"
       ]
     },
     "paleo_ui_wellsection": {

@@ -52,6 +52,8 @@ public:
   int ticketRequests = 0;
   int pageRequests = 0;
   int catalogRequests = 0;      // 上传前取“可上传的数据集目录”的次数
+  int resourceRequests = 0;     // 下载资源清单查询次数
+  QJsonObject lastResourceQuery;
   int submitPosts = 0;          // 平台收到的提交次数
   QStringList ticketsSeen;      // 平台请求带来的票据，按先后
   QString fault;                // 桩遇到的不合预期的请求；用例断言它为空
@@ -160,6 +162,13 @@ private:
     if (path == QLatin1String("/vdb/resource/modelResources")) {
       ++catalogRequests;
       return reply(200, "OK", ok(uploadCatalog()));
+    }
+    if (path == QLatin1String("/vdb/exchange/getResourceList")) {
+      ++resourceRequests;
+      lastResourceQuery = body;
+      return reply(200, "OK",
+                   ok(QJsonObject{{"current", body.value("current").toInt(1)},
+                                  {"total", 0}, {"records", QJsonArray()}}));
     }
     if (path == QLatin1String("/vdb/exchange/saveResourceList")) {
       ++submitPosts;
@@ -333,6 +342,7 @@ private slots:
   void unknownSubmissionOutcomeIsNotResent();
   void entryEnabledOnlyChangeKeepsTheConnection();
   void pageTotalIsPassedThrough();
+  void resourceQueryForwardsSourceAndObjects();
   void cancelCheckSetDuringACallLeavesTheCallAlone();
   void callMadeDuringACallIsRefused();
   void fieldRulesComeFromTheCatalogue();
@@ -542,6 +552,29 @@ void TestVdbGatewayContract::pageTotalIsPassedThrough() {
   QCOMPARE(total, 7);
   QVERIFY(areas.isEmpty()); // 这一页没有行，总条数照样报出来
   QVERIFY2(!gateway.workAreas(1, 20, &areas).has(), "without the total pointer");
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 下载清单的来源软件与对象列表必须原样映射到 Data_service 线格式。
+void TestVdbGatewayContract::resourceQueryForwardsSourceAndObjects() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  stub.expiredTickets = 0;
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  VdbResourceQuery query;
+  query.bot = "well";
+  query.typeIds = {"type-1", "type-2"};
+  query.source = "paleo-vdb-stub";
+  query.bos = {"BO-A", "BO-B"};
+  QVector<VdbResource> resources;
+  const auto error = gateway.resources(query, &resources);
+  QVERIFY2(!error.has(), qPrintable(errorText(error)));
+  QCOMPARE(stub.resourceRequests, 1);
+  QCOMPARE(stub.lastResourceQuery.value("source").toString(), query.source);
+  const QJsonArray expectedObjects{"BO-A", "BO-B"};
+  QCOMPARE(stub.lastResourceQuery.value("bos").toArray(), expectedObjects);
+  QVERIFY(resources.isEmpty());
   QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
 }
 

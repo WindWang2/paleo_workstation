@@ -98,6 +98,7 @@ public:
   bool captureImport = false;
   std::function<bool()> capturedGuard;
   FolderRowResultSink capturedImportDone;
+  QStringList capturedPaths; // 攥住导入时收到的文件路径（看暂存表里到底是什么）
   QPointer<PaleoTask> activeTask;
   VdbConnectionSettings gatewaySettings() const { return gateway.settings(); }
   void setGatewaySettings(const VdbConnectionSettings &settings) { gateway.applySettings(settings); }
@@ -194,7 +195,7 @@ protected:
   }
   void importFiles(PaleoTask *task, const QStringList &paths, const QMap<QString, QString> &overrides,
                    const std::function<bool()> &guard, const FolderRowResultSink &done) override {
-    if (captureImport) { capturedGuard = guard; capturedImportDone = done; return; }
+    if (captureImport) { capturedPaths = paths; capturedGuard = guard; capturedImportDone = done; return; }
     VdbExchangeWorkflow::importFiles(task, paths, overrides, guard, done);
   }
 private:

@@ -64,6 +64,11 @@ bool timeDepthRows(const QVector<VdbWireRecord> &records, QVector<TimeDepthRow> 
 
 // 与现有解析器列契约一致的文本。文件名后缀必须是 .dat（井位表）。
 QByteArray wellHeadTable(const QVector<WellHeadRow> &rows);
+// destination 非空时把井口、井底换算到目标坐标系（设计 §6.4）：每行来源优先取行自己的
+// coordinateSystem，为空时 geographic 行按 EPSG:4326，其余用 source；三处都没有则失败并说明是哪口井。
+// destination 为空时与上一个重载逐字节相同。
+bool wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source, const QString &destination,
+                   QByteArray *out, QString *error);
 QByteArray stratigraphyTable(const QVector<StratigraphyRow> &rows);
 QByteArray surveyTable(const QString &well, const QVector<SurveyStation> &stations);
 QByteArray timeDepthTable(const QString &well, const QVector<TimeDepthRow> &rows);

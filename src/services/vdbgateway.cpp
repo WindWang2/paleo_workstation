@@ -348,6 +348,8 @@ VdbError VdbGateway::resources(const VdbResourceQuery &query, QVector<VdbResourc
     wire.bot = toWire(query.bot);
     wire.projectId = toWire(query.projectId);
     wire.packageId = toWire(query.packageId);
+    wire.source = toWire(query.source);
+    wire.bos = toWireList(query.bos);
     wire.resourceName = toWire(query.resourceName);
     wire.typeIds = toWireList(query.typeIds);
     wire.current = query.current;

@@ -12,7 +12,8 @@ namespace paleo::vdb {
 VdbConnectionSettings loadVdbConnectionSettings(QSettings *store = nullptr);
 void saveVdbConnectionSettings(const VdbConnectionSettings &settings, QSettings *store = nullptr);
 
-// 下载页上次选择的四个筛选值；只存稳定 id，不存显示名或平台凭据。
+// 下载页上次选择的四个筛选值：来源软件存代码，上传记录和工区存标识，对象存对象名称（资源的 bo）；
+// 不存显示名或平台凭据。
 struct VdbLastSelection {
   QString source;
   QString package;

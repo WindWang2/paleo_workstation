@@ -73,3 +73,26 @@ target_link_libraries(paleo_workflow_vdb
 add_paleo_test(tst_vdbexchangeworkflow LIBS paleo_workflow_vdb paleo_workflow)
 add_paleo_test(tst_vdbexchangeworkflow_catalog LIBS paleo_workflow_vdb paleo_workflow)
 add_paleo_test(tst_vdbexchangeworkflow_lifecycle LIBS paleo_workflow_vdb paleo_workflow)
+
+# PR-C Task 5：VDB 视图独立子库；测试只链它，不把主窗 paleo_ui 拉进链接闭包。
+add_library(paleo_ui_vdb STATIC)
+target_sources(paleo_ui_vdb PRIVATE
+  src/ui/vdb/vdberrortext.h
+  src/ui/vdb/vdberrortext.cpp
+  src/ui/vdb/vdbconnectiondialog.h
+  src/ui/vdb/vdbconnectiondialog.cpp
+  src/ui/vdb/vdbdownloadpage.h
+  src/ui/vdb/vdbdownloadpage.cpp
+  src/ui/vdb/vdbdownloadpage_datasets.cpp
+  src/ui/vdb/vdbexchangepanel.h
+  src/ui/vdb/vdbexchangepanel.cpp)
+target_include_directories(paleo_ui_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_vdb
+  PUBLIC
+    paleo_ui_theme
+    paleo_domain
+    paleo_workflow_vdb
+    Qt6::Widgets)
+target_link_libraries(paleo_ui PUBLIC paleo_ui_vdb)
+add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
+add_paleo_test(tst_vdbdownloadpage LIBS paleo_ui_vdb paleo_workflow_vdb)

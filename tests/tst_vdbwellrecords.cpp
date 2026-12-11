@@ -12,6 +12,7 @@
 #include <QTest>
 
 #include <cmath>
+#include <limits>
 
 using paleo::vdb::VdbWireRecord;
 using paleo::vdb::VdbWireValue;
@@ -122,6 +123,10 @@ class TestVdbWellRecords : public QObject {
   Q_OBJECT
 private slots:
   void wellHeadTableParsesBack();
+  void wellHeadTableConvertsToTheProjectGrid();
+  void conversionNoLongerNeedsAResourceLevelCrs();
+  void conversionWithoutAnySourceCrsFails();
+  void wellHeadTableConversionFailureLeavesOutputUntouched();
   void stratigraphyTableParsesBack();
   void surveyAndTimeDepthTablesParseBack();
   void outputIsDeterministic();
@@ -176,6 +181,139 @@ void TestVdbWellRecords::wellHeadTableParsesBack() {
   QVERIFY(std::isnan(heads[1].td));
   QVERIFY(!heads[1].hasBottomX && !heads[1].hasBottomY);
   QCOMPARE(heads[1].wellType, QString());
+}
+
+void TestVdbWellRecords::wellHeadTableConvertsToTheProjectGrid() {
+  WellHeadRow geographic;
+  geographic.name = "GEO";
+  geographic.x = 120.0;
+  geographic.y = 30.0;
+  geographic.geographic = true;
+  geographic.hasBottom = true;
+  geographic.bottomX = 120.001;
+  geographic.bottomY = 30.001;
+  WellHeadRow declared = geographic;
+  declared.name = "DECLARED";
+  declared.x = 121.0;
+  declared.y = 31.0;
+  declared.coordinateSystem = "EPSG:4326";
+  declared.bottomX = 121.001;
+  declared.bottomY = 31.001;
+  WellHeadRow alreadyProjected = geographic;
+  alreadyProjected.name = "PROJECTED";
+  alreadyProjected.geographic = false;
+  alreadyProjected.x = 500000.0;
+  alreadyProjected.y = 4100000.0;
+  alreadyProjected.coordinateSystem = "EPSG:32650";
+  alreadyProjected.bottomX = 500100.0;
+  alreadyProjected.bottomY = 4100100.0;
+  WellHeadRow fallback = geographic;
+  fallback.name = "FALLBACK";
+  fallback.geographic = false;
+  fallback.x = 500200.0;
+  fallback.y = 4100200.0;
+  fallback.bottomX = 500300.0;
+  fallback.bottomY = 4100300.0;
+  const QVector<WellHeadRow> rows{geographic, declared, alreadyProjected, fallback};
+
+  QByteArray converted("sentinel");
+  QString error;
+  QVERIFY2(wellHeadTable(rows, "EPSG:32650", "EPSG:32650", &converted, &error), qPrintable(error));
+  QVERIFY(error.isEmpty());
+  const auto heads = parseWellHeadText(converted);
+  QCOMPARE(heads.size(), rows.size());
+
+  // 每行按自己的声明选择来源；井口和井底必须落在同一目标网格，顺序不变。
+  for (int i = 0; i < rows.size(); ++i) {
+    const WellHeadRow &row = rows[i];
+    const QString source = row.coordinateSystem.isEmpty() ? (row.geographic ? "EPSG:4326" : "EPSG:32650")
+                                                          : row.coordinateSystem;
+    QVector<WellHeadRecord> expected;
+    expected.append({row.name, row.x, row.y, 0, 0, row.bottomX, row.bottomY, true, true, QString()});
+    QString projectionError;
+    QVERIFY2(paleo::io::projectWellCoordinates(&expected, source, "EPSG:32650", &projectionError),
+             qPrintable(projectionError));
+    QVector<WellHeadRecord> expectedBottoms;
+    expectedBottoms.append({row.name, row.bottomX, row.bottomY, 0, 0, 0, 0, false, false, QString()});
+    QVERIFY2(paleo::io::projectWellCoordinates(&expectedBottoms, source, "EPSG:32650", &projectionError),
+             qPrintable(projectionError));
+    QCOMPARE(heads[i].name, row.name);
+    QVERIFY(std::abs(heads[i].x - expected[0].x) < 0.000001);
+    QVERIFY(std::abs(heads[i].y - expected[0].y) < 0.000001);
+    QVERIFY(heads[i].hasBottomX && heads[i].hasBottomY);
+    QVERIFY2(std::abs(heads[i].bottomX - expectedBottoms[0].x) < 0.005,
+             qPrintable(QStringLiteral("row %1 bottomX actual=%2 expected=%3 table=%4")
+                            .arg(i).arg(heads[i].bottomX, 0, 'g', 17).arg(expectedBottoms[0].x, 0, 'g', 17)
+                            .arg(QString::fromUtf8(converted.split('\n').value(i)))));
+    QVERIFY2(std::abs(heads[i].bottomY - expectedBottoms[0].y) < 0.005,
+             qPrintable(QStringLiteral("row %1 bottomY actual=%2 expected=%3")
+                            .arg(i).arg(heads[i].bottomY, 0, 'g', 17).arg(expectedBottoms[0].y, 0, 'g', 17)));
+  }
+
+  // 没有大地参考（两个 CRS 都为空）时保持原重载的逐字节输出。
+  QByteArray unchanged;
+  QVERIFY2(wellHeadTable(rows, {}, {}, &unchanged, &error), qPrintable(error));
+  QCOMPARE(unchanged, wellHeadTable(rows));
+}
+
+// 选了目标坐标系就逐行换算，不再要求资源行带坐标系：来源取行自己的声明，经纬度行按 EPSG:4326
+// （设计 §6.4）。
+void TestVdbWellRecords::conversionNoLongerNeedsAResourceLevelCrs() {
+  WellHeadRow declared;
+  declared.name = "DECLARED";
+  declared.x = 500000.0;
+  declared.y = 4100000.0;
+  declared.coordinateSystem = "EPSG:32650";
+  WellHeadRow geographic;
+  geographic.name = "GEO";
+  geographic.x = 120.0;
+  geographic.y = 30.0;
+  geographic.geographic = true;
+  const QVector<WellHeadRow> rows{declared, geographic};
+  QByteArray converted("sentinel");
+  QString error;
+  QVERIFY2(wellHeadTable(rows, {}, "EPSG:4326", &converted, &error), qPrintable(error));
+  QVERIFY(error.isEmpty());
+  const auto heads = parseWellHeadText(converted);
+  QCOMPARE(heads.size(), 2);
+  // EPSG:32650 的中央经线是 117°E：X 正好 500000，换算后经度就是 117；纬度落在 37° 附近。
+  QCOMPARE(heads[0].name, QString("DECLARED"));
+  QVERIFY(std::abs(heads[0].x - 117.0) < 0.0001);
+  QVERIFY(heads[0].y > 36.5 && heads[0].y < 37.5);
+  QCOMPARE(heads[1].name, QString("GEO"));
+  QVERIFY(std::abs(heads[1].x - 120.0) < 0.0001); // 已经是目标坐标系：原样
+  QVERIFY(std::abs(heads[1].y - 30.0) < 0.0001);
+}
+
+// 目标坐标系选了、这一行却没有任何来源可依据：明确失败并写出是哪口井，不能悄悄按原坐标放行。
+void TestVdbWellRecords::conversionWithoutAnySourceCrsFails() {
+  WellHeadRow projected;
+  projected.name = "NO-CRS";
+  projected.x = 500000.0;
+  projected.y = 4100000.0; // 投影坐标，没声明坐标系，资源行也没给
+  QByteArray converted("sentinel");
+  QString error;
+  QVERIFY(!wellHeadTable({projected}, {}, "EPSG:32650", &converted, &error));
+  QVERIFY(error.contains(QStringLiteral("NO-CRS")));
+  QVERIFY(error.contains(QStringLiteral("坐标系")));
+  QCOMPARE(converted, QByteArray("sentinel"));
+}
+
+void TestVdbWellRecords::wellHeadTableConversionFailureLeavesOutputUntouched() {
+  WellHeadRow row;
+  row.name = "BAD-CRS";
+  row.x = 120.0;
+  row.y = 30.0;
+  row.geographic = true;
+  row.coordinateSystem = "not-a-crs";
+  row.hasBottom = true;
+  row.bottomX = 120.001;
+  row.bottomY = 30.001;
+  QByteArray output("keep-this");
+  QString error;
+  QVERIFY(!wellHeadTable({row}, "EPSG:4326", "EPSG:32650", &output, &error));
+  QVERIFY(!error.isEmpty());
+  QCOMPARE(output, QByteArray("keep-this"));
 }
 
 void TestVdbWellRecords::stratigraphyTableParsesBack() {

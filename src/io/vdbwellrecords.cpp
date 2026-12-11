@@ -248,6 +248,63 @@ QByteArray wellHeadTable(const QVector<WellHeadRow> &rows) {
   return out.toUtf8();
 }
 
+bool wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source, const QString &destination,
+                   QByteArray *out, QString *error) {
+  if (error) error->clear();
+  if (!out) {
+    if (error) *error = QStringLiteral("缺少井位表输出");
+    return false;
+  }
+  // 没选目标坐标系（“沿用来源”）才保持原重载的逐字节输出；选了就逐行换算，来源依次取：行自己的
+  // 声明 → 经纬度行按 EPSG:4326 → 资源行给的坐标系（设计 §6.4）。三处都没有时明确失败：悄悄按原
+  // 坐标放行，传输记录里写的却是工程坐标系。
+  if (destination.isEmpty()) {
+    *out = wellHeadTable(rows);
+    return true;
+  }
+  QVector<WellHeadRow> converted = rows;
+  for (int i = 0; i < converted.size(); ++i) {
+    WellHeadRow &row = converted[i];
+    QString rowSource = row.coordinateSystem;
+    if (rowSource.isEmpty() && row.geographic) rowSource = QStringLiteral("EPSG:4326");
+    if (rowSource.isEmpty()) rowSource = source;
+    if (rowSource.isEmpty()) {
+      if (error)
+        *error = QStringLiteral("井 %1 没有声明坐标系，无法换算到工程坐标系；可以改选“沿用来源”")
+                     .arg(row.name);
+      return false;
+    }
+    WellHeadRecord head;
+    head.name = row.name;
+    head.x = row.x;
+    head.y = row.y;
+    QString projectionError;
+    QVector<WellHeadRecord> heads{head};
+    if (!projectWellCoordinates(&heads, rowSource, destination, &projectionError)) {
+      if (error) *error = projectionError;
+      return false;
+    }
+    row.x = heads.front().x;
+    row.y = heads.front().y;
+    if (row.hasBottom) {
+      // 井底坐标与井口必须一起进入工程网格；helper 只处理 x/y，因此单独变换这一对。
+      WellHeadRecord bottom;
+      bottom.name = row.name;
+      bottom.x = row.bottomX;
+      bottom.y = row.bottomY;
+      QVector<WellHeadRecord> bottoms{bottom};
+      if (!projectWellCoordinates(&bottoms, rowSource, destination, &projectionError)) {
+        if (error) *error = projectionError;
+        return false;
+      }
+      row.bottomX = bottoms.front().x;
+      row.bottomY = bottoms.front().y;
+    }
+  }
+  *out = wellHeadTable(converted);
+  return true;
+}
+
 QByteArray stratigraphyTable(const QVector<StratigraphyRow> &rows) {
   // 格式只由 writeWellLayerTable 定；进来的井名、层名已由 stratigraphyRows 查过，按空白对齐不会串列。
   QVector<WellTopRecord> tops, bases;

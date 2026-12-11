@@ -61,7 +61,8 @@ struct VdbDataset {
   QVector<VdbMetadataField> metadata;
 };
 struct VdbResourceQuery {
-  QString bot, projectId, packageId, resourceName;
+  QString bot, projectId, packageId, source, resourceName;
+  QStringList bos;
   QStringList typeIds;
   int current = 1, size = 100;
 };

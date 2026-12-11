@@ -603,6 +603,10 @@
     "tst_seismicmapping",
     "tst_timedepthalignment"
   ],
+  "ui_vdb": [
+    "tst_vdbdownloadpage",
+    "tst_vdbpanel"
+  ],
   "ui_wellsection": [
     "tst_wellsection_imagetrack",
     "tst_wellsection_ui"

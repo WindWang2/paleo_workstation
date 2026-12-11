@@ -1,6 +1,8 @@
 // 层：测试壳
 #include "vdbexchangeworkflow_testfixture.h"
 #include <QSemaphore>
+
+#include <cmath>
 #include <QTimer>
 
 class TestVdbExchangeWorkflow : public QObject {
@@ -23,6 +25,8 @@ private slots:
   void cancelledCompletionSettlesMissingRecords();
   void oldGenerationCannotDedupOrImportIntoNewProject();
   void importGuardPreventsCrossProjectCommit();
+  void targetCrsConvertsARowThatDeclaresItsOwnCoordinateSystem();
+  void targetCrsWithoutAnySourceCrsFailsInsteadOfPassingThrough();
 };
 void TestVdbExchangeWorkflow::downloadImportsFiveDatasets() {
   Harness h;
@@ -296,6 +300,56 @@ void TestVdbExchangeWorkflow::importGuardPreventsCrossProjectCommit() {
 
 
 
+
+// 选了“工程坐标系”：行自己声明了坐标系就照声明换算；资源行没带坐标系（crs 为空）也要换（设计 §6.4）。
+void TestVdbExchangeWorkflow::targetCrsConvertsARowThatDeclaresItsOwnCoordinateSystem() {
+  Harness h;
+  h.workflow.captureImport = true; // 暂存表留在手里：直接看换算结果
+  auto head = wire("VDB_1", "A1").first();
+  head.set("Horizontal_coordinate_system", VdbWireValue::fromString("EPSG:32650"));
+  h.workflow.records.insert("r1", {head});
+  VdbDownloadRequest req;
+  req.crs = "EPSG:4326";
+  req.resources = {resource("r1", "VDB_1")}; // 资源行的 crs 是空的
+  QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::downloadFinished);
+  QVERIFY(h.workflow.downloadAndImport(req) > 0);
+  QTRY_VERIFY(h.workflow.capturedImportDone);
+  QString table;
+  for (const QString &path : h.workflow.capturedPaths)
+    if (path.endsWith(QStringLiteral(".dat"))) table = path;
+  QVERIFY(!table.isEmpty());
+  QFile file(table);
+  QVERIFY(file.open(QIODevice::ReadOnly));
+  const QStringList cells =
+      QString::fromUtf8(file.readAll()).split(QLatin1Char('\n')).first().split(QLatin1Char('\t'));
+  QVERIFY(cells.size() >= 3);
+  // EPSG:32650 的中央经线是 117°E：X 正好 500000，换算后经度就是 117；纬度落在 37° 附近。
+  QVERIFY2(std::abs(cells[1].toDouble() - 117.0) < 0.0001, qPrintable(cells.join(QLatin1Char('|'))));
+  QVERIFY(cells[2].toDouble() > 36.5 && cells[2].toDouble() < 37.5);
+  h.workflow.capturedImportDone({}, QString(), false); // 假导入不回行：收不到行就停在导入这一步
+  QTRY_COMPARE(finished.size(), 1);
+  const auto results = qvariant_cast<QVector<VdbDownloadResult>>(finished.first().at(1));
+  QCOMPARE(results.size(), 1);
+  QCOMPARE(results.front().errorType, QString("Import")); // 换算过了：失败点不在 Conversion
+}
+
+// 目标坐标系选了、却没有任何来源可依据：这一项按失败收场并写明原因，不能悄悄按原坐标进工程
+// （传输记录会把它记成工程坐标系）。
+void TestVdbExchangeWorkflow::targetCrsWithoutAnySourceCrsFailsInsteadOfPassingThrough() {
+  Harness h;
+  h.workflow.records.insert("r1", wire("VDB_1", "A1")); // X/Y 投影坐标，没声明坐标系
+  VdbDownloadRequest req;
+  req.crs = "EPSG:32650";
+  req.resources = {resource("r1", "VDB_1")};
+  const auto results = run(h.workflow, req);
+  QCOMPARE(results.size(), 1);
+  QCOMPARE(results.front().outcome, VdbDownloadOutcome::Failed);
+  const auto *transfer = h.store.find(results.front().transferId);
+  QVERIFY(transfer);
+  QCOMPARE(transfer->errorType, QString("Conversion"));
+  QVERIFY(results.front().message.contains(QStringLiteral("坐标系")));
+  QVERIFY(h.facade.wells().isEmpty());
+}
 
 QTEST_GUILESS_MAIN(TestVdbExchangeWorkflow)
 #include "tst_vdbexchangeworkflow.moc"

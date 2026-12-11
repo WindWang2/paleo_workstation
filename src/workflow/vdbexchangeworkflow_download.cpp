@@ -34,10 +34,15 @@ QString importType(const QString &code) {
 }
 
 bool convertRecords(const QString &code, const QVector<VdbWireRecord> &records,
+                    const QString &source, const QString &destination,
                     QByteArray *table, QString *error) {
   QStringList rejected;
   if (code == "VDB_1") {
-    QVector<WellHeadRow> rows; wellHeadRows(records, &rows, &rejected); *table = wellHeadTable(rows);
+    QVector<WellHeadRow> rows; wellHeadRows(records, &rows, &rejected);
+    // 选了目标坐标系就换算，来源逐行判定在 io 的重载里（行自己的声明 → 经纬度按 EPSG:4326 → 资源行的
+    // 坐标系）；只在这一步看 destination：资源行没带坐标系不能成为“不换算”的理由。
+    if (destination.isEmpty()) *table = wellHeadTable(rows);
+    else if (!wellHeadTable(rows, source, destination, table, error)) return false;
   } else if (code == "VDB_3") {
     QVector<StratigraphyRow> rows; stratigraphyRows(records, &rows, &rejected); *table = stratigraphyTable(rows);
   } else if (code == "VDB_4") {
@@ -80,7 +85,8 @@ struct FetchOps {
 };
 
 bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QString &rawPath,
-                   const QString &tablePath, const VdbJobContext &context, const FetchOps &ops,
+                   const QString &tablePath, const QString &sourceCrs, const QString &targetCrs,
+                   const VdbJobContext &context, const FetchOps &ops,
                    VdbStagedFile *staged, QString *errorType, QString *errorText) {
   staged->resource = resource;
   ops.publish(resource.resourceId, VdbTransferStage::Downloading, {}, {});
@@ -104,7 +110,7 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
   staged->wellName = recordText(records.first(), "Well_Name");
   staged->wellboreName = recordText(records.first(), "Wellbore_Name");
   QByteArray table;
-  if (!convertRecords(resource.typeCode, records, &table, &decodeError)) {
+  if (!convertRecords(resource.typeCode, records, sourceCrs, targetCrs, &table, &decodeError)) {
     *errorType = "Conversion"; *errorText = decodeError; return false;
   }
   if (!writeFile(tablePath, table, &decodeError)) {
@@ -209,7 +215,8 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
       const QString rawPath = state.job->staging->filePath(stem + "." + suffix);
       const QString tablePath = state.job->staging->filePath(stem + ".dat");
       VdbStagedFile staged; QString errorType, errorText;
-      if (!fetchAndStage(resource, status.fileId, rawPath, tablePath, context, ops, &staged, &errorType, &errorText)) {
+      if (!fetchAndStage(resource, status.fileId, rawPath, tablePath, resource.crs,
+                         state.job->request.crs, context, ops, &staged, &errorType, &errorText)) {
         if (errorType == "Cancelled") return;
         failDownload(state, resource, errorType, errorText); ++completed; continue;
       }

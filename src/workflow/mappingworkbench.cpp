@@ -2,6 +2,7 @@
 #include "mappingworkbench.h"
 #include "domain/mapproductcaption.h"
 #include "../domain/seismicclusterproduct.h"
+#include "mappingevidenceindexsync.h"
 #include "mappingexplanationservice.h"
 #include "../services/canonicalfilepath.h"
 #include "../services/faciesdisplaysettings.h"
@@ -167,6 +168,11 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
   if (m_constraints) // #742：会话外绘制约束与固定层级共用工作台撤销栈
     m_constraints->setPropertyEditStack(&m_propertyEdits);
   m_explanationSvc = new MappingExplanationService(this);
+  // G08/X9 证据索引同步子系统（#978 提取）：终态信号原样外发，公共 API
+  // evidenceReverseQuery/startEvidenceIndexSync 由 impact.cpp 委托组件。
+  m_evidenceIndexSync = std::make_unique<MappingEvidenceIndexSync>(this);
+  connect(m_evidenceIndexSync.get(), &MappingEvidenceIndexSync::synced, this,
+          &MappingWorkbench::evidenceIndexSynced);
   connect(m_explanationSvc, &MappingExplanationService::statusChanged, this,
           &MappingWorkbench::explanationStatusChanged);
   connect(m_explanationSvc, &MappingExplanationService::busyChanged, this,
@@ -272,14 +278,8 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   m_attributionLayers.clear(); // shared_ptr 缓存：清表即释放缓存引用
   m_attributionLru.clear();
   // G08：反向索引 sidecar 绑定工程目录——切工程必须重置，否则反查打到
-  // 旧工程的索引（头文件注释承诺的行为）。
-  m_evidenceIndex.reset();
-  if (m_indexSyncRunner)
-    m_indexSyncRunner->requestCancel();
-  m_evidenceIndexSyncedRevision = -1;
-  m_evidenceIndexAttemptedRevision = -1;
-  m_evidenceIndexSyncError.clear();
-  m_evidenceIndexStats.clear();
+  // 旧工程的索引（头文件注释承诺的行为）。#978：重置与新上下文一并委托组件。
+  m_evidenceIndexSync->bind(catalog, dir);
   if (m_wellRemote) m_wellRemote->bindCatalog(catalog, dir);
   m_logVersion.clear();
   m_logCache = {};

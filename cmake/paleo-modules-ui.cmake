@@ -26,6 +26,7 @@ add_library(paleo_workflow STATIC
   src/workflow/paleomaplibrary.cpp
   src/workflow/projectareasummary.cpp
   src/workflow/mappingeditcontext.cpp
+  src/workflow/mappingevidenceindexsync.cpp        # G08/X9：证据反向索引同步子系统（#978 自工作台提取）
   src/workflow/mappingexplanationservice.cpp
   src/workflow/mappingbasemaps.cpp
   src/workflow/geologicalexport.cpp

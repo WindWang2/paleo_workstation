@@ -9,7 +9,6 @@
 #include "../metadata/layermanifest.h"
 #include "../qgis/composeattribution.h"
 #include "../qgis/mappingartifactwriter.h"
-#include "../services/evidenceindex.h"
 #include "closureeditstack.h"
 #include "derivedassets.h"
 #include "wellpredictionservice.h" // QPointer<WellPredictionService> 需完整类型
@@ -31,6 +30,7 @@ class TestImpactRecompute;
 class ConstraintWorkflow;
 class PaleoTask;
 class PaleoTaskService;
+class MappingEvidenceIndexSync;
 class MappingExplanationService;
 struct LlmConfig;
 struct SeismicClusterResult;
@@ -372,8 +372,8 @@ public:
                                     QString *error, QVariantMap *meta = nullptr);
   // X9：后台证据索引同步。任务服务在场 → JobRunner 异步（worker 线程内建用
   // 销独立 QSQLITE 连接，不跨线程复用）；无任务服务 → 同一代码路径在当前
-  // 线程同步执行（测试壳/shell）。同步完成的版本修订记在
-  // m_evidenceIndexSyncedRevision，与 catalogRevision() 对账得出索引新鲜度。
+  // 线程同步执行（测试壳/shell）。#978：实现收进 MappingEvidenceIndexSync
+  // 组件，此处原样委托；修订对账口径见组件头注释。
   bool startEvidenceIndexSync(QString *error);
   QString localOperator() const;
   bool changeEvidence(const QString &id, const QList<qint64> &ids,
@@ -533,23 +533,6 @@ public:
 
 private:
   friend class TestImpactRecompute; // 读次断言直接驱动 computeImpactWith
-  // 证据索引后台同步作业快照（纯数据；compute 在 worker 线程用本地 Index）。
-  struct IndexSyncJob {
-    QString dir;
-    QVector<CatalogVersion> versions;
-    int revision = 0;              // 快照时的 catalogRevision
-    QPointer<DataCatalog> catalog; // commit 时校验工程未切换
-    QString error;
-    int changed = -1;
-    QVariantMap stats;
-  };
-  // 三段式各段：compute 在 worker 线程建用销本地 Index；commit 在 GUI 线程
-  // 校验工程未切换后登记修订并 emit evidenceIndexSynced。静态 + 成员，供
-  // 无任务服务时的同步内联路径与 JobRunner 回调共用同一实现。
-  static bool computeIndexSync(
-      IndexSyncJob &job, const std::function<bool()> &cancel,
-      const std::function<void(double, const QString &)> &progress);
-  bool commitIndexSync(IndexSyncJob &job, QString *error);
   // 影响分析作业快照（纯数据；worker 不碰 catalog——读取会被目录线程断言
   // 拒绝，且属主写 + 他线程读是真实 UB）。Product 为下游闭包内单成果的
   // 全部快照元数据；图斑归属子层随产品快照。
@@ -698,15 +681,9 @@ private:
   // 缓存只占一份引用；重放期间的有效期由 ResolvedInput::hold 保证。
   mutable QHash<QString, std::shared_ptr<QgsMapLayer>> m_attributionLayers;
   mutable QStringList m_attributionLru;
-  // G08 反向检索索引（可重建 sidecar；bindCatalog 重置）。GUI 侧只读
-  // 连接；写由 IndexSyncJob 在 worker 线程的独立连接完成（WAL 共存）。
-  std::unique_ptr<paleo::evidenceindex::Index> m_evidenceIndex;
-  std::unique_ptr<paleo::jobs::JobRunner<IndexSyncJob>> m_indexSyncRunner;
-  // 已同步覆盖的目录修订 / 最近一次失败（或取消）的修订与错误。
-  int m_evidenceIndexSyncedRevision = -1;
-  int m_evidenceIndexAttemptedRevision = -1;
-  QString m_evidenceIndexSyncError;
-  QVariantMap m_evidenceIndexStats;
+  // G08 反向检索索引同步子系统（#978 提取）：索引 sidecar 只读连接、后台
+  // 同步 JobRunner 与修订对账状态全部收进组件；bindCatalog 经组件重置。
+  std::unique_ptr<MappingEvidenceIndexSync> m_evidenceIndexSync;
   mutable QVariantList m_productsCache;
   bool m_preserveEditingView = false; // 覆盖一次编辑副本创建中的全部同步上图通知。
   MappingExplanationService *m_explanationSvc = nullptr;

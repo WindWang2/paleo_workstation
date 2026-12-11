@@ -14,6 +14,8 @@ install(FILES
   "${CMAKE_SOURCE_DIR}/vendor/mamcl/${PALEO_MAMCL_ZIP_NAME}.zip"
   "${CMAKE_SOURCE_DIR}/vendor/mamcl/${PALEO_MAMCL_ZIP_NAME}.requirements.lock"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/paleo/mamcl")
+install(FILES "${CMAKE_SOURCE_DIR}/vendor/mamcl/NOTICE.md"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/paleo/licenses/mamcl")
 add_paleo_test(tst_pythonenv LIBS paleo_workflow)
 if(PALEO_PYTHON3)
   add_test(NAME mamcl_lock COMMAND ${PALEO_PYTHON3} ${CMAKE_SOURCE_DIR}/tools/check_mamcl_lock.py)

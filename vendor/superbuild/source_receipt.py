@@ -13,7 +13,8 @@ INSTANCE = ".paleo-superbuild-instance"
 
 def inputs():
     recipe = ["CMakeLists.txt", "debian13-base.lock", "debian-sources.lock",
-              "closed-dependencies.cmake", "prepare-prefix.sh", "prepare-debian-source.cmake", "source_receipt.py"]
+              "closed-dependencies.cmake", "prepare-prefix.sh", "prepare-debian-source.cmake",
+              "install-upstream-licenses.cmake", "source_receipt.py"]
     return [ROOT / name for name in recipe] + sorted((ROOT / "patches").glob("*.*"))
 
 

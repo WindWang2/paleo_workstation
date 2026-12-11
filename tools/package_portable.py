@@ -13,6 +13,8 @@ propagate as non-zero exit codes.
 
 import argparse
 from collections import deque
+import gzip
+import json
 import os
 from pathlib import Path
 import re
@@ -21,7 +23,7 @@ import sys
 import tempfile
 import zipfile
 
-from portable_manifest import (PI_LOCKS, PackageFiles, REPO_ROOT, load_cmake_cache,
+from portable_manifest import (PI_LOCKS, PackageFiles, REPO_ROOT, digest, load_cmake_cache,
                                verified_pi_generation, verify, verify_receipt)
 
 
@@ -199,7 +201,9 @@ def stage_windows(
     for group in QT_PLUGIN_GROUPS:
         source = qt / "plugins" / group
         if source.is_dir():
-            files.tree(source, f"plugins/{group}", "osgeo4w", prefix, is_release_dll)
+            files.tree(source, f"plugins/{group}", "osgeo4w", prefix,
+                       lambda path, group=group: is_release_dll(path)
+                       and (group != "sqldrivers" or path.name.lower() == "qsqlite.dll"))
     qml = qt / "qml"
     files.tree(qml, "qml", "osgeo4w", prefix,
                lambda path: path.relative_to(qml).parts[0] != "QtTest"
@@ -230,6 +234,84 @@ def stage_windows(
     add_windows_resources(files, prefix, qt, gis, gdal, office)
 
 
+def write_osgeo_license_map(files: PackageFiles, prefix: Path):
+    """Write exact OSGeo4W package/license provenance for this portable tree.
+
+    RUNTIME_SOURCES.json proves byte identity. This companion map answers the
+    license question: every copied OSGeo4W payload file belongs to which pinned
+    binary package, under which license expression, and with which upstream or
+    source reference. It is generated before PackageFiles.write() so the file
+    itself is subsequently hash-verified like the rest of the runtime.
+    """
+    inventory_path = REPO_ROOT / "vendor/licenses/osgeo4w/index.json"
+    if not inventory_path.is_file():
+        raise ValueError(f"Missing OSGeo4W license inventory: {inventory_path}")
+    inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
+    packages_meta = inventory.get("packages", {})
+    members = {}
+    setup = prefix / "etc/setup"
+    for listing in sorted(setup.glob("*.lst.gz")):
+        package = listing.name[:-len(".lst.gz")]
+        with gzip.open(listing, "rt", encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                source = line.strip().strip("/")
+                if not source or source.endswith("/"):
+                    continue
+                key = source.replace("\\", "/").lower()
+                members.setdefault(key, set()).add(package)
+
+    packages = {}
+    unmapped = []
+    ambiguous = []
+    for destination, row in sorted(files.origins.items()):
+        if row.get("origin") != "osgeo4w" or destination.startswith("share/paleo/licenses/"):
+            continue
+        source = row.get("source", "").replace("\\", "/").lower()
+        matches = sorted(members.get(source, ()))
+        if not matches:
+            unmapped.append({"destination": destination, "source": row.get("source")})
+            continue
+        if len(matches) != 1:
+            ambiguous.append({"destination": destination, "source": row.get("source"), "packages": matches})
+        for package in matches:
+            meta = packages_meta.get(package, {})
+            bucket = packages.setdefault(package, {
+                "packageVersion": meta.get("packageVersion"),
+                "license": meta.get("license"),
+                "copyleft": meta.get("copyleft"),
+                "upstream": meta.get("upstream"),
+                "source": meta.get("source"),
+                "licenseTexts": meta.get("licenseTexts", []),
+                "files": [],
+            })
+            bucket["files"].append({
+                "destination": destination,
+                "source": row.get("source"),
+                "sha256": row.get("sha256") or row.get("sourceSha256"),
+            })
+    if unmapped or ambiguous:
+        details = {"unmapped": unmapped[:30], "ambiguous": ambiguous[:30]}
+        raise ValueError(f"OSGeo4W runtime files cannot be mapped to locked packages: {details}")
+    for meta in packages.values():
+        meta["fileCount"] = len(meta["files"])
+    output = files.output / "share/paleo/licenses/osgeo4w-runtime-map.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps({
+        "schema": "paleo.osgeo4w-runtime-license-map.v1",
+        "inventory": "share/paleo/licenses/osgeo4w/index.json",
+        "memberLists": "OSGeo4W etc/setup/*.lst.gz in the receipt-verified prefix",
+        "packages": packages,
+    }, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    sha = digest(output)
+    files.origins[output.relative_to(files.output).as_posix()] = {
+        "origin": "package",
+        "source": "generated from runtime rows, OSGeo4W package member lists, and vendor/licenses/osgeo4w/index.json",
+        "sourceSha256": sha,
+        "sha256": sha,
+        "size": output.stat().st_size,
+    }
+
+
 def is_release_dll(path: Path) -> bool:
     return (path.suffix.lower() == ".dll"
             and not (path.stem.endswith("d") and path.with_name(path.stem[:-1] + ".dll").exists()))
@@ -239,6 +321,28 @@ def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path
                           office: Path):
     files.copy(REPO_ROOT / "LICENSE", "share/paleo/licenses/LICENSE", "source", REPO_ROOT)
     files.copy(REPO_ROOT / "NOTICE.md", "share/paleo/licenses/NOTICE.md", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "docs/licensing.md", "share/paleo/licenses/licensing.md", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "vendor/licenses/components.json", "share/paleo/licenses/components.json", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "vendor/licenses/README.md", "share/paleo/licenses/README.md", "source", REPO_ROOT)
+    # Statically linked vendored source is not visible in the PE import closure;
+    # copy its license evidence explicitly on Windows (CMake install does the
+    # same for Linux/source installs).
+    for component, names in {
+        "saribbon": ("vendor/saribbon/LICENSE",),
+        "segyio": ("vendor/segyio/License.md", "vendor/segyio/PATCHES.md"),
+        "glm": ("vendor/glm/copying.txt",),
+        "qgis_attribute_table": ("vendor/qgis_attribute_table/COPYING",),
+        "zstd": ("vendor/licenses/embedded/zstd/LICENSE", "vendor/licenses/embedded/zstd/COPYING"),
+        "sbm": ("vendor/sbm/README.md", "vendor/sbm/PATCHES.md"),
+        "data-service": ("vendor/Data_service/THIRD_PARTY_NOTICES.md",),
+        "delaunator": ("vendor/Data_service/vendor/delaunator/LICENSE",
+                       "vendor/Data_service/vendor/delaunator/NOTICE.txt",
+                       "vendor/Data_service/vendor/delaunator/THIRD-PARTY-NOTICES"),
+        "paleo_io": ("vendor/Data_service/vendor/paleo_io/NOTICE.txt",),
+    }.items():
+        for name in names:
+            files.copy(REPO_ROOT / name,
+                       f"share/paleo/licenses/{component}/{Path(name).name}", "source", REPO_ROOT)
     for source, destination in ((qt / "resources", "resources"),
                                 (qt / "translations", "translations"),
                                 (gis / "resources", "qgis/resources"),
@@ -249,14 +353,27 @@ def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path
     files.copy(qt / "certs/rootcerts.pem", "share/certs/ca-bundle.pem", "osgeo4w", prefix)
     files.tree(gis / "doc", "share/paleo/licenses/qgis", "osgeo4w", prefix,
                lambda path: path.name.upper() in {"LICENSE", "COPYING"})
+    files.tree(REPO_ROOT / "vendor/licenses/osgeo4w", "share/paleo/licenses/osgeo4w", "source", REPO_ROOT)
     files.tree(prefix / "share/doc", "share/paleo/licenses/osgeo4w", "osgeo4w", prefix)
     if (qt / "sbom").is_dir():
         files.tree(qt / "sbom", "share/paleo/licenses/qt/sbom", "osgeo4w", prefix)
     files.tree(REPO_ROOT / "resources/fonts", "share/paleo/licenses/fonts", "source", REPO_ROOT,
-               lambda path: path.name.startswith("OFL") or path.name.endswith(".lock.json"))
+               lambda path: path.name.startswith("OFL") or path.name.endswith(".lock.json") or path.name == "README.md")
     files.tree(office, "office-editor", "office-editor", office)
-    files.copy(REPO_ROOT / "vendor/office-editor-NOTICE.txt",
-               "share/paleo/licenses/office-editor/NOTICE.txt", "source", REPO_ROOT)
+    for name in ("office-editor-NOTICE.txt", "ONLYOFFICE-AGPL-3.0.txt",
+                 "ONLYOFFICE-NOTICE.txt", "ONLYOFFICE-FONT-LICENSES.md", "CC-BY-SA-4.0.txt"):
+        target = "NOTICE.txt" if name == "office-editor-NOTICE.txt" else name
+        files.copy(REPO_ROOT / "vendor" / name,
+                   f"share/paleo/licenses/office-editor/{target}", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "vendor/licenses/embedded/sheetjs/LICENSE",
+               "share/paleo/licenses/office-editor/sheetjs-Apache-2.0.txt", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "vendor/licenses/embedded/sheetjs/ATTRIBUTION.txt",
+               "share/paleo/licenses/office-editor/sheetjs-ATTRIBUTION.txt", "source", REPO_ROOT)
+    files.tree(REPO_ROOT / "vendor/licenses/office-fonts", "share/paleo/licenses/office-fonts", "source", REPO_ROOT)
+    files.tree(REPO_ROOT / "vendor/licenses/office-webjs", "share/paleo/licenses/office-webjs", "source", REPO_ROOT)
+    files.tree(REPO_ROOT / "vendor/licenses/mamcl", "share/paleo/licenses/mamcl", "source", REPO_ROOT)
+    files.copy(REPO_ROOT / "vendor/mamcl/NOTICE.md", "share/paleo/licenses/mamcl/NOTICE.md", "source", REPO_ROOT)
+    write_osgeo_license_map(files, prefix)
     (files.output / "qt.conf").write_text("[Paths]\nPrefix=.\n", encoding="ascii")
     (files.output / "启动-paleo.bat").write_bytes(LAUNCHER.encode("ascii"))
 

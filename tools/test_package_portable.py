@@ -23,7 +23,7 @@ class PortablePackageTests(unittest.TestCase):
             copied.mkdir(parents=True)
             for name in ("source_receipt.py", "CMakeLists.txt", "prepare-prefix.sh",
                          "debian13-base.lock", "debian-sources.lock", "closed-dependencies.cmake",
-                         "prepare-debian-source.cmake"):
+                         "prepare-debian-source.cmake", "install-upstream-licenses.cmake"):
                 shutil.copyfile(recipe / name, copied / name)
             shutil.copytree(recipe / "patches", copied / "patches")
             prefix = work / "prefix"

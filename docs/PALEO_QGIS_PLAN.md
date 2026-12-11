@@ -1336,7 +1336,7 @@ Paleo Workbench 专注：
    - 待验证项：逐个确认 §10–12 所列每个算法在 `native` provider 下有 C++ 实现；缺的（如 raster contour）走 GDAL C++（`GDALContourGenerate` 等）。
 2. **所有依赖库尽量 vendor。** QGIS / GDAL / PROJ / GEOS / Qt 均随产品打包，不依赖系统安装版本。
    - 影响：构建系统需提供 vendored 工具链产物；QGIS prefix path、provider 路径、proj db 路径全部指向 vendor 目录内相对路径。
-3. **许可证不构成约束。** 产品本身遵循 GPL，与 vendored QGIS（GPLv2+）兼容；无需商业许可隔离设计，但仍在 vendor manifest 中登记各库许可证备查。
+3. **许可证按 AGPL/GPL copyleft 口径管理。** 产品自身已定稿为 AGPL-3.0-only；GPL-2.0-or-later 的 vendored QGIS 可经 GPLv3/AGPLv3 第 13 条路径同向分发，但必须保留许可/notice、对应源码与修改证据。Qt/LGPL、GDAL/PROJ/GEOS、字体、数据和专有 runtime 各有附加条件，权威口径见 [licensing.md](licensing.md) 与 `vendor/licenses/components.json`；许可未闭环组件不得进入正式外发产物。
 
 ## 33. 自动化测试策略（评审新增；工程评审 D6 补框架）
 

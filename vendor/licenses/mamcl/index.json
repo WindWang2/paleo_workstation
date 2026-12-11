@@ -1,0 +1,653 @@
+{
+  "archive": {
+    "license": "NOASSERTION",
+    "licenseEvidence": "75 zip entries were enumerated; no LICENSE/COPYING/NOTICE-like member is present. See vendor/mamcl/NOTICE.md.",
+    "path": "vendor/mamcl/MAMCL_software_W04_v0.2.1_20260924.zip",
+    "sha256": "5650a172ce3054da17e9703c38822d85625843c9db4ce6d56b292017dfb8ce5a"
+  },
+  "created": "2026-12-11",
+  "metadataMethod": "PyPI JSON metadata for the locked package versions. ERROR rows from the original scan were requeried at exact locked versions and corrected where PyPI exposes license/license_expression. Proprietary and NOASSERTION rows still require manual upstream/license review.",
+  "packages": [
+    {
+      "home": "https://pypi.org/project/click/",
+      "license": "BSD-3-Clause",
+      "name": "click",
+      "urls": {
+        "Changes": "https://click.palletsprojects.com/page/changes/",
+        "Chat": "https://discord.gg/pallets",
+        "Documentation": "https://click.palletsprojects.com/",
+        "Donate": "https://palletsprojects.com/donate",
+        "Source": "https://github.com/pallets/click/"
+      },
+      "version": "8.5.0"
+    },
+    {
+      "home": "https://github.com/cloudpipe/cloudpickle",
+      "license": "BSD License",
+      "name": "cloudpickle",
+      "urls": {
+        "Homepage": "https://github.com/cloudpipe/cloudpickle"
+      },
+      "version": "3.1.2"
+    },
+    {
+      "home": "https://pypi.org/project/colorama/",
+      "license": "BSD License",
+      "name": "colorama",
+      "urls": {
+        "Homepage": "https://github.com/tartley/colorama"
+      },
+      "version": "0.4.6"
+    },
+    {
+      "home": "https://pypi.org/project/contourpy/",
+      "license": "BSD-3-Clause",
+      "name": "contourpy",
+      "urls": {
+        "Changelog": "https://contourpy.readthedocs.io/en/latest/changelog.html",
+        "Documentation": "https://contourpy.readthedocs.io",
+        "Homepage": "https://github.com/contourpy/contourpy",
+        "Repository": "https://github.com/contourpy/contourpy"
+      },
+      "version": "1.4.0"
+    },
+    {
+      "home": "https://pypi.org/project/cuda-bindings/",
+      "license": "Apache-2.0",
+      "name": "cuda-bindings",
+      "urls": {
+        "Documentation": "https://nvidia.github.io/cuda-python/",
+        "Repository": "https://github.com/NVIDIA/cuda-python"
+      },
+      "version": "13.4.3"
+    },
+    {
+      "home": "https://pypi.org/project/cuda-pathfinder/",
+      "license": "Apache-2.0",
+      "name": "cuda-pathfinder",
+      "urls": {
+        "Documentation": "https://nvidia.github.io/cuda-python/",
+        "Repository": "https://github.com/NVIDIA/cuda-python"
+      },
+      "version": "1.8.3"
+    },
+    {
+      "home": "https://pypi.org/project/cuda-toolkit/",
+      "license": "NOASSERTION",
+      "name": "cuda-toolkit",
+      "urls": {
+        "documentation": "https://docs.nvidia.com/cuda/",
+        "homepage": "https://developer.nvidia.com/cuda-toolkit"
+      },
+      "version": "13.0.3.0"
+    },
+    {
+      "home": "https://pypi.org/project/cycler/",
+      "license": "BSD License",
+      "name": "cycler",
+      "urls": {
+        "homepage": "https://matplotlib.org/cycler/",
+        "repository": "https://github.com/matplotlib/cycler"
+      },
+      "version": "0.12.1"
+    },
+    {
+      "home": "https://pypi.org/project/dask/",
+      "license": "BSD-3-Clause",
+      "name": "dask",
+      "urls": {
+        "Homepage": "https://github.com/dask/dask/"
+      },
+      "version": "2026.8.0"
+    },
+    {
+      "home": "https://pypi.org/project/einops/",
+      "license": "MIT License",
+      "name": "einops",
+      "urls": {
+        "Homepage": "https://github.com/arogozhnikov/einops"
+      },
+      "version": "0.8.2"
+    },
+    {
+      "home": "https://pypi.org/project/filelock/",
+      "license": "MIT",
+      "name": "filelock",
+      "urls": {
+        "Documentation": "https://py-filelock.readthedocs.io",
+        "Homepage": "https://github.com/tox-dev/py-filelock",
+        "Source": "https://github.com/tox-dev/py-filelock",
+        "Tracker": "https://github.com/tox-dev/py-filelock/issues"
+      },
+      "version": "4.0.9"
+    },
+    {
+      "home": "http://github.com/fonttools/fonttools",
+      "license": "MIT",
+      "name": "fonttools",
+      "urls": {
+        "Homepage": "http://github.com/fonttools/fonttools"
+      },
+      "version": "4.66.1"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "BSD-3-Clause",
+      "name": "fsspec",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "2026.9.0"
+    },
+    {
+      "home": "https://pypi.org/project/Jinja2/",
+      "license": "BSD License",
+      "name": "jinja2",
+      "urls": {
+        "Changes": "https://jinja.palletsprojects.com/changes/",
+        "Chat": "https://discord.gg/pallets",
+        "Documentation": "https://jinja.palletsprojects.com/",
+        "Donate": "https://palletsprojects.com/donate",
+        "Source": "https://github.com/pallets/jinja/"
+      },
+      "version": "3.1.6"
+    },
+    {
+      "home": "https://pypi.org/project/joblib/",
+      "license": "BSD-3-Clause",
+      "name": "joblib",
+      "urls": {
+        "Homepage": "https://joblib.readthedocs.io",
+        "Source": "https://github.com/joblib/joblib"
+      },
+      "version": "1.6.0"
+    },
+    {
+      "home": "https://pypi.org/project/kiwisolver/",
+      "license": "BSD License",
+      "name": "kiwisolver",
+      "urls": {
+        "changelog": "https://github.com/nucleic/kiwi/blob/main/releasenotes.rst",
+        "documentation": "https://kiwisolver.readthedocs.io/en/latest/",
+        "homepage": "https://github.com/nucleic/kiwi",
+        "repository": "https://github.com/nucleic/kiwi"
+      },
+      "version": "1.5.1"
+    },
+    {
+      "home": "https://github.com/subhadarship/kmeans_pytorch",
+      "license": "License :: OSI Approved :: MIT License",
+      "name": "kmeans-pytorch",
+      "urls": {
+        "Homepage": "https://github.com/subhadarship/kmeans_pytorch"
+      },
+      "version": "0.3"
+    },
+    {
+      "home": "http://github.com/mwilliamson/locket.py",
+      "license": "BSD License",
+      "name": "locket",
+      "urls": {
+        "Homepage": "http://github.com/mwilliamson/locket.py"
+      },
+      "version": "1.0.0"
+    },
+    {
+      "home": "https://pypi.org/project/MarkupSafe/",
+      "license": "BSD-3-Clause",
+      "name": "markupsafe",
+      "urls": {
+        "Changes": "https://markupsafe.palletsprojects.com/page/changes/",
+        "Chat": "https://discord.gg/pallets",
+        "Documentation": "https://markupsafe.palletsprojects.com/",
+        "Donate": "https://palletsprojects.com/donate",
+        "Source": "https://github.com/pallets/markupsafe/"
+      },
+      "version": "3.0.4"
+    },
+    {
+      "home": "https://pypi.org/project/matplotlib/",
+      "license": "Python Software Foundation License",
+      "name": "matplotlib",
+      "urls": {
+        "Bug Tracker": "https://github.com/matplotlib/matplotlib/issues",
+        "Documentation": "https://matplotlib.org",
+        "Donate": "https://numfocus.org/donate-to-matplotlib",
+        "Download": "https://matplotlib.org/stable/install/index.html",
+        "Forum": "https://discourse.matplotlib.org/",
+        "Homepage": "https://matplotlib.org",
+        "Source Code": "https://github.com/matplotlib/matplotlib"
+      },
+      "version": "3.11.2"
+    },
+    {
+      "home": "http://mpmath.org/",
+      "license": "BSD License",
+      "name": "mpmath",
+      "urls": {
+        "Documentation": "http://mpmath.org/doc/current/",
+        "Homepage": "http://mpmath.org/",
+        "Source": "https://github.com/fredrik-johansson/mpmath",
+        "Tracker": "https://github.com/fredrik-johansson/mpmath/issues"
+      },
+      "version": "1.3.0"
+    },
+    {
+      "home": "https://pypi.org/project/narwhals/",
+      "license": "MIT",
+      "name": "narwhals",
+      "urls": {
+        "Bug Tracker": "https://github.com/narwhals-dev/narwhals/issues",
+        "Documentation": "https://narwhals-dev.github.io/narwhals/",
+        "Homepage": "https://github.com/narwhals-dev/narwhals",
+        "Repository": "https://github.com/narwhals-dev/narwhals"
+      },
+      "version": "2.26.0"
+    },
+    {
+      "home": "https://pypi.org/project/networkx/",
+      "license": "BSD-3-Clause",
+      "name": "networkx",
+      "urls": {
+        "Bug Tracker": "https://github.com/networkx/networkx/issues",
+        "Documentation": "https://networkx.org/documentation/stable/",
+        "Homepage": "https://networkx.org/",
+        "Source Code": "https://github.com/networkx/networkx"
+      },
+      "version": "3.7"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+      "name": "numpy",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "2.5.3"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "LicenseRef-NVIDIA-Proprietary",
+      "name": "nvidia-cublas",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "13.1.1.3"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-cuda-cupti",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "13.0.85"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-cuda-nvrtc",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "13.0.88"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "NOASSERTION",
+      "name": "nvidia-cuda-runtime",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "13.0.96"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "NOASSERTION",
+      "name": "nvidia-cudnn-cu13",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "9.24.0.43"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-cufft",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "12.0.0.61"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-cufile",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "1.15.1.6"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-curand",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "10.4.0.35"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-cusolver",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "12.0.4.66"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-cusparse",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "12.6.3.3"
+    },
+    {
+      "home": "https://developer.nvidia.com/cusparselt",
+      "license": "NVIDIA Proprietary Software",
+      "name": "nvidia-cusparselt-cu13",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cusparselt"
+      },
+      "version": "0.8.1"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "NOASSERTION",
+      "name": "nvidia-nccl-cu13",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "2.30.7"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "LicenseRef-NVIDIA-Proprietary",
+      "name": "nvidia-nvjitlink",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "13.4.92"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "NOASSERTION",
+      "name": "nvidia-nvshmem-cu13",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "3.4.5"
+    },
+    {
+      "home": "https://developer.nvidia.com/cuda-zone",
+      "license": "Other/Proprietary License",
+      "name": "nvidia-nvtx",
+      "urls": {
+        "Homepage": "https://developer.nvidia.com/cuda-zone"
+      },
+      "version": "13.0.85"
+    },
+    {
+      "home": "https://pypi.org/project/packaging/",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "name": "packaging",
+      "urls": {
+        "Documentation": "https://packaging.pypa.io/",
+        "Source": "https://github.com/pypa/packaging"
+      },
+      "version": "26.3"
+    },
+    {
+      "home": "https://pypi.org/project/pandas/",
+      "license": "BSD License",
+      "name": "pandas",
+      "urls": {
+        "documentation": "https://pandas.pydata.org/docs/",
+        "homepage": "https://pandas.pydata.org",
+        "repository": "https://github.com/pandas-dev/pandas"
+      },
+      "version": "3.0.6"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "BSD License",
+      "name": "partd",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "1.4.2"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "MIT-CMU",
+      "name": "pillow",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "12.3.0"
+    },
+    {
+      "home": "https://pypi.org/project/pyparsing/",
+      "license": "MIT",
+      "name": "pyparsing",
+      "urls": {
+        "Documentation": "https://pyparsing-docs.readthedocs.io/en/latest/",
+        "Homepage": "https://github.com/pyparsing/pyparsing/",
+        "Source": "https://github.com/pyparsing/pyparsing.git"
+      },
+      "version": "3.3.3"
+    },
+    {
+      "home": "https://github.com/dateutil/dateutil",
+      "license": "Apache Software License; BSD License",
+      "name": "python-dateutil",
+      "urls": {
+        "Documentation": "https://dateutil.readthedocs.io/en/stable/",
+        "Homepage": "https://github.com/dateutil/dateutil",
+        "Source": "https://github.com/dateutil/dateutil"
+      },
+      "version": "2.9.0.post0"
+    },
+    {
+      "home": "https://pyyaml.org/",
+      "license": "MIT License",
+      "name": "pyyaml",
+      "urls": {
+        "Bug Tracker": "https://github.com/yaml/pyyaml/issues",
+        "CI": "https://github.com/yaml/pyyaml/actions",
+        "Documentation": "https://pyyaml.org/wiki/PyYAMLDocumentation",
+        "Download": "https://pypi.org/project/PyYAML/",
+        "Homepage": "https://pyyaml.org/",
+        "Mailing lists": "http://lists.sourceforge.net/lists/listinfo/yaml-core",
+        "Source Code": "https://github.com/yaml/pyyaml"
+      },
+      "version": "6.0.3"
+    },
+    {
+      "home": "https://pypi.org/project/pyzgy/",
+      "license": "Apache Software License",
+      "name": "pyzgy",
+      "urls": {
+        "Repository": "https://github.com/equinor/pyzgy"
+      },
+      "version": "0.1.1"
+    },
+    {
+      "home": "https://pypi.org/project/scikit-learn/",
+      "license": "BSD-3-Clause",
+      "name": "scikit-learn",
+      "urls": {
+        "download": "https://pypi.org/project/scikit-learn/#files",
+        "homepage": "https://scikit-learn.org",
+        "release notes": "https://scikit-learn.org/stable/whats_new",
+        "source": "https://github.com/scikit-learn/scikit-learn",
+        "tracker": "https://github.com/scikit-learn/scikit-learn/issues"
+      },
+      "version": "1.9.1"
+    },
+    {
+      "home": "https://pypi.org/project/scipy/",
+      "license": "BSD License",
+      "name": "scipy",
+      "urls": {
+        "documentation": "https://docs.scipy.org/doc/scipy/",
+        "download": "https://github.com/scipy/scipy/releases",
+        "homepage": "https://scipy.org/",
+        "source": "https://github.com/scipy/scipy",
+        "tracker": "https://github.com/scipy/scipy/issues"
+      },
+      "version": "1.18.1"
+    },
+    {
+      "home": "https://pypi.org/project/seaborn/",
+      "license": "BSD License",
+      "name": "seaborn",
+      "urls": {
+        "Docs": "http://seaborn.pydata.org",
+        "Source": "https://github.com/mwaskom/seaborn"
+      },
+      "version": "0.13.2"
+    },
+    {
+      "home": "https://pypi.org/project/segyio/",
+      "license": "LGPL-3.0-or-later",
+      "name": "segyio",
+      "urls": {
+        "homepage": "https://github.com/equinor/segyio"
+      },
+      "version": "1.9.14"
+    },
+    {
+      "home": "https://pypi.org/project/setuptools/",
+      "license": "MIT",
+      "name": "setuptools",
+      "urls": {
+        "Changelog": "https://setuptools.pypa.io/en/stable/history.html",
+        "Documentation": "https://setuptools.pypa.io/",
+        "Source": "https://github.com/pypa/setuptools"
+      },
+      "version": "84.0.0"
+    },
+    {
+      "home": "https://github.com/benjaminp/six",
+      "license": "MIT License",
+      "name": "six",
+      "urls": {
+        "Homepage": "https://github.com/benjaminp/six"
+      },
+      "version": "1.17.0"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "BSD License",
+      "name": "sympy",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "1.14.0"
+    },
+    {
+      "home": "https://pypi.org/project/threadpoolctl/",
+      "license": "BSD-3-Clause",
+      "name": "threadpoolctl",
+      "urls": {
+        "homepage": "https://github.com/joblib/threadpoolctl"
+      },
+      "version": "3.7.0"
+    },
+    {
+      "home": "https://pypi.org/project/toolz/",
+      "license": "BSD-3-Clause",
+      "name": "toolz",
+      "urls": {
+        "changelog": "https://github.com/pytoolz/toolz/releases",
+        "documentation": "https://toolz.readthedocs.io/en/latest/",
+        "homepage": "https://github.com/pytoolz/toolz",
+        "repository": "https://github.com/pytoolz/toolz"
+      },
+      "version": "1.1.0"
+    },
+    {
+      "home": "https://pypi.org/project/torch/",
+      "license": "Apache-2.0 AND Apache-2.0 WITH LLVM-exception AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND MIT",
+      "name": "torch",
+      "urls": {
+        "Documentation": "https://pytorch.org/docs",
+        "Forum": "https://discuss.pytorch.org",
+        "Homepage": "https://pytorch.org",
+        "Issue Tracker": "https://github.com/pytorch/pytorch/issues",
+        "Repository": "https://github.com/pytorch/pytorch"
+      },
+      "version": "2.14.1"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "BSD License",
+      "name": "torchvision",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "0.29.1"
+    },
+    {
+      "home": "https://pypi.org/project/tqdm/",
+      "license": "MPL-2.0 AND MIT",
+      "name": "tqdm",
+      "urls": {
+        "changelog": "https://tqdm.github.io/releases",
+        "homepage": "https://tqdm.github.io",
+        "repository": "https://github.com/tqdm/tqdm",
+        "wiki": "https://github.com/tqdm/tqdm/wiki"
+      },
+      "version": "4.70.1"
+    },
+    {
+      "home": "https://pypi.org/project/transforms3d/",
+      "license": "BSD License",
+      "name": "transforms3d",
+      "urls": {
+        "Homepage": "http://github.com/matthew-brett/transforms3d"
+      },
+      "version": "0.4.2"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "MIT",
+      "name": "triton",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "3.8.0"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "PSF-2.0",
+      "name": "typing-extensions",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "4.16.0"
+    },
+    {
+      "home": "https://github.com/python/tzdata",
+      "license": "Apache-2.0",
+      "name": "tzdata",
+      "urls": {
+        "Bug Reports": "https://github.com/python/tzdata/issues",
+        "Documentation": "https://tzdata.python.org",
+        "Homepage": "https://github.com/python/tzdata",
+        "Source": "https://github.com/python/tzdata"
+      },
+      "version": "2026.5"
+    },
+    {
+      "error": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1032)>",
+      "license": "Apache-2.0",
+      "name": "xarray",
+      "scanCorrection": "Exact-version PyPI metadata requeried after the original scan returned ERROR.",
+      "version": "2026.9.0"
+    }
+  ],
+  "requirementsLock": {
+    "path": "vendor/mamcl/MAMCL_software_W04_v0.2.1_20260924.requirements.lock",
+    "sha256": "2cb897b42542858ee606504c7782feb17454b27d64c4f55e4e7afa679f640b87"
+  },
+  "schema": "paleo.mamcl-python-license-metadata.v1"
+}

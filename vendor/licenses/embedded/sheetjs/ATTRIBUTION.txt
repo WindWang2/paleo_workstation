@@ -1,0 +1,7 @@
+SheetJS Community Edition 0.20.1
+Upstream: https://sheetjs.com/ / https://github.com/SheetJS/sheetjs
+License: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+Upstream license copyright: Copyright (C) 2012-present SheetJS LLC
+Bundled file inside ranuts/document v0.0.6: libs/sheetjs/xlsx.full.min.js
+Bundled artifact header: xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com
+SHA-256 of bundled file: d39b727e9d4d07fd5768bd0dead5f39590921dfda5ac9f6442adbad122d9f958

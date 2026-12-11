@@ -1,0 +1,24 @@
+{
+  "created": "2026-12-11",
+  "license": {
+    "constituents": [
+      "MIT (runtime)",
+      "musl libc license",
+      "LGPL-2.0-or-later (libfuse)",
+      "squashfuse license",
+      "BSD-3-Clause OR GPL-2.0-only (libzstd)",
+      "Zlib"
+    ],
+    "expression": "LicenseRef-AppImage-runtime-composite",
+    "note": "The upstream license file itself lists statically linked musl libc, libfuse, squashfuse, libzstd and zlib license references. The expression is conservative/inexact because upstream does not provide a machine-readable combined SPDX expression; keep the full text.",
+    "path": "LICENSE",
+    "sha256": "aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1",
+    "source": "https://raw.githubusercontent.com/AppImage/type2-runtime/20251108/LICENSE"
+  },
+  "runtime": {
+    "release": "20251108",
+    "sha256": "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d",
+    "url": "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+  },
+  "schema": "paleo.appimage-runtime-license.v1"
+}

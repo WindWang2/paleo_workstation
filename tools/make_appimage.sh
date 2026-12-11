@@ -37,6 +37,7 @@ Options:
   --qt-prefix DIR           Qt6 prefix override (defaults to --prefix)
   --qgis-prefix DIR         QGIS/GDAL/PROJ prefix override (defaults to --prefix)
   --allow-system-fallback   Explicitly opt in to falling back to /usr when no vendored prefix exists
+  --allow-unlicensed        Internal diagnostics only: permit unresolved-license components
   --runtime FILE            Local AppImage type2 runtime binary (still sha256-verified)
   --stage-only              Stage and verify AppDir without downloading runtime or running mksquashfs
   --verify-appdir DIR       Verify an existing AppDir (required assets + ELF ldd closure) and exit
@@ -161,6 +162,15 @@ verify_appdir() {
     echo "error: 发现 $bad 处未解析 ELF 依赖，中止打包" >&2
   fi
 
+  echo ">> 校验许可/归属发布闸门"
+  lic_args=()
+  if [ "$ALLOW_UNLICENSED" = "1" ]; then
+    lic_args+=(--allow-unlicensed)
+  fi
+  if ! python3 "$ROOT/tools/check_release_licenses.py" --package "$appdir" "${lic_args[@]}"; then
+    probe_bad=$((probe_bad + 1))
+  fi
+
   if [ "$probe_bad" -gt 0 ] || [ "$bad" -gt 0 ]; then
     return 1
   fi
@@ -173,6 +183,7 @@ PREFIX="${PALEO_APPIMAGE_PREFIX:-}"
 QT_PREFIX="${PALEO_QT_PREFIX:-}"
 QGIS_PREFIX_ARG="${PALEO_QGIS_PREFIX:-}"
 ALLOW_SYSTEM="${PALEO_APPIMAGE_ALLOW_SYSTEM:-0}"
+ALLOW_UNLICENSED="${PALEO_ALLOW_UNLICENSED:-0}"
 RUNTIME_ARG="${PALEO_APPIMAGE_RUNTIME:-}"
 STAGE_ONLY=0
 VERIFY_APPDIR=""
@@ -196,6 +207,8 @@ while [ $# -gt 0 ]; do
       QGIS_PREFIX_ARG="$2"; shift 2 ;;
     --allow-system-fallback)
       ALLOW_SYSTEM=1; shift ;;
+    --allow-unlicensed)
+      ALLOW_UNLICENSED=1; shift ;;
     --runtime)
       [ $# -ge 2 ] || { echo "error: --runtime requires an argument" >&2; exit 2; }
       RUNTIME_ARG="$2"; shift 2 ;;
@@ -524,6 +537,161 @@ find "$APPDIR/usr" -type f | while IFS= read -r f; do
     patchelf --set-rpath "$(rpath_to_lib "$f")" "$f" ;;
   esac
 done
+
+# ---- Office 编辑组件 -----------------------------------------------------
+# cmake install/package_runtime_linux 使用 libexec/office-editor；AppRun 下
+# applicationDirPath=usr/bin，因此 ../libexec/office-editor 与便携式安装树同位。
+echo ">> 拷贝 Office 编辑组件"
+OFFICE_SRC=""
+for cand in "$BUILD/office-editor" "$ROOT/vendor/ranuts-document"; do
+  if [ -d "$cand" ]; then
+    OFFICE_SRC="$cand"
+    break
+  fi
+done
+if [ -z "$OFFICE_SRC" ]; then
+  echo "error: Office 编辑组件缺失：准备 vendor/ranuts-document 或构建目录 office-editor" >&2
+  exit 1
+fi
+office_bad=0
+while IFS= read -r rel; do
+  [ -n "$rel" ] || continue
+  if [ ! -s "$OFFICE_SRC/$rel" ]; then
+    echo "error: Office 编辑组件缺少 $rel（$OFFICE_SRC）" >&2
+    office_bad=$((office_bad + 1))
+  fi
+done < "$ROOT/vendor/office-editor-required.txt"
+[ "$office_bad" -eq 0 ] || exit 1
+mkdir -p "$APPDIR/usr/libexec/office-editor"
+cp -a "$OFFICE_SRC/." "$APPDIR/usr/libexec/office-editor/"
+
+# ---- 许可/归属证据 -------------------------------------------------------
+# AppImage 不经过 cmake --install/package_runtime_linux.py，因此必须在这里显式
+# 复制同一套许可证据；tools/check_release_licenses.py 随后对完整 AppDir 硬校验。
+echo ">> 拷贝许可与归属证据"
+LICDIR="$APPDIR/usr/share/paleo/licenses"
+mkdir -p "$LICDIR"
+copy_license_file() {
+  local src="$1" dst="$2"
+  if [ ! -f "$src" ]; then
+    echo "error: license evidence missing: $src" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$dst")"
+  cp "$src" "$dst"
+}
+copy_license_tree() {
+  local src="$1" dst="$2"
+  if [ ! -d "$src" ]; then
+    echo "error: license evidence directory missing: $src" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$dst")"
+  cp -a "$src" "$dst"
+}
+
+copy_license_file "$ROOT/LICENSE" "$LICDIR/LICENSE"
+copy_license_file "$ROOT/NOTICE.md" "$LICDIR/NOTICE.md"
+copy_license_file "$ROOT/docs/licensing.md" "$LICDIR/licensing.md"
+copy_license_file "$ROOT/vendor/licenses/components.json" "$LICDIR/components.json"
+copy_license_file "$ROOT/vendor/licenses/README.md" "$LICDIR/README.md"
+
+# 静态编入二进制、PE/ELF 闭包不可见的 vendored 源码。
+copy_license_file "$ROOT/vendor/saribbon/LICENSE" "$LICDIR/saribbon/LICENSE"
+copy_license_file "$ROOT/vendor/segyio/License.md" "$LICDIR/segyio/License.md"
+copy_license_file "$ROOT/vendor/segyio/PATCHES.md" "$LICDIR/segyio/PATCHES.md"
+copy_license_file "$ROOT/vendor/glm/copying.txt" "$LICDIR/glm/copying.txt"
+copy_license_file "$ROOT/vendor/qgis_attribute_table/COPYING" "$LICDIR/qgis_attribute_table/COPYING"
+copy_license_file "$ROOT/vendor/licenses/embedded/zstd/LICENSE" "$LICDIR/zstd/LICENSE"
+copy_license_file "$ROOT/vendor/licenses/embedded/zstd/COPYING" "$LICDIR/zstd/COPYING"
+copy_license_file "$ROOT/vendor/sbm/README.md" "$LICDIR/sbm/README.md"
+copy_license_file "$ROOT/vendor/sbm/PATCHES.md" "$LICDIR/sbm/PATCHES.md"
+copy_license_file "$ROOT/vendor/Data_service/THIRD_PARTY_NOTICES.md" "$LICDIR/data-service/THIRD_PARTY_NOTICES.md"
+copy_license_file "$ROOT/vendor/Data_service/vendor/delaunator/LICENSE" "$LICDIR/delaunator/LICENSE"
+copy_license_file "$ROOT/vendor/Data_service/vendor/delaunator/NOTICE.txt" "$LICDIR/delaunator/NOTICE.txt"
+copy_license_file "$ROOT/vendor/Data_service/vendor/delaunator/THIRD-PARTY-NOTICES" "$LICDIR/delaunator/THIRD-PARTY-NOTICES"
+copy_license_file "$ROOT/vendor/Data_service/vendor/paleo_io/NOTICE.txt" "$LICDIR/paleo_io/NOTICE.txt"
+
+# FreeXL 静态/共享运行库的上游许可、兼容补丁与上游 COPYING。
+FREEXL_SRC="$ROOT/vendor/Data_service/vendor/freexl"
+copy_license_file "$FREEXL_SRC/NOTICE.txt" "$LICDIR/freexl/NOTICE.txt"
+copy_license_file "$FREEXL_SRC/LGPL-2.1.txt" "$LICDIR/freexl/LGPL-2.1.txt"
+copy_license_file "$FREEXL_SRC/spreadsheet_compat.patch" "$LICDIR/freexl/spreadsheet_compat.patch"
+copy_license_file "$FREEXL_SRC/freexl-2.0.0/COPYING" "$LICDIR/freexl/freexl-2.0.0/COPYING"
+
+# Office/ONLYOFFICE 编辑器及其机器可读字体内嵌许可证据。
+copy_license_file "$ROOT/vendor/office-editor-NOTICE.txt" "$LICDIR/office-editor/NOTICE.txt"
+copy_license_file "$ROOT/vendor/ONLYOFFICE-AGPL-3.0.txt" "$LICDIR/office-editor/ONLYOFFICE-AGPL-3.0.txt"
+copy_license_file "$ROOT/vendor/ONLYOFFICE-NOTICE.txt" "$LICDIR/office-editor/ONLYOFFICE-NOTICE.txt"
+copy_license_file "$ROOT/vendor/ONLYOFFICE-FONT-LICENSES.md" "$LICDIR/office-editor/ONLYOFFICE-FONT-LICENSES.md"
+copy_license_file "$ROOT/vendor/CC-BY-SA-4.0.txt" "$LICDIR/office-editor/CC-BY-SA-4.0.txt"
+copy_license_file "$ROOT/vendor/licenses/embedded/sheetjs/LICENSE" "$LICDIR/office-editor/sheetjs-Apache-2.0.txt"
+copy_license_file "$ROOT/vendor/licenses/embedded/sheetjs/ATTRIBUTION.txt" "$LICDIR/office-editor/sheetjs-ATTRIBUTION.txt"
+copy_license_tree "$ROOT/vendor/licenses/office-fonts" "$LICDIR/office-fonts"
+copy_license_tree "$ROOT/vendor/licenses/office-webjs" "$LICDIR/office-webjs"
+
+# MAMCL 本体仍被发布闸门阻断；内部诊断包也必须携带归档分析和 PyPI 许可元数据。
+copy_license_tree "$ROOT/vendor/licenses/mamcl" "$LICDIR/mamcl"
+copy_license_file "$ROOT/vendor/mamcl/NOTICE.md" "$LICDIR/mamcl/NOTICE.md"
+
+# AppImage type2 runtime 是最终 artifact 的第一段可执行代码；其二进制在
+# mksquashfs 前拼接在包外，许可证据必须先放进 AppDir 供审查/分发。
+copy_license_tree "$ROOT/vendor/licenses/appimage-runtime" "$LICDIR/appimage-runtime"
+
+# 项目字体的 OFL/锁文件证据（字体文件本身随应用资源，而不是复制到许可目录）。
+for f in "$ROOT"/resources/fonts/OFL*.txt "$ROOT"/resources/fonts/*.lock.json "$ROOT"/resources/fonts/README.md; do
+  [ -f "$f" ] && copy_license_file "$f" "$LICDIR/fonts/$(basename "$f")"
+done
+
+# ONNX Runtime 及 PDAL Arrow 插件（存在时）的上游通知。
+if [ -d "$ROOT/vendor/onnxruntime" ]; then
+  copy_license_file "$ROOT/vendor/onnxruntime/LICENSE" "$LICDIR/onnxruntime/LICENSE"
+  copy_license_file "$ROOT/vendor/onnxruntime/ThirdPartyNotices.txt" "$LICDIR/onnxruntime/ThirdPartyNotices.txt"
+fi
+copy_license_file "$ROOT/vendor/patches/pdal-arrow-notices.txt" "$LICDIR/pdal-arrow.txt"
+
+# Debian 依赖包的 copyright 文件是最可靠的机器可读许可证据。Qt/QGIS 前缀通常
+# 相同；若被显式拆开，合并两边并在同包不同文时直接失败，避免静默覆盖。
+copy_deb_copyrights() {
+  local root="$1" f pkg dst
+  [ -d "$root/share/doc" ] || return 0
+  while IFS= read -r -d '' f; do
+    pkg="$(basename "$(dirname "$f")")"
+    dst="$LICDIR/deb/$pkg/copyright"
+    if [ -f "$dst" ] && ! cmp -s "$f" "$dst"; then
+      echo "error: conflicting Debian copyright files for $pkg in dependency prefixes" >&2
+      exit 1
+    fi
+    mkdir -p "$(dirname "$dst")"
+    cp "$f" "$dst"
+  done < <(find "$root/share/doc" -mindepth 2 -maxdepth 2 -type f -name copyright -print0 2>/dev/null)
+}
+copy_deb_copyrights "$PREFIX"
+[ "$QT_PREFIX" = "$PREFIX" ] || copy_deb_copyrights "$QT_PREFIX"
+[ "$QGIS_PREFIX_DIR" = "$PREFIX" ] || copy_deb_copyrights "$QGIS_PREFIX_DIR"
+
+# 源码 superbuild 汇总的 zlib/zstd/sqlite/geos/proj/gdal/qgis 许可与本地补丁证据。
+for srcroot in "$QGIS_PREFIX_DIR/share/paleo-source-licenses" "$PREFIX/share/paleo-source-licenses"; do
+  if [ -d "$srcroot" ]; then
+    mkdir -p "$LICDIR/source-build"
+    cp -a "$srcroot/." "$LICDIR/source-build/"
+    break
+  fi
+done
+
+# Qt SPDX SBOM 在不同前缀布局下位置不同；存在则保留。
+for sbomroot in   "$QT_PREFIX/share/qt6/sbom"   "$QT_PREFIX/lib/qt6/sbom"   "$QT_PREFIX/lib/$MULTIARCH/qt6/sbom"   "$QT_PREFIX/sbom"; do
+  if [ -d "$sbomroot" ]; then
+    copy_license_tree "$sbomroot" "$LICDIR/qt/sbom"
+    break
+  fi
+done
+
+# Qt SQL 只使用 SQLite。剔除所有其它数据库客户端插件，避免把未使用的
+# Oracle/MySQL/ODBC/PostgreSQL 客户端闭包带入 AppImage。
+if [ -d "$APPDIR/usr/lib/qt6/plugins/sqldrivers" ]; then
+  find "$APPDIR/usr/lib/qt6/plugins/sqldrivers" -type f ! -name 'libqsqlite.so' -delete
+fi
 
 # ---- qt.conf / desktop / AppRun ----------------------------------------
 cat > "$APPDIR/usr/bin/qt.conf" <<'EOF'

@@ -7,6 +7,7 @@
 ## 开发与维护
 
 - [构建、依赖与 worktree](../BUILDING.md)
+- [许可与第三方组件分发合规](licensing.md)
 - [仓库分层与质量约束](../AGENTS.md)
 - [C++ 主线与可选 Python 边界](CPP_PRIMARY_BOUNDARY.md)
 - [UI 分层契约](UI_LAYER_PLAN.md)

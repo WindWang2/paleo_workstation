@@ -104,6 +104,11 @@ def installable_sources(files, prefix, multiarch):
         if group == "crypto" and (multiarch / "qca-qt6/crypto").is_dir():
             base = multiarch / "qca-qt6/crypto"
         for path in sorted(base.glob("*.so")):
+            # paleo uses Qt SQL only for SQLite project/catalog stores.  Do not
+            # distribute unused database client plugins (Oracle/MySQL/ODBC/...)
+            # or their proprietary/copyleft client closures with the product.
+            if group == "sqldrivers" and path.name != "libqsqlite.so":
+                continue
             seeds[path] = files.copy(path, f"lib/qt6/plugins/{group}/{path.name}", "linux-prefix", prefix)
     qml = multiarch / "qt6/qml"
     if qml.is_dir():
@@ -172,6 +177,9 @@ def stage_linux_resources(files, prefix, data_root):
         if path.is_file():
             destination = f"share/paleo/licenses/deb/{path.parent.name}/copyright"
             files.copy(path, destination, "linux-prefix", prefix)
+    source_licenses = prefix / "share/paleo-source-licenses"
+    if source_licenses.is_dir():
+        files.tree(source_licenses, "share/paleo/licenses/source-build", "linux-prefix", prefix)
     for directory in ("share/glvnd/egl_vendor.d", "share/qgis/grass"):
         if (prefix / directory).is_dir():
             files.tree(prefix / directory, directory, "linux-prefix", prefix)
@@ -188,10 +196,19 @@ def stage_linux_resources(files, prefix, data_root):
                            "Translations=share/qt6/translations\n", encoding="ascii")
     launcher = files.copy(LAUNCHER, "paleo-portable", "source", REPO_ROOT)
     launcher.chmod(0o755)
-    files.copy(REPO_ROOT / "LICENSE", "share/paleo/licenses/LICENSE", "source", REPO_ROOT)
-    files.copy(REPO_ROOT / "NOTICE.md", "share/paleo/licenses/NOTICE.md", "source", REPO_ROOT)
-    files.copy(REPO_ROOT / "vendor/office-editor-NOTICE.txt",
-               "share/paleo/licenses/office-editor/NOTICE.txt", "source", REPO_ROOT)
+    # cmake --install has already installed the project and vendored-component
+    # license files.  Verify rather than re-copying them here: PackageFiles.copy
+    # deliberately refuses duplicate writes so provenance cannot be overwritten.
+    for required in (
+        "share/paleo/licenses/LICENSE",
+        "share/paleo/licenses/NOTICE.md",
+        "share/paleo/licenses/licensing.md",
+        "share/paleo/licenses/office-editor/NOTICE.txt",
+        "share/paleo/licenses/office-editor/ONLYOFFICE-NOTICE.txt",
+    ):
+        path = files.output / required
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Installed license payload is missing: {required}")
     return target
 
 

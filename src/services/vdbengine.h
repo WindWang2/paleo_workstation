@@ -66,6 +66,7 @@ private:
   struct Lane;
   struct OwnerLink;
   struct SettingsHandoff;
+  struct RequestQueue;
   void track(Lane &state, const std::shared_ptr<VdbEngineRequest> &request, bool front);
   void reportProgress(qint64 jobId, const QString &text, qint64 done, qint64 total);
   void complete(VdbLane lane, const std::shared_ptr<VdbEngineRequest> &request, const VdbError &error);

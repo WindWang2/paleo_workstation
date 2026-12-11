@@ -291,7 +291,10 @@ QString waitForSuccess(VdbGateway &gateway, const QString &logId, int timeoutMs 
 template <class Call> bool actDuring(LoopbackStub &stub, const std::function<void()> &action, Call call) {
   stub.holdPlatform = true;
   bool inCall = false, acted = false;
-  QTimer::singleShot(0, [&] {
+  // 定时器挂在这个作用域的对象上：调用没等到定时器就返回（出错）时，定时器随它取消，不会等调用方的
+  // 栈帧没了之后还触发。
+  QObject scope;
+  QTimer::singleShot(0, &scope, [&] {
     acted = inCall;
     action();
     stub.holdPlatform = false;

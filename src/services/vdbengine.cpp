@@ -4,6 +4,8 @@
 #include <QDeadlineTimer>
 #include <QDebug>
 #include <QMetaObject>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPointer>
 #include <QQueue>
 #include <QString>
@@ -40,7 +42,10 @@ bool vdbWaitFor(const std::function<bool()> &cancelled, int milliseconds) {
   const QDeadlineTimer deadline(std::max(milliseconds, 0));
   while (!cancelled()) {
     if (deadline.hasExpired()) return true;
-    QThread::msleep(static_cast<unsigned long>(std::min<int>(kWaitSliceMs, deadline.remainingTime() + 1)));
+    // 剩余毫秒数是向下取整的：补 1 毫秒，免得差一点点不到期却睡 0 毫秒空转。按 64 位比：先窄化再比的话，
+    // 超大的毫秒数加 1 会溢出成负数，再变成一次睡不到头的 msleep。
+    const auto slice = std::min<qint64>(kWaitSliceMs, deadline.remainingTime() + 1);
+    QThread::msleep(static_cast<unsigned long>(slice));
   }
   return false;
 }
@@ -95,30 +100,58 @@ struct VdbEngine::SettingsHandoff {
   }
 };
 
+// 一条通道的请求队列：所属线程投、通道线程取，一把锁隔开。请求进了这个队列就有了着落——要么被执行，
+// 要么在线程退出或通道退休时被清点着按取消回报；不靠通道线程的事件循环把“入队”再转一手（事件循环
+// 退出之前还派不派发一轮，各平台不一样）。
+struct VdbEngine::RequestQueue {
+  // front = 放在队首（换设置的内部请求要先于排在后面的作业生效）。
+  void push(const std::shared_ptr<VdbEngineRequest> &request, bool front) {
+    const QMutexLocker lock(&mutex);
+    if (front) pending.prepend(request);
+    else pending.enqueue(request);
+  }
+
+  // 取下一个；没有了返回空。
+  std::shared_ptr<VdbEngineRequest> pop() {
+    const QMutexLocker lock(&mutex);
+    if (pending.isEmpty()) return {};
+    const auto request = pending.head();
+    pending.dequeue();
+    return request;
+  }
+
+  // 把还没开跑的请求全部取走：之后通道线程不会再见到它们。
+  QVector<std::shared_ptr<VdbEngineRequest>> takeAll() {
+    const QMutexLocker lock(&mutex);
+    QVector<std::shared_ptr<VdbEngineRequest>> taken;
+    while (!pending.isEmpty()) taken.append(pending.dequeue());
+    return taken;
+  }
+
+  QMutex mutex;
+  QQueue<std::shared_ptr<VdbEngineRequest>> pending; // 由 mutex 保护
+};
+
 // 通道线程里的调度器。没有 Q_OBJECT：所有入口都经 QMetaObject::invokeMethod 传进来。
 class VdbEngine::Worker : public QObject {
 public:
-  Worker(VdbLane lane, const std::shared_ptr<OwnerLink> &link) : m_link(link), m_lane(lane) {}
+  Worker(VdbLane lane, const std::shared_ptr<OwnerLink> &link, const std::shared_ptr<RequestQueue> &queue)
+      : m_link(link), m_lane(lane), m_queue(queue) {}
   ~Worker() override;
 
-  void enqueue(const std::shared_ptr<VdbEngineRequest> &request, bool front) {
-    QMetaObject::invokeMethod(this, [this, request, front] {
-      if (front) m_queue.prepend(request);
-      else m_queue.enqueue(request);
-      pump();
-    }, Qt::QueuedConnection);
-  }
+  // 叫醒通道线程来取活。重复叫没有副作用：手头有活的时候，多出来的叫醒等它跑完再轮到。
+  void wake() { QMetaObject::invokeMethod(this, [this] { pump(); }, Qt::QueuedConnection); }
 
   VdbGateway gateway;
 
 private:
   // 把 fn 排到引擎所属线程去执行。fn 拿到的引擎指针在真正执行时才判空（那时引擎可能已经销毁）；
-  // 引擎正在销毁就什么都不发。
-  template <class Fn> void deliver(Fn fn) {
-    const std::lock_guard<std::mutex> lock(m_link->mutex);
-    if (!m_link->owner) return;
-    QMetaObject::invokeMethod(m_link->owner.data(),
-                              [owner = QPointer<VdbEngine>(m_link->owner), fn = std::move(fn)]() mutable {
+  // 引擎正在销毁就什么都不发。只依赖活口：作业把进度回调留到返回之后再调，也摸不到已经销毁的调度器。
+  template <class Fn> static void deliver(const std::shared_ptr<OwnerLink> &link, Fn fn) {
+    const std::lock_guard<std::mutex> lock(link->mutex);
+    if (!link->owner) return;
+    QMetaObject::invokeMethod(link->owner.data(),
+                              [owner = QPointer<VdbEngine>(link->owner), fn = std::move(fn)]() mutable {
                                 if (owner) fn(owner.data());
                               },
                               Qt::QueuedConnection);
@@ -126,15 +159,14 @@ private:
 
   // 一次只取一个请求，然后回到事件循环：排在前面的取消和设置请求先生效。
   void pump() {
-    if (m_running || m_queue.isEmpty()) return;
+    if (m_running) return;
+    const auto request = m_queue->pop();
+    if (!request) return;
     const Running running(m_running);
-    const auto request = m_queue.dequeue();
     VdbJobContext context;
     context.cancelled = [request] { return request->cancel->load(); };
-    context.progress = [this, request](const QString &text, qint64 done, qint64 total) {
-      deliver([id = request->id, text, done, total](VdbEngine *engine) {
-        engine->reportProgress(id, text, done, total);
-      });
+    context.progress = [link = m_link, id = request->id](const QString &text, qint64 done, qint64 total) {
+      deliver(link, [id, text, done, total](VdbEngine *engine) { engine->reportProgress(id, text, done, total); });
     };
     // 作业里的网关调用也要能被取消打断：作业期间把取消检查装到网关上，作业结束就卸掉。
     gateway.setCancelCheck(context.cancelled);
@@ -147,7 +179,7 @@ private:
       error = run(*request, gateway, context);
     }
     gateway.setCancelCheck({});
-    deliver([lane = m_lane, request, error](VdbEngine *engine) {
+    deliver(m_link, [lane = m_lane, request, error](VdbEngine *engine) {
       engine->complete(lane, request, error);
     });
     QMetaObject::invokeMethod(this, [this] { pump(); }, Qt::QueuedConnection);
@@ -155,16 +187,14 @@ private:
 
   std::shared_ptr<OwnerLink> m_link;
   VdbLane m_lane;
-  QQueue<std::shared_ptr<VdbEngineRequest>> m_queue;
+  std::shared_ptr<RequestQueue> m_queue; // 和所属线程共用，见 RequestQueue
   bool m_running = false; // 只在通道线程上读写
 };
 
 VdbEngine::Worker::~Worker() {
   // 线程退出时还没轮到的请求：按取消回报，别让调用方干等、busy() 一直为真。
-  while (!m_queue.isEmpty()) {
-    const auto request = m_queue.dequeue();
-    deliver([lane = m_lane, request](VdbEngine *engine) { engine->complete(lane, request, kCancelled); });
-  }
+  for (const auto &request : m_queue->takeAll())
+    deliver(m_link, [lane = m_lane, request](VdbEngine *engine) { engine->complete(lane, request, kCancelled); });
 }
 
 struct VdbEngine::Lane {
@@ -172,6 +202,7 @@ struct VdbEngine::Lane {
   VdbLane lane;
   QThread thread;
   Worker *worker = nullptr; // 活在 thread 里；线程结束时 deleteLater，之后这里是空
+  std::shared_ptr<RequestQueue> queue = std::make_shared<RequestQueue>();
   QVector<std::shared_ptr<VdbEngineRequest>> live; // 所属线程这边持有的请求
   std::shared_ptr<SettingsHandoff> pendingSettings; // 所属线程这边持有的“还没被取走的设置盒”
   bool retired = false; // shutdown 没等到它停下：别再碰它的线程，引擎析构时交给 retiredLanes
@@ -190,7 +221,7 @@ VdbEngine::VdbEngine(QObject *parent) : QObject(parent) {
   for (int index = 0; index < kLaneCount; ++index) {
     auto &state = *(m_lanes[index] = std::make_unique<Lane>(static_cast<VdbLane>(index)));
     state.thread.setObjectName(index == 0 ? QStringLiteral("vdb-interactive") : QStringLiteral("vdb-transfer"));
-    state.worker = new Worker(state.lane, m_link);
+    state.worker = new Worker(state.lane, m_link, state.queue);
     state.worker->moveToThread(&state.thread);
     connect(&state.thread, &QThread::finished, state.worker, &QObject::deleteLater);
     state.thread.start(QThread::LowPriority);
@@ -210,7 +241,8 @@ VdbEngine::~VdbEngine() {
 
 void VdbEngine::track(VdbEngine::Lane &state, const std::shared_ptr<VdbEngineRequest> &request, bool front) {
   state.live.append(request);
-  state.worker->enqueue(request, front);
+  state.queue->push(request, front);
+  state.worker->wake();
 }
 
 void VdbEngine::applySettings(const VdbConnectionSettings &settings) {
@@ -246,9 +278,10 @@ qint64 VdbEngine::post(VdbLane lane, const Job &job, const Done &done) {
   request->job = job;
   request->done = done;
   if (m_stopped) {
-    // 通道已经停了：不让调用方干等。
+    // 通道已经停了：不让调用方干等。和其他收尾走同一个入口，finished 信号和完成回调都有。
     const VdbError error{VdbErrorKind::Configuration, QStringLiteral("VDB engine is stopped"), 0};
-    QMetaObject::invokeMethod(this, [request, error] { if (request->done) request->done(error); },
+    const VdbLane target = lane;
+    QMetaObject::invokeMethod(this, [this, target, request, error] { complete(target, request, error); },
                               Qt::QueuedConnection);
     return request->id;
   }
@@ -275,10 +308,18 @@ bool VdbEngine::busy(VdbLane lane) const {
 }
 
 void VdbEngine::reportProgress(qint64 jobId, const QString &text, qint64 done, qint64 total) {
+  // 作业已经结束了才到的进度不往外发：这个作业号在调用方那里已经收尾。
+  bool live = false;
+  for (const auto &held : m_lanes)
+    if (held)
+      for (const auto &request : held->live)
+        if (request->id == jobId && !request->finished) live = true;
+  if (!live) return;
   emit progress(jobId, text, done, total);
 }
 
 void VdbEngine::complete(VdbLane lane, const std::shared_ptr<VdbEngineRequest> &request, const VdbError &error) {
+  if (request->finished) return; // 同一个请求只回报一次
   request->finished = true;
   m_lanes[int(lane)]->live.removeOne(request);
   // 回调里可能反过来销毁引擎：先发信号，再确认自己还活着才调用回调。
@@ -300,6 +341,11 @@ void VdbEngine::shutdown(int timeoutMs) {
     }
     qWarning() << "VdbEngine: lane" << state.thread.objectName() << "did not stop within" << timeoutMs << "ms";
     state.retired = true;
+    // 它排着的请求等不到执行了：现在就按取消回报，不让它们陪着一个不理会取消的作业干等。正在跑的那个
+    // 等它自己结束时照常回报。经队列取，不碰通道线程里的调度器（线程随时可能收尾把它删掉）。
+    for (const auto &request : state.queue->takeAll())
+      QMetaObject::invokeMethod(this, [this, lane = state.lane, request] { complete(lane, request, kCancelled); },
+                                Qt::QueuedConnection);
   }
 }
 

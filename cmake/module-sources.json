@@ -927,6 +927,8 @@
     },
     "paleo_services_vdb": {
       "sources": [
+        "src/services/vdbengine.cpp",
+        "src/services/vdbengine.h",
         "src/services/vdbgateway.cpp",
         "src/services/vdbsettings.cpp"
       ],

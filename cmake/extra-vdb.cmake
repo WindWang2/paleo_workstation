@@ -7,6 +7,8 @@ endif()
 
 add_library(paleo_services_vdb STATIC)
 target_sources(paleo_services_vdb PRIVATE
+  src/services/vdbengine.cpp
+  src/services/vdbengine.h
   src/services/vdbgateway.cpp
   src/services/vdbsettings.cpp)
 
@@ -29,3 +31,5 @@ add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
 add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb)
 target_compile_definitions(tst_vdbgateway_contract PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
+
+add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)

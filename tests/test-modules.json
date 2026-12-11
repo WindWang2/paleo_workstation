@@ -424,6 +424,7 @@
     "tst_pythonanalysisquery"
   ],
   "services_vdb": [
+    "tst_vdbengine",
     "tst_vdbgateway_contract",
     "tst_vdbsettings"
   ],

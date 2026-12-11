@@ -1,13 +1,16 @@
-// tst_vdbengine — VdbEngine：通道内先来后到、交互与传输互不阻塞、取消、回调线程、析构收尾（PR-B）。
+// tst_vdbengine — VdbEngine：通道内先来后到、交互与传输互不阻塞、取消、回调线程、换设置、停机收尾（PR-B）。
 #include "../src/services/vdbengine.h"
 #include "../src/services/vdbgateway.h"
 
+#include <QHostAddress>
+#include <QTcpServer>
 #include <QTest>
 #include <QThread>
 
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <thread>
 
 using namespace paleo::vdb;
@@ -38,7 +41,7 @@ VdbConnectionSettings validSettings() {
 struct Tally {
   std::atomic_int finished{0};
   std::atomic_int failures{0};
-  VdbError last;
+  VdbError last; // 只在引擎所属线程上写（完成回调）
   void count(const VdbError &error) {
     last = error;
     if (error.has()) ++failures;
@@ -52,6 +55,29 @@ VdbError waitForCancel(std::atomic_bool &started, const VdbJobContext &context) 
   while (!context.cancelled()) QThread::msleep(2);
   return {VdbErrorKind::Cancelled, QStringLiteral("cancelled between steps"), 0};
 }
+
+// 只接不应的服务端：请求发进来就一直没有应答，用来把一次网关调用钉在“进行中”。
+class BlackHole {
+public:
+  BlackHole() {
+    listening = server.listen(QHostAddress::LocalHost, 0);
+    QObject::connect(&server, &QTcpServer::newConnection, &server, [this] {
+      // 接下来就攥着（套接字的父亲是 server），不断开也不回。
+      while (server.hasPendingConnections()) server.nextPendingConnection();
+    });
+  }
+  bool listening = false;
+  quint16 port() const { return server.serverPort(); }
+
+private:
+  QTcpServer server;
+};
+
+// 把网关当前的连接设置抄出来的作业，配合 Tally 用。
+VdbError readSettings(VdbConnectionSettings &seen, VdbGateway &gateway) {
+  seen = gateway.settings();
+  return VdbError{};
+}
 } // namespace
 
 class TestVdbEngine : public QObject {
@@ -63,8 +89,17 @@ private slots:
   void lateCancelKeepsTheJobsResult();
   void progressIsDeliveredOnOwnerThread();
   void settingsReachTheGateway();
+  void aTakenSettingsRequestIsNotOverwritten();
+  void settingsCoalesceBehindARunningJob();
+  void queuedJobsAreReportedWhenTheEngineStops();
+  void cancellationReachesAGatewayCallInFlight();
+  void busyIgnoresInternalRequests();
+  void callbackMayDestroyTheEngine();
   void destructorStopsLanes();
   void interruptibleWait();
+  // 放最后：修复前这两条分别是用已释放的内存和解引用空指针。
+  void settingsAreIgnoredAfterShutdown();
+  void aRetiredLaneReportsWhenItsJobFinallyEnds();
 };
 
 void TestVdbEngine::runsJobsInOrderPerLane() {
@@ -91,35 +126,38 @@ void TestVdbEngine::runsJobsInOrderPerLane() {
 
 void TestVdbEngine::lanesRunConcurrently() {
   VdbEngine engine;
-  std::atomic_bool transferStarted{false};
-  Tally tally;
+  std::atomic_bool interactiveStarted{false};
+  Tally transfer, interactive;
+  // 先投的作业等后投的作业开工：两条通道要是串在一条线程上，它等的人永远排在自己后面。
   engine.post(VdbLane::Transfer,
-              [&transferStarted](VdbGateway &, const VdbJobContext &) {
-                transferStarted = true;
-                return VdbError{};
-              },
-              [&tally](const VdbError &error) { tally.count(error); });
+      [&interactiveStarted](VdbGateway &, const VdbJobContext &context) {
+        const auto deadline = Clock::now() + std::chrono::seconds(5);
+        while (!interactiveStarted.load()) {
+          if (context.cancelled() || Clock::now() > deadline)
+            return VdbError{VdbErrorKind::RemoteFailure, QStringLiteral("lanes are serialized"), 0};
+          QThread::msleep(2);
+        }
+        return VdbError{};
+      },
+      [&transfer](const VdbError &error) { transfer.count(error); });
   engine.post(VdbLane::Interactive,
-              [&transferStarted](VdbGateway &, const VdbJobContext &context) {
-                // 交互通道有自己的线程：等传输通道开工不会把自己堵死。
-                const auto deadline = Clock::now() + std::chrono::seconds(5);
-                while (!transferStarted.load()) {
-                  if (context.cancelled() || Clock::now() > deadline)
-                    return VdbError{VdbErrorKind::RemoteFailure, QStringLiteral("lanes are serialized"), 0};
-                  QThread::msleep(2);
-                }
-                return VdbError{};
-              },
-              [&tally](const VdbError &error) { tally.count(error); });
-  QVERIFY2(waitUntil([&] { return tally.finished.load() == 2; }), "lanes did not both finish");
-  QCOMPARE(tally.failures.load(), 0);
+      [&interactiveStarted](VdbGateway &, const VdbJobContext &) {
+        interactiveStarted = true;
+        return VdbError{};
+      },
+      [&interactive](const VdbError &error) { interactive.count(error); });
+  QVERIFY2(waitUntil([&] { return transfer.finished.load() == 1 && interactive.finished.load() == 1; }),
+           "lanes did not both finish");
+  QCOMPARE(transfer.failures.load(), 0);
+  QCOMPARE(interactive.failures.load(), 0);
 }
 
 void TestVdbEngine::cancelMarksQueuedAndRunning() {
   VdbEngine engine;
   std::atomic_bool firstStarted{false};
-  std::atomic_bool thirdStarted{false};
   std::atomic_bool secondRan{false};
+  std::atomic_bool thirdStarted{false};
+  std::atomic_bool release{false}; // 测试调完 cancelAll 才放第三个作业走
   Tally first, second;
   const auto firstId = engine.post(VdbLane::Transfer,
       [&firstStarted](VdbGateway &, const VdbJobContext &context) { return waitForCancel(firstStarted, context); },
@@ -139,16 +177,28 @@ void TestVdbEngine::cancelMarksQueuedAndRunning() {
   QVERIFY(secondRan.load());
 
   engine.post(VdbLane::Transfer,
-      [&thirdStarted](VdbGateway &, const VdbJobContext &context) { return waitForCancel(thirdStarted, context); },
+      [&thirdStarted, &release](VdbGateway &, const VdbJobContext &context) {
+        thirdStarted = true;
+        while (!release.load()) QThread::msleep(1); // 等测试发话才走，那时取消标志早已设好
+        return context.cancelled() ? VdbError{VdbErrorKind::Cancelled, QStringLiteral("cancelled between steps"), 0}
+                                   : VdbError{};
+      },
       [&first](const VdbError &error) { first.count(error); });
-  engine.post(VdbLane::Transfer, [](VdbGateway &, const VdbJobContext &) { return VdbError{}; },
-              [&second](const VdbError &error) { second.count(error); });
+  secondRan = false;
+  engine.post(VdbLane::Transfer,
+      [&secondRan](VdbGateway &, const VdbJobContext &) {
+        secondRan = true;
+        return VdbError{};
+      },
+      [&second](const VdbError &error) { second.count(error); });
   QVERIFY2(waitUntil([&] { return thirdStarted.load(); }), "the third job did not start");
   engine.cancelAll(); // 正在执行的和排队的都取消
+  release = true;
   QVERIFY2(waitUntil([&] { return first.finished.load() == 2 && second.finished.load() == 2; }),
            "cancelAll left a job behind");
   QVERIFY(first.last.kind == VdbErrorKind::Cancelled);
   QVERIFY(second.last.kind == VdbErrorKind::Cancelled);
+  QVERIFY(!secondRan.load()); // 排队中被取消的作业不执行
   QVERIFY(!engine.busy(VdbLane::Transfer));
 }
 
@@ -175,26 +225,38 @@ void TestVdbEngine::lateCancelKeepsTheJobsResult() {
 void TestVdbEngine::progressIsDeliveredOnOwnerThread() {
   VdbEngine engine;
   QThread *ownerThread = QThread::currentThread();
-  std::atomic_int received{0};
   std::atomic_int wrong{0};
+  std::atomic_int progressSignals{0}, finishedSignals{0};
   qint64 expected = -1; // 进度经排队调用回来，一定晚于这里赋值
-  const auto connection = QObject::connect(&engine, &VdbEngine::progress, &engine,
-      [&](qint64 jobId, const QString &text, qint64 done, qint64 total) {
+  // 直连：槽在发信号的线程里执行，线程断言才分辨得出“从哪个线程发的”。队列连接的话 Qt 会自己
+  // 把调用转回所属线程，断言永远成立。
+  QVERIFY(QObject::connect(&engine, &VdbEngine::progress, &engine,
+      [&wrong, &progressSignals, ownerThread, &expected](qint64 jobId, const QString &text, qint64 done,
+                                                         qint64 total) {
         if (QThread::currentThread() != ownerThread || jobId != expected || text != QStringLiteral("half") ||
             done != 1 || total != 2)
           ++wrong;
-        ++received;
-      });
-  QVERIFY(connection);
-  Tally tally;
-  expected = engine.post(VdbLane::Transfer,
+        ++progressSignals;
+      },
+      Qt::DirectConnection));
+  QVERIFY(QObject::connect(&engine, &VdbEngine::finished, &engine,
+      [&wrong, &finishedSignals, ownerThread](qint64, const VdbError &error) {
+        if (QThread::currentThread() != ownerThread || error.has()) ++wrong;
+        ++finishedSignals;
+      },
+      Qt::DirectConnection));
+  const auto id = engine.post(VdbLane::Transfer,
       [](VdbGateway &, const VdbJobContext &context) {
         context.progress(QStringLiteral("half"), 1, 2);
         return VdbError{};
       },
-      [&tally](const VdbError &error) { tally.count(error); });
-  QVERIFY2(waitUntil([&] { return tally.finished.load() == 1; }), "the job did not finish");
-  QVERIFY2(waitUntil([&] { return received.load() == 1; }), "progress was not delivered");
+      [&wrong, ownerThread](const VdbError &error) {
+        if (QThread::currentThread() != ownerThread || error.has()) ++wrong;
+      });
+  expected = id;
+  QVERIFY2(waitUntil([&] { return progressSignals.load() == 1 && finishedSignals.load() == 1; }),
+           "progress or finished was not delivered");
+  QTest::qWait(20); // 完成回调排在 finished 信号之后，同一次投递里就到
   QCOMPARE(wrong.load(), 0);
 }
 
@@ -205,23 +267,23 @@ void TestVdbEngine::settingsReachTheGateway() {
   engine.applySettings(settings);
   VdbConnectionSettings seen;
   Tally tally;
-  const auto read = [&seen](VdbGateway &gateway, const VdbJobContext &) {
-    seen = gateway.settings();
-    return VdbError{};
-  };
   const auto counted = [&tally](const VdbError &error) { tally.count(error); };
-  engine.post(VdbLane::Interactive, read, counted);
+  engine.post(VdbLane::Interactive, [&seen](VdbGateway &gateway, const VdbJobContext &) {
+    return readSettings(seen, gateway);
+  }, counted);
   QVERIFY2(waitUntil([&] { return tally.finished.load() == 1; }), "the settings job did not finish");
   QCOMPARE(seen.helperPort, 20000);
   QCOMPARE(seen.software, settings.software);
 
-  // 连着改两次：后一次生效。
+  // 连着改两次、通道还没来得及跑：后来的盖掉先来的。
   settings.helperPort = 20001;
   engine.applySettings(settings);
   settings.helperPort = 20002;
   engine.applySettings(settings);
   tally.finished = 0;
-  engine.post(VdbLane::Transfer, read, counted);
+  engine.post(VdbLane::Transfer, [&seen](VdbGateway &gateway, const VdbJobContext &) {
+    return readSettings(seen, gateway);
+  }, counted);
   QVERIFY2(waitUntil([&] { return tally.finished.load() == 1; }), "the second settings job did not finish");
   QCOMPARE(seen.helperPort, 20002);
 
@@ -234,15 +296,155 @@ void TestVdbEngine::settingsReachTheGateway() {
   QVERIFY(tally.last.kind == VdbErrorKind::Configuration);
 }
 
+// 设置请求已经被通道取走、它的完成回调却还没回到所属线程：这时再改设置不能写进那个取走就作废的盒子。
+void TestVdbEngine::aTakenSettingsRequestIsNotOverwritten() {
+  VdbEngine engine;
+  auto settings = validSettings();
+  settings.helperPort = 20000;
+  engine.applySettings(settings);
+  std::atomic_bool taken{false}; // 排在设置请求后面的作业跑完，说明通道已经把设置取走
+  engine.post(VdbLane::Interactive, [&taken](VdbGateway &, const VdbJobContext &) {
+    taken = true;
+    return VdbError{};
+  });
+  // 所属线程这段时间不处理事件：完成回调回不来，槽位还占着。
+  const auto deadline = Clock::now() + std::chrono::seconds(5);
+  while (!taken.load() && Clock::now() < deadline) QThread::msleep(1);
+  QVERIFY(taken.load());
+  settings.helperPort = 20001;
+  engine.applySettings(settings);
+  VdbConnectionSettings seen;
+  Tally tally;
+  engine.post(VdbLane::Interactive, [&seen](VdbGateway &gateway, const VdbJobContext &) {
+    return readSettings(seen, gateway);
+  }, [&tally](const VdbError &error) { tally.count(error); });
+  QVERIFY2(waitUntil([&] { return tally.finished.load() == 1; }), "the read job did not finish");
+  QCOMPARE(seen.helperPort, 20001);
+}
+
+// 阻塞作业占着通道时连改两次设置：只留一份、后来的盖掉先来的，后面的作业看到的是最后那份。
+void TestVdbEngine::settingsCoalesceBehindARunningJob() {
+  VdbEngine engine;
+  std::atomic_bool started{false};
+  std::atomic_bool release{false};
+  Tally blocker, reader;
+  engine.post(VdbLane::Interactive, [&started, &release](VdbGateway &, const VdbJobContext &) {
+    started = true;
+    while (!release.load()) QThread::msleep(1);
+    return VdbError{};
+  }, [&blocker](const VdbError &error) { blocker.count(error); });
+  QVERIFY2(waitUntil([&] { return started.load(); }), "the blocking job did not start");
+  auto settings = validSettings();
+  settings.helperPort = 20000;
+  engine.applySettings(settings);
+  settings.helperPort = 20001;
+  engine.applySettings(settings);
+  VdbConnectionSettings seen;
+  engine.post(VdbLane::Interactive, [&seen](VdbGateway &gateway, const VdbJobContext &) {
+    return readSettings(seen, gateway);
+  }, [&reader](const VdbError &error) { reader.count(error); });
+  release = true;
+  QVERIFY2(waitUntil([&] { return blocker.finished.load() == 1 && reader.finished.load() == 1; }),
+           "the jobs did not finish");
+  QCOMPARE(seen.helperPort, 20001);
+}
+
+// 停机时还在排队的作业：引擎还活着，它们必须有个交代，busy() 也要回到假。
+void TestVdbEngine::queuedJobsAreReportedWhenTheEngineStops() {
+  VdbEngine engine;
+  std::atomic_bool started{false};
+  std::atomic_bool secondRan{false};
+  Tally first, second, late;
+  engine.post(VdbLane::Interactive,
+      [&started](VdbGateway &, const VdbJobContext &) {
+        started = true;
+        QThread::msleep(300); // 停机的时候它正在跑
+        return VdbError{VdbErrorKind::Cancelled, QStringLiteral("cancelled between steps"), 0};
+      },
+      [&first](const VdbError &error) { first.count(error); });
+  engine.post(VdbLane::Interactive,
+      [&secondRan](VdbGateway &, const VdbJobContext &) {
+        secondRan = true;
+        return VdbError{};
+      },
+      [&second](const VdbError &error) { second.count(error); });
+  QVERIFY2(waitUntil([&] { return started.load(); }), "the first job did not start");
+  engine.shutdown();
+  QVERIFY2(waitUntil([&] { return first.finished.load() == 1 && second.finished.load() == 1; }),
+           "a queued job was never reported");
+  QVERIFY(first.last.kind == VdbErrorKind::Cancelled);
+  QVERIFY(second.last.kind == VdbErrorKind::Cancelled);
+  QVERIFY(!secondRan.load());
+  QVERIFY(!engine.busy(VdbLane::Interactive));
+
+  engine.post(VdbLane::Interactive, [](VdbGateway &, const VdbJobContext &) { return VdbError{}; },
+              [&late](const VdbError &error) { late.count(error); });
+  QVERIFY2(waitUntil([&] { return late.finished.load() == 1; }), "post after shutdown was not answered");
+  QVERIFY(late.last.kind == VdbErrorKind::Configuration);
+}
+
+// 取消要能打断正在进行的那次网关调用，而不是等它自己超时。
+void TestVdbEngine::cancellationReachesAGatewayCallInFlight() {
+  BlackHole helper;
+  QVERIFY2(helper.listening, "could not listen");
+  VdbEngine engine;
+  auto settings = validSettings();
+  settings.helperPort = helper.port();
+  settings.inactivityTimeoutMs = 5000; // 没有取消的话，这次取票要等这么久才超时
+  engine.applySettings(settings);
+  std::atomic_bool entered{false};
+  Tally tally;
+  engine.post(VdbLane::Interactive,
+      [&entered](VdbGateway &gateway, const VdbJobContext &) {
+        entered = true;
+        return gateway.authenticate(); // 取票请求发出去就卡在服务端
+      },
+      [&tally](const VdbError &error) { tally.count(error); });
+  QVERIFY2(waitUntil([&] { return entered.load(); }), "the job did not start");
+  QTest::qWait(100); // 让请求真的发出去
+  const auto cancelledAt = Clock::now();
+  engine.cancelAll();
+  QVERIFY2(waitUntil([&] { return tally.finished.load() == 1; }, 3000), "the gateway call ignored the cancel");
+  QVERIFY(tally.last.kind == VdbErrorKind::Cancelled);
+  QVERIFY(Clock::now() - cancelledAt < std::chrono::milliseconds(2500));
+}
+
+void TestVdbEngine::busyIgnoresInternalRequests() {
+  VdbEngine engine;
+  engine.applySettings(validSettings());
+  QVERIFY(!engine.busy(VdbLane::Interactive));
+  QVERIFY(!engine.busy(VdbLane::Transfer));
+  Tally tally;
+  engine.post(VdbLane::Interactive, [](VdbGateway &, const VdbJobContext &) { return VdbError{}; },
+              [&tally](const VdbError &error) { tally.count(error); });
+  QVERIFY(engine.busy(VdbLane::Interactive));
+  QVERIFY(!engine.busy(VdbLane::Transfer));
+  QVERIFY2(waitUntil([&] { return tally.finished.load() == 1; }), "the job did not finish");
+  QVERIFY(!engine.busy(VdbLane::Interactive));
+}
+
+void TestVdbEngine::callbackMayDestroyTheEngine() {
+  std::atomic_int finishedSignals{0};
+  auto *engine = new VdbEngine; // 在自己的完成回调里销毁
+  QObject::connect(engine, &VdbEngine::finished, engine,
+                   [&finishedSignals](qint64, const VdbError &) { ++finishedSignals; });
+  engine->post(VdbLane::Interactive, [](VdbGateway &, const VdbJobContext &) { return VdbError{}; },
+               [engine](const VdbError &) { delete engine; });
+  QVERIFY2(waitUntil([&] { return finishedSignals.load() == 1; }), "the finished signal was not emitted");
+  QTest::qWait(100); // 回调里销毁之后，引擎自己不能再回去碰已经释放的成员
+}
+
 void TestVdbEngine::destructorStopsLanes() {
   const auto started = Clock::now();
+  std::atomic_bool running{false};
   {
     VdbEngine engine;
-    engine.post(VdbLane::Transfer, [](VdbGateway &, const VdbJobContext &context) {
+    engine.post(VdbLane::Transfer, [&running](VdbGateway &, const VdbJobContext &context) {
+      running = true;
       while (!context.cancelled()) QThread::msleep(2);
       return VdbError{};
     });
-    QTest::qWait(50); // 让作业先跑起来
+    QVERIFY2(waitUntil([&] { return running.load(); }), "the job did not start"); // 析构时它正在跑
   }
   QVERIFY(Clock::now() - started < std::chrono::seconds(5));
 }
@@ -251,15 +453,53 @@ void TestVdbEngine::interruptibleWait() {
   const auto started = Clock::now();
   QVERIFY(vdbWaitFor([] { return false; }, 120));
   QVERIFY(Clock::now() - started >= std::chrono::milliseconds(100));
+
   std::atomic_bool cancel{false};
-  auto canceller = std::thread([&cancel] {
+  std::thread canceller([&cancel] {
     QThread::msleep(30);
     cancel = true;
   });
   const auto waiting = Clock::now();
-  QVERIFY(!vdbWaitFor([&cancel] { return cancel.load(); }, 60000)); // 30 毫秒后被打断
-  canceller.join();
-  QVERIFY(Clock::now() - waiting < std::chrono::seconds(2));
+  const bool interrupted = vdbWaitFor([&cancel] { return cancel.load(); }, 60000); // 30 毫秒后被打断
+  const auto waited = Clock::now() - waiting;
+  canceller.join(); // 先收线程再断言：断言失败直接返回的话，没 join 的线程会让进程被 terminate
+  QVERIFY(!interrupted);
+  QVERIFY(waited < std::chrono::seconds(2));
+
+  // 负数和零没有意义：当成立刻等满，不空转也不干等取消。
+  const auto atOnce = Clock::now();
+  QVERIFY(vdbWaitFor([] { return false; }, -1));
+  QVERIFY(vdbWaitFor([] { return false; }, 0));
+  QVERIFY(Clock::now() - atOnce < std::chrono::milliseconds(100));
+}
+
+void TestVdbEngine::settingsAreIgnoredAfterShutdown() {
+  VdbEngine engine;
+  engine.shutdown();
+  engine.applySettings(validSettings()); // 通道的调度器已经随线程销毁：只记下，不排请求
+}
+
+// 停机等不到的那条通道退休之后线程还在跑；引擎还活着，它的作业最后跑完时结果照常回报。
+void TestVdbEngine::aRetiredLaneReportsWhenItsJobFinallyEnds() {
+  auto engine = std::make_unique<VdbEngine>();
+  std::atomic_bool started{false};
+  Tally tally;
+  engine->post(VdbLane::Transfer,
+      [&started](VdbGateway &, const VdbJobContext &) {
+        started = true;
+        QThread::msleep(400); // 不理会取消的长作业
+        return VdbError{};
+      },
+      [&tally](const VdbError &error) { tally.count(error); });
+  QVERIFY2(waitUntil([&] { return started.load(); }), "the job did not start");
+  engine->shutdown(1); // 等不到：这条通道退休，线程还在跑
+  QVERIFY(engine->busy(VdbLane::Transfer));
+  engine->cancelAll(); // 退休之后这些调用都不能崩
+  engine->applySettings(validSettings());
+  QVERIFY(!engine->busy(VdbLane::Interactive));
+  QVERIFY2(waitUntil([&] { return tally.finished.load() == 1; }), "the retired lane never reported");
+  QVERIFY(!tally.last.has()); // 作业没理会取消，结果如实回报
+  QVERIFY(!engine->busy(VdbLane::Transfer));
 }
 
 QTEST_GUILESS_MAIN(TestVdbEngine)

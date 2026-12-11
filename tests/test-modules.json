@@ -427,7 +427,8 @@
   "services_vdb": [
     "tst_vdbengine",
     "tst_vdbgateway_contract",
-    "tst_vdbsettings"
+    "tst_vdbsettings",
+    "tst_vdbtransferstore"
   ],
   "store": [
     "tst_agent_operation_namespace",

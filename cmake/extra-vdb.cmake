@@ -25,10 +25,18 @@ target_link_libraries(paleo_services_vdb
   PRIVATE
     Paleo::vdb_exchange)
 
+# PR-C Task 3：工程内传输记录 sidecar。
+target_sources(paleo_services_vdb PRIVATE
+  src/services/vdbtransferstore.cpp
+  src/services/vdbtransferstore_json.cpp
+  src/services/vdbtransferstore.h)
+target_link_libraries(paleo_services_vdb PRIVATE paleo_store)
+
 # 生产切分：主库 PUBLIC 链子库，经 paleo_services 进入应用链接闭包。
 target_link_libraries(paleo_services PUBLIC paleo_services_vdb)
 
 add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
+add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)
 
 # 契约测试默认起仓库钉住的模拟器子模块；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
 add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb)

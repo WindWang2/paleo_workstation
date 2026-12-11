@@ -932,12 +932,16 @@
         "src/services/vdbengine.cpp",
         "src/services/vdbengine.h",
         "src/services/vdbgateway.cpp",
-        "src/services/vdbsettings.cpp"
+        "src/services/vdbsettings.cpp",
+        "src/services/vdbtransferstore.cpp",
+        "src/services/vdbtransferstore.h",
+        "src/services/vdbtransferstore_json.cpp"
       ],
       "links": [
         "Paleo::vdb_exchange",
         "Qt6::Core",
-        "paleo_domain"
+        "paleo_domain",
+        "paleo_store"
       ]
     },
     "paleo_store": {

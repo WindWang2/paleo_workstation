@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 
+#include <QDateTime>
 #include <QPair>
 #include <QString>
 #include <QStringList>
@@ -132,6 +133,41 @@ struct VdbFieldRule {
   QString wireCode, valueType, constraint;
   int decimals = -1;
   bool required = false;
+};
+
+// ---- 传输记录（设计 §4.6、§7）----
+
+enum class VdbTransferStage {
+  Queued, Converting, Downloading, Importing, Imported, AlreadyInProject, Failed, Cancelled,
+  // 上传侧，PR-D 使用
+  PendingUpload, Uploading, UploadedAwaitingSubmit, Submitting, ConvertingUpload, UploadSucceeded, NeedsReview
+};
+
+enum class VdbDirection { Download, Upload };
+enum class VdbObjectType { Well, Wellbore };
+
+struct VdbTransferRecord {
+  QString id;
+  VdbDirection direction = VdbDirection::Download;
+  QString typeCode, typeId;
+  QString resourceName;
+  VdbObjectType objectType = VdbObjectType::Well;
+  QString objectName;
+  QString wellbore;
+  QString workArea;
+  QString crs;
+  QString uploadLogId;   // 上传记录号
+  QString conversionLogId; // 转换日志号（设计 §4.6 字段清单）
+  QString resourceId;    // 资源号；上传记录首次生成后固定，重试沿用
+  QString fileId;
+  QString sha256;
+  qint64 bytes = 0;
+  QString stagingPath;   // 本地暂存路径（工程相对）
+  QString assetId, versionId, wellId;
+  VdbTransferStage stage = VdbTransferStage::Queued;
+  QString errorType, errorText;
+  bool unitAssumed = true; // “单位按标准档案假定”
+  QDateTime created, updated;
 };
 
 } // namespace paleo::vdb

@@ -20,6 +20,7 @@
 #include <QFileInfo>
 #include <QHeaderView>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QScopedValueRollback>
 #include <QSignalBlocker>
@@ -54,6 +55,28 @@ void ConstraintPage::setFactorContourHint(const QString &message)
 void ConstraintPage::beginDraw(const QString &horizon, const QString &shape, int faciesCode)
 {
   emit drawConstraintRequested(horizon, shape, faciesCode);
+}
+
+ConstraintPage::LegacyIdwParameters ConstraintPage::legacyIdwParameters() const
+{
+  LegacyIdwParameters params;
+  params.field = QStringLiteral("z");
+  if (auto *edit = findChild<QLineEdit *>(QStringLiteral("idwField")))
+  {
+    const QString field = edit->text().trimmed();
+    if (!field.isEmpty())
+      params.field = field;
+  }
+  if (auto *spin = findChild<QDoubleSpinBox *>(QStringLiteral("idwCellSize")))
+    params.cellSize = spin->value() > 0.0 ? spin->value() : 1.0;
+  return params;
+}
+
+void ConstraintPage::setThicknessHorizons(const QString &targetHorizon, const QString &baseHorizon)
+{
+  if (auto *table = findChild<QTableWidget *>(QStringLiteral("thicknessTable")))
+    table->setHorizontalHeaderLabels({tr("井名"), tr("%1 TVD").arg(targetHorizon),
+                                      tr("%1 TVD").arg(baseHorizon), tr("层间速度或原因")});
 }
 
 ConstraintPage::ConstraintPage( ConstraintWorkflow *wf, QWidget *parent )

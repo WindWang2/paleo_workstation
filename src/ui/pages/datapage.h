@@ -40,6 +40,8 @@ class DataPage : public QWidget
     DataGraphPage *graphPage() const { return m_graphPage; }
     void setProjectService(QgisProjectService *project) { m_entityPanel->setProjectService(project); }
     void setImportToolsEnabled(bool enabled, const QString &reason = {});
+    // ribbon 布局下的导入工具段显隐（薄壳转发到 DataListPanel）。
+    void setImportSectionVisible(bool visible);
 
   public slots:
     void refreshAssetTable();                     // 资产表/树 + 实体视图一并重取

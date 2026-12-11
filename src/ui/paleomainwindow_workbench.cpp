@@ -276,8 +276,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
     return;
   // C-W7：前置校验——必要基础对象（页面栈宿主、画布控制器）先于任何页面栈
   // 改动确认在场；失败直接返回且**不置完成标记**，装配可整体重试。
-  // （m_selection 可缺席：#994 起 productReady/切层回调一律判空，不再解引用
-  // 缺失的选择服务；小型宿主/测试壳按各自实际能力运行。）
+  // （m_selection 可缺席：#994 起切层回调一律判空；小宿主/测试壳按实际能力运行。）
   auto *host = findChild<QWidget *>("rightPanelHost");
   auto *stack = host ? qobject_cast<QStackedLayout *>(host->layout()) : nullptr;
   if (!stack || stack->count() < paleo::pagesinternal::kPageIds.size() || !m_canvasCtl)
@@ -287,7 +286,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
   if (auto *chips = findChild<HorizonChipBar *>())
     chips->setAllowEmptyHorizons(true);
   auto *edit = findChild<PaleoEditingToolbar *>("editingToolbar");
-  auto *constraint = findChild<ConstraintPage *>();
+  auto *constraint = m_constraintPage.data();
   QList<MappingWorkbenchPage *> pages;
   int current = stack->currentIndex();
   const QStringList modes{"predict", "constraint", "compose"};
@@ -306,6 +305,7 @@ void PaleoMainWindow::attachWorkbench(MappingWorkbench *workbench, EvidenceInter
       tabs->addTab(old, tr("高级工具"));
     }
     stack->insertWidget(index, tabs);
+    if (modes[i] == QLatin1String("predict")) m_mappingPredictPage = page;
     pages << page; PaleoIcons::applyCommandIcons(page);
     // X9：后台索引同步完成后，页面若有未完成的反查则自动重发一次。
     connect(workbench, &MappingWorkbench::evidenceIndexSynced, page,

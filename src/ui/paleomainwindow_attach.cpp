@@ -52,7 +52,7 @@
 #include <qgsmessagelog.h>
 #include <qgslayoutitemmap.h>
 
-#include <QAbstractButton>
+#include <QAction>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -476,6 +476,17 @@ void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController
   m_storageGovernance = controller;
 }
 
+QAction *PaleoMainWindow::registerProjectGateAction(QAction *action)
+{
+  if (!action)
+    return nullptr;
+  for (const QPointer<QAction> &existing : m_projectGateActions)
+    if (existing.data() == action)
+      return action;
+  m_projectGateActions.append(QPointer<QAction>(action));
+  return action;
+}
+
 void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc)
 {
   // A-W1（#974）：优先组装根共享实例（AppContext 拥有，main.cpp 注入）；
@@ -547,8 +558,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
       m_dataListHost->layout()->addWidget(dataPage);
       if (QWidget *entity = dataPage->entityViewSection())
         pl->addWidget(entity, 1); // 重新挂父：刷新按段查找，不受影响
-      if (auto *imports = dataPage->findChild<QWidget *>(QStringLiteral("dataImportSection")))
-        imports->hide();
+      dataPage->setImportSectionVisible(false);
     }
     else
       pl->addWidget(dataPage);
@@ -557,6 +567,11 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   auto *constraintPage = new ConstraintPage(constraint, host);
   auto *composePage = new ComposePage(compose, m_layerSvc, host);
   auto *validatePage = new ValidatePage(validate, host);
+  m_dataPage = dataPage;
+  m_predictPage = predictPage;
+  m_constraintPage = constraintPage;
+  m_composePage = composePage;
+  m_validatePage = validatePage;
   stack->addWidget(dataProps);
   stack->addWidget(new QWidget(host)); // 地层对比使用原生中央视图，无右侧属性页
   stack->addWidget(predictPage);
@@ -830,7 +845,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   PaleoRibbon::makeKeyboardReachable(this); // 本页签新出现的命令钮补 TabFocus + 聚焦滚入
 
   // 无工程必败的命令吃 ToolAvailabilityService 全局门（m_tools 为空的测试壳
-  // 直接放行）：五个导入口必然报「project dir is not set」；保存版本/导出
+  // 直接放行）：数据导入口必然报「project dir is not set」；保存版本/导出
   // PDF/图件设计/预测/生成单因素/运行验证/生成等厚图同样无工程必败或只留
   // 误导性反馈。catalog 打开失败是第二个既有禁令（attach_data 的
   // setImportsEnabled）——两条件取与、谁的禁令用谁的理由，否则一次
@@ -845,41 +860,18 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
       ok = false;
       reason = tr("数据目录打开失败 — 导入暂不可用（见状态栏）");
     }
-    // ribbon 命令一律走 applyGate：镜像的经 paleoGateReason 与源按钮取与，
-    // 非镜像的（图件设计）直接写 action。owner 管使能的命令（层位/勾选/忙）
-    // 门控只关不放——它们的页内按钮也不在下方清单里。
-    for (const char *name : {"ribbonImportFolder", "ribbonImportWells", "ribbonImportWellLogs",
-                             "ribbonImportSeismic", "ribbonImportBoundary",
-                             "ribbonSaveVersion", "ribbonExportPdf", "ribbonDesignerAction",
-                             "ribbonRunPrediction", "ribbonRunIdw", "ribbonFactorOneClick", "ribbonRunValidation",
-                             "ribbonThicknessChain"})
-      if (auto *a = findChild<QAction *>(QLatin1String(name)))
-        PaleoRibbon::applyGate(a, ok ? QString() : reason);
-    // 页内按钮只硬门「恒使能、无其它 owner」的（导入 ×5 + 编图三入口）；
-    // 原 tooltip 先存进属性、开门还原——saveVersionButton 的发布态文案等
-    // 不是门控写的，不能清成空串。
-    for (const char *name : {"importAddData", "importOfflineBasemap", "importFiles", "importPaleomap", "importPaleomapFolder", "importFolder", "importWells", "importWellLogs",
-                             "importSeismic", "importBoundary",
-                             "saveVersionButton", "exportPdfButton", "openDesignerButton"})
-      if (auto *b = findChild<QAbstractButton *>(QLatin1String(name)))
-      {
-        if (ok)
-        {
-          b->setEnabled(true);
-          if (b->property("paleoGateSavedTip").isValid())
-          {
-            b->setToolTip(b->property("paleoGateSavedTip").toString());
-            b->setProperty("paleoGateSavedTip", QVariant());
-          }
-        }
-        else
-        {
-          if (!b->property("paleoGateSavedTip").isValid())
-            b->setProperty("paleoGateSavedTip", b->toolTip());
-          b->setEnabled(false);
-          b->setToolTip(reason);
-        }
-      }
+    // ribbon 命令一律走 applyGate；动作在创建时显式登记，不靠 objectName
+    // 回查对象树。镜像的经 paleoGateReason 与源按钮取与，非镜像的（图件
+    // 设计）直接写 action。owner 管使能的命令（层位/勾选/忙）门控只关不放。
+    for (const QPointer<QAction> &action : m_projectGateActions)
+      if (action)
+        PaleoRibbon::applyGate(action.data(), ok ? QString() : reason);
+    // 页内按钮只硬门「恒使能、无其它 owner」的（导入口 + 编图三入口）；
+    // 原 tooltip 保存/恢复纪律收进各页面自己的 typed gate API。
+    if (m_dataPage)
+      m_dataPage->setImportToolsEnabled(ok, reason);
+    if (m_composePage)
+      m_composePage->setOutputToolsEnabled(ok, reason);
   };
   if (m_tools)
     connect(m_tools, &ToolAvailabilityService::availabilityChanged, this,

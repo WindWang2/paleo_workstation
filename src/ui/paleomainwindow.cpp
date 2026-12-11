@@ -526,9 +526,9 @@ void PaleoMainWindow::refreshMappingHorizons()
   // 同一词表填充预测/单因素页的层位下拉（此前生产链从未填充，页面发出的
   // 意图恒携带空层位）；已选层位原样跟随，未选时下拉给词表首项。
   {
-    if (auto *pp = findChild<PredictPage *>())
-      pp->setHorizons(horizonWords);
-    auto *cp = findChild<ConstraintPage *>();
+    if (m_predictPage)
+      m_predictPage->setHorizons(horizonWords);
+    auto *cp = m_constraintPage.data();
     if (cp)
       cp->setHorizons(horizonWords);
     if (m_selection && !m_selection->activeHorizon().isEmpty())
@@ -539,14 +539,12 @@ void PaleoMainWindow::refreshMappingHorizons()
   {
     const QString tgt = AreaRules::active().targetHorizon;
     const QString base = baseHorizonFor(tgt);
-    if (auto *validate = findChild<ValidatePage *>())
-      validate->setAnalysisCaptions(tgt, base);
-    if (auto *predict = findChild<PredictPage *>())
-      predict->setOnnxGridCaption(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
-    if (auto *t = findChild<QTableWidget *>(QStringLiteral("thicknessTable")))
-      t->setHorizontalHeaderLabels(
-          {tr("井名"), tr("%1 TVD").arg(tgt), tr("%1 TVD").arg(base),
-           tr("层间速度或原因")});
+    if (m_validatePage)
+      m_validatePage->setAnalysisCaptions(tgt, base);
+    if (m_predictPage)
+      m_predictPage->setOnnxGridCaption(tr("正式运行按当前选定层段的 RMS 切片组织输入；「高级 / 调试」中的手工张量仅作可选覆盖"));
+    if (m_constraintPage)
+      m_constraintPage->setThicknessHorizons(tgt, base);
   }
 }
 

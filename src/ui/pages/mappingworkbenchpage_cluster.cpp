@@ -11,6 +11,14 @@
 #include <QPushButton>
 #include <QSpinBox>
 
+bool MappingWorkbenchPage::selectPredictionKind(const QString &kindId) {
+  if (!m_kind) return false;
+  const int index = m_kind->findData(kindId);
+  if (index < 0) return false;
+  m_kind->setCurrentIndex(index);
+  return true;
+}
+
 void MappingWorkbenchPage::buildClusterInputs(QWidget *body, QFormLayout *form) {
   m_clusterCount = new QSpinBox(body);
   m_clusterCount->setObjectName(QStringLiteral("seismicClusterCount"));

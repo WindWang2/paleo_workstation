@@ -54,6 +54,9 @@ class ComposePage : public QWidget
     // 页面只列不查；选中行的打开/删除意图走信号，批量出图走整页动作。
     void setLayoutNames(const QStringList &names);
     void showStatus(const QString &message);
+    // 工程闸门统一写三个输出入口（保存版本 / 导出 PDF / 打开设计器）；
+    // tooltip 保存/恢复纪律与页面外旧壳闸门一致。
+    void setOutputToolsEnabled(bool enabled, const QString &reason = {});
     void requestPdfExport();
     void appendPublishAdvisory(const QString &message);
 

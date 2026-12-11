@@ -71,6 +71,7 @@ class PredictPageTests : public QObject
   private slots:
     void constructsWithNullServices(); // 基座冒烟：拆分后类仍可构造
     void predictTypeVocabulary();      // m2(A)：预测类型词表 + stable id
+    void typedPredictionTypeSelection(); // #987：壳经 typed API 选择，不回查控件名
     void schemaRegistryMirrorsAlgorithmTruth(); // m2(A)：schema 注册表对照算法真值
     void noOnnxModelsShowsHonestDegradation(); // ai-assist 范围5：未装模型如实降级
     void schemaFormBuildsPerAlgorithm();        // m2(A)：表单按 schema 动态建控件
@@ -148,6 +149,23 @@ void PredictPageTests::predictTypeVocabulary()
   QCOMPARE(types->itemData(1).toString(), QStringLiteral("seismic_facies"));
   QCOMPARE(types->itemData(2).toString(), QStringLiteral("well_log_facies"));
   QCOMPARE(types->currentIndex(), 0);
+}
+
+void PredictPageTests::typedPredictionTypeSelection()
+{
+  PredictPage page(nullptr, nullptr);
+  auto *types = page.findChild<QComboBox *>(QStringLiteral("predictTypeCombo"));
+  auto *seismicChrome = page.findChild<QWidget *>(QStringLiteral("seismicMaskChrome"));
+  QVERIFY(types && seismicChrome);
+  QVERIFY(seismicChrome->isHidden());
+  QVERIFY(page.selectPredictionType(QStringLiteral("seismic_facies")));
+  QCOMPARE(types->currentData().toString(), QStringLiteral("seismic_facies"));
+  QVERIFY(!seismicChrome->isHidden());
+  QVERIFY(!page.selectPredictionType(QStringLiteral("missing_type")));
+  QCOMPARE(types->currentData().toString(), QStringLiteral("seismic_facies"));
+  QVERIFY(page.selectPredictionType(QStringLiteral("well_log_facies")));
+  QCOMPARE(types->currentData().toString(), QStringLiteral("well_log_facies"));
+  QVERIFY(seismicChrome->isHidden());
 }
 
 void PredictPageTests::schemaRegistryMirrorsAlgorithmTruth()
@@ -665,6 +683,7 @@ class FactorPageTests : public QObject
     void visibilitySignalOnCheckTransitions();
     void contourRowGatingAndSignal();
     void thicknessSamplesInsideCollapsibleSection();
+    void typedThicknessAndLegacyIdwAccessors(); // #987：厚度列名/兼容 IDW 参数 typed 接缝
     void typedDrawEntries();
     void nativeMethodContourAndBusyStates();
     void wellFactorExtractionPayload();
@@ -1221,6 +1240,27 @@ void FactorPageTests::thicknessSamplesInsideCollapsibleSection()
   toggle->setChecked( false );
   QVERIFY( !table->isVisibleTo( section ) );
   QVERIFY( page.findChild<QTableWidget *>(QStringLiteral("thicknessTable")) != nullptr );
+}
+
+void FactorPageTests::typedThicknessAndLegacyIdwAccessors()
+{
+  ConstraintPage page(nullptr);
+  page.setThicknessHorizons(QStringLiteral("D61"), QStringLiteral("D62"));
+  auto *table = page.findChild<QTableWidget *>(QStringLiteral("thicknessTable"));
+  QVERIFY(table);
+  QCOMPARE(table->horizontalHeaderItem(1)->text(), QStringLiteral("D61 TVD"));
+  QCOMPARE(table->horizontalHeaderItem(2)->text(), QStringLiteral("D62 TVD"));
+
+  auto *field = page.findChild<QLineEdit *>(QStringLiteral("idwField"));
+  auto *cell = page.findChild<QDoubleSpinBox *>(QStringLiteral("idwCellSize"));
+  QVERIFY(field && cell);
+  field->setText(QStringLiteral("  porosity  "));
+  cell->setValue(0.25);
+  const ConstraintPage::LegacyIdwParameters params = page.legacyIdwParameters();
+  QCOMPARE(params.field, QStringLiteral("porosity"));
+  QCOMPARE(params.cellSize, 0.25);
+  field->clear();
+  QCOMPARE(page.legacyIdwParameters().field, QStringLiteral("z"));
 }
 
 void FactorPageTests::typedDrawEntries()
@@ -2234,6 +2274,7 @@ class ComposePageTests : public QObject
     void faciesTargetAdoptsSoleDeclaredFacies(); // m2(C)：唯一 facies.* 自动成目标
     void faciesTargetAndListsRespectComposeHorizon(); // opt-05：编图上下文层位过滤
     void openDesignerButtonEmitsSignal();    // m2(C)：布局设计器入口信号
+    void outputToolsGateRestoresTooltips();  // #987：工程闸门 typed API 存/还原 tooltip
 
   private:
     static LayerDeclaration makeDecl(const QString &layerId, const QString &horizon,
@@ -2605,6 +2646,36 @@ void ComposePageTests::openDesignerButtonEmitsSignal()
   QCOMPARE(spy.count(), 1);
 }
 
+void ComposePageTests::outputToolsGateRestoresTooltips()
+{
+  ComposePage page(nullptr, nullptr);
+  const QStringList names{QStringLiteral("saveVersionButton"), QStringLiteral("exportPdfButton"),
+                          QStringLiteral("openDesignerButton")};
+  QVariantMap originalTips;
+  for (const QString &name : names)
+  {
+    auto *button = page.findChild<QPushButton *>(name);
+    QVERIFY2(button, qPrintable(name));
+    originalTips.insert(name, button->toolTip());
+  }
+  page.setOutputToolsEnabled(false, QStringLiteral("请先新建或打开工程"));
+  for (const QString &name : names)
+  {
+    auto *button = page.findChild<QPushButton *>(name);
+    QVERIFY(!button->isEnabled());
+    QCOMPARE(button->toolTip(), QStringLiteral("请先新建或打开工程"));
+    QVERIFY(button->property("paleoGateSavedTip").isValid());
+  }
+  page.setOutputToolsEnabled(true);
+  for (const QString &name : names)
+  {
+    auto *button = page.findChild<QPushButton *>(name);
+    QVERIFY(button->isEnabled());
+    QCOMPARE(button->toolTip(), originalTips.value(name).toString());
+    QVERIFY(!button->property("paleoGateSavedTip").isValid());
+  }
+}
+
 // ---- X10/X14（智能编图页证据区）：回退按钮 + 归因可定位对象 + 激活载荷 ----
 // 与上面三类同一约定：面板只发意图信号；页面构造需要真 MappingWorkbench
 // （ctor 取 localOperator/查询声明），配空清单图层服务即可。
@@ -2613,6 +2684,7 @@ class WorkbenchPageTests : public QObject
   Q_OBJECT
   private slots:
     void evidenceBackButtonReflectsCanGoBack();
+    void typedPredictionKindSelection(); // #987：预测类型经 typed API 选择
     void attributionTargetsListAndActivationPayload();
     void faciesDraftSurvivesNavigationAndExternalRefresh();
     void propertyParametersFollowSelectedMethodWithoutLosingValues();
@@ -2669,6 +2741,26 @@ void WorkbenchPageTests::propertyParametersFollowSelectedMethodWithoutLosingValu
   method->setCurrentIndex(method->findData(0));
   QCOMPARE(power->value(), 3.5);
   QVERIFY(sgs->isHidden()); QVERIFY(!power->isHidden());
+}
+
+void WorkbenchPageTests::typedPredictionKindSelection()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  LayerManifest manifest(dir.filePath(QStringLiteral("kind.sqlite")));
+  QVERIFY(manifest.open());
+  QgisLayerService layers(nullptr, &manifest);
+  MappingWorkbench workbench(&layers, nullptr, nullptr, nullptr);
+  MappingWorkbenchPage page(QStringLiteral("predict"), &workbench);
+  auto *kind = page.findChild<QComboBox *>(QStringLiteral("predictionKind"));
+  QVERIFY(kind);
+  QCOMPARE(kind->currentData().toString(), QStringLiteral("wells"));
+  QVERIFY(page.selectPredictionKind(QStringLiteral("seismic_mock")));
+  QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_mock"));
+  QVERIFY(!page.selectPredictionKind(QStringLiteral("missing_kind")));
+  QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_mock"));
+  QVERIFY(page.selectPredictionKind(QStringLiteral("wells")));
+  QCOMPARE(kind->currentData().toString(), QStringLiteral("wells"));
 }
 
 void WorkbenchPageTests::evidenceBackButtonReflectsCanGoBack()

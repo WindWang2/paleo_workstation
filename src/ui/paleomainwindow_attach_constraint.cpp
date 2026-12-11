@@ -37,12 +37,10 @@
 
 #include <QDateTime>
 #include <QDir>
-#include <QDoubleSpinBox>
 #include <QFileInfo>
 #include <QFileDialog>
 #include <QLabel>
 #include <QVariant>
-#include <QLineEdit>
 #include <QStatusBar>
 #include <QUndoStack>
 #include <functional>
@@ -90,16 +88,9 @@ void runConstraintPageIdw(ConstraintWorkflow *constraint,
   const QString editHorizon =
       !bind.constraintHorizon.isEmpty() ? bind.constraintHorizon : bind.analysisKey;
 
-  QString field = QStringLiteral("z");
-  if (auto *edit = constraintPage->findChild<QLineEdit *>(QStringLiteral("idwField")))
-  {
-    const QString typed = edit->text().trimmed();
-    if (!typed.isEmpty())
-      field = typed;
-  }
-  double cellSize = 1.0;
-  if (auto *spin = constraintPage->findChild<QDoubleSpinBox *>(QStringLiteral("idwCellSize")))
-    cellSize = spin->value();
+  const ConstraintPage::LegacyIdwParameters idw = constraintPage->legacyIdwParameters();
+  const QString field = idw.field;
+  const double cellSize = idw.cellSize;
 
   QString pointsId;
   if (!layerSvc)

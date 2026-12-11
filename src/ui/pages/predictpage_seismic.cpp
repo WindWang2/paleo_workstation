@@ -117,6 +117,18 @@ void PredictPage::syncSeismicMaskChrome()
     pub->setEnabled(interval);
 }
 
+bool PredictPage::selectPredictionType(const QString &typeId)
+{
+  auto *types = child<QComboBox>(this, "predictTypeCombo");
+  if (!types)
+    return false;
+  const int index = types->findData(typeId);
+  if (index < 0)
+    return false;
+  types->setCurrentIndex(index);
+  return true;
+}
+
 void PredictPage::collectSeismicMaskParams(QVariantMap *params)
 {
   if (!params)

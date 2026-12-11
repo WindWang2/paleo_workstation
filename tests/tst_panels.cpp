@@ -652,6 +652,18 @@ class TestPanels : public QObject
     }
 
     // ---- DataPage ----
+    void dataPage_importSectionVisibilityIsTyped()
+    {
+      DataPage page;
+      auto *section = page.findChild<QWidget *>(QStringLiteral("dataImportSection"));
+      QVERIFY(section);
+      QVERIFY(!section->isHidden());
+      page.setImportSectionVisible(false);
+      QVERIFY(section->isHidden());
+      page.setImportSectionVisible(true);
+      QVERIFY(!section->isHidden());
+    }
+
     void dataPage_importButtonsEmitKind()
     {
       DataPage page;

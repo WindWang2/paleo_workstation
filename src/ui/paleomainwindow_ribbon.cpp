@@ -17,6 +17,8 @@
 #include "ribboncollapse.h"  // #860 分组自适应折叠
 #include "shortcuts/shortcutcatalog.h"
 #include "pages/stratigraphypage.h"
+#include "pages/predictpage.h"       // selectPredictionType（typed 页面接缝）
+#include "pages/mappingworkbenchpage.h" // selectPredictionKind（同上）
 #include "help/helpsurface.h" // 方向63 帮助面（菜单 + F1 总表挂主窗）
 #include "pages/pageshared.h" // kPageIds（页签序）
 #include "datapreview/datapreviewtabs.h" // mapConfigurationChanged 重开测区标签
@@ -27,7 +29,6 @@
 #include <qgis.h> // Qgis::version()（方向63 关于框）
 
 #include <QAction>
-#include <QComboBox>
 #include <QTabWidget>
 #include <QContextMenuEvent>
 #include <QHBoxLayout>
@@ -115,10 +116,10 @@ void PaleoMainWindow::buildRibbon()
         m_rightDock->show();
       }
       showPage(page);
-      if (!type.isEmpty()) if (auto *combo = findChild<QComboBox *>(QStringLiteral("predictTypeCombo")))
-        combo->setCurrentIndex(combo->findData(type));
-      if (!type.isEmpty()) if (auto *combo = findChild<QComboBox *>(QStringLiteral("predictionKind")))
-        combo->setCurrentIndex(combo->findData(type == "well_log_facies" ? "wells" : "seismic_mock"));
+      if (!type.isEmpty() && m_predictPage)
+        m_predictPage->selectPredictionType(type);
+      if (!type.isEmpty() && m_mappingPredictPage)
+        m_mappingPredictPage->selectPredictionKind(type == QLatin1String("well_log_facies") ? QStringLiteral("wells") : QStringLiteral("seismic_mock"));
       if (auto *tabs = findChild<QTabWidget *>(QStringLiteral("workbenchTabs.") + page)) tabs->setCurrentIndex(0);
     });
     routeCommand(action, commandId);

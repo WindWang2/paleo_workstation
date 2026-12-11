@@ -31,6 +31,9 @@ class PredictPage : public QWidget
     void updateReadiness();
     void showStatus(const QString &message);
     void setOnnxGridCaption(const QString &message);
+    // 按英文 stable id 选择预测类型（sedimentary_facies/seismic_facies/well_log_facies）；
+    // 未知 id 返回 false 且不改当前选择。
+    bool selectPredictionType(const QString &typeId);
 
   public slots:
     // m2(A) 任务化运行：busy=true → 运行禁用（带 reason tooltip）+ 取消按钮

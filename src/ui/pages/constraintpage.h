@@ -77,10 +77,17 @@ class ConstraintPage : public QWidget
     void restoreWellFactorDisplay();
     void refreshFactorResults();
     void refreshFactorLayers();
-    // typed shell/controller API：状态由页面自己写，外部不再按 objectName 找 QLabel。
+    // typed shell/controller API：状态/页面参数由页面自己暴露，外部不再按
+    // objectName 找 QLabel/QLineEdit/QDoubleSpinBox/QTableWidget。
     void showStatus(const QString &message);
     void setFactorContourHint(const QString &message);
     void beginDraw(const QString &horizon, const QString &shape, int faciesCode);
+    // 兼容 IDW 段的当前参数（字段名 + 像元大小）。字段空白时回落默认 z，
+    // 像元非正时回落 1.0——与壳侧历史兜底语义一致。
+    struct LegacyIdwParameters { QString field; double cellSize = 1.0; };
+    LegacyIdwParameters legacyIdwParameters() const;
+    // 厚度样本表的两个层位列名（壳在工程参数变化后写入）。
+    void setThicknessHorizons(const QString &targetHorizon, const QString &baseHorizon);
   signals:
     void drawConstraintRequested(const QString &horizon, const QString &shape, int faciesCode);
     void runIdwRequested(const QString &horizon);

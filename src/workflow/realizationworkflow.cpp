@@ -34,6 +34,37 @@ constexpr double kRealizationNoData = -9999.0;
 constexpr std::size_t kMaxBandValues = 8u * 1024u * 1024u;
 
 using paleo::workflow_detail::setError;
+using paleo::workflow_detail::raiseToErrorHub;
+
+// 实现族图层声明（成员/统计/差值五处同构，#982 收口）：构造 + 声明 +
+// 失败入账一处做。图层声明是呈现面——栅格已锚 catalog，失败不拦主流程，
+// 但必须 ErrorHub 可见（#556 先例：qWarning 留诊断，raise 上用户/任务
+// 面板），不再只落日志。用户文案不带成员/口径序号：系统性失败（如同一
+// manifest 写盘错误）逐条文案相同，ErrorHub 60s 去重窗自然聚成一条 ×N，
+// 不刷通知卡风暴；逐层位细节在 qWarning 日志。raise 任意线程可调——
+// 异步任务的 compute lambda 在 worker 线程调用本函数。
+void declareRealizationLayer( QgisLayerService *layers, const QString &layerId,
+                              const QString &horizon, const QString &source,
+                              const QString &title, const QString &hubTitle )
+{
+  if ( !layers )
+    return;
+  LayerDeclaration decl;
+  decl.layerId = layerId;
+  decl.horizon = horizon;
+  decl.type = QStringLiteral( "raster" );
+  decl.source = source;
+  decl.group = QStringLiteral( "04_SingleFactor/Realizations" );
+  decl.title = title;
+  QString err;
+  if ( layers->declare( decl, &err ) )
+    return;
+  qWarning( "realization layer declare failed (%s): %s",
+            qPrintable( layerId ), qPrintable( err ) );
+  raiseToErrorHub( ErrorHub::Level::Error, QStringLiteral( "realization" ),
+                   hubTitle,
+                   QObject::tr( "栅格数据已登记，但图层未能上图：%1" ).arg( err ) );
+}
 
 // 成员栅格读一窗到 double：nodata（-9999）与脏值一律归一为 NaN——
 // 统计核的诚实面建立在「NaN = 不在场」上。
@@ -347,21 +378,9 @@ QString RealizationWorkflow::publishSet( const QString &title, const QString &ho
       return QString();
     }
 
-    if ( m_layers )
-    {
-      LayerDeclaration decl;
-      decl.layerId = memberLayerId( st.assetId, i );
-      decl.horizon = horizon;
-      decl.type = QStringLiteral( "raster" );
-      decl.source = st.absolutePath;
-      decl.group = QStringLiteral( "04_SingleFactor/Realizations" );
-      decl.title = tr( "%1·成员 #%2" ).arg( title ).arg( i );
-      QString declErr;
-      if ( !m_layers->declare( decl, &declErr ) )
-        // 图层声明是呈现面——catalog 版本已锚，失败只告警不拦集合登记。
-        qWarning( "realization member layer declare failed: %s",
-                  qPrintable( declErr ) );
-    }
+    declareRealizationLayer( m_layers, memberLayerId( st.assetId, i ), horizon,
+                             st.absolutePath, tr( "%1·成员 #%2" ).arg( title ).arg( i ),
+                             tr( "成员图层声明失败" ) );
   }
   emit realizationSetPublished( setId, members.size() );
   return setId;
@@ -565,19 +584,10 @@ bool RealizationWorkflow::deriveStatistics( const QString &setId,
       setError( error, commitErr );
       return false;
     }
-    if ( m_layers )
-    {
-      LayerDeclaration decl;
-      decl.layerId = statLayerId( setId, token );
-      decl.horizon = horizon;
-      decl.type = QStringLiteral( "raster" );
-      decl.source = st.absolutePath;
-      decl.group = QStringLiteral( "04_SingleFactor/Realizations" );
-      decl.title = tr( "%1·%2" ).arg( set.title, paleo::realization::statisticDisplayLabel( token ) );
-      QString declErr;
-      if ( !m_layers->declare( decl, &declErr ) )
-        qWarning( "realization stat layer declare failed: %s", qPrintable( declErr ) );
-    }
+    declareRealizationLayer( m_layers, statLayerId( setId, token ), horizon,
+                             st.absolutePath,
+                             tr( "%1·%2" ).arg( set.title, paleo::realization::statisticDisplayLabel( token ) ),
+                             tr( "统计图层声明失败" ) );
     tokens << token;
     return true;
   };
@@ -751,19 +761,9 @@ bool RealizationWorkflow::differenceOfMeans( const QString &setIdA,
     setError( error, commitErr );
     return false;
   }
-  if ( m_layers )
-  {
-    LayerDeclaration decl;
-    decl.layerId = diffLayerId( setIdA, setIdB );
-    decl.horizon = diffHorizon;
-    decl.type = QStringLiteral( "raster" );
-    decl.source = st.absolutePath;
-    decl.group = QStringLiteral( "04_SingleFactor/Realizations" );
-    decl.title = tr( "%1 − %2 均值差" ).arg( titleA, titleB );
-    QString declErr;
-    if ( !m_layers->declare( decl, &declErr ) )
-      qWarning( "realization diff layer declare failed: %s", qPrintable( declErr ) );
-  }
+  declareRealizationLayer( m_layers, diffLayerId( setIdA, setIdB ), diffHorizon,
+                           st.absolutePath, tr( "%1 − %2 均值差" ).arg( titleA, titleB ),
+                           tr( "均值差图层声明失败" ) );
   emit realizationDiffReady( setIdA, setIdB, diffLayerId( setIdA, setIdB ) );
   return true;
 }
@@ -1074,19 +1074,10 @@ PaleoTask *RealizationWorkflow::deriveAllStatisticsAsync( const QString &setId, 
         emit errorOccurred( commitErr );
         return false;
       }
-      if ( m_layers )
-      {
-        LayerDeclaration decl;
-        decl.layerId = statLayerId( j.setId, out.token );
-        decl.horizon = j.horizon;
-        decl.type = QStringLiteral( "raster" );
-        decl.source = st.absolutePath;
-        decl.group = QStringLiteral( "04_SingleFactor/Realizations" );
-        decl.title = tr( "%1·%2" ).arg( j.title, paleo::realization::statisticDisplayLabel( out.token ) );
-        QString declErr;
-        if ( !m_layers->declare( decl, &declErr ) )
-          qWarning( "realization stat layer declare failed: %s", qPrintable( declErr ) );
-      }
+      declareRealizationLayer( m_layers, statLayerId( j.setId, out.token ), j.horizon,
+                               st.absolutePath,
+                               tr( "%1·%2" ).arg( j.title, paleo::realization::statisticDisplayLabel( out.token ) ),
+                               tr( "统计图层声明失败" ) );
       tokens << out.token;
     }
     if ( !tokens.isEmpty() )
@@ -1343,19 +1334,9 @@ PaleoTask *RealizationWorkflow::differenceOfMeansAsync( const QString &setIdA, c
       emit errorOccurred( commitErr );
       return false;
     }
-    if ( m_layers )
-    {
-      LayerDeclaration decl;
-      decl.layerId = diffLayerId( j.setId, j.setIdB );
-      decl.horizon = j.horizon;
-      decl.type = QStringLiteral( "raster" );
-      decl.source = st.absolutePath;
-      decl.group = QStringLiteral( "04_SingleFactor/Realizations" );
-      decl.title = tr( "%1 − %2 均值差" ).arg( j.title, titleB );
-      QString declErr;
-      if ( !m_layers->declare( decl, &declErr ) )
-        qWarning( "realization diff layer declare failed: %s", qPrintable( declErr ) );
-    }
+    declareRealizationLayer( m_layers, diffLayerId( j.setId, j.setIdB ), j.horizon,
+                             st.absolutePath, tr( "%1 − %2 均值差" ).arg( j.title, titleB ),
+                             tr( "均值差图层声明失败" ) );
     emit realizationDiffReady( j.setId, j.setIdB, diffLayerId( j.setId, j.setIdB ) );
     return true;
   };

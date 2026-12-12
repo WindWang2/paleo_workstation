@@ -15,6 +15,9 @@
 # attachWorkflows 394→375（仍超 200，只下调）。
 # #989（2026-12-10）：轨道可见恢复序列收归画布所有者，panelsetup setupUi 339→336
 # （仍超 200，只下调）。
+# #982（2026-12-12）：realizationworkflow 五处图层声明同构模式收进
+# declareRealizationLayer（顺带修吞错），file 1385→1366、deriveAllStatisticsAsync
+# 348→339、deriveStatistics 226→217、differenceOfMeansAsync 263→253（均仍超，只下调）。
 # 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
 # 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
 # 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
@@ -387,10 +390,10 @@ src/workflow/pythongeneratedoutputworker.cpp:long:1
 src/workflow/pythonnumerictableoperation.cpp:long:1
 src/workflow/pythonscriptworker.cpp:long:1
 src/workflow/pythonseismictraceoperation.cpp:long:2
-src/workflow/realizationworkflow.cpp:file:1385
-src/workflow/realizationworkflow.cpp:fn:deriveAllStatisticsAsync:348
-src/workflow/realizationworkflow.cpp:fn:deriveStatistics:226
-src/workflow/realizationworkflow.cpp:fn:differenceOfMeansAsync:263
+src/workflow/realizationworkflow.cpp:file:1366
+src/workflow/realizationworkflow.cpp:fn:deriveAllStatisticsAsync:339
+src/workflow/realizationworkflow.cpp:fn:deriveStatistics:217
+src/workflow/realizationworkflow.cpp:fn:differenceOfMeansAsync:253
 src/workflow/sectionworkbench.cpp:fn:sectionWells:245
 src/workflow/stratigraphygeometry.cpp:long:8
 src/workflow/stratigraphyworkflow.cpp:long:11

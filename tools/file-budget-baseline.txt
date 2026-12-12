@@ -85,6 +85,9 @@
 # 与重复的 <QSet> 两条 include）；registerEditingVersion 行数未变。
 # 2026-12-11 #978：证据索引同步子系统提取至 mappingevidenceindexsync.cpp（新增 300 行，
 # 阈值内不入册）；mappingworkbench_impact.cpp file 1646→1400（只下调）。
+# 2026-12-12 #978 批 2：约束导入作业提取至 mappingconstraintimportjob.cpp，
+# façade/发布适配器移至 mappingworkbench_constraintimport.cpp；mappingworkbench_edit.cpp
+# file 1141→940，回到 1000 行阈值内，file 条目删行（fn:registerEditingVersion 不变）。
 src/ui/correlation/petrophyspanel.cpp:fn:buildUi:220
 src/ui/crossplot/crossplotpanel.cpp:fn:CrossplotPanel:239
 src/ui/datapreview/datapreviewtabgeojson.cpp:fn:buildGeoJsonContent:407
@@ -373,7 +376,6 @@ src/workflow/mappingevidencereview.cpp:long:1
 src/workflow/mappingworkbench.cpp:file:1361
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238
 src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
-src/workflow/mappingworkbench_edit.cpp:file:1141
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
 src/workflow/mappingworkbench_impact.cpp:file:1400
 src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241

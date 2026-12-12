@@ -15310,6 +15310,76 @@ Crossline: %3 ~ %4</source>
         <translation>此图归属界面 %1，可作为当前层段的空间参考。</translation>
     </message></context>
 <context>
+    <name>MappingConstraintImportJob</name>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="73"/>
+        <source>请先打开可写工程</source>
+        <translation>请先打开可写工程</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="77"/>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="217"/>
+        <source>约束工作流未绑定</source>
+        <translation>约束工作流未绑定</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="101"/>
+        <source>请选择有效的线矢量文件</source>
+        <translation>请选择有效的线矢量文件</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="108"/>
+        <source>约束线必须采用本工程的局部米制坐标；请先完成配准</source>
+        <translation>约束线必须采用本工程的局部米制坐标；请先完成配准</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="128"/>
+        <source>约束文件保存失败</source>
+        <translation>约束文件保存失败</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="142"/>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="169"/>
+        <source>导入已取消</source>
+        <translation>导入已取消</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="156"/>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="282"/>
+        <source>约束文件没有可导入的线</source>
+        <translation>约束文件没有可导入的线</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="238"/>
+        <source>约束导入发布失败</source>
+        <translation>约束导入发布失败</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="314"/>
+        <source>已有约束导入任务</source>
+        <translation>已有约束导入任务</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="334"/>
+        <source>%1 · 导入%2</source>
+        <translation>%1 · 导入%2</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="336"/>
+        <source>间隔线</source>
+        <translation>间隔线</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="336"/>
+        <source>方向线</source>
+        <translation>方向线</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingconstraintimportjob.cpp" line="340"/>
+        <source>无法启动约束导入任务</source>
+        <translation>无法启动约束导入任务</translation>
+    </message></context>
+<context>
     <name>MappingEditBasis</name>
     <message>
         <location filename="../src/ui/pages/mappingeditbasis.cpp" line="19"/>
@@ -16297,9 +16367,9 @@ Crossline: %3 ~ %4</source>
         <translation>缺少可读源文件、测井曲线或有效井坐标</translation>
     </message>
     <message>
-        <location filename="../src/workflow/mappingworkbench.cpp" line="434"/>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="517"/>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="890"/>
+        <location filename="../src/workflow/mappingworkbench.cpp" line="479"/>
+        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="605"/>
+        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="891"/>
         <source>请先打开可写工程</source>
         <translation>请先打开可写工程</translation>
     </message>
@@ -16782,14 +16852,8 @@ Crossline: %3 ~ %4</source>
         <source>%1 约束过程</source>
         <translation>%1 约束过程</translation>
     </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="800"/>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="970"/>
-        <source>约束线必须采用本工程的局部米制坐标；请先完成配准</source>
-        <translation>约束线必须采用本工程的局部米制坐标；请先完成配准</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="830"/>
+        <message>
+        <location filename="../src/workflow/mappingworkbench_constraintimport.cpp" line="64"/>
         <source>%1 导入约束</source>
         <translation>%1 导入约束</translation>
     </message>
@@ -16823,42 +16887,7 @@ Crossline: %3 ~ %4</source>
         <source>已有单因素任务</source>
         <translation>已有单因素任务</translation>
     </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="961"/>
-        <source>%1 · 导入%2</source>
-        <translation>%1 · 导入%2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="961"/>
-        <source>间隔线</source>
-        <translation>间隔线</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="961"/>
-        <source>方向线</source>
-        <translation>方向线</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="968"/>
-        <source>请选择有效的线矢量文件</source>
-        <translation>请选择有效的线矢量文件</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="972"/>
-        <source>导入已取消</source>
-        <translation>导入已取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="980"/>
-        <source>约束文件保存失败</source>
-        <translation>约束文件保存失败</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="986"/>
-        <source>约束文件没有可导入的线</source>
-        <translation>约束文件没有可导入的线</translation>
-    </message>
-    <message>
+                                <message>
         <location filename="../src/workflow/mappingworkbench.cpp" line="973"/>
         <source>单因素网格超过 400 万像元，请增大网格间距或缩小输入范围</source>
         <translation>单因素网格超过 400 万像元，请增大网格间距或缩小输入范围</translation>
@@ -18094,25 +18123,12 @@ Crossline: %3 ~ %4</source>
         <source>编辑副本已撤回：图层声明失败</source>
         <translation>编辑副本已撤回：图层声明失败</translation>
     </message><message>
-        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1084"/>
-        <location filename="../../src/workflow/mappingworkbench.cpp" line="1002"/>
-        <location filename="../../src/workflow/mappingworkbench.cpp" line="1064"/>
+        <location filename="../src/workflow/mappingworkbench_constraintimport.cpp" line="28"/>
+        <location filename="../src/workflow/mappingworkbench.cpp" line="1001"/>
+        <location filename="../src/workflow/mappingworkbench.cpp" line="1063"/>
         <source>约束工作流未绑定</source>
         <translation>约束工作流未绑定</translation>
-    </message><message>
-        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1089"/>
-        <source>已有约束导入任务</source>
-        <translation>已有约束导入任务</translation>
-    </message><message>
-        <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1140"/>
-        <source>无法启动约束导入任务</source>
-        <translation>无法启动约束导入任务</translation>
-    </message>    <message>
-    <location filename="../../src/workflow/mappingworkbench_edit.cpp" line="1167" />
-    <location filename="../../src/workflow/mappingeditcontext.cpp" line="331" />
-    <source>约束导入发布失败</source>
-    <translation>约束导入发布失败</translation>
-</message>    <message>
+    </message>        <message>
         <source>成果父版本的分析层段不一致或声明无效，已拒绝发布</source>
         <translation>成果父版本的分析层段不一致或声明无效，已拒绝发布</translation>
     </message>

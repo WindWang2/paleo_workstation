@@ -3,6 +3,7 @@
 #include "domain/mapproductcaption.h"
 #include "../domain/seismicclusterproduct.h"
 #include "mappingevidenceindexsync.h"
+#include "mappingconstraintimportjob.h"
 #include "mappingexplanationservice.h"
 #include "../services/canonicalfilepath.h"
 #include "../services/faciesdisplaysettings.h"
@@ -34,8 +35,6 @@
 #include "../services/futuretask.h"
 #include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
-#include "assetops.h"
-#include "constraintimport.h"
 #include "derivedassets.h"
 #include "algorithmpublish.h"
 #include "evidencerecord.h"
@@ -59,7 +58,6 @@
 #include <QtConcurrent>
 #include <algorithm>
 #include <cmath>
-#include <gdal.h>
 #include <limits>
 #include <qgscoordinatereferencesystem.h>
 #include <qgseditorwidgetsetup.h>
@@ -173,6 +171,7 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
   m_evidenceIndexSync = std::make_unique<MappingEvidenceIndexSync>(this);
   connect(m_evidenceIndexSync.get(), &MappingEvidenceIndexSync::synced, this,
           &MappingWorkbench::evidenceIndexSynced);
+  wireConstraintImportJob();
   connect(m_explanationSvc, &MappingExplanationService::statusChanged, this,
           &MappingWorkbench::explanationStatusChanged);
   connect(m_explanationSvc, &MappingExplanationService::busyChanged, this,
@@ -280,6 +279,7 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   // G08：反向索引 sidecar 绑定工程目录——切工程必须重置，否则反查打到
   // 旧工程的索引（头文件注释承诺的行为）。#978：重置与新上下文一并委托组件。
   m_evidenceIndexSync->bind(catalog, dir);
+  m_constraintImportJob->bind(catalog, dir); // 重绑作废跨工程晚到 commit
   if (m_wellRemote) m_wellRemote->bindCatalog(catalog, dir);
   m_logVersion.clear();
   m_logCache = {};

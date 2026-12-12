@@ -1,5 +1,5 @@
 // 层：功能
-// 编辑副本与资产生命周期：copyForEditing/saveEditingVersion/removalProducts/removeProduct/snapshotConstraints/importConstraints/importBoundaryLayer。
+// 编辑副本与资产生命周期：copyForEditing/saveEditingVersion/removalProducts/removeProduct/snapshotConstraints/importBoundaryLayer。
 // 从 mappingworkbench.cpp 析出——行为守恒平移（goal/core-deepening A-R2）：
 // 函数体逐字未动，仅按子域归位到独立 TU。
 #include "mappingworkbench.h"
@@ -28,9 +28,7 @@
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
 #include "../services/jobrunner.h"
-#include "../services/paleotaskservice.h"
 #include "assetops.h"
-#include "constraintimport.h"
 #include "derivedassets.h"
 #include "evidencerecord.h"
 #include "../domain/interpretationevidence.h"
@@ -53,7 +51,6 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QScopedValueRollback>
-#include <qgsvectorfilewriter.h>
 #include <QTemporaryDir>
 #include <QUuid>
 #include <QtConcurrent>
@@ -86,20 +83,6 @@ QString filePath(const QString &source) { return source.section('|', 0, 0); }
 // 带基准的投影/地理 CRS 仍拒绝（那种文件应该配准/投影，不该猜）。
 // 判定只在 workflows_internal.h；本 TU 与证据复核共用，不再私藏一份。
 using paleo::workflow_detail::acceptsLocalGrid;
-using paleo::workflow_detail::isProjectLocalGridCrs;
-// 导入 provenance：坐标含义是「已核实」（文件 CRS 与工程网格同一）还是
-// 「用户断言推测」（外来米制工程 CRS）。req：历史/外来坐标不得静默当作已核实。
-QVariantMap importCrsProvenance(const QgsCoordinateReferenceSystem &crs) {
-  QVariantMap meta;
-  meta.insert(QStringLiteral("crs_source"),
-              crs.isValid() ? crs.userFriendlyIdentifier() : QString());
-  meta.insert(QStringLiteral("crs_verified"), isProjectLocalGridCrs(crs));
-  if (!isProjectLocalGridCrs(crs))
-    meta.insert(QStringLiteral("crs_note"),
-                QStringLiteral("source CRS is not the project local grid; "
-                               "coordinates stored as-is per explicit import"));
-  return meta;
-}
 } // namespace
 
 namespace {
@@ -898,94 +881,6 @@ QString MappingWorkbench::snapshotConstraints(const QString &h,
   }
   return id;
 }
-bool MappingWorkbench::importConstraints(const QString &h, const QString &path,
-                                         const QString &role, QString *error,
-                                         paleo::ConstraintImportFailure *failure) {
-  if (!ready(h, error))
-    return false;
-  // 与既有导入同一坐标门：约束几何必须落在本工程局部米制网格。
-  QVariantMap importMeta;
-  {
-    QgsVectorLayer probe(path, QStringLiteral("constraints"),
-                         QStringLiteral("ogr"));
-    if (probe.isValid() && !acceptsLocalGrid(probe.crs())) {
-      fail(error, tr("约束线必须采用本工程的局部米制坐标；请先完成配准"));
-      return false;
-    }
-    if (probe.isValid())
-      importMeta = importCrsProvenance(probe.crs());
-  }
-  const auto records =
-      paleo::readConstraintImportFeatures(path, role, nullptr, error, {}, failure);
-  if (records.isEmpty())
-    return false;
-  // Copy the entire source into a managed GPKG (including shapefile sidecars).
-  QgsVectorLayer source(path, "constraints", "ogr");
-  QDir().mkpath(m_dir + "/artifacts/staging");
-  const auto input = m_dir + "/artifacts/staging/" + uid() + ".gpkg";
-  if (!MappingArtifactWriter::vectorSnapshot(&source, input, error))
-    return false;
-  return publishConstraintImport(h, input, path, records, error, nullptr, importMeta);
-}
-
-bool MappingWorkbench::publishConstraintImport(
-    const QString &h, const QString &input, const QString &path,
-    const QVector<paleo::ImportedConstraintRecord> &records, QString *error,
-    const DerivedFileFingerprint *fingerprint, const QVariantMap &importMeta) {
-  // L-01：快照路径走 typed 通道（ARCH-02/06 家族动态属性暗道的替代）；
-  // 旧值未设时为空串，rollback 还原同口径（空串即移除）。
-  const auto previousSnapshot = m_constraints->constraintSnapshotPath(h);
-  DataCatalog::BatchSave transaction(m_catalog);
-  QVariantMap importExtra{{"source_file", path}, {"method", "constraint-import"}};
-  for (auto it = importMeta.cbegin(); it != importMeta.cend(); ++it)
-    importExtra.insert(it.key(), it.value());
-  const auto inputId = record(input, h, "constraint_source", tr("%1 导入约束").arg(h), "vector", {},
-                              importExtra, error,
-                              "|layername=features", {}, fingerprint);
-  if (inputId.isEmpty()) { transaction.abort(); return false; }
-  const auto source = versionForLayer(inputId);
-  m_constraints->beginBatchUpdate(); m_layers->beginBatchUpdate();
-  bool batchCommitted = false;
-  const auto finishBatch = qScopeGuard([&] {
-    m_constraints->endBatchUpdate(batchCommitted);
-    m_layers->endBatchUpdate(batchCommitted);
-  });
-  // P5 W4：一次批量预验证 + 一次存储事务 + 一次内存/视图同步（不再逐条
-  // addConstraint 造成 N 次全量扫描与 N 个事务）。
-  QStringList created;
-  bool ok = m_constraints->importConstraintBatch(h, records, error, &created);
-  const auto rollback = [&] {
-    if (auto *store = m_constraints->constraintStore())
-      for (const auto &cid : created) store->remove(cid);
-    transaction.abort();
-    m_constraints->setConstraintSnapshotPath(h, previousSnapshot);
-    m_layers->removeDeclaration(inputId);
-    // #499：先落地层析构释放 OGR 句柄，再删受管文件（Windows 删除竞态）。
-    paleo::qgis::releaseDeferredLayerHandles();
-    const auto sourcePath = DataCatalog::resolvedVersionPath(m_dir, source);
-    QFile::setPermissions(sourcePath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    QFile::remove(sourcePath);
-    m_constraints->loadConstraints(h);
-  };
-  if (!ok) { rollback(); return false; }
-  const auto snapshot = snapshotConstraints(h, {source.id}, error);
-  if (snapshot.isEmpty()) { rollback(); return false; }
-  const auto snapshotVersion = versionForLayer(snapshot);
-  if (!transaction.flush(error)) {
-    m_layers->removeDeclaration(snapshot);
-    // #499：同 rollback——句柄释放先行，文件删除随后。
-    paleo::qgis::releaseDeferredLayerHandles();
-    const auto snapshotPath = DataCatalog::resolvedVersionPath(m_dir, snapshotVersion);
-    QFile::setPermissions(snapshotPath, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    QFile::remove(snapshotPath);
-    rollback(); return false;
-  }
-  const bool saved = true;
-  batchCommitted = true;
-  emit changed();
-  return saved;
-}
-
 // 测区范围/成图边界导入（WS-B/WS-C）：面图层快照进 artifacts/layers/，
 // 声明为 horizon 无关的 00_Data 共享层（图层树布局器置顶）。layerId 按
 // 文件名稳定——同名重导是原位更新（declare upsert 换源重挂），不同名
@@ -1041,101 +936,5 @@ bool MappingWorkbench::importBoundaryLayer(const QString &path,
       !m_project->writeProject())
     emit errorOccurred(tr("边界已导入，但工程视图保存失败：%1")
                            .arg(m_project->lastErrors().join("；")));
-  return true;
-}
-
-bool MappingWorkbench::startConstraintImport(const QString &h, const QString &path,
-                                             const QString &role, QString *error) {
-  if (!ready(h, error))
-    return false;
-  if (!m_constraints) {
-    fail(error, tr("约束工作流未绑定"));
-    return false;
-  }
-  // #1019：约束导入与单因素计算分槽，互不因 factorBusy 互斥。
-  if (m_constraintImportTask) {
-    fail(error, tr("已有约束导入任务"));
-    return false;
-  }
-  if (!m_taskSvc)
-    return importConstraints(h, path, role, error);
-  struct Import {
-    QString path;
-    QVector<paleo::ImportedConstraintRecord> records;
-    DerivedFileFingerprint fingerprint;
-    QVariantMap crsMeta; // 导入 provenance（crs_verified/crs_source）
-  };
-  auto job = std::make_shared<Import>();
-  QDir().mkpath(m_dir + "/artifacts/staging");
-  job->path = m_dir + "/artifacts/staging/" + uid() + ".gpkg";
-  const auto catalog = m_catalog;
-  const QString projectDir = m_dir;
-  auto *task = m_taskSvc->start(
-      tr("%1 · 导入%2").arg(h, role == QLatin1String("barrier") ? tr("间隔线") : tr("方向线")),
-      [job, path, role](PaleoTask *running) {
-        const auto cancelled = [running] { return running && running->cancelRequested(); };
-        if (running)
-          running->reportStage("parse", 5);
-        QgsVectorLayer source(path, QStringLiteral("constraints"), QStringLiteral("ogr"));
-        if (!source.isValid())
-          return tr("请选择有效的线矢量文件");
-        if (!acceptsLocalGrid(source.crs()))
-          return tr("约束线必须采用本工程的局部米制坐标；请先完成配准");
-        if (cancelled())
-          return tr("导入已取消");
-        QgsVectorFileWriter::SaveVectorOptions options;
-        options.driverName = "GPKG";
-        options.layerName = "features";
-        QString workError;
-        if (QgsVectorFileWriter::writeAsVectorFormatV3(&source, job->path,
-                                                       QgsCoordinateTransformContext(), options,
-                                                       &workError) != QgsVectorFileWriter::NoError)
-          return workError.isEmpty() ? tr("约束文件保存失败") : workError;
-        if (running)
-          running->reportStage("parse", 50);
-        job->records = paleo::readConstraintImportFeatures(job->path + "|layername=features", role,
-                                                           nullptr, &workError, cancelled);
-        if (job->records.isEmpty())
-          return workError.isEmpty() ? tr("约束文件没有可导入的线") : workError;
-        if (running)
-          running->reportStage("hash", 90);
-        job->fingerprint = DerivedFileFingerprint::read(job->path, cancelled, &workError);
-        job->crsMeta = importCrsProvenance(source.crs());
-        return workError;
-      });
-  if (!task) {
-    QFile::remove(job->path);
-    fail(error, tr("无法启动约束导入任务"));
-    return false;
-  }
-  m_constraintImportTask = task;
-  connect(task, &PaleoTask::finished, this,
-          [this, task, job, h, path, catalog, projectDir] {
-            const QPointer<MappingWorkbench> self(this);
-            auto clearSlot = [self, job] {
-              if (self && self->m_constraintImportTask)
-                self->m_constraintImportTask.clear();
-              QFile::remove(job->path);
-            };
-            if (task->state() != PaleoTask::State::Succeeded) {
-              if (task->state() == PaleoTask::State::Failed)
-                emit errorOccurred(task->errorText());
-              clearSlot();
-              return;
-            }
-            if (catalog != m_catalog || m_dir != projectDir || !m_constraints ||
-                !task->belongsToSession(m_taskSvc)) {
-              task->discardPublication();
-              clearSlot();
-              return;
-            }
-            QString publishError;
-            if (!publishConstraintImport(h, job->path, path, job->records, &publishError,
-                                         &job->fingerprint, job->crsMeta)) {
-              task->failPublication(publishError.isEmpty() ? tr("约束导入发布失败") : publishError);
-              emit errorOccurred(task->errorText());
-            }
-            clearSlot();
-          });
   return true;
 }

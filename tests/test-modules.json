@@ -702,6 +702,7 @@
     "tst_mapping",
     "tst_mappingconstraintimportjob",
     "tst_mappingevidenceindexsync",
+    "tst_mappingimpactanalyzer",
     "tst_mapsnapshot_scale",
     "tst_nativeevidenceguard",
     "tst_onnxworkflow",

@@ -24,6 +24,9 @@ add_paleo_test(tst_workbench_impactoutcome LIBS paleo_ui)  # #740：后台影响
 set_tests_properties(tst_workbench_impactoutcome PROPERTIES TIMEOUT 30)
 add_paleo_test(tst_evidenceindex LIBS paleo_services)  # G08/G12：证据反向索引
 add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow)  # #978 批 2：约束导入作业组件窄依赖契约
+add_paleo_test(tst_mappingimpactanalyzer LIBS paleo_workflow)  # #978 批 3：影响分析组件窄依赖契约
+target_compile_definitions(tst_mappingimpactanalyzer PRIVATE
+  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
 add_paleo_test(tst_mappingevidenceindexsync LIBS paleo_workflow)  # #978：证据索引同步组件窄依赖契约
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 

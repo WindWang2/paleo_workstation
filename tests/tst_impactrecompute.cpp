@@ -9,6 +9,7 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/workflow/workflows.h"
 #include "../src/domain/faciescatalog.h"
+#include "../src/workflow/mappingimpactanalyzer.h"
 #include "../src/workflow/mappingworkbench.h"
 #include "../src/services/paleotaskservice.h"
 #include <QCoreApplication>
@@ -1123,9 +1124,9 @@ private slots:
     QCOMPARE(polygons->featureCount(), qint64(1));
     store->reads.clear();
 
-    MappingWorkbench::ImpactJob job;
+    MappingImpactAnalyzer::ImpactJob job;
     job.dir = dir.path();
-    MappingWorkbench::ImpactJob::Product product;
+    MappingImpactAnalyzer::ImpactJob::Product product;
     product.versionId = QStringLiteral("composed-1");
     product.candidate = true;
     product.facies = QVariantList{QVariantMap{{QStringLiteral("code"), 1}}, QVariantMap{{QStringLiteral("code"), 2}}};
@@ -1134,7 +1135,7 @@ private slots:
     product.grid.cols = beforeRaster->width();
     product.grid.rows = beforeRaster->height();
     const auto makeInput = [](const QString &id, const QString &path) {
-      MappingWorkbench::ImpactJob::Input input;
+      MappingImpactAnalyzer::ImpactJob::Input input;
       input.layerId = QStringLiteral("factor.sand");
       input.versionId = id;
       input.effectiveId = id;
@@ -1157,15 +1158,15 @@ private slots:
     product.children = {child};
     job.products = {product};
 
-    const MappingWorkbench::VersionLayerOpener opener =
-        [&](const CatalogVersion &version) -> std::shared_ptr<QgsMapLayer> {
+    const MappingImpactAnalyzer::VersionLayerOpener opener =
+        [&](const CatalogVersion &version) -> std::shared_ptr<QObject> {
       if (version.id == QLatin1String("before")) return beforeRaster;
       if (version.id == QLatin1String("after")) return afterRaster;
       if (version.id == QLatin1String("polygons-1")) return polygons;
       return {};
     };
     store->reads.clear();
-    QVERIFY2(MappingWorkbench::computeImpactWith(job, {}, {}, opener), qPrintable(job.error));
+    QVERIFY2(MappingImpactAnalyzer::computeImpactWith(job, {}, {}, opener), qPrintable(job.error));
     const auto determined = job.result.value(QStringLiteral("determined")).toList();
     QCOMPARE(determined.size(), 1);
     const auto entry = determined.first().toMap();

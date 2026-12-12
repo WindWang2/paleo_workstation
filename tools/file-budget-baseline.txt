@@ -88,6 +88,10 @@
 # 2026-12-12 #978 批 2：约束导入作业提取至 mappingconstraintimportjob.cpp，
 # façade/发布适配器移至 mappingworkbench_constraintimport.cpp；mappingworkbench_edit.cpp
 # file 1141→940，回到 1000 行阈值内，file 条目删行（fn:registerEditingVersion 不变）。
+# 2026-12-13 #978 批 3：影响分析/版本对比作业编排提取至 mappingimpactanalyzer.cpp，
+# façade 移至 mappingworkbench_impactadapter.cpp；mappingworkbench_impact.cpp file 1400→699、
+# recomputePlan 拆出保护计数 helper 后回到 200 行阈值内，file/fn:recomputePlan 条目删行
+#（fn:computeImpactWith 仍为既有 241 冻结值）。
 src/ui/correlation/petrophyspanel.cpp:fn:buildUi:220
 src/ui/crossplot/crossplotpanel.cpp:fn:CrossplotPanel:239
 src/ui/datapreview/datapreviewtabgeojson.cpp:fn:buildGeoJsonContent:407
@@ -377,9 +381,7 @@ src/workflow/mappingworkbench.cpp:file:1361
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238
 src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
-src/workflow/mappingworkbench_impact.cpp:file:1400
 src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241
-src/workflow/mappingworkbench_impact.cpp:fn:recomputePlan:220
 src/workflow/mappingworkbench_predict.cpp:file:1058
 src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:398
 src/workflow/mappingworkbench_predict.cpp:fn:predict:431

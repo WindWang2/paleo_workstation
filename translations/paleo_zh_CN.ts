@@ -15785,6 +15785,321 @@ Crossline: %3 ~ %4</source>
     </message>
 </context>
 <context>
+    <name>MappingImpactAnalyzer</name>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="237"/>
+        <source>成果缺少 ordered_inputs 冻结记录，无法重放</source>
+        <translation>成果缺少 ordered_inputs 冻结记录，无法重放</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="218"/>
+        <source>输入版本 %1 已从目录删除</source>
+        <translation>输入版本 %1 已从目录删除</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="232"/>
+        <source>冻结输入文件缺失（版本 %1）</source>
+        <translation>冻结输入文件缺失（版本 %1）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="238"/>
+        <source>冻结输入无法按保存时状态打开（版本 %1）</source>
+        <translation>冻结输入无法按保存时状态打开（版本 %1）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="110"/>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="315"/>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="775"/>
+        <source>请先打开工程再分析影响</source>
+        <translation>请先打开工程再分析影响</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="123"/>
+        <source>影响分析需要变化类型</source>
+        <translation>影响分析需要变化类型</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="128"/>
+        <source>输入版本变化需要 before/after 版本号</source>
+        <translation>输入版本变化需要 before/after 版本号</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="170"/>
+        <source>没有成果实际消费过这些约束（修改未被使用的证据不产生下游影响）</source>
+        <translation>没有成果实际消费过这些约束（修改未被使用的证据不产生下游影响）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="175"/>
+        <source>该变化类型需要版本号</source>
+        <translation>该变化类型需要版本号</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="203"/>
+        <source>间接下游：无法局部证明空间影响</source>
+        <translation>间接下游：无法局部证明空间影响</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="205"/>
+        <source>上游单因素需重算后才能确定空间影响</source>
+        <translation>上游单因素需重算后才能确定空间影响</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="255"/>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="320"/>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="343"/>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="619"/>
+        <source>已取消</source>
+        <translation>已取消</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="277"/>
+        <source>冻结输入不完整，退化为潜在影响</source>
+        <translation>冻结输入不完整，退化为潜在影响</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="293"/>
+        <source>网格口径不同或超出像元上限，无法像元级对比</source>
+        <translation>网格口径不同或超出像元上限，无法像元级对比</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="295"/>
+        <source>整体可能受影响（无法局部化）</source>
+        <translation>整体可能受影响（无法局部化）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="329"/>
+        <source>相面版本无法打开，图斑归属不可用</source>
+        <translation>相面版本无法打开，图斑归属不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="414"/>
+        <source>受影响图斑为 %1 步长采样下界，非全量清单</source>
+        <translation>受影响图斑为 %1 步长采样下界，非全量清单</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="280"/>
+        <source>工程已切换，影响分析结果已丢弃</source>
+        <translation>工程已切换，影响分析结果已丢弃</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="291"/>
+        <source>工程目录已变化（修订 %1 → %2），影响分析结果已过期，请重新分析</source>
+        <translation>工程目录已变化（修订 %1 → %2），影响分析结果已过期，请重新分析</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="300"/>
+        <source>输入版本已变化，影响分析结果已过期，请重新分析</source>
+        <translation>输入版本已变化，影响分析结果已过期，请重新分析</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="319"/>
+        <source>后台影响分析需要任务服务</source>
+        <translation>后台影响分析需要任务服务</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="354"/>
+        <source>已有影响分析任务在进行</source>
+        <translation>已有影响分析任务在进行</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="382"/>
+        <source>影响分析已取消</source>
+        <translation>影响分析已取消</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="383"/>
+        <source>影响分析已过期（工程已切换），结果未发布</source>
+        <translation>影响分析已过期（工程已切换），结果未发布</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="385"/>
+        <source>影响分析（重放冻结输入）</source>
+        <translation>影响分析（重放冻结输入）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="433"/>
+        <source>请先打开工程再生成重算计划</source>
+        <translation>请先打开工程再生成重算计划</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="496"/>
+        <source>已确认解释保留在旧版本；新版本需人工复核后迁移</source>
+        <translation>已确认解释保留在旧版本；新版本需人工复核后迁移</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="514"/>
+        <source>像元级重放证明结果不变，无需重算</source>
+        <translation>像元级重放证明结果不变，无需重算</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="517"/>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="553"/>
+        <source>输入尚无新版本：需先重算上游（如单因素）后再重算本成果</source>
+        <translation>输入尚无新版本：需先重算上游（如单因素）后再重算本成果</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="521"/>
+        <source>已证明局部变化 %1 像元；为保证同口径仍按整幅网格重算</source>
+        <translation>已证明局部变化 %1 像元；为保证同口径仍按整幅网格重算</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="557"/>
+        <source>无法局部化：按整幅网格整体重算</source>
+        <translation>无法局部化：按整幅网格整体重算</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="402"/>
+        <source>请先打开工程再执行重算</source>
+        <translation>请先打开工程再执行重算</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="407"/>
+        <source>计划缺少影响报告绑定，请重新分析</source>
+        <translation>计划缺少影响报告绑定，请重新分析</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="417"/>
+        <source>影响报告已过期：输入已更新到 %1，请重新分析影响</source>
+        <translation>影响报告已过期：输入已更新到 %1，请重新分析影响</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="418"/>
+        <source>（输入资产已删除）</source>
+        <translation>（输入资产已删除）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="438"/>
+        <source>目标成果版本已不在目录</source>
+        <translation>目标成果版本已不在目录</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="453"/>
+        <source>计划已过期：输入 %1 的当前版本已变化，请重新分析影响</source>
+        <translation>计划已过期：输入 %1 的当前版本已变化，请重新分析影响</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="534"/>
+        <source>该计划已执行完成，成果版本已存在</source>
+        <translation>该计划已执行完成，成果版本已存在</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="564"/>
+        <source>计划条目缺少输入图层</source>
+        <translation>计划条目缺少输入图层</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="576"/>
+        <source>任务模式下逐条重算：请等待上一条完成后再次执行</source>
+        <translation>任务模式下逐条重算：请等待上一条完成后再次执行</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="619"/>
+        <source>目录未绑定</source>
+        <translation>目录未绑定</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="632"/>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="586"/>
+        <source>对比需要两个可读的栅格成果版本</source>
+        <translation>对比需要两个可读的栅格成果版本</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="592"/>
+        <source>两版本坐标系不同，无法像元级对比</source>
+        <translation>两版本坐标系不同，无法像元级对比</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="597"/>
+        <source>两版本网格口径不同（范围或分辨率不一致），无法像元级对比</source>
+        <translation>两版本网格口径不同（范围或分辨率不一致），无法像元级对比</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="602"/>
+        <source>网格超出对比上限</source>
+        <translation>网格超出对比上限</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="610"/>
+        <source>无法读取成果栅格</source>
+        <translation>无法读取成果栅格</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="664"/>
+        <source>重算后图斑身份重新生成，不做跨版本图斑一一匹配；空间对应以像元级转移矩阵为准</source>
+        <translation>重算后图斑身份重新生成，不做跨版本图斑一一匹配；空间对应以像元级转移矩阵为准</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="327"/>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="783"/>
+        <source>所选图件尚未登记到数据管理</source>
+        <translation>所选图件尚未登记到数据管理</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="339"/>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="796"/>
+        <source>该图件只有单一版本，没有可分析的版本变化</source>
+        <translation>该图件只有单一版本，没有可分析的版本变化</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="673"/>
+        <source>工程已切换，版本对比结果已丢弃</source>
+        <translation>工程已切换，版本对比结果已丢弃</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="686"/>
+        <source>工程目录或对比版本已变化，对比结果已过期，请重新对比</source>
+        <translation>工程目录或对比版本已变化，对比结果已过期，请重新对比</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="702"/>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="810"/>
+        <source>请先打开工程再对比</source>
+        <translation>请先打开工程再对比</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="706"/>
+        <source>后台版本对比需要任务服务</source>
+        <translation>后台版本对比需要任务服务</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="714"/>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="817"/>
+        <source>该图件没有综合编图计算血统</source>
+        <translation>该图件没有综合编图计算血统</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="721"/>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="824"/>
+        <source>该成果不是受控重算产物，无可对比的旧版本</source>
+        <translation>该成果不是受控重算产物，无可对比的旧版本</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="731"/>
+        <source>已有版本对比任务在进行</source>
+        <translation>已有版本对比任务在进行</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="756"/>
+        <source>版本对比已取消</source>
+        <translation>版本对比已取消</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="757"/>
+        <source>版本对比已过期（工程已切换），结果未发布</source>
+        <translation>版本对比已过期（工程已切换），结果未发布</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="759"/>
+        <source>成果版本对比（像元级 diff）</source>
+        <translation>成果版本对比（像元级 diff）</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="584"/>
+        <source>综合编图工作流未绑定</source>
+        <translation>综合编图工作流未绑定</translation>
+    </message>
+</context>
+<context>
     <name>MappingReferencePanel</name>
     <message>
         <location filename="../src/ui/pages/mappingreferencepanel.cpp" line="43"/>
@@ -16301,7 +16616,6 @@ Crossline: %3 ~ %4</source>
         <source>所选井均缺少可读源文件或测井曲线</source>
         <translation>所选井均缺少可读源文件或测井曲线</translation>
     </message>
-
     <message>
         <location filename="../src/workflow/mappingworkbench.cpp" line="311"/>
         <location filename="../src/workflow/mappingworkbench.cpp" line="789"/>
@@ -17170,25 +17484,21 @@ Crossline: %3 ~ %4</source>
     </message>
     <message>
         <location filename="../src/workflow/mappingevidencereview.cpp" line="416"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="261"/>
         <source>成果缺少 ordered_inputs 冻结记录，无法重放</source>
         <translation>成果缺少 ordered_inputs 冻结记录，无法重放</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingevidencereview.cpp" line="438"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="314"/>
         <source>输入版本 %1 已从目录删除</source>
         <translation>输入版本 %1 已从目录删除</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingevidencereview.cpp" line="450"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="328"/>
         <source>冻结输入文件缺失（版本 %1）</source>
         <translation>冻结输入文件缺失（版本 %1）</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingevidencereview.cpp" line="457"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="334"/>
         <source>冻结输入无法按保存时状态打开（版本 %1）</source>
         <translation>冻结输入无法按保存时状态打开（版本 %1）</translation>
     </message>
@@ -17490,293 +17800,6 @@ Crossline: %3 ~ %4</source>
         <location filename="../src/workflow/mappingworkbench_consistency.cpp" line="318"/>
         <source>一致性报告写入失败：%1</source>
         <translation>一致性报告写入失败：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="134"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="573"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1318"/>
-        <source>请先打开工程再分析影响</source>
-        <translation>请先打开工程再分析影响</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="147"/>
-        <source>影响分析需要变化类型</source>
-        <translation>影响分析需要变化类型</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="152"/>
-        <source>输入版本变化需要 before/after 版本号</source>
-        <translation>输入版本变化需要 before/after 版本号</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="194"/>
-        <source>没有成果实际消费过这些约束（修改未被使用的证据不产生下游影响）</source>
-        <translation>没有成果实际消费过这些约束（修改未被使用的证据不产生下游影响）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="199"/>
-        <source>该变化类型需要版本号</source>
-        <translation>该变化类型需要版本号</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="227"/>
-        <source>间接下游：无法局部证明空间影响</source>
-        <translation>间接下游：无法局部证明空间影响</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="229"/>
-        <source>上游单因素需重算后才能确定空间影响</source>
-        <translation>上游单因素需重算后才能确定空间影响</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="351"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="416"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="438"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1160"/>
-        <source>已取消</source>
-        <translation>已取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="373"/>
-        <source>冻结输入不完整，退化为潜在影响</source>
-        <translation>冻结输入不完整，退化为潜在影响</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="389"/>
-        <source>网格口径不同或超出像元上限，无法像元级对比</source>
-        <translation>网格口径不同或超出像元上限，无法像元级对比</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="391"/>
-        <source>整体可能受影响（无法局部化）</source>
-        <translation>整体可能受影响（无法局部化）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="425"/>
-        <source>相面版本无法打开，图斑归属不可用</source>
-        <translation>相面版本无法打开，图斑归属不可用</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="508"/>
-        <source>受影响图斑为 %1 步长采样下界，非全量清单</source>
-        <translation>受影响图斑为 %1 步长采样下界，非全量清单</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="547"/>
-        <source>工程已切换，影响分析结果已丢弃</source>
-        <translation>工程已切换，影响分析结果已丢弃</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="552"/>
-        <source>工程目录已变化（修订 %1 → %2），影响分析结果已过期，请重新分析</source>
-        <translation>工程目录已变化（修订 %1 → %2），影响分析结果已过期，请重新分析</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="560"/>
-        <source>输入版本已变化，影响分析结果已过期，请重新分析</source>
-        <translation>输入版本已变化，影响分析结果已过期，请重新分析</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="577"/>
-        <source>后台影响分析需要任务服务</source>
-        <translation>后台影响分析需要任务服务</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="610"/>
-        <source>已有影响分析任务在进行</source>
-        <translation>已有影响分析任务在进行</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="636"/>
-        <source>影响分析已取消</source>
-        <translation>影响分析已取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="637"/>
-        <source>影响分析已过期（工程已切换），结果未发布</source>
-        <translation>影响分析已过期（工程已切换），结果未发布</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="639"/>
-        <source>影响分析（重放冻结输入）</source>
-        <translation>影响分析（重放冻结输入）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="656"/>
-        <source>请先打开工程再生成重算计划</source>
-        <translation>请先打开工程再生成重算计划</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="792"/>
-        <source>已确认解释保留在旧版本；新版本需人工复核后迁移</source>
-        <translation>已确认解释保留在旧版本；新版本需人工复核后迁移</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="812"/>
-        <source>像元级重放证明结果不变，无需重算</source>
-        <translation>像元级重放证明结果不变，无需重算</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="815"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="851"/>
-        <source>输入尚无新版本：需先重算上游（如单因素）后再重算本成果</source>
-        <translation>输入尚无新版本：需先重算上游（如单因素）后再重算本成果</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="819"/>
-        <source>已证明局部变化 %1 像元；为保证同口径仍按整幅网格重算</source>
-        <translation>已证明局部变化 %1 像元；为保证同口径仍按整幅网格重算</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="855"/>
-        <source>无法局部化：按整幅网格整体重算</source>
-        <translation>无法局部化：按整幅网格整体重算</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="878"/>
-        <source>请先打开工程再执行重算</source>
-        <translation>请先打开工程再执行重算</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="883"/>
-        <source>计划缺少影响报告绑定，请重新分析</source>
-        <translation>计划缺少影响报告绑定，请重新分析</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="893"/>
-        <source>影响报告已过期：输入已更新到 %1，请重新分析影响</source>
-        <translation>影响报告已过期：输入已更新到 %1，请重新分析影响</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="894"/>
-        <source>（输入资产已删除）</source>
-        <translation>（输入资产已删除）</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="914"/>
-        <source>目标成果版本已不在目录</source>
-        <translation>目标成果版本已不在目录</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="929"/>
-        <source>计划已过期：输入 %1 的当前版本已变化，请重新分析影响</source>
-        <translation>计划已过期：输入 %1 的当前版本已变化，请重新分析影响</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1008"/>
-        <source>该计划已执行完成，成果版本已存在</source>
-        <translation>该计划已执行完成，成果版本已存在</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1038"/>
-        <source>计划条目缺少输入图层</source>
-        <translation>计划条目缺少输入图层</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1050"/>
-        <source>任务模式下逐条重算：请等待上一条完成后再次执行</source>
-        <translation>任务模式下逐条重算：请等待上一条完成后再次执行</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1090"/>
-        <source>目录未绑定</source>
-        <translation>目录未绑定</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1102"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1127"/>
-        <source>对比需要两个可读的栅格成果版本</source>
-        <translation>对比需要两个可读的栅格成果版本</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1133"/>
-        <source>两版本坐标系不同，无法像元级对比</source>
-        <translation>两版本坐标系不同，无法像元级对比</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1138"/>
-        <source>两版本网格口径不同（范围或分辨率不一致），无法像元级对比</source>
-        <translation>两版本网格口径不同（范围或分辨率不一致），无法像元级对比</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1143"/>
-        <source>网格超出对比上限</source>
-        <translation>网格超出对比上限</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1151"/>
-        <source>无法读取成果栅格</source>
-        <translation>无法读取成果栅格</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1205"/>
-        <source>重算后图斑身份重新生成，不做跨版本图斑一一匹配；空间对应以像元级转移矩阵为准</source>
-        <translation>重算后图斑身份重新生成，不做跨版本图斑一一匹配；空间对应以像元级转移矩阵为准</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="583"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1324"/>
-        <source>所选图件尚未登记到数据管理</source>
-        <translation>所选图件尚未登记到数据管理</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="595"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1337"/>
-        <source>该图件只有单一版本，没有可分析的版本变化</source>
-        <translation>该图件只有单一版本，没有可分析的版本变化</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1218"/>
-        <source>工程已切换，版本对比结果已丢弃</source>
-        <translation>工程已切换，版本对比结果已丢弃</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1225"/>
-        <source>工程目录或对比版本已变化，对比结果已过期，请重新对比</source>
-        <translation>工程目录或对比版本已变化，对比结果已过期，请重新对比</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1249"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1351"/>
-        <source>请先打开工程再对比</source>
-        <translation>请先打开工程再对比</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1253"/>
-        <source>后台版本对比需要任务服务</source>
-        <translation>后台版本对比需要任务服务</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1259"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1356"/>
-        <source>该图件没有综合编图计算血统</source>
-        <translation>该图件没有综合编图计算血统</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1266"/>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1363"/>
-        <source>该成果不是受控重算产物，无可对比的旧版本</source>
-        <translation>该成果不是受控重算产物，无可对比的旧版本</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1276"/>
-        <source>已有版本对比任务在进行</source>
-        <translation>已有版本对比任务在进行</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1299"/>
-        <source>版本对比已取消</source>
-        <translation>版本对比已取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1300"/>
-        <source>版本对比已过期（工程已切换），结果未发布</source>
-        <translation>版本对比已过期（工程已切换），结果未发布</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_impact.cpp" line="1302"/>
-        <source>成果版本对比（像元级 diff）</source>
-        <translation>成果版本对比（像元级 diff）</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingworkbench_readiness.cpp" line="30"/>

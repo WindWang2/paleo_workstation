@@ -8,6 +8,7 @@
 #include <QTemporaryDir>
 #include <QSemaphore>
 #include <QScopeGuard>
+#include <atomic>
 #include <limits>
 
 #include <qgsapplication.h>
@@ -1762,6 +1763,51 @@ class TestFactorWorkflow : public QObject
       QVERIFY( pumpUntil( [&] { return !wf.factorBusy(); } ) );
       QCOMPARE( failed.count(), 0 );
       QVERIFY2( generated.count() == 1, "无关目录写入不得取消作业" );
+      svc.shutdown( 3000, false );
+    }
+
+    // #976：生产 runFactorWork 的取消必须经 JobRunner CancelFn 到达 compute；
+    // 丢弃结局不得进 publish，且必须执行 cleanup（staging 不滞留）。
+    void productionFactorJobCancelReachesComputeAndSkipsPublish()
+    {
+      ConstraintWorkflow wf( nullptr, nullptr );
+      QObject dispatcher;
+      PaleoTaskService svc( nullptr, &dispatcher );
+      wf.setTaskService( &svc );
+
+      std::atomic<bool> computeEntered{false};
+      std::atomic<bool> cancelObserved{false};
+      std::atomic<bool> publishCalled{false};
+      std::atomic<bool> cleanupCalled{false};
+      QSignalSpy failed( &wf, &ConstraintWorkflow::factorJobFailed );
+      QSignalSpy cancelled( &wf, &ConstraintWorkflow::factorJobCancelled );
+
+      QString err;
+      QVERIFY2( wf.runFactorWork(
+                    QStringLiteral( "cancel-probe" ),
+                    [&]( const ConstraintWorkflow::FactorWorkCancelFn &isCancelled,
+                         const ConstraintWorkflow::FactorWorkProgressFn & ) {
+                      computeEntered.store( true );
+                      for ( int i = 0; i < 500 && !( isCancelled && isCancelled() ); ++i )
+                        QThread::msleep( 10 );
+                      cancelObserved.store( isCancelled && isCancelled() );
+                      return cancelObserved.load() ? QStringLiteral( "已取消" )
+                                                   : QStringLiteral( "取消未到达 compute" );
+                    },
+                    [&]( QString * ) {
+                      publishCalled.store( true );
+                      return true;
+                    },
+                    [&] { cleanupCalled.store( true ); }, &err ),
+                qPrintable( err ) );
+      QVERIFY( pumpUntil( [&] { return computeEntered.load(); }, 2000 ) );
+      wf.cancelFactorTask();
+      QVERIFY( pumpUntil( [&] { return !wf.factorBusy(); } ) );
+      QVERIFY( cancelObserved.load() );
+      QVERIFY( cleanupCalled.load() );
+      QVERIFY( !publishCalled.load() );
+      QCOMPARE( failed.count(), 0 );
+      QCOMPARE( cancelled.count(), 1 );
       svc.shutdown( 3000, false );
     }
 

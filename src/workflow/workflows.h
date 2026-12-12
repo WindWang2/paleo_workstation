@@ -52,7 +52,7 @@ struct WorkflowExecutionContext
 };
 
 class ConstraintWorkflow;
-namespace paleo::workflow { class ClosureEditStack; }
+namespace paleo::workflow { class ClosureEditStack; struct FactorWorkPayload; }
 class PredictionWorkflow;
 class CompositionWorkflow;
 class ValidationWorkflow;
@@ -609,7 +609,9 @@ class ConstraintWorkflow : public QObject
   private:
     void finalizeFactorEvidence(const QString &versionId, const QVariantMap &params);
     PaleoTaskService *m_factorTasks = nullptr;
-    QPointer<PaleoTask> m_factorJobTask;
+    using FactorWorkRunner =
+        paleo::jobs::JobRunner<paleo::workflow::FactorWorkPayload>;
+    std::shared_ptr<FactorWorkRunner> m_factorRunner;
     QPointer<QgisProcessingService> m_proc;
     QPointer<QgisLayerService> m_layers;
     QPointer<PaleoProjectStore> m_projectStore;

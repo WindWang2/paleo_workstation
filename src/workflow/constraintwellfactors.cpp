@@ -25,7 +25,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QThread>
-#include "services/paleotaskservice.h"
+#include "services/jobrunner.h"
 #include <qgsfeature.h>
 #include <qgsfeatureiterator.h>
 #include <qgsfield.h>
@@ -1010,21 +1010,18 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
                              {"params", extractionParams(params)},
                              {"version_id", st.versionId},
                              {"points_layer_id", id}};
-    if (m_factorJobTask && m_factorJobTask->running())
-      m_factorJobTask->setNavigationContext(
+    if (auto *factorTask = m_factorRunner ? m_factorRunner->currentTask() : nullptr)
+      factorTask->setNavigationContext(
           {{"workspace", "constraint"}, {"asset_id", st.assetId}, {"version_id", st.versionId}});
     emit wellFactorsExtracted(horizon, factorId);
     return true;
   };
 
-  auto compute = [snapshot, frozen, maintained, dir, horizon, factorId, params, result](
-                     const FactorWorkCancelFn &cancelled,
-                     const FactorWorkProgressFn &progress) {
+  auto compute = [snapshot, frozen, maintained, dir, horizon, factorId, params, result](const auto &cancelled, const auto &progress) {
     snapshot->moveToThread(QThread::currentThread());
     ConstraintWorkflow detached(nullptr, nullptr);
     detached.setCatalog(snapshot.get(), dir);
-    if (progress)
-      progress(5.0, QStringLiteral("parse"));
+    if (progress) progress(5.0, QStringLiteral("parse"));
     QString err;
     QVariantMap decided = params;
     decided.insert(QStringLiteral("factorId"), factorId);
@@ -1032,12 +1029,10 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
         sourceFor(&detached, horizon, decided, &err, &frozen, &maintained, cancelled);
     if (!err.isEmpty())
       return err;
-    if (progress)
-      progress(60.0, QStringLiteral("build"));
+    if (progress) progress(60.0, QStringLiteral("build"));
     if (!computeExtraction(source, decided, *result, &err, cancelled))
       return err.isEmpty() ? tr("井点提取失败") : err;
-    if (progress)
-      progress(95.0, QStringLiteral("hash"));
+    if (progress) progress(95.0, QStringLiteral("hash"));
     return QString();
   };
   if (synchronous) {

@@ -1,6 +1,6 @@
 // 层：功能
 #include "../qgis/layervocabulary.h"
-#include "../services/paleotaskservice.h"
+#include "../services/jobrunner.h"
 #include "capabilitygateway.h"
 #include "workflows.h"
 #include "closureeditstack.h" // #742 会话外绘制撤销
@@ -170,8 +170,8 @@ void ConstraintWorkflow::clearConstraintSnapshots()
 void ConstraintWorkflow::setCatalog( DataCatalog *catalog, const QString &projectDir )
 {
   ++m_publishGeneration;
-  if (m_factorJobTask)
-    m_factorJobTask->requestCancel();
+  if (m_factorRunner)
+    m_factorRunner->requestCancel();
   m_catalog = catalog;
   m_projectDir = projectDir;
   m_preparedWellFactors.clear();

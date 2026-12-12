@@ -51,7 +51,6 @@
 #include <QTemporaryDir>
 #include <QUuid>
 #include <QVariantList>
-#include <QtConcurrent>
 #include <algorithm>
 #include <cmath>
 #include <cpl_conv.h>
@@ -1230,31 +1229,32 @@ bool ConstraintWorkflow::declareFactorResult( QgisLayerService *layers,
   return true;
 }
 
-bool ConstraintWorkflow::factorBusy() const {
-  return m_factorJobTask && m_factorJobTask->running();
+namespace {
+void runFactorWorkCleanup(paleo::workflow::FactorWorkPayload &job)
+{
+  const auto cleanup = std::move(job.cleanupWork);
+  job.cleanupWork = nullptr;
+  if (cleanup)
+    cleanup();
 }
-// #480 P3-2（双栈并存备忘）：这是生产侧异步栈（generateFactor/
-// generateContours 等直接走这里）；另有「统一异步面」startConstraintJob
-//（constraintfactorjobs.cpp，生产零调用、测试锁定语义）。两栈守卫口径
-//（代次/指纹/清理）需同步演进，改本侧先对照彼侧。
+} // namespace
+
+bool ConstraintWorkflow::factorBusy() const {
+  return m_factorRunner && m_factorRunner->busy();
+}
+
+// #976：生产单因素作业统一走 JobRunner/PaleoTaskService。worker 只消费取消/进度
+// 回调；排队取消、异常收口、会话过期、终态与清理由框架单点执行。
+// startConstraintJob（constraintfactorjobs.cpp，生产零调用、测试锁定语义）仍是
+// 统一异步面旧栈；两栈守卫口径需同步演进，改本侧先对照彼侧。
 bool ConstraintWorkflow::runFactorWork(
     const QString &title, FactorWorkComputeFn compute,
     std::function<bool(QString *)> publish, std::function<void()> cleanup,
     QString *error, const QString &algorithmId ) {
-  // 第一阶段仍接旧 beginExternal/proxy 栈：这里只把新 cancel/progress 契约
-  // 适配成任务对象调用；后续增量替换底层调度，不改调用点。
-  const auto taskCompute = [compute](PaleoTask *task) -> QString {
-    const FactorWorkCancelFn cancelled = [task] {
-      return task && task->cancelRequested();
-    };
-    const FactorWorkProgressFn progress = [task](double percent, const QString &stage) {
-      if (task)
-        task->reportStage(stage, qBound(0, qRound(percent), 100));
-    };
-    return compute ? compute(cancelled, progress) : QString();
-  };
   if (!m_factorTasks) {
-    const auto err = taskCompute(nullptr);
+    const FactorWorkCancelFn neverCancelled = [] { return false; };
+    const FactorWorkProgressFn ignoreProgress = [](double, const QString &) {};
+    const auto err = compute ? compute(neverCancelled, ignoreProgress) : QString();
     if (!err.isEmpty()) {
       if (cleanup)
         cleanup();
@@ -1262,7 +1262,7 @@ bool ConstraintWorkflow::runFactorWork(
       return false;
     }
     // 同步路径没有 Pending 析构兜底——发布失败同样要收 staging（异步路径
-    // 由 ~Pending 补，两径口径一致），否则未入库五件套滞留盘上。
+    // 由 payload 析构/JobRunner cleanup 补，两径口径一致），否则未入库五件套滞留盘上。
     if (!publish(error)) {
       if (cleanup)
         cleanup();
@@ -1274,27 +1274,82 @@ bool ConstraintWorkflow::runFactorWork(
     paleo::workflow_detail::setError(error, tr("已有单因素任务"));
     return false;
   }
-  struct Pending {
-    std::function<void()> cleanup;
-    bool published = false;
-    ~Pending() {
-      if (!published && cleanup)
-        cleanup();
-    }
+  if (!m_factorRunner) {
+    m_factorRunner = std::make_shared<FactorWorkRunner>(this);
+    connect(m_factorRunner.get(), &FactorWorkRunner::jobCompleted, this,
+            [this](quint64, bool) { emit factorJobStateChanged(false); });
+  }
+  m_factorRunner->setTaskService(m_factorTasks);
+
+  auto job = std::make_shared<paleo::workflow::FactorWorkPayload>();
+  job->computeWork = std::move(compute);
+  job->publish = std::move(publish);
+  job->cleanupWork = std::move(cleanup);
+  job->catalog = m_catalog;
+  job->projectDir = m_projectDir;
+  job->generation = m_publishGeneration;
+
+  FactorWorkRunner::Callbacks callbacks;
+  callbacks.compute = [](paleo::workflow::FactorWorkPayload &work,
+                         const paleo::jobs::CancelFn &cancelFn,
+                         const paleo::jobs::ProgressFn &progressFn) {
+    const FactorWorkCancelFn cancelled = [cancelFn] {
+      return cancelFn && cancelFn();
+    };
+    const FactorWorkProgressFn progress = [progressFn](double percent, const QString &stage) {
+      if (progressFn)
+        progressFn(percent, stage);
+    };
+    work.error = work.computeWork ? work.computeWork(cancelled, progress)
+                                  : QStringLiteral("计算任务为空");
+    return work.error.isEmpty();
   };
-  auto pending = std::make_shared<Pending>();
-  pending->cleanup = std::move(cleanup);
-  const auto catalog = m_catalog;
-  const auto dir = m_projectDir;
-  const auto generation = m_publishGeneration;
-  // #480 P3-3：不再捕获 catalog mutationSeq——作业输入在提交时已冻结
-  //（约束快照 + 输入版本不可变），排队/计算期间任意无关 catalog 写入
-  //（导入、注册井、出版本…）此前都会在收尾闸门误取消长作业。真失效
-  // 由代次（generation）/目录/catalog 指针/session 与各作业自己的输入
-  // 指纹校验（如等值线 inputFingerprint.matches）把关。
-  const auto session = m_factorTasks->session();
-  QPointer<PaleoTask> task = m_factorTasks->beginExternal(title);
-  m_factorJobTask = task;
+  callbacks.commit = [this](paleo::workflow::FactorWorkPayload &work,
+                            QString *commitError) {
+    if (!work.error.isEmpty()) {
+      emit factorJobFailed(work.error);
+      return true;
+    }
+    // mutationSeq 不作陈旧判据（#480 P3-3）：输入提交时已冻结，窗口期无关写
+    // 不取消长作业。catalog/目录/发布代次是本作业上下文集；会话过期由
+    // JobRunner 在进 commit 前统一拦截。
+    const bool stale = work.catalog != m_catalog || work.projectDir != m_projectDir ||
+                       work.generation != m_publishGeneration;
+    if (stale) {
+      if (auto *task = m_factorRunner->currentTask())
+        task->discardPublication();
+      runFactorWorkCleanup(work);
+      emit factorJobCancelled();
+      return true;
+    }
+    QString publishError;
+    const bool published = work.publish && work.publish(&publishError);
+    if (!published) {
+      if (publishError.isEmpty())
+        publishError = tr("成果发布失败");
+      if (commitError)
+        *commitError = publishError;
+      emit factorJobFailed(publishError);
+      return false;
+    }
+    work.published = true;
+    work.cleanupWork = nullptr;
+    emit factorJobProgress(100, QStringLiteral("publish"));
+    return true;
+  };
+  callbacks.onDropped = [this](paleo::workflow::FactorWorkPayload &,
+                               paleo::jobs::DropReason) {
+    emit factorJobCancelled();
+  };
+  callbacks.cleanup = [](paleo::workflow::FactorWorkPayload &work) {
+    runFactorWorkCleanup(work);
+  };
+
+  PaleoTask *task = m_factorRunner->start(title, job, callbacks);
+  if (!task) {
+    paleo::workflow_detail::setError(error, tr("已有单因素任务"));
+    return false;
+  }
   if ( !algorithmId.isEmpty() )
   {
     QVariantMap nav = task->navigationContext();
@@ -1303,85 +1358,9 @@ bool ConstraintWorkflow::runFactorWork(
   }
   emit factorJobStateChanged(true);
   connect(task, &PaleoTask::changed, this, [this, task] {
-    if (task && task->running())
+    if (task->running())
       emit factorJobProgress(task->percent(), task->stage());
   });
-  // PW-009：worker 绝不触碰真实任务（QPointer 判空-再用跨线程不安全，主线程
-  // 可能在两步之间删掉它）。worker 只拿一个由 shared_ptr 保活的代理任务；
-  // 代理的进度/详情在主线程转发给真实任务，真实任务的取消/销毁转发给代理。
-  std::shared_ptr<PaleoTask> proxy(PaleoTask::detachedProxy(title),
-                                   [](PaleoTask *t) { t->deleteLater(); });
-  PaleoTask *proxyRaw = proxy.get();
-  connect(proxyRaw, &PaleoTask::changed, task, [task, proxyRaw] {
-    if (!task || !task->running())
-      return;
-    if (!proxyRaw->stage().isEmpty())
-      task->reportStage(proxyRaw->stage(), proxyRaw->stagePercent());
-    if (!proxyRaw->detailText().isEmpty() && proxyRaw->detailText() != task->detailText())
-      task->reportDetail(proxyRaw->detailText());
-  });
-  connect(task, &PaleoTask::cancelAsked, proxyRaw, [proxyRaw] { proxyRaw->requestCancel(); });
-  connect(task, &QObject::destroyed, proxyRaw, [proxyRaw] { proxyRaw->requestCancel(); });
-  auto *watcher = new QFutureWatcher<QString>(this);
-  connect(task, &PaleoTask::cancelAsked, watcher,
-          [watcher] { watcher->future().cancel(); });
-  connect(watcher, &QObject::destroyed, task, [task, pending] {
-    if (task && task->running()) {
-      task->requestCancel();
-      task->finishExternal();
-    }
-  });
-  connect(watcher, &QFutureWatcherBase::finished, this,
-          [this, watcher, task, catalog, dir, generation, session,
-           publish, pending] {
-            QString error;
-            if (!task || task->cancelRequested() ||
-                watcher->future().isCanceled()) {
-              if (task)
-                task->requestCancel();
-            } else if (catalog != m_catalog || dir != m_projectDir ||
-                       generation != m_publishGeneration ||
-                       session != m_factorTasks->session()) {
-              task->requestCancel();
-            } else {
-              QString computed;
-              QString taken;
-              if (!paleo::jobs::takeFutureResult(watcher->future(), &computed, &taken))
-                error = taken;
-              else
-                error = computed;
-              if (error.isEmpty()) {
-                task->reportStage("publish", 98);
-                pending->published = publish(&error);
-              }
-              if (!pending->published && error.isEmpty())
-                error = tr("成果发布失败");
-              if (!error.isEmpty())
-                emit factorJobFailed(error);
-            }
-            if (pending->published)
-              emit factorJobProgress(100, QStringLiteral("publish"));
-            else if (task && task->cancelRequested())
-              emit factorJobCancelled();
-            if (task)
-              task->finishExternal(error);
-            emit factorJobStateChanged(false);
-            // Disconnect destruction cancellation: terminal status is queued.
-            disconnect(watcher, &QObject::destroyed, task, nullptr);
-            watcher->deleteLater();
-          });
-  watcher->setFuture(QtConcurrent::run(paleo::tasks::pool(m_factorTasks),
-                                       [proxy, taskCompute, pending] {
-                                         if (proxy->cancelRequested())
-                                           return QString();
-                                         try {
-                                           return taskCompute(proxy.get());
-                                         } catch (const std::exception &e) {
-                                           return QString::fromUtf8(e.what());
-                                         } catch (...) {
-                                           return QStringLiteral("计算异常");
-                                         }
-                                       }));
   return true;
 }
 bool ConstraintWorkflow::runFactorAlgorithm(
@@ -1455,8 +1434,7 @@ bool ConstraintWorkflow::runFactorAlgorithm(
   QPointer<QgisProcessingService> procGuard = m_proc;
   return runFactorWork(
       tr("%1 单因素计算").arg(horizon),
-      [procGuard, sources, options, engine, results, path](
-          const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) mutable {
+      [procGuard, sources, options, engine, results, path](const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) mutable {
         const auto cancel = [cancelled] { return cancelled && cancelled(); };
         std::vector<std::unique_ptr<QgsMapLayer>> layers;
         for (const auto &source : sources) {
@@ -1533,8 +1511,7 @@ bool ConstraintWorkflow::runFactorAlgorithm(
             return QStringLiteral("无法暂存计算成果");
           results->insert("OUTPUT", path);
         }
-        if (progress)
-          progress(96.0, QStringLiteral("hash"));
+        if (progress) progress(96.0, QStringLiteral("hash"));
         const auto fingerprint =
             DerivedFileFingerprint::read(path, cancel, &error);
         if (fingerprint.sha256.isEmpty())
@@ -1597,6 +1574,6 @@ bool ConstraintWorkflow::runFactorAlgorithm(
 }
 
 void ConstraintWorkflow::cancelFactorTask() {
-  if (m_factorJobTask)
-    m_factorJobTask->requestCancel();
+  if (m_factorRunner)
+    m_factorRunner->requestCancel();
 }

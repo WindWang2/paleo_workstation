@@ -5,6 +5,7 @@
 
 #include <QAbstractItemView>
 #include <QComboBox>
+#include <QEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -13,7 +14,10 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QResizeEvent>
+#include <QScrollArea>
 #include <QSet>
+#include <QShowEvent>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTableWidget>
@@ -30,6 +34,7 @@ constexpr int kDebounceMs = 300;       // 关键字输入防抖
 constexpr int kProgressDelayMs = 1000; // 进度条超过 1 秒才显示
 constexpr int kStatusColumn = 5;
 constexpr int kLocateColumn = 6;
+constexpr int kStackedBelowWidth = 980; // 可用宽度不到这个数：三栏上下排
 
 bool isWellbore(const VdbResource &resource) {
   return resource.bot.contains(QStringLiteral("wellbore"), Qt::CaseInsensitive) ||
@@ -80,16 +85,24 @@ VdbDownloadPage::VdbDownloadPage(QWidget *parent) : QWidget(parent) {
   const auto &tokens = PaleoTheme::tokens();
   outer->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
   outer->setSpacing(tokens.spacingSm);
-  auto *grid = new QGridLayout;
-  grid->setHorizontalSpacing(tokens.spacingMd);
-  grid->setVerticalSpacing(tokens.spacingSm);
-  outer->addLayout(grid, 1);
-  grid->addWidget(buildFilters(), 0, 0);
-  grid->addWidget(buildDatasets(), 0, 1);
-  grid->addWidget(buildResults(), 0, 2);
-  grid->setColumnStretch(0, 1);
-  grid->setColumnStretch(1, 1);
-  grid->setColumnStretch(2, 2);
+  m_grid = new QGridLayout;
+  m_grid->setHorizontalSpacing(tokens.spacingMd);
+  m_grid->setVerticalSpacing(tokens.spacingSm);
+  outer->addLayout(m_grid, 1);
+  m_filters = buildFilters();
+  m_filters->setObjectName(QStringLiteral("vdbFilters"));
+  m_datasetColumn = buildDatasets();
+  m_datasetColumn->setObjectName(QStringLiteral("vdbDatasetColumn"));
+  buildResults();
+  m_grid->addWidget(m_filters, 0, 0);
+  m_grid->addWidget(m_datasetColumn, 0, 1);
+  m_grid->addWidget(m_results, 0, 2);
+  // 筛选栏只需要放下「标签 + 下拉框」，余量给数据集和资源清单——资源清单是操作面，占大头。
+  m_grid->setColumnStretch(0, 1);
+  m_grid->setColumnStretch(1, 1);
+  m_grid->setColumnStretch(2, 3);
+  // 并排时数据集那栏不塌成一条：保住最小宽度。
+  m_grid->setColumnMinimumWidth(1, 200);
 
   auto *debounce = new QTimer(this);
   debounce->setObjectName(QStringLiteral("vdbFilterDebounce"));
@@ -134,6 +147,8 @@ VdbDownloadPage::VdbDownloadPage(QWidget *parent) : QWidget(parent) {
 
 QWidget *VdbDownloadPage::buildResults() {
   auto *results = new QWidget(this);
+  results->setObjectName(QStringLiteral("vdbResults"));
+  m_results = results;
   auto *resultLayout = new QVBoxLayout(results);
   resultLayout->setContentsMargins(0, 0, 0, 0);
   resultLayout->setSpacing(PaleoTheme::tokens().spacingSm);
@@ -152,13 +167,20 @@ QWidget *VdbDownloadPage::buildResults() {
   m_resources->setSelectionMode(QAbstractItemView::ExtendedSelection);
   m_resources->setEditTriggers(QAbstractItemView::NoEditTriggers);
   m_resources->verticalHeader()->hide();
-  m_resources->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
-  m_resources->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
-  m_resources->setColumnWidth(2, 140);
-  m_resources->setColumnWidth(3, 120);
-  m_resources->setColumnWidth(4, 120);
-  m_resources->setColumnWidth(kStatusColumn, 100);
-  m_resources->setColumnWidth(kLocateColumn, 80);
+  // 勾选列只放一个复选框，名称列拿剩余的宽度，其余几列按各自最长的内容给够（状态列最长的是
+  // 「工程中已存在」）。最后几列不平分余量：1600 宽的窗口里资源清单只有七百多，名称列被挤到最小，
+  // 状态和定位落到横向滚动条后面。
+  auto *header = m_resources->horizontalHeader();
+  header->setStretchLastSection(false);
+  header->setSectionResizeMode(QHeaderView::Interactive);
+  header->setSectionResizeMode(0, QHeaderView::Fixed);
+  header->setSectionResizeMode(1, QHeaderView::Stretch);
+  header->resizeSection(0, 40);
+  header->resizeSection(2, 130);
+  header->resizeSection(3, 84);
+  header->resizeSection(4, 92);
+  header->resizeSection(kStatusColumn, 92);
+  header->resizeSection(kLocateColumn, 60);
 
   auto *emptyPage = new QWidget(m_content);
   auto *emptyLayout = new QVBoxLayout(emptyPage);
@@ -205,6 +227,7 @@ QWidget *VdbDownloadPage::buildResults() {
   m_progress->hide();
   resultLayout->addWidget(m_progress);
 
+  // 操作条：宽的时候一行（左边目标坐标系和已选数，右边三个按钮）；窄的时候按钮折到第二行（reflow）。
   auto *actions = new QHBoxLayout;
   actions->setSpacing(PaleoTheme::tokens().spacingSm);
   actions->addWidget(new QLabel(tr("目标坐标系"), results));
@@ -220,18 +243,88 @@ QWidget *VdbDownloadPage::buildResults() {
   });
   actions->addWidget(m_badge);
   actions->addStretch(1);
-  m_selectAll = new QPushButton(tr("全选"), results);
+  m_buttonRow = new QWidget(results);
+  m_buttonRow->setObjectName(QStringLiteral("vdbActionButtons"));
+  auto *buttonRow = new QHBoxLayout(m_buttonRow);
+  buttonRow->setContentsMargins(0, 0, 0, 0);
+  buttonRow->setSpacing(PaleoTheme::tokens().spacingSm);
+  m_selectAll = new QPushButton(tr("全选"), m_buttonRow);
   m_selectAll->setObjectName(QStringLiteral("vdbSelectAll"));
-  m_invert = new QPushButton(tr("反选"), results);
+  m_invert = new QPushButton(tr("反选"), m_buttonRow);
   m_invert->setObjectName(QStringLiteral("vdbInvertSelection"));
-  m_download = new QPushButton(tr("下载并导入"), results);
+  m_download = new QPushButton(tr("下载并导入"), m_buttonRow);
   m_download->setObjectName(QStringLiteral("vdbDownloadButton"));
   markPrimaryButton(m_download);
-  actions->addWidget(m_selectAll);
-  actions->addWidget(m_invert);
-  actions->addWidget(m_download);
-  resultLayout->addLayout(actions);
+  buttonRow->addWidget(m_selectAll);
+  buttonRow->addWidget(m_invert);
+  buttonRow->addWidget(m_download);
+  m_actionLine = actions;
+  actions->addWidget(m_buttonRow, 0, Qt::AlignVCenter);
+  auto *actionLines = new QVBoxLayout;
+  actionLines->setContentsMargins(0, 0, 0, 0);
+  actionLines->setSpacing(PaleoTheme::tokens().spacingSm);
+  actionLines->addLayout(actions);
+  m_actionLines = actionLines;
+  resultLayout->addLayout(actionLines);
   return results;
+}
+
+void VdbDownloadPage::showEvent(QShowEvent *event) {
+  QWidget::showEvent(event);
+  // 可用宽度看外层滚动区的可视宽度：停靠栏把面板放进滚动区（paleodockmanager.cpp 的 DockScrollArea），
+  // 并排时页面有自己的最小宽度，只看自身宽度的话窄停靠栏里页面永远「够宽」，不会去改上下排。
+  if (!m_scrollHost)
+    for (QWidget *ancestor = parentWidget(); ancestor; ancestor = ancestor->parentWidget())
+      if (auto *scroll = qobject_cast<QScrollArea *>(ancestor)) {
+        m_scrollHost = scroll->viewport();
+        m_scrollHost->installEventFilter(this);
+        break;
+      }
+  reflow();
+}
+
+void VdbDownloadPage::resizeEvent(QResizeEvent *event) {
+  QWidget::resizeEvent(event);
+  reflow();
+}
+
+bool VdbDownloadPage::eventFilter(QObject *watched, QEvent *event) {
+  if (watched == m_scrollHost && event->type() == QEvent::Resize) reflow();
+  return QWidget::eventFilter(watched, event);
+}
+
+void VdbDownloadPage::reflow() {
+  // 没有工程时面板是右侧的普通停靠栏，只有三百多像素宽；放不下三栏就上下排（DESIGN.md：窄处重排、
+  // 不横向截断）。并排时页面自己的最小宽度有九百多，所以判的是可用宽度，不是页面宽度。
+  const bool stacked = (m_scrollHost ? m_scrollHost->width() : width()) < kStackedBelowWidth;
+  if (stacked == m_stacked) return;
+  m_stacked = stacked;
+  m_grid->removeWidget(m_datasetColumn);
+  m_grid->removeWidget(m_results);
+  m_actionLine->removeWidget(m_buttonRow);
+  m_actionLines->removeWidget(m_buttonRow);
+  for (int row = 0; row < 3; ++row) m_grid->setRowStretch(row, 0);
+  for (int column = 0; column < 3; ++column) m_grid->setColumnStretch(column, 0);
+  if (stacked) {
+    m_grid->addWidget(m_datasetColumn, 1, 0);
+    m_grid->addWidget(m_results, 2, 0);
+    m_grid->setColumnStretch(0, 1);
+    m_grid->setColumnMinimumWidth(1, 0);
+    m_grid->setRowStretch(1, 1); // 余下的高度给数据集树和资源清单
+    m_grid->setRowStretch(2, 2);
+    m_actionLines->addWidget(m_buttonRow, 0, Qt::AlignRight);
+  } else {
+    m_grid->addWidget(m_datasetColumn, 0, 1);
+    m_grid->addWidget(m_results, 0, 2);
+    m_grid->setColumnStretch(0, 1);
+    m_grid->setColumnStretch(1, 1);
+    m_grid->setColumnStretch(2, 3);
+    m_grid->setColumnMinimumWidth(1, 200);
+    m_actionLine->addWidget(m_buttonRow, 0, Qt::AlignVCenter);
+  }
+  m_grid->invalidate();
+  m_actionLines->invalidate();
+  updateGeometry();
 }
 
 void VdbDownloadPage::setResources(const QVector<VdbResource> &resources, qint64 total) {

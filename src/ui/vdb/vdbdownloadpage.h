@@ -8,6 +8,8 @@
 #include "../../workflow/vdbexchangeworkflow.h"
 
 class QComboBox;
+class QGridLayout;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QProgressBar;
@@ -16,6 +18,7 @@ class QStackedWidget;
 class QTableWidget;
 class QTreeWidget;
 class QTreeWidgetItem;
+class QVBoxLayout;
 
 namespace paleo::vdb {
 
@@ -56,6 +59,11 @@ public:
   // 在已加载的资源行里按资源号查名字（下载结果里只带资源号）；没有这一行则为空。
   QString resourceName(const QString &resourceId) const;
 
+protected:
+  void showEvent(QShowEvent *event) override;
+  void resizeEvent(QResizeEvent *event) override;
+  bool eventFilter(QObject *watched, QEvent *event) override;
+
 signals:
   // 每个勾选的对象类型（bot）一条查询，同一轮发出；空列表 = 没有可查询的数据集，清空资源表。
   void filtersChanged(const QVector<VdbResourceQuery> &queries);
@@ -68,6 +76,7 @@ private:
   QWidget *buildFilters();
   QWidget *buildDatasets();
   void requery(); // 发一轮 filtersChanged（筛选变化经 300 毫秒防抖并回到第 1 页；翻页立即发）
+  void reflow();  // 按可用宽度决定三栏并排还是上下排（操作条的按钮跟着折行）
   void syncDatasetChecks(QTreeWidgetItem *item, int column); // 分组与数据集的勾选互相带动
   void updateBadge();
   void updateEmptyState();
@@ -79,6 +88,15 @@ private:
   void fillRow(int row, const VdbResource &resource, bool checked);
   void clearResults();
 
+  QGridLayout *m_grid = nullptr;
+  QHBoxLayout *m_actionLine = nullptr;   // 操作条第一行
+  QVBoxLayout *m_actionLines = nullptr;  // 操作条（窄的时候两行）
+  QWidget *m_filters = nullptr;
+  QWidget *m_datasetColumn = nullptr;
+  QWidget *m_results = nullptr;
+  QWidget *m_buttonRow = nullptr;           // 全选 / 反选 / 下载并导入
+  QWidget *m_scrollHost = nullptr;          // 外层停靠栏滚动区的可视区
+  bool m_stacked = false;
   QComboBox *m_source = nullptr;
   QComboBox *m_package = nullptr;
   QComboBox *m_workArea = nullptr;

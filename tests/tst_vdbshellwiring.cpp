@@ -418,6 +418,38 @@ private slots:
     QCOMPARE(messageBoxes(), 0);
   }
 
+  // 没有工程时面板是右侧的普通停靠栏，停靠管理器只给它三百多像素宽；配连接正是没有工程时打开面板
+  // 要做的事，所以这个宽度下页面要放得下：不出横向滚动条，「连接设置」在可视区里，三栏上下排。
+  void withoutAProjectThePanelFitsTheNarrowDock() {
+    m_win->resize(1600, 900);
+    QApplication::processEvents();
+    if (dock()->isVisible()) closePanel();
+    auto *dispatcher = m_win->commandDispatcher();
+    QVERIFY(dispatcher);
+    QString reason;
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
+                                 &reason),
+             qPrintable(reason));
+    QVERIFY(dock()->isVisible());
+    auto *page = panel()->downloadPage();
+    auto *settings = panel()->findChild<QPushButton *>("vdbConnectionSettings");
+    auto *filters = page->findChild<QWidget *>("vdbFilters");
+    auto *datasets = page->findChild<QWidget *>("vdbDatasetColumn");
+    QVERIFY(settings && filters && datasets);
+    const QString state = QStringLiteral("dock %1 px, page %2 px, needs %3 px")
+                               .arg(dock()->width())
+                               .arg(page->width())
+                               .arg(page->minimumSizeHint().width());
+    // 重排在面板显示之后的事件循环里落定。
+    QTRY_VERIFY2(page->width() <= dock()->width(), qPrintable(state));
+    QVERIFY2(settings->mapTo(dock(), QPoint()).x() + settings->width() <= dock()->width(),
+             "连接设置在可视区里");
+    QVERIFY2(datasets->mapTo(page, QPoint()).y() >=
+                 filters->mapTo(page, QPoint()).y() + filters->height(),
+             "窄停靠栏里三栏上下排");
+    closePanel();
+  }
+
   // 开工程：编排拿到工程门面、目录、大地参考和工程坐标系，传输记录存储跟着打开；关工程都收回去。
   void openingAProjectBindsTheWorkflowAndItsStore() {
     auto *wf = workflow();

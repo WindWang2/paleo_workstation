@@ -3,6 +3,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QTableWidget>
 #include <QTest>
@@ -75,6 +76,9 @@ private slots:
   void objectFilterSendsTheObjectName();
   void showErrorResetsThePager();
   void mergedPageTakesTheWidestQuery();
+  // 布局（Task 7 离屏验收时看到的）：作为中央标签页的宽度下七列一次看全；窄的时候三栏上下排。
+  void resourceTableFitsItsColumnsAtTheReferenceWidth();
+  void narrowPagesStackTheirColumns();
 };
 
 void TestVdbDownloadPage::statusColumnIsDashWithoutTransferRecord() {
@@ -311,6 +315,56 @@ void TestVdbDownloadPage::mergedPageTakesTheWidestQuery() {
   QVERIFY(label->text().contains("1/3"));
   QVERIFY(next->isEnabled());
   QVERIFY(!previous->isEnabled());
+}
+
+// 面板是中央标签页：1600 宽的窗口里下载页约 1370 宽，资源清单那一栏约 780。这个宽度下七列要一次看全——
+// 不出横向滚动条，「状态」「定位」都在可视区里，名称列拿剩余的宽度。离屏验收时看到的是反过来的：
+// 勾选列占了缺省的 100，名称列被挤到最小，状态列露一半，定位列在滚动条后面。
+void TestVdbDownloadPage::resourceTableFitsItsColumnsAtTheReferenceWidth() {
+  VdbDownloadPage page;
+  page.setResources({resource("r1", "VDB_1", "SYN-01", "well"),
+                     resource("r2", "VDB_3", "SYN-01-SIDE-FULL", "wellbore"),
+                     resource("r3", "VDB_16", "SYN-01", "well")});
+  page.resize(1370, 800);
+  page.show();
+  QTest::qWait(50);
+  auto *table = page.findChild<QTableWidget *>("vdbResourceTable");
+  QVERIFY(table);
+  QCOMPARE(table->horizontalScrollBar()->maximum(), 0);
+  QVERIFY2(table->columnViewportPosition(6) + table->columnWidth(6) <= table->viewport()->width(),
+           "「定位」列在可视区里");
+  QVERIFY2(table->columnWidth(1) >= 220, "名称列拿剩余的宽度");
+  QVERIFY2(table->columnWidth(0) <= 44, "勾选列只放一个复选框");
+}
+
+// 没有工程时面板是右侧的普通停靠栏，停靠管理器只给它三百多像素宽。宽的时候三栏并排、操作条一行；
+// 窄的时候筛选、数据集、资源清单上下排，按钮折到第二行，整页放得下、不出横向滚动条；来回切不乱。
+void TestVdbDownloadPage::narrowPagesStackTheirColumns() {
+  VdbDownloadPage page;
+  page.setCatalog(catalog());
+  page.resize(1370, 800);
+  page.show();
+  QTest::qWait(50);
+  auto *filters = page.findChild<QWidget *>("vdbFilters");
+  auto *datasets = page.findChild<QWidget *>("vdbDatasetColumn");
+  auto *results = page.findChild<QWidget *>("vdbResults");
+  auto *buttons = page.findChild<QWidget *>("vdbActionButtons");
+  auto *targetCrs = page.findChild<QComboBox *>("vdbTargetCrs");
+  QVERIFY(filters && datasets && results && buttons && targetCrs);
+  QCOMPARE(datasets->y(), filters->y());
+  QCOMPARE(results->y(), filters->y());
+
+  page.resize(340, 700);
+  QTest::qWait(50);
+  QVERIFY2(page.minimumSizeHint().width() <= 340, "窄页面要放得下，不靠横向滚动");
+  QVERIFY2(datasets->y() >= filters->geometry().bottom(), "数据集挪到筛选下面");
+  QVERIFY2(results->y() >= datasets->geometry().bottom(), "资源清单在最下面");
+  QVERIFY2(buttons->y() > targetCrs->geometry().bottom(), "按钮折到第二行");
+
+  page.resize(1370, 800);
+  QTest::qWait(50);
+  QCOMPARE(datasets->y(), filters->y());
+  QCOMPARE(results->y(), filters->y());
 }
 
 QTEST_MAIN(TestVdbDownloadPage)

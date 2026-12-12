@@ -1132,11 +1132,13 @@ bool ConstraintWorkflow::generateSurferIdwFactor( const QString &horizon, const 
         // 只是兜底——服务已拆则 computeLocalDirectionJobWithService 入口判空报错，
         // 而不是悬垂调用。注意 QPointer 的读/写并非线程安全：worker 里只读这一次
         // 快照，主线程的拆装仍靠 drainTasks 的先后次序保证，不靠指针本身（#770）。
-        [procGuard = QPointer<QgisProcessingService>(m_proc), shared](PaleoTask *task) {
+        [procGuard = QPointer<QgisProcessingService>(m_proc), shared](
+            const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) {
           const bool ok = computeLocalDirectionJobWithService(
-              procGuard.data(), shared.get(), [task] { return task->cancelRequested(); },
-              [task](double p) {
-                task->reportStage("build", qBound(0, qRound(p), 95));
+              procGuard.data(), shared.get(), cancelled,
+              [progress](double p) {
+                if (progress)
+                  progress(qBound(0, qRound(p), 95), QStringLiteral("build"));
               });
           return ok ? QString() : shared->error;
         },
@@ -1236,11 +1238,23 @@ bool ConstraintWorkflow::factorBusy() const {
 //（constraintfactorjobs.cpp，生产零调用、测试锁定语义）。两栈守卫口径
 //（代次/指纹/清理）需同步演进，改本侧先对照彼侧。
 bool ConstraintWorkflow::runFactorWork(
-    const QString &title, std::function<QString(PaleoTask *)> compute,
+    const QString &title, FactorWorkComputeFn compute,
     std::function<bool(QString *)> publish, std::function<void()> cleanup,
     QString *error, const QString &algorithmId ) {
+  // 第一阶段仍接旧 beginExternal/proxy 栈：这里只把新 cancel/progress 契约
+  // 适配成任务对象调用；后续增量替换底层调度，不改调用点。
+  const auto taskCompute = [compute](PaleoTask *task) -> QString {
+    const FactorWorkCancelFn cancelled = [task] {
+      return task && task->cancelRequested();
+    };
+    const FactorWorkProgressFn progress = [task](double percent, const QString &stage) {
+      if (task)
+        task->reportStage(stage, qBound(0, qRound(percent), 100));
+    };
+    return compute ? compute(cancelled, progress) : QString();
+  };
   if (!m_factorTasks) {
-    const auto err = compute(nullptr);
+    const auto err = taskCompute(nullptr);
     if (!err.isEmpty()) {
       if (cleanup)
         cleanup();
@@ -1357,11 +1371,11 @@ bool ConstraintWorkflow::runFactorWork(
             watcher->deleteLater();
           });
   watcher->setFuture(QtConcurrent::run(paleo::tasks::pool(m_factorTasks),
-                                       [proxy, compute, pending] {
+                                       [proxy, taskCompute, pending] {
                                          if (proxy->cancelRequested())
                                            return QString();
                                          try {
-                                           return compute(proxy.get());
+                                           return taskCompute(proxy.get());
                                          } catch (const std::exception &e) {
                                            return QString::fromUtf8(e.what());
                                          } catch (...) {
@@ -1441,8 +1455,9 @@ bool ConstraintWorkflow::runFactorAlgorithm(
   QPointer<QgisProcessingService> procGuard = m_proc;
   return runFactorWork(
       tr("%1 单因素计算").arg(horizon),
-      [procGuard, sources, options, engine, results, path](PaleoTask *task) mutable {
-        const auto cancel = [task] { return task && task->cancelRequested(); };
+      [procGuard, sources, options, engine, results, path](
+          const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) mutable {
+        const auto cancel = [cancelled] { return cancelled && cancelled(); };
         std::vector<std::unique_ptr<QgsMapLayer>> layers;
         for (const auto &source : sources) {
           if (cancel())
@@ -1492,9 +1507,9 @@ bool ConstraintWorkflow::runFactorAlgorithm(
         }
         QgisProcessingService::ProcessingHooks hooks;
         hooks.cancelled = cancel;
-        hooks.progress = [task](double p) {
-          if (task)
-            task->reportStage("build", qBound(0, qRound(p), 95));
+        hooks.progress = [progress](double p) {
+          if (progress)
+            progress(qBound(0, qRound(p), 95), QStringLiteral("build"));
         };
         QString error;
         // algo-atom P2：异步路径经 ProcessingAlgorithmAdapter
@@ -1518,7 +1533,8 @@ bool ConstraintWorkflow::runFactorAlgorithm(
             return QStringLiteral("无法暂存计算成果");
           results->insert("OUTPUT", path);
         }
-        task->reportStage("hash", 96);
+        if (progress)
+          progress(96.0, QStringLiteral("hash"));
         const auto fingerprint =
             DerivedFileFingerprint::read(path, cancel, &error);
         if (fingerprint.sha256.isEmpty())

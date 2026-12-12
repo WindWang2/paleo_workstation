@@ -82,10 +82,11 @@ bool ConstraintWorkflow::generateContours( const QString &horizon, const QString
     auto shared = std::make_shared<AnalysisContourJob>(job);
     return runFactorWork(
         tr("%1 提取等值线").arg(horizon),
-        [shared](PaleoTask *task) {
-          task->reportStage("build", 5);
-          const bool ok = computeAnalysisContourJob(
-              shared.get(), [task] { return task->cancelRequested(); });
+        [shared](const FactorWorkCancelFn &cancelled,
+                 const FactorWorkProgressFn &progress) {
+          if (progress)
+            progress(5.0, QStringLiteral("build"));
+          const bool ok = computeAnalysisContourJob(shared.get(), cancelled);
           return ok ? QString() : shared->error;
         },
         [this, shared](QString *error) {
@@ -827,10 +828,11 @@ bool ConstraintWorkflow::generateContoursAtLevels( const QString &horizon, const
     auto shared = std::make_shared<AnalysisContourJob>(job);
     return runFactorWork(
         tr("%1 提取等值线").arg(horizon),
-        [shared](PaleoTask *task) {
-          task->reportStage("build", 5);
-          const bool ok = computeAnalysisContourJob(
-              shared.get(), [task] { return task->cancelRequested(); });
+        [shared](const FactorWorkCancelFn &cancelled,
+                 const FactorWorkProgressFn &progress) {
+          if (progress)
+            progress(5.0, QStringLiteral("build"));
+          const bool ok = computeAnalysisContourJob(shared.get(), cancelled);
           return ok ? QString() : shared->error;
         },
         [this, shared](QString *error) {

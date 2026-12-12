@@ -66941,4 +66941,105 @@ Well-based suggestion: %1</translation>
             <translation> · </translation>
         </message>
     </context>
+    <context>
+        <name>paleo::vdb::VdbExchangeWorkflow</name>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="162" />
+            <source>没有打开的工程</source>
+            <translation>No project is open</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="170" />
+            <source>VDB 传输记录存储未打开</source>
+            <translation>The VDB transfer record store is not open</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="177" />
+            <source>VDB 下载并导入</source>
+            <translation>VDB download and import</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="178" />
+            <source>无法创建 VDB 任务</source>
+            <translation>Cannot create the VDB task</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="181" />
+            <source>无法创建 VDB 暂存目录</source>
+            <translation>Cannot create the VDB staging directory</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="196" />
+            <source>无法登记 VDB 传输记录</source>
+            <translation>Cannot register the VDB transfer record</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="225" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="93" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="112" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="141" />
+            <source>VDB 引擎未接受作业</source>
+            <translation>The VDB engine did not accept the job</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="102" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="157" />
+            <source>已取消</source>
+            <translation>Cancelled</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351" />
+            <source>未完成</source>
+            <translation>Not completed</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="389" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="134" />
+            <source>导入编排未就绪</source>
+            <translation>The import workflow is not ready</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="60" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="111" />
+            <source>没有可转换的记录</source>
+            <translation>No records to convert</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="100" />
+            <source>下载 %1</source>
+            <translation>Downloading %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="165" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="234" />
+            <source>转换</source>
+            <translation>Converting</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="196" />
+            <source>转换超时</source>
+            <translation>Conversion timed out</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="244" />
+            <source>平台未返回转换日志</source>
+            <translation>The platform returned no conversion log</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="56" />
+            <source>工程里没有井 %1，先下载它的井头信息</source>
+            <translation>The project has no well %1; download its well header first</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="93" />
+            <source>导入未返回该文件的结果</source>
+            <translation>The import returned no result for this file</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="112" />
+            <source>找不到导入版本</source>
+            <translation>The imported version was not found</translation>
+        </message>
+    </context>
 </TS>

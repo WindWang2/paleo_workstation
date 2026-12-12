@@ -66996,4 +66996,105 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation> · </translation>
     </message>
 </context>
+<context>
+    <name>paleo::vdb::VdbExchangeWorkflow</name>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="162"/>
+        <source>没有打开的工程</source>
+        <translation>没有打开的工程</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="170"/>
+        <source>VDB 传输记录存储未打开</source>
+        <translation>VDB 传输记录存储未打开</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="177"/>
+        <source>VDB 下载并导入</source>
+        <translation>VDB 下载并导入</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="178"/>
+        <source>无法创建 VDB 任务</source>
+        <translation>无法创建 VDB 任务</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="181"/>
+        <source>无法创建 VDB 暂存目录</source>
+        <translation>无法创建 VDB 暂存目录</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="196"/>
+        <source>无法登记 VDB 传输记录</source>
+        <translation>无法登记 VDB 传输记录</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="225"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="93"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="112"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="141"/>
+        <source>VDB 引擎未接受作业</source>
+        <translation>VDB 引擎未接受作业</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="102"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="157"/>
+        <source>已取消</source>
+        <translation>已取消</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351"/>
+        <source>未完成</source>
+        <translation>未完成</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="389"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="134"/>
+        <source>导入编排未就绪</source>
+        <translation>导入编排未就绪</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="60"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="111"/>
+        <source>没有可转换的记录</source>
+        <translation>没有可转换的记录</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="100"/>
+        <source>下载 %1</source>
+        <translation>下载 %1</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="165"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="234"/>
+        <source>转换</source>
+        <translation>转换</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="196"/>
+        <source>转换超时</source>
+        <translation>转换超时</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="244"/>
+        <source>平台未返回转换日志</source>
+        <translation>平台未返回转换日志</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="56"/>
+        <source>工程里没有井 %1，先下载它的井头信息</source>
+        <translation>工程里没有井 %1，先下载它的井头信息</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="93"/>
+        <source>导入未返回该文件的结果</source>
+        <translation>导入未返回该文件的结果</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="112"/>
+        <source>找不到导入版本</source>
+        <translation>找不到导入版本</translation>
+    </message>
+</context>
 </TS>

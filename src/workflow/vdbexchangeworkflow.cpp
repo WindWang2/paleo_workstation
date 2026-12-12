@@ -159,7 +159,7 @@ bool VdbExchangeWorkflow::decodeRecords(const QString &typeCode, const QString &
 qint64 VdbExchangeWorkflow::downloadAndImport(const VdbDownloadRequest &request) {
   if (!hasProject()) {
     QMetaObject::invokeMethod(this, [this, request] {
-      emit downloadFinished(0, failedResults(request, QStringLiteral("没有打开的工程")));
+      emit downloadFinished(0, failedResults(request, tr("没有打开的工程")));
     }, Qt::QueuedConnection);
     return 0;
   }
@@ -167,18 +167,18 @@ qint64 VdbExchangeWorkflow::downloadAndImport(const VdbDownloadRequest &request)
     if (it.value()->generation == m_projectGeneration && sameRequest(it.value()->request, request)) return it.key();
   if (!m_engine || !m_tasks || !m_importer || !m_store || !m_store->isOpen()) {
     QMetaObject::invokeMethod(this, [this, request] {
-      emit downloadFinished(0, failedResults(request, QStringLiteral("VDB 传输记录存储未打开")));
+      emit downloadFinished(0, failedResults(request, tr("VDB 传输记录存储未打开")));
     }, Qt::QueuedConnection);
     return 0;
   }
   auto job = std::make_shared<DownloadJob>();
   job->request = request;
   job->generation = m_projectGeneration;
-  job->task = m_tasks->beginExternal(QStringLiteral("VDB 下载并导入"));
-  if (!job->task) { failSetup(job, QStringLiteral("无法创建 VDB 任务")); return 0; }
+  job->task = m_tasks->beginExternal(tr("VDB 下载并导入"));
+  if (!job->task) { failSetup(job, tr("无法创建 VDB 任务")); return 0; }
   job->staging = paleo::managedpath::temporaryDirectory(m_catalog->projectDir(), "vdb-in");
   if (!job->staging) {
-    failSetup(job, QStringLiteral("无法创建 VDB 暂存目录"));
+    failSetup(job, tr("无法创建 VDB 暂存目录"));
     return 0;
   }
   for (const auto &resource : request.resources) {
@@ -193,7 +193,7 @@ qint64 VdbExchangeWorkflow::downloadAndImport(const VdbDownloadRequest &request)
     transfer.crs = request.crs.isEmpty() ? resource.crs : request.crs;
     const QString id = m_store->add(transfer);
     if (id.isEmpty()) {
-      failSetup(job, QStringLiteral("无法登记 VDB 传输记录"));
+      failSetup(job, tr("无法登记 VDB 传输记录"));
       return 0;
     }
     job->transferIds.insert(resource.resourceId, id);
@@ -222,7 +222,7 @@ qint64 VdbExchangeWorkflow::downloadAndImport(const VdbDownloadRequest &request)
   *jobId = id;
   m_jobs.remove(kPending);
   if (id <= 0) {
-    failSetup(job, QStringLiteral("VDB 引擎未接受作业"));
+    failSetup(job, tr("VDB 引擎未接受作业"));
     return 0;
   }
   m_jobs.insert(id, job);
@@ -348,7 +348,7 @@ void VdbExchangeWorkflow::finishJob(qint64 jobId, const QString &taskError) {
                              (job->task && job->task->cancelRequested()) ||
                              job->completionError.kind == VdbErrorKind::Cancelled;
       row.outcome = cancelled ? VdbDownloadOutcome::Cancelled : VdbDownloadOutcome::Failed;
-      row.message = row.outcome == VdbDownloadOutcome::Cancelled ? QStringLiteral("已取消") : QStringLiteral("未完成");
+      row.message = row.outcome == VdbDownloadOutcome::Cancelled ? tr("已取消") : tr("未完成");
       row.errorType = cancelled ? QString()
           : (job->completionError.has() ? vdbErrorTypeName(job->completionError.kind) : QStringLiteral("Completion"));
     }
@@ -386,7 +386,7 @@ void VdbExchangeWorkflow::importFiles(PaleoTask *task, const QStringList &paths,
   if (m_importer)
     m_importer->importFiles(paths, overrides, paths, done, {}, {}, {}, {}, {}, {},
                             projectStillCurrent, false, task);
-  else if (done) done({}, QStringLiteral("导入编排未就绪"), false);
+  else if (done) done({}, tr("导入编排未就绪"), false);
 }
 
 } // namespace paleo::vdb

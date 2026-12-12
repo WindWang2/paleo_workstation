@@ -24,6 +24,10 @@ namespace paleo::vdb {
 namespace {
 using namespace paleo::io::vdbrecords;
 
+// 匿名命名空间里的自由函数拿不到类的 tr()：这里经编排的 tr() 翻译。调用处用 QT_TRANSLATE_NOOP 标出
+// 同一个 context（就是 VdbExchangeWorkflow 的类名），lupdate 才看得见这些串；类改名时两处一起改。
+QString text(const char *source) { return VdbExchangeWorkflow::tr(source); }
+
 QString importType(const QString &code) {
   if (code == "VDB_1") return "well_head";
   if (code == "VDB_3") return "well_stratification";
@@ -53,7 +57,7 @@ bool convertRecords(const QString &code, const QVector<VdbWireRecord> &records,
     *table = timeDepthTable(recordText(records.first(), "Well_Name"), rows);
   } else return false;
   if (table->isEmpty()) {
-    if (error) *error = rejected.isEmpty() ? QStringLiteral("没有可转换的记录") : rejected.first();
+    if (error) *error = rejected.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可转换的记录")) : rejected.first();
     return false;
   }
   return true;
@@ -93,9 +97,9 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
   staged->receipt = {};
   VdbError error = ops.download(fileId, rawPath, &staged->receipt);
   if (error.has()) { *errorType = vdbErrorTypeName(error.kind); *errorText = error.message; return false; }
-  context.progress(QStringLiteral("下载 %1").arg(resource.resourceName), staged->receipt.bytes, staged->receipt.bytes);
+  context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "下载 %1")).arg(resource.resourceName), staged->receipt.bytes, staged->receipt.bytes);
   if (context.cancelled && context.cancelled()) {
-    *errorType = "Cancelled"; *errorText = QStringLiteral("已取消"); return false;
+    *errorType = "Cancelled"; *errorText = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "已取消")); return false;
   }
   if (resource.typeCode == "VDB_5") {
     staged->path = rawPath; staged->importType = "well_log";
@@ -104,7 +108,7 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
   QVector<VdbWireRecord> records; QString decodeError;
   if (!ops.decode(resource.typeCode, rawPath, &records, &decodeError) || records.isEmpty()) {
     *errorType = "Conversion";
-    *errorText = decodeError.isEmpty() ? QStringLiteral("没有可转换的记录") : decodeError;
+    *errorText = decodeError.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可转换的记录")) : decodeError;
     return false;
   }
   staged->wellName = recordText(records.first(), "Well_Name");
@@ -150,7 +154,7 @@ template <class Job> VdbError cancelRemaining(DownloadState<Job> &state) {
     row.outcome = VdbDownloadOutcome::Cancelled; state.job->results.append(row);
     state.publish(resource.resourceId, VdbTransferStage::Cancelled, {}, {});
   }
-  return {VdbErrorKind::Cancelled, QStringLiteral("已取消")};
+  return {VdbErrorKind::Cancelled, text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "已取消"))};
 }
 
 template <class Job> void requestConversions(DownloadState<Job> &state,
@@ -158,7 +162,7 @@ template <class Job> void requestConversions(DownloadState<Job> &state,
     const VdbJobContext &context) {
   for (auto it = state.groups.cbegin(); it != state.groups.cend(); ++it) {
     if (context.cancelled && context.cancelled()) return;
-    context.progress(QStringLiteral("转换"), 0, state.job->request.resources.size());
+    context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换")), 0, state.job->request.resources.size());
     QVector<VdbDownloadLog> requested;
     const auto error = request(it.key().second, it.key().first, it.value(), &requested);
     if (error.has()) {
@@ -189,7 +193,7 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
     if (!vdbWaitFor(context.cancelled, delayMs)) return;
     if (clock.elapsed() > 30 * 60 * 1000) {
       for (const auto &log : pending) failDownload(state, state.resources.value(state.logs.value(log)),
-                                                   "Limit", QStringLiteral("转换超时"));
+                                                   "Limit", text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换超时")));
       return;
     }
     QVector<VdbExchangeStatus> statuses;
@@ -227,7 +231,7 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
       });
       ++completed;
     }
-    context.progress(QStringLiteral("转换"), completed, state.job->request.resources.size());
+    context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换")), completed, state.job->request.resources.size());
     pending = waiting; delayMs = qMin(delayMs * 2, 30000);
   }
 }
@@ -237,7 +241,7 @@ template <class Job> void finishMissing(DownloadState<Job> &state) {
   for (const auto &row : state.job->results) handled.insert(row.resourceId);
   for (const auto &file : state.job->staged) handled.insert(file.resource.resourceId);
   for (const auto &resource : state.job->request.resources)
-    if (!handled.contains(resource.resourceId)) failDownload(state, resource, "Conversion", QStringLiteral("平台未返回转换日志"));
+    if (!handled.contains(resource.resourceId)) failDownload(state, resource, "Conversion", text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "平台未返回转换日志")));
 }
 } // namespace
 

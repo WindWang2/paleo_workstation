@@ -90,7 +90,7 @@ qint64 VdbExchangeWorkflow::applySettings(const VdbConnectionSettings &settings,
         }
         if (done) done(error, *snapshot);
       });
-  if (id <= 0 && done) done({VdbErrorKind::Configuration, QStringLiteral("VDB 引擎未接受作业")}, *snapshot);
+  if (id <= 0 && done) done({VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")}, *snapshot);
   return id;
 }
 
@@ -109,7 +109,7 @@ qint64 VdbExchangeWorkflow::loadCatalog(
       [alive, done, snapshot](const VdbError &error) {
         if (alive && done) done(*snapshot, error);
       });
-  if (id <= 0 && done) done(*snapshot, {VdbErrorKind::Configuration, QStringLiteral("VDB 引擎未接受作业")});
+  if (id <= 0 && done) done(*snapshot, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
   return id;
 }
 
@@ -138,7 +138,7 @@ qint64 VdbExchangeWorkflow::loadResources(const VdbResourceQuery &query,
         if (alive && done) done(*resources, *total, error);
       });
   if (id <= 0 && done)
-    done(*resources, -1, {VdbErrorKind::Configuration, QStringLiteral("VDB 引擎未接受作业")});
+    done(*resources, -1, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
   return id;
 }
 

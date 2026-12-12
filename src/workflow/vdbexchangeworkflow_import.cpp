@@ -53,7 +53,7 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
       VdbDownloadResult row;
       row.resourceId = file.resource.resourceId; row.transferId = file.transferId;
       row.outcome = VdbDownloadOutcome::Failed;
-      row.message = QStringLiteral("工程里没有井 %1，先下载它的井头信息").arg(file.wellName);
+      row.message = tr("工程里没有井 %1，先下载它的井头信息").arg(file.wellName);
       job->results.append(row); settleTransfer(file.transferId, VdbTransferStage::Failed, "WellMissing", row.message);
     } else ready.append(file);
   }
@@ -90,7 +90,7 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
       const auto found = byPath.constFind(file.path);
       if (found == byPath.cend()) {
         result.outcome = cancelled ? VdbDownloadOutcome::Cancelled : VdbDownloadOutcome::Failed;
-        result.message = error.isEmpty() ? QStringLiteral("导入未返回该文件的结果") : error;
+        result.message = error.isEmpty() ? tr("导入未返回该文件的结果") : error;
         result.errorType = "Import";
         settleTransfer(file.transferId, result.outcome == VdbDownloadOutcome::Cancelled
                          ? VdbTransferStage::Cancelled : VdbTransferStage::Failed, "Import", result.message);
@@ -109,7 +109,7 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
           {"wellboreName", file.wellboreName}};
       if (version.id.isEmpty() || !m_catalog->updateVersionExtra(version.id, {{"vdb", source}}, &publicationError)) {
         result.outcome = VdbDownloadOutcome::Failed;
-        result.message = publicationError.isEmpty() ? QStringLiteral("找不到导入版本") : publicationError;
+        result.message = publicationError.isEmpty() ? tr("找不到导入版本") : publicationError;
         result.errorType = "Publication";
         settleTransfer(file.transferId, VdbTransferStage::Failed, "Publication", result.message);
         if (job->task) job->task->failPublication(result.message);
@@ -131,7 +131,7 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
   };
   if (job->task && job->task->cancelRequested()) {
     if (!m_importer || !m_importer->importService()) {
-      done({}, QStringLiteral("导入编排未就绪"), false);
+      done({}, tr("导入编排未就绪"), false);
       return;
     }
     FolderImportWorkflow synchronous(m_importer->importService(), nullptr);

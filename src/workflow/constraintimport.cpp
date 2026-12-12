@@ -2,15 +2,22 @@
 #include "constraintimport.h"
 
 #include "../algorithms/singlefactor/wellacquisition.h"
+#include "../qgis/mappingartifactwriter.h"
+#include "workflows_internal.h"
 
+#include <qgscoordinatetransform.h>
 #include <qgsfeature.h>
 #include <qgsfeatureiterator.h>
 #include <qgsgeometry.h>
+#include <qgsvectordataprovider.h>
+#include <qgsvectorfilewriter.h>
 #include <qgsvectorlayer.h>
 
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QObject>
+
+#include <memory>
 
 namespace paleo
 {
@@ -140,10 +147,69 @@ QVariantMap barrierParams( const sf::FeatureAttributes &attrs )
 
 } // namespace
 
+namespace {
+
+// 与 MappingWorkbench 原导入路径同一 provenance 口径：文件 CRS 与工程
+// 网格同一 = 已核实；外来米制工程 CRS 只按用户断言留痕，不静默当作已核实。
+QVariantMap importCrsProvenance(const QgsCoordinateReferenceSystem &crs) {
+  QVariantMap meta;
+  meta.insert(QStringLiteral("crs_source"),
+              crs.isValid() ? crs.userFriendlyIdentifier() : QString());
+  meta.insert(QStringLiteral("crs_verified"),
+              workflow_detail::isProjectLocalGridCrs(crs));
+  if (!workflow_detail::isProjectLocalGridCrs(crs))
+    meta.insert(QStringLiteral("crs_note"),
+                QStringLiteral("source CRS is not the project local grid; "
+                               "coordinates stored as-is per explicit import"));
+  return meta;
+}
+
+} // namespace
+
+ConstraintImportFileProbe probeConstraintImportFile(const QString &path) {
+  ConstraintImportFileProbe probe;
+  QgsVectorLayer source(path, QStringLiteral("constraints"), QStringLiteral("ogr"));
+  probe.valid = source.isValid();
+  if (!probe.valid)
+    return probe;
+  probe.acceptsLocalGrid = workflow_detail::acceptsLocalGrid(source.crs());
+  probe.crsMeta = importCrsProvenance(source.crs());
+  return probe;
+}
+
+bool copyConstraintImportFeatures(const QString &sourcePath, const QString &destPath,
+                                  QString *error) {
+  QgsVectorLayer source(sourcePath, QStringLiteral("constraints"), QStringLiteral("ogr"));
+  if (!source.isValid())
+    return false;
+  QgsVectorFileWriter::SaveVectorOptions options;
+  options.driverName = QStringLiteral("GPKG");
+  options.layerName = QStringLiteral("features");
+  return QgsVectorFileWriter::writeAsVectorFormatV3(
+             &source, destPath, QgsCoordinateTransformContext(), options, error) ==
+         QgsVectorFileWriter::NoError;
+}
+
+bool snapshotConstraintImportFile(const QString &sourcePath, const QString &destPath,
+                                  QString *error) {
+  QgsVectorLayer source(sourcePath, QStringLiteral("constraints"), QStringLiteral("ogr"));
+  if (!source.isValid())
+    return false;
+  return MappingArtifactWriter::vectorSnapshot(&source, destPath, error);
+}
+
 QVector<ImportedConstraintRecord>
 readConstraintImportFeatures(const QString &path, const QString &role, QString *resolvedRole,
                              QString *error, const std::function<bool()> &cancelled,
                              ConstraintImportFailure *failure) {
+  // OGR feature iterator 走 QgsOgrConnPool；QGIS provider 析构顺序是 unref
+  // 后 invalidate。若本层是最后一个 pool 引用，unref 会先把 group erase/deleteLater，
+  // invalidate 找不到该组，迭代器归还的 idle connection 会滞留到主线程事件循环，
+  // Windows 上继续锁住 GPKG/SHP。QgsAbstractFeatureSource 的公开所有权语义会为
+  // 同一 pool 加引用；让 pin 对象先于 layer 构造（因而晚于 layer 析构），provider
+  // 析构时 group 仍注册，invalidate 能同步销毁迭代器连接。pin 本身不建迭代器，
+  // 也不二次打开数据源。
+  std::unique_ptr<QgsAbstractFeatureSource> poolPin;
   QgsVectorLayer layer( path, QStringLiteral( "constraints" ), QStringLiteral( "ogr" ) );
   if ( !layer.isValid() )
   {
@@ -151,7 +217,9 @@ readConstraintImportFeatures(const QString &path, const QString &role, QString *
       *error = QObject::tr( "请选择有效的线矢量文件（GeoPackage / GeoJSON / Shapefile）" );
     return {};
   }
-  // 局部米制坐标门在调用侧（MappingWorkbench::importConstraints）执行，
+  if ( layer.dataProvider() )
+    poolPin.reset( layer.dataProvider()->featureSource() );
+  // 局部米制坐标门在调用侧（约束导入作业的 probe 段）执行，
   // 便于记录级提取单测不依赖工程 CRS 词表。
 
   QString effective = role;

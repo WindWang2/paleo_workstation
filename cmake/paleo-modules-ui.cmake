@@ -27,6 +27,7 @@ add_library(paleo_workflow STATIC
   src/workflow/projectareasummary.cpp
   src/workflow/mappingeditcontext.cpp
   src/workflow/mappingevidenceindexsync.cpp        # G08/X9：证据反向索引同步子系统（#978 自工作台提取）
+  src/workflow/mappingconstraintimportjob.cpp      # 约束导入作业子系统（#978 批 2）
   src/workflow/mappingexplanationservice.cpp
   src/workflow/mappingbasemaps.cpp
   src/workflow/geologicalexport.cpp
@@ -38,6 +39,7 @@ add_library(paleo_workflow STATIC
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
   src/workflow/mappingworkbench.cpp src/workflow/mappingworkbench_unit.cpp
+  src/workflow/mappingworkbench_constraintimport.cpp # 约束导入 façade/发布适配器（#978 批 2）
   src/workflow/mappingworkbench_clusterpatches.cpp
   src/workflow/mappingworkbench_readiness.cpp     # 预测专项：测井批量准备检查（干跑）
   src/workflow/mappingworkbench_predict.cpp       # 预测管线（predict/finish/任务行）——core-deepening A-R2 拆分

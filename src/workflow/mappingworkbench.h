@@ -31,6 +31,7 @@ class ConstraintWorkflow;
 class PaleoTask;
 class PaleoTaskService;
 class MappingEvidenceIndexSync;
+class MappingConstraintImportJob;
 class MappingExplanationService;
 struct LlmConfig;
 struct SeismicClusterResult;
@@ -443,6 +444,7 @@ private:
   void connectPredictionService(RemotePredictionService *service);
   void publishFactorAlias(const QString &horizon, const QString &id);
   void synchronizeCatalogLayers();
+  void wireConstraintImportJob();
   bool publishConstraintImport(const QString &horizon, const QString &inputPath,
                                const QString &sourcePath,
                                const QVector<paleo::ImportedConstraintRecord> &records,
@@ -673,7 +675,6 @@ private:
   MappingPredictionSession m_predictionSession;
   QPointer<PaleoTaskService> m_taskSvc;
   QPointer<PaleoTask> m_task;
-  QPointer<PaleoTask> m_constraintImportTask; // #1019：与单因素槽互不占用
   std::unique_ptr<paleo::jobs::JobRunner<PolygonizeJob>> m_polygonizeRunner;
   std::unique_ptr<paleo::jobs::JobRunner<ComposeJob>> m_composeRunner;
   std::unique_ptr<paleo::jobs::JobRunner<ImpactJob>> m_impactRunner;
@@ -694,6 +695,9 @@ private:
   // G08 反向检索索引同步子系统（#978 提取）：索引 sidecar 只读连接、后台
   // 同步 JobRunner 与修订对账状态全部收进组件；bindCatalog 经组件重置。
   std::unique_ptr<MappingEvidenceIndexSync> m_evidenceIndexSync;
+  // 约束导入作业子系统（#978 批 2）：单任务槽、文件 parse/copy/hash worker
+  // 与工程世代归组件；catalog/store/图层发布仍由 publishConstraintImport hook 适配。
+  std::unique_ptr<MappingConstraintImportJob> m_constraintImportJob;
   mutable QVariantList m_productsCache;
   bool m_preserveEditingView = false; // 覆盖一次编辑副本创建中的全部同步上图通知。
   MappingExplanationService *m_explanationSvc = nullptr;

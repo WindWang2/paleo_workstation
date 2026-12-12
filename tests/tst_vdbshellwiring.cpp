@@ -3,10 +3,12 @@
 // 在真实的 AppContext + PaleoMainWindow 壳上跑产品的装配函数 installVdbExchange
 // （app/vdbwiring.cpp）和 attachVdbExchange（ui/paleomainwindow_vdb.cpp），不替换任何落点：
 // 装一遍就够、入口默认不露、命令打得开面板、开工程时传输记录存储先于编排打开（存储开不出来的工程
-// 不交给编排）、定位落到数据页。
+// 不交给编排）、定位落到数据页。最后两个用例对着仓库钉住的本机模拟器下载（Task 7 行为验收第 4、5、7 行
+// 的无头版）。
 // 壳的搭法照 tst_shell_projectlifecycle；「产品装配与测试同源」的口径照 tst_aiwiring。
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDateTime>
 #include <QDir>
 #include <QDockWidget>
@@ -23,6 +25,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <functional>
 #include <memory>
 
 #include "../src/app/appcontext.h"
@@ -31,15 +34,18 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
 #include "../src/services/jsonsidecar.h"
+#include "../src/services/paleotaskservice.h"
 #include "../src/services/vdbengine.h"
 #include "../src/services/vdbsettings.h"
 #include "../src/services/vdbtransferstore.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/pages/datapage.h"
+#include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/vdb/vdbdownloadpage.h"
 #include "../src/ui/vdb/vdbexchangepanel.h"
 #include "../src/workflow/commanddispatcher.h"
 #include "../src/workflow/vdbexchangeworkflow.h"
+#include "support/vdbsimulatorfixture.h"
 
 using namespace paleo::vdb;
 
@@ -53,6 +59,25 @@ VdbResource resource(const QString &id, const QString &name) {
   row.typeId = "T1";
   row.bot = "well";
   return row;
+}
+
+// 资源表某一行的资源：第 0 列的勾选框带着整行。
+VdbResource rowResource(QTableWidget *table, int row) {
+  return table->item(row, 0)->data(Qt::UserRole).value<VdbResource>();
+}
+
+// 任务服务里的 VDB 下载任务（每一轮下载登记一个，标题相同）；没有则为空。
+PaleoTask *vdbDownloadTask(PaleoTaskService *tasks) {
+  for (PaleoTask *task : tasks->tasks())
+    if (task->title() == QStringLiteral("VDB 下载并导入")) return task;
+  return nullptr;
+}
+
+QString outcomeText(const QVector<VdbDownloadResult> &results) {
+  QStringList out;
+  for (const auto &row : results)
+    out << QStringLiteral("%1 %2 %3").arg(row.resourceId, row.errorType, row.message);
+  return out.join(QLatin1Char('\n'));
 }
 
 // 此刻活着的消息框数量：连不上平台只许把原因写在连接条上（设计 §8）。
@@ -135,6 +160,132 @@ private:
   bool createProject() {
     m_project = m_dir.filePath(QStringLiteral("vdb-shell.qgz"));
     return createProjectAt(m_project);
+  }
+
+  // —— 对着本机模拟器的端到端（最后两个用例）——
+  // 连接：与连接对话框的「保存」同一条编排入口（验证、读目录、存进应用设置、通知面板重连）。
+  void connectToSimulator(const paleo::vdb::test::Simulator &simulator) {
+    auto *wf = workflow();
+    QVERIFY(wf);
+    auto answered = std::make_shared<int>(0); // 0 = 还没应答，1 = 连上，2 = 失败
+    auto failure = std::make_shared<VdbError>();
+    wf->applySettings(simulator.settings(), true,
+                      [answered, failure](const VdbError &error, const VdbCatalogSnapshot &) {
+                        *failure = error;
+                        *answered = error.has() ? 2 : 1;
+                      });
+    QTRY_VERIFY_WITH_TIMEOUT(*answered != 0, 60000);
+    QVERIFY2(*answered == 1, qPrintable(failure->message));
+  }
+
+  // 用命令打开面板，等这次连接的目录到了、没锁定对象的第一页资源到了（这一页默认不勾）。连接
+  // （applySettings）应答的那一刻目录读取才发出去：连接条和资源表那时还是早先的样子，不能当“到了”。
+  void openPanelWithResources() {
+    auto *dispatcher = m_win->commandDispatcher();
+    QVERIFY(dispatcher && panel());
+    QString reason;
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
+                                 &reason),
+             qPrintable(reason));
+    // 开着工程时面板是中央工作区的一个标签页（dock 的内容被提进文档区，dock 自己藏着），没开工程时
+    // 是普通 dock；两种都是面板自己可见。
+    QTRY_VERIFY(panel()->isVisible());
+    QTRY_VERIFY_WITH_TIMEOUT(unpinnedPageArrived(), 60000);
+    QVERIFY2(!QTest::currentTestFailed(), qPrintable(panelState()));
+    QVERIFY2(!connectionStatus()->text().startsWith(QStringLiteral("未连接")),
+             qPrintable(connectionStatus()->text()));
+  }
+
+  // 资源表里第一行井头（VDB_1）所在的井；选不到返回空。面板的页面状态跨工程、跨用例保留，表里可能还摆着
+  // 早先用例放进去的别处的行：对不上此刻目录的行不算——井名要能在对象筛选里选得到。
+  QString firstWellHeadWell() const {
+    auto *table = resourceTable();
+    auto *objects = panel()->findChild<QComboBox *>("vdbObjectFilter");
+    if (!table || !objects) return {};
+    for (int row = 0; row < table->rowCount(); ++row) {
+      if (table->item(row, 3)->text() != QStringLiteral("VDB_1")) continue;
+      const QString well = table->item(row, 2)->text();
+      if (objects->findData(well) > 0) return well; // 0 是「全部对象」
+    }
+    return {};
+  }
+
+  // 没锁定对象的那一页到了没有（这一页默认不勾）。早先的用例可能把对象筛选留在锁定状态——目录一到又按
+  // 记住的筛选把它拨回去——所以每看一次都先把它拨回「全部对象」：拨动了就有一轮新查询，新页到了才没有
+  // 默认勾选。
+  bool unpinnedPageArrived() {
+    auto *objects = panel()->findChild<QComboBox *>("vdbObjectFilter");
+    if (objects && objects->currentIndex() > 0) objects->setCurrentIndex(0);
+    return !firstWellHeadWell().isEmpty() && panel()->downloadPage()->selectedResources().isEmpty();
+  }
+
+  // 对象筛选锁定资源表里第一行井头所在的井。锁定了单口井，页面给每类数据默认勾第一个井筒的行：
+  // 勾选数到 5 = 这一口井五类数据齐了、这一轮查询的新页也到了。
+  void pinFirstWell() {
+    const QString well = firstWellHeadWell();
+    QVERIFY2(!well.isEmpty(), "资源表里应有井头（VDB_1）的行，井名在对象筛选里选得到");
+    auto *objects = panel()->findChild<QComboBox *>("vdbObjectFilter");
+    objects->setCurrentIndex(objects->findData(well));
+    QTRY_COMPARE_WITH_TIMEOUT(panel()->downloadPage()->selectedResources().size(), 5, 60000);
+    QVERIFY2(!QTest::currentTestFailed(), qPrintable(panelState()));
+  }
+
+  // 面板此刻的样子：断言失败时带在消息里。
+  QString panelState() const {
+    auto *page = panel() ? panel()->downloadPage() : nullptr;
+    auto *objects = panel() ? panel()->findChild<QComboBox *>("vdbObjectFilter") : nullptr;
+    auto *empty = page ? page->findChild<QLabel *>("vdbEmptyState") : nullptr;
+    auto *status = connectionStatus();
+    return QStringLiteral("panel visible=%1 dock visible=%2 rows=%3 empty='%4' status='%5' object='%6' "
+                          "connected=%7 busy=%8")
+        .arg(panel() && panel()->isVisible())
+        .arg(dock() && dock()->isVisible())
+        .arg(resourceTable()->rowCount())
+        .arg(empty ? empty->text() : QString(), status ? status->text() : QString(),
+             objects ? objects->currentText() : QString())
+        .arg(page ? page->property("vdbConnected").toBool() : false)
+        .arg(page ? page->property("vdbBusy").toBool() : false);
+  }
+
+  // 收起面板。开着工程时它是中央工作区的一个标签页，交给文档区关；否则就是普通 dock。
+  void closePanel() {
+    if (auto *documents = m_win->findChild<WorkspaceDockDocuments *>())
+      documents->closeDocument(QStringLiteral("vdbPanelDock"), false);
+    if (dock()) dock()->close();
+  }
+
+  QStringList selectedTypeCodes() {
+    QStringList codes;
+    for (const auto &resource : panel()->downloadPage()->selectedResources()) codes << resource.typeCode;
+    codes.sort();
+    return codes;
+  }
+
+  // 一轮下载的观察点。连接在用例返回后还在，所以结果和「到了几轮」放在共享的堆对象上。
+  struct DownloadRound {
+    QVector<VdbDownloadResult> results;
+    int count = 0;
+  };
+
+  // 点「下载」。点完先做 afterClick（要赶在传输里头的观察放这里），再等这一轮的逐行结果。
+  void downloadSelected(const std::shared_ptr<DownloadRound> &round,
+                        const std::function<void()> &afterClick = {}) {
+    connect(workflow(), &VdbExchangeWorkflow::downloadFinished, this,
+            [round](qint64, const QVector<VdbDownloadResult> &rows) {
+              round->results = rows;
+              ++round->count;
+            });
+    auto *button = panel()->findChild<QPushButton *>("vdbDownloadButton");
+    QVERIFY(button && button->isEnabled());
+    button->click();
+    if (afterClick) afterClick();
+    QTRY_COMPARE_WITH_TIMEOUT(round->count, 1, 300000);
+  }
+
+  // 这两个用例排在最后：出去时把模拟器的连接和上次的筛选从应用设置里清掉，面板收起。
+  void forgetSimulator() {
+    clearVdbSettings();
+    closePanel();
   }
 
 private slots:
@@ -393,6 +544,122 @@ private slots:
     QVERIFY(wf->hasProject() && wf->store()->isOpen());
     QCOMPARE(wf->store()->records().size(), before + 1);
     QVERIFY(wf->store()->find(recordId));
+  }
+
+  // 行为验收第 4、5 行（Task 7）的无头版：真实壳、产品的装配与接线、仓库钉住的本机模拟器，不替换任何
+  // 落点。对着一口井下载五类数据 → 全部已导入、数据页能定位；重开工程后传输记录还在；同一口井再下
+  // 一次 → 全部「工程中已存在」，工程里没有新版本。
+  void downloadsAllFiveDatasetsOfOneWellFromTheSimulator() {
+    paleo::vdb::test::Simulator::requireAvailable();
+    paleo::vdb::test::Simulator simulator;
+    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    // 自己的工程目录：传输记录存在工程里，而前面的用例已经往它们的工程里写过记录。
+    QDir dir(m_dir.filePath(QStringLiteral("simulator")));
+    QVERIFY(dir.mkpath("."));
+    m_project = dir.filePath(QStringLiteral("vdb-simulator.qgz"));
+    QVERIFY2(createProjectAt(m_project), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    auto *wf = workflow();
+    QVERIFY(wf && wf->hasProject() && wf->store()->isOpen());
+    const int assetsBefore = int(m_ctx->importSvc()->catalog()->assets().size());
+    connectToSimulator(simulator);
+    openPanelWithResources();
+    pinFirstWell();
+    const QStringList five{"VDB_1", "VDB_16", "VDB_3", "VDB_4", "VDB_5"};
+    QCOMPARE(selectedTypeCodes(), five);
+
+    auto first = std::make_shared<DownloadRound>();
+    downloadSelected(first);
+    QCOMPARE(first->results.size(), 5);
+    for (const auto &row : first->results)
+      QVERIFY2(row.outcome == VdbDownloadOutcome::Imported, qPrintable(outcomeText(first->results)));
+    QCOMPARE(int(m_ctx->importSvc()->catalog()->assets().size()), assetsBefore + 5);
+
+    // 状态列是「已导入」，每一行都能定位；定位把数据页切到这条记录导入出来的资产。
+    auto *table = resourceTable();
+    QCOMPARE(table->rowCount(), 5);
+    for (int row = 0; row < table->rowCount(); ++row) {
+      QCOMPARE(table->item(row, 5)->text(), QStringLiteral("已导入"));
+      auto *locate = qobject_cast<QPushButton *>(table->cellWidget(row, 6));
+      QVERIFY(locate && locate->isEnabled());
+    }
+    QString expectedAsset;
+    for (const auto &row : first->results)
+      if (row.resourceId == rowResource(table, 0).resourceId) expectedAsset = row.assetId;
+    QVERIFY(!expectedAsset.isEmpty());
+    auto *dataPage = m_win->findChild<DataPage *>();
+    QVERIFY(dataPage);
+    QVERIFY(dataPage->property("paleo.page.assetId").toString() != expectedAsset);
+    qobject_cast<QPushButton *>(table->cellWidget(0, 6))->click();
+    QCOMPARE(dataPage->property("paleo.page.assetId").toString(), expectedAsset);
+
+    QStringList versions; // 工程里此刻的全部版本
+    for (const auto &asset : m_ctx->importSvc()->catalog()->assets())
+      for (const auto &version : m_ctx->importSvc()->catalog()->versionsForAsset(asset.id))
+        versions << version.id;
+    versions.sort();
+
+    // 重开工程：五条记录还在，状态列照旧。
+    m_ctx->closeProject();
+    QVERIFY(!wf->store()->isOpen());
+    QSignalSpy finished(m_ctx->projectSvc(), &QgisProjectService::openFinished);
+    QVERIFY(m_win->openPath(m_project));
+    QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 60000);
+    QVERIFY(finished.first().first().toBool());
+    QVERIFY(wf->hasProject() && wf->store()->isOpen());
+    int imported = 0;
+    for (const auto &record : wf->store()->records())
+      if (record.direction == VdbDirection::Download && record.stage == VdbTransferStage::Imported) ++imported;
+    QCOMPARE(imported, 5);
+    for (int row = 0; row < table->rowCount(); ++row)
+      QCOMPARE(table->item(row, 5)->text(), QStringLiteral("已导入"));
+
+    // 同一口井再下一次：字节已在库，工程里没有新版本。
+    auto again = std::make_shared<DownloadRound>();
+    downloadSelected(again);
+    QCOMPARE(again->results.size(), 5);
+    for (const auto &row : again->results)
+      QVERIFY2(row.outcome == VdbDownloadOutcome::AlreadyInProject, qPrintable(outcomeText(again->results)));
+    QStringList after;
+    for (const auto &asset : m_ctx->importSvc()->catalog()->assets())
+      for (const auto &version : m_ctx->importSvc()->catalog()->versionsForAsset(asset.id))
+        after << version.id;
+    after.sort();
+    QCOMPARE(after, versions);
+    for (int row = 0; row < table->rowCount(); ++row)
+      QCOMPARE(table->item(row, 5)->text(), QStringLiteral("工程中已存在"));
+    forgetSimulator();
+  }
+
+  // 行为验收第 7 行（Task 7）的无头版：传输中关闭面板。面板只是视图，作业在编排里——关掉它传输照跑，
+  // 任务走到成功。任务面板这个控件是这个壳没建的那部分（它在需要工程仓库的装配步骤里），这里看任务服务。
+  void closingThePanelDuringATransferDoesNotStopIt() {
+    paleo::vdb::test::Simulator::requireAvailable();
+    paleo::vdb::test::Simulator simulator;
+    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    forgetSimulator(); // 上一个用例记下的筛选不带到这一个来
+    QDir dir(m_dir.filePath(QStringLiteral("inflight")));
+    QVERIFY(dir.mkpath("."));
+    QVERIFY2(createProjectAt(dir.filePath(QStringLiteral("vdb-inflight.qgz"))),
+             qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    connectToSimulator(simulator);
+    openPanelWithResources();
+    pinFirstWell();
+    auto *tasks = m_ctx->taskSvc();
+    QVERIFY(tasks);
+    auto results = std::make_shared<DownloadRound>();
+    downloadSelected(results, [&] {
+      QTRY_VERIFY_WITH_TIMEOUT(vdbDownloadTask(tasks), 10000); // 作业登记成了任务
+      closePanel();
+      QTRY_VERIFY(!panel()->isVisible());
+    });
+    QVERIFY2(!panel()->isVisible(), "面板关着，传输不该把它重新打开");
+    QCOMPARE(results->results.size(), 5);
+    for (const auto &row : results->results)
+      QVERIFY2(row.outcome == VdbDownloadOutcome::Imported, qPrintable(outcomeText(results->results)));
+    auto *task = vdbDownloadTask(tasks);
+    QVERIFY(task);
+    QCOMPARE(task->state(), PaleoTask::State::Succeeded);
+    forgetSimulator();
   }
 };
 

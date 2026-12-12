@@ -1,6 +1,7 @@
 // tst_vdbgateway_contract — VdbGateway：设置校验的落点，以及对本机模拟器的真实收发（PR-B）。
 // 模拟器是仓库钉住的子模块 vendor/vdb-simulator；没检出时收发用例明确失败（设计 §9）。
 #include "../src/services/vdbgateway.h"
+#include "support/vdbsimulatorfixture.h"
 
 #include <QDir>
 #include <QFile>
@@ -29,6 +30,8 @@
 using namespace paleo::vdb;
 
 namespace {
+using paleo::vdb::test::Simulator;
+
 QString errorText(const VdbError &error) {
   return QStringLiteral("kind=%1 %2").arg(int(error.kind)).arg(error.message);
 }
@@ -215,71 +218,6 @@ VdbConnectionSettings stubSettings(const LoopbackStub &stub) {
   settings.inactivityTimeoutMs = 5000;
   return settings;
 }
-
-// 起一个本机模拟器：两个端口都取临时端口，就绪后从 ready 文件读回来。
-class Simulator {
-public:
-  // 默认用仓库钉住的子模块 vendor/vdb-simulator；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
-  static QString root() {
-    return qEnvironmentVariable("PALEO_VDB_SIMULATOR_DIR", QStringLiteral(PALEO_VDB_SIMULATOR_DEFAULT));
-  }
-  static bool available() { return QFileInfo::exists(root() + QStringLiteral("/server.py")); }
-  bool start() {
-    const QString directory = root();
-    // 解释器沿用仓库给每个 ctest 注入的 PALEO_PYTHON（cmake/paleo-test-infra.cmake）；PATH 上排在
-    // 最前的 python 在 Windows 上可能是 OSGeo4W 的那个，换个工作目录它起不来。专用覆盖优先。
-    const QString python = qEnvironmentVariable("PALEO_VDB_SIMULATOR_PYTHON",
-                                                qEnvironmentVariable("PALEO_PYTHON", QStringLiteral("python")));
-    const QString ready = m_dir.filePath(QStringLiteral("ready.json"));
-    QDir().mkpath(m_dir.filePath(QStringLiteral("state")));
-    m_process.setProcessChannelMode(QProcess::MergedChannels);
-    m_process.setWorkingDirectory(directory);
-    m_process.start(python, {directory + QStringLiteral("/server.py"),
-                              QStringLiteral("--state"), m_dir.filePath(QStringLiteral("state")),
-                              QStringLiteral("--helper-port"), QStringLiteral("0"),
-                              QStringLiteral("--port"), QStringLiteral("0"),
-                              QStringLiteral("--ready-file"), ready});
-    if (!m_process.waitForStarted(10000)) return false;
-    for (int waited = 0; waited < 600 && !QFileInfo::exists(ready); ++waited) QTest::qWait(50);
-    QFile file(ready);
-    if (!file.open(QIODevice::ReadOnly)) return false;
-    const auto facts = QJsonDocument::fromJson(file.readAll()).object();
-    m_settings.software = QStringLiteral("paleo-vdb-fixture");
-    m_settings.softwareVersion = QStringLiteral("1.0.0");
-    m_settings.baseUrl = facts.value(QStringLiteral("base")).toString();
-    m_settings.helperPort = facts.value(QStringLiteral("helperPort")).toInt();
-    m_settings.developmentHttp = true;
-    return !m_settings.baseUrl.isEmpty() && m_settings.helperPort > 0;
-  }
-  ~Simulator() {
-#ifdef Q_OS_WIN
-    // Windows 上 terminate() 拦不住控制台里的 Python（没有窗口可关），直接结束进程。
-    m_process.kill();
-#else
-    m_process.terminate();
-#endif
-    if (!m_process.waitForFinished(3000)) {
-      m_process.kill();
-      m_process.waitForFinished(1000);
-    }
-  }
-  // 起不来时把模拟器自己打印的也带上（合并了标准输出和标准错误），别只剩一句 Unknown error。
-  QString failure() {
-    m_process.waitForFinished(200);
-    const auto output = QString::fromLocal8Bit(m_process.readAllStandardOutput());
-    return output.trimmed().isEmpty() ? m_process.errorString()
-                                      : QStringLiteral("%1\n%2").arg(m_process.errorString(), output.trimmed());
-  }
-  const VdbConnectionSettings &settings() const { return m_settings; }
-  QString filePath(const QString &name) const {
-    QDir().mkpath(m_dir.filePath(QStringLiteral("download")));
-    return m_dir.filePath(QStringLiteral("download/") + name);
-  }
-private:
-  QTemporaryDir m_dir;
-  QProcess m_process;
-  VdbConnectionSettings m_settings;
-};
 
 // 平台转换需要时间：等到 SUCCESS（返回 fileId）；FAIL、出错或超时都返回空串。
 QString waitForSuccess(VdbGateway &gateway, const QString &logId, int timeoutMs = 60000) {

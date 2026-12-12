@@ -276,6 +276,7 @@ private slots:
   void previewReachesTheWorkflow();
   void receiversDialogHandsTheSelectionBack();
   void destroyedPartnersStopCallbacks();
+  void closingTheProjectClosesThePicker();
 };
 
 // 点“从项目添加”：接线层问编排要名单、开工程选择；勾完之后经 prepareUpload 进清单，带着预填值。
@@ -579,6 +580,28 @@ void TestVdbUploadWiring::destroyedPartnersStopCallbacks() {
   widget<QPushButton>(panel.uploadPage(), "vdbSubmitButton")->click();
   QTest::qWait(300);
   QCOMPARE(panel.uploadPage()->items().size(), 1); // 没有编排可问：清单原样保留
+}
+
+// 工程关了：开着的工程选择是上一个工程的名单，收掉——它挂在面板下，不随面板收起，会一个人留在屏幕上；
+// 下一个工程再点“从项目添加”开的要是新名单，不是把旧的挪到前面来。
+void TestVdbUploadWiring::closingTheProjectClosesThePicker() {
+  UploadHarness h;
+  importA1(h);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  Host host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  openUploadPage(panel);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  widget<QPushButton>(panel.uploadPage(), "vdbAddButton")->click();
+  QTRY_COMPARE(pickers().size(), 1);
+  QPointer<VdbProjectPicker> picker = pickers().first();
+  QVERIFY(picker->isVisible());
+
+  h.workflow.setProject(nullptr, nullptr); // 关工程：编排发 projectChanged
+  QTRY_VERIFY(pickers().isEmpty());
+  QVERIFY(picker.isNull());
+  QVERIFY(!widget<QPushButton>(panel.uploadPage(), "vdbAddButton")->isEnabled());
 }
 
 QTEST_MAIN(TestVdbUploadWiring)

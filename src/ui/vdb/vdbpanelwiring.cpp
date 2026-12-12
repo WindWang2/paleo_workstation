@@ -75,6 +75,8 @@ private:
   // 上一个工程的资产号去选；存储关着（没有工程）就等于没有传输记录。
   void projectChanged() {
     if (!m_panel) return;
+    // 工程关了：开着的工程选择是上一个工程的名单，收掉——它挂在面板下，不随面板收起，会一个人留在屏幕上。
+    if (m_picker && (!m_workflow || !m_workflow->hasProject())) m_picker->close();
     m_panel->downloadPage()->resetResults();
     if (m_workflow)
       m_panel->setProjectOpen(m_workflow->hasProject(), m_workflow->projectHasGeoreference(),

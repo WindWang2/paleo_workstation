@@ -92,21 +92,41 @@ target_sources(paleo_ui_vdb PRIVATE
   src/ui/vdb/vdbdownloadpage.h
   src/ui/vdb/vdbdownloadpage.cpp
   src/ui/vdb/vdbdownloadpage_datasets.cpp
+  src/ui/vdb/vdbconfirm.h
+  src/ui/vdb/vdbconfirm.cpp
   src/ui/vdb/vdbexchangepanel.h
   src/ui/vdb/vdbexchangepanel.cpp
   src/ui/vdb/vdbpanelwiring.h
   src/ui/vdb/vdbpanelwiring.cpp
+  src/ui/vdb/vdbpreviewdialog.h
+  src/ui/vdb/vdbpreviewdialog.cpp
+  src/ui/vdb/vdbprojectpicker.h
+  src/ui/vdb/vdbprojectpicker.cpp
+  src/ui/vdb/vdbreceiverdialog.h
+  src/ui/vdb/vdbreceiverdialog.cpp
   src/ui/vdb/vdbresulttext.h
-  src/ui/vdb/vdbresulttext.cpp)
+  src/ui/vdb/vdbresulttext.cpp
+  src/ui/vdb/vdbtransferspage.h
+  src/ui/vdb/vdbtransferspage.cpp
+  src/ui/vdb/vdbuploadpage.h
+  src/ui/vdb/vdbuploadpage.cpp
+  src/ui/vdb/vdbuploadpage_list.cpp
+  src/ui/vdb/vdbwidgets.h
+  src/ui/vdb/vdbwidgets.cpp)
 target_include_directories(paleo_ui_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_vdb
   PUBLIC
     paleo_ui_theme
     paleo_domain
     paleo_workflow_vdb
-    Qt6::Widgets)
+    Qt6::Widgets
+  # 提交前、核对后的模态确认走 PaleoNotify（vdbconfirm.cpp 里那一处）；只是实现细节，不外露。
+  PRIVATE
+    paleo_ui_notify)
 target_link_libraries(paleo_ui PUBLIC paleo_ui_vdb)
 add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
+# PR-D Task 4：上传页、工程选择、接收人、传输记录页的离线视图契约（tst_vdbpanel.cpp 加不下，另开一份）。
+add_paleo_test(tst_vdbuploadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbdownloadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbpanelwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
 

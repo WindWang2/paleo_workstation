@@ -216,6 +216,7 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
     item.wellName = entry.wellName;
     item.wellboreName = entry.wellboreName;
     item.dataset = entry.dataset;
+    item.displayName = entry.displayName;
     // 以现在的工程为准重新看一遍能不能传：选好之后工程可能变过。
     const Uploadable *current = nullptr;
     for (const Uploadable &candidate : all)
@@ -231,6 +232,8 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
       // 一口井的测井有几个文件就是几条：平台上每个资源带一个文件。
       for (const WellLogFile &file : facts->logs) {
         item.versionId = file.versionId;
+        item.displayName = QFileInfo(file.path).fileName();
+        item.bytes = QFileInfo(file.path).size();
         out.items.append(item);
       }
       continue;
@@ -239,6 +242,7 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
       QStringList missing;
       for (const StratigraphyRow &row : facts->layers)
         if (!has(row.bottomMd)) missing << row.horizon;
+      item.unfilledLayers = missing;
       if (!missing.isEmpty())
         out.blockers << text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "井 %1 分层：缺层底 MD（%2）"))
                              .arg(entry.wellName, missing.join(QStringLiteral("、")));

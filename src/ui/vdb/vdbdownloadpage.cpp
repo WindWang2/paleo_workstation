@@ -2,6 +2,7 @@
 #include "vdbdownloadpage.h"
 #include "../paleotheme.h"
 #include "vdberrortext.h"
+#include "vdbwidgets.h"
 
 #include <QAbstractItemView>
 #include <QComboBox>
@@ -59,22 +60,6 @@ VdbTransferStage stageOf(const VdbDownloadResult &result) {
   case VdbDownloadOutcome::Failed: return VdbTransferStage::Failed;
   }
   return VdbTransferStage::Failed;
-}
-
-void markPrimaryButton(QPushButton *button) {
-  button->setDefault(true);
-  button->setAutoDefault(true);
-  PaleoTheme::applyThemedStyleSheet(button, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { background: %1; color: %2; border: 1px solid %1;"
-               " border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.md}px; font-weight: 600; }"
-               "QPushButton:hover { background: %3; border-color: %3; }"
-               "QPushButton:disabled { background: %4; color: %5; border-color: %4; }"))
-        .arg(t.primary.name().toUpper(), t.onPrimary.name().toUpper(),
-             t.primaryHover.name().toUpper(), t.surfaceAltRaised.name().toUpper(),
-             t.textDisabled.name().toUpper()) + PaleoTheme::focusRingStyleSheet();
-  });
 }
 
 } // namespace
@@ -255,7 +240,7 @@ QWidget *VdbDownloadPage::buildResults() {
   m_invert->setObjectName(QStringLiteral("vdbInvertSelection"));
   m_download = new QPushButton(tr("下载并导入"), m_buttonRow);
   m_download->setObjectName(QStringLiteral("vdbDownloadButton"));
-  markPrimaryButton(m_download);
+  vdbMarkPrimaryButton(m_download);
   buttonRow->addWidget(m_selectAll);
   buttonRow->addWidget(m_invert);
   buttonRow->addWidget(m_download);

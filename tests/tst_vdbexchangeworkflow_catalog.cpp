@@ -43,6 +43,7 @@ private slots:
   void rememberLastSelectionGoesThroughTheSeam();
   void lateCatalogCallbacksAreDroppedAfterDestruction();
   void catalogPostJobRejectionReportsConfiguration();
+  void catalogCarriesDirectDeliveryChoices();
 };
 
 void TestVdbExchangeWorkflowCatalog::settingsValidationDoesNotMutateActiveConnection() {
@@ -194,6 +195,39 @@ void TestVdbExchangeWorkflowCatalog::lateCatalogCallbacksAreDroppedAfterDestruct
   called = false;
   for (const auto &callback : callbacks) callback();
   QVERIFY(!called);
+}
+
+void TestVdbExchangeWorkflowCatalog::catalogCarriesDirectDeliveryChoices() {
+  Harness h;
+  VdbCatalogSnapshot snapshot;
+  VdbError error;
+  QVERIFY(h.workflow.loadCatalog([&](const VdbCatalogSnapshot &value, const VdbError &failure) {
+    snapshot = value;
+    error = failure;
+  }) > 0);
+  QVERIFY(!error.has());
+  QCOMPARE(snapshot.relatedSoftware.size(), 1);
+  QCOMPARE(snapshot.relatedSoftware.first().id, QString("rec-1"));
+  QCOMPARE(snapshot.relatedSoftware.first().name, QString("目标软件"));
+  QCOMPARE(snapshot.receivers, QStringList({"zhang.san", "li.si"}));
+  QVERIFY(snapshot.directDeliveryError.kind == VdbErrorKind::None);
+  QVERIFY(!snapshot.datasets.isEmpty()); // 下载那一侧照常有
+
+  // 平台没给这两份名单：不算目录失败（下载照常），原因写给上传页。
+  h.workflow.relatedSoftwareError = {VdbErrorKind::Contract, "related software unavailable"};
+  h.workflow.receiversError = {VdbErrorKind::Contract, "receivers unavailable"};
+  snapshot = {};
+  error = {};
+  QVERIFY(h.workflow.loadCatalog([&](const VdbCatalogSnapshot &value, const VdbError &failure) {
+    snapshot = value;
+    error = failure;
+  }) > 0);
+  QVERIFY(!error.has());
+  QVERIFY(snapshot.relatedSoftware.isEmpty());
+  QVERIFY(snapshot.receivers.isEmpty());
+  QVERIFY(snapshot.directDeliveryError.has());
+  QCOMPARE(snapshot.directDeliveryError.kind, VdbErrorKind::Contract);
+  QVERIFY(!snapshot.datasets.isEmpty());
 }
 
 void TestVdbExchangeWorkflowCatalog::catalogPostJobRejectionReportsConfiguration() {

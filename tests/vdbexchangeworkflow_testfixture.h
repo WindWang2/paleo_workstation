@@ -103,6 +103,9 @@ public:
   QMap<QString, QVariantMap> capturedMappings; // 攥住交给导入器的表映射（井头表的坐标系）
   QByteArray logBytes;       // 给测井文件换个内容（LAS 头里的井名等）；空 = 夹具默认的那份
   QSet<QString> logResources{QStringLiteral("r5")}; // 哪些资源的文件是 LAS，其余写一段占位内容
+  QVector<VdbChoice> relatedSoftware{{"rec-1", "REC", "目标软件"}}; // 可直发的目标软件（假平台给的）
+  QStringList receivers{"zhang.san", "li.si"};                      // 接收人用户名
+  VdbError relatedSoftwareError, receiversError;
   QPointer<PaleoTask> activeTask;
   VdbConnectionSettings gatewaySettings() const { return gateway.settings(); }
   void setGatewaySettings(const VdbConnectionSettings &settings) { gateway.applySettings(settings); }
@@ -198,6 +201,15 @@ protected:
   VdbError catalogCoordinateSystems(VdbGateway &, QVector<VdbCrs> *out) override {
     out->clear();
     return {};
+  }
+  // 上传页头的两份名单（PR-D Task 4）：可直发的目标软件、接收人用户名。
+  VdbError catalogRelatedSoftware(VdbGateway &, QVector<VdbChoice> *out) override {
+    *out = relatedSoftware;
+    return relatedSoftwareError;
+  }
+  VdbError catalogReceivers(VdbGateway &, QStringList *out) override {
+    *out = receivers;
+    return receiversError;
   }
   void importFiles(PaleoTask *task, const QStringList &paths, const QMap<QString, QString> &overrides,
                    const QMap<QString, QVariantMap> &tableMappings, const std::function<bool()> &guard,

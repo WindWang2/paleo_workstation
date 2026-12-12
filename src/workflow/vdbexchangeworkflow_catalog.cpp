@@ -33,6 +33,14 @@ VdbError VdbExchangeWorkflow::catalogCoordinateSystems(VdbGateway &gateway, QVec
   return gateway.coordinateSystems(true, 1, 100, {}, out);
 }
 
+VdbError VdbExchangeWorkflow::catalogRelatedSoftware(VdbGateway &gateway, QVector<VdbChoice> *out) {
+  return gateway.relatedSoftware(out);
+}
+
+VdbError VdbExchangeWorkflow::catalogReceivers(VdbGateway &gateway, QStringList *out) {
+  return gateway.receivers(out);
+}
+
 VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                                   VdbCatalogSnapshot *snapshot) {
   VdbError error = catalogIdentity(gateway, settings, snapshot);
@@ -57,7 +65,16 @@ VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const Vdb
     }
   }
   if (!error.has()) error = catalogCoordinateSystems(gateway, &snapshot->coordinateSystems);
-  return error;
+  if (error.has()) return error;
+  // 上传页头的两份名单拿不到不算目录失败（下载不靠它们）：原因记在快照里，由上传页照实说。
+  error = catalogRelatedSoftware(gateway, &snapshot->relatedSoftware);
+  if (!error.has()) error = catalogReceivers(gateway, &snapshot->receivers);
+  if (error.has()) {
+    snapshot->directDeliveryError = error;
+    snapshot->relatedSoftware.clear();
+    snapshot->receivers.clear();
+  }
+  return {};
 }
 
 qint64 VdbExchangeWorkflow::applySettings(const VdbConnectionSettings &settings, bool save,

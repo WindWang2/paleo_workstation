@@ -3,6 +3,7 @@
 #include "vdbexchangeworkflow_testfixture.h"
 
 #include "../src/metadata/paleoprojectfile.h"
+#include "../src/services/welllogset.h"
 
 #include <QDebug>
 #include <QDir>
@@ -269,6 +270,8 @@ private slots:
   void setupFailuresReachEveryItem();
   void doubleClickStartsOneUpload();
   void aWellInDegreesUploadsOnlyLongitudeLatitude();
+  void preparationNamesTheUnfilledLayersAndLogFileSizes();
+  void previewShowsTheFileThatWouldBeUploaded();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -874,6 +877,80 @@ void TestVdbExchangeWorkflowUpload::aWellInDegreesUploadsOnlyLongitudeLatitude()
   QVERIFY(!headRow().available);
   QVERIFY2(headRow().reason.contains(QStringLiteral("ft")) && headRow().reason.contains(QStringLiteral("一期只上传")),
            qPrintable(headRow().reason));
+}
+// 清单条目上带着“哪几层还没有层底”（上传页据此点名）和测井原件的大小。其余数据集的文件在传输线程里
+// 才生成，事先没有大小。
+void TestVdbExchangeWorkflowUpload::preparationNamesTheUnfilledLayersAndLogFileSizes() {
+  UploadHarness h;
+  importA1(h);
+  positionWell(h, QStringLiteral("A1"), 120.5, 30.25);
+  h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+  QVector<VdbExchangeWorkflow::Uploadable> chosen;
+  for (const auto &row : h.workflow.listUploadable(nullptr))
+    if (row.wellName == QStringLiteral("A1") &&
+        (row.dataset == QLatin1String("VDB_3") || row.dataset == QLatin1String("VDB_5")))
+      chosen.append(row);
+  const auto prepared = h.workflow.prepareUpload(chosen);
+  QCOMPARE(prepared.items.size(), 2);
+  const auto &layers = prepared.items.at(0);
+  const auto &log = prepared.items.at(1);
+  QCOMPARE(layers.dataset, QString("VDB_3"));
+  QCOMPARE(layers.displayName, QString("A1 分层"));
+  QVERIFY(!layers.hasBottomMd);
+  QCOMPARE(layers.unfilledLayers, QStringList({QStringLiteral("S1")}));
+  QCOMPARE(layers.bytes, qint64(0));
+  QCOMPARE(log.dataset, QString("VDB_5"));
+  QVERIFY(log.unfilledLayers.isEmpty());
+  const auto files = WellLogSet::wellLogFiles(h.project.service.catalog(), h.project.directory.path(),
+                                              wellIdOf(h, QStringLiteral("A1")), nullptr);
+  QCOMPARE(files.size(), 1);
+  QCOMPARE(log.displayName, QFileInfo(files.first().path).fileName()); // 测井一行一个文件，名字是文件名
+  QCOMPARE(log.bytes, QFileInfo(files.first().path).size()); // 测井：原件是 LAS，原样上传
+  QVERIFY(log.bytes > 0);
+  QCOMPARE(h.workflow.uploadCalls, 0); // 只是清单：没有生成、没有上传
+}
+
+// 预览：把这一条将要上传的文件生成到临时目录，取回它的文本（JSON 或 LAS）。读不出内容的条目给原因。
+void TestVdbExchangeWorkflowUpload::previewShowsTheFileThatWouldBeUploaded() {
+  UploadHarness h;
+  importA1(h);
+  positionWell(h, QStringLiteral("A1"), 120.5, 30.25);
+  h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+  const auto items = fiveItems(h);
+  QString error;
+  const QString head = h.workflow.previewUpload(items.at(0), &error); // 井头：JSON
+  QVERIFY2(error.isEmpty(), qPrintable(error));
+  QVERIFY(!head.isEmpty());
+  {
+    QTemporaryDir dir;
+    QFile file(dir.filePath(QStringLiteral("preview.json")));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(head.toUtf8()), head.toUtf8().size());
+    file.close();
+    QVector<VdbWireRecord> records;
+    QString failure;
+    QVERIFY2(VdbGateway::decode(QLatin1String("VDB_1"), file.fileName(), &records, &failure),
+             qPrintable(failure));
+    QCOMPARE(records.size(), 1);
+    QCOMPARE(textOf(records.first(), "Well_Name"), QString("A1"));
+  }
+  const QString log = h.workflow.previewUpload(items.at(4), &error); // 测井：LAS 原件
+  QVERIFY2(error.isEmpty(), qPrintable(error));
+  QVERIFY(log.startsWith(QLatin1String("~Version")));
+  QVERIFY(log.contains(QStringLiteral("WELL. A1")));
+  // 读不出内容的条目：空的预览，原因里点名。
+  auto broken = items.at(1);
+  broken.hasBottomMd = false;
+  QVERIFY(h.workflow.previewUpload(broken, &error).isEmpty());
+  QVERIFY2(error.contains(QStringLiteral("缺层底 MD")), qPrintable(error));
+  QVERIFY(h.workflow.previewUpload(items.at(0), nullptr).contains(QStringLiteral("A1"))); // 不收原因也行
+  // 没有打开的工程。
+  h.workflow.setProject(nullptr, nullptr);
+  QVERIFY(h.workflow.previewUpload(items.at(0), &error).isEmpty());
+  QVERIFY(!error.isEmpty());
+  QCOMPARE(h.workflow.uploadCalls, 0); // 预览不上传
+  QCOMPARE(h.store.records().size(), 5);              // 也不登记传输记录（只有导入井留下的那五条下载）
+  QCOMPARE(uploadRecords(h).size(), 0);
 }
 QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)
 #include "tst_vdbexchangeworkflow_upload.moc"

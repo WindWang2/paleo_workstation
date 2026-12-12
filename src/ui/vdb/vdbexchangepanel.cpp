@@ -1,6 +1,8 @@
 // 层：视图
 #include "vdbexchangepanel.h"
 #include "vdbdownloadpage.h"
+#include "vdbtransferspage.h"
+#include "vdbuploadpage.h"
 #include "../paleotheme.h"
 
 #include <QHBoxLayout>
@@ -46,28 +48,15 @@ VdbExchangePanel::VdbExchangePanel(QWidget *parent) : QWidget(parent) {
   m_pages = new QStackedWidget(this);
   m_pages->setObjectName(QStringLiteral("vdbPages"));
   m_download = new VdbDownloadPage(m_pages);
-  const auto placeholder = [this](const QString &text) -> QWidget * {
-    auto *page = new QWidget(m_pages);
-    auto *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd,
-                               PaleoTheme::tokens().spacingMd, PaleoTheme::tokens().spacingMd);
-    auto *label = new QLabel(text, page);
-    label->setAlignment(Qt::AlignCenter);
-    label->setWordWrap(true);
-    PaleoTheme::applyThemedStyleSheet(label, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
-    layout->addStretch(1);
-    layout->addWidget(label, 0, Qt::AlignCenter);
-    layout->addStretch(1);
-    return page;
-  };
-  m_upload = placeholder(tr("上传功能将在后续任务开放。"));
-  m_records = placeholder(tr("传输记录将在后续任务开放。"));
+  m_upload = new VdbUploadPage(m_pages);
+  m_records = new VdbTransferRecordsPage(m_pages);
   m_pages->addWidget(m_download);
   m_pages->addWidget(m_upload);
   m_pages->addWidget(m_records);
   outer->addWidget(m_pages, 1);
 
   connect(m_tabs, &QTabBar::currentChanged, m_pages, &QStackedWidget::setCurrentIndex);
+  connect(m_tabs, &QTabBar::currentChanged, this, [this] { emit pageChanged(); });
   connect(m_connectionButton, &QPushButton::clicked, this, &VdbExchangePanel::settingsRequested);
   setConnected(false, QString(), QString());
   setProjectOpen(false);
@@ -100,23 +89,37 @@ void VdbExchangePanel::setConnected(bool connected, const QString &environment, 
     m_connection->setText(parts.join(tr(" · ")));
   }
   if (m_download) m_download->setConnected(connected);
+  if (m_upload) m_upload->setConnected(connected);
 }
 
 void VdbExchangePanel::setCatalog(const VdbCatalogSnapshot &snapshot) {
   m_authorizedDatasets = snapshot.datasets.size();
   if (m_download) m_download->setCatalog(snapshot);
+  if (m_upload) m_upload->setCatalog(snapshot);
 }
 
 void VdbExchangePanel::setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs) {
   if (m_download) m_download->setProjectOpen(open, hasGeoreference, projectCrs);
+  if (m_upload) m_upload->setProjectOpen(open);
+  if (m_records) m_records->setProjectOpen(open);
 }
 
 void VdbExchangePanel::setBusy(bool busy, const QString &stage) {
   if (m_download) m_download->setBusy(busy);
+  if (m_upload) m_upload->setBusy(busy);
   if (m_connectionButton) m_connectionButton->setEnabled(!busy);
   if (m_connection) m_connection->setToolTip(stage);
 }
 
+void VdbExchangePanel::setTransferCount(int count) {
+  if (!m_tabs) return;
+  m_tabs->setTabText(2, count > 0 ? tr("传输记录 (%1)").arg(count) : tr("传输记录"));
+}
+
 VdbDownloadPage *VdbExchangePanel::downloadPage() const { return m_download; }
+VdbUploadPage *VdbExchangePanel::uploadPage() const { return m_upload; }
+VdbTransferRecordsPage *VdbExchangePanel::recordsPage() const { return m_records; }
+
+bool VdbExchangePanel::uploadPageActive() const { return m_pages && m_pages->currentWidget() == m_upload; }
 
 } // namespace paleo::vdb

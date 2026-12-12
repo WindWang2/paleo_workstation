@@ -160,6 +160,16 @@ bool VdbExchangeWorkflow::decodeRecords(const QString &typeCode, const QString &
   return VdbGateway::decode(typeCode, path, records, error);
 }
 
+// 这条传输记录属于哪个在途作业：先看上传，再看下载。两边的作业都只在发出之后才把记录号登记进
+// 不再改动的清单，所以在工程线程上随时可以问。
+qint64 VdbExchangeWorkflow::jobOfTransfer(const QString &transferId) const {
+  if (transferId.isEmpty()) return 0;
+  if (const qint64 upload = uploadJobOfTransfer(transferId)) return upload;
+  for (auto it = m_jobs.cbegin(); it != m_jobs.cend(); ++it)
+    if (it.key() > 0 && it.value() && it.value()->transferIds.values().contains(transferId)) return it.key();
+  return 0;
+}
+
 qint64 VdbExchangeWorkflow::downloadAndImport(const VdbDownloadRequest &request) {
   if (!hasProject()) {
     QMetaObject::invokeMethod(this, [this, request] {

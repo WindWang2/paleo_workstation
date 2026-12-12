@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QMetaObject>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QUuid>
 
 #include <algorithm>
@@ -300,6 +301,54 @@ bool VdbExchangeWorkflow::cancelUploadJob(qint64 jobId) {
   if (found.value()->task) found.value()->task->requestCancel();
   if (m_engine && found.value()->engineJob > 0) m_engine->cancel(found.value()->engineJob);
   return true;
+}
+
+qint64 VdbExchangeWorkflow::uploadJobOfTransfer(const QString &transferId) const {
+  // 只读发出之后不再改的那份清单（见 UploadJob::transferIds），不碰传输线程正在改的条目。
+  for (auto it = m_uploadJobs.cbegin(); it != m_uploadJobs.cend(); ++it)
+    if (it.key() > 0 && it.value() && it.value()->transferIds.contains(transferId)) return it.key();
+  return 0;
+}
+
+// 预览要取回的字节数上限：够看清结构和头几行，不把大测井文件整个读进界面。
+constexpr qint64 kPreviewBytes = 64 * 1024;
+
+// 预览：把这一条将要上传的文件生成到临时目录，取回开头的文本。工程线程上调用；临时目录随调用销毁，
+// 所以不上传、不登记记录，也不在出站目录里留文件。
+QString VdbExchangeWorkflow::previewUpload(const UploadItemInput &item, QString *error) const {
+  if (error) error->clear();
+  QString reason;
+  const auto source = outboundSource(item, &reason);
+  if (!source) {
+    if (error) *error = reason;
+    return {};
+  }
+  QTemporaryDir directory;
+  if (!directory.isValid()) {
+    if (error) *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "无法创建临时目录"));
+    return {};
+  }
+  // 测井不论原件是不是 LAS，上传的都是 LAS（不是的原件转成 LAS 2.0）。
+  const QString path = directory.filePath(source->logPath.isEmpty() ? QStringLiteral("preview.json")
+                                                                    : QStringLiteral("preview.las"));
+  QString failure;
+  if (!writeOutbound(*source, path, &failure) || !QFileInfo::exists(path)) {
+    if (error)
+      *error = failure.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可预览的内容"))
+                                 : failure;
+    return {};
+  }
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) {
+    if (error) *error = file.errorString();
+    return {};
+  }
+  QByteArray bytes = file.read(kPreviewBytes + 1);
+  if (bytes.size() > kPreviewBytes) { // 截在最后一行行尾，不把一行切一半
+    const int cut = bytes.lastIndexOf('\n', int(kPreviewBytes));
+    bytes.truncate(cut > 0 ? cut : int(kPreviewBytes));
+  }
+  return QString::fromUtf8(bytes);
 }
 
 qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const QString &receiverSoftware,

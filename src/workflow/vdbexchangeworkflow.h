@@ -42,6 +42,9 @@ struct VdbCatalogSnapshot {
   QVector<VdbDataset> uploadDatasets; // 上传侧数据集（按 bot 展开后的行）
   VdbLastSelection lastSelection;
   QString loginName;
+  QVector<VdbChoice> relatedSoftware; // 可直发的目标软件（上传页头）
+  QStringList receivers;               // 接收人用户名
+  VdbError directDeliveryError;        // 上面两项没取到时的原因。不算目录失败（下载不靠它们），上传页照实说
 };
 
 // 一次“下载并导入”。
@@ -127,12 +130,15 @@ public:
   // 一条待上传的数据。井筒名、地层级别是必填的预填值，层底 MD 是预填或用户补填的，都可以改。
   struct UploadItemInput {
     QString wellId, wellName, wellboreName, dataset;
+    QString displayName;  // 清单里显示的名字：井名加数据名；测井是文件名
     QString objectName; // 平台上的对象名称；空 = 用井名
     QString workArea;   // 工区；空 = 不写
     QString versionId;  // 仅测井：上传哪一个测井文件；空 = 该井的主文件
     double bottomMd = 0; // 仅分层：没补上层底的层统一用这个层底
     bool hasBottomMd = false;
     QString strataLevel = QStringLiteral("组"); // 仅分层
+    QStringList unfilledLayers; // 仅分层：预填之后仍然没有层底的层名（上传页据此点名要补的层）
+    qint64 bytes = 0;           // 测井：原件的大小。其余数据集的文件在传输线程里才生成，事先没有大小
   };
   struct UploadPreparation {
     QVector<UploadItemInput> items;
@@ -151,6 +157,9 @@ public:
   // “结果待核对”的记录，用户在平台侧核对之后的两个操作（设计 §5.5）。platformReceived 为 true：
   // 标记上传成功；为 false：确认平台未收到，沿用资源号和文件号重新提交（返回作业号）。
   qint64 resolveNeedsReview(const QString &transferId, bool platformReceived);
+  // 预览：把这一条将要上传的文件生成到临时目录，取回开头的文本（JSON 或 LAS）。在工程线程上调用；
+  // 不上传、不登记传输记录。读不出内容时返回空并写 error。
+  QString previewUpload(const UploadItemInput &item, QString *error) const;
 
   // georeference：工程的地理配准。没有经纬度的井位靠它由 X、Y 正算经纬度；传指针，编排留一份副本。
   void setProject(ProjectDataFacade *project, DataCatalog *catalog, bool hasGeoreference = false,
@@ -197,6 +206,8 @@ public:
 
   // 有没有在途的上传作业（含只重新轮询的）。
   bool uploadBusy() const;
+  // 这条传输记录属于哪个在途作业（下载或上传）；0 = 不在途。记录页据此定哪一行可以取消、哪一行可以重试。
+  qint64 jobOfTransfer(const QString &transferId) const;
 
 signals:
   void settingsChanged();
@@ -223,6 +234,8 @@ protected:
                                    QVector<VdbDataset> *out);
   virtual VdbError catalogObjects(VdbGateway &gateway, const QString &bot, QVector<VdbChoice> *out);
   virtual VdbError catalogCoordinateSystems(VdbGateway &gateway, QVector<VdbCrs> *out);
+  virtual VdbError catalogRelatedSoftware(VdbGateway &gateway, QVector<VdbChoice> *out);
+  virtual VdbError catalogReceivers(VdbGateway &gateway, QStringList *out);
   virtual VdbError resourcePage(VdbGateway &gateway, const VdbResourceQuery &query,
                                 QVector<VdbResource> *out, qint64 *total);
   // tableMappings：按文件给导入器的表映射（井头表的坐标系，crs）。
@@ -295,6 +308,7 @@ private:
   bool cancelUploadJob(qint64 jobId); // 是上传作业的号才处理，返回 true
   QVector<qint64> uploadEngineJobs() const; // 在途上传作业当前阶段的引擎作业号（都大于 0）
   QVector<QPointer<PaleoTask>> uploadTasks() const;
+  qint64 uploadJobOfTransfer(const QString &transferId) const; // 带着这条记录的在途上传作业号；0 = 没有
   // 按传输记录重建上传项（重试、核对用）；记录不属于当前工程或不在可继续的阶段时返回空并写 error。
   QVector<UploadItem> uploadItemsFromRecords(const QStringList &transferIds, QString *error) const;
 

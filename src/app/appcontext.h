@@ -108,6 +108,11 @@ class AppContext : public QObject
     ValidationWorkflow *validationWf() const { return m_validationWf; }
     // 方向34：井网辅助（覆盖诊断/候选/方案/planned 计划井）。
     class WellSitingWorkflow *wellsitingWf() const { return m_wellsitingWf; }
+    // #973 批2：层位网格化/面运算共享编排归组装根——主窗经注入取用，
+    // 不再在视图层 objectName+findChild 寻址自建。workflow 无逐次运行态
+    //（catalog/工程目录/屏障源逐命令重设），全窗共用一只即 #481 P3-9 的
+    // 复用语义；catalog 绑定在使用点现设，随工程切换自适应。
+    class SurfaceGriddingWorkflow *griddingWf() const { return m_griddingWf; }
 
     // wave/mapping-pipeline 阶段C+E：读侧门面 / D61 编图链 / 版本状态机。
     ProjectDataFacade *projectData() const { return m_projectData; }
@@ -240,6 +245,7 @@ class AppContext : public QObject
     CompositionWorkflow *m_compositionWf = nullptr;
     ValidationWorkflow *m_validationWf = nullptr;
     class WellSitingWorkflow *m_wellsitingWf = nullptr;
+    class SurfaceGriddingWorkflow *m_griddingWf = nullptr; // #973 批2：网格化/面运算共享编排
     WellSitingStore m_wellsitingStore{QString(), nullptr}; // projectOpened 值重绑（FaultSetStore 同式）
     ProjectDataFacade *m_projectData = nullptr;
     MappingWorkbench *m_mappingWorkbench = nullptr;

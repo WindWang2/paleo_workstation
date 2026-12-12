@@ -258,6 +258,7 @@ private slots:
                              m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                              m_ctx->wellSectionFaultStore());
     m_win->setStorageGovernanceController(m_ctx->storageGovernance()); // #973：与 main.cpp 同一装配
+    m_win->setGriddingWorkflow(m_ctx->griddingWf()); // #973 批2：网格化编排与 main.cpp 同一装配
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),
@@ -356,11 +357,13 @@ private slots:
     QTRY_VERIFY2_WITH_TIMEOUT(hasPublishedRaster(dirB),
                              qPrintable(m_win->statusBar()->currentMessage()), 10000);
 
-    // #481 P3-9：两次网格化（跨工程）共用挂窗下的同一只 SurfaceGriddingWorkflow
-    //（objectName 寻址复用、信号连接只在首建时打一次）——不得随命令次数累积实例。
-    QCOMPARE(m_win->findChildren<SurfaceGriddingWorkflow *>().size(), 1);
-    QVERIFY2(m_win->findChild<SurfaceGriddingWorkflow *>(QStringLiteral("paleoGriddingWorkflow")),
-             "共享网格化 workflow 必须以 paleoGriddingWorkflow 命名（寻址复用键）");
+    // #973 批2：两次网格化（跨工程）共用组装根注入的同一只 SurfaceGriddingWorkflow
+    //（#481 P3-9 的复用语义由显式注入保证；objectName+findChild 寻址已删）——
+    // 视图不持有任何网格化 workflow 实例，实例不再随命令次数累积（结构上不可能）；
+    // 上面的端到端成功（栅格已发布）即注入实例干活的实证——壳内已无第二条构造路径。
+    QVERIFY2(m_win->findChildren<SurfaceGriddingWorkflow *>().isEmpty(),
+             "网格化 workflow 不得挂窗下（视图不持有业务对象）");
+    QVERIFY2(m_ctx->griddingWf(), "组装根必须持有共享网格化 workflow（生产注入源）");
   }
 
   // #275：编辑分层入口调用时现取 projectDir——开工程后不再闸住，且对话框

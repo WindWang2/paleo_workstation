@@ -136,6 +136,7 @@ class PaleoMapBookController;
 class FolderImportWorkflow;
 class ProjectOpenWorkflow;
 class RegistrationWorkflow;
+class SurfaceGriddingWorkflow;
 class SeismicMapLink;
 class SeismicSectionTool; // R4 信号化（方向 49）：剖面捕获工具壳持有
 class QgisProcessingService;
@@ -321,6 +322,10 @@ class PaleoMainWindow : public SARibbonMainWindow
     // #973：组装根共享存储治理控制器；attachWorkflows 装配时取用（须先注入）。
     // 未注入时数据页不再自建，存储治理扫描与物理删除入口在使用点明确失败。
     void setStorageGovernanceController(class StorageGovernanceController *controller);
+    // #973 批2：组装根共享网格化/面运算编排（非拥有，须长于窗口）。setter 内
+    // 完成 rasterReady/griddingFailed 壳接线；重复注入先摘旧接线再重接。
+    // 未注入时网格化/面运算入口在使用点明确失败，不再隐式自建。
+    void setGriddingWorkflow(SurfaceGriddingWorkflow *workflow);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -726,6 +731,9 @@ public:
     ProjectOpenWorkflow *m_projectOpenWf = nullptr;     // W2 打开/新建工程编排
     RegistrationWorkflow *m_registrationWf = nullptr;   // W3 临时配准编排
     RealizationWorkflow *m_realizationWf = nullptr;     // 方向 47：集合编排（统计派生/差值）
+    // #973 批2：网格化/面运算共享编排——非拥有，属组装根（setGriddingWorkflow
+    // 注入，须长于窗口）；空 = 未注入，网格化/面运算入口明确失败。
+    SurfaceGriddingWorkflow *m_griddingWf = nullptr;
     // attachWorkflows 幂等守卫：该函数每次执行都清栈重建右栏页面、给底栏/
     // 状态栏加面板并往服务对象上叠信号连接，二次执行会重复建 dock/按钮并
     // 遗留悬空引用（后续用例段错误）。测试套件会二次触达同一窗口——

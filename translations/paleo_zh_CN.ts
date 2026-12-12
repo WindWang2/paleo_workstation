@@ -34823,6 +34823,16 @@ PDF：%3
         <translation>派生版本登记失败：%1</translation>
     </message>
     <message>
+        <location filename="../src/ui/paleomainwindow_attach.cpp" line="271"/>
+        <source>网格化服务未注入，无法启动网格化</source>
+        <translation>网格化服务未注入，无法启动网格化</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach.cpp" line="358"/>
+        <source>网格化服务未注入，无法运行面运算</source>
+        <translation>网格化服务未注入，无法运行面运算</translation>
+    </message>
+    <message>
         <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="546"/>
         <source>解释性等值线生成失败</source>
         <translation>解释性等值线生成失败</translation>
@@ -37843,6 +37853,11 @@ PDF：%3
         <location filename="../src/workflow/horizonbatchexport.cpp" line="551"/>
         <source>无法提交批量图件目录</source>
         <translation>无法提交批量图件目录</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/realizationworkflow.cpp" line="66"/>
+        <source>栅格数据已登记，但图层未能上图：%1</source>
+        <translation>栅格数据已登记，但图层未能上图：%1</translation>
     </message>
     <message>
         <location filename="../src/workflow/realizationworkflow.cpp" line="113"/>
@@ -45532,6 +45547,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>派生请求为空——没有要计算的统计口径</translation>
     </message>
     <message>
+        <location filename="../src/workflow/realizationworkflow.cpp" line="383"/>
+        <source>成员图层声明失败</source>
+        <translation>成员图层声明失败</translation>
+    </message>
+    <message>
         <location filename="../src/workflow/realizationworkflow.cpp" line="386"/>
         <source>集合 %1 不存在或没有成员版本</source>
         <translation>集合 %1 不存在或没有成员版本</translation>
@@ -45590,6 +45610,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>统计面 %1 写盘失败</translation>
     </message>
     <message>
+        <location filename="../src/workflow/realizationworkflow.cpp" line="590"/>
+        <location filename="../src/workflow/realizationworkflow.cpp" line="1080"/>
+        <source>统计图层声明失败</source>
+        <translation>统计图层声明失败</translation>
+    </message>
+    <message>
         <location filename="../src/workflow/realizationworkflow.cpp" line="614"/>
         <location filename="../src/workflow/realizationworkflow.cpp" line="1130"/>
         <source>差值需要两个不同的集合</source>
@@ -45639,6 +45665,12 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../src/workflow/realizationworkflow.cpp" line="1282"/>
         <source>差值面写盘失败</source>
         <translation>差值面写盘失败</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/realizationworkflow.cpp" line="766"/>
+        <location filename="../src/workflow/realizationworkflow.cpp" line="1339"/>
+        <source>均值差图层声明失败</source>
+        <translation>均值差图层声明失败</translation>
     </message>
     <message>
         <location filename="../src/workflow/realizationworkflow.cpp" line="777"/>

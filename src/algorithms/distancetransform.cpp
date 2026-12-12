@@ -62,24 +62,6 @@ QString PaleoDistanceTransformAlgorithm::shortHelpString() const
     "extent grown by 10%% per side using CELL_SIZE cells. Geographic (lat/long) input CRS is rejected — project the layer first; CELL_SIZE and distances are map units, not degrees." );
 }
 
-void PaleoDistanceTransformAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Wells (point layer)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorPoint ) ) );
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Barrier lines (break_line, optional)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ),
-      QVariant(), true ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ),
-      Qgis::ProcessingNumberParameterType::Double, 1.0 ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Distance raster" ) ) );
-  addOutput( new QgsProcessingOutputString(
-      QStringLiteral( "CONSTRAINT_RECEIPTS" ), QStringLiteral( "Per-constraint consumption receipts (JSON array)" ) ) );
-}
-
 QVariantMap PaleoDistanceTransformAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                                QgsProcessingContext &context,
                                                                QgsProcessingFeedback *feedback )

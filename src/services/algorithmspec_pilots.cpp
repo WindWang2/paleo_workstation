@@ -60,6 +60,11 @@ void appendAtomicPilotSpecs(QVector<AlgorithmSpec> *specs) {
   depth.reproducibility = AlgorithmReproducibility::Deterministic;
   depth.cancelSupported = true;
   depth.resumeSupported = false;
+  depth.capability.capabilityId = QStringLiteral("depth.convert_batch");
+  depth.capability.kind = CapabilityKind::Compute;
+  depth.capability.exposure = CapabilityExposure::Callable;
+  depth.capability.exposureReason = QStringLiteral("well-sample batch over VelocityModel; raster grid keeps its own policy");
+  depth.capability.aliases = {QStringLiteral("paleo.depth_convert_batch")};
   {
     AlgoPort samples;
     samples.id = QStringLiteral("SAMPLES");
@@ -95,6 +100,13 @@ void appendAtomicPilotSpecs(QVector<AlgorithmSpec> *specs) {
   seismic.reproducibility = AlgorithmReproducibility::Deterministic;
   seismic.cancelSupported = true;
   seismic.resumeSupported = false;
+  seismic.capability.capabilityId = QStringLiteral("seismic.attributes.compute");
+  seismic.capability.kind = CapabilityKind::Compute;
+  seismic.capability.exposure = CapabilityExposure::Callable;
+  seismic.capability.exposureReason = QStringLiteral("RMS, envelope and coherence share one owned buffer");
+  seismic.capability.aliases = {QStringLiteral("paleo.seismic_attribute_group")};
+  seismic.capability.operatorShapes = {QStringLiteral("rms:finite-halo"), QStringLiteral("envelope:whole-trace"),
+                                       QStringLiteral("coherence:finite-halo")};
   seismic.outputs = {filePort(QStringLiteral("RMS"), false), filePort(QStringLiteral("ENVELOPE"), false),
                      filePort(QStringLiteral("PHASE"), false), filePort(QStringLiteral("COHERENCE"), false)};
   for(auto &port:seismic.outputs)port.constraints={{"fileExtension","f32"},{"encoding","float32le"}};
@@ -142,6 +154,10 @@ void appendAtomicPilotSpecs(QVector<AlgorithmSpec> *specs) {
   facies.paramSchemaVersion = 1;
   facies.executionShape = AlgorithmExecutionShape::GlobalNode;
   facies.reproducibility = AlgorithmReproducibility::Deterministic;
+  facies.capability.capabilityId = QStringLiteral("facies.draft.publish");
+  facies.capability.kind = CapabilityKind::Command;
+  facies.capability.exposure = CapabilityExposure::Internal;
+  facies.capability.exposureReason = QStringLiteral("output-set spec is shared; agent execution is not opened");
   facies.outputs = {filePort(QStringLiteral("OUTPUT"), true), filePort(QStringLiteral("REPORT"), true)};
   specs->append(facies);
 
@@ -157,6 +173,10 @@ void appendAtomicPilotSpecs(QVector<AlgorithmSpec> *specs) {
   contour.reproducibility = AlgorithmReproducibility::Deterministic;
   contour.cancelSupported = true;
   contour.resumeSupported = false;
+  contour.capability.capabilityId = QStringLiteral("singlefactor.contours");
+  contour.capability.kind = CapabilityKind::Compute;
+  contour.capability.exposure = CapabilityExposure::Callable;
+  contour.capability.exposureReason = QStringLiteral("reads an issued raster result and extracts fixed-level contours");
   AlgoPort raster;
   raster.id = QStringLiteral("RASTER");
   raster.kind = QStringLiteral("raster");

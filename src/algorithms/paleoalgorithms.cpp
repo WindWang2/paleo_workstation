@@ -281,39 +281,6 @@ QString ConstraintIDWAlgorithm::shortHelpString() const
     "layer first; CELL_SIZE and anisotropy distances are map units, not degrees." );
 }
 
-void ConstraintIDWAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Input point layer" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorPoint ) ) );
-  addParameter( new QgsProcessingParameterField(
-      QStringLiteral( "FIELD" ), QStringLiteral( "Z value field" ), QVariant(),
-      QStringLiteral( "INPUT" ), Qgis::ProcessingFieldParameterDataType::Numeric ) );
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Constraint lines (optional)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ),
-      QVariant(), true ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "FACIES_CODE" ), QStringLiteral( "Facies code (metadata)" ),
-      Qgis::ProcessingNumberParameterType::Integer, QVariant(), true ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ),
-      Qgis::ProcessingNumberParameterType::Double, 1.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "ANISO_RATIO" ),
-      QStringLiteral( "Anisotropy ratio along direction lines (>= 1, only used when "
-                      "direction_line constraints exist)" ),
-      Qgis::ProcessingNumberParameterType::Double, 2.0, true, 0.0 ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Interpolated raster" ) ) );
-  addOutput( new QgsProcessingOutputString(
-      QStringLiteral( "CONSTRAINT_RECEIPTS" ),
-      QStringLiteral( "Per-constraint consumption receipts (JSON array)" ) ) );
-  addOutput( new QgsProcessingOutputString(
-      QStringLiteral( "SAMPLE_RECEIPTS" ),
-      QStringLiteral( "Per-input-point sample receipts: participating or skip reason (JSON array)" ) ) );
-}
-
 QVariantMap ConstraintIDWAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                     QgsProcessingContext &context,
                                                     QgsProcessingFeedback *feedback )
@@ -951,17 +918,6 @@ QString FaciesFusionAlgorithm::shortHelpString() const
     "share the grid (dimensions and geotransform) of the first input." );
 }
 
-void FaciesFusionAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  auto *inputs = new QgsProcessingParameterMultipleLayers(
-      QStringLiteral( "INPUTS" ), QStringLiteral( "Input facies rasters (priority order)" ),
-      Qgis::ProcessingSourceType::Raster );
-  inputs->setMinimumNumberInputs( 1 );
-  addParameter( inputs );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Fused facies raster" ) ) );
-}
-
 QVariantMap FaciesFusionAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                    QgsProcessingContext &context,
                                                    QgsProcessingFeedback *feedback )
@@ -1075,17 +1031,6 @@ QString GeologicalSmoothingAlgorithm::shortHelpString() const
     "times. Coded values are kept exact (no interpolation); nodata cells stay "
     "nodata and are excluded from neighbor counts; ties keep the cell's current "
     "value (ties between other codes resolve to the smaller code)." );
-}
-
-void GeologicalSmoothingAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterRasterLayer(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Input coded raster" ) ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "PASSES" ), QStringLiteral( "Filter passes" ),
-      Qgis::ProcessingNumberParameterType::Integer, 1, false, 0.0 ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Smoothed raster" ) ) );
 }
 
 QVariantMap GeologicalSmoothingAlgorithm::processAlgorithm( const QVariantMap &parameters,
@@ -1246,19 +1191,6 @@ QString IsopachAlgorithm::shortHelpString() const
     "emitting negative thickness." );
 }
 
-void IsopachAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterRasterLayer(
-      QStringLiteral( "INPUT_TOP" ), QStringLiteral( "Top structural surface" ) ) );
-  addParameter( new QgsProcessingParameterRasterLayer(
-      QStringLiteral( "INPUT_BASE" ), QStringLiteral( "Base structural surface" ) ) );
-  addParameter( new QgsProcessingParameterBoolean(
-      QStringLiteral( "NEGATIVE_TO_NODATA" ),
-      QStringLiteral( "Mask inverted thickness (base above top) to nodata" ), false ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Thickness (isopach) raster" ) ) );
-}
-
 QVariantMap IsopachAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                 QgsProcessingContext &context,
                                                 QgsProcessingFeedback *feedback )
@@ -1343,16 +1275,13 @@ QVariantMap IsopachAlgorithm::processAlgorithm( const QVariantMap &parameters,
 
 void PaleoProvider::loadAlgorithms()
 {
-  addAlgorithm( new PaleoWellDistanceAlgorithm() ); // welldist 核（welldist.cpp）
-  addAlgorithm( new PaleoDistanceTransformAlgorithm() ); // welldist 绕障引擎（distancetransform.cpp，C5）
-  addAlgorithm( new ConstraintIDWAlgorithm() );
-  addAlgorithm( new LocalDirectionIdwAlgorithm() );
-  addAlgorithm( new StructuralIdwAlgorithm() ); // 上游默认法 structural_idw（区域方向核）
-  addAlgorithm( new SurferIdwAlgorithm() );
-  addAlgorithm( new CartographicWorkAlgorithm() );
-  addAlgorithm( new FaciesFusionAlgorithm() );
-  addAlgorithm( new GeologicalSmoothingAlgorithm() );
-  addAlgorithm( new IsopachAlgorithm() );
-  addAlgorithm( new MinimumCurvatureAlgorithm() ); // 连续曲率张力样条网格化（mincurvature.cpp）
-  addAlgorithm( new FaciesPolygonizeAlgorithm() );
+  // #986：注册顺序、spec 与实现工厂共用 algorithms/processingspecs.cpp 的
+  // 单一绑定表。新增 Processing 算法不再在这里另维护一份手抄清单。
+  for ( const paleo::processing::AlgorithmBinding &binding : paleo::processing::bindings() )
+  {
+    if ( !binding.create )
+      throw QgsProcessingException( QStringLiteral( "Paleo processing binding '%1' has no factory" )
+                                        .arg( binding.spec.id ) );
+    addAlgorithm( binding.create() );
+  }
 }

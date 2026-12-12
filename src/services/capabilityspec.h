@@ -1,5 +1,6 @@
 // 层：数据
-// services/capabilityspec.h — 业务能力目录。参数默认值只存在于 AlgorithmSpec。
+// services/capabilityspec.h — 业务能力目录。参数默认值只存在于 AlgorithmSpec；
+// 1:1 算法能力行由 AlgorithmSpec.capability 派生（#986），本表只保留编排/适配器行。
 #pragma once
 
 #include "algorithmspec.h"
@@ -7,10 +8,6 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
-
-enum class CapabilityKind { Query, Command, Compute, Workflow };
-
-enum class CapabilityExposure { Internal, LegacyAdapter, Callable, Unavailable };
 
 struct CapabilitySpec {
   QString capabilityId;

@@ -47,18 +47,6 @@ QString PaleoWellDistanceAlgorithm::shortHelpString() const
     "factor (距井距离). Geographic (lat/long) input CRS is rejected — project the layer first; CELL_SIZE and distances are map units, not degrees." );
 }
 
-void PaleoWellDistanceAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Wells (point layer)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorPoint ) ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ),
-      Qgis::ProcessingNumberParameterType::Double, 1.0 ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Distance raster" ) ) );
-}
-
 QVariantMap PaleoWellDistanceAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                           QgsProcessingContext &context,
                                                           QgsProcessingFeedback *feedback )

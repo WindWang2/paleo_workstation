@@ -40,7 +40,7 @@ add_paleo_test(tst_canvas_tools LIBS paleo_services paleo_qgis) # metadata,qgis,
 add_paleo_test(tst_domain LIBS paleo_domain)
 add_paleo_test(tst_faciescatalog LIBS paleo_domain) # #409：formationPrediction 统一口径回归
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
-add_paleo_test(tst_algorithm_spec LIBS paleo_services)  # algo-atom P0：Spec ↔ initAlgorithm / schema 对齐
+add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
 add_paleo_test(tst_algorithm_contract LIBS paleo_services)
 add_paleo_test(tst_depth_batch LIBS paleo_algorithms)
 add_paleo_test(tst_seisattr_group LIBS paleo_algorithms)

@@ -35,6 +35,8 @@
 # generateFactor / generateStructuralFactor 函数体未改）；
 # constraintwellfactors.cpp file 1412→1411、extractWellFactorsImpl 239→238
 # （未确认不再继续报 wellFactorsExtracted）。
+# 2026-12-10 #986：8 个良类型 Processing 算法的 initAlgorithm 改由单一 spec 投影，
+# paleoalgorithms.cpp 1358→1287、faciespolygonize.cpp 1710→1667（仍超标，只下调）。
 # 阈值（1000/200）不放宽；拆分先例：方向 96/97（ctor 编排主文件 + 域 TU +
 # *_internal.h）。TOP5 拆分（seismic3dviewpanel / entitypanel /
 # wellsectionpanel / mappingworkbenchpage，另 io/segyreader.cpp 非本闸范围）
@@ -153,7 +155,7 @@ src/algorithms/distancetransform.cpp:long:1
 src/algorithms/evolution/compare.cpp:fn:compareFacies:298
 src/algorithms/faciesmapping/candidateboundaries.cpp:fn:extractCandidateRegions:248
 src/algorithms/faciesmapping/faciesqa.cpp:fn:runFaciesQa:434
-src/algorithms/faciespolygonize.cpp:file:1710
+src/algorithms/faciespolygonize.cpp:file:1667
 src/algorithms/faciespolygonize.cpp:fn:processAlgorithm:309
 src/algorithms/faciespolygonize.cpp:long:1
 src/algorithms/faultsurface/faultsurface.cpp:file:1231
@@ -165,7 +167,7 @@ src/algorithms/gridsolver.cpp:fn:solveMinimumCurvature:426
 src/algorithms/inversion/lowfreq.cpp:fn:lowFreqImpedance:213
 src/algorithms/inversion/sparse.cpp:fn:sparseSpikeInversion:220
 src/algorithms/mincurvature.cpp:fn:processAlgorithm:241
-src/algorithms/paleoalgorithms.cpp:file:1358
+src/algorithms/paleoalgorithms.cpp:file:1287
 src/algorithms/paleoalgorithms.cpp:fn:processAlgorithm:620
 src/algorithms/singlefactor/contouravoidance.cpp:fn:avoidContourBuffers:209
 src/algorithms/singlefactor/fieldcontours.cpp:file:1305

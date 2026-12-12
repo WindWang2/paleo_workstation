@@ -1,13 +1,47 @@
 // 层：数据
 #pragma once
+#include "domain/algorithmspeccontract.h"
+
 #include <qgsprocessingalgorithm.h>
 #include <qgsprocessingprovider.h>
 #include <qgsrectangle.h>
 
+#include <QVector>
+
+#include <functional>
 #include <memory>
 
 class QgsGeometry;
 class QgsGeos;
+
+namespace paleo::processing
+{
+// Processing 实现工厂保持既有所有权约定：PaleoProvider::loadAlgorithms 将
+// 结果直接交给 addAlgorithm()。绑定表定义在 algorithms/processingspecs.cpp，
+// 声明放在既有 QGIS 面向头内，避免 spec 元数据头重新暴露 Qgs 类型。
+using AlgorithmFactory = std::function<QgsProcessingAlgorithm *()>;
+
+struct AlgorithmBinding
+{
+  AlgorithmSpec spec;
+  AlgorithmFactory create;
+};
+
+// 静态绑定表（注册顺序即 provider 中算法顺序）。
+const QVector<AlgorithmBinding> &bindings();
+} // namespace paleo::processing
+
+// #986 首批良类型算法的共享基类：initAlgorithm 由 algorithms/processingspecs.cpp
+// 的 AlgorithmSpec 投影生成。声明留在既有算法公共头内，不把生成机制作为新的
+// 公共头边界外泄；数值 processAlgorithm 仍由各算法自身实现。
+class PaleoSpecDrivenAlgorithm : public QgsProcessingAlgorithm
+{
+  public:
+    void initAlgorithm( const QVariantMap &configuration = QVariantMap() ) override;
+
+  protected:
+    bool initAlgorithmFromSpec( const AlgorithmSpec &spec, QString *error );
+};
 
 namespace paleo::algorithms
 {
@@ -85,7 +119,7 @@ namespace PaleoAlgoGuards
 // Params: INPUT (points, z-field), CONSTRAINTS (lines), FACIES_CODE (int),
 //         CELL_SIZE (double), ANISO_RATIO (double, optional, default 2.0),
 //         OUTPUT (raster destination).
-class ConstraintIDWAlgorithm : public QgsProcessingAlgorithm
+class ConstraintIDWAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_constraint_idw"); }
@@ -94,7 +128,6 @@ class ConstraintIDWAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("singlefactor"); }
     QString shortHelpString() const override;
     ConstraintIDWAlgorithm *createInstance() const override { return new ConstraintIDWAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };
@@ -103,7 +136,7 @@ class ConstraintIDWAlgorithm : public QgsProcessingAlgorithm
 // Priority order = parameter order; cell takes value of highest-priority
 // raster whose cell is non-null/nonzero.
 // Params: INPUTS (multiple rasters), OUTPUT.
-class FaciesFusionAlgorithm : public QgsProcessingAlgorithm
+class FaciesFusionAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_facies_fusion"); }
@@ -112,7 +145,6 @@ class FaciesFusionAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("composition"); }
     QString shortHelpString() const override;
     FaciesFusionAlgorithm *createInstance() const override { return new FaciesFusionAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };
@@ -120,7 +152,7 @@ class FaciesFusionAlgorithm : public QgsProcessingAlgorithm
 // GeologicalSmoothing: majority-filter a coded raster (mode in 3x3 window),
 // preserving coded values (no interpolation across facies codes).
 // Params: INPUT (raster), PASSES (int), OUTPUT.
-class GeologicalSmoothingAlgorithm : public QgsProcessingAlgorithm
+class GeologicalSmoothingAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_geological_smoothing"); }
@@ -129,7 +161,6 @@ class GeologicalSmoothingAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("composition"); }
     QString shortHelpString() const override;
     GeologicalSmoothingAlgorithm *createInstance() const override { return new GeologicalSmoothingAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };
@@ -141,7 +172,7 @@ class GeologicalSmoothingAlgorithm : public QgsProcessingAlgorithm
 // negative thickness.
 // Params: INPUT_TOP, INPUT_BASE (rasters, same grid), NEGATIVE_TO_NODATA (bool),
 //         OUTPUT (raster destination).
-class IsopachAlgorithm : public QgsProcessingAlgorithm
+class IsopachAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_isopach"); }
@@ -150,7 +181,6 @@ class IsopachAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("singlefactor"); }
     QString shortHelpString() const override;
     IsopachAlgorithm *createInstance() const override { return new IsopachAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };
@@ -165,7 +195,7 @@ class IsopachAlgorithm : public QgsProcessingAlgorithm
 // Params: INPUT (raster), SMOOTH, MIN_CELLS, MIN_FRACTION, MIN_AREA, SIMPLIFY,
 //         BOUNDARY_SMOOTH, SNAP_TOLERANCE, ANGLE_TOLERANCE, CONSTRAINTS (optional
 //         lines/polygons/points), OUTPUT (vector).
-class FaciesPolygonizeAlgorithm : public QgsProcessingAlgorithm
+class FaciesPolygonizeAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_facies_polygonize"); }
@@ -174,7 +204,6 @@ class FaciesPolygonizeAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("composition"); }
     QString shortHelpString() const override;
     FaciesPolygonizeAlgorithm *createInstance() const override { return new FaciesPolygonizeAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };
@@ -188,7 +217,7 @@ class FaciesPolygonizeAlgorithm : public QgsProcessingAlgorithm
 // algoparamschema，编图方向所有）尚未翻转 processingAlgId；参数面无 FIELD
 // （距离不需要属性值）。
 // Params: INPUT (wells point layer), CELL_SIZE (double), OUTPUT (raster).
-class PaleoWellDistanceAlgorithm : public QgsProcessingAlgorithm
+class PaleoWellDistanceAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_welldist"); }
@@ -197,7 +226,6 @@ class PaleoWellDistanceAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("singlefactor"); }
     QString shortHelpString() const override;
     PaleoWellDistanceAlgorithm *createInstance() const override { return new PaleoWellDistanceAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };
@@ -210,7 +238,7 @@ class PaleoWellDistanceAlgorithm : public QgsProcessingAlgorithm
 // （与 ConstraintIDW 的 typed 语义一致）。
 // Params: INPUT (wells point layer), CONSTRAINTS (lines, optional),
 //         CELL_SIZE (double), OUTPUT (raster destination).
-class PaleoDistanceTransformAlgorithm : public QgsProcessingAlgorithm
+class PaleoDistanceTransformAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_distance_transform"); }
@@ -219,7 +247,6 @@ class PaleoDistanceTransformAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("singlefactor"); }
     QString shortHelpString() const override;
     PaleoDistanceTransformAlgorithm *createInstance() const override { return new PaleoDistanceTransformAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };
@@ -233,7 +260,7 @@ class PaleoDistanceTransformAlgorithm : public QgsProcessingAlgorithm
 // Params: INPUT (points), FIELD, CONSTRAINTS (lines, optional), TENSION
 //         (double [0,1), default 0.25), MAX_SWEEPS (int, optional),
 //         CELL_SIZE (double), OUTPUT (raster destination).
-class MinimumCurvatureAlgorithm : public QgsProcessingAlgorithm
+class MinimumCurvatureAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral("paleo_min_curvature"); }
@@ -242,7 +269,6 @@ class MinimumCurvatureAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral("singlefactor"); }
     QString shortHelpString() const override;
     MinimumCurvatureAlgorithm *createInstance() const override { return new MinimumCurvatureAlgorithm(); }
-    void initAlgorithm(const QVariantMap &configuration = QVariantMap()) override;
     QVariantMap processAlgorithm(const QVariantMap &parameters, QgsProcessingContext &context,
                                  QgsProcessingFeedback *feedback) override;
 };

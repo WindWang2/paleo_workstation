@@ -1,44 +1,38 @@
 // algo-atom P0/P0-fill：AlgorithmSpec 与 initAlgorithm / AlgorithmParamSchema 对齐。
-// 故意不引导 QgsApplication——冻结参数名集源自各算法 initAlgorithm。
+// 故意不引导 QgsApplication——手工 oracle 只覆盖 4 个未迁移算法；首批 8 个直接实例化 spec 生成的定义。
 #include <QtTest/QtTest>
 
 #include "services/algorithmspec.h"
 #include "services/algoparamschema.h"
+#include "algorithms/paleoalgorithms.h"
+#include "algorithms/processingspecs.h"
+
+#include <qgsexception.h>
+#include <qgsprocessingalgorithm.h>
+#include <qgsprocessingoutputs.h>
+#include <qgsprocessingparameters.h>
+
+#include <memory>
 
 namespace
 {
 
 const QString kConstraintIdw = QStringLiteral( "paleo:paleo_constraint_idw" );
 
-// 各算法 addParameter 名（不含 addOutput 诊断串、不含隐藏 LOCAL_GRID_WKT）
+const AlgorithmParamField *findParamField( const AlgorithmSpec &spec, const QString &key )
+{
+  for ( const AlgorithmParamField &field : spec.params )
+  {
+    if ( field.key == key )
+      return &field;
+  }
+  return nullptr;
+}
+
+// 仍未 spec-driven 的 4 个复杂算法保留冻结 addParameter 名 oracle
+//（不含 addOutput 诊断串、不含隐藏 LOCAL_GRID_WKT）。首批 8 个良类型算法
+// 不再手抄平行表——运行时定义由同一份 spec 生成并在下方直接反射检查。
 const QHash<QString, QStringList> kFrozenInitParams = {
-  { QStringLiteral( "paleo:paleo_constraint_idw" ),
-    { QStringLiteral( "INPUT" ), QStringLiteral( "FIELD" ), QStringLiteral( "CONSTRAINTS" ),
-      QStringLiteral( "FACIES_CODE" ), QStringLiteral( "CELL_SIZE" ),
-      QStringLiteral( "ANISO_RATIO" ), QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_facies_fusion" ),
-    { QStringLiteral( "INPUTS" ), QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_geological_smoothing" ),
-    { QStringLiteral( "INPUT" ), QStringLiteral( "PASSES" ), QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_facies_polygonize" ),
-    { QStringLiteral( "INPUT" ), QStringLiteral( "SMOOTH" ), QStringLiteral( "MIN_CELLS" ),
-      QStringLiteral( "MIN_FRACTION" ), QStringLiteral( "MIN_AREA" ),
-      QStringLiteral( "SIMPLIFY" ), QStringLiteral( "BOUNDARY_SMOOTH" ),
-      QStringLiteral( "SNAP_TOLERANCE" ), QStringLiteral( "ANGLE_TOLERANCE" ),
-      QStringLiteral( "VALUE_RANGES" ), QStringLiteral( "CONSTRAINTS" ),
-      QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_isopach" ),
-    { QStringLiteral( "INPUT_TOP" ), QStringLiteral( "INPUT_BASE" ),
-      QStringLiteral( "NEGATIVE_TO_NODATA" ), QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_welldist" ),
-    { QStringLiteral( "INPUT" ), QStringLiteral( "CELL_SIZE" ), QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_distance_transform" ),
-    { QStringLiteral( "INPUT" ), QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "CELL_SIZE" ),
-      QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_min_curvature" ),
-    { QStringLiteral( "INPUT" ), QStringLiteral( "FIELD" ), QStringLiteral( "CONSTRAINTS" ),
-      QStringLiteral( "TENSION" ), QStringLiteral( "MAX_SWEEPS" ), QStringLiteral( "CELL_SIZE" ),
-      QStringLiteral( "OUTPUT" ) } },
   { QStringLiteral( "paleo:paleo_local_direction_idw" ),
     { QStringLiteral( "INPUT" ), QStringLiteral( "FIELD" ), QStringLiteral( "CONSTRAINTS" ),
       QStringLiteral( "CELL_SIZE" ), QStringLiteral( "POWER" ), QStringLiteral( "COVERAGE" ),
@@ -70,7 +64,8 @@ const QHash<QString, QStringList> kFrozenInitParams = {
       QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "GRID_RESOLUTION" ),
       QStringLiteral( "POWER" ), QStringLiteral( "MIN_POINTS" ), QStringLiteral( "MAX_POINTS" ),
       QStringLiteral( "SEARCH_RADIUS" ), QStringLiteral( "EXTEND_TO_BOUNDARY" ),
-      QStringLiteral( "ENABLE_BARRIERS" ), QStringLiteral( "ENABLE_DIRECTIONS" ),
+      QStringLiteral( "INCLUDE_BOUNDARY_NODES" ), QStringLiteral( "ENABLE_BARRIERS" ),
+      QStringLiteral( "ENABLE_DIRECTIONS" ),
       QStringLiteral( "INTERPRETIVE_STRENGTH" ), QStringLiteral( "BARRIER_BUFFER" ),
       QStringLiteral( "BARRIER_BUFFER_AUTO" ), QStringLiteral( "BARRIER_SHAPE_RADIUS" ),
       QStringLiteral( "BARRIER_SHAPE_STRENGTH" ), QStringLiteral( "BARRIER_EXTEND" ),
@@ -86,8 +81,10 @@ class AlgorithmSpecTests : public QObject
   Q_OBJECT
 private slots:
   void allTwelveProcessingComplete();
+  void bindingTableIsProviderOrderAndHasFactories();
   void nativeCppP4SpecsRegistered();
-  void everyCompleteSpecMatchesFrozenInitAlgorithm();
+  void manualAlgorithmsMatchFrozenInitAlgorithm();
+  void specDrivenAlgorithmsGenerateRuntimeDefinitions();
   void schemaFieldsSubsetOfSpecParamsWhenKnown();
   void schemaDerivedFromCompleteProcessingSpecs();
   void schemaUiAllowlistHidesStubTypedSpecs();
@@ -98,14 +95,63 @@ private slots:
 
 void AlgorithmSpecTests::allTwelveProcessingComplete()
 {
-  QCOMPARE( kFrozenInitParams.size(), 12 );
-  for ( const QString &id : kFrozenInitParams.keys() )
+  const QVector<AlgorithmSpec> processingSpecs = paleo::processing::specs();
+  QCOMPARE( processingSpecs.size(), 12 );
+  const QStringList historicalRegistryOrder = {
+    QStringLiteral( "paleo:paleo_constraint_idw" ),
+    QStringLiteral( "paleo:paleo_welldist" ),
+    QStringLiteral( "paleo:paleo_distance_transform" ),
+    QStringLiteral( "paleo:paleo_min_curvature" ),
+    QStringLiteral( "paleo:paleo_isopach" ),
+    QStringLiteral( "paleo:paleo_local_direction_idw" ),
+    QStringLiteral( "paleo:paleo_structural_idw" ),
+    QStringLiteral( "paleo:paleo_surfer_idw" ),
+    QStringLiteral( "paleo:paleo_cartographic_work" ),
+    QStringLiteral( "paleo:paleo_facies_fusion" ),
+    QStringLiteral( "paleo:paleo_geological_smoothing" ),
+    QStringLiteral( "paleo:paleo_facies_polygonize" ),
+  };
+  for ( int i = 0; i < historicalRegistryOrder.size(); ++i )
+    QCOMPARE( processingSpecs.at( i ).id, historicalRegistryOrder.at( i ) );
+  QCOMPARE( AlgorithmSpecRegistry::knownIds().mid( 0, historicalRegistryOrder.size() ),
+            historicalRegistryOrder );
+  QCOMPARE( kFrozenInitParams.size(), 4 );
+  int specDrivenCount = 0;
+  for ( const AlgorithmSpec &s : processingSpecs )
   {
-    QVERIFY2( AlgorithmSpecRegistry::knows( id ), qPrintable( id ) );
-    const AlgorithmSpec s = AlgorithmSpecRegistry::spec( id );
-    QVERIFY2( s.complete, qPrintable( id ) );
-    QCOMPARE( s.engine, QStringLiteral( "processing" ) );
+    QVERIFY2( AlgorithmSpecRegistry::knows( s.id ), qPrintable( s.id ) );
+    const AlgorithmSpec registered = AlgorithmSpecRegistry::spec( s.id );
+    QVERIFY2( registered.complete, qPrintable( s.id ) );
+    QCOMPARE( registered.engine, QStringLiteral( "processing" ) );
+    QCOMPARE( registered.processingOrder, s.processingOrder );
+    if ( s.processingSpecDriven )
+      ++specDrivenCount;
   }
+  QCOMPARE( specDrivenCount, 8 );
+}
+
+void AlgorithmSpecTests::bindingTableIsProviderOrderAndHasFactories()
+{
+  QStringList ids;
+  for ( const paleo::processing::AlgorithmBinding &binding : paleo::processing::bindings() )
+  {
+    ids.append( binding.spec.id );
+    QVERIFY2( binding.create, qPrintable( binding.spec.id ) );
+  }
+  QCOMPARE( ids, QStringList( {
+    QStringLiteral( "paleo:paleo_welldist" ),
+    QStringLiteral( "paleo:paleo_distance_transform" ),
+    QStringLiteral( "paleo:paleo_constraint_idw" ),
+    QStringLiteral( "paleo:paleo_local_direction_idw" ),
+    QStringLiteral( "paleo:paleo_structural_idw" ),
+    QStringLiteral( "paleo:paleo_surfer_idw" ),
+    QStringLiteral( "paleo:paleo_cartographic_work" ),
+    QStringLiteral( "paleo:paleo_facies_fusion" ),
+    QStringLiteral( "paleo:paleo_geological_smoothing" ),
+    QStringLiteral( "paleo:paleo_isopach" ),
+    QStringLiteral( "paleo:paleo_min_curvature" ),
+    QStringLiteral( "paleo:paleo_facies_polygonize" ),
+  } ) );
 }
 
 void AlgorithmSpecTests::nativeCppP4SpecsRegistered()
@@ -133,12 +179,47 @@ void AlgorithmSpecTests::nativeCppP4SpecsRegistered()
   QVERIFY( AlgorithmSpecRegistry::completeIds().size() >= 21 );
 }
 
-void AlgorithmSpecTests::everyCompleteSpecMatchesFrozenInitAlgorithm()
+void AlgorithmSpecTests::manualAlgorithmsMatchFrozenInitAlgorithm()
 {
   for ( auto it = kFrozenInitParams.constBegin(); it != kFrozenInitParams.constEnd(); ++it )
   {
     const AlgorithmSpec s = AlgorithmSpecRegistry::spec( it.key() );
     QVERIFY2( s.complete, qPrintable( it.key() ) );
+    QVERIFY2( !s.processingSpecDriven, qPrintable( it.key() ) );
+    QCOMPARE( s.processingOrder, it.value() );
+
+    const paleo::processing::AlgorithmBinding *binding = nullptr;
+    for ( const paleo::processing::AlgorithmBinding &candidate : paleo::processing::bindings() )
+    {
+      if ( candidate.spec.id == it.key() )
+      {
+        binding = &candidate;
+        break;
+      }
+    }
+    QVERIFY2( binding && binding->create, qPrintable( it.key() ) );
+    std::unique_ptr<QgsProcessingAlgorithm> prototype( binding->create() );
+    QVERIFY2( prototype != nullptr, qPrintable( it.key() ) );
+    std::unique_ptr<QgsProcessingAlgorithm> algorithm;
+    try
+    {
+      algorithm.reset( prototype->create() );
+    }
+    catch ( const QgsProcessingException &e )
+    {
+      QVERIFY2( false, qPrintable( QStringLiteral( "%1 init failed: %2" ).arg( it.key(), e.what() ) ) );
+      continue;
+    }
+    QVERIFY2( algorithm != nullptr, qPrintable( it.key() ) );
+
+    QStringList runtimeNames;
+    for ( const QgsProcessingParameterDefinition *definition : algorithm->parameterDefinitions() )
+      runtimeNames.append( definition->name() );
+    // 4 个复杂算法尚未由 spec 生成；冻结 oracle 直接对运行时反射，
+    // 防止 spec 表与手写 initAlgorithm 再次平行漂移。
+    QCOMPARE( runtimeNames, it.value() );
+    QVERIFY2( !runtimeNames.contains( QStringLiteral( "LOCAL_GRID_WKT" ) ), qPrintable( it.key() ) );
+
     const QStringList names = s.processingParameterNames();
     for ( const QString &n : names )
     {
@@ -153,6 +234,134 @@ void AlgorithmSpecTests::everyCompleteSpecMatchesFrozenInitAlgorithm()
                                 .arg( it.key(), n ) ) );
     }
   }
+}
+
+void AlgorithmSpecTests::specDrivenAlgorithmsGenerateRuntimeDefinitions()
+{
+  int checked = 0;
+  for ( const paleo::processing::AlgorithmBinding &binding : paleo::processing::bindings() )
+  {
+    if ( !binding.spec.processingSpecDriven )
+      continue;
+    ++checked;
+    std::unique_ptr<QgsProcessingAlgorithm> prototype( binding.create() );
+    QVERIFY2( prototype != nullptr, qPrintable( binding.spec.id ) );
+    std::unique_ptr<QgsProcessingAlgorithm> algorithm;
+    try
+    {
+      algorithm.reset( prototype->create() ); // create() 才运行 initAlgorithm
+    }
+    catch ( const QgsProcessingException &e )
+    {
+      QVERIFY2( false, qPrintable( QStringLiteral( "%1 init failed: %2" ).arg( binding.spec.id, e.what() ) ) );
+      continue;
+    }
+    QVERIFY2( algorithm != nullptr, qPrintable( binding.spec.id ) );
+
+    QStringList runtimeNames;
+    for ( const QgsProcessingParameterDefinition *definition : algorithm->parameterDefinitions() )
+      runtimeNames.append( definition->name() );
+    // processingOrder 是首批迁移的单一顺序事实：input/scalar/destination 的
+    // 交错顺序必须与旧 initAlgorithm 可见面一致。
+    QCOMPARE( runtimeNames, binding.spec.processingOrder );
+    QVERIFY2( !runtimeNames.contains( QStringLiteral( "LOCAL_GRID_WKT" ) ), qPrintable( binding.spec.id ) );
+
+    QStringList expectedOutputs;
+    for ( const QString &key : binding.spec.processingOrder )
+    {
+      for ( const AlgoPort &output : binding.spec.outputs )
+      {
+        if ( !output.hidden && output.id == key )
+          expectedOutputs.append( output.id );
+      }
+    }
+    for ( const AlgoPort &output : binding.spec.outputs )
+    {
+      if ( !output.hidden && output.processingType == QStringLiteral( "output_string" ) )
+        expectedOutputs.append( output.id );
+    }
+    QStringList runtimeOutputs;
+    for ( const QgsProcessingOutputDefinition *output : algorithm->outputDefinitions() )
+      runtimeOutputs.append( output->name() );
+    QCOMPARE( runtimeOutputs, expectedOutputs );
+
+    if ( binding.spec.id == QStringLiteral( "paleo:paleo_constraint_idw" ) )
+    {
+      const auto *field = dynamic_cast<const QgsProcessingParameterField *>(
+          algorithm->parameterDefinition( QStringLiteral( "FIELD" ) ) );
+      QVERIFY( field );
+      QCOMPARE( field->parentLayerParameterName(), QStringLiteral( "INPUT" ) );
+      QVERIFY( field->dataType() == Qgis::ProcessingFieldParameterDataType::Numeric );
+      QVERIFY( !field->defaultValue().isValid() ); // legacy initAlgorithm 无默认字段名
+      const auto *facies = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "FACIES_CODE" ) ) );
+      QVERIFY( facies );
+      QVERIFY( facies->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QVERIFY( !facies->defaultValue().isValid() );
+      const AlgorithmParamField *legacyFacies = findParamField( binding.spec, QStringLiteral( "FACIES_CODE" ) );
+      QVERIFY( legacyFacies );
+      QCOMPARE( legacyFacies->defaultValue.toInt(), 1 ); // schema/agent 旧契约仍填 1
+      QVERIFY( !legacyFacies->applyDefaultWhenAbsent );
+    }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_facies_fusion" ) )
+    {
+      const auto *inputs = dynamic_cast<const QgsProcessingParameterMultipleLayers *>(
+          algorithm->parameterDefinition( QStringLiteral( "INPUTS" ) ) );
+      QVERIFY( inputs );
+      QVERIFY( inputs->layerType() == Qgis::ProcessingSourceType::Raster );
+      QCOMPARE( inputs->minimumNumberInputs(), 1 );
+    }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_isopach" ) )
+    {
+      const auto *negative = dynamic_cast<const QgsProcessingParameterBoolean *>(
+          algorithm->parameterDefinition( QStringLiteral( "NEGATIVE_TO_NODATA" ) ) );
+      QVERIFY( negative );
+      QCOMPARE( negative->defaultValue().toBool(), false );
+      const AlgorithmParamField *legacyNegative = findParamField( binding.spec, QStringLiteral( "NEGATIVE_TO_NODATA" ) );
+      QVERIFY( legacyNegative );
+      QVERIFY( !legacyNegative->defaultValue.isValid() ); // 旧 spec 只占位，不新增 schema 默认值
+    }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_min_curvature" ) )
+    {
+      const auto *tension = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "TENSION" ) ) );
+      const auto *sweeps = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "MAX_SWEEPS" ) ) );
+      const auto *cell = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "CELL_SIZE" ) ) );
+      QVERIFY( tension );
+      QVERIFY( sweeps );
+      QVERIFY( cell );
+      QCOMPARE( tension->defaultValue().toDouble(), 0.25 );
+      QCOMPARE( tension->minimum(), 0.0 );
+      QCOMPARE( tension->maximum(), 0.999 );
+      QCOMPARE( sweeps->defaultValue().toInt(), 500 );
+      QCOMPARE( sweeps->minimum(), 1.0 );
+      QCOMPARE( cell->minimum(), 1e-9 );
+
+      const AlgorithmParamField *legacyTension = findParamField( binding.spec, QStringLiteral( "TENSION" ) );
+      const AlgorithmParamField *legacySweeps = findParamField( binding.spec, QStringLiteral( "MAX_SWEEPS" ) );
+      const AlgorithmParamField *legacyCell = findParamField( binding.spec, QStringLiteral( "CELL_SIZE" ) );
+      QVERIFY( legacyTension );
+      QVERIFY( legacySweeps );
+      QVERIFY( legacyCell );
+      QCOMPARE( legacyTension->defaultValue.toDouble(), 0.0 ); // 旧 schema/agent 契约值保持不动
+      QVERIFY( !legacyTension->hasMin );
+      QVERIFY( !legacyTension->hasMax );
+      QCOMPARE( legacySweeps->defaultValue.toInt(), 0 );
+      QVERIFY( !legacySweeps->hasMin );
+      QCOMPARE( legacyCell->minValue, 0.0001 );
+    }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_facies_polygonize" ) )
+    {
+      const auto *ranges = dynamic_cast<const QgsProcessingParameterString *>(
+          algorithm->parameterDefinition( QStringLiteral( "VALUE_RANGES" ) ) );
+      QVERIFY( ranges );
+      QVERIFY( ranges->multiLine() );
+      QVERIFY( ranges->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+    }
+  }
+  QCOMPARE( checked, 8 );
 }
 
 void AlgorithmSpecTests::schemaFieldsSubsetOfSpecParamsWhenKnown()
@@ -203,7 +412,8 @@ void AlgorithmSpecTests::schemaDerivedFromCompleteProcessingSpecs()
 
 void AlgorithmSpecTests::schemaUiAllowlistHidesStubTypedSpecs()
 {
-  // P1 回归：paramKey 默认 Double 的 Spec 不得进入 PredictPage 动态表单。
+  // P1 回归：未正确分型/未纳入 UI allowlist 的 Spec 不得进入 PredictPage 动态表单。
+  // welldist/distance_transform 已在 #986 第一批正确分型，但仍按既有产品面隐藏。
   const QStringList stubs = {
     QStringLiteral( "paleo:paleo_structural_idw" ),
     QStringLiteral( "paleo:paleo_local_direction_idw" ),

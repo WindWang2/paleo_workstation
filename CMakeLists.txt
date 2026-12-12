@@ -84,6 +84,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-faultinterp.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-fault-surface.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-geostat.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-algorithm-registry.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-i1-agent-geostat-atoms.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-idw-hullclip.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-install.cmake"

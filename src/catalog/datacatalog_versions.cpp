@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogresult_internal.h"
 #include "catalogversionunit.h"
 #include "datacatalog_internal.h"
 #include "externalsourceverification.h"
@@ -60,24 +61,33 @@ bool contentEquivalentRelocation(const CatalogVersion &next, const CatalogVersio
 
 bool DataCatalog::addVersion(const CatalogVersion &v, QString *error)
 {
-  if (!checkWriteThread("addVersion", error))
-    return false;
-  if (!ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(addVersionResult(v), error);
+}
+
+paleo::VoidResult DataCatalog::addVersionResult(const CatalogVersion &v)
+{
+  auto context = paleo::catalog_detail::catalogContext("addVersion");
+  context.insert(QStringLiteral("versionId"), v.id);
+  context.insert(QStringLiteral("assetId"), v.assetId);
+  if (const auto failure = writePrecheckFailure("addVersion", context))
+    return *failure;
   if (v.id.isEmpty() || v.assetId.isEmpty())
   {
-    setError(error, QStringLiteral("version id or asset id is empty"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("version id or asset id is empty"), context);
   }
   if (!versionById(v.id).id.isEmpty())
   {
-    setError(error, QStringLiteral("duplicate version id: %1").arg(v.id));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_conflict"),
+        QStringLiteral("duplicate version id: %1").arg(v.id), context);
   }
   if (assetById(v.assetId).id.isEmpty())
   {
-    setError(error, QStringLiteral("version references unknown asset: %1").arg(v.assetId));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_not_found"),
+        QStringLiteral("version references unknown asset: %1").arg(v.assetId), context);
   }
   // #476：同资产同版本号重复——对照 mapversionstore 的 UNIQUE INDEX 口径
   // （map_versions(horizon,version)）。0/1 档 = 未编号/首版（存量调用面广，
@@ -87,13 +97,16 @@ bool DataCatalog::addVersion(const CatalogVersion &v, QString *error)
   {
     if (v.versionNumber > 1 && m_versions.at(r).versionNumber == v.versionNumber)
     {
-      setError(error,
-               QStringLiteral("duplicate version number %1 for asset %2 "
-                              "(existing version id: %3)")
-                   .arg(v.versionNumber)
-                   .arg(v.assetId)
-                   .arg(m_versions.at(r).id));
-      return false;
+      auto conflictContext = context;
+      conflictContext.insert(QStringLiteral("existingVersionId"), m_versions.at(r).id);
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_conflict"),
+          QStringLiteral("duplicate version number %1 for asset %2 "
+                         "(existing version id: %3)")
+              .arg(v.versionNumber)
+              .arg(v.assetId)
+              .arg(m_versions.at(r).id),
+          conflictContext);
     }
   }
   // §3：fileName 与受管 path 的每一段都必须是合法路径段——catalog 不落坏段。
@@ -101,26 +114,41 @@ bool DataCatalog::addVersion(const CatalogVersion &v, QString *error)
   // 交给调用方兜底。）
   if (!v.fileName.isEmpty() && !isSafePathSegment(v.fileName))
   {
-    setError(error, QStringLiteral("unsafe path segment in version file name: %1").arg(v.fileName));
-    return false;
+    auto invalidContext = context;
+    invalidContext.insert(QStringLiteral("fileName"), v.fileName);
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("unsafe path segment in version file name: %1").arg(v.fileName),
+        invalidContext);
   }
   if (!v.stage.isEmpty() && !isSafePathSegment(v.stage))
   {
-    setError(error, QStringLiteral("unsafe path segment in version stage: %1").arg(v.stage));
-    return false;
+    auto invalidContext = context;
+    invalidContext.insert(QStringLiteral("stage"), v.stage);
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("unsafe path segment in version stage: %1").arg(v.stage),
+        invalidContext);
   }
   if (v.managed && !v.path.isEmpty())
   {
     for (const QString &seg : v.path.split(QLatin1Char('/')))
       if (!isSafePathSegment(seg))
       {
-        setError(error, QStringLiteral("unsafe managed path segment: %1").arg(seg));
-        return false;
+        auto invalidContext = context;
+        invalidContext.insert(QStringLiteral("path"), v.path);
+        invalidContext.insert(QStringLiteral("pathSegment"), seg);
+        return paleo::catalog_detail::catalogError(
+            QStringLiteral("catalog_invalid_argument"),
+            QStringLiteral("unsafe managed path segment: %1").arg(seg), invalidContext);
       }
     if (resolvedVersionPath(m_dir, v).isEmpty())
     {
-      setError(error, QStringLiteral("unsafe managed path: %1").arg(v.path));
-      return false;
+      auto invalidContext = context;
+      invalidContext.insert(QStringLiteral("path"), v.path);
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_invalid_argument"),
+          QStringLiteral("unsafe managed path: %1").arg(v.path), invalidContext);
     }
   }
   // T17：显式给的 "ver-N" 也推进序号——不然 addVersion("ver-9") 之后
@@ -172,19 +200,20 @@ bool DataCatalog::addVersion(const CatalogVersion &v, QString *error)
         pid, QStringLiteral("上游版本 %1 已被同资产新版本 %2 取代").arg(pid, v.id),
         &staleUndo, v.id);
   m_dirtyVersions.insert(v.id);
-  if (save(error))
+  QString saveError;
+  if (save(&saveError))
   {
     CatalogOp op;
     op.kind = CatalogOp::Kind::AddVersion;
     op.version = v;
     recordOp(std::move(op));
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   for (int i = staleUndo.size() - 1; i >= 0; --i) // 逆序：同行的最早原值最后落
     m_versions[staleUndo[i].first] = staleUndo[i].second;
   m_versions.removeLast();
   m_idx.versionsMutated(m_versions);
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 // 方向 79：版本 extra 就地更新（锚深后补编辑）。就地 vs 新版本的定案
@@ -195,20 +224,32 @@ bool DataCatalog::addVersion(const CatalogVersion &v, QString *error)
 bool DataCatalog::updateVersionExtra(const QString &versionId, const QString &key,
                                      const QVariant &value, QString *error)
 {
-  if (!checkWriteThread("updateVersionExtra", error))
-    return false;
-  if (!ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(
+      updateVersionExtraResult(versionId, key, value), error);
+}
+
+paleo::VoidResult DataCatalog::updateVersionExtraResult(
+    const QString &versionId, const QString &key, const QVariant &value)
+{
+  auto context = paleo::catalog_detail::catalogContext("updateVersionExtra");
+  context.insert(QStringLiteral("versionId"), versionId);
+  context.insert(QStringLiteral("key"), key);
+  if (const auto failure = writePrecheckFailure("updateVersionExtra", context))
+    return *failure;
   if (key.isEmpty() || key.contains(QLatin1Char('#')))
   {
-    setError(error, QStringLiteral("extra key 不能为空、不能含 '#'（#history/#source 是审计保留字）"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("extra key 不能为空、不能含 '#'（#history/#source 是审计保留字）"),
+        context);
   }
   const int row = m_idx.versionRow(versionId);
   if (row < 0 || row >= m_versions.size() || m_versions.at(row).id != versionId)
   {
-    setError(error, QStringLiteral("unknown version id: %1").arg(versionId));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        versionId.isEmpty() ? QStringLiteral("catalog_invalid_argument")
+                            : QStringLiteral("catalog_not_found"),
+        QStringLiteral("unknown version id: %1").arg(versionId), context);
   }
   const CatalogVersion undo = m_versions.at(row);
   CatalogVersion next = undo;
@@ -219,10 +260,11 @@ bool DataCatalog::updateVersionExtra(const QString &versionId, const QString &ke
       value.isValid() == old.isValid() &&
       (!value.isValid() || value == old);
   if (sameValue)
-    return true;
+    return paleo::catalog_detail::catalogOk();
   if (frozenProvenanceKey(key)) {
-    setError(error, QStringLiteral("版本证据快照不可就地修改；请保存新版本: %1").arg(key));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_conflict"),
+        QStringLiteral("版本证据快照不可就地修改；请保存新版本: %1").arg(key), context);
   }
   QVariantList history = next.extra.value(QStringLiteral("%1#history").arg(key)).toList();
   QVariantMap entry;
@@ -248,7 +290,8 @@ bool DataCatalog::updateVersionExtra(const QString &versionId, const QString &ke
   }
   m_versions[row] = next;
   m_dirtyVersions.insert(versionId);
-  if (save(error))
+  QString saveError;
+  if (save(&saveError))
   {
     CatalogOp op;
     op.kind = CatalogOp::Kind::UpdateVersionExtra;
@@ -256,10 +299,10 @@ bool DataCatalog::updateVersionExtra(const QString &versionId, const QString &ke
     op.extraKey = key;
     op.extraValue = value;
     recordOp(std::move(op));
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   m_versions[row] = undo; // save 失败：内存还原，盘上不动
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 CatalogVersion DataCatalog::versionBySha256(const QString &sha256) const
@@ -330,35 +373,54 @@ bool DataCatalog::removeStaleVersions(const QStringList &versionIds, QString *er
 
 bool DataCatalog::updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error)
 {
-  if (!checkWriteThread("updateVersionExtra", error) || !ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(
+      updateVersionExtraResult(versionId, extra), error);
+}
+
+paleo::VoidResult DataCatalog::updateVersionExtraResult(
+    const QString &versionId, const QVariantMap &extra)
+{
+  auto context = paleo::catalog_detail::catalogContext("updateVersionExtra");
+  context.insert(QStringLiteral("versionId"), versionId);
+  if (const auto failure = writePrecheckFailure("updateVersionExtra", context))
+    return *failure;
   if (versionId.isEmpty())
   {
-    setError(error, QStringLiteral("cannot update extra of an empty version id"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("cannot update extra of an empty version id"), context);
   }
   // 保留字口径与单键重载一致：'#' 是 #history/#source 审计命名空间的分隔
   // 符——批量合并通道绕过校验会静默污染审计面（或伪造成 history 条目）。
   for (auto it = extra.cbegin(); it != extra.cend(); ++it)
     if (it.key().isEmpty() || it.key().contains(QLatin1Char('#')))
     {
-      setError(error, QStringLiteral("extra key 不能为空、不能含 '#'（#history/#source 是审计保留字）: %1")
-                               .arg(it.key()));
-      return false;
+      auto invalidContext = context;
+      invalidContext.insert(QStringLiteral("key"), it.key());
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_invalid_argument"),
+          QStringLiteral("extra key 不能为空、不能含 '#'（#history/#source 是审计保留字）: %1")
+              .arg(it.key()),
+          invalidContext);
     }
   const int row = m_idx.versionRow(versionId);
   if (row < 0 || row >= m_versions.size())
   {
-    setError(error, QStringLiteral("unknown version id: %1").arg(versionId));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_not_found"),
+        QStringLiteral("unknown version id: %1").arg(versionId), context);
   }
   // 契约同单键重载：save 失败回滚内存（h:160 mutator 契约），成功后逐键
   // 记 journal op（staging 重放不丢 extra 补丁）。
   const QVariantMap prevExtra = m_versions.at(row).extra;
   for (auto it = extra.cbegin(); it != extra.cend(); ++it)
     if (frozenProvenanceKey(it.key()) && prevExtra.value(it.key()) != it.value()) {
-      setError(error, QStringLiteral("版本证据快照不可就地修改；请保存新版本: %1").arg(it.key()));
-      return false;
+      auto conflictContext = context;
+      conflictContext.insert(QStringLiteral("key"), it.key());
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_conflict"),
+          QStringLiteral("版本证据快照不可就地修改；请保存新版本: %1").arg(it.key()),
+          conflictContext);
     }
   // C-5（full-audit-20261021）：真 no-op 短路——与单键重载同口径。查询路径
   // 反复回写同一 patch（如连井剖面岩性装配的落选标注）此前每次都走
@@ -376,12 +438,13 @@ bool DataCatalog::updateVersionExtra(const QString &versionId, const QVariantMap
       }
     }
     if (!anyChange)
-      return true;
+      return paleo::catalog_detail::catalogOk();
   }
   for (auto it = extra.begin(); it != extra.end(); ++it)
     m_versions[row].extra.insert(it.key(), it.value());
   m_dirtyVersions.insert(versionId);
-  if (save(error))
+  QString saveError;
+  if (save(&saveError))
   {
     ++m_mutationSeq;
     for (auto it = extra.begin(); it != extra.end(); ++it)
@@ -393,28 +456,46 @@ bool DataCatalog::updateVersionExtra(const QString &versionId, const QVariantMap
       op.extraValue = it.value();
       recordOp(std::move(op));
     }
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   m_versions[row].extra = prevExtra; // save 失败：内存还原，盘上不动
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 bool DataCatalog::updateAssetExtra(const QString &assetId, const QVariantMap &extra, QString *error)
 {
-  if (!checkWriteThread("updateAssetExtra", error) || !ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(updateAssetExtraResult(assetId, extra), error);
+}
+
+paleo::VoidResult DataCatalog::updateAssetExtraResult(
+    const QString &assetId, const QVariantMap &extra)
+{
+  auto context = paleo::catalog_detail::catalogContext("updateAssetExtra");
+  context.insert(QStringLiteral("assetId"), assetId);
+  if (const auto failure = writePrecheckFailure("updateAssetExtra", context))
+    return *failure;
   if (assetId.isEmpty())
   {
-    setError(error, QStringLiteral("cannot update extra of an empty asset id"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("cannot update extra of an empty asset id"), context);
   }
   const CatalogVersion v = currentVersion(assetId);
   if (v.id.isEmpty())
   {
-    setError(error, QStringLiteral("asset has no current version: %1").arg(assetId));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_not_found"),
+        QStringLiteral("asset has no current version: %1").arg(assetId), context);
   }
-  return updateVersionExtra(v.id, extra, error);
+  auto result = updateVersionExtraResult(v.id, extra);
+  if (!result)
+  {
+    auto nestedContext = result.context();
+    nestedContext.insert(QStringLiteral("assetId"), assetId);
+    nestedContext.insert(QStringLiteral("operation"), QStringLiteral("updateAssetExtra"));
+    return paleo::catalog_detail::catalogError(result.code(), result.message(), nestedContext);
+  }
+  return paleo::catalog_detail::catalogOk();
 }
 
 QString DataCatalog::resolvedVersionPath(const QString &projectDir, const CatalogVersion &version)

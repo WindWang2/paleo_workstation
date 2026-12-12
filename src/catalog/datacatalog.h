@@ -11,6 +11,7 @@
 #include <QVector>
 
 #include "roleregistry.h"
+#include "../domain/result.h"
 
 #include "catalogindex.h" // D5 邻接索引（纯派生加速结构，四张 QVector 仍是唯一事实源）
 #include "projectioncheckpoint.h"
@@ -249,11 +250,22 @@ class DataCatalog : public QObject
     // 更改单条关联；资产身份不变，同角色主关联冲突原子降级。
     bool updateLink(int index, const EntityAssetLink &link, QString *error = nullptr);
 
+    // #982 批2：注册/就地更新主写链的结构化边界。旧 bool+QString* API
+    // 全部保留为薄 shim（message 翻译），行为不变；新调用方消费稳定 code
+    // 与结构化 context。码表与 context 键登记在 docs/ERROR_CODES.md。
+    paleo::VoidResult addEntityResult(const CatalogEntity &e);
+    paleo::VoidResult updateEntityResult(const CatalogEntity &e);
+    paleo::VoidResult addAssetResult(const CatalogAsset &a);
+    paleo::VoidResult addVersionResult(const CatalogVersion &v);
+    paleo::VoidResult addLinkResult(const EntityAssetLink &l);
+    paleo::VoidResult updateLinkResult(int index, const EntityAssetLink &link);
+
     // 重命名数据资产（方向：数据对象自定义名称）：就地更新 assets.displayName。
     // 物理文件名（CatalogVersion::fileName）不动。trim 后为空 → false+error；
     // 同名 → true 无落盘（不空涨 revision，removeStaleVersions 同口径）。
     // staging 副本拒绝（journal 无此 op——removeAsset 同一先例）。
     bool renameAsset(const QString &assetId, const QString &newName, QString *error = nullptr);
+    paleo::VoidResult renameAssetResult(const QString &assetId, const QString &newName);
 
     // 版本 extra 就地更新（方向 79 锚深后补编辑通道）。契约（定案判据
     // 「审计面与撤销语义」记录于 ledger 与 docs/progress）：导入元数据
@@ -269,6 +281,8 @@ class DataCatalog : public QObject
     // history——值序确定，时间戳取重放时刻，审计语义不变）。
     bool updateVersionExtra(const QString &versionId, const QString &key,
                             const QVariant &value, QString *error = nullptr);
+    paleo::VoidResult updateVersionExtraResult(const QString &versionId, const QString &key,
+                                               const QVariant &value);
 
     // 把 links() 序中第 index 条未决链接挂到 entityId：置已决、清备注。
     // 方向 44 挂接契约（收口）：主文件只由显式操作变更——挂接不夺主。
@@ -310,6 +324,8 @@ class DataCatalog : public QObject
     // 更新版本 / 资产当前版本 extra 字典（合并键值，落盘原子写）
     bool updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error = nullptr);
     bool updateAssetExtra(const QString &assetId, const QVariantMap &extra, QString *error = nullptr);
+    paleo::VoidResult updateVersionExtraResult(const QString &versionId, const QVariantMap &extra);
+    paleo::VoidResult updateAssetExtraResult(const QString &assetId, const QVariantMap &extra);
 
     // SHA-256 已在库（dedup，§3）：返回第一个匹配版本；sha 为空或无匹配回空版本。
     CatalogVersion versionBySha256(const QString &sha256) const;
@@ -488,7 +504,18 @@ class DataCatalog : public QObject
 
   private:
     bool ensureOpen(QString *error) const;
-    bool checkWriteThread(const char *what, QString *error) const;
+    // rejectionReason（可选）是结构化写门分类：purge_in_progress |
+    // off_owner_thread。Result 边界把它放进 context；旧 QString* 面不变。
+    bool checkWriteThread(const char *what, QString *error,
+                          QString *rejectionReason = nullptr) const;
+    // Result 写链共用的入口闸（purge/属主线程/open）：失败时给出完整
+    // code+message+context；成功为 nullopt。context 按值传入，避免十个
+    // mutator 各复制一套 gate/open 翻译样板。
+    std::optional<paleo::VoidResult> writePrecheckFailure(
+        const char *what, QVariantMap context) const;
+    // save 点失败的 Result 分类出口：实例锁降级只读是写拒绝（保留旧
+    // 校验优先级与内存回滚），其余才是 catalog_save_failed。
+    paleo::VoidResult saveWriteFailure(QString message, QVariantMap context) const;
     // #476：const 读方法的线程门。属主线程/staging → true 放行；跨线程 →
     // 计数 + qCritical（strict 模式 qFatal）并返回 false——调用方提前返回
     // 空数据（默认拒绝，杜绝 COW 竞态读）。

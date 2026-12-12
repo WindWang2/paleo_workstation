@@ -1,6 +1,7 @@
 // 层：数据
 #include "datacatalog.h"
 #include "../metadata/storeerrors_internal.h"
+#include "catalogresult_internal.h"
 #include "purgelease.h"
 
 #include "catalogstore.h"
@@ -28,6 +29,11 @@ namespace
 {
 
 using paleo::store_detail::setError;
+
+QString lockedReadOnlyMessage()
+{
+  return QStringLiteral("工程目录被另一个实例锁定——本实例只读，catalog 写入被拒绝");
+}
 
 // #155：受管目录 artifacts/<stage>/ast-N/ver-M 的盘上最大序号。提交两步
 // （先 rename 落位、后 applyJournal）之间崩溃会留下 catalog 不认识的孤儿目录；
@@ -103,9 +109,12 @@ void DataCatalog::resetThreadViolationCount()
   g_threadViolations.store(0);
 }
 
-bool DataCatalog::checkWriteThread(const char *what, QString *error) const
+bool DataCatalog::checkWriteThread(const char *what, QString *error,
+                                   QString *rejectionReason) const
 {
   if (!m_staging && CatalogPurgeLease::isHeld(catalogPath())) {
+    if (rejectionReason)
+      *rejectionReason = QStringLiteral("purge_in_progress");
     setError(error, tr("文件回收提交中，请等待回收完成后再修改目录。"));
     return false;
   }
@@ -116,9 +125,39 @@ bool DataCatalog::checkWriteThread(const char *what, QString *error) const
   if (strictThreads())
     qFatal("DataCatalog::%s called off the catalog thread", what);
   qCritical("DataCatalog::%s refused: called off the catalog thread", what);
+  if (rejectionReason)
+    *rejectionReason = QStringLiteral("off_owner_thread");
   setError(error, QStringLiteral("catalog 写入被拒绝：%1 不在 catalog 所属线程调用")
                       .arg(QString::fromLatin1(what)));
   return false;
+}
+
+std::optional<paleo::VoidResult> DataCatalog::writePrecheckFailure(
+    const char *what, QVariantMap context) const
+{
+  QString gateError;
+  QString rejectionReason;
+  if (!checkWriteThread(what, &gateError, &rejectionReason))
+    return paleo::catalog_detail::catalogWriteRejected(
+        gateError, rejectionReason, std::move(context));
+  if (!ensureOpen(&gateError))
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_not_open"), gateError, std::move(context));
+  return std::nullopt;
+}
+
+paleo::VoidResult DataCatalog::saveWriteFailure(QString message, QVariantMap context) const
+{
+  // 保持旧 API 的校验优先级：输入形错误/冲突先在 mutator 本体返回；
+  // 只读锁若直到 save 点才命中，则归类为写拒绝（不是磁盘 commit 异常）。
+  if (m_lockedReadOnly)
+  {
+    if (message.isEmpty())
+      message = lockedReadOnlyMessage();
+    return paleo::catalog_detail::catalogWriteRejected(
+        message, QStringLiteral("locked_read_only"), std::move(context));
+  }
+  return paleo::catalog_detail::catalogSaveFailed(std::move(message), std::move(context));
 }
 
 bool DataCatalog::noteRead(const char *what) const
@@ -576,7 +615,7 @@ bool DataCatalog::save(QString *error)
   // 必须在碰 store 之前返回，staging / 批次挂起同理。
   if (m_lockedReadOnly)
   {
-    setError(error, QStringLiteral("工程目录被另一个实例锁定——本实例只读，catalog 写入被拒绝"));
+    setError(error, lockedReadOnlyMessage());
     return false;
   }
   // staging 副本：内存即结果，不落盘、不碰 store、不发 changed()。

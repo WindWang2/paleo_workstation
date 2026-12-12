@@ -44,13 +44,14 @@ VdbError VdbExchangeWorkflow::catalogReceivers(VdbGateway &gateway, QStringList 
 VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                                   VdbCatalogSnapshot *snapshot) {
   VdbError error = catalogIdentity(gateway, settings, snapshot);
-  QVector<VdbDataset> uploadDatasets;
   if (!error.has()) error = catalogDatasets(gateway, false, snapshot->lastSelection.package, &snapshot->datasets);
-  if (!error.has()) error = catalogDatasets(gateway, true, snapshot->lastSelection.package, &uploadDatasets);
+  // 上传侧的目录也留在快照里：上传页左栏的名字、授权情况都看它。
+  if (!error.has())
+    error = catalogDatasets(gateway, true, snapshot->lastSelection.package, &snapshot->uploadDatasets);
   QStringList bots;
   for (const auto &dataset : snapshot->datasets)
     if (!dataset.bot.isEmpty() && !bots.contains(dataset.bot)) bots.append(dataset.bot);
-  for (const auto &dataset : uploadDatasets)
+  for (const auto &dataset : snapshot->uploadDatasets)
     if (!dataset.bot.isEmpty() && !bots.contains(dataset.bot)) bots.append(dataset.bot);
   QSet<QString> seenObjects;
   for (const auto &bot : bots) {

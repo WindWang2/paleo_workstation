@@ -312,11 +312,18 @@ void TestVdbExchangeWorkflowUpload::prepareListsUploadableWells() {
   QCOMPARE(layers.items.first().wellboreName, QString("A1"));
   QCOMPARE(layers.items.first().strataLevel, QString("组"));
   QVERIFY(!layers.items.first().hasBottomMd);
-  // 不能传的进不了清单，原因并进必填项。
+  // 不能传的进不了清单：原因单列在 refused 里（上传页照实写出来），不混进必填项——它不挡其余条目提交。
   const auto refused = h.workflow.prepareUpload({rowOf(QStringLiteral("B2"), "VDB_1")});
   QVERIFY(refused.items.isEmpty());
-  QCOMPARE(refused.blockers.size(), 1);
-  QVERIFY(refused.blockers.first().startsWith(QStringLiteral("井 B2：缺经纬度")));
+  QVERIFY(refused.blockers.isEmpty());
+  QCOMPARE(refused.refused.size(), 1);
+  QVERIFY(refused.refused.first().startsWith(QStringLiteral("井 B2：缺经纬度")));
+  // 两种都有：缺层底的进清单并挡提交，传不了的单列。
+  const auto both = h.workflow.prepareUpload({rowOf(QStringLiteral("A1"), "VDB_3"),
+                                               rowOf(QStringLiteral("B2"), "VDB_1")});
+  QCOMPARE(both.items.size(), 1);
+  QCOMPARE(both.blockers, QStringList({QStringLiteral("井 A1 分层：缺层底 MD（S1）")}));
+  QCOMPARE(both.refused.size(), 1);
 }
 
 // 必填的井筒名、地层级别、层底 MD 都是预填值，用户改了就按改的写。

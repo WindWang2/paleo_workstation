@@ -127,6 +127,8 @@ target_link_libraries(paleo_ui PUBLIC paleo_ui_vdb)
 add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
 # PR-D Task 4：上传页、工程选择、接收人、传输记录页的离线视图契约（tst_vdbpanel.cpp 加不下，另开一份）。
 add_paleo_test(tst_vdbuploadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
+# PR-D Task 4：上传页、传输记录页 ⇄ 编排的接线（传输通道的作业攥在测试手里，在途的那一段看得见）。
+add_paleo_test(tst_vdbuploadwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbdownloadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbpanelwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
 

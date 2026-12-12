@@ -44,6 +44,7 @@ private slots:
   void lateCatalogCallbacksAreDroppedAfterDestruction();
   void catalogPostJobRejectionReportsConfiguration();
   void catalogCarriesDirectDeliveryChoices();
+  void catalogCarriesTheUploadSideDatasets();
 };
 
 void TestVdbExchangeWorkflowCatalog::settingsValidationDoesNotMutateActiveConnection() {
@@ -228,6 +229,22 @@ void TestVdbExchangeWorkflowCatalog::catalogCarriesDirectDeliveryChoices() {
   QVERIFY(snapshot.directDeliveryError.has());
   QCOMPARE(snapshot.directDeliveryError.kind, VdbErrorKind::Contract);
   QVERIFY(!snapshot.datasets.isEmpty());
+}
+
+// 上传侧的目录也留在快照里：上传页左栏的名字和授权情况都看它，缺了就全是“平台未授权上传”。
+// 夹具的假平台：下载侧两条（井、井筒），上传侧一条（井筒）。
+void TestVdbExchangeWorkflowCatalog::catalogCarriesTheUploadSideDatasets() {
+  Harness h;
+  VdbCatalogSnapshot snapshot;
+  VdbError error;
+  QVERIFY(h.workflow.loadCatalog([&](const VdbCatalogSnapshot &value, const VdbError &failure) {
+    snapshot = value;
+    error = failure;
+  }) > 0);
+  QVERIFY(!error.has());
+  QCOMPARE(snapshot.datasets.size(), 2);
+  QCOMPARE(snapshot.uploadDatasets.size(), 1);
+  QCOMPARE(snapshot.uploadDatasets.first().bot, QString("wellbore"));
 }
 
 void TestVdbExchangeWorkflowCatalog::catalogPostJobRejectionReportsConfiguration() {

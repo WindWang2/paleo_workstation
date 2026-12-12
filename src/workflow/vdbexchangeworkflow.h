@@ -143,6 +143,7 @@ public:
   struct UploadPreparation {
     QVector<UploadItemInput> items;
     QStringList blockers; // 没补齐的必填项，例如“井 A-1 分层：缺层底 MD”；非空时不能提交
+    QStringList refused;  // 选好之后已经传不了的条目，例如“井 A-1：没有分层”；进不了清单，不挡其余的
   };
   // 把选中的条目展开成清单（一口井的测井有几个文件就是几条），带上预填值和没补齐的必填项。
   UploadPreparation prepareUpload(const QVector<Uploadable> &chosen) const;

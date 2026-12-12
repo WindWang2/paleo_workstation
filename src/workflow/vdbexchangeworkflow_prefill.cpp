@@ -223,7 +223,7 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
       if (candidate.wellId == entry.wellId && candidate.dataset == entry.dataset) current = &candidate;
     const WellFacts *facts = hasProject() ? factsOf(entry.wellId) : nullptr;
     if (!facts || !current || !current->available) {
-      out.blockers << text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "井 %1：%2"))
+      out.refused << text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "井 %1：%2"))
                          .arg(entry.wellName, current ? current->reason : text(QT_TRANSLATE_NOOP(
                                                   "paleo::vdb::VdbExchangeWorkflow", "工程里已经没有这口井")));
       continue;

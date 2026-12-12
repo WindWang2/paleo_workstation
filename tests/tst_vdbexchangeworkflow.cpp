@@ -18,6 +18,7 @@ private slots:
   void noProjectReportsFailure();
   void wellDataNeedsAnExistingWell();
   void aLogResourceIsBoundByTheWellInItsHeader();
+  void wellsAreRecognisedTheWayTheImporterDoes();
   void aWellHeadTableTellsTheImporterItsCoordinateSystem();
   void projectMetadataIsPublished();
   void gatewayErrorsKeepTheirKinds_data();
@@ -187,6 +188,66 @@ void TestVdbExchangeWorkflow::aLogResourceIsBoundByTheWellInItsHeader() {
   QCOMPARE(rows.size(), 1);
   QCOMPARE(rows.front().outcome, VdbDownloadOutcome::Failed);
   QVERIFY(rows.front().message.contains(QStringLiteral("工程里没有井 B9，先下载它的井头信息")));
+}
+
+// 认井与导入器同一条规矩。分层、井斜、时深在导入器里按归一化之后的名字比（DataCatalog::normalizeWellName：
+// 去掉空格、连字符、下划线，不分大小写），导入前的绑定检查也照此——井名只差在写法上的（A-1 / A1）不再被
+// 「工程里没有井」拦下。测井紧一步：导入器只在井名逐字相同（不分大小写）时把曲线归到已有井，写法不同的
+// 要用户显式选井（ensureWell），这里替不了它——原样交过去，报的是导入器那条准确的原因。
+void TestVdbExchangeWorkflow::wellsAreRecognisedTheWayTheImporterDoes() {
+  const auto lasHeader = [](const QString &well) {
+    return QByteArray("~Version Information\nVERS. 2.0:\nWRAP. NO:\n~Well\nWELL. ") + well.toUtf8() +
+           " : WELL\n~Curve\nDEPT.M :\nGR.API :\n~A DEPT GR\n100.0 50.0\n101.0 51.0\n";
+  };
+  VdbDownloadRequest withHead; // 井头 A1，加一项井名写法不同的数据
+  withHead.resources = {resource("r1", "VDB_1"), resource("r3", "VDB_3"), resource("r5", "VDB_5")};
+  const auto stage = [](Harness &h, const VdbDownloadRequest &request) {
+    for (const auto &item : request.resources)
+      h.workflow.records.insert(item.resourceId, wire(item.typeCode, "A1"));
+  };
+  { // 这一批里带着井头（A1），分层记录里的井名是 A-1
+    Harness h;
+    stage(h, withHead);
+    h.workflow.records.insert("r3", wire("VDB_3", "A-1"));
+    const auto rows = run(h.workflow, withHead);
+    QCOMPARE(rows.size(), 3);
+    QCOMPARE(rows[1].outcome, VdbDownloadOutcome::Imported);
+    QVERIFY(!rows[1].wellId.isEmpty());
+  }
+  { // 井早先就在工程里（A-1），后来单独下它的分层（记录里写 A1）
+    Harness h;
+    VdbDownloadRequest headOnly;
+    headOnly.resources = {resource("r1", "VDB_1")};
+    h.workflow.records.insert("r1", wire("VDB_1", "A-1"));
+    const auto heads = run(h.workflow, headOnly);
+    QCOMPARE(heads.size(), 1);
+    QVERIFY2(heads.front().outcome == VdbDownloadOutcome::Imported, qPrintable(heads.front().message));
+    VdbDownloadRequest topsOnly;
+    topsOnly.resources = {resource("r3", "VDB_3")};
+    h.workflow.records.insert("r3", wire("VDB_3", "A1"));
+    const auto rows = run(h.workflow, topsOnly);
+    QCOMPARE(rows.size(), 1);
+    QVERIFY2(rows.front().outcome == VdbDownloadOutcome::Imported, qPrintable(rows.front().message));
+    QVERIFY(!rows.front().wellId.isEmpty());
+  }
+  { // 测井：头里的井名只差大小写（a1 / A1），导入器照收
+    Harness h;
+    stage(h, withHead);
+    h.workflow.logBytes = lasHeader("a1");
+    const auto rows = run(h.workflow, withHead);
+    QCOMPARE(rows.size(), 3);
+    QVERIFY2(rows.last().outcome == VdbDownloadOutcome::Imported, qPrintable(rows.last().message));
+    QVERIFY(!rows.last().wellId.isEmpty());
+  }
+  { // 测井：头里的井名只差分隔符（A 1 / A1），导入器要求显式选井——照它的原话报，不是「工程里没有井」
+    Harness h;
+    stage(h, withHead);
+    h.workflow.logBytes = lasHeader("A 1");
+    const auto rows = run(h.workflow, withHead);
+    QCOMPARE(rows.size(), 3);
+    QCOMPARE(rows.last().outcome, VdbDownloadOutcome::Failed);
+    QVERIFY2(rows.last().message.contains(QStringLiteral("规范化后相同")), qPrintable(rows.last().message));
+  }
 }
 
 // 工程有坐标系时，导入器要求井口表声明坐标系（#664 的硬闸：空的来源不进有坐标系的工程）。VDB 的井头表是编排

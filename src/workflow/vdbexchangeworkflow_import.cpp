@@ -43,13 +43,18 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
     finishJob(jobId, completion.message);
     return;
   }
-  QSet<QString> wells; for (const auto &well : m_project->wells()) wells.insert(well.name);
+  // 认井与导入器同一条规矩：名字归一化之后比（去掉空格、连字符、下划线，不分大小写，
+  // DataCatalog::normalizeWellName）——分层、井斜、时深在导入器里就是这么认的。测井更严（写法不同
+  // 要用户显式选井），交给导入器去报；这里只拦“哪都找不到这口井”。
+  QSet<QString> wells;
+  for (const auto &well : m_project->wells()) wells.insert(DataCatalog::normalizeWellName(well.name));
   QSet<QString> heads; for (const auto &file : job->staged)
-    if (file.importType == "well_head") heads.insert(file.wellName);
+    if (file.importType == "well_head") heads.insert(DataCatalog::normalizeWellName(file.wellName));
   QVector<VdbStagedFile> ready;
   for (const auto &file : job->staged) {
+    const QString well = DataCatalog::normalizeWellName(file.wellName);
     if (file.importType != "well_head" && !file.wellName.isEmpty() &&
-        !wells.contains(file.wellName) && !heads.contains(file.wellName)) {
+        !wells.contains(well) && !heads.contains(well)) {
       VdbDownloadResult row;
       row.resourceId = file.resource.resourceId; row.transferId = file.transferId;
       row.outcome = VdbDownloadOutcome::Failed;
@@ -120,7 +125,9 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
       result.outcome = row.message.contains(QStringLiteral("字节已在库"))
                            ? VdbDownloadOutcome::AlreadyInProject : VdbDownloadOutcome::Imported;
       result.assetId = row.assetId; result.versionId = version.id; result.message = row.message;
-      for (const auto &well : m_project->wells()) if (well.name == file.wellName) result.wellId = well.id;
+      for (const auto &well : m_project->wells())
+        if (DataCatalog::normalizeWellName(well.name) == DataCatalog::normalizeWellName(file.wellName))
+          result.wellId = well.id;
       settleTransfer(file.transferId, result.outcome == VdbDownloadOutcome::AlreadyInProject
                    ? VdbTransferStage::AlreadyInProject : VdbTransferStage::Imported, {}, {});
       m_store->update(file.transferId, [this, result, file](VdbTransferRecord &record) {

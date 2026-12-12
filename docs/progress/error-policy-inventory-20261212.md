@@ -305,16 +305,29 @@ shim 才退役。
 
 ## 6. 本批单点修复（示范）：realizationworkflow 图层声明失败入账
 
-同族 5 处（§3.2），按 wellsitingworkflow #556 先例：qWarning 保留
-诊断，补 `raiseToErrorHub`。档位裁决：主数据产物（栅格）已成功锚
-catalog、但用户可见产物（地图图层）缺失——对照 wellsiting 同形场景
-（图层声明失败 = Error 档）取 **Error**；source=`realization`。
-不改动控制流（失败仍不拦集合登记——原注释声明的语义保留，只是把
-「告警」落实为真正用户可见的告警）。文件已 include
-`workflowerrors_internal.h`，只差 using 与 5 个调用点。
+同族 5 处（§3.2），按 wellsitingworkflow #556 先例修复：qWarning 保留
+诊断，补 `raiseToErrorHub`（**Error** 档，source=`realization`）——
+主数据产物（栅格）已锚 catalog、但用户可见产物（地图图层）缺失，
+对照 wellsiting 同形场景定档。控制流不变（失败仍不拦集合登记），
+只是把「告警」落实为真正用户可见的告警。
 
-验证：`tst_realizationworkflow`（编译 paleo_workflow 瘦链面）+
-file_budget/layering 闸门。
+**实施形态（file_budget 纪律驱动的重要一课）**：该文件冻结在 1385
+行，任何净增即红——直接逐点补 raise 走不通。最终把五处复制粘贴的
+`LayerDeclaration` 构造 + 声明 + 失败处理收进文件内 helper
+`declareRealizationLayer`：净 **-19 行**（file 1385→1366，三个超限
+函数同步瘦身），基线按只缩不涨纪律下调四项并登记头注。**这验证了
+错误政策推广与规模闸的相互作用：补错误入账在冻结文件里必须以收口
+换空间**——后续批次在 workflow 巨型文件上都会遇到同一约束，收口
+优先于逐点应成为默认手法。
+
+防风暴设计：用户文案不带成员/口径序号——系统性失败（同一 manifest
+写盘错误）逐条文案相同，ErrorHub 60s 去重窗自然聚成一条 ×N；逐层位
+细节（layerId）在 qWarning 日志。
+
+验证：`tst_realizationworkflow` 1/1 通过（编译 paleo_workflow 瘦链
+面）+ file_budget/layering/i18n/docs_drift 闸门全绿。未覆盖：declare
+失败路径无测试（测试 bind 的 layers=nullptr，强制失败需动架构加
+接缝，超本批约束；#556 先例同样无测试）。
 
 ## 7. 本批明确不做
 

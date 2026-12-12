@@ -1765,6 +1765,55 @@ class TestFactorWorkflow : public QObject
       svc.shutdown( 3000, false );
     }
 
+    // #976：生产 generateFactor 栈的排队任务必须在工程会话切换时被丢弃——
+    // 不重新开始 compute、不进 publish、不发成功/失败信号。旧 beginExternal/proxy
+    // 栈靠收尾手写 session 比对；JobRunner 收口后由任务服务 + runner 框架执行。
+    void productionFactorJobSessionSwitchDropsQueuedResult()
+    {
+      Fixture f;
+      QVERIFY( initFixture( f ) );
+      QString err;
+      QVERIFY2( setupWells( f, &err ), qPrintable( err ) );
+
+      ConstraintWorkflow wf( &f.proc, &f.layers );
+      wf.setCatalog( &f.catalog, f.dir.path() );
+      QObject dispatcher;
+      PaleoTaskService svc( nullptr, &dispatcher );
+      wf.setTaskService( &svc );
+      svc.setMaxWorkerThreads( 1 );
+
+      const auto gate = std::make_shared<QSemaphore>();
+      const auto entered = std::make_shared<QSemaphore>();
+      svc.start( QStringLiteral( "hold-worker" ),
+                 [gate, entered]( PaleoTask * ) {
+                   entered->release();
+                   gate->acquire();
+                   return QString();
+                 } );
+      const auto releaseGate = qScopeGuard( [&] { gate->release(); } );
+      QTRY_VERIFY( entered->available() > 0 );
+
+      QVariantMap params;
+      params.insert( QStringLiteral( "field" ), QStringLiteral( "z" ) );
+      QSignalSpy failed( &wf, &ConstraintWorkflow::factorJobFailed );
+      QSignalSpy cancelled( &wf, &ConstraintWorkflow::factorJobCancelled );
+      QSignalSpy generated( &wf, &ConstraintWorkflow::factorGenerated );
+      const int versionsBefore = f.catalog.versions().size();
+      QVERIFY2( wf.generateFactor( QStringLiteral( "T1" ), QStringLiteral( "sandthick" ),
+                                   params, &err ),
+                qPrintable( err ) );
+      QVERIFY( wf.factorBusy() );
+
+      svc.beginNewSession();
+      gate->release();
+      QVERIFY( pumpUntil( [&] { return !wf.factorBusy(); } ) );
+      QCOMPARE( generated.count(), 0 );
+      QCOMPARE( failed.count(), 0 );
+      QCOMPARE( cancelled.count(), 1 );
+      QCOMPARE( f.catalog.versions().size(), versionsBefore );
+      svc.shutdown( 3000, false );
+    }
+
     // 断言 3：取消后 publish 不执行、不发成果信号
     void unifiedJobCancelSkipsPublish()
     {

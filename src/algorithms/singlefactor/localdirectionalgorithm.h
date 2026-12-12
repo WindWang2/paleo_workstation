@@ -1,6 +1,6 @@
 // 层：数据
 #pragma once
-#include <qgsprocessingalgorithm.h>
+#include "../paleoalgorithms.h"
 
 // 本地方向 IDW 与制图工作场的 Processing 入口。
 // 数值核在 singlefactor/，这里只读图层并写栅格。
@@ -20,7 +20,7 @@ class LocalDirectionIdwAlgorithm : public QgsProcessingAlgorithm
                                   QgsProcessingFeedback *feedback ) override;
 };
 
-class CartographicWorkAlgorithm : public QgsProcessingAlgorithm
+class CartographicWorkAlgorithm : public PaleoSpecDrivenAlgorithm
 {
   public:
     QString name() const override { return QStringLiteral( "paleo_cartographic_work" ); }
@@ -29,7 +29,6 @@ class CartographicWorkAlgorithm : public QgsProcessingAlgorithm
     QString groupId() const override { return QStringLiteral( "singlefactor" ); }
     QString shortHelpString() const override;
     CartographicWorkAlgorithm *createInstance() const override { return new CartographicWorkAlgorithm(); }
-    void initAlgorithm( const QVariantMap &configuration = QVariantMap() ) override;
     QVariantMap processAlgorithm( const QVariantMap &parameters, QgsProcessingContext &context,
                                   QgsProcessingFeedback *feedback ) override;
 };

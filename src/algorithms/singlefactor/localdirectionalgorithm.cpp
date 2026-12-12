@@ -1437,22 +1437,6 @@ QString CartographicWorkAlgorithm::shortHelpString() const
       "OUTPUT is a separate north-up GeoTIFF." );
 }
 
-void CartographicWorkAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterRasterLayer(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Analysis raster" ) ) );
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Cartographic lines (optional)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ), QVariant(), true ) );
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "LEVELS" ), QStringLiteral( "Comma-separated finite contour levels" ) ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "TRANSITION" ), QStringLiteral( "Transition distance (0 = kernel default)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0, true, 0.0 ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Cartographic work raster" ) ) );
-}
-
 QVariantMap CartographicWorkAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                         QgsProcessingContext &context,
                                                         QgsProcessingFeedback *feedback )

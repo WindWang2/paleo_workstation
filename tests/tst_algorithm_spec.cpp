@@ -1,5 +1,5 @@
 // algo-atom P0/P0-fill：AlgorithmSpec 与 initAlgorithm / AlgorithmParamSchema 对齐。
-// 故意不引导 QgsApplication——手工 oracle 只覆盖 4 个未迁移算法；首批 8 个直接实例化 spec 生成的定义。
+// 故意不引导 QgsApplication——手工 oracle 只覆盖 3 个未迁移算法；已迁移 9 个直接实例化 spec 生成的定义。
 #include <QtTest/QtTest>
 
 #include "services/algorithmspec.h"
@@ -29,8 +29,8 @@ const AlgorithmParamField *findParamField( const AlgorithmSpec &spec, const QStr
   return nullptr;
 }
 
-// 仍未 spec-driven 的 4 个复杂算法保留冻结 addParameter 名 oracle
-//（不含 addOutput 诊断串、不含隐藏 LOCAL_GRID_WKT）。首批 8 个良类型算法
+// 仍未 spec-driven 的 3 个复杂算法保留冻结 addParameter 名 oracle
+//（不含 addOutput 诊断串、不含隐藏 LOCAL_GRID_WKT）。已迁移算法
 // 不再手抄平行表——运行时定义由同一份 spec 生成并在下方直接反射检查。
 const QHash<QString, QStringList> kFrozenInitParams = {
   { QStringLiteral( "paleo:paleo_local_direction_idw" ),
@@ -52,9 +52,6 @@ const QHash<QString, QStringList> kFrozenInitParams = {
       QStringLiteral( "SEARCH_RADIUS" ), QStringLiteral( "ANISOTROPY_RATIO" ),
       QStringLiteral( "ANISOTROPY_ANGLE" ), QStringLiteral( "VALUE_UNIT" ),
       QStringLiteral( "EXTENT" ), QStringLiteral( "OUTPUT" ) } },
-  { QStringLiteral( "paleo:paleo_cartographic_work" ),
-    { QStringLiteral( "INPUT" ), QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "LEVELS" ),
-      QStringLiteral( "TRANSITION" ), QStringLiteral( "OUTPUT" ) } },
   { QStringLiteral( "paleo:paleo_structural_idw" ),
     { QStringLiteral( "WELLS" ), QStringLiteral( "WELL_ID_FIELD" ),
       QStringLiteral( "VALUE_FIELD" ), QStringLiteral( "FACTOR_NAME" ),
@@ -115,7 +112,7 @@ void AlgorithmSpecTests::allTwelveProcessingComplete()
     QCOMPARE( processingSpecs.at( i ).id, historicalRegistryOrder.at( i ) );
   QCOMPARE( AlgorithmSpecRegistry::knownIds().mid( 0, historicalRegistryOrder.size() ),
             historicalRegistryOrder );
-  QCOMPARE( kFrozenInitParams.size(), 4 );
+  QCOMPARE( kFrozenInitParams.size(), 3 );
   int specDrivenCount = 0;
   for ( const AlgorithmSpec &s : processingSpecs )
   {
@@ -127,7 +124,7 @@ void AlgorithmSpecTests::allTwelveProcessingComplete()
     if ( s.processingSpecDriven )
       ++specDrivenCount;
   }
-  QCOMPARE( specDrivenCount, 8 );
+  QCOMPARE( specDrivenCount, 9 );
 }
 
 void AlgorithmSpecTests::bindingTableIsProviderOrderAndHasFactories()
@@ -215,7 +212,7 @@ void AlgorithmSpecTests::manualAlgorithmsMatchFrozenInitAlgorithm()
     QStringList runtimeNames;
     for ( const QgsProcessingParameterDefinition *definition : algorithm->parameterDefinitions() )
       runtimeNames.append( definition->name() );
-    // 4 个复杂算法尚未由 spec 生成；冻结 oracle 直接对运行时反射，
+    // 尚未由 spec 生成的复杂算法冻结 oracle 直接对运行时反射，
     // 防止 spec 表与手写 initAlgorithm 再次平行漂移。
     QCOMPARE( runtimeNames, it.value() );
     QVERIFY2( !runtimeNames.contains( QStringLiteral( "LOCAL_GRID_WKT" ) ), qPrintable( it.key() ) );
@@ -360,8 +357,27 @@ void AlgorithmSpecTests::specDrivenAlgorithmsGenerateRuntimeDefinitions()
       QVERIFY( ranges->multiLine() );
       QVERIFY( ranges->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
     }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_cartographic_work" ) )
+    {
+      const auto *levels = dynamic_cast<const QgsProcessingParameterString *>(
+          algorithm->parameterDefinition( QStringLiteral( "LEVELS" ) ) );
+      const auto *transition = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "TRANSITION" ) ) );
+      const auto *constraints = dynamic_cast<const QgsProcessingParameterFeatureSource *>(
+          algorithm->parameterDefinition( QStringLiteral( "CONSTRAINTS" ) ) );
+      QVERIFY( levels );
+      QVERIFY( transition );
+      QVERIFY( constraints );
+      QVERIFY( !levels->defaultValue().isValid() ); // legacy initAlgorithm 无默认等值级别
+      QVERIFY( !levels->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QVERIFY( transition->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QCOMPARE( transition->defaultValue().toDouble(), 0.0 );
+      QCOMPARE( transition->minimum(), 0.0 );
+      QVERIFY( constraints->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QCOMPARE( constraints->dataTypes(), QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ) );
+    }
   }
-  QCOMPARE( checked, 8 );
+  QCOMPARE( checked, 9 );
 }
 
 void AlgorithmSpecTests::schemaFieldsSubsetOfSpecParamsWhenKnown()

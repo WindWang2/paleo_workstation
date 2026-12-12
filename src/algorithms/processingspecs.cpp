@@ -384,12 +384,20 @@ AlgorithmSpec cartographicWorkSpec()
   AlgorithmSpec s = base( QStringLiteral( "paleo:paleo_cartographic_work" ),
                           QStringLiteral( "Paleo: Cartographic Work" ) );
   s.inputs = {
-    port( QStringLiteral( "INPUT" ), QStringLiteral( "raster" ) ),
-    port( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "vector" ), false, false,
-          QStringLiteral( "line" ) ),
+    rasterInput( QStringLiteral( "INPUT" ), QStringLiteral( "Analysis raster" ) ),
+    featureInput( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Cartographic lines (optional)" ),
+                  QStringLiteral( "line" ), false ),
   };
-  s.outputs = { port( QStringLiteral( "OUTPUT" ), QStringLiteral( "raster" ) ) };
-  s.params = { paramKey( QStringLiteral( "LEVELS" ) ), paramKey( QStringLiteral( "TRANSITION" ) ) };
+  s.outputs = { rasterOutput( QStringLiteral( "OUTPUT" ), QStringLiteral( "Cartographic work raster" ) ) };
+
+  AlgorithmParamField levels = paramKey( QStringLiteral( "LEVELS" ), AlgorithmParamField::String );
+  levels.required = true;
+  processingHint( levels, QStringLiteral( "Comma-separated finite contour levels" ) );
+  AlgorithmParamField transition = paramDouble( QStringLiteral( "TRANSITION" ), QString(), 0.0, true, 0.0 );
+  processingHint( transition, QStringLiteral( "Transition distance (0 = kernel default)" ), true );
+  processingMin( transition, 0.0 );
+  s.params = { levels, transition };
+  s.processingSpecDriven = true;
   processingOrder( s, { "INPUT", "CONSTRAINTS", "LEVELS", "TRANSITION", "OUTPUT" } );
   return s;
 }

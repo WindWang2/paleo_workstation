@@ -158,7 +158,6 @@
     "tst_batchjobqueue"
   ],
   "core": [
-    "name",
     "tst_appcontext_drain",
     "tst_commandshell",
     "tst_composeworkflow",
@@ -167,14 +166,8 @@
     "tst_h5_plan_assembly",
     "tst_panels",
     "tst_panels_dataops",
-    "tst_pythonconsole",
-    "tst_pythonenv",
-    "tst_pythonrepl",
-    "tst_pythonrepl",
     "tst_rehydrate",
     "tst_result",
-    "tst_scriptprotocol",
-    "tst_scriptrunner",
     "tst_sectionlifecycle",
     "tst_shell_chrome",
     "tst_shell_horizonstate",
@@ -460,9 +453,6 @@
     "tst_stratigraphy_time_depth_selection",
     "tst_stratigraphy_workflow"
   ],
-  "test": [
-    "tst_scriptrunner"
-  ],
   "ui": [
     "tst_aiassistdock",
     "tst_aitoolresultview",
@@ -612,7 +602,6 @@
     "tst_agent_operation_integrity",
     "tst_agent_readiness",
     "tst_agent_tool_contracts",
-    "tst_agent_tool_readiness",
     "tst_agent_tool_readiness",
     "tst_agentattachmentimport",
     "tst_aiassistworkflow",

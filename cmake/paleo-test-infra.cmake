@@ -117,14 +117,15 @@ set(PALEO_TEST_TIMEOUT 300 CACHE STRING "Default per-test ctest TIMEOUT in secon
 set(PALEO_QTEST_FIRST_RUN_DIR "${CMAKE_BINARY_DIR}/Testing/qtest-first-run")
 file(MAKE_DIRECTORY "${PALEO_QTEST_FIRST_RUN_DIR}")
 
-# ---- 跨方向契约：add_paleo_test(name [LIBS ...]) ----
+# ---- 跨方向契约：add_paleo_test(name [LIBS ...] [SOURCES ...] [MODULE m]) ----
 # 单参旧式调用零改动可用（回退 paleo_core 伞）——cmake/extra-*.cmake 里
 # 四个并行方向都是旧式调用，勿破坏。新式 LIBS 给最小链接集（链接瘦身 T1：
-# touch 单模块不再牵连全部测试 relink）；LIBS 按依赖序书写，首模块决定
-# ctest LABEL（CI -L 分步用，不拆 job）。
+# touch 单模块不再牵连全部测试 relink）。显式 MODULE 决定 ctest LABEL/测试
+# 模块 owner；未给 MODULE 的旧式调用暂按依赖序首个 paleo_<module> 推导
+#（CI -L 分步用，不拆 job）。
 # 注册行保持单行；并行合并冲突时保留双方行。
 function(add_paleo_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 apt "" "" "LIBS;SOURCES;MODULE")
+  cmake_parse_arguments(PARSE_ARGV 1 apt "" "MODULE" "LIBS;SOURCES")
   set(_libs ${apt_LIBS})
   if(NOT _libs)
     set(_libs paleo_core)
@@ -154,6 +155,103 @@ function(add_paleo_test name)
     endforeach()
   endif()
   set_tests_properties(${name} PROPERTIES LABELS "${_label}")
+endfunction()
+
+# ---- 合并 QTest runner（#980）----
+# 目的：同一模块内一组小而同质的 QTest 只链接一次生产库闭包；ctest 仍逐项
+# 注册，且一个进程一次只执行一个逻辑测试类（不为了省进程在进程内串跑）。
+# 适合无跨编译单元符号冲突、无文件作用域状态夹具的测试；加入前必须审计。
+function(add_paleo_test_batch batch_name)
+  cmake_parse_arguments(PARSE_ARGV 1 batch "" "MODULE" "TESTS;SOURCES;LIBS")
+  if(NOT batch_TESTS)
+    message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 缺少 TESTS")
+  endif()
+  if(NOT batch_MODULE)
+    message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 缺少显式 MODULE")
+  endif()
+  if(NOT batch_LIBS)
+    message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 缺少 LIBS")
+  endif()
+  if(NOT batch_SOURCES)
+    foreach(_test_name IN LISTS batch_TESTS)
+      list(APPEND batch_SOURCES "tests/${_test_name}.cpp")
+    endforeach()
+  endif()
+  list(LENGTH batch_TESTS _test_count)
+  list(LENGTH batch_SOURCES _source_count)
+  if(NOT _test_count EQUAL _source_count)
+    message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) TESTS/SOURCES 数量不一致")
+  endif()
+  set(_unique_tests ${batch_TESTS})
+  list(REMOVE_DUPLICATES _unique_tests)
+  list(LENGTH _unique_tests _unique_test_count)
+  if(NOT _unique_test_count EQUAL _test_count)
+    message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) TESTS 含重复项")
+  endif()
+  # BATCHED_TEST_NAME 是目录级 SOURCE 属性：同一源若进两个 runner，后写会污染
+  # 先写；同一逻辑测试名跨 runner 也会让「第一个参数选测试」失去唯一含义。
+  # 在 configure 期全局拒绝，而不是等链接器/ctest 报间接错误。
+  get_property(_seen_batch_tests GLOBAL PROPERTY PALEO_QTEST_BATCH_TESTS)
+  foreach(_test_name IN LISTS batch_TESTS)
+    # 名字会进入 C 字符串编译定义；限制在既有 tst_* 安全字符集，拒绝引号、
+    # 空白或反斜杠造成编译参数转义歧义。
+    if(NOT _test_name MATCHES "^[A-Za-z0-9_.+-]+$")
+      message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 非法测试名 ${_test_name}")
+    endif()
+    if(_test_name IN_LIST _seen_batch_tests)
+      message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 测试 ${_test_name} 已在其他 batch 登记")
+    endif()
+  endforeach()
+  set_property(GLOBAL APPEND PROPERTY PALEO_QTEST_BATCH_TESTS ${batch_TESTS})
+  get_property(_seen_batch_sources GLOBAL PROPERTY PALEO_QTEST_BATCH_SOURCES)
+
+  set(_batch_sources)
+  foreach(_src IN LISTS batch_SOURCES)
+    if(IS_ABSOLUTE "${_src}")
+      set(_src_abs "${_src}")
+    else()
+      set(_src_abs "${CMAKE_CURRENT_SOURCE_DIR}/${_src}")
+    endif()
+    if(NOT EXISTS "${_src_abs}")
+      message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 缺少源文件 ${_src}")
+    endif()
+    if(_src_abs IN_LIST _seen_batch_sources)
+      message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 源 ${_src} 已在其他 batch 登记")
+    endif()
+    set_property(GLOBAL APPEND PROPERTY PALEO_QTEST_BATCH_SOURCES "${_src_abs}")
+    list(APPEND _seen_batch_sources "${_src_abs}")
+    get_filename_component(_test_name "${_src}" NAME_WE)
+    list(FIND batch_TESTS "${_test_name}" _test_index)
+    if(_test_index EQUAL -1)
+      message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) 源 ${_src} 没有对应 TESTS 项 ${_test_name}")
+    endif()
+    file(READ "${_src_abs}" _src_text)
+    if(NOT _src_text MATCHES "PALEO_QTEST_(MAIN|GUILESS_MAIN|APPLESS_MAIN)")
+      message(FATAL_ERROR "add_paleo_test_batch(${batch_name}) ${_src} 未使用 PALEO_QTEST_* 宏")
+    endif()
+    # 同一源在 runner 里只编译一次；按源文件属性注入它代表的 ctest 名称。
+    set_property(SOURCE "${_src}" APPEND PROPERTY COMPILE_DEFINITIONS
+      "BATCHED_TEST_NAME=\"${_test_name}\"")
+    list(APPEND _batch_sources "${_src}")
+  endforeach()
+
+  add_executable(${batch_name}
+    tests/support/paleo_qtest_batch_runner.cpp
+    tests/support/paleo_qtest_batch.cpp
+    ${_batch_sources})
+  paleo_test_link_sandbox(${batch_name})
+  target_compile_definitions(${batch_name} PRIVATE
+    PALEO_QTEST_BATCHED=1
+    FIXTURE_GPKG="${FIXTURE_GPKG}")
+  target_link_libraries(${batch_name} PRIVATE ${batch_LIBS} Qt6::Test)
+
+  foreach(_test_name IN LISTS batch_TESTS)
+    add_test(NAME ${_test_name}
+             COMMAND ${batch_name} ${_test_name}
+             -o "${PALEO_QTEST_FIRST_RUN_DIR}/${_test_name}.txt,txt")
+    paleo_test_sandbox(${_test_name})
+    set_tests_properties(${_test_name} PROPERTIES LABELS "${batch_MODULE}")
+  endforeach()
 endfunction()
 
 # ---- W6 层边界护栏（docs/UI_LAYER_PLAN.md）：include 归一化正向/反向扫描 +
@@ -372,6 +470,8 @@ if(PALEO_PYTHON3)
   # #980：测试模块归属清单与 add_paleo_test 注册一致。
   add_test(NAME test_modules COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_test_modules.py --check)
+  add_test(NAME test_modules_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_test_modules.py --selftest)
   # Gate（编译门禁，警告档）G1/G2：相对 merge-base(origin/master) 的「新增」
   # src/ui/** 源归属与新增 add_paleo_test 重链（裸 paleo_ui / paleo_core）。
   # 默认 warn：只打 NOTE，exit 0，不阻断；升 error 档见 docs/build-gate.md
@@ -401,11 +501,11 @@ if(PALEO_PYTHON3)
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
+                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
                        PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
+                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
   # #767：Python 闸门项此前会在源码树留下字节码（tools/__pycache__/…、
   # tests/__pycache__/…）——ctest 跑完工作树即脏（git status 噪音），且跨平台
@@ -430,7 +530,7 @@ if(PALEO_PYTHON3)
       qgis_versions qgis_versions_selftest
       qgis_resources_selftest env_redset_validate env_redset_selftest
       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-      role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest)
+      role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest)
   set_tests_properties(${_paleo_py_gates}
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
 endif()

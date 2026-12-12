@@ -69,7 +69,9 @@ target_sources(paleo_ui PRIVATE src/ui/xxx.cpp)
 <a id="g2-新测试链接策略"></a>
 ## G2 新测试链接策略
 
-对象：相对基线**新增**的 `add_paleo_test(...)`，以及既有测试**新加上**的重库链接。
+对象：相对基线**新增**的 `add_paleo_test(...)` / `add_paleo_test_batch(...)`，
+以及既有测试**新加上**的重库链接。`add_paleo_test_batch` 的 `TESTS` 列表在
+Gate 内逐项展开；runner target 名本身不是测试，重链归因到每个逻辑 ctest。
 
 - LIBS 含裸 `paleo_ui` 或 `paleo_core` → NOTE。省略 `LIBS` 的旧式单参调用按
   `add_paleo_test` 默认值算 `paleo_core`（`cmake/paleo-test-infra.cmake`）。
@@ -83,6 +85,14 @@ G2 豁免写法（`add_paleo_test` 同行尾、调用体内或紧邻上方注释
 add_paleo_test(tst_xxx LIBS paleo_ui)
 add_paleo_test(tst_yyy)  # paleo_core_link_reason: <为何必须伞式 paleo_core>
 ```
+
+## 测试模块归属（#980）
+
+`test_modules` / `test_modules_selftest` 维护 `tests/test-modules.json`：
+`MODULE` 显式归属优先，旧式调用暂按首个 `paleo_<module>` 链接库推导；
+`add_paleo_test_batch` 的 `TESTS` 与单测使用同一份 owner 清单。清单要求
+每个测试只有一个 owner，同模块条件分支重复注册会去重，跨模块冲突即红。
+`verify-*.cmake` 自检夹具里的合成 `add_paleo_test` 文本不算注册。
 
 <a id="g3-口径"></a>
 ## G3 口径

@@ -1,12 +1,13 @@
 // tst_perf_segyindex — wave/io-perf-cache D2.9/D2.10：并行扫描等价性与
 // 缓存命中性能预算。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/perffixtures.h"
 #include "io/segyindexstore.h"
 #include "io/segyreader.h"
-#include "perfbudget_relax.h"
-#include "segydiskcachebudget.h"
+#include "../perfbudget_relax.h"
+#include "../segydiskcachebudget.h"
 
 #include <QDir>
 #include <QTemporaryDir>
@@ -212,5 +213,5 @@ void PerfSegyIndexTests::identityHelpers()
   QVERIFY(!SegyIndexStore::prefixFingerprintOf(sgy, 0).isEmpty() == false);
 }
 
-QTEST_MAIN(PerfSegyIndexTests)
+PALEO_QTEST_MAIN(PerfSegyIndexTests)
 #include "tst_perf_segyindex.moc"

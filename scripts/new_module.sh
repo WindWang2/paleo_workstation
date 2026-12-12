@@ -20,7 +20,7 @@ NAME=${1:-}; LAYER=${2:-}; TARGET=${3:-}
 [ -n "$NAME" ] && [ -n "$LAYER" ] || { sed -n '2,14p' "$0" >&2; exit 2; }
 [[ "$NAME" =~ ^[a-z][a-z0-9_]*$ ]] || { echo "FAIL 模块名须匹配 ^[a-z][a-z0-9_]*\$：$NAME" >&2; exit 2; }
 [ -d "src/$NAME" ] && { echo "FAIL src/$NAME 已存在" >&2; exit 2; }
-[ -e "tests/tst_$NAME.cpp" ] && { echo "FAIL tests/tst_$NAME.cpp 已存在" >&2; exit 2; }
+[ -e "tests/$NAME/tst_$NAME.cpp" ] && { echo "FAIL tests/$NAME/tst_$NAME.cpp 已存在" >&2; exit 2; }
 
 VOCAB=tools/layering_vocab.json
 [ -f "$VOCAB" ] || { echo "FAIL 缺 $VOCAB" >&2; exit 2; }
@@ -80,11 +80,13 @@ QString describe() { return QStringLiteral("$NAME"); }
 } // namespace paleo::${NAME}
 EOF
 
-# 测试骨架（最小链接集 = 本模块库；跑 tools/check_layering.py 应全绿）
-cat > "tests/tst_$NAME.cpp" <<EOF
+# 测试骨架（#980：模块目录 + 显式 MODULE；PALEO_QTEST_* 后续可进合并 runner）
+mkdir -p "tests/$NAME"
+cat > "tests/$NAME/tst_$NAME.cpp" <<EOF
 #include <QtTest>
 
-#include "../src/$NAME/$NAME.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../../src/$NAME/$NAME.h"
 
 class Test${NAME^} : public QObject
 {
@@ -96,26 +98,21 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  QCoreApplication app(argc, argv); // 纯数据/功能层无需 QGIS init（按层裁）
-  Test${NAME^} tc;
-  return QTest::qExec(&tc, argc, argv);
-}
-
+PALEO_QTEST_GUILESS_MAIN(Test${NAME^})
 #include "tst_$NAME.moc"
 EOF
 
 TARGET=${TARGET:-paleo_$NAME}
-echo "  .. 生成 src/$NAME/{$NAME.h,$NAME.cpp} + tests/tst_$NAME.cpp"
+echo "  .. 生成 src/$NAME/{$NAME.h,$NAME.cpp} + tests/$NAME/tst_$NAME.cpp"
 cat <<EOF
 
 == 接线片段（粘进 cmake/extra-<wave>.cmake；新方向单行注册，合并保留双方行）==
 target_sources($TARGET PRIVATE
   src/$NAME/$NAME.cpp)
-add_paleo_test(tst_$NAME)                                   # 伞式全链接
-# 或最小链接集（链接瘦身，devex T1）：
-# add_paleo_test(tst_$NAME LIBS $TARGET)
+add_paleo_test(tst_$NAME
+  SOURCES tests/$NAME/tst_$NAME.cpp
+  LIBS $TARGET
+  MODULE $NAME)
 
 == 自检 ==
   python3 tools/check_layering.py --strict   # 词表已同步，应绿

@@ -1,12 +1,13 @@
 // tst_perf_las — wave/io-perf-cache D1.4-D1.9：LAS 快解析性能、区间查询、
 // 错误分类、大文件防护、空曲线策略、别名归一。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cmath>
 
 #include "io/lasalias.h"
 #include "io/lasparser.h"
 #include "io/perffixtures.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QFile>
 #include <QTemporaryDir>
@@ -728,5 +729,5 @@ void PerfLasTests::parseDepthRangeChunkBoundaryStress()
   }
 }
 
-QTEST_MAIN(PerfLasTests)
+PALEO_QTEST_MAIN(PerfLasTests)
 #include "tst_perf_las.moc"

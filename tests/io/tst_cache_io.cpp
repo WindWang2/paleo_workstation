@@ -1,6 +1,7 @@
 // tst_cache_io — wave/io-perf-cache D7：编码检测/路径规范化/部分读/临时文件
 // 卫生/文件锁/流式解析。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/encodingdetect.h"
 #include "io/pathcanon.h"
@@ -542,5 +543,5 @@ void CacheIoTests::sweepNoOpOnCleanDir()
   QVERIFY(QFile::exists(plain));
 }
 
-QTEST_MAIN(CacheIoTests)
+PALEO_QTEST_MAIN(CacheIoTests)
 #include "tst_cache_io.moc"

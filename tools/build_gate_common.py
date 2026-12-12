@@ -24,7 +24,7 @@ BARE_UI = "paleo_ui"
 SEISMIC_TARGET = "paleo_ui_seismic"
 # G3 口径：\bpaleo_ui\b 精确匹配，排除 paleo_ui_*（paleo_ui_deps / paleo_ui_seismic …）
 HEAVY_LIBS = ("paleo_ui", "paleo_core")
-KEYWORDS = {"LIBS", "SOURCES", "MODULE"}
+KEYWORDS = {"LIBS", "SOURCES", "MODULE", "TESTS"}
 
 
 # ---------------------------------------------------------------- cmake 文本
@@ -190,13 +190,12 @@ def _parse_cmake_text(rel, text, snap):
                 {"target": target, "cmake": rel, "line": ln,
                  "reasons": _reasons_near(comments, [ln], call_start=sl)})
 
-    for name, body, sl, el, end_off in iter_calls(code, ["add_paleo_test"]):
+    for name, body, sl, el, end_off in iter_calls(code, ["add_paleo_test", "add_paleo_test_batch"]):
         toks = body.split()
         if not toks:
             continue
-        tname = toks[0]
-        if not re.fullmatch(r"[A-Za-z0-9_.+-]+", tname) or tname.startswith("$"):
-            continue
+        fields = _parse_fields(toks[1:])
+        test_names = [toks[0]] if name == "add_paleo_test" else fields["TESTS"]
         libs, implicit = _parse_libs(toks[1:])
         # 同行尾注释（原始行）+ 调用覆盖行 + 上方连续注释
         trailing = ""
@@ -208,26 +207,30 @@ def _parse_cmake_text(rel, text, snap):
             m = REASON_RE.search(trailing)
             if m and m.group(2).strip():
                 reasons.setdefault(m.group(1), m.group(2).strip())
-        snap.tests.setdefault(tname, []).append(
-            {"libs": libs, "implicit_core": implicit, "cmake": rel, "line": sl,
-             "reasons": reasons})
+        for tname in test_names:
+            if not re.fullmatch(r"[A-Za-z0-9_.+-]+", tname) or tname.startswith("$"):
+                continue
+            snap.tests.setdefault(tname, []).append(
+                {"libs": libs, "implicit_core": implicit, "cmake": rel, "line": sl,
+                 "reasons": reasons})
 
 
-def _parse_libs(toks):
-    libs = []
-    implicit = True
+def _parse_fields(toks):
+    fields = {key: [] for key in KEYWORDS}
     mode = None
     for t in toks:
         if t in KEYWORDS:
             mode = t
-            if t == "LIBS":
-                implicit = False
             continue
-        if mode == "LIBS":
-            libs.append(t)
-    if not libs:
-        implicit = True
-    return libs, implicit
+        if mode:
+            fields[mode].append(t)
+    return fields
+
+
+def _parse_libs(toks):
+    fields = _parse_fields(toks)
+    libs = fields["LIBS"]
+    return libs, not libs
 
 
 def snapshot_from_worktree(root):

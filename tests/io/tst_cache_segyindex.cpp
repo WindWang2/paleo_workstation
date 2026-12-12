@@ -3,6 +3,7 @@
 // P2/#1026（v6）：统一边界审计的伪造 payload 回归（越过 CRC 直达解码/
 // 审计分支）、载荷越界、checkpoint 越尾、变道长布局往返。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/cachecore.h"
 #include "io/perffixtures.h"
@@ -1126,5 +1127,5 @@ void CacheSegyIndexTests::variableLayoutIndexRoundtrip()
   QCOMPARE(int(line.first().samples.size()), 12); // 短道按其真实 ns 解码
 }
 
-QTEST_MAIN(CacheSegyIndexTests)
+PALEO_QTEST_MAIN(CacheSegyIndexTests)
 #include "tst_cache_segyindex.moc"

@@ -18,6 +18,8 @@
 # #982（2026-12-12）：realizationworkflow 五处图层声明同构模式收进
 # declareRealizationLayer（顺带修吞错），file 1385→1366、deriveAllStatisticsAsync
 # 348→339、deriveStatistics 226→217、differenceOfMeansAsync 263→253（均仍超，只下调）。
+# #986（2026-12-12）：local_direction/surfer/cartographic 的手写 initAlgorithm
+# 收进单一 spec 投影，localdirectionalgorithm.cpp file 1515→1382（仍超，只下调）。
 # 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
 # 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
 # 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
@@ -175,7 +177,7 @@ src/algorithms/paleoalgorithms.cpp:fn:processAlgorithm:620
 src/algorithms/singlefactor/contouravoidance.cpp:fn:avoidContourBuffers:209
 src/algorithms/singlefactor/fieldcontours.cpp:file:1305
 src/algorithms/singlefactor/fieldcontours.cpp:fn:buildMesh:203
-src/algorithms/singlefactor/localdirectionalgorithm.cpp:file:1515
+src/algorithms/singlefactor/localdirectionalgorithm.cpp:file:1382
 src/algorithms/singlefactor/localdirectionalgorithm.cpp:fn:processAlgorithm:325
 src/algorithms/singlefactor/localidw.cpp:file:1303
 src/algorithms/singlefactor/localidw.cpp:fn:evaluateBatch:442

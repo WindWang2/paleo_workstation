@@ -58,6 +58,7 @@
 #include "../qgis/qgislayoutservice.h"
 #include "../workflow/workflows.h"
 #include "../workflow/wellsitingworkflow.h"
+#include "../workflow/surfacegridding.h" // #973 批2：网格化/面运算共享编排
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
 #include "../services/projectdata.h"
 #include "../workflow/mappingworkflow.h"
@@ -302,7 +303,6 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
         m_import->catalog(), m_projectDir));
   });
 
-  // Workflow orchestrators — thin bindings over the services above.
   // Layout service rides the service-owned QgsProject (eager — valid already).
   m_layoutSvc = new QgisLayoutService(m_projectSvc->project(), this);
 
@@ -377,7 +377,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   m_compositionWf = new CompositionWorkflow(m_procSvc, m_layerSvc, this);
   m_compositionWf->setTaskService(m_taskSvc); // facies-ux 1：相多边形转换进任务中心
   m_validationWf = new ValidationWorkflow(m_layerSvc, m_store, this);
-  m_validationWf->setTaskService(m_taskSvc);
+  m_validationWf->setTaskService(m_taskSvc); m_griddingWf = new SurfaceGriddingWorkflow(m_layerSvc, this); // #973 批2 共享编排
 
   // 方向34：井网辅助编排。约束/断层避让面经 provider 注入（随工程打开
   // 刷新）；planned 计划井入 catalog（entityType=="planned"）。

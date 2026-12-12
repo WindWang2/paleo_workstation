@@ -39,6 +39,7 @@ void TestAppContextDrain::serviceGraphBuildsWithoutMainWindow()
   QVERIFY(ctx.constraintWf());
   QVERIFY(ctx.compositionWf());
   QVERIFY(ctx.validationWf());
+  QVERIFY(ctx.griddingWf()); // #973 批2：网格化/面运算共享编排由组装根持有
   QVERIFY(ctx.mappingWorkbench());
   QVERIFY(ctx.versionStore());
   QVERIFY(ctx.versionCtl());

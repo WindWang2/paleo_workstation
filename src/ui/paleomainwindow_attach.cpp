@@ -137,11 +137,10 @@ struct HorizonInspectResult
 };
 
 // 网格化结果/等厚栅格的 manifest 声明 + 实例化（rasterReady 排队回 GUI 后执行）。
-void declareGriddedRaster(PaleoMainWindow *win, QgisLayerService *layerSvc,
+void declareGriddedRaster(QgisLayerService *layerSvc,
                           const QString &layerId, const QString &source, const QString &title,
                           const QString &horizon)
 {
-  Q_UNUSED(win);
   LayerDeclaration decl;
   decl.layerId = layerId;
   decl.horizon = horizon;
@@ -165,39 +164,17 @@ void declareGriddedRaster(PaleoMainWindow *win, QgisLayerService *layerSvc,
                               QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
 }
 
-// #481 P3-9：网格化与面运算共用一只 workflow（挂窗下、objectName 寻址复用，
-// 信号连接只在首建时打一次）。旧路径每条命令 new 一只挂 win 下不复用——
-// 实例随使用次数线性累积；workflow 自身无逐次运行态（成员只有 catalog/
-// 工程目录/屏障源绑定，逐命令重设），复用行为守恒。
-SurfaceGriddingWorkflow *sharedGriddingWorkflow(PaleoMainWindow *win,
-                                                QgisLayerService *layerSvc)
-{
-  if (auto *existing =
-          win->findChild<SurfaceGriddingWorkflow *>(QStringLiteral("paleoGriddingWorkflow")))
-    return existing;
-  auto *wf = new SurfaceGriddingWorkflow(layerSvc, win);
-  wf->setObjectName(QStringLiteral("paleoGriddingWorkflow"));
-  QObject::connect(wf, &SurfaceGriddingWorkflow::rasterReady, win,
-                   [win, layerSvc](const QString &layerId, const QString &source,
-                                   const QString &title, const QString &horizon)
-                   { declareGriddedRaster(win, layerSvc, layerId, source, title, horizon); });
-  QObject::connect(wf, &SurfaceGriddingWorkflow::griddingFailed, win,
-                   [win](const QString &, const QString &error)
-                   {
-                     QgsMessageLog::logMessage(error, QStringLiteral("Paleo"),
-                                               Qgis::MessageLevel::Warning);
-                     win->statusBar()->showMessage(error, 10000);
-                   });
-  return wf;
-}
+// #973 批2：网格化/面运算共用的一只 workflow 归组装根（setGriddingWorkflow
+// 注入，objectName+findChild 寻址复用已删）；workflow 无逐次运行态，复用
+// 行为守恒。rasterReady/griddingFailed 壳接线在 setter 一次性打好。
 
 // 参数表 + 网格化任务。调用方已完成勘察；本函数不再读文件。
-void promptAndStartHorizonGrid(const QPointer<PaleoMainWindow> &win, DataCatalog *catalog,
-                               const QString &projectDir, PaleoTaskService *taskSvc,
-                               QgisLayerService *layerSvc, const QString &constraintGpkg,
-                               const QString &horizonName, const QByteArray &text,
+void promptAndStartHorizonGrid(const QPointer<PaleoMainWindow> &win, SurfaceGriddingWorkflow *wf,
+                               DataCatalog *catalog, const QString &projectDir, PaleoTaskService *taskSvc,
+                               const QString &constraintGpkg, const QString &horizonName, const QByteArray &text,
                                const SurfaceGriddingWorkflow::Inspect &ctxIn)
 {
+  // wf 由 runHorizonGridding 保证非空（未注入的明确失败在入口已报）。
   if (!win)
     return;
   PaleoGriddingDialog::RequestContext ctx;
@@ -227,7 +204,6 @@ void promptAndStartHorizonGrid(const QPointer<PaleoMainWindow> &win, DataCatalog
   if (!PaleoGriddingDialog::prompt(win, ctx, &req) || !win)
     return;
 
-  auto *wf = sharedGriddingWorkflow(win, layerSvc);
   wf->setCatalog(catalog, projectDir);
   wf->setBarrierSource(constraintGpkg);
 
@@ -286,10 +262,15 @@ void promptAndStartHorizonGrid(const QPointer<PaleoMainWindow> &win, DataCatalog
   }
 }
 
-void runHorizonGridding(PaleoMainWindow *win, DataCatalog *catalog, const QString &projectDir,
-                        PaleoTaskService *taskSvc, QgisLayerService *layerSvc,
+void runHorizonGridding(PaleoMainWindow *win, SurfaceGriddingWorkflow *wf, DataCatalog *catalog,
+                        const QString &projectDir, PaleoTaskService *taskSvc,
                         const QString &constraintGpkg, const QString &assetId)
 {
+  if (!wf) // #973 批2：未注入明确失败（组装根装配缺口），不再隐式自建
+  {
+    win->statusBar()->showMessage(QObject::tr("网格化服务未注入，无法启动网格化"), 8000);
+    return;
+  }
   QString displayName;
   QString src;
   if (!locateHorizonAsset(win, catalog, projectDir, assetId, &displayName, &src))
@@ -313,7 +294,7 @@ void runHorizonGridding(PaleoMainWindow *win, DataCatalog *catalog, const QStrin
                            QObject::tr("层位 %1：%2").arg(displayName, ctx.error));
       return;
     }
-    promptAndStartHorizonGrid(win, catalog, projectDir, taskSvc, layerSvc, constraintGpkg,
+    promptAndStartHorizonGrid(win, wf, catalog, projectDir, taskSvc, constraintGpkg,
                                displayName, text, ctx);
     return;
   }
@@ -343,7 +324,7 @@ void runHorizonGridding(PaleoMainWindow *win, DataCatalog *catalog, const QStrin
   const QPointer<PaleoMainWindow> alive(win);
   const QPointer<PaleoTask> taskPtr(task);
   const auto once = std::make_shared<bool>(false);
-  const auto deliver = [alive, taskPtr, once, bag, catalog, projectDir, taskSvc, layerSvc,
+  const auto deliver = [alive, taskPtr, once, bag, wf, catalog, projectDir, taskSvc,
                         constraintGpkg, displayName]() {
     if (!alive || !taskPtr || *once)
       return;
@@ -359,7 +340,7 @@ void runHorizonGridding(PaleoMainWindow *win, DataCatalog *catalog, const QStrin
                                          : QObject::tr("层位 %1：%2").arg(displayName, err));
       return;
     }
-    promptAndStartHorizonGrid(alive, catalog, projectDir, taskSvc, layerSvc, constraintGpkg,
+    promptAndStartHorizonGrid(alive, wf, catalog, projectDir, taskSvc, constraintGpkg,
                                displayName, bag->text, bag->inspect);
   };
   // 小文件可能在 connect 之前跑完；终态再排队一次，once 挡住双弹窗。
@@ -369,9 +350,14 @@ void runHorizonGridding(PaleoMainWindow *win, DataCatalog *catalog, const QStrin
 }
 
 // 图层树「面运算（等厚/体积）」：声明栅格两两组合 → 等厚 + 体积报告。
-void runSurfaceOps(PaleoMainWindow *win, QgisLayerService *layerSvc, DataCatalog *catalog, SelectionContext *selection,
-                   const QString &projectDir)
+void runSurfaceOps(PaleoMainWindow *win, SurfaceGriddingWorkflow *wf, QgisLayerService *layerSvc,
+                   DataCatalog *catalog, SelectionContext *selection, const QString &projectDir)
 {
+  if (!wf) // #973 批2：未注入明确失败（组装根装配缺口），不再隐式自建
+  {
+    win->statusBar()->showMessage(QObject::tr("网格化服务未注入，无法运行面运算"), 8000);
+    return;
+  }
   QVector<LayerDeclaration> decls;
   QString readErr;
   if (!layerSvc || !layerSvc->tryDeclared(&decls, &readErr))
@@ -388,7 +374,6 @@ void runSurfaceOps(PaleoMainWindow *win, QgisLayerService *layerSvc, DataCatalog
   if (!PaleoGriddingDialog::promptIsopach(win, candidates, &sel))
     return;
 
-  auto *wf = sharedGriddingWorkflow(win, layerSvc);
   wf->setCatalog(catalog, projectDir);
 
   const QString label = QStringLiteral("%1–%2")
@@ -474,6 +459,31 @@ void PaleoMainWindow::setSharedServices(PreviewDocService *previewDoc,
 void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController *controller)
 {
   m_storageGovernance = controller;
+}
+
+void PaleoMainWindow::setGriddingWorkflow(SurfaceGriddingWorkflow *workflow)
+{
+  // #973 批2：接线只在本 setter 打一次。重复注入先摘旧实例发往本窗的
+  // 全部接线再重接（防御双连；生产/测试装配只调一次）。
+  if (m_griddingWf == workflow)
+    return;
+  if (m_griddingWf)
+    m_griddingWf->disconnect(this);
+  m_griddingWf = workflow;
+  if (!m_griddingWf)
+    return;
+  QgisLayerService *layerSvc = m_layerSvc;
+  connect(m_griddingWf, &SurfaceGriddingWorkflow::rasterReady, this,
+          [layerSvc](const QString &layerId, const QString &source,
+                     const QString &title, const QString &horizon)
+          { declareGriddedRaster(layerSvc, layerId, source, title, horizon); });
+  connect(m_griddingWf, &SurfaceGriddingWorkflow::griddingFailed, this,
+          [this](const QString &, const QString &error)
+          {
+            QgsMessageLog::logMessage(error, QStringLiteral("Paleo"),
+                                      Qgis::MessageLevel::Warning);
+            statusBar()->showMessage(error, 10000);
+          });
 }
 
 QAction *PaleoMainWindow::registerProjectGateAction(QAction *action)
@@ -764,8 +774,8 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                 return;
               }
               const QString gpkg = m_projectStore ? m_projectStore->gpkgPath() : QString();
-              runHorizonGridding(this, catalog, projectDir,
-                                 taskSvc, m_layerSvc, gpkg, assetId);
+              runHorizonGridding(this, m_griddingWf, catalog, projectDir,
+                                 taskSvc, gpkg, assetId);
             });
     // 方向 47：集合树的成员/统计叶节点 → 同上图通道（图签文案同源）。
     connect(dataPage->listPanel(), &DataListPanel::realizationMemberRequested, this,
@@ -803,7 +813,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                   statusBar()->showMessage(tr("面运算需要已打开的工程与图层声明"));
                   return;
                 }
-                runSurfaceOps(this, m_layerSvc, catalog, m_selection,
+                runSurfaceOps(this, m_griddingWf, m_layerSvc, catalog, m_selection,
                               projectDir);
               });
   }

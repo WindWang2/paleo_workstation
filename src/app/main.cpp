@@ -389,9 +389,9 @@ int main(int argc, char *argv[])
   // dock、3D 浏览共用同一任务面与缓存，不再自建重复缓存与剖面两库（第二批）。
   window.setSharedServices(ctx.previewDoc(), ctx.seismicTaskSvc(), ctx.petroPhysSvc(),
                            ctx.wellSectionStore(), ctx.wellSectionFaultStore()); window.setStorageGovernanceController(ctx.storageGovernance());
-  window.attachWorkflows(ctx.predictionWf(), ctx.constraintWf(),
-                         ctx.compositionWf(), ctx.validationWf(), ctx.importSvc(),
-                         ctx.seismicLink(), ctx.processingSvc(), ctx.store(),
+  window.setGriddingWorkflow(ctx.griddingWf()); // #973 批2：网格化/面运算共享编排（同批1 装配序，先于 attachWorkflows）
+  window.attachWorkflows(ctx.predictionWf(), ctx.constraintWf(), ctx.compositionWf(), ctx.validationWf(),
+                         ctx.importSvc(), ctx.seismicLink(), ctx.processingSvc(), ctx.store(),
                          ctx.editingSvc(), ctx.layoutSvc(), ctx.taskSvc());
   // goal/time-depth-velocity：层树深度域转换入口（壳接线在 AppContext 绑定
   // catalog 之后重绑生效——rebind 随工程打开）。

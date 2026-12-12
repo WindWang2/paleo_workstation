@@ -68,7 +68,7 @@ QVariantMap MappingWorkbench::consistencyImpl(const QString &layerId,
                                               const QString &counterpartId,
                                               bool background) {
   const auto d = declaration(layerId);
-  if (!ready(d.horizon, error))
+  if (!readyForAnalysisResult(d.horizon, error))
     return {};
   const auto candidates = consistencyCandidates(d.horizon);
   QString selectedFamily;

@@ -459,22 +459,20 @@ CatalogVersion DataCatalog::versionById(const QString &id) const
   return row >= 0 ? m_versions.at(row) : CatalogVersion();
 }
 
-paleo::strat::UnitSelection analysisResultUnitSelection(const DataCatalog *catalog,
-    const CatalogVersion &version, bool *inconsistent)
+AnalysisUnitLineage analysisResultUnitLineage(const DataCatalog *catalog,
+    const CatalogVersion &version, paleo::strat::UnitSelection *unit)
 {
-  if (inconsistent) *inconsistent = false;
+  if (unit) *unit = {};
   if (!catalog || version.id.isEmpty())
-    return {};
+    return AnalysisUnitLineage::BrokenLineage;
 
   paleo::strat::UnitSelection resolved;
   QSet<QString> seen{version.id};
   QStringList pending;
   CatalogVersion current = version;
   for (;;) {
-    if (paleo::strat::isRetiredAnalysisResult(current.extra)) {
-      if (inconsistent) *inconsistent = true;
-      return {};
-    }
+    if (paleo::strat::isRetiredAnalysisResult(current.extra))
+      return AnalysisUnitLineage::RetiredLineage;
     auto field = current.extra.value("unitSelection");
     if (field.isNull() || (field.canConvert<QVariantMap>() && field.toMap().isEmpty()))
       field = current.extra.value("algorithm_parameters").toMap().value("unitSelection");
@@ -482,12 +480,12 @@ paleo::strat::UnitSelection analysisResultUnitSelection(const DataCatalog *catal
     // Empty maps occur in legacy products. An explicit scalar or array is a
     // malformed declaration and cannot be replaced by a parent's identity.
     if (!metadata.isEmpty() || (!field.isNull() && !field.canConvert<QVariantMap>())) {
-      const auto unit = paleo::strat::fromMap(metadata);
-      if (!unit.isValid() || (resolved.isValid() && resolved != unit)) {
-        if (inconsistent) *inconsistent = true;
-        return {};
-      }
-      if (!resolved.isValid()) resolved = unit;
+      const auto declared = paleo::strat::fromMap(metadata);
+      if (!declared.isValid())
+        return AnalysisUnitLineage::MalformedUnit;
+      if (resolved.isValid() && resolved != declared)
+        return AnalysisUnitLineage::ConflictingUnits;
+      if (!resolved.isValid()) resolved = declared;
     } else {
       for (auto it = current.parentVersionIds.crbegin(); it != current.parentVersionIds.crend(); ++it) {
         if (!seen.contains(*it)) {
@@ -496,9 +494,26 @@ paleo::strat::UnitSelection analysisResultUnitSelection(const DataCatalog *catal
         }
       }
     }
-    if (pending.isEmpty()) return resolved;
+    if (pending.isEmpty()) {
+      if (unit) *unit = resolved;
+      return resolved.isValid() ? AnalysisUnitLineage::Consistent
+                                : AnalysisUnitLineage::UnscopedLegacy;
+    }
     current = catalog->versionById(pending.takeLast());
+    if (current.id.isEmpty())
+      return AnalysisUnitLineage::BrokenLineage;
   }
+}
+
+paleo::strat::UnitSelection analysisResultUnitSelection(const DataCatalog *catalog,
+    const CatalogVersion &version, bool *inconsistent)
+{
+  paleo::strat::UnitSelection resolved;
+  const auto lineage = analysisResultUnitLineage(catalog, version, &resolved);
+  if (inconsistent)
+    *inconsistent = lineage != AnalysisUnitLineage::Consistent &&
+                    lineage != AnalysisUnitLineage::UnscopedLegacy;
+  return resolved;
 }
 
 bool resolveDerivedAnalysisUnit(const DataCatalog *catalog,

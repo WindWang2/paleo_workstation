@@ -3356,7 +3356,36 @@ private slots:
     auto unit=paleo::strat::makeSelection(scheme,paleo::strat::selectorOptions(scheme).front().intervalId);
     const auto key=paleo::strat::analysisLayerKey(unit);
     QVERIFY(f.work.createBlankMap(key,&error).isEmpty());
-    f.work.setAnalysisUnit(unit);const auto map=f.work.createBlankMap(key,&error);QVERIFY2(!map.isEmpty(),qPrintable(error));
+    f.work.setAnalysisUnit(unit);
+    // #972：工程已有已提交方案后，界线名不再能驱动新的正式分析成果；旧成果
+    // 仍可读取，但 schema/空白图/预测/单因素/等值线/编图等写入口必须在暂存或计算前拒绝。
+    error.clear();
+    QVERIFY(!f.work.saveFacies(QStringLiteral("D61"),FaciesCatalog::defaults(),&error));
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")),qPrintable(error));
+    error.clear();
+    QVERIFY(f.work.createBlankMap(QStringLiteral("D61"),&error).isEmpty());
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")),qPrintable(error));
+    error.clear();
+    QVERIFY(!f.work.predict(QStringLiteral("D61"),QStringLiteral("wells"),{QStringLiteral("A")},&error));
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")),qPrintable(error));
+    error.clear();
+    QVERIFY(!f.work.generateFactor(QStringLiteral("D61"),QStringLiteral("sand_ratio"),QVariantMap(),&error));
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")),qPrintable(error));
+    error.clear();
+    QVERIFY(!f.work.generateContours(QStringLiteral("D61"),QString(),10.,&error));
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")),qPrintable(error));
+    error.clear();
+    QVERIFY(f.work.compose(QStringLiteral("D61"),QStringList(),QVariantMap(),&error).isEmpty());
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")),qPrintable(error));
+    // 显式 legacy 兼容只覆盖约束/输入资产：同一工程里的约束导入仍可按界线名
+    // 归档（它不是正式分析成果）；若误进正式成果闸，record 会先拒绝这次导入。
+    const auto constraintFixtures = QFileInfo(QString::fromUtf8(__FILE__)).dir().filePath(
+        "fixtures/singlefactor/structural_synthetic");
+    error.clear();
+    QVERIFY2(f.work.importConstraints(QStringLiteral("D61"), constraintFixtures + "/directions.shp",
+                                      QStringLiteral("auto"), &error), qPrintable(error));
+    error.clear();
+    const auto map=f.work.createBlankMap(key,&error);QVERIFY2(!map.isEmpty(),qPrintable(error));
     const auto version=f.work.versionForLayer(map);QCOMPARE(paleo::strat::fromMap(version.extra.value("unitSelection").toMap()),unit);
     QCOMPARE(syncAnalysisResults(&f.catalog,f.dir.path()),QString());
     std::vector<paleo::data::SubIntervalResultBinding> results;QVERIFY(ds.listSubIntervalResults(scheme.id,{},results,detail));
@@ -6294,6 +6323,27 @@ private slots:
     QVERIFY(error.contains(QStringLiteral("层段不一致")));
     QVERIFY(f.work.assignClusterFacies(mixedLayer, patchId, false, code, &error).isEmpty());
     QVERIFY(error.contains(QStringLiteral("层段不一致")));
+
+    // #972：工程已有方案后，完全无单元身份的旧界线名聚类面保持只读兼容，
+    // 不能再驱动井赋相/人工解释等新成果；拒绝发生在预览计算与暂存前。
+    const auto legacyRaster = registrar.stage("seismic_clusters", "legacy clusters", "legacy.tif", &error);
+    QVERIFY(legacyRaster.isValid());
+    QVERIFY(QFile::copy(raster.absolutePath, legacyRaster.absolutePath));
+    QVERIFY(registrar.commit(legacyRaster, {}, "fixture",
+        {{"kind","seismic_clusters"},{"horizon","D61"}}, &error));
+    const auto legacyPatches = registrar.stage("seismic_cluster_patches", "legacy patches", "legacy.gpkg", &error);
+    QVERIFY(legacyPatches.isValid());
+    QVERIFY(QFile::copy(patches.absolutePath, legacyPatches.absolutePath));
+    QVERIFY(registrar.commit(legacyPatches, {legacyRaster.versionId}, "fixture",
+        {{"kind","seismic_cluster_patches"},{"horizon","D61"},
+         {"cluster_raster_version",legacyRaster.versionId}}, &error));
+    const auto legacyLayer = "product." + legacyPatches.versionId;
+    error.clear();
+    QVERIFY(f.work.clusterWellSources(legacyLayer, &error).isEmpty());
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")), qPrintable(error));
+    error.clear();
+    QVERIFY(f.work.assignClusterFacies(legacyLayer, patchId, false, code, &error).isEmpty());
+    QVERIFY2(error.contains(QStringLiteral("分析层段键")), qPrintable(error));
 
     QVERIFY(f.catalog.updateVersionExtra(patches.versionId, "stale", true, &error));
     QVERIFY(f.work.clusterWellSources(layer, &error).isEmpty());

@@ -32,7 +32,7 @@ void fail(QString *error, const QString &text) {
 bool MappingWorkbench::preparePolygonize(const QString &id, PolygonizeJob *job,
                                          QString *error) {
   const auto d = declaration(id);
-  if (!ready(d.horizon, error))
+  if (!readyForAnalysisResult(d.horizon, error))
     return false;
   if (d.type != "raster") {
     fail(error, tr("栅格转面需要选择相栅格"));

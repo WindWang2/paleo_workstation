@@ -8,6 +8,27 @@
 class DataCatalog;
 struct CatalogVersion;
 
+// Detailed lineage state behind a version's analysis-unit identity.
+// Consistent/UnscopedLegacy are the only states that may participate in a new
+// formal result; the remaining states distinguish true unit conflicts from
+// retired input and structural metadata damage instead of collapsing all of
+// them into one opaque "inconsistent" flag.
+enum class AnalysisUnitLineage {
+  Consistent,
+  UnscopedLegacy,
+  ConflictingUnits,
+  MalformedUnit,
+  RetiredLineage,
+  BrokenLineage,
+};
+
+// Resolve a version's explicit unit, or the common unit of its immutable
+// parents, and report the precise lineage state. An explicit valid declaration
+// remains authoritative for that version (matching the historical resolver),
+// while inherited declarations are walked through immutable parent links.
+AnalysisUnitLineage analysisResultUnitLineage(const DataCatalog *catalog,
+    const CatalogVersion &version, paleo::strat::UnitSelection *unit = nullptr);
+
 // Resolve a version's explicit unit, or the common unit of its immutable parents.
 // An empty result with inconsistent set distinguishes conflicting or malformed
 // evidence from a legacy version with no registered unit.

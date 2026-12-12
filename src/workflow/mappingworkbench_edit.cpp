@@ -124,7 +124,7 @@ QString MappingWorkbench::copyForEditing(const QString &id,
   // 输入快照、版本登记和工作副本都可能同步上图；整个编辑转换保留视图。
   QScopedValueRollback<bool> preserveView(m_preserveEditingView, true);
   auto d = declaration(id);
-  if (!ready(d.horizon, error))
+  if (!readyForAnalysisResult(d.horizon, error))
     return {};
   if (d.type != "vector") {
     fail(error, tr("请先将相栅格转为矢量面，再创建编辑副本"));
@@ -304,7 +304,7 @@ bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &
     return false;
   }
   const auto d = declaration(id);
-  if (!ready(d.horizon, error))
+  if (!readyForAnalysisResult(d.horizon, error))
     return false;
   auto *layer =
       qobject_cast<QgsVectorLayer *>(m_layers->instantiate(id, error));

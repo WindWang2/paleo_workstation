@@ -70,7 +70,7 @@ QString filePath(const QString &source) { return source.section('|', 0, 0); }
 bool MappingWorkbench::prepareCompose(const QString &h, const QStringList &ids,
                                       const QVariantMap &params,
                                       ComposeJob &job, QString *error) {
-  if (!ready(h, error))
+  if (!readyForAnalysisResult(h, error))
     return false;
   if (QSet<QString>(ids.cbegin(), ids.cend()).size() != ids.size()) {
     fail(error, tr("编图输入不能重复，请检查优先级列表")); return false;

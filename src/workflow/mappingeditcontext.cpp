@@ -65,7 +65,7 @@ bool MappingWorkbench::needsEditEvidence(const QString &layerId) const {
 }
 
 bool MappingWorkbench::setEditEvidence(const QString &horizon, const QVariantMap &context, QString *error) {
-  if (!ready(horizon, error))
+  if (!readyForAnalysisResult(horizon, error))
     return false;
   auto reject = [error](const QString &message) {
     if (error)
@@ -429,7 +429,7 @@ void MappingWorkbench::onBackgroundExplanationReady(const MappingExplanationResu
 }
 
 QString MappingWorkbench::createBlankMap(const QString &horizon, QString *error, const QVariantMap &boundary) {
-  if (!ready(horizon, error))
+  if (!readyForAnalysisResult(horizon, error))
     return {};
   QVariantList schema;
   if (!FaciesTaxonomy::normalize(facies(horizon), &schema, error))

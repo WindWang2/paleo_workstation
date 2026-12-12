@@ -521,7 +521,7 @@ bool MappingWorkbench::saveFacies(const QString &h, const QVariantList &items,
 }
 bool MappingWorkbench::saveFaciesForUnit(const QString &h, const QVariantList &items,
                                          const paleo::strat::UnitSelection &unit, QString *error) {
-  if (!ready(h, error, &unit))
+  if (!readyForAnalysisResult(h, error, &unit))
     return false;
   if (items.isEmpty() || items.size() > 32) {
     fail(error, tr("每个层位需要 1–32 个相类别"));
@@ -742,7 +742,7 @@ QString MappingWorkbench::record(const QString &path, const QString &h,
                                  QString *error, const QString &suffix,
                                  const QString &assetKey,
                                  const DerivedFileFingerprint *fingerprint) {
-  if (!prepareRecordUnit(h, parents, extra, error))
+  if (!prepareRecordUnit(h, kind, parents, extra, error))
     return {};
   DataCatalog::BatchSave transaction(m_catalog);
   DerivedAssetRegistrar r(m_catalog, m_dir);
@@ -995,7 +995,7 @@ QVariantList MappingWorkbench::wellFormationUpdates(
 bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
                                       const QVariantMap &params,
                                       QString *error) {
-  if (!ready(h, error))
+  if (!readyForAnalysisResult(h, error))
     return false;
   if (!m_constraints) {
     fail(error, tr("约束工作流未绑定"));
@@ -1055,8 +1055,8 @@ bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
 }
 bool MappingWorkbench::generateContours(const QString &h, const QString &id,
                                         double interval, QString *error) {
-  if (!ready(h, error) || declaration(id).horizon != h) {
-    fail(error, tr("等值线输入必须属于当前层位"));
+  if (!readyForAnalysisResult(h, error) || declaration(id).horizon != h) {
+    if (error && error->isEmpty()) fail(error, tr("等值线输入必须属于当前层位"));
     return false;
   }
   if (!m_constraints) {

@@ -1,7 +1,8 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
-#include "../src/catalog/catalogindex.h"
-#include "../src/catalog/datacatalog.h"
+#include "../../src/catalog/catalogindex.h"
+#include "../../src/catalog/datacatalog.h"
 
 class TestCatalogCatalogIndex : public QObject
 {
@@ -246,5 +247,5 @@ void TestCatalogCatalogIndex::verifyAgainstFlagsEntitiesByTypeDrift()
   QCOMPARE(index.entityCountByType(QStringLiteral("fault")), 1);
 }
 
-QTEST_GUILESS_MAIN(TestCatalogCatalogIndex)
+PALEO_QTEST_GUILESS_MAIN(TestCatalogCatalogIndex)
 #include "tst_catalog_catalogindex.moc"

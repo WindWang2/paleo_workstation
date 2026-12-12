@@ -206,8 +206,8 @@ add_paleo_test(tst_layoutpersistence LIBS paleo_qgis) # 方向25：布局随工�
 add_paleo_test(tst_layouttemplatelibrary LIBS paleo_workflow) # 方向25：模板库（qpt→catalog 版本 + 库表）
 add_paleo_test(tst_horizonbatchexport LIBS paleo_workflow) # 方向25：按层位组批量出图 + catalog 登记
 # ---- wave/data-foundation ----
-add_paleo_test(tst_catalog LIBS paleo_store)
-add_paleo_test(tst_catalogroles LIBS paleo_store)   # 方向92：角色词表单源
+# tst_catalog / tst_catalogroles 已并入 #980 第二批 tst_catalog_store_batch
+#（cmake/extra-catalog-sqlite.cmake），ctest 逻辑名不变。
 add_paleo_test(tst_projectparsers LIBS paleo_io_parse)
 target_compile_definitions(tst_projectparsers PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -417,7 +417,8 @@ add_paleo_test(tst_commitcoord LIBS paleo_store)    # commitAll 记档生命周�
 add_paleo_test(tst_entityview LIBS paleo_store)
 
 # ---- data/catalog-integrity（goal/core-deepening A-R1：装载/保存契约） ----
-add_paleo_test(tst_catalog_integrity LIBS paleo_store)  # 格架保存失败回滚/坏段行序号吸收/JSON 列损坏告警/extra 保留字
+# tst_catalog_integrity 已并入 #980 第二批 tst_catalog_store_batch
+#（cmake/extra-catalog-sqlite.cmake），ctest 逻辑名不变。
 
 # ---- wave4/runtime-resilience ----
 # 崩溃本地转储（§38 留白按本地优先落地）+ 外链源重定位恢复路径。

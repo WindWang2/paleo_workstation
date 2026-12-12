@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QElapsedTimer>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -13,9 +14,9 @@
 #include <QSqlQuery>
 #include <ogr_api.h>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/catalog/purgelease.h"
-#include "perfbudget_relax.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/catalog/purgelease.h"
+#include "../perfbudget_relax.h"
 
 #include <algorithm>
 #include <functional>
@@ -3374,5 +3375,5 @@ void TestCatalog::resultWriteRejectionHasStructuredContext()
   DataCatalog::resetThreadViolationCount();
 }
 
-QTEST_MAIN(TestCatalog)
+PALEO_QTEST_MAIN(TestCatalog)
 #include "tst_catalog.moc"

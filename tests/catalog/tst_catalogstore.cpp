@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QRegularExpression>
 #include <QDir>
 #include <QFile>
@@ -11,8 +12,8 @@
 #include <QSqlQuery>
 #include <QTemporaryDir>
 
-#include "../src/catalog/catalogstore.h"
-#include "../src/metadata/metastore.h"
+#include "../../src/catalog/catalogstore.h"
+#include "../../src/metadata/metastore.h"
 
 // catalog.sqlite 持久层。不改 PRAGMA synchronous（跟着进程环境，期望 FULL = 2）。
 
@@ -1462,5 +1463,5 @@ void TestCatalogStore::absorbSeqsIgnoresNonAstPrefixedAssetIds()
   QCOMPARE(tables.meta.assetSeq, 7);
 }
 
-QTEST_MAIN(TestCatalogStore)
+PALEO_QTEST_MAIN(TestCatalogStore)
 #include "tst_catalogstore.moc"

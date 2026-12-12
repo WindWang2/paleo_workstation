@@ -49,7 +49,9 @@ add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)
 # 同库的 writeWellLayerTable，尺子是同库的四个井文本解析器。
 target_sources(paleo_io PRIVATE src/io/vdbwellrecords.cpp)
 
-add_paleo_test(tst_vdbwellrecords LIBS paleo_io)
+# 上传方向（PR-D Task 1）的尺子是真正的编解码器（VdbGateway::encode / decode），所以除了 paleo_io
+# 还链 paleo_services_vdb：适配器本身仍然不认识引擎，只有测试拿它当尺子。
+add_paleo_test(tst_vdbwellrecords LIBS paleo_io paleo_services_vdb)
 
 # PR-C Task 4：下载并导入编排。独立子库避免 paleo_workflow 回链成环。
 add_library(paleo_workflow_vdb STATIC)

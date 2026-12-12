@@ -1,8 +1,11 @@
 // tst_vdbwellrecords — VDB 线格式记录 → Paleo 表格文本（PR-C Task 2，下载方向）。
 // 尺子是导入链对 .dat 实际使用的解析器：文本写进临时文件再读回，逐项相等才算承载。
+// 上传方向（PR-D Task 1）反过来：Paleo 行 → 线格式记录，尺子是真正的编解码器
+// （VdbGateway::encode / decode）：写得出去、读回来逐字段相等才算承载。
 #include "../src/io/vdbwellrecords.h"
 #include "../src/io/wellfileparsers.h"
 #include "../src/io/welltable.h"
+#include "../src/services/vdbgateway.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -137,6 +140,14 @@ private slots:
   void valuesThatWouldReadBackAsNullAreRejected();
   void nullTokensAreDropped();
   void numbersUseTheCataloguePrecision();
+  // 上传方向（PR-D Task 1）
+  void wellHeadRecordsCarryRequiredFields();
+  void wellHeadWithoutCoordinatesIsRefused();
+  void stratigraphyRecordsPrefillBottomAndLevel();
+  void surveyRecordsDropIncompleteStations();
+  void timeDepthRecordsDropIncompleteRows();
+  void recordsRoundTripThroughTheCodec();
+  void uploadOutputIsDeterministic();
 };
 
 void TestVdbWellRecords::wellHeadTableParsesBack() {
@@ -780,6 +791,364 @@ void TestVdbWellRecords::numbersUseTheCataloguePrecision() {
                         &tdRows, &rejected));
   QCOMPARE(tokens(timeDepthTable(QStringLiteral("A-1"), tdRows), 1),
            QStringList({"100.1235", "-1250.13", "1250.13", "1260"}));
+}
+
+// ---- 上传方向（PR-D Task 1）----
+
+namespace {
+using LonLat = QPair<double, double>;
+LonLat lonLat(double lon, double lat) { return {lon, lat}; }
+const LonLat noLonLat(qQNaN(), qQNaN());
+
+const VdbWireValue *field(const VdbWireRecord &record, const char *wireCode) {
+  return record.value(QString::fromLatin1(wireCode));
+}
+double number(const VdbWireRecord &record, const char *wireCode) {
+  const auto *value = field(record, wireCode);
+  return value && value->kind == VdbWireValue::Kind::Number ? value->number : qQNaN();
+}
+QString text(const VdbWireRecord &record, const char *wireCode) {
+  const auto *value = field(record, wireCode);
+  return value && value->kind == VdbWireValue::Kind::String ? value->text : QString();
+}
+
+WellHeadRow head(const char *name) {
+  WellHeadRow row;
+  row.name = QString::fromUtf8(name);
+  row.x = 500000.1234;
+  row.y = 4123456.789;
+  return row;
+}
+StratigraphyRow layer(const char *well, const char *horizon, double topMd) {
+  StratigraphyRow row;
+  row.well = QString::fromUtf8(well);
+  row.wellbore = row.well; // 井筒名由编排预填（井名），适配器只管它有没有
+  row.horizon = QString::fromUtf8(horizon);
+  row.topMd = topMd;
+  row.bottomMd = qQNaN();
+  return row;
+}
+SurveyStation station(double md, double incl, double azim) { return {md, incl, azim}; }
+TimeDepthRow sample(double twt, double tvdss, double tvd, double md) {
+  TimeDepthRow row;
+  row.twtMs = twt;
+  row.tvdss = tvdss;
+  row.hasTvd = std::isfinite(tvd);
+  row.tvd = tvd;
+  row.hasMd = std::isfinite(md);
+  row.md = md;
+  return row;
+}
+
+// 四类数据集各一份能过编解码器的样本（必填齐全）。
+QVector<VdbWireRecord> uploadSample(const char *code, QStringList *missing) {
+  const QString crs = QStringLiteral("EPSG:32650");
+  if (QString::fromLatin1(code) == QLatin1String("VDB_1")) {
+    WellHeadRow row = head("A-1");
+    row.hasKb = true; row.kb = 30.5;
+    row.hasTd = true; row.td = 2450.25;
+    return wellHeadRecords({row}, crs, {lonLat(120.123456, 30.654321)}, missing);
+  }
+  if (QString::fromLatin1(code) == QLatin1String("VDB_3")) {
+    QVector<StratigraphyRow> rows{layer("A-1", "S1", 100.5), layer("A-1", "S2", 200.25)};
+    prefillBottomMd(&rows);
+    rows[1].bottomMd = 260;
+    rows[0].hasTvd = true; rows[0].tvd = 99.5;
+    return stratigraphyRecords(rows, {{"A-1", lonLat(120.123456, 30.654321)}}, missing);
+  }
+  if (QString::fromLatin1(code) == QLatin1String("VDB_4"))
+    return surveyRecords(QStringLiteral("A-1"), QStringLiteral("A-1"),
+                         {station(0, 0.5, 20.123456), station(100.13, 12.3456789, 40)}, missing);
+  if (QString::fromLatin1(code) == QLatin1String("VDB_16"))
+    return timeDepthRecords(QStringLiteral("A-1"), QStringLiteral("A-1"),
+                            {sample(100.123456, -1250.126, 1250.126, 1260), sample(200, -1300.5, qQNaN(), 1310)},
+                            missing);
+  return {};
+}
+} // namespace
+
+void TestVdbWellRecords::wellHeadRecordsCarryRequiredFields() {
+  WellHeadRow full = head("A-1");
+  full.hasKb = true; full.kb = 30.126;
+  full.hasTd = true; full.td = 2450.25;
+  full.hasBottom = true; full.bottomX = 500100.567; full.bottomY = 4123500.25;
+  full.hasWellType = true; full.wellType = "DEV";
+  WellHeadRow bare = head("B 2"); // 只有必填项
+  WellHeadRow geographic = head("GEO"); // 行上的 X/Y 是经纬度：没有投影坐标可写
+  geographic.geographic = true;
+  WellHeadRow declared = head("OWN"); // 行自己声明了坐标系
+  declared.coordinateSystem = "EPSG:4326";
+  QStringList missing;
+  const auto records = wellHeadRecords({full, bare, geographic, declared}, QStringLiteral("EPSG:32650"),
+                                       {lonLat(120.1234567, 30.6543214), lonLat(121, 31), lonLat(122, 32),
+                                        lonLat(123, 33)}, &missing);
+  QCOMPARE(missing, QStringList());
+  QCOMPARE(records.size(), 4);
+  QCOMPARE(text(records[0], "Well_Name"), QString("A-1"));
+  QCOMPARE(number(records[0], "Longitude"), 120.123457); // 经纬 6 位
+  QCOMPARE(number(records[0], "Latitude"), 30.654321);
+  QCOMPARE(number(records[0], "X"), 500000.1234); // 投影 X/Y 4 位
+  QCOMPARE(number(records[0], "Y"), 4123456.789);
+  QCOMPARE(number(records[0], "KB"), 30.13); // 深度 2 位
+  QCOMPARE(number(records[0], "Drilled_MD"), 2450.25);
+  QCOMPARE(number(records[0], "Bottom_X"), 500100.57);
+  QCOMPARE(number(records[0], "Bottom_Y"), 4123500.25);
+  QCOMPARE(text(records[0], "Well_type"), QString("DEV"));
+  QCOMPARE(text(records[0], "Horizontal_coordinate_system"), QString("EPSG:32650"));
+  QCOMPARE(text(records[0], "Coord_Units"), QString("m"));
+  // 可选项没有就不写：不留 null 占位（必填检查把 null 当缺失，可选项的 null 没有意义）
+  for (const char *code : {"KB", "Drilled_MD", "Bottom_X", "Bottom_Y", "Well_type"})
+    QVERIFY2(!field(records[1], code), code);
+  QCOMPARE(records[1].fields.size(), 7); // 井名、经纬度、X/Y、坐标系、单位
+  QVERIFY(!field(records[2], "X"));
+  QVERIFY(!field(records[2], "Y"));
+  QVERIFY(!field(records[2], "Coord_Units"));
+  QVERIFY(!field(records[2], "Horizontal_coordinate_system"));
+  QCOMPARE(number(records[2], "Longitude"), 122.0);
+  QCOMPARE(text(records[3], "Horizontal_coordinate_system"), QString("EPSG:4326"));
+  // 真正的 0 是值，不当缺失
+  WellHeadRow zero = head("ZERO");
+  zero.x = 0;
+  zero.y = 0;
+  zero.hasKb = true; zero.kb = 0;
+  const auto zeros = wellHeadRecords({zero}, QStringLiteral("EPSG:32650"), {lonLat(0, 0)}, &missing);
+  QCOMPARE(zeros.size(), 1);
+  QCOMPARE(number(zeros[0], "X"), 0.0);
+  QCOMPARE(number(zeros[0], "KB"), 0.0);
+  QCOMPARE(number(zeros[0], "Longitude"), 0.0);
+}
+
+void TestVdbWellRecords::wellHeadWithoutCoordinatesIsRefused() {
+  WellHeadRow first = head("A-1");
+  WellHeadRow second = head("B 2");
+  WellHeadRow third = head("C 3");
+  QStringList missing;
+  // 第二口井没有经纬度，第三口井根本没给：都不生成记录，原因写明是哪一口
+  const auto records = wellHeadRecords({first, second, third}, QStringLiteral("EPSG:32650"),
+                                       {lonLat(120, 30), noLonLat}, &missing);
+  QCOMPARE(records.size(), 1);
+  QCOMPARE(text(records[0], "Well_Name"), QString("A-1"));
+  QCOMPARE(missing, QStringList({QStringLiteral("第 2 口井：缺经纬度"), QStringLiteral("第 3 口井：缺经纬度")}));
+  // 投影坐标没有坐标系可写：同样拒收（写出去的 X/Y 没有单位基准）
+  missing.clear();
+  QCOMPARE(wellHeadRecords({first}, QString(), {lonLat(120, 30)}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList{QStringLiteral("第 1 口井：缺 Horizontal_coordinate_system")});
+  // 井位本身没有坐标、井名为空
+  WellHeadRow noPosition = head("D 4");
+  noPosition.x = qQNaN();
+  WellHeadRow unnamed = head("  ");
+  missing.clear();
+  QCOMPARE(wellHeadRecords({noPosition, unnamed}, QStringLiteral("EPSG:32650"),
+                           {lonLat(120, 30), lonLat(120, 30)}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList({QStringLiteral("第 1 口井：缺井位坐标"), QStringLiteral("第 2 口井：缺井名")}));
+  // 每次调用先清空：上一次的原因不带进来
+  QCOMPARE(wellHeadRecords({first}, QStringLiteral("EPSG:32650"), {lonLat(120, 30)}, &missing).size(), 1);
+  QCOMPARE(missing, QStringList());
+}
+
+void TestVdbWellRecords::stratigraphyRecordsPrefillBottomAndLevel() {
+  // 两层的层底都没给：第一层取其下最近一个层顶，最后一层没有可取的层底
+  QVector<StratigraphyRow> rows{layer("A-1", "S1", 100.5), layer("A-1", "S2", 200.25)};
+  QVERIFY(!prefillBottomMd(&rows));
+  QCOMPARE(rows[0].bottomMd, 200.25);
+  QVERIFY(std::isnan(rows[1].bottomMd));
+  // 显式层底不动；乱序给的层按深度找“其下”；多口井各算各的；同一深度不算“其下”
+  rows = {layer("A-1", "S3", 300), layer("B 2", "T1", 10), layer("A-1", "S1", 100),
+          layer("A-1", "S2", 200), layer("B 2", "T1b", 10)};
+  rows[0].bottomMd = 350;
+  QVERIFY(!prefillBottomMd(&rows));
+  QCOMPARE(rows[0].bottomMd, 350.0);
+  QCOMPARE(rows[2].bottomMd, 200.0);
+  QCOMPARE(rows[3].bottomMd, 300.0);
+  QVERIFY(std::isnan(rows[1].bottomMd));
+  QVERIFY(std::isnan(rows[4].bottomMd));
+  rows[1].bottomMd = 15;
+  rows[4].bottomMd = 15;
+  QVERIFY(prefillBottomMd(&rows));
+  QVERIFY(!prefillBottomMd(nullptr));
+
+  // 适配器：最后一层没有层底，不生成记录；级别没给时预填“组”
+  rows = {layer("A-1", "S1", 100.5), layer("A-1", "S2", 200.25)};
+  rows[0].level = "";
+  rows[1].level = "段";
+  prefillBottomMd(&rows);
+  QStringList missing;
+  const auto records = stratigraphyRecords(rows, {{"A-1", lonLat(120.1234567, 30)}}, &missing);
+  QCOMPARE(records.size(), 1);
+  QCOMPARE(missing, QStringList{QStringLiteral("第 2 层：缺层底 MD")});
+  QCOMPARE(text(records[0], "Well_Name"), QString("A-1"));
+  QCOMPARE(text(records[0], "Wellbore_Name"), QString("A-1"));
+  QCOMPARE(text(records[0], "Strata_Name"), QString("S1"));
+  QCOMPARE(text(records[0], "STRATA_LEVEL"), QString("组"));
+  QCOMPARE(number(records[0], "MD"), 100.5);
+  QCOMPARE(number(records[0], "Bottom_MD"), 200.25);
+  QCOMPARE(number(records[0], "Longitude"), 120.123457);
+  QVERIFY(!field(records[0], "TOP_TVD")); // 没给的垂深、时间不写
+  QVERIFY(!field(records[0], "Reflex_Duration"));
+
+  // 级别不在 界、系、统、组、段、亚段 之内：拒收（编解码器同样会拒，“层”不行）
+  rows = {layer("A-1", "S1", 100)};
+  rows[0].bottomMd = 200;
+  rows[0].level = "层";
+  QCOMPARE(stratigraphyRecords(rows, {{"A-1", lonLat(120, 30)}}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList{QStringLiteral("第 1 层：STRATA_LEVEL 只能是 界、系、统、组、段、亚段")});
+  // 层顶、层名、井筒名、经纬度：缺一个都不生成
+  rows = {layer("A-1", "S1", qQNaN()), layer("", "S2", 10), layer("A-1", " ", 10), layer("A-1", "S4", 10),
+          layer("B 2", "T1", 10), layer("C 3", "U1", 10)};
+  for (auto &row : rows) row.bottomMd = row.topMd + 50;
+  rows[3].wellbore = " ";
+  missing.clear();
+  QCOMPARE(stratigraphyRecords(rows, {{"A-1", lonLat(120, 30)}, {"B 2", noLonLat}}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList({QStringLiteral("第 1 层：缺层顶 MD"), QStringLiteral("第 2 层：缺井名"),
+                                 QStringLiteral("第 3 层：缺层名"), QStringLiteral("第 4 层：缺井筒名"),
+                                 QStringLiteral("第 5 层：缺经纬度"), QStringLiteral("第 6 层：缺经纬度")}));
+  // 层底比层顶浅：拒收（预填不会造成这种情形，手填会）
+  rows = {layer("A-1", "S1", 100)};
+  rows[0].bottomMd = 90;
+  QCOMPARE(stratigraphyRecords(rows, {{"A-1", lonLat(120, 30)}}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList{QStringLiteral("第 1 层：层底 MD 小于层顶 MD")});
+}
+
+void TestVdbWellRecords::surveyRecordsDropIncompleteStations() {
+  QStringList missing;
+  const auto records = surveyRecords(QStringLiteral("A-1"), QStringLiteral("A-1"),
+                                     {station(0, 0.5, 20.1234567), station(100, qQNaN(), 30),
+                                      station(qQNaN(), 1, 2), station(200.25, 12.3456789, qQNaN()),
+                                      station(300, 1, 2)}, &missing);
+  QCOMPARE(records.size(), 2);
+  QCOMPARE(missing, QStringList({QStringLiteral("第 2 站：缺 INCL"), QStringLiteral("第 3 站：缺 MD"),
+                                 QStringLiteral("第 4 站：缺 AZIM")}));
+  QCOMPARE(records[0].fields.size(), 5); // 井名、井筒名、MD、INCL、AZIM
+  QCOMPARE(text(records[0], "Well_Name"), QString("A-1"));
+  QCOMPARE(text(records[0], "Wellbore_Name"), QString("A-1"));
+  QCOMPARE(number(records[0], "MD"), 0.0);
+  QCOMPARE(number(records[0], "INCL"), 0.5);
+  QCOMPARE(number(records[0], "AZIM"), 20.123457); // 角度 6 位
+  QCOMPARE(number(records[1], "MD"), 300.0);
+  // 井筒名是 VDB_4 的必填：没给就一条都写不出去
+  missing.clear();
+  QCOMPARE(surveyRecords(QStringLiteral("A-1"), QString(), {station(0, 0, 0)}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList{QStringLiteral("第 1 站：缺井筒名")});
+  missing.clear();
+  QCOMPARE(surveyRecords(QString(), QStringLiteral("A-1"), {station(0, 0, 0)}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList{QStringLiteral("第 1 站：缺井名")});
+}
+
+void TestVdbWellRecords::timeDepthRecordsDropIncompleteRows() {
+  const TimeDepthRow good = sample(100.123456, -1250.126, 1250.126, 1260);
+  TimeDepthRow noTvdss = good;
+  noTvdss.tvdss = qQNaN();
+  TimeDepthRow noTwt = good;
+  noTwt.twtMs = qQNaN();
+  TimeDepthRow noMd = good;
+  noMd.hasMd = false;
+  QStringList missing;
+  const auto records = timeDepthRecords(QStringLiteral("A-1"), QString(""),
+                                        {good, noTvdss, noTwt, noMd}, &missing);
+  QCOMPARE(records.size(), 1);
+  QCOMPARE(missing, QStringList({QStringLiteral("第 2 行：缺 TVDSS"), QStringLiteral("第 3 行：缺 TWT"),
+                                 QStringLiteral("第 4 行：缺 MD")}));
+  QCOMPARE(text(records[0], "Well_Name"), QString("A-1"));
+  QVERIFY(!field(records[0], "Wellbore_Name")); // VDB_16 的井筒名可省
+  QCOMPARE(number(records[0], "TWT"), 100.1235); // TWT 4 位
+  QCOMPARE(number(records[0], "TVDSS"), -1250.13); // 深度 2 位
+  QCOMPARE(number(records[0], "TVD"), 1250.13);
+  QCOMPARE(number(records[0], "MD"), 1260.0);
+  QCOMPARE(records[0].fields.size(), 5);
+  // 垂深没给就不写；井筒名给了才写
+  TimeDepthRow noTvd = good;
+  noTvd.hasTvd = false;
+  const auto withBore = timeDepthRecords(QStringLiteral("A-1"), QStringLiteral("A-1"), {noTvd}, &missing);
+  QCOMPARE(missing, QStringList());
+  QCOMPARE(withBore.size(), 1);
+  QVERIFY(!field(withBore[0], "TVD"));
+  QCOMPARE(text(withBore[0], "Wellbore_Name"), QString("A-1"));
+  missing.clear();
+  QCOMPARE(timeDepthRecords(QString(), QString(), {good}, &missing).size(), 0);
+  QCOMPARE(missing, QStringList{QStringLiteral("第 1 行：缺井名")});
+}
+
+void TestVdbWellRecords::recordsRoundTripThroughTheCodec() {
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  QStringList missing;
+  for (const char *code : {"VDB_1", "VDB_3", "VDB_4", "VDB_16"}) {
+    const auto records = uploadSample(code, &missing);
+    QVERIFY2(missing.isEmpty(), qPrintable(missing.join(QStringLiteral("; "))));
+    QVERIFY(!records.isEmpty());
+    const QString path = dir.filePath(QString::fromLatin1(code) + ".json");
+    QString error;
+    QVERIFY2(paleo::vdb::VdbGateway::encode(QString::fromLatin1(code), records, path, &error),
+             qPrintable(QString::fromLatin1(code) + QStringLiteral(": ") + error));
+    QVector<VdbWireRecord> back;
+    QVERIFY2(paleo::vdb::VdbGateway::decode(QString::fromLatin1(code), path, &back, &error), qPrintable(error));
+    QCOMPARE(back.size(), records.size());
+    for (int i = 0; i < records.size(); ++i) {
+      // 适配器写出去的每个字段读回来逐一相等。编解码器自己补的字段（VDB_1 的 Wellbore_Name、
+      // VDB_3 的 Measure_Thickness）不在比较之列。
+      for (const auto &written : records.at(i).fields) {
+        const auto *value = back.at(i).value(written.first);
+        QVERIFY2(value, qPrintable(written.first));
+        QCOMPARE(value->toJson(), written.second.toJson());
+      }
+    }
+  }
+  // 适配器放过去的都写得出去；它拒掉的原因和编解码器拒的理由对得上：层底没补的记录，编解码器
+  // 拒于 VdbMissingField，级别写“层”拒于 VdbFieldEnum。
+  QVector<StratigraphyRow> rows{layer("A-1", "S1", 100)};
+  prefillBottomMd(&rows);
+  QCOMPARE(stratigraphyRecords(rows, {{"A-1", lonLat(120, 30)}}, &missing).size(), 0);
+  QVERIFY(missing.first().contains(QStringLiteral("缺层底 MD")));
+  VdbWireRecord naked;
+  naked.set(QStringLiteral("Well_Name"), VdbWireValue::fromString(QStringLiteral("A-1")));
+  naked.set(QStringLiteral("Wellbore_Name"), VdbWireValue::fromString(QStringLiteral("A-1")));
+  naked.set(QStringLiteral("Strata_Name"), VdbWireValue::fromString(QStringLiteral("S1")));
+  naked.set(QStringLiteral("STRATA_LEVEL"), VdbWireValue::fromString(QStringLiteral("组")));
+  naked.set(QStringLiteral("MD"), VdbWireValue::fromNumber(100));
+  QString error;
+  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_3"), {naked},
+                                          dir.filePath(QStringLiteral("naked.json")), &error));
+  QVERIFY2(error.contains(QStringLiteral("VdbMissingField: Bottom_MD")), qPrintable(error));
+  naked.set(QStringLiteral("Bottom_MD"), VdbWireValue::fromNumber(200));
+  naked.set(QStringLiteral("Longitude"), VdbWireValue::fromNumber(120));
+  naked.set(QStringLiteral("Latitude"), VdbWireValue::fromNumber(30));
+  naked.set(QStringLiteral("STRATA_LEVEL"), VdbWireValue::fromString(QStringLiteral("层")));
+  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_3"), {naked},
+                                          dir.filePath(QStringLiteral("level.json")), &error));
+  QVERIFY2(error.contains(QStringLiteral("VdbFieldEnum: STRATA_LEVEL")), qPrintable(error));
+  // 超出小数位的值编解码器也拒：适配器取整正是为了这个
+  naked.set(QStringLiteral("STRATA_LEVEL"), VdbWireValue::fromString(QStringLiteral("组")));
+  naked.set(QStringLiteral("Bottom_MD"), VdbWireValue::fromNumber(200.126));
+  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_3"), {naked},
+                                          dir.filePath(QStringLiteral("precision.json")), &error));
+  QVERIFY2(error.contains(QStringLiteral("VdbFieldPrecision: Bottom_MD")), qPrintable(error));
+  // 目标文件已存在：编解码器不覆盖，适配器的调用方要先清掉旧文件
+  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_4"),
+                                          uploadSample("VDB_4", &missing),
+                                          dir.filePath(QStringLiteral("VDB_4.json")), &error));
+  QVERIFY2(error.contains(QStringLiteral("VdbOutputPublishFailed")), qPrintable(error));
+}
+
+void TestVdbWellRecords::uploadOutputIsDeterministic() {
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  const auto encodeTo = [&](const QString &name, const char *code) {
+    QStringList missing;
+    const auto records = uploadSample(code, &missing);
+    QString error;
+    const QString path = dir.filePath(name);
+    if (missing.isEmpty() && !records.isEmpty() &&
+        paleo::vdb::VdbGateway::encode(QString::fromLatin1(code), records, path, &error))
+      return readAll(path);
+    return QByteArray();
+  };
+  for (const char *code : {"VDB_1", "VDB_3", "VDB_4", "VDB_16"}) {
+    const QByteArray first = encodeTo(QStringLiteral("first.json"), code);
+    QVERIFY2(!first.isEmpty(), code);
+    QFile::remove(dir.filePath(QStringLiteral("first.json")));
+    QCOMPARE(encodeTo(QStringLiteral("second.json"), code), first);
+    QFile::remove(dir.filePath(QStringLiteral("second.json")));
+  }
 }
 
 QTEST_GUILESS_MAIN(TestVdbWellRecords)

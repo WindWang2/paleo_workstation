@@ -1883,11 +1883,10 @@ bool ConstraintWorkflow::generateGeostatFactor( const QString &horizon, const QS
         tr("%1 单因素计算").arg(horizon),
         // review L3（同 PW-031 / factor / localdirection）：不捕获裸 m_proc.data()
         // ——QPointer 兜底，服务已拆则 computeGeostatJobWithService 入口判空报错。
-        [procGuard = QPointer<QgisProcessingService>(m_proc), shared](PaleoTask *task) {
+        [procGuard = QPointer<QgisProcessingService>(m_proc), shared](const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) {
           const bool ok = computeGeostatJobWithService(
-              procGuard.data(), shared.get(), [task] { return task->cancelRequested(); },
-              [task](double p) {
-                task->reportStage("build", qBound(0, qRound(p), 95));
+              procGuard.data(), shared.get(), cancelled, [progress](double p) {
+                if (progress) progress(qBound(0, qRound(p), 95), QStringLiteral("build"));
               });
           return ok ? QString() : shared->error;
         },

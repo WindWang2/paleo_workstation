@@ -55,6 +55,31 @@ inline QString factorConstraintHorizonKey( const QString &horizon, const QVarian
 #include "../qgis/qgislayerservice.h"
 #include "constraintworkflow_internal.h"  // sameFile（declaredFactorPathMatches 用）
 
+#include <QPointer>
+#include <functional>
+
+namespace paleo::workflow {
+// #976：生产单因素 JobRunner 的共享作业体。payload 持输入快照与三段回调；
+// 未发布即析构时兜底清 staging（含 owner 先析构、finished 不再回包的极端路径）。
+struct FactorWorkPayload {
+  ~FactorWorkPayload()
+  {
+    if (!published && cleanupWork)
+      cleanupWork();
+  }
+  QString error;
+  bool published = false;
+  std::function<QString(const std::function<bool()> &,
+                        const std::function<void(double, const QString &)> &)>
+      computeWork;
+  std::function<bool(QString *)> publish;
+  std::function<void()> cleanupWork;
+  QPointer<DataCatalog> catalog;
+  QString projectDir;
+  quint64 generation = 0;
+};
+} // namespace paleo::workflow
+
 namespace paleo::constraint_detail
 {
   // SHA 只比较输入字节；报错、代次/声明守卫与清理仍留在各发布路径，保持顺序。

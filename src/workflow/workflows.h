@@ -52,7 +52,7 @@ struct WorkflowExecutionContext
 };
 
 class ConstraintWorkflow;
-namespace paleo::workflow { class ClosureEditStack; }
+namespace paleo::workflow { class ClosureEditStack; struct FactorWorkPayload; }
 class PredictionWorkflow;
 class CompositionWorkflow;
 class ValidationWorkflow;
@@ -343,8 +343,15 @@ class ConstraintWorkflow : public QObject
     void setTaskService(PaleoTaskService *tasks) { m_factorTasks = tasks; }
     bool factorBusy() const;
     void cancelFactorTask();
+    // #976：生产单因素作业的 compute 不拿 PaleoTask*——worker 只消费协作取消
+    // 与阶段进度两个回调（形状与 JobRunner CancelFn/ProgressFn 相同）。任务对象的
+    // 进度落账、会话闸与终态判定由编排框架统一负责，调用点不得自行转发。
+    using FactorWorkCancelFn = std::function<bool()>;
+    using FactorWorkProgressFn = std::function<void(double, const QString &)>;
+    using FactorWorkComputeFn =
+        std::function<QString(const FactorWorkCancelFn &, const FactorWorkProgressFn &)>;
     bool runFactorWork(const QString &title,
-                       std::function<QString(PaleoTask *)> compute,
+                       FactorWorkComputeFn compute,
                        std::function<bool(QString *)> publish,
                        std::function<void()> cleanup, QString *error,
                        const QString &algorithmId = QString());
@@ -602,7 +609,9 @@ class ConstraintWorkflow : public QObject
   private:
     void finalizeFactorEvidence(const QString &versionId, const QVariantMap &params);
     PaleoTaskService *m_factorTasks = nullptr;
-    QPointer<PaleoTask> m_factorJobTask;
+    using FactorWorkRunner =
+        paleo::jobs::JobRunner<paleo::workflow::FactorWorkPayload>;
+    std::shared_ptr<FactorWorkRunner> m_factorRunner;
     QPointer<QgisProcessingService> m_proc;
     QPointer<QgisLayerService> m_layers;
     QPointer<PaleoProjectStore> m_projectStore;

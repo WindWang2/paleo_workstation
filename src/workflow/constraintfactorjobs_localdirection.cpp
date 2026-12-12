@@ -613,11 +613,13 @@ bool ConstraintWorkflow::generateLocalDirectionFactor( const QString &horizon, c
         // 只是兜底——服务已拆则 computeLocalDirectionJobWithService 入口判空报错，
         // 而不是悬垂调用。注意 QPointer 的读/写并非线程安全：worker 里只读这一次
         // 快照，主线程的拆装仍靠 drainTasks 的先后次序保证，不靠指针本身（#770）。
-        [procGuard = QPointer<QgisProcessingService>(m_proc), shared](PaleoTask *task) {
+        [procGuard = QPointer<QgisProcessingService>(m_proc), shared](
+            const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) {
           const bool ok = computeLocalDirectionJobWithService(
-              procGuard.data(), shared.get(), [task] { return task->cancelRequested(); },
-              [task](double p) {
-                task->reportStage("build", qBound(0, qRound(p), 95));
+              procGuard.data(), shared.get(), cancelled,
+              [progress](double p) {
+                if (progress)
+                  progress(qBound(0, qRound(p), 95), QStringLiteral("build"));
               });
           return ok ? QString() : shared->error;
         },

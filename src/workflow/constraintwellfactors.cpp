@@ -25,7 +25,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QThread>
-#include "services/paleotaskservice.h"
+#include "services/jobrunner.h"
 #include <qgsfeature.h>
 #include <qgsfeatureiterator.h>
 #include <qgsfield.h>
@@ -1010,20 +1010,18 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
                              {"params", extractionParams(params)},
                              {"version_id", st.versionId},
                              {"points_layer_id", id}};
-    if (m_factorJobTask && m_factorJobTask->running())
-      m_factorJobTask->setNavigationContext(
+    if (auto *factorTask = m_factorRunner ? m_factorRunner->currentTask() : nullptr)
+      factorTask->setNavigationContext(
           {{"workspace", "constraint"}, {"asset_id", st.assetId}, {"version_id", st.versionId}});
     emit wellFactorsExtracted(horizon, factorId);
     return true;
   };
 
-  auto compute = [snapshot, frozen, maintained, dir, horizon, factorId, params, result](PaleoTask *task) {
+  auto compute = [snapshot, frozen, maintained, dir, horizon, factorId, params, result](const auto &cancelled, const auto &progress) {
     snapshot->moveToThread(QThread::currentThread());
     ConstraintWorkflow detached(nullptr, nullptr);
     detached.setCatalog(snapshot.get(), dir);
-    const auto cancelled = [task] { return task && task->cancelRequested(); };
-    if (task)
-      task->reportStage("parse", 5);
+    if (progress) progress(5.0, QStringLiteral("parse"));
     QString err;
     QVariantMap decided = params;
     decided.insert(QStringLiteral("factorId"), factorId);
@@ -1031,16 +1029,16 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
         sourceFor(&detached, horizon, decided, &err, &frozen, &maintained, cancelled);
     if (!err.isEmpty())
       return err;
-    if (task)
-      task->reportStage("build", 60);
+    if (progress) progress(60.0, QStringLiteral("build"));
     if (!computeExtraction(source, decided, *result, &err, cancelled))
       return err.isEmpty() ? tr("井点提取失败") : err;
-    if (task)
-      task->reportStage("hash", 95);
+    if (progress) progress(95.0, QStringLiteral("hash"));
     return QString();
   };
   if (synchronous) {
-    const auto failure = compute(nullptr);
+    const FactorWorkCancelFn neverCancelled = [] { return false; };
+    const FactorWorkProgressFn ignoreProgress = [](double, const QString &) {};
+    const auto failure = compute(neverCancelled, ignoreProgress);
     if (!failure.isEmpty()) {
       QFile::remove(result->path);
       if (error)
@@ -1185,17 +1183,18 @@ bool ConstraintWorkflow::maintainWellFactors(const QString &horizon, QString *er
 
   return runFactorWork(
       tr("%1 · 获取并维护砂厚、层厚与砂地比").arg(horizon),
-      [snapshot, captured, maintained, dir, horizon, source](PaleoTask *task) {
+      [snapshot, captured, maintained, dir, horizon, source](
+          const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) {
         snapshot->moveToThread(QThread::currentThread());
         ConstraintWorkflow detached(nullptr, nullptr);
         detached.setCatalog(snapshot.get(), dir);
-        if (task)
-          task->reportStage("parse", 5);
+        if (progress)
+          progress(5.0, QStringLiteral("parse"));
         QString error;
         *source = sourceFor(&detached, horizon, {}, &error, &captured, &maintained,
-                            [task] { return task && task->cancelRequested(); });
-        if (task)
-          task->reportStage("build", 95);
+                            cancelled);
+        if (progress)
+          progress(95.0, QStringLiteral("build"));
         return error;
       },
       publish, {}, error);

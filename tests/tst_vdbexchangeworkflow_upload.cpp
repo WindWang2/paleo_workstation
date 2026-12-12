@@ -44,9 +44,23 @@ protected:
     uploadedBodies.append(file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray());
     return {};
   }
-  VdbError validateSubmission(VdbGateway &, const QVector<VdbUploadItem> &, const QStringList &,
+  // 引擎在提交前查条目的形状（vendor/Data_service vdb/exchange.cpp 的 prepareSubmission）：资源号非空
+  // 且不重复、对象、对象类型、资源名、数据集编号、文件号都要有，缺一项整批拒。假平台照查——真实壳上的
+  // 验收查出来过“首次上传的条目没带资源名”，只有引擎才拒，离线测试原先看不见。
+  static bool shaped(const QVector<VdbUploadItem> &items) {
+    QSet<QString> ids;
+    for (const VdbUploadItem &item : items) {
+      if (item.resourceId.isEmpty() || ids.contains(item.resourceId) || item.bo.isEmpty() || item.bot.isEmpty() ||
+          item.resourceName.isEmpty() || item.typeId.isEmpty() || item.fileIds.isEmpty())
+        return false;
+      ids.insert(item.resourceId);
+    }
+    return !items.isEmpty();
+  }
+  VdbError validateSubmission(VdbGateway &, const QVector<VdbUploadItem> &items, const QStringList &,
                               const QString &) override {
     ++validateCalls;
+    if (!shaped(items)) return {VdbErrorKind::InvalidInput, QStringLiteral("Invalid or duplicate submission resource")};
     return validateError.has() ? validateError : VdbError{};
   }
   VdbError submitUpload(VdbGateway &, const QVector<VdbUploadItem> &items, const QStringList &, const QString &,
@@ -272,6 +286,7 @@ private slots:
   void aWellInDegreesUploadsOnlyLongitudeLatitude();
   void preparationNamesTheUnfilledLayersAndLogFileSizes();
   void previewShowsTheFileThatWouldBeUploaded();
+  void aWellThatNeverDeclaredACrsUploadsInTheProjectCrs();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -752,6 +767,51 @@ void TestVdbExchangeWorkflowUpload::longitudeFallsBackToTheProjectGeoreference()
   // 井位没换算过：投影坐标按井自己声明的坐标系写。
   QCOMPARE(textOf(head.first(), "Horizontal_coordinate_system"), QString("EPSG:32650"));
   QCOMPARE(numberOf(head.first(), "X"), 500000.0);
+}
+
+// 真实壳上的验收查出来的（PR-D Task 6）：井下载进一个还没有大地参考的工程——导入器把井位记成“未换算”，
+// 井实体上也没有来源坐标系；工程重开后从数据收养了坐标系（kind 是 crs）。这时井头要能传：X、Y 按工程
+// 坐标系写——坐标系正是由这批数据确认下来的，经纬度也是拿它由 X、Y 正算的。
+void TestVdbExchangeWorkflowUpload::aWellThatNeverDeclaredACrsUploadsInTheProjectCrs() {
+  UploadHarness h;
+  importTwoWells(h);
+  DataCatalog *catalog = h.project.service.catalog();
+  CatalogEntity entity = catalog->entityById(wellIdOf(h, QStringLiteral("B2")));
+  entity.coordinateStatus = QStringLiteral("untransformed");
+  entity.extra.remove(QStringLiteral("wellCoordinatesCrs"));
+  entity.extra.insert(QStringLiteral("projectLon"), 120.5);
+  entity.extra.insert(QStringLiteral("projectLat"), 30.25);
+  QVERIFY(catalog->updateEntity(entity));
+  ProjectWell well;
+  for (const ProjectWell &candidate : h.facade.wells())
+    if (candidate.name == QStringLiteral("B2")) well = candidate;
+  const auto headRow = [&h] {
+    for (const auto &row : h.workflow.listUploadable(nullptr))
+      if (row.wellName == QStringLiteral("B2") && row.dataset == QLatin1String("VDB_1")) return row;
+    return VdbExchangeWorkflow::Uploadable{};
+  };
+
+  // 工程没有坐标系：说不出 X、Y 在哪个坐标系里，井头不可传。
+  h.workflow.setProject(&h.facade, catalog, true, QString());
+  QVERIFY(!headRow().available);
+  QVERIFY2(headRow().reason.contains(QStringLiteral("缺坐标系")), qPrintable(headRow().reason));
+
+  // 工程收养了坐标系：X、Y 按它写。
+  PaleoGeoreference georeference;
+  georeference.kind = QStringLiteral("crs");
+  georeference.sourceCrs = QStringLiteral("EPSG:32650");
+  h.workflow.setProject(&h.facade, catalog, true, georeference.sourceCrs, 0, &georeference);
+  QVERIFY2(headRow().available, qPrintable(headRow().reason));
+  UploadItemInput item;
+  item.wellId = well.id;
+  item.wellName = well.name;
+  item.dataset = QStringLiteral("VDB_1");
+  const auto results = runUpload(h.workflow, {item});
+  QCOMPARE(results.size(), 1);
+  QCOMPARE(results.first().outcome, VdbUploadOutcome::Succeeded);
+  const auto head = decoded(h.workflow.uploadedBodies.first(), "VDB_1");
+  QCOMPARE(head.size(), 1);
+  QCOMPARE(textOf(head.first(), "Horizontal_coordinate_system"), QString("EPSG:32650"));
 }
 
 // 平台转换失败落在那一条上：别的条不受影响。失败的原因、暂存文件留着；重试只重新查询。

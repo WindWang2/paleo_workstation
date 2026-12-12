@@ -71,9 +71,15 @@ LonLat positionOf(const CatalogEntity &entity, const PaleoGeoreference *georefer
 }
 
 // 井头坐标写在哪个坐标系：坐标状态是 ok 的，井位已经在工程坐标系里（导入器按大地参考换算过）；
-// 没换算过的用它自己声明的来源坐标系。两处都没有就不写 X/Y（适配器同样会拒）。
-QString headCrs(const ProjectWell &well, const QString &projectCrs) {
-  return well.coordinateStatus == QLatin1String("ok") ? projectCrs : well.coordinateSystem;
+// 没换算过的用它自己声明的来源坐标系。两处都没有时还有一种说得出的情形：工程的大地参考是从数据收养的
+// 坐标系（kind 是 crs），而井位是导入时的原样——先下载进一个还没有大地参考的工程、之后工程才收养坐标系
+// 的井就是这样。经纬度正是拿这个坐标系由 X、Y 正算的，所以 X、Y 也按它写。别的情况（局部网格的大地参考、
+// 没有大地参考）说不出坐标系，不写 X/Y（适配器同样会拒）。
+QString headCrs(const ProjectWell &well, const QString &projectCrs, const PaleoGeoreference *georeference) {
+  if (well.coordinateStatus == QLatin1String("ok")) return projectCrs;
+  if (!well.coordinateSystem.isEmpty()) return well.coordinateSystem;
+  return georeference && georeference->isComplete() && georeference->kind == QLatin1String("crs") ? projectCrs
+                                                                                                   : QString();
 }
 
 WellFacts loadWellFacts(const ProjectDataFacade &project, const DataCatalog &catalog, const ProjectWell &well,
@@ -171,7 +177,7 @@ QVector<VdbExchangeWorkflow::Uploadable> VdbExchangeWorkflow::listUploadable(QSt
                          .arg(well.coordinateUnit);
     else if (!positioned)
       headReason = noPosition;
-    else if (!degreeUnit(well.coordinateUnit) && headCrs(well, m_projectCrs).isEmpty())
+    else if (!degreeUnit(well.coordinateUnit) && headCrs(well, m_projectCrs, m_georeference.get()).isEmpty())
       headReason = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow",
                                           "缺坐标系：工程没有设置坐标系，井位也没有声明来源坐标系"));
     add("VDB_1", text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "井头")), headReason);
@@ -301,7 +307,7 @@ VdbExchangeWorkflow::outboundSource(const UploadItemInput &item, QString *reason
       return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "井位坐标的单位是 %1，一期只上传米制和经纬度"))
                     .arg(facts.well.coordinateUnit));
     if (!source.geographic) {
-      source.crs = headCrs(facts.well, m_projectCrs);
+      source.crs = headCrs(facts.well, m_projectCrs, m_georeference.get());
       if (source.crs.isEmpty())
         return refuse(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow",
                                              "缺坐标系：工程没有设置坐标系，井位也没有声明来源坐标系")));

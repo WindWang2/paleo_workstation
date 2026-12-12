@@ -406,6 +406,7 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
     record.direction = VdbDirection::Upload;
     record.typeCode = item.typeCode;
     record.resourceName = log ? item.source->logName : input.wellName + QLatin1Char(' ') + input.dataset;
+    item.resourceName = record.resourceName; // 提交的条目、结果行都带它（引擎查条目形状，缺了整批拒）
     record.objectType = VdbObjectType::Well;
     record.objectName = item.objectName;
     record.wellbore = item.wellbore;

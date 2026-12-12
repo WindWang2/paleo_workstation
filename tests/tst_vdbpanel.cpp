@@ -21,6 +21,7 @@
 #include "../src/ui/vdb/vdbdownloadpage.h"
 #include "../src/ui/vdb/vdberrortext.h"
 #include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbresulttext.h"
 #include "../src/workflow/vdbexchangeworkflow.h"
 
 Q_DECLARE_METATYPE(paleo::vdb::VdbResourceQuery)
@@ -85,6 +86,14 @@ VdbCatalogSnapshot catalog() {
   return snapshot;
 }
 
+VdbDownloadResult result(const QString &id, VdbDownloadOutcome outcome, const QString &message = {}) {
+  VdbDownloadResult row;
+  row.resourceId = id;
+  row.outcome = outcome;
+  row.message = message;
+  return row;
+}
+
 } // namespace
 
 class TestVdbPanel : public QObject {
@@ -101,6 +110,12 @@ private slots:
   void targetCrsFollowsProjectGeoreference();
   void progressAppearsOnlyAfterOneSecond();
   void errorTextIsLocalized();
+  // 下载结束后的通知文案（Task 6，vdbresulttext）：只有已取消的不弹；成功走状态栏信息；
+  // 有失败项走警告并逐项点名。资源名从已加载的资源行里查（结果里只带资源号）。
+  void resultNoticeStaysSilentWhenEverythingWasCancelled();
+  void resultNoticeSummarisesWhatReachedTheProject();
+  void resultNoticeNamesEachFailure();
+  void resourceNameLooksUpTheLoadedRows();
   void connectionDialogOnlyRequests();
   void busyDialogBlocksClose();
   void synchronousValidationFailureDoesNotLeaveDialogBusy();
@@ -307,6 +322,53 @@ void TestVdbPanel::errorTextIsLocalized() {
   QVERIFY(unknown.contains(QStringLiteral("不要直接重发")));
   QVERIFY(vdbErrorText({}).isEmpty());
   QVERIFY(!vdbEnvironmentName(QUrl("http://127.0.0.1:19877/vdb/sim")).isEmpty());
+}
+
+// 已取消的行内已经写明，不再弹通知（设计 §5.7）。
+void TestVdbPanel::resultNoticeStaysSilentWhenEverythingWasCancelled() {
+  QCOMPARE(vdbResultNotice({}).level, 0);
+  QVERIFY(vdbResultNotice({}).title.isEmpty() && vdbResultNotice({}).text.isEmpty());
+  QCOMPARE(vdbResultNotice({result("r1", VdbDownloadOutcome::Cancelled)}).level, 0);
+}
+
+// 有到工程里的：状态栏信息，摘要只数「已导入」和「工程中已存在」，已取消的不计。
+void TestVdbPanel::resultNoticeSummarisesWhatReachedTheProject() {
+  const auto mixed = vdbResultNotice({result("r1", VdbDownloadOutcome::Imported),
+                                      result("r2", VdbDownloadOutcome::Imported),
+                                      result("r3", VdbDownloadOutcome::AlreadyInProject),
+                                      result("r4", VdbDownloadOutcome::Cancelled)});
+  QCOMPARE(mixed.level, 1);
+  QVERIFY(!mixed.title.isEmpty());
+  QCOMPARE(mixed.text, QStringLiteral("已导入 2 项，工程中已存在 1 项。"));
+  QCOMPARE(vdbResultNotice({result("r1", VdbDownloadOutcome::Imported)}).text,
+           QStringLiteral("已导入 1 项。"));
+  QCOMPARE(vdbResultNotice({result("r1", VdbDownloadOutcome::AlreadyInProject)}).text,
+           QStringLiteral("工程中已存在 1 项，没有重复导入。"));
+}
+
+// 有失败的：警告，正文逐项写「资源名：原因」；资源名查不到就用资源号；没有原因也要有交代。
+void TestVdbPanel::resultNoticeNamesEachFailure() {
+  const auto notice = vdbResultNotice(
+      {result("r1", VdbDownloadOutcome::Imported), result("r2", VdbDownloadOutcome::Failed, "平台转换失败"),
+       result("r3", VdbDownloadOutcome::Failed)},
+      [](const QString &id) { return id == QLatin1String("r2") ? QStringLiteral("分层二") : QString(); });
+  QCOMPARE(notice.level, 2);
+  QVERIFY2(notice.title.contains(QStringLiteral("2 项失败")), qPrintable(notice.title));
+  QVERIFY2(notice.text.contains(QStringLiteral("已导入 1 项。")), qPrintable(notice.text));
+  QVERIFY2(notice.text.contains(QStringLiteral("分层二：平台转换失败")), qPrintable(notice.text));
+  QVERIFY2(notice.text.contains(QStringLiteral("r3：")), qPrintable(notice.text));
+  QVERIFY2(!notice.text.contains(QStringLiteral("r1：")), qPrintable(notice.text)); // 成功的不逐项列
+  QCOMPARE(vdbResultNotice({result("r1", VdbDownloadOutcome::Failed, "原因")}).title,
+           QStringLiteral("VDB 下载完成：1 项失败"));
+}
+
+void TestVdbPanel::resourceNameLooksUpTheLoadedRows() {
+  VdbExchangePanel panel;
+  auto *page = panel.downloadPage();
+  QCOMPARE(page->resourceName("r1"), QString());
+  page->setResources({resource("r1", "VDB_1", "井 A", "well")}, 1);
+  QCOMPARE(page->resourceName("r1"), QStringLiteral("r1 resource"));
+  QCOMPARE(page->resourceName("missing"), QString());
 }
 
 void TestVdbPanel::connectionDialogOnlyRequests() {

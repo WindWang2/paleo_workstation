@@ -53,6 +53,8 @@ public:
   QString targetCrs() const; // 空 = 沿用来源
   int page() const;          // 从 1 起
   int pageCount() const;     // 总数未知时为 0
+  // 在已加载的资源行里按资源号查名字（下载结果里只带资源号）；没有这一行则为空。
+  QString resourceName(const QString &resourceId) const;
 
 signals:
   // 每个勾选的对象类型（bot）一条查询，同一轮发出；空列表 = 没有可查询的数据集，清空资源表。

@@ -363,6 +363,15 @@ QVector<VdbResource> VdbDownloadPage::selectedResources() const {
 QString VdbDownloadPage::targetCrs() const { return m_targetCrs->currentData().toString(); }
 int VdbDownloadPage::page() const { return m_page; }
 int VdbDownloadPage::pageCount() const { return m_pageCount; }
+// 结果里只带资源号；通知要点名时拿它换回资源行上的名字。
+QString VdbDownloadPage::resourceName(const QString &resourceId) const {
+  for (int row = 0; row < m_resources->rowCount(); ++row) {
+    const auto *check = m_resources->item(row, 0);
+    if (check && check->data(Qt::UserRole).value<VdbResource>().resourceId == resourceId)
+      return m_resources->item(row, 1)->text();
+  }
+  return {};
+}
 
 void VdbDownloadPage::setPage(int page) {
   if (page < 1 || page == m_page) return;

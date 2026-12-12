@@ -12,6 +12,7 @@
 #include "agentwellsectiondisplaywiring.h" // M2：已加载主连井图件显示与检查原子装配
 #include "../workflow/aichatcontroller.h" // I3/I4：aiChat()->toolRunner() 需完整类型
 #include "capabilityhostwiring.h"
+#include "vdbwiring.h" // VDB 数据交换：引擎、传输记录存储、编排的装配
 #include "workflow/commanddispatcher.h"
 #include "portableenvironment.h"
 #include <QFile>
@@ -492,8 +493,7 @@ int main(int argc, char *argv[])
           return WellComposite::parseTimeDepthTable(path, *out, error);
         });
   }
-  window.attachMapping(ctx.mappingWf(), ctx.versionCtl(), ctx.versionStore(),
-                       ctx.projectData(),
+  window.attachMapping(ctx.mappingWf(), ctx.versionCtl(), ctx.versionStore(), ctx.projectData(),
                        ctx.importSvc() ? ctx.importSvc()->catalog() : nullptr);
   window.attachWorkbench(ctx.mappingWorkbench(), ctx.evidenceInteraction());
   // I3：地图显示原子（paleo.map_layer*）——原生窗口/工程/图层服务装配完
@@ -503,6 +503,7 @@ int main(int argc, char *argv[])
   // J2：受管地图只读观测与空间证据原子（精确四名）——接入 runner 生产链。
   installAgentMapObservation(ctx.aiChat()->toolRunner(), ctx.projectSvc(), ctx.layerSvc(),
                              ctx.canvasCtl(), ctx.taskSvc(), &ctx);
+  paleo::app::installVdbExchange(&ctx, &window); // VDB 数据交换（app/vdbwiring），须在 attachWorkflows 之后
   StartupTrace::mark(QStringLiteral("main_window_ready"));
   window.show();
   StartupTrace::mark(QStringLiteral("window_shown"));

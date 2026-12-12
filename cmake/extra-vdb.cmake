@@ -87,7 +87,9 @@ target_sources(paleo_ui_vdb PRIVATE
   src/ui/vdb/vdbexchangepanel.h
   src/ui/vdb/vdbexchangepanel.cpp
   src/ui/vdb/vdbpanelwiring.h
-  src/ui/vdb/vdbpanelwiring.cpp)
+  src/ui/vdb/vdbpanelwiring.cpp
+  src/ui/vdb/vdbresulttext.h
+  src/ui/vdb/vdbresulttext.cpp)
 target_include_directories(paleo_ui_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_vdb
   PUBLIC
@@ -99,3 +101,10 @@ target_link_libraries(paleo_ui PUBLIC paleo_ui_vdb)
 add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbdownloadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbpanelwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
+
+# PR-C Task 6：组装根与主窗接线。引擎、传输记录存储、编排的装配进 paleo_app（AppContext 所在的组装根库）。
+target_sources(paleo_app PRIVATE src/app/vdbwiring.cpp)
+# 主窗成员函数只能定义在主窗所在的 paleo_ui：挂子库会成环（主库 PUBLIC 链 paleo_ui_vdb）。
+target_sources(paleo_ui PRIVATE src/ui/paleomainwindow_vdb.cpp) # paleo_ui_source_reason: 主窗成员函数，主窗在主库
+# 真实壳上的装配回归：AppContext + PaleoMainWindow + 产品的装配函数，不替换任何落点。
+add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_workflow_vdb paleo_services_vdb)

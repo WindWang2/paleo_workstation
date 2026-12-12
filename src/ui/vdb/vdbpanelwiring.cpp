@@ -63,11 +63,12 @@ private:
     syncTransfers();
   }
 
-  // 资源表的状态列取自当前工程的下载传输记录（设计 §5.2、§5.3-7）。
+  // 资源表的状态列取自当前工程的下载传输记录（设计 §5.2、§5.3-7）。存储开着还不够：关工程时记录写不进
+  // 盘，存储为了不丢唯一副本仍开着——那时没有工程，记录不属于任何工程，不展示。
   void syncTransfers() {
     if (!m_panel) return;
     QVector<VdbTransferRecord> records;
-    if (m_workflow && m_workflow->store() && m_workflow->store()->isOpen())
+    if (m_workflow && m_workflow->hasProject() && m_workflow->store() && m_workflow->store()->isOpen())
       for (const VdbTransferRecord &record : m_workflow->store()->records())
         if (record.direction == VdbDirection::Download && !record.resourceId.isEmpty()) records.append(record);
     m_panel->downloadPage()->setTransfers(records);

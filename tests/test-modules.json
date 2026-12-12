@@ -138,6 +138,7 @@
     "tst_portableenvironment",
     "tst_tile_agent",
     "tst_unit_onnx_agent",
+    "tst_vdbshellwiring",
     "tst_wellfaciesagent"
   ],
   "app_agentproviders": [

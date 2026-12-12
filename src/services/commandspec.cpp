@@ -78,6 +78,9 @@ const Row kRows[] = {
     // ---- 打开任务视图（各页签「视图 / 分析任务」组）----
     {"view.open.data", CommandKind::View, "data", QT_TRANSLATE_NOOP("PaleoCommands", "打开数据视图"), QT_TRANSLATE_NOOP("PaleoCommands", "打开当前工程的数据列表与资料预览。"), kUi,
      "ui", "", "数据管理/视图"},
+    {"view.open.vdbExchange", CommandKind::View, "data", QT_TRANSLATE_NOOP("PaleoCommands", "打开 VDB 数据交换"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。"), kUi,
+     "ui", "", "数据管理/VDB 数据交换"},
     {"view.open.correlation", CommandKind::View, "strat", QT_TRANSLATE_NOOP("PaleoCommands", "打开地层对比"),
      QT_TRANSLATE_NOOP("PaleoCommands", "打开中央标签上的「地层对比」面：旋回划分与原生连井曲线、分层结果。与「连井剖面」文档不是同一视图。"), kUi, "ui", "", "地层对比/视图"},
     {"view.open.wellPrediction", CommandKind::View, "well", QT_TRANSLATE_NOOP("PaleoCommands", "井预测"),

@@ -194,6 +194,7 @@ private slots:
   void downloadStaysBusyUntilTheJobSettles();
   void locateIsForwardedToTheHost();
   void transferRecordsDriveStatusAndLocate();
+  void anOpenStoreWithoutAProjectShowsNoStatus();
   void projectChangeClearsStaleResults();
   void pageCountIsTheWidestQuery();
   void selectionIsRememberedOncePerChange();
@@ -513,6 +514,34 @@ void TestVdbPanelWiring::transferRecordsDriveStatusAndLocate() {
   QVERIFY(locate && locate->isEnabled());
   locate->click();
   QCOMPARE(host.located, QStringList{"asset-1"});
+}
+
+// 存储开着还不够：关工程时记录写不进盘，存储为了不丢唯一副本仍开着——那时没有工程，记录不属于任何
+// 工程，状态列不显示、也不能定位。
+void TestVdbPanelWiring::anOpenStoreWithoutAProjectShowsNoStatus() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  auto *page = panel.downloadPage();
+  page->setConnected(true);
+  page->setResources({resource("r1", "VDB_1")}, 1);
+  VdbTransferRecord imported;
+  imported.resourceId = "r1";
+  imported.assetId = "asset-of-a-closed-project";
+  imported.stage = VdbTransferStage::Imported;
+  h.store.add(imported);
+  auto *table = resourceTable(panel);
+  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("已导入")); // 有工程：照常显示
+  // 工程关了，存储没关掉
+  h.workflow.setProject(nullptr, nullptr);
+  QVERIFY(h.store.isOpen());
+  QVERIFY(!h.workflow.hasProject());
+  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("—"));
+  auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 6));
+  QVERIFY(locate && !locate->isEnabled());
+  locate->click();
+  QVERIFY(host.located.isEmpty());
 }
 
 // 换了工程：上个工程的结果不能留着——否则“定位”会带着上个工程的资产号去选。

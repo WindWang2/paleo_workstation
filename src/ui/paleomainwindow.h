@@ -145,6 +145,11 @@ class QgisEditingService;
 class PaleoProjectStore;
 class PaleoTaskService;
 namespace paleo::document {class DocumentSession;}
+namespace paleo::vdb {
+class VdbExchangePanel;
+class VdbExchangeWorkflow;
+struct VdbDownloadResult;
+}
 class PaleoDecorationManager;
 class PaleoEditingToolbar;
 class DataPage;
@@ -243,6 +248,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     // 文件菜单 / 起始页 / Ctrl+K / 右键菜单 / 页快捷键都经这一个分派器（首次调用时建）。
     paleo::command::CommandDispatcher *commandDispatcher();
     CommandActionBinder *commandBinder();
+    // 壳侧懒建的文件夹导入工作流（非拥有）。VDB 数据交换的组装根（app/vdbwiring.cpp）把它交给
+    // VDB 编排：下载下来的文件走和手工导入同一条链、同一个实例。
+    FolderImportWorkflow *folderImportWorkflow();
 
     // §42 shell persistence — geometry/dock layout/last page in QSettings;
     // canvas extent is per-project and lives inside the .qgz (paleo props).
@@ -366,6 +374,10 @@ public:
     // ---- W4 拆分段（实现在 paleomainwindow_attach.cpp）----
     // attachWorkflows 入口只做幂等守卫 + 页创建 + 顺序编排；每页接线一段：
     void attachPaleomapLibrary(DataPage *page);
+    // VDB 数据交换（paleomainwindow_vdb.cpp）：面板 dock、命令绑定、功能区入口。都幂等；
+    // 由组装根 installVdbExchange 在窗口显示之前各调一次（main.cpp 里只有那一句）。
+    void attachVdbExchange(paleo::vdb::VdbExchangeWorkflow *workflow);
+    void attachVdbExchangeRibbonEntry(paleo::vdb::VdbExchangeWorkflow *workflow);
     void wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview);
     void attachProjectDashboard(DataPage *dataPage, DataPreviewTabs *preview);
     void attachDataProjectOpen(DataPage *dataPage);
@@ -524,7 +536,6 @@ public:
     void wireAgentFileImport(AiAssistDock *dock);
     QString agentImportUnavailableReason() const;
     // W2/W3 工作流懒建钩子（壳侧唯一持有点； nullptr 直至服务注入）。
-    FolderImportWorkflow *folderImportWorkflow();
     ProjectOpenWorkflow *projectOpenWorkflow();
     // PROJECT_FILE_DESIGN：文件夹导入完成后把来源+统计回填 project.paleo
     // 的 sourceArea。只在「工程目录==导入目录」（从文件夹新建的工程）时写。
@@ -654,6 +665,9 @@ public:
     // goal/fault-interpretation：断层管理面板 dock（attachFaults 建一次）
     QDockWidget *m_faultPanelDock = nullptr;
     paleo::fault::FaultManagerPanel *m_faultPanel = nullptr;
+    // VDB 数据交换面板 dock（attachVdbExchange 建一次）
+    QDockWidget *m_vdbPanelDock = nullptr;
+    paleo::vdb::VdbExchangePanel *m_vdbPanel = nullptr;
     // A-W1/#973：非拥有——属 AppContext（setSharedServices 注入）；窗口不自建，
     // 未注入即空。
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr;
@@ -828,6 +842,9 @@ public:
     void bindPreviewMaximizeCommand(QAction *action, QToolButton *button, DataPreviewTabs *preview);
     QAction *routeCommand(QAction *action, const QString &commandId, const QVariantMap &params = {});
     bool triggerCommand(const QString &commandId, const QVariantMap &params = {});
+    // VDB 数据交换：一轮下载的结果通知（设计 §5.7）、结果行“定位”（切到数据页并选中资产）。
+    void showVdbResults(const QVector<paleo::vdb::VdbDownloadResult> &results);
+    void locateVdbAsset(const QString &assetId);
     void bindProjectCommands();      // 文件菜单 / 起始页 / 右键菜单 / 页快捷键的处理器
     void promptOpenProject();        // 起始页「打开工程」与文件菜单同一实现
     void promptNewProjectFromFolder();

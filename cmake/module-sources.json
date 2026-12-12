@@ -204,6 +204,7 @@
         "src/app/synthetictracewiring.cpp",
         "src/app/traceinversionwiring.cpp",
         "src/app/unitonnxwiring.cpp",
+        "src/app/vdbwiring.cpp",
         "src/app/wellclusterwiring.cpp",
         "src/app/wellproviderwiring.cpp"
       ],
@@ -1234,6 +1235,7 @@
         "src/ui/paleomainwindow_timedepth.cpp",
         "src/ui/paleomainwindow_undogroup.cpp",
         "src/ui/paleomainwindow_unsaved.cpp",
+        "src/ui/paleomainwindow_vdb.cpp",
         "src/ui/paleomainwindow_wellsection.cpp",
         "src/ui/paleomainwindow_workbench.cpp",
         "src/ui/paleomainwindow_workbench_editflow.cpp",
@@ -1480,7 +1482,9 @@
         "src/ui/vdb/vdbexchangepanel.cpp",
         "src/ui/vdb/vdbexchangepanel.h",
         "src/ui/vdb/vdbpanelwiring.cpp",
-        "src/ui/vdb/vdbpanelwiring.h"
+        "src/ui/vdb/vdbpanelwiring.h",
+        "src/ui/vdb/vdbresulttext.cpp",
+        "src/ui/vdb/vdbresulttext.h"
       ],
       "links": [
         "Qt6::Widgets",

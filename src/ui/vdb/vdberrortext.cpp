@@ -7,27 +7,27 @@ QString vdbErrorText(const VdbError &error) {
   switch (error.kind) {
   case VdbErrorKind::None: return {};
   case VdbErrorKind::InvalidInput:
-    text = "输入内容不符合要求，请检查后重试。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "输入内容不符合要求，请检查后重试。"); break;
   case VdbErrorKind::Authentication:
-    text = "登录凭据无效或已过期，请启动数智 CEC 并登录后重试。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "登录凭据无效或已过期，请启动数智 CEC 并登录后重试。"); break;
   case VdbErrorKind::Permission:
-    text = "当前账号没有执行此操作的权限。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "当前账号没有执行此操作的权限。"); break;
   case VdbErrorKind::Configuration:
-    text = "连接配置有误，请检查平台地址、软件登记和本机代理。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "连接配置有误，请检查平台地址、软件登记和本机代理。"); break;
   case VdbErrorKind::Contract:
-    text = "平台返回的数据格式不符合约定，请联系平台管理员。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "平台返回的数据格式不符合约定，请联系平台管理员。"); break;
   case VdbErrorKind::Network:
-    text = "无法连接平台，请检查网络和本机取票代理。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "无法连接平台，请检查网络和本机取票代理。"); break;
   case VdbErrorKind::RemoteFailure:
-    text = "平台处理失败，请稍后重试或联系平台管理员。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "平台处理失败，请稍后重试或联系平台管理员。"); break;
   case VdbErrorKind::LocalFile:
-    text = "本地文件读写失败，请检查目录权限和磁盘空间。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "本地文件读写失败，请检查目录权限和磁盘空间。"); break;
   case VdbErrorKind::Limit:
-    text = "操作超过平台或本机的限制，请缩小范围后重试。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "操作超过平台或本机的限制，请缩小范围后重试。"); break;
   case VdbErrorKind::SubmissionUnknown:
-    text = "平台可能已收到提交，但响应丢失；请先核对传输记录，不要直接重发。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "平台可能已收到提交，但响应丢失；请先核对传输记录，不要直接重发。"); break;
   case VdbErrorKind::Cancelled:
-    text = "操作已取消。"; break;
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "操作已取消。"); break;
   }
   return QCoreApplication::translate("VdbErrorText", text);
 }

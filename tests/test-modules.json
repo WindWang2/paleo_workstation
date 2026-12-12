@@ -799,6 +799,7 @@
   "workflow_vdb": [
     "tst_vdbexchangeworkflow",
     "tst_vdbexchangeworkflow_catalog",
-    "tst_vdbexchangeworkflow_lifecycle"
+    "tst_vdbexchangeworkflow_lifecycle",
+    "tst_vdbexchangeworkflow_upload"
   ]
 }

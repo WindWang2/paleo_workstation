@@ -54,13 +54,16 @@ target_sources(paleo_io PRIVATE src/io/vdbwellrecords.cpp)
 add_paleo_test(tst_vdbwellrecords LIBS paleo_io paleo_services_vdb)
 
 # PR-C Task 4：下载并导入编排。独立子库避免 paleo_workflow 回链成环。
+# PR-D Task 2：上传编排在同库的两个文件里（_prefill 读工程、_upload 作业引擎），编排类不拆。
 add_library(paleo_workflow_vdb STATIC)
 target_sources(paleo_workflow_vdb PRIVATE
   src/workflow/vdbexchangeworkflow.h
   src/workflow/vdbexchangeworkflow.cpp
   src/workflow/vdbexchangeworkflow_catalog.cpp
   src/workflow/vdbexchangeworkflow_download.cpp
-  src/workflow/vdbexchangeworkflow_import.cpp)
+  src/workflow/vdbexchangeworkflow_import.cpp
+  src/workflow/vdbexchangeworkflow_prefill.cpp
+  src/workflow/vdbexchangeworkflow_upload.cpp)
 target_include_directories(paleo_workflow_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_workflow_vdb
   PUBLIC
@@ -75,6 +78,8 @@ target_link_libraries(paleo_workflow_vdb
 add_paleo_test(tst_vdbexchangeworkflow LIBS paleo_workflow_vdb paleo_workflow)
 add_paleo_test(tst_vdbexchangeworkflow_catalog LIBS paleo_workflow_vdb paleo_workflow)
 add_paleo_test(tst_vdbexchangeworkflow_lifecycle LIBS paleo_workflow_vdb paleo_workflow)
+# PR-D Task 2：上传编排。假平台放在测试自己派生的子类里，所以单独一个测试文件，不撑大下载那份。
+add_paleo_test(tst_vdbexchangeworkflow_upload LIBS paleo_workflow_vdb paleo_workflow)
 
 # PR-C Task 5：VDB 视图独立子库；测试只链它，不把主窗 paleo_ui 拉进链接闭包。
 add_library(paleo_ui_vdb STATIC)

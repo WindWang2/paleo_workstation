@@ -1893,7 +1893,9 @@
         "src/workflow/vdbexchangeworkflow.h",
         "src/workflow/vdbexchangeworkflow_catalog.cpp",
         "src/workflow/vdbexchangeworkflow_download.cpp",
-        "src/workflow/vdbexchangeworkflow_import.cpp"
+        "src/workflow/vdbexchangeworkflow_import.cpp",
+        "src/workflow/vdbexchangeworkflow_prefill.cpp",
+        "src/workflow/vdbexchangeworkflow_upload.cpp"
       ],
       "links": [
         "Qt6::Core",

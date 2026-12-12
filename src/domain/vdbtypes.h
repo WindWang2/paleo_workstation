@@ -159,6 +159,9 @@ struct VdbTransferRecord {
   QString crs;
   QString uploadLogId;   // 上传记录号
   QString conversionLogId; // 转换日志号（设计 §4.6 字段清单）
+  // 上传：提交刚返回、还没对上条目的本批日志号。平台不按条目顺序返回日志号，轮询带回资源号
+  // 之后对上各条、写进 conversionLogId 并清空这个列表。
+  QStringList submitLogIds;
   QString resourceId;    // 资源号；上传记录首次生成后固定，重试沿用
   QString fileId;
   QString sha256;

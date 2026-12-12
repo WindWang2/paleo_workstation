@@ -3,6 +3,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../metadata/managedpath.h"
+#include "../metadata/paleoprojectfile.h"
 #include "../services/paleotaskservice.h"
 #include "../services/projectdata.h"
 #include "../services/vdbgateway.h"
@@ -94,7 +95,9 @@ VdbExchangeWorkflow::VdbExchangeWorkflow(VdbEngine *engine, FolderImportWorkflow
       if (it != m_jobs.end() && it.value()->task) {
         it.value()->task->reportBytes(done, total);
         if (!text.isEmpty()) it.value()->task->reportDetail(text);
+        return;
       }
+      uploadProgress(id, text, done, total); // 上传作业按它当前阶段的引擎作业号对上
     });
   if (m_store)
     connect(m_store, &VdbTransferStore::changed, this, [this] { emit transfersChanged(); });
@@ -105,6 +108,7 @@ VdbExchangeWorkflow::~VdbExchangeWorkflow() {
   ++m_projectGeneration;
   stopJobs(true);
   m_jobs.clear();
+  m_uploadJobs.clear();
 }
 
 VdbConnectionSettings VdbExchangeWorkflow::settings() const { return m_settings; }
@@ -234,13 +238,17 @@ qint64 VdbExchangeWorkflow::downloadAndImport(const VdbDownloadRequest &request)
 
 void VdbExchangeWorkflow::cancel(qint64 jobId) {
   auto it = m_jobs.find(jobId);
-  if (it == m_jobs.end()) return;
-  if (it.value()->task) it.value()->task->requestCancel();
-  if (m_engine && jobId > 0) m_engine->cancel(jobId);
+  if (it != m_jobs.end()) {
+    if (it.value()->task) it.value()->task->requestCancel();
+    if (m_engine && jobId > 0) m_engine->cancel(jobId);
+    return;
+  }
+  cancelUploadJob(jobId);
 }
 
 void VdbExchangeWorkflow::setProject(ProjectDataFacade *project, DataCatalog *catalog,
-                                     bool hasGeoreference, const QString &projectCrs, quint64 projectSession) {
+                                     bool hasGeoreference, const QString &projectCrs, quint64 projectSession,
+                                     const PaleoGeoreference *georeference) {
   const bool changed = m_project != project || m_catalog != catalog || !project || !catalog ||
                        projectSession == 0 || projectSession != m_projectSession;
   if (changed) {
@@ -251,6 +259,8 @@ void VdbExchangeWorkflow::setProject(ProjectDataFacade *project, DataCatalog *ca
       ids.append(it.key());
       if (it.value()->task) oldTasks.append(it.value()->task);
     }
+    for (qint64 id : uploadEngineJobs()) ids.append(id);
+    oldTasks += uploadTasks();
     for (const auto &task : oldTasks)
       if (task) task->requestCancel();
     if (m_engine)
@@ -260,6 +270,9 @@ void VdbExchangeWorkflow::setProject(ProjectDataFacade *project, DataCatalog *ca
   m_projectSession = projectSession;
   m_project = project; m_catalog = catalog;
   m_hasGeoreference = hasGeoreference; m_projectCrs = projectCrs;
+  // 地理配准留一份副本：调用方手里那份随时会变，上传读井位经纬度时要用发起时的那一份。
+  m_georeference.reset();
+  if (georeference) m_georeference = std::make_shared<const PaleoGeoreference>(*georeference);
   if (project && catalog) m_closing = false;
   emit projectChanged();
 }
@@ -272,12 +285,16 @@ void VdbExchangeWorkflow::stopJobs(bool destroying) {
     ids.append(it.key());
     if (it.value()->task) tasks.append(it.value()->task);
   }
+  for (qint64 id : uploadEngineJobs()) ids.append(id);
+  tasks += uploadTasks();
   for (const auto &task : tasks)
     if (task) task->requestCancel();
   if (m_engine)
     for (qint64 id : ids)
       if (id > 0) m_engine->cancel(id);
-  const auto pending = [this] { return !m_jobs.isEmpty() || !m_pendingJobs.isEmpty(); };
+  const auto pending = [this] {
+    return !m_jobs.isEmpty() || !m_uploadJobs.isEmpty() || !m_pendingJobs.isEmpty();
+  };
   if (m_posting > 0) {
     // 同步测试替身可能在 postJob 内重入关闭；此时不能等待自己返回。
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 0);
@@ -287,20 +304,34 @@ void VdbExchangeWorkflow::stopJobs(bool destroying) {
       QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 20);
   }
   if (pending())
-    qWarning("VdbExchangeWorkflow: %d job(s), %d pending job(s) remained during stop",
-             static_cast<int>(m_jobs.size()), static_cast<int>(m_pendingJobs.size()));
+    qWarning("VdbExchangeWorkflow: %d job(s), %d upload job(s), %d pending job(s) remained during stop",
+             static_cast<int>(m_jobs.size()), static_cast<int>(m_uploadJobs.size()),
+             static_cast<int>(m_pendingJobs.size()));
 }
 
 void VdbExchangeWorkflow::projectAboutToClose() {
   ++m_projectGeneration;
   stopJobs(false);
   if (m_store) {
-    for (const auto &record : m_store->records())
+    for (const auto &record : m_store->records()) {
       if (intermediateStage(record.stage)) settleTransfer(record.id, VdbTransferStage::Cancelled, {}, {});
+      // 在途的上传按阶段归位（设计 §7）：提交之前被打断的记为已取消（文件号留在记录里，重试不重传）；
+      // 提交之后不知道平台收没收到、手里又没有日志号的，只能等用户核对。
+      if (record.direction == VdbDirection::Upload) {
+        if (record.stage == VdbTransferStage::PendingUpload || record.stage == VdbTransferStage::Uploading ||
+            record.stage == VdbTransferStage::UploadedAwaitingSubmit)
+          settleTransfer(record.id, VdbTransferStage::Cancelled, {}, {});
+        else if (record.stage == VdbTransferStage::Submitting && record.conversionLogId.isEmpty() &&
+                 record.submitLogIds.isEmpty())
+          settleTransfer(record.id, VdbTransferStage::NeedsReview, QStringLiteral("SubmissionUnknown"),
+                         tr("提交结果未知，请在平台侧核对"));
+      }
+    }
     m_store->flush();
     m_store->close();
   }
   m_project = nullptr; m_catalog = nullptr; m_hasGeoreference = false; m_projectCrs.clear();
+  m_georeference.reset();
   m_projectSession = 0;
   emit projectChanged();
 }

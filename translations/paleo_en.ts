@@ -67058,5 +67058,193 @@ Well-based suggestion: %1</translation>
             <source>找不到导入版本</source>
             <translation>The imported version was not found</translation>
         </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="327" />
+            <source>提交结果未知，请在平台侧核对</source>
+            <translation>The submission outcome is unknown; check it on the platform</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="109" />
+            <source>没有时深</source>
+            <translation>No time-depth data</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="117" />
+            <source>时深表没有时间</source>
+            <translation>The time-depth table has no time</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="118" />
+            <source>时深表没有 MD</source>
+            <translation>The time-depth table has no MD</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="120" />
+            <source>时深表没有垂深，算不出海拔垂深</source>
+            <translation>The time-depth table has no TVD, so the subsea depth cannot be derived</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="121" />
+            <source>井没有补心海拔，算不出海拔垂深</source>
+            <translation>The well has no kelly bushing elevation, so the subsea depth cannot be derived</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="151" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="315" />
+            <source>缺经纬度：工程未设置大地参考或井位无坐标</source>
+            <translation>No longitude/latitude: the project has no georeference or the wellhead has no coordinates</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="168" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="294" />
+            <source>缺井位坐标</source>
+            <translation>No wellhead coordinates</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="170" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="297" />
+            <source>井位坐标的单位是 %1，一期只上传米制和经纬度</source>
+            <translation>The wellhead coordinates are in %1; phase 1 uploads metres and longitude/latitude only</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="175" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="302" />
+            <source>缺坐标系：工程没有设置坐标系，井位也没有声明来源坐标系</source>
+            <translation>No coordinate system: the project has none and the wellhead does not declare its source coordinate system</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="177" />
+            <source>井头</source>
+            <translation>Well header</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="178" />
+            <source>分层</source>
+            <translation>Stratigraphy</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="180" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="313" />
+            <source>没有分层</source>
+            <translation>No stratigraphy</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="185" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="332" />
+            <source>没有井斜</source>
+            <translation>No deviation survey</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="187" />
+            <source>井斜</source>
+            <translation>Deviation survey</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="188" />
+            <source>时深</source>
+            <translation>Time-depth</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="189" />
+            <source>测井</source>
+            <translation>Well logs</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="190" />
+            <source>没有测井</source>
+            <translation>No well logs</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="225" />
+            <source>井 %1：%2</source>
+            <translation>Well %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="226" />
+            <source>工程里已经没有这口井</source>
+            <translation>This well is no longer in the project</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="243" />
+            <source>井 %1 分层：缺层底 MD（%2）</source>
+            <translation>Well %1 stratigraphy: bottom MD missing (%2)</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="266" />
+            <source>工程里没有井 %1</source>
+            <translation>The project has no well %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="283" />
+            <source>工程里没有这个测井文件</source>
+            <translation>This log file is no longer in the project</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="289" />
+            <source>测井的深度基准是 %1，不是 MD，一期不转 LAS</source>
+            <translation>The log's depth reference is %1, not MD; phase 1 does not convert it to LAS</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="348" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="253" />
+            <source>不支持上传的数据集 %1</source>
+            <translation>Dataset %1 cannot be uploaded</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="184" />
+            <source>无法复制测井文件 %1</source>
+            <translation>Cannot copy the log file %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="258" />
+            <source>没有可上传的记录</source>
+            <translation>There are no records to upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="329" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="852" />
+            <source>VDB 上传</source>
+            <translation>VDB upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="334" />
+            <source>无法创建 VDB 出站目录</source>
+            <translation>Cannot create the VDB outbound directory</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="559" />
+            <source>上传 %1</source>
+            <translation>Uploading %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="565" />
+            <source>出站文件已不在，请从上传页重新添加</source>
+            <translation>The outbound file is gone; add the data again on the upload page</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="573" />
+            <source>一期不支持超过 4 GB 的文件：%1</source>
+            <translation>Files over 4 GB are not supported in phase 1: %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="613" />
+            <source>平台没有授权上传 %1</source>
+            <translation>The platform has not authorized uploading %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="685" />
+            <source>平台已受理，但没拿到转换结果（重试只重新查询）：%1</source>
+            <translation>The platform accepted the submission but the conversion result was not received (retry only queries again): %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="728" />
+            <source>平台转换失败</source>
+            <translation>The platform's conversion failed</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="835" />
+            <source>没有可以继续的上传记录</source>
+            <translation>There are no upload records to continue</translation>
+        </message>
     </context>
 </TS>

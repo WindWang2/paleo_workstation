@@ -3,10 +3,10 @@
 // 为单一事实源；本文件只做 UI 富化（中文标签、InList 选项、单位后缀）。
 // 图层型端口不在此列（见 algoparamschema.h）。PredictPage 仍读 fieldsFor。
 //
-// 重要：Spec.complete ≠ PredictPage 可展示。许多 Processing Spec 的 params 仍用
-// paramKey() 默认 Double 占位（structural/local_direction/surfer/cartographic…），
-// 若直接 knows()=true 会把 STRING/BOOL 键渲成 spinbox。UI 面仅暴露下方 allowlist
-// （与 master 五算法 + 已正确分型的 Spec 对齐；constraint_idw 含 ANISO_RATIO）。
+// 重要：Spec.complete ≠ PredictPage 可展示。#986 批2后 Processing Spec 的 params
+// 已按 legacy initAlgorithm 分型，但是否进入动态表单仍是产品/UI 授权决策；
+// 若直接 knows()=true 会把未审查的复杂参数面暴露给用户。UI 面仅暴露下方 allowlist
+// （与 master 五算法 + 已审查分型的 Spec 对齐；constraint_idw 含 ANISO_RATIO）。
 #include "algoparamschema.h"
 
 #include "algorithmspec.h"

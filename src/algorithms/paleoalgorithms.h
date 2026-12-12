@@ -31,7 +31,7 @@ struct AlgorithmBinding
 const QVector<AlgorithmBinding> &bindings();
 } // namespace paleo::processing
 
-// #986 首批良类型算法的共享基类：initAlgorithm 由 algorithms/processingspecs.cpp
+// #986 Processing spec-driven 算法的共享基类：initAlgorithm 由 algorithms/processingspecs.cpp
 // 的 AlgorithmSpec 投影生成。声明留在既有算法公共头内，不把生成机制作为新的
 // 公共头边界外泄；数值 processAlgorithm 仍由各算法自身实现。
 class PaleoSpecDrivenAlgorithm : public QgsProcessingAlgorithm

@@ -1,5 +1,5 @@
 // 层：数据
-// algorithms/processingspecs.cpp — #986 第一批：Processing 算法的单一绑定表。
+// algorithms/processingspecs.cpp — #986：Processing 算法的单一绑定表。
 // 这里的 AlgorithmSpec 同时是：
 //   1. services/AlgorithmSpecRegistry 的 processing 条目来源；
 //   2. PaleoProvider::loadAlgorithms 的注册顺序/工厂来源；
@@ -46,6 +46,14 @@ AlgoPort rasterInput( const QString &id, const QString &label, bool required = t
   AlgoPort p = port( id, QStringLiteral( "raster" ), required );
   p.label = label;
   p.processingType = QStringLiteral( "raster_layer" );
+  return p;
+}
+
+AlgoPort extentInput( const QString &id, const QString &label, bool required = false )
+{
+  AlgoPort p = port( id, QStringLiteral( "scalar" ), required );
+  p.label = label;
+  p.processingType = QStringLiteral( "extent" );
   return p;
 }
 
@@ -153,6 +161,91 @@ void processingRange( AlgorithmParamField &field, double minimum, double maximum
   processingMin( field, minimum );
   field.processingHasMax = true;
   field.processingMaxValue = maximum;
+}
+
+AlgorithmParamField processingString( const QString &key, const QString &label,
+                                      const QString &def, bool optional = false )
+{
+  AlgorithmParamField f = paramString( key, QString(), def );
+  processingHint( f, label, optional );
+  return f;
+}
+
+AlgorithmParamField processingField( const QString &key, const QString &label,
+                                     const QString &parentParameter,
+                                     const QString &dataType = QStringLiteral( "any" ) )
+{
+  AlgorithmParamField f = paramKey( key, AlgorithmParamField::String );
+  f.required = true;
+  f.processingType = QStringLiteral( "field" );
+  f.processingParentParameter = parentParameter;
+  f.processingFieldDataType = dataType;
+  processingHint( f, label );
+  explicitProcessingDefault( f, QVariant() );
+  return f;
+}
+
+AlgorithmParamField processingInt( const QString &key, const QString &label, int def )
+{
+  AlgorithmParamField f = paramInt( key, QString(), def );
+  processingHint( f, label );
+  return f;
+}
+
+AlgorithmParamField processingDouble( const QString &key, const QString &label, double def )
+{
+  AlgorithmParamField f = paramDouble( key, QString(), def );
+  processingHint( f, label );
+  return f;
+}
+
+AlgorithmParamField processingBool( const QString &key, const QString &label, bool def )
+{
+  // 通用 AlgorithmParamField 没有 Bool 类型；沿用批1 InList + processingType=boolean
+  // 的折中。Processing 构造事实由 processingType/defaultValue 完整表达。
+  AlgorithmParamField f = paramKey( key, AlgorithmParamField::InList );
+  f.defaultValue = def;
+  f.processingType = QStringLiteral( "boolean" );
+  processingHint( f, label );
+  return f;
+}
+
+void appendStringOptions( AlgorithmParamField &field, std::initializer_list<const char *> values )
+{
+  for ( const char *value : values )
+  {
+    AlgorithmParamOption option;
+    const QString text = QString::fromLatin1( value );
+    option.label = text;
+    option.value = text;
+    field.options.append( option );
+  }
+}
+
+AlgorithmParamField controlledString( const QString &key, const QString &label, const QString &def,
+                                      std::initializer_list<const char *> values )
+{
+  // Processing 仍按历史构造投影成自由 string；通用契约同时钉住合法词表，
+  // 供 schema/agent 校验使用。processAlgorithm 既有入口校验不在本批重写。
+  AlgorithmParamField f = paramKey( key, AlgorithmParamField::InList );
+  f.defaultValue = def;
+  appendStringOptions( f, values );
+  f.processingType = QStringLiteral( "string" );
+  processingHint( f, label );
+  return f;
+}
+
+AlgorithmParamField processingEnum( const QString &key, const QString &label,
+                                    std::initializer_list<const char *> values, int defaultIndex )
+{
+  AlgorithmParamField f = paramKey( key, AlgorithmParamField::InList );
+  appendStringOptions( f, values );
+  if ( defaultIndex >= 0 && defaultIndex < f.options.size() )
+    f.defaultValue = f.options.at( defaultIndex ).value;
+  f.processingType = QStringLiteral( "enum" );
+  processingHint( f, label );
+  explicitProcessingDefault( f, defaultIndex );
+  return f;
 }
 
 void processingOrder( AlgorithmSpec &spec, std::initializer_list<const char *> keys )
@@ -281,25 +374,46 @@ AlgorithmSpec localDirectionIdwSpec()
   AlgorithmSpec s = base( QStringLiteral( "paleo:paleo_local_direction_idw" ),
                           QStringLiteral( "Paleo: Local Direction IDW" ) );
   s.inputs = {
-    port( QStringLiteral( "INPUT" ), QStringLiteral( "vector" ), true, false,
-          QStringLiteral( "point" ) ),
-    port( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "vector" ), false, false,
-          QStringLiteral( "line" ) ),
-    port( QStringLiteral( "EXTENT" ), QStringLiteral( "scalar" ), false ),
+    featureInput( QStringLiteral( "INPUT" ), QStringLiteral( "Wells (point layer)" ),
+                  QStringLiteral( "point" ) ),
+    featureInput( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Constraint lines (optional)" ),
+                  QStringLiteral( "line" ), false ),
+    extentInput( QStringLiteral( "EXTENT" ), QStringLiteral( "Output extent (optional)" ) ),
     port( QStringLiteral( "LOCAL_GRID_WKT" ), QStringLiteral( "string" ), false, true ),
   };
-  s.outputs = { port( QStringLiteral( "OUTPUT" ), QStringLiteral( "raster" ) ) };
-  const QStringList scalars = {
-    QStringLiteral( "FIELD" ), QStringLiteral( "CELL_SIZE" ), QStringLiteral( "POWER" ),
-    QStringLiteral( "COVERAGE" ), QStringLiteral( "CLUSTER" ), QStringLiteral( "LOCAL_GRID" ),
-    QStringLiteral( "REQUIRE_FULL_COVERAGE" ), QStringLiteral( "PERCENT_TO_FRACTION" ),
-    QStringLiteral( "MIN_POINTS" ), QStringLiteral( "MAX_POINTS" ), QStringLiteral( "SEARCH_RADIUS" ),
-    QStringLiteral( "METHOD" ), QStringLiteral( "VARIAGRAM_MODEL" ), QStringLiteral( "NUGGET" ),
-    QStringLiteral( "SILL" ), QStringLiteral( "RANGE" ), QStringLiteral( "VARIAGRAM_AZIMUTH" ),
-    QStringLiteral( "KRIGING_MAX_POINTS" ), QStringLiteral( "VALUE_UNIT" ),
+  s.outputs = { rasterOutput( QStringLiteral( "OUTPUT" ), QStringLiteral( "Analysis raster" ) ) };
+  s.params = {
+    processingField( QStringLiteral( "FIELD" ), QStringLiteral( "Numeric field" ),
+                     QStringLiteral( "INPUT" ), QStringLiteral( "numeric" ) ),
+    processingDouble( QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ), 1.0 ),
+    processingDouble( QStringLiteral( "POWER" ), QStringLiteral( "IDW power (finite and > 0)" ), 2.0 ),
+    controlledString( QStringLiteral( "COVERAGE" ), QStringLiteral( "well_supported or domain_extrapolation" ),
+                      QStringLiteral( "well_supported" ), { "well_supported", "domain_extrapolation" } ),
+    processingBool( QStringLiteral( "CLUSTER" ), QStringLiteral( "Well-cluster locality" ), false ),
+    processingBool( QStringLiteral( "LOCAL_GRID" ),
+                    QStringLiteral( "Allow an empty CRS as a local engineering grid" ), false ),
+    processingBool( QStringLiteral( "REQUIRE_FULL_COVERAGE" ),
+                    QStringLiteral( "Fail when a hard compartment has no well" ), false ),
+    processingBool( QStringLiteral( "PERCENT_TO_FRACTION" ),
+                    QStringLiteral( "Convert percent values to fractions" ), false ),
+    processingInt( QStringLiteral( "MIN_POINTS" ), QStringLiteral( "Minimum samples" ), 3 ),
+    processingInt( QStringLiteral( "MAX_POINTS" ), QStringLiteral( "Smooth truncation count (0 = no cap)" ), 12 ),
+    processingDouble( QStringLiteral( "SEARCH_RADIUS" ), QStringLiteral( "Search radius (0 = automatic)" ), 0.0 ),
+    controlledString( QStringLiteral( "METHOD" ), QStringLiteral( "local_direction_idw or kriging" ),
+                      QStringLiteral( "local_direction_idw" ), { "local_direction_idw", "kriging" } ),
+    controlledString( QStringLiteral( "VARIAGRAM_MODEL" ), QStringLiteral( "spherical | exponential | gaussian" ),
+                      QStringLiteral( "spherical" ), { "spherical", "exponential", "gaussian" } ),
+    processingDouble( QStringLiteral( "NUGGET" ), QStringLiteral( "Nugget (0 = automatic fit)" ), 0.0 ),
+    processingDouble( QStringLiteral( "SILL" ), QStringLiteral( "Partial sill (0 = automatic fit)" ), 0.0 ),
+    processingDouble( QStringLiteral( "RANGE" ), QStringLiteral( "Variogram range (0 = automatic fit)" ), 0.0 ),
+    processingDouble( QStringLiteral( "VARIAGRAM_AZIMUTH" ),
+                      QStringLiteral( "Range azimuth in degrees (-1 = omnidirectional)" ), -1.0 ),
+    processingInt( QStringLiteral( "KRIGING_MAX_POINTS" ),
+                   QStringLiteral( "Kriging neighbourhood K (0 = all samples)" ), 16 ),
+    processingString( QStringLiteral( "VALUE_UNIT" ), QStringLiteral( "Value unit (optional)" ),
+                      QString(), true ),
   };
-  for ( const QString &k : scalars )
-    s.params.append( paramKey( k ) );
+  s.processingSpecDriven = true;
   processingOrder( s, { "INPUT", "FIELD", "CONSTRAINTS", "CELL_SIZE", "POWER", "COVERAGE",
                         "CLUSTER", "LOCAL_GRID", "REQUIRE_FULL_COVERAGE", "PERCENT_TO_FRACTION",
                         "MIN_POINTS", "MAX_POINTS", "SEARCH_RADIUS", "METHOD", "VARIAGRAM_MODEL",
@@ -313,32 +427,57 @@ AlgorithmSpec structuralIdwSpec()
   AlgorithmSpec s = base( QStringLiteral( "paleo:paleo_structural_idw" ),
                           QStringLiteral( "Paleo: Structural IDW" ) );
   s.inputs = {
-    port( QStringLiteral( "WELLS" ), QStringLiteral( "vector" ), true, false,
-          QStringLiteral( "point" ) ),
-    port( QStringLiteral( "BOUNDARY" ), QStringLiteral( "vector" ), true, false,
-          QStringLiteral( "polygon" ) ),
-    port( QStringLiteral( "INTERPOLATION_AREA" ), QStringLiteral( "vector" ), false ),
-    port( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "vector" ), false, false,
-          QStringLiteral( "line" ) ),
+    featureInput( QStringLiteral( "WELLS" ), QStringLiteral( "Wells (point layer)" ),
+                  QStringLiteral( "point" ) ),
+    featureInput( QStringLiteral( "BOUNDARY" ), QStringLiteral( "Mapping boundary (polygon/closed line)" ),
+                  QStringLiteral( "any" ) ),
+    featureInput( QStringLiteral( "INTERPOLATION_AREA" ), QStringLiteral( "Interpolation area (optional)" ),
+                  QStringLiteral( "any" ), false ),
+    featureInput( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Constraint lines (optional)" ),
+                  QStringLiteral( "line" ), false ),
     port( QStringLiteral( "LOCAL_GRID_WKT" ), QStringLiteral( "string" ), false, true ),
   };
-  s.outputs = { port( QStringLiteral( "OUTPUT" ), QStringLiteral( "raster" ) ) };
-  for ( const QString &k : {
-         QStringLiteral( "WELL_ID_FIELD" ), QStringLiteral( "VALUE_FIELD" ),
-         QStringLiteral( "FACTOR_NAME" ), QStringLiteral( "FACTOR_MODE" ),
-         QStringLiteral( "NUMERATOR_FIELD" ), QStringLiteral( "DENOMINATOR_FIELD" ),
-         QStringLiteral( "VALUE_RANGE" ), QStringLiteral( "GRID_RESOLUTION" ),
-         QStringLiteral( "POWER" ), QStringLiteral( "MIN_POINTS" ),
-         QStringLiteral( "MAX_POINTS" ), QStringLiteral( "SEARCH_RADIUS" ),
-         QStringLiteral( "EXTEND_TO_BOUNDARY" ), QStringLiteral( "INCLUDE_BOUNDARY_NODES" ),
-         QStringLiteral( "ENABLE_BARRIERS" ), QStringLiteral( "ENABLE_DIRECTIONS" ),
-         QStringLiteral( "INTERPRETIVE_STRENGTH" ),
-         QStringLiteral( "BARRIER_BUFFER" ), QStringLiteral( "BARRIER_BUFFER_AUTO" ),
-         QStringLiteral( "BARRIER_SHAPE_RADIUS" ), QStringLiteral( "BARRIER_SHAPE_STRENGTH" ),
-         QStringLiteral( "BARRIER_EXTEND" ), QStringLiteral( "BARRIER_EXTENSION_LIMIT" ),
-         QStringLiteral( "CONTOUR_STOP_BUFFER" ), QStringLiteral( "CLUSTER" ),
-         QStringLiteral( "LOCAL_GRID" ) } )
-    s.params.append( paramKey( k ) );
+  s.outputs = { rasterOutput( QStringLiteral( "OUTPUT" ), QStringLiteral( "Analysis raster" ) ) };
+  s.params = {
+    processingString( QStringLiteral( "WELL_ID_FIELD" ), QStringLiteral( "Well id field name" ),
+                      QStringLiteral( "well_id" ), true ),
+    processingField( QStringLiteral( "VALUE_FIELD" ), QStringLiteral( "Value field" ),
+                     QStringLiteral( "WELLS" ), QStringLiteral( "any" ) ),
+    processingString( QStringLiteral( "FACTOR_NAME" ), QStringLiteral( "Factor name alias (optional)" ),
+                      QString(), true ),
+    processingEnum( QStringLiteral( "FACTOR_MODE" ), QStringLiteral( "Factor mode" ),
+                    { "direct", "ratio" }, 0 ),
+    processingString( QStringLiteral( "NUMERATOR_FIELD" ), QStringLiteral( "Ratio numerator field" ),
+                      QString(), true ),
+    processingString( QStringLiteral( "DENOMINATOR_FIELD" ), QStringLiteral( "Ratio denominator field" ),
+                      QString(), true ),
+    processingEnum( QStringLiteral( "VALUE_RANGE" ), QStringLiteral( "Value range" ),
+                    { "ratio_0_1", "data" }, 0 ),
+    processingInt( QStringLiteral( "GRID_RESOLUTION" ), QStringLiteral( "Grid resolution" ), 339 ),
+    processingDouble( QStringLiteral( "POWER" ), QStringLiteral( "IDW power" ), 2.0 ),
+    processingInt( QStringLiteral( "MIN_POINTS" ), QStringLiteral( "Minimum samples (non-extend)" ), 3 ),
+    processingInt( QStringLiteral( "MAX_POINTS" ), QStringLiteral( "Max samples (non-extend, 0 = all)" ), 12 ),
+    processingDouble( QStringLiteral( "SEARCH_RADIUS" ),
+                      QStringLiteral( "Search radius (non-extend, 0 = auto)" ), 0.0 ),
+    processingBool( QStringLiteral( "EXTEND_TO_BOUNDARY" ), QStringLiteral( "Extend trend to boundary" ), true ),
+    processingBool( QStringLiteral( "INCLUDE_BOUNDARY_NODES" ), QStringLiteral( "Include domain boundary nodes" ), false ),
+    processingBool( QStringLiteral( "ENABLE_BARRIERS" ), QStringLiteral( "Enable barriers" ), true ),
+    processingBool( QStringLiteral( "ENABLE_DIRECTIONS" ), QStringLiteral( "Enable direction lines" ), true ),
+    processingDouble( QStringLiteral( "INTERPRETIVE_STRENGTH" ),
+                      QStringLiteral( "Interpretive boundary strength" ), 0.35 ),
+    processingDouble( QStringLiteral( "BARRIER_BUFFER" ), QStringLiteral( "Barrier buffer distance" ), 150.0 ),
+    processingBool( QStringLiteral( "BARRIER_BUFFER_AUTO" ), QStringLiteral( "Auto barrier buffer" ), false ),
+    processingDouble( QStringLiteral( "BARRIER_SHAPE_RADIUS" ), QStringLiteral( "Barrier shape radius" ), 0.0 ),
+    processingDouble( QStringLiteral( "BARRIER_SHAPE_STRENGTH" ), QStringLiteral( "Barrier shape strength" ), 1.0 ),
+    processingBool( QStringLiteral( "BARRIER_EXTEND" ), QStringLiteral( "Extend barrier tips" ), true ),
+    processingDouble( QStringLiteral( "BARRIER_EXTENSION_LIMIT" ),
+                      QStringLiteral( "Barrier extension limit (-1 = to boundary)" ), -1.0 ),
+    processingDouble( QStringLiteral( "CONTOUR_STOP_BUFFER" ),
+                      QStringLiteral( "Contour stop buffer (-1 = auto)" ), -1.0 ),
+    processingBool( QStringLiteral( "CLUSTER" ), QStringLiteral( "Well-cluster locality" ), true ),
+    processingBool( QStringLiteral( "LOCAL_GRID" ), QStringLiteral( "Allow an empty CRS as a local grid" ), false ),
+  };
+  s.processingSpecDriven = true;
   processingOrder( s, { "WELLS", "WELL_ID_FIELD", "VALUE_FIELD", "FACTOR_NAME", "FACTOR_MODE",
                         "NUMERATOR_FIELD", "DENOMINATOR_FIELD", "VALUE_RANGE", "BOUNDARY",
                         "INTERPOLATION_AREA", "CONSTRAINTS", "GRID_RESOLUTION", "POWER",
@@ -356,22 +495,35 @@ AlgorithmSpec surferIdwSpec()
   AlgorithmSpec s = base( QStringLiteral( "paleo:paleo_surfer_idw" ),
                           QStringLiteral( "Paleo: Surfer IDW" ) );
   s.inputs = {
-    port( QStringLiteral( "INPUT" ), QStringLiteral( "vector" ), true, false,
-          QStringLiteral( "point" ) ),
-    port( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "vector" ), false, false,
-          QStringLiteral( "line" ) ),
-    port( QStringLiteral( "EXTENT" ), QStringLiteral( "scalar" ), false ),
+    featureInput( QStringLiteral( "INPUT" ), QStringLiteral( "Wells (point layer)" ),
+                  QStringLiteral( "point" ) ),
+    featureInput( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Constraint lines (optional)" ),
+                  QStringLiteral( "line" ), false ),
+    extentInput( QStringLiteral( "EXTENT" ), QStringLiteral( "Output extent (optional)" ) ),
     port( QStringLiteral( "LOCAL_GRID_WKT" ), QStringLiteral( "string" ), false, true ),
   };
-  s.outputs = { port( QStringLiteral( "OUTPUT" ), QStringLiteral( "raster" ) ) };
-  for ( const QString &k : {
-         QStringLiteral( "FIELD" ), QStringLiteral( "CELL_SIZE" ), QStringLiteral( "POWER" ),
-         QStringLiteral( "COVERAGE" ), QStringLiteral( "LOCAL_GRID" ),
-         QStringLiteral( "PERCENT_TO_FRACTION" ), QStringLiteral( "MIN_POINTS" ),
-         QStringLiteral( "MAX_POINTS" ), QStringLiteral( "SEARCH_RADIUS" ),
-         QStringLiteral( "ANISOTROPY_RATIO" ), QStringLiteral( "ANISOTROPY_ANGLE" ),
-         QStringLiteral( "VALUE_UNIT" ) } )
-    s.params.append( paramKey( k ) );
+  s.outputs = { rasterOutput( QStringLiteral( "OUTPUT" ), QStringLiteral( "Analysis raster" ) ) };
+  s.params = {
+    processingField( QStringLiteral( "FIELD" ), QStringLiteral( "Numeric field" ),
+                     QStringLiteral( "INPUT" ), QStringLiteral( "numeric" ) ),
+    processingDouble( QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ), 1.0 ),
+    processingDouble( QStringLiteral( "POWER" ), QStringLiteral( "IDW power (finite and > 0)" ), 2.0 ),
+    controlledString( QStringLiteral( "COVERAGE" ), QStringLiteral( "well_supported or domain_extrapolation" ),
+                      QStringLiteral( "well_supported" ), { "well_supported", "domain_extrapolation" } ),
+    processingBool( QStringLiteral( "LOCAL_GRID" ),
+                    QStringLiteral( "Allow an empty CRS as a local engineering grid" ), false ),
+    processingBool( QStringLiteral( "PERCENT_TO_FRACTION" ),
+                    QStringLiteral( "Convert percent values to fractions" ), false ),
+    processingInt( QStringLiteral( "MIN_POINTS" ), QStringLiteral( "Minimum samples (well_supported only)" ), 3 ),
+    processingInt( QStringLiteral( "MAX_POINTS" ), QStringLiteral( "Smooth truncation count (0 = no cap)" ), 12 ),
+    processingDouble( QStringLiteral( "SEARCH_RADIUS" ),
+                      QStringLiteral( "Search radius (0 = step*60 default)" ), 0.0 ),
+    processingDouble( QStringLiteral( "ANISOTROPY_RATIO" ), QStringLiteral( "Anisotropy ratio (>=1, 1 = off)" ), 1.0 ),
+    processingDouble( QStringLiteral( "ANISOTROPY_ANGLE" ), QStringLiteral( "Anisotropy angle in degrees" ), 0.0 ),
+    processingString( QStringLiteral( "VALUE_UNIT" ), QStringLiteral( "Value unit (optional)" ),
+                      QString(), true ),
+  };
+  s.processingSpecDriven = true;
   processingOrder( s, { "INPUT", "FIELD", "CONSTRAINTS", "CELL_SIZE", "POWER", "COVERAGE",
                         "LOCAL_GRID", "PERCENT_TO_FRACTION", "MIN_POINTS", "MAX_POINTS",
                         "SEARCH_RADIUS", "ANISOTROPY_RATIO", "ANISOTROPY_ANGLE", "VALUE_UNIT",
@@ -384,12 +536,20 @@ AlgorithmSpec cartographicWorkSpec()
   AlgorithmSpec s = base( QStringLiteral( "paleo:paleo_cartographic_work" ),
                           QStringLiteral( "Paleo: Cartographic Work" ) );
   s.inputs = {
-    port( QStringLiteral( "INPUT" ), QStringLiteral( "raster" ) ),
-    port( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "vector" ), false, false,
-          QStringLiteral( "line" ) ),
+    rasterInput( QStringLiteral( "INPUT" ), QStringLiteral( "Analysis raster" ) ),
+    featureInput( QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Cartographic lines (optional)" ),
+                  QStringLiteral( "line" ), false ),
   };
-  s.outputs = { port( QStringLiteral( "OUTPUT" ), QStringLiteral( "raster" ) ) };
-  s.params = { paramKey( QStringLiteral( "LEVELS" ) ), paramKey( QStringLiteral( "TRANSITION" ) ) };
+  s.outputs = { rasterOutput( QStringLiteral( "OUTPUT" ), QStringLiteral( "Cartographic work raster" ) ) };
+
+  AlgorithmParamField levels = paramKey( QStringLiteral( "LEVELS" ), AlgorithmParamField::String );
+  levels.required = true;
+  processingHint( levels, QStringLiteral( "Comma-separated finite contour levels" ) );
+  AlgorithmParamField transition = paramDouble( QStringLiteral( "TRANSITION" ), QString(), 0.0, true, 0.0 );
+  processingHint( transition, QStringLiteral( "Transition distance (0 = kernel default)" ), true );
+  processingMin( transition, 0.0 );
+  s.params = { levels, transition };
+  s.processingSpecDriven = true;
   processingOrder( s, { "INPUT", "CONSTRAINTS", "LEVELS", "TRANSITION", "OUTPUT" } );
   return s;
 }

@@ -24,6 +24,8 @@
 # 此前对三道闸全部隐形。新增 21 文件按 #539 初冻口径入册（现状冻结区，
 # 收敛计划同既有批次纪律：数据层直连收进 src/qgis 封装后删行）。
 # identifytool 两文件维持册外（#604 在修的已知新增红，不重复登记）。
+# 2026-12-12 #986：localdirectionalgorithm.h / structuralalgorithm.h 改经
+# paleoalgorithms.h 继承 spec-driven 基类，不再有 basename qgs*.h 直连；删 2 行，134→132。
 
 src/algorithms/constraintbarriers.cpp
 src/algorithms/constraintbarriers.h
@@ -35,10 +37,8 @@ src/algorithms/paleoalgorithms.h
 src/algorithms/singlefactor/cartographicworkfile.h
 src/algorithms/singlefactor/constraintparse.cpp
 src/algorithms/singlefactor/localdirectionalgorithm.cpp
-src/algorithms/singlefactor/localdirectionalgorithm.h
 src/algorithms/singlefactor/singlefactor_internal.h
 src/algorithms/singlefactor/structuralalgorithm.cpp
-src/algorithms/singlefactor/structuralalgorithm.h
 src/algorithms/welldist.cpp
 src/algorithms/welldistance_internal.h
 src/linkage/seismicmaplink.cpp

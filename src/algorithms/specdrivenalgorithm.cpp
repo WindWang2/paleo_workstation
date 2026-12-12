@@ -1,8 +1,8 @@
 // 层：数据
 // algorithms/specdrivenalgorithm.cpp — AlgorithmSpec → QgsProcessingParameter/Output。
-// 生成面只覆盖首批良类型算法需要的参数类：feature source / raster layer /
-// multiple raster layers / number / string / boolean / field / raster/vector
-// destination / string diagnostic output。遇到词表外类型如实失败，不静默降级。
+// 生成面只覆盖静态声明所需的参数类：feature source / raster layer /
+// multiple raster layers / extent / number / string / boolean / enum / field /
+// raster/vector destination / string diagnostic output。遇到词表外类型如实失败，不静默降级。
 #include "paleoalgorithms.h"
 
 #include "processingspecs.h"
@@ -60,6 +60,10 @@ QgsProcessingParameterDefinition *inputDefinition( const AlgoPort &port, QString
     return new QgsProcessingParameterFeatureSource(
         port.id, portLabel( port ), QList<int>() << static_cast<int>( vectorSourceType( port.geometryHint ) ),
         QVariant(), !port.required );
+  }
+  if ( type == QLatin1String( "extent" ) )
+  {
+    return new QgsProcessingParameterExtent( port.id, portLabel( port ), QVariant(), !port.required );
   }
   if ( type == QLatin1String( "raster_layer" ) )
   {
@@ -119,6 +123,26 @@ QgsProcessingParameterDefinition *paramDefinition( const AlgorithmParamField &fi
   {
     return new QgsProcessingParameterBoolean( field.key, paramLabel( field ), processingDefault( field ),
                                               field.processingOptional );
+  }
+  if ( type == QLatin1String( "enum" ) )
+  {
+    if ( field.options.isEmpty() )
+    {
+      if ( error )
+        *error = QStringLiteral( "Processing enum %1 has no options" ).arg( field.key );
+      return nullptr;
+    }
+    QStringList options;
+    options.reserve( field.options.size() );
+    for ( const AlgorithmParamOption &option : field.options )
+    {
+      // QgsProcessingParameterEnum 只有一组 token：它既显示在控件里，也是
+      // parameterAsEnumString() 返回给算法的值。因此投影必须取契约中的
+      // value（传给算法的值），不能把未来可能本地化/富化的 label 当机器 token。
+      options.append( option.value.isValid() ? option.value.toString() : option.label );
+    }
+    return new QgsProcessingParameterEnum( field.key, paramLabel( field ), options, false,
+                                           processingDefault( field ), field.processingOptional );
   }
   if ( type == QLatin1String( "field" ) )
   {

@@ -9,7 +9,7 @@
     "现册 3 条：ui/maptools/identifytool.{h,cpp}——QgsMapTool 子类是",
     "视图原生控件（控件即视图口径，AGENTS.md 批 3 方向），与 qgis-spread 初冻基线内",
     "同目录 paleomaptools/paleoshapetools/sitingpicktool 等同族；#552 引入时漏登。",
-    "algorithms/specdrivenalgorithm.cpp——#986 把 8 份手写 initAlgorithm 的 QgsProcessing",
+    "algorithms/specdrivenalgorithm.cpp——#986 把 12 个 Processing 算法手写 initAlgorithm 的 QgsProcessing",
     "参数构造收敛到唯一投影实现，属于 algorithms 既有 Processing 适配冻结面内的",
     "归并而不是新增运行面；processingspecs.h 元数据读取面保持 QGIS-free，绑定声明复用既有 QGIS 面向头。",
     "io_role_forbidden_includes（#1027）：仅当 src/io 文件头 8 行声明",

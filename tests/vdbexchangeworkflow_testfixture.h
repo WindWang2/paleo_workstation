@@ -99,6 +99,7 @@ public:
   std::function<bool()> capturedGuard;
   FolderRowResultSink capturedImportDone;
   QStringList capturedPaths; // 攥住导入时收到的文件路径（看暂存表里到底是什么）
+  QByteArray logBytes;       // 给测井文件换个内容（LAS 头里的井名等）；空 = 夹具默认的那份
   QPointer<PaleoTask> activeTask;
   VdbConnectionSettings gatewaySettings() const { return gateway.settings(); }
   void setGatewaySettings(const VdbConnectionSettings &settings) { gateway.applySettings(settings); }
@@ -161,7 +162,7 @@ protected:
     const QString id = fileId.mid(5);
     QFile file(destination);
     if (!file.open(QIODevice::WriteOnly)) return {VdbErrorKind::LocalFile, file.errorString()};
-    const QByteArray bytes = id == "r5" ? las() : QByteArray("payload");
+    const QByteArray bytes = id == "r5" ? (logBytes.isEmpty() ? las() : logBytes) : QByteArray("payload");
     if (file.write(bytes) != bytes.size()) return {VdbErrorKind::LocalFile, file.errorString()};
     receipt->bytes = bytes.size(); receipt->sha256 = "sha-" + id;
     pathResource.insert(destination, id);

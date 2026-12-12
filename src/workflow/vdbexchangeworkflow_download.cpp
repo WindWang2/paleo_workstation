@@ -2,6 +2,7 @@
 #include "vdbexchangeworkflow.h"
 
 #include "../catalog/datacatalog.h"
+#include "../io/lasparser.h"
 #include "../io/vdbwellrecords.h"
 #include "../services/paleotaskservice.h"
 #include "../services/projectdata.h"
@@ -103,7 +104,14 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
   }
   if (resource.typeCode == "VDB_5") {
     staged->path = rawPath; staged->importType = "well_log";
-    staged->wellName = resource.resourceName; return true;
+    // 井身份取 LAS 头 ~W 的 WELL，与导入器同一条绑定规则（LasParser::readWellInfo）。平台上的资源名是曲线集
+    // 的名字（如“SYN-01 standard gamma”），不保证是井名；头里没写才退回资源名。
+    QString headerError;
+    if (!LasParser::readWellInfo(rawPath, staged->wellName, &headerError)) {
+      *errorType = "Conversion"; *errorText = headerError; return false;
+    }
+    if (staged->wellName.isEmpty()) staged->wellName = resource.resourceName;
+    return true;
   }
   QVector<VdbWireRecord> records; QString decodeError;
   if (!ops.decode(resource.typeCode, rawPath, &records, &decodeError) || records.isEmpty()) {

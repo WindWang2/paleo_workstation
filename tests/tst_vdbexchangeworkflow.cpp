@@ -17,6 +17,7 @@ private slots:
   void projectCloseCancelsTransfer();
   void noProjectReportsFailure();
   void wellDataNeedsAnExistingWell();
+  void aLogResourceIsBoundByTheWellInItsHeader();
   void projectMetadataIsPublished();
   void gatewayErrorsKeepTheirKinds_data();
   void gatewayErrorsKeepTheirKinds();
@@ -159,6 +160,34 @@ void TestVdbExchangeWorkflow::wellDataNeedsAnExistingWell() {
   QCOMPARE(rows.size(), 2);
   for (const auto &row : rows) QCOMPARE(row.outcome, VdbDownloadOutcome::Imported);
 }
+
+// 平台上测井资源的名字是曲线集的名字，不是井名（本机模拟器的夹具叫 “SYN-01 standard gamma”，LAS 头里写的是
+// WELL. SYN-01）。井身份取 LAS 头的 WELL——与导入器同一条绑定规则（LasParser::readWellInfo）。
+void TestVdbExchangeWorkflow::aLogResourceIsBoundByTheWellInItsHeader() {
+  Harness h;
+  auto req = request();
+  for (const auto &item : req.resources) h.workflow.records.insert(item.resourceId, wire(item.typeCode, "A1"));
+  auto &log = req.resources.last();
+  QCOMPARE(log.typeCode, QString("VDB_5"));
+  log.resourceName = "A1 standard gamma";
+  auto rows = run(h.workflow, req);
+  QCOMPARE(rows.size(), 5);
+  QCOMPARE(rows.last().outcome, VdbDownloadOutcome::Imported);
+  QVERIFY(!rows.last().wellId.isEmpty()); // 认得出是哪口井的曲线
+
+  // 头里的井名工程里没有、这一批里也没有它的井头：照旧拦下，点名的是头里的井，不是资源名。
+  Harness other;
+  other.workflow.logBytes = "~Version Information\nVERS. 2.0:\nWRAP. NO:\n~Well\nWELL. B9 : WELL\n"
+                            "~Curve\nDEPT.M :\nGR.API :\n~A DEPT GR\n100.0 50.0\n101.0 51.0\n";
+  VdbDownloadRequest alone;
+  alone.resources = {resource("r5", "VDB_5")};
+  alone.resources.last().resourceName = "B9 curves";
+  rows = run(other.workflow, alone);
+  QCOMPARE(rows.size(), 1);
+  QCOMPARE(rows.front().outcome, VdbDownloadOutcome::Failed);
+  QVERIFY(rows.front().message.contains(QStringLiteral("工程里没有井 B9，先下载它的井头信息")));
+}
+
 void TestVdbExchangeWorkflow::projectMetadataIsPublished() {
   Harness h;
   QSignalSpy changed(&h.workflow, &VdbExchangeWorkflow::projectChanged);

@@ -69,7 +69,8 @@ struct VdbStagedFile {
   QString transferId;
   QString path;       // 暂存文件的绝对路径
   QString importType; // well_head / well_stratification / time_depth / well_deviation / well_log
-  QString wellName;   // JSON 取首条 Well_Name；LAS 取 resourceName，供导入前绑定检查
+  QString wellName;   // JSON 取首条 Well_Name；LAS 取头段 ~W 的 WELL（没写才是资源名）。导入前绑定检查用，
+                      // 与导入器认井的规则一致
   QString wellboreName;
   VdbDownloadReceipt receipt;
 };

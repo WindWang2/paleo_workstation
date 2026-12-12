@@ -31,7 +31,7 @@ bool MappingWorkbench::saveEditingVersion(const QString &id, QString *error) {
     return false;
   };
   if (!id.startsWith("draft.")) return reject(tr("只有人工编辑副本可以保存编辑版本"));
-  if (!ready(declaration(id).horizon, error)) return false;
+  if (!readyForAnalysisResult(declaration(id).horizon, error)) return false;
   if (m_catalog->refusesWrites()) return reject(tr("当前工程只读，无法保存图件版本"));
   const EditSaveJournal journal(m_dir, id);
   const auto state = journal.read().state;

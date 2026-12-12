@@ -454,8 +454,18 @@ private:
   QVariantList wellSourcesForSurface(const CatalogVersion &surface, paleo::strat::UnitSelection &unit, QString *error);
   bool saveFaciesForUnit(const QString &horizon, const QVariantList &items,
                          const paleo::strat::UnitSelection &unit, QString *error);
-  bool prepareRecordUnit(const QString &horizon, const QStringList &parents,
-                         QVariantMap &extra, QString *error);
+  // #972：工程已有已提交地层方案后，正式分析成果只允许挂在有效单元键上；
+  // 界线名键保留给约束/井点等显式 legacy 输入资产与只读兼容路径。
+  // readyForAnalysisResult 是正式成果入口的成组准入（ready + 单元键门），
+  // 避免每个工作流分支各写一半校验；legacy 约束/导入仍直接调用 ready。
+  bool requireAnalysisUnitHorizon(const QString &horizon,
+                                  const paleo::strat::UnitSelection &unit,
+                                  QString *error) const;
+  bool readyForAnalysisResult(const QString &horizon, QString *error,
+                              const paleo::strat::UnitSelection *sourceUnit = nullptr) const;
+  bool prepareRecordUnit(const QString &horizon, const QString &kind,
+                         const QStringList &parents, QVariantMap &extra,
+                         QString *error);
   QString schemaVersion(const QString &horizon) const;
   QString record(const QString &path, const QString &horizon,
                  const QString &kind, const QString &title, const QString &type,

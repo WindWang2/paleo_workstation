@@ -25,7 +25,7 @@ bool MappingWorkbench::checkWellReadiness(const QString &h, const QStringList &i
     if (error) *error = reason;
     return false;
   };
-  if (!ready(h, error))
+  if (!readyForAnalysisResult(h, error))
     return false;
   if (busy())
     return reject(tr("预测运行中，完成后再检查"));

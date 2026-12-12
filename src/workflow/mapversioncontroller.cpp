@@ -44,36 +44,58 @@ namespace
 {
 using paleo::workflow_detail::setError;
 
-// #972：证据层的分析层段身份随证据一并冻结。逐层解析目录版本的 unitSelection
-// 血统：一致 → 地图版本带 unit_selection（可追溯到有效层段）；分属不同层段或
-// 血统损坏 → 只披露 unit_conflicts，不拒绝——已退役版本与真正的层段冲突共用
-// 同一个不一致标志，界线名约束图和无层段的旧版本必须继续可保存。
+// #972：证据层的分析层段身份随证据一并冻结。界线名约束图和无层段旧版本
+// 继续按显式 legacy 兼容口径保存；但只要证据给出了单元身份，地图版本就必须
+// 能归属唯一有效单元。混用多个有效单元、已退役血缘或损坏/断裂血缘在提交
+// 编辑前拒绝——否则 unit_selection 只能沉默或歧义，后续影响分析无法追责。
 struct FrozenUnits
 {
   paleo::strat::UnitSelection unit;
-  QVariantList conflicts;
+  QString error;
 
-  void add( const DataCatalog *catalog, const CatalogVersion &version, const QString &layerId )
+  static QString label( const paleo::strat::UnitSelection &unit )
   {
-    bool inconsistent = false;
-    const auto resolved = analysisResultUnitSelection( catalog, version, &inconsistent );
-    // 无层段的证据层（旧版本）不构成冲突：只有两边都有层段且不同才算。
-    if ( inconsistent || ( unit.isValid() && resolved.isValid() && !( unit == resolved ) ) )
+    return !unit.intervalId.isEmpty() ? unit.intervalId : paleo::strat::layerToken( unit );
+  }
+
+  bool add( const DataCatalog *catalog, const CatalogVersion &version, const QString &layerId )
+  {
+    paleo::strat::UnitSelection resolved;
+    const auto lineage = analysisResultUnitLineage( catalog, version, &resolved );
+    switch ( lineage )
     {
-      conflicts << QVariantMap{{"layer_id", layerId}, {"version_id", version.id},
-                               {"reason", inconsistent ? "inconsistent" : "conflict"}};
-      return;
+    case AnalysisUnitLineage::Consistent:
+    case AnalysisUnitLineage::UnscopedLegacy:
+      break;
+    case AnalysisUnitLineage::RetiredLineage:
+      error = MapVersionController::tr( "证据图层 %1 的分析层段血缘已退役，不能用于保存新版本" ).arg( layerId );
+      return false;
+    case AnalysisUnitLineage::MalformedUnit:
+      error = MapVersionController::tr( "证据图层 %1 的分析层段声明损坏，已拒绝保存" ).arg( layerId );
+      return false;
+    case AnalysisUnitLineage::BrokenLineage:
+      error = MapVersionController::tr( "证据图层 %1 的父版本血缘缺失，已拒绝保存" ).arg( layerId );
+      return false;
+    case AnalysisUnitLineage::ConflictingUnits:
+      error = MapVersionController::tr( "证据图层 %1 的血缘跨多个分析层段，已拒绝保存" ).arg( layerId );
+      return false;
+    }
+    // 无层段的证据层（旧版本）不构成冲突：只有两边都有层段且不同才算。
+    if ( unit.isValid() && resolved.isValid() && !( unit == resolved ) )
+    {
+      error = MapVersionController::tr( "证据图层 %1 属于分析层段 %2，与本地图已归属的 %3 不一致，已拒绝保存" )
+                  .arg( layerId, label( resolved ), label( unit ) );
+      return false;
     }
     if ( !unit.isValid() )
       unit = resolved;
+    return true;
   }
 
   void freeze( QVariantMap *provenance ) const
   {
-    if ( unit.isValid() && conflicts.isEmpty() )
+    if ( unit.isValid() )
       provenance->insert( "unit_selection", paleo::strat::toMap( unit ) );
-    if ( !conflicts.isEmpty() )
-      provenance->insert( "unit_conflicts", conflicts );
   }
 };
 } // namespace
@@ -92,6 +114,11 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
     QVector<LayerDeclaration> *declarations, QVariantMap *frozen, QString *error, bool featurePrevalidated) {
 
   QVariantMap frozenProvenance = provenance;
+  // unit_selection/unit_conflicts 是控制器从证据层冻结出的事实，不是调用方
+  // 可声明的元数据。先清除入参副本，避免无层段 legacy 图件继承调用方带来
+  // 的过期/伪造归属；有唯一有效单元时再由 FrozenUnits 权威写回。
+  frozenProvenance.remove( QStringLiteral( "unit_selection" ) );
+  frozenProvenance.remove( QStringLiteral( "unit_conflicts" ) );
 
   // 本函数只提交编辑并释放自己结束的 edit 锁。其他任务的锁按所有者保留。
   QVector<QPair<QString, QPointer<QgsVectorLayer>>> horizonVectorLayers;
@@ -207,7 +234,11 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
       versionSnapshots << QVariantMap{{"layer_id", decl.layerId}, {"version_id", version.id},
                                      {"asset_id", version.assetId}, {"sha256", version.sha256},
                                      {"evidence", map}, {"stale", version.extra.value("stale")}};
-      units.add( m_catalog, version, decl.layerId );
+      if ( !units.add( m_catalog, version, decl.layerId ) )
+      {
+        setError( error, units.error );
+        return {};
+      }
     }
   }
   frozenProvenance.insert("evidence_snapshot", versionSnapshots);
@@ -641,7 +672,6 @@ QString MapVersionController::publish( const QString &horizon, const QString &re
 QString MapVersionController::residualSummaryJson( const ProjectDataFacade *projectData,
                                                    const QString &horizon )
 {
-  const ProjectDataFacade *pd = projectData;
   QJsonObject summary;
   summary.insert( QStringLiteral( "horizon" ), horizon );
   QJsonArray rows;

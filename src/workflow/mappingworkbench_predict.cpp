@@ -116,7 +116,7 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
                                const QStringList &ids, QString *error,
                                const QString &horizonFile, int clusterCount) {
   const QString &h = horizon;
-  if (!ready(h, error))
+  if (!readyForAnalysisResult(h, error))
     return false;
   const bool localClusters = kind == QLatin1String("seismic_clusters") || kind == QLatin1String("seismic_mock");
   if (localClusters && (m_catalog->refusesWrites() || !m_project || m_project->isReadOnly() ||

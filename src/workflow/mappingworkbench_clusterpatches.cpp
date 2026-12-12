@@ -34,7 +34,7 @@ bool MappingWorkbench::readyClusterSurface(const CatalogVersion &surface, paleo:
     return false;
   }
   if (!unit.isValid()) unit = rasterUnit;
-  return ready(surface.extra.value("horizon").toString(), error, &unit) &&
+  return readyForAnalysisResult(surface.extra.value("horizon").toString(), error, &unit) &&
       (!unit.isValid() || paleo::strat::analysisUnitGeometryCurrentFor(
           m_dir, unit, paleo::strat::AnalysisGeometryDependency::SeismicSurface, 0, error));
 }

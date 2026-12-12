@@ -61,6 +61,74 @@ private slots:
     QVERIFY(conflict);
   }
 
+  void unitLineageStatusSeparatesLegacyConflictRetiredAndDamage() {
+    QTemporaryDir dir;
+    DataCatalog catalog;
+    QString detail;
+    QVERIFY(catalog.open(dir.path(), &detail));
+    paleo::strat::UnitSelection s1;
+    s1.schemeId = QStringLiteral("scheme");
+    s1.revision = QStringLiteral("r1");
+    s1.intervalId = QStringLiteral("S1");
+    paleo::strat::UnitSelection s2 = s1;
+    s2.intervalId = QStringLiteral("S2");
+    const auto add = [&](const QString &id, const QStringList &parents, const QVariantMap &extra) {
+      CatalogAsset asset;
+      asset.id = id + QStringLiteral("-asset");
+      asset.type = QStringLiteral("document");
+      QVERIFY(catalog.addAsset(asset, &detail));
+      CatalogVersion version;
+      version.id = id;
+      version.assetId = asset.id;
+      version.stage = QStringLiteral("DERIVED");
+      version.path = id + QStringLiteral(".bin");
+      version.parentVersionIds = parents;
+      version.extra = extra;
+      QVERIFY(catalog.addVersion(version, &detail));
+    };
+    add(QStringLiteral("legacy"), {}, {});
+    add(QStringLiteral("s1"), {}, {{QStringLiteral("unitSelection"), paleo::strat::toMap(s1)}});
+    add(QStringLiteral("s2"), {}, {{QStringLiteral("unitSelection"), paleo::strat::toMap(s2)}});
+    add(QStringLiteral("mixed"), {QStringLiteral("s1"), QStringLiteral("s2")}, {});
+    add(QStringLiteral("malformed"), {}, {{QStringLiteral("unitSelection"), QStringLiteral("not-a-unit")}});
+    add(QStringLiteral("retired"), {}, {{QStringLiteral("horizon"), QStringLiteral("sub-0123456789abcdef")}});
+    add(QStringLiteral("broken"), {QStringLiteral("missing-parent")}, {});
+
+    const auto lineage = [&](const QString &id, paleo::strat::UnitSelection *unit = nullptr) {
+      return analysisResultUnitLineage(&catalog, catalog.versionById(id), unit);
+    };
+    paleo::strat::UnitSelection resolved;
+    QCOMPARE(static_cast<int>(lineage(QStringLiteral("legacy"), &resolved)),
+             static_cast<int>(AnalysisUnitLineage::UnscopedLegacy));
+    QVERIFY(!resolved.isValid());
+    QCOMPARE(static_cast<int>(lineage(QStringLiteral("s1"), &resolved)),
+             static_cast<int>(AnalysisUnitLineage::Consistent));
+    QCOMPARE(resolved, s1);
+    QCOMPARE(static_cast<int>(lineage(QStringLiteral("mixed"))),
+             static_cast<int>(AnalysisUnitLineage::ConflictingUnits));
+    QCOMPARE(static_cast<int>(lineage(QStringLiteral("malformed"))),
+             static_cast<int>(AnalysisUnitLineage::MalformedUnit));
+    QCOMPARE(static_cast<int>(lineage(QStringLiteral("retired"))),
+             static_cast<int>(AnalysisUnitLineage::RetiredLineage));
+    QCOMPARE(static_cast<int>(lineage(QStringLiteral("broken"))),
+             static_cast<int>(AnalysisUnitLineage::BrokenLineage));
+
+    const auto inconsistent = [&](const QString &id) {
+      bool bad = true;
+      analysisResultUnitSelection(&catalog, catalog.versionById(id), &bad);
+      return bad;
+    };
+    QVERIFY(!inconsistent(QStringLiteral("legacy")));
+    QVERIFY(!inconsistent(QStringLiteral("s1")));
+    QVERIFY(inconsistent(QStringLiteral("mixed")));
+    QVERIFY(inconsistent(QStringLiteral("malformed")));
+    QVERIFY(inconsistent(QStringLiteral("retired")));
+    QVERIFY(inconsistent(QStringLiteral("broken")));
+    bool conflict = false;
+    QVERIFY(!resolveDerivedAnalysisUnit(&catalog, {QStringLiteral("broken")}, {}, &resolved, &conflict));
+    QVERIFY(conflict);
+  }
+
   void consumerInvalidationProjectsAtomicallyAndPreservesFrozenInputs() {
     QTemporaryDir dir;paleo::data::DataService ds;std::string error;QString detail;
     QVERIFY(ds.createProject((dir.path()+"/artifacts/metadata/area-model").toStdString(),"scoped results",error));

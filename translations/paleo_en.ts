@@ -15023,6 +15023,31 @@ Crossline: %3 ~ %4</source>
             <source>地图快照需要任务服务，已拒绝在界面线程降级发布</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/workflow/mapversioncontroller.cpp" line="71" />
+            <source>证据图层 %1 的分析层段血缘已退役，不能用于保存新版本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapversioncontroller.cpp" line="74" />
+            <source>证据图层 %1 的分析层段声明损坏，已拒绝保存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapversioncontroller.cpp" line="77" />
+            <source>证据图层 %1 的父版本血缘缺失，已拒绝保存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapversioncontroller.cpp" line="80" />
+            <source>证据图层 %1 的血缘跨多个分析层段，已拒绝保存</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mapversioncontroller.cpp" line="86" />
+            <source>证据图层 %1 属于分析层段 %2，与本地图已归属的 %3 不一致，已拒绝保存</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>MappingBaseMapSelector</name>
@@ -18060,6 +18085,11 @@ Crossline: %3 ~ %4</source>
         </message>
         <message>
             <source>成果分析层段与父版本不一致，已拒绝发布</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingworkbench_unit.cpp" line="28" />
+            <source>工程已启用分析层段，正式分析成果必须绑定有效分析层段并使用分析层段键，不能使用界线名</source>
             <translation type="unfinished" />
         </message>
     </context>

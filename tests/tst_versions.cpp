@@ -99,7 +99,8 @@ class TestVersions : public QObject
     // unitSelection），供地图保存的证据冻结段解析。
     static bool addLayerVersion( DataCatalog &catalog, const QString &layerId,
                                  const paleo::strat::UnitSelection &unit, const QString &path,
-                                 QString *error )
+                                 QString *error, const QVariantMap &extra = {},
+                                 const QStringList &parents = {} )
     {
         const QString key = QString( layerId ).replace( QLatin1Char( '.' ), QLatin1Char( '-' ) );
         CatalogAsset asset;
@@ -114,8 +115,10 @@ class TestVersions : public QObject
         version.managed = false;
         version.path = path;
         version.sha256 = DataCatalog::sha256FileHex( path );
+        version.parentVersionIds = parents;
+        version.extra = extra;
         version.extra.insert( QStringLiteral( "layer_id" ), layerId );
-        if ( unit.isValid() )
+        if ( unit.isValid() && !version.extra.contains( QStringLiteral( "unitSelection" ) ) )
             version.extra.insert( QStringLiteral( "unitSelection" ), paleo::strat::toMap( unit ) );
         return catalog.addVersion( version, error );
     }
@@ -322,8 +325,8 @@ class TestVersions : public QObject
 
     // #972：地图版本的 provenance 冻结证据层的分析层段身份（取证据层目录版本的
     // unitSelection 血统）。层段一致（含与无层段旧版本混排）→ unit_selection；全都
-    // 无层段（界线名约束图、旧版本）→ 不写该键、照常保存；分属不同层段 → 披露
-    // unit_conflicts，不拒绝。
+    // 无层段（界线名约束图、旧版本）→ 不写该键、照常保存；分属不同有效层段或
+    // 血缘退役/损坏 → 提交编辑前拒绝，避免产生无法归属单元的地图版本。
     void unitSelectionIsFrozenFromEvidenceVersions()
     {
         Fixture f;
@@ -342,7 +345,11 @@ class TestVersions : public QObject
         QVERIFY2( addLayerVersion( catalog, QStringLiteral( "polys.D61" ), {}, gpkg, &err ),
                   qPrintable( err ) );
 
-        const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), QVariantMap(), &err );
+        // 调用方即便带来另一种归属，也只能作为非权威输入被清除；最终值必须
+        // 来自证据层血统。
+        const QVariantMap callerProvenance{
+            {QStringLiteral( "unit_selection" ), paleo::strat::toMap( unitAt( QStringLiteral( "S2" ) ) )}};
+        const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), callerProvenance, &err );
         QVERIFY2( saved.version > 0, qPrintable( err ) );
         const auto frozen = QJsonDocument::fromJson( saved.provenance.toUtf8() ).object();
         QVERIFY2( frozen.contains( "unit_selection" ), qPrintable( saved.provenance ) );
@@ -366,7 +373,13 @@ class TestVersions : public QObject
         QVERIFY2( addLayerVersion( catalog, QStringLiteral( "facies.D61" ), {}, gpkg, &err ),
                   qPrintable( err ) );
 
-        const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), QVariantMap(), &err );
+        // 调用方带来的归属/冲突键不是权威事实：控制器必须先清除，再按证据
+        //  lineage 决定是否写回；否则 legacy 图件可继承一个伪造的单元归属。
+        const MapVersion saved = f.controller.saveVersion(
+            QStringLiteral( "D61" ),
+            QVariantMap{{QStringLiteral( "unit_selection" ), paleo::strat::toMap( unitAt( QStringLiteral( "S1" ) ) )},
+                        {QStringLiteral( "unit_conflicts" ), QVariantList{QStringLiteral( "caller-supplied" )}}},
+            &err );
         QVERIFY2( saved.version > 0, qPrintable( err ) );
         const auto frozen = QJsonDocument::fromJson( saved.provenance.toUtf8() ).object();
         QVERIFY( frozen.value( "catalog_bound" ).toBool() );
@@ -374,9 +387,10 @@ class TestVersions : public QObject
         QVERIFY( !frozen.contains( "unit_conflicts" ) );
     }
 
-    void conflictingEvidenceUnitsAreDisclosedNotRejected()
+    void conflictingEvidenceUnitsRejectSave()
     {
-        // 两个证据层分属 S1 / S2：图件无法归属单一层段——披露冲突，仍可保存。
+        // 两个证据层分属 S1 / S2：图件无法归属单一层段——拒绝保存，不能把
+        // 多单元混排写成既不是 S1 也不是 S2 的歧义版本。
         Fixture f;
         QVERIFY( f.init() );
         DataCatalog catalog;
@@ -393,14 +407,46 @@ class TestVersions : public QObject
                                    gpkg, &err ), qPrintable( err ) );
 
         const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), QVariantMap(), &err );
-        QVERIFY2( saved.version > 0, qPrintable( err ) );
-        const auto frozen = QJsonDocument::fromJson( saved.provenance.toUtf8() ).object();
-        QVERIFY( !frozen.contains( "unit_selection" ) );
-        const auto conflicts = frozen.value( "unit_conflicts" ).toArray();
-        QCOMPARE( conflicts.size(), 1 );
-        QCOMPARE( conflicts.first().toObject().value( "layer_id" ).toString(), QString( "polys.D61" ) );
-        QCOMPARE( conflicts.first().toObject().value( "version_id" ).toString(), QString( "ver-polys-D61" ) );
-        QCOMPARE( conflicts.first().toObject().value( "reason" ).toString(), QString( "conflict" ) );
+        QVERIFY( saved.version <= 0 );
+        QVERIFY2( err.contains( QStringLiteral( "混用" ) ) || err.contains( QStringLiteral( "不一致" ) ),
+                  qPrintable( err ) );
+        QCOMPARE( f.versions.versions( QStringLiteral( "D61" ) ).size(), 0 );
+    }
+
+    void damagedEvidenceLineageRejectsSave()
+    {
+        // 退役、畸形声明与断裂父链分别给出可区分原因；它们都不再与真正的
+        // 多单元冲突共用同一个 opaque inconsistent 标志。
+        const struct
+        {
+            const char *tag;
+            QVariantMap extra;
+            QStringList parents;
+            QString expect;
+        } cases[] = {
+            { "retired", {{QStringLiteral( "horizon" ), QStringLiteral( "sub-0123456789abcdef" )}}, {}, QStringLiteral( "已退役" ) },
+            { "malformed", {{QStringLiteral( "unitSelection" ), QStringLiteral( "not-a-unit" )}}, {}, QStringLiteral( "声明损坏" ) },
+            { "broken", {}, {QStringLiteral( "missing-parent" )}, QStringLiteral( "血缘缺失" ) },
+        };
+        for ( const auto &testcase : cases )
+        {
+            Fixture f;
+            QVERIFY( f.init() );
+            DataCatalog catalog;
+            QVERIFY( catalog.open( f.dir.path() ) );
+            f.controller.setCatalog( &catalog );
+            const QString gpkg = makeFaciesGpkg( f.dir.filePath( QStringLiteral( "facies-damaged.gpkg" ) ) );
+            QVERIFY( !gpkg.isEmpty() );
+            QString err;
+            QVERIFY( f.layers.declare( faciesLayer( QStringLiteral( "facies.D61" ), gpkg ), &err ) );
+            QVERIFY2( addLayerVersion( catalog, QStringLiteral( "facies.D61" ), {}, gpkg, &err,
+                                       testcase.extra, testcase.parents ), qPrintable( err ) );
+
+            const MapVersion saved = f.controller.saveVersion( QStringLiteral( "D61" ), QVariantMap(), &err );
+            QVERIFY2( saved.version <= 0, testcase.tag );
+            QVERIFY2( err.contains( testcase.expect ), qPrintable( err ) );
+            QCOMPARE( f.versions.versions( QStringLiteral( "D61" ) ).size(), 0 );
+        }
     }
 
 

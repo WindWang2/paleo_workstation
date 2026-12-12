@@ -250,6 +250,29 @@ void TestVdbExchangeWorkflow::wellsAreRecognisedTheWayTheImporterDoes() {
   }
 }
 
+// 走到导入这一步就拦下（不真导入），交出编排交给导入器的表映射。
+bool captureMapping(FakeWorkflow &workflow, const VdbDownloadRequest &request, QVariantMap *mapping) {
+  QSignalSpy finished(&workflow, &VdbExchangeWorkflow::downloadFinished);
+  workflow.captureImport = true;
+  const qint64 id = workflow.downloadAndImport(request);
+  for (int waited = 0; id > 0 && !workflow.capturedImportDone && waited < 30000; waited += 10) QTest::qWait(10);
+  const bool captured = static_cast<bool>(workflow.capturedImportDone);
+  if (captured) *mapping = workflow.capturedMappings.value(workflow.capturedPaths.first());
+  if (workflow.capturedImportDone) workflow.capturedImportDone({}, QString(), false); // 让这一单收尾
+  for (int waited = 0; captured && finished.isEmpty() && waited < 30000; waited += 10) QTest::qWait(10);
+  return captured;
+}
+
+// 一行只有经纬度、没声明坐标系的井头。
+QVector<VdbWireRecord> geographicHead(const QString &well) {
+  return {record({{"Well_Name", VdbWireValue::fromString(well)},
+                  {"Wellbore_Name", VdbWireValue::fromString("WB1")},
+                  {"Longitude", VdbWireValue::fromNumber(117.5)},
+                  {"Latitude", VdbWireValue::fromNumber(37.1)},
+                  {"KB", VdbWireValue::fromNumber(30)},
+                  {"Drilled_MD", VdbWireValue::fromNumber(1200)}})};
+}
+
 // 工程有坐标系时，导入器要求井口表声明坐标系（#664 的硬闸：空的来源不进有坐标系的工程）。VDB 的井头表是编排
 // 现写的、没有表头，坐标系只能随表交给导入器：“沿用来源”时是来源坐标系（行自己的声明 → 经纬度行按 EPSG:4326
 // → 资源行的坐标系，与换算时逐行的取法一致），选了目标坐标系时就是目标坐标系。
@@ -276,19 +299,43 @@ void TestVdbExchangeWorkflow::aWellHeadTableTellsTheImporterItsCoordinateSystem(
   { // 沿用来源，行没声明、资源行给了坐标系：表映射里带着它
     Harness h;
     georeferenced(h);
-    h.workflow.captureImport = true;
     auto fromResource = req;
     fromResource.resources.first().crs = "EPSG:32650";
     h.workflow.records.insert("r1", wire("VDB_1", "A1"));
-    QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::downloadFinished);
-    QVERIFY(h.workflow.downloadAndImport(fromResource) > 0);
-    QTRY_VERIFY(h.workflow.capturedImportDone);
-    const QVariantMap mapping = h.workflow.capturedMappings.value(h.workflow.capturedPaths.first());
+    QVariantMap mapping;
+    QVERIFY(captureMapping(h.workflow, fromResource, &mapping));
     QCOMPARE(mapping.value("crs").toString(), QString("EPSG:32650"));
-    h.workflow.capturedImportDone({}, QString(), false);
-    QTRY_COMPARE(finished.size(), 1);
   }
-  { // 换算到了目标坐标系：表里的坐标是目标坐标系的
+  { // 行是经纬度、没声明坐标系：与换算时逐行的取法一致，按 EPSG:4326
+    Harness h;
+    georeferenced(h);
+    h.workflow.records.insert("r1", geographicHead("A1"));
+    QVariantMap mapping;
+    QVERIFY(captureMapping(h.workflow, req, &mapping));
+    QCOMPARE(mapping.value("crs").toString(), QString("EPSG:4326"));
+  }
+  { // 各行声明的坐标系不一样：一张没有表头的表说不出两种坐标系，不给（有坐标系的工程里照旧由导入器的硬闸拦下）
+    Harness h;
+    georeferenced(h);
+    auto other = wire("VDB_1", "A2");
+    other.first().set("Horizontal_coordinate_system", VdbWireValue::fromString("EPSG:4326"));
+    auto mixed = declared;
+    mixed += other;
+    h.workflow.records.insert("r1", mixed);
+    QVariantMap mapping;
+    QVERIFY(captureMapping(h.workflow, req, &mapping));
+    QVERIFY(!mapping.contains("crs"));
+  }
+  { // 换算到了目标坐标系：表里的坐标是目标坐标系的，交给导入器的也是它
+    Harness h;
+    h.workflow.records.insert("r1", declared);
+    auto converted = req;
+    converted.crs = "EPSG:4326";
+    QVariantMap mapping;
+    QVERIFY(captureMapping(h.workflow, converted, &mapping));
+    QCOMPARE(mapping.value("crs").toString(), QString("EPSG:4326"));
+  }
+  { // 换算过、工程又有坐标系：一路导得进去
     Harness h;
     georeferenced(h);
     h.workflow.records.insert("r1", declared);
@@ -297,8 +344,15 @@ void TestVdbExchangeWorkflow::aWellHeadTableTellsTheImporterItsCoordinateSystem(
     const auto rows = run(h.workflow, converted);
     QCOMPARE(rows.size(), 1);
     QVERIFY2(rows.front().outcome == VdbDownloadOutcome::Imported, qPrintable(rows.front().message));
+  }
+  { // 工程没有坐标系：坐标原样进工程，坐标系记在版本上（导入器据此核对这个坐标系它认得）
+    Harness h;
+    h.workflow.records.insert("r1", declared);
+    const auto rows = run(h.workflow, req);
+    QCOMPARE(rows.size(), 1);
+    QVERIFY2(rows.front().outcome == VdbDownloadOutcome::Imported, qPrintable(rows.front().message));
     const auto version = h.project.service.catalog()->currentVersion(rows.front().assetId);
-    QCOMPARE(version.extra.value("wellCoordinatesCrs").toString(), QString("EPSG:4326"));
+    QCOMPARE(version.extra.value("wellCoordinatesCrs").toString(), QString("EPSG:32650"));
   }
   { // 哪里都没声明：不替导入器编一个坐标系，照旧是导入器的硬闸拦下
     Harness h;

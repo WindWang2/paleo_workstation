@@ -66,11 +66,12 @@ VdbResource rowResource(QTableWidget *table, int row) {
   return table->item(row, 0)->data(Qt::UserRole).value<VdbResource>();
 }
 
-// 任务服务里的 VDB 下载任务（每一轮下载登记一个，标题相同）；没有则为空。
-PaleoTask *vdbDownloadTask(PaleoTaskService *tasks) {
+// 任务服务里的 VDB 下载任务（每一轮下载登记一个，标题相同；做完的也留在服务里）。
+QVector<PaleoTask *> vdbDownloadTasks(PaleoTaskService *tasks) {
+  QVector<PaleoTask *> out;
   for (PaleoTask *task : tasks->tasks())
-    if (task->title() == QStringLiteral("VDB 下载并导入")) return task;
-  return nullptr;
+    if (task->title() == QStringLiteral("VDB 下载并导入")) out.append(task);
+  return out;
 }
 
 QString outcomeText(const QVector<VdbDownloadResult> &results) {
@@ -551,6 +552,7 @@ private slots:
   // 一次 → 全部「工程中已存在」，工程里没有新版本。
   void downloadsAllFiveDatasetsOfOneWellFromTheSimulator() {
     paleo::vdb::test::Simulator::requireAvailable();
+    if (QTest::currentTestFailed()) return; // 模拟器缺失：QFAIL 只从那个静态函数返回
     paleo::vdb::test::Simulator simulator;
     QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
     // 自己的工程目录：传输记录存在工程里，而前面的用例已经往它们的工程里写过记录。
@@ -564,11 +566,14 @@ private slots:
     connectToSimulator(simulator);
     openPanelWithResources();
     pinFirstWell();
+    // 辅助函数里的断言失败了只是从辅助函数返回：用例到这里就停，别拿着还没到位的资源表继续。
+    if (QTest::currentTestFailed()) return;
     const QStringList five{"VDB_1", "VDB_16", "VDB_3", "VDB_4", "VDB_5"};
     QCOMPARE(selectedTypeCodes(), five);
 
     auto first = std::make_shared<DownloadRound>();
     downloadSelected(first);
+    if (QTest::currentTestFailed()) return;
     QCOMPARE(first->results.size(), 5);
     for (const auto &row : first->results)
       QVERIFY2(row.outcome == VdbDownloadOutcome::Imported, qPrintable(outcomeText(first->results)));
@@ -589,7 +594,9 @@ private slots:
     auto *dataPage = m_win->findChild<DataPage *>();
     QVERIFY(dataPage);
     QVERIFY(dataPage->property("paleo.page.assetId").toString() != expectedAsset);
-    qobject_cast<QPushButton *>(table->cellWidget(0, 6))->click();
+    auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 6));
+    QVERIFY(locate && locate->isEnabled());
+    locate->click();
     QCOMPARE(dataPage->property("paleo.page.assetId").toString(), expectedAsset);
 
     QStringList versions; // 工程里此刻的全部版本
@@ -634,6 +641,7 @@ private slots:
   // 任务走到成功。任务面板这个控件是这个壳没建的那部分（它在需要工程仓库的装配步骤里），这里看任务服务。
   void closingThePanelDuringATransferDoesNotStopIt() {
     paleo::vdb::test::Simulator::requireAvailable();
+    if (QTest::currentTestFailed()) return;
     paleo::vdb::test::Simulator simulator;
     QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
     forgetSimulator(); // 上一个用例记下的筛选不带到这一个来
@@ -644,21 +652,28 @@ private slots:
     connectToSimulator(simulator);
     openPanelWithResources();
     pinFirstWell();
+    if (QTest::currentTestFailed()) return;
     auto *tasks = m_ctx->taskSvc();
     QVERIFY(tasks);
+    // 只看这一轮新登记的任务：做完的任务留在服务里，上一个用例的两条标题相同。
+    const auto earlier = vdbDownloadTasks(tasks);
+    QVector<PaleoTask *> added;
     auto results = std::make_shared<DownloadRound>();
     downloadSelected(results, [&] {
-      QTRY_VERIFY_WITH_TIMEOUT(vdbDownloadTask(tasks), 10000); // 作业登记成了任务
+      QTRY_VERIFY_WITH_TIMEOUT(vdbDownloadTasks(tasks).size() > earlier.size(), 10000); // 作业登记成了任务
+      for (PaleoTask *task : vdbDownloadTasks(tasks))
+        if (!earlier.contains(task)) added.append(task);
       closePanel();
       QTRY_VERIFY(!panel()->isVisible());
     });
+    if (QTest::currentTestFailed()) return;
     QVERIFY2(!panel()->isVisible(), "面板关着，传输不该把它重新打开");
     QCOMPARE(results->results.size(), 5);
     for (const auto &row : results->results)
       QVERIFY2(row.outcome == VdbDownloadOutcome::Imported, qPrintable(outcomeText(results->results)));
-    auto *task = vdbDownloadTask(tasks);
-    QVERIFY(task);
-    QCOMPARE(task->state(), PaleoTask::State::Succeeded);
+    QCOMPARE(added.size(), 1);
+    QVERIFY(added.first());
+    QCOMPARE(added.first()->state(), PaleoTask::State::Succeeded);
     forgetSimulator();
   }
 };

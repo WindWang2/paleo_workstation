@@ -48,7 +48,10 @@ public:
                               QStringLiteral("--port"), QStringLiteral("0"),
                               QStringLiteral("--ready-file"), ready});
     if (!m_process.waitForStarted(10000)) return false;
-    for (int waited = 0; waited < 600 && !QFileInfo::exists(ready); ++waited) QTest::qWait(50);
+    // 解释器起不来的（缺依赖、参数不对）会自己退出：别干等满 30 秒，马上按失败回报。
+    for (int waited = 0; waited < 600 && !QFileInfo::exists(ready) && m_process.state() == QProcess::Running;
+         ++waited)
+      QTest::qWait(50);
     QFile file(ready);
     if (!file.open(QIODevice::ReadOnly)) return false;
     const auto facts = QJsonDocument::fromJson(file.readAll()).object();

@@ -381,10 +381,11 @@ void VdbExchangeWorkflow::finishJob(qint64 jobId, const QString &taskError) {
 
 void VdbExchangeWorkflow::importFiles(PaleoTask *task, const QStringList &paths,
                                       const QMap<QString, QString> &overrides,
+                                      const QMap<QString, QVariantMap> &tableMappings,
                                       const std::function<bool()> &projectStillCurrent,
                                       const FolderRowResultSink &done) {
   if (m_importer)
-    m_importer->importFiles(paths, overrides, paths, done, {}, {}, {}, {}, {}, {},
+    m_importer->importFiles(paths, overrides, paths, done, {}, {}, {}, {}, {}, tableMappings,
                             projectStillCurrent, false, task);
   else if (done) done({}, tr("导入编排未就绪"), false);
 }

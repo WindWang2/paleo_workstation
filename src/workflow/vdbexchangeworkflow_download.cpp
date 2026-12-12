@@ -38,16 +38,42 @@ QString importType(const QString &code) {
   return {};
 }
 
+// “沿用来源”时整张井头表的来源坐标系，取法与换算时逐行的取法一致：行自己的声明 → 经纬度行按 EPSG:4326
+// → 资源行的坐标系。各行定不到同一个时为空：不替导入器编一个，按它自己的规矩处理。
+QString commonSourceCrs(const QVector<WellHeadRow> &rows, const QString &fallback) {
+  QString crs;
+  bool known = false;
+  for (const auto &row : rows) {
+    QString source = row.coordinateSystem;
+    if (source.isEmpty() && row.geographic) source = QStringLiteral("EPSG:4326");
+    if (source.isEmpty()) source = fallback;
+    if (!known) {
+      crs = source;
+      known = true;
+    } else if (source != crs) {
+      return {};
+    }
+  }
+  return crs;
+}
+
+// tableCrs（可以为空）：写出的表里坐标所在的坐标系，给导入器随表带上。
 bool convertRecords(const QString &code, const QVector<VdbWireRecord> &records,
                     const QString &source, const QString &destination,
-                    QByteArray *table, QString *error) {
+                    QByteArray *table, QString *error, QString *tableCrs = nullptr) {
   QStringList rejected;
   if (code == "VDB_1") {
     QVector<WellHeadRow> rows; wellHeadRows(records, &rows, &rejected);
     // 选了目标坐标系就换算，来源逐行判定在 io 的重载里（行自己的声明 → 经纬度按 EPSG:4326 → 资源行的
     // 坐标系）；只在这一步看 destination：资源行没带坐标系不能成为“不换算”的理由。
-    if (destination.isEmpty()) *table = wellHeadTable(rows);
-    else if (!wellHeadTable(rows, source, destination, table, error)) return false;
+    if (destination.isEmpty()) {
+      *table = wellHeadTable(rows);
+      if (tableCrs) *tableCrs = commonSourceCrs(rows, source);
+    } else if (!wellHeadTable(rows, source, destination, table, error)) {
+      return false;
+    } else if (tableCrs) {
+      *tableCrs = destination; // 换算过了：表里的坐标是目标坐标系的
+    }
   } else if (code == "VDB_3") {
     QVector<StratigraphyRow> rows; stratigraphyRows(records, &rows, &rejected); *table = stratigraphyTable(rows);
   } else if (code == "VDB_4") {
@@ -122,7 +148,7 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
   staged->wellName = recordText(records.first(), "Well_Name");
   staged->wellboreName = recordText(records.first(), "Wellbore_Name");
   QByteArray table;
-  if (!convertRecords(resource.typeCode, records, sourceCrs, targetCrs, &table, &decodeError)) {
+  if (!convertRecords(resource.typeCode, records, sourceCrs, targetCrs, &table, &decodeError, &staged->crs)) {
     *errorType = "Conversion"; *errorText = decodeError; return false;
   }
   if (!writeFile(tablePath, table, &decodeError)) {

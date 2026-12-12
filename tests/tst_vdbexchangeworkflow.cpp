@@ -18,6 +18,7 @@ private slots:
   void noProjectReportsFailure();
   void wellDataNeedsAnExistingWell();
   void aLogResourceIsBoundByTheWellInItsHeader();
+  void aWellHeadTableTellsTheImporterItsCoordinateSystem();
   void projectMetadataIsPublished();
   void gatewayErrorsKeepTheirKinds_data();
   void gatewayErrorsKeepTheirKinds();
@@ -186,6 +187,67 @@ void TestVdbExchangeWorkflow::aLogResourceIsBoundByTheWellInItsHeader() {
   QCOMPARE(rows.size(), 1);
   QCOMPARE(rows.front().outcome, VdbDownloadOutcome::Failed);
   QVERIFY(rows.front().message.contains(QStringLiteral("工程里没有井 B9，先下载它的井头信息")));
+}
+
+// 工程有坐标系时，导入器要求井口表声明坐标系（#664 的硬闸：空的来源不进有坐标系的工程）。VDB 的井头表是编排
+// 现写的、没有表头，坐标系只能随表交给导入器：“沿用来源”时是来源坐标系（行自己的声明 → 经纬度行按 EPSG:4326
+// → 资源行的坐标系，与换算时逐行的取法一致），选了目标坐标系时就是目标坐标系。
+void TestVdbExchangeWorkflow::aWellHeadTableTellsTheImporterItsCoordinateSystem() {
+  const auto georeferenced = [](Harness &h) {
+    PaleoGeoreference reference;
+    reference.kind = QStringLiteral("crs");
+    reference.sourceCrs = QStringLiteral("EPSG:32650");
+    h.project.service.setGeoreference(reference);
+  };
+  VdbDownloadRequest req;
+  req.resources = {resource("r1", "VDB_1")};
+  auto declared = wire("VDB_1", "A1");
+  declared.first().set("Horizontal_coordinate_system", VdbWireValue::fromString("EPSG:32650"));
+
+  { // 沿用来源，行自己声明了坐标系
+    Harness h;
+    georeferenced(h);
+    h.workflow.records.insert("r1", declared);
+    const auto rows = run(h.workflow, req);
+    QCOMPARE(rows.size(), 1);
+    QVERIFY2(rows.front().outcome == VdbDownloadOutcome::Imported, qPrintable(rows.front().message));
+  }
+  { // 沿用来源，行没声明、资源行给了坐标系：表映射里带着它
+    Harness h;
+    georeferenced(h);
+    h.workflow.captureImport = true;
+    auto fromResource = req;
+    fromResource.resources.first().crs = "EPSG:32650";
+    h.workflow.records.insert("r1", wire("VDB_1", "A1"));
+    QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::downloadFinished);
+    QVERIFY(h.workflow.downloadAndImport(fromResource) > 0);
+    QTRY_VERIFY(h.workflow.capturedImportDone);
+    const QVariantMap mapping = h.workflow.capturedMappings.value(h.workflow.capturedPaths.first());
+    QCOMPARE(mapping.value("crs").toString(), QString("EPSG:32650"));
+    h.workflow.capturedImportDone({}, QString(), false);
+    QTRY_COMPARE(finished.size(), 1);
+  }
+  { // 换算到了目标坐标系：表里的坐标是目标坐标系的
+    Harness h;
+    georeferenced(h);
+    h.workflow.records.insert("r1", declared);
+    auto converted = req;
+    converted.crs = "EPSG:4326";
+    const auto rows = run(h.workflow, converted);
+    QCOMPARE(rows.size(), 1);
+    QVERIFY2(rows.front().outcome == VdbDownloadOutcome::Imported, qPrintable(rows.front().message));
+    const auto version = h.project.service.catalog()->currentVersion(rows.front().assetId);
+    QCOMPARE(version.extra.value("wellCoordinatesCrs").toString(), QString("EPSG:4326"));
+  }
+  { // 哪里都没声明：不替导入器编一个坐标系，照旧是导入器的硬闸拦下
+    Harness h;
+    georeferenced(h);
+    h.workflow.records.insert("r1", wire("VDB_1", "A1"));
+    const auto rows = run(h.workflow, req);
+    QCOMPARE(rows.size(), 1);
+    QCOMPARE(rows.front().outcome, VdbDownloadOutcome::Failed);
+    QVERIFY2(rows.front().message.contains(QStringLiteral("井点坐标系未知")), qPrintable(rows.front().message));
+  }
 }
 
 void TestVdbExchangeWorkflow::projectMetadataIsPublished() {

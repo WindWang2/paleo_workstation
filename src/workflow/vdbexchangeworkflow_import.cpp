@@ -62,9 +62,11 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
   std::stable_sort(job->staged.begin(), job->staged.end(), [](const auto &a, const auto &b) {
     return a.importType == "well_head" && b.importType != "well_head";
   });
-  QStringList paths; QMap<QString, QString> overrides;
+  QStringList paths; QMap<QString, QString> overrides; QMap<QString, QVariantMap> tableMappings;
   for (const auto &file : job->staged) {
     paths.append(file.path); overrides.insert(file.path, file.importType);
+    // 井头表的坐标系随表交给导入器：工程有坐标系时，导入器要求井口表声明来源（#664）。
+    if (file.importType == "well_head" && !file.crs.isEmpty()) tableMappings.insert(file.path, {{"crs", file.crs}});
     settleTransfer(file.transferId, VdbTransferStage::Importing, {}, {});
   }
   const auto alive = QPointer<VdbExchangeWorkflow>(this);
@@ -135,8 +137,8 @@ void VdbExchangeWorkflow::importStaged(qint64 jobId) {
       return;
     }
     FolderImportWorkflow synchronous(m_importer->importService(), nullptr);
-    synchronous.importFiles(paths, overrides, paths, done, {}, {}, {}, {}, {}, {}, guard, false);
-  } else importFiles(job->task, paths, overrides, guard, done);
+    synchronous.importFiles(paths, overrides, paths, done, {}, {}, {}, {}, {}, tableMappings, guard, false);
+  } else importFiles(job->task, paths, overrides, tableMappings, guard, done);
 }
 
 } // namespace paleo::vdb

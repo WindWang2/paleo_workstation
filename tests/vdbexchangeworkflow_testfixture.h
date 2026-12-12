@@ -99,6 +99,7 @@ public:
   std::function<bool()> capturedGuard;
   FolderRowResultSink capturedImportDone;
   QStringList capturedPaths; // 攥住导入时收到的文件路径（看暂存表里到底是什么）
+  QMap<QString, QVariantMap> capturedMappings; // 攥住交给导入器的表映射（井头表的坐标系）
   QByteArray logBytes;       // 给测井文件换个内容（LAS 头里的井名等）；空 = 夹具默认的那份
   QPointer<PaleoTask> activeTask;
   VdbConnectionSettings gatewaySettings() const { return gateway.settings(); }
@@ -195,9 +196,13 @@ protected:
     return {};
   }
   void importFiles(PaleoTask *task, const QStringList &paths, const QMap<QString, QString> &overrides,
-                   const std::function<bool()> &guard, const FolderRowResultSink &done) override {
-    if (captureImport) { capturedPaths = paths; capturedGuard = guard; capturedImportDone = done; return; }
-    VdbExchangeWorkflow::importFiles(task, paths, overrides, guard, done);
+                   const QMap<QString, QVariantMap> &tableMappings, const std::function<bool()> &guard,
+                   const FolderRowResultSink &done) override {
+    if (captureImport) {
+      capturedPaths = paths; capturedMappings = tableMappings; capturedGuard = guard; capturedImportDone = done;
+      return;
+    }
+    VdbExchangeWorkflow::importFiles(task, paths, overrides, tableMappings, guard, done);
   }
 private:
   VdbGateway gateway;

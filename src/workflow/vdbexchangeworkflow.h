@@ -72,6 +72,7 @@ struct VdbStagedFile {
   QString wellName;   // JSON 取首条 Well_Name；LAS 取头段 ~W 的 WELL（没写才是资源名）。导入前绑定检查用，
                       // 与导入器认井的规则一致
   QString wellboreName;
+  QString crs;        // 井头表里坐标所在的坐标系（空 = 定不出来）；导入时随表交给导入器
   VdbDownloadReceipt receipt;
 };
 
@@ -133,7 +134,9 @@ protected:
   virtual VdbError catalogCoordinateSystems(VdbGateway &gateway, QVector<VdbCrs> *out);
   virtual VdbError resourcePage(VdbGateway &gateway, const VdbResourceQuery &query,
                                 QVector<VdbResource> *out, qint64 *total);
+  // tableMappings：按文件给导入器的表映射（井头表的坐标系，crs）。
   virtual void importFiles(PaleoTask *task, const QStringList &paths, const QMap<QString, QString> &overrides,
+                           const QMap<QString, QVariantMap> &tableMappings,
                            const std::function<bool()> &projectStillCurrent, const FolderRowResultSink &done);
   virtual void saveLastSelection(const VdbLastSelection &last);
 

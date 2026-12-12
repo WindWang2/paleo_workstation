@@ -40,6 +40,7 @@
 #include "../src/ui/pages/pagepanels.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/workflow/workflows.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 #include "../src/ui/paleotheme.h"
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/metadata/layermanifest.h"
@@ -574,7 +575,8 @@ class TestPanels : public QObject
       QCOMPARE(wells.size(), 1);
       const QString wellId = wells.first();
       PreviewDocService document(&stack.svc);
-      DataListPanel panel;
+      StorageGovernanceController panelStorage;
+      DataListPanel panel(nullptr, &panelStorage);
       panel.setDocService(&document);
       panel.refreshAssetTable();
       auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
@@ -636,7 +638,8 @@ class TestPanels : public QObject
       link.role = QStringLiteral("well_log");
       QVERIFY(service.catalog()->addLink(link));
       PreviewDocService document(&service);
-      DataListPanel panel;
+      StorageGovernanceController panelStorage;
+      DataListPanel panel(nullptr, &panelStorage);
       panel.setDocService(&document);
       panel.refreshAssetTable();
       auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
@@ -654,7 +657,8 @@ class TestPanels : public QObject
     // ---- DataPage ----
     void dataPage_importSectionVisibilityIsTyped()
     {
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       auto *section = page.findChild<QWidget *>(QStringLiteral("dataImportSection"));
       QVERIFY(section);
       QVERIFY(!section->isHidden());
@@ -666,7 +670,8 @@ class TestPanels : public QObject
 
     void dataPage_importButtonsEmitKind()
     {
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       QSignalSpy spy(&page, &DataPage::importRequested);
       const QHash<QString, QString> cases = {
         {QStringLiteral("importWells"), QStringLiteral("wells")},
@@ -691,7 +696,8 @@ class TestPanels : public QObject
 
     void dataPage_assetTableEmptyState()
     {
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       auto *table = page.findChild<QTableWidget *>(QStringLiteral("assetTable"));
       QVERIFY(table);
       QCOMPARE(table->columnCount(), 3);
@@ -733,7 +739,8 @@ class TestPanels : public QObject
       link.note = QStringLiteral("未匹配井名: A1x");
       QVERIFY(cat->addLink(link));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc1(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc1));
       page.refreshAssetTable();
@@ -817,7 +824,8 @@ class TestPanels : public QObject
       l2.isPrimary = false; // 旧版本——同角色非主链接
       QVERIFY(cat->addLink(l2));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc2(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc2));
       page.refreshAssetTable();
@@ -875,7 +883,8 @@ class TestPanels : public QObject
         pending.note = QStringLiteral("未匹配井名: Z9");
         QVERIFY(cat->addLink(pending));
 
-        DataPage page;
+        StorageGovernanceController pageStorage;
+        DataPage page(nullptr, &pageStorage);
         PreviewDocService previewDoc3(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc3));
         page.refreshAssetTable();
@@ -914,7 +923,8 @@ class TestPanels : public QObject
       DataImportService svc2(nullptr, nullptr);
       svc2.setProjectDir(dir.path());
       DataCatalog *cat2 = svc2.catalog();
-      DataPage page2;
+      StorageGovernanceController page2Storage;
+      DataPage page2(nullptr, &page2Storage);
       PreviewDocService previewDoc2(&svc2);
         page2.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc2));
       page2.refreshAssetTable();
@@ -979,7 +989,8 @@ class TestPanels : public QObject
         QVERIFY(cat->addLink(l));
       }
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc4(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc4));
       page.refreshAssetTable();
@@ -1040,7 +1051,8 @@ class TestPanels : public QObject
       l.unresolved = true;
       QVERIFY(cat->addLink(l));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc5(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc5));
       page.refreshAssetTable();
@@ -1141,7 +1153,8 @@ class TestPanels : public QObject
       l3.unresolved = true; // 未决链接不命中
       QVERIFY(cat->addLink(l3));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc6(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc6));
       page.refreshAssetTable();
@@ -1769,7 +1782,8 @@ class TestPanels : public QObject
     // 空资产表：居中提示 + 下一步动作指引（点名「导入工区文件夹」）。
     void dataPage_emptyStateIsCenteredGuidance()
     {
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       auto *table = page.findChild<QTableWidget *>(QStringLiteral("assetTable"));
       QVERIFY(table);
       QCOMPARE(table->rowCount(), 1);
@@ -1815,7 +1829,8 @@ class TestPanels : public QObject
       un.unresolved = true;
       QVERIFY(cat->addLink(un));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc7(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc7));
       page.refreshAssetTable();
@@ -2276,7 +2291,8 @@ class TestPanels : public QObject
       pend.note = QStringLiteral("未匹配井名: A1x");
       QVERIFY(cat->addLink(pend));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc8(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc8));
       page.selectAssetsForEntities({QStringLiteral("well-1")});
@@ -2336,7 +2352,8 @@ class TestPanels : public QObject
       well.name = QStringLiteral("A1_") + QString(200, QChar(u'深')) + QStringLiteral("井");
       QVERIFY(cat->addEntity(well));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc));
       page.selectAssetsForEntities({QStringLiteral("well-long")});
@@ -2401,7 +2418,8 @@ class TestPanels : public QObject
       d2.parentVersionIds = {QStringLiteral("ver-r1")};
       QVERIFY(cat->addVersion(d2));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc9(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc9));
       page.selectAssetsForEntities({QStringLiteral("well-1")});
@@ -2475,7 +2493,8 @@ class TestPanels : public QObject
       d.parentVersionIds = {QStringLiteral("ver-r1")}; // 先干净血缘
       QVERIFY(cat->addVersion(d));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc10(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc10));
       page.selectAssetsForEntities({QStringLiteral("well-1")});
@@ -2506,7 +2525,8 @@ class TestPanels : public QObject
     {
       // 未绑服务：选中动作本身安全，视图区给空态提示。
       {
-        DataPage page;
+        StorageGovernanceController pageStorage;
+        DataPage page(nullptr, &pageStorage);
         page.selectAssetsForEntities({QStringLiteral("well-1")});
         auto *hint = page.findChild<QLabel *>(QStringLiteral("entityViewEmptyLabel"));
         QVERIFY2(hint, "unbound page must still own an empty-state label");
@@ -2518,7 +2538,8 @@ class TestPanels : public QObject
       // 服务在但 catalog 未开（未设工程目录）。
       {
         DataImportService svc(nullptr, nullptr);
-        DataPage page;
+        StorageGovernanceController pageStorage;
+        DataPage page(nullptr, &pageStorage);
         PreviewDocService previewDoc11(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc11));
         page.selectAssetsForEntities({QStringLiteral("well-1")});
@@ -2532,7 +2553,8 @@ class TestPanels : public QObject
         QVERIFY(dir.isValid());
         DataImportService svc(nullptr, nullptr);
         svc.setProjectDir(dir.path());
-        DataPage page;
+        StorageGovernanceController pageStorage;
+        DataPage page(nullptr, &pageStorage);
         PreviewDocService previewDoc12(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc12));
         page.refreshAssetTable();
@@ -2546,7 +2568,8 @@ class TestPanels : public QObject
         QVERIFY(dir.isValid());
         DataImportService svc(nullptr, nullptr);
         svc.setProjectDir(dir.path());
-        DataPage page;
+        StorageGovernanceController pageStorage;
+        DataPage page(nullptr, &pageStorage);
         PreviewDocService previewDoc13(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc13));
         page.selectAssetsForEntities({QStringLiteral("well-nope")});
@@ -2591,7 +2614,8 @@ class TestPanels : public QObject
       pend.unresolved = true; // entityId 指向本实体的未决链接（上游约定）
       QVERIFY(cat->addLink(pend));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc14(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc14));
       page.selectAssetsForEntities({QStringLiteral("well-1")});
@@ -2640,7 +2664,8 @@ class TestPanels : public QObject
       surv.xlineMax = 600;
       QVERIFY(cat->addEntity(surv));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDocStackSvc(&stack.svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDocStackSvc));
       page.refreshAssetTable();
@@ -2680,7 +2705,8 @@ class TestPanels : public QObject
       QVERIFY(dir.isValid());
       FolderStack stack(dir.filePath(QStringLiteral("meta.sqlite")), dir.path());
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDocStackSvc(&stack.svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDocStackSvc));
       page.refreshAssetTable();
@@ -2753,7 +2779,8 @@ class TestPanels : public QObject
       QString addErr;
       QVERIFY2(cat->addVersion(v, &addErr), qPrintable(addErr));
 
-      DataPage page;
+      StorageGovernanceController pageStorage;
+      DataPage page(nullptr, &pageStorage);
       PreviewDocService previewDoc17(&svc);
       page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&previewDoc17));
       page.selectAsset(a.id);

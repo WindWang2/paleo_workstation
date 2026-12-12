@@ -11,6 +11,7 @@
 #include "ui/pages/constraintpage.h"
 #include "linkage/selectioncontext.h"
 #include "workflow/workflows.h"
+#include "workflow/storagegovernancecontroller.h"
 #include <QTabWidget>
 #include <QTabBar>
 #include <QStackedWidget>
@@ -54,7 +55,10 @@ private slots:
     const auto input=tmp.filePath("checkshots.txt");QFile file(input);QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("# Petrel checkshots format\n# Unit in depth: m\nVERSION 1\nBEGIN HEADER\nX\nY\nZ\nTWT picked\nMD\nWell\nEND HEADER\n1 2 -100 -50 110 \"SYNTH-1\"\n1 2 -200 -100 210 \"SYNTH-1\"\n");file.close();
     paleo::data::ImportReport report;QVERIFY2(ds.importFile(input.toStdString(),{},report,detail),detail.c_str());ds.closeProject();
-    PreviewDocService doc(&imports);DataPage page;page.setProperty("paleo.page.importsvc",QVariant::fromValue<QObject*>(&doc));page.refreshAssetTable();
+    PreviewDocService doc(&imports);
+    StorageGovernanceController pageStorage;
+    DataPage page(nullptr,&pageStorage);
+    page.setProperty("paleo.page.importsvc",QVariant::fromValue<QObject*>(&doc));page.refreshAssetTable();
     auto* tree=page.findChild<QTreeWidget*>("dataTree");QVERIFY(tree);bool found=false;
     for(QTreeWidgetItemIterator it(tree);*it;++it)if((*it)->text(0)=="SYNTH-1") {
       found=true;QVERIFY((*it)->text(1).contains(QStringLiteral("有时深")));QVERIFY(!(*it)->text(1).contains(QStringLiteral("待确认")));QVERIFY(!(*it)->text(1).contains(QStringLiteral("缺时深")));
@@ -107,7 +111,9 @@ private slots:
     CatalogEntity well; well.id = "well-projected"; well.name = "SYNTH-1"; well.entityType = "well";
     well.extra.insert("areaModelWellId", 42);
     QVERIFY(catalog->addEntity(well, &error));
-    PreviewDocService doc(&service); DataPage page;
+    PreviewDocService doc(&service);
+    StorageGovernanceController pageStorage;
+    DataPage page(nullptr, &pageStorage);
     page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&doc));
     QSignalSpy selected(&page, &DataPage::wellSelected);
     page.selectAsset("model-well:42");

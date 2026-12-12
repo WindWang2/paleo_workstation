@@ -27,6 +27,7 @@
 #include "../src/services/previewdoc.h"
 #include "../src/services/storagegovernance.h"
 #include "../src/ui/pages/datalist.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 #include "../src/ui/dialogs/storagegovernancedialog.h"
 #include "../src/ui/paleotheme.h"
 #include "../src/workflow/importledger.h"
@@ -89,6 +90,32 @@ private slots:
     guiThread = std::this_thread::get_id();
 #endif
   }
+  void missingStorageGovernanceInjectionFailsExplicitly() {
+    DataListPanel panel(nullptr, nullptr);
+    QSignalSpy status(&panel, &DataListPanel::statusMessage);
+    panel.showStorageGovernance();
+    QCOMPARE(status.size(), 1);
+    QCOMPARE(status.first().first().toString(), QStringLiteral("存储治理服务未注入，无法扫描存储"));
+    QVERIFY(!panel.findChild<StorageGovernanceDialog *>());
+  }
+  void injectedStorageGovernanceOpensScanDialog() {
+    QTemporaryDir dir; QVERIFY(dir.isValid());
+    DataImportService importer; importer.setProjectDir(dir.path());
+    PreviewDocService doc(&importer);
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage);
+    panel.setDocService(&doc);
+    panel.refreshAssetTable(); // 与壳装订录后刷新同口径：loadStoresForCatalog 填充 m_ctx.cat
+    QSignalSpy status(&panel, &DataListPanel::statusMessage);
+    QSignalSpy report(&panelStorage, &StorageGovernanceController::reportReady);
+    panel.showStorageGovernance();
+    QCOMPARE(status.size(), 0);
+    auto *dialog = panel.findChild<StorageGovernanceDialog *>();
+    QVERIFY(dialog);
+    dialog->close();
+    panelStorage.cancel();
+    QTRY_VERIFY_WITH_TIMEOUT(report.size() > 0, 10000); // 不等“新”信号（wait 对已捕获计数会误判）
+  }
   void scaleRenderingFilteringSortingSelection() {
     const int n = qEnvironmentVariableIntValue("PALEO_CATALOG_SCALE");
     if (n < 10000) QSKIP("PALEO_CATALOG_SCALE=10000 enables viewport/legacy ratio evidence");
@@ -102,7 +129,8 @@ private slots:
     timer.restart();
     DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
     const qint64 tOpen = timer.nsecsElapsed();
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(1); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(1); panel.show();
     auto *table = panel.findChild<QTableWidget *>("assetTable"); QVERIFY(table);
     QCoreApplication::processEvents();
     // Same 10k catalog, the replaced full-row/full-cell-widget refresh baseline.
@@ -194,7 +222,8 @@ private slots:
       const int count = importer.catalog()->links().size();
       for (int i = 0; i < count; ++i) QVERIFY(importer.catalog()->setLinkUnresolved(i));
     }
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(1); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(1); panel.show();
     panel.refreshAssetTable(); QCoreApplication::processEvents();
     auto *table = panel.findChild<QTableWidget *>("assetTable");
     QVERIFY(table->rowCount() <= table->property("paleo.pageSize").toInt());
@@ -218,7 +247,8 @@ private slots:
   void treeDeferredRefreshRecoversOnViewSwitch() {
     QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 300));
     DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(1); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(1); panel.show();
     panel.refreshAssetTable(); QCoreApplication::processEvents();
     auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
     QVERIFY(tree);
@@ -287,7 +317,8 @@ private slots:
     multiple.insert("inputs", QStringList{"source", "another"});
     add("many", {multiple});
     PreviewDocService doc(&importer);
-    DataListPanel panel;
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage);
     panel.setDocService(&doc); panel.setViewMode(0); panel.refreshAssetTable();
     auto *root = topLevelRootByPrefix(panel.findChild<QTreeWidget *>("dataTree"), QStringLiteral("工区图件输出"));
     QVERIFY(root); QCOMPARE(root->childCount(), 1);
@@ -312,7 +343,8 @@ private slots:
   void navTreeFullStructureBeyondPagingThreshold() {
     QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 300));
     DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
     panel.refreshAssetTable(); panel.applyListFilter(); QCoreApplication::processEvents();
 
     auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
@@ -369,7 +401,8 @@ private slots:
   {
     QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 300));
     DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
     panel.refreshAssetTable(); panel.applyListFilter(); QCoreApplication::processEvents();
 
     auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
@@ -432,7 +465,8 @@ private slots:
         QVERIFY2(cat->addLink(l, &err), qPrintable(err));
       }
 
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
     panel.refreshAssetTable(); panel.applyListFilter(); QCoreApplication::processEvents();
     auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
     QVERIFY(tree);
@@ -493,7 +527,8 @@ private slots:
     // 5 井夹具：初建全量插入 20 节点 > 兜底下限 16——初建必走全量通道。
     QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 5));
     DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
     panel.refreshAssetTable(); panel.applyListFilter(); QCoreApplication::processEvents();
     auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
     QVERIFY(tree);
@@ -656,7 +691,8 @@ private slots:
     l.role = QStringLiteral("my_exotic_role");
     QVERIFY2(cat->addLink(l, &err), qPrintable(err));
 
-    DataListPanel panel; panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
     panel.refreshAssetTable(); panel.applyListFilter(); QCoreApplication::processEvents();
     auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
     QVERIFY(tree);
@@ -699,7 +735,8 @@ private slots:
     QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 6));
     DataImportService importer; importer.setProjectDir(dir.path());
     PreviewDocService doc(&importer);
-    DataListPanel panel; panel.setDocService(&doc);
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc);
     panel.resize(640, 740); panel.setViewMode(3); panel.show();
     panel.refreshAssetTable();
     QCoreApplication::processEvents();
@@ -766,7 +803,8 @@ private slots:
     QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 4));
     DataImportService importer; importer.setProjectDir(dir.path());
     PreviewDocService doc(&importer);
-    DataListPanel panel; panel.setDocService(&doc);
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc);
     panel.resize(640, 740); panel.setViewMode(1); panel.show();
     panel.refreshAssetTable();
     QCoreApplication::processEvents();
@@ -826,7 +864,8 @@ private slots:
   void importLedgerViewerReportsCorruptLedger() {
     QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 8));
     DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
-    DataListPanel panel; panel.setDocService(&doc); panel.show(); QVERIFY(QTest::qWaitForWindowExposed(&panel)); panel.refreshAssetTable();
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.show(); QVERIFY(QTest::qWaitForWindowExposed(&panel)); panel.refreshAssetTable();
     paleo::imports::ImportLedger probe; probe.load(importer.catalog());
     QVERIFY(!probe.filePath().isEmpty());
     QDir().mkpath(QFileInfo(probe.filePath()).absolutePath());

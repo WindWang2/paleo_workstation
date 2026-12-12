@@ -64,6 +64,7 @@
 #include "../src/workflow/projectareasummary.h"
 #include "../src/workflow/mappingworkbench.h"
 #include "../src/workflow/workflows.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/pages/datapage.h"
 #include "../src/ui/dialogs/importsourcedialog.h"
@@ -605,7 +606,10 @@ private slots:
     QVERIFY(microShape(path, {QVariantMap{{"microfacies", "河口坝"}}}));
     PaleoMapLibrary::Request request; request.files = {path}; request.horizon = "D61";
     const auto imported = f.run(request); QVERIFY(imported.errors.isEmpty()); const auto id = imported.assets.first(); auto *cat = f.importer.catalog();
-    PreviewDocService doc(&f.importer); DataListPanel list; list.setDocService(&doc); list.refreshAssetTable();
+    PreviewDocService doc(&f.importer);
+    StorageGovernanceController listStorage;
+    DataListPanel list(nullptr, &listStorage);
+    list.setDocService(&doc); list.refreshAssetTable();
     auto *remove = list.findChild<QToolButton *>("dataDeleteButton"); QVERIFY(remove); QVERIFY(!remove->isEnabled());
     // §35/D-11：禁用必须带 reason tooltip；启用后还原动作说明。
     QVERIFY2(remove->toolTip().contains(QString::fromUtf8("请先在列表中选择数据")), qPrintable(remove->toolTip()));
@@ -860,7 +864,8 @@ private slots:
     dashboard->findChild<QPushButton *>("dashboardOpenMap")->click();
     QCOMPARE(preview.tabCount(), 2); QCOMPARE(preview.assetIdAt(tabs->currentIndex()), QString("survey_area"));
     preview.openProjectDashboard(); QCOMPARE(tabs->currentWidget(), dashboard);
-    DataListPanel list; list.setDocService(&doc); list.refreshAssetTable();
+    StorageGovernanceController listStorage;
+    DataListPanel list(nullptr, &listStorage); list.setDocService(&doc); list.refreshAssetTable();
     auto *tree = list.findChild<QTreeWidget *>("dataTree"); QVERIFY(tree);
     const auto roots = tree->findItems("工区概况", Qt::MatchExactly); QCOMPARE(roots.size(), 1);
     auto *root = roots.first(); QCOMPARE(root->childCount(), 2); QVERIFY(root->isExpanded());
@@ -994,7 +999,8 @@ private slots:
         QVERIFY(vector->renderer()); QCOMPARE(vector->renderer()->type(), QString("singleSymbol")); foundSource = true;
       }
     QVERIFY(foundSource);
-    DataListPanel list; list.setDocService(&doc); list.refreshAssetTable();
+    StorageGovernanceController listStorage;
+    DataListPanel list(nullptr, &listStorage); list.setDocService(&doc); list.refreshAssetTable();
     auto *tree = list.findChild<QTreeWidget *>("dataTree"); QVERIFY(tree);
     const auto maps = tree->findItems("现有古地理图", Qt::MatchExactly | Qt::MatchRecursive); QCOMPARE(maps.size(), 1);
     QCOMPARE(maps.first()->childCount(), 1); QCOMPARE(maps.first()->child(0)->text(0), QString("D61")); QCOMPARE(maps.first()->child(0)->childCount(), 1);

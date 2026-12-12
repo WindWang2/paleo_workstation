@@ -3231,6 +3231,64 @@ class TestPanelsDataOps : public QObject
         QVERIFY(bin.entries().isEmpty());
     }
 
+    void missingStorageGovernanceDisablesPhysicalPurgeInRecycleBin()
+    {
+        // #973：小环境未注入控制器时不再由面板自建；物理删除入口按
+        // DESIGN.md「禁用带原因」口径关闭，恢复/清空记录仍保持可用。
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        DataImportService svc(nullptr, nullptr);
+        svc.setProjectDir(dir.path());
+        PreviewDocService doc(&svc);
+        CatalogAsset asset;
+        asset.id = QStringLiteral("ast-recycle");
+        asset.type = QStringLiteral("seismic");
+        asset.displayName = QStringLiteral("free.sgy");
+        QVERIFY(svc.catalog()->addAsset(asset));
+        DataListPanel panel(nullptr, nullptr);
+        panel.setDocService(&doc);
+        panel.refreshAssetTable();
+        QVERIFY(panel.opsContext().recycle);
+        panel.opsContext().recycle->remove(asset.id, asset.type, asset.displayName,
+                                           QStringLiteral("测试软删"));
+        QVERIFY(panel.opsContext().recycle->save());
+
+        bool sawPurge = false;
+        bool purgeEnabled = true;
+        bool restoreEnabled = false;
+        bool restoreAllEnabled = false;
+        bool clearEntriesEnabled = false;
+        QString purgeReason;
+        QSignalSpy status(&panel, &DataListPanel::statusMessage);
+        driveModalNextTick([&](QWidget *w) {
+            if (auto *purge = w->findChild<QPushButton *>(QStringLiteral("recyclePurgeSelectedButton")))
+            {
+                sawPurge = true;
+                purgeEnabled = purge->isEnabled();
+                purgeReason = purge->toolTip();
+            }
+            if (auto *restore = w->findChild<QPushButton *>(QStringLiteral("recycleRestoreButton")))
+                restoreEnabled = restore->isEnabled();
+            if (auto *restoreAll = w->findChild<QPushButton *>(QStringLiteral("recycleRestoreAllButton")))
+                restoreAllEnabled = restoreAll->isEnabled();
+            if (auto *clearEntries = w->findChild<QPushButton *>(QStringLiteral("recyclePurgeButton")))
+                clearEntriesEnabled = clearEntries->isEnabled();
+            if (auto *recycle = qobject_cast<paleo::dataops::RecycleBinDialog *>(w))
+                emit recycle->purgeRequested(QStringList{asset.id}); // 程序化绕过禁用键也必须只报失败
+            if (auto *dlg = qobject_cast<QDialog *>(w))
+                dlg->accept();
+        });
+        panel.showRecycleBin();
+        QVERIFY(sawPurge);
+        QVERIFY(!purgeEnabled);
+        QCOMPARE(purgeReason, QStringLiteral("存储治理服务未注入，无法物理删除"));
+        QCOMPARE(status.size(), 1);
+        QCOMPARE(status.first().first().toString(), purgeReason);
+        QVERIFY(restoreEnabled);
+        QVERIFY(restoreAllEnabled);
+        QVERIFY(clearEntriesEnabled);
+    }
+
     void dataops_d10_tagStoreLimits()
     {
         using namespace paleo::dataops;

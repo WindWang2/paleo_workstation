@@ -293,6 +293,13 @@ public:
   {
     m_sizes = sizes;
   }
+  // 物理删除依赖注入的 StorageGovernanceController；不可用时按 DESIGN.md
+  // 「禁用带原因」口径禁用入口（软删恢复/清空记录不受影响）。
+  void setPhysicalPurgeAvailable(bool available, const QString &reason = {})
+  {
+    m_purgeSelected->setEnabled(available);
+    m_purgeSelected->setToolTip(available ? QString() : reason);
+  }
   // 占用统计出口（测试/状态条复用）。
   qint64 totalBytes() const
   {

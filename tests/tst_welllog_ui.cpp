@@ -18,6 +18,7 @@
 #include "services/previewdoc.h"
 #include "ui/pages/datalist.h"
 #include "ui/pages/datapage.h"
+#include "workflow/storagegovernancecontroller.h"
 
 namespace
 {
@@ -300,7 +301,8 @@ void TestWellLogUi::wellLogPrimaryButtonPromotesLink()
                    0, false, false, &err),
            qPrintable(err));
 
-  DataPage page;
+  StorageGovernanceController pageStorage;
+  DataPage page(nullptr, &pageStorage);
   auto *doc = new PreviewDocService(&svc, &page);
   page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(doc));
   page.refreshAssetTable();

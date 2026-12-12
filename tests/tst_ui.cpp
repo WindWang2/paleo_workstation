@@ -31,6 +31,7 @@
 #include "../src/ui/windowsizing_internal.h"
 #include "../src/metadata/constraintstore.h"
 #include "../src/workflow/workflows.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 #include "helpers/visualcapture.h"
 #include "mockremotepredictionservice.h"
 
@@ -202,6 +203,7 @@ class TestUiShell : public QObject
       m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
                                m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                                m_ctx->wellSectionFaultStore());
+      m_win->setStorageGovernanceController(m_ctx->storageGovernance()); // #973：与 main.cpp 同一装配
     }
 
     void cleanupTestCase()
@@ -2175,7 +2177,8 @@ class TestUiShell : public QObject
       link.unresolved = true;
       QVERIFY(catalog->addLink(link));
       PreviewDocService doc(&importer);
-      DataListPanel data;
+      StorageGovernanceController dataStorage;
+      DataListPanel data(nullptr, &dataStorage);
       data.setDocService(&doc);
       data.refreshAssetTable();
       data.setViewMode(1);

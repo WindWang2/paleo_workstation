@@ -8476,6 +8476,12 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
         <translation>· 残留文件（请手动清理）：%1</translation>
     </message>
     <message>
+        <location filename="../src/ui/pages/datalist_undo.cpp" line="498"/>
+        <location filename="../src/ui/pages/datalist_undo.cpp" line="571"/>
+        <source>存储治理服务未注入，无法物理删除</source>
+        <translation>存储治理服务未注入，无法物理删除</translation>
+    </message>
+    <message>
         <location filename="../src/ui/pages/datalist_undo.cpp" line="472"/>
         <source>物理删除（部分未完成）</source>
         <translation>物理删除（部分未完成）</translation>
@@ -8519,6 +8525,11 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
         <location filename="../src/ui/pages/datalist_undo.cpp" line="623"/>
         <source>「%1」已回滚到所选版本内容（新版本 v%2）</source>
         <translation>「%1」已回滚到所选版本内容（新版本 v%2）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/pages/datalist_undo.cpp" line="734"/>
+        <source>存储治理服务未注入，无法扫描存储</source>
+        <translation>存储治理服务未注入，无法扫描存储</translation>
     </message>
     <message>
         <location filename="../src/ui/pages/datalist_undo.cpp" line="639"/>

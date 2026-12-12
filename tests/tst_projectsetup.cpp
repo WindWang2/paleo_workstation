@@ -34,6 +34,7 @@
 #include "../src/ui/dialogs/importsourcedialog.h"
 #include "../src/ui/dialogs/folderconfirm.h"
 #include "../src/ui/pages/datalist.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 #include "../src/io/paleomapfiles.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/io/welltable.h"
@@ -499,7 +500,8 @@ private slots:
     QCOMPARE(links.first().role, QString("well_log")); QVERIFY(!links.first().unresolved);
   }
   void everyClassifierTypeHasAnAddEntryAndFilters() {
-    DataListPanel panel; QSignalSpy requested(&panel, &DataListPanel::importRequested);
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); QSignalSpy requested(&panel, &DataListPanel::importRequested);
     auto *add = panel.findChild<QPushButton *>("importAddData"); QVERIFY(add); QVERIFY(add->menu());
     QCOMPARE(add->menu()->actions().size(), projectClassifierTypes().size());
     for (const auto &type : projectClassifierTypes()) {

@@ -318,7 +318,8 @@ class PaleoMainWindow : public SARibbonMainWindow
                            paleo::petrophys::PetroPhysTaskService *petroPhysSvc,
                            metadata::WellSectionStore *wellSectionStore,
                            FaultSetStore *wellSectionFaultStore);
-    // #973：组装根共享存储治理控制器；未注入时数据页回退本地实例。
+    // #973：组装根共享存储治理控制器；attachWorkflows 装配时取用（须先注入）。
+    // 未注入时数据页不再自建，存储治理扫描与物理删除入口在使用点明确失败。
     void setStorageGovernanceController(class StorageGovernanceController *controller);
 
 signals:

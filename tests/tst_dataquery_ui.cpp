@@ -40,6 +40,7 @@
 #include "../src/services/previewdoc.h"
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/paleotheme.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 
 #ifdef Q_OS_LINUX
 namespace {
@@ -247,7 +248,9 @@ private slots:
     buildProject(*svc);
     auto *doc = new PreviewDocService(svc, this);
     *svcOut = svc;
-    auto *panel = new DataListPanel();
+    auto *storage = new StorageGovernanceController;
+    auto *panel = new DataListPanel(nullptr, storage);
+    storage->setParent(panel); // 测试夹具显式装配；控制器随面板销毁
     panel->setDocService(doc);
     panel->resize(640, 740);
     panel->setViewMode(1);

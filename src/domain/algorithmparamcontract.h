@@ -46,7 +46,7 @@ struct AlgorithmParamField
   // Processing 投影提示（首批 spec-driven 算法使用；空值按 type 推导）。
   // 这些字段只描述 QgsProcessingParameter 的构造事实，UI/校验语义仍以上述
   // 通用字段为准。
-  QString processingType;            // field | boolean | number | string；空 = 按 type 推导
+  QString processingType;            // field | boolean | enum | number | string；空 = 按 type 推导
   QString processingLabel;           // 空 = 使用 label
   QString processingParentParameter; // processingType=field 时的父图层参数
   QString processingFieldDataType;   // any | numeric | string；空 = any

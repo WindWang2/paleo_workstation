@@ -18,7 +18,7 @@ struct AlgoPort
   QString id;     // Processing 参数名或约定键（INPUT / OUTPUT / LOCAL_GRID_WKT）
   QString kind;   // raster | vector | table | scalar | file | string
   QString label;  // Processing 用户可见标签；空 = id
-  QString processingType; // feature_source | raster_layer | multiple_layers |
+  QString processingType; // feature_source | raster_layer | multiple_layers | extent |
                           // raster_destination | vector_destination | output_string；空 = 按 kind 推导
   QString role;   // 可选：对齐 RoleRegistry / catalog role 的提示
   QString geometryHint; // point | line | polygon | ""（非矢量可空）

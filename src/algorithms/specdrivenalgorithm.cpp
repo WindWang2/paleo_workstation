@@ -135,7 +135,12 @@ QgsProcessingParameterDefinition *paramDefinition( const AlgorithmParamField &fi
     QStringList options;
     options.reserve( field.options.size() );
     for ( const AlgorithmParamOption &option : field.options )
-      options.append( option.label );
+    {
+      // QgsProcessingParameterEnum 只有一组 token：它既显示在控件里，也是
+      // parameterAsEnumString() 返回给算法的值。因此投影必须取契约中的
+      // value（传给算法的值），不能把未来可能本地化/富化的 label 当机器 token。
+      options.append( option.value.isValid() ? option.value.toString() : option.label );
+    }
     return new QgsProcessingParameterEnum( field.key, paramLabel( field ), options, false,
                                            processingDefault( field ), field.processingOptional );
   }

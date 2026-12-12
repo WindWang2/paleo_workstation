@@ -25,8 +25,11 @@ class DataPage : public QWidget
 {
   Q_OBJECT
   public:
-    explicit DataPage(QWidget *parent = nullptr,
-                      StorageGovernanceController *storageController = nullptr);
+    // storageController 为组装根注入的非拥有指针（使用期由注入方保证），
+    // 透传给 DataListPanel；小环境可显式置空，但存储治理相关入口会明确失败
+    //（不再由视图自建）。
+    explicit DataPage(QWidget *parent,
+                      StorageGovernanceController *storageController);
     // 实体数据视图段——壳可把它重新挂到别处（EntityPanel 本体）。
     QWidget *entityViewSection() const { return m_entityPanel; }
 

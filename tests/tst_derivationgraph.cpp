@@ -27,6 +27,7 @@
 #include "../src/ui/pages/derivationgraph.h"
 #include "../src/ui/paleotheme.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 
 using namespace paleo::derivation;
 class TestDerivationGraph : public QObject
@@ -110,7 +111,8 @@ private slots:
     for (const Edge &e : graph.edges) { rawEdge |= e.parentId == raw.id && e.childId == d1.id; dEdge |= e.parentId == d1.id && e.childId == d2.id; }
     QVERIFY(rawEdge); QVERIFY(dEdge);
     DerivationGraph chainView; chainView.loadGraph(graph); QVERIFY(screenshot(&chainView, QStringLiteral("chain")));
-    DataPage page; PreviewDocService doc(&import);
+    StorageGovernanceController pageStorage;
+    DataPage page(nullptr, &pageStorage); PreviewDocService doc(&import);
     page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&doc));
     page.selectAsset(QStringLiteral("a"));
     DataPreviewTabs preview; preview.setDocService(&doc);

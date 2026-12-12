@@ -4,7 +4,7 @@
 
 ## 现状与棘轮
 
-历史原因，`src/ui` 仍有 17 处以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这 17 处：
+历史原因，`src/ui` 仍有 16 处以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这 16 处：
 
 - 新增 `new *Workflow|Service|Controller|Store` 在 `src/ui` 即红（含带命名空间限定的写法，如 `new seismic::SeismicTaskService`；`composition_root_selftest` 钉住这一形态）；
 - 删除一处后必须同步下调基线（只减不增）；
@@ -15,6 +15,8 @@
 2026-12-10（#973 第二批）：`WellSectionStore` / 剖面用 `FaultSetStore` 迁为 `AppContext` 值成员，随 `projectOpened` 重绑、关闭会话复位，主窗改持非拥有指针不再自建；`WellTopsEditorWorkflow` 改经 workflow 层工厂 `WellTopsEditorWorkflow::create` 创建（对话框级会话对象所有权不变，构造表达式移出视图）。基线 22 → 17 条：5 处被点名的类本就定义在 src/ui（ConstraintDrawController 等），属视图自有类型，按新口径合法收缩。
 
 2026-12-10（#973 第一批）：`SeismicTaskService` / `PetroPhysTaskService` 的窗口自建兜底已移除，两服务由 `AppContext` 持有并经 `setSharedServices` 注入；窗口未收到注入时不再自建：测井计算面板禁用，地震体装载与剖面提取入口不接线（剖面设置框此时提示「工区未找到可加载的地震体」，不单独区分原因）。
+
+2026-12-12（#973 存储治理收口批）：`DataListPanel` 删除 `StorageGovernanceController` 本地兜底；生产链继续使用 `AppContext → PaleoMainWindow::setStorageGovernanceController → DataPage` 的既有注入。未注入的小环境不再隐式自建：存储治理扫描直接经 `statusMessage` 报告「服务未注入」，可回收清单里的物理删除入口按原因禁用（程序化请求同样只报失败）；软删恢复等不依赖该控制器的入口保持可用。基线 17 → 16 条。
 
 ## 目标
 

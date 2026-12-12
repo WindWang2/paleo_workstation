@@ -32,6 +32,7 @@ void TestAppContextDrain::serviceGraphBuildsWithoutMainWindow()
   QVERIFY(ctx.previewDoc());
   QVERIFY(ctx.seismicTaskSvc());
   QVERIFY(ctx.petroPhysSvc());
+  QVERIFY(ctx.storageGovernance());
   QVERIFY(ctx.wellSectionStore());
   QVERIFY(ctx.wellSectionFaultStore());
   QVERIFY(ctx.predictionWf());

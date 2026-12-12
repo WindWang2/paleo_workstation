@@ -72,8 +72,11 @@ class DataListPanel : public QWidget
     m_plannedVisible = std::move( visible );
   }
 
-    explicit DataListPanel(QWidget *parent = nullptr,
-                           StorageGovernanceController *storageController = nullptr);
+    // #973：存储治理控制器由组装根/测试夹具注入（非拥有，使用期由注入方
+    // 保证）。空指针是合法小环境态，但必须显式传入；存储治理扫描与物理删除
+    // 入口明确失败，面板不再本地自建。
+    explicit DataListPanel(QWidget *parent,
+                           StorageGovernanceController *storageController);
 
     // 门面下发（DataPage 的 "paleo.page.importsvc" 动态属性 → 本面板）。
     void setDocService(PreviewDocService *doc);

@@ -1,7 +1,6 @@
 src/ui/correlationpanel.cpp:152:PreviewDocService
 src/ui/datapreview/datapreviewtabs.cpp:255:PreviewDocService
 src/ui/pages/datagraphpage.cpp:51:DataGraphWorkflow
-src/ui/pages/datalist.cpp:83:StorageGovernanceController
 src/ui/pages/entitypanel.cpp:403:DerivationWorkflow
 src/ui/paleomainwindow_attach.cpp:178:SurfaceGriddingWorkflow
 src/ui/paleomainwindow_attach.cpp:498:PreviewDocService

@@ -22,6 +22,7 @@
 #include <QDialogButtonBox>
 #include "helpers/visualcapture.h"
 #include "../src/ui/pages/datalist.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 #include <QToolButton>
 
 #include "../src/catalog/datacatalog.h"
@@ -270,7 +271,8 @@ private slots:
       CatalogAsset file; file.id = id; file.type = "auxiliary"; file.displayName = id + ".dat";
       QVERIFY(cat->addAsset(file));
     }
-    DataListPanel list; list.setDocService(&doc); list.refreshAssetTable();
+    StorageGovernanceController listStorage;
+    DataListPanel list(nullptr, &listStorage); list.setDocService(&doc); list.refreshAssetTable();
     list.selectAssetInViews("tops");
     list.editAssociationForSelection();
     auto *editor = list.findChild<QDialog *>("assetAssociationEditor");

@@ -26,6 +26,7 @@
 #include "../../src/io/dataimportservice.h"
 #include "../../src/services/previewdoc.h"
 #include "../../src/ui/pages/pagepanels.h"
+#include "../../src/workflow/storagegovernancecontroller.h"
 
 namespace paleo::tests::dataops {
 
@@ -81,7 +82,9 @@ struct DataOpsFixture
     }
     DataPage *makePage(DataImportService *svc)
     {
-        auto *page = new DataPage;
+        auto *storage = new StorageGovernanceController;
+        auto *page = new DataPage(nullptr, storage);
+        storage->setParent(page); // 测试夹具显式装配；控制器随面板销毁
         // 门面父挂到 page——同生命周期，唯一测试路径不泄。
         auto *doc = new PreviewDocService(svc, page);
         page->setProperty("paleo.page.importsvc",

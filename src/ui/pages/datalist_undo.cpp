@@ -494,6 +494,8 @@ void DataListPanel::showRecycleBin()
   };
 
   RecycleBinDialog dlg(this);
+  dlg.setPhysicalPurgeAvailable(m_storageController != nullptr,
+                                tr("存储治理服务未注入，无法物理删除"));
   auto reload = [&]() {
     dlg.setEntrySizes(entrySizes());
     dlg.loadEntries(m_recycle.entries());
@@ -539,26 +541,36 @@ void DataListPanel::showRecycleBin()
     emit statusMessage(tr("可回收清单已清空（不可撤销）"));
   });
   // 方向 30：物理删除（catalog + 磁盘双清；二次确认在对话框内）。
-  connect(m_storageController, &StorageGovernanceController::assetsPurged, &dlg,
-          [&] { reload(); });
-  connect(m_storageController, &StorageGovernanceController::cleanupFinished,
-          &dlg, [&, this](const paleo::assetops::PurgeOutcome &out) {
-            QString msg = tr("物理删除完成：%1 项，释放 %2 字节。")
-                              .arg(out.purgedAssetIds.size())
-                              .arg(out.bytesFreed);
-            if (!out.failedAssets.isEmpty() || !out.leftoverFiles.isEmpty()) {
-              QStringList lines{msg};
-              for (const QString &f : out.failedAssets)
-                lines << tr("· 被拒：%1").arg(f);
-              for (const QString &f : out.leftoverFiles)
-                lines << tr("· 残留文件（请手动清理）：%1").arg(f);
-              PaleoNotify::warning(&dlg, tr("物理删除（部分未完成）"),
-                                   lines.join(QLatin1Char('\n')));
-            } else
-              emit statusMessage(msg);
-          });
-  connect(&dlg, &RecycleBinDialog::purgeRequested, m_storageController,
-          &StorageGovernanceController::purgeAssets);
+  // #973：控制器必须注入；缺失时入口按原因禁用，程序化请求也明确失败，不再回退到面板自建实例。
+  if (m_storageController)
+  {
+    connect(m_storageController, &StorageGovernanceController::assetsPurged, &dlg,
+            [&] { reload(); });
+    connect(m_storageController, &StorageGovernanceController::cleanupFinished,
+            &dlg, [&, this](const paleo::assetops::PurgeOutcome &out) {
+              QString msg = tr("物理删除完成：%1 项，释放 %2 字节。")
+                                .arg(out.purgedAssetIds.size())
+                                .arg(out.bytesFreed);
+              if (!out.failedAssets.isEmpty() || !out.leftoverFiles.isEmpty()) {
+                QStringList lines{msg};
+                for (const QString &f : out.failedAssets)
+                  lines << tr("· 被拒：%1").arg(f);
+                for (const QString &f : out.leftoverFiles)
+                  lines << tr("· 残留文件（请手动清理）：%1").arg(f);
+                PaleoNotify::warning(&dlg, tr("物理删除（部分未完成）"),
+                                     lines.join(QLatin1Char('\n')));
+              } else
+                emit statusMessage(msg);
+            });
+    connect(&dlg, &RecycleBinDialog::purgeRequested, m_storageController,
+            &StorageGovernanceController::purgeAssets);
+  }
+  else
+  {
+    connect(&dlg, &RecycleBinDialog::purgeRequested, this, [this](const QStringList &) {
+      emit statusMessage(tr("存储治理服务未注入，无法物理删除"));
+    });
+  }
   dlg.exec();
 }
 
@@ -719,6 +731,7 @@ void DataListPanel::refreshHealthReportInDialog()
 
 void DataListPanel::showStorageGovernance()
 {
+  if (!m_storageController) { emit statusMessage(tr("存储治理服务未注入，无法扫描存储")); return; }
   if (!m_ctx.cat || !m_ctx.cat->isOpen()) { emit statusMessage(tr("工程未打开，无法扫描存储")); return; }
   if (m_storageDialog) { m_storageDialog->raise(); m_storageDialog->activateWindow(); return; }
   auto *dialog = new StorageGovernanceDialog(this);

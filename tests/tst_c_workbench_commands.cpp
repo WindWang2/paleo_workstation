@@ -64,6 +64,7 @@
 #include "../src/workflow/dataopscommandservice.h"
 #include "../src/workflow/mappingworkbench.h"
 #include "../src/workflow/workflows.h"
+#include "../src/workflow/storagegovernancecontroller.h"
 #include "mockremotepredictionservice.h"
 
 using namespace paleo::workbenchcmd;
@@ -663,7 +664,8 @@ class TestCWorkbenchCommands : public QObject
       DataImportService importer;
       importer.setProjectDir(dir.path());
       PreviewDocService doc(&importer);
-      DataListPanel panel;
+      StorageGovernanceController panelStorage;
+      DataListPanel panel(nullptr, &panelStorage);
       panel.setDocService(&doc);
       panel.resize(640, 740);
       panel.show();
@@ -780,7 +782,8 @@ class TestCWorkbenchCommands : public QObject
       DataImportService importer;
       importer.setProjectDir(dir.path());
       PreviewDocService doc(&importer);
-      DataListPanel panel;
+      StorageGovernanceController panelStorage;
+      DataListPanel panel(nullptr, &panelStorage);
       panel.setDocService(&doc);
       panel.resize(760, 480);
       panel.show();

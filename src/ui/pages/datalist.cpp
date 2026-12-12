@@ -74,21 +74,26 @@ void DataListPanel::setImportSectionVisible(bool visible)
 void DataListPanel::setDocService(PreviewDocService *doc)
 {
   m_doc = doc;
+  if (!m_storageController)
+    return;
   m_storageController->setTaskService(doc ? doc->taskService() : nullptr);
   m_storageController->setCatalog(doc ? doc->catalog() : nullptr);
 }
 
-DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *storageController) : QWidget(parent)
+// #973：控制器由组装根/测试夹具注入。未注入时不再本地自建；依赖它的
+// 存储治理与物理删除入口在使用点明确失败（见 datalist_undo.cpp）。
+DataListPanel::DataListPanel(QWidget *parent, StorageGovernanceController *storageController)
+  : QWidget(parent), m_storageController(storageController)
 {
-  m_storageController = storageController ? storageController : new StorageGovernanceController(this);
-  connect(m_storageController, &StorageGovernanceController::assetsPurged, this,
-          [this](const QStringList &ids) {
-            for (const auto &id : ids)
-              m_recycle.purge(id);
-            m_recycle.save();
-            refreshAssetTable();
-            emit entityRefreshRequested();
-          });
+  if (m_storageController)
+    connect(m_storageController, &StorageGovernanceController::assetsPurged, this,
+            [this](const QStringList &ids) {
+              for (const auto &id : ids)
+                m_recycle.purge(id);
+              m_recycle.save();
+              refreshAssetTable();
+              emit entityRefreshRequested();
+            });
   setMinimumWidth(0);
   auto *lay = panelLayout(this);
 

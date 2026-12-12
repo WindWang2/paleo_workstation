@@ -1,5 +1,6 @@
 // algo-atom P0/P0-fill：AlgorithmSpec 与 initAlgorithm / AlgorithmParamSchema 对齐。
-// 故意不引导 QgsApplication——手工 oracle 只覆盖 3 个未迁移算法；已迁移 9 个直接实例化 spec 生成的定义。
+// 故意不引导 QgsApplication——12 个 Processing 算法全部直接实例化 spec 生成的定义；
+// 复杂算法的冻结顺序 oracle 作为兼容契约继续直接反射运行时。
 #include <QtTest/QtTest>
 
 #include "services/algorithmspec.h"
@@ -29,9 +30,10 @@ const AlgorithmParamField *findParamField( const AlgorithmSpec &spec, const QStr
   return nullptr;
 }
 
-// 仍未 spec-driven 的 3 个复杂算法保留冻结 addParameter 名 oracle
-//（不含 addOutput 诊断串、不含隐藏 LOCAL_GRID_WKT）。已迁移算法
-// 不再手抄平行表——运行时定义由同一份 spec 生成并在下方直接反射检查。
+// 第二批迁移的四个复杂算法在批1前已有稳定 Processing 参数面。
+// 该表只作为测试兼容 oracle，不再是生产注册元数据的第二来源：
+// 运行时仍必须由 spec 生成，但生成结果不得改变这些历史名称/顺序。
+//（不含 addOutput 诊断串、不含隐藏 LOCAL_GRID_WKT。）
 const QHash<QString, QStringList> kFrozenInitParams = {
   { QStringLiteral( "paleo:paleo_local_direction_idw" ),
     { QStringLiteral( "INPUT" ), QStringLiteral( "FIELD" ), QStringLiteral( "CONSTRAINTS" ),
@@ -69,6 +71,9 @@ const QHash<QString, QStringList> kFrozenInitParams = {
       QStringLiteral( "BARRIER_EXTENSION_LIMIT" ), QStringLiteral( "CONTOUR_STOP_BUFFER" ),
       QStringLiteral( "CLUSTER" ), QStringLiteral( "LOCAL_GRID" ),
       QStringLiteral( "OUTPUT" ) } },
+  { QStringLiteral( "paleo:paleo_cartographic_work" ),
+    { QStringLiteral( "INPUT" ), QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "LEVELS" ),
+      QStringLiteral( "TRANSITION" ), QStringLiteral( "OUTPUT" ) } },
 };
 
 } // namespace
@@ -80,7 +85,7 @@ private slots:
   void allTwelveProcessingComplete();
   void bindingTableIsProviderOrderAndHasFactories();
   void nativeCppP4SpecsRegistered();
-  void manualAlgorithmsMatchFrozenInitAlgorithm();
+  void migratedAlgorithmsMatchFrozenInitAlgorithm();
   void specDrivenAlgorithmsGenerateRuntimeDefinitions();
   void schemaFieldsSubsetOfSpecParamsWhenKnown();
   void schemaDerivedFromCompleteProcessingSpecs();
@@ -112,7 +117,6 @@ void AlgorithmSpecTests::allTwelveProcessingComplete()
     QCOMPARE( processingSpecs.at( i ).id, historicalRegistryOrder.at( i ) );
   QCOMPARE( AlgorithmSpecRegistry::knownIds().mid( 0, historicalRegistryOrder.size() ),
             historicalRegistryOrder );
-  QCOMPARE( kFrozenInitParams.size(), 3 );
   int specDrivenCount = 0;
   for ( const AlgorithmSpec &s : processingSpecs )
   {
@@ -124,7 +128,7 @@ void AlgorithmSpecTests::allTwelveProcessingComplete()
     if ( s.processingSpecDriven )
       ++specDrivenCount;
   }
-  QCOMPARE( specDrivenCount, 9 );
+  QCOMPARE( specDrivenCount, 12 );
 }
 
 void AlgorithmSpecTests::bindingTableIsProviderOrderAndHasFactories()
@@ -176,13 +180,14 @@ void AlgorithmSpecTests::nativeCppP4SpecsRegistered()
   QVERIFY( AlgorithmSpecRegistry::completeIds().size() >= 21 );
 }
 
-void AlgorithmSpecTests::manualAlgorithmsMatchFrozenInitAlgorithm()
+void AlgorithmSpecTests::migratedAlgorithmsMatchFrozenInitAlgorithm()
 {
+  QCOMPARE( kFrozenInitParams.size(), 4 );
   for ( auto it = kFrozenInitParams.constBegin(); it != kFrozenInitParams.constEnd(); ++it )
   {
     const AlgorithmSpec s = AlgorithmSpecRegistry::spec( it.key() );
     QVERIFY2( s.complete, qPrintable( it.key() ) );
-    QVERIFY2( !s.processingSpecDriven, qPrintable( it.key() ) );
+    QVERIFY2( s.processingSpecDriven, qPrintable( it.key() ) );
     QCOMPARE( s.processingOrder, it.value() );
 
     const paleo::processing::AlgorithmBinding *binding = nullptr;
@@ -212,8 +217,8 @@ void AlgorithmSpecTests::manualAlgorithmsMatchFrozenInitAlgorithm()
     QStringList runtimeNames;
     for ( const QgsProcessingParameterDefinition *definition : algorithm->parameterDefinitions() )
       runtimeNames.append( definition->name() );
-    // 尚未由 spec 生成的复杂算法冻结 oracle 直接对运行时反射，
-    // 防止 spec 表与手写 initAlgorithm 再次平行漂移。
+    // spec 是唯一生产来源；这里的 oracle 是冻结兼容契约，直接对运行时反射，
+    // 防止迁移时悄悄改变旧 Processing 参数名/顺序。
     QCOMPARE( runtimeNames, it.value() );
     QVERIFY2( !runtimeNames.contains( QStringLiteral( "LOCAL_GRID_WKT" ) ), qPrintable( it.key() ) );
 
@@ -376,8 +381,116 @@ void AlgorithmSpecTests::specDrivenAlgorithmsGenerateRuntimeDefinitions()
       QVERIFY( constraints->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
       QCOMPARE( constraints->dataTypes(), QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ) );
     }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_local_direction_idw" ) )
+    {
+      const auto *field = dynamic_cast<const QgsProcessingParameterField *>(
+          algorithm->parameterDefinition( QStringLiteral( "FIELD" ) ) );
+      const auto *coverage = dynamic_cast<const QgsProcessingParameterString *>(
+          algorithm->parameterDefinition( QStringLiteral( "COVERAGE" ) ) );
+      const auto *cluster = dynamic_cast<const QgsProcessingParameterBoolean *>(
+          algorithm->parameterDefinition( QStringLiteral( "CLUSTER" ) ) );
+      const auto *requireFull = dynamic_cast<const QgsProcessingParameterBoolean *>(
+          algorithm->parameterDefinition( QStringLiteral( "REQUIRE_FULL_COVERAGE" ) ) );
+      const auto *krigingMax = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "KRIGING_MAX_POINTS" ) ) );
+      const auto *valueUnit = dynamic_cast<const QgsProcessingParameterString *>(
+          algorithm->parameterDefinition( QStringLiteral( "VALUE_UNIT" ) ) );
+      const auto *extent = dynamic_cast<const QgsProcessingParameterExtent *>(
+          algorithm->parameterDefinition( QStringLiteral( "EXTENT" ) ) );
+      QVERIFY( field );
+      QVERIFY( coverage );
+      QVERIFY( cluster );
+      QVERIFY( requireFull );
+      QVERIFY( krigingMax );
+      QVERIFY( valueUnit );
+      QVERIFY( extent );
+      QCOMPARE( field->parentLayerParameterName(), QStringLiteral( "INPUT" ) );
+      QVERIFY( field->dataType() == Qgis::ProcessingFieldParameterDataType::Numeric );
+      QVERIFY( !field->defaultValue().isValid() );
+      QCOMPARE( coverage->defaultValue().toString(), QStringLiteral( "well_supported" ) );
+      QCOMPARE( cluster->defaultValue().toBool(), false );
+      QCOMPARE( requireFull->defaultValue().toBool(), false );
+      QVERIFY( krigingMax->dataType() == Qgis::ProcessingNumberParameterType::Integer );
+      QCOMPARE( krigingMax->defaultValue().toInt(), 16 );
+      QVERIFY( valueUnit->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QVERIFY( extent->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+    }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_surfer_idw" ) )
+    {
+      const auto *minPoints = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "MIN_POINTS" ) ) );
+      const auto *searchRadius = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "SEARCH_RADIUS" ) ) );
+      const auto *ratio = dynamic_cast<const QgsProcessingParameterNumber *>(
+          algorithm->parameterDefinition( QStringLiteral( "ANISOTROPY_RATIO" ) ) );
+      const auto *valueUnit = dynamic_cast<const QgsProcessingParameterString *>(
+          algorithm->parameterDefinition( QStringLiteral( "VALUE_UNIT" ) ) );
+      const auto *extent = dynamic_cast<const QgsProcessingParameterExtent *>(
+          algorithm->parameterDefinition( QStringLiteral( "EXTENT" ) ) );
+      QVERIFY( minPoints );
+      QVERIFY( searchRadius );
+      QVERIFY( ratio );
+      QVERIFY( valueUnit );
+      QVERIFY( extent );
+      QCOMPARE( minPoints->defaultValue().toInt(), 3 );
+      QCOMPARE( minPoints->description(), QStringLiteral( "Minimum samples (well_supported only)" ) );
+      QCOMPARE( searchRadius->description(), QStringLiteral( "Search radius (0 = step*60 default)" ) );
+      QCOMPARE( ratio->defaultValue().toDouble(), 1.0 );
+      QVERIFY( valueUnit->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QVERIFY( extent->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+    }
+    else if ( binding.spec.id == QStringLiteral( "paleo:paleo_structural_idw" ) )
+    {
+      const auto *wellId = dynamic_cast<const QgsProcessingParameterString *>(
+          algorithm->parameterDefinition( QStringLiteral( "WELL_ID_FIELD" ) ) );
+      const auto *valueField = dynamic_cast<const QgsProcessingParameterField *>(
+          algorithm->parameterDefinition( QStringLiteral( "VALUE_FIELD" ) ) );
+      const auto *factorMode = dynamic_cast<const QgsProcessingParameterEnum *>(
+          algorithm->parameterDefinition( QStringLiteral( "FACTOR_MODE" ) ) );
+      const auto *valueRange = dynamic_cast<const QgsProcessingParameterEnum *>(
+          algorithm->parameterDefinition( QStringLiteral( "VALUE_RANGE" ) ) );
+      const auto *boundary = dynamic_cast<const QgsProcessingParameterFeatureSource *>(
+          algorithm->parameterDefinition( QStringLiteral( "BOUNDARY" ) ) );
+      const auto *interpolationArea = dynamic_cast<const QgsProcessingParameterFeatureSource *>(
+          algorithm->parameterDefinition( QStringLiteral( "INTERPOLATION_AREA" ) ) );
+      const auto *extend = dynamic_cast<const QgsProcessingParameterBoolean *>(
+          algorithm->parameterDefinition( QStringLiteral( "EXTEND_TO_BOUNDARY" ) ) );
+      const auto *cluster = dynamic_cast<const QgsProcessingParameterBoolean *>(
+          algorithm->parameterDefinition( QStringLiteral( "CLUSTER" ) ) );
+      QVERIFY( wellId );
+      QVERIFY( valueField );
+      QVERIFY( factorMode );
+      QVERIFY( valueRange );
+      QVERIFY( boundary );
+      QVERIFY( interpolationArea );
+      QVERIFY( extend );
+      QVERIFY( cluster );
+      QVERIFY( wellId->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QCOMPARE( wellId->defaultValue().toString(), QStringLiteral( "well_id" ) );
+      QCOMPARE( valueField->parentLayerParameterName(), QStringLiteral( "WELLS" ) );
+      QVERIFY( valueField->dataType() == Qgis::ProcessingFieldParameterDataType::Any );
+      QVERIFY( !valueField->defaultValue().isValid() );
+      QCOMPARE( factorMode->options(), QStringList( { QStringLiteral( "direct" ), QStringLiteral( "ratio" ) } ) );
+      QCOMPARE( factorMode->defaultValue().toInt(), 0 );
+      QVERIFY( !factorMode->allowMultiple() );
+      QVERIFY( !factorMode->usesStaticStrings() );
+      QCOMPARE( valueRange->options(), QStringList( { QStringLiteral( "ratio_0_1" ), QStringLiteral( "data" ) } ) );
+      QCOMPARE( valueRange->defaultValue().toInt(), 0 );
+      QCOMPARE( boundary->dataTypes(),
+                QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorAnyGeometry ) );
+      QVERIFY( interpolationArea->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
+      QCOMPARE( interpolationArea->dataTypes(),
+                QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorAnyGeometry ) );
+      QCOMPARE( extend->defaultValue().toBool(), true );
+      QCOMPARE( cluster->defaultValue().toBool(), true );
+
+      const AlgorithmParamField *modeSpec = findParamField( binding.spec, QStringLiteral( "FACTOR_MODE" ) );
+      QVERIFY( modeSpec );
+      QCOMPARE( modeSpec->defaultValue.toString(), QStringLiteral( "direct" ) );
+      QCOMPARE( modeSpec->options.size(), 2 );
+    }
   }
-  QCOMPARE( checked, 9 );
+  QCOMPARE( checked, 12 );
 }
 
 void AlgorithmSpecTests::schemaFieldsSubsetOfSpecParamsWhenKnown()

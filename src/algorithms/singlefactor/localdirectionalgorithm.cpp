@@ -459,75 +459,6 @@ QString LocalDirectionIdwAlgorithm::shortHelpString() const
       "are written beside OUTPUT." );
 }
 
-void LocalDirectionIdwAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Wells (point layer)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorPoint ) ) );
-  addParameter( new QgsProcessingParameterField(
-      QStringLiteral( "FIELD" ), QStringLiteral( "Numeric field" ), QVariant(), QStringLiteral( "INPUT" ),
-      Qgis::ProcessingFieldParameterDataType::Numeric ) );
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Constraint lines (optional)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ), QVariant(), true ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ),
-      Qgis::ProcessingNumberParameterType::Double, 1.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "POWER" ), QStringLiteral( "IDW power (finite and > 0)" ),
-      Qgis::ProcessingNumberParameterType::Double, 2.0 ) );
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "COVERAGE" ), QStringLiteral( "well_supported or domain_extrapolation" ),
-      QStringLiteral( "well_supported" ) ) );
-  addParameter( new QgsProcessingParameterBoolean(
-      QStringLiteral( "CLUSTER" ), QStringLiteral( "Well-cluster locality" ), false ) );
-  addParameter( new QgsProcessingParameterBoolean(
-      QStringLiteral( "LOCAL_GRID" ), QStringLiteral( "Allow an empty CRS as a local engineering grid" ),
-      false ) );
-  addParameter( new QgsProcessingParameterBoolean(
-      QStringLiteral( "REQUIRE_FULL_COVERAGE" ), QStringLiteral( "Fail when a hard compartment has no well" ),
-      false ) );
-  addParameter( new QgsProcessingParameterBoolean(
-      QStringLiteral( "PERCENT_TO_FRACTION" ), QStringLiteral( "Convert percent values to fractions" ), false ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MIN_POINTS" ), QStringLiteral( "Minimum samples" ),
-      Qgis::ProcessingNumberParameterType::Integer, 3 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MAX_POINTS" ), QStringLiteral( "Smooth truncation count (0 = no cap)" ),
-      Qgis::ProcessingNumberParameterType::Integer, 12 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "SEARCH_RADIUS" ), QStringLiteral( "Search radius (0 = automatic)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0 ) );
-  // 方向41：同一插值面上的克里金开关与变差参数。
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "METHOD" ), QStringLiteral( "local_direction_idw or kriging" ),
-      QStringLiteral( "local_direction_idw" ) ) );
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "VARIAGRAM_MODEL" ), QStringLiteral( "spherical | exponential | gaussian" ),
-      QStringLiteral( "spherical" ) ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "NUGGET" ), QStringLiteral( "Nugget (0 = automatic fit)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "SILL" ), QStringLiteral( "Partial sill (0 = automatic fit)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "RANGE" ), QStringLiteral( "Variogram range (0 = automatic fit)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "VARIAGRAM_AZIMUTH" ), QStringLiteral( "Range azimuth in degrees (-1 = omnidirectional)" ),
-      Qgis::ProcessingNumberParameterType::Double, -1.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "KRIGING_MAX_POINTS" ), QStringLiteral( "Kriging neighbourhood K (0 = all samples)" ),
-      Qgis::ProcessingNumberParameterType::Integer, 16 ) );
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "VALUE_UNIT" ), QStringLiteral( "Value unit (optional)" ), QString(), false, true ) );
-  addParameter( new QgsProcessingParameterExtent(
-      QStringLiteral( "EXTENT" ), QStringLiteral( "Output extent (optional)" ), QVariant(), true ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Analysis raster" ) ) );
-}
-
 QVariantMap LocalDirectionIdwAlgorithm::processAlgorithm( const QVariantMap &parameters,
                                                          QgsProcessingContext &context,
                                                          QgsProcessingFeedback *feedback )
@@ -865,54 +796,6 @@ QString SurferIdwAlgorithm::shortHelpString() const
       "well_supported keeps MIN/MAX/SEARCH_RADIUS; domain_extrapolation uses all reachable "
       "wells. Other constraint semantics are recorded and do not change this raster. "
       "A geographic CRS is rejected. Output contract matches paleo_local_direction_idw." );
-}
-
-void SurferIdwAlgorithm::initAlgorithm( const QVariantMap & )
-{
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "INPUT" ), QStringLiteral( "Wells (point layer)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorPoint ) ) );
-  addParameter( new QgsProcessingParameterField(
-      QStringLiteral( "FIELD" ), QStringLiteral( "Numeric field" ), QVariant(), QStringLiteral( "INPUT" ),
-      Qgis::ProcessingFieldParameterDataType::Numeric ) );
-  addParameter( new QgsProcessingParameterFeatureSource(
-      QStringLiteral( "CONSTRAINTS" ), QStringLiteral( "Constraint lines (optional)" ),
-      QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorLine ), QVariant(), true ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "CELL_SIZE" ), QStringLiteral( "Cell size (map units)" ),
-      Qgis::ProcessingNumberParameterType::Double, 1.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "POWER" ), QStringLiteral( "IDW power (finite and > 0)" ),
-      Qgis::ProcessingNumberParameterType::Double, 2.0 ) );
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "COVERAGE" ), QStringLiteral( "well_supported or domain_extrapolation" ),
-      QStringLiteral( "well_supported" ) ) );
-  addParameter( new QgsProcessingParameterBoolean(
-      QStringLiteral( "LOCAL_GRID" ), QStringLiteral( "Allow an empty CRS as a local engineering grid" ),
-      false ) );
-  addParameter( new QgsProcessingParameterBoolean(
-      QStringLiteral( "PERCENT_TO_FRACTION" ), QStringLiteral( "Convert percent values to fractions" ), false ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MIN_POINTS" ), QStringLiteral( "Minimum samples (well_supported only)" ),
-      Qgis::ProcessingNumberParameterType::Integer, 3 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "MAX_POINTS" ), QStringLiteral( "Smooth truncation count (0 = no cap)" ),
-      Qgis::ProcessingNumberParameterType::Integer, 12 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "SEARCH_RADIUS" ), QStringLiteral( "Search radius (0 = step*60 default)" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "ANISOTROPY_RATIO" ), QStringLiteral( "Anisotropy ratio (>=1, 1 = off)" ),
-      Qgis::ProcessingNumberParameterType::Double, 1.0 ) );
-  addParameter( new QgsProcessingParameterNumber(
-      QStringLiteral( "ANISOTROPY_ANGLE" ), QStringLiteral( "Anisotropy angle in degrees" ),
-      Qgis::ProcessingNumberParameterType::Double, 0.0 ) );
-  addParameter( new QgsProcessingParameterString(
-      QStringLiteral( "VALUE_UNIT" ), QStringLiteral( "Value unit (optional)" ), QString(), false, true ) );
-  addParameter( new QgsProcessingParameterExtent(
-      QStringLiteral( "EXTENT" ), QStringLiteral( "Output extent (optional)" ), QVariant(), true ) );
-  addParameter( new QgsProcessingParameterRasterDestination(
-      QStringLiteral( "OUTPUT" ), QStringLiteral( "Analysis raster" ) ) );
 }
 
 QVariantMap SurferIdwAlgorithm::processAlgorithm( const QVariantMap &parameters,

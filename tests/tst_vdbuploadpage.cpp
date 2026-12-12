@@ -163,6 +163,7 @@ private slots:
   void addingTheSameDataTwiceKeepsOneRow();
   void refusedEntriesAreListedButDoNotBlock();
   void uploadPageFitsTheNarrowDock();
+  void recordsEmptyStateIsNotClippedWhenNarrow();
   void previewAsksForExactlyOneRow();
   void uploadNoticeSummarisesTheRun();
 };
@@ -572,6 +573,10 @@ void TestVdbUploadPage::uploadPageFitsTheNarrowDock() {
     QTRY_VERIFY(at(list).y() >= at(datasets).y() + datasets->height());
     QVERIFY(at(receivers).y() >= at(software).y() + software->height());
     QVERIFY(at(wellbore).y() >= at(object).y() + object->height());
+    // 空清单的说明是折行文字：窄了行数变多，高度要跟着给够，不能裁。
+    auto *empty = page.findChild<QLabel *>("vdbUploadEmptyState");
+    QVERIFY(empty);
+    QTRY_VERIFY2(empty->height() >= empty->heightForWidth(empty->width()), "空清单的说明被裁");
   };
   const auto wide = [&] {
     QTRY_VERIFY(at(list).x() >= at(datasets).x() + datasets->width());
@@ -783,6 +788,17 @@ void TestVdbUploadPage::uploadNoticeSummarisesTheRun() {
   const auto waiting = vdbUploadNotice({uploaded("A1 VDB_1", VdbUploadOutcome::AwaitingResult)});
   QCOMPARE(waiting.level, 1);
   QVERIFY(waiting.text.contains(QStringLiteral("重新查询")));
+}
+
+// 传输记录页的空态说明也是折行文字：窄停靠栏里行数变多，高度要跟着给够，不能裁。
+void TestVdbUploadPage::recordsEmptyStateIsNotClippedWhenNarrow() {
+  VdbTransferRecordsPage page;
+  page.resize(300, 400);
+  page.show();
+  QTRY_VERIFY(page.isVisible());
+  auto *empty = page.findChild<QLabel *>("vdbRecordsEmptyState");
+  QVERIFY(empty && !empty->text().isEmpty());
+  QVERIFY2(empty->height() >= empty->heightForWidth(empty->width()), "空态说明被裁");
 }
 
 QTEST_MAIN(TestVdbUploadPage)

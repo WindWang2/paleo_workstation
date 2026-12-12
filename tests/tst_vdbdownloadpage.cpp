@@ -79,6 +79,7 @@ private slots:
   // 布局（Task 7 离屏验收时看到的）：作为中央标签页的宽度下七列一次看全；窄的时候三栏上下排。
   void resourceTableFitsItsColumnsAtTheReferenceWidth();
   void narrowPagesStackTheirColumns();
+  void emptyStateIsNotClippedWhenNarrow();
 };
 
 void TestVdbDownloadPage::statusColumnIsDashWithoutTransferRecord() {
@@ -365,6 +366,17 @@ void TestVdbDownloadPage::narrowPagesStackTheirColumns() {
   QTest::qWait(50);
   QCOMPARE(datasets->y(), filters->y());
   QCOMPARE(results->y(), filters->y());
+}
+
+// 空清单的说明是折行文字：窄停靠栏里行数变多，高度要跟着给够，不能裁。
+void TestVdbDownloadPage::emptyStateIsNotClippedWhenNarrow() {
+  VdbDownloadPage page;
+  page.resize(300, 500);
+  page.show();
+  QTRY_VERIFY(page.isVisible());
+  auto *empty = page.findChild<QLabel *>("vdbEmptyState");
+  QVERIFY(empty && !empty->text().isEmpty());
+  QVERIFY2(empty->height() >= empty->heightForWidth(empty->width()), "空清单的说明被裁");
 }
 
 QTEST_MAIN(TestVdbDownloadPage)

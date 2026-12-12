@@ -190,6 +190,33 @@ void squeeze(VdbExchangePanel &panel, int width, int height) {
   }
 }
 
+// 等面板静下来：最小尺寸连续四次轮询都不变。切页签那一下按的是页面当时的内容——页面自己还在变（一趟结束
+// 前后的几次状态推送晚到）时，切过去之后最小尺寸跟着变，不是切页的问题，所以先等它落完。
+void settle(VdbExchangePanel &panel) {
+  QSize last = panel.minimumSizeHint();
+  for (int idle = 0; idle < 4;) {
+    QTest::qWait(50);
+    const QSize now = panel.minimumSizeHint();
+    idle = now == last ? idle + 1 : 0;
+    last = now;
+  }
+}
+
+// 面板、上传页和它几块各自的最小尺寸：断言失败时带在消息里，看是哪一块的尺寸还没跟上。
+QString uploadPageSizes(VdbExchangePanel &panel) {
+  QStringList parts;
+  const auto add = [&parts](const QString &name, const QWidget *w) {
+    if (!w) return;
+    parts << QStringLiteral("%1 %2x%3（宽 %4）").arg(name).arg(w->minimumSizeHint().width()).arg(
+        w->minimumSizeHint().height()).arg(w->width());
+  };
+  add(QStringLiteral("面板"), &panel);
+  for (const char *name : {"vdbPages", "vdbUploadPage", "vdbUploadHeader", "vdbUploadDatasetColumn", "vdbUploadList",
+                           "vdbUploadContent", "vdbUploadEmptyState", "vdbUploadSummary"})
+    add(QString::fromLatin1(name), widget<QWidget>(&panel, name));
+  return parts.join(QStringLiteral("；"));
+}
+
 QVector<VdbProjectPicker *> pickers() {
   QVector<VdbProjectPicker *> out;
   for (QWidget *w : QApplication::topLevelWidgets())
@@ -288,6 +315,8 @@ private slots:
   void hiddenWidePageDoesNotBlockNarrowing();
   void hiddenTallPageDoesNotHoldTheHeight();
   void showingAHiddenPageDoesNotFlashWide();
+  void switchingBackToTheUploadTabKeepsTheNarrowSize();
+  void emptyStateIsNotClippedAfterNarrowing();
 };
 
 // 点“从项目添加”：接线层问编排要名单、开工程选择；勾完之后经 prepareUpload 进清单，带着预填值。
@@ -680,6 +709,61 @@ void TestVdbUploadWiring::showingAHiddenPageDoesNotFlashWide() {
   tabs->setCurrentIndex(0);
   QTest::qWait(200);
   QCOMPARE(panel.size(), QSize(420, 760));
+}
+
+// 上传页宽着跑过一趟（清单清空、留一句结果），停到别的页签，面板收窄，再切回来：面板还是这么宽。
+// 藏起来之前它已经改回上下排，但页面自己那层布局缓存的还是并排时的最小尺寸（补填表单三项一行），
+// 外层在 showEvent 之前就按这份缓存把窗口摆好了。
+void TestVdbUploadWiring::switchingBackToTheUploadTabKeepsTheNarrowSize() {
+  UploadHarness h;
+  importA1(h);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  Host host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  openUploadPage(panel);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
+  panel.resize(1380, 800);
+  pick(panel, {0, 1, 2, 3, 4});
+  if (QTest::currentTestFailed()) return;
+  makeSubmittable(panel);
+  QVERIFY(submitFromPage(panel));
+  finishRun(h.workflow);
+  for (int waited = 0; addEnabled(panel) == false && waited < 10000; waited += 50) QTest::qWait(50);
+  QVERIFY(addEnabled(panel));
+  settle(panel);
+  tabs->setCurrentIndex(2);
+  QTest::qWait(100);
+  squeeze(panel, 340, 760);
+  QCOMPARE(panel.size(), QSize(340, 760));
+
+  tabs->setCurrentIndex(1);
+  const QSize applied(panel.minimumWidth(), panel.minimumHeight()); // 切过来的那一刻窗口就按它定最小尺寸
+  const QString atSwitch = uploadPageSizes(panel);
+  QTest::qWait(200);
+  QCOMPARE(panel.size(), QSize(340, 760));
+  // 得已经是最终的尺寸；不是的话消息里对着看每一块前后的大小。
+  QVERIFY2(applied == QSize(panel.minimumWidth(), panel.minimumHeight()),
+           qPrintable(QStringLiteral("切过来时 %1\n稳定后 %2").arg(atSwitch, uploadPageSizes(panel))));
+}
+
+// 面板宽的时候看过上传页（空清单的说明排成一行），再收窄：说明折成三行，高度要跟着给够，不能裁。
+void TestVdbUploadWiring::emptyStateIsNotClippedAfterNarrowing() {
+  UploadHarness h;
+  importA1(h);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  Host host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  openUploadPage(panel);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  panel.resize(1380, 800);
+  QTest::qWait(100);
+  squeeze(panel, 340, 900);
+  auto *empty = widget<QLabel>(panel.uploadPage(), "vdbUploadEmptyState");
+  QVERIFY(empty && !empty->text().isEmpty());
+  QVERIFY2(empty->height() >= empty->heightForWidth(empty->width()), "空清单的说明被裁");
 }
 
 QTEST_MAIN(TestVdbUploadWiring)

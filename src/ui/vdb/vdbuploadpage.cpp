@@ -197,7 +197,13 @@ void VdbUploadPage::relayout(bool stacked) {
     m_grid->setColumnMinimumWidth(0, 200); // 数据集树只需要放下两列，余量给清单——清单是操作面，占大头
   }
   m_grid->invalidate();
-  updateGeometry();
+  // 页头、清单里挪了控件、页面这层也变了：各块自己那层布局缓存着最小尺寸，得先作废；再让每一块告诉外层
+  // 自己变了——外层只认这一声，少了哪一声都会按旧的缓存摆窗口（切到这一页时它先于 showEvent 摆）。
+  for (QLayout *block : QList<QLayout *>{m_headerLayout, m_list->layout(), layout()}) {
+    if (!block) continue;
+    block->invalidate();
+    block->parentWidget()->updateGeometry();
+  }
 }
 
 void VdbUploadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {

@@ -176,7 +176,7 @@ QWidget *VdbDownloadPage::buildResults() {
   m_empty->setWordWrap(true);
   PaleoTheme::applyThemedStyleSheet(m_empty, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   emptyLayout->addStretch(1);
-  emptyLayout->addWidget(m_empty, 0, Qt::AlignCenter);
+  emptyLayout->addWidget(m_empty); // 不给对齐标志（同传输记录页）：带对齐的条目只拿一行的高度，折出来的行会被裁
   emptyLayout->addStretch(1);
   m_content->addWidget(m_resources);
   m_content->addWidget(emptyPage);
@@ -322,7 +322,13 @@ void VdbDownloadPage::relayout(bool stacked) {
   }
   m_grid->invalidate();
   m_actionLines->invalidate();
-  updateGeometry();
+  // 资源清单里挪了按钮行、页面这层也变了：各块自己那层布局缓存着最小尺寸，得先作废；再让每一块告诉外层
+  // 自己变了——外层只认这一声，少了哪一声都会按旧的缓存摆窗口（切到这一页时它先于 showEvent 摆）。
+  for (QLayout *block : QList<QLayout *>{m_results->layout(), layout()}) {
+    if (!block) continue;
+    block->invalidate();
+    block->parentWidget()->updateGeometry();
+  }
 }
 
 void VdbDownloadPage::setResources(const QVector<VdbResource> &resources, qint64 total) {

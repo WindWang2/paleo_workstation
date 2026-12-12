@@ -115,7 +115,7 @@ QWidget *VdbUploadPage::buildList() {
   m_empty->setWordWrap(true);
   PaleoTheme::applyThemedStyleSheet(m_empty, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   emptyLayout->addStretch(1);
-  emptyLayout->addWidget(m_empty, 0, Qt::AlignCenter);
+  emptyLayout->addWidget(m_empty); // 不给对齐标志（同传输记录页）：带对齐的条目只拿一行的高度，折出来的行会被裁
   emptyLayout->addStretch(1);
   m_content->addWidget(emptyPage);
   layout->addWidget(m_content, 1);

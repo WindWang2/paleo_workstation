@@ -102,7 +102,9 @@ VdbTransferRecordsPage::VdbTransferRecordsPage(QWidget *parent) : QWidget(parent
   m_empty->setWordWrap(true);
   PaleoTheme::applyThemedStyleSheet(m_empty, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   emptyLayout->addStretch(1);
-  emptyLayout->addWidget(m_empty, 0, Qt::AlignCenter);
+  // 不给对齐标志：带对齐的条目只拿 sizeHint 的高度（一行），窄下来折出的行会被裁。上下居中交给两段弹力，
+  // 左右居中是标签自己的对齐。
+  emptyLayout->addWidget(m_empty);
   emptyLayout->addStretch(1);
   m_content->addWidget(emptyPage);
   outer->addWidget(m_content, 1);
@@ -158,6 +160,10 @@ void VdbTransferRecordsPage::reload() {
   QStringList ids;
   for (const VdbTransferRecord &record : rows) ids.append(record.id);
   const QSignalBlocker blocker(m_table);
+  // 空态的文字每次都写：刚建好、一直没有记录时行列表前后都是空的，会走下面「行没变」那条近路，写不到。
+  m_empty->setText(property("vdbProjectOpen").toBool()
+                       ? tr("还没有传输记录。下载或上传之后，这里会逐条列出。")
+                       : tr("没有打开的工程。"));
   if (ids == m_ids) { // 行没变：只重画状态变了的行
     for (int row = 0; row < rows.size(); ++row) {
       const bool inFlight = m_inFlight.contains(rows.at(row).id);
@@ -177,9 +183,6 @@ void VdbTransferRecordsPage::reload() {
     m_signatures.append(signature(rows.at(row), inFlight));
   }
   m_content->setCurrentIndex(rows.isEmpty() ? 1 : 0);
-  m_empty->setText(property("vdbProjectOpen").toBool()
-                       ? tr("还没有传输记录。下载或上传之后，这里会逐条列出。")
-                       : tr("没有打开的工程。"));
 }
 
 void VdbTransferRecordsPage::fillRow(int row, const VdbTransferRecord &record, bool inFlight) {

@@ -20,6 +20,11 @@ MUTATORS = (
     "addAsset", "addVersion", "updateAssetExtra",
     "addLink", "updateLink",
     "renameAsset", "updateVersionExtra",
+    # #982 批2：Result 变体同样是写能力，不能让视图层经新接缝绕开本闸。
+    "addEntityResult", "updateEntityResult",
+    "addAssetResult", "addVersionResult", "updateAssetExtraResult",
+    "addLinkResult", "updateLinkResult",
+    "renameAssetResult", "updateVersionExtraResult",
     "attachLink", "setLinkUnresolved", "setLinkPrimary", "clearLinkPrimary",
     "removeAsset", "removeAssets", "removeStaleVersions",
 )

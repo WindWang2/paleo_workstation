@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogresult_internal.h"
 #include "datacatalog_internal.h"
 #include "../metadata/storeerrors_internal.h"
 
@@ -17,14 +18,21 @@ using paleo::store_detail::setError;
 
 bool DataCatalog::addAsset(const CatalogAsset &a, QString *error)
 {
-  if (!checkWriteThread("addAsset", error))
-    return false;
-  if (!ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(addAssetResult(a), error);
+}
+
+paleo::VoidResult DataCatalog::addAssetResult(const CatalogAsset &a)
+{
+  auto context = paleo::catalog_detail::catalogContext("addAsset");
+  context.insert(QStringLiteral("assetId"), a.id);
+  if (const auto failure = writePrecheckFailure("addAsset", context))
+    return *failure;
   if (a.id.isEmpty() || !assetById(a.id).id.isEmpty())
   {
-    setError(error, QStringLiteral("asset id is empty or duplicate: %1").arg(a.id));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        a.id.isEmpty() ? QStringLiteral("catalog_invalid_argument")
+                       : QStringLiteral("catalog_conflict"),
+        QStringLiteral("asset id is empty or duplicate: %1").arg(a.id), context);
   }
   // T17 同型：显式给的 "ast-N" 也推进序号——否则 nextAssetId() 回发已用 id。
   {
@@ -37,17 +45,18 @@ bool DataCatalog::addAsset(const CatalogAsset &a, QString *error)
   m_idx.assetAdded(m_assets.size() - 1, a.id, a.type); // D5.2
   m_idx.assetMetadataChanged(m_assets.size() - 1, a);
   m_dirtyAssets.insert(a.id);
-  if (save(error))
+  QString saveError;
+  if (save(&saveError))
   {
     CatalogOp op;
     op.kind = CatalogOp::Kind::AddAsset;
     op.asset = a;
     recordOp(std::move(op));
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   m_assets.removeLast();
   m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 QVector<CatalogAsset> DataCatalog::assets() const
@@ -154,41 +163,52 @@ bool DataCatalog::removeAssets(const QStringList &assetIds, QString *error)
 // save 失败内存还原；同名是真 no-op，不落盘不空涨 revision。
 bool DataCatalog::renameAsset(const QString &assetId, const QString &newName, QString *error)
 {
-  if (!checkWriteThread("renameAsset", error))
-    return false;
-  if (!ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(renameAssetResult(assetId, newName), error);
+}
+
+paleo::VoidResult DataCatalog::renameAssetResult(const QString &assetId, const QString &newName)
+{
+  auto context = paleo::catalog_detail::catalogContext("renameAsset");
+  context.insert(QStringLiteral("assetId"), assetId);
+  if (const auto failure = writePrecheckFailure("renameAsset", context))
+    return *failure;
   if (m_staging)
   {
-    setError(error, QStringLiteral("staging copy does not support renameAsset (journal has no rename op)"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_unsupported"),
+        QStringLiteral("staging copy does not support renameAsset (journal has no rename op)"),
+        context);
   }
   const QString trimmed = newName.trimmed();
   if (trimmed.isEmpty())
   {
-    setError(error, QStringLiteral("asset display name must not be empty"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("asset display name must not be empty"), context);
   }
   const int row = m_idx.assetRow(assetId);
   if (row < 0)
   {
-    setError(error, QStringLiteral("asset not found: %1").arg(assetId));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        assetId.isEmpty() ? QStringLiteral("catalog_invalid_argument")
+                          : QStringLiteral("catalog_not_found"),
+        QStringLiteral("asset not found: %1").arg(assetId), context);
   }
   if (m_assets.at(row).displayName == trimmed)
-    return true; // 无操作成功：不落盘不涨 revision
+    return paleo::catalog_detail::catalogOk(); // 无操作成功：不落盘不涨 revision
   const QString prev = m_assets.at(row).displayName;
   m_assets[row].displayName = trimmed;
   m_idx.assetMetadataChanged(row, m_assets.at(row));
   m_dirtyAssets.insert(assetId);
-  if (save(error))
+  QString saveError;
+  if (save(&saveError))
   {
     ++m_mutationSeq; // 同 removeAssets 口径：成功变更推进基线序号（无 journal op）
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   m_assets[row].displayName = prev;
   m_idx.assetMetadataChanged(row, m_assets.at(row));
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 QString DataCatalog::nextAssetId()

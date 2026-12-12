@@ -1,6 +1,6 @@
 // 层：测试壳
 #include <QtTest>
-#include "services/result.h"
+#include "domain/result.h"
 
 class TestResult : public QObject
 {
@@ -19,10 +19,10 @@ private slots:
   void errorKeepsStableCodeMessageAndContext()
   {
     const auto result = paleo::Result<int>::error(
-        QStringLiteral("catalog_write_failed"), QStringLiteral("write refused"),
+        QStringLiteral("sample_write_failed"), QStringLiteral("write refused"),
         {{"versionId", QStringLiteral("v1")}});
     QVERIFY(!result);
-    QCOMPARE(result.code(), QStringLiteral("catalog_write_failed"));
+    QCOMPARE(result.code(), QStringLiteral("sample_write_failed"));
     QCOMPARE(result.message(), QStringLiteral("write refused"));
     QCOMPARE(result.context().value("versionId").toString(), QStringLiteral("v1"));
     QCOMPARE(result.valueOr(7), 7);

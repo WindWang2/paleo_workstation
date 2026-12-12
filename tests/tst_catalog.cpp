@@ -14,6 +14,7 @@
 #include <ogr_api.h>
 
 #include "../src/catalog/datacatalog.h"
+#include "../src/catalog/purgelease.h"
 #include "perfbudget_relax.h"
 
 #include <algorithm>
@@ -172,6 +173,11 @@ private slots:
   // 数据对象重命名（方向：数据资产自定义名称）：renameAsset 就地更新
   // displayName 并持久化；同名无操作不涨 revision。
   void renameAssetPersists();
+  // #982 批2：catalog 注册/就地更新主写链 Result 边界的成功面、
+  // 稳定码/context、旧 bool+QString* shim 保真与写门结构化拒绝。
+  void resultWriteChainSuccessPath();
+  void resultWriteChainFailureCodesAndContext();
+  void resultWriteRejectionHasStructuredContext();
 };
 
 void TestCatalog::roundTripsThroughJson()
@@ -3002,6 +3008,370 @@ void TestCatalog::renameAssetPersists()
   DataCatalog cat2;
   QVERIFY(cat2.open(dir.path()));
   QCOMPARE(cat2.assetById(assetId).displayName, QStringLiteral("A1 主测井"));
+}
+
+void TestCatalog::resultWriteChainSuccessPath()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QString err;
+  QVERIFY2(cat.open(dir.path(), &err), qPrintable(err));
+
+  CatalogEntity well;
+  well.id = QStringLiteral("well-1");
+  well.entityType = QStringLiteral("well");
+  well.name = QStringLiteral("W1");
+  const auto addedEntity = cat.addEntityResult(well);
+  QVERIFY2(addedEntity, qPrintable(addedEntity.message()));
+
+  well.name = QStringLiteral("W1-renamed");
+  const auto updatedEntity = cat.updateEntityResult(well);
+  QVERIFY2(updatedEntity, qPrintable(updatedEntity.message()));
+  QCOMPARE(cat.entityById(well.id).name, QStringLiteral("W1-renamed"));
+
+  CatalogAsset asset;
+  asset.id = QStringLiteral("ast-1");
+  asset.type = QStringLiteral("well_log");
+  asset.format = QStringLiteral("las");
+  asset.displayName = QStringLiteral("W1.las");
+  const auto addedAsset = cat.addAssetResult(asset);
+  QVERIFY2(addedAsset, qPrintable(addedAsset.message()));
+
+  const auto renamed = cat.renameAssetResult(asset.id, QStringLiteral("W1 主测井"));
+  QVERIFY2(renamed, qPrintable(renamed.message()));
+  QCOMPARE(cat.assetById(asset.id).displayName, QStringLiteral("W1 主测井"));
+
+  CatalogVersion version;
+  version.id = QStringLiteral("ver-1");
+  version.assetId = asset.id;
+  version.stage = QStringLiteral("RAW");
+  version.versionNumber = 1;
+  version.managed = false;
+  version.path = QStringLiteral("C:/nowhere/W1.las");
+  version.fileName = QStringLiteral("W1.las");
+  const auto addedVersion = cat.addVersionResult(version);
+  QVERIFY2(addedVersion, qPrintable(addedVersion.message()));
+
+  EntityAssetLink link;
+  link.entityType = QStringLiteral("well");
+  link.entityId = well.id;
+  link.assetId = asset.id;
+  link.role = QStringLiteral("well_log");
+  link.isPrimary = true;
+  link.unresolved = false;
+  const auto addedLink = cat.addLinkResult(link);
+  QVERIFY2(addedLink, qPrintable(addedLink.message()));
+  QCOMPARE(cat.links().size(), 1);
+
+  link.ordinal = 7;
+  const auto updatedLink = cat.updateLinkResult(0, link);
+  QVERIFY2(updatedLink, qPrintable(updatedLink.message()));
+  QCOMPARE(cat.links().at(0).ordinal, 7);
+
+  const auto depthWritten = cat.updateVersionExtraResult(
+      version.id, QStringLiteral("depthMd"), 1500.0);
+  QVERIFY2(depthWritten, qPrintable(depthWritten.message()));
+  QCOMPARE(cat.versionById(version.id).extra.value(QStringLiteral("depthMd")).toDouble(),
+           1500.0);
+
+  const auto mapWritten = cat.updateVersionExtraResult(
+      version.id, QVariantMap{{QStringLiteral("cuttingsNote"), QStringLiteral("主打")}});
+  QVERIFY2(mapWritten, qPrintable(mapWritten.message()));
+  QCOMPARE(cat.versionById(version.id).extra.value(QStringLiteral("cuttingsNote")).toString(),
+           QStringLiteral("主打"));
+
+  const auto assetExtraWritten = cat.updateAssetExtraResult(
+      asset.id, QVariantMap{{QStringLiteral("assetNote"), QStringLiteral("已核")}});
+  QVERIFY2(assetExtraWritten, qPrintable(assetExtraWritten.message()));
+  QCOMPARE(cat.currentVersion(asset.id).extra.value(QStringLiteral("assetNote")).toString(),
+           QStringLiteral("已核"));
+}
+
+void TestCatalog::resultWriteChainFailureCodesAndContext()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QString err;
+  QVERIFY2(cat.open(dir.path(), &err), qPrintable(err));
+
+  CatalogEntity well;
+  well.id = QStringLiteral("well-1");
+  well.entityType = QStringLiteral("well");
+  well.name = QStringLiteral("W1");
+  QVERIFY(cat.addEntityResult(well));
+  CatalogAsset asset;
+  asset.id = QStringLiteral("ast-1");
+  asset.type = QStringLiteral("well_log");
+  asset.displayName = QStringLiteral("W1.las");
+  QVERIFY(cat.addAssetResult(asset));
+  CatalogVersion version;
+  version.id = QStringLiteral("ver-1");
+  version.assetId = asset.id;
+  version.stage = QStringLiteral("RAW");
+  version.versionNumber = 1;
+  version.managed = false;
+  version.path = QStringLiteral("C:/nowhere/W1.las");
+  QVERIFY(cat.addVersionResult(version));
+  EntityAssetLink link;
+  link.entityType = QStringLiteral("well");
+  link.entityId = well.id;
+  link.assetId = asset.id;
+  link.role = QStringLiteral("well_log");
+  link.isPrimary = true;
+  QVERIFY(cat.addLinkResult(link));
+
+  const auto duplicateEntity = cat.addEntityResult(well);
+  QVERIFY(!duplicateEntity);
+  QCOMPARE(duplicateEntity.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(duplicateEntity.context().value("operation").toString(), QStringLiteral("addEntity"));
+  QCOMPARE(duplicateEntity.context().value("entityId").toString(), well.id);
+  QString legacyError;
+  QVERIFY(!cat.addEntity(well, &legacyError));
+  QCOMPARE(legacyError, duplicateEntity.message()); // 旧 shim：message/bool 保真
+
+  CatalogEntity missing = well;
+  missing.id = QStringLiteral("well-missing");
+  const auto unknownEntity = cat.updateEntityResult(missing);
+  QVERIFY(!unknownEntity);
+  QCOMPARE(unknownEntity.code(), QStringLiteral("catalog_not_found"));
+  QCOMPARE(unknownEntity.context().value("entityId").toString(), missing.id);
+
+  CatalogEntity wrongEntityType = well;
+  wrongEntityType.entityType = QStringLiteral("seismic_survey");
+  const auto entityTypeConflict = cat.updateEntityResult(wrongEntityType);
+  QVERIFY(!entityTypeConflict);
+  QCOMPARE(entityTypeConflict.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(entityTypeConflict.context().value("entityType").toString(), QStringLiteral("seismic_survey"));
+  QCOMPARE(entityTypeConflict.context().value("entityId").toString(), well.id);
+
+  const auto duplicateAsset = cat.addAssetResult(asset);
+  QVERIFY(!duplicateAsset);
+  QCOMPARE(duplicateAsset.code(), QStringLiteral("catalog_conflict"));
+  legacyError.clear();
+  QVERIFY(!cat.addAsset(asset, &legacyError));
+  QCOMPARE(legacyError, duplicateAsset.message());
+
+  const auto duplicateVersionId = cat.addVersionResult(version);
+  QVERIFY(!duplicateVersionId);
+  QCOMPARE(duplicateVersionId.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(duplicateVersionId.context().value("versionId").toString(), version.id);
+  QCOMPARE(duplicateVersionId.context().value("assetId").toString(), version.assetId);
+
+  CatalogVersion orphan = version;
+  orphan.id = QStringLiteral("ver-orphan");
+  orphan.assetId = QStringLiteral("ast-missing");
+  const auto unknownAsset = cat.addVersionResult(orphan);
+  QVERIFY(!unknownAsset);
+  QCOMPARE(unknownAsset.code(), QStringLiteral("catalog_not_found"));
+  QCOMPARE(unknownAsset.context().value("assetId").toString(), orphan.assetId);
+
+  CatalogVersion badPath = version;
+  badPath.id = QStringLiteral("ver-bad-path");
+  badPath.versionNumber = 2;
+  badPath.fileName = QStringLiteral("../bad.las");
+  const auto unsafePath = cat.addVersionResult(badPath);
+  QVERIFY(!unsafePath);
+  QCOMPARE(unsafePath.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(unsafePath.context().value("fileName").toString(), badPath.fileName);
+
+  const auto unknownVersion = cat.updateVersionExtraResult(
+      QStringLiteral("ver-missing"), QStringLiteral("depthMd"), 1500.0);
+  QVERIFY(!unknownVersion);
+  QCOMPARE(unknownVersion.code(), QStringLiteral("catalog_not_found"));
+  QCOMPARE(unknownVersion.context().value("versionId").toString(), QStringLiteral("ver-missing"));
+  QCOMPARE(unknownVersion.context().value("key").toString(), QStringLiteral("depthMd"));
+  legacyError.clear();
+  QVERIFY(!cat.updateVersionExtra(QStringLiteral("ver-missing"), QStringLiteral("depthMd"),
+                                  1500.0, &legacyError));
+  QCOMPARE(legacyError, unknownVersion.message());
+
+  const auto emptyVersionId = cat.updateVersionExtraResult(
+      QString(), QStringLiteral("depthMd"), 1500.0);
+  QVERIFY(!emptyVersionId);
+  QCOMPARE(emptyVersionId.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(emptyVersionId.context().value("versionId").toString(), QString());
+
+  const auto invalidKey = cat.updateVersionExtraResult(
+      version.id, QStringLiteral("depthMd#source"), QStringLiteral("manual"));
+  QVERIFY(!invalidKey);
+  QCOMPARE(invalidKey.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(invalidKey.context().value("key").toString(), QStringLiteral("depthMd#source"));
+
+  const auto frozen = cat.updateVersionExtraResult(
+      version.id, QStringLiteral("evidence"), QVariantMap{{QStringLiteral("x"), 1}});
+  QVERIFY(!frozen);
+  QCOMPARE(frozen.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(frozen.context().value("key").toString(), QStringLiteral("evidence"));
+
+  const auto invalidMapKey = cat.updateVersionExtraResult(
+      version.id, QVariantMap{{QStringLiteral("bad#key"), 1}});
+  QVERIFY(!invalidMapKey);
+  QCOMPARE(invalidMapKey.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(invalidMapKey.context().value("operation").toString(), QStringLiteral("updateVersionExtra"));
+  QCOMPARE(invalidMapKey.context().value("key").toString(), QStringLiteral("bad#key"));
+
+  const auto noCurrentVersion = cat.updateAssetExtraResult(
+      QStringLiteral("ast-missing"), QVariantMap{{QStringLiteral("x"), 1}});
+  QVERIFY(!noCurrentVersion);
+  QCOMPARE(noCurrentVersion.code(), QStringLiteral("catalog_not_found"));
+  QCOMPARE(noCurrentVersion.context().value("assetId").toString(), QStringLiteral("ast-missing"));
+
+  const auto nestedInvalidKey = cat.updateAssetExtraResult(
+      asset.id, QVariantMap{{QStringLiteral("bad#key"), 1}});
+  QVERIFY(!nestedInvalidKey);
+  QCOMPARE(nestedInvalidKey.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(nestedInvalidKey.context().value("operation").toString(), QStringLiteral("updateAssetExtra"));
+  QCOMPARE(nestedInvalidKey.context().value("assetId").toString(), asset.id);
+  QCOMPARE(nestedInvalidKey.context().value("versionId").toString(), version.id);
+  QCOMPARE(nestedInvalidKey.context().value("key").toString(), QStringLiteral("bad#key"));
+
+  const auto emptyName = cat.renameAssetResult(asset.id, QStringLiteral("  "));
+  QVERIFY(!emptyName);
+  QCOMPARE(emptyName.code(), QStringLiteral("catalog_invalid_argument"));
+  const auto missingAssetRename = cat.renameAssetResult(
+      QStringLiteral("ast-missing"), QStringLiteral("x"));
+  QVERIFY(!missingAssetRename);
+  QCOMPARE(missingAssetRename.code(), QStringLiteral("catalog_not_found"));
+  const auto emptyAssetRename = cat.renameAssetResult(QString(), QStringLiteral("x"));
+  QVERIFY(!emptyAssetRename);
+  QCOMPARE(emptyAssetRename.code(), QStringLiteral("catalog_invalid_argument"));
+
+  auto staging = cat.createStagingCopy(dir.filePath(QStringLiteral("overlay")));
+  QVERIFY(staging);
+  const auto stagingRename = staging->renameAssetResult(asset.id, QStringLiteral("x"));
+  QVERIFY(!stagingRename);
+  QCOMPARE(stagingRename.code(), QStringLiteral("catalog_unsupported"));
+
+  EntityAssetLink badLink = link;
+  badLink.assetId.clear();
+  const auto invalidLink = cat.addLinkResult(badLink);
+  QVERIFY(!invalidLink);
+  QCOMPARE(invalidLink.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(invalidLink.context().value("operation").toString(), QStringLiteral("addLink"));
+
+  const auto badIndex = cat.updateLinkResult(99, link);
+  QVERIFY(!badIndex);
+  QCOMPARE(badIndex.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(badIndex.context().value("index").toInt(), 99);
+
+  EntityAssetLink rowChanged = link;
+  rowChanged.assetId = QStringLiteral("ast-other");
+  const auto rowConflict = cat.updateLinkResult(0, rowChanged);
+  QVERIFY(!rowConflict);
+  QCOMPARE(rowConflict.code(), QStringLiteral("catalog_conflict"));
+
+  EntityAssetLink emptyEntity = link;
+  emptyEntity.entityId.clear();
+  const auto emptyEntityUpdate = cat.updateLinkResult(0, emptyEntity);
+  QVERIFY(!emptyEntityUpdate);
+  QCOMPARE(emptyEntityUpdate.code(), QStringLiteral("catalog_invalid_argument"));
+
+  EntityAssetLink wrongType = link;
+  wrongType.entityType = QStringLiteral("seismic_survey");
+  const auto typeConflict = cat.updateLinkResult(0, wrongType);
+  QVERIFY(!typeConflict);
+  QCOMPARE(typeConflict.code(), QStringLiteral("catalog_conflict"));
+
+  DataCatalog closed;
+  const auto notOpen = closed.addEntityResult(well);
+  QVERIFY(!notOpen);
+  QCOMPARE(notOpen.code(), QStringLiteral("catalog_not_open"));
+
+  // 锁降级只读是写前拒写态，不伪装成 commit 失败：宽码仍是
+  // catalog_write_rejected，恢复策略事实在 context.rejection。
+  cat.setLockedReadOnly(true);
+  // 旧 API 的校验优先级不变：输入/状态冲突先于 save 点只读拒绝返回。
+  const auto conflictWhileLocked = cat.addEntityResult(well);
+  QVERIFY(!conflictWhileLocked);
+  QCOMPARE(conflictWhileLocked.code(), QStringLiteral("catalog_conflict"));
+  const auto lockedReadOnly = cat.updateVersionExtraResult(
+      version.id, QStringLiteral("depthMd"), 1500.0);
+  QVERIFY(!lockedReadOnly);
+  QCOMPARE(lockedReadOnly.code(), QStringLiteral("catalog_write_rejected"));
+  QCOMPARE(lockedReadOnly.context().value("rejection").toString(),
+           QStringLiteral("locked_read_only"));
+  QVERIFY(!cat.versionById(version.id).extra.contains(QStringLiteral("depthMd")));
+
+  const auto nestedLocked = cat.updateAssetExtraResult(
+      asset.id, QVariantMap{{QStringLiteral("depthMd"), 1600.0}});
+  QVERIFY(!nestedLocked);
+  QCOMPARE(nestedLocked.code(), QStringLiteral("catalog_write_rejected"));
+  QCOMPARE(nestedLocked.context().value("rejection").toString(), QStringLiteral("locked_read_only"));
+  QCOMPARE(nestedLocked.context().value("operation").toString(), QStringLiteral("updateAssetExtra"));
+  QCOMPARE(nestedLocked.context().value("assetId").toString(), asset.id);
+  QCOMPARE(nestedLocked.context().value("versionId").toString(), version.id);
+  cat.setLockedReadOnly(false);
+
+  // 真 save/commit 失败注入：第二连接 BEGIN IMMEDIATE 占住 SQLite 写锁，
+  // catalog 提交撞 SQLITE_BUSY。校验已经通过，失败必须归入
+  // catalog_save_failed，且内存回滚（不得把 depthMd 留在版本上）。
+  QString saveCode, saveOperation, saveMessage;
+  bool saveSucceeded = false;
+  QVERIFY(withCatalogSqlite(cat.sqliteCatalogPath(), [&](QSqlDatabase &db) {
+    QSqlQuery q(db);
+    if (!q.exec(QStringLiteral("BEGIN IMMEDIATE")))
+      return false;
+    const auto saveFailed = cat.updateVersionExtraResult(
+        version.id, QStringLiteral("depthMd"), 1500.0);
+    saveSucceeded = saveFailed.hasValue();
+    saveCode = saveFailed.code();
+    saveOperation = saveFailed.context().value("operation").toString();
+    saveMessage = saveFailed.message();
+    q.exec(QStringLiteral("ROLLBACK"));
+    return true;
+  }));
+  QVERIFY(!saveSucceeded);
+  QCOMPARE(saveCode, QStringLiteral("catalog_save_failed"));
+  QCOMPARE(saveOperation, QStringLiteral("updateVersionExtra"));
+  QVERIFY(!saveMessage.isEmpty());
+  QVERIFY(!cat.versionById(version.id).extra.contains(QStringLiteral("depthMd")));
+}
+
+void TestCatalog::resultWriteRejectionHasStructuredContext()
+{
+  QTemporaryDir tmp;
+  QVERIFY(tmp.isValid());
+  DataCatalog live;
+  QString err;
+  QVERIFY2(live.open(tmp.path(), &err), qPrintable(err));
+  CatalogEntity well;
+  well.id = QStringLiteral("well-x");
+  well.entityType = QStringLiteral("well");
+  well.name = QStringLiteral("WX");
+
+  DataCatalog::resetThreadViolationCount();
+  QString code, operation, rejection, message;
+  std::thread worker([&] {
+    const auto result = live.addEntityResult(well);
+    code = result.code();
+    operation = result.context().value("operation").toString();
+    rejection = result.context().value("rejection").toString();
+    message = result.message();
+  });
+  worker.join();
+
+  QCOMPARE(code, QStringLiteral("catalog_write_rejected"));
+  QCOMPARE(operation, QStringLiteral("addEntity"));
+  QCOMPARE(rejection, QStringLiteral("off_owner_thread"));
+  QVERIFY(!message.isEmpty());
+  QCOMPARE(DataCatalog::threadViolationCount(), 1);
+  QVERIFY(!live.hasEntity(well.id));
+
+  {
+    auto lease = CatalogPurgeLease::acquire(live.catalogPath());
+    QVERIFY(lease);
+    const auto purgeRejected = live.addEntityResult(well);
+    QVERIFY(!purgeRejected);
+    QCOMPARE(purgeRejected.code(), QStringLiteral("catalog_write_rejected"));
+    QCOMPARE(purgeRejected.context().value("operation").toString(), QStringLiteral("addEntity"));
+    QCOMPARE(purgeRejected.context().value("rejection").toString(),
+             QStringLiteral("purge_in_progress"));
+    QVERIFY(!purgeRejected.message().isEmpty());
+  }
+  QVERIFY(!live.hasEntity(well.id));
+  DataCatalog::resetThreadViolationCount();
 }
 
 QTEST_MAIN(TestCatalog)

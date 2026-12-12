@@ -1,5 +1,6 @@
 // 层：数据
 #include "datacatalog.h"
+#include "catalogresult_internal.h"
 #include "../metadata/storeerrors_internal.h"
 
 #include <QtGlobal>
@@ -73,20 +74,30 @@ using paleo::store_detail::setError;
 
 bool DataCatalog::addLink(const EntityAssetLink &l, QString *error)
 {
-  if (!checkWriteThread("addLink", error))
-    return false;
-  if (!ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(addLinkResult(l), error);
+}
+
+paleo::VoidResult DataCatalog::addLinkResult(const EntityAssetLink &l)
+{
+  auto context = paleo::catalog_detail::catalogContext("addLink");
+  context.insert(QStringLiteral("assetId"), l.assetId);
+  context.insert(QStringLiteral("entityId"), l.entityId);
+  context.insert(QStringLiteral("entityType"), l.entityType);
+  context.insert(QStringLiteral("role"), l.role);
+  if (const auto failure = writePrecheckFailure("addLink", context))
+    return *failure;
   // §3 修订：未决链接实体 id 留空（资产保留、不建不并）；已决链接仍必须有实体 id。
   if (l.assetId.isEmpty())
   {
-    setError(error, QStringLiteral("link needs an asset id"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("link needs an asset id"), context);
   }
   if (l.entityId.isEmpty() && !l.unresolved)
   {
-    setError(error, QStringLiteral("resolved link needs an entity id"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("resolved link needs an entity id"), context);
   }
   // WP2：同 addVersion——全表快照换精确 undo（O(命中集)），失败回退路径
   // 语义不变：新链接摘除、被降级主关联复原。
@@ -110,36 +121,74 @@ bool DataCatalog::addLink(const EntityAssetLink &l, QString *error)
   m_dirtyLinkOrds.insert(m_links.size() - 1);
   for (int row : demotedRows)
     m_dirtyLinkOrds.insert(row);
-  if (save(error))
+  QString saveError;
+  if (save(&saveError))
   {
     m_idx.linkAdded(m_links.size() - 1, m_links.last()); // D5.2：纯追加——旧主关联
     CatalogOp op;                                         // 只降标志，邻接键不变
     op.kind = CatalogOp::Kind::AddLink;
     op.link = l; // 重放走同一 addLink（诊断/降级在目标 catalog 上重算）
     recordOp(std::move(op));
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   for (int i : demotedRows)
     m_links[i].isPrimary = true;
   m_links.removeLast();
   m_idx.linksMutated(m_links);
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 bool DataCatalog::updateLink(int index, const EntityAssetLink &link, QString *error)
 {
-  if (!checkWriteThread("updateLink", error) || !ensureOpen(error)) return false;
-  if (index < 0 || index >= m_links.size() || m_links[index].assetId != link.assetId ||
-      assetById(link.assetId).id.isEmpty() || link.role.isEmpty()) {
-    setError(error, tr("关联已变化，请重新选择文件关联")); return false;
+  return paleo::catalog_detail::legacyBool(updateLinkResult(index, link), error);
+}
+
+paleo::VoidResult DataCatalog::updateLinkResult(int index, const EntityAssetLink &link)
+{
+  auto context = paleo::catalog_detail::catalogContext("updateLink");
+  context.insert(QStringLiteral("index"), index);
+  context.insert(QStringLiteral("assetId"), link.assetId);
+  context.insert(QStringLiteral("entityId"), link.entityId);
+  context.insert(QStringLiteral("entityType"), link.entityType);
+  context.insert(QStringLiteral("role"), link.role);
+  if (const auto failure = writePrecheckFailure("updateLink", context))
+    return *failure;
+  if (index < 0 || index >= m_links.size() || link.role.isEmpty()) {
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        tr("关联已变化，请重新选择文件关联"), context);
+  }
+  if (m_links[index].assetId != link.assetId) {
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_conflict"),
+        tr("关联已变化，请重新选择文件关联"), context);
+  }
+  if (assetById(link.assetId).id.isEmpty()) {
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_not_found"),
+        tr("关联已变化，请重新选择文件关联"), context);
   }
   if (link.unresolved && (!link.entityId.isEmpty() || link.isPrimary)) {
-    setError(error, tr("待关联资料不能指定实体或主文件")); return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        tr("待关联资料不能指定实体或主文件"), context);
   }
   if (!link.unresolved) {
+    if (link.entityId.isEmpty()) {
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_invalid_argument"),
+          tr("目标井或地震测区不存在，或类型不符"), context);
+    }
     const auto entity = entityById(link.entityId);
-    if (entity.id.isEmpty() || entity.entityType != link.entityType) {
-      setError(error, tr("目标井或地震测区不存在，或类型不符")); return false;
+    if (entity.id.isEmpty()) {
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_not_found"),
+          tr("目标井或地震测区不存在，或类型不符"), context);
+    }
+    if (entity.entityType != link.entityType) {
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_conflict"),
+          tr("目标井或地震测区不存在，或类型不符"), context);
     }
   }
   const auto previous = m_links;
@@ -154,15 +203,16 @@ bool DataCatalog::updateLink(int index, const EntityAssetLink &link, QString *er
         m_links[i].isPrimary = false;
         m_dirtyLinkOrds.insert(i);
       }
-  if (save(error)) {
+  QString saveError;
+  if (save(&saveError)) {
     m_idx.linksMutated(m_links);
     CatalogOp op; op.kind = CatalogOp::Kind::UpdateLink; op.index = index; op.link = link;
     recordOp(std::move(op));
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   m_links = previous;
   m_idx.linksMutated(m_links);
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 bool DataCatalog::attachLink(int index, const QString &entityId, QString *error)

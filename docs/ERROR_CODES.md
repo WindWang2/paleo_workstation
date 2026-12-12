@@ -1,0 +1,83 @@
+# ERROR_CODES — 结构化错误码登记表
+
+本表是 `paleo::Result<T>` 错误契约的唯一登记真源。它登记**码字符串**、
+语义、稳定性等级与典型 context 键；不登记用户文案。`message` 面向人，
+可随 i18n/文案修复变化；`code` 与已承诺的 context 键面向流程分支和测试，
+不得静默改义。
+
+## 治理规则
+
+1. **码即 API**：新增码必须先登记；改码、改义、删除码等同破坏 API。
+2. **命名**：小写 snake_case，优先 `<域>_<宽分类>`。不要把动态事实
+   （id、路径、行号、异常文本）编码进码；这些进 `context`。
+3. **稳定性等级**：
+   - `internal`：进程内流程分类/测试契约。可以改，但必须同批修改全部
+     生产消费方与测试，并在 PR 中点名。
+   - `contract`：跨进程、持久化、外部插件或用户脚本可见契约。禁改义；
+     需要演进时新增码或新增 context 键，旧键保留。
+4. **context 键**：只放结构化事实，不放 message 片段。键一旦登记并被
+   消费即按同级稳定性对待；可以补充新键，不能复用旧键表达另一含义。
+5. **宽分类优先**：先用 `*_invalid_argument` / `*_not_found` /
+   `*_conflict` / `*_save_failed` 等可行动分类，细分事实放 context。
+   只有当消费方需要不同恢复策略时，才拆出更细的码。
+6. 本表当前是 #982 迁移期的种子登记（首批覆盖 depth 示范边界与 catalog
+   写链）。projectquery/python/onnx/AI 等既有码制飞地尚未全量收录；
+   后续触碰这些边界时必须同步补登，不得新增未登记码。
+
+## 通用 context 键
+
+| 键 | 类型/取值 | 含义 |
+|---|---|---|
+| `operation` | string | 发生错误的稳定操作名。catalog 写链使用公有操作名：`addEntity`、`updateEntity`、`addAsset`、`renameAsset`、`addVersion`、`addLink`、`updateLink`、`updateVersionExtra`（单键与 map 重载共用）、`updateAssetExtra`。 |
+| `entityId` / `assetId` / `versionId` | string | 相关对象 id；无对象或输入为空时也如实携带输入值（可能为空）。 |
+| `key` | string | extra 字典键（或批量输入中首个非法/冲突键）。 |
+| `index` | int | 链接/列表行号。 |
+| `role` / `entityType` | string | 链接角色或实体类型输入。 |
+| `rejection` | string enum | 写门拒绝原因：`off_owner_thread`（非 catalog 属主线程）、`purge_in_progress`（文件回收 lease 持有中）、`locked_read_only`（实例因工程写锁降级为只读）。 |
+| `fileName` / `stage` / `path` / `pathSegment` | string | 路径校验相关输入或非法段。 |
+| `existingVersionId` | string | 与同资产同版本号冲突的既有版本 id。 |
+
+## catalog 写链（#982 批2；全部 `internal`）
+
+适用接口：`DataCatalog::{add,update}EntityResult`、`addAssetResult`、
+`renameAssetResult`、`addVersionResult`、`addLinkResult`、`updateLinkResult`、
+`updateVersionExtraResult`（两个重载）、`updateAssetExtraResult`。
+
+| code | 语义 | 典型 context 键 | 引入 |
+|---|---|---|---|
+| `catalog_write_rejected` | 写入被前置写门或 save 点只读态拒绝，未产生可观察写入：跨线程调用、文件回收 lease 持有中，或实例因写锁降级只读。调用方可按 `rejection` 决定重试/回属主线程/等待锁 owner。 | `operation`、`rejection`、操作相关 id | #982 批2 |
+| `catalog_not_open` | catalog 尚未打开；也作为 depth 边界对「无 catalog 可用」的共享前置态码。 | `operation`（catalog 写链）；depth 边界为 `versionId`、`inputStatus` | #982 批1/批2 |
+| `catalog_invalid_argument` | 输入形错误或自相矛盾：空 id/key、key 含审计保留分隔符 `#`、非法路径段、空显示名、链接行号越界/角色为空、未决链接却带实体或主关联等输入矛盾。 | `operation` 加 offending 事实（如 `key`、`fileName`、`stage`、`pathSegment`、`index`） | #982 批2 |
+| `catalog_not_found` | 输入引用不存在：未知 entity/asset/version，或资产没有当前版本。 | `operation`、`entityId`/`assetId`/`versionId` | #982 批2 |
+| `catalog_conflict` | 当前持久状态与请求冲突：重复 entity/asset/version id、同资产重复版本号、实体类型不匹配、链接行资产身份已变化、frozen provenance extra 禁止就地修改。 | `operation`、相关 id、`key`、`existingVersionId` | #982 批2 |
+| `catalog_unsupported` | catalog 当前形态不支持该 mutator（首批：staging 副本拒绝 `renameAsset`，journal 无对应 op）。 | `operation`、`assetId` | #982 批2 |
+| `catalog_save_failed` | 校验已通过、内存变更已尝试，但原子 save/commit 失败；`message` 保留底层 save 原因。这些写接口的失败契约是内存回滚、盘上不落半事务。 | `operation`、操作相关 id | #982 批2 |
+
+### catalog 写链迁移说明
+
+旧 `bool + QString* error` API 仍保留为薄 shim：失败时只翻译 `message`，
+不承诺把 code/context 序列化进旧出参。消费方若需要分支恢复策略，应迁到
+`*Result` API 并测试钉住上表码，不得解析 `message`。
+
+批次边界口径不变：`BatchSave`/`beginBatch` 挂起期间，单个 mutator 的
+`save()` 只登记脏集，`*Result` 成功表示「已被批次接受」，不表示事务已
+持久化；最外层 `endBatch()`/`flush()` 的提交结果仍在批次边界返回（该边界
+的 Result 化不在 #982 批2 范围）。
+
+## depth anchor 示范边界（#982 批1；全部 `internal`）
+
+适用接口：`paleo::WellAttachmentOps::setDepthAnchorResult`。该边界在批2
+仍消费 catalog 旧 shim（workflow 调用面迁移因本批范围约束递延）；因此
+catalog 写失败目前仍包成 `depth_write_failed`，尚未向外传播 catalog 写链
+原始 code/context。
+
+| code | 语义 | 典型 context 键 | 引入 |
+|---|---|---|---|
+| `depth_not_finite` | 输入不能解析为有限深度数值。 | `versionId`、`inputStatus` | #982 批1 |
+| `depth_non_positive` | 输入是数值但 ≤ 0；测深不接受非正数。 | `versionId`、`inputStatus` | #982 批1 |
+| `depth_bad_unit` | 输入带非 m/米 单位后缀；该边界固定米，不换算不猜。 | `versionId`、`inputStatus` | #982 批1 |
+| `depth_write_failed` | 解析已通过，但 catalog 深度写入失败；`message` 是底层 catalog 文案。 | `versionId`、`inputStatus` | #982 批1 |
+
+`inputStatus` 当前是 `DepthInputStatus` 的 int 值。它是 internal context；
+消费方如需展示原因，必须继续走 `WellAttachmentOps::reasonText()`/结构化
+status，不得解析 message。

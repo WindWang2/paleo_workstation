@@ -10,6 +10,7 @@
 - [许可与第三方组件分发合规](licensing.md)
 - [仓库分层与质量约束](../AGENTS.md)
 - [C++ 主线与可选 Python 边界](CPP_PRIMARY_BOUNDARY.md)
+- [结构化错误码登记](ERROR_CODES.md)
 - [UI 分层契约](UI_LAYER_PLAN.md)
 - [设计系统](../DESIGN.md)
 - [UI-IA U2：右栏选中上下文检查器试点（2026-12-08）](progress/ui-ia-u2-inspector-20261208.md)

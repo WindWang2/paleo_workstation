@@ -127,8 +127,11 @@ def load_vocab(path=VOCAB):
         IO_ROLE_FORBID = {}
         if isinstance(raw_roles, dict):
             for role, names in raw_roles.items():
-                IO_ROLE_FORBID[str(role)] = [
-                    os.path.basename(str(item)).lower() for item in names]
+                IO_ROLE_FORBID[str(role)] = []
+                for item in names:
+                    item_text = str(item).replace("\\", "/").lower()
+                    IO_ROLE_FORBID[str(role)].append(
+                        item_text if item_text.endswith("/") else os.path.basename(item_text))
         PALEO_DATA_WHITELIST = set(
             str(item) for item in data.get("paleo_data_include_whitelist", []))
     except (OSError, KeyError, TypeError, ValueError) as exc:
@@ -268,7 +271,19 @@ def check_file(path):
 
             if io_role:
                 base = os.path.basename(inc.group(1)).lower()
-                if base in IO_ROLE_FORBID.get(io_role, []):
+                norm_lower = norm.lower() if norm is not None else ""
+                forbidden_hit = False
+                for forbidden in IO_ROLE_FORBID.get(io_role, []):
+                    # 词表条目以 / 结尾时按 src 顶层目录前缀禁（如 catalog/、metadata/），
+                    # 否则沿用逐头 basename 精确禁，避免逐个持久化头猫鼠式登记。
+                    if forbidden.endswith("/"):
+                        if norm_lower.startswith(forbidden):
+                            forbidden_hit = True
+                            break
+                    elif base == forbidden:
+                        forbidden_hit = True
+                        break
+                if forbidden_hit:
                     violations.append(("io-role-include", n, line.strip()))
 
             if layer_dir in QTWIDGETS_BAN:
@@ -1212,6 +1227,12 @@ def selftest():
          set()),
         ("io/parser.h",
          '// 层：数据\n// io 角色：解析\n#include "dataimportservice.h"\n',
+         {"io-role-include"}),
+        ("io/parser_catalog.h",
+         '// 层：数据\n// io 角色：解析\n#include "../catalog/importledger.h"\n',
+         {"io-role-include"}),
+        ("io/parser_metadata.h",
+         '// 层：数据\n// io 角色：解析\n#include "../metadata/wellsectionstore.h"\n',
          {"io-role-include"}),
         ("io/store.h",
          '// 层：数据\n// io 角色：持久化\n#include "ingestplan.h"\n',

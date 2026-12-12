@@ -7,7 +7,8 @@ target_sources(paleo_workflow PRIVATE src/workflow/wellsectionworkflow_previewdo
 # #729：剖面 CSV 原子落位收口（ui 层 io/* 白名单仅 lasdoc.h，写点经功能层）。
 target_sources(paleo_workflow PRIVATE src/workflow/wellsectionexport.cpp)
 # 方向 69 第二解释源：岩屑录井（cuttings）表读取面（先例 extra-sf-kriging.cmake）。
-target_sources(paleo_io PRIVATE src/io/cuttingsdoc.cpp)
+# #1027：纯表格式解析，编入可独立链接的 paleo_io_parse。
+target_sources(paleo_io_parse PRIVATE src/io/cuttingsdoc.h src/io/cuttingsdoc.cpp)
 target_sources(paleo_store PRIVATE src/metadata/wellsectionstore.cpp)
 target_sources(paleo_qgis PRIVATE src/qgis/wellsectionmapband.cpp)
 target_link_libraries(paleo_store PUBLIC paleo_domain)

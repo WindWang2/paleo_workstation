@@ -4,14 +4,18 @@
 # 布线语义：
 #   largeallocationaudit —— 解析器自报大对象分配的独立审计存储；
 #                           CacheBudgetManager 只做兼容转发，解析器不再反向依赖缓存。
+#                           第二批编入 paleo_io_parse，使该子库可独立链接。
 #   projectwelllogread   —— 工程内 native-model 绑定优先的井曲线读门面；
 #                           welllogread 保持纯格式分派。
 #   wellfileread.h       —— 工程内井表读门面对外头（实现原已登记在
 #                           extra-data-service.cmake）。
 
-target_sources(paleo_io PRIVATE
+target_sources(paleo_io_parse PRIVATE
   src/io/largeallocationaudit.h
   src/io/largeallocationaudit.cpp
+)
+
+target_sources(paleo_io PRIVATE
   src/io/projectwelllogread.h
   src/io/projectwelllogread.cpp
   src/io/wellfileread.h

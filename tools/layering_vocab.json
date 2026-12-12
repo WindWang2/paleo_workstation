@@ -13,7 +13,7 @@
     "参数构造收敛到唯一投影实现，属于 algorithms 既有 Processing 适配冻结面内的",
     "归并而不是新增运行面；processingspecs.h 元数据读取面保持 QGIS-free，绑定声明复用既有 QGIS 面向头。",
     "io_role_forbidden_includes（#1027）：仅当 src/io 文件头 8 行声明",
-    "`// io 角色：解析|持久化|导入编排` 时生效。解析不得再 include 导入编排、持久化适配或缓存基础设施头；",
+    "`// io 角色：解析|持久化|导入编排` 时生效。解析不得再 include 导入编排、持久化适配、缓存基础设施或 catalog/metadata 目录；",
     "持久化不得 include 导入编排头。未声明角色的文件不因此变红。",
     "paleo_data 不是 src 顶层模块。直接 include paleo_data/ 的文件冻结在",
     "tools/paleo-data-include-baseline.txt（只缩不涨）；paleo_data_include_whitelist",
@@ -64,9 +64,10 @@
   ],
   "io_role_forbidden_includes": {
     "解析": [
-      "dataimportservice.h", "ingestplan.h", "constraintstore.h", "areamodel.h",
+      "dataimportservice.h", "dataimport_internal.h", "ingestplan.h", "constraintstore.h", "areamodel.h",
       "nativemodel.h", "nativemodel_internal.h", "projectwelllogread.h", "wellfileread.h",
-      "cachebudget.h", "cachecore.h", "lrucache.h", "lascache.h"
+      "cachebudget.h", "cachecore.h", "lrucache.h", "lascache.h",
+      "catalog/", "metadata/"
     ],
     "持久化": ["dataimportservice.h", "ingestplan.h"],
     "导入编排": []

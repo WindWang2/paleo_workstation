@@ -8,7 +8,9 @@ target_sources(paleo_algorithms PRIVATE
 add_paleo_test(tst_geostat_cokriging LIBS paleo_algorithms)
 add_paleo_test(tst_geostat_variogram_barrier LIBS paleo_algorithms)
 
-target_sources(paleo_io PRIVATE
+# #1027：SFPKG 写出与外委统计读取同为纯格式字节读写，归入 paleo_io_parse。
+target_sources(paleo_io_parse PRIVATE
+  src/io/sfpkgwriter.h
   src/io/sfpkgwriter.cpp)
-add_paleo_test(tst_io_sfpkg_write LIBS paleo_io)
-add_paleo_test(tst_io_outsource_stats LIBS paleo_io)
+add_paleo_test(tst_io_sfpkg_write LIBS paleo_io_parse)
+add_paleo_test(tst_io_outsource_stats LIBS paleo_io_parse)

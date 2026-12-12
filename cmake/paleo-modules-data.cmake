@@ -193,6 +193,35 @@ target_include_directories(paleo_qgis_attribute_table PUBLIC
   ${CMAKE_SOURCE_DIR}/src/qgis)
 target_link_libraries(paleo_qgis_attribute_table PUBLIC paleo_qgis Qt6::Core5Compat)
 
+# #1027：纯格式解析/字节读写子库。这里不放 catalog/metadata 持久化、
+# DataImportService 编排、缓存索引或 areamodel；那些消费者继续留在 paleo_io，
+# 由 paleo_io PUBLIC 依赖本子库。历史核心源随 target 定义保留在本文件；
+# 并行方向挂点文件仍登记在对应 extra-*.cmake。
+add_library(paleo_io_parse STATIC
+  src/io/boundedread.h
+  src/io/dlisparser.h
+  src/io/dlisparser.cpp
+  src/io/ioerrors_internal.h
+  src/io/lasdoc.h
+  src/io/lasparser.h
+  src/io/lasparser.cpp
+  src/io/lisparser.h
+  src/io/lisparser.cpp
+  src/io/parserissues_internal.h
+  src/io/recordchecksum.h
+  src/io/sourceprobe.h
+  src/io/sourceprobe.cpp
+  src/io/wellcompositexml.h
+  src/io/wellcompositexml.cpp
+  src/io/wellfileparsers.h
+  src/io/wellfileparsers.cpp
+  src/io/welllogread.h
+  src/io/welllogread.cpp
+)
+target_include_directories(paleo_io_parse PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_io_parse PUBLIC paleo_qt_core paleo_domain PRIVATE ZLIB::ZLIB)
+target_compile_definitions(paleo_io_parse PRIVATE PALEO_HAVE_ZLIB=1)
+
 add_library(paleo_io STATIC
   src/io/projectcopy.cpp
   src/io/projectcopylayers.cpp
@@ -207,24 +236,17 @@ add_library(paleo_io STATIC
   src/io/dataimport_folder.cpp                      # 方向57：文件夹导入/预览/plan 执行面
   src/io/dataimport_pyramids.cpp                    # 方向57：栅格金字塔/概览族
   src/io/dataimport_document.cpp                    # 外链源重定位（relocateVersionSource）
-  src/io/lasparser.cpp
-  src/io/dlisparser.cpp                            # 方向44：DLIS (RP66 v1) 读口
-  src/io/lisparser.cpp                             # 方向44：LIS79 读口（含 TIF）
-  src/io/welllogread.cpp                           # 方向44：井曲线格式分派门面
-  src/io/sourceprobe.cpp                           # Bounded scan-only identity candidates
   src/io/segyreader.cpp                             # wave/segy
   src/io/wellsitinglayerstore.cpp
-  src/io/wellfileparsers.cpp                        # well head / tops / TD text parsers
   src/io/horizonbinner.cpp                          # horizon scatter -> binned time raster
   src/io/sattrio.cpp                                # goal/attr-volume：SATR/SATV 属性容器读写
   src/io/attrgridout.cpp                            # goal/attr-volume：时间切片属性网格 → 地理参考 GeoTIFF
   src/io/timedeptool.cpp                            # TVD/MD -> TIME(ms) interpolation
   src/io/geojsonaffine.cpp                          # D11 临时配准（手工仿射）
-  src/io/wellcompositexml.cpp
   src/io/ingestplan.cpp                             # C 包：纯 plan + 幂等执行器
   src/io/paleomapfiles.cpp                          # 古地理图文件族发现/复制（自 services 下沉，削 io⇄services 环）
 )
-target_link_libraries(paleo_io PUBLIC paleo_deps paleo_domain paleo_store paleo_algorithms) # #984：attrgridout/horizonbinner/faciescoveragereader 显式声明 algorithms 依赖
+target_link_libraries(paleo_io PUBLIC paleo_deps paleo_domain paleo_store paleo_algorithms paleo_io_parse) # #984：attrgridout/horizonbinner/faciescoveragereader 显式声明 algorithms 依赖
 
 add_library(paleo_services_hostcontext STATIC src/services/hostcallcontext.cpp)
 target_include_directories(paleo_services_hostcontext PUBLIC ${CMAKE_SOURCE_DIR}/src)

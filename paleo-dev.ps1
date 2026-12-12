@@ -296,6 +296,25 @@ function Enter-DependencyEnvironment {
   }
 }
 
+function Resolve-DependencyLinkPath([string]$Path) {
+  # 独立 worktree 常把 vendor/osgeo4w 接成主仓共享前缀的 junction/symlink。
+  # CMake/Qt6 包内不同路径规范化步骤对这类链接的展开程度不一致：同一依赖可能
+  # 一边保留 worktree 拼写、一边展开成主仓拼写，进而触发「越出前缀」护栏。
+  # configure 直接传入真实目标路径，避免同一前缀两种写法分裂，也避免编译命令
+  # 因拼写变化全量重编。
+  $resolved = $Path
+  for ($i = 0; $i -lt 8; $i++) {
+    $item = Get-Item -LiteralPath $resolved -ErrorAction SilentlyContinue
+    if (-not $item -or -not $item.LinkType -or -not $item.Target) { break }
+    $target = @($item.Target)[0]
+    if (-not [IO.Path]::IsPathRooted($target)) {
+      $target = Join-Path (Split-Path -Parent $resolved) $target
+    }
+    $resolved = $target
+  }
+  return $resolved
+}
+
 function Preflight {
   Write-Host "== preflight =="
   Enter-MsvcEnvironment
@@ -398,7 +417,8 @@ switch ($Verb) {
     }
     # #965：CI 强制要求 vendored ORT，防止条件注册测试静默消失。
     if ($env:CI) { $pythonArgs += '-DPALEO_ONNXRUNTIME=ON' }
-    cmake -S $Root -B $Build -G Ninja "-DCMAKE_BUILD_TYPE=$buildType" "-DQGIS_PREFIX=$(Join-Path $Vendor 'osgeo4w')" @pythonArgs
+    $qgisPrefix = Resolve-DependencyLinkPath (Join-Path $Vendor 'osgeo4w')
+    cmake -S $Root -B $Build -G Ninja "-DCMAKE_BUILD_TYPE=$buildType" "-DQGIS_PREFIX=$qgisPrefix" @pythonArgs
     if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed' }
     Repair-NinjaMsvcDependencyPrefix $Build
     if ($script:MsvcDependencyPrefixNeedsClean) {

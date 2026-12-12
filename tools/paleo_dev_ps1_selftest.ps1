@@ -14,7 +14,7 @@ if ($errs.Count) {
   $errs | ForEach-Object { Write-Host ("PARSE ERROR: {0} @ line {1}" -f $_.Message, $_.Extent.StartLineNumber) }
   exit 1
 }
-$want = 'Get-Osgeo4wLockHash', 'Assert-Osgeo4wLockStamp', 'Enter-VendorEnvironment', 'Enter-DependencyEnvironment', 'Invoke-EnsureQgisResources', 'Assert-NoEnvDebtRegression', 'Assert-CTestNonEmpty', 'Invoke-TestManifestCheck', 'Invoke-FlakyLedgerCheck'
+$want = 'Get-Osgeo4wLockHash', 'Assert-Osgeo4wLockStamp', 'Enter-VendorEnvironment', 'Enter-DependencyEnvironment', 'Invoke-EnsureQgisResources', 'Assert-NoEnvDebtRegression', 'Assert-CTestNonEmpty', 'Invoke-TestManifestCheck', 'Invoke-FlakyLedgerCheck', 'Resolve-DependencyLinkPath'
 $fns = $ast.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)
 foreach ($f in $fns) { if ($want -contains $f.Name) { Invoke-Expression $f.Extent.Text } }
 foreach ($n in $want) { if (-not (Get-Command $n -CommandType Function -ErrorAction SilentlyContinue)) { throw "function $n not found in $Script" } }
@@ -62,6 +62,23 @@ try {
   $ok = $true
   try { Assert-Osgeo4wLockStamp $prefix } catch { $ok = $false }
   Check $ok 'OSGeo4W prefix stamped for the current lock must be accepted'
+
+  # worktree 依赖前缀常是 junction/symlink；configure 必须拿到真实目标路径，
+  # 否则 Qt6 包路径规范化会与锁戳前缀拼写分裂。这里覆盖普通路径与两级链接链。
+  $realDep = Join-Path $tmp 'real-dep'
+  $middleDep = Join-Path $tmp 'middle-dep'
+  $outerDep = Join-Path $tmp 'outer-dep'
+  New-Item -ItemType Directory -Force $realDep | Out-Null
+  if ($env:OS -eq 'Windows_NT') {
+    New-Item -ItemType Junction -Path $middleDep -Target $realDep | Out-Null
+    New-Item -ItemType Junction -Path $outerDep -Target $middleDep | Out-Null
+  } else {
+    New-Item -ItemType SymbolicLink -Path $middleDep -Target $realDep | Out-Null
+    New-Item -ItemType SymbolicLink -Path $outerDep -Target $middleDep | Out-Null
+  }
+  $expectedRealDep = [System.IO.Path]::GetFullPath($realDep)
+  Check ((Resolve-DependencyLinkPath $realDep) -eq $expectedRealDep) 'plain dependency prefix must pass through canonicalized'
+  Check ((Resolve-DependencyLinkPath $outerDep) -eq $expectedRealDep) 'chained dependency links must resolve to the real prefix'
 
   # The managed route binds Qt, GIS and the caller's explicitly chosen Python.
   $qgis = Join-Path $prefix 'apps/qgis'

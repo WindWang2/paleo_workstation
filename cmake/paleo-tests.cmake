@@ -63,7 +63,7 @@ add_paleo_test(tst_sattrio LIBS paleo_io)                 # goal/attr-volume：S
 add_paleo_test(tst_seismicattrscan LIBS paleo_services)  # goal/attr-volume：时间切片/属性体扫描编排
 add_paleo_test(tst_workerexceptionsink LIBS paleo_services) # PW-014：工作分片异常转运
 add_paleo_test(tst_projectfile_safety LIBS paleo_io)  # PW-075/126：project.paleo 成员越界与版本缺失
-add_paleo_test(tst_boundedread LIBS paleo_io)  # PW-076：有界整读 helper
+add_paleo_test(tst_boundedread LIBS paleo_io_parse)  # PW-076：有界整读 helper（#1027 纯解析子库直链）
 add_paleo_test(tst_segy_endian LIBS paleo_io)   # PW-070/071/125 字节序/格式/共用 ns 判定
 add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
 add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）
@@ -169,15 +169,15 @@ add_paleo_test(tst_io_importledger LIBS paleo_workflow)
 add_paleo_test(tst_io_robustness LIBS paleo_io paleo_algorithms)
 add_paleo_test(tst_io_seismicquality LIBS paleo_services paleo_algorithms)
 add_paleo_test(tst_seismichorizoncluster LIBS paleo_services) # 取窗契约锚（f0e7b10d ±12ms）
-add_paleo_test(tst_io_workbook_edges LIBS paleo_io)
+add_paleo_test(tst_io_workbook_edges LIBS paleo_io_parse)
 # 方向 95：mini 数据集对拍槽（SpreadsheetML/岩屑 CSV 实文件直读，零 QProcess
-#——不走 fixtures/mkprojectfixture.cpp，paleo_io 瘦链接面不动）。
+#——不走 fixtures/mkprojectfixture.cpp；#1027 瘦链到 paleo_io_parse）。
 target_compile_definitions(tst_io_workbook_edges PRIVATE
   MKPROJECT_MINI_DIR="${CMAKE_SOURCE_DIR}/tools/reference/mkproject/mini")
 add_paleo_test(tst_segy LIBS paleo_io)
-add_paleo_test(tst_las LIBS paleo_io)
-add_paleo_test(tst_dlisparser LIBS paleo_io)          # 方向44：DLIS (RP66 v1) 全集读口
-add_paleo_test(tst_lisparser LIBS paleo_io)           # 方向44：LIS79 全集读口
+add_paleo_test(tst_las LIBS paleo_io_parse)
+add_paleo_test(tst_dlisparser LIBS paleo_io_parse)    # 方向44：DLIS (RP66 v1) 全集读口
+add_paleo_test(tst_lisparser LIBS paleo_io_parse)     # 方向44：LIS79 全集读口
 add_paleo_test(tst_keychainslot LIBS paleo_ai)     # PW-122：共用钥匙串实现契约（header-only；include 面仅 src/ai/keychainslot.h）
 add_paleo_test(tst_lasperf LIBS paleo_io)    # 方向21：LAS 读面比率门探针（同进程参照实现）
 add_paleo_test(tst_snapshot_dedup LIBS paleo_io) # #84：快照/活对象 dedup 复核同一语义（真重哈希）
@@ -208,7 +208,7 @@ add_paleo_test(tst_horizonbatchexport LIBS paleo_workflow) # 方向25：按层�
 # ---- wave/data-foundation ----
 add_paleo_test(tst_catalog LIBS paleo_store)
 add_paleo_test(tst_catalogroles LIBS paleo_store)   # 方向92：角色词表单源
-add_paleo_test(tst_projectparsers LIBS paleo_io)
+add_paleo_test(tst_projectparsers LIBS paleo_io_parse)
 target_compile_definitions(tst_projectparsers PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_horizonbinner LIBS paleo_io)

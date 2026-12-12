@@ -32,6 +32,7 @@ class PaleoTask;
 class PaleoTaskService;
 class MappingEvidenceIndexSync;
 class MappingConstraintImportJob;
+class MappingImpactAnalyzer;
 class MappingExplanationService;
 struct LlmConfig;
 struct SeismicClusterResult;
@@ -445,6 +446,7 @@ private:
   void publishFactorAlias(const QString &horizon, const QString &id);
   void synchronizeCatalogLayers();
   void wireConstraintImportJob();
+  void wireImpactAnalyzer();
   bool publishConstraintImport(const QString &horizon, const QString &inputPath,
                                const QString &sourcePath,
                                const QVector<paleo::ImportedConstraintRecord> &records,
@@ -544,81 +546,8 @@ public:
   bool commitPolygonize(PolygonizeJob &job, QString *error);
 
 private:
-  friend class TestImpactRecompute; // 读次断言直接驱动 computeImpactWith
-  // 影响分析作业快照（纯数据；worker 不碰 catalog——读取会被目录线程断言
-  // 拒绝，且属主写 + 他线程读是真实 UB）。Product 为下游闭包内单成果的
-  // 全部快照元数据；图斑归属子层随产品快照。
-  struct ImpactJob {
-    QString dir;
-    QVariantMap change;
-    QString kind, before, after, layerId;
-    CatalogVersion beforeSnapshot, afterSnapshot; // commit 期输入版本核对
-    int revision = 0;              // 快照时的 catalogRevision
-    QPointer<DataCatalog> catalog; // commit 时校验工程未切换/重绑
-    struct Input {
-      QString layerId, versionId; // 冻结版本 id（报告口径）
-      QString effectiveId;        // 替换后的版本 id（before→after）
-      CatalogVersion effective;    // 替换后版本快照（含 extra/path）
-      int priority = 0;
-    };
-    struct Product {
-      QString versionId;
-      QVariantMap extra;           // kind/title/horizon/parentVersionIds…
-      bool candidate = false;      // composed_facies 且直接消费 before（或
-                                   // constraint_edited 的全部 composed）
-      // prepare 期已可判定的潜在影响原因（间接下游/上游需重算）；compute
-      // 按产品序并入 potential_products。
-      QString potentialReason;
-      bool ordered = false;        // ordered_inputs 冻结记录存在
-      QVariantList facies;
-      QList<double> thresholds;
-      paleo::attribution::FrozenGrid grid;
-      QList<Input> baseInputs, subInputs;
-      QVariantList frozenUnresolved; // 目录级未决（版本删除等；prepare 判定）
-      QVector<CatalogVersion> children; // 相面/人工编辑后代（图斑归属用）
-    };
-    QList<Product> products;
-    bool truncated = false;
-    QVariantMap result;            // compute 产出的报告体（无 report_path）
-    QString error;
-  };
-  // 图层打开面：sync 路径 = attributionLayer 的 GUI 线程 LRU；worker 路径 =
-  // 独立打开（compute 内本地缓存）。compute 只经 opener 拿层，不碰成员。
-  using VersionLayerOpener =
-      std::function<std::shared_ptr<QgsMapLayer>(const CatalogVersion &)>;
-  // prepare（GUI 线程）：校验 + 版本对/血缘/输入快照。layerId 为请求身份
-  //（后台入口透传；同步直调为空）。
-  bool prepareImpactJob(const QVariantMap &change, const QString &layerId,
-                        ImpactJob &job, QString *error);
-  // compute（worker 或调用线程）：重放 + diff + 图斑归属；opener 决定层来源。
-  static bool computeImpactWith(
-      ImpactJob &job, const std::function<bool()> &cancel,
-      const std::function<void(double, const QString &)> &progress,
-      const VersionLayerOpener &opener);
-  // 报告落盘（artifacts/reports/impact-*.json，原子写）+ report_path 回填。
-  void writeImpactReport(ImpactJob &job) const;
-  // commit（GUI 线程）：核对工程世代/目录修订/输入版本 → 写报告 → 发信号。
-  bool commitImpact(ImpactJob &job, QString *error);
-  // 版本对比作业快照（纯数据；worker 打开两侧栅格与相面子层）。
-  struct CompareJob {
-    QString dir, layerId;
-    QString oldVersionId, newVersionId;
-    CatalogVersion oldVersion, newVersion; // 含 layer_type/source_suffix
-    QVector<CatalogVersion> oldPolygons, newPolygons; // facies_polygons 子层
-    int revision = 0;
-    QPointer<DataCatalog> catalog;
-    QVariantMap result;
-    QString error;
-  };
-  bool prepareVersionCompare(const QString &oldVersionId,
-                             const QString &newVersionId,
-                             const QString &layerId, CompareJob &job,
-                             QString *error);
-  static bool computeVersionCompareWith(
-      CompareJob &job, const std::function<bool()> &cancel,
-      const std::function<void(double, const QString &)> &progress,
-      const VersionLayerOpener &opener);
-  bool commitVersionCompare(CompareJob &job, QString *error);
+  // #978 批 3：影响分析/版本对比作业类型、compute/commit 与 runner
+  // 已收进 MappingImpactAnalyzer；本类只保留 façade 声明和归因共用打开器。
   // 独立打开版本图层（路径解析 + symlink 安全校验 + CRS 兜底；不碰成员，
   // worker 线程可用）。attributionLayer 与 worker opener 的同口径实现。
   static std::shared_ptr<QgsMapLayer> openVersionLayer(const QString &dir,
@@ -677,8 +606,6 @@ private:
   QPointer<PaleoTask> m_task;
   std::unique_ptr<paleo::jobs::JobRunner<PolygonizeJob>> m_polygonizeRunner;
   std::unique_ptr<paleo::jobs::JobRunner<ComposeJob>> m_composeRunner;
-  std::unique_ptr<paleo::jobs::JobRunner<ImpactJob>> m_impactRunner;
-  std::unique_ptr<paleo::jobs::JobRunner<CompareJob>> m_compareRunner;
   QString m_predictionHint;
   mutable QString m_logVersion;
   mutable LasDoc m_logCache;
@@ -698,6 +625,9 @@ private:
   // 约束导入作业子系统（#978 批 2）：单任务槽、文件 parse/copy/hash worker
   // 与工程世代归组件；catalog/store/图层发布仍由 publishConstraintImport hook 适配。
   std::unique_ptr<MappingConstraintImportJob> m_constraintImportJob;
+  // 影响分析/受控重算/版本对比子系统（#978 批 3）：两个后台作业槽、
+  // 工程 generation 与报告发布归组件；归因 LRU/compose 执行经窄 hook 注入。
+  std::unique_ptr<MappingImpactAnalyzer> m_impactAnalyzer;
   mutable QVariantList m_productsCache;
   bool m_preserveEditingView = false; // 覆盖一次编辑副本创建中的全部同步上图通知。
   MappingExplanationService *m_explanationSvc = nullptr;

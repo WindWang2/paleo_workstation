@@ -4,6 +4,7 @@
 #include "../domain/seismicclusterproduct.h"
 #include "mappingevidenceindexsync.h"
 #include "mappingconstraintimportjob.h"
+#include "mappingimpactanalyzer.h"
 #include "mappingexplanationservice.h"
 #include "../services/canonicalfilepath.h"
 #include "../services/faciesdisplaysettings.h"
@@ -167,11 +168,12 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
     m_constraints->setPropertyEditStack(&m_propertyEdits);
   m_explanationSvc = new MappingExplanationService(this);
   // G08/X9 证据索引同步子系统（#978 提取）：终态信号原样外发，公共 API
-  // evidenceReverseQuery/startEvidenceIndexSync 由 impact.cpp 委托组件。
+  // evidenceReverseQuery/startEvidenceIndexSync 由 impactadapter.cpp 委托组件。
   m_evidenceIndexSync = std::make_unique<MappingEvidenceIndexSync>(this);
   connect(m_evidenceIndexSync.get(), &MappingEvidenceIndexSync::synced, this,
           &MappingWorkbench::evidenceIndexSynced);
   wireConstraintImportJob();
+  wireImpactAnalyzer();
   connect(m_explanationSvc, &MappingExplanationService::statusChanged, this,
           &MappingWorkbench::explanationStatusChanged);
   connect(m_explanationSvc, &MappingExplanationService::busyChanged, this,
@@ -252,10 +254,8 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   if (m_composeRunner)
     m_composeRunner->requestCancel();
   cancelPolygonize(); // 旧工程的转面结果由 commit 会话守卫丢弃
-  if (m_impactRunner)
-    m_impactRunner->requestCancel(); // 旧工程的影响分析同理（commit 双保险）
-  if (m_compareRunner)
-    m_compareRunner->requestCancel();
+  // 影响分析/版本对比的在飞取消与代次作废由组件 bind 按旧 inline runner 同序收口。
+  m_impactAnalyzer->bind(catalog, dir);
   if (m_catalog)
     disconnect(m_catalog, nullptr, this, nullptr);
   m_constraints->clearConstraintSnapshots(); // L-01：替代动态属性前缀清理暗道

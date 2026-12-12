@@ -7,6 +7,7 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMargins>
 #include <QPushButton>
 #include <QShowEvent>
 #include <QStackedWidget>
@@ -15,6 +16,28 @@
 #include <QVBoxLayout>
 
 namespace paleo::vdb {
+namespace {
+
+// 页面栈的最小尺寸只看当前页。QStackedWidget 只摆当前页，藏着的页留着上一次的宽度和布局：在「下载」页放得宽
+// （三栏并排，最小宽度近千）再切到别的页签，藏着的它要是还算数，面板就停在并排的宽度上收不窄；上下排的
+// 上传页高，藏着的时候也一样顶着面板的最小高度。切页之后尺寸变了，要通知外层重新问。
+class CurrentPageStack final : public QStackedWidget {
+public:
+  using QStackedWidget::QStackedWidget;
+
+  QSize minimumSizeHint() const override {
+    const QWidget *page = currentWidget();
+    if (!page) return QStackedWidget::minimumSizeHint();
+    QSize size = page->minimumSizeHint();
+    const QSize explicitMin = page->minimumSize(); // 页面自己设过最小尺寸的分量以它为准
+    if (explicitMin.width() > 0) size.setWidth(explicitMin.width());
+    if (explicitMin.height() > 0) size.setHeight(explicitMin.height());
+    const QMargins frame = contentsMargins();
+    return QSize(size.width() + frame.left() + frame.right(), size.height() + frame.top() + frame.bottom());
+  }
+};
+
+} // namespace
 
 VdbExchangePanel::VdbExchangePanel(QWidget *parent) : QWidget(parent) {
   setObjectName(QStringLiteral("vdbExchangePanel"));
@@ -45,8 +68,9 @@ VdbExchangePanel::VdbExchangePanel(QWidget *parent) : QWidget(parent) {
   m_tabs->addTab(tr("传输记录"));
   outer->addWidget(m_tabs);
 
-  m_pages = new QStackedWidget(this);
+  m_pages = new CurrentPageStack(this);
   m_pages->setObjectName(QStringLiteral("vdbPages"));
+  connect(m_pages, &QStackedWidget::currentChanged, m_pages, &QWidget::updateGeometry);
   m_download = new VdbDownloadPage(m_pages);
   m_upload = new VdbUploadPage(m_pages);
   m_records = new VdbTransferRecordsPage(m_pages);

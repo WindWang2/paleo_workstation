@@ -4,6 +4,7 @@
 #include "../paleotheme.h"
 
 #include <QPushButton>
+#include <QStackedWidget>
 
 namespace paleo::vdb {
 
@@ -21,6 +22,13 @@ void vdbMarkPrimaryButton(QPushButton *button) {
              t.primaryHover.name().toUpper(), t.surfaceAltRaised.name().toUpper(),
              t.textDisabled.name().toUpper()) + PaleoTheme::focusRingStyleSheet();
   });
+}
+
+int vdbAvailableWidth(const QWidget *page, const QWidget *scrollHost) {
+  if (scrollHost) return scrollHost->width();
+  if (const auto *frame = qobject_cast<const QStackedWidget *>(page->parentWidget()))
+    return frame->contentsRect().width();
+  return page->width();
 }
 
 } // namespace paleo::vdb

@@ -2,6 +2,7 @@
 #pragma once
 
 class QPushButton;
+class QWidget;
 
 namespace paleo::vdb {
 
@@ -9,5 +10,11 @@ namespace paleo::vdb {
 // 主操作按钮（“下载并导入”“提交”）：强调色底——#1B73D0 在面板里只落在这一个按钮上（DESIGN.md Colors）。
 // 样式随主题活体重算。
 void vdbMarkPrimaryButton(QPushButton *button);
+
+// 页面能用的宽度——并排还是上下排看它，不看页面自己的宽度。
+// 外层有滚动区（停靠栏把面板放进滚动区）看滚动区可视区的宽度：并排时页面有自己的最小宽度，只看页面自身，
+// 窄停靠栏里页面永远「够宽」，回不到上下排。没有滚动区看装页面的那一格（页面栈只摆当前页，藏着的页留着
+// 上一次的宽度，刚显示出来时它还是旧的）。哪都不在（单页测试）才看自己。scrollHost 是找到的那个可视区。
+int vdbAvailableWidth(const QWidget *page, const QWidget *scrollHost);
 
 } // namespace paleo::vdb

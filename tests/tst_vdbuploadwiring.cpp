@@ -182,6 +182,14 @@ void openUploadPage(VdbExchangePanel &panel) {
   widget<QTabBar>(&panel, "vdbTabs")->setCurrentIndex(1);
 }
 
+// 把面板收到指定大小。分两步：跨过并排/上下排的界线时当前页自己的最小宽度才变小，第二次才收得到。
+void squeeze(VdbExchangePanel &panel, int width, int height) {
+  for (int step = 0; step < 2; ++step) {
+    panel.resize(width, height);
+    QTest::qWait(100);
+  }
+}
+
 QVector<VdbProjectPicker *> pickers() {
   QVector<VdbProjectPicker *> out;
   for (QWidget *w : QApplication::topLevelWidgets())
@@ -277,6 +285,9 @@ private slots:
   void receiversDialogHandsTheSelectionBack();
   void destroyedPartnersStopCallbacks();
   void closingTheProjectClosesThePicker();
+  void hiddenWidePageDoesNotBlockNarrowing();
+  void hiddenTallPageDoesNotHoldTheHeight();
+  void showingAHiddenPageDoesNotFlashWide();
 };
 
 // 点“从项目添加”：接线层问编排要名单、开工程选择；勾完之后经 prepareUpload 进清单，带着预填值。
@@ -602,6 +613,73 @@ void TestVdbUploadWiring::closingTheProjectClosesThePicker() {
   QTRY_VERIFY(pickers().isEmpty());
   QVERIFY(picker.isNull());
   QVERIFY(!widget<QPushButton>(panel.uploadPage(), "vdbAddButton")->isEnabled());
+}
+
+// 页面栈只摆当前页，藏着的页留着上一次的宽度和布局。面板宽的时候在「下载」页（三栏并排，最小宽度近千），
+// 切到「上传」再把面板收窄：藏着的下载页不能把面板顶在并排的宽度上收不窄——面板的最小尺寸只看当前页。
+void TestVdbUploadWiring::hiddenWidePageDoesNotBlockNarrowing() {
+  UploadHarness h;
+  importA1(h);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  Host host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  openUploadPage(panel);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
+  panel.resize(1380, 800);
+  tabs->setCurrentIndex(0);
+  QTest::qWait(100);
+  tabs->setCurrentIndex(1);
+  QTest::qWait(100);
+
+  squeeze(panel, 420, 760);
+  QCOMPARE(panel.size(), QSize(420, 760));
+}
+
+// 上下排的上传页高。窄着的时候它藏在后面、停在「传输记录」页：面板的最小高度也只看当前页。
+void TestVdbUploadWiring::hiddenTallPageDoesNotHoldTheHeight() {
+  UploadHarness h;
+  importA1(h);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  Host host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  openUploadPage(panel);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
+  panel.resize(1380, 800);
+  QTest::qWait(100);
+  squeeze(panel, 420, 760);
+  const int tall = panel.minimumSizeHint().height();
+  QVERIFY2(tall >= panel.recordsPage()->minimumSizeHint().height() + 300, "上下排的上传页本来就高");
+
+  tabs->setCurrentIndex(2);
+  QTest::qWait(100);
+  QVERIFY2(panel.minimumSizeHint().height() < tall - 150, "藏着的页面不占最小高度");
+}
+
+// 窄着停在「传输记录」页，切回「下载」页：下载页上次的宽度还是宽的，不能先按那个宽度并排摆一次——最小宽度
+// 一撑，窗口被放大之后就缩不回去。
+void TestVdbUploadWiring::showingAHiddenPageDoesNotFlashWide() {
+  UploadHarness h;
+  importA1(h);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  Host host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  openUploadPage(panel);
+  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
+  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
+  panel.resize(1380, 800);
+  QTest::qWait(100);
+  squeeze(panel, 420, 760);
+  tabs->setCurrentIndex(2);
+  QTest::qWait(100);
+
+  tabs->setCurrentIndex(0);
+  QTest::qWait(200);
+  QCOMPARE(panel.size(), QSize(420, 760));
 }
 
 QTEST_MAIN(TestVdbUploadWiring)

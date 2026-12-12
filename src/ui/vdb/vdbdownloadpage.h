@@ -61,6 +61,7 @@ public:
 
 protected:
   void showEvent(QShowEvent *event) override;
+  void hideEvent(QHideEvent *event) override; // 藏起来之前回到上下排
   void resizeEvent(QResizeEvent *event) override;
   bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -77,6 +78,7 @@ private:
   QWidget *buildDatasets();
   void requery(); // 发一轮 filtersChanged（筛选变化经 300 毫秒防抖并回到第 1 页；翻页立即发）
   void reflow();  // 按可用宽度决定三栏并排还是上下排（操作条的按钮跟着折行）
+  void relayout(bool stacked);
   void syncDatasetChecks(QTreeWidgetItem *item, int column); // 分组与数据集的勾选互相带动
   void updateBadge();
   void updateEmptyState();

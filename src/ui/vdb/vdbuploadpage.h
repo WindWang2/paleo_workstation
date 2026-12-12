@@ -61,6 +61,7 @@ signals:
 
 protected:
   void showEvent(QShowEvent *event) override;
+  void hideEvent(QHideEvent *event) override; // 藏起来之前回到上下排
   void resizeEvent(QResizeEvent *event) override;
   bool eventFilter(QObject *watched, QEvent *event) override;
 
@@ -98,7 +99,7 @@ private:
   QStringList m_notes; // 进不了清单的条目的原因
   QHash<QString, VdbTransferRecord> m_records;
   QWidget *m_scrollHost = nullptr; // 外层停靠栏滚动区的可视区
-  // 先按上下排摆（最窄的摆法）：页栈取各页的最小宽度，没显示过的页按并排摆会把窄停靠栏里的整个面板撑宽。
+  // 先按上下排摆（最窄的摆法），显示出来时再按实际可用的宽度定：面板多半开在窄停靠栏里，第一帧就该是对的。
   bool m_stacked = true;
   QGridLayout *m_grid = nullptr;
   QGridLayout *m_headerLayout = nullptr;

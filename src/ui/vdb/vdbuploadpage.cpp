@@ -3,11 +3,13 @@
 
 #include "../paleotheme.h"
 #include "vdberrortext.h"
+#include "vdbwidgets.h"
 
 #include <QComboBox>
 #include <QEvent>
 #include <QGridLayout>
 #include <QHeaderView>
+#include <QHideEvent>
 #include <QLabel>
 #include <QProgressBar>
 #include <QPushButton>
@@ -121,7 +123,8 @@ QWidget *VdbUploadPage::buildDatasetColumn() {
 
 void VdbUploadPage::showEvent(QShowEvent *event) {
   QWidget::showEvent(event);
-  // 可用宽度看外层停靠区的可视宽度（同下载页：并排时页面自己的最小宽度够宽，只看自身宽度不会上下排）。
+  // 可用宽度看外层滚动区的可视宽度，没有就看页面栈的宽度（同下载页：并排时页面自己的最小宽度够宽，
+  // 只看自身宽度不会上下排；藏着的页留着上一次的宽度，刚显示时按它判会先并排摆一次）。
   if (!m_scrollHost)
     for (QWidget *ancestor = parentWidget(); ancestor; ancestor = ancestor->parentWidget())
       if (auto *scroll = qobject_cast<QScrollArea *>(ancestor)) {
@@ -130,6 +133,13 @@ void VdbUploadPage::showEvent(QShowEvent *event) {
         break;
       }
   reflow();
+}
+
+// 藏起来之前回到上下排：切到这一页时外层先按它现有的最小尺寸把窗口摆好，之后才轮到 showEvent——带着并排时
+// 的最小宽度进来，窗口会先被撑宽一次，缩不回去。
+void VdbUploadPage::hideEvent(QHideEvent *event) {
+  QWidget::hideEvent(event);
+  if (!m_stacked) relayout(true);
 }
 
 void VdbUploadPage::resizeEvent(QResizeEvent *event) {
@@ -143,7 +153,7 @@ bool VdbUploadPage::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void VdbUploadPage::reflow() {
-  const bool stacked = (m_scrollHost ? m_scrollHost->width() : width()) < kStackedBelowWidth;
+  const bool stacked = vdbAvailableWidth(this, m_scrollHost) < kStackedBelowWidth;
   if (stacked == m_stacked) return;
   relayout(stacked);
 }

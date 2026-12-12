@@ -10,6 +10,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QHideEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QProgressBar>
@@ -282,8 +283,19 @@ bool VdbDownloadPage::eventFilter(QObject *watched, QEvent *event) {
 void VdbDownloadPage::reflow() {
   // 没有工程时面板是右侧的普通停靠栏，只有三百多像素宽；放不下三栏就上下排（DESIGN.md：窄处重排、
   // 不横向截断）。并排时页面自己的最小宽度有九百多，所以判的是可用宽度，不是页面宽度。
-  const bool stacked = (m_scrollHost ? m_scrollHost->width() : width()) < kStackedBelowWidth;
+  const bool stacked = vdbAvailableWidth(this, m_scrollHost) < kStackedBelowWidth;
   if (stacked == m_stacked) return;
+  relayout(stacked);
+}
+
+// 藏起来之前回到上下排：切到这一页时外层先按它现有的最小尺寸把窗口摆好，之后才轮到 showEvent——带着并排时
+// 的最小宽度进来，窗口会先被撑宽一次，缩不回去。
+void VdbDownloadPage::hideEvent(QHideEvent *event) {
+  QWidget::hideEvent(event);
+  if (!m_stacked) relayout(true);
+}
+
+void VdbDownloadPage::relayout(bool stacked) {
   m_stacked = stacked;
   m_grid->removeWidget(m_datasetColumn);
   m_grid->removeWidget(m_results);

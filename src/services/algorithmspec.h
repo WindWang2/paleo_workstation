@@ -4,7 +4,7 @@
 // 完整 I/O 规格：inputs/outputs/params/engine。标量字段复用
 // AlgorithmParamField（契约见 domain/algorithmparamcontract.h，UI 注册表见 algoparamschema.h）。无 QtWidgets、无 Qgs*。
 // 设计：docs/designs/algorithm-atom-contract.md。
-// #986 起，Processing 元数据同时驱动 provider 注册与首批算法的
+// #986 起，Processing 元数据同时驱动 provider 注册与全部 Processing 算法的
 // initAlgorithm 投影；capability 绑定也挂在同一份 Spec 上。
 #pragma once
 

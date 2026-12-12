@@ -259,9 +259,12 @@ P1 验收：
   `value`，因为 QGIS enum token 同时是 `parameterAsEnumString()` 返回值）；
   `processingDefaultValue` 记录 QGIS enum 构造函数需要的整数 index。运行时调用方
   仍传 `"direct"` / `"ratio_0_1"` 等 token，`parameterAsEnumString()` 语义不变。
+  legacy `usesStaticStrings=false` 也原样保留：QGIS 4.2 的校验层按 index 解释，
+  缺省读取会回落为 index 字符串（`"0"`），而 workflow 传入的显式 token 仍被
+  `parameterAsEnumString()` 原样返回；这些既有怪异性只钉住、不在本批修正。
 - `COVERAGE` / `METHOD` / `VARIAGRAM_MODEL` 在历史构造中是自由 string，不是
-  QGIS enum；spec 仍投影成 string，同时用通用 options 钉住合法词表，避免把运行时
-  校验词表散落回 `processAlgorithm` 注释或测试之外。
+  QGIS enum；spec 仍投影成 string，同时用通用 options 为 schema/agent 钉住合法词表。
+  `processAlgorithm` 既有入口校验不在本批重写。
 - 1:1 capability 行也挂在 `AlgorithmSpec.capability`：`depth.convert_batch`、
   `seismic.attributes.compute`、`constraint.idw`、`facies.draft.publish`、
   `singlefactor.contours` 由 `CapabilityRegistry` 派生；编排/外部适配器行仍手写。

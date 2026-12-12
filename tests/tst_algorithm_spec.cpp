@@ -9,6 +9,7 @@
 #include "algorithms/processingspecs.h"
 
 #include <qgsexception.h>
+#include <qgsprocessingcontext.h>
 #include <qgsprocessingalgorithm.h>
 #include <qgsprocessingoutputs.h>
 #include <qgsprocessingparameters.h>
@@ -89,7 +90,7 @@ private slots:
   void specDrivenAlgorithmsGenerateRuntimeDefinitions();
   void schemaFieldsSubsetOfSpecParamsWhenKnown();
   void schemaDerivedFromCompleteProcessingSpecs();
-  void schemaUiAllowlistHidesStubTypedSpecs();
+  void schemaUiAllowlistHidesNonUiReadySpecs();
   void constraintIdwPortsAndAnisoInSchema();
   void unknownIdReturnsEmpty();
   void portSummaryTextForConstraintIdw();
@@ -263,7 +264,7 @@ void AlgorithmSpecTests::specDrivenAlgorithmsGenerateRuntimeDefinitions()
     QStringList runtimeNames;
     for ( const QgsProcessingParameterDefinition *definition : algorithm->parameterDefinitions() )
       runtimeNames.append( definition->name() );
-    // processingOrder 是首批迁移的单一顺序事实：input/scalar/destination 的
+    // processingOrder 是 12/12 迁移后的单一顺序事实：input/scalar/destination 的
     // 交错顺序必须与旧 initAlgorithm 可见面一致。
     QCOMPARE( runtimeNames, binding.spec.processingOrder );
     QVERIFY2( !runtimeNames.contains( QStringLiteral( "LOCAL_GRID_WKT" ) ), qPrintable( binding.spec.id ) );
@@ -471,11 +472,15 @@ void AlgorithmSpecTests::specDrivenAlgorithmsGenerateRuntimeDefinitions()
       QVERIFY( valueField->dataType() == Qgis::ProcessingFieldParameterDataType::Any );
       QVERIFY( !valueField->defaultValue().isValid() );
       QCOMPARE( factorMode->options(), QStringList( { QStringLiteral( "direct" ), QStringLiteral( "ratio" ) } ) );
+      QVERIFY( factorMode->defaultValue().isValid() );
       QCOMPARE( factorMode->defaultValue().toInt(), 0 );
       QVERIFY( !factorMode->allowMultiple() );
       QVERIFY( !factorMode->usesStaticStrings() );
       QCOMPARE( valueRange->options(), QStringList( { QStringLiteral( "ratio_0_1" ), QStringLiteral( "data" ) } ) );
+      QVERIFY( valueRange->defaultValue().isValid() );
       QCOMPARE( valueRange->defaultValue().toInt(), 0 );
+      QVERIFY( !valueRange->allowMultiple() );
+      QVERIFY( !valueRange->usesStaticStrings() );
       QCOMPARE( boundary->dataTypes(),
                 QList<int>() << static_cast<int>( Qgis::ProcessingSourceType::VectorAnyGeometry ) );
       QVERIFY( interpolationArea->flags().testFlag( Qgis::ProcessingParameterFlag::Optional ) );
@@ -488,6 +493,27 @@ void AlgorithmSpecTests::specDrivenAlgorithmsGenerateRuntimeDefinitions()
       QVERIFY( modeSpec );
       QCOMPARE( modeSpec->defaultValue.toString(), QStringLiteral( "direct" ) );
       QCOMPARE( modeSpec->options.size(), 2 );
+      QVERIFY( modeSpec->hasProcessingDefaultValue );
+      QCOMPARE( modeSpec->processingDefaultValue.toInt(), 0 );
+
+      // legacy enum 仍是 usesStaticStrings=false：QGIS 校验层按 index 解释，
+      // 但 parameterAsEnumString() 对 workflow 传入的显式 token 原样返回。
+      // 缺省读取在 QGIS 4.2 回落为 index 字符串 "0"；这是被保留的 legacy
+      // 行为（FACTOR_MODE 非 ratio 即 direct，VALUE_RANGE 非 ratio_0_1 即 data），
+      // 不在 #986 注册迁移批内偷改运行时语义。
+      QgsProcessingContext context;
+      QVariantMap explicitTokens;
+      explicitTokens.insert( QStringLiteral( "FACTOR_MODE" ), QStringLiteral( "ratio" ) );
+      explicitTokens.insert( QStringLiteral( "VALUE_RANGE" ), QStringLiteral( "data" ) );
+      QCOMPARE( QgsProcessingParameters::parameterAsEnumString( factorMode, explicitTokens, context ),
+                QStringLiteral( "ratio" ) );
+      QCOMPARE( QgsProcessingParameters::parameterAsEnumString( valueRange, explicitTokens, context ),
+                QStringLiteral( "data" ) );
+      const QVariantMap omitted;
+      QCOMPARE( QgsProcessingParameters::parameterAsEnumString( factorMode, omitted, context ),
+                QStringLiteral( "0" ) );
+      QCOMPARE( QgsProcessingParameters::parameterAsEnumString( valueRange, omitted, context ),
+                QStringLiteral( "0" ) );
     }
   }
   QCOMPARE( checked, 12 );
@@ -539,11 +565,11 @@ void AlgorithmSpecTests::schemaDerivedFromCompleteProcessingSpecs()
   QCOMPARE( AlgorithmParamSchema::registeredAlgorithms().size(), 5 );
 }
 
-void AlgorithmSpecTests::schemaUiAllowlistHidesStubTypedSpecs()
+void AlgorithmSpecTests::schemaUiAllowlistHidesNonUiReadySpecs()
 {
-  // P1 回归：未正确分型/未纳入 UI allowlist 的 Spec 不得进入 PredictPage 动态表单。
-  // welldist/distance_transform 已在 #986 第一批正确分型，但仍按既有产品面隐藏。
-  const QStringList stubs = {
+  // P1 回归：未纳入 UI allowlist 的 Spec 不得进入 PredictPage 动态表单。
+  // 12/12 Processing Spec 已按 legacy initAlgorithm 分型；是否暴露仍是独立产品面决策。
+  const QStringList hiddenFromUi = {
     QStringLiteral( "paleo:paleo_structural_idw" ),
     QStringLiteral( "paleo:paleo_local_direction_idw" ),
     QStringLiteral( "paleo:paleo_surfer_idw" ),
@@ -551,7 +577,7 @@ void AlgorithmSpecTests::schemaUiAllowlistHidesStubTypedSpecs()
     QStringLiteral( "paleo:paleo_welldist" ),
     QStringLiteral( "paleo:paleo_distance_transform" ),
   };
-  for ( const QString &id : stubs )
+  for ( const QString &id : hiddenFromUi )
   {
     QVERIFY2( AlgorithmSpecRegistry::knows( id ), qPrintable( id ) ); // Spec 仍在
     QVERIFY2( !AlgorithmParamSchema::knows( id ), qPrintable( id ) );  // UI 不可见

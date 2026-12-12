@@ -1,5 +1,5 @@
 // 层：数据
-// algorithms/processingspecs.cpp — #986 第一批：Processing 算法的单一绑定表。
+// algorithms/processingspecs.cpp — #986：Processing 算法的单一绑定表。
 // 这里的 AlgorithmSpec 同时是：
 //   1. services/AlgorithmSpecRegistry 的 processing 条目来源；
 //   2. PaleoProvider::loadAlgorithms 的注册顺序/工厂来源；
@@ -164,7 +164,7 @@ void processingRange( AlgorithmParamField &field, double minimum, double maximum
 }
 
 AlgorithmParamField processingString( const QString &key, const QString &label,
-                                      const QString &def = QString(), bool optional = false )
+                                      const QString &def, bool optional = false )
 {
   AlgorithmParamField f = paramString( key, QString(), def );
   processingHint( f, label, optional );
@@ -225,8 +225,8 @@ void appendStringOptions( AlgorithmParamField &field, std::initializer_list<cons
 AlgorithmParamField controlledString( const QString &key, const QString &label, const QString &def,
                                       std::initializer_list<const char *> values )
 {
-  // Processing 仍按历史构造投影成自由 string；通用契约同时钉住运行时词表，
-  // 避免再把合法值散落在 processAlgorithm 的校验分支里。
+  // Processing 仍按历史构造投影成自由 string；通用契约同时钉住合法词表，
+  // 供 schema/agent 校验使用。processAlgorithm 既有入口校验不在本批重写。
   AlgorithmParamField f = paramKey( key, AlgorithmParamField::InList );
   f.defaultValue = def;
   appendStringOptions( f, values );

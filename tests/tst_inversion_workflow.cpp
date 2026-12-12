@@ -203,6 +203,8 @@ private slots:
     void sparseEndToEnd();
     // 取消诚实：cancelled → compute 失败、publish 拒绝、无 DERIVED 版本。
     void cancelIsHonest();
+    // #976：prepare 捕获的工程目录与 publish 登记器目录不一致时，旧结果必须丢弃。
+    void projectSwitchDropsInversionPublish();
     // prepare 失败诚实：缺子波/坏方法/子波 dt 不匹配。
     void prepareFailuresHonest();
     // 无时间戳：两次 compute 字节级一致（并行确定性）。
@@ -435,6 +437,54 @@ void TestInversionWorkflow::cancelIsHonest()
     const InversionWorkflow::PublishResult pub = wf.publishInversionJob(job, registrar, &err);
     QVERIFY(!pub.ok);
     QCOMPARE(catalog.versions().size(), versionsBefore);
+}
+
+void TestInversionWorkflow::projectSwitchDropsInversionPublish()
+{
+    QTemporaryDir oldProject;
+    QTemporaryDir newProject;
+    QVERIFY(oldProject.isValid());
+    QVERIFY(newProject.isValid());
+    const QString sgy = oldProject.filePath(QStringLiteral("inv.sgy"));
+    const Wavelet w = paleo::inversion::makeRicker(kF0Hz, kDt, 128.0);
+    QVERIFY(writeInversionSegy(sgy, w));
+
+    InversionWorkflow wf;
+    InversionWorkflow::InversionJobRequest req;
+    req.seismicPath = sgy;
+    req.wavelet = w;
+    req.hasWaveletValue = true;
+    req.method = QStringLiteral("bandlimited");
+    req.lowFreqWells = {lowFreqWell(1), lowFreqWell(2)};
+    req.horizons = flatHorizons();
+
+    InversionWorkflow::InversionJob job;
+    QString err;
+    QVERIFY2(wf.prepareInversionJob(req, &job, &err), qPrintable(err));
+    // 生产入口在 prepare 请求里携带工程目录；本合成 SEG-Y 夹具走旧文件读口，
+    // prepare 后补写同一字段，专测 publish 守卫本身。
+    job.req.projectDirectory = oldProject.path();
+    QVERIFY2(wf.computeInversionJob(&job), qPrintable(job.error));
+
+    DataCatalog newCatalog;
+    QVERIFY(newCatalog.open(newProject.path(), nullptr));
+    DerivedAssetRegistrar newRegistrar(&newCatalog, newProject.path());
+    const int versionsBefore = newCatalog.versions().size();
+    const InversionWorkflow::PublishResult dropped =
+        wf.publishInversionJob(job, newRegistrar, &err);
+    QVERIFY(!dropped.ok);
+    QCOMPARE(dropped.error, QStringLiteral("工程已切换，旧反演结果已丢弃"));
+    QCOMPARE(err, dropped.error);
+    QCOMPARE(newCatalog.versions().size(), versionsBefore);
+    QVERIFY(dropped.versionId.isEmpty());
+
+    // 正对照：同一作业写回捕获时的工程仍允许发布，失败确实由目录失配触发。
+    DataCatalog oldCatalog;
+    QVERIFY(oldCatalog.open(oldProject.path(), nullptr));
+    DerivedAssetRegistrar oldRegistrar(&oldCatalog, oldProject.path());
+    const InversionWorkflow::PublishResult published =
+        wf.publishInversionJob(job, oldRegistrar, &err);
+    QVERIFY2(published.ok, qPrintable(published.error.isEmpty() ? err : published.error));
 }
 
 void TestInversionWorkflow::prepareFailuresHonest()

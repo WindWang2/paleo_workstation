@@ -32,7 +32,9 @@ public:
       QFAIL("VDB simulator is missing: run git submodule update --init -- vendor/vdb-simulator (needs Python 3.10+)");
   }
 
-  bool start() {
+  // extraArguments 是模拟器的故障开关（server.py --help）：--lose-first-submit-reply、--require-metadata、
+  // --conversion-error <类型> 等。
+  bool start(const QStringList &extraArguments = {}) {
     const QString directory = root();
     // 解释器沿用仓库给每个 ctest 注入的 PALEO_PYTHON（cmake/paleo-test-infra.cmake）；PATH 上排在
     // 最前的 python 在 Windows 上可能是 OSGeo4W 的那个，换个工作目录它起不来。专用覆盖优先。
@@ -42,11 +44,13 @@ public:
     QDir().mkpath(m_dir.filePath(QStringLiteral("state")));
     m_process.setProcessChannelMode(QProcess::MergedChannels);
     m_process.setWorkingDirectory(directory);
-    m_process.start(python, {directory + QStringLiteral("/server.py"),
-                              QStringLiteral("--state"), m_dir.filePath(QStringLiteral("state")),
-                              QStringLiteral("--helper-port"), QStringLiteral("0"),
-                              QStringLiteral("--port"), QStringLiteral("0"),
-                              QStringLiteral("--ready-file"), ready});
+    QStringList arguments{directory + QStringLiteral("/server.py"),
+                          QStringLiteral("--state"), m_dir.filePath(QStringLiteral("state")),
+                          QStringLiteral("--helper-port"), QStringLiteral("0"),
+                          QStringLiteral("--port"), QStringLiteral("0"),
+                          QStringLiteral("--ready-file"), ready};
+    arguments += extraArguments;
+    m_process.start(python, arguments);
     if (!m_process.waitForStarted(10000)) return false;
     // 解释器起不来的（缺依赖、参数不对）会自己退出：别干等满 30 秒，马上按失败回报。
     for (int waited = 0; waited < 600 && !QFileInfo::exists(ready) && m_process.state() == QProcess::Running;
@@ -85,6 +89,10 @@ public:
   }
 
   const VdbConnectionSettings &settings() const { return m_settings; }
+
+  // 模拟器的状态库（sqlite）。应答丢了的时候 workstation 手里没有日志号，“平台上只有一份、
+  // 只收到一次提交”只能从平台那边数：logs 表按资源号数，wire_audit 表按路由数。
+  QString stateDatabase() const { return m_dir.filePath(QStringLiteral("state/simulator.sqlite")); }
 
   // 模拟器到此刻的输出（访问日志、报错）：断言失败时带在消息里。读过就没有了。
   QString output() { return QString::fromUtf8(m_process.readAllStandardOutput()); }

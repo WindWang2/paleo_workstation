@@ -3,6 +3,7 @@
 #include "../src/services/vdbgateway.h"
 #include "support/vdbsimulatorfixture.h"
 
+#include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -13,6 +14,9 @@
 #include <QMap>
 #include <QPointer>
 #include <QProcess>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QStringList>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -254,6 +258,73 @@ template <class Call> bool actDuring(LoopbackStub &stub, const std::function<voi
   return acted;
 }
 
+// ---- 上传链路（PR-D Task 3）。数据集、校验、提交的口径同上传编排（vdbexchangeworkflow_upload.cpp）----
+
+// 上传目录里的一个数据集：编号，和它授权的对象类型（井优先，只授权了井筒才用井筒）。
+struct UploadDataset {
+  QString typeId, bot;
+};
+
+UploadDataset uploadDataset(const QVector<VdbDataset> &datasets, const char *code) {
+  UploadDataset out;
+  const auto wellbore = [](const QString &bot) {
+    return bot.contains(QStringLiteral("wellbore"), Qt::CaseInsensitive) || bot.contains(QStringLiteral("井筒"));
+  };
+  for (const VdbDataset &dataset : datasets) {
+    if (dataset.typeCode != QLatin1String(code)) continue;
+    if (out.bot.isEmpty() || (wellbore(out.bot) && !wellbore(dataset.bot))) {
+      out.bot = dataset.bot;
+      out.typeId = dataset.typeId;
+    }
+  }
+  return out;
+}
+
+// 一条必填齐全的井头：井名、经度、纬度（来源坐标就是度，不写投影坐标）。
+VdbWireRecord geographicWellHead(const QString &well) {
+  VdbWireRecord record;
+  record.set(QStringLiteral("Well_Name"), VdbWireValue::fromString(well));
+  record.set(QStringLiteral("Longitude"), VdbWireValue::fromNumber(120.5));
+  record.set(QStringLiteral("Latitude"), VdbWireValue::fromNumber(30.25));
+  return record;
+}
+
+// 等一条上传的转换日志到终态（模拟器前两次查询回 WAIT、PROCESS），返回终态行；没等到返回的行没有日志号。
+VdbExchangeStatus waitTerminal(VdbGateway &gateway, const QString &logId, int timeoutMs = 60000) {
+  QDeadlineTimer deadline(timeoutMs);
+  for (;;) {
+    QVector<VdbExchangeStatus> rows;
+    if (gateway.statuses({logId}, &rows).has()) return {};
+    for (const VdbExchangeStatus &row : rows)
+      if (row.state == VdbExchangeState::Success || row.state == VdbExchangeState::Fail) return row;
+    if (deadline.hasExpired()) return {};
+    QTest::qWait(200);
+  }
+}
+
+// 模拟器状态库里数一个数。只读打开（模拟器自己一直开着这个库），用完即撤连接。
+int simulatorCount(const Simulator &simulator, const QString &sql, const QVariant &argument = {}) {
+  static int connection = 0;
+  const QString name = QStringLiteral("vdb_simulator_probe_%1").arg(++connection);
+  int count = -1;
+  {
+    QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
+    db.setDatabaseName(simulator.stateDatabase());
+    db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+    if (db.open()) {
+      QSqlQuery pragma(db);
+      pragma.exec(QStringLiteral("PRAGMA busy_timeout = 8000"));
+      QSqlQuery query(db);
+      query.prepare(sql);
+      if (argument.isValid()) query.addBindValue(argument);
+      if (query.exec() && query.next()) count = query.value(0).toInt();
+    }
+    db.close();
+  }
+  QSqlDatabase::removeDatabase(name);
+  return count;
+}
+
 // 一条能过引擎核对的上传项（数据集目录见 LoopbackStub::uploadCatalog）。
 VdbUploadItem stubUploadItem() {
   VdbUploadItem item;
@@ -274,6 +345,10 @@ private slots:
   void invalidSettingsAreReportedBeforeAnyRequest();
   void invalidSettingsDoNotCreateTheDestinationDirectory();
   void simulatorDownloadsWellHeaders();
+  void simulatorUploadsAndSubmits();
+  void simulatorRejectsMissingMetadata();
+  void simulatorLostSubmitReplyIsSubmissionUnknown();
+  void simulatorConversionErrorIsReported();
   void expiredSessionIsRetriedOnce();
   void persistentExpiryStopsAfterOneRetry();
   void rejectedCredentialIsNotRetried();
@@ -381,6 +456,196 @@ void TestVdbGatewayContract::simulatorDownloadsWellHeaders() {
   const QString cancelled = simulator.filePath(QStringLiteral("cancelled.json"));
   QVERIFY(gateway.download(fileId, cancelled, &receipt).kind == VdbErrorKind::Cancelled);
   QVERIFY(!QFileInfo::exists(cancelled));
+}
+
+// 上传链路对着仓库钉住的模拟器（设计 §9）：上传得到文件号，校验通过，提交得到日志号，轮询到终态。
+// 状态行带回资源号——编排靠它把一批日志号对回各条。
+void TestVdbGatewayContract::simulatorUploadsAndSubmits() {
+  Simulator simulator;
+  Simulator::requireAvailable();
+  QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+  VdbGateway gateway;
+  gateway.applySettings(simulator.settings());
+  const auto authenticated = gateway.authenticate();
+  QVERIFY2(!authenticated.has(), qPrintable(errorText(authenticated)));
+  QVector<VdbDataset> datasets;
+  const auto catalogued = gateway.datasets(true, QString(), &datasets);
+  QVERIFY2(!catalogued.has(), qPrintable(errorText(catalogued)));
+  const UploadDataset head = uploadDataset(datasets, "VDB_1");
+  QVERIFY(!head.typeId.isEmpty());
+  QVERIFY(!head.bot.isEmpty());
+
+  QTemporaryDir dir;
+  const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
+  QString error;
+  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-CONTRACT-1"))}, path,
+                              &error),
+           qPrintable(error));
+  QString fileId;
+  const auto uploaded = gateway.upload(path, QStringLiteral("VDB_1.json"), &fileId);
+  QVERIFY2(!uploaded.has(), qPrintable(errorText(uploaded)));
+  QVERIFY(!fileId.isEmpty());
+  VdbUploadItem item;
+  item.bo = QStringLiteral("PALEO-CONTRACT-1");
+  item.bot = head.bot;
+  item.resourceId = QStringLiteral("paleo-contract-1");
+  item.resourceName = QStringLiteral("PALEO-CONTRACT-1 well header");
+  item.typeId = head.typeId;
+  item.fileIds = {fileId};
+  const auto validated = gateway.validateSubmission({item}, {}, QString());
+  QVERIFY2(!validated.has(), qPrintable(errorText(validated)));
+  QStringList logs;
+  const auto submitted = gateway.submit({item}, {}, QString(), &logs);
+  QVERIFY2(!submitted.has(), qPrintable(errorText(submitted)));
+  QCOMPARE(logs.size(), 1);
+  const VdbExchangeStatus terminal = waitTerminal(gateway, logs.first());
+  QVERIFY2(terminal.state == VdbExchangeState::Success, qPrintable(simulator.output()));
+  QCOMPARE(terminal.resourceId, item.resourceId);
+  QCOMPARE(terminal.logId, logs.first());
+}
+
+// 平台登记了必填元数据（模拟器 --require-metadata）：缺它的提交在校验这一步就被明确拦下，不是“结果未知”。
+// 编排先校验再提交，所以平台上一条记录都没有。补上之后通过。
+void TestVdbGatewayContract::simulatorRejectsMissingMetadata() {
+  Simulator simulator;
+  Simulator::requireAvailable();
+  QVERIFY2(simulator.start({QStringLiteral("--require-metadata")}), qPrintable(simulator.failure()));
+  VdbGateway gateway;
+  gateway.applySettings(simulator.settings());
+  const auto authenticated = gateway.authenticate();
+  QVERIFY2(!authenticated.has(), qPrintable(errorText(authenticated)));
+  QVector<VdbDataset> datasets;
+  QVERIFY2(!gateway.datasets(true, QString(), &datasets).has(), "upload catalogue");
+  const UploadDataset head = uploadDataset(datasets, "VDB_1");
+  QTemporaryDir dir;
+  const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
+  QString error;
+  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-META-1"))}, path,
+                              &error),
+           qPrintable(error));
+  QString fileId;
+  const auto uploaded = gateway.upload(path, QStringLiteral("VDB_1.json"), &fileId);
+  QVERIFY2(!uploaded.has(), qPrintable(errorText(uploaded)));
+  VdbUploadItem item;
+  item.bo = QStringLiteral("PALEO-META-1");
+  item.bot = head.bot;
+  item.resourceId = QStringLiteral("paleo-contract-meta");
+  item.resourceName = QStringLiteral("PALEO-META-1 well header");
+  item.typeId = head.typeId;
+  item.fileIds = {fileId};
+
+  const auto refused = gateway.validateSubmission({item}, {}, QString());
+  QVERIFY2(refused.has(), "the platform registered a mandatory field; validation must report it");
+  QVERIFY2(refused.kind != VdbErrorKind::SubmissionUnknown && refused.kind != VdbErrorKind::Cancelled,
+           qPrintable(errorText(refused))); // 平台没受理：是明确的拒绝，不是“不知道收没收到”
+  QCOMPARE(refused.kind, VdbErrorKind::InvalidInput);
+  QStringList logs;
+  const auto submitted = gateway.submit({item}, {}, QString(), &logs);
+  QVERIFY2(submitted.has() && submitted.kind != VdbErrorKind::SubmissionUnknown, qPrintable(errorText(submitted)));
+  QVERIFY(logs.isEmpty());
+  QCOMPARE(simulatorCount(simulator, QStringLiteral("SELECT COUNT(*) FROM logs WHERE resource=? AND direction='up'"),
+                          item.resourceId),
+           0);
+
+  // 补上平台登记的那一条（reviewRef，字符串，必填）：校验和提交都通过。值按平台要的 JSON 类型给。
+  item.metadata.append({QStringLiteral("reviewRef"), QStringLiteral("Synthetic review reference"),
+                        QStringLiteral("string"), QStringLiteral("\"PALEO-REVIEW-1\""), true});
+  const auto validated = gateway.validateSubmission({item}, {}, QString());
+  QVERIFY2(!validated.has(), qPrintable(errorText(validated)));
+  const auto accepted = gateway.submit({item}, {}, QString(), &logs);
+  QVERIFY2(!accepted.has(), qPrintable(errorText(accepted)));
+  QCOMPARE(logs.size(), 1);
+  QCOMPARE(simulatorCount(simulator, QStringLiteral("SELECT COUNT(*) FROM logs WHERE resource=? AND direction='up'"),
+                          item.resourceId),
+           1);
+}
+
+// 提交已经在平台上落库、应答没回来（模拟器 --lose-first-submit-reply）：引擎报“结果未知”，网关不重发。
+// 平台那边只有一份、只收到一次提交——从模拟器的状态库里数出来。这一条钉的是“不重发”：
+// 再提交一次模拟器会照收（它不按资源号去重），平台上就有两份。
+void TestVdbGatewayContract::simulatorLostSubmitReplyIsSubmissionUnknown() {
+  Simulator simulator;
+  Simulator::requireAvailable();
+  QVERIFY2(simulator.start({QStringLiteral("--lose-first-submit-reply")}), qPrintable(simulator.failure()));
+  VdbGateway gateway;
+  gateway.applySettings(simulator.settings());
+  const auto authenticated = gateway.authenticate();
+  QVERIFY2(!authenticated.has(), qPrintable(errorText(authenticated)));
+  QVector<VdbDataset> datasets;
+  QVERIFY2(!gateway.datasets(true, QString(), &datasets).has(), "upload catalogue");
+  const UploadDataset head = uploadDataset(datasets, "VDB_1");
+  QTemporaryDir dir;
+  const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
+  QString error;
+  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-LOST-1"))}, path,
+                              &error),
+           qPrintable(error));
+  QString fileId;
+  const auto uploaded = gateway.upload(path, QStringLiteral("VDB_1.json"), &fileId);
+  QVERIFY2(!uploaded.has(), qPrintable(errorText(uploaded)));
+  VdbUploadItem item;
+  item.bo = QStringLiteral("PALEO-LOST-1");
+  item.bot = head.bot;
+  item.resourceId = QStringLiteral("paleo-contract-lost");
+  item.resourceName = QStringLiteral("PALEO-LOST-1 well header");
+  item.typeId = head.typeId;
+  item.fileIds = {fileId};
+  const auto validated = gateway.validateSubmission({item}, {}, QString());
+  QVERIFY2(!validated.has(), qPrintable(errorText(validated)));
+
+  QStringList logs;
+  const auto submitted = gateway.submit({item}, {}, QString(), &logs);
+  QVERIFY2(submitted.kind == VdbErrorKind::SubmissionUnknown, qPrintable(errorText(submitted)));
+  QVERIFY(logs.isEmpty()); // 手里没有日志号：这就是编排把它记成“待复核”的原因
+  // 平台落了库、提交只到过一次。审计行在应答掐断之后才写，等它出现。
+  QTRY_COMPARE(simulatorCount(simulator, QStringLiteral(
+                                  "SELECT COUNT(*) FROM wire_audit WHERE route='/exchange/saveResourceList'")),
+               1);
+  QCOMPARE(simulatorCount(simulator, QStringLiteral("SELECT COUNT(*) FROM logs WHERE resource=? AND direction='up'"),
+                          item.resourceId),
+           1);
+}
+
+// 平台转换上传的文件失败（模拟器 --conversion-error）：终态 Fail，错误类型和原文是平台给的。
+void TestVdbGatewayContract::simulatorConversionErrorIsReported() {
+  Simulator simulator;
+  Simulator::requireAvailable();
+  QVERIFY2(simulator.start({QStringLiteral("--conversion-error"), QStringLiteral("DataFileServerError")}),
+           qPrintable(simulator.failure()));
+  VdbGateway gateway;
+  gateway.applySettings(simulator.settings());
+  const auto authenticated = gateway.authenticate();
+  QVERIFY2(!authenticated.has(), qPrintable(errorText(authenticated)));
+  QVector<VdbDataset> datasets;
+  QVERIFY2(!gateway.datasets(true, QString(), &datasets).has(), "upload catalogue");
+  const UploadDataset head = uploadDataset(datasets, "VDB_1");
+  QTemporaryDir dir;
+  const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
+  QString error;
+  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-FAIL-1"))}, path,
+                              &error),
+           qPrintable(error));
+  QString fileId;
+  const auto uploaded = gateway.upload(path, QStringLiteral("VDB_1.json"), &fileId);
+  QVERIFY2(!uploaded.has(), qPrintable(errorText(uploaded)));
+  VdbUploadItem item;
+  item.bo = QStringLiteral("PALEO-FAIL-1");
+  item.bot = head.bot;
+  item.resourceId = QStringLiteral("paleo-contract-fail");
+  item.resourceName = QStringLiteral("PALEO-FAIL-1 well header");
+  item.typeId = head.typeId;
+  item.fileIds = {fileId};
+  const auto validated = gateway.validateSubmission({item}, {}, QString());
+  QVERIFY2(!validated.has(), qPrintable(errorText(validated)));
+  QStringList logs;
+  const auto submitted = gateway.submit({item}, {}, QString(), &logs);
+  QVERIFY2(!submitted.has(), qPrintable(errorText(submitted)));
+  QCOMPARE(logs.size(), 1);
+  const VdbExchangeStatus terminal = waitTerminal(gateway, logs.first());
+  QVERIFY2(terminal.state == VdbExchangeState::Fail, qPrintable(simulator.output()));
+  QCOMPARE(terminal.errorType, QString("DataFileServerError"));
+  QVERIFY2(!terminal.errorMessage.isEmpty(), "the platform's own diagnostic text");
+  QCOMPARE(terminal.resourceId, item.resourceId);
 }
 
 // 平台回 401：网关自己重取一次票并重试，调用方看到的是成功（设计 §4.4）。

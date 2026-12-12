@@ -39,7 +39,8 @@ add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
 add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)
 
 # 契约测试默认起仓库钉住的模拟器子模块；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
-add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb)
+# PR-D Task 3：上传链路的用例从模拟器的状态库（sqlite）里数“平台上只有一份”，所以还链 Qt6::Sql。
+add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb Qt6::Sql)
 target_compile_definitions(tst_vdbgateway_contract PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
 

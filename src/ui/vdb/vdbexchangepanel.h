@@ -3,7 +3,9 @@
 
 #include <QWidget>
 
+class QEvent;
 class QLabel;
+class QObject;
 class QPushButton;
 class QShowEvent;
 class QStackedWidget;
@@ -45,6 +47,7 @@ signals:
 
 protected:
   void showEvent(QShowEvent *event) override;
+  bool eventFilter(QObject *watched, QEvent *event) override; // 当前页要重排：面板对外的尺寸跟着变
 
 private:
   QLabel *m_connection = nullptr;

@@ -19,6 +19,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScopeGuard>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTableWidget>
@@ -172,6 +174,12 @@ private:
   VdbExchangeWorkflow *workflow() const { return m_ctx->findChild<VdbExchangeWorkflow *>(); }
   VdbExchangePanel *panel() const { return m_win ? m_win->findChild<VdbExchangePanel *>() : nullptr; }
   QDockWidget *dock() const { return m_win ? m_win->findChild<QDockWidget *>("vdbPanelDock") : nullptr; }
+  // 停靠管理器给停靠内容包的滚动区（PaleoMainWindow::addDockWidget）：横向滚动条能滚多远，面板就比可视区宽多少。
+  QScrollArea *dockScrollArea() const {
+    for (QWidget *ancestor = panel() ? panel()->parentWidget() : nullptr; ancestor; ancestor = ancestor->parentWidget())
+      if (auto *scroll = qobject_cast<QScrollArea *>(ancestor)) return scroll;
+    return nullptr;
+  }
   QAction *entry() const {
     return m_win ? m_win->findChild<QAction *>("ribbonOpenTask.data.vdbExchange") : nullptr;
   }
@@ -680,6 +688,179 @@ private slots:
                  filters->mapTo(page, QPoint()).y() + filters->height(),
              "窄停靠栏里三栏上下排");
     closePanel();
+  }
+
+  // 三个页签在窄停靠栏（默认的 320 宽；没有工程时面板就停在这里）里挨个停一遍：面板不比可视区宽，停靠栏的
+  // 滚动区不出横向滚动条；最矮的「传输记录」页不带着别页的高度，不出纵向滚动条。清单里有资源时、停靠栏拉宽
+  // 在「下载」页上并排放过再收回窄的，也这样——藏着的页不占最小宽度，也不占高度。
+  void narrowDockFitsEveryTab() {
+    m_win->resize(1600, 900);
+    QApplication::processEvents();
+    if (dock()->isVisible()) closePanel();
+    auto *dispatcher = m_win->commandDispatcher();
+    QVERIFY(dispatcher);
+    QString reason;
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
+                                 &reason),
+             qPrintable(reason));
+    QVERIFY(dock()->isVisible());
+    auto *scroll = dockScrollArea();
+    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
+    QVERIFY(scroll && tabs);
+    const auto visitEveryTab = [&](const QString &step) {
+      for (int index = 0; index < tabs->count(); ++index) {
+        tabs->setCurrentIndex(index);
+        QTest::qWait(200); // 重排在后面的事件循环里落定
+        const QString state = QStringLiteral("%1，页签「%2」：可视区 %3×%4 px，面板 %5×%6 px（最小 %7×%8 px），"
+                                            "横向能滚 %9 px，纵向能滚 %10 px")
+                                  .arg(step, tabs->tabText(index))
+                                  .arg(scroll->viewport()->width())
+                                  .arg(scroll->viewport()->height())
+                                  .arg(panel()->width())
+                                  .arg(panel()->height())
+                                  .arg(panel()->minimumSizeHint().width())
+                                  .arg(panel()->minimumSizeHint().height())
+                                  .arg(scroll->horizontalScrollBar()->maximum())
+                                  .arg(scroll->verticalScrollBar()->maximum());
+        QVERIFY2(scroll->horizontalScrollBar()->maximum() == 0, qPrintable(state));
+        QVERIFY2(panel()->minimumSizeHint().width() <= scroll->viewport()->width(), qPrintable(state));
+        if (index == 2) QVERIFY2(scroll->verticalScrollBar()->maximum() == 0, qPrintable(state));
+      }
+    };
+    visitEveryTab(QStringLiteral("默认宽度"));
+
+    QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    panel()->downloadPage()->setResources({resource("r1", QStringLiteral("井头一")), resource("r3", QStringLiteral("分层一")),
+                                           resource("r4", QStringLiteral("井斜一")), resource("r16", QStringLiteral("时深一")),
+                                           resource("r5", QStringLiteral("测井一"))},
+                                          5);
+    visitEveryTab(QStringLiteral("清单里有资源"));
+
+    m_win->resizeDocks({dock()}, {1100}, Qt::Horizontal);
+    tabs->setCurrentIndex(0);
+    QTest::qWait(200);
+    QVERIFY2(panel()->width() > 900, "停靠栏拉宽之后下载页并排放；这一行不成立，下面的收回说明不了问题");
+    m_win->resizeDocks({dock()}, {320}, Qt::Horizontal);
+    QTest::qWait(200);
+    visitEveryTab(QStringLiteral("拉宽之后收回"));
+
+    // 上面有一处没过也要把面板收起来：留着会挡住后面的用例。
+    const bool failed = QTest::currentTestFailed();
+    closePanel();
+    if (failed) return;
+    QCOMPARE(dock()->isVisible(), false);
+  }
+
+  // 开着工程时面板是中央工作区的一个标签页。面板对滚动区报的高度只看当前页：矮的「传输记录」页不带着上下排
+  // 的下载、上传页的高度，不出纵向滚动条。标签页窄了（侧栏拉宽）页面上下排，照样放得下；比面板的最小宽度还窄、
+  // 窗口压矮了，页面在标签页里滚——主窗口的最小尺寸不跟着涨，窗口不会被它顶得收不小。
+  void centralTabScrollsWithoutHoldingTheWindow() {
+    m_win->resize(1600, 900);
+    QApplication::processEvents();
+    if (dock()->isVisible()) closePanel();
+    QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    // 拿图层树停靠栏把中央区挤窄；它原先没开着的话，出去时照原样收起来。
+    auto *side = m_win->findChild<QDockWidget *>("layerTreeDock");
+    QVERIFY2(side, "壳里有图层树停靠栏：拿它把中央区挤窄");
+    const bool sideWasVisible = side->isVisible();
+    const int sideWidth = side->width();
+    const auto restore = qScopeGuard([this, side, sideWasVisible, sideWidth] {
+      closePanel(); // 上面有一处没过也把面板收起来：留着会挡住后面的用例
+      if (sideWasVisible) m_win->resizeDocks({side}, {sideWidth}, Qt::Horizontal);
+      else side->close();
+      m_win->resize(1600, 900);
+    });
+    Q_UNUSED(restore)
+    if (!sideWasVisible) {
+      side->show();
+      side->raise();
+      QApplication::processEvents();
+    }
+
+    auto *dispatcher = m_win->commandDispatcher();
+    QVERIFY(dispatcher);
+    const auto open = [&] {
+      QString why;
+      QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {}, &why),
+               qPrintable(why));
+    };
+    // 工程刚打开时工作区会自己跳到看板页，排在后面的事件循环里，会把刚开的标签页盖过去：等它跳完；没露出来
+    // 就再点一次入口（用户也是这么做的）。
+    QTest::qWait(500);
+    open();
+    QTest::qWait(300);
+    if (!panel()->isVisible()) open();
+    QTRY_VERIFY(panel()->isVisible());
+    if (QTest::currentTestFailed()) return;
+    QVERIFY2(!dock()->isVisible(), "开着工程：面板进中央工作区");
+
+    auto *scroll = dockScrollArea();
+    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
+    QVERIFY(scroll && tabs);
+    const QSize windowMin = m_win->minimumSizeHint();
+    const auto state = [&](const QString &step) {
+      return QStringLiteral("%1：可视区 %2×%3 px，面板 %4×%5 px（最小 %6×%7 px），横向能滚 %8 px，纵向能滚 %9 px，"
+                            "主窗口 %10×%11 px（最小 %12×%13 px）")
+          .arg(step)
+          .arg(scroll->viewport()->width())
+          .arg(scroll->viewport()->height())
+          .arg(panel()->width())
+          .arg(panel()->height())
+          .arg(panel()->minimumSizeHint().width())
+          .arg(panel()->minimumSizeHint().height())
+          .arg(scroll->horizontalScrollBar()->maximum())
+          .arg(scroll->verticalScrollBar()->maximum())
+          .arg(m_win->width())
+          .arg(m_win->height())
+          .arg(m_win->minimumSizeHint().width())
+          .arg(m_win->minimumSizeHint().height());
+    };
+    // 窗口的最小尺寸不因为面板涨：上下排的页面再高、再宽，也是标签页里的事。
+    const auto windowNotHeld = [&](const QString &step) {
+      const QSize now = m_win->minimumSizeHint();
+      QVERIFY2(now.width() <= windowMin.width() && now.height() <= windowMin.height(), qPrintable(state(step)));
+    };
+    const auto setSideDock = [&](int width) {
+      m_win->resizeDocks({side}, {width}, Qt::Horizontal);
+      QTest::qWait(300);
+    };
+
+    tabs->setCurrentIndex(2);
+    QTest::qWait(300);
+    QVERIFY2(scroll->verticalScrollBar()->maximum() == 0,
+             qPrintable(state(QStringLiteral("宽标签页里的传输记录页：不带别页的高度"))));
+
+    setSideDock(700);
+    QVERIFY2(scroll->viewport()->width() < 980, qPrintable(state(QStringLiteral("中央标签页不到 980 宽"))));
+    QVERIFY2(panel()->minimumSizeHint().width() < 500, qPrintable(state(QStringLiteral("页面上下排"))));
+    QVERIFY2(scroll->horizontalScrollBar()->maximum() == 0, qPrintable(state(QStringLiteral("上下排之后放得下"))));
+    windowNotHeld(QStringLiteral("上下排之后"));
+    tabs->setCurrentIndex(2);
+    QTest::qWait(300);
+    QVERIFY2(scroll->verticalScrollBar()->maximum() == 0,
+             qPrintable(state(QStringLiteral("窄标签页里的传输记录页：不带别页的高度"))));
+
+    setSideDock(1400);
+    tabs->setCurrentIndex(0); // 下载页上下排，最小宽度二百九十多，比这时的标签页宽
+    QTest::qWait(300);
+    QVERIFY2(scroll->viewport()->width() < panel()->minimumSizeHint().width(),
+             qPrintable(state(QStringLiteral("标签页比面板的最小宽度还窄"))));
+    QVERIFY2(scroll->horizontalScrollBar()->maximum() > 0,
+             qPrintable(state(QStringLiteral("页面在标签页里横向滚"))));
+    windowNotHeld(QStringLiteral("标签页比面板的最小宽度还窄"));
+
+    m_win->resize(1600, 600);
+    QTest::qWait(300);
+    QCOMPARE(m_win->height(), 600); // 窗口照办：页面的高度没有顶到窗口的最小高度上
+    windowNotHeld(QStringLiteral("窗口压到 600 高"));
+    setSideDock(700);
+    tabs->setCurrentIndex(0);
+    QTest::qWait(300);
+    QVERIFY2(scroll->viewport()->width() < 980, qPrintable(state(QStringLiteral("600 高的窗口里，标签页不到 980 宽"))));
+    QVERIFY2(scroll->verticalScrollBar()->maximum() > 0,
+             qPrintable(state(QStringLiteral("又窄又矮的标签页：页面在标签页里上下滚"))));
+    QCOMPARE(m_win->height(), 600);
+    windowNotHeld(QStringLiteral("又窄又矮的标签页"));
   }
 
   // 开工程：编排拿到工程门面、目录、大地参考和工程坐标系，传输记录存储跟着打开；关工程都收回去。

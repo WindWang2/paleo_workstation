@@ -8,6 +8,8 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QProgressBar>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QStackedWidget>
 #include <QTabBar>
@@ -100,6 +102,8 @@ class TestVdbPanel : public QObject {
   Q_OBJECT
 private slots:
   void panelHasThreePagesAndWideLayout();
+  // 外面套着滚动区（停靠栏、中央标签页都是这样）：面板报给滚动区的高度只看当前页。
+  void inAScrollAreaTheHeightFollowsTheCurrentPage();
   void connectionBarReflectsState();
   void withoutProjectTheActionIsDisabledWithReason();
   void filtersDriveOneQuery();
@@ -452,6 +456,44 @@ void TestVdbPanel::synchronousValidationFailureDoesNotLeaveDialogBusy() {
   QVERIFY(!labelText(dialog, "vdbDialogError").isEmpty());
   dialog->close();
   QCoreApplication::processEvents();
+}
+
+// 外面套着滚动区（停靠栏、中央标签页都是这样）：滚动区按面板「这个宽度要多高」给它定高度。页面栈只摆当前页，
+// 这个高度、还有尺寸提示，都只能看当前页——不然矮的「传输记录」页带着上下排的下载、上传页的高度，底下空出
+// 一截，还出纵向滚动条。
+void TestVdbPanel::inAScrollAreaTheHeightFollowsTheCurrentPage() {
+  QScrollArea host; // 先建：滚动区收走面板，面板跟着它销毁
+  host.setWidgetResizable(true);
+  auto *panel = new VdbExchangePanel;
+  host.setWidget(panel);
+  host.resize(1200, 640);
+  host.show();
+  QTest::qWait(100);
+  auto *tabs = panel->findChild<QTabBar *>("vdbTabs");
+  auto *pages = panel->findChild<QStackedWidget *>("vdbPages");
+  QVERIFY(tabs && pages);
+  const auto state = [&](const QString &step) {
+    return QStringLiteral("%1：可视区 %2×%3 px，面板 %4×%5 px，按宽度要 %6 px 高，纵向能滚 %7 px")
+        .arg(step)
+        .arg(host.viewport()->width())
+        .arg(host.viewport()->height())
+        .arg(panel->width())
+        .arg(panel->height())
+        .arg(panel->heightForWidth(panel->width()))
+        .arg(host.verticalScrollBar()->maximum());
+  };
+  for (int index : {1, 0, 2}) { // 上传、下载页宽着停过（并排）再藏起来，最后停在传输记录页
+    tabs->setCurrentIndex(index);
+    QTest::qWait(150);
+    if (index != 2) continue;
+    auto *records = pages->currentWidget();
+    QVERIFY2(records->heightForWidth(records->width()) < host.viewport()->height(),
+             qPrintable(state(QStringLiteral("传输记录页自己不高"))));
+    QVERIFY2(host.verticalScrollBar()->maximum() == 0,
+             qPrintable(state(QStringLiteral("传输记录页不带别页的高度"))));
+    QVERIFY2(panel->height() <= host.viewport()->height(),
+             qPrintable(state(QStringLiteral("面板不比可视区高，底下不留空"))));
+  }
 }
 
 QTEST_MAIN(TestVdbPanel)

@@ -5,6 +5,7 @@
 #include "vdbuploadpage.h"
 #include "../paleotheme.h"
 
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMargins>
@@ -35,6 +36,45 @@ public:
     const QMargins frame = contentsMargins();
     return QSize(size.width() + frame.left() + frame.right(), size.height() + frame.top() + frame.bottom());
   }
+};
+
+// 页面栈放进面板布局的那个条目：尺寸提示、按宽度要多高，都只问当前页。QStackedWidget 自己的这几样取各页的最大值
+// （按宽度的高度更是直接问每一页，藏着的页也答）。面板外面套着滚动区（停靠栏、中央标签页都是这样），滚动区按
+// 面板「这个宽度要多高」给它定高度：矮的「传输记录」页要是带着上下排的下载、上传页的高度，底下会空出一截，
+// 还出纵向滚动条。
+class CurrentPageItem final : public QWidgetItem {
+public:
+  explicit CurrentPageItem(QStackedWidget *stack) : QWidgetItem(stack), m_stack(stack) {}
+
+  QSize sizeHint() const override { return ofPage(&QWidgetItem::sizeHint); }
+  QSize minimumSize() const override { return ofPage(&QWidgetItem::minimumSize); }
+  bool hasHeightForWidth() const override {
+    QWidget *page = m_stack->currentWidget();
+    return page ? QWidgetItem(page).hasHeightForWidth() : QWidgetItem::hasHeightForWidth();
+  }
+  int heightForWidth(int width) const override { return heightForWidthOf(&QWidgetItem::heightForWidth, width); }
+  int minimumHeightForWidth(int width) const override {
+    return heightForWidthOf(&QWidgetItem::minimumHeightForWidth, width);
+  }
+
+private:
+  // 拿当前页当一个普通控件问一遍，再加上页面栈自己的边框。
+  QSize ofPage(QSize (QWidgetItem::*query)() const) const {
+    QWidget *page = m_stack->currentWidget();
+    if (!page) return (this->*query)();
+    const QMargins frame = m_stack->contentsMargins();
+    return (QWidgetItem(page).*query)()
+         + QSize(frame.left() + frame.right(), frame.top() + frame.bottom());
+  }
+  int heightForWidthOf(int (QWidgetItem::*query)(int) const, int width) const {
+    QWidget *page = m_stack->currentWidget();
+    if (!page) return (this->*query)(width);
+    const QMargins frame = m_stack->contentsMargins();
+    const int height = (QWidgetItem(page).*query)(qMax(0, width - frame.left() - frame.right()));
+    return height < 0 ? height : height + frame.top() + frame.bottom();
+  }
+
+  QStackedWidget *m_stack;
 };
 
 } // namespace
@@ -70,14 +110,23 @@ VdbExchangePanel::VdbExchangePanel(QWidget *parent) : QWidget(parent) {
 
   m_pages = new CurrentPageStack(this);
   m_pages->setObjectName(QStringLiteral("vdbPages"));
-  connect(m_pages, &QStackedWidget::currentChanged, m_pages, &QWidget::updateGeometry);
   m_download = new VdbDownloadPage(m_pages);
   m_upload = new VdbUploadPage(m_pages);
   m_records = new VdbTransferRecordsPage(m_pages);
   m_pages->addWidget(m_download);
   m_pages->addWidget(m_upload);
   m_pages->addWidget(m_records);
-  outer->addWidget(m_pages, 1);
+  const int pagesRow = outer->count();
+  outer->addItem(new CurrentPageItem(m_pages)); // 不用 addWidget：那一条目按各页的最大值报尺寸
+  outer->setStretch(pagesRow, 1);
+
+  // 当前页换了、当前页自己要重排（并排 ⇄ 上下排、折行的文字变了）：面板对外的尺寸跟着变。外面只认面板这一声
+  // （滚动区按它重算滚动条），页面自己发的到不了那么远。
+  for (QWidget *page : QList<QWidget *>{m_download, m_upload, m_records}) page->installEventFilter(this);
+  connect(m_pages, &QStackedWidget::currentChanged, this, [this] {
+    m_pages->updateGeometry();
+    updateGeometry();
+  });
 
   connect(m_tabs, &QTabBar::currentChanged, m_pages, &QStackedWidget::setCurrentIndex);
   connect(m_tabs, &QTabBar::currentChanged, this, [this] { emit pageChanged(); });
@@ -89,6 +138,11 @@ VdbExchangePanel::VdbExchangePanel(QWidget *parent) : QWidget(parent) {
 void VdbExchangePanel::showEvent(QShowEvent *event) {
   QWidget::showEvent(event);
   emit shown();
+}
+
+bool VdbExchangePanel::eventFilter(QObject *watched, QEvent *event) {
+  if (event->type() == QEvent::LayoutRequest && m_pages && watched == m_pages->currentWidget()) updateGeometry();
+  return QWidget::eventFilter(watched, event);
 }
 
 void VdbExchangePanel::showDownloadPage() {

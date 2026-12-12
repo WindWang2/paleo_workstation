@@ -130,14 +130,23 @@ VoidResult WellAttachmentOps::setDepthAnchorResult(const QString &versionId,
   if (!m_catalog)
     return VoidResult::error(QStringLiteral("catalog_not_open"),
                              QStringLiteral("catalog not open"), context);
-  QString writeError;
-  const bool ok = st == DepthInputStatus::Clear
-      ? m_catalog->updateVersionExtra(versionId, QStringLiteral("depthMd"), {}, &writeError)
-      : m_catalog->updateVersionExtra(versionId, QStringLiteral("depthMd"), depth, &writeError);
-  if (!ok)
-    return VoidResult::error(QStringLiteral("depth_write_failed"),
-                             writeError.isEmpty() ? QStringLiteral("depth write failed") : writeError,
-                             context);
+  const auto writeResult = st == DepthInputStatus::Clear
+      ? m_catalog->updateVersionExtraResult(versionId, QStringLiteral("depthMd"), {})
+      : m_catalog->updateVersionExtraResult(versionId, QStringLiteral("depthMd"), depth);
+  if (!writeResult)
+  {
+    // 透传 catalog 写链的可恢复分类（not_found/write_rejected/save_failed…），
+    // 只补 depth 边界自己的输入态事实；不把底层错误重包成不可行动的宽码。
+    auto writeContext = writeResult.context();
+    writeContext.insert(QStringLiteral("versionId"), versionId);
+    writeContext.insert(QStringLiteral("inputStatus"), int(st));
+    // message 不是分类机制；仅在底层 save 通道给出空文案时保留批1 legacy
+    // 兜底，避免旧 shim 把空字符串呈现给用户。
+    const QString message = writeResult.message().isEmpty()
+        ? QStringLiteral("depth write failed")
+        : writeResult.message();
+    return VoidResult::error(writeResult.code(), message, writeContext);
+  }
   return VoidResult::ok(Unit{});
 }
 

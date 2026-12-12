@@ -26,6 +26,7 @@ class WellAttachmentOpsTests : public QObject
     void rejectionLeavesOutUntouched();
     void reasonTextIsNonEmptyForEveryRejection();
     void resultBoundaryKeepsStableCodesAndContext();
+    void resultBoundaryPassesCatalogWriteFailureThrough();
     void resultBoundaryWritesAndClearsAnchor();
 };
 
@@ -149,6 +150,63 @@ void WellAttachmentOpsTests::resultBoundaryKeepsStableCodesAndContext()
   QVERIFY(!noCatalog);
   QCOMPARE(noCatalog.code(), QStringLiteral("catalog_not_open"));
   QCOMPARE(status, paleo::DepthInputStatus::Ok);
+}
+
+void WellAttachmentOpsTests::resultBoundaryPassesCatalogWriteFailureThrough()
+{
+  QTemporaryDir dir;
+  DataCatalog catalog;
+  QString error;
+  QVERIFY(catalog.open(dir.path(), &error));
+
+  paleo::WellAttachmentOps ops(&catalog);
+  paleo::DepthInputStatus status = paleo::DepthInputStatus::Clear;
+  const auto missing = ops.setDepthAnchorResult(QStringLiteral("missing-version"),
+                                                QStringLiteral("100 m"), &status);
+  QVERIFY(!missing);
+  QCOMPARE(missing.code(), QStringLiteral("catalog_not_found"));
+  QCOMPARE(missing.context().value("operation").toString(),
+           QStringLiteral("updateVersionExtra"));
+  QCOMPARE(missing.context().value("versionId").toString(),
+           QStringLiteral("missing-version"));
+  QCOMPARE(missing.context().value("key").toString(), QStringLiteral("depthMd"));
+  QCOMPARE(missing.context().value("inputStatus").toInt(),
+           int(paleo::DepthInputStatus::Ok));
+  QCOMPARE(status, paleo::DepthInputStatus::Ok);
+
+  // legacy shim 仍只翻译 message；调用面控制流与文案保真不变。
+  QString legacyError;
+  status = paleo::DepthInputStatus::Clear;
+  QVERIFY(!ops.setDepthAnchor(QStringLiteral("missing-version"),
+                              QStringLiteral("100 m"), &status, &legacyError));
+  QCOMPARE(legacyError, missing.message());
+  QCOMPARE(status, paleo::DepthInputStatus::Ok);
+
+  CatalogAsset asset;
+  asset.id = QStringLiteral("attachment");
+  asset.type = QStringLiteral("well_image");
+  QVERIFY(catalog.addAsset(asset, &error));
+  CatalogVersion version;
+  version.id = QStringLiteral("attachment-v1");
+  version.assetId = asset.id;
+  version.stage = QStringLiteral("RAW");
+  version.path = QStringLiteral("attachment.png");
+  QVERIFY(catalog.addVersion(version, &error));
+
+  // 锁降级是调用方最需要结构化恢复事实的路径：不能重包装成 depth 宽码，
+  // rejection=locked_read_only 必须原样到达 depth 边界。
+  catalog.setLockedReadOnly(true);
+  const auto locked = ops.setDepthAnchorResult(version.id, QStringLiteral("100 m"), &status);
+  QVERIFY(!locked);
+  QCOMPARE(locked.code(), QStringLiteral("catalog_write_rejected"));
+  QCOMPARE(locked.context().value("rejection").toString(),
+           QStringLiteral("locked_read_only"));
+  QCOMPARE(locked.context().value("operation").toString(),
+           QStringLiteral("updateVersionExtra"));
+  QCOMPARE(locked.context().value("inputStatus").toInt(),
+           int(paleo::DepthInputStatus::Ok));
+  QVERIFY(!catalog.versionById(version.id).extra.contains(QStringLiteral("depthMd")));
+  catalog.setLockedReadOnly(false);
 }
 
 void WellAttachmentOpsTests::resultBoundaryWritesAndClearsAnchor()

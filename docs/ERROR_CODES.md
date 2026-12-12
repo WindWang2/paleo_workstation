@@ -64,19 +64,27 @@
 持久化；最外层 `endBatch()`/`flush()` 的提交结果仍在批次边界返回（该边界
 的 Result 化不在 #982 批2 范围）。
 
-## depth anchor 示范边界（#982 批1；全部 `internal`）
+## depth anchor 示范边界（#982 批1/批3；全部 `internal`）
 
-适用接口：`paleo::WellAttachmentOps::setDepthAnchorResult`。该边界在批2
-仍消费 catalog 旧 shim（workflow 调用面迁移因本批范围约束递延）；因此
-catalog 写失败目前仍包成 `depth_write_failed`，尚未向外传播 catalog 写链
-原始 code/context。
+适用接口：`paleo::WellAttachmentOps::setDepthAnchorResult`。批3 起该边界
+直接消费 `DataCatalog::updateVersionExtraResult`：输入解析失败仍使用 depth
+域码；catalog 写失败**透传 catalog 写链原始 code/context**（message 随行
+底层诊断，仅底层为空时保留 `depth write failed` 兜底），并补
+`versionId` 与 `inputStatus` 两个 depth 边界事实（catalog 本来已携带
+`operation=updateVersionExtra`、`key=depthMd` 等写操作事实）。因此调用方
+可以按 `catalog_write_rejected` 的 `rejection`、`catalog_not_found`、
+`catalog_conflict`、`catalog_save_failed` 等分类恢复，不再面对不可行动的
+depth 宽包装码。
 
 | code | 语义 | 典型 context 键 | 引入 |
 |---|---|---|---|
 | `depth_not_finite` | 输入不能解析为有限深度数值。 | `versionId`、`inputStatus` | #982 批1 |
 | `depth_non_positive` | 输入是数值但 ≤ 0；测深不接受非正数。 | `versionId`、`inputStatus` | #982 批1 |
 | `depth_bad_unit` | 输入带非 m/米 单位后缀；该边界固定米，不换算不猜。 | `versionId`、`inputStatus` | #982 批1 |
-| `depth_write_failed` | 解析已通过，但 catalog 深度写入失败；`message` 是底层 catalog 文案。 | `versionId`、`inputStatus` | #982 批1 |
+
+批1 曾使用 `depth_write_failed` 包装解析通过后的全部 catalog 写失败；该
+internal 码在批3随唯一生产边界迁移退役，当前不再产生。保留此说明仅为
+迁移史可查；新消费方不得再等待或分支该码。
 
 `inputStatus` 当前是 `DepthInputStatus` 的 int 值。它是 internal context；
 消费方如需展示原因，必须继续走 `WellAttachmentOps::reasonText()`/结构化

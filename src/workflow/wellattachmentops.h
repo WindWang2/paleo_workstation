@@ -62,9 +62,9 @@ class WellAttachmentOps
     bool setDepthAnchor(const QString &versionId, const QString &text,
                         DepthInputStatus *status = nullptr,
                         QString *error = nullptr);
-    // #982：同一写入的结构化边界。code 稳定（depth_not_finite /
-    // depth_non_positive / depth_bad_unit / catalog_not_open /
-    // depth_write_failed），context 保留 versionId 与 inputStatus。
+    // #982：同一写入的结构化边界。输入解析失败 code 稳定（depth_not_finite /
+    // depth_non_positive / depth_bad_unit）；无 catalog 是 catalog_not_open；
+    // 落库失败透传 catalog 写链 code/context，并补 versionId 与 inputStatus。
     VoidResult setDepthAnchorResult(const QString &versionId, const QString &text,
                                     DepthInputStatus *status = nullptr);
 

@@ -137,7 +137,8 @@ target_sources(paleo_app PRIVATE src/app/vdbwiring.cpp)
 # 主窗成员函数只能定义在主窗所在的 paleo_ui：挂子库会成环（主库 PUBLIC 链 paleo_ui_vdb）。
 target_sources(paleo_ui PRIVATE src/ui/paleomainwindow_vdb.cpp) # paleo_ui_source_reason: 主窗成员函数，主窗在主库
 # 真实壳上的装配回归：AppContext + PaleoMainWindow + 产品的装配函数，不替换任何落点。
-add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_workflow_vdb paleo_services_vdb)
+# PR-D Task 6：上传的端到端验收要数平台侧收到了几份（只读打开模拟器的状态库，同网关契约测试）。
+add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_workflow_vdb paleo_services_vdb Qt6::Sql)
 # 最后两个用例对着仓库钉住的模拟器下载（Plan C Task 7 行为验收的无头版）；缺模拟器明确失败（设计 §9）。
 target_compile_definitions(tst_vdbshellwiring PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")

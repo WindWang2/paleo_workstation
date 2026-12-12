@@ -3,8 +3,8 @@
 // 在真实的 AppContext + PaleoMainWindow 壳上跑产品的装配函数 installVdbExchange
 // （app/vdbwiring.cpp）和 attachVdbExchange（ui/paleomainwindow_vdb.cpp），不替换任何落点：
 // 装一遍就够、入口默认不露、命令打得开面板、开工程时传输记录存储先于编排打开（存储开不出来的工程
-// 不交给编排）、定位落到数据页。最后两个用例对着仓库钉住的本机模拟器下载（Task 7 行为验收第 4、5、7 行
-// 的无头版）。
+// 不交给编排）、定位落到数据页。最后五个用例对着仓库钉住的本机模拟器收发：两个下载（PR-C Task 7 行为
+// 验收第 4、5、7 行的无头版），三个上传往返（PR-D Task 6 行为验收第 1-5、7 行的无头版）。
 // 壳的搭法照 tst_shell_projectlifecycle；「产品装配与测试同源」的口径照 tst_aiwiring。
 #include <QAction>
 #include <QApplication>
@@ -43,9 +43,19 @@
 #include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/vdb/vdbdownloadpage.h"
 #include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbprojectpicker.h"
+#include "../src/ui/vdb/vdbtransferspage.h"
+#include "../src/ui/vdb/vdbuploadpage.h"
 #include "../src/workflow/commanddispatcher.h"
 #include "../src/workflow/vdbexchangeworkflow.h"
 #include "support/vdbsimulatorfixture.h"
+
+#include <QLineEdit>
+#include <QScopeGuard>
+#include <QSqlDatabase>
+#include <QSqlQuery>
+#include <QTabBar>
+#include <QTreeWidget>
 
 using namespace paleo::vdb;
 
@@ -80,6 +90,51 @@ QString outcomeText(const QVector<VdbDownloadResult> &results) {
     out << QStringLiteral("%1 %2 %3").arg(row.resourceId, row.errorType, row.message);
   return out.join(QLatin1Char('\n'));
 }
+
+// 任务服务里的 VDB 上传任务（每一趟上传登记一个，标题相同；做完的也留在服务里）。
+QVector<PaleoTask *> vdbUploadTasks(PaleoTaskService *tasks) {
+  QVector<PaleoTask *> out;
+  for (PaleoTask *task : tasks->tasks())
+    if (task->title() == QStringLiteral("VDB 上传")) out.append(task);
+  return out;
+}
+
+QString uploadOutcomeText(const QVector<VdbUploadResult> &results) {
+  QStringList out;
+  for (const auto &row : results)
+    out << QStringLiteral("%1 %2 %3 %4")
+               .arg(row.resourceName, row.resourceId, row.errorType, row.message);
+  return out.join(QLatin1Char('\n'));
+}
+
+// 工程选择里这一条能不能勾（置灰的条目连“可勾选”一并去掉了）。
+bool pickable(const QTreeWidgetItem *item) { return item->flags() & Qt::ItemIsUserCheckable; }
+
+// 模拟器状态库里数一个数（同网关契约测试）：只读打开，用完即撤连接。
+int simulatorCount(const paleo::vdb::test::Simulator &simulator, const QString &sql, const QVariant &argument) {
+  static int connection = 0;
+  const QString name = QStringLiteral("vdb_shell_simulator_probe_%1").arg(++connection);
+  int count = -1;
+  {
+    QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), name);
+    db.setDatabaseName(simulator.stateDatabase());
+    db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY"));
+    if (db.open()) {
+      QSqlQuery pragma(db);
+      pragma.exec(QStringLiteral("PRAGMA busy_timeout = 8000"));
+      QSqlQuery query(db);
+      query.prepare(sql);
+      query.addBindValue(argument);
+      if (query.exec() && query.next()) count = query.value(0).toInt();
+    }
+    db.close();
+  }
+  QSqlDatabase::removeDatabase(name);
+  return count;
+}
+
+// 模拟器状态库里一个资源收到的上传提交次数（direction 是 up）。
+const QString kUploadLogs = QStringLiteral("SELECT COUNT(*) FROM logs WHERE resource=? AND direction='up'");
 
 // 此刻活着的消息框数量：连不上平台只许把原因写在连接条上（设计 §8）。
 int messageBoxes() {
@@ -283,10 +338,187 @@ private:
     QTRY_COMPARE_WITH_TIMEOUT(round->count, 1, 300000);
   }
 
-  // 这两个用例排在最后：出去时把模拟器的连接和上次的筛选从应用设置里清掉，面板收起。
+  // 对着模拟器的用例排在最后：出去时把模拟器的连接和上次的筛选从应用设置里清掉，面板收起。上一个用例
+  // 半路断言失败时开着的工程选择会留到这一个来（它挂在面板下），先收掉。
   void forgetSimulator() {
     clearVdbSettings();
+    const auto open = pickers();
+    for (VdbProjectPicker *picker : open) picker->close();
+    collectDialogs();
     closePanel();
+  }
+
+  // ---- 上传的端到端（PR-D Task 6，接在两个下载用例后面）----
+  static QVector<VdbProjectPicker *> pickers() {
+    QVector<VdbProjectPicker *> out;
+    for (QWidget *w : QApplication::topLevelWidgets())
+      if (auto *picker = qobject_cast<VdbProjectPicker *>(w)) out.append(picker);
+    return out;
+  }
+
+  // 关掉的对话框当场收走（带 WA_DeleteOnClose，关了之后排一次延迟删除）。
+  static void collectDialogs() { QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); }
+
+  // 面板切到上传页，等到能点“从项目添加”（连上了、开着工程、没有传输在途）。
+  void showUploadPage() {
+    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
+    QVERIFY(tabs);
+    tabs->setCurrentIndex(1);
+    QTRY_VERIFY_WITH_TIMEOUT(panel()->uploadPage()->findChild<QPushButton *>("vdbAddButton")->isEnabled(), 10000);
+  }
+
+  // 点“从项目添加”，等工程选择开出来；开不出来返回空。
+  VdbProjectPicker *openPicker() {
+    auto *add = panel()->uploadPage()->findChild<QPushButton *>("vdbAddButton");
+    if (!add || !add->isEnabled()) return nullptr;
+    const int before = pickers().size();
+    add->click();
+    for (int waited = 0; pickers().size() == before && waited < 10000; waited += 50) QTest::qWait(50);
+    return pickers().size() > before ? pickers().last() : nullptr;
+  }
+
+  // 关掉工程选择。
+  void dismissPicker(VdbProjectPicker *picker) {
+    picker->reject();
+    collectDialogs();
+  }
+
+  // 在工程选择里勾上这口井的第 index 类数据（0 井头、1 分层、2 井斜、3 时深、4 测井），点“添加”。
+  // 返回清单新添的条数；-1 = 没开出来，或工程选择里不是恰好一口井。
+  int pickDataset(int index) {
+    VdbProjectPicker *picker = openPicker();
+    if (!picker) return -1;
+    auto *tree = picker->findChild<QTreeWidget *>("vdbPickerTree");
+    if (!tree || tree->topLevelItemCount() != 1) {
+      dismissPicker(picker);
+      return -1;
+    }
+    const int before = int(panel()->uploadPage()->items().size());
+    tree->topLevelItem(0)->child(index)->setCheckState(0, Qt::Checked);
+    picker->findChild<QPushButton *>("vdbPickerAccept")->click();
+    for (int waited = 0; int(panel()->uploadPage()->items().size()) == before && waited < 10000; waited += 50)
+      QTest::qWait(50);
+    collectDialogs();
+    return int(panel()->uploadPage()->items().size()) - before;
+  }
+
+  // 清单里的分层行：数据集是 VDB_3 的那一行；没有返回 -1。
+  int stratificationRow() const {
+    const auto items = panel()->uploadPage()->items();
+    for (int row = 0; row < items.size(); ++row)
+      if (items.at(row).dataset == QLatin1String("VDB_3")) return row;
+    return -1;
+  }
+
+  // 清单里的分层缺层底时补填一个层底 MD（比哪一层都深），主按钮随之可用。
+  void fillBottomMd() {
+    auto *page = panel()->uploadPage();
+    const int row = stratificationRow();
+    QVERIFY(row >= 0);
+    page->findChild<QTableWidget *>("vdbUploadTable")->selectRow(row);
+    page->findChild<QLineEdit *>("vdbBottomMd")->setText(QStringLiteral("5000"));
+    page->findChild<QPushButton *>("vdbApplyButton")->click();
+    QVERIFY(page->findChild<QPushButton *>("vdbSubmitButton")->isEnabled());
+  }
+
+  // 把模拟器的第一口井（五类齐全）下载进一个新工程：自己的工程目录（传输记录存在工程里），连上模拟器，
+  // 唤出面板，下载五类并全部导入。回来时面板停在下载页。
+  void importOneWell(const paleo::vdb::test::Simulator &simulator, const char *folder) {
+    QDir dir(m_dir.filePath(QString::fromLatin1(folder)));
+    QVERIFY(dir.mkpath("."));
+    m_project = dir.filePath(QStringLiteral("vdb-upload.qgz"));
+    QVERIFY2(createProjectAt(m_project), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    auto *wf = workflow();
+    QVERIFY(wf && wf->hasProject() && wf->store()->isOpen());
+    connectToSimulator(simulator);
+    openPanelWithResources();
+    pinFirstWell();
+    if (QTest::currentTestFailed()) return;
+    auto round = std::make_shared<DownloadRound>();
+    downloadSelected(round);
+    if (QTest::currentTestFailed()) return;
+    QCOMPARE(round->results.size(), 5);
+    for (const auto &row : round->results)
+      QVERIFY2(row.outcome == VdbDownloadOutcome::Imported, qPrintable(outcomeText(round->results)));
+    QCOMPARE(int(wf->store()->records().size()), 5);
+  }
+
+  // 关掉再打开工程：工程从数据收养大地参考之后井位才算得出经纬度，井头、分层才能传。重开后重新唤出面板
+  // 并切到上传页。
+  void reopenProjectAndShowUploadPage() {
+    auto *wf = workflow();
+    m_ctx->closeProject();
+    QSignalSpy opened(m_ctx->projectSvc(), &QgisProjectService::openFinished);
+    QVERIFY(m_win->openPath(m_project));
+    QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 60000);
+    QVERIFY(opened.first().first().toBool());
+    QVERIFY(wf->hasProject() && wf->store()->isOpen() && wf->projectHasGeoreference());
+    openPanelWithResources();
+    if (QTest::currentTestFailed()) return;
+    showUploadPage();
+  }
+
+  // 这一趟上传的观察点。
+  struct UploadRound {
+    QVector<VdbUploadResult> results;
+    int count = 0;
+  };
+
+  // 点“提交”，等这一趟的结果。页面里的确认换成立刻应答的（产品里是模态确认框）。点完先做 afterClick
+  // （要赶在传输里头的观察放这里；里面别用 QTest 的断言宏）。
+  void submitUpload(const std::shared_ptr<UploadRound> &round, const std::function<void()> &afterClick = {}) {
+    panel()->uploadPage()->setConfirm([](const QString &, const QString &) { return true; });
+    const auto connection =
+        connect(workflow(), &VdbExchangeWorkflow::uploadFinished, this,
+                [round](qint64, const QVector<VdbUploadResult> &rows) {
+                  round->results = rows;
+                  ++round->count;
+                });
+    const auto disconnect = qScopeGuard([connection] { QObject::disconnect(connection); });
+    auto *button = panel()->uploadPage()->findChild<QPushButton *>("vdbSubmitButton");
+    QVERIFY(button && button->isEnabled());
+    button->click();
+    if (afterClick) afterClick();
+    QTRY_COMPARE_WITH_TIMEOUT(round->count, 1, 300000);
+  }
+
+  // 当前工程的上传记录，按登记次序。
+  QVector<VdbTransferRecord> uploadRecords() const {
+    QVector<VdbTransferRecord> out;
+    for (const auto &record : workflow()->store()->records())
+      if (record.direction == VdbDirection::Upload) out.append(record);
+    return out;
+  }
+
+  // 记录页的表，只列上传记录。列：时间、方向、数据名称、数据集、对象、阶段、错误、操作。
+  QTableWidget *uploadRecordsTable() {
+    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
+    auto *direction = panel()->recordsPage()->findChild<QComboBox *>("vdbRecordsDirection");
+    if (!tabs || !direction) return nullptr;
+    tabs->setCurrentIndex(2);
+    direction->setCurrentIndex(2); // 全部、下载、上传
+    return panel()->recordsPage()->findChild<QTableWidget *>("vdbTransferTable");
+  }
+
+  // 某一行“操作”格里的按钮文字，排好序。
+  static QStringList rowButtons(QTableWidget *table, int row) {
+    QStringList out;
+    if (QWidget *cell = table->cellWidget(row, table->columnCount() - 1))
+      for (QPushButton *button : cell->findChildren<QPushButton *>()) out << button->text();
+    out.sort();
+    return out;
+  }
+
+  // 点某一行“操作”格里带这个文字的按钮。
+  static bool clickRowButton(QTableWidget *table, int row, const QString &text) {
+    QWidget *cell = table->cellWidget(row, table->columnCount() - 1);
+    if (!cell) return false;
+    for (QPushButton *button : cell->findChildren<QPushButton *>())
+      if (button->text() == text) {
+        button->click();
+        return true;
+      }
+    return false;
   }
 
 private slots:
@@ -722,6 +954,298 @@ private slots:
     QCOMPARE(added.size(), 1);
     QVERIFY(added.first());
     QCOMPARE(added.first()->state(), PaleoTask::State::Succeeded);
+    forgetSimulator();
+  }
+
+  // 行为验收第 1-4 行（PR-D Task 6）的无头版：真实壳、产品的装配与接线、仓库钉住的本机模拟器。先把一口
+  // 五类齐全的井下载进工程，再从上传页传回去。
+  // - 第 2 行：工程还没有大地参考时井位算不出经纬度——井头、分层在工程选择里置灰并写明原因，其余三类可勾。
+  // - 第 3 行：重开工程后五类都能传；最深的一层没有层底 MD——清单里标红点名，主按钮禁用并写原因；补填后能提交。
+  // - 第 4 行：确认框里点取消不上传，清单还在。
+  // - 第 1 行：确认之后五条全部“上传成功”，出站暂存清掉，平台侧五个资源各收到一次提交，记录页和页签计数跟上。
+  void uploadsOneWellBackToTheSimulator() {
+    paleo::vdb::test::Simulator::requireAvailable();
+    if (QTest::currentTestFailed()) return;
+    paleo::vdb::test::Simulator simulator;
+    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    forgetSimulator(); // 上一个用例记下的筛选不带到这一个来
+    auto *wf = workflow();
+    auto *page = panel()->uploadPage();
+    auto *tasks = m_ctx->taskSvc();
+    QVERIFY(tasks);
+    const auto earlier = vdbUploadTasks(tasks);
+    const auto addedTasks = [tasks, &earlier] {
+      QVector<PaleoTask *> out;
+      for (PaleoTask *task : vdbUploadTasks(tasks))
+        if (!earlier.contains(task)) out.append(task);
+      return out;
+    };
+
+    importOneWell(simulator, "simulator-upload");
+    if (QTest::currentTestFailed()) return;
+    QVERIFY(!wf->projectHasGeoreference());
+    showUploadPage();
+    if (QTest::currentTestFailed()) return;
+
+    // 第 2 行：没有经纬度的井。工程选择里这一口井下面五类按井头、分层、井斜、时深、测井排。
+    VdbProjectPicker *picker = openPicker();
+    QVERIFY2(picker, qPrintable(panelState()));
+    auto *tree = picker->findChild<QTreeWidget *>("vdbPickerTree");
+    QVERIFY(tree);
+    QCOMPARE(tree->topLevelItemCount(), 1);
+    QTreeWidgetItem *well = tree->topLevelItem(0);
+    QCOMPARE(well->childCount(), 5);
+    QVERIFY(!pickable(well->child(0)) && !pickable(well->child(1)));
+    QVERIFY2(well->child(0)->text(1).contains(QStringLiteral("缺经纬度")), qPrintable(well->child(0)->text(1)));
+    QVERIFY2(well->child(1)->text(1).contains(QStringLiteral("缺经纬度")), qPrintable(well->child(1)->text(1)));
+    for (int index = 2; index < 5; ++index)
+      QVERIFY2(pickable(well->child(index)), qPrintable(well->child(index)->text(1)));
+    dismissPicker(picker); // 点了“添加”对话框就销毁：上面几个指针从此失效
+    QVERIFY(page->items().isEmpty());
+
+    reopenProjectAndShowUploadPage();
+    if (QTest::currentTestFailed()) return;
+
+    // 第 3 行：重开之后五类都能传。勾整口井。
+    picker = openPicker();
+    QVERIFY2(picker, qPrintable(panelState()));
+    tree = picker->findChild<QTreeWidget *>("vdbPickerTree");
+    QVERIFY(tree);
+    QCOMPARE(tree->topLevelItemCount(), 1);
+    well = tree->topLevelItem(0);
+    QCOMPARE(well->childCount(), 5);
+    for (int index = 0; index < 5; ++index)
+      QVERIFY2(pickable(well->child(index)), qPrintable(well->child(index)->text(1)));
+    well->setCheckState(0, Qt::Checked);
+    picker->findChild<QPushButton *>("vdbPickerAccept")->click();
+    QTRY_COMPARE_WITH_TIMEOUT(int(page->items().size()), 5, 10000);
+    collectDialogs();
+
+    // 最深的一层没有层底：状态格（第 7 列）标红点名，主按钮禁用并写原因，清单下面也列出来。
+    auto *list = page->findChild<QTableWidget *>("vdbUploadTable");
+    auto *submit = page->findChild<QPushButton *>("vdbSubmitButton");
+    auto *blocker = page->findChild<QLabel *>("vdbUploadBlocker");
+    QVERIFY(list && submit && blocker);
+    QCOMPARE(list->rowCount(), 5);
+    const int strat = stratificationRow();
+    QVERIFY(strat >= 0);
+    const QStringList missing = page->items().at(strat).unfilledLayers;
+    QVERIFY(!missing.isEmpty());
+    QCOMPARE(list->item(strat, 6)->text(), QStringLiteral("缺层底 MD"));
+    QVERIFY2(list->item(strat, 6)->toolTip().contains(missing.first()),
+             qPrintable(list->item(strat, 6)->toolTip()));
+    QVERIFY(!submit->isEnabled());
+    QVERIFY2(submit->toolTip().contains(QStringLiteral("缺层底 MD")), qPrintable(submit->toolTip()));
+    QVERIFY2(blocker->text().contains(missing.first()), qPrintable(blocker->text()));
+    for (int row = 0; row < list->rowCount(); ++row)
+      if (row != strat) QCOMPARE(list->item(row, 6)->text(), QStringLiteral("待上传"));
+
+    // 补填层底之后能提交。
+    fillBottomMd();
+    if (QTest::currentTestFailed()) return;
+    QCOMPARE(list->item(strat, 6)->text(), QStringLiteral("待上传"));
+    QVERIFY(submit->isEnabled());
+
+    // 第 4 行：确认框里点取消——不上传：没有任务、没有上传记录，清单还在，还能再点。
+    auto asked = std::make_shared<int>(0);
+    page->setConfirm([asked](const QString &, const QString &) {
+      ++*asked;
+      return false;
+    });
+    submit->click();
+    QCOMPARE(*asked, 1);
+    QVERIFY(!wf->uploadBusy());
+    QTest::qWait(500);
+    QVERIFY(uploadRecords().isEmpty());
+    QCOMPARE(int(addedTasks().size()), 0);
+    QCOMPARE(int(page->items().size()), 5);
+    QVERIFY(submit->isEnabled());
+
+    // 第 1 行：确认之后五条全部上传成功。
+    auto round = std::make_shared<UploadRound>();
+    submitUpload(round);
+    if (QTest::currentTestFailed()) return;
+    QCOMPARE(round->results.size(), 5);
+    for (const auto &row : round->results)
+      QVERIFY2(row.outcome == VdbUploadOutcome::Succeeded, qPrintable(uploadOutcomeText(round->results)));
+    QVERIFY(page->items().isEmpty()); // 一趟结束清单清空，留一句结果
+    const QString summary = page->findChild<QLabel *>("vdbUploadSummary")->text();
+    QVERIFY2(summary.contains(QStringLiteral("已上传 5 项")), qPrintable(summary));
+
+    // 记录：五条上传成功，出站暂存清掉，平台给了资源号。
+    const auto records = uploadRecords();
+    QCOMPARE(records.size(), 5);
+    QStringList datasets;
+    for (const auto &record : records) {
+      QVERIFY(record.direction == VdbDirection::Upload);
+      QVERIFY2(record.stage == VdbTransferStage::UploadSucceeded, qPrintable(record.errorText));
+      QVERIFY2(record.stagingPath.isEmpty(), qPrintable(record.stagingPath));
+      QVERIFY2(!record.resourceId.isEmpty(), qPrintable(record.resourceName));
+      datasets << record.typeCode;
+    }
+    datasets.sort();
+    const QStringList five{"VDB_1", "VDB_16", "VDB_3", "VDB_4", "VDB_5"};
+    QCOMPARE(datasets, five);
+    // 任务：这一趟登记了一条，走到成功。
+    const auto added = addedTasks();
+    QCOMPARE(int(added.size()), 1);
+    QVERIFY(added.first());
+    // 任务的终态排在下一次事件循环才落下（finishExternal 是排队调用）：等它。
+    QTRY_COMPARE_WITH_TIMEOUT(added.first()->state(), PaleoTask::State::Succeeded, 10000);
+    // 平台侧：五个资源各收到一次提交（从模拟器的状态库里数）。
+    for (const auto &record : records)
+      QTRY_COMPARE_WITH_TIMEOUT(simulatorCount(simulator, kUploadLogs, record.resourceId), 1, 10000);
+
+    // 记录页：五条上传记录“上传成功”，成功的记录没有操作；页签计数是下载、上传合计。
+    auto *history = uploadRecordsTable();
+    QVERIFY(history);
+    QTRY_COMPARE_WITH_TIMEOUT(history->rowCount(), 5, 10000);
+    for (int row = 0; row < history->rowCount(); ++row) {
+      QCOMPARE(history->item(row, 1)->text(), QStringLiteral("上传"));
+      QCOMPARE(history->item(row, 5)->text(), QStringLiteral("上传成功"));
+      QVERIFY(rowButtons(history, row).isEmpty());
+    }
+    QCOMPARE(panel()->findChild<QTabBar *>("vdbTabs")->tabText(2), QStringLiteral("传输记录 (10)"));
+    forgetSimulator();
+  }
+
+  // 行为验收第 5 行（PR-D Task 6）的无头版：提交在平台上落了库、应答丢了（模拟器 --lose-first-submit-reply）。
+  // 记录停在“待复核”，不自动重发——平台上这一份只有一次提交；作业结束，没有在途的任务；记录页这一行给两个
+  // 核对按钮，点了都先确认。确认“平台已收到”之后记为上传成功：不再提交，也没有新任务。
+  void lostSubmitReplyLeavesTheRecordForReview() {
+    paleo::vdb::test::Simulator::requireAvailable();
+    if (QTest::currentTestFailed()) return;
+    paleo::vdb::test::Simulator simulator;
+    QVERIFY2(simulator.start({"--lose-first-submit-reply"}), qPrintable(simulator.failure()));
+    forgetSimulator();
+    auto *wf = workflow();
+    auto *page = panel()->uploadPage();
+    auto *tasks = m_ctx->taskSvc();
+    QVERIFY(tasks);
+    const auto earlier = vdbUploadTasks(tasks);
+    importOneWell(simulator, "simulator-lost");
+    if (QTest::currentTestFailed()) return;
+    reopenProjectAndShowUploadPage();
+    if (QTest::currentTestFailed()) return;
+    // 只传井斜：工程选择里这口井的第 3 条。
+    QCOMPARE(pickDataset(2), 1);
+    QCOMPARE(int(page->items().size()), 1);
+
+    auto round = std::make_shared<UploadRound>();
+    submitUpload(round);
+    if (QTest::currentTestFailed()) return;
+    QCOMPARE(round->results.size(), 1);
+    const auto result = round->results.first();
+    QVERIFY2(result.outcome == VdbUploadOutcome::NeedsReview, qPrintable(uploadOutcomeText(round->results)));
+    // 记录停在待复核，作业已经结束。
+    const auto records = uploadRecords();
+    QCOMPARE(records.size(), 1);
+    const auto record = records.first();
+    QCOMPARE(record.typeCode, QStringLiteral("VDB_4"));
+    QVERIFY(record.stage == VdbTransferStage::NeedsReview);
+    QCOMPARE(result.transferId, record.id);
+    QVERIFY2(!record.resourceId.isEmpty(), qPrintable(record.resourceName));
+    QVERIFY(!wf->uploadBusy());
+    QCOMPARE(wf->jobOfTransfer(record.id), qint64(0));
+    QVector<PaleoTask *> added;
+    for (PaleoTask *task : vdbUploadTasks(tasks))
+      if (!earlier.contains(task)) added.append(task);
+    QCOMPARE(added.size(), 1);
+    // 平台侧：这一份只提交过一次（审计行在应答掐断之后才写，等它出现），之后不自动重发。
+    QTRY_COMPARE_WITH_TIMEOUT(simulatorCount(simulator, kUploadLogs, record.resourceId), 1, 10000);
+    QTest::qWait(1500);
+    QCOMPARE(simulatorCount(simulator, kUploadLogs, record.resourceId), 1);
+
+    // 记录页：这一行“待复核”，两个核对按钮。
+    auto *history = uploadRecordsTable();
+    QVERIFY(history);
+    QTRY_COMPARE_WITH_TIMEOUT(history->rowCount(), 1, 10000);
+    QCOMPARE(history->item(0, 5)->text(), QStringLiteral("待复核"));
+    // rowButtons 返回排好序的。
+    QStringList expected{"确认平台已收到，标记完成", "确认平台未收到，重新提交"};
+    QTRY_COMPARE_WITH_TIMEOUT(rowButtons(history, 0), expected, 10000);
+
+    // 核对前先确认：点了取消不动记录。
+    auto asked = std::make_shared<int>(0);
+    panel()->recordsPage()->setConfirm([asked](const QString &, const QString &) {
+      ++*asked;
+      return false;
+    });
+    QVERIFY(clickRowButton(history, 0, QStringLiteral("确认平台已收到，标记完成")));
+    QCOMPARE(*asked, 1);
+    QVERIFY(uploadRecords().first().stage == VdbTransferStage::NeedsReview);
+    QVERIFY(!wf->uploadBusy());
+
+    // 确认“平台已收到”：记为上传成功；没有再提交，也没有新任务。
+    panel()->recordsPage()->setConfirm([](const QString &, const QString &) { return true; });
+    QVERIFY(clickRowButton(history, 0, QStringLiteral("确认平台已收到，标记完成")));
+    QTRY_VERIFY_WITH_TIMEOUT(uploadRecords().first().stage == VdbTransferStage::UploadSucceeded, 10000);
+    QVERIFY(!wf->uploadBusy());
+    QCOMPARE(simulatorCount(simulator, kUploadLogs, record.resourceId), 1);
+    added.clear();
+    for (PaleoTask *task : vdbUploadTasks(tasks))
+      if (!earlier.contains(task)) added.append(task);
+    QCOMPARE(added.size(), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(rowButtons(history, 0).isEmpty(), 10000);
+    QCOMPARE(history->item(0, 5)->text(), QStringLiteral("上传成功"));
+    forgetSimulator();
+  }
+
+  // 行为验收第 7 行（PR-D Task 6）的无头版：上传传输中关闭面板。面板只是视图，作业在编排里——关掉它上传
+  // 照跑，五条全部成功，面板不会被重新打开，任务走到成功。
+  void closingThePanelDuringAnUploadDoesNotStopIt() {
+    paleo::vdb::test::Simulator::requireAvailable();
+    if (QTest::currentTestFailed()) return;
+    paleo::vdb::test::Simulator simulator;
+    QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+    forgetSimulator();
+    auto *page = panel()->uploadPage();
+    auto *tasks = m_ctx->taskSvc();
+    QVERIFY(tasks);
+    const auto earlier = vdbUploadTasks(tasks);
+    importOneWell(simulator, "simulator-inflight-upload");
+    if (QTest::currentTestFailed()) return;
+    reopenProjectAndShowUploadPage();
+    if (QTest::currentTestFailed()) return;
+    // 勾整口井，补上层底。
+    VdbProjectPicker *picker = openPicker();
+    QVERIFY2(picker, qPrintable(panelState()));
+    auto *tree = picker->findChild<QTreeWidget *>("vdbPickerTree");
+    QVERIFY(tree);
+    QCOMPARE(tree->topLevelItemCount(), 1);
+    tree->topLevelItem(0)->setCheckState(0, Qt::Checked);
+    picker->findChild<QPushButton *>("vdbPickerAccept")->click();
+    QTRY_COMPARE_WITH_TIMEOUT(int(page->items().size()), 5, 10000);
+    collectDialogs();
+    fillBottomMd();
+    if (QTest::currentTestFailed()) return;
+
+    QVector<PaleoTask *> added;
+    auto round = std::make_shared<UploadRound>();
+    submitUpload(round, [&] {
+      // 作业登记成了任务，面板还开着：关掉它。
+      for (int waited = 0; vdbUploadTasks(tasks).size() == earlier.size() && waited < 10000; waited += 50)
+        QTest::qWait(50);
+      for (PaleoTask *task : vdbUploadTasks(tasks))
+        if (!earlier.contains(task)) added.append(task);
+      closePanel();
+      for (int waited = 0; panel()->isVisible() && waited < 10000; waited += 50) QTest::qWait(50);
+    });
+    if (QTest::currentTestFailed()) return;
+    QCOMPARE(added.size(), 1);
+    QVERIFY2(!panel()->isVisible(), "面板关着，上传不该把它重新打开");
+    QCOMPARE(round->results.size(), 5);
+    for (const auto &row : round->results)
+      QVERIFY2(row.outcome == VdbUploadOutcome::Succeeded, qPrintable(uploadOutcomeText(round->results)));
+    const auto records = uploadRecords();
+    QCOMPARE(records.size(), 5);
+    for (const auto &record : records)
+      QVERIFY2(record.stage == VdbTransferStage::UploadSucceeded, qPrintable(record.errorText));
+    QVERIFY(added.first());
+    // 任务的终态排在下一次事件循环才落下（finishExternal 是排队调用）：等它。
+    QTRY_COMPARE_WITH_TIMEOUT(added.first()->state(), PaleoTask::State::Succeeded, 10000);
+    for (const auto &record : records)
+      QTRY_COMPARE_WITH_TIMEOUT(simulatorCount(simulator, kUploadLogs, record.resourceId), 1, 10000);
     forgetSimulator();
   }
 };

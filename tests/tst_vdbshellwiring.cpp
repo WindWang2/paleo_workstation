@@ -459,9 +459,14 @@ private slots:
     QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
     QVERIFY2(wf->hasProject(), "工程打开后编排拿到工程门面和目录");
     QVERIFY(wf->store()->isOpen());
-    QCOMPARE(wf->projectCrs(), m_ctx->projectSvc()->mapConfiguration().mapCrs);
     const auto &georeference = m_ctx->projectSvc()->georeference();
     QCOMPARE(wf->projectHasGeoreference(), bool(georeference && georeference->isComplete()));
+    // 工程坐标系是导入数据存放的坐标系（大地参考是 crs 时的 sourceCrs），不是画布的 mapCrs。
+    QCOMPARE(wf->projectCrs(),
+             georeference && georeference->kind == QLatin1String("crs") ? georeference->sourceCrs : QString());
+    QVERIFY2(!georeference, "刚新建的工程还没有大地参考");
+    QVERIFY(wf->projectCrs().isEmpty()); // 没有工程坐标系可用：目标坐标系只能沿用来源
+    QVERIFY(!m_ctx->projectSvc()->mapConfiguration().mapCrs.isEmpty());
     m_ctx->closeProject();
     QVERIFY(!wf->hasProject());
     QVERIFY(!wf->store()->isOpen());
@@ -581,7 +586,8 @@ private slots:
 
   // 行为验收第 4、5 行（Task 7）的无头版：真实壳、产品的装配与接线、仓库钉住的本机模拟器，不替换任何
   // 落点。对着一口井下载五类数据 → 全部已导入、数据页能定位；重开工程后传输记录还在；同一口井再下
-  // 一次 → 全部「工程中已存在」，工程里没有新版本。
+  // 一次 → 全部「工程中已存在」，工程里没有新版本。重开后工程有了坐标系，目标坐标系默认落到
+  // 「工程坐标系」——它得是导入数据存放的那一个，不然同一份数据会被换算成另一套字节。
   void downloadsAllFiveDatasetsOfOneWellFromTheSimulator() {
     paleo::vdb::test::Simulator::requireAvailable();
     if (QTest::currentTestFailed()) return; // 模拟器缺失：QFAIL 只从那个静态函数返回
@@ -602,6 +608,9 @@ private slots:
     if (QTest::currentTestFailed()) return;
     const QStringList five{"VDB_1", "VDB_16", "VDB_3", "VDB_4", "VDB_5"};
     QCOMPARE(selectedTypeCodes(), five);
+    // 工程还没有大地参考：没有「工程坐标系」可选，目标坐标系只能是沿用来源。
+    QVERIFY(wf->projectCrs().isEmpty());
+    QVERIFY(panel()->downloadPage()->targetCrs().isEmpty());
 
     auto first = std::make_shared<DownloadRound>();
     downloadSelected(first);
@@ -645,6 +654,13 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(finished.size(), 1, 60000);
     QVERIFY(finished.first().first().toBool());
     QVERIFY(wf->hasProject() && wf->store()->isOpen());
+    // 重开后工程从数据服务确认的坐标系收养了大地参考（crs）：工程坐标系就是它，页面默认落在「工程
+    // 坐标系」。它和来源是同一个坐标系，换算是空操作，所以下面再下一次仍是「工程中已存在」。
+    const auto &georeference = m_ctx->projectSvc()->georeference();
+    QVERIFY2(georeference && georeference->kind == QLatin1String("crs"),
+             qPrintable(georeference ? georeference->kind : QStringLiteral("(无大地参考)")));
+    QCOMPARE(wf->projectCrs(), georeference->sourceCrs);
+    QCOMPARE(panel()->downloadPage()->targetCrs(), wf->projectCrs());
     int imported = 0;
     for (const auto &record : wf->store()->records())
       if (record.direction == VdbDirection::Download && record.stage == VdbTransferStage::Imported) ++imported;

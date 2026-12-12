@@ -20,11 +20,16 @@ namespace paleo::app {
 namespace {
 
 // 工程门面、目录、大地参考、工程坐标系、会话号一起交给编排（开工程与改坐标系共用）。
+// 工程坐标系是导入数据存放用的那一个：大地参考是 crs 时的 sourceCrs，与导入器、工程装配、图件
+// 导入同一个口径。画布的 mapCrs 只是显示坐标系（新建工程默认 EPSG:3857）：拿它当目标，井位先被
+// 换到画布的网格、再被导入器换回工程网格，来回一趟字节对不上，同一份数据会生成新版本。
 void bindProject(AppContext *ctx, paleo::vdb::VdbExchangeWorkflow *workflow) {
   auto *catalog = ctx->importSvc() ? ctx->importSvc()->catalog() : nullptr;
   const auto &georeference = ctx->projectSvc()->georeference();
-  workflow->setProject(ctx->projectData(), catalog, georeference && georeference->isComplete(),
-                       ctx->projectSvc()->mapConfiguration().mapCrs, ctx->projectSvc()->sessionId());
+  const QString projectCrs =
+      georeference && georeference->kind == QLatin1String("crs") ? georeference->sourceCrs : QString();
+  workflow->setProject(ctx->projectData(), catalog, georeference && georeference->isComplete(), projectCrs,
+                       ctx->projectSvc()->sessionId());
 }
 
 // 工程开合（设计 §14 U4）：打开工程后打开传输记录存储、把工程门面和目录交给编排；关之前让编排

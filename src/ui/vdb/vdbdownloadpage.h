@@ -105,6 +105,7 @@ private:
   QTreeWidget *m_datasets = nullptr;
   QTableWidget *m_resources = nullptr;
   QComboBox *m_targetCrs = nullptr;
+  bool m_targetCrsChosen = false; // 用户在下拉框里选过目标坐标系（程序重设选项不算）
   QLabel *m_badge = nullptr;
   QLabel *m_pageLabel = nullptr;
   QPushButton *m_previous = nullptr;

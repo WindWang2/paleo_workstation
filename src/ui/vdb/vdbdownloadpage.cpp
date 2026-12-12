@@ -235,6 +235,7 @@ QWidget *VdbDownloadPage::buildResults() {
   m_targetCrs->setObjectName(QStringLiteral("vdbTargetCrs"));
   m_targetCrs->addItem(tr("沿用来源"), QString());
   actions->addWidget(m_targetCrs);
+  connect(m_targetCrs, &QComboBox::currentIndexChanged, this, [this] { m_targetCrsChosen = true; });
   m_badge = new QLabel(results);
   m_badge->setObjectName(QStringLiteral("vdbSelectionBadge"));
   m_badge->setAlignment(Qt::AlignCenter);
@@ -406,6 +407,9 @@ void VdbDownloadPage::setConnected(bool connected) {
 void VdbDownloadPage::setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs) {
   setProperty("vdbProjectOpen", open);
   // 默认“工程坐标系”；工程没有大地参考时不提供这一项，只能沿用来源（设计 §5.3-4）。
+  // 用户选过就按用户的选择（只有下拉框自己变了才算，重设选项时信号是挡掉的）；关工程之后这个
+  // 选择不属于下一个工程，回到默认。“沿用来源”和“还没选过”在数据上都是空串，靠 m_targetCrsChosen 分。
+  if (!open) m_targetCrsChosen = false;
   const QSignalBlocker blocker(m_targetCrs);
   const QString previous = m_targetCrs->currentData().toString();
   m_targetCrs->clear();
@@ -413,7 +417,7 @@ void VdbDownloadPage::setProjectOpen(bool open, bool hasGeoreference, const QStr
   if (hasGeoreference && !projectCrs.isEmpty())
     m_targetCrs->addItem(tr("工程坐标系（%1）").arg(projectCrs), projectCrs);
   const int index = m_targetCrs->findData(previous);
-  m_targetCrs->setCurrentIndex(index >= 0 ? index : (m_targetCrs->count() > 1 ? 1 : 0));
+  m_targetCrs->setCurrentIndex(m_targetCrsChosen && index >= 0 ? index : (m_targetCrs->count() > 1 ? 1 : 0));
   updateBadge();
 }
 

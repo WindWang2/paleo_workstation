@@ -99,6 +99,14 @@ code/context 取出后又丢弃回 message-only 控制流。
 登记语义不变：asset/version/link 仍是三步编排，不是单个 BatchSave 事务；
 本批只暴露失败位置与结构化事实，不擅自改变部分登记/重试语义。
 
+批6 起，`startBatch` 的 workflow 终态登记 caller 直接消费上述 Result API。
+登记失败时 `BatchResult::wells[]` 的用户可见 `error` 仍保持 legacy 汇总文案，
+同时把失败 `code`/`context` 原样复制到 `WellResult::errorCode` 与
+`WellResult::errorContext`；空 `errorCode` 表示失败仍来自尚未结构化的
+解析/计算/产物写 legacy 通道。该出口不新增错误码、不改写 `operation`，也不
+定义自动重试或补偿策略；消费方如需恢复，必须按 `catalog_write_rejected` 的
+`rejection` 等结构化字段分支，不得解析展示文案。
+
 ## depth anchor 示范边界（#982 批1/批3；全部 `internal`）
 
 适用接口：`paleo::WellAttachmentOps::setDepthAnchorResult`。批3 起该边界

@@ -110,17 +110,20 @@ PaleoTask *PetroPhysTaskService::startBatch(
                     break;
                   }
                 }
-                QString err;
-                const QString asset =
-                    registerComputedCurveAsset(destination, well, *request, r, &err);
-                if (asset.isEmpty())
+                const auto registration =
+                    registerComputedCurveAssetResult(destination, well, *request, r);
+                if (!registration)
                 {
                   r.ok = false;
-                  r.error = QStringLiteral("catalog 登记失败：%1").arg(err);
+                  r.error = QStringLiteral("catalog 登记失败：%1").arg(registration.message());
+                  // #982 批6：登记失败的稳定码/结构化事实随 BatchResult 出边界；
+                  // message 只保留给用户，恢复分支不得解析它。
+                  r.errorCode = registration.code();
+                  r.errorContext = registration.context();
                 }
                 else
                 {
-                  r.assetId = asset;
+                  r.assetId = registration.value();
                 }
               }
             }

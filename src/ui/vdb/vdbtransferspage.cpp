@@ -202,8 +202,15 @@ void VdbTransferRecordsPage::fillRow(int row, const VdbTransferRecord &record, b
   cell(kStage)->setText(vdbStageText(record.stage));
   cell(kStage)->setToolTip(record.errorText);
   PaleoTheme::setItemTextColor(cell(kStage), colourOf(record.stage));
-  cell(kError)->setText(record.errorText);
-  cell(kError)->setToolTip(record.errorType.isEmpty() ? QString() : tr("错误类型：%1").arg(record.errorType));
+  // “待复核”这一行要用户在两个按钮里选一个：错误格里先用中文写明出了什么事，引擎的英文原文挪到悬浮
+  // 提示里（设计 §8 要的“原文”还在）。其余的行照旧显示原文。
+  const bool review = record.stage == VdbTransferStage::NeedsReview;
+  cell(kError)->setText(review ? vdbErrorText({VdbErrorKind::SubmissionUnknown, record.errorText})
+                               : record.errorText);
+  QString tip = record.errorType.isEmpty() ? QString() : tr("错误类型：%1").arg(record.errorType);
+  if (review && !record.errorText.isEmpty())
+    tip += (tip.isEmpty() ? QString() : QStringLiteral("\n")) + record.errorText;
+  cell(kError)->setToolTip(tip);
   if (fresh) m_table->setRowHeight(row, PaleoTheme::tableRowHeight(PaleoTheme::currentDensity()));
   fillActions(row, record.id, actionOf(record, inFlight));
 }
@@ -234,6 +241,13 @@ void VdbTransferRecordsPage::fillActions(int row, const QString &transferId, Act
   }
   layout->addStretch(1);
   m_table->setCellWidget(row, kAction, cell);
+  if (action != Action::Review) return;
+  // 两个核对按钮是这一列里最宽的一格。格子比内容窄时布局会把两个按钮都压扁、末字被切掉：列放不下就加宽
+  // （只加不减）。按这一格的真实尺寸量——换字体、换语言、系统大字号都对，写死一个数不行。画网格线时
+  // 格子比列窄 1 像素，算进去。
+  const int needed = cell->sizeHint().width() + (m_table->showGrid() ? 1 : 0);
+  auto *header = m_table->horizontalHeader();
+  if (header->sectionSize(kAction) < needed) header->resizeSection(kAction, needed);
 }
 
 // 两个核对按钮都先确认（设计 §5.5）：选错了要么平台上多一份，要么把没收到的那份记成成功。

@@ -5,6 +5,7 @@
 // 面板 ⇄ 编排的接线在 tst_vdbuploadwiring.cpp。
 #include <QApplication>
 #include <QComboBox>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -156,6 +157,8 @@ private slots:
   void receiverDialogSearchesAndSelects();
   void recordsPageOffersRetryCancelAndReview();
   void recordsPageFiltersByDirection();
+  void reviewRowKeepsBothButtonsWhole();
+  void reviewRowSaysWhatHappened();
   void panelUploadTabIsWired();
   void uploadPageActionsCarryTheirReasons();
   void uploadPageDatasetTreeCountsWhatTheProjectCanUpload();
@@ -483,6 +486,76 @@ void TestVdbUploadPage::recordsPageFiltersByDirection() {
   QCOMPARE(table->rowCount(), 0);
   QVERIFY(page.findChild<QLabel *>("vdbRecordsEmptyState"));
   QVERIFY(!page.findChild<QLabel *>("vdbRecordsEmptyState")->text().isEmpty());
+}
+
+// “待复核”这一行要用户在两个按钮里选一个，两个按钮都得看全。1920 宽的窗口里中央页签有 1694 宽；原先
+// 操作列写死 300，而产品主题下这两个按钮合计 311：格子比内容窄，布局把两个按钮都压扁，末字被切掉。
+// 离线测试里没有产品的主题和字体，按钮比产品里窄，刚好放得下——所以把字体放大，让这一格比默认的列宽
+// 还宽，复现同一个问题。
+void TestVdbUploadPage::reviewRowKeepsBothButtonsWhole() {
+  VdbTransferRecordsPage page;
+  auto font = page.font();
+  font.setPointSizeF(font.pointSizeF() * 1.25);
+  page.setFont(font);
+  page.setTransfers(
+      {transfer("t1", VdbDirection::Upload, VdbTransferStage::NeedsReview, "SYN-01 VDB_4",
+                "Submission outcome unknown; reconcile on the platform before retrying")},
+      {});
+  page.resize(1694, 986);
+  page.show();
+  QTRY_VERIFY(page.isVisible());
+  auto *table = page.findChild<QTableWidget *>("vdbTransferTable");
+  QVERIFY(table);
+  auto *header = table->horizontalHeader();
+  const int action = columnOf(table, QStringLiteral("操作"));
+  QWidget *cell = table->cellWidget(rowOf(table, "t1"), action);
+  QVERIFY(cell);
+  const auto describe = [&] {
+    QStringList parts;
+    for (QPushButton *button : cell->findChildren<QPushButton *>())
+      parts << QStringLiteral("%1 is %2 px wide, needs %3, ends at %4 in a %5 px cell")
+                   .arg(button->text()).arg(button->width()).arg(button->sizeHint().width())
+                   .arg(button->mapTo(cell, QPoint()).x() + button->width()).arg(cell->width());
+    parts << QStringLiteral("column %1 px, table %2 px").arg(header->sectionSize(action)).arg(table->viewport()->width());
+    return parts.join(QStringLiteral("; "));
+  };
+  QCOMPARE(rowButtons(table, rowOf(table, "t1")),
+           sorted({QStringLiteral("确认平台未收到，重新提交"), QStringLiteral("确认平台已收到，标记完成")}));
+  // 格子比内容窄时布局会把按钮压扁、末字被切掉：两个按钮都要拿到自己需要的宽度，并且都在自己那一格里。
+  // 加宽之后表头把伸展的“数据名称”列重新摆好排在下一轮事件循环里，布局再按新的格子宽度摆按钮：等它静下来。
+  const auto settled = [&] {
+    if (header->length() > table->viewport()->width()) return false;
+    for (QPushButton *button : cell->findChildren<QPushButton *>())
+      if (button->width() < button->sizeHint().width() ||
+          button->mapTo(cell, QPoint()).x() + button->width() > cell->width())
+        return false;
+    return true;
+  };
+  QTRY_VERIFY2(settled(), qPrintable(describe()));
+  // 操作列整列在表格里：不用横向滚动去找它。
+  QVERIFY2(header->sectionViewportPosition(action) + header->sectionSize(action) <= table->viewport()->width(),
+           qPrintable(describe()));
+}
+
+// “待复核”这一行要用户做选择，错误格里先用中文写明出了什么事；引擎的英文原文挪到悬浮提示里（设计 §8
+// 要的“原文”还在）。别的行照旧显示原文。
+void TestVdbUploadPage::reviewRowSaysWhatHappened() {
+  const QString original = QStringLiteral("Submission outcome unknown; reconcile on the platform before retrying");
+  auto failed = transfer("t1", VdbDirection::Upload, VdbTransferStage::Failed, "SYN-01 VDB_3", original);
+  failed.errorType = "RemoteFailure";
+  auto review = transfer("t2", VdbDirection::Upload, VdbTransferStage::NeedsReview, "SYN-01 VDB_4", original);
+  review.errorType = "SubmissionUnknown";
+  VdbTransferRecordsPage page;
+  page.setTransfers({failed, review}, {});
+  auto *table = page.findChild<QTableWidget *>("vdbTransferTable");
+  QVERIFY(table);
+  const int error = columnOf(table, QStringLiteral("错误"));
+  QCOMPARE(table->item(rowOf(table, "t1"), error)->text(), original);
+  QCOMPARE(table->item(rowOf(table, "t1"), error)->toolTip(), QStringLiteral("错误类型：RemoteFailure"));
+  const auto *cell = table->item(rowOf(table, "t2"), error);
+  QCOMPARE(cell->text(), vdbErrorText({VdbErrorKind::SubmissionUnknown, original}));
+  QVERIFY2(cell->toolTip().contains(original), qPrintable(cell->toolTip()));
+  QVERIFY(cell->toolTip().contains(QStringLiteral("SubmissionUnknown")));
 }
 
 // 面板的“上传”“传输记录”页签打开的是真页面（PR-C 里是占位的空状态页），状态照常推进去。

@@ -12,6 +12,10 @@
 # #976 批2（2026-12-13）：删除 startConstraintJob 死栈并清掉 variant 残留 include/注释，
 # constraintfactorjobs_factor.cpp file 1579→1578、constraintfactorjobs_geostat.cpp
 # file 1925→1924、constraintworkflow.cpp file 2007→2005（均仍超，只下调）。
+# #976 批3（2026-12-13）：地震属性三处任务内列分片改用 pool 借调 parallelFor，
+# 删除裸 std::thread/join/异常转运重复栈。seismictaskservice_attr.cpp file 1210→1165、
+# startAttributeVolume 496→474、startTimeSliceAttribute 460→438；
+# seismictaskservice_slice.cpp file 1104→1077、startAttributeSlice 411→384（均仍超，只下调）。
 # #973（2026-12-10）：主窗不再自建测井计算批任务服务，attachWorkflows 395→394
 # （仍超 200，只下调）；appcontext.cpp / AppContext 构造 / main 冻结值不变（净零行）。
 # #987（2026-12-10）：主窗页面接口类型化，findChild 查找收进 QPointer 成员直访，
@@ -290,14 +294,14 @@ src/services/pythonseismictrace_selection.cpp:long:5
 src/services/seismicdataaccess.cpp:long:6
 src/services/seismicdataaccess.h:long:3
 src/services/seismicsectionhorizons.cpp:long:1
-src/services/seismictaskservice_attr.cpp:file:1210
-src/services/seismictaskservice_attr.cpp:fn:startAttributeVolume:496
-src/services/seismictaskservice_attr.cpp:fn:startTimeSliceAttribute:460
+src/services/seismictaskservice_attr.cpp:file:1165
+src/services/seismictaskservice_attr.cpp:fn:startAttributeVolume:474
+src/services/seismictaskservice_attr.cpp:fn:startTimeSliceAttribute:438
 src/services/seismictaskservice_data.cpp:long:2
 src/services/seismictaskservice_interp.cpp:file:1323
 src/services/seismictaskservice_interp.cpp:fn:startVolumePropagation:257
-src/services/seismictaskservice_slice.cpp:file:1104
-src/services/seismictaskservice_slice.cpp:fn:startAttributeSlice:411
+src/services/seismictaskservice_slice.cpp:file:1077
+src/services/seismictaskservice_slice.cpp:fn:startAttributeSlice:384
 src/services/seismictaskservice_slice.cpp:long:1
 src/services/seismictaskservice_transcode.cpp:fn:startPagedTranscodeImpl:230
 src/services/seismictaskservice_transcode.cpp:long:1

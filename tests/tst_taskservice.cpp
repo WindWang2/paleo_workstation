@@ -4,13 +4,16 @@
 #include <QSemaphore>
 #include <QThread>
 #include <QElapsedTimer>
+#include <array>
 #include <atomic>
 #include <memory>
+#include <stdexcept>
 #include <QScopeGuard>
 #include <QTreeWidget>
 
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/parallelfor.h"
 #include "../src/ui/taskpanel.h"
 #include "perfbudget_relax.h"
 
@@ -534,6 +537,92 @@ private slots:
     svc.clearFinished();
     panel.refresh();
     QCOMPARE(list->topLevelItemCount(), 0);
+  }
+
+  // #976：任务内并行只借同一池当前空位。两个外层 worker 占满池时，
+  // parallelFor 必须本地退化完成，不能排队等待自己（旧裸线程则会逃离池预算）。
+  void parallelForInSaturatedPoolCompletesWithinBudget()
+  {
+    PaleoTaskService svc;
+    svc.setMaxWorkerThreads(2);
+    std::atomic<int> entered{0};
+    QSemaphore go;
+    constexpr int kCells = 9; // 非整除：覆盖余数分区的恰好一次契约
+    std::array<std::atomic<int>, kCells> seen{};
+    std::atomic_bool allInPool{true};
+    std::atomic_bool duplicateSeen{false};
+    std::atomic<int> completedTasks{0};
+
+    for (int taskIndex = 0; taskIndex < 2; ++taskIndex)
+    {
+      auto *task = svc.start(QStringLiteral("nested-%1").arg(taskIndex),
+                             [&, taskIndex](PaleoTask *) {
+        if (entered.fetch_add(1) == 1)
+          go.release(2);
+        go.acquire();
+        paleo::tasks::parallelFor(
+            svc.workerPool(), kCells, 4,
+            [&, taskIndex](int, int first, int last) {
+              if (!svc.workerPool()->contains(QThread::currentThread()))
+                allInPool.store(false);
+              for (int i = first; i < last; ++i)
+              {
+                const int bit = 1 << taskIndex;
+                const int before =
+                    seen[static_cast<std::size_t>(i)].fetch_or(bit);
+                if ((before & bit) != 0)
+                  duplicateSeen.store(true);
+              }
+            });
+        completedTasks.fetch_add(1);
+        return QString();
+      });
+      QVERIFY(task);
+    }
+
+    QTRY_COMPARE_WITH_TIMEOUT(completedTasks.load(), 2, 5000);
+    QVERIFY(allInPool.load());
+    QVERIFY(!duplicateSeen.load());
+    for (const auto &cell : seen)
+      QCOMPARE(cell.load(), 0b11); // 两个外层任务各覆盖每个元素恰好一次
+  }
+
+  void parallelForLaneExceptionBecomesTaskFailure()
+  {
+    PaleoTaskService svc;
+    svc.setMaxWorkerThreads(2);
+    std::atomic_bool borrowedSeen{false};
+    auto *task = svc.start(QStringLiteral("parallel-error"), [&](PaleoTask *) {
+      QThread *outerThread = QThread::currentThread();
+      try
+      {
+        paleo::tasks::parallelFor(svc.workerPool(), 2, 2,
+                                  [&](int, int, int) {
+          if (QThread::currentThread() == outerThread)
+          {
+            // 留出调度窗给借调 lane 吃另一片；正确实现下几乎立即进入，
+            // 只有 tryStart 失去借调能力时才走满兜底等待并随后判红。
+            QElapsedTimer wait;
+            wait.start();
+            while (!borrowedSeen.load() && wait.elapsed() < 5000)
+              QThread::msleep(1);
+            return;
+          }
+          borrowedSeen.store(true);
+          throw std::runtime_error("lane boom");
+        });
+      }
+      catch (const std::runtime_error &e)
+      {
+        return QString::fromUtf8(e.what());
+      }
+      return QStringLiteral("parallelFor swallowed lane exception");
+    });
+    QSignalSpy fin(task, &PaleoTask::finished);
+    QVERIFY(fin.wait(8000));
+    QCOMPARE(task->state(), PaleoTask::State::Failed);
+    QCOMPARE(task->errorText(), QStringLiteral("lane boom"));
+    QVERIFY(borrowedSeen.load()); // 异常确实产自借调 lane，而非调用线程本地分片
   }
 
   // #153：beginNewSession() 会话号自增、运行中任务被取消、排队未出队的

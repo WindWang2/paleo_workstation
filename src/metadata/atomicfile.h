@@ -109,7 +109,12 @@ inline bool paleoReplaceFile(const QString &source, const QString &destination)
                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0)
       return true;
     const DWORD err = GetLastError();
-    if (err != ERROR_SHARING_VIOLATION && err != ERROR_LOCK_VIOLATION)
+    // 并发替换同一目标时，Windows 除 sharing/lock violation 外还常在两个
+    // MoveFileEx 元数据操作正面相撞的窗口返回 ERROR_ACCESS_DENIED（同 key
+    // 缓存双写实测）；这与只读/ ACL 的持久拒绝不可区分，但 5×5ms 有界重试
+    // 对后者只是稍晚如实失败，对前者能等到胜者替换落定。
+    if (err != ERROR_SHARING_VIOLATION && err != ERROR_LOCK_VIOLATION &&
+        err != ERROR_ACCESS_DENIED)
       break;
     Sleep(5);
   }

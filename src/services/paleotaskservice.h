@@ -199,8 +199,9 @@ public:
   bool shutdownRequested() const { return m_shutdownRequested; }
   static constexpr int kShutdownWaitMs = 10000;
 
-  // D4.5 线程池纪律：本服务任务跑专用池，工作线程上限 4（j4 资源纪律精神；
-  // 不再与 UI 侧共用 globalInstance 的无上限默认）。返回池配置面（测试/诊断）。
+  // D4.5 线程池纪律：本服务任务跑专用池，初始上限夹取 [4,8]（j4 资源纪律精神；
+  // 不再与 UI 侧共用 globalInstance 的无上限默认）。任务内并行只经
+  // paleo::tasks::parallelFor 借同一池空位，不另开裸线程。返回池配置面（测试/诊断）。
   QThreadPool *workerPool() const { return m_pool; }
   int maxWorkerThreads() const;
   void setMaxWorkerThreads(int n); // 夹取 [1,8]；只影响之后的排队
@@ -247,7 +248,7 @@ private:
   bool m_shutdownRequested = false;
   qint64 m_nextId = 1;
   QVector<PaleoTask *> m_tasks;
-  QThreadPool *m_pool = nullptr; // D4.5 专用 ≤4 工作线程池
+  QThreadPool *m_pool = nullptr; // D4.5 专用工作线程池（初始夹取 4–8，可调 1–8）
 };
 
 namespace paleo::tasks {

@@ -1,5 +1,4 @@
 // 层：数据
-#include "workerexceptionsink.h"
 #include "seismicdataprojection.h"
 #include "documentrelationresolver.h"
 #include "../io/areamodel.h"
@@ -7,6 +6,7 @@
 #include "services/seismictaskservice_internal.h"
 #include "services/fspathutils.h"
 #include "services/paleotaskservice.h"
+#include "services/parallelfor.h"
 
 #include "catalog/datacatalog.h"
 #include "domain/seismic/sectionaxis.h"
@@ -23,6 +23,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMutexLocker>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUuid>
 
@@ -31,7 +32,6 @@
 #include <functional>
 #include <limits>
 #include <atomic>
-#include <thread>
 #include <set>
 
 namespace seismic {
@@ -569,9 +569,10 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
     }
   }
 
+  QThreadPool *workerPool = taskService_->workerPool();
   auto work = [volume, kind, params, sliceType, isInline, lineValues, result,
                dtMs, width, height, sliceCount, normalHalf, cohIlSpacing,
-               cohXlSpacing](PaleoTask *task) -> QString {
+               cohXlSpacing, workerPool](PaleoTask *task) -> QString {
     if (task->cancelRequested())
       return QString();
 
@@ -675,8 +676,8 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
     else
     {
       // 逐道族：列 → 时间序（切片 row 0 = 最深样）→ 核计算 → 写回 row 序。
-      // 列间独立——std::thread 分片并行（≤min(4,hw) 片，SgyVolume 时间片多
-      // 线程同先例）；进度由 0 号分片单调上报；取消全分片协作（原子标志）。
+      // 列间独立——parallelFor 只向同一任务池借空位（忙池本地退化，不裸开线程）；
+      // 进度按全分片原子列计数单调上报；取消全分片协作（原子标志）。
       const SgySliceImage &src = slices[0];
       const auto cancelled = [task]() { return task->cancelRequested(); };
 
@@ -713,9 +714,6 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
               attr[static_cast<std::size_t>(height - 1 - row)];
       };
 
-      const unsigned int hw = std::thread::hardware_concurrency();
-      const int nThreads = std::max(1, std::min<int>(4, int(hw)));
-      const int chunk = (width + nThreads - 1) / nThreads;
       // B-4（full-audit-20261021）：算阶段进度改为全分片共享的原子列计数
       // ——此前只有 0 号分片入账，4 线程封顶 ~62% 后任务直接成功（账本与
       // 实际工作量脱节，ETA 按假速率外推）。
@@ -731,33 +729,8 @@ PaleoTask *SeismicTaskService::startAttributeSlice(
                               totalUnits);
         }
       };
-      std::vector<std::thread> workers;
-      // 异常路径也必须 join：主线程分片（processColumn/分配）抛异常时，
-      // 仍 joinable 的 workers 析构会 std::terminate 杀掉整个进程——
-      // 这里应是任务失败回执，不是进程崩溃（与 attr 扫描路径同根因纪律）。
-      struct JoinWorkers
-      {
-        std::vector<std::thread> &ws;
-        ~JoinWorkers()
-        {
-          for (auto &w : ws)
-            if (w.joinable())
-              w.join();
-        }
-      } joinWorkers{workers};
-      WorkerExceptionSink workerErrors; // PW-014：工作分片异常转运，不 terminate
-      for (int t = 1; t < nThreads; ++t)
-      {
-        const int x0 = std::min(width, t * chunk);
-        const int x1 = std::min(width, x0 + chunk);
-        if (x0 >= x1)
-          break;
-        workers.emplace_back(workerErrors.wrap(runRange), x0, x1);
-      }
-      runRange(0, std::min(width, chunk));
-      for (auto &w : workers)
-        w.join();
-      workerErrors.rethrowIfAny();
+      paleo::tasks::parallelFor(workerPool, width, 4,
+                                [&](int, int first, int last) { runRange(first, last); });
       if (cancelled())
         return QString();
       // R2-SF-3：终态入账（与相干分支同款）——分片计数在取消/提前退出时

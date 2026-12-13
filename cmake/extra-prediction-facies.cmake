@@ -27,6 +27,9 @@ add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow)  # #978 批 2
 add_paleo_test(tst_mappingimpactanalyzer LIBS paleo_workflow)  # #978 批 3：影响分析组件窄依赖契约
 target_compile_definitions(tst_mappingimpactanalyzer PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
+add_paleo_test(tst_mappingcomposeservice LIBS paleo_workflow)  # #978 批 4：综合编图组件窄依赖契约
+target_compile_definitions(tst_mappingcomposeservice PRIVATE
+  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
 add_paleo_test(tst_mappingevidenceindexsync LIBS paleo_workflow)  # #978：证据索引同步组件窄依赖契约
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 

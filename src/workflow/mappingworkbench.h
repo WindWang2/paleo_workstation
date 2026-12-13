@@ -8,7 +8,6 @@
 #include "../io/lasdoc.h"
 #include "../metadata/layermanifest.h"
 #include "../qgis/composeattribution.h"
-#include "../qgis/mappingartifactwriter.h"
 #include "closureeditstack.h"
 #include "derivedassets.h"
 #include "wellpredictionservice.h" // QPointer<WellPredictionService> 需完整类型
@@ -33,6 +32,7 @@ class PaleoTaskService;
 class MappingEvidenceIndexSync;
 class MappingConstraintImportJob;
 class MappingImpactAnalyzer;
+class MappingComposeService;
 class MappingExplanationService;
 struct LlmConfig;
 struct SeismicClusterResult;
@@ -445,8 +445,10 @@ private:
   void connectPredictionService(RemotePredictionService *service);
   void publishFactorAlias(const QString &horizon, const QString &id);
   void synchronizeCatalogLayers();
+  void wireJobComponents();
   void wireConstraintImportJob();
   void wireImpactAnalyzer();
+  void wireComposeService();
   bool publishConstraintImport(const QString &horizon, const QString &inputPath,
                                const QString &sourcePath,
                                const QVector<paleo::ImportedConstraintRecord> &records,
@@ -503,24 +505,6 @@ private:
 
   void refreshLastExplanation(const QString &layerId);
 public:
-  struct ComposeJob {
-    ~ComposeJob();
-    QString horizon, dir, outputPath, error, productId;
-    QStringList ids, parents;
-    QVariantList sources, facies;
-    QList<double> thresholds;
-    QVariantMap params;
-    DerivedFileFingerprint fingerprint;
-    MappingArtifactWriter::ComposeReceipt receipt; // 每输入胜出像元回执
-    QPointer<DataCatalog> catalog;
-  };
-  bool prepareCompose(const QString &horizon, const QStringList &ids,
-                      const QVariantMap &params, ComposeJob &job,
-                      QString *error);
-  static bool computeCompose(ComposeJob &job,
-                             const std::function<bool()> &cancel,
-                             const std::function<void(double)> &progress);
-  bool commitCompose(ComposeJob &job, QString *error);
   // 转面作业快照（纯数据，跨线程安全；compute 不读成员）。
   struct PolygonizeJob {
     ~PolygonizeJob();
@@ -605,7 +589,6 @@ private:
   QPointer<PaleoTaskService> m_taskSvc;
   QPointer<PaleoTask> m_task;
   std::unique_ptr<paleo::jobs::JobRunner<PolygonizeJob>> m_polygonizeRunner;
-  std::unique_ptr<paleo::jobs::JobRunner<ComposeJob>> m_composeRunner;
   QString m_predictionHint;
   mutable QString m_logVersion;
   mutable LasDoc m_logCache;
@@ -628,6 +611,9 @@ private:
   // 影响分析/受控重算/版本对比子系统（#978 批 3）：两个后台作业槽、
   // 工程 generation 与报告发布归组件；归因 LRU/compose 执行经窄 hook 注入。
   std::unique_ptr<MappingImpactAnalyzer> m_impactAnalyzer;
+  // 综合编图作业子系统（#978 批 4）：ComposeJob、单任务槽与工程 generation
+  // 归组件；record/转面/输入图层快照经窄 hook 注入，公共 API 原样 façade。
+  std::unique_ptr<MappingComposeService> m_composeService;
   mutable QVariantList m_productsCache;
   bool m_preserveEditingView = false; // 覆盖一次编辑副本创建中的全部同步上图通知。
   MappingExplanationService *m_explanationSvc = nullptr;

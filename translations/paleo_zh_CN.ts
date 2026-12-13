@@ -15785,6 +15785,106 @@ Crossline: %3 ~ %4</source>
     </message>
 </context>
 <context>
+    <name>MappingComposeService</name>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="54"/>
+        <source>请先打开可写工程</source>
+        <translation>请先打开可写工程</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="58"/>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="74"/>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="185"/>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="238"/>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="283"/>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="308"/>
+        <source>综合编图工作流未绑定</source>
+        <translation>综合编图工作流未绑定</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="64"/>
+        <source>编图输入不能重复，请检查优先级列表</source>
+        <translation>编图输入不能重复，请检查优先级列表</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="68"/>
+        <source>请选择编图输入，列表从上到下为优先级</source>
+        <translation>请选择编图输入，列表从上到下为优先级</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="92"/>
+        <source>自动编图输入必须属于当前层位；其他层位可在参考窗口查看</source>
+        <translation>自动编图输入必须属于当前层位；其他层位可在参考窗口查看</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="108"/>
+        <source>请先给聚类面赋相，再用于编图</source>
+        <translation>请先给聚类面赋相，再用于编图</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="113"/>
+        <source>解释性制图工作场不能参与连续融合、分相或厚度统计</source>
+        <translation>解释性制图工作场不能参与连续融合、分相或厚度统计</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="124"/>
+        <source>输入三级相分类与当前层位定义不同，请使用对应版本的分类，或仅作为参考</source>
+        <translation>输入三级相分类与当前层位定义不同，请使用对应版本的分类，或仅作为参考</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="141"/>
+        <source>分相阈值必须为数字</source>
+        <translation>分相阈值必须为数字</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="151"/>
+        <source>无法创建暂存目录</source>
+        <translation>无法创建暂存目录</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="172"/>
+        <source>工程已切换，综合编图结果已丢弃</source>
+        <translation>工程已切换，综合编图结果已丢弃</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="181"/>
+        <source>输入已删除，综合编图结果已丢弃</source>
+        <translation>输入已删除，综合编图结果已丢弃</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="230"/>
+        <source>%1 综合相图</source>
+        <translation>%1 综合相图</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="258"/>
+        <source>综合相图已生成（%1），但自动转面失败：%2；可在相图页手动转面</source>
+        <translation>综合相图已生成（%1），但自动转面失败：%2；可在相图页手动转面</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="259"/>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="314"/>
+        <source>原因未知</source>
+        <translation>原因未知</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="269"/>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="279"/>
+        <source>已有综合编图任务，请等待或在任务中心取消</source>
+        <translation>已有综合编图任务，请等待或在任务中心取消</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="312"/>
+        <source>综合相图已生成（%1），但自动转面未启动：%2；可在相图页手动转面</source>
+        <translation>综合相图已生成（%1），但自动转面未启动：%2；可在相图页手动转面</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingcomposeservice.cpp" line="318"/>
+        <source>%1 综合编图</source>
+        <translation>%1 综合编图</translation>
+    </message>
+</context>
+<context>
     <name>MappingImpactAnalyzer</name>
     <message>
         <location filename="../src/workflow/mappingimpactanalyzer.cpp" line="237"/>
@@ -17227,82 +17327,6 @@ Crossline: %3 ~ %4</source>
         <translation>请选择井相点图或矢量相面；栅格请先转为相面。</translation>
     </message>
     <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="75"/>
-        <source>编图输入不能重复，请检查优先级列表</source>
-        <translation>编图输入不能重复，请检查优先级列表</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="78"/>
-        <source>请选择编图输入，列表从上到下为优先级</source>
-        <translation>请选择编图输入，列表从上到下为优先级</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="93"/>
-        <source>自动编图输入必须属于当前层位；其他层位可在参考窗口查看</source>
-        <translation>自动编图输入必须属于当前层位；其他层位可在参考窗口查看</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="110"/>
-        <source>解释性制图工作场不能参与连续融合、分相或厚度统计</source>
-        <translation>解释性制图工作场不能参与连续融合、分相或厚度统计</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="120"/>
-        <source>输入三级相分类与当前层位定义不同，请使用对应版本的分类，或仅作为参考</source>
-        <translation>输入三级相分类与当前层位定义不同，请使用对应版本的分类，或仅作为参考</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="275"/>
-        <source>综合相图已生成（%1），但自动转面失败：%2；可在相图页手动转面</source>
-        <translation>综合相图已生成（%1），但自动转面失败：%2；可在相图页手动转面</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="276"/>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="315"/>
-        <source>原因未知</source>
-        <translation>原因未知</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="291"/>
-        <source>已有综合编图任务，请等待或在任务中心取消</source>
-        <translation>已有综合编图任务，请等待或在任务中心取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="313"/>
-        <source>综合相图已生成（%1），但自动转面未启动：%2；可在相图页手动转面</source>
-        <translation>综合相图已生成（%1），但自动转面未启动：%2；可在相图页手动转面</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="319"/>
-        <source>%1 综合编图</source>
-        <translation>%1 综合编图</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="137"/>
-        <source>分相阈值必须为数字</source>
-        <translation>分相阈值必须为数字</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="146"/>
-        <source>无法创建暂存目录</source>
-        <translation>无法创建暂存目录</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="200"/>
-        <source>工程已切换，综合编图结果已丢弃</source>
-        <translation>工程已切换，综合编图结果已丢弃</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="205"/>
-        <source>输入已删除，综合编图结果已丢弃</source>
-        <translation>输入已删除，综合编图结果已丢弃</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="251"/>
-        <source>%1 综合相图</source>
-        <translation>%1 综合相图</translation>
-    </message>
-    <message>
         <location filename="../src/workflow/wellpredictionreview.cpp" line="48"/>
         <source>%1：测井预测对比需要已声明米或英尺单位的 MD 测深；当前索引为 %2，单位为 %3，请先转换后查看。</source>
         <translation>%1：测井预测对比需要已声明米或英尺单位的 MD 测深；当前索引为 %2，单位为 %3，请先转换后查看。</translation>
@@ -18101,11 +18125,6 @@ Crossline: %3 ~ %4</source>
         <location filename="../src/workflow/mappingworkbench_clusterpatches.cpp" line="41"/>
         <source>聚类面文件与登记版本不一致，请重新生成</source>
         <translation>聚类面文件与登记版本不一致，请重新生成</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_compose.cpp" line="110"/>
-        <source>请先给聚类面赋相，再用于编图</source>
-        <translation>请先给聚类面赋相，再用于编图</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingworkbench_clusterwells.cpp" line="190"/>

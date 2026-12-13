@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QProcessEnvironment>
+#include <QThreadPool>
 
 #include <cmath>
 
@@ -81,9 +82,11 @@ void TestInversionRealArea::realVolumeInversion()
     qInfo() << "real grid: IL" << job.nIl << "XL" << job.nXl << "S" << job.nS
             << "dt" << job.dtMs << "ms, traces expect" << job.nIl * job.nXl;
 
+    QThreadPool workerPool;
+    workerPool.setMaxThreadCount(4);
     QElapsedTimer timer;
     timer.start();
-    QVERIFY2(wf.computeInversionJob(&job), qPrintable(job.error));
+    QVERIFY2(wf.computeInversionJob(&job, {}, {}, &workerPool), qPrintable(job.error));
     const qint64 elapsed = timer.elapsed();
     qInfo() << "inversion real-area perf:" << elapsed << "ms for" << job.processedTraces
             << "/" << job.nIl * job.nXl << "traces (failed" << job.failedTraces << ")";

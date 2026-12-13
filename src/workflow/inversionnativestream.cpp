@@ -6,16 +6,14 @@
 #include "algorithms/inversion/lowfreq.h"
 #include "inversionnative.h"
 #include "services/seismicdataaccess.h"
-#include "services/workerexceptionsink.h"
+#include "services/parallelfor.h"
 #include "nativecppadapter.h"
 #include "nativeinputs_inversion.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QDateTime>
-#include <QScopeGuard>
 #include <QUuid>
 #include <atomic>
-#include <thread>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -86,7 +84,7 @@ bool invertImpedanceTrace(const InversionWorkflow::InversionJob &job, int il, in
     return true;
 }
 
-bool computeRegisteredInversion(InversionWorkflow::InversionJob* job,
+bool computeRegisteredInversion(InversionWorkflow::InversionJob* job,QThreadPool* workerPool,
  const std::function<bool()>& cancelled,const std::function<void(double)>& progress){
  const auto fail=[&](const QString& reason){job->error=reason;return false;};
  SeismicDataAccess source;QString reason;std::string error;data::SeismicVolume volume;
@@ -101,7 +99,7 @@ bool computeRegisteredInversion(InversionWorkflow::InversionJob* job,
  const auto outputPath=scratch->filePath(QStringLiteral("impedance.iimp"));
  inversion::ImpedanceVolumeStream stream(outputPath);
  if(!stream.open(headerFor(*job),&reason))return fail(reason);
- const int threads=std::clamp(job->req.maxThreads>0?job->req.maxThreads:4,1,4);
+ const int maxWorkers=std::clamp(job->req.maxThreads>0?job->req.maxThreads:4,1,4);
  double sum=0;QString firstFailure;
  for(int il=0;il<job->nIl;++il){
   if(cancelled&&cancelled())return fail(QStringLiteral("已取消"));
@@ -132,21 +130,20 @@ bool computeRegisteredInversion(InversionWorkflow::InversionJob* job,
   std::vector<double> stats(size_t(job->nXl),0);
   std::vector<unsigned char> success(size_t(job->nXl),0);
   std::vector<QString> failures(size_t(job->nXl));
-  std::atomic<int> next{0};std::atomic<bool> aborted{false};WorkerExceptionSink exceptions;
-  auto run=exceptions.wrap([&]{
+  // #976：crossline 分片改借同一任务池空位。output/stats/success/failures 仍按
+  // xl 独占槽写，静态连续分区只影响 work item 分组，不影响主线程按 xl 顺序归并。
+  std::atomic<bool> aborted{false};
+  auto run=[&](int,int xl0,int xl1){
    std::vector<float> lowScratch;
-   for(int xl=next.fetch_add(1);xl<job->nXl&&!aborted.load();xl=next.fetch_add(1)){
+   for(int xl=xl0;xl<xl1&&!aborted.load();++xl){
     if(cancelled&&cancelled()){aborted=true;break;}
     const int column=columns[size_t(xl)];if(column<0)continue;
     success[size_t(xl)]=invertImpedanceTrace(*job,il,xl,line.amplitudes.data()+size_t(column)*job->nS,lowScratch,
       output.data()+size_t(xl)*job->nS,stats[size_t(xl)],failures[size_t(xl)]);
    }
-  });
-  std::vector<std::thread> pool;
-  auto join=qScopeGuard([&]{for(auto& thread:pool)if(thread.joinable())thread.join();});
-  try{for(int t=1;t<threads;++t)pool.emplace_back(run);}catch(...){exceptions.capture(std::current_exception());aborted=true;}
-  run();for(auto& thread:pool)if(thread.joinable())thread.join();
-  if(exceptions.failed())return fail(QStringLiteral("反演工作线程异常，未发布"));
+  };
+  try{paleo::tasks::parallelFor(workerPool,job->nXl,maxWorkers,run);}
+  catch(...){return fail(QStringLiteral("反演工作线程异常，未发布"));}
   if(aborted||(cancelled&&cancelled()))return fail(QStringLiteral("已取消"));
   const QFileInfo after(job->req.seismicPath);
   if(after.size()!=file.size()||after.lastModified()!=file.lastModified())return fail(QStringLiteral("地震来源在反演期间变化，未发布"));

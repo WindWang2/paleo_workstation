@@ -9,21 +9,20 @@
 
 #include "../domain/seismic/timedepthmodel.h"
 #include "../io/segyreader.h"
+#include "../services/parallelfor.h"
 #include "../services/seismictaskservice.h"
-#include "../services/workerexceptionsink.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
-#include <QScopeGuard>
 #include <QSet>
+#include <QThread>
 #include <QUuid>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <mutex>
-#include <thread>
 
 namespace paleo::inv {
 namespace {
@@ -614,8 +613,10 @@ bool InversionWorkflow::prepareInversionJob(const InversionJobRequest &req, Inve
     return true;
 }
 
-bool InversionWorkflow::computeInversionJob(InversionJob *job, const std::function<bool()> &cancelled,
-                                            const std::function<void(double)> &progress) const
+bool InversionWorkflow::computeInversionJob(InversionJob *job,
+                                            const std::function<bool()> &cancelled,
+                                            const std::function<void(double)> &progress,
+                                            QThreadPool *workerPool) const
 {
     if (!job)
         return false;
@@ -630,7 +631,10 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job, const std::functi
         return setError(&job->error, QStringLiteral("反演作业未 prepare"));
     if (cancelled && cancelled())
         return setError(&job->error, QStringLiteral("已取消"));
-    if(job->dataServiceSource)return computeRegisteredInversion(job,cancelled,progress);
+    // 生产 worker 由 PaleoTaskService 标记所属池；显式参数优先（测试/诊断可给
+    // 本地池）。两路反演都只能借这一个池，池外/无池调用自然本地退化。
+    QThreadPool *parallelPool = workerPool ? workerPool : paleo::tasks::currentWorkerPool();
+    if(job->dataServiceSource)return computeRegisteredInversion(job,parallelPool,cancelled,progress);
 
     const auto sourceChanged = QStringLiteral("地震来源或网格在准备后发生变化，请重新准备反演");
     if (!externalSourceMatches(*job))
@@ -700,20 +704,20 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job, const std::functi
     std::atomic<bool> aborted{false};
     std::mutex progressMutex;
     const int total = int(work.size());
-    const int autoThreads = std::max(1, std::min(4, int(std::thread::hardware_concurrency())));
-    // review M3：显式 maxThreads 也夹到硬件并发（未知时按 4）——与 4 线程任务池
-    // 叠加时 64 线程只会超订、不会更快。
-    const unsigned hw = std::thread::hardware_concurrency();
-    const int hwCap = std::max(1, std::min(64, hw > 0 ? int(hw) : 4));
-    const int nThreads = job->req.maxThreads > 0
-                             ? std::min(hwCap, job->req.maxThreads)
-                             : autoThreads;
-    const int chunk = (total + nThreads - 1) / nThreads;
+    const int idealThreads = QThread::idealThreadCount();
+    const int autoWorkers = std::max(1, std::min(4, idealThreads > 0 ? idealThreads : 4));
+    // review M3：显式 maxThreads 也夹到硬件并发（未知时按 4）。#976 后它只是
+    // parallelFor 分区/借调 lane 上限：池忙时调用线程兜底，绝不裸开侧线程。
+    const int hwCap = std::max(1, std::min(64, idealThreads > 0 ? idealThreads : 4));
+    const int maxWorkers = job->req.maxThreads > 0
+                               ? std::min(hwCap, job->req.maxThreads)
+                               : autoWorkers;
 
-    // 线程局部聚合（join 后合并），避免跨线程浮点累加竞态。
-    std::vector<double> sumStat(size_t(nThreads), 0.0);
-    std::vector<QString> firstFailures(static_cast<size_t>(nThreads));
-    auto invertRange = [&](int threadIdx, int t0i, int t1i) {
+    // 分区局部聚合（parallelFor 返回后合并），避免跨 lane 浮点累加竞态。part 是
+    // 固定分区号而不是线程号；哪条 lane 执行该分区不影响统计分组顺序。
+    std::vector<double> sumStat(size_t(maxWorkers), 0.0);
+    std::vector<QString> firstFailures(static_cast<size_t>(maxWorkers));
+    auto invertRange = [&](int part, int t0i, int t1i) {
         std::vector<float> lowScratch;
         for (int ti = t0i; ti < t1i && !aborted.load(std::memory_order_relaxed); ++ti) {
             if (cancelled && cancelled()) {
@@ -731,11 +735,11 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job, const std::functi
                 ok = invertImpedanceTrace(*job, ilIdx, xlIdx, tr.samples.constData(), lowScratch,
                                           dst, statistic, failure);
                 if (ok)
-                    sumStat[size_t(threadIdx)] += statistic;
+                    sumStat[size_t(part)] += statistic;
             }
             if (!ok) {
                 failed.fetch_add(1, std::memory_order_relaxed);
-                auto &first = firstFailures[size_t(threadIdx)];
+                auto &first = firstFailures[size_t(part)];
                 if (first.isEmpty())
                     first = failure.isEmpty() ? QStringLiteral("地震道长度或网格索引不符") : failure;
             }
@@ -747,43 +751,15 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job, const std::functi
         }
     };
 
-    std::vector<std::thread> pool;
-    auto poolGuard = qScopeGuard([&pool] {
-        for (auto &th : pool) {
-            if (th.joinable())
-                th.join();
-        }
-    });
-    // review M3：线程入口异常（traces.at/vector 分配等）逃逸 = std::terminate
-    // 整个进程；经 WorkerExceptionSink（PW-014）转运，join 后按作业失败处理。
-    // 建线程失败（资源耗尽 std::system_error）同样转运，已建线程由 poolGuard join。
-    WorkerExceptionSink workerErrors;
-    auto guardedRange = workerErrors.wrap(invertRange);
-    for (int t = 1; t < nThreads; ++t) {
-        try {
-            pool.emplace_back(guardedRange, t, std::min(total, t * chunk),
-                              std::min(total, (t + 1) * chunk));
-        } catch (...) {
-            workerErrors.capture(std::current_exception());
-            aborted.store(true, std::memory_order_relaxed);
-            break;
-        }
-    }
-    guardedRange(0, 0, std::min(total, chunk));
-    for (auto &th : pool)
-    {
-        if (th.joinable())
-            th.join();
-    }
-    if (workerErrors.failed()) {
-        QString what = QStringLiteral("未知异常");
-        try {
-            workerErrors.rethrowIfAny();
-        } catch (const std::exception &e) {
-            what = QString::fromLocal8Bit(e.what());
-        } catch (...) {
-        }
-        return setError(&job->error, QStringLiteral("反演工作线程异常：%1").arg(what));
+    // parallelFor 自己等待所有已借 lane，并把 lane/借调异常在调用线程重抛；
+    // 这里沿用旧裸线程栈的口径，把首个异常转成作业失败而不是让进程 terminate。
+    try {
+        paleo::tasks::parallelFor(parallelPool, total, maxWorkers, invertRange);
+    } catch (const std::exception &e) {
+        return setError(&job->error, QStringLiteral("反演工作线程异常：%1")
+                                         .arg(QString::fromLocal8Bit(e.what())));
+    } catch (...) {
+        return setError(&job->error, QStringLiteral("反演工作线程异常：未知异常"));
     }
     for (double v : sumStat) {
         if (sparse)

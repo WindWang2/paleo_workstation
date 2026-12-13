@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QtEndian>
+#include <QThreadPool>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -85,7 +86,8 @@ private slots:
   paleo::inv::InversionWorkflow workflow;paleo::inv::InversionWorkflow::InversionJob job;
   QVERIFY2(workflow.prepareInversionJob(req,&job,&f.error),qPrintable(f.error));
   QCOMPARE(job.dataServiceSource,registered);
-  QCOMPARE(workflow.computeInversionJob(&job),oneValid);QCOMPARE(job.ok,oneValid);
+  QThreadPool workerPool;workerPool.setMaxThreadCount(2);
+  QCOMPARE(workflow.computeInversionJob(&job,{},{},&workerPool),oneValid);QCOMPARE(job.ok,oneValid);
   QCOMPARE(job.processedTraces,9);QCOMPARE(job.failedTraces,oneValid?8:9);
   if(oneValid){
    QFile file(job.tempVolumePath);QVERIFY(file.open(QIODevice::ReadOnly));
@@ -142,8 +144,9 @@ private slots:
   QVERIFY(saved.open(QIODevice::WriteOnly));QCOMPARE(saved.write("original",8),qint64(8));saved.close();
   job.tempVolumePath=existing;
   std::atomic<bool> cancel{false};
+  QThreadPool workerPool;workerPool.setMaxThreadCount(2);
   QVERIFY(!workflow.computeInversionJob(&job,[&]{return cancel.load();},
-      [&](double progress){if(progress>=0.97)cancel.store(true);}));
+      [&](double progress){if(progress>=0.97)cancel.store(true);},&workerPool));
   QVERIFY(cancel.load());QVERIFY(job.error.contains("取消"));
   QVERIFY(!job.ok);QVERIFY(job.tempVolumePath.isEmpty());
   QVERIFY(saved.open(QIODevice::ReadOnly));QCOMPARE(saved.readAll(),QByteArray("original"));
@@ -210,12 +213,13 @@ private slots:
   paleo::inv::InversionWorkflow::WaveletJob wavelet;
   QVERIFY2(workflow.prepareWaveletJob(request,&wavelet,&f.error),qPrintable(f.error));
   QVERIFY2(workflow.computeWaveletJob(&wavelet),qPrintable(wavelet.error));QVERIFY(wavelet.spatialEvidence.contains("trajectorySha256"));
+  QThreadPool workerPool;workerPool.setMaxThreadCount(2);
   for(const auto& method:{QString("bandlimited"),QString("sparse")}){
    auto req=f.request();req.method=method;req.maxIterations=8;
    paleo::inv::InversionWorkflow::InversionJob job;
    QVERIFY2(workflow.prepareInversionJob(req,&job,&f.error),qPrintable(f.error));
    QVERIFY(job.dataServiceSource);QCOMPARE(job.lowFreq.smoothedWells[0].xSamples[100],300100.);
-   QVERIFY2(workflow.computeInversionJob(&job),qPrintable(job.error));
+   QVERIFY2(workflow.computeInversionJob(&job,{},{},&workerPool),qPrintable(job.error));
    QJsonObject header;QVERIFY(paleo::inversion::readImpedanceVolumeHeader(job.tempVolumePath,&header,&f.error));
    QCOMPARE(header.value("reader").toString(),QString("DataService_inline_stream"));QCOMPARE(job.processedTraces,9);QCOMPARE(job.failedTraces,0);
    QFile file(job.tempVolumePath);QVERIFY(file.open(QIODevice::ReadOnly));std::vector<float> values;
@@ -233,11 +237,12 @@ private slots:
   req.firstInline=req.lastInline=101;req.firstCrossline=201;req.lastCrossline=202;req.firstTimeMs=100;req.lastTimeMs=300;
   paleo::inv::InversionWorkflow::InversionJob job;
   QVERIFY2(workflow.prepareInversionJob(req,&job,&f.error),qPrintable(f.error));QCOMPARE(job.nIl,1);QCOMPARE(job.nXl,2);QCOMPARE(job.nS,101);
-  QVERIFY2(workflow.computeInversionJob(&job),qPrintable(job.error));QCOMPARE(job.processedTraces,2);workflow.reclaimTempVolume(job.tempVolumePath);
+  QThreadPool workerPool;workerPool.setMaxThreadCount(2);
+  QVERIFY2(workflow.computeInversionJob(&job,{},{},&workerPool),qPrintable(job.error));QCOMPARE(job.processedTraces,2);workflow.reclaimTempVolume(job.tempVolumePath);
   QVERIFY(workflow.prepareInversionJob(req,&job,&f.error));
   QVERIFY(!workflow.computeInversionJob(&job,[]{return true;}));QVERIFY(!job.ok);
   req=f.request();QVERIFY(workflow.prepareInversionJob(req,&job,&f.error));bool cancel=false;
-  QVERIFY(!workflow.computeInversionJob(&job,[&]{return cancel;},[&](double progress){if(progress>0)cancel=true;}));
+  QVERIFY(!workflow.computeInversionJob(&job,[&]{return cancel;},[&](double progress){if(progress>0)cancel=true;},&workerPool));
   QVERIFY(!QFile::exists(job.tempVolumePath));
   req.lowFreqWells[0].timeReference="other";QVERIFY(!workflow.prepareInversionJob(req,&job,&f.error));
   req=f.request();req.lowFreqWells[0].trajectory.clear();QVERIFY(!workflow.prepareInversionJob(req,&job,&f.error));
@@ -303,10 +308,11 @@ private slots:
     input.timeReference=well.timeReference;input.trajectorySource=well.trajectorySource;input.requireTrajectory=true;
     QVERIFY(paleo::inv::wellImpedanceTwt(ac->depthsM,ac->values,den->depthsM,den->values,request.tdDepthM,request.tdTimeMs,&input.twtMs,&input.impedance,true));
     req.lowFreqWells.push_back(input);
+    QThreadPool workerPool;workerPool.setMaxThreadCount(4);
     for(const auto& method:{QString("bandlimited"),QString("sparse")}){
      req.method=method;req.maxIterations=20;paleo::inv::InversionWorkflow::InversionJob job;timer.restart();
      QVERIFY2(workflow.prepareInversionJob(req,&job,&error),qPrintable(error));
-     QVERIFY2(workflow.computeInversionJob(&job),qPrintable(job.error));
+     QVERIFY2(workflow.computeInversionJob(&job,{},{},&workerPool),qPrintable(job.error));
      qInfo()<<"real native inversion"<<method<<job.nIl<<job.nXl<<job.nS<<"failed"<<job.failedTraces<<"ms"<<timer.elapsed();
      QCOMPARE(job.failedTraces,0);workflow.reclaimTempVolume(job.tempVolumePath);
     }

@@ -5,14 +5,21 @@
 #include <QtTest>
 #include <QFile>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QMutex>
+#include <QSet>
+#include <QThread>
 #include <QTemporaryDir>
+#include <QThreadPool>
 
+#include <atomic>
 #include <cmath>
 #include <random>
 #include <optional>
 
 #include "../src/io/segyreader.h"
 #include "../src/catalog/datacatalog.h"
+#include "../src/services/paleotaskservice.h"
 #include "../src/workflow/derivedassets.h"
 #include "../src/workflow/inversionworkflow.h"
 
@@ -209,6 +216,9 @@ private slots:
     void prepareFailuresHonest();
     // 无时间戳：两次 compute 字节级一致（并行确定性）。
     void byteStableAcrossRuns();
+    // #976：不显式传池时，PaleoTaskService worker 内的反演必须借同一个服务池，
+    // 不得本地串行退化（生产 UI 依赖线程上下文，不改调用点）。
+    void serviceWorkerPoolIsUsedForInversionParallelism();
     // C-4（full-audit-20261021）：暂存体回收只认 paleo-inv- 前缀目录。
     void reclaimTempVolumeOnlyRemovesPaleoInvDirs();
 
@@ -325,7 +335,9 @@ void TestInversionWorkflow::bandlimitedEndToEnd()
     QVERIFY(job.hasLowFreq);
     QCOMPARE(job.lowFreq.layersUsed, 3);
     int progressCalls = 0;
-    QVERIFY2(wf.computeInversionJob(&job, {}, [&](double) { ++progressCalls; }),
+    QThreadPool workerPool;
+    workerPool.setMaxThreadCount(4);
+    QVERIFY2(wf.computeInversionJob(&job, {}, [&](double) { ++progressCalls; }, &workerPool),
              qPrintable(job.error));
     QCOMPARE(job.processedTraces, kNIl * kNXl);
     QCOMPARE(job.failedTraces, 0);
@@ -395,7 +407,9 @@ void TestInversionWorkflow::sparseEndToEnd()
     InversionWorkflow::InversionJob job;
     QString err;
     QVERIFY2(wf.prepareInversionJob(req, &job, &err), qPrintable(err));
-    QVERIFY2(wf.computeInversionJob(&job), qPrintable(job.error));
+    QThreadPool workerPool;
+    workerPool.setMaxThreadCount(4);
+    QVERIFY2(wf.computeInversionJob(&job, {}, {}, &workerPool), qPrintable(job.error));
     const InversionWorkflow::PublishResult pub = wf.publishInversionJob(job, registrar, &err);
     QVERIFY2(pub.ok, qPrintable(pub.error.isEmpty() ? err : pub.error));
 
@@ -536,11 +550,13 @@ void TestInversionWorkflow::byteStableAcrossRuns()
     req.horizons = flatHorizons();
 
     QByteArray first, second;
+    QThreadPool workerPool;
+    workerPool.setMaxThreadCount(4);
     for (int run = 0; run < 2; ++run) {
         InversionWorkflow::InversionJob job;
         QString err;
         QVERIFY(wf.prepareInversionJob(req, &job, &err));
-        QVERIFY(wf.computeInversionJob(&job));
+        QVERIFY(wf.computeInversionJob(&job, {}, {}, &workerPool));
         QFile f(job.tempVolumePath);
         QVERIFY(f.open(QIODevice::ReadOnly));
         const QByteArray bytes = f.readAll();
@@ -551,6 +567,81 @@ void TestInversionWorkflow::byteStableAcrossRuns()
     }
     QCOMPARE(first.size(), second.size());
     QVERIFY(first == second);
+}
+
+void TestInversionWorkflow::serviceWorkerPoolIsUsedForInversionParallelism()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString sgy = dir.filePath(QStringLiteral("inv.sgy"));
+    const Wavelet w = paleo::inversion::makeRicker(kF0Hz, kDt, 128.0);
+    QVERIFY(writeInversionSegy(sgy, w));
+
+    InversionWorkflow wf;
+    InversionWorkflow::InversionJobRequest req;
+    req.seismicPath = sgy;
+    req.wavelet = w;
+    req.hasWaveletValue = true;
+    req.method = QStringLiteral("bandlimited");
+    InversionWorkflow::InversionJob job;
+    QString err;
+    QVERIFY2(wf.prepareInversionJob(req, &job, &err), qPrintable(err));
+
+    PaleoTaskService service;
+    service.setMaxWorkerThreads(4);
+    QMutex threadsMutex;
+    QSet<QThread *> callbackThreads;
+    QElapsedTimer probeTimer;
+    std::atomic_bool probeArmed{false};
+    std::atomic_bool probeTimedOut{false};
+    auto *task = service.start(QStringLiteral("inversion-pool-context"), [&](PaleoTask *) {
+        const bool ok = wf.computeInversionJob(
+            &job,
+            [&] {
+                // SEG-Y 读取也复用同一个 cancelled 回调；只有 compute 报出 0.1
+                // 进入道并行段后才武装探针。首条 lane 在首道前短暂让渡——否则
+                // 3×3 小体可能由调用 lane 在借调线程被调度前吃完所有分区，造成假阴。
+                if (probeArmed.load(std::memory_order_acquire) &&
+                    !probeTimedOut.load(std::memory_order_relaxed)) {
+                    for (;;) {
+                        {
+                            QMutexLocker lock(&threadsMutex);
+                            callbackThreads.insert(QThread::currentThread());
+                            if (callbackThreads.size() >= 2)
+                                break;
+                        }
+                        if (probeTimer.elapsed() > 2000) {
+                            probeTimedOut.store(true, std::memory_order_relaxed);
+                            break;
+                        }
+                        QThread::msleep(1);
+                    }
+                } else if (probeArmed.load(std::memory_order_acquire)) {
+                    QMutexLocker lock(&threadsMutex);
+                    callbackThreads.insert(QThread::currentThread());
+                }
+                return false;
+            },
+            [&](double fraction) {
+                if (fraction >= 0.1 && !probeArmed.load(std::memory_order_relaxed)) {
+                    probeTimer.start();
+                    probeArmed.store(true, std::memory_order_release);
+                }
+            });
+        return ok ? QString() : job.error;
+    });
+    QVERIFY(task);
+    // 不用 QSignalSpy：小体任务可能在 spy 接线前已经终态。状态本身幂等可见，
+    // 先等 Running 离开再断言成功（applyFinish 仍经事件循环排队）。
+    QTRY_VERIFY_WITH_TIMEOUT(task->state() != PaleoTask::State::Running, 10000);
+    QCOMPARE(task->state(), PaleoTask::State::Succeeded);
+    QVERIFY2(job.ok, qPrintable(job.error));
+    // 3×3 体只给四片小分区；至少看到一条借调 lane 即证明没有因生产调用点
+    // 无法显式传池而静默退化为调用线程串行。
+    QVERIFY(callbackThreads.size() >= 2);
+    for (QThread *thread : callbackThreads)
+        QVERIFY(service.workerPool()->contains(thread));
+    InversionWorkflow::reclaimTempVolume(job.tempVolumePath);
 }
 
 void TestInversionWorkflow::reclaimTempVolumeOnlyRemovesPaleoInvDirs()

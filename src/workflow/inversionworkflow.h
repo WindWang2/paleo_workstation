@@ -15,10 +15,12 @@
 #include <limits>
 #include <vector>
 
+class QThreadPool;
+
 // workflow/inversionworkflow — 确定性叠后反演编排（方向 22）。
 // 三段式（现状 publishLocalDirectionJob 式 API，方向 20 JobRunner 未落地不
 // 依赖）：prepare 在界面线程（校验/快照/低频模型/世代号 +1），compute 在
-// 任务线程（道分块并行 ≤4、协作取消、临时文件），publish 回 catalog 所属
+// 任务线程（道分块经 parallelFor 借同一任务池空位、协作取消、临时文件），publish 回 catalog 所属
 // 线程（DERIVED 登记）。世代号守卫由调用方自管（dock 现成世代号丢弃陈旧
 // 结果模式）；本类无状态，可值语义使用。
 //
@@ -95,7 +97,7 @@ public:
         double lowCutHz = 8.0;
         double lambda = 0.0;        // sparse；<=0 → 自动
         int maxIterations = 200;    // sparse
-        int maxThreads = 0;         // 道并行上限；0 = auto（min(4, 硬件)），>0 夹 [1,64]
+        int maxThreads = 0;         // 道分区/借调 lane 上限（不保证 fanout）；0 = auto（min(4, 硬件)），>0 夹 [1,64]
         double waveletLengthMs = 128.0; // 兜底理论 Ricker 用（无子波文件时拒绝，不留暗兜底）
         std::vector<LowFreqWellInput> lowFreqWells; // 可空 → 无低频（带限口径，如实记）
         std::vector<paleo::inversion::HorizonTwtGrid> horizons; // 可空 → 全局趋势回退
@@ -138,9 +140,13 @@ public:
 
     bool prepareInversionJob(const InversionJobRequest &req, InversionJob *job,
                              QString *error = nullptr) const;
+    // workerPool 为空时先取当前 PaleoTaskService worker 的所属池；再空则按
+    // parallelFor 契约退化为调用线程本地执行。显式传入时必须指向发起任务的同一
+    // 个服务池。maxThreads 是分区/借调 lane 上限，不再承诺固定 fanout。
     bool computeInversionJob(InversionJob *job,
                              const std::function<bool()> &cancelled = {},
-                             const std::function<void(double)> &progress = {}) const;
+                             const std::function<void(double)> &progress = {},
+                             QThreadPool *workerPool = nullptr) const;
     struct PublishResult {
         bool ok = false;
         QString error;

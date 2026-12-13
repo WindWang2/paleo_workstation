@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QThreadPool>
 
 #include <cmath>
 
@@ -119,9 +120,11 @@ void TestInversionPerf::volumeBudget()
     InversionWorkflow::InversionJob job;
     QString err;
     QVERIFY2(wf.prepareInversionJob(req, &job, &err), qPrintable(err));
+    QThreadPool workerPool;
+    workerPool.setMaxThreadCount(4);
     QElapsedTimer timer;
     timer.start();
-    QVERIFY2(wf.computeInversionJob(&job), qPrintable(job.error));
+    QVERIFY2(wf.computeInversionJob(&job, {}, {}, &workerPool), qPrintable(job.error));
     const qint64 elapsed = timer.elapsed();
     QCOMPARE(job.nIl, kNIl);
     QCOMPARE(job.nXl, kNXl);
@@ -160,9 +163,11 @@ void TestInversionPerf::parallelSpeedup()
         InversionWorkflow::InversionJob job;
         QString err;
         QVERIFY2(wf.prepareInversionJob(req, &job, &err), qPrintable(err));
+        QThreadPool workerPool;
+        workerPool.setMaxThreadCount(threads);
         QElapsedTimer timer;
         timer.start();
-        QVERIFY2(wf.computeInversionJob(&job), qPrintable(job.error));
+        QVERIFY2(wf.computeInversionJob(&job, {}, {}, &workerPool), qPrintable(job.error));
         const qint64 elapsed = timer.elapsed();
         if (threads == 1)
             single = elapsed;

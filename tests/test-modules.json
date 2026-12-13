@@ -700,6 +700,7 @@
     "tst_m3_tool_selection_planner",
     "tst_m5_seismic3d_contract",
     "tst_mapping",
+    "tst_mappingcomposeservice",
     "tst_mappingconstraintimportjob",
     "tst_mappingevidenceindexsync",
     "tst_mappingimpactanalyzer",

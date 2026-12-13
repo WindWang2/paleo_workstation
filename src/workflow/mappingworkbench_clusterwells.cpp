@@ -5,6 +5,7 @@
 #include "mockseismicinputs.h"
 #include "seismicwellintervals.h"
 #include "qgis/clusterassignmentgrid.h"
+#include "qgis/mappingartifactwriter.h" // #978 批 4：workbench 头摘除后补直接 include
 #include "qgis/qgisprojectservice.h"
 #include "qgis/seismicclusterpatches.h"
 #include "qgis/seismicwellcalibration.h"

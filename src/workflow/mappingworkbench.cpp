@@ -5,6 +5,7 @@
 #include "mappingevidenceindexsync.h"
 #include "mappingconstraintimportjob.h"
 #include "mappingimpactanalyzer.h"
+#include "mappingcomposeservice.h"
 #include "mappingexplanationservice.h"
 #include "../services/canonicalfilepath.h"
 #include "../services/faciesdisplaysettings.h"
@@ -172,8 +173,7 @@ MappingWorkbench::MappingWorkbench(QgisLayerService *layers,
   m_evidenceIndexSync = std::make_unique<MappingEvidenceIndexSync>(this);
   connect(m_evidenceIndexSync.get(), &MappingEvidenceIndexSync::synced, this,
           &MappingWorkbench::evidenceIndexSynced);
-  wireConstraintImportJob();
-  wireImpactAnalyzer();
+  wireJobComponents();
   connect(m_explanationSvc, &MappingExplanationService::statusChanged, this,
           &MappingWorkbench::explanationStatusChanged);
   connect(m_explanationSvc, &MappingExplanationService::busyChanged, this,
@@ -251,8 +251,8 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   cancelClusterWellPreview();
   m_propertyEdits.clear(); // #741：旧工程的属性撤销历史随工程切换作废
   cancelPrediction();
-  if (m_composeRunner)
-    m_composeRunner->requestCancel();
+  // 综合编图的在飞取消与代次作废由组件 bind 按旧 inline runner 同序收口。
+  m_composeService->bind(catalog, dir);
   cancelPolygonize(); // 旧工程的转面结果由 commit 会话守卫丢弃
   // 影响分析/版本对比的在飞取消与代次作废由组件 bind 按旧 inline runner 同序收口。
   m_impactAnalyzer->bind(catalog, dir);

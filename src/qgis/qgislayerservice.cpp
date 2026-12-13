@@ -399,6 +399,20 @@ QgsMapLayer *QgisLayerService::instantiate(const QString &layerId, QString *erro
   return added;
 }
 
+bool QgisLayerService::instantiateRuntimeInfo(const QString &layerId,
+                                              QString *provider,
+                                              QString *crsWkt, QString *error)
+{
+  QgsMapLayer *layer = instantiate(layerId, error);
+  if (!layer)
+    return false;
+  if (provider)
+    *provider = layer->providerType();
+  if (crsWkt)
+    *crsWkt = layer->crs().toWkt();
+  return true;
+}
+
 bool QgisLayerService::removeDeclaration(const QString &layerId, QString *error)
 {
   return removeDeclarations({layerId}, error);

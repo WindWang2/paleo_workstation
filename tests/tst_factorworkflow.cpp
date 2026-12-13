@@ -59,6 +59,7 @@
 #include "../src/workflow/workflows.h"
 #include "../src/workflow/constraintjobs.h" // #558：job 族完整定义（原内嵌 workflows.h）
 #include "../src/workflow/mapversioncontroller.h"
+#include "../src/workflow/mappingcomposeservice.h"
 #include "../src/workflow/mappingworkbench.h"
 #include "../src/domain/litholexicon.h"
 #include "../src/io/wellfactorfile.h"
@@ -1976,15 +1977,17 @@ class TestFactorWorkflow : public QObject
       QVERIFY(MappingArtifactWriter::raster(second, {2, 2, 2, 2}, 2, 2, QRectF(0, 0, 2, 2), &error));
       QVERIFY(f.layers.declare(decl("prediction.first", "D61", "raster", first), &error));
       QVERIFY(f.layers.declare(decl("prediction.second", "D61", "raster", second), &error));
-      MappingWorkbench::ComposeJob job;
-      QVERIFY2(work.prepareCompose("D61", {"prediction.second", "prediction.first"}, {{"decision_note", "ordered fixture"}}, job, &error), qPrintable(error));
+      auto *composeService = work.findChild<MappingComposeService *>(QString(), Qt::FindDirectChildrenOnly);
+      QVERIFY(composeService);
+      MappingComposeService::ComposeJob job;
+      QVERIFY2(composeService->prepareCompose("D61", {"prediction.second", "prediction.first"}, {{"decision_note", "ordered fixture"}}, job, &error), qPrintable(error));
       const auto ordered = job.params.value("ordered_inputs").toList();
       QCOMPARE(ordered.size(), 2);
       QCOMPARE(ordered[0].toMap().value("layer_id").toString(), QString("prediction.second"));
       QCOMPARE(ordered[0].toMap().value("version_id").toString(), job.parents[0]);
       QCOMPARE(ordered[1].toMap().value("priority").toInt(), 2);
-      QVERIFY2(MappingWorkbench::computeCompose(job, {}, {}), qPrintable(job.error));
-      QVERIFY2(work.commitCompose(job, &error), qPrintable(error));
+      QVERIFY2(MappingComposeService::computeCompose(job, {}, {}), qPrintable(job.error));
+      QVERIFY2(composeService->commitCompose(job, &error), qPrintable(error));
       const auto version = work.versionForLayer(job.productId);
       QCOMPARE(version.extra.value("ordered_inputs").toList(), ordered);
       QCOMPARE(version.extra.value("input_layers").toStringList(), QStringList({"prediction.second", "prediction.first"}));
@@ -1995,8 +1998,8 @@ class TestFactorWorkflow : public QObject
       int code = 0;
       const auto read = GDALRasterIO(GDALGetRasterBand(raster, 1), GF_Read, 0, 0, 1, 1, &code, 1, 1, GDT_Int32, 0, 0);
       GDALClose(raster); QCOMPARE(read, CE_None); QCOMPARE(code, 2);
-      MappingWorkbench::ComposeJob duplicate;
-      QVERIFY(!work.prepareCompose("D61", {"prediction.first", "prediction.first"}, {}, duplicate, &error));
+      MappingComposeService::ComposeJob duplicate;
+      QVERIFY(!composeService->prepareCompose("D61", {"prediction.first", "prediction.first"}, {}, duplicate, &error));
     }
 
     void generateFactorDeclaresAndStyles()

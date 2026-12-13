@@ -44,6 +44,11 @@ class QgisLayerService : public QObject
 
     // Returns instantiated layer, creating it from its declaration if needed. nullptr + error on failure.
     QgsMapLayer *instantiate(const QString &layerId, QString *error = nullptr);
+    // Type-erased runtime metadata for workflow orchestration boundaries:
+    // instantiates exactly like instantiate(), but answers provider/CRS as strings
+    // so callers do not need to name QgsMapLayer or CRS types.
+    bool instantiateRuntimeInfo(const QString &layerId, QString *provider,
+                                QString *crsWkt, QString *error = nullptr);
     int instantiateHorizon(const QString &horizon);              // count materialized
     void releaseHorizon(const QString &horizon);                 // drop instances (manifest keeps decl)
     QgsMapLayer *layer(const QString &layerId) const;            // instantiated only, nullptr otherwise

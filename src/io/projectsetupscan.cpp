@@ -3,6 +3,7 @@
 #include "projectsetupscan.h"
 #include "importclassification.h"
 #include "welltable.h"
+#include "welltabletypes.h"
 #include "projectcoordinates.h"
 #include "wellfileparsers.h"
 #include "../metadata/nativereference.h"

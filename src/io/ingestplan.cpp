@@ -12,6 +12,7 @@
 #include "../domain/sidecarvocab.h"
 #include "wellfileparsers.h"
 #include "welltable.h"
+#include "welltabletypes.h"
 #include "../metadata/paleoprojectfile.h"
 
 #include <QDir>
@@ -23,7 +24,6 @@
 #include <algorithm>
 #include <utility>
 
-// ---------------------------------------------------------------------------
 // IngestPlan 三段式（C 包，见 ingestplan.h 头注）。buildIngestPlan 是纯函数：
 // 枚举/分类/归组/身份匹配/去重/主建议全部只读。catalog 只读面有两个实现
 // （T2）：活对象包装仅限 catalog 线程；COW 快照在 catalog 线程拷出后任意

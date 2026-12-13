@@ -1,5 +1,6 @@
 // 层：数据
 #include "welltable.h"
+#include "welltabletypes.h"
 #include "boundedread.h" // PW-076：.dat 分支同口径有界读
 #include "outsourceworkbook.h"
 #include "wellfileparsers.h"

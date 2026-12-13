@@ -51,10 +51,22 @@
 |------|------|
 | `timedeptool` | **非字节读写**：records→ms 纯数值插值，无格式字节参与，不属 parse 子库（不为它稀释 bytes↔records 口径）。正确归属在 domain 侧，但物理搬迁需改 workflow/services 消费方 include，属跨模块归属裁决，另行处理；`// io 角色：解析` 声明保留以继续锁零持久化依赖。 |
 | `segyreader` | **阻塞**：反向使用 `segyindexstore/segyindexvalidate` 缓存索引；需先切断缓存索引反依赖。 |
-| `sectiontopscsv` / `welltabletext` | **阻塞**：`sectiontopscsv` 依赖 `welltable.h` 混合门面——`WellTable` 纯结构与 `readImportWellInput`/`storeNormalizedWellTable`（ImportSession/CatalogVersion 编排函数）同头并存；需先把纯表结构/解析从混合门面拆出。 |
+| `sectiontopscsv` / `welltabletext` | **批4已闭环**：`welltable.h` 混合门面拆分后迁入 `paleo_io_parse`（见下节）。 |
 | `checkshotexchange` | **非纯解析**：写受管工程临时目录（`metadata/managedpath`）且依赖 vendor `paleo_data/parser.h`，是持久化毗邻交换件。 |
 | `horizonnativegrid` | **阻塞**：类型系于 `horizonbinner.h`（catalog+GDAL+algorithms 地理参考网格面）。 |
 | `lasalias` | **非字节读写**：曲线助记符字符串归一查表（string→string），无格式字节参与。 |
 | `partialread` | **混合件**：半截读取是字节基础设施，但同文件混临时文件卫生/文件锁等进程级 OS 职能，不整体迁入。 |
 
 缓存索引/来源身份/perf 基准基础设施（`cachecore`/`cachebudget`/`lascache`/`shacache`/`sourcefingerprint`/`segyindex*`/`benchreport`/`perffixtures` 等）与持久化/编排件（`areamodel`/`nativemodel`/`dataimport_*`/`ingestplan`/`project*`/`wellfileread`/`projectwelllogread` 等）依子库章程本来就不是候选，不在裁决范围。
+
+## welltable 混合门面拆分（#1027 第四批）
+
+批4 的单一收敛对象是批3 表中的 `sectiontopscsv` / `welltabletext` 阻塞点。`welltable.h` 原先把三类接口放在同一门面：纯记录结构、容器感知读取/投影、ImportSession/CatalogVersion 编排。现拆成：
+
+- `welltabletypes.h`——`WellTable` 纯记录结构；声明 `// io 角色：解析`，依赖闭包为 Qt + domain 记录类型，不知道 catalog/metadata/导入编排；
+- `welltable.h`——容器感知井表读取、预览、显式底界、规范化写出与坐标投影接口；`WellTable` 只前置声明，`WellTableCancelCheck` 留在该读取/编排取消契约侧。需要读写 `WellTable` 字段的 TU 直接 include `welltabletypes.h`（include-what-you-use），避免纯记录头经容器门面传递扇出。实现仍留在 `paleo_io`：`vectorOrText` 走 GDAL/OGR 矢量容器，且 `tableFromWorkbook` 接入坐标投影；这批不为「进 parse」而切断矢量/投影语义。`readWellTableBases`/`writeWellLayerTable` 虽含纯文本片段，当前仍与 `parseSheet`/`tableFromWorkbook` 同 TU 耦合，抽「井表记录转换核」是后续独立收窄项；
+- `welltableimport.h`——`ValidatedWellInput`、`readImportWellInput`、`storeNormalizedWellTable`、`resolveImportedWellDepths`，是导入编排/派生持久化门面，留在 `paleo_io`。本批触及的 catalog 版本登记调用使用 #982 后的 `addVersionResult` 结构化 API，message 兼容语义不变。
+
+阻塞解除后，`sectiontopscsv` 与 `welltabletext` 迁入 `paleo_io_parse`：前者只经 `welltabletypes.h` 消费纯 `WellTable` 结构，后者闭包为 `boundedread`/`encodingdetect`/`sourceprobe`/`outsourceworkbook` 等 parse 内基础设施。`welltableimport.h` 同时登记进 `tools/layering_vocab.json` 的「解析」禁表，机械锁住 parse 件不得反向include 编排门面。`tst_io_workbook_edges` 继续瘦链 `paleo_io_parse` 并补直接覆盖，锁住两件可脱离导入编排/持久化库独立构建与测试。
+
+剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`timedeptool` 是跨模块 domain 归属裁决，物理搬迁不得借 io 批次顺手改 workflow/services 消费面。

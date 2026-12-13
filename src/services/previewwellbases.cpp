@@ -3,6 +3,7 @@
 #include "projectdata.h"
 #include "../catalog/datacatalog.h"
 #include "../io/welltable.h"
+#include "../io/welltabletypes.h"
 #include "../domain/shaequals.h"
 #include <QFileInfo>
 #include <QSet>

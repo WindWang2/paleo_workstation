@@ -26,6 +26,8 @@
 #include "wellcompositexml.h"
 #include "wellfileparsers.h"
 #include "welltable.h"
+#include "welltabletypes.h"
+#include "welltableimport.h"
 #include "wellfactorfile.h"
 #include "projectboundary.h"
 

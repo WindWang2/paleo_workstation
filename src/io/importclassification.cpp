@@ -4,6 +4,7 @@
 #include "checkshotexchange.h"
 #include "welllogtext.h"
 #include "welltable.h"
+#include "welltabletypes.h"
 #include "wellfactorfile.h"
 #include "xmlstreamsafety.h"
 #include <QFileInfo>

@@ -1,5 +1,7 @@
 // 层：数据
+#include "welltableimport.h"
 #include "welltable.h"
+#include "welltabletypes.h"
 #include "sectiontopscsv.h"
 #include "wellfileparsers.h"
 #include "dataimportservice.h"
@@ -75,7 +77,10 @@ bool storeNormalizedWellTable(ImportSession &s, const CatalogVersion &raw, const
   if (path.isEmpty() || !QDir().mkpath(QFileInfo(path).absolutePath())) { if (error) *error = QObject::tr("无法创建井表派生目录"); return false; }
   QSaveFile file(path);
   if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit()) { if (error) *error = file.errorString(); return false; }
-  if (!s.cat->addVersion(v, error)) return false;
+  if (const auto added = s.cat->addVersionResult(v); !added) {
+    if (error) *error = added.message();
+    return false;
+  }
   dataimport_detail::FamilyContext context;
   context.cat=s.cat.get(); context.s=&s; context.assetId=v.assetId; context.versionId=v.id;
   context.version=v;

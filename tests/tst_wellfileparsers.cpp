@@ -16,6 +16,8 @@
 #include "io/wellfileparsers.h"
 #include "io/wellfileread.h"
 #include "io/welltable.h"
+#include "io/welltabletypes.h"
+#include "io/welltableimport.h"
 #include "io/timedeptool.h"
 #include "io/ziparchive.h"
 #include "metadata/paleoprojectstore.h"

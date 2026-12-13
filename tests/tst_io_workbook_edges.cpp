@@ -3,9 +3,12 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
+#include <QTemporaryDir>
 #include "io/cuttingsdoc.h"
 #include "io/lasparser.h" // LasParser::fileSizeLimit（大文件闸共用口径）
 #include "io/outsourceworkbook.h"
+#include "io/sectiontopscsv.h"
+#include "io/welltabletext.h"
 
 namespace
 {
@@ -48,6 +51,9 @@ private slots:
   void miniCuttingsCsvsMatchGenerator();
   // #588（B.4）：csv/txt/tsv 分支整读大小闸（与 xlsx/xml 的 readWorkbook 闸同口径）。
   void cuttingsTextBranchHonorsSizeGate();
+  // #1027 批4：井表文本/剖面分层 CSV 是 paleo_io_parse 的独立纯解析面。
+  void sectionTopsCsvParsesThroughDelimitedContainer();
+  void plainDelimitedWellTableStaysGenericWorkbook();
 };
 
 void IoWorkbookEdgeTests::workbookEdgesAreHonest()
@@ -473,6 +479,64 @@ void IoWorkbookEdgeTests::cuttingsTextBranchHonorsSizeGate()
   const auto normal = paleo::io::readCuttingsFile(path);
   QVERIFY2(normal.ok, qPrintable(normal.error));
   QCOMPARE(int(normal.intervals.size()), 4);
+}
+
+void IoWorkbookEdgeTests::sectionTopsCsvParsesThroughDelimitedContainer()
+{
+  QTemporaryDir temp;
+  QVERIFY(temp.isValid());
+  const QString path = temp.filePath(QStringLiteral("section.csv"));
+  const QString text = QStringLiteral("井名,顶名,MD(m),基准面,显示\nW1,Alpha,123.5\n");
+  QFile file(path);
+  QVERIFY(file.open(QIODevice::WriteOnly));
+  QCOMPARE(file.write(text.toUtf8()), qint64(text.toUtf8().size()));
+  file.close();
+
+  const auto workbook = paleo::io::readWellDelimitedTable(path);
+  QVERIFY2(workbook.ok, qPrintable(workbook.error));
+  QCOMPARE(workbook.format, QString::fromLatin1(paleo::io::sectionTopsProfile));
+
+  const auto table = paleo::io::sectionTopsTable(workbook);
+  QVERIFY2(table.error.isEmpty(), qPrintable(table.error));
+  QCOMPARE(table.type, QStringLiteral("well_stratification"));
+  QCOMPARE(table.mapping.value(QStringLiteral("profile")).toString(),
+           QString::fromLatin1(paleo::io::sectionTopsProfile));
+  QCOMPARE(table.tops.size(), 1);
+  QCOMPARE(table.tops.first().wellName, QStringLiteral("W1"));
+  QCOMPARE(table.tops.first().topName, QStringLiteral("Alpha"));
+  QVERIFY(table.tops.first().hasMd);
+  QCOMPARE(table.tops.first().md, 123.5);
+  QVERIFY(!table.tops.first().hasTvd);
+  QCOMPARE(table.report.acceptedRows, 1);
+}
+
+void IoWorkbookEdgeTests::plainDelimitedWellTableStaysGenericWorkbook()
+{
+  QTemporaryDir temp;
+  QVERIFY(temp.isValid());
+  const QString path = temp.filePath(QStringLiteral("heads.csv"));
+  const QString text = QStringLiteral("井名,X,Y,KB,TD\nW1,100.5,200.25,10,3000\n");
+  QFile file(path);
+  QVERIFY(file.open(QIODevice::WriteOnly));
+  QCOMPARE(file.write(text.toUtf8()), qint64(text.toUtf8().size()));
+  file.close();
+
+  const auto workbook = paleo::io::readWellDelimitedTable(path);
+  QVERIFY2(workbook.ok, qPrintable(workbook.error));
+  QVERIFY(workbook.format.isEmpty());
+  QCOMPARE(workbook.sheets.size(), 1);
+  QCOMPARE(workbook.sheets.first().headers,
+           QStringList({QStringLiteral("井名"), QStringLiteral("X"), QStringLiteral("Y"),
+                        QStringLiteral("KB"), QStringLiteral("TD")}));
+  QCOMPARE(workbook.sheets.first().rows.size(), 1);
+  QCOMPARE(workbook.sheets.first().rows.first().value(0), QStringLiteral("W1"));
+  QCOMPARE(workbook.sheets.first().rowNumbers.first(), 2);
+
+  bool limited = true;
+  const auto preview = paleo::io::previewWellDelimitedTable(path, &limited);
+  QVERIFY2(preview.ok, qPrintable(preview.error));
+  QVERIFY(!limited);
+  QCOMPARE(preview.sheets.first().rows.size(), 1);
 }
 QTEST_GUILESS_MAIN(IoWorkbookEdgeTests)
 #include "tst_io_workbook_edges.moc"

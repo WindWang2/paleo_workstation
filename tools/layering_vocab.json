@@ -65,7 +65,7 @@
   "io_role_forbidden_includes": {
     "解析": [
       "dataimportservice.h", "dataimport_internal.h", "ingestplan.h", "constraintstore.h", "areamodel.h",
-      "nativemodel.h", "nativemodel_internal.h", "projectwelllogread.h", "wellfileread.h",
+      "nativemodel.h", "nativemodel_internal.h", "projectwelllogread.h", "wellfileread.h", "welltableimport.h",
       "cachebudget.h", "cachecore.h", "lrucache.h", "lascache.h",
       "catalog/", "metadata/"
     ],

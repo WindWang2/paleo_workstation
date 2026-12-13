@@ -331,6 +331,10 @@ class PaleoMainWindow : public SARibbonMainWindow
     // 壳接线；重复注入先摘旧接线再重接。未注入时配准入口在使用点明确失败，
     // 不再隐式自建。
     void setRegistrationWorkflow(RegistrationWorkflow *workflow);
+    // #973 批4：组装根共享 realization 集合统计/差值编排（非拥有，须长于窗口）。
+    // setter 内完成 busy/error/产物上图壳接线；重复注入先摘旧接线再重接。
+    // 未注入时派生/差值入口在使用点明确失败，不再隐式自建。
+    void setRealizationWorkflow(RealizationWorkflow *workflow);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -737,7 +741,9 @@ public:
     // #973 批3：临时配准编排——非拥有，属组装根（setRegistrationWorkflow
     // 注入，须长于窗口）；空 = 未注入，配准入口明确失败，不再隐式自建。
     RegistrationWorkflow *m_registrationWf = nullptr;
-    RealizationWorkflow *m_realizationWf = nullptr;     // 方向 47：集合编排（统计派生/差值）
+    // #973 批4：realization 集合编排——非拥有，属组装根（setRealizationWorkflow
+    // 注入，须长于窗口）；空 = 未注入，派生/差值入口明确失败，不再隐式自建。
+    RealizationWorkflow *m_realizationWf = nullptr;
     // #973 批2：网格化/面运算共享编排——非拥有，属组装根（setGriddingWorkflow
     // 注入，须长于窗口）；空 = 未注入，网格化/面运算入口明确失败。
     SurfaceGriddingWorkflow *m_griddingWf = nullptr;

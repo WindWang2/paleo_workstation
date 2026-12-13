@@ -41,6 +41,7 @@ class DataImportService;
 class QgisLayoutService;
 class PredictionWorkflow;
 class ConstraintWorkflow;
+class RealizationWorkflow;
 class FaciesMappingWorkflow;
 class CompositionWorkflow;
 class ValidationWorkflow;
@@ -118,6 +119,10 @@ class AppContext : public QObject
     // 单向锁存语义与实例生命周期无关（旧路径同是建一次永存），提前到组装根
     // 构造行为守恒。
     class RegistrationWorkflow *registrationWf() const { return m_registrationWf; }
+    // #973 批4：realization 集合统计/差值编排归组装根——旧路径在首次接线
+    // 面板时构造一次并永存，不是逐次运行对象；构造不读盘不触 catalog，
+    // catalog/projectDir 仍随工程打开重绑，提前持有行为守恒。
+    RealizationWorkflow *realizationWf() const { return m_realizationWf; }
 
     // wave/mapping-pipeline 阶段C+E：读侧门面 / D61 编图链 / 版本状态机。
     ProjectDataFacade *projectData() const { return m_projectData; }
@@ -252,6 +257,7 @@ class AppContext : public QObject
     class WellSitingWorkflow *m_wellsitingWf = nullptr;
     class SurfaceGriddingWorkflow *m_griddingWf = nullptr; // #973 批2：网格化/面运算共享编排
     class RegistrationWorkflow *m_registrationWf = nullptr; // #973 批3：临时配准编排
+    RealizationWorkflow *m_realizationWf = nullptr; // #973 批4：realization 集合编排
     WellSitingStore m_wellsitingStore{QString(), nullptr}; // projectOpened 值重绑（FaultSetStore 同式）
     ProjectDataFacade *m_projectData = nullptr;
     MappingWorkbench *m_mappingWorkbench = nullptr;

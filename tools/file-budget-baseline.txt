@@ -36,6 +36,9 @@
 # （1034，新增 include 与构造行由脚本面两件/井网辅助两对相关语句合并抵消），
 # AppContext 构造 364→363（仍超，只下调）；main 净零（466，注入与批2 同行）；
 # paleomainwindow_docks.cpp file 988→996（仍低于 1000 阈值，不入册）。
+# #973 批4（2026-12-14）：RealizationWorkflow 显式注入。appcontext.cpp file/构造与
+# main 均净零（1034/363/466；新增 include/构造行由重复 include 清理与同行合并抵消）；
+# attachConstraintPage 618→598（仍超，只下调——workflow 级接线移入 setter）。
 # 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
 # 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
 # 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
@@ -131,7 +134,7 @@ src/ui/pages/mappingworkbenchpage.cpp:fn:updateState:273
 src/ui/pages/wellsitingpanel.cpp:fn:WellSitingPanel:223
 src/ui/paleomainwindow_attach.cpp:fn:attachWorkflows:375
 src/ui/paleomainwindow_attach_compose.cpp:fn:attachComposePage:364
-src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:618
+src/ui/paleomainwindow_attach_constraint.cpp:fn:attachConstraintPage:598
 src/ui/paleomainwindow_attach_data.cpp:fn:attachDataPage:205
 src/ui/paleomainwindow_attach_shell.cpp:fn:attachShellSurfaces:468
 src/ui/paleomainwindow_sections.cpp:fn:attachSections:240

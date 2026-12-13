@@ -390,9 +390,9 @@ int main(int argc, char *argv[])
   window.setSharedServices(ctx.previewDoc(), ctx.seismicTaskSvc(), ctx.petroPhysSvc(),
                            ctx.wellSectionStore(), ctx.wellSectionFaultStore()); window.setStorageGovernanceController(ctx.storageGovernance());
   window.setGriddingWorkflow(ctx.griddingWf()); window.setRegistrationWorkflow(ctx.registrationWf()); // #973 批2/批3：共享编排注入（同批1 装配序，先于 attachWorkflows）
+  window.setRealizationWorkflow(ctx.realizationWf()); // #973 批4：realization 集合编排同一装配序
   window.attachWorkflows(ctx.predictionWf(), ctx.constraintWf(), ctx.compositionWf(), ctx.validationWf(),
-                         ctx.importSvc(), ctx.seismicLink(), ctx.processingSvc(), ctx.store(),
-                         ctx.editingSvc(), ctx.layoutSvc(), ctx.taskSvc());
+                         ctx.importSvc(), ctx.seismicLink(), ctx.processingSvc(), ctx.store(), ctx.editingSvc(), ctx.layoutSvc(), ctx.taskSvc());
   // goal/time-depth-velocity：层树深度域转换入口（壳接线在 AppContext 绑定
   // catalog 之后重绑生效——rebind 随工程打开）。
   window.attachDepthConversion(ctx.depthConversionWf());

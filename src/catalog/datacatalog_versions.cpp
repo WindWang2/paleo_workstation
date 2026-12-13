@@ -5,7 +5,6 @@
 #include "datacatalog_internal.h"
 #include "externalsourceverification.h"
 #include "../metadata/managedpath.h"
-#include "../metadata/storeerrors_internal.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -18,8 +17,6 @@
 
 namespace
 {
-using paleo::store_detail::setError;
-
 // updateVersionExtra 的 #history 审计保留条数（FIFO）——足够覆盖「改错
 // 再改回」的常见往返，又不让长期反复编辑的 extra 无界膨胀。
 constexpr int kExtraHistoryKeep = 8;
@@ -328,18 +325,44 @@ CatalogVersion DataCatalog::versionBySha256(const QString &sha256) const
 
 bool DataCatalog::removeStaleVersions(const QStringList &versionIds, QString *error)
 {
-  if (!checkWriteThread("removeStaleVersions", error) || !ensureOpen(error))
-    return false;
-  if (m_staging || versionIds.isEmpty()) {
-    setError(error, QStringLiteral("stale removal requires a live catalog and selected versions"));
-    return false;
+  return paleo::catalog_detail::legacyBool(removeStaleVersionsResult(versionIds), error);
+}
+
+paleo::VoidResult DataCatalog::removeStaleVersionsResult(const QStringList &versionIds)
+{
+  auto context = paleo::catalog_detail::catalogContext("removeStaleVersions");
+  context.insert(QStringLiteral("versionIds"), versionIds);
+  if (const auto failure = writePrecheckFailure("removeStaleVersions", context))
+    return *failure;
+  if (m_staging) {
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_unsupported"),
+        QStringLiteral("stale removal requires a live catalog and selected versions"),
+        context);
+  }
+  if (versionIds.isEmpty()) {
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_invalid_argument"),
+        QStringLiteral("stale removal requires a live catalog and selected versions"),
+        context);
   }
   const QSet<QString> selected(versionIds.begin(), versionIds.end());
   for (const QString &id : selected) {
+    auto failureContext = context;
+    failureContext.insert(QStringLiteral("versionId"), id);
     const CatalogVersion v = versionById(id);
-    if (v.id.isEmpty() || v.stage != QLatin1String("DERIVED") || !v.extra.value(QStringLiteral("stale")).toBool()) {
-      setError(error, QStringLiteral("version is not stale DERIVED: %1").arg(id));
-      return false;
+    if (v.id.isEmpty()) {
+      return paleo::catalog_detail::catalogError(
+          id.isEmpty() ? QStringLiteral("catalog_invalid_argument")
+                       : QStringLiteral("catalog_not_found"),
+          QStringLiteral("version is not stale DERIVED: %1").arg(id),
+          failureContext);
+    }
+    if (v.stage != QLatin1String("DERIVED") || !v.extra.value(QStringLiteral("stale")).toBool()) {
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_conflict"),
+          QStringLiteral("version is not stale DERIVED: %1").arg(id),
+          failureContext);
     }
     // 图版证据引用保护：被已存图版结果引用的版本不得经存储治理路径静默删除
     // ——与 removeAssets 同口径（那里护的是资产血统，这里护的是图版证据链）。
@@ -348,14 +371,20 @@ bool DataCatalog::removeStaleVersions(const QStringList &versionIds, QString *er
     const auto retained = paleo::catalog_detail::mapResultRetention(
         v.extra.value(QStringLiteral("retained_by_map_results")));
     if (!retained.isEmpty()) {
-      setError(error, QStringLiteral("version %1 is cited by map result %2 — the saved result still references it")
-                       .arg(v.id, retained.first()));
-      return false;
+      failureContext.insert(QStringLiteral("mapResultToken"), retained.first());
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_conflict"),
+          QStringLiteral("version %1 is cited by map result %2 — the saved result still references it")
+              .arg(v.id, retained.first()),
+          failureContext);
     }
     for (const QString &child : m_idx.childVersionIds(id))
       if (!selected.contains(child)) {
-        setError(error, QStringLiteral("version %1 is referenced by retained version %2").arg(id, child));
-        return false;
+        failureContext.insert(QStringLiteral("childVersionId"), child);
+        return paleo::catalog_detail::catalogError(
+            QStringLiteral("catalog_conflict"),
+            QStringLiteral("version %1 is referenced by retained version %2").arg(id, child),
+            failureContext);
       }
   }
   const auto previous = m_versions;
@@ -364,11 +393,12 @@ bool DataCatalog::removeStaleVersions(const QStringList &versionIds, QString *er
     [&](const auto &v) { return selected.contains(v.id); }), m_versions.end());
   m_removedVersions.unite(selected);
   m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
-  if (save(error)) { ++m_mutationSeq; return true; }
+  QString saveError;
+  if (save(&saveError)) { ++m_mutationSeq; return paleo::catalog_detail::catalogOk(); }
   m_versions = previous;
   m_removedVersions = previousRemoved;
   m_idx.rebuild(m_entities, m_assets, m_versions, m_links);
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 bool DataCatalog::updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error)

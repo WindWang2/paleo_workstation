@@ -2,16 +2,10 @@
 #include "datacatalog.h"
 #include "catalogresult_internal.h"
 #include "datacatalog_internal.h"
-#include "../metadata/storeerrors_internal.h"
 
 #include <QSet>
 
 #include <algorithm>
-
-namespace
-{
-using paleo::store_detail::setError;
-} // namespace
 
 // 资产族（方向 99 拆分）：addAsset/assets/assetById/物理删除（方向 30 回收站
 // 的 catalog 面）/受 "ast-N" id 分配。
@@ -77,49 +71,84 @@ CatalogAsset DataCatalog::assetById(const QString &id) const
 // ---- 方向 30：物理删除资产（回收站「物理删除」的 catalog 面）----
 bool DataCatalog::removeAsset(const QString &assetId, QString *error)
 {
-  return removeAssets({assetId}, error);
+  return paleo::catalog_detail::legacyBool(removeAssetResult(assetId), error);
 }
+
+paleo::VoidResult DataCatalog::removeAssetResult(const QString &assetId)
+{
+  auto result = removeAssetsResult({assetId});
+  if (!result)
+  {
+    auto context = result.context();
+    context.remove(QStringLiteral("assetIds")); // 单数 API 不泄漏委托实现合成的批量输入
+    context.insert(QStringLiteral("assetId"), assetId);
+    context.insert(QStringLiteral("operation"), QStringLiteral("removeAsset"));
+    return paleo::catalog_detail::catalogError(result.code(), result.message(), context);
+  }
+  return result;
+}
+
 bool DataCatalog::removeAssets(const QStringList &assetIds, QString *error)
 {
-  if (!checkWriteThread("removeAssets", error))
-    return false;
-  if (!ensureOpen(error))
-    return false;
+  return paleo::catalog_detail::legacyBool(removeAssetsResult(assetIds), error);
+}
+
+paleo::VoidResult DataCatalog::removeAssetsResult(const QStringList &assetIds)
+{
+  auto context = paleo::catalog_detail::catalogContext("removeAssets");
+  context.insert(QStringLiteral("assetIds"), assetIds);
+  if (const auto failure = writePrecheckFailure("removeAssets", context))
+    return *failure;
   if (m_staging)
   {
-    setError(error, QStringLiteral(
-                        "staging copy does not support removeAsset (journal has no delete op)"));
-    return false;
+    return paleo::catalog_detail::catalogError(
+        QStringLiteral("catalog_unsupported"),
+        QStringLiteral("staging copy does not support removeAsset (journal has no delete op)"),
+        context);
   }
   const QSet<QString> selected(assetIds.begin(), assetIds.end());
-  if (selected.isEmpty()) return true;
+  if (selected.isEmpty()) return paleo::catalog_detail::catalogOk();
   for (const QString &assetId : selected)
     if (assetById(assetId).id.isEmpty()) {
-      setError(error, QStringLiteral("asset not found: %1").arg(assetId));
-      return false;
+      auto failureContext = context;
+      failureContext.insert(QStringLiteral("assetId"), assetId);
+      return paleo::catalog_detail::catalogError(
+          assetId.isEmpty() ? QStringLiteral("catalog_invalid_argument")
+                            : QStringLiteral("catalog_not_found"),
+          QStringLiteral("asset not found: %1").arg(assetId), failureContext);
     }
   // 血缘保护：待删版本被他资产的版本列为 parentVersionIds → 拒绝。
   // 同资产互引不拦（随资产一起删）。
   QVector<CatalogVersion> doomedVersions;
   for (const auto &v : m_versions) if (selected.contains(v.assetId)) doomedVersions.append(v);
   for (const CatalogVersion &v : doomedVersions) {
+    auto failureContext = context;
+    failureContext.insert(QStringLiteral("assetId"), v.assetId);
+    failureContext.insert(QStringLiteral("versionId"), v.id);
     const auto retained =
         paleo::catalog_detail::mapResultRetention(v.extra.value(QStringLiteral("retained_by_map_results")));
     if (!retained.isEmpty()) {
-      setError(error, QStringLiteral("version %1 is cited by map result %2 — the saved result still references it")
-                       .arg(v.id, retained.first()));
-      return false;
+      failureContext.insert(QStringLiteral("mapResultToken"), retained.first());
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_conflict"),
+          QStringLiteral("version %1 is cited by map result %2 — the saved result still references it")
+              .arg(v.id, retained.first()),
+          failureContext);
     }
     for (const QString &cid : m_idx.childVersionIds(v.id))
     {
       const int row = m_idx.versionRow(cid);
       if (row < 0 || selected.contains(m_versions.at(row).assetId))
         continue;
-      setError(error, QStringLiteral("version %1 (v%2) is referenced as parent by "
-                                     "asset %3 — delete the derived asset first")
-                       .arg(v.id, QString::number(v.versionNumber),
-                             m_versions.at(row).assetId));
-      return false;
+      failureContext.insert(QStringLiteral("childVersionId"), cid);
+      failureContext.insert(QStringLiteral("referencingAssetId"), m_versions.at(row).assetId);
+      return paleo::catalog_detail::catalogError(
+          QStringLiteral("catalog_conflict"),
+          QStringLiteral("version %1 (v%2) is referenced as parent by "
+                         "asset %3 — delete the derived asset first")
+              .arg(v.id, QString::number(v.versionNumber),
+                   m_versions.at(row).assetId),
+          failureContext);
     }
   }
   // 回滚快照：删除是罕见路径，O(N) 拷贝换 save 失败时的精确还原（与
@@ -143,10 +172,11 @@ bool DataCatalog::removeAssets(const QStringList &assetIds, QString *error)
   for (const CatalogVersion &v : doomedVersions)
     m_removedVersions.insert(v.id);
   m_linksFullRewrite = true;
-  if (save(error))
+  QString saveError;
+  if (save(&saveError))
   {
     ++m_mutationSeq; // 同 mutator 口径：成功变更推进基线序号（无 journal op）
-    return true;
+    return paleo::catalog_detail::catalogOk();
   }
   m_assets = prevAssets;
   m_versions = prevVersions;
@@ -155,7 +185,7 @@ bool DataCatalog::removeAssets(const QStringList &assetIds, QString *error)
   m_removedAssets = previousRemovedAssets;
   m_removedVersions = previousRemovedVersions;
   m_linksFullRewrite = prevLinksFullRewrite;
-  return false;
+  return saveWriteFailure(saveError, context);
 }
 
 // 数据对象重命名（方向：数据资产自定义名称）：就地更新 displayName，

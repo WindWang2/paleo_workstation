@@ -95,6 +95,28 @@ CatalogVersion relocatedRawVersion(const CatalogVersion &raw, int number, const 
   next.extra.insert("documentSourceRequest",QVariantMap{{"source",source},{"newPath",path}});
   return next;
 }
+
+CatalogAsset deleteChainAsset(const QString &id)
+{
+  CatalogAsset asset;
+  asset.id = id;
+  asset.type = QStringLiteral("well_log");
+  asset.displayName = id;
+  return asset;
+}
+
+CatalogVersion deleteChainVersion(const QString &id, const QString &assetId,
+                                  const QString &stage, int number = 1)
+{
+  CatalogVersion version;
+  version.id = id;
+  version.assetId = assetId;
+  version.stage = stage;
+  version.versionNumber = number;
+  version.managed = false;
+  version.fileName = id + QStringLiteral(".dat");
+  return version;
+}
 } // namespace
 
 // plan §3 数据模型：实体—关联—资产—版本。查询走内存，盘上主库是 catalog.sqlite。
@@ -179,6 +201,10 @@ private slots:
   void resultWriteChainSuccessPath();
   void resultWriteChainFailureCodesAndContext();
   void resultWriteRejectionHasStructuredContext();
+  // #982 批4：删除族 Result 边界（资产物理删除 + stale DERIVED 治理删除）。
+  void resultDeleteChainSuccessPath();
+  void resultDeleteChainFailureCodesAndContext();
+  void resultDeleteChainSaveFailureRollsBack();
 };
 
 void TestCatalog::roundTripsThroughJson()
@@ -3373,6 +3399,283 @@ void TestCatalog::resultWriteRejectionHasStructuredContext()
   }
   QVERIFY(!live.hasEntity(well.id));
   DataCatalog::resetThreadViolationCount();
+}
+
+void TestCatalog::resultDeleteChainSuccessPath()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QString err;
+  QVERIFY2(cat.open(dir.path(), &err), qPrintable(err));
+
+  CatalogEntity well;
+  well.id = QStringLiteral("well-del");
+  well.entityType = QStringLiteral("well");
+  well.name = QStringLiteral("WD");
+  QVERIFY(cat.addEntityResult(well));
+
+  const QStringList assetIds{
+      QStringLiteral("ast-del-1"), QStringLiteral("ast-del-2"), QStringLiteral("ast-del-3")};
+  for (const QString &assetId : assetIds)
+  {
+    const auto asset = deleteChainAsset(assetId);
+    QVERIFY(cat.addAssetResult(asset));
+    const auto version = deleteChainVersion(
+        QStringLiteral("ver-%1").arg(assetId), assetId, QStringLiteral("RAW"));
+    QVERIFY(cat.addVersionResult(version));
+    EntityAssetLink link;
+    link.entityType = QStringLiteral("well");
+    link.entityId = well.id;
+    link.assetId = assetId;
+    link.role = QStringLiteral("well_log");
+    link.unresolved = false;
+    QVERIFY(cat.addLinkResult(link));
+  }
+
+  const int revisionBeforeNoop = cat.catalogRevision();
+  const auto emptyRemoval = cat.removeAssetsResult({});
+  QVERIFY2(emptyRemoval, qPrintable(emptyRemoval.message()));
+  QCOMPARE(cat.catalogRevision(), revisionBeforeNoop);
+
+  const auto removedOne = cat.removeAssetResult(assetIds.at(0));
+  QVERIFY2(removedOne, qPrintable(removedOne.message()));
+  QVERIFY(cat.assetById(assetIds.at(0)).id.isEmpty());
+  QVERIFY(cat.versionsForAsset(assetIds.at(0)).isEmpty());
+  QVERIFY(cat.linksForAsset(assetIds.at(0)).isEmpty());
+
+  const auto removedBulk = cat.removeAssetsResult(assetIds.mid(1));
+  QVERIFY2(removedBulk, qPrintable(removedBulk.message()));
+  for (const QString &assetId : assetIds.mid(1))
+  {
+    QVERIFY(cat.assetById(assetId).id.isEmpty());
+    QVERIFY(cat.versionsForAsset(assetId).isEmpty());
+    QVERIFY(cat.linksForAsset(assetId).isEmpty());
+  }
+  QVERIFY(cat.hasEntity(well.id)); // 删除资产不删除实体行
+
+  const auto staleAsset = deleteChainAsset(QStringLiteral("ast-stale-parent"));
+  QVERIFY(cat.addAssetResult(staleAsset));
+  auto staleParent = deleteChainVersion(QStringLiteral("ver-stale-parent"),
+                                        staleAsset.id, QStringLiteral("DERIVED"));
+  staleParent.extra.insert(QStringLiteral("stale"), true);
+  QVERIFY(cat.addVersionResult(staleParent));
+  const auto childAsset = deleteChainAsset(QStringLiteral("ast-stale-child"));
+  QVERIFY(cat.addAssetResult(childAsset));
+  auto staleChild = deleteChainVersion(QStringLiteral("ver-stale-child"),
+                                       childAsset.id, QStringLiteral("DERIVED"));
+  staleChild.parentVersionIds = {staleParent.id};
+  staleChild.extra.insert(QStringLiteral("stale"), true);
+  QVERIFY(cat.addVersionResult(staleChild));
+
+  const auto removedStale = cat.removeStaleVersionsResult({staleParent.id, staleChild.id});
+  QVERIFY2(removedStale, qPrintable(removedStale.message()));
+  QVERIFY(cat.versionById(staleParent.id).id.isEmpty());
+  QVERIFY(cat.versionById(staleChild.id).id.isEmpty());
+  QCOMPARE(cat.assetById(staleAsset.id).id, staleAsset.id);
+  QCOMPARE(cat.assetById(childAsset.id).id, childAsset.id);
+}
+
+void TestCatalog::resultDeleteChainFailureCodesAndContext()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QString err;
+  QVERIFY2(cat.open(dir.path(), &err), qPrintable(err));
+
+  const auto baseAsset = deleteChainAsset(QStringLiteral("ast-base"));
+  QVERIFY(cat.addAssetResult(baseAsset));
+  const auto baseVersion = deleteChainVersion(QStringLiteral("ver-base"),
+                                              baseAsset.id, QStringLiteral("RAW"));
+  QVERIFY(cat.addVersionResult(baseVersion));
+
+  const auto missingAsset = cat.removeAssetResult(QStringLiteral("ast-missing"));
+  QVERIFY(!missingAsset);
+  QCOMPARE(missingAsset.code(), QStringLiteral("catalog_not_found"));
+  QCOMPARE(missingAsset.context().value("operation").toString(), QStringLiteral("removeAsset"));
+  QCOMPARE(missingAsset.context().value("assetId").toString(), QStringLiteral("ast-missing"));
+  QVERIFY(!missingAsset.context().contains(QStringLiteral("assetIds")));
+  QString legacyError;
+  QVERIFY(!cat.removeAsset(QStringLiteral("ast-missing"), &legacyError));
+  QCOMPARE(legacyError, missingAsset.message());
+
+  const auto emptyAssetId = cat.removeAssetsResult({QString()});
+  QVERIFY(!emptyAssetId);
+  QCOMPARE(emptyAssetId.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(emptyAssetId.context().value("operation").toString(), QStringLiteral("removeAssets"));
+  QCOMPARE(emptyAssetId.context().value("assetId").toString(), QString());
+
+  auto staging = cat.createStagingCopy(dir.filePath(QStringLiteral("overlay-delete")));
+  QVERIFY(staging);
+  const auto stagingRemove = staging->removeAssetsResult({baseAsset.id});
+  QVERIFY(!stagingRemove);
+  QCOMPARE(stagingRemove.code(), QStringLiteral("catalog_unsupported"));
+  QCOMPARE(stagingRemove.context().value("operation").toString(), QStringLiteral("removeAssets"));
+  const auto stagingStale = staging->removeStaleVersionsResult({baseVersion.id});
+  QVERIFY(!stagingStale);
+  QCOMPARE(stagingStale.code(), QStringLiteral("catalog_unsupported"));
+  QCOMPARE(stagingStale.context().value("operation").toString(), QStringLiteral("removeStaleVersions"));
+
+  const auto parentAsset = deleteChainAsset(QStringLiteral("ast-parent"));
+  QVERIFY(cat.addAssetResult(parentAsset));
+  const auto parentVersion = deleteChainVersion(QStringLiteral("ver-parent"),
+                                                parentAsset.id, QStringLiteral("RAW"));
+  QVERIFY(cat.addVersionResult(parentVersion));
+  const auto childAsset = deleteChainAsset(QStringLiteral("ast-child"));
+  QVERIFY(cat.addAssetResult(childAsset));
+  auto childVersion = deleteChainVersion(QStringLiteral("ver-child"),
+                                         childAsset.id, QStringLiteral("DERIVED"));
+  childVersion.parentVersionIds = {parentVersion.id};
+  QVERIFY(cat.addVersionResult(childVersion));
+
+  const auto lineageBlocked = cat.removeAssetsResult({parentAsset.id});
+  QVERIFY(!lineageBlocked);
+  QCOMPARE(lineageBlocked.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(lineageBlocked.context().value("operation").toString(), QStringLiteral("removeAssets"));
+  QCOMPARE(lineageBlocked.context().value("assetId").toString(), parentAsset.id);
+  QCOMPARE(lineageBlocked.context().value("versionId").toString(), parentVersion.id);
+  QCOMPARE(lineageBlocked.context().value("childVersionId").toString(), childVersion.id);
+  QCOMPARE(lineageBlocked.context().value("referencingAssetId").toString(), childAsset.id);
+  legacyError.clear();
+  QVERIFY(!cat.removeAssets({parentAsset.id}, &legacyError));
+  QCOMPARE(legacyError, lineageBlocked.message());
+  QVERIFY(!cat.assetById(parentAsset.id).id.isEmpty());
+
+  const auto retainedAsset = deleteChainAsset(QStringLiteral("ast-retained"));
+  QVERIFY(cat.addAssetResult(retainedAsset));
+  auto retainedVersion = deleteChainVersion(QStringLiteral("ver-retained"),
+                                            retainedAsset.id, QStringLiteral("RAW"));
+  retainedVersion.extra.insert(QStringLiteral("retained_by_map_results"),
+                               QStringList{QStringLiteral("map-result-1")});
+  QVERIFY(cat.addVersionResult(retainedVersion));
+  const auto retentionBlocked = cat.removeAssetsResult({retainedAsset.id});
+  QVERIFY(!retentionBlocked);
+  QCOMPARE(retentionBlocked.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(retentionBlocked.context().value("versionId").toString(), retainedVersion.id);
+  QCOMPARE(retentionBlocked.context().value("mapResultToken").toString(),
+           QStringLiteral("map-result-1"));
+
+  const auto emptyStaleSelection = cat.removeStaleVersionsResult({});
+  QVERIFY(!emptyStaleSelection);
+  QCOMPARE(emptyStaleSelection.code(), QStringLiteral("catalog_invalid_argument"));
+  QCOMPARE(emptyStaleSelection.context().value("operation").toString(),
+           QStringLiteral("removeStaleVersions"));
+  legacyError.clear();
+  QVERIFY(!cat.removeStaleVersions({}, &legacyError));
+  QCOMPARE(legacyError, emptyStaleSelection.message());
+
+  const auto unknownStale = cat.removeStaleVersionsResult({QStringLiteral("ver-missing")});
+  QVERIFY(!unknownStale);
+  QCOMPARE(unknownStale.code(), QStringLiteral("catalog_not_found"));
+  QCOMPARE(unknownStale.context().value("versionId").toString(), QStringLiteral("ver-missing"));
+  QCOMPARE(unknownStale.context().value("versionIds").toStringList(),
+           QStringList{QStringLiteral("ver-missing")});
+
+  const auto notStale = cat.removeStaleVersionsResult({baseVersion.id});
+  QVERIFY(!notStale);
+  QCOMPARE(notStale.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(notStale.context().value("versionId").toString(), baseVersion.id);
+
+  const auto staleRetainedAsset = deleteChainAsset(QStringLiteral("ast-stale-retained"));
+  QVERIFY(cat.addAssetResult(staleRetainedAsset));
+  auto staleRetained = deleteChainVersion(QStringLiteral("ver-stale-retained"),
+                                          staleRetainedAsset.id, QStringLiteral("DERIVED"));
+  staleRetained.extra.insert(QStringLiteral("stale"), true);
+  staleRetained.extra.insert(QStringLiteral("retained_by_map_results"),
+                             QStringList{QStringLiteral("map-result-2")});
+  QVERIFY(cat.addVersionResult(staleRetained));
+  const auto staleRetentionBlocked = cat.removeStaleVersionsResult({staleRetained.id});
+  QVERIFY(!staleRetentionBlocked);
+  QCOMPARE(staleRetentionBlocked.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(staleRetentionBlocked.context().value("versionId").toString(), staleRetained.id);
+  QCOMPARE(staleRetentionBlocked.context().value("mapResultToken").toString(),
+           QStringLiteral("map-result-2"));
+
+  const auto staleParentAsset = deleteChainAsset(QStringLiteral("ast-governed-parent"));
+  QVERIFY(cat.addAssetResult(staleParentAsset));
+  auto governedParent = deleteChainVersion(QStringLiteral("ver-governed-parent"),
+                                           staleParentAsset.id, QStringLiteral("DERIVED"));
+  governedParent.extra.insert(QStringLiteral("stale"), true);
+  QVERIFY(cat.addVersionResult(governedParent));
+  const auto retainedChildAsset = deleteChainAsset(QStringLiteral("ast-governed-child"));
+  QVERIFY(cat.addAssetResult(retainedChildAsset));
+  auto retainedChild = deleteChainVersion(QStringLiteral("ver-governed-child"),
+                                          retainedChildAsset.id, QStringLiteral("DERIVED"));
+  retainedChild.parentVersionIds = {governedParent.id};
+  QVERIFY(cat.addVersionResult(retainedChild));
+  const auto descendantBlocked = cat.removeStaleVersionsResult({governedParent.id});
+  QVERIFY(!descendantBlocked);
+  QCOMPARE(descendantBlocked.code(), QStringLiteral("catalog_conflict"));
+  QCOMPARE(descendantBlocked.context().value("versionId").toString(), governedParent.id);
+  QCOMPARE(descendantBlocked.context().value("childVersionId").toString(), retainedChild.id);
+}
+
+void TestCatalog::resultDeleteChainSaveFailureRollsBack()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QString err;
+  QVERIFY2(cat.open(dir.path(), &err), qPrintable(err));
+
+  const auto asset = deleteChainAsset(QStringLiteral("ast-save-delete"));
+  QVERIFY(cat.addAssetResult(asset));
+  const auto version = deleteChainVersion(QStringLiteral("ver-save-delete"),
+                                          asset.id, QStringLiteral("RAW"));
+  QVERIFY(cat.addVersionResult(version));
+  auto stale = deleteChainVersion(QStringLiteral("ver-save-stale"),
+                                  asset.id, QStringLiteral("DERIVED"), 2);
+  stale.extra.insert(QStringLiteral("stale"), true);
+  QVERIFY(cat.addVersionResult(stale));
+
+  cat.setLockedReadOnly(true);
+  const auto lockedAsset = cat.removeAssetResult(asset.id);
+  QVERIFY(!lockedAsset);
+  QCOMPARE(lockedAsset.code(), QStringLiteral("catalog_write_rejected"));
+  QCOMPARE(lockedAsset.context().value("rejection").toString(),
+           QStringLiteral("locked_read_only"));
+  QCOMPARE(lockedAsset.context().value("operation").toString(), QStringLiteral("removeAsset"));
+  QCOMPARE(cat.assetById(asset.id).id, asset.id);
+  QVERIFY(!cat.versionById(version.id).id.isEmpty());
+
+  const auto lockedStale = cat.removeStaleVersionsResult({stale.id});
+  QVERIFY(!lockedStale);
+  QCOMPARE(lockedStale.code(), QStringLiteral("catalog_write_rejected"));
+  QCOMPARE(lockedStale.context().value("rejection").toString(),
+           QStringLiteral("locked_read_only"));
+  QCOMPARE(lockedStale.context().value("operation").toString(),
+           QStringLiteral("removeStaleVersions"));
+  QVERIFY(!cat.versionById(stale.id).id.isEmpty());
+  cat.setLockedReadOnly(false);
+
+  QString saveCode, saveOperation, saveMessage;
+  bool saveSucceeded = false;
+  QVERIFY(withCatalogSqlite(cat.sqliteCatalogPath(), [&](QSqlDatabase &db) {
+    QSqlQuery q(db);
+    if (!q.exec(QStringLiteral("BEGIN IMMEDIATE")))
+      return false;
+    const auto saveFailed = cat.removeAssetResult(asset.id);
+    saveSucceeded = saveFailed.hasValue();
+    saveCode = saveFailed.code();
+    saveOperation = saveFailed.context().value("operation").toString();
+    saveMessage = saveFailed.message();
+    q.exec(QStringLiteral("ROLLBACK"));
+    return true;
+  }));
+  QVERIFY(!saveSucceeded);
+  QCOMPARE(saveCode, QStringLiteral("catalog_save_failed"));
+  QCOMPARE(saveOperation, QStringLiteral("removeAsset"));
+  QVERIFY(!saveMessage.isEmpty());
+  QCOMPARE(cat.assetById(asset.id).id, asset.id);
+  QVERIFY(!cat.versionById(version.id).id.isEmpty());
+  QVERIFY(!cat.versionById(stale.id).id.isEmpty());
+
+  const auto finalDelete = cat.removeAssetResult(asset.id);
+  QVERIFY2(finalDelete, qPrintable(finalDelete.message()));
+  QVERIFY(cat.assetById(asset.id).id.isEmpty());
+  QVERIFY(cat.versionById(version.id).id.isEmpty());
+  QVERIFY(cat.versionById(stale.id).id.isEmpty());
 }
 
 PALEO_QTEST_MAIN(TestCatalog)

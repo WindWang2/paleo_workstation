@@ -63159,6 +63159,98 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Redo</translation>
         </message>
         <message>
+            <source>井群聚类</source>
+            <translation>Well clustering</translation>
+        </message>
+        <message>
+            <source>第一步：按相似性把井分组，同组的井才可以连井对比</source>
+            <translation>Step 1: group wells by similarity; only wells in the same group can be correlated</translation>
+        </message>
+        <message>
+            <source>大层框架</source>
+            <translation>Framework horizons</translation>
+        </message>
+        <message>
+            <source>第二步：计算区域界面，建立大层框架</source>
+            <translation>Step 2: compute regional surfaces and build the framework</translation>
+        </message>
+        <message>
+            <source>框架内层序</source>
+            <translation>Intra-framework sequences</translation>
+        </message>
+        <message>
+            <source>第三步：按统一模板在框架内划分旋回层序</source>
+            <translation>Step 3: subdivide cyclic sequences inside the framework with the unified template</translation>
+        </message>
+        <message>
+            <source>多井连井</source>
+            <translation>Multi-well correlation</translation>
+        </message>
+        <message>
+            <source>第四步：自动生成井间连接，结果持久化</source>
+            <translation>Step 4: auto-generate inter-well correlations and persist the results</translation>
+        </message>
+        <message>
+            <source>连井编辑</source>
+            <translation>Edit correlations</translation>
+        </message>
+        <message>
+            <source>人工改接模态：剖面内拖画人工连接、弯折、删除</source>
+            <translation>Manual re-link mode: drag-draw manual correlations in the section, bend, delete</translation>
+        </message>
+        <message>
+            <source>撤销上一步编辑</source>
+            <translation>Undo the last edit</translation>
+        </message>
+        <message>
+            <source>重做已撤销的编辑</source>
+            <translation>Redo the undone edit</translation>
+        </message>
+        <message>
+            <source>保存分层版本</source>
+            <translation>Save layering version</translation>
+        </message>
+        <message>
+            <source>把当前分层与连井连接整体保存为版本</source>
+            <translation>Save the current layering and correlations together as a version</translation>
+        </message>
+        <message>
+            <source>加载井道图</source>
+            <translation>Load well tracks</translation>
+        </message>
+        <message>
+            <source>把勾选井的道图加载到对比剖面</source>
+            <translation>Load the tracks of the checked wells into the correlation section</translation>
+        </message>
+        <message>
+            <source>缩放到完整剖面</source>
+            <translation>Zoom to the full section</translation>
+        </message>
+        <message>
+            <source>界线列表</source>
+            <translation>Boundary list</translation>
+        </message>
+        <message>
+            <source>显示或隐藏界线结果表</source>
+            <translation>Show or hide the boundary results table</translation>
+        </message>
+        <message>
+            <source>更多设置与历史</source>
+            <translation>More settings &amp; history</translation>
+        </message>
+        <message>
+            <source>输入资料、井序、模板、版本历史等高级面板</source>
+            <translation>Advanced panels: input data, well ordering, templates, version history</translation>
+        </message>
+        <message>
+            <source>计算结果</source>
+            <translation>Computation results</translation>
+        </message>
+        <message>
+            <source>查看计算任务结果</source>
+            <translation>View the results of computation tasks</translation>
+        </message>
+        <message>
             <source>时深批量转换</source>
             <translation>Batch time-depth conversion</translation>
         </message>

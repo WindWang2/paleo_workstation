@@ -1,15 +1,15 @@
 // 层：功能
 #pragma once
 // constraintjobs — #558 扇出根二拆头：ConstraintWorkflow 的三段式 job 族
-//（LocalDirection / Geostat / AnalysisContour / InterpretiveContour /
-// ConstraintJob）自 workflows.h 外提。动机：InterpretiveContourJob 持
+//（LocalDirection / Geostat / AnalysisContour / InterpretiveContour）自
+// workflows.h 外提。动机：InterpretiveContourJob 持
 // std::vector<paleo::singlefactor::ConstraintLine>，是 workflows.h 直连
-// algorithms/singlefactor/types.h 的唯一消费点（28-TU 出闸边）——job 完整
+// algorithms/singlefactor/types.h 的唯一消费点（曾致 28-TU 出闸边）——job 完整
 // 类型只在本头展开，workflows.h 回到前置声明面，出闸边随迁到本头的直接
 // 用户（构造/检查 job 的 TU；只传指针/引用的 API 面 include workflows.h
-// 即可）。本头 include workflows.h 后按嵌套类型类外定义（类内留有前置
-// 声明，见彼处注释）；成员别名/枚举无法类外定义——ConstraintJobKind 用
-// 类内不透明枚举声明 + 此处定义保名，variant 词表收进 ConstraintJob。
+// 即可）。本头 include workflows.h 后按嵌套类型类外定义。#976 批2
+// 删除生产零调用的 ConstraintJob variant 适配类型；workflow 内 canonical
+// 编排入口是 runFactorWork/JobRunner（约束页 contour 手工链后续收口）。
 
 #include "metadata/managedpath.h"
 #include "workflows.h"
@@ -21,15 +21,8 @@
 #include <QVariantMap>
 #include <QVector>
 
-#include <functional>
-#include <variant>
-
-enum class ConstraintWorkflow::ConstraintJobKind : int
-{
-  LocalDirection,
-  AnalysisContour,
-  InterpretiveContour
-};
+#include <memory>
+#include <vector>
 
 struct ConstraintWorkflow::LocalDirectionJob
 {
@@ -157,19 +150,4 @@ struct ConstraintWorkflow::InterpretiveContourJob
   QString workPath;
   QString qcPath;
   QString contourPath;
-};
-
-struct ConstraintWorkflow::ConstraintJob
-{
-  // 旧 workflows.h 内嵌词表 ConstraintJobVariant 的同义内嵌面（成员别名
-  // 无法类外定义，收进 job 本体；payload 字段语义不变）。
-  using Variant = std::variant<LocalDirectionJob, AnalysisContourJob,
-                               InterpretiveContourJob>;
-  ConstraintJobKind kind = ConstraintJobKind::LocalDirection;
-  Variant payload;
-  // 任务标题（现状各调用点的标题文案原样搬过来，避免改 i18n 面）。
-  QString title;
-  // 进度阶段词表：现状各调用点自带的 prepare/geometry/encode 映射在此
-  // 声明式表达，由框架统一节流后经 reportStage 上任务面板。
-  std::function<QString(double)> stageOf;
 };

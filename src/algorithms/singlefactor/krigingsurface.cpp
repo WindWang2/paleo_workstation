@@ -17,7 +17,7 @@ namespace paleo::singlefactor
 namespace
 {
 
-// 变差函数欠定阈值：与 workflow/constraintfactorjobs.cpp kGeostatMinSamples 同口径
+// 变差函数欠定阈值：与 workflow/constraintfactorjobs_geostat.cpp kGeostatMinSamples 同口径
 //（方向18 的降级 metric）。少于 8 口时实验变差的分档与最小二乘都不稳。
 constexpr int kMinKrigingSamples = 8;
 constexpr int kAutoLags = 12;

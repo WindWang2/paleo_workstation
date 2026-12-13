@@ -1055,7 +1055,7 @@ Export C6 Map         Queued
 ## 25. 推荐 C++ 模块划分
 
 现行 workflow 的实现已按预测/约束 CRUD/单因素作业/融合/验证拆为
-`predictionworkflow.cpp`、`constraintworkflow.cpp`、`constraintfactorjobs.cpp`、
+`predictionworkflow.cpp`、`constraintworkflow.cpp`、`constraintfactorjobs_*.cpp`、
 `compositionworkflow.cpp`、`validationworkflow.cpp`；`workflows.cpp` 保留共用装配。
 数据预览的五类正文分别在 `ui/datapreview/datapreviewtab{geojson,horizon,image,seismic,welllog}.cpp`，
 共用视图工具在 `datapreviewtabs_internal.h`。具体覆盖对账见任务框架交付账本。

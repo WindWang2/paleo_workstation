@@ -1565,7 +1565,6 @@
         "src/workflow/commanddispatcher.cpp",
         "src/workflow/compositionworkflow.cpp",
         "src/workflow/constraintanalysisidentity.cpp",
-        "src/workflow/constraintfactorjobs.cpp",
         "src/workflow/constraintfactorjobs_contours.cpp",
         "src/workflow/constraintfactorjobs_factor.cpp",
         "src/workflow/constraintfactorjobs_geostat.cpp",

@@ -53,7 +53,6 @@
 #include "../src/qgis/qgisprocessingservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisstyleservice.h"
-#include "../src/services/jobrunner.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/singlefactordef.h"
 #include "../src/services/projectdata.h"
@@ -1557,10 +1556,11 @@ class TestFactorWorkflow : public QObject
     }
 
     // =======================================================================
-    // 方向20：三组作业统一异步面（ConstraintWorkflow::startConstraintJob）
+    // #976 批2：生产等值线入口的 canonical JobRunner 编排。
     //
-    // 上面那些用例钉的是 9 个 prepare*/compute*/publish* 裸接口（契约未动）。
-    // 这里钉统一面本身：分派正确性、忙则拒绝、取消后 publish 不执行。
+    // 上面那些用例钉的是各具体 job 的 prepare*/compute*/publish* 裸接口（契约未动）。
+    // 这里钉生产 generateContours 在任务服务在场时的统一入口语义：成功发布、
+    // 忙则拒绝、取消后 publish 不执行。
     // =======================================================================
 
     // 泵事件直到 pred 成立（commit 段经 QueuedConnection 排在 owner 线程）。
@@ -1578,8 +1578,10 @@ class TestFactorWorkflow : public QObject
       return true;
     }
 
-    // 断言 1：统一面把分析等值线组接上框架，行为与直接调 publish* 等价
-    void unifiedJobRunsAnalysisContourThroughRunner()
+    // 断言 1：生产等值线入口在任务服务在场时走 canonical runFactorWork/JobRunner，
+    // 行为与直接调 publish* 等价。factor 本体先同步建好，避免把本用例变成
+    // 「等值线排在 factor 后」的调度测试——这里钉的是等值线生产入口本身。
+    void productionContourJobRunsThroughCanonicalRunner()
     {
       Fixture f;
       QVERIFY( initFixture( f ) );
@@ -1594,45 +1596,35 @@ class TestFactorWorkflow : public QObject
                                    params, &err ),
                 qPrintable( err ) );
 
-      // 构造一份分析等值线 job（prepare 仍按现状在 owner 线程做）。
-      ConstraintWorkflow::ConstraintJob job;
-      job.kind = ConstraintWorkflow::ConstraintJobKind::AnalysisContour;
-      job.payload = ConstraintWorkflow::AnalysisContourJob{};
-      QVariantMap spec;
-      spec.insert( QStringLiteral( "kind" ), QStringLiteral( "analysis_contour" ) );
-      spec.insert( QStringLiteral( "horizon" ), QStringLiteral( "T1" ) );
-      spec.insert( QStringLiteral( "factorLayerId" ), QStringLiteral( "factor.T1.sandthick" ) );
-      spec.insert( QStringLiteral( "interval" ), 1.0 );
-      job.title = QStringLiteral( "等值线 T1" );
-      QVERIFY2( wf.prepareConstraintJob( job, spec, &err ), qPrintable( err ) );
-      QCOMPARE( job.kind, ConstraintWorkflow::ConstraintJobKind::AnalysisContour );
-
       QObject dispatcher;
       PaleoTaskService svc( nullptr, &dispatcher );
-      paleo::jobs::JobRunner<ConstraintWorkflow::ConstraintJob> runner( &dispatcher );
-      runner.setTaskService( &svc );
+      wf.setTaskService( &svc );
       QSignalSpy contours( &wf, &ConstraintWorkflow::contoursGenerated );
 
-      PaleoTask *task = wf.startConstraintJob( runner, job );
-      QVERIFY2( task, "统一面应受理任务" );
+      QVERIFY2( wf.generateContours( QStringLiteral( "T1" ), QStringLiteral( "factor.T1.sandthick" ),
+                                     1.0, &err ),
+                qPrintable( err ) );
+      // 任务服务在场时不得退回同步直连：返回 owner 线程前 runner 已持有在飞任务。
+      QVERIFY( wf.factorBusy() );
       QVERIFY( pumpUntil( [&] { return contours.count() > 0; } ) );
+      QVERIFY( pumpUntil( [&] { return !wf.factorBusy(); } ) );
 
       // 与 contourDeclaresVectorLayer 同口径：声明、图层类型、组全一致
       QCOMPARE( contours.count(), 1 );
       QCOMPARE( contours.at( 0 ).at( 0 ).toString(), QStringLiteral( "T1" ) );
       QCOMPARE( contours.at( 0 ).at( 2 ).toString(), QStringLiteral( "contours.T1.sandthick" ) );
       const LayerDeclaration *d = findDecl( f.layers, QStringLiteral( "contours.T1.sandthick" ) );
-      QVERIFY2( d != nullptr, "统一面产出的等值线声明缺失" );
+      QVERIFY2( d != nullptr, "生产异步等值线声明缺失" );
       QCOMPARE( d->type, QStringLiteral( "vector" ) );
       QCOMPARE( d->group, QStringLiteral( "04_SingleFactor/Contours" ) );
       delete d;
 
-      QVERIFY( !runner.busy() );
       svc.shutdown( 3000, false );
     }
 
-    // 断言 2：忙则拒绝（现状 m_factorTask 互斥的等价物）
-    void unifiedJobRejectsWhenBusy()
+    // 断言 2：生产入口忙则拒绝。单 worker 被占住时第一条等值线只排队不计算，
+    // 第二条同步拒绝；放行后只有第一条发布一份成果。
+    void productionContourJobRejectsWhenBusy()
     {
       Fixture f;
       QVERIFY( initFixture( f ) );
@@ -1647,31 +1639,41 @@ class TestFactorWorkflow : public QObject
                                    params, &err ),
                 qPrintable( err ) );
 
-      ConstraintWorkflow::ConstraintJob job;
-      job.kind = ConstraintWorkflow::ConstraintJobKind::AnalysisContour;
-      job.payload = ConstraintWorkflow::AnalysisContourJob{};
-      QVariantMap spec;
-      spec.insert( QStringLiteral( "kind" ), QStringLiteral( "analysis_contour" ) );
-      spec.insert( QStringLiteral( "horizon" ), QStringLiteral( "T1" ) );
-      spec.insert( QStringLiteral( "factorLayerId" ), QStringLiteral( "factor.T1.sandthick" ) );
-      spec.insert( QStringLiteral( "interval" ), 1.0 );
-      job.title = QStringLiteral( "等值线 T1" );
-      QVERIFY2( wf.prepareConstraintJob( job, spec, &err ), qPrintable( err ) );
-
       QObject dispatcher;
       PaleoTaskService svc( nullptr, &dispatcher );
-      paleo::jobs::JobRunner<ConstraintWorkflow::ConstraintJob> runner( &dispatcher );
-      runner.setTaskService( &svc );
+      wf.setTaskService( &svc );
+      svc.setMaxWorkerThreads( 1 );
+
+      const auto gate = std::make_shared<QSemaphore>();
+      const auto entered = std::make_shared<QSemaphore>();
+      svc.start( QStringLiteral( "hold-worker" ),
+                 [gate, entered]( PaleoTask * ) {
+                   entered->release();
+                   gate->acquire();
+                   return QString();
+                 } );
+      bool gateReleased = false;
+      const auto releaseGate = qScopeGuard( [&] {
+        if ( !gateReleased )
+          gate->release();
+      } );
+      QVERIFY( pumpUntil( [&] { return entered->available() > 0; }, 10000 ) );
+
       QSignalSpy contours( &wf, &ConstraintWorkflow::contoursGenerated );
+      QVERIFY2( wf.generateContours( QStringLiteral( "T1" ), QStringLiteral( "factor.T1.sandthick" ),
+                                     1.0, &err ),
+                qPrintable( err ) );
+      QVERIFY( wf.factorBusy() );
 
-      PaleoTask *first = wf.startConstraintJob( runner, job );
-      QVERIFY( first );
-      // 立刻再起一代：忙则必须拒绝
-      PaleoTask *second = wf.startConstraintJob( runner, job );
-      QVERIFY2( !second, "忙则必须拒绝第二代" );
+      QString busyErr;
+      QVERIFY( !wf.generateContours( QStringLiteral( "T1" ), QStringLiteral( "factor.T1.sandthick" ),
+                                     1.0, &busyErr ) );
+      QVERIFY2( busyErr.contains( QStringLiteral( "已有单因素任务" ) ), qPrintable( busyErr ) );
 
+      gate->release();
+      gateReleased = true;
       QVERIFY( pumpUntil( [&] { return contours.count() > 0; } ) );
-      QVERIFY( pumpUntil( [&] { return !runner.busy(); } ) );
+      QVERIFY( pumpUntil( [&] { return !wf.factorBusy(); } ) );
       // 拒绝的那一代不产生额外成果
       QCOMPARE( contours.count(), 1 );
       svc.shutdown( 3000, false );
@@ -1860,8 +1862,10 @@ class TestFactorWorkflow : public QObject
       svc.shutdown( 3000, false );
     }
 
-    // 断言 3：取消后 publish 不执行、不发成果信号
-    void unifiedJobCancelSkipsPublish()
+    // 断言 3：生产入口取消后 publish 不执行、不发成果信号。等值线仍排在
+    // 被占住的单 worker 后时取消——这钉住「排队取消不重新开始 compute」，
+    // compute 内协作取消由 productionFactorJobCancelReachesComputeAndSkipsPublish 覆盖。
+    void productionContourJobCancelSkipsPublish()
     {
       Fixture f;
       QVERIFY( initFixture( f ) );
@@ -1876,31 +1880,45 @@ class TestFactorWorkflow : public QObject
                                    params, &err ),
                 qPrintable( err ) );
 
-      ConstraintWorkflow::ConstraintJob job;
-      job.kind = ConstraintWorkflow::ConstraintJobKind::AnalysisContour;
-      job.payload = ConstraintWorkflow::AnalysisContourJob{};
-      QVariantMap spec;
-      spec.insert( QStringLiteral( "kind" ), QStringLiteral( "analysis_contour" ) );
-      spec.insert( QStringLiteral( "horizon" ), QStringLiteral( "T1" ) );
-      spec.insert( QStringLiteral( "factorLayerId" ), QStringLiteral( "factor.T1.sandthick" ) );
-      spec.insert( QStringLiteral( "interval" ), 1.0 );
-      job.title = QStringLiteral( "等值线 T1" );
-      QVERIFY2( wf.prepareConstraintJob( job, spec, &err ), qPrintable( err ) );
-
       QObject dispatcher;
       PaleoTaskService svc( nullptr, &dispatcher );
-      paleo::jobs::JobRunner<ConstraintWorkflow::ConstraintJob> runner( &dispatcher );
-      runner.setTaskService( &svc );
+      wf.setTaskService( &svc );
+      svc.setMaxWorkerThreads( 1 );
+
+      const auto gate = std::make_shared<QSemaphore>();
+      const auto entered = std::make_shared<QSemaphore>();
+      svc.start( QStringLiteral( "hold-worker" ),
+                 [gate, entered]( PaleoTask * ) {
+                   entered->release();
+                   gate->acquire();
+                   return QString();
+                 } );
+      bool gateReleased = false;
+      const auto releaseGate = qScopeGuard( [&] {
+        if ( !gateReleased )
+          gate->release();
+      } );
+      QVERIFY( pumpUntil( [&] { return entered->available() > 0; }, 10000 ) );
+
       QSignalSpy contours( &wf, &ConstraintWorkflow::contoursGenerated );
+      QSignalSpy failed( &wf, &ConstraintWorkflow::factorJobFailed );
+      QSignalSpy cancelled( &wf, &ConstraintWorkflow::factorJobCancelled );
+      QVERIFY2( wf.generateContours( QStringLiteral( "T1" ), QStringLiteral( "factor.T1.sandthick" ),
+                                     1.0, &err ),
+                qPrintable( err ) );
+      QVERIFY( wf.factorBusy() );
 
-      PaleoTask *task = wf.startConstraintJob( runner, job );
-      QVERIFY( task );
-      runner.requestCancel();
-      QVERIFY( pumpUntil( [&] { return !runner.busy(); } ) );
+      wf.cancelFactorTask();
+      gate->release();
+      gateReleased = true;
+      QVERIFY( pumpUntil( [&] { return !wf.factorBusy(); } ) );
 
-      // 取消终态；publish 未执行 → 无成果信号、无等值线声明
-      QCOMPARE( task->state(), PaleoTask::State::Cancelled );
+      QCOMPARE( cancelled.count(), 1 );
+      QCOMPARE( failed.count(), 0 );
       QCOMPARE( contours.count(), 0 );
+      const LayerDeclaration *d = findDecl( f.layers, QStringLiteral( "contours.T1.sandthick" ) );
+      QVERIFY2( d == nullptr, "取消的等值线不得发布声明" );
+      delete d;
       svc.shutdown( 3000, false );
     }
 

@@ -26,6 +26,7 @@
 # （domain/catalog/io/metadata/services/algorithms/workflow/linkage/ai）。
 # 新增 23 文件按 #539 初冻口径入册（algorithms/linkage/services 的存量
 # 散布此前对闸隐形）。identifytool 两文件维持册外（#604 在修的已知红）。
+# 2026-12-13 #976 批2：constraintfactorjobs.cpp 随 startConstraintJob 死栈删除；删 1 行，169→168。
 src/ui/attributetablepanel.cpp
 src/ui/attributetablepanel.h
 src/ui/constraintdrawcontroller.cpp
@@ -122,7 +123,6 @@ src/ui/vertexeditorshim.cpp
 src/ui/vertexeditorshim.h
 src/ui/wellsection/fencewidget.cpp
 src/workflow/compositionworkflow.cpp
-src/workflow/constraintfactorjobs.cpp
 src/workflow/constraintfactorjobs_contours.cpp
 src/workflow/constraintfactorjobs_factor.cpp
 src/workflow/constraintfactorjobs_geostat.cpp

@@ -1,8 +1,8 @@
 // 层：功能
 #pragma once
 // #558 扇出根二：ConstraintWorkflow 的三段式 job 族（LocalDirectionJob/
-// GeostatJob/AnalysisContourJob/InterpretiveContourJob/ConstraintJob）外提
-// 到 workflow/constraintjobs.h——InterpretiveContourJob 持 singlefactor::
+// GeostatJob/AnalysisContourJob/InterpretiveContourJob）外提到
+// workflow/constraintjobs.h——InterpretiveContourJob 持 singlefactor::
 // ConstraintLine 向量，是本头直连 algorithms 的唯一消费点（曾致 28-TU
 // singlefactor/types.h 出闸边）。类内只留前置声明 + 指针/引用签名；
 // 构造/检查 job 的 TU include constraintjobs.h。
@@ -489,8 +489,6 @@ class ConstraintWorkflow : public QObject
     struct GeostatJob;
     struct AnalysisContourJob;
     struct InterpretiveContourJob;
-    enum class ConstraintJobKind : int; // 不透明声明——定义在 constraintjobs.h
-    struct ConstraintJob;
 
     bool prepareLocalDirectionJob(const QString &horizon, const QString &factorId,
                                   const QVariantMap &inputParams, LocalDirectionJob *job, QString *error = nullptr,
@@ -546,29 +544,9 @@ class ConstraintWorkflow : public QObject
                                   const std::function<bool()> &cancelled = {});
     bool publishInterpretiveContourJob(const InterpretiveContourJob &job, QString *error = nullptr);
 
-    // ---- 方向20：三组作业的统一异步面 ---------------------------------
-    // 上面 9 个 prepare/compute/publish 是同一协议的三次重造（各自实现忙则
-    // 互斥、取消接线、进度回包、临时产物清理、失败诚实）。它们一行未改——
-    // 下面的统一面是**新增的等价入口**，把这三组接到 JobRunner 上。
-    //
-    // 三种 job 的字段并不相同（各自有各自的中间产物路径），故用 variant 容纳：
-    // variant 索引即 Kind，compute 段据此分派，commit 段同理（variant 词表
-    // #558 起收进 ConstraintJob::Variant——完整定义见 constraintjobs.h）。
-
-    // 各自 job 的三段入口（owner 线程 / worker / owner 线程）。非静态：它们要
-    // 访问 catalog、layers、projectStore。
-    bool prepareConstraintJob(ConstraintJob &job, const QVariantMap &params,
-                              QString *error = nullptr);
-    bool computeConstraintJob(ConstraintJob &job, const std::function<bool()> &cancelled,
-                              const std::function<void(double)> &progress = {});
-    bool publishConstraintJob(ConstraintJob &job, QString *error = nullptr);
-    // 未成功发布时的临时产物路径（框架 cleanup 钩子用）。
-    static QStringList constraintJobTempPaths(const ConstraintJob &job);
-
-    // owner 线程（catalog 所属线程）调用。runner 与本对象同线程。
-    // 返回 nullptr 表示「忙则拒绝」或任务服务缺席——调用方据此走各自老路径。
-    PaleoTask *startConstraintJob(paleo::jobs::JobRunner<ConstraintJob> &runner,
-                                  ConstraintJob job, QObject *progressSink = nullptr);
+    // #976：runFactorWork 是 workflow 内已收口三段式 job 的 canonical JobRunner
+    // 入口（批1 收口）；批2 删除曾生产零调用的 ConstraintJob variant 适配面。
+    // 约束页 contour 手工任务链后续收口；不得复活该 variant 适配栈。
 
     DataCatalog *catalog() const;
     QString projectDir() const { return m_projectDir; }

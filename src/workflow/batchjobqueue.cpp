@@ -924,7 +924,7 @@ void BatchQueue::startOnSlot( int slotIndex, int itemIndex )
   paleo::jobs::JobRunner<BatchItem>::Callbacks cb;
 
   // prepare 已在出队前完成（展开/判重/入队都在 owner 线程做完），这里只做
-  // 一次空转确认——与 startConstraintJob 同形。
+  // 一次空转确认——JobRunner 仍保留 prepare 失败不入代的统一语义。
   cb.prepare = []( BatchItem &, QString * ) { return true; };
 
   // compute 跑在 worker：只做纯计算（不碰活 catalog / 不碰 UI）。

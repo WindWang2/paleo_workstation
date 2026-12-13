@@ -9,6 +9,9 @@
 # 不抬已有 ui 冻结值，不拆文件换绿。以下保留 #502/#538/#554 原始注记。
 # #975（2026-12-04）：previewdoc.cpp 去掉三处空任务服务内联，file 1269→1257
 # （仍超 1000，只下调）。long:1 保留，层位预览目录那一行仍超过 180。
+# #976 批2（2026-12-13）：删除 startConstraintJob 死栈并清掉 variant 残留 include/注释，
+# constraintfactorjobs_factor.cpp file 1579→1578、constraintfactorjobs_geostat.cpp
+# file 1925→1924、constraintworkflow.cpp file 2007→2005（均仍超，只下调）。
 # #973（2026-12-10）：主窗不再自建测井计算批任务服务，attachWorkflows 395→394
 # （仍超 200，只下调）；appcontext.cpp / AppContext 构造 / main 冻结值不变（净零行）。
 # #987（2026-12-10）：主窗页面接口类型化，findChild 查找收进 QPointer 成员直访，
@@ -353,18 +356,18 @@ src/workflow/capabilityhost_native.cpp:long:1
 src/workflow/capabilityrecovery.cpp:long:3
 src/workflow/compositionworkflow.cpp:file:1042
 src/workflow/constraintfactorjobs_contours.cpp:fn:generateCartographicWork:330
-src/workflow/constraintfactorjobs_factor.cpp:file:1579
+src/workflow/constraintfactorjobs_factor.cpp:file:1578
 src/workflow/constraintfactorjobs_factor.cpp:fn:generateFactor:294
 src/workflow/constraintfactorjobs_factor.cpp:fn:generateStructuralFactor:403
 src/workflow/constraintfactorjobs_factor.cpp:fn:runFactorAlgorithm:206
-src/workflow/constraintfactorjobs_geostat.cpp:file:1925
+src/workflow/constraintfactorjobs_geostat.cpp:file:1924
 src/workflow/constraintfactorjobs_geostat.cpp:fn:publishGeostatJob:266
 src/workflow/constraintfactorjobs_geostat.cpp:fn:runGeostatCokriging:250
 src/workflow/constraintfactorjobs_interpretive.cpp:fn:publishInterpretiveContourJob:282
 src/workflow/constraintfactorjobs_localdirection.cpp:fn:publishLocalDirectionJob:210
 src/workflow/constraintwellfactors.cpp:file:1410
 src/workflow/constraintwellfactors.cpp:fn:extractWellFactorsImpl:236
-src/workflow/constraintworkflow.cpp:file:2007
+src/workflow/constraintworkflow.cpp:file:2005
 src/workflow/constraintworkflow.cpp:fn:addConstraintInternal:210
 src/workflow/documentsession_bindings.cpp:long:1
 src/workflow/evidenceinteraction.cpp:long:3

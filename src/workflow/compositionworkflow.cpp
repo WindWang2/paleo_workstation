@@ -599,7 +599,7 @@ bool CompositionWorkflow::startDeriveFaciesPolygons( const QString &horizon, con
   JobRunner<FaciesPolygonJob>::Callbacks cb;
   // #379 / #480-P3-3 / PW-031 纪律：worker 线程的 compute 不捕裸 proc 指针
   // （作业在飞期服务可被拆除即悬垂解引用）。按值捕 QPointer，procGuard 为
-  // 空时 computeFaciesPolygons 入口如实报错（同 constraintfactorjobs.cpp:236
+  // 空时 computeFaciesPolygons 入口如实报错（同 constraintfactorjobs_localdirection.cpp
   // 的 procGuard 写法）。
   const QPointer<QgisProcessingService> procGuard = m_proc;
   cb.compute = [procGuard]( FaciesPolygonJob &j, const paleo::jobs::CancelFn &cancel,

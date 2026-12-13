@@ -1,12 +1,12 @@
 // 层：功能
 #pragma once
 
-// 方向57：constraintfactorjobs.cpp 按函数族拆 TU 时的跨族共享辅助。
+// 方向57：原 constraintfactorjobs.cpp 按函数族拆 TU 时的跨族共享辅助。
 // 先例与纪律同 constraintworkflow_internal.h（方向20 轮4）：全部 inline
 // 进 paleo::constraint_detail，避免跨 TU 重复符号（LNK2005 教训）。
 // 函数体与拆分前逐字一致；dropConstraintTemp 与原 NS#4 discardTempTree
 // 判据逐字相同（只清 paleo-sf- 前缀临时目录，不碰用户数据）——收编为
-// 一份 discardTempTree，统一异步面 cleanup 与 contour 族共用。
+// 一份 discardTempTree，生产 cleanup 闭包与 contour 族共用。
 
 #include <QDir>
 #include <QFile>

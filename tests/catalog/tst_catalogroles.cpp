@@ -1,9 +1,10 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QHash>
 #include <QSet>
 
-#include "../src/catalog/catalogroles.h"
+#include "../../src/catalog/catalogroles.h"
 
 // 方向 92：catalogRoles() 常量词表单测——表完整性（新角色落组/序唯一）、
 // 查询面（树角色序等价保持）、词表外未分组兜底、AI 清单生成。
@@ -135,5 +136,5 @@ void TestCatalogRoles::aiListingSkipsEmptyFamilies()
   QVERIFY(!listing.contains(QStringLiteral("成果图件")));
 }
 
-QTEST_MAIN(TestCatalogRoles)
+PALEO_QTEST_MAIN(TestCatalogRoles)
 #include "tst_catalogroles.moc"

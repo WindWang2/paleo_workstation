@@ -1,10 +1,11 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <type_traits>
 #include <utility>
 
-#include "../src/catalog/catalogquery.h"
-#include "../src/catalog/datacatalog.h"
+#include "../../src/catalog/catalogquery.h"
+#include "../../src/catalog/datacatalog.h"
 
 // #977：CatalogQuery 是视图侧的只读 catalog 能力。这里钉住两件事：
 // 1) operator->()/get() 只暴露 const DataCatalog，且不能隐式回升成可写指针；
@@ -47,5 +48,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestCatalogQuery)
+PALEO_QTEST_MAIN(TestCatalogQuery)
 #include "tst_catalogquery.moc"

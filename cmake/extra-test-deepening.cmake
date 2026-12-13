@@ -6,7 +6,8 @@ add_paleo_test(tst_metadata_atomicfile LIBS paleo_store)
 add_paleo_test(tst_io_atomicwrite LIBS paleo_io)
 add_paleo_test(tst_io_pathsegment LIBS paleo_io)
 add_paleo_test(tst_workflow_registration LIBS paleo_workflow)
-add_paleo_test(tst_catalog_catalogindex LIBS paleo_store)
+# tst_catalog_catalogindex 已并入 #980 第二批 tst_catalog_store_batch
+#（cmake/extra-catalog-sqlite.cmake），保留 ctest 逻辑名不变。
 add_paleo_test(tst_domain_wellsitingplan LIBS paleo_domain)
 add_paleo_test(tst_domain_faciesclassification LIBS paleo_domain)
 add_paleo_test(tst_domain_importrows LIBS paleo_domain)

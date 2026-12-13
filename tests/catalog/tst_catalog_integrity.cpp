@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -6,9 +7,9 @@
 #include <QDir>
 #include <QFile>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/catalog/frameworkstore.h"
-#include "../src/domain/sequenceframework.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/catalog/frameworkstore.h"
+#include "../../src/domain/sequenceframework.h"
 
 // goal/core-deepening（A-R1）：catalog 契约完整性——
 //  1) FrameworkStore::save 失败路径不留「资产入库、零版本」幽灵（BatchSave
@@ -339,5 +340,5 @@ void TestCatalogIntegrity::updateVersionExtraMapRejectsReservedKeys()
   Q_UNUSED(revision0);
 }
 
-QTEST_MAIN(TestCatalogIntegrity)
+PALEO_QTEST_MAIN(TestCatalogIntegrity)
 #include "tst_catalog_integrity.moc"

@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSqlDatabase>
@@ -177,5 +178,5 @@ void TestPublicationReceipt::malformedReceiptsAreRejected() {
   proof.value.insert("manifestHash", PublicationReceipt::hash(proof.value)); QVERIFY(!proof.valid(&error));
 }
 
-QTEST_GUILESS_MAIN(TestPublicationReceipt)
+PALEO_QTEST_GUILESS_MAIN(TestPublicationReceipt)
 #include "tst_publication_receipt.moc"

@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -9,8 +10,8 @@
 #include <QTemporaryDir>
 #include <QThread>
 
-#include "../src/catalog/catalogstore.h"
-#include "../src/catalog/datacatalog.h"
+#include "../../src/catalog/catalogstore.h"
+#include "../../src/catalog/datacatalog.h"
 
 #include <memory>
 
@@ -499,5 +500,5 @@ void TestDataCatalogSqlite::openSkipsIdsOfOrphanedManagedDirs()
   QCOMPARE(cat.nextVersionId(), QStringLiteral("ver-8"));
 }
 
-QTEST_MAIN(TestDataCatalogSqlite)
+PALEO_QTEST_MAIN(TestDataCatalogSqlite)
 #include "tst_datacatalog_sqlite.moc"

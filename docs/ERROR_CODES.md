@@ -20,9 +20,10 @@
 5. **宽分类优先**：先用 `*_invalid_argument` / `*_not_found` /
    `*_conflict` / `*_save_failed` 等可行动分类，细分事实放 context。
    只有当消费方需要不同恢复策略时，才拆出更细的码。
-6. 本表当前是 #982 迁移期的种子登记（首批覆盖 depth 示范边界与 catalog
-   写链）。projectquery/python/onnx/AI 等既有码制飞地尚未全量收录；
-   后续触碰这些边界时必须同步补登，不得新增未登记码。
+6. 本表当前是 #982 迁移期的种子登记（覆盖 depth 示范边界、catalog
+   写链与 petrophys 产物登记透传边界）。projectquery/python/onnx/AI 等
+   既有码制飞地尚未全量收录；后续触碰这些边界时必须同步补登，不得新增
+   未登记码。
 
 ## 通用 context 键
 
@@ -51,7 +52,7 @@
 | code | 语义 | 典型 context 键 | 引入 |
 |---|---|---|---|
 | `catalog_write_rejected` | 写入被前置写门或 save 点只读态拒绝，未产生可观察写入：跨线程调用、文件回收 lease 持有中，或实例因写锁降级只读。调用方可按 `rejection` 决定重试/回属主线程/等待锁 owner。 | `operation`、`rejection`、操作相关 id | #982 批2 |
-| `catalog_not_open` | catalog 尚未打开；也作为 depth 边界对「无 catalog 可用」的共享前置态码。 | `operation`（catalog 写链）；depth 边界为 `versionId`、`inputStatus` | #982 批1/批2 |
+| `catalog_not_open` | catalog 尚未打开；也作为外层边界（depth、petrophys 登记）对「无 catalog 可用」的共享前置态码。 | `operation`（catalog 写链）；depth 边界为 `versionId`、`inputStatus`；petrophys 登记边界为 `wellId` | #982 批1/批2 |
 | `catalog_invalid_argument` | 输入形错误或自相矛盾：空 id/key、key 含审计保留分隔符 `#`、非法路径段、空显示名、链接行号越界/角色为空、未决链接却带实体或主关联、治理删除空选择等输入矛盾。 | `operation` 加 offending 事实（如 `key`、`fileName`、`stage`、`pathSegment`、`index`） | #982 批2/批4 |
 | `catalog_not_found` | 输入引用不存在：未知 entity/asset/version，或资产没有当前版本。 | `operation`、`entityId`/`assetId`/`versionId` | #982 批2/批4 |
 | `catalog_conflict` | 当前持久状态与请求冲突：重复 entity/asset/version id、同资产重复版本号、实体类型不匹配、链接行资产身份已变化、frozen provenance extra 禁止就地修改；删除族中还包括待删版本仍被图版结果/retained 后代引用、资产版本被外部派生资产引用、目标版本不是 stale DERIVED。 | `operation`、相关 id、`key`、`existingVersionId`、`mapResultToken`、`childVersionId`、`referencingAssetId` | #982 批2/批4 |
@@ -75,6 +76,28 @@
 `removeAssets` 与 `removeStaleVersions`。
 生产调用方本批不迁移——只在消费方需要按码恢复时采用 Result，不得把
 code/context 取出后又丢弃回 message-only 控制流。
+
+## petrophys 产物登记边界（#982 批5；全部 `internal`）
+
+适用接口：`paleo::petrophys::PetroPhysTaskService::registerComputedCurveAssetResult`。
+本边界**不新增错误码**。catalog 写失败透传
+`DataCatalog::{addAsset,addVersion,addLink}Result` 的原始 code 与 context：
+`operation` 仍表示实际失败的 catalog 写操作（`addAsset` / `addVersion` /
+`addLink`），不改写为服务操作名；`assetId`、`versionId`、链接事实与
+`rejection` 等键按 catalog 写链表随行。边界额外补一个服务输入事实：
+
+| context 键 | 类型/取值 | 含义 |
+|---|---|---|
+| `wellId` | string | 请求登记的井实体 id 输入（即使底层链接因未决而尚无 `entityId`）。 |
+
+`catalog == nullptr` 是调用方前置错误；新 Result 面返回既有共享码
+`catalog_not_open`，此时 `operation=registerComputedCurveAsset` 并携带
+`wellId`。旧 `registerComputedCurveAsset(..., QString *error)` 仍是薄 shim，
+只翻译 message。message 中的 `addAsset: ` / `addVersion: ` / `addLink: `
+前缀只为旧文案兼容保留，不是分类机制；恢复分支必须读 code/context。
+
+登记语义不变：asset/version/link 仍是三步编排，不是单个 BatchSave 事务；
+本批只暴露失败位置与结构化事实，不擅自改变部分登记/重试语义。
 
 ## depth anchor 示范边界（#982 批1/批3；全部 `internal`）
 

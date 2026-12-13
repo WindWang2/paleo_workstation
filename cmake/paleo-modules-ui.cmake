@@ -30,6 +30,7 @@ add_library(paleo_workflow STATIC
   src/workflow/mappingconstraintimportjob.cpp      # 约束导入作业子系统（#978 批 2）
   src/workflow/mappingimpactanalyzer.cpp           # 影响分析/重算/版本对比编排子系统（#978 批 3）
   src/workflow/mappingcomposeservice.cpp           # 综合编图作业子系统（#978 批 4）
+  src/workflow/mappingeditingversionservice.cpp    # 编辑版本保存/恢复子系统（#978 批 5）
   src/workflow/mappingexplanationservice.cpp
   src/workflow/mappingbasemaps.cpp
   src/workflow/geologicalexport.cpp

@@ -10,7 +10,6 @@
 #include "../domain/faciestaxonomy.h"
 #include "../domain/singlefactorrequest.h"
 #include "../qgis/composeattribution.h"
-#include "../qgis/faciespartitioneditor.h"
 #include <QDir>
 #include "../qgis/mappingfeatureidentity.h"
 #include "../qgis/evidencemapadapter.h"
@@ -1059,27 +1058,25 @@ bool MappingWorkbench::appendEditEvidence(const QString &id, qint64 fid, QString
   return store(layer, fid, {records, interpretation});
 }
 
-bool MappingWorkbench::checkEditingTopology(const QString &id, QString *error) {
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->instantiate(id, error));
-  if (!layer || !isFaciesPolygon(id)) return reject(error, tr("请选择三级相面图件"));
-  if (!layer->featureCount()) return reject(error, tr("空白图尚无相面，请先绘制首个闭合相面"));
-  return FaciesPartitionEditor::validate(layer, error);
+MappingEditingVersionService::WorkingLayerState
+MappingWorkbench::editingVersionLayerState(const QString &id) const {
+  MappingEditingVersionService::WorkingLayerState state;
+  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(id));
+  if (!layer)
+    return state;
+  state.editable = layer->isEditable();
+  state.modified = layer->isModified();
+  const auto *observer = MappingFeatureIdentity::Observer::of(layer);
+  state.observerUnpublished = observer && observer->hasUnpublishedChanges();
+  return state;
 }
 
 bool MappingWorkbench::hasUnpublishedEdits(const QString &id) const {
-  if (pendingEditSave(id) == EditSaveStage::Registration) return true;
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(id));
-  if (layer && layer->isEditable()) return true;
-  const auto *observer = layer ? MappingFeatureIdentity::Observer::of(layer) : nullptr;
-  return observer && observer->hasUnpublishedChanges();
+  return m_editingVersionService->hasUnpublishedEdits(id);
 }
 
 bool MappingWorkbench::hasUnpublishedChanges(const QString &id) const {
-  if (pendingEditSave(id) != EditSaveStage::Idle || hasPendingExplanationAdoption(id)) return true;
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(id));
-  if (layer && layer->isModified()) return true;
-  const auto *observer = layer ? MappingFeatureIdentity::Observer::of(layer) : nullptr;
-  return observer && observer->hasUnpublishedChanges();
+  return m_editingVersionService->hasUnpublishedChanges(id);
 }
 
 bool MappingWorkbench::captureExplanationSnapshot(

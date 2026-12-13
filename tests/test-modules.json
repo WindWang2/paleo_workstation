@@ -703,6 +703,7 @@
     "tst_mapping",
     "tst_mappingcomposeservice",
     "tst_mappingconstraintimportjob",
+    "tst_mappingeditingversionservice",
     "tst_mappingevidenceindexsync",
     "tst_mappingimpactanalyzer",
     "tst_mapsnapshot_scale",

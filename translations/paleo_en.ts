@@ -16645,6 +16645,84 @@ Crossline: %3 ~ %4</source>
         </message>
     </context>
     <context>
+        <name>MappingEditingVersionService</name>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="88" />
+            <source>只有人工编辑副本可以保存编辑版本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="90" />
+            <source>编辑版本工作流未绑定</source>
+            <translation>The editing-version workflow is not bound.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="94" />
+            <source>请先打开可写工程</source>
+            <translation>Open a writable project first.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="96" />
+            <source>当前工程只读，无法保存图件版本</source>
+            <translation>The project is read-only. The map version cannot be saved.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="100" />
+            <source>无法定位工作副本保存记录</source>
+            <translation>Could not locate the save record for this working copy.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="102" />
+            <source>请先点击“保存编辑”提交当前编辑，再保存图件版本</source>
+            <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="104" />
+            <source>正在保存该工作副本</source>
+            <translation>This working copy is being saved.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="109" />
+            <source>工作副本的保存记录损坏，无法继续登记</source>
+            <translation>The save record for this working copy is damaged. Version registration cannot continue.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="112" />
+            <source>工作副本已落盘，但无法写入版本登记记录</source>
+            <translation>The working copy was saved, but its version registration record could not be written.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="121" />
+            <source>工作副本已保存，成果版本未登记。%1</source>
+            <translation>The working copy was saved. The map version has not been registered. %1</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="128" />
+            <source>成果版本 %1 已登记，井属性尚未同步。%2</source>
+            <translation>Map version %1 was registered. Well attributes still need to be synchronized. %2</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="133" />
+            <source>成果版本 %1 已同步，无法读取工作副本来核对最新修订。</source>
+            <translation>Version %1 was synchronized. The working copy could not be read to verify its latest revision.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="137" />
+            <source>成果版本 %1 已同步，工作副本还有未登记的修订，更新保存记录失败。</source>
+            <translation>Version %1 was synchronized. The working copy has an unregistered revision, and its save record could not be updated.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="139" />
+            <source>成果版本 %1 已同步，工作副本还有更新的修订，请登记当前工作副本。</source>
+            <translation>Version %1 was synchronized. Register the working copy to save its newer edits.</translation>
+        </message>
+        <message>
+            <location filename="../src/workflow/mappingeditingversionservice.cpp" line="143" />
+            <source>成果版本 %1 已登记，保存记录尚未清理，可重试。</source>
+            <translation>Map version %1 was registered. Retry to clear the pending save record.</translation>
+        </message>
+    </context>
+    <context>
         <name>MappingWorkbench</name>
         <message>
             <source>自动解释草稿未能写入：%1</source>
@@ -17668,12 +17746,12 @@ Crossline: %3 ~ %4</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/mappingevidencereview.cpp" line="995" />
+            <location filename="../src/workflow/mappingworkbench_edit.cpp" line="282" />
             <source>请选择三级相面图件</source>
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/workflow/mappingevidencereview.cpp" line="996" />
+            <location filename="../src/workflow/mappingworkbench_edit.cpp" line="286" />
             <source>空白图尚无相面，请先绘制首个闭合相面</source>
             <translation type="unfinished" />
         </message>
@@ -17901,64 +17979,9 @@ Crossline: %3 ~ %4</source>
             <translation>Select a working copy for the current horizon.</translation>
         </message>
         <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="45" />
-            <source>当前工程只读，无法保存图件版本</source>
-            <translation>The project is read-only. The map version cannot be saved.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="47" />
-            <source>无法定位工作副本保存记录</source>
-            <translation>Could not locate the save record for this working copy.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="48" />
-            <source>正在保存该工作副本</source>
-            <translation>This working copy is being saved.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="54" />
-            <source>工作副本的保存记录损坏，无法继续登记</source>
-            <translation>The save record for this working copy is damaged. Version registration cannot continue.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="57" />
-            <source>工作副本已落盘，但无法写入版本登记记录</source>
-            <translation>The working copy was saved, but its version registration record could not be written.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="65" />
-            <source>工作副本已保存，成果版本未登记。%1</source>
-            <translation>The working copy was saved. The map version has not been registered. %1</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="70" />
-            <source>成果版本 %1 已登记，井属性尚未同步。%2</source>
-            <translation>Map version %1 was registered. Well attributes still need to be synchronized. %2</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="72" />
-            <source>成果版本 %1 已登记，保存记录尚未清理，可重试。</source>
-            <translation>Map version %1 was registered. Retry to clear the pending save record.</translation>
-        </message>
-        <message>
             <location filename="../src/workflow/mappingworkbench_edit.cpp" line="525" />
             <source>无法读取已登记版本的测井属性快照</source>
             <translation>Could not read the well attribute snapshot from the registered version.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="97" />
-            <source>成果版本 %1 已同步，无法读取工作副本来核对最新修订。</source>
-            <translation>Version %1 was synchronized. The working copy could not be read to verify its latest revision.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="100" />
-            <source>成果版本 %1 已同步，工作副本还有未登记的修订，更新保存记录失败。</source>
-            <translation>Version %1 was synchronized. The working copy has an unregistered revision, and its save record could not be updated.</translation>
-        </message>
-        <message>
-            <location filename="../src/workflow/mappingeditsave.cpp" line="102" />
-            <source>成果版本 %1 已同步，工作副本还有更新的修订，请登记当前工作副本。</source>
-            <translation>Version %1 was synchronized. Register the working copy to save its newer edits.</translation>
         </message>
         <message>
             <location filename="../src/workflow/mappingworkbench.cpp" line="1247" />

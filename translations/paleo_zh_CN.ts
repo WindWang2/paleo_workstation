@@ -16687,6 +16687,84 @@ Crossline: %3 ~ %4</source>
         <translation>相面已改（解释草稿正在后台线程生成）。先检查拓扑并保存新版本，无需等待解释完成。</translation>
     </message></context>
 <context>
+    <name>MappingEditingVersionService</name>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="88"/>
+        <source>只有人工编辑副本可以保存编辑版本</source>
+        <translation>只有人工编辑副本可以保存编辑版本</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="90"/>
+        <source>编辑版本工作流未绑定</source>
+        <translation>编辑版本工作流未绑定</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="94"/>
+        <source>请先打开可写工程</source>
+        <translation>请先打开可写工程</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="96"/>
+        <source>当前工程只读，无法保存图件版本</source>
+        <translation>当前工程只读，无法保存图件版本</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="100"/>
+        <source>无法定位工作副本保存记录</source>
+        <translation>无法定位工作副本保存记录</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="102"/>
+        <source>请先点击“保存编辑”提交当前编辑，再保存图件版本</source>
+        <translation>请先点击“保存编辑”提交当前编辑，再保存图件版本</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="104"/>
+        <source>正在保存该工作副本</source>
+        <translation>正在保存该工作副本</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="109"/>
+        <source>工作副本的保存记录损坏，无法继续登记</source>
+        <translation>工作副本的保存记录损坏，无法继续登记</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="112"/>
+        <source>工作副本已落盘，但无法写入版本登记记录</source>
+        <translation>工作副本已落盘，但无法写入版本登记记录</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="121"/>
+        <source>工作副本已保存，成果版本未登记。%1</source>
+        <translation>工作副本已保存，成果版本未登记。%1</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="128"/>
+        <source>成果版本 %1 已登记，井属性尚未同步。%2</source>
+        <translation>成果版本 %1 已登记，井属性尚未同步。%2</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="133"/>
+        <source>成果版本 %1 已同步，无法读取工作副本来核对最新修订。</source>
+        <translation>成果版本 %1 已同步，无法读取工作副本来核对最新修订。</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="137"/>
+        <source>成果版本 %1 已同步，工作副本还有未登记的修订，更新保存记录失败。</source>
+        <translation>成果版本 %1 已同步，工作副本还有未登记的修订，更新保存记录失败。</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="139"/>
+        <source>成果版本 %1 已同步，工作副本还有更新的修订，请登记当前工作副本。</source>
+        <translation>成果版本 %1 已同步，工作副本还有更新的修订，请登记当前工作副本。</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingeditingversionservice.cpp" line="143"/>
+        <source>成果版本 %1 已登记，保存记录尚未清理，可重试。</source>
+        <translation>成果版本 %1 已登记，保存记录尚未清理，可重试。</translation>
+    </message>
+</context>
+<context>
     <name>MappingWorkbench</name>
     <message>
         <source>自动解释草稿未能写入：%1</source>
@@ -17710,12 +17788,12 @@ Crossline: %3 ~ %4</source>
         <translation>本次解释的参考版本已失效，请重新设置依据</translation>
     </message>
     <message>
-        <location filename="../src/workflow/mappingevidencereview.cpp" line="995"/>
+        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="282"/>
         <source>请选择三级相面图件</source>
         <translation>请选择三级相面图件</translation>
     </message>
     <message>
-        <location filename="../src/workflow/mappingevidencereview.cpp" line="996"/>
+        <location filename="../src/workflow/mappingworkbench_edit.cpp" line="286"/>
         <source>空白图尚无相面，请先绘制首个闭合相面</source>
         <translation>空白图尚无相面，请先绘制首个闭合相面</translation>
     </message>
@@ -17943,64 +18021,9 @@ Crossline: %3 ~ %4</source>
         <translation>请先选择当前层位的工作副本</translation>
     </message>
     <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="45"/>
-        <source>当前工程只读，无法保存图件版本</source>
-        <translation>当前工程只读，无法保存图件版本</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="47"/>
-        <source>无法定位工作副本保存记录</source>
-        <translation>无法定位工作副本保存记录</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="48"/>
-        <source>正在保存该工作副本</source>
-        <translation>正在保存该工作副本</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="54"/>
-        <source>工作副本的保存记录损坏，无法继续登记</source>
-        <translation>工作副本的保存记录损坏，无法继续登记</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="57"/>
-        <source>工作副本已落盘，但无法写入版本登记记录</source>
-        <translation>工作副本已落盘，但无法写入版本登记记录</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="65"/>
-        <source>工作副本已保存，成果版本未登记。%1</source>
-        <translation>工作副本已保存，成果版本未登记。%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="70"/>
-        <source>成果版本 %1 已登记，井属性尚未同步。%2</source>
-        <translation>成果版本 %1 已登记，井属性尚未同步。%2</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="72"/>
-        <source>成果版本 %1 已登记，保存记录尚未清理，可重试。</source>
-        <translation>成果版本 %1 已登记，保存记录尚未清理，可重试。</translation>
-    </message>
-    <message>
         <location filename="../src/workflow/mappingworkbench_edit.cpp" line="525"/>
         <source>无法读取已登记版本的测井属性快照</source>
         <translation>无法读取已登记版本的测井属性快照</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="97"/>
-        <source>成果版本 %1 已同步，无法读取工作副本来核对最新修订。</source>
-        <translation>成果版本 %1 已同步，无法读取工作副本来核对最新修订。</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="100"/>
-        <source>成果版本 %1 已同步，工作副本还有未登记的修订，更新保存记录失败。</source>
-        <translation>成果版本 %1 已同步，工作副本还有未登记的修订，更新保存记录失败。</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingeditsave.cpp" line="102"/>
-        <source>成果版本 %1 已同步，工作副本还有更新的修订，请登记当前工作副本。</source>
-        <translation>成果版本 %1 已同步，工作副本还有更新的修订，请登记当前工作副本。</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingworkbench.cpp" line="1247"/>

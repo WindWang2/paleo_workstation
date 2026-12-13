@@ -1629,6 +1629,7 @@
         "src/workflow/mappingcomposeservice.cpp",
         "src/workflow/mappingconstraintimportjob.cpp",
         "src/workflow/mappingeditcontext.cpp",
+        "src/workflow/mappingeditingversionservice.cpp",
         "src/workflow/mappingeditsave.cpp",
         "src/workflow/mappingevidenceindexsync.cpp",
         "src/workflow/mappingevidencereview.cpp",

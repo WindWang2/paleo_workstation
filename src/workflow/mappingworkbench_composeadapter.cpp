@@ -10,10 +10,12 @@
 #include "mappingcomposeservice.h"
 
 void MappingWorkbench::wireJobComponents() {
-  // 顺序保持既有装配时序：导入/影响分析先绑，compose 最后注入。
+  // 顺序保持既有装配时序：导入/影响分析先绑，compose 后注入；编辑版本
+  // 服务是同步状态机、无后台 runner，最后接线不改变既有异步装配次序。
   wireConstraintImportJob();
   wireImpactAnalyzer();
   wireComposeService();
+  wireEditingVersionService();
 }
 
 void MappingWorkbench::wireComposeService() {

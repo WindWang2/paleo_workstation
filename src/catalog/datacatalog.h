@@ -315,11 +315,16 @@ class DataCatalog : public QObject
     // 成功后清理。staging 副本拒绝（journal 无删除 op，重放不了）。
     bool removeAsset(const QString &assetId, QString *error = nullptr);
     bool removeAssets(const QStringList &assetIds, QString *error = nullptr);
+    // #982 批4：删除族结构化边界。旧 API 是 message 薄 shim；删除仍不走
+    // journal（staging 副本拒绝），失败分类与 context 键见 docs/ERROR_CODES.md。
+    paleo::VoidResult removeAssetResult(const QString &assetId);
+    paleo::VoidResult removeAssetsResult(const QStringList &assetIds);
     // Governance mutator: exact stale DERIVED versions only, one atomic save.
     // Retained descendants block removal; asset/link identities remain intact.
     // Versions cited by a saved map result (extra retained_by_map_results) are
     // refused too — the saved evidence row still points at them.
     bool removeStaleVersions(const QStringList &versionIds, QString *error = nullptr);
+    paleo::VoidResult removeStaleVersionsResult(const QStringList &versionIds);
 
     // 更新版本 / 资产当前版本 extra 字典（合并键值，落盘原子写）
     bool updateVersionExtra(const QString &versionId, const QVariantMap &extra, QString *error = nullptr);

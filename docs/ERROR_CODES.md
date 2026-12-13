@@ -28,29 +28,34 @@
 
 | 键 | 类型/取值 | 含义 |
 |---|---|---|
-| `operation` | string | 发生错误的稳定操作名。catalog 写链使用公有操作名：`addEntity`、`updateEntity`、`addAsset`、`renameAsset`、`addVersion`、`addLink`、`updateLink`、`updateVersionExtra`（单键与 map 重载共用）、`updateAssetExtra`。 |
+| `operation` | string | 发生错误的稳定操作名。catalog 写链使用公有操作名：`addEntity`、`updateEntity`、`addAsset`、`renameAsset`、`addVersion`、`addLink`、`updateLink`、`updateVersionExtra`（单键与 map 重载共用）、`updateAssetExtra`、`removeAsset`、`removeAssets`、`removeStaleVersions`。 |
 | `entityId` / `assetId` / `versionId` | string | 相关对象 id；无对象或输入为空时也如实携带输入值（可能为空）。 |
+| `assetIds` / `versionIds` | string list | 批量删除输入原样随行的 id 列表；具体阻断对象仍用单数 id 键。 |
 | `key` | string | extra 字典键（或批量输入中首个非法/冲突键）。 |
 | `index` | int | 链接/列表行号。 |
 | `role` / `entityType` | string | 链接角色或实体类型输入。 |
 | `rejection` | string enum | 写门拒绝原因：`off_owner_thread`（非 catalog 属主线程）、`purge_in_progress`（文件回收 lease 持有中）、`locked_read_only`（实例因工程写锁降级为只读）。 |
 | `fileName` / `stage` / `path` / `pathSegment` | string | 路径校验相关输入或非法段。 |
 | `existingVersionId` | string | 与同资产同版本号冲突的既有版本 id。 |
+| `mapResultToken` | string | 引用待删版本的已存图版结果 token（当前形态为 `horizon/version`；首个阻断引用）。 |
+| `childVersionId` | string | 仍以待删版本为父级的 retained 版本 id（首个阻断引用）。 |
+| `referencingAssetId` | string | 资产删除中被外部派生资产阻断时，该派生资产 id。 |
 
-## catalog 写链（#982 批2；全部 `internal`）
+## catalog 写链（#982 批2/批4；全部 `internal`）
 
 适用接口：`DataCatalog::{add,update}EntityResult`、`addAssetResult`、
 `renameAssetResult`、`addVersionResult`、`addLinkResult`、`updateLinkResult`、
-`updateVersionExtraResult`（两个重载）、`updateAssetExtraResult`。
+`updateVersionExtraResult`（两个重载）、`updateAssetExtraResult`、
+`removeAssetResult`、`removeAssetsResult`、`removeStaleVersionsResult`。
 
 | code | 语义 | 典型 context 键 | 引入 |
 |---|---|---|---|
 | `catalog_write_rejected` | 写入被前置写门或 save 点只读态拒绝，未产生可观察写入：跨线程调用、文件回收 lease 持有中，或实例因写锁降级只读。调用方可按 `rejection` 决定重试/回属主线程/等待锁 owner。 | `operation`、`rejection`、操作相关 id | #982 批2 |
 | `catalog_not_open` | catalog 尚未打开；也作为 depth 边界对「无 catalog 可用」的共享前置态码。 | `operation`（catalog 写链）；depth 边界为 `versionId`、`inputStatus` | #982 批1/批2 |
-| `catalog_invalid_argument` | 输入形错误或自相矛盾：空 id/key、key 含审计保留分隔符 `#`、非法路径段、空显示名、链接行号越界/角色为空、未决链接却带实体或主关联等输入矛盾。 | `operation` 加 offending 事实（如 `key`、`fileName`、`stage`、`pathSegment`、`index`） | #982 批2 |
-| `catalog_not_found` | 输入引用不存在：未知 entity/asset/version，或资产没有当前版本。 | `operation`、`entityId`/`assetId`/`versionId` | #982 批2 |
-| `catalog_conflict` | 当前持久状态与请求冲突：重复 entity/asset/version id、同资产重复版本号、实体类型不匹配、链接行资产身份已变化、frozen provenance extra 禁止就地修改。 | `operation`、相关 id、`key`、`existingVersionId` | #982 批2 |
-| `catalog_unsupported` | catalog 当前形态不支持该 mutator（首批：staging 副本拒绝 `renameAsset`，journal 无对应 op）。 | `operation`、`assetId` | #982 批2 |
+| `catalog_invalid_argument` | 输入形错误或自相矛盾：空 id/key、key 含审计保留分隔符 `#`、非法路径段、空显示名、链接行号越界/角色为空、未决链接却带实体或主关联、治理删除空选择等输入矛盾。 | `operation` 加 offending 事实（如 `key`、`fileName`、`stage`、`pathSegment`、`index`） | #982 批2/批4 |
+| `catalog_not_found` | 输入引用不存在：未知 entity/asset/version，或资产没有当前版本。 | `operation`、`entityId`/`assetId`/`versionId` | #982 批2/批4 |
+| `catalog_conflict` | 当前持久状态与请求冲突：重复 entity/asset/version id、同资产重复版本号、实体类型不匹配、链接行资产身份已变化、frozen provenance extra 禁止就地修改；删除族中还包括待删版本仍被图版结果/retained 后代引用、资产版本被外部派生资产引用、目标版本不是 stale DERIVED。 | `operation`、相关 id、`key`、`existingVersionId`、`mapResultToken`、`childVersionId`、`referencingAssetId` | #982 批2/批4 |
+| `catalog_unsupported` | catalog 当前形态不支持该 mutator：staging 副本拒绝无 journal op 的 `renameAsset` 与删除族 mutator。 | `operation`、`assetId`/`assetIds`/`versionIds` | #982 批2/批4 |
 | `catalog_save_failed` | 校验已通过、内存变更已尝试，但原子 save/commit 失败；`message` 保留底层 save 原因。这些写接口的失败契约是内存回滚、盘上不落半事务。 | `operation`、操作相关 id | #982 批2 |
 
 ### catalog 写链迁移说明
@@ -62,7 +67,14 @@
 批次边界口径不变：`BatchSave`/`beginBatch` 挂起期间，单个 mutator 的
 `save()` 只登记脏集，`*Result` 成功表示「已被批次接受」，不表示事务已
 持久化；最外层 `endBatch()`/`flush()` 的提交结果仍在批次边界返回（该边界
-的 Result 化不在 #982 批2 范围）。
+的 Result 化不在 #982 批2/批4 范围）。
+
+批4 只把删除族 catalog 接缝 Result 化：`removeAssetResult` 的失败统一把
+`operation` 改写为调用方实际使用的 `removeAsset`，且不暴露委托实现合成的
+`assetIds`（委托 `removeAssets` 是实现细节）；批量/治理接口分别使用
+`removeAssets` 与 `removeStaleVersions`。
+生产调用方本批不迁移——只在消费方需要按码恢复时采用 Result，不得把
+code/context 取出后又丢弃回 message-only 控制流。
 
 ## depth anchor 示范边界（#982 批1/批3；全部 `internal`）
 

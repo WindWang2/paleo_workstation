@@ -25,6 +25,8 @@ MUTATORS = (
     "addAssetResult", "addVersionResult", "updateAssetExtraResult",
     "addLinkResult", "updateLinkResult",
     "renameAssetResult", "updateVersionExtraResult",
+    # #982 批4：删除族 Result 变体同样列入写面看守。
+    "removeAssetResult", "removeAssetsResult", "removeStaleVersionsResult",
     "attachLink", "setLinkUnresolved", "setLinkPrimary", "clearLinkPrimary",
     "removeAsset", "removeAssets", "removeStaleVersions",
 )

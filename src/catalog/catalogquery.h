@@ -21,6 +21,12 @@ class CatalogQuery
     // 有意非 explicit：装配根/门面仍持有唯一写实例，交到只读边界时应当
     // 是无噪音的类型收窄；反过来（query → DataCatalog*）没有转换。
     CatalogQuery(const DataCatalog *catalog) noexcept;
+    // QPointer 是既有 UI/workflow 弱持有方言。适配入口仍然只复制 const
+    // 指针：调用方交来的是弱引用，进来的能力依旧是只读；这样迁移 leaf 面
+    // 不需要为「QPointer→raw→CatalogQuery 两段用户转换不可链式发生」改动
+    // 无关命令/装配调用点。实现落在 .cpp，保持本头不依赖 DataCatalog 完整类型。
+    CatalogQuery(const QPointer<DataCatalog> &catalog) noexcept;
+    CatalogQuery(const QPointer<const DataCatalog> &catalog) noexcept;
 
     bool isNull() const noexcept { return m_catalog.isNull(); }
     explicit operator bool() const noexcept { return !m_catalog.isNull(); }

@@ -14,6 +14,7 @@
 #include <gdal.h>
 #include <ogr_api.h>
 #include "../src/services/dataexport.h"
+#include "../src/catalog/catalogquery.h"
 #include "../src/metadata/paleoprojectfile.h"
 #include "../src/qgis/dataexportwriter.h"
 #include "../src/workflow/dataexportworkflow.h"
@@ -328,7 +329,10 @@ private slots:
     PaleoTaskService tasks;
     DataRequest request; request.versionIds = {id}; request.destination = tmp.filePath("async");
     Result result; bool called = false; QString error;
-    auto *task = startDataExport(&cat, &tasks, request, this, [&](const Result &r) { result = r; called = true; }, &error);
+    // #977：导出编排对源目录只读——CatalogQuery 经只读退化面直接进入，
+    // 测试钉住 workflow 不再要求可写 DataCatalog*。
+    const CatalogQuery query(&cat);
+    auto *task = startDataExport(query, &tasks, request, this, [&](const Result &r) { result = r; called = true; }, &error);
     QVERIFY2(task, qPrintable(error)); QTRY_VERIFY_WITH_TIMEOUT(called, 10000);
     QVERIFY(result.complete()); QCOMPARE(task->state(), PaleoTask::State::Succeeded);
   }

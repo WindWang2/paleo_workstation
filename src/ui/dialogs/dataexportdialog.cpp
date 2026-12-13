@@ -21,7 +21,7 @@
 #include <QTimer>
 #include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
 
-DataExportDialog::DataExportDialog(DataCatalog *catalog, const QStringList &assetIds, PaleoTaskService *tasks, QWidget *parent, const QStringList &selectedVersions)
+DataExportDialog::DataExportDialog(CatalogQuery catalog, const QStringList &assetIds, PaleoTaskService *tasks, QWidget *parent, const QStringList &selectedVersions)
     : QDialog(parent), m_catalog(catalog), m_tasks(tasks), m_assetIds(assetIds), m_selectedVersions(selectedVersions) {
   setObjectName("dataExportDialog"); setWindowTitle(tr("导出数据"));
   auto *root = new QVBoxLayout(this);

@@ -246,6 +246,49 @@ void PaleoMainWindow::attachConstraintMapSelection(ConstraintPage *constraintPag
   });
 }
 
+void PaleoMainWindow::setRealizationWorkflow(RealizationWorkflow *workflow)
+{
+  // #973 批4：workflow 归组装根，壳接线只在本 setter 打一次。重复注入先摘
+  // 旧实例发往本窗的全部接线再重接（防御双连；生产/测试装配只调一次）。
+  if (m_realizationWf == workflow)
+    return;
+  if (m_realizationWf)
+    m_realizationWf->disconnect(this);
+  m_realizationWf = workflow;
+  if (!m_realizationWf)
+    return;
+
+  // 注入发生在 projectOpened 之后时立即按当前工程补绑；attachConstraintPage
+  // 内的 projectOpened 接线仍负责后续换工程重绑。taskSvc 由组装根注入。
+  DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+  const QString projectDir =
+      m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
+  m_realizationWf->bind(cat, projectDir, m_layerSvc);
+
+  connect(m_realizationWf, &RealizationWorkflow::busyChanged, this,
+          [this](bool busy) {
+            if (auto *rsPanel = findChild<RealizationPanel *>(QStringLiteral("realizationPanel")))
+              rsPanel->setBusy(busy);
+          });
+  // 异步 commit 失败（staging/复制/登记）经 errorOccurred 上状态栏，不静默吞掉。
+  connect(m_realizationWf, &RealizationWorkflow::errorOccurred, this,
+          [this](const QString &text) { statusBar()->showMessage(text, 8000); });
+  // 派生/差值成功 → 直接上图反馈（统计亮均值面，图签口径词同源）。
+  connect(m_realizationWf, &RealizationWorkflow::realizationStatsDerived, this,
+          [this](const QString &setId, const QStringList &tokens) {
+            if (tokens.contains(paleo::realization::kStatMean))
+              showRealizationStat(setId, paleo::realization::kStatMean);
+          });
+  connect(m_realizationWf, &RealizationWorkflow::realizationDiffReady, this,
+          [this](const QString &, const QString &, const QString &layerId) {
+            showRealizationLayer(
+                layerId,
+                paleo::realization::statisticDisplayLabel(
+                    paleo::realization::kStatMeanDiff),
+                QString());
+          });
+}
+
 void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                                            ConstraintWorkflow *constraint)
 {
@@ -778,22 +821,14 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
         QStringLiteral("realizationPanel"));
     if (rsPanel)
     {
-      if (!m_realizationWf)
-      {
-        m_realizationWf = new RealizationWorkflow(this);
-        m_realizationWf->setObjectName(QStringLiteral("realizationWorkflow"));
-      }
       // catalog 换绑：工程打开后 catalog/projectDir 才就绪；接线时已在场则
-      // 立即换绑。bind 幂等（成员寻址按调用时刻状态查询）。
+      // 立即换绑。bind 幂等（成员寻址按调用时刻状态查询）。taskSvc 由组装根注入。
       const auto rebindRealization = [this, rsPanel] {
         DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
         const QString projectDir =
             m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
         if (m_realizationWf)
-        {
           m_realizationWf->bind(cat, projectDir, m_layerSvc);
-          m_realizationWf->setTaskService(m_taskSvc);
-        }
         rsPanel->bindCatalog(cat);
       };
       if (m_projectSvc)
@@ -801,13 +836,9 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 rebindRealization);
       rebindRealization();
 
-      connect(m_realizationWf, &RealizationWorkflow::busyChanged, rsPanel,
-              &RealizationPanel::setBusy);
-      // 异步 commit 失败（staging/复制/登记）经 errorOccurred 上状态栏，
-      // 不再静默吞掉（此前该信号从未 emit、从未接线）。
-      connect(m_realizationWf, &RealizationWorkflow::errorOccurred, this,
-              [this](const QString &text) { statusBar()->showMessage(text, 8000); });
-
+      const auto realizationMissing = [this] {
+        statusBar()->showMessage(tr("不确定性集合服务未注入，无法执行集合计算"), 8000);
+      };
       connect(rsPanel, &RealizationPanel::statusMessage, this,
               [this](const QString &text) { statusBar()->showMessage(text, 8000); });
       connect(rsPanel, &RealizationPanel::memberShowRequested, this,
@@ -820,9 +851,12 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
               });
       // 派生/差值走异步三段式（#227：取数/计算/写盘在任务池，主线程只贴结果；面板置 busy 防连点重跑）。
       connect(rsPanel, &RealizationPanel::deriveStatsRequested, this,
-              [this, rsPanel](const QString &setId) {
+              [this, rsPanel, realizationMissing](const QString &setId) {
                 if (!m_realizationWf)
+                {
+                  realizationMissing();
                   return;
+                }
                 rsPanel->setBusy(true);
                 QString err;
                 PaleoTask *task = m_realizationWf->deriveAllStatisticsAsync(setId, &err);
@@ -835,9 +869,12 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                 }
               });
       connect(rsPanel, &RealizationPanel::diffRequested, this,
-              [this, rsPanel](const QString &setIdA, const QString &setIdB) {
+              [this, rsPanel, realizationMissing](const QString &setIdA, const QString &setIdB) {
                 if (!m_realizationWf)
+                {
+                  realizationMissing();
                   return;
+                }
                 rsPanel->setBusy(true);
                 QString err;
                 PaleoTask *task = m_realizationWf->differenceOfMeansAsync(setIdA, setIdB, &err);
@@ -848,20 +885,6 @@ void PaleoMainWindow::attachConstraintPage(ConstraintPage *constraintPage,
                     statusBar()->showMessage(busy ? tr("正在进行计算，请稍候") : err.isEmpty() ? tr("集合差值失败") : err, 8000);
                   rsPanel->setBusy(false);
                 }
-              });
-      // 派生/差值成功 → 直接上图反馈（统计亮均值面，图签口径词同源）。
-      connect(m_realizationWf, &RealizationWorkflow::realizationStatsDerived, this,
-              [this](const QString &setId, const QStringList &tokens) {
-                if (tokens.contains(paleo::realization::kStatMean))
-                  showRealizationStat(setId, paleo::realization::kStatMean);
-              });
-      connect(m_realizationWf, &RealizationWorkflow::realizationDiffReady, this,
-              [this](const QString &, const QString &, const QString &layerId) {
-                showRealizationLayer(
-                    layerId,
-                    paleo::realization::statisticDisplayLabel(
-                        paleo::realization::kStatMeanDiff),
-                    QString());
               });
     }
   }

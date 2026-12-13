@@ -4,7 +4,7 @@
 
 ## 现状与棘轮
 
-历史原因，`src/ui` 仍有 16 处以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这 16 处：
+历史原因，`src/ui` 仍残留以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这些残留（当前 13 处；数量以基线文件为准）：
 
 - 新增 `new *Workflow|Service|Controller|Store` 在 `src/ui` 即红（含带命名空间限定的写法，如 `new seismic::SeismicTaskService`；`composition_root_selftest` 钉住这一形态）；
 - 删除一处后必须同步下调基线（只减不增）；
@@ -17,6 +17,10 @@
 2026-12-10（#973 第一批）：`SeismicTaskService` / `PetroPhysTaskService` 的窗口自建兜底已移除，两服务由 `AppContext` 持有并经 `setSharedServices` 注入；窗口未收到注入时不再自建：测井计算面板禁用，地震体装载与剖面提取入口不接线（剖面设置框此时提示「工区未找到可加载的地震体」，不单独区分原因）。
 
 2026-12-12（#973 存储治理收口批）：`DataListPanel` 删除 `StorageGovernanceController` 本地兜底；生产链继续使用 `AppContext → PaleoMainWindow::setStorageGovernanceController → DataPage` 的既有注入。未注入的小环境不再隐式自建：存储治理扫描直接经 `statusMessage` 报告「服务未注入」，可回收清单里的物理删除入口按原因禁用（程序化请求同样只报失败）；软删恢复等不依赖该控制器的入口保持可用。基线 17 → 16 条。
+
+2026-12-13（#973 批2/批3）：`SurfaceGriddingWorkflow` 与 `RegistrationWorkflow` 改由 `AppContext` 持有并在 `attachWorkflows` 前显式注入；主窗删除 objectName 寻址/懒构造，未注入时网格化、面运算与临时配准入口明确失败。基线 16 → 14 条。
+
+2026-12-14（#973 批4）：`RealizationWorkflow` 改由 `AppContext` 持有并经 `setRealizationWorkflow` 显式注入；workflow 级 busy/error/产物上图接线集中在 setter，工程打开后仍重绑 catalog/projectDir。未注入时集合统计派生/差值入口明确失败，不再在约束页接线内隐式自建。基线 14 → 13 条。
 
 ## 目标
 

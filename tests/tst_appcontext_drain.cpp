@@ -7,6 +7,7 @@
 
 #include "../src/app/appcontext.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/workflow/realizationworkflow.h" // #973 批4：任务服务注入断言需要完整类型
 
 class TestAppContextDrain : public QObject
 {
@@ -41,6 +42,8 @@ void TestAppContextDrain::serviceGraphBuildsWithoutMainWindow()
   QVERIFY(ctx.validationWf());
   QVERIFY(ctx.griddingWf()); // #973 批2：网格化/面运算共享编排由组装根持有
   QVERIFY(ctx.registrationWf()); // #973 批3：临时配准编排由组装根持有
+  QVERIFY(ctx.realizationWf()); // #973 批4：realization 集合编排由组装根持有
+  QCOMPARE(ctx.realizationWf()->taskService(), ctx.taskSvc()); // 任务服务由组装根注入，不再靠视图 rebind 补针
   QVERIFY(ctx.mappingWorkbench());
   QVERIFY(ctx.versionStore());
   QVERIFY(ctx.versionCtl());

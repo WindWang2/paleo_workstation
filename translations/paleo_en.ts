@@ -26792,6 +26792,11 @@ PDF：%3
             <source>临时配准服务未注入，无法应用临时配准</source>
             <translation type="unfinished" />
         </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="840" />
+            <source>不确定性集合服务未注入，无法执行集合计算</source>
+            <translation type="unfinished" />
+        </message>
     </context>
     <context>
         <name>PaleoMapBookController</name>

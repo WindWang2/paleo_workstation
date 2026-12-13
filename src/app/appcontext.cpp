@@ -60,6 +60,7 @@
 #include "../workflow/wellsitingworkflow.h"
 #include "../workflow/surfacegridding.h" // #973 批2：网格化/面运算共享编排
 #include "../workflow/registration.h" // #973 批3：临时配准编排（组装根持有）
+#include "../workflow/realizationworkflow.h" // #973 批4：realization 集合编排（组装根持有）
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
 #include "../services/projectdata.h"
 #include "../workflow/mappingworkflow.h"
@@ -77,7 +78,6 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QScopedValueRollback>
-#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QSet>
@@ -222,8 +222,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   m_seismicTaskSvc = new seismic::SeismicTaskService(m_taskSvc, 256, this);
   m_petroPhysSvc = new paleo::petrophys::PetroPhysTaskService(m_taskSvc, m_store, this);
   m_storageGovernance = new StorageGovernanceController(this); m_previewDoc = new PreviewDocService(m_import, this);
-  m_previewDoc->setTaskService(m_taskSvc);
-  m_previewDoc->setSeismicTaskService(m_seismicTaskSvc);
+  m_previewDoc->setTaskService(m_taskSvc); m_previewDoc->setSeismicTaskService(m_seismicTaskSvc);
   m_documentSession = new paleo::document::DocumentSession(m_store, m_taskSvc, this);
   m_capabilityHost = new paleo::capability::CapabilityHost(this);
   m_capabilityHost->setTaskService(m_taskSvc);
@@ -379,6 +378,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   m_validationWf = new ValidationWorkflow(m_layerSvc, m_store, this);
   m_validationWf->setTaskService(m_taskSvc); m_griddingWf = new SurfaceGriddingWorkflow(m_layerSvc, this); // #973 批2 共享编排
   m_registrationWf = new RegistrationWorkflow(m_import, m_layerSvc, this); // #973 批3：临时配准编排归组装根
+  m_realizationWf = new RealizationWorkflow(this); m_realizationWf->setTaskService(m_taskSvc); // #973 批4：集合编排归组装根
 
   // 方向34：井网辅助编排。约束/断层避让面经 provider 注入（随工程打开
   // 刷新）；planned 计划井入 catalog（entityType=="planned"）。

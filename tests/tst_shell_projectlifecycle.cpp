@@ -60,10 +60,12 @@
 #include "../src/ui/notifications/paleonotify.h"
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/ui/realization/realizationpanel.h"
 #include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/workflow/faultinterpretationcontroller.h"
+#include "../src/workflow/realizationworkflow.h" // #973 批4：注入实证用例的类型断言
 #include "../src/workflow/registration.h" // #973 批3：注入实证用例的类型断言
 #include "../src/workflow/surfacegridding.h"
 #include "../src/workflow/wellsitingworkflow.h"
@@ -261,6 +263,7 @@ private slots:
     m_win->setStorageGovernanceController(m_ctx->storageGovernance()); // #973：与 main.cpp 同一装配
     m_win->setGriddingWorkflow(m_ctx->griddingWf()); // #973 批2：网格化编排与 main.cpp 同一装配
     m_win->setRegistrationWorkflow(m_ctx->registrationWf()); // #973 批3：配准编排与 main.cpp 同一装配
+    m_win->setRealizationWorkflow(m_ctx->realizationWf()); // #973 批4：realization 编排与 main.cpp 同一装配
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),
@@ -397,6 +400,67 @@ private slots:
     emit preview->provisionalRegistrationRequested(QStringLiteral("ast-nope"), {});
     QVERIFY2(bar->currentMessage().contains(QStringLiteral("临时配准失败")),
              qPrintable(bar->currentMessage()));
+  }
+
+  // #973 批4：realization 集合编排归组装根显式注入——workflow 级 busy 接线
+  // 到达面板；未注入入口明确失败（不隐式自建）；重新注入后不存在集合经
+  // workflow 诚实失败，证明「面板 intent → 壳入口 → workflow → 状态栏」端到端。
+  void realizationUsesInjectedWorkflow()
+  {
+    // 前序 griddingFollowsProjectSwitch 已在同一有状态壳夹具里打开工程；
+    // 那次 projectOpened 应已重绑注入实例。这里直接断言前提，不再额外切工程
+    // （本用例位于工程入口用例前，避免扰动后续共享状态）。
+    QVERIFY2(!m_ctx->projectSvc()->projectPath().isEmpty(),
+             "realization 注入用例须跟随前序工程切换用例运行（共享壳夹具）");
+
+    auto *rsPanel = m_win->findChild<RealizationPanel *>(QStringLiteral("realizationPanel"));
+    QVERIFY(rsPanel);
+    auto *bar = m_win->statusBar();
+
+    QVERIFY2(m_win->findChildren<RealizationWorkflow *>().isEmpty(),
+             "realization workflow 不得挂窗下（视图不持有业务对象）");
+    QVERIFY2(m_ctx->realizationWf(), "组装根必须持有共享 realization workflow（生产注入源）");
+    QVERIFY2(m_ctx->realizationWf()->isBound(),
+             "projectOpened 必须把注入实例重绑到当前 catalog/projectDir");
+
+    QSignalSpy panelBusySpy(rsPanel, &RealizationPanel::busyChanged);
+    emit m_ctx->realizationWf()->busyChanged(true);
+    QVERIFY2(rsPanel->isBusy(), "workflow busy=true 必须经注入接线到达 realization 面板");
+    emit m_ctx->realizationWf()->busyChanged(false);
+    QVERIFY2(!rsPanel->isBusy(), "workflow busy=false 必须经注入接线到达 realization 面板");
+    QCOMPARE(panelBusySpy.size(), 2);
+
+    // 初始注入 + projectOpened 重绑：不存在集合经 workflow 诚实失败（错误带
+    // 集合 id），证明 attach 后的工程边界绑定已生效。
+    bar->clearMessage();
+    emit rsPanel->deriveStatsRequested(QStringLiteral("rs-nope"));
+    QVERIFY2(bar->currentMessage().contains(QStringLiteral("rs-nope")),
+             qPrintable(bar->currentMessage()));
+
+    // 未注入：入口明确失败，且不得隐式自建（装配缺口如实上屏）。
+    const auto restoreRealization = qScopeGuard(
+        [this] { m_win->setRealizationWorkflow(m_ctx->realizationWf()); });
+    m_win->setRealizationWorkflow(nullptr);
+    bar->clearMessage();
+    emit rsPanel->deriveStatsRequested(QStringLiteral("rs-nope"));
+    QVERIFY2(bar->currentMessage().contains(QStringLiteral("不确定性集合服务未注入")),
+             qPrintable(bar->currentMessage()));
+    bar->clearMessage();
+    emit rsPanel->diffRequested(QStringLiteral("rs-nope"), QStringLiteral("rs-other"));
+    QVERIFY2(bar->currentMessage().contains(QStringLiteral("不确定性集合服务未注入")),
+             qPrintable(bar->currentMessage()));
+    QVERIFY2(m_win->findChildren<RealizationWorkflow *>().isEmpty(),
+             "未注入触发后视图仍不得自建 realization workflow");
+
+    // 重新注入（先摘旧接线再重接）：不存在集合经 workflow 诚实失败——
+    // 状态栏不再是装配缺口文案，而是带集合 id 的领域错误。
+    m_win->setRealizationWorkflow(m_ctx->realizationWf());
+    bar->clearMessage();
+    emit rsPanel->deriveStatsRequested(QStringLiteral("rs-nope"));
+    const QString message = bar->currentMessage();
+    QVERIFY2(!message.isEmpty() && !message.contains(QStringLiteral("不确定性集合服务未注入")),
+             qPrintable(message));
+    QVERIFY2(message.contains(QStringLiteral("rs-nope")), qPrintable(message));
   }
 
   // #275：编辑分层入口调用时现取 projectDir——开工程后不再闸住，且对话框

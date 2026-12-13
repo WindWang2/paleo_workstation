@@ -284,7 +284,7 @@ void PaleoTask::applyFinish(const QString &error)
 PaleoTaskService::PaleoTaskService(PaleoProjectStore *store, QObject *parent)
     : QObject(parent), m_store(store)
 {
-  // D4.5：专用池 ≤4 工作线程——不占 globalInstance 默认（UI 侧仍有自己的
+  // D4.5：专用池初始上限夹取 [4,8]——不占 globalInstance 默认（UI 侧仍有自己的
   // 池面），也不被 seismic 任务服务（P5 领地）牵连。
   m_pool = new QThreadPool(); // 无父：析构策略见 ~PaleoTaskService
   // 井道图等数据基座读取各开自己的只读连接，可并行；上限与 setMaxWorkerThreads 一致。

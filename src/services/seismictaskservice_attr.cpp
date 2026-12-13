@@ -1,9 +1,9 @@
 // 层：数据
-#include "workerexceptionsink.h"
 #include "services/seismictaskservice.h"
 #include "services/seismictaskservice_internal.h"
 #include "services/fspathutils.h"
 #include "services/paleotaskservice.h"
+#include "services/parallelfor.h"
 
 #include "algorithms/seismicattr.h"
 #include "algorithms/seisattrgroup.h"
@@ -25,14 +25,13 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRandomGenerator>
-#include <QScopeGuard>
+#include <QThreadPool>
 #include <QtEndian>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <limits>
-#include <thread>
 #include <vector>
 
 namespace seismic {
@@ -307,9 +306,10 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
   const QString volumePath = paleo::fromFsPath(volume->Path());
   const double dtMs = double(volume->SampleIntervalUs()) / 1000.0;
   const double t0Ms = readSgyStartTimeMs(volumePath);
+  QThreadPool *workerPool = taskService_->workerPool();
 
   auto work = [volume, kind, params, sampleIndex, outputDir, result, volumePath,
-               dtMs, t0Ms](PaleoTask *task) -> QString {
+               dtMs, t0Ms, workerPool](PaleoTask *task) -> QString {
     if (task->cancelRequested())
       return QString();
     // D-04：读不到延迟就失败，禁止把 NaN 当成 0 ms 写进时间切片。
@@ -501,9 +501,7 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
     else
     {
       // 逐道族：逐 inline 读剖面 → 逐道整道谱/垂向窗 → 取采样位。
-      // 列间独立——std::thread 分片并行（剖面路径同先例，≤min(4,hw) 片）。
-      const unsigned int hw = std::thread::hardware_concurrency();
-      const int nThreads = std::max(1, std::min<int>(4, int(hw)));
+      // 列间独立——parallelFor 借同一池空位；分片列循环自查任务取消，不裸开线程。
       AttrScanStats stats; // 主线程聚合（分片只写各自列段）
       for (int il = 0; il < nIl; ++il)
       {
@@ -533,10 +531,9 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
                               .arg(nS);
           return result->error;
         }
-        const int chunk = (nXl + nThreads - 1) / nThreads;
         auto runRange = [&](int x0, int xEnd) {
           std::vector<float> traceBuf(static_cast<std::size_t>(nS));
-          for (int x = x0; x < xEnd; ++x)
+          for (int x = x0; x < xEnd && !task->cancelRequested(); ++x)
           {
             for (int row = 0; row < nS; ++row)
               traceBuf[std::size_t(nS - 1 - row)] =
@@ -546,29 +543,9 @@ PaleoTask *SeismicTaskService::startTimeSliceAttribute(
                                   sampleIndex);
           }
         };
-        std::vector<std::thread> workers;
-        auto joinGuard = qScopeGuard([&workers] {
-          for (auto &w : workers) {
-            if (w.joinable())
-              w.join();
-          }
-        });
-        WorkerExceptionSink workerErrors; // PW-014：工作分片异常转运，不 terminate
-        for (int t = 1; t < nThreads; ++t)
-        {
-          const int x0 = std::min(nXl, t * chunk);
-          const int x1 = std::min(nXl, x0 + chunk);
-          if (x0 >= x1)
-            break;
-          workers.emplace_back(workerErrors.wrap(runRange), x0, x1);
-        }
-        runRange(0, std::min(nXl, chunk));
-        for (auto &w : workers)
-        {
-          if (w.joinable())
-            w.join();
-        }
-        workerErrors.rethrowIfAny();
+        paleo::tasks::parallelFor(
+            workerPool, nXl, 4,
+            [&](int, int x0, int xEnd) { runRange(x0, xEnd); });
         if (task->cancelRequested())
           return QString();
         for (int x = 0; x < nXl; ++x)
@@ -790,9 +767,10 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
   const QString volumePath = paleo::fromFsPath(volume->Path());
   const double dtMs = double(volume->SampleIntervalUs()) / 1000.0;
   const double t0Ms = readSgyStartTimeMs(volumePath);
+  QThreadPool *workerPool = taskService_->workerPool();
 
   auto work = [volume, kind, params, outputDir, result, volumePath, dtMs,
-               t0Ms](PaleoTask *task) -> QString {
+               t0Ms, workerPool](PaleoTask *task) -> QString {
     if (task->cancelRequested())
       return QString();
     // D-04：读不到延迟就失败，禁止把 NaN 当成 0 ms 写进 SATV 头。
@@ -1018,9 +996,6 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
       }
       else
       {
-        const unsigned int hw = std::thread::hardware_concurrency();
-        const int nThreads = std::max(1, std::min<int>(4, int(hw)));
-        const int chunk = (nXl + nThreads - 1) / nThreads;
         std::vector<float> outTrace(std::size_t(nXl) * nS,
                                     std::numeric_limits<float>::quiet_NaN());
         for (int L = c0; L < c1; ++L)
@@ -1064,7 +1039,7 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
           // 列分片并行：列 → 时间序 → 整道属性 → 道连续写出位。
           auto runRange = [&](int x0, int xEnd) {
             std::vector<float> traceBuf(static_cast<std::size_t>(nS));
-            for (int x = x0; x < xEnd; ++x)
+            for (int x = x0; x < xEnd && !task->cancelRequested(); ++x)
             {
               for (int row = 0; row < nS; ++row)
                 traceBuf[std::size_t(nS - 1 - row)] =
@@ -1073,29 +1048,9 @@ PaleoTask *SeismicTaskService::startAttributeVolume(
                                outTrace.data() + std::size_t(x) * nS);
             }
           };
-          std::vector<std::thread> workers;
-          auto joinGuard = qScopeGuard([&workers] {
-            for (auto &w : workers) {
-              if (w.joinable())
-                w.join();
-            }
-          });
-          WorkerExceptionSink workerErrors; // PW-014：工作分片异常转运，不 terminate
-          for (int t = 1; t < nThreads; ++t)
-          {
-            const int x0 = std::min(nXl, t * chunk);
-            const int x1 = std::min(nXl, x0 + chunk);
-            if (x0 >= x1)
-              break;
-            workers.emplace_back(workerErrors.wrap(runRange), x0, x1);
-          }
-          runRange(0, std::min(nXl, chunk));
-          for (auto &w : workers)
-          {
-            if (w.joinable())
-              w.join();
-          }
-          workerErrors.rethrowIfAny();
+          paleo::tasks::parallelFor(
+              workerPool, nXl, 4,
+              [&](int, int x0, int xEnd) { runRange(x0, xEnd); });
           if (task->cancelRequested())
           {
             abandonPartial();

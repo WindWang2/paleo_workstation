@@ -28,6 +28,10 @@
 # main 净零（466，attachWorkflows 调用纯空白重排 4→3 行抵消注入行）；
 # paleomainwindow_attach.cpp file 982→994（仍低于 1000 阈值，不入册），
 # attachWorkflows 冻结值不变（375，注入检查收进自由函数，lambda 零增量）。
+# #973 批3（2026-12-13）：RegistrationWorkflow 显式注入。appcontext.cpp file 净零
+# （1034，新增 include 与构造行由脚本面两件/井网辅助两对相关语句合并抵消），
+# AppContext 构造 364→363（仍超，只下调）；main 净零（466，注入与批2 同行）；
+# paleomainwindow_docks.cpp file 988→996（仍低于 1000 阈值，不入册）。
 # 2026-12-04 合入对账：本闸在 #1164/#1165/#1167 之后才落到 master，初冻改按
 # 合入后的源码重测，不是抬一本已经生效的冻结。#1167 新增的会话检查、网格预算
 # 和清理使这些条目变长：seismictaskservice_attr.cpp file 1192→1210、
@@ -202,7 +206,7 @@ src/algorithms/singlefactor/structuralalgorithm.cpp:fn:processAlgorithm:527
 src/algorithms/stratgrid/objectmodel.cpp:fn:placeObjects:221
 src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
 src/app/appcontext.cpp:file:1034
-src/app/appcontext.cpp:fn:AppContext:364
+src/app/appcontext.cpp:fn:AppContext:363
 src/app/appcontext.cpp:fn:bindProjectOpened:285
 src/app/main.cpp:fn:main:466
 src/app/mkproject.cpp:file:1082

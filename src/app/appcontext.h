@@ -113,6 +113,11 @@ class AppContext : public QObject
     //（catalog/工程目录/屏障源逐命令重设），全窗共用一只即 #481 P3-9 的
     // 复用语义；catalog 绑定在使用点现设，随工程切换自适应。
     class SurfaceGriddingWorkflow *griddingWf() const { return m_griddingWf; }
+    // #973 批3：临时配准编排归组装根——主窗经注入取用，不再在视图层懒构造
+    // 隐式自建。构造函数零副作用（只存 importSvc/layerSvc 指针），配准计数
+    // 单向锁存语义与实例生命周期无关（旧路径同是建一次永存），提前到组装根
+    // 构造行为守恒。
+    class RegistrationWorkflow *registrationWf() const { return m_registrationWf; }
 
     // wave/mapping-pipeline 阶段C+E：读侧门面 / D61 编图链 / 版本状态机。
     ProjectDataFacade *projectData() const { return m_projectData; }
@@ -246,6 +251,7 @@ class AppContext : public QObject
     ValidationWorkflow *m_validationWf = nullptr;
     class WellSitingWorkflow *m_wellsitingWf = nullptr;
     class SurfaceGriddingWorkflow *m_griddingWf = nullptr; // #973 批2：网格化/面运算共享编排
+    class RegistrationWorkflow *m_registrationWf = nullptr; // #973 批3：临时配准编排
     WellSitingStore m_wellsitingStore{QString(), nullptr}; // projectOpened 值重绑（FaultSetStore 同式）
     ProjectDataFacade *m_projectData = nullptr;
     MappingWorkbench *m_mappingWorkbench = nullptr;

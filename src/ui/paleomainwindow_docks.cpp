@@ -946,43 +946,51 @@ void PaleoMainWindow::restoreWindowState()
 // ---------------------------------------------------------------------------
 // D11 临时配准（手工仿射 → DERIVED + 水印图层）
 // ---------------------------------------------------------------------------
-void PaleoMainWindow::applyProvisionalRegistration(DataImportService *svc,
-                                                   const QString &assetId,
-                                                   const QVariantMap &params)
+void PaleoMainWindow::setRegistrationWorkflow(RegistrationWorkflow *workflow)
 {
+  // #973 批3：接线只在本 setter 打一次。重复注入先摘旧实例发往本窗的
+  // 全部接线再重接（防御双连；生产/测试装配只调一次）。
+  if (m_registrationWf == workflow)
+    return;
+  if (m_registrationWf)
+    m_registrationWf->disconnect(this);
+  m_registrationWf = workflow;
+  if (!m_registrationWf)
+    return;
   // W3：编排在 workflow/registration（catalog 写 + 图层实例化 + 计数）；
   // 壳只接信号做状态栏文案/画布水印/zoomToLayer。
-  if (!svc || !m_layerSvc)
-    return;
+  connect(m_registrationWf, &RegistrationWorkflow::registrationFailed, this,
+          [this](const QString &text) {
+            if (statusBar())
+              statusBar()->showMessage(text, 8000);
+            QgsMessageLog::logMessage(text, QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
+          });
+  connect(m_registrationWf, &RegistrationWorkflow::provisionalRegistered, this,
+          [this](const QString &layerId, const QString &title, int featureCount) {
+            if (m_canvasCtl)
+              m_canvasCtl->zoomToLayer(layerId);
+            if (statusBar())
+              statusBar()->showMessage(
+                  tr("临时配准已上图：%1 · %2 个要素（手工仿射，非权威坐标）").arg(title).arg(featureCount), 8000);
+          });
+  connect(m_registrationWf, &RegistrationWorkflow::provisionalLayerCountChanged, this,
+          [this](int n) {
+            m_provisionalLayers = n; // 单向锁存语义原样（计数只增）
+            if (m_decorMgr)
+              m_decorMgr->setWatermarkEnabled(n > 0);
+          });
+}
+
+void PaleoMainWindow::applyProvisionalRegistration(const QString &assetId,
+                                                   const QVariantMap &params)
+{
+  // #973 批3：workflow 归组装根（setRegistrationWorkflow 注入）。未注入是
+  // 装配缺口——状态栏明确失败，不再隐式自建。
   if (!m_registrationWf)
   {
-    m_registrationWf = new RegistrationWorkflow(svc, m_layerSvc, this);
-    connect(m_registrationWf, &RegistrationWorkflow::registrationFailed, this,
-            [this](const QString &text) {
-              if (statusBar())
-                statusBar()->showMessage(text, 8000);
-              QgsMessageLog::logMessage(text, QStringLiteral("Paleo"),
-                                      Qgis::MessageLevel::Warning);
-            });
-    connect(m_registrationWf, &RegistrationWorkflow::provisionalRegistered, this,
-            [this](const QString &layerId, const QString &title,
-                   int featureCount) {
-              if (m_canvasCtl)
-                m_canvasCtl->zoomToLayer(layerId);
-              if (statusBar())
-                statusBar()->showMessage(
-                    tr("临时配准已上图：%1 · %2 个要素（手工仿射，非权威坐标）")
-                        .arg(title)
-                        .arg(featureCount),
-                    8000);
-            });
-    connect(m_registrationWf,
-            &RegistrationWorkflow::provisionalLayerCountChanged, this,
-            [this](int n) {
-              m_provisionalLayers = n; // 单向锁存语义原样（计数只增）
-              if (m_decorMgr)
-                m_decorMgr->setWatermarkEnabled(n > 0);
-            });
+    if (statusBar())
+      statusBar()->showMessage(tr("临时配准服务未注入，无法应用临时配准"), 8000);
+    return;
   }
   m_registrationWf->applyProvisionalRegistration(assetId, params);
 }

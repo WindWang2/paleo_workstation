@@ -1,9 +1,10 @@
 // 层：测试壳（realization 集合契约：extra 键族 + 集合/成员寻址 + 缺号诚实面）
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/catalog/realizationset.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/catalog/realizationset.h"
 
 // 方向 47 契约测试（src/catalog/realizationset.h 头注是契约本文）：
 // - 集合 = 一个 realization_set 资产 + N 个带 extra 键的 DERIVED 成员版本；
@@ -317,5 +318,5 @@ void RealizationSetTests::statisticLabelsStable()
   QVERIFY( statisticDisplayLabel( QStringLiteral( "bogus" ) ).isEmpty() );
 }
 
-QTEST_MAIN( RealizationSetTests )
+PALEO_QTEST_MAIN( RealizationSetTests )
 #include "tst_realizationset.moc"

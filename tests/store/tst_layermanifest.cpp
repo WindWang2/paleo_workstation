@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QCoreApplication>
 #include <QSqlDatabase>
@@ -6,8 +7,8 @@
 #include <thread>
 #include <atomic>
 
-#include "../src/metadata/layermanifest.h"
-#include "../src/metadata/paleoprojectstore.h"
+#include "../../src/metadata/layermanifest.h"
+#include "../../src/metadata/paleoprojectstore.h"
 
 class TestLayerManifest : public QObject
 {
@@ -300,5 +301,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestLayerManifest)
+PALEO_QTEST_MAIN(TestLayerManifest)
 #include "tst_layermanifest.moc"

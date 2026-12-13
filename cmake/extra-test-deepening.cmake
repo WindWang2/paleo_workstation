@@ -2,7 +2,8 @@
 # 新增测试集中在此，根 CMakeLists.txt 保持最小挂点，并行分支零冲突。
 
 # A 线：原子写与防损坏测试套件 + 零测试头清零套件
-add_paleo_test(tst_metadata_atomicfile LIBS paleo_store)
+# tst_metadata_atomicfile 已并入 #980 第四批 tst_metadata_store_batch
+#（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
 add_paleo_test(tst_io_atomicwrite LIBS paleo_io)
 add_paleo_test(tst_io_pathsegment LIBS paleo_io)
 add_paleo_test(tst_workflow_registration LIBS paleo_workflow)

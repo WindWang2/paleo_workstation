@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -9,7 +10,7 @@
 
 #include <stdexcept>
 
-#include "../src/metadata/paleoprojectstore.h"
+#include "../../src/metadata/paleoprojectstore.h"
 
 // data/commit-coord（D 包）：PaleoProjectStore::commitAll 的 journal +
 // 幂等 + 有序提交。测试只驱动仪表化回调（不依赖真 .qgz/.gpkg 内容），
@@ -449,5 +450,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestCommitCoord )
+PALEO_QTEST_MAIN( TestCommitCoord )
 #include "tst_commitcoord.moc"

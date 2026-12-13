@@ -91,6 +91,33 @@ add_paleo_test_batch(tst_singlefactor_algorithms_batch
     tests/algorithms/tst_singlefactor_avoidance.cpp
     tests/algorithms/tst_singlefactor_faultpath.cpp
     tests/algorithms/tst_singlefactor_regional.cpp)
+# #980 第四批：8 个 metadata/catalog 持久化 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_store 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在类内/anonymous namespace/函数局部；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖。tst_metastore 因自起
+# applicationFilePath 子进程不进 batch。相关测试集中登记在此，零散旧注册不再重复链接。
+add_paleo_test_batch(tst_metadata_store_batch
+  MODULE store
+  LIBS paleo_store
+  TESTS
+    tst_metadata_atomicfile
+    tst_release
+    tst_layermanifest
+    tst_roles
+    tst_commitcoord
+    tst_entityview
+    tst_realizationset
+    tst_faultsetstore
+  SOURCES
+    tests/store/tst_metadata_atomicfile.cpp
+    tests/store/tst_release.cpp
+    tests/store/tst_layermanifest.cpp
+    tests/store/tst_roles.cpp
+    tests/store/tst_commitcoord.cpp
+    tests/store/tst_entityview.cpp
+    tests/store/tst_realizationset.cpp
+    tests/store/tst_faultsetstore.cpp)
+
 add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
 add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）
 add_paleo_test(tst_wellsiting_kernel_perf LIBS paleo_algorithms)  # #965：井网辅助吞吐比率门（拆出挂 perf + RUN_SERIAL）
@@ -179,7 +206,7 @@ add_paleo_test(tst_assetassociation LIBS paleo_workflow)
 add_paleo_test(tst_drawctl LIBS paleo_ui)
 add_paleo_test(tst_procdialog LIBS paleo_qgis)
 add_paleo_test(tst_rehydrate)                               # 伞式（app 面全栈，兼容样本）
-add_paleo_test(tst_release LIBS paleo_store)
+# tst_release 已并入上方 #980 第四批 tst_metadata_store_batch。
 add_paleo_test(tst_sequenceframework_ui LIBS paleo_ui)  # 方向28：格架面板/柱状视图无头断言
 add_paleo_test(tst_releasepanel LIBS paleo_ui)
 add_paleo_test(tst_taskpanel LIBS paleo_ui)
@@ -383,7 +410,7 @@ endif()
 # ---- wave3/model-hardening (数据模型与测试基建加固) ----
 add_paleo_test(tst_metastore LIBS paleo_store)      # sqlite user_version：新库采纳/遗留升级/未来拒开
 add_paleo_test(tst_test_sandbox LIBS paleo_domain)  # 方向81：测试沙箱契约（XDG / Windows 私有注册表 hive）
-add_paleo_test(tst_layermanifest LIBS paleo_store)  # P1-11 / ARCH-04 LayerManifest 线程亲和性与写队列调度门禁
+# tst_layermanifest 已并入上方 #980 第四批 tst_metadata_store_batch（原 P1-11 / ARCH-04 线程亲和性与写队列门禁）。
 add_paleo_test(tst_segy_fixture LIBS paleo_io)   # 合成最小 SEG-Y 夹具：索引/单线/角点/范围门
 target_compile_definitions(tst_segy_fixture PRIVATE
   TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
@@ -431,13 +458,13 @@ paleo_test_sandbox(tst_sanitizer_budget_on)
 set_tests_properties(tst_sanitizer_budget_on PROPERTIES LABELS domain)
 
 # ---- data/role-registry (A 包：工程作用域角色词表) ----
-add_paleo_test(tst_roles LIBS paleo_store)
+# tst_roles 已并入上方 #980 第四批 tst_metadata_store_batch。
 
 # ---- data/commit-coord（D 包：journal + 幂等有序提交） ----
-add_paleo_test(tst_commitcoord LIBS paleo_store)    # commitAll 记档生命周期/幂等重入/崩溃恢复/catalog→qgz 顺序
+# tst_commitcoord 已并入上方 #980 第四批 tst_metadata_store_batch（原 commitAll 记档/幂等/恢复/顺序门禁）。
 
 # ---- data/entity-view (B 包：实体视图 + link ordinal + staleness-lite) ----
-add_paleo_test(tst_entityview LIBS paleo_store)
+# tst_entityview 已并入上方 #980 第四批 tst_metadata_store_batch。
 
 # ---- data/catalog-integrity（goal/core-deepening A-R1：装载/保存契约） ----
 # tst_catalog_integrity 已并入 #980 第二批 tst_catalog_store_batch

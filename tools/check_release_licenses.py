@@ -79,7 +79,7 @@ PROGRAM_FILES = (
 
 COMPILED_UNLICENSED = (
     ("SBM", "vendor/sbm 无上游许可文本；静态编入 paleo 后必然随二进制外流"),
-    ("Data_service", "vendor/Data_service 子模块 7d39f4c 无 LICENSE/copyright 许可授权；静态编入 paleo"),
+    ("Data_service", "vendor/Data_service 子模块 6913167 无 LICENSE/copyright 许可授权；静态编入 paleo"),
 )
 
 

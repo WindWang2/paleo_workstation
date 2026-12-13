@@ -39,7 +39,7 @@
       "id": "data-service",
       "kind": "static-linked-submodule",
       "upstream": "https://github.com/changyanyanchang/Data_service",
-      "version": "7d39f4c7495cc05fcce99c31103caf65a30b2a59",
+      "version": "6913167d18ef41e9c98f04e25856bbb0b2c6c658",
       "license": "NOASSERTION",
       "copyleft": "",
       "releaseStatus": "blocked-no-license",
@@ -47,7 +47,7 @@
       "evidence": [
         "vendor/Data_service/THIRD_PARTY_NOTICES.md"
       ],
-      "notes": "No LICENSE/COPYING upstream, including current main as checked on 2026-12-11. Statically linked into paleo binaries, so its absence is a release blocker even though it does not appear as a DLL/SO dependency."
+      "notes": "No LICENSE/COPYING upstream, including current main as checked on 2026-12-11 and again at 6913167d (which merges main 1d4bc23) on 2026-12-13. Statically linked into paleo binaries, so its absence is a release blocker even though it does not appear as a DLL/SO dependency."
     },
     {
       "id": "sbm",

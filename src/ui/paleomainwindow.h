@@ -326,6 +326,11 @@ class PaleoMainWindow : public SARibbonMainWindow
     // 完成 rasterReady/griddingFailed 壳接线；重复注入先摘旧接线再重接。
     // 未注入时网格化/面运算入口在使用点明确失败，不再隐式自建。
     void setGriddingWorkflow(SurfaceGriddingWorkflow *workflow);
+    // #973 批3：组装根共享临时配准编排（非拥有，须长于窗口）。setter 内完成
+    // registrationFailed/provisionalRegistered/provisionalLayerCountChanged
+    // 壳接线；重复注入先摘旧接线再重接。未注入时配准入口在使用点明确失败，
+    // 不再隐式自建。
+    void setRegistrationWorkflow(RegistrationWorkflow *workflow);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -522,8 +527,8 @@ public:
     void stampSourceArea(const QString &dir, const QVariantMap &stats);
     // D11 临时配准：手工仿射 → DERIVED 版本登记 → 「临时配准 · 名」
     // 矢量图层实例化 + 画布水印；失败走状态栏文案，不弹框。
-    void applyProvisionalRegistration(DataImportService *svc,
-                                      const QString &assetId,
+    // #973 批3：编排在组装根（setRegistrationWorkflow 注入），未注入明确失败。
+    void applyProvisionalRegistration(const QString &assetId,
                                       const QVariantMap &params);
     // T29 闪烁定位：图层范围上盖一条主色半透明橡皮带，100ms 一闪 ×4
     // （共 400ms，spec ~300–500ms）后自毁。只动橡皮带不动图层可见性——
@@ -729,7 +734,9 @@ public:
         bool ok, const QString &message);
     FolderImportWorkflow *m_folderImportWf = nullptr;   // W2 文件夹/单文件导入编排
     ProjectOpenWorkflow *m_projectOpenWf = nullptr;     // W2 打开/新建工程编排
-    RegistrationWorkflow *m_registrationWf = nullptr;   // W3 临时配准编排
+    // #973 批3：临时配准编排——非拥有，属组装根（setRegistrationWorkflow
+    // 注入，须长于窗口）；空 = 未注入，配准入口明确失败，不再隐式自建。
+    RegistrationWorkflow *m_registrationWf = nullptr;
     RealizationWorkflow *m_realizationWf = nullptr;     // 方向 47：集合编排（统计派生/差值）
     // #973 批2：网格化/面运算共享编排——非拥有，属组装根（setGriddingWorkflow
     // 注入，须长于窗口）；空 = 未注入，网格化/面运算入口明确失败。

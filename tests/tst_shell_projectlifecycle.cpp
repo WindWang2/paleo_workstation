@@ -64,6 +64,7 @@
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/workflow/faultinterpretationcontroller.h"
+#include "../src/workflow/registration.h" // #973 批3：注入实证用例的类型断言
 #include "../src/workflow/surfacegridding.h"
 #include "../src/workflow/wellsitingworkflow.h"
 
@@ -259,6 +260,7 @@ private slots:
                              m_ctx->wellSectionFaultStore());
     m_win->setStorageGovernanceController(m_ctx->storageGovernance()); // #973：与 main.cpp 同一装配
     m_win->setGriddingWorkflow(m_ctx->griddingWf()); // #973 批2：网格化编排与 main.cpp 同一装配
+    m_win->setRegistrationWorkflow(m_ctx->registrationWf()); // #973 批3：配准编排与 main.cpp 同一装配
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),
@@ -364,6 +366,37 @@ private slots:
     QVERIFY2(m_win->findChildren<SurfaceGriddingWorkflow *>().isEmpty(),
              "网格化 workflow 不得挂窗下（视图不持有业务对象）");
     QVERIFY2(m_ctx->griddingWf(), "组装根必须持有共享网格化 workflow（生产注入源）");
+  }
+
+  // #973 批3：临时配准编排归组装根显式注入——未注入入口明确失败（不隐式
+  // 自建）、注入后「预览信号 → 壳入口 → workflow → 状态栏」接线端到端、
+  // 视图不持有业务对象。
+  void provisionalRegistrationUsesInjectedWorkflow()
+  {
+    auto *preview = m_win->findChild<DataPreviewTabs *>();
+    QVERIFY(preview);
+    auto *bar = m_win->statusBar();
+
+    QVERIFY2(m_win->findChildren<RegistrationWorkflow *>().isEmpty(),
+             "配准 workflow 不得挂窗下（视图不持有业务对象）");
+    QVERIFY2(m_ctx->registrationWf(), "组装根必须持有共享配准 workflow（生产注入源）");
+
+    // 未注入：入口明确失败，且不得隐式自建（装配缺口如实上屏）。
+    m_win->setRegistrationWorkflow(nullptr);
+    bar->clearMessage();
+    emit preview->provisionalRegistrationRequested(QStringLiteral("ast-nope"), {});
+    QVERIFY2(bar->currentMessage().contains(QStringLiteral("临时配准服务未注入")),
+             qPrintable(bar->currentMessage()));
+    QVERIFY2(m_win->findChildren<RegistrationWorkflow *>().isEmpty(),
+             "未注入触发后视图仍不得自建配准 workflow");
+
+    // 重新注入（先摘旧接线再重接）：不存在资产经 workflow 诚实失败——
+    // registrationFailed 接线端到端把「临时配准失败：…」带上状态栏。
+    m_win->setRegistrationWorkflow(m_ctx->registrationWf());
+    bar->clearMessage();
+    emit preview->provisionalRegistrationRequested(QStringLiteral("ast-nope"), {});
+    QVERIFY2(bar->currentMessage().contains(QStringLiteral("临时配准失败")),
+             qPrintable(bar->currentMessage()));
   }
 
   // #275：编辑分层入口调用时现取 projectDir——开工程后不再闸住，且对话框

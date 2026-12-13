@@ -59,6 +59,7 @@
 #include "../workflow/workflows.h"
 #include "../workflow/wellsitingworkflow.h"
 #include "../workflow/surfacegridding.h" // #973 批2：网格化/面运算共享编排
+#include "../workflow/registration.h" // #973 批3：临时配准编排（组装根持有）
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
 #include "../services/projectdata.h"
 #include "../workflow/mappingworkflow.h"
@@ -371,18 +372,17 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   // 方向68：Python 脚本面三件。脚本执行恒为显式用户动作（控制台面板
   // 触发）；无沙箱，脚本安全性用户自担（面板提示 +
   // tools/reference/scripts/README.md 同步声明）。
-  m_scriptRunner = new ScriptRunnerService(this);
-  m_pythonRepl = new PythonReplSession(this);
+  m_scriptRunner = new ScriptRunnerService(this); m_pythonRepl = new PythonReplSession(this);
   m_pythonConsole = new PythonConsoleController(m_scriptRunner, m_pythonRepl, this);
   m_compositionWf = new CompositionWorkflow(m_procSvc, m_layerSvc, this);
   m_compositionWf->setTaskService(m_taskSvc); // facies-ux 1：相多边形转换进任务中心
   m_validationWf = new ValidationWorkflow(m_layerSvc, m_store, this);
   m_validationWf->setTaskService(m_taskSvc); m_griddingWf = new SurfaceGriddingWorkflow(m_layerSvc, this); // #973 批2 共享编排
+  m_registrationWf = new RegistrationWorkflow(m_import, m_layerSvc, this); // #973 批3：临时配准编排归组装根
 
   // 方向34：井网辅助编排。约束/断层避让面经 provider 注入（随工程打开
   // 刷新）；planned 计划井入 catalog（entityType=="planned"）。
-  m_wellsitingWf = new WellSitingWorkflow(m_layerSvc, m_store, this);
-  m_wellsitingWf->setTaskService(m_taskSvc); // PW-034
+  m_wellsitingWf = new WellSitingWorkflow(m_layerSvc, m_store, this); m_wellsitingWf->setTaskService(m_taskSvc); // PW-034
   m_wellsitingWf->setConstraintProvider([this]() -> QList<SitingConstraintGeometry> {
     QList<SitingConstraintGeometry> out;
     if (!m_constraintWf)

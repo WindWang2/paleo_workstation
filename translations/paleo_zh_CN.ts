@@ -26821,6 +26821,11 @@ PDF：%3
         <location filename="../src/ui/paleomainwindow_attach_compose.cpp" line="95"/>
         <source>编图合成须先在顶部层段选择器选择分析范围</source>
         <translation>编图合成须先在顶部层段选择器选择分析范围</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_docks.cpp" line="992"/>
+        <source>临时配准服务未注入，无法应用临时配准</source>
+        <translation>临时配准服务未注入，无法应用临时配准</translation>
     </message></context>
 <context>
     <name>PaleoMapBookController</name>

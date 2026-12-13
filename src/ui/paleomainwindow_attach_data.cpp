@@ -249,10 +249,10 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
         else if (!asset.isEmpty() && action == "remove") list->batchRemoveSoft();
       });
       attachProjectDashboard(dataPage, preview);
-      // D11 临时配准：GeoJSON 标签手工仿射 → DERIVED + 水印图层。
+      // D11 临时配准：GeoJSON 标签手工仿射 → DERIVED + 水印图层（#973 批3：编排归组装根注入）。
       connect(preview, &DataPreviewTabs::provisionalRegistrationRequested, this,
-              [this, importSvc](const QString &assetId, const QVariantMap &params) {
-                applyProvisionalRegistration(importSvc, assetId, params);
+              [this](const QString &assetId, const QVariantMap &params) {
+                applyProvisionalRegistration(assetId, params);
               });
       connect(dataPage, &DataPage::versionActivated, preview, &DataPreviewTabs::openVersion);
       connect(preview, &DataPreviewTabs::versionContextChanged, dataPage, &DataPage::focusVersion);

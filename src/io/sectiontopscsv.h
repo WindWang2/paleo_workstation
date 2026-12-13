@@ -2,7 +2,7 @@
 // io 角色：解析
 #pragma once
 #include "outsourceworkbook.h"
-#include "welltable.h"
+#include "welltabletypes.h"
 
 namespace paleo::io {
 inline constexpr char sectionTopsProfile[] = "paleo_section_tops_v1";

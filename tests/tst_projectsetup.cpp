@@ -38,6 +38,7 @@
 #include "../src/io/paleomapfiles.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/io/welltable.h"
+#include "../src/io/welltabletypes.h"
 #include "../src/io/cuttingsdoc.h"
 #include "../src/workflow/wellsectionworkflow.h"
 #include "../src/domain/lithologystyle.h"

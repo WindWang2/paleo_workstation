@@ -1,5 +1,6 @@
 // 层：数据
 #include "welltable.h"
+#include "welltableimport.h"
 #include "importclassification.h"
 // 方向57：从 dataimportservice.cpp 按格式族析出。公共 API（dataimportservice.h）
 // 零改动；跨族共享辅助（setError/readFileOrEmpty/FamilyContext）经

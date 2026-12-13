@@ -217,6 +217,8 @@ add_library(paleo_io_parse STATIC
   src/io/wellfileparsers.cpp
   src/io/welllogread.h
   src/io/welllogread.cpp
+  src/io/sattrio.cpp                                # #1027 批3：SATR/SATV 属性容器读写（纯字节格式）
+  src/io/geojsonaffine.cpp                          # #1027 批3：GeoJSON 仿射变换读写（纯 Qt）
 )
 target_include_directories(paleo_io_parse PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_io_parse PUBLIC paleo_qt_core paleo_domain PRIVATE ZLIB::ZLIB)
@@ -239,10 +241,8 @@ add_library(paleo_io STATIC
   src/io/segyreader.cpp                             # wave/segy
   src/io/wellsitinglayerstore.cpp
   src/io/horizonbinner.cpp                          # horizon scatter -> binned time raster
-  src/io/sattrio.cpp                                # goal/attr-volume：SATR/SATV 属性容器读写
   src/io/attrgridout.cpp                            # goal/attr-volume：时间切片属性网格 → 地理参考 GeoTIFF
   src/io/timedeptool.cpp                            # TVD/MD -> TIME(ms) interpolation
-  src/io/geojsonaffine.cpp                          # D11 临时配准（手工仿射）
   src/io/ingestplan.cpp                             # C 包：纯 plan + 幂等执行器
   src/io/paleomapfiles.cpp                          # 古地理图文件族发现/复制（自 services 下沉，削 io⇄services 环）
 )

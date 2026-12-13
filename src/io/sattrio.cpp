@@ -1,4 +1,5 @@
 // 层：数据
+// io 角色：解析
 #include "io/sattrio.h"
 #include "ioerrors_internal.h"
 

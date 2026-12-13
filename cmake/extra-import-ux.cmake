@@ -14,7 +14,9 @@ endif()
 # Optional project setup, shared with ordinary imports.
 target_sources(paleo_store PRIVATE src/metadata/nativereference.cpp)
 target_sources(paleo_qgis PRIVATE src/qgis/projectnativegrid.cpp)
-target_sources(paleo_io PRIVATE src/io/projectcoordinates.cpp src/io/dataimport_coordinates.cpp src/io/wellfactorfile.cpp src/io/welltable.cpp src/io/welltableimport.cpp
+# #1027 批3：wellfactorfile 是显式交换 CSV 纯格式读取，编入 paleo_io_parse。
+target_sources(paleo_io_parse PRIVATE src/io/wellfactorfile.cpp)
+target_sources(paleo_io PRIVATE src/io/projectcoordinates.cpp src/io/dataimport_coordinates.cpp src/io/welltable.cpp src/io/welltableimport.cpp
   src/io/cuttingsimport.cpp src/io/welllayerdepthimport.cpp
   src/io/projectsetupscan.cpp src/io/projectboundary.cpp src/io/horizonnativegrid.cpp src/io/welltabletext.cpp src/io/welltableprojection.cpp)
 target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)

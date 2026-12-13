@@ -1,10 +1,9 @@
 // 层：数据
 #pragma once
-#include <QByteArray>
 #include <QString>
 namespace paleo::io {
-// SEG-Y 3200 字节文本头解码：自动识别 EBCDIC（cp037）或 ASCII。
-QString segyTextHeaderToString(const QByteArray &text);
+// SEG-Y 文本头 bytes↔text codec 在 paleo_io_parse 的 segytextheader.h；
+// 本门面只保留 GDAL/OGR 坐标投影与 CRS 编排接口。
 bool isMetricProjectCrs(const QString &crs);
 QString coordinateWkt(const QString &crs);
 bool projectRasterFile(const QString &path, const QString &target, QString *error, const QString &source = {});

@@ -1,9 +1,10 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 
-#include "../src/metadata/releasestore.h"
+#include "../../src/metadata/releasestore.h"
 
 // Release semantics: named, immutable snapshots of the declared layer set in
 // the project sqlite — listing, manifest recovery, and release-to-release diff.
@@ -332,5 +333,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestReleaseStore)
+PALEO_QTEST_GUILESS_MAIN(TestReleaseStore)
 #include "tst_release.moc"

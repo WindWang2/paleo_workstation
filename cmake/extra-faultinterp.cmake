@@ -29,7 +29,8 @@ target_sources(paleo_ui PRIVATE
 add_paleo_test(tst_faultset LIBS paleo_domain)
 
 # 存储：project.sqlite 往返、写队列注入、只读拒绝、坏 JSON 拒绝
-add_paleo_test(tst_faultsetstore LIBS paleo_store)
+# tst_faultsetstore 已并入 #980 第四批 tst_metadata_store_batch
+#（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
 
 # 编排：原语逐拍 undo/redo、SelectionContext 载荷/回声、多层位切割独立
 # 存取、写队列落盘重开、catalog fault 角色链接、切割镜像层

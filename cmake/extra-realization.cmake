@@ -6,7 +6,8 @@ target_sources(paleo_store PRIVATE src/catalog/realizationset.cpp)
 target_sources(paleo_algorithms PRIVATE src/algorithms/ensemblestats.cpp)
 
 # 契约：集合/成员寻址 round-trip + 缺号诚实面 + 缺键兼容（无 epoch bump）。
-add_paleo_test(tst_realizationset LIBS paleo_store)
+# tst_realizationset 已并入 #980 第四批 tst_metadata_store_batch
+#（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
 # 统计核：合成成员场 → 均值/总体标准差/分位数逐像元收敛；带式与整幅 parity。
 add_paleo_test(tst_ensemblestats LIBS paleo_algorithms)
 

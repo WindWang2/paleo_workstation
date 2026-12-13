@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -6,8 +7,8 @@
 #include <QFile>
 #include <QDir>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/catalog/roleregistry.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/catalog/roleregistry.h"
 
 // A 包（docs/DATA_FABRIC_ADOPTION.md）：工程作用域角色词表。
 // 覆盖：内置 well/seismic_survey 词表、forEntity 过滤、未知角色如实空、
@@ -241,5 +242,5 @@ void TestRoles::corruptAreaFileStillOpensWithDefaults()
   QVERIFY(!cat.roleRegistry().isKnown(QStringLiteral("survey_bom")));
 }
 
-QTEST_MAIN(TestRoles)
+PALEO_QTEST_MAIN(TestRoles)
 #include "tst_roles.moc"

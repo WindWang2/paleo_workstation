@@ -3,6 +3,7 @@
 // project.sqlite 建表幂等、空工程读回空集、写队列注入往返（Oracle #1 存储面）、
 // 无注入直写（测试路径）、只读拒绝。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -12,9 +13,9 @@
 
 #include <memory>
 
-#include "../src/metadata/faultsetstore.h"
-#include "../src/metadata/metastore.h"
-#include "../src/metadata/paleoprojectstore.h"
+#include "../../src/metadata/faultsetstore.h"
+#include "../../src/metadata/metastore.h"
+#include "../../src/metadata/paleoprojectstore.h"
 
 using namespace paleo::fault;
 
@@ -264,5 +265,5 @@ void TestFaultSetStore::legacyDatabaseGainsEmptySurfaceColumn()
     QVERIFY(fault.surface.isEmpty());
 }
 
-QTEST_MAIN(TestFaultSetStore)
+PALEO_QTEST_MAIN(TestFaultSetStore)
 #include "tst_faultsetstore.moc"

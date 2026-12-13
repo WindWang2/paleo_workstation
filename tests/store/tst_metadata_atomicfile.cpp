@@ -1,10 +1,11 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QFile>
 #include <QDir>
 #include <QFileInfo>
 
-#include "../src/metadata/atomicfile.h"
+#include "../../src/metadata/atomicfile.h"
 
 class TestMetadataAtomicFile : public QObject
 {
@@ -418,5 +419,5 @@ void TestMetadataAtomicFile::durabilityRegression_parentDirectoryFsync()
   QCOMPARE(entries, QStringList{QStringLiteral("dir_fsync.bin")});
 }
 
-QTEST_MAIN(TestMetadataAtomicFile)
+PALEO_QTEST_MAIN(TestMetadataAtomicFile)
 #include "tst_metadata_atomicfile.moc"

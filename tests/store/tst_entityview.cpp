@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -6,8 +7,8 @@
 #include <QFile>
 #include <QDir>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/catalog/entityview.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/catalog/entityview.h"
 
 // B 包（docs/DATA_FABRIC_ADOPTION.md）：EntityAssetLink.ordinal 落盘 +
 // 同 (entity,role) ordinal 排序、entityDataView 角色槽视图、
@@ -547,5 +548,5 @@ void TestEntityView::unknownEntityYieldsEmptyView()
   }
 }
 
-QTEST_MAIN(TestEntityView)
+PALEO_QTEST_MAIN(TestEntityView)
 #include "tst_entityview.moc"

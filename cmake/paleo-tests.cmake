@@ -65,15 +65,38 @@ add_paleo_test(tst_workerexceptionsink LIBS paleo_services) # PW-014：工作分
 add_paleo_test(tst_projectfile_safety LIBS paleo_io)  # PW-075/126：project.paleo 成员越界与版本缺失
 add_paleo_test(tst_boundedread LIBS paleo_io_parse)  # PW-076：有界整读 helper（#1027 纯解析子库直链）
 add_paleo_test(tst_segy_endian LIBS paleo_io)   # PW-070/071/125 字节序/格式/共用 ns 判定
+# #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_algorithms 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖。parity/perf/kriging 等
+# 不同风险项不并入本批。相关测试集中登记在此，零散旧注册不再重复链接。
+add_paleo_test_batch(tst_singlefactor_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_singlefactor_variogram_barrier
+    tst_singlefactor_cartographicsmooth
+    tst_singlefactor_samples
+    tst_singlefactor_structural_unit
+    tst_singlefactor_buffer
+    tst_singlefactor_avoidance
+    tst_singlefactor_faultpath
+    tst_singlefactor_regional
+  SOURCES
+    tests/algorithms/tst_singlefactor_variogram_barrier.cpp
+    tests/algorithms/tst_singlefactor_cartographicsmooth.cpp
+    tests/algorithms/tst_singlefactor_samples.cpp
+    tests/algorithms/tst_singlefactor_structural_unit.cpp
+    tests/algorithms/tst_singlefactor_buffer.cpp
+    tests/algorithms/tst_singlefactor_avoidance.cpp
+    tests/algorithms/tst_singlefactor_faultpath.cpp
+    tests/algorithms/tst_singlefactor_regional.cpp)
 add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
 add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）
 add_paleo_test(tst_wellsiting_kernel_perf LIBS paleo_algorithms)  # #965：井网辅助吞吐比率门（拆出挂 perf + RUN_SERIAL）
 add_paleo_test(tst_singlefactor_corridor LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_partition LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_faultpath LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_buffer LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_regional LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_avoidance LIBS paleo_algorithms)
+# tst_singlefactor_faultpath / tst_singlefactor_buffer / tst_singlefactor_regional / tst_singlefactor_avoidance 已并入上方 #980 第三批 batch。
 add_paleo_test(tst_constraint_draw LIBS paleo_ui)
 add_paleo_test(tst_singlefactor_perf LIBS paleo_algorithms)
 add_paleo_test(tst_contourlevels LIBS paleo_algorithms)   # #149 级别数上限
@@ -88,7 +111,7 @@ add_paleo_test(tst_singlefactor_acquisition LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_structural LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_contract LIBS paleo_domain)
-add_paleo_test(tst_singlefactor_samples LIBS paleo_algorithms)
+# tst_singlefactor_samples 已并入上方 #980 第三批 batch。
 add_paleo_test(tst_singlefactor_store LIBS paleo_io)
 add_paleo_test(tst_services2 LIBS paleo_qgis)               # algorithms,metadata,qgis
 add_paleo_test(tst_result LIBS paleo_core)                   # #982：统一 Result<T> 错误码/原因链

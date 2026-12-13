@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/buffertransition.h"
 #include "algorithms/singlefactor/support.h"
@@ -153,5 +154,5 @@ void SingleFactorBufferTests::invalidSpecRejected()
   QCOMPARE( static_cast<int>( bad.status ), static_cast<int>( Status::InvalidInput ) );
 }
 
-QTEST_MAIN( SingleFactorBufferTests )
+PALEO_QTEST_MAIN( SingleFactorBufferTests )
 #include "tst_singlefactor_buffer.moc"

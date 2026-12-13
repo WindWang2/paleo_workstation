@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/localidw.h"
 #include "algorithms/singlefactor/partition.h"
@@ -224,5 +225,5 @@ void SingleFactorRegionalTests::cornerEqualToLevelYieldsSingleSegment()
   QVERIFY( std::hypot( segs[0].a.x - segs[0].b.x, segs[0].a.y - segs[0].b.y ) > 0.1 );
 }
 
-QTEST_MAIN( SingleFactorRegionalTests )
+PALEO_QTEST_MAIN( SingleFactorRegionalTests )
 #include "tst_singlefactor_regional.moc"

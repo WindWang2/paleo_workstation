@@ -20,7 +20,7 @@ target_sources(paleo_io_parse PRIVATE
   src/io/outsourceworkbook.cpp)
 
 add_paleo_test(tst_singlefactor_kriging LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_variogram_barrier LIBS paleo_algorithms)
+# tst_singlefactor_variogram_barrier 已并入 #980 第三批 tst_singlefactor_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
 add_paleo_test(tst_io_sfpkg LIBS paleo_io_parse)
 add_paleo_test(tst_io_outsource LIBS paleo_io_parse)
 

@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为 singlefactor 变差解析）
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/krigingsurface.h"
 
@@ -97,5 +98,5 @@ void SingleFactorVariogramBarrierTests::switchOffMatchesNoBarrier()
   QVERIFY( sameFit( off, none ) );
 }
 
-QTEST_MAIN( SingleFactorVariogramBarrierTests )
+PALEO_QTEST_MAIN( SingleFactorVariogramBarrierTests )
 #include "tst_singlefactor_variogram_barrier.moc"

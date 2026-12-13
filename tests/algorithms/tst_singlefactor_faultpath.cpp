@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/faultpath.h"
 
@@ -191,5 +192,5 @@ void SingleFactorFaultPathTests::surferIdwExactHitsAverage()
   QVERIFY( std::abs( result.values[0] - 2.0 ) <= 1e-12 );
 }
 
-QTEST_MAIN( SingleFactorFaultPathTests )
+PALEO_QTEST_MAIN( SingleFactorFaultPathTests )
 #include "tst_singlefactor_faultpath.moc"

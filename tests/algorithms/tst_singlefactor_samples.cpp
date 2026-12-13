@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为井点样本过滤与计数）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/samples.h"
 
@@ -124,5 +125,5 @@ void SingleFactorSampleTests::countsCurveSentinelsButKeepsLargeNegativeX()
   QCOMPARE( result.input.samples[0].value, 7.0 );
 }
 
-QTEST_MAIN( SingleFactorSampleTests )
+PALEO_QTEST_MAIN( SingleFactorSampleTests )
 #include "tst_singlefactor_samples.moc"

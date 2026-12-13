@@ -3,9 +3,10 @@
 #
 # 布线：
 #   paleo_io        + cachecore/cachebudget/lrucache/lascache/lasalias/
-#                    inflight/partialread/pathcanon/streaming/
+#                    inflight/partialread/pathcanon/
 #                    shacache/perffixtures/benchreport/segyindexstore/rasterpyramid
 #   paleo_io_parse  + encodingdetect（纯字节解码；#1027 解析子库）
+#                    + streaming（批3：流式行扫描字节基础设施）
 #   paleo_store     + catalog/catalogindex
 #   paleo_selfcheck + perfgroup（perf 组，QCoreApplication 即可）
 #   zstd 可用则 paleo_io 链 zstd（D2.4/D1 压缩；缺失降级未压缩路径）
@@ -32,8 +33,6 @@ target_sources(paleo_io PRIVATE
   src/io/pathcanon.h
   src/io/partialread.h
   src/io/partialread.cpp
-  src/io/streaming.h
-  src/io/streaming.cpp
   src/io/shacache.h
   src/io/shacache.cpp
   src/io/segyindexstore.h
@@ -51,6 +50,8 @@ target_sources(paleo_io PRIVATE
 target_sources(paleo_io_parse PRIVATE
   src/io/encodingdetect.h
   src/io/encodingdetect.cpp
+  src/io/streaming.h      # #1027 批3：流式行/GeoJSON 增量扫描（字节读基础设施）
+  src/io/streaming.cpp
 )
 
 target_sources(paleo_store PRIVATE
@@ -90,7 +91,7 @@ add_paleo_test_batch(tst_cache_io_batch
     tests/io/tst_cache_pyramid.cpp
     tests/io/tst_cache_pyramid_perf.cpp
     tests/io/tst_cache_io.cpp)
-add_paleo_test(tst_import_geoaffine LIBS paleo_io) # BIZ-07（方向58）：仿射参数有限性/零缩放闸
+add_paleo_test(tst_import_geoaffine LIBS paleo_io_parse) # BIZ-07（方向58）：仿射参数有限性/零缩放闸；#1027 批3 瘦链
 # RUN_SERIAL：cold<50ms/warm<5ms 墙钟预算在并行 IO 负载下偶发超限——
 # 计时抖动关回串行基线（同 CMakeLists tst_perf 先例）。
 set_tests_properties(tst_cache_las PROPERTIES RUN_SERIAL TRUE)

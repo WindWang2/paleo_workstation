@@ -32,6 +32,29 @@
 
 `paleo_io_parse` 是可独立链接的纯格式解析/字节读写子库：LAS/LIS/DLIS 与统一井曲线分派、井文本记录、Strict/SpreadsheetML 井曲线、岩屑表、ZIP/SFPKG、外委工作簿、XML 安全策略、编码识别、有界读取与大对象分配审计。它直接依赖 Qt 与 `paleo_domain` 的记录/数值类型，不编进 catalog/metadata 持久化、`DataImportService`/`ingestplan` 导入编排、缓存索引或 `areamodel`。本批的「独立」口径是脱离 `paleo_io` 的编排/持久化/缓存闭包；更细的 domain-records 依赖瘦身是后续项。`paleo_io` 继续承载这些剩余编排/持久化/缓存适配并 `PUBLIC` 依赖 `paleo_io_parse`，所以既有消费方不必改 include。
 
-解析 focused 测试直接链接 `paleo_io_parse`（如 `tst_las`、`tst_dlisparser`、`tst_lisparser`、`tst_welllogtext`、`tst_io_workbook_edges`、`tst_io_ziparchive_unit`、`tst_io_sfpkg*`、`tst_boundedread`、`tst_projectparsers`），用来锁住纯解析面可以脱离导入编排与持久化库独立构建/测试。`tools/layering_vocab.json` 的 io 角色禁表同步禁止「解析」文件 include catalog/metadata 目录。
+解析 focused 测试直接链接 `paleo_io_parse`（如 `tst_las`、`tst_dlisparser`、`tst_lisparser`、`tst_welllogtext`、`tst_io_workbook_edges`、`tst_io_ziparchive_unit`、`tst_io_sfpkg*`、`tst_boundedread`、`tst_projectparsers`、`tst_io_laswriter`、`tst_import_geoaffine`），用来锁住纯解析面可以脱离导入编排与持久化库独立构建/测试。`tools/layering_vocab.json` 的 io 角色禁表同步禁止「解析」文件 include catalog/metadata 目录。
 
-尚未迁入子库的已知边界：`segyreader` 仍反向使用 `segyindexstore/segyindexvalidate` 缓存索引；`welltable*`/`sectiontopscsv` 还牵着混合井表门面与坐标投影；`timedeptool`、SATR/SATV、GeoJSON/GPKG 交换与 LAS writer 等待后续按同一口径裁决。它们留在 `paleo_io` 不是永久豁免，而是下一批拆分对象。
+## 格式交换读写族迁入与解析面裁决闭环（#1027 第三批）
+
+批2点名「下一批拆分对象」按同一口径裁决完毕。迁入 `paleo_io_parse` 六件（均实测零跨模块依赖、Qt+domain+parse 内部闭包自足，并补 `// io 角色：解析` 声明入机械禁表）：
+
+- `laswriter`——LAS 2.0 字节写出；
+- `sattrio`——SATR/SATV 地震属性二进制容器读写；
+- `geojsonaffine`——GeoJSON 仿射变换读写（D11 临时配准）；
+- `horizongridexchange`——层位格点交换 CSV（SHA 校验自包含，纯 Qt）；
+- `streaming`——流式行/CSV 记录/GeoJSON 增量扫描，与 `boundedread`/`encodingdetect` 同属字节读基础设施；
+- `wellfactorfile`——井要素显式交换 CSV 读取。
+
+留在 `paleo_io` 的格式相关件逐一裁决如下（都不是永久豁免，而是带明确阻塞点的后续批次对象）：
+
+| 文件 | 裁决 |
+|------|------|
+| `timedeptool` | **非字节读写**：records→ms 纯数值插值，无格式字节参与，不属 parse 子库（不为它稀释 bytes↔records 口径）。正确归属在 domain 侧，但物理搬迁需改 workflow/services 消费方 include，属跨模块归属裁决，另行处理；`// io 角色：解析` 声明保留以继续锁零持久化依赖。 |
+| `segyreader` | **阻塞**：反向使用 `segyindexstore/segyindexvalidate` 缓存索引；需先切断缓存索引反依赖。 |
+| `sectiontopscsv` / `welltabletext` | **阻塞**：`sectiontopscsv` 依赖 `welltable.h` 混合门面——`WellTable` 纯结构与 `readImportWellInput`/`storeNormalizedWellTable`（ImportSession/CatalogVersion 编排函数）同头并存；需先把纯表结构/解析从混合门面拆出。 |
+| `checkshotexchange` | **非纯解析**：写受管工程临时目录（`metadata/managedpath`）且依赖 vendor `paleo_data/parser.h`，是持久化毗邻交换件。 |
+| `horizonnativegrid` | **阻塞**：类型系于 `horizonbinner.h`（catalog+GDAL+algorithms 地理参考网格面）。 |
+| `lasalias` | **非字节读写**：曲线助记符字符串归一查表（string→string），无格式字节参与。 |
+| `partialread` | **混合件**：半截读取是字节基础设施，但同文件混临时文件卫生/文件锁等进程级 OS 职能，不整体迁入。 |
+
+缓存索引/来源身份/perf 基准基础设施（`cachecore`/`cachebudget`/`lascache`/`shacache`/`sourcefingerprint`/`segyindex*`/`benchreport`/`perffixtures` 等）与持久化/编排件（`areamodel`/`nativemodel`/`dataimport_*`/`ingestplan`/`project*`/`wellfileread`/`projectwelllogread` 等）依子库章程本来就不是候选，不在裁决范围。

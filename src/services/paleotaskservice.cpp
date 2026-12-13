@@ -1,5 +1,6 @@
 // 层：数据
 #include "paleotaskservice.h"
+#include "parallelfor.h"
 
 #include "../metadata/paleoprojectstore.h"
 
@@ -49,7 +50,12 @@ public:
       runner->cancelQueued();
       return;
     }
-    pool->start([runner] { runner->run(); }, static_cast<int>(priority));
+    pool->start([runner, pool] {
+      // 任务内并行原语只借本任务所属池；workflow 三段式拿不到 service 指针，
+      // 由 worker 入口用线程局部作用域把同一个池传给 paleo::tasks::currentWorkerPool()。
+      paleo::tasks::CurrentWorkerPoolScope poolScope(pool);
+      runner->run();
+    }, static_cast<int>(priority));
   }
 
 private:

@@ -11,6 +11,6 @@ bool prepareRegisteredInversion(const InversionWorkflow::InversionJobRequest& re
 bool invertImpedanceTrace(const InversionWorkflow::InversionJob &job, int il, int xl,
                           const float *samples, std::vector<float> &lowScratch,
                           float *output, double &statistic, QString &error);
-bool computeRegisteredInversion(InversionWorkflow::InversionJob* job,
+bool computeRegisteredInversion(InversionWorkflow::InversionJob* job, QThreadPool* workerPool,
     const std::function<bool()>& cancelled,const std::function<void(double)>& progress);
 }

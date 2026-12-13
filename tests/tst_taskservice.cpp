@@ -550,6 +550,7 @@ private slots:
     constexpr int kCells = 9; // 非整除：覆盖余数分区的恰好一次契约
     std::array<std::atomic<int>, kCells> seen{};
     std::atomic_bool allInPool{true};
+    std::atomic_bool poolContextMatches{true};
     std::atomic_bool duplicateSeen{false};
     std::atomic<int> completedTasks{0};
 
@@ -560,8 +561,10 @@ private slots:
         if (entered.fetch_add(1) == 1)
           go.release(2);
         go.acquire();
+        if (paleo::tasks::currentWorkerPool() != svc.workerPool())
+          poolContextMatches.store(false);
         paleo::tasks::parallelFor(
-            svc.workerPool(), kCells, 4,
+            paleo::tasks::currentWorkerPool(), kCells, 4,
             [&, taskIndex](int, int first, int last) {
               if (!svc.workerPool()->contains(QThread::currentThread()))
                 allInPool.store(false);
@@ -582,6 +585,7 @@ private slots:
 
     QTRY_COMPARE_WITH_TIMEOUT(completedTasks.load(), 2, 5000);
     QVERIFY(allInPool.load());
+    QVERIFY(poolContextMatches.load());
     QVERIFY(!duplicateSeen.load());
     for (const auto &cell : seen)
       QCOMPARE(cell.load(), 0b11); // 两个外层任务各覆盖每个元素恰好一次

@@ -25,6 +25,8 @@
 # #982（2026-12-12）：realizationworkflow 五处图层声明同构模式收进
 # declareRealizationLayer（顺带修吞错），file 1385→1366、deriveAllStatisticsAsync
 # 348→339、deriveStatistics 226→217、differenceOfMeansAsync 263→253（均仍超，只下调）。
+# #982 批5（2026-12-14）：petrophys 产物登记链拆入独立 TU 承接 Result 边界，
+# petrophyscomputeservice.cpp file 1371→1188（仍超 1000，只下调）。
 # #986（2026-12-12）：local_direction/surfer/cartographic 的手写 initAlgorithm
 # 收进单一 spec 投影，localdirectionalgorithm.cpp file 1515→1382（仍超，只下调）。
 # #973 批2（2026-12-12）：SurfaceGriddingWorkflow 显式注入。appcontext.cpp file 净零
@@ -279,7 +281,7 @@ src/services/datagraph.cpp:long:1
 src/services/documentrelationresolver.cpp:long:2
 src/services/faciesclassificationservice.cpp:fn:classify:215
 src/services/petrophysatomresult.cpp:fn:computePetrophysCurve:224
-src/services/petrophyscomputeservice.cpp:file:1371
+src/services/petrophyscomputeservice.cpp:file:1188
 src/services/petrophyscomputeservice.cpp:fn:computeWell:214
 src/services/petrophyscomputeservice.cpp:fn:loadWellCurves:231
 src/services/previewdoc.cpp:file:1257

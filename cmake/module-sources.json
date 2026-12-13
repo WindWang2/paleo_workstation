@@ -674,6 +674,7 @@
         "src/services/petrophysatomresult.cpp",
         "src/services/petrophyscapabilityspec.cpp",
         "src/services/petrophyscomputeservice.cpp",
+        "src/services/petrophyscomputeservice_registration.cpp",
         "src/services/previewdoc.cpp",
         "src/services/previewdoc_area.cpp",
         "src/services/previewdoc_catalogquery.cpp",

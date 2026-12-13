@@ -246,7 +246,6 @@
     "tst_io_atomicwrite",
     "tst_io_importrows_derivation",
     "tst_io_inflight",
-    "tst_io_laswriter",
     "tst_io_pathsegment",
     "tst_io_robustness",
     "tst_lasperf",
@@ -272,6 +271,7 @@
   "io_parse": [
     "tst_boundedread",
     "tst_dlisparser",
+    "tst_io_laswriter",
     "tst_io_outsource",
     "tst_io_outsource_stats",
     "tst_io_sfpkg",

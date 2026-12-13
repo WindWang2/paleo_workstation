@@ -20,7 +20,9 @@ target_sources(paleo_io PRIVATE src/io/projectcoordinates.cpp src/io/dataimport_
   src/io/cuttingsimport.cpp src/io/welllayerdepthimport.cpp
   src/io/projectsetupscan.cpp src/io/projectboundary.cpp src/io/horizonnativegrid.cpp src/io/welltableprojection.cpp)
 # #1027 批4：WellTable 纯记录类型与井表文本容器解析脱离编排门面，编入 paleo_io_parse。
-target_sources(paleo_io_parse PRIVATE src/io/welltabletypes.h src/io/welltabletext.h src/io/welltabletext.cpp)
+# #1027 批5：WorkbookSheet/规范化文本 ↔ 井表记录转换核同归 parse；容器分派与坐标投影仍留 paleo_io。
+target_sources(paleo_io_parse PRIVATE src/io/welltabletypes.h src/io/welltabletext.h src/io/welltabletext.cpp
+                                      src/io/welltableconvert.h src/io/welltableconvert.cpp)
 target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/projectsetup.cpp src/workflow/projectsetupmaps.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)

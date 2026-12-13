@@ -471,6 +471,8 @@
         "src/io/welllogtext_convert.cpp",
         "src/io/welllogtext_internal.h",
         "src/io/welllogtext_xml.cpp",
+        "src/io/welltableconvert.cpp",
+        "src/io/welltableconvert.h",
         "src/io/welltabletext.cpp",
         "src/io/welltabletext.h",
         "src/io/welltabletypes.h",

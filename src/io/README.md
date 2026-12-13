@@ -64,9 +64,20 @@
 批4 的单一收敛对象是批3 表中的 `sectiontopscsv` / `welltabletext` 阻塞点。`welltable.h` 原先把三类接口放在同一门面：纯记录结构、容器感知读取/投影、ImportSession/CatalogVersion 编排。现拆成：
 
 - `welltabletypes.h`——`WellTable` 纯记录结构；声明 `// io 角色：解析`，依赖闭包为 Qt + domain 记录类型，不知道 catalog/metadata/导入编排；
-- `welltable.h`——容器感知井表读取、预览、显式底界、规范化写出与坐标投影接口；`WellTable` 只前置声明，`WellTableCancelCheck` 留在该读取/编排取消契约侧。需要读写 `WellTable` 字段的 TU 直接 include `welltabletypes.h`（include-what-you-use），避免纯记录头经容器门面传递扇出。实现仍留在 `paleo_io`：`vectorOrText` 走 GDAL/OGR 矢量容器，且 `tableFromWorkbook` 接入坐标投影；这批不为「进 parse」而切断矢量/投影语义。`readWellTableBases`/`writeWellLayerTable` 虽含纯文本片段，当前仍与 `parseSheet`/`tableFromWorkbook` 同 TU 耦合，抽「井表记录转换核」是后续独立收窄项；
+- `welltable.h`——容器感知井表读取、预览、显式底界、规范化写出与坐标投影接口；`WellTable` 只前置声明，`WellTableCancelCheck` 留在该读取/编排取消契约侧。需要读写 `WellTable` 字段的 TU 直接 include `welltabletypes.h`（include-what-you-use），避免纯记录头经容器门面传递扇出。实现仍留在 `paleo_io`：`vectorOrText` 走 GDAL/OGR 矢量容器，且 `tableFromWorkbook` 接入坐标投影；这批不为「进 parse」而切断矢量/投影语义。`readWellTableBases`/`writeWellLayerTable` 虽含纯文本片段，批4 时点仍与 `parseSheet`/`tableFromWorkbook` 同 TU 耦合，抽「井表记录转换核」留作后续独立收窄项；
 - `welltableimport.h`——`ValidatedWellInput`、`readImportWellInput`、`storeNormalizedWellTable`、`resolveImportedWellDepths`，是导入编排/派生持久化门面，留在 `paleo_io`。本批触及的 catalog 版本登记调用使用 #982 后的 `addVersionResult` 结构化 API，message 兼容语义不变。
 
 阻塞解除后，`sectiontopscsv` 与 `welltabletext` 迁入 `paleo_io_parse`：前者只经 `welltabletypes.h` 消费纯 `WellTable` 结构，后者闭包为 `boundedread`/`encodingdetect`/`sourceprobe`/`outsourceworkbook` 等 parse 内基础设施。`welltableimport.h` 同时登记进 `tools/layering_vocab.json` 的「解析」禁表，机械锁住 parse 件不得反向include 编排门面。`tst_io_workbook_edges` 继续瘦链 `paleo_io_parse` 并补直接覆盖，锁住两件可脱离导入编排/持久化库独立构建与测试。
+
+## 井表记录转换核抽离（#1027 第五批）
+
+批5 收敛批4 留下的 `welltable.cpp` 纯文本/记录转换核，不处理 `segyreader` 与 `timedeptool`。新增 `welltableconvert.{h,cpp}` 并编入 `paleo_io_parse`：
+
+- `parseWellTableSheet` 承接原 `parseSheet`：WorkbookSheet→井口/分层/显式底界记录的列别名、歧义拒绝、混合页合并与行级报告语义；不读文件、不知 GDAL/OGR、不做坐标投影；
+- `parseWellLayerIntervalsText` 承接规范化 `.dat` 字节中 `# PaleoLayerInterval:` 显式底界的纯 bytes→records 转换；64 MB 有界读与错误报告仍由 `readWellTableBases` 门面负责；
+- `writeWellLayerTable` / `writeWellHeadTable` 承接规范化分层/井口文本的 records→bytes 写出；`writeWellLayerTable` 的 `welltable.h` 既有声明保留作兼容门面，既有消费方不改 include；
+- `wellSourceCrsHint` 的 EPSG/UTM 字符串推断随同一转换核迁入 parse。
+
+`welltable.cpp` 收敛为容器/路径编排：GDAL/OGR 矢量或文本读取、行/格预算与取消、扩展名分派、多页聚合、显式容器损坏语义和投影闸；`welltableprojection.cpp` 继续显式承载坐标投影，不把投影副作用混进 parse。`tst_io_workbook_edges` 继续瘦链 `paleo_io_parse`，新增合成 WorkbookSheet、`.dat` 层底界 round-trip 与井口规范化字节三项直接覆盖。
 
 剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`timedeptool` 是跨模块 domain 归属裁决，物理搬迁不得借 io 批次顺手改 workflow/services 消费面。

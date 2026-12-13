@@ -8,6 +8,7 @@
 #include "io/lasparser.h" // LasParser::fileSizeLimit（大文件闸共用口径）
 #include "io/outsourceworkbook.h"
 #include "io/sectiontopscsv.h"
+#include "io/welltableconvert.h"
 #include "io/welltabletext.h"
 
 namespace
@@ -54,6 +55,10 @@ private slots:
   // #1027 批4：井表文本/剖面分层 CSV 是 paleo_io_parse 的独立纯解析面。
   void sectionTopsCsvParsesThroughDelimitedContainer();
   void plainDelimitedWellTableStaysGenericWorkbook();
+  // #1027 批5：WorkbookSheet/规范化文本 ↔ 井表记录转换核不依赖 paleo_io 编排。
+  void wellTableSheetConversionCoreParsesTopsAndBases();
+  void layerIntervalTextConversionRoundTripsInParseCore();
+  void wellHeadNormalizedTextConversionIsParseCore();
 };
 
 void IoWorkbookEdgeTests::workbookEdgesAreHonest()
@@ -537,6 +542,84 @@ void IoWorkbookEdgeTests::plainDelimitedWellTableStaysGenericWorkbook()
   QVERIFY2(preview.ok, qPrintable(preview.error));
   QVERIFY(!limited);
   QCOMPARE(preview.sheets.first().rows.size(), 1);
+}
+
+void IoWorkbookEdgeTests::wellTableSheetConversionCoreParsesTopsAndBases()
+{
+  paleo::io::WorkbookSheet sheet;
+  sheet.name = QStringLiteral("分层");
+  sheet.headers = {QStringLiteral("井号"), QStringLiteral("层位"),
+                   QStringLiteral("顶界深度"), QStringLiteral("底界深度"),
+                   QStringLiteral("底界垂深")};
+  sheet.headerRowNumber = 1;
+  sheet.rows = {{QStringLiteral("A1"), QStringLiteral("D61"),
+                 QStringLiteral("100"), QStringLiteral("120"), QStringLiteral("108")}};
+  sheet.rowNumbers = {2};
+
+  paleo::io::WellTable table;
+  QVector<WellTopRecord> bases;
+  paleo::io::parseWellTableSheet(table, sheet, {}, &bases);
+
+  QVERIFY2(table.error.isEmpty(), qPrintable(table.error));
+  QCOMPARE(table.type, QStringLiteral("well_stratification"));
+  QCOMPARE(table.tops.size(), 1);
+  QCOMPARE(table.tops.first().wellName, QStringLiteral("A1"));
+  QCOMPARE(table.tops.first().topName, QStringLiteral("D61"));
+  QVERIFY(table.tops.first().hasMd);
+  QCOMPARE(table.tops.first().md, 100.0);
+  QCOMPARE(bases.size(), 1);
+  QVERIFY(bases.first().hasMd);
+  QCOMPARE(bases.first().md, 120.0);
+  QVERIFY(bases.first().hasTvd);
+  QCOMPARE(bases.first().tvd, 108.0);
+  QCOMPARE(table.report.acceptedRows, 1);
+  QCOMPARE(table.report.rejectedRows, 0);
+
+  // CRS 推断核也是纯字符串转换：UTM49N → EPSG:32649，不触发坐标投影。
+  QCOMPARE(paleo::io::wellSourceCrsHint(QStringLiteral("井口横坐标X_UTM49N(m)")),
+           QStringLiteral("EPSG:32649"));
+}
+
+void IoWorkbookEdgeTests::layerIntervalTextConversionRoundTripsInParseCore()
+{
+  WellTopRecord top;
+  top.wellName = QStringLiteral("A1");
+  top.topName = QStringLiteral("D61");
+  top.hasMd = true;
+  top.md = 100.0;
+  top.hasTvd = true;
+  top.tvd = 90.0;
+  WellTopRecord base;
+  base.wellName = top.wellName;
+  base.topName = top.topName;
+  base.hasMd = true;
+  base.md = 120.0;
+  base.hasTvd = true;
+  base.tvd = 108.0;
+
+  const QByteArray bytes = paleo::io::writeWellLayerTable({top}, {base});
+  QVERIFY(bytes.contains("# PaleoLayerInterval:"));
+  const auto reparsed = paleo::io::parseWellLayerIntervalsText(bytes);
+  QCOMPARE(reparsed.size(), 1);
+  QCOMPARE(reparsed.first().wellName, QStringLiteral("A1"));
+  QCOMPARE(reparsed.first().topName, QStringLiteral("D61"));
+  QVERIFY(reparsed.first().hasMd);
+  QCOMPARE(reparsed.first().md, 120.0);
+  QVERIFY(reparsed.first().hasTvd);
+  QCOMPARE(reparsed.first().tvd, 108.0);
+}
+
+void IoWorkbookEdgeTests::wellHeadNormalizedTextConversionIsParseCore()
+{
+  WellHeadRecord head;
+  head.name = QStringLiteral("W1");
+  head.x = 100.5;
+  head.y = 200.25;
+  head.kb = qQNaN();
+  head.td = 3000.0;
+
+  QCOMPARE(paleo::io::writeWellHeadTable({head}),
+           QByteArrayLiteral("W1\t100.5\t200.25\t-99999\t3000\n"));
 }
 QTEST_GUILESS_MAIN(IoWorkbookEdgeTests)
 #include "tst_io_workbook_edges.moc"

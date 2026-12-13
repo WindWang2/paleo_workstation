@@ -251,7 +251,6 @@ src/io/wellcompositexml.cpp:file:1135
 src/io/wellcompositexml.cpp:fn:parseComprehensiveWellDevice:505
 src/io/wellcompositexml.cpp:fn:writeComprehensiveWellXml:214
 src/io/wellcompositexml.cpp:long:2
-src/io/welltable.cpp:long:2
 src/io/welltableprojection.cpp:long:1
 src/io/welltabletext.cpp:long:1
 src/metadata/mapsnapshot.cpp:long:1

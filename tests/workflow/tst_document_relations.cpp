@@ -1,5 +1,6 @@
 #include <QtTest>
-#include "fixtures/documentsourcefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/documentsourcefixture.h"
 #include "domain/documentrelation.h"
 #include "services/documentrelationresolver.h"
 #include "services/stratigraphicsubintervals.h"
@@ -173,5 +174,5 @@ private slots:
         QCOMPARE(sql(root,"SELECT count(*) FROM sqlite_master WHERE name='object_revisions'").toInt(),0);
     }
 };
-QTEST_GUILESS_MAIN(TestDocumentRelations)
+PALEO_QTEST_GUILESS_MAIN(TestDocumentRelations)
 #include "tst_document_relations.moc"

@@ -1,5 +1,6 @@
 #include <QtTest>
-#include "fixtures/documentsourcefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/documentsourcefixture.h"
 #include "domain/documentrelation.h"
 #include "services/projectquerycapability.h"
 #include "workflow/wellboresourceconfirmation.h"
@@ -222,5 +223,5 @@ private slots:
         QVERIFY(!done.ok);QCOMPARE(done.code,QString("stale_command"));QVERIFY(f.session.relationView(f.use).choices.empty());
     }
 };
-QTEST_GUILESS_MAIN(TestDocumentRelationSession)
+PALEO_QTEST_GUILESS_MAIN(TestDocumentRelationSession)
 #include "tst_document_relation_session.moc"

@@ -1,6 +1,7 @@
 // 层：测试壳
 #include <QtTest>
-#include "fixtures/documentsourcefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/documentsourcefixture.h"
 #include "services/areawellchart.h"
 #include "workflow/welltracksourcesession.h"
 #include <algorithm>
@@ -128,5 +129,5 @@ void TestWellTrackSourceSession::exactFileWindowAndPersistence() {
   QCOMPARE(original.readAll(), secondBytes);
 }
 
-QTEST_GUILESS_MAIN(TestWellTrackSourceSession)
+PALEO_QTEST_GUILESS_MAIN(TestWellTrackSourceSession)
 #include "tst_welltracksourcesession.moc"

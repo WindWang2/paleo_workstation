@@ -6,14 +6,11 @@
 # ---- 测试注册（devex T1 链接瘦身：LIBS = 各测试 include 面的最小闭包，见
 # docs/progress/devex.md 对比表；单参 = 伞式旧式契约，保留 5 个作为兼容样本）----
 add_paleo_test(tst_portableenvironment LIBS paleo_app)
-add_paleo_test(tst_document_sources LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql)
-add_paleo_test(tst_document_relocation LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql)
-add_paleo_test(tst_document_sources_hy LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql)
-add_paleo_test(tst_document_relations LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql)
-add_paleo_test(tst_document_relation_session LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql)
+# tst_document_sources / tst_document_relocation / tst_document_sources_hy /
+# tst_document_relations / tst_document_relation_session / tst_welltracksourcesession
+# 已并入下方 #980 第五批 tst_document_workflow_batch。
 add_paleo_test(tst_document_relation_reader LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_welltracksource LIBS paleo_services Paleo::paleo_data_service)
-add_paleo_test(tst_welltracksourcesession LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_dataservice_prepared_import LIBS Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_dataservice_horizon_semantics LIBS Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_dataservice_objects LIBS Paleo::paleo_data_service Qt6::Sql)
@@ -117,6 +114,29 @@ add_paleo_test_batch(tst_metadata_store_batch
     tests/store/tst_entityview.cpp
     tests/store/tst_realizationset.cpp
     tests/store/tst_faultsetstore.cpp)
+# #980 第五批：6 个 DataService-backed document source/relation/session QTest 共享一个
+# runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 6 份
+# paleo_workflow + paleo_data_service 静态闭包。合并资格已审计：测试类名唯一；
+# 共享 fixture 的自由函数/成员函数均为 inline；其余 helper 在类内或 anonymous namespace；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖。tst_document_relation_reader
+# 直接实例化 MappingWorkflow，按 mapping 热区纪律继续独立。相关测试集中登记在此。
+add_paleo_test_batch(tst_document_workflow_batch
+  MODULE workflow
+  LIBS paleo_workflow Paleo::paleo_data_service Qt6::Sql
+  TESTS
+    tst_document_sources
+    tst_document_relocation
+    tst_document_sources_hy
+    tst_document_relations
+    tst_document_relation_session
+    tst_welltracksourcesession
+  SOURCES
+    tests/workflow/tst_document_sources.cpp
+    tests/workflow/tst_document_relocation.cpp
+    tests/workflow/tst_document_sources_hy.cpp
+    tests/workflow/tst_document_relations.cpp
+    tests/workflow/tst_document_relation_session.cpp
+    tests/workflow/tst_welltracksourcesession.cpp)
 
 add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
 add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）

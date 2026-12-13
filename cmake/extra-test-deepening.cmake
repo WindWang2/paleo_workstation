@@ -18,8 +18,8 @@ add_paleo_test(tst_io_ziparchive_unit LIBS paleo_io_parse)
 add_paleo_test(tst_geostat_linsolve LIBS paleo_algorithms)
 add_paleo_test(tst_geostat_neighborhood LIBS paleo_algorithms)
 add_paleo_test(tst_inversion_volume LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_cartographicsmooth LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_structural_unit LIBS paleo_algorithms)
+# tst_singlefactor_cartographicsmooth / tst_singlefactor_structural_unit 已并入 #980 第三批
+# tst_singlefactor_algorithms_batch（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
 if(PALEO_HAVE_ORT)
   add_paleo_test(tst_ai_horizonsuggest LIBS paleo_ai)
 endif()

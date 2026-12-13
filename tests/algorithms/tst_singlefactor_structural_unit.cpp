@@ -1,10 +1,11 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cmath>
 #include <limits>
 #include <string>
 #include <vector>
 
-#include "../src/algorithms/singlefactor/structural.h"
+#include "../../src/algorithms/singlefactor/structural.h"
 
 using namespace paleo::singlefactor;
 
@@ -147,5 +148,5 @@ void TestSingleFactorStructuralUnit::wholeSurveyIncludesBoundaryNodesAndKeepsHol
   QVERIFY(std::isfinite(withHole.grid.front()));QVERIFY(std::isfinite(withHole.grid.back()));
 }
 
-QTEST_GUILESS_MAIN(TestSingleFactorStructuralUnit)
+PALEO_QTEST_GUILESS_MAIN(TestSingleFactorStructuralUnit)
 #include "tst_singlefactor_structural_unit.moc"

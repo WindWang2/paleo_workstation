@@ -1,8 +1,9 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cmath>
 #include <vector>
 
-#include "../src/algorithms/singlefactor/cartographicsmooth.h"
+#include "../../src/algorithms/singlefactor/cartographicsmooth.h"
 
 using namespace paleo::singlefactor;
 
@@ -105,5 +106,5 @@ void TestSingleFactorCartographicSmooth::mutationDemonstration_pathLengthPositiv
   QCOMPARE(polylinePathLength(line), 5.0);
 }
 
-QTEST_GUILESS_MAIN(TestSingleFactorCartographicSmooth)
+PALEO_QTEST_GUILESS_MAIN(TestSingleFactorCartographicSmooth)
 #include "tst_singlefactor_cartographicsmooth.moc"

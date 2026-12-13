@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/contouravoidance.h"
 #include "algorithms/singlefactor/support.h"
@@ -158,5 +159,5 @@ void SingleFactorAvoidanceTests::degenerateInputsPassThrough()
   QVERIFY( sameContours( result.contours, contours ) );
 }
 
-QTEST_MAIN( SingleFactorAvoidanceTests )
+PALEO_QTEST_MAIN( SingleFactorAvoidanceTests )
 #include "tst_singlefactor_avoidance.moc"

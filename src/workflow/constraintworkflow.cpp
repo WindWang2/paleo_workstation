@@ -70,9 +70,6 @@
 #include <cmath>
 #include <cstring>
 
-#include <variant>
-
-
 #include "constraintworkflow_internal.h"
 
 // 跨 TU 内部辅助（fileStem / sameFile / catalogPathMatches / removeIfPresent /
@@ -81,8 +78,9 @@ using namespace paleo::constraint_detail;
 
 // 约束与单因素工作流（②）。
 // 方向20 轮4：按类边界从 workflows.cpp 析出——四个类里最大的一个（约 3730 行），
-// 含约束 CRUD、三组单因素作业的 prepare/compute/publish 三段式，以及它们在
-// JobRunner 上的统一异步面（ConstraintJob + variant 分派）。头文件契约不动。
+// 含约束 CRUD 与约束会话/迁移等 workflow 状态。#976 批2 删除生产零调用的
+// ConstraintJob variant 适配面；已收口单因素路径 canonical 入口留在
+// runFactorWork/JobRunner（约束页 contour 手工链后续收口）。头文件契约不动。
 //
 // 共享面已就位（workflows_internal.h）：setError / stampLayerAssetLink /
 // derivedRegistrarOf / outputPathOf / isFileBackedSource / stamp 与 ORT 工区

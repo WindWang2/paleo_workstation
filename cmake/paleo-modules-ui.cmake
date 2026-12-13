@@ -60,7 +60,6 @@ add_library(paleo_workflow STATIC
   src/workflow/constraintworkflow.cpp              # 方向20 轮4：②约束与单因素（按类边界析出）
   src/workflow/constraintworkflow_batch.cpp        # #989：批量通知延迟/失败清空
   src/workflow/constraintwellfactors.cpp
-  src/workflow/constraintfactorjobs.cpp            # 方向20 轮4：②的单因素作业面；方向57 只留统一异步面
   src/workflow/constraintfactorjobs_factor.cpp     # 方向57：基础因子生成族（idw/isopach/welldist/structural/surfer）
   src/workflow/constraintfactorjobs_localdirection.cpp # 方向57：局部方向族三段式
   src/workflow/constraintfactorjobs_geostat.cpp    # 方向57：克里金/SGS 族三段式

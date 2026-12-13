@@ -227,7 +227,7 @@ AppContext 的工程打开编排涉及锁、journal、manifest、工区规则和
 
 ## P2 — 结构侧卡 SHA 复验（2026-10-03 去重审查）
 
-- **What:** `constraintfactorjobs.cpp::generateStructuralFactor` 发布记录
+- **What:** `constraintfactorjobs_factor.cpp::generateStructuralFactor` 发布记录
   `structural_sha256`，`prepareAnalysisContourJob` 读取 structural_path 并检存在，
   `qgis/factorcontour.cpp::generateStructuralContours` 检 JSON/FieldContourSurface/尺寸，
   尚未比较记录的侧卡 SHA。不要把这些结构检查称为字节完整性复验。

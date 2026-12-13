@@ -2,7 +2,7 @@
 // workflow/atomicjob.h — algo-atom：薄共享助手（非巨型模板框架）。
 // JobRunner 已承载异步 prepare/compute/publish 调度；本头只抽「Processing
 // Adapter.run → publishArtifacts」同步胶合，供 fusion / 简单同步路径复用，
-// 避免每处复制 adapter+publish 五六行。不重写 ConstraintJob / PredictionJob。
+// 避免每处复制 adapter+publish 五六行。不重写约束三段式 job / PredictionJob。
 #pragma once
 
 #include "algorithmadapters.h"

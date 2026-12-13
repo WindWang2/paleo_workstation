@@ -1,5 +1,5 @@
 // 层：功能
-// 方向57：从 constraintfactorjobs.cpp 按函数族析出。方法定义逐字搬迁，
+// 方向57：从原 constraintfactorjobs.cpp 按函数族析出。方法定义逐字搬迁，
 // 类契约仍在 workflows.h（公共 API 零改动）；族间共享辅助经
 // constraintfactorjobs_internal.h。
 #include "../algorithms/ensemblestats.h" // StatsRequest（方向47 集合统计派生）
@@ -62,7 +62,6 @@
 #include <qgsrasterlayer.h>
 #include <qgsvectorfilewriter.h> // WS-C：参与井点 samples GPKG 写出
 #include <qgsvectorlayer.h>
-#include <variant>
 
 using namespace paleo::constraint_detail;
 

@@ -26,6 +26,7 @@
 # identifytool 两文件维持册外（#604 在修的已知新增红，不重复登记）。
 # 2026-12-12 #986：localdirectionalgorithm.h / structuralalgorithm.h 改经
 # paleoalgorithms.h 继承 spec-driven 基类，不再有 basename qgs*.h 直连；删 2 行，134→132。
+# 2026-12-13 #976 批2：constraintfactorjobs.cpp 随 startConstraintJob 死栈删除；删 1 行，132→131。
 
 src/algorithms/constraintbarriers.cpp
 src/algorithms/constraintbarriers.h
@@ -118,7 +119,6 @@ src/ui/typedconstraintdrawcontroller.cpp
 src/ui/vertexeditorshim.cpp
 src/ui/wellsection/fencewidget.cpp
 src/workflow/compositionworkflow.cpp
-src/workflow/constraintfactorjobs.cpp
 src/workflow/constraintfactorjobs_contours.cpp
 src/workflow/constraintfactorjobs_factor.cpp
 src/workflow/constraintfactorjobs_geostat.cpp

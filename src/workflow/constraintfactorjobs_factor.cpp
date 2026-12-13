@@ -1,5 +1,5 @@
 // 层：功能
-// 方向57：从 constraintfactorjobs.cpp 按函数族析出。方法定义逐字搬迁，
+// 方向57：从原 constraintfactorjobs.cpp 按函数族析出。方法定义逐字搬迁，
 // 类契约仍在 workflows.h（公共 API 零改动）；族间共享辅助经
 // constraintfactorjobs_internal.h。
 #include "capabilitygateway.h"
@@ -70,7 +70,6 @@
 #include <qgsvectorfilewriter.h> // WS-C：参与井点 samples GPKG 写出
 #include <qgsvectorlayer.h>
 #include <qgsvectorlayerfeatureiterator.h>
-#include <variant>
 
 using namespace paleo::constraint_detail;
 
@@ -1243,10 +1242,10 @@ bool ConstraintWorkflow::factorBusy() const {
   return m_factorRunner && m_factorRunner->busy();
 }
 
-// #976：生产单因素作业统一走 JobRunner/PaleoTaskService。worker 只消费取消/进度
+// #976：workflow 内已收口生产单因素作业统一走 JobRunner/PaleoTaskService。worker 只消费取消/进度
 // 回调；排队取消、异常收口、会话过期、终态与清理由框架单点执行。
-// startConstraintJob（constraintfactorjobs.cpp，生产零调用、测试锁定语义）仍是
-// 统一异步面旧栈；两栈守卫口径需同步演进，改本侧先对照彼侧。
+// 批2 删除生产零调用的 startConstraintJob variant 适配面后，本函数是 workflow
+// 内已收口三段式 job 的 canonical 生产门；约束页 contour 手工链后续收口，不得复活该栈。
 bool ConstraintWorkflow::runFactorWork(
     const QString &title, FactorWorkComputeFn compute,
     std::function<bool(QString *)> publish, std::function<void()> cleanup,

@@ -194,7 +194,7 @@ P1 验收：
 - `NativeCppAdapter` 类型化：geostat×3、facies synthesize、inversion×2、wellsiting diagnose、
   hztrack track + propagate（委托 `services/nativerunners`）。
 - 运行时接线：上表全部 ✅；thickness / facies draft publishArtifacts。
-- AtomicJob：`runProcessingAndPublish` / `ById` 薄助手（fusion 已用）；不重写 JobRunner/ConstraintJob。
+- AtomicJob：`runProcessingAndPublish` / `ById` 薄助手（fusion 已用）；不重写 JobRunner/约束三段式 job。
 - P3：`AlgorithmParamSchema` ← Spec.params，**仅 uiReady allowlist**（smoothing / constraint_idw / fusion / isopach / polygonize）；PredictPage 仍读 `knows`/`fieldsFor`。
 - #986：12 个 Processing 算法的 `initAlgorithm` 全部由 `PaleoSpecDrivenAlgorithm` 从同一份 `AlgorithmSpec.processingOrder` / 端口 / 标量构造事实投影生成；算法类不再散写构造注册代码。
 - 验收：`tst_algorithm_adapters`、`tst_algorithm_spec`（含 schema←Spec）。
@@ -220,14 +220,17 @@ P1 验收：
 | **生产接线** | 12 Processing Spec + Adapter（12/12 initAlgorithm 已由 spec 投影）；Native 全表（含 hztrack 3D propagate）；publishArtifacts 覆盖单因素/编图/fusion/prediction/thickness/facies draft；AtomicJob 薄助手（fusion） |
 | **Spec 派生 UI** | AlgorithmParamSchema ← Spec.params，**仅 5 个 uiReady**（见 §6.2）；structural/local_direction/surfer/cartographic/welldist 等 Spec 已登记但 **不**进 PredictPage，直至 UI 授权与分型审查完成 |
 | **仍直调 commitExternal/commit** | surfacegridding、realization（SGS members）、aiassist、evolution、inversion volume（§6.1） |
-| **刻意延期** | AtomicJob 全面替换 ConstraintJob/PredictionJob；`publishArtifacts` 多 OUTPUT；Native Spec 与 typed Inputs 全对齐 |
+| **刻意延期** | AtomicJob 全面替换约束三段式 job/PredictionJob；`publishArtifacts` 多 OUTPUT；Native Spec 与 typed Inputs 全对齐 |
 | **结论** | **P0–P4 主线已落地，backlog 未空**：剩 DERIVED 旁路迁移、UI allowlist 扩容（先分型）、多端口 publish、Job 结构保持三段式 |
 
-### AtomicJob vs ConstraintJob/PredictionJob（诚实跳过）
+### AtomicJob vs 约束三段式 job/PredictionJob（诚实跳过）
 
 - `runProcessingAndPublish` 适合 **同步** Adapter.run→publish（fusion 已用）。
 - **PredictionJob**：publish 前有图层 declare 与失败回滚顺序；compute 与 publish 分属 worker/owner 线程——不可整段换成 AtomicJob 而不改 JobRunner 契约。
-- **ConstraintJob**：JobRunner 多 variant（geostat/local_direction/contours…）生产路径已 Adapter+publishArtifacts；统一面 `startConstraintJob` 仅测试消费。
+- **约束三段式 job**：payload（geostat/local_direction/contours…）仍是三段式；workflow 内已收口路径经
+  `runFactorWork` 进 JobRunner（单因素数值算法经 Adapter/publishArtifacts；等值线仍走现有 contour 服务/发布链），
+  约束页 contour 的既有手工任务链尚未收口。#976 批2 删除仅测试消费的 `startConstraintJob` variant 适配栈，
+  不再维护该死面。
 - **结论**：保留三段式 Job；AtomicJob 薄助手作为同步胶合即可，不做巨型重写。
 
 ## 6.5 #986 单一 Processing 元数据源（12/12）

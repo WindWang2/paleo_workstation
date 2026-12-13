@@ -1,5 +1,5 @@
 // 层：功能
-// 方向57：从 constraintfactorjobs.cpp 按函数族析出。方法定义逐字搬迁，
+// 方向57：从原 constraintfactorjobs.cpp 按函数族析出。方法定义逐字搬迁，
 // 类契约仍在 workflows.h（公共 API 零改动）；族间共享辅助经
 // constraintfactorjobs_internal.h。
 #include "workflows.h"
@@ -58,7 +58,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <variant>
 #include "constraintfactorjobs_internal.h"
 
 using namespace paleo::constraint_detail;

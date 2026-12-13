@@ -1,5 +1,6 @@
 #include <QtTest>
-#include "fixtures/documentsourcefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/documentsourcefixture.h"
 #include "io/sourcefingerprint.h"
 #include "services/documentsourceprobe.h"
 #include "services/documentrelationresolver.h"
@@ -368,5 +369,5 @@ private slots:
     }
     void cleanupTestCase() {if(!root.isEmpty())QCOMPARE(inventory(),before);}
 };
-QTEST_GUILESS_MAIN(TestDocumentSourcesHy)
+PALEO_QTEST_GUILESS_MAIN(TestDocumentSourcesHy)
 #include "tst_document_sources_hy.moc"

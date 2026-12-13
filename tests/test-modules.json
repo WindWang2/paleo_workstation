@@ -355,6 +355,7 @@
     "tst_m1_cluster_model",
     "tst_originalpackage",
     "tst_perfbudget",
+    "tst_petrophysregistration",
     "tst_previewdoc",
     "tst_projectdata",
     "tst_pythonrepl",

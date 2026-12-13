@@ -1,5 +1,6 @@
 #include <QtTest>
-#include "fixtures/documentsourcefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/documentsourcefixture.h"
 #include "metadata/documentsourcestore.h"
 #include "services/timedepthdependencies.h"
 #include "services/timedepthalignment.h"
@@ -484,5 +485,5 @@ private slots:
         QVERIFY(stale(productB));
     }
 };
-QTEST_GUILESS_MAIN(TestDocumentSources)
+PALEO_QTEST_GUILESS_MAIN(TestDocumentSources)
 #include "tst_document_sources.moc"

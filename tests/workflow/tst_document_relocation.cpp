@@ -1,5 +1,6 @@
 #include <QtTest>
-#include "fixtures/documentsourcefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/documentsourcefixture.h"
 #include "services/documentsourceprobe.h"
 #include "io/dataimportservice.h"
 #include "io/projectwelllogread.h"
@@ -244,5 +245,5 @@ private slots:
         QVERIFY2(ProjectWellLogRead::parse(moved,header,curves,&f.error),qPrintable(f.error));QCOMPARE(f.databaseHash(originalBinding),oldHash);
     }
 };
-QTEST_GUILESS_MAIN(TestDocumentRelocation)
+PALEO_QTEST_GUILESS_MAIN(TestDocumentRelocation)
 #include "tst_document_relocation.moc"

@@ -81,3 +81,15 @@
 `welltable.cpp` 收敛为容器/路径编排：GDAL/OGR 矢量或文本读取、行/格预算与取消、扩展名分派、多页聚合、显式容器损坏语义和投影闸；`welltableprojection.cpp` 继续显式承载坐标投影，不把投影副作用混进 parse。`tst_io_workbook_edges` 继续瘦链 `paleo_io_parse`，新增合成 WorkbookSheet、`.dat` 层底界 round-trip 与井口规范化字节三项直接覆盖。
 
 剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`timedeptool` 是跨模块 domain 归属裁决，物理搬迁不得借 io 批次顺手改 workflow/services 消费面。
+
+## SEG-Y 文本头 codec 抽离（#1027 第六批）
+
+批6先复核批5留下的 `welltable.h` 兼容门面残余消费：`writeWellLayerTable` 的 io/tests 消费可以迁移，但 `wellSourceCrsHint` 仍被 `src/services/seismichorizonscatter.cpp` 经 `welltable.h` 消费；在 io 轨道「不碰 services」的批次纪律下无法完整移除该兼容声明。为避免只做半截门面收口，批6不处理 welltable 残余，留给允许同步迁移 services 消费方的批次。
+
+本批单一收敛对象是 `projectcoordinates.cpp` 中混放在 GDAL/OGR 投影编排 TU 内的 SEG-Y 3200 字节文本头 codec。新增 `segytextheader.{h,cpp}` 并编入 `paleo_io_parse`：
+
+- `segyTextHeaderToString` 承接既有 ASCII/Latin-1 与 EBCDIC cp037 自动识别解码；
+- `segyTextHeaderIsEbcdic` / `segyTextHeaderEncodeEbcdic` 承接投影写回所需的源编码判定与 Latin-1→cp037 写回；反向表初始化改为 C++11 magic static，保持未映射字节写 0 的原语义同时不携带旧静态初始化竞态；
+- `isEndText` 仍只是投影编排扫描 decoded text 的本地标记判断，不扩大 parse API。
+
+`projectcoordinates.h` 不再声明 `segyTextHeaderToString`：该符号原有消费方只有 io 内 `dataimport_coordinates.cpp` 与 `tests/tst_projectcoordinates.cpp`，二者已直接 include `segytextheader.h`；无 workflow/services/ui 消费，因此本批完整退出投影门面，不增设兼容转发。既有瘦链 `tst_projectparsers`（`paleo_io_parse`）补 cp037/Latin-1 识别、编码钉点与 round-trip 直通覆盖；`tst_projectcoordinates` 继续覆盖投影编排真实使用链。`projectSegyFile` 的道头坐标转换、扩展文本头扫描、`.partial` 发布和 C38/EPSG 行写回语义不变。此件不是 `segyreader` 迁移：reader、缓存索引与索引校验仍按既有阻塞裁决不动。

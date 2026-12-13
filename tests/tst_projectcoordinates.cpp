@@ -5,6 +5,7 @@
 #include <QtEndian>
 #include <gdal.h>
 #include "io/projectcoordinates.h"
+#include "io/segytextheader.h"
 #include "io/projectsetupscan.h"
 #include "io/wellfactorfile.h"
 #include "io/welltable.h"

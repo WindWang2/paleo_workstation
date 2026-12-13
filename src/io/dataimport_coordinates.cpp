@@ -2,6 +2,7 @@
 #include "dataimportservice.h"
 #include "dataimport_internal.h"
 #include "projectcoordinates.h"
+#include "segytextheader.h"
 #include "welltable.h"
 #include "../metadata/nativereference.h"
 #include <QDir>

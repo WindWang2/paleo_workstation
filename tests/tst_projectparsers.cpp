@@ -6,6 +6,7 @@
 #include "../src/domain/projectclassifier.h"
 #include "../src/io/wellfileparsers.h"
 #include "../src/io/lasparser.h"
+#include "../src/io/segytextheader.h"
 
 // plan §3 分类表 + §3 解析列契约：
 // 井位/井分层/时深/层位 路径段、扩展名表、XML 内容判定；
@@ -28,6 +29,7 @@ private slots:
   void parsesTimeDepth();
   void bomOnFirstDataLineIsStripped();
   void readsLasWellInfo();
+  void segyTextHeaderCodecRoundTrip();
 
 private:
   QString fixture(const QString &name) const
@@ -285,6 +287,25 @@ void TestProjectParsers::readsLasWellInfo()
   QString err;
   QVERIFY(LasParser::readWellInfo(fixture(QStringLiteral("A1.Las")), well, &err));
   QCOMPARE(well, QStringLiteral("A1"));
+}
+
+void TestProjectParsers::segyTextHeaderCodecRoundTrip()
+{
+  const QByteArray text = QByteArrayLiteral("C01 CRS EPSG:32649");
+  const QByteArray ascii = text.leftJustified(3200, ' ');
+  QVERIFY(!paleo::io::segyTextHeaderIsEbcdic(ascii));
+  QCOMPARE(paleo::io::segyTextHeaderToString(ascii).left(text.size()),
+           QString::fromLatin1(text));
+
+  const QByteArray latin = text.leftJustified(3200, ' ');
+  const QByteArray ebcdic = paleo::io::segyTextHeaderEncodeEbcdic(latin);
+  QCOMPARE(ebcdic.size(), latin.size());
+  // cp037 钉点：C/0/1 = c3/f0/f1，EPSG: = c5 d7 e2 c7 7a。
+  QCOMPARE(ebcdic.left(3), QByteArray::fromHex("c3f0f1"));
+  QCOMPARE(ebcdic.mid(8, 5), QByteArray::fromHex("c5d7e2c77a"));
+  QVERIFY(paleo::io::segyTextHeaderIsEbcdic(ebcdic));
+  QCOMPARE(paleo::io::segyTextHeaderToString(ebcdic).left(text.size()),
+           QString::fromLatin1(text));
 }
 
 QTEST_MAIN(TestProjectParsers)

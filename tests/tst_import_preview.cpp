@@ -13,6 +13,7 @@
 #include "../src/services/previewdoc.h"
 #include "../src/services/previewwellbases.h"
 #include "../src/services/projectdata.h"
+#include "../src/services/synctaskexecutor.h"
 #include "../src/services/welllogset.h"
 #include "../src/domain/wellrecords.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
@@ -28,6 +29,8 @@ struct PreviewStack
   QTemporaryDir temporary;
   QString project = temporary.filePath(QStringLiteral("project"));
   PaleoProjectStore store;
+  // 声明早于 preview：析构时预览先释放，执行器生命周期覆盖全部迟到回包。
+  paleo::tasks::SyncTaskExecutor tasks;
   std::unique_ptr<DataImportService> imports;
   std::unique_ptr<DataPreviewTabs> preview;
 
@@ -46,9 +49,9 @@ struct PreviewStack
     imports = std::make_unique<DataImportService>(&store);
     imports->setProjectDir(project);
     preview = std::make_unique<DataPreviewTabs>();
-    // No task service: the production fallback completes before openAsset
-    // returns. These assertions inspect the assembled widget, not a DTO helper.
+    // #1170 后无执行器的 requestLas 立即失败；同步执行器仍走生产终态排队链。
     preview->setImportService(imports.get());
+    preview->setTaskService(&tasks);
   }
   QString source(const QString &name, const QByteArray &bytes) const
   {
@@ -137,7 +140,8 @@ private slots:
     stack.preview->openAsset(oldAsset);
     QVERIFY(stack.currentPage()); QVERIFY(stack.currentPage()->findChild<QLabel *>("lasPendingHint"));
     QVERIFY(!stack.currentPage()->findChild<QWidget *>("xmlViewStack"));
-    QVERIFY(stack.currentPanel()); QCOMPARE(stack.currentPanel()->wellName(), QStringLiteral("A1"));
+    QVERIFY(stack.currentPanel());
+    QTRY_COMPARE_WITH_TIMEOUT(stack.currentPanel()->wellName(), QStringLiteral("A1"), 10000);
     stack.preview->openAsset(newAsset);
     QVERIFY(stack.currentPage()->findChild<QWidget *>("xmlViewStack"));
     auto *panel = stack.currentPanel(); QVERIFY(panel);
@@ -210,7 +214,8 @@ private slots:
     const auto td = stack.source("A1_td.dat", "#TimeDepth File From SMI\n# Well : A1\n0 0 0 0\n1000 -1000 1000 1000\n2300 -2300 2300 2300\n");
     QVERIFY2(!stack.imports->importProjectFile(td, options, &error).isEmpty(), qPrintable(error));
     stack.preview->openAsset(logId); auto *panel = stack.currentPanel(); QVERIFY(panel);
-    const auto data = panel->currentData(); QCOMPARE(data.formationIntervals.size(), 3);
+    QTRY_COMPARE_WITH_TIMEOUT(panel->currentData().formationIntervals.size(), 3, 10000);
+    const auto data = panel->currentData();
     QCOMPARE(data.formationIntervals[0].name, QString("X")); QCOMPARE(data.formationIntervals[0].topDepth, 0.0f);
     QCOMPARE(data.formationIntervals[1].name, QString("D61")); QCOMPARE(data.formationIntervals[1].topDepth, 1894.0f);
     QCOMPARE(data.formationIntervals[1].bottomDepth, 2136.0f);
@@ -342,9 +347,15 @@ private slots:
     }
     QCOMPARE(count, 516); QVERIFY(!a1.isEmpty());
     for (const auto &link : imports.catalog()->linksForEntity(a1)) if (link.role == "well_log" && !link.unresolved) { logId = link.assetId; break; }
-    QVERIFY(!logId.isEmpty()); DataPreviewTabs preview; preview.setImportService(&imports); preview.openAsset(logId);
+    QVERIFY(!logId.isEmpty());
+    paleo::tasks::SyncTaskExecutor tasks;
+    DataPreviewTabs preview;
+    preview.setImportService(&imports);
+    preview.setTaskService(&tasks);
+    preview.openAsset(logId);
     auto *panel = preview.findChild<WellComposite::WellCompositePanel *>("wellCompositePanel"); QVERIFY(panel);
-    const auto data = panel->currentData(); QCOMPARE(data.formationIntervals.size(), 27);
+    QTRY_COMPARE_WITH_TIMEOUT(panel->currentData().formationIntervals.size(), 27, 10000);
+    const auto data = panel->currentData();
     auto last = std::find_if(data.formationIntervals.cbegin(), data.formationIntervals.cend(), [](const auto &layer) { return layer.name == "D82"; });
     QVERIFY(last != data.formationIntervals.cend()); QCOMPARE(last->topDepth, 2136.0f); QCOMPARE(last->bottomDepth, 2160.0f);
     const auto capture = qEnvironmentVariable("PALEO_TOPS_PREVIEW_CAPTURE");
@@ -387,7 +398,7 @@ private slots:
       stack.preview->openAsset(asset);
       auto *panel = stack.currentPanel();
       QVERIFY(panel);
-      QCOMPARE(panel->wellName(), QStringLiteral("A1"));
+      QTRY_COMPARE_WITH_TIMEOUT(panel->wellName(), QStringLiteral("A1"), 10000);
       const auto data = panel->currentData();
       QCOMPARE(data.continuousCurves.size(), 4);
       const auto gr = curveNamed(data, QStringLiteral("GR"));
@@ -455,8 +466,8 @@ private slots:
       stack.preview->openAsset(asset);
       auto *panel = stack.currentPanel();
       QVERIFY(panel);
+      QTRY_COMPARE_WITH_TIMEOUT(panel->currentData().continuousCurves.size(), 1, 10000);
       const auto data = panel->currentData();
-      QCOMPARE(data.continuousCurves.size(), 1);
       const auto safe = curveNamed(data, QStringLiteral("SAFE"));
       QCOMPARE(safe.depths, QVector<float>({1000, 1001}));
       QCOMPARE(safe.values, QVector<float>({3, 4}));
@@ -493,8 +504,8 @@ private slots:
     stack.preview->openAsset(asset);
     auto *panel = stack.currentPanel();
     QVERIFY(panel);
+    QTRY_COMPARE_WITH_TIMEOUT(panel->currentData().continuousCurves.size(), 3, 10000);
     const auto data = panel->currentData();
-    QCOMPARE(data.continuousCurves.size(), 3);
     const auto refs = WellLogSet::wellCurveIndex(stack.imports->catalog(), stack.project,
                                                onlyWellId(*stack.imports->catalog()));
     QCOMPARE(refs.size(), 3);
@@ -550,7 +561,7 @@ private slots:
     stack.preview->openAsset(asset.id);
     auto *panel = stack.currentPanel();
     QVERIFY(panel);
-    QCOMPARE(panel->wellName(), QStringLiteral("A1"));
+    QTRY_COMPARE_WITH_TIMEOUT(panel->wellName(), QStringLiteral("A1"), 10000);
     const auto data = panel->currentData();
     QCOMPARE(data.continuousCurves.size(), 1);
     const auto gr = curveNamed(data, QStringLiteral("GR"));

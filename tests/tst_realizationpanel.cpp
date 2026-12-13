@@ -118,7 +118,8 @@ void RealizationPanelTests::memberSwitchingEmitsIntent()
   QVERIFY( !setId.isEmpty() );
 
   RealizationPanel panel;
-  panel.bindCatalog( &catalog );
+  // #977：显式查询句柄进入面板；其余用例继续覆盖既有 DataCatalog* 隐式收窄。
+  panel.bindCatalog( CatalogQuery( &catalog ) );
   auto *setCombo = panel.findChild<QComboBox *>( QStringLiteral( "realizationSetCombo" ) );
   auto *slider = panel.findChild<QSlider *>( QStringLiteral( "realizationMemberSlider" ) );
   auto *combo = panel.findChild<QComboBox *>( QStringLiteral( "realizationMemberCombo" ) );

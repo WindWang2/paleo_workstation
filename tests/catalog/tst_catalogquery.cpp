@@ -23,6 +23,10 @@ private slots:
                   "CatalogQuery must not recover mutable catalog access");
     static_assert(std::is_convertible_v<CatalogQuery, const DataCatalog *>,
                   "CatalogQuery should interoperate with existing read-only helpers");
+    static_assert(std::is_constructible_v<CatalogQuery, QPointer<DataCatalog>>,
+                  "CatalogQuery should narrow existing mutable QPointer holders");
+    static_assert(std::is_constructible_v<CatalogQuery, QPointer<const DataCatalog>>,
+                  "CatalogQuery should accept existing const QPointer holders");
 
     DataCatalog catalog;
     const CatalogQuery query(&catalog);
@@ -32,6 +36,13 @@ private slots:
 
     const DataCatalog *readOnly = query; // 只读 helper / Qt connect 的互操作面
     QCOMPARE(readOnly, static_cast<const DataCatalog *>(&catalog));
+
+    const QPointer<DataCatalog> mutableWeak(&catalog);
+    const CatalogQuery fromMutableWeak(mutableWeak);
+    QCOMPARE(fromMutableWeak.get(), static_cast<const DataCatalog *>(&catalog));
+    const QPointer<const DataCatalog> constWeak(&catalog);
+    const CatalogQuery fromConstWeak(constWeak);
+    QCOMPARE(fromConstWeak.get(), static_cast<const DataCatalog *>(&catalog));
   }
 
   void tracksCatalogLifetimeWithoutOwningIt()

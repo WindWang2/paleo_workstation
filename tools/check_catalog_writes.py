@@ -40,7 +40,8 @@ PATTERNS = tuple(re.compile(r"->\s*%s\s*\(" % name) for name in MUTATORS)
 #     交给 workflow，而不是把可写指针带进视图）。
 # const DataCatalog* 本身没有写能力，暂不硬禁；新代码优先 CatalogQuery（带
 # 生命周期置空语义）。后续子树迁移后把目录追加进 QUERY_BOUNDARY_ROOTS。
-QUERY_BOUNDARY_ROOTS = ("src/ui/datapreview",)
+# 批2：realization/dialogs 是纯只读 leaf 面（无登记/编辑/pass-through 写能力）。
+QUERY_BOUNDARY_ROOTS = ("src/ui/datapreview", "src/ui/dialogs", "src/ui/realization")
 QUERY_ACCESSOR = re.compile(r"->\s*catalog\s*\(\s*\)")
 QUERY_POINTER = re.compile(r"\b(const\s+)?DataCatalog\s*[*&]")
 QUERY_QPOINTER = re.compile(r"\bQPointer\s*<\s*(const\s+)?DataCatalog\s*>")
@@ -97,11 +98,11 @@ def run(root=ROOT):
             for item in problems[:40]:
                 print("  -", item)
         if boundary:
-            print(f"FAIL 已迁移预览子树重新拿可写 catalog 能力：{len(boundary)} 处")
+            print(f"FAIL 已迁移查询边界子树重新拿可写 catalog 能力：{len(boundary)} 处")
             for item in boundary[:40]:
                 print("  -", item)
         return 1
-    print("catalog-writes：视图层未发现直接写 DataCatalog；datapreview 查询边界干净")
+    print("catalog-writes：视图层未发现直接写 DataCatalog；已迁移查询边界干净")
     return 0
 
 
@@ -151,16 +152,26 @@ def selftest():
             "  const CatalogQuery query = m_doc->catalogQuery();\n"
             "  // m_doc->catalog()\n",
             encoding="utf-8")
+        extra_leaf_samples = []
+        for relative in ("src/ui/dialogs", "src/ui/realization"):
+            leaf_dir = root / relative
+            leaf_dir.mkdir(parents=True)
+            leaf_sample = leaf_dir / "sample.cpp"
+            leaf_sample.write_text("  DataCatalog *raw = nullptr;\n", encoding="utf-8")
+            extra_leaf_samples.append(leaf_sample)
         boundary = scan_query_boundary(root)
-        expect(len(boundary) == 4,
-               f"预览边界合成树应报 4 处，实报 {len(boundary)}：{boundary}")
+        expect(len(boundary) == 6,
+               f"查询边界合成树应报 6 处，实报 {len(boundary)}：{boundary}")
         preview_sample.write_text(
             "  const DataCatalog *readOnly = nullptr;\n"
             "  QPointer<const DataCatalog> readOnlyMember;\n"
             "  const CatalogQuery query = m_doc->catalogQuery();\n"
             "  OfficePreviewSession::commitEdit(m_doc, asset, parent, saved, &error);\n",
             encoding="utf-8")
-        expect(not scan_query_boundary(root), "CatalogQuery / const 读指针 / workflow 命令调用不应触发预览边界")
+        for leaf_sample in extra_leaf_samples:
+            leaf_sample.write_text("  const CatalogQuery query = m_doc->catalogQuery();\n",
+                                   encoding="utf-8")
+        expect(not scan_query_boundary(root), "CatalogQuery / const 读指针 / workflow 命令调用不应触发查询边界")
     if ok:
         print("catalog-writes selftest：OK")
     return 0 if ok else 1

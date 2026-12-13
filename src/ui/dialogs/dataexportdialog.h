@@ -3,7 +3,7 @@
 #include <QDialog>
 #include <QPointer>
 #include "../../domain/exportrequest.h"
-class DataCatalog;
+#include "../../catalog/catalogquery.h" // #977：导出选择只读目录能力
 class QComboBox;
 class QLineEdit;
 class QCheckBox;
@@ -16,7 +16,7 @@ class PaleoTaskService;
 class DataExportDialog : public QDialog {
   Q_OBJECT
 public:
-  DataExportDialog(DataCatalog *catalog, const QStringList &assetIds, PaleoTaskService *tasks, QWidget *parent = nullptr, const QStringList &selectedVersions = {});
+  DataExportDialog(CatalogQuery catalog, const QStringList &assetIds, PaleoTaskService *tasks, QWidget *parent = nullptr, const QStringList &selectedVersions = {});
   ~DataExportDialog() override;
   paleo::exporting::DataRequest request() const;
 private:
@@ -27,7 +27,7 @@ private:
   QStringList rowsMissingVersion() const;
   // L5.4：汇总文案出口——缺 RAW 版本的提示常驻，不被预览/检查文案覆盖。
   void applySummary(const QString &base);
-  DataCatalog *m_catalog;
+  CatalogQuery m_catalog;
   PaleoTaskService *m_tasks;
   QPointer<PaleoTask> m_previewTask;
   QTimer *m_previewTimer;

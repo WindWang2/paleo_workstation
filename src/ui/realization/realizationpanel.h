@@ -5,7 +5,8 @@
 #include <QStringList>
 #include <QWidget>
 
-class DataCatalog;
+#include "../../catalog/catalogquery.h" // #977：面板只持只读目录能力
+
 class QComboBox;
 class QLabel;
 class QListWidget;
@@ -34,8 +35,9 @@ class RealizationPanel : public QWidget
     explicit RealizationPanel( QWidget *parent = nullptr );
 
     // catalog 换绑（projectOpened 后调用；可空——空则面板如实空态）。
-    // 内部接 catalog::changed 做刷新。
-    void bindCatalog( DataCatalog *catalog );
+    // 内部接 catalog::changed 做刷新。#977：调用方交来的写指针在边界处
+    // 收窄成 CatalogQuery，面板类型系统内不再有写能力。
+    void bindCatalog( CatalogQuery catalog );
 
     QString currentSetId() const { return m_currentSetId; }
     int currentMemberIndex() const { return m_currentMember; }
@@ -71,7 +73,7 @@ class RealizationPanel : public QWidget
     // 集合缺号汇总词：「缺 #3 · #5」；完整 → 空串。
     QString missingSummary() const;
 
-    DataCatalog *m_catalog = nullptr; // 非拥有
+    CatalogQuery m_catalog; // 非拥有；目录销毁自动回空（#977）
     QString m_currentSetId;
     int m_currentMember = -1;
     bool m_playing = false;

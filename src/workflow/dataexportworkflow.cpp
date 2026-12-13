@@ -6,7 +6,7 @@
 #include <QPointer>
 #include <memory>
 
-PaleoTask *startDataExport(DataCatalog *catalog, PaleoTaskService *tasks,
+PaleoTask *startDataExport(const DataCatalog *catalog, PaleoTaskService *tasks,
     const paleo::exporting::DataRequest &request, QObject *receiver,
     std::function<void(const paleo::exporting::Result &)> done, QString *error) {
   if (!catalog || !catalog->isOpen() || !tasks || request.versionIds.isEmpty()) {

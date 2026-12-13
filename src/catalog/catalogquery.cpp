@@ -8,6 +8,16 @@ CatalogQuery::CatalogQuery(const DataCatalog *catalog) noexcept
 {
 }
 
+CatalogQuery::CatalogQuery(const QPointer<DataCatalog> &catalog) noexcept
+    : CatalogQuery(catalog.data())
+{
+}
+
+CatalogQuery::CatalogQuery(const QPointer<const DataCatalog> &catalog) noexcept
+    : CatalogQuery(catalog.data())
+{
+}
+
 const DataCatalog *CatalogQuery::data() const noexcept
 {
   return m_catalog.data();

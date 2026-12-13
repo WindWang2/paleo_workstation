@@ -70,14 +70,35 @@ QVariantMap paramsToMap(const PetroPhysTaskService::BatchRequest &req)
   return m;
 }
 
+Result<QString> catalogRegistrationFailure(const VoidResult &failure,
+                                           const char *step,
+                                           const QString &wellId)
+{
+  // catalog 的 operation/id/code 是恢复事实，原样透传；wellId 是本服务边界
+  // 的输入事实。message 加旧接口已有的步骤前缀仅为 legacy shim 文案兼容，
+  // 不是分类机制。
+  QVariantMap context = failure.context();
+  context.insert(QStringLiteral("wellId"), wellId);
+  return Result<QString>::error(
+      failure.code(),
+      QStringLiteral("%1: %2").arg(QString::fromLatin1(step), failure.message()),
+      context);
+}
+
 } // namespace
 
-QString PetroPhysTaskService::registerComputedCurveAsset(DataCatalog *catalog,
-                                                         const WellRef &well,
-                                                         const BatchRequest &req,
-                                                         const WellResult &r,
-                                                         QString *error)
+paleo::Result<QString> PetroPhysTaskService::registerComputedCurveAssetResult(
+    DataCatalog *catalog, const WellRef &well, const BatchRequest &req,
+    const WellResult &r)
 {
+  if (!catalog)
+  {
+    QVariantMap context;
+    context.insert(QStringLiteral("operation"), QStringLiteral("registerComputedCurveAsset"));
+    context.insert(QStringLiteral("wellId"), well.wellId);
+    return Result<QString>::error(
+        QStringLiteral("catalog_not_open"), QStringLiteral("无 catalog"), context);
+  }
   // #157：资产身份 = 公式 + 输出助记符 + 井。同井同公式换助记符（VSH→VSHX）
   // 是另一条曲线，不能挤进同一资产把前者顶掉。
   const QString id = QStringLiteral("petrophys_%1_%2_%3")
@@ -95,13 +116,9 @@ QString PetroPhysTaskService::registerComputedCurveAsset(DataCatalog *catalog,
                           .arg(req.outputMnemonic, wellName, formulaName(req.formula));
   if (catalog->assetById(id).id.isEmpty())
   {
-    QString e;
-    if (!catalog->addAsset(asset, &e))
-    {
-      if (error)
-        *error = QStringLiteral("addAsset: %1").arg(e);
-      return QString();
-    }
+    const VoidResult write = catalog->addAssetResult(asset);
+    if (!write)
+      return catalogRegistrationFailure(write, "addAsset", well.wellId);
   }
 
   CatalogVersion v;
@@ -141,13 +158,9 @@ QString PetroPhysTaskService::registerComputedCurveAsset(DataCatalog *catalog,
   extra.insert(QStringLiteral("computeMs"), r.computeMs);
   v.extra = extra;
   {
-    QString e;
-    if (!catalog->addVersion(v, &e))
-    {
-      if (error)
-        *error = QStringLiteral("addVersion: %1").arg(e);
-      return QString();
-    }
+    const VoidResult write = catalog->addVersionResult(v);
+    if (!write)
+      return catalogRegistrationFailure(write, "addVersion", well.wellId);
   }
 
   EntityAssetLink link;
@@ -175,15 +188,28 @@ QString PetroPhysTaskService::registerComputedCurveAsset(DataCatalog *catalog,
       linked = true;
   if (!linked)
   {
-    QString e;
-    if (!catalog->addLink(link, &e))
-    {
-      if (error)
-        *error = QStringLiteral("addLink: %1").arg(e);
-      return QString();
-    }
+    const VoidResult write = catalog->addLinkResult(link);
+    if (!write)
+      return catalogRegistrationFailure(write, "addLink", well.wellId);
   }
-  return id;
+  return Result<QString>::ok(id);
+}
+
+QString PetroPhysTaskService::registerComputedCurveAsset(DataCatalog *catalog,
+                                                         const WellRef &well,
+                                                         const BatchRequest &req,
+                                                         const WellResult &r,
+                                                         QString *error)
+{
+  const Result<QString> result =
+      registerComputedCurveAssetResult(catalog, well, req, r);
+  if (!result)
+  {
+    if (error)
+      *error = result.message();
+    return QString();
+  }
+  return result.value();
 }
 
 } // namespace paleo::petrophys

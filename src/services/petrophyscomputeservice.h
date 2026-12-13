@@ -9,6 +9,7 @@
 #include <memory>
 
 #include "domain/petrophysquality.h"
+#include "domain/result.h"
 
 // services/ — PetroPhysTaskService: 测井岩石物理批处理任务面（seismic
 // startAttributeSlice 同构：PaleoTaskService::start 池化 worker + 协作取消 +
@@ -166,6 +167,13 @@ public:
 
   // 单井产物登记（startBatch 终态已做；公开供重放/测试）。返回资产 id，
   // 失败回空串 + error。id 幂等：同名资产已存在则复用（版本仍新增）。
+  // #982 批5：Result 面透传 catalog 写失败的 code/context 并补 wellId；
+  // 旧 QString* 面是 message-only 薄 shim。登记仍是 asset/version/link 三步
+  // 编排（非单个 BatchSave 事务），调用方按 operation/id/context 做恢复，
+  // 不得解析 message 或阶段前缀。
+  static paleo::Result<QString> registerComputedCurveAssetResult(
+      DataCatalog *catalog, const WellRef &well, const BatchRequest &req,
+      const WellResult &r);
   static QString registerComputedCurveAsset(DataCatalog *catalog,
                                             const WellRef &well,
                                             const BatchRequest &req,

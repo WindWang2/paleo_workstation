@@ -18,6 +18,7 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/synctaskexecutor.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/datapreview/previewsectionpanel.h"
 #include "../src/ui/paleotheme.h"
@@ -283,8 +284,11 @@ void TestDataPreview::horizonTabOffersShowOnMap()
 void TestDataPreview::wellLogPreviewShowsCuttingsLithologyTrack()
 {
   QTemporaryDir tmp;
+  // #1170 后无执行器的 requestLas 立即失败；同步执行器仍走生产终态排队链。
+  paleo::tasks::SyncTaskExecutor tasks;
   auto st = makeStack(tmp.filePath(QStringLiteral("proj")));
   QVERIFY(st != nullptr);
+  st->preview->setTaskService(&tasks);
   const Imported ids = importAll(*st, tmp);
   DataCatalog *cat = st->importSvc->catalog();
   QVERIFY(cat);
@@ -326,6 +330,7 @@ void TestDataPreview::wellLogPreviewShowsCuttingsLithologyTrack()
   auto *panel = tabs->widget(tabs->currentIndex())
                     ->findChild<WellComposite::WellCompositePanel *>(QStringLiteral("wellCompositePanel"));
   QVERIFY2(panel, "well log preview needs the composite panel");
+  QTRY_COMPARE_WITH_TIMEOUT(panel->currentData().lithologyIntervals.size(), 2, 5000);
   bool hasLithology = false;
   for (const auto &track : panel->canvas()->tracks())
   {
@@ -335,7 +340,6 @@ void TestDataPreview::wellLogPreviewShowsCuttingsLithologyTrack()
     QCOMPARE(track->title(), QStringLiteral("岩性"));
   }
   QVERIFY2(hasLithology, "cuttings linked to the well must produce a lithology track");
-  QCOMPARE(panel->currentData().lithologyIntervals.size(), 2);
   QCOMPARE(panel->currentData().lithologyIntervals.at(0).lithoName, QStringLiteral("细砂岩"));
   QCOMPARE(panel->currentData().lithologyIntervals.at(1).lithoName, QStringLiteral("泥岩"));
   QVERIFY2(!panel->currentData().formationIntervals.isEmpty(),
@@ -1021,8 +1025,10 @@ void TestDataPreview::seismicPreviewColorMapsRecolorImageAndLegend()
 void TestDataPreview::seismicTabLabelsAndTieMarker()
 {
   QTemporaryDir tmp;
+  paleo::tasks::SyncTaskExecutor tasks;
   auto st = makeStack(tmp.filePath(QStringLiteral("proj")));
   QVERIFY(st != nullptr);
+  st->preview->setTaskService(&tasks);
   const Imported ids = importAll(*st, tmp);
   QVERIFY(!ids.sgy.isEmpty());
   st->preview->openAsset(ids.sgy);
@@ -1054,7 +1060,8 @@ void TestDataPreview::seismicTabLabelsAndTieMarker()
   QVERIFY(tie->text().startsWith(QStringLiteral("A1 D61")));
   QVERIFY(tie->text().contains(QStringLiteral("ms")));
   // 标题「文件名 · 测线」（本夹具井位在测网外 → 落回最小 inline）。
-  QCOMPARE(tabs->tabText(tabs->currentIndex()), QStringLiteral("vol.sgy · IL1000"));
+  QTRY_COMPARE_WITH_TIMEOUT(tabs->tabText(tabs->currentIndex()),
+                            QStringLiteral("vol.sgy · IL1000"), 5000);
 }
 
 // D1：接了任务服务 → 索引/SHA/解码走任务池；完成后标题带测线后缀；
@@ -1216,8 +1223,10 @@ static bool writeOrdinalSegy(const QString &path, int traces, int perLine,
 void TestDataPreview::seismicDefaultsToTieWellInline()
 {
   QTemporaryDir tmp;
+  paleo::tasks::SyncTaskExecutor tasks;
   auto st = makeStack(tmp.filePath(QStringLiteral("proj")));
   QVERIFY(st != nullptr);
+  st->preview->setTaskService(&tasks);
   QString err;
   QVERIFY(!st->importSvc->importProjectFile(fixture(QStringLiteral("ExportWellHead.dat")), &err)
                .isEmpty());
@@ -1246,7 +1255,8 @@ void TestDataPreview::seismicDefaultsToTieWellInline()
     if (l->text() == QStringLiteral("A1 所在测线"))
       sawCaption = true;
   QVERIFY2(sawCaption, "seismic tab must caption 「A1 所在测线」");
-  QCOMPARE(tabs->tabText(tabs->currentIndex()), QStringLiteral("sgy1500.sgy · IL1501"));
+  QTRY_COMPARE_WITH_TIMEOUT(tabs->tabText(tabs->currentIndex()),
+                            QStringLiteral("sgy1500.sgy · IL1501"), 5000);
 }
 
 // §3：外链源在入库后被动过 → 标签页如实写「源文件与入库时的 SHA-256 不一致」，
@@ -1362,8 +1372,10 @@ void TestDataPreview::xml_compositeSheetDefaultsToChartAndSwitches()
   // 井道图），曲线即图表数据。非曲线工作簿仍走 xmlViewStack 兜底分支——
   // 兄弟用例 xml_workbookKeepsChartDefaultAndTableSwitch 覆盖。
   QTemporaryDir tmp;
+  paleo::tasks::SyncTaskExecutor tasks;
   auto st = makeStack(tmp.filePath(QStringLiteral("proj")));
   QVERIFY(st != nullptr);
+  st->preview->setTaskService(&tasks);
   const QString src = QFileInfo(QString::fromUtf8(__FILE__))
                           .dir()
                           .filePath(QStringLiteral("fixtures/outsource/composite_sheet.xml"));
@@ -1387,8 +1399,8 @@ void TestDataPreview::xml_compositeSheetDefaultsToChartAndSwitches()
              "DEPTH 未声明 MD 的曲线不应画上综合图");
   auto *hint = page->findChild<QLabel *>(QStringLiteral("lasPendingHint"));
   QVERIFY(hint);
-  QTRY_VERIFY_WITH_TIMEOUT(!hint->isHidden(), 5000);
-  QVERIFY(hint->text().contains(QStringLiteral("MD")));
+  QTRY_VERIFY_WITH_TIMEOUT(hint->text().contains(QStringLiteral("MD")), 5000);
+  QVERIFY(!hint->isHidden());
 }
 
 void TestDataPreview::xml_workbookKeepsChartDefaultAndTableSwitch()

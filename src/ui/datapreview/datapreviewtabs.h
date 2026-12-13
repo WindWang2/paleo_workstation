@@ -77,10 +77,11 @@ class DataPreviewTabs : public QWidget
     bool applyBasemapToCurrentMap(const QString &spec);
     void openProjectDashboard();
 
-    // 任务服务（wave2 D1）：接上后地震标签的「索引+SHA 复验+测线解码」进
-    // 任务池异步执行（任务页有进度条/ETA/取消）；不接线保持同步旧行为
-    //（小夹具测试环境用）。异步模式下索引按 assetId 缓存——换测线只重解码
-    // 该线，不再整文件重建（T23）。
+    // 任务服务（wave2 D1）：接上后地震标签的「索引+SHA 复验+测线解码」和
+    // 测井数据行解析经执行器完成（生产任务池异步执行，任务页有进度条/ETA/取消）；
+    // #1170 起这些请求不接线即失败，不再在 GUI 线程同步兜底——需要数据终态的小夹具
+    // 测试必须注入同步测试执行器。异步模式下索引按 assetId 缓存——换测线只
+    // 重解码该线，不再整文件重建（T23）。
     void setTaskService(PaleoTaskService *svc);
 
     // 从资产列表选中一条资产：已有标签则聚焦，否则新开一个可关闭标签。
@@ -430,7 +431,7 @@ class DataPreviewTabs : public QWidget
     // 已决 well_log 的综合柱状图用井曲线并集，兄弟文件数据体在同一次
     // requestLas 里解析（失败的兄弟不在 siblings 里）。
     // fill 闭包内持 QPointer 护栏随页生死；页关闭/重建即作废，服务侧世代号
-    // 保证到达的是最新代。无任务服务时 requestLas 同步执行、返回前信号已发。
+    // 保证到达的是最新代；#1170 起无任务服务即失败，不会同步发射 lasReady。
     struct LasPending
     {
       QPointer<QWidget> page; // 页根（失败换装用）

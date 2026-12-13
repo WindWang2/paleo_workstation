@@ -142,8 +142,8 @@ QWidget *DataPreviewTabs::buildWellLogContent(
   // F1 两段式（goal/perf-systematize 簇2）：lasHeaderAt 只读 ~V/~W/~C 到
   // ~A 段头（代价与头部行数成正比、与数据行数无关）——曲线名秒出，整页
   // 控件骨架同步铺完；数据行 requestLas 池内解析（大文件冷解析曾 400ms+
-  // 阻塞 UI），lasReady 到达后补数据与单位。无任务服务时 requestLas 同步
-  // 执行、返回前信号已发——测试环境行为与旧路径一致。
+  // 阻塞 UI），lasReady 到达后补数据与单位。#1170 起无任务服务时 requestLas
+  // 立即失败；覆盖数据装填的测试需注入同步执行器。
   LasHeaderInfo header;
   QString perr;
   if (!m_doc->wellLogHeaderAt(abs, &header, &perr))
@@ -363,8 +363,8 @@ QWidget *DataPreviewTabs::buildWellLogContent(
   lay->addWidget(viewStack, 1);
 
   // F1 二段挂起注册 + 数据请求（页根 = viewStack：整份解析失败时栈内容
-  // 换成「读取失败」面，重试=重建标签再走一遍两段式）。无任务服务时
-  // requestLas 同步执行、返回前信号已发——测试环境行为与旧路径一致。
+  // 换成「读取失败」面，重试=重建标签再走一遍两段式）。#1170 起无任务
+  // 服务时 requestLas 立即失败，不会同步发回 lasReady。
   m_pendingLas.insert(assetId, {viewStack, fillCurves});
   m_doc->requestLas(assetId, abs, siblingPaths, this); // A-W2：consumer 口径
   return host;

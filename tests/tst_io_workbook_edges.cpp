@@ -10,6 +10,7 @@
 #include "io/sectiontopscsv.h"
 #include "io/welltableconvert.h"
 #include "io/welltabletext.h"
+#include "io/welltabletypes.h"
 
 namespace
 {

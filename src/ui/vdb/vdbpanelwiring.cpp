@@ -3,7 +3,13 @@
 #include "vdbdownloadpage.h"
 #include "vdberrortext.h"
 #include "vdbexchangepanel.h"
+#include "vdbpreviewdialog.h"
+#include "vdbprojectpicker.h"
+#include "vdbreceiverdialog.h"
+#include "vdbtransferspage.h"
+#include "vdbuploadpage.h"
 
+#include <QFileInfo>
 #include <QPointer>
 #include <QUrl>
 
@@ -36,6 +42,19 @@ public:
     connect(workflow, &VdbExchangeWorkflow::downloadFinished, this, &VdbPanelWiring::settle);
     connect(workflow, &VdbExchangeWorkflow::projectChanged, this, &VdbPanelWiring::projectChanged);
     connect(workflow, &VdbExchangeWorkflow::transfersChanged, this, &VdbPanelWiring::syncTransfers);
+    connect(workflow, &VdbExchangeWorkflow::uploadFinished, this, &VdbPanelWiring::uploadSettled);
+    connect(panel, &VdbExchangePanel::pageChanged, this, &VdbPanelWiring::pageChanged);
+    // 上传页只发意图：挑数据、选接收人、预览、提交都在这里转成编排调用。
+    auto *upload = panel->uploadPage();
+    connect(upload, &VdbUploadPage::pickRequested, this, &VdbPanelWiring::pick);
+    connect(upload, &VdbUploadPage::receiversRequested, this, &VdbPanelWiring::pickReceivers);
+    connect(upload, &VdbUploadPage::previewRequested, this, &VdbPanelWiring::preview);
+    connect(upload, &VdbUploadPage::uploadRequested, this, &VdbPanelWiring::upload);
+    // 传输记录页的三个动作（设计 §5.5）：在途的取消，停住的接着走，结果待核对的按用户的核对结果办。
+    auto *records = panel->recordsPage();
+    connect(records, &VdbTransferRecordsPage::cancelRequested, this, &VdbPanelWiring::cancelTransfer);
+    connect(records, &VdbTransferRecordsPage::retryRequested, this, &VdbPanelWiring::retryTransfer);
+    connect(records, &VdbTransferRecordsPage::reviewRequested, this, &VdbPanelWiring::reviewTransfer);
     // 面板还没显示时也要是对的：工程开合、已有的传输记录在第一次显示之前就可能变过。
     projectChanged();
   }
@@ -56,22 +75,46 @@ private:
   // 上一个工程的资产号去选；存储关着（没有工程）就等于没有传输记录。
   void projectChanged() {
     if (!m_panel) return;
+    // 工程关了：开着的工程选择是上一个工程的名单，收掉——它挂在面板下，不随面板收起，会一个人留在屏幕上。
+    if (m_picker && (!m_workflow || !m_workflow->hasProject())) m_picker->close();
     m_panel->downloadPage()->resetResults();
     if (m_workflow)
       m_panel->setProjectOpen(m_workflow->hasProject(), m_workflow->projectHasGeoreference(),
                               m_workflow->projectCrs());
+    if (m_panel->uploadPageActive()) refreshUploadable();
     syncTransfers();
   }
 
-  // 资源表的状态列取自当前工程的下载传输记录（设计 §5.2、§5.3-7）。存储开着还不够：关工程时记录写不进
-  // 盘，存储为了不丢唯一副本仍开着——那时没有工程，记录不属于任何工程，不展示。
+  // 上传页打开时才去读工程里能传的数据（读井、测井文件要花时间；没打开过就不读）。
+  void pageChanged() {
+    if (m_panel && m_panel->uploadPageActive()) refreshUploadable();
+  }
+
+  void refreshUploadable() {
+    if (!m_panel || !m_workflow) return;
+    QString error;
+    m_panel->uploadPage()->setUploadable(m_workflow->listUploadable(&error), error);
+  }
+
+  // 资源表的状态列取自当前工程的下载传输记录（设计 §5.2、§5.3-7）；传输记录页、上传清单的状态格、页签上的
+  // 记录数取自当前工程的全部记录。存储开着还不够：关工程时记录写不进盘，存储为了不丢唯一副本仍开着——
+  // 那时没有工程，记录不属于任何工程，不展示。
   void syncTransfers() {
     if (!m_panel) return;
-    QVector<VdbTransferRecord> records;
-    if (m_workflow && m_workflow->hasProject() && m_workflow->store() && m_workflow->store()->isOpen())
-      for (const VdbTransferRecord &record : m_workflow->store()->records())
-        if (record.direction == VdbDirection::Download && !record.resourceId.isEmpty()) records.append(record);
-    m_panel->downloadPage()->setTransfers(records);
+    QVector<VdbTransferRecord> downloads, all, uploads;
+    QStringList inFlight; // 此刻有作业带着的记录号：记录页上这些行给“取消”
+    if (m_workflow && m_workflow->hasProject() && m_workflow->store() && m_workflow->store()->isOpen()) {
+      for (const VdbTransferRecord &record : m_workflow->store()->records()) {
+        all.append(record);
+        if (record.direction == VdbDirection::Download && !record.resourceId.isEmpty()) downloads.append(record);
+        if (record.direction == VdbDirection::Upload) uploads.append(record);
+        if (m_workflow->jobOfTransfer(record.id) > 0) inFlight.append(record.id);
+      }
+    }
+    m_panel->downloadPage()->setTransfers(downloads);
+    m_panel->recordsPage()->setTransfers(all, inFlight);
+    m_panel->uploadPage()->setTransfers(uploads);
+    m_panel->setTransferCount(int(all.size()));
   }
 
   // 首次显示才连平台（入口默认关闭，不能在应用启动时就去取票）；目录在途时不重复发。
@@ -79,7 +122,7 @@ private:
     if (!m_workflow || !m_panel || m_connected || m_catalogInFlight) return;
     m_catalogInFlight = true;
     m_reloadWanted = false;
-    m_panel->setBusy(true, QString());
+    syncBusy();
     const auto done = [alive = QPointer<VdbPanelWiring>(this)](const VdbCatalogSnapshot &snapshot,
                                                                const VdbError &error) {
       if (alive) alive->catalogLoaded(snapshot, error);
@@ -98,7 +141,7 @@ private:
   void catalogLoaded(const VdbCatalogSnapshot &snapshot, const VdbError &error) {
     m_catalogInFlight = false;
     if (!m_panel) return;
-    m_panel->setBusy(m_jobId > 0, QString());
+    syncBusy();
     if (m_reloadWanted) { // 读取期间设置变过：这份目录作废，重读一次
       connectIfIdle();
       return;
@@ -111,6 +154,7 @@ private:
       return;
     }
     const QString baseUrl = m_workflow ? m_workflow->settings().baseUrl : QString();
+    m_receivers = snapshot.receivers; // 接收人对话框的名单
     m_panel->setCatalog(snapshot);
     m_panel->setConnected(true, baseUrl.isEmpty() ? QString() : vdbEnvironmentName(QUrl(baseUrl)),
                          snapshot.loginName);
@@ -191,15 +235,127 @@ private:
     m_jobId = -1;
     const qint64 id = m_workflow->downloadAndImport(request);
     if (m_jobId == -1) m_jobId = id;
-    m_panel->setBusy(m_jobId > 0, QString());
+    syncTransfers(); // 记录已经登记：记录页上这几行现在给“取消”
+    syncBusy();
   }
 
   void settle(qint64 jobId, const QVector<VdbDownloadResult> &results) {
     if (!m_panel) return;
     if (jobId > 0 && (jobId == m_jobId || m_jobId == -1)) m_jobId = 0;
-    m_panel->setBusy(m_jobId > 0, QString());
+    syncBusy();
     m_panel->downloadPage()->setResults(results);
     if (m_host.finished) m_host.finished(results);
+  }
+
+  // ---- 上传（设计 §5.4、§5.5、§5.7）----
+
+  // 面板忙不忙：目录在途、从下载页发起的下载在途，或者编排里还有上传作业（记录页上重试、核对的也算）。
+  bool busy() const {
+    return m_catalogInFlight || m_jobId > 0 || (m_workflow && m_workflow->uploadBusy());
+  }
+  void syncBusy() {
+    if (m_panel) m_panel->setBusy(busy(), QString());
+  }
+
+  // “从项目添加”：名单每次现读（选好之后工程可能变过）；工程选择同时只开一个，非模态。勾完的经
+  // prepareUpload 展开成清单，带着预填值；已经传不了的进不了清单，原因写在清单上面。
+  void pick() {
+    if (!m_panel || !m_workflow) return;
+    if (m_picker) { // 已经开着一个：挪到前面来，不叠第二个
+      m_picker->raise();
+      m_picker->activateWindow();
+      return;
+    }
+    QString error;
+    const auto uploadable = m_workflow->listUploadable(&error);
+    m_panel->uploadPage()->setUploadable(uploadable, error);
+    m_picker = new VdbProjectPicker(m_panel);
+    m_picker->setAttribute(Qt::WA_DeleteOnClose);
+    m_picker->setUploadable(uploadable, error);
+    connect(m_picker, &VdbProjectPicker::picked, this, [this](const QVector<VdbUploadable> &chosen) {
+      if (!m_panel || !m_workflow) return;
+      const auto preparation = m_workflow->prepareUpload(chosen);
+      m_panel->uploadPage()->addItems(preparation.items, preparation.refused);
+    });
+    m_picker->open();
+  }
+
+  // “接收人…”：名单来自最近一次读到的目录，上次勾上的回填；选完经 setReceivers 推回页面。
+  void pickReceivers(const QStringList &current) {
+    if (!m_panel) return;
+    auto *dialog = new VdbReceiverDialog(m_panel);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setReceivers(m_receivers, current);
+    connect(dialog, &QDialog::accepted, this, [this, dialog] {
+      if (m_panel) m_panel->uploadPage()->setReceivers(dialog->selected());
+    });
+    dialog->open();
+  }
+
+  // 预览：让编排把这一条将上传的文件生成到临时目录、取回开头。只读，不上传、不登记记录。
+  void preview(const VdbUploadEntry &item) {
+    if (!m_panel || !m_workflow) return;
+    QString error;
+    const QString text = m_workflow->previewUpload(item, &error);
+    auto *dialog = new VdbPreviewDialog(m_panel);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    // 测井上传的就是那份文件（或由它转成的 LAS）；其余数据集在平台上是一份 JSON。
+    const QString name = item.dataset == QLatin1String("VDB_5")
+                             ? item.displayName
+                             : item.displayName + QLatin1String(".json");
+    dialog->setFile(name, text, error);
+    dialog->open();
+  }
+
+  // 提交。页面已经确认过（设计 §14 U6）。清单里的条目从这一刻起归传输记录管：各行的阶段照着记录走，
+  // 清单留到这一趟结束再清。
+  void upload(const QVector<VdbUploadEntry> &items, const QString &receiverSoftware,
+              const QStringList &receivers) {
+    if (!m_panel || !m_workflow) return;
+    m_pageRun = true;
+    m_pageJob = -1; // -1 = 正在发起：作业在调用里同步结束时，uploadSettled 靠它认出是自己这一趟
+    const qint64 id = m_workflow->upload(items, receiverSoftware, receivers, true);
+    if (m_pageJob == -1) m_pageJob = id; // 0 = 没发出去：结果已经到过，或者排着马上到
+    syncTransfers();
+    syncBusy();
+  }
+
+  void uploadSettled(qint64 jobId, const QVector<VdbUploadResult> &results) {
+    if (!m_panel) return;
+    // 从清单提交的那一趟结束：清单清空，留一句结果。记录页上重试、核对起的作业不动清单。
+    const bool own = m_pageRun && (jobId == m_pageJob || m_pageJob == -1);
+    if (own) {
+      m_pageRun = false;
+      m_pageJob = 0;
+    }
+    syncTransfers();
+    syncBusy();
+    if (own) m_panel->uploadPage()->finishRun(results);
+    if (m_host.uploaded) m_host.uploaded(results);
+  }
+
+  // 记录页：取消落到带着这条记录的作业上（下载、上传都是）。
+  void cancelTransfer(const QString &transferId) {
+    if (!m_workflow) return;
+    const qint64 job = m_workflow->jobOfTransfer(transferId);
+    if (job > 0) m_workflow->cancel(job);
+    syncTransfers();
+  }
+
+  // 重试：接着记录的阶段走（已上传的文件不重传；提交之后停住的只是重新查询）。
+  void retryTransfer(const QString &transferId) {
+    if (!m_workflow) return;
+    m_workflow->retryUpload({transferId});
+    syncTransfers();
+    syncBusy();
+  }
+
+  // 结果待核对的记录（设计 §5.5）：页面已经确认过。标记完成当场生效，不起作业。
+  void reviewTransfer(const QString &transferId, bool platformReceived) {
+    if (!m_workflow) return;
+    m_workflow->resolveNeedsReview(transferId, platformReceived);
+    syncTransfers();
+    syncBusy();
   }
 
   QPointer<VdbExchangePanel> m_panel;
@@ -212,6 +368,10 @@ private:
   bool m_connected = false;
   bool m_catalogInFlight = false;
   bool m_reloadWanted = false;
+  QStringList m_receivers;          // 最近一次目录里的接收人用户名
+  QPointer<VdbProjectPicker> m_picker;
+  bool m_pageRun = false;           // 从清单提交的那一趟还没结束
+  qint64 m_pageJob = 0;             // 它的作业号；-1 = 正在发起；0 = 没有在途的
 };
 
 } // namespace

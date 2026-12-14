@@ -6,6 +6,9 @@
 #include "welltableconvert.h"
 
 #include <QHash>
+#include <QStringList>
+
+#include <algorithm>
 #include <cmath>
 #include <initializer_list>
 // 下载方向：线格式记录 → Paleo 表格文本。列序、缺值和分层格式都以导入链的 .dat 解析器读得回为准；
@@ -227,6 +230,214 @@ bool timeDepthRows(const QVector<VdbWireRecord> &records, QVector<TimeDepthRow> 
     *rows << row;
   }
   return !rows->isEmpty();
+}
+
+// ---- 上传方向：Paleo 行 → 线格式记录 ----
+// 与下载方向同一张映射表反过来走（设计 §6.1）。字段编码与精度同上，钉自 Data_service 的字段目录。
+namespace {
+constexpr int kProjectedDecimals = 4; // X / Y（井头的投影坐标）
+using LonLat = QPair<double, double>;
+const LonLat kNoPosition(qQNaN(), qQNaN());
+
+bool has(double value) { return std::isfinite(value); }
+bool has(const LonLat &position) { return has(position.first) && has(position.second); }
+
+// 按字段目录的精度取整：编解码器按小数位拒收（VdbFieldPrecision），超出位数的值不能原样交给它。
+VdbWireValue wireNumber(double value, int decimals) {
+  return VdbWireValue::fromNumber(formatNumber(value, decimals).toDouble());
+}
+VdbWireValue wireText(const QString &value) { return VdbWireValue::fromString(value); }
+
+QString missingAt(int index, const QString &unit, const QString &reason) {
+  return QStringLiteral("第 %1 %2：%3").arg(index).arg(unit, reason);
+}
+
+// 编解码器只接受这六个级别（VdbFieldEnum），别的值写出被拒。
+bool validStrataLevel(const QString &level) {
+  static const QStringList allowed{QStringLiteral("界"), QStringLiteral("系"), QStringLiteral("统"),
+                                   QStringLiteral("组"), QStringLiteral("段"), QStringLiteral("亚段")};
+  return allowed.contains(level);
+}
+
+void putPosition(VdbWireRecord &record, const LonLat &position) {
+  record.set(QStringLiteral("Longitude"), wireNumber(position.first, kCoordinateDecimals));
+  record.set(QStringLiteral("Latitude"), wireNumber(position.second, kCoordinateDecimals));
+}
+} // namespace
+
+QVector<VdbWireRecord> wellHeadRecords(const QVector<WellHeadRow> &rows, const QString &projectCrs,
+                                       const QVector<QPair<double, double>> &lonLat, QStringList *missing) {
+  if (missing) missing->clear();
+  QVector<VdbWireRecord> out;
+  for (int i = 0; i < rows.size(); ++i) {
+    const WellHeadRow &row = rows.at(i);
+    // 经纬度与行一一对应；给少了、给了 NaN 都算没有。
+    const LonLat position = i < lonLat.size() ? LonLat(lonLat.at(i)) : kNoPosition;
+    const QString name = row.name.trimmed();
+    QString reason;
+    if (name.isEmpty()) reason = QStringLiteral("缺井名");
+    else if (!row.geographic && (!has(row.x) || !has(row.y))) reason = QStringLiteral("缺井位坐标");
+    else if (!has(position)) reason = QStringLiteral("缺经纬度");
+    // 投影坐标必须带坐标系：行自己声明的优先，否则是工程坐标系；两处都没有，X/Y 写出去没有基准。
+    else if (!row.geographic && row.coordinateSystem.isEmpty() && projectCrs.isEmpty())
+      reason = QStringLiteral("缺 Horizontal_coordinate_system");
+    if (!reason.isEmpty()) {
+      if (missing) *missing << missingAt(i + 1, QStringLiteral("口井"), reason);
+      continue;
+    }
+    VdbWireRecord record;
+    record.set(QStringLiteral("Well_Name"), wireText(name));
+    putPosition(record, position);
+    // geographic 行的 X/Y 是度，不是投影坐标：只写经纬度，不写 X/Y、井底和坐标系。
+    if (!row.geographic) {
+      record.set(QStringLiteral("X"), wireNumber(row.x, kProjectedDecimals));
+      record.set(QStringLiteral("Y"), wireNumber(row.y, kProjectedDecimals));
+      record.set(QStringLiteral("Horizontal_coordinate_system"),
+                 wireText(row.coordinateSystem.isEmpty() ? projectCrs : row.coordinateSystem));
+      record.set(QStringLiteral("Coord_Units"), wireText(QStringLiteral("m")));
+      if (row.hasBottom && has(row.bottomX) && has(row.bottomY)) {
+        record.set(QStringLiteral("Bottom_X"), wireNumber(row.bottomX, kDepthDecimals));
+        record.set(QStringLiteral("Bottom_Y"), wireNumber(row.bottomY, kDepthDecimals));
+      }
+    }
+    if (row.hasKb && has(row.kb)) record.set(QStringLiteral("KB"), wireNumber(row.kb, kDepthDecimals));
+    if (row.hasTd && has(row.td)) record.set(QStringLiteral("Drilled_MD"), wireNumber(row.td, kDepthDecimals));
+    const QString wellType = row.wellType.trimmed();
+    if (row.hasWellType && !wellType.isEmpty()) record.set(QStringLiteral("Well_type"), wireText(wellType));
+    out << record;
+  }
+  return out;
+}
+
+QVector<VdbWireRecord> stratigraphyRecords(const QVector<StratigraphyRow> &rows,
+                                           const QHash<QString, QPair<double, double>> &lonLatByWell,
+                                           QStringList *missing) {
+  if (missing) missing->clear();
+  QVector<VdbWireRecord> out;
+  for (int i = 0; i < rows.size(); ++i) {
+    const StratigraphyRow &row = rows.at(i);
+    const QString well = row.well.trimmed();
+    const QString horizon = row.horizon.trimmed();
+    const QString wellbore = row.wellbore.trimmed();
+    // 级别没给时预填“组”（设计 §15：编解码器不收“层”，用户 2026-12-10 确认用“组”）。
+    const QString level = row.level.trimmed().isEmpty() ? QStringLiteral("组") : row.level.trimmed();
+    const LonLat position = lonLatByWell.contains(well) ? LonLat(lonLatByWell.value(well)) : kNoPosition;
+    QString reason;
+    if (well.isEmpty()) reason = QStringLiteral("缺井名");
+    else if (horizon.isEmpty()) reason = QStringLiteral("缺层名");
+    else if (!has(row.topMd)) reason = QStringLiteral("缺层顶 MD");
+    else if (!has(row.bottomMd)) reason = QStringLiteral("缺层底 MD");
+    else if (row.bottomMd < row.topMd) reason = QStringLiteral("层底 MD 小于层顶 MD");
+    else if (!validStrataLevel(level)) reason = QStringLiteral("STRATA_LEVEL 只能是 界、系、统、组、段、亚段");
+    // VDB_3 的 Wellbore_Name 是必填（A01 第 25 行），编解码器不会替它补。
+    else if (wellbore.isEmpty()) reason = QStringLiteral("缺井筒名");
+    else if (!has(position)) reason = QStringLiteral("缺经纬度");
+    if (!reason.isEmpty()) {
+      if (missing) *missing << missingAt(i + 1, QStringLiteral("层"), reason);
+      continue;
+    }
+    VdbWireRecord record;
+    record.set(QStringLiteral("Well_Name"), wireText(well));
+    record.set(QStringLiteral("Wellbore_Name"), wireText(wellbore));
+    record.set(QStringLiteral("Strata_Name"), wireText(horizon));
+    record.set(QStringLiteral("STRATA_LEVEL"), wireText(level));
+    // 层顶的键是 MD：Top_MD 只在读入时是别名，写出带它报 VdbFieldBinding。
+    record.set(QStringLiteral("MD"), wireNumber(row.topMd, kDepthDecimals));
+    record.set(QStringLiteral("Bottom_MD"), wireNumber(row.bottomMd, kDepthDecimals));
+    if (row.hasTvd && has(row.tvd)) record.set(QStringLiteral("TOP_TVD"), wireNumber(row.tvd, kDepthDecimals));
+    if (row.hasTime && has(row.timeMs))
+      record.set(QStringLiteral("Reflex_Duration"), wireNumber(row.timeMs, kDepthDecimals));
+    putPosition(record, position);
+    out << record;
+  }
+  return out;
+}
+
+QVector<VdbWireRecord> surveyRecords(const QString &well, const QString &wellbore,
+                                     const QVector<SurveyStation> &stations, QStringList *missing) {
+  if (missing) missing->clear();
+  const QString name = well.trimmed();
+  const QString bore = wellbore.trimmed();
+  QVector<VdbWireRecord> out;
+  for (int i = 0; i < stations.size(); ++i) {
+    const SurveyStation &station = stations.at(i);
+    QString reason;
+    if (name.isEmpty()) reason = QStringLiteral("缺井名");
+    // VDB_4 的 Wellbore_Name 是必填（A01 第 37 行），编解码器不会替它补。
+    else if (bore.isEmpty()) reason = QStringLiteral("缺井筒名");
+    else if (!has(station.md)) reason = QStringLiteral("缺 MD");
+    else if (!has(station.incl)) reason = QStringLiteral("缺 INCL");
+    else if (!has(station.azim)) reason = QStringLiteral("缺 AZIM");
+    if (!reason.isEmpty()) {
+      if (missing) *missing << missingAt(i + 1, QStringLiteral("站"), reason);
+      continue;
+    }
+    VdbWireRecord record;
+    record.set(QStringLiteral("Well_Name"), wireText(name));
+    record.set(QStringLiteral("Wellbore_Name"), wireText(bore));
+    record.set(QStringLiteral("MD"), wireNumber(station.md, kDepthDecimals));
+    record.set(QStringLiteral("INCL"), wireNumber(station.incl, kAngleDecimals));
+    record.set(QStringLiteral("AZIM"), wireNumber(station.azim, kAngleDecimals));
+    out << record;
+  }
+  return out;
+}
+
+QVector<VdbWireRecord> timeDepthRecords(const QString &well, const QString &wellbore,
+                                        const QVector<TimeDepthRow> &rows, QStringList *missing) {
+  if (missing) missing->clear();
+  const QString name = well.trimmed();
+  const QString bore = wellbore.trimmed();
+  QVector<VdbWireRecord> out;
+  for (int i = 0; i < rows.size(); ++i) {
+    const TimeDepthRow &row = rows.at(i);
+    QString reason;
+    if (name.isEmpty()) reason = QStringLiteral("缺井名");
+    else if (!has(row.twtMs)) reason = QStringLiteral("缺 TWT");
+    else if (!has(row.tvdss)) reason = QStringLiteral("缺 TVDSS");
+    // VDB_16 的 MD 也是必填（A01 第 83 行）。
+    else if (!row.hasMd || !has(row.md)) reason = QStringLiteral("缺 MD");
+    if (!reason.isEmpty()) {
+      if (missing) *missing << missingAt(i + 1, QStringLiteral("行"), reason);
+      continue;
+    }
+    VdbWireRecord record;
+    record.set(QStringLiteral("Well_Name"), wireText(name));
+    if (!bore.isEmpty()) record.set(QStringLiteral("Wellbore_Name"), wireText(bore));
+    record.set(QStringLiteral("TWT"), wireNumber(row.twtMs, kTimeDecimals));
+    record.set(QStringLiteral("TVDSS"), wireNumber(row.tvdss, kDepthDecimals));
+    if (row.hasTvd && has(row.tvd)) record.set(QStringLiteral("TVD"), wireNumber(row.tvd, kDepthDecimals));
+    record.set(QStringLiteral("MD"), wireNumber(row.md, kDepthDecimals));
+    out << record;
+  }
+  return out;
+}
+
+bool prefillBottomMd(QVector<StratigraphyRow> *rows) {
+  if (!rows) return false;
+  // 按井分组，组内按层顶深度升序；层顶没给的行不参与（适配器会拒它）。
+  QHash<QString, QVector<int>> byWell;
+  for (int i = 0; i < rows->size(); ++i)
+    if (has(rows->at(i).topMd)) byWell[rows->at(i).well] << i;
+  for (auto it = byWell.begin(); it != byWell.end(); ++it) {
+    QVector<int> &order = it.value();
+    std::sort(order.begin(), order.end(), [rows](int a, int b) { return rows->at(a).topMd < rows->at(b).topMd; });
+    for (int j = 0; j < order.size(); ++j) {
+      StratigraphyRow &row = (*rows)[order.at(j)];
+      if (has(row.bottomMd)) continue; // 显式层底
+      for (int k = j + 1; k < order.size(); ++k) {
+        const double deeper = rows->at(order.at(k)).topMd;
+        // 同一深度的另一个层不算“其下”。
+        if (deeper > row.topMd) {
+          row.bottomMd = deeper;
+          break;
+        }
+      }
+    }
+  }
+  for (const StratigraphyRow &row : *rows)
+    if (!has(row.bottomMd)) return false;
+  return true;
 }
 
 QByteArray wellHeadTable(const QVector<WellHeadRow> &rows) {

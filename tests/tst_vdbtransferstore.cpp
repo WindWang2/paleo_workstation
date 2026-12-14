@@ -34,6 +34,7 @@ VdbTransferRecord sampleRecord()
   record.crs = QStringLiteral("EPSG:4326");
   record.uploadLogId = QStringLiteral("UL-9");
   record.conversionLogId = QStringLiteral("CL-8");
+  record.submitLogIds = {QStringLiteral("SL-1"), QStringLiteral("SL-2")};
   record.resourceId = QStringLiteral("R-42");
   record.fileId = QStringLiteral("F-77");
   record.sha256 = QStringLiteral("0123456789abcdef");
@@ -62,6 +63,7 @@ void compareRecords(const VdbTransferRecord &actual, const VdbTransferRecord &ex
   QCOMPARE(actual.crs, expected.crs);
   QCOMPARE(actual.uploadLogId, expected.uploadLogId);
   QCOMPARE(actual.conversionLogId, expected.conversionLogId);
+  QCOMPARE(actual.submitLogIds, expected.submitLogIds);
   QCOMPARE(actual.resourceId, expected.resourceId);
   QCOMPARE(actual.fileId, expected.fileId);
   QCOMPARE(actual.sha256, expected.sha256);
@@ -145,6 +147,7 @@ private slots:
   void openFailurePreservesPendingRecords();
   void corruptFileIsTreatedAsEmpty();
   void interruptedRecordsSettle();
+  void submittingWithAKnownLogStaysPollable();
   void closeFlushesPendingWrites();
 };
 
@@ -523,6 +526,43 @@ void TestVdbTransferStore::interruptedRecordsSettle()
     QVERIFY(record);
     QCOMPARE(record->stage, expected.at(i));
   }
+}
+
+// 提交中而手里有日志号（对上的，或还没对上条目的整批），平台受理是确定的事：不归为待核对，
+// 保持提交中，重试时按日志号重新轮询。只有手里没有日志号的才无法确认（上一条用例）。
+void TestVdbTransferStore::submittingWithAKnownLogStaysPollable()
+{
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  DataCatalog cat;
+  QVERIFY(cat.open(dir.path(), nullptr));
+  QVector<VdbTransferRecord> records;
+  records.append(sampleRecord());
+  records.last().stage = VdbTransferStage::Submitting;
+  records.append(sampleRecord());
+  records.last().stage = VdbTransferStage::Submitting;
+  records.last().conversionLogId.clear();
+  records.last().submitLogIds = {QStringLiteral("SL-3"), QStringLiteral("SL-4")};
+  QStringList ids;
+  {
+    VdbTransferStore store;
+    QString error;
+    QVERIFY(store.open(&cat, &error));
+    for (const VdbTransferRecord &record : records) ids.append(store.add(record));
+    QVERIFY(store.flush());
+    store.close();
+  }
+  VdbTransferStore reopened;
+  QString error;
+  QVERIFY(reopened.open(&cat, &error));
+  const VdbTransferRecord *resolved = reopened.find(ids.at(0));
+  const VdbTransferRecord *batch = reopened.find(ids.at(1));
+  QVERIFY(resolved && batch);
+  QCOMPARE(resolved->stage, VdbTransferStage::Submitting);
+  QCOMPARE(resolved->conversionLogId, QStringLiteral("CL-8"));
+  QCOMPARE(batch->stage, VdbTransferStage::Submitting);
+  QCOMPARE(batch->conversionLogId, QString());
+  QCOMPARE(batch->submitLogIds, QStringList({"SL-3", "SL-4"})); // 往返后次序不变
 }
 
 void TestVdbTransferStore::closeFlushesPendingWrites()

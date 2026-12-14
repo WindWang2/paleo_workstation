@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "../domain/importrows.h"
 #include "../domain/vdbtypes.h"
@@ -23,6 +24,7 @@ class PaleoTask;
 class PaleoTaskService;
 class ProjectDataFacade;
 class QTemporaryDir;
+struct PaleoGeoreference;
 
 namespace paleo::vdb {
 
@@ -36,9 +38,13 @@ struct VdbCatalogSnapshot {
   QVector<VdbChoice> workAreas;
   QVector<VdbChoice> objects;   // 对象（井/井筒）
   QVector<VdbCrs> coordinateSystems;
-  QVector<VdbDataset> datasets; // 下载侧数据集（按 bot 展开后的行）
+  QVector<VdbDataset> datasets;       // 下载侧数据集（按 bot 展开后的行）
+  QVector<VdbDataset> uploadDatasets; // 上传侧数据集（按 bot 展开后的行）
   VdbLastSelection lastSelection;
   QString loginName;
+  QVector<VdbChoice> relatedSoftware; // 可直发的目标软件（上传页头）
+  QStringList receivers;               // 接收人用户名
+  VdbError directDeliveryError;        // 上面两项没取到时的原因。不算目录失败（下载不靠它们），上传页照实说
 };
 
 // 一次“下载并导入”。
@@ -56,6 +62,16 @@ struct VdbDownloadResult {
   QString resourceId;
   VdbDownloadOutcome outcome = VdbDownloadOutcome::Failed;
   QString transferId, assetId, versionId, wellId, message;
+  QString errorType;
+};
+
+// 一次上传结束时每条数据的结局（通知与结果行用）。AwaitingResult：平台已受理，轮询停下了
+// （提交受理之后取消），记录停在提交中或转换中，重试只是重新轮询。
+enum class VdbUploadOutcome { Succeeded, Failed, Cancelled, NeedsReview, AwaitingResult };
+struct VdbUploadResult {
+  QString transferId, resourceId, resourceName, wellName;
+  VdbUploadOutcome outcome = VdbUploadOutcome::Failed;
+  QString message;   // 失败、待核对的原因；其余为空
   QString errorType;
 };
 
@@ -100,18 +116,105 @@ public:
   qint64 downloadAndImport(const VdbDownloadRequest &request);
   void cancel(qint64 jobId);
 
+  // ---- 上传 ----
+  // 当前工程里一口井的一类数据能不能上传（设计 §5.4、§6.3）。reason 是给用户看的原因，可上传时为空。
+  struct Uploadable {
+    QString wellId, wellName, wellboreName, dataset; // dataset = VDB_1 / VDB_3 / VDB_4 / VDB_16 / VDB_5
+    QString displayName;
+    bool available = false;
+    QString reason;
+  };
+  // 在工程线程上调用。没有打开的工程时返回空并写 error。
+  QVector<Uploadable> listUploadable(QString *error) const;
+
+  // 一条待上传的数据。井筒名、地层级别是必填的预填值，层底 MD 是预填或用户补填的，都可以改。
+  struct UploadItemInput {
+    QString wellId, wellName, wellboreName, dataset;
+    QString displayName;  // 清单里显示的名字：井名加数据名；测井是文件名
+    QString objectName; // 平台上的对象名称；空 = 用井名
+    QString workArea;   // 工区；空 = 不写
+    QString versionId;  // 仅测井：上传哪一个测井文件；空 = 该井的主文件
+    double bottomMd = 0; // 仅分层：没补上层底的层统一用这个层底
+    bool hasBottomMd = false;
+    QString strataLevel = QStringLiteral("组"); // 仅分层
+    QStringList unfilledLayers; // 仅分层：预填之后仍然没有层底的层名（上传页据此点名要补的层）
+    qint64 bytes = 0;           // 测井：原件的大小。其余数据集的文件在传输线程里才生成，事先没有大小
+  };
+  struct UploadPreparation {
+    QVector<UploadItemInput> items;
+    QStringList blockers; // 没补齐的必填项，例如“井 A-1 分层：缺层底 MD”；非空时不能提交
+    QStringList refused;  // 选好之后已经传不了的条目，例如“井 A-1：没有分层”；进不了清单，不挡其余的
+  };
+  // 把选中的条目展开成清单（一口井的测井有几个文件就是几条），带上预填值和没补齐的必填项。
+  UploadPreparation prepareUpload(const QVector<Uploadable> &chosen) const;
+
+  // 提交前必须经过确认（设计 §14 U6）：confirmed 为 false 时不做任何上传，返回 0。
+  // receiverSoftware 是直发目标软件的编号，空 = 常规回传；直发时 receivers 是接收人用户名。
+  // 返回作业号，同时登记一个任务；结束时发 uploadFinished。
+  qint64 upload(const QVector<UploadItemInput> &items, const QString &receiverSoftware,
+                const QStringList &receivers, bool confirmed);
+  // 从传输记录的阶段继续：已上传的文件不重传，已受理的只重新轮询，结果待核对的是重新提交。
+  qint64 retryUpload(const QStringList &transferIds);
+  // “结果待核对”的记录，用户在平台侧核对之后的两个操作（设计 §5.5）。platformReceived 为 true：
+  // 标记上传成功；为 false：确认平台未收到，沿用资源号和文件号重新提交（返回作业号）。
+  qint64 resolveNeedsReview(const QString &transferId, bool platformReceived);
+  // 预览：把这一条将要上传的文件生成到临时目录，取回开头的文本（JSON 或 LAS）。在工程线程上调用；
+  // 不上传、不登记传输记录。读不出内容时返回空并写 error。
+  QString previewUpload(const UploadItemInput &item, QString *error) const;
+
+  // georeference：工程的地理配准。没有经纬度的井位靠它由 X、Y 正算经纬度；传指针，编排留一份副本。
   void setProject(ProjectDataFacade *project, DataCatalog *catalog, bool hasGeoreference = false,
-                  const QString &projectCrs = QString(), quint64 projectSession = 0);
-  void projectAboutToClose(); // 设计 §14 U4：取消传输，等当前作业结束，关存储
+                  const QString &projectCrs = QString(), quint64 projectSession = 0,
+                  const PaleoGeoreference *georeference = nullptr);
+  // 工程关闭或切换后调用（设计 §14 U4）：取消传输，等当前作业结束，关存储；在途的上传按阶段归位（设计 §7）。
+  void projectAboutToClose();
   bool hasProject() const;
   bool projectHasGeoreference() const;
   QString projectCrs() const;
   VdbTransferStore *store() const;
 
+  // 一条上传项要写进出站文件的全部内容：在工程线程上从工程读好，传输线程只拿它写文件。
+  // 只放普通值：适配器的行类型在 io 层，不出现在这个头里。
+  struct OutboundLayer {
+    QString name;
+    double topMd = 0, bottomMd = 0; // bottomMd 为 NaN = 这一层还没有层底
+    bool hasTvd = false;
+    double tvd = 0;
+  };
+  struct OutboundStation {
+    double md = 0, incl = 0, azim = 0;
+  };
+  struct OutboundSample {
+    double twtMs = 0, tvdss = 0;
+    bool hasTvd = false, hasMd = false;
+    double tvd = 0, md = 0;
+  };
+  struct OutboundSource {
+    QString typeCode, well, wellbore, crs; // crs：井头的 Horizontal_coordinate_system
+    bool geographic = false;              // 井位坐标是度：只写经纬度，不写 X、Y 和坐标系
+    double longitude = qQNaN(), latitude = qQNaN();
+    bool hasHead = false; // 井头：x、y、kb、td 里 NaN = 没有；wellType 空 = 没有
+    double x = qQNaN(), y = qQNaN(), kb = qQNaN(), td = qQNaN();
+    QString wellType;
+    QString strataLevel;         // 分层：所有层的级别
+    double bottomFill = qQNaN(); // 分层：没补上层底的层统一用的层底；NaN = 没补
+    QVector<OutboundLayer> layers;
+    QVector<OutboundStation> stations;
+    QVector<OutboundSample> samples;
+    QString logPath, logName; // 测井：原文件与它在平台上的文件名；logPath 空 = 不是测井原件
+    bool logIsLas = false;
+  };
+
+  // 有没有在途的上传作业（含只重新轮询的）。
+  bool uploadBusy() const;
+  // 这条传输记录属于哪个在途作业（下载或上传）；0 = 不在途。记录页据此定哪一行可以取消、哪一行可以重试。
+  qint64 jobOfTransfer(const QString &transferId) const;
+
 signals:
   void settingsChanged();
   void transfersChanged();
   void downloadFinished(qint64 jobId, const QVector<VdbDownloadResult> &results);
+  void uploadFinished(qint64 jobId, const QVector<VdbUploadResult> &results);
   void projectChanged();
 
 protected:
@@ -132,6 +235,8 @@ protected:
                                    QVector<VdbDataset> *out);
   virtual VdbError catalogObjects(VdbGateway &gateway, const QString &bot, QVector<VdbChoice> *out);
   virtual VdbError catalogCoordinateSystems(VdbGateway &gateway, QVector<VdbCrs> *out);
+  virtual VdbError catalogRelatedSoftware(VdbGateway &gateway, QVector<VdbChoice> *out);
+  virtual VdbError catalogReceivers(VdbGateway &gateway, QStringList *out);
   virtual VdbError resourcePage(VdbGateway &gateway, const VdbResourceQuery &query,
                                 QVector<VdbResource> *out, qint64 *total);
   // tableMappings：按文件给导入器的表映射（井头表的坐标系，crs）。
@@ -139,6 +244,18 @@ protected:
                            const QMap<QString, QVariantMap> &tableMappings,
                            const std::function<bool()> &projectStillCurrent, const FolderRowResultSink &done);
   virtual void saveLastSelection(const VdbLastSelection &last);
+  // ---- 上传的可替换落点（同上：测试子类放的就是假平台）----
+  virtual VdbError uploadFile(VdbGateway &gateway, const QString &path, const QString &fileName,
+                              QString *fileId);
+  virtual VdbError validateSubmission(VdbGateway &gateway, const QVector<VdbUploadItem> &items,
+                                      const QStringList &receivers, const QString &relatedSoftwareId);
+  virtual VdbError submitUpload(VdbGateway &gateway, const QVector<VdbUploadItem> &items,
+                                const QStringList &receivers, const QString &relatedSoftwareId,
+                                QStringList *logIds);
+  // 出站文件的两步：从工程读出一条上传项的内容（工程线程）；把它写成平台要的文件（传输线程）。
+  // reason / error 进入时先清空；失败时为空值 / false 并写明原因。
+  virtual std::optional<OutboundSource> outboundSource(const UploadItemInput &item, QString *reason) const;
+  virtual bool writeOutbound(const OutboundSource &source, const QString &path, QString *error) const;
 
 private:
   struct DownloadJob {
@@ -166,6 +283,36 @@ private:
   void settleTransfer(const QString &transferId, VdbTransferStage stage, const QString &errorType,
                       const QString &errorText);
 
+  // ---- 上传（实现在 vdbexchangeworkflow_upload.cpp、_prefill.cpp）----
+  struct UploadJob;
+  struct UploadItem;
+  struct UploadOutcome;
+  // 传输通道线程：生成、上传、校验、分批提交；轮询。只碰 job 与 gateway。记录的改动不直接落笔，
+  // 经 job->outcomes 带回工程线程统一写（同一轮里的先后也就有了确定的次序）。
+  VdbError runUpload(const std::shared_ptr<UploadJob> &job, VdbGateway &gateway, const VdbJobContext &context);
+  VdbError pollUpload(const std::shared_ptr<UploadJob> &job, VdbGateway &gateway, const VdbJobContext &context);
+  // 发提交阶段或轮询阶段的作业。key：作业回来时按它找得到这一份（工程线程上把作业号换成登记号）。
+  qint64 postUploadPhase(const std::shared_ptr<UploadJob> &job, bool poll, const std::shared_ptr<qint64> &key);
+  qint64 startUpload(const std::shared_ptr<UploadJob> &job); // 发一个上传作业，返回作业号
+  void continueUpload(qint64 key, const VdbError &error); // 工程线程：作业回来后落记录，再决定下一步
+  // 作业里各条的记录翻成结果行；停在提交之前的条目按这一趟的结局落笔（setupFailure 非空 = 发起不成）。
+  QVector<VdbUploadResult> uploadResults(const std::shared_ptr<UploadJob> &job, const QString &setupFailure);
+  // 记录落笔的两个入口。applyOutcome（工程线程）把一条的进展或结局写进记录；publishOutcome 在传输
+  // 线程调用，把进展拷下来排到工程线程再写。
+  void applyOutcome(const QString &transferId, const UploadOutcome &outcome);
+  void publishOutcome(const std::shared_ptr<UploadJob> &job, const QString &transferId);
+  void finishUploadJob(qint64 key, const QString &taskError);
+  void failUploadSetup(const std::shared_ptr<UploadJob> &job, const QString &message);
+  // UploadJob / UploadItem 的定义只在 _upload.cpp 里。主文件里的几处（进度、取消、停作业）经下面
+  // 三个入口看在途的上传作业，不碰作业内部。
+  bool uploadProgress(qint64 engineJobId, const QString &text, qint64 done, qint64 total); // 对上了哪一条就返回 true
+  bool cancelUploadJob(qint64 jobId); // 是上传作业的号才处理，返回 true
+  QVector<qint64> uploadEngineJobs() const; // 在途上传作业当前阶段的引擎作业号（都大于 0）
+  QVector<QPointer<PaleoTask>> uploadTasks() const;
+  qint64 uploadJobOfTransfer(const QString &transferId) const; // 带着这条记录的在途上传作业号；0 = 没有
+  // 按传输记录重建上传项（重试、核对用）；记录不属于当前工程或不在可继续的阶段时返回空并写 error。
+  QVector<UploadItem> uploadItemsFromRecords(const QStringList &transferIds, QString *error) const;
+
   QPointer<VdbEngine> m_engine;
   QPointer<FolderImportWorkflow> m_importer;
   QPointer<PaleoTaskService> m_tasks;
@@ -175,6 +322,7 @@ private:
   VdbConnectionSettings m_settings;
   bool m_hasGeoreference = false;
   QString m_projectCrs;
+  std::shared_ptr<const PaleoGeoreference> m_georeference; // 工程地理配准的副本；空 = 没有
   bool m_closing = false;
   bool m_destroying = false;
   quint64 m_projectGeneration = 0;
@@ -182,6 +330,7 @@ private:
   QSet<qint64> m_pendingJobs;
   int m_posting = 0;
   QHash<qint64, std::shared_ptr<DownloadJob>> m_jobs;
+  QHash<qint64, std::shared_ptr<UploadJob>> m_uploadJobs;
 };
 
 } // namespace paleo::vdb

@@ -66647,6 +66647,31 @@ Well-based suggestion: %1</translation>
             <source>未配置平台</source>
             <translation>Platform not configured</translation>
         </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdberrortext.cpp" line="67" />
+            <source>井头</source>
+            <translation>Well header</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdberrortext.cpp" line="68" />
+            <source>分层</source>
+            <translation>Stratigraphy</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdberrortext.cpp" line="69" />
+            <source>井斜</source>
+            <translation>Deviation survey</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdberrortext.cpp" line="70" />
+            <source>时深</source>
+            <translation>Time-depth</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdberrortext.cpp" line="71" />
+            <source>测井</source>
+            <translation>Well logs</translation>
+        </message>
     </context>
     <context>
         <name>VdbResultText</name>
@@ -66684,6 +66709,36 @@ Well-based suggestion: %1</translation>
             <location filename="../src/ui/vdb/vdbresulttext.cpp" line="42" />
             <source>VDB 下载完成</source>
             <translation>VDB download finished</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbresulttext.cpp" line="70" />
+            <source>已上传 %1 项。</source>
+            <translation>%1 item(s) uploaded.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbresulttext.cpp" line="72" />
+            <source>平台已受理 %1 项、结果还没拿到：在传输记录里点“重新查询”。</source>
+            <translation>The platform accepted %1 item(s) but the result is not in yet: click “Query again” in the transfer records.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbresulttext.cpp" line="74" />
+            <source>%1 项平台可能已经收到：请到平台侧核对，再到传输记录里选择。</source>
+            <translation>The platform may already have received %1 item(s): check on the platform side, then choose in the transfer records.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbresulttext.cpp" line="77" />
+            <source>VDB 上传完成：%1 项失败</source>
+            <translation>VDB upload finished: %1 failed</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbresulttext.cpp" line="81" />
+            <source>VDB 上传完成：%1 项待核对</source>
+            <translation>VDB upload finished: %1 to check</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbresulttext.cpp" line="84" />
+            <source>VDB 上传完成</source>
+            <translation>VDB upload finished</translation>
         </message>
     </context>
     <context>
@@ -66957,6 +67012,11 @@ Well-based suggestion: %1</translation>
             <source> · </source>
             <translation> · </translation>
         </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbexchangepanel.cpp" line="116" />
+            <source>传输记录 (%1)</source>
+            <translation>Transfer records (%1)</translation>
+        </message>
     </context>
     <context>
         <name>paleo::vdb::VdbExchangeWorkflow</name>
@@ -67057,6 +67117,771 @@ Well-based suggestion: %1</translation>
             <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="112" />
             <source>找不到导入版本</source>
             <translation>The imported version was not found</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="327" />
+            <source>提交结果未知，请在平台侧核对</source>
+            <translation>The submission outcome is unknown; check it on the platform</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="109" />
+            <source>没有时深</source>
+            <translation>No time-depth data</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="117" />
+            <source>时深表没有时间</source>
+            <translation>The time-depth table has no time</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="118" />
+            <source>时深表没有 MD</source>
+            <translation>The time-depth table has no MD</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="120" />
+            <source>时深表没有垂深，算不出海拔垂深</source>
+            <translation>The time-depth table has no TVD, so the subsea depth cannot be derived</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="121" />
+            <source>井没有补心海拔，算不出海拔垂深</source>
+            <translation>The well has no kelly bushing elevation, so the subsea depth cannot be derived</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="151" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="315" />
+            <source>缺经纬度：工程未设置大地参考或井位无坐标</source>
+            <translation>No longitude/latitude: the project has no georeference or the wellhead has no coordinates</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="168" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="294" />
+            <source>缺井位坐标</source>
+            <translation>No wellhead coordinates</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="170" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="297" />
+            <source>井位坐标的单位是 %1，一期只上传米制和经纬度</source>
+            <translation>The wellhead coordinates are in %1; phase 1 uploads metres and longitude/latitude only</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="175" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="302" />
+            <source>缺坐标系：工程没有设置坐标系，井位也没有声明来源坐标系</source>
+            <translation>No coordinate system: the project has none and the wellhead does not declare its source coordinate system</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="177" />
+            <source>井头</source>
+            <translation>Well header</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="178" />
+            <source>分层</source>
+            <translation>Stratigraphy</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="180" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="313" />
+            <source>没有分层</source>
+            <translation>No stratigraphy</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="185" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="332" />
+            <source>没有井斜</source>
+            <translation>No deviation survey</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="187" />
+            <source>井斜</source>
+            <translation>Deviation survey</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="188" />
+            <source>时深</source>
+            <translation>Time-depth</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="189" />
+            <source>测井</source>
+            <translation>Well logs</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="190" />
+            <source>没有测井</source>
+            <translation>No well logs</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="225" />
+            <source>井 %1：%2</source>
+            <translation>Well %1: %2</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="226" />
+            <source>工程里已经没有这口井</source>
+            <translation>This well is no longer in the project</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="243" />
+            <source>井 %1 分层：缺层底 MD（%2）</source>
+            <translation>Well %1 stratigraphy: bottom MD missing (%2)</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="266" />
+            <source>工程里没有井 %1</source>
+            <translation>The project has no well %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="283" />
+            <source>工程里没有这个测井文件</source>
+            <translation>This log file is no longer in the project</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="289" />
+            <source>测井的深度基准是 %1，不是 MD，一期不转 LAS</source>
+            <translation>The log's depth reference is %1, not MD; phase 1 does not convert it to LAS</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_prefill.cpp" line="348" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="253" />
+            <source>不支持上传的数据集 %1</source>
+            <translation>Dataset %1 cannot be uploaded</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="184" />
+            <source>无法复制测井文件 %1</source>
+            <translation>Cannot copy the log file %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="258" />
+            <source>没有可上传的记录</source>
+            <translation>There are no records to upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="329" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="852" />
+            <source>VDB 上传</source>
+            <translation>VDB upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="334" />
+            <source>无法创建 VDB 出站目录</source>
+            <translation>Cannot create the VDB outbound directory</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="559" />
+            <source>上传 %1</source>
+            <translation>Uploading %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="565" />
+            <source>出站文件已不在，请从上传页重新添加</source>
+            <translation>The outbound file is gone; add the data again on the upload page</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="573" />
+            <source>一期不支持超过 4 GB 的文件：%1</source>
+            <translation>Files over 4 GB are not supported in phase 1: %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="613" />
+            <source>平台没有授权上传 %1</source>
+            <translation>The platform has not authorized uploading %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="685" />
+            <source>平台已受理，但没拿到转换结果（重试只重新查询）：%1</source>
+            <translation>The platform accepted the submission but the conversion result was not received (retry only queries again): %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="728" />
+            <source>平台转换失败</source>
+            <translation>The platform's conversion failed</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="835" />
+            <source>没有可以继续的上传记录</source>
+            <translation>There are no upload records to continue</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="328" />
+            <source>无法创建临时目录</source>
+            <translation>Cannot create the temporary directory</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_upload.cpp" line="337" />
+            <source>没有可预览的内容</source>
+            <translation>Nothing to preview</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbPreviewDialog</name>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbpreviewdialog.cpp" line="17" />
+            <source>预览将上传的文件</source>
+            <translation>Preview the file to upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbpreviewdialog.cpp" line="37" />
+            <source>关闭</source>
+            <translation>Close</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbpreviewdialog.cpp" line="46" />
+            <source>%1 的开头（上传的就是这份文件）：</source>
+            <translation>Start of %1 (this is the file that will be uploaded):</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbpreviewdialog.cpp" line="47" />
+            <source>%1 的文件生成不出来：%2</source>
+            <translation>The file for %1 cannot be generated: %2</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbProjectPicker</name>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="26" />
+            <source>从项目添加</source>
+            <translation>Add from project</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="44" />
+            <source>搜索井名</source>
+            <translation>Search wells</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="50" />
+            <source>数据</source>
+            <translation>Data</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="50" />
+            <source>说明</source>
+            <translation>Notes</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="60" />
+            <source>取消</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="61" />
+            <source>添加</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="101" />
+            <source>可上传</source>
+            <translation>Uploadable</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbprojectpicker.cpp" line="115" />
+            <source>工程里没有可以上传的数据。</source>
+            <translation>The project has no data that can be uploaded.</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbReceiverDialog</name>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbreceiverdialog.cpp" line="35" />
+            <source>选择接收人</source>
+            <translation>Select recipients</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbreceiverdialog.cpp" line="43" />
+            <source>搜索用户名</source>
+            <translation>Search user names</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbreceiverdialog.cpp" line="54" />
+            <source>取消</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbreceiverdialog.cpp" line="55" />
+            <source>确定</source>
+            <translation>OK</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbTransferRecordsPage</name>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="64" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="78" />
+            <source>方向</source>
+            <translation>Direction</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="67" />
+            <source>全部</source>
+            <translation>All</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="68" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="192" />
+            <source>下载</source>
+            <translation>Download</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="69" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="192" />
+            <source>上传</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="78" />
+            <source>时间</source>
+            <translation>Time</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="78" />
+            <source>数据名称</source>
+            <translation>Data name</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="78" />
+            <source>数据集</source>
+            <translation>Dataset</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="78" />
+            <source>对象</source>
+            <translation>Object</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="79" />
+            <source>阶段</source>
+            <translation>Stage</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="79" />
+            <source>错误</source>
+            <translation>Error</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="79" />
+            <source>操作</source>
+            <translation>Actions</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="181" />
+            <source>还没有传输记录。下载或上传之后，这里会逐条列出。</source>
+            <translation>No transfer records yet. They will be listed here one by one after a download or upload.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="182" />
+            <source>没有打开的工程。</source>
+            <translation>No project is open.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="198" />
+            <source>井筒：%1</source>
+            <translation>Wellbore: %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="203" />
+            <source>错误类型：%1</source>
+            <translation>Error type: %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="222" />
+            <source>取消</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="223" />
+            <source>重试</source>
+            <translation>Retry</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="225" />
+            <source>重新查询</source>
+            <translation>Query again</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="228" />
+            <source>确认平台未收到，重新提交</source>
+            <translation>Platform did not receive it: resubmit</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="229" />
+            <source>确认平台已收到，标记完成</source>
+            <translation>Platform received it: mark complete</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="238" />
+            <source>确认平台已收到这条数据？</source>
+            <translation>Confirm that the platform received this data?</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="238" />
+            <source>确认平台没有收到这条数据？</source>
+            <translation>Confirm that the platform did not receive this data?</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="240" />
+            <source>确认之后这条记录记为上传成功，本地的暂存文件会清掉。请先在平台侧核对。</source>
+            <translation>After confirming, this record is marked as uploaded and the local staging file is removed. Check on the platform side first.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbtransferspage.cpp" line="241" />
+            <source>确认之后沿用原来的资源号和文件号重新提交。平台上如果其实已经有这一份，会出现重复，请先在平台侧核对。</source>
+            <translation>After confirming, it is resubmitted with the original resource and file numbers. If the platform already has this copy, a duplicate will appear; check on the platform side first.</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbUploadPage</name>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="85" />
+            <source>接收软件</source>
+            <translation>Receiving software</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="88" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="187" />
+            <source>常规回传</source>
+            <translation>Standard return</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="90" />
+            <source>接收人…</source>
+            <translation>Recipients…</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="111" />
+            <source>可上传的数据</source>
+            <translation>Data that can be uploaded</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="116" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="85" />
+            <source>数据集</source>
+            <translation>Dataset</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="116" />
+            <source>可上传</source>
+            <translation>Uploadable</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="228" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="420" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="424" />
+            <source>尚未连接平台</source>
+            <translation>Not connected to the platform</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="229" />
+            <source>平台未授权上传</source>
+            <translation>The platform has not authorized upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="230" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="419" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="423" />
+            <source>没有打开的工程</source>
+            <translation>No project is open</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="243" />
+            <source>本期暂不支持</source>
+            <translation>Not supported in this release</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="260" />
+            <source>只有直发给目标软件才需要选接收人</source>
+            <translation>Recipients are needed only for direct delivery to the target software</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="261" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="404" />
+            <source>正在传输，请等待当前这一趟结束</source>
+            <translation>A transfer is running; wait for this run to finish</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="263" />
+            <source>接收人：%1</source>
+            <translation>Recipients: %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="263" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="352" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="356" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="288" />
+            <source>、</source>
+            <translation>, </translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="326" />
+            <source>已上传 %1 项</source>
+            <translation>%1 uploaded</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="327" />
+            <source>失败 %1 项</source>
+            <translation>%1 failed</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="328" />
+            <source>%1 项待核对</source>
+            <translation>%1 to check</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="329" />
+            <source>%1 项平台已受理、结果待查询</source>
+            <translation>%1 accepted by the platform, result pending</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="330" />
+            <source>这一趟没有上传任何数据。</source>
+            <translation>Nothing was uploaded in this run.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="330" />
+            <source>，</source>
+            <translation>, </translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="330" />
+            <source>。</source>
+            <translation>.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="331" />
+            <source>清单已清空；没完成的在“传输记录”里重试或核对。</source>
+            <translation>The list has been cleared; retry or check unfinished items in “Transfer records”.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="351" />
+            <source>%1 %2</source>
+            <translation>%1 %2</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="352" />
+            <source>将上传 %1 项：%2。</source>
+            <translation>%1 item(s) will be uploaded: %2.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="354" />
+            <source>接收方式：常规回传。</source>
+            <translation>Delivery: standard return.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="355" />
+            <source>接收方式：直发给 %1，接收人：%2。</source>
+            <translation>Delivery: direct to %1, recipients: %2.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="357" />
+            <source>上传之后不能撤回。</source>
+            <translation>An upload cannot be undone.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage.cpp" line="358" />
+            <source>确认上传到 VDB</source>
+            <translation>Confirm upload to VDB</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="71" />
+            <source>待上传清单</source>
+            <translation>Upload list</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="75" />
+            <source>从项目添加</source>
+            <translation>Add from project</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="85" />
+            <source>数据名称</source>
+            <translation>Data name</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="85" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="144" />
+            <source>对象名称</source>
+            <translation>Object name</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="85" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="145" />
+            <source>井筒名</source>
+            <translation>Wellbore</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="85" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="146" />
+            <source>工区</source>
+            <translation>Work area</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="86" />
+            <source>大小</source>
+            <translation>Size</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="86" />
+            <source>状态</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="130" />
+            <source>不改</source>
+            <translation>Unchanged</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="131" />
+            <source>界</source>
+            <translation>Erathem</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="132" />
+            <source>系</source>
+            <translation>System</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="133" />
+            <source>统</source>
+            <translation>Series</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="134" />
+            <source>组</source>
+            <translation>Formation</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="135" />
+            <source>段</source>
+            <translation>Member</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="136" />
+            <source>亚段</source>
+            <translation>Submember</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="138" />
+            <source>应用到选中行</source>
+            <translation>Apply to selected rows</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="147" />
+            <source>层底 MD</source>
+            <translation>Bottom MD</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="148" />
+            <source>地层级别</source>
+            <translation>Stratigraphic rank</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="183" />
+            <source>移除选中</source>
+            <translation>Remove selected</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="185" />
+            <source>预览文件</source>
+            <translation>Preview file</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="187" />
+            <source>提交</source>
+            <translation>Submit</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="270" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="287" />
+            <source>缺层底 MD</source>
+            <translation>Bottom MD missing</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="278" />
+            <source>待上传</source>
+            <translation>Pending upload</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="288" />
+            <source>缺层底 MD：%1</source>
+            <translation>Bottom MD missing: %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="306" />
+            <source>请先在清单里选中一行</source>
+            <translation>Select a row in the list first</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="348" />
+            <source>只有分层需要补填层底 MD 和地层级别</source>
+            <translation>Only stratigraphy needs the bottom MD and stratigraphic rank</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="358" />
+            <source>把上面的值写到选中的这一行（回车也一样）</source>
+            <translation>Write the values above to the selected row (Enter does the same)</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="359" />
+            <source>把上面填了的项写到选中的每一行，空着的项不改</source>
+            <translation>Write the filled-in values to every selected row; empty ones are left unchanged</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="409" />
+            <source>%1：%2</source>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="413" />
+            <source>；</source>
+            <translation>; </translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="416" />
+            <source>共 %1 项</source>
+            <translation>%1 item(s)</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="426" />
+            <source>请先从项目添加要上传的数据</source>
+            <translation>Add the data to upload from the project first</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="428" />
+            <source>直发给目标软件要选接收人</source>
+            <translation>Direct delivery to the target software needs recipients</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="433" />
+            <source>请先在清单里选中要移除的行</source>
+            <translation>Select the rows to remove in the list first</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="436" />
+            <source>看这一条将生成的文件（JSON 或 LAS）的开头</source>
+            <translation>See the start of the file this item will generate (JSON or LAS)</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="437" />
+            <source>选中一条后可以预览它将生成的文件</source>
+            <translation>Select one item to preview the file it will generate</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="439" />
+            <source>没有打开的工程。</source>
+            <translation>No project is open.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="440" />
+            <source>尚未连接平台。请先在上方连接设置中验证平台和本机代理。</source>
+            <translation>Not connected to the platform. Verify the platform and the local proxy in the connection settings above first.</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/ui/vdb/vdbuploadpage_list.cpp" line="441" />
+            <source>清单是空的。点“从项目添加”选择要上传的数据。</source>
+            <translation>The list is empty. Click “Add from project” to choose the data to upload.</translation>
         </message>
     </context>
 </TS>

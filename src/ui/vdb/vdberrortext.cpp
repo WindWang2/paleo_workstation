@@ -61,4 +61,14 @@ QString vdbEnvironmentName(const QUrl &baseUrl) {
   if (host.isEmpty()) return QCoreApplication::translate("VdbErrorText", "未配置平台");
   return host;
 }
+
+QString vdbUploadDatasetName(const QString &typeCode) {
+  const char *text = nullptr;
+  if (typeCode == QLatin1String("VDB_1")) text = QT_TRANSLATE_NOOP("VdbErrorText", "井头");
+  else if (typeCode == QLatin1String("VDB_3")) text = QT_TRANSLATE_NOOP("VdbErrorText", "分层");
+  else if (typeCode == QLatin1String("VDB_4")) text = QT_TRANSLATE_NOOP("VdbErrorText", "井斜");
+  else if (typeCode == QLatin1String("VDB_16")) text = QT_TRANSLATE_NOOP("VdbErrorText", "时深");
+  else if (typeCode == QLatin1String("VDB_5")) text = QT_TRANSLATE_NOOP("VdbErrorText", "测井");
+  return text ? QCoreApplication::translate("VdbErrorText", text) : typeCode;
+}
 }

@@ -33,16 +33,25 @@ VdbError VdbExchangeWorkflow::catalogCoordinateSystems(VdbGateway &gateway, QVec
   return gateway.coordinateSystems(true, 1, 100, {}, out);
 }
 
+VdbError VdbExchangeWorkflow::catalogRelatedSoftware(VdbGateway &gateway, QVector<VdbChoice> *out) {
+  return gateway.relatedSoftware(out);
+}
+
+VdbError VdbExchangeWorkflow::catalogReceivers(VdbGateway &gateway, QStringList *out) {
+  return gateway.receivers(out);
+}
+
 VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                                   VdbCatalogSnapshot *snapshot) {
   VdbError error = catalogIdentity(gateway, settings, snapshot);
-  QVector<VdbDataset> uploadDatasets;
   if (!error.has()) error = catalogDatasets(gateway, false, snapshot->lastSelection.package, &snapshot->datasets);
-  if (!error.has()) error = catalogDatasets(gateway, true, snapshot->lastSelection.package, &uploadDatasets);
+  // 上传侧的目录也留在快照里：上传页左栏的名字、授权情况都看它。
+  if (!error.has())
+    error = catalogDatasets(gateway, true, snapshot->lastSelection.package, &snapshot->uploadDatasets);
   QStringList bots;
   for (const auto &dataset : snapshot->datasets)
     if (!dataset.bot.isEmpty() && !bots.contains(dataset.bot)) bots.append(dataset.bot);
-  for (const auto &dataset : uploadDatasets)
+  for (const auto &dataset : snapshot->uploadDatasets)
     if (!dataset.bot.isEmpty() && !bots.contains(dataset.bot)) bots.append(dataset.bot);
   QSet<QString> seenObjects;
   for (const auto &bot : bots) {
@@ -57,7 +66,16 @@ VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const Vdb
     }
   }
   if (!error.has()) error = catalogCoordinateSystems(gateway, &snapshot->coordinateSystems);
-  return error;
+  if (error.has()) return error;
+  // 上传页头的两份名单拿不到不算目录失败（下载不靠它们）：原因记在快照里，由上传页照实说。
+  error = catalogRelatedSoftware(gateway, &snapshot->relatedSoftware);
+  if (!error.has()) error = catalogReceivers(gateway, &snapshot->receivers);
+  if (error.has()) {
+    snapshot->directDeliveryError = error;
+    snapshot->relatedSoftware.clear();
+    snapshot->receivers.clear();
+  }
+  return {};
 }
 
 qint64 VdbExchangeWorkflow::applySettings(const VdbConnectionSettings &settings, bool save,

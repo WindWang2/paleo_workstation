@@ -2,6 +2,7 @@
 #include "vdbtransferstore.h"
 
 #include <QDebug>
+#include <QJsonArray>
 #include <QJsonObject>
 
 #include <array>
@@ -106,6 +107,12 @@ QJsonObject vdbTransferToJson(const VdbTransferRecord &record)
   json.insert(QStringLiteral("crs"), record.crs);
   json.insert(QStringLiteral("uploadLogId"), record.uploadLogId);
   json.insert(QStringLiteral("conversionLogId"), record.conversionLogId);
+  // 可选字段：PR-D 之前的记录文件里没有它。
+  if (!record.submitLogIds.isEmpty()) {
+    QJsonArray logs;
+    for (const QString &log : record.submitLogIds) logs.append(log);
+    json.insert(QStringLiteral("submitLogIds"), logs);
+  }
   json.insert(QStringLiteral("resourceId"), record.resourceId);
   json.insert(QStringLiteral("fileId"), record.fileId);
   json.insert(QStringLiteral("sha256"), record.sha256);
@@ -158,6 +165,21 @@ VdbTransferRecord vdbTransferFromJson(const QJsonObject &json, bool *ok)
   record.crs = json.value(QStringLiteral("crs")).toString();
   record.uploadLogId = json.value(QStringLiteral("uploadLogId")).toString();
   record.conversionLogId = json.value(QStringLiteral("conversionLogId")).toString();
+  record.submitLogIds.clear();
+  if (json.contains(QStringLiteral("submitLogIds"))) {
+    const QJsonValue value = json.value(QStringLiteral("submitLogIds"));
+    if (!value.isArray()) {
+      if (ok) *ok = false;
+      return {};
+    }
+    for (const QJsonValue &log : value.toArray()) {
+      if (!log.isString() || log.toString().isEmpty()) {
+        if (ok) *ok = false;
+        return {};
+      }
+      record.submitLogIds.append(log.toString());
+    }
+  }
   record.resourceId = json.value(QStringLiteral("resourceId")).toString();
   record.fileId = json.value(QStringLiteral("fileId")).toString();
   record.sha256 = json.value(QStringLiteral("sha256")).toString();

@@ -2,6 +2,7 @@
 #include "vdbdownloadpage.h"
 #include "../paleotheme.h"
 #include "vdberrortext.h"
+#include "vdbwidgets.h"
 
 #include <QAbstractItemView>
 #include <QComboBox>
@@ -9,6 +10,7 @@
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QHideEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QProgressBar>
@@ -59,22 +61,6 @@ VdbTransferStage stageOf(const VdbDownloadResult &result) {
   case VdbDownloadOutcome::Failed: return VdbTransferStage::Failed;
   }
   return VdbTransferStage::Failed;
-}
-
-void markPrimaryButton(QPushButton *button) {
-  button->setDefault(true);
-  button->setAutoDefault(true);
-  PaleoTheme::applyThemedStyleSheet(button, [] {
-    const auto &t = PaleoTheme::tokens();
-    return PaleoTheme::metricStyleSheet(QStringLiteral(
-               "QPushButton { background: %1; color: %2; border: 1px solid %1;"
-               " border-radius: {rounded.sm}px; padding: {spacing.xs}px {spacing.md}px; font-weight: 600; }"
-               "QPushButton:hover { background: %3; border-color: %3; }"
-               "QPushButton:disabled { background: %4; color: %5; border-color: %4; }"))
-        .arg(t.primary.name().toUpper(), t.onPrimary.name().toUpper(),
-             t.primaryHover.name().toUpper(), t.surfaceAltRaised.name().toUpper(),
-             t.textDisabled.name().toUpper()) + PaleoTheme::focusRingStyleSheet();
-  });
 }
 
 } // namespace
@@ -190,7 +176,7 @@ QWidget *VdbDownloadPage::buildResults() {
   m_empty->setWordWrap(true);
   PaleoTheme::applyThemedStyleSheet(m_empty, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   emptyLayout->addStretch(1);
-  emptyLayout->addWidget(m_empty, 0, Qt::AlignCenter);
+  emptyLayout->addWidget(m_empty); // 不给对齐标志（同传输记录页）：带对齐的条目只拿一行的高度，折出来的行会被裁
   emptyLayout->addStretch(1);
   m_content->addWidget(m_resources);
   m_content->addWidget(emptyPage);
@@ -255,7 +241,7 @@ QWidget *VdbDownloadPage::buildResults() {
   m_invert->setObjectName(QStringLiteral("vdbInvertSelection"));
   m_download = new QPushButton(tr("下载并导入"), m_buttonRow);
   m_download->setObjectName(QStringLiteral("vdbDownloadButton"));
-  markPrimaryButton(m_download);
+  vdbMarkPrimaryButton(m_download);
   buttonRow->addWidget(m_selectAll);
   buttonRow->addWidget(m_invert);
   buttonRow->addWidget(m_download);
@@ -297,8 +283,19 @@ bool VdbDownloadPage::eventFilter(QObject *watched, QEvent *event) {
 void VdbDownloadPage::reflow() {
   // 没有工程时面板是右侧的普通停靠栏，只有三百多像素宽；放不下三栏就上下排（DESIGN.md：窄处重排、
   // 不横向截断）。并排时页面自己的最小宽度有九百多，所以判的是可用宽度，不是页面宽度。
-  const bool stacked = (m_scrollHost ? m_scrollHost->width() : width()) < kStackedBelowWidth;
+  const bool stacked = vdbAvailableWidth(this, m_scrollHost) < kStackedBelowWidth;
   if (stacked == m_stacked) return;
+  relayout(stacked);
+}
+
+// 藏起来之前回到上下排：切到这一页时外层先按它现有的最小尺寸把窗口摆好，之后才轮到 showEvent——带着并排时
+// 的最小宽度进来，窗口会先被撑宽一次，缩不回去。
+void VdbDownloadPage::hideEvent(QHideEvent *event) {
+  QWidget::hideEvent(event);
+  if (!m_stacked) relayout(true);
+}
+
+void VdbDownloadPage::relayout(bool stacked) {
   m_stacked = stacked;
   m_grid->removeWidget(m_datasetColumn);
   m_grid->removeWidget(m_results);
@@ -325,7 +322,13 @@ void VdbDownloadPage::reflow() {
   }
   m_grid->invalidate();
   m_actionLines->invalidate();
-  updateGeometry();
+  // 资源清单里挪了按钮行、页面这层也变了：各块自己那层布局缓存着最小尺寸，得先作废；再让每一块告诉外层
+  // 自己变了——外层只认这一声，少了哪一声都会按旧的缓存摆窗口（切到这一页时它先于 showEvent 摆）。
+  for (QLayout *block : QList<QLayout *>{m_results->layout(), layout()}) {
+    if (!block) continue;
+    block->invalidate();
+    block->parentWidget()->updateGeometry();
+  }
 }
 
 void VdbDownloadPage::setResources(const QVector<VdbResource> &resources, qint64 total) {

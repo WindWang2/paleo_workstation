@@ -1474,6 +1474,8 @@
     },
     "paleo_ui_vdb": {
       "sources": [
+        "src/ui/vdb/vdbconfirm.cpp",
+        "src/ui/vdb/vdbconfirm.h",
         "src/ui/vdb/vdbconnectiondialog.cpp",
         "src/ui/vdb/vdbconnectiondialog.h",
         "src/ui/vdb/vdbdownloadpage.cpp",
@@ -1485,12 +1487,26 @@
         "src/ui/vdb/vdbexchangepanel.h",
         "src/ui/vdb/vdbpanelwiring.cpp",
         "src/ui/vdb/vdbpanelwiring.h",
+        "src/ui/vdb/vdbpreviewdialog.cpp",
+        "src/ui/vdb/vdbpreviewdialog.h",
+        "src/ui/vdb/vdbprojectpicker.cpp",
+        "src/ui/vdb/vdbprojectpicker.h",
+        "src/ui/vdb/vdbreceiverdialog.cpp",
+        "src/ui/vdb/vdbreceiverdialog.h",
         "src/ui/vdb/vdbresulttext.cpp",
-        "src/ui/vdb/vdbresulttext.h"
+        "src/ui/vdb/vdbresulttext.h",
+        "src/ui/vdb/vdbtransferspage.cpp",
+        "src/ui/vdb/vdbtransferspage.h",
+        "src/ui/vdb/vdbuploadpage.cpp",
+        "src/ui/vdb/vdbuploadpage.h",
+        "src/ui/vdb/vdbuploadpage_list.cpp",
+        "src/ui/vdb/vdbwidgets.cpp",
+        "src/ui/vdb/vdbwidgets.h"
       ],
       "links": [
         "Qt6::Widgets",
         "paleo_domain",
+        "paleo_ui_notify",
         "paleo_ui_theme",
         "paleo_workflow_vdb"
       ]
@@ -1893,7 +1909,9 @@
         "src/workflow/vdbexchangeworkflow.h",
         "src/workflow/vdbexchangeworkflow_catalog.cpp",
         "src/workflow/vdbexchangeworkflow_download.cpp",
-        "src/workflow/vdbexchangeworkflow_import.cpp"
+        "src/workflow/vdbexchangeworkflow_import.cpp",
+        "src/workflow/vdbexchangeworkflow_prefill.cpp",
+        "src/workflow/vdbexchangeworkflow_upload.cpp"
       ],
       "links": [
         "Qt6::Core",

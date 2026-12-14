@@ -2,6 +2,8 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -61,6 +63,29 @@ bool wellHeadRows(const QVector<VdbWireRecord> &records, QVector<WellHeadRow> *r
 bool stratigraphyRows(const QVector<VdbWireRecord> &records, QVector<StratigraphyRow> *rows, QStringList *rejected);
 bool surveyRows(const QVector<VdbWireRecord> &records, QVector<SurveyStation> *stations, QStringList *rejected);
 bool timeDepthRows(const QVector<VdbWireRecord> &records, QVector<TimeDepthRow> *rows, QStringList *rejected);
+
+// ---- 上传方向：Paleo 行 → 线格式记录 ----
+// missing 收下不能上传的原因（“第 2 层：缺层底 MD”）；序号是行在输入里的位置（1 起）。有任何缺失就
+// 不生成那条记录，不让半条数据出门。没有 has 标志的数值（层顶、层底、测斜三列、TWT、TVDSS）里 NaN 就是
+// “没有”。数值按字段目录的精度取整后再交出去：编解码器按小数位拒收。每次调用先清空 missing。
+// longitude / latitude 是必填，调用方负责先算好再传进来；NaN 或没给都算没有，不拿别的井的顶替。
+// projectCrs 是工程坐标系编码，写进 Horizontal_coordinate_system；行自己声明了坐标系时以行为准。
+// geographic 行的 X/Y 是经纬度而不是投影坐标：这种行不写 X/Y、井底和坐标系。
+QVector<VdbWireRecord> wellHeadRecords(const QVector<WellHeadRow> &rows, const QString &projectCrs,
+                                       const QVector<QPair<double, double>> &lonLat, QStringList *missing);
+QVector<VdbWireRecord> stratigraphyRecords(const QVector<StratigraphyRow> &rows,
+                                           const QHash<QString, QPair<double, double>> &lonLatByWell,
+                                           QStringList *missing);
+// VDB_4 的 Wellbore_Name 是必填且编解码器不会自动补，所以要传井筒名。VDB_16 的可省：给了才写。
+QVector<VdbWireRecord> surveyRecords(const QString &well, const QString &wellbore,
+                                     const QVector<SurveyStation> &stations, QStringList *missing);
+QVector<VdbWireRecord> timeDepthRecords(const QString &well, const QString &wellbore,
+                                        const QVector<TimeDepthRow> &rows, QStringList *missing);
+
+// 层底预填（设计 §6.3）：bottomMd 有限的算显式层底，不动；NaN 的取同井其下最近一个层顶的 MD
+// （层顶严格更深才算“其下”）；都取不到留 NaN。Paleo 的分层没有显式层底界，所以实际上只有第二条。
+// 返回 false = 还有层没补上层底，要靠用户在清单里补填。
+bool prefillBottomMd(QVector<StratigraphyRow> *rows);
 
 // 与现有解析器列契约一致的文本。文件名后缀必须是 .dat（井位表）。
 QByteArray wellHeadTable(const QVector<WellHeadRow> &rows);

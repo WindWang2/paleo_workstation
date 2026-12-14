@@ -26,7 +26,10 @@ bool settle(VdbTransferRecord &record)
   } else if (record.direction == VdbDirection::Upload) {
     if (record.stage == VdbTransferStage::Uploading)
       record.stage = VdbTransferStage::PendingUpload;
-    else if (record.stage == VdbTransferStage::Submitting)
+    // 提交中而没有日志号，才无法确认平台是否收到（设计 §7）。手里有日志号就是已受理的证据：保持
+    // 原阶段，重试时按日志号重新轮询。
+    else if (record.stage == VdbTransferStage::Submitting && record.conversionLogId.isEmpty() &&
+             record.submitLogIds.isEmpty())
       record.stage = VdbTransferStage::NeedsReview;
   }
   if (record.stage == previous) return false;

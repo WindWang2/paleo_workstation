@@ -28,8 +28,10 @@ void bindProject(AppContext *ctx, paleo::vdb::VdbExchangeWorkflow *workflow) {
   const auto &georeference = ctx->projectSvc()->georeference();
   const QString projectCrs =
       georeference && georeference->kind == QLatin1String("crs") ? georeference->sourceCrs : QString();
+  // 大地参考本身也交给编排：井位带不带算好的经纬度，看导入时工程有没有大地参考——先下载进一个还没有
+  // 大地参考的工程、之后工程才收养坐标系的井就没有，上传要把 X、Y 正算成经纬度只能靠它。
   workflow->setProject(ctx->projectData(), catalog, georeference && georeference->isComplete(), projectCrs,
-                       ctx->projectSvc()->sessionId());
+                       ctx->projectSvc()->sessionId(), georeference ? &*georeference : nullptr);
 }
 
 // 工程开合（设计 §14 U4）：打开工程后打开传输记录存储、把工程门面和目录交给编排；关之前让编排

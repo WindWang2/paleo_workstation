@@ -13,6 +13,7 @@
 #include <QFile>
 #include <QMetaType>
 #include <QScopeGuard>
+#include <QSet>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QThread>
@@ -101,6 +102,10 @@ public:
   QStringList capturedPaths; // 攥住导入时收到的文件路径（看暂存表里到底是什么）
   QMap<QString, QVariantMap> capturedMappings; // 攥住交给导入器的表映射（井头表的坐标系）
   QByteArray logBytes;       // 给测井文件换个内容（LAS 头里的井名等）；空 = 夹具默认的那份
+  QSet<QString> logResources{QStringLiteral("r5")}; // 哪些资源的文件是 LAS，其余写一段占位内容
+  QVector<VdbChoice> relatedSoftware{{"rec-1", "REC", "目标软件"}}; // 可直发的目标软件（假平台给的）
+  QStringList receivers{"zhang.san", "li.si"};                      // 接收人用户名
+  VdbError relatedSoftwareError, receiversError;
   QPointer<PaleoTask> activeTask;
   VdbConnectionSettings gatewaySettings() const { return gateway.settings(); }
   void setGatewaySettings(const VdbConnectionSettings &settings) { gateway.applySettings(settings); }
@@ -163,7 +168,9 @@ protected:
     const QString id = fileId.mid(5);
     QFile file(destination);
     if (!file.open(QIODevice::WriteOnly)) return {VdbErrorKind::LocalFile, file.errorString()};
-    const QByteArray bytes = id == "r5" ? (logBytes.isEmpty() ? las() : logBytes) : QByteArray("payload");
+    // 测井资源拿到的是 LAS（夹具默认那份，或 logBytes）；上传测试给第二口井的测井另编了号。
+    const QByteArray bytes = logResources.contains(id) ? (logBytes.isEmpty() ? las() : logBytes)
+                                                       : QByteArray("payload");
     if (file.write(bytes) != bytes.size()) return {VdbErrorKind::LocalFile, file.errorString()};
     receipt->bytes = bytes.size(); receipt->sha256 = "sha-" + id;
     pathResource.insert(destination, id);
@@ -195,6 +202,15 @@ protected:
     out->clear();
     return {};
   }
+  // 上传页头的两份名单（PR-D Task 4）：可直发的目标软件、接收人用户名。
+  VdbError catalogRelatedSoftware(VdbGateway &, QVector<VdbChoice> *out) override {
+    *out = relatedSoftware;
+    return relatedSoftwareError;
+  }
+  VdbError catalogReceivers(VdbGateway &, QStringList *out) override {
+    *out = receivers;
+    return receiversError;
+  }
   void importFiles(PaleoTask *task, const QStringList &paths, const QMap<QString, QString> &overrides,
                    const QMap<QString, QVariantMap> &tableMappings, const std::function<bool()> &guard,
                    const FolderRowResultSink &done) override {
@@ -208,20 +224,23 @@ private:
   VdbGateway gateway;
   qint64 nextJobId = 1000000;
 };
-struct Harness {
+// Workflow 是 FakeWorkflow 或它的子类（上传用例在上传测试文件里派生一个带假平台的）。
+template <class Workflow = FakeWorkflow>
+struct BasicHarness {
   ImportProject project;
   PaleoTaskService tasks;
   VdbEngine engine;
   VdbTransferStore store;
   ProjectDataFacade facade;
   FolderImportWorkflow importer;
-  FakeWorkflow workflow;
-  Harness() : importer(&project.service, &tasks), workflow(&engine, &importer, &tasks, &store) {
+  Workflow workflow;
+  BasicHarness() : importer(&project.service, &tasks), workflow(&engine, &importer, &tasks, &store) {
     facade.setCatalog(project.service.catalog(), project.directory.path());
     workflow.setProject(&facade, project.service.catalog());
     store.open(project.service.catalog(), nullptr);
   }
 };
+using Harness = BasicHarness<FakeWorkflow>;
 QVector<VdbDownloadResult> run(FakeWorkflow &workflow, const VdbDownloadRequest &request) {
   QSignalSpy finished(&workflow, &VdbExchangeWorkflow::downloadFinished);
   workflow.downloadAndImport(request);

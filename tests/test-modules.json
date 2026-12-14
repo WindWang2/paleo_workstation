@@ -607,7 +607,9 @@
   "ui_vdb": [
     "tst_vdbdownloadpage",
     "tst_vdbpanel",
-    "tst_vdbpanelwiring"
+    "tst_vdbpanelwiring",
+    "tst_vdbuploadpage",
+    "tst_vdbuploadwiring"
   ],
   "ui_wellsection": [
     "tst_wellsection_imagetrack",
@@ -799,6 +801,7 @@
   "workflow_vdb": [
     "tst_vdbexchangeworkflow",
     "tst_vdbexchangeworkflow_catalog",
-    "tst_vdbexchangeworkflow_lifecycle"
+    "tst_vdbexchangeworkflow_lifecycle",
+    "tst_vdbexchangeworkflow_upload"
   ]
 }

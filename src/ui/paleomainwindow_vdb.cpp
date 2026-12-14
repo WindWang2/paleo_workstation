@@ -1,6 +1,6 @@
 // 层：视图
 // paleomainwindow_vdb — VDB 数据交换的壳接线（设计 §4.7）：面板 dock、命令绑定、功能区入口、一轮
-// 下载的结果通知和结果行的“定位”。入口另起成员函数挂，不写进行数已冻结的 attachWorkflows
+// 下载、上传的结果通知和结果行的“定位”。入口另起成员函数挂，不写进行数已冻结的 attachWorkflows
 // （paleomainwindow_attach.cpp）、attachWellSection 和 buildRibbonPanels（ribbonpanels.cpp）。
 #include "paleomainwindow.h"
 
@@ -36,10 +36,17 @@ void PaleoMainWindow::attachVdbExchange(paleo::vdb::VdbExchangeWorkflow *workflo
               [this] { return m_vdbPanel ? QString() : tr("VDB 数据交换不可用"); });
   connect(m_vdbPanel, &paleo::vdb::VdbExchangePanel::settingsRequested, this,
           [workflow, this] { openVdbConnectionDialog(workflow, this); });
-  // 面板 ⇄ 编排的接线（Task 5b）。宿主要做的两件事在这里接：结果通知、定位到数据列表。
+  // 面板 ⇄ 编排的接线（Task 5b）。宿主要做的事在这里接：下载、上传的结果通知，定位到数据列表。
   paleo::vdb::VdbPanelHost host;
   host.finished = [this](const QVector<paleo::vdb::VdbDownloadResult> &results) { showVdbResults(results); };
   host.locate = [this](const QString &assetId) { locateVdbAsset(assetId); };
+  // 一趟上传结束（设计 §5.7）：有失败或待核对的走警告并逐项点名；其余走状态栏；只有已取消的不弹。
+  // 不需要主窗的状态，所以不另开成员函数。
+  host.uploaded = [this](const QVector<paleo::vdb::VdbUploadResult> &results) {
+    const auto notice = paleo::vdb::vdbUploadNotice(results);
+    if (notice.level == 2) PaleoNotify::warning(this, notice.title, notice.text);
+    else if (notice.level == 1) PaleoNotify::information(this, notice.title, notice.text);
+  };
   paleo::vdb::connectVdbPanel(m_vdbPanel, workflow, host);
 }
 

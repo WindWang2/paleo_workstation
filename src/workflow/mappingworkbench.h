@@ -1,6 +1,7 @@
 // 层：功能
 #pragma once
 #include "constraintimport.h"
+#include "mappingeditingversionservice.h"
 #include "../domain/facieshierarchy.h"
 #include "../domain/stratigraphicunit.h"
 #include "../ai/remotepredictionservice.h"
@@ -213,7 +214,9 @@ public:
   // Actual buffer or unregistered feature changes; an empty edit session is not a change.
   bool hasUnpublishedChanges(const QString &id) const;
   bool checkEditingTopology(const QString &id, QString *error);
-  enum class EditSaveStage { Idle, Registration, WellSync };
+  // #978 批 5：状态机事实源在 MappingEditingVersionService；别名保持
+  // 既有公共 API（MappingWorkbench::EditSaveStage::WellSync）源码兼容。
+  using EditSaveStage = MappingEditingVersionService::EditSaveStage;
   EditSaveStage pendingEditSave(const QString &draftId) const;
   bool saveEditingVersion(const QString &draftId, QString *error);
   // 编辑副本创建过程及保存版本后的上图保持视图；主动显示图件仍缩放定位。
@@ -449,6 +452,7 @@ private:
   void wireConstraintImportJob();
   void wireImpactAnalyzer();
   void wireComposeService();
+  void wireEditingVersionService();
   bool publishConstraintImport(const QString &horizon, const QString &inputPath,
                                const QString &sourcePath,
                                const QVector<paleo::ImportedConstraintRecord> &records,
@@ -550,11 +554,12 @@ private:
   // 人工修订：只更新维护的优势相，不动「预测优势相」。
   bool reserveEditSave(const QString &id, QString *newToken) const;
   void discardEditSaveReservation(const QString &id, const QString &token) const;
-  bool isWorkingLayerEditing(const QString &id) const;
   QString committedWorkingRevision(const QString &id) const;
   bool registerEditingVersion(const QString &id, const QString &token, QString *error);
   bool syncSavedWellAttributes(const CatalogVersion &version, QString *error);
-  QSet<QString> m_savingDrafts;
+  // 编辑版本组件的类型擦除查询口；实现在既有 Qgs 债面 TU，组件本身不命名
+  // QgsVectorLayer/MappingFeatureIdentity::Observer。
+  MappingEditingVersionService::WorkingLayerState editingVersionLayerState(const QString &id) const;
   QVariantList wellFormationUpdates(const QVariantList &points,
                                     const QVariantList &schema, bool predicted,
                                     const QString &method = {},
@@ -614,6 +619,9 @@ private:
   // 综合编图作业子系统（#978 批 4）：ComposeJob、单任务槽与工程 generation
   // 归组件；record/转面/输入图层快照经窄 hook 注入，公共 API 原样 façade。
   std::unique_ptr<MappingComposeService> m_composeService;
+  // 编辑版本保存/恢复子系统（#978 批 5）：EditSaveJournal 两阶段状态机与
+  // 保存重入互斥归组件；Qgs 工作图层能力经类型擦除 hook 注入。
+  std::unique_ptr<MappingEditingVersionService> m_editingVersionService;
   mutable QVariantList m_productsCache;
   bool m_preserveEditingView = false; // 覆盖一次编辑副本创建中的全部同步上图通知。
   MappingExplanationService *m_explanationSvc = nullptr;

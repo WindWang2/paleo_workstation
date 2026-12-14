@@ -11,15 +11,12 @@
 #include "../services/faciesdisplaysettings.h"
 #include "mapversionvalidation_internal.h"
 #include "../algorithms/faciesmapping/formationdominance.h"
-#include "../catalog/purgelease.h"
 #include "../catalog/catalogversionunit.h"
 #include "../domain/faciescatalog.h"
 #include "../domain/faciestaxonomy.h"
 #include "../domain/interpretationevidence.h"
 #include "../domain/mappinghorizons.h"
 #include "../domain/singlefactorrequest.h"
-#include "../metadata/constraintstore.h"
-#include "../io/lasparser.h"
 #include "../services/wellreadiness.h"
 #include "../qgis/facieshierarchyrenderer.h"
 #include "../qgis/faciespartitioneditor.h"
@@ -253,6 +250,9 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   cancelPrediction();
   // 综合编图的在飞取消与代次作废由组件 bind 按旧 inline runner 同序收口。
   m_composeService->bind(catalog, dir);
+  // 编辑版本保存是同步状态机；切换工程后后续 reserve/resume 一律按新
+  // projectDir/catalog 解释 EditSaveJournal，不沿用旧工程目录。
+  m_editingVersionService->bind(catalog, dir);
   cancelPolygonize(); // 旧工程的转面结果由 commit 会话守卫丢弃
   // 影响分析/版本对比的在飞取消与代次作废由组件 bind 按旧 inline runner 同序收口。
   m_impactAnalyzer->bind(catalog, dir);

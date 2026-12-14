@@ -108,6 +108,10 @@
 # façade 移至 mappingworkbench_impactadapter.cpp；mappingworkbench_impact.cpp file 1400→699、
 # recomputePlan 拆出保护计数 helper 后回到 200 行阈值内，file/fn:recomputePlan 条目删行
 #（fn:computeImpactWith 仍为既有 241 冻结值）。
+# 2026-12-14 #978 批 5：编辑版本保存/恢复状态机提取至 mappingeditingversionservice.cpp；
+# checkEditingTopology 归位编辑生命周期 TU 并清掉 evidence review 的残留 include，
+# mappingevidencereview.cpp file 1308→1305（只下调）；mappingworkbench.cpp file 1361 净零
+#（bind 调用行由删除 purgelease/constraintstore/lasparser 三条残留 include 抵消）。
 src/ui/correlation/petrophyspanel.cpp:fn:buildUi:220
 src/ui/crossplot/crossplotpanel.cpp:fn:CrossplotPanel:239
 src/ui/datapreview/datapreviewtabgeojson.cpp:fn:buildGeoJsonContent:407
@@ -390,7 +394,7 @@ src/workflow/geologicalexport.cpp:long:3
 src/workflow/geostatatomoperation.cpp:fn:capture:224
 src/workflow/horizonbatchexport.cpp:fn:startAsync:235
 src/workflow/inversionworkflow.cpp:fn:computeInversionJob:228
-src/workflow/mappingevidencereview.cpp:file:1308
+src/workflow/mappingevidencereview.cpp:file:1305
 src/workflow/mappingevidencereview.cpp:long:1
 src/workflow/mappingworkbench.cpp:file:1361
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238

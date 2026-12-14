@@ -276,9 +276,17 @@ QString MappingWorkbench::committedWorkingRevision(const QString &id) const {
   return committed.isValid() ? MappingFeatureIdentity::layerRevision(&committed) : QString();
 }
 
-bool MappingWorkbench::isWorkingLayerEditing(const QString &id) const {
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(id));
-  return layer && layer->isEditable();
+bool MappingWorkbench::checkEditingTopology(const QString &id, QString *error) {
+  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->instantiate(id, error));
+  if (!layer || !isFaciesPolygon(id)) {
+    fail(error, tr("请选择三级相面图件"));
+    return false;
+  }
+  if (!layer->featureCount()) {
+    fail(error, tr("空白图尚无相面，请先绘制首个闭合相面"));
+    return false;
+  }
+  return FaciesPartitionEditor::validate(layer, error);
 }
 
 bool MappingWorkbench::registerEditingVersion(const QString &id, const QString &token, QString *error) {

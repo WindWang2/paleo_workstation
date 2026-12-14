@@ -328,6 +328,17 @@ if(PALEO_PYTHON3)
          ${CMAKE_SOURCE_DIR}/tools/check_qgis_spread.py --strict)
   add_test(NAME qgis_spread_selftest COMMAND ${PALEO_PYTHON3}
          ${CMAKE_SOURCE_DIR}/tools/check_qgis_spread.py --selftest)
+  # #982 批7：legacy `QString *error` 错误文案出参 API 初冻闸。
+  # 头文件计数基线只缩不涨：新增文件/点位即红；存量收敛后 --strict 强制
+  # 下调计数或删行。selftest 单独成项——扫描器自身坏掉不能静默变绿。
+  add_test(NAME error_api COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_error_api.py)
+  add_test(NAME error_api_strict COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_error_api.py --strict)
+  add_test(NAME error_api_selftest COMMAND ${PALEO_PYTHON3}
+           ${CMAKE_SOURCE_DIR}/tools/check_error_api.py --selftest)
+  set_tests_properties(error_api error_api_strict error_api_selftest
+                     PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # E-12（full-audit-20261020）：与其余源码闸门同口径——无标签 ctest 项 +
   # WORKING_DIRECTORY 双保险（AGENTS.md「构建与测试布线」节声明）。
   set_tests_properties(qgis_spread qgis_spread_strict qgis_spread_selftest
@@ -519,6 +530,7 @@ if(PALEO_PYTHON3)
       layering_symbol_audit layering_transitive layering_qgs_audit layering_link_audit
       test_manifest test_manifest_selftest
       qgis_spread qgis_spread_strict qgis_spread_selftest
+      error_api error_api_strict error_api_selftest
       ci_known_reds ci_triage_reds_selftest flaky_ledger_selftest
       ci_gate_rules ci_gate_rules_selftest
       ui_invariants ui_invariants_strict ui_invariants_selftest

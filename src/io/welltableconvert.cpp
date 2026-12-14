@@ -2,7 +2,9 @@
 // io 角色：解析
 #include "welltableconvert.h"
 
+#include "outsourceworkbook.h"
 #include "wellfileparsers.h"
+#include "welltabletypes.h"
 #include "../domain/wellnumeric.h"
 
 #include <QHash>

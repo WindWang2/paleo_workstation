@@ -9,6 +9,7 @@
 #include "io/projectsetupscan.h"
 #include "io/wellfactorfile.h"
 #include "io/welltable.h"
+#include "io/welltableconvert.h"
 #include "io/welltabletypes.h"
 #include "io/horizonbinner.h"
 #include "metadata/nativereference.h"

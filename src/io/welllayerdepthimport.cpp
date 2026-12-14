@@ -1,6 +1,7 @@
 // 层：数据
 #include "boundedread.h" // PW-076
 #include "welltable.h"
+#include "welltableconvert.h"
 #include "welltableimport.h"
 #include "wellfileparsers.h"
 #include "wellcompositexml.h"

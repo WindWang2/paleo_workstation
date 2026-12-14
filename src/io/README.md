@@ -93,3 +93,17 @@
 - `isEndText` 仍只是投影编排扫描 decoded text 的本地标记判断，不扩大 parse API。
 
 `projectcoordinates.h` 不再声明 `segyTextHeaderToString`：该符号原有消费方只有 io 内 `dataimport_coordinates.cpp` 与 `tests/tst_projectcoordinates.cpp`，二者已直接 include `segytextheader.h`；无 workflow/services/ui 消费，因此本批完整退出投影门面，不增设兼容转发。既有瘦链 `tst_projectparsers`（`paleo_io_parse`）补 cp037/Latin-1 识别、编码钉点与 round-trip 直通覆盖；`tst_projectcoordinates` 继续覆盖投影编排真实使用链。`projectSegyFile` 的道头坐标转换、扩展文本头扫描、`.partial` 发布和 C38/EPSG 行写回语义不变。此件不是 `segyreader` 迁移：reader、缓存索引与索引校验仍按既有阻塞裁决不动。
+
+## welltable.h 兼容门面残余完整收口（#1027 第七批）
+
+批7 收敛批6 留下的 welltable 残余件，前提正是批6 缺席的授权：允许同步迁移 `services/seismichorizonscatter.cpp` 一处消费方（不扩大）。批5 把 bytes↔records 转换核抽进 `welltableconvert` 后，`welltable.h` 保留的 `wellSourceCrsHint`/`writeWellLayerTable` 两个兼容声明只是头文件级再声明（实现只有 parse 侧一份，无转发 shim）；按批6「不做半截收口」裁决，本批把两个符号的全部消费方一次迁完后两个声明一起删除：
+
+- include 全量切换（只用兼容符号、不用容器门面其他符号）：`dataimport_coordinates.cpp`、`dataimport_geodata.cpp`、`services/seismichorizonscatter.cpp`（单点授权件，仅改 include 行，逻辑零改动）；
+- 并列新增 `welltableconvert.h`（仍用 `readWellTable`/`previewWellTable`/`isWellTableContainer`/`readWellTableBases` 等容器门面符号）：`projectsetupscan.cpp`、`welllayerdepthimport.cpp`、`tst_projectcoordinates.cpp`、`tst_wellfileparsers.cpp`；
+- `tst_io_workbook_edges` 批5 起已直包 parse 头，无改动。
+
+`welltable.h` 自此只保留容器读取/坐标投影编排接口（`readWellTable`/`previewWellTable`/`readWellTableBases`/`isWellTableContainer`/`projectWellCoordinates`），不再有 parse 符号的兼容再声明；`welltableconvert.h` 是两个写出/推断符号的唯一声明处。链接零改动：`wellSourceCrsHint` 实现本就在 `paleo_io_parse`，`paleo_services → paleo_io → paleo_io_parse` 全是 PUBLIC 链。`services/previewwellbases.cpp` 消费的是 `readWellTableBases` 容器门面而非兼容符号，不在本批授权范围、未触碰。行为无变化，既有直覆（`tst_io_workbook_edges`/`tst_wellfileparsers` round-trip/`tst_projectcoordinates` CRS 钉点）即验收面，不新增测试。
+
+迁移触发了 `--transitive` 重头出闸闸（heavy_edges/heavy_tus 超基线）：`welltableconvert.h` 批5 起头级直包 `outsourceworkbook.h`/`welltabletypes.h`，io 内消费因同模块豁免无感，services 消费方一迁入即把两个 io 重头传递扇出到 services TU。按「修复手段是删 include 边，不是改基线」纪律，本批同步把 `welltableconvert.h` 轻量化：五个声明中只有 `parseWellTableSheet` 需要 `WellTable`/`WorkbookSheet` 且均为引用参数，改为前置声明（与 `welltable.h` 批4 同一手法），头级只保留 `../domain/wellrecords.h`（domain 非重头）+ Qt；实现侧 `welltableconvert.cpp` 与用完整类型的 `tst_io_workbook_edges.cpp` 按 include-what-you-use 直包两个重头（`welltable.cpp` 本就直包）。收口后 `--transitive` 恰回基线 45/36，不缩不涨。
+
+剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`timedeptool` 是跨模块 domain 归属裁决；`checkshotexchange`/`horizonnativegrid`/`lasalias`/`partialread` 裁决不变。

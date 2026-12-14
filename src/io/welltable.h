@@ -13,7 +13,6 @@ struct WellTable;
 // 开头——取消与格式/内容错误区分，不互相伪装。
 using WellTableCancelCheck = std::function<bool()>;
 bool isWellTableContainer(const QString &path);
-QString wellSourceCrsHint(const QString &text);
 bool projectWellCoordinates(QVector<WellHeadRecord> *heads, const QString &source, const QString &destination, QString *error);
 WellTable readWellTable(const QString &path, const QVariantMap &mapping = {},
                         const WellTableCancelCheck &cancel = {});
@@ -21,11 +20,11 @@ WellTable readWellTable(const QString &path, const QVariantMap &mapping = {},
 WellTable readWellTable(const QString &path, const QVariantMap &mapping, QVector<WellTopRecord> *bases,
                         const WellTableCancelCheck &cancel = {});
 WellTable previewWellTable(const QString &path, const QVariantMap &mapping = {});
+// bytes↔records 转换核（writeWellLayerTable/writeWellHeadTable/wellSourceCrsHint
+// 等）由 paleo_io_parse 的 welltableconvert.h 声明实现；消费方按
+// include-what-you-use 直包该头。本头只保留容器读取/坐标投影编排（paleo_io）。
 // 同一表的显式层底界；使用独立边界记录，MD/TVD 缺失标记保持一致。
 // error 非空且读失败（打不开 / 超底界读取限额）时写入原因并返回空。
 // 读成功但确实没有底界行：error 清空，返回空，调用方仍可写顶界。
-// bytes↔records 转换核由 paleo_io_parse 的 welltableconvert 实现；本头保留
-// 兼容门面声明，容器读取/坐标投影编排仍归 paleo_io。
 QVector<WellTopRecord> readWellTableBases(const QString &path, QString *error = nullptr);
-QByteArray writeWellLayerTable(const QVector<WellTopRecord> &tops, const QVector<WellTopRecord> &bases);
 }

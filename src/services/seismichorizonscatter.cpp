@@ -2,7 +2,7 @@
 #include "seismichorizonscatter.h"
 #include "io/segyreader.h"
 #include "io/horizonbinner.h"
-#include "io/welltable.h"
+#include "io/welltableconvert.h"
 #include <QFile>
 #include <QRegularExpression>
 #include <QSet>

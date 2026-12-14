@@ -16,6 +16,7 @@
 #include "io/wellfileparsers.h"
 #include "io/wellfileread.h"
 #include "io/welltable.h"
+#include "io/welltableconvert.h"
 #include "io/welltabletypes.h"
 #include "io/welltableimport.h"
 #include "io/timedeptool.h"

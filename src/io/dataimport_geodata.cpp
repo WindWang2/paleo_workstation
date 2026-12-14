@@ -47,7 +47,7 @@
 #include <cstdio>
 #include "dataimport_internal.h"
 #include "projectcoordinates.h"
-#include "welltable.h"
+#include "welltableconvert.h"
 
 using paleo::dataimport_detail::setError;
 

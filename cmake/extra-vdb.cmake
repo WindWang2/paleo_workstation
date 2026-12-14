@@ -1,0 +1,35 @@
+# VDB 数据交换（docs/superpowers/specs/2026-12-10-vdb-exchange-panel-design.md）。
+# 引擎是 Data_service 的 Paleo::vdb_exchange；Paleo 侧只有 services/vdbgateway.cpp
+# 直接 include paleo_data/*（tools/layering_vocab.json 的 paleo_data_include_whitelist）。
+if(NOT TARGET Paleo::vdb_exchange)
+  message(FATAL_ERROR "vendor/Data_service 不含 Paleo::vdb_exchange：先把子模块升到含 VDB 引擎的提交")
+endif()
+
+add_library(paleo_services_vdb STATIC)
+target_sources(paleo_services_vdb PRIVATE
+  src/services/vdbengine.cpp
+  src/services/vdbengine.h
+  src/services/vdbgateway.cpp
+  src/services/vdbsettings.cpp)
+
+target_include_directories(paleo_services_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
+# 子库只链下层。引擎类型不出 vdbgateway.cpp，所以 Paleo::vdb_exchange 是 PRIVATE：
+# 它带进来的 vendor/Data_service/include 不会传给 Paleo 其余代码（#970 的另一半）。
+target_link_libraries(paleo_services_vdb
+  PUBLIC
+    paleo_domain
+    Qt6::Core
+  PRIVATE
+    Paleo::vdb_exchange)
+
+# 生产切分：主库 PUBLIC 链子库，经 paleo_services 进入应用链接闭包。
+target_link_libraries(paleo_services PUBLIC paleo_services_vdb)
+
+add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
+
+# 契约测试默认起仓库钉住的模拟器子模块；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
+add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb)
+target_compile_definitions(tst_vdbgateway_contract PRIVATE
+  PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
+
+add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)

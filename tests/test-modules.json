@@ -423,6 +423,11 @@
     "tst_project_query",
     "tst_pythonanalysisquery"
   ],
+  "services_vdb": [
+    "tst_vdbengine",
+    "tst_vdbgateway_contract",
+    "tst_vdbsettings"
+  ],
   "store": [
     "tst_agent_operation_namespace",
     "tst_area_source_delta",

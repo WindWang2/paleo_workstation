@@ -249,6 +249,13 @@ cmake --build build -j8
 ctest --test-dir build -j8 --output-on-failure
 ```
 
+Git 子模块不随 worktree 出现，另行检出（`vendor/vdb-simulator` 是 VDB 网关契约测试
+用的模拟器，缺它时相关用例明确失败）：
+
+```bash
+git submodule update --init --recursive -- vendor/Data_service vendor/vdb-simulator
+```
+
 显式 `QGIS_PREFIX`（或 env `QGIS_PREFIX_PATH`）指向不存在的路径时，configure
 直接 FATAL_ERROR 并给出修复入口（早失败替代旧的静默回落系统栈——旧行为会
 链接系统库的同时把运行时 prefix 编译成悬空路径，见 TODOS.md P2 收口记录）；

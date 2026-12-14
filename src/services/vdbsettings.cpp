@@ -1,0 +1,122 @@
+// 层：数据
+#include "vdbsettings.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QSettings>
+#include <QUrl>
+
+#include <memory>
+
+namespace paleo::vdb {
+namespace {
+constexpr auto kSoftware = "software";
+constexpr auto kSoftwareVersion = "softwareVersion";
+constexpr auto kBaseUrl = "baseUrl";
+constexpr auto kTrustAnchorFile = "trustAnchorFile";
+constexpr auto kIntermediateCaFile = "intermediateCaFile";
+constexpr auto kHelperPort = "helperPort";
+constexpr auto kDevelopmentHttp = "developmentHttp";
+constexpr auto kInactivityTimeoutMs = "inactivityTimeoutMs";
+constexpr auto kMaxDownloadBytes = "maxDownloadBytes";
+constexpr auto kEntryEnabled = "entryEnabled";
+
+bool reject(QString *error, const QString &message) {
+  if (error) *error = message;
+  return false;
+}
+
+bool isLoopback(const QString &host) {
+  return host == QStringLiteral("localhost") || host == QStringLiteral("127.0.0.1") || host == QStringLiteral("::1");
+}
+
+// 设置里只记证书的路径。能拿去建连接的是绝对路径上的普通文件，而且现在读得开。
+bool readableFile(const QString &path) {
+  const QFileInfo info(path);
+  if (!info.isAbsolute() || !info.isFile())
+    return false;
+  QFile file(path);
+  return file.open(QIODevice::ReadOnly);
+}
+} // namespace
+
+VdbConnectionSettings loadVdbConnectionSettings(QSettings *store) {
+  // 没给 store 才打开应用自己的设置；测试传一个临时文件，不碰注册表。
+  const std::unique_ptr<QSettings> owned(store ? nullptr
+                                                : new QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")));
+  QSettings &settings = store ? *store : *owned;
+  VdbConnectionSettings result;
+  settings.beginGroup(QStringLiteral("vdb"));
+  result.software = settings.value(kSoftware).toString();
+  result.softwareVersion = settings.value(kSoftwareVersion).toString();
+  result.baseUrl = settings.value(kBaseUrl).toString();
+  result.trustAnchorFile = settings.value(kTrustAnchorFile).toString();
+  result.intermediateCaFile = settings.value(kIntermediateCaFile).toString();
+  result.helperPort = settings.value(kHelperPort, result.helperPort).toInt();
+  result.developmentHttp = settings.value(kDevelopmentHttp, false).toBool();
+  result.inactivityTimeoutMs = settings.value(kInactivityTimeoutMs, result.inactivityTimeoutMs).toInt();
+  result.maxDownloadBytes = settings.value(kMaxDownloadBytes, result.maxDownloadBytes).toLongLong();
+  result.entryEnabled = settings.value(kEntryEnabled, false).toBool();
+  settings.endGroup();
+  return result;
+}
+
+void saveVdbConnectionSettings(const VdbConnectionSettings &settings, QSettings *store) {
+  const std::unique_ptr<QSettings> owned(store ? nullptr
+                                                : new QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")));
+  QSettings &target = store ? *store : *owned;
+  target.beginGroup(QStringLiteral("vdb"));
+  target.setValue(kSoftware, settings.software);
+  target.setValue(kSoftwareVersion, settings.softwareVersion);
+  target.setValue(kBaseUrl, settings.baseUrl);
+  target.setValue(kTrustAnchorFile, settings.trustAnchorFile);
+  target.setValue(kIntermediateCaFile, settings.intermediateCaFile);
+  target.setValue(kHelperPort, settings.helperPort);
+  target.setValue(kDevelopmentHttp, settings.developmentHttp);
+  target.setValue(kInactivityTimeoutMs, settings.inactivityTimeoutMs);
+  target.setValue(kMaxDownloadBytes, settings.maxDownloadBytes);
+  target.setValue(kEntryEnabled, settings.entryEnabled);
+  target.endGroup();
+}
+
+bool validateVdbConnectionSettings(const VdbConnectionSettings &settings, QString *error) {
+  if (settings.software.trimmed().isEmpty() || settings.softwareVersion.trimmed().isEmpty())
+    return reject(error, QStringLiteral("VDB software identity is not configured"));
+  if (settings.helperPort <= 0 || settings.helperPort > 65535)
+    return reject(error, QStringLiteral("VDB helper port is out of range"));
+  if (settings.inactivityTimeoutMs <= 0 || settings.maxDownloadBytes <= 0)
+    return reject(error, QStringLiteral("VDB timeouts and size limits must be positive"));
+  const QUrl url(settings.baseUrl.trimmed());
+  if (!url.isValid() || url.isRelative() || url.host().isEmpty())
+    return reject(error, QStringLiteral("VDB base URL is missing or malformed"));
+  // 连接设置不存任何凭据：地址里的用户名、密码会原样落进 QSettings，当场拒掉（引擎建连接时也拒）。
+  if (url.authority().contains(QLatin1Char('@')))
+    return reject(error, QStringLiteral("VDB base URL must not carry user credentials"));
+  const QString scheme = url.scheme().toLower();
+  if (scheme == QStringLiteral("http")) {
+    if (!settings.developmentHttp)
+      return reject(error, QStringLiteral("Plain HTTP needs the development switch"));
+    if (!isLoopback(url.host()))
+      return reject(error, QStringLiteral("Plain HTTP is only allowed for a loopback address"));
+  } else if (scheme == QStringLiteral("https")) {
+    if (settings.developmentHttp)
+      return reject(error, QStringLiteral("An HTTPS VDB must not use the development HTTP mode"));
+    const auto certificates = vdbCertificatePaths(settings);
+    if (!readableFile(certificates.anchor))
+      return reject(error, QStringLiteral("An HTTPS VDB needs a readable trust anchor certificate"));
+    if (!certificates.intermediate.isEmpty() && !readableFile(certificates.intermediate))
+      return reject(error, QStringLiteral("The intermediate CA certificate is not a readable file"));
+  } else {
+    return reject(error, QStringLiteral("VDB base URL must use http or https"));
+  }
+  return true;
+}
+
+VdbCertificatePaths vdbCertificatePaths(const VdbConnectionSettings &settings) {
+  VdbCertificatePaths paths;
+  paths.anchor = settings.trustAnchorFile.trimmed();
+  paths.intermediate = settings.intermediateCaFile.trimmed();
+  return paths;
+}
+
+} // namespace paleo::vdb

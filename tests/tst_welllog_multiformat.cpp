@@ -202,7 +202,7 @@ class TestWellLogMultiformat : public QObject
     void initTestCase();
     void mixedFormatUnionSameConsumptionSurface();
     void timeBasisAlignedViaTdTable();
-    void timeBasisWithoutTdTableLabeledLinear();
+    void timeBasisWithoutTdTableFailsHard();
     void basisMismatchNotedInScanWarnings();
     void timeIndexToDepthContract();
     void timedeptoolInverseContract();
@@ -387,7 +387,7 @@ void TestWellLogMultiformat::timeBasisAlignedViaTdTable()
 }
 
 // Oracle 2：无时深表 → 「线性重采样」口径可见，不冒充已对齐
-void TestWellLogMultiformat::timeBasisWithoutTdTableLabeledLinear()
+void TestWellLogMultiformat::timeBasisWithoutTdTableFailsHard()
 {
   const QString dir = m_tempDir.filePath(QStringLiteral("notd"));
   QVERIFY(QDir().mkpath(dir));
@@ -439,11 +439,13 @@ void TestWellLogMultiformat::timeBasisWithoutTdTableLabeledLinear()
   QVERIFY(finishedSpy.wait(30000));
   QVERIFY(done);
   QCOMPARE(batch.wells.size(), 1);
-  bool sawLinearNote = false;
-  for (const QString &n : batch.wells.at(0).notes)
-    if (n.contains(QStringLiteral("线性重采样")) && n.contains(QStringLiteral("无时深表")))
-      sawLinearNote = true;
-  QVERIFY2(sawLinearNote, "无时深表必须标「线性重采样」口径");
+  // #1160（数据正确性 #1121/#1123/#1124）刻意硬化：无时深表的 TIME 副文件
+  // 不再按深度静默线性重采样——那会产出物理错误的曲线。正确行为是直接硬失败，
+  // 错误文案明示「无时深表时不能按深度线性重采样」。
+  const QString errText = batch.wells.at(0).error;
+  QVERIFY2(errText.contains(QStringLiteral("无时深表")) &&
+               errText.contains(QStringLiteral("线性重采样")),
+           qPrintable(QStringLiteral("TIME 副文件无时深表应硬失败，实际 error=%1").arg(errText)));
 }
 
 // 扫描面事实告警：基准不一致逐文件列因（可见于 warnings 消费方）

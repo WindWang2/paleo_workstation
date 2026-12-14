@@ -1,8 +1,9 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cmath>
 #include <vector>
 
-#include "../src/algorithms/geostat/linsolve.h"
+#include "../../src/algorithms/geostat/linsolve.h"
 
 using namespace paleo::geostat;
 
@@ -159,5 +160,5 @@ void TestGeostatLinSolve::largeSillBorderedSystemSolves()
   QVERIFY(std::fabs(x[2]) < 1e-3 * g * 1e-9 + 1e-6);
 }
 
-QTEST_GUILESS_MAIN(TestGeostatLinSolve)
+PALEO_QTEST_GUILESS_MAIN(TestGeostatLinSolve)
 #include "tst_geostat_linsolve.moc"

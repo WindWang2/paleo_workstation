@@ -1,8 +1,9 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cmath>
 #include <vector>
 
-#include "../src/algorithms/geostat/neighborhood.h"
+#include "../../src/algorithms/geostat/neighborhood.h"
 
 using namespace paleo::geostat;
 using namespace paleo::geostat::detail;
@@ -248,5 +249,5 @@ void TestGeostatNeighborhood::hugeQueryCoordinatesClampSafely()
 
 }
 
-QTEST_GUILESS_MAIN(TestGeostatNeighborhood)
+PALEO_QTEST_GUILESS_MAIN(TestGeostatNeighborhood)
 #include "tst_geostat_neighborhood.moc"

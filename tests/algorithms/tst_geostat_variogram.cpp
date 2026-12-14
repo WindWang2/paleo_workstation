@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为变差函数核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/variogram.h"
 
@@ -341,5 +342,5 @@ void GeostatVariogramTests::anisotropyBelowOneSwapsAxes()
 
 }
 
-QTEST_MAIN( GeostatVariogramTests )
+PALEO_QTEST_MAIN( GeostatVariogramTests )
 #include "tst_geostat_variogram.moc"

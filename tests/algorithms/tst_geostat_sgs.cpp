@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为序贯高斯模拟核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/sgs.h"
 #include "algorithms/geostat/sgs_internal.h" // FB-002：预算函数/常量直测
@@ -796,5 +797,5 @@ void GeostatSgsTests::neighborhoodPrefersAnisotropyMetric()
                             .arg( eucValue ) ) );
 }
 
-QTEST_MAIN( GeostatSgsTests )
+PALEO_QTEST_MAIN( GeostatSgsTests )
 #include "tst_geostat_sgs.moc"

@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层 geostat 核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/cokriging.h"
 #include "algorithms/geostat/kriging.h"
@@ -689,5 +690,5 @@ void CoKrigingTests::neighborhoodPrefersAnisotropyMetric()
   QCOMPARE( constrained.estimate, 1.0 );
 }
 
-QTEST_MAIN( CoKrigingTests )
+PALEO_QTEST_MAIN( CoKrigingTests )
 #include "tst_geostat_cokriging.moc"

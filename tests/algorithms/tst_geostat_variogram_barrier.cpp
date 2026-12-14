@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层 geostat 核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/faultpath.h"
 #include "algorithms/geostat/variogram.h"
@@ -210,5 +211,5 @@ void BarrierVariogramTests::oversizeBarrierGridShrinksToCellBudget()
   QVERIFY( result.barrierAware );
 }
 
-QTEST_MAIN( BarrierVariogramTests )
+PALEO_QTEST_MAIN( BarrierVariogramTests )
 #include "tst_geostat_variogram_barrier.moc"

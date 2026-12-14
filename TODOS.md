@@ -305,6 +305,29 @@ Windows 环境豁免以 `tools/env_redset.json` 及 CI 现行规则为准。
 - SEG-Y 缓存发布修复后的真实数据复验。
 - 新工区按 [工区参数说明](docs/AREA_PARAMETERS.md) 完成端到端验收，同时补齐层序命名约定。
 
+## P3 — VDB 数据交换一期递延（from /plan-eng-review，2026-12-10）
+
+以下项在 VDB 面板设计的“一期不做”里，按工程评审的授权路径收集到此。
+设计见 [VDB 数据交换面板设计](docs/superpowers/specs/2026-12-10-vdb-exchange-panel-design.md)。
+
+- **断层、层位、地震体、岩心、录井、岩性、单井相等其余数据集的交换**：一期只做井筒五类
+  （VDB_1 井头、VDB_3 分层、VDB_4 井斜、VDB_16 时深、VDB_5 测井 LAS）。每新增一类都要补
+  字段映射表和上传必填字段的来源，映射表双向共用。触发条件：井筒五类通过现场验收后，
+  按使用频度排下一类。Effort: L / Priority: P3 / Depends on: 一期上传 PR 合入并经现场验收。
+- **超过 4 GB 的分片上传**：VDB 普通上传单文件上限 4 GB。引擎已有分片接口，一期不接，
+  上传前只做大小检查并提示。触发条件：现场确有超过 4 GB 的单文件数据集（地震体）。
+  Effort: M / Priority: P4 / Depends on: 地震体数据集适配。
+- **后台代理进程、登录即启动、自动同步与订阅**：一期是进程内引擎，不自动同步。Data_service
+  VDB 分支里的同步部分（`vdb_sync.h` 及大文件、收发测试）不随协议引擎抽取带来。
+  触发条件：需要关掉面板后仍在后台同步，或多工程共用一个代理。
+  Effort: XL / Priority: P4 / Depends on: 对 Data_service VDB 分支做整体合并评估。
+- **现场联调**：模拟器只证明引擎与模拟器自洽。需要向平台管理方索取 Paleo 的 VDB 软件编码与
+  版本登记、数智 CEC 环境和证书链，并确认深度单位（字段目录给的是“m / ft”）的声明口径。
+  入口开关 `vdb/entryEnabled` 默认关闭，现场验收通过后再改默认。
+  触发条件：现场环境与软件编码到位。Effort: M / Priority: P2 / Depends on: 一期四个 PR 合入。
+- **仅下载到磁盘、字节级断点续传**：一期下载一律导入工程；失败后按阶段继续，不按字节续传。
+  触发条件：用户明确提出。Effort: M / Priority: P4 / Depends on: 无。
+
 ## P3 — 分层与图层平台
 
 - include 排序规范化；`DataImportService` 兼容类型别名的调用点迁移。

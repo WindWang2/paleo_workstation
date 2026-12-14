@@ -250,6 +250,12 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 `resolveFaciesDrafts` / `resolveCompositeEdits` / `resolveInterpretationEdits`）逐字平移到
 `_unsaved.cpp`，原文件回到 948 行；这段不碰画布，不新增 Qgs 直连入册。主窗文件本身未动。
 
+**实测（2026-12-12，codex/vdb-exchange-download）：paleomainwindow.cpp 983 行（家族 42 TU）**
+新增 `_vdb.cpp` 承载 VDB 数据交换的壳接线：面板 dock、命令 `view.open.vdbExchange`、功能区入口、
+一轮下载的结果通知和结果行的定位（`attachVdbExchange` / `attachVdbExchangeRibbonEntry`）。引擎、传输
+记录存储、编排的装配在组装根 `src/app/vdbwiring.cpp`，不在主窗家族里；本 TU 不直连 Qgs。
+主窗文件本身未动。
+
 撤销作用域由当前窗口内的焦点和编辑模式决定。Qt 原生历史由 `QUndoGroup` 管理，
 断层和工作台属性历史通过同一路由查询可用性和执行结果。项目切换、只读状态和
 隐藏编辑面会撤销相关入口的操作权限（#748）。
@@ -259,13 +265,15 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 层位和成果版本决定重算是否可用。参考窗口的证据加载由
 `MappingReferenceController` 维护，主窗口装配停靠面和导航入口（#749）。
 
-家族全表（`src/ui/paleomainwindow_*.cpp` 40 TU + 本体 1 行 = 表 41 行，平铺不
+家族全表（`src/ui/paleomainwindow_*.cpp` 42 TU + 本体 1 行 = 表 43 行，平铺不
 建子目录；行数为 2026-10-20 实测，#312 落点至今随各批次增长——漂移护栏按
 ±20% 容差盯本行）：
 
 | TU | 行数 | 域（各 TU 头注释口径） |
 |---|---|---|
 | `paleomainwindow.cpp` | 932 | 本体：壳生命周期域——构造/析构/关窗、buildShell 六段编排 |
+| `_vdb.cpp` | 87 | VDB 数据交换的壳接线：面板 dock、命令、功能区入口、结果通知与定位（2026-12-12） |
+| `_unsaved.cpp` | 68 | 未保存编辑收口：簇/相/复合/解释四个草稿收口函数自 `_workbench.cpp` 平移（2026-12-09） |
 | `_agent_navigation.cpp` | 26 | 助手导航与预览、地图选择联动 |
 | `_agent_welldisplay.cpp` | 22 | 助手井曲线视图适配器工厂（K2，2026-11-30） |
 | `_agent_seismicdisplay.cpp` | 23 | 助手地震主剖面适配器工厂（L2，2026-11-30） |

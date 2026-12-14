@@ -13453,6 +13453,14 @@ Crossline: %3 ~ %4</source>
         <translation>后台任务已关闭，请重试。</translation>
     </message>
     <message>
+        <source>无法复用当前任务执行导入</source>
+        <translation>无法复用当前任务执行导入</translation>
+    </message>
+    <message>
+        <source>调用方任务已关闭，未执行导入</source>
+        <translation>调用方任务已关闭，未执行导入</translation>
+    </message>
+    <message>
         <location filename="../src/workflow/folderimport.cpp" line="317"/>
         <source>扫描工区文件夹</source>
         <translation>扫描工区文件夹</translation>
@@ -26868,11 +26876,29 @@ PDF：%3
         <location filename="../src/ui/paleomainwindow_docks.cpp" line="992"/>
         <source>临时配准服务未注入，无法应用临时配准</source>
         <translation>临时配准服务未注入，无法应用临时配准</translation>
-    </message><message>
+    </message>
+    <message>
         <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="840"/>
         <source>不确定性集合服务未注入，无法执行集合计算</source>
         <translation>不确定性集合服务未注入，无法执行集合计算</translation>
-    </message></context>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="24"/>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="53"/>
+        <source>VDB 数据交换</source>
+        <translation>VDB 数据交换</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="35"/>
+        <source>VDB 数据交换不可用</source>
+        <translation>VDB 数据交换不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="55"/>
+        <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
+        <translation>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</translation>
+    </message>
+    </context>
 <context>
     <name>PaleoMapBookController</name>
     <message>
@@ -63440,7 +63466,18 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </message><message>
         <source>在当前层位新建空白相图并开始绘制</source>
         <translation>在当前层位新建空白相图并开始绘制</translation>
-    </message></context>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="81"/>
+        <source>打开 VDB 数据交换</source>
+        <translation>打开 VDB 数据交换</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="82"/>
+        <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
+        <translation>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</translation>
+    </message>
+    </context>
 
   <context>
       <name>WellTrackSource</name>
@@ -66411,6 +66448,653 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     <message>
         <source>（冲突 %1）</source>
         <translation>（冲突 %1）</translation>
+    </message>
+</context>
+<context>
+    <name>VdbConnectionDialog</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="35"/>
+        <source>VDB 数据交换连接</source>
+        <translation>VDB 数据交换连接</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="43"/>
+        <source>平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。</source>
+        <translation>平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="50"/>
+        <source>生产平台</source>
+        <translation>生产平台</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="51"/>
+        <source>现场平台</source>
+        <translation>现场平台</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="52"/>
+        <source>本地模拟器</source>
+        <translation>本地模拟器</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="60"/>
+        <source>环境</source>
+        <translation>环境</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="67"/>
+        <source>软件代码</source>
+        <translation>软件代码</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="68"/>
+        <source>软件版本</source>
+        <translation>软件版本</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="69"/>
+        <source>平台地址</source>
+        <translation>平台地址</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="70"/>
+        <source>根证书文件</source>
+        <translation>根证书文件</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="71"/>
+        <source>下级 CA 文件</source>
+        <translation>下级 CA 文件</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="76"/>
+        <source>本机代理端口</source>
+        <translation>本机代理端口</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="82"/>
+        <source>空闲超时（毫秒）</source>
+        <translation>空闲超时（毫秒）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="85"/>
+        <source>在功能区显示 VDB 数据交换入口</source>
+        <translation>在功能区显示 VDB 数据交换入口</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="98"/>
+        <source>验证</source>
+        <translation>验证</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="100"/>
+        <source>保存</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="102"/>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="209"/>
+        <source>连接验证成功：%1（下载数据集 %2 个）</source>
+        <translation>连接验证成功：%1（下载数据集 %2 个）</translation>
+    </message>
+</context>
+<context>
+    <name>VdbErrorText</name>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="10"/>
+        <source>输入内容不符合要求，请检查后重试。</source>
+        <translation>输入内容不符合要求，请检查后重试。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="12"/>
+        <source>登录凭据无效或已过期，请启动数智 CEC 并登录后重试。</source>
+        <translation>登录凭据无效或已过期，请启动数智 CEC 并登录后重试。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="14"/>
+        <source>当前账号没有执行此操作的权限。</source>
+        <translation>当前账号没有执行此操作的权限。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="16"/>
+        <source>连接配置有误，请检查平台地址、软件登记和本机代理。</source>
+        <translation>连接配置有误，请检查平台地址、软件登记和本机代理。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="18"/>
+        <source>平台返回的数据格式不符合约定，请联系平台管理员。</source>
+        <translation>平台返回的数据格式不符合约定，请联系平台管理员。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="20"/>
+        <source>无法连接平台，请检查网络和本机取票代理。</source>
+        <translation>无法连接平台，请检查网络和本机取票代理。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="22"/>
+        <source>平台处理失败，请稍后重试或联系平台管理员。</source>
+        <translation>平台处理失败，请稍后重试或联系平台管理员。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="24"/>
+        <source>本地文件读写失败，请检查目录权限和磁盘空间。</source>
+        <translation>本地文件读写失败，请检查目录权限和磁盘空间。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="26"/>
+        <source>操作超过平台或本机的限制，请缩小范围后重试。</source>
+        <translation>操作超过平台或本机的限制，请缩小范围后重试。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="28"/>
+        <source>平台可能已收到提交，但响应丢失；请先核对传输记录，不要直接重发。</source>
+        <translation>平台可能已收到提交，但响应丢失；请先核对传输记录，不要直接重发。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="30"/>
+        <source>操作已取消。</source>
+        <translation>操作已取消。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="37"/>
+        <source>排队中</source>
+        <translation>排队中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="38"/>
+        <source>转换中</source>
+        <translation>转换中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="39"/>
+        <source>下载中</source>
+        <translation>下载中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="40"/>
+        <source>导入中</source>
+        <translation>导入中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="41"/>
+        <source>已导入</source>
+        <translation>已导入</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="42"/>
+        <source>工程中已存在</source>
+        <translation>工程中已存在</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="43"/>
+        <source>失败</source>
+        <translation>失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="44"/>
+        <source>已取消</source>
+        <translation>已取消</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="45"/>
+        <source>待上传</source>
+        <translation>待上传</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="46"/>
+        <source>上传中</source>
+        <translation>上传中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="48"/>
+        <source>待提交</source>
+        <translation>待提交</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="49"/>
+        <source>提交中</source>
+        <translation>提交中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="50"/>
+        <source>上传转换中</source>
+        <translation>上传转换中</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="51"/>
+        <source>上传成功</source>
+        <translation>上传成功</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="52"/>
+        <source>待复核</source>
+        <translation>待复核</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="60"/>
+        <source>本地模拟器</source>
+        <translation>本地模拟器</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="61"/>
+        <source>未配置平台</source>
+        <translation>未配置平台</translation>
+    </message>
+</context>
+<context>
+    <name>VdbResultText</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbresulttext.cpp" line="25"/>
+        <source>失败</source>
+        <translation>失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbresulttext.cpp" line="26"/>
+        <source>%1：%2</source>
+        <translation>%1：%2</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbresulttext.cpp" line="33"/>
+        <source>已导入 %1 项，工程中已存在 %2 项。</source>
+        <translation>已导入 %1 项，工程中已存在 %2 项。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbresulttext.cpp" line="34"/>
+        <source>已导入 %1 项。</source>
+        <translation>已导入 %1 项。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbresulttext.cpp" line="35"/>
+        <source>工程中已存在 %1 项，没有重复导入。</source>
+        <translation>工程中已存在 %1 项，没有重复导入。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbresulttext.cpp" line="38"/>
+        <source>VDB 下载完成：%1 项失败</source>
+        <translation>VDB 下载完成：%1 项失败</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbresulttext.cpp" line="42"/>
+        <source>VDB 下载完成</source>
+        <translation>VDB 下载完成</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbDownloadPage</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="140"/>
+        <source>资源清单</source>
+        <translation>资源清单</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150"/>
+        <source>资源名称</source>
+        <translation>资源名称</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="100"/>
+        <source>对象</source>
+        <translation>对象</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="119"/>
+        <source>数据集</source>
+        <translation>数据集</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150"/>
+        <source>坐标系</source>
+        <translation>坐标系</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150"/>
+        <source>状态</source>
+        <translation>状态</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="410"/>
+        <source>定位</source>
+        <translation>定位</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="180"/>
+        <source>上一页</source>
+        <translation>上一页</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="184"/>
+        <source>下一页</source>
+        <translation>下一页</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="191"/>
+        <source>两个井筒的数据会并列进入同一口井</source>
+        <translation>两个井筒的数据会并列进入同一口井</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="210"/>
+        <source>目标坐标系</source>
+        <translation>目标坐标系</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="213"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="319"/>
+        <source>沿用来源</source>
+        <translation>沿用来源</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="223"/>
+        <source>全选</source>
+        <translation>全选</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="225"/>
+        <source>反选</source>
+        <translation>反选</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="227"/>
+        <source>下载并导入</source>
+        <translation>下载并导入</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="321"/>
+        <source>工程坐标系（%1）</source>
+        <translation>工程坐标系（%1）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="425"/>
+        <source>—</source>
+        <translation>—</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="432"/>
+        <source>第 %1/%2 页</source>
+        <translation>第 %1/%2 页</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="433"/>
+        <source>第 %1 页</source>
+        <translation>第 %1 页</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="446"/>
+        <source>尚未连接平台。请在上方连接设置中验证平台和本机代理。</source>
+        <translation>尚未连接平台。请在上方连接设置中验证平台和本机代理。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="450"/>
+        <source>平台未授权本期支持的数据集，请联系平台管理员。</source>
+        <translation>平台未授权本期支持的数据集，请联系平台管理员。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="452"/>
+        <source>没有符合筛选条件的数据。请调整筛选条件后重试。</source>
+        <translation>没有符合筛选条件的数据。请调整筛选条件后重试。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="457"/>
+        <source>已选 %1 项</source>
+        <translation>已选 %1 项</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="461"/>
+        <source>没有打开的工程</source>
+        <translation>没有打开的工程</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="462"/>
+        <source>尚未连接平台</source>
+        <translation>尚未连接平台</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="463"/>
+        <source>正在传输，请等待当前操作完成</source>
+        <translation>正在传输，请等待当前操作完成</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="464"/>
+        <source>请先选择要下载的资源</source>
+        <translation>请先选择要下载的资源</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="84"/>
+        <source>筛选</source>
+        <translation>筛选</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="97"/>
+        <source>来源软件</source>
+        <translation>来源软件</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="98"/>
+        <source>上传记录</source>
+        <translation>上传记录</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="99"/>
+        <source>工区</source>
+        <translation>工区</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="104"/>
+        <source>输入资源名称关键字</source>
+        <translation>输入资源名称关键字</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="107"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="135"/>
+        <source>全部来源</source>
+        <translation>全部来源</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="108"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="136"/>
+        <source>全部上传记录</source>
+        <translation>全部上传记录</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="109"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="137"/>
+        <source>全部工区</source>
+        <translation>全部工区</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="110"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="138"/>
+        <source>全部对象</source>
+        <translation>全部对象</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="124"/>
+        <source>本期可下载的数据集</source>
+        <translation>本期可下载的数据集</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="164"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="193"/>
+        <source>%1（%2）</source>
+        <translation>%1（%2）</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="170"/>
+        <source>本期暂不支持</source>
+        <translation>本期暂不支持</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="177"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="189"/>
+        <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="196"/>
+        <source>平台未授权</source>
+        <translation>平台未授权</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbExchangePanel</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="34"/>
+        <source>连接设置…</source>
+        <translation>连接设置…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="41"/>
+        <source>下载</source>
+        <translation>下载</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="42"/>
+        <source>上传</source>
+        <translation>上传</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="43"/>
+        <source>传输记录</source>
+        <translation>传输记录</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="63"/>
+        <source>上传功能将在后续任务开放。</source>
+        <translation>上传功能将在后续任务开放。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="64"/>
+        <source>传输记录将在后续任务开放。</source>
+        <translation>传输记录将在后续任务开放。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="92"/>
+        <source>未连接 · 请启动数智 CEC 并登录，确认本机代理正在运行。</source>
+        <translation>未连接 · 请启动数智 CEC 并登录，确认本机代理正在运行。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="93"/>
+        <source>未连接 · %1</source>
+        <translation>未连接 · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="96"/>
+        <source>已连接</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="99"/>
+        <source>已授权 %1 个数据集</source>
+        <translation>已授权 %1 个数据集</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="100"/>
+        <source> · </source>
+        <translation> · </translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbExchangeWorkflow</name>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="162"/>
+        <source>没有打开的工程</source>
+        <translation>没有打开的工程</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="170"/>
+        <source>VDB 传输记录存储未打开</source>
+        <translation>VDB 传输记录存储未打开</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="177"/>
+        <source>VDB 下载并导入</source>
+        <translation>VDB 下载并导入</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="178"/>
+        <source>无法创建 VDB 任务</source>
+        <translation>无法创建 VDB 任务</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="181"/>
+        <source>无法创建 VDB 暂存目录</source>
+        <translation>无法创建 VDB 暂存目录</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="196"/>
+        <source>无法登记 VDB 传输记录</source>
+        <translation>无法登记 VDB 传输记录</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="225"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="93"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="112"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="141"/>
+        <source>VDB 引擎未接受作业</source>
+        <translation>VDB 引擎未接受作业</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="102"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="157"/>
+        <source>已取消</source>
+        <translation>已取消</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351"/>
+        <source>未完成</source>
+        <translation>未完成</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="389"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="134"/>
+        <source>导入编排未就绪</source>
+        <translation>导入编排未就绪</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="60"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="111"/>
+        <source>没有可转换的记录</source>
+        <translation>没有可转换的记录</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="100"/>
+        <source>下载 %1</source>
+        <translation>下载 %1</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="165"/>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="234"/>
+        <source>转换</source>
+        <translation>转换</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="196"/>
+        <source>转换超时</source>
+        <translation>转换超时</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="244"/>
+        <source>平台未返回转换日志</source>
+        <translation>平台未返回转换日志</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="56"/>
+        <source>工程里没有井 %1，先下载它的井头信息</source>
+        <translation>工程里没有井 %1，先下载它的井头信息</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="93"/>
+        <source>导入未返回该文件的结果</source>
+        <translation>导入未返回该文件的结果</translation>
+    </message>
+    <message>
+        <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="112"/>
+        <source>找不到导入版本</source>
+        <translation>找不到导入版本</translation>
     </message>
 </context>
 </TS>

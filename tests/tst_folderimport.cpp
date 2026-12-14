@@ -7,6 +7,8 @@
 #include <QTemporaryDir>
 #include "support/paleo_test_tempdir.h"
 #include <QSignalSpy>
+#include <QSemaphore>
+#include <QScopeGuard>
 
 #include "../src/catalog/datacatalog.h"
 #include "../src/io/dataimportservice.h"
@@ -203,6 +205,44 @@ private slots:
     QCOMPARE(batches.size(), 1);
     QCOMPARE(batches.first().dir, srcDir);
     QCOMPARE(batches.first().imported, 2);
+  }
+
+  // 调用方任务在导入排队期间被删除：必须失败，不能退化为新建第二个任务。
+  void deletedSuppliedTaskDoesNotCreateReplacement()
+  {
+    PaleoTempDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString source = stageFixture(tmp, QStringLiteral("loose"), QStringLiteral("ExportWellHead.dat"));
+    QVERIFY(!source.isEmpty());
+    const QString projectDir = tmp.filePath(QStringLiteral("proj"));
+    QVERIFY(QDir().mkpath(projectDir));
+    auto stack = makeStack(projectDir);
+    QVERIFY(stack != nullptr);
+    QVERIFY(stack->importSvc->catalogWritable());
+    PaleoTaskService tasks;
+    tasks.setMaxWorkerThreads(1);
+    FolderImportWorkflow wf(stack->importSvc.get(), &tasks);
+    QSemaphore entered, release;
+    const auto cleanup = qScopeGuard([&] { release.release(); });
+    tasks.start(QStringLiteral("blocker"), [&](PaleoTask *) {
+      entered.release(); release.acquire(); return QString();
+    });
+    QVERIFY(entered.tryAcquire(1, 3000));
+    wf.importFiles({source}, {}, {}, [](const QVector<FolderRowResult> &, const QString &, bool) {});
+    auto *supplied = tasks.beginExternal(QStringLiteral("caller task"));
+    bool done = false;
+    QString error;
+    QVector<FolderRowResult> rows;
+    wf.importFiles({source}, {}, {},
+                   [&](const QVector<FolderRowResult> &result, const QString &why, bool) {
+                     done = true; rows = result; error = why;
+                   }, {}, {}, {}, {}, {}, {}, {}, false, supplied);
+    delete supplied;
+    release.release();
+    QTRY_VERIFY(done);
+    QVERIFY(!error.isEmpty());
+    QVERIFY(rows.isEmpty());
+    QCOMPARE(tasks.tasks().size(), 2); // blocker + 第一个导入；没有替代任务
   }
 
   // 无任务服务 → 同步路径：done 在调用返回前已触发；importActiveChanged

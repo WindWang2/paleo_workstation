@@ -1,6 +1,7 @@
 // tst_vdbgateway_contract — VdbGateway：设置校验的落点，以及对本机模拟器的真实收发（PR-B）。
 // 模拟器是仓库钉住的子模块 vendor/vdb-simulator；没检出时收发用例明确失败（设计 §9）。
 #include "../src/services/vdbgateway.h"
+#include "support/vdbsimulatorfixture.h"
 
 #include <QDir>
 #include <QFile>
@@ -20,6 +21,7 @@
 #include <QUrl>
 #include <QUrlQuery>
 
+#include <algorithm>
 #include <functional>
 #include <limits>
 #include <utility>
@@ -28,6 +30,8 @@
 using namespace paleo::vdb;
 
 namespace {
+using paleo::vdb::test::Simulator;
+
 QString errorText(const VdbError &error) {
   return QStringLiteral("kind=%1 %2").arg(int(error.kind)).arg(error.message);
 }
@@ -51,6 +55,8 @@ public:
   int ticketRequests = 0;
   int pageRequests = 0;
   int catalogRequests = 0;      // 上传前取“可上传的数据集目录”的次数
+  int resourceRequests = 0;     // 下载资源清单查询次数
+  QJsonObject lastResourceQuery;
   int submitPosts = 0;          // 平台收到的提交次数
   QStringList ticketsSeen;      // 平台请求带来的票据，按先后
   QString fault;                // 桩遇到的不合预期的请求；用例断言它为空
@@ -160,6 +166,13 @@ private:
       ++catalogRequests;
       return reply(200, "OK", ok(uploadCatalog()));
     }
+    if (path == QLatin1String("/vdb/exchange/getResourceList")) {
+      ++resourceRequests;
+      lastResourceQuery = body;
+      return reply(200, "OK",
+                   ok(QJsonObject{{"current", body.value("current").toInt(1)},
+                                  {"total", 0}, {"records", QJsonArray()}}));
+    }
     if (path == QLatin1String("/vdb/exchange/saveResourceList")) {
       ++submitPosts;
       return reply(200, "OK", ok(QJsonArray{QStringLiteral("stub-log")}));
@@ -205,71 +218,6 @@ VdbConnectionSettings stubSettings(const LoopbackStub &stub) {
   settings.inactivityTimeoutMs = 5000;
   return settings;
 }
-
-// 起一个本机模拟器：两个端口都取临时端口，就绪后从 ready 文件读回来。
-class Simulator {
-public:
-  // 默认用仓库钉住的子模块 vendor/vdb-simulator；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
-  static QString root() {
-    return qEnvironmentVariable("PALEO_VDB_SIMULATOR_DIR", QStringLiteral(PALEO_VDB_SIMULATOR_DEFAULT));
-  }
-  static bool available() { return QFileInfo::exists(root() + QStringLiteral("/server.py")); }
-  bool start() {
-    const QString directory = root();
-    // 解释器沿用仓库给每个 ctest 注入的 PALEO_PYTHON（cmake/paleo-test-infra.cmake）；PATH 上排在
-    // 最前的 python 在 Windows 上可能是 OSGeo4W 的那个，换个工作目录它起不来。专用覆盖优先。
-    const QString python = qEnvironmentVariable("PALEO_VDB_SIMULATOR_PYTHON",
-                                                qEnvironmentVariable("PALEO_PYTHON", QStringLiteral("python")));
-    const QString ready = m_dir.filePath(QStringLiteral("ready.json"));
-    QDir().mkpath(m_dir.filePath(QStringLiteral("state")));
-    m_process.setProcessChannelMode(QProcess::MergedChannels);
-    m_process.setWorkingDirectory(directory);
-    m_process.start(python, {directory + QStringLiteral("/server.py"),
-                              QStringLiteral("--state"), m_dir.filePath(QStringLiteral("state")),
-                              QStringLiteral("--helper-port"), QStringLiteral("0"),
-                              QStringLiteral("--port"), QStringLiteral("0"),
-                              QStringLiteral("--ready-file"), ready});
-    if (!m_process.waitForStarted(10000)) return false;
-    for (int waited = 0; waited < 600 && !QFileInfo::exists(ready); ++waited) QTest::qWait(50);
-    QFile file(ready);
-    if (!file.open(QIODevice::ReadOnly)) return false;
-    const auto facts = QJsonDocument::fromJson(file.readAll()).object();
-    m_settings.software = QStringLiteral("paleo-vdb-fixture");
-    m_settings.softwareVersion = QStringLiteral("1.0.0");
-    m_settings.baseUrl = facts.value(QStringLiteral("base")).toString();
-    m_settings.helperPort = facts.value(QStringLiteral("helperPort")).toInt();
-    m_settings.developmentHttp = true;
-    return !m_settings.baseUrl.isEmpty() && m_settings.helperPort > 0;
-  }
-  ~Simulator() {
-#ifdef Q_OS_WIN
-    // Windows 上 terminate() 拦不住控制台里的 Python（没有窗口可关），直接结束进程。
-    m_process.kill();
-#else
-    m_process.terminate();
-#endif
-    if (!m_process.waitForFinished(3000)) {
-      m_process.kill();
-      m_process.waitForFinished(1000);
-    }
-  }
-  // 起不来时把模拟器自己打印的也带上（合并了标准输出和标准错误），别只剩一句 Unknown error。
-  QString failure() {
-    m_process.waitForFinished(200);
-    const auto output = QString::fromLocal8Bit(m_process.readAllStandardOutput());
-    return output.trimmed().isEmpty() ? m_process.errorString()
-                                      : QStringLiteral("%1\n%2").arg(m_process.errorString(), output.trimmed());
-  }
-  const VdbConnectionSettings &settings() const { return m_settings; }
-  QString filePath(const QString &name) const {
-    QDir().mkpath(m_dir.filePath(QStringLiteral("download")));
-    return m_dir.filePath(QStringLiteral("download/") + name);
-  }
-private:
-  QTemporaryDir m_dir;
-  QProcess m_process;
-  VdbConnectionSettings m_settings;
-};
 
 // 平台转换需要时间：等到 SUCCESS（返回 fileId）；FAIL、出错或超时都返回空串。
 QString waitForSuccess(VdbGateway &gateway, const QString &logId, int timeoutMs = 60000) {
@@ -332,8 +280,12 @@ private slots:
   void unknownSubmissionOutcomeIsNotResent();
   void entryEnabledOnlyChangeKeepsTheConnection();
   void pageTotalIsPassedThrough();
+  void resourceQueryForwardsSourceAndObjects();
   void cancelCheckSetDuringACallLeavesTheCallAlone();
   void callMadeDuringACallIsRefused();
+  void fieldRulesComeFromTheCatalogue();
+  void wireValueJsonRoundTrips();
+  void standardJsonRoundTrip();
   void settingsChangedDuringACallApplyAtTheNextCall(); // 放最后：修复前这一条是 use-after-free
 };
 
@@ -541,6 +493,29 @@ void TestVdbGatewayContract::pageTotalIsPassedThrough() {
   QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
 }
 
+// 下载清单的来源软件与对象列表必须原样映射到 Data_service 线格式。
+void TestVdbGatewayContract::resourceQueryForwardsSourceAndObjects() {
+  LoopbackStub stub;
+  QVERIFY2(stub.listening, qPrintable(stub.serverError()));
+  stub.expiredTickets = 0;
+  VdbGateway gateway;
+  gateway.applySettings(stubSettings(stub));
+  VdbResourceQuery query;
+  query.bot = "well";
+  query.typeIds = {"type-1", "type-2"};
+  query.source = "paleo-vdb-stub";
+  query.bos = {"BO-A", "BO-B"};
+  QVector<VdbResource> resources;
+  const auto error = gateway.resources(query, &resources);
+  QVERIFY2(!error.has(), qPrintable(errorText(error)));
+  QCOMPARE(stub.resourceRequests, 1);
+  QCOMPARE(stub.lastResourceQuery.value("source").toString(), query.source);
+  const QJsonArray expectedObjects{"BO-A", "BO-B"};
+  QCOMPARE(stub.lastResourceQuery.value("bos").toArray(), expectedObjects);
+  QVERIFY(resources.isEmpty());
+  QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
 // 下面三个用例都是“调用进行中，同线程的排队回调经引擎的嵌套事件循环插进来”。
 void TestVdbGatewayContract::cancelCheckSetDuringACallLeavesTheCallAlone() {
   LoopbackStub stub;
@@ -575,6 +550,148 @@ void TestVdbGatewayContract::callMadeDuringACallIsRefused() {
   QVERIFY2(!outer.has(), qPrintable(errorText(outer)));
   QVERIFY(nested.kind == VdbErrorKind::InvalidInput);
   QVERIFY2(stub.fault.isEmpty(), qPrintable(stub.fault));
+}
+
+// 离线能力不连网络：字段规则直接取自引擎的字段目录，不认识的数据集给空表。
+void TestVdbGatewayContract::fieldRulesComeFromTheCatalogue() {
+  VdbGateway gateway;
+  const auto header = gateway.fields(QStringLiteral("VDB_1"));
+  QVERIFY(!header.isEmpty());
+  const auto rule = std::find_if(header.cbegin(), header.cend(), [](const VdbFieldRule &field) {
+    return field.wireCode == QStringLiteral("Longitude");
+  });
+  QVERIFY(rule != header.cend());
+  QVERIFY(rule->required);
+  QCOMPARE(rule->decimals, 6);
+  // 类型、精度、必填同出于合并后的规则：A02 表上没标必填的字段，项目表（A01 U）要求了也算必填。
+  const auto survey = gateway.fields(QStringLiteral("VDB_4"));
+  const auto wellbore = std::find_if(survey.cbegin(), survey.cend(), [](const VdbFieldRule &field) {
+    return field.wireCode == QStringLiteral("Wellbore_Name");
+  });
+  QVERIFY(wellbore != survey.cend());
+  QVERIFY(wellbore->required);
+  for (const auto &field : header) {
+    QVERIFY2(!field.valueType.isEmpty(), qPrintable(field.wireCode));
+    QVERIFY(field.decimals >= -1);
+  }
+  QVERIFY(!gateway.supportsJson(QStringLiteral("VDB_5"))); // 原始 LAS 没有 JSON 档案
+  QVERIFY(gateway.supportsJson(QStringLiteral("VDB_4")));
+  QVERIFY(gateway.fields(QStringLiteral("VDB_9999")).isEmpty());
+}
+
+// 线格式值的 JSON 写法：转义交给 Qt，数字取最短精确表示，读不出来的输入当空值。
+void TestVdbGatewayContract::wireValueJsonRoundTrips() {
+  const QString tricky = QStringLiteral("a\"b\\c\td\u00e9\u4e2d");
+  QCOMPARE(VdbWireValue::fromJson(VdbWireValue::fromString(tricky).toJson()).text, tricky);
+  QCOMPARE(VdbWireValue::fromString(QString()).toJson(), QStringLiteral("\"\"")); // 空串不是空值
+  QCOMPARE(VdbWireValue::null().toJson(), QStringLiteral("null"));
+  QCOMPARE(VdbWireValue::fromBool(true).toJson(), QStringLiteral("true"));
+  QVERIFY(VdbWireValue::fromJson(QStringLiteral("null")).kind == VdbWireValue::Kind::Null);
+  QVERIFY(VdbWireValue::fromJson(QStringLiteral("false")).kind == VdbWireValue::Kind::Bool);
+
+  for (const double number : {100.5, 1000.0, 1e6, 4050123.45, 0.0001, 1e-7, 1e21, 0.1 + 0.2, -0.5}) {
+    const auto back = VdbWireValue::fromJson(VdbWireValue::fromNumber(number).toJson());
+    QVERIFY(back.kind == VdbWireValue::Kind::Number);
+    QVERIFY(back.number == number); // 逐位往返，不是近似相等
+  }
+  // 不带指数的十进制：'g' 格式会把 1000 写成 1e+03，网格坐标、整数都要踩到。
+  QCOMPARE(VdbWireValue::fromNumber(1000).toJson(), QStringLiteral("1000"));
+  QCOMPARE(VdbWireValue::fromNumber(1e6).toJson(), QStringLiteral("1000000"));
+  QCOMPARE(VdbWireValue::fromNumber(1500.25).toJson(), QStringLiteral("1500.25"));
+  QCOMPARE(VdbWireValue::fromNumber(0.0001).toJson(), QStringLiteral("0.0001"));
+  QCOMPARE(VdbWireValue::fromNumber(0).toJson(), QStringLiteral("0"));
+  QCOMPARE(VdbWireValue::fromNumber(-0.5).toJson(), QStringLiteral("-0.5"));
+  // 离常规范围太远的小数和大数保留指数形式（仍是合法 JSON）。
+  QCOMPARE(VdbWireValue::fromNumber(1e-7).toJson(), QStringLiteral("1e-7"));
+  QCOMPARE(VdbWireValue::fromNumber(1e21).toJson(), QStringLiteral("1e21"));
+  // 非有限数不是合法的 JSON 数值：当空值写出，让编解码器按“这个字段没有值”报出来。
+  QCOMPARE(VdbWireValue::fromNumber(std::numeric_limits<double>::quiet_NaN()).toJson(), QStringLiteral("null"));
+  QCOMPARE(VdbWireValue::fromNumber(std::numeric_limits<double>::infinity()).toJson(), QStringLiteral("null"));
+  // 读不出来的输入一律当空值。
+  for (const auto &json : {QString(), QStringLiteral("nan"), QStringLiteral("[1,2]"), QStringLiteral("{\"a\":1}")})
+    QVERIFY2(VdbWireValue::fromJson(json).kind == VdbWireValue::Kind::Null, qPrintable(json));
+
+  // 记录：按编码取值是精确匹配，覆盖不改变字段的位置。
+  VdbWireRecord record;
+  record.set(QStringLiteral("A"), VdbWireValue::fromNumber(1));
+  record.set(QStringLiteral("B"), VdbWireValue::fromString(QStringLiteral("x")));
+  record.set(QStringLiteral("A"), VdbWireValue::fromNumber(2));
+  QCOMPARE(record.fields.size(), 2);
+  QCOMPARE(record.fields.front().first, QStringLiteral("A"));
+  QCOMPARE(record.value(QStringLiteral("A"))->number, 2.0);
+  QVERIFY(!record.value(QStringLiteral("a")));
+  const VdbWireRecord &frozen = record;
+  QCOMPARE(frozen.value(QStringLiteral("B"))->text, QStringLiteral("x"));
+  QVERIFY(!frozen.value(QStringLiteral("C")));
+}
+
+// 标准档案的 JSON 往返：编码出的文件引擎自己能解回来；缺必填字段按规则代号拒绝，且不留目标文件。
+void TestVdbGatewayContract::standardJsonRoundTrip() {
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  const QString path = dir.filePath(QStringLiteral("survey.json"));
+  VdbWireRecord record;
+  record.set(QStringLiteral("Well_Name"), VdbWireValue::fromString(QStringLiteral("A-1")));
+  // A02 表上没标必填，但项目行 37（A01 U）要求必填：编解码器按两边合并后的规则校验。
+  record.set(QStringLiteral("Wellbore_Name"), VdbWireValue::fromString(QStringLiteral("A-1")));
+  record.set(QStringLiteral("MD"), VdbWireValue::fromNumber(100.5));
+  record.set(QStringLiteral("INCL"), VdbWireValue::fromNumber(1.25));
+  record.set(QStringLiteral("AZIM"), VdbWireValue::fromNumber(90));
+  record.set(QStringLiteral("TVD"), VdbWireValue::null()); // 空值不会变成 0 或空串
+  QString error = QStringLiteral("stale");                 // 进入时清空
+  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path, &error), qPrintable(error));
+  QVERIFY(error.isEmpty());
+  QVERIFY(QFileInfo::exists(path));
+  QVector<VdbWireRecord> decoded;
+  QVERIFY2(VdbGateway::decode(QStringLiteral("VDB_4"), path, &decoded, &error), qPrintable(error));
+  QCOMPARE(decoded.size(), 1);
+  const auto wellName = decoded.front().value(QStringLiteral("Well_Name"));
+  const auto md = decoded.front().value(QStringLiteral("MD"));
+  const auto tvd = decoded.front().value(QStringLiteral("TVD"));
+  QVERIFY(wellName && md);
+  QCOMPARE(wellName->text, QStringLiteral("A-1"));
+  QCOMPARE(md->number, 100.5);
+  QVERIFY(!tvd || tvd->kind == VdbWireValue::Kind::Null);
+
+  // 缺必填字段：编解码器按标准档案拒绝，错误原文是规则代号。
+  VdbWireRecord incomplete;
+  incomplete.set(QStringLiteral("Well_Name"), VdbWireValue::fromString(QStringLiteral("A-1")));
+  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {incomplete}, dir.filePath(QStringLiteral("bad.json")), &error));
+  QVERIFY2(error.contains(QStringLiteral("VdbMissingField")), qPrintable(error));
+  QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("bad.json"))));
+
+  // 目录里没有的字段：网关自己拦下，原因带字段名。
+  VdbWireRecord stray = record;
+  stray.set(QStringLiteral("No_Such_Field"), VdbWireValue::fromNumber(1));
+  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {stray}, dir.filePath(QStringLiteral("stray.json")), &error));
+  QCOMPARE(error, QStringLiteral("VdbUnknownField: No_Such_Field"));
+  QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("stray.json"))));
+
+  // 目标文件已经存在：引擎不覆盖，原内容不动。
+  QFile existing(path);
+  QVERIFY(existing.open(QIODevice::ReadOnly));
+  const QByteArray before = existing.readAll();
+  existing.close();
+  QVERIFY(!before.isEmpty());
+  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path, &error));
+  QCOMPARE(error, QStringLiteral("VdbOutputPublishFailed"));
+  QVERIFY(existing.open(QIODevice::ReadOnly));
+  QCOMPARE(existing.readAll(), before);
+  existing.close();
+
+  // 解码失败不动调用方的数据，原因照写。
+  const QString broken = dir.filePath(QStringLiteral("broken.json"));
+  {
+    QFile file(broken);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write("{ not json");
+  }
+  QVERIFY(!VdbGateway::decode(QStringLiteral("VDB_4"), broken, &decoded, &error));
+  QVERIFY(!error.isEmpty());
+  QCOMPARE(decoded.size(), 1);
+  QVERIFY(!VdbGateway::decode(QStringLiteral("VDB_9999"), path, &decoded, &error));
+  QCOMPARE(error, QStringLiteral("VdbNoStandardProfile: VDB_9999"));
+  QCOMPARE(decoded.size(), 1);
 }
 
 // 调用进行中改设置：进行中的调用不受影响，新设置从下一次调用开始生效。

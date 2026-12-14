@@ -13392,6 +13392,14 @@ Crossline: %3 ~ %4</source>
             <translation>The background task closed. Please try again.</translation>
         </message>
         <message>
+            <source>无法复用当前任务执行导入</source>
+            <translation>Cannot run the import on the supplied task.</translation>
+        </message>
+        <message>
+            <source>调用方任务已关闭，未执行导入</source>
+            <translation>The supplied task closed; the import was not run.</translation>
+        </message>
+        <message>
             <location filename="../src/workflow/folderimport.cpp" line="317" />
             <source>扫描工区文件夹</source>
             <translation type="unfinished" />
@@ -26582,7 +26590,7 @@ PDF：%3
         <message>
             <location filename="../src/ui/paleomainwindow_workbench.cpp" line="807" />
             <source>选中上下文</source>
-        <translation>Selection Context</translation>
+            <translation>Selection Context</translation>
         </message>
         <message>
             <location filename="../src/ui/paleomainwindow_pages.cpp" line="265" />
@@ -26819,6 +26827,22 @@ PDF：%3
             <location filename="../src/ui/paleomainwindow_attach_constraint.cpp" line="840" />
             <source>不确定性集合服务未注入，无法执行集合计算</source>
             <translation type="unfinished" />
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="24" />
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="53" />
+            <source>VDB 数据交换</source>
+            <translation>VDB Data Exchange</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="35" />
+            <source>VDB 数据交换不可用</source>
+            <translation>VDB Data Exchange is not available</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="55" />
+            <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
+            <translation>Download wellbore data from VDB into the current project, or upload project data to VDB.</translation>
         </message>
     </context>
     <context>
@@ -63383,6 +63407,16 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>在当前层位新建空白相图并开始绘制</source>
             <translation>Create a blank facies map for the current horizon and start drawing.</translation>
         </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="81" />
+            <source>打开 VDB 数据交换</source>
+            <translation>Open VDB Data Exchange</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="82" />
+            <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
+            <translation>Download wellbore data from VDB into the current project, or upload project data to VDB.</translation>
+        </message>
     </context>
     <context>
         <name>WellTrackSource</name>
@@ -65175,22 +65209,22 @@ Strict rules:
     </context>
     <context>
         <name>ClusterPatchInspector</name>
-    <message>
-        <source>选中上下文</source>
-        <translation>Selection Context</translation>
-    </message>
-    <message>
-        <source>选中后这里会回答：选中了什么、依据（版本与井证据）、下一步能做什么。</source>
-        <translation>After you select something, this panel answers: what is selected, the evidence (version and well support), and what you can do next.</translation>
-    </message>
-    <message>
-        <source>下一步：选择目标微相后「应用到草稿」，确认后可「保存新版本」。</source>
-        <translation>Next: pick a target microfacies, Apply to draft, then Save as a new version.</translation>
-    </message>
-    <message>
-        <source>下一步：工程只读，可查看当前微相与井证据。</source>
-        <translation>Next: the project is read-only; you can review the current microfacies and well evidence.</translation>
-    </message>
+        <message>
+            <source>选中上下文</source>
+            <translation>Selection Context</translation>
+        </message>
+        <message>
+            <source>选中后这里会回答：选中了什么、依据（版本与井证据）、下一步能做什么。</source>
+            <translation>After you select something, this panel answers: what is selected, the evidence (version and well support), and what you can do next.</translation>
+        </message>
+        <message>
+            <source>下一步：选择目标微相后「应用到草稿」，确认后可「保存新版本」。</source>
+            <translation>Next: pick a target microfacies, Apply to draft, then Save as a new version.</translation>
+        </message>
+        <message>
+            <source>下一步：工程只读，可查看当前微相与井证据。</source>
+            <translation>Next: the project is read-only; you can review the current microfacies and well evidence.</translation>
+        </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="126" />
             <source>
@@ -65251,7 +65285,7 @@ Entire cluster: %2</translation>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="141" />
             <source>未选中对象</source>
-        <translation>Nothing selected</translation>
+            <translation>Nothing selected</translation>
         </message>
         <message>
             <location filename="../src/ui/workbench/clusterpatchinspector.cpp" line="205" />
@@ -65443,7 +65477,7 @@ Well-based suggestion: %1</translation>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="57" />
             <source>选中</source>
-        <translation>Selection</translation>
+            <translation>Selection</translation>
         </message>
         <message>
             <location filename="../src/ui/workspacefocus.cpp" line="153" />
@@ -66099,266 +66133,913 @@ Well-based suggestion: %1</translation>
             <translation type="unfinished" />
         </message>
         <message>
-        <source>
+            <source>
 井序：%1</source>
-        <translation>
+            <translation>
 井序：%1</translation>
-    </message>
-    <message>
-        <source> · </source>
-        <translation> · </translation>
-    </message>
-    <message>
-        <source> · 相似分 %1</source>
-        <translation> · 相似分 %1</translation>
-    </message>
-    <message>
-        <source> · 连线 %1</source>
-        <translation> · 连线 %1</translation>
-    </message>
-    <message>
-        <source>GR / 井位</source>
-        <translation>GR / 井位</translation>
-    </message>
-    <message>
-        <source>GR 曲线特征序贯匹配（Web 互相关 DP）</source>
-        <translation>GR 曲线特征序贯匹配（Web 互相关 DP）</translation>
-    </message>
-    <message>
-        <source>GR+旋回就绪</source>
-        <translation>GR+旋回就绪</translation>
-    </message>
-    <message>
-        <source>GR✓</source>
-        <translation>GR✓</translation>
-    </message>
-    <message>
-        <source>④ 多井连井</source>
-        <translation>④ 多井连井</translation>
-    </message>
-    <message>
-        <source>三级 + 四级旋回</source>
-        <translation>三级 + 四级旋回</translation>
-    </message>
-    <message>
-        <source>三级 / 四级</source>
-        <translation>三级 / 四级</translation>
-    </message>
-    <message>
-        <source>井对</source>
-        <translation>井对</translation>
-    </message>
-    <message>
-        <source>井序模式</source>
-        <translation>井序模式</translation>
-    </message>
-    <message>
-        <source>仅三级旋回</source>
-        <translation>仅三级旋回</translation>
-    </message>
-    <message>
-        <source>仅四级旋回</source>
-        <translation>仅四级旋回</translation>
-    </message>
-    <message>
-        <source>保持当前剖面井序（连线与相邻井柱严格对齐）</source>
-        <translation>保持当前剖面井序（连线与相邻井柱严格对齐）</translation>
-    </message>
-    <message>
-        <source>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</source>
-        <translation>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</translation>
-    </message>
-    <message>
-        <source>匹配分 / 方式</source>
-        <translation>匹配分 / 方式</translation>
-    </message>
-    <message>
-        <source>匹配方式</source>
-        <translation>匹配方式</translation>
-    </message>
-    <message>
-        <source>参与连井范围</source>
-        <translation>参与连井范围</translation>
-    </message>
-    <message>
-        <source>右井 MD (m)</source>
-        <translation>右井 MD (m)</translation>
-    </message>
-    <message>
-        <source>右对象</source>
-        <translation>右对象</translation>
-    </message>
-    <message>
-        <source>同步追踪同名大层界面（T70 / T72 / T73 / T80）</source>
-        <translation>同步追踪同名大层界面（T70 / T72 / T73 / T80）</translation>
-    </message>
-    <message>
-        <source>坐标✓</source>
-        <translation>坐标✓</translation>
-    </message>
-    <message>
-        <source>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</source>
-        <translation>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</translation>
-    </message>
-    <message>
-        <source>多井连井结果与路由冲突</source>
-        <translation>多井连井结果与路由冲突</translation>
-    </message>
-    <message>
-        <source>大层</source>
-        <translation>大层</translation>
-    </message>
-    <message>
-        <source>大层界线</source>
-        <translation>大层界线</translation>
-    </message>
-    <message>
-        <source>完成后弹出匹配与路由冲突明细表</source>
-        <translation>完成后弹出匹配与路由冲突明细表</translation>
-    </message>
-    <message>
-        <source>左 %1 m ↔ 右 %2 m</source>
-        <translation>左 %1 m ↔ 右 %2 m</translation>
-    </message>
-    <message>
-        <source>左 %1–%2 m ↔ 右 %3–%4 m</source>
-        <translation>左 %1–%2 m ↔ 右 %3–%4 m</translation>
-    </message>
-    <message>
-        <source>左井 MD (m)</source>
-        <translation>左井 MD (m)</translation>
-    </message>
-    <message>
-        <source>左侧列表已勾选井（%1 口）</source>
-        <translation>左侧列表已勾选井（%1 口）</translation>
-    </message>
-    <message>
-        <source>左对象 / 级别</source>
-        <translation>左对象 / 级别</translation>
-    </message>
-    <message>
-        <source>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</source>
-        <translation>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</translation>
-    </message>
-    <message>
-        <source>开始连井</source>
-        <translation>开始连井</translation>
-    </message>
-    <message>
-        <source>当前剖面已加载井（%1 口）</source>
-        <translation>当前剖面已加载井（%1 口）</translation>
-    </message>
-    <message>
-        <source>按井位空间邻近重排井序 (Spatial MST)</source>
-        <translation>按井位空间邻近重排井序 (Spatial MST)</translation>
-    </message>
-    <message>
-        <source>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</source>
-        <translation>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</translation>
-    </message>
-    <message>
-        <source>无 GR（序位匹配）</source>
-        <translation>无 GR（序位匹配）</translation>
-    </message>
-    <message>
-        <source>无GR</source>
-        <translation>无GR</translation>
-    </message>
-    <message>
-        <source>无坐标</source>
-        <translation>无坐标</translation>
-    </message>
-    <message>
-        <source>无大层界线且无旋回，需先划分或导入层位</source>
-        <translation>无大层界线且无旋回，需先划分或导入层位</translation>
-    </message>
-    <message>
-        <source>无旋回；仅按 %1 个大层界面连井</source>
-        <translation>无旋回；仅按 %1 个大层界面连井</translation>
-    </message>
-    <message>
-        <source>无旋回；将从工区层位补齐 %1 个大层仅连大层</source>
-        <translation>无旋回；将从工区层位补齐 %1 个大层仅连大层</translation>
-    </message>
-    <message>
-        <source>无法启动多井连井任务</source>
-        <translation>无法启动多井连井任务</translation>
-    </message>
-    <message>
-        <source>查看上次连井报告…</source>
-        <translation>查看上次连井报告…</translation>
-    </message>
-    <message>
-        <source>特征相似阈值</source>
-        <translation>特征相似阈值</translation>
-    </message>
-    <message>
-        <source>确认并采用为人工连线</source>
-        <translation>确认并采用为人工连线</translation>
-    </message>
-    <message>
-        <source>端点对应顺序冲突，连线留待复核；解释点未移动</source>
-        <translation>端点对应顺序冲突，连线留待复核；解释点未移动</translation>
-    </message>
-    <message>
-        <source>端点缺失</source>
-        <translation>端点缺失</translation>
-    </message>
-    <message>
-        <source>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</source>
-        <translation>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</translation>
-    </message>
-    <message>
-        <source>自上而下序位对应（直接对齐旋回序号）</source>
-        <translation>自上而下序位对应（直接对齐旋回序号）</translation>
-    </message>
-    <message>
-        <source>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</source>
-        <translation>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</translation>
-    </message>
-    <message>
-        <source>自动载入工区人工旋回</source>
-        <translation>自动载入工区人工旋回</translation>
-    </message>
-    <message>
-        <source>自动载入工区已有人工旋回（支持未划分井直接参与连井）</source>
-        <translation>自动载入工区已有人工旋回（支持未划分井直接参与连井）</translation>
-    </message>
-    <message>
-        <source>补齐大层</source>
-        <translation>补齐大层</translation>
-    </message>
-    <message>
-        <source>计划连井顺序：%1</source>
-        <translation>计划连井顺序：%1</translation>
-    </message>
-    <message>
-        <source>请至少加载或勾选两口井再运行多井连井</source>
-        <translation>请至少加载或勾选两口井再运行多井连井</translation>
-    </message>
-    <message>
-        <source>请至少选择或加载两口井</source>
-        <translation>请至少选择或加载两口井</translation>
-    </message>
-    <message>
-        <source>连井层级</source>
-        <translation>连井层级</translation>
-    </message>
-    <message>
-        <source>连线</source>
-        <translation>连线</translation>
-    </message>
-    <message>
-        <source>连线 %1（%2 · %3） · %4</source>
-        <translation>连线 %1（%2 · %3） · %4</translation>
-    </message>
-    <message>
-        <source>顺序冲突·待复核</source>
-        <translation>顺序冲突·待复核</translation>
-    </message>
-    <message>
-        <source>（冲突 %1）</source>
-        <translation>（冲突 %1）</translation>
-    </message>
-</context>
+        </message>
+        <message>
+            <source> · </source>
+            <translation> · </translation>
+        </message>
+        <message>
+            <source> · 相似分 %1</source>
+            <translation> · 相似分 %1</translation>
+        </message>
+        <message>
+            <source> · 连线 %1</source>
+            <translation> · 连线 %1</translation>
+        </message>
+        <message>
+            <source>GR / 井位</source>
+            <translation>GR / 井位</translation>
+        </message>
+        <message>
+            <source>GR 曲线特征序贯匹配（Web 互相关 DP）</source>
+            <translation>GR 曲线特征序贯匹配（Web 互相关 DP）</translation>
+        </message>
+        <message>
+            <source>GR+旋回就绪</source>
+            <translation>GR+旋回就绪</translation>
+        </message>
+        <message>
+            <source>GR✓</source>
+            <translation>GR✓</translation>
+        </message>
+        <message>
+            <source>④ 多井连井</source>
+            <translation>④ 多井连井</translation>
+        </message>
+        <message>
+            <source>三级 + 四级旋回</source>
+            <translation>三级 + 四级旋回</translation>
+        </message>
+        <message>
+            <source>三级 / 四级</source>
+            <translation>三级 / 四级</translation>
+        </message>
+        <message>
+            <source>井对</source>
+            <translation>井对</translation>
+        </message>
+        <message>
+            <source>井序模式</source>
+            <translation>井序模式</translation>
+        </message>
+        <message>
+            <source>仅三级旋回</source>
+            <translation>仅三级旋回</translation>
+        </message>
+        <message>
+            <source>仅四级旋回</source>
+            <translation>仅四级旋回</translation>
+        </message>
+        <message>
+            <source>保持当前剖面井序（连线与相邻井柱严格对齐）</source>
+            <translation>保持当前剖面井序（连线与相邻井柱严格对齐）</translation>
+        </message>
+        <message>
+            <source>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</source>
+            <translation>冲突只报告，不自动移动端点。人工连线及确认连线始终保持最高路由优先级。</translation>
+        </message>
+        <message>
+            <source>匹配分 / 方式</source>
+            <translation>匹配分 / 方式</translation>
+        </message>
+        <message>
+            <source>匹配方式</source>
+            <translation>匹配方式</translation>
+        </message>
+        <message>
+            <source>参与连井范围</source>
+            <translation>参与连井范围</translation>
+        </message>
+        <message>
+            <source>右井 MD (m)</source>
+            <translation>右井 MD (m)</translation>
+        </message>
+        <message>
+            <source>右对象</source>
+            <translation>右对象</translation>
+        </message>
+        <message>
+            <source>同步追踪同名大层界面（T70 / T72 / T73 / T80）</source>
+            <translation>同步追踪同名大层界面（T70 / T72 / T73 / T80）</translation>
+        </message>
+        <message>
+            <source>坐标✓</source>
+            <translation>坐标✓</translation>
+        </message>
+        <message>
+            <source>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</source>
+            <translation>多井连井完成：新增 %1 条（大层 %2 / 三级 %3 / 四级 %4），保留人工 %5 条，冲突 %6 条</translation>
+        </message>
+        <message>
+            <source>多井连井结果与路由冲突</source>
+            <translation>多井连井结果与路由冲突</translation>
+        </message>
+        <message>
+            <source>大层</source>
+            <translation>大层</translation>
+        </message>
+        <message>
+            <source>大层界线</source>
+            <translation>大层界线</translation>
+        </message>
+        <message>
+            <source>完成后弹出匹配与路由冲突明细表</source>
+            <translation>完成后弹出匹配与路由冲突明细表</translation>
+        </message>
+        <message>
+            <source>左 %1 m ↔ 右 %2 m</source>
+            <translation>左 %1 m ↔ 右 %2 m</translation>
+        </message>
+        <message>
+            <source>左 %1–%2 m ↔ 右 %3–%4 m</source>
+            <translation>左 %1–%2 m ↔ 右 %3–%4 m</translation>
+        </message>
+        <message>
+            <source>左井 MD (m)</source>
+            <translation>左井 MD (m)</translation>
+        </message>
+        <message>
+            <source>左侧列表已勾选井（%1 口）</source>
+            <translation>左侧列表已勾选井（%1 口）</translation>
+        </message>
+        <message>
+            <source>左对象 / 级别</source>
+            <translation>左对象 / 级别</translation>
+        </message>
+        <message>
+            <source>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</source>
+            <translation>已选 %1 口井（%2 组相邻井对） · %3 口有旋回 · %4 口有大层 · 将保留 %5 条人工/已确认连线</translation>
+        </message>
+        <message>
+            <source>开始连井</source>
+            <translation>开始连井</translation>
+        </message>
+        <message>
+            <source>当前剖面已加载井（%1 口）</source>
+            <translation>当前剖面已加载井（%1 口）</translation>
+        </message>
+        <message>
+            <source>按井位空间邻近重排井序 (Spatial MST)</source>
+            <translation>按井位空间邻近重排井序 (Spatial MST)</translation>
+        </message>
+        <message>
+            <source>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</source>
+            <translation>新增 %1 条（大层 %2 / 三级 %3 / 四级 %4） · 保留人工 %5 条 · 路由通过 %6 · 冲突 %7 · 未配对 %8</translation>
+        </message>
+        <message>
+            <source>无 GR（序位匹配）</source>
+            <translation>无 GR（序位匹配）</translation>
+        </message>
+        <message>
+            <source>无GR</source>
+            <translation>无GR</translation>
+        </message>
+        <message>
+            <source>无坐标</source>
+            <translation>无坐标</translation>
+        </message>
+        <message>
+            <source>无大层界线且无旋回，需先划分或导入层位</source>
+            <translation>无大层界线且无旋回，需先划分或导入层位</translation>
+        </message>
+        <message>
+            <source>无旋回；仅按 %1 个大层界面连井</source>
+            <translation>无旋回；仅按 %1 个大层界面连井</translation>
+        </message>
+        <message>
+            <source>无旋回；将从工区层位补齐 %1 个大层仅连大层</source>
+            <translation>无旋回；将从工区层位补齐 %1 个大层仅连大层</translation>
+        </message>
+        <message>
+            <source>无法启动多井连井任务</source>
+            <translation>无法启动多井连井任务</translation>
+        </message>
+        <message>
+            <source>查看上次连井报告…</source>
+            <translation>查看上次连井报告…</translation>
+        </message>
+        <message>
+            <source>特征相似阈值</source>
+            <translation>特征相似阈值</translation>
+        </message>
+        <message>
+            <source>确认并采用为人工连线</source>
+            <translation>确认并采用为人工连线</translation>
+        </message>
+        <message>
+            <source>端点对应顺序冲突，连线留待复核；解释点未移动</source>
+            <translation>端点对应顺序冲突，连线留待复核；解释点未移动</translation>
+        </message>
+        <message>
+            <source>端点缺失</source>
+            <translation>端点缺失</translation>
+        </message>
+        <message>
+            <source>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</source>
+            <translation>缺失大层界线时从工区层位自动补齐（不覆盖已有界线）</translation>
+        </message>
+        <message>
+            <source>自上而下序位对应（直接对齐旋回序号）</source>
+            <translation>自上而下序位对应（直接对齐旋回序号）</translation>
+        </message>
+        <message>
+            <source>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</source>
+            <translation>自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）</translation>
+        </message>
+        <message>
+            <source>自动载入工区人工旋回</source>
+            <translation>自动载入工区人工旋回</translation>
+        </message>
+        <message>
+            <source>自动载入工区已有人工旋回（支持未划分井直接参与连井）</source>
+            <translation>自动载入工区已有人工旋回（支持未划分井直接参与连井）</translation>
+        </message>
+        <message>
+            <source>补齐大层</source>
+            <translation>补齐大层</translation>
+        </message>
+        <message>
+            <source>计划连井顺序：%1</source>
+            <translation>计划连井顺序：%1</translation>
+        </message>
+        <message>
+            <source>请至少加载或勾选两口井再运行多井连井</source>
+            <translation>请至少加载或勾选两口井再运行多井连井</translation>
+        </message>
+        <message>
+            <source>请至少选择或加载两口井</source>
+            <translation>请至少选择或加载两口井</translation>
+        </message>
+        <message>
+            <source>连井层级</source>
+            <translation>连井层级</translation>
+        </message>
+        <message>
+            <source>连线</source>
+            <translation>连线</translation>
+        </message>
+        <message>
+            <source>连线 %1（%2 · %3） · %4</source>
+            <translation>连线 %1（%2 · %3） · %4</translation>
+        </message>
+        <message>
+            <source>顺序冲突·待复核</source>
+            <translation>顺序冲突·待复核</translation>
+        </message>
+        <message>
+            <source>（冲突 %1）</source>
+            <translation>（冲突 %1）</translation>
+        </message>
+    </context>
+    <context>
+        <name>VdbConnectionDialog</name>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="35" />
+            <source>VDB 数据交换连接</source>
+            <translation>VDB Data Exchange Connection</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="43" />
+            <source>平台地址和本机代理只用于当前工作站；凭据由数智 CEC 管理，不保存在这里。</source>
+            <translation>The platform URL and the local proxy apply to this workstation only; credentials are managed by 数智 CEC and are not stored here.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="50" />
+            <source>生产平台</source>
+            <translation>Production platform</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="51" />
+            <source>现场平台</source>
+            <translation>Field platform</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="52" />
+            <source>本地模拟器</source>
+            <translation>Local simulator</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="60" />
+            <source>环境</source>
+            <translation>Environment</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="67" />
+            <source>软件代码</source>
+            <translation>Software code</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="68" />
+            <source>软件版本</source>
+            <translation>Software version</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="69" />
+            <source>平台地址</source>
+            <translation>Platform URL</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="70" />
+            <source>根证书文件</source>
+            <translation>Root certificate file</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="71" />
+            <source>下级 CA 文件</source>
+            <translation>Intermediate CA file</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="76" />
+            <source>本机代理端口</source>
+            <translation>Local proxy port</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="82" />
+            <source>空闲超时（毫秒）</source>
+            <translation>Idle timeout (ms)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="85" />
+            <source>在功能区显示 VDB 数据交换入口</source>
+            <translation>Show the VDB Data Exchange entry on the ribbon</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="98" />
+            <source>验证</source>
+            <translation>Verify</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="100" />
+            <source>保存</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="102" />
+            <source>取消</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbconnectiondialog.cpp" line="209" />
+            <source>连接验证成功：%1（下载数据集 %2 个）</source>
+            <translation>Connection verified: %1 (%2 download datasets)</translation>
+        </message>
+    </context>
+    <context>
+        <name>VdbErrorText</name>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="10" />
+            <source>输入内容不符合要求，请检查后重试。</source>
+            <translation>The input does not meet the requirements; check it and try again.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="12" />
+            <source>登录凭据无效或已过期，请启动数智 CEC 并登录后重试。</source>
+            <translation>The login credentials are invalid or expired; start 数智 CEC, sign in, and try again.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="14" />
+            <source>当前账号没有执行此操作的权限。</source>
+            <translation>This account is not allowed to perform this operation.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="16" />
+            <source>连接配置有误，请检查平台地址、软件登记和本机代理。</source>
+            <translation>The connection settings are wrong; check the platform URL, the software registration and the local proxy.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="18" />
+            <source>平台返回的数据格式不符合约定，请联系平台管理员。</source>
+            <translation>The platform returned data in an unexpected format; contact the platform administrator.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="20" />
+            <source>无法连接平台，请检查网络和本机取票代理。</source>
+            <translation>Cannot reach the platform; check the network and the local ticketing proxy.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="22" />
+            <source>平台处理失败，请稍后重试或联系平台管理员。</source>
+            <translation>The platform failed to process the request; try again later or contact the platform administrator.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="24" />
+            <source>本地文件读写失败，请检查目录权限和磁盘空间。</source>
+            <translation>Failed to read or write a local file; check directory permissions and free disk space.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="26" />
+            <source>操作超过平台或本机的限制，请缩小范围后重试。</source>
+            <translation>The operation exceeded a platform or local limit; narrow the scope and try again.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="28" />
+            <source>平台可能已收到提交，但响应丢失；请先核对传输记录，不要直接重发。</source>
+            <translation>The platform may have received the submission but the response was lost; check the transfer records before resubmitting.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="30" />
+            <source>操作已取消。</source>
+            <translation>Operation cancelled.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="37" />
+            <source>排队中</source>
+            <translation>Queued</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="38" />
+            <source>转换中</source>
+            <translation>Converting</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="39" />
+            <source>下载中</source>
+            <translation>Downloading</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="40" />
+            <source>导入中</source>
+            <translation>Importing</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="41" />
+            <source>已导入</source>
+            <translation>Imported</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="42" />
+            <source>工程中已存在</source>
+            <translation>Already in project</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="43" />
+            <source>失败</source>
+            <translation>Failed</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="44" />
+            <source>已取消</source>
+            <translation>Cancelled</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="45" />
+            <source>待上传</source>
+            <translation>Pending upload</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="46" />
+            <source>上传中</source>
+            <translation>Uploading</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="48" />
+            <source>待提交</source>
+            <translation>Pending submission</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="49" />
+            <source>提交中</source>
+            <translation>Submitting</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="50" />
+            <source>上传转换中</source>
+            <translation>Converting for upload</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="51" />
+            <source>上传成功</source>
+            <translation>Uploaded</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="52" />
+            <source>待复核</source>
+            <translation>Awaiting review</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="60" />
+            <source>本地模拟器</source>
+            <translation>Local simulator</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="61" />
+            <source>未配置平台</source>
+            <translation>Platform not configured</translation>
+        </message>
+    </context>
+    <context>
+        <name>VdbResultText</name>
+        <message>
+            <location filename="../src/ui/vdb/vdbresulttext.cpp" line="25" />
+            <source>失败</source>
+            <translation>Failed</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbresulttext.cpp" line="26" />
+            <source>%1：%2</source>
+            <translation>%1: %2</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbresulttext.cpp" line="33" />
+            <source>已导入 %1 项，工程中已存在 %2 项。</source>
+            <translation>%1 item(s) imported, %2 already in the project.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbresulttext.cpp" line="34" />
+            <source>已导入 %1 项。</source>
+            <translation>%1 item(s) imported.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbresulttext.cpp" line="35" />
+            <source>工程中已存在 %1 项，没有重复导入。</source>
+            <translation>%1 item(s) were already in the project and were not imported again.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbresulttext.cpp" line="38" />
+            <source>VDB 下载完成：%1 项失败</source>
+            <translation>VDB download finished: %1 failed</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbresulttext.cpp" line="42" />
+            <source>VDB 下载完成</source>
+            <translation>VDB download finished</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbDownloadPage</name>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="140" />
+            <source>资源清单</source>
+            <translation>Resources</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150" />
+            <source>资源名称</source>
+            <translation>Resource name</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="100" />
+            <source>对象</source>
+            <translation>Object</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="119" />
+            <source>数据集</source>
+            <translation>Datasets</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150" />
+            <source>坐标系</source>
+            <translation>Coordinate system</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150" />
+            <source>状态</source>
+            <translation>Status</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="150" />
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="410" />
+            <source>定位</source>
+            <translation>Locate</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="180" />
+            <source>上一页</source>
+            <translation>Previous page</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="184" />
+            <source>下一页</source>
+            <translation>Next page</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="191" />
+            <source>两个井筒的数据会并列进入同一口井</source>
+            <translation>Data from two wellbores will be placed side by side in the same well</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="210" />
+            <source>目标坐标系</source>
+            <translation>Target coordinate system</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="213" />
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="319" />
+            <source>沿用来源</source>
+            <translation>Keep source coordinates</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="223" />
+            <source>全选</source>
+            <translation>Select All</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="225" />
+            <source>反选</source>
+            <translation>Invert Selection</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="227" />
+            <source>下载并导入</source>
+            <translation>Download and import</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="321" />
+            <source>工程坐标系（%1）</source>
+            <translation>Project coordinate system (%1)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="425" />
+            <source>—</source>
+            <translation>—</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="432" />
+            <source>第 %1/%2 页</source>
+            <translation>Page %1/%2</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="433" />
+            <source>第 %1 页</source>
+            <translation>Page %1</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="446" />
+            <source>尚未连接平台。请在上方连接设置中验证平台和本机代理。</source>
+            <translation>Not connected to the platform yet. Verify the platform and the local proxy in the connection settings above.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="450" />
+            <source>平台未授权本期支持的数据集，请联系平台管理员。</source>
+            <translation>The platform has not authorized the datasets supported in this release; contact the platform administrator.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="452" />
+            <source>没有符合筛选条件的数据。请调整筛选条件后重试。</source>
+            <translation>No data matches the filters. Adjust the filters and try again.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="457" />
+            <source>已选 %1 项</source>
+            <translation>%1 selected</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="461" />
+            <source>没有打开的工程</source>
+            <translation>No project is open</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="462" />
+            <source>尚未连接平台</source>
+            <translation>Not connected to the platform yet</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="463" />
+            <source>正在传输，请等待当前操作完成</source>
+            <translation>A transfer is running; wait for the current operation to finish</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage.cpp" line="464" />
+            <source>请先选择要下载的资源</source>
+            <translation>Select the resources to download first</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="84" />
+            <source>筛选</source>
+            <translation>Filters</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="97" />
+            <source>来源软件</source>
+            <translation>Source software</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="98" />
+            <source>上传记录</source>
+            <translation>Upload record</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="99" />
+            <source>工区</source>
+            <translation>Work area</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="104" />
+            <source>输入资源名称关键字</source>
+            <translation>Type a resource name keyword</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="107" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="135" />
+            <source>全部来源</source>
+            <translation>All sources</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="108" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="136" />
+            <source>全部上传记录</source>
+            <translation>All upload records</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="109" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="137" />
+            <source>全部工区</source>
+            <translation>All work areas</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="110" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="138" />
+            <source>全部对象</source>
+            <translation>All objects</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="124" />
+            <source>本期可下载的数据集</source>
+            <translation>Datasets available for download in this release</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="164" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="193" />
+            <source>%1（%2）</source>
+            <translation>%1 (%2)</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="170" />
+            <source>本期暂不支持</source>
+            <translation>Not supported in this release</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="177" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="189" />
+            <location filename="../src/ui/vdb/vdbdownloadpage_datasets.cpp" line="196" />
+            <source>平台未授权</source>
+            <translation>Not authorized by the platform</translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbExchangePanel</name>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="34" />
+            <source>连接设置…</source>
+            <translation>Connection Settings…</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="41" />
+            <source>下载</source>
+            <translation>Download</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="42" />
+            <source>上传</source>
+            <translation>Upload</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="43" />
+            <source>传输记录</source>
+            <translation>Transfer records</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="63" />
+            <source>上传功能将在后续任务开放。</source>
+            <translation>Upload will be available in a later release.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="64" />
+            <source>传输记录将在后续任务开放。</source>
+            <translation>Transfer records will be available in a later release.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="92" />
+            <source>未连接 · 请启动数智 CEC 并登录，确认本机代理正在运行。</source>
+            <translation>Not connected · Start 数智 CEC and sign in, and make sure the local proxy is running.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="93" />
+            <source>未连接 · %1</source>
+            <translation>Not connected · %1</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="96" />
+            <source>已连接</source>
+            <translation>Connected</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="99" />
+            <source>已授权 %1 个数据集</source>
+            <translation>%1 datasets authorized</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangepanel.cpp" line="100" />
+            <source> · </source>
+            <translation> · </translation>
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbExchangeWorkflow</name>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="162" />
+            <source>没有打开的工程</source>
+            <translation>No project is open</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="170" />
+            <source>VDB 传输记录存储未打开</source>
+            <translation>The VDB transfer record store is not open</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="177" />
+            <source>VDB 下载并导入</source>
+            <translation>VDB download and import</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="178" />
+            <source>无法创建 VDB 任务</source>
+            <translation>Cannot create the VDB task</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="181" />
+            <source>无法创建 VDB 暂存目录</source>
+            <translation>Cannot create the VDB staging directory</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="196" />
+            <source>无法登记 VDB 传输记录</source>
+            <translation>Cannot register the VDB transfer record</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="225" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="93" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="112" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_catalog.cpp" line="141" />
+            <source>VDB 引擎未接受作业</source>
+            <translation>The VDB engine did not accept the job</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="102" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="157" />
+            <source>已取消</source>
+            <translation>Cancelled</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="351" />
+            <source>未完成</source>
+            <translation>Not completed</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow.cpp" line="389" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="134" />
+            <source>导入编排未就绪</source>
+            <translation>The import workflow is not ready</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="60" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="111" />
+            <source>没有可转换的记录</source>
+            <translation>No records to convert</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="100" />
+            <source>下载 %1</source>
+            <translation>Downloading %1</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="165" />
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="234" />
+            <source>转换</source>
+            <translation>Converting</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="196" />
+            <source>转换超时</source>
+            <translation>Conversion timed out</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_download.cpp" line="244" />
+            <source>平台未返回转换日志</source>
+            <translation>The platform returned no conversion log</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="56" />
+            <source>工程里没有井 %1，先下载它的井头信息</source>
+            <translation>The project has no well %1; download its well header first</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="93" />
+            <source>导入未返回该文件的结果</source>
+            <translation>The import returned no result for this file</translation>
+        </message>
+        <message>
+            <location filename="../../../paleo_wt_swarm/vdb-exchange/src/workflow/vdbexchangeworkflow_import.cpp" line="112" />
+            <source>找不到导入版本</source>
+            <translation>The imported version was not found</translation>
+        </message>
+    </context>
 </TS>

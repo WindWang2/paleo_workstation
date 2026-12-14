@@ -138,6 +138,7 @@
     "tst_portableenvironment",
     "tst_tile_agent",
     "tst_unit_onnx_agent",
+    "tst_vdbshellwiring",
     "tst_wellfaciesagent"
   ],
   "app_agentproviders": [
@@ -265,6 +266,7 @@
     "tst_singlefactor_store",
     "tst_snapshot_dedup",
     "tst_timedeptool",
+    "tst_vdbwellrecords",
     "tst_wellfileparsers"
   ],
   "io_parse": [
@@ -426,7 +428,8 @@
   "services_vdb": [
     "tst_vdbengine",
     "tst_vdbgateway_contract",
-    "tst_vdbsettings"
+    "tst_vdbsettings",
+    "tst_vdbtransferstore"
   ],
   "store": [
     "tst_agent_operation_namespace",
@@ -600,6 +603,11 @@
     "tst_seismicattrui",
     "tst_seismicmapping",
     "tst_timedepthalignment"
+  ],
+  "ui_vdb": [
+    "tst_vdbdownloadpage",
+    "tst_vdbpanel",
+    "tst_vdbpanelwiring"
   ],
   "ui_wellsection": [
     "tst_wellsection_imagetrack",
@@ -786,5 +794,10 @@
   ],
   "workflow_unitonnx": [
     "tst_unit_onnx_operation"
+  ],
+  "workflow_vdb": [
+    "tst_vdbexchangeworkflow",
+    "tst_vdbexchangeworkflow_catalog",
+    "tst_vdbexchangeworkflow_lifecycle"
   ]
 }

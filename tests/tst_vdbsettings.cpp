@@ -38,6 +38,7 @@ class TestVdbSettings : public QObject {
 private slots:
   void defaultsKeepTheEntryHidden();
   void roundTrip();
+  void lastSelectionRoundTrip();
   void validation();
   void certificatePathsAreShared();
 };
@@ -78,6 +79,28 @@ void TestVdbSettings::roundTrip() {
   QCOMPARE(loaded.maxDownloadBytes, settings.maxDownloadBytes);
   QVERIFY(loaded.developmentHttp);
   QVERIFY(loaded.entryEnabled);
+}
+
+void TestVdbSettings::lastSelectionRoundTrip() {
+  QTemporaryDir dir;
+  QVERIFY(dir.isValid());
+  auto settings = store(dir);
+  VdbLastSelection selection;
+  selection.source = QStringLiteral("source-1");
+  selection.package = QStringLiteral("package-2");
+  selection.workArea = QStringLiteral("area-3");
+  selection.object = QStringLiteral("object-4");
+  saveVdbLastSelection(selection, settings.get());
+  settings->sync();
+  QCOMPARE(settings->value(QStringLiteral("vdb/lastSource")).toString(), selection.source);
+  QCOMPARE(settings->value(QStringLiteral("vdb/lastPackage")).toString(), selection.package);
+  QCOMPARE(settings->value(QStringLiteral("vdb/lastWorkArea")).toString(), selection.workArea);
+  QCOMPARE(settings->value(QStringLiteral("vdb/lastObject")).toString(), selection.object);
+  const auto loaded = loadVdbLastSelection(settings.get());
+  QCOMPARE(loaded.source, selection.source);
+  QCOMPARE(loaded.package, selection.package);
+  QCOMPARE(loaded.workArea, selection.workArea);
+  QCOMPARE(loaded.object, selection.object);
 }
 
 void TestVdbSettings::validation() {

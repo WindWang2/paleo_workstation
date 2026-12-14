@@ -5,6 +5,9 @@ if(NOT TARGET Paleo::vdb_exchange)
   message(FATAL_ERROR "vendor/Data_service 不含 Paleo::vdb_exchange：先把子模块升到含 VDB 引擎的提交")
 endif()
 
+# 线格式记录的非内联成员（domain/vdbtypes.cpp）：值的 JSON 往返归数据层，不经过网关。
+target_sources(paleo_domain PRIVATE src/domain/vdbtypes.cpp)
+
 add_library(paleo_services_vdb STATIC)
 target_sources(paleo_services_vdb PRIVATE
   src/services/vdbengine.cpp
@@ -22,10 +25,18 @@ target_link_libraries(paleo_services_vdb
   PRIVATE
     Paleo::vdb_exchange)
 
+# PR-C Task 3：工程内传输记录 sidecar。
+target_sources(paleo_services_vdb PRIVATE
+  src/services/vdbtransferstore.cpp
+  src/services/vdbtransferstore_json.cpp
+  src/services/vdbtransferstore.h)
+target_link_libraries(paleo_services_vdb PRIVATE paleo_store)
+
 # 生产切分：主库 PUBLIC 链子库，经 paleo_services 进入应用链接闭包。
 target_link_libraries(paleo_services PUBLIC paleo_services_vdb)
 
 add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
+add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)
 
 # 契约测试默认起仓库钉住的模拟器子模块；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
 add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb)
@@ -33,3 +44,70 @@ target_compile_definitions(tst_vdbgateway_contract PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
 
 add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)
+
+# PR-C Task 2：线格式记录 ↔ Paleo 表格文本的适配器。编进 paleo_io：分层表要调
+# 同库的 writeWellLayerTable，尺子是同库的四个井文本解析器。
+target_sources(paleo_io PRIVATE src/io/vdbwellrecords.cpp)
+
+add_paleo_test(tst_vdbwellrecords LIBS paleo_io)
+
+# PR-C Task 4：下载并导入编排。独立子库避免 paleo_workflow 回链成环。
+add_library(paleo_workflow_vdb STATIC)
+target_sources(paleo_workflow_vdb PRIVATE
+  src/workflow/vdbexchangeworkflow.h
+  src/workflow/vdbexchangeworkflow.cpp
+  src/workflow/vdbexchangeworkflow_catalog.cpp
+  src/workflow/vdbexchangeworkflow_download.cpp
+  src/workflow/vdbexchangeworkflow_import.cpp)
+target_include_directories(paleo_workflow_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_workflow_vdb
+  PUBLIC
+    paleo_services_vdb
+    paleo_io
+    paleo_domain
+    Qt6::Core
+  PRIVATE
+    paleo_workflow
+    paleo_store
+    paleo_services)
+add_paleo_test(tst_vdbexchangeworkflow LIBS paleo_workflow_vdb paleo_workflow)
+add_paleo_test(tst_vdbexchangeworkflow_catalog LIBS paleo_workflow_vdb paleo_workflow)
+add_paleo_test(tst_vdbexchangeworkflow_lifecycle LIBS paleo_workflow_vdb paleo_workflow)
+
+# PR-C Task 5：VDB 视图独立子库；测试只链它，不把主窗 paleo_ui 拉进链接闭包。
+add_library(paleo_ui_vdb STATIC)
+target_sources(paleo_ui_vdb PRIVATE
+  src/ui/vdb/vdberrortext.h
+  src/ui/vdb/vdberrortext.cpp
+  src/ui/vdb/vdbconnectiondialog.h
+  src/ui/vdb/vdbconnectiondialog.cpp
+  src/ui/vdb/vdbdownloadpage.h
+  src/ui/vdb/vdbdownloadpage.cpp
+  src/ui/vdb/vdbdownloadpage_datasets.cpp
+  src/ui/vdb/vdbexchangepanel.h
+  src/ui/vdb/vdbexchangepanel.cpp
+  src/ui/vdb/vdbpanelwiring.h
+  src/ui/vdb/vdbpanelwiring.cpp
+  src/ui/vdb/vdbresulttext.h
+  src/ui/vdb/vdbresulttext.cpp)
+target_include_directories(paleo_ui_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_vdb
+  PUBLIC
+    paleo_ui_theme
+    paleo_domain
+    paleo_workflow_vdb
+    Qt6::Widgets)
+target_link_libraries(paleo_ui PUBLIC paleo_ui_vdb)
+add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
+add_paleo_test(tst_vdbdownloadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
+add_paleo_test(tst_vdbpanelwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
+
+# PR-C Task 6：组装根与主窗接线。引擎、传输记录存储、编排的装配进 paleo_app（AppContext 所在的组装根库）。
+target_sources(paleo_app PRIVATE src/app/vdbwiring.cpp)
+# 主窗成员函数只能定义在主窗所在的 paleo_ui：挂子库会成环（主库 PUBLIC 链 paleo_ui_vdb）。
+target_sources(paleo_ui PRIVATE src/ui/paleomainwindow_vdb.cpp) # paleo_ui_source_reason: 主窗成员函数，主窗在主库
+# 真实壳上的装配回归：AppContext + PaleoMainWindow + 产品的装配函数，不替换任何落点。
+add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_workflow_vdb paleo_services_vdb)
+# 最后两个用例对着仓库钉住的模拟器下载（Plan C Task 7 行为验收的无头版）；缺模拟器明确失败（设计 §9）。
+target_compile_definitions(tst_vdbshellwiring PRIVATE
+  PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")

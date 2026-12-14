@@ -1,6 +1,8 @@
 // 层：数据
 #pragma once
 
+#include <QDateTime>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -59,7 +61,8 @@ struct VdbDataset {
   QVector<VdbMetadataField> metadata;
 };
 struct VdbResourceQuery {
-  QString bot, projectId, packageId, resourceName;
+  QString bot, projectId, packageId, source, resourceName;
+  QStringList bos;
   QStringList typeIds;
   int current = 1, size = 100;
 };
@@ -81,6 +84,91 @@ struct VdbUploadItem {
   QStringList fileIds;
   QString workArea, epObject, epObjectType, crs, description;
   QVector<VdbMetadataField> metadata;
+};
+
+// ---- 线格式记录（设计 §6.1）----
+
+// 一个字段值，带类型。空值与空串不同：空值写出 JSON null，空串写出 ""。
+struct VdbWireValue {
+  enum class Kind { Null, Number, String, Bool };
+  Kind kind = Kind::Null;
+  double number = 0;
+  QString text;
+  bool flag = false;
+
+  static VdbWireValue null() { return {}; }
+  static VdbWireValue fromNumber(double value) { VdbWireValue v; v.kind = Kind::Number; v.number = value; return v; }
+  static VdbWireValue fromString(const QString &value) {
+    VdbWireValue v;
+    v.kind = Kind::String;
+    v.text = value;
+    return v;
+  }
+  static VdbWireValue fromBool(bool value) {
+    VdbWireValue v;
+    v.kind = Kind::Bool;
+    v.flag = value;
+    return v;
+  }
+  // JSON 文本：空值是 null，空串是 ""，数字取最短精确表示并写成不带指数的十进制
+  // （1000 是 1000，不是 1e+03；只有超出常规范围的小数和大数才带指数）。
+  // 非有限数（NaN、inf）不是合法的 JSON 数值，当空值写出。
+  QString toJson() const;
+  // toJson 的逆。读不出来（空串、非法 JSON、数组、对象）一律当空值。
+  static VdbWireValue fromJson(const QString &json);
+};
+
+// 一条线格式记录：有序的（字段编码, 值）。按编码取值是精确匹配、区分大小写；
+// set() 覆盖已有字段时不改变它的位置。
+struct VdbWireRecord {
+  QVector<QPair<QString, VdbWireValue>> fields;
+  const VdbWireValue *value(const QString &wireCode) const;
+  VdbWireValue *value(const QString &wireCode);
+  void set(const QString &wireCode, const VdbWireValue &fieldValue);
+};
+
+// 字段规则来自 Data_service 的字段目录，Paleo 不另抄字段表。类型、精度、必填三项同出于
+// 目录里合并后的规则（标准表 + 项目表），和引擎编解码器校验值用的是同一个函数；
+// 目录里没给的那一项留空（valueType 为空串、decimals 为 -1）。
+struct VdbFieldRule {
+  QString wireCode, valueType, constraint;
+  int decimals = -1;
+  bool required = false;
+};
+
+// ---- 传输记录（设计 §4.6、§7）----
+
+enum class VdbTransferStage {
+  Queued, Converting, Downloading, Importing, Imported, AlreadyInProject, Failed, Cancelled,
+  // 上传侧，PR-D 使用
+  PendingUpload, Uploading, UploadedAwaitingSubmit, Submitting, ConvertingUpload, UploadSucceeded, NeedsReview
+};
+
+enum class VdbDirection { Download, Upload };
+enum class VdbObjectType { Well, Wellbore };
+
+struct VdbTransferRecord {
+  QString id;
+  VdbDirection direction = VdbDirection::Download;
+  QString typeCode, typeId;
+  QString resourceName;
+  VdbObjectType objectType = VdbObjectType::Well;
+  QString objectName;
+  QString wellbore;
+  QString workArea;
+  QString crs;
+  QString uploadLogId;   // 上传记录号
+  QString conversionLogId; // 转换日志号（设计 §4.6 字段清单）
+  QString resourceId;    // 资源号；上传记录首次生成后固定，重试沿用
+  QString fileId;
+  QString sha256;
+  qint64 bytes = 0;
+  QString stagingPath;   // 本地暂存路径（工程相对）
+  QString assetId, versionId, wellId;
+  VdbTransferStage stage = VdbTransferStage::Queued;
+  QString errorType, errorText;
+  bool unitAssumed = true; // “单位按标准档案假定”
+  QDateTime created, updated;
 };
 
 } // namespace paleo::vdb

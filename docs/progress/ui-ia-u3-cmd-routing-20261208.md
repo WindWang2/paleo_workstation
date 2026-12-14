@@ -57,6 +57,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `文档:连井剖面` | 停靠文档 `wellSectionDock`（默认底栏），经 `WorkspaceDockDocuments::open` 打开 |
 | `文档:地震剖面` | 停靠文档 `seismicSectionDock`（默认底栏，与 `bottomDock` tabify） |
 | `文档:三维地震` | 停靠文档 `seismic3dDock`（默认右区）；浮动时 `workspaceAllowFloatingPromotion=false`，只显示面板不提升 |
+| `文档:VDB 数据交换` | 停靠文档 `vdbPanelDock`（默认右区），经 `WorkspaceDockDocuments::open` 打开；功能区入口默认隐藏，经命令（Ctrl+K / 命令壳）打开 |
 | `预览文档` | `DataPreviewTabs` 登记的中央文档，标识 `preview:<页键>`（资产预览、`preview:graph` 资料图谱、`preview:project_dashboard` 工区看板等） |
 | `文档:栅状图` | 无原宿主文档，工厂登记 `document=fence`，经 `openDocument("fence")` 打开 |
 | `起始页` | `m_centerStack` 第 0 页（无工程 / 回到起始页） |
@@ -91,7 +92,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `命令处理器` | `bindCommand` / `bindActionCommand` 在分派器登记的处理器（非镜像、非原生动作） |
 <!-- u3-vocab-routes:end -->
 
-## 三、命令登记表（CommandSpec 全量 125 条）
+## 三、命令登记表（CommandSpec 全量 126 条）
 
 来源：`src/services/commandspec.cpp` 的 `kRows`。按 CommandSpec 自身的分组顺序排列。「命令面入口」写 Ribbon 页签 › 组 › 按钮（或文件菜单 / Ctrl+K / 快捷键）。证据列为 `路径::代码片段`，由 `tools/check_command_view_routing.py` 核对片段仍在该文件中。
 
@@ -115,6 +116,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `view.stage.seismic` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
 | `view.stage.compose` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
 | `view.open.data` | 打开任务视图 | 数据管理 › 视图「打开数据视图」 | `数据页中央（当前文档优先）` | `showPage` | `showPage("data")`：标签条为空或当前是地层对比面 → 退回「QGIS 视图」面；否则中央保持当前文档 | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
+| `view.open.vdbExchange` | 打开任务视图 | 数据管理 › 数据导入「VDB 数据交换」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `文档:VDB 数据交换` | `openDock` | 首次显示才连平台；入口开关 `vdb/entryEnabled` 随连接设置保存后才露出功能区按钮；没有工程时资源表可看、下载按钮禁用 | `src/ui/paleomainwindow_vdb.cpp::WorkspaceDockDocuments::open(this, dock);` |
 | `view.open.correlation` | 打开任务视图 | 地层对比 › 视图「打开地层对比」 | `面:地层对比` | `showPage→showSurface` | `showPage("correlation")` → `showSurface("correlation")`；进入时收起停靠面板 | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
 | `view.open.wellPrediction` | 打开任务视图 | 单井相分析 › 分析任务「井预测」 | `面:QGIS视图` | `showPage→showSurface` | `showPage("predict")` → `showSurface("compose")`；退出专注并显示右栏（预测任务页） | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` `src/ui/paleomainwindow_ribbon.cpp::m_rightDock->show();` |
 | `view.open.singleFactor` | 打开任务视图 | 单井相分析 › 分析任务「编制单因素图」 | `面:QGIS视图` | `showPage→showSurface` | `showPage("constraint")` → `showSurface("compose")`；退出专注并显示右栏（单因素任务页） | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
@@ -249,7 +251,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | --- | --- | --- |
 | 工程（文件菜单 / 快速访问） | 11 | 不切换中央；`project.home` → 起始页；坐标 / 地图设置 → 对话框 |
 | 页签切换 `view.stage.*` | 5 | 仅功能区页签（不切中央） |
-| 打开任务视图 `view.open.*` | 6 | 面「地层对比」1；面「QGIS 视图」4（predict / constraint / seismicFacies / validate）；数据页中央（当前文档优先）1 |
+| 打开任务视图 `view.open.*` | 7 | 面「地层对比」1；面「QGIS 视图」4（predict / constraint / seismicFacies / validate）；数据页中央（当前文档优先）1；停靠文档 1（VDB 数据交换） |
 | 地层对比流程 / 编辑 / 视图与工具 `stratigraphy.*` | 13 | 全部面「地层对比」（先 `showPage("correlation")`） |
 | 窗格 / 面板 `view.*`（params / attributeTable / releases / wellSection / sectionWorkbench / seismic3d / seismic2d / errorHistory / theme / density / more） | 11 | 停靠文档 3（连井剖面、地震剖面、三维地震）；底栏 3（属性表、发布记录、错误历史）；右栏 1（参数）；对话框 1（井震剖面设置）；不切换中央 3（深色模式、紧凑密度、更多菜单） |
 | 地图导航 `map.*` | 5 | 不切换中央 |
@@ -292,7 +294,8 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 
 ## 九、验证
 
-- `python3 tools/check_command_view_routing.py`：通过（CommandSpec 125 条 = 登记 125 行）。
+- `python3 tools/check_command_view_routing.py`：通过（初版：CommandSpec 125 条 = 登记 125 行；此后随命令增减，见下面带日期的记录）。
+- 2026-12-12（PR-C，VDB 数据交换）：登记表新增 `view.open.vdbExchange` 一行、词表新增 `文档:VDB 数据交换`；CommandSpec 126 条 = 登记表 126 行，`python tools/check_command_view_routing.py` 通过（本地）。
 - `python3 tools/check_command_view_routing.py --selftest`：通过（合成夹具：缺登记 / 多余 id / 重复 / 词表外落点 / 词表外路由 / 证据失效均能打红）。
 - 反向验证：临时从登记表删去 `view.wellSection` 一行 → 报「CommandSpec 有而登记表缺」；临时把证据片段改名 → 报证据找不到（验证后已还原）。
 - `tools/check_docs_drift.py`、`tools/check_ci_scripts.py`：见 PR 说明。

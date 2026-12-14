@@ -5,17 +5,23 @@
 #include <QFileInfo>
 
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "paleo_data/vdb_codec.h"
+#include "paleo_data/vdb_field_catalog.h"
 #include "paleo_data/vdb_transport.h"
 #include "vdbsettings.h"
 
 namespace paleo::vdb {
 namespace engine = paleo::data::vdb;
+namespace catalogue = paleo::data; // 离线编解码、字段目录
 
 namespace {
-QString fromWire(const std::string &text) {
+// 只留这一个 fromWire：引擎的 std::string、字段目录的 string_view、what() 的字面量都能转成
+// string_view。另设 const std::string& 重载的话，字面量实参在两个重载之间二义。
+QString fromWire(std::string_view text) {
   return QString::fromUtf8(text.data(), int(text.size()));
 }
 
@@ -121,6 +127,17 @@ std::vector<engine::UploadResource> toWireUploads(const QVector<VdbUploadItem> &
     result.push_back(wire);
   }
   return result;
+}
+
+// 下载侧是模型定义的 JSON 数据集才有标准档案（原始 LAS、二进制数据集没有）。
+bool hasStandardProfile(const QString &typeCode) {
+  catalogue::VdbCodecProfile profile;
+  return catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
+}
+
+bool report(QString *error, const QString &text) {
+  if (error) *error = text;
+  return false;
 }
 } // namespace
 
@@ -331,6 +348,8 @@ VdbError VdbGateway::resources(const VdbResourceQuery &query, QVector<VdbResourc
     wire.bot = toWire(query.bot);
     wire.projectId = toWire(query.projectId);
     wire.packageId = toWire(query.packageId);
+    wire.source = toWire(query.source);
+    wire.bos = toWireList(query.bos);
     wire.resourceName = toWire(query.resourceName);
     wire.typeIds = toWireList(query.typeIds);
     wire.current = query.current;
@@ -353,7 +372,7 @@ VdbError VdbGateway::requestDownload(const QString &bot, const QString &typeId, 
     // 引擎按 DownloadItem 收（resourceId 必填，bo / bot / resourceName 可省）；这里只给 resourceId，
     // 目标软件在请求顶层的 bot 里。引擎自带的契约测试也是这么调的。
     std::vector<engine::DownloadItem> items;
-    for (const auto &id : resourceIds) items.push_back({toWire(id)});
+    for (const auto &id : resourceIds) items.push_back({toWire(id), {}, {}, {}});
     const auto logs = transport.requestDownload(toWire(bot), toWire(typeId), items);
     QVector<VdbDownloadLog> rows;
     rows.reserve(int(logs.size()));
@@ -422,6 +441,75 @@ VdbError VdbGateway::submit(const QVector<VdbUploadItem> &items, const QStringLi
     for (const auto &log : logs) rows << fromWire(log);
     if (logIds) *logIds = rows;
   });
+}
+
+// ---- 离线能力：静态函数，不碰连接，也不碰 impl ----
+
+QVector<VdbFieldRule> VdbGateway::fields(const QString &typeCode) {
+  QVector<VdbFieldRule> result;
+  const auto *group = catalogue::vdbDatasetByCode(toWire(typeCode));
+  if (!group) return result; // 不认识的数据集：空表，调用方据此关掉入口
+  for (const auto &field : catalogue::vdbStandardFields(*group)) {
+    // 类型、精度、必填都取合并后的规则：编解码器校验值用的就是它，两边不能各看一张表。
+    const auto rule = catalogue::vdbWireFieldRule(field);
+    VdbFieldRule row;
+    row.wireCode = fromWire(field.code);
+    row.valueType = fromWire(rule.valueType);
+    row.constraint = fromWire(field.constraint);
+    row.decimals = rule.decimals;
+    row.required = rule.required();
+    result.append(row);
+  }
+  return result;
+}
+
+bool VdbGateway::supportsJson(const QString &typeCode) { return hasStandardProfile(typeCode); }
+
+bool VdbGateway::decode(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records,
+                        QString *error) {
+  if (error) error->clear(); // 不留下调用方上一次看到的原因
+  if (!hasStandardProfile(typeCode)) return report(error, QStringLiteral("VdbNoStandardProfile: ") + typeCode);
+  catalogue::VdbCodecProfile profile;
+  catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
+  catalogue::VdbDecodedFile decoded;
+  std::string failure;
+  if (!catalogue::decodeVdbFile(profile, catalogue::VdbFileFormat::Json, toWire(path), decoded, failure))
+    return report(error, fromWire(failure));
+  QVector<VdbWireRecord> rows;
+  rows.reserve(int(decoded.records.size()));
+  for (const auto &record : decoded.records) {
+    VdbWireRecord row;
+    for (const auto &property : record.properties)
+      row.set(fromWire(property.wireCode), VdbWireValue::fromJson(fromWire(property.valueJson)));
+    rows.append(row);
+  }
+  // 解析成功才动调用方的数据，和其余调用一个口径。
+  if (records) *records = rows;
+  return true;
+}
+
+bool VdbGateway::encode(const QString &typeCode, const QVector<VdbWireRecord> &records, const QString &path,
+                        QString *error) {
+  if (error) error->clear();
+  if (!hasStandardProfile(typeCode)) return report(error, QStringLiteral("VdbNoStandardProfile: ") + typeCode);
+  catalogue::VdbCodecProfile profile;
+  catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
+  const auto *group = catalogue::vdbDatasetByCode(toWire(typeCode));
+  std::vector<catalogue::VdbRecord> wire;
+  for (const auto &record : records) {
+    catalogue::VdbRecord row;
+    for (const auto &field : record.fields) {
+      // 字段编码对目录要精确匹配。projectRow 取自目录；编解码器用它核对的是字段归属
+      // （对不上报 VdbFieldBinding）。
+      const auto *standard = catalogue::vdbStandardFieldByCode(*group, toWire(field.first));
+      if (!standard) return report(error, QStringLiteral("VdbUnknownField: ") + field.first);
+      row.properties.push_back({standard->projectRow, toWire(field.first), toWire(field.second.toJson())});
+    }
+    wire.push_back(std::move(row));
+  }
+  std::string failure;
+  if (!catalogue::writeVdbJsonFile(profile, wire, toWire(path), failure)) return report(error, fromWire(failure));
+  return true;
 }
 
 } // namespace paleo::vdb

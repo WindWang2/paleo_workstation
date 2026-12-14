@@ -2,6 +2,7 @@
 #pragma once
 #include <QElapsedTimer>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QVariantMap>
 #include <QVector>
@@ -183,6 +184,11 @@ public:
                            const QString &layerId = QString(),
                            bool quiet = false);
 
+  // 在调用方已经登记的外部任务上派发一次 worker。任务仍须属于本服务当前会话、
+  // 处于 Running 且未取消；终态或重复派发返回 false。终态仍由 TaskRunner 统一回报。
+  bool dispatchOnTask(PaleoTask *task, std::function<QString(PaleoTask *)> work,
+                      PaleoTask::Priority priority = PaleoTask::Priority::Normal);
+
   QVector<PaleoTask *> tasks() const { return m_tasks; }
   void clearFinished(); // 移除非运行态行（运行中任务永不删）
 
@@ -248,6 +254,7 @@ private:
   bool m_shutdownRequested = false;
   qint64 m_nextId = 1;
   QVector<PaleoTask *> m_tasks;
+  QSet<PaleoTask *> m_dispatchedTasks; // start / dispatchOnTask 的一次性派发闸
   QThreadPool *m_pool = nullptr; // D4.5 专用工作线程池（初始夹取 4–8，可调 1–8）
 };
 

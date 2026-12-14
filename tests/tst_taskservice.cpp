@@ -727,6 +727,36 @@ private slots:
     QCOMPARE(failed->errorText(), QStringLiteral("boom"));
   }
 
+  void externalTaskCanDispatchWorker()
+  {
+    PaleoTaskService svc(nullptr);
+    PaleoTaskService other(nullptr);
+    QSignalSpy added(&svc, &PaleoTaskService::taskAdded);
+    auto *task = svc.beginExternal(QStringLiteral("external worker"));
+    auto *foreign = other.beginExternal(QStringLiteral("foreign"));
+    std::atomic_bool ran{false};
+    QSignalSpy finished(task, &PaleoTask::finished);
+    QVERIFY(!svc.dispatchOnTask(foreign, [](PaleoTask *) { return QString(); }));
+    QVERIFY(svc.dispatchOnTask(task, [&](PaleoTask *) {
+      ran.store(true);
+      return QString();
+    }));
+    QVERIFY(!svc.dispatchOnTask(task, [](PaleoTask *) { return QString(); }));
+    QVERIFY(finished.wait(3000));
+    QVERIFY(ran.load());
+    QCOMPARE(task->state(), PaleoTask::State::Succeeded);
+    QCOMPARE(added.size(), 1);
+    QCOMPARE(svc.tasks().size(), 1);
+    QVERIFY(!svc.dispatchOnTask(task, [](PaleoTask *) { return QString(); }));
+
+    auto *cancelled = svc.beginExternal(QStringLiteral("cancelled before dispatch"));
+    cancelled->requestCancel();
+    QVERIFY(!svc.dispatchOnTask(cancelled, [](PaleoTask *) { return QString(); }));
+    auto *stale = svc.beginExternal(QStringLiteral("stale session"));
+    svc.beginNewSession();
+    QVERIFY(!svc.dispatchOnTask(stale, [](PaleoTask *) { return QString(); }));
+  }
+
   // 会话切换/关停对外部任务同样发取消；外部任务不阻塞 shutdown（没有 worker）。
   void externalTaskReceivesSessionCancel()
   {

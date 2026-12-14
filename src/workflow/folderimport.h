@@ -121,7 +121,8 @@ class FolderImportWorkflow : public QObject
                      const QMap<QString, QString> &nameOverrides = {},
                      const QMap<QString, QVariantMap> &tableMappings = {},
                      const ProjectGuard &projectStillCurrent = {},
-                      std::optional<bool> linkExternal = {});
+                      std::optional<bool> linkExternal = {},
+                      PaleoTask *task = nullptr);
     // Explicit local attachment selection. Publish automatic results first, then
     // present only the files that need an operator's type or well selection.
     // Receipt is delivered before any domain parsing or well choice. Repeated
@@ -169,7 +170,8 @@ class FolderImportWorkflow : public QObject
     // 后回调 done。
     CancelImport makeImportJob(const QString &title, const BatchProduce &produce,
                        const QString &ledgerDir, const ImportDone &done,
-                       const ProjectGuard &projectStillCurrent = {});
+                       const ProjectGuard &projectStillCurrent = {},
+                       PaleoTask *task = nullptr);
     // （#560）previewFolderAsync/previewFilesAsync 的骨架收口：任务池在场
     // → 扫描/分类/哈希跑 worker（produce 只读 session 的 staging 副本，
     // 进度回报任务页），无任务服务同步走 syncPreview；done 总在 GUI 线程

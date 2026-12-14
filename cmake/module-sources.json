@@ -204,6 +204,7 @@
         "src/app/synthetictracewiring.cpp",
         "src/app/traceinversionwiring.cpp",
         "src/app/unitonnxwiring.cpp",
+        "src/app/vdbwiring.cpp",
         "src/app/wellclusterwiring.cpp",
         "src/app/wellproviderwiring.cpp"
       ],
@@ -314,6 +315,7 @@
         "src/domain/stratigraphicunit.cpp",
         "src/domain/subintervalfacies.cpp",
         "src/domain/types.cpp",
+        "src/domain/vdbtypes.cpp",
         "src/domain/wellcompositemodel.cpp",
         "src/domain/wellfaciescontract.cpp",
         "src/domain/wellfaciesrequest.cpp",
@@ -403,6 +405,7 @@
         "src/io/shacache.h",
         "src/io/sourcefingerprint.cpp",
         "src/io/timedeptool.cpp",
+        "src/io/vdbwellrecords.cpp",
         "src/io/wellfileread.cpp",
         "src/io/wellfileread.h",
         "src/io/welllayerdepthimport.cpp",
@@ -930,12 +933,16 @@
         "src/services/vdbengine.cpp",
         "src/services/vdbengine.h",
         "src/services/vdbgateway.cpp",
-        "src/services/vdbsettings.cpp"
+        "src/services/vdbsettings.cpp",
+        "src/services/vdbtransferstore.cpp",
+        "src/services/vdbtransferstore.h",
+        "src/services/vdbtransferstore_json.cpp"
       ],
       "links": [
         "Paleo::vdb_exchange",
         "Qt6::Core",
-        "paleo_domain"
+        "paleo_domain",
+        "paleo_store"
       ]
     },
     "paleo_store": {
@@ -1228,6 +1235,7 @@
         "src/ui/paleomainwindow_timedepth.cpp",
         "src/ui/paleomainwindow_undogroup.cpp",
         "src/ui/paleomainwindow_unsaved.cpp",
+        "src/ui/paleomainwindow_vdb.cpp",
         "src/ui/paleomainwindow_wellsection.cpp",
         "src/ui/paleomainwindow_workbench.cpp",
         "src/ui/paleomainwindow_workbench_editflow.cpp",
@@ -1329,6 +1337,7 @@
         "paleo_ui_seismic",
         "paleo_ui_shortcuts",
         "paleo_ui_theme",
+        "paleo_ui_vdb",
         "paleo_ui_wellsection",
         "paleo_workflow"
       ]
@@ -1459,6 +1468,29 @@
       ],
       "links": [
         "Qt6::Widgets"
+      ]
+    },
+    "paleo_ui_vdb": {
+      "sources": [
+        "src/ui/vdb/vdbconnectiondialog.cpp",
+        "src/ui/vdb/vdbconnectiondialog.h",
+        "src/ui/vdb/vdbdownloadpage.cpp",
+        "src/ui/vdb/vdbdownloadpage.h",
+        "src/ui/vdb/vdbdownloadpage_datasets.cpp",
+        "src/ui/vdb/vdberrortext.cpp",
+        "src/ui/vdb/vdberrortext.h",
+        "src/ui/vdb/vdbexchangepanel.cpp",
+        "src/ui/vdb/vdbexchangepanel.h",
+        "src/ui/vdb/vdbpanelwiring.cpp",
+        "src/ui/vdb/vdbpanelwiring.h",
+        "src/ui/vdb/vdbresulttext.cpp",
+        "src/ui/vdb/vdbresulttext.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_ui_theme",
+        "paleo_workflow_vdb"
       ]
     },
     "paleo_ui_wellsection": {
@@ -1849,6 +1881,24 @@
         "paleo_ai",
         "paleo_ai_onnx",
         "paleo_services"
+      ]
+    },
+    "paleo_workflow_vdb": {
+      "sources": [
+        "src/workflow/vdbexchangeworkflow.cpp",
+        "src/workflow/vdbexchangeworkflow.h",
+        "src/workflow/vdbexchangeworkflow_catalog.cpp",
+        "src/workflow/vdbexchangeworkflow_download.cpp",
+        "src/workflow/vdbexchangeworkflow_import.cpp"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_domain",
+        "paleo_io",
+        "paleo_services",
+        "paleo_services_vdb",
+        "paleo_store",
+        "paleo_workflow"
       ]
     }
   },

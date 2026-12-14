@@ -1,0 +1,329 @@
+# error-api-baseline —— legacy QString* 错误文案出参 API 现状冻结清单
+#（#982 批7，tools/check_error_api.py 生成；不得补登新增或上调计数，
+# 迁移收敛只允许按实测下调/删除行）。
+# 口径：生产层 src/**/*.h（排除 src/selfcheck/**）中，括号内 mutable
+# `QString *` 参数且参数名为 error/err/errorMessage/ioError 等明确错误
+# 文案载体的签名点位计数。errorCode/errCode 是结构化码载体不计；
+# reason/why/message 语义混杂，批7暂不纳入。注释/字符串与非括号语境不计。
+# 语义（初冻基线，与 qgs-audit/qgis-spread 同族，不是 layering-baseline 的
+# 归零纪律）：
+#   - baseline 外新增文件或点位 → FAIL；
+#   - 已册文件点数增加 → FAIL；
+#   - 点数减少但仍非零 → NOTE 可收紧，--strict 红（强制下调计数）；
+#   - 点数归零/文件消失 → NOTE 可收缩，--strict 红（强制删行）；
+#   - baseline 非空不判红（现状冻结），收敛一批下调/删除一批。
+# 计数口径无法识别同文件同 count 替换（迁一个又新增一个）；该残余风险
+# 由 review 纪律与后续错误政策迁移批兜底。
+# 初冻归因：#982 批1实测主方言仍在涨，批6第一条 workflow caller 已消费
+# Result，批7按接续点冻结存量，防止迁移期间新 legacy 错误通道继续滋生。
+# 初冻基线：master 71f8197e（2026-12-14，批7开 PR 前 rebase 后的现状冻结）。
+# 上游演进归因：#1264（#978 批5）在闸门引入前提取编辑版本保存状态机，
+# MappingEditingVersionService 为保持既有 saveEditingVersion 契约新增 1 个
+# 同族 legacy 点位；这是并行上游结构性增长，不是本批补登新增换绿。
+# 条目数：295 文件 / 1108 点位；分层分布：
+#   ai 12 文件/35 点
+#   algorithms 15 文件/31 点
+#   app 1 文件/1 点
+#   catalog 12 文件/83 点
+#   domain 11 文件/28 点
+#   io 53 文件/187 点
+#   metadata 18 文件/82 点
+#   qgis 47 文件/139 点
+#   services 36 文件/122 点
+#   ui 15 文件/27 点
+#   workflow 75 文件/373 点
+src/ai/chat/chatsession.h:4
+src/ai/chat/llmclient.h:7
+src/ai/chat/llmconfigcommit.h:2
+src/ai/horizonsuggest.h:1
+src/ai/onnxfixture.h:6
+src/ai/onnxlocalpredictor.h:1
+src/ai/onnxmodelbytes.h:2
+src/ai/onnxpredictionservice.h:7
+src/ai/remotepredictconfig.h:1
+src/ai/remotepredictrouter.h:1
+src/ai/tileinference.h:2
+src/ai/wellfaciesservice.h:1
+src/algorithms/algoerrors_internal.h:1
+src/algorithms/faultsurface/faultsurface.h:2
+src/algorithms/gridsolver.h:4
+src/algorithms/inversion/volume.h:5
+src/algorithms/inversion/wavelet.h:1
+src/algorithms/paleoalgorithms.h:1
+src/algorithms/singlefactor/fieldcontours.h:1
+src/algorithms/stratgrid/faultoffset.h:1
+src/algorithms/stratgrid/objectmodel.h:2
+src/algorithms/stratgrid/propfill.h:5
+src/algorithms/stratgrid/sgsfill.h:1
+src/algorithms/stratgrid/stratgrid.h:1
+src/algorithms/stratgrid/upscale.h:1
+src/algorithms/surfacevolumes.h:3
+src/algorithms/velocitymodel.h:2
+src/app/appcontext.h:1
+src/catalog/areasource_delta_internal.h:4
+src/catalog/areasourceprojection.h:4
+src/catalog/areawellprojection.h:1
+src/catalog/catalogresult_internal.h:1
+src/catalog/catalogstore.h:23
+src/catalog/catalogstore_internal.h:7
+src/catalog/datacatalog.h:37
+src/catalog/externalsourceverification.h:1
+src/catalog/frameworkstore.h:2
+src/catalog/importledger.h:1
+src/catalog/publicationreceipt.h:1
+src/catalog/wellavailability.h:1
+src/domain/arearules.h:1
+src/domain/deviationsurvey.h:1
+src/domain/documentrelation.h:5
+src/domain/documentsource.h:2
+src/domain/faciestaxonomy.h:4
+src/domain/faultset.h:2
+src/domain/interpretationevidence.h:5
+src/domain/litholexicon.h:3
+src/domain/paleomapfacies.h:1
+src/domain/sequenceframework.h:1
+src/domain/welllogfacies.h:3
+src/io/areamodel.h:11
+src/io/areamodel_conventions.h:2
+src/io/areamodelpublication.h:3
+src/io/atomicwrite.h:2
+src/io/attrgridout.h:2
+src/io/boundedread.h:1
+src/io/cachecore.h:1
+src/io/checkshotexchange.h:3
+src/io/cuttingsimport.h:1
+src/io/dataimport_internal.h:1
+src/io/dataimport_log.h:3
+src/io/dataimportservice.h:27
+src/io/dlisparser.h:3
+src/io/geojsonaffine.h:2
+src/io/horizonbinner.h:3
+src/io/horizongridexchange.h:2
+src/io/horizonnativegrid.h:1
+src/io/importrecovery.h:2
+src/io/ingestplan.h:2
+src/io/ioerrors_internal.h:1
+src/io/lasparser.h:5
+src/io/laswriter.h:1
+src/io/lisparser.h:3
+src/io/modelhorizonpreview.h:1
+src/io/nativemodel.h:7
+src/io/nativemodel_internal.h:1
+src/io/nativesourcesnapshot.h:2
+src/io/outsourceworkbook.h:1
+src/io/paleomapfiles.h:2
+src/io/partialread.h:1
+src/io/perffixtures.h:7
+src/io/projectcoordinates.h:2
+src/io/projectsetupscan.h:1
+src/io/projectwelllogread.h:6
+src/io/rasterpyramid.h:3
+src/io/sattrio.h:13
+src/io/segyindexstore.h:1
+src/io/segyreader.h:11
+src/io/shacache.h:1
+src/io/sourcefingerprint.h:1
+src/io/streaming.h:4
+src/io/wellcompositexml.h:5
+src/io/wellfactorfile.h:1
+src/io/wellfileparsers.h:4
+src/io/wellfileread.h:3
+src/io/welllogread.h:6
+src/io/welllogtext.h:1
+src/io/welllogtext_internal.h:6
+src/io/wellsitinglayerstore.h:2
+src/io/welltable.h:2
+src/io/welltableimport.h:3
+src/io/xmlstreamsafety.h:2
+src/io/ziparchive.h:5
+src/metadata/atomicfile.h:4
+src/metadata/constraintstore.h:15
+src/metadata/documentsourcestore.h:7
+src/metadata/faultsetstore.h:3
+src/metadata/layermanifest.h:6
+src/metadata/layouttemplatestore.h:5
+src/metadata/managedpath.h:1
+src/metadata/mapsnapshot.h:1
+src/metadata/mapversionstore.h:13
+src/metadata/metastore.h:5
+src/metadata/paleoprojectfile.h:3
+src/metadata/paleoprojectstore.h:1
+src/metadata/projectlock.h:1
+src/metadata/releasestore.h:3
+src/metadata/storeerrors_internal.h:1
+src/metadata/stratigraphywebstore.h:3
+src/metadata/wellsectionstore.h:7
+src/metadata/wellsitingstore.h:3
+src/qgis/basemaplayer.h:3
+src/qgis/composeattribution.h:2
+src/qgis/constraintcrs.h:1
+src/qgis/coordinateeditor.h:3
+src/qgis/coordinateformat.h:2
+src/qgis/crossplotmaplink.h:2
+src/qgis/crsselector.h:1
+src/qgis/dataexportwriter.h:3
+src/qgis/draftautosave.h:1
+src/qgis/evidencemapadapter.h:9
+src/qgis/facieshierarchyrenderer.h:1
+src/qgis/faciesmapboundary.h:2
+src/qgis/faciespartitioneditor.h:6
+src/qgis/faciespartitionstate.h:1
+src/qgis/factorcontour.h:4
+src/qgis/factorstylewriter.h:2
+src/qgis/factorwellcoordinates.h:1
+src/qgis/geologicalmaplayout.h:3
+src/qgis/geostatcovariatesampler.h:1
+src/qgis/layoutexport.h:7
+src/qgis/manifestprojection.h:1
+src/qgis/mapbooklayout.h:4
+src/qgis/mappingartifactwriter.h:11
+src/qgis/mappingfeatureidentity.h:3
+src/qgis/onlinebasemap.h:2
+src/qgis/paleomapsource.h:2
+src/qgis/previewmapcanvas.h:1
+src/qgis/projectmapreference.h:2
+src/qgis/projectnativegrid.h:1
+src/qgis/provisionalvector.h:1
+src/qgis/qgiscanvascontroller.h:1
+src/qgis/qgisconstrainteditsession.h:5
+src/qgis/qgiseditingservice.h:2
+src/qgis/qgiserrors_internal.h:1
+src/qgis/qgislayerservice.h:7
+src/qgis/qgislayoutservice.h:2
+src/qgis/qgisprocessingservice.h:6
+src/qgis/qgisprojectservice.h:4
+src/qgis/qgisruntime.h:1
+src/qgis/qgisstyleservice.h:1
+src/qgis/samplepointstyle.h:1
+src/qgis/seismicclusterpatches.h:7
+src/qgis/seismicwellcalibration.h:1
+src/qgis/standardelements.h:3
+src/qgis/topologygesture.h:2
+src/qgis/unitraster.h:3
+src/qgis/wellattributestore.h:9
+src/services/analysisunitcontext.h:4
+src/services/areawellchart.h:3
+src/services/cataloghealth.h:1
+src/services/crossplotsamples.h:1
+src/services/crossplotsources.h:1
+src/services/evidenceindex.h:4
+src/services/faciesclassificationservice.h:4
+src/services/faciesdisplaysettings.h:1
+src/services/faciestraining.h:1
+src/services/frameworkservice.h:4
+src/services/frozenrasterinput.h:5
+src/services/jobrunner.h:1
+src/services/nativerunners.h:2
+src/services/petrophyscomputeservice.h:2
+src/services/previewdoc.h:19
+src/services/projectdata.h:5
+src/services/projectdeviationsurvey.h:1
+src/services/pythonanalysisselection.h:1
+src/services/pythonnumerictable.h:1
+src/services/pythonprocess_windows_internal.h:3
+src/services/pythonsandbox_windows_internal.h:12
+src/services/pythonseismictrace.h:1
+src/services/scriptrunner.h:1
+src/services/seismicdataaccess.h:4
+src/services/seismicsource.h:1
+src/services/seismictaskservice.h:9
+src/services/seismicunitinput.h:1
+src/services/seismicwelltrace.h:1
+src/services/shortcutregistry.h:1
+src/services/storagegovernance.h:1
+src/services/subintervalfactors.h:12
+src/services/timedepthalignment.h:3
+src/services/timedepthdependencies.h:5
+src/services/welllogset.h:3
+src/services/wellpredictioninput.h:2
+src/services/welltracksource.h:1
+src/ui/datapreview/datapreviewtabs_internal.h:1
+src/ui/dialogs/provisionalregistrationdialog.h:1
+src/ui/dialogs/seismicclusterinterpretation.h:2
+src/ui/layers/layertreepanel.h:2
+src/ui/layout/layoutexportactions.h:1
+src/ui/layout/mapbookpanel.h:1
+src/ui/pages/dataops/dataopsimportqueue.h:2
+src/ui/paleomainwindow.h:4
+src/ui/seismicsection/seismicsectiondockwidget.h:5
+src/ui/sequenceframeworkpanel.h:1
+src/ui/webviewpanel.h:1
+src/ui/wellcomposite/derivedsink.h:3
+src/ui/wellcomposite/exportengine.h:1
+src/ui/welltops/welltopseditordialog.h:1
+src/ui/workbench/mappingreferencecontroller.h:1
+src/workflow/aiassistworkflow.h:6
+src/workflow/aichatcontroller.h:8
+src/workflow/aichattoolrunner.h:2
+src/workflow/algorithmadapters.h:3
+src/workflow/algorithmpublish.h:2
+src/workflow/assetassociation.h:5
+src/workflow/assetops.h:3
+src/workflow/atomicjob.h:2
+src/workflow/batchjobqueue.h:5
+src/workflow/capabilityhost.h:2
+src/workflow/capabilitynativeoperation.h:6
+src/workflow/capabilitypublication_internal.h:4
+src/workflow/capabilityrecovery.h:4
+src/workflow/capabilitysourcepublication.h:1
+src/workflow/chatresultstore.h:1
+src/workflow/commanddispatcher.h:2
+src/workflow/constraintanalysisidentity.h:2
+src/workflow/constraintfactorjobs_internal.h:2
+src/workflow/constraintimport.h:3
+src/workflow/constraintworkflow_internal.h:1
+src/workflow/dataexportworkflow.h:1
+src/workflow/dataopscommandservice.h:1
+src/workflow/depthconversionworkflow.h:6
+src/workflow/derivedassets.h:4
+src/workflow/documentsession.h:10
+src/workflow/evolutionworkflow.h:2
+src/workflow/faciesmappinginputs.h:1
+src/workflow/faciesmappingworkflow.h:3
+src/workflow/factorevidenceconfirmation.h:1
+src/workflow/faultinterpretationcontroller.h:1
+src/workflow/faultsurfaceworkflow.h:2
+src/workflow/folderimport.h:3
+src/workflow/geologicalexport.h:1
+src/workflow/horizonbatchexport.h:1
+src/workflow/inversionnative.h:1
+src/workflow/inversionworkflow.h:4
+src/workflow/layouttemplatelibrary.h:3
+src/workflow/mamcltool.h:2
+src/workflow/mapbook.h:4
+src/workflow/mapexport.h:6
+src/workflow/mappingcomposeservice.h:5
+src/workflow/mappingconstraintimportjob.h:5
+src/workflow/mappingeditingversionservice.h:1
+src/workflow/mappingevidenceindexsync.h:3
+src/workflow/mappingimpactanalyzer.h:13
+src/workflow/mappingworkbench.h:79
+src/workflow/mappingworkflow.h:5
+src/workflow/mapversioncontroller.h:8
+src/workflow/mapversionvalidation_internal.h:2
+src/workflow/nativecppadapter.h:10
+src/workflow/officepreviewsession.h:2
+src/workflow/offlinebasemapimport.h:1
+src/workflow/paleomapimport_internal.h:1
+src/workflow/paleomaplibrary.h:1
+src/workflow/projectsetup.h:3
+src/workflow/propertymodelworkflow.h:4
+src/workflow/pythonscriptoperation.h:1
+src/workflow/realizationworkflow.h:6
+src/workflow/sectionworkbench.h:7
+src/workflow/seismicwellintervals.h:1
+src/workflow/stratigraphywebworkflow.h:1
+src/workflow/stratigraphyworkflow.h:3
+src/workflow/stratigraphyworkflow_seqref.h:2
+src/workflow/tileoperation.h:2
+src/workflow/tileoperationservice.h:1
+src/workflow/unitonnxcontract.h:2
+src/workflow/wellattachmentops.h:1
+src/workflow/wellfaciesworkflow.h:1
+src/workflow/wellsectionexport.h:1
+src/workflow/wellsitingworkflow.h:14
+src/workflow/welltopseditorworkflow.h:2
+src/workflow/welltrajectorylayer.h:1
+src/workflow/workflowerrors_internal.h:1
+src/workflow/workflows.h:58
+src/workflow/workflows_internal.h:4

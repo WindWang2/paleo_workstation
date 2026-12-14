@@ -24,6 +24,10 @@
    写链与 petrophys 产物登记透传边界）。projectquery/python/onnx/AI 等
    既有码制飞地尚未全量收录；后续触碰这些边界时必须同步补登，不得新增
    未登记码。
+7. **防回升**：`tools/error-api-baseline.txt` 冻结生产头文件中的 legacy
+   `QString *error` 文案出参签名点位。新 API 不得新增该通道；迁移存量后
+   必须同批下调/删除基线行。扫描口径与纪律见
+   `docs/progress/error-policy-batch7-error-api-baseline-20261214.md`。
 
 ## 通用 context 键
 

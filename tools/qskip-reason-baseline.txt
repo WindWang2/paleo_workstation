@@ -18,7 +18,6 @@ tests/tst_dataservice.cpp:fb70126e4e0d816a:1
 tests/tst_dataserviceimportwizard.cpp:2efb9cafd7e22124:1
 tests/tst_deviatedseismic.cpp:30dce4dca38d0d66:2
 tests/tst_deviation_realarea.cpp:8f099a7e71b7a781:1
-tests/tst_document_sources_hy.cpp:3b893e8b23307dd0:1
 tests/tst_evidenceselection.cpp:708b9e3dce719aed:1
 tests/tst_faciescoverage.cpp:91d6bc79c32ef601:1
 tests/tst_faciespartition.cpp:10bb75bb19a51591:1
@@ -115,3 +114,4 @@ tests/tst_wellfacies.cpp:04624d3de02efc10:2
 tests/tst_welllogset_perf.cpp:3611de3f8e89401a:3
 tests/tst_welllogtext.cpp:4d628c485f79e872:1
 tests/tst_workflows.cpp:7e7a7f283af32dce:1
+tests/workflow/tst_document_sources_hy.cpp:3b893e8b23307dd0:1

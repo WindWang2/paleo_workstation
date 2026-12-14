@@ -16773,6 +16773,98 @@ Crossline: %3 ~ %4</source>
     </message>
 </context>
 <context>
+    <name>MappingPolygonizeService</name>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="98"/>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="109"/>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="224"/>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="279"/>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="321"/>
+        <source>相栅格转面工作流未绑定</source>
+        <translation>相栅格转面工作流未绑定</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="103"/>
+        <source>请先打开可写工程</source>
+        <translation>请先打开可写工程</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="119"/>
+        <source>栅格转面需要选择相栅格</source>
+        <translation>栅格转面需要选择相栅格</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="151"/>
+        <source>解释性制图工作场不能参与分相或转面</source>
+        <translation>解释性制图工作场不能参与分相或转面</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="152"/>
+        <source>连续单因素须先按阈值分相，再转为相面</source>
+        <translation>连续单因素须先按阈值分相，再转为相面</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="161"/>
+        <source>无法创建暂存目录：%1</source>
+        <translation>无法创建暂存目录：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="217"/>
+        <source>工程已切换，转面结果已丢弃</source>
+        <translation>工程已切换，转面结果已丢弃</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="237"/>
+        <source>%1 · 聚类面</source>
+        <translation>%1 · 聚类面</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="263"/>
+        <source>%1 相面</source>
+        <translation>%1 相面</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="331"/>
+        <source>已有相栅格转面任务在进行，请等待完成或在任务中心取消</source>
+        <translation>已有相栅格转面任务在进行，请等待完成或在任务中心取消</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="377"/>
+        <source>相栅格转相面 · %1</source>
+        <translation>相栅格转相面 · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingpolygonizeservice.cpp" line="383"/>
+        <source>转面任务未能启动</source>
+        <translation>转面任务未能启动</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="24"/>
+        <source>聚类栅格文件与登记版本不一致，请重新生成</source>
+        <translation>聚类栅格文件与登记版本不一致，请重新生成</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="30"/>
+        <source>聚类栅格在转面期间已改变，请重新生成</source>
+        <translation>聚类栅格在转面期间已改变，请重新生成</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="41"/>
+        <source>处理服务不可用</source>
+        <translation>处理服务不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="51"/>
+        <source>无法读取相栅格：%1</source>
+        <translation>无法读取相栅格：%1</translation>
+    </message>
+    <message>
+        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="76"/>
+        <source>相栅格转面未返回结果</source>
+        <translation>相栅格转面未返回结果</translation>
+    </message>
+</context>
+<context>
     <name>MappingWorkbench</name>
     <message>
         <source>自动解释草稿未能写入：%1</source>
@@ -17110,66 +17202,6 @@ Crossline: %3 ~ %4</source>
         <location filename="../src/workflow/mappingworkbench_predict.cpp" line="1020"/>
         <source>输入快照 %1</source>
         <translation>输入快照 %1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="36"/>
-        <source>栅格转面需要选择相栅格</source>
-        <translation>栅格转面需要选择相栅格</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="52"/>
-        <source>解释性制图工作场不能参与分相或转面</source>
-        <translation>解释性制图工作场不能参与分相或转面</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="53"/>
-        <source>连续单因素须先按阈值分相，再转为相面</source>
-        <translation>连续单因素须先按阈值分相，再转为相面</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="57"/>
-        <source>无法创建暂存目录：%1</source>
-        <translation>无法创建暂存目录：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="102"/>
-        <source>处理服务不可用</source>
-        <translation>处理服务不可用</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="112"/>
-        <source>无法读取相栅格：%1</source>
-        <translation>无法读取相栅格：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="137"/>
-        <source>相栅格转面未返回结果</source>
-        <translation>相栅格转面未返回结果</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="170"/>
-        <source>工程已切换，转面结果已丢弃</source>
-        <translation>工程已切换，转面结果已丢弃</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="187"/>
-        <source>%1 相面</source>
-        <translation>%1 相面</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="239"/>
-        <source>已有相栅格转面任务在进行，请等待完成或在任务中心取消</source>
-        <translation>已有相栅格转面任务在进行，请等待完成或在任务中心取消</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="288"/>
-        <source>相栅格转相面 · %1</source>
-        <translation>相栅格转相面 · %1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="294"/>
-        <source>转面任务未能启动</source>
-        <translation>转面任务未能启动</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingworkbench_edit.cpp" line="162"/>
@@ -18049,11 +18081,6 @@ Crossline: %3 ~ %4</source>
         <translation> 井赋相面</translation>
     </message>
     <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="208"/>
-        <source>%1 · 聚类面</source>
-        <translation>%1 · 聚类面</translation>
-    </message>
-    <message>
         <location filename="../src/workflow/mappingworkbench_clusterpatches.cpp" line="67"/>
         <source>%1 · 聚类面人工解释</source>
         <translation>%1 · 聚类面人工解释</translation>
@@ -18138,19 +18165,9 @@ Crossline: %3 ~ %4</source>
         <translation>聚类数须在 1–64 之间</translation>
     </message>
     <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="118"/>
-        <source>聚类栅格在转面期间已改变，请重新生成</source>
-        <translation>聚类栅格在转面期间已改变，请重新生成</translation>
-    </message>
-    <message>
         <location filename="../src/workflow/mappingworkbench_predict.cpp" line="596"/>
         <source>聚类栅格已保存，可重试生成聚类面：%1</source>
         <translation>聚类栅格已保存，可重试生成聚类面：%1</translation>
-    </message>
-    <message>
-        <location filename="../src/workflow/mappingworkbench_polygonize.cpp" line="112"/>
-        <source>聚类栅格文件与登记版本不一致，请重新生成</source>
-        <translation>聚类栅格文件与登记版本不一致，请重新生成</translation>
     </message>
     <message>
         <location filename="../src/workflow/mappingworkbench_clusterpatches.cpp" line="41"/>

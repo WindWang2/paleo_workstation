@@ -719,6 +719,7 @@
     "tst_mappingeditingversionservice",
     "tst_mappingevidenceindexsync",
     "tst_mappingimpactanalyzer",
+    "tst_mappingpolygonizeservice",
     "tst_mapsnapshot_scale",
     "tst_nativeevidenceguard",
     "tst_onnxworkflow",

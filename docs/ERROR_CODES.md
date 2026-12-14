@@ -111,6 +111,26 @@ code/context 取出后又丢弃回 message-only 控制流。
 定义自动重试或补偿策略；消费方如需恢复，必须按 `catalog_write_rejected` 的
 `rejection` 等结构化字段分支，不得解析展示文案。
 
+## mapping polygonize 组件边界（#978 批6；全部 `internal`）
+
+适用接口：`MappingPolygonizeService::{preparePolygonize,commitPolygonize,polygonize,startPolygonize}`
+及其 `Hooks::{ready,rasterSnapshot,ensureInputVersion,record}`。该组件是
+workflow 内部编排边界；`MappingWorkbench` 的既有 public `QString *error`
+ façade 仍只在 adapter 中翻译 `message`，不消费 code/context 做展示分支。
+
+| code | 语义 | 典型 context 键 | 引入 |
+|---|---|---|---|
+| `mapping_polygonize_invalid_argument` | 输入图层或来源版本按当前地质语义不可转面：非 raster、连续单因素未先分相、解释性制图工作场。 | `operation`、`stage`、`layerId`、`horizon`、`versionId`、`sourceKind`、`valueSource` | #978 批6 |
+| `mapping_polygonize_unavailable` | 组件 hooks 未绑定、任务执行器缺失或调用形态不合法（如空 job 出参）。 | `operation`、`stage`、`layerId` | #978 批6 |
+| `mapping_polygonize_conflict` | 单任务槽忙，或工程 catalog/projectDir/generation 与 prepare 快照不一致而拒绝把旧结果提交到新工程。 | `operation`、`stage`、`layerId`、`horizon` | #978 批6 |
+| `mapping_polygonize_io_failed` | staging 目录等本地 IO 前置失败。 | `operation`、`stage`、`layerId`、`horizon`、`path` | #978 批6 |
+| `mapping_polygonize_failed` | 宿主能力 hook、worker compute、成果登记或任务启动失败；宿主 legacy 错误文案随行，细分位置用 `stage` 表示。 | `operation`、`stage`（`ready` / `raster_snapshot` / `ensure_input_version` / `compute` / `record` / `start`）、`layerId`、`horizon` | #978 批6 |
+
+无工程上下文沿用已登记的共享前置码 `catalog_not_open`；此时
+`operation=preparePolygonize` 并携带 `layerId`。compute 的 Qgs/算法失败仍先写入
+`PolygonizeJob::error`（legacy worker 通道），组件只在把它交还调用方时包装为
+`mapping_polygonize_failed`；本批不把 processing/map-algebra 内部错误另造码。
+
 ## depth anchor 示范边界（#982 批1/批3；全部 `internal`）
 
 适用接口：`paleo::WellAttachmentOps::setDepthAnchorResult`。批3 起该边界

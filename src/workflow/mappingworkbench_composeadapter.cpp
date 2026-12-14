@@ -10,10 +10,12 @@
 #include "mappingcomposeservice.h"
 
 void MappingWorkbench::wireJobComponents() {
-  // 顺序保持既有装配时序：导入/影响分析先绑，compose 后注入；编辑版本
-  // 服务是同步状态机、无后台 runner，最后接线不改变既有异步装配次序。
+  // 顺序保持既有装配时序：导入/影响分析先绑；polygonize 是 compose 自动
+  // 转面的下游能力，先接；compose 后注入。编辑版本服务是同步状态机、无
+  // 后台 runner，最后接线不改变既有异步装配次序语义。
   wireConstraintImportJob();
   wireImpactAnalyzer();
+  wirePolygonizeService();
   wireComposeService();
   wireEditingVersionService();
 }
@@ -45,7 +47,7 @@ void MappingWorkbench::wireComposeService() {
     if (!out)
       return false;
     return m_layers->instantiateRuntimeInfo(layerId, &out->provider,
-                                            &out->crsWkt, error);
+                                            &out->crsWkt, nullptr, error);
   };
   hooks.ensureInputVersion = [this](const QString &layerId, QString *error) {
     return ensureInputVersion(layerId, error);

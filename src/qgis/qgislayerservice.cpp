@@ -401,13 +401,16 @@ QgsMapLayer *QgisLayerService::instantiate(const QString &layerId, QString *erro
 
 bool QgisLayerService::instantiateRuntimeInfo(const QString &layerId,
                                               QString *provider,
-                                              QString *crsWkt, QString *error)
+                                              QString *crsWkt,
+                                              QString *sourceUri, QString *error)
 {
   QgsMapLayer *layer = instantiate(layerId, error);
   if (!layer)
     return false;
   if (provider)
     *provider = layer->providerType();
+  if (sourceUri)
+    *sourceUri = layer->source();
   if (crsWkt)
     *crsWkt = layer->crs().toWkt();
   return true;

@@ -3166,7 +3166,7 @@ private slots:
     } else {
       QCoreApplication::processEvents();
       canvas->setExtent(QgsRectangle(4000, 8000, 4200, 8200));
-      previousExtent = canvas->extent();
+      previousExtent = canvas->mapSettings().extent();
       openSection->trigger(); QCOMPARE(workspace->currentWidget(), sectionDocument);
       guideNext->click();
     }
@@ -3181,7 +3181,12 @@ private slots:
     QCOMPARE(layer->featureCount(), 0);
     QTRY_VERIFY(canvas->layers().contains(layer));
     QVERIFY(canvas->mapSettings().hasValidSettings());
-    if (!fromRibbon) QCOMPARE(canvas->extent(), previousExtent);
+    // Starting continuous painting intentionally opens the reference-evidence
+    // dock, shrinking the viewport. QgsMapCanvas::extent() is the aspect-fitted
+    // visible extent and legitimately changes with viewport geometry even when
+    // no pan/zoom occurred; the stored requested extent is the view state that
+    // pan/zoom operations mutate.
+    if (!fromRibbon) QCOMPARE(canvas->mapSettings().extent(), previousExtent);
     QCOMPARE(canvas->currentLayer(), layer);
     auto *tool = qobject_cast<FaciesPartitionTool *>(canvas->mapTool()); QVERIFY(tool);
     auto *codes = editor->partitionCodeCombo(); QCOMPARE(codes->currentData().toInt(), 0);

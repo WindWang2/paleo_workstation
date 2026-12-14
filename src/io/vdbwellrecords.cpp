@@ -3,6 +3,7 @@
 
 #include "../domain/wellnumeric.h"
 #include "welltable.h"
+#include "welltableconvert.h"
 
 #include <QHash>
 #include <cmath>

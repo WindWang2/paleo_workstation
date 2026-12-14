@@ -2,7 +2,7 @@
 #include "welltable.h"
 #include "welltabletypes.h"
 #include "welltableconvert.h"
-#include "boundedread.h" // PW-076：.dat 分支同口径有界读
+#include "welllayerintervals.h" // .dat 分支委托 parse 侧文件级规范化层底界读取
 #include "outsourceworkbook.h"
 #include "welltabletext.h"
 #include "sectiontopscsv.h"
@@ -116,16 +116,14 @@ QVector<WellTopRecord> readWellTableBases(const QString &path, QString *error)
   if (error) error->clear();
   const auto extension = QFileInfo(path).suffix().toLower();
   if (extension == "dat") {
-    // finding-61：与 readWellDelimitedTable 同口径的 64 MB 预算——此前
-    // readAll() 无闸，坏/巨大 .dat 会把整文件读进内存。
-    // A-02：超限/读失败不是「没有底界」，必须把原因交回调用方。
-    QByteArray bytes;
-    QString readError;
-    if (!readBoundedFile(path, 64ll * 1024 * 1024, &bytes, &readError)) {
-      if (error) *error = readError;
+    // finding-61/A-02 口径不变：64 MB 有界读与失败原因传播由 parse 侧
+    // 文件级规范化层底界读取承载（#1027 批8 起 .dat 分支只是委托）。
+    const auto intervals = readWellLayerIntervalsFile(path);
+    if (!intervals.ok) {
+      if (error) *error = intervals.error;
       return {};
     }
-    return parseWellLayerIntervalsText(bytes);
+    return intervals.bases;
   }
   const auto workbook = extension == "xlsx" ? readWorkbook(path) : readWellDelimitedTable(path);
   // 底界收进 bases；顶界落进 scratch 后丢弃——单趟行解析同时产出两者，

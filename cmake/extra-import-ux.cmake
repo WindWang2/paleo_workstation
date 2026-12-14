@@ -25,6 +25,9 @@ target_sources(paleo_io_parse PRIVATE src/io/welltabletypes.h src/io/welltablete
                                       src/io/welltableconvert.h src/io/welltableconvert.cpp)
 # #1027 批6：SEG-Y 文本头 EBCDIC/Latin-1 codec 是纯 bytes↔text 转换，脱离坐标投影编排 TU。
 target_sources(paleo_io_parse PRIVATE src/io/segytextheader.h src/io/segytextheader.cpp)
+# #1027 批8：规范化 .dat 层底界的文件级读取是 io 自写格式的逆操作（有界整读 + parse
+# 转换核组合），补上 bytes 层 round-trip 缺位的 file 层 parse 半边；容器分派仍留 paleo_io。
+target_sources(paleo_io_parse PRIVATE src/io/welllayerintervals.h src/io/welllayerintervals.cpp)
 target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/projectsetup.cpp src/workflow/projectsetupmaps.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)

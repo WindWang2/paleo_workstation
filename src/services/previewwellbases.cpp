@@ -3,6 +3,7 @@
 #include "projectdata.h"
 #include "../catalog/datacatalog.h"
 #include "../io/welltable.h"
+#include "../io/welllayerintervals.h"
 #include "../io/welltabletypes.h"
 #include "../domain/shaequals.h"
 #include <QFileInfo>
@@ -22,7 +23,9 @@ QVector<WellTopRecord> previewWellBases(DataCatalog *catalog, const QString &wel
   const auto name = DataCatalog::normalizeWellName(catalog->entityById(wellId).name);
   const auto managed = catalog->versionFilePath(version);
   if (version.managed && QFileInfo(managed).suffix().compare("dat", Qt::CaseInsensitive) == 0) {
-    auto stored = paleo::io::readWellTableBases(managed);
+    // 受管规范化 .dat 的层底界读回是格式读取不是容器编排：直用 parse 侧文件级
+    // API（#1027 批8）。读失败/无底界同归空——与本函数原有的 fallthrough 语义等价。
+    auto stored = paleo::io::readWellLayerIntervalsFile(managed).bases;
     stored.erase(std::remove_if(stored.begin(), stored.end(), [&](const auto &base) {
       return DataCatalog::normalizeWellName(base.wellName) != name;
     }), stored.end());

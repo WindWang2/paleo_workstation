@@ -469,6 +469,8 @@
         "src/io/wellfactorfile.cpp",
         "src/io/wellfileparsers.cpp",
         "src/io/wellfileparsers.h",
+        "src/io/welllayerintervals.cpp",
+        "src/io/welllayerintervals.h",
         "src/io/welllogread.cpp",
         "src/io/welllogread.h",
         "src/io/welllogtext.cpp",

@@ -23,8 +23,9 @@ struct VdbLastSelection {
 VdbLastSelection loadVdbLastSelection(QSettings *store = nullptr);
 void saveVdbLastSelection(const VdbLastSelection &selection, QSettings *store = nullptr);
 
-// 能否拿去建连接。失败时 error 是英文原文，界面把它作为配置错误（VdbErrorKind::Configuration）的补充信息。
-bool validateVdbConnectionSettings(const VdbConnectionSettings &settings, QString *error);
+// 能否拿去建连接。返回结构化 VdbError：成功为 None；失败一律是
+// VdbErrorKind::Configuration，message 是英文原文，界面把它作为配置错误的补充信息。
+VdbError validateVdbConnectionSettings(const VdbConnectionSettings &settings);
 
 // 校验和网关建连接共用同一份证书路径：去掉首尾空白，全是空白的下级 CA 当作没给（intermediate 为空）。
 // 两边口径一致，“校验放行、建连接却按有下级 CA 处理”的事不会出现。

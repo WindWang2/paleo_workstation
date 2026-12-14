@@ -49,7 +49,6 @@ VdbError translate(const engine::TransportError &error) {
   return result;
 }
 
-VdbError configuration(const QString &message) { return {VdbErrorKind::Configuration, message, 0}; }
 
 VdbError busyError() {
   return {VdbErrorKind::InvalidInput, QStringLiteral("VdbGateway is already running a call"), 0};
@@ -160,8 +159,7 @@ struct VdbGateway::Impl {
       }
     }
     if (transport) return {};
-    QString error;
-    if (!validateVdbConnectionSettings(settings, &error)) return configuration(error);
+    if (const auto invalid = validateVdbConnectionSettings(settings); invalid.has()) return invalid;
     try {
       auto fresh = std::make_unique<engine::Transport>(wireSettings(settings));
       fresh->setCancelCheck(cancelled);

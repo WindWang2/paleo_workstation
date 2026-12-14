@@ -80,10 +80,8 @@ VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const Vdb
 
 qint64 VdbExchangeWorkflow::applySettings(const VdbConnectionSettings &settings, bool save,
     const std::function<void(const VdbError &, const VdbCatalogSnapshot &)> &done) {
-  QString validationError;
-  if (!validateVdbConnectionSettings(settings, &validationError)) {
-    const VdbError error{VdbErrorKind::Configuration, validationError};
-    if (done) done(error, {});
+  if (const auto invalid = validateVdbConnectionSettings(settings); invalid.has()) {
+    if (done) done(invalid, {});
     return 0;
   }
   auto snapshot = std::make_shared<VdbCatalogSnapshot>();

@@ -137,6 +137,38 @@ add_paleo_test_batch(tst_document_workflow_batch
     tests/workflow/tst_document_relations.cpp
     tests/workflow/tst_document_relation_session.cpp
     tests/workflow/tst_welltracksourcesession.cpp)
+# #980 第六批：10 个 geostat 数值核 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 10 份 paleo_algorithms 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖，无 RUN_SERIAL/perf 属性。
+# tst_geostat_perf（perf 比率门）、tst_geostat_realarea（链接集多 paleo_io）、
+# tst_geostat_workflow（paleo_workflow）、tst_geostat_covariate_sampling（paleo_qgis
+# 自定义 main）不并入本批。相关测试集中登记在此，零散旧注册不再重复链接。
+add_paleo_test_batch(tst_geostat_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_geostat_barrier_partition
+    tst_geostat_cokriging
+    tst_geostat_faultpath
+    tst_geostat_kriging
+    tst_geostat_linsolve
+    tst_geostat_neighborhood
+    tst_geostat_sgs
+    tst_geostat_sgs3
+    tst_geostat_variogram
+    tst_geostat_variogram_barrier
+  SOURCES
+    tests/algorithms/tst_geostat_barrier_partition.cpp
+    tests/algorithms/tst_geostat_cokriging.cpp
+    tests/algorithms/tst_geostat_faultpath.cpp
+    tests/algorithms/tst_geostat_kriging.cpp
+    tests/algorithms/tst_geostat_linsolve.cpp
+    tests/algorithms/tst_geostat_neighborhood.cpp
+    tests/algorithms/tst_geostat_sgs.cpp
+    tests/algorithms/tst_geostat_sgs3.cpp
+    tests/algorithms/tst_geostat_variogram.cpp
+    tests/algorithms/tst_geostat_variogram_barrier.cpp)
 
 add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
 add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）

@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为断层绕距核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/faultpath.h"
 
@@ -238,5 +239,5 @@ void GeostatFaultPathTests::sourceOutsideGridIsRejected()
   QCOMPARE( inside.status, Status::Ok );
 }
 
-QTEST_MAIN( GeostatFaultPathTests )
+PALEO_QTEST_MAIN( GeostatFaultPathTests )
 #include "tst_geostat_faultpath.moc"

@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为普通克里金核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/kriging.h"
 
@@ -453,5 +454,5 @@ void GeostatKrigingTests::neighborhoodPrefersAnisotropyMetric()
   QCOMPARE( result.estimate, 1.0 );
 }
 
-QTEST_MAIN( GeostatKrigingTests )
+PALEO_QTEST_MAIN( GeostatKrigingTests )
 #include "tst_geostat_kriging.moc"

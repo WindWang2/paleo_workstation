@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为序贯高斯三维点集入口）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/sgs3.h"
 
@@ -445,5 +446,5 @@ void GeostatSgs3Tests::neighborhoodPrefersAnisotropyMetric()
   }
 }
 
-QTEST_MAIN( GeostatSgs3Tests )
+PALEO_QTEST_MAIN( GeostatSgs3Tests )
 #include "tst_geostat_sgs3.moc"

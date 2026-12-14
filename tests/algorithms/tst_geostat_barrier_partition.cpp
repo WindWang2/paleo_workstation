@@ -1,12 +1,13 @@
 // 层：测试壳（tests，链 paleo_algorithms）
-#include "../src/algorithms/geostat/sgs.h"
-#include "../src/algorithms/geostat/types.h"
-#include "../src/algorithms/geostat/variogram.h"
-#include "../src/algorithms/singlefactor/sgsbarrier.h"
-#include "../src/algorithms/singlefactor/support.h"
-#include "../src/algorithms/singlefactor/types.h"
+#include "../../src/algorithms/geostat/sgs.h"
+#include "../../src/algorithms/geostat/types.h"
+#include "../../src/algorithms/geostat/variogram.h"
+#include "../../src/algorithms/singlefactor/sgsbarrier.h"
+#include "../../src/algorithms/singlefactor/support.h"
+#include "../../src/algorithms/singlefactor/types.h"
 
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -527,5 +528,5 @@ void GeostatBarrierPartitionTests::autoFitModelStillRunsPartitioned()
   QVERIFY( leftMax < rightMin );
 }
 
-QTEST_MAIN( GeostatBarrierPartitionTests )
+PALEO_QTEST_MAIN( GeostatBarrierPartitionTests )
 #include "tst_geostat_barrier_partition.moc"

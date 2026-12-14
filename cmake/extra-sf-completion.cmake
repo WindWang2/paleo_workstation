@@ -5,8 +5,8 @@
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/geostat/cokriging.cpp)
 
-add_paleo_test(tst_geostat_cokriging LIBS paleo_algorithms)
-add_paleo_test(tst_geostat_variogram_barrier LIBS paleo_algorithms)
+# tst_geostat_cokriging / tst_geostat_variogram_barrier 已并入 #980 第六批
+# tst_geostat_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
 
 # #1027：SFPKG 写出与外委统计读取同为纯格式字节读写，归入 paleo_io_parse。
 target_sources(paleo_io_parse PRIVATE

@@ -12,5 +12,6 @@ target_sources(paleo_algorithms PRIVATE
 target_sources(paleo_qgis PRIVATE
   src/qgis/geostatcovariatesampler.cpp)
 
-add_paleo_test(tst_geostat_barrier_partition LIBS paleo_algorithms)
+# tst_geostat_barrier_partition 已并入 #980 第六批 tst_geostat_algorithms_batch
+#（cmake/paleo-tests.cmake），ctest 逻辑名不变。
 add_paleo_test(tst_geostat_covariate_sampling LIBS paleo_qgis)

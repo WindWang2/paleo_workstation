@@ -107,3 +107,15 @@
 迁移触发了 `--transitive` 重头出闸闸（heavy_edges/heavy_tus 超基线）：`welltableconvert.h` 批5 起头级直包 `outsourceworkbook.h`/`welltabletypes.h`，io 内消费因同模块豁免无感，services 消费方一迁入即把两个 io 重头传递扇出到 services TU。按「修复手段是删 include 边，不是改基线」纪律，本批同步把 `welltableconvert.h` 轻量化：五个声明中只有 `parseWellTableSheet` 需要 `WellTable`/`WorkbookSheet` 且均为引用参数，改为前置声明（与 `welltable.h` 批4 同一手法），头级只保留 `../domain/wellrecords.h`（domain 非重头）+ Qt；实现侧 `welltableconvert.cpp` 与用完整类型的 `tst_io_workbook_edges.cpp` 按 include-what-you-use 直包两个重头（`welltable.cpp` 本就直包）。收口后 `--transitive` 恰回基线 45/36，不缩不涨。
 
 剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`timedeptool` 是跨模块 domain 归属裁决；`checkshotexchange`/`horizonnativegrid`/`lasalias`/`partialread` 裁决不变。
+
+## 规范化层底界文件级读取 parse 化（#1027 第八批）
+
+批8 收敛批7 留界件 `services/previewwellbases.cpp` 的容器门面消费，评估后裁决正面并实施。`readWellTableBases` 的 `.dat` 分支一直是「有界整读 + `parseWellLayerIntervalsText`」的纯组合——规范化 `.dat` 是 io 自写格式（`writeWellLayerTable` 写出、`storeNormalizedWellTable` 落位 `well_data.dat`），bytes 层 round-trip 批5 起已全在 parse，文件级读回却只能经容器编排门面到达，是层级倒挂。本批新增 `welllayerintervals.{h,cpp}` 编入 `paleo_io_parse`：
+
+- `readWellLayerIntervalsFile` 承接该组合：64 MB 有界读作为规范化格式正典预算内嵌（门面从未变过口径），错误逐字节继承 `readBoundedFile` 原消息——`readWellTableBases` 的 `.dat` 分支自此只是委托，A-02「读失败原因必须传播、禁止空底界重写」语义与既有钉点（`tst_wellfileparsers` 的 `too large` 传播链）逐字不变；
+- `WellLayerIntervalsReadResult` 值返回错误承载（`ok`/`error`/`bases`），与 `WorkbookReadResult` 同族——不新增 mutable `QString *` 出参，不触 #982 error-api 冻结面；未采用 domain `Result<T>` 是因该层尚无稳定 code 分类法且 ERROR_CODES.md 正被 #982 批8 活跃编辑，将来 uplift 时与 parse 内同族 struct 一并迁移；
+- `welltable.h` 门面签名与非 `.dat` 容器提取分支零改动（冻结面绕行）。
+
+services 单点授权迁移（照批7 先例，范围只此一件、仅 include 与调用行）：`previewwellbases.cpp` 的受管 `.dat` 底界读改直用 parse API——该消费方本就只传 `.dat`（后缀守卫）且不读 error 出参，读失败/无底界同归空底界 fallthrough，构造性等价。其对 `readWellTable` 的剩余消费（读 RAW 原件 xlsx/csv/tsv/txt）是真容器提取，属门面正当消费形态，不在迁移范围；io 内 `welllayerdepthimport.cpp` 的编排消费不动。`tst_io_workbook_edges`（瘦链 `paleo_io_parse`）补 round-trip、缺失文件诚实报错、无底界行空成功三条直覆，锁住文件级读取可脱离编排/持久化库独立构建测试。
+
+`segyreader`/`timedeptool` 及其余批3 非候选裁决不变；`segyreader` 的缓存索引耦合深化分析（公有 API 面缓存化、checkpoint 续扫状态所有权）留作后续独立设计批。

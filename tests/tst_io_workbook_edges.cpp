@@ -8,6 +8,7 @@
 #include "io/lasparser.h" // LasParser::fileSizeLimit（大文件闸共用口径）
 #include "io/outsourceworkbook.h"
 #include "io/sectiontopscsv.h"
+#include "io/welllayerintervals.h"
 #include "io/welltableconvert.h"
 #include "io/welltabletext.h"
 #include "io/welltabletypes.h"
@@ -60,6 +61,10 @@ private slots:
   void wellTableSheetConversionCoreParsesTopsAndBases();
   void layerIntervalTextConversionRoundTripsInParseCore();
   void wellHeadNormalizedTextConversionIsParseCore();
+  // #1027 批8：规范化 .dat 层底界的文件级读取是 parse 层独立完成面。
+  void layerIntervalsFileRoundTripsNormalizedDat();
+  void layerIntervalsFileMissingIsHonestError();
+  void layerIntervalsFileWithoutIntervalsIsEmptySuccess();
 };
 
 void IoWorkbookEdgeTests::workbookEdgesAreHonest()
@@ -621,6 +626,66 @@ void IoWorkbookEdgeTests::wellHeadNormalizedTextConversionIsParseCore()
 
   QCOMPARE(paleo::io::writeWellHeadTable({head}),
            QByteArrayLiteral("W1\t100.5\t200.25\t-99999\t3000\n"));
+}
+
+void IoWorkbookEdgeTests::layerIntervalsFileRoundTripsNormalizedDat()
+{
+  QTemporaryDir temp;
+  QVERIFY(temp.isValid());
+  WellTopRecord top;
+  top.wellName = QStringLiteral("A1");
+  top.topName = QStringLiteral("D61");
+  top.hasMd = true;
+  top.md = 100.0;
+  WellTopRecord base;
+  base.wellName = top.wellName;
+  base.topName = top.topName;
+  base.hasMd = true;
+  base.md = 120.0;
+
+  const QString path = temp.filePath(QStringLiteral("well_data.dat"));
+  const QByteArray bytes = paleo::io::writeWellLayerTable({top}, {base});
+  QFile file(path);
+  QVERIFY(file.open(QIODevice::WriteOnly));
+  QCOMPARE(file.write(bytes), qint64(bytes.size()));
+  file.close();
+
+  const auto read = paleo::io::readWellLayerIntervalsFile(path);
+  QVERIFY2(read.ok, qPrintable(read.error));
+  QVERIFY(read.error.isEmpty());
+  QCOMPARE(read.bases.size(), 1);
+  QCOMPARE(read.bases.first().wellName, QStringLiteral("A1"));
+  QCOMPARE(read.bases.first().topName, QStringLiteral("D61"));
+  QVERIFY(read.bases.first().hasMd);
+  QCOMPARE(read.bases.first().md, 120.0);
+}
+
+void IoWorkbookEdgeTests::layerIntervalsFileMissingIsHonestError()
+{
+  QTemporaryDir temp;
+  QVERIFY(temp.isValid());
+  const auto read = paleo::io::readWellLayerIntervalsFile(temp.filePath(QStringLiteral("missing.dat")));
+  QVERIFY(!read.ok);
+  QVERIFY(!read.error.isEmpty());
+  QVERIFY(read.bases.isEmpty());
+}
+
+void IoWorkbookEdgeTests::layerIntervalsFileWithoutIntervalsIsEmptySuccess()
+{
+  QTemporaryDir temp;
+  QVERIFY(temp.isValid());
+  const QString path = temp.filePath(QStringLiteral("tops_only.dat"));
+  const QByteArray text("# WELL TOP MD\nA1 D61 100\n");
+  QFile file(path);
+  QVERIFY(file.open(QIODevice::WriteOnly));
+  QCOMPARE(file.write(text), qint64(text.size()));
+  file.close();
+
+  // 读成功但确无底界行：ok=true、error 空、bases 空——与读失败语义区分不倒错。
+  const auto read = paleo::io::readWellLayerIntervalsFile(path);
+  QVERIFY2(read.ok, qPrintable(read.error));
+  QVERIFY(read.error.isEmpty());
+  QVERIFY(read.bases.isEmpty());
 }
 QTEST_GUILESS_MAIN(IoWorkbookEdgeTests)
 #include "tst_io_workbook_edges.moc"

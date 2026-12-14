@@ -1,6 +1,14 @@
 build/
 # build-*/：实验构建目录（build-asan/build-unity 等，devex sanitizer/unity 档）
 build-*/
+# 统一构建预设（CMakePresets.json）：构建树固定在源码树内的 .build/<preset>/，
+# 不另建 build*/ 目录（AGENTS.md「统一构建入口」）。本机私有预设与同步到
+# 源码根的 compile_commands.json 都是本地文件。
+.build/
+cmake-build-*/
+out/
+CMakeUserPresets.json
+compile_commands.json
 vendor/onnxruntime
 vendor/libreoffice
 vendor/calligra

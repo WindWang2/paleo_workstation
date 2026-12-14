@@ -567,6 +567,15 @@ add_test(NAME cpp_mainline_selftest COMMAND ${CMAKE_COMMAND}
          -P ${CMAKE_SOURCE_DIR}/cmake/verify-cpp-mainline.cmake)
 set_tests_properties(extra_manifest_selftest cpp_mainline cpp_mainline_selftest
                      PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+# 编译缓存 launcher 探测自检（cmake/paleo-compiler-launcher.cmake，根
+# CMakeLists.txt 在 project() 之前 include）：用空文件冒充 ccache/sccache 逐场景
+# 跑真实片段，开发机不装 ccache 也能验证「找到即挂 / 没装静默回退 / 外部指定
+# 不抢」。与上方 cmake -P 自检同口径：无标签 ctest 项 + WORKING_DIRECTORY 双保险。
+add_test(NAME compiler_launcher_selftest COMMAND ${CMAKE_COMMAND}
+  -DPALEO_LAUNCHER_SELFTEST_DIR=${CMAKE_BINARY_DIR}/compiler-launcher-selftest
+  -P ${CMAKE_SOURCE_DIR}/cmake/verify-compiler-launcher-selftest.cmake)
+set_tests_properties(compiler_launcher_selftest
+                     PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_test(NAME portable_package_selftest COMMAND ${PALEO_PYTHON3}
          ${CMAKE_SOURCE_DIR}/tools/test_package_portable.py)
 set_tests_properties(portable_package_selftest PROPERTIES ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
@@ -608,6 +617,10 @@ if(PALEO_PWSH)
            -File ${CMAKE_SOURCE_DIR}/tools/paleo_dev_ps1_selftest.ps1)
   add_test(NAME paleo_dev_ps1_selftest_mutation COMMAND ${PALEO_PWSH} -NoProfile -ExecutionPolicy Bypass
            -File ${CMAKE_SOURCE_DIR}/tools/paleo_dev_ps1_selftest.ps1 -Mutate)
+  # scripts/build.ps1（统一构建入口）的 -Clean 路径自检：联接只拆不穿透、
+  # 非构建树拒删。同样是 AST 抽函数 + 合成夹具，不进 VS/vendor 流程。
+  add_test(NAME build_ps1_selftest COMMAND ${PALEO_PWSH} -NoProfile -ExecutionPolicy Bypass
+           -File ${CMAKE_SOURCE_DIR}/tools/build_ps1_selftest.ps1)
 endif()
 if(WIN32)
   find_program(PALEO_WINDOWS_POWERSHELL NAMES powershell.exe)
@@ -615,5 +628,8 @@ if(WIN32)
     add_test(NAME paleo_dev_ps1_windows_compat COMMAND ${CMAKE_COMMAND} -E env
       --unset=PSModulePath ${PALEO_WINDOWS_POWERSHELL}
       -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_SOURCE_DIR}/tools/paleo_dev_ps1_selftest.ps1)
+    add_test(NAME build_ps1_windows_compat COMMAND ${CMAKE_COMMAND} -E env
+      --unset=PSModulePath ${PALEO_WINDOWS_POWERSHELL}
+      -NoProfile -ExecutionPolicy Bypass -File ${CMAKE_SOURCE_DIR}/tools/build_ps1_selftest.ps1)
   endif()
 endif()

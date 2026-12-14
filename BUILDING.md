@@ -17,6 +17,51 @@
 - 新构建使用仓库控制的 QGIS 前缀。自编译路线先按 `vendor/superbuild/README.md`
   准备并激活前缀，再配置主项目。
 
+## 统一构建预设
+
+日常构建与测试走根目录 `CMakePresets.json`（version 6）。构建树固定在源码树内
+的 `.build/<preset>/`（已 gitignore）：每个 worktree 自带一棵，不再另建 `build/`、
+`build-*/` 或 `cmake-build-*/`。
+
+| 平台 | 命令 | 构建树 |
+|---|---|---|
+| Linux | `cmake --preset linux-dev && cmake --build --preset linux-dev && ctest --preset linux-dev` | `.build/linux-dev` |
+| Windows | `pwsh -File scripts/build.ps1 -Test` | `.build/win-dev` |
+
+- `base` 只定义 Ninja、构建目录与 `CMAKE_EXPORT_COMPILE_COMMANDS`。
+  `linux-dev` 是 Debug + `-g1`；`win-dev` 是 MSVC RelWithDebInfo + `/Z7`
+  （`CMAKE_POLICY_DEFAULT_CMP0141=NEW` + `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded`，
+  内嵌调试信息让 ccache 能缓存编译结果）。Windows 不用 Debug：仓库准备的
+  OSGeo4W 前缀是 Release 构建，`/MDd` 的 Debug 程序链接进去后，STL 支撑的 Qt
+  容器一跨 DLL 边界就访问冲突（实测 `tst_faultset::jsonRoundTrip`）。预设同时
+  关掉增量链接（`/DEBUG /INCREMENTAL:NO`），不再为每个可执行文件落一份
+  `.ilk`。两平台都不开 `BUILD_SHARED_LIBS`：`paleo_<模块>` 分层库按契约为
+  静态库，测试按最小链接集注册。
+- 依赖前缀沿用既有解析：`QGIS_PREFIX` → 环境变量 `QGIS_PREFIX_PATH` → 仓库内
+  已准备的前缀（见「受控依赖前缀」）。
+- ccache/sccache 不写在预设里，由 CMakeLists.txt 在 `project()` 之前探测
+  （`cmake/paleo-compiler-launcher.cmake`）；`-DCMAKE_C_COMPILER_LAUNCHER=` /
+  `-DCMAKE_CXX_COMPILER_LAUNCHER=` 显式指定优先，`-DPALEO_NO_CCACHE=1` 关闭。
+  自检：`ctest -R compiler_launcher_selftest`。
+- 并行度钉在预设里：构建 `-j8`，Linux ctest `-j8`，Windows ctest 串行；选中
+  0 个测试判红。perf 标签串行跑：`ctest --preset linux-dev -L perf -j1`。
+- `compile_commands.json` 同步到源码根供 clangd
+  （`cmake/paleo-compile-commands-sync.cmake`，已 gitignore）：configure 期拷入
+  上一次生成的版本，默认构建再由 `sync_compile_commands` 目标刷新。定向构建
+  不带 `ALL`：`build.ps1 -Targets` 会自动补上该目标，手工
+  `cmake --build --preset <preset> --target x` 时需自己追加。
+  `tools/check_tidy.py` 需 `--build-dir .build/<preset>`。
+- `scripts/build.ps1`：`-Preset`（默认 `win-dev`）、`-Test`、`-Clean`（清空
+  `.build/<preset>`，先拆联接再删，不穿透到目标）。可选：`-Targets a,b` 只构建
+  部分目标、`-CTestArgs '-R tst_x'` 限定测试、`-QgisPrefix <目录>` 让 worktree
+  显式共享主仓的 `vendor\osgeo4w`（不建 junction）。脚本导入 MSVC 环境、定位
+  cmake/ninja（PATH → VS 自带且 ≥3.28 → Qt Tools）、接线依赖前缀的运行时环境，
+  全部是进程内设置，不改宿主机。
+- 本机私有预设（绝对路径等）写 `CMakeUserPresets.json`（已 gitignore）。
+
+`paleo-dev` / `paleo-dev.ps1` 仍是依赖引导（`bootstrap fetch-only`）、`selfcheck`、
+`checkenv` 与 CI 的入口，它们使用 `build/`；本地日常不再用其 `build`/`test`。
+
 <a id="incremental-hello-world"></a>
 
 ## 增量 Hello World：改一个地震 cpp 到底重编了什么（C0/E1）
@@ -224,11 +269,12 @@ Debian 13（glibc 2.41）可走源码路线。低于 2.41 的宿主需要独立�
 
 从明确的基线建分支；`master` 与 `origin/master` 不一致时先确认要用哪一个。
 主 checkout 的未提交改动不会复制到 worktree。通常使用 `codex/<主题>`，
-任务指定的 `refactor/`、`goal/` 等分支名优先。每个 worktree 使用自己的 `build/`。
+任务指定的 `refactor/`、`goal/` 等分支名优先。每个 worktree 使用自己的
+`.build/<preset>/`（见「统一构建预设」）。
 
-gitignored 依赖不会随 worktree 出现。本机共享已准备的依赖时，以主仓绝对路径
-建立 symlink（以下主仓路径按实际位置替换；不要在共享 prefix 中清理或重建）。
-`vendor/ranuts-document`（Office 编辑组件，AGPL-3.0）也在此列——缺它则
+gitignored 依赖不会随 worktree 出现。本机共享已准备的依赖时，Linux 以主仓
+绝对路径建立 symlink（以下主仓路径按实际位置替换；不要在共享 prefix 中清理
+或重建）。`vendor/ranuts-document`（Office 编辑组件，AGPL-3.0）也在此列——缺它则
 应用内 Office 预览报「组件未安装」（configure 会警告；运行时见
 `<build>/office-editor` 接线）：
 
@@ -243,11 +289,26 @@ fi
 if [ -d /home/kevin/projects/paleo_workstation/vendor/prefix ]; then
   ln -s /home/kevin/projects/paleo_workstation/vendor/prefix vendor/prefix
 fi
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+cmake --preset linux-dev \
   -DQGIS_PREFIX=/home/kevin/projects/paleo_workstation/vendor/superbuild/prefix
-cmake --build build -j8
-ctest --test-dir build -j8 --output-on-failure
+cmake --build --preset linux-dev
+ctest --preset linux-dev
 ```
+
+Windows worktree 不建目录联接（AGENTS.md 安全红线）：用显式路径共享主仓已校验
+的前缀，其余 gitignored 依赖在 worktree 内各自准备——
+
+```powershell
+git worktree add ..\paleo_workstation-refactor -b refactor/dedup-docs-tests master
+cd ..\paleo_workstation-refactor
+git submodule update --init --recursive -- vendor/Data_service vendor/vdb-simulator
+pwsh -File scripts/build.ps1 -QgisPrefix C:\src\paleo_workstation\vendor\osgeo4w -Test
+```
+
+`vendor\onnxruntime` 缺席时本地 AUTO 档不注册 ONNX 推理测试（需要时在 worktree
+内同样准备）；`vendor\ranuts-document` 缺席只有 configure 警告，需要 Office
+预览时在 worktree 内运行 `bash vendor/fetch-ranuts-document.sh --ensure`，不要把
+`PALEO_OFFICE_EDITOR` 指向 worktree 之外。
 
 Git 子模块不随 worktree 出现，另行检出（`vendor/vdb-simulator` 是 VDB 网关契约测试
 用的模拟器，缺它时相关用例明确失败）：
@@ -451,7 +512,7 @@ python3 tools/package_runtime_linux.py --verify-only build/paleo-portable
 
 | 旋钮 | 说明 |
 |------|------|
-| ccache/sccache | PATH 上有即自动挂 launcher（`-DCMAKE_CXX_COMPILER_LAUNCHER=` 显式指定优先；`PALEO_NO_CCACHE=1` 关）。CI 缓存 `~/.cache/ccache` |
+| ccache/sccache | PATH 上有即自动挂 launcher（`cmake/paleo-compiler-launcher.cmake`，`project()` 之前探测；`-DCMAKE_C_COMPILER_LAUNCHER=` 显式指定优先；`PALEO_NO_CCACHE=1` 关）。MSVC 下需内嵌调试信息 `/Z7`（`win-dev` 预设已设）。CI 缓存 `~/.cache/ccache` |
 | `PALEO_ENABLE_ASAN=ON` | ASAN 实验档；测试注入 `ASAN_OPTIONS=detect_leaks=0`（QGIS/Qt 设计内"泄漏"面，suppressions 见 `tools/lsan-suppressions.txt`） |
 | `PALEO_ENABLE_UBSAN=ON` | UBSAN 巡检档（可恢复，打印栈） |
 | `PALEO_UNITY_BUILD=ON` | 实验 unity build：逐产品 target、vendor 三家（sbm/segyio/saribbon）显式排除；有跨 TU 静态符号合批风险，仅供本地加速实验 |

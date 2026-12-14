@@ -76,6 +76,40 @@ Deferred work lives in `TODOS.md`.
 兼容伞，不再编代码），护栏只挡 include 层——
 「不带 include 直接 new」挡不住，靠 review 纪律（见 TODOS.md 递延项）。
 
+## 统一构建入口
+构建树一律固定在源码树内的 `.build/<preset>/`，由根目录 `CMakePresets.json`
+（version 6）统一定义；`base` 只管生成器、构建目录与 compile_commands 导出。
+ccache/sccache 不写在预设里，由 CMakeLists.txt 在 `project()` 之前探测
+（`cmake/paleo-compiler-launcher.cmake`：PATH 上有即挂为编译器 launcher，没装则
+静默回退）。细节见 BUILDING.md「统一构建预设」。
+
+1. **严禁在仓库内新建 `build`、`build-*` 或 `cmake-build-*` 目录**；所有构建与
+   测试必须通过统一预设完成：
+   - Linux：`cmake --preset linux-dev && cmake --build --preset linux-dev && ctest --preset linux-dev`
+   - Windows：`pwsh -File scripts/build.ps1 -Test`（脚本负责导入 MSVC 环境、接线
+     依赖前缀的运行时环境，再依次跑 `cmake --preset` / `cmake --build --preset` /
+     `ctest --preset`；`-Clean` 清空 `.build/<preset>`）。
+   - 本机私有覆盖（绝对路径、额外缓存变量）写进已 gitignore 的
+     `CMakeUserPresets.json`，不要改 `CMakePresets.json`。
+   - `paleo-dev` / `paleo-dev.ps1` 保留给依赖引导（`bootstrap fetch-only`）、
+     `selfcheck`、`checkenv` 与 CI；本地日常不要再用它们的 `build`/`test` 动词
+     另起 `build/`。
+2. **多分支并行开发必须使用 `git worktree`，建在父目录下**，严禁重复 `git clone`
+   整个仓库。
+3. **安全红线**：严禁在 worktree 内创建 Windows 目录联接（Junction），严禁自动
+   执行 `git worktree remove --force` 或跨目录删除操作。
+   - worktree 共享主仓已校验的依赖前缀时用显式路径指路：Windows 传
+     `scripts/build.ps1 -QgisPrefix <主仓>\vendor\osgeo4w`（即 `-DQGIS_PREFIX`），
+     Linux 沿用 symlink，见 BUILDING.md「独立 worktree 开发」。
+   - 唯一例外是 configure 期由 `cmake/extra-install.cmake` 建在
+     `.build/<preset>/office-editor` 的联接，目标必须是**本工作树内**的
+     `vendor/ranuts-document`；worktree 里不要把 `PALEO_OFFICE_EDITOR` 指到
+     工作树之外。
+   - 清理构建树用 `scripts/build.ps1 -Clean`（先拆联接再删，不穿透到目标）。
+4. 新增第三方依赖必须使用项目既定的包管理清单（本仓为 `vendor/manifest.json`
+   与各 `*.lock`，见 BUILDING.md「依赖来源策略」；若引入 vcpkg 则以 `vcpkg.json`
+   为准），禁止随意使用 `FetchContent` 在构建目录内拉取编译大型外部库。
+
 ## 构建与测试布线
 **以本地验证为准。永远不要等 CI。** 开 PR 或按要求合并前，在对应提交和
 依赖配置上完成本地编译、受影响的测试和源码门禁；纯文档等无编译影响的
@@ -108,7 +142,7 @@ rebase 后**重跑 Source gates**（至少 `tools/check_file_budget.py --strict`
 `paleo_*`、新测试为何链 `paleo_ui`/`paleo_core`；规则见 `docs/build-gate.md`），
 此条与模板共同构成 checklist。
 并行度上限：构建/测试一律 `-j8` 以内（`cmake --build -j8`、`ctest -j8`）——
-用户要求限制编译资源占用，不要用 `$(nproc)`。
+用户要求限制编译资源占用，不要用 `$(nproc)`。统一预设已把并行度钉为 8。
 **依赖来源：项目使用的第三方库必须由仓库管理，包括 QGIS、Qt、GDAL、PROJ、
 GEOS、ONNX Runtime 和传递依赖。** 首选钉版本与哈希的源码自编译（superbuild）；
 无法合理自编译时，使用钉版本并校验完整性的二进制闭包，解包到项目控制的前缀。
@@ -124,11 +158,13 @@ v0.0.6 / OnlyOffice WASM / AGPL-3.0，`vendor/fetch-ranuts-document.sh` 钉版�
 Office 预览可用——
 configure 出 `office-editor` 警告即是本件缺失（抓取或 `PALEO_OFFICE_EDITOR`
 指路），不要带着警告发版；worktree 须 symlink 主仓该目录（清单在
-BUILDING.md「独立 worktree 开发」）。运行时候选序与「未安装」判定见
+BUILDING.md「独立 worktree 开发」；Windows worktree 不建 junction，见
+「统一构建入口」安全红线）。运行时候选序与「未安装」判定见
 `OfficePreviewSession::editorRoot()`。
 
 ## Worktree 开发
-独立分支使用独立 worktree/build；基线按任务明确指定的 master/origin/master
+独立分支使用独立 worktree，worktree 建在父目录下，构建树即 worktree 内的
+`.build/<preset>`（「统一构建入口」）；基线按任务明确指定的 master/origin/master
 选择，保留主 checkout 的未提交改动。gitignored vendor 依赖不随 worktree
 复制，共享依赖接线和显式 QGIS_PREFIX 命令见 BUILDING.md「独立 worktree 开发」
 （**含 `vendor/ranuts-document`**——缺它则应用内 Office 预览报「组件未安装」，

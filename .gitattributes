@@ -1,3 +1,14 @@
+# ---- 换行符统一策略 ----
+# 仓库内一律以 LF 存储，检出也保持 LF（覆盖 Windows 上 core.autocrlf=true 的
+# CRLF 检出）：Git Bash 工具链与各 worktree 之间字节一致，也免去 \r 混进脚本。
+# 例外写在下方更具体的规则里；同一路径上后出现的行覆盖先出现的行。
+# 改动本段后不要顺手 git add --renormalize——那是一次需要单独评审的提交。
+* text=auto eol=lf
+*.sh text eol=lf
+# cmd 的 goto 标签与部分旧工具要求 CRLF。
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
 # 夹具是逐字节比较的产物（tools/reference/singlefactor/make_outsource_fixtures.py
 # --check）：禁止 git 做换行转换，否则 Windows 检出（core.autocrlf=true）会把
 # .xml 夹具改成 CRLF，字节与生成器输出不再一致。
@@ -46,3 +57,8 @@ vendor/fetch-ranuts-document.sh text eol=lf
 # Unified diff uses a single space for an empty context line.
 /vendor/patches/pdal-arrow26.patch text eol=lf whitespace=-blank-at-eol
 /tools/paleo-portable-linux.sh text eol=lf
+
+# 测试数据按原字节检出：这几个文件在库内就是 CRLF，上面的 text=auto 会在
+# renormalize 时把它们改写成 LF，而 tests/ 多处直接读取它们的字节。
+testdata/project_area/*.dat -text
+testdata/project_area/*.Las -text

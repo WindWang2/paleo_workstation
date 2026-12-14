@@ -17,21 +17,31 @@ git clone https://github.com/WindWang2/paleo_workstation.git && cd paleo_worksta
 
 **Linux 强沙箱快照**（`src/services/pythonprocess_linux_lock.h`）：代码只接受两套已经哈希锁定的宿主，不按发行版名称放行。其一是 bubblewrap 0.12.0 与 systemd 261 (261.2-1-arch)；其二是 bubblewrap 0.13.1 与 systemd 262 (262.1-1-arch)。两套都钉住 `/usr/lib/libseccomp.so.2.6.0`。bwrap、systemctl/systemd-run、libseccomp 缺失，或任一锁定文件哈希不符时，就绪检查给出对应原因并保持 fail-closed。不会为了覆盖更多发行版去掉哈希校验。完整支持矩阵、内核/cgroup 要求和 readiness 分项诊断见 [Linux 受控 Python 强沙箱](docs/linux-python-sandbox.md)。
 
-## 开发入口 `./paleo-dev`
+## 开发入口
+
+日常构建与测试统一走根目录预设，构建树在源码树内的 `.build/<preset>/`
+（见 [BUILDING.md「统一构建预设」](BUILDING.md#统一构建预设)）：
+
+```bash
+cmake --preset linux-dev && cmake --build --preset linux-dev && ctest --preset linux-dev   # Linux
+pwsh -File scripts/build.ps1 -Test                                                        # Windows
+```
+
+依赖引导（bootstrap）、自检（selfcheck）等仍走 `./paleo-dev`：
 
 | verb | 作用 |
 |------|------|
 | `bootstrap` | preflight + vendor + 自动尾跑 selfcheck |
-| `build` | ninja 增量构建（RelWithDebInfo） |
-| `test` | `QT_QPA_PLATFORM=offscreen` ctest |
+| `build` | ninja 增量构建（RelWithDebInfo，使用 `build/`；日常请用上面的统一预设） |
+| `test` | `QT_QPA_PLATFORM=offscreen` ctest（使用 `build/`） |
 | `selfcheck` | provider/srs.db/渲染 自检 → map.png |
 | `clean-vendor [dep]` | 清 vendor 构建物（留下载包） |
 
 构建/依赖/升级细节见 [BUILDING.md](BUILDING.md)；架构与评审决策见 [docs/PALEO_QGIS_PLAN.md](docs/PALEO_QGIS_PLAN.md)；C++ 主线与 Python 边界见 [docs/CPP_PRIMARY_BOUNDARY.md](docs/CPP_PRIMARY_BOUNDARY.md)。
 
-构建与测试并行度上限为 8：`cmake --build build -j8`、
-`ctest --test-dir build -j8 --output-on-failure`（Windows ctest 串行）。
-独立 worktree 的 vendor symlink 与 `QGIS_PREFIX` 接线见
+构建与测试并行度上限为 8（统一预设已钉死；手工调用时 `cmake --build -j8`、
+`ctest -j8 --output-on-failure`，Windows ctest 串行）。
+独立 worktree 的 vendor 接线与 `QGIS_PREFIX` 见
 [BUILDING.md 的 worktree 说明](BUILDING.md#独立-worktree-开发)。
 
 ## 地震层位窗聚类（Mock）

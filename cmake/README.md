@@ -34,17 +34,20 @@ paleo_workflow_dataops / paleo_services_pythonanalysis 等）。
 
 | 文件 | 内容 |
 |---|---|
-| `paleo-build-options.cmake` | ccache / sanitizer / LTO / unity 开关 |
+| `paleo-compiler-launcher.cmake` | 可选编译缓存 launcher（ccache/sccache）；**在 `project()` 之前** include，其余文件都在之后 |
+| `paleo-build-options.cmake` | sanitizer / LTO / unity 开关 |
 | `paleo-dependencies.cmake` | QGIS/Qt/GDAL/GEOS/QScintilla 探测、4 层依赖伞、vendored 库（SARibbon/segyio/glm/sbm/ORT） |
 | `paleo-modules-data.cmake` | `paleo_deps` + 数据层 + QGIS 封装层模块库 |
 | `paleo-modules-ui.cmake` | 功能层 + 视图层 + 组装根 + 兼容伞 + unity 开关 |
 | `paleo-test-infra.cmake` | 测试沙箱、`add_paleo_test()`、层边界护栏 |
 | `paleo-tests.cmake` | 主测试注册清单 |
 | `paleo-test-labels.cmake` | perf/golden/env 红名单/heavy 标签（须在所有 extra-*.cmake 之后） |
+| `paleo-compile-commands-sync.cmake` | `compile_commands.json` 同步到源码根供 clangd（须在全部目标定义之后） |
 
 `include()` 不开新作用域，`CMAKE_SOURCE_DIR` 仍是仓库根。这些文件**不用**
 `extra-` 前缀：`extra-*.cmake` 受 `_paleo_extra_manifest` 防漏对账约束。
-并行方向新增源文件/测试仍然只走 `extra-<方向>.cmake`。
+并行方向新增源文件/测试仍然只走 `extra-<方向>.cmake`。构建目录统一由根
+`CMakePresets.json` 固定到 `.build/<preset>/`（见 BUILDING.md「统一构建预设」）。
 
 已知未做（范围外）：`paleo_domain` / `paleo_algorithms` 经 `paleo_deps` 间接链接
 QGIS，分层契约尚未落到构建依赖上——解耦需要改源码依赖，不属于本次纯结构拆分。

@@ -1,18 +1,10 @@
-# cmake/paleo-build-options.cmake — 编译选项档：ccache/sanitizer/LTO/unity 开关
+# cmake/paleo-build-options.cmake — 编译选项档：sanitizer/LTO/unity 开关
 # 由根 CMakeLists.txt 按顺序 include()（纯结构拆分，语义与拆分前逐行一致）。
 # 注意：include() 不开新作用域，CMAKE_SOURCE_DIR 仍是仓库根。
 # 文件名刻意不用 extra- 前缀——extra-*.cmake 受 _paleo_extra_manifest 防漏对账。
 
-# ---- 编译缓存 launcher（devex T6）：ccache/sccache 任一在 PATH 即启用 ----
-# 已显式给 launcher（-DCMAKE_CXX_COMPILER_LAUNCHER=...）或 PALEO_NO_CCACHE=1 时不抢。
-if(NOT DEFINED CMAKE_CXX_COMPILER_LAUNCHER AND NOT PALEO_NO_CCACHE)
-  find_program(PALEO_CCACHE_EXE NAMES ccache sccache)
-  if(PALEO_CCACHE_EXE)
-    set(CMAKE_CXX_COMPILER_LAUNCHER "${PALEO_CCACHE_EXE}")
-    set(CMAKE_C_COMPILER_LAUNCHER "${PALEO_CCACHE_EXE}")
-    message(STATUS "compile cache launcher: ${PALEO_CCACHE_EXE}")
-  endif()
-endif()
+# ---- 编译缓存 launcher（devex T6）已迁到 cmake/paleo-compiler-launcher.cmake ----
+# 须在 project() 之前生效，所以由根 CMakeLists.txt 更早 include；这里不再重复探测。
 
 # ---- sanitizer 档（devex T7，实验性，默认 OFF；GNU/Clang 限定）----
 # ASAN 档测试默认关 LSAN（QGIS/Qt 插件/单例的"泄漏"是设计内行为，见

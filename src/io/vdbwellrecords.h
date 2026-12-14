@@ -91,9 +91,9 @@ bool prefillBottomMd(QVector<StratigraphyRow> *rows);
 QByteArray wellHeadTable(const QVector<WellHeadRow> &rows);
 // destination 非空时把井口、井底换算到目标坐标系（设计 §6.4）：每行来源优先取行自己的
 // coordinateSystem，为空时 geographic 行按 EPSG:4326，其余用 source；三处都没有则失败并说明是哪口井。
-// destination 为空时与上一个重载逐字节相同。
-bool wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source, const QString &destination,
-                   QByteArray *out, QString *error);
+// destination 为空时与上一个重载逐字节相同。成功返回 None；失败是结构化 VdbError，out 保持不动。
+paleo::vdb::VdbError wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source,
+                                   const QString &destination, QByteArray *out);
 QByteArray stratigraphyTable(const QVector<StratigraphyRow> &rows);
 QByteArray surveyTable(const QString &well, const QVector<SurveyStation> &stations);
 QByteArray timeDepthTable(const QString &well, const QVector<TimeDepthRow> &rows);

@@ -92,8 +92,9 @@ private:
 
   void refreshUploadable() {
     if (!m_panel || !m_workflow) return;
-    QString error;
-    m_panel->uploadPage()->setUploadable(m_workflow->listUploadable(&error), error);
+    QVector<VdbUploadable> uploadable;
+    const VdbError error = m_workflow->listUploadable(&uploadable);
+    m_panel->uploadPage()->setUploadable(uploadable, error.message);
   }
 
   // 资源表的状态列取自当前工程的下载传输记录（设计 §5.2、§5.3-7）；传输记录页、上传清单的状态格、页签上的
@@ -266,12 +267,12 @@ private:
       m_picker->activateWindow();
       return;
     }
-    QString error;
-    const auto uploadable = m_workflow->listUploadable(&error);
-    m_panel->uploadPage()->setUploadable(uploadable, error);
+    QVector<VdbUploadable> uploadable;
+    const VdbError error = m_workflow->listUploadable(&uploadable);
+    m_panel->uploadPage()->setUploadable(uploadable, error.message);
     m_picker = new VdbProjectPicker(m_panel);
     m_picker->setAttribute(Qt::WA_DeleteOnClose);
-    m_picker->setUploadable(uploadable, error);
+    m_picker->setUploadable(uploadable, error.message);
     connect(m_picker, &VdbProjectPicker::picked, this, [this](const QVector<VdbUploadable> &chosen) {
       if (!m_panel || !m_workflow) return;
       const auto preparation = m_workflow->prepareUpload(chosen);
@@ -295,15 +296,15 @@ private:
   // 预览：让编排把这一条将上传的文件生成到临时目录、取回开头。只读，不上传、不登记记录。
   void preview(const VdbUploadEntry &item) {
     if (!m_panel || !m_workflow) return;
-    QString error;
-    const QString text = m_workflow->previewUpload(item, &error);
+    QString text;
+    const VdbError error = m_workflow->previewUpload(item, &text);
     auto *dialog = new VdbPreviewDialog(m_panel);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     // 测井上传的就是那份文件（或由它转成的 LAS）；其余数据集在平台上是一份 JSON。
     const QString name = item.dataset == QLatin1String("VDB_5")
                              ? item.displayName
                              : item.displayName + QLatin1String(".json");
-    dialog->setFile(name, text, error);
+    dialog->setFile(name, text, error.message);
     dialog->open();
   }
 

@@ -52,25 +52,22 @@ VdbTransferStore::~VdbTransferStore()
   close();
 }
 
-bool VdbTransferStore::open(DataCatalog *catalog, QString *error)
+VdbError VdbTransferStore::open(DataCatalog *catalog)
 {
-  if (error) error->clear();
   close();
   if (m_dirty) {
-    if (error) *error = QStringLiteral("VDB transfer store has pending writes that could not be saved");
-    return false; // 旧工程唯一副本仍在内存里；不清空、不换路径
+    return {VdbErrorKind::LocalFile,
+            QStringLiteral("VDB transfer store has pending writes that could not be saved"), 0};
   }
   m_records.clear();
   m_path.clear();
   m_needsBackup = false;
-  if (!catalog || !catalog->isOpen()) {
-    if (error) *error = QStringLiteral("VDB transfer store requires an open catalog");
-    return false;
-  }
+  if (!catalog || !catalog->isOpen())
+    return {VdbErrorKind::InvalidInput, QStringLiteral("VDB transfer store requires an open catalog"), 0};
   m_path = dataopsSidecarPath(catalog, QStringLiteral("vdb_transfers.json"));
   if (m_path.isEmpty()) {
-    if (error) *error = QStringLiteral("VDB transfer store cannot resolve the project sidecar path");
-    return false;
+    return {VdbErrorKind::Configuration,
+            QStringLiteral("VDB transfer store cannot resolve the project sidecar path"), 0};
   }
   m_open = true;
 
@@ -78,19 +75,19 @@ bool VdbTransferStore::open(DataCatalog *catalog, QString *error)
   const QJsonDocument doc = readJsonFile(m_path, "vdb transfers", &readable);
   if (!readable) {
     m_needsBackup = true;
-    return true;
+    return {};
   }
-  if (doc.isNull() && !QFileInfo::exists(m_path)) return true;
+  if (doc.isNull() && !QFileInfo::exists(m_path)) return {};
   if (!doc.isObject()) {
     qWarning() << "vdb transfers corrupt root, expected object:" << m_path;
     m_needsBackup = true;
-    return true;
+    return {};
   }
   const QJsonValue recordsValue = doc.object().value(QStringLiteral("records"));
   if (!recordsValue.isArray()) {
     qWarning() << "vdb transfers corrupt root, missing records array:" << m_path;
     m_needsBackup = true;
-    return true;
+    return {};
   }
 
   const QJsonArray array = recordsValue.toArray();
@@ -129,7 +126,7 @@ bool VdbTransferStore::open(DataCatalog *catalog, QString *error)
     m_dirty = true;
     scheduleWrite();
   }
-  return true;
+  return {};
 }
 
 void VdbTransferStore::close()

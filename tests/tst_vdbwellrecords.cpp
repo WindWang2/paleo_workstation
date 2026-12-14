@@ -228,9 +228,8 @@ void TestVdbWellRecords::wellHeadTableConvertsToTheProjectGrid() {
   const QVector<WellHeadRow> rows{geographic, declared, alreadyProjected, fallback};
 
   QByteArray converted("sentinel");
-  QString error;
-  QVERIFY2(wellHeadTable(rows, "EPSG:32650", "EPSG:32650", &converted, &error), qPrintable(error));
-  QVERIFY(error.isEmpty());
+  const auto convertedResult = wellHeadTable(rows, "EPSG:32650", "EPSG:32650", &converted);
+  QVERIFY2(!convertedResult.has(), qPrintable(convertedResult.message));
   const auto heads = parseWellHeadText(converted);
   QCOMPARE(heads.size(), rows.size());
 
@@ -263,7 +262,8 @@ void TestVdbWellRecords::wellHeadTableConvertsToTheProjectGrid() {
 
   // 没有大地参考（两个 CRS 都为空）时保持原重载的逐字节输出。
   QByteArray unchanged;
-  QVERIFY2(wellHeadTable(rows, {}, {}, &unchanged, &error), qPrintable(error));
+  const auto unchangedResult = wellHeadTable(rows, {}, {}, &unchanged);
+  QVERIFY2(!unchangedResult.has(), qPrintable(unchangedResult.message));
   QCOMPARE(unchanged, wellHeadTable(rows));
 }
 
@@ -282,9 +282,8 @@ void TestVdbWellRecords::conversionNoLongerNeedsAResourceLevelCrs() {
   geographic.geographic = true;
   const QVector<WellHeadRow> rows{declared, geographic};
   QByteArray converted("sentinel");
-  QString error;
-  QVERIFY2(wellHeadTable(rows, {}, "EPSG:4326", &converted, &error), qPrintable(error));
-  QVERIFY(error.isEmpty());
+  const auto convertedResult = wellHeadTable(rows, {}, "EPSG:4326", &converted);
+  QVERIFY2(!convertedResult.has(), qPrintable(convertedResult.message));
   const auto heads = parseWellHeadText(converted);
   QCOMPARE(heads.size(), 2);
   // EPSG:32650 的中央经线是 117°E：X 正好 500000，换算后经度就是 117；纬度落在 37° 附近。
@@ -303,10 +302,11 @@ void TestVdbWellRecords::conversionWithoutAnySourceCrsFails() {
   projected.x = 500000.0;
   projected.y = 4100000.0; // 投影坐标，没声明坐标系，资源行也没给
   QByteArray converted("sentinel");
-  QString error;
-  QVERIFY(!wellHeadTable({projected}, {}, "EPSG:32650", &converted, &error));
-  QVERIFY(error.contains(QStringLiteral("NO-CRS")));
-  QVERIFY(error.contains(QStringLiteral("坐标系")));
+  const auto failure = wellHeadTable({projected}, {}, "EPSG:32650", &converted);
+  QVERIFY(failure.has());
+  QCOMPARE(failure.kind, paleo::vdb::VdbErrorKind::Conversion);
+  QVERIFY(failure.message.contains(QStringLiteral("NO-CRS")));
+  QVERIFY(failure.message.contains(QStringLiteral("坐标系")));
   QCOMPARE(converted, QByteArray("sentinel"));
 }
 
@@ -321,9 +321,10 @@ void TestVdbWellRecords::wellHeadTableConversionFailureLeavesOutputUntouched() {
   row.bottomX = 120.001;
   row.bottomY = 30.001;
   QByteArray output("keep-this");
-  QString error;
-  QVERIFY(!wellHeadTable({row}, "EPSG:4326", "EPSG:32650", &output, &error));
-  QVERIFY(!error.isEmpty());
+  const auto failure = wellHeadTable({row}, "EPSG:4326", "EPSG:32650", &output);
+  QVERIFY(failure.has());
+  QCOMPARE(failure.kind, paleo::vdb::VdbErrorKind::Conversion);
+  QVERIFY(!failure.message.isEmpty());
   QCOMPARE(output, QByteArray("keep-this"));
 }
 

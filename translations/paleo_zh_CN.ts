@@ -66589,6 +66589,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </message>
     <message>
         <location filename="../src/ui/vdb/vdberrortext.cpp" line="20"/>
+        <source>数据转换失败，请检查数据内容和坐标系选择。</source>
+        <translation>数据转换失败，请检查数据内容和坐标系选择。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdberrortext.cpp" line="22"/>
         <source>无法连接平台，请检查网络和本机取票代理。</source>
         <translation>无法连接平台，请检查网络和本机取票代理。</translation>
     </message>

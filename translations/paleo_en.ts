@@ -66534,6 +66534,11 @@ Well-based suggestion: %1</translation>
         </message>
         <message>
             <location filename="../src/ui/vdb/vdberrortext.cpp" line="20" />
+            <source>数据转换失败，请检查数据内容和坐标系选择。</source>
+            <translation>Data conversion failed; check the data content and coordinate-system selection.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdberrortext.cpp" line="22" />
             <source>无法连接平台，请检查网络和本机取票代理。</source>
             <translation>Cannot reach the platform; check the network and the local ticketing proxy.</translation>
         </message>

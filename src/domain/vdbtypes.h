@@ -32,6 +32,7 @@ enum class VdbErrorKind {
   Permission,
   Configuration,
   Contract,
+  Conversion, // 离线编解码/表格转换失败：不是平台应答格式错误，也不是网络问题
   Network,
   RemoteFailure,
   LocalFile,

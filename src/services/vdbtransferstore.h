@@ -25,7 +25,8 @@ public:
   ~VdbTransferStore() override;
 
   // 打开时按设计 §7 把停在中间阶段的记录归位。文件缺失或损坏都当空表打开，损坏留一条警告。
-  bool open(DataCatalog *catalog, QString *error);
+  // 成功返回 None；换工程前 pending writes 无法落盘、catalog/path 前置不满足时返回结构化 VdbError。
+  VdbError open(DataCatalog *catalog);
   void close(); // 关之前把待写的内容落盘
   bool isOpen() const;
 

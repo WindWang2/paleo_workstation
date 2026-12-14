@@ -903,12 +903,12 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
   record.set(QStringLiteral("INCL"), VdbWireValue::fromNumber(1.25));
   record.set(QStringLiteral("AZIM"), VdbWireValue::fromNumber(90));
   record.set(QStringLiteral("TVD"), VdbWireValue::null()); // 空值不会变成 0 或空串
-  QString error = QStringLiteral("stale");                 // 进入时清空
-  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path, &error), qPrintable(error));
-  QVERIFY(error.isEmpty());
+  const auto encoded = VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path);
+  QVERIFY2(!encoded.has(), qPrintable(encoded.message));
   QVERIFY(QFileInfo::exists(path));
   QVector<VdbWireRecord> decoded;
-  QVERIFY2(VdbGateway::decode(QStringLiteral("VDB_4"), path, &decoded, &error), qPrintable(error));
+  const auto decodedResult = VdbGateway::decode(QStringLiteral("VDB_4"), path, &decoded);
+  QVERIFY2(!decodedResult.has(), qPrintable(decodedResult.message));
   QCOMPARE(decoded.size(), 1);
   const auto wellName = decoded.front().value(QStringLiteral("Well_Name"));
   const auto md = decoded.front().value(QStringLiteral("MD"));
@@ -921,16 +921,27 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
   // 缺必填字段：编解码器按标准档案拒绝，错误原文是规则代号。
   VdbWireRecord incomplete;
   incomplete.set(QStringLiteral("Well_Name"), VdbWireValue::fromString(QStringLiteral("A-1")));
-  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {incomplete}, dir.filePath(QStringLiteral("bad.json")), &error));
-  QVERIFY2(error.contains(QStringLiteral("VdbMissingField")), qPrintable(error));
+  const auto missing = VdbGateway::encode(QStringLiteral("VDB_4"), {incomplete}, dir.filePath(QStringLiteral("bad.json")));
+  QVERIFY(missing.has());
+  QCOMPARE(missing.kind, VdbErrorKind::Conversion);
+  QVERIFY2(missing.message.contains(QStringLiteral("VdbMissingField")), qPrintable(missing.message));
   QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("bad.json"))));
 
   // 目录里没有的字段：网关自己拦下，原因带字段名。
   VdbWireRecord stray = record;
   stray.set(QStringLiteral("No_Such_Field"), VdbWireValue::fromNumber(1));
-  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {stray}, dir.filePath(QStringLiteral("stray.json")), &error));
-  QCOMPARE(error, QStringLiteral("VdbUnknownField: No_Such_Field"));
+  const auto unknown = VdbGateway::encode(QStringLiteral("VDB_4"), {stray}, dir.filePath(QStringLiteral("stray.json")));
+  QVERIFY(unknown.has());
+  QCOMPARE(unknown.kind, VdbErrorKind::InvalidInput);
+  QCOMPARE(unknown.message, QStringLiteral("VdbUnknownField: No_Such_Field"));
   QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("stray.json"))));
+
+  // 空记录数组不是合法档案：预算规则代号映射到 Limit，不让调用方解析 message 分类。
+  const auto emptyArchive = VdbGateway::encode(QStringLiteral("VDB_4"), {}, dir.filePath(QStringLiteral("empty.json")));
+  QVERIFY(emptyArchive.has());
+  QCOMPARE(emptyArchive.kind, VdbErrorKind::Limit);
+  QCOMPARE(emptyArchive.message, QStringLiteral("VdbRecordBudget"));
+  QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("empty.json"))));
 
   // 目标文件已经存在：引擎不覆盖，原内容不动。
   QFile existing(path);
@@ -938,8 +949,10 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
   const QByteArray before = existing.readAll();
   existing.close();
   QVERIFY(!before.isEmpty());
-  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path, &error));
-  QCOMPARE(error, QStringLiteral("VdbOutputPublishFailed"));
+  const auto publishFailure = VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path);
+  QVERIFY(publishFailure.has());
+  QCOMPARE(publishFailure.kind, VdbErrorKind::LocalFile);
+  QCOMPARE(publishFailure.message, QStringLiteral("VdbOutputPublishFailed"));
   QVERIFY(existing.open(QIODevice::ReadOnly));
   QCOMPARE(existing.readAll(), before);
   existing.close();
@@ -951,11 +964,15 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("{ not json");
   }
-  QVERIFY(!VdbGateway::decode(QStringLiteral("VDB_4"), broken, &decoded, &error));
-  QVERIFY(!error.isEmpty());
+  const auto brokenResult = VdbGateway::decode(QStringLiteral("VDB_4"), broken, &decoded);
+  QVERIFY(brokenResult.has());
+  QCOMPARE(brokenResult.kind, VdbErrorKind::Conversion);
+  QVERIFY(!brokenResult.message.isEmpty());
   QCOMPARE(decoded.size(), 1);
-  QVERIFY(!VdbGateway::decode(QStringLiteral("VDB_9999"), path, &decoded, &error));
-  QCOMPARE(error, QStringLiteral("VdbNoStandardProfile: VDB_9999"));
+  const auto noProfile = VdbGateway::decode(QStringLiteral("VDB_9999"), path, &decoded);
+  QVERIFY(noProfile.has());
+  QCOMPARE(noProfile.kind, VdbErrorKind::InvalidInput);
+  QCOMPARE(noProfile.message, QStringLiteral("VdbNoStandardProfile: VDB_9999"));
   QCOMPARE(decoded.size(), 1);
 }
 

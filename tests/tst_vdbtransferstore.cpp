@@ -86,6 +86,15 @@ bool writeRaw(const QString &path, const QByteArray &bytes)
   return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
 }
 
+// 大多数用例只关心成败与诊断文本；结构化类别在 openFailurePreservesPendingRecords 里单独钉住。
+template <class Store>
+bool openStore(Store &store, DataCatalog *catalog, QString *error)
+{
+  const VdbError result = store.open(catalog);
+  if (error) *error = result.message;
+  return !result.has();
+}
+
 class CountingStore : public VdbTransferStore {
 public:
   int writes = 0;
@@ -159,7 +168,7 @@ void TestVdbTransferStore::opensInsideTheProject()
   QVERIFY(cat.open(dir.path(), nullptr));
   VdbTransferStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   QVERIFY(error.isEmpty());
   QVERIFY(store.isOpen());
   QVERIFY(store.records().isEmpty());
@@ -187,7 +196,7 @@ void TestVdbTransferStore::addThenFlushPersists()
   QVERIFY(cat.open(dir.path(), nullptr));
   VdbTransferStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
 
   const QString id = store.add(sampleRecord());
   QVERIFY(!id.isEmpty());
@@ -205,7 +214,7 @@ void TestVdbTransferStore::addThenFlushPersists()
   store.close();
 
   VdbTransferStore reopened;
-  QVERIFY(reopened.open(&cat, &error));
+  QVERIFY(openStore(reopened, &cat, &error));
   const QVector<VdbTransferRecord> records = reopened.records();
   QCOMPARE(records.size(), 1);
   compareRecords(records.first(), expected);
@@ -219,7 +228,7 @@ void TestVdbTransferStore::writesAreCoalesced()
   QVERIFY(cat.open(dir.path(), nullptr));
   CountingStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   const QString id = store.add(sampleRecord());
   QVERIFY(!id.isEmpty());
   QVERIFY(store.flush());
@@ -246,7 +255,7 @@ void TestVdbTransferStore::updateNotifiesBeforeWriting()
   QVERIFY(cat.open(dir.path(), nullptr));
   CountingStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   const QString id = store.add(sampleRecord());
   QVERIFY(!id.isEmpty());
   QVERIFY(store.flush());
@@ -276,7 +285,7 @@ void TestVdbTransferStore::emptyUpdateIsIgnored()
   QVERIFY(cat.open(dir.path(), nullptr));
   CountingStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   const QString id = store.add(sampleRecord());
   QVERIFY(!id.isEmpty());
   QVERIFY(store.flush());
@@ -296,7 +305,7 @@ void TestVdbTransferStore::invalidEnumsAreHandled()
   QVERIFY(cat.open(dir.path(), nullptr));
   VdbTransferStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   VdbTransferRecord record = sampleRecord();
   record.direction = static_cast<VdbDirection>(99);
   record.objectType = static_cast<VdbObjectType>(99);
@@ -308,7 +317,7 @@ void TestVdbTransferStore::invalidEnumsAreHandled()
   QVERIFY(!id.isEmpty());
   QVERIFY(store.flush());
   VdbTransferStore reopened;
-  QVERIFY(reopened.open(&cat, &error));
+  QVERIFY(openStore(reopened, &cat, &error));
   const VdbTransferRecord *stored = reopened.find(id);
   QVERIFY(stored);
   QCOMPARE(stored->direction, VdbDirection::Download);
@@ -330,7 +339,7 @@ void TestVdbTransferStore::unknownEnumsAreRejectedAndBackedUp()
   QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("vdb transfers.*unknown enum.*")));
   VdbTransferStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   QVERIFY(store.records().isEmpty());
   QVERIFY(!store.add(sampleRecord()).isEmpty());
   QVERIFY(store.flush());
@@ -362,7 +371,7 @@ void TestVdbTransferStore::malformedEnumValuesAreRejected()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("vdb transfers.*unknown enum.*")));
     VdbTransferStore store;
     QString error;
-    QVERIFY(store.open(&cat, &error));
+    QVERIFY(openStore(store, &cat, &error));
     QVERIFY(store.records().isEmpty());
   }
 }
@@ -380,7 +389,7 @@ void TestVdbTransferStore::backupFailureKeepsOriginalAndDirty()
   QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("vdb transfers.*missing id.*")));
   CountingStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   const QString id = store.add(sampleRecord());
   QVERIFY(!id.isEmpty());
   store.failBackup = true;
@@ -395,7 +404,7 @@ void TestVdbTransferStore::backupFailureKeepsOriginalAndDirty()
                                   .entryList({QStringLiteral("vdb_transfers.json.corrupt-*")}, QDir::Files);
   QCOMPARE(backups.size(), 1);
   VdbTransferStore reopened;
-  QVERIFY(reopened.open(&cat, &error));
+  QVERIFY(openStore(reopened, &cat, &error));
   QVERIFY(reopened.find(id));
 }
 
@@ -416,7 +425,7 @@ void TestVdbTransferStore::duplicateIdsAreSkippedAndIdIsImmutable()
   QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("vdb transfers.*duplicate id.*")));
   VdbTransferStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   QCOMPARE(store.records().size(), 1);
   QCOMPARE(store.find(QStringLiteral("duplicate"))->resourceName, QStringLiteral("资源-A"));
   QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("vdb transfer record id is immutable.*")));
@@ -433,13 +442,18 @@ void TestVdbTransferStore::openFailurePreservesPendingRecords()
   DataCatalog cat;
   QVERIFY(cat.open(dir.path(), nullptr));
   CountingStore store;
+  const auto noCatalog = store.open(nullptr);
+  QVERIFY(noCatalog.has());
+  QCOMPARE(noCatalog.kind, VdbErrorKind::InvalidInput);
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   const QString id = store.add(sampleRecord());
   QVERIFY(!id.isEmpty());
   store.failWrites = true;
-  QVERIFY(!store.open(nullptr, &error));
-  QVERIFY(!error.isEmpty());
+  const auto failure = store.open(nullptr);
+  QVERIFY(failure.has());
+  QCOMPARE(failure.kind, VdbErrorKind::LocalFile);
+  QVERIFY(!failure.message.isEmpty());
   QVERIFY(store.isOpen());
   QVERIFY(store.find(id));
   QCOMPARE(store.records().size(), 1);
@@ -447,7 +461,7 @@ void TestVdbTransferStore::openFailurePreservesPendingRecords()
   QVERIFY(store.flush());
   store.close();
   VdbTransferStore reopened;
-  QVERIFY(reopened.open(&cat, &error));
+  QVERIFY(openStore(reopened, &cat, &error));
   QVERIFY(reopened.find(id));
 }
 
@@ -477,7 +491,7 @@ void TestVdbTransferStore::corruptFileIsTreatedAsEmpty()
     QTest::ignoreMessage(QtWarningMsg, QRegularExpression(QStringLiteral("vdb transfers.*")));
     VdbTransferStore reopened;
     QString error;
-    QVERIFY(reopened.open(&cat, &error));
+    QVERIFY(openStore(reopened, &cat, &error));
     QVERIFY(error.isEmpty());
     QVERIFY(reopened.records().isEmpty());
   }
@@ -491,7 +505,7 @@ void TestVdbTransferStore::interruptedRecordsSettle()
   QVERIFY(cat.open(dir.path(), nullptr));
   VdbTransferStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   const QVector<VdbTransferRecord> interrupted = interruptedRecords();
   QVector<QString> ids;
   for (const VdbTransferRecord &record : interrupted)
@@ -508,7 +522,7 @@ void TestVdbTransferStore::interruptedRecordsSettle()
       VdbTransferStage::NeedsReview,
   };
   CountingStore reopened;
-  QVERIFY(reopened.open(&cat, &error));
+  QVERIFY(openStore(reopened, &cat, &error));
   QTRY_COMPARE(reopened.writes, 1); // 归位后必须自动安排一次落盘
   for (int i = 0; i < ids.size(); ++i)
   {
@@ -519,7 +533,7 @@ void TestVdbTransferStore::interruptedRecordsSettle()
   reopened.close();
 
   VdbTransferStore persisted;
-  QVERIFY(persisted.open(&cat, &error));
+  QVERIFY(openStore(persisted, &cat, &error));
   for (int i = 0; i < ids.size(); ++i)
   {
     const VdbTransferRecord *record = persisted.find(ids.at(i));
@@ -547,14 +561,14 @@ void TestVdbTransferStore::submittingWithAKnownLogStaysPollable()
   {
     VdbTransferStore store;
     QString error;
-    QVERIFY(store.open(&cat, &error));
+    QVERIFY(openStore(store, &cat, &error));
     for (const VdbTransferRecord &record : records) ids.append(store.add(record));
     QVERIFY(store.flush());
     store.close();
   }
   VdbTransferStore reopened;
   QString error;
-  QVERIFY(reopened.open(&cat, &error));
+  QVERIFY(openStore(reopened, &cat, &error));
   const VdbTransferRecord *resolved = reopened.find(ids.at(0));
   const VdbTransferRecord *batch = reopened.find(ids.at(1));
   QVERIFY(resolved && batch);
@@ -573,7 +587,7 @@ void TestVdbTransferStore::closeFlushesPendingWrites()
   QVERIFY(cat.open(dir.path(), nullptr));
   VdbTransferStore store;
   QString error;
-  QVERIFY(store.open(&cat, &error));
+  QVERIFY(openStore(store, &cat, &error));
   const QString id = store.add(sampleRecord());
   QVERIFY(!id.isEmpty());
   QVERIFY(store.flush());
@@ -581,7 +595,7 @@ void TestVdbTransferStore::closeFlushesPendingWrites()
   store.close();
 
   VdbTransferStore reopened;
-  QVERIFY(reopened.open(&cat, &error));
+  QVERIFY(openStore(reopened, &cat, &error));
   const VdbTransferRecord *record = reopened.find(id);
   QVERIFY(record);
   QCOMPARE(record->stage, VdbTransferStage::Imported);

@@ -16,6 +16,8 @@ QString vdbErrorText(const VdbError &error) {
     text = QT_TRANSLATE_NOOP("VdbErrorText", "连接配置有误，请检查平台地址、软件登记和本机代理。"); break;
   case VdbErrorKind::Contract:
     text = QT_TRANSLATE_NOOP("VdbErrorText", "平台返回的数据格式不符合约定，请联系平台管理员。"); break;
+  case VdbErrorKind::Conversion:
+    text = QT_TRANSLATE_NOOP("VdbErrorText", "数据转换失败，请检查数据内容和坐标系选择。"); break;
   case VdbErrorKind::Network:
     text = QT_TRANSLATE_NOOP("VdbErrorText", "无法连接平台，请检查网络和本机取票代理。"); break;
   case VdbErrorKind::RemoteFailure:

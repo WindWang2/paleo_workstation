@@ -146,19 +146,18 @@ QVector<VdbExchangeWorkflow::OutboundSample> samplesOf(const WellFacts &facts) {
 }
 } // namespace
 
-QVector<VdbExchangeWorkflow::Uploadable> VdbExchangeWorkflow::listUploadable(QString *error) const {
-  if (error) error->clear();
-  QVector<Uploadable> out;
-  if (!hasProject()) {
-    if (error) *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程"));
-    return out;
-  }
+VdbError VdbExchangeWorkflow::listUploadable(QVector<Uploadable> *out) const {
+  if (out) out->clear();
+  QVector<Uploadable> rows;
+  if (!hasProject())
+    return {VdbErrorKind::InvalidInput,
+            text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程"))};
   const QString noPosition =
       text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "缺经纬度：工程未设置大地参考或井位无坐标"));
   for (const ProjectWell &well : m_project->wells()) {
     const WellFacts facts = loadWellFacts(*m_project, *m_catalog, well, m_georeference.get());
     const bool positioned = has(facts.position.first) && has(facts.position.second);
-    const auto add = [&out, &well](const char *dataset, const QString &label, const QString &reason) {
+    const auto add = [&rows, &well](const char *dataset, const QString &label, const QString &reason) {
       Uploadable item;
       item.wellId = well.id;
       item.wellName = well.name;
@@ -167,7 +166,7 @@ QVector<VdbExchangeWorkflow::Uploadable> VdbExchangeWorkflow::listUploadable(QSt
       item.displayName = well.name + QLatin1Char(' ') + label;
       item.available = reason.isEmpty();
       item.reason = reason;
-      out.append(item);
+      rows.append(item);
     };
     QString headReason;
     if (!facts.entity.hasSurface || !has(well.surfaceX) || !has(well.surfaceY))
@@ -195,13 +194,15 @@ QVector<VdbExchangeWorkflow::Uploadable> VdbExchangeWorkflow::listUploadable(QSt
     add("VDB_5", text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "测井")),
         facts.logs.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有测井")) : QString());
   }
-  return out;
+  if (out) *out = rows;
+  return {};
 }
 
 VdbExchangeWorkflow::UploadPreparation
 VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
   UploadPreparation out;
-  const auto all = listUploadable(nullptr);
+  QVector<Uploadable> all;
+  listUploadable(&all); // 没有工程时 all 为空：逐条按现状拒绝，与本函数既有口径一致
   // 每口井的事实只读一次。
   QHash<QString, std::shared_ptr<WellFacts>> loaded;
   const auto factsOf = [this, &loaded](const QString &wellId) -> const WellFacts * {

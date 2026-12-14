@@ -379,6 +379,7 @@ void TestVdbExchangeWorkflow::gatewayErrorsKeepTheirKinds_data() {
   QTest::newRow("request") << 0;
   QTest::newRow("status") << 1;
   QTest::newRow("download") << 2;
+  QTest::newRow("decode") << 3;
 }
 void TestVdbExchangeWorkflow::gatewayErrorsKeepTheirKinds() {
   QFETCH(int, stage);
@@ -389,6 +390,7 @@ void TestVdbExchangeWorkflow::gatewayErrorsKeepTheirKinds() {
   if (stage == 0) { h.workflow.requestError = {VdbErrorKind::Network, "request failed"}; expected = "Network"; }
   if (stage == 1) { h.workflow.statusError = {VdbErrorKind::Limit, "status limited"}; expected = "Limit"; }
   if (stage == 2) { h.workflow.downloadError = {VdbErrorKind::LocalFile, "disk failed"}; expected = "LocalFile"; }
+  if (stage == 3) { h.workflow.decodeError = {VdbErrorKind::InvalidInput, "VdbNoStandardProfile: VDB_1"}; expected = "InvalidInput"; }
   const auto rows = run(h.workflow, req);
   QCOMPARE(rows.size(), 1); QCOMPARE(rows.front().outcome, VdbDownloadOutcome::Failed);
   const auto *transfer = h.store.find(rows.front().transferId);
@@ -472,7 +474,7 @@ void TestVdbExchangeWorkflow::oldGenerationCannotDedupOrImportIntoNewProject() {
   h.project.service.setProjectDir(next.path());
   nextFacade.setCatalog(h.project.service.catalog(), next.path());
   h.workflow.setProject(&nextFacade, h.project.service.catalog());
-  h.store.open(h.project.service.catalog(), nullptr);
+  h.store.open(h.project.service.catalog());
   const qint64 newJob = h.workflow.downloadAndImport(req);
   QVERIFY(oldJob != 0); QVERIFY(newJob != 0); QVERIFY(oldJob != newJob);
   QCOMPARE(h.workflow.deferredTransfers.size(), 2);

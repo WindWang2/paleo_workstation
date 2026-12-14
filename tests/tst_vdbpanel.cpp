@@ -345,11 +345,14 @@ void TestVdbPanel::progressAppearsOnlyAfterOneSecond() {
 
 void TestVdbPanel::errorTextIsLocalized() {
   const QString authentication = vdbErrorText({VdbErrorKind::Authentication, "raw"});
+  const QString conversion = vdbErrorText({VdbErrorKind::Conversion, "raw"});
   const QString cancelled = vdbErrorText({VdbErrorKind::Cancelled, "raw"});
   const QString unknown = vdbErrorText({VdbErrorKind::SubmissionUnknown, "raw"});
-  QVERIFY(!authentication.isEmpty() && !cancelled.isEmpty() && !unknown.isEmpty());
-  QVERIFY(authentication != cancelled && authentication != unknown && cancelled != unknown);
+  QVERIFY(!authentication.isEmpty() && !conversion.isEmpty() && !cancelled.isEmpty() && !unknown.isEmpty());
+  QVERIFY(authentication != cancelled && authentication != unknown && authentication != conversion &&
+          conversion != cancelled && conversion != unknown && cancelled != unknown);
   QVERIFY(authentication.contains(QStringLiteral("登录")));
+  QVERIFY(conversion.contains(QStringLiteral("转换")));
   QVERIFY(unknown.contains(QStringLiteral("不要直接重发")));
   QVERIFY(vdbErrorText({}).isEmpty());
   QVERIFY(!vdbEnvironmentName(QUrl("http://127.0.0.1:19877/vdb/sim")).isEmpty());

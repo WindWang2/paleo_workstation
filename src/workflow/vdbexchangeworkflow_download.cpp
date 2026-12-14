@@ -69,7 +69,8 @@ bool convertRecords(const QString &code, const QVector<VdbWireRecord> &records,
     if (destination.isEmpty()) {
       *table = wellHeadTable(rows);
       if (tableCrs) *tableCrs = commonSourceCrs(rows, source);
-    } else if (!wellHeadTable(rows, source, destination, table, error)) {
+    } else if (const auto converted = wellHeadTable(rows, source, destination, table); converted.has()) {
+      if (error) *error = converted.message;
       return false;
     } else if (tableCrs) {
       *tableCrs = destination; // 换算过了：表里的坐标是目标坐标系的
@@ -110,7 +111,7 @@ QString safeStem(const QString &name) {
 
 struct FetchOps {
   std::function<VdbError(const QString &, const QString &, VdbDownloadReceipt *)> download;
-  std::function<bool(const QString &, const QString &, QVector<VdbWireRecord> *, QString *)> decode;
+  std::function<VdbError(const QString &, const QString &, QVector<VdbWireRecord> *)> decode;
   std::function<VdbError(const QStringList &, QVector<VdbExchangeStatus> *)> statuses;
   std::function<void(const QString &, VdbTransferStage, const QString &, const QString &)> publish;
 };
@@ -139,15 +140,18 @@ bool fetchAndStage(const VdbResource &resource, const QString &fileId, const QSt
     if (staged->wellName.isEmpty()) staged->wellName = resource.resourceName;
     return true;
   }
-  QVector<VdbWireRecord> records; QString decodeError;
-  if (!ops.decode(resource.typeCode, rawPath, &records, &decodeError) || records.isEmpty()) {
-    *errorType = "Conversion";
-    *errorText = decodeError.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可转换的记录")) : decodeError;
+  QVector<VdbWireRecord> records;
+  const auto decodeFailure = ops.decode(resource.typeCode, rawPath, &records);
+  if (decodeFailure.has() || records.isEmpty()) {
+    *errorType = decodeFailure.has() ? vdbErrorTypeName(decodeFailure.kind) : QStringLiteral("Conversion");
+    *errorText = decodeFailure.message.isEmpty()
+        ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可转换的记录"))
+        : decodeFailure.message;
     return false;
   }
   staged->wellName = recordText(records.first(), "Well_Name");
   staged->wellboreName = recordText(records.first(), "Wellbore_Name");
-  QByteArray table;
+  QByteArray table; QString decodeError;
   if (!convertRecords(resource.typeCode, records, sourceCrs, targetCrs, &table, &decodeError, &staged->crs)) {
     *errorType = "Conversion"; *errorText = decodeError; return false;
   }
@@ -314,9 +318,9 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
   FetchOps ops{[alive, &gateway](const QString &file, const QString &path, VdbDownloadReceipt *receipt) {
                  if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
                  return alive->download(gateway, file, path, receipt); },
-               [alive](const QString &code, const QString &path, QVector<VdbWireRecord> *records, QString *error) {
-                 if (!alive) return false;
-                 return alive->decodeRecords(code, path, records, error); },
+               [alive](const QString &code, const QString &path, QVector<VdbWireRecord> *records) {
+                 if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+                 return alive->decodeRecords(code, path, records); },
                [alive, &gateway](const QStringList &ids, QVector<VdbExchangeStatus> *out) {
                  if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
                  return alive->statuses(gateway, ids, out); }, state.publish};

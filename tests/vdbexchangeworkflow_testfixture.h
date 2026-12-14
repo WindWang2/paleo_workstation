@@ -85,7 +85,7 @@ public:
   QHash<QString, QVector<VdbWireRecord>> records;
   QHash<QString, QString> pathResource;
   QString failure;
-  VdbError interactiveError, requestError, statusError, downloadError, completionError, catalogError;
+  VdbError interactiveError, requestError, statusError, downloadError, decodeError, completionError, catalogError;
   int interactivePosts = 0;
   bool rejectJobs = false;
   bool cancelWithoutRun = false;
@@ -177,10 +177,11 @@ protected:
     if (onDownload) onDownload(id);
     return {};
   }
-  bool decodeRecords(const QString &, const QString &path, QVector<VdbWireRecord> *out,
-                     QString *) override {
+  VdbError decodeRecords(const QString &, const QString &path, QVector<VdbWireRecord> *out) override {
+    if (decodeError.has()) return decodeError;
     *out = records.value(pathResource.value(path));
-    return !out->isEmpty();
+    if (out->isEmpty()) return {VdbErrorKind::Conversion, QString(), 0};
+    return {};
   }
   VdbError catalogIdentity(VdbGateway &, const VdbConnectionSettings &, VdbCatalogSnapshot *snapshot) override {
     snapshot->loginName = "tester";
@@ -237,7 +238,7 @@ struct BasicHarness {
   BasicHarness() : importer(&project.service, &tasks), workflow(&engine, &importer, &tasks, &store) {
     facade.setCatalog(project.service.catalog(), project.directory.path());
     workflow.setProject(&facade, project.service.catalog());
-    store.open(project.service.catalog(), nullptr);
+    store.open(project.service.catalog());
   }
 };
 using Harness = BasicHarness<FakeWorkflow>;

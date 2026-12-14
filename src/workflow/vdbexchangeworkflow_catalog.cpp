@@ -86,23 +86,23 @@ qint64 VdbExchangeWorkflow::applySettings(const VdbConnectionSettings &settings,
   }
   auto snapshot = std::make_shared<VdbCatalogSnapshot>();
   snapshot->lastSelection = loadVdbLastSelection();
-  const auto alive = QPointer<VdbExchangeWorkflow>(this);
+  const auto guard = QPointer<VdbExchangeWorkflow>(this);
   const qint64 id = postTrackedJob(VdbLane::Interactive,
-      [alive, settings, snapshot](VdbGateway &gateway, const VdbJobContext &) {
-        if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+      [guard, settings, snapshot](VdbGateway &gateway, const VdbJobContext &) {
+        if (!guard) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
         const auto previous = gateway.settings();
         gateway.applySettings(settings);
-        const auto error = alive->readCatalogSnapshot(gateway, settings, snapshot.get());
+        const auto error = guard->readCatalogSnapshot(gateway, settings, snapshot.get());
         gateway.applySettings(previous);
         return error;
       },
-      [alive, settings, save, snapshot, done](const VdbError &error) {
-        if (!alive) return;
+      [guard, settings, save, snapshot, done](const VdbError &error) {
+        if (!guard) return;
         if (!error.has() && save) {
           saveVdbConnectionSettings(settings);
-          alive->m_settings = settings;
-          if (alive->m_engine) alive->m_engine->applySettings(settings);
-          emit alive->settingsChanged();
+          guard->m_settings = settings;
+          if (guard->m_engine) guard->m_engine->applySettings(settings);
+          emit guard->settingsChanged();
         }
         if (done) done(error, *snapshot);
       });

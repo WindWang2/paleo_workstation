@@ -2,7 +2,7 @@
 
 日期：2026-12-14。开工基线：master/origin-master `9bef7ce2`（批7 error-api
 初冻闸已落）；开 PR 前 `git fetch origin && git rebase origin/master` 到
-`04bd99cd`（#1244/#1266/#1267/#1268 已落）。工作分支：`codex/issue-982-batch8`。
+`da95fd4f`（#1244/#1245/#1266/#1267/#1268 已落）。工作分支：`codex/issue-982-batch8`。
 上一批：批7 `docs/progress/error-policy-batch7-error-api-baseline-20261214.md`
 冻结了生产头文件 legacy `QString* error` 面（295 文件 / 1108 点位）并要求后续
 迁移批同批收缩基线。设计笔记先存于 `build/design-notes.md`，本 ledger 为最终
@@ -140,16 +140,50 @@ batch commit Result 契约，也不新增补偿语义。
 
 ## 6. rebase 带出的上游新增点处置
 
-rebase 到 `07563150` 后，#1244 新引入的
-`validateVdbConnectionSettings(..., QString *error)` 被 error-api strict 判为
-baseline 外新增。按纪律不能补登基线换绿。该 API 生产 caller 只有
-`vdbgateway.cpp`，且上游已经定义 `VdbError/VdbErrorKind::Configuration` 结构化
-错误类型；因此本批做一个明确边界的 rebase 门禁修复：把该校验函数改为返回
-`VdbError`，网关原样透传 kind/message，测试钉住 Configuration 分类。
+本批在并行上游连续两次撞到批7初冻闸，均按「优先修代码，不补登基线换绿」
+处理，并独立成 rebase 门禁修复提交：
+
+1. rebase 到 `07563150` 后，#1244 新引入的
+   `validateVdbConnectionSettings(..., QString *error)` 被判为 baseline 外新增。
+   该 API 生产 caller 只有 `vdbgateway.cpp`，且上游已经定义
+   `VdbError/VdbErrorKind::Configuration` 结构化错误类型；因此把校验函数改为
+   返回 `VdbError`，网关原样透传 kind/message，测试钉住 Configuration 分类。
+2. 继续 rebase 到 `da95fd4f` 后，#1245 的下载闭环又带入 5 个 baseline 外
+   legacy 点：`io/vdbwellrecords.h` 的坐标转换重载、`services/vdbgateway.h`
+   的离线 `decode/encode`、`services/vdbtransferstore.h::open` 与
+   `workflow/vdbexchangeworkflow.h::decodeRecords`。四处都在同一 VDB 功能
+   闭合面内，且调用面仍很小；本批一并硬迁移为 `VdbError`，不保留 shim。
+
+#1245 修复的类型边界如下：
+
+- `VdbGateway::{decode,encode}` 返回结构化结果；`message` 继续逐字保留
+  编解码器/网关的稳定规则代号（如 `VdbMissingField`、`VdbUnknownField`、
+  `VdbRecordBudget`、`VdbOutputPublishFailed`），但消费方不再靠解析 message
+  分类。kind 映射为宽分类：未知数据集/未知字段是 `InvalidInput`，预算超限是
+  `Limit`，文件读写/发布失败是 `LocalFile`，其余标准档案内容或格式失败是
+  `Conversion`。
+- 上游原有 `VdbErrorKind` 只有平台传输/配置/文件/预算等类别，下载闭环实际已有
+  `"Conversion"` errorType 却没有对应枚举。为避免把离线编解码错误误报成平台
+  contract，本修复补 `VdbErrorKind::Conversion`，同步接入
+  `vdbErrorTypeName`、界面错误文案和翻译目录。
+- `vdbrecords::wellHeadTable` 坐标转换重载返回 `VdbError`；缺来源坐标系或投影
+  转换失败是 `Conversion`，空输出指针是 `InvalidInput`，失败时 out 仍保持不动。
+- `VdbTransferStore::open` 返回 `VdbError`：pending writes 未能落盘是
+  `LocalFile`，无打开 catalog 是 `InvalidInput`，sidecar 路径不可解是
+  `Configuration`；损坏记录文件仍按既有契约当空表打开并留警告，不改成硬失败。
+- `VdbExchangeWorkflow::decodeRecords` 虚拟缝返回 `VdbError`；下载编排消费
+  kind 写 transfer `errorType`，空记录且网关未给原因时仍回落到既有
+  「没有可转换的记录」文案。
+- 同一文件的 `applySettings` completion 另有一个 #1245 带入的无标签
+  `signal_ownership` 红灯：所有者经守卫指针发自信号是闸门书面认可的
+  惯例，但变量名必须是 `guard`/`self` 才能机械识别。本次只把该局部守卫
+  变量改为 `guard`，发射对象、线程与行为不变；不新增 notify 方法，也不把
+  该修复混入 error-api 点位计数。
 
 这不是 area-source 选件扩张，不登记新的 `paleo::Result` 码字符串，也不把
 VDB 全链路纳入本批；它只是让批7闸门在最新 master 上恢复可验收绿色。修复后
-error-api 总计回到 1101（与 baseline 相同），services 层分布不因该新增点回升。
+error-api 总计回到 **295 文件 / 1101 点**（与 baseline 相同），新增文件、
+超冻结、可收紧、可收缩均为 0。
 
 ## 7. 测试钉点
 
@@ -176,9 +210,21 @@ error-api 总计回到 1101（与 baseline 相同），services 层分布不因�
 
 `tst_project_query.cpp` 的 checkpoint 写入调用随迁到 Result。
 
-VDB rebase 门禁修复由 `tst_vdbsettings` 钉住：成功为 `VdbErrorKind::None`，
-配置失败为 `VdbErrorKind::Configuration` 且 message 非空；`tst_vdbgateway_contract`
-作为网关回归验证。
+VDB rebase 门禁修复的钉点：
+
+- `tst_vdbsettings`：成功为 `VdbErrorKind::None`，配置失败为
+  `VdbErrorKind::Configuration` 且 message 非空；
+- `tst_vdbgateway_contract`：标准 JSON 往返仍读回原值，并钉住缺必填字段
+  `Conversion`、未知字段/无标准档案 `InvalidInput`、空档案预算 `Limit`、
+  目标已存在 `LocalFile`；失败仍不留目标文件、decode 失败不动调用方数据；
+- `tst_vdbwellrecords`：坐标换算成功/逐行来源 fallback 不变，缺来源 CRS 与
+  非法 CRS 都是 `Conversion`，失败输出保持 sentinel；
+- `tst_vdbtransferstore`：pending writes 阻断换工程时钉住 `LocalFile` 且记录
+  不丢；其余损坏文件/归位/flush 语义不变；
+- `tst_vdbexchangeworkflow*`、`tst_vdbpanelwiring` 作为下载编排与面板接线
+  回归闭包；`gatewayErrorsKeepTheirKinds` 增补 decode 行，钉住
+  `VdbErrorKind::InvalidInput` 逐类写入 transfer `errorType`，
+  `tst_vdbpanel` 钉住 `Conversion` 本地化文案非空且类别可分。
 
 ## 8. 本地验证（Windows / MSVC / vendored OSGeo4W；不等待 CI）
 

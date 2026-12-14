@@ -120,7 +120,7 @@ struct UploadHarness {
   UploadHarness() : importer(&project.service, &tasks), workflow(&engine, &importer, &tasks, &store) {
     facade.setCatalog(project.service.catalog(), project.directory.path());
     workflow.setProject(&facade, project.service.catalog());
-    store.open(project.service.catalog(), nullptr);
+    store.open(project.service.catalog());
   }
 };
 

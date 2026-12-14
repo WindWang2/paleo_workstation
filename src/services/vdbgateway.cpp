@@ -134,9 +134,23 @@ bool hasStandardProfile(const QString &typeCode) {
   return catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
 }
 
-bool report(QString *error, const QString &text) {
-  if (error) *error = text;
-  return false;
+VdbError offlineError(const QString &text) {
+  // 编解码器的 message 已经以稳定规则代号开头；实现内部按前缀归 kind，
+  // 消费方不再反解 message。输入形状、预算、文件 IO 与其余转换失败分开。
+  VdbErrorKind kind = VdbErrorKind::Conversion;
+  if (text.startsWith(QStringLiteral("VdbNoStandardProfile")) ||
+      text.startsWith(QStringLiteral("VdbUnknownField")))
+    kind = VdbErrorKind::InvalidInput;
+  else if (text.startsWith(QStringLiteral("VdbJsonSize")) ||
+           text.startsWith(QStringLiteral("VdbRecordBudget")))
+    kind = VdbErrorKind::Limit;
+  else if (text.startsWith(QStringLiteral("VdbFileUnreadable")) ||
+           text.startsWith(QStringLiteral("VdbFileChangedOrUnreadable")) ||
+           text.startsWith(QStringLiteral("VdbOutputPublishFailed")) ||
+           text.startsWith(QStringLiteral("VdbOutputUnavailable")) ||
+           text.startsWith(QStringLiteral("VdbOutputWriteFailed")))
+    kind = VdbErrorKind::LocalFile;
+  return {kind, text, 0};
 }
 } // namespace
 
@@ -463,16 +477,15 @@ QVector<VdbFieldRule> VdbGateway::fields(const QString &typeCode) {
 
 bool VdbGateway::supportsJson(const QString &typeCode) { return hasStandardProfile(typeCode); }
 
-bool VdbGateway::decode(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records,
-                        QString *error) {
-  if (error) error->clear(); // 不留下调用方上一次看到的原因
-  if (!hasStandardProfile(typeCode)) return report(error, QStringLiteral("VdbNoStandardProfile: ") + typeCode);
+VdbError VdbGateway::decode(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records) {
+  if (!hasStandardProfile(typeCode))
+    return offlineError(QStringLiteral("VdbNoStandardProfile: ") + typeCode);
   catalogue::VdbCodecProfile profile;
   catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
   catalogue::VdbDecodedFile decoded;
   std::string failure;
   if (!catalogue::decodeVdbFile(profile, catalogue::VdbFileFormat::Json, toWire(path), decoded, failure))
-    return report(error, fromWire(failure));
+    return offlineError(fromWire(failure));
   QVector<VdbWireRecord> rows;
   rows.reserve(int(decoded.records.size()));
   for (const auto &record : decoded.records) {
@@ -483,13 +496,12 @@ bool VdbGateway::decode(const QString &typeCode, const QString &path, QVector<Vd
   }
   // 解析成功才动调用方的数据，和其余调用一个口径。
   if (records) *records = rows;
-  return true;
+  return {};
 }
 
-bool VdbGateway::encode(const QString &typeCode, const QVector<VdbWireRecord> &records, const QString &path,
-                        QString *error) {
-  if (error) error->clear();
-  if (!hasStandardProfile(typeCode)) return report(error, QStringLiteral("VdbNoStandardProfile: ") + typeCode);
+VdbError VdbGateway::encode(const QString &typeCode, const QVector<VdbWireRecord> &records, const QString &path) {
+  if (!hasStandardProfile(typeCode))
+    return offlineError(QStringLiteral("VdbNoStandardProfile: ") + typeCode);
   catalogue::VdbCodecProfile profile;
   catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
   const auto *group = catalogue::vdbDatasetByCode(toWire(typeCode));
@@ -500,14 +512,15 @@ bool VdbGateway::encode(const QString &typeCode, const QVector<VdbWireRecord> &r
       // 字段编码对目录要精确匹配。projectRow 取自目录；编解码器用它核对的是字段归属
       // （对不上报 VdbFieldBinding）。
       const auto *standard = catalogue::vdbStandardFieldByCode(*group, toWire(field.first));
-      if (!standard) return report(error, QStringLiteral("VdbUnknownField: ") + field.first);
+      if (!standard) return offlineError(QStringLiteral("VdbUnknownField: ") + field.first);
       row.properties.push_back({standard->projectRow, toWire(field.first), toWire(field.second.toJson())});
     }
     wire.push_back(std::move(row));
   }
   std::string failure;
-  if (!catalogue::writeVdbJsonFile(profile, wire, toWire(path), failure)) return report(error, fromWire(failure));
-  return true;
+  if (!catalogue::writeVdbJsonFile(profile, wire, toWire(path), failure))
+    return offlineError(fromWire(failure));
+  return {};
 }
 
 } // namespace paleo::vdb

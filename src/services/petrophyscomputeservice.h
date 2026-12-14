@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantMap>
 #include <QVector>
 #include <functional>
 #include <limits>
@@ -104,6 +105,11 @@ public:
     QString wellId;
     bool ok = false;
     QString error;
+    // #982 批6：结构化失败事实（目前主要来自 catalog 产物登记 Result）。
+    // errorCode 空 = 该失败仍来自未结构化 legacy 通道；调用方分支恢复时只读
+    // code/context，不得解析 error/message。context 是来源边界原样副本。
+    QString errorCode;
+    QVariantMap errorContext;
     QVector<double> depths;  // 源 DEPT 回显
     QVector<double> values;  // 结果（NaN = 缺失）
     CurveStats stats;

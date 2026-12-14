@@ -149,6 +149,7 @@ class TestPetroPhysBatch : public QObject
 private slots:
   void testValidationRejects();
   void testBatchComputeProductAndCatalog();
+  void catalogRegistrationFailureKeepsStructuredResult();
   void productStaysWithOriginAfterProjectSwitch();
   void testProgressMonotonic();
   void testCancelCooperative();
@@ -379,6 +380,54 @@ void TestPetroPhysBatch::testBatchComputeProductAndCatalog()
   // 写路径走队列的证据：writeCompleted 信号（enqueueWrite 终态发射）×3
   QVERIFY2(writeSpy.size() >= 3,
            qPrintable(QString("writeCompleted fired %1 times, want >=3").arg(writeSpy.size())));
+}
+
+// #982 批6：workflow 终态登记 caller 直接消费 Result——catalog 写失败
+// 的稳定码与恢复事实必须随 WellResult 出边界，不能只剩 legacy 文案。
+void TestPetroPhysBatch::catalogRegistrationFailureKeepsStructuredResult()
+{
+  QTemporaryDir dir;
+  const QString projDir = dir.path();
+  QDir(projDir).mkpath(QStringLiteral("out"));
+  const QString las = projDir + QStringLiteral("/A.las");
+  QVERIFY(makeHandLas(las, grWellCurves(10)));
+  DataCatalog catalog;
+  QVERIFY(catalog.open(projDir));
+  QString err;
+  QVERIFY2(addWellWithLogs(&catalog, QStringLiteral("well-A"), {las}, &err),
+           qPrintable(err));
+
+  PaleoProjectStore store;
+  PaleoTaskService tasks(&store);
+  PetroPhysTaskService svc(&tasks, &store);
+  PetroPhysTaskService::BatchRequest request;
+  request.wells.append({QStringLiteral("well-A"), las, QString()});
+  request.formula = Formula::VshGrLinear;
+  request.params = vshParams();
+  request.outputMnemonic = QStringLiteral("VSH");
+
+  // 计算与产物写不碰 catalog；登记在任务终态才写 catalog。启动前锁定实例，
+  // 因此失败必然落在登记链的第一步 addAsset，且分类不是 message 推断。
+  catalog.setLockedReadOnly(true);
+  PetroPhysTaskService::BatchResult result;
+  QVERIFY(runBatch(svc, request, &catalog, projDir + QStringLiteral("/out"), &result));
+
+  QCOMPARE(result.wells.size(), 1);
+  const auto &well = result.wells.at(0);
+  QVERIFY(!well.ok);
+  QVERIFY(well.assetId.isEmpty());
+  QVERIFY(QFileInfo::exists(well.productPath));
+  QVERIFY2(well.error.contains(QStringLiteral("catalog 登记失败")),
+           qPrintable(well.error));
+  QCOMPARE(well.errorCode, QStringLiteral("catalog_write_rejected"));
+  QCOMPARE(well.errorContext.value(QStringLiteral("rejection")).toString(),
+           QStringLiteral("locked_read_only"));
+  QCOMPARE(well.errorContext.value(QStringLiteral("operation")).toString(),
+           QStringLiteral("addAsset"));
+  QCOMPARE(well.errorContext.value(QStringLiteral("wellId")).toString(),
+           QStringLiteral("well-A"));
+  QCOMPARE(result.failed, 1);
+  QVERIFY(!result.ok);
 }
 
 void TestPetroPhysBatch::testProgressMonotonic()

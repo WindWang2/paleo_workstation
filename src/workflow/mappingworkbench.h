@@ -2,6 +2,7 @@
 #pragma once
 #include "constraintimport.h"
 #include "mappingeditingversionservice.h"
+#include "mappingpolygonizeservice.h"
 #include "../domain/facieshierarchy.h"
 #include "../domain/stratigraphicunit.h"
 #include "../ai/remotepredictionservice.h"
@@ -39,10 +40,6 @@ struct LlmConfig;
 struct SeismicClusterResult;
 struct MappingExplanationRequest;
 struct MappingExplanationResult;
-namespace paleo::jobs {
-template <class JobT> class JobRunner;
-}
-
 // X16 统一冻结输入解析结果：三处旧实现（composeAttribution / At / impact）
 // 已合一，口径见 resolveFrozenCompose。unresolved 为 {layer_id,version_id,
 // reason} 列表；inputs 带保活句柄，持有一整次重放/对比期间缓存不驱逐。
@@ -452,6 +449,7 @@ private:
   void wireConstraintImportJob();
   void wireImpactAnalyzer();
   void wireComposeService();
+  void wirePolygonizeService();
   void wireEditingVersionService();
   bool publishConstraintImport(const QString &horizon, const QString &inputPath,
                                const QString &sourcePath,
@@ -509,21 +507,9 @@ private:
 
   void refreshLastExplanation(const QString &layerId);
 public:
-  // 转面作业快照（纯数据，跨线程安全；compute 不读成员）。
-  struct PolygonizeJob {
-    ~PolygonizeJob();
-    QString sourceLayerId, horizon, title, rasterUri, outputPath, parent, dir;
-    QString crsWkt; // 声明层 CRS（数据源无 CRS 时 worker 侧补齐）
-    bool rawClusters = false;
-    QString rawClusterSha256;
-    QVariantList facies;
-    QString valueRanges; // 分级值域 JSON（连续单因素来源才有；写相面 value_min/max）
-    QVariant mock, provenance; // 算法 PROVENANCE 回执（commit 时入版本 extra）
-    DerivedFileFingerprint fingerprint;
-    QPointer<DataCatalog> catalog;
-    QString productId; // commit 产出
-    QString error;
-  };
+  // #978 批 6：转面作业类型与三段式状态机事实源在 MappingPolygonizeService；
+  // 别名保持既有 public/test 入口（MappingWorkbench::PolygonizeJob）源码兼容。
+  using PolygonizeJob = MappingPolygonizeService::PolygonizeJob;
   // 三段式各段（public 便于测试直驱；UI 走 startPolygonize）。
   bool preparePolygonize(const QString &layerId, PolygonizeJob *job,
                          QString *error);
@@ -593,7 +579,6 @@ private:
   MappingPredictionSession m_predictionSession;
   QPointer<PaleoTaskService> m_taskSvc;
   QPointer<PaleoTask> m_task;
-  std::unique_ptr<paleo::jobs::JobRunner<PolygonizeJob>> m_polygonizeRunner;
   QString m_predictionHint;
   mutable QString m_logVersion;
   mutable LasDoc m_logCache;
@@ -619,6 +604,9 @@ private:
   // 综合编图作业子系统（#978 批 4）：ComposeJob、单任务槽与工程 generation
   // 归组件；record/转面/输入图层快照经窄 hook 注入，公共 API 原样 façade。
   std::unique_ptr<MappingComposeService> m_composeService;
+  // 相栅格转面子系统（#978 批 6）：PolygonizeJob、单任务槽、工程 generation
+  // 与 staging 清理归组件；图层快照/record/compute 经窄 hook 注入。
+  std::unique_ptr<MappingPolygonizeService> m_polygonizeService;
   // 编辑版本保存/恢复子系统（#978 批 5）：EditSaveJournal 两阶段状态机与
   // 保存重入互斥归组件；Qgs 工作图层能力经类型擦除 hook 注入。
   std::unique_ptr<MappingEditingVersionService> m_editingVersionService;

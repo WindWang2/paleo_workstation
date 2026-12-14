@@ -253,7 +253,7 @@ void MappingWorkbench::bindCatalog(DataCatalog *catalog, const QString &dir) {
   // 编辑版本保存是同步状态机；切换工程后后续 reserve/resume 一律按新
   // projectDir/catalog 解释 EditSaveJournal，不沿用旧工程目录。
   m_editingVersionService->bind(catalog, dir);
-  cancelPolygonize(); // 旧工程的转面结果由 commit 会话守卫丢弃
+  m_polygonizeService->bind(catalog, dir); // 转面在飞取消/代次作废由组件收口
   // 影响分析/版本对比的在飞取消与代次作废由组件 bind 按旧 inline runner 同序收口。
   m_impactAnalyzer->bind(catalog, dir);
   if (m_catalog)

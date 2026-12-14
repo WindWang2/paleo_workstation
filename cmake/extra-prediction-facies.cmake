@@ -33,6 +33,9 @@ target_compile_definitions(tst_mappingcomposeservice PRIVATE
 add_paleo_test(tst_mappingeditingversionservice LIBS paleo_workflow)  # #978 批 5：编辑版本保存/恢复组件窄依赖契约
 target_compile_definitions(tst_mappingeditingversionservice PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
+add_paleo_test(tst_mappingpolygonizeservice LIBS paleo_workflow)  # #978 批 6：相栅格转面组件窄依赖契约
+target_compile_definitions(tst_mappingpolygonizeservice PRIVATE
+  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
 add_paleo_test(tst_mappingevidenceindexsync LIBS paleo_workflow)  # #978：证据索引同步组件窄依赖契约
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 

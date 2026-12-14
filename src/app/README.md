@@ -4,7 +4,7 @@
 
 ## 现状与棘轮
 
-历史原因，`src/ui` 仍残留以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这些残留（当前 13 处；数量以基线文件为准）：
+历史原因，`src/ui` 仍残留以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这些残留（当前 10 处；数量以基线文件为准）：
 
 - 新增 `new *Workflow|Service|Controller|Store` 在 `src/ui` 即红（含带命名空间限定的写法，如 `new seismic::SeismicTaskService`；`composition_root_selftest` 钉住这一形态）；
 - 删除一处后必须同步下调基线（只减不增）；
@@ -21,6 +21,8 @@
 2026-12-13（#973 批2/批3）：`SurfaceGriddingWorkflow` 与 `RegistrationWorkflow` 改由 `AppContext` 持有并在 `attachWorkflows` 前显式注入；主窗删除 objectName 寻址/懒构造，未注入时网格化、面运算与临时配准入口明确失败。基线 16 → 14 条。
 
 2026-12-14（#973 批4）：`RealizationWorkflow` 改由 `AppContext` 持有并经 `setRealizationWorkflow` 显式注入；workflow 级 busy/error/产物上图接线集中在 setter，工程打开后仍重绑 catalog/projectDir。未注入时集合统计派生/差值入口明确失败，不再在约束页接线内隐式自建。基线 14 → 13 条。
+
+2026-12-14（#973 批5）：`PreviewDocService` 三处视图侧副本/兜底拆除——主窗只取 `setSharedServices` 注入的组装根共享门面，`DataPreviewTabs` 删除 `setImportService` 自建路径（测试改为显式持有门面后 `setDocService`），`WellCorrelationPanel` 改经 `setDocService` 注入并按 A-W2 consumer 口径认领 LAS 回包；reset/析构只 release 本消费者请求键，不再对共享门面做全局 `resetProjectState()`。未注入时数据导入/预览与连井异步 LAS 入口明确失败。共享门面的任务执行器归组装点配置，视图侧兼容装配顺序时只补空缺、不覆盖/清空；catalog 打开失败与 projectOpened 恢复都会重算中央工程门。基线 13 → 10 条。
 
 ## 目标
 

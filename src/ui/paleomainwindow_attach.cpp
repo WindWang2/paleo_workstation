@@ -497,15 +497,12 @@ QAction *PaleoMainWindow::registerProjectGateAction(QAction *action)
   return action;
 }
 
-void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc)
+void PaleoMainWindow::resolvePreviewServices()
 {
-  // A-W1（#974）：优先组装根共享实例（AppContext 拥有，main.cpp 注入）；
-  // 预览门面未注入（测试/小环境）沿用窗口自建兜底，行为与接线前一致。
-  // #973：地震任务服务只取注入——窗口不再自建业务对象，未注入相关入口降级。
+  // A-W1（#974）/#973 批5：预览门面与地震任务服务只取组装根注入；窗口不再
+  // 自建业务对象。门面缺席时数据页/预览/连井异步 LAS 在使用点明确降级。
   if (m_sharedPreviewDoc)
     m_previewDoc = m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览共用）
-  else if (importSvc)
-    m_previewDoc = new PreviewDocService(importSvc, this);
   if (m_sharedSeismicSvc)
     m_seismicTaskSvc = m_sharedSeismicSvc;
   m_petroPhysSvc = m_sharedPetroPhysSvc; // #973：同口径——装配时取用，此后不再变
@@ -537,7 +534,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   m_taskSvc = taskSvc; if (m_stratigraphy) m_stratigraphy->setTaskService(taskSvc);
   m_projectStore = store; // #275：三入口（网格化/编辑分层/面运算）调用时现取 gpkg
   m_importSvc = importSvc; // 「从工区文件夹新建」直达入口
-  resolvePreviewServices(importSvc); // A-W1（#974）/#973：共享优先；任务服务只取注入
+  resolvePreviewServices(); // A-W1（#974）/#973：共享门面/任务服务只取注入
 
   // Replace placeholders in page order (data, predict, constraint, compose, validate).
   while (stack->count() > 0)
@@ -603,6 +600,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
       corrPanel = new WellCorrelationPanel(m_selection, this);
       corrPanel->hide();
       corrPanel->setObjectName(QStringLiteral("correlationPanel"));
+      corrPanel->setDocService(m_previewDoc); // #973 批5：共享 LAS 编排门面（空 = 异步入口明确失败）
       corrPanel->setTaskService(taskSvc); // B1：大 LAS 解析走 quiet 异步（nullptr 保持同步旧路径）
       // goal/ui-experience-polish：异步 LAS 解析失败此前全仓无消费者——井列
       // 静默不出现对用户不可见；接状态栏 + MessageLog（错误可见，E1 弹窗豁免）。
@@ -857,42 +855,49 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // 无工程必败的命令吃 ToolAvailabilityService 全局门（m_tools 为空的测试壳
   // 直接放行）：数据导入口必然报「project dir is not set」；保存版本/导出
   // PDF/图件设计/预测/生成单因素/运行验证/生成等厚图同样无工程必败或只留
-  // 误导性反馈。catalog 打开失败是第二个既有禁令（attach_data 的
-  // setImportsEnabled）——两条件取与、谁的禁令用谁的理由，否则一次
-  // availabilityChanged（如图层忙 tick）会把目录禁令冲掉。
-  const auto applyProjectGate = [this] {
-    if (!m_tools)
-      return;
-    QString reason;
-    bool ok = m_tools->check(QString(), &reason);
-    if (ok && m_previewDoc && !m_previewDoc->catalogOpenError().isEmpty())
-    {
-      ok = false;
-      reason = tr("数据目录打开失败 — 导入暂不可用（见状态栏）");
-    }
-    // ribbon 命令一律走 applyGate；动作在创建时显式登记，不靠 objectName
-    // 回查对象树。镜像的经 paleoGateReason 与源按钮取与，非镜像的（图件
-    // 设计）直接写 action。owner 管使能的命令（层位/勾选/忙）门控只关不放。
-    for (const QPointer<QAction> &action : m_projectGateActions)
-      if (action)
-        PaleoRibbon::applyGate(action.data(), ok ? QString() : reason);
-    // 页内按钮只硬门「恒使能、无其它 owner」的（导入口 + 编图三入口）；
-    // 原 tooltip 保存/恢复纪律收进各页面自己的 typed gate API。
-    if (m_dataPage)
-      m_dataPage->setImportToolsEnabled(ok, reason);
-    if (m_composePage)
-      m_composePage->setOutputToolsEnabled(ok, reason);
-  };
+  // 误导性反馈。预览门面未注入与 catalog 打开失败是另两类装配/数据禁令
+  //（后者见 attach_data 的 setImportsEnabled）——各条件取与、谁的禁令用谁的
+  // 理由，否则一次 availabilityChanged（如图层忙 tick）会把目录禁令冲掉。
   if (m_tools)
     connect(m_tools, &ToolAvailabilityService::availabilityChanged, this,
-            [applyProjectGate](const QString &) { applyProjectGate(); });
-  applyProjectGate();
+            [this](const QString &) { applyProjectImportGate(); });
+  applyProjectImportGate();
   // 拖拽入队与按钮同一道门：面板够不到工程服务，壳供一个只读探针。
   if (dataPage && dataPage->listPanel())
     dataPage->listPanel()->setProjectOpenProvider(
         [this] { return m_projectSvc && !m_projectSvc->projectPath().isEmpty(); });
 
   m_workflowsAttached = true;
+}
+
+void PaleoMainWindow::applyProjectImportGate()
+{
+  // 没有 ToolAvailabilityService 的小环境只是没有全局工程门；预览门面注入
+  // 与 catalog 健康两类硬约束仍要落 gate，不能因测试壳不装工具服务而放开。
+  QString reason;
+  bool ok = !m_tools || m_tools->check(QString(), &reason);
+  if (ok && !m_previewDoc)
+  {
+    ok = false;
+    reason = tr("预览数据服务未注入");
+  }
+  if (ok && m_previewDoc && !m_previewDoc->catalogOpenError().isEmpty())
+  {
+    ok = false;
+    reason = tr("数据目录打开失败 — 导入暂不可用（见状态栏）");
+  }
+  // ribbon 命令一律走 applyGate；动作在创建时显式登记，不靠 objectName
+  // 回查对象树。镜像的经 paleoGateReason 与源按钮取与，非镜像的（图件
+  // 设计）直接写 action。owner 管使能的命令（层位/勾选/忙）门控只关不放。
+  for (const QPointer<QAction> &action : m_projectGateActions)
+    if (action)
+      PaleoRibbon::applyGate(action.data(), ok ? QString() : reason);
+  // 页内按钮只硬门「恒使能、无其它 owner」的（导入口 + 编图三入口）；
+  // 原 tooltip 保存/恢复纪律收进各页面自己的 typed gate API。
+  if (m_dataPage)
+    m_dataPage->setImportToolsEnabled(ok, reason);
+  if (m_composePage)
+    m_composePage->setOutputToolsEnabled(ok, reason);
 }
 
 // ---------------------------------------------------------------------------

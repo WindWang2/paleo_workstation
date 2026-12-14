@@ -216,7 +216,32 @@ DataPreviewTabs::DataPreviewTabs(QWidget *parent)
   m_tabs->setVisible(false);
 }
 
-DataPreviewTabs::~DataPreviewTabs() = default;
+void DataPreviewTabs::releaseDocRequestKeys()
+{
+  if (!m_doc)
+    return;
+  // 请求按资产键控且只会从已开页/在途请求产生；两者并集覆盖完成态缓存句柄。
+  // release* 带 this consumer，共享门面下不会收口其他消费者的同资产请求。
+  QSet<QString> requestKeys;
+  for (const QString &assetId : m_pageOfAsset.keys())
+    requestKeys.insert(assetId);
+  for (const QString &assetId : m_pendingSection.keys())
+    requestKeys.insert(assetId);
+  for (const QString &assetId : m_pendingLas.keys())
+    requestKeys.insert(assetId);
+  for (const QString &assetId : requestKeys)
+  {
+    m_doc->releaseSection(assetId, this);
+    m_doc->releaseLas(assetId, this);
+  }
+  m_pendingSection.clear();
+  m_pendingLas.clear();
+}
+
+DataPreviewTabs::~DataPreviewTabs()
+{
+  releaseDocRequestKeys(); // #973 批5：共享门面下视图析构只收口本消费者请求键
+}
 
 void DataPreviewTabs::setDetailsHost(QWidget *host)
 {
@@ -249,16 +274,9 @@ void DataPreviewTabs::syncDetails()
 }
 
 
-void DataPreviewTabs::setImportService(DataImportService *svc)
-{
-  // 自建门面（测试/小环境）；壳共享实例经 setDocService。
-  m_docOwned.reset(svc ? new PreviewDocService(svc) : nullptr);
-  attachDoc(m_docOwned.get());
-}
-
 void DataPreviewTabs::setDocService(PreviewDocService *doc)
 {
-  m_docOwned.reset();
+  // #973 批5：门面只能由组装根/测试组装点显式持有后注入；本组件不自建。
   attachDoc(doc);
 }
 
@@ -321,21 +339,28 @@ void DataPreviewTabs::unregisterTiledTarget(QWidget *canvas)
 
 void DataPreviewTabs::attachDoc(PreviewDocService *doc)
 {
+  if (m_doc == doc)
+    return;
   if (m_doc)
-    disconnect(m_doc, nullptr, this, nullptr);
+  {
+    disconnect(m_doc, nullptr, this, nullptr); // 先摘旧接线：换绑取消不再回报本视图
+    // #973 批5：换绑不再靠销毁私有兜底实例隐式收尾。共享门面场景下只收口
+    // 本消费者在旧实例上的请求键；其他消费者的同资产请求不受影响。
+    releaseDocRequestKeys();
+  }
   if (m_catalogForTitles)
     disconnect(m_catalogForTitles.get(), nullptr, this, nullptr);
   m_catalogForTitles.clear();
   m_doc = doc;
   if (!m_doc)
     return;
-  if (m_taskSvc)
-    m_doc->setTaskService(m_taskSvc); // 接线顺序无关：后到的服务补进门面
+  if (m_taskSvc && !m_doc->taskService())
+    m_doc->setTaskService(m_taskSvc); // 接线顺序无关：只在门面未配置时补齐；共享执行器不被消费者覆盖/清空
   // 测线解码结果（D1/T23）：陈旧结果已在服务内按世代号丢弃。A-W2：共享
   // 门面的结果信号尾带 consumer 标签——只认领本标签页的请求；匿名（0）
-  // 或其他消费者的回包不串收（别的视图读同资产另一条线互不影响）。
+  // 或其他消费者的回包都不串收（别的视图读同资产另一条线互不影响）。
   const quint64 self = PreviewDocService::consumerTag(this);
-  const auto ownResult = [self](quint64 consumer) { return consumer == 0 || consumer == self; };
+  const auto ownResult = [self](quint64 consumer) { return consumer == self; };
   connect(m_doc, &PreviewDocService::seismicSectionReady, this,
           [this, ownResult](const QString &assetId,
                             const PreviewDocService::SectionDoc &doc,
@@ -403,8 +428,8 @@ void DataPreviewTabs::attachDoc(PreviewDocService *doc)
 void DataPreviewTabs::setTaskService(PaleoTaskService *svc)
 {
   m_taskSvc = svc;
-  if (m_doc)
-    m_doc->setTaskService(svc);
+  if (m_doc && svc && !m_doc->taskService())
+    m_doc->setTaskService(svc); // 共享门面执行器归组装点配置：消费者只补空缺，不覆盖/清空
 }
 
 void DataPreviewTabs::setProject(QgsProject *project)
@@ -668,8 +693,10 @@ void DataPreviewTabs::drainDeferredRebuilds()
 
 void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
 {
+  if (!m_doc)
+    return; // #973 批5：未注入失败态可重试但不得崩溃；注入恢复后重试才重建
   QWidget *page = m_pageOfAsset.value(assetId);
-  if (!page || !m_doc)
+  if (!page)
     return;
   if (m_buildingContent)
   {
@@ -709,12 +736,25 @@ void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
 
 void DataPreviewTabs::openAsset(const QString &assetId)
 {
-  if (!m_doc || assetId.isEmpty())
+  if (assetId.isEmpty())
     return;
   if (QWidget *existing = m_pageOfAsset.value(assetId))
   {
     focusPage(assetId, existing); // 重选聚焦（§4）：已开历史版本优先于 catalog 当前版本
     focusWellIfNeeded(assetId, existing);
+    return;
+  }
+  if (!m_doc)
+  {
+    // #973 批5：未注入不再静默空转/隐式自建——打开可重试的失败态，文案点名装配缺陷。
+    QWidget *page = new QWidget(this);
+    auto *pageLay = new QVBoxLayout(page);
+    pageLay->setContentsMargins(PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm,
+                                PaleoTheme::tokens().spacingSm, PaleoTheme::tokens().spacingSm);
+    m_pageOfAsset.insert(assetId, page);
+    showPageAsDocument(assetId, page, assetId);
+    pageLay->addWidget(failureState(assetId, tr("预览数据服务未注入"), page), 1);
+    updateTabTitle(assetId);
     return;
   }
   CatalogQuery catalog = m_doc->catalogQuery();

@@ -1325,7 +1325,7 @@ private slots:
     QVERIFY(!a4.isEmpty()); QString log;
     for (const auto &link : service.catalog()->linksForEntity(a4)) if (link.role == "well_log" && link.isPrimary) log = link.assetId;
     QVERIFY(!log.isEmpty());
-    DataPreviewTabs preview; preview.setImportService(&service); preview.openAsset(log);
+    PreviewDocService doc(&service); DataPreviewTabs preview; preview.setDocService(&doc); preview.openAsset(log);
     auto *panel = preview.findChild<WellComposite::WellCompositePanel *>("wellCompositePanel"); QVERIFY(panel);
     QTRY_COMPARE_WITH_TIMEOUT(panel->currentData().lithologyIntervals.size(), 703, 30000);
     QCOMPARE(panel->currentData().formationIntervals.size(), 28);

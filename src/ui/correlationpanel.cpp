@@ -33,7 +33,6 @@
 
 #include <cmath>
 #include <limits>
-#include <memory>
 
 #include "correlation/correlationpanel_scene_internal.h"
 
@@ -149,10 +148,52 @@ WellCorrelationPanel::WellCorrelationPanel(SelectionContext *ctx, QWidget *paren
   connect(m_markers, &HorizonMarkerSet::markerDepthChanged, this,
           [this](const QString &, const QString &, float) { rebuildScene(); });
 
-  m_lasDoc = new PreviewDocService(nullptr, this);
+}
+
+WellCorrelationPanel::~WellCorrelationPanel()
+{
+  releaseLasKeys();
+  qDeleteAll(m_columns);
+  delete m_ruler;
+}
+
+void WellCorrelationPanel::resetProject()
+{
+  releaseLasKeys(); // 共享门面只收口本消费者；工程级 reset 归壳/组装根
+  m_pendingLas.clear();
+  m_lasByWell.clear();
+  if (m_browser)
+    m_browser->setCurves(QString(), {});
+  setWells({});
+}
+
+void WellCorrelationPanel::releaseLasKeys()
+{
+  if (m_lasDoc)
+    for (const QString &key : m_requestedLasKeys)
+      m_lasDoc->releaseLas(key, this);
+  m_requestedLasKeys.clear();
+}
+
+void WellCorrelationPanel::setDocService(PreviewDocService *doc)
+{
+  if (m_lasDoc == doc)
+    return;
+  releaseLasKeys();
+  if (m_lasDoc)
+    disconnect(m_lasDoc, nullptr, this, nullptr);
+  m_lasDoc = doc;
+  m_pendingLas.clear(); // 旧实例的回包不再认领；新请求从新实例重新开始
+  if (!m_lasDoc)
+    return;
+  if (m_taskSvc && !m_lasDoc->taskService())
+    m_lasDoc->setTaskService(m_taskSvc); // 兼容装配顺序：只补空缺；共享执行器不被消费者覆盖/清空
+
+  const quint64 self = PreviewDocService::consumerTag(this);
   connect(m_lasDoc, &PreviewDocService::lasReady, this,
-          [this](const QString &wellId, const QStringList &names, const QList<LasCurve> &curves) {
-    if (!m_pendingLas.contains(wellId)) return;
+          [this, self](const QString &wellId, const QStringList &names,
+                       const QList<LasCurve> &curves, quint64 consumer) {
+    if (consumer != self || !m_pendingLas.contains(wellId)) return;
     const auto presentation = m_pendingLas.take(wellId);
     if (curves.isEmpty()) {
       emit lasLoadFinished(wellId, false);
@@ -167,38 +208,25 @@ WellCorrelationPanel::WellCorrelationPanel(SelectionContext *ctx, QWidget *paren
       emit lasLoadFinished(wellId, true);
     }
   });
-  const auto failed = [this](const QString &wellId, const QString &reason) {
-    if (!m_pendingLas.remove(wellId)) return;
+  const auto failed = [this, self](const QString &wellId, const QString &reason,
+                                   quint64 consumer) {
+    if (consumer != self || !m_pendingLas.remove(wellId)) return;
     emit lasLoadFinished(wellId, false);
     emit lasLoadError(wellId, reason);
     showEmptyErrorIfIdle(wellId, reason);
   };
   connect(m_lasDoc, &PreviewDocService::lasFailed, this, failed);
   connect(m_lasDoc, &PreviewDocService::lasCancelled, this,
-          [this, failed](const QString &wellId) { failed(wellId, tr("测井读取已取消")); });
-}
-
-WellCorrelationPanel::~WellCorrelationPanel()
-{
-  m_lasDoc->resetProjectState();
-  qDeleteAll(m_columns);
-  delete m_ruler;
-}
-
-void WellCorrelationPanel::resetProject()
-{
-  m_lasDoc->resetProjectState();
-  m_pendingLas.clear();
-  m_lasByWell.clear();
-  if (m_browser)
-    m_browser->setCurves(QString(), {});
-  setWells({});
+          [this, failed](const QString &wellId, quint64 consumer) {
+            failed(wellId, tr("测井读取已取消"), consumer);
+          });
 }
 
 void WellCorrelationPanel::setTaskService(PaleoTaskService *svc)
 {
   m_taskSvc = svc;
-  m_lasDoc->setTaskService(svc);
+  if (m_lasDoc && svc && !m_lasDoc->taskService())
+    m_lasDoc->setTaskService(svc); // 共享门面执行器归组装点配置：消费者只补空缺，不覆盖/清空
 }
 
 bool WellCorrelationPanel::isLasLoadPending(const QString &wellId) const
@@ -274,8 +302,8 @@ bool WellCorrelationPanel::applyLasTrack(const QString &wellId,
 }
 
 // B1：提交 quiet 异步解析。withTrack=false = setLasForWell（只填 browser）；
-// true = loadWellLas（再按 mnemonic 上轨）。同井新请求协作取消旧任务、
-// 世代号发射前丢弃陈旧结果——与 PreviewDocService::requestLas 同一纪律。
+// true = loadWellLas（再按 mnemonic 上轨）。同井新请求由 PreviewDocService 按
+// consumer|key 世代纪律协作取消旧任务并丢弃陈旧结果；面板只认领自己的 consumer 回包。
 bool WellCorrelationPanel::submitLasLoad(const QString &wellId,
                                          const QString &lasPath, bool withTrack,
                                          const QString &mnemonic)
@@ -283,8 +311,17 @@ bool WellCorrelationPanel::submitLasLoad(const QString &wellId,
   if (lasPath.isEmpty() || !QFile::exists(lasPath))
     return false; // 快速失败留在同步侧：调用方当场拿到 false
   if (!m_taskSvc) return false;
+  if (!m_lasDoc)
+  {
+    const QString reason = tr("预览数据服务未注入");
+    emit lasLoadFinished(wellId, false);
+    emit lasLoadError(wellId, reason);
+    showEmptyErrorIfIdle(wellId, reason);
+    return false;
+  }
   m_pendingLas.insert(wellId, {withTrack, mnemonic});
-  m_lasDoc->requestLas(wellId, lasPath);
+  m_requestedLasKeys.insert(wellId);
+  m_lasDoc->requestLas(wellId, lasPath, {}, this); // A-W2 consumer 口径：共享门面下不串收
   return true;
 }
 

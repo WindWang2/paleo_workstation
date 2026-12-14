@@ -4,6 +4,7 @@
 #include <QList>
 #include <QPair>
 #include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -81,7 +82,7 @@ class WellCorrelationPanel : public QWidget
                        const QString &curveName = QString());
     void clearWellCurves();
     // #156：工程切换——清空井集/曲线/LAS 快照，在途 LAS 解析取消且迟到结果
-    // 作废（世代号逐键 +1）。新工程的井集由壳从 catalog 重新灌入。
+    // 作废。#973 批5 起只收口本消费者请求键，共享门面的工程级复位归壳/组装根。
     void resetProject();
     bool hasCurves() const { return !m_columns.isEmpty() && anyTracks(); }
     int curveItemCount(const QString &wellId) const; // rendered track pixmap items
@@ -119,6 +120,11 @@ class WellCorrelationPanel : public QWidget
     // --- B1：LAS 解析任务服务（quiet 异步；空 = 同步旧路径）---------------------
     void setTaskService(PaleoTaskService *svc);
     PaleoTaskService *taskService() const { return m_taskSvc; }
+    // #973 批5：LAS 编排门面显式注入（非拥有，组装根共享实例）。重复注入先
+    // release 本消费者在旧实例上的请求键并摘除旧接线；空 = 异步解析入口明确失败，
+    // 视图不再自建 PreviewDocService。
+    void setDocService(PreviewDocService *doc);
+    PreviewDocService *docService() const { return m_lasDoc; }
     // 该井是否有 LAS 解析请求在途（异步模式；同步路径恒 false）。
     bool isLasLoadPending(const QString &wellId) const;
 
@@ -168,6 +174,8 @@ class WellCorrelationPanel : public QWidget
     // B1：提交 quiet 异步解析；返回 false = 路径空/文件不存在（同步可判）。
     bool submitLasLoad(const QString &wellId, const QString &lasPath,
                        bool withTrack, const QString &mnemonic);
+    // #973 批5：共享门面下只收口本消费者请求键，不做全局 resetProjectState。
+    void releaseLasKeys();
 
     qreal yForDepth(float displayDepth) const;  // display-space axis mapping
     float depthAtY(qreal y) const;
@@ -178,7 +186,8 @@ class WellCorrelationPanel : public QWidget
     QHash<QString, QList<LasCurve>> m_lasByWell;            // id → last parsed LAS
     // LAS 解析与结果移交由数据门面统一编排；视图只记录对应的呈现意图。
     QPointer<PaleoTaskService> m_taskSvc;
-    PreviewDocService *m_lasDoc = nullptr;
+    PreviewDocService *m_lasDoc = nullptr; // #973 批5：非拥有，setDocService 注入
+    QSet<QString> m_requestedLasKeys;      // 本消费者提交过的 LAS 键（release 用）
     struct LasPresentation { bool withTrack; QString mnemonic; };
     QHash<QString, LasPresentation> m_pendingLas;
     QList<QGraphicsPathItem *> m_columnItems;              // current scene columns

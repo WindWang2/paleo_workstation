@@ -131,7 +131,7 @@ private slots:
   }
   void modelWellTitleSurvivesCatalogCommits() {
     QTemporaryDir tmp; PaleoProjectStore store; DataImportService service(&store);
-    service.setProjectDir(tmp.path()); DataPreviewTabs preview; preview.setImportService(&service);
+    service.setProjectDir(tmp.path()); PreviewDocService doc(&service); DataPreviewTabs preview; preview.setDocService(&doc);
     preview.openModelWell(42, "SYNTH-1");
     auto *tabs = preview.findChild<QTabWidget *>("dataPreviewTabs"); QVERIFY(tabs);
     QCOMPARE(tabs->tabText(tabs->currentIndex()), QString("SYNTH-1"));
@@ -159,8 +159,9 @@ private slots:
     host.showPage = [](const QString &) {};
     host.showStartup = [] {};
     WorkspaceDockDocuments documents(&tabs, &stack, host);
+    PreviewDocService doc(&service);
     DataPreviewTabs preview;
-    preview.setImportService(&service);
+    preview.setDocService(&doc);
     preview.setWorkspaceDocuments(&documents);
 
     QVERIFY(preview.openDocumentById(QStringLiteral("preview:model-well:42")));
@@ -182,6 +183,21 @@ private slots:
     QVERIFY(service.catalog()->addEntity(duplicate, &error));
     QVERIFY(!preview.openDocumentById(QStringLiteral("preview:model-well:42")));
     QCOMPARE(tabs.count(), count);
+  }
+  // #973 批5：DataPreviewTabs 不再经 setImportService 自建门面。未注入时
+  // openAsset 打开可重试的明确失败态，而不是静默无标签或隐式创建服务。
+  void missingDocServiceShowsExplicitFailureTab() {
+    DataPreviewTabs preview;
+    preview.openAsset(QStringLiteral("ast-missing-injection"));
+    QCOMPARE(preview.tabCount(), 1);
+    auto *retry = preview.findChild<QPushButton *>(QStringLiteral("retryBtn"));
+    QVERIFY(retry);
+    retry->click(); // 未注入重试保持失败态且不空解引用
+    QCOMPARE(preview.tabCount(), 1);
+    bool sawReason = false;
+    for (auto *label : preview.findChildren<QLabel *>())
+      sawReason |= label->text().contains(QStringLiteral("预览数据服务未注入"));
+    QVERIFY(sawReason);
   }
   void openDocumentByIdRejectsMissingAssetWithoutCreatingTab() {
     QTemporaryDir tmp;

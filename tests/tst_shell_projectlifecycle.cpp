@@ -63,6 +63,7 @@
 #include "../src/ui/realization/realizationpanel.h"
 #include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
+#include "../src/ui/correlationpanel.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/workflow/faultinterpretationcontroller.h"
 #include "../src/workflow/realizationworkflow.h" // #973 批4：注入实证用例的类型断言
@@ -369,6 +370,17 @@ private slots:
     QVERIFY2(m_win->findChildren<SurfaceGriddingWorkflow *>().isEmpty(),
              "网格化 workflow 不得挂窗下（视图不持有业务对象）");
     QVERIFY2(m_ctx->griddingWf(), "组装根必须持有共享网格化 workflow（生产注入源）");
+  }
+
+  // #973 批5：生产顺序装配的壳使用 AppContext 持有的同一只预览门面；
+  // 连井 LAS 编排也取这只共享实例，窗口/面板子树不再自持业务服务对象。
+  void previewDocUsesInjectedAppContextFacade()
+  {
+    auto *corrPanel = m_win->findChild<WellCorrelationPanel *>(QStringLiteral("correlationPanel"));
+    QVERIFY(corrPanel);
+    QCOMPARE(corrPanel->docService(), m_ctx->previewDoc());
+    QVERIFY2(m_win->findChildren<PreviewDocService *>().isEmpty(),
+             "预览门面不得挂窗/面板下（视图不持有业务对象）");
   }
 
   // #973 批3：临时配准编排归组装根显式注入——未注入入口明确失败（不隐式

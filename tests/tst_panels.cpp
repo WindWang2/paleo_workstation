@@ -121,8 +121,9 @@ class TestPanels : public QObject
       QgisLayerService layers;
       PaleoProjectStore store;
       DataImportService svc;
+      PreviewDocService previewDoc; // #973 批5：测试组装点显式持有预览门面
       FolderStack(const QString &manifestPath, const QString &projectDir)
-        : manifest(manifestPath), layers(nullptr, &manifest), svc(&store)
+        : manifest(manifestPath), layers(nullptr, &manifest), svc(&store), previewDoc(&svc)
       {
         manifest.open();
         QObject::connect(&svc, &DataImportService::layerDeclared,
@@ -1089,8 +1090,10 @@ class TestPanels : public QObject
                         QByteArrayLiteral("{ not json")));
 
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
-      PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
       DataImportService svc(nullptr, nullptr);
+      PreviewDocService previewDoc(&svc); // #973 批5：测试组装点显式持有预览门面
+      PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
+      win.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc);
 
       auto *label = win.findChild<QLabel *>(QStringLiteral("statusCatalogError"));
@@ -1883,6 +1886,7 @@ class TestPanels : public QObject
 
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
       PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
+      win.setSharedServices(&st.previewDoc, nullptr, nullptr, nullptr, nullptr);
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &st.svc);
       QDialog dlg;
       FolderImportWorkflow wf(&st.svc, nullptr);

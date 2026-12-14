@@ -319,9 +319,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     void attachDocumentSession(paleo::document::DocumentSession *session);
     // A-W1（#974）/ #973：注入组装根（AppContext）共享的预览门面与任务服务。
     // 只暂存，attachWorkflows 装配时取用（之后的调用不改已接线实例）；幂等。
-    // 预览门面未注入（测试/小环境）时沿用窗口自建兜底；地震/测井计算任务服务
-    // 未注入则不接线（#973：窗口不自建业务对象，相关入口如实降级）。剖面两库
-    // 给空 = 剖面编辑落库/断层投影不可用；两参无默认值，装配点须显式给值。
+    // #973 批5：预览门面未注入也不再窗口自建——数据预览/导入与连井异步 LAS
+    // 入口如实降级；地震/测井计算任务服务同口径不接线。剖面两库给空 = 剖面
+    // 编辑落库/断层投影不可用；两参无默认值，装配点须显式给值。
     void setSharedServices(PreviewDocService *previewDoc,
                            seismic::SeismicTaskService *seismicSvc,
                            paleo::petrophys::PetroPhysTaskService *petroPhysSvc,
@@ -349,8 +349,8 @@ signals:
 
 private:
     // A-W1 的装配分步（attachWorkflows/attachSections 已超函数体预算，只减不增）：
-    // 预览门面共享优先/窗口兜底，任务服务只取注入；dock 服务注入先于 link 早退，守卫在助手内。
-    void resolvePreviewServices(DataImportService *importSvc);
+    // 预览门面与任务服务只取注入；dock 服务注入先于 link 早退，守卫在助手内。
+    void resolvePreviewServices();
     seismic::SeismicSectionDockWidget *attachSectionDockService(SeismicMapLink *link);
 
 public:
@@ -378,6 +378,7 @@ public:
     // 由组装根 installVdbExchange 在窗口显示之前各调一次（main.cpp 里只有那一句）。
     void attachVdbExchange(paleo::vdb::VdbExchangeWorkflow *workflow);
     void attachVdbExchangeRibbonEntry(paleo::vdb::VdbExchangeWorkflow *workflow);
+    void wireDataPreviewInteractions(DataPage *dataPage, DataPreviewTabs *preview);
     void wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview);
     void attachProjectDashboard(DataPage *dataPage, DataPreviewTabs *preview);
     void attachDataProjectOpen(DataPage *dataPage);
@@ -488,9 +489,11 @@ public:
     // 单因素图页的显示设置与编辑参数保留溢出菜单快捷入口。
     void addEditingSettingsMenu(QMenu *menu, PaleoEditingToolbar *editTb);
     void addDataImportRibbon(SARibbonCategory *category, DataPage *data);
-    // 工程闸门动作的显式登记表（ribbon 动作由壳创建并持有；applyProjectGate
+    // 工程闸门动作的显式登记表（ribbon 动作由壳创建并持有；applyProjectImportGate
     // 不再按 objectName 回查对象树）。返回同一指针，便于镜像表达式内联登记。
     QAction *registerProjectGateAction(QAction *action);
+    // 数据导入/编图输出的工程门、catalog 门与预览门面注入门合成（取与）。
+    void applyProjectImportGate();
     void bindSeismicViewCommands();
     void bindEditingCommands(PaleoEditingToolbar *editTb);
     void addFaciesDisplayPanel(SARibbonCategory *category);
@@ -669,7 +672,7 @@ public:
     QDockWidget *m_vdbPanelDock = nullptr;
     paleo::vdb::VdbExchangePanel *m_vdbPanel = nullptr;
     // A-W1/#973：非拥有——属 AppContext（setSharedServices 注入）；窗口不自建，
-    // 未注入即空。
+    // 未注入即空（批5 起预览门面同口径）。
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr;
     PreviewDocService *m_sharedPreviewDoc = nullptr;   // A-W1 组装根共享实例
     seismic::SeismicTaskService *m_sharedSeismicSvc = nullptr;

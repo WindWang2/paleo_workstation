@@ -9,6 +9,61 @@
 #include <qgsrectangle.h>
 #include <qgsrubberband.h>
 namespace paleo::crossplot {
+namespace {
+// GeoTIFF 往返会丢掉规范 ENGCRS 的 EDATUM 子句（只剩 LOCAL_CS+单位），
+// PROJ 因此不能把退化样本 CRS 配到工程画布/显式配准操作。与
+// MappingArtifactWriter 上图恢复同口径，先把这种退化序列化恢复为规范
+// CRS，再统一走原有坐标转换。绝不按「都是米制 engineering CRS」直通——
+// 不同局部网格的基准/轴向/名称可能不同，非规范网格仍必须如实拒绝。
+QString withoutLocalDatum(QString wkt)
+{
+  const int start = wkt.indexOf(QStringLiteral("LOCAL_DATUM["));
+  if (start < 0)
+    return wkt;
+  int depth = 0;
+  for (int i = start; i < wkt.size(); ++i) {
+    if (wkt.at(i) == QLatin1Char('['))
+      ++depth;
+    else if (wkt.at(i) == QLatin1Char(']')) {
+      --depth;
+      if (depth == 0) {
+        int end = i + 1;
+        if (end < wkt.size() && wkt.at(end) == QLatin1Char(','))
+          ++end;
+        wkt.remove(start, end - start);
+        return wkt;
+      }
+    }
+  }
+  return wkt;
+}
+
+void restoreCanonicalPaleoGrid(QgsCoordinateReferenceSystem &crs)
+{
+  // 局部构造而非常驻 static：测试进程在 exitQgis 后析构函数静态对象会把
+  // CRS 引用计数拖过 QGIS/PROJ 关闭边界。恢复只在用户定位/高亮入口发生，
+  // 一次 WKT 解析相对坐标操作可忽略。
+  const QgsCoordinateReferenceSystem canonical =
+      QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
+  if (!canonical.isValid() || crs == canonical ||
+      crs.type() != Qgis::CrsType::Engineering ||
+      crs.mapUnits() != Qgis::DistanceUnit::Meters)
+    return;
+  const QString wkt = crs.toWkt();
+  // 只接「datum 子句被序列化丢掉/降为 unknown」的退化网格；带有另一个
+  // 具名 datum 的同名 engineering CRS 仍是另一个网格。剥掉规范网格自己
+  // 的 datum 后逐项比较名称、单位、轴向与顺序，避免把同单位的异网格误判
+  // 成 Paleo 工程网格。
+  const bool datumDegraded =
+      !wkt.contains(QStringLiteral("LOCAL_DATUM[")) ||
+      wkt.contains(QStringLiteral("LOCAL_DATUM[\"unknown\""), Qt::CaseInsensitive);
+  if (!datumDegraded)
+    return;
+  if (withoutLocalDatum(wkt) == withoutLocalDatum(canonical.toWkt()))
+    crs = canonical;
+}
+} // namespace
+
 CrossplotMapLink::CrossplotMapLink(QgsMapCanvas *c, QObject *p)
     : QObject(p), m_canvas(c) {}
 CrossplotMapLink::~CrossplotMapLink() { clear(); }
@@ -33,6 +88,7 @@ bool CrossplotMapLink::coordinate(const SampleSet &s, int index, double *x,
       s.grid.crs.isEmpty() ? DataCatalog::localGridCrsWkt() : s.grid.crs);
   if (!source.isValid())
     return fail(tr("样本 CRS 无效"));
+  restoreCanonicalPaleoGrid(source);
   QgsPointXY point(loc.x, loc.y);
   const auto destination = m_canvas->mapSettings().destinationCrs();
   if (source != destination) {
@@ -96,13 +152,14 @@ bool CrossplotMapLink::highlight(const SampleSet &s,
       *error = tr("地图画布不可用");
     return false;
   }
-  const auto source = QgsCoordinateReferenceSystem::fromWkt(
+  auto source = QgsCoordinateReferenceSystem::fromWkt(
       s.grid.crs.isEmpty() ? DataCatalog::localGridCrsWkt() : s.grid.crs);
   if (!source.isValid()) {
     if (error)
       *error = tr("样本 CRS 无效");
     return false;
   }
+  restoreCanonicalPaleoGrid(source);
   const auto destination = m_canvas->mapSettings().destinationCrs();
   const bool reproject = source != destination;
   QgsCoordinateTransform transform(source, destination, m_canvas->mapSettings().transformContext());

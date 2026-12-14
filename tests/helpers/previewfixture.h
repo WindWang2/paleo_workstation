@@ -10,6 +10,7 @@
 #include "../../src/metadata/paleoprojectstore.h"
 #include "../../src/qgis/qgislayerservice.h"
 #include "../../src/qgis/qgisprojectservice.h"
+#include "../../src/services/previewdoc.h"
 #include "../../src/ui/datapreview/datapreviewtabs.h"
 
 namespace paleo::tests::preview {
@@ -21,6 +22,7 @@ struct PreviewStack
   std::unique_ptr<QgisLayerService> layerSvc;
   std::unique_ptr<PaleoProjectStore> store;
   std::unique_ptr<DataImportService> importSvc;
+  std::unique_ptr<PreviewDocService> doc; // #973 批5：测试组装点显式持有门面
   std::unique_ptr<DataPreviewTabs> preview;
 };
 
@@ -44,8 +46,9 @@ inline std::unique_ptr<PreviewStack> makeStack(const QString &projectDir)
                      layerSvc->declare(decl, &err);
                    });
   s->importSvc->setProjectDir(projectDir);
+  s->doc = std::make_unique<PreviewDocService>(s->importSvc.get());
   s->preview = std::make_unique<DataPreviewTabs>();
-  s->preview->setImportService(s->importSvc.get());
+  s->preview->setDocService(s->doc.get());
   return s;
 }
 

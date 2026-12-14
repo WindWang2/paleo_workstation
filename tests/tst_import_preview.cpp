@@ -32,6 +32,7 @@ struct PreviewStack
   // 声明早于 preview：析构时预览先释放，执行器生命周期覆盖全部迟到回包。
   paleo::tasks::SyncTaskExecutor tasks;
   std::unique_ptr<DataImportService> imports;
+  std::unique_ptr<PreviewDocService> doc; // #973 批5：测试组装点显式持有门面
   std::unique_ptr<DataPreviewTabs> preview;
 
   PreviewStack()
@@ -45,12 +46,14 @@ struct PreviewStack
   void reopen()
   {
     preview.reset();
+    doc.reset();
     imports.reset();
     imports = std::make_unique<DataImportService>(&store);
     imports->setProjectDir(project);
+    doc = std::make_unique<PreviewDocService>(imports.get());
     preview = std::make_unique<DataPreviewTabs>();
     // #1170 后无执行器的 requestLas 立即失败；同步执行器仍走生产终态排队链。
-    preview->setImportService(imports.get());
+    preview->setDocService(doc.get());
     preview->setTaskService(&tasks);
   }
   QString source(const QString &name, const QByteArray &bytes) const
@@ -334,7 +337,10 @@ private slots:
     if (root.isEmpty()) QSKIP("Opt in with a read-only project snapshot");
     const auto prepared = DataCatalog::prepareOpen(root, true); QVERIFY(prepared); QVERIFY(prepared->isOpen());
     DataImportService imports; imports.catalog()->setLockedReadOnly(true); imports.setProjectDir(root, prepared);
-    QVERIFY(imports.catalog()->refusesWrites()); PreviewDocService doc(&imports); QString a1, logId;
+    QVERIFY(imports.catalog()->refusesWrites());
+    paleo::tasks::SyncTaskExecutor tasks; // 声明先于 doc：析构序保持 preview → doc → tasks
+    PreviewDocService doc(&imports);
+    QString a1, logId;
     int count = 0;
     for (const auto &well : imports.catalog()->entities("well")) {
       QVector<WellTopRecord> tops; QStringList warnings; doc.wellTopsForLog(well.id, &tops, &warnings); count += tops.size();
@@ -348,9 +354,8 @@ private slots:
     QCOMPARE(count, 516); QVERIFY(!a1.isEmpty());
     for (const auto &link : imports.catalog()->linksForEntity(a1)) if (link.role == "well_log" && !link.unresolved) { logId = link.assetId; break; }
     QVERIFY(!logId.isEmpty());
-    paleo::tasks::SyncTaskExecutor tasks;
     DataPreviewTabs preview;
-    preview.setImportService(&imports);
+    preview.setDocService(&doc);
     preview.setTaskService(&tasks);
     preview.openAsset(logId);
     auto *panel = preview.findChild<WellComposite::WellCompositePanel *>("wellCompositePanel"); QVERIFY(panel);

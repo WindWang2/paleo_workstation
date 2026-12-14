@@ -10,15 +10,22 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QElapsedTimer>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QTimer>
+
+#include <atomic>
+#include <memory>
 
 #include "../src/ui/correlationpanel.h"
 #include "../src/linkage/selectioncontext.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/previewdoc.h"
 #include "perfbudget_relax.h"
 
+#include "../src/io/lascache.h"
 #include "../src/io/perffixtures.h" // makeSyntheticLas（合成夹具，白名单外仅测试用）
 
 namespace
@@ -51,6 +58,21 @@ QString biggestLasUnder(const QString &dir)
   }
   return best;
 }
+// #973 批5：异步 LAS 入口不再有面板自持门面。测试组装点显式持有共享
+// PreviewDocService，并保证析构序为 panel → doc → task service。
+struct AsyncPanelStack
+{
+  SelectionContext ctx;
+  PaleoTaskService svc;
+  PreviewDocService doc{nullptr};
+  WellCorrelationPanel panel{&ctx};
+
+  AsyncPanelStack()
+  {
+    panel.setDocService(&doc);
+    panel.setTaskService(&svc);
+  }
+};
 } // namespace
 
 class TestCorrelationAsync : public QObject
@@ -66,10 +88,8 @@ class TestCorrelationAsync : public QObject
 
     void manyWellsYieldBetweenResults()
     {
-      SelectionContext ctx;
-      PaleoTaskService svc;
-      WellCorrelationPanel panel(&ctx);
-      panel.setTaskService(&svc);
+      AsyncPanelStack st;
+      auto &panel = st.panel;
       QList<QPair<QString, QString>> wells;
       for (int i = 0; i < 12; ++i) wells.append({QString::number(i), QString::number(i)});
       panel.setWells(wells);
@@ -104,10 +124,9 @@ class TestCorrelationAsync : public QObject
 
     void resetDropsResultsWaitingForGui()
     {
-      SelectionContext ctx;
-      PaleoTaskService svc;
-      WellCorrelationPanel panel(&ctx);
-      panel.setTaskService(&svc);
+      AsyncPanelStack st;
+      auto &panel = st.panel;
+      auto &svc = st.svc;
       panel.setWells({{"1", "1"}, {"2", "2"}, {"3", "3"}});
       QTemporaryDir dir;
       const QString las = dir.filePath(QStringLiteral("reset.las"));
@@ -123,6 +142,54 @@ class TestCorrelationAsync : public QObject
       QCOMPARE(done.count(), 1);
       QCOMPARE(panel.wellCount(), 0);
       QVERIFY(!panel.hasCurves());
+    }
+
+    // #973 批5：两个面板共享同一门面时，reset 只能收口本消费者——同 key
+    // 也不能取消/作废另一消费者的在途请求。冷解析钩子先把 A 固定在执行者
+    // 位置再提交 B（合并器必有搭车），避免小文件解析快慢把回归判别交给时序。
+    void sharedFacadeResetIsScopedToConsumer()
+    {
+      SelectionContext ctxA;
+      SelectionContext ctxB;
+      PaleoTaskService svc;
+      PreviewDocService doc(nullptr);
+      WellCorrelationPanel panelA(&ctxA);
+      WellCorrelationPanel panelB(&ctxB);
+      panelA.setDocService(&doc);
+      panelA.setTaskService(&svc);
+      panelB.setDocService(&doc);
+      panelB.setTaskService(&svc);
+      panelA.setWells({{QStringLiteral("W1"), QStringLiteral("井A")}});
+      panelB.setWells({{QStringLiteral("W1"), QStringLiteral("井B")}});
+      const auto coldParses = std::make_shared<std::atomic<int>>(0);
+      const int ridersBefore = LasCache::shared().ridersJoinedForTest();
+      LasCache::shared().clearMemory(); // 防同路径条目从上个用例泄漏进内存命中
+      LasCache::shared().setColdParseHookForTest([coldParses] {
+        ++(*coldParses);
+        QThread::msleep(250);
+      });
+      QTemporaryDir dir; // 先于 cleanup 声明：早退排空 worker 时输入文件仍在盘上
+      const auto cleanup = qScopeGuard([&svc] {
+        LasCache::shared().setColdParseHookForTest({});
+        svc.shutdown(3000); // 早退析构前先把 worker 排空（面板/门面随后按序释放）
+        LasCache::shared().clearMemory();
+      });
+      const QString las = dir.filePath(QStringLiteral("shared.las"));
+      QVERIFY(PerfFixtures::makeSyntheticLas(las, 800));
+      QSignalSpy doneA(&panelA, &WellCorrelationPanel::lasLoadFinished);
+      QSignalSpy doneB(&panelB, &WellCorrelationPanel::lasLoadFinished);
+      QVERIFY(panelA.loadWellLas(QStringLiteral("W1"), las, QStringLiteral("GR")));
+      QTRY_VERIFY_WITH_TIMEOUT(coldParses->load() >= 1, 3000);
+      QVERIFY(panelB.loadWellLas(QStringLiteral("W1"), las, QStringLiteral("GR")));
+      panelA.resetProject();
+      QCOMPARE(panelA.wellCount(), 0);
+      QVERIFY(waitForLasSettled(&panelB, QStringLiteral("W1"), 30000));
+      QCOMPARE(doneB.count(), 1);
+      QCOMPARE(doneB.at(0).at(1).toBool(), true);
+      QCOMPARE(panelB.wellTrackMnemonics(QStringLiteral("W1")),
+               QStringList{QStringLiteral("GR")});
+      QVERIFY(LasCache::shared().ridersJoinedForTest() > ridersBefore);
+      QCOMPARE(doneA.count(), 0); // release 代际作废：A 自己的终态也不再回灌
     }
 
     // 无任务服务：同步旧路径的返回值语义保持（正/负例）。
@@ -143,15 +210,44 @@ class TestCorrelationAsync : public QObject
       QVERIFY(!panel.isLasLoadPending(QStringLiteral("W1")));
     }
 
+    // #973 批5：任务服务在场但门面未注入 = 装配缺陷。入口必须同步明确失败，
+    // 不发任务、不静默构造面板私有 PreviewDocService。
+    void asyncWithoutInjectedDocFailsExplicitly()
+    {
+      SelectionContext ctx;
+      PaleoTaskService svc;
+      WellCorrelationPanel panel(&ctx);
+      panel.setTaskService(&svc);
+      panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
+      QTemporaryDir dir;
+      const QString las = dir.filePath(QStringLiteral("missing-injection.las"));
+      QVERIFY(PerfFixtures::makeSyntheticLas(las, 50));
+      QSignalSpy doneSpy(&panel, &WellCorrelationPanel::lasLoadFinished);
+      QSignalSpy errSpy(&panel, &WellCorrelationPanel::lasLoadError);
+      QVERIFY(!panel.loadWellLas(QStringLiteral("W1"), las, QStringLiteral("GR")));
+      QCOMPARE(svc.runningCount(), 0);
+      QVERIFY(!panel.isLasLoadPending(QStringLiteral("W1")));
+      QCOMPARE(doneSpy.count(), 1);
+      QCOMPARE(doneSpy.at(0).at(1).toBool(), false);
+      QCOMPARE(errSpy.count(), 1);
+      QVERIFY(errSpy.at(0).at(1).toString().contains(QStringLiteral("预览数据服务未注入")));
+    }
+
     // 异步：受理即返回 + 终态信号回填（成功/曲线缺失两口径）。
     void asyncSubmitAndResultDelivery()
     {
-      SelectionContext ctx;
-      WellCorrelationPanel panel(&ctx);
+      AsyncPanelStack st;
+      auto &panel = st.panel;
+      auto &svc = st.svc;
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
-      PaleoTaskService svc;
-      panel.setTaskService(&svc);
       QCOMPARE(panel.taskService(), &svc);
+      QCOMPARE(st.doc.taskService(), &svc); // 首个消费者兼容补齐执行器
+      panel.setTaskService(nullptr);
+      QCOMPARE(st.doc.taskService(), &svc); // 空值不得清空共享执行器
+      PaleoTaskService competing;
+      panel.setTaskService(&competing);
+      QCOMPARE(st.doc.taskService(), &svc); // 另一执行器不得覆盖共享配置
+      panel.setTaskService(&svc);
 
       QTemporaryDir dir;
       const QString las = dir.filePath(QStringLiteral("w1.las"));
@@ -182,11 +278,9 @@ class TestCorrelationAsync : public QObject
     // setLasForWell 的异步路径：只填 browser，不上轨。
     void asyncSetLasForWellFillsBrowserOnly()
     {
-      SelectionContext ctx;
-      WellCorrelationPanel panel(&ctx);
+      AsyncPanelStack st;
+      auto &panel = st.panel;
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
-      PaleoTaskService svc;
-      panel.setTaskService(&svc);
 
       QTemporaryDir dir;
       const QString las = dir.filePath(QStringLiteral("w1.las"));
@@ -204,11 +298,9 @@ class TestCorrelationAsync : public QObject
     // 文件不存在：异步模式下同步快速失败（不进任务池）。
     void asyncMissingFileFailsFast()
     {
-      SelectionContext ctx;
-      WellCorrelationPanel panel(&ctx);
+      AsyncPanelStack st;
+      auto &panel = st.panel;
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
-      PaleoTaskService svc;
-      panel.setTaskService(&svc);
       const QString missing = QStringLiteral("/nonexistent/dir/w9.las");
       QVERIFY(!panel.loadWellLas(QStringLiteral("W1"), missing, QStringLiteral("GR")));
       QVERIFY(!panel.setLasForWell(QStringLiteral("W1"), missing));
@@ -218,11 +310,9 @@ class TestCorrelationAsync : public QObject
     // 同井二次请求：旧请求协作取消，只有最新一代结果落地。
     void asyncSupersedeDropsStaleResult()
     {
-      SelectionContext ctx;
-      WellCorrelationPanel panel(&ctx);
+      AsyncPanelStack st;
+      auto &panel = st.panel;
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
-      PaleoTaskService svc;
-      panel.setTaskService(&svc);
 
       QTemporaryDir dir;
       const QString lasA = dir.filePath(QStringLiteral("a.las"));
@@ -274,11 +364,9 @@ class TestCorrelationAsync : public QObject
 
       // 「改后」口径：任务服务在场，受理时延与解析时长解耦。
       {
-        SelectionContext ctx;
-        WellCorrelationPanel panel(&ctx);
+        AsyncPanelStack st;
+        auto &panel = st.panel;
         panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
-        PaleoTaskService svc;
-        panel.setTaskService(&svc);
         QElapsedTimer t;
         t.start();
         QVERIFY(panel.loadWellLas(QStringLiteral("W1"), lasAsync, QStringLiteral("GR")));
@@ -323,11 +411,9 @@ class TestCorrelationAsync : public QObject
       // 改后：受理时延（同文件已入 LasCache——解析命中内存层；对照点是
       // 「调用点不再等解析」，受理时延与冷热无关）。
       {
-        SelectionContext ctx;
-        WellCorrelationPanel panel(&ctx);
+        AsyncPanelStack st;
+        auto &panel = st.panel;
         panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
-        PaleoTaskService svc;
-        panel.setTaskService(&svc);
         QElapsedTimer t;
         t.start();
         QVERIFY(panel.loadWellLas(QStringLiteral("W1"), las, QStringLiteral("GR")));

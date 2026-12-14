@@ -121,6 +121,7 @@ private slots:
   {
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -156,6 +157,7 @@ private slots:
     QTemporaryDir project;
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -316,6 +318,7 @@ private slots:
   {
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -646,6 +649,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -698,6 +702,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -742,6 +747,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -775,6 +781,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -843,6 +850,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -906,6 +914,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -967,6 +976,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -996,7 +1006,8 @@ private slots:
           return b;
       return nullptr;
     };
-    // catalog 禁令只管五个导入入口（attach_data 的 setImportsEnabled）。
+    // catalog 禁令的页内清单仍是五个导入入口；中央 applyProjectImportGate 同时
+    // 覆盖 ribbon/编图等登记动作（本用例下面分两组断言）。
     const QStringList importPageNames{QStringLiteral("importFolder"), QStringLiteral("importWells"),
                                       QStringLiteral("importWellLogs"), QStringLiteral("importSeismic"),
                                       QStringLiteral("importBoundary")};
@@ -1121,8 +1132,9 @@ private slots:
     QVERIFY(refresh->isEnabled());
 
     // catalog 打开失败是第二个既有禁令源（attach_data 的 setImportsEnabled）：
-    // 注入失败态后，无论全局门怎么翻，导入入口都必须保持禁用并写目录原因——
-    // 否则一次 availabilityChanged（如未来的图层忙 tick）会把目录禁令冲掉。
+    // 注入失败态后，无论全局门怎么翻，导入/编图与登记的 ribbon 工程门都必须
+    // 保持禁用并写目录原因——否则一次 availabilityChanged（如未来的图层忙 tick）
+    // 或漏接的 catalogOpenFailed 会把目录禁令冲掉。
     QVERIFY(m_ctx->importSvc());
     // 指向一个已存在文件的路径：catalog 在其下开不了库 → open 失败 →
     // catalogOpenError 置位并同步发 catalogOpenFailed（dataimportservice.cpp:84-96）。
@@ -1140,6 +1152,41 @@ private slots:
                  qPrintable(QStringLiteral("%1: page %2 tooltip must name the catalog reason, got '%3'")
                                 .arg(QLatin1String(phase), n, b->toolTip())));
       }
+      for (const QString &n : names)
+      {
+        QToolButton *b = button(n);
+        QVERIFY2(b, qPrintable(QStringLiteral("%1: ribbon button %2 not found").arg(QLatin1String(phase), n)));
+        QVERIFY2(!b->isEnabled(),
+                 qPrintable(QStringLiteral("%1: ribbon %2 must stay disabled while catalog is broken")
+                                .arg(QLatin1String(phase), n)));
+        QVERIFY2(b->toolTip().contains(QStringLiteral("数据目录")),
+                 qPrintable(QStringLiteral("%1: ribbon %2 tooltip must name the catalog reason, got '%3'")
+                                .arg(QLatin1String(phase), n, b->toolTip())));
+      }
+      for (const QString &n : freeActionNames)
+      {
+        QAction *a = win.findChild<QAction *>(n);
+        QVERIFY2(a, qPrintable(QStringLiteral("%1: action %2 not found").arg(QLatin1String(phase), n)));
+        QVERIFY2(!a->isEnabled(),
+                 qPrintable(QStringLiteral("%1: action %2 must stay disabled while catalog is broken")
+                                .arg(QLatin1String(phase), n)));
+        QVERIFY2(a->toolTip().contains(QStringLiteral("数据目录")),
+                 qPrintable(QStringLiteral("%1: action %2 tooltip must name the catalog reason, got '%3'")
+                                .arg(QLatin1String(phase), n, a->toolTip())));
+      }
+      for (const QString &n : pageNames)
+      {
+        if (importPageNames.contains(n))
+          continue;
+        QAbstractButton *b = win.findChild<QAbstractButton *>(n);
+        QVERIFY2(b, qPrintable(QStringLiteral("%1: compose page button %2 not found").arg(QLatin1String(phase), n)));
+        QVERIFY2(!b->isEnabled(),
+                 qPrintable(QStringLiteral("%1: compose page %2 must stay disabled while catalog is broken")
+                                .arg(QLatin1String(phase), n)));
+        QVERIFY2(b->toolTip().contains(QStringLiteral("数据目录")),
+                 qPrintable(QStringLiteral("%1: compose page %2 tooltip must name the catalog reason, got '%3'")
+                                .arg(QLatin1String(phase), n, b->toolTip())));
+      }
     };
     expectCatalogBlocked("catalog failed");
     // 模拟将来 per-layer busy 带来的额外 availabilityChanged 重放（翻两次全局门）。
@@ -1147,12 +1194,14 @@ private slots:
     m_ctx->toolSvc()->setGlobalGate(true, QString());
     QTest::qWait(60);
     expectCatalogBlocked("gate replay while catalog broken");
-    // 目录恢复：指回真工程目录，catalog 重开、错误清空；翻门重放应放开入口。
-    m_ctx->importSvc()->setProjectDir(dir.path());
-    m_ctx->toolSvc()->setGlobalGate(false, QStringLiteral("x"));
-    m_ctx->toolSvc()->setGlobalGate(true, QString());
+    // 目录恢复走真实链路：重开一个健康工程。AppContext 在 projectContextRequested
+    // 同步重开 catalog，projectOpened 到达时 project 门通常没有变化、不会发
+    // availabilityChanged；中央门必须仍在 projectOpened 里重算并放开。
+    QVERIFY(QDir(dir.path()).mkpath(QStringLiteral("recovered")));
+    QVERIFY2(m_ctx->projectSvc()->createProject(dir.filePath(QStringLiteral("recovered/recovered.qgz"))),
+             "reopen a healthy project after catalog failure");
     QTest::qWait(60);
-    expectGated(false, "catalog recovered");
+    expectGated(false, "catalog recovered on project reopen");
 
     // #481 P2-4 的取与修复（setImportsEnabled 开门与工程门 AND）为防御
     // 语义：真实流程中 projectOpened 前编辑会话已强制收口（切工程门必
@@ -1181,6 +1230,7 @@ private slots:
       PaleoMainWindow first(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                             m_ctx->selection());
       firstGuard = &first;
+      first.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
       first.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                             m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                             m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -1227,6 +1277,7 @@ private slots:
     QgisCanvasController secondCanvas(m_ctx);
     PaleoMainWindow second(&secondCanvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                            m_ctx->selection());
+    second.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     second.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                            m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                            m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),

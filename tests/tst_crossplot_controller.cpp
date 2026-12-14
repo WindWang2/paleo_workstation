@@ -60,6 +60,7 @@ void TestController::endToEnd() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
+  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),
@@ -98,8 +99,16 @@ void TestController::endToEnd() {
   panel->pointRequested(
       {.5, .5}); // actual picked sample must be in the raster footprint
   auto center = context.canvasCtl()->canvas()->extent().center();
-  QVERIFY(center.x() >= 500000 && center.x() <= 500800);
-  QVERIFY(center.y() <= 4000000 && center.y() >= 3999200);
+  QStringList labelFacts;
+  for (QLabel *label : panel->findChildren<QLabel *>())
+    if (!label->text().isEmpty())
+      labelFacts << label->text();
+  const QString centerFact = QStringLiteral("center=(%1,%2); labels=%3")
+                                 .arg(center.x(), 0, 'f', 3)
+                                 .arg(center.y(), 0, 'f', 3)
+                                 .arg(labelFacts.join(QStringLiteral(" | ")));
+  QVERIFY2(center.x() >= 500000 && center.x() <= 500800, qPrintable(centerFact));
+  QVERIFY2(center.y() <= 4000000 && center.y() >= 3999200, qPrintable(centerFact));
   panel->lassoRequested({{0, 0}, {.7, 0}, {.7, .7}, {0, .7}});
   QVERIFY(!panel->findChildren<QLabel *>().isEmpty());
   // An invalid intent leaves valid samples intact; a failed replacement clears
@@ -162,6 +171,7 @@ void TestController::supervisedChain() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
+  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),
@@ -355,6 +365,7 @@ void TestController::oracleSampleFloor() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
+  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),
@@ -475,6 +486,7 @@ void TestController::sourceRefreshRegisteredMergedAndQuiesced() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
+  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),

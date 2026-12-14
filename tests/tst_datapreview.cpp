@@ -5,6 +5,8 @@
 #include <QSignalSpy>
 #include <QCryptographicHash>
 #include <QPointer>
+#include <QScopeGuard>
+#include <QThread>
 #include <QUuid>
 #include <QTemporaryDir>
 
@@ -12,6 +14,7 @@
 #include "helpers/visualcapture.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/io/dataimportservice.h"
+#include "../src/io/lascache.h"
 #include "../src/metadata/layermanifest.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/qgislayerservice.h"
@@ -68,6 +71,7 @@ private slots:
   void emptyStateBeforeAnyTab();
   void reselectFocusesExistingTab();
   void closableTabsRestoreEmptyState();
+  void sharedFacadeCloseReleasesOnlyOwnLasConsumer();
   void wellHeadSelectionEmitsHighlight();
   void missingExternalSourceShowsState();
   void horizonTabOffersShowOnMap();
@@ -174,6 +178,59 @@ void TestDataPreview::closableTabsRestoreEmptyState()
   auto *empty = st->preview->findChild<QLabel *>(QStringLiteral("previewEmptyLabel"));
   QVERIFY(empty);
   QVERIFY(!empty->isHidden());
+}
+
+// #973 批5：两个预览标签组件共享同一门面时，关闭一边的标签只能收口该
+// consumer 的请求——同资产同 LAS 也不能取消/作废另一边仍在等的回包。
+void TestDataPreview::sharedFacadeCloseReleasesOnlyOwnLasConsumer()
+{
+  QTemporaryDir tmp;
+  PaleoTaskService tasks; // 先于预览栈声明：析构序保持 view → doc → tasks → 临时目录
+  PaleoTaskService competingTasks;
+  auto st = makeStack(tmp.filePath(QStringLiteral("proj")));
+  QVERIFY(st != nullptr);
+  const Imported ids = importAll(*st, tmp);
+  QVERIFY(!ids.las.isEmpty());
+
+  DataPreviewTabs other;
+  other.setDocService(st->doc.get());
+  st->preview->setTaskService(&tasks);
+  other.setTaskService(&tasks);
+  QCOMPARE(st->doc->taskService(), &tasks); // 首个消费者兼容补齐执行器
+  st->preview->setTaskService(nullptr);
+  QCOMPARE(st->doc->taskService(), &tasks); // 空值不得清空共享执行器
+  other.setTaskService(&competingTasks);
+  QCOMPARE(st->doc->taskService(), &tasks); // 另一消费者不得覆盖共享执行器
+  st->preview->setTaskService(&tasks);
+  other.setTaskService(&tasks);
+
+  LasCache::shared().clearMemory(); // 防同路径条目从上个用例泄漏进内存命中
+  const int ridersBefore = LasCache::shared().ridersJoinedForTest();
+  // 冷解析固定在途足够久：close 必发生在 leader 完工前，B 必然走 rider
+  // 合并而不是「A 已完成后 B 再独立成功」的假阳性路径。
+  LasCache::shared().setColdParseHookForTest([] { QThread::msleep(500); });
+  const auto cleanup = qScopeGuard([&tasks] {
+    LasCache::shared().setColdParseHookForTest({});
+    tasks.shutdown(3000); // 断言失败早退时先排空 worker；视图/门面随后按序释放
+    LasCache::shared().clearMemory();
+  });
+
+  QSignalSpy lasReady(st->doc.get(), &PreviewDocService::lasReady);
+  st->preview->openAsset(ids.las);
+  other.openAsset(ids.las);
+  const quint64 firstTag = PreviewDocService::consumerTag(st->preview.get());
+  const quint64 otherTag = PreviewDocService::consumerTag(&other);
+  QVERIFY(st->preview->closeAssetTab(ids.las, false));
+
+  const auto deliveredTo = [&lasReady](quint64 tag) {
+    for (const auto &args : lasReady)
+      if (args.value(3).toULongLong() == tag)
+        return true;
+    return false;
+  };
+  QTRY_VERIFY_WITH_TIMEOUT(deliveredTo(otherTag), 10000);
+  QVERIFY(!deliveredTo(firstTag));
+  QVERIFY(LasCache::shared().ridersJoinedForTest() > ridersBefore);
 }
 
 void TestDataPreview::wellHeadSelectionEmitsHighlight()

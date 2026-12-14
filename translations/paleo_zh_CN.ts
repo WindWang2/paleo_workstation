@@ -10375,6 +10375,11 @@ GeoJSON 需要有效经纬度变换；Shapefile 可能截短字段。</translati
         <source>该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本</source>
         <translation>该预览有未保存的 TOP 编辑；请先在原生界面保存或放弃，再切换版本</translation>
     </message>
+    <message>
+        <location filename="../src/ui/datapreview/datapreviewtabs.cpp" line="756"/>
+        <source>预览数据服务未注入</source>
+        <translation>预览数据服务未注入</translation>
+    </message>
 </context>
 <context>
     <name>DataServiceImportWizard</name>
@@ -26914,6 +26919,28 @@ PDF：%3
         <location filename="../src/ui/paleomainwindow_vdb.cpp" line="55"/>
         <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
         <translation>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach.cpp" line="882"/>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="167"/>
+        <source>预览数据服务未注入</source>
+        <translation>预览数据服务未注入</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="169"/>
+        <source>预览数据服务未注入，数据导入与预览不可用</source>
+        <translation>预览数据服务未注入，数据导入与预览不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_data.cpp" line="415"/>
+        <location filename="../src/ui/paleomainwindow_paleomaps.cpp" line="72"/>
+        <source>预览数据服务未注入，无法导入资料</source>
+        <translation>预览数据服务未注入，无法导入资料</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_attach_validate.cpp" line="78"/>
+        <source>预览数据服务未注入，无法定位剖面资料</source>
+        <translation>预览数据服务未注入，无法定位剖面资料</translation>
     </message>
     </context>
 <context>
@@ -53245,6 +53272,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
 重新选择井，或检查 LAS 文件后重试</source>
         <translation>测井 %1 曲线加载失败：%2
 重新选择井，或检查 LAS 文件后重试</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/correlationpanel.cpp" line="316"/>
+        <source>预览数据服务未注入</source>
+        <translation>预览数据服务未注入</translation>
     </message>
 </context>
 <context>

@@ -269,6 +269,28 @@ void TestFacies::mapLocation() {
   QVERIFY(std::abs(center.y() - s.locations[0].y) < 1e-8);
   QVERIFY(link.highlight(s, {0, 3, 8}, &error));
   link.clear();
+
+  // GeoTIFF 往返会把规范 ENGCRS 退化成无 datum 的 LOCAL_CS。Paleo 命名的
+  // 这一退化序列化在定位与选区高亮两条路径都先恢复规范网格，再走原有转换；
+  // 恢复的判别不是「同为米制 engineering」直通（下面异源网格负例固化）。
+  s.grid.crs = QStringLiteral(
+      "LOCAL_CS[\"Paleo local engineering grid\",UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],"
+      "AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]");
+  canvas->setExtent(QgsRectangle(-10000, -10000, 10000, 10000));
+  error.clear();
+  QVERIFY2(link.locate(s, 0, &error), qPrintable(error));
+  const auto degradedCenter = canvas->extent().center();
+  QVERIFY(std::abs(degradedCenter.x() - s.locations[0].x) < 1e-8);
+  QVERIFY(std::abs(degradedCenter.y() - s.locations[0].y) < 1e-8);
+  QVERIFY2(link.highlight(s, {0, 3, 8}, &error), qPrintable(error));
+  link.clear();
+  s.grid.crs = QStringLiteral(
+      "LOCAL_CS[\"Paleo local engineering grid\",LOCAL_DATUM[\"unknown\",32767],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],"
+      "AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH]]");
+  error.clear();
+  QVERIFY2(link.locate(s, 0, &error), qPrintable(error));
+  link.clear();
+
   s.locations[0].hasXY = false;
   QVERIFY(!link.locate(s, 0, &error));
   QVERIFY(!error.isEmpty());
@@ -276,6 +298,20 @@ void TestFacies::mapLocation() {
   s.grid.crs = QStringLiteral("EPSG:4326");
   s.locations[0].hasXY = true;
   const auto parked = canvas->extent();
+  error.clear();
+  QVERIFY(!link.locate(s, 0, &error));
+  QVERIFY(!error.isEmpty());
+  QCOMPARE(canvas->extent(), parked);
+  error.clear();
+  QVERIFY(!link.highlight(s, {0, 3, 8}, &error));
+  QVERIFY(!error.isEmpty());
+
+  // 异源局部网格即使同为米制 Engineering 也不是 Paleo 工程网格：恢复逻辑
+  // 不得按类型+单位把它直通（constraintcrs 的同一裁决在交会定位侧固化）。
+  s.grid.crs = QStringLiteral(
+      "ENGCRS[\"Shifted metre grid\",EDATUM[\"Other engineering datum\"],CS[Cartesian,2],"
+      "AXIS[\"easting\",east,ORDER[1],LENGTHUNIT[\"metre\",1]],"
+      "AXIS[\"northing\",north,ORDER[2],LENGTHUNIT[\"metre\",1]]]");
   error.clear();
   QVERIFY(!link.locate(s, 0, &error));
   QVERIFY(!error.isEmpty());

@@ -4,6 +4,7 @@
 #include <QComboBox>
 #include <QElapsedTimer>
 #include <QGraphicsItem>
+#include <QGraphicsPixmapItem>
 #include <QPainter>
 #include <QLabel>
 #include <QLineEdit>
@@ -22,6 +23,7 @@
 #include "../src/services/previewdoc.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/datapreview/officepreviewwidget.h"
+#include "../src/ui/common/fittedimageview.h"
 #include "../src/ui/pages/datapage.h"
 #include "../src/ui/pages/entitypanel.h"
 #include "../src/ui/pages/derivationgraph.h"
@@ -72,6 +74,30 @@ class TestDerivationGraph : public QObject
     const QString path = DataCatalog::resolvedVersionPath(dir, v);
     if (!QDir().mkpath(QFileInfo(path).absolutePath())) return false;
     QImage img(24, 24, QImage::Format_RGB32); img.fill(color); return img.save(path);
+  }
+  // 未配准栅格的生产控件是 FittedImageView（QGraphicsPixmapItem 场景项），
+  // 不是 QLabel。这里按真实控件读回图像像素，验证历史版本字节确实进了预览。
+  static bool imagePreviewHasColor(QWidget *root, const QColor &color)
+  {
+    if (!root) return false;
+    // FittedImageView 是轻量 QGraphicsView 子类、未声明 Q_OBJECT；Qt6 的
+    // findChildren<T> 模板要求 T 带 Q_OBJECT。先按 QGraphicsView 枚举，再
+    // RTTI 收窄——断言对象仍是生产控件本身，不回退标签像素代理。
+    for (auto *base : root->findChildren<QGraphicsView *>())
+    {
+      auto *view = dynamic_cast<paleo::ui::FittedImageView *>(base);
+      if (!view || !view->scene())
+        continue;
+      for (QGraphicsItem *item : view->scene()->items())
+        if (auto *pixmapItem = qgraphicsitem_cast<QGraphicsPixmapItem *>(item))
+        {
+          const QImage image = pixmapItem->pixmap().toImage();
+          if (image.width() > 10 && image.height() > 10 &&
+              image.pixelColor(10, 10) == color)
+            return true;
+        }
+    }
+    return false;
   }
   static bool screenshot(QWidget *widget, const QString &name)
   {
@@ -133,16 +159,10 @@ private slots:
     QWidget *p = tabs->currentWidget(); QVERIFY(p);
     QCOMPARE(p->property("previewVersionId").toString(), raw.id);
     QCOMPARE(preview.versionIdAt(tabs->currentIndex()), raw.id);
-    bool redImage = false;
-    for (QLabel *label : p->findChildren<QLabel *>())
-      if (!label->pixmap().isNull()) redImage |= label->pixmap().toImage().pixelColor(10, 10) == QColor(220, 40, 40);
-    QVERIFY(redImage); // 历史 RAW 字节真实进预览，而不是最新版 D2。
+    QVERIFY(imagePreviewHasColor(p, QColor(220, 40, 40))); // 历史 RAW 字节真实进预览，而不是最新版 D2。
     preview.openVersion(d2.id);
     QCOMPARE(tabs->currentWidget()->property("previewVersionId").toString(), d2.id);
-    bool blueImage = false;
-    for (QLabel *label : tabs->currentWidget()->findChildren<QLabel *>())
-      if (!label->pixmap().isNull()) blueImage |= label->pixmap().toImage().pixelColor(10, 10) == QColor(40, 40, 220);
-    QVERIFY(blueImage);
+    QVERIFY(imagePreviewHasColor(tabs->currentWidget(), QColor(40, 40, 220)));
     delete view;
   }
   void realShellRestoresHistoricalVersionOnReselection()
@@ -161,9 +181,15 @@ private slots:
       EntityAssetLink link; link.assetId = id; link.entityId = entity.id; link.entityType = entity.entityType;
       link.role = QStringLiteral("other"); QVERIFY(cat->addLink(link));
     }
+    PreviewDocService shellDoc(&import); // #973 批5：测试组装点显式持有预览门面
     PaleoMainWindow window(nullptr, nullptr, nullptr, nullptr, nullptr);
+    window.setSharedServices(&shellDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &import);
-    // 起始页隐藏右栏「数据属性」dock；真实流程在工程打开后才进工作区并恢复它。
+    // 起始页隐藏右栏「数据属性」dock；真实工程流程由布局恢复记下用户意愿。
+    // 本用例绕过完整工程打开链，显式建模这一恢复结果，否则页面策略只会
+    // 如实保持用户「不想看」的初始状态。
+    if (auto *right = window.findChild<PaleoDockWidget *>(QStringLiteral("pagePanelDock")))
+      right->setUserWantsVisible(true);
     window.onProjectOpened();
     window.show(); // #424 起血缘只在面板可见时经任务中心后台查询，下列断言均等待图就绪。
     { auto *entityPanel = window.findChild<EntityPanel *>(); QVERIFY(entityPanel); QTRY_VERIFY(entityPanel->isVisible()); }
@@ -185,11 +211,19 @@ private slots:
     QTRY_VERIFY(item(graph, d1.id) && item(graph, d1.id)->toolTip().contains(refreshedReason));
     preview->openAsset(QStringLiteral("other"));
     QCOMPARE(page->property("paleo.page.entityId").toString(), QStringLiteral("other-well"));
-    auto *tabs = preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs")); QVERIFY(tabs);
+    // W4 后真实壳的预览页登记进中央文档条，DataPreviewTabs 自带的
+    // QTabWidget 不再是用户可见标签模型（其 currentIndex 与文档顺序无
+    // 关）。按对外的文档顺序定位，再走高层重选路径聚焦既有页——该路径必须
+    // 保留用户已选的历史 RAW 版本，而不是回退 currentVersion。
+    int rawTab = -1;
     for (int i = 0; i < preview->tabCount(); ++i)
-      if (preview->assetIdAt(i) == QStringLiteral("a")) tabs->setCurrentIndex(i);
-    QCOMPARE(preview->versionIdAt(tabs->currentIndex()), raw.id);
-    QCOMPARE(page->property("paleo.page.entityId").toString(), QStringLiteral("a-well"));
+      if (preview->assetIdAt(i) == QStringLiteral("a"))
+        rawTab = i;
+    QVERIFY(rawTab >= 0);
+    preview->openAsset(QStringLiteral("a"));
+    QTRY_COMPARE(preview->currentAssetKey(), QStringLiteral("a"));
+    QCOMPARE(preview->versionIdAt(rawTab), raw.id);
+    QTRY_COMPARE(page->property("paleo.page.entityId").toString(), QStringLiteral("a-well"));
     QTRY_VERIFY(item(graph, raw.id)); QCOMPARE(item(graph, raw.id)->scenePos().x(), 0.0);
     PreviewDocService doc(&import);
     auto *transient = new EntityPanel; transient->setDocService(&doc); transient->setContext(QString(), QStringLiteral("a"));

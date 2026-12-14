@@ -8,6 +8,7 @@
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
+#include "../src/services/previewdoc.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/workflow/mapversioncontroller.h"
 
@@ -32,6 +33,7 @@ class TestStaleness : public QObject
     std::unique_ptr<QgisLayerService> layerSvc;
     std::unique_ptr<PaleoProjectStore> store;
     std::unique_ptr<DataImportService> importSvc;
+    std::unique_ptr<PreviewDocService> doc; // #973 批5：测试组装点显式持有门面
     std::unique_ptr<DataPreviewTabs> preview;
     DataCatalog *cat = nullptr;
   };
@@ -60,8 +62,9 @@ class TestStaleness : public QObject
                      });
     s->importSvc->setProjectDir(projectDir);
     s->cat = s->importSvc->catalog();
+    s->doc = std::make_unique<PreviewDocService>(s->importSvc.get());
     s->preview = std::make_unique<DataPreviewTabs>();
-    s->preview->setImportService(s->importSvc.get());
+    s->preview->setDocService(s->doc.get());
     return s;
   }
 

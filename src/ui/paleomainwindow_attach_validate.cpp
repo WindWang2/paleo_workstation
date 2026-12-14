@@ -73,6 +73,11 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
                 return;
               const double timeMs =
                   payload.value(QStringLiteral("time_ms"), -1.0).toDouble();
+              if (!m_previewDoc || !m_previewDoc->catalog())
+              {
+                statusBar()->showMessage(tr("预览数据服务未注入，无法定位剖面资料"), 8000);
+                return;
+              }
               DataCatalog *cat = m_previewDoc->catalog();
               QSet<QString> candidates;
               const QString requested = payload.value(QStringLiteral("asset_id")).toString();

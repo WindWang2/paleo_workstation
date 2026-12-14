@@ -225,9 +225,10 @@ void TestUiBlocking::wellLogPreviewBuildsHeaderOnlyWhileParsingInPool()
   const QString assetId = st->importSvc->importProjectFile(las, &err);
   QVERIFY2(!assetId.isEmpty(), qPrintable(err));
 
-  DataPreviewTabs tabs;
-  tabs.setImportService(st->importSvc.get());
   PaleoTaskService taskSvc;
+  PreviewDocService doc(st->importSvc.get());
+  DataPreviewTabs tabs; // 析构序保持 tabs → doc → taskSvc（共享门面非拥有纪律）
+  tabs.setDocService(&doc);
   tabs.setTaskService(&taskSvc);
 
   // 冷启动吸收：buildMs 曾含进程级一次性开销（首个页控件/theme tokens/

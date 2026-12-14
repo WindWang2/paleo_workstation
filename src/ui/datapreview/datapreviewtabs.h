@@ -8,12 +8,10 @@
 #include <QVector>
 #include <QWidget>
 #include <functional>
-#include <memory>
 
 #include "../../catalog/catalogquery.h"  // #977：预览读路径只持查询能力
 #include "../../services/previewdoc.h"   // 数据页预览的唯一数据门面（W1）
 
-class DataImportService;
 class PaleoTaskService;
 class DataCatalog;
 class QHBoxLayout;
@@ -62,11 +60,9 @@ class DataPreviewTabs : public QWidget
     // visibilityChanged / 显示成功时调用；on=true 按钮写「已在地图上」。
     void setHorizonOnMap(const QString &layerId, bool on);
 
-    // 服务绑定（mainwindow 接线处调用；为空时 openAsset 显示空态）。
-    // setImportService 自建门面（测试/小环境）；setDocService 挂壳共享的
-    // 门面实例（壳持有一个 PreviewDocService，页属性与本组件共用同一份
-    // 读者缓存/SHA 已验集）。
-    void setImportService(DataImportService *svc);
+    // 服务绑定（mainwindow 接线处调用；为空时 openAsset 显示明确失败态）。
+    // #973 批5：只接受组装根/测试组装点显式持有的非拥有门面；本组件不再
+    // 从 DataImportService 自建兜底，页属性与本组件共用同一份读者缓存/SHA 已验集。
     void setDocService(PreviewDocService *doc);
     void setProject(QgsProject *project);
     void setDetailsHost(QWidget *host);
@@ -330,8 +326,10 @@ class DataPreviewTabs : public QWidget
     void addSiblingOverlayLayer(PreviewMapPage *page, const QString &sibAssetId,
                                 const QString &sibName, QWidget *owner);
 
-    // 挂接门面（私有）：setImportService/setDocService 共用入口。
+    // 挂接门面（私有）：setDocService 的接线入口（重复注入先摘旧接线）。
     void attachDoc(PreviewDocService *doc);
+    // #973 批5：析构/换绑共享门面前，只 release 本消费者提交过的资产请求键。
+    void releaseDocRequestKeys();
 
     // ---- I4 typed 导航内部（datapreviewtabs_navigation.cpp）----
     // 同步严格打开（外链 SHA 已过闸的前提下）：固定版本 + 指定井 + 事实
@@ -394,12 +392,11 @@ class DataPreviewTabs : public QWidget
     void unregisterTiledTarget(QWidget *canvas);
 
   // 视图侧持有的数据门面：一切解析/解码/SHA/PDF 编排都经它（W1 下沉）。
-  PreviewDocService *m_doc = nullptr;             // 挂接的门面（非持有）
-  std::unique_ptr<PreviewDocService> m_docOwned;  // setImportService 自建时持有
+  PreviewDocService *m_doc = nullptr;             // 挂接的门面（非持有，组装根拥有）
   PaleoTaskService *m_taskSvc = nullptr; // 仅记忆接线顺序，真用走 m_doc
   QPointer<QgsProject> m_project;
   // 「过时」徽标刷新接线（B 包 staleness-lite）：当前服务 catalog 的
-  // changed() → 重算已开标签标题。换绑服务时先断开（见 setImportService）。
+  // changed() → 重算已开标签标题。换绑服务时先断开（见 setDocService/attachDoc）。
   CatalogQuery m_catalogForTitles;
   QTabWidget *m_tabs = nullptr;
     QLabel *m_emptyLabel = nullptr;

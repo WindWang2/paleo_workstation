@@ -68,6 +68,10 @@ void PaleoMainWindow::attachPaleomapLibrary(DataPage *page) {
   });
   connect(page, &DataPage::importRequested, this, [this](const QString &kind) {
     if (kind != "paleomap" && kind != "paleomap_folder") return;
+    if (!m_previewDoc || !m_previewDoc->catalog()) {
+      statusBar()->showMessage(tr("预览数据服务未注入，无法导入资料"), 8000);
+      return;
+    }
     if (!m_projectSvc || m_projectSvc->projectPath().isEmpty() || isProjectReadOnly() || m_projectSvc->isOpening()) return;
     const auto session = m_projectSvc->sessionId();
     ImportSourceDialog source(kind, this);

@@ -12,7 +12,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
+#include <QPushButton>
 #include <QScopeGuard>
+#include <QStatusBar>
 #include <QSemaphore>
 #include <QTemporaryDir>
 #include <QTextStream>
@@ -24,10 +26,14 @@
 #include "../src/linkage/selectioncontext.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/petrophyscomputeservice.h"
+#include "../src/services/previewdoc.h"
 #include "../src/ui/correlation/curvebrowser.h"
 #include "../src/ui/correlation/petrophyspanel.h"
 #include "../src/ui/correlationpanel.h"
+#include "../src/ui/pages/datapage.h"
+#include "../src/ui/pages/validatepage.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/workflow/workflows.h"
 
 using paleo::petrophys::PetroPhysTaskService;
 using Formula = PetroPhysTaskService::Formula;
@@ -157,9 +163,10 @@ private slots:
 
     PaleoTaskService taskSvc;
     PetroPhysTaskService petroSvc(&taskSvc, nullptr);
+    PreviewDocService previewDoc(&svc); // #973 批5：测试组装点显式持有共享预览门面
     SelectionContext selection;
     PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
-    win.setSharedServices(nullptr, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
+    win.setSharedServices(&previewDoc, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
     win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
 
@@ -170,6 +177,9 @@ private slots:
     auto *petroPanel =
         win.findChild<paleo::petrophys::PetroPhysPanel *>(QStringLiteral("petrophysPanel"));
     QVERIFY(corrPanel && petroPanel);
+    QCOMPARE(corrPanel->docService(), &previewDoc); // #973 批5：连井与预览共用测试组装门面
+    QVERIFY2(!win.findChild<PreviewDocService *>(),
+             "预览门面不得挂窗下（视图不持有业务对象）");
     QCOMPARE(corrPanel->wellCount(), 1);
     QCOMPARE(corrPanel->wellAt(0), assetId);
 
@@ -195,6 +205,65 @@ private slots:
           !dv.parentVersionIds.isEmpty())
         derived = true;
     QVERIFY2(derived, "测井产物应登记 DERIVED 版本（父版本 = 源 RAW 版本）");
+  }
+
+  // #973 批5：预览门面未注入但给了导入服务时，窗口不得回到旧 UI 兜底构造；
+  // 导入门禁用并给出装配原因，程序式 importRequested 也在状态栏明确失败。
+  void missingPreviewDocLeavesImportExplicitlyDisabled()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    DataImportService svc(nullptr, nullptr);
+    svc.setProjectDir(dir.path());
+    PaleoTaskService taskSvc;
+    SelectionContext selection;
+    ValidationWorkflow validationWf(nullptr, nullptr);
+    PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
+    win.attachWorkflows(nullptr, nullptr, nullptr, &validationWf, &svc, nullptr, nullptr,
+                        nullptr, nullptr, nullptr, &taskSvc);
+
+    auto *dataPage = win.findChild<DataPage *>();
+    auto *corrPanel = win.findChild<WellCorrelationPanel *>(QStringLiteral("correlationPanel"));
+    QVERIFY(dataPage);
+    QVERIFY(corrPanel);
+    QVERIFY(corrPanel->docService() == nullptr);
+    QVERIFY2(!win.findChild<PreviewDocService *>(),
+             "未注入触发后视图仍不得自建预览门面");
+    auto *importFiles = dataPage->findChild<QPushButton *>(QStringLiteral("importFiles"));
+    QVERIFY(importFiles);
+    QVERIFY2(!importFiles->isEnabled(), "预览门面未注入时导入口必须禁用");
+    QVERIFY2(importFiles->toolTip().contains(QStringLiteral("预览数据服务未注入")),
+             qPrintable(importFiles->toolTip()));
+    // 编图输出也登记在同一中央工程/数据门：即使小环境没有 ToolAvailabilityService，
+    // 预览门面缺席这类装配硬约束仍不得被当成「无全局门 = 放开」。
+    for (const char *name : {"saveVersionButton", "exportPdfButton", "openDesignerButton"})
+    {
+      auto *button = win.findChild<QPushButton *>(QString::fromLatin1(name));
+      QVERIFY2(button, name);
+      QVERIFY2(!button->isEnabled(),
+               qPrintable(QStringLiteral("%1 必须随预览门面缺席禁用").arg(QLatin1String(name))));
+      QVERIFY2(button->toolTip().contains(QStringLiteral("预览数据服务未注入")),
+               qPrintable(button->toolTip()));
+    }
+
+    win.statusBar()->clearMessage();
+    emit dataPage->importRequested(QStringLiteral("well_log"));
+    QVERIFY2(win.statusBar()->currentMessage().contains(QStringLiteral("预览数据服务未注入")),
+             qPrintable(win.statusBar()->currentMessage()));
+
+    // 古地理导入与验证页剖面定位是同一条装配缺陷的另两个程序式入口：
+    // 不得因绕过普通 importRequested 分支而静默返回。
+    win.statusBar()->clearMessage();
+    emit dataPage->importRequested(QStringLiteral("paleomap"));
+    QVERIFY2(win.statusBar()->currentMessage().contains(QStringLiteral("预览数据服务未注入")),
+             qPrintable(win.statusBar()->currentMessage()));
+
+    auto *validatePage = win.findChild<ValidatePage *>();
+    QVERIFY(validatePage);
+    win.statusBar()->clearMessage();
+    emit validatePage->seismicSectionRequested({{QStringLiteral("inline"), 100}});
+    QVERIFY2(win.statusBar()->currentMessage().contains(QStringLiteral("预览数据服务未注入")),
+             qPrintable(win.statusBar()->currentMessage()));
   }
 
   // #973：窗口不再自建批任务服务——给了任务服务但没注入批任务服务时，测井计算
@@ -237,8 +306,9 @@ private slots:
     PetroPhysTaskService petroSvc(&taskSvc, nullptr);
     {
       SelectionContext selection;
+      PreviewDocService previewDoc(&svc); // #973 批5：测试组装点显式持有共享预览门面
       PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
-      win.setSharedServices(nullptr, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
+      win.setSharedServices(&previewDoc, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc, nullptr, nullptr, nullptr,
                           nullptr, nullptr, &taskSvc);
       win.refreshCorrelationWells();

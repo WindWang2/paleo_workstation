@@ -154,183 +154,82 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
   // milestone — full parameter dialogs are per-panel follow-up work.
   if (importSvc && dataPage)
   {
-    // §3/§4 数据契约接线：数据页绑定导入服务，资产表跟 catalog 走，
+    // §3/§4 数据契约接线：数据页绑定预览门面，资产表跟 catalog 走，
     // 列表选中在中央预览标签（地图下方分栏）打开（确认入库后才开标签）。
+    // 动态属性名是 W1 前遗留的内部装配钩子；载荷已是 PreviewDocService（见 DataPage 注释），
+    // 本批保留键名避免无行为收益的大面积测试 churn。
     dataPage->setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(m_previewDoc));
-    const auto refreshCatalog = connectCatalogRefresh(m_previewDoc->catalog(), m_projectSvc, dataPage,
-                                                     [this] { syncSeismicVolumeToDocks(false); });
-    dataPage->refreshAssetTable();
-    syncSeismicVolumeToDocks(false);
-    // B2（wave/deepen-perf）：导入队列生产 runner（GAPS G-2.3 收口）——串行
-    // 驱动 + loud 任务池逐文件导入 + 取消/重试状态机。面板持有 runner 闭包
-    //（shared_ptr Hub 续命，GUI 线程投递），适配器本体随本栈析构不悬空。
-    if (taskSvc && dataPage->listPanel())
-    {
-      paleo::dataops::FolderImportQueueAdapter importRunner(m_previewDoc, taskSvc);
-      importRunner.attach(dataPage->listPanel()->importQueuePanel());
-    }
-    // D6 地图→表联动：画布上拾取的实体（WellMapLink → ctx）→ 资产表选中
-    // 其已决关联的行；选中走同一条 assetActivated → 预览照开。
-    if (m_selection)
-      connect(m_selection, &SelectionContext::selectionChanged, dataPage,
-              [dataPage](const QStringList &ids, const QString &origin) {
-                if (origin != QLatin1String("datapreview") && origin != QLatin1String("datatree"))
-                  dataPage->selectAssetsForEntities(ids);
-              });
-
-    // ---- T20 余项：catalogOpenFailed 的状态栏露出 ----
-    // 常驻红胶囊（DESIGN.md error token）写打开失败原因；恢复（工程重开且
-    // catalog 打开成功）前，数据页的导入类动作保持禁用——失败的 catalog 拒
-    // 绝写入，导入必然失败，不给用户一个假入口。
-    auto *catalogError =
-        PaleoTheme::capsuleLabel(QString(), PaleoTheme::CapsuleKind::Error, this);
-    catalogError->setObjectName(QStringLiteral("statusCatalogError"));
-    catalogError->hide();
-    statusBar()->addPermanentWidget(catalogError);
-    // #481 P2-4：与 attach.cpp 的 applyProjectGate 同一套 tooltip 存还纪律
-    //（门态存 paleoGateSavedTip、开门还原），且开门与工程门取与——目录禁令
-    // 解除≠全局门放开，谁的禁令用谁的理由（旧实现开门清空原 tooltip、不
-    // 看工程门就 enable）。
-    const auto setImportsEnabled = [this](bool enabled) { setImportToolsEnabled(enabled); };
-    connect(m_previewDoc, &PreviewDocService::catalogOpenFailed, this,
-            [catalogError, setImportsEnabled](const QString &error) {
-              catalogError->setText(tr("数据目录打开失败：%1").arg(error));
-              catalogError->show();
-              setImportsEnabled(false);
-            });
-    // 恢复：projectOpened 后（AppContext 已同步重设 projectDir）错误清空 →
-    // 收告警、放开导入。
-    if (m_projectSvc)
-      connect(m_projectSvc, &QgisProjectService::projectOpened, this,
-              [this, catalogError, setImportsEnabled, refreshCatalog](const QString &) {
-                if (m_previewTabs && m_projectSvc)
-                  m_previewTabs->setProject(m_projectSvc->project());
-                if (m_previewDoc->catalogOpenError().isEmpty())
-                {
-                  catalogError->hide();
-                  setImportsEnabled(true);
-                }
-                else
-                  setImportsEnabled(false); // 换了个工程仍然失败 → 保持禁用
-                refreshCatalog();
-              });
     DataPreviewTabs *preview = m_previewTabs;
-    if (preview)
+    if (!m_previewDoc)
     {
-      preview->setDocService(m_previewDoc); connect(dataPage->listPanel(), &DataListPanel::assetAssociationChanged, preview, &DataPreviewTabs::refreshAssetAssociations);
-      preview->setTaskService(taskSvc); // D1：剖面索引/解码异步化（nullptr 时保持同步）
-      const auto openGraph = [this](const QString &asset, const QString &version) {
-        openDataGraph(asset, version);
-      };
-      connect(dataPage, &DataPage::graphRequested, this, openGraph);
-      connect(dataPage, &DataPage::entityGraphRequested, this,
-              [this](const QString &entity, const QString &asset, const QString &version) { openDataGraph(asset, version, entity); });
-      connect(preview, &DataPreviewTabs::graphRequested, this, openGraph);
-      connect(dataPage->graphPage(), &DataGraphPage::taskCenterRequested,
-              this, &PaleoMainWindow::openTaskCenter);
-      connect(dataPage->graphPage(), &DataGraphPage::managementRequested, this,
-              [this, dataPage](const QString &action, const QString &asset, const QString &version) {
-        auto *list = dataPage->listPanel();
-        if (!asset.isEmpty()) {
-          if (!m_previewDoc || m_previewDoc->catalog()->assetById(asset).id.isEmpty()) return;
-          dataPage->selectAsset(asset);
-          if (!version.isEmpty()) dataPage->focusVersion(asset, version);
-          if (list->currentAssetSelection() != QSet<QString>{asset}) {
-            statusBar()->showMessage(tr("所选资料已移入回收清单，无法执行文件操作"), 8000); return;
-          }
-        }
-        if (action == "health") list->showHealthCheck();
-        else if (action == "recycle") list->showRecycleBin();
-        else if (action == "imports") list->showImportLedger();
-        else if (action == "storage") list->showStorageGovernance();
-        else if (!asset.isEmpty() && action == "versions") list->showVersionTable();
-        else if (!asset.isEmpty() && action == "role") list->editRoleForSelection();
-        else if (!asset.isEmpty() && action == "tag") list->batchAddTag();
-        else if (!asset.isEmpty() && action == "remove") list->batchRemoveSoft();
-      });
-      attachProjectDashboard(dataPage, preview);
-      // D11 临时配准：GeoJSON 标签手工仿射 → DERIVED + 水印图层（#973 批3：编排归组装根注入）。
-      connect(preview, &DataPreviewTabs::provisionalRegistrationRequested, this,
-              [this](const QString &assetId, const QVariantMap &params) {
-                applyProvisionalRegistration(assetId, params);
-              });
-      connect(dataPage, &DataPage::versionActivated, preview, &DataPreviewTabs::openVersion);
-      connect(preview, &DataPreviewTabs::versionContextChanged, dataPage, &DataPage::focusVersion);
-      connect(dataPage, &DataPage::assetActivated, preview, &DataPreviewTabs::openAsset);
-      connect(dataPage, &DataPage::assetActivated, dataPage,
-              [preview, dataPage](const QString &assetId) {
-                dataPage->selectAsset(assetId);
-                // 已有预览可能保留历史版本；列表重选不能用 latest 覆盖它。
-                if (preview->currentAssetKey() == assetId)
-                {
-                  const QString vid = preview->currentVersionId();
-                  if (!vid.isEmpty()) dataPage->focusVersion(assetId, vid);
-                }
-              });
-      connect(dataPage, &DataPage::assetWellActivated, preview, &DataPreviewTabs::openAssetForWell);
-      connect(dataPage, &DataPage::modelWellChartRequested, preview, &DataPreviewTabs::openModelWell);
-      connect(dataPage, &DataPage::seismicLineActivated, preview,
-              [preview](const QString &aid, const QString &mode) {
-                preview->openSeismicLine(aid, mode, 0, 0.0);
-              });
-
-      connect(preview, &DataPreviewTabs::requestShowOnMainCanvas, this, [this]() {
-        if (m_workspaceStack)
-          m_workspaceStack->setCurrentIndex(0);
-      });
-      connectPreviewContext(dataPage, preview);
-      // well_head 预览 / 井树选中 → 地图高亮该井（§4；Direction B 经 SelectionContext）。
-      if (m_selection)
+      // #973 批5：门面只能经组装根注入。缺席时禁用导入门并让预览/导入调用
+      // 走到明确失败，不再在窗口或标签内隐式自建兜底。
+      const QString reason = tr("预览数据服务未注入");
+      dataPage->setImportToolsEnabled(false, reason);
+      statusBar()->showMessage(tr("预览数据服务未注入，数据导入与预览不可用"), 10000);
+    }
+    else
+    {
+      const auto refreshCatalog = connectCatalogRefresh(m_previewDoc->catalog(), m_projectSvc, dataPage,
+                                                       [this] { syncSeismicVolumeToDocks(false); });
+      dataPage->refreshAssetTable();
+      syncSeismicVolumeToDocks(false);
+      // B2（wave/deepen-perf）：导入队列生产 runner（GAPS G-2.3 收口）——串行
+      // 驱动 + loud 任务池逐文件导入 + 取消/重试状态机。面板持有 runner 闭包
+      //（shared_ptr Hub 续命，GUI 线程投递），适配器本体随本栈析构不悬空。
+      if (taskSvc && dataPage->listPanel())
       {
-        connect(dataPage, &DataPage::wellSelected, this,
-                [this](const QString &wellEntityId) {
-                  m_selection->setSelection({wellEntityId}, QStringLiteral("datatree"));
-                });
-        connect(preview, &DataPreviewTabs::wellSelected, this,
-                [this, dataPage](const QString &wellEntityId) {
-                  dataPage->focusWell(wellEntityId); m_selection->setSelection({wellEntityId}, QStringLiteral("datapreview"));
-                });
+        paleo::dataops::FolderImportQueueAdapter importRunner(m_previewDoc, taskSvc);
+        importRunner.attach(dataPage->listPanel()->importQueuePanel());
       }
-      // horizon 预览「在地图上显示」（§4/T29 双向同步）：实例化派生栅格 →
-      // 缩放到该图层 → 闪烁定位 ~400ms → 勾上图层树节点 → 按钮置「已在
-      // 地图上」；图层树里取消勾选时按钮态跟随（node visibilityChanged，
-      // QGIS 4：可见性归图层树管，不在 QgsMapLayer 上）。
-      if (m_layerSvc)
-        connect(preview, &DataPreviewTabs::showHorizonOnMapRequested, this,
-                [this, preview](const QString &layerId) {
-                  QString err;
-                  QgsMapLayer *layer = m_layerSvc->instantiate(layerId, &err);
-                  if (!layer)
-                  {
-                    QgsMessageLog::logMessage(tr("在地图上显示失败：%1").arg(err),
-                                              QStringLiteral("Paleo"), Qgis::Critical);
-                    return;
-                  }
-                  if (m_canvasCtl)
-                  {
-                    m_canvasCtl->zoomToLayer(layerId);
-                    flashHorizonLayer(layer);
-                  }
-                  QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
-                  QgsLayerTree *treeRoot = proj ? proj->layerTreeRoot() : nullptr;
-                  if (QgsLayerTreeLayer *node =
-                          treeRoot ? treeRoot->findLayer(layer->id()) : nullptr)
-                  {
-                    node->setItemVisibilityChecked(true); // 显示意图（可能已在）
-                    // 重复点击同一图层不叠加 connect：节点属性作去重标记
-                    // （UniqueConnection 只支持成员函数槽，lambda 不可用）。
-                    if (!node->property("paleo.visSync").toBool())
-                    {
-                      node->setProperty("paleo.visSync", true);
-                      connect(node, &QgsLayerTreeNode::visibilityChanged, preview,
-                              [preview, layerId](QgsLayerTreeNode *n) {
-                                preview->setHorizonOnMap(
-                                    layerId, n->itemVisibilityChecked());
-                              });
-                    }
-                  }
-                  preview->setHorizonOnMap(layerId, true);
+      // D6 地图→表联动：画布上拾取的实体（WellMapLink → ctx）→ 资产表选中
+      // 其已决关联的行；选中走同一条 assetActivated → 预览照开。
+      if (m_selection)
+        connect(m_selection, &SelectionContext::selectionChanged, dataPage,
+                [dataPage](const QStringList &ids, const QString &origin) {
+                  if (origin != QLatin1String("datapreview") && origin != QLatin1String("datatree"))
+                    dataPage->selectAssetsForEntities(ids);
                 });
+
+      // ---- T20 余项：catalogOpenFailed 的状态栏露出 ----
+      // 常驻红胶囊（DESIGN.md error token）写打开失败原因；恢复（工程重开且
+      // catalog 打开成功）前，数据页的导入类动作保持禁用——失败的 catalog 拒
+      // 绝写入，导入必然失败，不给用户一个假入口。
+      auto *catalogError =
+          PaleoTheme::capsuleLabel(QString(), PaleoTheme::CapsuleKind::Error, this);
+      catalogError->setObjectName(QStringLiteral("statusCatalogError"));
+      catalogError->hide();
+      statusBar()->addPermanentWidget(catalogError);
+      // #481 P2-4：与 attach.cpp 的 applyProjectImportGate 同一套 tooltip 存还纪律
+      //（门态存 paleoGateSavedTip、开门还原），且开门与工程门取与——目录禁令
+      // 解除≠全局门放开，谁的禁令用谁的理由（旧实现开门清空原 tooltip、不
+      // 看工程门就 enable）。
+      const auto setImportsEnabled = [this](bool enabled) { setImportToolsEnabled(enabled); };
+      connect(m_previewDoc, &PreviewDocService::catalogOpenFailed, this,
+              [this, catalogError, setImportsEnabled](const QString &error) {
+                catalogError->setText(tr("数据目录打开失败：%1").arg(error));
+                catalogError->show();
+                setImportsEnabled(false);
+                applyProjectImportGate(); // catalogOpenFailed 不经 availabilityChanged：ribbon/编图门同步收禁
+              });
+      // 恢复：projectOpened 后（AppContext 已同步重设 projectDir）错误清空 →
+      // 收告警、放开导入。
+      if (m_projectSvc)
+        connect(m_projectSvc, &QgisProjectService::projectOpened, this,
+                [this, catalogError, setImportsEnabled, refreshCatalog](const QString &) {
+                  if (m_previewTabs && m_projectSvc)
+                    m_previewTabs->setProject(m_projectSvc->project());
+                  if (m_previewDoc->catalogOpenError().isEmpty())
+                  {
+                    catalogError->hide();
+                    setImportsEnabled(true);
+                  }
+                  else
+                    setImportsEnabled(false); // 换了个工程仍然失败 → 保持禁用
+                  applyProjectImportGate(); // 工程门状态不变时不会有 availabilityChanged；恢复/仍失败都在此重算
+                  refreshCatalog();
+                });
+      wireDataPreviewInteractions(dataPage, preview);
     }
     wireDataImportRequests(dataPage, importSvc, preview);
   }
@@ -338,8 +237,8 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     // preview tabs (§4: the preview tab opens only after the import is
     // confirmed; 地震预览不再走底栏面板，预览壳直接按资产渲染测线控件)。
     DataPreviewTabs *previewForImport = m_previewTabs;
-    // m_previewDoc 只在上方 importSvc 分支里创建；无导入服务的壳在此处
-    // connect(nullptr)——产生空连接告警且接线静默失效，一并挪进守卫。
+    // m_previewDoc 只能由组装根注入；未注入/无导入服务的壳在此处保持空连接
+    // 守卫，不隐式自建门面。
     if (m_previewDoc)
       connect(m_previewDoc, &PreviewDocService::assetImported, this,
               [this, corrPanel, previewForImport](const QString &kind, const QString &assetId, const QString &) {
@@ -351,6 +250,128 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
                 if (corrPanel && kind == QLatin1String("well_log"))
                   refreshCorrelationWells();
               });
+}
+
+void PaleoMainWindow::wireDataPreviewInteractions(DataPage *dataPage, DataPreviewTabs *preview)
+{
+  if (!preview)
+    return;
+  preview->setDocService(m_previewDoc);
+  connect(dataPage->listPanel(), &DataListPanel::assetAssociationChanged,
+          preview, &DataPreviewTabs::refreshAssetAssociations);
+  preview->setTaskService(m_taskSvc); // D1：剖面索引/解码异步化（nullptr 时保持同步）
+  const auto openGraph = [this](const QString &asset, const QString &version) {
+    openDataGraph(asset, version);
+  };
+  connect(dataPage, &DataPage::graphRequested, this, openGraph);
+  connect(dataPage, &DataPage::entityGraphRequested, this,
+          [this](const QString &entity, const QString &asset, const QString &version) { openDataGraph(asset, version, entity); });
+  connect(preview, &DataPreviewTabs::graphRequested, this, openGraph);
+  connect(dataPage->graphPage(), &DataGraphPage::taskCenterRequested,
+          this, &PaleoMainWindow::openTaskCenter);
+  connect(dataPage->graphPage(), &DataGraphPage::managementRequested, this,
+          [this, dataPage](const QString &action, const QString &asset, const QString &version) {
+    auto *list = dataPage->listPanel();
+    if (!asset.isEmpty()) {
+      if (!m_previewDoc || m_previewDoc->catalog()->assetById(asset).id.isEmpty()) return;
+      dataPage->selectAsset(asset);
+      if (!version.isEmpty()) dataPage->focusVersion(asset, version);
+      if (list->currentAssetSelection() != QSet<QString>{asset}) {
+        statusBar()->showMessage(tr("所选资料已移入回收清单，无法执行文件操作"), 8000); return;
+      }
+    }
+    if (action == "health") list->showHealthCheck();
+    else if (action == "recycle") list->showRecycleBin();
+    else if (action == "imports") list->showImportLedger();
+    else if (action == "storage") list->showStorageGovernance();
+    else if (!asset.isEmpty() && action == "versions") list->showVersionTable();
+    else if (!asset.isEmpty() && action == "role") list->editRoleForSelection();
+    else if (!asset.isEmpty() && action == "tag") list->batchAddTag();
+    else if (!asset.isEmpty() && action == "remove") list->batchRemoveSoft();
+  });
+  attachProjectDashboard(dataPage, preview);
+  // D11 临时配准：GeoJSON 标签手工仿射 → DERIVED + 水印图层（#973 批3：编排归组装根注入）。
+  connect(preview, &DataPreviewTabs::provisionalRegistrationRequested, this,
+          [this](const QString &assetId, const QVariantMap &params) {
+            applyProvisionalRegistration(assetId, params);
+          });
+  connect(dataPage, &DataPage::versionActivated, preview, &DataPreviewTabs::openVersion);
+  connect(preview, &DataPreviewTabs::versionContextChanged, dataPage, &DataPage::focusVersion);
+  connect(dataPage, &DataPage::assetActivated, preview, &DataPreviewTabs::openAsset);
+  connect(dataPage, &DataPage::assetActivated, dataPage,
+          [preview, dataPage](const QString &assetId) {
+            dataPage->selectAsset(assetId);
+            // 已有预览可能保留历史版本；列表重选不能用 latest 覆盖它。
+            if (preview->currentAssetKey() == assetId)
+            {
+              const QString vid = preview->currentVersionId();
+              if (!vid.isEmpty()) dataPage->focusVersion(assetId, vid);
+            }
+          });
+  connect(dataPage, &DataPage::assetWellActivated, preview, &DataPreviewTabs::openAssetForWell);
+  connect(dataPage, &DataPage::modelWellChartRequested, preview, &DataPreviewTabs::openModelWell);
+  connect(dataPage, &DataPage::seismicLineActivated, preview,
+          [preview](const QString &aid, const QString &mode) {
+            preview->openSeismicLine(aid, mode, 0, 0.0);
+          });
+
+  connect(preview, &DataPreviewTabs::requestShowOnMainCanvas, this, [this]() {
+    if (m_workspaceStack)
+      m_workspaceStack->setCurrentIndex(0);
+  });
+  connectPreviewContext(dataPage, preview);
+  // well_head 预览 / 井树选中 → 地图高亮该井（§4；Direction B 经 SelectionContext）。
+  if (m_selection)
+  {
+    connect(dataPage, &DataPage::wellSelected, this,
+            [this](const QString &wellEntityId) {
+              m_selection->setSelection({wellEntityId}, QStringLiteral("datatree"));
+            });
+    connect(preview, &DataPreviewTabs::wellSelected, this,
+            [this, dataPage](const QString &wellEntityId) {
+              dataPage->focusWell(wellEntityId); m_selection->setSelection({wellEntityId}, QStringLiteral("datapreview"));
+            });
+  }
+  // horizon 预览「在地图上显示」（§4/T29 双向同步）：实例化派生栅格 →
+  // 缩放到该图层 → 闪烁定位 ~400ms → 勾上图层树节点 → 按钮置「已在
+  // 地图上」；图层树里取消勾选时按钮态跟随（node visibilityChanged，
+  // QGIS 4：可见性归图层树管，不在 QgsMapLayer 上）。
+  if (m_layerSvc)
+    connect(preview, &DataPreviewTabs::showHorizonOnMapRequested, this,
+            [this, preview](const QString &layerId) {
+              QString err;
+              QgsMapLayer *layer = m_layerSvc->instantiate(layerId, &err);
+              if (!layer)
+              {
+                QgsMessageLog::logMessage(tr("在地图上显示失败：%1").arg(err),
+                                          QStringLiteral("Paleo"), Qgis::Critical);
+                return;
+              }
+              if (m_canvasCtl)
+              {
+                m_canvasCtl->zoomToLayer(layerId);
+                flashHorizonLayer(layer);
+              }
+              QgsProject *proj = m_projectSvc ? m_projectSvc->project() : nullptr;
+              QgsLayerTree *treeRoot = proj ? proj->layerTreeRoot() : nullptr;
+              if (QgsLayerTreeLayer *node =
+                      treeRoot ? treeRoot->findLayer(layer->id()) : nullptr)
+              {
+                node->setItemVisibilityChecked(true); // 显示意图（可能已在）
+                // 重复点击同一图层不叠加 connect：节点属性作去重标记
+                // （UniqueConnection 只支持成员函数槽，lambda 不可用）。
+                if (!node->property("paleo.visSync").toBool())
+                {
+                  node->setProperty("paleo.visSync", true);
+                  connect(node, &QgsLayerTreeNode::visibilityChanged, preview,
+                          [preview, layerId](QgsLayerTreeNode *n) {
+                            preview->setHorizonOnMap(
+                                layerId, n->itemVisibilityChecked());
+                          });
+                }
+              }
+              preview->setHorizonOnMap(layerId, true);
+            });
 }
 
 void PaleoMainWindow::openDataGraph(const QString &asset, const QString &version,
@@ -390,6 +411,10 @@ void PaleoMainWindow::openTaskCenter() {
 void PaleoMainWindow::wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview) {
     connect(dataPage, &DataPage::importRequested, this,
             [this, importSvc, preview](const QString &kind) {
+              if (!m_previewDoc) {
+                statusBar()->showMessage(tr("预览数据服务未注入，无法导入资料"), 8000);
+                return;
+              }
               if (kind.startsWith(QLatin1String("paleomap"))) return;
               if (kind == QLatin1String("offline_basemap")) { openOfflineBasemapImport(m_projectSvc, m_layerSvc, m_taskSvc, this); return; }
               if (!m_projectSvc || m_projectSvc->projectPath().isEmpty() || isProjectReadOnly() || m_projectSvc->isOpening()) return;

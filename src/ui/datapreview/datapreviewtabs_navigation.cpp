@@ -368,7 +368,7 @@ void DataPreviewTabs::wireNavigationOutcomeRoutes()
   if (!m_doc)
     return;
   const quint64 self = PreviewDocService::consumerTag(this);
-  const auto ownResult = [self](quint64 consumer) { return consumer == 0 || consumer == self; };
+  const auto ownResult = [self](quint64 consumer) { return consumer == self; };
   // 振幅先到（异步模式的渐进交付）：按目标认领后回执 partial——振幅已
   // 真实显示，附属层位仍在后台读取（诚实区分，不把终态编造成 shown）。
   connect(m_doc, &PreviewDocService::seismicSectionImageReady, this,

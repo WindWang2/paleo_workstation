@@ -83,6 +83,7 @@ class TestPaleomapLibrary : public QObject {
     QgisProjectService project;
     PaleoProjectStore store;
     DataImportService importer{&store};
+    PreviewDocService previewDoc{&importer}; // #973 批5：测试组装点显式持有预览门面
     LayerManifest manifest{dir.filePath("project.sqlite")};
     QgisLayerService layers{&project, &manifest};
     QgisProcessingService processing{&store};
@@ -195,6 +196,7 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     auto *button = window.findChild<QPushButton *>("importOfflineBasemap"); QVERIFY(button); QVERIFY(button->isEnabled()); button->click();
     auto *dialog = window.findChild<OfflineBasemapDialog *>(); QVERIFY(dialog); QVERIFY(dialog->isVisible());
@@ -231,6 +233,7 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     const QList<QPair<QString, QString>> buttons{{"importWells", "wells"}, {"importWellLogs", "well_log"},
         {"importSeismic", "seismic"}, {"importBoundary", "boundary"}, {"importFolder", "folder"},
@@ -269,6 +272,7 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     bool reviewed = false;
     QTimer poll; poll.setInterval(10); connect(&poll, &QTimer::timeout, &window, [&] {
@@ -311,6 +315,7 @@ private slots:
       PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
       ValidationWorkflow validation(&f.layers, &f.store);
       PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+      window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
       window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
       bool reviewed = false, boundaryDefault = false;
       QTimer poll; poll.setInterval(10); connect(&poll, &QTimer::timeout, &window, [&] {
@@ -334,6 +339,7 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     bool reviewed = false;
     QTimer::singleShot(0, &window, [&] {
@@ -355,6 +361,7 @@ private slots:
     SelectionContext selection; selection.setActiveHorizon("D61"); PredictionWorkflow prediction(&f.processing, &f.layers);
     CompositionWorkflow composition(&f.processing, &f.layers); ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     auto *list = window.findChild<DataListPanel *>(); QVERIFY(list); list->refreshAssetTable(); list->selectAssetInViews(id);
     bool shown = false;
@@ -812,40 +819,50 @@ private slots:
     SelectionContext selection; selection.setActiveHorizon("D61"); PredictionWorkflow prediction(&f.processing, &f.layers);
     CompositionWorkflow composition(&f.processing, &f.layers); ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store);
     window.attachWorkbench(&f.work);
     auto *preview = window.findChild<DataPreviewTabs *>(); QVERIFY(preview);
-    auto *tabs = preview->findChild<QTabWidget *>("dataPreviewTabs"); QVERIFY(tabs);
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    // 壳里预览挂进中央文档系统，内层 dataPreviewTabs 不再承载页签；
+    // 本用例关心当前预览资产，按组件口径读页键。
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     window.showPage("predict");
     const auto projectPath = f.project.projectPath(); f.project.closeProject();
     QVERIFY(f.project.openProject(projectPath));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     QCOMPARE(window.currentPage(), QString("data"));
     QCOMPARE(window.findChild<QLabel *>("entityViewHeader")->text(), QString("工区看板"));
     QVERIFY(window.findChild<ProjectStatisticsPage *>()->isVisibleTo(&window));
     preview->openSurveyArea(); f.project.closeProject();
     QVERIFY(f.project.openProjectAsync(projectPath));
     QTRY_VERIFY_WITH_TIMEOUT(!f.project.isOpening(), 20000);
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
-    QCOMPARE(preview->tabCount(), 1);
+    // W4 起预览页就是中央文档并随工程会话恢复：看板与测区都重开，
+    // 恢复出的当前文档仍是用户最后所在的测区，不再由看板默认导航顶替。
+    QTRY_COMPARE(preview->currentAssetKey(), QString("survey_area"));
+    QCOMPARE(preview->tabCount(), 2);
     f.project.closeProject();
     QVERIFY(f.project.createProject(f.dir.filePath("new.qgz")));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     f.project.closeProject();
     QVERIFY(f.project.openProject(projectPath)); // 尚未执行排队导航便关闭。
     f.project.closeProject(); QTest::qWait(20); QCOMPARE(preview->tabCount(), 0);
     QVERIFY(f.project.openProject(projectPath));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
-    // 默认导航不能抢走打开工区后立即发出的用户意图。
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
+    // 默认导航不能抢走打开工区后立即发出的用户意图。先把空会话落盘，
+    // 否则上一轮看板文档按 W4 会话语义合法恢复，就不再是「默认导航」。
+    preview->closeAssetTab(QStringLiteral("project_dashboard"), false);
+    QTRY_COMPARE(preview->tabCount(), 0);
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
     preview->openSurveyArea(); QTest::qWait(20);
-    QCOMPARE(preview->assetIdAt(tabs->currentIndex()), QString("survey_area"));
+    QCOMPARE(preview->currentAssetKey(), QString("survey_area"));
+    // 页面已切走只看默认看板压制；同样先留空会话，避免恢复动作本身开文档。
+    preview->closeAssetTab(QStringLiteral("survey_area"), false);
+    QTRY_COMPARE(preview->tabCount(), 0);
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
     window.showPage("predict"); QTest::qWait(20);
     QCOMPARE(window.currentPage(), QString("predict")); QCOMPARE(preview->tabCount(), 0);
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     window.showPage("data");
     for (const auto &name : {"ribbonImportPaleomap", "ribbonImportPaleomapFolder", "ribbonImportFiles"}) {
       auto *action = window.findChild<QAction *>(name); QVERIFY2(action, name); QVERIFY(action->isEnabled());
@@ -1044,6 +1061,7 @@ private slots:
     SelectionContext selection; selection.setActiveHorizon("D62");
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers); ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    window.setSharedServices(&f.previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store); window.attachWorkbench(&f.work);
     window.resize(1400, 1000); window.show();
     const auto v = f.importer.catalog()->currentVersion(result.assets.first()); const auto id = v.extra.value("layer_id").toString();

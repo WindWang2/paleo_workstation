@@ -165,12 +165,7 @@ add_library(paleo_ui STATIC
   src/ui/maptools/paleomaptools.cpp
   src/ui/maptools/identifypopup.cpp
   src/ui/maptools/paleoshapetools.cpp              # wave/shapetools
-  src/ui/correlationpanel.cpp
-  src/ui/correlation/correlationtrack.cpp          # wave/correlation
-  src/ui/correlation/correlationwellcolumn.cpp
-  src/ui/correlation/curvebrowser.cpp
-  src/ui/correlation/depthruler.cpp
-  src/ui/correlation/horizonmarkers.cpp
+  # wave/correlation
   src/ui/decorations/paleodecorations.cpp
   src/ui/edittools/editingtoolbar_partition.cpp
   src/ui/edittools/editingtoolbar_shortcuts.cpp

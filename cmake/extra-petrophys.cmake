@@ -7,7 +7,7 @@ target_sources(paleo_algorithms PRIVATE
 target_sources(paleo_io_parse PRIVATE src/io/laswriter.cpp)
 # P4c：well 源已迁 paleo_services_well
 target_sources(paleo_workflow PRIVATE src/workflow/petrophysbatch.cpp)
-target_sources(paleo_ui PRIVATE src/ui/correlation/petrophyspanel.cpp)
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
 add_paleo_test(tst_petrophys LIBS paleo_algorithms)   # 公式/对齐/QC 核（解析断言）
 add_paleo_test(tst_curveexpr LIBS paleo_algorithms)   # 表达式引擎（null 传播/报错路径）

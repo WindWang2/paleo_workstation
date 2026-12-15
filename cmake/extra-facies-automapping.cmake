@@ -11,10 +11,6 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/faciesmapping/faciesqa.cpp
 )
 
-target_sources(paleo_workflow PRIVATE
-  src/workflow/faciesmappingworkflow.cpp
-)
-
 target_sources(paleo_ui PRIVATE
   src/ui/faciesmapping/faciesmappingpanel.cpp
 )

@@ -75,16 +75,12 @@ add_library(paleo_ui STATIC
   src/ui/paleomainwindow_workbench.cpp
   src/ui/paleomainwindow_undogroup.cpp           # #748 主窗口撤销组
   src/ui/paleomainwindow_workbench_editflow.cpp
-  src/ui/workbench/impactoutcome.cpp            # #740：后台影响/对比终态文案（纯函数）
-  src/ui/workbench/mappingworkbenchcommandcontroller.cpp  # #749：制图工作台命令控制器（原 #473 _commands.cpp）
-  src/ui/workbench/mappingreferencepanelregistry.cpp       # #989：参考面板显式注册表
-  src/ui/workbench/mappingworkbenchcommandcontroller.h    # #749：Q_OBJECT 头（AUTOMOC）
-  src/ui/workbench/mappingreferencecontroller.cpp
-  src/ui/workbench/workspacecomparison.cpp
-  src/ui/workbench/clusterpatchinspector.cpp
+  # #740：后台影响/对比终态文案（纯函数）
+  # #749：制图工作台命令控制器（原 #473 _commands.cpp）
+  # #989：参考面板显式注册表
+  # #749：Q_OBJECT 头（AUTOMOC）
   src/ui/workspacefocus.cpp
-  src/ui/workbench/mappingreferencecontroller.h
-  src/ui/workbench/workbenchcommandhandler.h             # #749：工作台命令处理器接口
+  # #749：工作台命令处理器接口
   src/ui/paleomainwindow_workbench_evidence.cpp   # #473：证据面板/图谱联动接线
   src/ui/paleomainwindow_workbench_wells.cpp      # #473：井面板 dock/自动保存/修订链
   src/ui/paleomainwindow_unsaved.cpp                # 未保存编辑收口（自 _workbench.cpp 平移，ui_size 闸）
@@ -108,9 +104,8 @@ add_library(paleo_ui STATIC
   src/ui/paleomainwindow_attach_mapping.cpp        # 编图流水线与版本接线
   src/ui/paleomainwindow_attach_models.cpp         # 属性建模/相图/时深转换接线
   src/ui/ribbonpanels.cpp                          # W4 ribbon 命令组构建迁出
-  src/ui/faciesdisplaycontrol.cpp
-  src/ui/faciespinnedlevellist.cpp                 # 相类固定显示层级列表
-  src/ui/faciespinmenu.cpp                         # 画布右键固定显示层级子菜单
+  # 相类固定显示层级列表
+  # 画布右键固定显示层级子菜单
   # W5 数据页·列表侧（胶水层）
   # 数据页·辅助类型与持久化工具
   # 数据页·表格展现与行内动作

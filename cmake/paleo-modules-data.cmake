@@ -258,6 +258,7 @@ target_include_directories(paleo_services_artifactreader PUBLIC ${CMAKE_SOURCE_D
 target_link_libraries(paleo_services_artifactreader PUBLIC Qt6::Core)
 
 add_library(paleo_services STATIC
+  # P4：seismic*/preview* → paleo_services_{seismic,preview}
   src/services/documentsourceprobe.cpp
   src/services/documentrelationresolver.cpp
   src/services/timedepthdependencies.cpp
@@ -266,10 +267,6 @@ add_library(paleo_services STATIC
   src/services/dataexport.cpp
   src/services/datagraph.cpp
   src/services/toolavailability.cpp
-  src/services/previewdoc.cpp                       # W1 数据页唯一数据门面
-  src/services/previewdoc_catalogquery.cpp          # #977：CatalogQuery 只读出口（file-budget 小 TU）
-  src/services/previewdoc_survey.cpp                # 工区三视图平面范围（取景用）
-  src/services/previewdoc_xml.cpp
   src/services/singlefactordef.cpp                  # m2：单因素定义注册表
   src/services/sandratiofromlogs.cpp
   src/services/faciesdisplaysettings.cpp
@@ -281,23 +278,12 @@ add_library(paleo_services STATIC
   src/services/algorithmcontract.cpp                # 参数校验与有效默认值
   src/services/algorithmportcontract.cpp            # 端口类型/基数/显式语义兼容
   src/services/capabilityspec.cpp                   # 能力目录（引用 AlgorithmSpec，不复制默认值）
-  src/services/capabilityseismicinput.cpp           # 固定来源与修订的地震道窗口
   src/services/welltracksource.cpp
   src/services/nativerunners.cpp                    # algo-atom：hztrack 等 services 侧 native 包装
   src/services/projectdata.cpp                      # 读侧门面（catalog.json + LayerManifest）
   src/services/paleotaskservice.cpp                 # D1/D2 异步任务框架
   src/services/synctaskexecutor.cpp                 # 同步测试执行器（与生产终态同一入口）
   src/services/jobrunner.cpp                        # 方向20：统一三段式 JobRunner（作业框架）
-  src/services/seismicmapping.cpp                   # 测网几何↔inline/xline/CDP
-  src/services/seismichorizoncluster.cpp             # 层位窗反射特征聚类（Mock 相解释）
-  src/services/seismichorizonscatter.cpp             # 原始层位逐道坐标核验及输出定位
-  src/services/seismicclusterlabels.cpp              # 测井多数票标定聚类类别
-  src/services/seismictaskservice.cpp               # sdk::Dataset 门面 + 任务编排 (Base Core)
-  src/services/seismictaskservice_transcode.cpp     # 地震任务：索引与转码
-  src/services/seismictaskservice_slice.cpp         # 地震任务：切片与剖面
-  src/services/seismictaskservice_attr.cpp          # 地震任务：属性计算与体生成
-  src/services/seismictaskservice_interp.cpp        # 地震任务：层位追踪与解释
-  src/services/seismictaskservice_viz.cpp           # 地震任务：可视化与预览
   src/services/crashreport.cpp                      # 致命信号 fd 落盘 + .running 旗标
   src/services/frameworkservice.cpp                 # 方向28：格架读侧门面 + 建议/诊断编排
   src/services/startuptrace.cpp                     # goal/perf-systematize 簇1：启动分段仪表

@@ -20,7 +20,7 @@ if(PALEO_HAVE_ORT)
 else()
   target_link_libraries(paleo_workflow_unitonnx PUBLIC paleo_ai)
 endif()
-target_link_libraries(paleo_workflow PUBLIC paleo_workflow_unitonnx)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_unitonnx)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/unitonnxtools.cpp)
 target_sources(paleo_app PRIVATE src/app/unitonnxwiring.cpp)

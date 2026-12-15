@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""巨库源冻结闸（模块化 P0）：禁止新源文件挂进 paleo_ui / paleo_workflow / paleo_services。
+"""巨库源冻结闸（模块化 P0）：禁止新源文件挂进 paleo_ui / paleo_workflow_session / paleo_services。
 
 口径（AGENTS.md「初冻基线」）：
   - 基线 = tools/giant-lib-sources-baseline.json，记录三巨库当前已登记源集合；
@@ -31,7 +31,8 @@ import check_module_sources as ms  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_REL = "tools/giant-lib-sources-baseline.json"
-GIANT_TARGETS = ("paleo_ui", "paleo_workflow", "paleo_services")
+GIANT_TARGETS = ("paleo_ui", "paleo_workflow_session", "paleo_services")
+# P3i：paleo_workflow 已变为 INTERFACE 伞；巨库冻结跟踪 session 壳
 DOC = "docs/build-gate.md#巨库源冻结"
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -110,7 +111,7 @@ def write_baseline(root: Path, path: Path, current: dict[str, list[str]], force_
         "version": 1,
         "generated_from": git_head(root),
         "note": (
-            "巨库源初冻基线（paleo_ui / paleo_workflow / paleo_services）。"
+            "巨库源初冻基线（paleo_ui / paleo_workflow_session / paleo_services）。"
             "只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。"
             "规则见 docs/build-gate.md。"
         ),
@@ -163,7 +164,7 @@ def selftest() -> int:
             touch(rel)
         (root / "cmake/paleo-modules-ui.cmake").write_text(
             "add_library(paleo_ui STATIC src/ui/a.cpp src/ui/b.cpp)\n"
-            "add_library(paleo_workflow STATIC src/workflow/w1.cpp)\n"
+            "add_library(paleo_workflow_session STATIC src/workflow/w1.cpp)\n"
             "add_library(paleo_services STATIC src/services/s1.cpp)\n",
             encoding="utf-8",
         )
@@ -193,7 +194,7 @@ def selftest() -> int:
         (root / "cmake/paleo-modules-ui.cmake").write_text(
             "add_library(paleo_ui STATIC src/ui/a.cpp)\n"
             "add_library(paleo_ui_feat STATIC src/ui/b.cpp)\n"
-            "add_library(paleo_workflow STATIC src/workflow/w1.cpp)\n"
+            "add_library(paleo_workflow_session STATIC src/workflow/w1.cpp)\n"
             "add_library(paleo_services STATIC src/services/s1.cpp)\n",
             encoding="utf-8",
         )
@@ -206,7 +207,7 @@ def selftest() -> int:
         # write-baseline 拒绝上涨
         (root / "cmake/paleo-modules-ui.cmake").write_text(
             "add_library(paleo_ui STATIC src/ui/a.cpp src/ui/b.cpp)\n"
-            "add_library(paleo_workflow STATIC src/workflow/w1.cpp)\n"
+            "add_library(paleo_workflow_session STATIC src/workflow/w1.cpp)\n"
             "add_library(paleo_services STATIC src/services/s1.cpp)\n",
             encoding="utf-8",
         )

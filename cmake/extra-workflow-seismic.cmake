@@ -52,5 +52,5 @@ target_link_libraries(paleo_workflow_seismic
     Qt6::Gui
 )
 
-target_link_libraries(paleo_workflow PUBLIC paleo_workflow_seismic)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_seismic)
 

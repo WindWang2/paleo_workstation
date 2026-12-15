@@ -2,7 +2,7 @@
 # 设计：docs/designs/ui-command-registry.md。挂点约定见 cmake/README.md。
 # P4b：commandspec → paleo_services_runtime
 
-target_sources(paleo_workflow PRIVATE
+target_sources(paleo_workflow_session PRIVATE
   src/workflow/commanddispatcher.cpp      # 功能层：状态/触发/Compute→CapabilityGateway 桥
 )
 

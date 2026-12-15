@@ -116,4 +116,4 @@ target_link_libraries(paleo_workflow_mapping
     Qt6::Core
 )
 
-target_link_libraries(paleo_workflow PUBLIC paleo_workflow_mapping)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_mapping)

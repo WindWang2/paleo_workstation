@@ -13,7 +13,8 @@ add_library(paleo_linkage STATIC
 )
 target_link_libraries(paleo_linkage PUBLIC paleo_deps paleo_services paleo_qgis paleo_domain)
 
-add_library(paleo_workflow STATIC
+add_library(paleo_workflow_session STATIC
+  # P3i：会话壳（DocumentSession/Workflows 聚合）；功能源已迁各 paleo_workflow_*
   # P3：mapping* → paleo_workflow_mapping（cmake/extra-workflow-mapping.cmake）
   # P3b：aichat* → paleo_workflow_aichat（cmake/extra-workflow-aichat.cmake）
   # P3c：project/session/import → paleo_workflow_project
@@ -56,7 +57,11 @@ add_library(paleo_workflow STATIC
   # 方向39：相界类型编辑规则（赋类/带域/开放端）
   # 方向79：井附件锚深后补编辑编排（校验/列表面）
 )
-target_link_libraries(paleo_workflow PUBLIC paleo_deps paleo_qgis paleo_store paleo_io paleo_services paleo_domain paleo_ai)
+target_link_libraries(paleo_workflow_session PUBLIC paleo_deps paleo_qgis paleo_store paleo_io paleo_services paleo_domain paleo_ai)
+
+# P3i：兼容旧链接名的 INTERFACE 伞——PUBLIC/INTERFACE 聚合 session + 功能子库
+add_library(paleo_workflow INTERFACE)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_session)
 
 # ---- 视图层 ----
 add_library(paleo_ui STATIC

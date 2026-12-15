@@ -11,6 +11,7 @@
 #include <QFutureWatcher>
 #include <QTemporaryDir>
 #include <QtConcurrent>
+#include "../services/previewdoc.h"
 
 namespace {
 struct ChartSelection {

@@ -1,7 +1,7 @@
 // 层：功能
 #include "agentwelldisplay.h"
 #include "../ai/chat/welldisplaytools.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 
 #include <QFileInfo>
 #include <QJsonArray>

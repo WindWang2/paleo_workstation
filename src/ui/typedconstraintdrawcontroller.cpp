@@ -3,7 +3,7 @@
 
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/constraintcrs.h"
-#include "../workflow/workflows.h"
+#include "../workflow/workflows_api.h"
 #include "../metadata/paleoprojectstore.h"
 #include "maptools/paleomaptools.h"
 #include "maptools/paleoshapetools.h"

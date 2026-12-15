@@ -2,7 +2,7 @@
 // app/petrophysatomwiring.cpp — 见 petrophysatomwiring.h。
 #include "petrophysatomwiring.h"
 
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/documentsession.h"
 #include "workflow/petrophysatomoperation.h"

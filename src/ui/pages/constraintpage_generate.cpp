@@ -11,7 +11,7 @@
 
 #include "../../domain/singlefactorstrategy.h" // 方向67：strategy_id 血缘（生成 handler 查策略包）
 #include "../../services/singlefactordef.h"
-#include "../../workflow/workflows.h"
+#include "../../workflow/workflows_api.h"
 #include <QHeaderView>
 #include <QProgressBar>
 #include <QHBoxLayout>

@@ -1,7 +1,7 @@
 // 层：功能
 #include "vdbexchangeworkflow.h"
 
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../metadata/managedpath.h"
 #include "../metadata/paleoprojectfile.h"
 #include "../services/paleotaskservice.h"

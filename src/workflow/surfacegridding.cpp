@@ -6,7 +6,7 @@
 #include "../algorithms/constraintbarriers.h"
 #include "../algorithms/rasteralgebra.h"
 #include "../algorithms/surfacevolumes.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../metadata/constraintstore.h"
 #include "../io/horizonbinner.h"
 #include "derivedassets.h"

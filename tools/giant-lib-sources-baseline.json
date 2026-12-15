@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "d5130716fc5c",
+  "generated_from": "35c69a76afba",
   "note": "巨库源初冻基线（paleo_ui / paleo_workflow_session / paleo_services）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui": [
@@ -31,9 +31,6 @@
       "src/ui/edittools/vertexeditortools.cpp",
       "src/ui/edittools/vertexpartitionvalidation.cpp",
       "src/ui/evolution/evolutionplayerpanel.cpp",
-      "src/ui/faciesdisplaycontrol.cpp",
-      "src/ui/faciespinmenu.cpp",
-      "src/ui/faciespinnedlevellist.cpp",
       "src/ui/help/helpsurface.cpp",
       "src/ui/horizonchipbar.cpp",
       "src/ui/layers/layerpropertiesdialog.cpp",
@@ -56,7 +53,6 @@
       "src/ui/pages/derivationgraph.cpp",
       "src/ui/pages/faciesconsistencydialog.cpp",
       "src/ui/pages/wellattachmentpanel.cpp",
-      "src/ui/pages/wellpredictionpanel.cpp",
       "src/ui/pages/wellreadinesspanel.cpp",
       "src/ui/pages/wellsitingpanel.cpp",
       "src/ui/paleomainwindow.cpp",
@@ -121,17 +117,6 @@
       "src/ui/vertexeditorshim.cpp",
       "src/ui/welltops/welltopseditordialog.cpp",
       "src/ui/welltops/welltopsmergedialog.cpp",
-      "src/ui/workbench/clusterpatchinspector.cpp",
-      "src/ui/workbench/impactoutcome.cpp",
-      "src/ui/workbench/mappingreferencecontroller.cpp",
-      "src/ui/workbench/mappingreferencecontroller.h",
-      "src/ui/workbench/mappingreferencepanelregistry.cpp",
-      "src/ui/workbench/mappingworkbenchcommandcontroller.cpp",
-      "src/ui/workbench/mappingworkbenchcommandcontroller.h",
-      "src/ui/workbench/workbenchactioncatalog.cpp",
-      "src/ui/workbench/workbenchadmission.cpp",
-      "src/ui/workbench/workbenchcommandhandler.h",
-      "src/ui/workbench/workspacecomparison.cpp",
       "src/ui/workspacefocus.cpp"
     ],
     "paleo_workflow_session": [

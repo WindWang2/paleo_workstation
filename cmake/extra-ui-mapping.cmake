@@ -53,6 +53,36 @@ target_sources(paleo_ui_mapping PRIVATE
   src/ui/typedconstraintdrawcontroller.h
 )
 
+
+target_sources(paleo_ui_mapping PRIVATE
+  src/ui/faciesdisplaycontrol.cpp
+  src/ui/faciespinmenu.cpp
+  src/ui/faciespinnedlevellist.cpp
+  src/ui/pages/wellpredictionpanel.cpp
+  src/ui/workbench/clusterpatchinspector.cpp
+  src/ui/workbench/impactoutcome.cpp
+  src/ui/workbench/mappingreferencecontroller.cpp
+  src/ui/workbench/mappingreferencepanelregistry.cpp
+  src/ui/workbench/mappingworkbenchcommandcontroller.cpp
+  src/ui/workbench/workbenchactioncatalog.cpp
+  src/ui/workbench/workbenchadmission.cpp
+  src/ui/workbench/workspacecomparison.cpp
+)
+
+target_sources(paleo_ui_mapping PRIVATE
+  src/ui/workbench/mappingreferencecontroller.h
+  src/ui/workbench/mappingworkbenchcommandcontroller.h
+  src/ui/workbench/workbenchcommandhandler.h
+  src/ui/faciesdisplaycontrol.h
+  src/ui/faciespinmenu.h
+  src/ui/faciespinnedlevellist.h
+  src/ui/workbench/clusterpatchinspector.h
+  src/ui/workbench/impactoutcome.h
+  src/ui/workbench/mappingreferencepanelregistry.h
+  src/ui/workbench/workbenchactioncatalog.h
+  src/ui/workbench/workbenchadmission.h
+  src/ui/workbench/workspacecomparison.h
+)
 target_include_directories(paleo_ui_mapping PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_mapping

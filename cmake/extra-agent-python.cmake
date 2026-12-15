@@ -23,7 +23,7 @@ install(TARGETS paleo_python_environment RUNTIME DESTINATION ${CMAKE_INSTALL_BIN
   COMPONENT AgentPythonDeployment EXCLUDE_FROM_ALL)
 target_sources(paleo_services_pythonruntime PRIVATE src/services/pythoninputbundle.cpp src/services/pythonprocess.cpp
   src/services/pythonsandbox_windows.cpp)
-target_sources(paleo_services PRIVATE src/services/pythoncapabilityspec.cpp)
+target_sources(paleo_services_pythonruntime PRIVATE src/services/pythoncapabilityspec.cpp)
 if(WIN32)
   target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonprocess_windows.cpp
     src/services/pythonprocess_windows_job.cpp src/services/pythonprocess_windows_launch.cpp

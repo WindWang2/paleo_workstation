@@ -1,42 +1,62 @@
 // 层：视图
-// paleomainwindow_vdb — VDB 数据交换的壳接线（设计 §4.7）：面板 dock、命令绑定、功能区入口、一轮
+// paleomainwindow_vdb — VDB 数据交换的壳接线（设计 §4.7）：独立非模态对话框、命令绑定、功能区入口、一轮
 // 下载、上传的结果通知和结果行的“定位”。入口另起成员函数挂，不写进行数已冻结的 attachWorkflows
 // （paleomainwindow_attach.cpp）、attachWellSection 和 buildRibbonPanels（ribbonpanels.cpp）。
 #include "paleomainwindow.h"
 
 #include <QDebug>
-#include <QDockWidget>
+#include <QDialog>
+#include <QFrame>
+#include <QScrollArea>
+#include <QVBoxLayout>
 
+#include "common/screenfit.h"
 #include "pages/datapage.h"
 #include "paleoicons.h"
-#include "vdb/vdbconnectiondialog.h"
 #include "vdb/vdbdownloadpage.h"
 #include "vdb/vdbexchangepanel.h"
 #include "vdb/vdbpanelwiring.h"
 #include "vdb/vdbresulttext.h"
-#include "workspacedockdocuments.h"
 #include "../services/vdbsettings.h"
 
 void PaleoMainWindow::attachVdbExchange(paleo::vdb::VdbExchangeWorkflow *workflow)
 {
-  if (!workflow || m_vdbPanelDock)
+  if (!workflow || m_vdbDialog)
     return;
-  m_vdbPanel = new paleo::vdb::VdbExchangePanel(this); // 纯视图，不持有编排
-  m_vdbPanelDock = new PaleoDockWidget(tr("VDB 数据交换"), this);
-  // 布局与面板管理按对象名保存和列菜单，对象名和标题都不能省。
-  m_vdbPanelDock->setObjectName(QStringLiteral("vdbPanelDock"));
-  m_vdbPanelDock->setWidget(m_vdbPanel);
-  addDockWidget(Qt::RightDockWidgetArea, m_vdbPanelDock);
-  m_vdbPanelDock->hide(); // 与其他专业 dock 同惯例：按需唤出
+  m_vdbDialog = new QDialog(this, Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint |
+                                      Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint);
+  m_vdbDialog->setObjectName(QStringLiteral("vdbExchangeDialog"));
+  m_vdbDialog->setWindowTitle(tr("VDB 数据交换"));
+  m_vdbDialog->setModal(false);
+  m_vdbDialog->setSizeGripEnabled(true);
+  paleo::ui::resizeWithinScreen(m_vdbDialog, 1360, 820);
+
+  m_vdbPanel = new paleo::vdb::VdbExchangePanel(m_vdbDialog); // 纯视图，不持有编排
+  auto *scroll = new QScrollArea(m_vdbDialog);
+  scroll->setObjectName(QStringLiteral("vdbExchangeScroll"));
+  scroll->setWidgetResizable(true);
+  scroll->setFrameShape(QFrame::NoFrame);
+  scroll->setWidget(m_vdbPanel);
+
+  auto *layout = new QVBoxLayout(m_vdbDialog);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->addWidget(scroll);
+  m_vdbDialog->hide(); // 按需唤出
+
   bindCommand(QStringLiteral("view.open.vdbExchange"),
-              [this, dock = m_vdbPanelDock](const QVariantMap &) {
+              [this](const QVariantMap &) {
+                if (!m_vdbDialog || !m_vdbPanel)
+                  return;
                 m_vdbPanel->showDownloadPage();
-                WorkspaceDockDocuments::open(this, dock);
+                if (m_vdbDialog->isMinimized())
+                  m_vdbDialog->showNormal();
+                else
+                  m_vdbDialog->show();
+                m_vdbDialog->raise();
+                m_vdbDialog->activateWindow();
               },
               [this] { return m_vdbPanel ? QString() : tr("VDB 数据交换不可用"); });
-  connect(m_vdbPanel, &paleo::vdb::VdbExchangePanel::settingsRequested, this,
-          [workflow, this] { openVdbConnectionDialog(workflow, this); });
-  // 面板 ⇄ 编排的接线（Task 5b）。宿主要做的事在这里接：下载、上传的结果通知，定位到数据列表。
+  // 面板 ⇄ 编排的接线（Task 5b，含 settingsRequested → openVdbConnectionDialog）。宿主要做的事在这里接：下载、上传的结果通知，定位到数据列表。
   paleo::vdb::VdbPanelHost host;
   host.finished = [this](const QVector<paleo::vdb::VdbDownloadResult> &results) { showVdbResults(results); };
   host.locate = [this](const QString &assetId) { locateVdbAsset(assetId); };
@@ -89,7 +109,7 @@ void PaleoMainWindow::showVdbResults(const QVector<paleo::vdb::VdbDownloadResult
   else if (notice.level == 1) PaleoNotify::information(this, notice.title, notice.text);
 }
 
-// 结果行的“定位”：切到数据页，选中这条记录导入出来的资产（列表和实体视图随之定位）。
+// 结果行的“定位”：切到数据页，选中这条记录导入出来的资产，并把主窗拉到前面方便查看（独立对话框保留在旁）。
 void PaleoMainWindow::locateVdbAsset(const QString &assetId)
 {
   if (assetId.isEmpty())
@@ -97,4 +117,6 @@ void PaleoMainWindow::locateVdbAsset(const QString &assetId)
   showPage(QStringLiteral("data"));
   if (auto *page = findChild<DataPage *>())
     page->selectAsset(assetId);
+  raise();
+  activateWindow();
 }

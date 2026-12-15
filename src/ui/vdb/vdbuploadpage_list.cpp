@@ -229,25 +229,29 @@ void VdbUploadPage::setTransfers(const QVector<VdbTransferRecord> &records) {
 
 void VdbUploadPage::finishRun(const QVector<VdbUploadResult> &results) {
   if (results.isEmpty()) return;
+  QHash<QString, VdbUploadResult> byTransferId;
   QHash<QString, VdbUploadResult> byResId;
   QHash<QString, VdbUploadResult> byResName;
   QHash<QString, VdbUploadResult> byWell;
   for (const VdbUploadResult &r : results) {
+    if (!r.transferId.isEmpty()) byTransferId.insert(r.transferId, r);
     if (!r.resourceId.isEmpty()) byResId.insert(r.resourceId, r);
     if (!r.resourceName.isEmpty()) byResName.insert(r.resourceName, r);
-    if (!r.wellName.isEmpty()) byWell.insert(r.wellName, r);
+    else if (!r.wellName.isEmpty()) byWell.insert(r.wellName, r);
   }
   int succeeded = 0;
   int failed = 0;
   int waiting = 0;
   int cancelled = 0;
   for (int row = 0; row < m_items.size(); ++row) {
+    if (row < m_checked.size() && !m_checked.at(row)) continue;
     const auto &entry = m_items.at(row);
     const auto rec = m_records.value(recordKey(entry.wellId, entry.dataset, entry.versionId));
     const VdbUploadResult *match = nullptr;
-    if (!rec.resourceId.isEmpty() && byResId.contains(rec.resourceId)) match = &byResId[rec.resourceId];
+    if (!rec.id.isEmpty() && byTransferId.contains(rec.id)) match = &byTransferId[rec.id];
+    else if (!rec.resourceId.isEmpty() && byResId.contains(rec.resourceId)) match = &byResId[rec.resourceId];
     else if (!entry.displayName.isEmpty() && byResName.contains(entry.displayName)) match = &byResName[entry.displayName];
-    else if (byWell.contains(entry.wellName)) match = &byWell[entry.wellName];
+    else if (entry.displayName.isEmpty() && byWell.contains(entry.wellName)) match = &byWell[entry.wellName];
     if (!match) continue;
     if (match->outcome == VdbUploadOutcome::Succeeded) {
       ++succeeded;

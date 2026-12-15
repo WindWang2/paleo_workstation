@@ -10,8 +10,8 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDateTime>
+#include <QDialog>
 #include <QDir>
-#include <QDockWidget>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
@@ -43,6 +43,7 @@
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/pages/datapage.h"
 #include "../src/ui/workspacedockdocuments.h"
+#include "../src/ui/vdb/vdbconnectiondialog.h"
 #include "../src/ui/vdb/vdbdownloadpage.h"
 #include "../src/ui/vdb/vdbexchangepanel.h"
 #include "../src/ui/vdb/vdbprojectpicker.h"
@@ -175,12 +176,9 @@ private:
 
   VdbExchangeWorkflow *workflow() const { return m_ctx->findChild<VdbExchangeWorkflow *>(); }
   VdbExchangePanel *panel() const { return m_win ? m_win->findChild<VdbExchangePanel *>() : nullptr; }
-  QDockWidget *dock() const { return m_win ? m_win->findChild<QDockWidget *>("vdbPanelDock") : nullptr; }
-  // 停靠管理器给停靠内容包的滚动区（PaleoMainWindow::addDockWidget）：横向滚动条能滚多远，面板就比可视区宽多少。
-  QScrollArea *dockScrollArea() const {
-    for (QWidget *ancestor = panel() ? panel()->parentWidget() : nullptr; ancestor; ancestor = ancestor->parentWidget())
-      if (auto *scroll = qobject_cast<QScrollArea *>(ancestor)) return scroll;
-    return nullptr;
+  QDialog *dialog() const { return m_win ? m_win->findChild<QDialog *>("vdbExchangeDialog") : nullptr; }
+  QScrollArea *dialogScrollArea() const {
+    return dialog() ? dialog()->findChild<QScrollArea *>("vdbExchangeScroll") : nullptr;
   }
   QAction *entry() const {
     return m_win ? m_win->findChild<QAction *>("ribbonOpenTask.data.vdbExchange") : nullptr;
@@ -253,9 +251,8 @@ private:
     QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
                                  &reason),
              qPrintable(reason));
-    // 开着工程时面板是中央工作区的一个标签页（dock 的内容被提进文档区，dock 自己藏着），没开工程时
-    // 是普通 dock；两种都是面板自己可见。
-    QTRY_VERIFY(panel()->isVisible());
+    // 面板由独立非模态对话框承载。
+    QTRY_VERIFY(dialog() && dialog()->isVisible() && panel()->isVisible());
     QTRY_VERIFY2_WITH_TIMEOUT(unpinnedPageArrived(), qPrintable(panelState()), 60000);
     QVERIFY2(!connectionStatus()->text().startsWith(QStringLiteral("未连接")),
              qPrintable(connectionStatus()->text()));
@@ -304,10 +301,10 @@ private:
     auto *objects = panel() ? panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter") : nullptr;
     auto *empty = page ? page->findChild<QLabel *>("vdbEmptyState") : nullptr;
     auto *status = connectionStatus();
-    return QStringLiteral("panel visible=%1 dock visible=%2 rows=%3 empty='%4' status='%5' object='%6' "
+    return QStringLiteral("panel visible=%1 dialog visible=%2 rows=%3 empty='%4' status='%5' object='%6' "
                           "connected=%7 busy=%8")
         .arg(panel() && panel()->isVisible())
-        .arg(dock() && dock()->isVisible())
+        .arg(dialog() && dialog()->isVisible())
         .arg(resourceTable()->rowCount())
         .arg(empty ? empty->text() : QString(), status ? status->text() : QString(),
              objects ? objects->displaySummary() : QString())
@@ -315,11 +312,9 @@ private:
         .arg(page ? page->property("vdbBusy").toBool() : false);
   }
 
-  // 收起面板。开着工程时它是中央工作区的一个标签页，交给文档区关；否则就是普通 dock。
+  // 关掉独立 VDB 对话框。
   void closePanel() {
-    if (auto *documents = m_win->findChild<WorkspaceDockDocuments *>())
-      documents->closeDocument(QStringLiteral("vdbPanelDock"), false);
-    if (dock()) dock()->close();
+    if (dialog()) dialog()->close();
   }
 
   QStringList selectedTypeCodes() {
@@ -611,10 +606,12 @@ private slots:
     QCOMPARE(m_ctx->findChildren<VdbTransferStore *>().size(), 1);
     QCOMPARE(m_ctx->findChildren<VdbExchangeWorkflow *>().size(), 1);
     QCOMPARE(m_win->findChildren<VdbExchangePanel *>().size(), 1);
-    QCOMPARE(m_win->findChildren<QDockWidget *>("vdbPanelDock").size(), 1);
+    QCOMPARE(m_win->findChildren<QDialog *>("vdbExchangeDialog").size(), 1);
+    QCOMPARE(m_win->findChildren<QDockWidget *>("vdbPanelDock").size(), 0);
     QCOMPARE(m_win->findChildren<QAction *>("ribbonOpenTask.data.vdbExchange").size(), 1);
     QVERIFY(m_win->isVisible());
-    QVERIFY2(dock() && !dock()->isVisible(), "面板默认不显示：从命令或功能区入口唤出");
+    QVERIFY2(dialog() && dialog()->isWindow() && !dialog()->isVisible(),
+             "独立对话框默认不显示：从命令或功能区入口唤出");
     QVERIFY(!wf->hasProject());
     QVERIFY(!wf->store()->isOpen());
   }
@@ -649,7 +646,7 @@ private slots:
   void commandOpensThePanelAndExplainsWhyItIsNotConnected() {
     QVERIFY(m_win->isVisible());
     QVERIFY(panel());
-    QVERIFY(dock() && !dock()->isVisible());
+    QVERIFY(dialog() && !dialog()->isVisible());
     auto *status = connectionStatus();
     QVERIFY(status);
     auto *engine = m_ctx->findChild<VdbEngine *>("vdbExchangeEngine");
@@ -665,7 +662,7 @@ private slots:
     QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
                                  &reason),
              qPrintable(reason));
-    QTRY_VERIFY(dock()->isVisible());
+    QTRY_VERIFY(dialog()->isVisible());
     QCOMPARE(shown.count(), 1);
     QTRY_VERIFY_WITH_TIMEOUT(engineFinished.count() > 0, 30000); // 显示之后才去读目录
     QTRY_VERIFY_WITH_TIMEOUT(!status->text().contains(QStringLiteral("请启动数智 CEC")), 30000);
@@ -673,210 +670,93 @@ private slots:
     QCOMPARE(messageBoxes(), 0);
   }
 
-  // 没有工程时面板是右侧的普通停靠栏，停靠管理器只给它三百多像素宽；配连接正是没有工程时打开面板
-  // 要做的事，所以这个宽度下页面要放得下：不出横向滚动条，「连接设置」在可视区里，三栏上下排。
-  void withoutAProjectThePanelFitsTheNarrowDock() {
+  // VDB 作为独立非模态对话框打开：无论有没有开工程都不塞进 WorkspaceDockDocuments（不占用中央标签页或窄停靠栏），
+  // 默认宽窗并排三栏显示完整、不撑大主窗最小尺寸；手工拉窄到 360px 时三页自动收成上下排且无横向滚动条，
+  // 拉宽后又恢复并排。
+  void independentDialogOpensWideAndAdaptsWhenResized() {
     m_win->resize(1600, 900);
     QApplication::processEvents();
-    if (dock()->isVisible()) closePanel();
+    if (dialog()->isVisible()) closePanel();
+    const QSize windowMin = m_win->minimumSizeHint();
     auto *dispatcher = m_win->commandDispatcher();
     QVERIFY(dispatcher);
     QString reason;
     QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
                                  &reason),
              qPrintable(reason));
-    QVERIFY(dock()->isVisible());
+    QTRY_VERIFY(dialog()->isVisible());
+    QVERIFY(dialog()->isWindow());
+    QVERIFY(!dialog()->isModal());
+    if (auto *documents = m_win->findChild<WorkspaceDockDocuments *>())
+      QVERIFY(!documents->documentNames().contains(QStringLiteral("vdbPanelDock")));
+
+    auto *scroll = dialogScrollArea();
+    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
     auto *page = panel()->downloadPage();
     auto *settings = panel()->findChild<QPushButton *>("vdbConnectionSettings");
     auto *packages = page->findChild<QWidget *>("vdbPackagePane");
     auto *datasets = page->findChild<QWidget *>("vdbDatasetColumn");
-    QVERIFY(settings && packages && datasets);
-    const QString state = QStringLiteral("dock %1 px, page %2 px, needs %3 px")
-                               .arg(dock()->width())
-                               .arg(page->width())
-                               .arg(page->minimumSizeHint().width());
-    // 重排在面板显示之后的事件循环里落定。
-    QTRY_VERIFY2(page->width() <= dock()->width(), qPrintable(state));
-    QVERIFY2(settings->mapTo(dock(), QPoint()).x() + settings->width() <= dock()->width(),
-             "连接设置在可视区里");
-    QVERIFY2(datasets->mapTo(page, QPoint()).y() >=
-                 packages->mapTo(page, QPoint()).y() + packages->height(),
-             "窄停靠栏里三栏上下排");
-    closePanel();
-  }
+    QVERIFY(scroll && tabs && page && settings && packages && datasets);
 
-  // 三个页签在窄停靠栏（默认的 320 宽；没有工程时面板就停在这里）里挨个停一遍：面板不比可视区宽，停靠栏的
-  // 滚动区不出横向滚动条；最矮的「传输记录」页不带着别页的高度，不出纵向滚动条。清单里有资源时、停靠栏拉宽
-  // 在「下载」页上并排放过再收回窄的，也这样——藏着的页不占最小宽度，也不占高度。
-  void narrowDockFitsEveryTab() {
-    m_win->resize(1600, 900);
-    QApplication::processEvents();
-    if (dock()->isVisible()) closePanel();
-    auto *dispatcher = m_win->commandDispatcher();
-    QVERIFY(dispatcher);
-    QString reason;
-    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
-                                 &reason),
+    // 初始打开已按所在屏可用区收紧且不出横向滚动条，「连接设置」在可视区里，主窗最小尺寸不被撑大。
+    QVERIFY(dialog()->width() <= 1360 && dialog()->height() <= 820);
+    QTRY_COMPARE(scroll->horizontalScrollBar()->maximum(), 0);
+    QVERIFY(settings->mapTo(dialog(), QPoint()).x() + settings->width() <= dialog()->width());
+    QVERIFY(m_win->minimumSizeHint().width() <= windowMin.width() &&
+            m_win->minimumSizeHint().height() <= windowMin.height());
+
+    // 点击「连接设置…」只弹出一个设置对话框，不能重复接线弹两个。
+    settings->click();
+    QTRY_COMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 1);
+    QCoreApplication::processEvents();
+    QCOMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 1);
+    auto *connCancel = m_win->findChild<VdbConnectionDialog *>()->findChild<QPushButton *>("vdbCancelButton");
+    QVERIFY(connCancel);
+    connCancel->click();
+    collectDialogs();
+    QCOMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 0);
+
+    // 桌面 1360×820 宽对话框下：三栏并排。
+    dialog()->resize(1360, 820);
+    QTest::qWait(200);
+    QTRY_VERIFY2(datasets->mapTo(page, QPoint()).x() >= packages->mapTo(page, QPoint()).x() + packages->width(),
+                 "1360×820 独立对话框按宽模式三栏并排");
+
+    // 开着工程再点命令同样落在独立对话框（不挂成中央 float/tab），且能自适应窄尺寸与三页切页。
+    QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    panel()->downloadPage()->setResources(
+        {resource("r1", QStringLiteral("井头一")), resource("r3", QStringLiteral("分层一"))}, 2);
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {}, &reason),
              qPrintable(reason));
-    QVERIFY(dock()->isVisible());
-    auto *scroll = dockScrollArea();
-    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
-    QVERIFY(scroll && tabs);
-    const auto visitEveryTab = [&](const QString &step) {
-      for (int index = 0; index < tabs->count(); ++index) {
-        tabs->setCurrentIndex(index);
-        QTest::qWait(200); // 重排在后面的事件循环里落定
-        const QString state = QStringLiteral("%1，页签「%2」：可视区 %3×%4 px，面板 %5×%6 px（最小 %7×%8 px），"
-                                            "横向能滚 %9 px，纵向能滚 %10 px")
-                                  .arg(step, tabs->tabText(index))
-                                  .arg(scroll->viewport()->width())
-                                  .arg(scroll->viewport()->height())
-                                  .arg(panel()->width())
-                                  .arg(panel()->height())
-                                  .arg(panel()->minimumSizeHint().width())
-                                  .arg(panel()->minimumSizeHint().height())
-                                  .arg(scroll->horizontalScrollBar()->maximum())
-                                  .arg(scroll->verticalScrollBar()->maximum());
-        QVERIFY2(scroll->horizontalScrollBar()->maximum() == 0, qPrintable(state));
-        QVERIFY2(panel()->minimumSizeHint().width() <= scroll->viewport()->width(), qPrintable(state));
-        if (index == 2) QVERIFY2(scroll->verticalScrollBar()->maximum() == 0, qPrintable(state));
+    QTRY_VERIFY(dialog()->isVisible());
+    if (auto *documents = m_win->findChild<WorkspaceDockDocuments *>())
+      QVERIFY(!documents->documentNames().contains(QStringLiteral("vdbPanelDock")));
+
+    dialog()->resize(360, 640);
+    for (int index = 0; index < tabs->count(); ++index) {
+      tabs->setCurrentIndex(index);
+      QTest::qWait(200);
+      QVERIFY2(scroll->horizontalScrollBar()->maximum() == 0,
+               qPrintable(QStringLiteral("窄对话框页签 %1 不出横向滚动条").arg(index)));
+      if (index == 0) {
+        QTRY_VERIFY2(datasets->mapTo(page, QPoint()).y() >= packages->mapTo(page, QPoint()).y() + packages->height(),
+                     "窄对话框里三栏上下排");
       }
-    };
-    visitEveryTab(QStringLiteral("默认宽度"));
-
-    QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
-    panel()->downloadPage()->setResources({resource("r1", QStringLiteral("井头一")), resource("r3", QStringLiteral("分层一")),
-                                           resource("r4", QStringLiteral("井斜一")), resource("r16", QStringLiteral("时深一")),
-                                           resource("r5", QStringLiteral("测井一"))},
-                                          5);
-    visitEveryTab(QStringLiteral("清单里有资源"));
-
-    m_win->resizeDocks({dock()}, {1100}, Qt::Horizontal);
-    tabs->setCurrentIndex(0);
-    QTest::qWait(200);
-    QVERIFY2(panel()->width() > 900, "停靠栏拉宽之后下载页并排放；这一行不成立，下面的收回说明不了问题");
-    m_win->resizeDocks({dock()}, {320}, Qt::Horizontal);
-    QTest::qWait(200);
-    visitEveryTab(QStringLiteral("拉宽之后收回"));
-
-    // 上面有一处没过也要把面板收起来：留着会挡住后面的用例。
-    const bool failed = QTest::currentTestFailed();
-    closePanel();
-    if (failed) return;
-    QCOMPARE(dock()->isVisible(), false);
-  }
-
-  // 开着工程时面板是中央工作区的一个标签页。面板对滚动区报的高度只看当前页：矮的「传输记录」页不带着上下排
-  // 的下载、上传页的高度，不出纵向滚动条。标签页窄了（侧栏拉宽）页面上下排，照样放得下；比面板的最小宽度还窄、
-  // 窗口压矮了，页面在标签页里滚——主窗口的最小尺寸不跟着涨，窗口不会被它顶得收不小。
-  void centralTabScrollsWithoutHoldingTheWindow() {
-    m_win->resize(1600, 900);
-    QApplication::processEvents();
-    if (dock()->isVisible()) closePanel();
-    QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
-    // 拿图层树停靠栏把中央区挤窄；它原先没开着的话，出去时照原样收起来。
-    auto *side = m_win->findChild<QDockWidget *>("layerTreeDock");
-    QVERIFY2(side, "壳里有图层树停靠栏：拿它把中央区挤窄");
-    const bool sideWasVisible = side->isVisible();
-    const int sideWidth = side->width();
-    const auto restore = qScopeGuard([this, side, sideWasVisible, sideWidth] {
-      closePanel(); // 上面有一处没过也把面板收起来：留着会挡住后面的用例
-      if (sideWasVisible) m_win->resizeDocks({side}, {sideWidth}, Qt::Horizontal);
-      else side->close();
-      m_win->resize(1600, 900);
-    });
-    Q_UNUSED(restore)
-    if (!sideWasVisible) {
-      side->show();
-      side->raise();
-      QApplication::processEvents();
+      if (index == 2) {
+        QVERIFY2(scroll->verticalScrollBar()->maximum() == 0, "窄对话框传输记录页不出多余纵向滚动条");
+      }
     }
 
-    auto *dispatcher = m_win->commandDispatcher();
-    QVERIFY(dispatcher);
-    const auto open = [&] {
-      QString why;
-      QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {}, &why),
-               qPrintable(why));
-    };
-    // 工程刚打开时工作区会自己跳到看板页，排在后面的事件循环里，会把刚开的标签页盖过去：等它跳完；没露出来
-    // 就再点一次入口（用户也是这么做的）。
-    QTest::qWait(500);
-    open();
-    QTest::qWait(300);
-    if (!panel()->isVisible()) open();
-    QTRY_VERIFY(panel()->isVisible());
-    if (QTest::currentTestFailed()) return;
-    QVERIFY2(!dock()->isVisible(), "开着工程：面板进中央工作区");
-
-    auto *scroll = dockScrollArea();
-    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
-    QVERIFY(scroll && tabs);
-    const QSize windowMin = m_win->minimumSizeHint();
-    const auto state = [&](const QString &step) {
-      return QStringLiteral("%1：可视区 %2×%3 px，面板 %4×%5 px（最小 %6×%7 px），横向能滚 %8 px，纵向能滚 %9 px，"
-                            "主窗口 %10×%11 px（最小 %12×%13 px）")
-          .arg(step)
-          .arg(scroll->viewport()->width())
-          .arg(scroll->viewport()->height())
-          .arg(panel()->width())
-          .arg(panel()->height())
-          .arg(panel()->minimumSizeHint().width())
-          .arg(panel()->minimumSizeHint().height())
-          .arg(scroll->horizontalScrollBar()->maximum())
-          .arg(scroll->verticalScrollBar()->maximum())
-          .arg(m_win->width())
-          .arg(m_win->height())
-          .arg(m_win->minimumSizeHint().width())
-          .arg(m_win->minimumSizeHint().height());
-    };
-    // 窗口的最小尺寸不因为面板涨：上下排的页面再高、再宽，也是标签页里的事。
-    const auto windowNotHeld = [&](const QString &step) {
-      const QSize now = m_win->minimumSizeHint();
-      QVERIFY2(now.width() <= windowMin.width() && now.height() <= windowMin.height(), qPrintable(state(step)));
-    };
-    const auto setSideDock = [&](int width) {
-      m_win->resizeDocks({side}, {width}, Qt::Horizontal);
-      QTest::qWait(300);
-    };
-
-    tabs->setCurrentIndex(2);
-    QTest::qWait(300);
-    QVERIFY2(scroll->verticalScrollBar()->maximum() == 0,
-             qPrintable(state(QStringLiteral("宽标签页里的传输记录页：不带别页的高度"))));
-
-    setSideDock(700);
-    QVERIFY2(scroll->viewport()->width() < 980, qPrintable(state(QStringLiteral("中央标签页不到 980 宽"))));
-    QVERIFY2(panel()->minimumSizeHint().width() < 500, qPrintable(state(QStringLiteral("页面上下排"))));
-    QVERIFY2(scroll->horizontalScrollBar()->maximum() == 0, qPrintable(state(QStringLiteral("上下排之后放得下"))));
-    windowNotHeld(QStringLiteral("上下排之后"));
-    tabs->setCurrentIndex(2);
-    QTest::qWait(300);
-    QVERIFY2(scroll->verticalScrollBar()->maximum() == 0,
-             qPrintable(state(QStringLiteral("窄标签页里的传输记录页：不带别页的高度"))));
-
-    setSideDock(1400);
-    tabs->setCurrentIndex(0); // 下载页上下排，最小宽度二百九十多，比这时的标签页宽
-    QTest::qWait(300);
-    QVERIFY2(scroll->viewport()->width() < panel()->minimumSizeHint().width(),
-             qPrintable(state(QStringLiteral("标签页比面板的最小宽度还窄"))));
-    QVERIFY2(scroll->horizontalScrollBar()->maximum() > 0,
-             qPrintable(state(QStringLiteral("页面在标签页里横向滚"))));
-    windowNotHeld(QStringLiteral("标签页比面板的最小宽度还窄"));
-
-    m_win->resize(1600, 600);
-    QTest::qWait(300);
-    QCOMPARE(m_win->height(), 600); // 窗口照办：页面的高度没有顶到窗口的最小高度上
-    windowNotHeld(QStringLiteral("窗口压到 600 高"));
-    setSideDock(700);
+    dialog()->resize(1360, 820);
     tabs->setCurrentIndex(0);
-    QTest::qWait(300);
-    QVERIFY2(scroll->viewport()->width() < 980, qPrintable(state(QStringLiteral("600 高的窗口里，标签页不到 980 宽"))));
-    QVERIFY2(scroll->verticalScrollBar()->maximum() > 0,
-             qPrintable(state(QStringLiteral("又窄又矮的标签页：页面在标签页里上下滚"))));
-    QCOMPARE(m_win->height(), 600);
-    windowNotHeld(QStringLiteral("又窄又矮的标签页"));
+    QTest::qWait(200);
+    QTRY_VERIFY2(datasets->mapTo(page, QPoint()).x() >= packages->mapTo(page, QPoint()).x() + packages->width(),
+                 "拉宽后恢复并排");
+    closePanel();
+    QTRY_COMPARE(dialog()->isVisible(), false);
   }
+
+
 
   // 开工程：编排拿到工程门面、目录、大地参考和工程坐标系，传输记录存储跟着打开；关工程都收回去。
   void openingAProjectBindsTheWorkflowAndItsStore() {

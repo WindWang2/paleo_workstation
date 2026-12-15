@@ -23,8 +23,8 @@ QString comboValue(const QComboBox *combo) {
   if (!combo) return {};
   const int idx = combo->currentIndex();
   if (idx >= 0 && combo->currentText() == combo->itemText(idx)) {
-    const QString data = combo->itemData(idx).toString();
-    if (!data.isEmpty() || combo->currentText().isEmpty()) return data;
+    const QVariant data = combo->itemData(idx);
+    if (data.isValid()) return data.toString();
   }
   return combo->currentText().trimmed();
 }

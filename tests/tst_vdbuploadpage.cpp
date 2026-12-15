@@ -232,6 +232,7 @@ void TestVdbUploadPage::uploadPageBlocksUntilRequiredFieldsAreFilled() {
   QVERIFY(labelText(&page, "vdbUploadBlocker").isEmpty());
   QCOMPARE(page.items().at(1).hasBottomMd, true);
   QCOMPARE(page.items().at(1).bottomMd, 3200.0);
+  QCOMPARE(page.items().at(1).objectType, QString()); // 未改动“自动选择”不写成字面文本
 
   // 清空层底后再应用：仍然缺。
   bottom->setText(QString());
@@ -786,9 +787,11 @@ void TestVdbUploadPage::uploadPageFollowsTheRecordsWhileRunningAndClearsAfterwar
   page.setConnected(true);
   page.setProjectOpen(true);
   page.addItems({uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_1")),
-                 uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_1"))});
+                 uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_1")),
+                 uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_3"), false)});
   auto *table = page.findChild<QTableWidget *>("vdbUploadTable");
   QVERIFY(table);
+  table->item(2, 0)->setCheckState(Qt::Unchecked); // 同井另一数据集未勾选，不应被误标成功
   const int status = columnOf(table, QStringLiteral("状态"));
   VdbTransferRecord a = transfer("t1", VdbDirection::Upload, VdbTransferStage::Uploading, "井 A VDB_1");
   a.wellId = "id-井 A";
@@ -798,12 +801,15 @@ void TestVdbUploadPage::uploadPageFollowsTheRecordsWhileRunningAndClearsAfterwar
   QCOMPARE(table->item(0, status)->text(), QStringLiteral("上传中"));
   QCOMPARE(table->item(1, status)->text(), QStringLiteral("失败"));
   QCOMPARE(table->item(1, status)->toolTip(), QStringLiteral("网络断了"));
-  page.finishRun({uploaded("井 A VDB_1", VdbUploadOutcome::Succeeded),
+  VdbUploadResult resA = uploaded("井 A VDB_1", VdbUploadOutcome::Succeeded);
+  resA.wellName = QStringLiteral("井 A");
+  page.finishRun({resA,
                   uploaded("井 B VDB_1", VdbUploadOutcome::Failed, "网络断了"),
                   uploaded("井 C VDB_1", VdbUploadOutcome::Cancelled)});
-  QCOMPARE(table->rowCount(), 2);
+  QCOMPARE(table->rowCount(), 3);
   QCOMPARE(table->item(0, status)->text(), QStringLiteral("上传成功"));
   QCOMPARE(table->item(0, 0)->checkState(), Qt::Unchecked);
+  QCOMPARE(table->item(2, status)->text(), QStringLiteral("缺层底 MD"));
   const QString summary = labelText(&page, "vdbUploadSummary");
   QVERIFY2(summary.contains(QStringLiteral("成功 1")), qPrintable(summary));
   QVERIFY2(summary.contains(QStringLiteral("失败 1")), qPrintable(summary));
@@ -811,8 +817,9 @@ void TestVdbUploadPage::uploadPageFollowsTheRecordsWhileRunningAndClearsAfterwar
   auto *removeSucc = page.findChild<QPushButton *>("vdbUploadRemoveSucceeded");
   QVERIFY(removeSucc && removeSucc->isEnabled());
   removeSucc->click();
-  QCOMPARE(table->rowCount(), 1);
+  QCOMPARE(table->rowCount(), 2);
   QCOMPARE(page.items().first().wellName, QStringLiteral("井 B"));
+  QCOMPARE(page.items().last().dataset, QStringLiteral("VDB_3"));
 }
 
 // 同一批数据加两次只有一行；进不了清单的条目把原因写在清单上面。
@@ -895,6 +902,8 @@ void TestVdbUploadPage::batchEditDialogUpdatesMultipleRows() {
   QCOMPARE(page.items().at(1).bottomMd, 2850.0);
   QCOMPARE(page.items().at(0).description, QStringLiteral("批量说明"));
   QCOMPARE(page.items().at(1).description, QStringLiteral("批量说明"));
+  QCOMPARE(page.items().at(0).objectType, QString()); // 保持原样不写成“保持原样”
+  QCOMPARE(page.items().at(1).objectType, QString());
 }
 
 // 一趟上传结束的通知（设计 §5.7）：只有已取消的不弹；成功走状态栏；有失败或待核对的走警告并逐项点名。

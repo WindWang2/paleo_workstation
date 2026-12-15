@@ -263,7 +263,8 @@ void connectPanelAndWorkflow(WiringState *state) {
     if (alive && !alive->catalogLoaded) alive->refreshCatalog();
   });
   QObject::connect(state->panel, &VdbExchangePanel::settingsRequested, state, [alive] {
-    if (alive && alive->panel && alive->workflow) openVdbConnectionDialog(alive->workflow, alive->panel);
+    if (alive && alive->panel && alive->workflow)
+      openVdbConnectionDialog(alive->workflow, alive->panel->window());
   });
   QObject::connect(state->panel, &VdbExchangePanel::pageChanged, state, [alive] {
     if (alive && alive->panel && alive->panel->uploadPageActive()) alive->refreshLocalUploadable();

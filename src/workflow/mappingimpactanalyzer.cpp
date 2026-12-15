@@ -3,6 +3,7 @@
 // QGIS 类型恢复与像元/图斑计算保留在既有 qgis-spread 债面 TU
 // mappingworkbench_impact.cpp；本 TU 不直接出现 Qgs 符号。
 #include "mappingimpactanalyzer.h"
+#include "../catalog/datacatalog.h"
 
 #include "../io/atomicwrite.h"
 #include "../services/jobrunner.h"

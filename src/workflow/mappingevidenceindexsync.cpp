@@ -1,5 +1,6 @@
 // 层：功能
 #include "mappingevidenceindexsync.h"
+#include "../catalog/datacatalog.h"
 #include "../services/jobrunner.h"
 #include <QFileInfo>
 #include <QSet>

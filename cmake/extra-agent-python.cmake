@@ -40,6 +40,22 @@ endif()
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR Qt6_VERSION VERSION_LESS "6.7")
   target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonsandbox_linux_unsupported.cpp)
 endif()
+
+# P4b：巨库吸干
+target_sources(paleo_services_pythonruntime PRIVATE
+  src/services/pythonenv.cpp
+  src/services/pythonrepl.cpp
+  src/services/scriptprocessscope.cpp
+  src/services/scriptprotocol.cpp
+  src/services/scriptrunner.cpp
+)
+target_sources(paleo_services_pythonruntime PRIVATE
+  src/services/pythonenv.h
+  src/services/pythonrepl.h
+  src/services/scriptprocessscope.h
+  src/services/scriptprotocol.h
+  src/services/scriptrunner.h
+)
 target_include_directories(paleo_services_pythonruntime PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(paleo_services_pythonruntime PUBLIC Qt6::Core)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonruntime.cpp" APPEND PROPERTY COMPILE_DEFINITIONS

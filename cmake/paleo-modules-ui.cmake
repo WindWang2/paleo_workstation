@@ -69,7 +69,7 @@ add_library(paleo_ui STATIC
   src/ui/paleostartupscreen.cpp
   src/ui/paleomainwindow_paleomaps.cpp
   # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-ui-notify.cmake）
-  src/ui/notifications/errorhistorypanel.cpp       # 方向64：错误历史面板（过滤/复制/清空）
+  # 方向64：错误历史面板（过滤/复制/清空）
   src/ui/symbols/symbolpickerpanel.cpp             # 方向31：符号选择器面板（花纹/线型浏览 + 语义过滤）
   src/ui/paleomainwindow_references.cpp
   src/ui/paleomainwindow_workbench.cpp
@@ -114,7 +114,6 @@ add_library(paleo_ui STATIC
   # 数据页·选中集管理与联动
   # 数据页·多维组合过滤与搜索
   src/ui/dialogs/geologicalexportdialog.cpp
-  src/ui/dialogs/dataexportdialog.cpp
   # 数据页·批量操作与上下文菜单
   # 数据页·索引级操作（数据对象重命名等，datalist 部分类拆分）
   # 数据页·拖拽与外部文件处理
@@ -158,24 +157,22 @@ add_library(paleo_ui STATIC
   src/ui/layout/layoutitemtree.cpp                 # 方向25：元素树（原生 QgsLayoutModel 视图）
   src/ui/layout/mapbookcontroller.cpp               # #148：地图册面板 ↔ 批量导出队列接线
   src/ui/layout/mapbookpanel.cpp                    # goal/mapbook-reporting：批量参数面板（只发信号）
-  src/ui/dialogs/folderconfirm.cpp                 # W2 文件夹导入确认表
+  # W2 文件夹导入确认表
   src/ui/dialogs/projectmapsettingsdialog.cpp
   src/ui/welltops/welltopseditordialog.cpp          # 方向 32：分层表编辑器
   src/ui/welltops/welltopsmergedialog.cpp           # 方向 32：导入融合逐行取舍
-  src/ui/dialogs/storagegovernancedialog.cpp
-  src/ui/dialogs/cataloghealthdialog.cpp           # 方向30：工区体检对话框（分类计数 + 跳转意图）
+  # 方向30：工区体检对话框（分类计数 + 跳转意图）
   src/ui/dialogs/depthanchordialog.cpp            # 方向79：井附件锚深编辑（预览+输入+清锚）
   # 单井岩心照片非模态放大检视
-  src/ui/pages/wellattachmentpanel.cpp           # 方向79：井附件管理面板（清单/行内编辑/软删意图）
+  # 方向79：井附件管理面板（清单/行内编辑/软删意图）
   # embedded web shell (lazy, degradable)
-  src/ui/sequenceframeworkcolumn.cpp               # 方向28：格架柱状视图（层级色带）
-  src/ui/sequenceframeworkpanel.cpp                # 方向28：格架树/标志层/诊断/建议面板
+  # 方向28：格架柱状视图（层级色带）
+  # 方向28：格架树/标志层/诊断/建议面板
   src/ui/horizonchipbar.cpp                        # 8层位chip条（阶段E）
-  src/ui/subintervalselectorbar.cpp                 # 地震层段选择器（分析模式）
-  src/ui/subintervalselectorbar_wrap.cpp            # 层段分析条窄画布折两行
+  # 地震层段选择器（分析模式）
+  # 层段分析条窄画布折两行
   src/ui/releasepanel.cpp
   src/ui/taskpanel.cpp
-  src/ui/attributetablepanel.cpp
   src/ui/layers/layertreepanel.cpp                 # 图层树面板
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
   # P2e：ui/ai/* → paleo_ui_ai（cmake/extra-ui-ai.cmake）

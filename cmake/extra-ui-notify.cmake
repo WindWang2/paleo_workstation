@@ -21,6 +21,14 @@ target_sources(paleo_ui_notify PRIVATE
   src/ui/notifications/toastcard.h
 )
 
+
+# P4b：巨库吸干
+target_sources(paleo_ui_notify PRIVATE
+  src/ui/notifications/errorhistorypanel.cpp
+)
+target_sources(paleo_ui_notify PRIVATE
+  src/ui/notifications/errorhistorypanel.h
+)
 target_include_directories(paleo_ui_notify PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # Theme（ToastCard 样式）+ services（ErrorHub）；头文件 windowsizing_internal /

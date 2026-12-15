@@ -297,7 +297,7 @@ add_library(paleo_app STATIC src/app/main.cpp)\n")
     file(WRITE "${root}/cmake/paleo-test-infra.cmake"
 "find_program(PALEO_PYTHON3 NAMES python3 python)\n")
     file(WRITE "${root}/cmake/extra-python-scripting.cmake"
-"target_sources(paleo_services PRIVATE src/services/scriptrunner.cpp src/services/pythonrepl.cpp)\n\
+"target_sources(paleo_services PRIVATE src/services/pythonrepl.cpp)\n\
 add_paleo_test(tst_scriptrunner)\n\
 add_paleo_test(tst_scriptprotocol)\n\
 add_paleo_test(tst_pythonrepl)\n\

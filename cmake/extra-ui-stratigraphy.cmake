@@ -39,6 +39,19 @@ target_sources(paleo_ui_stratigraphy PRIVATE
   src/ui/pages/stratigraphyresultplot.h
 )
 
+
+# P4b：巨库吸干
+target_sources(paleo_ui_stratigraphy PRIVATE
+  src/ui/sequenceframeworkcolumn.cpp
+  src/ui/sequenceframeworkpanel.cpp
+  src/ui/subintervalselectorbar.cpp
+  src/ui/subintervalselectorbar_wrap.cpp
+)
+target_sources(paleo_ui_stratigraphy PRIVATE
+  src/ui/sequenceframeworkcolumn.h
+  src/ui/sequenceframeworkpanel.h
+  src/ui/subintervalselectorbar.h
+)
 target_include_directories(paleo_ui_stratigraphy PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_stratigraphy

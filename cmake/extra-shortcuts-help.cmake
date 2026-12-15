@@ -20,11 +20,11 @@ target_link_libraries(paleo_ui_shortcuts
 target_link_libraries(paleo_ui PUBLIC paleo_ui_shortcuts)
 target_link_libraries(paleo_ui_seismic PUBLIC paleo_ui_shortcuts)
 
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shortcuts PRIVATE
   src/ui/shortcuts/shortcutsheetdialog.cpp # F1 快捷键总表（分组/搜索/复制单条）
   src/ui/help/helpsurface.cpp             # 帮助菜单：总表 / 这是什么？ / 关于
-  # 核心控件 whatsThis 清单与回填
 )
+# P4b：whatsThis 清单仍可后续迁入；快捷键总表/帮助面已入 shortcuts 子库
 
 add_paleo_test(tst_shortcutregistry LIBS paleo_services) # 注册/查重/上下文优先级
 add_paleo_test(tst_shortcuthelp LIBS paleo_ui)           # 目录零冲突+变异/R0 收编/总表/帮助面（offscreen）

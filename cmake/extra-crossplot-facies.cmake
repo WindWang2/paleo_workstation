@@ -5,7 +5,7 @@ target_sources(paleo_services PRIVATE src/services/crossplotsamples.cpp)
 add_paleo_test(tst_crossplot_samples LIBS paleo_services)
 target_sources(paleo_ui PRIVATE src/ui/crossplot/crossplotpanel.cpp)
 add_paleo_test(tst_crossplotpanel LIBS paleo_ui)
-target_sources(paleo_services PRIVATE src/services/faciesclassificationservice.cpp)
+target_sources(paleo_services PRIVATE )
 # P3h：ops 源已迁 paleo_workflow_ops
 add_paleo_test(tst_faciesclassify LIBS paleo_workflow)
 target_sources(paleo_services PRIVATE src/services/crossplotsources.cpp)

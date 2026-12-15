@@ -84,6 +84,7 @@ add_library(paleo_store STATIC
   src/catalog/purgelease.cpp
   src/catalog/datacatalog.cpp                       # 生命周期/open/落盘面（方向 99 拆分主 TU）
   src/catalog/catalogquery.cpp                      # #977：视图侧只读 catalog 能力句柄
+  src/catalog/datacatalog_read.cpp                  # 模块化 P1：DataCatalogRead 只读转发代理
   src/catalog/datacatalog_entities.cpp              # 实体族：add/查询/井名匹配/前缀 id
   src/catalog/datacatalog_pages.cpp
   src/catalog/catalogindex_pages.cpp

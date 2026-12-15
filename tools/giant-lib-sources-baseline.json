@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "5961ee8e2509",
+  "generated_from": "786f08a75f3c",
   "note": "巨库源初冻基线（paleo_ui / paleo_workflow / paleo_services）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui": [

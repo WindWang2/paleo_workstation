@@ -16,23 +16,16 @@ target_link_libraries(paleo_linkage PUBLIC paleo_deps paleo_services paleo_qgis 
 add_library(paleo_workflow STATIC
   # P3：mapping* → paleo_workflow_mapping（cmake/extra-workflow-mapping.cmake）
   # P3b：aichat* → paleo_workflow_aichat（cmake/extra-workflow-aichat.cmake）
+  # P3c：project/session/import → paleo_workflow_project
   src/workflow/derivedassets_set.cpp
   src/workflow/algorithmpublish_prepare.cpp
-  src/workflow/documentsession.cpp
-  src/workflow/documentsession_bindings.cpp
-  src/workflow/documentsession_wellbores.cpp
-  src/workflow/documentsession_jobs.cpp
-  src/workflow/documentsession_relocation.cpp
-  src/workflow/documentsession_relations.cpp
   src/workflow/paleomapimport.cpp
   src/workflow/paleomaplibrary.cpp
-  src/workflow/projectareasummary.cpp
   src/workflow/geologicalexport.cpp
   src/workflow/dataexportworkflow.cpp
   src/workflow/datagraphworkflow.cpp
   src/workflow/derivationworkflow.cpp
   src/workflow/officepreviewsession.cpp
-  src/workflow/projectlayerrefresh.cpp
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
   src/workflow/evidencerecord.cpp                 # 证据链组装（facies-ux 5）
@@ -50,11 +43,6 @@ add_library(paleo_workflow STATIC
   src/workflow/constraintfactorjobs_geostat.cpp    # 方向57：克里金/SGS 族三段式
   src/workflow/constraintfactorjobs_contours.cpp   # 方向57：分析等值线族 + 制图工作场
   src/workflow/constraintfactorjobs_interpretive.cpp # 方向57：解释性等值线族三段式
-  src/workflow/folderimport.cpp                    # W2 文件夹/单文件导入编排
-  src/workflow/folderimport_agent.cpp
-  src/workflow/folderimport_originals.cpp
-  src/workflow/projectopen.cpp                     # W2 打开/新建工程编排
-  src/workflow/registration.cpp                    # W3 临时配准编排
   src/workflow/mapexport.cpp                       # 层位图 PDF 导出
   src/workflow/layouttemplatelibrary.cpp            # 版式模板库编排（qpt→catalog 版本 + 库表）
   src/workflow/horizonbatchexport.cpp               # 按层位组批量出图（快照换图+登记 OUTPUT）

@@ -30,7 +30,6 @@ target_sources(paleo_io PRIVATE src/io/areamodel.cpp src/io/areamodel_crs.cpp
   src/io/areamodel_import.cpp src/io/areamodel_log.cpp src/io/modelhorizonpreview.cpp src/io/areamodel_conventions.cpp)
 target_sources(paleo_services PRIVATE src/services/areawellchart.cpp)
 target_sources(paleo_services PRIVATE src/services/areainventory.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/projectsetup_area.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/dataserviceimportwizard.cpp)
 target_link_libraries(paleo_ui PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_dataserviceimportwizard LIBS paleo_ui paleo_workflow paleo_io Paleo::paleo_data_service)

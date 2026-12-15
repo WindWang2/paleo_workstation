@@ -277,16 +277,16 @@ add_library(paleo_services STATIC
   src/services/welltracksource.cpp
   src/services/nativerunners.cpp                    # algo-atom：hztrack 等 services 侧 native 包装
   src/services/projectdata.cpp                      # 读侧门面（catalog.json + LayerManifest）
-  src/services/paleotaskservice.cpp                 # D1/D2 异步任务框架
+  # D1/D2 异步任务框架
   src/services/synctaskexecutor.cpp                 # 同步测试执行器（与生产终态同一入口）
-  src/services/jobrunner.cpp                        # 方向20：统一三段式 JobRunner（作业框架）
+  # 方向20：统一三段式 JobRunner（作业框架）
   src/services/crashreport.cpp                      # 致命信号 fd 落盘 + .running 旗标
   src/services/frameworkservice.cpp                 # 方向28：格架读侧门面 + 建议/诊断编排
   src/services/startuptrace.cpp                     # goal/perf-systematize 簇1：启动分段仪表
   src/services/operationretention.cpp
   src/services/storagegovernance.cpp
   src/services/cataloghealth.cpp                    # 方向30：工区资产体检（快速面 + 外链 SHA 复验）
-  src/services/errorhub.cpp                         # 方向64（方向76 合流后唯一实现）：统一错误通道（去重/聚合/环形历史）
+  # 方向64（方向76 合流后唯一实现）：统一错误通道（去重/聚合/环形历史）
   src/services/imagelod.cpp                         # 方向79：图片道装载 LOD（缩略两级 + EXIF + 原图 LRU）
   src/services/evidenceindex.cpp                    # G08/G12：证据反向索引（可重建检索结构，非第二事实源）
 )

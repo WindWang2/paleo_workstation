@@ -1,6 +1,11 @@
 // 层：数据
 #pragma once
-#include "datacatalog.h"
+#include "datacatalog_types.h"
+#include "catalogindex.h"
+#include <QStringList>
+#include <QVector>
+
+class DataCatalog;
 
 // Catalog IDs/links remain stable; the work-area model supplies well facts.
 CatalogEntity overlayAreaWell(CatalogEntity stored, const CatalogEntity &model);

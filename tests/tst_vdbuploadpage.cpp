@@ -28,6 +28,7 @@
 #include "../src/ui/vdb/vdbreceiverdialog.h"
 #include "../src/ui/vdb/vdbresulttext.h"
 #include "../src/ui/vdb/vdbtransferspage.h"
+#include "../src/ui/vdb/vdbuploadeditdialog.h"
 #include "../src/ui/vdb/vdbuploadpage.h"
 
 Q_DECLARE_METATYPE(paleo::vdb::VdbUploadEntry)
@@ -168,6 +169,7 @@ private slots:
   void uploadPageFitsTheNarrowDock();
   void recordsEmptyStateIsNotClippedWhenNarrow();
   void previewAsksForExactlyOneRow();
+  void batchEditDialogUpdatesMultipleRows();
   void uploadNoticeSummarisesTheRun();
 };
 
@@ -204,70 +206,78 @@ void TestVdbUploadPage::uploadPageBlocksUntilRequiredFieldsAreFilled() {
   QVERIFY(submit->toolTip().contains(QStringLiteral("缺层底 MD")));
   QVERIFY(labelText(&page, "vdbUploadBlocker").contains(QStringLiteral("井 A VDB_3：缺层底 MD")));
 
-  // 补填：选中这一行，层底 MD 是空的；填上、应用之后这一行回到待上传，主按钮可用。
-  table->selectRow(1);
-  auto *bottom = page.findChild<QLineEdit *>("vdbBottomMd");
-  auto *apply = page.findChild<QPushButton *>("vdbApplyButton");
-  QVERIFY(bottom && apply);
+  // 点击编辑列发出编辑信号，经替换更新后这一行回到待上传，主按钮可用。
+  auto *editBtn = qobject_cast<QPushButton *>(table->cellWidget(1, 10));
+  QVERIFY(editBtn);
+  QSignalSpy editAsked(&page, &VdbUploadPage::editItemRequested);
+  editBtn->click();
+  QCOMPARE(editAsked.size(), 1);
+  QCOMPARE(editAsked.first().at(0).toInt(), 1);
+
+  VdbUploadEditDialog dlg;
+  dlg.setSingleItem(page.items().at(1), {QStringLiteral("wellbore"), QStringLiteral("well")}, {}, {});
+  auto *bottom = dlg.findChild<QLineEdit *>("vdbEditBottomMd");
+  QVERIFY(bottom);
   QCOMPARE(bottom->text(), QString());
-  QCOMPARE(bottom->isEnabled(), true);
   bottom->setText(QStringLiteral("3200"));
-  apply->click();
+  dlg.accept();
+  auto updated = page.items();
+  dlg.applyTo(updated, {1});
+  page.replaceItemsAt({1}, updated);
   QCOMPARE(table->item(1, status)->text(), QStringLiteral("待上传"));
   QVERIFY(table->item(1, status)->toolTip().isEmpty());
-  QVERIFY(table->item(1, status)->foreground().color() == PaleoTheme::tokens().text);
+  QVERIFY(table->item(1, status)->foreground().color() != PaleoTheme::tokens().errorText);
   QVERIFY(submit->isEnabled());
   QVERIFY(submit->toolTip().isEmpty());
   QVERIFY(labelText(&page, "vdbUploadBlocker").isEmpty());
   QCOMPARE(page.items().at(1).hasBottomMd, true);
   QCOMPARE(page.items().at(1).bottomMd, 3200.0);
+  QCOMPARE(page.items().at(1).objectType, QString()); // 未改动“自动选择”不写成字面文本
 
-  // 填的不是数：仍然缺。
-  bottom->setText(QStringLiteral("很深"));
-  apply->click();
+  // 清空层底后再应用：仍然缺。
+  bottom->setText(QString());
+  dlg.accept();
+  auto reverted = page.items();
+  dlg.applyTo(reverted, {1});
+  page.replaceItemsAt({1}, reverted);
   QCOMPARE(table->item(1, status)->text(), QStringLiteral("缺层底 MD"));
   QVERIFY(!submit->isEnabled());
 }
 
-// 选中一条分层：层底 MD、地层级别两个输入框里是预填值，井筒名预填井名；改写之后清单带着新值。
+// 编辑对话框：层底 MD、地层级别、井筒名预填值；六级地层都在；改写后写回清单并发 itemsChanged。
 void TestVdbUploadPage::requiredFieldsArePrefilled() {
   VdbUploadPage page;
   page.setConnected(true);
   page.setProjectOpen(true);
   page.addItems({uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_3"))});
-  auto *table = page.findChild<QTableWidget *>("vdbUploadTable");
-  QVERIFY(table);
-  table->selectRow(0);
-  auto *bottom = page.findChild<QLineEdit *>("vdbBottomMd");
-  auto *level = page.findChild<QComboBox *>("vdbStrataLevel");
-  auto *wellbore = page.findChild<QLineEdit *>("vdbWellboreName");
+  VdbUploadEditDialog dlg;
+  dlg.setSingleItem(page.items().first(), {QStringLiteral("well")}, {}, {});
+  auto *bottom = dlg.findChild<QLineEdit *>("vdbEditBottomMd");
+  auto *level = dlg.findChild<QComboBox *>("vdbEditStrataLevel");
+  auto *wellbore = dlg.findChild<QLineEdit *>("vdbEditWellbore");
   QVERIFY(bottom && level && wellbore);
-  QCOMPARE(bottom->text(), QStringLiteral("3100"));
+  QCOMPARE(bottom->text().toDouble(), 3100.0);
   QCOMPARE(level->currentText(), QStringLiteral("组"));
-  QVERIFY(level->findText(QStringLiteral("段")) >= 0); // 编解码器认的六个级别都在
-  QVERIFY(level->findText(QStringLiteral("亚段")) >= 0);
-  QCOMPARE(wellbore->text(), QStringLiteral("井 A")); // Paleo 的分层没有井筒名：预填井名
+  for (const char *lv : {"群", "组", "段", "亚段", "砂组", "小层"})
+    QVERIFY(level->findText(QString::fromUtf8(lv)) >= 0);
+  QCOMPARE(wellbore->text(), QStringLiteral("井 A"));
   QSignalSpy changed(&page, &VdbUploadPage::itemsChanged);
   bottom->setText(QStringLiteral("3150"));
   level->setCurrentIndex(level->findText(QStringLiteral("段")));
   wellbore->setText(QStringLiteral("井 A-1"));
-  page.findChild<QPushButton *>("vdbApplyButton")->click();
+  dlg.accept();
+  auto updated = page.items();
+  dlg.applyTo(updated, {0});
+  page.replaceItemsAt({0}, updated);
   QCOMPARE(changed.count(), 1);
   const auto items = qvariant_cast<QVector<VdbUploadEntry>>(changed.first().at(0));
   QCOMPARE(items.size(), 1);
   QCOMPARE(items.first().bottomMd, 3150.0);
   QCOMPARE(items.first().strataLevel, QStringLiteral("段"));
   QCOMPARE(items.first().wellboreName, QStringLiteral("井 A-1"));
-
-  // 不是分层的行：层底 MD、地层级别用不上，原因写在上面。
-  page.addItems({uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_1"))});
-  table->selectRow(1);
-  QVERIFY(!bottom->isEnabled());
-  QVERIFY(bottom->toolTip().contains(QStringLiteral("分层")));
-  QVERIFY(!level->isEnabled());
 }
 
-// 点“提交”先问一次（条数、数据集分布、接收方式）；不确认就不发。直发要选接收人，没选不能提交。
+// 点“提交”先问一次（条数、接收方式）；不确认就不发；未选接收人即使下拉选了软件也按常规上传。
 void TestVdbUploadPage::submitAsksForConfirmation() {
   VdbUploadPage page;
   page.setConnected(true);
@@ -283,51 +293,47 @@ void TestVdbUploadPage::submitAsksForConfirmation() {
   submit->click(); // 确认框里点了取消
   QCOMPARE(answers.questions.size(), 1);
   QCOMPARE(sent.size(), 0);
-  const QString question = answers.questions.first();
-  QVERIFY2(question.contains(QStringLiteral("3 项")), qPrintable(question));
-  QVERIFY2(question.contains(QStringLiteral("井头 2")), qPrintable(question));
-  QVERIFY2(question.contains(QStringLiteral("分层 1")), qPrintable(question));
-  QVERIFY2(question.contains(QStringLiteral("常规回传")), qPrintable(question));
-  QVERIFY2(question.contains(QStringLiteral("不能撤回")), qPrintable(question));
+  QVERIFY2(answers.questions.first().contains(QStringLiteral("3 条")), qPrintable(answers.questions.first()));
   answers.next = true;
   submit->click();
   QCOMPARE(sent.size(), 1);
   QCOMPARE(qvariant_cast<QVector<VdbUploadEntry>>(sent.first().at(0)).size(), 3);
-  QCOMPARE(sent.first().at(1).toString(), QString()); // 常规回传：没有目标软件
+  QCOMPARE(sent.first().at(1).toString(), QString());
   QCOMPARE(sent.first().at(2).toStringList(), QStringList());
 
-  // 直发：目录里有可直发的软件才有这一项；选了才出现“接收人”。
+  // 直发：未选接收人时按钮显示“未选择”，提交不携带软件 id；选了接收人后按直发提交。
   VdbCatalogSnapshot snapshot;
+  snapshot.currentSoftware = QStringLiteral("REC2");
   snapshot.relatedSoftware = {{"rec-1", "REC", "目标软件"}, {"rec-2", "REC2", "另一软件"}};
   page.setCatalog(snapshot);
   auto *software = page.findChild<QComboBox *>("vdbReceiverSoftware");
   auto *receivers = page.findChild<QPushButton *>("vdbReceiversButton");
   QVERIFY(software && receivers);
   QCOMPARE(software->count(), 3);
-  QVERIFY(!receivers->isEnabled());
-  software->setCurrentIndex(software->findData("rec-1"));
+  QCOMPARE(software->currentData().toString(), QStringLiteral("rec-2")); // 默认匹配当前软件
   QVERIFY(receivers->isEnabled());
-  QVERIFY(!submit->isEnabled()); // 直发要选接收人
-  QVERIFY(submit->toolTip().contains(QStringLiteral("接收人")));
+  QCOMPARE(receivers->text(), QStringLiteral("未选择"));
+  software->setCurrentIndex(software->findData("rec-1"));
   QSignalSpy asked(&page, &VdbUploadPage::receiversRequested);
   receivers->click();
-  QCOMPARE(asked.size(), 1); // 页面自己不开对话框：接线层开，结果经 setReceivers 推回来
+  QCOMPARE(asked.size(), 1);
   page.setReceivers({"zhang.san"});
-  QCOMPARE(labelText(&page, "vdbReceiversLabel"), QStringLiteral("接收人：zhang.san"));
-  QVERIFY(submit->isEnabled());
+  QCOMPARE(receivers->text(), QStringLiteral("zhang.san"));
+  page.setReceivers({"u1", "u2", "u3"}, {"张三", "李四", "王五"});
+  QCOMPARE(receivers->text(), QStringLiteral("已选 3 人"));
+  page.setReceivers({"zhang.san"});
   answers.next = true;
   submit->click();
   QCOMPARE(sent.size(), 2);
   QCOMPARE(sent.last().at(1).toString(), QStringLiteral("rec-1"));
   QCOMPARE(sent.last().at(2).toStringList(), QStringList({"zhang.san"}));
-  QVERIFY2(answers.questions.last().contains(QStringLiteral("目标软件")), qPrintable(answers.questions.last()));
   QVERIFY2(answers.questions.last().contains(QStringLiteral("zhang.san")), qPrintable(answers.questions.last()));
-  // 平台没给名单：只留常规回传，原因写在下拉框上。
+  // 平台没给接收名单：按钮禁用并带原因。
   snapshot.relatedSoftware.clear();
   snapshot.directDeliveryError = {VdbErrorKind::Contract, "raw"};
   page.setCatalog(snapshot);
-  QCOMPARE(software->count(), 1);
-  QVERIFY(software->toolTip().contains(QStringLiteral("格式")));
+  QVERIFY(!receivers->isEnabled());
+  QCOMPARE(receivers->text(), QStringLiteral("直发名单不可用"));
 }
 
 // 工程选择：按井分组。缺必填来源的条目置灰并写明原因（说明列里看得见）；整口井全选时跳过置灰的。
@@ -376,25 +382,46 @@ void TestVdbUploadPage::projectPickerGreysOutWellsWithoutCoordinates() {
   QVERIFY(!failed.findChild<QPushButton *>("vdbPickerAccept")->isEnabled());
 }
 
-// 接收人：可搜索的复选列表；勾了的就是选中的。
+// 接收人（视频 2）：组织架构树按人员/按部门切换、搜索、右侧已选列表、清空全部。
 void TestVdbUploadPage::receiverDialogSearchesAndSelects() {
   VdbReceiverDialog dialog;
-  dialog.setReceivers({"wang.wu", "zhang.san", "li.si"});
+  VdbDeptNode dept1;
+  dept1.id = QStringLiteral("d1");
+  dept1.name = QStringLiteral("Simulation");
+  dept1.users = {{"u1", "li.si", "李四", "d1"}, {"u2", "wang.wu", "王五", "d1"}};
+  VdbDeptNode dept2;
+  dept2.id = QStringLiteral("d2");
+  dept2.name = QStringLiteral("Geology");
+  dept2.users = {{"u3", "zhang.san", "张三", "d2"}};
+  dialog.setDeptTree({dept1, dept2});
+
+  auto *mode = dialog.findChild<QComboBox *>("vdbReceiverMode");
   auto *search = dialog.findChild<QLineEdit *>("vdbReceiverSearch");
-  auto *list = dialog.findChild<QListWidget *>("vdbReceiverList");
-  QVERIFY(search && list);
-  QCOMPARE(list->count(), 3);
-  QCOMPARE(list->item(0)->text(), QStringLiteral("li.si")); // 排好序，好找
-  search->setText(QStringLiteral("i")); // 只有 li.si 带这个字母
-  QCOMPARE(list->item(0)->isHidden(), false);
-  QCOMPARE(list->item(1)->isHidden(), true);
-  QCOMPARE(list->item(2)->isHidden(), true);
-  list->item(0)->setCheckState(Qt::Checked);
-  list->item(1)->setCheckState(Qt::Checked); // 被滤掉的也勾上：选中里一样算
-  QCOMPARE(dialog.selected(), (QStringList{"li.si", "wang.wu"}));
-  list->item(1)->setCheckState(Qt::Unchecked);
-  QCOMPARE(dialog.selected(), (QStringList{"li.si"}));
-  // 回填：上次选的还是选中的。
+  auto *tree = dialog.findChild<QTreeWidget *>("vdbReceiverTree");
+  auto *selectedList = dialog.findChild<QListWidget *>("vdbReceiverSelectedList");
+  auto *clearBtn = dialog.findChild<QPushButton *>("vdbReceiverClearButton");
+  QVERIFY(mode && search && tree && selectedList && clearBtn);
+  QCOMPARE(tree->topLevelItemCount(), 2);
+
+  tree->topLevelItem(0)->child(0)->setCheckState(0, Qt::Checked);
+  tree->topLevelItem(1)->child(0)->setCheckState(0, Qt::Checked);
+  QCOMPARE(dialog.selected(), (QStringList{"li.si", "zhang.san"}));
+  QCOMPARE(selectedList->count(), 2);
+
+  search->setText(QStringLiteral("wang"));
+  QVERIFY(tree->topLevelItem(0)->child(0)->isHidden());
+  QVERIFY(!tree->topLevelItem(0)->child(1)->isHidden());
+  QVERIFY(tree->topLevelItem(1)->isHidden());
+  search->clear();
+
+  mode->setCurrentIndex(1); // 按部门
+  QCOMPARE(tree->topLevelItemCount(), 2);
+  QCOMPARE(dialog.selected(), (QStringList{"li.si", "zhang.san"}));
+
+  clearBtn->click();
+  QVERIFY(dialog.selected().isEmpty());
+  QCOMPARE(selectedList->count(), 0);
+
   dialog.setReceivers({"wang.wu", "zhang.san", "li.si"}, {"zhang.san"});
   QCOMPARE(dialog.selected(), QStringList({"zhang.san"}));
 }
@@ -593,10 +620,12 @@ void TestVdbUploadPage::panelUploadTabIsWired() {
   QCOMPARE(tabs->tabText(2), QStringLiteral("传输记录"));
   // 面板的状态推进两个页面：禁用的原因跟着变。
   auto *add = panel.uploadPage()->findChild<QPushButton *>("vdbAddButton");
+  auto *submit = panel.uploadPage()->findChild<QPushButton *>("vdbSubmitButton");
   QVERIFY(!add->isEnabled());
   QVERIFY(add->toolTip().contains(QStringLiteral("没有打开的工程")));
   panel.setProjectOpen(true);
-  QVERIFY(add->toolTip().contains(QStringLiteral("尚未连接平台")));
+  QVERIFY(add->isEnabled());
+  QVERIFY(submit->toolTip().contains(QStringLiteral("尚未连接平台")));
   panel.setConnected(true, "本地模拟器", "tester");
   QVERIFY(add->isEnabled());
 }
@@ -637,15 +666,15 @@ void TestVdbUploadPage::uploadPageFitsTheNarrowDock() {
   auto *list = page.findChild<QWidget *>("vdbUploadList");
   auto *software = page.findChild<QComboBox *>("vdbReceiverSoftware");
   auto *receivers = page.findChild<QPushButton *>("vdbReceiversButton");
-  auto *object = page.findChild<QLineEdit *>("vdbObjectName");
-  auto *wellbore = page.findChild<QLineEdit *>("vdbWellboreName");
-  QVERIFY(datasets && list && software && receivers && object && wellbore);
+  auto *addBtn = page.findChild<QPushButton *>("vdbAddButton");
+  auto *batchBtn = page.findChild<QPushButton *>("vdbBatchEditButton");
+  QVERIFY(datasets && list && software && receivers && addBtn && batchBtn);
   const auto at = [&page](QWidget *w) { return w->mapTo(&page, QPoint()); };
   const auto narrow = [&] {
     QTRY_COMPARE(page.width(), host.viewport()->width());
     QTRY_VERIFY(at(list).y() >= at(datasets).y() + datasets->height());
     QVERIFY(at(receivers).y() >= at(software).y() + software->height());
-    QVERIFY(at(wellbore).y() >= at(object).y() + object->height());
+    QVERIFY(at(batchBtn).y() >= at(addBtn).y() + addBtn->height());
     // 空清单的说明是折行文字：窄了行数变多，高度要跟着给够，不能裁。
     auto *empty = page.findChild<QLabel *>("vdbUploadEmptyState");
     QVERIFY(empty);
@@ -654,8 +683,9 @@ void TestVdbUploadPage::uploadPageFitsTheNarrowDock() {
   const auto wide = [&] {
     QTRY_VERIFY(at(list).x() >= at(datasets).x() + datasets->width());
     QVERIFY(qAbs(at(list).y() - at(datasets).y()) < 40);
-    QVERIFY(qAbs(at(receivers).y() - at(software).y()) < 8);
-    QVERIFY(qAbs(at(wellbore).y() - at(object).y()) < 8);
+    QVERIFY(at(receivers).y() >= at(software).y() + software->height());
+    QVERIFY(qAbs(at(addBtn).y() - at(software).y()) < 8);
+    QVERIFY(qAbs(at(batchBtn).y() - at(addBtn).y()) < 8);
   };
   host.setWidgetResizable(true);
   host.setWidget(&page);
@@ -673,93 +703,95 @@ void TestVdbUploadPage::uploadPageActionsCarryTheirReasons() {
   VdbUploadPage page;
   auto *add = page.findChild<QPushButton *>("vdbAddButton");
   auto *submit = page.findChild<QPushButton *>("vdbSubmitButton");
-  auto *remove = page.findChild<QPushButton *>("vdbRemoveButton");
+  auto *batch = page.findChild<QPushButton *>("vdbBatchEditButton");
+  auto *removeSucc = page.findChild<QPushButton *>("vdbUploadRemoveSucceeded");
   auto *table = page.findChild<QTableWidget *>("vdbUploadTable");
-  QVERIFY(add && submit && remove && table);
+  QVERIFY(add && submit && batch && removeSucc && table);
   QVERIFY(!add->isEnabled());
   QVERIFY(add->toolTip().contains(QStringLiteral("没有打开的工程")));
   page.setProjectOpen(true);
-  QVERIFY(!add->isEnabled());
-  QVERIFY(add->toolTip().contains(QStringLiteral("尚未连接平台")));
-  page.setConnected(true);
   QVERIFY(add->isEnabled());
+  QVERIFY(!submit->isEnabled());
+  QVERIFY(submit->toolTip().contains(QStringLiteral("尚未连接平台")));
+  page.setConnected(true);
   QVERIFY(add->toolTip().isEmpty());
   QVERIFY(!submit->isEnabled());
-  QVERIFY(submit->toolTip().contains(QStringLiteral("从项目添加")));
-  QVERIFY(labelText(&page, "vdbUploadEmptyState").contains(QStringLiteral("从项目添加")));
+  QVERIFY(labelText(&page, "vdbUploadEmptyState").contains(QStringLiteral("勾选数据集")));
   QSignalSpy picked(&page, &VdbUploadPage::pickRequested);
   add->click();
   QCOMPARE(picked.size(), 1);
   page.addItems({uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_1"))});
   QVERIFY(submit->isEnabled());
-  QCOMPARE(labelText(&page, "vdbUploadBadge"), QStringLiteral("共 1 项"));
-  QVERIFY(!remove->isEnabled());
-  QVERIFY(remove->toolTip().contains(QStringLiteral("选中")));
+  QVERIFY(batch->isEnabled());
+  QVERIFY(!removeSucc->isEnabled());
+  QCOMPARE(labelText(&page, "vdbUploadSummary"), QStringLiteral("共: 1 条，已勾选: 1 条"));
   page.setBusy(true);
   QVERIFY(!submit->isEnabled());
   QVERIFY(!add->isEnabled());
-  QVERIFY(!remove->isEnabled());
-  QVERIFY(submit->toolTip().contains(QStringLiteral("正在传输"))); // 下载、上传在途都算，不只说上传
+  QVERIFY(!batch->isEnabled());
+  QVERIFY(submit->toolTip().contains(QStringLiteral("正在传输")));
   page.setBusy(false);
   QVERIFY(submit->isEnabled());
 
-  // 进度条超过 1 秒才出现（设计 §5.3-8 的同一条）。
   page.show();
   auto *progress = page.findChild<QProgressBar *>("vdbUploadProgress");
   QVERIFY(progress);
   page.setBusy(true);
-  QVERIFY(!progress->isVisible());
-  QTest::qWait(1100);
   QVERIFY(progress->isVisible());
   page.setBusy(false);
   QVERIFY(!progress->isVisible());
 
-  // 移除选中。
-  table->selectRow(0);
-  QVERIFY(remove->isEnabled());
-  remove->click();
+  // 行内删除按钮。
+  auto *delBtn = qobject_cast<QPushButton *>(table->cellWidget(0, 11));
+  QVERIFY(delBtn);
+  delBtn->click();
   QCOMPARE(table->rowCount(), 0);
   QVERIFY(!submit->isEnabled());
 }
 
-// 左栏：五类各显示当前工程可上传的数量；平台没授权的和本期不支持的置灰并写原因。
+// 左栏：分类勾选树；勾选数据集从本地池自动填入，取消勾选移除。
 void TestVdbUploadPage::uploadPageDatasetTreeCountsWhatTheProjectCanUpload() {
   VdbUploadPage page;
   page.setConnected(true);
   page.setProjectOpen(true);
   VdbCatalogSnapshot snapshot;
-  snapshot.uploadDatasets = {{"U1", "VDB_1", "井头", "well", {}}, {"U3", "VDB_3", "井分层", "well", {}},
-                             {"U4", "VDB_4", "井斜", "well", {}},   {"U16", "VDB_16", "时深", "well", {}},
-                             {"U9", "VDB_9", "地震解释", "well", {}}};
+  snapshot.uploadDatasets = {{"U1", "VDB_1", "井头信息", "well", {}},
+                             {"U3", "VDB_3", "井分层", "well", {}},
+                             {"U4", "VDB_4", "井斜数据", "well", {}},
+                             {"U5", "VDB_5", "测井曲线", "well", {}}};
   page.setCatalog(snapshot);
-  page.setUploadable({uploadable(QStringLiteral("井 A"), QStringLiteral("VDB_1")),
-                      uploadable(QStringLiteral("井 B"), QStringLiteral("VDB_1")),
-                      uploadable(QStringLiteral("井 A"), QStringLiteral("VDB_3"), "缺经纬度"),
-                      uploadable(QStringLiteral("井 A"), QStringLiteral("VDB_4"))});
+  VdbExchangeWorkflow::UploadPreparation prep;
+  prep.items = {uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_1")),
+                uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_1")),
+                uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_5"))};
+  page.setLocalUploadable(prep);
   auto *tree = page.findChild<QTreeWidget *>("vdbUploadDatasets");
   QVERIFY(tree);
-  QCOMPARE(tree->topLevelItemCount(), 6); // 五类 + 平台另有、本期不支持的
-  QCOMPARE(tree->topLevelItem(0)->text(0), QStringLiteral("井头"));
-  QCOMPARE(tree->topLevelItem(0)->text(1), QStringLiteral("2"));
-  QCOMPARE(tree->topLevelItem(1)->text(0), QStringLiteral("井分层"));
-  QCOMPARE(tree->topLevelItem(1)->text(1), QStringLiteral("0"));
-  QVERIFY(tree->topLevelItem(1)->toolTip(0).contains(QStringLiteral("缺经纬度"))); // 传不了的：原因在提示里
-  QCOMPARE(tree->topLevelItem(2)->text(1), QStringLiteral("1"));
-  QVERIFY(!(tree->topLevelItem(4)->flags() & Qt::ItemIsEnabled)); // 测井：平台没授权上传
-  QVERIFY(tree->topLevelItem(4)->toolTip(0).contains(QStringLiteral("未授权")));
-  QVERIFY(!(tree->topLevelItem(5)->flags() & Qt::ItemIsEnabled));
-  QVERIFY(tree->topLevelItem(5)->toolTip(0).contains(QStringLiteral("本期暂不支持")));
+  QCOMPARE(tree->topLevelItemCount(), 2); // 井筒信息、测井数据
+  QTreeWidgetItem *headLeaf = nullptr;
+  for (int i = 0; i < tree->topLevelItemCount(); ++i) {
+    auto *cat = tree->topLevelItem(i);
+    for (int j = 0; j < cat->childCount(); ++j)
+      if (cat->child(j)->data(0, Qt::UserRole + 1).toString() == QLatin1String("VDB_1")) headLeaf = cat->child(j);
+  }
+  QVERIFY(headLeaf);
+  headLeaf->setCheckState(0, Qt::Checked);
+  QCOMPARE(page.items().size(), 2);
+  headLeaf->setCheckState(0, Qt::Unchecked);
+  QCOMPARE(page.items().size(), 0);
 }
 
-// 上传途中各行的阶段取自当前工程的上传记录；一趟结束清单清空，留一句结果。
+// 上传途中各行阶段取自记录；结束后行内保留结果（成功自动取消勾选），点“移除上传成功数据”清掉成功行。
 void TestVdbUploadPage::uploadPageFollowsTheRecordsWhileRunningAndClearsAfterwards() {
   VdbUploadPage page;
   page.setConnected(true);
   page.setProjectOpen(true);
   page.addItems({uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_1")),
-                 uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_1"))});
+                 uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_1")),
+                 uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_3"), false)});
   auto *table = page.findChild<QTableWidget *>("vdbUploadTable");
   QVERIFY(table);
+  table->item(2, 0)->setCheckState(Qt::Unchecked); // 同井另一数据集未勾选，不应被误标成功
   const int status = columnOf(table, QStringLiteral("状态"));
   VdbTransferRecord a = transfer("t1", VdbDirection::Upload, VdbTransferStage::Uploading, "井 A VDB_1");
   a.wellId = "id-井 A";
@@ -769,14 +801,25 @@ void TestVdbUploadPage::uploadPageFollowsTheRecordsWhileRunningAndClearsAfterwar
   QCOMPARE(table->item(0, status)->text(), QStringLiteral("上传中"));
   QCOMPARE(table->item(1, status)->text(), QStringLiteral("失败"));
   QCOMPARE(table->item(1, status)->toolTip(), QStringLiteral("网络断了"));
-  page.finishRun({uploaded("井 A VDB_1", VdbUploadOutcome::Succeeded),
+  VdbUploadResult resA = uploaded("井 A VDB_1", VdbUploadOutcome::Succeeded);
+  resA.wellName = QStringLiteral("井 A");
+  page.finishRun({resA,
                   uploaded("井 B VDB_1", VdbUploadOutcome::Failed, "网络断了"),
                   uploaded("井 C VDB_1", VdbUploadOutcome::Cancelled)});
-  QCOMPARE(table->rowCount(), 0);
+  QCOMPARE(table->rowCount(), 3);
+  QCOMPARE(table->item(0, status)->text(), QStringLiteral("上传成功"));
+  QCOMPARE(table->item(0, 0)->checkState(), Qt::Unchecked);
+  QCOMPARE(table->item(2, status)->text(), QStringLiteral("缺层底 MD"));
   const QString summary = labelText(&page, "vdbUploadSummary");
-  QVERIFY2(summary.contains(QStringLiteral("已上传 1 项")), qPrintable(summary));
-  QVERIFY2(summary.contains(QStringLiteral("失败 1 项")), qPrintable(summary));
-  QVERIFY2(summary.contains(QStringLiteral("传输记录")), qPrintable(summary));
+  QVERIFY2(summary.contains(QStringLiteral("成功 1")), qPrintable(summary));
+  QVERIFY2(summary.contains(QStringLiteral("失败 1")), qPrintable(summary));
+
+  auto *removeSucc = page.findChild<QPushButton *>("vdbUploadRemoveSucceeded");
+  QVERIFY(removeSucc && removeSucc->isEnabled());
+  removeSucc->click();
+  QCOMPARE(table->rowCount(), 2);
+  QCOMPARE(page.items().first().wellName, QStringLiteral("井 B"));
+  QCOMPARE(page.items().last().dataset, QStringLiteral("VDB_3"));
 }
 
 // 同一批数据加两次只有一行；进不了清单的条目把原因写在清单上面。
@@ -789,18 +832,16 @@ void TestVdbUploadPage::addingTheSameDataTwiceKeepsOneRow() {
   page.addItems({head, uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_1"))});
   auto *table = page.findChild<QTableWidget *>("vdbUploadTable");
   QCOMPARE(table->rowCount(), 2);
-  // 进不了清单的条目（选好之后工程变了）：原因写在清单上面，清单不动。
   page.addItems({}, {QStringLiteral("井 C：工程里已经没有这口井")});
   QVERIFY(labelText(&page, "vdbUploadBlocker").contains(QStringLiteral("井 C")));
   QCOMPARE(table->rowCount(), 2);
-  // 关工程：上一个工程的清单和说明都不留。
   page.setProjectOpen(false);
   QCOMPARE(table->rowCount(), 0);
   QVERIFY(labelText(&page, "vdbUploadBlocker").isEmpty());
-  QCOMPARE(labelText(&page, "vdbUploadBadge"), QStringLiteral("共 0 项"));
+  QCOMPARE(labelText(&page, "vdbUploadSummary"), QStringLiteral("共: 0 条，已勾选: 0 条"));
 }
 
-// 预览：只对选中的一条发意图（接线层拿它问编排要文件文本）。
+// 预览：对勾选条目发批量预览；多文件预览框支持切换列表与失败横幅。
 void TestVdbUploadPage::previewAsksForExactlyOneRow() {
   VdbUploadPage page;
   page.setConnected(true);
@@ -808,32 +849,61 @@ void TestVdbUploadPage::previewAsksForExactlyOneRow() {
   page.addItems({uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_1")),
                  uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_5"))});
   auto *table = page.findChild<QTableWidget *>("vdbUploadTable");
-  auto *preview = page.findChild<QPushButton *>("vdbPreviewButton");
-  QVERIFY(table && preview);
+  auto *preview = page.findChild<QPushButton *>("vdbUploadPreview");
+  auto *clearAll = page.findChild<QPushButton *>("vdbUploadClearAll");
+  QVERIFY(table && preview && clearAll);
+  QVERIFY(preview->isEnabled()); // 默认全选
+  clearAll->click();
   QVERIFY(!preview->isEnabled());
-  QVERIFY(preview->toolTip().contains(QStringLiteral("选中一条")));
-  table->selectAll();
-  QVERIFY(!preview->isEnabled());
-  table->clearSelection();
-  table->selectRow(1);
+  table->item(1, 0)->setCheckState(Qt::Checked);
   QVERIFY(preview->isEnabled());
-  QSignalSpy asked(&page, &VdbUploadPage::previewRequested);
+  QSignalSpy asked(&page, &VdbUploadPage::previewBatchRequested);
   preview->click();
   QCOMPARE(asked.size(), 1);
-  QCOMPARE(qvariant_cast<VdbUploadEntry>(asked.first().at(0)).wellName, QStringLiteral("井 B"));
+  QCOMPARE(qvariant_cast<QVector<VdbUploadEntry>>(asked.first().at(0)).size(), 1);
+  QCOMPARE(qvariant_cast<QVector<VdbUploadEntry>>(asked.first().at(0)).first().wellName, QStringLiteral("井 B"));
 
-  // 对话框只展示：标题带文件名，正文是文件开头；生成不出来时写原因、正文空着。
   VdbPreviewDialog dialog;
-  dialog.setFile(QStringLiteral("井 A_VDB_5.las"), QStringLiteral("~VERSION INFORMATION"));
+  dialog.setFiles({{QStringLiteral("1"), QStringLiteral("井 A"), QStringLiteral("井 A_VDB_5.las"),
+                    QStringLiteral("~VERSION INFORMATION"), QString(), true},
+                   {QStringLiteral("2"), QStringLiteral("井 B"), QStringLiteral("井 B_VDB_3.json"),
+                    QString(), QStringLiteral("磁盘已满"), false}});
   auto *title = dialog.findChild<QLabel *>("vdbPreviewTitle");
-  auto *text = dialog.findChild<QPlainTextEdit *>("vdbPreviewText");
-  QVERIFY(title && text);
-  QVERIFY2(title->text().contains(QStringLiteral("井 A_VDB_5.las")), qPrintable(title->text()));
+  auto *fileList = dialog.findChild<QListWidget *>("vdbPreviewFileList");
+  auto *text = dialog.findChild<QPlainTextEdit *>("vdbPreviewContent");
+  auto *banner = dialog.findChild<QLabel *>("vdbPreviewFailureBanner");
+  QVERIFY(title && fileList && text && banner);
+  QCOMPARE(fileList->count(), 2);
+  QVERIFY(!banner->isHidden());
+  QVERIFY2(banner->text().contains(QStringLiteral("井 B_VDB_3.json")), qPrintable(banner->text()));
   QCOMPARE(text->toPlainText(), QStringLiteral("~VERSION INFORMATION"));
   QVERIFY(text->isReadOnly());
-  dialog.setFile(QStringLiteral("井 A_VDB_3.json"), QString(), QStringLiteral("磁盘已满"));
-  QVERIFY2(title->text().contains(QStringLiteral("磁盘已满")), qPrintable(title->text()));
-  QVERIFY(text->toPlainText().isEmpty());
+  fileList->setCurrentRow(1);
+  QVERIFY2(title->text().contains(QStringLiteral("无法预览")), qPrintable(title->text()));
+  QVERIFY2(text->toPlainText().contains(QStringLiteral("磁盘已满")), qPrintable(text->toPlainText()));
+}
+
+void TestVdbUploadPage::batchEditDialogUpdatesMultipleRows() {
+  VdbUploadPage page;
+  page.setConnected(true);
+  page.setProjectOpen(true);
+  page.addItems({uploadItem(QStringLiteral("井 A"), QStringLiteral("VDB_3"), false),
+                 uploadItem(QStringLiteral("井 B"), QStringLiteral("VDB_3"), false)});
+  VdbUploadEditDialog dlg;
+  dlg.setBatchItems(page.items(), {QStringLiteral("well"), QStringLiteral("wellbore")},
+                    {{"W1", "WELL-A", "井 A"}}, {{"A1", "AREA", "工区一"}});
+  dlg.findChild<QLineEdit *>("vdbEditBottomMd")->setText(QStringLiteral("2850"));
+  dlg.findChild<QPlainTextEdit *>("vdbEditDescription")->setPlainText(QStringLiteral("批量说明"));
+  dlg.accept();
+  auto updated = page.items();
+  dlg.applyTo(updated, {0, 1});
+  page.replaceItemsAt({0, 1}, updated);
+  QCOMPARE(page.items().at(0).bottomMd, 2850.0);
+  QCOMPARE(page.items().at(1).bottomMd, 2850.0);
+  QCOMPARE(page.items().at(0).description, QStringLiteral("批量说明"));
+  QCOMPARE(page.items().at(1).description, QStringLiteral("批量说明"));
+  QCOMPARE(page.items().at(0).objectType, QString()); // 保持原样不写成“保持原样”
+  QCOMPARE(page.items().at(1).objectType, QString());
 }
 
 // 一趟上传结束的通知（设计 §5.7）：只有已取消的不弹；成功走状态栏；有失败或待核对的走警告并逐项点名。

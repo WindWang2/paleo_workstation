@@ -35,21 +35,34 @@ public:
 
   // 分页的调用把平台报的总条数写进 total（界面翻页用）；不传就不写。
   VdbError workAreas(int current, int size, QVector<VdbChoice> *out, qint64 *total = nullptr);
+  VdbError workAreas(int current, int size, const QString &keyword, QVector<VdbChoice> *out,
+                     qint64 *total = nullptr);
   VdbError projects(int current, int size, const QString &name, QVector<VdbProject> *out,
                     qint64 *total = nullptr);
+  VdbError projects(int current, int size, const QString &name, const QString &userName,
+                    QVector<VdbProject> *out, qint64 *total = nullptr);
   VdbError packages(int current, int size, const QString &software, QVector<VdbChoice> *out,
                     qint64 *total = nullptr);
+  VdbError packages(int current, int size, const QString &software, const QString &creator,
+                    QVector<VdbPackage> *out, qint64 *total = nullptr);
   // 下载页筛选条与上传页头要的几个下拉。
   VdbError sources(QVector<VdbChoice> *out);                 // 来源软件
   VdbError relatedSoftware(QVector<VdbChoice> *out);         // 可直发的目标软件
   VdbError receivers(QStringList *out);                      // 接收人用户名
+  VdbError deptTree(QVector<VdbDeptNode> *out);              // 组织架构树（按人员/按部门选择）
   VdbError objects(const QString &bot, int current, int size, const QString &projectId,
                    QVector<VdbChoice> *out, qint64 *total = nullptr);
+  VdbError objects(const QString &bot, int current, int size, const QString &projectId,
+                   const QString &keyword, QVector<VdbChoice> *out, qint64 *total = nullptr);
   VdbError coordinateSystems(bool byCode, int current, int size, const QString &keyword, QVector<VdbCrs> *out);
   VdbError datasets(bool upload, const QString &packageId, QVector<VdbDataset> *out);
+  VdbError datasets(bool upload, const QString &packageId, const QString &relatedSoftwareId,
+                    QVector<VdbDataset> *out);
   VdbError resources(const VdbResourceQuery &query, QVector<VdbResource> *out, qint64 *total = nullptr);
   VdbError requestDownload(const QString &bot, const QString &typeId, const QStringList &resourceIds,
                            QVector<VdbDownloadLog> *out);
+  VdbError requestDownload(const QString &bot, const QString &typeId, const QVector<VdbResource> &resources,
+                           const QString &crs, QVector<VdbDownloadLog> *out);
   VdbError statuses(const QStringList &logIds, QVector<VdbExchangeStatus> *out);
   VdbError download(const QString &fileId, const QString &destination, VdbDownloadReceipt *receipt);
   VdbError upload(const QString &path, const QString &fileName, QString *fileId);

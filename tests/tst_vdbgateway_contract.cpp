@@ -345,6 +345,7 @@ private slots:
   void invalidSettingsAreReportedBeforeAnyRequest();
   void invalidSettingsDoNotCreateTheDestinationDirectory();
   void simulatorDownloadsWellHeaders();
+  void simulatorVideoParityEndpoints();
   void simulatorUploadsAndSubmits();
   void simulatorRejectsMissingMetadata();
   void simulatorLostSubmitReplyIsSubmissionUnknown();
@@ -960,6 +961,81 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
 }
 
 // 调用进行中改设置：进行中的调用不受影响，新设置从下一次调用开始生效。
+void TestVdbGatewayContract::simulatorVideoParityEndpoints() {
+  Simulator simulator;
+  Simulator::requireAvailable();
+  QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
+  VdbGateway gateway;
+  gateway.applySettings(simulator.settings());
+  QVERIFY2(!gateway.authenticate().has(), "authenticate failed");
+
+  QVector<VdbPackage> pkgs;
+  qint64 pkgTotal = -1;
+  const auto pkgErr = gateway.packages(1, 15, simulator.settings().software, QStringLiteral("sim-user"), &pkgs, &pkgTotal);
+  QVERIFY2(!pkgErr.has(), qPrintable(errorText(pkgErr)));
+  QCOMPARE(pkgs.size(), 1);
+  QCOMPARE(pkgTotal, qint64(1));
+  QCOMPARE(pkgs.first().softwareVersion, simulator.settings().softwareVersion);
+  QCOMPARE(pkgs.first().creator, QStringLiteral("sim-user"));
+  QVERIFY(!pkgs.first().createDate.isEmpty());
+
+  QVector<VdbDeptNode> deptTree;
+  const auto deptErr = gateway.deptTree(&deptTree);
+  QVERIFY2(!deptErr.has(), qPrintable(errorText(deptErr)));
+  QCOMPARE(deptTree.size(), 1);
+  QCOMPARE(deptTree.first().name, QStringLiteral("Simulation"));
+  QVERIFY(!deptTree.first().users.isEmpty());
+  QCOMPARE(deptTree.first().users.first().nickName, QStringLiteral("Synthetic reader"));
+
+  QVector<VdbDataset> datasets;
+  QVERIFY2(!gateway.datasets(false, pkgs.first().id, QString(), &datasets).has(), "datasets failed");
+  QString headTypeId;
+  for (const auto &ds : datasets) {
+    QVERIFY(!ds.typePath.isEmpty());
+    QVERIFY(!ds.bots.isEmpty());
+    if (ds.typeCode == QLatin1String("VDB_1")) headTypeId = ds.typeId;
+  }
+  QVERIFY(!headTypeId.isEmpty());
+
+  VdbResourceQuery rq;
+  rq.bot = QStringLiteral("well");
+  rq.typeIds = {headTypeId};
+  rq.packageId = pkgs.first().id;
+  rq.current = 1;
+  rq.size = 15;
+  QVector<VdbResource> resources;
+  qint64 resTotal = -1;
+  const auto resErr = gateway.resources(rq, &resources, &resTotal);
+  QVERIFY2(!resErr.has(), qPrintable(errorText(resErr)));
+  QVERIFY(!resources.isEmpty());
+  QVERIFY(!resources.first().typeName.isEmpty());
+  QVERIFY(!resources.first().workArea.isEmpty());
+  QVERIFY(!resources.first().source.isEmpty());
+  QVERIFY(!resources.first().creator.isEmpty());
+  QVERIFY(!resources.first().createTime.isEmpty());
+  QVERIFY(!resources.first().vdbFileId.isEmpty());
+  QVERIFY(!resources.first().epObject.isEmpty());
+  QVERIFY(!resources.first().epObjectType.isEmpty());
+
+  QVector<VdbDownloadLog> logs;
+  const auto crsErr = gateway.requestDownload(resources.first().bot, headTypeId, {resources.first()},
+                                              QStringLiteral("EPSG:4326"), &logs);
+  QVERIFY2(!crsErr.has(), qPrintable(errorText(crsErr)));
+  QCOMPARE(logs.size(), 1);
+
+  Simulator geoSim;
+  QVERIFY2(geoSim.start({QStringLiteral("--profile"), QStringLiteral("geoscope-catalog")}), qPrintable(geoSim.failure()));
+  VdbGateway geoGw;
+  auto geoSettings = geoSim.settings();
+  geoSettings.software = QStringLiteral("GeoScope");
+  geoSettings.softwareVersion = QStringLiteral("4.0.1");
+  geoGw.applySettings(geoSettings);
+  QVERIFY2(!geoGw.authenticate().has(), "geoscope authenticate failed");
+  QVector<VdbDataset> geoDatasets;
+  QVERIFY2(!geoGw.datasets(false, QString(), QString(), &geoDatasets).has(), "geoscope datasets failed");
+  QCOMPARE(geoDatasets.size(), 23);
+}
+
 void TestVdbGatewayContract::settingsChangedDuringACallApplyAtTheNextCall() {
   LoopbackStub stub;
   QVERIFY2(stub.listening, qPrintable(stub.serverError()));

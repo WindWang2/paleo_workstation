@@ -33,18 +33,22 @@ class VdbTransferStore;
 
 // 目录快照：重开面板时用它恢复上次的筛选。
 struct VdbCatalogSnapshot {
-  QVector<VdbChoice> sources;   // 来源软件
-  QVector<VdbChoice> packages;  // 上传记录
-  QVector<VdbChoice> workAreas;
-  QVector<VdbChoice> objects;   // 对象（井/井筒）
+  QVector<VdbChoice> sources;        // 来源软件
+  QVector<VdbPackage> packages;      // 数据上传记录
+  qint64 packagesTotal = 0;          // 上传记录总数
+  QVector<VdbProject> projects;      // 平台项目列表
+  QVector<VdbChoice> workAreas;      // 工区列表
+  QVector<VdbChoice> objects;        // 对象（井/井筒）
   QVector<VdbCrs> coordinateSystems;
   QVector<VdbDataset> datasets;       // 下载侧数据集（按 bot 展开后的行）
   QVector<VdbDataset> uploadDatasets; // 上传侧数据集（按 bot 展开后的行）
   VdbLastSelection lastSelection;
   QString loginName;
+  QString currentSoftware;            // 当前配置的专业软件代码（上传页默认选中）
   QVector<VdbChoice> relatedSoftware; // 可直发的目标软件（上传页头）
-  QStringList receivers;               // 接收人用户名
-  VdbError directDeliveryError;        // 上面两项没取到时的原因。不算目录失败（下载不靠它们），上传页照实说
+  QVector<VdbDeptNode> deptTree;      // 组织架构树（按人员 / 按部门）
+  QStringList receivers;              // 接收人用户名（扁平化）
+  VdbError directDeliveryError;       // 上面两项没取到时的原因。不算目录失败（下载不靠它们），上传页照实说
 };
 
 // 一次“下载并导入”。
@@ -105,9 +109,21 @@ public:
   qint64 applySettings(const VdbConnectionSettings &settings, bool save,
                        const std::function<void(const VdbError &, const VdbCatalogSnapshot &)> &done);
   qint64 loadCatalog(const std::function<void(const VdbCatalogSnapshot &, const VdbError &)> &done);
+  qint64 loadPackages(int current, int size, const QString &software, const QString &creator,
+                      const std::function<void(const QVector<VdbPackage> &, qint64 total, const VdbError &)> &done);
+  qint64 loadDatasets(bool upload, const QString &packageId, const QString &relatedSoftwareId,
+                      const std::function<void(const QVector<VdbDataset> &, const VdbError &)> &done);
+  qint64 loadObjects(const QString &bot, const QString &projectId, const QString &keyword,
+                     const std::function<void(const QVector<VdbChoice> &, const VdbError &)> &done);
+  qint64 loadWorkAreas(const QString &keyword,
+                       const std::function<void(const QVector<VdbChoice> &, const VdbError &)> &done);
+  qint64 searchCoordinateSystems(bool byCode, const QString &keyword,
+                                 const std::function<void(const QVector<VdbCrs> &, const VdbError &)> &done);
   // 回调多一个 total：平台的资源总数，没给时是 -1（分页用）。一次查询只针对一个对象类型。
   qint64 loadResources(const VdbResourceQuery &query,
                        const std::function<void(const QVector<VdbResource> &, qint64 total, const VdbError &)> &done);
+  qint64 previewDownloads(const VdbDownloadRequest &request,
+                          const std::function<void(const QVector<VdbPreviewFile> &, const VdbError &)> &done);
   // 记住下载页上次的筛选（写应用设置，下次读目录时带回）。视图经它转交，不直接碰 QSettings。
   void rememberLastSelection(const VdbLastSelection &last);
 
@@ -139,6 +155,11 @@ public:
     QString strataLevel = QStringLiteral("组"); // 仅分层
     QStringList unfilledLayers; // 仅分层：预填之后仍然没有层底的层名（上传页据此点名要补的层）
     qint64 bytes = 0;           // 测井：原件的大小。其余数据集的文件在传输线程里才生成，事先没有大小
+    QString objectType;         // 对象类型（如 井筒 / well）
+    QString projectName;        // 所属项目名称
+    QString filePath;           // 本地文件路径（测井为源文件路径；结构化为预览/导出文件名）
+    QString description;        // 资源描述
+    QString crs;                // 显式指定的坐标系
   };
   struct UploadPreparation {
     QVector<UploadItemInput> items;
@@ -147,6 +168,8 @@ public:
   };
   // 把选中的条目展开成清单（一口井的测井有几个文件就是几条），带上预填值和没补齐的必填项。
   UploadPreparation prepareUpload(const QVector<Uploadable> &chosen) const;
+  // 按当前工程全部可上传项展开清单（上传页勾选左侧数据集树时立即加载本地数据）。
+  UploadPreparation prepareAllUploadable() const;
 
   // 提交前必须经过确认（设计 §14 U6）：confirmed 为 false 时不做任何上传，返回 0。
   // receiverSoftware 是直发目标软件的编号，空 = 常规回传；直发时 receivers 是接收人用户名。
@@ -161,6 +184,7 @@ public:
   // 预览：把这一条将要上传的文件生成到临时目录，取回开头的文本（JSON 或 LAS）。在工程线程上调用；
   // 不上传、不登记传输记录。读不出内容时返回空并写 error。
   QString previewUpload(const UploadItemInput &item, QString *error) const;
+  QVector<VdbPreviewFile> previewUploads(const QVector<UploadItemInput> &items) const;
 
   // georeference：工程的地理配准。没有经纬度的井位靠它由 X、Y 正算经纬度；传指针，编排留一份副本。
   void setProject(ProjectDataFacade *project, DataCatalog *catalog, bool hasGeoreference = false,
@@ -171,6 +195,7 @@ public:
   bool hasProject() const;
   bool projectHasGeoreference() const;
   QString projectCrs() const;
+  QString projectName() const;
   VdbTransferStore *store() const;
 
   // 一条上传项要写进出站文件的全部内容：在工程线程上从工程读好，传输线程只拿它写文件。
@@ -213,6 +238,7 @@ public:
 signals:
   void settingsChanged();
   void transfersChanged();
+  void downloadProgress(qint64 jobId, int completed, int total, int succeeded, int failed, const QString &detail);
   void downloadFinished(qint64 jobId, const QVector<VdbDownloadResult> &results);
   void uploadFinished(qint64 jobId, const QVector<VdbUploadResult> &results);
   void projectChanged();
@@ -223,6 +249,9 @@ protected:
   virtual qint64 postJob(VdbLane lane, const VdbEngine::Job &job, const VdbEngine::Done &done);
   virtual VdbError requestDownload(VdbGateway &gateway, const QString &bot, const QString &typeId,
                                    const QStringList &resourceIds, QVector<VdbDownloadLog> *out);
+  virtual VdbError requestDownloadWithCrs(VdbGateway &gateway, const QString &bot, const QString &typeId,
+                                          const QVector<VdbResource> &resources, const QString &crs,
+                                          QVector<VdbDownloadLog> *out);
   virtual VdbError statuses(VdbGateway &gateway, const QStringList &logIds,
                             QVector<VdbExchangeStatus> *out);
   virtual VdbError download(VdbGateway &gateway, const QString &fileId, const QString &destination,
@@ -231,12 +260,24 @@ protected:
                              QString *error);
   virtual VdbError catalogIdentity(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                    VdbCatalogSnapshot *snapshot);
+  virtual VdbError catalogPackages(VdbGateway &gateway, int current, int size, const QString &software,
+                                   const QString &creator, QVector<VdbPackage> *out, qint64 *total);
+  virtual VdbError catalogProjects(VdbGateway &gateway, int current, int size, const QString &name,
+                                   QVector<VdbProject> *out, qint64 *total);
+  virtual VdbError catalogWorkAreas(VdbGateway &gateway, const QString &keyword, QVector<VdbChoice> *out);
   virtual VdbError catalogDatasets(VdbGateway &gateway, bool upload, const QString &packageId,
                                    QVector<VdbDataset> *out);
+  virtual VdbError catalogDatasetsForSoftware(VdbGateway &gateway, bool upload, const QString &packageId,
+                                              const QString &relatedSoftwareId, QVector<VdbDataset> *out);
   virtual VdbError catalogObjects(VdbGateway &gateway, const QString &bot, QVector<VdbChoice> *out);
+  virtual VdbError catalogObjectsFor(VdbGateway &gateway, const QString &bot, const QString &projectId,
+                                     const QString &keyword, QVector<VdbChoice> *out);
   virtual VdbError catalogCoordinateSystems(VdbGateway &gateway, QVector<VdbCrs> *out);
+  virtual VdbError catalogCoordinateSystemsQuery(VdbGateway &gateway, bool byCode, const QString &keyword,
+                                                 QVector<VdbCrs> *out);
   virtual VdbError catalogRelatedSoftware(VdbGateway &gateway, QVector<VdbChoice> *out);
   virtual VdbError catalogReceivers(VdbGateway &gateway, QStringList *out);
+  virtual VdbError catalogDeptTree(VdbGateway &gateway, QVector<VdbDeptNode> *out);
   virtual VdbError resourcePage(VdbGateway &gateway, const VdbResourceQuery &query,
                                 QVector<VdbResource> *out, qint64 *total);
   // tableMappings：按文件给导入器的表映射（井头表的坐标系，crs）。

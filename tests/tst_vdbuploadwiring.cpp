@@ -22,6 +22,7 @@
 #include "../src/ui/vdb/vdbprojectpicker.h"
 #include "../src/ui/vdb/vdbreceiverdialog.h"
 #include "../src/ui/vdb/vdbtransferspage.h"
+#include "../src/ui/vdb/vdbuploadeditdialog.h"
 #include "../src/ui/vdb/vdbuploadpage.h"
 #include "vdbexchangeworkflow_testfixture.h"
 
@@ -226,6 +227,12 @@ QVector<VdbProjectPicker *> pickers() {
 
 // 点“从项目添加”，在工程选择里勾上井 A1 的第几类数据（children 的下标），点“添加”。
 void pick(VdbExchangePanel &panel, std::initializer_list<int> datasets) {
+  auto *table = widget<QTableWidget>(panel.uploadPage(), "vdbUploadTable");
+  while (table->rowCount() > 0) {
+    auto *delBtn = qobject_cast<QPushButton *>(table->cellWidget(0, 11));
+    QVERIFY(delBtn);
+    delBtn->click();
+  }
   const int before = pickers().size();
   widget<QPushButton>(panel.uploadPage(), "vdbAddButton")->click();
   QTRY_COMPARE(pickers().size(), before + 1);
@@ -244,9 +251,18 @@ void makeSubmittable(VdbExchangePanel &panel) {
   auto *table = widget<QTableWidget>(page, "vdbUploadTable");
   for (int row = 0; row < page->items().size(); ++row) {
     if (page->items().at(row).dataset != QLatin1String("VDB_3")) continue;
-    table->selectRow(row);
-    widget<QLineEdit>(page, "vdbBottomMd")->setText(QStringLiteral("150"));
-    widget<QPushButton>(page, "vdbApplyButton")->click();
+    auto *editBtn = qobject_cast<QPushButton *>(table->cellWidget(row, 10));
+    QVERIFY(editBtn);
+    editBtn->click();
+    VdbUploadEditDialog *dlg = nullptr;
+    QTRY_VERIFY([&] {
+      for (QWidget *w : QApplication::topLevelWidgets())
+        if (auto *cand = qobject_cast<VdbUploadEditDialog *>(w)) { dlg = cand; return true; }
+      return false;
+    }());
+    widget<QLineEdit>(dlg, "vdbEditBottomMd")->setText(QStringLiteral("150"));
+    dlg->accept();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   }
   table->clearSelection();
   page->setConfirm([](const QString &, const QString &) { return true; });
@@ -333,11 +349,11 @@ void TestVdbUploadWiring::pickFillsTheListWithPrefilledValues() {
   auto *software = widget<QComboBox>(panel.uploadPage(), "vdbReceiverSoftware");
   QCOMPARE(software->count(), 2);
   QCOMPARE(software->itemText(1), QStringLiteral("目标软件"));
-  // 打开上传页时才去读工程里能传的：左栏的数量来自那一次
+  // 打开上传页时才去读工程里能传的：左栏分类树按数据域分组（井筒信息 4 类 + 测井数据 1 类）。
   auto *datasets = widget<QTreeWidget>(panel.uploadPage(), "vdbUploadDatasets");
-  QCOMPARE(datasets->topLevelItemCount(), 5);
-  QCOMPARE(datasets->topLevelItem(0)->text(1), QStringLiteral("1"));
-  QCOMPARE(datasets->topLevelItem(4)->text(1), QStringLiteral("1"));
+  QCOMPARE(datasets->topLevelItemCount(), 2);
+  QCOMPARE(datasets->topLevelItem(0)->childCount(), 4);
+  QCOMPARE(datasets->topLevelItem(1)->childCount(), 1);
   QVERIFY(datasets->topLevelItem(0)->flags() & Qt::ItemIsEnabled);
   pick(panel, {0, 1, 2, 3, 4});
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
@@ -386,8 +402,12 @@ void TestVdbUploadWiring::uploadRunsOneJobAndSettlesBusy() {
   for (const auto &result : host.uploaded.first()) QCOMPARE(result.outcome, VdbUploadOutcome::Succeeded);
   QCOMPARE(h.workflow.uploadCalls, 5);
   QCOMPARE(h.workflow.submitCalls, 1);
+  auto *upTable = widget<QTableWidget>(page, "vdbUploadTable");
+  QCOMPARE(upTable->rowCount(), 5);
+  QCOMPARE(upTable->item(0, 9)->text(), QStringLiteral("上传成功"));
+  QVERIFY(widget<QLabel>(page, "vdbUploadSummary")->text().contains(QStringLiteral("成功 5")));
+  widget<QPushButton>(page, "vdbUploadRemoveSucceeded")->click();
   QVERIFY(page->items().isEmpty());
-  QVERIFY(widget<QLabel>(page, "vdbUploadSummary")->text().contains(QStringLiteral("已上传 5 项")));
   QCOMPARE(rowButtonCount(transfers, QStringLiteral("取消")), 0);
   for (const auto &record : uploadRecords(h)) QCOMPARE(h.workflow.jobOfTransfer(record.id), qint64(0));
 }
@@ -454,7 +474,8 @@ void TestVdbUploadWiring::retryCancelAndReviewCallTheWorkflow() {
   QCOMPARE(h.workflow.uploadCalls, 1);
   QCOMPARE(rowButtonCount(transfers, QStringLiteral("重试")), 1);
   h.workflow.validateError = {};
-  QVERIFY(clickRecordButton(panel, QStringLiteral("A1 VDB_1"), QStringLiteral("重试")));
+  const QString headName = uploadRecords(h).last().resourceName;
+  QVERIFY(clickRecordButton(panel, headName, QStringLiteral("重试")));
   QCOMPARE(h.workflow.held.size(), 1);
   finishRun(h.workflow);
   QTRY_VERIFY(addEnabled(panel));
@@ -468,7 +489,8 @@ void TestVdbUploadWiring::retryCancelAndReviewCallTheWorkflow() {
   makeSubmittable(panel);
   QVERIFY(submitFromPage(panel));
   QCOMPARE(h.workflow.held.size(), 1);
-  QVERIFY(clickRecordButton(panel, QStringLiteral("A1 VDB_4"), QStringLiteral("取消")));
+  const QString devName = uploadRecords(h).last().resourceName;
+  QVERIFY(clickRecordButton(panel, devName, QStringLiteral("取消")));
   QVERIFY(h.workflow.activeTask);
   QVERIFY(h.workflow.activeTask->cancelRequested());
   finishRun(h.workflow);
@@ -487,7 +509,8 @@ void TestVdbUploadWiring::retryCancelAndReviewCallTheWorkflow() {
   const QString reviewId = uploadRecords(h).last().id;
   QCOMPARE(h.store.find(reviewId)->stage, VdbTransferStage::NeedsReview);
   QCOMPARE(rowButtonCount(transfers, QStringLiteral("确认平台已收到，标记完成")), 1);
-  QVERIFY(clickRecordButton(panel, QStringLiteral("A1 VDB_16"), QStringLiteral("确认平台已收到，标记完成")));
+  const QString tdName = uploadRecords(h).last().resourceName;
+  QVERIFY(clickRecordButton(panel, tdName, QStringLiteral("确认平台已收到，标记完成")));
   QCOMPARE(h.workflow.held.size(), 0);
   QCOMPARE(h.store.find(reviewId)->stage, VdbTransferStage::UploadSucceeded);
   QCOMPARE(rowButtonCount(transfers, QStringLiteral("确认平台已收到，标记完成")), 0);
@@ -523,7 +546,8 @@ void TestVdbUploadWiring::retryCancelAndReviewCallTheWorkflow() {
   finishRun(h.workflow);
   QTRY_VERIFY(addEnabled(panel));
   const QString keptId = uploadRecords(h).last().id;
-  QVERIFY(clickRecordButton(panel, QStringLiteral("A1 VDB_1"), QStringLiteral("确认平台已收到，标记完成")));
+  const QString keptName = uploadRecords(h).last().resourceName;
+  QVERIFY(clickRecordButton(panel, keptName, QStringLiteral("确认平台已收到，标记完成")));
   QCOMPARE(h.workflow.held.size(), 0);
   QCOMPARE(h.store.find(keptId)->stage, VdbTransferStage::NeedsReview);
 }
@@ -541,12 +565,12 @@ void TestVdbUploadWiring::previewReachesTheWorkflow() {
   pick(panel, {0});
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   widget<QTableWidget>(panel.uploadPage(), "vdbUploadTable")->selectRow(0);
-  widget<QPushButton>(panel.uploadPage(), "vdbPreviewButton")->click();
+  widget<QPushButton>(panel.uploadPage(), "vdbUploadPreview")->click();
   VdbPreviewDialog *dialog = nullptr;
   for (QWidget *w : QApplication::topLevelWidgets())
     if (auto *candidate = qobject_cast<VdbPreviewDialog *>(w)) dialog = candidate;
   QVERIFY(dialog);
-  auto *text = widget<QPlainTextEdit>(dialog, "vdbPreviewText");
+  auto *text = widget<QPlainTextEdit>(dialog, "vdbPreviewContent");
   QVERIFY(text->isReadOnly());
   QVERIFY2(text->toPlainText().contains(QStringLiteral("A1")), qPrintable(text->toPlainText()));
   QCOMPARE(h.workflow.uploadCalls, 0);
@@ -569,11 +593,12 @@ void TestVdbUploadWiring::receiversDialogHandsTheSelectionBack() {
   for (QWidget *w : QApplication::topLevelWidgets())
     if (auto *candidate = qobject_cast<VdbReceiverDialog *>(w)) dialog = candidate;
   QVERIFY(dialog);
-  auto *list = widget<QListWidget>(dialog, "vdbReceiverList");
-  QCOMPARE(list->count(), 2);
-  list->item(0)->setCheckState(Qt::Checked);
+  auto *tree = widget<QTreeWidget>(dialog, "vdbReceiverTree");
+  QVERIFY(tree && tree->topLevelItemCount() == 1);
+  QCOMPARE(tree->topLevelItem(0)->childCount(), 2);
+  tree->topLevelItem(0)->child(0)->setCheckState(0, Qt::Checked);
   dialog->accept();
-  QCOMPARE(widget<QLabel>(panel.uploadPage(), "vdbReceiversLabel")->text(), QStringLiteral("接收人：li.si"));
+  QCOMPARE(widget<QPushButton>(panel.uploadPage(), "vdbReceiversButton")->text(), QStringLiteral("zhang.san"));
   pick(panel, {0});
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   makeSubmittable(panel);
@@ -582,7 +607,7 @@ void TestVdbUploadWiring::receiversDialogHandsTheSelectionBack() {
   finishRun(h.workflow);
   QTRY_VERIFY(addEnabled(panel));
   QCOMPARE(h.workflow.submittedSoftware, QString("rec-1"));
-  QCOMPARE(h.workflow.submittedReceivers, QStringList({"li.si"}));
+  QCOMPARE(h.workflow.submittedReceivers, QStringList({"zhang.san"}));
 }
 
 // 一端销毁之后不再回调另一端：面板先走（上传在途），迟到的结果没有面板可通知；编排先走，面板上的

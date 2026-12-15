@@ -7,6 +7,7 @@
 
 #include "../../workflow/vdbexchangeworkflow.h"
 
+class QCheckBox;
 class QComboBox;
 class QGridLayout;
 class QHBoxLayout;
@@ -14,119 +15,208 @@ class QLabel;
 class QLineEdit;
 class QProgressBar;
 class QPushButton;
+class QSplitter;
 class QStackedWidget;
 class QTableWidget;
+class QTimer;
 class QTreeWidget;
 class QTreeWidgetItem;
 class QVBoxLayout;
 
 namespace paleo::vdb {
 
-// 资源表每页的条数（也是 VdbResourceQuery::size 的默认值）。
-constexpr int kVdbPageSize = 100;
+class VdbCheckableComboBox;
 
-// 下载页（设计 §5.3）：筛选条、左栏数据集树、右栏资源表、底部操作条。
-// 目录快照、下载请求、阶段类型来自编排头（视图层可以 include 功能层）；页面本身不持有编排，
-// 状态全靠外部推进来（生产里是接线层 vdbpanelwiring）。
+// 下载页每页默认 15 条（与视频 1 数据上传记录/数据列表分页一致）。
+constexpr int kVdbPageSize = 15;
+
+// 下载页（设计 §5.3 + 视频 1 三栏对齐）：
+// 左栏「数据上传记录」15 条/页 -> 中栏「数据集导航树」 -> 右栏「查询|选择坐标系」+ 9 列「数据列表」。
 class VdbDownloadPage : public QWidget {
   Q_OBJECT
 public:
-  // 一轮查询的结果。一轮里有多个对象类型时各查各的第 N 页：pageCount 取各查询的最大值，不是把总数
-  // 加起来算。平台没给总数时 pageCount 为 0，只要有一个查询的页是满的 mayHaveMore 就是 true。
   struct Page {
     QVector<VdbResource> rows;
+    qint64 total = -1;
     int pageCount = 0;
     bool mayHaveMore = false;
   };
 
   explicit VdbDownloadPage(QWidget *parent = nullptr);
 
-  void setCatalog(const VdbCatalogSnapshot &snapshot); // 数据集树、四个筛选下拉、上次的选择
-  void setResources(const QVector<VdbResource> &resources, qint64 total = -1); // 单条查询；total < 0：平台没给总数
-  void setResources(const Page &page);                                      // 一轮查询合并后的一页
-  void setResults(const QVector<VdbDownloadResult> &results); // 一轮“下载并导入”的逐行结果
-  void setTransfers(const QVector<VdbTransferRecord> &records); // 按当前工程的传输记录重设各行状态
-  void resetResults(); // 换工程：丢掉上一个工程留下的状态、原因和资产号
+  void setCatalog(const VdbCatalogSnapshot &snapshot);
+  void setPackages(const QVector<VdbPackage> &packages, qint64 total, int currentPage,
+                   int pageSize = kVdbPageSize, bool emitSelected = true);
+  void setDatasets(const QVector<VdbDataset> &datasets);
+  void setObjects(const QVector<VdbChoice> &objects);
+  void setCoordinateSystems(const QVector<VdbCrs> &systems);
+  void setResources(const QVector<VdbResource> &resources, qint64 total = -1);
+  void setResources(const Page &page);
+  void setResults(const QVector<VdbDownloadResult> &results);
+  void setTransfers(const QVector<VdbTransferRecord> &records);
+  void setDownloadProgress(int completed, int total, int succeeded, int failed, const QString &detail);
+  void resetResults();
   void setConnected(bool connected);
   void setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs);
   void setBusy(bool busy);
-  void showError(const QString &text); // 查询失败的原因，写在空状态里（不弹窗）
+  void showError(const QString &text);
 
   QVector<VdbResource> selectedResources() const;
-  QString targetCrs() const; // 空 = 沿用来源
-  int page() const;          // 从 1 起
-  int pageCount() const;     // 总数未知时为 0
-  // 在已加载的资源行里按资源号查名字（下载结果里只带资源号）；没有这一行则为空。
+  QString targetCrs() const;
+  QString currentPackageId() const;
+  int page() const;
+  int pageCount() const;
   QString resourceName(const QString &resourceId) const;
 
 protected:
   void showEvent(QShowEvent *event) override;
-  void hideEvent(QHideEvent *event) override; // 藏起来之前回到上下排
+  void hideEvent(QHideEvent *event) override;
   void resizeEvent(QResizeEvent *event) override;
   bool eventFilter(QObject *watched, QEvent *event) override;
 
 signals:
-  // 每个勾选的对象类型（bot）一条查询，同一轮发出；空列表 = 没有可查询的数据集，清空资源表。
+  void packagesRequested(int page, int size, const QString &software, const QString &creator);
+  void packageSelected(const QString &packageId);
+  void crsSearchRequested(bool byCode, const QString &keyword);
+  void objectsRequested(const QString &bot, const QString &projectId, const QString &keyword);
   void filtersChanged(const QVector<VdbResourceQuery> &queries);
+  void previewRequested(const VdbDownloadRequest &request);
   void downloadRequested(const VdbDownloadRequest &request);
-  void locateRequested(const QString &assetId); // 结果行的“定位”
+  void cancelDownloadRequested();
+  void locateRequested(const QString &assetId);
 
 private:
-  // 筛选条与数据集树在 vdbdownloadpage_datasets.cpp。
-  QWidget *buildResults();
-  QWidget *buildFilters();
-  QWidget *buildDatasets();
-  void requery(); // 发一轮 filtersChanged（筛选变化经 300 毫秒防抖并回到第 1 页；翻页立即发）
-  void reflow();  // 按可用宽度决定三栏并排还是上下排（操作条的按钮跟着折行）
+  // 左栏在 vdbdownloadpage_packages.cpp；中栏与右栏查询条在 vdbdownloadpage_datasets.cpp。
+  QWidget *buildPackagesPane();
+  QWidget *buildDatasetsPane();
+  QWidget *buildRightPane();
+  QWidget *buildFiltersBar();
+  QWidget *buildResultsArea();
+
+  void requestPackagePage(int page);
+  void updatePackagePager();
+  void onPackageRowChanged();
+  void reflowPackagePane(bool stacked);
+  void populateDatasetsTree(const QVector<VdbDataset> &datasets, bool defaultChecked);
+  void syncSelectAllDatasetsCheck();
+  void refreshBotCombo();
+  void emitObjectsQuery();
+  void populateCrsCombo(const QVector<VdbCrs> &systems);
+  void requery(bool immediate = false);
+  void emitResourceQueries();
+  void reflow();
   void relayout(bool stacked);
-  void syncDatasetChecks(QTreeWidgetItem *item, int column); // 分组与数据集的勾选互相带动
+  void reflowFilters(bool stacked);
+  void reflowResourcePager(bool stacked);
+  void reflowActionGrid(bool stacked);
   void updateBadge();
   void updateEmptyState();
   void updatePager();
   void updateRowStatus(int row);
   void setPage(int page);
   void selectAll();
-  void invertSelection();
+  void clearSelection();
   void fillRow(int row, const VdbResource &resource, bool checked);
   void clearResults();
+  void resetDownloadProgress();
 
-  QGridLayout *m_grid = nullptr;
-  QHBoxLayout *m_actionLine = nullptr;   // 操作条第一行
-  QVBoxLayout *m_actionLines = nullptr;  // 操作条（窄的时候两行）
-  QWidget *m_filters = nullptr;
-  QWidget *m_datasetColumn = nullptr;
-  QWidget *m_results = nullptr;
-  QWidget *m_buttonRow = nullptr;           // 全选 / 反选 / 下载并导入
-  QWidget *m_scrollHost = nullptr;          // 外层停靠栏滚动区的可视区
-  bool m_stacked = false;
+  QGridLayout *m_rootGrid = nullptr;
+  QSplitter *m_mainSplitter = nullptr;
+  QWidget *m_packagesPane = nullptr;
+  QWidget *m_datasetsPane = nullptr;
+  QWidget *m_rightPane = nullptr;
+  QWidget *m_scrollHost = nullptr;
+  bool m_stacked = true;
+
+  // 左栏：数据上传记录
+  QGridLayout *m_pkgFilterGrid = nullptr;
+  QLabel *m_pkgSoftwareLabel = nullptr;
+  QLabel *m_pkgCreatorLabel = nullptr;
+  QGridLayout *m_pkgPagerGrid = nullptr;
   QComboBox *m_source = nullptr;
-  QComboBox *m_package = nullptr;
-  QComboBox *m_workArea = nullptr;
-  QComboBox *m_object = nullptr;
-  QLineEdit *m_search = nullptr;
+  QLineEdit *m_creator = nullptr;
+  QPushButton *m_packageSearch = nullptr;
+  QTableWidget *m_packageTable = nullptr;
+  QLabel *m_packageTotalLabel = nullptr;
+  QLabel *m_packagePageLabel = nullptr;
+  QPushButton *m_packagePrev = nullptr;
+  QPushButton *m_packageNext = nullptr;
+  QLineEdit *m_packageJump = nullptr;
+  QPushButton *m_packageJumpBtn = nullptr;
+  QVector<VdbPackage> m_packages;
+  QString m_selectedPackageId;
+  int m_packagePage = 1;
+  int m_packagePageCount = 1;
+  qint64 m_packageTotal = 0;
+
+  // 中栏：数据集导航树
+  QCheckBox *m_selectAllDatasets = nullptr;
   QTreeWidget *m_datasets = nullptr;
-  QTableWidget *m_resources = nullptr;
+  QVector<VdbDataset> m_datasetCatalog;
+  QVector<VdbDataset> m_allCatalogDatasets;
+
+  // 右栏查询区与坐标系
+  QLabel *m_crsLabel = nullptr;
+  QCheckBox *m_crsByCode = nullptr;
+  QLineEdit *m_crsKeyword = nullptr;
   QComboBox *m_targetCrs = nullptr;
-  bool m_targetCrsChosen = false; // 用户在下拉框里选过目标坐标系（程序重设选项不算）
+  QLabel *m_botLabel = nullptr;
+  QComboBox *m_botCombo = nullptr;
+  QLabel *m_objectLabel = nullptr;
+  QComboBox *m_projectCombo = nullptr;
+  QLabel *m_projectLabel = nullptr;
+  VdbCheckableComboBox *m_objectCombo = nullptr;
+  QLabel *m_nameLabel = nullptr;
+  QLineEdit *m_search = nullptr;
+  QPushButton *m_searchButton = nullptr;
+  QTimer *m_requeryTimer = nullptr;
+  QTimer *m_progressDelay = nullptr;
+
+  // 右栏数据列表与下载区
+  QTableWidget *m_resources = nullptr;
+  QStackedWidget *m_content = nullptr;
+  QLabel *m_empty = nullptr;
+  QLabel *m_warning = nullptr;
   QLabel *m_badge = nullptr;
+  QGridLayout *m_resPagerGrid = nullptr;
+  QLabel *m_resTotalLabel = nullptr;
   QLabel *m_pageLabel = nullptr;
   QPushButton *m_previous = nullptr;
   QPushButton *m_next = nullptr;
+  QLineEdit *m_pageJump = nullptr;
+  QPushButton *m_pageJumpBtn = nullptr;
+  QGridLayout *m_crsLayout = nullptr;
+  QLabel *m_crsTitle = nullptr;
+  QGridLayout *m_queryGrid = nullptr;
+  QGridLayout *m_actionGrid = nullptr;
   QPushButton *m_selectAll = nullptr;
-  QPushButton *m_invert = nullptr;
+  QPushButton *m_clearSelection = nullptr;
+  QPushButton *m_preview = nullptr;
   QPushButton *m_download = nullptr;
+  QWidget *m_progressBarWrap = nullptr;
+  QLabel *m_progressText = nullptr;
   QProgressBar *m_progress = nullptr;
-  QLabel *m_empty = nullptr;
-  QLabel *m_warning = nullptr;
-  QStackedWidget *m_content = nullptr;
+  QPushButton *m_cancelDownload = nullptr;
+
+  QVector<VdbResource> m_rows;
   QHash<QString, VdbTransferStage> m_stages;
-  QHash<QString, QString> m_messages;  // 失败原因等，放状态格的 tooltip
-  QHash<QString, QString> m_assetIds;  // 结果带回的资产：有它的行才能“定位”
-  QString m_errorText;
+  QHash<QString, QString> m_messages;
+  QHash<QString, QString> m_assetIds;
+  QVector<VdbCrs> m_crsSystems;
+  bool m_hasGeoreference = false;
+  QString m_projectCrs;
+  bool m_targetCrsChosen = false;
+  bool m_connected = false;
+  bool m_projectOpen = false;
+  bool m_busy = false;
+  bool m_downloading = false;
+  bool m_populatingCrs = false;
   bool m_permissionDenied = false;
-  bool m_syncingTree = false; // 程序自己改勾选状态时不再联动
+  bool m_loadingCatalog = false;
+  QString m_errorText;
   int m_page = 1;
   int m_pageCount = 0;
+  qint64 m_resourceTotal = -1;
   bool m_fullPage = false;
 };
 

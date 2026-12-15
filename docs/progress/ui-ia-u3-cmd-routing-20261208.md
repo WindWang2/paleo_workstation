@@ -116,7 +116,9 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 | `view.stage.seismic` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
 | `view.stage.compose` | 页签切换（Ctrl+1..5 / Ctrl+K） | 无 Ribbon 按钮 | `仅功能区页签` | `raiseCategory` | `ribbonBar()->raiseCategory(...)`，不调 `showPage`，中央不变 | `src/ui/paleomainwindow_commands.cpp::ribbonBar()->raiseCategory(categoryForPage(page));` |
 | `view.open.data` | 打开任务视图 | 数据管理 › 视图「打开数据视图」 | `数据页中央（当前文档优先）` | `showPage` | `showPage("data")`：标签条为空或当前是地层对比面 → 退回「QGIS 视图」面；否则中央保持当前文档 | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
-| `view.open.vdbExchange` | 打开任务视图 | 数据管理 › 数据导入「VDB 数据交换」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `文档:VDB 数据交换` | `openDock` | 首次显示才连平台；入口开关 `vdb/entryEnabled` 随连接设置保存后才露出功能区按钮；没有工程时资源表可看、下载按钮禁用 | `src/ui/paleomainwindow_vdb.cpp::WorkspaceDockDocuments::open(this, dock);` |
+| `view.open.vdbDownload` | 打开任务视图 | 数据管理 › 数据导入「VDB 下载」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `对话框` | `对话框 / 向导` | 独立非模态下载对话框；首次显示才连平台；入口开关 `vdb/entryEnabled` 随连接设置保存后才露出功能区按钮；没有工程时资源表可看、下载按钮禁用 | `src/ui/paleomainwindow_vdb.cpp::bindCommand(QStringLiteral("view.open.vdbDownload"),` |
+| `view.open.vdbUpload` | 打开任务视图 | 数据管理 › 数据导入「VDB 上传」（入口开关默认关着，按钮不露；Ctrl+K / 命令壳可达） | `对话框` | `对话框 / 向导` | 独立非模态上传对话框；可与下载对话框并行打开，共享目录与传输记录状态 | `src/ui/paleomainwindow_vdb.cpp::bindCommand(QStringLiteral("view.open.vdbUpload"),` |
+| `view.open.vdbTransfers` | 打开任务视图 | Ctrl+K / 命令壳 / 下载与上传对话框顶部「传输记录」按钮 | `对话框` | `对话框 / 向导` | 独立非模态传输记录对话框；展示全部下载与上传历史记录 | `src/ui/paleomainwindow_vdb.cpp::bindCommand(QStringLiteral("view.open.vdbTransfers"),` |
 | `view.open.correlation` | 打开任务视图 | 地层对比 › 视图「打开地层对比」 | `面:地层对比` | `showPage→showSurface` | `showPage("correlation")` → `showSurface("correlation")`；进入时收起停靠面板 | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
 | `view.open.wellPrediction` | 打开任务视图 | 单井相分析 › 分析任务「井预测」 | `面:QGIS视图` | `showPage→showSurface` | `showPage("predict")` → `showSurface("compose")`；退出专注并显示右栏（预测任务页） | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` `src/ui/paleomainwindow_ribbon.cpp::m_rightDock->show();` |
 | `view.open.singleFactor` | 打开任务视图 | 单井相分析 › 分析任务「编制单因素图」 | `面:QGIS视图` | `showPage→showSurface` | `showPage("constraint")` → `showSurface("compose")`；退出专注并显示右栏（单因素任务页） | `src/ui/paleomainwindow_ribbon.cpp::showPage(page);` |
@@ -296,6 +298,7 @@ Ribbon / Ctrl+K / 文件菜单 / 快捷键 上的 QAction
 
 - `python3 tools/check_command_view_routing.py`：通过（初版：CommandSpec 125 条 = 登记 125 行；此后随命令增减，见下面带日期的记录）。
 - 2026-12-12（PR-C，VDB 数据交换）：登记表新增 `view.open.vdbExchange` 一行、词表新增 `文档:VDB 数据交换`；CommandSpec 126 条 = 登记表 126 行，`python tools/check_command_view_routing.py` 通过（本地）。
+- 2026-12-15（VDB 分体独立对话框）：登记表将 `view.open.vdbExchange` 拆分为 `view.open.vdbDownload`、`view.open.vdbUpload`、`view.open.vdbTransfers` 三条（落点 `对话框` / 路由 `对话框 / 向导`），对应独立下载、上传与传输记录对话框。
 - `python3 tools/check_command_view_routing.py --selftest`：通过（合成夹具：缺登记 / 多余 id / 重复 / 词表外落点 / 词表外路由 / 证据失效均能打红）。
 - 反向验证：临时从登记表删去 `view.wellSection` 一行 → 报「CommandSpec 有而登记表缺」；临时把证据片段改名 → 报证据找不到（验证后已还原）。
 - `tools/check_docs_drift.py`、`tools/check_ci_scripts.py`：见 PR 说明。

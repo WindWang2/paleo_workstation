@@ -146,8 +146,11 @@ class PaleoProjectStore;
 class PaleoTaskService;
 namespace paleo::document {class DocumentSession;}
 namespace paleo::vdb {
-class VdbExchangePanel;
+class VdbDownloadPage;
+class VdbExchangeDialog;
 class VdbExchangeWorkflow;
+class VdbTransferRecordsPage;
+class VdbUploadPage;
 struct VdbDownloadResult;
 }
 class PaleoDecorationManager;
@@ -374,7 +377,7 @@ public:
     // ---- W4 拆分段（实现在 paleomainwindow_attach.cpp）----
     // attachWorkflows 入口只做幂等守卫 + 页创建 + 顺序编排；每页接线一段：
     void attachPaleomapLibrary(DataPage *page);
-    // VDB 数据交换（paleomainwindow_vdb.cpp）：面板 dock、命令绑定、功能区入口。都幂等；
+    // VDB 数据交换（paleomainwindow_vdb.cpp）：独立对话框、命令绑定、功能区入口。都幂等；
     // 由组装根 installVdbExchange 在窗口显示之前各调一次（main.cpp 里只有那一句）。
     void attachVdbExchange(paleo::vdb::VdbExchangeWorkflow *workflow);
     void attachVdbExchangeRibbonEntry(paleo::vdb::VdbExchangeWorkflow *workflow);
@@ -665,9 +668,13 @@ public:
     // goal/fault-interpretation：断层管理面板 dock（attachFaults 建一次）
     QDockWidget *m_faultPanelDock = nullptr;
     paleo::fault::FaultManagerPanel *m_faultPanel = nullptr;
-    // VDB 数据交换面板 dock（attachVdbExchange 建一次）
-    QDockWidget *m_vdbPanelDock = nullptr;
-    paleo::vdb::VdbExchangePanel *m_vdbPanel = nullptr;
+    // VDB 数据交换独立非模态对话框：下载 / 上传 / 传输记录（attachVdbExchange 建一次）
+    paleo::vdb::VdbExchangeDialog *m_vdbDownloadDialog = nullptr;
+    paleo::vdb::VdbExchangeDialog *m_vdbUploadDialog = nullptr;
+    paleo::vdb::VdbExchangeDialog *m_vdbRecordsDialog = nullptr;
+    paleo::vdb::VdbDownloadPage *m_vdbDownloadPage = nullptr;
+    paleo::vdb::VdbUploadPage *m_vdbUploadPage = nullptr;
+    paleo::vdb::VdbTransferRecordsPage *m_vdbRecordsPage = nullptr;
     // A-W1/#973：非拥有——属 AppContext（setSharedServices 注入）；窗口不自建，
     // 未注入即空。
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr;

@@ -223,6 +223,8 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
     item.wellboreName = entry.wellboreName;
     item.dataset = entry.dataset;
     item.displayName = entry.displayName;
+    item.objectName = entry.wellName;
+    item.projectName = projectName();
     // 以现在的工程为准重新看一遍能不能传：选好之后工程可能变过。
     const Uploadable *current = nullptr;
     for (const Uploadable &candidate : all)
@@ -239,11 +241,13 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
       for (const WellLogFile &file : facts->logs) {
         item.versionId = file.versionId;
         item.displayName = QFileInfo(file.path).fileName();
+        item.filePath = file.path;
         item.bytes = QFileInfo(file.path).size();
         out.items.append(item);
       }
       continue;
     }
+    item.filePath = entry.wellName + QLatin1Char('_') + entry.dataset + QStringLiteral(".json");
     if (entry.dataset == "VDB_3") {
       QStringList missing;
       for (const StratigraphyRow &row : facts->layers)
@@ -256,6 +260,31 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
     out.items.append(item);
   }
   return out;
+}
+
+VdbExchangeWorkflow::UploadPreparation VdbExchangeWorkflow::prepareAllUploadable() const {
+  QVector<Uploadable> available;
+  for (const Uploadable &entry : listUploadable(nullptr))
+    if (entry.available) available.append(entry);
+  return prepareUpload(available);
+}
+
+QVector<VdbPreviewFile> VdbExchangeWorkflow::previewUploads(const QVector<UploadItemInput> &items) const {
+  QVector<VdbPreviewFile> files;
+  files.reserve(items.size());
+  for (const UploadItemInput &item : items) {
+    QString err;
+    const QString textContent = previewUpload(item, &err);
+    VdbPreviewFile row;
+    row.id = item.wellId + QLatin1Char(':') + item.dataset + QLatin1Char(':') + item.versionId;
+    row.name = item.displayName;
+    row.fileName = item.filePath.isEmpty() ? item.displayName : QFileInfo(item.filePath).fileName();
+    row.content = textContent;
+    row.error = err;
+    row.ok = err.isEmpty();
+    files.append(std::move(row));
+  }
+  return files;
 }
 
 std::optional<VdbExchangeWorkflow::OutboundSource>

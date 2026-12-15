@@ -1,273 +1,559 @@
 // 层：视图
 #include "vdbdownloadpage.h"
 #include "../paleotheme.h"
-#include "vdberrortext.h"
+#include "vdbdatasettree.h"
 #include "vdbwidgets.h"
 
 #include <QAbstractItemView>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QEvent>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QHideEvent>
+#include <QIntValidator>
 #include <QLabel>
 #include <QLineEdit>
 #include <QProgressBar>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QSet>
 #include <QShowEvent>
 #include <QSignalBlocker>
+#include <QSplitter>
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
-Q_DECLARE_METATYPE(paleo::vdb::VdbResource)
-
 namespace paleo::vdb {
 namespace {
 
-constexpr int kDebounceMs = 300;       // 关键字输入防抖
-constexpr int kProgressDelayMs = 1000; // 进度条超过 1 秒才显示
-constexpr int kStatusColumn = 5;
-constexpr int kLocateColumn = 6;
-constexpr int kStackedBelowWidth = 980; // 可用宽度不到这个数：三栏上下排
+constexpr int kColCheck = 0;
+constexpr int kColName = 1;
+constexpr int kColDataset = 2;
+constexpr int kColBot = 3;
+constexpr int kColObject = 4;
+constexpr int kColWorkArea = 5;
+constexpr int kColSource = 6;
+constexpr int kColStatus = 7;
+constexpr int kColLocate = 8;
+constexpr int kWideThreshold = 1100;
 
-bool isWellbore(const VdbResource &resource) {
-  return resource.bot.contains(QStringLiteral("wellbore"), Qt::CaseInsensitive) ||
-         resource.bot.contains(QStringLiteral("井筒"));
-}
-
-// 井筒对象名归到它所属的井：去掉结尾的 -WB1 / _SIDE / 井筒2 一类后缀。
-QString wellGroupKey(const QString &bo) {
-  static const QRegularExpression suffix(QStringLiteral("(?i)(?:[-_ ]?(?:WB|WELLBORE|SIDE|井筒)\\d*)+$"));
-  QString key = bo;
-  key.remove(suffix);
-  while (key.endsWith(QLatin1Char('-')) || key.endsWith(QLatin1Char('_')) || key.endsWith(QLatin1Char(' ')))
-    key.chop(1);
-  return key;
-}
-
-VdbTransferStage stageOf(const VdbDownloadResult &result) {
-  switch (result.outcome) {
-  case VdbDownloadOutcome::Imported: return VdbTransferStage::Imported;
-  case VdbDownloadOutcome::AlreadyInProject: return VdbTransferStage::AlreadyInProject;
-  case VdbDownloadOutcome::Cancelled: return VdbTransferStage::Cancelled;
-  case VdbDownloadOutcome::Failed: return VdbTransferStage::Failed;
+QString statusLabel(VdbTransferStage stage) {
+  switch (stage) {
+  case VdbTransferStage::Queued: return VdbDownloadPage::tr("排队中");
+  case VdbTransferStage::Converting: return VdbDownloadPage::tr("转换中");
+  case VdbTransferStage::Downloading: return VdbDownloadPage::tr("下载中");
+  case VdbTransferStage::Importing: return VdbDownloadPage::tr("导入中");
+  case VdbTransferStage::Imported: return VdbDownloadPage::tr("已导入");
+  case VdbTransferStage::AlreadyInProject: return VdbDownloadPage::tr("工程中已存在");
+  case VdbTransferStage::Failed: return VdbDownloadPage::tr("失败");
+  case VdbTransferStage::Cancelled: return VdbDownloadPage::tr("已取消");
+  default: return VdbDownloadPage::tr("未下载");
   }
-  return VdbTransferStage::Failed;
+}
+
+void setItemStageColor(QTableWidgetItem *item, VdbTransferStage stage) {
+  if (stage == VdbTransferStage::Imported || stage == VdbTransferStage::AlreadyInProject)
+    PaleoTheme::setItemTextColor(item, PaleoTheme::ItemTextColor::Success);
+  else if (stage == VdbTransferStage::Failed)
+    PaleoTheme::setItemTextColor(item, PaleoTheme::ItemTextColor::Error);
+  else if (stage == VdbTransferStage::Queued || stage == VdbTransferStage::Converting ||
+           stage == VdbTransferStage::Downloading || stage == VdbTransferStage::Importing)
+    PaleoTheme::setItemTextColor(item, PaleoTheme::ItemTextColor::Warning);
+  else
+    PaleoTheme::setItemTextColor(item, PaleoTheme::ItemTextColor::Muted);
+}
+
+QWidget *findScrollViewport(const QWidget *page) {
+  for (QWidget *p = page->parentWidget(); p; p = p->parentWidget())
+    if (auto *area = qobject_cast<QScrollArea *>(p)) return area->viewport();
+  return nullptr;
 }
 
 } // namespace
 
 VdbDownloadPage::VdbDownloadPage(QWidget *parent) : QWidget(parent) {
   setObjectName(QStringLiteral("vdbDownloadPage"));
-  auto *outer = new QVBoxLayout(this);
-  const auto &tokens = PaleoTheme::tokens();
-  outer->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
-  outer->setSpacing(tokens.spacingSm);
-  m_grid = new QGridLayout;
-  m_grid->setHorizontalSpacing(tokens.spacingMd);
-  m_grid->setVerticalSpacing(tokens.spacingSm);
-  outer->addLayout(m_grid, 1);
-  m_filters = buildFilters();
-  m_filters->setObjectName(QStringLiteral("vdbFilters"));
-  m_datasetColumn = buildDatasets();
-  m_datasetColumn->setObjectName(QStringLiteral("vdbDatasetColumn"));
-  buildResults();
-  m_grid->addWidget(m_filters, 0, 0);
-  m_grid->addWidget(m_datasetColumn, 0, 1);
-  m_grid->addWidget(m_results, 0, 2);
-  // 筛选栏只需要放下「标签 + 下拉框」，余量给数据集和资源清单——资源清单是操作面，占大头。
-  m_grid->setColumnStretch(0, 1);
-  m_grid->setColumnStretch(1, 1);
-  m_grid->setColumnStretch(2, 3);
-  // 并排时数据集那栏不塌成一条：保住最小宽度。
-  m_grid->setColumnMinimumWidth(1, 200);
+  m_rootGrid = new QGridLayout(this);
+  m_rootGrid->setContentsMargins(0, 0, 0, 0);
+  m_rootGrid->setSpacing(PaleoTheme::tokens().spacingSm);
 
-  auto *debounce = new QTimer(this);
-  debounce->setObjectName(QStringLiteral("vdbFilterDebounce"));
-  debounce->setSingleShot(true);
-  debounce->setInterval(kDebounceMs);
-  connect(debounce, &QTimer::timeout, this, [this] {
-    m_page = 1; // 筛选变了：回到第 1 页
-    requery();
-  });
-  const auto schedule = [debounce] { debounce->start(); };
-  for (QComboBox *combo : {m_source, m_package, m_workArea, m_object})
-    connect(combo, &QComboBox::currentIndexChanged, this, schedule);
-  connect(m_search, &QLineEdit::textChanged, this, schedule);
-  connect(m_datasets, &QTreeWidget::itemChanged, this, schedule);
+  m_packagesPane = buildPackagesPane();
+  m_datasetsPane = buildDatasetsPane();
+  m_rightPane = buildRightPane();
 
-  auto *progressDelay = new QTimer(this);
-  progressDelay->setObjectName(QStringLiteral("vdbProgressDelay"));
-  progressDelay->setSingleShot(true);
-  progressDelay->setInterval(kProgressDelayMs);
-  connect(progressDelay, &QTimer::timeout, this, [this] {
-    if (property("vdbBusy").toBool()) m_progress->show();
-  });
-  connect(m_resources, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *) { updateBadge(); });
-  connect(m_previous, &QPushButton::clicked, this, [this] { setPage(m_page - 1); });
-  connect(m_next, &QPushButton::clicked, this, [this] { setPage(m_page + 1); });
-  connect(m_selectAll, &QPushButton::clicked, this, &VdbDownloadPage::selectAll);
-  connect(m_invert, &QPushButton::clicked, this, &VdbDownloadPage::invertSelection);
-  connect(m_download, &QPushButton::clicked, this, [this] {
-    VdbDownloadRequest request;
-    request.packageId = m_package->currentData().toString();
-    request.crs = targetCrs();
-    request.resources = selectedResources();
-    if (!request.resources.isEmpty()) emit downloadRequested(request);
+  m_mainSplitter = new QSplitter(Qt::Vertical, this);
+  m_mainSplitter->setChildrenCollapsible(false);
+  m_mainSplitter->addWidget(m_packagesPane);
+  m_mainSplitter->addWidget(m_datasetsPane);
+  m_mainSplitter->addWidget(m_rightPane);
+  m_mainSplitter->setStretchFactor(0, 2);
+  m_mainSplitter->setStretchFactor(1, 1);
+  m_mainSplitter->setStretchFactor(2, 5);
+  m_mainSplitter->installEventFilter(this);
+  m_rootGrid->addWidget(m_mainSplitter, 0, 0);
+
+  m_progressDelay = new QTimer(this);
+  m_progressDelay->setSingleShot(true);
+  m_progressDelay->setInterval(1000);
+  connect(m_progressDelay, &QTimer::timeout, this, [this] {
+    if (m_busy && m_progressBarWrap) {
+      m_progress->setRange(0, 0);
+      m_progressBarWrap->setVisible(true);
+    }
   });
 
-  setProperty("vdbConnected", false);
-  setProperty("vdbProjectOpen", false);
+  reflowActionGrid(true);
   updateBadge();
-  updatePager();
   updateEmptyState();
+  updatePager();
+  updatePackagePager();
 }
 
-QWidget *VdbDownloadPage::buildResults() {
-  auto *results = new QWidget(this);
-  results->setObjectName(QStringLiteral("vdbResults"));
-  m_results = results;
-  auto *resultLayout = new QVBoxLayout(results);
-  resultLayout->setContentsMargins(0, 0, 0, 0);
-  resultLayout->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *resultTitle = new QLabel(tr("资源清单"), results);
-  resultTitle->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
-  resultLayout->addWidget(resultTitle);
+QWidget *VdbDownloadPage::buildRightPane() {
+  auto *pane = new QWidget(this);
+  pane->setObjectName(QStringLiteral("vdbResultsArea"));
+  auto *layout = new QVBoxLayout(pane);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(PaleoTheme::tokens().spacingSm);
 
-  m_content = new QStackedWidget(results);
-  m_content->setObjectName(QStringLiteral("vdbResourceContent"));
-  m_resources = new QTableWidget(m_content);
+  m_warning = new QLabel(pane);
+  m_warning->setObjectName(QStringLiteral("vdbSelectionWarning"));
+  m_warning->setWordWrap(true);
+  m_warning->setVisible(false);
+  PaleoTheme::applyThemedStyleSheet(m_warning, [] {
+    const auto &t = PaleoTheme::tokens();
+    return QStringLiteral("QLabel { color: %1; }").arg(t.warning.name().toUpper());
+  });
+  layout->addWidget(m_warning);
+
+  layout->addWidget(buildFiltersBar());
+  layout->addWidget(buildResultsArea(), 1);
+  return pane;
+}
+
+QWidget *VdbDownloadPage::buildResultsArea() {
+  auto *box = new QWidget(this);
+  auto *layout = new QVBoxLayout(box);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(PaleoTheme::tokens().spacingSm);
+
+  auto *header = new QHBoxLayout;
+  header->setContentsMargins(0, 0, 0, 0);
+  header->setSpacing(PaleoTheme::tokens().spacingSm);
+  auto *title = new QLabel(tr("数据列表"), box);
+  title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
+  m_badge = new QLabel(box);
+  m_badge->setObjectName(QStringLiteral("vdbSelectionBadge"));
+  header->addWidget(title);
+  header->addStretch(1);
+  header->addWidget(m_badge);
+  layout->addLayout(header);
+
+  m_resources = new QTableWidget(0, 9, box);
   m_resources->setObjectName(QStringLiteral("vdbResourceTable"));
-  m_resources->setColumnCount(7);
-  m_resources->setHorizontalHeaderLabels(
-      {QString(), tr("资源名称"), tr("对象"), tr("数据集"), tr("坐标系"), tr("状态"), tr("定位")});
+  m_resources->setHorizontalHeaderLabels({QString(), tr("数据名称"), tr("数据集"), tr("对象类型"),
+                                          tr("对象名称"), tr("工区"), tr("来源"), tr("状态"), tr("定位")});
   m_resources->setSelectionBehavior(QAbstractItemView::SelectRows);
-  m_resources->setSelectionMode(QAbstractItemView::ExtendedSelection);
   m_resources->setEditTriggers(QAbstractItemView::NoEditTriggers);
-  m_resources->verticalHeader()->hide();
-  // 勾选列只放一个复选框，名称列拿剩余的宽度，其余几列按各自最长的内容给够（状态列最长的是
-  // 「工程中已存在」）。最后几列不平分余量：1600 宽的窗口里资源清单只有七百多，名称列被挤到最小，
-  // 状态和定位落到横向滚动条后面。
-  auto *header = m_resources->horizontalHeader();
-  header->setStretchLastSection(false);
-  header->setSectionResizeMode(QHeaderView::Interactive);
-  header->setSectionResizeMode(0, QHeaderView::Fixed);
-  header->setSectionResizeMode(1, QHeaderView::Stretch);
-  header->resizeSection(0, 40);
-  header->resizeSection(2, 130);
-  header->resizeSection(3, 84);
-  header->resizeSection(4, 92);
-  header->resizeSection(kStatusColumn, 92);
-  header->resizeSection(kLocateColumn, 60);
+  m_resources->verticalHeader()->setVisible(true);
+  auto *hdr = m_resources->horizontalHeader();
+  hdr->setSectionResizeMode(QHeaderView::ResizeToContents);
+  hdr->setSectionResizeMode(kColName, QHeaderView::Stretch);
+  hdr->setSectionResizeMode(kColDataset, QHeaderView::Interactive);
+  hdr->setSectionResizeMode(kColObject, QHeaderView::Interactive);
+  hdr->resizeSection(kColDataset, 80);
+  hdr->resizeSection(kColObject, 80);
+  hdr->setMinimumSectionSize(36);
+  hdr->setStretchLastSection(false);
+  m_resources->setMinimumHeight(72);
 
-  auto *emptyPage = new QWidget(m_content);
-  auto *emptyLayout = new QVBoxLayout(emptyPage);
-  m_empty = new QLabel(emptyPage);
+  m_empty = new QLabel(box);
   m_empty->setObjectName(QStringLiteral("vdbEmptyState"));
   m_empty->setAlignment(Qt::AlignCenter);
   m_empty->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_empty, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
-  emptyLayout->addStretch(1);
-  emptyLayout->addWidget(m_empty); // 不给对齐标志（同传输记录页）：带对齐的条目只拿一行的高度，折出来的行会被裁
-  emptyLayout->addStretch(1);
+
+  m_content = new QStackedWidget(box);
   m_content->addWidget(m_resources);
-  m_content->addWidget(emptyPage);
-  resultLayout->addWidget(m_content, 1);
+  m_content->addWidget(m_empty);
+  layout->addWidget(m_content, 1);
 
-  auto *pages = new QHBoxLayout;
-  pages->setSpacing(PaleoTheme::tokens().spacingSm);
-  pages->addStretch(1);
-  m_previous = new QPushButton(tr("上一页"), results);
+  m_resPagerGrid = new QGridLayout;
+  m_resPagerGrid->setContentsMargins(0, 0, 0, 0);
+  m_resPagerGrid->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_resTotalLabel = new QLabel(tr("共 0 条"), box);
+  m_resTotalLabel->setObjectName(QStringLiteral("vdbResourceTotalLabel"));
+  m_previous = new QPushButton(tr("上一页"), box);
   m_previous->setObjectName(QStringLiteral("vdbPreviousPage"));
-  m_pageLabel = new QLabel(results);
+  m_pageLabel = new QLabel(QStringLiteral("1/1"), box);
   m_pageLabel->setObjectName(QStringLiteral("vdbPageLabel"));
-  m_next = new QPushButton(tr("下一页"), results);
+  m_next = new QPushButton(tr("下一页"), box);
   m_next->setObjectName(QStringLiteral("vdbNextPage"));
-  pages->addWidget(m_previous);
-  pages->addWidget(m_pageLabel);
-  pages->addWidget(m_next);
-  resultLayout->addLayout(pages);
+  m_pageJump = new QLineEdit(box);
+  m_pageJump->setObjectName(QStringLiteral("vdbResourceJump"));
+  m_pageJump->setValidator(new QIntValidator(1, 999999, m_pageJump));
+  m_pageJump->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  m_pageJump->setMaximumWidth(40);
+  m_pageJump->setPlaceholderText(tr("页"));
+  m_pageJumpBtn = new QPushButton(tr("跳转"), box);
+  m_pageJumpBtn->setObjectName(QStringLiteral("vdbResourceJumpButton"));
+  layout->addLayout(m_resPagerGrid);
+  reflowResourcePager(true);
 
-  m_warning = new QLabel(tr("两个井筒的数据会并列进入同一口井"), results);
-  m_warning->setObjectName(QStringLiteral("vdbSelectionWarning"));
-  m_warning->setWordWrap(true);
-  m_warning->hide();
-  PaleoTheme::applyThemedStyleSheet(m_warning, [] {
-    return PaleoTheme::metricStyleSheet(QStringLiteral("QLabel { color: %1; }"))
-        .arg(PaleoTheme::tokens().warningText.name().toUpper());
-  });
-  resultLayout->addWidget(m_warning);
-
-  m_progress = new QProgressBar(results);
+  m_progressBarWrap = new QWidget(box);
+  auto *progLayout = new QHBoxLayout(m_progressBarWrap);
+  progLayout->setContentsMargins(0, 0, 0, 0);
+  progLayout->setSpacing(PaleoTheme::tokens().spacingSm);
+  m_progressText = new QLabel(m_progressBarWrap);
+  m_progress = new QProgressBar(m_progressBarWrap);
   m_progress->setObjectName(QStringLiteral("vdbDownloadProgress"));
-  m_progress->setRange(0, 0);
-  m_progress->setTextVisible(false);
-  m_progress->hide();
-  resultLayout->addWidget(m_progress);
+  m_cancelDownload = new QPushButton(tr("取消"), m_progressBarWrap);
+  m_cancelDownload->setObjectName(QStringLiteral("vdbCancelDownloadButton"));
+  progLayout->addWidget(m_progressText);
+  progLayout->addWidget(m_progress, 1);
+  progLayout->addWidget(m_cancelDownload);
+  m_progressBarWrap->setVisible(false);
+  layout->addWidget(m_progressBarWrap);
 
-  // 操作条：宽的时候一行（左边目标坐标系和已选数，右边三个按钮）；窄的时候按钮折到第二行（reflow）。
-  auto *actions = new QHBoxLayout;
-  actions->setSpacing(PaleoTheme::tokens().spacingSm);
-  actions->addWidget(new QLabel(tr("目标坐标系"), results));
-  m_targetCrs = new QComboBox(results);
-  m_targetCrs->setObjectName(QStringLiteral("vdbTargetCrs"));
-  m_targetCrs->addItem(tr("沿用来源"), QString());
-  actions->addWidget(m_targetCrs);
-  connect(m_targetCrs, &QComboBox::currentIndexChanged, this, [this] { m_targetCrsChosen = true; });
-  m_badge = new QLabel(results);
-  m_badge->setObjectName(QStringLiteral("vdbSelectionBadge"));
-  m_badge->setAlignment(Qt::AlignCenter);
-  PaleoTheme::applyThemedStyleSheet(m_badge, [] {
-    return PaleoTheme::capsuleStyleSheet(PaleoTheme::CapsuleKind::Neutral);
-  });
-  actions->addWidget(m_badge);
-  actions->addStretch(1);
-  m_buttonRow = new QWidget(results);
-  m_buttonRow->setObjectName(QStringLiteral("vdbActionButtons"));
-  auto *buttonRow = new QHBoxLayout(m_buttonRow);
-  buttonRow->setContentsMargins(0, 0, 0, 0);
-  buttonRow->setSpacing(PaleoTheme::tokens().spacingSm);
-  m_selectAll = new QPushButton(tr("全选"), m_buttonRow);
+  m_actionGrid = new QGridLayout;
+  m_actionGrid->setContentsMargins(0, 0, 0, 0);
+  m_actionGrid->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_selectAll = new QPushButton(tr("本页全选"), box);
   m_selectAll->setObjectName(QStringLiteral("vdbSelectAll"));
-  m_invert = new QPushButton(tr("反选"), m_buttonRow);
-  m_invert->setObjectName(QStringLiteral("vdbInvertSelection"));
-  m_download = new QPushButton(tr("下载并导入"), m_buttonRow);
+  m_clearSelection = new QPushButton(tr("取消全选"), box);
+  m_clearSelection->setObjectName(QStringLiteral("vdbClearSelectionButton"));
+  m_preview = new QPushButton(tr("预览"), box);
+  m_preview->setObjectName(QStringLiteral("vdbPreviewDownloadButton"));
+  m_download = new QPushButton(tr("下载"), box);
   m_download->setObjectName(QStringLiteral("vdbDownloadButton"));
   vdbMarkPrimaryButton(m_download);
-  buttonRow->addWidget(m_selectAll);
-  buttonRow->addWidget(m_invert);
-  buttonRow->addWidget(m_download);
-  m_actionLine = actions;
-  actions->addWidget(m_buttonRow, 0, Qt::AlignVCenter);
-  auto *actionLines = new QVBoxLayout;
-  actionLines->setContentsMargins(0, 0, 0, 0);
-  actionLines->setSpacing(PaleoTheme::tokens().spacingSm);
-  actionLines->addLayout(actions);
-  m_actionLines = actionLines;
-  resultLayout->addLayout(actionLines);
-  return results;
+  layout->addLayout(m_actionGrid);
+
+  connect(m_resources, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *item) {
+    if (item && item->column() == kColCheck) updateBadge();
+  });
+  connect(m_previous, &QPushButton::clicked, this, [this] { setPage(m_page - 1); });
+  connect(m_next, &QPushButton::clicked, this, [this] { setPage(m_page + 1); });
+  const auto jumpRes = [this] {
+    bool ok = false;
+    const int target = m_pageJump->text().trimmed().toInt(&ok);
+    if (ok && target >= 1) setPage(target);
+  };
+  connect(m_pageJumpBtn, &QPushButton::clicked, this, jumpRes);
+  connect(m_pageJump, &QLineEdit::returnPressed, this, jumpRes);
+  connect(m_selectAll, &QPushButton::clicked, this, &VdbDownloadPage::selectAll);
+  connect(m_clearSelection, &QPushButton::clicked, this, &VdbDownloadPage::clearSelection);
+  connect(m_cancelDownload, &QPushButton::clicked, this, &VdbDownloadPage::cancelDownloadRequested);
+  connect(m_preview, &QPushButton::clicked, this, [this] {
+    emit previewRequested({m_selectedPackageId, targetCrs(), selectedResources()});
+  });
+  connect(m_download, &QPushButton::clicked, this, [this] {
+    emit downloadRequested({m_selectedPackageId, targetCrs(), selectedResources()});
+  });
+
+  return box;
+}
+
+void VdbDownloadPage::setResources(const QVector<VdbResource> &resources, qint64 total) {
+  Page pageData;
+  pageData.rows = resources;
+  pageData.total = total;
+  if (total >= 0) pageData.pageCount = qMax(1, int((total + kVdbPageSize - 1) / kVdbPageSize));
+  pageData.mayHaveMore = total < 0 && resources.size() >= kVdbPageSize;
+  setResources(pageData);
+}
+
+void VdbDownloadPage::setResources(const Page &pageData) {
+  m_errorText.clear();
+  m_rows = pageData.rows;
+  m_pageCount = pageData.pageCount;
+  m_fullPage = pageData.mayHaveMore;
+  m_resourceTotal = pageData.total >= 0 ? pageData.total : m_rows.size();
+  if (m_resourceTotal < m_rows.size()) m_resourceTotal = m_rows.size();
+
+  const QSignalBlocker blocker(m_resources);
+  m_resources->setRowCount(m_rows.size());
+  const int rowHeight = PaleoTheme::tableRowHeight(PaleoTheme::currentDensity());
+  const int startNumber = (m_page - 1) * kVdbPageSize + 1;
+  for (int row = 0; row < m_rows.size(); ++row) {
+    m_resources->setRowHeight(row, rowHeight);
+    m_resources->setVerticalHeaderItem(row, new QTableWidgetItem(QString::number(startNumber + row)));
+    fillRow(row, m_rows.at(row), true);
+    updateRowStatus(row);
+  }
+  updateBadge();
+  updateEmptyState();
+  updatePager();
+}
+
+void VdbDownloadPage::fillRow(int row, const VdbResource &resource, bool checked) {
+  auto *check = new QTableWidgetItem;
+  check->setFlags((check->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsEnabled) & ~Qt::ItemIsEditable);
+  check->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
+  check->setData(Qt::UserRole, resource.resourceId);
+
+  VdbDataset ds;
+  ds.typeId = resource.typeId;
+  ds.typeCode = resource.typeCode;
+  ds.typeName = resource.typeName;
+  const QString datasetText = vdbDatasetDisplayName(ds);
+  auto *datasetItem = new QTableWidgetItem(datasetText);
+  datasetItem->setData(Qt::UserRole, resource.typeCode);
+  m_resources->setItem(row, kColCheck, check);
+  m_resources->setItem(row, kColName, new QTableWidgetItem(resource.resourceName));
+  m_resources->setItem(row, kColDataset, datasetItem);
+  m_resources->setItem(row, kColBot, new QTableWidgetItem(vdbBotDisplayName(resource.bot)));
+  m_resources->setItem(row, kColObject, new QTableWidgetItem(resource.bo));
+  m_resources->setItem(row, kColWorkArea, new QTableWidgetItem(resource.workArea));
+  m_resources->setItem(row, kColSource, new QTableWidgetItem(resource.source));
+  m_resources->setItem(row, kColStatus, new QTableWidgetItem);
+}
+
+void VdbDownloadPage::updateRowStatus(int row) {
+  if (row < 0 || row >= m_rows.size()) return;
+  const QString id = m_rows.at(row).resourceId;
+  const VdbTransferStage stage = m_stages.value(id, VdbTransferStage::Queued);
+  auto *statusItem = m_resources->item(row, kColStatus);
+  if (!m_stages.contains(id)) {
+    statusItem->setText(tr("未下载"));
+    PaleoTheme::setItemTextColor(statusItem, PaleoTheme::ItemTextColor::Muted);
+  } else {
+    statusItem->setText(statusLabel(stage));
+    statusItem->setToolTip(m_messages.value(id));
+    setItemStageColor(statusItem, stage);
+  }
+  m_resources->removeCellWidget(row, kColLocate);
+  const QString assetId = m_assetIds.value(id);
+  const bool canLocate = !assetId.isEmpty() && (stage == VdbTransferStage::Imported || stage == VdbTransferStage::AlreadyInProject);
+  auto *btn = new QPushButton(tr("定位"), m_resources);
+  btn->setEnabled(canLocate);
+  if (canLocate)
+    connect(btn, &QPushButton::clicked, this, [this, assetId] { emit locateRequested(assetId); });
+  m_resources->setCellWidget(row, kColLocate, btn);
+}
+
+void VdbDownloadPage::setResults(const QVector<VdbDownloadResult> &results) {
+  for (const VdbDownloadResult &res : results) {
+    if (res.resourceId.isEmpty()) continue;
+    VdbTransferStage stage = VdbTransferStage::Failed;
+    if (res.outcome == VdbDownloadOutcome::Imported) stage = VdbTransferStage::Imported;
+    else if (res.outcome == VdbDownloadOutcome::AlreadyInProject) stage = VdbTransferStage::AlreadyInProject;
+    else if (res.outcome == VdbDownloadOutcome::Cancelled) stage = VdbTransferStage::Cancelled;
+    m_stages.insert(res.resourceId, stage);
+    if (!res.message.isEmpty()) m_messages.insert(res.resourceId, res.message);
+    if (!res.assetId.isEmpty()) m_assetIds.insert(res.resourceId, res.assetId);
+  }
+  for (int row = 0; row < m_rows.size(); ++row) updateRowStatus(row);
+  if (!m_downloading && m_progressBarWrap) m_progressBarWrap->setVisible(false);
+}
+
+void VdbDownloadPage::setTransfers(const QVector<VdbTransferRecord> &records) {
+  m_stages.clear();
+  m_messages.clear();
+  m_assetIds.clear();
+  for (const VdbTransferRecord &rec : records) {
+    if (rec.direction != VdbDirection::Download || rec.resourceId.isEmpty()) continue;
+    m_stages.insert(rec.resourceId, rec.stage);
+    if (!rec.errorText.isEmpty()) m_messages.insert(rec.resourceId, rec.errorText);
+    if (!rec.assetId.isEmpty()) m_assetIds.insert(rec.resourceId, rec.assetId);
+  }
+  for (int row = 0; row < m_rows.size(); ++row) updateRowStatus(row);
+}
+
+void VdbDownloadPage::setDownloadProgress(int completed, int total, int succeeded, int failed, const QString &detail) {
+  if (!m_progressBarWrap) return;
+  if (m_progressDelay) m_progressDelay->stop();
+  if (total <= 0) {
+    m_progressBarWrap->setVisible(false);
+    return;
+  }
+  m_downloading = true;
+  m_progressBarWrap->setVisible(true);
+  m_progress->setRange(0, total);
+  m_progress->setValue(qBound(0, completed, total));
+  QString msg = tr("已完成 %1/%2  成功: %3  失败: %4").arg(completed).arg(total).arg(succeeded).arg(failed);
+  if (!detail.isEmpty()) msg += QStringLiteral("  ") + detail;
+  m_progressText->setText(msg);
+  m_cancelDownload->setEnabled(completed < total);
+}
+
+void VdbDownloadPage::resetDownloadProgress() {
+  m_downloading = false;
+  if (m_progressDelay) m_progressDelay->stop();
+  if (m_progressBarWrap) m_progressBarWrap->setVisible(false);
+}
+
+void VdbDownloadPage::resetResults() {
+  m_stages.clear();
+  m_messages.clear();
+  m_assetIds.clear();
+  resetDownloadProgress();
+  for (int row = 0; row < m_rows.size(); ++row) updateRowStatus(row);
+}
+
+void VdbDownloadPage::setConnected(bool connected) {
+  m_connected = connected;
+  setProperty("vdbConnected", connected);
+  if (!connected) m_permissionDenied = false;
+  updateEmptyState();
+  updateBadge();
+  updatePager();
+  updatePackagePager();
+}
+
+void VdbDownloadPage::setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs) {
+  m_projectOpen = open;
+  m_hasGeoreference = hasGeoreference;
+  m_projectCrs = projectCrs;
+  if (!open) m_targetCrsChosen = false;
+  populateCrsCombo(m_crsSystems);
+  updateBadge();
+}
+
+void VdbDownloadPage::setBusy(bool busy) {
+  m_busy = busy;
+  setProperty("vdbBusy", busy);
+  if (busy) {
+    if (m_progressDelay && !m_progressBarWrap->isVisible()) m_progressDelay->start();
+  } else {
+    m_downloading = false;
+    if (m_progressDelay) m_progressDelay->stop();
+    if (m_progressBarWrap) m_progressBarWrap->setVisible(false);
+  }
+  updateBadge();
+  updatePager();
+  updatePackagePager();
+}
+
+void VdbDownloadPage::showError(const QString &text) {
+  m_errorText = text;
+  clearResults();
+}
+
+void VdbDownloadPage::clearResults() {
+  m_rows.clear();
+  m_page = 1;
+  m_pageCount = 0;
+  m_fullPage = false;
+  m_resourceTotal = 0;
+  m_resources->setRowCount(0);
+  updateBadge();
+  updateEmptyState();
+  updatePager();
+}
+
+void VdbDownloadPage::updateBadge() {
+  const int count = selectedResources().size();
+  m_badge->setText(tr("已选 %1 条").arg(count));
+  const bool canAct = count > 0 && m_connected && !m_busy;
+  if (m_preview) m_preview->setEnabled(canAct);
+  if (m_download) {
+    m_download->setEnabled(canAct && m_projectOpen);
+    m_download->setToolTip(m_projectOpen ? QString() : tr("没有打开的工程，请先打开工程"));
+  }
+  if (m_selectAll) m_selectAll->setEnabled(!m_rows.isEmpty() && !m_busy);
+  if (m_clearSelection) m_clearSelection->setEnabled(count > 0 && !m_busy);
+}
+
+void VdbDownloadPage::updateEmptyState() {
+  if (!m_connected) {
+    m_empty->setText(tr("尚未连接 VDB 平台，请先配置并验证连接"));
+    m_content->setCurrentWidget(m_empty);
+    return;
+  }
+  if (!m_errorText.isEmpty()) {
+    m_empty->setText(m_errorText);
+    m_content->setCurrentWidget(m_empty);
+    return;
+  }
+  if (m_permissionDenied) {
+    m_empty->setText(tr("平台未授权任何数据集"));
+    m_content->setCurrentWidget(m_empty);
+    return;
+  }
+  if (m_rows.isEmpty()) {
+    m_empty->setText(checkedVdbDatasetIds(m_datasets).isEmpty() ? tr("没有符合筛选条件的资源，请在左侧选择数据集")
+                                                                 : tr("没有符合筛选条件的资源"));
+    m_content->setCurrentWidget(m_empty);
+    return;
+  }
+  m_content->setCurrentWidget(m_resources);
+}
+
+void VdbDownloadPage::updatePager() {
+  if (m_resTotalLabel)
+    m_resTotalLabel->setText(tr("共 %1 条").arg(qMax<qint64>(0, m_resourceTotal)));
+  if (m_pageCount > 0)
+    m_pageLabel->setText(QStringLiteral("%1/%2").arg(m_page).arg(m_pageCount));
+  else
+    m_pageLabel->setText(tr("第 %1 页").arg(m_page));
+  m_previous->setEnabled(!m_busy && m_connected && m_page > 1);
+  const bool hasNext = m_pageCount > 0 ? m_page < m_pageCount : m_fullPage;
+  m_next->setEnabled(!m_busy && m_connected && hasNext);
+}
+
+void VdbDownloadPage::setPage(int page) {
+  if (page < 1) return;
+  if (m_pageCount > 0 && page > m_pageCount) return;
+  m_page = page;
+  updatePager();
+  emitResourceQueries();
+}
+
+void VdbDownloadPage::selectAll() {
+  const QSignalBlocker blocker(m_resources);
+  for (int row = 0; row < m_resources->rowCount(); ++row)
+    if (auto *item = m_resources->item(row, kColCheck)) item->setCheckState(Qt::Checked);
+  updateBadge();
+}
+
+void VdbDownloadPage::clearSelection() {
+  const QSignalBlocker blocker(m_resources);
+  for (int row = 0; row < m_resources->rowCount(); ++row)
+    if (auto *item = m_resources->item(row, kColCheck)) item->setCheckState(Qt::Unchecked);
+  updateBadge();
+}
+
+QVector<VdbResource> VdbDownloadPage::selectedResources() const {
+  QVector<VdbResource> out;
+  for (int row = 0; row < m_resources->rowCount() && row < m_rows.size(); ++row) {
+    const auto *item = m_resources->item(row, kColCheck);
+    if (item && item->checkState() == Qt::Checked) out.append(m_rows.at(row));
+  }
+  return out;
+}
+
+QString VdbDownloadPage::targetCrs() const {
+  return m_targetCrs ? m_targetCrs->currentData().toString() : QString();
+}
+
+int VdbDownloadPage::page() const { return m_page; }
+int VdbDownloadPage::pageCount() const { return m_pageCount; }
+
+QString VdbDownloadPage::resourceName(const QString &resourceId) const {
+  for (const VdbResource &r : m_rows)
+    if (r.resourceId == resourceId) return r.resourceName;
+  return {};
 }
 
 void VdbDownloadPage::showEvent(QShowEvent *event) {
   QWidget::showEvent(event);
-  // 可用宽度看外层滚动区的可视宽度：停靠栏把面板放进滚动区（paleodockmanager.cpp 的 DockScrollArea），
-  // 并排时页面有自己的最小宽度，只看自身宽度的话窄停靠栏里页面永远「够宽」，不会去改上下排。
-  if (!m_scrollHost)
-    for (QWidget *ancestor = parentWidget(); ancestor; ancestor = ancestor->parentWidget())
-      if (auto *scroll = qobject_cast<QScrollArea *>(ancestor)) {
-        m_scrollHost = scroll->viewport();
-        m_scrollHost->installEventFilter(this);
-        break;
-      }
+  QWidget *host = findScrollViewport(this);
+  if (host && host != m_scrollHost) {
+    if (m_scrollHost) m_scrollHost->removeEventFilter(this);
+    m_scrollHost = host;
+    m_scrollHost->installEventFilter(this);
+  }
   reflow();
+}
+
+void VdbDownloadPage::hideEvent(QHideEvent *event) {
+  QWidget::hideEvent(event);
+  relayout(true);
 }
 
 void VdbDownloadPage::resizeEvent(QResizeEvent *event) {
@@ -276,306 +562,92 @@ void VdbDownloadPage::resizeEvent(QResizeEvent *event) {
 }
 
 bool VdbDownloadPage::eventFilter(QObject *watched, QEvent *event) {
-  if (watched == m_scrollHost && event->type() == QEvent::Resize) reflow();
+  if ((watched == m_scrollHost || watched == m_mainSplitter) && event->type() == QEvent::Resize) reflow();
   return QWidget::eventFilter(watched, event);
 }
 
 void VdbDownloadPage::reflow() {
-  // 没有工程时面板是右侧的普通停靠栏，只有三百多像素宽；放不下三栏就上下排（DESIGN.md：窄处重排、
-  // 不横向截断）。并排时页面自己的最小宽度有九百多，所以判的是可用宽度，不是页面宽度。
-  const bool stacked = vdbAvailableWidth(this, m_scrollHost) < kStackedBelowWidth;
-  if (stacked == m_stacked) return;
+  const int w = vdbAvailableWidth(this, m_scrollHost);
+  if (w <= 0) return;
+  const bool stacked = w < kWideThreshold;
   relayout(stacked);
-}
-
-// 藏起来之前回到上下排：切到这一页时外层先按它现有的最小尺寸把窗口摆好，之后才轮到 showEvent——带着并排时
-// 的最小宽度进来，窗口会先被撑宽一次，缩不回去。
-void VdbDownloadPage::hideEvent(QHideEvent *event) {
-  QWidget::hideEvent(event);
-  if (!m_stacked) relayout(true);
+  if (!stacked && m_mainSplitter && m_mainSplitter->width() >= kWideThreshold) {
+    const QList<int> cur = m_mainSplitter->sizes();
+    const int sw = m_mainSplitter->width();
+    if (cur.size() == 3 && cur.at(2) < sw * 52 / 100) {
+      const int left = sw * 28 / 100;
+      const int mid = sw * 14 / 100;
+      m_mainSplitter->setSizes({left, mid, sw - left - mid});
+    }
+  }
 }
 
 void VdbDownloadPage::relayout(bool stacked) {
+  if (m_stacked == stacked || !m_mainSplitter) return;
   m_stacked = stacked;
-  m_grid->removeWidget(m_datasetColumn);
-  m_grid->removeWidget(m_results);
-  m_actionLine->removeWidget(m_buttonRow);
-  m_actionLines->removeWidget(m_buttonRow);
-  for (int row = 0; row < 3; ++row) m_grid->setRowStretch(row, 0);
-  for (int column = 0; column < 3; ++column) m_grid->setColumnStretch(column, 0);
+  m_mainSplitter->setOrientation(stacked ? Qt::Vertical : Qt::Horizontal);
+  if (m_resources) m_resources->setMinimumHeight(stacked ? 72 : 220);
+  reflowPackagePane(stacked);
+  reflowFilters(stacked);
+  reflowResourcePager(stacked);
+  reflowActionGrid(stacked);
+  if (m_actionGrid) { m_actionGrid->invalidate(); m_actionGrid->activate(); }
+  for (QWidget *w : {m_packagesPane, m_datasetsPane, m_rightPane,
+                      m_crsTitle ? m_crsTitle->parentWidget() : static_cast<QWidget *>(nullptr),
+                      m_resTotalLabel ? m_resTotalLabel->parentWidget() : static_cast<QWidget *>(nullptr)}) {
+    if (w && w->layout()) { w->layout()->invalidate(); w->layout()->activate(); }
+    if (w) w->updateGeometry();
+  }
+  m_mainSplitter->updateGeometry();
+  if (m_rootGrid) { m_rootGrid->invalidate(); m_rootGrid->activate(); }
+  updateGeometry();
+}
+
+void VdbDownloadPage::reflowResourcePager(bool stacked) {
+  if (!m_resPagerGrid) return;
+  while (QLayoutItem *it = m_resPagerGrid->takeAt(0)) delete it;
+  for (int c = 0; c < 8; ++c) m_resPagerGrid->setColumnStretch(c, 0);
   if (stacked) {
-    m_grid->addWidget(m_datasetColumn, 1, 0);
-    m_grid->addWidget(m_results, 2, 0);
-    m_grid->setColumnStretch(0, 1);
-    m_grid->setColumnMinimumWidth(1, 0);
-    m_grid->setRowStretch(1, 1); // 余下的高度给数据集树和资源清单
-    m_grid->setRowStretch(2, 2);
-    m_actionLines->addWidget(m_buttonRow, 0, Qt::AlignRight);
+    m_resPagerGrid->addWidget(m_resTotalLabel, 0, 0);
+    m_resPagerGrid->addWidget(m_previous, 0, 1);
+    m_resPagerGrid->addWidget(m_pageLabel, 0, 2);
+    m_resPagerGrid->addWidget(m_next, 0, 3);
+    m_resPagerGrid->addWidget(m_pageJump, 1, 1, 1, 2);
+    m_resPagerGrid->addWidget(m_pageJumpBtn, 1, 3);
+    m_resPagerGrid->setColumnStretch(0, 1);
   } else {
-    m_grid->addWidget(m_datasetColumn, 0, 1);
-    m_grid->addWidget(m_results, 0, 2);
-    m_grid->setColumnStretch(0, 1);
-    m_grid->setColumnStretch(1, 1);
-    m_grid->setColumnStretch(2, 3);
-    m_grid->setColumnMinimumWidth(1, 200);
-    m_actionLine->addWidget(m_buttonRow, 0, Qt::AlignVCenter);
+    m_resPagerGrid->addWidget(m_resTotalLabel, 0, 0);
+    m_resPagerGrid->setColumnStretch(1, 1);
+    m_resPagerGrid->addWidget(m_pageJump, 0, 2);
+    m_resPagerGrid->addWidget(m_pageJumpBtn, 0, 3);
+    m_resPagerGrid->addWidget(m_previous, 0, 4);
+    m_resPagerGrid->addWidget(m_pageLabel, 0, 5);
+    m_resPagerGrid->addWidget(m_next, 0, 6);
   }
-  m_grid->invalidate();
-  m_actionLines->invalidate();
-  // 资源清单里挪了按钮行、页面这层也变了：各块自己那层布局缓存着最小尺寸，得先作废；再让每一块告诉外层
-  // 自己变了——外层只认这一声，少了哪一声都会按旧的缓存摆窗口（切到这一页时它先于 showEvent 摆）。
-  for (QLayout *block : QList<QLayout *>{m_results->layout(), layout()}) {
-    if (!block) continue;
-    block->invalidate();
-    block->parentWidget()->updateGeometry();
+  m_resPagerGrid->invalidate();
+  m_resPagerGrid->activate();
+}
+
+void VdbDownloadPage::reflowActionGrid(bool stacked) {
+  if (!m_actionGrid) return;
+  while (QLayoutItem *it = m_actionGrid->takeAt(0)) delete it;
+  if (stacked) {
+    m_actionGrid->addWidget(m_selectAll, 0, 0);
+    m_actionGrid->addWidget(m_clearSelection, 0, 1);
+    m_actionGrid->addWidget(m_preview, 1, 0);
+    m_actionGrid->addWidget(m_download, 1, 1);
+    m_actionGrid->setColumnStretch(0, 1);
+    m_actionGrid->setColumnStretch(1, 1);
+    m_actionGrid->setColumnStretch(2, 0);
+  } else {
+    m_actionGrid->addWidget(m_selectAll, 0, 0);
+    m_actionGrid->addWidget(m_clearSelection, 0, 1);
+    m_actionGrid->addWidget(m_preview, 0, 3);
+    m_actionGrid->addWidget(m_download, 0, 4);
+    m_actionGrid->setColumnStretch(0, 0);
+    m_actionGrid->setColumnStretch(1, 0);
+    m_actionGrid->setColumnStretch(2, 1);
   }
-}
-
-void VdbDownloadPage::setResources(const QVector<VdbResource> &resources, qint64 total) {
-  Page page;
-  page.rows = resources;
-  if (total > 0)
-    page.pageCount = int((total + kVdbPageSize - 1) / kVdbPageSize);
-  else
-    page.mayHaveMore = resources.size() >= kVdbPageSize; // 平台没给总数：本页满了就认为还有下一页
-  setResources(page);
-}
-
-void VdbDownloadPage::setResources(const Page &page) {
-  m_errorText.clear();
-  m_pageCount = page.pageCount;
-  m_fullPage = page.mayHaveMore;
-  // 对象筛选锁定单口井时，每个数据集默认勾第一个井筒的行（设计 §5.3-5）；按工区浏览时不默认勾。
-  const bool pinned = !m_object->currentData().toString().isEmpty();
-  QSet<QString> defaulted;
-  const QSignalBlocker blocker(m_resources);
-  m_resources->setRowCount(int(page.rows.size()));
-  for (int i = 0; i < page.rows.size(); ++i) {
-    const VdbResource &resource = page.rows.at(i);
-    const QString key = wellGroupKey(resource.bo) + QLatin1Char('|') + resource.typeCode;
-    fillRow(i, resource, pinned && !defaulted.contains(key));
-    defaulted.insert(key);
-  }
-  updatePager();
-  updateBadge();
-  updateEmptyState();
-}
-
-void VdbDownloadPage::setResults(const QVector<VdbDownloadResult> &results) {
-  for (const VdbDownloadResult &result : results) {
-    if (result.resourceId.isEmpty()) continue;
-    m_stages.insert(result.resourceId, stageOf(result));
-    if (!result.message.isEmpty()) m_messages.insert(result.resourceId, result.message);
-    if (!result.assetId.isEmpty()) m_assetIds.insert(result.resourceId, result.assetId);
-  }
-  const QSignalBlocker blocker(m_resources);
-  for (int i = 0; i < m_resources->rowCount(); ++i) updateRowStatus(i);
-}
-
-void VdbDownloadPage::setTransfers(const QVector<VdbTransferRecord> &records) {
-  // 整表重设，不是增量：传输记录增改、换工程之后，各行状态以当前工程的记录为准。
-  clearResults();
-  for (const VdbTransferRecord &record : records) {
-    if (record.resourceId.isEmpty()) continue;
-    m_stages.insert(record.resourceId, record.stage);
-    if (!record.errorText.isEmpty()) m_messages.insert(record.resourceId, record.errorText);
-    if (!record.assetId.isEmpty()) m_assetIds.insert(record.resourceId, record.assetId);
-  }
-  const QSignalBlocker blocker(m_resources);
-  for (int i = 0; i < m_resources->rowCount(); ++i) updateRowStatus(i);
-}
-
-void VdbDownloadPage::resetResults() {
-  clearResults();
-  const QSignalBlocker blocker(m_resources);
-  for (int i = 0; i < m_resources->rowCount(); ++i) updateRowStatus(i);
-}
-
-void VdbDownloadPage::clearResults() {
-  m_stages.clear();
-  m_messages.clear();
-  m_assetIds.clear();
-}
-
-void VdbDownloadPage::setConnected(bool connected) {
-  setProperty("vdbConnected", connected);
-  for (QComboBox *combo : {m_source, m_package, m_workArea, m_object, m_targetCrs}) combo->setEnabled(connected);
-  m_search->setEnabled(connected);
-  m_datasets->setEnabled(connected);
-  m_resources->setEnabled(connected);
-  updateBadge();
-  updateEmptyState();
-}
-
-void VdbDownloadPage::setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs) {
-  setProperty("vdbProjectOpen", open);
-  // 默认“工程坐标系”；工程没有大地参考时不提供这一项，只能沿用来源（设计 §5.3-4）。
-  // 用户选过就按用户的选择（只有下拉框自己变了才算，重设选项时信号是挡掉的）；关工程之后这个
-  // 选择不属于下一个工程，回到默认。“沿用来源”和“还没选过”在数据上都是空串，靠 m_targetCrsChosen 分。
-  if (!open) m_targetCrsChosen = false;
-  const QSignalBlocker blocker(m_targetCrs);
-  const QString previous = m_targetCrs->currentData().toString();
-  m_targetCrs->clear();
-  m_targetCrs->addItem(tr("沿用来源"), QString());
-  if (hasGeoreference && !projectCrs.isEmpty())
-    m_targetCrs->addItem(tr("工程坐标系（%1）").arg(projectCrs), projectCrs);
-  const int index = m_targetCrs->findData(previous);
-  m_targetCrs->setCurrentIndex(m_targetCrsChosen && index >= 0 ? index : (m_targetCrs->count() > 1 ? 1 : 0));
-  updateBadge();
-}
-
-void VdbDownloadPage::setBusy(bool busy) {
-  setProperty("vdbBusy", busy);
-  auto *delay = findChild<QTimer *>("vdbProgressDelay");
-  if (!busy) {
-    m_progress->hide();
-    if (delay) delay->stop();
-  } else if (delay) {
-    delay->start();
-  }
-  updateBadge();
-}
-
-void VdbDownloadPage::showError(const QString &text) {
-  m_errorText = text;
-  {
-    const QSignalBlocker blocker(m_resources);
-    m_resources->setRowCount(0);
-  }
-  // 表已经空了：分页器回到第 1 页，不留在出错前的页码和页数上（改筛选条件会重新查第 1 页）。
-  m_page = 1;
-  m_pageCount = 0;
-  m_fullPage = false;
-  updatePager();
-  updateBadge();
-  updateEmptyState();
-}
-
-QVector<VdbResource> VdbDownloadPage::selectedResources() const {
-  QVector<VdbResource> result;
-  for (int i = 0; i < m_resources->rowCount(); ++i) {
-    QTableWidgetItem *item = m_resources->item(i, 0);
-    if (item->checkState() == Qt::Checked) result.append(item->data(Qt::UserRole).value<VdbResource>());
-  }
-  return result;
-}
-
-QString VdbDownloadPage::targetCrs() const { return m_targetCrs->currentData().toString(); }
-int VdbDownloadPage::page() const { return m_page; }
-int VdbDownloadPage::pageCount() const { return m_pageCount; }
-// 结果里只带资源号；通知要点名时拿它换回资源行上的名字。
-QString VdbDownloadPage::resourceName(const QString &resourceId) const {
-  for (int row = 0; row < m_resources->rowCount(); ++row) {
-    const auto *check = m_resources->item(row, 0);
-    if (check && check->data(Qt::UserRole).value<VdbResource>().resourceId == resourceId)
-      return m_resources->item(row, 1)->text();
-  }
-  return {};
-}
-
-void VdbDownloadPage::setPage(int page) {
-  if (page < 1 || page == m_page) return;
-  if (m_pageCount > 0 && page > m_pageCount) return;
-  m_page = page;
-  updatePager();
-  requery();
-}
-
-void VdbDownloadPage::selectAll() {
-  const QSignalBlocker blocker(m_resources);
-  for (int i = 0; i < m_resources->rowCount(); ++i) m_resources->item(i, 0)->setCheckState(Qt::Checked);
-  updateBadge();
-}
-
-void VdbDownloadPage::invertSelection() {
-  const QSignalBlocker blocker(m_resources);
-  for (int i = 0; i < m_resources->rowCount(); ++i) {
-    QTableWidgetItem *item = m_resources->item(i, 0);
-    item->setCheckState(item->checkState() == Qt::Checked ? Qt::Unchecked : Qt::Checked);
-  }
-  updateBadge();
-}
-
-void VdbDownloadPage::fillRow(int row, const VdbResource &resource, bool checked) {
-  auto *check = new QTableWidgetItem;
-  check->setData(Qt::UserRole, QVariant::fromValue(resource));
-  check->setFlags(Qt::ItemIsEnabled | Qt::ItemIsUserCheckable | Qt::ItemIsSelectable);
-  check->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
-  m_resources->setItem(row, 0, check);
-  m_resources->setItem(row, 1, new QTableWidgetItem(resource.resourceName));
-  m_resources->setItem(row, 2, new QTableWidgetItem(resource.bo));
-  m_resources->setItem(row, 3, new QTableWidgetItem(resource.typeCode));
-  m_resources->setItem(row, 4, new QTableWidgetItem(resource.crs));
-  m_resources->setItem(row, kStatusColumn, new QTableWidgetItem);
-  auto *locate = new QPushButton(tr("定位"), m_resources);
-  locate->setObjectName(QStringLiteral("vdbLocateButton"));
-  connect(locate, &QPushButton::clicked, this, [this, id = resource.resourceId] {
-    if (m_assetIds.contains(id)) emit locateRequested(m_assetIds.value(id));
-  });
-  m_resources->setCellWidget(row, kLocateColumn, locate);
-  m_resources->setRowHeight(row, PaleoTheme::tableRowHeight(PaleoTheme::currentDensity()));
-  updateRowStatus(row);
-}
-
-void VdbDownloadPage::updateRowStatus(int row) {
-  const QString id = m_resources->item(row, 0)->data(Qt::UserRole).value<VdbResource>().resourceId;
-  // 没有传输记录的资源显示“—”（设计 §5.2）。
-  const bool known = m_stages.contains(id);
-  auto *status = m_resources->item(row, kStatusColumn);
-  status->setText(known ? vdbStageText(m_stages.value(id)) : tr("—"));
-  status->setToolTip(known ? m_messages.value(id) : QString());
-  if (auto *locate = qobject_cast<QPushButton *>(m_resources->cellWidget(row, kLocateColumn)))
-    locate->setEnabled(m_assetIds.contains(id));
-}
-
-void VdbDownloadPage::updatePager() {
-  m_pageLabel->setText(m_pageCount > 0 ? tr("第 %1/%2 页").arg(m_page).arg(m_pageCount)
-                                       : tr("第 %1 页").arg(m_page));
-  // 平台没给总数时，本页满了就认为还有下一页。
-  m_next->setEnabled(m_page < m_pageCount || (m_pageCount == 0 && m_fullPage));
-  m_previous->setEnabled(m_page > 1);
-}
-
-void VdbDownloadPage::updateEmptyState() {
-  if (m_resources->rowCount() > 0) {
-    m_content->setCurrentIndex(0);
-    return;
-  }
-  m_content->setCurrentIndex(1);
-  if (!property("vdbConnected").toBool())
-    m_empty->setText(tr("尚未连接平台。请在上方连接设置中验证平台和本机代理。"));
-  else if (!m_errorText.isEmpty())
-    m_empty->setText(m_errorText);
-  else if (m_permissionDenied)
-    m_empty->setText(tr("平台未授权本期支持的数据集，请联系平台管理员。"));
-  else
-    m_empty->setText(tr("没有符合筛选条件的数据。请调整筛选条件后重试。"));
-}
-
-void VdbDownloadPage::updateBadge() {
-  const auto selected = selectedResources();
-  m_badge->setText(tr("已选 %1 项").arg(selected.size()));
-  const bool projectOpen = property("vdbProjectOpen").toBool();
-  const bool busy = property("vdbBusy").toBool();
-  m_download->setEnabled(property("vdbConnected").toBool() && projectOpen && !busy && !selected.isEmpty());
-  if (!projectOpen) m_download->setToolTip(tr("没有打开的工程"));
-  else if (!property("vdbConnected").toBool()) m_download->setToolTip(tr("尚未连接平台"));
-  else if (busy) m_download->setToolTip(tr("正在传输，请等待当前操作完成"));
-  else if (selected.isEmpty()) m_download->setToolTip(tr("请先选择要下载的资源"));
-  else m_download->setToolTip(QString());
-
-  // 同一口井勾了两个井筒：提示两个井筒的数据会并列进入同一口井（设计 §5.3-5）。
-  QHash<QString, QString> wells;
-  bool mixedWellbores = false;
-  for (const VdbResource &resource : selected) {
-    if (!isWellbore(resource)) continue;
-    const QString key = wellGroupKey(resource.bo);
-    if (key.isEmpty()) continue;
-    const auto previous = wells.constFind(key);
-    if (previous != wells.cend() && previous.value() != resource.bo) mixedWellbores = true;
-    wells.insert(key, resource.bo);
-  }
-  m_warning->setVisible(mixedWellbores);
 }
 
 } // namespace paleo::vdb

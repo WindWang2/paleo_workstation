@@ -25,6 +25,7 @@ public:
   int uploadCalls = 0, validateCalls = 0, submitCalls = 0, statusCalls = 0;
   QList<int> batchSizes;                       // 每次提交校验到的条数
   VdbError uploadError, validateError, submitError, uploadCatalogError;
+  QString lastSubmittedSoftware;
   QVector<VdbUploadItem> submitted;            // 每一次提交的条目，按提交次序
   QList<QByteArray> uploadedBodies;            // 每一次上传的暂存文件内容，按上次序
   // 第 n 次上传：返回的错就是这次上传的结果（默认成功）。
@@ -58,14 +59,16 @@ protected:
     return !items.isEmpty();
   }
   VdbError validateSubmission(VdbGateway &, const QVector<VdbUploadItem> &items, const QStringList &,
-                              const QString &) override {
+                              const QString &relatedSoftwareId) override {
     ++validateCalls;
+    lastSubmittedSoftware = relatedSoftwareId;
     if (!shaped(items)) return {VdbErrorKind::InvalidInput, QStringLiteral("Invalid or duplicate submission resource")};
     return validateError.has() ? validateError : VdbError{};
   }
-  VdbError submitUpload(VdbGateway &, const QVector<VdbUploadItem> &items, const QStringList &, const QString &,
-                        QStringList *logIds) override {
+  VdbError submitUpload(VdbGateway &, const QVector<VdbUploadItem> &items, const QStringList &,
+                        const QString &relatedSoftwareId, QStringList *logIds) override {
     ++submitCalls;
+    lastSubmittedSoftware = relatedSoftwareId;
     batchSizes.append(items.size());
     submitted += items;
     if (submitError.has()) return submitError;
@@ -287,6 +290,7 @@ private slots:
   void preparationNamesTheUnfilledLayersAndLogFileSizes();
   void previewShowsTheFileThatWouldBeUploaded();
   void aWellThatNeverDeclaredACrsUploadsInTheProjectCrs();
+  void videoParityPrepareAllPreviewUploadsAndMetadata();
 };
 // 清单：一口井五类数据各一行；能传的没有原因，不能传的写明缺什么。B2 没有经纬度，井头、分层传不了；
 // 井斜、时深、测井不要经纬度。
@@ -1019,5 +1023,55 @@ void TestVdbExchangeWorkflowUpload::previewShowsTheFileThatWouldBeUploaded() {
   QCOMPARE(h.store.records().size(), 5);              // 也不登记传输记录（只有导入井留下的那五条下载）
   QCOMPARE(uploadRecords(h).size(), 0);
 }
+
+void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetadata() {
+  UploadHarness h;
+  importA1(h);
+  positionWell(h, QStringLiteral("A1"), 120.5, 30.25);
+  h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
+
+  const auto prepAll = h.workflow.prepareAllUploadable();
+  QCOMPARE(prepAll.items.size(), 5);
+  for (const auto &it : prepAll.items) {
+    QVERIFY(!it.objectName.isEmpty());
+    QVERIFY(!it.projectName.isEmpty());
+    QVERIFY(!it.filePath.isEmpty());
+  }
+
+  auto edited = prepAll.items;
+  edited[0].displayName = QStringLiteral("Custom Head");
+  edited[0].description = QStringLiteral("Head note");
+  edited[0].crs = QStringLiteral("4326"); // VDB_1 numeric CRS normalized to EPSG:4326
+  edited[1].hasBottomMd = true;
+  edited[1].bottomMd = 180.0;
+  edited[1].objectType = QStringLiteral("wellbore");
+  edited[1].description = QStringLiteral("Strata note");
+  edited[1].crs = QStringLiteral("EPSG:32650"); // non-VDB_1 CRS MUST be stripped
+
+  // Multi-file previewUploads: JSON pretty-printed + broken item flagged without aborting
+  auto broken = edited.at(1);
+  broken.hasBottomMd = false;
+  const auto previews = h.workflow.previewUploads({edited.at(0), broken, edited.at(4)});
+  QCOMPARE(previews.size(), 3);
+  QVERIFY(previews.at(0).ok);
+  QVERIFY(previews.at(0).content.contains(QStringLiteral("\n"))); // pretty-printed JSON
+  QVERIFY(!previews.at(1).ok);
+  QVERIFY(previews.at(1).error.contains(QStringLiteral("缺层底 MD")));
+  QVERIFY(previews.at(2).ok);
+
+  // Submitting with receiverSoftware non-empty but empty receivers MUST clear relatedSoftwareId
+  QSignalSpy finished(&h.workflow, &VdbExchangeWorkflow::uploadFinished);
+  QVERIFY(h.workflow.upload({edited.at(0), edited.at(1)}, QStringLiteral("sim-receiver"), {}, true) > 0);
+  QTRY_COMPARE(finished.size(), 1);
+  QCOMPARE(h.workflow.lastSubmittedSoftware, QString());
+  QCOMPARE(h.workflow.submitted.size(), 2);
+  QCOMPARE(h.workflow.submitted.at(0).resourceName, QStringLiteral("Custom Head"));
+  QCOMPARE(h.workflow.submitted.at(0).description, QStringLiteral("Head note"));
+  QCOMPARE(h.workflow.submitted.at(0).crs, QStringLiteral("EPSG:4326"));
+  QCOMPARE(h.workflow.submitted.at(1).epObjectType, QStringLiteral("wellbore"));
+  QCOMPARE(h.workflow.submitted.at(1).bot, QStringLiteral("wellbore"));
+  QCOMPARE(h.workflow.submitted.at(1).crs, QString());
+}
+
 QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)
 #include "tst_vdbexchangeworkflow_upload.moc"

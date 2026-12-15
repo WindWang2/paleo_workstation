@@ -5,7 +5,10 @@
 #include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
+#include <QPlainTextEdit>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTest>
@@ -16,6 +19,8 @@
 #include "../src/ui/vdb/vdberrortext.h"
 #include "../src/ui/vdb/vdbexchangepanel.h"
 #include "../src/ui/vdb/vdbpanelwiring.h"
+#include "../src/ui/vdb/vdbpreviewdialog.h"
+#include "../src/ui/vdb/vdbwidgets.h"
 #include "vdbexchangeworkflow_testfixture.h"
 
 #include <memory>
@@ -39,6 +44,7 @@ public:
   QVector<VdbLastSelection> remembered;     // 经编排的“记住筛选”落点收到的
   VdbError resourceFailure;
   int resourceCalls = 0;
+  int packageCalls = 0;
   int downloadCalls = 0;
 
   int heldCount() const { return held.size(); }
@@ -62,9 +68,22 @@ protected:
   VdbError catalogIdentity(VdbGateway &, const VdbConnectionSettings &, VdbCatalogSnapshot *snapshot) override {
     snapshot->loginName = "sim-user";
     snapshot->sources = {{"source-id", "SRC", "来源软件"}};
-    snapshot->packages = {{"PKG-1", QString(), "上传记录一"}};
+    snapshot->packages = {{"PKG-1", QStringLiteral("上传记录一"), "SRC", "1.0", "2026-12-01", "tester"}};
+    snapshot->packagesTotal = 1;
+    snapshot->projects = {{"AREA-1", "工区一", "tester"}};
     snapshot->workAreas = {{"AREA-1", "AREA", "工区一"}};
     return catalogError;
+  }
+  VdbError catalogPackages(VdbGateway &, int, int, const QString &sw, const QString &,
+                           QVector<VdbPackage> *out, qint64 *total) override {
+    ++packageCalls;
+    if (sw == QLatin1String("SRC")) {
+      *out = {{"PKG-1", QStringLiteral("上传记录一"), "SRC", "1.0", "2026-12-01", "tester"}};
+    } else {
+      *out = {{"PKG-2", QStringLiteral("记录二"), "SRC", "1.0", "2026-12-02", "u2"}};
+    }
+    if (total) *total = 1;
+    return {};
   }
   VdbError catalogDatasets(VdbGateway &, bool upload, const QString &, QVector<VdbDataset> *out) override {
     *out = upload ? QVector<VdbDataset>{}
@@ -73,7 +92,7 @@ protected:
     return {};
   }
   VdbError catalogObjects(VdbGateway &, const QString &, QVector<VdbChoice> *out) override {
-    *out = {{"WELL-A", "WELL-A", "井 A"}};
+    *out = {{"WELL-A", "WELL-A", "井 A"}, {"WELL-B", "WELL-B", "井 B"}};
     return {};
   }
   VdbError catalogCoordinateSystems(VdbGateway &, QVector<VdbCrs> *out) override {
@@ -201,6 +220,8 @@ private slots:
   void savedSettingsReconnect();
   void filtersAreRememberedThroughTheHost();
   void destroyedPartnersStopCallbacks();
+  void packagesRequestedCallsLoadPackages();
+  void previewAndProgressAreWiredThroughPanel();
 };
 
 void TestVdbPanelWiring::showingThePanelConnectsLazily() {
@@ -293,8 +314,8 @@ void TestVdbPanelWiring::resourceQueriesFanOutPerObjectType() {
   QCOMPARE(rowCount(panel), 2);
   auto *tree = panel.findChild<QTreeWidget *>("vdbDatasetTree");
   QVERIFY(tree);
-  tree->topLevelItem(0)->setCheckState(0, Qt::Unchecked);
-  tree->topLevelItem(1)->setCheckState(0, Qt::Unchecked);
+  for (int i = 0; i < tree->topLevelItemCount(); ++i)
+    tree->topLevelItem(i)->setCheckState(0, Qt::Unchecked);
   QTest::qWait(450); // 空列表：只清空表格，不问编排
   QCOMPARE(h.workflow.heldCount(), 0);
   QCOMPARE(h.workflow.resourceCalls, 2);
@@ -312,6 +333,7 @@ void TestVdbPanelWiring::staleResourceRepliesAreDropped() {
   connectVdbPanel(&panel, &h.workflow, host.callbacks());
   connectCatalog(h, panel); // 第一轮挂在 held[0..1]
   panel.downloadPage()->findChild<QLineEdit *>("vdbSearch")->setText("a");
+  panel.downloadPage()->findChild<QPushButton *>("vdbSearchButton")->click();
   QTRY_COMPARE(h.workflow.heldCount(), 4); // 第二轮挂在 held[2..3]
   h.workflow.answerAt(2);
   h.workflow.answerAt(2); // 第二轮先回
@@ -337,6 +359,7 @@ void TestVdbPanelWiring::resourceFailureClearsTheTable() {
   QCOMPARE(rowCount(panel), 1);
   h.workflow.resourceFailure = {VdbErrorKind::Network, QStringLiteral("boom")};
   panel.downloadPage()->findChild<QLineEdit *>("vdbSearch")->setText("a");
+  panel.downloadPage()->findChild<QPushButton *>("vdbSearchButton")->click();
   QTRY_COMPARE(h.workflow.heldCount(), 2);
   h.workflow.answerFront();
   h.workflow.answerFront();
@@ -369,7 +392,7 @@ void TestVdbPanelWiring::downloadRunsOneJobAndSettlesBusy() {
   for (const auto &result : host.finished.first()) QVERIFY(result.outcome == VdbDownloadOutcome::Failed);
   QVERIFY(!page->property("vdbBusy").toBool()); // 结束后不留忙碌
   QVERIFY(download->isEnabled());
-  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("失败"));
+  QCOMPARE(table->item(0, 7)->text(), QStringLiteral("失败"));
 }
 
 void TestVdbPanelWiring::downloadStaysBusyUntilTheJobSettles() {
@@ -410,7 +433,7 @@ void TestVdbPanelWiring::locateIsForwardedToTheHost() {
   imported.outcome = VdbDownloadOutcome::Imported;
   imported.assetId = "asset-1";
   page->setResults({imported});
-  auto *locate = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 6));
+  auto *locate = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 8));
   QVERIFY(locate && locate->isEnabled());
   locate->click();
   QCOMPARE(host.located, QStringList{"asset-1"});
@@ -441,6 +464,8 @@ void TestVdbPanelWiring::filtersAreRememberedThroughTheHost() {
   connectVdbPanel(&panel, &h.workflow, host.callbacks());
   connectCatalog(h, panel);
   QCOMPARE(host.remembered.size(), 1); // 目录回来后的第一轮
+  h.workflow.answerFront();
+  h.workflow.answerFront();
   const auto select = [&panel](const char *name, const QVariant &data) {
     auto *combo = panel.findChild<QComboBox *>(name);
     QVERIFY(combo);
@@ -449,15 +474,19 @@ void TestVdbPanelWiring::filtersAreRememberedThroughTheHost() {
     combo->setCurrentIndex(index);
   };
   select("vdbSourceFilter", "SRC");
-  select("vdbPackageFilter", "PKG-1");
-  select("vdbWorkAreaFilter", "AREA-1");
-  select("vdbObjectFilter", QStringLiteral("井 A")); // 对象筛选用的是对象名称，不是 id
-  QTRY_COMPARE(host.remembered.size(), 2);
+  QTRY_COMPARE(h.workflow.heldCount(), 1);
+  h.workflow.answerFront(); // packages
+  select("vdbProjectFilter", "AREA-1");
+  auto *objectCombo = panel.findChild<VdbCheckableComboBox *>("vdbObjectFilter");
+  QVERIFY(objectCombo);
+  objectCombo->setSelectedValues({QStringLiteral("井 A")});
+  QTRY_VERIFY(host.remembered.size() >= 2);
   QCOMPARE(host.remembered.last().source, QStringLiteral("SRC"));
   QCOMPARE(host.remembered.last().package, QStringLiteral("PKG-1"));
   QCOMPARE(host.remembered.last().workArea, QStringLiteral("AREA-1"));
-  QCOMPARE(host.remembered.last().object, QStringLiteral("井 A"));
-  for (int i = 0; i < 4; ++i) h.workflow.answerFront(); // 两轮各两条，都应答掉
+  QVERIFY(host.remembered.last().datasetIds.contains(QStringLiteral("T1")));
+  QTRY_VERIFY(h.workflow.heldCount() >= 1);
+  while (h.workflow.heldCount() > 0) h.workflow.answerFront();
 }
 
 void TestVdbPanelWiring::destroyedPartnersStopCallbacks() {
@@ -483,6 +512,7 @@ void TestVdbPanelWiring::destroyedPartnersStopCallbacks() {
   QCOMPARE(rowCount(panel), 1);
   second.reset(); // 作业都已应答：编排析构不等超时
   panel.downloadPage()->findChild<QLineEdit *>("vdbSearch")->setText("late");
+  panel.downloadPage()->findChild<QPushButton *>("vdbSearchButton")->click();
   QTest::qWait(450);
   QCOMPARE(rowCount(panel), 1); // 没有编排可问：表格原样保留
 }
@@ -507,10 +537,10 @@ void TestVdbPanelWiring::transferRecordsDriveStatusAndLocate() {
   h.store.add(imported);
   h.store.add(failed);
   auto *table = resourceTable(panel);
-  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("已导入"));
-  QCOMPARE(table->item(1, 5)->text(), QStringLiteral("失败"));
-  QCOMPARE(table->item(1, 5)->toolTip(), QStringLiteral("平台转换失败"));
-  auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 6));
+  QCOMPARE(table->item(0, 7)->text(), QStringLiteral("已导入"));
+  QCOMPARE(table->item(1, 7)->text(), QStringLiteral("失败"));
+  QCOMPARE(table->item(1, 7)->toolTip(), QStringLiteral("平台转换失败"));
+  auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 8));
   QVERIFY(locate && locate->isEnabled());
   locate->click();
   QCOMPARE(host.located, QStringList{"asset-1"});
@@ -532,13 +562,13 @@ void TestVdbPanelWiring::anOpenStoreWithoutAProjectShowsNoStatus() {
   imported.stage = VdbTransferStage::Imported;
   h.store.add(imported);
   auto *table = resourceTable(panel);
-  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("已导入")); // 有工程：照常显示
+  QCOMPARE(table->item(0, 7)->text(), QStringLiteral("已导入")); // 有工程：照常显示
   // 工程关了，存储没关掉
   h.workflow.setProject(nullptr, nullptr);
   QVERIFY(h.store.isOpen());
   QVERIFY(!h.workflow.hasProject());
-  QCOMPARE(table->item(0, 5)->text(), QStringLiteral("—"));
-  auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 6));
+  QCOMPARE(table->item(0, 7)->text(), QStringLiteral("未下载"));
+  auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 8));
   QVERIFY(locate && !locate->isEnabled());
   locate->click();
   QVERIFY(host.located.isEmpty());
@@ -559,12 +589,12 @@ void TestVdbPanelWiring::projectChangeClearsStaleResults() {
   imported.outcome = VdbDownloadOutcome::Imported;
   imported.assetId = "asset-in-the-old-project";
   page->setResults({imported});
-  auto *before = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 6));
+  auto *before = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 8));
   QVERIFY(before && before->isEnabled());
   h.workflow.notifyProjectChanged();
-  auto *after = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 6));
+  auto *after = qobject_cast<QPushButton *>(resourceTable(panel)->cellWidget(0, 8));
   QVERIFY(after && !after->isEnabled());
-  QCOMPARE(resourceTable(panel)->item(0, 5)->text(), QStringLiteral("—"));
+  QCOMPARE(resourceTable(panel)->item(0, 7)->text(), QStringLiteral("未下载"));
   after->click();
   QVERIFY(host.located.isEmpty());
 }
@@ -599,22 +629,22 @@ void TestVdbPanelWiring::pageCountIsTheWidestQuery() {
     return state;
   };
   HeldHarness narrow;
-  auto state = load(narrow, 60, 60, 80, 80);
+  auto state = load(narrow, 10, 10, 12, 12);
   QCOMPARE(state.resourceCalls, 2); // 每个对象类型一条查询，各应答一次
-  QCOMPARE(state.rowCount, 140);
-  QCOMPARE(state.pageCount, 1); // 60 + 80 = 140 行，但两个查询都只有 1 页
+  QCOMPARE(state.rowCount, 22);
+  QCOMPARE(state.pageCount, 1); // 10 + 12 = 22 行，但两个查询在每页 15 条下都只有 1 页
   QVERIFY(!state.hasNext);
 
   HeldHarness wide;
-  state = load(wide, 100, 150, 80, 80);
+  state = load(wide, 15, 25, 12, 12);
   QCOMPARE(state.resourceCalls, 2);
-  QCOMPARE(state.rowCount, 180);
+  QCOMPARE(state.rowCount, 27);
   QCOMPARE(state.pageCount, 2);
   QVERIFY(state.hasNext);
 
   HeldHarness unknown;
-  state = load(unknown, 100, -1, 3, -1); // 平台没给总数；well 的页是满的
-  QCOMPARE(state.rowCount, 103);
+  state = load(unknown, 15, -1, 3, -1); // 平台没给总数；well 的页是满的
+  QCOMPARE(state.rowCount, 18);
   QCOMPARE(state.pageCount, 0);
   QVERIFY(state.hasNext);
 }
@@ -622,14 +652,14 @@ void TestVdbPanelWiring::pageCountIsTheWidestQuery() {
 // “记住筛选”经编排落盘（视图层不碰 QSettings）；同一组筛选只写一次——翻页、改勾数据集不算改筛选。
 void TestVdbPanelWiring::selectionIsRememberedOncePerChange() {
   HeldHarness h;
-  h.workflow.rows.insert(QStringLiteral("/well"), rows(100, QStringLiteral("井头")));
-  h.workflow.totals.insert(QStringLiteral("well"), 300);
+  h.workflow.rows.insert(QStringLiteral("/well"), rows(15, QStringLiteral("井头")));
+  h.workflow.totals.insert(QStringLiteral("well"), 30);
   VdbExchangePanel panel; // 宿主不给 remember：走编排
   connectVdbPanel(&panel, &h.workflow);
   connectCatalog(h, panel);
   QCOMPARE(h.workflow.remembered.size(), 1);
   auto *page = panel.downloadPage();
-  page->setResources(rows(100, QStringLiteral("井头")), 300);
+  page->setResources(rows(15, QStringLiteral("井头")), 30);
   panel.findChild<QPushButton *>("vdbNextPage")->click(); // 翻页：同一组筛选
   QTRY_COMPARE(h.workflow.heldCount(), 4); // 第一轮的两条还没答，加上第二轮的两条
   h.workflow.answerFront();
@@ -639,19 +669,72 @@ void TestVdbPanelWiring::selectionIsRememberedOncePerChange() {
   QCOMPARE(h.workflow.remembered.size(), 1);
   auto *tree = panel.findChild<QTreeWidget *>("vdbDatasetTree");
   QVERIFY(tree);
-  tree->topLevelItem(1)->setCheckState(0, Qt::Unchecked); // 只少勾一个数据集：筛选没变
+  tree->topLevelItem(0)->child(1)->setCheckState(0, Qt::Unchecked); // 只少勾一个数据集：筛选没变
   QTRY_COMPARE(h.workflow.heldCount(), 1);
   h.workflow.answerFront();
   QCOMPARE(h.workflow.remembered.size(), 1);
-  auto *source = panel.findChild<QComboBox *>("vdbSourceFilter");
-  QVERIFY(source);
-  const int index = source->findData("SRC");
+  auto *proj = panel.findChild<QComboBox *>("vdbProjectFilter");
+  QVERIFY(proj);
+  const int index = proj->findData("AREA-1");
   QVERIFY(index >= 0);
-  source->setCurrentIndex(index);
+  proj->setCurrentIndex(index);
   QTRY_COMPARE(h.workflow.remembered.size(), 2);
-  QCOMPARE(h.workflow.remembered.last().source, QStringLiteral("SRC"));
-  QTRY_COMPARE(h.workflow.heldCount(), 1); // 这时只剩 well 一个对象类型勾着
+  QCOMPARE(h.workflow.remembered.last().workArea, QStringLiteral("AREA-1"));
+  QTRY_VERIFY(h.workflow.heldCount() >= 1);
+  while (h.workflow.heldCount() > 0) h.workflow.answerFront();
+}
+
+void TestVdbPanelWiring::packagesRequestedCallsLoadPackages() {
+  HeldHarness h;
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  connectCatalog(h, panel);
   h.workflow.answerFront();
+  h.workflow.answerFront();
+
+  panel.findChild<QPushButton *>("vdbPackageSearch")->click();
+  QTRY_COMPARE(h.workflow.heldCount(), 1);
+  h.workflow.answerFront();
+  QCOMPARE(h.workflow.packageCalls, 1);
+  auto *pkgTable = panel.findChild<QTableWidget *>("vdbPackageTable");
+  QVERIFY(pkgTable);
+  QCOMPARE(pkgTable->rowCount(), 1);
+  QCOMPARE(pkgTable->item(0, 0)->text(), QStringLiteral("SRC"));
+  QCOMPARE(pkgTable->item(0, 0)->toolTip(), QStringLiteral("记录二"));
+  QCOMPARE(pkgTable->item(0, 0)->data(Qt::UserRole).toString(), QStringLiteral("PKG-2"));
+  QTRY_VERIFY(h.workflow.heldCount() >= 1);
+  while (h.workflow.heldCount() > 0) h.workflow.answerFront();
+}
+
+void TestVdbPanelWiring::previewAndProgressAreWiredThroughPanel() {
+  HeldHarness h;
+  h.workflow.logResources.insert(QStringLiteral("r1"));
+  FakeHost host;
+  VdbExchangePanel panel;
+  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  auto *page = panel.downloadPage();
+  page->setConnected(true);
+  page->setResources({resource("r1", "VDB_5")}, 1);
+
+  page->findChild<QPushButton *>("vdbPreviewDownloadButton")->click();
+  QTRY_VERIFY(!h.workflow.held.isEmpty());
+  while (!h.workflow.held.isEmpty()) h.workflow.answerFront();
+  VdbPreviewDialog *dlg = nullptr;
+  QTRY_VERIFY([&] {
+    for (QWidget *w : QApplication::topLevelWidgets())
+      if (auto *cand = qobject_cast<VdbPreviewDialog *>(w)) { dlg = cand; return true; }
+    return false;
+  }());
+  QVERIFY(dlg);
+  QVERIFY(dlg->findChild<QPlainTextEdit *>("vdbPreviewContent")->toPlainText().contains(QStringLiteral("A1")));
+  dlg->close();
+
+  emit h.workflow.downloadProgress(0, 2, 4, 2, 0, QStringLiteral("导入中"));
+  auto *bar = page->findChild<QProgressBar *>("vdbDownloadProgress");
+  QVERIFY(bar && !bar->isHidden() && bar->parentWidget() && !bar->parentWidget()->isHidden());
+  QCOMPARE(bar->value(), 2);
+  QCOMPARE(bar->maximum(), 4);
 }
 
 QTEST_MAIN(TestVdbPanelWiring)

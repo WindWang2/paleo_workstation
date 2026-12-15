@@ -47,9 +47,31 @@ struct VdbError {
   bool has() const { return kind != VdbErrorKind::None; }
 };
 
-struct VdbChoice { QString id, code, name; };  // 工区、软件包等“代码 + 名称”的选择项
+struct VdbChoice { QString id, code, name, version; };  // 工区、软件包等“代码 + 名称”的选择项
 struct VdbProject { QString id, name, creator; };
 struct VdbCrs { QString code, description, wkt; }; // 平台坐标系：编码、说明、WKT 原文
+struct VdbPackage {
+  QString id;
+  QString packageName;
+  QString software;
+  QString softwareVersion; // 兼容 V2.7 与模拟器字段名 softwareVersion / softwareVerison
+  QString createDate;
+  QString creator;
+};
+struct VdbDeptUser {
+  QString id;
+  QString username;
+  QString nickName;
+  QString deptId;
+};
+struct VdbDeptNode {
+  QString id;
+  QString parentId;
+  QString name;
+  int sort = 0;
+  QVector<VdbDeptUser> users;
+  QVector<VdbDeptNode> children;
+};
 struct VdbMetadataField {
   QString code, name, type;
   QString valueJson;  // 保持平台期望的 JSON 类型；空串表示没给值
@@ -59,15 +81,28 @@ struct VdbDataset {
   QString typeId, typeCode, typeName;
   QString bot;
   QVector<VdbMetadataField> metadata;
+  QString typePath;
+  bool structured = false;
+  QStringList bots; // botPts 字典的全部对象类型键
 };
 struct VdbResourceQuery {
   QString bot, projectId, packageId, source, resourceName;
   QStringList bos;
   QStringList typeIds;
   int current = 1, size = 100;
+  QString creator, startTime, endTime;
 };
 struct VdbResource {
   QString resourceId, typeId, typeCode, dataType, resourceName, bo, bot, crs;
+  QString typeName, workArea, source, creator, createTime, vdbFileId, epObject, epObjectType;
+};
+struct VdbPreviewFile {
+  QString id;
+  QString name;
+  QString fileName;
+  QString content;
+  QString error;
+  bool ok = false;
 };
 struct VdbDownloadLog { QString resourceId, logId; };
 enum class VdbExchangeState { Wait, Process, Success, Fail };

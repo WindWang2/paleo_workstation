@@ -29,7 +29,6 @@ target_sources(paleo_io_parse PRIVATE src/io/segyformat.h src/io/segytextheader.
 # 转换核组合），补上 bytes 层 round-trip 缺位的 file 层 parse 半边；容器分派仍留 paleo_io。
 target_sources(paleo_io_parse PRIVATE src/io/welllayerintervals.h src/io/welllayerintervals.cpp)
 target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/projectsetup.cpp src/workflow/projectsetupmaps.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/importsourcedialog.cpp)
 target_sources(paleo_qgis PRIVATE src/qgis/offlinebasemapvalidation.cpp)

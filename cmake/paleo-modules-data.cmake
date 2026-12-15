@@ -40,8 +40,7 @@ add_library(paleo_domain STATIC
 target_link_libraries(paleo_domain PUBLIC paleo_deps paleo_sbm paleo_segyio paleo_glm)
 
 add_library(paleo_algorithms STATIC
-  src/algorithms/paleoalgorithms.cpp
-  src/algorithms/faciespolygonize.cpp
+  # P6：Qgs 适配 → paleo_algorithms_qgs
   src/algorithms/faciessliver.cpp                   # A11：小图斑吸收（并查集 + 小顶堆，可取消）
   src/algorithms/seismicattr.cpp
   src/algorithms/seisattrgroup.cpp
@@ -50,7 +49,6 @@ add_library(paleo_algorithms STATIC
   src/algorithms/singlefactor/support.cpp
   src/algorithms/singlefactor/localidw.cpp
   src/algorithms/singlefactor/samples.cpp
-  src/algorithms/singlefactor/localdirectionalgorithm.cpp
   src/algorithms/singlefactor/corridor.cpp
   src/algorithms/singlefactor/partition.cpp
   src/algorithms/singlefactor/faultpath.cpp
@@ -60,8 +58,6 @@ add_library(paleo_algorithms STATIC
   src/algorithms/singlefactor/wellacquisition.cpp    # 上游 _extract_current_wells 移植
   src/algorithms/singlefactor/curvesandratio.cpp
   src/algorithms/singlefactor/structural.cpp         # 上游 structural_idw 面核（GEOS C API）
-  src/algorithms/singlefactor/constraintparse.cpp    # 约束线 params_json 共享解析
-  src/algorithms/singlefactor/structuralalgorithm.cpp
   src/algorithms/singlefactor/cartographicsmooth.cpp # 上游制图平滑折线辅助（纯数学）
   src/algorithms/singlefactor/fieldcontours.cpp      # 上游 field_contours/contour_work_field 移植
   src/algorithms/frameworksuggester.cpp              # 方向28：井间格架建议核（只出候选，不写库）

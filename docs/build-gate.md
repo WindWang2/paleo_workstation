@@ -136,6 +136,7 @@ python tools/check_ui_target_sources.py --baseline-mode file   # 强制用 basel
 python tools/check_ui_target_sources.py --selftest
 python tools/check_test_link_policy.py --selftest
 python tools/check_giant_lib_sources.py             # 巨库源冻结
+python tools/check_algorithms_pure.py                 # P6：algorithms 无 Qgs include（白名单外）
 python tools/check_giant_lib_sources.py --selftest
 ```
 

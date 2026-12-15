@@ -19,6 +19,8 @@ struct VdbLastSelection {
   QString package;
   QString workArea;
   QString object;
+  QString targetCrs;
+  QStringList datasetIds;
 };
 VdbLastSelection loadVdbLastSelection(QSettings *store = nullptr);
 void saveVdbLastSelection(const VdbLastSelection &selection, QSettings *store = nullptr);

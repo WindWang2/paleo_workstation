@@ -938,11 +938,15 @@
         "src/services/vdbsettings.cpp",
         "src/services/vdbtransferstore.cpp",
         "src/services/vdbtransferstore.h",
-        "src/services/vdbtransferstore_json.cpp"
+        "src/services/vdbtransferstore_json.cpp",
+        "src/services/vdbwirequery.cpp",
+        "src/services/vdbwirequery.h"
       ],
       "links": [
         "Paleo::vdb_exchange",
         "Qt6::Core",
+        "Qt6::Network",
+        "crypt32",
         "paleo_domain",
         "paleo_store"
       ]
@@ -1478,9 +1482,12 @@
         "src/ui/vdb/vdbconfirm.h",
         "src/ui/vdb/vdbconnectiondialog.cpp",
         "src/ui/vdb/vdbconnectiondialog.h",
+        "src/ui/vdb/vdbdatasettree.cpp",
+        "src/ui/vdb/vdbdatasettree.h",
         "src/ui/vdb/vdbdownloadpage.cpp",
         "src/ui/vdb/vdbdownloadpage.h",
         "src/ui/vdb/vdbdownloadpage_datasets.cpp",
+        "src/ui/vdb/vdbdownloadpage_packages.cpp",
         "src/ui/vdb/vdberrortext.cpp",
         "src/ui/vdb/vdberrortext.h",
         "src/ui/vdb/vdbexchangepanel.cpp",
@@ -1497,6 +1504,8 @@
         "src/ui/vdb/vdbresulttext.h",
         "src/ui/vdb/vdbtransferspage.cpp",
         "src/ui/vdb/vdbtransferspage.h",
+        "src/ui/vdb/vdbuploadeditdialog.cpp",
+        "src/ui/vdb/vdbuploadeditdialog.h",
         "src/ui/vdb/vdbuploadpage.cpp",
         "src/ui/vdb/vdbuploadpage.h",
         "src/ui/vdb/vdbuploadpage_list.cpp",

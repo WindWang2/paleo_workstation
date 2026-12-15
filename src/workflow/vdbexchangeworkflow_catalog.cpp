@@ -6,18 +6,59 @@
 #include <QPointer>
 #include <QSet>
 
+#include <algorithm>
 #include <memory>
 
 namespace paleo::vdb {
+namespace {
+
+void flattenDeptUsers(const QVector<VdbDeptNode> &nodes, QSet<QString> &seen, QStringList &out) {
+  for (const VdbDeptNode &node : nodes) {
+    for (const VdbDeptUser &user : node.users) {
+      if (!user.username.isEmpty() && !seen.contains(user.username)) {
+        seen.insert(user.username);
+        out.append(user.username);
+      }
+    }
+    flattenDeptUsers(node.children, seen, out);
+  }
+}
+
+VdbDeptNode fallbackDeptTree(const QStringList &usernames) {
+  VdbDeptNode root;
+  root.id = QStringLiteral("default");
+  root.name = QStringLiteral("默认组织");
+  for (const QString &name : usernames) {
+    if (name.isEmpty()) continue;
+    root.users.append({name, name, name, root.id});
+  }
+  return root;
+}
+
+} // namespace
 
 VdbError VdbExchangeWorkflow::catalogIdentity(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                               VdbCatalogSnapshot *snapshot) {
+  Q_UNUSED(settings);
   VdbError error = gateway.authenticate();
   if (!error.has()) error = gateway.localUser(&snapshot->loginName);
   if (!error.has()) error = gateway.sources(&snapshot->sources);
-  if (!error.has()) error = gateway.packages(1, 100, settings.software, &snapshot->packages);
-  if (!error.has()) error = gateway.workAreas(1, 100, &snapshot->workAreas);
+  if (!error.has()) error = catalogWorkAreas(gateway, QString(), &snapshot->workAreas);
   return error;
+}
+
+VdbError VdbExchangeWorkflow::catalogPackages(VdbGateway &gateway, int current, int size, const QString &software,
+                                              const QString &creator, QVector<VdbPackage> *out, qint64 *total) {
+  return gateway.packages(current, size, software, creator, out, total);
+}
+
+VdbError VdbExchangeWorkflow::catalogProjects(VdbGateway &gateway, int current, int size, const QString &name,
+                                              QVector<VdbProject> *out, qint64 *total) {
+  return gateway.projects(current, size, name, out, total);
+}
+
+VdbError VdbExchangeWorkflow::catalogWorkAreas(VdbGateway &gateway, const QString &keyword, QVector<VdbChoice> *out) {
+  return gateway.workAreas(1, 100, keyword, out);
 }
 
 VdbError VdbExchangeWorkflow::catalogDatasets(VdbGateway &gateway, bool upload, const QString &packageId,
@@ -25,12 +66,30 @@ VdbError VdbExchangeWorkflow::catalogDatasets(VdbGateway &gateway, bool upload, 
   return gateway.datasets(upload, packageId, out);
 }
 
+VdbError VdbExchangeWorkflow::catalogDatasetsForSoftware(VdbGateway &gateway, bool upload, const QString &packageId,
+                                                         const QString &relatedSoftwareId, QVector<VdbDataset> *out) {
+  if (relatedSoftwareId.isEmpty()) return catalogDatasets(gateway, upload, packageId, out);
+  return gateway.datasets(upload, packageId, relatedSoftwareId, out);
+}
+
 VdbError VdbExchangeWorkflow::catalogObjects(VdbGateway &gateway, const QString &bot, QVector<VdbChoice> *out) {
   return gateway.objects(bot, 1, 100, {}, out);
 }
 
+VdbError VdbExchangeWorkflow::catalogObjectsFor(VdbGateway &gateway, const QString &bot, const QString &projectId,
+                                                const QString &keyword, QVector<VdbChoice> *out) {
+  if (projectId.isEmpty() && keyword.isEmpty()) return catalogObjects(gateway, bot, out);
+  return gateway.objects(bot, 1, 100, projectId, keyword, out);
+}
+
 VdbError VdbExchangeWorkflow::catalogCoordinateSystems(VdbGateway &gateway, QVector<VdbCrs> *out) {
-  return gateway.coordinateSystems(true, 1, 100, {}, out);
+  return gateway.coordinateSystems(false, 1, 100, {}, out);
+}
+
+VdbError VdbExchangeWorkflow::catalogCoordinateSystemsQuery(VdbGateway &gateway, bool byCode, const QString &keyword,
+                                                            QVector<VdbCrs> *out) {
+  if (!byCode && keyword.isEmpty()) return catalogCoordinateSystems(gateway, out);
+  return gateway.coordinateSystems(byCode, 1, 100, keyword, out);
 }
 
 VdbError VdbExchangeWorkflow::catalogRelatedSoftware(VdbGateway &gateway, QVector<VdbChoice> *out) {
@@ -41,18 +100,47 @@ VdbError VdbExchangeWorkflow::catalogReceivers(VdbGateway &gateway, QStringList 
   return gateway.receivers(out);
 }
 
+VdbError VdbExchangeWorkflow::catalogDeptTree(VdbGateway &gateway, QVector<VdbDeptNode> *out) {
+  return gateway.deptTree(out);
+}
+
 VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                                   VdbCatalogSnapshot *snapshot) {
   VdbError error = catalogIdentity(gateway, settings, snapshot);
-  if (!error.has()) error = catalogDatasets(gateway, false, snapshot->lastSelection.package, &snapshot->datasets);
+  if (error.has()) return error;
+  // 按视频 1 读取默认第 1 页（每页 15 条）数据上传记录；若测试假平台没提供则不阻断。
+  if (snapshot->packages.isEmpty()) {
+    const VdbError pkgErr = catalogPackages(gateway, 1, 15, QString(), QString(),
+                                            &snapshot->packages, &snapshot->packagesTotal);
+    if (pkgErr.has() &&
+        (pkgErr.kind == VdbErrorKind::Authentication || pkgErr.kind == VdbErrorKind::Network))
+      return pkgErr;
+  }
+  if (snapshot->projects.isEmpty()) {
+    QVector<VdbProject> projects;
+    if (!catalogProjects(gateway, 1, 100, QString(), &projects, nullptr).has())
+      snapshot->projects = std::move(projects);
+  }
+  QString packageId = snapshot->lastSelection.package;
+  if (!snapshot->packages.isEmpty()) {
+    const bool hasLast = !packageId.isEmpty() && std::any_of(snapshot->packages.cbegin(), snapshot->packages.cend(),
+                                                             [&](const VdbPackage &p) { return p.id == packageId; });
+    if (!hasLast) packageId = snapshot->packages.first().id;
+  }
+  error = catalogDatasets(gateway, false, packageId, &snapshot->datasets);
   // 上传侧的目录也留在快照里：上传页左栏的名字、授权情况都看它。
   if (!error.has())
-    error = catalogDatasets(gateway, true, snapshot->lastSelection.package, &snapshot->uploadDatasets);
+    error = catalogDatasets(gateway, true, {}, &snapshot->uploadDatasets);
   QStringList bots;
-  for (const auto &dataset : snapshot->datasets)
-    if (!dataset.bot.isEmpty() && !bots.contains(dataset.bot)) bots.append(dataset.bot);
-  for (const auto &dataset : snapshot->uploadDatasets)
-    if (!dataset.bot.isEmpty() && !bots.contains(dataset.bot)) bots.append(dataset.bot);
+  const auto collectBots = [&bots](const QVector<VdbDataset> &list) {
+    for (const auto &dataset : list) {
+      if (!dataset.bot.isEmpty() && !bots.contains(dataset.bot)) bots.append(dataset.bot);
+      for (const QString &b : dataset.bots)
+        if (!b.isEmpty() && !bots.contains(b)) bots.append(b);
+    }
+  };
+  collectBots(snapshot->datasets);
+  collectBots(snapshot->uploadDatasets);
   QSet<QString> seenObjects;
   for (const auto &bot : bots) {
     QVector<VdbChoice> rows;
@@ -69,10 +157,21 @@ VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const Vdb
   if (error.has()) return error;
   // 上传页头的两份名单拿不到不算目录失败（下载不靠它们）：原因记在快照里，由上传页照实说。
   error = catalogRelatedSoftware(gateway, &snapshot->relatedSoftware);
-  if (!error.has()) error = catalogReceivers(gateway, &snapshot->receivers);
+  if (!error.has()) {
+    VdbError treeErr = catalogDeptTree(gateway, &snapshot->deptTree);
+    if (!treeErr.has() && !snapshot->deptTree.isEmpty()) {
+      QSet<QString> seen;
+      flattenDeptUsers(snapshot->deptTree, seen, snapshot->receivers);
+    } else {
+      error = catalogReceivers(gateway, &snapshot->receivers);
+      if (!error.has() && !snapshot->receivers.isEmpty())
+        snapshot->deptTree = {fallbackDeptTree(snapshot->receivers)};
+    }
+  }
   if (error.has()) {
     snapshot->directDeliveryError = error;
     snapshot->relatedSoftware.clear();
+    snapshot->deptTree.clear();
     snapshot->receivers.clear();
   }
   return {};
@@ -128,6 +227,101 @@ qint64 VdbExchangeWorkflow::loadCatalog(
         if (alive && done) done(*snapshot, error);
       });
   if (id <= 0 && done) done(*snapshot, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
+  return id;
+}
+
+qint64 VdbExchangeWorkflow::loadPackages(int current, int size, const QString &software, const QString &creator,
+    const std::function<void(const QVector<VdbPackage> &, qint64, const VdbError &)> &done) {
+  auto rows = std::make_shared<QVector<VdbPackage>>();
+  auto total = std::make_shared<qint64>(0);
+  const auto settings = m_settings;
+  const auto alive = QPointer<VdbExchangeWorkflow>(this);
+  const qint64 id = postTrackedJob(VdbLane::Interactive,
+      [alive, settings, current, size, software, creator, rows, total](VdbGateway &gateway, const VdbJobContext &) {
+        if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+        gateway.applySettings(settings);
+        return alive->catalogPackages(gateway, current, size, software, creator, rows.get(), total.get());
+      },
+      [alive, done, rows, total](const VdbError &error) {
+        if (alive && done) done(*rows, *total, error);
+      });
+  if (id <= 0 && done) done(*rows, 0, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
+  return id;
+}
+
+qint64 VdbExchangeWorkflow::loadDatasets(bool upload, const QString &packageId, const QString &relatedSoftwareId,
+    const std::function<void(const QVector<VdbDataset> &, const VdbError &)> &done) {
+  auto rows = std::make_shared<QVector<VdbDataset>>();
+  const auto settings = m_settings;
+  const auto alive = QPointer<VdbExchangeWorkflow>(this);
+  const qint64 id = postTrackedJob(VdbLane::Interactive,
+      [alive, settings, upload, packageId, relatedSoftwareId, rows](VdbGateway &gateway, const VdbJobContext &) {
+        if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+        gateway.applySettings(settings);
+        return alive->catalogDatasetsForSoftware(gateway, upload, packageId, relatedSoftwareId, rows.get());
+      },
+      [alive, done, rows](const VdbError &error) {
+        if (alive && done) done(*rows, error);
+      });
+  if (id <= 0 && done) done(*rows, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
+  return id;
+}
+
+qint64 VdbExchangeWorkflow::loadObjects(const QString &bot, const QString &projectId, const QString &keyword,
+    const std::function<void(const QVector<VdbChoice> &, const VdbError &)> &done) {
+  if (bot.trimmed().isEmpty()) {
+    if (done) done({}, {});
+    return 0;
+  }
+  auto rows = std::make_shared<QVector<VdbChoice>>();
+  const auto settings = m_settings;
+  const auto alive = QPointer<VdbExchangeWorkflow>(this);
+  const qint64 id = postTrackedJob(VdbLane::Interactive,
+      [alive, settings, bot, projectId, keyword, rows](VdbGateway &gateway, const VdbJobContext &) {
+        if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+        gateway.applySettings(settings);
+        return alive->catalogObjectsFor(gateway, bot, projectId, keyword, rows.get());
+      },
+      [alive, done, rows](const VdbError &error) {
+        if (alive && done) done(*rows, error);
+      });
+  if (id <= 0 && done) done(*rows, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
+  return id;
+}
+
+qint64 VdbExchangeWorkflow::loadWorkAreas(const QString &keyword,
+    const std::function<void(const QVector<VdbChoice> &, const VdbError &)> &done) {
+  auto rows = std::make_shared<QVector<VdbChoice>>();
+  const auto settings = m_settings;
+  const auto alive = QPointer<VdbExchangeWorkflow>(this);
+  const qint64 id = postTrackedJob(VdbLane::Interactive,
+      [alive, settings, keyword, rows](VdbGateway &gateway, const VdbJobContext &) {
+        if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+        gateway.applySettings(settings);
+        return alive->catalogWorkAreas(gateway, keyword, rows.get());
+      },
+      [alive, done, rows](const VdbError &error) {
+        if (alive && done) done(*rows, error);
+      });
+  if (id <= 0 && done) done(*rows, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
+  return id;
+}
+
+qint64 VdbExchangeWorkflow::searchCoordinateSystems(bool byCode, const QString &keyword,
+    const std::function<void(const QVector<VdbCrs> &, const VdbError &)> &done) {
+  auto rows = std::make_shared<QVector<VdbCrs>>();
+  const auto settings = m_settings;
+  const auto alive = QPointer<VdbExchangeWorkflow>(this);
+  const qint64 id = postTrackedJob(VdbLane::Interactive,
+      [alive, settings, byCode, keyword, rows](VdbGateway &gateway, const VdbJobContext &) {
+        if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
+        gateway.applySettings(settings);
+        return alive->catalogCoordinateSystemsQuery(gateway, byCode, keyword, rows.get());
+      },
+      [alive, done, rows](const VdbError &error) {
+        if (alive && done) done(*rows, error);
+      });
+  if (id <= 0 && done) done(*rows, {VdbErrorKind::Configuration, tr("VDB 引擎未接受作业")});
   return id;
 }
 

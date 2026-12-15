@@ -13,7 +13,9 @@ target_sources(paleo_services_vdb PRIVATE
   src/services/vdbengine.cpp
   src/services/vdbengine.h
   src/services/vdbgateway.cpp
-  src/services/vdbsettings.cpp)
+  src/services/vdbsettings.cpp
+  src/services/vdbwirequery.h
+  src/services/vdbwirequery.cpp)
 
 target_include_directories(paleo_services_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # 子库只链下层。引擎类型不出 vdbgateway.cpp，所以 Paleo::vdb_exchange 是 PRIVATE：
@@ -23,7 +25,11 @@ target_link_libraries(paleo_services_vdb
     paleo_domain
     Qt6::Core
   PRIVATE
-    Paleo::vdb_exchange)
+    Paleo::vdb_exchange
+    Qt6::Network)
+if(WIN32)
+  target_link_libraries(paleo_services_vdb PRIVATE crypt32)
+endif()
 
 # PR-C Task 3：工程内传输记录 sidecar。
 target_sources(paleo_services_vdb PRIVATE
@@ -85,6 +91,8 @@ add_paleo_test(tst_vdbexchangeworkflow_upload LIBS paleo_workflow_vdb paleo_work
 # PR-C Task 5：VDB 视图独立子库；测试只链它，不把主窗 paleo_ui 拉进链接闭包。
 add_library(paleo_ui_vdb STATIC)
 target_sources(paleo_ui_vdb PRIVATE
+  src/ui/vdb/vdbdatasettree.h
+  src/ui/vdb/vdbdatasettree.cpp
   src/ui/vdb/vdberrortext.h
   src/ui/vdb/vdberrortext.cpp
   src/ui/vdb/vdbconnectiondialog.h
@@ -92,6 +100,7 @@ target_sources(paleo_ui_vdb PRIVATE
   src/ui/vdb/vdbdownloadpage.h
   src/ui/vdb/vdbdownloadpage.cpp
   src/ui/vdb/vdbdownloadpage_datasets.cpp
+  src/ui/vdb/vdbdownloadpage_packages.cpp
   src/ui/vdb/vdbconfirm.h
   src/ui/vdb/vdbconfirm.cpp
   src/ui/vdb/vdbexchangepanel.h
@@ -108,6 +117,8 @@ target_sources(paleo_ui_vdb PRIVATE
   src/ui/vdb/vdbresulttext.cpp
   src/ui/vdb/vdbtransferspage.h
   src/ui/vdb/vdbtransferspage.cpp
+  src/ui/vdb/vdbuploadeditdialog.h
+  src/ui/vdb/vdbuploadeditdialog.cpp
   src/ui/vdb/vdbuploadpage.h
   src/ui/vdb/vdbuploadpage.cpp
   src/ui/vdb/vdbuploadpage_list.cpp

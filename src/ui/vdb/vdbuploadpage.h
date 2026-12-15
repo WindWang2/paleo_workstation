@@ -3,6 +3,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QSet>
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
@@ -10,121 +11,161 @@
 #include "../../workflow/vdbexchangeworkflow.h"
 #include "vdbconfirm.h"
 
+class QCheckBox;
 class QComboBox;
 class QGridLayout;
 class QLabel;
 class QLineEdit;
 class QProgressBar;
 class QPushButton;
+class QSplitter;
 class QStackedWidget;
 class QTableWidget;
 class QTreeWidget;
+class QTreeWidgetItem;
 
 namespace paleo::vdb {
 
-using VdbUploadEntry = VdbExchangeWorkflow::UploadItemInput; // 清单里的一条
-using VdbUploadable = VdbExchangeWorkflow::Uploadable;      // 工程里“这口井的这一类数据”能不能传
+using VdbUploadEntry = VdbExchangeWorkflow::UploadItemInput;
+using VdbUploadable = VdbExchangeWorkflow::Uploadable;
 
-// 上传页（设计 §5.4）：页头（接收软件、接收人）、左栏数据集树、右栏待上传清单、补填与修改、底部操作条。
-// 纯视图：清单的增删改在这里；挑哪口井、选接收人、生成文件、上传都只发意图，由接线层（vdbpanelwiring）
-// 转给编排，状态全靠外部推进来。两个实现文件：这里是页头、数据集树和状态推进；清单、补填、操作条在
-// vdbuploadpage_list.cpp。
+// 上传页（设计 §5.4 + 视频 3 对齐）：
+// 页头（接收软件、接收用户选择器、坐标系、批量编辑）+ 左栏「数据集」勾选树 + 右栏 12 列「数据列表」
+// + 全选/取消全选/移除上传成功数据/取消/预览/提交。
 class VdbUploadPage : public QWidget {
   Q_OBJECT
 public:
   explicit VdbUploadPage(QWidget *parent = nullptr);
 
-  void setCatalog(const VdbCatalogSnapshot &snapshot); // 上传侧的数据集、可直发的目标软件、接收人名单的取得情况
-  void setUploadable(const QVector<VdbUploadable> &uploadable, const QString &error = {}); // 左栏每类的可上传数量
-  void addItems(const QVector<VdbUploadEntry> &items, const QStringList &notes = {}); // “从项目添加”的结果
-  void setItems(const QVector<VdbUploadEntry> &items); // 重设清单（换工程后清空时传空）
-  void setTransfers(const QVector<VdbTransferRecord> &records); // 上传途中：各行的阶段取自当前工程的上传记录
-  void setReceivers(const QStringList &userNames); // 接收人对话框的结果
+  void setCatalog(const VdbCatalogSnapshot &snapshot);
+  void setUploadDatasets(const QVector<VdbDataset> &datasets);
+  void setUploadable(const QVector<VdbUploadable> &uploadable, const QString &error = {});
+  void setLocalUploadable(const VdbExchangeWorkflow::UploadPreparation &prep);
+  void addItems(const QVector<VdbUploadEntry> &items, const QStringList &notes = {});
+  void setItems(const QVector<VdbUploadEntry> &items);
+  void setTransfers(const QVector<VdbTransferRecord> &records);
+  void setReceivers(const QStringList &userNames);
+  void setReceivers(const QStringList &userNames, const QStringList &displayNames);
+  void setCoordinateSystems(const QVector<VdbCrs> &systems);
   void setConnected(bool connected);
-  void setProjectOpen(bool open); // 关工程：清单和说明都不留
+  void setProjectOpen(bool open, bool hasGeoreference = false, const QString &projectCrs = {});
   void setBusy(bool busy);
   void setConfirm(const VdbConfirm &confirm);
-  void finishRun(const QVector<VdbUploadResult> &results); // 一趟上传结束：清单清空，留一句结果
+  void finishRun(const QVector<VdbUploadResult> &results);
+
+  void replaceItemsAt(const QVector<int> &rows, const QVector<VdbUploadEntry> &updated);
+  QStringList authorizedBotsFor(const QString &typeCode) const;
 
   QVector<VdbUploadEntry> items() const;
-  QString receiverSoftware() const; // 直发目标软件的编号；空 = 常规回传
+  QVector<int> checkedRows() const;
+  QVector<VdbUploadEntry> checkedItems() const;
+  QString receiverSoftware() const;
   QStringList receivers() const;
+  QString selectedCrs() const;
 
 signals:
-  void pickRequested();                                 // “从项目添加”
-  void receiversRequested(const QStringList &current);  // “接收人…”（选了直发才有）
+  void pickRequested();
+  void receiverSoftwareChanged(const QString &softwareId);
+  void receiversRequested(const QStringList &current);
+  void crsSearchRequested(bool byCode, const QString &keyword);
+  void editItemRequested(int row);
+  void batchEditRequested(const QVector<int> &rows);
   void itemsChanged(const QVector<VdbUploadEntry> &items);
-  void previewRequested(const VdbUploadEntry &item);     // 预览这一条将生成的文件
-  // 确认之后才发（设计 §14 U6）。receiverSoftware 空 = 常规回传；receivers 是接收人用户名。
+  void previewRequested(const VdbUploadEntry &item);
+  void previewBatchRequested(const QVector<VdbUploadEntry> &items);
   void uploadRequested(const QVector<VdbUploadEntry> &items, const QString &receiverSoftware,
                        const QStringList &receivers);
+  void cancelUploadRequested();
 
 protected:
   void showEvent(QShowEvent *event) override;
-  void hideEvent(QHideEvent *event) override; // 藏起来之前回到上下排
+  void hideEvent(QHideEvent *event) override;
   void resizeEvent(QResizeEvent *event) override;
   bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
   QWidget *buildHeader();
   QWidget *buildDatasetColumn();
-  QWidget *buildList(); // 清单、补填与修改、操作条（vdbuploadpage_list.cpp）
-  void reflow();        // 按可用宽度决定上下排还是并排（数据集树与清单、页头、补填表单）
+  QWidget *buildList();
+  void reflow();
   void relayout(bool stacked);
+  void reflowHeader(bool stacked);
+  void reflowActions(bool stacked);
   void updateDatasetTree();
+  void onDatasetTreeItemChanged(QTreeWidgetItem *item, int column);
+  void syncDatasetRows(const QString &typeCode, bool checked);
   void updateReceivers();
-  void updateActions();      // 各按钮能不能用、不能用的原因；缺层底的条目标红
-  void confirmAndSubmit();   // 先确认，确认了才发 uploadRequested
-  void rebuildRows();        // 清单变了：重画各行
-  void updateRow(int row);   // 一行的文字、状态格和颜色
-  void loadForm();           // 选中行变了：把选中行的值填进表单
-  void applyForm();          // 把表单里的值写到选中的行
-  void removeSelected();
-  QList<int> selectedRows() const;
-  QString blockerOf(const VdbUploadEntry &item) const; // 缺层底的原因；不缺为空
+  void populateCrsCombo(const QVector<VdbCrs> &systems);
+  void updateActions();
+  void confirmAndSubmit();
+  void rebuildRows();
+  void updateRow(int row);
+  void selectAllRows(bool checked);
+  void removeRowAt(int row);
+  void removeSucceededRows();
+  QString blockerOf(const VdbUploadEntry &item) const;
   void clearItems();
 
-  // “井|数据集|测井文件” → 当前工程的上传记录；清单的行按它对上自己的记录。
   static QString recordKey(const QString &wellId, const QString &dataset, const QString &versionId);
   static bool isStratification(const VdbUploadEntry &item);
 
   VdbConfirm m_confirm;
   QVector<VdbUploadable> m_uploadable;
+  QVector<VdbUploadEntry> m_localPool;
   QString m_uploadableError;
-  QHash<QString, QString> m_datasetNames; // 平台上传目录里的名称：typeCode → typeName
-  QStringList m_authorized;               // 平台授权上传的 typeCode
-  VdbError m_directDeliveryError; // 平台没给出可直发的软件和接收人时的原因
+  QVector<VdbDataset> m_uploadDatasets;
+  QHash<QString, QString> m_datasetNames;
+  QHash<QString, QStringList> m_botsByCode;
+  QStringList m_authorized;
+  VdbError m_directDeliveryError;
   QStringList m_receivers;
+  QStringList m_receiverDisplayNames;
   QVector<VdbUploadEntry> m_items;
-  QStringList m_notes; // 进不了清单的条目的原因
+  QVector<bool> m_checked;
+  QStringList m_runStatuses;
+  QVector<int> m_runOutcomes; // -1 = 未运行, 0 = 成功, 1 = 失败, 2 = 待核对, 3 = 取消
+  QStringList m_notes;
   QHash<QString, VdbTransferRecord> m_records;
-  QWidget *m_scrollHost = nullptr; // 外层停靠栏滚动区的可视区
-  // 先按上下排摆（最窄的摆法），显示出来时再按实际可用的宽度定：面板多半开在窄停靠栏里，第一帧就该是对的。
+  QVector<VdbCrs> m_crsSystems;
+  bool m_hasGeoreference = false;
+  QString m_projectCrs;
+  bool m_connected = false;
+  bool m_projectOpen = false;
+  bool m_busy = false;
+  bool m_loadingCatalog = false;
+  bool m_syncingTree = false;
+  QString m_runStatusText;
+
+  QWidget *m_scrollHost = nullptr;
   bool m_stacked = true;
-  QGridLayout *m_grid = nullptr;
-  QGridLayout *m_headerLayout = nullptr;
-  QGridLayout *m_form = nullptr;
-  QList<QWidget *> m_formLabels, m_formWidgets; // 补填表单的标签与输入框，按次序
+  QGridLayout *m_rootGrid = nullptr;
+  QGridLayout *m_headerGrid = nullptr;
+  QGridLayout *m_actionGrid = nullptr;
+  QWidget *m_headerSoftwareLbl = nullptr;
+  QWidget *m_headerReceiverLbl = nullptr;
+  QWidget *m_headerCrsLbl = nullptr;
+  QSplitter *m_splitter = nullptr;
   QWidget *m_datasetColumn = nullptr;
   QWidget *m_list = nullptr;
+
   QComboBox *m_receiverSoftware = nullptr;
   QPushButton *m_receiversButton = nullptr;
-  QLabel *m_receiversLabel = nullptr;
-  QTreeWidget *m_datasets = nullptr;
+  QCheckBox *m_crsByCode = nullptr;
+  QLineEdit *m_crsKeyword = nullptr;
+  QComboBox *m_crsCombo = nullptr;
+  QPushButton *m_batchEdit = nullptr;
   QPushButton *m_add = nullptr;
+
+  QTreeWidget *m_datasets = nullptr;
   QTableWidget *m_table = nullptr;
-  QStackedWidget *m_content = nullptr; // 表与空状态
+  QStackedWidget *m_content = nullptr;
   QLabel *m_empty = nullptr;
-  QLineEdit *m_objectName = nullptr;
-  QLineEdit *m_wellbore = nullptr;
-  QLineEdit *m_workArea = nullptr;
-  QLineEdit *m_bottomMd = nullptr;
-  QComboBox *m_strataLevel = nullptr;
-  QPushButton *m_apply = nullptr;
   QLabel *m_blocker = nullptr;
   QLabel *m_summary = nullptr;
-  QLabel *m_badge = nullptr;
-  QPushButton *m_remove = nullptr;
+  QPushButton *m_selectAll = nullptr;
+  QPushButton *m_clearAll = nullptr;
+  QPushButton *m_removeSucceeded = nullptr;
+  QPushButton *m_cancel = nullptr;
   QPushButton *m_preview = nullptr;
   QPushButton *m_submit = nullptr;
   QProgressBar *m_progress = nullptr;

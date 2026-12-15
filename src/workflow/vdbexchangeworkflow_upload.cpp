@@ -15,6 +15,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QMetaObject>
 #include <QSet>
 #include <QTemporaryDir>
@@ -106,7 +108,8 @@ struct VdbExchangeWorkflow::UploadItem {
   QString transferId;
   VdbTransferStage stage = VdbTransferStage::PendingUpload; // 发起时记录所在的阶段
   QString wellId, wellName;
-  QString resourceId, resourceName, typeCode, typeId, objectName, wellbore, workArea, crs;
+  QString resourceId, resourceName, typeCode, typeId, objectName, objectType, wellbore, workArea, crs;
+  QString description;
   QString versionId;     // 测井：哪一个文件
   QString stagingPath;   // 暂存文件；它的名字就是它在平台上的文件名
   QString fileId;
@@ -347,6 +350,13 @@ QString VdbExchangeWorkflow::previewUpload(const UploadItemInput &item, QString 
   if (bytes.size() > kPreviewBytes) { // 截在最后一行行尾，不把一行切一半
     const int cut = bytes.lastIndexOf('\n', int(kPreviewBytes));
     bytes.truncate(cut > 0 ? cut : int(kPreviewBytes));
+    return QString::fromUtf8(bytes);
+  }
+  if (source->logPath.isEmpty()) {
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
+    if (parseError.error == QJsonParseError::NoError && !doc.isNull())
+      return QString::fromUtf8(doc.toJson(QJsonDocument::Indented));
   }
   return QString::fromUtf8(bytes);
 }
@@ -373,7 +383,7 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
   auto job = std::make_shared<UploadJob>();
   job->generation = m_projectGeneration;
   job->dedupeKeys = wanted;
-  job->receiverSoftware = receiverSoftware;
+  job->receiverSoftware = receivers.isEmpty() ? QString() : receiverSoftware;
   job->receivers = receivers;
   job->task = m_tasks->beginExternal(tr("VDB 上传"));
   QString setupFailure;
@@ -388,8 +398,10 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
     item.wellName = input.wellName;
     item.typeCode = input.dataset;
     item.objectName = input.objectName.trimmed().isEmpty() ? input.wellName : input.objectName.trimmed();
+    item.objectType = input.objectType.trimmed();
     item.wellbore = input.wellboreName.trimmed().isEmpty() ? input.wellName : input.wellboreName.trimmed();
     item.workArea = input.workArea;
+    item.description = input.description.trimmed();
     item.versionId = input.versionId;
     // 资源号首次生成后固定，重试沿用（设计 §5.4-10）：平台上不会因为重试多出一份。
     item.resourceId = QStringLiteral("paleo-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -405,13 +417,22 @@ qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const 
     VdbTransferRecord record;
     record.direction = VdbDirection::Upload;
     record.typeCode = item.typeCode;
-    record.resourceName = log ? item.source->logName : input.wellName + QLatin1Char(' ') + input.dataset;
+    record.resourceName = !input.displayName.trimmed().isEmpty()
+                              ? input.displayName.trimmed()
+                              : (log ? item.source->logName : input.wellName + QLatin1Char(' ') + input.dataset);
     item.resourceName = record.resourceName; // 提交的条目、结果行都带它（引擎查条目形状，缺了整批拒）
     record.objectType = VdbObjectType::Well;
     record.objectName = item.objectName;
     record.wellbore = item.wellbore;
     record.workArea = item.workArea;
-    record.crs = item.source && item.source->typeCode == QLatin1String("VDB_1") ? item.source->crs : QString();
+    if (item.typeCode == QLatin1String("VDB_1")) {
+      QString crs = input.crs.trimmed();
+      bool allDigits = !crs.isEmpty();
+      for (const QChar ch : crs)
+        if (!ch.isDigit()) { allDigits = false; break; }
+      if (allDigits) crs = QStringLiteral("EPSG:") + crs;
+      record.crs = !crs.isEmpty() ? crs : (item.source ? item.source->crs : QString());
+    }
     item.crs = record.crs;
     record.resourceId = item.resourceId;
     record.versionId = input.versionId;
@@ -652,6 +673,12 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
       QString typeId = item.typeId;
       for (const VdbDataset &dataset : datasets) {
         if (dataset.typeCode != item.typeCode) continue;
+        if (!item.objectType.isEmpty() &&
+            (dataset.bot == item.objectType || dataset.bots.contains(item.objectType))) {
+          bot = item.objectType;
+          typeId = dataset.typeId;
+          break;
+        }
         // 对象类型取这个数据集授权的：井优先，只授权了井筒才用井筒。编号跟着选中的那一行。
         if (bot.isEmpty() || (isWellbore(bot) && !isWellbore(dataset.bot))) {
           bot = dataset.bot;
@@ -672,6 +699,9 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
       resource.typeId = typeId;
       resource.fileIds = {item.fileId};
       resource.workArea = item.workArea;
+      resource.epObject = item.objectName;
+      resource.epObjectType = bot;
+      resource.description = item.description;
       resource.crs = item.crs;
       wire.append(resource);
       batch.append(index);
@@ -680,14 +710,15 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
     const auto failBatch = [&](const VdbError &failure, VdbTransferStage stage) {
       for (const int index : batch) fail(job->items.at(index).transferId, vdbErrorTypeName(failure.kind), failure.message, stage);
     };
-    error = validateSubmission(gateway, wire, job->receivers, job->receiverSoftware);
+    const QString effectiveSoftware = job->receivers.isEmpty() ? QString() : job->receiverSoftware;
+    error = validateSubmission(gateway, wire, job->receivers, effectiveSoftware);
     if (error.kind == VdbErrorKind::Cancelled) return cancelled;
     if (error.has()) {
       failBatch(error, VdbTransferStage::Failed); // 平台没受理：改了再提交，文件不用重传
       continue;
     }
     QStringList logs;
-    error = submitUpload(gateway, wire, job->receivers, job->receiverSoftware, &logs);
+    error = submitUpload(gateway, wire, job->receivers, effectiveSoftware, &logs);
     // 平台可能已经收到——应答丢了，或提交在途时被取消（引擎在这种情况下报的也是“结果未知”）：不重发，
     // 交给用户在平台侧核对（设计 §7）。
     if (error.kind == VdbErrorKind::SubmissionUnknown) {

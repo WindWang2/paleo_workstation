@@ -47,7 +47,9 @@
 #include "../src/ui/vdb/vdbexchangepanel.h"
 #include "../src/ui/vdb/vdbprojectpicker.h"
 #include "../src/ui/vdb/vdbtransferspage.h"
+#include "../src/ui/vdb/vdbuploadeditdialog.h"
 #include "../src/ui/vdb/vdbuploadpage.h"
+#include "../src/ui/vdb/vdbwidgets.h"
 #include "../src/workflow/commanddispatcher.h"
 #include "../src/workflow/vdbexchangeworkflow.h"
 #include "support/vdbsimulatorfixture.h"
@@ -73,9 +75,9 @@ VdbResource resource(const QString &id, const QString &name) {
   return row;
 }
 
-// 资源表某一行的资源：第 0 列的勾选框带着整行。
-VdbResource rowResource(QTableWidget *table, int row) {
-  return table->item(row, 0)->data(Qt::UserRole).value<VdbResource>();
+// 资源表某一行的资源编号：第 0 列的勾选框带着 resourceId。
+QString rowResourceId(QTableWidget *table, int row) {
+  return table->item(row, 0)->data(Qt::UserRole).toString();
 }
 
 // 任务服务里的 VDB 下载任务（每一轮下载登记一个，标题相同；做完的也留在服务里）。
@@ -254,8 +256,7 @@ private:
     // 开着工程时面板是中央工作区的一个标签页（dock 的内容被提进文档区，dock 自己藏着），没开工程时
     // 是普通 dock；两种都是面板自己可见。
     QTRY_VERIFY(panel()->isVisible());
-    QTRY_VERIFY_WITH_TIMEOUT(unpinnedPageArrived(), 60000);
-    QVERIFY2(!QTest::currentTestFailed(), qPrintable(panelState()));
+    QTRY_VERIFY2_WITH_TIMEOUT(unpinnedPageArrived(), qPrintable(panelState()), 60000);
     QVERIFY2(!connectionStatus()->text().startsWith(QStringLiteral("未连接")),
              qPrintable(connectionStatus()->text()));
   }
@@ -264,32 +265,35 @@ private:
   // 早先用例放进去的别处的行：对不上此刻目录的行不算——井名要能在对象筛选里选得到。
   QString firstWellHeadWell() const {
     auto *table = resourceTable();
-    auto *objects = panel()->findChild<QComboBox *>("vdbObjectFilter");
+    auto *objects = panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter");
     if (!table || !objects) return {};
     for (int row = 0; row < table->rowCount(); ++row) {
-      if (table->item(row, 3)->text() != QStringLiteral("VDB_1")) continue;
-      const QString well = table->item(row, 2)->text();
-      if (objects->findData(well) > 0) return well; // 0 是「全部对象」
+      const QString code = table->item(row, 2)->data(Qt::UserRole).toString();
+      const QString dataset = table->item(row, 2)->text();
+      if (code != QStringLiteral("VDB_1") && dataset != QStringLiteral("VDB_1") &&
+          dataset != QStringLiteral("井头信息"))
+        continue;
+      const QString well = table->item(row, 4)->text();
+      if (objects->findData(well) > 0) return well; // 0 是「全部」
     }
     return {};
   }
 
-  // 没锁定对象的那一页到了没有（这一页默认不勾）。早先的用例可能把对象筛选留在锁定状态——目录一到又按
-  // 记住的筛选把它拨回去——所以每看一次都先把它拨回「全部对象」：拨动了就有一轮新查询，新页到了才没有
-  // 默认勾选。
+  // 没锁定对象的那一页到了没有。早先的用例可能把对象筛选留在锁定状态——目录一到又按
+  // 记住的筛选把它拨回去——所以每看一次都先把它拨回「全部」：拨动了就有一轮新查询。
   bool unpinnedPageArrived() {
-    auto *objects = panel()->findChild<QComboBox *>("vdbObjectFilter");
-    if (objects && objects->currentIndex() > 0) objects->setCurrentIndex(0);
-    return !firstWellHeadWell().isEmpty() && panel()->downloadPage()->selectedResources().isEmpty();
+    auto *objects = panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter");
+    if (objects && !objects->allSelected()) objects->setSelectedValues({});
+    return !firstWellHeadWell().isEmpty();
   }
 
-  // 对象筛选锁定资源表里第一行井头所在的井。锁定了单口井，页面给每类数据默认勾第一个井筒的行：
+  // 对象筛选锁定资源表里第一行井头所在的井。锁定了单口井，五类数据默认勾选齐备：
   // 勾选数到 5 = 这一口井五类数据齐了、这一轮查询的新页也到了。
   void pinFirstWell() {
     const QString well = firstWellHeadWell();
     QVERIFY2(!well.isEmpty(), "资源表里应有井头（VDB_1）的行，井名在对象筛选里选得到");
-    auto *objects = panel()->findChild<QComboBox *>("vdbObjectFilter");
-    objects->setCurrentIndex(objects->findData(well));
+    auto *objects = panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter");
+    objects->setSelectedValues({well});
     QTRY_COMPARE_WITH_TIMEOUT(panel()->downloadPage()->selectedResources().size(), 5, 60000);
     QVERIFY2(!QTest::currentTestFailed(), qPrintable(panelState()));
   }
@@ -297,7 +301,7 @@ private:
   // 面板此刻的样子：断言失败时带在消息里。
   QString panelState() const {
     auto *page = panel() ? panel()->downloadPage() : nullptr;
-    auto *objects = panel() ? panel()->findChild<QComboBox *>("vdbObjectFilter") : nullptr;
+    auto *objects = panel() ? panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter") : nullptr;
     auto *empty = page ? page->findChild<QLabel *>("vdbEmptyState") : nullptr;
     auto *status = connectionStatus();
     return QStringLiteral("panel visible=%1 dock visible=%2 rows=%3 empty='%4' status='%5' object='%6' "
@@ -306,7 +310,7 @@ private:
         .arg(dock() && dock()->isVisible())
         .arg(resourceTable()->rowCount())
         .arg(empty ? empty->text() : QString(), status ? status->text() : QString(),
-             objects ? objects->currentText() : QString())
+             objects ? objects->displaySummary() : QString())
         .arg(page ? page->property("vdbConnected").toBool() : false)
         .arg(page ? page->property("vdbBusy").toBool() : false);
   }
@@ -423,9 +427,17 @@ private:
     auto *page = panel()->uploadPage();
     const int row = stratificationRow();
     QVERIFY(row >= 0);
-    page->findChild<QTableWidget *>("vdbUploadTable")->selectRow(row);
-    page->findChild<QLineEdit *>("vdbBottomMd")->setText(QStringLiteral("5000"));
-    page->findChild<QPushButton *>("vdbApplyButton")->click();
+    auto *table = page->findChild<QTableWidget *>("vdbUploadTable");
+    auto *editBtn = qobject_cast<QPushButton *>(table->cellWidget(row, 10));
+    QVERIFY(editBtn);
+    editBtn->click();
+    VdbUploadEditDialog *dlg = nullptr;
+    QTRY_VERIFY((dlg = panel()->findChild<VdbUploadEditDialog *>()) != nullptr);
+    auto *md = dlg->findChild<QLineEdit *>("vdbEditBottomMd");
+    QVERIFY(md);
+    md->setText(QStringLiteral("5000"));
+    dlg->accept();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
     QVERIFY(page->findChild<QPushButton *>("vdbSubmitButton")->isEnabled());
   }
 
@@ -461,6 +473,9 @@ private:
     QTRY_COMPARE_WITH_TIMEOUT(opened.size(), 1, 60000);
     QVERIFY(opened.first().first().toBool());
     QVERIFY(wf->hasProject() && wf->store()->isOpen() && wf->projectHasGeoreference());
+    // 等工程打开后排队的视图会话恢复（0ms singleShot）落定，免得后续用例关掉面板后才补跑把标签重开。
+    if (auto *documents = m_win->findChild<WorkspaceDockDocuments *>())
+      QTRY_VERIFY_WITH_TIMEOUT(!documents->documentNames().isEmpty(), 5000);
     openPanelWithResources();
     if (QTest::currentTestFailed()) return;
     showUploadPage();
@@ -673,9 +688,9 @@ private slots:
     QVERIFY(dock()->isVisible());
     auto *page = panel()->downloadPage();
     auto *settings = panel()->findChild<QPushButton *>("vdbConnectionSettings");
-    auto *filters = page->findChild<QWidget *>("vdbFilters");
+    auto *packages = page->findChild<QWidget *>("vdbPackagePane");
     auto *datasets = page->findChild<QWidget *>("vdbDatasetColumn");
-    QVERIFY(settings && filters && datasets);
+    QVERIFY(settings && packages && datasets);
     const QString state = QStringLiteral("dock %1 px, page %2 px, needs %3 px")
                                .arg(dock()->width())
                                .arg(page->width())
@@ -685,7 +700,7 @@ private slots:
     QVERIFY2(settings->mapTo(dock(), QPoint()).x() + settings->width() <= dock()->width(),
              "连接设置在可视区里");
     QVERIFY2(datasets->mapTo(page, QPoint()).y() >=
-                 filters->mapTo(page, QPoint()).y() + filters->height(),
+                 packages->mapTo(page, QPoint()).y() + packages->height(),
              "窄停靠栏里三栏上下排");
     closePanel();
   }
@@ -906,11 +921,11 @@ private slots:
     page->setResources({resource("r1", QStringLiteral("井头一"))}, 1);
     auto *table = resourceTable();
     QCOMPARE(table->rowCount(), 1);
-    QCOMPARE(table->item(0, 5)->text(), QStringLiteral("已导入"));
+    QCOMPARE(table->item(0, 7)->text(), QStringLiteral("已导入"));
 
     m_ctx->closeProject();
     QVERIFY(!wf->store()->isOpen());
-    QCOMPARE(table->item(0, 5)->text(), QStringLiteral("—")); // 没有工程 = 没有传输记录
+    QCOMPARE(table->item(0, 7)->text(), QStringLiteral("未下载")); // 没有工程 = 没有传输记录
 
     // 观察者接在接线层之后（init() 已装好）：它看到的是接线层刚用过的存储状态。这条连接在用例返回后
     // 还在（cleanup 关工程时会再发一次 projectChanged），所以状态放在共享的堆对象里，不引用栈上的变量。
@@ -926,10 +941,10 @@ private slots:
     QVERIFY(wf->store()->isOpen());
     QVERIFY2(*storeWasOpen, "projectOpened 时存储要先于编排打开，否则工程一打开状态列是空的");
     QCOMPARE(table->rowCount(), 1);
-    QCOMPARE(table->item(0, 5)->text(), QStringLiteral("已导入"));
+    QCOMPARE(table->item(0, 7)->text(), QStringLiteral("已导入"));
 
     // 定位：切到数据页并选中这条记录导入出来的资产。
-    auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 6));
+    auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 8));
     QVERIFY(locate && locate->isEnabled());
     auto *dataPage = m_win->findChild<DataPage *>();
     QVERIFY(dataPage);
@@ -1037,18 +1052,18 @@ private slots:
     auto *table = resourceTable();
     QCOMPARE(table->rowCount(), 5);
     for (int row = 0; row < table->rowCount(); ++row) {
-      QCOMPARE(table->item(row, 5)->text(), QStringLiteral("已导入"));
-      auto *locate = qobject_cast<QPushButton *>(table->cellWidget(row, 6));
+      QCOMPARE(table->item(row, 7)->text(), QStringLiteral("已导入"));
+      auto *locate = qobject_cast<QPushButton *>(table->cellWidget(row, 8));
       QVERIFY(locate && locate->isEnabled());
     }
     QString expectedAsset;
     for (const auto &row : first->results)
-      if (row.resourceId == rowResource(table, 0).resourceId) expectedAsset = row.assetId;
+      if (row.resourceId == rowResourceId(table, 0)) expectedAsset = row.assetId;
     QVERIFY(!expectedAsset.isEmpty());
     auto *dataPage = m_win->findChild<DataPage *>();
     QVERIFY(dataPage);
     QVERIFY(dataPage->property("paleo.page.assetId").toString() != expectedAsset);
-    auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 6));
+    auto *locate = qobject_cast<QPushButton *>(table->cellWidget(0, 8));
     QVERIFY(locate && locate->isEnabled());
     locate->click();
     QCOMPARE(dataPage->property("paleo.page.assetId").toString(), expectedAsset);
@@ -1079,7 +1094,7 @@ private slots:
       if (record.direction == VdbDirection::Download && record.stage == VdbTransferStage::Imported) ++imported;
     QCOMPARE(imported, 5);
     for (int row = 0; row < table->rowCount(); ++row)
-      QCOMPARE(table->item(row, 5)->text(), QStringLiteral("已导入"));
+      QCOMPARE(table->item(row, 7)->text(), QStringLiteral("已导入"));
 
     // 同一口井再下一次：字节已在库，工程里没有新版本。
     auto again = std::make_shared<DownloadRound>();
@@ -1094,7 +1109,7 @@ private slots:
     after.sort();
     QCOMPARE(after, versions);
     for (int row = 0; row < table->rowCount(); ++row)
-      QCOMPARE(table->item(row, 5)->text(), QStringLiteral("工程中已存在"));
+      QCOMPARE(table->item(row, 7)->text(), QStringLiteral("工程中已存在"));
     forgetSimulator();
   }
 
@@ -1212,19 +1227,19 @@ private slots:
     QVERIFY(strat >= 0);
     const QStringList missing = page->items().at(strat).unfilledLayers;
     QVERIFY(!missing.isEmpty());
-    QCOMPARE(list->item(strat, 6)->text(), QStringLiteral("缺层底 MD"));
-    QVERIFY2(list->item(strat, 6)->toolTip().contains(missing.first()),
-             qPrintable(list->item(strat, 6)->toolTip()));
+    QCOMPARE(list->item(strat, 9)->text(), QStringLiteral("缺层底 MD"));
+    QVERIFY2(list->item(strat, 9)->toolTip().contains(missing.first()),
+             qPrintable(list->item(strat, 9)->toolTip()));
     QVERIFY(!submit->isEnabled());
     QVERIFY2(submit->toolTip().contains(QStringLiteral("缺层底 MD")), qPrintable(submit->toolTip()));
     QVERIFY2(blocker->text().contains(missing.first()), qPrintable(blocker->text()));
     for (int row = 0; row < list->rowCount(); ++row)
-      if (row != strat) QCOMPARE(list->item(row, 6)->text(), QStringLiteral("待上传"));
+      if (row != strat) QCOMPARE(list->item(row, 9)->text(), QStringLiteral("待上传"));
 
     // 补填层底之后能提交。
     fillBottomMd();
     if (QTest::currentTestFailed()) return;
-    QCOMPARE(list->item(strat, 6)->text(), QStringLiteral("待上传"));
+    QCOMPARE(list->item(strat, 9)->text(), QStringLiteral("待上传"));
     QVERIFY(submit->isEnabled());
 
     // 第 4 行：确认框里点取消——不上传：没有任务、没有上传记录，清单还在，还能再点。
@@ -1249,9 +1264,15 @@ private slots:
     QCOMPARE(round->results.size(), 5);
     for (const auto &row : round->results)
       QVERIFY2(row.outcome == VdbUploadOutcome::Succeeded, qPrintable(uploadOutcomeText(round->results)));
-    QVERIFY(page->items().isEmpty()); // 一趟结束清单清空，留一句结果
+    QCOMPARE(list->rowCount(), 5);
+    for (int row = 0; row < list->rowCount(); ++row)
+      QCOMPARE(list->item(row, 9)->text(), QStringLiteral("上传成功"));
     const QString summary = page->findChild<QLabel *>("vdbUploadSummary")->text();
-    QVERIFY2(summary.contains(QStringLiteral("已上传 5 项")), qPrintable(summary));
+    QVERIFY2(summary.contains(QStringLiteral("成功 5")), qPrintable(summary));
+    auto *removeSucceeded = page->findChild<QPushButton *>("vdbUploadRemoveSucceeded");
+    QVERIFY(removeSucceeded && removeSucceeded->isEnabled());
+    removeSucceeded->click();
+    QVERIFY(page->items().isEmpty());
 
     // 记录：五条上传成功，出站暂存清掉，平台给了资源号。
     const auto records = uploadRecords();

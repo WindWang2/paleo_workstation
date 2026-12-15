@@ -30,6 +30,7 @@ private slots:
   void importGuardPreventsCrossProjectCommit();
   void targetCrsConvertsARowThatDeclaresItsOwnCoordinateSystem();
   void targetCrsWithoutAnySourceCrsFailsInsteadOfPassingThrough();
+  void downloadProgressAndPreviewDownloads();
 };
 void TestVdbExchangeWorkflow::downloadImportsFiveDatasets() {
   Harness h;
@@ -555,6 +556,42 @@ void TestVdbExchangeWorkflow::targetCrsWithoutAnySourceCrsFailsInsteadOfPassingT
   QCOMPARE(transfer->errorType, QString("Conversion"));
   QVERIFY(results.front().message.contains(QStringLiteral("坐标系")));
   QVERIFY(h.facade.wells().isEmpty());
+}
+
+void TestVdbExchangeWorkflow::downloadProgressAndPreviewDownloads() {
+  Harness h;
+  auto r1 = resource("r1", "VDB_1");
+  r1.resourceName = QStringLiteral("WellHeadA");
+  auto r2 = resource("r2", "VDB_5");
+  r2.resourceName = QStringLiteral("LogA.las");
+  h.workflow.records.insert("r1", wire("VDB_1", "A1"));
+  h.workflow.logResources.insert("r2");
+
+  QSignalSpy progSpy(&h.workflow, &VdbExchangeWorkflow::downloadProgress);
+  VdbDownloadRequest req;
+  req.packageId = QStringLiteral("pkg-1");
+  req.crs = QStringLiteral("4326");
+  req.resources = {r1, r2};
+  const auto results = run(h.workflow, req);
+  QCOMPARE(results.size(), 2);
+  QVERIFY(!progSpy.isEmpty());
+  QCOMPARE(h.workflow.lastRequestedCrs, QStringLiteral("EPSG:4326"));
+  QCOMPARE(h.workflow.lastRequestedCrsByType.value(r1.typeId), QStringLiteral("EPSG:4326"));
+  QCOMPARE(h.workflow.lastRequestedCrsByType.value(r2.typeId), QString());
+
+  // Preview non-destructively fetches & formats downloaded payloads
+  QVector<VdbPreviewFile> files;
+  VdbError previewErr;
+  h.workflow.previewDownloads({QStringLiteral("pkg-1"), QStringLiteral("4326"), {r1, r2}},
+                              [&](const QVector<VdbPreviewFile> &f, const VdbError &e) {
+                                files = f; previewErr = e;
+                              });
+  QTRY_COMPARE(files.size(), 2);
+  QVERIFY(!previewErr.has());
+  QVERIFY(files.at(0).ok);
+  QCOMPARE(files.at(0).id, QStringLiteral("r1"));
+  QVERIFY(files.at(1).ok);
+  QVERIFY(files.at(1).content.contains(QStringLiteral("~Version")));
 }
 
 QTEST_GUILESS_MAIN(TestVdbExchangeWorkflow)

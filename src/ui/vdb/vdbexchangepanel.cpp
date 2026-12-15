@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QMargins>
 #include <QPushButton>
+#include <QSet>
 #include <QShowEvent>
 #include <QStackedWidget>
 #include <QStringList>
@@ -171,14 +172,17 @@ void VdbExchangePanel::setConnected(bool connected, const QString &environment, 
 }
 
 void VdbExchangePanel::setCatalog(const VdbCatalogSnapshot &snapshot) {
-  m_authorizedDatasets = snapshot.datasets.size();
+  QSet<QString> uniqueIds;
+  for (const VdbDataset &dataset : snapshot.datasets)
+    if (!dataset.typeId.isEmpty()) uniqueIds.insert(dataset.typeId);
+  m_authorizedDatasets = uniqueIds.isEmpty() ? snapshot.datasets.size() : uniqueIds.size();
   if (m_download) m_download->setCatalog(snapshot);
   if (m_upload) m_upload->setCatalog(snapshot);
 }
 
 void VdbExchangePanel::setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs) {
   if (m_download) m_download->setProjectOpen(open, hasGeoreference, projectCrs);
-  if (m_upload) m_upload->setProjectOpen(open);
+  if (m_upload) m_upload->setProjectOpen(open, hasGeoreference, projectCrs);
   if (m_records) m_records->setProjectOpen(open);
 }
 

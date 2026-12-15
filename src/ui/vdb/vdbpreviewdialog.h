@@ -1,26 +1,35 @@
 // 层：视图
 #pragma once
 
+#include "../../domain/vdbtypes.h"
+
 #include <QDialog>
 #include <QString>
+#include <QVector>
 
 class QLabel;
+class QListWidget;
 class QPlainTextEdit;
 
 namespace paleo::vdb {
 
-// 预览对话框：把这一条将上传的文件（JSON 或 LAS）的开头给用户看一眼。纯展示：文本推进来。
+// 本地文件预览对话框（视频 3 对齐）：支持单条及多条预览，顶部失败提示条 + 左侧文件列表 + 右侧等宽内容。
 class VdbPreviewDialog : public QDialog {
   Q_OBJECT
 public:
   explicit VdbPreviewDialog(QWidget *parent = nullptr);
 
-  // error 非空：文件生成不出来，只显示原因。
   void setFile(const QString &name, const QString &text, const QString &error = {});
+  void setFiles(const QVector<VdbPreviewFile> &files);
 
 private:
+  void showFileAt(int row);
+
+  QLabel *m_banner = nullptr;
   QLabel *m_title = nullptr;
+  QListWidget *m_fileList = nullptr;
   QPlainTextEdit *m_text = nullptr;
+  QVector<VdbPreviewFile> m_files;
 };
 
 } // namespace paleo::vdb

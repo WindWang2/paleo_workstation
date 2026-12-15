@@ -45,6 +45,7 @@ private slots:
   void catalogPostJobRejectionReportsConfiguration();
   void catalogCarriesDirectDeliveryChoices();
   void catalogCarriesTheUploadSideDatasets();
+  void videoParityCatalogQueriesForwardParameters();
 };
 
 void TestVdbExchangeWorkflowCatalog::settingsValidationDoesNotMutateActiveConnection() {
@@ -262,6 +263,86 @@ void TestVdbExchangeWorkflowCatalog::catalogPostJobRejectionReportsConfiguration
   QVERIFY(catalogCalled); QVERIFY(resourcesCalled);
   QCOMPARE(catalogError.kind, VdbErrorKind::Configuration);
   QCOMPARE(resourcesError.kind, VdbErrorKind::Configuration);
+}
+
+void TestVdbExchangeWorkflowCatalog::videoParityCatalogQueriesForwardParameters() {
+  struct VideoFake final : public FakeWorkflow {
+    using FakeWorkflow::FakeWorkflow;
+    QString lastPkgSw, lastPkgCreator;
+    QString lastDsPkg, lastDsSw;
+    QString lastObjBot, lastObjProj, lastObjKw;
+    QString lastAreaKw;
+    bool lastCrsByCode = false;
+    QString lastCrsKw;
+  protected:
+    VdbError catalogPackages(VdbGateway &, int, int, const QString &sw, const QString &creator,
+                             QVector<VdbPackage> *out, qint64 *total) override {
+      lastPkgSw = sw; lastPkgCreator = creator;
+      VdbPackage p; p.id = QStringLiteral("p-1"); p.packageName = QStringLiteral("Pkg1");
+      *out = {p};
+      if (total) *total = 1;
+      return {};
+    }
+    VdbError catalogDatasetsForSoftware(VdbGateway &, bool, const QString &pkgId, const QString &swId,
+                                        QVector<VdbDataset> *out) override {
+      lastDsPkg = pkgId; lastDsSw = swId;
+      VdbDataset ds; ds.typeId = QStringLiteral("t1"); ds.typeCode = QStringLiteral("VDB_1");
+      ds.bots = {QStringLiteral("well")};
+      *out = {ds};
+      return {};
+    }
+    VdbError catalogObjectsFor(VdbGateway &, const QString &bot, const QString &projectId,
+                               const QString &kw, QVector<VdbChoice> *out) override {
+      lastObjBot = bot; lastObjProj = projectId; lastObjKw = kw;
+      *out = {{QStringLiteral("o1"), QStringLiteral("W1"), QStringLiteral("A1")}};
+      return {};
+    }
+    VdbError catalogWorkAreas(VdbGateway &, const QString &kw, QVector<VdbChoice> *out) override {
+      lastAreaKw = kw;
+      *out = {{QStringLiteral("wa1"), QStringLiteral("WA1"), QStringLiteral("工区1")}};
+      return {};
+    }
+    VdbError catalogCoordinateSystemsQuery(VdbGateway &, bool byCode, const QString &kw,
+                                           QVector<VdbCrs> *out) override {
+      lastCrsByCode = byCode; lastCrsKw = kw;
+      *out = {{QStringLiteral("EPSG:4326"), QStringLiteral("WGS 84"), QString()}};
+      return {};
+    }
+  };
+  BasicHarness<VideoFake> h;
+  QVector<VdbPackage> pkgs; qint64 total = 0;
+  h.workflow.loadPackages(1, 15, QStringLiteral("GeoScope"), QStringLiteral("alice"),
+                          [&](const auto &v, qint64 t, const auto &) { pkgs = v; total = t; });
+  QCOMPARE(pkgs.size(), 1);
+  QCOMPARE(h.workflow.lastPkgSw, QStringLiteral("GeoScope"));
+  QCOMPARE(h.workflow.lastPkgCreator, QStringLiteral("alice"));
+  QCOMPARE(total, qint64(1));
+
+  QVector<VdbDataset> ds;
+  h.workflow.loadDatasets(true, QStringLiteral("pkg-9"), QStringLiteral("sim-receiver"),
+                          [&](const auto &v, const auto &) { ds = v; });
+  QCOMPARE(ds.size(), 1);
+  QCOMPARE(h.workflow.lastDsPkg, QStringLiteral("pkg-9"));
+  QCOMPARE(h.workflow.lastDsSw, QStringLiteral("sim-receiver"));
+
+  QVector<VdbChoice> objs;
+  h.workflow.loadObjects(QStringLiteral("well"), QStringLiteral("proj-1"), QStringLiteral("A1"),
+                         [&](const auto &v, const auto &) { objs = v; });
+  QCOMPARE(objs.size(), 1);
+  QCOMPARE(h.workflow.lastObjBot, QStringLiteral("well"));
+  QCOMPARE(h.workflow.lastObjProj, QStringLiteral("proj-1"));
+  QCOMPARE(h.workflow.lastObjKw, QStringLiteral("A1"));
+
+  QVector<VdbChoice> areas;
+  h.workflow.loadWorkAreas(QStringLiteral("工区"), [&](const auto &v, const auto &) { areas = v; });
+  QCOMPARE(areas.size(), 1);
+  QCOMPARE(h.workflow.lastAreaKw, QStringLiteral("工区"));
+
+  QVector<VdbCrs> crs;
+  h.workflow.searchCoordinateSystems(true, QStringLiteral("4326"), [&](const auto &v, const auto &) { crs = v; });
+  QCOMPARE(crs.size(), 1);
+  QVERIFY(h.workflow.lastCrsByCode);
+  QCOMPARE(h.workflow.lastCrsKw, QStringLiteral("4326"));
 }
 
 QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowCatalog)

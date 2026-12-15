@@ -15,6 +15,7 @@
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFileInfo>
 #include <QMetaObject>
 #include <QSettings>
 #include <QVariantMap>
@@ -146,6 +147,17 @@ void VdbExchangeWorkflow::saveLastSelection(const VdbLastSelection &last) { save
 VdbError VdbExchangeWorkflow::requestDownload(VdbGateway &gateway, const QString &bot,
     const QString &typeId, const QStringList &resourceIds, QVector<VdbDownloadLog> *out) {
   return gateway.requestDownload(bot, typeId, resourceIds, out);
+}
+VdbError VdbExchangeWorkflow::requestDownloadWithCrs(VdbGateway &gateway, const QString &bot,
+    const QString &typeId, const QVector<VdbResource> &resources, const QString &crs,
+    QVector<VdbDownloadLog> *out) {
+  if (crs.isEmpty()) {
+    QStringList ids;
+    ids.reserve(resources.size());
+    for (const auto &r : resources) ids.append(r.resourceId);
+    return requestDownload(gateway, bot, typeId, ids, out);
+  }
+  return gateway.requestDownload(bot, typeId, resources, crs, out);
 }
 VdbError VdbExchangeWorkflow::statuses(VdbGateway &gateway, const QStringList &logIds,
                                       QVector<VdbExchangeStatus> *out) {
@@ -351,6 +363,9 @@ bool VdbExchangeWorkflow::hasProject() const {
 }
 bool VdbExchangeWorkflow::projectHasGeoreference() const { return m_hasGeoreference; }
 QString VdbExchangeWorkflow::projectCrs() const { return m_projectCrs; }
+QString VdbExchangeWorkflow::projectName() const {
+  return m_catalog ? QFileInfo(m_catalog->projectDir()).fileName() : QString();
+}
 VdbTransferStore *VdbExchangeWorkflow::store() const { return m_store; }
 
 void VdbExchangeWorkflow::settleTransfer(const QString &transferId, VdbTransferStage stage,

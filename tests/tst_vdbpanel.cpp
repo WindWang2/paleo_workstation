@@ -24,6 +24,7 @@
 #include "../src/ui/vdb/vdberrortext.h"
 #include "../src/ui/vdb/vdbexchangepanel.h"
 #include "../src/ui/vdb/vdbresulttext.h"
+#include "../src/ui/vdb/vdbwidgets.h"
 #include "../src/workflow/vdbexchangeworkflow.h"
 
 Q_DECLARE_METATYPE(paleo::vdb::VdbResourceQuery)
@@ -49,11 +50,17 @@ int dataIndex(const QComboBox *combo, const QVariant &data) {
 }
 
 QTreeWidgetItem *datasetItem(QTreeWidget *tree, const QString &code) {
-  for (int i = 0; i < tree->topLevelItemCount(); ++i) { // 两级：对象类型分组 → 数据集
+  for (int i = 0; i < tree->topLevelItemCount(); ++i) { // 两级：数据分类分组 → 数据集
     auto *group = tree->topLevelItem(i);
-    if (group->data(0, Qt::UserRole).toString() == code) return group;
-    for (int j = 0; j < group->childCount(); ++j)
-      if (group->child(j)->data(0, Qt::UserRole).toString() == code) return group->child(j);
+    if (group->data(0, Qt::UserRole + 1).toString() == code ||
+        group->data(0, Qt::UserRole).toString() == code)
+      return group;
+    for (int j = 0; j < group->childCount(); ++j) {
+      auto *leaf = group->child(j);
+      if (leaf->data(0, Qt::UserRole + 1).toString() == code ||
+          leaf->data(0, Qt::UserRole).toString() == code)
+        return leaf;
+    }
   }
   return nullptr;
 }
@@ -78,9 +85,12 @@ VdbResource resource(const QString &id, const QString &code, const QString &bo, 
 VdbCatalogSnapshot catalog() {
   VdbCatalogSnapshot snapshot;
   snapshot.sources.append({"source-id", "SRC", "来源软件"});
-  snapshot.packages.append({"PKG-1", QString(), "上传记录一"});
+  snapshot.packages.append({"PKG-1", "上传记录一", "SRC", "1.0", "2026-12-01", "tester"});
+  snapshot.packagesTotal = 1;
+  snapshot.projects.append({"PROJ-1", "工区一", "tester"});
   snapshot.workAreas.append({"AREA-1", "AREA", "工区一"});
   snapshot.objects.append({"BO-1", "WELL-A", "井 A"});
+  snapshot.objects.append({"BO-2", "WELL-B", "井 B"});
   snapshot.datasets.append({"T-VDB1", "VDB_1", "井头", "well", {}});
   snapshot.datasets.append({"T-VDB3", "VDB_3", "井分层", "well", {}});
   snapshot.datasets.append({"T-VDB9999", "VDB_9999", "暂未支持的数据集", "well", {}});
@@ -141,15 +151,15 @@ void TestVdbPanel::panelHasThreePagesAndWideLayout() {
   QCOMPARE(tabs->tabText(2), QStringLiteral("传输记录"));
   QCOMPARE(pages->count(), 3);
 
-  auto *source = panel.findChild<QComboBox *>("vdbSourceFilter");
-  auto *datasets = panel.findChild<QTreeWidget *>("vdbDatasetTree");
-  auto *resources = panel.findChild<QTableWidget *>("vdbResourceTable");
-  QVERIFY(source && datasets && resources);
-  QVERIFY(source->mapTo(&panel, QPoint()).x() < datasets->mapTo(&panel, QPoint()).x());
-  QVERIFY(datasets->mapTo(&panel, QPoint()).x() < resources->mapTo(&panel, QPoint()).x());
-  // 三栏在网格的同一行：顶边对齐（只比“筛选栏在表格底边之上”几乎所有布局都成立）。
-  QVERIFY(qAbs(source->mapTo(&panel, QPoint()).y() - datasets->mapTo(&panel, QPoint()).y()) <= 2);
-  QVERIFY(qAbs(source->mapTo(&panel, QPoint()).y() - resources->mapTo(&panel, QPoint()).y()) <= 2);
+  auto *pkgPane = panel.findChild<QWidget *>("vdbPackagePane");
+  auto *datasets = panel.findChild<QWidget *>("vdbDatasetColumn");
+  auto *resultsArea = panel.findChild<QWidget *>("vdbResultsArea");
+  QVERIFY(pkgPane && datasets && resultsArea);
+  QVERIFY(pkgPane->mapTo(&panel, QPoint()).x() < datasets->mapTo(&panel, QPoint()).x());
+  QVERIFY(datasets->mapTo(&panel, QPoint()).x() < resultsArea->mapTo(&panel, QPoint()).x());
+  // 三栏在水平分割器里并排：顶边对齐。
+  QVERIFY(qAbs(pkgPane->mapTo(&panel, QPoint()).y() - datasets->mapTo(&panel, QPoint()).y()) <= 2);
+  QVERIFY(qAbs(pkgPane->mapTo(&panel, QPoint()).y() - resultsArea->mapTo(&panel, QPoint()).y()) <= 2);
 }
 
 void TestVdbPanel::connectionBarReflectsState() {
@@ -186,34 +196,34 @@ void TestVdbPanel::filtersDriveOneQuery() {
   page.setCatalog(catalog());
 
   auto *source = page.findChild<QComboBox *>("vdbSourceFilter");
-  auto *package = page.findChild<QComboBox *>("vdbPackageFilter");
-  auto *workArea = page.findChild<QComboBox *>("vdbWorkAreaFilter");
-  auto *object = page.findChild<QComboBox *>("vdbObjectFilter");
+  auto *packageTable = page.findChild<QTableWidget *>("vdbPackageTable");
+  auto *project = page.findChild<QComboBox *>("vdbProjectFilter");
+  auto *object = page.findChild<VdbCheckableComboBox *>("vdbObjectFilter");
   auto *search = page.findChild<QLineEdit *>("vdbSearch");
-  QVERIFY(source && package && workArea && object && search);
-  const int packageIndex = dataIndex(package, "PKG-1");
-  const int objectIndex = dataIndex(object, QStringLiteral("井 A")); // 对象名称，不是平台内部 id
-  QVERIFY(packageIndex >= 0 && objectIndex >= 0);
-  package->setCurrentIndex(packageIndex);
-  object->setCurrentIndex(objectIndex);
-  QTRY_COMPARE(changed.count(), 1); // 目录到了、筛选改过：防抖 300 毫秒后发第一轮
+  QVERIFY(source && packageTable && project && object && search);
+  QCOMPARE(packageTable->rowCount(), 1);
+  QTRY_COMPARE(changed.count(), 1); // 目录到了后立即触发首轮查询
 
   const int sourceIndex = dataIndex(source, "SRC");
-  const int areaIndex = dataIndex(workArea, "AREA-1");
-  QVERIFY(sourceIndex >= 0 && areaIndex >= 0);
+  const int projectIndex = dataIndex(project, "PROJ-1");
+  QVERIFY(sourceIndex >= 0 && projectIndex >= 0);
 
+  QSignalSpy pkgReq(&page, &VdbDownloadPage::packagesRequested);
   source->setCurrentIndex(sourceIndex);
+  QCOMPARE(pkgReq.count(), 1);
+  object->setSelectedValues({QStringLiteral("井 A")});
   QTRY_COMPARE(changed.count(), 2);
-  workArea->setCurrentIndex(areaIndex);
+  project->setCurrentIndex(projectIndex);
   QTRY_COMPARE(changed.count(), 3);
   search->setText("alpha");
+  page.findChild<QPushButton *>("vdbSearchButton")->click();
   QTRY_COMPARE(changed.count(), 4);
 
   const auto queries = qvariant_cast<QVector<VdbResourceQuery>>(changed.last().at(0));
   QCOMPARE(queries.size(), 1);
   const auto query = queries.front();
   QCOMPARE(query.source, QStringLiteral("SRC"));
-  QCOMPARE(query.projectId, QStringLiteral("AREA-1"));
+  QCOMPARE(query.projectId, QStringLiteral("PROJ-1"));
   QCOMPARE(query.packageId, QStringLiteral("PKG-1"));
   QCOMPARE(query.bos, QStringList({"井 A"}));
   QCOMPARE(query.resourceName, QStringLiteral("alpha"));
@@ -230,16 +240,19 @@ void TestVdbPanel::selectionBadgeCountsChecked() {
   auto *table = page.findChild<QTableWidget *>("vdbResourceTable");
   QVERIFY(table);
   QCOMPARE(table->rowCount(), 2);
-  QCOMPARE(page.selectedResources().size(), 0); // 没锁定单口井：不默认勾
-  QCOMPARE(labelText(&page, "vdbSelectionBadge"), QStringLiteral("已选 0 项"));
+  QCOMPARE(page.selectedResources().size(), 2); // 默认全选
+  QCOMPARE(labelText(&page, "vdbSelectionBadge"), QStringLiteral("已选 2 条"));
+  auto *clearBtn = page.findChild<QPushButton *>("vdbClearSelectionButton");
+  QVERIFY(clearBtn);
+  clearBtn->click();
+  QCOMPARE(page.selectedResources().size(), 0);
+  QCOMPARE(labelText(&page, "vdbSelectionBadge"), QStringLiteral("已选 0 条"));
   table->item(0, 0)->setCheckState(Qt::Checked);
-  table->item(1, 0)->setCheckState(Qt::Checked);
 
   const auto selected = page.selectedResources();
-  QCOMPARE(selected.size(), 2);
+  QCOMPARE(selected.size(), 1);
   QCOMPARE(selected[0].resourceId, QStringLiteral("r1"));
-  QCOMPARE(selected[1].resourceId, QStringLiteral("r2"));
-  QCOMPARE(labelText(&page, "vdbSelectionBadge"), QStringLiteral("已选 2 项"));
+  QCOMPARE(labelText(&page, "vdbSelectionBadge"), QStringLiteral("已选 1 条"));
 }
 
 void TestVdbPanel::statusColumnComesFromTransfers() {
@@ -279,15 +292,14 @@ void TestVdbPanel::datasetTreeMarksUnsupportedAndUnauthorizedTypes() {
   page.setCatalog(catalog());
   auto *tree = page.findChild<QTreeWidget *>("vdbDatasetTree");
   QVERIFY(tree);
-  auto *supported = datasetItem(tree, "VDB_1");
-  auto *unsupported = datasetItem(tree, "VDB_9999");
-  auto *unauthorized = datasetItem(tree, "VDB_4");
-  QVERIFY(supported && unsupported && unauthorized);
-  QVERIFY(supported->flags() & Qt::ItemIsUserCheckable);
-  QVERIFY(!(unsupported->flags() & Qt::ItemIsUserCheckable));
-  QVERIFY(!(unauthorized->flags() & Qt::ItemIsUserCheckable));
-  QVERIFY(unsupported->toolTip(0).contains(QStringLiteral("本期暂不支持")));
-  QVERIFY(unauthorized->toolTip(0).contains(QStringLiteral("平台未授权")));
+  auto *head = datasetItem(tree, "VDB_1");
+  auto *strat = datasetItem(tree, "VDB_3");
+  auto *other = datasetItem(tree, "VDB_9999");
+  QVERIFY(head && strat && other);
+  QVERIFY(head->flags() & Qt::ItemIsUserCheckable);
+  QVERIFY(strat->flags() & Qt::ItemIsUserCheckable);
+  QCOMPARE(head->toolTip(0), QStringLiteral("VDB_1"));
+  QCOMPARE(other->parent()->text(0), QStringLiteral("其他数据"));
 }
 
 void TestVdbPanel::targetCrsFollowsProjectGeoreference() {

@@ -103,6 +103,8 @@ public:
   QMap<QString, QVariantMap> capturedMappings; // 攥住交给导入器的表映射（井头表的坐标系）
   QByteArray logBytes;       // 给测井文件换个内容（LAS 头里的井名等）；空 = 夹具默认的那份
   QSet<QString> logResources{QStringLiteral("r5")}; // 哪些资源的文件是 LAS，其余写一段占位内容
+  QString lastRequestedCrs;
+  QMap<QString, QString> lastRequestedCrsByType;
   QVector<VdbChoice> relatedSoftware{{"rec-1", "REC", "目标软件"}}; // 可直发的目标软件（假平台给的）
   QStringList receivers{"zhang.san", "li.si"};                      // 接收人用户名
   VdbError relatedSoftwareError, receiversError;
@@ -148,6 +150,16 @@ protected:
     for (const auto &id : ids) out->append({id, "log:" + id});
     return {};
   }
+  VdbError requestDownloadWithCrs(VdbGateway &gateway, const QString &bot, const QString &typeId,
+                                  const QVector<VdbResource> &resources, const QString &crs,
+                                  QVector<VdbDownloadLog> *out) override {
+    lastRequestedCrsByType.insert(typeId, crs);
+    if (!crs.isEmpty()) lastRequestedCrs = crs;
+    QStringList ids;
+    ids.reserve(resources.size());
+    for (const auto &r : resources) ids.append(r.resourceId);
+    return requestDownload(gateway, bot, typeId, ids, out);
+  }
   VdbError statuses(VdbGateway &, const QStringList &logs, QVector<VdbExchangeStatus> *out) override {
     if (statusError.has()) return statusError;
     for (const auto &log : logs) {
@@ -186,6 +198,22 @@ protected:
     snapshot->loginName = "tester";
     return catalogError;
   }
+  VdbError catalogPackages(VdbGateway &, int, int, const QString &, const QString &,
+                           QVector<VdbPackage> *out, qint64 *total) override {
+    out->clear();
+    if (total) *total = 0;
+    return {};
+  }
+  VdbError catalogProjects(VdbGateway &, int, int, const QString &,
+                           QVector<VdbProject> *out, qint64 *total) override {
+    out->clear();
+    if (total) *total = 0;
+    return {};
+  }
+  VdbError catalogWorkAreas(VdbGateway &, const QString &, QVector<VdbChoice> *out) override {
+    out->clear();
+    return {};
+  }
   VdbError catalogDatasets(VdbGateway &, bool upload, const QString &, QVector<VdbDataset> *out) override {
     out->clear();
     VdbDataset download; download.bot = "well";
@@ -209,6 +237,10 @@ protected:
   }
   VdbError catalogReceivers(VdbGateway &, QStringList *out) override {
     *out = receivers;
+    return receiversError;
+  }
+  VdbError catalogDeptTree(VdbGateway &, QVector<VdbDeptNode> *out) override {
+    out->clear();
     return receiversError;
   }
   void importFiles(PaleoTask *task, const QStringList &paths, const QMap<QString, QString> &overrides,

@@ -3,6 +3,8 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <string>
 #include <string_view>
@@ -13,6 +15,7 @@
 #include "paleo_data/vdb_field_catalog.h"
 #include "paleo_data/vdb_transport.h"
 #include "vdbsettings.h"
+#include "vdbwirequery.h"
 
 namespace paleo::vdb {
 namespace engine = paleo::data::vdb;
@@ -102,7 +105,8 @@ std::vector<std::string> toWireList(const QStringList &items) {
 QVector<VdbChoice> toChoices(const std::vector<engine::SoftwareInfo> &items) {
   QVector<VdbChoice> rows;
   rows.reserve(int(items.size()));
-  for (const auto &item : items) rows.append({fromWire(item.id), fromWire(item.code), fromWire(item.name)});
+  for (const auto &item : items)
+    rows.append({fromWire(item.id), fromWire(item.code), fromWire(item.name), fromWire(item.version)});
   return rows;
 }
 
@@ -145,6 +149,7 @@ struct VdbGateway::Impl {
   VdbConnectionSettings settings;
   QString transportKey; // 现有连接按哪份连接设置建的（connectionKey）；和当前设置不一致就重建
   std::unique_ptr<engine::Transport> transport;
+  VdbWireQuery wireQuery;
   std::function<bool()> cancelled;
   bool cancelStale = false; // 连接上的取消回调还没跟上 cancelled
   bool busy = false;        // 有一次调用正在进行
@@ -152,10 +157,14 @@ struct VdbGateway::Impl {
   // 每次调用开头把连接对齐到当前设置：调用进行中改掉的东西到这里才生效（约定见 vdbgateway.h）。
   // 失败不抛异常，原因直接返回；下次调用会重新校验、重建。
   VdbError rebuild() {
+    wireQuery.applySettings(settings);
     if (transport) {
-      if (transportKey != connectionKey(settings)) transport.reset();
-      else if (cancelStale) {
+      if (transportKey != connectionKey(settings)) {
+        transport.reset();
+        wireQuery.clearSession();
+      } else if (cancelStale) {
         transport->setCancelCheck(cancelled);
+        wireQuery.setCancelCheck(cancelled);
         cancelStale = false;
       }
     }
@@ -165,6 +174,7 @@ struct VdbGateway::Impl {
     try {
       auto fresh = std::make_unique<engine::Transport>(wireSettings(settings));
       fresh->setCancelCheck(cancelled);
+      wireQuery.setCancelCheck(cancelled);
       cancelStale = false;
       transportKey = connectionKey(settings);
       transport = std::move(fresh);
@@ -195,6 +205,14 @@ struct VdbGateway::Impl {
       return translate(error);
     }
   }
+
+  template <class Operation> VdbError guardedWire(Operation &&operation) {
+    if (busy) return busyError();
+    const auto error = rebuild();
+    if (error.has()) return error;
+    const InCall inCall(busy);
+    return operation(wireQuery);
+  }
 };
 
 VdbGateway::VdbGateway() : impl(std::make_unique<Impl>()) {}
@@ -210,7 +228,10 @@ const VdbConnectionSettings &VdbGateway::settings() const { return impl->setting
 void VdbGateway::setCancelCheck(const std::function<bool()> &cancelled) {
   impl->cancelled = cancelled;
   if (impl->busy) impl->cancelStale = true; // 引擎正在用它，下一次调用开头再换
-  else if (impl->transport) impl->transport->setCancelCheck(cancelled);
+  else {
+    if (impl->transport) impl->transport->setCancelCheck(cancelled);
+    impl->wireQuery.setCancelCheck(cancelled);
+  }
 }
 
 VdbError VdbGateway::authenticate() {
@@ -234,8 +255,12 @@ VdbError VdbGateway::localUser(QString *loginName) {
 }
 
 VdbError VdbGateway::workAreas(int current, int size, QVector<VdbChoice> *out, qint64 *total) {
+  return workAreas(current, size, QString(), out, total);
+}
+
+VdbError VdbGateway::workAreas(int current, int size, const QString &keyword, QVector<VdbChoice> *out, qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
-    const auto page = transport.workAreas(current, size);
+    const auto page = transport.workAreas(current, size, toWire(keyword));
     if (total) *total = page.total;
     QVector<VdbChoice> rows;
     rows.reserve(int(page.records.size()));
@@ -247,8 +272,13 @@ VdbError VdbGateway::workAreas(int current, int size, QVector<VdbChoice> *out, q
 
 VdbError VdbGateway::projects(int current, int size, const QString &name, QVector<VdbProject> *out,
                               qint64 *total) {
+  return projects(current, size, name, QString(), out, total);
+}
+
+VdbError VdbGateway::projects(int current, int size, const QString &name, const QString &userName,
+                              QVector<VdbProject> *out, qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
-    const auto page = transport.projects(current, size, toWire(name), {});
+    const auto page = transport.projects(current, size, toWire(name), toWire(userName));
     if (total) *total = page.total;
     QVector<VdbProject> rows;
     rows.reserve(int(page.records.size()));
@@ -260,14 +290,22 @@ VdbError VdbGateway::projects(int current, int size, const QString &name, QVecto
 
 VdbError VdbGateway::packages(int current, int size, const QString &software, QVector<VdbChoice> *out,
                               qint64 *total) {
-  return impl->guarded([&](engine::Transport &transport) {
-    const auto page = transport.packages(current, size, toWire(software));
-    if (total) *total = page.total;
+  QVector<VdbPackage> full;
+  const VdbError error = packages(current, size, software, QString(), &full, total);
+  if (error.has()) return error;
+  if (out) {
     QVector<VdbChoice> rows;
-    rows.reserve(int(page.records.size()));
-    for (const auto &record : page.records)
-      rows.append({fromWire(record.id), QString(), fromWire(record.name)});
-    if (out) *out = rows;
+    rows.reserve(full.size());
+    for (const auto &pkg : full) rows.append({pkg.id, pkg.software, pkg.packageName, pkg.softwareVersion});
+    *out = std::move(rows);
+  }
+  return {};
+}
+
+VdbError VdbGateway::packages(int current, int size, const QString &software, const QString &creator,
+                              QVector<VdbPackage> *out, qint64 *total) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.packages(current, size, software, creator, out, total);
   });
 }
 
@@ -292,10 +330,21 @@ VdbError VdbGateway::receivers(QStringList *out) {
   });
 }
 
+VdbError VdbGateway::deptTree(QVector<VdbDeptNode> *out) {
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.deptTree(out);
+  });
+}
+
 VdbError VdbGateway::objects(const QString &bot, int current, int size, const QString &projectId,
                              QVector<VdbChoice> *out, qint64 *total) {
+  return objects(bot, current, size, projectId, QString(), out, total);
+}
+
+VdbError VdbGateway::objects(const QString &bot, int current, int size, const QString &projectId,
+                             const QString &keyword, QVector<VdbChoice> *out, qint64 *total) {
   return impl->guarded([&](engine::Transport &transport) {
-    const auto page = transport.objects(toWire(bot), current, size, toWire(projectId), {});
+    const auto page = transport.objects(toWire(bot), current, size, toWire(projectId), toWire(keyword));
     if (total) *total = page.total;
     QVector<VdbChoice> rows;
     rows.reserve(int(page.records.size()));
@@ -317,21 +366,43 @@ VdbError VdbGateway::coordinateSystems(bool byCode, int current, int size, const
 }
 
 VdbError VdbGateway::datasets(bool upload, const QString &packageId, QVector<VdbDataset> *out) {
+  return datasets(upload, packageId, QString(), out);
+}
+
+VdbError VdbGateway::datasets(bool upload, const QString &packageId, const QString &relatedSoftwareId,
+                              QVector<VdbDataset> *out) {
   return impl->guarded([&](engine::Transport &transport) {
-    const auto listed = transport.datasets(upload, toWire(packageId), {});
+    const auto listed = transport.datasets(upload, toWire(packageId), toWire(relatedSoftwareId));
     QVector<VdbDataset> rows;
     for (const auto &dataset : listed) {
-      // 一个数据集可以带多个 bot 的元数据：每个 bot 一行；没有元数据的给一行空字段。
+      QStringList botKeys;
+      if (!dataset.botPtsJson.empty()) {
+        const auto doc = QJsonDocument::fromJson(QByteArray::fromStdString(dataset.botPtsJson));
+        if (doc.isObject()) botKeys = doc.object().keys();
+      }
+      const QString typeId = fromWire(dataset.typeId);
+      const QString typeCode = fromWire(dataset.typeCode);
+      const QString typeName = fromWire(dataset.typeName);
+      const QString typePath = fromWire(dataset.typePath);
+      // 一个数据集可以带多个 bot 的元数据：每个 bot 一行；没有元数据时按 botPts 键展开，都没有则给空 bot 行。
       if (dataset.metadata.empty()) {
-        rows.append({fromWire(dataset.typeId), fromWire(dataset.typeCode), fromWire(dataset.typeName), QString(), {}});
+        if (botKeys.isEmpty()) {
+          rows.append({typeId, typeCode, typeName, QString(), {}, typePath, dataset.structured, {}});
+        } else {
+          for (const QString &botKey : botKeys)
+            rows.append({typeId, typeCode, typeName, botKey, {}, typePath, dataset.structured, botKeys});
+        }
         continue;
       }
       for (const auto &metadata : dataset.metadata) {
         VdbDataset row;
-        row.typeId = fromWire(dataset.typeId);
-        row.typeCode = fromWire(dataset.typeCode);
-        row.typeName = fromWire(dataset.typeName);
+        row.typeId = typeId;
+        row.typeCode = typeCode;
+        row.typeName = typeName;
         row.bot = fromWire(metadata.bot);
+        row.typePath = typePath;
+        row.structured = dataset.structured;
+        row.bots = botKeys.isEmpty() ? (row.bot.isEmpty() ? QStringList{} : QStringList{row.bot}) : botKeys;
         for (const auto &field : metadata.fields)
           row.metadata.append({fromWire(field.code), fromWire(field.name), fromWire(field.type),
                                fromWire(field.valueJson), field.required});
@@ -343,37 +414,31 @@ VdbError VdbGateway::datasets(bool upload, const QString &packageId, QVector<Vdb
 }
 
 VdbError VdbGateway::resources(const VdbResourceQuery &query, QVector<VdbResource> *out, qint64 *total) {
-  return impl->guarded([&](engine::Transport &transport) {
-    engine::ResourceQuery wire;
-    wire.bot = toWire(query.bot);
-    wire.projectId = toWire(query.projectId);
-    wire.packageId = toWire(query.packageId);
-    wire.source = toWire(query.source);
-    wire.bos = toWireList(query.bos);
-    wire.resourceName = toWire(query.resourceName);
-    wire.typeIds = toWireList(query.typeIds);
-    wire.current = query.current;
-    wire.size = query.size;
-    const auto page = transport.resources(wire);
-    if (total) *total = page.total;
-    QVector<VdbResource> rows;
-    rows.reserve(int(page.records.size()));
-    for (const auto &record : page.records)
-      rows.append({fromWire(record.resourceId), fromWire(record.typeId), fromWire(record.typeCode),
-                   fromWire(record.dataType), fromWire(record.resourceName), fromWire(record.bo),
-                   fromWire(record.bot), fromWire(record.crs)});
-    if (out) *out = rows;
+  return impl->guardedWire([&](VdbWireQuery &wire) {
+    return wire.resources(query, out, total);
   });
 }
 
 VdbError VdbGateway::requestDownload(const QString &bot, const QString &typeId, const QStringList &resourceIds,
                                      QVector<VdbDownloadLog> *out) {
+  QVector<VdbResource> items;
+  items.reserve(resourceIds.size());
+  for (const QString &id : resourceIds) {
+    VdbResource item;
+    item.resourceId = id;
+    items.append(item);
+  }
+  return requestDownload(bot, typeId, items, QString(), out);
+}
+
+VdbError VdbGateway::requestDownload(const QString &bot, const QString &typeId, const QVector<VdbResource> &resources,
+                                     const QString &crs, QVector<VdbDownloadLog> *out) {
   return impl->guarded([&](engine::Transport &transport) {
-    // 引擎按 DownloadItem 收（resourceId 必填，bo / bot / resourceName 可省）；这里只给 resourceId，
-    // 目标软件在请求顶层的 bot 里。引擎自带的契约测试也是这么调的。
     std::vector<engine::DownloadItem> items;
-    for (const auto &id : resourceIds) items.push_back({toWire(id), {}, {}, {}});
-    const auto logs = transport.requestDownload(toWire(bot), toWire(typeId), items);
+    items.reserve(size_t(resources.size()));
+    for (const auto &r : resources)
+      items.push_back({toWire(r.resourceId), toWire(r.bo), toWire(r.bot), toWire(r.resourceName)});
+    const auto logs = transport.requestDownload(toWire(bot), toWire(typeId), items, toWire(crs));
     QVector<VdbDownloadLog> rows;
     rows.reserve(int(logs.size()));
     for (const auto &log : logs) rows.append({fromWire(log.resourceId), fromWire(log.logId)});

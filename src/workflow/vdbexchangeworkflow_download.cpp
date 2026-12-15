@@ -14,6 +14,8 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QMetaObject>
 #include <QSet>
 #include <QTemporaryDir>
@@ -99,6 +101,36 @@ bool writeFile(const QString &path, const QByteArray &bytes, QString *error) {
   return true;
 }
 
+QString normalizeCrsCode(const QString &crs) {
+  const QString trimmed = crs.trimmed();
+  if (trimmed.isEmpty()) return {};
+  bool digits = true;
+  for (const QChar c : trimmed) {
+    if (!c.isDigit()) { digits = false; break; }
+  }
+  return digits ? QStringLiteral("EPSG:") + trimmed : trimmed;
+}
+
+QString formatPreviewPayload(const QString &typeCode, const QString &path, QString *error) {
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) {
+    if (error) *error = file.errorString();
+    return {};
+  }
+  const QByteArray raw = file.read(256 * 1024);
+  const bool truncated = !file.atEnd();
+  if (typeCode != QLatin1String("VDB_5") && !truncated) {
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(raw, &parseError);
+    if (parseError.error == QJsonParseError::NoError && !doc.isNull())
+      return QString::fromUtf8(doc.toJson(QJsonDocument::Indented));
+  }
+  QString textOut = QString::fromUtf8(raw);
+  if (truncated)
+    textOut += QStringLiteral("\n\n... (preview truncated to 256 KiB)");
+  return textOut;
+}
+
 QString safeStem(const QString &name) {
   QString out;
   for (const QChar c : name) {
@@ -165,8 +197,11 @@ template <class Job> struct DownloadState {
   QMap<QPair<QString, QString>, QStringList> groups;
   QHash<QString, QString> logs;
   QHash<QString, QString> resourceLogs;
+  int succeeded = 0;
+  int failed = 0;
   std::function<void(const QString &, VdbTransferStage, const QString &, const QString &)> publish;
   std::function<void(const QString &, std::function<void(VdbTransferRecord &)>)> update;
+  std::function<void(int, int, int, int, const QString &)> emitProgress;
 };
 
 template <class Job> void failDownload(DownloadState<Job> &state, const VdbResource &resource,
@@ -174,6 +209,7 @@ template <class Job> void failDownload(DownloadState<Job> &state, const VdbResou
   VdbDownloadResult row;
   row.resourceId = resource.resourceId; row.transferId = state.job->transferIds.value(resource.resourceId);
   row.outcome = VdbDownloadOutcome::Failed; row.message = text; row.errorType = type; state.job->results.append(row);
+  ++state.failed;
   state.publish(resource.resourceId, VdbTransferStage::Failed, type, text);
 }
 
@@ -192,13 +228,16 @@ template <class Job> VdbError cancelRemaining(DownloadState<Job> &state) {
 }
 
 template <class Job> void requestConversions(DownloadState<Job> &state,
-    const std::function<VdbError(const QString &, const QString &, const QStringList &, QVector<VdbDownloadLog> *)> &request,
+    const std::function<VdbError(const QString &, const QString &, const QVector<VdbResource> &, QVector<VdbDownloadLog> *)> &request,
     const VdbJobContext &context) {
   for (auto it = state.groups.cbegin(); it != state.groups.cend(); ++it) {
     if (context.cancelled && context.cancelled()) return;
     context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换")), 0, state.job->request.resources.size());
+    QVector<VdbResource> groupResources;
+    groupResources.reserve(it.value().size());
+    for (const auto &id : it.value()) groupResources.append(state.resources.value(id));
     QVector<VdbDownloadLog> requested;
-    const auto error = request(it.key().second, it.key().first, it.value(), &requested);
+    const auto error = request(it.key().second, it.key().first, groupResources, &requested);
     if (error.has()) {
       for (const auto &id : it.value()) failDownload(state, state.resources.value(id), vdbErrorTypeName(error.kind), error.message);
       continue;
@@ -221,13 +260,16 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
     const QString log = state.resourceLogs.value(resource.resourceId);
     if (!log.isEmpty()) pending.append(log);
   }
-  QElapsedTimer clock; clock.start(); int delayMs = 1000; int completed = 0;
+  const int total = state.job->request.resources.size();
+  QElapsedTimer clock; clock.start(); int delayMs = 1000; int completed = state.failed;
+  if (state.emitProgress) state.emitProgress(completed, total, state.succeeded, state.failed, {});
   while (!pending.isEmpty()) {
     if (context.cancelled && context.cancelled()) return;
     if (!vdbWaitFor(context.cancelled, delayMs)) return;
     if (clock.elapsed() > 30 * 60 * 1000) {
       for (const auto &log : pending) failDownload(state, state.resources.value(state.logs.value(log)),
                                                    "Limit", text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换超时")));
+      if (state.emitProgress) state.emitProgress(total, total, state.succeeded, state.failed, {});
       return;
     }
     QVector<VdbExchangeStatus> statuses;
@@ -235,6 +277,7 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
     if (error.has()) {
       for (const auto &log : pending) failDownload(state, state.resources.value(state.logs.value(log)),
                                                    vdbErrorTypeName(error.kind), error.message);
+      if (state.emitProgress) state.emitProgress(total, total, state.succeeded, state.failed, {});
       return;
     }
     QHash<QString, VdbExchangeStatus> byLog;
@@ -244,7 +287,9 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
       if (!byLog.contains(log)) { waiting.append(log); continue; }
       const auto status = byLog.value(log); const auto resource = state.resources.value(status.resourceId);
       if (status.state == VdbExchangeState::Fail) {
-        failDownload(state, resource, status.errorType, status.errorMessage); ++completed; continue;
+        failDownload(state, resource, status.errorType, status.errorMessage); ++completed;
+        if (state.emitProgress) state.emitProgress(completed, total, state.succeeded, state.failed, resource.resourceName);
+        continue;
       }
       if (status.state != VdbExchangeState::Success) { waiting.append(log); continue; }
       const QString stem = QString::number(state.positions.value(resource.resourceId)) + "-" + safeStem(resource.resourceName);
@@ -256,16 +301,20 @@ template <class Job> void pollConversions(DownloadState<Job> &state,
       if (!fetchAndStage(resource, status.fileId, rawPath, tablePath, resource.crs,
                          state.job->request.crs, context, ops, &staged, &errorType, &errorText)) {
         if (errorType == "Cancelled") return;
-        failDownload(state, resource, errorType, errorText); ++completed; continue;
+        failDownload(state, resource, errorType, errorText); ++completed;
+        if (state.emitProgress) state.emitProgress(completed, total, state.succeeded, state.failed, resource.resourceName);
+        continue;
       }
       staged.transferId = state.job->transferIds.value(resource.resourceId); state.job->staged.append(staged);
+      ++state.succeeded;
       state.update(resource.resourceId, [status, staged](VdbTransferRecord &record) {
         record.fileId = status.fileId; record.sha256 = staged.receipt.sha256;
         record.bytes = staged.receipt.bytes; record.stagingPath = staged.path;
       });
       ++completed;
+      if (state.emitProgress) state.emitProgress(completed, total, state.succeeded, state.failed, resource.resourceName);
     }
-    context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换")), completed, state.job->request.resources.size());
+    context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "转换")), completed, total);
     pending = waiting; delayMs = qMin(delayMs * 2, 30000);
   }
 }
@@ -306,10 +355,24 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
         self->m_store->update(transferId, change);
     }, Qt::QueuedConnection);
   };
-  auto request = [alive, &gateway](const QString &bot, const QString &type, const QStringList &ids,
-                                  QVector<VdbDownloadLog> *out) {
+  state.emitProgress = [alive, job, generation](int completed, int total, int succeeded, int failed,
+                                              const QString &detail) {
+    if (!alive) return;
+    QMetaObject::invokeMethod(alive.data(), [self = alive, job, generation, completed, total, succeeded, failed, detail] {
+      if (!self || self->m_projectGeneration != generation || self->m_destroying) return;
+      const qint64 jobId = self->m_jobs.key(job, 0);
+      emit self->downloadProgress(jobId, completed, total, succeeded, failed, detail);
+    }, Qt::QueuedConnection);
+  };
+  const QString requestedCrs = normalizeCrsCode(job->request.crs);
+  auto request = [alive, &gateway, requestedCrs](const QString &bot, const QString &type,
+                                                 const QVector<VdbResource> &groupResources,
+                                                 QVector<VdbDownloadLog> *out) {
     if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
-    return alive->requestDownload(gateway, bot, type, ids, out);
+    QString effectiveCrs;
+    if (!groupResources.isEmpty() && groupResources.first().typeCode == QLatin1String("VDB_1"))
+      effectiveCrs = requestedCrs;
+    return alive->requestDownloadWithCrs(gateway, bot, type, groupResources, effectiveCrs, out);
   };
   FetchOps ops{[alive, &gateway](const QString &file, const QString &path, VdbDownloadReceipt *receipt) {
                  if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
@@ -329,6 +392,123 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
   return {};
 }
 
+qint64 VdbExchangeWorkflow::previewDownloads(
+    const VdbDownloadRequest &request,
+    const std::function<void(const QVector<VdbPreviewFile> &, const VdbError &)> &done) {
+  if (request.resources.isEmpty()) {
+    if (done) {
+      QMetaObject::invokeMethod(this, [done] {
+        done({}, VdbError{VdbErrorKind::InvalidInput, tr("请先选择要预览的数据")});
+      }, Qt::QueuedConnection);
+    }
+    return 0;
+  }
+  const auto files = std::make_shared<QVector<VdbPreviewFile>>();
+  const auto alive = QPointer<VdbExchangeWorkflow>(this);
+  const auto settings = m_settings;
+  const QString reqCrs = normalizeCrsCode(request.crs);
+  return postTrackedJob(VdbLane::Interactive,
+      [alive, settings, request, reqCrs, files](VdbGateway &gateway, const VdbJobContext &context) {
+        if (!alive) return VdbError{VdbErrorKind::Cancelled, QStringLiteral("VDB workflow is closed")};
+        gateway.applySettings(settings);
+        QTemporaryDir tempDir;
+        if (!tempDir.isValid())
+          return VdbError{VdbErrorKind::LocalFile, tempDir.errorString()};
 
+        QHash<QString, VdbResource> byId;
+        QMap<QPair<QString, QString>, QVector<VdbResource>> groups;
+        for (const auto &res : request.resources) {
+          byId.insert(res.resourceId, res);
+          groups[{res.typeId, res.bot}].append(res);
+        }
+        QHash<QString, VdbPreviewFile> results;
+        QHash<QString, QString> logToRes;
+        QStringList pending;
+        for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
+          if (context.cancelled && context.cancelled())
+            return VdbError{VdbErrorKind::Cancelled, tr("已取消")};
+          QVector<VdbDownloadLog> logs;
+          const QString groupCrs = (!it.value().isEmpty() && it.value().first().typeCode == QLatin1String("VDB_1"))
+                                       ? reqCrs : QString();
+          const VdbError err = alive->requestDownloadWithCrs(
+              gateway, it.key().second, it.key().first, it.value(), groupCrs, &logs);
+          if (err.has()) {
+            for (const auto &res : it.value())
+              results.insert(res.resourceId, VdbPreviewFile{res.resourceId, res.resourceName, res.resourceName, {}, err.message, false});
+            continue;
+          }
+          for (const auto &log : logs) {
+            logToRes.insert(log.logId, log.resourceId);
+            pending.append(log.logId);
+          }
+        }
+        QElapsedTimer clock; clock.start();
+        int delayMs = 500;
+        while (!pending.isEmpty()) {
+          if (context.cancelled && context.cancelled())
+            return VdbError{VdbErrorKind::Cancelled, tr("已取消")};
+          if (clock.elapsed() > 5 * 60 * 1000) {
+            for (const auto &logId : pending) {
+              const auto res = byId.value(logToRes.value(logId));
+              results.insert(res.resourceId, VdbPreviewFile{res.resourceId, res.resourceName, res.resourceName, {}, tr("预览转换超时"), false});
+            }
+            break;
+          }
+          QVector<VdbExchangeStatus> stList;
+          const VdbError err = alive->statuses(gateway, pending, &stList);
+          if (err.has()) {
+            for (const auto &logId : pending) {
+              const auto res = byId.value(logToRes.value(logId));
+              results.insert(res.resourceId, VdbPreviewFile{res.resourceId, res.resourceName, res.resourceName, {}, err.message, false});
+            }
+            break;
+          }
+          QHash<QString, VdbExchangeStatus> byLog;
+          for (const auto &st : stList) byLog.insert(st.logId, st);
+          QStringList nextPending;
+          for (const auto &logId : pending) {
+            if (!byLog.contains(logId)) { nextPending.append(logId); continue; }
+            const auto st = byLog.value(logId);
+            const auto res = byId.value(st.resourceId.isEmpty() ? logToRes.value(logId) : st.resourceId);
+            if (st.state == VdbExchangeState::Fail) {
+              results.insert(res.resourceId, VdbPreviewFile{res.resourceId, res.resourceName, res.resourceName, {}, st.errorMessage, false});
+              continue;
+            }
+            if (st.state != VdbExchangeState::Success) {
+              nextPending.append(logId);
+              continue;
+            }
+            const QString ext = res.typeCode == QLatin1String("VDB_5")
+                ? (QFileInfo(res.resourceName).suffix().isEmpty() ? QStringLiteral("las") : QFileInfo(res.resourceName).suffix())
+                : QStringLiteral("json");
+            const QString fileName = safeStem(res.resourceName) + QLatin1Char('.') + ext;
+            const QString rawPath = tempDir.filePath(QString::number(results.size()) + QLatin1Char('-') + fileName);
+            VdbDownloadReceipt receipt;
+            const VdbError dlErr = alive->download(gateway, st.fileId, rawPath, &receipt);
+            if (dlErr.has()) {
+              results.insert(res.resourceId, VdbPreviewFile{res.resourceId, res.resourceName, fileName, {}, dlErr.message, false});
+              continue;
+            }
+            QString readErr;
+            const QString content = formatPreviewPayload(res.typeCode, rawPath, &readErr);
+            results.insert(res.resourceId, VdbPreviewFile{res.resourceId, res.resourceName, fileName, content, readErr, readErr.isEmpty()});
+          }
+          pending = nextPending;
+          if (!pending.isEmpty() && !vdbWaitFor(context.cancelled, delayMs))
+            return VdbError{VdbErrorKind::Cancelled, tr("已取消")};
+          delayMs = qMin(delayMs * 2, 5000);
+        }
+        files->reserve(request.resources.size());
+        for (const auto &res : request.resources) {
+          if (results.contains(res.resourceId)) files->append(results.value(res.resourceId));
+          else files->append(VdbPreviewFile{res.resourceId, res.resourceName, res.resourceName, {}, tr("平台未返回预览文件"), false});
+        }
+        return VdbError{};
+      },
+      [this, alive, files, done](const VdbError &error) {
+        if (!alive || !done) return;
+        QMetaObject::invokeMethod(this, [files, error, done] { done(*files, error); }, Qt::QueuedConnection);
+      });
+}
 
 } // namespace paleo::vdb

@@ -1,145 +1,420 @@
 // 层：视图
 #include "vdbuploadpage.h"
-
 #include "../paleotheme.h"
-#include "vdberrortext.h"
+#include "vdbdatasettree.h"
 #include "vdbwidgets.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QEvent>
 #include <QGridLayout>
-#include <QHeaderView>
-#include <QHideEvent>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QResizeEvent>
 #include <QScrollArea>
-#include <QSet>
 #include <QShowEvent>
 #include <QSignalBlocker>
-#include <QStringList>
-#include <QTimer>
+#include <QSizePolicy>
+#include <QSplitter>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
 namespace paleo::vdb {
 namespace {
 
-constexpr int kStackedBelowWidth = 980; // 可用宽度不到这个数：数据集树和清单上下排（同下载页）
-constexpr int kProgressDelayMs = 1000;  // 进度条超过 1 秒才显示
+constexpr int kWideWidth = 720;
 
-// 一期支持上传的五类，左栏按这个次序列。
-constexpr const char *const kUploadDatasets[] = {"VDB_1", "VDB_3", "VDB_4", "VDB_16", "VDB_5"};
-
-bool uploadDataset(const QString &typeCode) {
-  for (const char *code : kUploadDatasets)
-    if (typeCode == QLatin1String(code)) return true;
-  return false;
+QWidget *findScrollViewport(const QWidget *page) {
+  for (QWidget *p = page->parentWidget(); p; p = p->parentWidget())
+    if (auto *area = qobject_cast<QScrollArea *>(p)) return area->viewport();
+  return nullptr;
 }
 
 } // namespace
 
-VdbUploadPage::VdbUploadPage(QWidget *parent) : QWidget(parent) {
+VdbUploadPage::VdbUploadPage(QWidget *parent) : QWidget(parent), m_confirm(vdbModalConfirm(this)) {
   setObjectName(QStringLiteral("vdbUploadPage"));
-  m_confirm = vdbModalConfirm(this);
-  auto *outer = new QVBoxLayout(this);
-  const auto &tokens = PaleoTheme::tokens();
-  outer->setContentsMargins(tokens.spacingMd, tokens.spacingMd, tokens.spacingMd, tokens.spacingMd);
-  outer->setSpacing(tokens.spacingSm);
-  outer->addWidget(buildHeader());
-  m_grid = new QGridLayout;
-  m_grid->setHorizontalSpacing(tokens.spacingMd);
-  m_grid->setVerticalSpacing(tokens.spacingSm);
-  outer->addLayout(m_grid, 1);
-  m_datasetColumn = buildDatasetColumn();
-  m_datasetColumn->setObjectName(QStringLiteral("vdbUploadDatasetColumn"));
-  m_list = buildList();
-  m_list->setObjectName(QStringLiteral("vdbUploadList"));
-  relayout(true);
+  m_rootGrid = new QGridLayout(this);
+  m_rootGrid->setContentsMargins(0, 0, 0, 0);
+  m_rootGrid->setSpacing(PaleoTheme::tokens().spacingSm);
 
-  auto *progressDelay = new QTimer(this);
-  progressDelay->setObjectName(QStringLiteral("vdbUploadProgressDelay"));
-  progressDelay->setSingleShot(true);
-  progressDelay->setInterval(kProgressDelayMs);
-  connect(progressDelay, &QTimer::timeout, this, [this] {
-    if (property("vdbBusy").toBool()) m_progress->show();
-  });
-  setProperty("vdbConnected", false);
-  setProperty("vdbProjectOpen", false);
+  m_rootGrid->addWidget(buildHeader(), 0, 0);
+
+  m_datasetColumn = buildDatasetColumn();
+  m_list = buildList();
+  m_splitter = new QSplitter(Qt::Vertical, this);
+  m_splitter->setChildrenCollapsible(false);
+  m_splitter->addWidget(m_datasetColumn);
+  m_splitter->addWidget(m_list);
+  m_splitter->setStretchFactor(0, 1);
+  m_splitter->setStretchFactor(1, 3);
+  m_rootGrid->addWidget(m_splitter, 1, 0);
+  m_rootGrid->setRowStretch(1, 1);
+
+  reflowHeader(true);
+  reflowActions(true);
   updateDatasetTree();
   updateReceivers();
   updateActions();
 }
 
 QWidget *VdbUploadPage::buildHeader() {
-  auto *header = new QWidget(this);
-  header->setObjectName(QStringLiteral("vdbUploadHeader"));
-  m_headerLayout = new QGridLayout(header);
-  auto *layout = m_headerLayout;
-  layout->setContentsMargins(0, 0, 0, 0);
-  layout->setHorizontalSpacing(PaleoTheme::tokens().spacingSm);
-  layout->setVerticalSpacing(PaleoTheme::tokens().spacingXs);
-  layout->addWidget(new QLabel(tr("接收软件"), header), 0, 0);
-  m_receiverSoftware = new QComboBox(header);
+  auto *box = new QWidget(this);
+  box->setObjectName(QStringLiteral("vdbUploadHeader"));
+  m_headerGrid = new QGridLayout(box);
+  m_headerGrid->setContentsMargins(0, 0, 0, 0);
+  m_headerGrid->setSpacing(PaleoTheme::tokens().spacingXs);
+
+  m_headerSoftwareLbl = new QLabel(tr("接收软件"), box);
+  m_receiverSoftware = new QComboBox(box);
   m_receiverSoftware->setObjectName(QStringLiteral("vdbReceiverSoftware"));
-  m_receiverSoftware->addItem(tr("常规回传"), QString());
-  layout->addWidget(m_receiverSoftware, 0, 1);
-  m_receiversButton = new QPushButton(tr("接收人…"), header);
+  m_receiverSoftware->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_receiverSoftware->setMinimumContentsLength(4);
+  m_receiverSoftware->addItem(tr("常规回传（不直发）"), QString());
+
+  m_headerReceiverLbl = new QLabel(tr("接收用户"), box);
+  m_receiversButton = new QPushButton(tr("未选择"), box);
   m_receiversButton->setObjectName(QStringLiteral("vdbReceiversButton"));
-  m_receiversLabel = new QLabel(header);
-  m_receiversLabel->setObjectName(QStringLiteral("vdbReceiversLabel"));
-  m_receiversLabel->setWordWrap(true);
-  PaleoTheme::applyThemedStyleSheet(m_receiversLabel, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
-  // “接收人…”和它的说明摆在哪一行由 relayout 定：并排时接在接收软件后面，上下排时另起一行。
+  m_receiversButton->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+
+  m_headerCrsLbl = new QLabel(tr("坐标系"), box);
+  m_crsByCode = new QCheckBox(tr("按Code搜索"), box);
+  m_crsByCode->setObjectName(QStringLiteral("vdbUploadCrsByCode"));
+  m_crsKeyword = new QLineEdit(box);
+  m_crsKeyword->setObjectName(QStringLiteral("vdbUploadCrsSearch"));
+  m_crsKeyword->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  m_crsKeyword->setPlaceholderText(tr("坐标系名称或 Code 回车搜索"));
+  m_crsCombo = new QComboBox(box);
+  m_crsCombo->setObjectName(QStringLiteral("vdbUploadCrs"));
+  m_crsCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_crsCombo->setMinimumContentsLength(4);
+
+  m_add = new QPushButton(tr("从项目添加…"), box);
+  m_add->setObjectName(QStringLiteral("vdbAddButton"));
+  m_batchEdit = new QPushButton(tr("批量编辑"), box);
+  m_batchEdit->setObjectName(QStringLiteral("vdbBatchEditButton"));
+
   connect(m_receiverSoftware, &QComboBox::currentIndexChanged, this, [this] {
     updateReceivers();
     updateActions();
+    if (!m_loadingCatalog) emit receiverSoftwareChanged(receiverSoftware());
   });
-  // 页面自己不开对话框：接线层开，结果经 setReceivers 推回来。
-  connect(m_receiversButton, &QPushButton::clicked, this, [this] { emit receiversRequested(m_receivers); });
-  return header;
+  connect(m_receiversButton, &QPushButton::clicked, this, [this] {
+    emit receiversRequested(m_receivers);
+  });
+  connect(m_crsKeyword, &QLineEdit::returnPressed, this, [this] {
+    emit crsSearchRequested(m_crsByCode->isChecked(), m_crsKeyword->text().trimmed());
+  });
+  connect(m_add, &QPushButton::clicked, this, &VdbUploadPage::pickRequested);
+  connect(m_batchEdit, &QPushButton::clicked, this, [this] {
+    const auto rows = checkedRows();
+    if (!rows.isEmpty()) emit batchEditRequested(rows);
+  });
+
+  return box;
+}
+
+void VdbUploadPage::reflowHeader(bool stacked) {
+  if (!m_headerGrid) return;
+  while (QLayoutItem *it = m_headerGrid->takeAt(0)) delete it;
+  for (int c = 0; c < 10; ++c) m_headerGrid->setColumnStretch(c, 0);
+  if (stacked) {
+    m_headerGrid->addWidget(m_headerSoftwareLbl, 0, 0);
+    m_headerGrid->addWidget(m_receiverSoftware, 0, 1);
+    m_headerGrid->addWidget(m_headerReceiverLbl, 1, 0);
+    m_headerGrid->addWidget(m_receiversButton, 1, 1);
+    m_headerGrid->addWidget(m_headerCrsLbl, 2, 0);
+    m_headerGrid->addWidget(m_crsCombo, 2, 1);
+    m_headerGrid->addWidget(m_crsByCode, 3, 0);
+    m_headerGrid->addWidget(m_crsKeyword, 3, 1);
+    m_headerGrid->addWidget(m_add, 4, 0, 1, 2);
+    m_headerGrid->addWidget(m_batchEdit, 5, 0, 1, 2);
+    m_headerGrid->setColumnStretch(1, 1);
+  } else {
+    m_headerGrid->addWidget(m_headerSoftwareLbl, 0, 0);
+    m_headerGrid->addWidget(m_receiverSoftware, 0, 1);
+    m_headerGrid->addWidget(m_headerReceiverLbl, 0, 2);
+    m_headerGrid->addWidget(m_receiversButton, 0, 3);
+    m_headerGrid->addWidget(m_add, 0, 4);
+    m_headerGrid->addWidget(m_batchEdit, 0, 5);
+    m_headerGrid->addWidget(m_headerCrsLbl, 1, 0);
+    m_headerGrid->addWidget(m_crsByCode, 1, 1);
+    m_headerGrid->addWidget(m_crsKeyword, 1, 2, 1, 2);
+    m_headerGrid->addWidget(m_crsCombo, 1, 4, 1, 2);
+    m_headerGrid->setColumnStretch(1, 1);
+    m_headerGrid->setColumnStretch(3, 1);
+  }
 }
 
 QWidget *VdbUploadPage::buildDatasetColumn() {
-  auto *column = new QWidget(this);
-  auto *layout = new QVBoxLayout(column);
+  auto *col = new QWidget(this);
+  col->setObjectName(QStringLiteral("vdbUploadDatasetColumn"));
+  auto *layout = new QVBoxLayout(col);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *title = new QLabel(tr("可上传的数据"), column);
+
+  auto *title = new QLabel(tr("数据集"), col);
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
   layout->addWidget(title);
-  m_datasets = new QTreeWidget(column);
+
+  m_datasets = new QTreeWidget(col);
   m_datasets->setObjectName(QStringLiteral("vdbUploadDatasets"));
-  m_datasets->setHeaderLabels({tr("数据集"), tr("可上传")});
-  m_datasets->setRootIsDecorated(false);
-  m_datasets->header()->setStretchLastSection(false);
-  m_datasets->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-  m_datasets->header()->setSectionResizeMode(1, QHeaderView::Fixed);
-  m_datasets->header()->resizeSection(1, 72);
+  m_datasets->setHeaderHidden(true);
+  m_datasets->setMinimumHeight(140);
   layout->addWidget(m_datasets, 1);
-  return column;
+
+  connect(m_datasets, &QTreeWidget::itemChanged, this, &VdbUploadPage::onDatasetTreeItemChanged);
+  return col;
+}
+
+void VdbUploadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
+  m_loadingCatalog = true;
+  m_directDeliveryError = snapshot.directDeliveryError;
+  setUploadDatasets(snapshot.uploadDatasets);
+  populateCrsCombo(snapshot.coordinateSystems);
+
+  const QString previous = receiverSoftware();
+  {
+    const QSignalBlocker blocker(m_receiverSoftware);
+    m_receiverSoftware->clear();
+    m_receiverSoftware->addItem(tr("常规回传（不直发）"), QString());
+    for (const VdbChoice &sw : snapshot.relatedSoftware) {
+      const QString id = !sw.id.isEmpty() ? sw.id : sw.code;
+      const QString name = sw.name.isEmpty() ? id : sw.name;
+      if (!id.isEmpty()) m_receiverSoftware->addItem(name, id);
+    }
+    const int idx = m_receiverSoftware->findData(previous);
+    m_receiverSoftware->setCurrentIndex(idx >= 0 ? idx : 0);
+  }
+  m_loadingCatalog = false;
+  updateReceivers();
+  updateActions();
+}
+
+void VdbUploadPage::setUploadDatasets(const QVector<VdbDataset> &datasets) {
+  m_uploadDatasets = datasets;
+  m_datasetNames.clear();
+  m_botsByCode.clear();
+  m_authorized.clear();
+  for (const VdbDataset &ds : datasets) {
+    if (ds.typeCode.isEmpty()) continue;
+    if (!m_datasetNames.contains(ds.typeCode))
+      m_datasetNames.insert(ds.typeCode, vdbDatasetDisplayName(ds));
+    if (!m_authorized.contains(ds.typeCode)) m_authorized.append(ds.typeCode);
+    auto &bots = m_botsByCode[ds.typeCode];
+    if (!ds.bot.isEmpty() && !bots.contains(ds.bot)) bots.append(ds.bot);
+    for (const QString &b : ds.bots)
+      if (!b.isEmpty() && !bots.contains(b)) bots.append(b);
+  }
+  updateDatasetTree();
+  updateActions();
+}
+
+void VdbUploadPage::updateDatasetTree() {
+  m_syncingTree = true;
+  const QStringList wasChecked = checkedVdbDatasetCodes(m_datasets);
+  populateVdbDatasetTree(m_datasets, m_uploadDatasets, false);
+  const QSet<QString> checkedSet(wasChecked.cbegin(), wasChecked.cend());
+  for (int i = 0; i < m_datasets->topLevelItemCount(); ++i) {
+    auto *cat = m_datasets->topLevelItem(i);
+    for (int j = 0; j < cat->childCount(); ++j) {
+      auto *leaf = cat->child(j);
+      const QString code = leaf->data(0, kDatasetCodeRole).toString();
+      if (checkedSet.contains(code)) leaf->setCheckState(0, Qt::Checked);
+    }
+  }
+  m_syncingTree = false;
+}
+
+void VdbUploadPage::setUploadable(const QVector<VdbUploadable> &uploadable, const QString &error) {
+  m_uploadable = uploadable;
+  m_uploadableError = error;
+  updateActions();
+}
+
+void VdbUploadPage::setLocalUploadable(const VdbExchangeWorkflow::UploadPreparation &prep) {
+  m_localPool = prep.items;
+  const QStringList checkedCodes = checkedVdbDatasetCodes(m_datasets);
+  for (const QString &code : checkedCodes) syncDatasetRows(code, true);
+}
+
+void VdbUploadPage::onDatasetTreeItemChanged(QTreeWidgetItem *item, int column) {
+  if (m_syncingTree || !item || column != 0) return;
+  const QString code = item->data(0, kDatasetCodeRole).toString();
+  if (code.isEmpty()) return;
+  syncDatasetRows(code, item->checkState(0) == Qt::Checked);
+}
+
+void VdbUploadPage::syncDatasetRows(const QString &typeCode, bool checked) {
+  if (typeCode.isEmpty()) return;
+  QVector<VdbUploadEntry> next = m_items;
+  QVector<bool> nextChecked = m_checked;
+  QStringList nextStatuses = m_runStatuses;
+  QVector<int> nextOutcomes = m_runOutcomes;
+
+  if (!checked) {
+    for (int i = next.size() - 1; i >= 0; --i) {
+      if (next.at(i).dataset == typeCode) {
+        next.removeAt(i);
+        if (i < nextChecked.size()) nextChecked.removeAt(i);
+        if (i < nextStatuses.size()) nextStatuses.removeAt(i);
+        if (i < nextOutcomes.size()) nextOutcomes.removeAt(i);
+      }
+    }
+  } else {
+    QSet<QString> existing;
+    for (const auto &it : next)
+      existing.insert(recordKey(it.wellId, it.dataset, it.versionId));
+    const QString crs = selectedCrs();
+    for (VdbUploadEntry entry : m_localPool) {
+      if (entry.dataset != typeCode) continue;
+      const QString key = recordKey(entry.wellId, entry.dataset, entry.versionId);
+      if (existing.contains(key)) continue;
+      existing.insert(key);
+      if (entry.dataset == QLatin1String("VDB_1") && entry.crs.isEmpty() && !crs.isEmpty())
+        entry.crs = crs;
+      next.append(entry);
+      nextChecked.append(true);
+      nextStatuses.append(QString());
+      nextOutcomes.append(-1);
+    }
+  }
+  m_items = std::move(next);
+  m_checked = std::move(nextChecked);
+  m_runStatuses = std::move(nextStatuses);
+  m_runOutcomes = std::move(nextOutcomes);
+  rebuildRows();
+  emit itemsChanged(m_items);
+}
+
+void VdbUploadPage::populateCrsCombo(const QVector<VdbCrs> &systems) {
+  if (!m_crsCombo) return;
+  m_crsSystems = systems;
+  const QString previous = m_crsCombo->currentData().toString();
+  const QSignalBlocker blocker(m_crsCombo);
+  m_crsCombo->clear();
+  if (m_hasGeoreference && !m_projectCrs.isEmpty())
+    m_crsCombo->addItem(tr("工程坐标系 (%1)").arg(m_projectCrs), vdbNormalizeCrsCode(m_projectCrs));
+  else
+    m_crsCombo->addItem(tr("沿用数据来源坐标系"), QString());
+  for (const VdbCrs &crs : systems) {
+    const QString code = vdbNormalizeCrsCode(crs.code);
+    if (!code.isEmpty() && m_crsCombo->findData(code) < 0)
+      m_crsCombo->addItem(vdbFormatCrsChoice(crs), code);
+  }
+  if (!previous.isEmpty()) {
+    const int idx = m_crsCombo->findData(previous);
+    if (idx >= 0) m_crsCombo->setCurrentIndex(idx);
+  }
+}
+
+void VdbUploadPage::setCoordinateSystems(const QVector<VdbCrs> &systems) {
+  populateCrsCombo(systems);
+}
+
+void VdbUploadPage::setReceivers(const QStringList &userNames) {
+  setReceivers(userNames, userNames);
+}
+
+void VdbUploadPage::setReceivers(const QStringList &userNames, const QStringList &displayNames) {
+  m_receivers = userNames;
+  m_receiverDisplayNames = displayNames;
+  updateReceivers();
+  updateActions();
+}
+
+void VdbUploadPage::updateReceivers() {
+  if (!m_receiversButton) return;
+  if (m_directDeliveryError.has()) {
+    m_receiversButton->setText(tr("直发名单不可用"));
+    m_receiversButton->setToolTip(m_directDeliveryError.message);
+    m_receiversButton->setEnabled(false);
+    return;
+  }
+  m_receiversButton->setToolTip(QString());
+  m_receiversButton->setEnabled(m_connected && !m_busy);
+  if (m_receivers.isEmpty()) {
+    m_receiversButton->setText(tr("未选择"));
+  } else {
+    const QStringList &labels = m_receiverDisplayNames.isEmpty() ? m_receivers : m_receiverDisplayNames;
+    m_receiversButton->setText(labels.size() <= 2
+                                   ? labels.join(QStringLiteral("、"))
+                                   : tr("已选 %1 人").arg(labels.size()));
+    m_receiversButton->setToolTip(labels.join(QStringLiteral("\n")));
+  }
+}
+
+void VdbUploadPage::setConnected(bool connected) {
+  m_connected = connected;
+  updateReceivers();
+  updateActions();
+}
+
+void VdbUploadPage::setProjectOpen(bool open, bool hasGeoreference, const QString &projectCrs) {
+  m_projectOpen = open;
+  m_hasGeoreference = hasGeoreference;
+  m_projectCrs = projectCrs;
+  populateCrsCombo(m_crsSystems);
+  if (!open) {
+    m_uploadable.clear();
+    m_localPool.clear();
+    m_uploadableError.clear();
+    clearItems();
+  }
+  updateDatasetTree();
+  updateActions();
+}
+
+void VdbUploadPage::setBusy(bool busy) {
+  m_busy = busy;
+  setProperty("vdbBusy", busy);
+  if (m_progress) m_progress->setVisible(busy);
+  if (m_cancel) m_cancel->setEnabled(busy);
+  updateReceivers();
+  updateActions();
+}
+
+void VdbUploadPage::setConfirm(const VdbConfirm &confirm) { m_confirm = confirm; }
+
+QString VdbUploadPage::receiverSoftware() const {
+  return m_receiverSoftware ? m_receiverSoftware->currentData().toString() : QString();
+}
+
+QStringList VdbUploadPage::receivers() const { return m_receivers; }
+
+QString VdbUploadPage::selectedCrs() const {
+  return m_crsCombo ? m_crsCombo->currentData().toString() : QString();
+}
+
+QStringList VdbUploadPage::authorizedBotsFor(const QString &typeCode) const {
+  return m_botsByCode.value(typeCode);
+}
+
+QString VdbUploadPage::recordKey(const QString &wellId, const QString &dataset, const QString &versionId) {
+  return wellId + QLatin1Char('|') + dataset + QLatin1Char('|') + versionId;
+}
+
+bool VdbUploadPage::isStratification(const VdbUploadEntry &item) {
+  return item.dataset == QLatin1String("VDB_3");
 }
 
 void VdbUploadPage::showEvent(QShowEvent *event) {
   QWidget::showEvent(event);
-  // 可用宽度看外层滚动区的可视宽度，没有就看页面栈的宽度（同下载页：并排时页面自己的最小宽度够宽，
-  // 只看自身宽度不会上下排；藏着的页留着上一次的宽度，刚显示时按它判会先并排摆一次）。
-  if (!m_scrollHost)
-    for (QWidget *ancestor = parentWidget(); ancestor; ancestor = ancestor->parentWidget())
-      if (auto *scroll = qobject_cast<QScrollArea *>(ancestor)) {
-        m_scrollHost = scroll->viewport();
-        m_scrollHost->installEventFilter(this);
-        break;
-      }
+  QWidget *host = findScrollViewport(this);
+  if (host && host != m_scrollHost) {
+    if (m_scrollHost) m_scrollHost->removeEventFilter(this);
+    m_scrollHost = host;
+    m_scrollHost->installEventFilter(this);
+  }
   reflow();
 }
 
-// 藏起来之前回到上下排：切到这一页时外层先按它现有的最小尺寸把窗口摆好，之后才轮到 showEvent——带着并排时
-// 的最小宽度进来，窗口会先被撑宽一次，缩不回去。
 void VdbUploadPage::hideEvent(QHideEvent *event) {
   QWidget::hideEvent(event);
-  if (!m_stacked) relayout(true);
+  relayout(true);
 }
 
 void VdbUploadPage::resizeEvent(QResizeEvent *event) {
@@ -153,255 +428,23 @@ bool VdbUploadPage::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void VdbUploadPage::reflow() {
-  const bool stacked = vdbAvailableWidth(this, m_scrollHost) < kStackedBelowWidth;
-  if (stacked == m_stacked) return;
-  relayout(stacked);
+  const int w = vdbAvailableWidth(this, m_scrollHost);
+  if (w <= 0) return;
+  relayout(w < kWideWidth);
 }
 
-// 窄停靠栏只给三百多像素宽，扣掉边距只剩二百多：这时数据集树、清单上下排，页头的“接收人…”另起一行，
-// 表单一项一行；可用宽度够了（中央页签）恢复并排（同下载页，设计 §5.2）。
 void VdbUploadPage::relayout(bool stacked) {
+  if (m_stacked == stacked || !m_splitter) return;
   m_stacked = stacked;
-  m_headerLayout->addWidget(m_receiversButton, stacked ? 1 : 0, stacked ? 1 : 2);
-  m_headerLayout->addWidget(m_receiversLabel, stacked ? 1 : 0, stacked ? 2 : 3);
-  m_headerLayout->setColumnStretch(stacked ? 2 : 3, 1);
-  m_headerLayout->setColumnStretch(stacked ? 3 : 2, 0);
-
-  // 并排时一行三项，“应用到选中行”接在第二行末；上下排时一项一行，按钮单独一行靠右。
-  const int perRow = stacked ? 1 : 3;
-  for (int i = 0; i < m_formLabels.size(); ++i) {
-    const int row = i / perRow, column = i % perRow;
-    m_form->addWidget(m_formLabels.at(i), row, column * 2);
-    m_form->addWidget(m_formWidgets.at(i), row, column * 2 + 1);
-  }
-  m_form->addWidget(m_apply, stacked ? int(m_formLabels.size()) : 1, stacked ? 0 : 4, 1, stacked ? 2 : 4,
-                    Qt::AlignRight | Qt::AlignVCenter);
-  for (int column = 1; column < 6; column += 2) // 输入框所在列吃余量；上下排时只有第 1 列有输入框
-    m_form->setColumnStretch(column, !stacked || column == 1 ? 1 : 0);
-
-  m_grid->removeWidget(m_datasetColumn);
-  m_grid->removeWidget(m_list);
-  for (int row = 0; row < 2; ++row) m_grid->setRowStretch(row, 0);
-  for (int column = 0; column < 2; ++column) m_grid->setColumnStretch(column, 0);
-  if (stacked) {
-    m_grid->addWidget(m_datasetColumn, 0, 0);
-    m_grid->addWidget(m_list, 1, 0);
-    m_grid->setColumnStretch(0, 1);
-    m_grid->setColumnMinimumWidth(0, 0);
-    m_grid->setRowStretch(1, 1); // 余下的高度给清单
-  } else {
-    m_grid->addWidget(m_datasetColumn, 0, 0);
-    m_grid->addWidget(m_list, 0, 1);
-    m_grid->setColumnStretch(0, 1);
-    m_grid->setColumnStretch(1, 3);
-    m_grid->setColumnMinimumWidth(0, 200); // 数据集树只需要放下两列，余量给清单——清单是操作面，占大头
-  }
-  m_grid->invalidate();
-  // 页头、清单里挪了控件、页面这层也变了：各块自己那层布局缓存着最小尺寸，得先作废；再让每一块告诉外层
-  // 自己变了——外层只认这一声，少了哪一声都会按旧的缓存摆窗口（切到这一页时它先于 showEvent 摆）。
-  for (QLayout *block : QList<QLayout *>{m_headerLayout, m_list->layout(), layout()}) {
-    if (!block) continue;
-    block->invalidate();
-    block->parentWidget()->updateGeometry();
-  }
+  m_splitter->setOrientation(stacked ? Qt::Vertical : Qt::Horizontal);
+  reflowHeader(stacked);
+  reflowActions(stacked);
+  if (m_headerGrid) { m_headerGrid->invalidate(); m_headerGrid->activate(); }
+  if (m_actionGrid) { m_actionGrid->invalidate(); m_actionGrid->activate(); }
+  if (m_list && m_list->layout()) { m_list->layout()->invalidate(); m_list->layout()->activate(); }
+  if (m_splitter) m_splitter->updateGeometry();
+  if (m_rootGrid) { m_rootGrid->invalidate(); m_rootGrid->activate(); }
+  updateGeometry();
 }
-
-void VdbUploadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
-  m_datasetNames.clear();
-  m_authorized.clear();
-  for (const VdbDataset &dataset : snapshot.uploadDatasets) {
-    if (dataset.typeCode.isEmpty()) continue;
-    if (!dataset.typeName.isEmpty()) m_datasetNames.insert(dataset.typeCode, dataset.typeName);
-    if (!m_authorized.contains(dataset.typeCode)) m_authorized.append(dataset.typeCode);
-  }
-  m_directDeliveryError = snapshot.directDeliveryError;
-  {
-    const QSignalBlocker blocker(m_receiverSoftware);
-    const QString previous = m_receiverSoftware->currentData().toString();
-    m_receiverSoftware->clear();
-    m_receiverSoftware->addItem(tr("常规回传"), QString());
-    for (const VdbChoice &choice : snapshot.relatedSoftware) {
-      const QString name = choice.name.isEmpty() ? choice.code : choice.name;
-      if (name.isEmpty() || m_receiverSoftware->findData(choice.id) >= 0) continue;
-      m_receiverSoftware->addItem(name, choice.id);
-    }
-    const int index = m_receiverSoftware->findData(previous);
-    m_receiverSoftware->setCurrentIndex(index >= 0 ? index : 0);
-  }
-  // 平台没给名单：下拉框上写明原因，只留常规回传。换了平台，之前选的接收人不作数。
-  m_receiverSoftware->setToolTip(m_directDeliveryError.has() ? vdbErrorText(m_directDeliveryError) : QString());
-  m_receivers.clear();
-  updateDatasetTree();
-  updateReceivers();
-  updateActions();
-}
-
-// 左栏：五类各一行，写着当前工程能传的条数；传不了的原因、没授权、没连接、没工程都写在行的提示里。
-// 平台上传目录里另有、本期不支持的数据集排在后面，置灰。
-void VdbUploadPage::updateDatasetTree() {
-  const bool connected = property("vdbConnected").toBool();
-  const bool projectOpen = property("vdbProjectOpen").toBool();
-  QHash<QString, int> able, unable;
-  QHash<QString, QStringList> reasons;
-  for (const VdbUploadable &row : m_uploadable) {
-    if (row.available) {
-      ++able[row.dataset];
-    } else {
-      ++unable[row.dataset];
-      if (!reasons[row.dataset].contains(row.reason)) reasons[row.dataset].append(row.reason);
-    }
-  }
-  const QSignalBlocker blocker(m_datasets);
-  m_datasets->clear();
-  for (const char *code : kUploadDatasets) {
-    const QString type = QString::fromLatin1(code);
-    auto *item = new QTreeWidgetItem(m_datasets);
-    item->setText(0, m_datasetNames.value(type, vdbUploadDatasetName(type)));
-    item->setText(1, QString::number(able.value(type)));
-    item->setData(0, Qt::UserRole, type);
-    QStringList tips;
-    if (!connected) tips << tr("尚未连接平台");
-    else if (!m_authorized.contains(type)) tips << tr("平台未授权上传");
-    if (!projectOpen) tips << tr("没有打开的工程");
-    else if (!m_uploadableError.isEmpty()) tips << m_uploadableError;
-    tips += reasons.value(type);
-    const QString tip = tips.join(QLatin1Char('\n'));
-    item->setToolTip(0, tip);
-    item->setToolTip(1, tip);
-    item->setDisabled(!connected || !m_authorized.contains(type));
-  }
-  for (auto it = m_datasetNames.cbegin(); it != m_datasetNames.cend(); ++it) {
-    if (uploadDataset(it.key())) continue;
-    auto *item = new QTreeWidgetItem(m_datasets);
-    item->setText(0, it.value());
-    item->setData(0, Qt::UserRole, it.key());
-    item->setToolTip(0, tr("本期暂不支持"));
-    item->setDisabled(true);
-  }
-}
-
-void VdbUploadPage::setUploadable(const QVector<VdbUploadable> &uploadable, const QString &error) {
-  m_uploadable = uploadable;
-  m_uploadableError = error;
-  updateDatasetTree();
-  updateActions();
-}
-
-void VdbUploadPage::updateReceivers() {
-  const bool direct = !receiverSoftware().isEmpty();
-  const bool busy = property("vdbBusy").toBool();
-  m_receiversButton->setEnabled(direct && !busy);
-  m_receiversButton->setToolTip(!direct
-                                    ? tr("只有直发给目标软件才需要选接收人")
-                                    : (busy ? tr("正在传输，请等待当前这一趟结束") : QString()));
-  // 常规回传不带接收人：标签藏起来，提交时也不把之前选过的带出去。
-  const QString text = direct && !m_receivers.isEmpty() ? tr("接收人：%1").arg(m_receivers.join(tr("、"))) : QString();
-  m_receiversLabel->setText(text);
-}
-
-void VdbUploadPage::setReceivers(const QStringList &userNames) {
-  m_receivers = userNames;
-  updateReceivers();
-  updateActions();
-}
-
-void VdbUploadPage::setConnected(bool connected) {
-  setProperty("vdbConnected", connected);
-  updateDatasetTree();
-  updateActions();
-}
-
-void VdbUploadPage::setProjectOpen(bool open) {
-  setProperty("vdbProjectOpen", open);
-  if (!open) { // 上一个工程的清单和说明都不留
-    clearItems();
-    m_summary->clear();
-  }
-  updateDatasetTree();
-  updateActions();
-}
-
-void VdbUploadPage::setBusy(bool busy) {
-  setProperty("vdbBusy", busy);
-  auto *delay = findChild<QTimer *>("vdbUploadProgressDelay");
-  if (!busy) {
-    m_progress->hide();
-    if (delay) delay->stop();
-  } else if (delay) {
-    delay->start();
-  }
-  updateReceivers();
-  updateActions();
-}
-
-void VdbUploadPage::setConfirm(const VdbConfirm &confirm) { m_confirm = confirm; }
-
-void VdbUploadPage::setTransfers(const QVector<VdbTransferRecord> &records) {
-  m_records.clear();
-  for (const VdbTransferRecord &record : records)
-    if (record.direction == VdbDirection::Upload && !record.wellId.isEmpty() && !record.typeCode.isEmpty())
-      m_records.insert(recordKey(record.wellId, record.typeCode, record.versionId), record);
-  rebuildRows();
-  updateActions();
-}
-
-// 一趟结束：清单清空（再提交一次就是另一批资源号，要重来请去传输记录里重试），留一句结果。
-void VdbUploadPage::finishRun(const QVector<VdbUploadResult> &results) {
-  int succeeded = 0, failed = 0, review = 0, waiting = 0;
-  for (const VdbUploadResult &result : results) {
-    switch (result.outcome) {
-    case VdbUploadOutcome::Succeeded: ++succeeded; break;
-    case VdbUploadOutcome::Failed: ++failed; break;
-    case VdbUploadOutcome::NeedsReview: ++review; break;
-    case VdbUploadOutcome::AwaitingResult: ++waiting; break;
-    case VdbUploadOutcome::Cancelled: break;
-    }
-  }
-  QStringList parts;
-  if (succeeded) parts << tr("已上传 %1 项").arg(succeeded);
-  if (failed) parts << tr("失败 %1 项").arg(failed);
-  if (review) parts << tr("%1 项待核对").arg(review);
-  if (waiting) parts << tr("%1 项平台已受理、结果待查询").arg(waiting);
-  QString summary = parts.isEmpty() ? tr("这一趟没有上传任何数据。") : parts.join(tr("，")) + tr("。");
-  if (failed || review || waiting) summary += tr("清单已清空；没完成的在“传输记录”里重试或核对。");
-  clearItems();
-  m_summary->setText(summary);
-  updateActions();
-}
-
-// 点“提交”先问一次（设计 §14 U6）：条数、数据集分布、接收方式。上传不可撤回。
-void VdbUploadPage::confirmAndSubmit() {
-  const QString software = receiverSoftware();
-  QHash<QString, int> counts;
-  QStringList order, others; // 一期支持的五类按左栏的次序排，其余排在后面
-  for (const VdbUploadEntry &item : m_items) {
-    if (++counts[item.dataset] == 1 && !uploadDataset(item.dataset)) others.append(item.dataset);
-  }
-  for (const char *code : kUploadDatasets)
-    if (counts.contains(QLatin1String(code))) order.append(QLatin1String(code));
-  others.sort();
-  order += others;
-  QStringList distribution;
-  for (const QString &code : order)
-    distribution << tr("%1 %2").arg(vdbUploadDatasetName(code)).arg(counts.value(code));
-  QString text = tr("将上传 %1 项：%2。").arg(m_items.size()).arg(distribution.join(tr("、")));
-  text += QLatin1Char('\n');
-  text += software.isEmpty() ? tr("接收方式：常规回传。")
-                             : tr("接收方式：直发给 %1，接收人：%2。")
-                                   .arg(m_receiverSoftware->currentText(), m_receivers.join(tr("、")));
-  text += QLatin1Char('\n') + tr("上传之后不能撤回。");
-  if (!m_confirm || !m_confirm(tr("确认上传到 VDB"), text)) return;
-  emit uploadRequested(m_items, software, software.isEmpty() ? QStringList() : m_receivers);
-}
-
-QVector<VdbUploadEntry> VdbUploadPage::items() const { return m_items; }
-QString VdbUploadPage::receiverSoftware() const { return m_receiverSoftware->currentData().toString(); }
-QStringList VdbUploadPage::receivers() const { return m_receivers; }
-
-QString VdbUploadPage::recordKey(const QString &wellId, const QString &dataset, const QString &versionId) {
-  return wellId + QLatin1Char('|') + dataset + QLatin1Char('|') + versionId;
-}
-
-bool VdbUploadPage::isStratification(const VdbUploadEntry &item) { return item.dataset == QLatin1String("VDB_3"); }
 
 } // namespace paleo::vdb

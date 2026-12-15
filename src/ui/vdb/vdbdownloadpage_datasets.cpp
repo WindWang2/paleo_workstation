@@ -1,15 +1,18 @@
 // 层：视图
 #include "vdbdownloadpage.h"
 #include "../paleotheme.h"
+#include "vdbdatasettree.h"
+#include "vdbwidgets.h"
 
+#include <QCheckBox>
 #include <QComboBox>
-#include <QFormLayout>
+#include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QScopeGuard>
-#include <QSet>
+#include <QPushButton>
 #include <QSignalBlocker>
-#include <QStringList>
+#include <QSizePolicy>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -17,18 +20,6 @@
 namespace paleo::vdb {
 namespace {
 
-// 一期支持下载的五类；其余置灰提示“本期暂不支持”。
-const struct { const char *code; const char *name; } kSupportedDatasets[] = {
-    {"VDB_1", "井头"}, {"VDB_3", "井分层"}, {"VDB_4", "井斜"}, {"VDB_5", "测井"}, {"VDB_16", "时深"}};
-
-bool isSupportedDataset(const QString &code) {
-  for (const auto &entry : kSupportedDatasets)
-    if (code == QLatin1String(entry.code)) return true;
-  return false;
-}
-
-// 下拉的值取哪一项：来源软件取代码（平台查询按 source 过滤），上传记录和工区取标识；对象取名称——
-// 资源列表按对象名称（资源的 bo）匹配 bos，拿平台内部 id 去筛一条都筛不到。首选为空时退到其余两项。
 enum class ChoiceValue { Id, Code, Name };
 
 QString choiceValue(const VdbChoice &choice, ChoiceValue which) {
@@ -37,13 +28,12 @@ QString choiceValue(const VdbChoice &choice, ChoiceValue which) {
                                                         : QStringList{choice.name, choice.code, choice.id};
   for (const QString &value : order)
     if (!value.isEmpty()) return value;
-  return QString();
+  return {};
 }
 
-// 重填下拉，保留原来选中的值。
-void fillChoices(QComboBox *combo, const QString &allText, const QVector<VdbChoice> &choices,
-                  ChoiceValue which) {
+void fillChoices(QComboBox *combo, const QString &allText, const QVector<VdbChoice> &choices, ChoiceValue which) {
   const QVariant previous = combo->currentData();
+  const QSignalBlocker blocker(combo);
   combo->clear();
   combo->addItem(allText, QString());
   for (const VdbChoice &choice : choices) {
@@ -60,191 +50,316 @@ void restoreChoice(QComboBox *combo, const QString &value) {
   if (index >= 0) combo->setCurrentIndex(index);
 }
 
-// 分组的勾选状态跟着它下面可选数据集走；没有可选数据集的分组不可勾。
-void refreshGroupCheck(QTreeWidgetItem *group) {
-  int checkable = 0, checked = 0;
-  for (int i = 0; i < group->childCount(); ++i) {
-    QTreeWidgetItem *child = group->child(i);
-    if (!(child->flags() & Qt::ItemIsUserCheckable)) continue;
-    ++checkable;
-    if (child->checkState(0) == Qt::Checked) ++checked;
-  }
-  group->setFlags(checkable > 0 ? Qt::ItemIsEnabled | Qt::ItemIsUserCheckable : Qt::ItemIsEnabled);
-  group->setCheckState(0, checked == 0 ? Qt::Unchecked
-                                       : (checked == checkable ? Qt::Checked : Qt::PartiallyChecked));
-}
-
 } // namespace
 
-QWidget *VdbDownloadPage::buildFilters() {
-  auto *filters = new QWidget(this);
-  auto *layout = new QVBoxLayout(filters);
+QWidget *VdbDownloadPage::buildDatasetsPane() {
+  auto *pane = new QWidget(this);
+  pane->setObjectName(QStringLiteral("vdbDatasetColumn"));
+  auto *layout = new QVBoxLayout(pane);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *title = new QLabel(tr("筛选"), filters);
+
+  auto *title = new QLabel(tr("数据集导航树"), pane);
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
   layout->addWidget(title);
-  auto *form = new QFormLayout;
-  form->setSpacing(PaleoTheme::tokens().spacingSm);
-  m_source = new QComboBox(filters);
-  m_source->setObjectName(QStringLiteral("vdbSourceFilter"));
-  m_package = new QComboBox(filters);
-  m_package->setObjectName(QStringLiteral("vdbPackageFilter"));
-  m_workArea = new QComboBox(filters);
-  m_workArea->setObjectName(QStringLiteral("vdbWorkAreaFilter"));
-  m_object = new QComboBox(filters);
-  m_object->setObjectName(QStringLiteral("vdbObjectFilter"));
-  form->addRow(tr("来源软件"), m_source);
-  form->addRow(tr("上传记录"), m_package);
-  form->addRow(tr("工区"), m_workArea);
-  form->addRow(tr("对象"), m_object);
-  layout->addLayout(form);
-  m_search = new QLineEdit(filters);
-  m_search->setObjectName(QStringLiteral("vdbSearch"));
-  m_search->setPlaceholderText(tr("输入资源名称关键字"));
-  layout->addWidget(m_search);
-  layout->addStretch(1);
-  m_source->addItem(tr("全部来源"), QString());
-  m_package->addItem(tr("全部上传记录"), QString());
-  m_workArea->addItem(tr("全部工区"), QString());
-  m_object->addItem(tr("全部对象"), QString());
-  return filters;
+
+  m_datasets = new QTreeWidget(pane);
+  m_datasets->setObjectName(QStringLiteral("vdbDatasetTree"));
+  m_datasets->setHeaderHidden(true);
+  m_datasets->setMinimumHeight(60);
+  layout->addWidget(m_datasets, 1);
+
+  connect(m_datasets, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *, int) {
+    refreshBotCombo();
+    requery();
+  });
+
+  return pane;
 }
 
-QWidget *VdbDownloadPage::buildDatasets() {
-  auto *datasets = new QWidget(this);
-  auto *layout = new QVBoxLayout(datasets);
+QWidget *VdbDownloadPage::buildFiltersBar() {
+  auto *bar = new QWidget(this);
+  bar->setObjectName(QStringLiteral("vdbDownloadFilters"));
+  auto *layout = new QVBoxLayout(bar);
   layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(PaleoTheme::tokens().spacingSm);
-  auto *title = new QLabel(tr("数据集"), datasets);
-  title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
-  layout->addWidget(title);
-  m_datasets = new QTreeWidget(datasets);
-  m_datasets->setObjectName(QStringLiteral("vdbDatasetTree"));
-  m_datasets->setHeaderLabel(tr("本期可下载的数据集"));
-  m_datasets->setColumnCount(1);
-  connect(m_datasets, &QTreeWidget::itemChanged, this, &VdbDownloadPage::syncDatasetChecks);
-  layout->addWidget(m_datasets, 1);
-  return datasets;
+  layout->setSpacing(PaleoTheme::tokens().spacingXs);
+
+  m_crsLayout = new QGridLayout;
+  m_crsLayout->setContentsMargins(0, 0, 0, 0);
+  m_crsLayout->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_crsTitle = new QLabel(tr("选择坐标系"), bar);
+  m_crsByCode = new QCheckBox(tr("按Code搜索"), bar);
+  m_crsByCode->setObjectName(QStringLiteral("vdbCrsByCode"));
+  m_crsKeyword = new QLineEdit(bar);
+  m_crsKeyword->setObjectName(QStringLiteral("vdbCrsSearch"));
+  m_crsKeyword->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  m_crsKeyword->setPlaceholderText(tr("输入名称或 EPSG Code 回车搜索"));
+  m_targetCrs = new QComboBox(bar);
+  m_targetCrs->setObjectName(QStringLiteral("vdbTargetCrs"));
+  m_targetCrs->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_targetCrs->setMinimumContentsLength(4);
+
+  m_crsLayout->addWidget(m_crsTitle, 0, 0);
+  m_crsLayout->addWidget(m_crsByCode, 0, 1);
+  m_crsLayout->addWidget(m_crsKeyword, 1, 0);
+  m_crsLayout->addWidget(m_targetCrs, 1, 1);
+  m_crsLayout->setColumnStretch(0, 1);
+  m_crsLayout->setColumnStretch(1, 1);
+  layout->addLayout(m_crsLayout);
+
+  m_queryGrid = new QGridLayout;
+  m_queryGrid->setContentsMargins(0, 0, 0, 0);
+  m_queryGrid->setSpacing(PaleoTheme::tokens().spacingXs);
+
+  m_botCombo = new QComboBox(bar);
+  m_botCombo->setObjectName(QStringLiteral("vdbBotFilter"));
+  m_botCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_botCombo->setMinimumContentsLength(4);
+  m_projectCombo = new QComboBox(bar);
+  m_projectCombo->setObjectName(QStringLiteral("vdbProjectFilter"));
+  m_projectCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_projectCombo->setMinimumContentsLength(4);
+  m_objectCombo = new VdbCheckableComboBox(bar);
+  m_objectCombo->setObjectName(QStringLiteral("vdbObjectFilter"));
+  m_objectCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_objectCombo->setMinimumContentsLength(4);
+  m_search = new QLineEdit(bar);
+  m_search->setObjectName(QStringLiteral("vdbSearch"));
+  m_search->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+  m_search->setPlaceholderText(tr("数据名称关键字"));
+  m_searchButton = new QPushButton(tr("搜索"), bar);
+  m_searchButton->setObjectName(QStringLiteral("vdbSearchButton"));
+  m_requeryTimer = new QTimer(this);
+  m_requeryTimer->setObjectName(QStringLiteral("vdbFilterDebounce"));
+  m_requeryTimer->setSingleShot(true);
+  m_requeryTimer->setInterval(300);
+  connect(m_requeryTimer, &QTimer::timeout, this, &VdbDownloadPage::emitResourceQueries);
+
+  m_queryGrid->addWidget(new QLabel(tr("对象类型"), bar), 0, 0);
+  m_queryGrid->addWidget(m_botCombo, 0, 1);
+  m_queryGrid->addWidget(new QLabel(tr("项目"), bar), 1, 0);
+  m_queryGrid->addWidget(m_projectCombo, 1, 1);
+  m_queryGrid->addWidget(new QLabel(tr("对象名称"), bar), 2, 0);
+  m_queryGrid->addWidget(m_objectCombo, 2, 1);
+  m_queryGrid->addWidget(new QLabel(tr("名称"), bar), 3, 0);
+  auto *kwRow = new QHBoxLayout;
+  kwRow->setContentsMargins(0, 0, 0, 0);
+  kwRow->setSpacing(PaleoTheme::tokens().spacingXs);
+  kwRow->addWidget(m_search, 1);
+  kwRow->addWidget(m_searchButton);
+  m_queryGrid->addLayout(kwRow, 3, 1);
+  m_queryGrid->setColumnStretch(1, 1);
+  layout->addLayout(m_queryGrid);
+
+  connect(m_crsKeyword, &QLineEdit::returnPressed, this, [this] {
+    emit crsSearchRequested(m_crsByCode->isChecked(), m_crsKeyword->text().trimmed());
+  });
+  connect(m_targetCrs, &QComboBox::currentIndexChanged, this, [this](int index) {
+    if (!m_populatingCrs && !m_loadingCatalog)
+      m_targetCrsChosen = !(m_hasGeoreference && !m_projectCrs.isEmpty() && index == 1);
+  });
+  connect(m_botCombo, &QComboBox::currentIndexChanged, this, [this] {
+    if (m_loadingCatalog) return;
+    emitObjectsQuery();
+    requery();
+  });
+  connect(m_projectCombo, &QComboBox::currentIndexChanged, this, [this] {
+    if (m_loadingCatalog) return;
+    emitObjectsQuery();
+    requery();
+  });
+  connect(m_objectCombo, &VdbCheckableComboBox::selectionChanged, this, [this](const QStringList &) {
+    if (!m_loadingCatalog) requery();
+  });
+  connect(m_search, &QLineEdit::returnPressed, this, [this] { requery(true); });
+  connect(m_searchButton, &QPushButton::clicked, this, [this] { requery(true); });
+
+  return bar;
+}
+
+void VdbDownloadPage::populateDatasetsTree(const QVector<VdbDataset> &datasets, bool defaultChecked) {
+  static const QSet<QString> kSupportedDownloadCodes{QStringLiteral("VDB_1"), QStringLiteral("VDB_3"),
+                                                   QStringLiteral("VDB_4"), QStringLiteral("VDB_5"),
+                                                   QStringLiteral("VDB_16")};
+  m_datasetCatalog = datasets;
+  populateVdbDatasetTree(m_datasets, datasets, defaultChecked, kSupportedDownloadCodes);
+  refreshBotCombo();
+}
+
+void VdbDownloadPage::setDatasets(const QVector<VdbDataset> &datasets) {
+  const bool hasLast = !m_loadingCatalog;
+  populateDatasetsTree(datasets.isEmpty() ? m_allCatalogDatasets : datasets, true);
+  if (hasLast) requery(true);
+}
+
+void VdbDownloadPage::refreshBotCombo() {
+  if (!m_botCombo) return;
+  const QString previous = m_botCombo->currentData().toString();
+  const QVector<VdbDataset> checked = checkedVdbDatasets(m_datasets, m_datasetCatalog);
+  const QStringList bots = extractVdbBots(checked.isEmpty() ? m_datasetCatalog : checked);
+
+  const QSignalBlocker blocker(m_botCombo);
+  m_botCombo->clear();
+  m_botCombo->addItem(tr("全部"), QString());
+  for (const QString &bot : bots) m_botCombo->addItem(vdbBotDisplayName(bot), bot);
+  const int idx = m_botCombo->findData(previous);
+  m_botCombo->setCurrentIndex(idx >= 0 ? idx : 0);
+}
+
+void VdbDownloadPage::emitObjectsQuery() {
+  const QString bot = m_botCombo ? m_botCombo->currentData().toString() : QString();
+  const QString projectId = m_projectCombo ? m_projectCombo->currentData().toString() : QString();
+  emit objectsRequested(bot, projectId, QString());
+}
+
+void VdbDownloadPage::setObjects(const QVector<VdbChoice> &objects) {
+  if (!m_objectCombo) return;
+  QVector<QPair<QString, QString>> choices;
+  choices.reserve(objects.size());
+  for (const VdbChoice &obj : objects) {
+    const QString value = !obj.name.isEmpty() ? obj.name : (!obj.code.isEmpty() ? obj.code : obj.id);
+    const QString label = obj.name.isEmpty() ? value : obj.name;
+    if (!value.isEmpty()) choices.append({value, label});
+  }
+  const QSignalBlocker blocker(m_objectCombo);
+  m_objectCombo->setChoices(choices, true);
+}
+
+void VdbDownloadPage::populateCrsCombo(const QVector<VdbCrs> &systems) {
+  if (!m_targetCrs) return;
+  m_populatingCrs = true;
+  m_crsSystems = systems;
+  const QString previous = m_targetCrs->currentData().toString();
+  const QSignalBlocker blocker(m_targetCrs);
+  m_targetCrs->clear();
+  m_targetCrs->addItem(tr("沿用来源"), QString());
+  if (m_hasGeoreference && !m_projectCrs.isEmpty())
+    m_targetCrs->addItem(tr("工程坐标系 (%1)").arg(m_projectCrs), vdbNormalizeCrsCode(m_projectCrs));
+  for (const VdbCrs &crs : systems) {
+    const QString code = vdbNormalizeCrsCode(crs.code);
+    if (!code.isEmpty() && m_targetCrs->findData(code) < 0)
+      m_targetCrs->addItem(vdbFormatCrsChoice(crs), code);
+  }
+  if (!m_targetCrsChosen && m_hasGeoreference && !m_projectCrs.isEmpty() && m_targetCrs->count() > 1) {
+    m_targetCrs->setCurrentIndex(1);
+  } else if (!previous.isEmpty()) {
+    const int idx = m_targetCrs->findData(previous);
+    if (idx >= 0) m_targetCrs->setCurrentIndex(idx);
+  }
+  m_populatingCrs = false;
+}
+
+void VdbDownloadPage::setCoordinateSystems(const QVector<VdbCrs> &systems) {
+  populateCrsCombo(systems);
 }
 
 void VdbDownloadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
+  m_loadingCatalog = true;
+  m_allCatalogDatasets = snapshot.datasets;
+  m_permissionDenied = snapshot.datasets.isEmpty();
+
+  fillChoices(m_source, tr("全部"), snapshot.sources, ChoiceValue::Code);
   {
-    const QSignalBlocker blockSource(m_source), blockPackage(m_package);
-    const QSignalBlocker blockArea(m_workArea), blockObject(m_object);
-    fillChoices(m_source, tr("全部来源"), snapshot.sources, ChoiceValue::Code);
-    fillChoices(m_package, tr("全部上传记录"), snapshot.packages, ChoiceValue::Id);
-    fillChoices(m_workArea, tr("全部工区"), snapshot.workAreas, ChoiceValue::Id);
-    fillChoices(m_object, tr("全部对象"), snapshot.objects, ChoiceValue::Name);
-    restoreChoice(m_source, snapshot.lastSelection.source);
-    restoreChoice(m_package, snapshot.lastSelection.package);
-    restoreChoice(m_workArea, snapshot.lastSelection.workArea);
-    restoreChoice(m_object, snapshot.lastSelection.object);
+    const QSignalBlocker projBlocker(m_projectCombo);
+    m_projectCombo->clear();
+    m_projectCombo->addItem(tr("全部"), QString());
+    for (const VdbProject &project : snapshot.projects) {
+      const QString label = project.name.isEmpty() ? project.id : project.name;
+      m_projectCombo->addItem(label, project.id);
+    }
+  }
+  setObjects(snapshot.objects);
+  populateCrsCombo(snapshot.coordinateSystems);
+
+  if (!snapshot.packages.isEmpty()) {
+    if (!snapshot.lastSelection.package.isEmpty()) m_selectedPackageId = snapshot.lastSelection.package;
+    setPackages(snapshot.packages, snapshot.packagesTotal, 1, kVdbPageSize, false);
+  } else {
+    setPackages({}, 0, 1, kVdbPageSize, false);
   }
 
-  // 数据集树按对象类型分组（设计 §5.3-2）：分组顺序 = 目录里第一次出现的顺序。
-  m_syncingTree = true;
-  const auto guard = qScopeGuard([this] { m_syncingTree = false; });
-  m_datasets->clear();
-  QStringList bots;
-  QSet<QString> seen;
-  QSet<QString> present;
-  int authorized = 0;
-  for (const VdbDataset &dataset : snapshot.datasets) {
-    if (dataset.bot.isEmpty() || dataset.typeCode.isEmpty()) continue;
-    if (seen.contains(dataset.bot + QLatin1Char('/') + dataset.typeCode)) continue;
-    seen.insert(dataset.bot + QLatin1Char('/') + dataset.typeCode);
-    if (!bots.contains(dataset.bot)) {
-      bots.append(dataset.bot);
-      auto *group = new QTreeWidgetItem(m_datasets);
-      group->setText(0, dataset.bot);
-      group->setData(0, Qt::UserRole, dataset.bot);
-    }
-    auto *item = new QTreeWidgetItem(m_datasets->topLevelItem(bots.indexOf(dataset.bot)));
-    item->setText(0, tr("%1（%2）").arg(dataset.typeName.isEmpty() ? dataset.typeCode : dataset.typeName,
-                                        dataset.typeCode));
-    item->setData(0, Qt::UserRole, dataset.typeCode);
-    item->setData(0, Qt::UserRole + 1, dataset.typeId);
-    if (!isSupportedDataset(dataset.typeCode)) {
-      item->setFlags(Qt::NoItemFlags);
-      item->setToolTip(0, tr("本期暂不支持"));
-      continue;
-    }
-    present.insert(dataset.typeCode);
-    // 平台列了这一类但没给类型标识：等于没授权。
-    if (dataset.typeId.isEmpty()) {
-      item->setFlags(Qt::ItemIsEnabled);
-      item->setToolTip(0, tr("平台未授权"));
-      continue;
-    }
-    ++authorized;
-    item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
-    item->setCheckState(0, Qt::Checked); // 一期支持的五类默认勾选
+  populateDatasetsTree(snapshot.datasets, true);
+  restoreChoice(m_source, snapshot.lastSelection.source);
+  if (!snapshot.lastSelection.targetCrs.isEmpty()) {
+    restoreChoice(m_targetCrs, vdbNormalizeCrsCode(snapshot.lastSelection.targetCrs));
+    m_targetCrsChosen = m_targetCrs->currentIndex() > 0;
   }
-  QTreeWidgetItem *denied = nullptr; // 平台没返回的可支持数据集
-  for (const auto &entry : kSupportedDatasets) {
-    if (present.contains(QLatin1String(entry.code))) continue;
-    if (!denied) {
-      denied = new QTreeWidgetItem(m_datasets);
-      denied->setText(0, tr("平台未授权"));
-      denied->setFlags(Qt::ItemIsEnabled);
+  if (!snapshot.lastSelection.datasetIds.isEmpty()) {
+    const QSet<QString> wanted(snapshot.lastSelection.datasetIds.cbegin(), snapshot.lastSelection.datasetIds.cend());
+    const QSignalBlocker treeBlocker(m_datasets);
+    for (int i = 0; i < m_datasets->topLevelItemCount(); ++i) {
+      auto *cat = m_datasets->topLevelItem(i);
+      for (int j = 0; j < cat->childCount(); ++j) {
+        auto *leaf = cat->child(j);
+        const QString id = leaf->data(0, kDatasetIdRole).toString();
+        leaf->setCheckState(0, wanted.contains(id) ? Qt::Checked : Qt::Unchecked);
+      }
     }
-    auto *item = new QTreeWidgetItem(denied);
-    item->setText(0, tr("%1（%2）").arg(tr(entry.name), QLatin1String(entry.code)));
-    item->setData(0, Qt::UserRole, QLatin1String(entry.code));
-    item->setFlags(Qt::ItemIsEnabled);
-    item->setToolTip(0, tr("平台未授权"));
+    refreshBotCombo();
   }
-  for (int i = 0; i < m_datasets->topLevelItemCount(); ++i) {
-    if (auto *group = m_datasets->topLevelItem(i); group->childCount() > 0) refreshGroupCheck(group);
-  }
-  m_datasets->expandAll();
-  m_permissionDenied = authorized == 0;
-  updateEmptyState();
-  if (auto *debounce = findChild<QTimer *>("vdbFilterDebounce")) debounce->start();
+  m_loadingCatalog = false;
+  requery(true);
 }
 
-void VdbDownloadPage::syncDatasetChecks(QTreeWidgetItem *item, int) {
-  if (m_syncingTree) return;
-  m_syncingTree = true;
-  const auto guard = qScopeGuard([this] { m_syncingTree = false; });
-  if (item->childCount() > 0) {
-    // 分组：勾/取消等于勾/取消它下面全部可选数据集。
-    const bool on = item->checkState(0) == Qt::Checked;
-    for (int i = 0; i < item->childCount(); ++i) {
-      QTreeWidgetItem *child = item->child(i);
-      if (child->flags() & Qt::ItemIsUserCheckable) child->setCheckState(0, on ? Qt::Checked : Qt::Unchecked);
-    }
+void VdbDownloadPage::requery(bool immediate) {
+  if (m_loadingCatalog) return;
+  m_page = 1;
+  if (immediate) {
+    if (m_requeryTimer) m_requeryTimer->stop();
+    emitResourceQueries();
     return;
   }
-  if (item->parent()) refreshGroupCheck(item->parent());
+  if (m_requeryTimer) m_requeryTimer->start();
 }
 
-void VdbDownloadPage::requery() {
-  QVector<VdbResourceQuery> queries;
-  // 资源查询一次只能针对一个对象类型：每个勾选了数据集的分组各发一条。
-  for (int g = 0; g < m_datasets->topLevelItemCount(); ++g) {
-    const QTreeWidgetItem *group = m_datasets->topLevelItem(g);
-    VdbResourceQuery query;
-    query.bot = group->data(0, Qt::UserRole).toString();
-    if (query.bot.isEmpty()) continue;
-    for (int i = 0; i < group->childCount(); ++i) {
-      const QTreeWidgetItem *item = group->child(i);
-      if (!(item->flags() & Qt::ItemIsUserCheckable) || item->checkState(0) != Qt::Checked) continue;
-      const QString typeId = item->data(0, Qt::UserRole + 1).toString();
-      if (!typeId.isEmpty()) query.typeIds.append(typeId);
-    }
-    if (!query.typeIds.isEmpty()) queries.append(query);
+void VdbDownloadPage::emitResourceQueries() {
+  const QVector<VdbDataset> checked = checkedVdbDatasets(m_datasets, m_datasetCatalog);
+  if (checked.isEmpty()) {
+    clearResults();
+    emit filtersChanged({});
+    return;
   }
-  for (VdbResourceQuery &query : queries) {
-    query.source = m_source->currentData().toString();
-    query.packageId = m_package->currentData().toString();
-    query.projectId = m_workArea->currentData().toString();
-    const QString object = m_object->currentData().toString();
-    if (!object.isEmpty()) query.bos.append(object);
-    query.resourceName = m_search->text().trimmed();
+
+  const QString selectedBot = m_botCombo ? m_botCombo->currentData().toString() : QString();
+  const QString projectId = m_projectCombo ? m_projectCombo->currentData().toString() : QString();
+  const QString source = m_source ? m_source->currentData().toString() : QString();
+  const QString keyword = m_search ? m_search->text().trimmed() : QString();
+  const QStringList bos = (m_objectCombo && !m_objectCombo->allSelected()) ? m_objectCombo->selectedValues() : QStringList{};
+
+  QMap<QString, QStringList> grouped;
+  for (const VdbDataset &dataset : checked) {
+    if (dataset.typeId.isEmpty()) continue;
+    QStringList targetBots;
+    if (!selectedBot.isEmpty()) {
+      if (dataset.bot == selectedBot || dataset.bots.contains(selectedBot) ||
+          (dataset.bot.isEmpty() && dataset.bots.isEmpty()))
+        targetBots.append(selectedBot);
+    } else if (!dataset.bot.isEmpty()) {
+      targetBots.append(dataset.bot);
+    } else if (!dataset.bots.isEmpty()) {
+      targetBots.append(dataset.bots.first());
+    } else {
+      targetBots.append(QString());
+    }
+    for (const QString &b : targetBots) {
+      if (!grouped[b].contains(dataset.typeId)) grouped[b].append(dataset.typeId);
+    }
+  }
+
+  QVector<VdbResourceQuery> queries;
+  for (auto it = grouped.cbegin(); it != grouped.cend(); ++it) {
+    if (it.value().isEmpty()) continue;
+    VdbResourceQuery query;
+    query.bot = it.key();
+    query.typeIds = it.value();
+    query.packageId = m_selectedPackageId;
+    query.projectId = projectId;
+    query.source = source;
+    query.bos = bos;
+    query.resourceName = keyword;
     query.current = m_page;
     query.size = kVdbPageSize;
+    queries.append(std::move(query));
   }
   emit filtersChanged(queries);
 }

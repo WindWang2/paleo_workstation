@@ -17,6 +17,7 @@ add_library(paleo_workflow STATIC
   # P3：mapping* → paleo_workflow_mapping（cmake/extra-workflow-mapping.cmake）
   # P3b：aichat* → paleo_workflow_aichat（cmake/extra-workflow-aichat.cmake）
   # P3c：project/session/import → paleo_workflow_project
+  # P3d：seismic/fault/section/wellsection → paleo_workflow_seismic（cmake/extra-workflow-seismic.cmake）
   src/workflow/derivedassets_set.cpp
   src/workflow/algorithmpublish_prepare.cpp
   src/workflow/paleomapimport.cpp
@@ -56,7 +57,7 @@ add_library(paleo_workflow STATIC
   src/workflow/capabilitychatprotocol.cpp          # 原生事实/聊天传输与有界引用
   src/workflow/capabilitygateway.cpp               # 试点能力准备/执行
   src/workflow/capabilityplan.cpp                  # 无副作用 DAG 预检及端口适配
-  src/workflow/capabilityseismicjob.cpp             # 文档固定地震体的有界单道能力
+  # 文档固定地震体的有界单道能力
   src/workflow/capabilityops.cpp                   # operation 身份与进程预算
   src/workflow/capabilityoperationcontrol.cpp       # 持锁 v2 意图/状态 CAS/事件
   src/workflow/capabilitypublication.cpp

@@ -1,11 +1,11 @@
 # goal/wellsection — 连井剖面（well correlation）：domain 数据核 + workflow
 # 取数编排 + ui 图件面板/壳层装配。
 target_sources(paleo_domain PRIVATE src/domain/wellsection.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/wellsectionworkflow.cpp)
+# P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # #977：PreviewDocService 注入构造（视图不持可写 catalog；file-budget 小 TU）。
-target_sources(paleo_workflow PRIVATE src/workflow/wellsectionworkflow_previewdoc.cpp)
+# P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # #729：剖面 CSV 原子落位收口（ui 层 io/* 白名单仅 lasdoc.h，写点经功能层）。
-target_sources(paleo_workflow PRIVATE src/workflow/wellsectionexport.cpp)
+# P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # 方向 69 第二解释源：岩屑录井（cuttings）表读取面（先例 extra-sf-kriging.cmake）。
 # #1027：纯表格式解析，编入可独立链接的 paleo_io_parse。
 target_sources(paleo_io_parse PRIVATE src/io/cuttingsdoc.h src/io/cuttingsdoc.cpp)

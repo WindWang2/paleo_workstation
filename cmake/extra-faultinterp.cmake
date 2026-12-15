@@ -14,8 +14,7 @@ target_link_libraries(paleo_store PUBLIC paleo_domain)
 # 断层解释编排（功能层）：undo 栈 + SelectionContext 联动 + 切割镜像层。
 # 依赖补充：SelectionContext 在 paleo_linkage（DAG 无环：workflow→linkage→services）；
 # QUndoStack 属 Qt6::Gui。
-target_sources(paleo_workflow PRIVATE
-  src/workflow/faultinterpretationcontroller.cpp)
+# P3d：seismic workflow 源已迁 paleo_workflow_seismic
 target_link_libraries(paleo_workflow PUBLIC paleo_linkage Qt6::Gui)
 
 # 断层管理面板 + 壳接线（视图层）

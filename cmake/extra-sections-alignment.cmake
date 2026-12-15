@@ -1,6 +1,6 @@
 # Well sections reuse the engine and keep model / workflow / view dependencies separate.
 target_sources(paleo_domain PRIVATE src/domain/seismic/sectiongeometry.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/sectionworkbench.cpp)
+# P3d：seismic workflow 源已迁 paleo_workflow_seismic
 target_sources(paleo_services PRIVATE src/services/timedepthalignment.cpp)
 target_sources(paleo_services PRIVATE src/services/wellpathpositions.cpp)
 target_sources(paleo_services PRIVATE src/services/sectionwellgeometry.cpp)

@@ -3,7 +3,7 @@
 // buildNavTreeSpec 析出（file_budget/ui_size 只缩不涨纪律：#566 净增后
 // 回收，构建逻辑零变更）。
 #include "datalist_navspec_internal.h"
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_types.h"
 
 DataListPanel::NavNodeSpec DataListPanel::buildAuxiliaryNavSpec(const QList<CatalogAsset> &auxAssets) const
 {

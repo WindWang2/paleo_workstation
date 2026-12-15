@@ -1,5 +1,6 @@
 // 层：功能
 #include "documentsession_internal.h"
+#include "catalog/datacatalog.h"
 #include "io/sourcefingerprint.h"
 #include "io/nativesourcesnapshot.h"
 #include "services/documentsourceprobe.h"

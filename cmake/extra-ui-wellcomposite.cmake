@@ -69,6 +69,7 @@ target_include_directories(paleo_ui_wellcomposite PUBLIC ${CMAKE_SOURCE_DIR}/src
 
 target_link_libraries(paleo_ui_wellcomposite
   PUBLIC
+    paleo_ui_common
     paleo_ui_theme
     paleo_ui_icons
     paleo_ui_notify
@@ -83,7 +84,3 @@ target_link_libraries(paleo_ui_wellcomposite
 
 target_link_libraries(paleo_ui PUBLIC paleo_ui_wellcomposite)
 
-if(CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
-  set_property(TARGET paleo_ui APPEND PROPERTY INTERFACE_LINK_LIBRARIES
-    "$<LINK_GROUP:RESCAN,$<TARGET_FILE:paleo_ui>,$<TARGET_FILE:paleo_ui_wellcomposite>>")
-endif()

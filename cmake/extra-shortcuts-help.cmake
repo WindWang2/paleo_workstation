@@ -23,7 +23,7 @@ target_link_libraries(paleo_ui_seismic PUBLIC paleo_ui_shortcuts)
 target_sources(paleo_ui PRIVATE
   src/ui/shortcuts/shortcutsheetdialog.cpp # F1 快捷键总表（分组/搜索/复制单条）
   src/ui/help/helpsurface.cpp             # 帮助菜单：总表 / 这是什么？ / 关于
-  src/ui/help/whatsthiscatalog.cpp        # 核心控件 whatsThis 清单与回填
+  # 核心控件 whatsThis 清单与回填
 )
 
 add_paleo_test(tst_shortcutregistry LIBS paleo_services) # 注册/查重/上下文优先级

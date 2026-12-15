@@ -10,7 +10,6 @@ target_sources(paleo_qgis PRIVATE
   src/qgis/agentmapnavigation.cpp)
 target_sources(paleo_ui PRIVATE
   src/ui/agentnavigationadapter.cpp
-  src/ui/datapreview/datapreviewtabs_navigation.cpp
   src/ui/paleomainwindow_agent_navigation.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentnavigationwiring.cpp)

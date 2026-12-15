@@ -123,14 +123,10 @@ add_library(paleo_ui STATIC
   src/ui/pages/datalist_importbuttons.cpp
   src/ui/pages/mappingeditbasis.cpp
   src/ui/pages/mappingbasemapselector.cpp
-  src/ui/datapreview/projectstatisticspage.cpp
-  src/ui/datapreview/datapreviewtabdocument.cpp
   src/ui/pages/datagraphsceneitems.cpp
   src/ui/pages/datagraphicons.cpp
   src/ui/pages/datagraphpage.cpp
   src/ui/pages/datagraphpanels.cpp
-  src/ui/datapreview/officepreviewwidget.cpp
-  src/ui/datapreview/datapreviewtabxml.cpp
   # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-ui-notify.cmake）
   src/ui/notifications/errorhistorypanel.cpp       # 方向64：错误历史面板（过滤/复制/清空）
   src/ui/symbols/symbolpickerpanel.cpp             # 方向31：符号选择器面板（花纹/线型浏览 + 语义过滤）
@@ -245,30 +241,6 @@ add_library(paleo_ui STATIC
   src/ui/layout/layoutitemtree.cpp                 # 方向25：元素树（原生 QgsLayoutModel 视图）
   src/ui/layout/mapbookcontroller.cpp               # #148：地图册面板 ↔ 批量导出队列接线
   src/ui/layout/mapbookpanel.cpp                    # goal/mapbook-reporting：批量参数面板（只发信号）
-  src/ui/datapreview/datapreviewtabs_content.cpp    # 方向97：buildContent 总分发析出
-  src/ui/datapreview/datapreviewtabs_survey.cpp     # 方向97：测区全景（openSurveyArea）析出
-  src/ui/datapreview/datapreviewtabs_basemap.cpp    # 测区全景在线底图切换（街道/卫星/地形）
-  src/ui/datapreview/previewbasemapcontrol.cpp      # #14 井位类视图共用 GIS 底图控件
-  src/ui/datapreview/datapreviewtabs_well.cpp       # 方向97：井过滤族正文 + LAS 挂起应用析出
-  src/ui/datapreview/datapreviewtabs_overlay.cpp    # 方向97：D2.10 同目录组图析出
-  src/ui/datapreview/datapreviewtabs.cpp           # §4 data-page preview tabs
-  src/ui/datapreview/datapreviewtabs_documents.cpp # W4：预览页进中央标签（接文档类；不接时仍是页内标签）
-  src/ui/datapreview/datapreviewtabseismic.cpp     # 方向20 轮4：seismic 预览分支析出
-  src/ui/datapreview/timeslicereadcontrols.cpp
-  src/ui/datapreview/datapreviewtabhorizon.cpp      # 方向20 轮4：horizon 预览分支析出
-  src/ui/datapreview/datapreviewtabwelllog.cpp      # 方向20 轮4：well_log 预览分支析出
-  src/ui/datapreview/wellboresourcebutton.cpp
-  src/ui/datapreview/datapreviewtabimage.cpp         # 方向20 轮4：image_reference 分支析出
-  src/ui/datapreview/datapreviewtabgeojson.cpp        # 方向20 轮4：geojson 分支析出
-  src/ui/datapreview/datapreviewtabworkbook.cpp       # outsource_workbook 原生表格预览 + LO 打开
-  src/ui/datapreview/datapreviewtabmapproduct.cpp     # 成果图件（相栅格/相面矢量/单因素）分支析出
-  src/ui/datapreview/previewmappage.cpp            # P2 D1.x/D3.x 预览地图组合页（工具条/状态条/侧栏/鹰眼/书签）
-  src/ui/datapreview/previewmappage_cache.cpp
-  src/ui/datapreview/previewtocpanel.cpp           # P2 D4.x 迷你 TOC + 符号快调 + 图例
-  src/ui/datapreview/previewidentifypanel.cpp      # P2 D7.x identify 结果面板 + 全表模式
-  src/ui/datapreview/previewprofilepanel.cpp       # P2 D5.1-5.4 层位剖面图面板
-  src/ui/datapreview/previewhistogramwidget.cpp    # P2 D2.3/D5.8 直方图小图
-  src/ui/datapreview/previewmapstates.cpp          # P2 D1.7/D2.x 状态页 + 会话记忆
   src/ui/dialogs/folderconfirm.cpp                 # W2 文件夹导入确认表
   src/ui/dialogs/projectmapsettingsdialog.cpp
   src/ui/welltops/welltopseditordialog.cpp          # 方向 32：分层表编辑器
@@ -279,22 +251,6 @@ add_library(paleo_ui STATIC
   src/ui/dialogs/coreimageviewer.cpp              # 单井岩心照片非模态放大检视
   src/ui/pages/wellattachmentpanel.cpp           # 方向79：井附件管理面板（清单/行内编辑/软删意图）
   src/ui/webviewpanel.cpp                          # embedded web shell (lazy, degradable)
-  src/ui/wellcomposite/wellcompositetrack.cpp      # ResFormStar 多道综合柱状图（D1.11 道头基类）
-  src/ui/wellcomposite/trackcolumns.cpp            # 方向 66：基础六道（标尺/文本/地层/岩性/取芯/图片）
-  src/ui/wellcomposite/trackcurves.cpp             # 方向 66：曲线充填与符号道
-  src/ui/wellcomposite/trackcompound.cpp           # 方向 66：地层系统组/沉积相复合道
-  src/ui/wellcomposite/wellcompositecanvas.cpp     # 画布主控件（视口/缩放/深度协调）
-  src/ui/wellcomposite/compositeheader.cpp         # 方向 66：置顶道头（拖拽换位/分隔线/焦点环）
-  src/ui/wellcomposite/compositebody.cpp           # 方向 66：道体渲染与手势
-  src/ui/wellcomposite/wellcompositepanel.cpp      # 综合图总装面板（编排根）
-  src/ui/wellcomposite/panelsetup.cpp              # 方向 66：面板 UI 搭建
-  src/ui/wellcomposite/paneldata.cpp               # 方向 66：数据装配（XML/LAS→道布局）
-  src/ui/wellcomposite/paneltracks.cpp             # 方向 66：道编排与会话同步
-  src/ui/wellcomposite/panelfacieschrome.cpp       # 测井相工具条 + UnitSelection 只读条
-  src/ui/wellcomposite/paneldepth.cpp              # 方向 66：深度交互（书签/pin/TWT/读数）
-  src/ui/wellcomposite/paneledit.cpp               # 方向 66：编辑会话与导出
-  src/ui/wellcomposite/curveconfigdialog.cpp
-  src/ui/wellcomposite/wellpositionlegendwidget.cpp
   src/ui/sequenceframeworkcolumn.cpp               # 方向28：格架柱状视图（层级色带）
   src/ui/sequenceframeworkpanel.cpp                # 方向28：格架树/标志层/诊断/建议面板
   src/ui/horizonchipbar.cpp                        # 8层位chip条（阶段E）
@@ -306,6 +262,8 @@ add_library(paleo_ui STATIC
   src/ui/constraintdrawcontroller.cpp
   src/ui/layers/layertreepanel.cpp                 # 图层树面板
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
+  # P2：datapreview/* → paleo_ui_preview（cmake/extra-ui-preview.cmake）
+  # P2：wellcomposite/* → paleo_ui_wellcomposite（cmake/extra-ui-wellcomposite.cmake）；pattern* 仍在 paleo_ui_patterns
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-ui-seismic.cmake）
   # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-ui-theme.cmake）
   # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-ui-icons.cmake）

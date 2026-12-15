@@ -9,8 +9,7 @@ target_sources(paleo_services PRIVATE
   src/services/wellclustermodel.cpp
   src/services/wellclusterresult.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/wellclusteroperation.cpp
-  src/workflow/aichattoolrunner_wellcluster.cpp)
+  src/workflow/wellclusteroperation.cpp)
 target_sources(paleo_ai PRIVATE src/ai/chat/wellclustertools.cpp)
 target_sources(paleo_app PRIVATE src/app/wellclusterwiring.cpp)
 

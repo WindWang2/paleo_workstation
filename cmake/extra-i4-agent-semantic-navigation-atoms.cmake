@@ -4,8 +4,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/navigationtools.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/agentnavigation.cpp
-  src/workflow/aichattoolrunner_navigation.cpp)
+  src/workflow/agentnavigation.cpp)
 target_sources(paleo_qgis PRIVATE
   src/qgis/agentmapnavigation.cpp)
 target_sources(paleo_ui PRIVATE

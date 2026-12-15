@@ -3,7 +3,6 @@ target_sources(paleo_ai PRIVATE
   src/ai/chat/chatsessionarchive.cpp
   src/ai/chat/chatsessionindex.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/aichatrecentsummaries.cpp)
 target_sources(paleo_ui PRIVATE
   src/ui/ai/aiassistdock_sessions.cpp)
 add_paleo_test(tst_h2_sessionarchive LIBS paleo_ai)

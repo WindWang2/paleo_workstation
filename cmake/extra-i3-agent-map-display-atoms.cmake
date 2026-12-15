@@ -3,8 +3,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/mapdisplaytools.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/agentmapdisplay.cpp
-  src/workflow/aichattoolrunner_display.cpp)
+  src/workflow/agentmapdisplay.cpp)
 target_sources(paleo_qgis PRIVATE
   src/qgis/agentmapdisplayadapter.cpp)
 target_sources(paleo_app PRIVATE

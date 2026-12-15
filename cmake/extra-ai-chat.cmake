@@ -48,18 +48,8 @@ target_link_libraries(paleo_services PUBLIC paleo_services_query)
 
 # 编排面（功能层）：会话 + 客户端 + 工具分发/执行回路的对外那一层。
 target_sources(paleo_workflow PRIVATE
-  src/workflow/aichatcontroller.cpp
-  src/workflow/aichatcontroller_import.cpp
-  src/workflow/aichatcontroller_pythonenvironment.cpp
-  src/workflow/aichattoolrunner.cpp
-  src/workflow/aichattoolrunner_results.cpp
-  src/workflow/aichatcontroller_toolloop.cpp
-  src/workflow/aichattoolrunner_readiness.cpp
-  src/workflow/aichattoolrunner_operations.cpp
   src/workflow/tileoperationservice.cpp
   src/workflow/tileoperationservice_prepare.cpp
-  src/workflow/aichattoolrunner_query.cpp
-  src/workflow/aichattoolrunner_models.cpp
   src/workflow/capabilitytaskrunner.cpp
 )
 

@@ -12,8 +12,7 @@ target_sources(paleo_services PRIVATE
   src/services/curveexpressionresult.cpp
   src/services/curveexpressionread.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/curveexpressionoperation.cpp
-  src/workflow/aichattoolrunner_curveexpression.cpp)
+  src/workflow/curveexpressionoperation.cpp)
 target_sources(paleo_ai PRIVATE src/ai/chat/curveexpressiontools.cpp)
 target_sources(paleo_app PRIVATE src/app/curveexpressionwiring.cpp)
 

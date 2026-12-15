@@ -75,6 +75,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-data-service.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-workflow-stratigraphy.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-workflow-mapping.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-workflow-aichat.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-stratigraphy-web.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-section-horizons.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-unit-analysis.cmake"

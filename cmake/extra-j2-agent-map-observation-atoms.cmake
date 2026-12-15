@@ -3,8 +3,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/mapobservationtools.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/agentmapobservation.cpp
-  src/workflow/aichattoolrunner_observation.cpp)
+  src/workflow/agentmapobservation.cpp)
 target_sources(paleo_qgis PRIVATE
   src/qgis/agentmapobservationadapter.cpp
   src/qgis/agentmapobservation_vector.cpp

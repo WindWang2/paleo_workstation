@@ -53,7 +53,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/well_quality.py"
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/attribute_correlation.py")
 target_link_libraries(paleo_services PUBLIC paleo_services_pythonruntime)
-target_sources(paleo_workflow PRIVATE src/workflow/aichattoolrunner_python.cpp src/workflow/pythonenvironmentoperation.cpp)
+target_sources(paleo_workflow PRIVATE src/workflow/pythonenvironmentoperation.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/pythonenvironmentcontroller.cpp src/workflow/pythonenvironmentdiagnostics.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/capabilityoperationeffects.cpp
   src/workflow/pythonscriptoperation.cpp src/workflow/pythonscriptworker.cpp)

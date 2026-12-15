@@ -15,6 +15,7 @@ target_link_libraries(paleo_linkage PUBLIC paleo_deps paleo_services paleo_qgis 
 
 add_library(paleo_workflow STATIC
   # P3：mapping* → paleo_workflow_mapping（cmake/extra-workflow-mapping.cmake）
+  # P3b：aichat* → paleo_workflow_aichat（cmake/extra-workflow-aichat.cmake）
   src/workflow/derivedassets_set.cpp
   src/workflow/algorithmpublish_prepare.cpp
   src/workflow/documentsession.cpp
@@ -60,7 +61,6 @@ add_library(paleo_workflow STATIC
   src/workflow/mapbook.cpp                         # 地图册：AOI 格序列 + 模板变量（纯编排）
   src/workflow/mapbookqueue.cpp                    # 地图册：批量导出队列（任务服务 + 逐版记账）
   src/workflow/mapversioncontroller.cpp            # 保存版本/发布编排
-  src/workflow/aiassistworkflow.cpp
   src/workflow/derivedassets.cpp                   # 派生产物 + DERIVED 版本登记
   src/workflow/algorithmpublish.cpp                # algo-atom P1：publishArtifacts 统一发布面
   src/workflow/atomicjob.cpp                       # algo-atom：Processing run+publish 薄助手

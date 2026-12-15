@@ -23,8 +23,7 @@ target_sources(paleo_services PRIVATE
   src/services/petrophysatominputs.cpp
   src/services/petrophysatomresult.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/petrophysatomoperation.cpp
-  src/workflow/aichattoolrunner_petrophys.cpp)
+  src/workflow/petrophysatomoperation.cpp)
 target_sources(paleo_ai PRIVATE src/ai/chat/petrophystools.cpp)
 target_sources(paleo_app PRIVATE src/app/petrophysatomwiring.cpp)
 

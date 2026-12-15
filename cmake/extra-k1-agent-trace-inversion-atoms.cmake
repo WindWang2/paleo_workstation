@@ -8,8 +8,7 @@ target_sources(paleo_services PRIVATE
   src/services/traceinversioninputs.cpp
   src/services/traceinversionresult.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/traceinversionoperation.cpp
-  src/workflow/aichattoolrunner_traceinversion.cpp)
+  src/workflow/traceinversionoperation.cpp)
 target_sources(paleo_ai PRIVATE src/ai/chat/traceinversiontools.cpp)
 target_sources(paleo_app PRIVATE src/app/traceinversionwiring.cpp)
 

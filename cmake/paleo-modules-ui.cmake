@@ -14,6 +14,7 @@ add_library(paleo_linkage STATIC
 target_link_libraries(paleo_linkage PUBLIC paleo_deps paleo_services paleo_qgis paleo_domain)
 
 add_library(paleo_workflow STATIC
+  # P3：mapping* → paleo_workflow_mapping（cmake/extra-workflow-mapping.cmake）
   src/workflow/derivedassets_set.cpp
   src/workflow/algorithmpublish_prepare.cpp
   src/workflow/documentsession.cpp
@@ -25,15 +26,6 @@ add_library(paleo_workflow STATIC
   src/workflow/paleomapimport.cpp
   src/workflow/paleomaplibrary.cpp
   src/workflow/projectareasummary.cpp
-  src/workflow/mappingeditcontext.cpp
-  src/workflow/mappingevidenceindexsync.cpp        # G08/X9：证据反向索引同步子系统（#978 自工作台提取）
-  src/workflow/mappingconstraintimportjob.cpp      # 约束导入作业子系统（#978 批 2）
-  src/workflow/mappingimpactanalyzer.cpp           # 影响分析/重算/版本对比编排子系统（#978 批 3）
-  src/workflow/mappingcomposeservice.cpp           # 综合编图作业子系统（#978 批 4）
-  src/workflow/mappingeditingversionservice.cpp    # 编辑版本保存/恢复子系统（#978 批 5）
-  src/workflow/mappingpolygonizeservice.cpp        # 相栅格转面作业子系统（#978 批 6）
-  src/workflow/mappingexplanationservice.cpp
-  src/workflow/mappingbasemaps.cpp
   src/workflow/geologicalexport.cpp
   src/workflow/dataexportworkflow.cpp
   src/workflow/datagraphworkflow.cpp
@@ -42,19 +34,6 @@ add_library(paleo_workflow STATIC
   src/workflow/projectlayerrefresh.cpp
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
-  src/workflow/mappingworkbench.cpp src/workflow/mappingworkbench_unit.cpp
-  src/workflow/mappingworkbench_constraintimport.cpp # 约束导入 façade/发布适配器（#978 批 2）
-  src/workflow/mappingworkbench_impactadapter.cpp    # 影响分析/证据索引 façade 转发（#978 批 3）
-  src/workflow/mappingworkbench_composeadapter.cpp   # 综合编图 façade 转发（#978 批 4）
-  src/workflow/mappingworkbench_polygonizeadapter.cpp # 相栅格转面 façade 转发（#978 批 6）
-  src/workflow/mappingworkbench_clusterpatches.cpp
-  src/workflow/mappingworkbench_readiness.cpp     # 预测专项：测井批量准备检查（干跑）
-  src/workflow/mappingworkbench_predict.cpp       # 预测管线（predict/finish/任务行）——core-deepening A-R2 拆分
-  src/workflow/mappingworkbench_edit.cpp          # 编辑副本/资产移除/约束导入——core-deepening A-R2 拆分
-  src/workflow/mappingworkbench_compose.cpp       # 融合合成管线——core-deepening A-R2 拆分
-  src/workflow/mappingworkbench_polygonize.cpp     # 相栅格转面：既有 Qgs 债面 compute（#978 批 6）
-  src/workflow/mappingworkbench_consistency.cpp   # 地震相×测井相一致性报告（facies-ux 4）
-  src/workflow/mappingworkbench_impact.cpp       # MappingImpactAnalyzer 的既有 Qgs 债面计算 TU（#978 批 3）
   src/workflow/evidencerecord.cpp                 # 证据链组装（facies-ux 5）
   src/workflow/wellpredictionservice.cpp
   src/workflow/workflows.cpp
@@ -75,7 +54,6 @@ add_library(paleo_workflow STATIC
   src/workflow/folderimport_originals.cpp
   src/workflow/projectopen.cpp                     # W2 打开/新建工程编排
   src/workflow/registration.cpp                    # W3 临时配准编排
-  src/workflow/mappingworkflow.cpp                 # 厚度→约束IDW→相多边形链路
   src/workflow/mapexport.cpp                       # 层位图 PDF 导出
   src/workflow/layouttemplatelibrary.cpp            # 版式模板库编排（qpt→catalog 版本 + 库表）
   src/workflow/horizonbatchexport.cpp               # 按层位组批量出图（快照换图+登记 OUTPUT）

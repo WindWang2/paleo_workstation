@@ -90,8 +90,6 @@ add_library(paleo_ui STATIC
   src/ui/workbench/workspacecomparison.cpp
   src/ui/workbench/clusterpatchinspector.cpp
   src/ui/workspacefocus.cpp
-  src/ui/workspacedockdocuments.cpp
-  src/ui/workspacedockdocuments_session.cpp
   src/ui/workbench/mappingreferencecontroller.h
   src/ui/workbench/workbenchcommandhandler.h             # #749：工作台命令处理器接口
   src/ui/paleomainwindow_workbench_evidence.cpp   # #473：证据面板/图谱联动接线
@@ -155,12 +153,11 @@ add_library(paleo_ui STATIC
   src/ui/maptools/identifypopup.cpp
   src/ui/maptools/paleoshapetools.cpp              # wave/shapetools
   # wave/correlation
-  src/ui/decorations/paleodecorations.cpp
   src/ui/edittools/editingtoolbar_partition.cpp
   src/ui/edittools/editingtoolbar_shortcuts.cpp
   src/ui/edittools/editingtools.cpp                # wave/edit-tools
   src/ui/edittools/editingundostack.cpp
-  src/ui/edittools/undogrouprouter.cpp              # #748 QUndoGroup 焦点路由
+  # #748 QUndoGroup 焦点路由
   src/ui/edittools/vertexpartitionvalidation.cpp
   src/ui/edittools/vertexeditortools.cpp
   src/ui/edittools/editingtoolbar.cpp
@@ -180,9 +177,9 @@ add_library(paleo_ui STATIC
   src/ui/dialogs/storagegovernancedialog.cpp
   src/ui/dialogs/cataloghealthdialog.cpp           # 方向30：工区体检对话框（分类计数 + 跳转意图）
   src/ui/dialogs/depthanchordialog.cpp            # 方向79：井附件锚深编辑（预览+输入+清锚）
-  src/ui/dialogs/coreimageviewer.cpp              # 单井岩心照片非模态放大检视
+  # 单井岩心照片非模态放大检视
   src/ui/pages/wellattachmentpanel.cpp           # 方向79：井附件管理面板（清单/行内编辑/软删意图）
-  src/ui/webviewpanel.cpp                          # embedded web shell (lazy, degradable)
+  # embedded web shell (lazy, degradable)
   src/ui/sequenceframeworkcolumn.cpp               # 方向28：格架柱状视图（层级色带）
   src/ui/sequenceframeworkpanel.cpp                # 方向28：格架树/标志层/诊断/建议面板
   src/ui/horizonchipbar.cpp                        # 8层位chip条（阶段E）
@@ -196,6 +193,13 @@ add_library(paleo_ui STATIC
   # P2e：ui/ai/* → paleo_ui_ai（cmake/extra-ui-ai.cmake）
   # P2：datapreview/* → paleo_ui_preview（cmake/extra-ui-preview.cmake）
   # P2：wellcomposite/* → paleo_ui_wellcomposite（cmake/extra-ui-wellcomposite.cmake）；pattern* 仍在 paleo_ui_patterns
+    # P5：壳粘合收回 paleo_ui（破 RESCAN）
+  src/ui/paleomainwindow_agent_seismic3ddisplay.cpp
+  src/ui/paleomainwindow_agent_seismicdisplay.cpp
+  src/ui/paleomainwindow_faults.cpp
+  src/ui/paleomainwindow_seismic.cpp
+  src/ui/paleomainwindow_agent_wellsectiondisplay.cpp
+  src/ui/paleomainwindow_wellsection.cpp
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-ui-seismic.cmake）
   # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-ui-theme.cmake）
   # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-ui-icons.cmake）

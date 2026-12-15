@@ -1,14 +1,11 @@
 {
   "version": 1,
-  "generated_from": "38d9d703d6c3",
+  "generated_from": "f3da43d55679",
   "note": "巨库源初冻基线（paleo_ui / paleo_workflow / paleo_services）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui": [
       "src/ui/agentnavigationadapter.cpp",
       "src/ui/agentwelldisplayadapter.cpp",
-      "src/ui/agentwellsectiondisplayadapter.cpp",
-      "src/ui/agentwellsectiondisplayadapter.h",
-      "src/ui/agentwellsectiondisplayadapter_ops.cpp",
       "src/ui/attributetablepanel.cpp",
       "src/ui/commandactionbinder.cpp",
       "src/ui/constraintdrawcontroller.cpp",
@@ -141,7 +138,6 @@
       "src/ui/paleomainwindow.cpp",
       "src/ui/paleomainwindow_agent_navigation.cpp",
       "src/ui/paleomainwindow_agent_welldisplay.cpp",
-      "src/ui/paleomainwindow_agent_wellsectiondisplay.cpp",
       "src/ui/paleomainwindow_agentimport.cpp",
       "src/ui/paleomainwindow_attach.cpp",
       "src/ui/paleomainwindow_attach_compose.cpp",
@@ -172,7 +168,6 @@
       "src/ui/paleomainwindow_undogroup.cpp",
       "src/ui/paleomainwindow_unsaved.cpp",
       "src/ui/paleomainwindow_vdb.cpp",
-      "src/ui/paleomainwindow_wellsection.cpp",
       "src/ui/paleomainwindow_workbench.cpp",
       "src/ui/paleomainwindow_workbench_editflow.cpp",
       "src/ui/paleomainwindow_workbench_evidence.cpp",

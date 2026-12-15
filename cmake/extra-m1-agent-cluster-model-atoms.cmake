@@ -2,8 +2,7 @@
 # well.cluster_model @ 1（工具 paleo.well_cluster）与只读工具 paleo.well_cluster_read。
 # 把既有 cluster::kmeans / 对角 GMM / predict 数值核接入生产 Agent；专属实现与测试在此登记。
 # P4c：well 源已迁 paleo_services_well
-target_sources(paleo_workflow PRIVATE
-  src/workflow/wellclusteroperation.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/wellclustertools.cpp)
 target_sources(paleo_app PRIVATE src/app/wellclusterwiring.cpp)
 

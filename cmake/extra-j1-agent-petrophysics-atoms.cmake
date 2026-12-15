@@ -17,8 +17,7 @@
 #   · ai/chat/petrophystools — 两个工具的描述、嵌套 schema、严格校验、就绪委托；
 #   · app/petrophysatomwiring — 产品装配（aiwiring::bindChatToolRunner 单点调用）。
 # P4c：well 源已迁 paleo_services_well
-target_sources(paleo_workflow PRIVATE
-  src/workflow/petrophysatomoperation.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/petrophystools.cpp)
 target_sources(paleo_app PRIVATE src/app/petrophysatomwiring.cpp)
 

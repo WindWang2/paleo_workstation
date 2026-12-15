@@ -18,18 +18,10 @@ add_library(paleo_workflow STATIC
   # P3b：aichat* → paleo_workflow_aichat（cmake/extra-workflow-aichat.cmake）
   # P3c：project/session/import → paleo_workflow_project
   # P3d：seismic/fault/section/wellsection → paleo_workflow_seismic（cmake/extra-workflow-seismic.cmake）
-  src/workflow/derivedassets_set.cpp
-  src/workflow/algorithmpublish_prepare.cpp
-  src/workflow/paleomapimport.cpp
-  src/workflow/paleomaplibrary.cpp
-  src/workflow/geologicalexport.cpp
-  src/workflow/dataexportworkflow.cpp
-  src/workflow/datagraphworkflow.cpp
-  src/workflow/derivationworkflow.cpp
   src/workflow/officepreviewsession.cpp
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
-  src/workflow/evidencerecord.cpp                 # 证据链组装（facies-ux 5）
+  # 证据链组装（facies-ux 5）
   src/workflow/workflows.cpp
   # WS-C：约束 SHP 角色化导入（方向/打断）
   # 方向20 轮4：④验证（按类边界析出）
@@ -48,23 +40,21 @@ add_library(paleo_workflow STATIC
   # 地图册：AOI 格序列 + 模板变量（纯编排）
   # 地图册：批量导出队列（任务服务 + 逐版记账）
   # 保存版本/发布编排
-  src/workflow/derivedassets.cpp                   # 派生产物 + DERIVED 版本登记
-  src/workflow/algorithmpublish.cpp                # algo-atom P1：publishArtifacts 统一发布面
-  src/workflow/atomicjob.cpp                       # algo-atom：Processing run+publish 薄助手
-  src/workflow/algorithmadapters.cpp               # algo-atom P2：Processing/NativeCpp 适配器
+  # 派生产物 + DERIVED 版本登记
+  # algo-atom P1：publishArtifacts 统一发布面
+  # algo-atom：Processing run+publish 薄助手
+  # algo-atom P2：Processing/NativeCpp 适配器
   # 原生事实/聊天传输与有界引用
   # 试点能力准备/执行
   # 无副作用 DAG 预检及端口适配
   # 文档固定地震体的有界单道能力
   # operation 身份与进程预算
   # 持锁 v2 意图/状态 CAS/事件
-  src/workflow/welltopseditorworkflow.cpp           # 方向 32：分层编辑版本化提交/回滚/合并编排
-  src/workflow/wellsitingworkflow.cpp               # 方向34：井网辅助编排（诊断/候选/方案/planned）
-  src/workflow/storagegovernancecontroller.cpp
-  src/workflow/assetassociation.cpp
-  src/workflow/assetops.cpp                        # 方向30：版本回滚/对比 + 物理清理 + 未决归位
+  # 方向 32：分层编辑版本化提交/回滚/合并编排
+  # 方向34：井网辅助编排（诊断/候选/方案/planned）
+  # 方向30：版本回滚/对比 + 物理清理 + 未决归位
   # 方向39：相界类型编辑规则（赋类/带域/开放端）
-  src/workflow/wellattachmentops.cpp               # 方向79：井附件锚深后补编辑编排（校验/列表面）
+  # 方向79：井附件锚深后补编辑编排（校验/列表面）
 )
 target_link_libraries(paleo_workflow PUBLIC paleo_deps paleo_qgis paleo_store paleo_io paleo_services paleo_domain paleo_ai)
 

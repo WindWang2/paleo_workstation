@@ -31,7 +31,7 @@ target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/importsourcedialog.cpp)
 target_sources(paleo_qgis PRIVATE src/qgis/offlinebasemapvalidation.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/offlinebasemapimport.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
 add_paleo_test(tst_offlinebasemap LIBS paleo_ui)
 add_paleo_test(tst_projectsetup LIBS paleo_ui paleo_io Paleo::paleo_data_service)

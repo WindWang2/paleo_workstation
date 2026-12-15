@@ -92,8 +92,8 @@ add_paleo_test(tst_stratigraphic_intervals LIBS paleo_services paleo_linkage Pal
 # 层段砂地比 / 井相 / 地震相成果与编图证据（docs/STRATIGRAPHIC_SUBINTERVALS.md §井相地震相）
 target_sources(paleo_domain PRIVATE src/domain/subintervalfacies.cpp)
 target_sources(paleo_services PRIVATE src/services/subintervalfactors.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/analysisresultsync.cpp src/workflow/wellfaciesworkflow_unit.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/analysisframework.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
+# P3h：ops 源已迁 paleo_workflow_ops
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 add_paleo_test(tst_analysisresultsync LIBS paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_dataservice_framework LIBS Paleo::paleo_data_service Qt6::Core Qt6::Sql)

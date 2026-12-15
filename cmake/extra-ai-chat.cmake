@@ -47,10 +47,7 @@ target_link_libraries(paleo_services_query PUBLIC paleo_store Paleo::paleo_data_
 target_link_libraries(paleo_services PUBLIC paleo_services_query)
 
 # 编排面（功能层）：会话 + 客户端 + 工具分发/执行回路的对外那一层。
-target_sources(paleo_workflow PRIVATE
-  src/workflow/tileoperationservice.cpp
-  src/workflow/tileoperationservice_prepare.cpp
-)
+# P3h：ops 源已迁 paleo_workflow_ops
 
 # 装配根：远端预测装配（唯一的装配入口，产品与测试同源）。
 target_sources(paleo_app PRIVATE src/app/aiwiring.cpp src/app/capabilityhostwiring.cpp src/app/wellproviderwiring.cpp)

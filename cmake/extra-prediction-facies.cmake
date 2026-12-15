@@ -1,7 +1,7 @@
 # Prediction facies domain, bundled geological library and review panel.
 target_sources(paleo_domain PRIVATE src/domain/faciestaxonomy.cpp src/domain/faciescatalog.cpp src/domain/facieshierarchy.cpp src/domain/paleomapfacies.cpp src/domain/faciesconsistency.cpp src/domain/predictionevidence.cpp src/domain/interpretationevidence.cpp src/domain/receiptsemantics.cpp src/domain/evidenceconflict.cpp resources/geology.qrc)  # paleomapfacies：现有古地理图微相补齐三级归属；faciesconsistency：facies-ux 4；receiptsemantics：G10b 跨算法统一回执；evidenceconflict：G06 多源冲突聚合
 target_sources(paleo_qgis PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/facieshierarchyrenderer.cpp src/qgis/mapcanvaslink.cpp src/qgis/draftautosave.cpp src/qgis/mappingfeatureidentity.cpp src/qgis/evidencemapadapter.cpp src/qgis/composeattribution.cpp)  # draftautosave：facies-ux 4；composeattribution：图斑级编图归因重放
-target_sources(paleo_workflow PRIVATE src/workflow/evidenceinteraction.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_store PRIVATE src/metadata/mapsnapshot.cpp src/metadata/mapsnapshot.h)
 target_sources(paleo_store PRIVATE src/metadata/editsavejournal.cpp)
 # P3f：mapping 编排已迁 paleo_workflow_mapping

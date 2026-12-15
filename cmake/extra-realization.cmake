@@ -11,7 +11,7 @@ target_sources(paleo_algorithms PRIVATE src/algorithms/ensemblestats.cpp)
 # 统计核：合成成员场 → 均值/总体标准差/分位数逐像元收敛；带式与整幅 parity。
 add_paleo_test(tst_ensemblestats LIBS paleo_algorithms)
 
-target_sources(paleo_workflow PRIVATE src/workflow/realizationworkflow.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 # 编排：成员栅格→集合登记→统计派生→两集合差值 + provenance 断言。
 add_paleo_test(tst_realizationworkflow LIBS paleo_workflow)

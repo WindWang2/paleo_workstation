@@ -8,8 +8,7 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratgrid/faultoffset.cpp
   src/algorithms/stratgrid/sgsfill.cpp
   src/algorithms/stratgrid/objectmodel.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/propertymodelworkflow.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui PRIVATE
   src/ui/propertymodel/propertymodelpanel.cpp)
 

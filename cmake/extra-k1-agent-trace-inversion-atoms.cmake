@@ -7,8 +7,7 @@ target_sources(paleo_services PRIVATE
   src/services/traceinversionplan.cpp
   src/services/traceinversioninputs.cpp
   src/services/traceinversionresult.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/traceinversionoperation.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/traceinversiontools.cpp)
 target_sources(paleo_app PRIVATE src/app/traceinversionwiring.cpp)
 

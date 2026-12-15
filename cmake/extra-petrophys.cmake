@@ -6,7 +6,7 @@ target_sources(paleo_algorithms PRIVATE
 # #1027 批3：LAS 写出是纯格式字节写出，编入可独立链接的 paleo_io_parse。
 target_sources(paleo_io_parse PRIVATE src/io/laswriter.cpp)
 # P4c：well 源已迁 paleo_services_well
-target_sources(paleo_workflow PRIVATE src/workflow/petrophysbatch.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
 add_paleo_test(tst_petrophys LIBS paleo_algorithms)   # 公式/对齐/QC 核（解析断言）

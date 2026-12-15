@@ -10,10 +10,7 @@ target_sources(paleo_algorithms PRIVATE
 
 target_sources(paleo_io PRIVATE
   src/io/faciescoveragereader.cpp)
-
-target_sources(paleo_workflow PRIVATE
-  src/workflow/evolutionworkflow.cpp)
-
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui PRIVATE
   src/ui/evolution/evolutionplayerpanel.cpp)
 

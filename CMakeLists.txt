@@ -85,6 +85,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-workflow-seismic.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-workflow-capability.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-workflow-python.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-workflow-ops.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-stratigraphy-web.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-section-horizons.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-unit-analysis.cmake"

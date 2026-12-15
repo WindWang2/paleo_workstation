@@ -16,10 +16,7 @@ target_sources(paleo_algorithms PRIVATE
 
 
 # #125：反演/子波井输入的逐井时深口径（header-only 助手 workflow/wellimpedancetwt.h）。
-
-target_sources(paleo_workflow PRIVATE
-  src/workflow/inversionworkflow.cpp)
-
+# P3h：ops 源已迁 paleo_workflow_ops
 # 三段式编排 + DERIVED 登记 + 并行确定性。串行防抖动（perf 类同款口径）。
 add_paleo_test(tst_inversion_workflow LIBS paleo_workflow)
 set_tests_properties(tst_inversion_workflow PROPERTIES RUN_SERIAL TRUE)

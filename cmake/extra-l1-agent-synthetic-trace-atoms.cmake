@@ -9,8 +9,7 @@ target_sources(paleo_services PRIVATE
   src/services/synthetictraceplan.cpp
   src/services/synthetictraceinputs.cpp
   src/services/synthetictraceresult.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/synthetictraceoperation.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/synthetictools.cpp)
 target_sources(paleo_app PRIVATE src/app/synthetictracewiring.cpp)
 

@@ -5,7 +5,7 @@ target_sources(paleo_services PRIVATE src/services/timedepthalignment.cpp)
 # P4c：well 源已迁 paleo_services_well
 # P4c：well 源已迁 paleo_services_well
 target_sources(paleo_services PRIVATE src/services/projectdeviationsurvey.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/inversionwaveletpath.cpp src/workflow/inversionnative.cpp src/workflow/inversionnativestream.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_algorithms PRIVATE src/algorithms/inversion/volumestream.cpp)
 # C2a：timedepthalignmentdialog / sectionsetupdialog* → paleo_ui_seismic；壳侧粘合留 paleo_ui
 target_sources(paleo_ui PRIVATE src/ui/paleomainwindow_timedepth.cpp)

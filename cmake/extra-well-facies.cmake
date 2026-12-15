@@ -19,10 +19,7 @@ elseif(PALEO_DEB_PREFIX)
 else()
   message(STATUS "Well facies API key storage uses the private configuration file")
 endif()
-target_sources(paleo_workflow PRIVATE src/workflow/wellfaciesworkflow.cpp
- src/workflow/wellfaciesagentrun.cpp
-  src/workflow/wellfaciesagentrun_predict.cpp src/workflow/wellfaciesagentrun_results.cpp
-  src/workflow/wellfaciesreplay.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
 add_paleo_test(tst_wellfacies LIBS paleo_ui paleo_io)
 add_paleo_test(tst_wellfaciesconfig LIBS paleo_ai)  # #133 https 强制/loopback 例外/密钥不落 JSON
 add_paleo_test(tst_wellfacies_remote LIBS paleo_ai)  # 预测专项：远端服务 mock-HTTP 合同边界

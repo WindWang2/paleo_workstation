@@ -2,7 +2,7 @@
 target_sources(paleo_store PRIVATE src/metadata/stratigraphywebstore.cpp)
 # stratigraphy web/adapter/crosswell workflow 源已迁 paleo_workflow_stratigraphy
 # （见 cmake/extra-workflow-stratigraphy.cmake / E7）。
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_web.cpp)
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratigraphy/resample.cpp
   src/algorithms/stratigraphy/filters.cpp

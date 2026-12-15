@@ -44,14 +44,14 @@ target_link_libraries(tst_wellcomposite PRIVATE Paleo::paleo_data_service)
 # stratigraphy workflow 源已迁 paleo_workflow_stratigraphy（见 cmake/extra-workflow-stratigraphy.cmake / E7）。
 # Paleo::paleo_stratigraphy_service 由子库 PUBLIC 链入，经 paleo_workflow PUBLIC 传递。
 
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage.cpp src/ui/pages/stratigraphypage.h)
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_options.cpp)
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_controls.cpp src/ui/pages/stratigraphypage_editors.cpp)
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 target_link_libraries(paleo_ui PRIVATE Paleo::paleo_data_service)
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_settings.cpp)
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_results.cpp src/ui/pages/stratigraphyresultplot.cpp)
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_templates.cpp)
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_view.cpp)
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
 target_sources(paleo_services PRIVATE src/services/stratigraphymodel.cpp)
 target_sources(paleo_services PRIVATE src/services/stratigraphyediting.cpp)
@@ -77,7 +77,7 @@ target_include_directories(tst_stratigraphy_storage PRIVATE vendor/Data_service/
 target_link_libraries(tst_stratigraphy_storage PRIVATE Qt6::Sql)
 add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow_stratigraphy paleo_services Paleo::paleo_data_service)
 
-target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_preview.cpp)
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # E8-1：stratigraphysectionview* → paleo_ui_wellsection（cmake/extra-ui-wellsection.cmake）；stratigraphypage* 页壳仍留 paleo_ui
 # stratigraphyworkflow_preview 已随 E7 #1193 归 paleo_workflow_stratigraphy，不再 target_sources 进 paleo_workflow
 

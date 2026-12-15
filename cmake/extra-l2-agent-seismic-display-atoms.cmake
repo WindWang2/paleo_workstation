@@ -19,8 +19,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/seismicdisplaytools.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/agentseismicdisplay.cpp
-  src/workflow/aichattoolrunner_seismicdisplay.cpp)
+  src/workflow/agentseismicdisplay.cpp)
 # C2a：seismicsection*agent* → paleo_ui_seismic；adapter/主窗粘合留 paleo_ui
 target_sources(paleo_ui PRIVATE
   src/ui/agentseismicdisplayadapter.cpp

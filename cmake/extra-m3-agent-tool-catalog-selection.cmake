@@ -4,8 +4,6 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/toolselectiontools.cpp)
 target_sources(paleo_workflow PRIVATE
-  src/workflow/chattoolselection.cpp
-  src/workflow/aichattoolrunner_selection.cpp)
 target_sources(paleo_ui PRIVATE
   src/ui/ai/aitoolselectionstatus.cpp)
 

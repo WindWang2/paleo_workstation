@@ -14,7 +14,6 @@ target_sources(paleo_ai PRIVATE
 target_sources(paleo_workflow PRIVATE
   src/workflow/agentoperationdirectory.cpp
   src/workflow/agentcapabilityinspection.cpp   # 功能层：list/describe/check 纯检查服务
-  src/workflow/aichattoolrunner_capabilities.cpp # 功能层：runner 只读分支（宿主快照注入）
 )
 
 # I5 严格边界单测（无 UI）：services 投影逐字段对照注册表、多版本无遗漏/

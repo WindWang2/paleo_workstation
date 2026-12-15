@@ -1412,7 +1412,8 @@
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
-        "paleo_ui_theme"
+        "paleo_ui_theme",
+        "paleo_workflow"
       ]
     },
     "paleo_ui_icons": {

@@ -4,8 +4,6 @@
 # P4b：源已迁出 paleo_services
 # P3g：python workflow 源已迁 paleo_workflow_python
 target_sources(paleo_ui PRIVATE
-  src/ui/python/pythonconsolepanel.cpp
-  src/ui/python/pythonreplpanel.cpp
   src/ui/paleomainwindow_attach_python.cpp)
 
 add_paleo_test(tst_scriptrunner LIBS paleo_services)

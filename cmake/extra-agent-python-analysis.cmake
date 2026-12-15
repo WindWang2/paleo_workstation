@@ -14,7 +14,7 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonanalysis.cpp" APPEND
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/well_quality.py"
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/attribute_correlation.py")
-target_sources(paleo_services PRIVATE src/services/pythonanalysiscapabilityspec.cpp)
+target_sources(paleo_services PRIVATE )
 target_link_libraries(paleo_services PUBLIC paleo_services_pythonanalysis)
 target_link_libraries(paleo_ai PUBLIC paleo_services_pythonanalysis)
 target_sources(paleo_ai PRIVATE src/ai/chat/pythonanalysistools.cpp)

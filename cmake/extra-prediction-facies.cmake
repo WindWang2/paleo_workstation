@@ -5,7 +5,7 @@ target_sources(paleo_qgis PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/facieshi
 target_sources(paleo_store PRIVATE src/metadata/mapsnapshot.cpp src/metadata/mapsnapshot.h)
 target_sources(paleo_store PRIVATE src/metadata/editsavejournal.cpp)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
-target_sources(paleo_ui PRIVATE src/ui/pages/faciesconsistencydialog.cpp) # facies-ux 4 一致性报告
+target_sources(paleo_ui PRIVATE ) # facies-ux 4 一致性报告
 target_link_libraries(paleo_qgis PRIVATE paleo_domain)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 add_paleo_test(tst_faciesconsistency LIBS paleo_domain)  # facies-ux 4：一致性统计

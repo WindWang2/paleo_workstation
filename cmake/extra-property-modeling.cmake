@@ -9,9 +9,7 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratgrid/sgsfill.cpp
   src/algorithms/stratgrid/objectmodel.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
-target_sources(paleo_ui PRIVATE
-  src/ui/propertymodel/propertymodelpanel.cpp)
-
+# P4c：源已迁出 paleo_ui
 add_paleo_test(tst_stratgrid LIBS paleo_algorithms)
 add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io)
 target_compile_definitions(tst_upscale PRIVATE

@@ -102,6 +102,14 @@ target_sources(paleo_ui_seismic PRIVATE
   src/ui/dialogs/seismicclusterinterpretation.h
   src/ui/faults/faultmanagerpanel.h
 )
+
+# P4c：巨库吸干
+target_sources(paleo_ui_seismic PRIVATE
+  src/ui/horizonchipbar.cpp
+)
+target_sources(paleo_ui_seismic PRIVATE
+  src/ui/horizonchipbar.h
+)
 target_include_directories(paleo_ui_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 链接：对上游客体能 PRIVATE 尽量 PRIVATE；公共头若泄漏类型则 PUBLIC。

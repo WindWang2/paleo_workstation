@@ -25,7 +25,6 @@ target_link_libraries(paleo_workflow INTERFACE paleo_workflow_unitonnx)
 target_sources(paleo_ai PRIVATE src/ai/chat/unitonnxtools.cpp)
 target_sources(paleo_app PRIVATE src/app/unitonnxwiring.cpp)
 target_sources(paleo_services PRIVATE
-  src/services/unitonnxcapabilityspec.cpp
   src/services/algorithmspec_unitonnx.cpp
 )
 

@@ -65,6 +65,18 @@ target_sources(paleo_ui_wellcomposite PRIVATE
   src/ui/wellcomposite/wellpositionlegendwidget.h
 )
 
+
+# P4c：巨库吸干
+target_sources(paleo_ui_wellcomposite PRIVATE
+  src/ui/crossplot/crossplotpanel.cpp
+  src/ui/welltops/welltopseditordialog.cpp
+  src/ui/welltops/welltopsmergedialog.cpp
+)
+target_sources(paleo_ui_wellcomposite PRIVATE
+  src/ui/crossplot/crossplotpanel.h
+  src/ui/welltops/welltopseditordialog.h
+  src/ui/welltops/welltopsmergedialog.h
+)
 target_include_directories(paleo_ui_wellcomposite PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_wellcomposite

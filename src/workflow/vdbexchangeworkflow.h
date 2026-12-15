@@ -44,6 +44,7 @@ struct VdbCatalogSnapshot {
   QVector<VdbDataset> uploadDatasets; // 上传侧数据集（按 bot 展开后的行）
   VdbLastSelection lastSelection;
   QString loginName;
+  QString currentSoftware;            // 当前配置的专业软件代码（上传页默认选中）
   QVector<VdbChoice> relatedSoftware; // 可直发的目标软件（上传页头）
   QVector<VdbDeptNode> deptTree;      // 组织架构树（按人员 / 按部门）
   QStringList receivers;              // 接收人用户名（扁平化）

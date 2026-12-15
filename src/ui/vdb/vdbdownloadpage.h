@@ -37,6 +37,7 @@ class VdbDownloadPage : public QWidget {
 public:
   struct Page {
     QVector<VdbResource> rows;
+    qint64 total = -1;
     int pageCount = 0;
     bool mayHaveMore = false;
   };
@@ -95,7 +96,9 @@ private:
   void requestPackagePage(int page);
   void updatePackagePager();
   void onPackageRowChanged();
+  void reflowPackagePane(bool stacked);
   void populateDatasetsTree(const QVector<VdbDataset> &datasets, bool defaultChecked);
+  void syncSelectAllDatasetsCheck();
   void refreshBotCombo();
   void emitObjectsQuery();
   void populateCrsCombo(const QVector<VdbCrs> &systems);
@@ -103,6 +106,8 @@ private:
   void emitResourceQueries();
   void reflow();
   void relayout(bool stacked);
+  void reflowFilters(bool stacked);
+  void reflowResourcePager(bool stacked);
   void reflowActionGrid(bool stacked);
   void updateBadge();
   void updateEmptyState();
@@ -124,6 +129,10 @@ private:
   bool m_stacked = true;
 
   // 左栏：数据上传记录
+  QGridLayout *m_pkgFilterGrid = nullptr;
+  QLabel *m_pkgSoftwareLabel = nullptr;
+  QLabel *m_pkgCreatorLabel = nullptr;
+  QGridLayout *m_pkgPagerGrid = nullptr;
   QComboBox *m_source = nullptr;
   QLineEdit *m_creator = nullptr;
   QPushButton *m_packageSearch = nullptr;
@@ -141,17 +150,23 @@ private:
   qint64 m_packageTotal = 0;
 
   // 中栏：数据集导航树
+  QCheckBox *m_selectAllDatasets = nullptr;
   QTreeWidget *m_datasets = nullptr;
   QVector<VdbDataset> m_datasetCatalog;
   QVector<VdbDataset> m_allCatalogDatasets;
 
   // 右栏查询区与坐标系
+  QLabel *m_crsLabel = nullptr;
   QCheckBox *m_crsByCode = nullptr;
   QLineEdit *m_crsKeyword = nullptr;
   QComboBox *m_targetCrs = nullptr;
+  QLabel *m_botLabel = nullptr;
   QComboBox *m_botCombo = nullptr;
+  QLabel *m_objectLabel = nullptr;
   QComboBox *m_projectCombo = nullptr;
+  QLabel *m_projectLabel = nullptr;
   VdbCheckableComboBox *m_objectCombo = nullptr;
+  QLabel *m_nameLabel = nullptr;
   QLineEdit *m_search = nullptr;
   QPushButton *m_searchButton = nullptr;
   QTimer *m_requeryTimer = nullptr;
@@ -163,6 +178,7 @@ private:
   QLabel *m_empty = nullptr;
   QLabel *m_warning = nullptr;
   QLabel *m_badge = nullptr;
+  QGridLayout *m_resPagerGrid = nullptr;
   QLabel *m_resTotalLabel = nullptr;
   QLabel *m_pageLabel = nullptr;
   QPushButton *m_previous = nullptr;
@@ -170,7 +186,7 @@ private:
   QLineEdit *m_pageJump = nullptr;
   QPushButton *m_pageJumpBtn = nullptr;
   QGridLayout *m_crsLayout = nullptr;
-  QWidget *m_crsTitle = nullptr;
+  QLabel *m_crsTitle = nullptr;
   QGridLayout *m_queryGrid = nullptr;
   QGridLayout *m_actionGrid = nullptr;
   QPushButton *m_selectAll = nullptr;

@@ -132,6 +132,8 @@ public:
     struct Fanout {
       int remaining = 0;
       QVector<VdbResource> rows;
+      qint64 knownTotal = 0;
+      bool hasTotal = false;
       int maxPageCount = 0;
       bool mayHaveMore = false;
       VdbError firstError;
@@ -148,6 +150,8 @@ public:
         else if (!err.has()) {
           fan->rows += rows;
           if (total >= 0) {
+            fan->knownTotal += total;
+            fan->hasTotal = true;
             const int pages = qMax(1, int((total + kVdbPageSize - 1) / kVdbPageSize));
             fan->maxPageCount = qMax(fan->maxPageCount, pages);
           } else if (rows.size() >= kVdbPageSize) {
@@ -161,6 +165,7 @@ public:
         }
         VdbDownloadPage::Page merged;
         merged.rows = std::move(fan->rows);
+        merged.total = fan->hasTotal ? fan->knownTotal : -1;
         merged.pageCount = fan->maxPageCount;
         merged.mayHaveMore = fan->mayHaveMore;
         alive->download->setResources(merged);

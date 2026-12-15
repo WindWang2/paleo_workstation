@@ -63,18 +63,65 @@ QWidget *VdbDownloadPage::buildDatasetsPane() {
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
   layout->addWidget(title);
 
+  m_selectAllDatasets = new QCheckBox(tr("全部选中"), pane);
+  m_selectAllDatasets->setObjectName(QStringLiteral("vdbSelectAllDatasets"));
+  m_selectAllDatasets->setTristate(true);
+  layout->addWidget(m_selectAllDatasets);
+
   m_datasets = new QTreeWidget(pane);
   m_datasets->setObjectName(QStringLiteral("vdbDatasetTree"));
   m_datasets->setHeaderHidden(true);
-  m_datasets->setMinimumHeight(60);
+  m_datasets->setMinimumHeight(48);
   layout->addWidget(m_datasets, 1);
 
+  connect(m_selectAllDatasets, &QCheckBox::clicked, this, [this](bool) {
+    if (!m_datasets) return;
+    int total = 0;
+    int checked = 0;
+    for (int i = 0; i < m_datasets->topLevelItemCount(); ++i) {
+      auto *cat = m_datasets->topLevelItem(i);
+      total += cat->childCount();
+      for (int j = 0; j < cat->childCount(); ++j)
+        if (cat->child(j)->checkState(0) == Qt::Checked) ++checked;
+    }
+    const Qt::CheckState next = (total > 0 && checked == total) ? Qt::Unchecked : Qt::Checked;
+    {
+      const QSignalBlocker blocker(m_datasets);
+      for (int i = 0; i < m_datasets->topLevelItemCount(); ++i) {
+        auto *cat = m_datasets->topLevelItem(i);
+        cat->setCheckState(0, next);
+        for (int j = 0; j < cat->childCount(); ++j) cat->child(j)->setCheckState(0, next);
+      }
+    }
+    syncSelectAllDatasetsCheck();
+    refreshBotCombo();
+    requery(true);
+  });
+
   connect(m_datasets, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem *, int) {
+    syncSelectAllDatasetsCheck();
     refreshBotCombo();
     requery();
   });
 
   return pane;
+}
+
+void VdbDownloadPage::syncSelectAllDatasetsCheck() {
+  if (!m_selectAllDatasets || !m_datasets) return;
+  int total = 0;
+  int checked = 0;
+  for (int i = 0; i < m_datasets->topLevelItemCount(); ++i) {
+    auto *cat = m_datasets->topLevelItem(i);
+    total += cat->childCount();
+    for (int j = 0; j < cat->childCount(); ++j)
+      if (cat->child(j)->checkState(0) == Qt::Checked) ++checked;
+  }
+  const QSignalBlocker blocker(m_selectAllDatasets);
+  m_selectAllDatasets->setEnabled(total > 0);
+  if (total == 0 || checked == 0) m_selectAllDatasets->setCheckState(Qt::Unchecked);
+  else if (checked == total) m_selectAllDatasets->setCheckState(Qt::Checked);
+  else m_selectAllDatasets->setCheckState(Qt::PartiallyChecked);
 }
 
 QWidget *VdbDownloadPage::buildFiltersBar() {
@@ -84,10 +131,14 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(PaleoTheme::tokens().spacingXs);
 
+  m_crsTitle = new QLabel(tr("查询选择坐标系"), bar);
+  m_crsTitle->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
+  layout->addWidget(m_crsTitle);
+
   m_crsLayout = new QGridLayout;
   m_crsLayout->setContentsMargins(0, 0, 0, 0);
   m_crsLayout->setSpacing(PaleoTheme::tokens().spacingXs);
-  m_crsTitle = new QLabel(tr("选择坐标系"), bar);
+  m_crsLabel = new QLabel(tr("坐标系:"), bar);
   m_crsByCode = new QCheckBox(tr("按Code搜索"), bar);
   m_crsByCode->setObjectName(QStringLiteral("vdbCrsByCode"));
   m_crsKeyword = new QLineEdit(bar);
@@ -98,31 +149,28 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   m_targetCrs->setObjectName(QStringLiteral("vdbTargetCrs"));
   m_targetCrs->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_targetCrs->setMinimumContentsLength(4);
-
-  m_crsLayout->addWidget(m_crsTitle, 0, 0);
-  m_crsLayout->addWidget(m_crsByCode, 0, 1);
-  m_crsLayout->addWidget(m_crsKeyword, 1, 0);
-  m_crsLayout->addWidget(m_targetCrs, 1, 1);
-  m_crsLayout->setColumnStretch(0, 1);
-  m_crsLayout->setColumnStretch(1, 1);
   layout->addLayout(m_crsLayout);
 
   m_queryGrid = new QGridLayout;
   m_queryGrid->setContentsMargins(0, 0, 0, 0);
   m_queryGrid->setSpacing(PaleoTheme::tokens().spacingXs);
 
+  m_botLabel = new QLabel(tr("对象类型:"), bar);
   m_botCombo = new QComboBox(bar);
   m_botCombo->setObjectName(QStringLiteral("vdbBotFilter"));
   m_botCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_botCombo->setMinimumContentsLength(4);
-  m_projectCombo = new QComboBox(bar);
-  m_projectCombo->setObjectName(QStringLiteral("vdbProjectFilter"));
-  m_projectCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-  m_projectCombo->setMinimumContentsLength(4);
+  m_objectLabel = new QLabel(tr("对象名称:"), bar);
   m_objectCombo = new VdbCheckableComboBox(bar);
   m_objectCombo->setObjectName(QStringLiteral("vdbObjectFilter"));
   m_objectCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_objectCombo->setMinimumContentsLength(4);
+  m_projectLabel = new QLabel(tr("项目:"), bar);
+  m_projectCombo = new QComboBox(bar);
+  m_projectCombo->setObjectName(QStringLiteral("vdbProjectFilter"));
+  m_projectCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_projectCombo->setMinimumContentsLength(4);
+  m_nameLabel = new QLabel(tr("名称:"), bar);
   m_search = new QLineEdit(bar);
   m_search->setObjectName(QStringLiteral("vdbSearch"));
   m_search->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
@@ -134,22 +182,8 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   m_requeryTimer->setSingleShot(true);
   m_requeryTimer->setInterval(300);
   connect(m_requeryTimer, &QTimer::timeout, this, &VdbDownloadPage::emitResourceQueries);
-
-  m_queryGrid->addWidget(new QLabel(tr("对象类型"), bar), 0, 0);
-  m_queryGrid->addWidget(m_botCombo, 0, 1);
-  m_queryGrid->addWidget(new QLabel(tr("项目"), bar), 1, 0);
-  m_queryGrid->addWidget(m_projectCombo, 1, 1);
-  m_queryGrid->addWidget(new QLabel(tr("对象名称"), bar), 2, 0);
-  m_queryGrid->addWidget(m_objectCombo, 2, 1);
-  m_queryGrid->addWidget(new QLabel(tr("名称"), bar), 3, 0);
-  auto *kwRow = new QHBoxLayout;
-  kwRow->setContentsMargins(0, 0, 0, 0);
-  kwRow->setSpacing(PaleoTheme::tokens().spacingXs);
-  kwRow->addWidget(m_search, 1);
-  kwRow->addWidget(m_searchButton);
-  m_queryGrid->addLayout(kwRow, 3, 1);
-  m_queryGrid->setColumnStretch(1, 1);
   layout->addLayout(m_queryGrid);
+  reflowFilters(true);
 
   connect(m_crsKeyword, &QLineEdit::returnPressed, this, [this] {
     emit crsSearchRequested(m_crsByCode->isChecked(), m_crsKeyword->text().trimmed());
@@ -177,12 +211,69 @@ QWidget *VdbDownloadPage::buildFiltersBar() {
   return bar;
 }
 
+void VdbDownloadPage::reflowFilters(bool stacked) {
+  if (m_datasets) m_datasets->setMinimumHeight(stacked ? 48 : 220);
+  if (m_crsLabel) m_crsLabel->setVisible(!stacked);
+  if (m_crsLayout) {
+    while (QLayoutItem *it = m_crsLayout->takeAt(0)) delete it;
+    for (int c = 0; c < 6; ++c) m_crsLayout->setColumnStretch(c, 0);
+    if (stacked) {
+      m_crsLayout->addWidget(m_crsByCode, 0, 0);
+      m_crsLayout->addWidget(m_crsKeyword, 0, 1);
+      m_crsLayout->addWidget(m_targetCrs, 1, 0, 1, 2);
+      m_crsLayout->setColumnStretch(1, 1);
+    } else {
+      m_crsLayout->addWidget(m_crsLabel, 0, 0);
+      m_crsLayout->addWidget(m_crsByCode, 0, 1);
+      m_crsLayout->addWidget(m_crsKeyword, 0, 2);
+      m_crsLayout->addWidget(m_targetCrs, 0, 3);
+      m_crsLayout->setColumnStretch(2, 1);
+      m_crsLayout->setColumnStretch(3, 2);
+    }
+    m_crsLayout->invalidate();
+    m_crsLayout->activate();
+  }
+  if (m_queryGrid) {
+    while (QLayoutItem *it = m_queryGrid->takeAt(0)) delete it;
+    for (int c = 0; c < 10; ++c) m_queryGrid->setColumnStretch(c, 0);
+    if (stacked) {
+      m_queryGrid->addWidget(m_botLabel, 0, 0);
+      m_queryGrid->addWidget(m_botCombo, 0, 1, 1, 2);
+      m_queryGrid->addWidget(m_objectLabel, 1, 0);
+      m_queryGrid->addWidget(m_objectCombo, 1, 1, 1, 2);
+      m_queryGrid->addWidget(m_projectLabel, 2, 0);
+      m_queryGrid->addWidget(m_projectCombo, 2, 1, 1, 2);
+      m_queryGrid->addWidget(m_nameLabel, 3, 0);
+      m_queryGrid->addWidget(m_search, 3, 1);
+      m_queryGrid->addWidget(m_searchButton, 3, 2);
+      m_queryGrid->setColumnStretch(1, 1);
+    } else {
+      m_queryGrid->addWidget(m_botLabel, 0, 0);
+      m_queryGrid->addWidget(m_botCombo, 0, 1);
+      m_queryGrid->addWidget(m_objectLabel, 0, 2);
+      m_queryGrid->addWidget(m_objectCombo, 0, 3);
+      m_queryGrid->addWidget(m_projectLabel, 0, 4);
+      m_queryGrid->addWidget(m_projectCombo, 0, 5);
+      m_queryGrid->addWidget(m_nameLabel, 0, 6);
+      m_queryGrid->addWidget(m_search, 0, 7);
+      m_queryGrid->addWidget(m_searchButton, 0, 8);
+      m_queryGrid->setColumnStretch(1, 1);
+      m_queryGrid->setColumnStretch(3, 1);
+      m_queryGrid->setColumnStretch(5, 1);
+      m_queryGrid->setColumnStretch(7, 2);
+    }
+    m_queryGrid->invalidate();
+    m_queryGrid->activate();
+  }
+}
+
 void VdbDownloadPage::populateDatasetsTree(const QVector<VdbDataset> &datasets, bool defaultChecked) {
   static const QSet<QString> kSupportedDownloadCodes{QStringLiteral("VDB_1"), QStringLiteral("VDB_3"),
                                                    QStringLiteral("VDB_4"), QStringLiteral("VDB_5"),
                                                    QStringLiteral("VDB_16")};
   m_datasetCatalog = datasets;
   populateVdbDatasetTree(m_datasets, datasets, defaultChecked, kSupportedDownloadCodes);
+  syncSelectAllDatasetsCheck();
   refreshBotCombo();
 }
 
@@ -294,7 +385,13 @@ void VdbDownloadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
         const QString id = leaf->data(0, kDatasetIdRole).toString();
         leaf->setCheckState(0, wanted.contains(id) ? Qt::Checked : Qt::Unchecked);
       }
+      int checkedCount = 0;
+      for (int j = 0; j < cat->childCount(); ++j)
+        if (cat->child(j)->checkState(0) == Qt::Checked) ++checkedCount;
+      cat->setCheckState(0, checkedCount == 0 ? Qt::Unchecked
+                                              : (checkedCount == cat->childCount() ? Qt::Checked : Qt::PartiallyChecked));
     }
+    syncSelectAllDatasetsCheck();
     refreshBotCombo();
   }
   m_loadingCatalog = false;

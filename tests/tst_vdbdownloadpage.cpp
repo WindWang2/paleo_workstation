@@ -129,6 +129,17 @@ void TestVdbDownloadPage::datasetTreeGroupsByObjectType() {
   QCOMPARE(findDataset(tree, "VDB_4")->checkState(0), Qt::Checked);
   QCOMPARE(findDataset(tree, "VDB_9999")->checkState(0), Qt::Unchecked);
   QVERIFY(findDataset(tree, "VDB_9999")->toolTip(0).contains(QStringLiteral("VDB_9999")));
+  auto *selectAll = page.findChild<QCheckBox *>("vdbSelectAllDatasets");
+  QVERIFY(selectAll);
+  QCOMPARE(selectAll->checkState(), Qt::PartiallyChecked);
+  selectAll->click();
+  QCOMPARE(selectAll->checkState(), Qt::Checked);
+  QCOMPARE(findDataset(tree, "VDB_9999")->checkState(0), Qt::Checked);
+  selectAll->click();
+  QCOMPARE(selectAll->checkState(), Qt::Unchecked);
+  QCOMPARE(findDataset(tree, "VDB_1")->checkState(0), Qt::Unchecked);
+  selectAll->click();
+  QCOMPARE(selectAll->checkState(), Qt::Checked);
   wellGroup->setCheckState(0, Qt::Unchecked);
   QCOMPARE(findDataset(tree, "VDB_1")->checkState(0), Qt::Unchecked);
   QCOMPARE(findDataset(tree, "VDB_3")->checkState(0), Qt::Unchecked);
@@ -322,13 +333,17 @@ void TestVdbDownloadPage::mergedPageTakesTheWidestQuery() {
   QVERIFY(previous && next && label);
   VdbDownloadPage::Page merged;
   merged.rows = rows;
+  merged.total = 42;
   merged.pageCount = 1;
   page.setResources(merged);
+  QCOMPARE(page.findChild<QLabel *>("vdbResourceTotalLabel")->text(), QStringLiteral("共 42 条"));
   QVERIFY(label->text().contains("1/1"));
   QVERIFY(!next->isEnabled());
+  merged.total = -1;
   merged.pageCount = 0; // 总数未知
   merged.mayHaveMore = true; // …但有一个查询的页是满的
   page.setResources(merged);
+  QCOMPARE(page.findChild<QLabel *>("vdbResourceTotalLabel")->text(), QStringLiteral("共 15 条"));
   QCOMPARE(label->text(), QStringLiteral("第 1 页"));
   QVERIFY(next->isEnabled());
   merged.pageCount = 3;

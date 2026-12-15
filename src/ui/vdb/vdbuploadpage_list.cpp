@@ -64,18 +64,9 @@ QWidget *VdbUploadPage::buildList() {
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(PaleoTheme::tokens().spacingSm);
 
-  auto *titleRow = new QHBoxLayout;
-  titleRow->setContentsMargins(0, 0, 0, 0);
-  titleRow->setSpacing(PaleoTheme::tokens().spacingSm);
   auto *title = new QLabel(tr("数据列表"), box);
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
-  m_summary = new QLabel(tr("共: 0 条，已勾选: 0 条"), box);
-  m_summary->setObjectName(QStringLiteral("vdbUploadSummary"));
-  m_summary->setWordWrap(true);
-  m_summary->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-  titleRow->addWidget(title);
-  titleRow->addWidget(m_summary, 1);
-  layout->addLayout(titleRow);
+  layout->addWidget(title);
 
   m_table = new QTableWidget(0, 12, box);
   m_table->setObjectName(QStringLiteral("vdbUploadTable"));
@@ -83,6 +74,10 @@ QWidget *VdbUploadPage::buildList() {
   m_table->setHorizontalHeaderLabels({QString(), tr("数据名称"), tr("数据集"), tr("对象类型"),
                                       tr("对象名称"), tr("工区"), tr("文件路径"), tr("大小"),
                                       tr("项目"), tr("状态"), tr("编辑"), tr("删除")});
+  if (auto *hName = m_table->horizontalHeaderItem(kColName))
+    hName->setForeground(PaleoTheme::tokens().errorText);
+  if (auto *hDataset = m_table->horizontalHeaderItem(kColDataset))
+    hDataset->setForeground(PaleoTheme::tokens().errorText);
   m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
   m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
   m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
@@ -101,6 +96,12 @@ QWidget *VdbUploadPage::buildList() {
   m_content->addWidget(m_table);
   m_content->addWidget(m_empty);
   layout->addWidget(m_content, 1);
+
+  m_summary = new QLabel(tr("共: 0 条，已勾选: 0 条"), box);
+  m_summary->setObjectName(QStringLiteral("vdbUploadSummary"));
+  m_summary->setWordWrap(true);
+  m_summary->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  layout->addWidget(m_summary);
 
   m_blocker = new QLabel(box);
   m_blocker->setObjectName(QStringLiteral("vdbUploadBlocker"));
@@ -473,9 +474,9 @@ void VdbUploadPage::reflowActions(bool stacked) {
   } else {
     m_actionGrid->addWidget(m_selectAll, 0, 0);
     m_actionGrid->addWidget(m_clearAll, 0, 1);
-    m_actionGrid->addWidget(m_removeSucceeded, 0, 2);
-    m_actionGrid->setColumnStretch(3, 1);
-    m_actionGrid->addWidget(m_cancel, 0, 4);
+    m_actionGrid->setColumnStretch(2, 1);
+    m_actionGrid->addWidget(m_cancel, 0, 3);
+    m_actionGrid->addWidget(m_removeSucceeded, 0, 4);
     m_actionGrid->addWidget(m_preview, 0, 5);
     m_actionGrid->addWidget(m_submit, 0, 6);
   }

@@ -136,16 +136,17 @@ void VdbUploadPage::reflowHeader(bool stacked) {
   } else {
     m_headerGrid->addWidget(m_headerSoftwareLbl, 0, 0);
     m_headerGrid->addWidget(m_receiverSoftware, 0, 1);
-    m_headerGrid->addWidget(m_headerReceiverLbl, 0, 2);
-    m_headerGrid->addWidget(m_receiversButton, 0, 3);
-    m_headerGrid->addWidget(m_add, 0, 4);
-    m_headerGrid->addWidget(m_batchEdit, 0, 5);
-    m_headerGrid->addWidget(m_headerCrsLbl, 1, 0);
-    m_headerGrid->addWidget(m_crsByCode, 1, 1);
-    m_headerGrid->addWidget(m_crsKeyword, 1, 2, 1, 2);
-    m_headerGrid->addWidget(m_crsCombo, 1, 4, 1, 2);
-    m_headerGrid->setColumnStretch(1, 1);
-    m_headerGrid->setColumnStretch(3, 1);
+    m_headerGrid->addWidget(m_headerReceiverLbl, 1, 0);
+    m_headerGrid->addWidget(m_receiversButton, 1, 1);
+    m_headerGrid->addWidget(m_headerCrsLbl, 0, 2);
+    m_headerGrid->addWidget(m_crsByCode, 0, 3);
+    m_headerGrid->addWidget(m_crsKeyword, 0, 4);
+    m_headerGrid->addWidget(m_crsCombo, 0, 5);
+    m_headerGrid->addWidget(m_add, 0, 6);
+    m_headerGrid->addWidget(m_batchEdit, 0, 7);
+    m_headerGrid->setColumnStretch(1, 2);
+    m_headerGrid->setColumnStretch(4, 2);
+    m_headerGrid->setColumnStretch(5, 3);
   }
 }
 
@@ -181,12 +182,21 @@ void VdbUploadPage::setCatalog(const VdbCatalogSnapshot &snapshot) {
     const QSignalBlocker blocker(m_receiverSoftware);
     m_receiverSoftware->clear();
     m_receiverSoftware->addItem(tr("常规回传（不直发）"), QString());
+    int defaultMatch = -1;
+    const QString curSw = snapshot.currentSoftware.trimmed();
     for (const VdbChoice &sw : snapshot.relatedSoftware) {
       const QString id = !sw.id.isEmpty() ? sw.id : sw.code;
       const QString name = sw.name.isEmpty() ? id : sw.name;
-      if (!id.isEmpty()) m_receiverSoftware->addItem(name, id);
+      if (id.isEmpty()) continue;
+      const QString label = sw.version.isEmpty() ? name : QStringLiteral("%1 (%2)").arg(name, sw.version);
+      m_receiverSoftware->addItem(label, id);
+      if (defaultMatch < 0 && !curSw.isEmpty() &&
+          (sw.code.compare(curSw, Qt::CaseInsensitive) == 0 ||
+           sw.name.compare(curSw, Qt::CaseInsensitive) == 0 ||
+           sw.id.compare(curSw, Qt::CaseInsensitive) == 0))
+        defaultMatch = m_receiverSoftware->count() - 1;
     }
-    const int idx = m_receiverSoftware->findData(previous);
+    const int idx = !previous.isEmpty() ? m_receiverSoftware->findData(previous) : defaultMatch;
     m_receiverSoftware->setCurrentIndex(idx >= 0 ? idx : 0);
   }
   m_loadingCatalog = false;

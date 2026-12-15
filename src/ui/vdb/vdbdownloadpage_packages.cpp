@@ -29,42 +29,40 @@ QWidget *VdbDownloadPage::buildPackagesPane() {
   title->setFont(PaleoTheme::bodyFont(PaleoTheme::tokens().titlePt));
   layout->addWidget(title);
 
-  auto *filterGrid = new QGridLayout;
-  filterGrid->setContentsMargins(0, 0, 0, 0);
-  filterGrid->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_pkgFilterGrid = new QGridLayout;
+  m_pkgFilterGrid->setContentsMargins(0, 0, 0, 0);
+  m_pkgFilterGrid->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_pkgSoftwareLabel = new QLabel(tr("专业软件:"), pane);
   m_source = new QComboBox(pane);
   m_source->setObjectName(QStringLiteral("vdbSourceFilter"));
   m_source->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
   m_source->setMinimumContentsLength(4);
+  m_pkgCreatorLabel = new QLabel(tr("上传用户:"), pane);
   m_creator = new QLineEdit(pane);
   m_creator->setObjectName(QStringLiteral("vdbCreatorFilter"));
   m_creator->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
   m_creator->setPlaceholderText(tr("上传人"));
   m_packageSearch = new QPushButton(tr("查询"), pane);
   m_packageSearch->setObjectName(QStringLiteral("vdbPackageSearch"));
-  filterGrid->addWidget(m_source, 0, 0);
-  filterGrid->addWidget(m_creator, 0, 1);
-  filterGrid->addWidget(m_packageSearch, 0, 2);
-  filterGrid->setColumnStretch(0, 1);
-  filterGrid->setColumnStretch(1, 1);
-  layout->addLayout(filterGrid);
+  layout->addLayout(m_pkgFilterGrid);
 
   m_packageTable = new QTableWidget(0, 4, pane);
   m_packageTable->setObjectName(QStringLiteral("vdbPackageTable"));
-  m_packageTable->setHorizontalHeaderLabels({tr("数据包名称"), tr("来源软件"), tr("上传人"), tr("上传时间")});
+  m_packageTable->setHorizontalHeaderLabels({tr("专业软件"), tr("软件版本"), tr("上传时间"), tr("上传用户")});
   m_packageTable->setSelectionBehavior(QAbstractItemView::SelectRows);
   m_packageTable->setSelectionMode(QAbstractItemView::SingleSelection);
   m_packageTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
   m_packageTable->verticalHeader()->setVisible(true);
   m_packageTable->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
   m_packageTable->horizontalHeader()->setStretchLastSection(true);
-  m_packageTable->setMinimumHeight(64);
+  m_packageTable->setMinimumHeight(60);
   layout->addWidget(m_packageTable, 1);
 
-  auto *pager = new QGridLayout;
-  pager->setContentsMargins(0, 0, 0, 0);
-  pager->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_pkgPagerGrid = new QGridLayout;
+  m_pkgPagerGrid->setContentsMargins(0, 0, 0, 0);
+  m_pkgPagerGrid->setSpacing(PaleoTheme::tokens().spacingXs);
   m_packageTotalLabel = new QLabel(tr("共 0 条"), pane);
+  m_packageTotalLabel->setObjectName(QStringLiteral("vdbPackageTotalLabel"));
   m_packagePrev = new QPushButton(tr("<"), pane);
   m_packagePrev->setObjectName(QStringLiteral("vdbPackagePrev"));
   m_packagePageLabel = new QLabel(QStringLiteral("1/1"), pane);
@@ -75,19 +73,12 @@ QWidget *VdbDownloadPage::buildPackagesPane() {
   m_packageJump->setObjectName(QStringLiteral("vdbPackageJump"));
   m_packageJump->setValidator(new QIntValidator(1, 999999, m_packageJump));
   m_packageJump->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-  m_packageJump->setMaximumWidth(46);
+  m_packageJump->setMaximumWidth(40);
   m_packageJump->setPlaceholderText(tr("页"));
   m_packageJumpBtn = new QPushButton(tr("跳转"), pane);
   m_packageJumpBtn->setObjectName(QStringLiteral("vdbPackageJumpButton"));
-
-  pager->addWidget(m_packageTotalLabel, 0, 0, 1, 2);
-  pager->addWidget(m_packagePrev, 0, 2);
-  pager->addWidget(m_packagePageLabel, 0, 3);
-  pager->addWidget(m_packageNext, 0, 4);
-  pager->addWidget(m_packageJump, 1, 2, 1, 2);
-  pager->addWidget(m_packageJumpBtn, 1, 4);
-  pager->setColumnStretch(0, 1);
-  layout->addLayout(pager);
+  layout->addLayout(m_pkgPagerGrid);
+  reflowPackagePane(true);
 
   connect(m_packageSearch, &QPushButton::clicked, this, [this] { requestPackagePage(1); });
   connect(m_creator, &QLineEdit::returnPressed, this, [this] { requestPackagePage(1); });
@@ -106,6 +97,56 @@ QWidget *VdbDownloadPage::buildPackagesPane() {
   connect(m_packageTable, &QTableWidget::itemSelectionChanged, this, &VdbDownloadPage::onPackageRowChanged);
 
   return pane;
+}
+
+void VdbDownloadPage::reflowPackagePane(bool stacked) {
+  if (m_packageTable) m_packageTable->setMinimumHeight(stacked ? 60 : 220);
+  if (m_pkgSoftwareLabel) m_pkgSoftwareLabel->setVisible(!stacked);
+  if (m_pkgCreatorLabel) m_pkgCreatorLabel->setVisible(!stacked);
+  if (m_pkgFilterGrid) {
+    while (QLayoutItem *it = m_pkgFilterGrid->takeAt(0)) delete it;
+    for (int c = 0; c < 6; ++c) m_pkgFilterGrid->setColumnStretch(c, 0);
+    if (stacked) {
+      m_pkgFilterGrid->addWidget(m_source, 0, 0);
+      m_pkgFilterGrid->addWidget(m_creator, 0, 1);
+      m_pkgFilterGrid->addWidget(m_packageSearch, 0, 2);
+      m_pkgFilterGrid->setColumnStretch(0, 1);
+      m_pkgFilterGrid->setColumnStretch(1, 1);
+    } else {
+      m_pkgFilterGrid->addWidget(m_pkgSoftwareLabel, 0, 0);
+      m_pkgFilterGrid->addWidget(m_source, 0, 1);
+      m_pkgFilterGrid->addWidget(m_pkgCreatorLabel, 0, 2);
+      m_pkgFilterGrid->addWidget(m_creator, 0, 3);
+      m_pkgFilterGrid->addWidget(m_packageSearch, 0, 4);
+      m_pkgFilterGrid->setColumnStretch(1, 1);
+      m_pkgFilterGrid->setColumnStretch(3, 1);
+    }
+    m_pkgFilterGrid->invalidate();
+    m_pkgFilterGrid->activate();
+  }
+  if (m_pkgPagerGrid) {
+    while (QLayoutItem *it = m_pkgPagerGrid->takeAt(0)) delete it;
+    for (int c = 0; c < 8; ++c) m_pkgPagerGrid->setColumnStretch(c, 0);
+    if (stacked) {
+      m_pkgPagerGrid->addWidget(m_packageTotalLabel, 0, 0, 1, 2);
+      m_pkgPagerGrid->addWidget(m_packagePrev, 0, 2);
+      m_pkgPagerGrid->addWidget(m_packagePageLabel, 0, 3);
+      m_pkgPagerGrid->addWidget(m_packageNext, 0, 4);
+      m_pkgPagerGrid->addWidget(m_packageJump, 1, 2, 1, 2);
+      m_pkgPagerGrid->addWidget(m_packageJumpBtn, 1, 4);
+      m_pkgPagerGrid->setColumnStretch(0, 1);
+    } else {
+      m_pkgPagerGrid->addWidget(m_packageTotalLabel, 0, 0);
+      m_pkgPagerGrid->setColumnStretch(1, 1);
+      m_pkgPagerGrid->addWidget(m_packageJump, 0, 2);
+      m_pkgPagerGrid->addWidget(m_packageJumpBtn, 0, 3);
+      m_pkgPagerGrid->addWidget(m_packagePrev, 0, 4);
+      m_pkgPagerGrid->addWidget(m_packagePageLabel, 0, 5);
+      m_pkgPagerGrid->addWidget(m_packageNext, 0, 6);
+    }
+    m_pkgPagerGrid->invalidate();
+    m_pkgPagerGrid->activate();
+  }
 }
 
 void VdbDownloadPage::requestPackagePage(int page) {
@@ -132,16 +173,13 @@ void VdbDownloadPage::setPackages(const QVector<VdbPackage> &packages, qint64 to
     const VdbPackage &pkg = packages.at(row);
     m_packageTable->setRowHeight(row, rowHeight);
     m_packageTable->setVerticalHeaderItem(row, new QTableWidgetItem(QString::number(startNumber + row)));
-    auto *nameItem = new QTableWidgetItem(pkg.packageName.isEmpty() ? pkg.id : pkg.packageName);
-    nameItem->setData(Qt::UserRole, pkg.id);
-    nameItem->setToolTip(pkg.packageName);
-    const QString swText = pkg.softwareVersion.isEmpty()
-                               ? pkg.software
-                               : QStringLiteral("%1 (%2)").arg(pkg.software, pkg.softwareVersion);
-    m_packageTable->setItem(row, 0, nameItem);
-    m_packageTable->setItem(row, 1, new QTableWidgetItem(swText));
-    m_packageTable->setItem(row, 2, new QTableWidgetItem(pkg.creator));
-    m_packageTable->setItem(row, 3, new QTableWidgetItem(pkg.createDate));
+    auto *swItem = new QTableWidgetItem(pkg.software.isEmpty() ? pkg.packageName : pkg.software);
+    swItem->setData(Qt::UserRole, pkg.id);
+    if (!pkg.packageName.isEmpty()) swItem->setToolTip(pkg.packageName);
+    m_packageTable->setItem(row, 0, swItem);
+    m_packageTable->setItem(row, 1, new QTableWidgetItem(pkg.softwareVersion));
+    m_packageTable->setItem(row, 2, new QTableWidgetItem(pkg.createDate));
+    m_packageTable->setItem(row, 3, new QTableWidgetItem(pkg.creator));
     if (!m_selectedPackageId.isEmpty() && pkg.id == m_selectedPackageId) matchRow = row;
   }
 

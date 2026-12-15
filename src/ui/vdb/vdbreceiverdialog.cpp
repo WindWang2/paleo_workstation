@@ -162,6 +162,14 @@ VdbReceiverDialog::VdbReceiverDialog(QWidget *parent) : QDialog(parent) {
   m_selectedHeader = new QLabel(tr("已选人员 (0)"), rightPane);
   m_clearAll = new QPushButton(tr("清空全部"), rightPane);
   m_clearAll->setObjectName(QStringLiteral("vdbReceiverClearButton"));
+  m_clearAll->setFlat(true);
+  PaleoTheme::applyThemedStyleSheet(m_clearAll, [] {
+    const auto &t = PaleoTheme::tokens();
+    return PaleoTheme::metricStyleSheet(
+               QStringLiteral("QPushButton { color: %1; background: transparent; border: none; padding: {spacing.xs}px; }"
+                              "QPushButton:hover { text-decoration: underline; }"))
+        .arg(t.errorText.name().toUpper());
+  });
   selectedBar->addWidget(m_selectedHeader);
   selectedBar->addStretch(1);
   selectedBar->addWidget(m_clearAll);

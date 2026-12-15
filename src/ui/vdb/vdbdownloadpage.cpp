@@ -40,7 +40,7 @@ constexpr int kColWorkArea = 5;
 constexpr int kColSource = 6;
 constexpr int kColStatus = 7;
 constexpr int kColLocate = 8;
-constexpr int kWideThreshold = 780;
+constexpr int kWideThreshold = 1100;
 
 QString statusLabel(VdbTransferStage stage) {
   switch (stage) {
@@ -170,7 +170,7 @@ QWidget *VdbDownloadPage::buildResultsArea() {
   hdr->resizeSection(kColObject, 80);
   hdr->setMinimumSectionSize(36);
   hdr->setStretchLastSection(false);
-  m_resources->setMinimumHeight(80);
+  m_resources->setMinimumHeight(72);
 
   m_empty = new QLabel(box);
   m_empty->setObjectName(QStringLiteral("vdbEmptyState"));
@@ -182,10 +182,11 @@ QWidget *VdbDownloadPage::buildResultsArea() {
   m_content->addWidget(m_empty);
   layout->addWidget(m_content, 1);
 
-  auto *pager = new QGridLayout;
-  pager->setContentsMargins(0, 0, 0, 0);
-  pager->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_resPagerGrid = new QGridLayout;
+  m_resPagerGrid->setContentsMargins(0, 0, 0, 0);
+  m_resPagerGrid->setSpacing(PaleoTheme::tokens().spacingXs);
   m_resTotalLabel = new QLabel(tr("共 0 条"), box);
+  m_resTotalLabel->setObjectName(QStringLiteral("vdbResourceTotalLabel"));
   m_previous = new QPushButton(tr("上一页"), box);
   m_previous->setObjectName(QStringLiteral("vdbPreviousPage"));
   m_pageLabel = new QLabel(QStringLiteral("1/1"), box);
@@ -196,17 +197,12 @@ QWidget *VdbDownloadPage::buildResultsArea() {
   m_pageJump->setObjectName(QStringLiteral("vdbResourceJump"));
   m_pageJump->setValidator(new QIntValidator(1, 999999, m_pageJump));
   m_pageJump->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-  m_pageJump->setMaximumWidth(46);
+  m_pageJump->setMaximumWidth(40);
+  m_pageJump->setPlaceholderText(tr("页"));
   m_pageJumpBtn = new QPushButton(tr("跳转"), box);
   m_pageJumpBtn->setObjectName(QStringLiteral("vdbResourceJumpButton"));
-  pager->addWidget(m_resTotalLabel, 0, 0);
-  pager->addWidget(m_previous, 0, 1);
-  pager->addWidget(m_pageLabel, 0, 2);
-  pager->addWidget(m_next, 0, 3);
-  pager->addWidget(m_pageJump, 1, 1, 1, 2);
-  pager->addWidget(m_pageJumpBtn, 1, 3);
-  pager->setColumnStretch(0, 1);
-  layout->addLayout(pager);
+  layout->addLayout(m_resPagerGrid);
+  reflowResourcePager(true);
 
   m_progressBarWrap = new QWidget(box);
   auto *progLayout = new QHBoxLayout(m_progressBarWrap);
@@ -265,9 +261,9 @@ QWidget *VdbDownloadPage::buildResultsArea() {
 void VdbDownloadPage::setResources(const QVector<VdbResource> &resources, qint64 total) {
   Page pageData;
   pageData.rows = resources;
+  pageData.total = total;
   if (total >= 0) pageData.pageCount = qMax(1, int((total + kVdbPageSize - 1) / kVdbPageSize));
   pageData.mayHaveMore = total < 0 && resources.size() >= kVdbPageSize;
-  m_resourceTotal = total >= 0 ? total : resources.size();
   setResources(pageData);
 }
 
@@ -276,6 +272,7 @@ void VdbDownloadPage::setResources(const Page &pageData) {
   m_rows = pageData.rows;
   m_pageCount = pageData.pageCount;
   m_fullPage = pageData.mayHaveMore;
+  m_resourceTotal = pageData.total >= 0 ? pageData.total : m_rows.size();
   if (m_resourceTotal < m_rows.size()) m_resourceTotal = m_rows.size();
 
   const QSignalBlocker blocker(m_resources);
@@ -577,9 +574,9 @@ void VdbDownloadPage::reflow() {
   if (!stacked && m_mainSplitter && m_mainSplitter->width() >= kWideThreshold) {
     const QList<int> cur = m_mainSplitter->sizes();
     const int sw = m_mainSplitter->width();
-    if (cur.size() == 3 && cur.at(2) < sw / 2) {
-      const int left = sw * 24 / 100;
-      const int mid = sw * 16 / 100;
+    if (cur.size() == 3 && cur.at(2) < sw * 52 / 100) {
+      const int left = sw * 28 / 100;
+      const int mid = sw * 14 / 100;
       m_mainSplitter->setSizes({left, mid, sw - left - mid});
     }
   }
@@ -589,11 +586,46 @@ void VdbDownloadPage::relayout(bool stacked) {
   if (m_stacked == stacked || !m_mainSplitter) return;
   m_stacked = stacked;
   m_mainSplitter->setOrientation(stacked ? Qt::Vertical : Qt::Horizontal);
+  if (m_resources) m_resources->setMinimumHeight(stacked ? 72 : 220);
+  reflowPackagePane(stacked);
+  reflowFilters(stacked);
+  reflowResourcePager(stacked);
   reflowActionGrid(stacked);
   if (m_actionGrid) { m_actionGrid->invalidate(); m_actionGrid->activate(); }
+  for (QWidget *w : {m_packagesPane, m_datasetsPane, m_rightPane,
+                      m_crsTitle ? m_crsTitle->parentWidget() : static_cast<QWidget *>(nullptr),
+                      m_resTotalLabel ? m_resTotalLabel->parentWidget() : static_cast<QWidget *>(nullptr)}) {
+    if (w && w->layout()) { w->layout()->invalidate(); w->layout()->activate(); }
+    if (w) w->updateGeometry();
+  }
   m_mainSplitter->updateGeometry();
   if (m_rootGrid) { m_rootGrid->invalidate(); m_rootGrid->activate(); }
   updateGeometry();
+}
+
+void VdbDownloadPage::reflowResourcePager(bool stacked) {
+  if (!m_resPagerGrid) return;
+  while (QLayoutItem *it = m_resPagerGrid->takeAt(0)) delete it;
+  for (int c = 0; c < 8; ++c) m_resPagerGrid->setColumnStretch(c, 0);
+  if (stacked) {
+    m_resPagerGrid->addWidget(m_resTotalLabel, 0, 0);
+    m_resPagerGrid->addWidget(m_previous, 0, 1);
+    m_resPagerGrid->addWidget(m_pageLabel, 0, 2);
+    m_resPagerGrid->addWidget(m_next, 0, 3);
+    m_resPagerGrid->addWidget(m_pageJump, 1, 1, 1, 2);
+    m_resPagerGrid->addWidget(m_pageJumpBtn, 1, 3);
+    m_resPagerGrid->setColumnStretch(0, 1);
+  } else {
+    m_resPagerGrid->addWidget(m_resTotalLabel, 0, 0);
+    m_resPagerGrid->setColumnStretch(1, 1);
+    m_resPagerGrid->addWidget(m_pageJump, 0, 2);
+    m_resPagerGrid->addWidget(m_pageJumpBtn, 0, 3);
+    m_resPagerGrid->addWidget(m_previous, 0, 4);
+    m_resPagerGrid->addWidget(m_pageLabel, 0, 5);
+    m_resPagerGrid->addWidget(m_next, 0, 6);
+  }
+  m_resPagerGrid->invalidate();
+  m_resPagerGrid->activate();
 }
 
 void VdbDownloadPage::reflowActionGrid(bool stacked) {

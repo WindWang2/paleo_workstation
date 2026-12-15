@@ -39,7 +39,7 @@ VdbDeptNode fallbackDeptTree(const QStringList &usernames) {
 
 VdbError VdbExchangeWorkflow::catalogIdentity(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                               VdbCatalogSnapshot *snapshot) {
-  Q_UNUSED(settings);
+  snapshot->currentSoftware = settings.software.trimmed();
   VdbError error = gateway.authenticate();
   if (!error.has()) error = gateway.localUser(&snapshot->loginName);
   if (!error.has()) error = gateway.sources(&snapshot->sources);

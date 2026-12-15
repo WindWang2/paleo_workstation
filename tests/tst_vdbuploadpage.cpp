@@ -302,12 +302,14 @@ void TestVdbUploadPage::submitAsksForConfirmation() {
 
   // 直发：未选接收人时按钮显示“未选择”，提交不携带软件 id；选了接收人后按直发提交。
   VdbCatalogSnapshot snapshot;
+  snapshot.currentSoftware = QStringLiteral("REC2");
   snapshot.relatedSoftware = {{"rec-1", "REC", "目标软件"}, {"rec-2", "REC2", "另一软件"}};
   page.setCatalog(snapshot);
   auto *software = page.findChild<QComboBox *>("vdbReceiverSoftware");
   auto *receivers = page.findChild<QPushButton *>("vdbReceiversButton");
   QVERIFY(software && receivers);
   QCOMPARE(software->count(), 3);
+  QCOMPARE(software->currentData().toString(), QStringLiteral("rec-2")); // 默认匹配当前软件
   QVERIFY(receivers->isEnabled());
   QCOMPARE(receivers->text(), QStringLiteral("未选择"));
   software->setCurrentIndex(software->findData("rec-1"));
@@ -680,7 +682,8 @@ void TestVdbUploadPage::uploadPageFitsTheNarrowDock() {
   const auto wide = [&] {
     QTRY_VERIFY(at(list).x() >= at(datasets).x() + datasets->width());
     QVERIFY(qAbs(at(list).y() - at(datasets).y()) < 40);
-    QVERIFY(qAbs(at(receivers).y() - at(software).y()) < 8);
+    QVERIFY(at(receivers).y() >= at(software).y() + software->height());
+    QVERIFY(qAbs(at(addBtn).y() - at(software).y()) < 8);
     QVERIFY(qAbs(at(batchBtn).y() - at(addBtn).y()) < 8);
   };
   host.setWidgetResizable(true);

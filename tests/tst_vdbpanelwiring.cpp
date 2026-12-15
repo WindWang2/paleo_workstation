@@ -700,7 +700,9 @@ void TestVdbPanelWiring::packagesRequestedCallsLoadPackages() {
   auto *pkgTable = panel.findChild<QTableWidget *>("vdbPackageTable");
   QVERIFY(pkgTable);
   QCOMPARE(pkgTable->rowCount(), 1);
-  QCOMPARE(pkgTable->item(0, 0)->text(), QStringLiteral("记录二"));
+  QCOMPARE(pkgTable->item(0, 0)->text(), QStringLiteral("SRC"));
+  QCOMPARE(pkgTable->item(0, 0)->toolTip(), QStringLiteral("记录二"));
+  QCOMPARE(pkgTable->item(0, 0)->data(Qt::UserRole).toString(), QStringLiteral("PKG-2"));
   QTRY_VERIFY(h.workflow.heldCount() >= 1);
   while (h.workflow.heldCount() > 0) h.workflow.answerFront();
 }

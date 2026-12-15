@@ -4,9 +4,7 @@
 # view_clear_overrides（Read|Presentation），contract paleo.seismic3d-display.v1。
 # 专属源文件与测试在此登记；共享接缝仅根 manifest 一行及既有 Runner/主窗装配。
 target_sources(paleo_services PRIVATE
-  src/services/agentseismic3ddisplaycontract.cpp
-  src/services/agentseismic3ddisplaycontract.h
-  src/services/agentseismic3ddisplayaccess.h)
+  )
 target_sources(paleo_ai PRIVATE
   src/ai/chat/seismic3ddisplaytools.cpp)
 target_sources(paleo_workflow PRIVATE

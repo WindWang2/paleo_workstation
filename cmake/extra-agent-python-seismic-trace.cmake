@@ -4,7 +4,6 @@ target_sources(paleo_services_pythonanalysis PRIVATE
   src/services/pythonseismictrace_metadata.cpp src/services/pythonseismictracereport.cpp src/services/pythonseismictracequery.cpp)
 target_sources(paleo_services_query PRIVATE src/services/projectquery_seismic_trace.cpp)
 target_link_libraries(paleo_services_pythonanalysis PUBLIC paleo_services_artifactreader)
-target_sources(paleo_services PRIVATE src/services/pythonseismictracespec.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/pythonseismictraceoperation.cpp src/workflow/pythonseismictraceenvironment.cpp)
 target_sources(paleo_app_agentproviders PRIVATE src/app/pythonseismictracewiring.cpp)
 add_paleo_test(tst_pythonseismictrace LIBS paleo_services_pythonanalysis)

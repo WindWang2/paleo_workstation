@@ -52,6 +52,56 @@ target_sources(paleo_workflow_mapping PRIVATE
   src/workflow/mappingevidenceindexsync.h
 )
 
+
+# P3f：从 paleo_workflow 吸干的编图/约束/预测/验证编排
+target_sources(paleo_workflow_mapping PRIVATE
+  src/workflow/boundaryeditrules.cpp
+  src/workflow/compositionworkflow.cpp
+  src/workflow/constraintanalysisidentity.cpp
+  src/workflow/constraintfactorjobs_contours.cpp
+  src/workflow/constraintfactorjobs_factor.cpp
+  src/workflow/constraintfactorjobs_geostat.cpp
+  src/workflow/constraintfactorjobs_interpretive.cpp
+  src/workflow/constraintfactorjobs_localdirection.cpp
+  src/workflow/constraintimport.cpp
+  src/workflow/constraintuseplan.cpp
+  src/workflow/constraintwellfactors.cpp
+  src/workflow/constraintworkflow.cpp
+  src/workflow/constraintworkflow_batch.cpp
+  src/workflow/factorevidenceconfirmation.cpp
+  src/workflow/horizonbatchexport.cpp
+  src/workflow/layouttemplatelibrary.cpp
+  src/workflow/mapbook.cpp
+  src/workflow/mapbookqueue.cpp
+  src/workflow/mapexport.cpp
+  src/workflow/mapversioncontroller.cpp
+  src/workflow/mapversioncontroller_async.cpp
+  src/workflow/predictionpublication.cpp
+  src/workflow/predictionworkflow.cpp
+  src/workflow/surfacegridding.cpp
+  src/workflow/validationworkflow.cpp
+  src/workflow/wellpredictionreview.cpp
+  src/workflow/wellpredictionservice.cpp
+  src/workflow/mapediteventhistory.cpp
+)
+
+target_sources(paleo_workflow_mapping PRIVATE
+  src/workflow/boundaryeditrules.h
+  src/workflow/constraintanalysisidentity.h
+  src/workflow/constraintimport.h
+  src/workflow/constraintuseplan.h
+  src/workflow/factorevidenceconfirmation.h
+  src/workflow/horizonbatchexport.h
+  src/workflow/layouttemplatelibrary.h
+  src/workflow/mapbook.h
+  src/workflow/mapbookqueue.h
+  src/workflow/mapediteventhistory.h
+  src/workflow/mapexport.h
+  src/workflow/mapversioncontroller.h
+  src/workflow/predictionpublication.h
+  src/workflow/surfacegridding.h
+  src/workflow/wellpredictionservice.h
+)
 target_include_directories(paleo_workflow_mapping PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_workflow_mapping

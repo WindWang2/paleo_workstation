@@ -11,10 +11,7 @@ target_sources(paleo_algorithms PRIVATE
 add_paleo_test(tst_gridsolver LIBS paleo_algorithms)     # 解析面 RMS + CV + 守卫 + 取消/进度
 add_paleo_test(tst_rasteralgebra LIBS paleo_algorithms)  # 代数语义（null/零除/条件）
 add_paleo_test(tst_surfacevolumes LIBS paleo_algorithms) # 楔/锥/棱柱解析体积 + 等厚端到端
-
-target_sources(paleo_workflow PRIVATE
-  src/workflow/surfacegridding.cpp    # 层位散点网格化 + 等厚/体积面运算编排
-)
+# P3f：mapping 编排已迁 paleo_workflow_mapping
 
 add_paleo_test(tst_surfacegridding_thread LIBS paleo_workflow) # #122 worker 登记回 catalog 所属线程
 

@@ -12,9 +12,7 @@ target_sources(paleo_domain PRIVATE
 add_paleo_test(tst_singlefactor_constraintuse LIBS paleo_domain)
 
 # 约束使用计划（UI/工作流口径；QgsGeometry 拆部件后调 domain 判定）。
-target_sources(paleo_workflow PRIVATE
-  src/workflow/constraintuseplan.cpp)
-
+# P3f：mapping 编排已迁 paleo_workflow_mapping
 # H1（引擎侧）：真实 Processing 引擎回执 == 统一计划。
 add_paleo_test(tst_singlefactor_constraintreceipts LIBS paleo_workflow paleo_algorithms paleo_ui_deps)
 

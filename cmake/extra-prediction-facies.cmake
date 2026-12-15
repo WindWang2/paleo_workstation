@@ -4,10 +4,10 @@ target_sources(paleo_qgis PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/facieshi
 target_sources(paleo_workflow PRIVATE src/workflow/evidenceinteraction.cpp)
 target_sources(paleo_store PRIVATE src/metadata/mapsnapshot.cpp src/metadata/mapsnapshot.h)
 target_sources(paleo_store PRIVATE src/metadata/editsavejournal.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/mapversioncontroller_async.cpp)
+# P3f：mapping 编排已迁 paleo_workflow_mapping
 target_sources(paleo_ui PRIVATE src/ui/pages/wellpredictionpanel.cpp src/ui/pages/faciesconsistencydialog.cpp)  # facies-ux 4 一致性报告
 target_link_libraries(paleo_qgis PRIVATE paleo_domain)
-target_sources(paleo_workflow PRIVATE src/workflow/wellpredictionreview.cpp)
+# P3f：mapping 编排已迁 paleo_workflow_mapping
 add_paleo_test(tst_faciesconsistency LIBS paleo_domain)  # facies-ux 4：一致性统计
 add_paleo_test(tst_draftautosave LIBS paleo_qgis)  # facies-ux 4：工作副本属性自动保存
 add_paleo_test(tst_predictionevidence LIBS paleo_domain)  # facies-ux 5：证据链

@@ -219,6 +219,7 @@ add_library(paleo_ui STATIC
   src/ui/constraintdrawcontroller.cpp
   src/ui/layers/layertreepanel.cpp                 # 图层树面板
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
+  # P2e：ui/ai/* → paleo_ui_ai（cmake/extra-ui-ai.cmake）
   # P2：datapreview/* → paleo_ui_preview（cmake/extra-ui-preview.cmake）
   # P2：wellcomposite/* → paleo_ui_wellcomposite（cmake/extra-ui-wellcomposite.cmake）；pattern* 仍在 paleo_ui_patterns
   # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-ui-seismic.cmake）

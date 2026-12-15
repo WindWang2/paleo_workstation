@@ -1,0 +1,60 @@
+# P2h：paleo_ui_data —— 数据页/列表/图谱 UI 生产 STATIC 切分。
+# 叶子面板：不引入新 RESCAN。
+
+add_library(paleo_ui_data STATIC)
+
+target_sources(paleo_ui_data PRIVATE
+  src/ui/pages/datagraphicons.cpp
+  src/ui/pages/datagraphpage.cpp
+  src/ui/pages/datagraphpanels.cpp
+  src/ui/pages/datagraphsceneitems.cpp
+  src/ui/pages/datalist.cpp
+  src/ui/pages/datalist_association.cpp
+  src/ui/pages/datalist_auxnav.cpp
+  src/ui/pages/datalist_batch.cpp
+  src/ui/pages/datalist_dnd.cpp
+  src/ui/pages/datalist_filter.cpp
+  src/ui/pages/datalist_importbuttons.cpp
+  src/ui/pages/datalist_indexops.cpp
+  src/ui/pages/datalist_logsummary.cpp
+  src/ui/pages/datalist_modelnav.cpp
+  src/ui/pages/datalist_paleomaps.cpp
+  src/ui/pages/datalist_select.cpp
+  src/ui/pages/datalist_table.cpp
+  src/ui/pages/datalist_tree.cpp
+  src/ui/pages/datalist_undo.cpp
+  src/ui/pages/datalistops.h
+  src/ui/pages/datapage.cpp
+  src/ui/pages/entitypanel.cpp
+  src/ui/pages/entitypanel_crud.cpp
+)
+
+target_sources(paleo_ui_data PRIVATE
+  src/ui/pages/assetentitychoicemodel.h
+  src/ui/pages/datagraphcanvas.h
+  src/ui/pages/datagraphpage.h
+  src/ui/pages/datagraphsceneitems.h
+  src/ui/pages/datagraphstyle.h
+  src/ui/pages/datalist.h
+  src/ui/pages/datalist_navspec_internal.h
+  src/ui/pages/datalistops.h
+  src/ui/pages/datapage.h
+  src/ui/pages/entitypanel.h
+)
+
+target_include_directories(paleo_ui_data PUBLIC ${CMAKE_SOURCE_DIR}/src))
+
+target_link_libraries(paleo_ui_data
+  PUBLIC
+    paleo_ui_theme
+    paleo_ui_icons
+    paleo_ui_notify
+    paleo_ui_deps
+    paleo_store
+    paleo_services
+    paleo_domain
+    Qt6::Widgets
+)
+
+target_link_libraries(paleo_ui PUBLIC paleo_ui_data)
+

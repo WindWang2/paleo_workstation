@@ -146,8 +146,11 @@ class PaleoProjectStore;
 class PaleoTaskService;
 namespace paleo::document {class DocumentSession;}
 namespace paleo::vdb {
-class VdbExchangePanel;
+class VdbDownloadPage;
+class VdbExchangeDialog;
 class VdbExchangeWorkflow;
+class VdbTransferRecordsPage;
+class VdbUploadPage;
 struct VdbDownloadResult;
 }
 class PaleoDecorationManager;
@@ -665,9 +668,13 @@ public:
     // goal/fault-interpretation：断层管理面板 dock（attachFaults 建一次）
     QDockWidget *m_faultPanelDock = nullptr;
     paleo::fault::FaultManagerPanel *m_faultPanel = nullptr;
-    // VDB 数据交换独立非模态对话框（attachVdbExchange 建一次）
-    QDialog *m_vdbDialog = nullptr;
-    paleo::vdb::VdbExchangePanel *m_vdbPanel = nullptr;
+    // VDB 数据交换独立非模态对话框：下载 / 上传 / 传输记录（attachVdbExchange 建一次）
+    paleo::vdb::VdbExchangeDialog *m_vdbDownloadDialog = nullptr;
+    paleo::vdb::VdbExchangeDialog *m_vdbUploadDialog = nullptr;
+    paleo::vdb::VdbExchangeDialog *m_vdbRecordsDialog = nullptr;
+    paleo::vdb::VdbDownloadPage *m_vdbDownloadPage = nullptr;
+    paleo::vdb::VdbUploadPage *m_vdbUploadPage = nullptr;
+    paleo::vdb::VdbTransferRecordsPage *m_vdbRecordsPage = nullptr;
     // A-W1/#973：非拥有——属 AppContext（setSharedServices 注入）；窗口不自建，
     // 未注入即空。
     seismic::SeismicTaskService *m_seismicTaskSvc = nullptr;

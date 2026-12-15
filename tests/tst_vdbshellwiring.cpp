@@ -45,7 +45,7 @@
 #include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/vdb/vdbconnectiondialog.h"
 #include "../src/ui/vdb/vdbdownloadpage.h"
-#include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbexchangedialog.h"
 #include "../src/ui/vdb/vdbprojectpicker.h"
 #include "../src/ui/vdb/vdbtransferspage.h"
 #include "../src/ui/vdb/vdbuploadeditdialog.h"
@@ -175,20 +175,42 @@ private:
   QString m_backupPath;
 
   VdbExchangeWorkflow *workflow() const { return m_ctx->findChild<VdbExchangeWorkflow *>(); }
-  VdbExchangePanel *panel() const { return m_win ? m_win->findChild<VdbExchangePanel *>() : nullptr; }
-  QDialog *dialog() const { return m_win ? m_win->findChild<QDialog *>("vdbExchangeDialog") : nullptr; }
-  QScrollArea *dialogScrollArea() const {
-    return dialog() ? dialog()->findChild<QScrollArea *>("vdbExchangeScroll") : nullptr;
+  VdbExchangeDialog *downloadDialog() const {
+    return m_win ? m_win->findChild<VdbExchangeDialog *>("vdbDownloadDialog") : nullptr;
   }
-  QAction *entry() const {
-    return m_win ? m_win->findChild<QAction *>("ribbonOpenTask.data.vdbExchange") : nullptr;
+  VdbExchangeDialog *uploadDialog() const {
+    return m_win ? m_win->findChild<VdbExchangeDialog *>("vdbUploadDialog") : nullptr;
+  }
+  VdbExchangeDialog *recordsDialog() const {
+    return m_win ? m_win->findChild<VdbExchangeDialog *>("vdbRecordsDialog") : nullptr;
+  }
+  VdbDownloadPage *downloadPage() const {
+    return m_win ? m_win->findChild<VdbDownloadPage *>() : nullptr;
+  }
+  VdbUploadPage *uploadPage() const {
+    return m_win ? m_win->findChild<VdbUploadPage *>() : nullptr;
+  }
+  VdbTransferRecordsPage *recordsPage() const {
+    return m_win ? m_win->findChild<VdbTransferRecordsPage *>() : nullptr;
+  }
+  QScrollArea *downloadScrollArea() const {
+    return downloadDialog() ? downloadDialog()->findChild<QScrollArea *>("vdbDownloadScroll") : nullptr;
+  }
+  QAction *downloadEntry() const {
+    return m_win ? m_win->findChild<QAction *>("ribbonOpenTask.data.vdbDownload") : nullptr;
+  }
+  QAction *uploadEntry() const {
+    return m_win ? m_win->findChild<QAction *>("ribbonOpenTask.data.vdbUpload") : nullptr;
   }
   QTableWidget *resourceTable() const {
-    auto *page = panel() ? panel()->downloadPage() : nullptr;
+    auto *page = downloadPage();
     return page ? page->findChild<QTableWidget *>("vdbResourceTable") : nullptr;
   }
   QLabel *connectionStatus() const {
-    return panel() ? panel()->findChild<QLabel *>("vdbConnectionStatus") : nullptr;
+    return downloadDialog() ? downloadDialog()->findChild<QLabel *>("vdbConnectionStatus") : nullptr;
+  }
+  QLabel *uploadConnectionStatus() const {
+    return uploadDialog() ? uploadDialog()->findChild<QLabel *>("vdbConnectionStatus") : nullptr;
   }
 
   void setEntryEnabled(bool enabled) {
@@ -242,17 +264,17 @@ private:
     QVERIFY2(*answered == 1, qPrintable(failure->message));
   }
 
-  // 用命令打开面板，等这次连接的目录到了、没锁定对象的第一页资源到了（这一页默认不勾）。连接
+  // 用命令打开独立下载对话框，等这次连接的目录到了、没锁定对象的第一页资源到了（这一页默认不勾）。连接
   // （applySettings）应答的那一刻目录读取才发出去：连接条和资源表那时还是早先的样子，不能当“到了”。
   void openPanelWithResources() {
     auto *dispatcher = m_win->commandDispatcher();
-    QVERIFY(dispatcher && panel());
+    QVERIFY(dispatcher && downloadDialog() && downloadPage());
     QString reason;
-    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbDownload"), dispatcher->currentContext(), {},
                                  &reason),
              qPrintable(reason));
-    // 面板由独立非模态对话框承载。
-    QTRY_VERIFY(dialog() && dialog()->isVisible() && panel()->isVisible());
+    // 下载由独立非模态对话框承载。
+    QTRY_VERIFY(downloadDialog()->isVisible() && downloadPage()->isVisible());
     QTRY_VERIFY2_WITH_TIMEOUT(unpinnedPageArrived(), qPrintable(panelState()), 60000);
     QVERIFY2(!connectionStatus()->text().startsWith(QStringLiteral("未连接")),
              qPrintable(connectionStatus()->text()));
@@ -262,7 +284,7 @@ private:
   // 早先用例放进去的别处的行：对不上此刻目录的行不算——井名要能在对象筛选里选得到。
   QString firstWellHeadWell() const {
     auto *table = resourceTable();
-    auto *objects = panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter");
+    auto *objects = downloadPage() ? downloadPage()->findChild<VdbCheckableComboBox *>("vdbObjectFilter") : nullptr;
     if (!table || !objects) return {};
     for (int row = 0; row < table->rowCount(); ++row) {
       const QString code = table->item(row, 2)->data(Qt::UserRole).toString();
@@ -279,7 +301,7 @@ private:
   // 没锁定对象的那一页到了没有。早先的用例可能把对象筛选留在锁定状态——目录一到又按
   // 记住的筛选把它拨回去——所以每看一次都先把它拨回「全部」：拨动了就有一轮新查询。
   bool unpinnedPageArrived() {
-    auto *objects = panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter");
+    auto *objects = downloadPage() ? downloadPage()->findChild<VdbCheckableComboBox *>("vdbObjectFilter") : nullptr;
     if (objects && !objects->allSelected()) objects->setSelectedValues({});
     return !firstWellHeadWell().isEmpty();
   }
@@ -289,37 +311,39 @@ private:
   void pinFirstWell() {
     const QString well = firstWellHeadWell();
     QVERIFY2(!well.isEmpty(), "资源表里应有井头（VDB_1）的行，井名在对象筛选里选得到");
-    auto *objects = panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter");
+    auto *objects = downloadPage()->findChild<VdbCheckableComboBox *>("vdbObjectFilter");
     objects->setSelectedValues({well});
-    QTRY_COMPARE_WITH_TIMEOUT(panel()->downloadPage()->selectedResources().size(), 5, 60000);
+    QTRY_COMPARE_WITH_TIMEOUT(downloadPage()->selectedResources().size(), 5, 60000);
     QVERIFY2(!QTest::currentTestFailed(), qPrintable(panelState()));
   }
 
-  // 面板此刻的样子：断言失败时带在消息里。
+  // 下载对话框此刻的样子：断言失败时带在消息里。
   QString panelState() const {
-    auto *page = panel() ? panel()->downloadPage() : nullptr;
-    auto *objects = panel() ? panel()->findChild<VdbCheckableComboBox *>("vdbObjectFilter") : nullptr;
+    auto *page = downloadPage();
+    auto *objects = page ? page->findChild<VdbCheckableComboBox *>("vdbObjectFilter") : nullptr;
     auto *empty = page ? page->findChild<QLabel *>("vdbEmptyState") : nullptr;
     auto *status = connectionStatus();
-    return QStringLiteral("panel visible=%1 dialog visible=%2 rows=%3 empty='%4' status='%5' object='%6' "
+    return QStringLiteral("download dialog visible=%1 upload dialog visible=%2 rows=%3 empty='%4' status='%5' object='%6' "
                           "connected=%7 busy=%8")
-        .arg(panel() && panel()->isVisible())
-        .arg(dialog() && dialog()->isVisible())
-        .arg(resourceTable()->rowCount())
+        .arg(downloadDialog() && downloadDialog()->isVisible())
+        .arg(uploadDialog() && uploadDialog()->isVisible())
+        .arg(resourceTable() ? resourceTable()->rowCount() : 0)
         .arg(empty ? empty->text() : QString(), status ? status->text() : QString(),
              objects ? objects->displaySummary() : QString())
         .arg(page ? page->property("vdbConnected").toBool() : false)
         .arg(page ? page->property("vdbBusy").toBool() : false);
   }
 
-  // 关掉独立 VDB 对话框。
+  // 关掉所有独立 VDB 对话框。
   void closePanel() {
-    if (dialog()) dialog()->close();
+    if (downloadDialog()) downloadDialog()->close();
+    if (uploadDialog()) uploadDialog()->close();
+    if (recordsDialog()) recordsDialog()->close();
   }
 
   QStringList selectedTypeCodes() {
     QStringList codes;
-    for (const auto &resource : panel()->downloadPage()->selectedResources()) codes << resource.typeCode;
+    for (const auto &resource : downloadPage()->selectedResources()) codes << resource.typeCode;
     codes.sort();
     return codes;
   }
@@ -338,7 +362,7 @@ private:
               round->results = rows;
               ++round->count;
             });
-    auto *button = panel()->findChild<QPushButton *>("vdbDownloadButton");
+    auto *button = downloadPage()->findChild<QPushButton *>("vdbDownloadButton");
     QVERIFY(button && button->isEnabled());
     button->click();
     if (afterClick) afterClick();
@@ -346,7 +370,7 @@ private:
   }
 
   // 对着模拟器的用例排在最后：出去时把模拟器的连接和上次的筛选从应用设置里清掉，面板收起。上一个用例
-  // 半路断言失败时开着的工程选择会留到这一个来（它挂在面板下），先收掉。
+  // 半路断言失败时开着的工程选择会留到这一个来（它挂在上传对话框下），先收掉。
   void forgetSimulator() {
     clearVdbSettings();
     const auto open = pickers();
@@ -366,17 +390,20 @@ private:
   // 关掉的对话框当场收走（带 WA_DeleteOnClose，关了之后排一次延迟删除）。
   static void collectDialogs() { QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete); }
 
-  // 面板切到上传页，等到能点“从项目添加”（连上了、开着工程、没有传输在途）。
+  // 用命令打开独立上传对话框，等到能点“从项目添加”（连上了、开着工程、没有传输在途）。
   void showUploadPage() {
-    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
-    QVERIFY(tabs);
-    tabs->setCurrentIndex(1);
-    QTRY_VERIFY_WITH_TIMEOUT(panel()->uploadPage()->findChild<QPushButton *>("vdbAddButton")->isEnabled(), 10000);
+    auto *dispatcher = m_win->commandDispatcher();
+    QVERIFY(dispatcher && uploadDialog() && uploadPage());
+    QString reason;
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbUpload"), dispatcher->currentContext(), {}, &reason),
+             qPrintable(reason));
+    QTRY_VERIFY(uploadDialog()->isVisible() && uploadPage()->isVisible());
+    QTRY_VERIFY_WITH_TIMEOUT(uploadPage()->findChild<QPushButton *>("vdbAddButton")->isEnabled(), 10000);
   }
 
   // 点“从项目添加”，等工程选择开出来；开不出来返回空。
   VdbProjectPicker *openPicker() {
-    auto *add = panel()->uploadPage()->findChild<QPushButton *>("vdbAddButton");
+    auto *add = uploadPage()->findChild<QPushButton *>("vdbAddButton");
     if (!add || !add->isEnabled()) return nullptr;
     const int before = pickers().size();
     add->click();
@@ -400,18 +427,18 @@ private:
       dismissPicker(picker);
       return -1;
     }
-    const int before = int(panel()->uploadPage()->items().size());
+    const int before = int(uploadPage()->items().size());
     tree->topLevelItem(0)->child(index)->setCheckState(0, Qt::Checked);
     picker->findChild<QPushButton *>("vdbPickerAccept")->click();
-    for (int waited = 0; int(panel()->uploadPage()->items().size()) == before && waited < 10000; waited += 50)
+    for (int waited = 0; int(uploadPage()->items().size()) == before && waited < 10000; waited += 50)
       QTest::qWait(50);
     collectDialogs();
-    return int(panel()->uploadPage()->items().size()) - before;
+    return int(uploadPage()->items().size()) - before;
   }
 
   // 清单里的分层行：数据集是 VDB_3 的那一行；没有返回 -1。
   int stratificationRow() const {
-    const auto items = panel()->uploadPage()->items();
+    const auto items = uploadPage()->items();
     for (int row = 0; row < items.size(); ++row)
       if (items.at(row).dataset == QLatin1String("VDB_3")) return row;
     return -1;
@@ -419,7 +446,7 @@ private:
 
   // 清单里的分层缺层底时补填一个层底 MD（比哪一层都深），主按钮随之可用。
   void fillBottomMd() {
-    auto *page = panel()->uploadPage();
+    auto *page = uploadPage();
     const int row = stratificationRow();
     QVERIFY(row >= 0);
     auto *table = page->findChild<QTableWidget *>("vdbUploadTable");
@@ -427,7 +454,7 @@ private:
     QVERIFY(editBtn);
     editBtn->click();
     VdbUploadEditDialog *dlg = nullptr;
-    QTRY_VERIFY((dlg = panel()->findChild<VdbUploadEditDialog *>()) != nullptr);
+    QTRY_VERIFY((dlg = uploadDialog()->findChild<VdbUploadEditDialog *>()) != nullptr);
     auto *md = dlg->findChild<QLineEdit *>("vdbEditBottomMd");
     QVERIFY(md);
     md->setText(QStringLiteral("5000"));
@@ -485,7 +512,7 @@ private:
   // 点“提交”，等这一趟的结果。页面里的确认换成立刻应答的（产品里是模态确认框）。点完先做 afterClick
   // （要赶在传输里头的观察放这里；里面别用 QTest 的断言宏）。
   void submitUpload(const std::shared_ptr<UploadRound> &round, const std::function<void()> &afterClick = {}) {
-    panel()->uploadPage()->setConfirm([](const QString &, const QString &) { return true; });
+    uploadPage()->setConfirm([](const QString &, const QString &) { return true; });
     const auto connection =
         connect(workflow(), &VdbExchangeWorkflow::uploadFinished, this,
                 [round](qint64, const QVector<VdbUploadResult> &rows) {
@@ -493,7 +520,7 @@ private:
                   ++round->count;
                 });
     const auto disconnect = qScopeGuard([connection] { QObject::disconnect(connection); });
-    auto *button = panel()->uploadPage()->findChild<QPushButton *>("vdbSubmitButton");
+    auto *button = uploadPage()->findChild<QPushButton *>("vdbSubmitButton");
     QVERIFY(button && button->isEnabled());
     button->click();
     if (afterClick) afterClick();
@@ -508,14 +535,16 @@ private:
     return out;
   }
 
-  // 记录页的表，只列上传记录。列：时间、方向、数据名称、数据集、对象、阶段、错误、操作。
+  // 通过传输记录对话框打开记录页的表，只列上传记录。列：时间、方向、数据名称、数据集、对象、阶段、错误、操作。
   QTableWidget *uploadRecordsTable() {
-    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
-    auto *direction = panel()->recordsPage()->findChild<QComboBox *>("vdbRecordsDirection");
-    if (!tabs || !direction) return nullptr;
-    tabs->setCurrentIndex(2);
+    auto *dispatcher = m_win ? m_win->commandDispatcher() : nullptr;
+    if (!dispatcher || !recordsPage()) return nullptr;
+    QString reason;
+    dispatcher->trigger(QStringLiteral("view.open.vdbTransfers"), dispatcher->currentContext(), {}, &reason);
+    auto *direction = recordsPage()->findChild<QComboBox *>("vdbRecordsDirection");
+    if (!direction) return nullptr;
     direction->setCurrentIndex(2); // 全部、下载、上传
-    return panel()->recordsPage()->findChild<QTableWidget *>("vdbTransferTable");
+    return recordsPage()->findChild<QTableWidget *>("vdbTransferTable");
   }
 
   // 某一行“操作”格里的按钮文字，排好序。
@@ -592,7 +621,8 @@ private slots:
   void init() { paleo::app::installVdbExchange(m_ctx, m_win); }
   void cleanup() { m_ctx->closeProject(); }
 
-  // 引擎、传输记录存储、编排都是 AppContext 的子对象（与它同寿命）；面板、dock、功能区动作各一个。
+  // 引擎、传输记录存储、编排都是 AppContext 的子对象（与它同寿命）；下载、上传、记录独立对话框及
+  // 下载/上传功能区入口各一个。
   void installsOnceUnderTheContext() {
     paleo::app::installVdbExchange(m_ctx, m_win);
     auto *engine = m_ctx->findChild<VdbEngine *>("vdbExchangeEngine");
@@ -605,155 +635,190 @@ private slots:
     QCOMPARE(m_ctx->findChildren<VdbEngine *>().size(), 1);
     QCOMPARE(m_ctx->findChildren<VdbTransferStore *>().size(), 1);
     QCOMPARE(m_ctx->findChildren<VdbExchangeWorkflow *>().size(), 1);
-    QCOMPARE(m_win->findChildren<VdbExchangePanel *>().size(), 1);
-    QCOMPARE(m_win->findChildren<QDialog *>("vdbExchangeDialog").size(), 1);
+    QCOMPARE(m_win->findChildren<VdbExchangeDialog *>("vdbDownloadDialog").size(), 1);
+    QCOMPARE(m_win->findChildren<VdbExchangeDialog *>("vdbUploadDialog").size(), 1);
+    QCOMPARE(m_win->findChildren<VdbExchangeDialog *>("vdbRecordsDialog").size(), 1);
     QCOMPARE(m_win->findChildren<QDockWidget *>("vdbPanelDock").size(), 0);
-    QCOMPARE(m_win->findChildren<QAction *>("ribbonOpenTask.data.vdbExchange").size(), 1);
+    QCOMPARE(m_win->findChildren<QAction *>("ribbonOpenTask.data.vdbDownload").size(), 1);
+    QCOMPARE(m_win->findChildren<QAction *>("ribbonOpenTask.data.vdbUpload").size(), 1);
     QVERIFY(m_win->isVisible());
-    QVERIFY2(dialog() && dialog()->isWindow() && !dialog()->isVisible(),
-             "独立对话框默认不显示：从命令或功能区入口唤出");
+    QVERIFY2(downloadDialog() && downloadDialog()->isWindow() && !downloadDialog()->isVisible(),
+             "独立下载对话框默认不显示：从命令或功能区入口唤出");
+    QVERIFY2(uploadDialog() && uploadDialog()->isWindow() && !uploadDialog()->isVisible(),
+             "独立上传对话框默认不显示：从命令或功能区入口唤出");
+    QVERIFY2(recordsDialog() && recordsDialog()->isWindow() && !recordsDialog()->isVisible(),
+             "独立传输记录对话框默认不显示");
     QVERIFY(!wf->hasProject());
     QVERIFY(!wf->store()->isOpen());
   }
 
-  // 入口开关默认关着；打开后功能区按钮才露出来（设计 §14：入口默认隐藏）。
+  // 入口开关默认关着；打开后功能区上的「VDB 下载」和「VDB 上传」按钮才露出来（设计 §14：入口默认隐藏）。
   void entryStaysHiddenUntilEnabled() {
-    auto *action = entry();
-    QVERIFY(action);
-    QVERIFY2(!action->isVisible(), "入口开关默认关着：功能区上不露按钮");
+    auto *dlAction = downloadEntry();
+    auto *ulAction = uploadEntry();
+    QVERIFY(dlAction && ulAction);
+    QVERIFY2(!dlAction->isVisible() && !ulAction->isVisible(), "入口开关默认关着：功能区上不露按钮");
     // 按钮要真的挂在「数据管理 › 数据导入」面板上，否则开关打开了也点不到。
     auto *importPanel = m_win->findChild<QWidget *>("ribbonPanel.data.import");
     QVERIFY2(importPanel, "功能区上应有「数据导入」面板");
-    bool inPanel = false;
-    for (QObject *object : action->associatedObjects())
-      if (auto *widget = qobject_cast<QWidget *>(object))
-        for (QWidget *parent = widget; parent; parent = parent->parentWidget())
-          if (parent == importPanel) inPanel = true;
-    QVERIFY2(inPanel, "入口动作要挂在 ribbonPanel.data.import 上");
+    for (QAction *action : {dlAction, ulAction}) {
+      bool inPanel = false;
+      for (QObject *object : action->associatedObjects())
+        if (auto *widget = qobject_cast<QWidget *>(object))
+          for (QWidget *parent = widget; parent; parent = parent->parentWidget())
+            if (parent == importPanel) inPanel = true;
+      QVERIFY2(inPanel, "入口动作要挂在 ribbonPanel.data.import 上");
+    }
     setEntryEnabled(true);
-    QVERIFY(action->isVisible());
+    QVERIFY(dlAction->isVisible() && ulAction->isVisible());
     setEntryEnabled(false);
-    QVERIFY(!action->isVisible());
+    QVERIFY(!dlAction->isVisible() && !ulAction->isVisible());
     // 拨开关会让接线层重新连一次平台。没配平台，连不上的原因最后写在连接条上（不再是面板自带的
     // 提示语）。等它落定：别把在途的作业留给后面的用例。
     auto *status = connectionStatus();
-    QVERIFY(status);
+    auto *ulStatus = uploadConnectionStatus();
+    QVERIFY(status && ulStatus);
     QTRY_VERIFY_WITH_TIMEOUT(!status->text().contains(QStringLiteral("请启动数智 CEC")), 30000);
+    QCOMPARE(ulStatus->text(), status->text());
   }
 
-  // 命令 view.open.vdbExchange 打开面板。没配平台：第一次显示才去连，连不上把原因写在连接条上，
+  // 命令 view.open.vdbDownload 打开独立下载对话框。没配平台：第一次显示才去连，连不上把原因写在连接条上，
   // 不弹窗。读目录是引擎里的一件作业，数引擎的 finished 就知道是哪一次显示引起的。
   void commandOpensThePanelAndExplainsWhyItIsNotConnected() {
     QVERIFY(m_win->isVisible());
-    QVERIFY(panel());
-    QVERIFY(dialog() && !dialog()->isVisible());
+    QVERIFY(downloadPage() && uploadPage() && recordsPage());
+    QVERIFY(downloadDialog() && !downloadDialog()->isVisible());
     auto *status = connectionStatus();
     QVERIFY(status);
     auto *engine = m_ctx->findChild<VdbEngine *>("vdbExchangeEngine");
     QVERIFY(engine);
     QSignalSpy engineFinished(engine, &VdbEngine::finished);
     QTest::qWait(300);
-    QCOMPARE(engineFinished.count(), 0); // 面板没显示：不去连平台
+    QCOMPARE(engineFinished.count(), 0); // 对话框没显示：不去连平台
     auto *dispatcher = m_win->commandDispatcher();
     QVERIFY(dispatcher);
-    QVERIFY2(dispatcher->isBound(QStringLiteral("view.open.vdbExchange")), "主窗给这条命令绑了处理器");
-    QSignalSpy shown(panel(), &VdbExchangePanel::shown);
+    QVERIFY2(dispatcher->isBound(QStringLiteral("view.open.vdbDownload")), "主窗给下载命令绑了处理器");
+    QVERIFY2(dispatcher->isBound(QStringLiteral("view.open.vdbUpload")), "主窗给上传命令绑了处理器");
+    QVERIFY2(dispatcher->isBound(QStringLiteral("view.open.vdbTransfers")), "主窗给传输记录命令绑了处理器");
+    QSignalSpy shown(downloadDialog(), &VdbExchangeDialog::shown);
     QString reason;
-    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbDownload"), dispatcher->currentContext(), {},
                                  &reason),
              qPrintable(reason));
-    QTRY_VERIFY(dialog()->isVisible());
+    QTRY_VERIFY(downloadDialog()->isVisible());
     QCOMPARE(shown.count(), 1);
     QTRY_VERIFY_WITH_TIMEOUT(engineFinished.count() > 0, 30000); // 显示之后才去读目录
     QTRY_VERIFY_WITH_TIMEOUT(!status->text().contains(QStringLiteral("请启动数智 CEC")), 30000);
     QVERIFY2(status->text().startsWith(QStringLiteral("未连接")), qPrintable(status->text()));
+    QCOMPARE(uploadConnectionStatus()->text(), status->text());
     QCOMPARE(messageBoxes(), 0);
   }
 
-  // VDB 作为独立非模态对话框打开：无论有没有开工程都不塞进 WorkspaceDockDocuments（不占用中央标签页或窄停靠栏），
-  // 默认宽窗并排三栏显示完整、不撑大主窗最小尺寸；手工拉窄到 360px 时三页自动收成上下排且无横向滚动条，
-  // 拉宽后又恢复并排。
+  // VDB 下载、上传与传输记录作为三个独立非模态对话框打开：无论有没有开工程都不塞进 WorkspaceDockDocuments，
+  // 下载与上传可同时并存打开、互不覆盖，宽窗并排三栏显示完整、窄到 360px 时自适应重排且无横向滚动条；
+  // 从下载/上传顶栏均可打开传输记录对话框、且各自点「连接设置…」只弹出一个设置对话框。
   void independentDialogOpensWideAndAdaptsWhenResized() {
     m_win->resize(1600, 900);
     QApplication::processEvents();
-    if (dialog()->isVisible()) closePanel();
+    closePanel();
     const QSize windowMin = m_win->minimumSizeHint();
     auto *dispatcher = m_win->commandDispatcher();
     QVERIFY(dispatcher);
     QString reason;
-    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {},
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbDownload"), dispatcher->currentContext(), {},
                                  &reason),
              qPrintable(reason));
-    QTRY_VERIFY(dialog()->isVisible());
-    QVERIFY(dialog()->isWindow());
-    QVERIFY(!dialog()->isModal());
+    QTRY_VERIFY(downloadDialog()->isVisible());
+    QVERIFY(downloadDialog()->isWindow());
+    QVERIFY(!downloadDialog()->isModal());
+    QVERIFY(!uploadDialog()->isVisible());
     if (auto *documents = m_win->findChild<WorkspaceDockDocuments *>())
       QVERIFY(!documents->documentNames().contains(QStringLiteral("vdbPanelDock")));
 
-    auto *scroll = dialogScrollArea();
-    auto *tabs = panel()->findChild<QTabBar *>("vdbTabs");
-    auto *page = panel()->downloadPage();
-    auto *settings = panel()->findChild<QPushButton *>("vdbConnectionSettings");
+    auto *scroll = downloadScrollArea();
+    auto *page = downloadPage();
+    auto *settings = downloadDialog()->findChild<QPushButton *>("vdbConnectionSettings");
+    auto *recordsBtn = downloadDialog()->findChild<QPushButton *>("vdbRecordsButton");
     auto *packages = page->findChild<QWidget *>("vdbPackagePane");
     auto *datasets = page->findChild<QWidget *>("vdbDatasetColumn");
-    QVERIFY(scroll && tabs && page && settings && packages && datasets);
+    QVERIFY(scroll && page && settings && recordsBtn && packages && datasets);
 
     // 初始打开已按所在屏可用区收紧且不出横向滚动条，「连接设置」在可视区里，主窗最小尺寸不被撑大。
-    QVERIFY(dialog()->width() <= 1360 && dialog()->height() <= 820);
+    QVERIFY(downloadDialog()->width() <= 1360 && downloadDialog()->height() <= 820);
     QTRY_COMPARE(scroll->horizontalScrollBar()->maximum(), 0);
-    QVERIFY(settings->mapTo(dialog(), QPoint()).x() + settings->width() <= dialog()->width());
+    QVERIFY(settings->mapTo(downloadDialog(), QPoint()).x() + settings->width() <= downloadDialog()->width());
     QVERIFY(m_win->minimumSizeHint().width() <= windowMin.width() &&
             m_win->minimumSizeHint().height() <= windowMin.height());
 
     // 点击「连接设置…」只弹出一个设置对话框，不能重复接线弹两个。
     settings->click();
-    QTRY_COMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 1);
+    QTRY_COMPARE(downloadDialog()->findChildren<VdbConnectionDialog *>().size(), 1);
     QCoreApplication::processEvents();
     QCOMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 1);
-    auto *connCancel = m_win->findChild<VdbConnectionDialog *>()->findChild<QPushButton *>("vdbCancelButton");
+    auto *connCancel = downloadDialog()->findChild<VdbConnectionDialog *>()->findChild<QPushButton *>("vdbCancelButton");
     QVERIFY(connCancel);
     connCancel->click();
     collectDialogs();
     QCOMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 0);
 
-    // 桌面 1360×820 宽对话框下：三栏并排。
-    dialog()->resize(1360, 820);
+    // 桌面 1360×820 宽对话框下：下载页三栏并排。
+    downloadDialog()->resize(1360, 820);
     QTest::qWait(200);
     QTRY_VERIFY2(datasets->mapTo(page, QPoint()).x() >= packages->mapTo(page, QPoint()).x() + packages->width(),
-                 "1360×820 独立对话框按宽模式三栏并排");
+                 "1360×820 独立下载对话框按宽模式三栏并排");
 
-    // 开着工程再点命令同样落在独立对话框（不挂成中央 float/tab），且能自适应窄尺寸与三页切页。
-    QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
-    panel()->downloadPage()->setResources(
-        {resource("r1", QStringLiteral("井头一")), resource("r3", QStringLiteral("分层一"))}, 2);
-    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbExchange"), dispatcher->currentContext(), {}, &reason),
+    // 同时唤出独立上传对话框：与下载对话框独立并存，各有各的标题栏与「连接设置…」「传输记录」按钮。
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbUpload"), dispatcher->currentContext(), {}, &reason),
              qPrintable(reason));
-    QTRY_VERIFY(dialog()->isVisible());
+    QTRY_VERIFY(uploadDialog()->isVisible());
+    QVERIFY(uploadDialog()->isWindow() && !uploadDialog()->isModal());
+    QVERIFY(downloadDialog()->isVisible());
+    QVERIFY(downloadDialog() != uploadDialog());
+
+    auto *ulSettings = uploadDialog()->findChild<QPushButton *>("vdbConnectionSettings");
+    auto *ulRecordsBtn = uploadDialog()->findChild<QPushButton *>("vdbRecordsButton");
+    auto *ulScroll = uploadDialog()->scrollArea();
+    QVERIFY(ulSettings && ulRecordsBtn && ulScroll);
+    ulSettings->click();
+    QTRY_COMPARE(uploadDialog()->findChildren<VdbConnectionDialog *>().size(), 1);
+    QCoreApplication::processEvents();
+    QCOMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 1);
+    uploadDialog()->findChild<VdbConnectionDialog *>()->findChild<QPushButton *>("vdbCancelButton")->click();
+    collectDialogs();
+    QCOMPARE(m_win->findChildren<VdbConnectionDialog *>().size(), 0);
+
+    // 点顶栏「传输记录」打开独立传输记录对话框。
+    ulRecordsBtn->click();
+    QTRY_VERIFY(recordsDialog()->isVisible());
+    QVERIFY(recordsDialog()->isWindow() && !recordsDialog()->isModal());
+
+    // 开着工程再点命令同样落在独立对话框（不挂成中央 float/tab），且三个独立对话框在窄尺寸下均自适应无横向滚动条。
+    QVERIFY2(createProject(), qPrintable(m_ctx->projectSvc()->lastErrors().join('\n')));
+    downloadPage()->setResources(
+        {resource("r1", QStringLiteral("井头一")), resource("r3", QStringLiteral("分层一"))}, 2);
+    QVERIFY2(dispatcher->trigger(QStringLiteral("view.open.vdbDownload"), dispatcher->currentContext(), {}, &reason),
+             qPrintable(reason));
+    QTRY_VERIFY(downloadDialog()->isVisible());
     if (auto *documents = m_win->findChild<WorkspaceDockDocuments *>())
       QVERIFY(!documents->documentNames().contains(QStringLiteral("vdbPanelDock")));
 
-    dialog()->resize(360, 640);
-    for (int index = 0; index < tabs->count(); ++index) {
-      tabs->setCurrentIndex(index);
-      QTest::qWait(200);
-      QVERIFY2(scroll->horizontalScrollBar()->maximum() == 0,
-               qPrintable(QStringLiteral("窄对话框页签 %1 不出横向滚动条").arg(index)));
-      if (index == 0) {
-        QTRY_VERIFY2(datasets->mapTo(page, QPoint()).y() >= packages->mapTo(page, QPoint()).y() + packages->height(),
-                     "窄对话框里三栏上下排");
-      }
-      if (index == 2) {
-        QVERIFY2(scroll->verticalScrollBar()->maximum() == 0, "窄对话框传输记录页不出多余纵向滚动条");
-      }
-    }
+    downloadDialog()->resize(360, 640);
+    uploadDialog()->resize(360, 640);
+    recordsDialog()->resize(360, 640);
+    QTest::qWait(200);
+    QVERIFY2(scroll->horizontalScrollBar()->maximum() == 0, "窄下载对话框不出横向滚动条");
+    QTRY_VERIFY2(datasets->mapTo(page, QPoint()).y() >= packages->mapTo(page, QPoint()).y() + packages->height(),
+                 "窄下载对话框里三栏上下排");
+    QVERIFY2(ulScroll->horizontalScrollBar()->maximum() == 0, "窄上传对话框不出横向滚动条");
+    QVERIFY2(recordsDialog()->scrollArea()->horizontalScrollBar()->maximum() == 0, "窄传输记录对话框不出横向滚动条");
+    QVERIFY2(recordsDialog()->scrollArea()->verticalScrollBar()->maximum() == 0, "窄传输记录对话框不出多余纵向滚动条");
 
-    dialog()->resize(1360, 820);
-    tabs->setCurrentIndex(0);
+    downloadDialog()->resize(1360, 820);
     QTest::qWait(200);
     QTRY_VERIFY2(datasets->mapTo(page, QPoint()).x() >= packages->mapTo(page, QPoint()).x() + packages->width(),
-                 "拉宽后恢复并排");
+                 "拉宽后下载对话框恢复并排");
     closePanel();
-    QTRY_COMPARE(dialog()->isVisible(), false);
+    QTRY_VERIFY(!downloadDialog()->isVisible() && !uploadDialog()->isVisible() && !recordsDialog()->isVisible());
   }
 
 
@@ -796,7 +861,7 @@ private slots:
     QVERIFY(wf->store()->flush());
 
     // 资源表里摆一行（平台连着时的样子）：状态列此刻取的是这条记录。
-    auto *page = panel()->downloadPage();
+    auto *page = downloadPage();
     page->setConnected(true);
     page->setResources({resource("r1", QStringLiteral("井头一"))}, 1);
     auto *table = resourceTable();
@@ -918,7 +983,7 @@ private slots:
     QCOMPARE(selectedTypeCodes(), five);
     // 工程还没有大地参考：没有「工程坐标系」可选，目标坐标系只能是沿用来源。
     QVERIFY(wf->projectCrs().isEmpty());
-    QVERIFY(panel()->downloadPage()->targetCrs().isEmpty());
+    QVERIFY(downloadPage()->targetCrs().isEmpty());
 
     auto first = std::make_shared<DownloadRound>();
     downloadSelected(first);
@@ -968,7 +1033,7 @@ private slots:
     QVERIFY2(georeference && georeference->kind == QLatin1String("crs"),
              qPrintable(georeference ? georeference->kind : QStringLiteral("(无大地参考)")));
     QCOMPARE(wf->projectCrs(), georeference->sourceCrs);
-    QCOMPARE(panel()->downloadPage()->targetCrs(), wf->projectCrs());
+    QCOMPARE(downloadPage()->targetCrs(), wf->projectCrs());
     int imported = 0;
     for (const auto &record : wf->store()->records())
       if (record.direction == VdbDirection::Download && record.stage == VdbTransferStage::Imported) ++imported;
@@ -1020,10 +1085,10 @@ private slots:
       for (PaleoTask *task : vdbDownloadTasks(tasks))
         if (!earlier.contains(task)) added.append(task);
       closePanel();
-      QTRY_VERIFY(!panel()->isVisible());
+      QTRY_VERIFY(!downloadDialog()->isVisible());
     });
     if (QTest::currentTestFailed()) return;
-    QVERIFY2(!panel()->isVisible(), "面板关着，传输不该把它重新打开");
+    QVERIFY2(!downloadDialog()->isVisible(), "下载对话框关着，传输不该把它重新打开");
     QCOMPARE(results->results.size(), 5);
     for (const auto &row : results->results)
       QVERIFY2(row.outcome == VdbDownloadOutcome::Imported, qPrintable(outcomeText(results->results)));
@@ -1046,7 +1111,7 @@ private slots:
     QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
     forgetSimulator(); // 上一个用例记下的筛选不带到这一个来
     auto *wf = workflow();
-    auto *page = panel()->uploadPage();
+    auto *page = uploadPage();
     auto *tasks = m_ctx->taskSvc();
     QVERIFY(tasks);
     const auto earlier = vdbUploadTasks(tasks);
@@ -1178,7 +1243,7 @@ private slots:
     for (const auto &record : records)
       QTRY_COMPARE_WITH_TIMEOUT(simulatorCount(simulator, kUploadLogs, record.resourceId), 1, 10000);
 
-    // 记录页：五条上传记录“上传成功”，成功的记录没有操作；页签计数是下载、上传合计。
+    // 记录页：五条上传记录“上传成功”，成功的记录没有操作；下载与上传对话框顶栏的传输记录计数都是合计。
     auto *history = uploadRecordsTable();
     QVERIFY(history);
     QTRY_COMPARE_WITH_TIMEOUT(history->rowCount(), 5, 10000);
@@ -1187,7 +1252,10 @@ private slots:
       QCOMPARE(history->item(row, 5)->text(), QStringLiteral("上传成功"));
       QVERIFY(rowButtons(history, row).isEmpty());
     }
-    QCOMPARE(panel()->findChild<QTabBar *>("vdbTabs")->tabText(2), QStringLiteral("传输记录 (10)"));
+    QCOMPARE(downloadDialog()->findChild<QPushButton *>("vdbRecordsButton")->text(),
+             QStringLiteral("传输记录 (10)"));
+    QCOMPARE(uploadDialog()->findChild<QPushButton *>("vdbRecordsButton")->text(),
+             QStringLiteral("传输记录 (10)"));
     forgetSimulator();
   }
 
@@ -1201,7 +1269,7 @@ private slots:
     QVERIFY2(simulator.start({"--lose-first-submit-reply"}), qPrintable(simulator.failure()));
     forgetSimulator();
     auto *wf = workflow();
-    auto *page = panel()->uploadPage();
+    auto *page = uploadPage();
     auto *tasks = m_ctx->taskSvc();
     QVERIFY(tasks);
     const auto earlier = vdbUploadTasks(tasks);
@@ -1249,7 +1317,7 @@ private slots:
 
     // 核对前先确认：点了取消不动记录。
     auto asked = std::make_shared<int>(0);
-    panel()->recordsPage()->setConfirm([asked](const QString &, const QString &) {
+    recordsPage()->setConfirm([asked](const QString &, const QString &) {
       ++*asked;
       return false;
     });
@@ -1259,7 +1327,7 @@ private slots:
     QVERIFY(!wf->uploadBusy());
 
     // 确认“平台已收到”：记为上传成功；没有再提交，也没有新任务。
-    panel()->recordsPage()->setConfirm([](const QString &, const QString &) { return true; });
+    recordsPage()->setConfirm([](const QString &, const QString &) { return true; });
     QVERIFY(clickRowButton(history, 0, QStringLiteral("确认平台已收到，标记完成")));
     QTRY_VERIFY_WITH_TIMEOUT(uploadRecords().first().stage == VdbTransferStage::UploadSucceeded, 10000);
     QVERIFY(!wf->uploadBusy());
@@ -1281,7 +1349,7 @@ private slots:
     paleo::vdb::test::Simulator simulator;
     QVERIFY2(simulator.start(), qPrintable(simulator.failure()));
     forgetSimulator();
-    auto *page = panel()->uploadPage();
+    auto *page = uploadPage();
     auto *tasks = m_ctx->taskSvc();
     QVERIFY(tasks);
     const auto earlier = vdbUploadTasks(tasks);
@@ -1311,11 +1379,11 @@ private slots:
       for (PaleoTask *task : vdbUploadTasks(tasks))
         if (!earlier.contains(task)) added.append(task);
       closePanel();
-      for (int waited = 0; panel()->isVisible() && waited < 10000; waited += 50) QTest::qWait(50);
+      for (int waited = 0; uploadDialog()->isVisible() && waited < 10000; waited += 50) QTest::qWait(50);
     });
     if (QTest::currentTestFailed()) return;
     QCOMPARE(added.size(), 1);
-    QVERIFY2(!panel()->isVisible(), "面板关着，上传不该把它重新打开");
+    QVERIFY2(!uploadDialog()->isVisible(), "上传对话框关着，上传不该把它重新打开");
     QCOMPARE(round->results.size(), 5);
     for (const auto &row : round->results)
       QVERIFY2(row.outcome == VdbUploadOutcome::Succeeded, qPrintable(uploadOutcomeText(round->results)));

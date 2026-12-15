@@ -26900,20 +26900,54 @@ PDF：%3
         <translation>不确定性集合服务未注入，无法执行集合计算</translation>
     </message>
     <message>
-        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="24"/>
-        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="53"/>
-        <source>VDB 数据交换</source>
-        <translation>VDB 数据交换</translation>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="43"/>
+        <source>VDB 数据下载</source>
+        <translation>VDB 数据下载</translation>
     </message>
     <message>
-        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="35"/>
-        <source>VDB 数据交换不可用</source>
-        <translation>VDB 数据交换不可用</translation>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="50"/>
+        <source>VDB 数据上传</source>
+        <translation>VDB 数据上传</translation>
     </message>
     <message>
-        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="55"/>
-        <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
-        <translation>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</translation>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="57"/>
+        <source>VDB 传输记录</source>
+        <translation>VDB 传输记录</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="66"/>
+        <source>VDB 下载对话框不可用</source>
+        <translation>VDB 下载对话框不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="69"/>
+        <source>VDB 上传对话框不可用</source>
+        <translation>VDB 上传对话框不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="72"/>
+        <source>VDB 传输记录对话框不可用</source>
+        <translation>VDB 传输记录对话框不可用</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="102"/>
+        <source>VDB 下载</source>
+        <translation>VDB 下载</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="104"/>
+        <source>打开 VDB 数据下载对话框，从 VDB 下载井筒数据到当前工程。</source>
+        <translation>打开 VDB 数据下载对话框，从 VDB 下载井筒数据到当前工程。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="110"/>
+        <source>VDB 上传</source>
+        <translation>VDB 上传</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/paleomainwindow_vdb.cpp" line="112"/>
+        <source>打开 VDB 数据上传对话框，把当前工程的井筒数据上传到 VDB。</source>
+        <translation>打开 VDB 数据上传对话框，把当前工程的井筒数据上传到 VDB。</translation>
     </message>
     </context>
 <context>
@@ -63501,13 +63535,33 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
     </message>
     <message>
         <location filename="../src/services/commandspec.cpp" line="81"/>
-        <source>打开 VDB 数据交换</source>
-        <translation>打开 VDB 数据交换</translation>
+        <source>打开 VDB 数据下载</source>
+        <translation>打开 VDB 数据下载</translation>
     </message>
     <message>
         <location filename="../src/services/commandspec.cpp" line="82"/>
-        <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
-        <translation>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</translation>
+        <source>打开 VDB 数据下载对话框，从 VDB 平台检索并下载井筒数据到当前工程。</source>
+        <translation>打开 VDB 数据下载对话框，从 VDB 平台检索并下载井筒数据到当前工程。</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="84"/>
+        <source>打开 VDB 数据上传</source>
+        <translation>打开 VDB 数据上传</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="85"/>
+        <source>打开 VDB 数据上传对话框，把当前工程的井筒数据回传或发送给 VDB。</source>
+        <translation>打开 VDB 数据上传对话框，把当前工程的井筒数据回传或发送给 VDB。</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="87"/>
+        <source>打开 VDB 传输记录</source>
+        <translation>打开 VDB 传输记录</translation>
+    </message>
+    <message>
+        <location filename="../src/services/commandspec.cpp" line="88"/>
+        <source>打开 VDB 传输记录对话框，查看下载与上传历史并处理重试或核对。</source>
+        <translation>打开 VDB 传输记录对话框，查看下载与上传历史并处理重试或核对。</translation>
     </message>
     </context>
 
@@ -67137,6 +67191,50 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <location filename="../../../../../projects/paleo_workstation-vdb-video-parity/src/ui/vdb/vdbdownloadpage_packages.cpp" line="70"/>
         <source>&gt;</source>
         <translation>&gt;</translation>
+    </message>
+</context>
+<context>
+    <name>paleo::vdb::VdbExchangeDialog</name>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="43"/>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="96"/>
+        <source>传输记录</source>
+        <translation>传输记录</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="49"/>
+        <source>连接设置…</source>
+        <translation>连接设置…</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="79"/>
+        <source>未连接 · 请启动数智 CEC 并登录，确认本机代理正在运行。</source>
+        <translation>未连接 · 请启动数智 CEC 并登录，确认本机代理正在运行。</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="80"/>
+        <source>未连接 · %1</source>
+        <translation>未连接 · %1</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="83"/>
+        <source>已连接</source>
+        <translation>已连接</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="86"/>
+        <source>已授权 %1 个数据集</source>
+        <translation>已授权 %1 个数据集</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="87"/>
+        <source> · </source>
+        <translation> · </translation>
+    </message>
+    <message>
+        <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="96"/>
+        <source>传输记录 (%1)</source>
+        <translation>传输记录 (%1)</translation>
     </message>
 </context>
 <context>

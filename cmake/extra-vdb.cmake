@@ -103,6 +103,8 @@ target_sources(paleo_ui_vdb PRIVATE
   src/ui/vdb/vdbdownloadpage_packages.cpp
   src/ui/vdb/vdbconfirm.h
   src/ui/vdb/vdbconfirm.cpp
+  src/ui/vdb/vdbexchangedialog.h
+  src/ui/vdb/vdbexchangedialog.cpp
   src/ui/vdb/vdbexchangepanel.h
   src/ui/vdb/vdbexchangepanel.cpp
   src/ui/vdb/vdbpanelwiring.h

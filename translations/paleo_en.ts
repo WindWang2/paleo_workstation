@@ -26846,20 +26846,54 @@ PDF：%3
             <translation type="unfinished" />
         </message>
         <message>
-            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="24" />
-            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="53" />
-            <source>VDB 数据交换</source>
-            <translation>VDB Data Exchange</translation>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="43" />
+            <source>VDB 数据下载</source>
+            <translation>VDB Download</translation>
         </message>
         <message>
-            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="35" />
-            <source>VDB 数据交换不可用</source>
-            <translation>VDB Data Exchange is not available</translation>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="50" />
+            <source>VDB 数据上传</source>
+            <translation>VDB Upload</translation>
         </message>
         <message>
-            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="55" />
-            <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
-            <translation>Download wellbore data from VDB into the current project, or upload project data to VDB.</translation>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="57" />
+            <source>VDB 传输记录</source>
+            <translation>VDB Transfer Records</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="66" />
+            <source>VDB 下载对话框不可用</source>
+            <translation>VDB Download dialog is not available</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="69" />
+            <source>VDB 上传对话框不可用</source>
+            <translation>VDB Upload dialog is not available</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="72" />
+            <source>VDB 传输记录对话框不可用</source>
+            <translation>VDB Transfer Records dialog is not available</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="102" />
+            <source>VDB 下载</source>
+            <translation>VDB Download</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="104" />
+            <source>打开 VDB 数据下载对话框，从 VDB 下载井筒数据到当前工程。</source>
+            <translation>Open the VDB Download dialog to download wellbore data from VDB into the current project.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="110" />
+            <source>VDB 上传</source>
+            <translation>VDB Upload</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/paleomainwindow_vdb.cpp" line="112" />
+            <source>打开 VDB 数据上传对话框，把当前工程的井筒数据上传到 VDB。</source>
+            <translation>Open the VDB Upload dialog to upload project wellbore data to VDB.</translation>
         </message>
     </context>
     <context>
@@ -63441,13 +63475,33 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         </message>
         <message>
             <location filename="../src/services/commandspec.cpp" line="81" />
-            <source>打开 VDB 数据交换</source>
-            <translation>Open VDB Data Exchange</translation>
+            <source>打开 VDB 数据下载</source>
+            <translation>Open VDB Download</translation>
         </message>
         <message>
             <location filename="../src/services/commandspec.cpp" line="82" />
-            <source>从 VDB 下载井筒数据到当前工程，或把工程数据上传到 VDB。</source>
-            <translation>Download wellbore data from VDB into the current project, or upload project data to VDB.</translation>
+            <source>打开 VDB 数据下载对话框，从 VDB 平台检索并下载井筒数据到当前工程。</source>
+            <translation>Open the VDB Download dialog to search and download wellbore data from the VDB platform into the current project.</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="84" />
+            <source>打开 VDB 数据上传</source>
+            <translation>Open VDB Upload</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="85" />
+            <source>打开 VDB 数据上传对话框，把当前工程的井筒数据回传或发送给 VDB。</source>
+            <translation>Open the VDB Upload dialog to send or return project wellbore data to VDB.</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="87" />
+            <source>打开 VDB 传输记录</source>
+            <translation>Open VDB Transfer Records</translation>
+        </message>
+        <message>
+            <location filename="../src/services/commandspec.cpp" line="88" />
+            <source>打开 VDB 传输记录对话框，查看下载与上传历史并处理重试或核对。</source>
+            <translation>Open the VDB Transfer Records dialog to inspect transfer history and handle retries or reviews.</translation>
         </message>
     </context>
     <context>
@@ -67082,6 +67136,50 @@ Well-based suggestion: %1</translation>
             <location filename="../../../../../projects/paleo_workstation-vdb-video-parity/src/ui/vdb/vdbdownloadpage_packages.cpp" line="70" />
             <source>&gt;</source>
             <translation type="unfinished" />
+        </message>
+    </context>
+    <context>
+        <name>paleo::vdb::VdbExchangeDialog</name>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="43" />
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="96" />
+            <source>传输记录</source>
+            <translation>Transfer records</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="49" />
+            <source>连接设置…</source>
+            <translation>Connection Settings…</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="79" />
+            <source>未连接 · 请启动数智 CEC 并登录，确认本机代理正在运行。</source>
+            <translation>Not connected · Start 数智 CEC and sign in, and make sure the local proxy is running.</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="80" />
+            <source>未连接 · %1</source>
+            <translation>Not connected · %1</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="83" />
+            <source>已连接</source>
+            <translation>Connected</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="86" />
+            <source>已授权 %1 个数据集</source>
+            <translation>%1 datasets authorized</translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="87" />
+            <source> · </source>
+            <translation> · </translation>
+        </message>
+        <message>
+            <location filename="../src/ui/vdb/vdbexchangedialog.cpp" line="96" />
+            <source>传输记录 (%1)</source>
+            <translation>Transfer records (%1)</translation>
         </message>
     </context>
     <context>

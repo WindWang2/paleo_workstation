@@ -3,6 +3,7 @@
 #include "vdbconnectiondialog.h"
 #include "vdbdownloadpage.h"
 #include "vdberrortext.h"
+#include "vdbexchangedialog.h"
 #include "vdbexchangepanel.h"
 #include "vdbpreviewdialog.h"
 #include "vdbprojectpicker.h"
@@ -43,41 +44,136 @@ bool sameFilterSelection(const VdbLastSelection &a, const VdbLastSelection &b) {
          a.object == b.object && a.targetCrs == b.targetCrs;
 }
 
+int uniqueAuthorizedDatasetCount(const VdbCatalogSnapshot &snapshot) {
+  QSet<QString> uniqueIds;
+  for (const VdbDataset &dataset : snapshot.datasets)
+    if (!dataset.typeId.isEmpty()) uniqueIds.insert(dataset.typeId);
+  return uniqueIds.isEmpty() ? snapshot.datasets.size() : uniqueIds.size();
+}
+
+void presentDialog(QDialog *dlg) {
+  if (!dlg) return;
+  if (dlg->isMinimized()) dlg->showNormal();
+  else dlg->show();
+  dlg->raise();
+  dlg->activateWindow();
+}
+
 class WiringState final : public QObject {
 public:
   WiringState(VdbExchangePanel *p, VdbExchangeWorkflow *w, VdbPanelHost h)
       : QObject(p), panel(p), workflow(w), host(std::move(h)),
         download(p->downloadPage()), upload(p->uploadPage()), records(p->recordsPage()) {}
 
+  WiringState(const VdbExchangeDialogs &dialogs, VdbExchangeWorkflow *w, VdbPanelHost h, QObject *owner)
+      : QObject(owner), workflow(w), host(std::move(h)),
+        downloadDialog(dialogs.downloadDialog), uploadDialog(dialogs.uploadDialog),
+        recordsDialog(dialogs.recordsDialog),
+        download(dialogs.downloadPage ? dialogs.downloadPage
+                                      : (dialogs.downloadDialog ? qobject_cast<VdbDownloadPage *>(dialogs.downloadDialog->page()) : nullptr)),
+        upload(dialogs.uploadPage ? dialogs.uploadPage
+                                  : (dialogs.uploadDialog ? qobject_cast<VdbUploadPage *>(dialogs.uploadDialog->page()) : nullptr)),
+        records(dialogs.recordsPage ? dialogs.recordsPage
+                                    : (dialogs.recordsDialog ? qobject_cast<VdbTransferRecordsPage *>(dialogs.recordsDialog->page()) : nullptr)) {}
+
+  bool aliveUi() const { return panel || downloadDialog || uploadDialog || recordsDialog; }
+
+  QWidget *dialogParentFor(QWidget *preferred) const {
+    if (preferred) return preferred->window();
+    if (panel) return panel->window();
+    if (downloadDialog) return downloadDialog;
+    if (uploadDialog) return uploadDialog;
+    return recordsDialog;
+  }
+
+  void forEachDialog(const std::function<void(VdbExchangeDialog *)> &fn) const {
+    for (VdbExchangeDialog *dlg : {downloadDialog.data(), uploadDialog.data(), recordsDialog.data()})
+      if (dlg) fn(dlg);
+  }
+
+  void pushConnected(bool connected, const QString &env, const QString &loginName, const QString &reason = {}) {
+    if (panel) {
+      panel->setConnected(connected, env, loginName, reason);
+      return;
+    }
+    forEachDialog([&](VdbExchangeDialog *dlg) { dlg->setConnected(connected, env, loginName, reason); });
+    if (download) download->setConnected(connected);
+    if (upload) upload->setConnected(connected);
+  }
+
+  void pushCatalog(const VdbCatalogSnapshot &snap) {
+    if (panel) {
+      panel->setCatalog(snap);
+      return;
+    }
+    const int count = uniqueAuthorizedDatasetCount(snap);
+    forEachDialog([count](VdbExchangeDialog *dlg) { dlg->setAuthorizedDatasets(count); });
+    if (download) download->setCatalog(snap);
+    if (upload) upload->setCatalog(snap);
+  }
+
+  void pushProjectOpen(bool open, bool hasGeoref, const QString &crs) {
+    if (panel) {
+      panel->setProjectOpen(open, hasGeoref, crs);
+      return;
+    }
+    if (download) download->setProjectOpen(open, hasGeoref, crs);
+    if (upload) upload->setProjectOpen(open, hasGeoref, crs);
+    if (records) records->setProjectOpen(open);
+  }
+
+  void pushBusy(bool busy, const QString &stage) {
+    if (panel) {
+      panel->setBusy(busy, stage);
+      return;
+    }
+    forEachDialog([&](VdbExchangeDialog *dlg) { dlg->setBusy(busy, stage); });
+    if (download) download->setBusy(busy);
+    if (upload) upload->setBusy(busy);
+  }
+
+  void pushTransferCount(int count) {
+    if (panel) {
+      panel->setTransferCount(count);
+      return;
+    }
+    forEachDialog([count](VdbExchangeDialog *dlg) { dlg->setTransferCount(count); });
+  }
+
+  bool isUploadVisible() const {
+    if (panel) return panel->uploadPageActive();
+    return uploadDialog && uploadDialog->isVisible();
+  }
+
   void refreshCatalog() {
-    if (!panel || !workflow || catalogInFlight) return;
+    if (!aliveUi() || !workflow || catalogInFlight) return;
     catalogInFlight = true;
     const int epoch = ++catalogEpoch;
     QPointer<WiringState> alive(this);
     workflow->loadCatalog([alive, epoch](const VdbCatalogSnapshot &snap, const VdbError &error) {
-      if (!alive || !alive->panel || !alive->workflow || epoch != alive->catalogEpoch) return;
+      if (!alive || !alive->aliveUi() || !alive->workflow || epoch != alive->catalogEpoch) return;
       alive->catalogInFlight = false;
       alive->applyCatalogResult(snap, error);
     });
   }
 
   void applyCatalogResult(const VdbCatalogSnapshot &snap, const VdbError &error) {
-    if (!panel || !workflow) return;
+    if (!aliveUi() || !workflow) return;
     const QString env = vdbEnvironmentName(QUrl(workflow->settings().baseUrl));
     if (error.has()) {
       catalogLoaded = false;
-      panel->setConnected(false, env, {}, vdbErrorText(error));
+      pushConnected(false, env, {}, vdbErrorText(error));
       return;
     }
     snapshot = snap;
     catalogLoaded = true;
-    panel->setCatalog(snapshot);
-    panel->setConnected(true, env, snapshot.loginName);
+    pushCatalog(snapshot);
+    pushConnected(true, env, snapshot.loginName);
     refreshLocalUploadable();
   }
 
   void refreshLocalUploadable() {
-    if (!panel || !workflow || !upload) return;
+    if (!aliveUi() || !workflow || !upload) return;
     if (!workflow->hasProject()) {
       upload->setUploadable({}, {});
       return;
@@ -89,10 +185,10 @@ public:
   }
 
   void refreshTransfers() {
-    if (!panel || !workflow) return;
+    if (!aliveUi() || !workflow) return;
     auto *store = workflow->store();
     if (!workflow->hasProject() || !store || !store->isOpen()) {
-      panel->setTransferCount(0);
+      pushTransferCount(0);
       if (records) records->setTransfers({}, {});
       if (download) download->setTransfers({});
       if (upload) upload->setTransfers({});
@@ -102,22 +198,22 @@ public:
     QStringList inFlight;
     for (const auto &rec : all)
       if (workflow->jobOfTransfer(rec.id) > 0) inFlight.append(rec.id);
-    panel->setTransferCount(all.size());
+    pushTransferCount(all.size());
     if (records) records->setTransfers(all, inFlight);
     if (download) download->setTransfers(all);
     if (upload) upload->setTransfers(all);
   }
 
   void refreshProject() {
-    if (!panel || !workflow) return;
-    panel->setProjectOpen(workflow->hasProject(), workflow->projectHasGeoreference(), workflow->projectCrs());
+    if (!aliveUi() || !workflow) return;
+    pushProjectOpen(workflow->hasProject(), workflow->projectHasGeoreference(), workflow->projectCrs());
     if (!workflow->hasProject() && openPicker) {
       openPicker->close();
       openPicker.clear();
     }
     if (download) download->resetResults();
     refreshTransfers();
-    if (catalogLoaded || panel->uploadPageActive()) refreshLocalUploadable();
+    if (catalogLoaded || isUploadVisible()) refreshLocalUploadable();
   }
 
   void runResourceQueries(const QVector<VdbResourceQuery> &queries) {
@@ -182,7 +278,7 @@ public:
   }
 
   void openUploadEdit(const QVector<int> &rows, bool batch) {
-    if (!upload || !workflow || !panel || rows.isEmpty()) return;
+    if (!upload || !workflow || !aliveUi() || rows.isEmpty()) return;
     QVector<VdbExchangeWorkflow::UploadItemInput> allItems = upload->items();
     QVector<VdbExchangeWorkflow::UploadItemInput> targetItems;
     QSet<QString> botSet;
@@ -193,7 +289,7 @@ public:
     }
     if (targetItems.isEmpty()) return;
 
-    auto *dlg = new VdbUploadEditDialog(panel);
+    auto *dlg = new VdbUploadEditDialog(dialogParentFor(upload));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(true);
     QPointer<VdbUploadEditDialog> dlgPtr(dlg);
@@ -226,9 +322,9 @@ public:
     dlg->open();
   }
 
-  void showPreviewFiles(const QVector<VdbPreviewFile> &files, const VdbError &err) {
-    if (!panel) return;
-    auto *dlg = new VdbPreviewDialog(panel);
+  void showPreviewFiles(const QVector<VdbPreviewFile> &files, const VdbError &err, QWidget *preferredParent) {
+    if (!aliveUi()) return;
+    auto *dlg = new VdbPreviewDialog(dialogParentFor(preferredParent));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(true);
     if (err.has() && files.isEmpty()) dlg->setFile(QObject::tr("预览"), {}, vdbErrorText(err));
@@ -239,6 +335,9 @@ public:
   QPointer<VdbExchangePanel> panel;
   QPointer<VdbExchangeWorkflow> workflow;
   VdbPanelHost host;
+  QPointer<VdbExchangeDialog> downloadDialog;
+  QPointer<VdbExchangeDialog> uploadDialog;
+  QPointer<VdbExchangeDialog> recordsDialog;
   QPointer<VdbDownloadPage> download;
   QPointer<VdbUploadPage> upload;
   QPointer<VdbTransferRecordsPage> records;
@@ -257,18 +356,8 @@ public:
   qint64 activeUploadJob = 0;
 };
 
-void connectPanelAndWorkflow(WiringState *state) {
+void connectWorkflowSignals(WiringState *state) {
   QPointer<WiringState> alive(state);
-  QObject::connect(state->panel, &VdbExchangePanel::shown, state, [alive] {
-    if (alive && !alive->catalogLoaded) alive->refreshCatalog();
-  });
-  QObject::connect(state->panel, &VdbExchangePanel::settingsRequested, state, [alive] {
-    if (alive && alive->panel && alive->workflow)
-      openVdbConnectionDialog(alive->workflow, alive->panel->window());
-  });
-  QObject::connect(state->panel, &VdbExchangePanel::pageChanged, state, [alive] {
-    if (alive && alive->panel && alive->panel->uploadPageActive()) alive->refreshLocalUploadable();
-  });
   QObject::connect(state->workflow, &VdbExchangeWorkflow::settingsChanged, state, [alive] {
     if (!alive) return;
     alive->catalogLoaded = false;
@@ -294,23 +383,63 @@ void connectPanelAndWorkflow(WiringState *state) {
                      if (!alive) return;
                      if (jobId == alive->activeDownloadJob || alive->activeDownloadJob == 0) {
                        alive->activeDownloadJob = 0;
-                       if (alive->panel) alive->panel->setBusy(false, {});
+                       alive->pushBusy(alive->activeUploadJob > 0,
+                                       alive->activeUploadJob > 0 ? QObject::tr("上传中") : QString());
                      }
                      if (alive->download) alive->download->setResults(results);
                      if (alive->host.finished) alive->host.finished(results);
                      alive->refreshTransfers();
+                     if (alive->isUploadVisible()) alive->refreshLocalUploadable();
                    });
   QObject::connect(state->workflow, &VdbExchangeWorkflow::uploadFinished, state,
                    [alive](qint64 jobId, const QVector<VdbUploadResult> &results) {
                      if (!alive) return;
                      if (jobId == alive->activeUploadJob || alive->activeUploadJob == 0) {
                        alive->activeUploadJob = 0;
-                       if (alive->panel) alive->panel->setBusy(false, {});
+                       alive->pushBusy(alive->activeDownloadJob > 0,
+                                       alive->activeDownloadJob > 0 ? QObject::tr("下载并导入中") : QString());
                      }
                      if (alive->upload) alive->upload->finishRun(results);
                      if (alive->host.uploaded) alive->host.uploaded(results);
                      alive->refreshTransfers();
                    });
+}
+
+void connectPanelAndWorkflow(WiringState *state) {
+  QPointer<WiringState> alive(state);
+  QObject::connect(state->panel, &VdbExchangePanel::shown, state, [alive] {
+    if (alive && !alive->catalogLoaded) alive->refreshCatalog();
+  });
+  QObject::connect(state->panel, &VdbExchangePanel::settingsRequested, state, [alive] {
+    if (alive && alive->panel && alive->workflow)
+      openVdbConnectionDialog(alive->workflow, alive->panel->window());
+  });
+  QObject::connect(state->panel, &VdbExchangePanel::pageChanged, state, [alive] {
+    if (alive && alive->panel && alive->panel->uploadPageActive()) alive->refreshLocalUploadable();
+  });
+  connectWorkflowSignals(state);
+}
+
+void connectDialogsAndWorkflow(WiringState *state) {
+  QPointer<WiringState> alive(state);
+  state->forEachDialog([state, alive](VdbExchangeDialog *dlg) {
+    QPointer<VdbExchangeDialog> dlgPtr(dlg);
+    QObject::connect(dlg, &VdbExchangeDialog::shown, state, [alive] {
+      if (alive && !alive->catalogLoaded) alive->refreshCatalog();
+    });
+    QObject::connect(dlg, &VdbExchangeDialog::settingsRequested, state, [alive, dlgPtr] {
+      if (alive && alive->workflow && dlgPtr) openVdbConnectionDialog(alive->workflow, dlgPtr);
+    });
+    QObject::connect(dlg, &VdbExchangeDialog::recordsRequested, state, [alive] {
+      if (alive && alive->recordsDialog) presentDialog(alive->recordsDialog);
+    });
+  });
+  if (state->uploadDialog) {
+    QObject::connect(state->uploadDialog, &VdbExchangeDialog::shown, state, [alive] {
+      if (alive) alive->refreshLocalUploadable();
+    });
+  }
+  connectWorkflowSignals(state);
 }
 
 void connectDownloadPage(WiringState *state) {
@@ -358,16 +487,16 @@ void connectDownloadPage(WiringState *state) {
   QObject::connect(dl, &VdbDownloadPage::previewRequested, state, [alive](const VdbDownloadRequest &req) {
     if (!alive || !alive->workflow) return;
     alive->workflow->previewDownloads(req, [alive](const QVector<VdbPreviewFile> &files, const VdbError &err) {
-      if (alive) alive->showPreviewFiles(files, err);
+      if (alive) alive->showPreviewFiles(files, err, alive->download);
     });
   });
   QObject::connect(dl, &VdbDownloadPage::downloadRequested, state, [alive](const VdbDownloadRequest &req) {
-    if (!alive || !alive->workflow || !alive->download || !alive->panel) return;
+    if (!alive || !alive->workflow || !alive->download || !alive->aliveUi()) return;
     alive->rememberSelection(buildLastSelection(alive->download, {}), true);
     const qint64 id = alive->workflow->downloadAndImport(req);
     if (id > 0) {
       alive->activeDownloadJob = id;
-      alive->panel->setBusy(true, QObject::tr("下载并导入中"));
+      alive->pushBusy(true, QObject::tr("下载并导入中"));
       alive->refreshTransfers();
     }
   });
@@ -385,13 +514,13 @@ void connectUploadPage(WiringState *state) {
   if (!up) return;
   QPointer<WiringState> alive(state);
   QObject::connect(up, &VdbUploadPage::pickRequested, state, [alive] {
-    if (!alive || !alive->workflow || !alive->panel || !alive->upload) return;
+    if (!alive || !alive->workflow || !alive->aliveUi() || !alive->upload) return;
     if (alive->openPicker) {
       alive->openPicker->raise();
       alive->openPicker->activateWindow();
       return;
     }
-    auto *picker = new VdbProjectPicker(alive->panel);
+    auto *picker = new VdbProjectPicker(alive->dialogParentFor(alive->upload));
     alive->openPicker = picker;
     picker->setAttribute(Qt::WA_DeleteOnClose);
     picker->setModal(true);
@@ -416,8 +545,8 @@ void connectUploadPage(WiringState *state) {
     });
   });
   QObject::connect(up, &VdbUploadPage::receiversRequested, state, [alive](const QStringList &current) {
-    if (!alive || !alive->panel || !alive->upload) return;
-    auto *dlg = new VdbReceiverDialog(alive->panel);
+    if (!alive || !alive->aliveUi() || !alive->upload) return;
+    auto *dlg = new VdbReceiverDialog(alive->dialogParentFor(alive->upload));
     dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setModal(true);
     if (!alive->snapshot.deptTree.isEmpty()) dlg->setDeptTree(alive->snapshot.deptTree, current);
@@ -443,16 +572,17 @@ void connectUploadPage(WiringState *state) {
   });
   QObject::connect(up, &VdbUploadPage::previewBatchRequested, state,
                    [alive](const QVector<VdbExchangeWorkflow::UploadItemInput> &items) {
-                     if (alive && alive->workflow) alive->showPreviewFiles(alive->workflow->previewUploads(items), {});
+                     if (alive && alive->workflow)
+                       alive->showPreviewFiles(alive->workflow->previewUploads(items), {}, alive->upload);
                    });
   QObject::connect(up, &VdbUploadPage::uploadRequested, state,
                    [alive](const QVector<VdbExchangeWorkflow::UploadItemInput> &items,
                            const QString &sw, const QStringList &recs) {
-                     if (!alive || !alive->workflow || !alive->panel) return;
+                     if (!alive || !alive->workflow || !alive->aliveUi()) return;
                      const qint64 id = alive->workflow->upload(items, sw, recs, true);
                      if (id > 0) {
                        alive->activeUploadJob = id;
-                       alive->panel->setBusy(true, QObject::tr("上传中"));
+                       alive->pushBusy(true, QObject::tr("上传中"));
                        alive->refreshTransfers();
                      }
                    });
@@ -485,6 +615,26 @@ void connectVdbPanel(VdbExchangePanel *panel, VdbExchangeWorkflow *workflow, con
   if (!panel || !workflow) return;
   auto *state = new WiringState(panel, workflow, host);
   connectPanelAndWorkflow(state);
+  connectDownloadPage(state);
+  connectUploadPage(state);
+  connectRecordsPage(state);
+  state->refreshProject();
+}
+
+void connectVdbDialogs(const VdbExchangeDialogs &dialogs, VdbExchangeWorkflow *workflow,
+                       const VdbPanelHost &host, QObject *owner) {
+  if (!workflow) return;
+  QObject *parent = owner ? owner
+                          : static_cast<QObject *>(dialogs.downloadDialog
+                                                       ? dialogs.downloadDialog
+                                                       : (dialogs.uploadDialog ? dialogs.uploadDialog : dialogs.recordsDialog));
+  if (!parent) return;
+  auto *state = new WiringState(dialogs, workflow, host, parent);
+  if (!state->aliveUi()) {
+    delete state;
+    return;
+  }
+  connectDialogsAndWorkflow(state);
   connectDownloadPage(state);
   connectUploadPage(state);
   connectRecordsPage(state);

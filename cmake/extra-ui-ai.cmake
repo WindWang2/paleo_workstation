@@ -1,0 +1,54 @@
+# P2e：paleo_ui_ai —— AI dock / 配置 UI 生产 STATIC 切分。
+# 叶子面板：不引入新 RESCAN；壳侧主窗粘合仍留 paleo_ui。
+
+add_library(paleo_ui_ai STATIC)
+
+target_sources(paleo_ui_ai PRIVATE
+  src/ui/ai/aiassistdock.cpp
+  src/ui/ai/aiassistdock_import.cpp
+  src/ui/ai/aiassistdock_layout.cpp
+  src/ui/ai/aiassistdock_sessions.cpp
+  src/ui/ai/aiassistdock_transcript.cpp
+  src/ui/ai/aiconfigurationwiring.cpp
+  src/ui/ai/aicontextbar.cpp
+  src/ui/ai/aiconversationcard.cpp
+  src/ui/ai/aioperationdetailwidget.cpp
+  src/ui/ai/aiplanreviewwidget.cpp
+  src/ui/ai/aitoolresultview.cpp
+  src/ui/ai/aitoolselectionstatus.cpp
+  src/ui/ai/llmconfigdialog.cpp
+  src/ui/ai/llmdiagnosticspanel.cpp
+  src/ui/ai/pythonenvironmentdialog.cpp
+)
+
+target_sources(paleo_ui_ai PRIVATE
+  src/ui/ai/aiassistdock.h
+  src/ui/ai/aiconfigurationwiring.h
+  src/ui/ai/aicontextbar.h
+  src/ui/ai/aiconversationcard.h
+  src/ui/ai/aioperationdetailwidget.h
+  src/ui/ai/aiplanreviewwidget.h
+  src/ui/ai/aitoolresultview.h
+  src/ui/ai/aitoolselectionstatus.h
+  src/ui/ai/llmconfigdialog.h
+  src/ui/ai/llmdiagnosticspanel.h
+  src/ui/ai/pythonenvironmentdialog.h
+)
+
+target_include_directories(paleo_ui_ai PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(paleo_ui_ai
+  PUBLIC
+    paleo_ui_theme
+    paleo_ui_icons
+    paleo_ui_notify
+    paleo_ui_deps
+    paleo_workflow
+    paleo_ai
+    paleo_services
+    Qt6::Widgets
+    Qt6::Network
+)
+
+target_link_libraries(paleo_ui PUBLIC paleo_ui_ai)
+

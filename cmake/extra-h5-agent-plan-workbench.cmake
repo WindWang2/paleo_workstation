@@ -8,9 +8,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/planpreviewtool.cpp           # 功能层：工具声明/schema/契约常量
 )
-target_sources(paleo_ui PRIVATE
-  src/ui/ai/aiplanreviewwidget.cpp          # 视图层：原生计划审阅面板（编辑/预检/显式计算意图）
-)
+# P2e：ai UI 源已迁 paleo_ui_ai
 target_sources(paleo_app PRIVATE
   src/app/aiplanwiring.cpp                  # 组装根：计划 adapter 注入（幂等重挂）
 )

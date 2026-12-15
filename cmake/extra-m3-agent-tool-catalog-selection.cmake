@@ -3,7 +3,7 @@
 # Runner 声明切换分支、UI 工具声明摘要，以及四组 M3 独立验收测试。
 target_sources(paleo_ai PRIVATE
   src/ai/chat/toolselectiontools.cpp)
-target_sources(paleo_workflow PRIVATE
+# P3b/P3d：原 paleo_workflow 源已迁子库（此处不再 target_sources）
 target_sources(paleo_ui PRIVATE
   src/ui/ai/aitoolselectionstatus.cpp)
 

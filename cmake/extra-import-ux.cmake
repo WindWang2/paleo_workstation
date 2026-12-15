@@ -37,11 +37,8 @@ add_paleo_test(tst_offlinebasemap LIBS paleo_ui)
 add_paleo_test(tst_projectsetup LIBS paleo_ui paleo_io Paleo::paleo_data_service)
 add_paleo_test(tst_projectcoordinates LIBS paleo_io paleo_services)
 add_paleo_test(tst_geologyux LIBS paleo_ui)
-target_sources(paleo_ui PRIVATE src/ui/pages/constraintpage_defaults.cpp)
-
-target_sources(paleo_ui PRIVATE src/ui/pages/mappingworkbenchpage_evidence.cpp
-  src/ui/pages/mappingworkbenchpage_evidence_detail.cpp)
-
+# P2j：mapping UI 源已迁 paleo_ui_mapping
+# P2j：mapping UI 源已迁 paleo_ui_mapping
 if(PALEO_PYTHON3)
   add_test(NAME geology_preparation COMMAND ${PALEO_PYTHON3}
     ${CMAKE_SOURCE_DIR}/tools/test_geology_preparation.py)

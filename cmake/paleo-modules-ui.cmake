@@ -75,20 +75,9 @@ add_library(paleo_ui STATIC
   src/ui/paleomainwindow_sources.cpp
   src/ui/paleostartupscreen.cpp
   src/ui/paleomainwindow_paleomaps.cpp
-  src/ui/pages/mappingeditbasis.cpp
-  src/ui/pages/mappingbasemapselector.cpp
   # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-ui-notify.cmake）
   src/ui/notifications/errorhistorypanel.cpp       # 方向64：错误历史面板（过滤/复制/清空）
   src/ui/symbols/symbolpickerpanel.cpp             # 方向31：符号选择器面板（花纹/线型浏览 + 语义过滤）
-  src/ui/pages/mappingworkbenchpage.cpp
-  src/ui/pages/mappingworkbenchpage_flow.cpp
-  src/ui/pages/mappingworkbenchpage_cluster.cpp
-  src/ui/pages/mappingworkbenchpage_references.cpp
-  src/ui/pages/mappingworkbenchpage_schema.cpp
-  src/ui/pages/mappingtaskguide.cpp
-  src/ui/pages/mappingtaskguide_drafts.cpp
-  src/ui/pages/mappingreferencepanel.cpp
-    src/ui/pages/mappingreferencepanel_layout.cpp
   src/ui/paleomainwindow_references.cpp
   src/ui/paleomainwindow_workbench.cpp
   src/ui/paleomainwindow_undogroup.cpp           # #748 主窗口撤销组
@@ -149,17 +138,17 @@ add_library(paleo_ui STATIC
   src/ui/pages/wellsitingpanel.cpp                 # 方向34：布井辅助面板（验证页页签）
   # W5 DataPage 兼容薄壳
   src/ui/pages/wellreadinesspanel.cpp               # 预测专项：测井批量准备检查面板
-  src/ui/pages/predictpage.cpp                     # W5b ①智能预测
-  src/ui/pages/predictpage_seismic.cpp             # 地震相 Slice|Interval 掩膜发布条
-  src/ui/pages/constraintpage.cpp                  # W5b ②约束与单因素（方向96：ctor 编排 + 因子清单面）
-  src/ui/pages/constraintpage_wellfactors.cpp      # 方向96：井点因子域 TU
-  src/ui/pages/constraintpage_interpolation.cpp    # 方向96：插值方法参数域 TU
-  src/ui/pages/constraintpage_generate.cpp         # 方向96：生成动作/等值线域 TU
-  src/ui/pages/constraintpage_constraints.cpp      # 方向96：约束线域 TU
-  src/ui/pages/constraintpage_sections.cpp         # 方向96：页尾段/反馈接线域 TU
-  src/ui/pages/composepage.cpp                     # W5b ③综合编图
-  src/ui/pages/validatepage.cpp                    # W5b ④验证
-  src/ui/typedconstraintdrawcontroller.cpp         # m2(B)：物源线/展布线/控制点捕获
+  # W5b ①智能预测
+  # 地震相 Slice|Interval 掩膜发布条
+  # W5b ②约束与单因素（方向96：ctor 编排 + 因子清单面）
+  # 方向96：井点因子域 TU
+  # 方向96：插值方法参数域 TU
+  # 方向96：生成动作/等值线域 TU
+  # 方向96：约束线域 TU
+  # 方向96：页尾段/反馈接线域 TU
+  # W5b ③综合编图
+  # W5b ④验证
+  # m2(B)：物源线/展布线/控制点捕获
   src/ui/locator/paleolocatorfilters.cpp
   src/ui/layoutdesignershell.cpp
   src/ui/maptools/paleomaptools.cpp
@@ -202,7 +191,6 @@ add_library(paleo_ui STATIC
   src/ui/releasepanel.cpp
   src/ui/taskpanel.cpp
   src/ui/attributetablepanel.cpp
-  src/ui/constraintdrawcontroller.cpp
   src/ui/layers/layertreepanel.cpp                 # 图层树面板
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
   # P2e：ui/ai/* → paleo_ui_ai（cmake/extra-ui-ai.cmake）

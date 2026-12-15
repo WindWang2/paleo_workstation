@@ -67,5 +67,5 @@ target_link_libraries(paleo_ui_stratigraphy
     Qt6::Widgets
 )
 
-target_link_libraries(paleo_ui PUBLIC paleo_ui_stratigraphy)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_stratigraphy)
 

@@ -27,4 +27,4 @@ target_link_libraries(paleo_services_preview
     Qt6::Core
 )
 
-target_link_libraries(paleo_services PUBLIC paleo_services_preview)
+target_link_libraries(paleo_services INTERFACE paleo_services_preview)

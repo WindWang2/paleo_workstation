@@ -47,5 +47,5 @@ target_link_libraries(paleo_ui_common
 )
 
 # 壳仍 PUBLIC 可见 common（兼容既有 include）
-target_link_libraries(paleo_ui PUBLIC paleo_ui_common)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_common)
 

@@ -24,7 +24,7 @@ target_link_libraries(paleo_workflow INTERFACE paleo_workflow_unitonnx)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/unitonnxtools.cpp)
 target_sources(paleo_app PRIVATE src/app/unitonnxwiring.cpp)
-target_sources(paleo_services PRIVATE
+target_sources(paleo_services_core PRIVATE
   src/services/algorithmspec_unitonnx.cpp
 )
 

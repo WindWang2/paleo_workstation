@@ -70,5 +70,5 @@ target_link_libraries(paleo_ui_preview
     paleo_linkage
 )
 
-target_link_libraries(paleo_ui PUBLIC paleo_ui_preview)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_preview)
 

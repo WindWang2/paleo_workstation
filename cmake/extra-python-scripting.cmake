@@ -3,7 +3,7 @@
 # tools/reference/scripts/README.md。
 # P4b：源已迁出 paleo_services
 # P3g：python workflow 源已迁 paleo_workflow_python
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shell PRIVATE
   src/ui/paleomainwindow_attach_python.cpp)
 
 add_paleo_test(tst_scriptrunner LIBS paleo_services)

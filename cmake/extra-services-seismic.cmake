@@ -67,4 +67,4 @@ target_link_libraries(paleo_services_seismic
     Qt6::Core
 )
 
-target_link_libraries(paleo_services PUBLIC paleo_services_seismic)
+target_link_libraries(paleo_services INTERFACE paleo_services_seismic)

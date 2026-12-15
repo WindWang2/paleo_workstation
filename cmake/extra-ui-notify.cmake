@@ -40,4 +40,4 @@ target_link_libraries(paleo_ui_notify
     Qt6::Widgets
 )
 
-target_link_libraries(paleo_ui PUBLIC paleo_ui_notify)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_notify)

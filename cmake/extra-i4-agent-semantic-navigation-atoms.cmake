@@ -6,7 +6,7 @@ target_sources(paleo_ai PRIVATE
 # P3e：capability 源已迁 paleo_workflow_capability
 target_sources(paleo_qgis PRIVATE
   src/qgis/agentmapnavigation.cpp)
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shell PRIVATE
   src/ui/paleomainwindow_agent_navigation.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentnavigationwiring.cpp)

@@ -29,5 +29,5 @@ target_link_libraries(paleo_services_stratigraphy
     Qt6::Core
 )
 
-target_link_libraries(paleo_services PUBLIC paleo_services_stratigraphy)
+target_link_libraries(paleo_services INTERFACE paleo_services_stratigraphy)
 

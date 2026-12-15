@@ -17,7 +17,7 @@ target_link_libraries(paleo_ui_shortcuts
     paleo_services
     Qt6::Widgets
 )
-target_link_libraries(paleo_ui PUBLIC paleo_ui_shortcuts)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_shortcuts)
 target_link_libraries(paleo_ui_seismic PUBLIC paleo_ui_shortcuts)
 
 target_sources(paleo_ui_shortcuts PRIVATE

@@ -115,5 +115,5 @@ target_link_libraries(paleo_ui_mapping
     Qt6::Widgets
 )
 
-target_link_libraries(paleo_ui PUBLIC paleo_ui_mapping)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_mapping)
 

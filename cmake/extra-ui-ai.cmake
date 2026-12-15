@@ -70,5 +70,5 @@ target_link_libraries(paleo_ui_ai
     Qt6::Network
 )
 
-target_link_libraries(paleo_ui PUBLIC paleo_ui_ai)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_ai)
 

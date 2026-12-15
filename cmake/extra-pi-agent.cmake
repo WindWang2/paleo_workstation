@@ -61,7 +61,7 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/piruntime.cpp" APPEND PROP
   PALEO_AGENT_PI_FROM_BINDIR="${_paleo_pi_from_bindir}"
   PALEO_AGENT_PI_BUNDLE_SHA="${PALEO_PI_BUNDLE_SHA}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_paleo_pi_lock}" "${_paleo_pi_anchors}")
-target_link_libraries(paleo_services PUBLIC paleo_services_piagent)
+target_link_libraries(paleo_services INTERFACE paleo_services_piagent)
 target_link_libraries(paleo_workflow INTERFACE paleo_services_piagent)
 add_paleo_test(tst_piprotocol LIBS paleo_services_piagent)
 add_paleo_test(tst_piruntime LIBS paleo_services_piagent)

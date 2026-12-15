@@ -5,7 +5,7 @@ target_sources(paleo_qgis PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/facieshi
 target_sources(paleo_store PRIVATE src/metadata/mapsnapshot.cpp src/metadata/mapsnapshot.h)
 target_sources(paleo_store PRIVATE src/metadata/editsavejournal.cpp)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
-target_sources(paleo_ui PRIVATE ) # facies-ux 4 一致性报告
+target_sources(paleo_ui_shell PRIVATE ) # facies-ux 4 一致性报告
 target_link_libraries(paleo_qgis PRIVATE paleo_domain)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 # 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。

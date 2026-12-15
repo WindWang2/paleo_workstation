@@ -50,7 +50,6 @@ target_link_libraries(paleo_services PUBLIC paleo_services_query)
 target_sources(paleo_workflow PRIVATE
   src/workflow/tileoperationservice.cpp
   src/workflow/tileoperationservice_prepare.cpp
-  src/workflow/capabilitytaskrunner.cpp
 )
 
 # 装配根：远端预测装配（唯一的装配入口，产品与测试同源）。

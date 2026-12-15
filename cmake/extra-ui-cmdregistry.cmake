@@ -3,7 +3,6 @@
 # P4b：commandspec → paleo_services_runtime
 
 target_sources(paleo_workflow PRIVATE
-  src/workflow/capabilityhost.cpp
   src/workflow/commanddispatcher.cpp      # 功能层：状态/触发/Compute→CapabilityGateway 桥
 )
 

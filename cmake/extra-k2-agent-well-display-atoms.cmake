@@ -18,8 +18,7 @@
 #   · app/agentwelldisplaywiring — 产品装配。
 target_sources(paleo_ai PRIVATE
   src/ai/chat/welldisplaytools.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/agentwelldisplay.cpp)
+# P3e：capability 源已迁 paleo_workflow_capability
 target_sources(paleo_ui PRIVATE
   src/ui/agentwelldisplayadapter.cpp
   src/ui/paleomainwindow_agent_welldisplay.cpp)

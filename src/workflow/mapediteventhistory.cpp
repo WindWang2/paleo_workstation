@@ -1,6 +1,5 @@
 // 层：功能
 #include "mapediteventhistory.h"
-#include "../catalog/datacatalog.h"
 #include "mappingworkbench.h"
 #include <QJsonArray>
 #include <QJsonDocument>

@@ -1,7 +1,6 @@
 // 层：视图
 #include "previewmapstates.h"
 
-#include "../../catalog/datacatalog.h"
 #include "../paleotheme.h"
 
 #include <QDir>

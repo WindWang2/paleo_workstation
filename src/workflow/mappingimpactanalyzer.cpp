@@ -3,8 +3,6 @@
 // QGIS 类型恢复与像元/图斑计算保留在既有 qgis-spread 债面 TU
 // mappingworkbench_impact.cpp；本 TU 不直接出现 Qgs 符号。
 #include "mappingimpactanalyzer.h"
-#include "../catalog/datacatalog.h"
-
 #include "../io/atomicwrite.h"
 #include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
@@ -32,7 +30,7 @@ void fail(QString *error, const QString &text) {
 // commit 期输入版本核对：live 目录里的版本与快照完全一致才发布。版本本应
 // 不可变，但 updateVersionExtra 可就地改 extra（revision 同步前进）；逐字段
 // 比对把「分析期间输入被动过」显式拦下，不靠 revision 单一信号。
-bool versionMatches(const DataCatalog *cat, const CatalogVersion &snapshot) {
+bool versionMatches(const DataCatalogRead *cat, const CatalogVersion &snapshot) {
   const auto live = cat->versionById(snapshot.id);
   return live.id == snapshot.id && live.assetId == snapshot.assetId &&
          live.versionNumber == snapshot.versionNumber &&

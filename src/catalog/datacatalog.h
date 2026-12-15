@@ -38,6 +38,7 @@ class CatalogStore;
 
 // 值类型见 datacatalog_types.h；只读句柄见 catalogquery.h / datacatalog_read.h。
 // 本头保留完整 DataCatalog 可变 API（写侧 + 读方法声明）。
+// 只读转发代理见 datacatalog_read.h；CatalogQuery::operator-> 返回它。
 #include "datacatalog_types.h"
 
 

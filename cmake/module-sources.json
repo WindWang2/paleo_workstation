@@ -670,14 +670,8 @@
         "src/services/projectdata_timedepth.cpp",
         "src/services/projectdatafactors.cpp",
         "src/services/projectdeviationsurvey.cpp",
-        "src/services/pythoncapabilityspec.cpp",
         "src/services/singlefactordef.cpp",
         "src/services/storagegovernance.cpp",
-        "src/services/stratigraphicsubintervals.cpp",
-        "src/services/stratigraphyediting.cpp",
-        "src/services/stratigraphyexport.cpp",
-        "src/services/stratigraphymodel.cpp",
-        "src/services/subintervalfactors.cpp",
         "src/services/timedepthalignment.cpp",
         "src/services/timedepthdependencies.cpp",
         "src/services/trackinginput.cpp"
@@ -700,6 +694,7 @@
         "paleo_services_query",
         "paleo_services_runtime",
         "paleo_services_seismic",
+        "paleo_services_stratigraphy",
         "paleo_services_toolresults",
         "paleo_services_vdb",
         "paleo_services_well",
@@ -805,6 +800,7 @@
       "sources": [
         "src/services/pythonanalysiscapabilityspec.cpp",
         "src/services/pythonanalysiscapabilityspec.h",
+        "src/services/pythoncapabilityspec.cpp",
         "src/services/pythoncapabilityspec.h",
         "src/services/pythondelivery.cpp",
         "src/services/pythondelivery_files.cpp",
@@ -962,6 +958,27 @@
         "src/services/traceinversionplan.cpp",
         "src/services/traceinversionresult.cpp",
         "src/services/traceinversionresult.h"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_algorithms",
+        "paleo_domain",
+        "paleo_io",
+        "paleo_store"
+      ]
+    },
+    "paleo_services_stratigraphy": {
+      "sources": [
+        "src/services/stratigraphicsubintervals.cpp",
+        "src/services/stratigraphicsubintervals.h",
+        "src/services/stratigraphyediting.cpp",
+        "src/services/stratigraphyediting.h",
+        "src/services/stratigraphyexport.cpp",
+        "src/services/stratigraphyexport.h",
+        "src/services/stratigraphymodel.cpp",
+        "src/services/stratigraphymodel.h",
+        "src/services/subintervalfactors.cpp",
+        "src/services/subintervalfactors.h"
       ],
       "links": [
         "Qt6::Core",

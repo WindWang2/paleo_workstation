@@ -53,9 +53,9 @@ target_link_libraries(paleo_ui PRIVATE Paleo::paleo_data_service)
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
-target_sources(paleo_services PRIVATE src/services/stratigraphymodel.cpp)
-target_sources(paleo_services PRIVATE src/services/stratigraphyediting.cpp)
-target_sources(paleo_services PRIVATE src/services/stratigraphyexport.cpp)
+target_sources(paleo_services PRIVATE )
+target_sources(paleo_services PRIVATE )
+target_sources(paleo_services PRIVATE )
 target_link_libraries(paleo_services PRIVATE Paleo::paleo_stratigraphy_service)
 # tst_stratigraphy_core/workflow/endpoint_extrapolation/template_guidance 已并入
 # cmake/paleo-tests.cmake 的 #980 第八批 tst_stratigraphy_service_batch。
@@ -80,12 +80,12 @@ target_sources(paleo_services PRIVATE src/services/projectdata_timedepth.cpp )
 
 # 地震层段体系（docs/STRATIGRAPHIC_SUBINTERVALS.md）：选择/分类值类型 + Data Service 适配
 target_sources(paleo_domain PRIVATE src/domain/stratigraphicunit.cpp)
-target_sources(paleo_services PRIVATE src/services/stratigraphicsubintervals.cpp)
+target_sources(paleo_services PRIVATE )
 add_paleo_test(tst_stratigraphic_intervals LIBS paleo_services paleo_linkage Paleo::paleo_data_service)
 
 # 层段砂地比 / 井相 / 地震相成果与编图证据（docs/STRATIGRAPHIC_SUBINTERVALS.md §井相地震相）
 target_sources(paleo_domain PRIVATE src/domain/subintervalfacies.cpp)
-target_sources(paleo_services PRIVATE src/services/subintervalfactors.cpp)
+target_sources(paleo_services PRIVATE )
 # P3h：ops 源已迁 paleo_workflow_ops
 # P3h：ops 源已迁 paleo_workflow_ops
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic

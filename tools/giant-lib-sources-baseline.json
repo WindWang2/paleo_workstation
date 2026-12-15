@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "98f627d7524e",
+  "generated_from": "974a92eccb29",
   "note": "巨库源初冻基线（paleo_ui / paleo_workflow_session / paleo_services）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui": [
@@ -126,14 +126,8 @@
       "src/services/projectdata_timedepth.cpp",
       "src/services/projectdatafactors.cpp",
       "src/services/projectdeviationsurvey.cpp",
-      "src/services/pythoncapabilityspec.cpp",
       "src/services/singlefactordef.cpp",
       "src/services/storagegovernance.cpp",
-      "src/services/stratigraphicsubintervals.cpp",
-      "src/services/stratigraphyediting.cpp",
-      "src/services/stratigraphyexport.cpp",
-      "src/services/stratigraphymodel.cpp",
-      "src/services/subintervalfactors.cpp",
       "src/services/timedepthalignment.cpp",
       "src/services/timedepthdependencies.cpp",
       "src/services/trackinginput.cpp"

@@ -11,10 +11,7 @@ target_sources(paleo_services PRIVATE
 target_sources(paleo_ai PRIVATE
   src/ai/chat/capabilityinspectiontool.cpp     # 功能层：工具声明/schema/契约常量
 )
-target_sources(paleo_workflow PRIVATE
-  src/workflow/agentoperationdirectory.cpp
-  src/workflow/agentcapabilityinspection.cpp   # 功能层：list/describe/check 纯检查服务
-)
+# P3e：agentcapabilityinspection → paleo_workflow_capability
 
 # I5 严格边界单测（无 UI）：services 投影逐字段对照注册表、多版本无遗漏/
 # 不合并；检查服务反例矩阵（contours/wellfacies/AiToolSpec-only/View 命令）、

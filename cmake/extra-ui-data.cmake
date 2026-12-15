@@ -51,6 +51,7 @@ target_link_libraries(paleo_ui_data
     paleo_ui_notify
     paleo_ui_deps
     paleo_store
+    paleo_workflow
     paleo_services
     paleo_domain
     Qt6::Widgets

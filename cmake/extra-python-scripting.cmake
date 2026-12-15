@@ -5,8 +5,7 @@ target_sources(paleo_services PRIVATE
   src/services/scriptrunner.cpp
   src/services/scriptprotocol.cpp
   src/services/pythonrepl.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/pythonconsolecontroller.cpp)
+# P3g：python workflow 源已迁 paleo_workflow_python
 target_sources(paleo_ui PRIVATE
   src/ui/python/pythonconsolepanel.cpp
   src/ui/python/pythonreplpanel.cpp

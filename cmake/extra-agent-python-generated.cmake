@@ -5,7 +5,7 @@ target_sources(paleo_services_pythonanalysis PRIVATE
   src/services/pythonnumericoutput.cpp src/services/pythonnumericoutput_csv.cpp)
 target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonsandboxprovider.cpp)
 target_sources(paleo_services PRIVATE src/services/pythongeneratedspec.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/pythongeneratedoperation.cpp src/workflow/pythongeneratedworker.cpp)
+# P3g：python workflow 源已迁 paleo_workflow_python
 add_paleo_test(tst_pythongenerated LIBS paleo_services_pythonanalysis)
 add_paleo_test(tst_pythonnumericoutput LIBS paleo_services_pythonanalysis)
 add_paleo_test(tst_pythonsandboxreadiness LIBS paleo_services_pythonruntime Qt6::Concurrent)

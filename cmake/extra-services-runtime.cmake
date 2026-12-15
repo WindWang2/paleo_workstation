@@ -57,5 +57,5 @@ target_link_libraries(paleo_services_runtime
     Qt6::Core
 )
 
-target_link_libraries(paleo_services PUBLIC paleo_services_runtime)
+target_link_libraries(paleo_services INTERFACE paleo_services_runtime)
 

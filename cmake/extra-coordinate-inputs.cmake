@@ -7,7 +7,7 @@ target_sources(paleo_qgis PRIVATE
   src/qgis/coordinatemaptool.cpp
   src/qgis/mapextentwidget.cpp
 )
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shell PRIVATE
   src/ui/paleomainwindow_coordinates.cpp
 )
 add_paleo_test(tst_coordinateinputs LIBS paleo_ui)

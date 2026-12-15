@@ -80,7 +80,7 @@ target_link_libraries(paleo_ui_wellsection
 )
 
 # 生产切分：子库必须进入应用链接闭包（经 paleo_ui → paleo_app）。
-target_link_libraries(paleo_ui PUBLIC paleo_ui_wellsection)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_wellsection)
 
 # Icons/Notify/PatternCatalog/Theme 已迁公共子库（E8-0b + C2a-theme）：C3/E8-2 只链
 # 适配器/页壳 ⇄ wellsection 符号」的剩余静态环。不写

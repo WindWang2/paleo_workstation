@@ -29,11 +29,11 @@ target_link_libraries(paleo_io PRIVATE Paleo::paleo_data_service)
 target_sources(paleo_io PRIVATE src/io/areamodel.cpp src/io/areamodel_crs.cpp
   src/io/areamodel_import.cpp src/io/areamodel_log.cpp src/io/modelhorizonpreview.cpp src/io/areamodel_conventions.cpp)
 # P4c：well 源已迁 paleo_services_well
-target_sources(paleo_services PRIVATE src/services/areainventory.cpp)
-target_sources(paleo_ui PRIVATE )
-target_link_libraries(paleo_ui PRIVATE Paleo::paleo_data_service)
+target_sources(paleo_services_core PRIVATE src/services/areainventory.cpp)
+target_sources(paleo_ui_shell PRIVATE )
+target_link_libraries(paleo_ui_shell PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_dataserviceimportwizard LIBS paleo_ui paleo_workflow paleo_io Paleo::paleo_data_service)
-target_link_libraries(paleo_services PRIVATE Paleo::paleo_data_service)
+target_link_libraries(paleo_services_core PRIVATE Paleo::paleo_data_service)
 target_link_libraries(paleo_workflow_session PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_areamodel LIBS paleo_io paleo_services paleo_workflow Paleo::paleo_data_service)
 # paleo_ui_link_reason: 依赖 wellsectionpanel（裸 paleo_ui）；地震 canvas 已在 seismic
@@ -47,16 +47,16 @@ target_link_libraries(tst_wellcomposite PRIVATE Paleo::paleo_data_service)
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
-target_link_libraries(paleo_ui PRIVATE Paleo::paleo_data_service)
+target_link_libraries(paleo_ui_shell PRIVATE Paleo::paleo_data_service)
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
-target_sources(paleo_services PRIVATE )
-target_sources(paleo_services PRIVATE )
-target_sources(paleo_services PRIVATE )
-target_link_libraries(paleo_services PRIVATE Paleo::paleo_stratigraphy_service)
+target_sources(paleo_services_core PRIVATE )
+target_sources(paleo_services_core PRIVATE )
+target_sources(paleo_services_core PRIVATE )
+target_link_libraries(paleo_services_core PRIVATE Paleo::paleo_stratigraphy_service)
 add_paleo_test(tst_stratigraphy_editing LIBS paleo_ui paleo_workflow paleo_services Paleo::paleo_stratigraphy_service)
 
 add_paleo_test(tst_stratigraphy_core LIBS Paleo::paleo_stratigraphy_service Qt6::Core)
@@ -82,16 +82,16 @@ add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow_stratigraphy paleo_ser
 # stratigraphyworkflow_preview 已随 E7 #1193 归 paleo_workflow_stratigraphy，不再 target_sources 进 paleo_workflow
 
 target_link_libraries(tst_seismic_index PRIVATE Paleo::paleo_data_service)
-target_sources(paleo_services PRIVATE src/services/projectdata_timedepth.cpp )
+target_sources(paleo_services_core PRIVATE src/services/projectdata_timedepth.cpp )
 
 # 地震层段体系（docs/STRATIGRAPHIC_SUBINTERVALS.md）：选择/分类值类型 + Data Service 适配
 target_sources(paleo_domain PRIVATE src/domain/stratigraphicunit.cpp)
-target_sources(paleo_services PRIVATE )
+target_sources(paleo_services_core PRIVATE )
 add_paleo_test(tst_stratigraphic_intervals LIBS paleo_services paleo_linkage Paleo::paleo_data_service)
 
 # 层段砂地比 / 井相 / 地震相成果与编图证据（docs/STRATIGRAPHIC_SUBINTERVALS.md §井相地震相）
 target_sources(paleo_domain PRIVATE src/domain/subintervalfacies.cpp)
-target_sources(paleo_services PRIVATE )
+target_sources(paleo_services_core PRIVATE )
 # P3h：ops 源已迁 paleo_workflow_ops
 # P3h：ops 源已迁 paleo_workflow_ops
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic

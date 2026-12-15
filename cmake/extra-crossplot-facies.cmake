@@ -1,14 +1,14 @@
 # Crossplot / unsupervised facies. Existing module targets preserve layering.
 target_sources(paleo_algorithms PRIVATE src/algorithms/cluster/cluster.cpp)
 add_paleo_test(tst_cluster LIBS paleo_algorithms)
-target_sources(paleo_services PRIVATE src/services/crossplotsamples.cpp)
+target_sources(paleo_services_core PRIVATE src/services/crossplotsamples.cpp)
 add_paleo_test(tst_crossplot_samples LIBS paleo_services)
-target_sources(paleo_ui PRIVATE )
+target_sources(paleo_ui_shell PRIVATE )
 add_paleo_test(tst_crossplotpanel LIBS paleo_ui)
-target_sources(paleo_services PRIVATE )
+target_sources(paleo_services_core PRIVATE )
 # P3h：ops 源已迁 paleo_workflow_ops
 add_paleo_test(tst_faciesclassify LIBS paleo_workflow)
-target_sources(paleo_services PRIVATE src/services/crossplotsources.cpp)
+target_sources(paleo_services_core PRIVATE src/services/crossplotsources.cpp)
 target_sources(paleo_qgis PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app PRIVATE src/app/crossplotcontroller.cpp)
 add_paleo_test(tst_crossplot_perf LIBS paleo_services)

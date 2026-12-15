@@ -19,7 +19,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/welldisplaytools.cpp)
 # P3e：capability 源已迁 paleo_workflow_capability
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shell PRIVATE
   src/ui/paleomainwindow_agent_welldisplay.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentwelldisplaywiring.cpp)

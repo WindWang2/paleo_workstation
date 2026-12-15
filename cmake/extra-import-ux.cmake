@@ -2,7 +2,7 @@ target_sources(paleo_io PRIVATE src/io/dataimport_log.cpp src/io/importrecovery.
                                src/io/importclassification.cpp)
 add_paleo_test(tst_import_ux LIBS paleo_services paleo_io)
 add_paleo_test(tst_import_preview LIBS paleo_ui)
-target_sources(paleo_services PRIVATE src/services/projectdatafactors.cpp)
+target_sources(paleo_services_core PRIVATE src/services/projectdatafactors.cpp)
 add_paleo_test(tst_import_performance LIBS paleo_workflow paleo_services paleo_io)
 # UI helpers registered here to avoid editing the shared module source table.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/ui/dialogs/folderconfirm_preview.cpp")
@@ -27,11 +27,11 @@ target_sources(paleo_io_parse PRIVATE src/io/segytextheader.h src/io/segytexthea
 # 转换核组合），补上 bytes 层 round-trip 缺位的 file 层 parse 半边；容器分派仍留 paleo_io。
 target_sources(paleo_io_parse PRIVATE src/io/welllayerintervals.h src/io/welllayerintervals.cpp)
 target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)
-target_sources(paleo_ui PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
-target_sources(paleo_ui PRIVATE )
+target_sources(paleo_ui_shell PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
+target_sources(paleo_ui_shell PRIVATE )
 target_sources(paleo_qgis PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
-target_sources(paleo_ui PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
+target_sources(paleo_ui_shell PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
 add_paleo_test(tst_offlinebasemap LIBS paleo_ui)
 add_paleo_test(tst_projectsetup LIBS paleo_ui paleo_io Paleo::paleo_data_service)
 add_paleo_test(tst_projectcoordinates LIBS paleo_io paleo_services)

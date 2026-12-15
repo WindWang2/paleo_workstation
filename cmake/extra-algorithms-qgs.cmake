@@ -35,4 +35,4 @@ target_link_libraries(paleo_algorithms_qgs
 )
 
 # 与 paleo_algorithms 并列进入 services 闭包（注册/Processing 适配）。
-target_link_libraries(paleo_services PUBLIC paleo_algorithms_qgs)
+target_link_libraries(paleo_services INTERFACE paleo_algorithms_qgs)

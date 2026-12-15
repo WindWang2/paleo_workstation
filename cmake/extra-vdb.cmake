@@ -39,7 +39,7 @@ target_sources(paleo_services_vdb PRIVATE
 target_link_libraries(paleo_services_vdb PRIVATE paleo_store)
 
 # 生产切分：主库 PUBLIC 链子库，经 paleo_services 进入应用链接闭包。
-target_link_libraries(paleo_services PUBLIC paleo_services_vdb)
+target_link_libraries(paleo_services INTERFACE paleo_services_vdb)
 
 add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
 add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)
@@ -136,7 +136,7 @@ target_link_libraries(paleo_ui_vdb
   # 提交前、核对后的模态确认走 PaleoNotify（vdbconfirm.cpp 里那一处）；只是实现细节，不外露。
   PRIVATE
     paleo_ui_notify)
-target_link_libraries(paleo_ui PUBLIC paleo_ui_vdb)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_vdb)
 add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
 # PR-D Task 4：上传页、工程选择、接收人、传输记录页的离线视图契约（tst_vdbpanel.cpp 加不下，另开一份）。
 add_paleo_test(tst_vdbuploadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
@@ -148,7 +148,7 @@ add_paleo_test(tst_vdbpanelwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
 # PR-C Task 6：组装根与主窗接线。引擎、传输记录存储、编排的装配进 paleo_app（AppContext 所在的组装根库）。
 target_sources(paleo_app PRIVATE src/app/vdbwiring.cpp)
 # 主窗成员函数只能定义在主窗所在的 paleo_ui：挂子库会成环（主库 PUBLIC 链 paleo_ui_vdb）。
-target_sources(paleo_ui PRIVATE src/ui/paleomainwindow_vdb.cpp) # paleo_ui_source_reason: 主窗成员函数，主窗在主库
+target_sources(paleo_ui_shell PRIVATE src/ui/paleomainwindow_vdb.cpp) # paleo_ui_source_reason: 主窗成员函数，主窗在主库
 # 真实壳上的装配回归：AppContext + PaleoMainWindow + 产品的装配函数，不替换任何落点。
 # PR-D Task 6：上传的端到端验收要数平台侧收到了几份（只读打开模拟器的状态库，同网关契约测试）。
 add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_workflow_vdb paleo_services_vdb Qt6::Sql)

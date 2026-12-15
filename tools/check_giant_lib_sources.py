@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""巨库源冻结闸（模块化 P0）：禁止新源文件挂进 paleo_ui / paleo_workflow_session / paleo_services。
+"""巨库源冻结闸（模块化 P0）：禁止新源文件挂进 paleo_ui_shell / paleo_workflow_session / paleo_services_core。
 
 口径（AGENTS.md「初冻基线」）：
   - 基线 = tools/giant-lib-sources-baseline.json，记录三巨库当前已登记源集合；
@@ -31,7 +31,7 @@ import check_module_sources as ms  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_REL = "tools/giant-lib-sources-baseline.json"
-GIANT_TARGETS = ("paleo_ui", "paleo_workflow_session", "paleo_services")
+GIANT_TARGETS = ("paleo_ui_shell", "paleo_workflow_session", "paleo_services_core")
 # P3i：paleo_workflow 已变为 INTERFACE 伞；巨库冻结跟踪 session 壳
 DOC = "docs/build-gate.md#巨库源冻结"
 
@@ -111,7 +111,7 @@ def write_baseline(root: Path, path: Path, current: dict[str, list[str]], force_
         "version": 1,
         "generated_from": git_head(root),
         "note": (
-            "巨库源初冻基线（paleo_ui / paleo_workflow_session / paleo_services）。"
+            "巨库源初冻基线（paleo_ui_shell / paleo_workflow_session / paleo_services_core）。"
             "只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。"
             "规则见 docs/build-gate.md。"
         ),
@@ -163,13 +163,13 @@ def selftest() -> int:
         for rel in ["src/ui/a.cpp", "src/ui/b.cpp", "src/workflow/w1.cpp", "src/services/s1.cpp"]:
             touch(rel)
         (root / "cmake/paleo-modules-ui.cmake").write_text(
-            "add_library(paleo_ui STATIC src/ui/a.cpp src/ui/b.cpp)\n"
+            "add_library(paleo_ui_shell STATIC src/ui/a.cpp src/ui/b.cpp)\n"
             "add_library(paleo_workflow_session STATIC src/workflow/w1.cpp)\n"
-            "add_library(paleo_services STATIC src/services/s1.cpp)\n",
+            "add_library(paleo_services_core STATIC src/services/s1.cpp)\n",
             encoding="utf-8",
         )
         cur = current_giant_sources(root)
-        assert cur["paleo_ui"] == ["src/ui/a.cpp", "src/ui/b.cpp"], cur
+        assert cur["paleo_ui_shell"] == ["src/ui/a.cpp", "src/ui/b.cpp"], cur
         base_path = root / BASELINE_REL
         write_baseline(root, base_path, cur)
 
@@ -180,40 +180,40 @@ def selftest() -> int:
         # 反向：巨库追加新源 → 红（文件与 target_sources 同时出现，避免 orphan 扫描红）
         touch("src/ui/feat/c.cpp")
         (root / "cmake/extra-grow.cmake").write_text(
-            "target_sources(paleo_ui PRIVATE src/ui/feat/c.cpp)\n",
+            "target_sources(paleo_ui_shell PRIVATE src/ui/feat/c.cpp)\n",
             encoding="utf-8",
         )
         cur2 = current_giant_sources(root)
         added, removed = compare(cur2, load_baseline(base_path)["targets"])
-        assert added.get("paleo_ui") == ["src/ui/feat/c.cpp"], added
+        assert added.get("paleo_ui_shell") == ["src/ui/feat/c.cpp"], added
         assert report(cur2, added, removed, strict=False) == 1
 
         # 迁出后可收缩；strict 红
         (root / "cmake/extra-grow.cmake").unlink()
         (root / "src/ui/feat/c.cpp").unlink()
         (root / "cmake/paleo-modules-ui.cmake").write_text(
-            "add_library(paleo_ui STATIC src/ui/a.cpp)\n"
+            "add_library(paleo_ui_shell STATIC src/ui/a.cpp)\n"
             "add_library(paleo_ui_feat STATIC src/ui/b.cpp)\n"
             "add_library(paleo_workflow_session STATIC src/workflow/w1.cpp)\n"
-            "add_library(paleo_services STATIC src/services/s1.cpp)\n",
+            "add_library(paleo_services_core STATIC src/services/s1.cpp)\n",
             encoding="utf-8",
         )
         cur3 = current_giant_sources(root)
         added, removed = compare(cur3, load_baseline(base_path)["targets"])
-        assert not added and removed.get("paleo_ui") == ["src/ui/b.cpp"], removed
+        assert not added and removed.get("paleo_ui_shell") == ["src/ui/b.cpp"], removed
         assert report(cur3, added, removed, strict=False) == 0
         assert report(cur3, added, removed, strict=True) == 1
 
         # write-baseline 拒绝上涨
         (root / "cmake/paleo-modules-ui.cmake").write_text(
-            "add_library(paleo_ui STATIC src/ui/a.cpp src/ui/b.cpp)\n"
+            "add_library(paleo_ui_shell STATIC src/ui/a.cpp src/ui/b.cpp)\n"
             "add_library(paleo_workflow_session STATIC src/workflow/w1.cpp)\n"
-            "add_library(paleo_services STATIC src/services/s1.cpp)\n",
+            "add_library(paleo_services_core STATIC src/services/s1.cpp)\n",
             encoding="utf-8",
         )
         touch("src/ui/feat/c.cpp")
         (root / "cmake/extra-grow.cmake").write_text(
-            "target_sources(paleo_ui PRIVATE src/ui/feat/c.cpp)\n",
+            "target_sources(paleo_ui_shell PRIVATE src/ui/feat/c.cpp)\n",
             encoding="utf-8",
         )
         grew = False

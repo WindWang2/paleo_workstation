@@ -30,4 +30,4 @@ target_link_libraries(paleo_ui_patterns
     paleo_domain  # trackpatterns.cpp → domain/faciescatalog.h（FaciesCatalog::appearance/fillPath）
 )
 
-target_link_libraries(paleo_ui PUBLIC paleo_ui_patterns)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_patterns)

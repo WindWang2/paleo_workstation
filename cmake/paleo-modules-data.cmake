@@ -253,7 +253,8 @@ add_library(paleo_services_artifactreader STATIC src/services/authenticatedartif
 target_include_directories(paleo_services_artifactreader PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_services_artifactreader PUBLIC Qt6::Core)
 
-add_library(paleo_services STATIC
+add_library(paleo_services_core STATIC
+  # P5：services 核心壳（projectdata/algorithmspec/datagraph 等）；功能源已迁各 paleo_services_*
   # P4：seismic*/preview* → paleo_services_{seismic,preview}
   src/services/documentsourceprobe.cpp
   src/services/documentrelationresolver.cpp
@@ -286,7 +287,11 @@ add_library(paleo_services STATIC
   src/services/imagelod.cpp                         # 方向79：图片道装载 LOD（缩略两级 + EXIF + 原图 LRU）
   src/services/evidenceindex.cpp                    # G08/G12：证据反向索引（可重建检索结构，非第二事实源）
 )
-target_link_libraries(paleo_services PUBLIC paleo_deps paleo_io paleo_domain paleo_store paleo_algorithms paleo_services_hostcontext paleo_services_artifactreader)
+target_link_libraries(paleo_services_core PUBLIC paleo_deps paleo_io paleo_domain paleo_store paleo_algorithms paleo_services_hostcontext paleo_services_artifactreader)
+
+# P5：兼容旧链接名的 INTERFACE 伞
+add_library(paleo_services INTERFACE)
+target_link_libraries(paleo_services INTERFACE paleo_services_core)
 # #984：paleo_ai（功能层，定义于 paleo-dependencies.cmake）直接 include services/* 契约头
 # （artifactversioncapability/capabilityspec 等），在 paleo_services 定义后显式补齐链接边，
 # 消除仅靠 inline 传递的隐式依赖（services 不依赖 ai，无环）。

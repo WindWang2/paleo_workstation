@@ -12,7 +12,7 @@ add_paleo_test(tst_capability_host LIBS paleo_app paleo_workflow Paleo::paleo_da
 target_sources(paleo_qgis PRIVATE
   src/qgis/commandlocatorfilter.cpp       # QGIS 封装：Ctrl+K 命令搜索过滤器（禁用带原因）
 )
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shell PRIVATE
   src/ui/commandactionbinder.cpp          # 视图层：QAction ↔ 命令（route / mirror / native 三种绑定）
   src/ui/paleomainwindow_commands.cpp     # 视图层：主窗命令处理器（工程/视图）+ Ctrl+K 命令过滤器挂接
 )

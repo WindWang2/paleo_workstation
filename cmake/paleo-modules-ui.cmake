@@ -64,7 +64,8 @@ add_library(paleo_workflow INTERFACE)
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_session)
 
 # ---- 视图层 ----
-add_library(paleo_ui STATIC
+add_library(paleo_ui_shell STATIC
+  # P5：UI 壳（主窗/Ribbon/编辑工具等）；功能源已迁各 paleo_ui_*
   src/ui/paleomainwindow_sources.cpp
   src/ui/paleostartupscreen.cpp
   src/ui/paleomainwindow_paleomaps.cpp
@@ -192,8 +193,12 @@ add_library(paleo_ui STATIC
   src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
   src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先
 )
-target_link_libraries(paleo_ui PUBLIC paleo_deps paleo_ui_deps paleo_qgis paleo_workflow paleo_services
+target_link_libraries(paleo_ui_shell PUBLIC paleo_deps paleo_ui_deps paleo_qgis paleo_workflow paleo_services
   paleo_store paleo_linkage paleo_domain paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)
+
+# P5：兼容旧链接名的 INTERFACE 伞
+add_library(paleo_ui INTERFACE)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_shell)
 
 # ---- 组装根 ----
 add_library(paleo_app STATIC src/app/appcontext.cpp src/app/appcontext_layers.cpp src/app/onnxwiring.cpp)  # appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）

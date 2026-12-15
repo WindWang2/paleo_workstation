@@ -127,7 +127,7 @@ target_link_libraries(paleo_ui_seismic
 )
 
 # 生产切分：子库必须进入应用链接闭包（经 paleo_ui → paleo_app）。
-target_link_libraries(paleo_ui PUBLIC paleo_ui_seismic)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_seismic)
 
 # Theme/Notify 已迁 paleo_ui_theme / paleo_ui_notify（C2a-theme + E8-0b）：C3 只链
 # 仍保留，覆盖「paleo_ui 主窗/agent 适配器 ⇄ seismic 符号」的剩余静态环。不写

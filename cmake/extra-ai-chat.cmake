@@ -13,7 +13,7 @@
 add_library(paleo_services_toolresults STATIC src/services/toolresultprotocol.cpp)
 target_link_libraries(paleo_services_toolresults PUBLIC Qt6::Core)
 target_include_directories(paleo_services_toolresults PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_services PUBLIC paleo_services_toolresults)
+target_link_libraries(paleo_services INTERFACE paleo_services_toolresults)
 add_library(paleo_workflow_results STATIC
   src/workflow/chatresultstore.cpp src/workflow/chatresultstore_pages.cpp)
 target_link_libraries(paleo_workflow_results PUBLIC paleo_services_toolresults)
@@ -44,7 +44,7 @@ add_library(paleo_services_query STATIC
   src/services/projectquery_lineage.cpp
 )
 target_link_libraries(paleo_services_query PUBLIC paleo_store Paleo::paleo_data_service Qt6::Core Qt6::Sql)
-target_link_libraries(paleo_services PUBLIC paleo_services_query)
+target_link_libraries(paleo_services INTERFACE paleo_services_query)
 
 # 编排面（功能层）：会话 + 客户端 + 工具分发/执行回路的对外那一层。
 # P3h：ops 源已迁 paleo_workflow_ops
@@ -55,7 +55,7 @@ add_library(paleo_app_agentproviders STATIC src/app/agentproviderwiring.cpp)
 target_include_directories(paleo_app_agentproviders PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_app_agentproviders PUBLIC paleo_workflow Paleo::paleo_data_service)
 target_link_libraries(paleo_app PUBLIC paleo_app_agentproviders)
-target_sources(paleo_services PRIVATE src/services/trackinginput.cpp)
+target_sources(paleo_services_core PRIVATE src/services/trackinginput.cpp)
 add_library(paleo_workflow_tile STATIC src/workflow/tileoperation.cpp src/workflow/tileoperation_compute.cpp)
 target_include_directories(paleo_workflow_tile PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_workflow_tile PUBLIC paleo_services)
@@ -68,7 +68,7 @@ target_link_libraries(paleo_workflow INTERFACE paleo_workflow_tile)
 add_paleo_test(tst_tracking_input LIBS paleo_app_agentproviders paleo_workflow Paleo::paleo_data_service)
 
 # 视图层：助手 dock + 配置对话框（方向62）+ 工具结果结构化视图（方向93）。
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shell PRIVATE
   src/ui/paleomainwindow_agentimport.cpp
 )
 

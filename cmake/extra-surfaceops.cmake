@@ -15,7 +15,7 @@ add_paleo_test(tst_surfacevolumes LIBS paleo_algorithms) # 楔/锥/棱柱解析�
 
 add_paleo_test(tst_surfacegridding_thread LIBS paleo_workflow) # #122 worker 登记回 catalog 所属线程
 
-target_sources(paleo_ui PRIVATE
+target_sources(paleo_ui_shell PRIVATE
   src/ui/dialogs/griddingdialog.cpp     # 网格化/面运算参数表 + 体积报告（视图件）
 )
 

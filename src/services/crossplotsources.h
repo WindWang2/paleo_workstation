@@ -1,6 +1,6 @@
 // 层：数据
 #pragma once
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "crossplotsamples.h"
 #include "metadata/layermanifest.h"
 #include "welllogset.h"

@@ -1,6 +1,6 @@
 // 层：功能
 #pragma once
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "domain/seismic/sectionwellprojector.h"
 #include "domain/wellsection.h" // wellsection::Well（wellSnapWells 吸附井集）
 #include "io/lasdoc.h"

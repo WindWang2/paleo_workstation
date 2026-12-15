@@ -1,6 +1,6 @@
 // 层：功能
 #include "aichattoolrunner.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "services/artifactversioncapability.h"
 #include "services/projectquerycapability.h"
 #include "services/projectquerytopics.h"

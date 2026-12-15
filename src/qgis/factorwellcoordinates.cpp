@@ -1,6 +1,6 @@
 // 层：QGIS 封装
 #include "factorwellcoordinates.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include <paleo_data/service.h>
 #include <qgscoordinatetransform.h>

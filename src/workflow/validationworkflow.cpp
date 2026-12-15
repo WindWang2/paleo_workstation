@@ -9,7 +9,7 @@
 #include "mappingworkflow.h"          // TimeResidualRow / computeTimeResiduals
 #include "services/documentrelationresolver.h"
 
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../services/paleotaskservice.h"
 #include <QFile>
 #include <QVector>

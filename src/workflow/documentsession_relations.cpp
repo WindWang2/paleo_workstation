@@ -1,6 +1,6 @@
 // 层：功能
 #include "documentsession.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "metadata/documentsourcestore.h"
 #include "services/jobrunner.h"

@@ -179,9 +179,9 @@ VdbError VdbExchangeWorkflow::readCatalogSnapshot(VdbGateway &gateway, const Vdb
 
 qint64 VdbExchangeWorkflow::applySettings(const VdbConnectionSettings &settings, bool save,
     const std::function<void(const VdbError &, const VdbCatalogSnapshot &)> &done) {
-  QString validationError;
-  if (!validateVdbConnectionSettings(settings, &validationError)) {
-    const VdbError error{VdbErrorKind::Configuration, validationError};
+  const paleo::VoidResult validation = validateVdbConnectionSettings(settings);
+  if (!validation) {
+    const VdbError error{VdbErrorKind::Configuration, validation.message()};
     if (done) done(error, {});
     return 0;
   }
@@ -203,7 +203,7 @@ qint64 VdbExchangeWorkflow::applySettings(const VdbConnectionSettings &settings,
           saveVdbConnectionSettings(settings);
           alive->m_settings = settings;
           if (alive->m_engine) alive->m_engine->applySettings(settings);
-          emit alive->settingsChanged();
+          alive->notifySettingsChanged();
         }
         if (done) done(error, *snapshot);
       });

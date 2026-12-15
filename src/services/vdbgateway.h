@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 
+#include "domain/result.h"
 #include "domain/vdbtypes.h"
 
 namespace paleo::vdb {
@@ -76,15 +77,14 @@ public:
   static QVector<VdbFieldRule> fields(const QString &typeCode);
   // 该数据集有没有标准 JSON 档案（下载侧是模型定义的 JSON）。原始 LAS 数据集没有。
   static bool supportsJson(const QString &typeCode);
-  // 按标准档案解码 / 编码。失败返回 false，原因写进 error（进入时先清空，成功时 error 为空）。
-  // 原因是规则代号原文：网关自己给的 "VdbNoStandardProfile: <数据集>"、"VdbUnknownField: <字段>"，
-  // 其余来自编解码器，例如 "VdbFieldEnum: STRATA_LEVEL"、"VdbMissingField: AZIM"。几个不直观的：
-  // 一条记录都没有是 VdbRecordBudget；目标文件已经存在是 VdbOutputPublishFailed（引擎不覆盖）；
-  // 档案预算是 32 MiB / 十万条，超过是 VdbJsonSize / VdbRecordBudget。
+  // 按标准档案解码 / 编码，统一返回 `paleo::VoidResult`（`vdb_codec_failed`）。底层规则代号在
+  // context 的 `rule`：网关自己给的 `VdbNoStandardProfile`、`VdbUnknownField`，其余来自编解码器，
+  // 例如 `VdbFieldEnum`、`VdbMissingField`；规则参数留在 message，不进结构化 context。
   // decode 成功才动 records；encode 失败不留下目标文件。两者都不接取消回调。
-  static bool decode(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records, QString *error);
-  static bool encode(const QString &typeCode, const QVector<VdbWireRecord> &records, const QString &path,
-                     QString *error);
+  static paleo::VoidResult decode(const QString &typeCode, const QString &path,
+                                  QVector<VdbWireRecord> *records);
+  static paleo::VoidResult encode(const QString &typeCode, const QVector<VdbWireRecord> &records,
+                                  const QString &path);
 
 private:
   struct Impl;

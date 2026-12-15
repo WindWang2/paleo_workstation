@@ -178,9 +178,8 @@ public:
       upload->setUploadable({}, {});
       return;
     }
-    QString err;
-    const auto list = workflow->listUploadable(&err);
-    upload->setUploadable(list, err);
+    const auto list = workflow->listUploadable();
+    upload->setUploadable(list.valueOr(QVector<VdbExchangeWorkflow::Uploadable>()), list.message());
     upload->setLocalUploadable(workflow->prepareAllUploadable());
   }
 
@@ -524,8 +523,8 @@ void connectUploadPage(WiringState *state) {
     alive->openPicker = picker;
     picker->setAttribute(Qt::WA_DeleteOnClose);
     picker->setModal(true);
-    QString err;
-    picker->setUploadable(alive->workflow->listUploadable(&err), err);
+    const auto uploadable = alive->workflow->listUploadable();
+    picker->setUploadable(uploadable.valueOr(QVector<VdbExchangeWorkflow::Uploadable>()), uploadable.message());
     QObject::connect(picker, &VdbProjectPicker::picked, picker,
                      [alive](const QVector<VdbExchangeWorkflow::Uploadable> &chosen) {
                        if (!alive || !alive->workflow || !alive->upload) return;

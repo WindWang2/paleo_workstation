@@ -25,9 +25,10 @@ constexpr auto kLastPackage = "lastPackage";
 constexpr auto kLastWorkArea = "lastWorkArea";
 constexpr auto kLastObject = "lastObject";
 
-bool reject(QString *error, const QString &message) {
-  if (error) *error = message;
-  return false;
+paleo::VoidResult invalidConfiguration(const QString &message, const QString &field = QString()) {
+  QVariantMap context{{QStringLiteral("operation"), QStringLiteral("validateVdbConnectionSettings")}};
+  if (!field.isEmpty()) context.insert(QStringLiteral("field"), field);
+  return paleo::VoidResult::error(QStringLiteral("vdb_invalid_configuration"), message, context);
 }
 
 bool isLoopback(const QString &host) {
@@ -109,37 +110,37 @@ void saveVdbLastSelection(const VdbLastSelection &selection, QSettings *store) {
   target.endGroup();
 }
 
-bool validateVdbConnectionSettings(const VdbConnectionSettings &settings, QString *error) {
+paleo::VoidResult validateVdbConnectionSettings(const VdbConnectionSettings &settings) {
   if (settings.software.trimmed().isEmpty() || settings.softwareVersion.trimmed().isEmpty())
-    return reject(error, QStringLiteral("VDB software identity is not configured"));
+    return invalidConfiguration(QStringLiteral("VDB software identity is not configured"), QStringLiteral("software"));
   if (settings.helperPort <= 0 || settings.helperPort > 65535)
-    return reject(error, QStringLiteral("VDB helper port is out of range"));
+    return invalidConfiguration(QStringLiteral("VDB helper port is out of range"), QStringLiteral("helperPort"));
   if (settings.inactivityTimeoutMs <= 0 || settings.maxDownloadBytes <= 0)
-    return reject(error, QStringLiteral("VDB timeouts and size limits must be positive"));
+    return invalidConfiguration(QStringLiteral("VDB timeouts and size limits must be positive"), QStringLiteral("limits"));
   const QUrl url(settings.baseUrl.trimmed());
   if (!url.isValid() || url.isRelative() || url.host().isEmpty())
-    return reject(error, QStringLiteral("VDB base URL is missing or malformed"));
+    return invalidConfiguration(QStringLiteral("VDB base URL is missing or malformed"), QStringLiteral("baseUrl"));
   // 连接设置不存任何凭据：地址里的用户名、密码会原样落进 QSettings，当场拒掉（引擎建连接时也拒）。
   if (url.authority().contains(QLatin1Char('@')))
-    return reject(error, QStringLiteral("VDB base URL must not carry user credentials"));
+    return invalidConfiguration(QStringLiteral("VDB base URL must not carry user credentials"), QStringLiteral("baseUrl"));
   const QString scheme = url.scheme().toLower();
   if (scheme == QStringLiteral("http")) {
     if (!settings.developmentHttp)
-      return reject(error, QStringLiteral("Plain HTTP needs the development switch"));
+      return invalidConfiguration(QStringLiteral("Plain HTTP needs the development switch"), QStringLiteral("developmentHttp"));
     if (!isLoopback(url.host()))
-      return reject(error, QStringLiteral("Plain HTTP is only allowed for a loopback address"));
+      return invalidConfiguration(QStringLiteral("Plain HTTP is only allowed for a loopback address"), QStringLiteral("baseUrl"));
   } else if (scheme == QStringLiteral("https")) {
     if (settings.developmentHttp)
-      return reject(error, QStringLiteral("An HTTPS VDB must not use the development HTTP mode"));
+      return invalidConfiguration(QStringLiteral("An HTTPS VDB must not use the development HTTP mode"), QStringLiteral("developmentHttp"));
     const auto certificates = vdbCertificatePaths(settings);
     if (!readableFile(certificates.anchor))
-      return reject(error, QStringLiteral("An HTTPS VDB needs a readable trust anchor certificate"));
+      return invalidConfiguration(QStringLiteral("An HTTPS VDB needs a readable trust anchor certificate"), QStringLiteral("trustAnchorFile"));
     if (!certificates.intermediate.isEmpty() && !readableFile(certificates.intermediate))
-      return reject(error, QStringLiteral("The intermediate CA certificate is not a readable file"));
+      return invalidConfiguration(QStringLiteral("The intermediate CA certificate is not a readable file"), QStringLiteral("intermediateCaFile"));
   } else {
-    return reject(error, QStringLiteral("VDB base URL must use http or https"));
+    return invalidConfiguration(QStringLiteral("VDB base URL must use http or https"), QStringLiteral("baseUrl"));
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 VdbCertificatePaths vdbCertificatePaths(const VdbConnectionSettings &settings) {

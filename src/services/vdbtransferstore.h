@@ -7,6 +7,7 @@
 
 #include <functional>
 
+#include "../domain/result.h"
 #include "../domain/vdbtypes.h"
 
 class QJsonObject;
@@ -25,7 +26,7 @@ public:
   ~VdbTransferStore() override;
 
   // 打开时按设计 §7 把停在中间阶段的记录归位。文件缺失或损坏都当空表打开，损坏留一条警告。
-  bool open(DataCatalog *catalog, QString *error);
+  paleo::VoidResult open(DataCatalog *catalog);
   void close(); // 关之前把待写的内容落盘
   bool isOpen() const;
 

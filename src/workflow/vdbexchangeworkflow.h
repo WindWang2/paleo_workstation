@@ -14,6 +14,7 @@
 #include <optional>
 
 #include "../domain/importrows.h"
+#include "../domain/result.h"
 #include "../domain/vdbtypes.h"
 #include "../services/vdbengine.h"
 #include "../services/vdbsettings.h"
@@ -140,8 +141,8 @@ public:
     bool available = false;
     QString reason;
   };
-  // 在工程线程上调用。没有打开的工程时返回空并写 error。
-  QVector<Uploadable> listUploadable(QString *error) const;
+  // 在工程线程上调用。没有打开的工程时返回 `vdb_project_not_open`。
+  paleo::Result<QVector<Uploadable>> listUploadable() const;
 
   // 一条待上传的数据。井筒名、地层级别是必填的预填值，层底 MD 是预填或用户补填的，都可以改。
   struct UploadItemInput {
@@ -182,8 +183,8 @@ public:
   // 标记上传成功；为 false：确认平台未收到，沿用资源号和文件号重新提交（返回作业号）。
   qint64 resolveNeedsReview(const QString &transferId, bool platformReceived);
   // 预览：把这一条将要上传的文件生成到临时目录，取回开头的文本（JSON 或 LAS）。在工程线程上调用；
-  // 不上传、不登记传输记录。读不出内容时返回空并写 error。
-  QString previewUpload(const UploadItemInput &item, QString *error) const;
+  // 不上传、不登记传输记录。读不出内容时返回结构化错误。
+  paleo::Result<QString> previewUpload(const UploadItemInput &item) const;
   QVector<VdbPreviewFile> previewUploads(const QVector<UploadItemInput> &items) const;
 
   // georeference：工程的地理配准。没有经纬度的井位靠它由 X、Y 正算经纬度；传指针，编排留一份副本。
@@ -235,6 +236,9 @@ public:
   // 这条传输记录属于哪个在途作业（下载或上传）；0 = 不在途。记录页据此定哪一行可以取消、哪一行可以重试。
   qint64 jobOfTransfer(const QString &transferId) const;
 
+  // 设置保存完成后由本对象自己通知；异步完成回调只调这个入口，不越权 emit。
+  void notifySettingsChanged() { emit settingsChanged(); }
+
 signals:
   void settingsChanged();
   void transfersChanged();
@@ -256,8 +260,8 @@ protected:
                             QVector<VdbExchangeStatus> *out);
   virtual VdbError download(VdbGateway &gateway, const QString &fileId, const QString &destination,
                             VdbDownloadReceipt *receipt);
-  virtual bool decodeRecords(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records,
-                             QString *error);
+  virtual paleo::VoidResult decodeRecords(const QString &typeCode, const QString &path,
+                                          QVector<VdbWireRecord> *records);
   virtual VdbError catalogIdentity(VdbGateway &gateway, const VdbConnectionSettings &settings,
                                    VdbCatalogSnapshot *snapshot);
   virtual VdbError catalogPackages(VdbGateway &gateway, int current, int size, const QString &software,
@@ -294,9 +298,9 @@ protected:
                                 const QStringList &receivers, const QString &relatedSoftwareId,
                                 QStringList *logIds);
   // 出站文件的两步：从工程读出一条上传项的内容（工程线程）；把它写成平台要的文件（传输线程）。
-  // reason / error 进入时先清空；失败时为空值 / false 并写明原因。
+  // outboundSource 失败时为空值并写明 reason；writeOutbound 返回结构化错误。
   virtual std::optional<OutboundSource> outboundSource(const UploadItemInput &item, QString *reason) const;
-  virtual bool writeOutbound(const OutboundSource &source, const QString &path, QString *error) const;
+  virtual paleo::VoidResult writeOutbound(const OutboundSource &source, const QString &path) const;
 
 private:
   struct DownloadJob {
@@ -351,8 +355,8 @@ private:
   QVector<qint64> uploadEngineJobs() const; // 在途上传作业当前阶段的引擎作业号（都大于 0）
   QVector<QPointer<PaleoTask>> uploadTasks() const;
   qint64 uploadJobOfTransfer(const QString &transferId) const; // 带着这条记录的在途上传作业号；0 = 没有
-  // 按传输记录重建上传项（重试、核对用）；记录不属于当前工程或不在可继续的阶段时返回空并写 error。
-  QVector<UploadItem> uploadItemsFromRecords(const QStringList &transferIds, QString *error) const;
+  // 按传输记录重建上传项（重试、核对用）；没有可继续的记录时返回 `vdb_not_found`。
+  paleo::Result<QVector<UploadItem>> uploadItemsFromRecords(const QStringList &transferIds) const;
 
   QPointer<VdbEngine> m_engine;
   QPointer<FolderImportWorkflow> m_importer;

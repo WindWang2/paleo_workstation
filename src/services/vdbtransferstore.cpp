@@ -17,6 +17,13 @@
 namespace paleo::vdb {
 namespace {
 
+
+paleo::VoidResult storeError(const QString &code, const QString &message, const QString &operation)
+{
+  return paleo::VoidResult::error(code, message,
+                                  {{QStringLiteral("operation"), operation}});
+}
+
 bool settle(VdbTransferRecord &record)
 {
   const VdbTransferStage previous = record.stage;
@@ -52,45 +59,44 @@ VdbTransferStore::~VdbTransferStore()
   close();
 }
 
-bool VdbTransferStore::open(DataCatalog *catalog, QString *error)
+paleo::VoidResult VdbTransferStore::open(DataCatalog *catalog)
 {
-  if (error) error->clear();
   close();
-  if (m_dirty) {
-    if (error) *error = QStringLiteral("VDB transfer store has pending writes that could not be saved");
-    return false; // 旧工程唯一副本仍在内存里；不清空、不换路径
-  }
+  if (m_dirty)
+    return storeError(QStringLiteral("vdb_store_conflict"),
+                      QStringLiteral("VDB transfer store has pending writes that could not be saved"),
+                      QStringLiteral("open")); // 旧工程唯一副本仍在内存里；不清空、不换路径
   m_records.clear();
   m_path.clear();
   m_needsBackup = false;
-  if (!catalog || !catalog->isOpen()) {
-    if (error) *error = QStringLiteral("VDB transfer store requires an open catalog");
-    return false;
-  }
+  if (!catalog || !catalog->isOpen())
+    return storeError(QStringLiteral("catalog_not_open"),
+                      QStringLiteral("VDB transfer store requires an open catalog"),
+                      QStringLiteral("open"));
   m_path = dataopsSidecarPath(catalog, QStringLiteral("vdb_transfers.json"));
-  if (m_path.isEmpty()) {
-    if (error) *error = QStringLiteral("VDB transfer store cannot resolve the project sidecar path");
-    return false;
-  }
+  if (m_path.isEmpty())
+    return storeError(QStringLiteral("vdb_store_unavailable"),
+                      QStringLiteral("VDB transfer store cannot resolve the project sidecar path"),
+                      QStringLiteral("open"));
   m_open = true;
 
   bool readable = true;
   const QJsonDocument doc = readJsonFile(m_path, "vdb transfers", &readable);
   if (!readable) {
     m_needsBackup = true;
-    return true;
+    return paleo::VoidResult::ok(paleo::Unit{});
   }
-  if (doc.isNull() && !QFileInfo::exists(m_path)) return true;
+  if (doc.isNull() && !QFileInfo::exists(m_path)) return paleo::VoidResult::ok(paleo::Unit{});
   if (!doc.isObject()) {
     qWarning() << "vdb transfers corrupt root, expected object:" << m_path;
     m_needsBackup = true;
-    return true;
+    return paleo::VoidResult::ok(paleo::Unit{});
   }
   const QJsonValue recordsValue = doc.object().value(QStringLiteral("records"));
   if (!recordsValue.isArray()) {
     qWarning() << "vdb transfers corrupt root, missing records array:" << m_path;
     m_needsBackup = true;
-    return true;
+    return paleo::VoidResult::ok(paleo::Unit{});
   }
 
   const QJsonArray array = recordsValue.toArray();
@@ -129,7 +135,7 @@ bool VdbTransferStore::open(DataCatalog *catalog, QString *error)
     m_dirty = true;
     scheduleWrite();
   }
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 void VdbTransferStore::close()

@@ -112,19 +112,40 @@ protected:
     if (!anySource) return VdbExchangeWorkflow::outboundSource(item, reason);
     return anySource;
   }
-  bool writeOutbound(const VdbExchangeWorkflow::OutboundSource &source, const QString &path,
-                     QString *error) const override {
+  paleo::VoidResult writeOutbound(const VdbExchangeWorkflow::OutboundSource &source, const QString &path) const override {
     if (oversizedWells.contains(source.well)) {
       QFile file(path);
-      if (!file.open(QIODevice::WriteOnly) || !file.resize(kOrdinaryLimit)) {
-        if (error) *error = file.errorString();
-        return false;
-      }
-      return true;
+      if (!file.open(QIODevice::WriteOnly) || !file.resize(kOrdinaryLimit))
+        return paleo::VoidResult::error(QStringLiteral("vdb_io_failed"), file.errorString(),
+                                        {{QStringLiteral("operation"), QStringLiteral("writeOutbound")},
+                                         {QStringLiteral("path"), path}});
+      return paleo::VoidResult::ok(paleo::Unit{});
     }
-    return VdbExchangeWorkflow::writeOutbound(source, path, error);
+    return VdbExchangeWorkflow::writeOutbound(source, path);
   }
 };
+
+bool decodeGatewayForTest(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records,
+                          QString *error) {
+  if (error) error->clear();
+  const paleo::VoidResult result = VdbGateway::decode(typeCode, path, records);
+  if (!result && error) *error = result.message();
+  return result.hasValue();
+}
+
+QVector<VdbExchangeWorkflow::Uploadable> listUploadableForTest(VdbExchangeWorkflow &workflow, QString *error) {
+  if (error) error->clear();
+  const auto result = workflow.listUploadable();
+  if (!result && error) *error = result.message();
+  return result.valueOr(QVector<VdbExchangeWorkflow::Uploadable>());
+}
+
+QString previewUploadForTest(VdbExchangeWorkflow &workflow, const UploadItemInput &item, QString *error) {
+  if (error) error->clear();
+  const auto result = workflow.previewUpload(item);
+  if (!result && error) *error = result.message();
+  return result.valueOr(QString());
+}
 
 struct UploadHarness : BasicHarness<UploadFake> {};
 
@@ -250,7 +271,7 @@ QVector<VdbWireRecord> decoded(const QByteArray &bytes, const char *typeCode) {
   if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size()) return records;
   file.close();
   QString error;
-  if (!VdbGateway::decode(QLatin1String(typeCode), file.fileName(), &records, &error)) records.clear();
+  if (!decodeGatewayForTest(QLatin1String(typeCode), file.fileName(), &records, &error)) records.clear();
   return records;
 }
 
@@ -300,7 +321,7 @@ void TestVdbExchangeWorkflowUpload::prepareListsUploadableWells() {
   positionWell(h, QStringLiteral("A1"), 120.5, 30.25);
   h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
   QString error;
-  const auto list = h.workflow.listUploadable(&error);
+  const auto list = listUploadableForTest(h.workflow, &error);
   QVERIFY(error.isEmpty());
   QCOMPARE(list.size(), 10);
   const auto rowOf = [&list](const QString &well, const char *dataset) -> VdbExchangeWorkflow::Uploadable {
@@ -352,7 +373,7 @@ void TestVdbExchangeWorkflowUpload::requiredFieldsArePrefilledAndEditable() {
   positionWell(h, QStringLiteral("A1"), 120.5, 30.25);
   h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
   VdbExchangeWorkflow::Uploadable entry;
-  for (const auto &row : h.workflow.listUploadable(nullptr))
+  for (const auto &row : listUploadableForTest(h.workflow, nullptr))
     if (row.wellName == QStringLiteral("A1") && row.dataset == QLatin1String("VDB_3")) entry = row;
   auto item = h.workflow.prepareUpload({entry}).items.first();
   QCOMPARE(item.wellboreName, QString("A1"));
@@ -726,7 +747,7 @@ void TestVdbExchangeWorkflowUpload::longitudeFallsBackToTheProjectGeoreference()
   entity.extra.insert(QStringLiteral("wellCoordinatesCrs"), QStringLiteral("EPSG:32650"));
   QVERIFY(catalog->updateEntity(entity));
   const auto rowOf = [&h](const char *dataset) {
-    for (const auto &row : h.workflow.listUploadable(nullptr))
+    for (const auto &row : listUploadableForTest(h.workflow, nullptr))
       if (row.wellName == QStringLiteral("B2") && row.dataset == QLatin1String(dataset)) return row;
     return VdbExchangeWorkflow::Uploadable{};
   };
@@ -790,7 +811,7 @@ void TestVdbExchangeWorkflowUpload::aWellThatNeverDeclaredACrsUploadsInTheProjec
   for (const ProjectWell &candidate : h.facade.wells())
     if (candidate.name == QStringLiteral("B2")) well = candidate;
   const auto headRow = [&h] {
-    for (const auto &row : h.workflow.listUploadable(nullptr))
+    for (const auto &row : listUploadableForTest(h.workflow, nullptr))
       if (row.wellName == QStringLiteral("B2") && row.dataset == QLatin1String("VDB_1")) return row;
     return VdbExchangeWorkflow::Uploadable{};
   };
@@ -925,7 +946,7 @@ void TestVdbExchangeWorkflowUpload::aWellInDegreesUploadsOnlyLongitudeLatitude()
   entity.surfaceY = 30.25;
   QVERIFY(catalog->updateEntity(entity));
   const auto headRow = [&h] {
-    for (const auto &row : h.workflow.listUploadable(nullptr))
+    for (const auto &row : listUploadableForTest(h.workflow, nullptr))
       if (row.wellName == QStringLiteral("A1") && row.dataset == QLatin1String("VDB_1")) return row;
     return VdbExchangeWorkflow::Uploadable{};
   };
@@ -957,7 +978,7 @@ void TestVdbExchangeWorkflowUpload::preparationNamesTheUnfilledLayersAndLogFileS
   positionWell(h, QStringLiteral("A1"), 120.5, 30.25);
   h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
   QVector<VdbExchangeWorkflow::Uploadable> chosen;
-  for (const auto &row : h.workflow.listUploadable(nullptr))
+  for (const auto &row : listUploadableForTest(h.workflow, nullptr))
     if (row.wellName == QStringLiteral("A1") &&
         (row.dataset == QLatin1String("VDB_3") || row.dataset == QLatin1String("VDB_5")))
       chosen.append(row);
@@ -989,7 +1010,7 @@ void TestVdbExchangeWorkflowUpload::previewShowsTheFileThatWouldBeUploaded() {
   h.workflow.setProject(&h.facade, h.project.service.catalog(), true, QStringLiteral("EPSG:32650"));
   const auto items = fiveItems(h);
   QString error;
-  const QString head = h.workflow.previewUpload(items.at(0), &error); // 井头：JSON
+  const QString head = previewUploadForTest(h.workflow, items.at(0), &error); // 井头：JSON
   QVERIFY2(error.isEmpty(), qPrintable(error));
   QVERIFY(!head.isEmpty());
   {
@@ -1000,25 +1021,27 @@ void TestVdbExchangeWorkflowUpload::previewShowsTheFileThatWouldBeUploaded() {
     file.close();
     QVector<VdbWireRecord> records;
     QString failure;
-    QVERIFY2(VdbGateway::decode(QLatin1String("VDB_1"), file.fileName(), &records, &failure),
+    QVERIFY2(decodeGatewayForTest(QLatin1String("VDB_1"), file.fileName(), &records, &failure),
              qPrintable(failure));
     QCOMPARE(records.size(), 1);
     QCOMPARE(textOf(records.first(), "Well_Name"), QString("A1"));
   }
-  const QString log = h.workflow.previewUpload(items.at(4), &error); // 测井：LAS 原件
+  const QString log = previewUploadForTest(h.workflow, items.at(4), &error); // 测井：LAS 原件
   QVERIFY2(error.isEmpty(), qPrintable(error));
   QVERIFY(log.startsWith(QLatin1String("~Version")));
   QVERIFY(log.contains(QStringLiteral("WELL. A1")));
   // 读不出内容的条目：空的预览，原因里点名。
   auto broken = items.at(1);
   broken.hasBottomMd = false;
-  QVERIFY(h.workflow.previewUpload(broken, &error).isEmpty());
+  QVERIFY(previewUploadForTest(h.workflow, broken, &error).isEmpty());
   QVERIFY2(error.contains(QStringLiteral("缺层底 MD")), qPrintable(error));
-  QVERIFY(h.workflow.previewUpload(items.at(0), nullptr).contains(QStringLiteral("A1"))); // 不收原因也行
+  QVERIFY(previewUploadForTest(h.workflow, items.at(0), nullptr).contains(QStringLiteral("A1"))); // 不收原因也行
   // 没有打开的工程。
   h.workflow.setProject(nullptr, nullptr);
-  QVERIFY(h.workflow.previewUpload(items.at(0), &error).isEmpty());
+  QVERIFY(previewUploadForTest(h.workflow, items.at(0), &error).isEmpty());
   QVERIFY(!error.isEmpty());
+  const auto noProject = h.workflow.previewUpload(items.at(0));
+  QCOMPARE(noProject.code(), QStringLiteral("vdb_project_not_open"));
   QCOMPARE(h.workflow.uploadCalls, 0); // 预览不上传
   QCOMPARE(h.store.records().size(), 5);              // 也不登记传输记录（只有导入井留下的那五条下载）
   QCOMPARE(uploadRecords(h).size(), 0);

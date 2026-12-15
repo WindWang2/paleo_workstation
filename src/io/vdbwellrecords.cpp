@@ -22,6 +22,13 @@ constexpr int kTimeDecimals = 4;       // TWT
 constexpr int kCoordinateDecimals = 6; // Longitude / Latitude（投影 X/Y 见 wellHeadTable）
 QString missingToken() { return QString::number(paleo::wellnumeric::kSmiNull, 'f', 0); }
 
+paleo::VoidResult tableError(const QString &code, const QString &message, const QString &well = QString())
+{
+  QVariantMap context{{QStringLiteral("operation"), QStringLiteral("wellHeadTable")}};
+  if (!well.isEmpty()) context.insert(QStringLiteral("well"), well);
+  return paleo::VoidResult::error(code, message, context);
+}
+
 template <class Row>
 void reset(QVector<Row> *rows, QStringList *rejected) {
   if (rows) rows->clear();
@@ -460,19 +467,16 @@ QByteArray wellHeadTable(const QVector<WellHeadRow> &rows) {
   return out.toUtf8();
 }
 
-bool wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source, const QString &destination,
-                   QByteArray *out, QString *error) {
-  if (error) error->clear();
-  if (!out) {
-    if (error) *error = QStringLiteral("缺少井位表输出");
-    return false;
-  }
+paleo::VoidResult wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source,
+                                const QString &destination, QByteArray *out) {
+  if (!out)
+    return tableError(QStringLiteral("vdb_invalid_argument"), QStringLiteral("缺少井位表输出"));
   // 没选目标坐标系（“沿用来源”）才保持原重载的逐字节输出；选了就逐行换算，来源依次取：行自己的
   // 声明 → 经纬度行按 EPSG:4326 → 资源行给的坐标系（设计 §6.4）。三处都没有时明确失败：悄悄按原
   // 坐标放行，传输记录里写的却是工程坐标系。
   if (destination.isEmpty()) {
     *out = wellHeadTable(rows);
-    return true;
+    return paleo::VoidResult::ok(paleo::Unit{});
   }
   QVector<WellHeadRow> converted = rows;
   for (int i = 0; i < converted.size(); ++i) {
@@ -480,22 +484,19 @@ bool wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source, cons
     QString rowSource = row.coordinateSystem;
     if (rowSource.isEmpty() && row.geographic) rowSource = QStringLiteral("EPSG:4326");
     if (rowSource.isEmpty()) rowSource = source;
-    if (rowSource.isEmpty()) {
-      if (error)
-        *error = QStringLiteral("井 %1 没有声明坐标系，无法换算到工程坐标系；可以改选“沿用来源”")
-                     .arg(row.name);
-      return false;
-    }
+    if (rowSource.isEmpty())
+      return tableError(QStringLiteral("vdb_transform_failed"),
+                        QStringLiteral("井 %1 没有声明坐标系，无法换算到工程坐标系；可以改选“沿用来源”")
+                            .arg(row.name),
+                        row.name);
     WellHeadRecord head;
     head.name = row.name;
     head.x = row.x;
     head.y = row.y;
     QString projectionError;
     QVector<WellHeadRecord> heads{head};
-    if (!projectWellCoordinates(&heads, rowSource, destination, &projectionError)) {
-      if (error) *error = projectionError;
-      return false;
-    }
+    if (!projectWellCoordinates(&heads, rowSource, destination, &projectionError))
+      return tableError(QStringLiteral("vdb_transform_failed"), projectionError, row.name);
     row.x = heads.front().x;
     row.y = heads.front().y;
     if (row.hasBottom) {
@@ -505,16 +506,14 @@ bool wellHeadTable(const QVector<WellHeadRow> &rows, const QString &source, cons
       bottom.x = row.bottomX;
       bottom.y = row.bottomY;
       QVector<WellHeadRecord> bottoms{bottom};
-      if (!projectWellCoordinates(&bottoms, rowSource, destination, &projectionError)) {
-        if (error) *error = projectionError;
-        return false;
-      }
+      if (!projectWellCoordinates(&bottoms, rowSource, destination, &projectionError))
+        return tableError(QStringLiteral("vdb_transform_failed"), projectionError, row.name);
       row.bottomX = bottoms.front().x;
       row.bottomY = bottoms.front().y;
     }
   }
   *out = wellHeadTable(converted);
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 QByteArray stratigraphyTable(const QVector<StratigraphyRow> &rows) {

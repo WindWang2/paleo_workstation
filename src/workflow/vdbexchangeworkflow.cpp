@@ -167,9 +167,9 @@ VdbError VdbExchangeWorkflow::download(VdbGateway &gateway, const QString &fileI
                                       const QString &destination, VdbDownloadReceipt *receipt) {
   return gateway.download(fileId, destination, receipt);
 }
-bool VdbExchangeWorkflow::decodeRecords(const QString &typeCode, const QString &path,
-    QVector<VdbWireRecord> *records, QString *error) {
-  return VdbGateway::decode(typeCode, path, records, error);
+paleo::VoidResult VdbExchangeWorkflow::decodeRecords(const QString &typeCode, const QString &path,
+    QVector<VdbWireRecord> *records) {
+  return VdbGateway::decode(typeCode, path, records);
 }
 
 // 这条传输记录属于哪个在途作业：先看上传，再看下载。两边的作业都只在发出之后才把记录号登记进

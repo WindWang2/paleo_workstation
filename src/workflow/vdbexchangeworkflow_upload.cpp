@@ -45,6 +45,23 @@ QString text(const char *source) { return VdbExchangeWorkflow::tr(source); }
 QString cancelledText() {
   return text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "已取消"));
 }
+
+QVariantMap vdbContext(const QString &operation, const QString &path = QString()) {
+  QVariantMap context{{QStringLiteral("operation"), operation}};
+  if (!path.isEmpty()) context.insert(QStringLiteral("path"), path);
+  return context;
+}
+
+paleo::VoidResult vdbVoidError(const QString &code, const QString &message, const QString &operation,
+                               const QString &path = QString()) {
+  return paleo::VoidResult::error(code, message, vdbContext(operation, path));
+}
+
+template <typename T>
+paleo::Result<T> vdbError(const QString &code, const QString &message, const QString &operation,
+                          const QString &path = QString()) {
+  return paleo::Result<T>::error(code, message, vdbContext(operation, path));
+}
 bool has(double value) { return std::isfinite(value); }
 
 bool settled(VdbTransferStage stage) {
@@ -178,19 +195,19 @@ VdbError VdbExchangeWorkflow::submitUpload(VdbGateway &gateway, const QVector<Vd
   return gateway.submit(items, receivers, relatedSoftwareId, logIds);
 }
 
-bool VdbExchangeWorkflow::writeOutbound(const OutboundSource &source, const QString &path, QString *error) const {
-  if (error) error->clear();
+paleo::VoidResult VdbExchangeWorkflow::writeOutbound(const OutboundSource &source, const QString &path) const {
   QFile::remove(path); // 编解码器不覆盖已有文件；重新生成时先清掉旧的
   if (!source.logPath.isEmpty()) {
     // 测井：原件是 LAS 就原样上传；否则读出曲线写成 LAS 2.0（原件不动，交换期间暂存件不变）。
     if (source.logIsLas) {
-      if (!QFile::copy(source.logPath, path)) {
-        if (error) *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "无法复制测井文件 %1")).arg(source.logName);
-        return false;
-      }
+      if (!QFile::copy(source.logPath, path))
+        return vdbVoidError(QStringLiteral("vdb_io_failed"),
+                            text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "无法复制测井文件 %1"))
+                                .arg(source.logName),
+                            QStringLiteral("writeOutbound"), path);
       QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ReadUser |
                                       QFileDevice::WriteUser);
-      return true;
+      return paleo::VoidResult::ok(paleo::Unit{});
     }
     QStringList names;
     QList<LasCurve> curves;
@@ -199,11 +216,10 @@ bool VdbExchangeWorkflow::writeOutbound(const OutboundSource &source, const QStr
     options.wellName = source.well;
     if (!WellLogRead::parseCurves(source.logPath, names, curves, &failure) ||
         !LasWriter::writeLasFile(path, curves, options, &failure)) {
-      if (error) *error = failure;
       QFile::remove(path);
-      return false;
+      return vdbVoidError(QStringLiteral("vdb_io_failed"), failure, QStringLiteral("writeOutbound"), path);
     }
-    return true;
+    return paleo::VoidResult::ok(paleo::Unit{});
   }
   QVector<VdbWireRecord> records;
   QStringList missing;
@@ -254,16 +270,19 @@ bool VdbExchangeWorkflow::writeOutbound(const OutboundSource &source, const QStr
     }
     records = paleo::io::vdbrecords::timeDepthRecords(source.well, source.wellbore, rows, &missing);
   } else {
-    if (error) *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "不支持上传的数据集 %1")).arg(source.typeCode);
-    return false;
+    return vdbVoidError(QStringLiteral("vdb_invalid_argument"),
+                        text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "不支持上传的数据集 %1"))
+                            .arg(source.typeCode),
+                        QStringLiteral("writeOutbound"), path);
   }
   if (records.isEmpty()) {
     // 适配器拒掉的原因（“第 2 层：缺层底 MD”）直接给用户看。
-    if (error) *error = missing.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可上传的记录"))
-                                          : missing.join(QStringLiteral("；"));
-    return false;
+    return vdbVoidError(QStringLiteral("vdb_unavailable"),
+                        missing.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可上传的记录"))
+                                          : missing.join(QStringLiteral("；")),
+                        QStringLiteral("writeOutbound"), path);
   }
-  return VdbGateway::encode(source.typeCode, records, path, error);
+  return VdbGateway::encode(source.typeCode, records, path);
 }
 
 bool VdbExchangeWorkflow::uploadBusy() const { return !m_uploadJobs.isEmpty(); }
@@ -318,47 +337,48 @@ constexpr qint64 kPreviewBytes = 64 * 1024;
 
 // 预览：把这一条将要上传的文件生成到临时目录，取回开头的文本。工程线程上调用；临时目录随调用销毁，
 // 所以不上传、不登记记录，也不在出站目录里留文件。
-QString VdbExchangeWorkflow::previewUpload(const UploadItemInput &item, QString *error) const {
-  if (error) error->clear();
+paleo::Result<QString> VdbExchangeWorkflow::previewUpload(const UploadItemInput &item) const {
+  if (!hasProject())
+    return vdbError<QString>(QStringLiteral("vdb_project_not_open"),
+                             text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程")),
+                             QStringLiteral("previewUpload"));
   QString reason;
   const auto source = outboundSource(item, &reason);
-  if (!source) {
-    if (error) *error = reason;
-    return {};
-  }
+  if (!source)
+    return vdbError<QString>(QStringLiteral("vdb_unavailable"), reason, QStringLiteral("previewUpload"));
   QTemporaryDir directory;
-  if (!directory.isValid()) {
-    if (error) *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "无法创建临时目录"));
-    return {};
-  }
+  if (!directory.isValid())
+    return vdbError<QString>(QStringLiteral("vdb_io_failed"),
+                             text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "无法创建临时目录")),
+                             QStringLiteral("previewUpload"));
   // 测井不论原件是不是 LAS，上传的都是 LAS（不是的原件转成 LAS 2.0）。
   const QString path = directory.filePath(source->logPath.isEmpty() ? QStringLiteral("preview.json")
                                                                     : QStringLiteral("preview.las"));
-  QString failure;
-  if (!writeOutbound(*source, path, &failure) || !QFileInfo::exists(path)) {
-    if (error)
-      *error = failure.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可预览的内容"))
-                                 : failure;
-    return {};
+  const paleo::VoidResult written = writeOutbound(*source, path);
+  if (!written || !QFileInfo::exists(path)) {
+    if (!written)
+      return paleo::Result<QString>::error(written.code(), written.message(), written.context());
+    return vdbError<QString>(QStringLiteral("vdb_io_failed"),
+                             text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可预览的内容")),
+                             QStringLiteral("previewUpload"), path);
   }
   QFile file(path);
-  if (!file.open(QIODevice::ReadOnly)) {
-    if (error) *error = file.errorString();
-    return {};
-  }
+  if (!file.open(QIODevice::ReadOnly))
+    return vdbError<QString>(QStringLiteral("vdb_io_failed"), file.errorString(),
+                             QStringLiteral("previewUpload"), path);
   QByteArray bytes = file.read(kPreviewBytes + 1);
   if (bytes.size() > kPreviewBytes) { // 截在最后一行行尾，不把一行切一半
     const int cut = bytes.lastIndexOf('\n', int(kPreviewBytes));
     bytes.truncate(cut > 0 ? cut : int(kPreviewBytes));
-    return QString::fromUtf8(bytes);
+    return paleo::Result<QString>::ok(QString::fromUtf8(bytes));
   }
   if (source->logPath.isEmpty()) {
     QJsonParseError parseError;
     const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parseError);
     if (parseError.error == QJsonParseError::NoError && !doc.isNull())
-      return QString::fromUtf8(doc.toJson(QJsonDocument::Indented));
+      return paleo::Result<QString>::ok(QString::fromUtf8(doc.toJson(QJsonDocument::Indented)));
   }
-  return QString::fromUtf8(bytes);
+  return paleo::Result<QString>::ok(QString::fromUtf8(bytes));
 }
 
 qint64 VdbExchangeWorkflow::upload(const QVector<UploadItemInput> &items, const QString &receiverSoftware,
@@ -630,11 +650,14 @@ VdbError VdbExchangeWorkflow::runUpload(const std::shared_ptr<UploadJob> &job, V
     context.progress(text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "上传 %1")).arg(fileName), index + 1,
                      job->items.size());
     if (!QFileInfo::exists(item.stagingPath)) {
-      QString failure;
-      if (!item.source || !writeOutbound(*item.source, item.stagingPath, &failure)) {
+      if (!item.source) {
         fail(item.transferId, QStringLiteral("Conversion"),
-             failure.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加"))
-                               : failure);
+             text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "出站文件已不在，请从上传页重新添加")));
+        continue;
+      }
+      const paleo::VoidResult written = writeOutbound(*item.source, item.stagingPath);
+      if (!written) {
+        fail(item.transferId, QStringLiteral("Conversion"), written.message());
         continue;
       }
     }
@@ -864,14 +887,14 @@ void VdbExchangeWorkflow::continueUpload(qint64 key, const VdbError &error) {
 
 // 按传输记录重建上传项（重试、核对用）。已经上传的带着文件号，已受理的带着日志号；都没有的按记录里
 // 的井和数据集从工程再读一遍内容，暂存文件还在的话直接用它。
-QVector<VdbExchangeWorkflow::UploadItem>
-VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds, QString *error) const {
-  if (error) error->clear();
+paleo::Result<QVector<VdbExchangeWorkflow::UploadItem>>
+VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds) const {
   QVector<UploadItem> out;
-  if (!hasProject() || !m_store || !m_store->isOpen()) {
-    if (error) *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程"));
-    return out;
-  }
+  if (!hasProject() || !m_store || !m_store->isOpen())
+    return vdbError<QVector<UploadItem>>(
+        QStringLiteral("vdb_project_not_open"),
+        text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程")),
+        QStringLiteral("uploadItemsFromRecords"));
   for (const QString &id : transferIds) {
     const VdbTransferRecord *record = m_store->find(id);
     if (!record || record->direction != VdbDirection::Upload || record->stage == VdbTransferStage::UploadSucceeded) continue;
@@ -912,16 +935,19 @@ VdbExchangeWorkflow::uploadItemsFromRecords(const QStringList &transferIds, QStr
     }
     out.append(item);
   }
-  if (out.isEmpty() && error)
-    *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可以继续的上传记录"));
-  return out;
+  if (out.isEmpty())
+    return vdbError<QVector<UploadItem>>(
+        QStringLiteral("vdb_not_found"),
+        text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有可以继续的上传记录")),
+        QStringLiteral("uploadItemsFromRecords"));
+  return paleo::Result<QVector<UploadItem>>::ok(out);
 }
 
 qint64 VdbExchangeWorkflow::retryUpload(const QStringList &transferIds) {
   if (!hasProject() || !m_engine || !m_tasks || !m_store || !m_store->isOpen()) return 0;
-  QString error;
-  const auto items = uploadItemsFromRecords(transferIds, &error);
-  if (items.isEmpty()) return 0;
+  const auto itemsResult = uploadItemsFromRecords(transferIds);
+  if (!itemsResult) return 0;
+  const auto items = itemsResult.value();
   auto job = std::make_shared<UploadJob>();
   job->generation = m_projectGeneration;
   job->items = items;

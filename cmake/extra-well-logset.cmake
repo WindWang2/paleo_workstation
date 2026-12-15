@@ -1,5 +1,5 @@
 # goal/well-logset — 多文件井曲线并集读面。
-target_sources(paleo_services PRIVATE src/services/welllogset.cpp)
+# P4c：well 源已迁 paleo_services_well
 
 add_paleo_test(tst_welllogset LIBS paleo_services)
 add_paleo_test(tst_welllogset_perf LIBS paleo_services)

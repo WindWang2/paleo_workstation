@@ -14,7 +14,7 @@
 #     描述与嵌套 schema；
 #   · app/geostaticwiring — 产品装配（aiwiring 单点调用）。
 
-target_sources(paleo_services PRIVATE src/services/geostaticapabilityspec.cpp)
+target_sources(paleo_services PRIVATE )
 target_sources(paleo_qgis PRIVATE src/qgis/geostatsamplereader.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/geostatictools.cpp)

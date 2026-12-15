@@ -45,6 +45,16 @@ target_sources(paleo_ui_ai PRIVATE
   src/ui/agentnavigationadapter.h
   src/ui/agentwelldisplayadapter.h
 )
+
+# P4c：巨库吸干
+target_sources(paleo_ui_ai PRIVATE
+  src/ui/python/pythonconsolepanel.cpp
+  src/ui/python/pythonreplpanel.cpp
+)
+target_sources(paleo_ui_ai PRIVATE
+  src/ui/python/pythonconsolepanel.h
+  src/ui/python/pythonreplpanel.h
+)
 target_include_directories(paleo_ui_ai PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_ai

@@ -1,11 +1,10 @@
 {
   "version": 1,
-  "generated_from": "f42c8ea1bcb9",
+  "generated_from": "98f627d7524e",
   "note": "巨库源初冻基线（paleo_ui / paleo_workflow_session / paleo_services）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui": [
       "src/ui/commandactionbinder.cpp",
-      "src/ui/crossplot/crossplotpanel.cpp",
       "src/ui/dialogs/depthanchordialog.cpp",
       "src/ui/dialogs/geologicalexportdialog.cpp",
       "src/ui/dialogs/griddingdialog.cpp",
@@ -19,8 +18,6 @@
       "src/ui/edittools/editingundostack.cpp",
       "src/ui/edittools/vertexeditortools.cpp",
       "src/ui/edittools/vertexpartitionvalidation.cpp",
-      "src/ui/evolution/evolutionplayerpanel.cpp",
-      "src/ui/horizonchipbar.cpp",
       "src/ui/layers/layerpropertiesdialog.cpp",
       "src/ui/layers/layertreepanel.cpp",
       "src/ui/layout/layoutexportactions.cpp",
@@ -36,9 +33,6 @@
       "src/ui/maptools/identifypopup.cpp",
       "src/ui/maptools/paleomaptools.cpp",
       "src/ui/maptools/paleoshapetools.cpp",
-      "src/ui/pages/faciesconsistencydialog.cpp",
-      "src/ui/pages/wellreadinesspanel.cpp",
-      "src/ui/pages/wellsitingpanel.cpp",
       "src/ui/paleomainwindow.cpp",
       "src/ui/paleomainwindow_agent_navigation.cpp",
       "src/ui/paleomainwindow_agent_seismic3ddisplay.cpp",
@@ -84,9 +78,6 @@
       "src/ui/paleomainwindow_workbench_wells.cpp",
       "src/ui/paleoribbon.cpp",
       "src/ui/paleostartupscreen.cpp",
-      "src/ui/propertymodel/propertymodelpanel.cpp",
-      "src/ui/python/pythonconsolepanel.cpp",
-      "src/ui/python/pythonreplpanel.cpp",
       "src/ui/releasepanel.cpp",
       "src/ui/ribboncollapse.cpp",
       "src/ui/ribbonpanels.cpp",
@@ -94,8 +85,6 @@
       "src/ui/symbols/symbolpickerpanel.cpp",
       "src/ui/taskpanel.cpp",
       "src/ui/vertexeditorshim.cpp",
-      "src/ui/welltops/welltopseditordialog.cpp",
-      "src/ui/welltops/welltopsmergedialog.cpp",
       "src/ui/workspacefocus.cpp"
     ],
     "paleo_workflow_session": [
@@ -129,7 +118,6 @@
       "src/services/evidenceindex.cpp",
       "src/services/frameworkservice.cpp",
       "src/services/frozenrasterinput.cpp",
-      "src/services/geostaticapabilityspec.cpp",
       "src/services/imagelod.cpp",
       "src/services/nativerunners.cpp",
       "src/services/operationretention.cpp",
@@ -138,12 +126,7 @@
       "src/services/projectdata_timedepth.cpp",
       "src/services/projectdatafactors.cpp",
       "src/services/projectdeviationsurvey.cpp",
-      "src/services/pythonanalysiscapabilityspec.cpp",
       "src/services/pythoncapabilityspec.cpp",
-      "src/services/pythongeneratedoutputspec.cpp",
-      "src/services/pythongeneratedspec.cpp",
-      "src/services/pythonnumerictablespec.cpp",
-      "src/services/pythontableoutputspec.cpp",
       "src/services/singlefactordef.cpp",
       "src/services/storagegovernance.cpp",
       "src/services/stratigraphicsubintervals.cpp",
@@ -151,20 +134,9 @@
       "src/services/stratigraphyexport.cpp",
       "src/services/stratigraphymodel.cpp",
       "src/services/subintervalfactors.cpp",
-      "src/services/synthetictracecapabilityspec.cpp",
-      "src/services/synthetictracecontract.cpp",
-      "src/services/synthetictraceinputs.cpp",
-      "src/services/synthetictraceplan.cpp",
-      "src/services/synthetictraceresult.cpp",
       "src/services/timedepthalignment.cpp",
       "src/services/timedepthdependencies.cpp",
-      "src/services/traceinversioncapabilityspec.cpp",
-      "src/services/traceinversioncontract.cpp",
-      "src/services/traceinversioninputs.cpp",
-      "src/services/traceinversionplan.cpp",
-      "src/services/traceinversionresult.cpp",
-      "src/services/trackinginput.cpp",
-      "src/services/unitonnxcapabilityspec.cpp"
+      "src/services/trackinginput.cpp"
     ]
   }
 }

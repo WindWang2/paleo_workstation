@@ -56,6 +56,23 @@ target_sources(paleo_services_pythonruntime PRIVATE
   src/services/scriptprotocol.h
   src/services/scriptrunner.h
 )
+
+# P4c：巨库吸干
+target_sources(paleo_services_pythonruntime PRIVATE
+  src/services/pythonanalysiscapabilityspec.cpp
+  src/services/pythongeneratedoutputspec.cpp
+  src/services/pythongeneratedspec.cpp
+  src/services/pythonnumerictablespec.cpp
+  src/services/pythontableoutputspec.cpp
+)
+target_sources(paleo_services_pythonruntime PRIVATE
+  src/services/pythonanalysiscapabilityspec.h
+  src/services/pythoncapabilityspec.h
+  src/services/pythongeneratedoutputspec.h
+  src/services/pythongeneratedspec.h
+  src/services/pythonnumerictablespec.h
+  src/services/pythontableoutputspec.h
+)
 target_include_directories(paleo_services_pythonruntime PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(paleo_services_pythonruntime PUBLIC Qt6::Core)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonruntime.cpp" APPEND PROPERTY COMPILE_DEFINITIONS

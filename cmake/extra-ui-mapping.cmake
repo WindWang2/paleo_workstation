@@ -83,6 +83,22 @@ target_sources(paleo_ui_mapping PRIVATE
   src/ui/workbench/workbenchadmission.h
   src/ui/workbench/workspacecomparison.h
 )
+
+# P4c：巨库吸干
+target_sources(paleo_ui_mapping PRIVATE
+  src/ui/evolution/evolutionplayerpanel.cpp
+  src/ui/pages/faciesconsistencydialog.cpp
+  src/ui/pages/wellreadinesspanel.cpp
+  src/ui/pages/wellsitingpanel.cpp
+  src/ui/propertymodel/propertymodelpanel.cpp
+)
+target_sources(paleo_ui_mapping PRIVATE
+  src/ui/evolution/evolutionplayerpanel.h
+  src/ui/pages/faciesconsistencydialog.h
+  src/ui/pages/wellreadinesspanel.h
+  src/ui/pages/wellsitingpanel.h
+  src/ui/propertymodel/propertymodelpanel.h
+)
 target_include_directories(paleo_ui_mapping PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_mapping

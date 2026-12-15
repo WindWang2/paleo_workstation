@@ -37,6 +37,16 @@ target_sources(paleo_services_runtime PRIVATE
   src/services/startuptrace.h
   src/services/synctaskexecutor.h
 )
+
+# P4c：巨库吸干
+target_sources(paleo_services_runtime PRIVATE
+  src/services/geostaticapabilityspec.cpp
+  src/services/unitonnxcapabilityspec.cpp
+)
+target_sources(paleo_services_runtime PRIVATE
+  src/services/geostaticapabilityspec.h
+  src/services/unitonnxcapabilityspec.h
+)
 target_include_directories(paleo_services_runtime PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_services_runtime

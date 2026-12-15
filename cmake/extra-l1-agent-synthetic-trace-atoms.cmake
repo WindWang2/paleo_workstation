@@ -3,12 +3,7 @@
 # paleo.synthetic_inputs / paleo.synthetic_trace_read。专属实现与测试在此登记。
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/synthetictrace.cpp)
-target_sources(paleo_services PRIVATE
-  src/services/synthetictracecapabilityspec.cpp
-  src/services/synthetictracecontract.cpp
-  src/services/synthetictraceplan.cpp
-  src/services/synthetictraceinputs.cpp
-  src/services/synthetictraceresult.cpp)
+# P4c：源已迁出 paleo_services
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/synthetictools.cpp)
 target_sources(paleo_app PRIVATE src/app/synthetictracewiring.cpp)

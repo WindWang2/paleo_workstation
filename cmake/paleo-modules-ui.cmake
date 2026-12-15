@@ -120,9 +120,9 @@ add_library(paleo_ui STATIC
   # 数据页·撤销重做与治理对话框
   # W5 数据页·实体视图侧
   # D4.6 实体 CRUD
-  src/ui/pages/wellsitingpanel.cpp                 # 方向34：布井辅助面板（验证页页签）
+  # 方向34：布井辅助面板（验证页页签）
   # W5 DataPage 兼容薄壳
-  src/ui/pages/wellreadinesspanel.cpp               # 预测专项：测井批量准备检查面板
+  # 预测专项：测井批量准备检查面板
   # W5b ①智能预测
   # 地震相 Slice|Interval 掩膜发布条
   # W5b ②约束与单因素（方向96：ctor 编排 + 因子清单面）
@@ -159,8 +159,8 @@ add_library(paleo_ui STATIC
   src/ui/layout/mapbookpanel.cpp                    # goal/mapbook-reporting：批量参数面板（只发信号）
   # W2 文件夹导入确认表
   src/ui/dialogs/projectmapsettingsdialog.cpp
-  src/ui/welltops/welltopseditordialog.cpp          # 方向 32：分层表编辑器
-  src/ui/welltops/welltopsmergedialog.cpp           # 方向 32：导入融合逐行取舍
+  # 方向 32：分层表编辑器
+  # 方向 32：导入融合逐行取舍
   # 方向30：工区体检对话框（分类计数 + 跳转意图）
   src/ui/dialogs/depthanchordialog.cpp            # 方向79：井附件锚深编辑（预览+输入+清锚）
   # 单井岩心照片非模态放大检视
@@ -168,7 +168,7 @@ add_library(paleo_ui STATIC
   # embedded web shell (lazy, degradable)
   # 方向28：格架柱状视图（层级色带）
   # 方向28：格架树/标志层/诊断/建议面板
-  src/ui/horizonchipbar.cpp                        # 8层位chip条（阶段E）
+  # 8层位chip条（阶段E）
   # 地震层段选择器（分析模式）
   # 层段分析条窄画布折两行
   src/ui/releasepanel.cpp

@@ -75,15 +75,8 @@ add_library(paleo_ui STATIC
   src/ui/paleomainwindow_sources.cpp
   src/ui/paleostartupscreen.cpp
   src/ui/paleomainwindow_paleomaps.cpp
-  src/ui/pages/datalist_paleomaps.cpp
-  src/ui/pages/datalist_auxnav.cpp
-  src/ui/pages/datalist_importbuttons.cpp
   src/ui/pages/mappingeditbasis.cpp
   src/ui/pages/mappingbasemapselector.cpp
-  src/ui/pages/datagraphsceneitems.cpp
-  src/ui/pages/datagraphicons.cpp
-  src/ui/pages/datagraphpage.cpp
-  src/ui/pages/datagraphpanels.cpp
   # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-ui-notify.cmake）
   src/ui/notifications/errorhistorypanel.cpp       # 方向64：错误历史面板（过滤/复制/清空）
   src/ui/symbols/symbolpickerpanel.cpp             # 方向31：符号选择器面板（花纹/线型浏览 + 语义过滤）
@@ -138,24 +131,23 @@ add_library(paleo_ui STATIC
   src/ui/faciesdisplaycontrol.cpp
   src/ui/faciespinnedlevellist.cpp                 # 相类固定显示层级列表
   src/ui/faciespinmenu.cpp                         # 画布右键固定显示层级子菜单
-  src/ui/pages/datalist.cpp                        # W5 数据页·列表侧（胶水层）
-  src/ui/pages/datalistops.h                       # 数据页·辅助类型与持久化工具
-  src/ui/pages/datalist_table.cpp                  # 数据页·表格展现与行内动作
-  src/ui/pages/datalist_tree.cpp                   # 数据页·树形层级与分组
-  src/ui/pages/datalist_modelnav.cpp               # 数据页·井震分支读数据基座
-  src/ui/pages/datalist_select.cpp                 # 数据页·选中集管理与联动
-  src/ui/pages/datalist_filter.cpp                 # 数据页·多维组合过滤与搜索
+  # W5 数据页·列表侧（胶水层）
+  # 数据页·辅助类型与持久化工具
+  # 数据页·表格展现与行内动作
+  # 数据页·树形层级与分组
+  # 数据页·井震分支读数据基座
+  # 数据页·选中集管理与联动
+  # 数据页·多维组合过滤与搜索
   src/ui/dialogs/geologicalexportdialog.cpp
   src/ui/dialogs/dataexportdialog.cpp
-  src/ui/pages/datalist_batch.cpp                  # 数据页·批量操作与上下文菜单
-  src/ui/pages/datalist_indexops.cpp             # 数据页·索引级操作（数据对象重命名等，datalist 部分类拆分）
-  src/ui/pages/datalist_association.cpp
-  src/ui/pages/datalist_dnd.cpp                    # 数据页·拖拽与外部文件处理
-  src/ui/pages/datalist_undo.cpp                   # 数据页·撤销重做与治理对话框
-  src/ui/pages/entitypanel.cpp                     # W5 数据页·实体视图侧
-  src/ui/pages/entitypanel_crud.cpp                # D4.6 实体 CRUD
+  # 数据页·批量操作与上下文菜单
+  # 数据页·索引级操作（数据对象重命名等，datalist 部分类拆分）
+  # 数据页·拖拽与外部文件处理
+  # 数据页·撤销重做与治理对话框
+  # W5 数据页·实体视图侧
+  # D4.6 实体 CRUD
   src/ui/pages/wellsitingpanel.cpp                 # 方向34：布井辅助面板（验证页页签）
-  src/ui/pages/datapage.cpp                        # W5 DataPage 兼容薄壳
+  # W5 DataPage 兼容薄壳
   src/ui/pages/wellreadinesspanel.cpp               # 预测专项：测井批量准备检查面板
   src/ui/pages/predictpage.cpp                     # W5b ①智能预测
   src/ui/pages/predictpage_seismic.cpp             # 地震相 Slice|Interval 掩膜发布条

@@ -17,7 +17,7 @@ target_link_libraries(paleo_services PUBLIC paleo_services_toolresults)
 add_library(paleo_workflow_results STATIC
   src/workflow/chatresultstore.cpp src/workflow/chatresultstore_pages.cpp)
 target_link_libraries(paleo_workflow_results PUBLIC paleo_services_toolresults)
-target_link_libraries(paleo_workflow PUBLIC paleo_workflow_results)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_results)
 target_sources(paleo_ai PRIVATE
   src/ai/remotepredictrouter.cpp
   src/ai/remotepredictconfig.cpp
@@ -64,7 +64,7 @@ if(PALEO_HAVE_ORT)
 else()
   target_link_libraries(paleo_workflow_tile PUBLIC paleo_ai)
 endif()
-target_link_libraries(paleo_workflow PUBLIC paleo_workflow_tile)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_tile)
 add_paleo_test(tst_tracking_input LIBS paleo_app_agentproviders paleo_workflow Paleo::paleo_data_service)
 
 # 视图层：助手 dock + 配置对话框（方向62）+ 工具结果结构化视图（方向93）。

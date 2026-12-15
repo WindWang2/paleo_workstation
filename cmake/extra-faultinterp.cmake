@@ -16,7 +16,7 @@ target_link_libraries(paleo_store PUBLIC paleo_domain)
 # 依赖补充：SelectionContext 在 paleo_linkage（DAG 无环：workflow→linkage→services）；
 # QUndoStack 属 Qt6::Gui。
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
-target_link_libraries(paleo_workflow PUBLIC paleo_linkage Qt6::Gui)
+target_link_libraries(paleo_workflow INTERFACE paleo_linkage Qt6::Gui)
 
 # 断层管理面板 + 壳接线（视图层）
 # P2f：seismic UI 残留已迁 paleo_ui_seismic

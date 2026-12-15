@@ -21,7 +21,7 @@ target_sources(paleo_workflow_llmdiagnostics PRIVATE
 target_include_directories(paleo_workflow_llmdiagnostics PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # llmcredentialguard 在 paleo_ai；网络诊断用 Qt Network。禁止链回 paleo_workflow。
 target_link_libraries(paleo_workflow_llmdiagnostics PUBLIC paleo_ai Qt6::Core Qt6::Network)
-target_link_libraries(paleo_workflow PUBLIC paleo_workflow_llmdiagnostics)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_llmdiagnostics)
 # P2e：ai UI 源已迁 paleo_ui_ai
 
 # 诊断服务回归（QTcpServer 假服务器：目录/文本/流式/工具往返/取消/迟到/

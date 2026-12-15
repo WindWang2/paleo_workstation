@@ -28,7 +28,7 @@ target_link_libraries(paleo_io PRIVATE Paleo::paleo_data_service)
 
 target_sources(paleo_io PRIVATE src/io/areamodel.cpp src/io/areamodel_crs.cpp
   src/io/areamodel_import.cpp src/io/areamodel_log.cpp src/io/modelhorizonpreview.cpp src/io/areamodel_conventions.cpp)
-target_sources(paleo_services PRIVATE src/services/areawellchart.cpp)
+# P4c：well 源已迁 paleo_services_well
 target_sources(paleo_services PRIVATE src/services/areainventory.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/dataserviceimportwizard.cpp)
 target_link_libraries(paleo_ui PRIVATE Paleo::paleo_data_service)
@@ -76,7 +76,7 @@ target_sources(paleo_ui PRIVATE src/ui/pages/stratigraphypage_preview.cpp)
 # stratigraphyworkflow_preview 已随 E7 #1193 归 paleo_workflow_stratigraphy，不再 target_sources 进 paleo_workflow
 
 target_link_libraries(tst_seismic_index PRIVATE Paleo::paleo_data_service)
-target_sources(paleo_services PRIVATE src/services/projectdata_timedepth.cpp src/services/wellreadiness.cpp)
+target_sources(paleo_services PRIVATE src/services/projectdata_timedepth.cpp )
 
 # 地震层段体系（docs/STRATIGRAPHIC_SUBINTERVALS.md）：选择/分类值类型 + Data Service 适配
 target_sources(paleo_domain PRIVATE src/domain/stratigraphicunit.cpp)

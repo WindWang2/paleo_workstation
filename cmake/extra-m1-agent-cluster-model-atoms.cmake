@@ -1,13 +1,7 @@
 # 并行方向挂点：codex/paleo-m1-agent-cluster-model-atoms-20261201（M1 受管多曲线原生聚类模型拟合与应用原子）
 # well.cluster_model @ 1（工具 paleo.well_cluster）与只读工具 paleo.well_cluster_read。
 # 把既有 cluster::kmeans / 对角 GMM / predict 数值核接入生产 Agent；专属实现与测试在此登记。
-target_sources(paleo_services PRIVATE
-  src/services/wellclustercapabilityspec.cpp
-  src/services/wellclustercontract.cpp
-  src/services/wellclusterplan.cpp
-  src/services/wellclusterinputs.cpp
-  src/services/wellclustermodel.cpp
-  src/services/wellclusterresult.cpp)
+# P4c：well 源已迁 paleo_services_well
 target_sources(paleo_workflow PRIVATE
   src/workflow/wellclusteroperation.cpp)
 target_sources(paleo_ai PRIVATE src/ai/chat/wellclustertools.cpp)

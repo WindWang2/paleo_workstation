@@ -274,7 +274,6 @@ add_library(paleo_services STATIC
   src/services/algorithmcontract.cpp                # 参数校验与有效默认值
   src/services/algorithmportcontract.cpp            # 端口类型/基数/显式语义兼容
   src/services/capabilityspec.cpp                   # 能力目录（引用 AlgorithmSpec，不复制默认值）
-  src/services/welltracksource.cpp
   src/services/nativerunners.cpp                    # algo-atom：hztrack 等 services 侧 native 包装
   src/services/projectdata.cpp                      # 读侧门面（catalog.json + LayerManifest）
   # D1/D2 异步任务框架

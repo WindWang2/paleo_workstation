@@ -1,4 +1,4 @@
-target_sources(paleo_services PRIVATE src/services/analysisunitcontext.cpp src/services/wellpredictioninput.cpp)
+target_sources(paleo_services PRIVATE src/services/analysisunitcontext.cpp )
 target_sources(paleo_qgis PRIVATE src/qgis/unitraster.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 add_paleo_test(tst_analysisunitcontext LIBS paleo_services Paleo::paleo_data_service)

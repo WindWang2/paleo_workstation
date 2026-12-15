@@ -5,8 +5,7 @@ add_paleo_test(tst_wellfaciesinputplan LIBS paleo_services Paleo::paleo_data_ser
 add_paleo_test(tst_wellfaciesagent LIBS paleo_app Paleo::paleo_data_service)
 target_sources(paleo_ai PRIVATE src/ai/wellfaciesservice.cpp src/ai/wellfaciesservice_frozen.cpp src/ai/wellfacieskeystore.cpp)
 target_include_directories(paleo_ai PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_sources(paleo_services PRIVATE src/services/areawellmetadata.cpp src/services/wellfaciesinputplan.cpp src/services/wellfaciesinputplan_refs.cpp
-  src/services/wellfaciesinputstore.cpp src/services/wellfaciesinputinspection.cpp)
+# P4c：well 源已迁 paleo_services_well
 target_link_libraries(paleo_ai PUBLIC paleo_domain Qt6::Network)
 # The optional keychain support uses the application dependency prefix.
 find_package(Qt6Keychain CONFIG QUIET NO_DEFAULT_PATH

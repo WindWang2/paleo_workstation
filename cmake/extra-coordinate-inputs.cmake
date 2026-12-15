@@ -9,7 +9,6 @@ target_sources(paleo_qgis PRIVATE
 )
 target_sources(paleo_ui PRIVATE
   src/ui/paleomainwindow_coordinates.cpp
-  src/ui/datapreview/previewmapcoordinates.cpp
   src/ui/dialogs/provisionalregistrationdialog.cpp
 )
 add_paleo_test(tst_coordinateinputs LIBS paleo_ui)

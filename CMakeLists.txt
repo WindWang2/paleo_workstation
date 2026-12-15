@@ -69,6 +69,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-ui-ai.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-ui-data.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-ui-stratigraphy.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-ui-mapping.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-capability-host.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-well-facies.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-catalog-sqlite.cmake"

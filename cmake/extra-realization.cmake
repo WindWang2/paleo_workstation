@@ -12,7 +12,7 @@ target_sources(paleo_algorithms PRIVATE src/algorithms/ensemblestats.cpp)
 add_paleo_test(tst_ensemblestats LIBS paleo_algorithms)
 
 target_sources(paleo_workflow PRIVATE src/workflow/realizationworkflow.cpp)
-target_sources(paleo_ui PRIVATE src/ui/realization/realizationpanel.cpp)
+# P2j：mapping UI 源已迁 paleo_ui_mapping
 # 编排：成员栅格→集合登记→统计派生→两集合差值 + provenance 断言。
 add_paleo_test(tst_realizationworkflow LIBS paleo_workflow)
 # 面板：intent 信号参数/不重复发射、缺号/单成员诚实态、动画帧序。

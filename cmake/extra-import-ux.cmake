@@ -6,8 +6,7 @@ target_sources(paleo_services PRIVATE src/services/projectdatafactors.cpp)
 add_paleo_test(tst_import_performance LIBS paleo_workflow paleo_services paleo_io)
 # UI helpers registered here to avoid editing the shared module source table.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/ui/dialogs/folderconfirm_preview.cpp")
-  target_sources(paleo_ui PRIVATE src/ui/dialogs/folderconfirm_preview.cpp
-                                  src/ui/dialogs/folderconfirm_results.cpp)
+# P4b：源已迁出 paleo_ui
 endif()
 
 # Optional project setup, shared with ordinary imports.
@@ -29,7 +28,7 @@ target_sources(paleo_io_parse PRIVATE src/io/segytextheader.h src/io/segytexthea
 target_sources(paleo_io_parse PRIVATE src/io/welllayerintervals.h src/io/welllayerintervals.cpp)
 target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)
 target_sources(paleo_ui PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
-target_sources(paleo_ui PRIVATE src/ui/dialogs/importsourcedialog.cpp)
+target_sources(paleo_ui PRIVATE )
 target_sources(paleo_qgis PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)

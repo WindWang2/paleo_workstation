@@ -42,6 +42,34 @@ target_sources(paleo_ui_data PRIVATE
   src/ui/pages/entitypanel.h
 )
 
+
+# P4b：巨库吸干
+target_sources(paleo_ui_data PRIVATE
+  src/ui/dialogs/cataloghealthdialog.cpp
+  src/ui/dialogs/dataexportdialog.cpp
+  src/ui/dialogs/dataserviceimportwizard.cpp
+  src/ui/dialogs/folderconfirm.cpp
+  src/ui/dialogs/folderconfirm_preview.cpp
+  src/ui/dialogs/folderconfirm_results.cpp
+  src/ui/dialogs/importsourcedialog.cpp
+  src/ui/dialogs/storagegovernancedialog.cpp
+  src/ui/pages/dataops/dataopsquery.cpp
+  src/ui/pages/derivationgraph.cpp
+  src/ui/pages/wellattachmentpanel.cpp
+  src/ui/attributetablepanel.cpp
+)
+target_sources(paleo_ui_data PRIVATE
+  src/ui/dialogs/cataloghealthdialog.h
+  src/ui/dialogs/dataexportdialog.h
+  src/ui/dialogs/dataserviceimportwizard.h
+  src/ui/dialogs/folderconfirm.h
+  src/ui/dialogs/importsourcedialog.h
+  src/ui/dialogs/storagegovernancedialog.h
+  src/ui/pages/dataops/dataopsquery.h
+  src/ui/pages/derivationgraph.h
+  src/ui/pages/wellattachmentpanel.h
+  src/ui/attributetablepanel.h
+)
 target_include_directories(paleo_ui_data PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_data

@@ -30,26 +30,24 @@ add_library(paleo_workflow STATIC
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
   src/workflow/evidencerecord.cpp                 # 证据链组装（facies-ux 5）
-  src/workflow/wellpredictionservice.cpp
   src/workflow/workflows.cpp
-  src/workflow/constraintimport.cpp                 # WS-C：约束 SHP 角色化导入（方向/打断）
-  src/workflow/validationworkflow.cpp                # 方向20 轮4：④验证（按类边界析出）
-  src/workflow/compositionworkflow.cpp               # 方向20 轮4：③综合编图（按类边界析出）
-  src/workflow/predictionworkflow.cpp              # 方向20 轮4：①智能预测（按类边界析出）
-  src/workflow/constraintworkflow.cpp              # 方向20 轮4：②约束与单因素（按类边界析出）
-  src/workflow/constraintworkflow_batch.cpp        # #989：批量通知延迟/失败清空
-  src/workflow/constraintwellfactors.cpp
-  src/workflow/constraintfactorjobs_factor.cpp     # 方向57：基础因子生成族（idw/isopach/welldist/structural/surfer）
-  src/workflow/constraintfactorjobs_localdirection.cpp # 方向57：局部方向族三段式
-  src/workflow/constraintfactorjobs_geostat.cpp    # 方向57：克里金/SGS 族三段式
-  src/workflow/constraintfactorjobs_contours.cpp   # 方向57：分析等值线族 + 制图工作场
-  src/workflow/constraintfactorjobs_interpretive.cpp # 方向57：解释性等值线族三段式
-  src/workflow/mapexport.cpp                       # 层位图 PDF 导出
-  src/workflow/layouttemplatelibrary.cpp            # 版式模板库编排（qpt→catalog 版本 + 库表）
-  src/workflow/horizonbatchexport.cpp               # 按层位组批量出图（快照换图+登记 OUTPUT）
-  src/workflow/mapbook.cpp                         # 地图册：AOI 格序列 + 模板变量（纯编排）
-  src/workflow/mapbookqueue.cpp                    # 地图册：批量导出队列（任务服务 + 逐版记账）
-  src/workflow/mapversioncontroller.cpp            # 保存版本/发布编排
+  # WS-C：约束 SHP 角色化导入（方向/打断）
+  # 方向20 轮4：④验证（按类边界析出）
+  # 方向20 轮4：③综合编图（按类边界析出）
+  # 方向20 轮4：①智能预测（按类边界析出）
+  # 方向20 轮4：②约束与单因素（按类边界析出）
+  # #989：批量通知延迟/失败清空
+  # 方向57：基础因子生成族（idw/isopach/welldist/structural/surfer）
+  # 方向57：局部方向族三段式
+  # 方向57：克里金/SGS 族三段式
+  # 方向57：分析等值线族 + 制图工作场
+  # 方向57：解释性等值线族三段式
+  # 层位图 PDF 导出
+  # 版式模板库编排（qpt→catalog 版本 + 库表）
+  # 按层位组批量出图（快照换图+登记 OUTPUT）
+  # 地图册：AOI 格序列 + 模板变量（纯编排）
+  # 地图册：批量导出队列（任务服务 + 逐版记账）
+  # 保存版本/发布编排
   src/workflow/derivedassets.cpp                   # 派生产物 + DERIVED 版本登记
   src/workflow/algorithmpublish.cpp                # algo-atom P1：publishArtifacts 统一发布面
   src/workflow/atomicjob.cpp                       # algo-atom：Processing run+publish 薄助手
@@ -65,7 +63,7 @@ add_library(paleo_workflow STATIC
   src/workflow/storagegovernancecontroller.cpp
   src/workflow/assetassociation.cpp
   src/workflow/assetops.cpp                        # 方向30：版本回滚/对比 + 物理清理 + 未决归位
-  src/workflow/boundaryeditrules.cpp               # 方向39：相界类型编辑规则（赋类/带域/开放端）
+  # 方向39：相界类型编辑规则（赋类/带域/开放端）
   src/workflow/wellattachmentops.cpp               # 方向79：井附件锚深后补编辑编排（校验/列表面）
 )
 target_link_libraries(paleo_workflow PUBLIC paleo_deps paleo_qgis paleo_store paleo_io paleo_services paleo_domain paleo_ai)

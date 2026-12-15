@@ -1,7 +1,7 @@
 // 层：组装根
 #include "agentnavigationwiring.h"
 #include "appcontext.h"
-#include "../ui/paleomainwindow.h"
+#include "../ui/paleomainwindow_fwd.h"
 #include "../qgis/agentmapnavigation.h"
 #include "../ui/agentnavigationadapter.h"
 #include "../workflow/agentnavigation.h"

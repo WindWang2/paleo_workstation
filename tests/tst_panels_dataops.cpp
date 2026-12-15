@@ -47,7 +47,7 @@
 #include "../src/ui/dialogs/folderconfirm.h"
 #include "../src/workflow/folderimport.h"
 #include "../src/ui/pages/pagepanels.h"
-#include "../src/ui/paleomainwindow.h"
+#include "../src/ui/paleomainwindow_fwd.h"
 #include "../src/workflow/workflows.h"
 #include "uipolish_capture.h"
 #include "../src/qgis/qgislayerservice.h"

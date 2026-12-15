@@ -42,7 +42,7 @@ target_sources(paleo_ui_data PRIVATE
   src/ui/pages/entitypanel.h
 )
 
-target_include_directories(paleo_ui_data PUBLIC ${CMAKE_SOURCE_DIR}/src))
+target_include_directories(paleo_ui_data PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_data
   PUBLIC

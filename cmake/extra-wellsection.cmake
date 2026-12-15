@@ -16,9 +16,7 @@ target_link_libraries(paleo_store PUBLIC paleo_domain)
 # 共享 internal.h——零改动拆分）。
 # E8-1：wellsectionstyle/scene*/panel*/dialogs/fencewidget → paleo_ui_wellsection
 # （cmake/extra-ui-wellsection.cmake）；壳侧主窗粘合仍留 paleo_ui。
-target_sources(paleo_ui PRIVATE
-  src/ui/paleomainwindow_wellsection.cpp)
-
+# P2g：wellsection UI 残留已迁 paleo_ui_wellsection
 # E8-2 先行：纯渲染核测例瘦链到子库（经 PUBLIC 可解析 Theme/Icons/Notify/Patterns）。
 # C3 wellsection 测例瘦链：tst_wellsection_ui 直接 include 的 ui 头仅 wellsection 子库
 # （fence/dialogs/panel/scene/style）+ paleotheme（paleo_ui_theme）；qgis/wellsectionmapband

@@ -52,6 +52,15 @@ target_sources(paleo_ui_wellsection PRIVATE
   src/ui/wellsection/wellsectiondialogs.h
 )
 
+
+# P2g：从 paleo_ui 吸干的 wellsection agent adapter + 壳粘合
+target_sources(paleo_ui_wellsection PRIVATE
+  src/ui/agentwellsectiondisplayadapter.cpp
+  src/ui/agentwellsectiondisplayadapter.h
+  src/ui/agentwellsectiondisplayadapter_ops.cpp
+  src/ui/paleomainwindow_agent_wellsectiondisplay.cpp
+  src/ui/paleomainwindow_wellsection.cpp
+)
 target_include_directories(paleo_ui_wellsection PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 链接：公共小件（E8-0b）+ 下层功能层。禁止链回 paleo_ui（防环）。

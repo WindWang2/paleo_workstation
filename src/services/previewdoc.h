@@ -171,17 +171,8 @@ class PreviewDocService : public QObject
     // 读整份 GeoJSON（要素表预览的消费形态：属性键集合由视图自己归并）。
     static bool geoJsonDocumentAt(const QString &absPath, QJsonDocument *out,
                                   QString *error = nullptr);
-    // F3（goal/perf-systematize 簇2）：属性面板统计出口——bounds + 要素计数
-    // + 属性键集合，两遍流式增量扫描（io/streaming：无 DOM、不整读、内存
-    // 平坦）。属性键为排序去重集合（确定性）。bounds 缺坐标只置
-    // hasBounds=false 不算失败（与旧视图口径一致）。
-    struct GeoJsonSummary
-    {
-        bool hasBounds = false;
-        double bounds[4] = {0, 0, 0, 0}; // [minX, minY, maxX, maxY]
-        qint64 featureCount = 0;
-        QStringList propKeys; // 排序去重
-    };
+    // F3：GeoJsonSummary 定义见 previewdoc_types.h（P1e）。
+    using GeoJsonSummary = ::GeoJsonSummary;
     static bool geoJsonSummaryAt(const QString &absPath, GeoJsonSummary *out,
                                  QString *error = nullptr);
     // 仿射预览：src 四角经 params（tx/ty/sx/sy/rotDeg）变换后的包围盒。
@@ -201,7 +192,8 @@ class PreviewDocService : public QObject
     // 传入，不是模型可设参数）：普通 UI 缺省 MarkDownstreamStale（失配时
     // 下游 DERIVED 如实标过时，既有行为）；Agent 只读导航传 ReportOnly
     //（仅回报失败，不写 Catalog）。
-    enum class ShaGatePolicy { MarkDownstreamStale, ReportOnly };
+    // ShaGatePolicy 定义见 previewdoc_types.h（P1e）。
+    using ShaGatePolicy = ::ShaGatePolicy;
     // 非托管版本带 sha256 时先验后发；会话内每 (asset,version,指纹) 只验
     // 一次（I4 起版本精确——旧版本/另一指纹的晚成功不得给新版本授予通过
     // 证明）；resetSha 供「重新定位文件」后重验。失配时按 policy 处理。
@@ -226,20 +218,9 @@ class PreviewDocService : public QObject
     // ---- 外委工作簿预览（io/outsourceworkbook 的视图侧出口）----
     // 方向59 头文件卫生：WorkbookReadResult 是 io 类型不出闸——镜像为
     // 纯 Qt 结构，字段语义与 io/outsourceworkbook.h 一致。
-    struct WorkbookSheetPreview
-    {
-        QString name;
-        QStringList headers;         // 首个非空行（表头）
-        QVector<QStringList> rows;   // 表头之后的数据行（每行长度可与 headers 不齐）
-    };
-    struct WorkbookPreview
-    {
-        bool ok = false;
-        QString error;               // 文件级失败原因
-        QString format;              // "spreadsheetml" | "xlsx" | "xml"
-        QVector<WorkbookSheetPreview> sheets;
-        QStringList issues;          // 文件级 issues
-    };
+    // Workbook*Preview 定义见 previewdoc_types.h（P1e）。
+    using WorkbookSheetPreview = ::WorkbookSheetPreview;
+    using WorkbookPreview = ::WorkbookPreview;
     // Returns false only for sources outside an open Data_service area model.
     // Explicit model identity, independent of source existence and global aliases.
     static bool areaPreviewSource(const QString &project, qlonglong source,

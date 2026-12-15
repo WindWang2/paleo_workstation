@@ -5,6 +5,7 @@
 
 #include <QString>
 #include <QVector>
+#include <QStringList>
 
 struct AreaPlanarRange
 {
@@ -32,5 +33,34 @@ struct SurveyLinePreview
     double firstTimeMs = 0, sampleIntervalMs = 0;
     QVector<float> amplitudes;
     QString title;   // 如「INLINE 3200 时间剖面」
+};
+
+
+// PreviewDocService 公开值类型（原嵌套于类内；模块化 P1e 外提）。
+// 类内保留 using 别名，既有 PreviewDocService::GeoJsonSummary 等写法继续可编译。
+
+struct GeoJsonSummary
+{
+    bool hasBounds = false;
+    double bounds[4] = {0, 0, 0, 0}; // [minX, minY, maxX, maxY]
+    qint64 featureCount = 0;
+    QStringList propKeys; // 排序去重
+};
+
+enum class ShaGatePolicy { MarkDownstreamStale, ReportOnly };
+
+struct WorkbookSheetPreview
+{
+    QString name;
+    QStringList headers;         // 首个非空行（表头）
+    QVector<QStringList> rows;   // 表头之后的数据行（每行长度可与 headers 不齐）
+};
+struct WorkbookPreview
+{
+    bool ok = false;
+    QString error;               // 文件级失败原因
+    QString format;              // "spreadsheetml" | "xlsx" | "xml"
+    QVector<WorkbookSheetPreview> sheets;
+    QStringList issues;          // 文件级 issues
 };
 

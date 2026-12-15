@@ -1,7 +1,7 @@
 // 层：组装根
 #include "agentwellsectiondisplaywiring.h"
 #include "../ui/agentwellsectiondisplayadapter.h"
-#include "../ui/paleomainwindow.h"
+#include "../ui/paleomainwindow_fwd.h"
 #include "../workflow/agentwellsectiondisplay.h"
 #include "../workflow/aichattoolrunner.h"
 

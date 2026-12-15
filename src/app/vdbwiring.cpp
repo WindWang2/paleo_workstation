@@ -9,7 +9,7 @@
 #include "../services/vdbengine.h"
 #include "../services/vdbsettings.h"
 #include "../services/vdbtransferstore.h"
-#include "../ui/paleomainwindow.h"
+#include "../ui/paleomainwindow_fwd.h"
 #include "../workflow/vdbexchangeworkflow.h"
 
 // app/vdbwiring.cpp — VDB 数据交换的装配（设计 §4.7）。引擎、传输记录存储、编排都是 AppContext

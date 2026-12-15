@@ -1,6 +1,11 @@
 build/
 # build-*/：实验构建目录（build-asan/build-unity 等，devex sanitizer/unity 档）
 build-*/
+# 统一构建预设的构建树与本地文件（与 .gitignore 同步）
+.build/
+out/
+CMakeUserPresets.json
+compile_commands.json
 vendor/onnxruntime
 vendor/prefix
 vendor/build

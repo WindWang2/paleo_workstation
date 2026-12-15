@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.28)
+# 可选编译缓存 launcher（ccache/sccache）必须在 project() 之前生效。
+include("${CMAKE_SOURCE_DIR}/cmake/paleo-compiler-launcher.cmake")
 project(paleo_workbench C CXX)
 
 set(CMAKE_CXX_STANDARD 20) # QGIS 4.2 headers require C++20 (defaulted operator==)
@@ -181,3 +183,6 @@ foreach(_f IN LISTS _paleo_extra_manifest)
 endforeach()
 
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-test-labels.cmake")
+
+# compile_commands.json 同步到源码根供 clangd 索引（须在全部目标定义之后）。
+include("${CMAKE_SOURCE_DIR}/cmake/paleo-compile-commands-sync.cmake")

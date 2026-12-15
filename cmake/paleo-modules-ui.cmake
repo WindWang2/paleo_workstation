@@ -90,7 +90,6 @@ add_library(paleo_ui STATIC
   src/ui/pages/mappingworkbenchpage.cpp
   src/ui/pages/mappingworkbenchpage_flow.cpp
   src/ui/pages/mappingworkbenchpage_cluster.cpp
-  src/ui/dialogs/seismicclusterinterpretation.cpp
   src/ui/pages/mappingworkbenchpage_references.cpp
   src/ui/pages/mappingworkbenchpage_schema.cpp
   src/ui/pages/mappingtaskguide.cpp
@@ -121,7 +120,7 @@ add_library(paleo_ui STATIC
   src/ui/paleomainwindow_status.cpp              # 状态栏族（方向83）
   src/ui/paleomainwindow_errorhub.cpp            # 错误呈现域（方向64/83）
   src/ui/paleomainwindow_ribbon.cpp              # ribbon 骨架与面板菜单（方向83）
-  src/ui/paleomainwindow_seismic.cpp             # 地震体→停靠面板同步（file-budget 拆分）
+  # 地震体→停靠面板同步（file-budget 拆分）
   src/ui/paleomainwindow_shortcuts.cpp           # 页快捷键注册（方向63/83）
   src/ui/paleomainwindow_pages.cpp               # 页切换域（方向83）
   src/ui/paleomainwindow_project.cpp             # 工程打开/导入编排入口（方向83）

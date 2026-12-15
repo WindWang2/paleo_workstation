@@ -89,6 +89,23 @@ target_sources(paleo_ui_seismic PRIVATE
   src/ui/seismicsection/timedepthalignmentdialog.h
 )
 
+
+# P2f：从 paleo_ui 吸干的 seismic/fault/agent adapter + 壳粘合
+target_sources(paleo_ui_seismic PRIVATE
+  src/ui/agentseismic3ddisplayadapter.cpp
+  src/ui/agentseismic3ddisplayadapter.h
+  src/ui/agentseismic3ddisplayadapter_apply.cpp
+  src/ui/agentseismicdisplayadapter.cpp
+  src/ui/dialogs/seismicclusterinterpretation.cpp
+  src/ui/faults/faultmanagerpanel.cpp
+  src/ui/paleomainwindow_agent_seismic3ddisplay.cpp
+  src/ui/paleomainwindow_agent_seismicdisplay.cpp
+  src/ui/paleomainwindow_faults.cpp
+  src/ui/paleomainwindow_seismic.cpp
+  src/ui/agentseismicdisplayadapter.h
+  src/ui/dialogs/seismicclusterinterpretation.h
+  src/ui/faults/faultmanagerpanel.h
+)
 target_include_directories(paleo_ui_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 链接：对上游客体能 PRIVATE 尽量 PRIVATE；公共头若泄漏类型则 PUBLIC。

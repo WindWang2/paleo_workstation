@@ -18,10 +18,7 @@ target_link_libraries(paleo_store PUBLIC paleo_domain)
 target_link_libraries(paleo_workflow PUBLIC paleo_linkage Qt6::Gui)
 
 # 断层管理面板 + 壳接线（视图层）
-target_sources(paleo_ui PRIVATE
-  src/ui/faults/faultmanagerpanel.cpp
-  src/ui/paleomainwindow_faults.cpp)
-
+# P2f：seismic UI 残留已迁 paleo_ui_seismic
 # ---- 测试 ----
 
 # 模型：实体/棒/切割 CRUD、命名去重、JSON 往返、同断层多层位切割独立存取

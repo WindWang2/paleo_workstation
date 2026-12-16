@@ -110,7 +110,8 @@ add_library(paleo_store STATIC
 target_link_libraries(paleo_store PUBLIC paleo_deps paleo_domain)
 
 # ---- QGIS 封装层 ----
-add_library(paleo_qgis STATIC
+add_library(paleo_qgis_map STATIC
+  # P7：map/core；edit/layout 见 extra-qgis-*.cmake
   src/qgis/paleomapfacies.cpp
   src/qgis/provisionalvector.cpp
   src/qgis/paleomapsource.cpp
@@ -127,10 +128,10 @@ add_library(paleo_qgis STATIC
   src/qgis/onlinebasemap.cpp
   src/qgis/basemaplayer.cpp
   src/qgis/qgislayerservice.cpp
+  src/qgis/layereditrollback.h  # P7：map<-edit 窄回滚接口，打断环
+  src/qgis/samplepointstyle.h  # P7：井点标注属 map
   src/qgis/qgislayerservice_presentation.cpp
   src/qgis/qgiscanvascontroller.cpp
-  src/qgis/qgiseditingservice.cpp
-  src/qgis/qgisconstrainteditsession.cpp
   src/qgis/qgisprocessingservice.cpp
   src/qgis/qgisstyleservice.cpp
   src/qgis/seismicclusterstyle.cpp
@@ -139,16 +140,8 @@ add_library(paleo_qgis STATIC
   src/qgis/seismicpatchassignment.cpp
   src/qgis/geopatterns.cpp                           # 方向31：地质符号语义注册表（花纹/线型词表 + 符号构造）
   src/qgis/semanticlegend.cpp                        # 方向31：语义图例自动生成（渲染器类目→swatch+词面，增删/renderer 联动）
-  src/qgis/qgislayoutservice.cpp
-  src/qgis/geologicalmaplayout.cpp
   src/qgis/dataexportwriter.cpp
-  src/qgis/layoutexport.cpp                         # 层位图/设计器导出核心（QgsLayoutExporter 封装）
-  src/qgis/standardelements.cpp                     # 标准图件元素工厂 + 三类内置内容模板骨架（方向 25）
-  src/qgis/mapbooklayout.cpp                        # 地图册：逐格/蒙太奇/索引页版面构建 + 落盘回读校验
   src/qgis/manifestprojection.cpp
-  src/qgis/faciespartitioneditor.cpp
-  src/qgis/faciesmapboundary.cpp
-  src/qgis/faciespartitiontool.cpp
   src/qgis/factorstylewriter.cpp                    # m2(B)：单因素色带 .qml 落盘
   src/qgis/factorcontour.cpp                        # m2(B)：等值线 GDAL C API
   src/qgis/qgislayerprofile.cpp                     # 页面档案：QgsMapThemeCollection 封装 + 组档案表
@@ -168,10 +161,14 @@ add_library(paleo_qgis STATIC
   src/qgis/collapsiblegroup.cpp                     # 可折叠分组封装（ui 不直连 QgsCollapsibleGroupBox）
   src/qgis/geostatrasterio.cpp                      # algo-atom P2：geostat 适配器 CRS 句柄 + Float32 写口
 )
-target_link_libraries(paleo_qgis PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_io paleo_services) # #483 qgislayerservice→ErrorHub
+target_link_libraries(paleo_qgis_map PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_io paleo_services)
+
+# P7：兼容旧链接名的 INTERFACE 伞
+add_library(paleo_qgis INTERFACE)
+target_link_libraries(paleo_qgis INTERFACE paleo_qgis_map) # #483 qgislayerservice→ErrorHub
 if(WIN32)
   # #872 看门狗：EnumProcessModules/GetModuleInformation（PSAPI_VERSION=1 时不在 kernel32）。
-  target_link_libraries(paleo_qgis PRIVATE psapi)
+  target_link_libraries(paleo_qgis_map PRIVATE psapi)
 endif()
 
 # QGIS 4.2.2 original attribute table dialog, embedded with a small app host.

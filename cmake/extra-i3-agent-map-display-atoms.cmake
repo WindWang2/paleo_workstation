@@ -3,7 +3,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/mapdisplaytools.cpp)
 # P3e：capability 源已迁 paleo_workflow_capability
-target_sources(paleo_qgis PRIVATE
+target_sources(paleo_qgis_map PRIVATE
   src/qgis/agentmapdisplayadapter.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentmapdisplaywiring.cpp)

@@ -108,6 +108,8 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-io-boundary.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-mamcl.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-mapping.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-qgis-edit.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-qgis-layout.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-p5-mapbook-delivery.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-p2-seismic-cache.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-petrophys.cmake"

@@ -17,7 +17,7 @@ target_sources(paleo_domain PRIVATE
 add_paleo_test(tst_singlefactor_constraintreceipts LIBS paleo_workflow paleo_algorithms paleo_ui_deps)
 
 # P1-C：约束库 CRS 契约（画布 → 本地工程网格显式变换；无 SRS 库层补 CRS）。
-target_sources(paleo_qgis PRIVATE
+target_sources(paleo_qgis_map PRIVATE
   src/qgis/constraintcrs.cpp)
 add_paleo_test(tst_singlefactor_constraintcrs LIBS paleo_ui)
 

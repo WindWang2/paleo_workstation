@@ -10,7 +10,7 @@ set(PDS_SEISMIC_INCLUDE_DIR "${CMAKE_SOURCE_DIR}/vendor/sbm/src" CACHE PATH "" F
 add_subdirectory(vendor/Data_service EXCLUDE_FROM_ALL)
 
 target_link_libraries(paleo_store PRIVATE Paleo::paleo_data_service)
-target_link_libraries(paleo_qgis PRIVATE Paleo::paleo_data_service)
+target_link_libraries(paleo_qgis_map PRIVATE Paleo::paleo_data_service)
 target_sources(paleo_store PRIVATE src/catalog/areawellprojection.cpp src/catalog/areasourceprojection.cpp
   src/catalog/externalsourceverification.cpp src/catalog/wellavailability.cpp)
 add_paleo_test(tst_dataservice LIBS paleo_store paleo_io Paleo::paleo_data_service)

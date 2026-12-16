@@ -1,10 +1,11 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "pages/datapage.h"
 #include "pages/datalist.h"
 #include "notifications/paleonotify.h"
 #include "dialogs/importsourcedialog.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/mappinghorizons.h"
 #include "../linkage/selectioncontext.h"
 

@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_constraint — 约束与单因素页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "../linkage/unitselectionbridge.h"
 #include "../linkage/selectioncontext.h"
 
@@ -17,7 +18,7 @@
 #include "../workflow/mappingworkbench.h"
 #include "pages/mappingworkbenchpage.h"
 #include "../services/paleotaskservice.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../catalog/realizationset.h"
 #include "../workflow/realizationworkflow.h"
 #include "realization/realizationpanel.h"

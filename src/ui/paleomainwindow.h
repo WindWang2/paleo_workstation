@@ -12,7 +12,8 @@
 #include <memory> // #558：run 状态 unique_ptr 成员（完整类型在 paleomainwindow_runners.h）
 
 #include "../domain/importrows.h"   // FolderPreviewRow / FolderRowResult（T22 静态面，W2 下沉 domain）
-#include "notifications/paleonotify.h" // #282 maybeSaveProject 询问三选一（SaveChoice）
+#include "notifications/paleonotify.h"
+#include "paleodockwidget.h" // #282 maybeSaveProject 询问三选一（SaveChoice）
 #include "../qgis/commandlocatorentry.h"   // Ctrl+K 命令过滤器数据行（无 QGIS 依赖）
 #include "../services/seismictaskservice.h" // m_seismicTaskSvc 的完整类型（非拥有指针）
 
@@ -67,39 +68,6 @@ namespace paleo::fault {
 class FaultInterpretationController;
 class FaultManagerPanel;
 }
-
-class PaleoDockWidget : public QDockWidget
-{
-  Q_OBJECT
-public:
-  using QDockWidget::QDockWidget;
-
-  bool userWantsVisible() const { return m_userWantsVisible; }
-  void setUserWantsVisible(bool v) { m_userWantsVisible = v; }
-
-  void setProgrammaticVisible(bool v)
-  {
-    m_programmatic = true;
-    setVisible(v);
-    m_programmatic = false;
-  }
-
-  void setVisible(bool visible) override
-  {
-    if (!m_programmatic && m_userWantsVisible != visible) {
-      m_userWantsVisible = visible;
-      emit userVisibilityChanged(visible);
-    }
-    QDockWidget::setVisible(visible);
-  }
-
-signals:
-  void userVisibilityChanged(bool visible);
-
-private:
-  bool m_programmatic = false;
-  bool m_userWantsVisible = true;
-};
 
 class StratigraphyWorkflow;
 class StratigraphyPage;

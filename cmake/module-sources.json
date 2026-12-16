@@ -1253,6 +1253,7 @@
         "src/ui/help/whatsthiscatalog.h",
         "src/ui/paleodockmanager.cpp",
         "src/ui/paleodockmanager.h",
+        "src/ui/paleodockwidget.h",
         "src/ui/paleoemptystate.cpp",
         "src/ui/paleoemptystate.h",
         "src/ui/uipanelfactory.cpp",
@@ -1336,6 +1337,7 @@
       "links": [
         "Qt6::Widgets",
         "paleo_domain",
+        "paleo_qgis_attribute_table",
         "paleo_services",
         "paleo_store",
         "paleo_ui_deps",

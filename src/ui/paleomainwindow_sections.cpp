@@ -1,6 +1,7 @@
 // 层：视图
 // 剖面路径橡皮筋描边走主题 primary（interactionhighlight.h）。
 #include "linkage/seismicmaplink.h"
+#include "../services/previewdoc.h"
 #include "paleomainwindow_internal.h" // setSectionLinkVolume 定义
 #include "linkage/selectioncontext.h"
 #include "paleoicons.h"

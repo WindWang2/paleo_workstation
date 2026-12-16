@@ -2,7 +2,7 @@
 // workflow/capabilityrecovery_commit.cpp — 只用同 Catalog 的 SQL 提交证据修复控制状态。
 #include "capabilityrecovery_internal.h"
 #include "capabilitypublication_internal.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include <QJsonDocument>
 namespace paleo::capability {
 OperationLog::Record CapabilityRecovery::reconcile(const RecoveryHost &h,OperationLog::Record r) {

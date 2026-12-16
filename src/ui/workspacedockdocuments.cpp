@@ -2,6 +2,7 @@
 #include "workspacedockdocuments.h"
 
 #include "paleomainwindow_fwd.h"
+#include "paleodockwidget.h"
 #include "workspacefocus.h"
 #include <QAction>
 #include <QApplication>

@@ -1,11 +1,12 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "paleotheme.h"
 #include "common/screenfit.h"
 #include "workflow/documentsession.h"
 #include "workflow/sectionworkbench.h"
 #include "seismicsection/timedepthalignmentdialog.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "services/paleotaskservice.h"
 
 #include "services/timedepthalignment.h"

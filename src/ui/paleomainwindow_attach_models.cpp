@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_models — 属性建模/相图/时深转换接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "paleomainwindow_runners.h" // #558：PropModel/FaciesMapping RunState（runner/job/computed 完整类型）
 
 #include "../qgis/qgiscanvascontroller.h"

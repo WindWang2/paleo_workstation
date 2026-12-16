@@ -25,6 +25,7 @@ target_sources(paleo_ui_common PRIVATE
   src/ui/edittools/undogrouprouter.h
   src/ui/help/whatsthiscatalog.h
   src/ui/paleodockmanager.h
+  src/ui/paleodockwidget.h
   src/ui/paleoemptystate.h
   src/ui/webviewpanel.h
   src/ui/workspacedockdocuments.h

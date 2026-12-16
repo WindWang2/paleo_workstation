@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/rasteralgebra.h"
 
@@ -175,5 +176,5 @@ void TestRasterAlgebra::inPlaceAliases()
   QCOMPARE(a[0], 10.0f);
 }
 
-QTEST_MAIN(TestRasterAlgebra)
+PALEO_QTEST_MAIN(TestRasterAlgebra)
 #include "tst_rasteralgebra.moc"

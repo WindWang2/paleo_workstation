@@ -4,7 +4,7 @@
 #include <QVector>
 #include <QWidget>
 #include "../../catalog/catalogquery.h" // #977：看板只读目录查询
-#include "../../services/previewdoc_api.h" // AreaPlanarRanges（值类型门面）
+#include "../../services/previewdoc.h" // AreaPlanarRanges（值类型门面）
 class QGridLayout;
 class QVBoxLayout;
 class QScrollArea;

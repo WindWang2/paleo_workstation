@@ -1,6 +1,6 @@
 // 层：功能
 #include "analysisresultsync.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "services/projectdata.h"
 #include "services/stratigraphicsubintervals.h"
 #include "services/subintervalfactors.h"

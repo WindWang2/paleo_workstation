@@ -9,7 +9,7 @@
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/singlefactor/sgsbarrier.cpp)
 
-target_sources(paleo_qgis_map PRIVATE
+target_sources(paleo_qgis PRIVATE
   src/qgis/geostatcovariatesampler.cpp)
 
 # tst_geostat_barrier_partition 已并入 #980 第六批 tst_geostat_algorithms_batch

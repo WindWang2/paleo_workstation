@@ -3,7 +3,7 @@
 #include "evidencerecord.h"
 #include "workflows_internal.h"
 
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/singlefactorrequest.h"  // 制图工作场不进融合/分相
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/qgislayerservice.h"

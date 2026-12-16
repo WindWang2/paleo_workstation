@@ -10,7 +10,7 @@
 #include "../linkage/selectioncontext.h"
 #include "../metadata/mapversionstore.h"
 #include "../services/projectdata.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../workflow/mappingworkflow.h"
 #include "../workflow/mappingworkbench.h"
 #include "../workflow/mapexport.h"

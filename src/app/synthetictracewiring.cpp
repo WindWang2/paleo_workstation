@@ -2,7 +2,7 @@
 // app/synthetictracewiring.cpp — 见 synthetictracewiring.h。
 #include "synthetictracewiring.h"
 
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "services/synthetictracecapabilityspec.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/documentsession.h"

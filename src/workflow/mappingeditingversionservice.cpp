@@ -4,6 +4,7 @@
 // 本 TU 不直接出现宿主地图 API 符号。
 #include "mappingeditingversionservice.h"
 
+#include "../catalog/datacatalog.h"
 #include "../metadata/editsavejournal.h"
 
 #include <QScopeGuard>

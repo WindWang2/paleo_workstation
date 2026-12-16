@@ -1,6 +1,6 @@
 // 层：功能
 #include "faciesclassify.h"
-#include "../catalog/datacatalog_write.h"
+#include "catalog/datacatalog.h"
 #include "metadata/paleoprojectstore.h"
 #include "qgis/qgislayerservice.h"
 #include "services/faciesclassificationservice.h"

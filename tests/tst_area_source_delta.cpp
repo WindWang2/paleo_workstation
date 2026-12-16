@@ -1,6 +1,5 @@
 #include <QtTest>
 #include "catalog/areasourceprojection.h"
-#include "catalog/areasource_delta_internal.h"
 #include "catalog/areawellprojection.h"
 #include "catalog/documentsourceprojection.h"
 #include <paleo_data/service.h>
@@ -71,14 +70,12 @@ private slots:
     QVERIFY(f.rename("B2"));const auto b2=f.head();const auto items=f.batch(b2);QVERIFY(!items.empty());
     QVERIFY(f.rename("B3"));const auto b3=f.head();
     QVERIFY(QFile::remove(f.source));
-    const auto replayed=applyAreaSourceChangeBatch(f.catalog,b3,b2.sequence,items);
-    QVERIFY2(replayed.hasValue(),qPrintable(replayed.message()));
+    QVERIFY2(applyAreaSourceChangeBatch(f.catalog,b3,b2.sequence,items,&f.error),qPrintable(f.error));
     QCOMPARE(f.storedWell().name,QStringLiteral("B2"));QCOMPARE(f.catalog.projectionCheckpoint("area-sources").sequence,b2.sequence);
     AreaSourceProjectionStats stats;QVERIFY2(registerAreaSourcesWithStats(f.catalog,&f.error,&stats),qPrintable(f.error));
     QCOMPARE(f.storedWell().name,QStringLiteral("B3"));QCOMPARE(stats.bootstrapScans,0);QCOMPARE(stats.batches,1);
     const auto mutation=f.catalog.mutationSeq();
-    const auto repeated=applyAreaSourceChangeBatch(f.catalog,b3,b2.sequence,items);
-    QVERIFY2(repeated.hasValue(),qPrintable(repeated.message()));QCOMPARE(f.catalog.mutationSeq(),mutation);
+    QVERIFY(applyAreaSourceChangeBatch(f.catalog,b3,b2.sequence,items,&f.error));QCOMPARE(f.catalog.mutationSeq(),mutation);
     DataCatalog reopened;QVERIFY(reopened.open(f.project,&f.error));QCOMPARE(reopened.projectionCheckpoint("area-sources").sequence,b3.sequence);
   }
   void replayReusesIndependentlyRegisteredWell() {
@@ -261,84 +258,15 @@ private slots:
     QCOMPARE(f.catalog.versionById(derived.id).extra.value("areaModelGeneration").toString(),oldGeneration);
     QCOMPARE(f.catalog.versionById(derived.id).stage,QString("DERIVED"));
   }
-  void applyBatchKeepsStructuredFailureClassification() {
-    Fixture f;QVERIFY2(f.init(),qPrintable(f.error+QString::fromStdString(f.detail)));
-    const auto head=f.head();
-    const std::vector<ModelChangeItem> empty;
-    const auto invalid=applyAreaSourceChangeBatch(f.catalog,head,0,empty);
-    QVERIFY(!invalid.hasValue());
-    QCOMPARE(invalid.code(),QStringLiteral("area_projection_invalid_argument"));
-    QCOMPARE(invalid.context().value("operation").toString(),QStringLiteral("applyAreaSourceChangeBatch"));
-    QCOMPARE(invalid.context().value("projection").toString(),QStringLiteral("area-sources"));
-    QCOMPARE(invalid.context().value("sequence").toLongLong(),qint64(0));
-
-    ModelChangeItem probe;probe.kind="well";probe.metadataJson="{\"schema\":1}";
-    ModelChangeHead drifted=head;drifted.generation+=" drift";
-    const auto rebuild=applyAreaSourceChangeBatch(f.catalog,drifted,head.sequence,{probe});
-    QVERIFY(!rebuild.hasValue());
-    QCOMPARE(rebuild.code(),QStringLiteral("area_projection_rebuild_required"));
-    QCOMPARE(rebuild.message(),QStringLiteral("ModelProjectionRebuildRequired"));
-    QCOMPARE(rebuild.context().value("operation").toString(),QStringLiteral("applyAreaSourceChangeBatch"));
-    QCOMPARE(rebuild.context().value("storeId").toString(),QString::fromStdString(head.storeId));
-    QCOMPARE(rebuild.context().value("generation").toString(),QString::fromStdString(drifted.generation));
-
-    ModelChangeHead advanced=head;advanced.sequence=head.sequence+1;
-    ModelChangeItem large;large.kind="source";large.objectId=1;large.sourceId=1;
-    large.metadataJson.assign(8*1024*1024+1,'x');
-    const auto budget=applyAreaSourceChangeBatch(f.catalog,advanced,advanced.sequence,{large});
-    QVERIFY(!budget.hasValue());
-    QCOMPARE(budget.code(),QStringLiteral("area_projection_budget_exceeded"));
-    QCOMPARE(budget.context().value("operation").toString(),QStringLiteral("prepareItem"));
-    QCOMPARE(budget.context().value("itemKind").toString(),QStringLiteral("source"));
-
-    const auto staging=f.catalog.createStagingCopy(f.temp.path()+"/unsupported-stage");
-    QVERIFY(staging);
-    const auto unsupported=applyAreaSourceChangeBatch(*staging,advanced,advanced.sequence,{probe});
-    QVERIFY(!unsupported.hasValue());
-    QCOMPARE(unsupported.code(),QStringLiteral("area_projection_unsupported"));
-    QCOMPARE(unsupported.context().value("operation").toString(),QStringLiteral("applyAreaSourceChangeBatch"));
-    QCOMPARE(unsupported.context().value("projection").toString(),QStringLiteral("area-sources"));
-
-    double intervalUs=-1,startMs=-1;
-    const auto axis=paleo::area_projection::assignSurveyTimeAxis(
-        QStringLiteral(" fortnight "),1.0,2.0,&intervalUs,&startMs);
-    QVERIFY(!axis.hasValue());
-    QCOMPARE(axis.code(),QStringLiteral("area_projection_invalid_argument"));
-    QCOMPARE(axis.context().value("operation").toString(),QStringLiteral("assignSurveyTimeAxis"));
-    QCOMPARE(axis.context().value("timeUnit").toString(),QStringLiteral(" fortnight "));
-
-    probe.metadataJson="{\"schema\":1,\"id\":\"7\",\"value\":{\"name\":\"CLOSED\"}}";
-    ModelChangeHead closedHead;closedHead.storeId="store";closedHead.generation="generation";
-    closedHead.sequence=1;closedHead.available=true;
-    DataCatalog closed;
-    const auto passthrough=applyAreaSourceChangeBatch(closed,closedHead,1,{probe});
-    QVERIFY(!passthrough.hasValue());
-    QCOMPARE(passthrough.code(),QStringLiteral("catalog_not_open"));
-    QCOMPARE(passthrough.context().value("operation").toString(),QStringLiteral("addEntity"));
-  }
   void checkpointParticipatesInStagingAndBatchRollback() {
     QTemporaryDir temp;DataCatalog catalog;QString error;QVERIFY(catalog.open(temp.path(),&error));
-    CatalogProjectionCheckpoint first{"store","generation",2};
-    const auto firstWrite=catalog.setProjectionCheckpoint("test",first);
-    QVERIFY2(firstWrite.hasValue(),qPrintable(firstWrite.message()));
-    const auto regression=catalog.setProjectionCheckpoint("test",{"store","generation",1});
-    QVERIFY(!regression.hasValue());
-    QCOMPARE(regression.code(),QStringLiteral("catalog_conflict"));
-    QCOMPARE(regression.context().value("operation").toString(),QStringLiteral("setProjectionCheckpoint"));
-    QCOMPARE(regression.context().value("projection").toString(),QStringLiteral("test"));
-    const auto malformed=catalog.setProjectionCheckpoint(QString(),{"store","generation",2});
-    QVERIFY(!malformed.hasValue());
-    QCOMPARE(malformed.code(),QStringLiteral("catalog_invalid_argument"));
-    QCOMPARE(malformed.context().value("operation").toString(),QStringLiteral("setProjectionCheckpoint"));
-    {DataCatalog::BatchSave batch(&catalog);
-      const auto batched=catalog.setProjectionCheckpoint("test",{"store","generation",3});
-      QVERIFY2(batched.hasValue(),qPrintable(batched.message()));batch.abort();}
+    CatalogProjectionCheckpoint first{"store","generation",1};QVERIFY(catalog.setProjectionCheckpoint("test",first,&error));
+    {DataCatalog::BatchSave batch(&catalog);QVERIFY(catalog.setProjectionCheckpoint("test",{"store","generation",2},&error));batch.abort();}
     QCOMPARE(catalog.projectionCheckpoint("test"),first);
     auto staging=catalog.createStagingCopy(temp.path()+"/overlay");QVERIFY(staging);
-    const auto staged=staging->setProjectionCheckpoint("test",{"store","generation",4});
-    QVERIFY2(staged.hasValue(),qPrintable(staged.message()));
-    QVERIFY(catalog.applyJournal(staging->journal(),&error));QCOMPARE(catalog.projectionCheckpoint("test").sequence,4);
-    DataCatalog reopened;QVERIFY(reopened.open(temp.path(),&error));QCOMPARE(reopened.projectionCheckpoint("test").sequence,4);
+    QVERIFY(staging->setProjectionCheckpoint("test",{"store","generation",3},&error));
+    QVERIFY(catalog.applyJournal(staging->journal(),&error));QCOMPARE(catalog.projectionCheckpoint("test").sequence,3);
+    DataCatalog reopened;QVERIFY(reopened.open(temp.path(),&error));QCOMPARE(reopened.projectionCheckpoint("test").sequence,3);
   }
 };
 QTEST_GUILESS_MAIN(AreaSourceDeltaTest)

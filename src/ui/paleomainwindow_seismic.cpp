@@ -30,7 +30,7 @@
 #include "ui/seismic3d/seismic3dviewportwidget.h" // 3D 视口 presetView/fitToBounds
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/seismicsection/seismicsection_agentdisplay.h" // L2：主剖面 Agent 显示层（来源绑定）
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/arearules.h"
 #include "../domain/mappinghorizons.h" // baseHorizonFor（工程打开后的层位文案）
 #include "../linkage/selectioncontext.h" // ctor 的 activeHorizonChanged 接线

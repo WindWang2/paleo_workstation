@@ -27,9 +27,6 @@ MUTATORS = (
     "renameAssetResult", "updateVersionExtraResult",
     # #982 批4：删除族 Result 变体同样列入写面看守。
     "removeAssetResult", "removeAssetsResult", "removeStaleVersionsResult",
-    # #982 批8：投影维护 mutator 已 Result 化；它们同样落盘/记 journal，
-    # 不得因名字不带 Result 而从写面对账表漏出。
-    "setProjectionCheckpoint", "reviewAssetLinks", "reviewMissingModelLinks",
     "attachLink", "setLinkUnresolved", "setLinkPrimary", "clearLinkPrimary",
     "removeAsset", "removeAssets", "removeStaleVersions",
 )

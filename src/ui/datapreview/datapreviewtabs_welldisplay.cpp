@@ -2,6 +2,7 @@
 #include "datapreviewtabs.h"
 #include "../wellcomposite/wellcompositepanel.h"
 #include "../services/agentnavigationaccess.h" // sanitizeModelText（detail 路径净化）
+#include "../../catalog/datacatalog.h"
 #include "../../services/welllogset.h" // WellCurveRef（曲线并集来源事实）
 
 #include <QFile>

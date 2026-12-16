@@ -13,7 +13,7 @@
 #include "analysispagehorizon.h"
 #include "../../qgis/qgislayerservice.h"
 #include "../../services/singlefactordef.h"
-#include "../../workflow/workflows_api.h"
+#include "../../workflow/workflows.h"
 
 #include <QCheckBox>
 #include <QComboBox>

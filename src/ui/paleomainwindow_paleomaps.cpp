@@ -4,7 +4,7 @@
 #include "pages/datalist.h"
 #include "notifications/paleonotify.h"
 #include "dialogs/importsourcedialog.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/mappinghorizons.h"
 #include "../linkage/selectioncontext.h"
 #include "../services/previewdoc.h"

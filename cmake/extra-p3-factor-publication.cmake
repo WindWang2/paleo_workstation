@@ -7,6 +7,10 @@
 #   完成状态收口（复用幂等投影器；evidence_pending 持久化 + 定向重试）。
 #  - 测试：tst_p3_factor_identity（单元身份/血缘矩阵）、tst_p3_factor_evidence
 #   （证据确认/失败注入/幂等恢复）。
-# P3f：mapping 编排已迁 paleo_workflow_mapping
+
+target_sources(paleo_workflow PRIVATE
+  src/workflow/constraintanalysisidentity.cpp
+  src/workflow/factorevidenceconfirmation.cpp)
+
 add_paleo_test(tst_p3_factor_identity LIBS paleo_workflow paleo_qgis Paleo::paleo_data_service)
 add_paleo_test(tst_p3_factor_evidence LIBS paleo_workflow paleo_qgis Paleo::paleo_data_service)

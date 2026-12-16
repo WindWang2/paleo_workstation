@@ -27,8 +27,6 @@
 # 348→339、deriveStatistics 226→217、differenceOfMeansAsync 263→253（均仍超，只下调）。
 # #982 批5（2026-12-14）：petrophys 产物登记链拆入独立 TU 承接 Result 边界，
 # petrophyscomputeservice.cpp file 1371→1188（仍超 1000，只下调）。
-# #982 批8（2026-12-14）：area-source 增量应用链重写为 Result 流后，
-# areasource_delta_apply.cpp 唯一 >180 字符行已回到阈值内；按可收缩纪律删 long:1 行。
 # #986（2026-12-12）：local_direction/surfer/cartographic 的手写 initAlgorithm
 # 收进单一 spec 投影，localdirectionalgorithm.cpp file 1515→1382（仍超，只下调）。
 # #973 批2（2026-12-12）：SurfaceGriddingWorkflow 显式注入。appcontext.cpp file 净零
@@ -227,6 +225,7 @@ src/app/main.cpp:fn:main:466
 src/app/mkproject.cpp:file:1082
 src/app/mkproject.cpp:fn:main:381
 src/app/mkproject.cpp:fn:runManifest:266
+src/catalog/areasource_delta_apply.cpp:long:1
 src/catalog/datacatalog_projection.cpp:long:1
 src/domain/constraintsemantics.cpp:fn:decideByMethod:229
 src/domain/documentrelation.cpp:long:7

@@ -11,7 +11,13 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/faciesmapping/faciesqa.cpp
 )
 
-# P2j：mapping UI 源已迁 paleo_ui_mapping
+target_sources(paleo_workflow PRIVATE
+  src/workflow/faciesmappingworkflow.cpp
+)
+
+target_sources(paleo_ui PRIVATE
+  src/ui/faciesmapping/faciesmappingpanel.cpp
+)
 
 add_paleo_test(tst_faciesmapping_algorithms LIBS paleo_algorithms)
 add_paleo_test(tst_faciesmapping_workflow LIBS paleo_workflow)  # 真实栈（tst_factorworkflow 模式）：草稿相图 catalog 版本/SHA/organizer

@@ -7,6 +7,7 @@ using namespace paleo::datapreview_detail;
 #include "../paleoviewport.h"
 #include "../paleotheme.h" // DESIGN.md token 出口（颜色/字阶/活体样式共用）
 #include "../paleoicons.h" // 角落最大化/还原自绘图标
+#include "../../catalog/datacatalog.h"
 #include "../../qgis/previewrendercache.h"
 #include "../../domain/seismic/nicestep.h"
 #include "../../domain/wellrecords.h"     // WellTopRecord/TimeDepthTable（domain 纯数据）

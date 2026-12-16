@@ -1,7 +1,7 @@
 // 层：功能
 #include "faultinterpretationcontroller.h"
 
-#include "../catalog/datacatalog_write.h"
+#include "../catalog/datacatalog.h"
 #include "../linkage/selectioncontext.h"
 #include "../metadata/faultsetstore.h"
 

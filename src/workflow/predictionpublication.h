@@ -1,6 +1,6 @@
 // 层：功能
 #pragma once
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "derivedassets.h"
 
 // workflow/predictionpublication — P4-W6 预测发布协调（任务私有）。

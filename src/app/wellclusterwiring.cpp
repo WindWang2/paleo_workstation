@@ -2,7 +2,7 @@
 // app/wellclusterwiring.cpp — 见 wellclusterwiring.h。
 #include "wellclusterwiring.h"
 
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/documentsession.h"
 #include "workflow/wellclusteroperation.h"

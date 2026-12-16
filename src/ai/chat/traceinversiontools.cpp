@@ -1,7 +1,7 @@
 // 层：功能
 // ai/chat/traceinversiontools.cpp — 见 traceinversiontools.h。
 #include "traceinversiontools.h"
-#include "../../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "io/areamodel.h"
 #include "services/traceinversioncontract.h"
 

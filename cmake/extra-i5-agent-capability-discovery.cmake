@@ -5,13 +5,17 @@
 # 纯检查服务与 runner 分支；ai/chat 工具声明。零业务副作用：不 prepare/
 # start、不占 Host 票据、不触发 provider/模型/文件读取/UI。
 # 约定见 CMakeLists.txt「并行开发挂点」：新增源文件/测试一律在这里登记。
-# P4b：源已迁出 paleo_services
-  # 数据层：三注册表纯值投影 DTO
+target_sources(paleo_services PRIVATE
+  src/services/capabilitydescription.cpp       # 数据层：三注册表纯值投影 DTO
 )
 target_sources(paleo_ai PRIVATE
   src/ai/chat/capabilityinspectiontool.cpp     # 功能层：工具声明/schema/契约常量
 )
-# P3e：agentcapabilityinspection → paleo_workflow_capability
+target_sources(paleo_workflow PRIVATE
+  src/workflow/agentoperationdirectory.cpp
+  src/workflow/agentcapabilityinspection.cpp   # 功能层：list/describe/check 纯检查服务
+  src/workflow/aichattoolrunner_capabilities.cpp # 功能层：runner 只读分支（宿主快照注入）
+)
 
 # I5 严格边界单测（无 UI）：services 投影逐字段对照注册表、多版本无遗漏/
 # 不合并；检查服务反例矩阵（contours/wellfacies/AiToolSpec-only/View 命令）、

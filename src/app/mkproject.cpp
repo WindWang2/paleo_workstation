@@ -27,7 +27,7 @@
 //   7 口井 LAS 头泄露经纬度最小二乘拟合）+ sourceArea 溯源；
 //   5. 重开工程自校验（openProject(.paleo)）并打印 catalog 摘要：
 //   井数、每井各角色成员数、A3 双测井、双分层、地震几何与 WGS84 包围盒。
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../io/dataimportservice.h"
 #include "../io/outsourceworkbook.h"
 #include "../metadata/paleoprojectfile.h"

@@ -19,7 +19,7 @@
 #include <QSaveFile>
 #include <QString>
 
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 
 namespace paleo {
 

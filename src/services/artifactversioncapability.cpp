@@ -1,6 +1,6 @@
 // 层：数据
 #include "artifactversioncapability.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/seismicclusterproduct.h"
 #include "../catalog/catalogversionunit.h"
 #include <QJsonArray>

@@ -8,7 +8,13 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/planpreviewtool.cpp           # 功能层：工具声明/schema/契约常量
 )
-# P2e：ai UI 源已迁 paleo_ui_ai
+target_sources(paleo_workflow PRIVATE
+  src/workflow/aichattoolrunner_plan.cpp    # 功能层：runner 纯预检分支（decode+validate）
+  src/workflow/aiplanpresentation.cpp       # 功能层：严格解码/提案契约/digest + 展示执行 adapter
+)
+target_sources(paleo_ui PRIVATE
+  src/ui/ai/aiplanreviewwidget.cpp          # 视图层：原生计划审阅面板（编辑/预检/显式计算意图）
+)
 target_sources(paleo_app PRIVATE
   src/app/aiplanwiring.cpp                  # 组装根：计划 adapter 注入（幂等重挂）
 )

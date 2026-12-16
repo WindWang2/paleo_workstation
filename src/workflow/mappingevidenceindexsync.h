@@ -1,7 +1,7 @@
 // 层：功能
 #pragma once
 #include "../catalog/catalogquery.h"
-#include "../catalog/datacatalog_types.h"
+#include "../catalog/datacatalog.h"
 #include "../services/evidenceindex.h"
 #include <QObject>
 #include <QVariantList>

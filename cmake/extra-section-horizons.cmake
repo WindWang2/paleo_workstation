@@ -1,5 +1,5 @@
 target_sources(paleo_domain PRIVATE src/domain/wellsection_horizons.cpp)
-# P4c：well 源已迁 paleo_services_well
+target_sources(paleo_services PRIVATE src/services/seismicsectionhorizons.cpp src/services/wellsectioncorrelation.cpp)
 # C2a：seismicsection_horizons/welltracks → paleo_ui_seismic
 # E8-1：wellsection_horizons → paleo_ui_wellsection（cmake/extra-ui-wellsection.cmake）
 add_paleo_test(tst_dataservice_sectionhorizons LIBS Paleo::paleo_data_service Qt6::Core)

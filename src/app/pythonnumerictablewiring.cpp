@@ -2,7 +2,7 @@
 #include "pythonnumerictablewiring.h"
 #include "pythoninputbinding_internal.h"
 #include "workflow/documentsession.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include <QFileInfo>
 
 namespace {

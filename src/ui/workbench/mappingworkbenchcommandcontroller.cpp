@@ -10,7 +10,7 @@
 #include "workbenchadmission.h"
 #include "../workbenchcommandregistry.h"
 
-#include "../../catalog/datacatalog_api.h"
+#include "../../catalog/datacatalog.h"
 #include "../../qgis/qgiscanvascontroller.h"
 #include "../../qgis/qgislayerservice.h"
 #include "../../services/errorhub.h"

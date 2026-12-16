@@ -1,13 +1,11 @@
 // 层：数据
 #pragma once
-#include "datacatalog_types.h"
 #include <QString>
 #include <QStringList>
 #include <QVector>
 
+#include "datacatalog.h"
 #include "roleregistry.h"
-
-class DataCatalog;
 
 // catalog/ — 实体数据视图（docs/DATA_FABRIC_ADOPTION.md B 包；上游
 // paleo_project catalog/entity_views.py 的角色槽模型裁剪移植）。纯查询

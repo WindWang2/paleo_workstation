@@ -2,8 +2,18 @@
 # well.curve_expression @ 1（工具 paleo.curve_expression）与只读 typed 读取
 # paleo.curve_expression_read。专属实现与测试在此登记；共享注册缝仅限 CMakeLists.txt
 # _paleo_extra_manifest 一行与少数装配入口。
-# P4c：well 源已迁 paleo_services_well
-# P3h：ops 源已迁 paleo_workflow_ops
+target_sources(paleo_services PRIVATE
+  src/services/curveexpressioncapabilityspec.cpp
+  src/services/curveexpressioncompiler.cpp
+  src/services/curveexpressioncontract.cpp
+  src/services/curveexpressionplan.cpp
+  src/services/curveexpressionsnapshot.cpp
+  src/services/curveexpressioninputs.cpp
+  src/services/curveexpressionresult.cpp
+  src/services/curveexpressionread.cpp)
+target_sources(paleo_workflow PRIVATE
+  src/workflow/curveexpressionoperation.cpp
+  src/workflow/aichattoolrunner_curveexpression.cpp)
 target_sources(paleo_ai PRIVATE src/ai/chat/curveexpressiontools.cpp)
 target_sources(paleo_app PRIVATE src/app/curveexpressionwiring.cpp)
 

@@ -12,7 +12,7 @@
 #include "aichattoolrunner.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/petrophystools.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "capabilitygateway.h"
 #include "capabilityhost.h"
 #include "capabilityrecovery.h"

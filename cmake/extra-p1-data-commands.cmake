@@ -20,7 +20,7 @@ target_include_directories(paleo_workflow_dataops PUBLIC ${CMAKE_SOURCE_DIR}/src
 # 禁止链回 paleo_workflow（防环；C2a PaleoTheme 教训）。
 target_link_libraries(paleo_workflow_dataops PUBLIC paleo_store paleo_services Qt6::Core)
 # 生产切分：主库 PUBLIC 链子库。
-target_link_libraries(paleo_workflow INTERFACE paleo_workflow_dataops)
+target_link_libraries(paleo_workflow PUBLIC paleo_workflow_dataops)
 
 # 测例瘦链：两个测例只 include workflow/dataopscommandservice.h + catalog/services（header-only）。
 # #980 第二十五批：2 个 dataops 命令/回执 workflow QTest 共享一个 runner；

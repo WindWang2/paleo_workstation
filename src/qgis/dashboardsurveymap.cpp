@@ -1,7 +1,7 @@
 // 层：QGIS 封装
 #include "dashboardsurveymap.h"
 #include "previewmapcanvas.h"
-#include "../catalog/datacatalog_types.h"
+#include "../catalog/datacatalog.h"
 #include <qgscoordinatereferencesystem.h>
 
 #include <qgscategorizedsymbolrenderer.h>

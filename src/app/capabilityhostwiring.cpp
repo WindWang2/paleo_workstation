@@ -1,6 +1,6 @@
 // 层：组装根
 #include "capabilityhostwiring.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "linkage/selectioncontext.h"
 #include "metadata/projectlock.h"
 #include "services/capabilityseismicinput.h"

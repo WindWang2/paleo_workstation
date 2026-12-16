@@ -6,8 +6,6 @@
 #include <QPointer>
 #include <memory>
 
-#include "layereditrollback.h"
-
 class QgsVectorLayer;
 class QgsGeometry;
 class PaleoProjectStore;
@@ -17,7 +15,7 @@ class QgisConstraintEditSession;
 // Rules: an edit session marks the layer busy in PaleoProjectStore (tool
 // gating shows "editing in progress"); commit goes through store.enqueueWrite
 // (single-writer discipline); rollback frees the layer.
-class QgisEditingService : public QObject, public LayerEditRollback
+class QgisEditingService : public QObject
 {
   Q_OBJECT
   public:
@@ -31,7 +29,7 @@ class QgisEditingService : public QObject, public LayerEditRollback
 
     bool beginEdit(QgsVectorLayer *layer, QString *error = nullptr);   // startEditing + markBusy("edit")
     bool commitEdit(QgsVectorLayer *layer, QString *error = nullptr);  // commitChanges via store queue
-    bool rollbackEdit(QgsVectorLayer *layer) override;                 // rollBack + markFree
+    bool rollbackEdit(QgsVectorLayer *layer);                          // rollBack + markFree
     bool isEditing(QgsVectorLayer *layer) const;
 
     // 拓扑提交门（docs/QGIS_NATIVE_ADOPTION.md）：几何经原生验证才允许入

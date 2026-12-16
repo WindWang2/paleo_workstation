@@ -9,7 +9,7 @@
 class QgsMapLayer;
 class QgsVectorLayer;
 class QgisProjectService;
-class LayerEditRollback;
+class QgisEditingService;
 
 // P0 spine service — instantiates QgsMapLayer objects on demand per horizon (§37).
 // Manifest declares the full set; only the ACTIVE horizon's layers are materialized.
@@ -26,7 +26,7 @@ class QgisLayerService : public QObject
     // 层服务的路径不受影响。
     // 裸指针非拥有：调用方须保证编辑服务活得比本服务久（组装根中两者同为
     // AppContext 子对象，构造序先 layer 后 edit，析构反序，成立）。
-    void setEditingService(LayerEditRollback *editSvc) { m_editRollback = editSvc; }
+    void setEditingService(QgisEditingService *editSvc) { m_editSvc = editSvc; }
 
     bool declare(const LayerDeclaration &decl, QString *error = nullptr);
     bool declareForPresentation(const LayerDeclaration &decl, QString *error = nullptr);
@@ -100,7 +100,7 @@ class QgisLayerService : public QObject
 
     QgisProjectService *m_projectSvc;
     LayerManifest *m_manifest;
-    LayerEditRollback *m_editRollback = nullptr;
+    QgisEditingService *m_editSvc = nullptr;
     QHash<QString, QPointer<QgsMapLayer>> m_instances; // layerId -> safe guarded layer
     QString m_activeHorizon;
     int m_batchDepth = 0;

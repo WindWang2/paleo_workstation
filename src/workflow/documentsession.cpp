@@ -11,7 +11,6 @@
 #include <QUuid>
 #include <algorithm>
 #include <utility>
-#include "services/jobrunner.h"
 
 namespace paleo::document {
 DocumentSession::DocumentSession(PaleoProjectStore *store,PaleoTaskService *tasks,QObject *parent)

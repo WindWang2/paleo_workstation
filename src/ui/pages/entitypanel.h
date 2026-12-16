@@ -13,7 +13,7 @@ class DerivationWorkflow;
 
 #include "../../workflow/dataopscommandservice.h"
 #include "dataops/dataopsmodel.h"
-#include "../../services/previewdoc_api.h" // F3：GeoJsonSummary（previewdoc_api / types；异步统计挂起）
+#include "../../services/previewdoc.h" // F3：GeoJsonSummary（异步统计挂起）
 
 class PreviewDocService;
 class QgisProjectService;
@@ -83,7 +83,7 @@ class EntityPanel : public QWidget
     // 在途（到达时世代号防陈旧，装缓存后回调）。
     bool requestGeoJsonSummary(
         const QString &absPath,
-        const std::function<void(const GeoJsonSummary &)> &apply);
+        const std::function<void(const PreviewDocService::GeoJsonSummary &)> &apply);
     QPushButton *m_mappingReference = nullptr;
     QString m_mappingReferenceVersion;
     PreviewDocService *m_doc = nullptr;
@@ -100,7 +100,7 @@ class EntityPanel : public QWidget
     int m_geoSeq = 0;              // F3：统计世代号（新选择作废在途）
     // #411：上限 256 条——浏览海量 GeoJSON 资产不再进程生命周期内无界累积。
     static constexpr int kGeoSummaryCacheMax = 256;
-    QHash<QString, GeoJsonSummary> m_geoSummaryCache; // 路径→统计
+    QHash<QString, PreviewDocService::GeoJsonSummary> m_geoSummaryCache; // 路径→统计
     paleo::dataops::DataOpsContext m_ctx;
     paleo::dataops::DataOpsUndoStack *m_stack = nullptr;
     // P1（data-commands）：命令服务（可空——未接线时走既有直推路径）。

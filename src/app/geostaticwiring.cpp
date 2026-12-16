@@ -6,7 +6,7 @@
 #include "workflow/documentsession.h"
 #include "workflow/geostatatomoperation.h"
 #include "services/geostaticapabilityspec.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 
 #include <QPointer>
 

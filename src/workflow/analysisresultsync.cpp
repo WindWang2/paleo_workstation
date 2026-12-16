@@ -1,6 +1,6 @@
 // 层：功能
 #include "analysisresultsync.h"
-#include "../catalog/datacatalog_write.h"
+#include "catalog/datacatalog.h"
 #include "services/subintervalfactors.h"
 #include "services/analysisunitcontext.h"
 #include "paleo_data/service.h"

@@ -5,7 +5,7 @@
 #include "../io/dataimportservice.h"
 #include "../io/importclassification.h"
 #include "../io/originalpackage.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../services/paleotaskservice.h"
 #include "catalog/importledger.h"
 

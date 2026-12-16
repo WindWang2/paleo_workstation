@@ -2,7 +2,7 @@
 #include "wellproviderwiring.h"
 #include "workflow/documentsession.h"
 #include "workflow/capabilityhost.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "qgis/wellattributestore.h"
 #include <QPointer>
 

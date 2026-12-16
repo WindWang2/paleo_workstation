@@ -5,7 +5,8 @@ add_paleo_test(tst_wellfaciesinputplan LIBS paleo_services Paleo::paleo_data_ser
 add_paleo_test(tst_wellfaciesagent LIBS paleo_app Paleo::paleo_data_service)
 target_sources(paleo_ai PRIVATE src/ai/wellfaciesservice.cpp src/ai/wellfaciesservice_frozen.cpp src/ai/wellfacieskeystore.cpp)
 target_include_directories(paleo_ai PUBLIC ${CMAKE_SOURCE_DIR}/src)
-# P4c：well 源已迁 paleo_services_well
+target_sources(paleo_services PRIVATE src/services/areawellmetadata.cpp src/services/wellfaciesinputplan.cpp src/services/wellfaciesinputplan_refs.cpp
+  src/services/wellfaciesinputstore.cpp src/services/wellfaciesinputinspection.cpp)
 target_link_libraries(paleo_ai PUBLIC paleo_domain Qt6::Network)
 # The optional keychain support uses the application dependency prefix.
 find_package(Qt6Keychain CONFIG QUIET NO_DEFAULT_PATH
@@ -19,7 +20,10 @@ elseif(PALEO_DEB_PREFIX)
 else()
   message(STATUS "Well facies API key storage uses the private configuration file")
 endif()
-# P3h：ops 源已迁 paleo_workflow_ops
+target_sources(paleo_workflow PRIVATE src/workflow/wellfaciesworkflow.cpp
+  src/workflow/aichattoolrunner_facies.cpp src/workflow/wellfaciesagentrun.cpp
+  src/workflow/wellfaciesagentrun_predict.cpp src/workflow/wellfaciesagentrun_results.cpp src/workflow/aichattoolrunner_faciesinputs.cpp
+  src/workflow/wellfaciesreplay.cpp)
 add_paleo_test(tst_wellfacies LIBS paleo_ui paleo_io)
 add_paleo_test(tst_wellfaciesconfig LIBS paleo_ai)  # #133 https 强制/loopback 例外/密钥不落 JSON
 add_paleo_test(tst_wellfacies_remote LIBS paleo_ai)  # 预测专项：远端服务 mock-HTTP 合同边界

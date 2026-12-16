@@ -253,9 +253,7 @@ private slots:
     CatalogEntity well; well.id = "well-key"; well.entityType = "well"; well.name = "identity-well";
     paleo::data::ModelChangeHead head; QVERIFY(sdk.readModelChangeHead(head, error));
     const auto generation = QString::fromStdString(head.generation);
-    const auto checkpointWrite = f.catalog.setProjectionCheckpoint(
-        "area-sources", {QString::fromStdString(head.storeId), generation, head.sequence});
-    QVERIFY2(checkpointWrite.hasValue(), qPrintable(checkpointWrite.message()));
+    QVERIFY(f.catalog.setProjectionCheckpoint("area-sources", {QString::fromStdString(head.storeId), generation, head.sequence}, &f.error));
     well.extra["areaModelGeneration"] = generation;
     well.extra["areaModelWellId"] = qlonglong(id); QVERIFY(f.catalog.addEntity(well, &f.error));
     ProjectQueryCapability service; service.bind(&f.catalog, {"doc", 1, 1});

@@ -1,7 +1,7 @@
 // 层：数据
 #pragma once
 #include <QString>
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include <QVector>
 #include <functional>
 

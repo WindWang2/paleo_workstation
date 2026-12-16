@@ -18,6 +18,7 @@ LayerT *pinPreviewCrsToLayer(PreviewMapPage *page, LayerT *layer)
 
 #include "../paleotheme.h"
 #include "../paleoicons.h"
+#include "../../catalog/datacatalog.h"
 #include "../../qgis/previewrendercache.h"
 #include "../../domain/faciescatalog.h"
 #include "../../domain/seismicclusterproduct.h"

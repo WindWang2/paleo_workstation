@@ -21,9 +21,9 @@
    `*_conflict` / `*_save_failed` 等可行动分类，细分事实放 context。
    只有当消费方需要不同恢复策略时，才拆出更细的码。
 6. 本表当前是 #982 迁移期的种子登记（覆盖 depth 示范边界、catalog
-   写链、petrophys 产物登记透传、mapping polygonize 组件、VDB 数据交换与
-   area-source 增量投影边界）。projectquery/python/onnx/AI 等既有码制飞地
-   尚未全量收录；后续触碰这些边界时必须同步补登，不得新增未登记码。
+   写链与 petrophys 产物登记透传边界）。projectquery/python/onnx/AI 等
+   既有码制飞地尚未全量收录；后续触碰这些边界时必须同步补登，不得新增
+   未登记码。
 7. **防回升**：`tools/error-api-baseline.txt` 冻结生产头文件中的 legacy
    `QString *error` 文案出参签名点位。新 API 不得新增该通道；迁移存量后
    必须同批下调/删除基线行。扫描口径与纪律见
@@ -33,7 +33,7 @@
 
 | 键 | 类型/取值 | 含义 |
 |---|---|---|
-| `operation` | string | 发生错误的稳定操作名。catalog 写链使用公有操作名：`addEntity`、`updateEntity`、`addAsset`、`renameAsset`、`addVersion`、`addLink`、`updateLink`、`updateVersionExtra`（单键与 map 重载共用）、`updateAssetExtra`、`removeAsset`、`removeAssets`、`removeStaleVersions`；catalog 投影维护写缝使用 `setProjectionCheckpoint`、`reviewAssetLinks`、`reviewMissingModelLinks`。area-source 增量投影自身的输入/水位错误使用投影操作名（见下文）。 |
+| `operation` | string | 发生错误的稳定操作名。catalog 写链使用公有操作名：`addEntity`、`updateEntity`、`addAsset`、`renameAsset`、`addVersion`、`addLink`、`updateLink`、`updateVersionExtra`（单键与 map 重载共用）、`updateAssetExtra`、`removeAsset`、`removeAssets`、`removeStaleVersions`。 |
 | `entityId` / `assetId` / `versionId` | string | 相关对象 id；无对象或输入为空时也如实携带输入值（可能为空）。 |
 | `assetIds` / `versionIds` | string list | 批量删除输入原样随行的 id 列表；具体阻断对象仍用单数 id 键。 |
 | `key` | string | extra 字典键（或批量输入中首个非法/冲突键）。 |
@@ -46,12 +46,6 @@
 | `childVersionId` | string | 仍以待删版本为父级的 retained 版本 id（首个阻断引用）。 |
 | `referencingAssetId` | string | 资产删除中被外部派生资产阻断时，该派生资产 id。 |
 | `field` / `well` / `typeCode` / `rule` | string | VDB 边界的输入字段、井名、数据集代码与编解码器稳定规则代号；规则参数不进入 `rule`。 |
-| `projection` | string | 投影名；area-source 链固定为 `area-sources`（checkpoint 自身测试/其他投影可如实不同）。 |
-| `storeId` / `generation` | string | 工区模型增量日志的存储/代际身份。 |
-| `sequence` | int64 | 模型日志或 checkpoint 序列号。 |
-| `objectId` / `sourceId` | int64 | 模型增量日志中的对象/来源标识（sourceId 可为 0 表示未单独给出）。 |
-| `itemKind` | string | 模型增量 after-image 条目类型（如 `source`、`well`）。 |
-| `timeUnit` | string | 输入声明的时间单位原样值。 |
 
 ## catalog 写链（#982 批2/批4；全部 `internal`）
 
@@ -87,40 +81,6 @@
 `removeAssets` 与 `removeStaleVersions`。
 生产调用方本批不迁移——只在消费方需要按码恢复时采用 Result，不得把
 code/context 取出后又丢弃回 message-only 控制流。
-
-## area-source 增量投影边界（#982 批8；全部 `internal`）
-
-适用接口：`DataCatalog::{setProjectionCheckpoint,reviewAssetLinks,reviewMissingModelLinks}`、
-`paleo::area_projection::{assignSurveyTimeAxis,prepareItem,applyItem}` 与
-`applyAreaSourceChangeBatch`。这些接缝的生产调用面全部在 catalog 内；批8直接
-把 legacy `bool + QString* error` 签名替换为 `paleo::VoidResult`，不留 shim。
-
-投影维护 mutator 沿用 catalog 写链既有码。`setProjectionCheckpoint` 的
-checkpoint 形状错误是 `catalog_invalid_argument`，同 store/generation 的序列
-回退是 `catalog_conflict`；`review*` 委托 `updateLinkResult` 失败时保留底层
-code/message，但把 `operation` 改写为调用方实际使用的
-`reviewAssetLinks` / `reviewMissingModelLinks`，并携带 `assetId`、`index`。
-
-增量投影自身新增的宽分类：
-
-| code | 语义 | 典型 context 键 | 引入 |
-|---|---|---|---|
-| `area_projection_invalid_argument` | 增量水位、after-image/schema/time-unit/对象归属等输入形错误；不是模型代际漂移。 | `operation`、`projection`、`itemKind`、`sequence`、`timeUnit` | #982 批8 |
-| `area_projection_rebuild_required` | checkpoint store/generation 与当前模型漂移，或 after-image 明确要求全量重建。调用方可以走 bootstrap 恢复；不得再比较 message 中的旧 `ModelProjectionRebuildRequired` 文案。 | `operation`、`projection`、`storeId`、`generation`、`sequence`、`itemKind` | #982 批8 |
-| `area_projection_budget_exceeded` | 单个 after-image 元数据卡片超过 8 MiB 预算。 | `operation`、`projection`、`itemKind`、`sequence` | #982 批8 |
-| `area_projection_unsupported` | staging/非持久目录事务不支持增量投影提交。 | `operation`、`projection`、`storeId`、`generation`、`sequence` | #982 批8 |
-
-catalog 写失败仍按批2透传：add/update entity、asset、version、link 与
-projection maintenance mutator 的 `code/context` 不被包装成投影码，`operation`
-仍表示实际失败的写操作。`BatchSave::flush` 尚未作为通用批次边界 Result 化；
-`applyAreaSourceChangeBatch` 最外层提交失败在该接缝如实归为既有
-`catalog_save_failed`，`operation=applyAreaSourceChangeBatch`。这不定义通用
-batch commit Result 契约，也不新增自动重试/补偿语义。
-
-`registerAreaSources` / `registerAreaSourcesWithStats` 仍是 legacy message-only
-外壳（io/workflow 还有生产 caller）。批8只把内部增量 replay 改成 Result：外壳
-识别 `area_projection_rebuild_required` 后走既有 bootstrap fallback，其它失败只
-翻译 `message`。该外壳不是分类机制；新消费方不得复制其 message 分支。
 
 ## petrophys 产物登记边界（#982 批5；全部 `internal`）
 

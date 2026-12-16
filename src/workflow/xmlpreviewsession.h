@@ -1,6 +1,6 @@
 // 层：功能
 #pragma once
-#include "../services/previewdoc_types.h"
+#include "../services/previewdoc.h"
 #include "../domain/wellcompositemodel.h"
 #include <QObject>
 #include <QPointer>
@@ -12,7 +12,7 @@ namespace paleo::document {class DocumentSession;}
 
 struct XmlPreviewData {
   WellComposite::ComprehensiveWellData chart;
-  WorkbookPreview table;
+  PreviewDocService::WorkbookPreview table;
   bool chartOk = false;
   QString chartError;
   QString interpretationSummary;

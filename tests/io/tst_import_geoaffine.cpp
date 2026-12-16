@@ -1,7 +1,8 @@
-// 层：测试（数据层 io/geojsonaffine）
+// 层：测试壳
 // BIZ-07（方向58）：临时配准仿射参数的有限性/量程闸。
 // NaN/Inf/零缩放必须在写盘前被拒绝并给出原因；正常参数路径逐值不变。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QFile>
 #include <QJsonArray>
@@ -146,5 +147,5 @@ void TestGeoAffineGuard::rejectsOversizedInputBeforeReading()
   QVERIFY2(err.contains(QStringLiteral("过大")), qPrintable(err));
 }
 
-QTEST_GUILESS_MAIN(TestGeoAffineGuard)
+PALEO_QTEST_GUILESS_MAIN(TestGeoAffineGuard)
 #include "tst_import_geoaffine.moc"

@@ -1,8 +1,10 @@
+// 层：测试壳
 // PW-076：readBoundedFile 超限即失败、不截断；限额内原样返回。
 #include "io/boundedread.h"
 
 #include <QTemporaryDir>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 class TestBoundedRead : public QObject
 {
@@ -94,5 +96,5 @@ private slots:
     QCOMPARE(out2, QByteArray());
   }
 };
-QTEST_GUILESS_MAIN(TestBoundedRead)
+PALEO_QTEST_GUILESS_MAIN(TestBoundedRead)
 #include "tst_boundedread.moc"

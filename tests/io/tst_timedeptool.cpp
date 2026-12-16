@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 
 #include "../src/domain/timedeptool.h"
@@ -224,5 +226,5 @@ void TestTimeDepthTool::reasonTextMatchesPlan()
            QStringLiteral("时深表无序"));
 }
 
-QTEST_MAIN(TestTimeDepthTool)
+PALEO_QTEST_MAIN(TestTimeDepthTool)
 #include "tst_timedeptool.moc"

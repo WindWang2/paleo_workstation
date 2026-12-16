@@ -133,6 +133,26 @@ add_paleo_test_batch(tst_surface_algorithms_batch
     tests/algorithms/tst_rasteralgebra.cpp
     tests/algorithms/tst_surfacevolumes.cpp
     tests/algorithms/tst_sectionaxis.cpp)
+# #980 第十七批：5 个 stratgrid 属性建模纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。upscale 因 fixture/link 集含 paleo_io、perf/workflow 项不进本批。
+add_paleo_test_batch(tst_property_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_stratgrid
+    tst_propfill
+    tst_faultoffset
+    tst_sgsfill
+    tst_objectmodel
+  SOURCES
+    tests/algorithms/tst_stratgrid.cpp
+    tests/algorithms/tst_propfill.cpp
+    tests/algorithms/tst_faultoffset.cpp
+    tests/algorithms/tst_sgsfill.cpp
+    tests/algorithms/tst_objectmodel.cpp)
 add_paleo_test(tst_capability_gateway LIBS paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_capability_plan LIBS paleo_workflow paleo_services)
 add_paleo_test(tst_operation_control LIBS paleo_workflow paleo_store)

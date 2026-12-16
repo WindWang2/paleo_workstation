@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为 IJK 格架上的序贯高斯充填）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/variogram.h"
 #include "algorithms/stratgrid/propfill.h"
@@ -484,5 +485,5 @@ void SgsFillTests::aggregateOutputBudgetRejected()
   QVERIFY(out.empty());
 }
 
-QTEST_MAIN( SgsFillTests )
+PALEO_QTEST_MAIN(SgsFillTests)
 #include "tst_sgsfill.moc"

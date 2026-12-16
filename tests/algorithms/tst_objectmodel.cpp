@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为对象建模最小骨架）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/stratgrid/objectmodel.h"
 #include "algorithms/stratgrid/propfill.h"
@@ -346,5 +347,5 @@ void ObjectModelTests::invalidInputs()
   QVERIFY(!placeObjects(grid, &badZones, 1, {ok}, &volume, &meta, &err));
 }
 
-QTEST_MAIN( ObjectModelTests )
+PALEO_QTEST_MAIN(ObjectModelTests)
 #include "tst_objectmodel.moc"

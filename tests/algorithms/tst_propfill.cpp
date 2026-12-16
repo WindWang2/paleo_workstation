@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QtEndian>
@@ -410,5 +411,5 @@ void TestPropFill::verticalAnisotropyScalesDepth()
 
 }
 
-QTEST_GUILESS_MAIN(TestPropFill)
+PALEO_QTEST_GUILESS_MAIN(TestPropFill)
 #include "tst_propfill.moc"

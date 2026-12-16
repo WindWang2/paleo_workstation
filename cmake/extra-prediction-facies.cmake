@@ -19,19 +19,29 @@ add_paleo_test(tst_workbench_impactoutcome LIBS paleo_ui)  # #740：后台影响
 set_tests_properties(tst_workbench_impactoutcome PROPERTIES TIMEOUT 30)
 add_paleo_test(tst_evidenceindex LIBS paleo_services)  # G08/G12：证据反向索引
 add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow)  # #978 批 2：约束导入作业组件窄依赖契约
-add_paleo_test(tst_mappingimpactanalyzer LIBS paleo_workflow)  # #978 批 3：影响分析组件窄依赖契约
-target_compile_definitions(tst_mappingimpactanalyzer PRIVATE
-  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
-add_paleo_test(tst_mappingcomposeservice LIBS paleo_workflow)  # #978 批 4：综合编图组件窄依赖契约
-target_compile_definitions(tst_mappingcomposeservice PRIVATE
-  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
-add_paleo_test(tst_mappingeditingversionservice LIBS paleo_workflow)  # #978 批 5：编辑版本保存/恢复组件窄依赖契约
-target_compile_definitions(tst_mappingeditingversionservice PRIVATE
-  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
-add_paleo_test(tst_mappingpolygonizeservice LIBS paleo_workflow)  # #978 批 6：相栅格转面组件窄依赖契约
-target_compile_definitions(tst_mappingpolygonizeservice PRIVATE
-  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 窄依赖源码闸
-add_paleo_test(tst_mappingevidenceindexsync LIBS paleo_workflow)  # #978：证据索引同步组件窄依赖契约
+# #980 第二十六批：5 个 MappingWorkbench 已抽离组件契约 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
+# paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖、perf/RUN_SERIAL 属性或自定义 main。`PALEO_SOURCE_DIR` 窄依赖源码闸
+# 原样挂到 runner，保持四个消费测试的源码树判定不变。
+add_paleo_test_batch(tst_mapping_components_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_mappingimpactanalyzer
+    tst_mappingcomposeservice
+    tst_mappingeditingversionservice
+    tst_mappingpolygonizeservice
+    tst_mappingevidenceindexsync
+  SOURCES
+    tests/workflow/tst_mappingimpactanalyzer.cpp
+    tests/workflow/tst_mappingcomposeservice.cpp
+    tests/workflow/tst_mappingeditingversionservice.cpp
+    tests/workflow/tst_mappingpolygonizeservice.cpp
+    tests/workflow/tst_mappingevidenceindexsync.cpp)
+target_compile_definitions(tst_mapping_components_batch PRIVATE
+  PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 
 add_paleo_test(tst_evidencegraph LIBS paleo_workflow)

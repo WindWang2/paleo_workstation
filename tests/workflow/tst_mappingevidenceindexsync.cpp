@@ -1,3 +1,4 @@
+// 层：测试壳
 // G08/X9 + #978：证据反向索引同步组件的窄依赖契约。
 // 直接实例化 MappingEvidenceIndexSync（不建 MappingWorkbench/QGIS 图层服务）：
 // 无工程拒绝失败闭合；无任务服务时同步内联、终态信号与 fresh 元数据一致；
@@ -5,6 +6,7 @@
 // 目录销毁不得把「空句柄 == 空句柄」误判成同一工程；排队任务的重绑取消
 // 与组件析构不悬垂、不回投旧终态。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QPointer>
@@ -401,5 +403,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestMappingEvidenceIndexSync)
+PALEO_QTEST_MAIN(TestMappingEvidenceIndexSync)
 #include "tst_mappingevidenceindexsync.moc"

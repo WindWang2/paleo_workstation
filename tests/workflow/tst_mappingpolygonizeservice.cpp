@@ -1,3 +1,4 @@
+// 层：测试壳
 // 窄依赖测试：#978 批 6 相栅格转面组件契约。验证 prepare 冻结、commit 谱系/
 // raw cluster 元数据、同步失败清理、异步单槽互斥、rebind/析构取消与工程销毁
 // 过期；worker 地图代数经 compute hook 注入，测试不启动 QGIS、不实例化地图图层。
@@ -7,6 +8,7 @@
 #include "../src/services/synctaskexecutor.h"
 
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -808,5 +810,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestMappingPolygonizeService)
+PALEO_QTEST_MAIN(TestMappingPolygonizeService)
 #include "tst_mappingpolygonizeservice.moc"

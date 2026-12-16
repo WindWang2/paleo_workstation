@@ -74,6 +74,7 @@ target_sources(paleo_workflow_vdb PRIVATE
 target_include_directories(paleo_workflow_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_workflow_vdb
   PUBLIC
+    paleo_workflow_project
     paleo_services_vdb
     paleo_io
     paleo_domain

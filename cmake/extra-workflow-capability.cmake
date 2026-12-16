@@ -3,6 +3,8 @@
 add_library(paleo_workflow_capability STATIC)
 
 target_sources(paleo_workflow_capability PRIVATE
+  src/workflow/capabilityseismicjob.cpp
+  src/workflow/capabilityfrozenidw.cpp
   src/workflow/wellfaciesreplay.cpp
   src/workflow/wellfaciesagentrun_results.cpp
   src/workflow/wellfaciesagentrun_predict.cpp
@@ -77,6 +79,7 @@ target_sources(paleo_workflow_capability PRIVATE
   src/workflow/agentwelldisplay.h
   src/workflow/agentwellsectiondisplay.h
   src/workflow/capabilitygateway.h
+  src/workflow/capabilityseismicjob.h
   src/workflow/capabilityhost.h
   src/workflow/capabilitynativeoperation.h
   src/workflow/capabilityplan.h
@@ -94,7 +97,6 @@ target_link_libraries(paleo_workflow_capability
     paleo_workflow_session
     paleo_workflow_tile
     paleo_workflow_project
-    paleo_workflow_seismic
     paleo_workflow_mapping
     paleo_workflow_ops
     paleo_ai

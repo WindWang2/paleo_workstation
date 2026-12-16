@@ -56,7 +56,7 @@ add_library(paleo_workflow_session STATIC
   # 方向39：相界类型编辑规则（赋类/带域/开放端）
   # 方向79：井附件锚深后补编辑编排（校验/列表面）
 )
-target_link_libraries(paleo_workflow_session PUBLIC paleo_deps paleo_qgis paleo_store paleo_io paleo_services paleo_domain paleo_ai)
+target_link_libraries(paleo_workflow_session PUBLIC paleo_workflow_project paleo_deps paleo_qgis paleo_store paleo_io paleo_services paleo_domain paleo_ai)
 
 # P3i：兼容旧链接名的 INTERFACE 伞——PUBLIC/INTERFACE 聚合 session + 功能子库
 add_library(paleo_workflow INTERFACE)

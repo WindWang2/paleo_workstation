@@ -18,7 +18,7 @@ target_sources(paleo_qgis_edit PRIVATE
   src/qgis/faciespartitioneditor.h
   src/qgis/faciespartitiontool.h
   src/qgis/faciesmapboundary.h
-  src/qgis/layereditrollback.h
+  # layereditrollback.h 属 paleo_qgis_map（P7 窄回滚接口），edit 经 PUBLIC 链入即可
   src/qgis/constraintcrs.h
   src/qgis/faciespartitionstate.h
   src/qgis/mappingfeatureidentity.h

@@ -524,7 +524,64 @@
         "paleo_services"
       ]
     },
-    "paleo_qgis": {
+    "paleo_qgis_attribute_table": {
+      "sources": [
+        "src/qgis/nativeattributetablehost.cpp",
+        "src/qgis/nativeattributetablehost.h"
+      ],
+      "links": [
+        "Qt6::Core5Compat",
+        "paleo_qgis"
+      ]
+    },
+    "paleo_qgis_edit": {
+      "sources": [
+        "src/qgis/constraintcrs.h",
+        "src/qgis/faciesmapboundary.cpp",
+        "src/qgis/faciesmapboundary.h",
+        "src/qgis/faciespartitioneditor.cpp",
+        "src/qgis/faciespartitioneditor.h",
+        "src/qgis/faciespartitionstate.h",
+        "src/qgis/faciespartitiontool.cpp",
+        "src/qgis/faciespartitiontool.h",
+        "src/qgis/mappingfeatureidentity.h",
+        "src/qgis/qgisconstrainteditsession.cpp",
+        "src/qgis/qgisconstrainteditsession.h",
+        "src/qgis/qgiseditingservice.cpp",
+        "src/qgis/qgiseditingservice.h",
+        "src/qgis/topologygesture.cpp",
+        "src/qgis/topologygesture.h"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_domain",
+        "paleo_qgis_map",
+        "paleo_store"
+      ]
+    },
+    "paleo_qgis_layout": {
+      "sources": [
+        "src/qgis/geologicalmaplayout.cpp",
+        "src/qgis/geologicalmaplayout.h",
+        "src/qgis/layoutexport.cpp",
+        "src/qgis/layoutexport.h",
+        "src/qgis/mapbooklayout.cpp",
+        "src/qgis/mapbooklayout.h",
+        "src/qgis/mapbookrender.cpp",
+        "src/qgis/mapbookrender.h",
+        "src/qgis/qgislayoutservice.cpp",
+        "src/qgis/qgislayoutservice.h",
+        "src/qgis/standardelements.cpp",
+        "src/qgis/standardelements.h"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_io",
+        "paleo_qgis_map",
+        "paleo_store"
+      ]
+    },
+    "paleo_qgis_map": {
       "sources": [
         "src/qgis/agentmapdisplayadapter.cpp",
         "src/qgis/agentmapnavigation.cpp",
@@ -549,23 +606,17 @@
         "src/qgis/draftautosave.cpp",
         "src/qgis/evidencemapadapter.cpp",
         "src/qgis/facieshierarchyrenderer.cpp",
-        "src/qgis/faciesmapboundary.cpp",
         "src/qgis/faciesmaplegend.cpp",
-        "src/qgis/faciespartitioneditor.cpp",
-        "src/qgis/faciespartitiontool.cpp",
         "src/qgis/factorcontour.cpp",
         "src/qgis/factorstylewriter.cpp",
         "src/qgis/factorwellcoordinates.cpp",
-        "src/qgis/geologicalmaplayout.cpp",
         "src/qgis/geopatterns.cpp",
         "src/qgis/geostatcovariatesampler.cpp",
         "src/qgis/geostatrasterio.cpp",
         "src/qgis/geostatsamplereader.cpp",
         "src/qgis/identifytool.cpp",
-        "src/qgis/layoutexport.cpp",
+        "src/qgis/layereditrollback.h",
         "src/qgis/manifestprojection.cpp",
-        "src/qgis/mapbooklayout.cpp",
-        "src/qgis/mapbookrender.cpp",
         "src/qgis/mapcanvaslink.cpp",
         "src/qgis/mapextentwidget.cpp",
         "src/qgis/mapfeaturepicker.cpp",
@@ -587,15 +638,12 @@
         "src/qgis/projectscope.cpp",
         "src/qgis/provisionalvector.cpp",
         "src/qgis/qgiscanvascontroller.cpp",
-        "src/qgis/qgisconstrainteditsession.cpp",
-        "src/qgis/qgiseditingservice.cpp",
         "src/qgis/qgisinitwatchdog.cpp",
         "src/qgis/qgislabelzorder.cpp",
         "src/qgis/qgislayerorganizer.cpp",
         "src/qgis/qgislayerprofile.cpp",
         "src/qgis/qgislayerservice.cpp",
         "src/qgis/qgislayerservice_presentation.cpp",
-        "src/qgis/qgislayoutservice.cpp",
         "src/qgis/qgisprocessingservice.cpp",
         "src/qgis/qgisprojectservice.cpp",
         "src/qgis/qgisprojectservice_async.cpp",
@@ -603,15 +651,14 @@
         "src/qgis/qgisruntime.cpp",
         "src/qgis/qgisstyleservice.cpp",
         "src/qgis/samplepointstyle.cpp",
+        "src/qgis/samplepointstyle.h",
         "src/qgis/seismicclusterpatches.cpp",
         "src/qgis/seismicclusterstyle.cpp",
         "src/qgis/seismicpatchassignment.cpp",
         "src/qgis/seismicsectiontool.cpp",
         "src/qgis/seismicwellcalibration.cpp",
         "src/qgis/semanticlegend.cpp",
-        "src/qgis/standardelements.cpp",
         "src/qgis/topologicalindex.cpp",
-        "src/qgis/topologygesture.cpp",
         "src/qgis/unitraster.cpp",
         "src/qgis/wellattributestore.cpp",
         "src/qgis/wellpointnavigation.cpp",
@@ -627,16 +674,6 @@
         "paleo_store",
         "paleo_ui_deps",
         "psapi"
-      ]
-    },
-    "paleo_qgis_attribute_table": {
-      "sources": [
-        "src/qgis/nativeattributetablehost.cpp",
-        "src/qgis/nativeattributetablehost.h"
-      ],
-      "links": [
-        "Qt6::Core5Compat",
-        "paleo_qgis"
       ]
     },
     "paleo_services_artifactreader": {

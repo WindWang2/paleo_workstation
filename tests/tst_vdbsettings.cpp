@@ -15,6 +15,13 @@ std::unique_ptr<QSettings> store(const QTemporaryDir &dir) {
   return std::make_unique<QSettings>(dir.filePath(QStringLiteral("paleo.ini")), QSettings::IniFormat);
 }
 
+bool validateSettingsForTest(const VdbConnectionSettings &settings, QString *error) {
+  if (error) error->clear();
+  const paleo::VoidResult result = validateVdbConnectionSettings(settings);
+  if (!result && error) *error = result.message();
+  return result.hasValue();
+}
+
 VdbConnectionSettings loopback() {
   VdbConnectionSettings settings;
   settings.software = QStringLiteral("paleo-vdb-fixture");
@@ -108,88 +115,88 @@ void TestVdbSettings::validation() {
   QVERIFY(certs.isValid());
   const QString missing = certs.filePath(QStringLiteral("missing.pem")); // 确实不存在
   QString error;
-  QVERIFY(validateVdbConnectionSettings(loopback(), &error));
+  QVERIFY(validateSettingsForTest(loopback(), &error));
   QVERIFY(error.isEmpty());
 
   auto settings = loopback();
   settings.software.clear();
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
   QVERIFY(!error.isEmpty());
 
   settings = loopback();
   settings.helperPort = 70000;
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();
   settings.inactivityTimeoutMs = 0;
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();
   settings.maxDownloadBytes = 0;
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();
   settings.baseUrl = QStringLiteral("http://10.0.0.5/vdb"); // 明文 HTTP 只许回环
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();
   settings.baseUrl = QStringLiteral("http://localhost:19877/vdb");
-  QVERIFY(validateVdbConnectionSettings(settings, &error));
+  QVERIFY(validateSettingsForTest(settings, &error));
   settings.baseUrl = QStringLiteral("http://[::1]:19877/vdb");
-  QVERIFY(validateVdbConnectionSettings(settings, &error));
+  QVERIFY(validateSettingsForTest(settings, &error));
 
   settings = loopback();
   settings.developmentHttp = false;
-  QVERIFY(!validateVdbConnectionSettings(settings, &error)); // http 地址不能配成 https 信任
+  QVERIFY(!validateSettingsForTest(settings, &error)); // http 地址不能配成 https 信任
 
   settings = loopback();
   settings.baseUrl = QStringLiteral("paleo/vdb"); // 相对地址
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();
   settings.baseUrl = QStringLiteral("ftp://127.0.0.1/vdb"); // 协议只认 http / https
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback(); // 连接设置不存凭据：地址里的用户名、密码当场拒掉
   settings.baseUrl = QStringLiteral("http://user:secret@127.0.0.1:19877/vdb");
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings = loopback();
   settings.baseUrl = QStringLiteral("https://vdb.example.org/vdb");
-  QVERIFY(!validateVdbConnectionSettings(settings, &error)); // https 不能带着明文开关
+  QVERIFY(!validateSettingsForTest(settings, &error)); // https 不能带着明文开关
 
   settings.developmentHttp = false;
-  QVERIFY(!validateVdbConnectionSettings(settings, &error)); // https 必须给根证书
+  QVERIFY(!validateSettingsForTest(settings, &error)); // https 必须给根证书
   settings.trustAnchorFile = missing;
-  QVERIFY(!validateVdbConnectionSettings(settings, &error)); // 根证书文件要真的在
+  QVERIFY(!validateSettingsForTest(settings, &error)); // 根证书文件要真的在
   settings.trustAnchorFile = certs.path();
-  QVERIFY(!validateVdbConnectionSettings(settings, &error)); // 目录不算
+  QVERIFY(!validateSettingsForTest(settings, &error)); // 目录不算
   settings.trustAnchorFile = certs.filePath(QStringLiteral("relative.pem"));
   QVERIFY(writeFile(settings.trustAnchorFile));
   settings.trustAnchorFile = QStringLiteral("relative.pem"); // 相对路径跟着当前目录走，不算
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
 
   settings.baseUrl = QStringLiteral("https://user:secret@vdb.example.org/vdb");
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
   settings.baseUrl = QStringLiteral("https://vdb.example.org/vdb");
 
   settings.trustAnchorFile = certs.filePath(QStringLiteral("root.pem"));
   QVERIFY(writeFile(settings.trustAnchorFile));
-  QVERIFY(validateVdbConnectionSettings(settings, &error));
+  QVERIFY(validateSettingsForTest(settings, &error));
 
   settings.intermediateCaFile = missing;
-  QVERIFY(!validateVdbConnectionSettings(settings, &error)); // 给了下级 CA 路径，文件也要在
+  QVERIFY(!validateSettingsForTest(settings, &error)); // 给了下级 CA 路径，文件也要在
   settings.intermediateCaFile = certs.filePath(QStringLiteral("issue.pem"));
   QVERIFY(writeFile(settings.intermediateCaFile));
-  QVERIFY(validateVdbConnectionSettings(settings, &error));
+  QVERIFY(validateSettingsForTest(settings, &error));
 
   settings.intermediateCaFile = QStringLiteral("   "); // 全是空白 = 没给下级 CA，照样放行
-  QVERIFY(validateVdbConnectionSettings(settings, &error));
+  QVERIFY(validateSettingsForTest(settings, &error));
   settings.intermediateCaFile = QStringLiteral("  ") + missing + QStringLiteral("  "); // 去掉空白后读不开的仍然拒
-  QVERIFY(!validateVdbConnectionSettings(settings, &error));
+  QVERIFY(!validateSettingsForTest(settings, &error));
   settings.intermediateCaFile.clear();
   settings.trustAnchorFile = QStringLiteral(" ") + certs.filePath(QStringLiteral("root.pem")) + QStringLiteral(" ");
-  QVERIFY(validateVdbConnectionSettings(settings, &error)); // 首尾空白不算路径的一部分
+  QVERIFY(validateSettingsForTest(settings, &error)); // 首尾空白不算路径的一部分
 }
 
 // 校验和网关用的是同一份路径：空白怎么归一只有这一处口径。

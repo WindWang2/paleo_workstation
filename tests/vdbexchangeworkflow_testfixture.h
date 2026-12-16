@@ -189,10 +189,11 @@ protected:
     if (onDownload) onDownload(id);
     return {};
   }
-  bool decodeRecords(const QString &, const QString &path, QVector<VdbWireRecord> *out,
-                     QString *) override {
+  paleo::VoidResult decodeRecords(const QString &, const QString &path, QVector<VdbWireRecord> *out) override {
     *out = records.value(pathResource.value(path));
-    return !out->isEmpty();
+    if (!out->isEmpty()) return paleo::VoidResult::ok(paleo::Unit{});
+    return paleo::VoidResult::error(QStringLiteral("vdb_unavailable"), QStringLiteral("fixture has no records"),
+                                    {{QStringLiteral("operation"), QStringLiteral("decodeRecords")}});
   }
   VdbError catalogIdentity(VdbGateway &, const VdbConnectionSettings &, VdbCatalogSnapshot *snapshot) override {
     snapshot->loginName = "tester";
@@ -269,7 +270,7 @@ struct BasicHarness {
   BasicHarness() : importer(&project.service, &tasks), workflow(&engine, &importer, &tasks, &store) {
     facade.setCatalog(project.service.catalog(), project.directory.path());
     workflow.setProject(&facade, project.service.catalog());
-    store.open(project.service.catalog(), nullptr);
+    store.open(project.service.catalog());
   }
 };
 using Harness = BasicHarness<FakeWorkflow>;

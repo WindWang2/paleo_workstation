@@ -25,6 +25,30 @@ namespace {
 
 using Field = QPair<QString, VdbWireValue>;
 
+bool encodeGatewayForTest(const QString &typeCode, const QVector<VdbWireRecord> &records, const QString &path,
+                          QString *error) {
+  if (error) error->clear();
+  const paleo::VoidResult result = paleo::vdb::VdbGateway::encode(typeCode, records, path);
+  if (!result && error) *error = result.message();
+  return result.hasValue();
+}
+
+bool decodeGatewayForTest(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records,
+                          QString *error) {
+  if (error) error->clear();
+  const paleo::VoidResult result = paleo::vdb::VdbGateway::decode(typeCode, path, records);
+  if (!result && error) *error = result.message();
+  return result.hasValue();
+}
+
+bool wellHeadTableForTest(const QVector<WellHeadRow> &rows, const QString &source, const QString &destination,
+                          QByteArray *out, QString *error) {
+  if (error) error->clear();
+  const paleo::VoidResult result = wellHeadTable(rows, source, destination, out);
+  if (!result && error) *error = result.message();
+  return result.hasValue();
+}
+
 VdbWireRecord record(std::initializer_list<Field> fields) {
   VdbWireRecord out;
   for (const Field &field : fields) out.set(field.first, field.second);
@@ -229,7 +253,7 @@ void TestVdbWellRecords::wellHeadTableConvertsToTheProjectGrid() {
 
   QByteArray converted("sentinel");
   QString error;
-  QVERIFY2(wellHeadTable(rows, "EPSG:32650", "EPSG:32650", &converted, &error), qPrintable(error));
+  QVERIFY2(wellHeadTableForTest(rows, "EPSG:32650", "EPSG:32650", &converted, &error), qPrintable(error));
   QVERIFY(error.isEmpty());
   const auto heads = parseWellHeadText(converted);
   QCOMPARE(heads.size(), rows.size());
@@ -263,7 +287,7 @@ void TestVdbWellRecords::wellHeadTableConvertsToTheProjectGrid() {
 
   // 没有大地参考（两个 CRS 都为空）时保持原重载的逐字节输出。
   QByteArray unchanged;
-  QVERIFY2(wellHeadTable(rows, {}, {}, &unchanged, &error), qPrintable(error));
+  QVERIFY2(wellHeadTableForTest(rows, {}, {}, &unchanged, &error), qPrintable(error));
   QCOMPARE(unchanged, wellHeadTable(rows));
 }
 
@@ -283,7 +307,7 @@ void TestVdbWellRecords::conversionNoLongerNeedsAResourceLevelCrs() {
   const QVector<WellHeadRow> rows{declared, geographic};
   QByteArray converted("sentinel");
   QString error;
-  QVERIFY2(wellHeadTable(rows, {}, "EPSG:4326", &converted, &error), qPrintable(error));
+  QVERIFY2(wellHeadTableForTest(rows, {}, "EPSG:4326", &converted, &error), qPrintable(error));
   QVERIFY(error.isEmpty());
   const auto heads = parseWellHeadText(converted);
   QCOMPARE(heads.size(), 2);
@@ -304,7 +328,7 @@ void TestVdbWellRecords::conversionWithoutAnySourceCrsFails() {
   projected.y = 4100000.0; // 投影坐标，没声明坐标系，资源行也没给
   QByteArray converted("sentinel");
   QString error;
-  QVERIFY(!wellHeadTable({projected}, {}, "EPSG:32650", &converted, &error));
+  QVERIFY(!wellHeadTableForTest({projected}, {}, "EPSG:32650", &converted, &error));
   QVERIFY(error.contains(QStringLiteral("NO-CRS")));
   QVERIFY(error.contains(QStringLiteral("坐标系")));
   QCOMPARE(converted, QByteArray("sentinel"));
@@ -322,7 +346,7 @@ void TestVdbWellRecords::wellHeadTableConversionFailureLeavesOutputUntouched() {
   row.bottomY = 30.001;
   QByteArray output("keep-this");
   QString error;
-  QVERIFY(!wellHeadTable({row}, "EPSG:4326", "EPSG:32650", &output, &error));
+  QVERIFY(!wellHeadTableForTest({row}, "EPSG:4326", "EPSG:32650", &output, &error));
   QVERIFY(!error.isEmpty());
   QCOMPARE(output, QByteArray("keep-this"));
 }
@@ -1078,10 +1102,10 @@ void TestVdbWellRecords::recordsRoundTripThroughTheCodec() {
     QVERIFY(!records.isEmpty());
     const QString path = dir.filePath(QString::fromLatin1(code) + ".json");
     QString error;
-    QVERIFY2(paleo::vdb::VdbGateway::encode(QString::fromLatin1(code), records, path, &error),
+    QVERIFY2(encodeGatewayForTest(QString::fromLatin1(code), records, path, &error),
              qPrintable(QString::fromLatin1(code) + QStringLiteral(": ") + error));
     QVector<VdbWireRecord> back;
-    QVERIFY2(paleo::vdb::VdbGateway::decode(QString::fromLatin1(code), path, &back, &error), qPrintable(error));
+    QVERIFY2(decodeGatewayForTest(QString::fromLatin1(code), path, &back, &error), qPrintable(error));
     QCOMPARE(back.size(), records.size());
     for (int i = 0; i < records.size(); ++i) {
       // 适配器写出去的每个字段读回来逐一相等。编解码器自己补的字段（VDB_1 的 Wellbore_Name、
@@ -1106,24 +1130,24 @@ void TestVdbWellRecords::recordsRoundTripThroughTheCodec() {
   naked.set(QStringLiteral("STRATA_LEVEL"), VdbWireValue::fromString(QStringLiteral("组")));
   naked.set(QStringLiteral("MD"), VdbWireValue::fromNumber(100));
   QString error;
-  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_3"), {naked},
+  QVERIFY(!encodeGatewayForTest(QStringLiteral("VDB_3"), {naked},
                                           dir.filePath(QStringLiteral("naked.json")), &error));
   QVERIFY2(error.contains(QStringLiteral("VdbMissingField: Bottom_MD")), qPrintable(error));
   naked.set(QStringLiteral("Bottom_MD"), VdbWireValue::fromNumber(200));
   naked.set(QStringLiteral("Longitude"), VdbWireValue::fromNumber(120));
   naked.set(QStringLiteral("Latitude"), VdbWireValue::fromNumber(30));
   naked.set(QStringLiteral("STRATA_LEVEL"), VdbWireValue::fromString(QStringLiteral("层")));
-  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_3"), {naked},
+  QVERIFY(!encodeGatewayForTest(QStringLiteral("VDB_3"), {naked},
                                           dir.filePath(QStringLiteral("level.json")), &error));
   QVERIFY2(error.contains(QStringLiteral("VdbFieldEnum: STRATA_LEVEL")), qPrintable(error));
   // 超出小数位的值编解码器也拒：适配器取整正是为了这个
   naked.set(QStringLiteral("STRATA_LEVEL"), VdbWireValue::fromString(QStringLiteral("组")));
   naked.set(QStringLiteral("Bottom_MD"), VdbWireValue::fromNumber(200.126));
-  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_3"), {naked},
+  QVERIFY(!encodeGatewayForTest(QStringLiteral("VDB_3"), {naked},
                                           dir.filePath(QStringLiteral("precision.json")), &error));
   QVERIFY2(error.contains(QStringLiteral("VdbFieldPrecision: Bottom_MD")), qPrintable(error));
   // 目标文件已存在：编解码器不覆盖，适配器的调用方要先清掉旧文件
-  QVERIFY(!paleo::vdb::VdbGateway::encode(QStringLiteral("VDB_4"),
+  QVERIFY(!encodeGatewayForTest(QStringLiteral("VDB_4"),
                                           uploadSample("VDB_4", &missing),
                                           dir.filePath(QStringLiteral("VDB_4.json")), &error));
   QVERIFY2(error.contains(QStringLiteral("VdbOutputPublishFailed")), qPrintable(error));
@@ -1138,7 +1162,7 @@ void TestVdbWellRecords::uploadOutputIsDeterministic() {
     QString error;
     const QString path = dir.filePath(name);
     if (missing.isEmpty() && !records.isEmpty() &&
-        paleo::vdb::VdbGateway::encode(QString::fromLatin1(code), records, path, &error))
+        encodeGatewayForTest(QString::fromLatin1(code), records, path, &error))
       return readAll(path);
     return QByteArray();
   };

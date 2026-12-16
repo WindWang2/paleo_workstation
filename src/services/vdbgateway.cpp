@@ -139,9 +139,16 @@ bool hasStandardProfile(const QString &typeCode) {
   return catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
 }
 
-bool report(QString *error, const QString &text) {
-  if (error) *error = text;
-  return false;
+paleo::VoidResult codecError(const QString &operation, const QString &typeCode, const QString &path,
+                             const QString &detail) {
+  const int separator = detail.indexOf(QLatin1Char(':'));
+  const QString rule = separator > 0 ? detail.left(separator) : detail;
+  return paleo::VoidResult::error(
+      QStringLiteral("vdb_codec_failed"), detail,
+      {{QStringLiteral("operation"), operation},
+       {QStringLiteral("typeCode"), typeCode},
+       {QStringLiteral("path"), path},
+       {QStringLiteral("rule"), rule}});
 }
 } // namespace
 
@@ -169,8 +176,8 @@ struct VdbGateway::Impl {
       }
     }
     if (transport) return {};
-    QString error;
-    if (!validateVdbConnectionSettings(settings, &error)) return configuration(error);
+    const paleo::VoidResult validation = validateVdbConnectionSettings(settings);
+    if (!validation) return configuration(validation.message());
     try {
       auto fresh = std::make_unique<engine::Transport>(wireSettings(settings));
       fresh->setCancelCheck(cancelled);
@@ -530,16 +537,17 @@ QVector<VdbFieldRule> VdbGateway::fields(const QString &typeCode) {
 
 bool VdbGateway::supportsJson(const QString &typeCode) { return hasStandardProfile(typeCode); }
 
-bool VdbGateway::decode(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records,
-                        QString *error) {
-  if (error) error->clear(); // 不留下调用方上一次看到的原因
-  if (!hasStandardProfile(typeCode)) return report(error, QStringLiteral("VdbNoStandardProfile: ") + typeCode);
+paleo::VoidResult VdbGateway::decode(const QString &typeCode, const QString &path,
+                                     QVector<VdbWireRecord> *records) {
+  if (!hasStandardProfile(typeCode))
+    return codecError(QStringLiteral("decode"), typeCode, path,
+                      QStringLiteral("VdbNoStandardProfile: ") + typeCode);
   catalogue::VdbCodecProfile profile;
   catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
   catalogue::VdbDecodedFile decoded;
   std::string failure;
   if (!catalogue::decodeVdbFile(profile, catalogue::VdbFileFormat::Json, toWire(path), decoded, failure))
-    return report(error, fromWire(failure));
+    return codecError(QStringLiteral("decode"), typeCode, path, fromWire(failure));
   QVector<VdbWireRecord> rows;
   rows.reserve(int(decoded.records.size()));
   for (const auto &record : decoded.records) {
@@ -550,13 +558,14 @@ bool VdbGateway::decode(const QString &typeCode, const QString &path, QVector<Vd
   }
   // 解析成功才动调用方的数据，和其余调用一个口径。
   if (records) *records = rows;
-  return true;
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
-bool VdbGateway::encode(const QString &typeCode, const QVector<VdbWireRecord> &records, const QString &path,
-                        QString *error) {
-  if (error) error->clear();
-  if (!hasStandardProfile(typeCode)) return report(error, QStringLiteral("VdbNoStandardProfile: ") + typeCode);
+paleo::VoidResult VdbGateway::encode(const QString &typeCode, const QVector<VdbWireRecord> &records,
+                                     const QString &path) {
+  if (!hasStandardProfile(typeCode))
+    return codecError(QStringLiteral("encode"), typeCode, path,
+                      QStringLiteral("VdbNoStandardProfile: ") + typeCode);
   catalogue::VdbCodecProfile profile;
   catalogue::vdbStandardCodecProfile(toWire(typeCode), profile);
   const auto *group = catalogue::vdbDatasetByCode(toWire(typeCode));
@@ -567,14 +576,17 @@ bool VdbGateway::encode(const QString &typeCode, const QVector<VdbWireRecord> &r
       // 字段编码对目录要精确匹配。projectRow 取自目录；编解码器用它核对的是字段归属
       // （对不上报 VdbFieldBinding）。
       const auto *standard = catalogue::vdbStandardFieldByCode(*group, toWire(field.first));
-      if (!standard) return report(error, QStringLiteral("VdbUnknownField: ") + field.first);
+      if (!standard)
+        return codecError(QStringLiteral("encode"), typeCode, path,
+                          QStringLiteral("VdbUnknownField: ") + field.first);
       row.properties.push_back({standard->projectRow, toWire(field.first), toWire(field.second.toJson())});
     }
     wire.push_back(std::move(row));
   }
   std::string failure;
-  if (!catalogue::writeVdbJsonFile(profile, wire, toWire(path), failure)) return report(error, fromWire(failure));
-  return true;
+  if (!catalogue::writeVdbJsonFile(profile, wire, toWire(path), failure))
+    return codecError(QStringLiteral("encode"), typeCode, path, fromWire(failure));
+  return paleo::VoidResult::ok(paleo::Unit{});
 }
 
 } // namespace paleo::vdb

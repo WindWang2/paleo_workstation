@@ -42,13 +42,14 @@ void followProjects(AppContext *ctx, paleo::vdb::VdbExchangeWorkflow *workflow) 
     // 先开传输记录存储，再把工程交给编排：setProject 会发 projectChanged，面板的接线层在那一刻读
     // 存储里已有的下载记录（VdbTransferStore::open() 自己不发 changed()）。顺序反了，工程一打开
     // 状态列是空的。
-    QString error;
     auto *catalog = ctx->importSvc() ? ctx->importSvc()->catalog() : nullptr;
-    if (catalog && !workflow->store()->open(catalog, &error)) {
+    const paleo::VoidResult opened = catalog ? workflow->store()->open(catalog)
+                                             : paleo::VoidResult::ok(paleo::Unit{});
+    if (!opened) {
       // 存储开不了，这个工程就不交给编排。上一个工程的记录写不进盘时，存储为了不丢唯一副本仍开在旧
       // 工程上、换不过来；这时要是照样绑定，新工程的下载会记进旧工程的记录文件，旧工程的状态也会显示
       // 在新工程下。面板上它是「没有打开的工程」，下载入口关着；等那份记录写得动了，下一个工程照常。
-      qWarning() << "VDB transfers:" << error;
+      qWarning() << "VDB transfers:" << opened.message();
       workflow->projectAboutToClose();
       return;
     }

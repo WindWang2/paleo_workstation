@@ -473,7 +473,7 @@ void TestVdbExchangeWorkflow::oldGenerationCannotDedupOrImportIntoNewProject() {
   h.project.service.setProjectDir(next.path());
   nextFacade.setCatalog(h.project.service.catalog(), next.path());
   h.workflow.setProject(&nextFacade, h.project.service.catalog());
-  h.store.open(h.project.service.catalog(), nullptr);
+  h.store.open(h.project.service.catalog());
   const qint64 newJob = h.workflow.downloadAndImport(req);
   QVERIFY(oldJob != 0); QVERIFY(newJob != 0); QVERIFY(oldJob != newJob);
   QCOMPARE(h.workflow.deferredTransfers.size(), 2);

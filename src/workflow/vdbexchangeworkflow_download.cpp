@@ -71,10 +71,13 @@ bool convertRecords(const QString &code, const QVector<VdbWireRecord> &records,
     if (destination.isEmpty()) {
       *table = wellHeadTable(rows);
       if (tableCrs) *tableCrs = commonSourceCrs(rows, source);
-    } else if (!wellHeadTable(rows, source, destination, table, error)) {
-      return false;
-    } else if (tableCrs) {
-      *tableCrs = destination; // 换算过了：表里的坐标是目标坐标系的
+    } else {
+      const paleo::VoidResult converted = wellHeadTable(rows, source, destination, table);
+      if (!converted) {
+        if (error) *error = converted.message();
+        return false;
+      }
+      if (tableCrs) *tableCrs = destination; // 换算过了：表里的坐标是目标坐标系的
     }
   } else if (code == "VDB_3") {
     QVector<StratigraphyRow> rows; stratigraphyRows(records, &rows, &rejected); *table = stratigraphyTable(rows);
@@ -379,7 +382,9 @@ VdbError VdbExchangeWorkflow::runDownload(const std::shared_ptr<DownloadJob> &jo
                  return alive->download(gateway, file, path, receipt); },
                [alive](const QString &code, const QString &path, QVector<VdbWireRecord> *records, QString *error) {
                  if (!alive) return false;
-                 return alive->decodeRecords(code, path, records, error); },
+                 const paleo::VoidResult decoded = alive->decodeRecords(code, path, records);
+                 if (!decoded && error) *error = decoded.message();
+                 return decoded.hasValue(); },
                [alive, &gateway](const QStringList &ids, QVector<VdbExchangeStatus> *out) {
                  if (!alive) return VdbError{VdbErrorKind::Configuration, QStringLiteral("VDB workflow is closed")};
                  return alive->statuses(gateway, ids, out); }, state.publish};

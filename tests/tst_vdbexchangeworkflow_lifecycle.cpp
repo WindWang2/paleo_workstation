@@ -21,7 +21,7 @@ void TestVdbExchangeWorkflowLifecycle::capturedGuardDiesWithWorkflow() {
   ProjectDataFacade facade;
   FolderImportWorkflow importer(&project.service, &tasks);
   facade.setCatalog(project.service.catalog(), project.directory.path());
-  store.open(project.service.catalog(), nullptr);
+  store.open(project.service.catalog());
   auto workflow = std::make_unique<FakeWorkflow>(&engine, &importer, &tasks, &store);
   workflow->setProject(&facade, project.service.catalog());
   workflow->captureImport = true;
@@ -62,7 +62,7 @@ void TestVdbExchangeWorkflowLifecycle::destructorCancelsOwnJobAndKeepsSharedEngi
   ProjectDataFacade facade;
   FolderImportWorkflow importer(&project.service, &tasks);
   facade.setCatalog(project.service.catalog(), project.directory.path());
-  store.open(project.service.catalog(), nullptr);
+  store.open(project.service.catalog());
   auto workflow = std::make_unique<FakeWorkflow>(&engine, &importer, &tasks, &store);
   workflow->setProject(&facade, project.service.catalog());
   workflow->deferTransfer = true;

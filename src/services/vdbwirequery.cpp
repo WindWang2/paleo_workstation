@@ -320,9 +320,10 @@ VdbError VdbWireQuery::rebuild() {
   if (m_configured && m_connectionKey == key) return {};
   clearSession();
   m_configured = false;
+  const paleo::VoidResult validation = validateVdbConnectionSettings(m_settings);
+  if (!validation)
+    return makeError(VdbErrorKind::Configuration, validation.message());
   QString err;
-  if (!validateVdbConnectionSettings(m_settings, &err))
-    return makeError(VdbErrorKind::Configuration, err);
   if (!QCoreApplication::instance())
     return makeError(VdbErrorKind::Configuration, QStringLiteral("Transport requires a running Qt application"));
   if (!checkedBaseUrl(m_settings.baseUrl, &m_base, &err))

@@ -146,13 +146,13 @@ QVector<VdbExchangeWorkflow::OutboundSample> samplesOf(const WellFacts &facts) {
 }
 } // namespace
 
-QVector<VdbExchangeWorkflow::Uploadable> VdbExchangeWorkflow::listUploadable(QString *error) const {
-  if (error) error->clear();
+paleo::Result<QVector<VdbExchangeWorkflow::Uploadable>> VdbExchangeWorkflow::listUploadable() const {
   QVector<Uploadable> out;
-  if (!hasProject()) {
-    if (error) *error = text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程"));
-    return out;
-  }
+  if (!hasProject())
+    return paleo::Result<QVector<Uploadable>>::error(
+        QStringLiteral("vdb_project_not_open"),
+        text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有打开的工程")),
+        {{QStringLiteral("operation"), QStringLiteral("listUploadable")}});
   const QString noPosition =
       text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "缺经纬度：工程未设置大地参考或井位无坐标"));
   for (const ProjectWell &well : m_project->wells()) {
@@ -195,13 +195,13 @@ QVector<VdbExchangeWorkflow::Uploadable> VdbExchangeWorkflow::listUploadable(QSt
     add("VDB_5", text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "测井")),
         facts.logs.isEmpty() ? text(QT_TRANSLATE_NOOP("paleo::vdb::VdbExchangeWorkflow", "没有测井")) : QString());
   }
-  return out;
+  return paleo::Result<QVector<Uploadable>>::ok(out);
 }
 
 VdbExchangeWorkflow::UploadPreparation
 VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
   UploadPreparation out;
-  const auto all = listUploadable(nullptr);
+  const auto all = listUploadable().valueOr(QVector<Uploadable>());
   // 每口井的事实只读一次。
   QHash<QString, std::shared_ptr<WellFacts>> loaded;
   const auto factsOf = [this, &loaded](const QString &wellId) -> const WellFacts * {
@@ -264,7 +264,7 @@ VdbExchangeWorkflow::prepareUpload(const QVector<Uploadable> &chosen) const {
 
 VdbExchangeWorkflow::UploadPreparation VdbExchangeWorkflow::prepareAllUploadable() const {
   QVector<Uploadable> available;
-  for (const Uploadable &entry : listUploadable(nullptr))
+  for (const Uploadable &entry : listUploadable().valueOr(QVector<Uploadable>()))
     if (entry.available) available.append(entry);
   return prepareUpload(available);
 }
@@ -273,15 +273,14 @@ QVector<VdbPreviewFile> VdbExchangeWorkflow::previewUploads(const QVector<Upload
   QVector<VdbPreviewFile> files;
   files.reserve(items.size());
   for (const UploadItemInput &item : items) {
-    QString err;
-    const QString textContent = previewUpload(item, &err);
+    const paleo::Result<QString> preview = previewUpload(item);
     VdbPreviewFile row;
     row.id = item.wellId + QLatin1Char(':') + item.dataset + QLatin1Char(':') + item.versionId;
     row.name = item.displayName;
     row.fileName = item.filePath.isEmpty() ? item.displayName : QFileInfo(item.filePath).fileName();
-    row.content = textContent;
-    row.error = err;
-    row.ok = err.isEmpty();
+    row.content = preview.valueOr(QString());
+    row.error = preview.message();
+    row.ok = preview.hasValue();
     files.append(std::move(row));
   }
   return files;

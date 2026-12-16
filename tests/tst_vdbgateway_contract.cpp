@@ -40,6 +40,22 @@ QString errorText(const VdbError &error) {
   return QStringLiteral("kind=%1 %2").arg(int(error.kind)).arg(error.message);
 }
 
+bool encodeGatewayForTest(const QString &typeCode, const QVector<VdbWireRecord> &records, const QString &path,
+                          QString *error) {
+  if (error) error->clear();
+  const paleo::VoidResult result = VdbGateway::encode(typeCode, records, path);
+  if (!result && error) *error = result.message();
+  return result.hasValue();
+}
+
+bool decodeGatewayForTest(const QString &typeCode, const QString &path, QVector<VdbWireRecord> *records,
+                          QString *error) {
+  if (error) error->clear();
+  const paleo::VoidResult result = VdbGateway::decode(typeCode, path, records);
+  if (!result && error) *error = result.message();
+  return result.hasValue();
+}
+
 // 回环桩（引擎自带夹具的精简版，不引引擎的测试头）：一台 QTcpServer 既当本机取票代理，又当平台。
 // 按路径应答，并记下票据和次数，供断言用。默认第一张票在平台上过期（401），换到的票才放行。
 class LoopbackStub {
@@ -479,7 +495,7 @@ void TestVdbGatewayContract::simulatorUploadsAndSubmits() {
   QTemporaryDir dir;
   const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
   QString error;
-  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-CONTRACT-1"))}, path,
+  QVERIFY2(encodeGatewayForTest(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-CONTRACT-1"))}, path,
                               &error),
            qPrintable(error));
   QString fileId;
@@ -521,7 +537,7 @@ void TestVdbGatewayContract::simulatorRejectsMissingMetadata() {
   QTemporaryDir dir;
   const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
   QString error;
-  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-META-1"))}, path,
+  QVERIFY2(encodeGatewayForTest(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-META-1"))}, path,
                               &error),
            qPrintable(error));
   QString fileId;
@@ -578,7 +594,7 @@ void TestVdbGatewayContract::simulatorLostSubmitReplyIsSubmissionUnknown() {
   QTemporaryDir dir;
   const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
   QString error;
-  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-LOST-1"))}, path,
+  QVERIFY2(encodeGatewayForTest(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-LOST-1"))}, path,
                               &error),
            qPrintable(error));
   QString fileId;
@@ -623,7 +639,7 @@ void TestVdbGatewayContract::simulatorConversionErrorIsReported() {
   QTemporaryDir dir;
   const QString path = dir.filePath(QStringLiteral("VDB_1.json"));
   QString error;
-  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-FAIL-1"))}, path,
+  QVERIFY2(encodeGatewayForTest(QStringLiteral("VDB_1"), {geographicWellHead(QStringLiteral("PALEO-FAIL-1"))}, path,
                               &error),
            qPrintable(error));
   QString fileId;
@@ -905,11 +921,11 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
   record.set(QStringLiteral("AZIM"), VdbWireValue::fromNumber(90));
   record.set(QStringLiteral("TVD"), VdbWireValue::null()); // 空值不会变成 0 或空串
   QString error = QStringLiteral("stale");                 // 进入时清空
-  QVERIFY2(VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path, &error), qPrintable(error));
+  QVERIFY2(encodeGatewayForTest(QStringLiteral("VDB_4"), {record}, path, &error), qPrintable(error));
   QVERIFY(error.isEmpty());
   QVERIFY(QFileInfo::exists(path));
   QVector<VdbWireRecord> decoded;
-  QVERIFY2(VdbGateway::decode(QStringLiteral("VDB_4"), path, &decoded, &error), qPrintable(error));
+  QVERIFY2(decodeGatewayForTest(QStringLiteral("VDB_4"), path, &decoded, &error), qPrintable(error));
   QCOMPARE(decoded.size(), 1);
   const auto wellName = decoded.front().value(QStringLiteral("Well_Name"));
   const auto md = decoded.front().value(QStringLiteral("MD"));
@@ -922,15 +938,19 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
   // 缺必填字段：编解码器按标准档案拒绝，错误原文是规则代号。
   VdbWireRecord incomplete;
   incomplete.set(QStringLiteral("Well_Name"), VdbWireValue::fromString(QStringLiteral("A-1")));
-  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {incomplete}, dir.filePath(QStringLiteral("bad.json")), &error));
+  QVERIFY(!encodeGatewayForTest(QStringLiteral("VDB_4"), {incomplete}, dir.filePath(QStringLiteral("bad.json")), &error));
   QVERIFY2(error.contains(QStringLiteral("VdbMissingField")), qPrintable(error));
   QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("bad.json"))));
 
   // 目录里没有的字段：网关自己拦下，原因带字段名。
   VdbWireRecord stray = record;
   stray.set(QStringLiteral("No_Such_Field"), VdbWireValue::fromNumber(1));
-  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {stray}, dir.filePath(QStringLiteral("stray.json")), &error));
+  QVERIFY(!encodeGatewayForTest(QStringLiteral("VDB_4"), {stray}, dir.filePath(QStringLiteral("stray.json")), &error));
   QCOMPARE(error, QStringLiteral("VdbUnknownField: No_Such_Field"));
+  const auto strayResult = VdbGateway::encode(QStringLiteral("VDB_4"), {stray}, dir.filePath(QStringLiteral("stray2.json")));
+  QCOMPARE(strayResult.code(), QStringLiteral("vdb_codec_failed"));
+  QCOMPARE(strayResult.context().value(QStringLiteral("rule")).toString(), QStringLiteral("VdbUnknownField"));
+  QCOMPARE(strayResult.context().value(QStringLiteral("typeCode")).toString(), QStringLiteral("VDB_4"));
   QVERIFY(!QFileInfo::exists(dir.filePath(QStringLiteral("stray.json"))));
 
   // 目标文件已经存在：引擎不覆盖，原内容不动。
@@ -939,7 +959,7 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
   const QByteArray before = existing.readAll();
   existing.close();
   QVERIFY(!before.isEmpty());
-  QVERIFY(!VdbGateway::encode(QStringLiteral("VDB_4"), {record}, path, &error));
+  QVERIFY(!encodeGatewayForTest(QStringLiteral("VDB_4"), {record}, path, &error));
   QCOMPARE(error, QStringLiteral("VdbOutputPublishFailed"));
   QVERIFY(existing.open(QIODevice::ReadOnly));
   QCOMPARE(existing.readAll(), before);
@@ -952,10 +972,10 @@ void TestVdbGatewayContract::standardJsonRoundTrip() {
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("{ not json");
   }
-  QVERIFY(!VdbGateway::decode(QStringLiteral("VDB_4"), broken, &decoded, &error));
+  QVERIFY(!decodeGatewayForTest(QStringLiteral("VDB_4"), broken, &decoded, &error));
   QVERIFY(!error.isEmpty());
   QCOMPARE(decoded.size(), 1);
-  QVERIFY(!VdbGateway::decode(QStringLiteral("VDB_9999"), path, &decoded, &error));
+  QVERIFY(!decodeGatewayForTest(QStringLiteral("VDB_9999"), path, &decoded, &error));
   QCOMPARE(error, QStringLiteral("VdbNoStandardProfile: VDB_9999"));
   QCOMPARE(decoded.size(), 1);
 }

@@ -45,6 +45,7 @@
 | `mapResultToken` | string | 引用待删版本的已存图版结果 token（当前形态为 `horizon/version`；首个阻断引用）。 |
 | `childVersionId` | string | 仍以待删版本为父级的 retained 版本 id（首个阻断引用）。 |
 | `referencingAssetId` | string | 资产删除中被外部派生资产阻断时，该派生资产 id。 |
+| `field` / `well` / `typeCode` / `rule` | string | VDB 边界的输入字段、井名、数据集代码与编解码器稳定规则代号；规则参数不进入 `rule`。 |
 
 ## catalog 写链（#982 批2/批4；全部 `internal`）
 
@@ -130,6 +131,30 @@ workflow 内部编排边界；`MappingWorkbench` 的既有 public `QString *erro
 `operation=preparePolygonize` 并携带 `layerId`。compute 的 Qgs/算法失败仍先写入
 `PolygonizeJob::error`（legacy worker 通道），组件只在把它交还调用方时包装为
 `mapping_polygonize_failed`；本批不把 processing/map-algebra 内部错误另造码。
+
+## VDB 数据交换边界（#982 VDB 回归修复；全部 `internal`）
+
+适用接口：`vdbrecords::wellHeadTable`（坐标换算重载）、`VdbGateway::{decode,encode}`、
+`validateVdbConnectionSettings`、`VdbTransferStore::open`、
+`VdbExchangeWorkflow::{listUploadable,previewUpload,decodeRecords,writeOutbound}`。
+这些接口直接返回 `paleo::Result`；错误文案随行仅用于展示，恢复分支读 code/context。
+
+| code | 语义 | 典型 context 键 | 引入 |
+|---|---|---|---|
+| `vdb_invalid_configuration` | 连接设置不能用于建连接：软件身份、端口、限额、URL、明文 HTTP 开关或证书路径不合约束。 | `operation`、`field` | #982 VDB 回归修复 |
+| `vdb_invalid_argument` | 调用输入或数据集类型在当前接口不成立（如空输出、不支持的上传数据集）。 | `operation`、`path` | #982 VDB 回归修复 |
+| `vdb_project_not_open` | 上传/传输记录操作需要已打开工程与可用传输存储，但当前没有。 | `operation` | #982 VDB 回归修复 |
+| `vdb_not_found` | 指定传输记录没有可继续的上传项。 | `operation` | #982 VDB 回归修复 |
+| `vdb_unavailable` | 工程内容或适配结果不足，当前不能生成出站/预览数据（如缺层底、无记录）。 | `operation` | #982 VDB 回归修复 |
+| `vdb_transform_failed` | 井位表坐标来源缺失或坐标换算失败。 | `operation`、`well` | #982 VDB 回归修复 |
+| `vdb_codec_failed` | 标准 JSON 档案编码/解码失败；底层规则代号放 `rule`（如 `VdbMissingField`），规则参数留在 message，不拆成动态码。 | `operation`、`typeCode`、`path`、`rule` | #982 VDB 回归修复 |
+| `vdb_io_failed` | 出站文件复制、LAS 转换、临时文件或预览文件读写失败。 | `operation`、`path` | #982 VDB 回归修复 |
+| `vdb_store_conflict` | 传输记录存储仍有未落盘写入，为避免丢掉旧工程唯一副本而拒绝切换打开目标。 | `operation` | #982 VDB 回归修复 |
+| `vdb_store_unavailable` | 传输记录存储无法解析工程 sidecar 路径。 | `operation` | #982 VDB 回归修复 |
+
+`VdbTransferStore::open` 在无可用 catalog 时复用已登记的 `catalog_not_open`，
+`operation=open`。VDB 传输平台收发仍使用既有 `VdbErrorKind` 枚举；本表只登记
+本次改为 `paleo::Result` 的本地/编排边界。
 
 ## depth anchor 示范边界（#982 批1/批3；全部 `internal`）
 

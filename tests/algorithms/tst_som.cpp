@@ -1,5 +1,7 @@
+// 层：测试壳
 #include "algorithms/cluster/som.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -289,5 +291,5 @@ void TestSom::cancellation() {
   QVERIFY(!r.ok);
   QVERIFY(r.labels.empty());
 }
-QTEST_APPLESS_MAIN(TestSom)
+PALEO_QTEST_APPLESS_MAIN(TestSom)
 #include "tst_som.moc"

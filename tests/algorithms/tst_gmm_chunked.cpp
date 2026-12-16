@@ -1,5 +1,7 @@
+// 层：测试壳
 #include "algorithms/cluster/cluster.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
@@ -332,5 +334,5 @@ void TestGmmChunked::rssBound() {
            "chunked EM peak above the budgeted bound");
 #endif
 }
-QTEST_APPLESS_MAIN(TestGmmChunked)
+PALEO_QTEST_APPLESS_MAIN(TestGmmChunked)
 #include "tst_gmm_chunked.moc"

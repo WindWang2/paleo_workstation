@@ -1,6 +1,8 @@
+// 层：测试壳
 #include "algorithms/cluster/cluster.h"
 #include "algorithms/cluster/cluster_internal.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -316,5 +318,5 @@ void TestCluster::duplicateHeavyDataStaysWellFormed()
 
 }
 
-QTEST_APPLESS_MAIN(TestCluster)
+PALEO_QTEST_APPLESS_MAIN(TestCluster)
 #include "tst_cluster.moc"

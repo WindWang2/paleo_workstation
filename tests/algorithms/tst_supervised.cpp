@@ -1,5 +1,7 @@
+// 层：测试壳
 #include "algorithms/cluster/supervised.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -445,5 +447,5 @@ void TestSupervised::cancelledContract() {
     QVERIFY(r.labels.empty());
   }
 }
-QTEST_APPLESS_MAIN(TestSupervised)
+PALEO_QTEST_APPLESS_MAIN(TestSupervised)
 #include "tst_supervised.moc"

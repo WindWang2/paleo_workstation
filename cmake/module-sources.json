@@ -2125,7 +2125,9 @@
         "src/workflow/capabilitysourcepublication.cpp",
         "src/workflow/capabilitysourcepublication.h",
         "src/workflow/capabilitytaskrunner.cpp",
-        "src/workflow/capabilitytaskrunner.h"
+        "src/workflow/capabilitytaskrunner.h",
+        "src/workflow/commanddispatcher.cpp",
+        "src/workflow/operationdiscovery.cpp"
       ],
       "links": [
         "Qt6::Core",
@@ -2502,9 +2504,7 @@
     },
     "paleo_workflow_session": {
       "sources": [
-        "src/workflow/commanddispatcher.cpp",
         "src/workflow/officepreviewsession.cpp",
-        "src/workflow/operationdiscovery.cpp",
         "src/workflow/operationprivatedir.cpp",
         "src/workflow/welltracksourcesession.cpp",
         "src/workflow/xmlpreviewsession.cpp"

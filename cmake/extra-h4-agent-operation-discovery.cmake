@@ -1,7 +1,7 @@
 # H4：当前 Agent 作用域的持久 operation 发现与关系分页（paleo.operation_list）。
 # 新增源码经 target_sources 挂入分层库（不动共享清单）；测试用最小链接集。
-# P3e：agentoperationdirectory → paleo_workflow_capability
-target_sources(paleo_workflow_session PRIVATE
+# P3e：operation discovery 归 paleo_workflow_capability（与 recovery/operation log 同层）
+target_sources(paleo_workflow_capability PRIVATE
   src/workflow/operationdiscovery.cpp)
 target_sources(paleo_ai PRIVATE
   src/ai/chat/operationdiscoverytools.cpp)

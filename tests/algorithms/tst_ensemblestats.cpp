@@ -1,5 +1,6 @@
-// 层：测试壳（集合逐像元统计核：均值/总体标准差/P10/P90 收敛与口径）
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QElapsedTimer>
 
 #include "../src/algorithms/ensemblestats.h"
@@ -258,5 +259,5 @@ void EnsembleStatsTests::stddevStableUnderLargeMean()
   QVERIFY2( std::fabs( sd[0] - 1.0 ) < 1e-6, qPrintable( QString::number( sd[0], 'g', 17 ) ) );
 }
 
-QTEST_MAIN( EnsembleStatsTests )
+PALEO_QTEST_MAIN(EnsembleStatsTests)
 #include "tst_ensemblestats.moc"

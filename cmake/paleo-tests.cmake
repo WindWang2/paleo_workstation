@@ -184,7 +184,6 @@ add_paleo_test(tst_linkage LIBS paleo_linkage)
 add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
 add_paleo_test(tst_faciessliver LIBS paleo_algorithms)  # A11：小图斑吸收新旧实现对拍 + 可取消 + 大网格耗时
-add_paleo_test(tst_seismicattr LIBS paleo_algorithms)      # 地震属性核（纯数值，无 QGIS init）
 add_paleo_test(tst_sattrio LIBS paleo_io)                 # goal/attr-volume：SATR/SATV 容器 round-trip
 add_paleo_test(tst_seismicattrscan LIBS paleo_services)  # goal/attr-volume：时间切片/属性体扫描编排
 add_paleo_test(tst_workerexceptionsink LIBS paleo_services) # PW-014：工作分片异常转运
@@ -319,6 +318,24 @@ add_paleo_test_batch(tst_geostat_algorithms_batch
     tests/algorithms/tst_geostat_sgs3.cpp
     tests/algorithms/tst_geostat_variogram.cpp
     tests/algorithms/tst_geostat_variogram_barrier.cpp)
+# #980 第二十批：4 个分析数值核 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 4 份 paleo_algorithms 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖，无 compile definitions、
+# perf/RUN_SERIAL 属性或自定义 main。workflow/UI/perf 与外部夹具项不进本批。
+add_paleo_test_batch(tst_analysis_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_ensemblestats
+    tst_evolution_kernel
+    tst_velocitymodel
+    tst_seismicattr
+  SOURCES
+    tests/algorithms/tst_ensemblestats.cpp
+    tests/algorithms/tst_evolution_kernel.cpp
+    tests/algorithms/tst_velocitymodel.cpp
+    tests/algorithms/tst_seismicattr.cpp)
 
 # #980 第十四批：6 个 inversion 纯数值/体积/时深核 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 6 份 paleo_algorithms 静态闭包。

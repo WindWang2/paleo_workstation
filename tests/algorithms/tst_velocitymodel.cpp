@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/algorithms/velocitymodel.h"
 
@@ -592,5 +593,5 @@ void TestVelocityModel::gridConversionRejectsOverflowAndBudgetExceeded()
   }
 }
 
-QTEST_MAIN(TestVelocityModel)
+PALEO_QTEST_MAIN(TestVelocityModel)
 #include "tst_velocitymodel.moc"

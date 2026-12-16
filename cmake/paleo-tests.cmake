@@ -478,10 +478,30 @@ add_paleo_test(tst_imagelod LIBS paleo_services)              # 方向79：图�
 add_paleo_test(tst_wellattachmentpanel LIBS paleo_ui)        # 方向79：井附件面板 CRUD offscreen
 # #763：井附件锚深输入解析矩阵（parseDepthInput 纯函数直接锁定：.5/1,5/空串/
 # 单位后缀/非正数/溢出/reasonText 有无契约）——此前只被视图层测试间接覆盖。
-add_paleo_test(tst_wellattachmentops LIBS paleo_workflow)
+# #980 第二十七批：6 个项目资产/附件治理 workflow QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 6 份
+# paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_asset_workflow_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_assetassociation
+    tst_assetops
+    tst_derivedassets
+    tst_storagegovernance
+    tst_wellattachmentops
+    tst_agentattachmentimport
+  SOURCES
+    tests/workflow/tst_assetassociation.cpp
+    tests/workflow/tst_assetops.cpp
+    tests/workflow/tst_derivedassets.cpp
+    tests/workflow/tst_storagegovernance.cpp
+    tests/workflow/tst_wellattachmentops.cpp
+    tests/workflow/tst_agentattachmentimport.cpp)
 # #977：资料关联门面直接测试——视图层改经门面写 catalog 后，锁逐参转发的目录终态
 # （挂接不夺主/置未决/升主降旧主/新建实体）、拒绝原因透传与空目录指针拒绝。
-add_paleo_test(tst_assetassociation LIBS paleo_workflow)
 add_paleo_test(tst_drawctl LIBS paleo_ui)
 add_paleo_test(tst_procdialog LIBS paleo_qgis)
 add_paleo_test(tst_rehydrate)                               # 伞式（app 面全栈，兼容样本）
@@ -595,18 +615,15 @@ target_compile_definitions(tst_datapreview PRIVATE
 add_paleo_test(tst_datapreview_documents LIBS paleo_ui)
 # ---- W7 新接缝测试（docs/UI_LAYER_PLAN.md）----
 add_paleo_test(tst_folderimport LIBS paleo_workflow paleo_ui)
-add_paleo_test(tst_agentattachmentimport LIBS paleo_workflow)
 target_compile_definitions(tst_folderimport PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # ---- 方向 30：工区数据管线与健康管理 ----
-add_paleo_test(tst_storagegovernance LIBS paleo_workflow)
 add_paleo_test(tst_assetpaging LIBS paleo_ui)
 target_link_libraries(tst_assetpaging PRIVATE ${CMAKE_DL_LIBS})
 add_paleo_test(tst_cataloghealth LIBS paleo_services)   # 体检召回（缺失/SHA/未决/孤立/无版本）
 add_paleo_test(tst_dataexport LIBS paleo_workflow)
 add_paleo_test(tst_exportpipeline LIBS paleo_ui)
 add_paleo_test(tst_paleomaplibrary LIBS paleo_ui)
-add_paleo_test(tst_assetops LIBS paleo_workflow)        # 版本回滚/对比 + 物理清理 + 未决归位
 add_paleo_test(tst_previewdoc LIBS paleo_services paleo_qgis)
 target_compile_definitions(tst_previewdoc PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -656,7 +673,6 @@ add_paleo_test(tst_versions LIBS paleo_workflow)
 add_paleo_test(tst_mapsnapshot_scale LIBS paleo_workflow) # 10k/100k 快照实测，只记 BASELINE，不断言墙钟
 
 # ---- wave3/derived-publish (T26/D10/D15 + §40 速度模型与 CDP 映射) ----
-add_paleo_test(tst_derivedassets LIBS paleo_workflow)
 add_paleo_test(tst_seismicmapping LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismicmapping PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")

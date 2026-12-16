@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -588,5 +590,5 @@ void TestDerivedAssets::publishArtifactsRejectsFailedRun()
   QVERIFY( cat.versionById( st.versionId ).id.isEmpty() );
 }
 
-QTEST_MAIN(TestDerivedAssets)
+PALEO_QTEST_MAIN(TestDerivedAssets)
 #include "tst_derivedassets.moc"

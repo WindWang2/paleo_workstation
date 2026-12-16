@@ -1,3 +1,4 @@
+// 层：测试壳
 // tst_assetassociation — #977：资料关联门面（paleo::assetassociation）直接测试。
 //
 // 视图层不得直接调 DataCatalog 写面（tools/check_catalog_writes.py 看守全部写
@@ -6,6 +7,7 @@
 // 新建实体）；越界/已决/空实体的拒绝原因透传且目录不变；空目录指针拒绝而不崩溃。
 // 不建 QApplication。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 
 #include "workflow/assetassociation.h"
@@ -147,5 +149,5 @@ void AssetAssociationTests::addEntityCreatesAndNullCatalogIsRefused()
     QVERIFY(!paleo::assetassociation::setLinkPrimary(nullptr, 0, &error));
 }
 
-QTEST_GUILESS_MAIN(AssetAssociationTests)
+PALEO_QTEST_GUILESS_MAIN(AssetAssociationTests)
 #include "tst_assetassociation.moc"

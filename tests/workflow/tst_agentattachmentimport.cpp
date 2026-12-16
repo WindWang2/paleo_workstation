@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 namespace {
 struct ImportProject
@@ -628,5 +629,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestAgentAttachmentImport)
+PALEO_QTEST_GUILESS_MAIN(TestAgentAttachmentImport)
 #include "tst_agentattachmentimport.moc"

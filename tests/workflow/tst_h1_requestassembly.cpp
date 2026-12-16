@@ -4,7 +4,8 @@
 // 空占位不上送、连续后缀、legacy 终形 envelope、当前轮拒绝零 HTTP、
 // 原档案不改动，以及受控 Pi peer 与实际 Pi 使用同一投影。
 // 组件语义矩阵在 tst_h1_contextprojection，此处只验收生产装配路径。
-#include "pichattestcontroller.h"
+#include "../pichattestcontroller.h"
+#include "../support/paleo_qtest_batch.h"
 #include "workflow/aichatcontextprojection.h"
 #include "workflow/capabilityhost.h"
 #include "catalog/datacatalog.h"
@@ -688,5 +689,5 @@ void TestH1RequestAssembly::controlledPiPeerChainMatchesProjectionOracle() {
              projection.messages, controller.activeTools(), controller.config()));
 }
 
-QTEST_GUILESS_MAIN(TestH1RequestAssembly)
+PALEO_QTEST_GUILESS_MAIN(TestH1RequestAssembly)
 #include "tst_h1_requestassembly.moc"

@@ -7,13 +7,14 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
-#include "../src/ai/chat/chatmessage.h"
-#include "../src/ai/chat/chatsession.h"
-#include "../src/ai/chat/chatsessionarchive.h"
-#include "../src/ai/chat/chatsessionindex.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/workflow/aichatcontroller.h"
-#include "../src/workflow/aichatrecentsummaries.h"
+#include "../../src/ai/chat/chatmessage.h"
+#include "../../src/ai/chat/chatsession.h"
+#include "../../src/ai/chat/chatsessionarchive.h"
+#include "../../src/ai/chat/chatsessionindex.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/workflow/aichatcontroller.h"
+#include "../../src/workflow/aichatrecentsummaries.h"
+#include "../support/paleo_qtest_batch.h"
 
 // H2（agent-session-archive）W4/W5/W6：可重建索引、有界最近列表与冷修复
 // 查询、写/删/缓存失效一致性。可靠性口径：chatArchiveFullLoadCount 计数
@@ -578,5 +579,5 @@ void TestH2RecentArchives::saveFactIndependentFromIndexFailure() {
 #endif
 }
 
-QTEST_MAIN(TestH2RecentArchives)
+PALEO_QTEST_MAIN(TestH2RecentArchives)
 #include "tst_h2_recentarchives.moc"

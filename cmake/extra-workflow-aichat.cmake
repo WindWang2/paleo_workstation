@@ -59,6 +59,12 @@ target_include_directories(paleo_workflow_aichat PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_workflow_aichat
   PUBLIC
+    paleo_workflow_capability
+    paleo_workflow_results
+    paleo_workflow_seismic
+    paleo_workflow_project
+    paleo_workflow_python
+    paleo_workflow_ops
     paleo_ai
     paleo_services
     paleo_qgis

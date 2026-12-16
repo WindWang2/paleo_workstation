@@ -105,6 +105,9 @@ target_include_directories(paleo_workflow_ops PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_workflow_ops
   PUBLIC
+    paleo_workflow_tile
+    paleo_workflow_project
+    paleo_workflow_session
     paleo_services
     paleo_algorithms
     paleo_qgis

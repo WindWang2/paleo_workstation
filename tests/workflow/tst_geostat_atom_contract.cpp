@@ -4,6 +4,7 @@
 // 解码、样本因子与词表一致、资源估算与预算拒绝、冻结计划 JSON 往返与
 // 防篡改、工具 schema 与解码同义。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include "workflow/geostatatomcontract.h"
 #include "services/geostaticapabilityspec.h"
 #include "services/capabilityspec.h"
@@ -756,5 +757,5 @@ private:
   }
 };
 
-QTEST_MAIN(GeostatAtomContractTests)
+PALEO_QTEST_MAIN(GeostatAtomContractTests)
 #include "tst_geostat_atom_contract.moc"

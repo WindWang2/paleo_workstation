@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QScopeGuard>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 class TestEvidenceRuntime : public QObject {
   Q_OBJECT
@@ -24,5 +25,5 @@ private slots:
     QVERIFY(!paleo::workflow_detail::evidenceRecord(nullptr,{},{}).value("software").toMap().contains("qgis"));
   }
 };
-QTEST_GUILESS_MAIN(TestEvidenceRuntime)
+PALEO_QTEST_GUILESS_MAIN(TestEvidenceRuntime)
 #include "tst_evidenceruntime.moc"

@@ -13,6 +13,7 @@
 #include <QSignalSpy>
 #include <QThread>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <atomic>
 #include <functional>
 
@@ -523,5 +524,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestG2PiTerminal)
+PALEO_QTEST_GUILESS_MAIN(TestG2PiTerminal)
 #include "tst_g2_piterminal.moc"

@@ -1,8 +1,9 @@
 // 层：测试壳
 #include <QtTest>
-#include "../src/services/toolresultprotocol.h"
-#include "../src/workflow/aiconversationpresentation.h"
-#include "../src/workflow/chatinvocationbinding.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../../src/services/toolresultprotocol.h"
+#include "../../src/workflow/aiconversationpresentation.h"
+#include "../../src/workflow/chatinvocationbinding.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -339,5 +340,5 @@ void TestG5ConversationProjection::utf8BoundariesSplitAcrossPages() {
   QVERIFY(tail.text.contains(QChar::ReplacementCharacter));
 }
 
-QTEST_APPLESS_MAIN(TestG5ConversationProjection)
+PALEO_QTEST_APPLESS_MAIN(TestG5ConversationProjection)
 #include "tst_g5_conversation_projection.moc"

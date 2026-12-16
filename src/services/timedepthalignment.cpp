@@ -1,5 +1,6 @@
 // 层：数据
 #include "timedepthalignment.h"
+#include "../catalog/datacatalog.h"
 #include "timedepthdependencies.h"
 #include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"

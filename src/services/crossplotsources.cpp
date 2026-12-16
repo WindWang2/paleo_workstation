@@ -1,5 +1,6 @@
 // 层：数据
 #include "crossplotsources.h"
+#include "../catalog/datacatalog.h"
 #include "wellreadiness.h"
 #include "fspathutils.h"
 #include "domain/seismic/sgycoordinatemapper.h"

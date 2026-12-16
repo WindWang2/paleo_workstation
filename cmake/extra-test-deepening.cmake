@@ -4,6 +4,7 @@
 # A 线：原子写与防损坏测试套件 + 零测试头清零套件
 # tst_metadata_atomicfile 已并入 #980 第四批 tst_metadata_store_batch
 #（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
+# tst_inversion_volume 已并入 #980 第十四批 tst_inversion_algorithms_batch，保留 ctest 逻辑名不变。
 add_paleo_test(tst_io_atomicwrite LIBS paleo_io)
 add_paleo_test(tst_io_pathsegment LIBS paleo_io)
 add_paleo_test(tst_workflow_registration LIBS paleo_workflow)
@@ -15,7 +16,6 @@ add_paleo_test(tst_io_inflight LIBS paleo_io)
 add_paleo_test(tst_io_ziparchive_unit LIBS paleo_io_parse)
 # tst_geostat_linsolve / tst_geostat_neighborhood 已并入 #980 第六批
 # tst_geostat_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
-add_paleo_test(tst_inversion_volume LIBS paleo_algorithms)
 # tst_singlefactor_cartographicsmooth / tst_singlefactor_structural_unit 已并入 #980 第三批
 # tst_singlefactor_algorithms_batch（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
 if(PALEO_HAVE_ORT)

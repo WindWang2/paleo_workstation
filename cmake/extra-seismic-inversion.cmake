@@ -2,6 +2,7 @@
 # 源文件与测试集中在此。根 CMakeLists 的模块源列表不改；清单只加本文件。
 # inversion 与 dsp 是既有 algorithms 模块下的子目录，不走 scripts/new_module.sh。
 
+# 六个 inversion 数值核测试已并入 #980 第十四批 tst_inversion_algorithms_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/dsp/fft.cpp
   src/algorithms/inversion/wavelet.cpp
@@ -10,16 +11,11 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/inversion/sparse.cpp
   src/algorithms/inversion/volume.cpp)
 
-add_paleo_test(tst_inversion_wavelet LIBS paleo_algorithms)
 
-add_paleo_test(tst_inversion_lowfreq LIBS paleo_algorithms)
 
-add_paleo_test(tst_inversion_bandlimit LIBS paleo_algorithms)
 
-add_paleo_test(tst_inversion_sparse LIBS paleo_algorithms)
 
 # #125：反演/子波井输入的逐井时深口径（header-only 助手 workflow/wellimpedancetwt.h）。
-add_paleo_test(tst_inversion_welltd LIBS paleo_algorithms)
 
 target_sources(paleo_workflow PRIVATE
   src/workflow/inversionworkflow.cpp)

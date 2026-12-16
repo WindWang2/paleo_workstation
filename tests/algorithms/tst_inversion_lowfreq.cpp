@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/inversion/lowfreq.h"
 
@@ -347,5 +348,5 @@ void TestInversionLowFreq::invalidInputsFail()
   QVERIFY(!r.reason.empty());
 }
 
-QTEST_MAIN(TestInversionLowFreq)
+PALEO_QTEST_MAIN(TestInversionLowFreq)
 #include "tst_inversion_lowfreq.moc"

@@ -228,6 +228,29 @@ add_paleo_test_batch(tst_geostat_algorithms_batch
     tests/algorithms/tst_geostat_variogram.cpp
     tests/algorithms/tst_geostat_variogram_barrier.cpp)
 
+# #980 第十四批：6 个 inversion 纯数值/体积/时深核 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 6 份 paleo_algorithms 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖。inversion workflow/paleoworkflow
+# 编排测试不进本批。相关测试集中登记在此。
+add_paleo_test_batch(tst_inversion_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_inversion_volume
+    tst_inversion_wavelet
+    tst_inversion_lowfreq
+    tst_inversion_bandlimit
+    tst_inversion_sparse
+    tst_inversion_welltd
+  SOURCES
+    tests/algorithms/tst_inversion_volume.cpp
+    tests/algorithms/tst_inversion_wavelet.cpp
+    tests/algorithms/tst_inversion_lowfreq.cpp
+    tests/algorithms/tst_inversion_bandlimit.cpp
+    tests/algorithms/tst_inversion_sparse.cpp
+    tests/algorithms/tst_inversion_welltd.cpp)
+
 # #980 第七批：6 个 stratigraphy web 数值核/golden QTest 共享一个 runner；ctest 名称、
 # 逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 6 份 paleo_algorithms +
 # stratigraphy service 静态闭包。合并资格已审计：测试类名唯一；helper 均在

@@ -2,7 +2,7 @@
 #pragma once
 
 #include "../catalog/catalogquery.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_types.h"
 #include "../qgis/composeattribution.h"
 
 #include <QObject>

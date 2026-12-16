@@ -5,7 +5,7 @@
 #include "capabilitypublication_internal.h"
 #include "capabilityrecovery_internal.h"
 #include "capabilitysourcepublication.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "services/algorithmspec.h"
 #include "services/querywellprojection.h"

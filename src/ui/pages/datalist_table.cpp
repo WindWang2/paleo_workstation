@@ -7,7 +7,7 @@
 #include "pageshared.h"
 #include "../paleotheme.h"
 #include "../paleoicons.h"
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "../../workflow/assetassociation.h"
 #include "../../workflow/dataopscommandservice.h"
 #include "dataops/dataopsmodel.h"

@@ -135,7 +135,41 @@ python tools/check_ui_target_sources.py --base origin/master
 python tools/check_ui_target_sources.py --baseline-mode file   # 强制用 baseline 文件
 python tools/check_ui_target_sources.py --selftest
 python tools/check_test_link_policy.py --selftest
+python tools/check_giant_lib_sources.py             # 巨库源冻结
+python tools/check_algorithms_pure.py
+python tools/check_ui_rescan.py                       # P5 前哨：UI RESCAN 配对只缩不涨                 # P6：algorithms 无 Qgs include（白名单外）
+python tools/check_giant_lib_sources.py --selftest
 ```
+
+
+
+<a id="巨库源冻结"></a>
+## 巨库源冻结（模块化 P0）
+
+禁止把**新**源文件再 `target_sources` 追加进裸巨库：
+
+| target | 说明 |
+|--------|------|
+| `paleo_ui` | 视图巨库（具名域子库 `paleo_ui_*` 不在此列） |
+| `paleo_workflow` | 编排巨库（`paleo_workflow_*` 不在此列） |
+| `paleo_services` | 服务巨库（`paleo_services_*` 不在此列） |
+
+机制：`tools/giant-lib-sources-baseline.json` **初冻基线**（与 qgs-audit / file-budget 同纪律）——
+
+- 相对基线**新增** → 红（新功能源须进 `paleo_*_<feature>`）；
+- 基线有、当前无 → 可收缩；非 strict 提示，`--strict` 红（逼 `--write-baseline` 删行）；
+- `--write-baseline` **拒绝上涨**（只缩不涨）。
+
+扫描与 `tools/check_module_sources.py` 同源，避免两套 CMake 解析。
+
+```bash
+python tools/check_giant_lib_sources.py
+python tools/check_giant_lib_sources.py --strict
+python tools/check_giant_lib_sources.py --selftest
+python tools/check_giant_lib_sources.py --write-baseline   # 仅在迁出源后收缩
+```
+
+ctest：`giant_lib_sources` / `giant_lib_sources_strict` / `giant_lib_sources_selftest`。
 
 ## E9：PR 模板
 

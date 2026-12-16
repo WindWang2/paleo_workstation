@@ -1,8 +1,7 @@
 // 层：功能
 #pragma once
 #include "documentsession.h"
-#include "services/jobrunner.h"
-#include "catalog/datacatalog.h"
+#include "catalog/datacatalog_types.h"
 #include <paleo_data/source_relocation.h>
 
 namespace paleo::document {

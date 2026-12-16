@@ -1,7 +1,7 @@
 // 层：组装根
 #include "pythonanalysiswiring.h"
 #include "pythonenvironmentwiring.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "domain/wellref.h"
 #include "services/pythonanalysisselection.h"
 #include "services/querywellprojection.h"

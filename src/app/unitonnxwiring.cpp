@@ -4,8 +4,7 @@
 #include "workflow/aichattoolrunner.h" // findChild<PaleoUnitOnnxBinding *> 需要完整类型
 #include "workflow/capabilityhost.h"
 #include "workflow/unitonnxservice.h"
-#include <QPointer>
-#include <catalog/datacatalog.h>
+#include "../catalog/datacatalog_api.h"
 #include <ai/onnxpredictionservice.h>
 
 // 绑定状态挂在 runner 名下（TileOperationService::configure 的 changed 守卫

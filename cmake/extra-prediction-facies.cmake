@@ -1,13 +1,13 @@
 # Prediction facies domain, bundled geological library and review panel.
 target_sources(paleo_domain PRIVATE src/domain/faciestaxonomy.cpp src/domain/faciescatalog.cpp src/domain/facieshierarchy.cpp src/domain/paleomapfacies.cpp src/domain/faciesconsistency.cpp src/domain/predictionevidence.cpp src/domain/interpretationevidence.cpp src/domain/receiptsemantics.cpp src/domain/evidenceconflict.cpp resources/geology.qrc)  # paleomapfacies：现有古地理图微相补齐三级归属；faciesconsistency：facies-ux 4；receiptsemantics：G10b 跨算法统一回执；evidenceconflict：G06 多源冲突聚合
-target_sources(paleo_qgis PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/facieshierarchyrenderer.cpp src/qgis/mapcanvaslink.cpp src/qgis/draftautosave.cpp src/qgis/mappingfeatureidentity.cpp src/qgis/evidencemapadapter.cpp src/qgis/composeattribution.cpp)  # draftautosave：facies-ux 4；composeattribution：图斑级编图归因重放
-target_sources(paleo_workflow PRIVATE src/workflow/mappinghierarchy.cpp src/workflow/mappingevidencereview.cpp src/workflow/mappingeditsave.cpp src/workflow/evidenceinteraction.cpp)
+target_sources(paleo_qgis_map PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/facieshierarchyrenderer.cpp src/qgis/mapcanvaslink.cpp src/qgis/draftautosave.cpp src/qgis/mappingfeatureidentity.cpp src/qgis/evidencemapadapter.cpp src/qgis/composeattribution.cpp)  # draftautosave：facies-ux 4；composeattribution：图斑级编图归因重放
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_store PRIVATE src/metadata/mapsnapshot.cpp src/metadata/mapsnapshot.h)
 target_sources(paleo_store PRIVATE src/metadata/editsavejournal.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/mapversioncontroller_async.cpp)
-target_sources(paleo_ui PRIVATE src/ui/pages/wellpredictionpanel.cpp src/ui/pages/faciesconsistencydialog.cpp)  # facies-ux 4 一致性报告
-target_link_libraries(paleo_qgis PRIVATE paleo_domain)
-target_sources(paleo_workflow PRIVATE src/workflow/wellpredictionreview.cpp)
+# P3f：mapping 编排已迁 paleo_workflow_mapping
+target_sources(paleo_ui_shell PRIVATE ) # facies-ux 4 一致性报告
+target_link_libraries(paleo_qgis_map PRIVATE paleo_domain)
+# P3f：mapping 编排已迁 paleo_workflow_mapping
 # 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。
 add_paleo_test(tst_draftautosave LIBS paleo_qgis)  # facies-ux 4：工作副本属性自动保存
 

@@ -9,11 +9,8 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratgrid/faultoffset.cpp
   src/algorithms/stratgrid/sgsfill.cpp
   src/algorithms/stratgrid/objectmodel.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/propertymodelworkflow.cpp)
-target_sources(paleo_ui PRIVATE
-  src/ui/propertymodel/propertymodelpanel.cpp)
-
+# P3h：ops 源已迁 paleo_workflow_ops
+# P4c：源已迁出 paleo_ui
 add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io)
 target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")

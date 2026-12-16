@@ -1,8 +1,11 @@
 // 层：数据
 #pragma once
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_types.h"
+#include "../catalog/projectioncheckpoint.h"
 #include <QJsonArray>
 #include <memory>
+
+class DataCatalog;
 
 namespace paleo::document { struct WellRef; }
 namespace paleo::query {

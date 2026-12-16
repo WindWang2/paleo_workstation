@@ -3,7 +3,7 @@
 #include <QString>
 #include <QVector>
 
-#include "datacatalog.h"
+#include "datacatalog_api.h"
 
 #include "../domain/sequenceframework.h"
 

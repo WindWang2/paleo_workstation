@@ -3,7 +3,7 @@
 
 #include "services/analysisunitcontext.h"
 #include "services/subintervalfactors.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "workflow/capabilitygateway.h"
 
 #include <utility>

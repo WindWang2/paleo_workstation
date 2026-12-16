@@ -12,17 +12,15 @@ target_sources(paleo_domain PRIVATE
 # H1：语义/能力判定用例（纯 domain，无 QGIS）。
 
 # 约束使用计划（UI/工作流口径；QgsGeometry 拆部件后调 domain 判定）。
-target_sources(paleo_workflow PRIVATE
-  src/workflow/constraintuseplan.cpp)
-
+# P3f：mapping 编排已迁 paleo_workflow_mapping
 # H1（引擎侧）：真实 Processing 引擎回执 == 统一计划。
 add_paleo_test(tst_singlefactor_constraintreceipts LIBS paleo_workflow paleo_algorithms paleo_ui_deps)
 
 # P1-C：约束库 CRS 契约（画布 → 本地工程网格显式变换；无 SRS 库层补 CRS）。
-target_sources(paleo_qgis PRIVATE
+target_sources(paleo_qgis_map PRIVATE
   src/qgis/constraintcrs.cpp)
 add_paleo_test(tst_singlefactor_constraintcrs LIBS paleo_ui)
 
 # P2：网格化引擎（距离变换 / 最小曲率）按统一语义读完全阻断打断线并出回执。
 target_sources(paleo_algorithms PRIVATE
-  src/algorithms/constraintbarriers.cpp)
+  )

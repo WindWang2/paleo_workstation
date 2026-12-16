@@ -1,7 +1,7 @@
 // 层：组装根
 #include "aiplanwiring.h"
 #include "../ui/ai/aiassistdock.h"
-#include "../ui/paleomainwindow.h"
+#include "../ui/paleomainwindow_fwd.h"
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/aiplanpresentation.h"
 #include "../workflow/capabilityhost.h"

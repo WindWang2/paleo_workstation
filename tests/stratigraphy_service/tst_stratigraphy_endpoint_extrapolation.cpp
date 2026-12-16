@@ -9,7 +9,7 @@
 class TestStratigraphyEndpointExtrapolation : public QObject {
   Q_OBJECT
 private slots:
-  void vendorReferenceChecks() { QCOMPARE(stratigraphyEndpointReferenceMain(), 0); }
+  void zipCompatibility() { QCOMPARE(stratigraphyEndpointReferenceMain(), 0); }
 };
 
 PALEO_QTEST_GUILESS_MAIN(TestStratigraphyEndpointExtrapolation)

@@ -9,7 +9,7 @@
 class TestStratigraphyCore : public QObject {
   Q_OBJECT
 private slots:
-  void vendorReferenceChecks() { QCOMPARE(stratigraphyCoreReferenceMain(), 0); }
+  void zipCompatibility() { QCOMPARE(stratigraphyCoreReferenceMain(), 0); }
 };
 
 PALEO_QTEST_GUILESS_MAIN(TestStratigraphyCore)

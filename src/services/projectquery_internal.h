@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 #include "projectquerycapability.h"
+#include "../catalog/datacatalog.h"
 #include "querywellprojection.h"
 #include <QDateTime>
 #include <QHash>

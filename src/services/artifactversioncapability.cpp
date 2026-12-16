@@ -1,6 +1,6 @@
 // 层：数据
 #include "artifactversioncapability.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/seismicclusterproduct.h"
 #include "../catalog/catalogversionunit.h"
 #include <QJsonArray>
@@ -73,7 +73,7 @@ ArtifactVersionResult ArtifactVersionCapability::describe(const DataCatalog *cat
   bool truncated = asset.displayName.size()>512 || version.fileName.size()>512 || version.stage.size()>64 ||
       asset.type.size()>128 || horizon.size()>256;
   const auto unit = frozenUnit(analysisResultUnitSelection(catalog, version), truncated);
-  out.version={{"id",version.id},{"assetId",version.assetId},{"displayName",asset.displayName.left(512)},
+  out.version=QJsonObject{"id",version.id},{"assetId",version.assetId},{"displayName",asset.displayName.left(512)},
       {"assetType",asset.type.left(128)},{"resultKind",resultKind(version)},{"horizon",horizon.left(256)},{"unitSelection",unit},
       {"fileName",version.fileName.left(512)},{"stage",version.stage.left(64)},
       {"versionNumber",version.versionNumber},{"managed",version.managed},{"sha256",version.sha256.left(64)},

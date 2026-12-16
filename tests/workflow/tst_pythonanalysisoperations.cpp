@@ -9,6 +9,7 @@
 #include "metadata/projectlock.h"
 #include <paleo_data/service.h>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QtConcurrent>
 #include <QCryptographicHash>
 #include <QDir>
@@ -261,5 +262,5 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(done,5000);QVERIFY(!page.value("ok").toBool());QCOMPARE(f.catalog.versions().size(),1);
   }
 };
-QTEST_GUILESS_MAIN(PythonAnalysisOperationTests)
+PALEO_QTEST_GUILESS_MAIN(PythonAnalysisOperationTests)
 #include "tst_pythonanalysisoperations.moc"

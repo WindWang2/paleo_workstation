@@ -7,6 +7,7 @@
 #include "metadata/projectlock.h"
 #include "services/paleotaskservice.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QEventLoop>
 #include <QFile>
 #include <QJsonArray>
@@ -262,5 +263,5 @@ private slots:
     QCOMPARE(host.catalog.versions().size(),1);QCOMPARE(host.recovery.get(request.callerScope,publish.record.operationId).value("computeCount").toInt(),0);
   }
 };
-QTEST_GUILESS_MAIN(PythonOperationTests)
+PALEO_QTEST_GUILESS_MAIN(PythonOperationTests)
 #include "tst_pythonoperations.moc"

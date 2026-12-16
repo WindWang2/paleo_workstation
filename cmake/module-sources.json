@@ -692,6 +692,10 @@
     },
     "paleo_services_capability": {
       "sources": [
+        "src/services/algorithmspec.cpp",
+        "src/services/algorithmspec_pilots.cpp",
+        "src/services/algorithmspec_tile.cpp",
+        "src/services/algorithmspec_unitonnx.cpp",
         "src/services/capabilitydescription.cpp",
         "src/services/capabilitydescription.h",
         "src/services/capabilityspec.cpp",
@@ -705,6 +709,7 @@
       ],
       "links": [
         "Qt6::Core",
+        "paleo_algorithms_qgs",
         "paleo_domain",
         "paleo_io",
         "paleo_services_core",
@@ -720,10 +725,6 @@
         "src/services/algoparamschema.cpp",
         "src/services/algorithmcontract.cpp",
         "src/services/algorithmportcontract.cpp",
-        "src/services/algorithmspec.cpp",
-        "src/services/algorithmspec_pilots.cpp",
-        "src/services/algorithmspec_tile.cpp",
-        "src/services/algorithmspec_unitonnx.cpp",
         "src/services/analysisunitcontext.cpp",
         "src/services/areainventory.cpp",
         "src/services/cataloghealth.cpp",

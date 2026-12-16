@@ -24,9 +24,6 @@ target_link_libraries(paleo_workflow INTERFACE paleo_workflow_unitonnx)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/unitonnxtools.cpp)
 target_sources(paleo_app PRIVATE src/app/unitonnxwiring.cpp)
-target_sources(paleo_services_core PRIVATE
-  src/services/algorithmspec_unitonnx.cpp
-)
 
 # 契约/物化/推理的单元级回归：真实 SeismicUnitInput + 受控 ORT 夹具模型，
 # 不依赖 QGIS 视图/宿主。两种构建都注册（无 ORT 构建断言 ort_unavailable）。

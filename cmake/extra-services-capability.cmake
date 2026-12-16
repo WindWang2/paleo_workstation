@@ -5,6 +5,10 @@
 add_library(paleo_services_capability STATIC)
 
 target_sources(paleo_services_capability PRIVATE
+  src/services/algorithmspec.cpp
+  src/services/algorithmspec_pilots.cpp
+  src/services/algorithmspec_tile.cpp
+  src/services/algorithmspec_unitonnx.cpp
   src/services/capabilitydescription.cpp
   src/services/capabilityspec.cpp
   src/services/geostaticapabilityspec.cpp
@@ -25,6 +29,7 @@ target_include_directories(paleo_services_capability PUBLIC ${CMAKE_SOURCE_DIR}/
 target_link_libraries(paleo_services_capability
   PUBLIC
     paleo_services_core
+    paleo_algorithms_qgs
     paleo_services_pythonanalysis
     paleo_services_pythonruntime
     paleo_services_seismic

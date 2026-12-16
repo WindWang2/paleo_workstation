@@ -12,6 +12,7 @@ target_sources(paleo_ui_edittools PRIVATE
   src/ui/edittools/vertexpartitionvalidation.cpp
   src/ui/edittools/vertexeditortools.cpp
   src/ui/vertexeditorshim.cpp
+  src/ui/maptools/paleomaptools.cpp
 )
 
 target_sources(paleo_ui_edittools PRIVATE
@@ -20,6 +21,7 @@ target_sources(paleo_ui_edittools PRIVATE
   src/ui/edittools/editingundostack.h
   src/ui/edittools/vertexeditortools.h
   src/ui/vertexeditorshim.h
+  src/ui/maptools/paleomaptools.h
 )
 
 target_include_directories(paleo_ui_edittools PUBLIC ${CMAKE_SOURCE_DIR}/src)

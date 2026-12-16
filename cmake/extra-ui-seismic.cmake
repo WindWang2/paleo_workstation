@@ -117,6 +117,7 @@ target_include_directories(paleo_ui_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_seismic
   PUBLIC
     paleo_ui_common
+    paleo_ui_edittools
     paleo_ui_theme
     paleo_ui_notify
     paleo_ui_deps

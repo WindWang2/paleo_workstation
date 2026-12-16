@@ -135,7 +135,6 @@ add_library(paleo_ui_shell STATIC
   # W5b ④验证
   # m2(B)：物源线/展布线/控制点捕获
   src/ui/locator/paleolocatorfilters.cpp
-  src/ui/maptools/paleomaptools.cpp
   src/ui/maptools/identifypopup.cpp
   src/ui/maptools/paleoshapetools.cpp              # wave/shapetools
   # P8：layout/* + layoutdesignershell → paleo_ui_layout（cmake/extra-ui-layout.cmake）
@@ -147,7 +146,6 @@ add_library(paleo_ui_shell STATIC
   # 方向 32：分层表编辑器
   # 方向 32：导入融合逐行取舍
   # 方向30：工区体检对话框（分类计数 + 跳转意图）
-  src/ui/dialogs/depthanchordialog.cpp            # 方向79：井附件锚深编辑（预览+输入+清锚）
   # 单井岩心照片非模态放大检视
   # 方向79：井附件管理面板（清单/行内编辑/软删意图）
   # embedded web shell (lazy, degradable)

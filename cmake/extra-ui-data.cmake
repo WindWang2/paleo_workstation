@@ -4,6 +4,7 @@
 add_library(paleo_ui_data STATIC)
 
 target_sources(paleo_ui_data PRIVATE
+  src/ui/dialogs/depthanchordialog.cpp
   src/ui/pages/datagraphicons.cpp
   src/ui/pages/datagraphpage.cpp
   src/ui/pages/datagraphpanels.cpp
@@ -60,6 +61,7 @@ target_sources(paleo_ui_data PRIVATE
 )
 target_sources(paleo_ui_data PRIVATE
   src/ui/dialogs/cataloghealthdialog.h
+  src/ui/dialogs/depthanchordialog.h
   src/ui/dialogs/dataexportdialog.h
   src/ui/dialogs/dataserviceimportwizard.h
   src/ui/dialogs/folderconfirm.h

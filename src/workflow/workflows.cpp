@@ -124,27 +124,3 @@ QString PaleoWorkflowDerivedProjectDir( const QObject *workflow )
 // 声明在 workflows_internal.h；这两个需要 QgisLayerService / DerivedAssetRegistrar
 // 的完整类型，故定义留在本 TU。
 // ---------------------------------------------------------------------------
-
-namespace paleo::workflow_detail {
-
-void stampLayerAssetLink( QgisLayerService *layers, const QString &layerId,
-                          const QString &assetId )
-{
-  if ( !layers || layerId.isEmpty() || assetId.isEmpty() )
-    return;
-  if ( QgsMapLayer *l = layers->layer( layerId ) )
-    l->setCustomProperty( QStringLiteral( "paleoAssetId" ), assetId );
-}
-
-DerivedAssetRegistrar derivedRegistrarOf( const QObject *wf, QString *error )
-{
-  DataCatalog *catalog = PaleoWorkflowDerivedCatalog( wf );
-  if ( !catalog )
-  {
-    paleo::workflow_detail::setError( error, QObject::tr( "工作流未绑定数据目录（catalog）——派生产物无法登记到工程" ) );
-    return DerivedAssetRegistrar();
-  }
-  return DerivedAssetRegistrar( catalog, PaleoWorkflowDerivedProjectDir( wf ) );
-}
-
-} // namespace paleo::workflow_detail

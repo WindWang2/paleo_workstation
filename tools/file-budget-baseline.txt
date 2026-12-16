@@ -367,7 +367,7 @@ src/workflow/aichattoolrunner_traceinversion.cpp:fn:runTraceInversionRead:273
 src/workflow/aichattoolrunner_wellcluster.cpp:fn:runWellClusterRead:308
 src/workflow/analysisresultsync.cpp:long:1
 src/workflow/batchjobqueue.cpp:file:1228
-src/workflow/capabilitygateway.cpp:file:1162
+src/workflow/capabilitygateway.cpp:file:1153
 src/workflow/capabilitygateway.cpp:fn:executeSeismic:392
 src/workflow/capabilityhost_native.cpp:long:1
 src/workflow/capabilityrecovery.cpp:long:3

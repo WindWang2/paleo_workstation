@@ -32,6 +32,6 @@ target_sources(paleo_workflow_project PRIVATE
 
 target_include_directories(paleo_workflow_project PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
-target_link_libraries(paleo_workflow_project PUBLIC paleo_services paleo_store paleo_io paleo_domain paleo_qgis Qt6::Core)
+target_link_libraries(paleo_workflow_project PUBLIC paleo_workflow_ops paleo_services paleo_store paleo_io paleo_domain paleo_qgis Qt6::Core)
 
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_project)

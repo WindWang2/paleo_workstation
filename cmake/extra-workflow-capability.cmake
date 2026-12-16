@@ -3,6 +3,21 @@
 add_library(paleo_workflow_capability STATIC)
 
 target_sources(paleo_workflow_capability PRIVATE
+  src/workflow/wellfaciesreplay.cpp
+  src/workflow/wellfaciesagentrun_results.cpp
+  src/workflow/wellfaciesagentrun_predict.cpp
+  src/workflow/wellfaciesagentrun.cpp
+  src/workflow/wellclusteroperation.cpp
+  src/workflow/unitonnxservice.cpp
+  src/workflow/traceinversionoperation.cpp
+  src/workflow/tileoperationservice_prepare.cpp
+  src/workflow/tileoperationservice.cpp
+  src/workflow/synthetictraceoperation.cpp
+  src/workflow/petrophysatomoperation.cpp
+  src/workflow/geostatatomoperation.cpp
+  src/workflow/geostatatomcontract.cpp
+  src/workflow/depthconversionworkflow.cpp
+  src/workflow/curveexpressionoperation.cpp
   src/workflow/agentcapabilityinspection.cpp
   src/workflow/agentmapdisplay.cpp
   src/workflow/agentmapobservation.cpp
@@ -41,6 +56,18 @@ target_sources(paleo_workflow_capability PRIVATE
 
 target_sources(paleo_workflow_capability PRIVATE
   src/workflow/agentcapabilityinspection.h
+  src/workflow/wellfaciesreplay.h
+  src/workflow/wellfaciesagentrun.h
+  src/workflow/wellclusteroperation.h
+  src/workflow/unitonnxservice.h
+  src/workflow/traceinversionoperation.h
+  src/workflow/tileoperationservice.h
+  src/workflow/synthetictraceoperation.h
+  src/workflow/petrophysatomoperation.h
+  src/workflow/geostatatomoperation.h
+  src/workflow/geostatatomcontract.h
+  src/workflow/depthconversionworkflow.h
+  src/workflow/curveexpressionoperation.h
   src/workflow/agentmapdisplay.h
   src/workflow/agentmapobservation.h
   src/workflow/agentnavigation.h
@@ -62,6 +89,12 @@ target_include_directories(paleo_workflow_capability PUBLIC ${CMAKE_SOURCE_DIR}/
 
 target_link_libraries(paleo_workflow_capability
   PUBLIC
+    paleo_workflow_session
+    paleo_workflow_tile
+    paleo_workflow_project
+    paleo_workflow_seismic
+    paleo_workflow_mapping
+    paleo_workflow_ops
     paleo_ai
     paleo_services
     paleo_qgis

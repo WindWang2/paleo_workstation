@@ -5,6 +5,8 @@
 add_library(paleo_workflow_mapping STATIC)
 
 target_sources(paleo_workflow_mapping PRIVATE
+  src/workflow/geologicalexport.cpp
+  src/workflow/evidenceinteraction.cpp
   src/workflow/workflows.cpp
   # ---- 原 paleo-modules-ui.cmake（paleo_workflow 基座）----
   src/workflow/mappingeditcontext.cpp
@@ -107,6 +109,7 @@ target_include_directories(paleo_workflow_mapping PUBLIC ${CMAKE_SOURCE_DIR}/src
 
 target_link_libraries(paleo_workflow_mapping
   PUBLIC
+    paleo_workflow_ops
     paleo_services
     paleo_algorithms
     paleo_qgis

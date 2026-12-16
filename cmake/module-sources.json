@@ -1025,6 +1025,7 @@
         "paleo_algorithms",
         "paleo_domain",
         "paleo_io",
+        "paleo_services_core",
         "paleo_store"
       ]
     },
@@ -1155,7 +1156,9 @@
         "paleo_algorithms",
         "paleo_domain",
         "paleo_io",
+        "paleo_services_core",
         "paleo_services_runtime",
+        "paleo_services_toolresults",
         "paleo_store"
       ]
     },
@@ -1270,7 +1273,9 @@
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
+        "paleo_ui_preview",
         "paleo_ui_theme",
+        "paleo_ui_wellcomposite",
         "paleo_workflow"
       ]
     },
@@ -1415,6 +1420,7 @@
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
+        "paleo_ui_shortcuts",
         "paleo_ui_theme",
         "paleo_workflow"
       ]
@@ -1460,6 +1466,7 @@
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
+        "paleo_ui_shortcuts",
         "paleo_ui_theme",
         "paleo_workflow"
       ]
@@ -1551,11 +1558,14 @@
         "paleo_qgis",
         "paleo_services",
         "paleo_store",
+        "paleo_ui_data",
         "paleo_ui_deps",
         "paleo_ui_edittools",
         "paleo_ui_icons",
         "paleo_ui_notify",
+        "paleo_ui_seismic",
         "paleo_ui_theme",
+        "paleo_ui_wellcomposite",
         "paleo_workflow"
       ]
     },
@@ -1642,6 +1652,7 @@
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
+        "paleo_ui_seismic",
         "paleo_ui_theme",
         "paleo_ui_wellcomposite",
         "paleo_workflow"
@@ -1874,6 +1885,7 @@
         "paleo_ui_icons",
         "paleo_ui_notify",
         "paleo_ui_theme",
+        "paleo_ui_wellsection",
         "paleo_workflow"
       ]
     },
@@ -2169,7 +2181,34 @@
         "src/workflow/capabilitytaskrunner.cpp",
         "src/workflow/capabilitytaskrunner.h",
         "src/workflow/commanddispatcher.cpp",
-        "src/workflow/operationdiscovery.cpp"
+        "src/workflow/curveexpressionoperation.cpp",
+        "src/workflow/curveexpressionoperation.h",
+        "src/workflow/depthconversionworkflow.cpp",
+        "src/workflow/depthconversionworkflow.h",
+        "src/workflow/geostatatomcontract.cpp",
+        "src/workflow/geostatatomcontract.h",
+        "src/workflow/geostatatomoperation.cpp",
+        "src/workflow/geostatatomoperation.h",
+        "src/workflow/operationdiscovery.cpp",
+        "src/workflow/petrophysatomoperation.cpp",
+        "src/workflow/petrophysatomoperation.h",
+        "src/workflow/synthetictraceoperation.cpp",
+        "src/workflow/synthetictraceoperation.h",
+        "src/workflow/tileoperationservice.cpp",
+        "src/workflow/tileoperationservice.h",
+        "src/workflow/tileoperationservice_prepare.cpp",
+        "src/workflow/traceinversionoperation.cpp",
+        "src/workflow/traceinversionoperation.h",
+        "src/workflow/unitonnxservice.cpp",
+        "src/workflow/unitonnxservice.h",
+        "src/workflow/wellclusteroperation.cpp",
+        "src/workflow/wellclusteroperation.h",
+        "src/workflow/wellfaciesagentrun.cpp",
+        "src/workflow/wellfaciesagentrun.h",
+        "src/workflow/wellfaciesagentrun_predict.cpp",
+        "src/workflow/wellfaciesagentrun_results.cpp",
+        "src/workflow/wellfaciesreplay.cpp",
+        "src/workflow/wellfaciesreplay.h"
       ],
       "links": [
         "Qt6::Core",
@@ -2178,7 +2217,13 @@
         "paleo_io",
         "paleo_qgis",
         "paleo_services",
-        "paleo_store"
+        "paleo_store",
+        "paleo_workflow_mapping",
+        "paleo_workflow_ops",
+        "paleo_workflow_project",
+        "paleo_workflow_seismic",
+        "paleo_workflow_session",
+        "paleo_workflow_tile"
       ]
     },
     "paleo_workflow_dataops": {
@@ -2230,10 +2275,12 @@
         "src/workflow/constraintwellfactors.cpp",
         "src/workflow/constraintworkflow.cpp",
         "src/workflow/constraintworkflow_batch.cpp",
+        "src/workflow/evidenceinteraction.cpp",
         "src/workflow/faciesmappingworkflow.cpp",
         "src/workflow/faciesmappingworkflow.h",
         "src/workflow/factorevidenceconfirmation.cpp",
         "src/workflow/factorevidenceconfirmation.h",
+        "src/workflow/geologicalexport.cpp",
         "src/workflow/horizonbatchexport.cpp",
         "src/workflow/horizonbatchexport.h",
         "src/workflow/layouttemplatelibrary.cpp",
@@ -2306,7 +2353,8 @@
         "paleo_io",
         "paleo_qgis",
         "paleo_services",
-        "paleo_store"
+        "paleo_store",
+        "paleo_workflow_ops"
       ]
     },
     "paleo_workflow_ops": {
@@ -2325,35 +2373,25 @@
         "src/workflow/assetops.h",
         "src/workflow/atomicjob.cpp",
         "src/workflow/atomicjob.h",
-        "src/workflow/curveexpressionoperation.cpp",
-        "src/workflow/curveexpressionoperation.h",
+        "src/workflow/capabilityparams.cpp",
+        "src/workflow/constraintversionref.cpp",
         "src/workflow/dataexportworkflow.cpp",
         "src/workflow/dataexportworkflow.h",
         "src/workflow/datagraphworkflow.cpp",
         "src/workflow/datagraphworkflow.h",
-        "src/workflow/depthconversionworkflow.cpp",
-        "src/workflow/depthconversionworkflow.h",
         "src/workflow/derivationworkflow.cpp",
         "src/workflow/derivationworkflow.h",
         "src/workflow/derivedassets.cpp",
         "src/workflow/derivedassets.h",
         "src/workflow/derivedassets_set.cpp",
-        "src/workflow/evidenceinteraction.cpp",
-        "src/workflow/evidenceinteraction.h",
         "src/workflow/evidencerecord.cpp",
         "src/workflow/evidencerecord.h",
         "src/workflow/evolutionworkflow.cpp",
         "src/workflow/evolutionworkflow.h",
         "src/workflow/faciesclassify.cpp",
         "src/workflow/faciesclassify.h",
-        "src/workflow/geologicalexport.cpp",
-        "src/workflow/geologicalexport.h",
-        "src/workflow/geostatatomcontract.cpp",
-        "src/workflow/geostatatomcontract.h",
         "src/workflow/geostatatominputs.cpp",
         "src/workflow/geostatatominputs.h",
-        "src/workflow/geostatatomoperation.cpp",
-        "src/workflow/geostatatomoperation.h",
         "src/workflow/inversionnative.cpp",
         "src/workflow/inversionnative.h",
         "src/workflow/inversionnativestream.cpp",
@@ -2367,8 +2405,6 @@
         "src/workflow/paleomapimport.cpp",
         "src/workflow/paleomaplibrary.cpp",
         "src/workflow/paleomaplibrary.h",
-        "src/workflow/petrophysatomoperation.cpp",
-        "src/workflow/petrophysatomoperation.h",
         "src/workflow/petrophysbatch.cpp",
         "src/workflow/propertymodelworkflow.cpp",
         "src/workflow/propertymodelworkflow.h",
@@ -2376,25 +2412,8 @@
         "src/workflow/realizationworkflow.h",
         "src/workflow/storagegovernancecontroller.cpp",
         "src/workflow/storagegovernancecontroller.h",
-        "src/workflow/synthetictraceoperation.cpp",
-        "src/workflow/synthetictraceoperation.h",
-        "src/workflow/tileoperationservice.cpp",
-        "src/workflow/tileoperationservice.h",
-        "src/workflow/tileoperationservice_prepare.cpp",
-        "src/workflow/traceinversionoperation.cpp",
-        "src/workflow/traceinversionoperation.h",
-        "src/workflow/unitonnxservice.cpp",
-        "src/workflow/unitonnxservice.h",
         "src/workflow/wellattachmentops.cpp",
         "src/workflow/wellattachmentops.h",
-        "src/workflow/wellclusteroperation.cpp",
-        "src/workflow/wellclusteroperation.h",
-        "src/workflow/wellfaciesagentrun.cpp",
-        "src/workflow/wellfaciesagentrun.h",
-        "src/workflow/wellfaciesagentrun_predict.cpp",
-        "src/workflow/wellfaciesagentrun_results.cpp",
-        "src/workflow/wellfaciesreplay.cpp",
-        "src/workflow/wellfaciesreplay.h",
         "src/workflow/wellfaciesworkflow.cpp",
         "src/workflow/wellfaciesworkflow.h",
         "src/workflow/wellfaciesworkflow_unit.cpp",
@@ -2403,7 +2422,8 @@
         "src/workflow/welltopseditorworkflow.cpp",
         "src/workflow/welltopseditorworkflow.h",
         "src/workflow/welltrajectorylayer.cpp",
-        "src/workflow/welltrajectorylayer.h"
+        "src/workflow/welltrajectorylayer.h",
+        "src/workflow/workflowlayerassetlink.cpp"
       ],
       "links": [
         "Qt6::Core",
@@ -2414,10 +2434,7 @@
         "paleo_linkage",
         "paleo_qgis",
         "paleo_services",
-        "paleo_store",
-        "paleo_workflow_project",
-        "paleo_workflow_session",
-        "paleo_workflow_tile"
+        "paleo_store"
       ]
     },
     "paleo_workflow_project": {
@@ -2452,7 +2469,8 @@
         "paleo_io",
         "paleo_qgis",
         "paleo_services",
-        "paleo_store"
+        "paleo_store",
+        "paleo_workflow_ops"
       ]
     },
     "paleo_workflow_python": {
@@ -2491,7 +2509,8 @@
         "paleo_domain",
         "paleo_io",
         "paleo_services",
-        "paleo_store"
+        "paleo_store",
+        "paleo_workflow_seismic"
       ]
     },
     "paleo_workflow_results": {

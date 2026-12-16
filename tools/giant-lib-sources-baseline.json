@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "5ab97635bf6f",
+  "generated_from": "8dedc0168200",
   "note": "巨库源初冻基线（paleo_ui_shell / paleo_workflow_session / paleo_services_core）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui_shell": [
@@ -11,24 +11,8 @@
       "src/ui/dialogs/offlinebasemapdialog.cpp",
       "src/ui/dialogs/projectmapsettingsdialog.cpp",
       "src/ui/dialogs/projectsetupdialog.cpp",
-      "src/ui/edittools/editingtoolbar.cpp",
-      "src/ui/edittools/editingtoolbar_partition.cpp",
-      "src/ui/edittools/editingtoolbar_shortcuts.cpp",
-      "src/ui/edittools/editingtools.cpp",
-      "src/ui/edittools/editingundostack.cpp",
-      "src/ui/edittools/vertexeditortools.cpp",
-      "src/ui/edittools/vertexpartitionvalidation.cpp",
       "src/ui/layers/layerpropertiesdialog.cpp",
       "src/ui/layers/layertreepanel.cpp",
-      "src/ui/layout/layoutexportactions.cpp",
-      "src/ui/layout/layoutitempalette.cpp",
-      "src/ui/layout/layoutitempanel.cpp",
-      "src/ui/layout/layoutitemtree.cpp",
-      "src/ui/layout/layouttemplates.cpp",
-      "src/ui/layout/layoutundostack.cpp",
-      "src/ui/layout/mapbookcontroller.cpp",
-      "src/ui/layout/mapbookpanel.cpp",
-      "src/ui/layoutdesignershell.cpp",
       "src/ui/locator/paleolocatorfilters.cpp",
       "src/ui/maptools/identifypopup.cpp",
       "src/ui/maptools/paleomaptools.cpp",
@@ -84,7 +68,6 @@
       "src/ui/ribbontitlefit.cpp",
       "src/ui/symbols/symbolpickerpanel.cpp",
       "src/ui/taskpanel.cpp",
-      "src/ui/vertexeditorshim.cpp",
       "src/ui/workspacefocus.cpp"
     ],
     "paleo_workflow_session": [

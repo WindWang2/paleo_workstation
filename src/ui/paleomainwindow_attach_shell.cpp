@@ -33,7 +33,7 @@
 #include "pages/datapage.h"                     // 方向93：结果卡导航 → 数据页定位
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/mappingworkbench.h"
-#include "../services/previewdoc.h"
+
 #include "../catalog/datacatalog.h"
 #include "shortcuts/shortcutcatalog.h" // 方向63：快捷键中央注册表
 

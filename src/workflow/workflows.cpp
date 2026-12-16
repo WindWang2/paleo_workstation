@@ -23,7 +23,7 @@
 #include "../algorithms/rasterout.h" // 方向18：GeoTIFF 写出口
 #include "boundarysemantics.h" // C2：相界地质语义类型词表
 // ---- m2(B) end ----
-#include "../services/jobrunner.h"
+
 #include "../services/projectdata.h"
 #include "derivedassets.h"
 #include "mappingworkflow.h"
@@ -71,8 +71,6 @@ namespace
 {
   const char kCatalogProp[]     = "paleo.wf.catalog";     // QObject* (DataCatalog) — T26 派生产物登记
   const char kProjectDirProp[]  = "paleo.wf.projectdir";  // QString — 受管 artifacts/ 根
-
-
 
 } // namespace
 

@@ -1,7 +1,6 @@
 // 层：功能
 #include "vdbexchangeworkflow.h"
 
-#include "../catalog/datacatalog.h"
 #include "../io/lasparser.h"
 #include "../io/vdbwellrecords.h"
 #include "../services/paleotaskservice.h"

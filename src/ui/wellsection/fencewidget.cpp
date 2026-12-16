@@ -1,7 +1,6 @@
 // 层：视图
 #include "fencewidget.h"
 
-#include "catalog/datacatalog.h"
 #include "linkage/selectioncontext.h"
 #include "metadata/wellsectionstore.h"
 #include "services/paleotaskservice.h"

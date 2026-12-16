@@ -9,7 +9,6 @@
 #include "segyindexstore.h"
 #include "shacache.h"
 
-#include "../catalog/datacatalog.h"
 #include "../metadata/layermanifest.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../domain/arearules.h"
@@ -48,7 +47,6 @@
 using paleo::dataimport_detail::setError;
 
 // ---- 栅格金字塔/概览族（B3 wave/deepen-perf：Lazy 瓦片 + GDAL .ovr）。
-
 
 int DataImportService::ensureRasterPyramids(
     const QStringList &absPaths, QString *error,

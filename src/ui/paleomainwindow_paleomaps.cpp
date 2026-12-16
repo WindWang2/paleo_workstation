@@ -7,7 +7,7 @@
 #include "../catalog/datacatalog_api.h"
 #include "../domain/mappinghorizons.h"
 #include "../linkage/selectioncontext.h"
-#include "../services/previewdoc.h"
+
 #include "../workflow/paleomaplibrary.h"
 #include "../qgis/qgisprojectservice.h"
 #include <QCheckBox>

@@ -1343,6 +1343,36 @@
         "paleo_workflow"
       ]
     },
+    "paleo_ui_edittools": {
+      "sources": [
+        "src/ui/edittools/editingtoolbar.cpp",
+        "src/ui/edittools/editingtoolbar.h",
+        "src/ui/edittools/editingtoolbar_partition.cpp",
+        "src/ui/edittools/editingtoolbar_shortcuts.cpp",
+        "src/ui/edittools/editingtools.cpp",
+        "src/ui/edittools/editingtools.h",
+        "src/ui/edittools/editingundostack.cpp",
+        "src/ui/edittools/editingundostack.h",
+        "src/ui/edittools/vertexeditortools.cpp",
+        "src/ui/edittools/vertexeditortools.h",
+        "src/ui/edittools/vertexpartitionvalidation.cpp",
+        "src/ui/vertexeditorshim.cpp",
+        "src/ui/vertexeditorshim.h"
+      ],
+      "links": [
+        "paleo_domain",
+        "paleo_io",
+        "paleo_qgis",
+        "paleo_services",
+        "paleo_store",
+        "paleo_ui_common",
+        "paleo_ui_deps",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_theme",
+        "paleo_workflow"
+      ]
+    },
     "paleo_ui_icons": {
       "sources": [
         "src/ui/paleoicons.cpp",
@@ -1351,6 +1381,41 @@
       "links": [
         "paleo_qgis_iface",
         "paleo_ui_theme"
+      ]
+    },
+    "paleo_ui_layout": {
+      "sources": [
+        "src/ui/layout/layoutexportactions.cpp",
+        "src/ui/layout/layoutexportactions.h",
+        "src/ui/layout/layoutitempalette.cpp",
+        "src/ui/layout/layoutitempalette.h",
+        "src/ui/layout/layoutitempanel.cpp",
+        "src/ui/layout/layoutitempanel.h",
+        "src/ui/layout/layoutitemtree.cpp",
+        "src/ui/layout/layoutitemtree.h",
+        "src/ui/layout/layouttemplates.cpp",
+        "src/ui/layout/layouttemplates.h",
+        "src/ui/layout/layoutundostack.cpp",
+        "src/ui/layout/layoutundostack.h",
+        "src/ui/layout/mapbookcontroller.cpp",
+        "src/ui/layout/mapbookcontroller.h",
+        "src/ui/layout/mapbookpanel.cpp",
+        "src/ui/layout/mapbookpanel.h",
+        "src/ui/layoutdesignershell.cpp",
+        "src/ui/layoutdesignershell.h"
+      ],
+      "links": [
+        "paleo_domain",
+        "paleo_io",
+        "paleo_qgis",
+        "paleo_services",
+        "paleo_store",
+        "paleo_ui_common",
+        "paleo_ui_deps",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_theme",
+        "paleo_workflow"
       ]
     },
     "paleo_ui_mapping": {
@@ -1626,24 +1691,8 @@
         "src/ui/dialogs/offlinebasemapdialog.cpp",
         "src/ui/dialogs/projectmapsettingsdialog.cpp",
         "src/ui/dialogs/projectsetupdialog.cpp",
-        "src/ui/edittools/editingtoolbar.cpp",
-        "src/ui/edittools/editingtoolbar_partition.cpp",
-        "src/ui/edittools/editingtoolbar_shortcuts.cpp",
-        "src/ui/edittools/editingtools.cpp",
-        "src/ui/edittools/editingundostack.cpp",
-        "src/ui/edittools/vertexeditortools.cpp",
-        "src/ui/edittools/vertexpartitionvalidation.cpp",
         "src/ui/layers/layerpropertiesdialog.cpp",
         "src/ui/layers/layertreepanel.cpp",
-        "src/ui/layout/layoutexportactions.cpp",
-        "src/ui/layout/layoutitempalette.cpp",
-        "src/ui/layout/layoutitempanel.cpp",
-        "src/ui/layout/layoutitemtree.cpp",
-        "src/ui/layout/layouttemplates.cpp",
-        "src/ui/layout/layoutundostack.cpp",
-        "src/ui/layout/mapbookcontroller.cpp",
-        "src/ui/layout/mapbookpanel.cpp",
-        "src/ui/layoutdesignershell.cpp",
         "src/ui/locator/paleolocatorfilters.cpp",
         "src/ui/maptools/identifypopup.cpp",
         "src/ui/maptools/paleomaptools.cpp",
@@ -1699,7 +1748,6 @@
         "src/ui/ribbontitlefit.cpp",
         "src/ui/symbols/symbolpickerpanel.cpp",
         "src/ui/taskpanel.cpp",
-        "src/ui/vertexeditorshim.cpp",
         "src/ui/workspacefocus.cpp"
       ],
       "links": [

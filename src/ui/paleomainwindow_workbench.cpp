@@ -28,7 +28,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgiseditingservice.h"
 #include "../services/paleotaskservice.h" // QPointer<PaleoTask>::running 需完整类型
-#include "../services/previewdoc.h"
+
 #include "../workflow/mappingworkbench.h"
 #include "../workflow/evidenceinteraction.h"
 #include "datapreview/datapreviewtabs.h"

@@ -397,7 +397,7 @@ src/workflow/horizonbatchexport.cpp:fn:startAsync:235
 src/workflow/inversionworkflow.cpp:fn:computeInversionJob:228
 src/workflow/mappingevidencereview.cpp:file:1305
 src/workflow/mappingevidencereview.cpp:long:1
-src/workflow/mappingworkbench.cpp:file:1361
+src/workflow/mappingworkbench.cpp:file:1360
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238
 src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285

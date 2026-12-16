@@ -7,7 +7,7 @@
 #include "../paleotheme.h"
 #include "../paleoicons.h"
 #include "../../services/previewdoc.h"
-#include "../../catalog/datacatalog.h"
+
 #include "../../workflow/storagegovernancecontroller.h"
 #include "../../workflow/dataopscommandservice.h"
 #include "dataops/dataopsfilter.h"

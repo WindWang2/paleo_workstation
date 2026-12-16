@@ -18,7 +18,7 @@
 #include "metadata/wellsectionstore.h"
 #include "seismicsection/seismicsectiondockwidget.h"
 #include "qgis/qgisprojectservice.h"
-#include "services/previewdoc.h"
+
 #include "services/seismictaskservice.h"
 #include "services/fspathutils.h"
 #include "wellsection/fencewidget.h"

@@ -9,7 +9,7 @@
 #include "../workflow/depthconversionworkflow.h"
 #include "../workflow/realizationworkflow.h"
 #include "../catalog/realizationset.h"
-#include "../services/previewdoc.h"
+
 #include "../workflow/propertymodelworkflow.h"
 #include "../workflow/faciesmappingworkflow.h" // DraftFaciesJob/Request（#558 起本 TU 显式持有，不再经 paleomainwindow.h）
 #include "../services/jobrunner.h"            // JobRunnerBase::jobCompleted 接线（同上）

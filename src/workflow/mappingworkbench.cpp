@@ -32,7 +32,7 @@
 #include "../qgis/samplepointstyle.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
-#include "../services/jobrunner.h"
+
 #include "../services/paleotaskservice.h"
 #include "derivedassets.h"
 #include "algorithmpublish.h"
@@ -990,7 +990,6 @@ QVariantList MappingWorkbench::wellFormationUpdates(
   }
   return updates;
 }
-
 
 bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
                                       const QVariantMap &params,

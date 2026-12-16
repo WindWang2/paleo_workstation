@@ -141,6 +141,8 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-sf-completion.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-sf-deep.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-shortcuts-help.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-ui-layout.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-ui-edittools.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-surfaceops.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-time-depth.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-ux.cmake"

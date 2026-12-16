@@ -7,7 +7,7 @@
 #include "seismicsection/timedepthalignmentdialog.h"
 #include "../catalog/datacatalog_api.h"
 #include "services/paleotaskservice.h"
-#include "services/previewdoc.h"
+
 #include "services/timedepthalignment.h"
 #include <QApplication>
 #include <QComboBox>

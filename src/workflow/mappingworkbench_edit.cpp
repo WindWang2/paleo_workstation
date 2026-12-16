@@ -39,7 +39,7 @@
 #include "services/projectdata.h"
 #include "services/seismichorizoncluster.h"
 #include "wellpredictionservice.h"
-#include "workflows.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>

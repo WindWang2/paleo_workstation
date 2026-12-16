@@ -5,7 +5,6 @@
 
 #include "domain/seismic/sectionaxis.h"
 
-#include "catalog/datacatalog.h"
 #include "services/seismictaskservice.h"
 
 namespace seismic {

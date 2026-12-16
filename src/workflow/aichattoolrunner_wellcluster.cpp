@@ -6,7 +6,7 @@
 #include "capabilitygateway.h"
 #include "capabilityhost.h"
 #include "capabilityrecovery.h"
-#include "catalog/datacatalog.h"
+
 #include "services/wellclustercontract.h"
 #include "services/wellclustermodel.h"
 #include "services/wellclusterresult.h"

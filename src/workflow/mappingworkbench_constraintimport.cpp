@@ -5,7 +5,7 @@
 
 #include "derivedassets.h"
 #include "mappingconstraintimportjob.h"
-#include "workflows.h"
+
 #include "../metadata/constraintstore.h"
 #include "../services/paleotaskservice.h"
 #include "../qgis/qgisdeferreddelete.h"

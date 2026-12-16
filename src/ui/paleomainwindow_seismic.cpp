@@ -40,7 +40,7 @@
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgiseditingservice.h" // resolveDirtyLayerEdits 走编辑服务提交/回滚
-#include "../services/previewdoc.h"
+
 #include "../services/paleotaskservice.h"
 #include "../services/toolavailability.h" // 全局门控（无工程置灰导入命令）
 #include "../services/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）

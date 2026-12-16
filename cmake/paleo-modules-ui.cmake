@@ -136,28 +136,13 @@ add_library(paleo_ui_shell STATIC
   # W5b ④验证
   # m2(B)：物源线/展布线/控制点捕获
   src/ui/locator/paleolocatorfilters.cpp
-  src/ui/layoutdesignershell.cpp
   src/ui/maptools/paleomaptools.cpp
   src/ui/maptools/identifypopup.cpp
   src/ui/maptools/paleoshapetools.cpp              # wave/shapetools
+  # P8：layout/* + layoutdesignershell → paleo_ui_layout（cmake/extra-ui-layout.cmake）
+  # P8：edittools/* + vertexeditorshim → paleo_ui_edittools（cmake/extra-ui-edittools.cmake）
   # wave/correlation
-  src/ui/edittools/editingtoolbar_partition.cpp
-  src/ui/edittools/editingtoolbar_shortcuts.cpp
-  src/ui/edittools/editingtools.cpp                # wave/edit-tools
-  src/ui/edittools/editingundostack.cpp
   # #748 QUndoGroup 焦点路由
-  src/ui/edittools/vertexpartitionvalidation.cpp
-  src/ui/edittools/vertexeditortools.cpp
-  src/ui/edittools/editingtoolbar.cpp
-  src/ui/vertexeditorshim.cpp
-  src/ui/layout/layoutitempalette.cpp              # wave/layout-designer
-  src/ui/layout/layoutitempanel.cpp
-  src/ui/layout/layoutexportactions.cpp
-  src/ui/layout/layouttemplates.cpp
-  src/ui/layout/layoutundostack.cpp
-  src/ui/layout/layoutitemtree.cpp                 # 方向25：元素树（原生 QgsLayoutModel 视图）
-  src/ui/layout/mapbookcontroller.cpp               # #148：地图册面板 ↔ 批量导出队列接线
-  src/ui/layout/mapbookpanel.cpp                    # goal/mapbook-reporting：批量参数面板（只发信号）
   # W2 文件夹导入确认表
   src/ui/dialogs/projectmapsettingsdialog.cpp
   # 方向 32：分层表编辑器

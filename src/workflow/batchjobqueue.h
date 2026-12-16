@@ -13,8 +13,6 @@
 
 #include <memory>
 
-#include "../services/jobrunner.h"
-
 class PaleoTask;
 class PaleoTaskService;
 

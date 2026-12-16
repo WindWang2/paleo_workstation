@@ -24,7 +24,7 @@
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgislayerservice.h"
-#include "../services/previewdoc.h"
+
 #include "../catalog/datacatalog.h"
 #include "../linkage/selectioncontext.h"
 
@@ -37,7 +37,6 @@
 #include <qgsvectorlayer.h>
 #include <qgsmessagelog.h>
 #include "edittools/editingtoolbar.h"
-
 
 #include <QAbstractItemModel>
 #include <QAction>

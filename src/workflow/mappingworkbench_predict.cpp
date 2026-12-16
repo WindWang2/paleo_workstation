@@ -37,7 +37,7 @@
 #include "services/seismichorizoncluster.h"
 #include "services/analysisunitcontext.h"
 #include "wellpredictionservice.h"
-#include "workflows.h"
+
 #include <QDateTime>
 #include <QCoreApplication>
 #include <QDir>

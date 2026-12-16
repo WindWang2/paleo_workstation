@@ -874,7 +874,7 @@ ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedPa
   if (job.gridWkt.isEmpty())
     job.gridWkt = DataCatalog::localGridCrsWkt();
   job.cancelled = [&] { return cancelRequested(record.operationId) || (request.cancelled && request.cancelled()); };
-  const FrozenIdwResult idw = runFrozenConstraintIdw(job);
+  const FrozenIdwResult idw = paleo::capability::runFrozenConstraintIdw(job);
   if (!idw.ok) {
     result.ok = false;
     result.recomputed = false;

@@ -1,4 +1,3 @@
-#include "faciespartitionvalidation.h"
 // 层：QGIS 封装
 #pragma once
 #include <QString>
@@ -24,6 +23,7 @@ int selectionSize(const QgsVectorLayer *v);
 QString layerKey(const QgsVectorLayer *v);
 QString declaredLayerId(const QgsVectorLayer *v);
 QString footprint(QgsVectorLayer *v, QString *error = nullptr);
+bool validate(QgsVectorLayer *v, QString *error = nullptr);
 bool install(QgsVectorLayer *v, const QVariantList &source,
              const QString &frozenFootprint = {}, QString *error = nullptr);
 // P5 W6：进程内 install 调用计数（诊断 oracle：普通编辑命令结束不应重装

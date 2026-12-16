@@ -613,11 +613,15 @@
         "src/qgis/factorcontour.cpp",
         "src/qgis/factorstylewriter.cpp",
         "src/qgis/factorwellcoordinates.cpp",
+        "src/qgis/frozenconstraintidw.cpp",
+        "src/qgis/frozenconstraintidw.h",
         "src/qgis/geopatterns.cpp",
         "src/qgis/geostatcovariatesampler.cpp",
         "src/qgis/geostatrasterio.cpp",
         "src/qgis/geostatsamplereader.cpp",
         "src/qgis/identifytool.cpp",
+        "src/qgis/layerassetlink.cpp",
+        "src/qgis/layerassetlink.h",
         "src/qgis/layereditrollback.h",
         "src/qgis/manifestprojection.cpp",
         "src/qgis/mapcanvaslink.cpp",
@@ -832,7 +836,11 @@
         "Qt6::Core",
         "paleo_domain",
         "paleo_io",
+        "paleo_services_core",
+        "paleo_services_projectdata",
+        "paleo_services_runtime",
         "paleo_services_seismic",
+        "paleo_services_well",
         "paleo_store"
       ]
     },
@@ -851,6 +859,7 @@
         "paleo_io",
         "paleo_services_core",
         "paleo_services_stratigraphy",
+        "paleo_services_well",
         "paleo_store"
       ]
     },
@@ -1031,6 +1040,7 @@
         "paleo_services_capability",
         "paleo_services_core",
         "paleo_services_stratigraphy",
+        "paleo_services_toolresults",
         "paleo_store"
       ]
     },
@@ -1157,6 +1167,7 @@
         "paleo_algorithms",
         "paleo_domain",
         "paleo_io",
+        "paleo_services_artifactreader",
         "paleo_services_capability",
         "paleo_services_core",
         "paleo_services_runtime",

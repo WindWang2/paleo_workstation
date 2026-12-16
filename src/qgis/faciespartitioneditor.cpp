@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #include "faciespartitioneditor.h"
 #include "faciespartitionstate.h"
+#include "faciespartitionvalidation.h"
 #include "faciespartitiontool.h"
 #include "mappingfeatureidentity.h"
 #include "../domain/faciescatalog.h"
@@ -173,6 +174,17 @@ bool apply(QgsVectorLayer *v, Plan plan, const QString &kind, const QString &tit
   v->selectByIds(selected); v->triggerRepaint(); return true;
 }
 }
+namespace FaciesPartitionEditor {
+bool validate(QgsVectorLayer *v, QString *error) {
+  const paleo::VoidResult result = validatePartition(v);
+  if (!result) {
+    if (error) *error = result.message();
+    return false;
+  }
+  return true;
+}
+} // namespace FaciesPartitionEditor
+
 namespace FaciesPartitionEditor {
 bool isPartition(const QgsVectorLayer *v) { return FaciesPartitionState::isPartition(v); }
 QVariantList choices(const QgsVectorLayer *v) {

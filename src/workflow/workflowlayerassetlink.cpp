@@ -3,11 +3,10 @@
 #include "workflows_internal.h"
 
 #include "../catalog/datacatalog.h"
-#include "../qgis/qgislayerservice.h"
+#include "../qgis/layerassetlink.h"
 #include "derivedassets.h"
 
 #include <QObject>
-#include <qgsmaplayer.h>
 
 void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
                                       const QString &projectDir )
@@ -36,10 +35,7 @@ namespace paleo::workflow_detail {
 void stampLayerAssetLink( QgisLayerService *layers, const QString &layerId,
                           const QString &assetId )
 {
-  if ( !layers || layerId.isEmpty() || assetId.isEmpty() )
-    return;
-  if ( QgsMapLayer *l = layers->layer( layerId ) )
-    l->setCustomProperty( QStringLiteral( "paleoAssetId" ), assetId );
+  paleo::qgis::stampLayerAssetLink(layers, layerId, assetId);
 }
 
 DerivedAssetRegistrar derivedRegistrarOf( const QObject *wf, QString *error )

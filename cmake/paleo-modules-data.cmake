@@ -129,6 +129,10 @@ add_library(paleo_qgis_map STATIC
   src/qgis/onlinebasemap.cpp
   src/qgis/basemaplayer.cpp
   src/qgis/qgislayerservice.cpp
+  src/qgis/layerassetlink.cpp
+  src/qgis/layerassetlink.h
+  src/qgis/frozenconstraintidw.cpp
+  src/qgis/frozenconstraintidw.h
   src/qgis/layereditrollback.h  # P7：map<-edit 窄回滚接口，打断环
   src/qgis/samplepointstyle.h  # P7：井点标注属 map
   src/qgis/standardelements_text.cpp

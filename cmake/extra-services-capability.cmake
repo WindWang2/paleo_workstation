@@ -5,7 +5,6 @@
 add_library(paleo_services_projectdata STATIC)
 
 target_sources(paleo_services_projectdata PRIVATE
-  src/services/analysisunitcontext.cpp
   src/services/crossplotsources.cpp
   src/services/projectdata.cpp
   src/services/projectdata_relation.cpp

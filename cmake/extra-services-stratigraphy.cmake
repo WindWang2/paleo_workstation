@@ -3,6 +3,7 @@
 add_library(paleo_services_stratigraphy STATIC)
 
 target_sources(paleo_services_stratigraphy PRIVATE
+  src/services/analysisunitcontext.cpp
   src/services/stratigraphicsubintervals.cpp
   src/services/stratigraphyediting.cpp
   src/services/stratigraphyexport.cpp
@@ -11,6 +12,7 @@ target_sources(paleo_services_stratigraphy PRIVATE
 )
 
 target_sources(paleo_services_stratigraphy PRIVATE
+  src/services/analysisunitcontext.h
   src/services/stratigraphicsubintervals.h
   src/services/stratigraphyediting.h
   src/services/stratigraphyexport.h

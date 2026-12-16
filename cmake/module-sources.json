@@ -816,7 +816,6 @@
     },
     "paleo_services_projectdata": {
       "sources": [
-        "src/services/analysisunitcontext.cpp",
         "src/services/crossplotsources.cpp",
         "src/services/projectdata.cpp",
         "src/services/projectdata_relation.cpp",
@@ -1032,6 +1031,8 @@
     },
     "paleo_services_stratigraphy": {
       "sources": [
+        "src/services/analysisunitcontext.cpp",
+        "src/services/analysisunitcontext.h",
         "src/services/stratigraphicsubintervals.cpp",
         "src/services/stratigraphicsubintervals.h",
         "src/services/stratigraphyediting.cpp",

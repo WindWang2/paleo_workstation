@@ -1,6 +1,8 @@
 // 层：数据
 #include "frameworkstore.h"
 
+#include "datacatalog_write.h"
+
 #include "metadata/atomicfile.h"
 
 #include <QDir>

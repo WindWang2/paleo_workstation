@@ -11,7 +11,6 @@ target_sources(paleo_app PRIVATE
 # G5 纯投影单测（无 UI）：envelope/raw/坏 JSON 归一、历史关联、UTF-8 边界。
 # G5 adapter 单测：真实 CapabilityHost/CapabilityRecovery/OperationLog 本地
 # 工程（tst_capability_recovery 的 Host 夹具口径），覆盖门禁/去重/代次。
-add_paleo_test(tst_g5_operation_presentation LIBS paleo_workflow paleo_services paleo_store)
 # G5 dock 级测试（FakeLlmServer loopback）：历史卡恢复、草稿/键盘生命周期、
 # 上下文条、有界卡窗口（paleo_ui 最小链接集）。
 add_paleo_test(tst_g5_conversation_workbench LIBS paleo_ui)

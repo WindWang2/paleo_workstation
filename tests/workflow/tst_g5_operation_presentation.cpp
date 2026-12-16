@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include "workflow/aioperationpresentation.h"
 #include "workflow/aichatcontroller.h"
 #include "workflow/capabilityhost.h"
@@ -467,5 +468,5 @@ void TestG5OperationPresentation::busyFlagTogglesAroundActions() {
   QVERIFY(!presenter.busy(operationId, QStringLiteral("refresh")));
 }
 
-QTEST_MAIN(TestG5OperationPresentation)
+PALEO_QTEST_MAIN(TestG5OperationPresentation)
 #include "tst_g5_operation_presentation.moc"

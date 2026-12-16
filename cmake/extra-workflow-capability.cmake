@@ -16,6 +16,7 @@ target_sources(paleo_workflow_capability PRIVATE
   src/workflow/petrophysatomoperation.cpp
   src/workflow/geostatatomoperation.cpp
   src/workflow/geostatatomcontract.cpp
+  src/workflow/geostatatominputs.cpp
   src/workflow/depthconversionworkflow.cpp
   src/workflow/curveexpressionoperation.cpp
   src/workflow/agentcapabilityinspection.cpp
@@ -66,6 +67,7 @@ target_sources(paleo_workflow_capability PRIVATE
   src/workflow/petrophysatomoperation.h
   src/workflow/geostatatomoperation.h
   src/workflow/geostatatomcontract.h
+  src/workflow/geostatatominputs.h
   src/workflow/depthconversionworkflow.h
   src/workflow/curveexpressionoperation.h
   src/workflow/agentmapdisplay.h

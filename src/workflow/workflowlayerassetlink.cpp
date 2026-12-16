@@ -9,6 +9,28 @@
 #include <QObject>
 #include <qgsmaplayer.h>
 
+void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
+                                      const QString &projectDir )
+{
+  if ( !workflow )
+    return;
+  paleo::workflow_detail::stampDerivedCatalogBinding(workflow, catalog, projectDir);
+}
+
+DataCatalog *PaleoWorkflowDerivedCatalog( const QObject *workflow )
+{
+  if ( !workflow )
+    return nullptr;
+  return qobject_cast<DataCatalog *>( workflow->property( paleo::workflow_detail::kCatalogProp ).value<QObject *>() );
+}
+
+QString PaleoWorkflowDerivedProjectDir( const QObject *workflow )
+{
+  if ( !workflow )
+    return QString();
+  return workflow->property( paleo::workflow_detail::kProjectDirProp ).toString();
+}
+
 namespace paleo::workflow_detail {
 
 void stampLayerAssetLink( QgisLayerService *layers, const QString &layerId,

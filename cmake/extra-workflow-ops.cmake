@@ -22,7 +22,6 @@ target_sources(paleo_workflow_ops PRIVATE
   src/workflow/evidencerecord.cpp
   src/workflow/evolutionworkflow.cpp
   src/workflow/faciesclassify.cpp
-  src/workflow/geostatatominputs.cpp
   src/workflow/inversionnative.cpp
   src/workflow/inversionnativestream.cpp
   src/workflow/inversionwaveletpath.cpp
@@ -57,7 +56,6 @@ target_sources(paleo_workflow_ops PRIVATE
   src/workflow/evidencerecord.h
   src/workflow/evolutionworkflow.h
   src/workflow/faciesclassify.h
-  src/workflow/geostatatominputs.h
   src/workflow/inversionnative.h
   src/workflow/inversionworkflow.h
   src/workflow/mamcltool.h

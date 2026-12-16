@@ -4,7 +4,6 @@ target_sources(paleo_domain PRIVATE src/domain/seismic/sectiongeometry.cpp)
 target_sources(paleo_services_core PRIVATE src/services/timedepthalignment.cpp)
 # P4c：well 源已迁 paleo_services_well
 # P4c：well 源已迁 paleo_services_well
-target_sources(paleo_services_core PRIVATE src/services/projectdeviationsurvey.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_algorithms PRIVATE src/algorithms/inversion/volumestream.cpp)
 # C2a：timedepthalignmentdialog / sectionsetupdialog* → paleo_ui_seismic；壳侧粘合留 paleo_ui

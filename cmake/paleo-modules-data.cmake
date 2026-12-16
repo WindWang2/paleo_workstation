@@ -264,7 +264,6 @@ add_library(paleo_services_core STATIC
   src/services/documentsourceprobe.cpp
   src/services/documentrelationresolver.cpp
   src/services/timedepthdependencies.cpp
-  src/services/projectdata_relation.cpp
   src/services/datagraph_layout.cpp
   src/services/dataexport.cpp
   src/services/datagraph.cpp
@@ -275,7 +274,6 @@ add_library(paleo_services_core STATIC
   src/services/algorithmportcontract.cpp            # 端口类型/基数/显式语义兼容
   # 能力目录（引用 AlgorithmSpec，不复制默认值）
   src/services/nativerunners.cpp                    # algo-atom：hztrack 等 services 侧 native 包装
-  src/services/projectdata.cpp                      # 读侧门面（catalog.json + LayerManifest）
   # D1/D2 异步任务框架
   # 同步测试执行器（与生产终态同一入口）
   # 方向20：统一三段式 JobRunner（作业框架）

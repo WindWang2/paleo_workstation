@@ -8,7 +8,6 @@ add_paleo_test(tst_crossplotpanel LIBS paleo_ui)
 target_sources(paleo_services_core PRIVATE )
 # P3h：ops 源已迁 paleo_workflow_ops
 add_paleo_test(tst_faciesclassify LIBS paleo_workflow)
-target_sources(paleo_services_core PRIVATE src/services/crossplotsources.cpp)
 target_sources(paleo_qgis_map PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app PRIVATE src/app/crossplotcontroller.cpp)
 add_paleo_test(tst_crossplot_perf LIBS paleo_services)

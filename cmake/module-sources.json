@@ -725,11 +725,9 @@
         "src/services/algoparamschema.cpp",
         "src/services/algorithmcontract.cpp",
         "src/services/algorithmportcontract.cpp",
-        "src/services/analysisunitcontext.cpp",
         "src/services/areainventory.cpp",
         "src/services/cataloghealth.cpp",
         "src/services/crossplotsamples.cpp",
-        "src/services/crossplotsources.cpp",
         "src/services/dataexport.cpp",
         "src/services/datagraph.cpp",
         "src/services/datagraph_layout.cpp",
@@ -742,11 +740,6 @@
         "src/services/imagelod.cpp",
         "src/services/nativerunners.cpp",
         "src/services/operationretention.cpp",
-        "src/services/projectdata.cpp",
-        "src/services/projectdata_relation.cpp",
-        "src/services/projectdata_timedepth.cpp",
-        "src/services/projectdatafactors.cpp",
-        "src/services/projectdeviationsurvey.cpp",
         "src/services/singlefactordef.cpp",
         "src/services/storagegovernance.cpp",
         "src/services/timedepthalignment.cpp",
@@ -813,6 +806,26 @@
         "paleo_domain",
         "paleo_io",
         "paleo_services_seismic",
+        "paleo_store"
+      ]
+    },
+    "paleo_services_projectdata": {
+      "sources": [
+        "src/services/analysisunitcontext.cpp",
+        "src/services/crossplotsources.cpp",
+        "src/services/projectdata.cpp",
+        "src/services/projectdata_relation.cpp",
+        "src/services/projectdata_timedepth.cpp",
+        "src/services/projectdatafactors.cpp",
+        "src/services/projectdeviationsurvey.cpp"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_domain",
+        "paleo_io",
+        "paleo_services_core",
+        "paleo_services_stratigraphy",
+        "paleo_services_well",
         "paleo_store"
       ]
     },

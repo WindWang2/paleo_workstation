@@ -76,7 +76,6 @@ add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow_stratigraphy paleo_ser
 # stratigraphyworkflow_preview 已随 E7 #1193 归 paleo_workflow_stratigraphy，不再 target_sources 进 paleo_workflow
 
 target_link_libraries(tst_seismic_index PRIVATE Paleo::paleo_data_service)
-target_sources(paleo_services_core PRIVATE src/services/projectdata_timedepth.cpp )
 
 # 地震层段体系（docs/STRATIGRAPHIC_SUBINTERVALS.md）：选择/分类值类型 + Data Service 适配
 target_sources(paleo_domain PRIVATE src/domain/stratigraphicunit.cpp)

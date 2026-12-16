@@ -2,6 +2,33 @@
 # 契约，因此必须位于 runtime/well/seismic/python 特征库之上，不能让低层 runtime
 # 反向依赖这些库。
 
+add_library(paleo_services_projectdata STATIC)
+
+target_sources(paleo_services_projectdata PRIVATE
+  src/services/analysisunitcontext.cpp
+  src/services/crossplotsources.cpp
+  src/services/projectdata.cpp
+  src/services/projectdata_relation.cpp
+  src/services/projectdata_timedepth.cpp
+  src/services/projectdatafactors.cpp
+  src/services/projectdeviationsurvey.cpp
+)
+
+target_include_directories(paleo_services_projectdata PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(paleo_services_projectdata
+  PUBLIC
+    paleo_services_core
+    paleo_services_well
+    paleo_services_stratigraphy
+    paleo_domain
+    paleo_store
+    paleo_io
+    Qt6::Core
+)
+
+target_link_libraries(paleo_services INTERFACE paleo_services_projectdata)
+
 add_library(paleo_services_capability STATIC)
 
 target_sources(paleo_services_capability PRIVATE

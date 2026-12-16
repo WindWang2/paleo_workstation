@@ -188,7 +188,6 @@ add_paleo_test(tst_sattrio LIBS paleo_io)                 # goal/attr-volume：S
 add_paleo_test(tst_seismicattrscan LIBS paleo_services)  # goal/attr-volume：时间切片/属性体扫描编排
 add_paleo_test(tst_workerexceptionsink LIBS paleo_services) # PW-014：工作分片异常转运
 add_paleo_test(tst_projectfile_safety LIBS paleo_io)  # PW-075/126：project.paleo 成员越界与版本缺失
-add_paleo_test(tst_boundedread LIBS paleo_io_parse)  # PW-076：有界整读 helper（#1027 纯解析子库直链）
 add_paleo_test(tst_segy_endian LIBS paleo_io)   # PW-070/071/125 字节序/格式/共用 ns 判定
 # #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_algorithms 静态闭包。
@@ -579,7 +578,6 @@ add_paleo_test(tst_seismic_section LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_section PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_timedeptool LIBS paleo_io_parse)
 target_compile_definitions(tst_import PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_previewmap_canvas LIBS paleo_qgis)

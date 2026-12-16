@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层 io 写面与读面 round-trip）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "io/sfpkgreader.h"
 #include "io/sfpkgwriter.h"
@@ -365,5 +366,5 @@ void SfPackageWriteTests::sfpkgWriterRefusals()
   QVERIFY( read.issues.size() >= 2 );
 }
 
-QTEST_MAIN( SfPackageWriteTests )
+PALEO_QTEST_MAIN(SfPackageWriteTests)
 #include "tst_io_sfpkg_write.moc"

@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QByteArray>
 #include <QMap>
 #include <QTemporaryFile>
@@ -326,7 +328,7 @@ void TestIoZipArchiveUnit::zip64CentralDirectoryWraparoundRejected()
   QCOMPARE(saneList.entries.first().name, QStringLiteral("a.txt"));
 }
 
-QTEST_GUILESS_MAIN(TestIoZipArchiveUnit)
+PALEO_QTEST_GUILESS_MAIN(TestIoZipArchiveUnit)
 // PW-074：列一次目录，逐条 zipExtractEntry 解出全部条目（stored/deflate），
 // 与按名 zipExtractBytes 结果逐字节一致。
 void TestIoZipArchiveUnit::extractEntryFromSingleListing()

@@ -131,6 +131,13 @@ add_library(paleo_qgis_map STATIC
   src/qgis/qgislayerservice.cpp
   src/qgis/layereditrollback.h  # P7：map<-edit 窄回滚接口，打断环
   src/qgis/samplepointstyle.h  # P7：井点标注属 map
+  src/qgis/standardelements_text.cpp
+  src/qgis/standardelements_text.h
+  src/qgis/faciespartitionstate.cpp
+  src/qgis/faciespartitionstate.h
+  src/qgis/faciespartitionvalidation.cpp
+  src/qgis/faciespartitionvalidation.h
+  src/qgis/mappingfeatureidentity.h
   src/qgis/qgislayerservice_presentation.cpp
   src/qgis/qgiscanvascontroller.cpp
   src/qgis/qgisprocessingservice.cpp

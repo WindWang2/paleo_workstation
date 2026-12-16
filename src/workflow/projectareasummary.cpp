@@ -1,6 +1,6 @@
 // 层：功能
 #include "projectareasummary.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../domain/mappinghorizons.h"
 #include "../qgis/paleomapsource.h"
 #include "../domain/arearules.h"

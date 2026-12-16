@@ -9,7 +9,7 @@
 #include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgislayoutservice.h"
 #include "../linkage/selectioncontext.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../workflow/workflows.h"
 #include "../workflow/horizonbatchexport.h"
 #include "pages/pagepanels.h"

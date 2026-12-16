@@ -2,7 +2,7 @@
 #include "welltopseditordialog.h"
 #include "ui/common/screenfit.h"
 
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "../../workflow/welltopseditorworkflow.h"
 #include "../paleotheme.h"
 #include "welltopsmergedialog.h"

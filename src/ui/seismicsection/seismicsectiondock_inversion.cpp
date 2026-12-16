@@ -6,7 +6,7 @@
 #include "ui/seismicsection/inversionpanel.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 
-#include "catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "workflow/derivedassets.h"
 #include "workflow/inversionworkflow.h"
 #include "workflow/wellimpedancetwt.h"

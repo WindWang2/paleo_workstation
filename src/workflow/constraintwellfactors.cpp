@@ -25,7 +25,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QThread>
-#include "services/jobrunner.h"
+#include "../services/jobrunner_types.h"
 #include <qgsfeature.h>
 #include <qgsfeatureiterator.h>
 #include <qgsfield.h>

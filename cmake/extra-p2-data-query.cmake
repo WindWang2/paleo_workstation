@@ -2,7 +2,7 @@
 # 新增源文件/测试的挂载点（见 CMakeLists.txt「并行开发挂点」段；不直接改
 # 根 CMakeLists 的模块源列表）。
 
-target_sources(paleo_ui PRIVATE src/ui/pages/dataops/dataopsquery.cpp)
+target_sources(paleo_ui_shell PRIVATE )
 
 # 纯值面 oracle 回归：查询语义（条件/列约束/状态串 v2/诊断/编译计数）——
 # 不实例化 DataListPanel，直接锁 CompiledQuery/DataQuery 行为。

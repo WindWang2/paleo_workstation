@@ -2,10 +2,8 @@
 # paleo.map_identify_features / paleo.map_feature_get / paleo.map_sample_raster）。
 target_sources(paleo_ai PRIVATE
   src/ai/chat/mapobservationtools.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/agentmapobservation.cpp
-  src/workflow/aichattoolrunner_observation.cpp)
-target_sources(paleo_qgis PRIVATE
+# P3e：capability 源已迁 paleo_workflow_capability
+target_sources(paleo_qgis_map PRIVATE
   src/qgis/agentmapobservationadapter.cpp
   src/qgis/agentmapobservation_vector.cpp
   src/qgis/agentmapobservation_raster.cpp)

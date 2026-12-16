@@ -1,5 +1,5 @@
 // 层：数据
-#include "catalog/datacatalog.h"
+#include "catalog/datacatalog_types.h"
 #include "seismicworkspacepaths.h"
 #include "fspathutils.h"
 #include "metadata/managedpath.h"

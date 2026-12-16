@@ -7,7 +7,7 @@
 #include "qgiserrors_internal.h"
 
 #include "qgisprojectservice.h"
-#include "qgiseditingservice.h"
+#include "layereditrollback.h"
 #include "qgisstyleservice.h"
 #include "mappingartifactwriter.h"
 #include "projectmapreference.h"
@@ -260,8 +260,8 @@ QgsMapLayer *QgisLayerService::instantiate(const QString &layerId, QString *erro
     // QGS-14：无效恢复层不得挡住按清单源重建。
     if (live.contains(existing) && !existing->isValid()) {
       if (auto *vl = qobject_cast<QgsVectorLayer *>(existing); vl && vl->isEditable()) {
-        if (m_editSvc)
-          m_editSvc->rollbackEdit(vl);
+        if (m_editRollback)
+          m_editRollback->rollbackEdit(vl);
         else
           vl->rollBack();
       }
@@ -545,8 +545,8 @@ void QgisLayerService::releaseHorizon(const QString &horizon)
           // 经服务回滚：busy 标记随会话释放（Issue #27 残留——直接 rollBack
           // 会让该层位的「editing in progress」门控永久滞留）。未注入服务的
           // 裸用路径维持旧行为。
-          if (m_editSvc)
-            m_editSvc->rollbackEdit(vl);
+          if (m_editRollback)
+            m_editRollback->rollbackEdit(vl);
           else
             vl->rollBack();
         }
@@ -785,8 +785,8 @@ void QgisLayerService::setActiveHorizon(const QString &horizon)
         // 同口径，直接 rollBack 会让「editing in progress」门控永久滞留）。
         if (vl->isEditable())
         {
-          if (m_editSvc)
-            m_editSvc->rollbackEdit(vl);
+          if (m_editRollback)
+            m_editRollback->rollbackEdit(vl);
           else
             vl->rollBack();
         }

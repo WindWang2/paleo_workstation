@@ -2,7 +2,7 @@
 // ai/chat/synthetictools.cpp — 见 synthetictools.h。
 #include "synthetictools.h"
 
-#include "catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "services/synthetictracecontract.h"
 

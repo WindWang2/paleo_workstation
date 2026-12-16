@@ -6,7 +6,7 @@
 #include "datagraphpage.h"
 #include "pageshared.h"
 
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "../../services/previewdoc.h"
 #include "dataopspalette.h"
 #include "dataopsviews.h"

@@ -41,6 +41,7 @@ Deferred work lives in `TODOS.md`.
 | `tools/qgs-audit-baseline.txt` / `tools/qgis-spread-baseline.txt`（Qgs 直连/散布，`--qgs-audit` / `check_qgis_spread.py`） | **初冻基线** | 否（现状冻结） | 按计划分批缩到零 |
 | `tools/transitive-baseline.txt`（`--transitive` 四指标） | 初冻 + 计数口径 | 超基线才红 | 删 include 边后同步下调 |
 | `tools/file-budget-baseline.txt` / `tools/ui-size-baseline.txt`（规模闸） | 初冻 + 冻结值 | 超冻结值才红 | 拆分后删行/下调冻结值 |
+| `tools/giant-lib-sources-baseline.json`（巨库源冻结，`check_giant_lib_sources.py`） | **初冻基线** | 新增源进裸 `paleo_ui`/`paleo_workflow`/`paleo_services` 即红 | 迁出后 `--write-baseline` 只缩不涨 |
 
 裁决要点：
 

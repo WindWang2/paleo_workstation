@@ -3,7 +3,7 @@
 #include "../domain/faciestaxonomy.h"
 #include "../domain/faciescatalog.h"
 #include "ai/wellfacieskeystore.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_write.h"
 #include "derivedassets.h"
 #include "../services/paleotaskservice.h"
 #include "../algorithms/faciesmapping/formationdominance.h"

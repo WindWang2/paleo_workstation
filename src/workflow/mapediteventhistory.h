@@ -1,6 +1,6 @@
 // 层：功能
 #pragma once
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_types.h"
 #include <QString>
 #include <QVariantMap>
 #include <functional>

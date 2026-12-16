@@ -1,6 +1,6 @@
 // 层：功能
 #include "datagraphworkflow.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_write.h"
 #include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
 #include <QCoreApplication>

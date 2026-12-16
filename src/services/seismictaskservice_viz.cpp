@@ -5,7 +5,7 @@
 #include "seismicdataaccess.h"
 #include "services/paleotaskservice.h"
 
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_write.h"
 #include "io/sattrio.h"
 #include "Engine/QuickOpen.h"
 #include "Engine/PagedWorkspace.h"

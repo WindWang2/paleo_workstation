@@ -1,5 +1,6 @@
 // 层：数据
 #include "dataexport.h"
+#include "../catalog/datacatalog.h"
 #include "datagraph.h"
 #include "evidenceindex.h"
 #include "io/sourcefingerprint.h"

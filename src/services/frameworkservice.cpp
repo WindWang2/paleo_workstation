@@ -1,6 +1,8 @@
 // 层：数据
 #include "frameworkservice.h"
 
+#include "../catalog/datacatalog.h"
+
 #include <QFile>
 #include <QSet>
 

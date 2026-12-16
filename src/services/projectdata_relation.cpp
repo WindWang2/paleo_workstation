@@ -1,6 +1,7 @@
 // 层：数据
 #include "projectdata.h"
 #include "documentrelationresolver.h"
+#include "../catalog/datacatalog.h"
 #include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "wellpathpositions.h"

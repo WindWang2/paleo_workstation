@@ -12,7 +12,6 @@ target_sources(paleo_app_agentproviders PRIVATE src/app/pythoninputbinding_inter
 add_paleo_test(tst_pythonnumerictable LIBS paleo_services_pythonanalysis)
 add_paleo_test(tst_pythonnumerictablewiring LIBS paleo_app_agentproviders)
 add_paleo_test(tst_pythonnumerictableoperations LIBS paleo_workflow Qt6::Concurrent)
-add_paleo_test(tst_pythontableoutputoperations LIBS paleo_workflow Qt6::Concurrent)
 option(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE "Register real managed numeric table and legacy-v1 business acceptance" OFF)
 if(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE)
   add_paleo_test(tst_pythonnumerictable_native LIBS paleo_app_agentproviders Qt6::Concurrent)

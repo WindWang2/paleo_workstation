@@ -13,7 +13,6 @@ target_link_libraries(paleo_workflow PUBLIC paleo_algorithms)
 add_paleo_test(tst_faultsurface LIBS paleo_algorithms)
 set_tests_properties(tst_faultsurface PROPERTIES RUN_SERIAL TRUE)
 
-add_paleo_test(tst_faultsurfaceworkflow LIBS paleo_workflow)
 
 # C2a：faultsurfacerenderer → paleo_ui_seismic
 

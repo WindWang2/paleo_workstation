@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QDir>
 #include <QFile>
@@ -19,7 +20,7 @@
 #include "domain/timedeptool.h"
 #include "io/wellfileparsers.h"
 
-#include "welllogfixturewriters.h"
+#include "../welllogfixturewriters.h"
 
 // 方向 44 Oracle 2/5：混格式并集（LAS+LIS+DLIS 同一消费面）、TIME 基准经
 // 时深表对齐（曲线匹配参考道）、无表「线性重采样」口径可见、timeIndexToDepth
@@ -565,5 +566,5 @@ void TestWellLogMultiformat::timedeptoolInverseContract()
           TimeDepthTool::TdStatus::NonMonotonic);
 }
 
-QTEST_MAIN(TestWellLogMultiformat)
+PALEO_QTEST_MAIN(TestWellLogMultiformat)
 #include "tst_welllog_multiformat.moc"

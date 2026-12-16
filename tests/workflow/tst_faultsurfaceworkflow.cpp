@@ -1,6 +1,7 @@
 // 层：测试壳
 // goal/fault-surface — 成面编排：失败不登记，成功的 DERIVED 父版本是源 FaultSet。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 
@@ -169,5 +170,5 @@ void TestFaultSurfaceWorkflow::saveToStoreRoundTripsMesh()
     QCOMPARE(loaded.faultById(id)->sticks.size(), 2);
 }
 
-QTEST_MAIN(TestFaultSurfaceWorkflow)
+PALEO_QTEST_MAIN(TestFaultSurfaceWorkflow)
 #include "tst_faultsurfaceworkflow.moc"

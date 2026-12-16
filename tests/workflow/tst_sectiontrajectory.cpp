@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -14,7 +15,7 @@
 #include "services/projectdata.h"
 #include "workflow/sectionworkbench.h"
 #include "workflow/welltrajectorylayer.h"
-#include "sectionalignmentfixtures.h"
+#include "../sectionalignmentfixtures.h"
 
 #include <cmath>
 #include <numbers>
@@ -267,5 +268,5 @@ void tst_sectiontrajectory::mapLayerEmptyWithoutSurveys()
   QVERIFY(err.isEmpty()); // 没有测斜（区别于测斜坏：那种情况 error 非空）
 }
 
-QTEST_MAIN(tst_sectiontrajectory)
+PALEO_QTEST_MAIN(tst_sectiontrajectory)
 #include "tst_sectiontrajectory.moc"

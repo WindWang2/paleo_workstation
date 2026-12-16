@@ -13,6 +13,7 @@
 //   · 宏补偿/补偿失败：最小测试注入 Probe 命令（记录命中阶段与次数）包住
 //     真实命令——宏/栈/回执的消费逻辑是生产代码，Probe 只替换单次结果。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -546,5 +547,5 @@ void TestDataOpsReceipts::failureThenSecondLegalOperationSucceeds()
   QVERIFY(!m_f.svc.attachOrTransfer({m_f.a1}, m_f.well2, m_f.role).anyFailure());
 }
 
-QTEST_MAIN(TestDataOpsReceipts)
+PALEO_QTEST_MAIN(TestDataOpsReceipts)
 #include "tst_dataops_receipts.moc"

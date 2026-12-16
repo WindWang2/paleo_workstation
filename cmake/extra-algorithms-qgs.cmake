@@ -5,6 +5,7 @@
 add_library(paleo_algorithms_qgs STATIC)
 
 target_sources(paleo_algorithms_qgs PRIVATE
+  src/algorithms/processingspecs.cpp      # Processing spec/provider/工厂单一绑定表
   src/algorithms/constraintbarriers.cpp
   src/algorithms/distancetransform.cpp
   src/algorithms/faciespolygonize.cpp

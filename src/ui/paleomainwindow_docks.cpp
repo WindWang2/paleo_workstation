@@ -5,6 +5,7 @@
 // 连接序逐行保持；编排见 paleomainwindow.cpp 的 buildShell）。
 #include "paleomainwindow.h"
 #include "workspacefocus.h"
+#include "workspacelayoutscope.h"
 #include "workspacedocumentcaptions.h"
 #include "workspacedockdocuments.h"
 #include "workspacedockdocuments_session.h"

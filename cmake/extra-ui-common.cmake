@@ -30,6 +30,8 @@ target_sources(paleo_ui_common PRIVATE
   src/ui/webviewpanel.h
   src/ui/workspacedockdocuments.h
   src/ui/workspacedocumentcaptions.h
+  src/ui/workspacelayoutscope.cpp
+  src/ui/workspacelayoutscope.h
   src/ui/workspacedockdocuments_session.h
 )
 

@@ -5,6 +5,7 @@
 #include "paleomainwindow.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
+#include "workspacelayoutscope.h"
 #include "paleomainwindow_internal.h"
 
 #include "../metadata/paleoprojectstore.h" // showStartup 只读态现取 store 真源（白名单六头）

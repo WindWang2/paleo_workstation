@@ -1,5 +1,6 @@
 // 层：视图
 #include "workspacefocus.h"
+#include "workspacelayoutscope.h"
 
 #include "paleomainwindow.h"
 #include "paleoicons.h"
@@ -39,7 +40,7 @@ void setPresentationVisible(QDockWidget *dock, bool visible)
 }
 }
 
-class WorkspaceFocus final : public QObject
+class WorkspaceFocus final : public QObject, public WorkspaceLayoutControl
 {
   Q_DECLARE_TR_FUNCTIONS(WorkspaceFocus)
 public:
@@ -91,14 +92,14 @@ public:
 
   void exit() { m_toggle->setChecked(false); }
 
-  bool suspend()
+  bool suspendWorkspaceLayout() override
   {
     if (!m_masked) return false;
     unmask();
     return true;
   }
 
-  void resume()
+  void resumeWorkspaceLayout() override
   {
     if (m_toggle->isChecked()) mask();
   }
@@ -269,15 +270,4 @@ void installWorkspaceFocus(QMainWindow *window, QTabBar *tabs, QBoxLayout *layou
 void exitWorkspaceFocus(QMainWindow *window)
 {
   if (auto *focus = controller(window)) focus->exit();
-}
-
-WorkspaceLayoutScope::WorkspaceLayoutScope(QMainWindow *window)
-{
-  if (auto *focus = controller(window); focus && focus->suspend())
-    m_focus = focus;
-}
-
-WorkspaceLayoutScope::~WorkspaceLayoutScope()
-{
-  if (auto *focus = static_cast<WorkspaceFocus *>(m_focus.data())) focus->resume();
 }

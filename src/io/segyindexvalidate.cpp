@@ -1,7 +1,7 @@
 // 层：数据
 #include "segyindexvalidate.h"
 #include "segyindexstore.h"
-#include "segyreader.h" // sampleBytesForFormat
+#include "segyformat.h"
 
 #include <QtGlobal>
 
@@ -29,7 +29,7 @@ QString validate(const SegyStoredIndex &idx, qint64 fileSize)
   //（P2/W2：qMax(1, sampleBytes) 的老口径删除）。
   if (idx.samplesPerTrace <= 0 || idx.samplesPerTrace > 65535)
     return QStringLiteral("samples-per-trace out of range (%1)").arg(idx.samplesPerTrace);
-  const int sampleBytes = SegyReader::sampleBytesForFormat(idx.formatCode);
+  const int sampleBytes = segySampleBytesForFormat(idx.formatCode);
   if (sampleBytes == 0)
     return QStringLiteral("unknown sample format code (%1)").arg(idx.formatCode);
   for (int word : idx.headerWordOffsets)

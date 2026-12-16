@@ -1,13 +1,14 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <algorithm>
 #include <QFile>
 #include <QFileInfo>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
-#include "../src/catalog/datacatalog.h"
-#include "../src/catalog/catalogstore.h"
-#include "../src/workflow/algorithmpublish.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/catalog/catalogstore.h"
+#include "../../src/workflow/algorithmpublish.h"
 
 namespace {
 bool write(const QString &path,const QByteArray &bytes) {
@@ -210,5 +211,5 @@ void AlgorithmOutputSetTests::processingAdapterRetainsDeclaredOutputsAndLegacyIs
   QString error;QVERIFY(paleo::publishArtifacts(f.registrar,f.targets[0].staging,all,{},f.spec.id,{},&error));
   QCOMPARE(f.catalog.versions().size(),1);QVERIFY(f.catalog.versionById(f.targets[1].staging.versionId).id.isEmpty());
 }
-QTEST_GUILESS_MAIN(AlgorithmOutputSetTests)
+PALEO_QTEST_GUILESS_MAIN(AlgorithmOutputSetTests)
 #include "tst_algorithm_output_set.moc"

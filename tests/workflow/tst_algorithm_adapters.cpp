@@ -1,6 +1,7 @@
 // algo-atom P2：ProcessingAlgorithmAdapter / NativeCppAdapter 薄契约测试。
 // 不引导 QgsApplication——null proc / Spec 查找不触达 Processing 运行时。
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "services/algorithmspec.h"
 #include "workflow/algorithmadapters.h"
@@ -212,5 +213,5 @@ void AlgorithmAdapterTests::runResultHelpersShapeArtifacts()
             QStringLiteral( "/tmp/out.tif" ) );
 }
 
-QTEST_MAIN( AlgorithmAdapterTests )
+PALEO_QTEST_MAIN( AlgorithmAdapterTests )
 #include "tst_algorithm_adapters.moc"

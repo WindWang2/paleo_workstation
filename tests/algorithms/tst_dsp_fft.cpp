@@ -1,9 +1,10 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QElapsedTimer>
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/dsp/fft.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <cmath>
 #include <cstdint>
@@ -351,5 +352,5 @@ void TestDspFft::largePowerOfTwoSmoke()
            qPrintable(QStringLiteral("2^18 fft took %1 ms").arg(t.elapsed())));
 }
 
-QTEST_MAIN(TestDspFft)
+PALEO_QTEST_MAIN(TestDspFft)
 #include "tst_dsp_fft.moc"

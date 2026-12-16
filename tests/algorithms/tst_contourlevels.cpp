@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/algorithms/singlefactor/contourlevels.h"
 
@@ -121,5 +123,5 @@ void TestContourLevels::estimateHandlesDegenerateInputs()
   QCOMPARE( estimateContourLevelCount( 10.0, 1.0 ), 11.0 );
 }
 
-QTEST_APPLESS_MAIN( TestContourLevels )
+PALEO_QTEST_APPLESS_MAIN(TestContourLevels)
 #include "tst_contourlevels.moc"

@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/evolution/compare.h"
 #include "algorithms/evolution/types.h"
@@ -354,6 +355,6 @@ void TestEvolutionKernel::methodNoteIsHonest()
   QVERIFY( result.methodNote.find( "图幅边框" ) != std::string::npos );
 }
 
-QTEST_MAIN( TestEvolutionKernel )
+PALEO_QTEST_MAIN(TestEvolutionKernel)
 #include "tst_evolution_kernel.moc"
 

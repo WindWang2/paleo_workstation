@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/seismicattr.h"
 
@@ -538,5 +539,5 @@ void TestSeismicAttr::allNanTrace()
   QVERIFY(std::isnan(r1.freqHz[0]));
 }
 
-QTEST_MAIN(TestSeismicAttr)
+PALEO_QTEST_MAIN(TestSeismicAttr)
 #include "tst_seismicattr.moc"

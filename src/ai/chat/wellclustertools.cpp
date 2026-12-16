@@ -1,8 +1,8 @@
 // 层：功能
 // ai/chat/wellclustertools.cpp — 见 wellclustertools.h。
 #include "wellclustertools.h"
+#include "../../catalog/datacatalog.h"
 
-#include "../../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "services/wellclustercontract.h"
 

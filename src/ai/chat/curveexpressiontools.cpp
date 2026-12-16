@@ -1,8 +1,8 @@
 // 层：功能
 // ai/chat/curveexpressiontools.cpp — 见 curveexpressiontools.h。
 #include "curveexpressiontools.h"
+#include "../../catalog/datacatalog.h"
 
-#include "../../catalog/datacatalog_api.h"
 #include "domaintools.h"
 #include "io/areamodel.h"
 #include "services/algorithmspec.h"

@@ -5,7 +5,7 @@
 // （按 wellEntityId → scopeKey 有序键集），不调用全量 bindings() / sources() /
 // interpretationRelationOptions()，也不创建、切换或解析任何关系选择。
 #include "documentsession.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 
 #include <QHash>
 #include <QThread>

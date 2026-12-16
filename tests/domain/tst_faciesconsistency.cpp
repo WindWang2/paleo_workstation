@@ -1,7 +1,8 @@
-// 层：测试
+// 层：测试壳
 // facies-ux 4：地震相 × 测井相一致性统计（逐井、混淆矩阵、一致率、κ）。
 #include "../src/domain/faciesconsistency.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using paleo::facies::ConsistencySample;
 using paleo::facies::computeConsistency;
@@ -65,5 +66,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestFaciesConsistency)
+PALEO_QTEST_GUILESS_MAIN(TestFaciesConsistency)
 #include "tst_faciesconsistency.moc"

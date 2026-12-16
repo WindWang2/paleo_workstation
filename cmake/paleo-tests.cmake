@@ -34,9 +34,8 @@ add_paleo_test(tst_officepreview LIBS paleo_ui)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui)
 add_paleo_test(tst_layerservice LIBS paleo_qgis paleo_services) # catalog,metadata,qgis,services(#483 refreshBasemaps ErrorHub 断言)
 add_paleo_test(tst_canvas_tools LIBS paleo_services paleo_qgis) # metadata,qgis,services
-add_paleo_test(tst_faciescatalog LIBS paleo_domain) # #409：formationPrediction 统一口径回归
-# #980 第九批：5 个 domain 纯记录/数值 QTest 共享一个 runner；ctest 名称、逐项进程、
-# 输出文件、沙箱与 label 不变，只是不再重复链接 5 份 paleo_domain 静态闭包。
+# #980 第九/十批：11 个 domain 纯记录/数值与证据/相域 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 11 份 paleo_domain 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在类内/函数局部；无 QFINDTESTDATA/__FILE__/
 # applicationFilePath 夹具依赖。后续 domain 小测试进同一 runner，不再新增独立 runner。
 add_paleo_test_batch(tst_domain_batch
@@ -48,12 +47,24 @@ add_paleo_test_batch(tst_domain_batch
     tst_domain_importrows
     tst_domain_sectiontrace
     tst_domain_wellsitingplan
+    tst_faciescatalog
+    tst_faciesconsistency
+    tst_predictionevidence
+    tst_receiptsemantics
+    tst_evidenceconflict
+    tst_interpretationevidence
   SOURCES
     tests/domain/tst_domain.cpp
     tests/domain/tst_domain_faciesclassification.cpp
     tests/domain/tst_domain_importrows.cpp
     tests/domain/tst_domain_sectiontrace.cpp
-    tests/domain/tst_domain_wellsitingplan.cpp)
+    tests/domain/tst_domain_wellsitingplan.cpp
+    tests/domain/tst_faciescatalog.cpp
+    tests/domain/tst_faciesconsistency.cpp
+    tests/domain/tst_predictionevidence.cpp
+    tests/domain/tst_receiptsemantics.cpp
+    tests/domain/tst_evidenceconflict.cpp
+    tests/domain/tst_interpretationevidence.cpp)
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
 add_paleo_test(tst_algorithm_contract LIBS paleo_services)

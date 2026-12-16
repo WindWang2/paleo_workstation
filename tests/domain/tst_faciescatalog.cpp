@@ -1,6 +1,8 @@
+// 层：测试壳
 // tst_faciescatalog — FaciesCatalog::formationPrediction 契约（#409：#346 统一
 // 口径此前零测试）。纯域函数：点要素 + 相 schema + 当前地层名 → 地层范围相结果。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonDocument>
 #include <QColor>
 
@@ -363,5 +365,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestFaciesCatalog)
+PALEO_QTEST_MAIN(TestFaciesCatalog)
 #include "tst_faciescatalog.moc"

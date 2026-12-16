@@ -1,7 +1,8 @@
-// 层：测试
+// 层：测试壳
 // facies-ux 5：证据链结构、参数指纹稳定性（簿记字段不进指纹）。
 #include "../src/domain/predictionevidence.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace paleo::evidence;
 
@@ -151,5 +152,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestPredictionEvidence)
+PALEO_QTEST_GUILESS_MAIN(TestPredictionEvidence)
 #include "tst_predictionevidence.moc"

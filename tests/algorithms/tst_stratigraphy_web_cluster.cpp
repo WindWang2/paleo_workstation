@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -178,5 +179,5 @@ void TestStratigraphyWebCluster::invalidMatrixRejected() {
   rejects([] { paleo::stratigraphy_web::cluster({{0, 1}}); });
 }
 
-QTEST_GUILESS_MAIN(TestStratigraphyWebCluster)
+PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebCluster)
 #include "tst_stratigraphy_web_cluster.moc"

@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/stratigraphy/spatial_partition.h"
 
@@ -44,5 +45,5 @@ void TestStratigraphyWebSpatial::invalidInputsRejected() {
   QVERIFY(threw);
 }
 
-QTEST_GUILESS_MAIN(TestStratigraphyWebSpatial)
+PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebSpatial)
 #include "tst_stratigraphy_web_spatial.moc"

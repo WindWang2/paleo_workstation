@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -285,5 +286,5 @@ void TestStratigraphyWebNumeric::invalidInputsAreExplicit() {
   QVERIFY(paleo::stratigraphy_web::findPeaks({}, 1, 0.0).empty());
 }
 
-QTEST_GUILESS_MAIN(TestStratigraphyWebNumeric)
+PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebNumeric)
 #include "tst_stratigraphy_web_numeric.moc"

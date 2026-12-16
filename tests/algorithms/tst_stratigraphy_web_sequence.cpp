@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -274,5 +275,5 @@ void TestStratigraphyWebSequence::invalidInputsRejected() {
   QVERIFY(threw);
 }
 
-QTEST_GUILESS_MAIN(TestStratigraphyWebSequence)
+PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebSequence)
 #include "tst_stratigraphy_web_sequence.moc"

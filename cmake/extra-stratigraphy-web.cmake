@@ -22,28 +22,9 @@ target_sources(paleo_algorithms PRIVATE
 
 target_link_libraries(paleo_algorithms PUBLIC Paleo::paleo_stratigraphy_core)
 
-add_paleo_test(tst_stratigraphy_web_numeric
-  LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
-target_compile_definitions(tst_stratigraphy_web_numeric PRIVATE
-  PALEO_STRATIGRAPHY_WEB_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/stratigraphy-web")
-
-add_paleo_test(tst_stratigraphy_web_cluster
-  LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
-target_compile_definitions(tst_stratigraphy_web_cluster PRIVATE
-  PALEO_STRATIGRAPHY_WEB_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/stratigraphy-web")
-
-add_paleo_test(tst_stratigraphy_web_spatial
-  LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
-
-add_paleo_test(tst_stratigraphy_web_sequence
-  LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
-target_compile_definitions(tst_stratigraphy_web_sequence PRIVATE
-  PALEO_STRATIGRAPHY_WEB_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/stratigraphy-web")
-
-add_paleo_test(tst_stratigraphy_web_crosswell
-  LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
-target_compile_definitions(tst_stratigraphy_web_crosswell PRIVATE
-  PALEO_STRATIGRAPHY_WEB_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/stratigraphy-web")
+# #980 第七批：numeric/cluster/spatial/sequence/crosswell/real 六个算法核测试
+# 集中登记在 cmake/paleo-tests.cmake 的 tst_stratigraphy_web_algorithms_batch；
+# 此处不再重复链接六份相同闭包。
 
 add_paleo_test(tst_stratigraphy_web_store LIBS paleo_store Qt6::Sql)
 
@@ -52,7 +33,3 @@ add_paleo_test(tst_stratigraphy_web_adapter
 
 add_paleo_test(tst_stratigraphy_web_workflow
   LIBS paleo_workflow_stratigraphy paleo_algorithms paleo_services Paleo::paleo_stratigraphy_service Paleo::paleo_data_service Qt6::Sql Qt6::Widgets)
-
-add_paleo_test(tst_stratigraphy_web_real
-  LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
-set_tests_properties(tst_stratigraphy_web_real PROPERTIES TIMEOUT 600)

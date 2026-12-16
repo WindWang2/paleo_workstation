@@ -23,7 +23,6 @@ install(TARGETS paleo_python_environment RUNTIME DESTINATION ${CMAKE_INSTALL_BIN
   COMPONENT AgentPythonDeployment EXCLUDE_FROM_ALL)
 target_sources(paleo_services_pythonruntime PRIVATE src/services/pythoninputbundle.cpp src/services/pythonprocess.cpp
   src/services/pythonsandbox_windows.cpp)
-target_sources(paleo_services_pythonruntime PRIVATE src/services/pythoncapabilityspec.cpp)
 if(WIN32)
   target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonprocess_windows.cpp
     src/services/pythonprocess_windows_job.cpp src/services/pythonprocess_windows_launch.cpp
@@ -59,15 +58,12 @@ target_sources(paleo_services_pythonruntime PRIVATE
 
 # P4c：巨库吸干
 target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythonanalysiscapabilityspec.cpp
   src/services/pythongeneratedoutputspec.cpp
   src/services/pythongeneratedspec.cpp
   src/services/pythonnumerictablespec.cpp
   src/services/pythontableoutputspec.cpp
 )
 target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythonanalysiscapabilityspec.h
-  src/services/pythoncapabilityspec.h
   src/services/pythongeneratedoutputspec.h
   src/services/pythongeneratedspec.h
   src/services/pythonnumerictablespec.h

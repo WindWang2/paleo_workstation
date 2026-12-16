@@ -1,0 +1,38 @@
+# services capability 注册表是高层投影：它汇总各特征库的 algorithm/capability
+# 契约，因此必须位于 runtime/well/seismic/python 特征库之上，不能让低层 runtime
+# 反向依赖这些库。
+
+add_library(paleo_services_capability STATIC)
+
+target_sources(paleo_services_capability PRIVATE
+  src/services/capabilitydescription.cpp
+  src/services/capabilityspec.cpp
+  src/services/geostaticapabilityspec.cpp
+  src/services/pythoncapabilityspec.cpp
+  src/services/unitonnxcapabilityspec.cpp
+)
+
+target_sources(paleo_services_capability PRIVATE
+  src/services/capabilitydescription.h
+  src/services/capabilityspec.h
+  src/services/geostaticapabilityspec.h
+  src/services/pythoncapabilityspec.h
+  src/services/unitonnxcapabilityspec.h
+)
+
+target_include_directories(paleo_services_capability PUBLIC ${CMAKE_SOURCE_DIR}/src)
+
+target_link_libraries(paleo_services_capability
+  PUBLIC
+    paleo_services_core
+    paleo_services_pythonanalysis
+    paleo_services_pythonruntime
+    paleo_services_seismic
+    paleo_services_well
+    paleo_domain
+    paleo_store
+    paleo_io
+    Qt6::Core
+)
+
+target_link_libraries(paleo_services INTERFACE paleo_services_capability)

@@ -196,6 +196,7 @@ set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-services-runtime.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-services-well.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-services-stratigraphy.cmake"
+  "${CMAKE_SOURCE_DIR}/cmake/extra-services-capability.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-algorithms-qgs.cmake"
 )
 # 双向核对：新增文件必须登记，已登记文件不得缺失，重复登记也立即失败。

@@ -17,6 +17,7 @@
 
 #include <algorithm>
 
+#include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
 
 namespace PaleoBatchQueue

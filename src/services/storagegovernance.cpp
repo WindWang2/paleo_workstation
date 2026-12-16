@@ -1,5 +1,6 @@
 // 层：数据
 #include "storagegovernance.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/sidecarvocab.h"
 #include "../io/pathcanon.h"
 #include <QDirIterator>

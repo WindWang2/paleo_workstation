@@ -1,7 +1,9 @@
+// 层：测试壳
 // #84：「同 SHA 已入库」复核在目录导入（CatalogReadSnapshot）与单文件导入
 //（DataCatalog）两条入口上必须同一语义——真重哈希库内副本。受管副本被保
 // mtime/size 改写后，两条入口都不得判为已入库。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -78,5 +80,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestSnapshotDedup)
+PALEO_QTEST_GUILESS_MAIN(TestSnapshotDedup)
 #include "tst_snapshot_dedup.moc"

@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为 io 层属性容器读写）
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QDataStream>
 #include <QFile>
@@ -663,5 +664,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSattrIo)
+PALEO_QTEST_MAIN(TestSattrIo)
 #include "tst_sattrio.moc"

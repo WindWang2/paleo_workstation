@@ -1,3 +1,4 @@
+// 层：测试壳
 // PW-075 / PW-126：project.paleo 成员路径越界与 formatVersion 缺失的判定。
 #include "metadata/metastore.h"
 #include "metadata/layermanifest.h"
@@ -13,6 +14,7 @@
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 class TestProjectFileSafety : public QObject
 {
@@ -235,5 +237,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestProjectFileSafety)
+PALEO_QTEST_GUILESS_MAIN(TestProjectFileSafety)
 #include "tst_projectfile_safety.moc"

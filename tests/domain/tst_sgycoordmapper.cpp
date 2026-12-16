@@ -1,3 +1,4 @@
+// 层：测试壳
 // tst_sgycoordmapper — SgyCoordinateMapper 仿射拟合数值稳定性（#135）。
 //
 // 旧实现用未中心化的 3x3 法方程 + Cramer 法则：inline/xline ~1e3、
@@ -5,6 +6,7 @@
 // （FMA 收缩下 6404m）、5x5 测网被 25m 门限拒绝。这里钉住：精确仿射
 // 测网残差≈0、正反映射闭合、与坐标绝对量级无关、退化测网如实拒绝。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <cmath>
 
@@ -166,5 +168,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestSgyCoordMapper)
+PALEO_QTEST_GUILESS_MAIN(TestSgyCoordMapper)
 #include "tst_sgycoordmapper.moc"

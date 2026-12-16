@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include "domain/wellref.h"
 
 using namespace paleo::document;
@@ -49,5 +50,5 @@ private slots:
     QCOMPARE(code,QStringLiteral("invalid_well_ref"));
   }
 };
-QTEST_GUILESS_MAIN(TestWellRef)
+PALEO_QTEST_GUILESS_MAIN(TestWellRef)
 #include "tst_wellref.moc"

@@ -1,6 +1,8 @@
+// 层：测试壳
 #include "domain/wellsection.h"
 #include <QSet>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cmath>
 #include <limits>
 
@@ -761,5 +763,5 @@ private slots:
   }
 };
 
-QTEST_APPLESS_MAIN(TestWellSection)
+PALEO_QTEST_APPLESS_MAIN(TestWellSection)
 #include "tst_wellsection.moc"

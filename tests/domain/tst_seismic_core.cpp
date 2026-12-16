@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QFile>
 #include <QtEndian>
@@ -360,5 +362,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSeismicCore)
+PALEO_QTEST_MAIN(TestSeismicCore)
 #include "tst_seismic_core.moc"

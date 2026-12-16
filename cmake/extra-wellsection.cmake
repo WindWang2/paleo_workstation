@@ -1,5 +1,6 @@
 # goal/wellsection — 连井剖面（well correlation）：domain 数据核 + workflow
 # 取数编排 + ui 图件面板/壳层装配。
+# tst_wellsection 已并入 #980 第十二批 tst_domain_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_domain PRIVATE src/domain/wellsection.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/wellsectionworkflow.cpp)
 # #977：PreviewDocService 注入构造（视图不持可写 catalog；file-budget 小 TU）。
@@ -24,7 +25,6 @@ target_sources(paleo_ui PRIVATE
 # （fence/dialogs/panel/scene/style）+ paleotheme（paleo_ui_theme）；qgis/wellsectionmapband
 # 在 paleo_qgis，经 paleo_linkage/paleo_workflow PUBLIC 传递进入链接闭包。故改链子库。
 
-add_paleo_test(tst_wellsection LIBS paleo_domain)
 add_paleo_test(tst_wellsection_workflow LIBS paleo_workflow paleo_store)
 target_link_libraries(tst_wellsection_workflow PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_wellsection_ui LIBS paleo_ui_wellsection)

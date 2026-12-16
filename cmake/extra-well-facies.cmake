@@ -1,6 +1,6 @@
+# tst_wellref 已并入 #980 第十二批 tst_domain_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_domain PRIVATE src/domain/welllogfacies.cpp src/domain/wellfaciescontract.cpp src/domain/wellref.cpp
   src/domain/wellfaciesrequest.cpp src/domain/wellfaciesrequest_schema.cpp)
-add_paleo_test(tst_wellref LIBS paleo_domain)
 add_paleo_test(tst_wellfaciesinputplan LIBS paleo_services Paleo::paleo_data_service)
 add_paleo_test(tst_wellfaciesagent LIBS paleo_app Paleo::paleo_data_service)
 target_sources(paleo_ai PRIVATE src/ai/wellfaciesservice.cpp src/ai/wellfaciesservice_frozen.cpp src/ai/wellfacieskeystore.cpp)

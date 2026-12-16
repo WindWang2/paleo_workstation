@@ -31,6 +31,7 @@ target_include_directories(paleo_ui_layout PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_layout
   PUBLIC
+    paleo_ui_shortcuts
     paleo_ui_common
     paleo_ui_theme
     paleo_ui_icons

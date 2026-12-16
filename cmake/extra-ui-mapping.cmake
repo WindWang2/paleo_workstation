@@ -103,6 +103,9 @@ target_include_directories(paleo_ui_mapping PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_mapping
   PUBLIC
+    paleo_ui_data
+    paleo_ui_seismic
+    paleo_ui_wellcomposite
     paleo_ui_edittools
     paleo_ui_theme
     paleo_ui_icons

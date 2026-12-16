@@ -56,6 +56,7 @@ target_include_directories(paleo_ui_stratigraphy PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_stratigraphy
   PUBLIC
+    paleo_ui_wellsection
     paleo_ui_theme
     paleo_ui_icons
     paleo_ui_notify

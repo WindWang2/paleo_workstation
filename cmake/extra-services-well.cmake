@@ -87,6 +87,8 @@ target_include_directories(paleo_services_well PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_services_well
   PUBLIC
+    paleo_services_toolresults
+    paleo_services_core
     paleo_services_runtime
     paleo_io
     paleo_store

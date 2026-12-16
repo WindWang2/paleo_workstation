@@ -55,6 +55,7 @@ target_include_directories(paleo_ui_preview PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_ui_preview
   PUBLIC
+    paleo_ui_seismic
     paleo_ui_wellcomposite
     paleo_ui_common
     paleo_ui_theme

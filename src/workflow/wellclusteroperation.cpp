@@ -1,6 +1,7 @@
 // 层：功能
 // workflow/wellclusteroperation.cpp — 见 wellclusteroperation.h。
 #include "wellclusteroperation.h"
+#include "../catalog/datacatalog.h"
 
 #include "capabilitypublication_internal.h"
 #include "capabilityrecovery_internal.h"

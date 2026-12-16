@@ -1,5 +1,6 @@
 // 层：功能
 #include "../domain/faciescatalog.h"
+#include "../catalog/datacatalog.h"
 #include "../io/projectwelllogread.h"
 #include "../domain/wellnumeric.h"
 #include "../qgis/mappingartifactwriter.h"

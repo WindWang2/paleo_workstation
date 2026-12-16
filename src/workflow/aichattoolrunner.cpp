@@ -1,5 +1,6 @@
 // 层：功能
 #include "aichattoolrunner.h"
+#include "../catalog/datacatalog.h"
 #include "capabilityhost.h"
 #include "services/projectquerycapability.h"
 #include "capabilitytaskrunner.h"

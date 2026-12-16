@@ -5,6 +5,7 @@
 // 改名/拆分而扩大 Qgs 散布文件数。façade 与作业生命周期编排见
 // mappingimpactanalyzer.cpp / mappingworkbench_impactadapter.cpp。
 #include "mappingimpactanalyzer.h"
+#include "../catalog/datacatalog.h"
 #include "mappingworkbench.h"
 
 #include "../domain/interpretationevidence.h"

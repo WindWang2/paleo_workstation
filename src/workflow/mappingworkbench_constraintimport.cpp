@@ -2,6 +2,8 @@
 // 约束导入 façade/发布适配器：公共 API 委托 MappingConstraintImportJob；
 // catalog、constraint store、图层声明的发布编排仍属 MappingWorkbench。
 #include "mappingworkbench.h"
+#include "workflows.h"
+#include "../catalog/datacatalog.h"
 
 #include "derivedassets.h"
 #include "mappingconstraintimportjob.h"

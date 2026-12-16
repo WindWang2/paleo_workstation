@@ -294,8 +294,8 @@ bool MappingImpactAnalyzer::commitImpact(ImpactJob &job, QString *error) {
     emit impactAnalysisReady({}, message);
     return false;
   }
-  if (!versionMatches(m_catalog, job.beforeSnapshot) ||
-      !versionMatches(m_catalog, job.afterSnapshot)) {
+  if (!versionMatches(&*m_catalog, job.beforeSnapshot) ||
+      !versionMatches(&*m_catalog, job.afterSnapshot)) {
     const auto message = tr("输入版本已变化，影响分析结果已过期，请重新分析");
     fail(error, message);
     emit impactAnalysisReady({}, message);
@@ -680,8 +680,8 @@ bool MappingImpactAnalyzer::commitVersionCompare(CompareJob &job, QString *error
     return false;
   }
   if (m_catalog->catalogRevision() != job.revision ||
-      !versionMatches(m_catalog, job.oldVersion) ||
-      !versionMatches(m_catalog, job.newVersion)) {
+      !versionMatches(&*m_catalog, job.oldVersion) ||
+      !versionMatches(&*m_catalog, job.newVersion)) {
     const auto message = tr("工程目录或对比版本已变化，对比结果已过期，请重新对比");
     fail(error, message);
     emit versionCompareReady({}, message);

@@ -10,6 +10,7 @@
 //     manifest → 链式复用 Recovery::read 的授权/完整性链分页取回 QC 与 OUTPUT →
 //     纯内存有界解析成行页。不 get/reconcile，不保存裸路径，不触发计算/发布/显示。
 #include "aichattoolrunner.h"
+#include "../catalog/datacatalog.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/petrophystools.h"
 #include "../catalog/datacatalog_api.h"

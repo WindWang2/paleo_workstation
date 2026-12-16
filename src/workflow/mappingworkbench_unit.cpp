@@ -1,5 +1,6 @@
 // 层：功能
 #include "mappingworkbench.h"
+#include "../catalog/datacatalog.h"
 #include "../catalog/catalogversionunit.h"
 #include "constraintanalysisidentity.h"
 
@@ -15,6 +16,8 @@ bool boundaryKeyedCompatibilityRecordKind(const QString &kind)
          kind == QLatin1String("constraint_source");
 }
 } // namespace
+
+DataCatalog *MappingWorkbench::catalog() const { return m_catalog.data(); }
 
 bool MappingWorkbench::requireAnalysisUnitHorizon(const QString &horizon,
                                                   const paleo::strat::UnitSelection &unit,

@@ -1,5 +1,6 @@
 // 层：功能
 #include "predictionpublication.h"
+#include "../catalog/datacatalog.h"
 
 #include <QDir>
 #include <QFile>

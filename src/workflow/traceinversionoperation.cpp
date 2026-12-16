@@ -1,6 +1,7 @@
 // 层：功能
 // workflow/traceinversionoperation.cpp — 见 traceinversionoperation.h。
 #include "traceinversionoperation.h"
+#include "../catalog/datacatalog.h"
 
 #include "capabilitysourcepublication.h"
 #include "../catalog/datacatalog_api.h"

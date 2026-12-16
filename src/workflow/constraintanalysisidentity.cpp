@@ -1,5 +1,6 @@
 // 层：功能
 #include "constraintanalysisidentity.h"
+#include "../catalog/datacatalog.h"
 
 #include "services/analysisunitcontext.h"
 #include "services/subintervalfactors.h"

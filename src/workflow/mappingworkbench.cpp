@@ -1,5 +1,6 @@
 // 层：功能
 #include "mappingworkbench.h"
+#include "../catalog/datacatalog.h"
 #include "domain/mapproductcaption.h"
 #include "../domain/seismicclusterproduct.h"
 #include "mappingevidenceindexsync.h"
@@ -32,7 +33,6 @@
 #include "../qgis/samplepointstyle.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
-
 #include "../services/paleotaskservice.h"
 #include "derivedassets.h"
 #include "algorithmpublish.h"

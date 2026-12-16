@@ -1,5 +1,6 @@
 // 层：功能
 #include "workflows.h"
+#include "../services/jobrunner.h"
 #include "constraintfactorjobs_internal.h"
 #include "constraintanalysisidentity.h"
 #include "factorevidenceconfirmation.h"
@@ -25,7 +26,6 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QThread>
-#include "../services/jobrunner_types.h"
 #include <qgsfeature.h>
 #include <qgsfeatureiterator.h>
 #include <qgsfield.h>

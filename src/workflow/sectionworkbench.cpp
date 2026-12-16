@@ -1,5 +1,6 @@
 // 层：功能
 #include "sectionworkbench.h"
+#include "../catalog/datacatalog.h"
 #include "documentsession.h"
 #include "services/sectionwellgeometry.h"
 #include "catalog/wellavailability.h"

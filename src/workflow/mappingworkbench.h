@@ -88,7 +88,7 @@ public:
   void setRetiredAnalysisHorizons(const QSet<QString> &horizons);
   paleo::strat::UnitSelection analysisUnit() const { return m_analysisUnit; }
   // 只读目录访问（影响分析/反查等 UI 编排用）。
-  DataCatalog *catalog() const { return m_catalog; }
+  DataCatalog *catalog() const;
   void setPredictionService(RemotePredictionService *service);
   void setWellPredictionService(WellPredictionService *service);
   WellPredictionService *wellPredictionService() const { return m_wellRemote.data(); }

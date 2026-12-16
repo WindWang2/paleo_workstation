@@ -1,6 +1,7 @@
 // 层：功能
 // workflow/aichattoolrunner_synthetic.cpp — L1 三工具（inputs / compute / read）的 runner 精确分派实现。
 #include "aichattoolrunner.h"
+#include "../catalog/datacatalog.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/synthetictools.h"
 #include "capabilitygateway.h"

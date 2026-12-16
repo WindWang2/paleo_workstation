@@ -2,6 +2,7 @@
 // facies-ux 4：地震相 × 测井相预测一致性报告（编排：取样在此，统计在
 // domain/faciesconsistency）。
 #include "../domain/faciesconsistency.h"
+#include "../catalog/datacatalog.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../services/paleotaskservice.h"

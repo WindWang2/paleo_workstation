@@ -1,6 +1,7 @@
 // 层：功能
 // workflow/petrophysatomoperation.cpp — 见 petrophysatomoperation.h。
 #include "petrophysatomoperation.h"
+#include "../catalog/datacatalog.h"
 
 #include "capabilitysourcepublication.h"
 #include "../catalog/datacatalog_api.h"

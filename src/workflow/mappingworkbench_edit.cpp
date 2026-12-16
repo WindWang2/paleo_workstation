@@ -3,6 +3,7 @@
 // 从 mappingworkbench.cpp 析出——行为守恒平移（goal/core-deepening A-R2）：
 // 函数体逐字未动，仅按子域归位到独立 TU。
 #include "mappingworkbench.h"
+#include "workflows.h"
 #include "mapediteventhistory.h"
 #include "workflows_internal.h"
 #include "../algorithms/faciesmapping/formationdominance.h"

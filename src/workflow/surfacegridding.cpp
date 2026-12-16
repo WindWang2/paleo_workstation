@@ -1,5 +1,6 @@
 // 层：功能
 #include "surfacegridding.h"
+#include "../catalog/datacatalog.h"
 #include "rastergeo_internal.h"
 #include "constraintuseplan.h"
 

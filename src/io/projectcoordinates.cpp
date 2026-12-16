@@ -2,7 +2,7 @@
 #include "projectcoordinates.h"
 #include "../metadata/atomicfile.h" // paleoReplaceFile：发布用替换语义（不预删目标）
 #include "algorithms/projectgeotiff.h"
-#include "segyreader.h"
+#include "segyformat.h"
 #include "segytextheader.h"
 #include <QFile>
 #include <QtEndian>
@@ -141,11 +141,11 @@ bool projectSegyFile(const QString &source, const QString &output, const QString
   if (!input.open(QIODevice::ReadOnly)) return fail(error, QStringLiteral("无法读取地震源文件"));
   const auto header = input.read(3600);
   if (header.size() != 3600) return fail(error, QStringLiteral("地震头不完整"));
-  // #855：与 SegyReader 同口径判字节序与扩展文本头。
-  const bool le = SegyReader::detectLittleEndian(reinterpret_cast<const unsigned char *>(header.constData() + 3200));
+  // #855：与 reader 同口径判字节序与扩展文本头。
+  const bool le = segyDetectLittleEndian(reinterpret_cast<const unsigned char *>(header.constData() + 3200));
   const int format = rd16(header.constData() + 3224, le);
   const int samples = rdU16(header.constData() + 3220, le);
-  const int bytes = SegyReader::sampleBytesForFormat(format);
+  const int bytes = segySampleBytesForFormat(format);
   const int extHeaders = rd16(header.constData() + 3504, le);
   if (!bytes || !samples || extHeaders < -1)
     return fail(error, QStringLiteral("当前地震格式不能安全转换坐标，请提供固定道长 SEG-Y"));

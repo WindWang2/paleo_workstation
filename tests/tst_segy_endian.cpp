@@ -5,6 +5,7 @@
 
 #include <cstring>
 
+#include "../src/io/segyformat.h"
 #include "../src/io/segyreader.h"
 
 // PW-070/071/125：字节序 / 无符号 ns / 样点格式 2·3·8 / 共用道 ns 判定。
@@ -102,12 +103,12 @@ private slots:
 
   void formatBytes()
   {
-    QCOMPARE(SegyReader::sampleBytesForFormat(1), 4);
-    QCOMPARE(SegyReader::sampleBytesForFormat(2), 4);
-    QCOMPARE(SegyReader::sampleBytesForFormat(3), 2);
-    QCOMPARE(SegyReader::sampleBytesForFormat(5), 4);
-    QCOMPARE(SegyReader::sampleBytesForFormat(8), 1);
-    QCOMPARE(SegyReader::sampleBytesForFormat(4), 0);
+    QCOMPARE(segySampleBytesForFormat(1), 4);
+    QCOMPARE(segySampleBytesForFormat(2), 4);
+    QCOMPARE(segySampleBytesForFormat(3), 2);
+    QCOMPARE(segySampleBytesForFormat(5), 4);
+    QCOMPARE(segySampleBytesForFormat(8), 1);
+    QCOMPARE(segySampleBytesForFormat(4), 0);
   }
 
   void openAllVariants_data()

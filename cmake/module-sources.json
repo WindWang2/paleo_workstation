@@ -453,6 +453,7 @@
         "src/io/sattrio.cpp",
         "src/io/sectiontopscsv.cpp",
         "src/io/sectiontopscsv.h",
+        "src/io/segyformat.h",
         "src/io/segytextheader.cpp",
         "src/io/segytextheader.h",
         "src/io/sfpkg_internal.h",

@@ -1,7 +1,6 @@
 // 层：数据
 #include "segyindexstore.h"
 #include "segyindexvalidate.h" // P2/#1026：三口共用的边界/布局审计
-#include "segyreader.h"        // PW-070：sampleBytesForFormat
 
 #include "cachecore.h"
 #include "pathcanon.h"

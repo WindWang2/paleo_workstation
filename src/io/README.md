@@ -130,3 +130,15 @@ services 单点授权迁移（照批7 先例，范围只此一件、仅 include 
 - `tools/native-perf` 的显式源清单同步改到 `domain/timedeptool.cpp`。
 
 本批不处理 `segyreader`：其公有 API 面缓存化、checkpoint 续扫状态所有权与 `segyindexstore/segyindexvalidate` 反依赖仍需独立设计批。剩余批3 裁决不变。
+
+## SEG-Y 二进制头格式口径 parse 化（#1027 第十批）
+
+批10 是 `segyreader` 缓存索引解耦的第一机械步，只移动纯字节口径，不宣称 reader 已迁移。新增 `segyformat.h` 并编入 `paleo_io_parse`：
+
+- `segySampleBytesForFormat` 承接样点格式码 → 每样点字节数（1/2/5=4、3=2、8=1、其余 0）；
+- `segyDetectLittleEndian` 承接 400 字节二进制头的大小端判定（rev2 marker 优先，否则按合法格式码判定）；
+- 两个函数原来是 `SegyReader` 静态成员，本批删除该重复归属，所有消费方直接包含 parse 头。
+
+收口后 `segyindexvalidate.cpp` 不再经 `segyreader.h` 取样点字节口径，`segyindexstore.cpp` 的陈旧 `segyreader.h` include 整个删除，`projectcoordinates.cpp` 也不再为字节序判定反向包含 reader。这样既有的 `segyindex* -> segyreader` 实现级反向 include 边清零；`projectcoordinates` 投影编排只依赖 parse 字节口径。行为无变化，`tst_segy_endian` 的样点格式钉点改直测 parse 函数，既有大小端文件打开矩阵继续覆盖字节序判定。
+
+剩余阻塞不变且更明确：`segyreader.cpp` 仍直接实现 `openCached/snapshot/restore/resumeScan` 并 include `segyindexstore/segyindexvalidate`，公有 API 面缓存化与 checkpoint 状态所有权未切断。下一批应拆分纯扫描 reader 与磁盘缓存编排，而不是继续移动无关格式 helper。

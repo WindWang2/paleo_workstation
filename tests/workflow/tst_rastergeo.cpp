@@ -1,6 +1,7 @@
 // PW-010/PW-011：工作流栅格地理参考校验（rastergeo_internal.h）。
 #include <QtTest>
-#include "../src/workflow/rastergeo_internal.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../../src/workflow/rastergeo_internal.h"
 #include <cpl_conv.h>
 
 using namespace paleo::workflow_detail;
@@ -68,5 +69,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN( TestRasterGeo )
+PALEO_QTEST_GUILESS_MAIN( TestRasterGeo )
 #include "tst_rastergeo.moc"

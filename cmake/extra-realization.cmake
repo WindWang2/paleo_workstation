@@ -14,7 +14,20 @@ target_sources(paleo_algorithms PRIVATE src/algorithms/ensemblestats.cpp)
 target_sources(paleo_workflow PRIVATE src/workflow/realizationworkflow.cpp)
 target_sources(paleo_ui PRIVATE src/ui/realization/realizationpanel.cpp)
 # 编排：成员栅格→集合登记→统计派生→两集合差值 + provenance 断言。
-add_paleo_test(tst_realizationworkflow LIBS paleo_workflow)
 # 面板：intent 信号参数/不重复发射、缺号/单成员诚实态、动画帧序。
 add_paleo_test(tst_realizationpanel LIBS paleo_ui)
-add_paleo_test(tst_rastergeo LIBS paleo_workflow)
+
+# #980 第三十四批：realization/raster workflow 两个 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 2 份
+# paleo_workflow 静态闭包。合并资格：测试类名唯一；helper 均在类内、函数局部
+# 或 anonymous namespace；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖、
+# compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_realization_workflow_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_realizationworkflow
+    tst_rastergeo
+  SOURCES
+    tests/workflow/tst_realizationworkflow.cpp
+    tests/workflow/tst_rastergeo.cpp)

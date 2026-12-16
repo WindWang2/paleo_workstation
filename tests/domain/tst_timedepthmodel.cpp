@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "domain/seismic/timedepthmodel.h"
 
@@ -187,5 +189,5 @@ void TimeDepthModelTests::singlePointZeroTimeDoesNotInventVelocity()
                    TimeDepthModel().DepthToTwtMs(2500.0)) < 1e-9);
 }
 
-QTEST_GUILESS_MAIN(TimeDepthModelTests)
+PALEO_QTEST_GUILESS_MAIN(TimeDepthModelTests)
 #include "tst_timedepthmodel.moc"

@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "domain/deviationsurvey.h"
 
@@ -967,5 +968,5 @@ void tst_deviation::tvdToMdSpeedRatioGate()
                           .arg(ratio).arg(refNs).arg(bestNew)));
 }
 
-QTEST_MAIN(tst_deviation)
+PALEO_QTEST_MAIN(tst_deviation)
 #include "tst_deviation.moc"

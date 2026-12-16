@@ -1,5 +1,6 @@
 // 层：数据
 #include "catalogstore.h"
+#include "datacatalog.h"
 #include "catalogstore_internal.h"
 
 #include <QDateTime>

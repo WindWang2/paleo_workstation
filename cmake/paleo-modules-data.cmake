@@ -47,6 +47,7 @@ add_library(paleo_algorithms STATIC
   src/algorithms/seisattrgroup.cpp
   src/algorithms/depthbatch.cpp
   src/algorithms/singlefactor/curvekernel.cpp
+  src/algorithms/constraintbarriers_grid.cpp        # P6：纯 supercover 栅格遍历（无 QGIS 适配依赖）
   src/algorithms/singlefactor/support.cpp
   src/algorithms/singlefactor/localidw.cpp
   src/algorithms/singlefactor/samples.cpp

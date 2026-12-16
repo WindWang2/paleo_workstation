@@ -86,6 +86,7 @@
         "src/algorithms/cluster/cluster.cpp",
         "src/algorithms/cluster/som.cpp",
         "src/algorithms/cluster/supervised.cpp",
+        "src/algorithms/constraintbarriers_grid.cpp",
         "src/algorithms/curveexpr.cpp",
         "src/algorithms/depthbatch.cpp",
         "src/algorithms/dsp/fft.cpp",

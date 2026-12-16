@@ -55,6 +55,7 @@ target_include_directories(paleo_services_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src
 
 target_link_libraries(paleo_services_seismic
   PUBLIC
+    paleo_services_toolresults
     paleo_services_capability
     paleo_services_stratigraphy
     paleo_services_core

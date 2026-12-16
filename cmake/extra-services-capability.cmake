@@ -18,6 +18,7 @@ target_include_directories(paleo_services_projectdata PUBLIC ${CMAKE_SOURCE_DIR}
 target_link_libraries(paleo_services_projectdata
   PUBLIC
     paleo_services_core
+    paleo_services_well
     paleo_services_stratigraphy
     paleo_domain
     paleo_store

@@ -20,6 +20,10 @@ target_include_directories(paleo_services_preview PUBLIC ${CMAKE_SOURCE_DIR}/src
 
 target_link_libraries(paleo_services_preview
   PUBLIC
+    paleo_services_runtime
+    paleo_services_well
+    paleo_services_projectdata
+    paleo_services_core
     paleo_services_seismic
     paleo_io
     paleo_store

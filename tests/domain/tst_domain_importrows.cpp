@@ -1,3 +1,4 @@
+// 层：测试壳
 // tst_domain_importrows — FolderPreviewRow/FolderRowResult 的默认值锚点。
 // 两个 DTO 的真实生产面（分类/跳过原因/实体归位推导）在 src/io/
 // dataimport_folder.cpp 的 previewRowsFromPlan——由
@@ -5,6 +6,7 @@
 // 够不到 io 侧符号）；这里只钉默认值，删掉了原先三个「本函数内赋字面量
 // →同函数读回」的恒真槽。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/domain/importrows.h"
 
@@ -34,5 +36,5 @@ void TestDomainImportRows::rowResultOutcomeEnum()
   QVERIFY(res.outcome != FolderRowResult::Outcome::Imported);
 }
 
-QTEST_GUILESS_MAIN(TestDomainImportRows)
+PALEO_QTEST_GUILESS_MAIN(TestDomainImportRows)
 #include "tst_domain_importrows.moc"

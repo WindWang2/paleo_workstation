@@ -9,10 +9,7 @@ add_paleo_test(tst_io_pathsegment LIBS paleo_io)
 add_paleo_test(tst_workflow_registration LIBS paleo_workflow)
 # tst_catalog_catalogindex 已并入 #980 第二批 tst_catalog_store_batch
 #（cmake/extra-catalog-sqlite.cmake），保留 ctest 逻辑名不变。
-add_paleo_test(tst_domain_wellsitingplan LIBS paleo_domain)
-add_paleo_test(tst_domain_faciesclassification LIBS paleo_domain)
-add_paleo_test(tst_domain_importrows LIBS paleo_domain)
-add_paleo_test(tst_domain_sectiontrace LIBS paleo_domain)
+# 四个 domain 记录/数值测试已并入 #980 第九批 tst_domain_batch（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
 add_paleo_test(tst_io_laswriter LIBS paleo_io_parse) # #1027 批3：LAS 写出纯格式瘦链
 add_paleo_test(tst_io_inflight LIBS paleo_io)
 add_paleo_test(tst_io_ziparchive_unit LIBS paleo_io_parse)

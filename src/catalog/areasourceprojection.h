@@ -14,7 +14,7 @@ bool registerAreaSources(DataCatalog &catalog, QString *error);
 bool registerAreaSourcesWithStats(DataCatalog &catalog,QString *error,AreaSourceProjectionStats *stats);
 // Trusted journal after-images; no SDK/current-model reads. Useful to adapters
 // replaying a complete committed batch and to deterministic fault tests.
-paleo::VoidResult applyAreaSourceChangeBatch(DataCatalog &catalog,const paleo::data::ModelChangeHead &head,
-    qint64 sequence,const std::vector<paleo::data::ModelChangeItem> &items);
+bool applyAreaSourceChangeBatch(DataCatalog &catalog,const paleo::data::ModelChangeHead &head,
+    qint64 sequence,const std::vector<paleo::data::ModelChangeItem> &items,QString *error);
 bool applyAreaPointMapping(const QString &project, const QString &sourcePath,
                            const QVariantMap &mapping, QString *error);

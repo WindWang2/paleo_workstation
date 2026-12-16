@@ -248,14 +248,10 @@ bool ensureSurvey(DataCatalog &catalog, paleo::data::DataService &service, const
     entity.name = q(volume.volumeName);
     entity.inlineMin = volume.geometry.inlineMin; entity.inlineMax = volume.geometry.inlineMax;
     entity.xlineMin = volume.geometry.crosslineMin; entity.xlineMax = volume.geometry.crosslineMax;
-    const auto axis = paleo::area_projection::assignSurveyTimeAxis(
-        q(volume.sampling.timeUnit), volume.sampling.sampleInterval, volume.sampling.firstTime,
-        &entity.sampleIntervalUs, &entity.startTimeMs);
-    if (!axis)
-    {
-      if (error) *error = axis.message();
+    if (!paleo::area_projection::assignSurveyTimeAxis(
+            q(volume.sampling.timeUnit), volume.sampling.sampleInterval, volume.sampling.firstTime,
+            &entity.sampleIntervalUs, &entity.startTimeMs, error))
       return false;
-    }
     entity.extra.insert(QStringLiteral("areaModelVolumeId"), qlonglong(row.id));
     surveyId = entity.id;
     if (!catalog.addEntity(entity, error)) return false;
@@ -300,12 +296,7 @@ bool retireBootstrapSource(DataCatalog &catalog,const CatalogVersion &version,
   if(!catalog.updateVersionExtra(version.id,{{"areaModelGeneration",generation},{"areaModelObservation",observation}},error))return false;
   // An older source can share an asset's history with a newer live source or
   // a derived result. Only its current representative owns the active links.
-  if (catalog.currentVersion(version.assetId).id!=version.id)
-    return true;
-  const auto review = catalog.reviewAssetLinks(version.assetId);
-  if (!review && error)
-    *error = review.message();
-  return review.hasValue();
+  return catalog.currentVersion(version.assetId).id!=version.id || catalog.reviewAssetLinks(version.assetId,error);
 }
 }
 

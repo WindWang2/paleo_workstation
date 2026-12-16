@@ -376,14 +376,8 @@ bool DataCatalog::applyJournal(const QVector<CatalogOp> &ops, QString *error)
         break;
       case CatalogOp::Kind::SetProjectionCheckpoint: {
         CatalogProjectionCheckpoint checkpoint;
-        ok = CatalogProjectionCheckpoint::fromJson(QJsonObject::fromVariantMap(op.extraValue.toMap()), checkpoint);
-        if (ok)
-        {
-          const auto write = setProjectionCheckpoint(op.id, checkpoint);
-          ok = write.hasValue();
-          if (!write)
-            opErr = write.message();
-        }
+        ok=CatalogProjectionCheckpoint::fromJson(QJsonObject::fromVariantMap(op.extraValue.toMap()),checkpoint) &&
+            setProjectionCheckpoint(op.id,checkpoint,&opErr);
         break;
       }
     }

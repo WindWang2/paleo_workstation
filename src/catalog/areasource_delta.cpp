@@ -17,11 +17,6 @@ bool same(const ModelChangeHead &a,const ModelChangeHead &b) {
 CatalogProjectionCheckpoint checkpoint(const ModelChangeHead &head,qint64 sequence) {
   return {QString::fromUtf8(head.storeId),QString::fromUtf8(head.generation),sequence};
 }
-QVariantMap headFacts(const ModelChangeHead &head,qint64 sequence) {
-  return {{QStringLiteral("storeId"),QString::fromUtf8(head.storeId)},
-      {QStringLiteral("generation"),QString::fromUtf8(head.generation)},
-      {QStringLiteral("sequence"),sequence}};
-}
 bool bootstrap(DataCatalog &catalog,paleo::data::DataService &reader,const ModelChangeHead &head,
                AreaSourceProjectionStats *stats,QString *error) {
   const auto previous=catalog.projectionCheckpoint(kProjection);
@@ -34,9 +29,7 @@ bool bootstrap(DataCatalog &catalog,paleo::data::DataService &reader,const Model
   if(!reader.readModelChangeHead(after,detail) || !same(head,after)) {
     batch.abort();return reject(error,QStringLiteral("CatchingUp：建立索引期间模型发生变化，请重试"));
   }
-  if(const auto write=catalog.setProjectionCheckpoint(kProjection,checkpoint(head,head.sequence));!write) {
-    batch.abort();return reject(error,write.message());
-  }
+  if(!catalog.setProjectionCheckpoint(kProjection,checkpoint(head,head.sequence),error)){batch.abort();return false;}
   if(stats)++stats->bootstrapScans;
   return batch.flush(error);
 }
@@ -75,51 +68,27 @@ void paleo::area_projection::inheritRelocatedSourceBindings(const CatalogVersion
     replacement.extra.insert(QStringLiteral("documentSourceBindings"),bindings.value());
 }
 
-paleo::VoidResult applyAreaSourceChangeBatch(DataCatalog &catalog,const ModelChangeHead &head,qint64 sequence,
-    const std::vector<ModelChangeItem> &items) {
-  using paleo::area_projection::ok;
-  using paleo::area_projection::projectionError;
-  const QString operation=QStringLiteral("applyAreaSourceChangeBatch");
-  if(catalog.isStaging())
-    return projectionError(QStringLiteral("area_projection_unsupported"),QStringLiteral("增量投影需要持久目录事务"),
-                           operation,headFacts(head,sequence));
-  if(!head.available || sequence<1 || sequence>head.sequence || items.empty())
-    return projectionError(QStringLiteral("area_projection_invalid_argument"),QStringLiteral("模型提交水位无效"),
-                           operation,headFacts(head,sequence));
+bool applyAreaSourceChangeBatch(DataCatalog &catalog,const ModelChangeHead &head,qint64 sequence,
+    const std::vector<ModelChangeItem> &items,QString *error) {
+  if(error)error->clear();
+  if(catalog.isStaging())return reject(error,QStringLiteral("增量投影需要持久目录事务"));
+  if(!head.available || sequence<1 || sequence>head.sequence || items.empty())return reject(error,QStringLiteral("模型提交水位无效"));
   const auto old=catalog.projectionCheckpoint(kProjection);
   if(old.valid() && (old.storeId!=QString::fromUtf8(head.storeId) || old.generation!=QString::fromUtf8(head.generation)))
-    return projectionError(QStringLiteral("area_projection_rebuild_required"),QStringLiteral("ModelProjectionRebuildRequired"),
-                           operation,headFacts(head,sequence));
-  if(old.valid() && old.sequence>=sequence)return ok();
+    return reject(error,QStringLiteral("ModelProjectionRebuildRequired"));
+  if(old.valid() && old.sequence>=sequence)return true;
   auto cache=paleo::area_projection::cacheFor(catalog,QString::fromUtf8(head.generation),nullptr);
   DataCatalog::BatchSave batch(&catalog);
-  for(const auto &item:items) if(item.kind=="well") {
-    if(const auto applied=paleo::area_projection::applyItem(catalog,*cache,item,sequence);!applied) {
-      batch.abort();return applied;
-    }
+  for(const auto &item:items) if(item.kind=="well" && !paleo::area_projection::applyItem(catalog,*cache,item,sequence,error)) {
+    batch.abort();return false;
   }
-  for(const auto &item:items) {
-    if(const auto prepared=paleo::area_projection::prepareItem(catalog,*cache,item);!prepared) {
-      batch.abort();return prepared;
-    }
+  for(const auto &item:items) if(!paleo::area_projection::prepareItem(catalog,*cache,item,error)) {batch.abort();return false;}
+  for(const auto &item:items) if(item.kind!="well" && !paleo::area_projection::applyItem(catalog,*cache,item,sequence,error)) {
+    batch.abort();return false;
   }
-  for(const auto &item:items) if(item.kind!="well") {
-    if(const auto applied=paleo::area_projection::applyItem(catalog,*cache,item,sequence);!applied) {
-      batch.abort();return applied;
-    }
-  }
-  if(const auto write=catalog.setProjectionCheckpoint(kProjection,checkpoint(head,sequence));!write) {
-    batch.abort();return write;
-  }
-  QString flushError;
-  if(!batch.flush(&flushError)) {
-    return paleo::VoidResult::error(QStringLiteral("catalog_save_failed"),flushError,
-        {{QStringLiteral("operation"),operation},{QStringLiteral("projection"),QStringLiteral("area-sources")},
-         {QStringLiteral("storeId"),QString::fromUtf8(head.storeId)},
-         {QStringLiteral("generation"),QString::fromUtf8(head.generation)},
-         {QStringLiteral("sequence"),sequence}});
-  }
-  cache->mutationSequence=catalog.mutationSeq();return ok();
+  if(!catalog.setProjectionCheckpoint(kProjection,checkpoint(head,sequence),error)){batch.abort();return false;}
+  if(!batch.flush(error))return false;
+  cache->mutationSequence=catalog.mutationSeq();return true;
 }
 bool registerAreaSourcesWithStats(DataCatalog &catalog,QString *error,AreaSourceProjectionStats *stats) {
   if(error)error->clear();if(stats)*stats={};
@@ -138,10 +107,9 @@ bool registerAreaSourcesWithStats(DataCatalog &catalog,QString *error,AreaSource
   while(current.sequence<head.sequence) {
     std::vector<ModelChangeItem> items;qint64 sequence=0;
     if(!readBatch(reader,head,current.sequence,sequence,items,stats,error))return false;
-    if(const auto applied=applyAreaSourceChangeBatch(catalog,head,sequence,items);!applied) {
-      if(applied.code()==QLatin1String("area_projection_rebuild_required"))
-        return bootstrap(catalog,reader,head,stats,error);
-      return reject(error,applied.message());
+    if(!applyAreaSourceChangeBatch(catalog,head,sequence,items,error)) {
+      if(error && *error==QLatin1String("ModelProjectionRebuildRequired"))return bootstrap(catalog,reader,head,stats,error);
+      return false;
     }
     if(stats)++stats->batches;current=catalog.projectionCheckpoint(kProjection);
   }

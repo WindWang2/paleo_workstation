@@ -124,12 +124,10 @@ class DataCatalog : public QObject
     // qWarning——需要错误面的调用方请自己调 flush()。
     bool hasActiveBatch() const { return m_batchDepth > 0; }
     CatalogProjectionCheckpoint projectionCheckpoint(const QString &projection) const;
-    // #982 批8：projection maintenance mutator 直接返回结构化 Result。
-    // 生产调用面只在 catalog 投影链内；失败码/context 见 docs/ERROR_CODES.md。
-    paleo::VoidResult setProjectionCheckpoint(const QString &projection,const CatalogProjectionCheckpoint &checkpoint);
+    bool setProjectionCheckpoint(const QString &projection,const CatalogProjectionCheckpoint &checkpoint,QString *error=nullptr);
     QVector<CatalogEntity> storedEntities(const QString &entityType={}) const;
-    paleo::VoidResult reviewAssetLinks(const QString &assetId);
-    paleo::VoidResult reviewMissingModelLinks(const QString &assetId,const QSet<QString> &available);
+    bool reviewAssetLinks(const QString &assetId,QString *error=nullptr);
+    bool reviewMissingModelLinks(const QString &assetId,const QSet<QString> &available,QString *error=nullptr);
     class BatchSave
     {
       public:

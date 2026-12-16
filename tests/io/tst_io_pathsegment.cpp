@@ -1,7 +1,9 @@
+// 层：测试壳
 // review-fix-dataio：io/pathsegment.h safeFileNameComponent——外部层位名嵌入
 // 文件名前的净化。结果必须恒为 DataCatalog::isSafePathSegment 意义下的单个
 // 安全段；已安全的名字原样保留（既有产物文件名不变）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/io/pathsegment.h"
 
@@ -59,5 +61,5 @@ void TestIoPathSegment::unsafeNamesNeutralised()
   }
 }
 
-QTEST_GUILESS_MAIN( TestIoPathSegment )
+PALEO_QTEST_GUILESS_MAIN(TestIoPathSegment)
 #include "tst_io_pathsegment.moc"

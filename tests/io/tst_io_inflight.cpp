@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QThread>
 #include <QtConcurrent>
 #include <QFuture>
@@ -144,5 +146,5 @@ void TestIoInflight::mutationDemonstration_executorIdentity()
   }
 }
 
-QTEST_GUILESS_MAIN(TestIoInflight)
+PALEO_QTEST_GUILESS_MAIN(TestIoInflight)
 #include "tst_io_inflight.moc"

@@ -1,3 +1,4 @@
+// 层：测试壳
 // tst_io_importrows_derivation — FolderPreviewRow 的真实生产面：
 // DataImportService::previewFiles（→ planForFiles → previewRowsFromPlan，
 // src/io/dataimport_folder.cpp）按分类器谓词与路径规则推导确认表行的
@@ -5,6 +6,7 @@
 // tst_domain_importrows 只钉两个 DTO 的默认值（不触产品逻辑），本套件覆盖
 // 推导本身。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QTemporaryDir>
@@ -127,5 +129,5 @@ void TestIoImportRowsDerivation::wellLogPreviewUsesContentIdentityNotFileName()
            qPrintable(goodRows.first().entityPreview));
 }
 
-QTEST_GUILESS_MAIN(TestIoImportRowsDerivation)
+PALEO_QTEST_GUILESS_MAIN(TestIoImportRowsDerivation)
 #include "tst_io_importrows_derivation.moc"

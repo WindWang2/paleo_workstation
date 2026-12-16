@@ -1,5 +1,7 @@
+// 层：测试壳
 // setDiskFile(lazy) 与在途 sha256Hex 重叠时，不得用旧路径覆盖新工程的 sha.json。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QFile>
@@ -270,5 +272,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestShaCache)
+PALEO_QTEST_GUILESS_MAIN(TestShaCache)
 #include "tst_shacache.moc"

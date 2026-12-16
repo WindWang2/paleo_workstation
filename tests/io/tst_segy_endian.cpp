@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtEndian>
@@ -195,5 +197,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestSegyEndian)
+PALEO_QTEST_GUILESS_MAIN(TestSegyEndian)
 #include "tst_segy_endian.moc"

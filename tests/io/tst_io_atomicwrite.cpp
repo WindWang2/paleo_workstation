@@ -1,7 +1,9 @@
+// 层：测试壳
 // review-fix-dataio：io/atomicwrite.h（QSaveFile 原子整写 helper）行为回归。
 // 钉住三条承诺：正常写/覆盖内容逐字节正确且无暂存残留；短写/磁盘满必须报
 // 失败（旧写点忽略 write() 返回值会在此返回 true）；失败时旧文件保持完好。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -114,5 +116,5 @@ void TestIoAtomicWrite::emptyPathRejected()
   QVERIFY( !err.isEmpty() );
 }
 
-QTEST_GUILESS_MAIN( TestIoAtomicWrite )
+PALEO_QTEST_GUILESS_MAIN(TestIoAtomicWrite)
 #include "tst_io_atomicwrite.moc"

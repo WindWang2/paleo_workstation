@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 #include <QThread>
@@ -510,5 +512,5 @@ void TestAreaRules::resetRestoresDefaults()
   QVERIFY(sameRules(AreaRules::active(), AreaRules::defaults()));
 }
 
-QTEST_MAIN(TestAreaRules)
+PALEO_QTEST_MAIN(TestAreaRules)
 #include "tst_arearules.moc"

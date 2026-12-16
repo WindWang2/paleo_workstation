@@ -129,6 +129,7 @@ add_library(paleo_qgis_map STATIC
   src/qgis/basemaplayer.cpp
   src/qgis/qgislayerservice.cpp
   src/qgis/layereditrollback.h  # P7：map<-edit 窄回滚接口，打断环
+  src/qgis/faciespartitionstate.cpp              # P7：跨层状态访问器下沉 map，打断 map⇄edit 符号环
   src/qgis/faciespartitionvalidation.cpp         # P7：validate 下沉 map，打断 map⇄edit 符号环
   src/qgis/standardelements_text.cpp             # P7：图件字体格式下沉 map，打断 map⇄layout 符号环
   src/qgis/samplepointstyle.h  # P7：井点标注属 map

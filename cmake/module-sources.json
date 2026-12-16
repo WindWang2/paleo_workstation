@@ -607,6 +607,7 @@
         "src/qgis/evidencemapadapter.cpp",
         "src/qgis/facieshierarchyrenderer.cpp",
         "src/qgis/faciesmaplegend.cpp",
+        "src/qgis/faciespartitionstate.cpp",
         "src/qgis/faciespartitionvalidation.cpp",
         "src/qgis/factorcontour.cpp",
         "src/qgis/factorstylewriter.cpp",

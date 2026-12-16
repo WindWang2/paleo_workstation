@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QDir>
 #include <QFile>
@@ -898,5 +899,5 @@ void TestCapabilityGateway::chatHostCatalogPublishes() {
   QCOMPARE(catalog.versions().size(), before + 1);
 }
 
-QTEST_MAIN(TestCapabilityGateway)
+PALEO_QTEST_MAIN(TestCapabilityGateway)
 #include "tst_capability_gateway.moc"

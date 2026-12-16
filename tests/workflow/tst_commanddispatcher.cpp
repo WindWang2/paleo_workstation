@@ -2,6 +2,7 @@
 // U1 CommandDispatcher：登记门、状态原因、触发、入口面（Agent 位），以及
 // Compute 命令 → CapabilityGateway 的桥（同一输入与直连网关结果一致）。
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -263,5 +264,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestCommandDispatcher)
+PALEO_QTEST_GUILESS_MAIN(TestCommandDispatcher)
 #include "tst_commanddispatcher.moc"

@@ -4,6 +4,7 @@
 // 穿过生产执行入口（DataOpsCommandService / 命令对象 / 共享撤销栈）。
 // 故障注入与回执矩阵见 tst_dataops_receipts.cpp。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -549,5 +550,5 @@ void TestDataOpsCommands::softRemoveAndRestoreRoundTripWithReopen()
   }
 }
 
-QTEST_MAIN(TestDataOpsCommands)
+PALEO_QTEST_MAIN(TestDataOpsCommands)
 #include "tst_dataops_commands.moc"

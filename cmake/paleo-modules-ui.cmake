@@ -175,7 +175,12 @@ add_library(paleo_ui_shell STATIC
   src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
   src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先
 )
-target_link_libraries(paleo_ui_shell PUBLIC paleo_deps paleo_ui_deps paleo_qgis paleo_workflow paleo_services
+target_link_libraries(paleo_ui_shell PUBLIC
+  paleo_ui_ai paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_icons
+  paleo_ui_layout paleo_ui_mapping paleo_ui_notify paleo_ui_patterns paleo_ui_preview
+  paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme paleo_ui_vdb
+  paleo_ui_wellcomposite paleo_ui_wellsection
+  paleo_deps paleo_ui_deps paleo_qgis paleo_workflow paleo_services
   paleo_store paleo_linkage paleo_domain paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)
 
 # P5：兼容旧链接名的 INTERFACE 伞

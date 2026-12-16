@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/algorithms/stratgrid/stratgrid.h"
 
@@ -247,5 +248,5 @@ void TestStratGrid::handBuiltGridIndexWidensBeforeMultiply()
   QVERIFY(grid.cellIndex(0, 0, 1) > 0);
 }
 
-QTEST_GUILESS_MAIN(TestStratGrid)
+PALEO_QTEST_GUILESS_MAIN(TestStratGrid)
 #include "tst_stratgrid.moc"

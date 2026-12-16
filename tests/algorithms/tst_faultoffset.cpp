@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为断块错位网格）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/stratgrid/faultoffset.h"
 #include "algorithms/stratgrid/propfill.h"
@@ -274,5 +275,5 @@ void FaultOffsetTests::invalidInputs()
   }
 }
 
-QTEST_MAIN( FaultOffsetTests )
+PALEO_QTEST_MAIN(FaultOffsetTests)
 #include "tst_faultoffset.moc"

@@ -2,7 +2,7 @@
 
 日期：2026-12-16
 分支：`codex/issue-980-batch8`
-基线：`origin/master` `c5625dac`（#1309）
+基线：`origin/master` `e181bb75`（#1312 合入后）
 
 ## 范围
 
@@ -55,7 +55,7 @@
 
 - 迁移前后逻辑测试净 delta 为 0：恰 4 条独立 `add_paleo_test` 移除、恰 4 个同名项进 batch TESTS；
   runner 不注册为 ctest。
-- `tests/` 根目录独立 `tst_*.cpp`：**682 → 678**；模块子目录测试源：**48 → 52**。
+- `tests/` 根目录独立 `tst_*.cpp`：**676 → 672**；模块子目录测试源：**54 → 58**。
 - 编译单元形状：4 个独立 exe 的 8 个 test/moc TU → 1 个 runner 的 7 个 TU
   （4 个测试源 + runner/registry + 1 个聚合 moc）；链接 edge：**4 → 1**。
 - Linux 本地 runner 二进制：5,691,304 bytes。未伪造 before 体积对照——迁移前 4 个独立 exe

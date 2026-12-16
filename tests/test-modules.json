@@ -265,7 +265,6 @@
     "tst_shacache",
     "tst_singlefactor_store",
     "tst_snapshot_dedup",
-    "tst_timedeptool",
     "tst_vdbwellrecords",
     "tst_wellfileparsers"
   ],
@@ -283,6 +282,7 @@
     "tst_las",
     "tst_lisparser",
     "tst_projectparsers",
+    "tst_timedeptool",
     "tst_welllogtext"
   ],
   "linkage": [

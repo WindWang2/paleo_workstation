@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonObject>
 #include <cmath>
 #include <vector>
@@ -155,5 +157,5 @@ void TestInversionVolume::mutationDemonstration_exactFloatEquality()
   }
 }
 
-QTEST_GUILESS_MAIN(TestInversionVolume)
+PALEO_QTEST_GUILESS_MAIN(TestInversionVolume)
 #include "tst_inversion_volume.moc"

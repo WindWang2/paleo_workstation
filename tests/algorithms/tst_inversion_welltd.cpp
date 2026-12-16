@@ -1,5 +1,6 @@
-// 层：功能（测试壳位于 tests/，被测对象为 header-only 纯数值助手）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "workflow/wellimpedancetwt.h"
 
@@ -103,5 +104,5 @@ void TestInversionWellTd::partialCoverageNoExtrapolation()
   QCOMPARE(outT, (std::vector<double>{300.0, 400.0, 500.0}));
 }
 
-QTEST_MAIN(TestInversionWellTd)
+PALEO_QTEST_MAIN(TestInversionWellTd)
 #include "tst_inversion_welltd.moc"

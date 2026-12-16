@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/dsp/fft.h"
 #include "algorithms/inversion/wavelet.h"
@@ -403,5 +404,5 @@ void TestInversionWavelet::extractToleratesMissingSamples()
   QVERIFY(std::isfinite(r.fitCorrelation) && r.fitCorrelation >= 0.99);
 }
 
-QTEST_MAIN(TestInversionWavelet)
+PALEO_QTEST_MAIN(TestInversionWavelet)
 #include "tst_inversion_wavelet.moc"

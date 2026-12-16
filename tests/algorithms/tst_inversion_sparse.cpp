@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/inversion/sparse.h"
 
@@ -334,5 +335,5 @@ void TestInversionSparse::amplitudeCalibrationScaleInvariant()
   QVERIFY(uncal.clampedFraction > 0.05);
 }
 
-QTEST_MAIN(TestInversionSparse)
+PALEO_QTEST_MAIN(TestInversionSparse)
 #include "tst_inversion_sparse.moc"

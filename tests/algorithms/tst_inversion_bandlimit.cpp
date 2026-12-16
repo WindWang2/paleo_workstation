@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/inversion/bandlimit.h"
 #include "algorithms/inversion/lowfreq.h"
@@ -361,5 +362,5 @@ void TestInversionBandlimit::amplitudeCalibrationScaleInvariant()
   QVERIFY(uncal.clampedFraction > 0.05);
 }
 
-QTEST_MAIN(TestInversionBandlimit)
+PALEO_QTEST_MAIN(TestInversionBandlimit)
 #include "tst_inversion_bandlimit.moc"

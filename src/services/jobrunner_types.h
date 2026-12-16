@@ -4,6 +4,8 @@
 // JobRunner 轻量类型/工具（模块化 P1）：与 JobRunner 类模板拆开。
 // 完整 JobRunner / JobRunnerBase 仍在 jobrunner.h。
 
+#include "../domain/result.h"
+
 #include <QException>
 #include <QFuture>
 #include <QObject>
@@ -23,35 +25,30 @@ inline QString futureExceptionText(const std::exception &e)
 }
 
 template <typename T>
-bool takeFutureResult(const QFuture<T> &future, T *out, QString *error)
+paleo::Result<T> takeFutureResult(const QFuture<T> &future)
 {
+  QString error;
   try {
-    if (out)
-      *out = future.result();
-    return true;
+    return paleo::Result<T>::ok(future.result());
   } catch (const QUnhandledException &wrapped) {
-    if (error) {
-      const std::exception_ptr inner = wrapped.exception();
-      if (inner) {
-        try {
-          std::rethrow_exception(inner);
-        } catch (const std::exception &ex) {
-          *error = futureExceptionText(ex);
-        } catch (...) {
-          *error = QObject::tr("未命名异常");
-        }
-      } else {
-        *error = futureExceptionText(wrapped);
+    const std::exception_ptr inner = wrapped.exception();
+    if (inner) {
+      try {
+        std::rethrow_exception(inner);
+      } catch (const std::exception &ex) {
+        error = futureExceptionText(ex);
+      } catch (...) {
+        error = QObject::tr("未命名异常");
       }
+    } else {
+      error = futureExceptionText(wrapped);
     }
   } catch (const std::exception &ex) {
-    if (error)
-      *error = futureExceptionText(ex);
+    error = futureExceptionText(ex);
   } catch (...) {
-    if (error)
-      *error = QObject::tr("未命名异常");
+    error = QObject::tr("未命名异常");
   }
-  return false;
+  return paleo::Result<T>::error(QStringLiteral("job-future-exception"), error);
 }
 
 using CancelFn = std::function<bool()>;

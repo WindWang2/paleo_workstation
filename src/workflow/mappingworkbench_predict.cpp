@@ -328,9 +328,11 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     connect(watcher, &QFutureWatcherBase::finished, this,
             [this, watcher, request, cancelled, files, snapshotHorizon, horizonPath, horizonVersion, fingerprint] {
       SeismicClusterResult clustered;
-      QString taken;
-      if (!paleo::jobs::takeFutureResult(watcher->future(), &clustered, &taken))
-        clustered.error = taken;
+      const auto taken = paleo::jobs::takeFutureResult(watcher->future());
+      if (taken)
+        clustered = taken.value();
+      else
+        clustered.error = taken.message();
       watcher->deleteLater();
       if (m_predictionSession.request.id != request.id || cancelled->load())
         return;
@@ -448,10 +450,11 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
   connect(watcher, &QFutureWatcherBase::finished, this,
           [this, watcher, id = request.id, cancelled, preparationError] {
     QVector<QPair<double, double>> ranges;
-    QString taken;
-    if (!paleo::jobs::takeFutureResult(watcher->future(), &ranges, &taken)) {
-      if (preparationError)
-        *preparationError = taken;
+    const auto taken = paleo::jobs::takeFutureResult(watcher->future());
+    if (taken) {
+      ranges = taken.value();
+    } else if (preparationError) {
+      *preparationError = taken.message();
     }
     watcher->deleteLater();
     if (m_predictionSession.request.id != id || cancelled->load())

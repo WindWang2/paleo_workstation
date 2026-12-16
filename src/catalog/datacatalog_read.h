@@ -50,7 +50,6 @@ class DataCatalogRead
     QString catalogPath() const;
     QString projectDir() const;
     QString sqliteCatalogPath() const;
-    bool exportCatalogJson(const QString &path, QString *error = nullptr) const;
     bool isLockedReadOnly() const;
     bool recoveredFromBackup() const;
     QString lastBackupRecoveryReason() const;
@@ -67,9 +66,6 @@ class DataCatalogRead
 
     CatalogVersion versionBySha256(const QString &sha256) const;
     static QString resolvedVersionPath(const QString &projectDir, const CatalogVersion &version);
-    bool verifyExternalVersionSha(const CatalogVersion &version, QString *error = nullptr) const;
-    static QString sha256FileHex(const QString &path, QString *error = nullptr,
-                                 const std::function<bool()> &cancelled = {});
     static bool isSafePathSegment(const QString &segment);
 
     bool hasEntity(const QString &id) const;
@@ -108,8 +104,6 @@ class DataCatalogRead
     QStringList wellsMatchingName(const QString &name) const;
     static QString managedPath(const QString &stage, const QString &assetId,
                                const QString &versionId, const QString &fileName);
-    bool writeWellsGeoJson(const QString &path, QString *error = nullptr) const;
-    bool writeSurveyGeoJson(const QString &path, QString *error = nullptr) const;
     static QString localGridCrsWkt();
     static int threadViolationCount();
     static void resetThreadViolationCount();

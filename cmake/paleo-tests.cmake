@@ -23,8 +23,22 @@ add_paleo_test(tst_sf3p_directory LIBS paleo_sbm)
 add_paleo_test(tst_area_model_publication LIBS paleo_io Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_areaimport_finalization LIBS paleo_io Paleo::paleo_data_service)
 add_paleo_test(tst_area_source_delta LIBS paleo_store Paleo::paleo_data_service Qt6::Sql)
-add_paleo_test(tst_algorithm_output_set LIBS paleo_workflow)
-add_paleo_test(tst_artifact_version_capability LIBS paleo_workflow)
+# #980 第三十三批：3 个算法产物/适配器 workflow QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 3 份
+# paleo_workflow 静态闭包。合并资格：测试类名唯一；helper 均在类内、函数局部
+# 或 anonymous namespace；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖、
+# compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_algorithm_workflow_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_algorithm_output_set
+    tst_artifact_version_capability
+    tst_algorithm_adapters
+  SOURCES
+    tests/workflow/tst_algorithm_output_set.cpp
+    tests/workflow/tst_artifact_version_capability.cpp
+    tests/workflow/tst_algorithm_adapters.cpp)
 add_paleo_test(tst_dataservice_snapshot LIBS Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_runtime LIBS paleo_qgis)                 # metadata,qgis
 add_paleo_test(tst_projectsvc LIBS paleo_qgis)              # metadata,qgis
@@ -179,7 +193,6 @@ add_paleo_test(tst_capability_recovery LIBS paleo_workflow paleo_services paleo_
 add_paleo_test(tst_capability_recovery_native LIBS paleo_workflow paleo_services paleo_store paleo_algorithms)
 add_paleo_test(tst_capability_seismic_input LIBS paleo_workflow paleo_algorithms Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_capability_round2 LIBS paleo_workflow Paleo::paleo_data_service)
-add_paleo_test(tst_algorithm_adapters LIBS paleo_workflow)  # algo-atom P2：Processing/NativeCpp 适配器契约
 add_paleo_test(tst_linkage LIBS paleo_linkage)
 add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归

@@ -1,14 +1,15 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include "../src/catalog/datacatalog.h"
-#include "../src/services/artifactversioncapability.h"
-#include "../src/ai/chat/domaintools.h"
-#include "../src/workflow/aichattoolrunner.h"
-#include "../src/workflow/analysisresultsync.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/services/artifactversioncapability.h"
+#include "../../src/ai/chat/domaintools.h"
+#include "../../src/workflow/aichattoolrunner.h"
+#include "../../src/workflow/analysisresultsync.h"
 
 using paleo::capability::ArtifactVersionCapability;
 using paleo::capability::ArtifactVersionRequest;
@@ -197,5 +198,5 @@ void ArtifactVersionCapabilityTests::tileSchemaDescribesActualSummary() {
   QVERIFY(fields.contains("layer_ids"));QVERIFY(fields.contains("class_histogram"));QVERIFY(fields.contains("classified_pixels"));
   QVERIFY(!fields.contains("argmax"));QVERIFY(!fields.contains("confidence"));
 }
-QTEST_GUILESS_MAIN(ArtifactVersionCapabilityTests)
+PALEO_QTEST_GUILESS_MAIN(ArtifactVersionCapabilityTests)
 #include "tst_artifact_version_capability.moc"

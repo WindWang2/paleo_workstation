@@ -9,4 +9,4 @@ src/ui/paleomainwindow_project.cpp:295:ProjectOpenWorkflow
 src/ui/paleomainwindow_project.cpp:63:FolderImportWorkflow
 src/ui/paleomainwindow_projectsetup.cpp:16:ProjectSetupWorkflow
 src/ui/paleomainwindow_wellsection.cpp:173:WellSectionWorkflow
-src/ui/wellsection/fencewidget.cpp:369:WellSectionWorkflow
+src/ui/wellsection/fencewidget.cpp:368:WellSectionWorkflow

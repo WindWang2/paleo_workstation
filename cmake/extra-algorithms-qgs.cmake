@@ -10,6 +10,7 @@ target_sources(paleo_algorithms_qgs PRIVATE
   src/algorithms/faciespolygonize.cpp
   src/algorithms/mincurvature.cpp
   src/algorithms/paleoalgorithms.cpp
+  src/algorithms/processingspecs.cpp
   src/algorithms/singlefactor/constraintparse.cpp
   src/algorithms/singlefactor/localdirectionalgorithm.cpp
   src/algorithms/singlefactor/structuralalgorithm.cpp

@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/partition.h"
 #include "algorithms/singlefactor/support.h"
@@ -230,5 +231,5 @@ void SingleFactorPartitionTests::barrierGridAdapterSplitsWhereHardBarrierWraps()
   QCOMPARE( forced.sampleComponent[0], 1 );
 }
 
-QTEST_MAIN( SingleFactorPartitionTests )
+PALEO_QTEST_MAIN(SingleFactorPartitionTests)
 #include "tst_singlefactor_partition.moc"

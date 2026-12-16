@@ -5,6 +5,7 @@
 # 这里只加「同一插值面出真克里金」的接入层、io 读取面与 domain 词表。
 
 # tst_singlefactor_strategy 已并入 #980 第十三批 tst_domain_batch，保留 ctest 逻辑名不变。
+# tst_singlefactor_kriging 已并入 #980 第十九批 tst_wellsiting_algorithms_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/singlefactor/krigingsurface.cpp)
 
@@ -20,8 +21,7 @@ target_sources(paleo_io_parse PRIVATE
   src/io/outsourceworkbook.h
   src/io/outsourceworkbook.cpp)
 
-add_paleo_test(tst_singlefactor_kriging LIBS paleo_algorithms)
-# tst_singlefactor_variogram_barrier 已并入 #980 第三批 tst_singlefactor_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
+# tst_singlefactor_variogram_barrier 已并入 #980 第三批 tst_wellsiting_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
 add_paleo_test(tst_io_sfpkg LIBS paleo_io_parse)
 add_paleo_test(tst_io_outsource LIBS paleo_io_parse)
 

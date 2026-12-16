@@ -217,6 +217,27 @@ add_paleo_test_batch(tst_singlefactor_algorithms_batch
     tests/algorithms/tst_singlefactor_avoidance.cpp
     tests/algorithms/tst_singlefactor_faultpath.cpp
     tests/algorithms/tst_singlefactor_regional.cpp)
+# #980 第十九批：5 个 singlefactor/wellsiting 纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/applicationFilePath 夹具依赖。
+# `tst_singlefactor_parity_completion` 依赖 `__FILE__` 相对路径且语义为 parity，
+# perf/RUN_SERIAL 项与 acquire/编排项不进本批。
+add_paleo_test_batch(tst_wellsiting_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_singlefactor_kernel
+    tst_wellsiting_kernel
+    tst_singlefactor_corridor
+    tst_singlefactor_partition
+    tst_singlefactor_kriging
+  SOURCES
+    tests/algorithms/tst_singlefactor_kernel.cpp
+    tests/algorithms/tst_wellsiting_kernel.cpp
+    tests/algorithms/tst_singlefactor_corridor.cpp
+    tests/algorithms/tst_singlefactor_partition.cpp
+    tests/algorithms/tst_singlefactor_kriging.cpp)
 # #980 第四批：8 个 metadata/catalog 持久化 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_store 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在类内/anonymous namespace/函数局部；
@@ -371,11 +392,7 @@ add_paleo_test_batch(tst_stratigraphy_service_batch
     tests/stratigraphy_service/tst_stratigraphy_endpoint_extrapolation.cpp
     tests/stratigraphy_service/tst_stratigraphy_template_guidance.cpp)
 
-add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
-add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）
 add_paleo_test(tst_wellsiting_kernel_perf LIBS paleo_algorithms)  # #965：井网辅助吞吐比率门（拆出挂 perf + RUN_SERIAL）
-add_paleo_test(tst_singlefactor_corridor LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_partition LIBS paleo_algorithms)
 # tst_singlefactor_faultpath / tst_singlefactor_buffer / tst_singlefactor_regional / tst_singlefactor_avoidance 已并入上方 #980 第三批 batch。
 add_paleo_test(tst_constraint_draw LIBS paleo_ui)
 add_paleo_test(tst_singlefactor_perf LIBS paleo_algorithms)

@@ -12,7 +12,7 @@
 #include "io/lisparser.h"
 #include "io/lasparser.h" // LasParser::setFileSizeLimit（#467 预算闸注入）
 
-#include "welllogfixturewriters.h"
+#include "../welllogfixturewriters.h"
 
 using namespace lisfix;
 #include "io/welllogread.h"

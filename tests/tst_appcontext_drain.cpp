@@ -44,6 +44,8 @@ void TestAppContextDrain::serviceGraphBuildsWithoutMainWindow()
   QVERIFY(ctx.registrationWf()); // #973 批3：临时配准编排由组装根持有
   QVERIFY(ctx.realizationWf()); // #973 批4：realization 集合编排由组装根持有
   QCOMPARE(ctx.realizationWf()->taskService(), ctx.taskSvc()); // 任务服务由组装根注入，不再靠视图 rebind 补针
+  QVERIFY(ctx.pythonEnvSvc()); // #973 MAMCL 批：外部 Python 环境底座由组装根持有
+  QVERIFY(ctx.mamclTool()); // #973 MAMCL 批：MAMCL 编排由组装根持有
   QVERIFY(ctx.mappingWorkbench());
   QVERIFY(ctx.versionStore());
   QVERIFY(ctx.versionCtl());

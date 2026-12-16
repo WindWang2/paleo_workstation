@@ -135,6 +135,7 @@ class PaleoMapBookPanel;
 class PaleoMapBookController;
 class FolderImportWorkflow;
 class ProjectOpenWorkflow;
+class MamclTool;
 class RegistrationWorkflow;
 class SurfaceGriddingWorkflow;
 class SeismicMapLink;
@@ -346,6 +347,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     // setter 内完成 busy/error/产物上图壳接线；重复注入先摘旧接线再重接。
     // 未注入时派生/差值入口在使用点明确失败，不再隐式自建。
     void setRealizationWorkflow(RealizationWorkflow *workflow);
+    // #973 MAMCL 批：组装根共享 MAMCL 外部程序编排（非拥有，须长于窗口）。
+    // 未注入时启动入口明确失败，不再在预测页接线内隐式自建环境/编排。
+    void setMamclTool(MamclTool *tool);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -765,6 +769,8 @@ public:
     // #973 批4：realization 集合编排——非拥有，属组装根（setRealizationWorkflow
     // 注入，须长于窗口）；空 = 未注入，派生/差值入口明确失败，不再隐式自建。
     RealizationWorkflow *m_realizationWf = nullptr;
+    // #973 MAMCL 批：MAMCL 外部程序编排——非拥有，属组装根（setMamclTool 注入）。
+    MamclTool *m_mamclTool = nullptr;
     // #973 批2：网格化/面运算共享编排——非拥有，属组装根（setGriddingWorkflow
     // 注入，须长于窗口）；空 = 未注入，网格化/面运算入口明确失败。
     SurfaceGriddingWorkflow *m_griddingWf = nullptr;

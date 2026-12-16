@@ -22810,6 +22810,11 @@ Feature %4 · version %5</translation>
     <context>
         <name>PaleoMainWindow</name>
         <message>
+            <location filename="../src/ui/paleomainwindow_attach_predict_seismic.cpp" line="42" />
+            <source>MAMCL 服务未注入，无法启动</source>
+            <translation>The MAMCL service is not injected; cannot start it</translation>
+        </message>
+        <message>
             <source>所选要素的稳定身份在来源中重复，无法确定修改对象；请先在来源版本中修复身份。</source>
             <translation>The selected feature's stable identity is duplicated in the source layer, so the target feature cannot be determined; repair the identity in the source version first.</translation>
         </message>

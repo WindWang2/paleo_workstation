@@ -44,7 +44,7 @@ class PaleoMapBookController : public QObject
     void setHorizonProvider( const std::function<QString()> &provider );
 
     bool busy() const { return static_cast<bool>( m_exporter ); }
-    PaleoTask *currentTask() const { return m_task.data(); }
+    PaleoTask *currentTask() const;
     quint64 generation() const { return m_generation; }
 
     //! 工程即将关闭/切换：取消在途、丢弃迟到结果、面板回待命。

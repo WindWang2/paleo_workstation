@@ -1,7 +1,7 @@
 // 层：组装根
 #include "agentseismic3ddisplaywiring.h"
 #include "../ui/agentseismic3ddisplayadapter.h"
-#include "../ui/paleomainwindow_fwd.h"
+#include "../ui/paleomainwindow.h"
 #include "../workflow/aichattoolrunner.h"
 
 paleo::agent::seismic3ddisplay::AgentSeismic3DDisplay *

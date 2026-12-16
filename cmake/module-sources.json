@@ -1263,7 +1263,8 @@
         "src/ui/workspacedockdocuments.cpp",
         "src/ui/workspacedockdocuments.h",
         "src/ui/workspacedockdocuments_session.cpp",
-        "src/ui/workspacedockdocuments_session.h"
+        "src/ui/workspacedockdocuments_session.h",
+        "src/ui/workspacedocumentcaptions.h"
       ],
       "links": [
         "Qt6::Widgets",

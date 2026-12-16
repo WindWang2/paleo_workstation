@@ -1,5 +1,6 @@
 // 层：测试壳
 #include "algorithms/inversion/lowfreq.h"
+#include "../src/catalog/datacatalog.h"
 #include "algorithms/inversion/wavelet.h"
 #include "algorithms/inversion/volume.h"
 #include <QtTest>

@@ -24,7 +24,7 @@
 #include "../domain/arearules.h"
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/aiassistworkflow.h"
-#include "../workflow/mappingworkbench_api.h"
+#include "../workflow/mappingworkbench.h"
 #include "../workflow/wellpredictionservice.h"
 #include "../qgis/qgislayerservice.h"
 #if PALEO_HAVE_ORT

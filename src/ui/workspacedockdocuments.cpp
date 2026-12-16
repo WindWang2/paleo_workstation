@@ -3,9 +3,10 @@
 
 #include "paleomainwindow_fwd.h"
 #include "paleodockwidget.h"
-#include "workspacefocus.h"
+#include "workspacedocumentcaptions.h"
 #include <QAction>
 #include <QApplication>
+#include <QCoreApplication>
 #include <QDockWidget>
 #include <QScrollArea>
 #include <QScopedValueRollback>
@@ -26,6 +27,38 @@ void showDock(QDockWidget *dock, bool visible)
   else
     dock->setVisible(visible);
 }
+}
+
+
+void refreshWorkspaceDocumentCaptions(QTabBar *tabs)
+{
+  if (!tabs) return;
+  const auto captions = tabs->property("workspaceDocumentCaptions").toMap();
+  const auto metrics = tabs->fontMetrics();
+  const int limit = metrics.horizontalAdvance(QString(18, QChar(0x4e00)));
+  for (int index = 0; index < tabs->count(); ++index) {
+    const auto surface = tabs->tabData(index).toMap().value(QStringLiteral("surface")).toString();
+    if (surface != QLatin1String("data") && surface != QLatin1String("compose")) continue;
+    const auto caption = captions.value(surface).toStringList();
+    const QString fallback = surface == QLatin1String("data")
+        ? QCoreApplication::translate("PaleoMainWindow", "数据可视化") : QCoreApplication::translate("PaleoMainWindow", "QGIS 视图");
+    const QString title = caption.value(0).isEmpty() ? fallback : caption.first();
+    tabs->setTabText(index, metrics.elidedText(title, Qt::ElideMiddle, limit));
+    tabs->setTabToolTip(index, caption.value(1).isEmpty() ? title : title + QLatin1Char('\n') + caption.at(1));
+    tabs->setAccessibleTabName(index, title);
+  }
+}
+
+void setWorkspaceDocumentCaption(QTabBar *tabs, const QString &surface,
+                                 const QString &title, const QString &detail)
+{
+  if (!tabs) return;
+  auto captions = tabs->property("workspaceDocumentCaptions").toMap();
+  const QStringList caption{title, detail};
+  if (captions.value(surface).toStringList() == caption) return;
+  captions.insert(surface, caption);
+  tabs->setProperty("workspaceDocumentCaptions", captions);
+  refreshWorkspaceDocumentCaptions(tabs);
 }
 
 WorkspaceDockDocuments::WorkspaceDockDocuments(QTabBar *tabs, QStackedWidget *stack, const Host &host)

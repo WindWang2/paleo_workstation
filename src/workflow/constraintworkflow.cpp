@@ -172,11 +172,11 @@ void ConstraintWorkflow::setCatalog( DataCatalog *catalog, const QString &projec
     m_factorRunner->requestCancel();
   m_catalog = catalog;
   m_projectDir = projectDir;
+  paleo::workflow_detail::stampDerivedCatalogBinding(this, catalog, projectDir);
   m_preparedWellFactors.clear();
   m_wellFactorRows.clear();
   m_wellFactorMessage.clear();
 }
-
 void ConstraintWorkflow::setStore( PaleoProjectStore *store )
 {
   ++m_publishGeneration;

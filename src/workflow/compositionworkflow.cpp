@@ -140,8 +140,8 @@ void CompositionWorkflow::setCatalog( DataCatalog *catalog, const QString &proje
 {
   m_catalog = catalog;
   m_projectDir = projectDir;
+  paleo::workflow_detail::stampDerivedCatalogBinding(this, catalog, projectDir);
 }
-
 DataCatalog *CompositionWorkflow::catalog() const
 {
   return m_catalog.data();

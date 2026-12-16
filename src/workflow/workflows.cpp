@@ -67,12 +67,8 @@
 // cleanup when a workflow is destroyed.
 // ---------------------------------------------------------------------------
 
-namespace
-{
-  const char kCatalogProp[]     = "paleo.wf.catalog";     // QObject* (DataCatalog) — T26 派生产物登记
-  const char kProjectDirProp[]  = "paleo.wf.projectdir";  // QString — 受管 artifacts/ 根
-
-} // namespace
+using paleo::workflow_detail::kCatalogProp;
+using paleo::workflow_detail::kProjectDirProp;
 
 // #481 P2-1：见 workflows.h 声明处注记——按目录名本身判定，杜绝子串误删
 // 与空路径兜底删当前目录。
@@ -104,29 +100,13 @@ void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
 {
   if ( !workflow )
     return;
-  if ( auto *pw = qobject_cast<PredictionWorkflow *>( workflow ) )
-    pw->setCatalog( catalog, projectDir );
-  else if ( auto *cw = qobject_cast<ConstraintWorkflow *>( workflow ) )
-    cw->setCatalog( catalog, projectDir );
-  else if ( auto *comp = qobject_cast<CompositionWorkflow *>( workflow ) )
-    comp->setCatalog( catalog, projectDir );
-  else
-  {
-    workflow->setProperty( kCatalogProp, QVariant::fromValue( static_cast<QObject *>( catalog ) ) );
-    workflow->setProperty( kProjectDirProp, projectDir );
-  }
+  paleo::workflow_detail::stampDerivedCatalogBinding(workflow, catalog, projectDir);
 }
 
 DataCatalog *PaleoWorkflowDerivedCatalog( const QObject *workflow )
 {
   if ( !workflow )
     return nullptr;
-  if ( auto *pw = qobject_cast<const PredictionWorkflow *>( workflow ) )
-    return pw->catalog();
-  if ( auto *cw = qobject_cast<const ConstraintWorkflow *>( workflow ) )
-    return cw->catalog();
-  if ( auto *comp = qobject_cast<const CompositionWorkflow *>( workflow ) )
-    return comp->catalog();
   return qobject_cast<DataCatalog *>( workflow->property( kCatalogProp ).value<QObject *>() );
 }
 
@@ -134,12 +114,6 @@ QString PaleoWorkflowDerivedProjectDir( const QObject *workflow )
 {
   if ( !workflow )
     return QString();
-  if ( auto *pw = qobject_cast<const PredictionWorkflow *>( workflow ) )
-    return pw->projectDir();
-  if ( auto *cw = qobject_cast<const ConstraintWorkflow *>( workflow ) )
-    return cw->projectDir();
-  if ( auto *comp = qobject_cast<const CompositionWorkflow *>( workflow ) )
-    return comp->projectDir();
   return workflow->property( kProjectDirProp ).toString();
 }
 

@@ -1,7 +1,7 @@
 // 层：组装根
 #include "agentseismicdisplaywiring.h"
 #include "../ui/agentseismicdisplayadapter.h"
-#include "../ui/paleomainwindow_fwd.h"
+#include "../ui/paleomainwindow.h"
 #include "../workflow/aichattoolrunner.h"
 #include "../workflow/agentseismicdisplay.h"
 

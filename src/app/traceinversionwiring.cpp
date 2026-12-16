@@ -2,7 +2,7 @@
 // app/traceinversionwiring.cpp — 见 traceinversionwiring.h。
 #include "traceinversionwiring.h"
 
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "services/traceinversioncapabilityspec.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/documentsession.h"

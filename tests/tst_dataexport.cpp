@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../src/catalog/datacatalog.h"
 #include <QCryptographicHash>
 #include <QTemporaryDir>
 #include <QFile>

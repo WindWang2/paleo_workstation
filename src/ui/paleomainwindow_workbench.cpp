@@ -54,6 +54,7 @@
 #include "paleomainwindow.h"
 #include "workbench/mappingreferencepanelregistry.h"
 #include "workspacefocus.h"
+#include "workspacedocumentcaptions.h"
 #include "domain/mapproductcaption.h"
 #include "commandactionbinder.h"
 #include "paleoribbon.h"

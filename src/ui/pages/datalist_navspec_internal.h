@@ -2,7 +2,7 @@
 #pragma once
 #include "datalist.h"
 
-#include "../../catalog/datacatalog_api.h"
+#include "../../catalog/datacatalog.h"
 #include "../../services/wellreadiness.h"
 #include "datalistops.h"
 #include "dataops/dataopsmodel.h"

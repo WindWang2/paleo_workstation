@@ -2,7 +2,7 @@
 // ai/chat/wellclustertools.cpp — 见 wellclustertools.h。
 #include "wellclustertools.h"
 
-#include "../../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "io/areamodel.h"
 #include "services/wellclustercontract.h"
 

@@ -8,7 +8,7 @@
 #include "services/paleotaskservice.h"
 #include "services/parallelfor.h"
 
-#include "../catalog/datacatalog_write.h"
+#include "catalog/datacatalog.h"
 #include "domain/seismic/sectionaxis.h"
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "domain/seismic/sgyio.h"

@@ -26,7 +26,7 @@
 #include "../qgis/qgisstyleservice.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
-#include "../services/jobrunner_types.h"
+#include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
 #include "assetops.h"
 #include "constraintimport.h"

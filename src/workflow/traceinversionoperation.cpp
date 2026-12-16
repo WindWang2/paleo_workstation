@@ -3,7 +3,7 @@
 #include "traceinversionoperation.h"
 
 #include "capabilitysourcepublication.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "io/areamodel.h"
 #include "services/algorithmspec.h"
 

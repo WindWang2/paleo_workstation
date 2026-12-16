@@ -4,7 +4,7 @@
 #include "operationdiscovery.h"
 #include "services/operationretention.h"
 #include "capabilitypublication_internal.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "metadata/projectlock.h"
 #include "services/paleotaskservice.h"
 #include "services/authenticatedartifactreader.h"

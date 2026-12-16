@@ -12,7 +12,7 @@
 
 #include "../domain/timedeptool.h"
 #include "../io/wellfileparsers.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../catalog/catalogversionunit.h"
 #include "../metadata/layermanifest.h"
 #include "../metadata/paleoprojectstore.h"

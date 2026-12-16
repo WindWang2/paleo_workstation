@@ -10,7 +10,7 @@
 #include "services/faciestraining.h"
 #include "catalog/datacatalog.h"
 #include "ui/crossplot/crossplotpanel.h"
-#include "ui/paleomainwindow_fwd.h"
+#include "ui/paleomainwindow.h"
 #include "workflow/faciesclassify.h"
 #include "ui/shortcuts/shortcutcatalog.h"
 #include <QAction>

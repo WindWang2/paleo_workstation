@@ -52,13 +52,6 @@ target_sources(paleo_ui_wellsection PRIVATE
   src/ui/wellsection/wellsectiondialogs.h
 )
 
-
-# P2g：从 paleo_ui 吸干的 wellsection agent adapter + 壳粘合
-target_sources(paleo_ui_wellsection PRIVATE
-  src/ui/agentwellsectiondisplayadapter.cpp
-  src/ui/agentwellsectiondisplayadapter.h
-  src/ui/agentwellsectiondisplayadapter_ops.cpp
-)
 target_include_directories(paleo_ui_wellsection PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 链接：公共小件（E8-0b）+ 下层功能层。禁止链回 paleo_ui（防环）。
@@ -66,7 +59,6 @@ target_include_directories(paleo_ui_wellsection PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # paleo_linkage：fence/panel 引用 SelectionContext（非 inline）。
 target_link_libraries(paleo_ui_wellsection
   PUBLIC
-    paleo_ui_common
     paleo_ui_theme
     paleo_ui_icons
     paleo_ui_notify
@@ -80,11 +72,18 @@ target_link_libraries(paleo_ui_wellsection
 )
 
 # 生产切分：子库必须进入应用链接闭包（经 paleo_ui → paleo_app）。
-target_link_libraries(paleo_ui INTERFACE paleo_ui_wellsection)
+target_link_libraries(paleo_ui PUBLIC paleo_ui_wellsection)
 
+# ---- 静态库符号环：paleo_ui_wellsection ⇄ paleo_ui（壳侧粘合）----
 # Icons/Notify/PatternCatalog/Theme 已迁公共子库（E8-0b + C2a-theme）：C3/E8-2 只链
+# paleo_ui_wellsection 即可经 PUBLIC 传递解析。此处 RESCAN 覆盖「paleo_ui 主窗/agent
 # 适配器/页壳 ⇄ wellsection 符号」的剩余静态环。不写
 # target_link_libraries(paleo_ui_wellsection ... paleo_ui)，CMake 目标图无环。
 # 只挂在 paleo_ui 上；挂到子库会触发「SOURCES 依赖自身」。
-
-
+# MSVC / 部分生成器不支持 LINK_GROUP:RESCAN：CMake 会在 Generate 阶段硬失败，
+# 而非“退化为普通罗列”。仅在探测到支持时挂接；MSVC 靠已有 PUBLIC 子库边 +
+# 链接器多遍扫描习惯覆盖剩余静态环（与 Linux ld.bfd RESCAN 同目的）。
+if(CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
+  set_property(TARGET paleo_ui APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+    "$<LINK_GROUP:RESCAN,$<TARGET_FILE:paleo_ui>,$<TARGET_FILE:paleo_ui_wellsection>>")
+endif()

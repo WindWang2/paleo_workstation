@@ -7,7 +7,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QUuid>
-#include "services/jobrunner.h"
 
 namespace paleo::document {
 SourceCommandResult DocumentSession::startInspection(const SourceCommand &command) {

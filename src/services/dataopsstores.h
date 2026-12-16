@@ -19,7 +19,7 @@
 #include <QVariantMap>
 #include <QVector>
 
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "jsonsidecar.h"
 
 namespace paleo::dataops

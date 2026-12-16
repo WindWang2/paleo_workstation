@@ -7,7 +7,7 @@
 #include "../src/services/paleotaskservice.h"
 #include "../src/ui/dialogs/dataserviceimportwizard.h"
 #include "../src/ui/dialogs/importsourcedialog.h"
-#include "../src/ui/paleomainwindow_fwd.h"
+#include "../src/ui/paleomainwindow.h"
 #include "../src/ui/pages/mappingworkbenchpage.h"
 #include "../src/workflow/mappingworkbench.h"
 

@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 #include <QAbstractListModel>
-#include "../../catalog/datacatalog_types.h"
+#include "../../catalog/datacatalog.h"
 
 // All association combos of a given entity type share one value-backed model.
 // The popup paints visible entries; neither rows nor combo population allocate

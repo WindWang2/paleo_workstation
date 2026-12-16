@@ -24,8 +24,6 @@
 #   python-ext           R5 现有合法 Python 扩展（pythonenv / scriptrunner /
 #                        pythonrepl / 控制台面板）的源文件、extra 挂点登记
 #                        或测试注册失踪——防以「删模块」方式假纯化；源码
-#                        现挂 cmake/extra-agent-python.cmake（pythonruntime
-#                        子库），测试仍在 extra-python-scripting / mamcl；
 #                        闸门解释器发现（find_program(PALEO_PYTHON3)）同理。
 #   superbuild-bindings  R6 vendor/superbuild 的 QGIS 构建失去
 #                        WITH_BINDINGS=OFF——PyQGIS 运行时不得经 superbuild
@@ -65,14 +63,12 @@ set(_cpp_ml_protected_files
     "src/ui/python/pythonreplpanel.cpp")
 set(_cpp_ml_protected_markers
     "CMakeLists.txt:extra-python-scripting.cmake"
-    "CMakeLists.txt:extra-agent-python.cmake"
-    # P4b/modularization: sources now in paleo_services_pythonruntime
-    "cmake/extra-agent-python.cmake:src/services/scriptrunner.cpp"
-    "cmake/extra-agent-python.cmake:src/services/pythonrepl.cpp"
-    "cmake/extra-agent-python.cmake:src/services/pythonenv.cpp"
+    "cmake/extra-python-scripting.cmake:src/services/scriptrunner.cpp"
+    "cmake/extra-python-scripting.cmake:src/services/pythonrepl.cpp"
     "cmake/extra-python-scripting.cmake:add_paleo_test(tst_scriptrunner"
     "cmake/extra-python-scripting.cmake:add_paleo_test(tst_pythonrepl"
     "cmake/extra-python-scripting.cmake:add_paleo_test(tst_pythonconsole"
+    "cmake/extra-mamcl.cmake:src/services/pythonenv.cpp"
     "cmake/extra-mamcl.cmake:add_paleo_test(tst_pythonenv"
     "cmake/paleo-test-infra.cmake:find_program(PALEO_PYTHON3")
 
@@ -283,9 +279,7 @@ if(CPP_MAINLINE_SELFTEST)
     file(WRITE "${root}/CMakeLists.txt"
 "# fixture root\ninclude(cmake/paleo-modules-data.cmake)\n\
 include(cmake/paleo-modules-ui.cmake)\n\
-set(_paleo_extra_manifest cmake/extra-python-scripting.cmake)\n\
-# marker: extra-python-scripting.cmake\n\
-# marker: extra-agent-python.cmake\n")
+set(_paleo_extra_manifest cmake/extra-python-scripting.cmake)\n")
     file(WRITE "${root}/cmake/paleo-modules-data.cmake"
 "add_library(paleo_domain STATIC src/d.cpp)\n\
 add_library(paleo_algorithms STATIC src/a.cpp)\n\
@@ -302,18 +296,15 @@ add_library(paleo_app STATIC src/app/main.cpp)\n")
 "add_executable(paleo src/app/main.cpp)\n")
     file(WRITE "${root}/cmake/paleo-test-infra.cmake"
 "find_program(PALEO_PYTHON3 NAMES python3 python)\n")
-    file(WRITE "${root}/cmake/extra-agent-python.cmake"
-"target_sources(paleo_services_pythonruntime PRIVATE\n\
-  src/services/pythonenv.cpp\n\
-  src/services/pythonrepl.cpp\n\
-  src/services/scriptrunner.cpp)\n")
     file(WRITE "${root}/cmake/extra-python-scripting.cmake"
-"add_paleo_test(tst_scriptrunner)\n\
+"target_sources(paleo_services PRIVATE src/services/scriptrunner.cpp src/services/pythonrepl.cpp)\n\
+add_paleo_test(tst_scriptrunner)\n\
 add_paleo_test(tst_scriptprotocol)\n\
 add_paleo_test(tst_pythonrepl)\n\
 add_paleo_test(tst_pythonconsole)\n")
     file(WRITE "${root}/cmake/extra-mamcl.cmake"
-"add_paleo_test(tst_pythonenv)\n")
+"target_sources(paleo_services PRIVATE src/services/pythonenv.cpp)\n\
+add_paleo_test(tst_pythonenv)\n")
     file(WRITE "${root}/cmake/extra-install.cmake"
 "install(TARGETS paleo RUNTIME DESTINATION bin)\n")
     file(WRITE "${root}/vendor/superbuild/CMakeLists.txt"

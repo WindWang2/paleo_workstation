@@ -1,7 +1,7 @@
 // 层：功能
 #include "services/petrophyscomputeservice.h"
 #include "services/paleotaskservice.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include <QElapsedTimer>
 #include <QPointer>
 

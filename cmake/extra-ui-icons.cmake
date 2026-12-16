@@ -26,4 +26,4 @@ target_link_libraries(paleo_ui_icons
     paleo_qgis_iface
 )
 
-target_link_libraries(paleo_ui INTERFACE paleo_ui_icons)
+target_link_libraries(paleo_ui PUBLIC paleo_ui_icons)

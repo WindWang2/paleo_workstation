@@ -24,7 +24,7 @@
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprocessingservice.h"
 #include "../qgis/qgisstyleservice.h" // applyFaciesBoundaryStyle
-#include "../services/jobrunner_types.h"
+#include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
 #include "../services/singlefactordef.h"
 #include "boundarysemantics.h" // 相界地质语义类型词表

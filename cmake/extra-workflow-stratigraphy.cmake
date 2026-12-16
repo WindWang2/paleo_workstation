@@ -58,4 +58,4 @@ target_link_libraries(paleo_workflow_stratigraphy
 )
 
 # 生产切分：主库 PUBLIC 链子库，经 paleo_ui → paleo_app 进入应用链接闭包。
-target_link_libraries(paleo_workflow INTERFACE paleo_workflow_stratigraphy)
+target_link_libraries(paleo_workflow PUBLIC paleo_workflow_stratigraphy)

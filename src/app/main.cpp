@@ -22,7 +22,7 @@
 #include "../workflow/wellfaciesworkflow.h"
 #include "../workflow/stratigraphyworkflow.h"
 #include "../ui/subintervalselectorbar.h"
-#include "../workflow/workflows_api.h"
+#include "../workflow/workflows.h"
 #include "../linkage/selectioncontext.h"
 #include "../ui/wellcomposite/wellcompositepanel.h"
 #include "../ui/python/pythonconsolepanel.h" // 方向68：脚本面 importRequested 接线

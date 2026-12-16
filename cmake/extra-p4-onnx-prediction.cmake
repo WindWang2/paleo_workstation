@@ -8,7 +8,7 @@
 if(TARGET paleo_ai_onnx)
   target_sources(paleo_ai_onnx PRIVATE src/ai/onnxruntimeprobe.cpp)
 endif()
-# P3f：mapping 编排已迁 paleo_workflow_mapping
+target_sources(paleo_workflow PRIVATE src/workflow/predictionpublication.cpp)
 add_paleo_test(tst_p4_onnx_prediction LIBS paleo_workflow Paleo::paleo_data_service)
 if(PALEO_HAVE_ORT)
   # 与 paleo-tests.cmake 的 onnx 族同口径：受控 ORT 运行库前置进

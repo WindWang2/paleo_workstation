@@ -13,11 +13,11 @@
 add_library(paleo_services_toolresults STATIC src/services/toolresultprotocol.cpp)
 target_link_libraries(paleo_services_toolresults PUBLIC Qt6::Core)
 target_include_directories(paleo_services_toolresults PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_services INTERFACE paleo_services_toolresults)
+target_link_libraries(paleo_services PUBLIC paleo_services_toolresults)
 add_library(paleo_workflow_results STATIC
   src/workflow/chatresultstore.cpp src/workflow/chatresultstore_pages.cpp)
 target_link_libraries(paleo_workflow_results PUBLIC paleo_services_toolresults)
-target_link_libraries(paleo_workflow INTERFACE paleo_workflow_results)
+target_link_libraries(paleo_workflow PUBLIC paleo_workflow_results)
 target_sources(paleo_ai PRIVATE
   src/ai/remotepredictrouter.cpp
   src/ai/remotepredictconfig.cpp
@@ -44,10 +44,24 @@ add_library(paleo_services_query STATIC
   src/services/projectquery_lineage.cpp
 )
 target_link_libraries(paleo_services_query PUBLIC paleo_store Paleo::paleo_data_service Qt6::Core Qt6::Sql)
-target_link_libraries(paleo_services INTERFACE paleo_services_query)
+target_link_libraries(paleo_services PUBLIC paleo_services_query)
 
 # 编排面（功能层）：会话 + 客户端 + 工具分发/执行回路的对外那一层。
-# P3h：ops 源已迁 paleo_workflow_ops
+target_sources(paleo_workflow PRIVATE
+  src/workflow/aichatcontroller.cpp
+  src/workflow/aichatcontroller_import.cpp
+  src/workflow/aichatcontroller_pythonenvironment.cpp
+  src/workflow/aichattoolrunner.cpp
+  src/workflow/aichattoolrunner_results.cpp
+  src/workflow/aichatcontroller_toolloop.cpp
+  src/workflow/aichattoolrunner_readiness.cpp
+  src/workflow/aichattoolrunner_operations.cpp
+  src/workflow/tileoperationservice.cpp
+  src/workflow/tileoperationservice_prepare.cpp
+  src/workflow/aichattoolrunner_query.cpp
+  src/workflow/aichattoolrunner_models.cpp
+  src/workflow/capabilitytaskrunner.cpp
+)
 
 # 装配根：远端预测装配（唯一的装配入口，产品与测试同源）。
 target_sources(paleo_app PRIVATE src/app/aiwiring.cpp src/app/capabilityhostwiring.cpp src/app/wellproviderwiring.cpp)
@@ -55,7 +69,7 @@ add_library(paleo_app_agentproviders STATIC src/app/agentproviderwiring.cpp)
 target_include_directories(paleo_app_agentproviders PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_app_agentproviders PUBLIC paleo_workflow Paleo::paleo_data_service)
 target_link_libraries(paleo_app PUBLIC paleo_app_agentproviders)
-target_sources(paleo_services_core PRIVATE src/services/trackinginput.cpp)
+target_sources(paleo_services PRIVATE src/services/trackinginput.cpp)
 add_library(paleo_workflow_tile STATIC src/workflow/tileoperation.cpp src/workflow/tileoperation_compute.cpp)
 target_include_directories(paleo_workflow_tile PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_workflow_tile PUBLIC paleo_services)
@@ -64,12 +78,20 @@ if(PALEO_HAVE_ORT)
 else()
   target_link_libraries(paleo_workflow_tile PUBLIC paleo_ai)
 endif()
-target_link_libraries(paleo_workflow INTERFACE paleo_workflow_tile)
+target_link_libraries(paleo_workflow PUBLIC paleo_workflow_tile)
 add_paleo_test(tst_tracking_input LIBS paleo_app_agentproviders paleo_workflow Paleo::paleo_data_service)
 
 # 视图层：助手 dock + 配置对话框（方向62）+ 工具结果结构化视图（方向93）。
-target_sources(paleo_ui_shell PRIVATE
+target_sources(paleo_ui PRIVATE
+  src/ui/ai/aiassistdock.cpp
+  src/ui/ai/aiassistdock_layout.cpp
+  src/ui/ai/aiassistdock_transcript.cpp
+  src/ui/ai/aiassistdock_import.cpp
   src/ui/paleomainwindow_agentimport.cpp
+  src/ui/ai/llmconfigdialog.cpp
+  src/ui/ai/aiconfigurationwiring.cpp
+  src/ui/ai/pythonenvironmentdialog.cpp
+  src/ui/ai/aitoolresultview.cpp
 )
 
 # ---- 测试 ----

@@ -10,8 +10,13 @@ target_sources(paleo_algorithms PRIVATE
 
 target_sources(paleo_io PRIVATE
   src/io/faciescoveragereader.cpp)
-# P3h：ops 源已迁 paleo_workflow_ops
-# P4c：源已迁出 paleo_ui
+
+target_sources(paleo_workflow PRIVATE
+  src/workflow/evolutionworkflow.cpp)
+
+target_sources(paleo_ui PRIVATE
+  src/ui/evolution/evolutionplayerpanel.cpp)
+
 # extra-evolution.cmake 的 include 点在 add_paleo_test 定义之后（根
 # CMakeLists 模块表区），测试可直接注册。
 add_paleo_test(tst_evolution_workflow LIBS paleo_workflow paleo_io)

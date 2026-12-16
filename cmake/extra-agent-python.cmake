@@ -23,7 +23,7 @@ install(TARGETS paleo_python_environment RUNTIME DESTINATION ${CMAKE_INSTALL_BIN
   COMPONENT AgentPythonDeployment EXCLUDE_FROM_ALL)
 target_sources(paleo_services_pythonruntime PRIVATE src/services/pythoninputbundle.cpp src/services/pythonprocess.cpp
   src/services/pythonsandbox_windows.cpp)
-target_sources(paleo_services_pythonruntime PRIVATE src/services/pythoncapabilityspec.cpp)
+target_sources(paleo_services PRIVATE src/services/pythoncapabilityspec.cpp)
 if(WIN32)
   target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonprocess_windows.cpp
     src/services/pythonprocess_windows_job.cpp src/services/pythonprocess_windows_launch.cpp
@@ -40,39 +40,6 @@ endif()
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR Qt6_VERSION VERSION_LESS "6.7")
   target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonsandbox_linux_unsupported.cpp)
 endif()
-
-# P4b：巨库吸干
-target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythonenv.cpp
-  src/services/pythonrepl.cpp
-  src/services/scriptprocessscope.cpp
-  src/services/scriptprotocol.cpp
-  src/services/scriptrunner.cpp
-)
-target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythonenv.h
-  src/services/pythonrepl.h
-  src/services/scriptprocessscope.h
-  src/services/scriptprotocol.h
-  src/services/scriptrunner.h
-)
-
-# P4c：巨库吸干
-target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythonanalysiscapabilityspec.cpp
-  src/services/pythongeneratedoutputspec.cpp
-  src/services/pythongeneratedspec.cpp
-  src/services/pythonnumerictablespec.cpp
-  src/services/pythontableoutputspec.cpp
-)
-target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythonanalysiscapabilityspec.h
-  src/services/pythoncapabilityspec.h
-  src/services/pythongeneratedoutputspec.h
-  src/services/pythongeneratedspec.h
-  src/services/pythonnumerictablespec.h
-  src/services/pythontableoutputspec.h
-)
 target_include_directories(paleo_services_pythonruntime PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(paleo_services_pythonruntime PUBLIC Qt6::Core)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonruntime.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
@@ -85,10 +52,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/well_quality.py"
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/attribute_correlation.py")
-target_link_libraries(paleo_services INTERFACE paleo_services_pythonruntime)
-# P3g：python workflow 源已迁 paleo_workflow_python
-# P3g：python workflow 源已迁 paleo_workflow_python
-# P3g：python workflow 源已迁 paleo_workflow_python
+target_link_libraries(paleo_services PUBLIC paleo_services_pythonruntime)
+target_sources(paleo_workflow PRIVATE src/workflow/aichattoolrunner_python.cpp src/workflow/pythonenvironmentoperation.cpp)
+target_sources(paleo_workflow PRIVATE src/workflow/pythonenvironmentcontroller.cpp src/workflow/pythonenvironmentdiagnostics.cpp)
+target_sources(paleo_workflow PRIVATE src/workflow/capabilityoperationeffects.cpp
+  src/workflow/pythonscriptoperation.cpp src/workflow/pythonscriptworker.cpp)
 add_paleo_test(tst_pythonruntime LIBS paleo_services_pythonruntime)
 add_paleo_test(tst_pythondelivery LIBS paleo_services_pythonruntime)
 target_compile_definitions(tst_pythondelivery PRIVATE PALEO_DELIVERY_SOURCE_ROOT="${CMAKE_SOURCE_DIR}")

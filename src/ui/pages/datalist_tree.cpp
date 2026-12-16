@@ -5,7 +5,7 @@
 #include "datalistops.h"
 #include "../paleotheme.h"
 #include "../paleoicons.h"
-#include "../../catalog/datacatalog_api.h"
+#include "../../catalog/datacatalog.h"
 #include "../../catalog/catalogroles.h"
 #include "../../catalog/realizationset.h"
 #include "../../services/previewdoc.h"

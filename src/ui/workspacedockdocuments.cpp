@@ -1,7 +1,7 @@
 // 层：视图
 #include "workspacedockdocuments.h"
 
-#include "paleomainwindow_fwd.h"
+#include "paleomainwindow.h"
 #include "workspacefocus.h"
 #include <QAction>
 #include <QApplication>

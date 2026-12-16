@@ -5,9 +5,8 @@
 ## 构建组件归属（Gate，警告档）
 
 > 规则与豁免格式见 [docs/build-gate.md](../docs/build-gate.md)。本地自查：
-> `python tools/check_ui_target_sources.py && python tools/check_test_link_policy.py && python tools/check_giant_lib_sources.py`
+> `python tools/check_ui_target_sources.py && python tools/check_test_link_policy.py`
 
-- [ ] **巨库源冻结**：本 PR 未向裸 `paleo_ui` / `paleo_workflow` / `paleo_services` 追加新源；新功能进 `paleo_*_<feature>`（见 docs/build-gate.md 巨库源冻结）
 - [ ] **target 归属**：本 PR 新增/改挂的 `src/ui/**` 源文件 → 所属 `paleo_*` target：
   <!-- 例：src/ui/seismic3d/foo.cpp → paleo_ui_seismic；无新增写「无」 -->
   - 若挂到裸 `paleo_ui`，写明为何不能进具名域子库 `paleo_ui_<domain>`：

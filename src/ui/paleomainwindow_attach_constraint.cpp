@@ -17,7 +17,7 @@
 #include "../workflow/mappingworkbench.h"
 #include "pages/mappingworkbenchpage.h"
 #include "../services/paleotaskservice.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../catalog/realizationset.h"
 #include "../workflow/realizationworkflow.h"
 #include "realization/realizationpanel.h"

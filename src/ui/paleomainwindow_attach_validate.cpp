@@ -5,7 +5,7 @@
 
 #include "../qgis/qgiscanvascontroller.h"
 #include "../linkage/threewaylocator.h"
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "wellsection/wellsectionpanel.h"
 #include "datapreview/datapreviewtabs.h"
 #include "pages/pagepanels.h"

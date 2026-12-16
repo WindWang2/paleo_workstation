@@ -1,7 +1,7 @@
 // 层：功能
 // ai/chat/petrophystools.cpp — 见 petrophystools.h。
 #include "petrophystools.h"
-#include "../../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include "domaintools.h"
 #include "io/areamodel.h"
 #include "services/petrophysatomcontract.h"

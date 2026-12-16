@@ -7,7 +7,7 @@
 #include "capabilityrecovery_internal.h"
 #include "services/capabilityseismicinput.h"
 #include "io/sourcefingerprint.h"
-#include "../catalog/datacatalog_api.h"
+#include "catalog/datacatalog.h"
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>

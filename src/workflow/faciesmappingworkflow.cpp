@@ -12,7 +12,7 @@
 #include "algorithmpublish.h"
 #include "workflows_internal.h"
 
-#include "../catalog/datacatalog_api.h"
+#include "../catalog/datacatalog.h"
 #include "../metadata/constraintstore.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/wellattributestore.h"

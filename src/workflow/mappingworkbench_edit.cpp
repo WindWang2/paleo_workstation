@@ -27,7 +27,7 @@
 #include "../qgis/qgisstyleservice.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
-#include "../services/jobrunner_types.h"
+#include "../services/jobrunner.h"
 #include "assetops.h"
 #include "derivedassets.h"
 #include "evidencerecord.h"

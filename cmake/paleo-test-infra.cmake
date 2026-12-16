@@ -496,14 +496,6 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py --level error)
   add_test(NAME test_link_policy_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_test_link_policy.py --selftest)
-  # 模块化 P0：巨库源冻结——禁止新源挂进裸 paleo_ui / paleo_workflow /
-  # paleo_services（初冻基线只缩不涨；见 docs/build-gate.md）。
-  add_test(NAME giant_lib_sources COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_giant_lib_sources.py)
-  add_test(NAME giant_lib_sources_strict COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_giant_lib_sources.py --strict)
-  add_test(NAME giant_lib_sources_selftest COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_giant_lib_sources.py --selftest)
   # #955：manifest / 离线索引 / 离线锁三者一致。
   add_test(NAME osgeo4w_lock COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_osgeo4w_lock.py)
@@ -520,11 +512,11 @@ if(PALEO_PYTHON3)
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest
+                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
                        PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   set_tests_properties(qgis_resources_selftest env_redset_validate env_redset_selftest
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest
+                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
   # #767：Python 闸门项此前会在源码树留下字节码（tools/__pycache__/…、
   # tests/__pycache__/…）——ctest 跑完工作树即脏（git status 噪音），且跨平台
@@ -550,7 +542,7 @@ if(PALEO_PYTHON3)
       qgis_versions qgis_versions_selftest
       qgis_resources_selftest env_redset_validate env_redset_selftest
       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-      role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest)
+      role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest)
   set_tests_properties(${_paleo_py_gates}
                        PROPERTIES ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
 endif()

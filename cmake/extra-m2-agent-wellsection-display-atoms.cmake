@@ -5,10 +5,16 @@
 # contract paleo.wellsection-display.v1）。
 target_sources(paleo_ai PRIVATE
   src/ai/chat/wellsectiondisplaytools.cpp)
-# P3e：capability 源已迁 paleo_workflow_capability
+target_sources(paleo_workflow PRIVATE
+  src/workflow/agentwellsectiondisplay.cpp
+  src/workflow/aichattoolrunner_wellsectiondisplay.cpp)
 # E8-1：wellsection_agentdisplay* → paleo_ui_wellsection（cmake/extra-ui-wellsection.cmake）；
 # adapter / 主窗粘合仍留 paleo_ui（与 C2a seismic Agent 适配器留壳同理）。
-# P2g：wellsection UI 残留已迁 paleo_ui_wellsection
+target_sources(paleo_ui PRIVATE
+  src/ui/agentwellsectiondisplayadapter.h
+  src/ui/agentwellsectiondisplayadapter.cpp
+  src/ui/agentwellsectiondisplayadapter_ops.cpp
+  src/ui/paleomainwindow_agent_wellsectiondisplay.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentwellsectiondisplaywiring.cpp)
 

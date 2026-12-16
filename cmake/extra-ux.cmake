@@ -1,7 +1,8 @@
 # wave/ux-polish — UX 方向新源文件/测试/翻译挂点（CMakeLists 模块表禁改，见
 # CMakeLists.txt「并行开发挂点」注释）。
-# P4：mapping/workbench 源已迁 paleo_ui_mapping
-  # 共享空态卡片（T31 收敛，layertreepanel 迁移见 docs/progress/ux.md seam 表）
+target_sources(paleo_ui PRIVATE
+  src/ui/paleodockmanager.cpp
+  src/ui/paleoemptystate.cpp # 共享空态卡片（T31 收敛，layertreepanel 迁移见 docs/progress/ux.md seam 表）
 )
 
 # ---- i18n（可选，缺组件不断构建）----

@@ -1,7 +1,7 @@
 // 层：视图
 #pragma once
 
-#include "../catalog/datacatalog_types.h"
+#include "../catalog/datacatalog.h"
 
 namespace paleo::ui_detail {
 inline QString mapOutputTitle(const CatalogVersion &version)

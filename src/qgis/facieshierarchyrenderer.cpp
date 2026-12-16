@@ -1,10 +1,6 @@
 // 层：QGIS 封装
 #include "facieshierarchyrenderer.h"
-#include <QString>
-class QgsVectorLayer;
-// P7：不拉齐 faciespartitioneditor.h，避免 paleo_qgis_map 编译期依赖 edit。
-// validate 符号由 paleo_qgis_edit 提供，经 INTERFACE paleo_qgis 聚合解析。
-namespace FaciesPartitionEditor { bool validate(QgsVectorLayer *v, QString *error); }
+#include "faciespartitioneditor.h"
 #include "../domain/faciestaxonomy.h"
 #include "faciesmaplegend.h"
 #include "../domain/facieshierarchy.h"

@@ -1,5 +1,7 @@
 // 层：数据
 #include "areawellprojection.h"
+
+#include "datacatalog_write.h"
 #include "wellavailability.h"
 #include <paleo_data/service.h>
 #include <QDateTime>

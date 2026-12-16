@@ -5,7 +5,7 @@
 #include "../domain/faciestaxonomy.h"
 #include "../domain/facieshierarchy.h"
 #include "../domain/singlefactorrequest.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../services/commandspec.h"
 #include "pages/mappingbasemapselector.h"
 #include "../domain/seismicclusterproduct.h"

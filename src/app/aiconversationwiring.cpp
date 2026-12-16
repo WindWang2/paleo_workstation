@@ -2,7 +2,7 @@
 #include "aiconversationwiring.h"
 #include "aiplanwiring.h"
 #include "../ui/ai/aiassistdock.h"
-#include "../ui/paleomainwindow.h"
+#include "../ui/paleomainwindow_fwd.h"
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/aioperationpresentation.h"
 #include "../workflow/capabilityhost.h"

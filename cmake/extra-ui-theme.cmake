@@ -28,4 +28,4 @@ target_link_libraries(paleo_ui_theme
 )
 
 # 生产闭包：壳侧 paleo_ui 与地震子库都 PUBLIC 链 Theme。
-target_link_libraries(paleo_ui PUBLIC paleo_ui_theme)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_theme)

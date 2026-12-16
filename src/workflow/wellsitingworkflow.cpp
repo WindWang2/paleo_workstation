@@ -6,7 +6,7 @@
 #include "../algorithms/wellsiting/wellsiting.h"
 #include "workflowerrors_internal.h" // raiseToErrorHub：#556 吞错路径收口
 
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_write.h"
 #include "../domain/wellsitingplan.h"
 #include "../io/wellsitinglayerstore.h"
 #include "../metadata/paleoprojectstore.h"

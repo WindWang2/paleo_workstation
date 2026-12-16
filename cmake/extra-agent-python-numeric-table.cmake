@@ -6,8 +6,8 @@ target_sources(paleo_services_pythonanalysis PRIVATE
   src/services/pythonnumerictablequery.cpp src/services/pythontableoutputschema.cpp)
 target_sources(paleo_services_query PRIVATE src/services/projectquery_numeric_table.cpp)
 target_link_libraries(paleo_services_query PUBLIC paleo_services_pythonanalysis)
-target_sources(paleo_services PRIVATE src/services/pythonnumerictablespec.cpp src/services/pythontableoutputspec.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/pythonnumerictableoperation.cpp src/workflow/pythonnumerictableenvironment.cpp src/workflow/pythontableoutputoperation.cpp)
+target_sources(paleo_services_core PRIVATE )
+# P3g：python workflow 源已迁 paleo_workflow_python
 target_sources(paleo_app_agentproviders PRIVATE src/app/pythoninputbinding_internal.cpp src/app/pythonnumerictablewiring.cpp)
 add_paleo_test(tst_pythonnumerictable LIBS paleo_services_pythonanalysis)
 add_paleo_test(tst_pythonnumerictablewiring LIBS paleo_app_agentproviders)

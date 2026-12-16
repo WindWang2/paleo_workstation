@@ -3,21 +3,12 @@
 # view_set_camera / view_set_render / view_set_transfer / view_set_overlays /
 # view_clear_overrides（Read|Presentation），contract paleo.seismic3d-display.v1。
 # 专属源文件与测试在此登记；共享接缝仅根 manifest 一行及既有 Runner/主窗装配。
-target_sources(paleo_services PRIVATE
-  src/services/agentseismic3ddisplaycontract.cpp
-  src/services/agentseismic3ddisplaycontract.h
-  src/services/agentseismic3ddisplayaccess.h)
+# P4b：runtime 源已迁 paleo_services_runtime
 target_sources(paleo_ai PRIVATE
   src/ai/chat/seismic3ddisplaytools.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/agentseismic3ddisplay.cpp
-  src/workflow/aichattoolrunner_seismic3ddisplay.cpp)
+# P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # C2a：seismic3d*agent* → paleo_ui_seismic；adapter/主窗粘合留 paleo_ui
-target_sources(paleo_ui PRIVATE
-  src/ui/agentseismic3ddisplayadapter.h
-  src/ui/agentseismic3ddisplayadapter.cpp
-  src/ui/agentseismic3ddisplayadapter_apply.cpp
-  src/ui/paleomainwindow_agent_seismic3ddisplay.cpp)
+# P2f：seismic UI 残留已迁 paleo_ui_seismic
 target_sources(paleo_app PRIVATE
   src/app/agentseismic3ddisplaywiring.cpp)
 

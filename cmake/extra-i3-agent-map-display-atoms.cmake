@@ -2,10 +2,8 @@
 # 新增源码经 target_sources 挂入分层库（不动共享清单）；测试用最小链接集。
 target_sources(paleo_ai PRIVATE
   src/ai/chat/mapdisplaytools.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/agentmapdisplay.cpp
-  src/workflow/aichattoolrunner_display.cpp)
-target_sources(paleo_qgis PRIVATE
+# P3e：capability 源已迁 paleo_workflow_capability
+target_sources(paleo_qgis_map PRIVATE
   src/qgis/agentmapdisplayadapter.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentmapdisplaywiring.cpp)

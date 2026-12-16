@@ -1,7 +1,7 @@
 // 层：功能
 #include "agentnavigation.h"
 #include "../ai/chat/navigationtools.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 
 #include <QJsonArray>
 #include <QTimer>

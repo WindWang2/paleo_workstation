@@ -6,7 +6,7 @@
 #include "capabilitygateway.h"
 #include "capabilityhost.h"
 #include "capabilityrecovery.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "services/synthetictracecontract.h"
 #include "services/synthetictraceinputs.h"

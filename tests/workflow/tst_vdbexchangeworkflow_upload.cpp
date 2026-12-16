@@ -1,6 +1,7 @@
 // 层：测试壳
 // PR-D Task 2：上传编排。假平台是测试自己派生的子类：不连模拟器，作业在调用线程同步跑。
-#include "vdbexchangeworkflow_testfixture.h"
+#include "../vdbexchangeworkflow_testfixture.h"
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/metadata/paleoprojectfile.h"
 #include "../src/services/welllogset.h"
@@ -1096,5 +1097,5 @@ void TestVdbExchangeWorkflowUpload::videoParityPrepareAllPreviewUploadsAndMetada
   QCOMPARE(h.workflow.submitted.at(1).crs, QString());
 }
 
-QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)
+PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowUpload)
 #include "tst_vdbexchangeworkflow_upload.moc"

@@ -82,11 +82,25 @@ target_link_libraries(paleo_workflow_vdb
     paleo_workflow
     paleo_store
     paleo_services)
-add_paleo_test(tst_vdbexchangeworkflow LIBS paleo_workflow_vdb paleo_workflow)
-add_paleo_test(tst_vdbexchangeworkflow_catalog LIBS paleo_workflow_vdb paleo_workflow)
-add_paleo_test(tst_vdbexchangeworkflow_lifecycle LIBS paleo_workflow_vdb paleo_workflow)
+# #980 第二十三批：4 个 VDB exchange workflow QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_workflow_vdb/paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；
+# helper 均在 anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_vdbexchangeworkflow_batch
+  MODULE workflow_vdb
+  LIBS paleo_workflow_vdb paleo_workflow
+  TESTS
+    tst_vdbexchangeworkflow
+    tst_vdbexchangeworkflow_catalog
+    tst_vdbexchangeworkflow_lifecycle
+    tst_vdbexchangeworkflow_upload
+  SOURCES
+    tests/workflow/tst_vdbexchangeworkflow.cpp
+    tests/workflow/tst_vdbexchangeworkflow_catalog.cpp
+    tests/workflow/tst_vdbexchangeworkflow_lifecycle.cpp
+    tests/workflow/tst_vdbexchangeworkflow_upload.cpp)
 # PR-D Task 2：上传编排。假平台放在测试自己派生的子类里，所以单独一个测试文件，不撑大下载那份。
-add_paleo_test(tst_vdbexchangeworkflow_upload LIBS paleo_workflow_vdb paleo_workflow)
 
 # PR-C Task 5：VDB 视图独立子库；测试只链它，不把主窗 paleo_ui 拉进链接闭包。
 add_library(paleo_ui_vdb STATIC)

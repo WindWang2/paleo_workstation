@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "vdbexchangeworkflow_testfixture.h"
+#include "../vdbexchangeworkflow_testfixture.h"
+#include "../support/paleo_qtest_batch.h"
 #include <QSemaphore>
 
 #include <cmath>
@@ -594,5 +595,5 @@ void TestVdbExchangeWorkflow::downloadProgressAndPreviewDownloads() {
   QVERIFY(files.at(1).content.contains(QStringLiteral("~Version")));
 }
 
-QTEST_GUILESS_MAIN(TestVdbExchangeWorkflow)
+PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflow)
 #include "tst_vdbexchangeworkflow.moc"

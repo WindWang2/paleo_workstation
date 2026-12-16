@@ -56,11 +56,6 @@ class SegyReader
         int ns = 0; // 有效样点数（Corrupt 时 = binNs，供固定步长跳过）
     };
     static TraceNsInfo classifyTraceNs(quint16 rawTraceNs, int binNs);
-    // 二进制头（400 字节）字节序判定：rev2 字节 3297-3300 常量 0x01020304 优先，
-    // 否则按格式码在大/小端下哪个合法判定。默认大端。
-    static bool detectLittleEndian(const unsigned char *bin400);
-    // 支持的样点格式：1 IBM fp32、2 int32、3 int16、5 IEEE fp32、8 int8；其它返回 0。
-    static int sampleBytesForFormat(int formatCode);
     bool littleEndian() const { return m_littleEndian; }
 
     // 索引式打开：只读道头，不读样本。opts 可传进度/取消钩子（D1 异步）。

@@ -91,7 +91,67 @@ add_paleo_test_batch(tst_cache_io_batch
     tests/io/tst_cache_pyramid.cpp
     tests/io/tst_cache_pyramid_perf.cpp
     tests/io/tst_cache_io.cpp)
-add_paleo_test(tst_import_geoaffine LIBS paleo_io_parse) # BIZ-07（方向58）：仿射参数有限性/零缩放闸；#1027 批3 瘦链
+# #980 第二十一批：5 个 io_parse 纯格式/字节边界 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
+# paleo_io_parse 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+# SFPKG/外委读取、workbook edges、welllogtext 与 projectparsers 依赖源树相对
+# 夹具或 compile definitions，不进本批。
+add_paleo_test_batch(tst_io_parse_format_batch
+  MODULE io_parse
+  LIBS paleo_io_parse Qt6::Core
+  TESTS
+    tst_import_geoaffine
+    tst_io_sfpkg_write
+    tst_io_ziparchive_unit
+    tst_boundedread
+    tst_timedeptool
+  SOURCES
+    tests/io/tst_import_geoaffine.cpp
+    tests/io/tst_io_sfpkg_write.cpp
+    tests/io/tst_io_ziparchive_unit.cpp
+    tests/io/tst_boundedread.cpp
+    tests/io/tst_timedeptool.cpp)
+# #980 第二十二/二十四批：14 个 io 核心格式/容器/并发边界 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 10 份
+# paleo_io 静态闭包。合并资格已审计：测试类名唯一；helper 均在 anonymous
+# namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖、
+# compile definitions、perf/RUN_SERIAL 属性或自定义 main。fixture/perf/UI/编排项不进本批。
+add_paleo_test_batch(tst_io_core_batch
+  MODULE io
+  LIBS paleo_io Qt6::Core
+  TESTS
+    tst_io_atomicwrite
+    tst_io_pathsegment
+    tst_io_inflight
+    tst_sattrio
+    tst_projectfile_safety
+    tst_segy_endian
+    tst_io_importrows_derivation
+    tst_snapshot_dedup
+    tst_shacache
+    tst_arearules
+    tst_deviation_import
+    tst_coldstart
+    tst_constraintevidence
+    tst_singlefactor_store
+  SOURCES
+    tests/io/tst_io_atomicwrite.cpp
+    tests/io/tst_io_pathsegment.cpp
+    tests/io/tst_io_inflight.cpp
+    tests/io/tst_sattrio.cpp
+    tests/io/tst_projectfile_safety.cpp
+    tests/io/tst_segy_endian.cpp
+    tests/io/tst_io_importrows_derivation.cpp
+    tests/io/tst_snapshot_dedup.cpp
+    tests/io/tst_shacache.cpp
+    tests/io/tst_arearules.cpp
+    tests/io/tst_deviation_import.cpp
+    tests/io/tst_coldstart.cpp
+    tests/io/tst_constraintevidence.cpp
+    tests/io/tst_singlefactor_store.cpp)
+# tst_import_geoaffine 已并入下方 #980 第二十一批 tst_io_parse_format_batch，保留 ctest 逻辑名不变。
 # RUN_SERIAL：cold<50ms/warm<5ms 墙钟预算在并行 IO 负载下偶发超限——
 # 计时抖动关回串行基线（同 CMakeLists tst_perf 先例）。
 set_tests_properties(tst_cache_las PROPERTIES RUN_SERIAL TRUE)

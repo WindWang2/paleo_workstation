@@ -1,6 +1,7 @@
 # goal/property-modeling：地层格架、井曲线粗化、IDW 充填、属性体工作流
 # goal/prop-model-v2 增量：断块错位（faultoffset）+ 序贯高斯充填（sgsfill，
 # 消费 geostat::sgs3——paleo_algorithms 内部跨子目录链接）。
+# 五个无夹具 stratgrid 纯数值核测试已并入 #980 第十七批 tst_property_algorithms_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratgrid/stratgrid.cpp
   src/algorithms/stratgrid/upscale.cpp
@@ -13,14 +14,9 @@ target_sources(paleo_workflow PRIVATE
 target_sources(paleo_ui PRIVATE
   src/ui/propertymodel/propertymodelpanel.cpp)
 
-add_paleo_test(tst_stratgrid LIBS paleo_algorithms)
 add_paleo_test(tst_upscale LIBS paleo_algorithms paleo_io)
 target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_propfill LIBS paleo_algorithms)
-add_paleo_test(tst_faultoffset LIBS paleo_algorithms)
-add_paleo_test(tst_sgsfill LIBS paleo_algorithms)
-add_paleo_test(tst_objectmodel LIBS paleo_algorithms)
 add_paleo_test(tst_propworkflow LIBS paleo_workflow)
 # paleo_ui_link_reason: 主测 propertymodelpanel；虽用 seismic3d 视口，面板仍在裸 paleo_ui
 add_paleo_test(tst_propmodelpanel LIBS paleo_ui)

@@ -21,6 +21,7 @@
 #include "onnxwiring.h"                      // 方向83：ONNX 模型注册表装配
 #include <QFile>
 #include <QTimer>
+#include <QStandardPaths>
 
 #include "../ai/onnxpredictionservice.h" // ORT-free header; instantiation is PALEO_HAVE_ORT-guarded
 #if PALEO_HAVE_ORT
@@ -42,6 +43,8 @@
 #include "../services/petrophyscomputeservice.h" // #973：测井计算批任务服务（组装根持有）
 #include "../services/scriptrunner.h"  // 方向68：Python 脚本运行服务
 #include "../services/pythonrepl.h"    // 方向68：REPL 会话桥（实验性）
+#include "../services/pythonenv.h" // #973 MAMCL 批：外部 Python 环境底座（组装根持有）
+#include "../workflow/mamcltool.h" // #973 MAMCL 批：MAMCL 外部程序编排（组装根持有）
 #include "../workflow/pythonconsolecontroller.h" // 方向68：脚本面编排
 #include "../services/startuptrace.h" // goal/perf-systematize 簇1：启动分段打点
 #include "../services/crashreport.h" // wave4：projectOpened → 报告头工程路径
@@ -368,20 +371,17 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
         m_mappingWorkbench->setLlmConfig(llm);
     });
   }
-  // 方向68：Python 脚本面三件。脚本执行恒为显式用户动作（控制台面板
-  // 触发）；无沙箱，脚本安全性用户自担（面板提示 +
-  // tools/reference/scripts/README.md 同步声明）。
+  // 方向68：Python 脚本面三件；脚本执行恒为显式用户动作，无沙箱，安全性用户自担。
   m_scriptRunner = new ScriptRunnerService(this); m_pythonRepl = new PythonReplSession(this);
   m_pythonConsole = new PythonConsoleController(m_scriptRunner, m_pythonRepl, this);
-  m_compositionWf = new CompositionWorkflow(m_procSvc, m_layerSvc, this);
+  m_pythonEnvSvc = new PythonEnvService(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QStringLiteral("/external/mamcl"), this);
+  m_mamclTool = new MamclTool(m_pythonEnvSvc, this); m_compositionWf = new CompositionWorkflow(m_procSvc, m_layerSvc, this);
   m_compositionWf->setTaskService(m_taskSvc); // facies-ux 1：相多边形转换进任务中心
   m_validationWf = new ValidationWorkflow(m_layerSvc, m_store, this);
   m_validationWf->setTaskService(m_taskSvc); m_griddingWf = new SurfaceGriddingWorkflow(m_layerSvc, this); // #973 批2 共享编排
   m_registrationWf = new RegistrationWorkflow(m_import, m_layerSvc, this); // #973 批3：临时配准编排归组装根
   m_realizationWf = new RealizationWorkflow(this); m_realizationWf->setTaskService(m_taskSvc); // #973 批4：集合编排归组装根
-
-  // 方向34：井网辅助编排。约束/断层避让面经 provider 注入（随工程打开
-  // 刷新）；planned 计划井入 catalog（entityType=="planned"）。
+  // 方向34：井网辅助编排；约束/断层避让面经 provider 注入，planned 计划井入 catalog。
   m_wellsitingWf = new WellSitingWorkflow(m_layerSvc, m_store, this); m_wellsitingWf->setTaskService(m_taskSvc); // PW-034
   m_wellsitingWf->setConstraintProvider([this]() -> QList<SitingConstraintGeometry> {
     QList<SitingConstraintGeometry> out;

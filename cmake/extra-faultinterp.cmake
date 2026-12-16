@@ -2,6 +2,7 @@
 # 源文件/测试集中此处（根 CMakeLists 模块表并行方向期禁改；README 惯例）。
 
 # 断层解释域模型（数据层）
+# tst_faultset 已并入 #980 第十三批 tst_domain_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_domain PRIVATE
   src/domain/faultset.cpp)
 
@@ -26,7 +27,6 @@ target_sources(paleo_ui PRIVATE
 # ---- 测试 ----
 
 # 模型：实体/棒/切割 CRUD、命名去重、JSON 往返、同断层多层位切割独立存取
-add_paleo_test(tst_faultset LIBS paleo_domain)
 
 # 存储：project.sqlite 往返、写队列注入、只读拒绝、坏 JSON 拒绝
 # tst_faultsetstore 已并入 #980 第四批 tst_metadata_store_batch

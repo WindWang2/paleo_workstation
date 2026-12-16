@@ -2,6 +2,7 @@
 # SFPKG 写出 / 外委统计与因素候选 / 策略包 UI 接线）。
 # 源文件与测试集中在此（根 CMakeLists 的模块源列表不改，并行分支零冲突）。
 
+# tst_io_sfpkg_write 已并入 #980 第二十一批 tst_io_parse_format_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/geostat/cokriging.cpp)
 
@@ -12,5 +13,4 @@ target_sources(paleo_algorithms PRIVATE
 target_sources(paleo_io_parse PRIVATE
   src/io/sfpkgwriter.h
   src/io/sfpkgwriter.cpp)
-add_paleo_test(tst_io_sfpkg_write LIBS paleo_io_parse)
 add_paleo_test(tst_io_outsource_stats LIBS paleo_io_parse)

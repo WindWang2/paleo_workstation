@@ -2,6 +2,7 @@
 #（algorithms）+ 编排（workflow）+ 面板/图签（ui）。源文件与测试集中在此，
 # 根 CMakeLists 只登记本文件，不改模块源列表。
 
+# tst_ensemblestats 已并入 #980 第二十批 tst_analysis_algorithms_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_store PRIVATE src/catalog/realizationset.cpp)
 target_sources(paleo_algorithms PRIVATE src/algorithms/ensemblestats.cpp)
 
@@ -9,7 +10,6 @@ target_sources(paleo_algorithms PRIVATE src/algorithms/ensemblestats.cpp)
 # tst_realizationset 已并入 #980 第四批 tst_metadata_store_batch
 #（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
 # 统计核：合成成员场 → 均值/总体标准差/分位数逐像元收敛；带式与整幅 parity。
-add_paleo_test(tst_ensemblestats LIBS paleo_algorithms)
 
 target_sources(paleo_workflow PRIVATE src/workflow/realizationworkflow.cpp)
 target_sources(paleo_ui PRIVATE src/ui/realization/realizationpanel.cpp)

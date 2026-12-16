@@ -34,13 +34,143 @@ add_paleo_test(tst_officepreview LIBS paleo_ui)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui)
 add_paleo_test(tst_layerservice LIBS paleo_qgis paleo_services) # catalog,metadata,qgis,services(#483 refreshBasemaps ErrorHub 断言)
 add_paleo_test(tst_canvas_tools LIBS paleo_services paleo_qgis) # metadata,qgis,services
-add_paleo_test(tst_domain LIBS paleo_domain)
-add_paleo_test(tst_faciescatalog LIBS paleo_domain) # #409：formationPrediction 统一口径回归
+# #980 第九/十/十二/十三批：23 个 domain 纯记录/数值、证据/相域、地震/井轨迹与断层/单因素契约
+# QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 23 份
+# paleo_domain 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在类内/函数局部；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖；tst_fspath 的唯一夹具经显式 SEGY_FIXTURE_PATH 宏注入并随 runner 转移。
+# 后续 domain 小测试进同一 runner，不再新增独立 runner。
+add_paleo_test_batch(tst_domain_batch
+  MODULE domain
+  LIBS paleo_domain Qt6::Core
+  TESTS
+    tst_domain
+    tst_domain_faciesclassification
+    tst_domain_importrows
+    tst_domain_sectiontrace
+    tst_domain_wellsitingplan
+    tst_faciescatalog
+    tst_faciesconsistency
+    tst_predictionevidence
+    tst_receiptsemantics
+    tst_evidenceconflict
+    tst_interpretationevidence
+    tst_deviation
+    tst_wellref
+    tst_timedepthmodel
+    tst_wellsection
+    tst_sgycoordmapper
+    tst_seismic_core
+    tst_faultset
+    tst_fspath
+    tst_welltracelocate
+    tst_singlefactor_constraintuse
+    tst_singlefactor_contract
+    tst_singlefactor_strategy
+  SOURCES
+    tests/domain/tst_domain.cpp
+    tests/domain/tst_domain_faciesclassification.cpp
+    tests/domain/tst_domain_importrows.cpp
+    tests/domain/tst_domain_sectiontrace.cpp
+    tests/domain/tst_domain_wellsitingplan.cpp
+    tests/domain/tst_faciescatalog.cpp
+    tests/domain/tst_faciesconsistency.cpp
+    tests/domain/tst_predictionevidence.cpp
+    tests/domain/tst_receiptsemantics.cpp
+    tests/domain/tst_evidenceconflict.cpp
+    tests/domain/tst_interpretationevidence.cpp
+    tests/domain/tst_deviation.cpp
+    tests/domain/tst_wellref.cpp
+    tests/domain/tst_timedepthmodel.cpp
+    tests/domain/tst_wellsection.cpp
+    tests/domain/tst_sgycoordmapper.cpp
+    tests/domain/tst_seismic_core.cpp
+    tests/domain/tst_faultset.cpp
+    tests/domain/tst_fspath.cpp
+    tests/domain/tst_welltracelocate.cpp
+    tests/domain/tst_singlefactor_constraintuse.cpp
+    tests/domain/tst_singlefactor_contract.cpp
+    tests/domain/tst_singlefactor_strategy.cpp)
+# tst_fspath 原独立 target 的夹具宏随逻辑测试迁入 runner；对其他 batch 源无行为影响。
+target_compile_definitions(tst_domain_batch PRIVATE
+  SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
 add_paleo_test(tst_algorithm_contract LIBS paleo_services)
-add_paleo_test(tst_depth_batch LIBS paleo_algorithms)
-add_paleo_test(tst_seisattr_group LIBS paleo_algorithms)
+# #980 第十五批：4 个 depth/seisattr/dsp/contour 纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。perf 标签项、QGIS/workflow 编排测试不进本批。
+add_paleo_test_batch(tst_numeric_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_depth_batch
+    tst_seisattr_group
+    tst_dsp_fft
+    tst_contourlevels
+  SOURCES
+    tests/algorithms/tst_depth_batch.cpp
+    tests/algorithms/tst_seisattr_group.cpp
+    tests/algorithms/tst_dsp_fft.cpp
+    tests/algorithms/tst_contourlevels.cpp)
+# #980 第十六批：4 个网格化/栅格代数/面体积/剖面轴纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。perf/workflow/QGIS 编排测试不进本批。
+add_paleo_test_batch(tst_surface_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_gridsolver
+    tst_rasteralgebra
+    tst_surfacevolumes
+    tst_sectionaxis
+  SOURCES
+    tests/algorithms/tst_gridsolver.cpp
+    tests/algorithms/tst_rasteralgebra.cpp
+    tests/algorithms/tst_surfacevolumes.cpp
+    tests/algorithms/tst_sectionaxis.cpp)
+# #980 第十七批：5 个 stratgrid 属性建模纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。upscale 因 fixture/link 集含 paleo_io、perf/workflow 项不进本批。
+add_paleo_test_batch(tst_property_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_stratgrid
+    tst_propfill
+    tst_faultoffset
+    tst_sgsfill
+    tst_objectmodel
+  SOURCES
+    tests/algorithms/tst_stratgrid.cpp
+    tests/algorithms/tst_propfill.cpp
+    tests/algorithms/tst_faultoffset.cpp
+    tests/algorithms/tst_sgsfill.cpp
+    tests/algorithms/tst_objectmodel.cpp)
+# #980 第十八批：4 个 cluster 无监督/监督纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。性能/服务/UI 项不进本批。
+add_paleo_test_batch(tst_cluster_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_cluster
+    tst_som
+    tst_supervised
+    tst_gmm_chunked
+  SOURCES
+    tests/algorithms/tst_cluster.cpp
+    tests/algorithms/tst_som.cpp
+    tests/algorithms/tst_supervised.cpp
+    tests/algorithms/tst_gmm_chunked.cpp)
 add_paleo_test(tst_capability_gateway LIBS paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_capability_plan LIBS paleo_workflow paleo_services)
 add_paleo_test(tst_operation_control LIBS paleo_workflow paleo_store)
@@ -54,14 +184,8 @@ add_paleo_test(tst_linkage LIBS paleo_linkage)
 add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
 add_paleo_test(tst_faciessliver LIBS paleo_algorithms)  # A11：小图斑吸收新旧实现对拍 + 可取消 + 大网格耗时
-add_paleo_test(tst_seismicattr LIBS paleo_algorithms)      # 地震属性核（纯数值，无 QGIS init）
-add_paleo_test(tst_dsp_fft LIBS paleo_algorithms)          # #559：dsp radix-2 FFT 专属套件（解析恒等式 + 独立直求 DFT 对拍；纯数值，无 QGIS init）
-add_paleo_test(tst_sattrio LIBS paleo_io)                 # goal/attr-volume：SATR/SATV 容器 round-trip
 add_paleo_test(tst_seismicattrscan LIBS paleo_services)  # goal/attr-volume：时间切片/属性体扫描编排
 add_paleo_test(tst_workerexceptionsink LIBS paleo_services) # PW-014：工作分片异常转运
-add_paleo_test(tst_projectfile_safety LIBS paleo_io)  # PW-075/126：project.paleo 成员越界与版本缺失
-add_paleo_test(tst_boundedread LIBS paleo_io_parse)  # PW-076：有界整读 helper（#1027 纯解析子库直链）
-add_paleo_test(tst_segy_endian LIBS paleo_io)   # PW-070/071/125 字节序/格式/共用 ns 判定
 # #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_algorithms 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
@@ -88,6 +212,27 @@ add_paleo_test_batch(tst_singlefactor_algorithms_batch
     tests/algorithms/tst_singlefactor_avoidance.cpp
     tests/algorithms/tst_singlefactor_faultpath.cpp
     tests/algorithms/tst_singlefactor_regional.cpp)
+# #980 第十九批：5 个 singlefactor/wellsiting 纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/applicationFilePath 夹具依赖。
+# `tst_singlefactor_parity_completion` 依赖 `__FILE__` 相对路径且语义为 parity，
+# perf/RUN_SERIAL 项与 acquire/编排项不进本批。
+add_paleo_test_batch(tst_wellsiting_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_singlefactor_kernel
+    tst_wellsiting_kernel
+    tst_singlefactor_corridor
+    tst_singlefactor_partition
+    tst_singlefactor_kriging
+  SOURCES
+    tests/algorithms/tst_singlefactor_kernel.cpp
+    tests/algorithms/tst_wellsiting_kernel.cpp
+    tests/algorithms/tst_singlefactor_corridor.cpp
+    tests/algorithms/tst_singlefactor_partition.cpp
+    tests/algorithms/tst_singlefactor_kriging.cpp)
 # #980 第四批：8 个 metadata/catalog 持久化 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_store 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在类内/anonymous namespace/函数局部；
@@ -169,6 +314,47 @@ add_paleo_test_batch(tst_geostat_algorithms_batch
     tests/algorithms/tst_geostat_sgs3.cpp
     tests/algorithms/tst_geostat_variogram.cpp
     tests/algorithms/tst_geostat_variogram_barrier.cpp)
+# #980 第二十批：4 个分析数值核 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 4 份 paleo_algorithms 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖，无 compile definitions、
+# perf/RUN_SERIAL 属性或自定义 main。workflow/UI/perf 与外部夹具项不进本批。
+add_paleo_test_batch(tst_analysis_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_ensemblestats
+    tst_evolution_kernel
+    tst_velocitymodel
+    tst_seismicattr
+  SOURCES
+    tests/algorithms/tst_ensemblestats.cpp
+    tests/algorithms/tst_evolution_kernel.cpp
+    tests/algorithms/tst_velocitymodel.cpp
+    tests/algorithms/tst_seismicattr.cpp)
+
+# #980 第十四批：6 个 inversion 纯数值/体积/时深核 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 6 份 paleo_algorithms 静态闭包。
+# 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖。inversion workflow/paleoworkflow
+# 编排测试不进本批。相关测试集中登记在此。
+add_paleo_test_batch(tst_inversion_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_inversion_volume
+    tst_inversion_wavelet
+    tst_inversion_lowfreq
+    tst_inversion_bandlimit
+    tst_inversion_sparse
+    tst_inversion_welltd
+  SOURCES
+    tests/algorithms/tst_inversion_volume.cpp
+    tests/algorithms/tst_inversion_wavelet.cpp
+    tests/algorithms/tst_inversion_lowfreq.cpp
+    tests/algorithms/tst_inversion_bandlimit.cpp
+    tests/algorithms/tst_inversion_sparse.cpp
+    tests/algorithms/tst_inversion_welltd.cpp)
 
 # #980 第七批：6 个 stratigraphy web 数值核/golden QTest 共享一个 runner；ctest 名称、
 # 逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 6 份 paleo_algorithms +
@@ -219,15 +405,10 @@ add_paleo_test_batch(tst_stratigraphy_service_batch
     tests/stratigraphy_service/tst_stratigraphy_endpoint_extrapolation.cpp
     tests/stratigraphy_service/tst_stratigraphy_template_guidance.cpp)
 
-add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
-add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）
 add_paleo_test(tst_wellsiting_kernel_perf LIBS paleo_algorithms)  # #965：井网辅助吞吐比率门（拆出挂 perf + RUN_SERIAL）
-add_paleo_test(tst_singlefactor_corridor LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_partition LIBS paleo_algorithms)
 # tst_singlefactor_faultpath / tst_singlefactor_buffer / tst_singlefactor_regional / tst_singlefactor_avoidance 已并入上方 #980 第三批 batch。
 add_paleo_test(tst_constraint_draw LIBS paleo_ui)
 add_paleo_test(tst_singlefactor_perf LIBS paleo_algorithms)
-add_paleo_test(tst_contourlevels LIBS paleo_algorithms)   # #149 级别数上限
 add_paleo_test(tst_singlefactor_contours LIBS paleo_qgis paleo_services)
 add_paleo_test(tst_singlefactor_fieldcontours LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_contourbudget LIBS paleo_algorithms paleo_qgis paleo_services)
@@ -238,9 +419,7 @@ add_paleo_test(tst_singlefactor_parity LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_acquisition LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_structural LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_contract LIBS paleo_domain)
 # tst_singlefactor_samples 已并入上方 #980 第三批 batch。
-add_paleo_test(tst_singlefactor_store LIBS paleo_io)
 add_paleo_test(tst_services2 LIBS paleo_qgis)               # algorithms,metadata,qgis
 add_paleo_test(tst_result LIBS paleo_core)                   # #982：统一 Result<T> 错误码/原因链
 add_paleo_test(tst_sequenceframework LIBS paleo_services)  # 方向28：格架 CRUD/诊断/建议（零写入）断言
@@ -295,15 +474,34 @@ target_compile_definitions(tst_import PRIVATE
   MKPROJECT_MINI_DIR="${CMAKE_SOURCE_DIR}/tools/reference/mkproject/mini")
 add_dependencies(tst_import paleo_mkproject)
 set_tests_properties(tst_import PROPERTIES RUN_SERIAL TRUE)
-add_paleo_test(tst_io_importrows_derivation LIBS paleo_io)  # L5.9：DataImportService::previewFiles 推导 FolderPreviewRow 显示类型/词表/可改性/实体预显
 add_paleo_test(tst_imagelod LIBS paleo_services)              # 方向79：图片道 LOD/EXIF/LRU
 add_paleo_test(tst_wellattachmentpanel LIBS paleo_ui)        # 方向79：井附件面板 CRUD offscreen
 # #763：井附件锚深输入解析矩阵（parseDepthInput 纯函数直接锁定：.5/1,5/空串/
 # 单位后缀/非正数/溢出/reasonText 有无契约）——此前只被视图层测试间接覆盖。
-add_paleo_test(tst_wellattachmentops LIBS paleo_workflow)
+# #980 第二十七批：6 个项目资产/附件治理 workflow QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 6 份
+# paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_asset_workflow_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_assetassociation
+    tst_assetops
+    tst_derivedassets
+    tst_storagegovernance
+    tst_wellattachmentops
+    tst_agentattachmentimport
+  SOURCES
+    tests/workflow/tst_assetassociation.cpp
+    tests/workflow/tst_assetops.cpp
+    tests/workflow/tst_derivedassets.cpp
+    tests/workflow/tst_storagegovernance.cpp
+    tests/workflow/tst_wellattachmentops.cpp
+    tests/workflow/tst_agentattachmentimport.cpp)
 # #977：资料关联门面直接测试——视图层改经门面写 catalog 后，锁逐参转发的目录终态
 # （挂接不夺主/置未决/升主降旧主/新建实体）、拒绝原因透传与空目录指针拒绝。
-add_paleo_test(tst_assetassociation LIBS paleo_workflow)
 add_paleo_test(tst_drawctl LIBS paleo_ui)
 add_paleo_test(tst_procdialog LIBS paleo_qgis)
 add_paleo_test(tst_rehydrate)                               # 伞式（app 面全栈，兼容样本）
@@ -326,15 +524,27 @@ add_paleo_test(tst_io_workbook_edges LIBS paleo_io_parse)
 target_compile_definitions(tst_io_workbook_edges PRIVATE
   MKPROJECT_MINI_DIR="${CMAKE_SOURCE_DIR}/tools/reference/mkproject/mini")
 add_paleo_test(tst_segy LIBS paleo_io)
-add_paleo_test(tst_las LIBS paleo_io_parse)
-add_paleo_test(tst_dlisparser LIBS paleo_io_parse)    # 方向44：DLIS (RP66 v1) 全集读口
-add_paleo_test(tst_lisparser LIBS paleo_io_parse)     # 方向44：LIS79 全集读口
+# #980 第十一批：4 个 LAS/DLIS/LIS 格式 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 4 份 paleo_io_parse 静态闭包。
+# 合并资格已审计：测试类名唯一；fixture 均写 QTemporaryDir；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖。DLIS/LIS 共用 welllogfixturewriters.h，其命名空间级
+# header-only 定义已改 inline，消除同 runner 内多重定义。
+add_paleo_test_batch(tst_welllog_format_batch
+  MODULE io_parse
+  LIBS paleo_io_parse Qt6::Core
+  TESTS
+    tst_las
+    tst_dlisparser
+    tst_lisparser
+    tst_io_laswriter
+  SOURCES
+    tests/io/tst_las.cpp
+    tests/io/tst_dlisparser.cpp
+    tests/io/tst_lisparser.cpp
+    tests/io/tst_io_laswriter.cpp)
 add_paleo_test(tst_keychainslot LIBS paleo_ai)     # PW-122：共用钥匙串实现契约（header-only；include 面仅 src/ai/keychainslot.h）
 add_paleo_test(tst_lasperf LIBS paleo_io)    # 方向21：LAS 读面比率门探针（同进程参照实现）
-add_paleo_test(tst_snapshot_dedup LIBS paleo_io) # #84：快照/活对象 dedup 复核同一语义（真重哈希）
-add_paleo_test(tst_shacache LIBS paleo_io) # setDiskFile 换绑不得把在途哈希写入新 sha.json
 add_paleo_test(tst_constraintstore LIBS paleo_workflow)
-add_paleo_test(tst_constraintevidence LIBS paleo_io)
 add_paleo_test(tst_constraintediting LIBS paleo_ui)
 add_paleo_test(tst_shapetools LIBS paleo_ui)
 add_paleo_test(tst_edittools LIBS paleo_ui)
@@ -368,16 +578,9 @@ target_compile_definitions(tst_horizonbinner PRIVATE
 add_paleo_test(tst_segy_lines LIBS paleo_io)
 target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_seismic_core LIBS paleo_domain)
-add_paleo_test(tst_sgycoordmapper LIBS paleo_domain)  # #135 仿射拟合数值稳定性（中心化最小二乘）
-add_paleo_test(tst_welltracelocate LIBS paleo_domain) # #129 井口 XY → 井旁道（非单位线距/旋转测网）
 add_paleo_test(tst_seismic_index LIBS paleo_services)
 add_paleo_test(tst_seismic_reads LIBS paleo_services Paleo::paleo_data_service)
-add_paleo_test(tst_fspath LIBS paleo_domain) # #291 QString↔filesystem::path UTF-16 契约（Windows 中文路径回归闸门）
-target_compile_definitions(tst_fspath PRIVATE
-  SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
-add_paleo_test(tst_coldstart LIBS paleo_io) # 方向21：数据路径冷启动分段（catalog/索引/LAS 首触 vs 二触）
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3d PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
@@ -386,7 +589,6 @@ add_paleo_test(tst_seismic_section LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_section PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_timedeptool LIBS paleo_io_parse)
 target_compile_definitions(tst_import PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_previewmap_canvas LIBS paleo_qgis)
@@ -413,18 +615,15 @@ target_compile_definitions(tst_datapreview PRIVATE
 add_paleo_test(tst_datapreview_documents LIBS paleo_ui)
 # ---- W7 新接缝测试（docs/UI_LAYER_PLAN.md）----
 add_paleo_test(tst_folderimport LIBS paleo_workflow paleo_ui)
-add_paleo_test(tst_agentattachmentimport LIBS paleo_workflow)
 target_compile_definitions(tst_folderimport PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # ---- 方向 30：工区数据管线与健康管理 ----
-add_paleo_test(tst_storagegovernance LIBS paleo_workflow)
 add_paleo_test(tst_assetpaging LIBS paleo_ui)
 target_link_libraries(tst_assetpaging PRIVATE ${CMAKE_DL_LIBS})
 add_paleo_test(tst_cataloghealth LIBS paleo_services)   # 体检召回（缺失/SHA/未决/孤立/无版本）
 add_paleo_test(tst_dataexport LIBS paleo_workflow)
 add_paleo_test(tst_exportpipeline LIBS paleo_ui)
 add_paleo_test(tst_paleomaplibrary LIBS paleo_ui)
-add_paleo_test(tst_assetops LIBS paleo_workflow)        # 版本回滚/对比 + 物理清理 + 未决归位
 add_paleo_test(tst_previewdoc LIBS paleo_services paleo_qgis)
 target_compile_definitions(tst_previewdoc PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -474,7 +673,6 @@ add_paleo_test(tst_versions LIBS paleo_workflow)
 add_paleo_test(tst_mapsnapshot_scale LIBS paleo_workflow) # 10k/100k 快照实测，只记 BASELINE，不断言墙钟
 
 # ---- wave3/derived-publish (T26/D10/D15 + §40 速度模型与 CDP 映射) ----
-add_paleo_test(tst_derivedassets LIBS paleo_workflow)
 add_paleo_test(tst_seismicmapping LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismicmapping PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -600,7 +798,6 @@ target_compile_definitions(tst_relocate PRIVATE
 # AreaRules：工程级参数 seam——层序界面名单 / 分类器目录规则 / SEG-Y 道号索引
 # 约定 / ONNX 期望网格（TODOS「第二工区参数化接缝」）。默认 = 本工区内置值，
 # 工程目录 project_area.json 可覆盖（docs/AREA_PARAMETERS.md）。
-add_paleo_test(tst_arearules LIBS paleo_io)     # 默认等价 / 自定义生效 / 坏 JSON 拒用
 
 # ---- data/staleness (p5b：staleness 链路接线 + 发布门 advisory) ----
 # 预览侧 sha 失配产标（markDownstreamStale）、发布门 stale 计数 advisory、

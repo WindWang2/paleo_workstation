@@ -2,6 +2,7 @@
 // io 角色：解析
 #include "segyreader.h"
 #include "segyindexstore.h" // StoredIndex/IndexStats 完整类型（segyreader.h 仅前向声明）
+#include "segyformat.h"
 #include "segyindexvalidate.h" // P2/#1026：restore() 与 store 两口共用的边界审计
 
 #include "../domain/arearules.h"
@@ -192,7 +193,7 @@ bool SegyReader::parseSegyHeaders(QFile &file, const QString &path, qint64 fileS
   }
 
   // PW-070：先判字节序，其后所有字按同一字节序读；ns/dt 按 rev1 无符号读。
-  m_littleEndian = detectLittleEndian(bin);
+  m_littleEndian = segyDetectLittleEndian(bin);
   const bool le = m_littleEndian;
   m_binLineNo = rdI32(bin + 4, le);
   m_sawVariableNs = false;
@@ -207,7 +208,7 @@ bool SegyReader::parseSegyHeaders(QFile &file, const QString &path, qint64 fileS
       *error = QStringLiteral("Invalid samples per trace in binary header (ns=%1)").arg(*binNs);
     return false;
   }
-  m_sampleBytes = sampleBytesForFormat(m_formatCode);
+  m_sampleBytes = segySampleBytesForFormat(m_formatCode);
   if (m_sampleBytes == 0)
   {
     if (error)
@@ -1130,7 +1131,7 @@ bool SegyReader::restore(const SegyIndexStore::StoredIndex &in, const QString &p
   m_sampleIntervalUs = static_cast<float>(in.sampleIntervalUs);
   m_formatCode = in.formatCode;
   m_littleEndian = (in.dialectFlags & 0x4) != 0; // PW-070
-  m_sampleBytes = sampleBytesForFormat(m_formatCode);
+  m_sampleBytes = segySampleBytesForFormat(m_formatCode);
   if (m_sampleBytes == 0)
     return false;
   // P2/#1026（v6）：布局口径随索引恢复——变道长快照带逐道 ns；变道长
@@ -1539,12 +1540,12 @@ bool SegyReader::openCached(const QString &path, const QString &indexCacheDir,
     uchar bin[400];
     if (file.seek(3200) && file.read(reinterpret_cast<char *>(bin), 400) == 400)
     {
-      const bool le = detectLittleEndian(bin); // PW-070
+      const bool le = segyDetectLittleEndian(bin); // PW-070
       const quint16 binDt = rdU16(bin + 16, le);
       const int binNs = rdU16(bin + 20, le);
       const qint16 formatCode = rdI16(bin + 24, le);
       const qint16 extHeaders = rdI16(bin + 304, le);
-      const int sampleBytes = sampleBytesForFormat(formatCode);
+      const int sampleBytes = segySampleBytesForFormat(formatCode);
       const qint64 firstTraceOffset = 3600 + static_cast<qint64>(extHeaders) * 3200;
       const qint64 traceSize = 240 + static_cast<qint64>(binNs) * qMax(sampleBytes, 1);
       const qint64 tail = fi.size() - firstTraceOffset;
@@ -1729,7 +1730,7 @@ bool SegyReader::freezeCornersFromFile(QFile &file, bool fromCdpXY)
 }
 
 
-// ---- PW-070/071/125：共用道 ns 判定 / 字节序 / 样点格式 ----
+// ---- PW-070/071/125：共用道 ns 判定 ----
 SegyReader::TraceNsInfo SegyReader::classifyTraceNs(quint16 rawTraceNs, int binNs)
 {
   if (rawTraceNs == 0)
@@ -1740,30 +1741,4 @@ SegyReader::TraceNsInfo SegyReader::classifyTraceNs(quint16 rawTraceNs, int binN
   if (static_cast<int>(rawTraceNs) == binNs)
     return {TraceNsClass::Normal, binNs};
   return {TraceNsClass::Variable, static_cast<int>(rawTraceNs)};
-}
-
-int SegyReader::sampleBytesForFormat(int formatCode)
-{
-  switch (formatCode)
-  {
-  case 1: case 2: case 5: return 4;
-  case 3: return 2;
-  case 8: return 1;
-  default: return 0;
-  }
-}
-
-bool SegyReader::detectLittleEndian(const unsigned char *bin)
-{
-  // rev2：二进制头字节 3297-3300（bin+96）写入 0x01020304。
-  const quint32 marker = qFromBigEndian<quint32>(bin + 96);
-  if (marker == 0x01020304u)
-    return false;
-  if (marker == 0x04030201u)
-    return true;
-  const int fmtBe = qFromBigEndian<qint16>(bin + 24);
-  if (sampleBytesForFormat(fmtBe) > 0)
-    return false;
-  const int fmtLe = qFromLittleEndian<qint16>(bin + 24);
-  return sampleBytesForFormat(fmtLe) > 0;
 }

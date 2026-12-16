@@ -32,10 +32,29 @@ add_paleo_test(tst_wellbore_curve_window LIBS paleo_workflow paleo_services_pyth
 add_paleo_test(tst_pythonanalysiswiring LIBS paleo_app_agentproviders)
 target_compile_definitions(tst_pythonanalysiswiring PRIVATE
   PALEO_TEST_PYTHON_ANALYSIS_TEMPLATES="${CMAKE_SOURCE_DIR}/vendor/agent-python/templates")
-add_paleo_test(tst_pythonanalysisoperations LIBS paleo_workflow)
-add_paleo_test(tst_pythonpreparation LIBS paleo_workflow)
-target_compile_definitions(tst_pythonanalysisoperations PRIVATE
-  PALEO_TEST_PYTHON_ANALYSIS_TEMPLATES="${CMAKE_SOURCE_DIR}/vendor/agent-python/templates")
+# #980 第二十九批：4 个 Python 执行/环境 workflow QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖、perf/RUN_SERIAL 属性或自定义 main。两个模板根 compile definition
+# 原样挂到 runner，保持消费测试的 vendor 模板判定不变。tst_pythonenv 保持独立：
+# createVenv 子进程对本机 loader/Python 环境敏感，迁移前先不扩大本批 blast radius。
+add_paleo_test_batch(tst_python_workflow_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_pythonanalysisoperations
+    tst_pythonpreparation
+    tst_pythonenvironment
+    tst_pythonoperations
+  SOURCES
+    tests/workflow/tst_pythonanalysisoperations.cpp
+    tests/workflow/tst_pythonpreparation.cpp
+    tests/workflow/tst_pythonenvironment.cpp
+    tests/workflow/tst_pythonoperations.cpp)
+target_compile_definitions(tst_python_workflow_batch PRIVATE
+  PALEO_TEST_PYTHON_ANALYSIS_TEMPLATES="${CMAKE_SOURCE_DIR}/vendor/agent-python/templates"
+  PALEO_AGENT_PYTHON_TEMPLATE_ROOT="${CMAKE_SOURCE_DIR}/vendor/agent-python/templates")
 
 if(PALEO_PYTHON3)
   add_test(NAME agent_python_scripts COMMAND ${PALEO_PYTHON3} ${CMAKE_SOURCE_DIR}/tools/check_agent_python_scripts.py)

@@ -3,6 +3,7 @@
 // 实体 CRUD/命名去重、断层棒增删与剖面查询、断层-层位切割独立存取
 // （Oracle #4）、JSON 序列化往返、坏 JSON 拒绝。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/domain/faultset.h"
 
@@ -283,5 +284,5 @@ void TestFaultSet::extrapolatedSentinelIsOneFact()
     QVERIFY(withKey.isExtrapolated());
 }
 
-QTEST_MAIN(TestFaultSet)
+PALEO_QTEST_MAIN(TestFaultSet)
 #include "tst_faultset.moc"

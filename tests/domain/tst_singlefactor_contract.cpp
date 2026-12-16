@@ -1,5 +1,7 @@
+// 层：测试壳
 // 层：数据（测试壳位于 tests/，被测对象为单因素消费边界与参数指纹）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "domain/singlefactorrequest.h"
 
@@ -90,5 +92,5 @@ void SingleFactorContractTests::parameterHashIsCanonical()
   QVERIFY( rejected.sha256.isEmpty() );
 }
 
-QTEST_MAIN( SingleFactorContractTests )
+PALEO_QTEST_MAIN(SingleFactorContractTests)
 #include "tst_singlefactor_contract.moc"

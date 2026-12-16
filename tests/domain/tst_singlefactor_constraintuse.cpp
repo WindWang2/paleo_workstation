@@ -1,8 +1,10 @@
+// 层：测试壳
 // 层：数据（测试壳位于 tests/，被测对象为 domain/constraintsemantics）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "domain/constraintsemantics.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QElapsedTimer>
 #include <QRandomGenerator>
@@ -742,5 +744,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN( TestConstraintUse )
+PALEO_QTEST_GUILESS_MAIN(TestConstraintUse)
 #include "tst_singlefactor_constraintuse.moc"

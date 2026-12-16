@@ -1,5 +1,7 @@
+// 层：测试壳
 // 层：数据（测试壳位于 tests/，被测对象为数据层词表）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "domain/singlefactorstrategy.h"
 
@@ -131,5 +133,5 @@ void SingleFactorStrategyTests::cartographicWorkPacksAreExplicit()
   QVERIFY( plain->partitionVersion.isEmpty() );
 }
 
-QTEST_MAIN( SingleFactorStrategyTests )
+PALEO_QTEST_MAIN(SingleFactorStrategyTests)
 #include "tst_singlefactor_strategy.moc"

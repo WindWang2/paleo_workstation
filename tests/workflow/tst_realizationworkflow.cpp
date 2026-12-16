@@ -1,13 +1,14 @@
 // 层：测试壳（realization 集合编排：成员收编/统计派生/两集合差值/provenance/诚实面）
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QSignalSpy>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/catalog/realizationset.h"
-#include "../src/workflow/realizationworkflow.h"
-#include "../src/algorithms/ensemblestats.h"
-#include "../src/services/paleotaskservice.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/catalog/realizationset.h"
+#include "../../src/workflow/realizationworkflow.h"
+#include "../../src/algorithms/ensemblestats.h"
+#include "../../src/services/paleotaskservice.h"
 
 #include <gdal.h>
 #include <cmath>
@@ -511,5 +512,5 @@ void RealizationWorkflowTests::deriveAllStatisticsAsyncWithTaskService()
   QCOMPARE( stats.size(), 4 );
 }
 
-QTEST_MAIN( RealizationWorkflowTests )
+PALEO_QTEST_MAIN( RealizationWorkflowTests )
 #include "tst_realizationworkflow.moc"

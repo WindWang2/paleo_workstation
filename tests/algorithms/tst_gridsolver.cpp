@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/gridsolver.h"
 
@@ -753,5 +754,5 @@ void TestGridSolver::sampleBilinearSingleColumnOrRow()
   QCOMPARE(sampleBilinear(z, h, 2.0, 0.5), 2.5f);
 }
 
-QTEST_MAIN(TestGridSolver)
+PALEO_QTEST_MAIN(TestGridSolver)
 #include "tst_gridsolver.moc"

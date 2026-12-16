@@ -115,6 +115,24 @@ add_paleo_test_batch(tst_numeric_algorithms_batch
     tests/algorithms/tst_seisattr_group.cpp
     tests/algorithms/tst_dsp_fft.cpp
     tests/algorithms/tst_contourlevels.cpp)
+# #980 第十六批：4 个网格化/栅格代数/面体积/剖面轴纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。perf/workflow/QGIS 编排测试不进本批。
+add_paleo_test_batch(tst_surface_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_gridsolver
+    tst_rasteralgebra
+    tst_surfacevolumes
+    tst_sectionaxis
+  SOURCES
+    tests/algorithms/tst_gridsolver.cpp
+    tests/algorithms/tst_rasteralgebra.cpp
+    tests/algorithms/tst_surfacevolumes.cpp
+    tests/algorithms/tst_sectionaxis.cpp)
 add_paleo_test(tst_capability_gateway LIBS paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_capability_plan LIBS paleo_workflow paleo_services)
 add_paleo_test(tst_operation_control LIBS paleo_workflow paleo_store)

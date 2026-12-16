@@ -4,6 +4,7 @@
 # goal/perf-maintenance-20261027 链接收窄：engine/transcode 直接 include 面为
 # sbm+domain/seismic+services，perf 仅 sbm——伞式 paleo_core 会把 ui/workflow/
 # linkage/qgis/app/saribbon 全拖进 relink 闭包，按真实依赖改最小集（同 devex T1 口径）。
+# tst_sectionaxis 已并入 #980 第十六批 tst_surface_algorithms_batch，保留 ctest 逻辑名不变。
 add_paleo_test(tst_seismic_engine LIBS paleo_services) # sdk::Dataset Open 矩阵/取消无半成品/paged 续跑幂等/瓦片/体素/LOD/interpolate 回落/P5 道字约定/StorageProfile
 target_compile_definitions(tst_seismic_engine PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area"
@@ -92,7 +93,6 @@ add_paleo_test(tst_seismicattrperf LIBS paleo_services)
 target_sources(paleo_algorithms PRIVATE src/algorithms/horizontrack.cpp)
 add_paleo_test(tst_horizontrack LIBS paleo_algorithms)
 # #146/#147：剖面列↔线号、样点↔TWT 唯一换算（header-only domain/seismic/sectionaxis.h）
-add_paleo_test(tst_sectionaxis LIBS paleo_algorithms)
 
 # goal/horizon-autotrack — 追踪性能面：比率门（≤8× 切片提取基线）+
 # 966MB 生产形状（411×641×901@2ms）逐道追踪速率实测（BASELINE 行誊

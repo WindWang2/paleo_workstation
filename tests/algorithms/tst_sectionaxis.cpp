@@ -1,5 +1,6 @@
-// 层：测试壳（被测对象为 header-only 剖面轴换算 domain/seismic/sectionaxis.h）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "domain/seismic/sectionaxis.h"
 
@@ -53,5 +54,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSectionAxis)
+PALEO_QTEST_MAIN(TestSectionAxis)
 #include "tst_sectionaxis.moc"

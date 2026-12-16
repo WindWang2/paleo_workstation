@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/gridsolver.h"
 #include "algorithms/rasteralgebra.h"
@@ -307,5 +308,5 @@ void TestSurfaceVolumes::positiveDownConventionIsPositive()
   QVERIFY(r.volume < 0);
 }
 
-QTEST_MAIN(TestSurfaceVolumes)
+PALEO_QTEST_MAIN(TestSurfaceVolumes)
 #include "tst_surfacevolumes.moc"

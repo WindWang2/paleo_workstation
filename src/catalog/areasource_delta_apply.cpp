@@ -58,7 +58,7 @@ ProjectClassification classification(const QJsonObject &source,const QJsonArray 
 }
 QVariantMap itemFacts(const paleo::data::ModelChangeItem &item,qint64 sequence=-1) {
   QVariantMap context{{QStringLiteral("itemKind"),text(item.kind)},
-      {QStringLiteral("objectId"),item.objectId},{QStringLiteral("sourceId"),item.sourceId}};
+      {QStringLiteral("objectId"),qlonglong(item.objectId)},{QStringLiteral("sourceId"),qlonglong(item.sourceId)}};
   if(sequence>=0)context.insert(QStringLiteral("sequence"),sequence);
   return context;
 }

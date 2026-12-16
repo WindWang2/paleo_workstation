@@ -18,7 +18,7 @@ void TestStratigraphyWebSpatial::preservesHoleAndControlLabels() {
   paleo::stratigraphy_web::Polygon polygon;
   polygon.exterior.points = {{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0}};
   polygon.holes.push_back({{{4, 4}, {6, 4}, {6, 6}, {4, 6}, {4, 4}}});
-  const std::vector<paleo::stratigraphy_web::SpatialWell> wells{{1, 1}, {9, 9}, {9, 1}};
+  const std::vector<paleo::stratigraphy_web::PartitionWell> wells{{1, 1}, {9, 9}, {9, 1}};
   const std::vector<int> labels{0, 1, 1};
   const std::vector<std::vector<double>> matrix{{0, 2, 2}, {2, 0, .1}, {2, .1, 0}};
   const auto result = paleo::stratigraphy_web::spatialCells(polygon, wells, labels, matrix, 10);

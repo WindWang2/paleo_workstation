@@ -141,7 +141,7 @@ GeomPtr unaryUnion(GEOSContextHandle_t handle, const std::vector<GeomPtr> &geome
 } // namespace
 
 SpatialPartitionResult spatialCells(const Polygon &polygon,
-                                    const std::vector<SpatialWell> &wells,
+                                    const std::vector<PartitionWell> &wells,
                                     const std::vector<int> &labels,
                                     const std::vector<std::vector<double>> &matrix,
                                     int grid) {

@@ -19,7 +19,8 @@ struct Polygon {
   std::vector<Ring> holes;
 };
 
-struct SpatialWell {
+// 不与 crosswell.h 的带 id SpatialWell 重名：同 namespace ODR 会在合并链接时变成类型混淆。
+struct PartitionWell {
   double x = 0.0;
   double y = 0.0;
 };
@@ -51,7 +52,7 @@ struct SpatialPartitionResult {
 // Web partition.spatial_cells: IDW soft membership, exact polygon clipping,
 // distant extrapolation flag and per-cluster unary union.
 SpatialPartitionResult spatialCells(const Polygon &polygon,
-                                    const std::vector<SpatialWell> &wells,
+                                    const std::vector<PartitionWell> &wells,
                                     const std::vector<int> &labels,
                                     const std::vector<std::vector<double>> &matrix,
                                     int grid = 40);

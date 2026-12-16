@@ -5,9 +5,6 @@
 # 纯检查服务与 runner 分支；ai/chat 工具声明。零业务副作用：不 prepare/
 # start、不占 Host 票据、不触发 provider/模型/文件读取/UI。
 # 约定见 CMakeLists.txt「并行开发挂点」：新增源文件/测试一律在这里登记。
-# P4b：源已迁出 paleo_services
-  # 数据层：三注册表纯值投影 DTO
-)
 target_sources(paleo_ai PRIVATE
   src/ai/chat/capabilityinspectiontool.cpp     # 功能层：工具声明/schema/契约常量
 )

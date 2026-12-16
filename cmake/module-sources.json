@@ -1026,6 +1026,7 @@
         "paleo_domain",
         "paleo_io",
         "paleo_services_core",
+        "paleo_services_stratigraphy",
         "paleo_store"
       ]
     },
@@ -1407,6 +1408,8 @@
         "src/ui/edittools/vertexpartitionvalidation.cpp",
         "src/ui/maptools/paleomaptools.cpp",
         "src/ui/maptools/paleomaptools.h",
+        "src/ui/maptools/paleoshapetools.cpp",
+        "src/ui/maptools/paleoshapetools.h",
         "src/ui/vertexeditorshim.cpp",
         "src/ui/vertexeditorshim.h"
       ],
@@ -1753,7 +1756,6 @@
         "src/ui/layers/layertreepanel.cpp",
         "src/ui/locator/paleolocatorfilters.cpp",
         "src/ui/maptools/identifypopup.cpp",
-        "src/ui/maptools/paleoshapetools.cpp",
         "src/ui/paleomainwindow.cpp",
         "src/ui/paleomainwindow_agent_navigation.cpp",
         "src/ui/paleomainwindow_agent_seismic3ddisplay.cpp",
@@ -1820,7 +1822,24 @@
         "paleo_sbm",
         "paleo_services",
         "paleo_store",
+        "paleo_ui_ai",
+        "paleo_ui_common",
+        "paleo_ui_data",
         "paleo_ui_deps",
+        "paleo_ui_edittools",
+        "paleo_ui_icons",
+        "paleo_ui_layout",
+        "paleo_ui_mapping",
+        "paleo_ui_notify",
+        "paleo_ui_patterns",
+        "paleo_ui_preview",
+        "paleo_ui_seismic",
+        "paleo_ui_shortcuts",
+        "paleo_ui_stratigraphy",
+        "paleo_ui_theme",
+        "paleo_ui_vdb",
+        "paleo_ui_wellcomposite",
+        "paleo_ui_wellsection",
         "paleo_workflow"
       ]
     },
@@ -2358,7 +2377,9 @@
         "paleo_qgis",
         "paleo_services",
         "paleo_store",
-        "paleo_workflow_ops"
+        "paleo_workflow_ops",
+        "paleo_workflow_project",
+        "paleo_workflow_seismic"
       ]
     },
     "paleo_workflow_ops": {
@@ -2562,7 +2583,9 @@
         "paleo_qgis",
         "paleo_services",
         "paleo_services_seismic",
-        "paleo_store"
+        "paleo_store",
+        "paleo_workflow_ops",
+        "paleo_workflow_project"
       ]
     },
     "paleo_workflow_session": {
@@ -2580,7 +2603,8 @@
         "paleo_io",
         "paleo_qgis",
         "paleo_services",
-        "paleo_store"
+        "paleo_store",
+        "paleo_workflow_project"
       ]
     },
     "paleo_workflow_stratigraphy": {
@@ -2653,7 +2677,8 @@
         "paleo_services",
         "paleo_services_vdb",
         "paleo_store",
-        "paleo_workflow"
+        "paleo_workflow",
+        "paleo_workflow_project"
       ]
     }
   },

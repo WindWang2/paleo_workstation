@@ -136,7 +136,6 @@ add_library(paleo_ui_shell STATIC
   # m2(B)：物源线/展布线/控制点捕获
   src/ui/locator/paleolocatorfilters.cpp
   src/ui/maptools/identifypopup.cpp
-  src/ui/maptools/paleoshapetools.cpp              # wave/shapetools
   # P8：layout/* + layoutdesignershell → paleo_ui_layout（cmake/extra-ui-layout.cmake）
   # P8：edittools/* + vertexeditorshim → paleo_ui_edittools（cmake/extra-ui-edittools.cmake）
   # wave/correlation

@@ -5,6 +5,7 @@
 #include "catalog/datacatalog.h"
 #include "metadata/projectlock.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 #include <QThread>
@@ -255,5 +256,5 @@ private slots:
     QCOMPARE(f.error,QString("document_unavailable"));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonPreparation)
+PALEO_QTEST_GUILESS_MAIN(TestPythonPreparation)
 #include "tst_pythonpreparation.moc"

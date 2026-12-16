@@ -3,6 +3,7 @@
 #include "ai/chat/domaintools.h"
 #include "services/pythonruntime.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonDocument>
 
 class TestPythonEnvironment : public QObject {
@@ -43,5 +44,5 @@ private slots:
     QTRY_VERIFY_WITH_TIMEOUT(!guard,5000);QTRY_COMPARE_WITH_TIMEOUT(tasks.runningCount(),0,5000);
   }
 };
-QTEST_GUILESS_MAIN(TestPythonEnvironment)
+PALEO_QTEST_GUILESS_MAIN(TestPythonEnvironment)
 #include "tst_pythonenvironment.moc"

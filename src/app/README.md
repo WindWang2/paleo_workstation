@@ -22,6 +22,8 @@
 
 2026-12-14（#973 批4）：`RealizationWorkflow` 改由 `AppContext` 持有并经 `setRealizationWorkflow` 显式注入；workflow 级 busy/error/产物上图接线集中在 setter，工程打开后仍重绑 catalog/projectDir。未注入时集合统计派生/差值入口明确失败，不再在约束页接线内隐式自建。基线 14 → 13 条。
 
+2026-12-16（#973 MAMCL 批）：`PythonEnvService` 与 `MamclTool` 改由 `AppContext` 持有，`main()` 在 `attachWorkflows` 前经 `setMamclTool` 显式注入；主窗删除预测页接线内的环境/编排隐式自建。未注入时 MAMCL 启动入口明确报告服务未注入，其余预测页接线不变。基线 13 → 12 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

@@ -22863,6 +22863,11 @@ Crossline: %3 ~ %4</source>
 <context>
     <name>PaleoMainWindow</name>
     <message>
+        <location filename="../src/ui/paleomainwindow_attach_predict_seismic.cpp" line="42"/>
+        <source>MAMCL 服务未注入，无法启动</source>
+        <translation>MAMCL 服务未注入，无法启动</translation>
+    </message>
+    <message>
         <source>所选要素的稳定身份在来源中重复，无法确定修改对象；请先在来源版本中修复身份。</source>
         <translation>所选要素的稳定身份在来源中重复，无法确定修改对象；请先在来源版本中修复身份。</translation>
     </message>

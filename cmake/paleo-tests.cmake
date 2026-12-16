@@ -34,10 +34,12 @@ add_paleo_test(tst_officepreview LIBS paleo_ui)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui)
 add_paleo_test(tst_layerservice LIBS paleo_qgis paleo_services) # catalog,metadata,qgis,services(#483 refreshBasemaps ErrorHub 断言)
 add_paleo_test(tst_canvas_tools LIBS paleo_services paleo_qgis) # metadata,qgis,services
-# #980 第九/十/十二批：17 个 domain 纯记录/数值、证据/相域与地震/井轨迹模型 QTest 共享一个 runner；
-# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 17 份 paleo_domain 静态闭包。
+# #980 第九/十/十二/十三批：23 个 domain 纯记录/数值、证据/相域、地震/井轨迹与断层/单因素契约
+# QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 23 份
+# paleo_domain 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在类内/函数局部；无 QFINDTESTDATA/__FILE__/
-# applicationFilePath 夹具依赖。后续 domain 小测试进同一 runner，不再新增独立 runner。
+# applicationFilePath 夹具依赖；tst_fspath 的唯一夹具经显式 SEGY_FIXTURE_PATH 宏注入并随 runner 转移。
+# 后续 domain 小测试进同一 runner，不再新增独立 runner。
 add_paleo_test_batch(tst_domain_batch
   MODULE domain
   LIBS paleo_domain Qt6::Core
@@ -59,6 +61,12 @@ add_paleo_test_batch(tst_domain_batch
     tst_wellsection
     tst_sgycoordmapper
     tst_seismic_core
+    tst_faultset
+    tst_fspath
+    tst_welltracelocate
+    tst_singlefactor_constraintuse
+    tst_singlefactor_contract
+    tst_singlefactor_strategy
   SOURCES
     tests/domain/tst_domain.cpp
     tests/domain/tst_domain_faciesclassification.cpp
@@ -76,7 +84,16 @@ add_paleo_test_batch(tst_domain_batch
     tests/domain/tst_timedepthmodel.cpp
     tests/domain/tst_wellsection.cpp
     tests/domain/tst_sgycoordmapper.cpp
-    tests/domain/tst_seismic_core.cpp)
+    tests/domain/tst_seismic_core.cpp
+    tests/domain/tst_faultset.cpp
+    tests/domain/tst_fspath.cpp
+    tests/domain/tst_welltracelocate.cpp
+    tests/domain/tst_singlefactor_constraintuse.cpp
+    tests/domain/tst_singlefactor_contract.cpp
+    tests/domain/tst_singlefactor_strategy.cpp)
+# tst_fspath 原独立 target 的夹具宏随逻辑测试迁入 runner；对其他 batch 源无行为影响。
+target_compile_definitions(tst_domain_batch PRIVATE
+  SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
 add_paleo_test(tst_algorithm_contract LIBS paleo_services)
@@ -279,7 +296,6 @@ add_paleo_test(tst_singlefactor_parity LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_acquisition LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_structural LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_contract LIBS paleo_domain)
 # tst_singlefactor_samples 已并入上方 #980 第三批 batch。
 add_paleo_test(tst_singlefactor_store LIBS paleo_io)
 add_paleo_test(tst_services2 LIBS paleo_qgis)               # algorithms,metadata,qgis
@@ -424,12 +440,8 @@ target_compile_definitions(tst_horizonbinner PRIVATE
 add_paleo_test(tst_segy_lines LIBS paleo_io)
 target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_welltracelocate LIBS paleo_domain) # #129 井口 XY → 井旁道（非单位线距/旋转测网）
 add_paleo_test(tst_seismic_index LIBS paleo_services)
 add_paleo_test(tst_seismic_reads LIBS paleo_services Paleo::paleo_data_service)
-add_paleo_test(tst_fspath LIBS paleo_domain) # #291 QString↔filesystem::path UTF-16 契约（Windows 中文路径回归闸门）
-target_compile_definitions(tst_fspath PRIVATE
-  SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
 add_paleo_test(tst_coldstart LIBS paleo_io) # 方向21：数据路径冷启动分段（catalog/索引/LAS 首触 vs 二触）
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)

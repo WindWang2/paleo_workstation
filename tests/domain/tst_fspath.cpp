@@ -1,9 +1,11 @@
+// 层：测试壳
 // #291：QString ↔ std::filesystem::path 的编码契约测试。
 // Windows/MSVC 上 path 窄字符构造按 ANSI 代码页解码，中文路径必须用
 // UTF-16 宽通道（paleo::toFsPath / paleo::fromFsPath）。Linux 上窄字节
 // 直通，本套件在任何平台都应通过；在 Windows CI 上才是真正的回归闸门
 // （窄构造写法在本测试的往返断言下会产出乱码而失败）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
@@ -83,5 +85,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestFsPath)
+PALEO_QTEST_MAIN(TestFsPath)
 #include "tst_fspath.moc"

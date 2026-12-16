@@ -4,6 +4,7 @@
 # 数值核复用 algorithms/geostat（方向18 的变差函数与加边 LU 克里金求解器）；
 # 这里只加「同一插值面出真克里金」的接入层、io 读取面与 domain 词表。
 
+# tst_singlefactor_strategy 已并入 #980 第十三批 tst_domain_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_algorithms PRIVATE
   src/algorithms/singlefactor/krigingsurface.cpp)
 
@@ -26,5 +27,3 @@ add_paleo_test(tst_io_outsource LIBS paleo_io_parse)
 
 target_sources(paleo_domain PRIVATE
   src/domain/singlefactorstrategy.cpp)
-
-add_paleo_test(tst_singlefactor_strategy LIBS paleo_domain)

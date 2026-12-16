@@ -1,9 +1,11 @@
+// 层：测试壳
 // tst_welltracelocate — 井旁道：井口 XY → IL/XL/剖面列（#129）。
 //
 // 合成测网：IL 步长 2、XL 步长 4、旋转 23°、UTM 量级原点、面元 25 m × 12.5 m。
 // 钉住：非单位线距下吸附到真实线号、列 = 线号在 xlineValues 中的位置（不是
 // xl - xlMin）、边缘半个线距内取边缘道、再远如实拒绝、拟合不可用时不瞎猜。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <cmath>
 
@@ -163,5 +165,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestWellTraceLocate)
+PALEO_QTEST_GUILESS_MAIN(TestWellTraceLocate)
 #include "tst_welltracelocate.moc"

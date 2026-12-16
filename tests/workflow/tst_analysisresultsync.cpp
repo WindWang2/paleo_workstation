@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QFile>
 #include <QCryptographicHash>
@@ -397,5 +398,5 @@ private slots:
     QVERIFY(publishSeismicAggregate(dir.path(), unit, votes).ok);
   }
 };
-QTEST_GUILESS_MAIN(AnalysisResultSyncTest)
+PALEO_QTEST_GUILESS_MAIN(AnalysisResultSyncTest)
 #include "tst_analysisresultsync.moc"

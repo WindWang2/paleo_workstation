@@ -185,7 +185,6 @@ add_paleo_test_batch(tst_cluster_algorithms_batch
     tests/algorithms/tst_som.cpp
     tests/algorithms/tst_supervised.cpp
     tests/algorithms/tst_gmm_chunked.cpp)
-add_paleo_test(tst_capability_gateway LIBS paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_capability_plan LIBS paleo_workflow paleo_services)
 add_paleo_test(tst_operation_control LIBS paleo_workflow paleo_store)
 add_paleo_test(tst_authenticatedartifactreader LIBS paleo_services_artifactreader)

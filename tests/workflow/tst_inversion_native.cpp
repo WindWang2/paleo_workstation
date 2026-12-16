@@ -3,6 +3,7 @@
 #include "algorithms/inversion/wavelet.h"
 #include "algorithms/inversion/volume.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -321,5 +322,5 @@ private slots:
   }QCOMPARE(count,2);
  }
 };
-QTEST_MAIN(NativeInversionTest)
+PALEO_QTEST_MAIN(NativeInversionTest)
 #include "tst_inversion_native.moc"

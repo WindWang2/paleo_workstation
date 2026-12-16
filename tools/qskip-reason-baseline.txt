@@ -36,7 +36,7 @@ tests/tst_i4_navigation_atoms.cpp:097465d56357c4c5:3
 tests/tst_import.cpp:6e832957faa58ecf:2
 tests/tst_import_preview.cpp:8771d8bda8030247:1
 tests/tst_import_ux.cpp:ef85df9db996c781:1
-tests/tst_inversion_native.cpp:429fc412ccead9e4:1
+tests/workflow/tst_inversion_native.cpp:429fc412ccead9e4:1
 tests/tst_inversion_realarea.cpp:cc241cdf67d21f17:1
 tests/io/tst_io_atomicwrite.cpp:a34318ede906fc86:4
 tests/tst_io_importledger.cpp:967062fd8c73906f:4

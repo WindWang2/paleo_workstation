@@ -15,4 +15,3 @@ add_paleo_test(tst_sections_alignment LIBS paleo_ui_seismic)
 add_paleo_test(tst_timedepthalignment LIBS paleo_ui_seismic Paleo::paleo_data_service)
 # C3 第二撮：Theme 经 seismic PUBLIC；canvas 在 paleo_ui_seismic
 add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow Paleo::paleo_data_service)
-add_paleo_test(tst_inversion_native LIBS paleo_workflow Paleo::paleo_data_service)

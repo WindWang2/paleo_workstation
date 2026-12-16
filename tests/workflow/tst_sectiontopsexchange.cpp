@@ -1,4 +1,5 @@
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <cmath>
@@ -160,5 +161,5 @@ private slots:
         QVERIFY(classifyImportFileDetailed(unrelated).cls.type != "time_depth");
     }
 };
-QTEST_GUILESS_MAIN(TestSectionTopsExchange)
+PALEO_QTEST_GUILESS_MAIN(TestSectionTopsExchange)
 #include "tst_sectiontopsexchange.moc"

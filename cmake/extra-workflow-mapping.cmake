@@ -5,6 +5,7 @@
 add_library(paleo_workflow_mapping STATIC)
 
 target_sources(paleo_workflow_mapping PRIVATE
+  src/workflow/workflows.cpp
   # ---- 原 paleo-modules-ui.cmake（paleo_workflow 基座）----
   src/workflow/mappingeditcontext.cpp
   src/workflow/mappingevidenceindexsync.cpp

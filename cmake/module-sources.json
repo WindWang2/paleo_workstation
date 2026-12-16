@@ -2247,7 +2247,8 @@
         "src/workflow/validationworkflow.cpp",
         "src/workflow/wellpredictionreview.cpp",
         "src/workflow/wellpredictionservice.cpp",
-        "src/workflow/wellpredictionservice.h"
+        "src/workflow/wellpredictionservice.h",
+        "src/workflow/workflows.cpp"
       ],
       "links": [
         "Qt6::Core",
@@ -2501,7 +2502,6 @@
         "src/workflow/operationdiscovery.cpp",
         "src/workflow/operationprivatedir.cpp",
         "src/workflow/welltracksourcesession.cpp",
-        "src/workflow/workflows.cpp",
         "src/workflow/xmlpreviewsession.cpp"
       ],
       "links": [

@@ -22,8 +22,7 @@ add_library(paleo_workflow_session STATIC
   src/workflow/officepreviewsession.cpp
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
-  # 证据链组装（facies-ux 5）
-  src/workflow/workflows.cpp
+  # 证据链组装 workflows.cpp 随 mapping 编译（god workflows.h 的 moc 与具体实现同归档）
   # WS-C：约束 SHP 角色化导入（方向/打断）
   # 方向20 轮4：④验证（按类边界析出）
   # 方向20 轮4：③综合编图（按类边界析出）

@@ -14,11 +14,12 @@
 #include <QUrl>
 #include <memory>
 
-#include "../src/ai/chat/chatmessage.h"
-#include "../src/ai/chat/chatsession.h"
-#include "../src/ai/chat/chatsessionarchive.h"
-#include "pichattestcontroller.h"
-#include "h2_test_filebytes.h"
+#include "../../src/ai/chat/chatmessage.h"
+#include "../../src/ai/chat/chatsession.h"
+#include "../../src/ai/chat/chatsessionarchive.h"
+#include "../pichattestcontroller.h"
+#include "../h2_test_filebytes.h"
+#include "../support/paleo_qtest_batch.h"
 
 // H2（agent-session-archive）W3：发送/重试/重命名前的纯档案容量准入。
 // 端点一律 127.0.0.1 假服务器；断言只认语义（零 append/零 HTTP/状态不变），
@@ -410,5 +411,5 @@ void TestH2CapacityGates::realTurnBytesStayWithinReserve() {
   QVERIFY(storedBytes > 6 * 1024);
 }
 
-QTEST_MAIN(TestH2CapacityGates)
+PALEO_QTEST_MAIN(TestH2CapacityGates)
 #include "tst_h2_capacitygates.moc"

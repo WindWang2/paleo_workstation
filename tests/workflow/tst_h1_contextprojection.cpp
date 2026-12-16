@@ -13,6 +13,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTest>
+#include "../support/paleo_qtest_batch.h"
 
 using paleo::chat::ContextProjection;
 using paleo::chat::ContextProjectionLimits;
@@ -572,5 +573,5 @@ void TestH1ContextProjection::multiByteTextNeverClipped() {
   QVERIFY(keptUserTexts(projection).contains(text));
 }
 
-QTEST_GUILESS_MAIN(TestH1ContextProjection)
+PALEO_QTEST_GUILESS_MAIN(TestH1ContextProjection)
 #include "tst_h1_contextprojection.moc"

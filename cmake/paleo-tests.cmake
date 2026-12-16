@@ -197,6 +197,28 @@ target_compile_definitions(tst_stratigraphy_web_algorithms_batch PRIVATE
   PALEO_STRATIGRAPHY_WEB_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/stratigraphy-web")
 set_tests_properties(tst_stratigraphy_web_real PROPERTIES TIMEOUT 600)
 
+# #980 第八批：4 个纯数值/文档契约的 Data_service stratigraphy vendor QTest wrapper
+# 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复
+# 链接 4 份 stratigraphy service 静态闭包。合并资格已审计：原 wrapper 的 QObject 类名
+# 与 main 改名宏在四件中完全同名，迁入时已分别改成唯一符号；vendor helper 均在各
+# 测试匿名 namespace；4 件 main 均为无参纯函数，不自行构造 QCoreApplication，无
+# QFINDTESTDATA/__FILE__/applicationFilePath/QProcess/qputenv 夹具依赖。quick_workflow、
+# time_depth_selection、storage 的 vendor main 内部自行构造 QCoreApplication，不能安全
+# 放入已有 QTest app 的 runner，保留独立测试。相关测试集中登记在此。
+add_paleo_test_batch(tst_stratigraphy_service_batch
+  MODULE stratigraphy_service
+  LIBS Paleo::paleo_stratigraphy_service Qt6::Core
+  TESTS
+    tst_stratigraphy_core
+    tst_stratigraphy_workflow
+    tst_stratigraphy_endpoint_extrapolation
+    tst_stratigraphy_template_guidance
+  SOURCES
+    tests/stratigraphy_service/tst_stratigraphy_core.cpp
+    tests/stratigraphy_service/tst_stratigraphy_workflow.cpp
+    tests/stratigraphy_service/tst_stratigraphy_endpoint_extrapolation.cpp
+    tests/stratigraphy_service/tst_stratigraphy_template_guidance.cpp)
+
 add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
 add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）
 add_paleo_test(tst_wellsiting_kernel_perf LIBS paleo_algorithms)  # #965：井网辅助吞吐比率门（拆出挂 perf + RUN_SERIAL）

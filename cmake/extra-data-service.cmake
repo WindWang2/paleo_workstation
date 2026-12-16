@@ -58,17 +58,11 @@ target_sources(paleo_services PRIVATE src/services/stratigraphymodel.cpp)
 target_sources(paleo_services PRIVATE src/services/stratigraphyediting.cpp)
 target_sources(paleo_services PRIVATE src/services/stratigraphyexport.cpp)
 target_link_libraries(paleo_services PRIVATE Paleo::paleo_stratigraphy_service)
+# tst_stratigraphy_core/workflow/endpoint_extrapolation/template_guidance 已并入
+# cmake/paleo-tests.cmake 的 #980 第八批 tst_stratigraphy_service_batch。
 add_paleo_test(tst_stratigraphy_editing LIBS paleo_ui paleo_workflow paleo_services Paleo::paleo_stratigraphy_service)
 
-add_paleo_test(tst_stratigraphy_core LIBS Paleo::paleo_stratigraphy_service Qt6::Core)
-
-add_paleo_test(tst_stratigraphy_workflow LIBS Paleo::paleo_stratigraphy_service Qt6::Core)
-
 add_paleo_test(tst_stratigraphy_quick_workflow LIBS Paleo::paleo_stratigraphy_service Qt6::Core)
-
-add_paleo_test(tst_stratigraphy_endpoint_extrapolation LIBS Paleo::paleo_stratigraphy_service Qt6::Core)
-
-add_paleo_test(tst_stratigraphy_template_guidance LIBS Paleo::paleo_stratigraphy_service Qt6::Core)
 
 add_paleo_test(tst_stratigraphy_time_depth_selection LIBS Paleo::paleo_stratigraphy_service Qt6::Core)
 

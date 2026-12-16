@@ -355,9 +355,24 @@ add_paleo_test(tst_io_workbook_edges LIBS paleo_io_parse)
 target_compile_definitions(tst_io_workbook_edges PRIVATE
   MKPROJECT_MINI_DIR="${CMAKE_SOURCE_DIR}/tools/reference/mkproject/mini")
 add_paleo_test(tst_segy LIBS paleo_io)
-add_paleo_test(tst_las LIBS paleo_io_parse)
-add_paleo_test(tst_dlisparser LIBS paleo_io_parse)    # 方向44：DLIS (RP66 v1) 全集读口
-add_paleo_test(tst_lisparser LIBS paleo_io_parse)     # 方向44：LIS79 全集读口
+# #980 第十一批：4 个 LAS/DLIS/LIS 格式 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 4 份 paleo_io_parse 静态闭包。
+# 合并资格已审计：测试类名唯一；fixture 均写 QTemporaryDir；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖。DLIS/LIS 共用 welllogfixturewriters.h，其命名空间级
+# header-only 定义已改 inline，消除同 runner 内多重定义。
+add_paleo_test_batch(tst_welllog_format_batch
+  MODULE io_parse
+  LIBS paleo_io_parse Qt6::Core
+  TESTS
+    tst_las
+    tst_dlisparser
+    tst_lisparser
+    tst_io_laswriter
+  SOURCES
+    tests/io/tst_las.cpp
+    tests/io/tst_dlisparser.cpp
+    tests/io/tst_lisparser.cpp
+    tests/io/tst_io_laswriter.cpp)
 add_paleo_test(tst_keychainslot LIBS paleo_ai)     # PW-122：共用钥匙串实现契约（header-only；include 面仅 src/ai/keychainslot.h）
 add_paleo_test(tst_lasperf LIBS paleo_io)    # 方向21：LAS 读面比率门探针（同进程参照实现）
 add_paleo_test(tst_snapshot_dedup LIBS paleo_io) # #84：快照/活对象 dedup 复核同一语义（真重哈希）

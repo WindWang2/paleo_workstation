@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 
@@ -11,7 +12,7 @@
 #include "io/lasparser.h" // LasParser::setFileSizeLimit（#467 预算闸注入）
 #include "io/welllogread.h"
 
-#include "welllogfixturewriters.h"
+#include "../welllogfixturewriters.h"
 
 using namespace dlisfix;
 
@@ -902,5 +903,5 @@ void TestDlisParser::badSegmentChecksumFails()
 }
 
 
-QTEST_MAIN(TestDlisParser)
+PALEO_QTEST_MAIN(TestDlisParser)
 #include "tst_dlisparser.moc"

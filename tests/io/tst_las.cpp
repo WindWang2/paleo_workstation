@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTextStream>
@@ -1014,5 +1016,5 @@ void TestLas::timeIndexCurveSetsTimeBasis()
   QCOMPARE(hd.indexBasis, QStringLiteral("MD"));
 }
 
-QTEST_MAIN(TestLas)
+PALEO_QTEST_MAIN(TestLas)
 #include "tst_las.moc"

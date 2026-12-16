@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 
@@ -11,7 +12,7 @@
 #include "io/lisparser.h"
 #include "io/lasparser.h" // LasParser::setFileSizeLimit（#467 预算闸注入）
 
-#include "welllogfixturewriters.h"
+#include "../welllogfixturewriters.h"
 
 using namespace lisfix;
 #include "io/welllogread.h"
@@ -670,5 +671,5 @@ void TestLisParser::padSkipperDoesNotSwallowAttrsZeroPr()
   }
 }
 
-QTEST_MAIN(TestLisParser)
+PALEO_QTEST_MAIN(TestLisParser)
 #include "tst_lisparser.moc"

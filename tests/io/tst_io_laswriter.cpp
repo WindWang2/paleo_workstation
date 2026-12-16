@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QFile>
 #include <QDir>
@@ -205,5 +207,5 @@ void TestIoLasWriter::mutationDemonstration_headerStructure()
   QVERIFY(cPos < aPos);
 }
 
-QTEST_GUILESS_MAIN(TestIoLasWriter)
+PALEO_QTEST_GUILESS_MAIN(TestIoLasWriter)
 #include "tst_io_laswriter.moc"

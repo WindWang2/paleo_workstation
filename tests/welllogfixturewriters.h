@@ -201,7 +201,7 @@ namespace dlisfix
   // 带段尾（pad/checksum/trailing-length）的 LRS：attrs 置相应位。
   // RP66 尾部顺序：填充（含 padcount）→ 校验和 → 尾长。校验和按 Appendix E
   // 覆盖段头+体+填充（不含校验和与尾长），以大端 UNORM 写入。
-  QByteArray logicalRecordSegmentTrailer(uchar type, quint8 attrs,
+  inline QByteArray logicalRecordSegmentTrailer(uchar type, quint8 attrs,
                                          const QByteArray &body, int padCount,
                                          bool withTrailLen, bool withChecksum)
   {
@@ -245,7 +245,7 @@ namespace dlisfix
     return visibleRecord({ logicalRecordSegment(type, explicitFmt ? 0x80 : 0x00, body) });
   }
   // 一个 LR 的体拆成多段跨多个 VR：除末段外带后继位，除首段外带前驱位
-  QList<QByteArray> splitLogicalRecordAcrossVrs(uchar type, bool explicitFmt,
+  inline QList<QByteArray> splitLogicalRecordAcrossVrs(uchar type, bool explicitFmt,
                                                 const QByteArray &body, int chunk)
   {
     QList<QByteArray> vrs;
@@ -382,12 +382,12 @@ namespace dlisfix
     body += valueAttr(identBytes(text));
     return wrapLogicalRecord(5, true, body);
   }
-  QByteArray fdataBody(const QString &frameId, quint64 frameNo,
+  inline QByteArray fdataBody(const QString &frameId, quint64 frameNo,
                        const QByteArray &slotBytes)
   {
     return obnameBytes(0, 0, frameId) + uvariBytes(frameNo) + slotBytes;
   }
-  QByteArray buildFdata(const QString &frameId, quint64 frameNo,
+  inline QByteArray buildFdata(const QString &frameId, quint64 frameNo,
                         const QByteArray &slotBytes)
   {
     return wrapLogicalRecord(0, false, fdataBody(frameId, frameNo, slotBytes));
@@ -397,7 +397,7 @@ namespace dlisfix
 
 namespace lisfix
 {
-  QByteArray u8v(quint64 v) { return QByteArray(1, char(uchar(v))); }
+  inline QByteArray u8v(quint64 v) { return QByteArray(1, char(uchar(v))); }
   inline QByteArray u16be(quint64 v)
   {
     QByteArray b;
@@ -461,11 +461,11 @@ namespace lisfix
       m = ((~m) & 0x7FFFFF) + 1;
     return (sign ? 0x80000000u : 0u) | (quint32(exp) << 23) | (m & 0x7FFFFFu);
   }
-  QByteArray f32Bytes(double v) { return u32be(encLisF32(v)); }
+  inline QByteArray f32Bytes(double v) { return u32be(encLisF32(v)); }
 
   // ---- 逻辑记录 / 物理记录 ----
   // 单 PR 一段（后继/前驱位清）；attrs 可加校验位测 trailer 剥离
-  QByteArray physicalRecord(uchar lrType, const QByteArray &payload,
+  inline QByteArray physicalRecord(uchar lrType, const QByteArray &payload,
                             quint16 extraAttrs = 0)
   {
     const QByteArray body = u8v(lrType) + u8v(0) + payload;
@@ -492,7 +492,7 @@ namespace lisfix
     return pr;
   }
   // 多 PR 拼一段 LR：中间段带后继/前驱位
-  QByteArray splitPhysicalRecord(uchar lrType, const QByteArray &payload,
+  inline QByteArray splitPhysicalRecord(uchar lrType, const QByteArray &payload,
                                  int chunk)
   {
     QByteArray out;

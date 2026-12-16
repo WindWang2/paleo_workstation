@@ -7,7 +7,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../io/horizonbinner.h"
-#include "../io/timedeptool.h"
+#include "../domain/timedeptool.h"
 #include "../io/wellfileparsers.h"
 #include "../metadata/layermanifest.h"
 #include "../qgis/qgislayerservice.h"

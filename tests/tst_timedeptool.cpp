@@ -1,7 +1,7 @@
 #include <QtTest>
 #include <QFile>
 
-#include "../src/io/timedeptool.h"
+#include "../src/domain/timedeptool.h"
 #include "../src/io/wellfileparsers.h"
 
 // plan §3/§10：TVD 对 TVD 列线性插值；井分层 TVD 空用 MD 对 MD 列。

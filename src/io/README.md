@@ -49,7 +49,7 @@
 
 | 文件 | 裁决 |
 |------|------|
-| `timedeptool` | **非字节读写**：records→ms 纯数值插值，无格式字节参与，不属 parse 子库（不为它稀释 bytes↔records 口径）。正确归属在 domain 侧，但物理搬迁需改 workflow/services 消费方 include，属跨模块归属裁决，另行处理；`// io 角色：解析` 声明保留以继续锁零持久化依赖。 |
+| `timedeptool` | **批9已闭环**：records→ms 纯数值插值不是格式字节读写，已迁 `src/domain`；见下方批9。 |
 | `segyreader` | **阻塞**：反向使用 `segyindexstore/segyindexvalidate` 缓存索引；需先切断缓存索引反依赖。 |
 | `sectiontopscsv` / `welltabletext` | **批4已闭环**：`welltable.h` 混合门面拆分后迁入 `paleo_io_parse`（见下节）。 |
 | `checkshotexchange` | **非纯解析**：写受管工程临时目录（`metadata/managedpath`）且依赖 vendor `paleo_data/parser.h`，是持久化毗邻交换件。 |
@@ -80,7 +80,7 @@
 
 `welltable.cpp` 收敛为容器/路径编排：GDAL/OGR 矢量或文本读取、行/格预算与取消、扩展名分派、多页聚合、显式容器损坏语义和投影闸；`welltableprojection.cpp` 继续显式承载坐标投影，不把投影副作用混进 parse。`tst_io_workbook_edges` 继续瘦链 `paleo_io_parse`，新增合成 WorkbookSheet、`.dat` 层底界 round-trip 与井口规范化字节三项直接覆盖。
 
-剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`timedeptool` 是跨模块 domain 归属裁决，物理搬迁不得借 io 批次顺手改 workflow/services 消费面。
+剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖。
 
 ## SEG-Y 文本头 codec 抽离（#1027 第六批）
 
@@ -106,7 +106,7 @@
 
 迁移触发了 `--transitive` 重头出闸闸（heavy_edges/heavy_tus 超基线）：`welltableconvert.h` 批5 起头级直包 `outsourceworkbook.h`/`welltabletypes.h`，io 内消费因同模块豁免无感，services 消费方一迁入即把两个 io 重头传递扇出到 services TU。按「修复手段是删 include 边，不是改基线」纪律，本批同步把 `welltableconvert.h` 轻量化：五个声明中只有 `parseWellTableSheet` 需要 `WellTable`/`WorkbookSheet` 且均为引用参数，改为前置声明（与 `welltable.h` 批4 同一手法），头级只保留 `../domain/wellrecords.h`（domain 非重头）+ Qt；实现侧 `welltableconvert.cpp` 与用完整类型的 `tst_io_workbook_edges.cpp` 按 include-what-you-use 直包两个重头（`welltable.cpp` 本就直包）。收口后 `--transitive` 恰回基线 45/36，不缩不涨。
 
-剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`timedeptool` 是跨模块 domain 归属裁决；`checkshotexchange`/`horizonnativegrid`/`lasalias`/`partialread` 裁决不变。
+剩余候选仍按批3 表：`segyreader` 需先设计并切断缓存索引反依赖；`checkshotexchange`/`horizonnativegrid`/`lasalias`/`partialread` 裁决不变。
 
 ## 规范化层底界文件级读取 parse 化（#1027 第八批）
 
@@ -118,4 +118,15 @@
 
 services 单点授权迁移（照批7 先例，范围只此一件、仅 include 与调用行）：`previewwellbases.cpp` 的受管 `.dat` 底界读改直用 parse API——该消费方本就只传 `.dat`（后缀守卫）且不读 error 出参，读失败/无底界同归空底界 fallthrough，构造性等价。其对 `readWellTable` 的剩余消费（读 RAW 原件 xlsx/csv/tsv/txt）是真容器提取，属门面正当消费形态，不在迁移范围；io 内 `welllayerdepthimport.cpp` 的编排消费不动。`tst_io_workbook_edges`（瘦链 `paleo_io_parse`）补 round-trip、缺失文件诚实报错、无底界行空成功三条直覆，锁住文件级读取可脱离编排/持久化库独立构建测试。
 
-`segyreader`/`timedeptool` 及其余批3 非候选裁决不变；`segyreader` 的缓存索引耦合深化分析（公有 API 面缓存化、checkpoint 续扫状态所有权）留作后续独立设计批。
+`segyreader` 及其余批3 非候选裁决不变；`segyreader` 的缓存索引耦合深化分析（公有 API 面缓存化、checkpoint 续扫状态所有权）留作后续独立设计批。
+
+## TimeDepthTool domain 归属迁移（#1027 第九批）
+
+批9 处理批3 表中除 `segyreader` 外最后一个归属错置候选。`timedeptool.{h,cpp}` 不读写任何格式字节，只在 `TimeDepthTable` 记录上做 depth↔time 纯数值插值；它在 io 内只是历史位置，不是 parse/持久化/导入编排职责。本批把两件物理迁至 `src/domain` 并编入 `paleo_domain`：
+
+- 公共 API、`TimeDepthTable` 输入、文件顺序/不夹取/不外推/哨兵剔除契约与实现逐行不变；
+- workflow/services/tests 的消费 include 全部改到 `domain/timedeptool.h`；不在 `src/io` 留兼容转发头，避免旧归属继续扇出；
+- `tst_timedeptool` 由 `paleo_io` 瘦链到 `paleo_io_parse`：该测试同时用 `parseTimeDepthText` 构造输入，`paleo_io_parse` 已 PUBLIC 依赖 `paleo_domain`，因此不再需要编排/持久化/缓存闭包；
+- `tools/native-perf` 的显式源清单同步改到 `domain/timedeptool.cpp`。
+
+本批不处理 `segyreader`：其公有 API 面缓存化、checkpoint 续扫状态所有权与 `segyindexstore/segyindexvalidate` 反依赖仍需独立设计批。剩余批3 裁决不变。

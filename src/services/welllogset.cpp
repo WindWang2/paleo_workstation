@@ -4,7 +4,7 @@
 #include <QDebug>
 
 #include "catalog/datacatalog.h"
-#include "io/timedeptool.h"     // 方向44：TIME 基准逆插值
+#include "domain/timedeptool.h"     // 方向44：TIME 基准逆插值
 #include "io/projectwelllogread.h"     // 方向44：LAS/DLIS/LIS 统一分派（无感格式差异）
 
 #include <QFileInfo>

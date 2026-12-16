@@ -1,12 +1,11 @@
 // 层：数据
-// io 角色：解析
 #pragma once
 #include <QtGlobal>
 #include <QString>
 
-#include "../domain/wellrecords.h" // TimeDepthTable（纯记录类型；不拖入井表解析入口）
+#include "wellrecords.h" // TimeDepthTable（纯记录类型；不拖入井表解析入口）
 
-// io/ — 时深工具（PROJECT_AREA_PLAN §3 autoplan）：TVD 对 TD 表 TVD 列线性插值
+// domain/ — 时深工具（PROJECT_AREA_PLAN §3 autoplan）：TVD 对 TD 表 TVD 列线性插值
 // 得 TIME(ms)；井分层 TVD 空时用 MD 对 MD 列。契约：
 //   · 行保持文件顺序——不排序、不夹取、不外推；
 //   · -99999/缺列的行不进插值（在单调性与样点数检查之前剔除）；

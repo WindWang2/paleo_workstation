@@ -11,7 +11,7 @@
 
 #include "../catalog/datacatalog.h"
 #include "../domain/mappinghorizons.h"
-#include "../io/timedeptool.h"
+#include "../domain/timedeptool.h"
 #include "../io/wellfileparsers.h"
 #include "../metadata/layermanifest.h"
 #include "../qgis/mappingartifactwriter.h"

@@ -4,7 +4,7 @@
 #include "catalog/wellavailability.h"
 #include "domain/seismic/timedepthmodel.h"
 #include "io/wellfileread.h"
-#include "io/timedeptool.h"
+#include "domain/timedeptool.h"
 #include <paleo_data/service.h>
 #include <QDir>
 #include <QFileInfo>

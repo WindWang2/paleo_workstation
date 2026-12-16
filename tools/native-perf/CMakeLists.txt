@@ -88,7 +88,7 @@ if("welllogset" IN_LIST PALEO_NATIVE_PERF_TESTS)
     io/welllogtext.cpp io/welllogtext_convert.cpp io/welllogtext_xml.cpp
     io/encodingdetect.cpp io/nativemodel_read.cpp io/dataimport_log.cpp
     io/areamodel.cpp io/areamodel_log.cpp io/areamodel_import.cpp io/areamodel_conventions.cpp
-    io/timedeptool.cpp io/cachebudget.cpp io/outsourceworkbook.cpp io/ziparchive.cpp
+    domain/timedeptool.cpp io/cachebudget.cpp io/outsourceworkbook.cpp io/ziparchive.cpp
     catalog/datacatalog.cpp catalog/datacatalog_entities.cpp catalog/datacatalog_assets.cpp
     catalog/datacatalog_links.cpp catalog/datacatalog_versions.cpp catalog/datacatalog_derivation.cpp
     catalog/datacatalog_projection.cpp catalog/datacatalog_export.cpp

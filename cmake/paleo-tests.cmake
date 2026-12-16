@@ -337,7 +337,7 @@ add_paleo_test(tst_seismic_section LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_section PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_timedeptool LIBS paleo_io)
+add_paleo_test(tst_timedeptool LIBS paleo_io_parse)
 target_compile_definitions(tst_import PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_previewmap_canvas LIBS paleo_qgis)

@@ -4,7 +4,7 @@
 #include <algorithm>
 
 #include "../src/io/horizonbinner.h"
-#include "../src/io/timedeptool.h"
+#include "../src/domain/timedeptool.h"
 #include "../src/io/wellfileparsers.h"
 #include "../src/services/seismicmapping.h"
 #include "../src/linkage/seismicmaplink.h"

@@ -10,7 +10,7 @@
 #include "../domain/shaequals.h"
 #include "../domain/predictionevidence.h"
 
-#include "../io/timedeptool.h"
+#include "../domain/timedeptool.h"
 #include "../io/wellfileparsers.h"
 #include "../catalog/datacatalog.h"
 #include "../catalog/catalogversionunit.h"

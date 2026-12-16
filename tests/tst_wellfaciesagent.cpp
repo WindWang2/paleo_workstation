@@ -7,6 +7,7 @@
 #include "workflow/capabilityrecovery.h"
 #include "workflow/documentsession.h"
 #include "catalog/areawellprojection.h"
+#include "catalog/datacatalog.h"
 #include "metadata/projectlock.h"
 #include "metadata/paleoprojectstore.h"
 #include <QProcess>

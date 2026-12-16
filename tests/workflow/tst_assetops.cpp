@@ -1,7 +1,9 @@
+// 层：测试壳
 // 方向 30：workflow/assetops 契约测试——版本回滚（新版本指向旧内容、SHA 一致、
 // 历史保留、篡改拒绝）、物理清理（磁盘+catalog 双清、血缘保护、外链源不碰）、
 // 未决链接批量归位（与导入同一判据：恰一候选才挂）。纯 catalog 栈。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QJsonArray>
@@ -744,5 +746,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestAssetOps)
+PALEO_QTEST_MAIN(TestAssetOps)
 #include "tst_assetops.moc"

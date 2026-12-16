@@ -1,3 +1,4 @@
+// 层：测试壳
 // tst_wellattachmentops — #763：井附件锚深输入解析矩阵（关键路径模块直接测试）。
 //
 // paleo::WellAttachmentOps::parseDepthInput 是井附件面板与锚深对话框共用的唯一
@@ -5,6 +6,7 @@
 // 空串、单位后缀、非正数、数值溢出）没有直接锁定。parseDepthInput 是 static 纯
 // 函数，本矩阵不建 catalog、不起 QApplication，直锁拒收分类与 out 语义。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 
 #include "workflow/wellattachmentops.h"
@@ -247,5 +249,5 @@ void WellAttachmentOpsTests::reasonTextIsNonEmptyForEveryRejection()
   QVERIFY(!paleo::WellAttachmentOps::reasonText(paleo::DepthInputStatus::BadUnit).isEmpty());
 }
 
-QTEST_GUILESS_MAIN(WellAttachmentOpsTests)
+PALEO_QTEST_GUILESS_MAIN(WellAttachmentOpsTests)
 #include "tst_wellattachmentops.moc"

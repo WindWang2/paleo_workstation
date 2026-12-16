@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QThread>
@@ -403,5 +405,5 @@ private slots:
     qInfo() << "SCALE storage submit/scan" << double(submitCost)/scanCost << "heartbeat" << beats << "progress" << progress.size() << "versions" << count;
   }
 };
-QTEST_MAIN(TestStorageGovernance)
+PALEO_QTEST_MAIN(TestStorageGovernance)
 #include "tst_storagegovernance.moc"

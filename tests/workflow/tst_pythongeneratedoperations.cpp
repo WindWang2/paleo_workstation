@@ -1,6 +1,6 @@
 // 层：测试壳
 #include "workflow/pythongeneratedoperation.h"
-#include "fixtures/pythongeneratedsdkfixture.h"
+#include "../fixtures/pythongeneratedsdkfixture.h"
 #include "services/pythongenerated.h"
 #include "services/pythonanalysisselection.h"
 #include "services/paleotaskservice.h"
@@ -20,6 +20,7 @@
 #include <QThread>
 #include <QTimer>
 #include <atomic>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace paleo;
 using namespace paleo::capability;
@@ -170,5 +171,5 @@ private slots:
     QVERIFY(!page(f,record.operationId,128).value("ok").toBool());QCOMPARE(f.catalog.versions().size(),1);
   }
 };
-QTEST_GUILESS_MAIN(TestPythonGeneratedOperations)
+PALEO_QTEST_GUILESS_MAIN(TestPythonGeneratedOperations)
 #include "tst_pythongeneratedoperations.moc"

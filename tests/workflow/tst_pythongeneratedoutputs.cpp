@@ -9,6 +9,7 @@
 #include "ai/chat/domaintools.h"
 #include <QJsonArray>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 using namespace paleo;
 namespace {
 QJsonObject table() {
@@ -102,5 +103,5 @@ private slots:
     QCOMPARE(old.validateFrozen(record),QString("invalid_python_table_outputs_plan"));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonGeneratedOutputs)
+PALEO_QTEST_GUILESS_MAIN(TestPythonGeneratedOutputs)
 #include "tst_pythongeneratedoutputs.moc"

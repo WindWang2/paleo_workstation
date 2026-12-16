@@ -1,5 +1,5 @@
 // 层：测试壳
-#include "fixtures/pythonnumerictablefixture.h"
+#include "../fixtures/pythonnumerictablefixture.h"
 #include "services/pythontableoutputspec.h"
 #include "services/pythonsandboxlimits.h"
 #include "workflow/pythontableoutputoperation.h"
@@ -7,6 +7,7 @@
 #include "services/pythongeneratedspec.h"
 #include "ai/chat/domaintools.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 using namespace paleo;
 namespace {
 QJsonObject declaration() {
@@ -69,5 +70,5 @@ private slots:
     original.stdoutLimitBytes=-1;QCOMPARE(python::constrainSandboxOutput(original,effective),QString("python_output_limit_invalid"));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonTableOutputOperations)
+PALEO_QTEST_GUILESS_MAIN(TestPythonTableOutputOperations)
 #include "tst_pythontableoutputoperations.moc"

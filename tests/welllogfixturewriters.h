@@ -17,18 +17,18 @@
 namespace dlisfix
 {
   // ---- RP66 v1 写入原语（全大端） ----
-  QByteArray u8b(quint64 v)
+  inline QByteArray u8b(quint64 v)
   {
     return QByteArray(1, char(uchar(v)));
   }
-  QByteArray u16be(quint64 v)
+  inline QByteArray u16be(quint64 v)
   {
     QByteArray b;
     b.append(char(uchar(v >> 8)));
     b.append(char(uchar(v)));
     return b;
   }
-  QByteArray u32be(quint64 v)
+  inline QByteArray u32be(quint64 v)
   {
     QByteArray b;
     b.append(char(uchar(v >> 24)));
@@ -37,7 +37,7 @@ namespace dlisfix
     b.append(char(uchar(v)));
     return b;
   }
-  QByteArray uvariBytes(quint64 v)
+  inline QByteArray uvariBytes(quint64 v)
   {
     if (v < 0x40)
       return u8b(v);
@@ -46,31 +46,31 @@ namespace dlisfix
     return QByteArray(1, char(0x80 | (v >> 24))) + u8b((v >> 16) & 0xFF) +
            u8b((v >> 8) & 0xFF) + u8b(v & 0xFF);
   }
-  QByteArray identBytes(const QString &s)
+  inline QByteArray identBytes(const QString &s)
   {
     const QByteArray latin = s.toLatin1();
     return u8b(uchar(latin.size())) + latin;
   }
-  QByteArray obnameBytes(qint64 origin, int copy, const QString &id)
+  inline QByteArray obnameBytes(qint64 origin, int copy, const QString &id)
   {
     return uvariBytes(quint64(origin)) + u8b(quint64(copy)) + identBytes(id);
   }
 
   // ---- 数值表示码编码器（与解析器解码互逆；双射值均为精确二进分数） ----
-  QByteArray fsinglBytes(float v)
+  inline QByteArray fsinglBytes(float v)
   {
     quint32 bits;
     std::memcpy(&bits, &v, 4);
     return u32be(bits);
   }
-  QByteArray fdoublBytes(double v)
+  inline QByteArray fdoublBytes(double v)
   {
     quint64 bits;
     std::memcpy(&bits, &v, 8);
     QByteArray b = u32be(bits >> 32) + u32be(bits & 0xFFFFFFFFu);
     return b;
   }
-  QByteArray ibmBytes(double v)
+  inline QByteArray ibmBytes(double v)
   {
     const bool sign = v < 0;
     double a = std::fabs(v);
@@ -92,7 +92,7 @@ namespace dlisfix
     const quint32 bits = (sign ? 0x80000000u : 0u) | (quint32(exp) << 24) | mant;
     return u32be(bits);
   }
-  QByteArray vaxBytes(double v)
+  inline QByteArray vaxBytes(double v)
   {
     // VAX F：逻辑位型 IEEE 式（隐藏位），磁盘字序交换：[b1 b0 b3 b2]
     const bool sign = v < 0;
@@ -125,7 +125,7 @@ namespace dlisfix
     b.append(char(b3));
     return b;
   }
-  QByteArray fshortBytes(double v)
+  inline QByteArray fshortBytes(double v)
   {
     const bool sign = v < 0;
     double a = std::fabs(v);
@@ -153,7 +153,7 @@ namespace dlisfix
   constexpr int RepIdent = 19;
   constexpr int RepAscii = 20;
 
-  QByteArray setComponent(const QString &type, const QString &name)
+  inline QByteArray setComponent(const QString &type, const QString &name)
   {
     QByteArray b;
     b.append(char(0xE0 | 0x10 | (name.isEmpty() ? 0 : 0x08)));
@@ -162,11 +162,11 @@ namespace dlisfix
       b.append(obnameBytes(0, 0, name));
     return b;
   }
-  QByteArray objectComponent(qint64 origin, int copy, const QString &id)
+  inline QByteArray objectComponent(qint64 origin, int copy, const QString &id)
   {
     return QByteArray(1, char(0x60 | 0x10)) + obnameBytes(origin, copy, id);
   }
-  QByteArray tmplAttr(const QString &label, int repc)
+  inline QByteArray tmplAttr(const QString &label, int repc)
   {
     QByteArray b;
     b.append(char(0x20 | 0x10 | 0x04)); // label + repc
@@ -174,22 +174,22 @@ namespace dlisfix
     b.append(u8b(quint64(repc)));
     return b;
   }
-  QByteArray valueAttr(const QByteArray &value)
+  inline QByteArray valueAttr(const QByteArray &value)
   {
     return QByteArray(1, char(0x20 | 0x01)) + value; // 仅值（列特征走模板默认）
   }
-  QByteArray countValueAttr(int count, const QByteArray &value)
+  inline QByteArray countValueAttr(int count, const QByteArray &value)
   {
     return QByteArray(1, char(0x20 | 0x08 | 0x01)) + uvariBytes(count) + value;
   }
-  QByteArray absentAttr()
+  inline QByteArray absentAttr()
   {
     return QByteArray(1, char(0x00));
   }
 
   // ---- 逻辑记录 / 可见记录封装 ----
   // 单 LRS 字节（attrs 由调用方给全：分段时置前驱/后继位）
-  QByteArray logicalRecordSegment(uchar type, quint8 attrs, const QByteArray &body)
+  inline QByteArray logicalRecordSegment(uchar type, quint8 attrs, const QByteArray &body)
   {
     QByteArray lrs;
     lrs.append(u16be(4 + quint64(body.size())));
@@ -228,7 +228,7 @@ namespace dlisfix
     return lrs;
   }
   // 一个 VR 装整数个 LRS（RP66 §2.2.3：多 LR 打包）
-  QByteArray visibleRecord(const QList<QByteArray> &segments)
+  inline QByteArray visibleRecord(const QList<QByteArray> &segments)
   {
     QByteArray payload;
     for (const QByteArray &s : segments)
@@ -240,7 +240,7 @@ namespace dlisfix
     vr.append(payload);
     return vr;
   }
-  QByteArray wrapLogicalRecord(uchar type, bool explicitFmt, const QByteArray &body)
+  inline QByteArray wrapLogicalRecord(uchar type, bool explicitFmt, const QByteArray &body)
   {
     return visibleRecord({ logicalRecordSegment(type, explicitFmt ? 0x80 : 0x00, body) });
   }
@@ -263,7 +263,7 @@ namespace dlisfix
     }
     return vrs;
   }
-  QByteArray sul()
+  inline QByteArray sul()
   {
     QByteArray b = QByteArray(80, ' ');
     b.replace(0, 4, "0001");
@@ -283,13 +283,13 @@ namespace dlisfix
     QVector<int> dimension;
     QString longNameId;
   };
-  QByteArray reprcValue(int repc, const QByteArray &encoded)
+  inline QByteArray reprcValue(int repc, const QByteArray &encoded)
   {
     Q_UNUSED(repc);
     return encoded;
   }
 
-  QByteArray channelEflrBody(const QVector<ChannelDef> &channels)
+  inline QByteArray channelEflrBody(const QVector<ChannelDef> &channels)
   {
     QByteArray body = setComponent(QStringLiteral("CHANNEL"), QString());
     body += tmplAttr(QStringLiteral("LONG-NAME"), RepObname);
@@ -319,7 +319,7 @@ namespace dlisfix
     }
     return body;
   }
-  QByteArray buildChannelEflr(const QVector<ChannelDef> &channels)
+  inline QByteArray buildChannelEflr(const QVector<ChannelDef> &channels)
   {
     return wrapLogicalRecord(3, true, channelEflrBody(channels));
   }
@@ -331,7 +331,7 @@ namespace dlisfix
     QString indexType;
     QString direction;
   };
-  QByteArray buildFrameEflr(const QVector<FrameDef> &frames)
+  inline QByteArray buildFrameEflr(const QVector<FrameDef> &frames)
   {
     QByteArray body = setComponent(QStringLiteral("FRAME"), QString());
     body += tmplAttr(QStringLiteral("CHANNELS"), RepObname);
@@ -358,7 +358,7 @@ namespace dlisfix
     return wrapLogicalRecord(4, true, body);
   }
 
-  QByteArray buildOriginEflr(const QString &wellName)
+  inline QByteArray buildOriginEflr(const QString &wellName)
   {
     QByteArray body = setComponent(QStringLiteral("ORIGIN"), QString());
     body += tmplAttr(QStringLiteral("WELL-NAME"), RepAscii);
@@ -366,7 +366,7 @@ namespace dlisfix
     body += valueAttr(identBytes(wellName));
     return wrapLogicalRecord(1, true, body);
   }
-  QByteArray buildFileHeaderEflr(const QString &id)
+  inline QByteArray buildFileHeaderEflr(const QString &id)
   {
     QByteArray body = setComponent(QStringLiteral("FILE-HEADER"), QString());
     body += tmplAttr(QStringLiteral("ID"), RepAscii);
@@ -374,7 +374,7 @@ namespace dlisfix
     body += valueAttr(identBytes(id));
     return wrapLogicalRecord(0, true, body);
   }
-  QByteArray buildLongNameEflr(const QString &id, const QString &text)
+  inline QByteArray buildLongNameEflr(const QString &id, const QString &text)
   {
     QByteArray body = setComponent(QStringLiteral("LONG-NAME"), QString());
     body += tmplAttr(QStringLiteral("DESCRIPTION"), RepAscii);
@@ -398,14 +398,14 @@ namespace dlisfix
 namespace lisfix
 {
   QByteArray u8v(quint64 v) { return QByteArray(1, char(uchar(v))); }
-  QByteArray u16be(quint64 v)
+  inline QByteArray u16be(quint64 v)
   {
     QByteArray b;
     b.append(char(uchar(v >> 8)));
     b.append(char(uchar(v)));
     return b;
   }
-  QByteArray u32be(quint64 v)
+  inline QByteArray u32be(quint64 v)
   {
     QByteArray b;
     b.append(char(uchar(v >> 24)));
@@ -414,7 +414,7 @@ namespace lisfix
     b.append(char(uchar(v)));
     return b;
   }
-  QByteArray leU32(quint32 v)
+  inline QByteArray leU32(quint32 v)
   {
     QByteArray b;
     b.append(char(uchar(v)));
@@ -423,14 +423,14 @@ namespace lisfix
     b.append(char(uchar(v >> 24)));
     return b;
   }
-  QString pad4(const QString &s)
+  inline QString pad4(const QString &s)
   {
     QString t = s.left(4);
     while (t.size() < 4)
       t += QLatin1Char(' ');
     return t;
   }
-  QByteArray field(const QString &s, int n)
+  inline QByteArray field(const QString &s, int n)
   {
     QByteArray b(n, ' ');
     b.replace(0, qMin<int>(n, s.toLatin1().size()), s.toLatin1());
@@ -438,7 +438,7 @@ namespace lisfix
   }
 
   // LIS f32 编码（正负二进分数精确；负数尾数 2 补码、符号位独立）
-  quint32 encLisF32(double v)
+  inline quint32 encLisF32(double v)
   {
     const bool sign = v < 0;
     double a = std::fabs(v);
@@ -517,7 +517,7 @@ namespace lisfix
   }
 
   // ---- 记录体构造 ----
-  QByteArray fileHeaderPayload(const QString &name)
+  inline QByteArray fileHeaderPayload(const QString &name)
   {
     QByteArray p;
     p += field(name, 10);
@@ -533,7 +533,7 @@ namespace lisfix
     p += field(QString(), 4); // 对齐到 56
     return p;
   }
-  QByteArray wellsitePayload(const QString &wellName)
+  inline QByteArray wellsitePayload(const QString &wellName)
   {
     // 分量块：[type 69][reprc 65][size][category 0][WELL ][    ][值]
     const QByteArray name = wellName.toLatin1();
@@ -568,7 +568,7 @@ namespace lisfix
     int absentReprc = 0; // 非零 = 写条目 12（缺席值，数值）
     double absentValue = -999.0;
   };
-  QByteArray dfsrPayload(const LisDfsr &d)
+  inline QByteArray dfsrPayload(const LisDfsr &d)
   {
     QByteArray p;
     auto entry = [&p](int type, int size, int reprc, const QByteArray &value) {
@@ -619,7 +619,7 @@ namespace lisfix
   }
 
   // ---- TIF 封装（磁带标头链：小端 type/prev/next） ----
-  QByteArray wrapTif(const QList<QByteArray> &prs)
+  inline QByteArray wrapTif(const QList<QByteArray> &prs)
   {
     QByteArray out;
     quint32 prev = 0;
@@ -640,7 +640,7 @@ namespace lisfix
     QByteArray raw; // 裸 PR 流
     QByteArray tif; // TIF 封装
   };
-  MainFixture buildMain()
+  inline MainFixture buildMain()
   {
     MainFixture fx;
     QByteArray b;

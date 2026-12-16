@@ -268,9 +268,7 @@ add_library(paleo_services_core STATIC
   src/services/dataexport.cpp
   src/services/datagraph.cpp
   src/services/singlefactordef.cpp                  # m2：单因素定义注册表
-  src/services/algoparamschema.cpp                  # m2：算法参数 schema 注册表
   src/services/frozenrasterinput.cpp
-  src/services/algorithmcontract.cpp                # 参数校验与有效默认值
   src/services/algorithmportcontract.cpp            # 端口类型/基数/显式语义兼容
   # 能力目录（引用 AlgorithmSpec，不复制默认值）
   src/services/nativerunners.cpp                    # algo-atom：hztrack 等 services 侧 native 包装

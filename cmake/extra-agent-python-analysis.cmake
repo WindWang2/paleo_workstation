@@ -5,9 +5,7 @@ file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/well_quality.py" 
 file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/attribute_correlation.py" _paleo_python_correlation_sha)
 add_library(paleo_services_pythonanalysis STATIC
   src/services/pythonanalysis.cpp src/services/pythonanalysis_materialize.cpp src/services/pythonanalysis_metadata.cpp
-  src/services/pythonanalysisreport.cpp src/services/pythonanalysisselection.cpp
-  src/services/pythonanalysiscapabilityspec.cpp)
-target_sources(paleo_services_pythonanalysis PRIVATE src/services/pythonanalysiscapabilityspec.h)
+  src/services/pythonanalysisreport.cpp src/services/pythonanalysisselection.cpp)
 target_include_directories(paleo_services_pythonanalysis PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(paleo_services_pythonanalysis PUBLIC paleo_services_pythonruntime paleo_domain Paleo::paleo_data_service Qt6::Core)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonanalysis.cpp" APPEND PROPERTY COMPILE_DEFINITIONS

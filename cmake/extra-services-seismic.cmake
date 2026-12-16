@@ -7,7 +7,6 @@ target_sources(paleo_services_seismic PRIVATE
   src/services/agentseismic3ddisplaycontract.cpp
   src/services/agentseismic3ddisplaycontract.h
   src/services/capabilityseismicinput.cpp
-  src/services/pythonseismictracespec.cpp
   src/services/seismicclusterlabels.cpp
   src/services/seismicdataaccess.cpp
   src/services/seismicdataprojection.cpp
@@ -35,23 +34,19 @@ target_sources(paleo_services_seismic PRIVATE
 
 # P4c：巨库吸干
 target_sources(paleo_services_seismic PRIVATE
-  src/services/synthetictracecapabilityspec.cpp
   src/services/synthetictracecontract.cpp
   src/services/synthetictraceinputs.cpp
   src/services/synthetictraceplan.cpp
   src/services/synthetictraceresult.cpp
-  src/services/traceinversioncapabilityspec.cpp
   src/services/traceinversioncontract.cpp
   src/services/traceinversioninputs.cpp
   src/services/traceinversionplan.cpp
   src/services/traceinversionresult.cpp
 )
 target_sources(paleo_services_seismic PRIVATE
-  src/services/synthetictracecapabilityspec.h
   src/services/synthetictracecontract.h
   src/services/synthetictraceinputs.h
   src/services/synthetictraceresult.h
-  src/services/traceinversioncapabilityspec.h
   src/services/traceinversioncontract.h
   src/services/traceinversioninputs.h
   src/services/traceinversionresult.h
@@ -60,6 +55,7 @@ target_include_directories(paleo_services_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src
 
 target_link_libraries(paleo_services_seismic
   PUBLIC
+    paleo_services_capability
     paleo_services_stratigraphy
     paleo_services_core
     paleo_io

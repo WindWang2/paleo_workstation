@@ -5,7 +5,6 @@ add_library(paleo_services_well STATIC)
 target_sources(paleo_services_well PRIVATE
   src/services/areawellchart.cpp
   src/services/areawellmetadata.cpp
-  src/services/curveexpressioncapabilityspec.cpp
   src/services/curveexpressioncompiler.cpp
   src/services/curveexpressioncontract.cpp
   src/services/curveexpressioninputs.cpp
@@ -17,11 +16,9 @@ target_sources(paleo_services_well PRIVATE
   src/services/petrophysatominputs.cpp
   src/services/petrophysatomplan.cpp
   src/services/petrophysatomresult.cpp
-  src/services/petrophyscapabilityspec.cpp
   src/services/petrophyscomputeservice.cpp
   src/services/petrophyscomputeservice_registration.cpp
   src/services/sectionwellgeometry.cpp
-  src/services/wellclustercapabilityspec.cpp
   src/services/wellclustercontract.cpp
   src/services/wellclusterinputs.cpp
   src/services/wellclustermodel.cpp
@@ -42,7 +39,6 @@ target_sources(paleo_services_well PRIVATE
 target_sources(paleo_services_well PRIVATE
   src/services/areawellchart.h
   src/services/areawellmetadata.h
-  src/services/curveexpressioncapabilityspec.h
   src/services/curveexpressioncompiler.h
   src/services/curveexpressioncontract.h
   src/services/curveexpressioninputs.h
@@ -51,10 +47,8 @@ target_sources(paleo_services_well PRIVATE
   src/services/petrophysatomcontract.h
   src/services/petrophysatominputs.h
   src/services/petrophysatomresult.h
-  src/services/petrophyscapabilityspec.h
   src/services/petrophyscomputeservice.h
   src/services/sectionwellgeometry.h
-  src/services/wellclustercapabilityspec.h
   src/services/wellclustercontract.h
   src/services/wellclusterinputs.h
   src/services/wellclustermodel.h
@@ -87,6 +81,7 @@ target_include_directories(paleo_services_well PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_services_well
   PUBLIC
+    paleo_services_capability
     paleo_services_toolresults
     paleo_services_core
     paleo_services_runtime

@@ -14,13 +14,11 @@ add_library(paleo_services_runtime STATIC)
 target_sources(paleo_services_runtime PRIVATE
   src/services/errorhub.cpp
   src/services/shortcutregistry.cpp
-  src/services/commandspec.cpp
 )
 
 target_sources(paleo_services_runtime PRIVATE
   src/services/errorhub.h
   src/services/shortcutregistry.h
-  src/services/commandspec.h
 )
 
 

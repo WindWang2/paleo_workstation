@@ -58,16 +58,8 @@ target_sources(paleo_services_pythonruntime PRIVATE
 
 # P4c：巨库吸干
 target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythongeneratedoutputspec.cpp
-  src/services/pythongeneratedspec.cpp
-  src/services/pythonnumerictablespec.cpp
-  src/services/pythontableoutputspec.cpp
 )
 target_sources(paleo_services_pythonruntime PRIVATE
-  src/services/pythongeneratedoutputspec.h
-  src/services/pythongeneratedspec.h
-  src/services/pythonnumerictablespec.h
-  src/services/pythontableoutputspec.h
 )
 target_include_directories(paleo_services_pythonruntime PUBLIC "${CMAKE_SOURCE_DIR}/src")
 target_link_libraries(paleo_services_pythonruntime PUBLIC Paleo::paleo_data_service Qt6::Core)

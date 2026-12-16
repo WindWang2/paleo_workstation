@@ -1,3 +1,4 @@
+// 层：测试壳
 // 窄依赖测试：#978 批 5 编辑版本保存/恢复组件契约。验证组件边界、
 // EditSaveJournal token 两阶段恢复、重入互斥、工程重绑与未发布状态聚合；
 // 宿主图层/版本登记/井属性同步全部经 hook 伪造，不启动 QGIS、不实例化地图图层。
@@ -6,6 +7,7 @@
 #include "../src/metadata/editsavejournal.h"
 
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
@@ -566,5 +568,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestMappingEditingVersionService)
+PALEO_QTEST_MAIN(TestMappingEditingVersionService)
 #include "tst_mappingeditingversionservice.moc"

@@ -1,9 +1,11 @@
+// 层：测试壳
 // #978 批 3：影响分析/受控重算/版本对比组件的窄依赖契约。
 // 直接实例化 MappingImpactAnalyzer，不建 MappingWorkbench/QgisLayerService/
 // ConstraintWorkflow：组件边界源码闸；未绑定/缺 hook 失败闭合；同步报告落盘；
 // 重算计划与 startCompose hook 参数；worker/owner opener 分工、异步单槽互斥、
 // catalog 销毁/重绑取消/过期与组件析构不悬垂。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QPointer>
 #include <QRegularExpression>
@@ -655,5 +657,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestMappingImpactAnalyzer)
+PALEO_QTEST_MAIN(TestMappingImpactAnalyzer)
 #include "tst_mappingimpactanalyzer.moc"

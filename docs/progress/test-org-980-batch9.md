@@ -2,7 +2,7 @@
 
 日期：2026-12-16
 分支：`codex/issue-980-batch9`
-基线：`origin/master` `3528f4e9`（#1313 合入后）
+基线：`origin/master` `b00eb76d`（#1316 合入后）
 
 ## 范围
 
@@ -34,7 +34,7 @@
 
 ## 本地验证
 
-验证提交：`45fd783e`（实现提交；本 ledger 补记不改动源码/测试）。
+验证提交：`a5860307`（rebase 后实现提交；ledger 补记不改动源码/测试）。
 
 - configure：`cmake --preset linux-dev -DCMAKE_LIBRARY_ARCHITECTURE=x86_64-linux-gnu` rc=0。
 - 编译：`cmake --build --preset linux-dev --target tst_domain_batch -j8` rc=0。

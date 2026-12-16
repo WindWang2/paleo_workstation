@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QDir>
 #include <QFile>
@@ -17,7 +18,7 @@
 #include "services/petrophyscomputeservice.h"
 #include "workflow/propertymodelworkflow.h"
 #include "workflow/sectionworkbench.h"
-#include "sectionalignmentfixtures.h"
+#include "../sectionalignmentfixtures.h"
 
 using paleo::petrophys::PetroPhysTaskService;
 
@@ -633,5 +634,5 @@ void TestWellLogConsumers::unifiedFormatsReachMdConsumers()
   if (!accepted) QVERIFY(wells.front().alignmentStatus.contains(QStringLiteral("曲线未叠加")));
 }
 
-QTEST_MAIN(TestWellLogConsumers)
+PALEO_QTEST_MAIN(TestWellLogConsumers)
 #include "tst_welllog_consumers.moc"

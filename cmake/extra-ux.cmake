@@ -1,9 +1,5 @@
 # wave/ux-polish — UX 方向新源文件/测试/翻译挂点（CMakeLists 模块表禁改，见
 # CMakeLists.txt「并行开发挂点」注释）。
-# P4：mapping/workbench 源已迁 paleo_ui_mapping
-  # 共享空态卡片（T31 收敛，layertreepanel 迁移见 docs/progress/ux.md seam 表）
-)
-
 # ---- i18n（可选，缺组件不断构建）----
 # lupdate 骨架：translations/paleo_zh_CN.ts；更新走 tools/update_translations.sh
 # （脚本自带 lupdate 探测——PATH/Qt 专有路径都找）。这里只挂一个手动 target：

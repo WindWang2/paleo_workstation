@@ -170,6 +170,33 @@ add_paleo_test_batch(tst_geostat_algorithms_batch
     tests/algorithms/tst_geostat_variogram.cpp
     tests/algorithms/tst_geostat_variogram_barrier.cpp)
 
+# #980 第七批：6 个 stratigraphy web 数值核/golden QTest 共享一个 runner；ctest 名称、
+# 逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 6 份 paleo_algorithms +
+# stratigraphy service 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。tst_stratigraphy_web_real 仍是 env 门控真实数据/性能测试，保留 600s timeout；
+# adapter/workflow/store 因链接集与职责不同不进本批。相关测试集中登记在此。
+add_paleo_test_batch(tst_stratigraphy_web_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core
+  TESTS
+    tst_stratigraphy_web_numeric
+    tst_stratigraphy_web_cluster
+    tst_stratigraphy_web_spatial
+    tst_stratigraphy_web_sequence
+    tst_stratigraphy_web_crosswell
+    tst_stratigraphy_web_real
+  SOURCES
+    tests/algorithms/tst_stratigraphy_web_numeric.cpp
+    tests/algorithms/tst_stratigraphy_web_cluster.cpp
+    tests/algorithms/tst_stratigraphy_web_spatial.cpp
+    tests/algorithms/tst_stratigraphy_web_sequence.cpp
+    tests/algorithms/tst_stratigraphy_web_crosswell.cpp
+    tests/algorithms/tst_stratigraphy_web_real.cpp)
+target_compile_definitions(tst_stratigraphy_web_algorithms_batch PRIVATE
+  PALEO_STRATIGRAPHY_WEB_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/stratigraphy-web")
+set_tests_properties(tst_stratigraphy_web_real PROPERTIES TIMEOUT 600)
+
 add_paleo_test(tst_singlefactor_kernel LIBS paleo_algorithms)
 add_paleo_test(tst_wellsiting_kernel LIBS paleo_algorithms)       # 方向34 / #965：井网辅助纯核功能 Oracle（必过车道）
 add_paleo_test(tst_wellsiting_kernel_perf LIBS paleo_algorithms)  # #965：井网辅助吞吐比率门（拆出挂 perf + RUN_SERIAL）

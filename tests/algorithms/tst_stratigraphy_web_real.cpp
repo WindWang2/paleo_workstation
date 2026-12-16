@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -400,5 +401,5 @@ void TestStratigraphyWebReal::realDataParityAndPerformance() {
   }
 }
 
-QTEST_GUILESS_MAIN(TestStratigraphyWebReal)
+PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebReal)
 #include "tst_stratigraphy_web_real.moc"

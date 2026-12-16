@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QFile>
 #include <QJsonArray>
@@ -138,5 +139,5 @@ void TestStratigraphyWebCrosswell::manualBendIsBounded() {
   QVERIFY(!result.adjustments.empty());
 }
 
-QTEST_GUILESS_MAIN(TestStratigraphyWebCrosswell)
+PALEO_QTEST_GUILESS_MAIN(TestStratigraphyWebCrosswell)
 #include "tst_stratigraphy_web_crosswell.moc"

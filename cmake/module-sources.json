@@ -875,6 +875,7 @@
         "src/services/scriptrunner.h"
       ],
       "links": [
+        "Paleo::paleo_data_service",
         "Qt6::Core",
         "advapi32",
         "ole32"

@@ -1,7 +1,7 @@
 // 层：数据
 #include "catalogquery.h"
 
-#include "datacatalog_api.h"
+#include "datacatalog.h"
 
 CatalogQuery::CatalogQuery(const DataCatalog *catalog) noexcept
     : m_read(catalog)

@@ -137,16 +137,6 @@ QVector<CatalogOp> DataCatalogRead::journal() const
   return m_catalog->journal();
 }
 
-bool DataCatalogRead::exportCatalogJson(const QString &path, QString *error) const
-{
-  if (!m_catalog) {
-    if (error)
-      *error = QStringLiteral("catalog is null");
-    return false;
-  }
-  return m_catalog->exportCatalogJson(path, error);
-}
-
 const RoleRegistry &DataCatalogRead::roleRegistry() const
 {
   if (!m_catalog) {
@@ -185,16 +175,6 @@ FWD1(QSet<QString>, timeDepthConsumersForTable, qlonglong, tableId, {})
 FWD1(QStringList, wellsMatchingName, const QString &, name, {})
 FWD1(bool, isStagedVersion, const QString &, versionId, false)
 FWD1(QString, versionFilePath, const CatalogVersion &, v, {})
-
-bool DataCatalogRead::verifyExternalVersionSha(const CatalogVersion &version, QString *error) const
-{
-  if (!m_catalog) {
-    if (error)
-      *error = QStringLiteral("catalog is null");
-    return false;
-  }
-  return m_catalog->verifyExternalVersionSha(version, error);
-}
 
 CatalogPage<CatalogEntity> DataCatalogRead::entityPage(const QString &type, const QString &after, int limit) const
 {
@@ -267,33 +247,9 @@ QSet<QString> DataCatalogRead::timeDepthConsumersForObjects(const QSet<qlonglong
   return m_catalog->timeDepthConsumersForObjects(sourceIds, volumeId);
 }
 
-bool DataCatalogRead::writeWellsGeoJson(const QString &path, QString *error) const
-{
-  if (!m_catalog) {
-    if (error)
-      *error = QStringLiteral("catalog is null");
-    return false;
-  }
-  return m_catalog->writeWellsGeoJson(path, error);
-}
-bool DataCatalogRead::writeSurveyGeoJson(const QString &path, QString *error) const
-{
-  if (!m_catalog) {
-    if (error)
-      *error = QStringLiteral("catalog is null");
-    return false;
-  }
-  return m_catalog->writeSurveyGeoJson(path, error);
-}
-
 QString DataCatalogRead::resolvedVersionPath(const QString &projectDir, const CatalogVersion &version)
 {
   return DataCatalog::resolvedVersionPath(projectDir, version);
-}
-QString DataCatalogRead::sha256FileHex(const QString &path, QString *error,
-                                       const std::function<bool()> &cancelled)
-{
-  return DataCatalog::sha256FileHex(path, error, cancelled);
 }
 bool DataCatalogRead::isSafePathSegment(const QString &segment)
 {

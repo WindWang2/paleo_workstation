@@ -14,6 +14,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "../domain/result.h"
+
 namespace paleo::jobs {
 
 inline QString futureExceptionText(const std::exception &e)
@@ -22,36 +24,36 @@ inline QString futureExceptionText(const std::exception &e)
   return text.isEmpty() ? QObject::tr("任务异常") : text;
 }
 
+inline QString unhandledFutureExceptionText(const QUnhandledException &wrapped)
+{
+  const std::exception_ptr inner = wrapped.exception();
+  if (!inner)
+    return futureExceptionText(wrapped);
+  try {
+    std::rethrow_exception(inner);
+  } catch (const std::exception &ex) {
+    return futureExceptionText(ex);
+  } catch (...) {
+    return QObject::tr("未命名异常");
+  }
+  return QObject::tr("未命名异常");
+}
+
 template <typename T>
-bool takeFutureResult(const QFuture<T> &future, T *out, QString *error)
+paleo::Result<T> takeFutureResult(const QFuture<T> &future)
 {
   try {
-    if (out)
-      *out = future.result();
-    return true;
+    return paleo::Result<T>::ok(future.result());
   } catch (const QUnhandledException &wrapped) {
-    if (error) {
-      const std::exception_ptr inner = wrapped.exception();
-      if (inner) {
-        try {
-          std::rethrow_exception(inner);
-        } catch (const std::exception &ex) {
-          *error = futureExceptionText(ex);
-        } catch (...) {
-          *error = QObject::tr("未命名异常");
-        }
-      } else {
-        *error = futureExceptionText(wrapped);
-      }
-    }
+    return paleo::Result<T>::error(QStringLiteral("job_future_exception"),
+                                   unhandledFutureExceptionText(wrapped));
   } catch (const std::exception &ex) {
-    if (error)
-      *error = futureExceptionText(ex);
+    return paleo::Result<T>::error(QStringLiteral("job_future_exception"),
+                                   futureExceptionText(ex));
   } catch (...) {
-    if (error)
-      *error = QObject::tr("未命名异常");
+    return paleo::Result<T>::error(QStringLiteral("job_future_exception"),
+                                   QObject::tr("未命名异常"));
   }
-  return false;
 }
 
 using CancelFn = std::function<bool()>;

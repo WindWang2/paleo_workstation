@@ -186,15 +186,16 @@ private slots:
       throw std::runtime_error("boom");
       return 1;
     });
-    int value = 0;
-    QString error;
     // result() 自己等待。不要在辅助函数外 waitForFinished：
     // Qt 6.11 会在那里把 worker 异常直接抛进测试槽。
-    QVERIFY(!paleo::jobs::takeFutureResult(future, &value, &error));
-    QCOMPARE(error, QStringLiteral("boom"));
+    const auto failure = paleo::jobs::takeFutureResult(future);
+    QVERIFY(!failure);
+    QCOMPARE(failure.code(), QStringLiteral("job_future_exception"));
+    QCOMPARE(failure.message(), QStringLiteral("boom"));
     auto ok = QtConcurrent::run([]() -> int { return 7; });
-    QVERIFY(paleo::jobs::takeFutureResult(ok, &value, &error));
-    QCOMPARE(value, 7);
+    const auto success = paleo::jobs::takeFutureResult(ok);
+    QVERIFY(success);
+    QCOMPARE(success.value(), 7);
   }
 };
 

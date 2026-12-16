@@ -18,7 +18,7 @@
 #include "../io/projectwelllogread.h" // 方向44：格式分派
 #include "seismicdataaccess.h"
 #include "../io/streaming.h" // F3：GeoJSON 流式统计（无 DOM 增量扫描）
-#include "../io/timedeptool.h"
+#include "../domain/timedeptool.h"
 #include "../io/wellcompositexml.h"
 #include "../io/wellfileread.h"
 #include "paleotaskservice.h"

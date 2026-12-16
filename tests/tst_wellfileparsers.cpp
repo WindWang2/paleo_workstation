@@ -19,7 +19,7 @@
 #include "io/welltableconvert.h"
 #include "io/welltabletypes.h"
 #include "io/welltableimport.h"
-#include "io/timedeptool.h"
+#include "domain/timedeptool.h"
 #include "io/ziparchive.h"
 #include "metadata/paleoprojectstore.h"
 

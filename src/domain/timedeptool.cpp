@@ -1,7 +1,6 @@
 // 层：数据
-// io 角色：解析
 #include "timedeptool.h"
-#include "../domain/wellnumeric.h"
+#include "wellnumeric.h"
 
 #include <cmath>
 

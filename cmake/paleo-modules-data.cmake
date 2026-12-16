@@ -26,6 +26,7 @@ add_library(paleo_domain STATIC
   src/domain/wellcompositemodel.cpp
   src/domain/lithologystyle.cpp
   src/domain/wellrecords.cpp                        # 井文本记录类型 + XML 嗅探（自 io 下沉）
+  src/domain/timedeptool.cpp                       # TVD/MD ↔ TIME(ms) 纯数值插值（#1027：io→domain）
   src/domain/welltopsedit.cpp                       # 方向 32：分层校验/差异/合并/批量纯函数
   src/domain/projectclassifier.cpp                  # §3 path/extension classifier + xml sniff
   src/domain/arearules.cpp                          # 工程级参数 seam（docs/AREA_PARAMETERS.md）
@@ -242,7 +243,6 @@ add_library(paleo_io STATIC
   src/io/wellsitinglayerstore.cpp
   src/io/horizonbinner.cpp                          # horizon scatter -> binned time raster
   src/io/attrgridout.cpp                            # goal/attr-volume：时间切片属性网格 → 地理参考 GeoTIFF
-  src/io/timedeptool.cpp                            # TVD/MD -> TIME(ms) interpolation
   src/io/ingestplan.cpp                             # C 包：纯 plan + 幂等执行器
   src/io/paleomapfiles.cpp                          # 古地理图文件族发现/复制（自 services 下沉，削 io⇄services 环）
 )

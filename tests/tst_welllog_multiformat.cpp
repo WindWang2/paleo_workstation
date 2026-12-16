@@ -16,7 +16,7 @@
 #include "services/paleotaskservice.h"
 #include "services/petrophyscomputeservice.h"
 #include "services/welllogset.h"
-#include "io/timedeptool.h"
+#include "domain/timedeptool.h"
 #include "io/wellfileparsers.h"
 
 #include "welllogfixturewriters.h"

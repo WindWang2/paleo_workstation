@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/domain/types.h"
 
@@ -196,6 +198,6 @@ private slots:
   }
 };
 
-QTEST_APPLESS_MAIN( TestDomainTypes )
+PALEO_QTEST_APPLESS_MAIN(TestDomainTypes)
 
 #include "tst_domain.moc"

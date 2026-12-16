@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/domain/faciesclassification.h"
 
@@ -91,5 +93,5 @@ void TestDomainFaciesClassification::mutationDemonstration_paletteCycle()
   QVERIFY(c0.red != c1.red || c0.green != c1.green || c0.blue != c1.blue);
 }
 
-QTEST_GUILESS_MAIN(TestDomainFaciesClassification)
+PALEO_QTEST_GUILESS_MAIN(TestDomainFaciesClassification)
 #include "tst_domain_faciesclassification.moc"

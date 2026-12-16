@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/domain/sectiontrace.h"
 
@@ -136,5 +138,5 @@ void TestDomainSectionTrace::mutationDemonstration_interpolationBounds()
   }
 }
 
-QTEST_GUILESS_MAIN(TestDomainSectionTrace)
+PALEO_QTEST_GUILESS_MAIN(TestDomainSectionTrace)
 #include "tst_domain_sectiontrace.moc"

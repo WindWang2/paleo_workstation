@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "../src/domain/wellsitingplan.h"
 
@@ -140,5 +142,5 @@ void TestDomainWellSitingPlan::mutationDemonstration_noDuplicateOnUpsert()
   QCOMPARE(set.scenarios.at(0).name, QStringLiteral("Update 9"));
 }
 
-QTEST_GUILESS_MAIN(TestDomainWellSitingPlan)
+PALEO_QTEST_GUILESS_MAIN(TestDomainWellSitingPlan)
 #include "tst_domain_wellsitingplan.moc"

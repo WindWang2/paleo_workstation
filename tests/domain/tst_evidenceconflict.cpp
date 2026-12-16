@@ -1,7 +1,8 @@
-// 层：测试
+// 层：测试壳
 // G06：多源地质证据冲突分析（纯域层聚合器）——分类、定级、表达与排序。
 #include "../src/domain/evidenceconflict.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 using namespace paleo::evidenceconflict;
 
 namespace {
@@ -373,5 +374,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestEvidenceConflict)
+PALEO_QTEST_GUILESS_MAIN(TestEvidenceConflict)
 #include "tst_evidenceconflict.moc"

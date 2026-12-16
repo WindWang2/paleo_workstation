@@ -1,6 +1,7 @@
-// 层：测试
+// 层：测试壳
 #include "../src/domain/interpretationevidence.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 using namespace paleo::evidence;
 class TestInterpretationEvidence : public QObject {
   Q_OBJECT
@@ -135,5 +136,5 @@ private slots:
     QCOMPARE(r.interpretation, original);
   }
 };
-QTEST_GUILESS_MAIN(TestInterpretationEvidence)
+PALEO_QTEST_GUILESS_MAIN(TestInterpretationEvidence)
 #include "tst_interpretationevidence.moc"

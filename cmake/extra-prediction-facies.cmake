@@ -8,13 +8,8 @@ target_sources(paleo_workflow PRIVATE src/workflow/mapversioncontroller_async.cp
 target_sources(paleo_ui PRIVATE src/ui/pages/wellpredictionpanel.cpp src/ui/pages/faciesconsistencydialog.cpp)  # facies-ux 4 一致性报告
 target_link_libraries(paleo_qgis PRIVATE paleo_domain)
 target_sources(paleo_workflow PRIVATE src/workflow/wellpredictionreview.cpp)
-add_paleo_test(tst_faciesconsistency LIBS paleo_domain)  # facies-ux 4：一致性统计
+# 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。
 add_paleo_test(tst_draftautosave LIBS paleo_qgis)  # facies-ux 4：工作副本属性自动保存
-add_paleo_test(tst_predictionevidence LIBS paleo_domain)  # facies-ux 5：证据链
-add_paleo_test(tst_receiptsemantics LIBS paleo_domain)  # G10b：跨算法统一回执
-add_paleo_test(tst_evidenceconflict LIBS paleo_domain)  # G06：多源证据冲突聚合
-
-add_paleo_test(tst_interpretationevidence LIBS paleo_domain)
 
 add_paleo_test(tst_featureidentity LIBS paleo_qgis)
 

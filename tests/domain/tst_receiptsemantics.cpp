@@ -1,10 +1,11 @@
-// 层：测试
+// 层：测试壳
 // G10b：跨算法统一计算回执归一化（receiptsemantics 纯函数）。
 // upstream_receipts 聚合走 evidencerecord 集成测试，这里只测 normalize /
 // compareWithPlan 本身。纯域层：QCoreApplication 模式，无 QgsApplication。
 #include "../src/domain/receiptsemantics.h"
 #include <QJsonDocument>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace paleo::receipts;
 
@@ -301,5 +302,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestReceiptSemantics)
+PALEO_QTEST_GUILESS_MAIN(TestReceiptSemantics)
 #include "tst_receiptsemantics.moc"

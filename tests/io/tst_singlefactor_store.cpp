@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为约束参数存储）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #ifdef Q_OS_WIN
 #include <windows.h> // 持零共享句柄构造「主文件被占用」（B.5 失败窗口）
@@ -471,5 +472,5 @@ void SingleFactorStoreTests::restoreFileFromBackupKeepsSiteIntactWhenMoveFails()
   QVERIFY2( leftovers.isEmpty(), qPrintable( leftovers.join( QLatin1Char( ',' ) ) ) );
 }
 
-QTEST_MAIN( SingleFactorStoreTests )
+PALEO_QTEST_MAIN(SingleFactorStoreTests)
 #include "tst_singlefactor_store.moc"

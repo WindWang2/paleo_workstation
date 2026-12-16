@@ -420,7 +420,6 @@ add_paleo_test(tst_singlefactor_acquisition LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_structural LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms)
 # tst_singlefactor_samples 已并入上方 #980 第三批 batch。
-add_paleo_test(tst_singlefactor_store LIBS paleo_io)
 add_paleo_test(tst_services2 LIBS paleo_qgis)               # algorithms,metadata,qgis
 add_paleo_test(tst_result LIBS paleo_core)                   # #982：统一 Result<T> 错误码/原因链
 add_paleo_test(tst_sequenceframework LIBS paleo_services)  # 方向28：格架 CRUD/诊断/建议（零写入）断言
@@ -526,7 +525,6 @@ add_paleo_test_batch(tst_welllog_format_batch
 add_paleo_test(tst_keychainslot LIBS paleo_ai)     # PW-122：共用钥匙串实现契约（header-only；include 面仅 src/ai/keychainslot.h）
 add_paleo_test(tst_lasperf LIBS paleo_io)    # 方向21：LAS 读面比率门探针（同进程参照实现）
 add_paleo_test(tst_constraintstore LIBS paleo_workflow)
-add_paleo_test(tst_constraintevidence LIBS paleo_io)
 add_paleo_test(tst_constraintediting LIBS paleo_ui)
 add_paleo_test(tst_shapetools LIBS paleo_ui)
 add_paleo_test(tst_edittools LIBS paleo_ui)
@@ -563,7 +561,6 @@ target_compile_definitions(tst_segy_lines PRIVATE
 add_paleo_test(tst_seismic_index LIBS paleo_services)
 add_paleo_test(tst_seismic_reads LIBS paleo_services Paleo::paleo_data_service)
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
-add_paleo_test(tst_coldstart LIBS paleo_io) # 方向21：数据路径冷启动分段（catalog/索引/LAS 首触 vs 二触）
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3d PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy"

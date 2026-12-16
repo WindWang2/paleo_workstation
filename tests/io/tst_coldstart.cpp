@@ -21,6 +21,7 @@
 //   · 首触之和 ≤ 各段二触之和的某个倍数——即「缓存/索引起作用」这件事本身；
 //   · 每段首触不得比二触显著更慢（若更慢，说明二触没走到缓存路径，探针失真）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -304,5 +305,5 @@ void ColdStartTests::dataPathColdStartSegmentsAreOrderedAndCacheBacked()
   QVERIFY(lasReadMs > 0.0);
 }
 
-QTEST_MAIN(ColdStartTests)
+PALEO_QTEST_MAIN(ColdStartTests)
 #include "tst_coldstart.moc"

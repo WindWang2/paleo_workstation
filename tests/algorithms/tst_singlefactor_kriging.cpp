@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/geostat/variogram.h"
 #include "algorithms/singlefactor/krigingsurface.h"
@@ -1187,5 +1188,5 @@ void SingleFactorKrigingTests::neighborhoodPrefersVariogramMetric()
             qPrintable( QStringLiteral( "Euclidean KNN would return ~100, got %1" ).arg( got ) ) );
 }
 
-QTEST_MAIN( SingleFactorKrigingTests )
+PALEO_QTEST_MAIN(SingleFactorKrigingTests)
 #include "tst_singlefactor_kriging.moc"

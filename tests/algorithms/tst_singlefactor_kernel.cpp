@@ -1,5 +1,6 @@
-// 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
+// 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/curvekernel.h"
 #include "algorithms/singlefactor/localidw.h"
@@ -522,5 +523,5 @@ void SingleFactorKernelTests::cartographicWorkTouchesOnlyCrossings()
   QVERIFY( collinear.unchanged );
 }
 
-QTEST_MAIN( SingleFactorKernelTests )
+PALEO_QTEST_MAIN(SingleFactorKernelTests)
 #include "tst_singlefactor_kernel.moc"

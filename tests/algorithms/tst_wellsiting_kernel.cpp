@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/wellsiting/wellsiting.h"
 #include "algorithms/singlefactor/support.h" // distanceToPolyline（避让断言用）
@@ -411,5 +412,5 @@ void TestWellSitingKernel::contributionMatchesScenarioDelta()
   }
 }
 
-QTEST_MAIN( TestWellSitingKernel )
+PALEO_QTEST_MAIN(TestWellSitingKernel)
 #include "tst_wellsiting_kernel.moc"

@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/depthbatch.h"
 
@@ -184,5 +185,5 @@ void TestDepthBatch::qualityAndEmptyAndCancel() {
   QVERIFY(cancelled.samples.empty());
 }
 
-QTEST_MAIN(TestDepthBatch)
+PALEO_QTEST_MAIN(TestDepthBatch)
 #include "tst_depth_batch.moc"

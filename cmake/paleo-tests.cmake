@@ -97,8 +97,24 @@ target_compile_definitions(tst_domain_batch PRIVATE
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
 add_paleo_test(tst_algorithm_contract LIBS paleo_services)
-add_paleo_test(tst_depth_batch LIBS paleo_algorithms)
-add_paleo_test(tst_seisattr_group LIBS paleo_algorithms)
+# #980 第十五批：4 个 depth/seisattr/dsp/contour 纯数值核 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖。perf 标签项、QGIS/workflow 编排测试不进本批。
+add_paleo_test_batch(tst_numeric_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_depth_batch
+    tst_seisattr_group
+    tst_dsp_fft
+    tst_contourlevels
+  SOURCES
+    tests/algorithms/tst_depth_batch.cpp
+    tests/algorithms/tst_seisattr_group.cpp
+    tests/algorithms/tst_dsp_fft.cpp
+    tests/algorithms/tst_contourlevels.cpp)
 add_paleo_test(tst_capability_gateway LIBS paleo_workflow Paleo::paleo_data_service)
 add_paleo_test(tst_capability_plan LIBS paleo_workflow paleo_services)
 add_paleo_test(tst_operation_control LIBS paleo_workflow paleo_store)
@@ -113,7 +129,6 @@ add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
 add_paleo_test(tst_faciessliver LIBS paleo_algorithms)  # A11：小图斑吸收新旧实现对拍 + 可取消 + 大网格耗时
 add_paleo_test(tst_seismicattr LIBS paleo_algorithms)      # 地震属性核（纯数值，无 QGIS init）
-add_paleo_test(tst_dsp_fft LIBS paleo_algorithms)          # #559：dsp radix-2 FFT 专属套件（解析恒等式 + 独立直求 DFT 对拍；纯数值，无 QGIS init）
 add_paleo_test(tst_sattrio LIBS paleo_io)                 # goal/attr-volume：SATR/SATV 容器 round-trip
 add_paleo_test(tst_seismicattrscan LIBS paleo_services)  # goal/attr-volume：时间切片/属性体扫描编排
 add_paleo_test(tst_workerexceptionsink LIBS paleo_services) # PW-014：工作分片异常转运
@@ -308,7 +323,6 @@ add_paleo_test(tst_singlefactor_partition LIBS paleo_algorithms)
 # tst_singlefactor_faultpath / tst_singlefactor_buffer / tst_singlefactor_regional / tst_singlefactor_avoidance 已并入上方 #980 第三批 batch。
 add_paleo_test(tst_constraint_draw LIBS paleo_ui)
 add_paleo_test(tst_singlefactor_perf LIBS paleo_algorithms)
-add_paleo_test(tst_contourlevels LIBS paleo_algorithms)   # #149 级别数上限
 add_paleo_test(tst_singlefactor_contours LIBS paleo_qgis paleo_services)
 add_paleo_test(tst_singlefactor_fieldcontours LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_contourbudget LIBS paleo_algorithms paleo_qgis paleo_services)

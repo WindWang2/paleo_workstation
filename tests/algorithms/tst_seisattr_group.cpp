@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/seisattrgroup.h"
 #include "algorithms/seismicattr.h"
@@ -384,5 +385,5 @@ void TestSeisAttrGroup::computeAttributeGroupRejectsOverflowAndBudgetExceeded() 
   }
 }
 
-QTEST_MAIN(TestSeisAttrGroup)
+PALEO_QTEST_MAIN(TestSeisAttrGroup)
 #include "tst_seisattr_group.moc"

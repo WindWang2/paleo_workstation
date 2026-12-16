@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "vdbexchangeworkflow_testfixture.h"
+#include "../vdbexchangeworkflow_testfixture.h"
+#include "../support/paleo_qtest_batch.h"
 #include <QTimer>
 
 class TestVdbExchangeWorkflowLifecycle : public QObject {
@@ -139,5 +140,5 @@ void TestVdbExchangeWorkflowLifecycle::synchronousCallbackCanDeleteWorkflow() {
   QVERIFY(called);
 }
 
-QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowLifecycle)
+PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowLifecycle)
 #include "tst_vdbexchangeworkflow_lifecycle.moc"

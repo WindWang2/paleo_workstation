@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "vdbexchangeworkflow_testfixture.h"
+#include "../vdbexchangeworkflow_testfixture.h"
+#include "../support/paleo_qtest_batch.h"
 #include <QTimer>
 
 namespace {
@@ -345,5 +346,5 @@ void TestVdbExchangeWorkflowCatalog::videoParityCatalogQueriesForwardParameters(
   QCOMPARE(h.workflow.lastCrsKw, QStringLiteral("4326"));
 }
 
-QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowCatalog)
+PALEO_QTEST_GUILESS_MAIN(TestVdbExchangeWorkflowCatalog)
 #include "tst_vdbexchangeworkflow_catalog.moc"

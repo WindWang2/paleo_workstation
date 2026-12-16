@@ -2,7 +2,7 @@
 
 日期：2026-12-16
 分支：`codex/issue-980-batch11`
-基线：`origin/master` `c11dbc12`（#1317 合入后）
+基线：`origin/master` `b9f108cd`（#1318 合入后）
 
 ## 范围
 
@@ -25,7 +25,7 @@
 ## 对账
 
 - 迁移前后逻辑测试净 delta 为 0：恰 4 条独立 `add_paleo_test` 移除、恰 4 个同名项进 batch TESTS。
-- `tests/` 根目录独立 `tst_*.cpp`：**667 → 663**；模块子目录测试源：**63 → 67**。
+- `tests/` 根目录独立 `tst_*.cpp`：**661 → 657**；模块子目录测试源：**69 → 73**。
 - 编译单元形状：4 个独立 exe 的 8 个 test/moc TU → 1 个 runner 的 7 个 TU
   （4 个测试源 + runner/registry + 1 个聚合 moc）；链接 edge：**4 → 1**。
 - Linux 本地 runner 二进制：4,750,464 bytes。未伪造 before 体积对照——迁移前 4 个独立 exe
@@ -33,7 +33,7 @@
 
 ## 本地验证
 
-验证提交：`96fec237`（实现提交；本 ledger 补记不改动源码/测试）。
+验证提交：`1971cd1d`（rebase 后最终实现提交；ledger 补记不改动源码/测试）。
 
 - configure：`cmake --preset linux-dev -DCMAKE_LIBRARY_ARCHITECTURE=x86_64-linux-gnu` rc=0。
 - 编译：`cmake --build --preset linux-dev --target tst_welllog_format_batch -j8` rc=0。

@@ -24,7 +24,6 @@ target_sources(paleo_ai PRIVATE src/ai/chat/geostatictools.cpp)
 target_sources(paleo_app PRIVATE src/app/geostaticwiring.cpp)
 
 # W2：严格解码/资源预算/冻结计划往返/注册表一致性（纯值，无 QGIS 运行时）。
-add_paleo_test(tst_geostat_atom_contract LIBS paleo_workflow)
 
 # W3-W8：生产链端到端——真实 tool decode → Host adapter（capture）→
 # TaskService → NativeCppAdapter 数值核 → OperationRecovery/receipt/发布。

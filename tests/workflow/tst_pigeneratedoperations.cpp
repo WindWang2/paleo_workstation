@@ -1,6 +1,6 @@
 // 层：测试壳
-#include "fixtures/pythongeneratedsdkfixture.h"
-#include "fixtures/chatsessionstoragebreaker.h"
+#include "../fixtures/pythongeneratedsdkfixture.h"
+#include "../fixtures/chatsessionstoragebreaker.h"
 #include "workflow/aichatcontroller.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/pythonenvironmentoperation.h"
@@ -8,6 +8,7 @@
 #include "services/pythonanalysiscapabilityspec.h"
 #include "services/pythongenerated.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QEventLoop>
 #include <QFile>
 #include <QHostAddress>
@@ -270,5 +271,5 @@ private slots:
     QCOMPARE(fixture.catalog.versions().size(), 1);
   }
 };
-QTEST_GUILESS_MAIN(TestPiGeneratedOperations)
+PALEO_QTEST_GUILESS_MAIN(TestPiGeneratedOperations)
 #include "tst_pigeneratedoperations.moc"

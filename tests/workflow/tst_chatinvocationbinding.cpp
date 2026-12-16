@@ -1,6 +1,7 @@
 // 层：测试壳
 #include "workflow/chatinvocationbinding.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 namespace {
 ChatSession session() {
@@ -64,5 +65,5 @@ private slots:
     QCOMPARE(paleo::chat::validateInvocationBindings(ChatSession::fromJson(old)), QString("pi_invocation_binding_invalid"));
   }
 };
-QTEST_GUILESS_MAIN(TestChatInvocationBinding)
+PALEO_QTEST_GUILESS_MAIN(TestChatInvocationBinding)
 #include "tst_chatinvocationbinding.moc"

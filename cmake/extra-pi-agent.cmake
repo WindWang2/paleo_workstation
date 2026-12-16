@@ -68,9 +68,32 @@ target_link_libraries(paleo_workflow PUBLIC paleo_services_piagent)
 add_paleo_test(tst_piprotocol LIBS paleo_services_piagent)
 add_paleo_test(tst_piruntime LIBS paleo_services_piagent)
 add_paleo_test(tst_piconversation LIBS paleo_services_piagent)
-add_paleo_test(tst_chatinvocationbinding LIBS paleo_workflow)
-add_paleo_test(tst_pichatbridge LIBS paleo_workflow)
-add_paleo_test(tst_pigeneratedoperations LIBS paleo_workflow)
+# #980 第三十批：7 个 agent 会话/能力编排 workflow QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 7 份
+# paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath
+# 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正
+# ../src 与 fixtures 两类相对包含层级；tst_pigeneratedoperations 的 Windows
+# registry hive 属性仍按同名逻辑 ctest 原样保留。
+add_paleo_test_batch(tst_agent_workflow_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_g2_piterminal
+    tst_g5_conversation_projection
+    tst_geostat_atom_contract
+    tst_chatinvocationbinding
+    tst_pichatbridge
+    tst_pigeneratedoperations
+    tst_evidenceruntime
+  SOURCES
+    tests/workflow/tst_g2_piterminal.cpp
+    tests/workflow/tst_g5_conversation_projection.cpp
+    tests/workflow/tst_geostat_atom_contract.cpp
+    tests/workflow/tst_chatinvocationbinding.cpp
+    tests/workflow/tst_pichatbridge.cpp
+    tests/workflow/tst_pigeneratedoperations.cpp
+    tests/workflow/tst_evidenceruntime.cpp)
 if(WIN32)
   set_property(TEST tst_pigeneratedoperations APPEND PROPERTY
     ENVIRONMENT_MODIFICATION "PALEO_TEST_REGISTRY_HIVE=set:native")

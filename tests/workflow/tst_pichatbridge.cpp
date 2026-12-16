@@ -4,6 +4,7 @@
 #include "catalog/datacatalog.h"
 #include "services/paleotaskservice.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QHostAddress>
 #include <QJsonDocument>
 #include <QScopeGuard>
@@ -298,5 +299,5 @@ private slots:
     QCOMPARE(finished.first().first().toString(), QString("ok"));
   }
 };
-QTEST_GUILESS_MAIN(TestPiChatBridge)
+PALEO_QTEST_GUILESS_MAIN(TestPiChatBridge)
 #include "tst_pichatbridge.moc"

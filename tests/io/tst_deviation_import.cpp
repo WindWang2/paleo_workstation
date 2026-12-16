@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 
 #include <memory>
@@ -278,5 +279,5 @@ void tst_deviation_import::ingestPlanProposesTrajectory()
   QVERIFY(!item.suggestedPrimary);
 }
 
-QTEST_MAIN(tst_deviation_import)
+PALEO_QTEST_MAIN(tst_deviation_import)
 #include "tst_deviation_import.moc"

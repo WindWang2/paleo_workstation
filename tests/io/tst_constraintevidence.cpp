@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QJsonDocument>
 #include <QFile>
@@ -201,5 +203,5 @@ private slots:
     QCOMPARE(copied, 1); // 最新 200 行整页拒收，更老的 1 行仍要带走
   }
 };
-QTEST_GUILESS_MAIN(TestConstraintEvidence)
+PALEO_QTEST_GUILESS_MAIN(TestConstraintEvidence)
 #include "tst_constraintevidence.moc"

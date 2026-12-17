@@ -1,8 +1,9 @@
 // 层：测试壳
 #include "services/pythonanalysisreport.h"
 #include "services/pythonanalysis.h"
-#include "fixtures/pythonanalysisreportfixture.h"
+#include "../fixtures/pythonanalysisreportfixture.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCryptographicHash>
 #include <QDataStream>
 #include <QFile>
@@ -201,5 +202,5 @@ private slots:
     }
   }
 };
-QTEST_GUILESS_MAIN(PythonAnalysisReportTests)
+PALEO_QTEST_GUILESS_MAIN(PythonAnalysisReportTests)
 #include "tst_pythonanalysisreport.moc"

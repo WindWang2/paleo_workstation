@@ -21,11 +21,25 @@ target_sources(paleo_ai PRIVATE src/ai/chat/pythonanalysistools.cpp)
 target_sources(paleo_services_query PRIVATE src/services/projectquery_curves.cpp)
 target_sources(paleo_app_agentproviders PRIVATE src/app/pythonanalysiswiring.cpp src/app/pythonenvironmentwiring.cpp)
 # P3g：python workflow 源已迁 paleo_workflow_python
-add_paleo_test(tst_pythonanalysis LIBS paleo_services_pythonanalysis)
-target_compile_definitions(tst_pythonanalysis PRIVATE
+# #980 第四十批：3 个 Python analysis core/report/selection services QTest
+# 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再
+# 重复链接 3 份 Python analysis 静态闭包。合并资格：测试类名唯一；helper 均在
+# anonymous namespace 或类/函数局部；无 __FILE__/applicationFilePath 夹具依赖、
+# perf/RUN_SERIAL 属性或自定义 main。QFINDTESTDATA 以可执行文件所在目录为基准，
+# runner 仍在同一构建根目录，路径语义不变。
+add_paleo_test_batch(tst_pythonanalysis_services_batch
+  MODULE services_pythonanalysis
+  LIBS paleo_services_pythonanalysis paleo_ai
+  TESTS
+    tst_pythonanalysis
+    tst_pythonanalysisreport
+    tst_pythonanalysisselection
+  SOURCES
+    tests/services/tst_pythonanalysis.cpp
+    tests/services/tst_pythonanalysisreport.cpp
+    tests/services/tst_pythonanalysisselection.cpp)
+target_compile_definitions(tst_pythonanalysis_services_batch PRIVATE
   PALEO_TEST_PYTHON_ANALYSIS_TEMPLATES="${CMAKE_SOURCE_DIR}/vendor/agent-python/templates")
-add_paleo_test(tst_pythonanalysisreport LIBS paleo_services_pythonanalysis)
-add_paleo_test(tst_pythonanalysisselection LIBS paleo_services_pythonanalysis paleo_ai)
 add_paleo_test(tst_pythonanalysisquery LIBS paleo_services_query)
 add_paleo_test(tst_wellbore_curve_window LIBS paleo_workflow paleo_services_pythonanalysis Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_pythonanalysiswiring LIBS paleo_app_agentproviders)

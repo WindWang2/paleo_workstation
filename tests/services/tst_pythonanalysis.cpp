@@ -2,6 +2,7 @@
 #include "services/pythonanalysis.h"
 #include <paleo_data/service.h>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCryptographicHash>
 #include <QFile>
 #include <QFileInfo>
@@ -403,5 +404,5 @@ private:
     QCOMPARE(report.value("scope").toString(),QString("selected_window_only"));
   }
 };
-QTEST_GUILESS_MAIN(PythonAnalysisTests)
+PALEO_QTEST_GUILESS_MAIN(PythonAnalysisTests)
 #include "tst_pythonanalysis.moc"

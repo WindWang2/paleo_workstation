@@ -1,13 +1,14 @@
 // 层：测试壳
 #include "services/pythonimageoutput.h"
 #include "services/pythongenerated.h"
-#include "fixtures/pythonanalysisreportfixture.h"
+#include "../fixtures/pythonanalysisreportfixture.h"
 #include <QCryptographicHash>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QtEndian>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cstring>
 #include <limits>
 
@@ -175,5 +176,5 @@ private slots:
     const auto rejected = accept(frame(image, rgba), image); QCOMPARE(rejected.code, QString("python_png_budget_exceeded")); emptyFailure(rejected);
   }
 };
-QTEST_GUILESS_MAIN(TestPythonImageOutput)
+PALEO_QTEST_GUILESS_MAIN(TestPythonImageOutput)
 #include "tst_pythonimageoutput.moc"

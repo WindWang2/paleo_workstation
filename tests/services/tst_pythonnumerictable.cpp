@@ -1,9 +1,10 @@
 // 层：测试壳
-#include "fixtures/pythonnumerictablefixture.h"
+#include "../fixtures/pythonnumerictablefixture.h"
 #include "services/pythonnumerictable_internal.h"
 #include "services/pythonnumerictablereport.h"
 #include "services/pythongenerated.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QtEndian>
 #include <bit>
 using namespace paleo;
@@ -127,5 +128,5 @@ private slots:
     cut["boundary"]="historical_snapshot";provenance["readCut"]=cut;changed["provenance"]=provenance;QVERIFY(!python::validateNumericTableInputMetadata(changed));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonNumericTable)
+PALEO_QTEST_GUILESS_MAIN(TestPythonNumericTable)
 #include "tst_pythonnumerictable.moc"

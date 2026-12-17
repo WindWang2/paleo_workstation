@@ -2,8 +2,9 @@
 #include "services/pythongenerated.h"
 #include "services/pythonanalysisselection.h"
 #include "services/pythonoutputjson.h"
-#include "fixtures/pythonanalysisreportfixture.h"
+#include "../fixtures/pythonanalysisreportfixture.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 
@@ -103,5 +104,5 @@ private slots:
       QCOMPARE(parsePythonOutputObject("{}"+tail,1024,128,object),QString("python_output_encoding_invalid"));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonGenerated)
+PALEO_QTEST_GUILESS_MAIN(TestPythonGenerated)
 #include "tst_pythongenerated.moc"

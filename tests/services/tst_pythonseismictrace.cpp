@@ -1,10 +1,11 @@
 // 层：测试壳
-#include "fixtures/pythonseismictracefixture.h"
+#include "../fixtures/pythonseismictracefixture.h"
 #include "services/pythonseismictracereport.h"
 #include "services/pythonnumerictablereport.h"
 #include "services/pythongenerated.h"
 #include <QJsonDocument>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <bit>
 using namespace paleo;
 using namespace seismic_trace_fixture;
@@ -105,5 +106,5 @@ private slots:
     provenance["readCut"]=cut;metadata["provenance"]=provenance;QVERIFY(!python::validateSeismicTraceInputMetadata(metadata));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonSeismicTrace)
+PALEO_QTEST_GUILESS_MAIN(TestPythonSeismicTrace)
 #include "tst_pythonseismictrace.moc"

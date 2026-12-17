@@ -4,7 +4,7 @@ target_sources(paleo_services_pythonanalysis PRIVATE
 target_link_libraries(paleo_services_pythonanalysis PRIVATE Qt6::Gui)
 target_sources(paleo_services_core PRIVATE )
 # P3g：python workflow 源已迁 paleo_workflow_python
-add_paleo_test(tst_pythonimageoutput LIBS paleo_services_pythonanalysis Qt6::Gui)
+# tst_pythonimageoutput 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
 option(PALEO_TEST_PYTHON_GENERATED_OUTPUTS_NATIVE "Register real SDK/Python three-port output acceptance" OFF)
 if(PALEO_TEST_PYTHON_GENERATED_OUTPUTS_NATIVE)
   add_paleo_test(tst_pythongeneratedoutputs_native LIBS paleo_app_agentproviders Qt6::Concurrent Qt6::Gui)

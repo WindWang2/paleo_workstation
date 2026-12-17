@@ -163,8 +163,8 @@ src/ui/wellsection/wellsectionpanel.cpp:file:1502
 src/ui/wellsection/wellsectionpanel.cpp:fn:WellSectionPanel:425
 src/ui/welltops/welltopseditordialog.cpp:file:1006
 src/ai/chat/curveexpressiontools.cpp:long:2
-src/ai/chat/domaintools.cpp:file:1060
-src/ai/chat/domaintools.cpp:fn:builtinAiToolSpecs:283
+src/ai/chat/domaintools.cpp:file:1055
+src/ai/chat/domaintools.cpp:fn:builtinAiToolSpecs:278
 src/ai/chat/domaintools.cpp:fn:dispatchAiTool:221
 src/ai/chat/domaintools.cpp:long:5
 src/ai/chat/llmclient.cpp:fn:send:209

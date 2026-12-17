@@ -44634,7 +44634,75 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <source>上传中</source>
             <translation type="unfinished" />
         </message>
-    </context>
+        <message>
+        <source>JSON 页字节预算</source>
+        <translation>JSON page byte budget</translation>
+    </message>
+    <message>
+        <source>local_models 精确模型名；可用性以 prepare 为准</source>
+        <translation>Exact local_models model name; actual availability is determined by prepare</translation>
+    </message>
+    <message>
+        <source>version/version_parents 的目录修订条件</source>
+        <translation>Catalog revision condition for version/version_parents</translation>
+    </message>
+    <message>
+        <source>well_details 中的精确井筒标识</source>
+        <translation>Exact wellbore identifier from well_details</translation>
+    </message>
+    <message>
+        <source>上一页 nextCursor；绑定原筛选与预算</source>
+        <translation>Previous page nextCursor; bound to the original filters and budgets</translation>
+    </message>
+    <message>
+        <source>井名（按目录规范化匹配）</source>
+        <translation>Well name (matched after catalog normalization)</translation>
+    </message>
+    <message>
+        <source>只读分页查询当前工程的井、层位、资产、单井明细或计数摘要；结果带版本与游标，不写数据。井深按来源原值返回。</source>
+        <translation>Read-only paged query of wells, horizons, assets, well details, or count summaries in the current project; results carry versions and cursors and never write data. Well depths are returned in source units.</translation>
+    </message>
+    <message>
+        <source>查询主题</source>
+        <translation>Query topic</translation>
+    </message>
+    <message>
+        <source>每页条目预算</source>
+        <translation>Page item budget</translation>
+    </message>
+    <message>
+        <source>精确 SourceRef；只读元数据，不推断类型/单位</source>
+        <translation>Exact SourceRef; reads metadata only and does not infer type or unit</translation>
+    </message>
+    <message>
+        <source>精确 WellRef；元数据查询不读曲线数值</source>
+        <translation>Exact WellRef; metadata queries do not read curve values</translation>
+    </message>
+    <message>
+        <source>精确井实体标识</source>
+        <translation>Exact well entity identifier</translation>
+    </message>
+    <message>
+        <source>精确地震体十进制标识；不回退推断</source>
+        <translation>Exact decimal seismic volume identifier; no fallback inference</translation>
+    </message>
+    <message>
+        <source>精确模型详情标识</source>
+        <translation>Exact model detail identifier</translation>
+    </message>
+    <message>
+        <source>精确源表十进制标识；不回退推断</source>
+        <translation>Exact decimal source table identifier; no fallback inference</translation>
+    </message>
+    <message>
+        <source>精确目录版本标识</source>
+        <translation>Exact catalog version identifier</translation>
+    </message>
+    <message>
+        <source>资产类型过滤（如 well_log/horizon/seismic）</source>
+        <translation>Asset type filter (for example well_log/horizon/seismic)</translation>
+    </message>
+</context>
     <context>
         <name>QgisCanvasController</name>
         <message>

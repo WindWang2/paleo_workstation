@@ -412,8 +412,8 @@ void TestH7ResultWire::bundledPiQueryResultIsRetrievedAcrossPages() {
 
   auto config = LlmConfig::fromParts(server.endpoint(), QStringLiteral("h7-fixture"),
                                      QByteArrayLiteral("sk-h7-fixture"), false);
-  // 模拟端点每次只回一个工具调用或一句终答，按这个规模预留模型输出，
-  // 让单轮预算覆盖本例要验证的完整分页往返。
+  // 模拟端点每次只回一个工具调用或一句终答。maxTokens 是输出上限配置；
+  // 按 H1 分账它不占 6000 历史窗。
   config.maxTokens = 256;
   controller.setConfig(config);
   QSignalSpy started(&controller, &AiChatController::toolExecutionStarted);

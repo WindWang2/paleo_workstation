@@ -44636,6 +44636,74 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>上传中</source>
         <translation>上传中</translation>
     </message>
+    <message>
+        <source>JSON 页字节预算</source>
+        <translation>JSON 页字节预算</translation>
+    </message>
+    <message>
+        <source>local_models 精确模型名；可用性以 prepare 为准</source>
+        <translation>local_models 精确模型名；可用性以 prepare 为准</translation>
+    </message>
+    <message>
+        <source>version/version_parents 的目录修订条件</source>
+        <translation>version/version_parents 的目录修订条件</translation>
+    </message>
+    <message>
+        <source>well_details 中的精确井筒标识</source>
+        <translation>well_details 中的精确井筒标识</translation>
+    </message>
+    <message>
+        <source>上一页 nextCursor；绑定原筛选与预算</source>
+        <translation>上一页 nextCursor；绑定原筛选与预算</translation>
+    </message>
+    <message>
+        <source>井名（按目录规范化匹配）</source>
+        <translation>井名（按目录规范化匹配）</translation>
+    </message>
+    <message>
+        <source>只读分页查询当前工程的井、层位、资产、单井明细或计数摘要；结果带版本与游标，不写数据。井深按来源原值返回。</source>
+        <translation>只读分页查询当前工程的井、层位、资产、单井明细或计数摘要；结果带版本与游标，不写数据。井深按来源原值返回。</translation>
+    </message>
+    <message>
+        <source>查询主题</source>
+        <translation>查询主题</translation>
+    </message>
+    <message>
+        <source>每页条目预算</source>
+        <translation>每页条目预算</translation>
+    </message>
+    <message>
+        <source>精确 SourceRef；只读元数据，不推断类型/单位</source>
+        <translation>精确 SourceRef；只读元数据，不推断类型/单位</translation>
+    </message>
+    <message>
+        <source>精确 WellRef；元数据查询不读曲线数值</source>
+        <translation>精确 WellRef；元数据查询不读曲线数值</translation>
+    </message>
+    <message>
+        <source>精确井实体标识</source>
+        <translation>精确井实体标识</translation>
+    </message>
+    <message>
+        <source>精确地震体十进制标识；不回退推断</source>
+        <translation>精确地震体十进制标识；不回退推断</translation>
+    </message>
+    <message>
+        <source>精确模型详情标识</source>
+        <translation>精确模型详情标识</translation>
+    </message>
+    <message>
+        <source>精确源表十进制标识；不回退推断</source>
+        <translation>精确源表十进制标识；不回退推断</translation>
+    </message>
+    <message>
+        <source>精确目录版本标识</source>
+        <translation>精确目录版本标识</translation>
+    </message>
+    <message>
+        <source>资产类型过滤（如 well_log/horizon/seismic）</source>
+        <translation>资产类型过滤（如 well_log/horizon/seismic）</translation>
+    </message>
 </context>
 <context>
     <name>QgisCanvasController</name>

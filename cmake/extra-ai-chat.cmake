@@ -80,9 +80,8 @@ add_paleo_test(tst_aichat LIBS paleo_ai)
 # 方向77：工程上下文只读工具（query_project / asset_lineage）——纯 catalog 面，
 # 无 ORT 依赖，有无运行库的构建都跑同一套断言。
 add_paleo_test(tst_aichatprojectquery LIBS paleo_workflow paleo_ai)
-add_paleo_test(tst_project_query LIBS paleo_services_query Qt6::Sql)
-target_sources(tst_project_query PRIVATE vendor/Data_service/tests/well_query_tests.cpp)
-target_compile_definitions(tst_project_query PRIVATE PALEO_EMBED_WELL_QUERY_TEST)
+# tst_project_query 已并入 extra-agent-python-analysis.cmake 的 #980 第四十二批 services_query runner；
+# 其 embedded well-query 附加源与 compile definition 在该 runner 上原样保留。
 add_paleo_test(tst_aichatcapability LIBS paleo_workflow paleo_ai)
 # 装配断言：产品与测试同源（app/aiwiring.cpp）。用 paleo_app 最小链接集，
 # 绕开伞式 paleo_core 在本机的 0xc0000139（见 ledger「宿主红项」）。

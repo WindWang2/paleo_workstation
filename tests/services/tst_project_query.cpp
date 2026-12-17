@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include "catalog/datacatalog.h"
 #include "services/projectquerycapability.h"
 #include "services/artifactversioncapability.h"
@@ -372,5 +373,5 @@ private slots:
     QCOMPARE(page.value("assets").toArray().first().toObject().value("path").toString(),QStringLiteral("<external>/external.txt"));
   }
 };
-QTEST_GUILESS_MAIN(TestProjectQuery)
+PALEO_QTEST_GUILESS_MAIN(TestProjectQuery)
 #include "tst_project_query.moc"

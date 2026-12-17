@@ -6,7 +6,7 @@ target_sources(paleo_services_pythonanalysis PRIVATE
 target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonsandboxprovider.cpp)
 target_sources(paleo_services_core PRIVATE )
 # P3g：python workflow 源已迁 paleo_workflow_python
-add_paleo_test(tst_pythonsandboxreadiness LIBS paleo_services_pythonruntime Qt6::Concurrent)
+# tst_pythonsandboxreadiness 已并入 extra-agent-python.cmake 的 #980 第四十二批 runner。
 # #980 第四十一批：5 个 Python generated/output services QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
 # paleo_services_pythonanalysis 静态闭包。合并资格：测试类名唯一；helper 均在

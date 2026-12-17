@@ -40,7 +40,22 @@ add_paleo_test_batch(tst_pythonanalysis_services_batch
     tests/services/tst_pythonanalysisselection.cpp)
 target_compile_definitions(tst_pythonanalysis_services_batch PRIVATE
   PALEO_TEST_PYTHON_ANALYSIS_TEMPLATES="${CMAKE_SOURCE_DIR}/vendor/agent-python/templates")
-add_paleo_test(tst_pythonanalysisquery LIBS paleo_services_query)
+# #980 第四十二批附组：2 个 project/curve query services QTest 共享一个 runner；
+# 两个测试同属 services_query 模块，ctest 名称、逐项进程、输出文件、沙箱与
+# label 不变。合并资格：测试类名唯一；helper 均在 anonymous namespace 或类/函数
+# 局部；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖、perf/RUN_SERIAL
+# 属性或自定义 main。embedded well-query 附加源与 compile definition 在 runner 上原样保留。
+add_paleo_test_batch(tst_services_query_batch
+  MODULE services_query
+  LIBS paleo_services_query Qt6::Sql
+  TESTS
+    tst_project_query
+    tst_pythonanalysisquery
+  SOURCES
+    tests/services/tst_project_query.cpp
+    tests/services/tst_pythonanalysisquery.cpp)
+target_sources(tst_services_query_batch PRIVATE vendor/Data_service/tests/well_query_tests.cpp)
+target_compile_definitions(tst_services_query_batch PRIVATE PALEO_EMBED_WELL_QUERY_TEST)
 add_paleo_test(tst_wellbore_curve_window LIBS paleo_workflow paleo_services_pythonanalysis Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_pythonanalysiswiring LIBS paleo_app_agentproviders)
 target_compile_definitions(tst_pythonanalysiswiring PRIVATE

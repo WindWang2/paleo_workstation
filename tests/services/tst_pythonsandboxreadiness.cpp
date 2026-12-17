@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QtConcurrent>
 #include <QFutureWatcher>
 #include <QEventLoop>
@@ -121,5 +122,5 @@ private slots:
     }
   }
 };
-QTEST_GUILESS_MAIN(TestPythonSandboxReadiness)
+PALEO_QTEST_GUILESS_MAIN(TestPythonSandboxReadiness)
 #include "tst_pythonsandboxreadiness.moc"

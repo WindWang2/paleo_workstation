@@ -77,8 +77,23 @@ target_link_libraries(paleo_services INTERFACE paleo_services_pythonruntime)
 # P3g：python workflow 源已迁 paleo_workflow_python
 # P3g：python workflow 源已迁 paleo_workflow_python
 # P3g：python workflow 源已迁 paleo_workflow_python
-add_paleo_test(tst_pythondelivery LIBS paleo_services_pythonruntime)
-target_compile_definitions(tst_pythondelivery PRIVATE PALEO_DELIVERY_SOURCE_ROOT="${CMAKE_SOURCE_DIR}")
+# #980 第四十二批：2 个 Python delivery/sandbox-readiness services QTest
+# 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，
+# 只是不再重复链接 2 份 paleo_services_pythonruntime 静态闭包。合并资格：测试
+# 类名唯一；helper 均在 anonymous namespace 或类/函数局部；无 QFINDTESTDATA/
+# __FILE__/applicationFilePath 夹具依赖、perf/RUN_SERIAL 属性或自定义 main。
+# PALEO_DELIVERY_SOURCE_ROOT compile definition 在 runner 上原样保留。
+add_paleo_test_batch(tst_python_delivery_services_batch
+  MODULE services_pythonruntime
+  LIBS paleo_services_pythonruntime Qt6::Concurrent
+  TESTS
+    tst_pythondelivery
+    tst_pythonsandboxreadiness
+  SOURCES
+    tests/services/tst_pythondelivery.cpp
+    tests/services/tst_pythonsandboxreadiness.cpp)
+target_compile_definitions(tst_python_delivery_services_batch PRIVATE
+  PALEO_DELIVERY_SOURCE_ROOT="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_pythonenvironmentconfig LIBS paleo_services_pythonruntime)
 add_paleo_test(tst_pythonenvironmentoperation LIBS paleo_workflow)
 add_paleo_test(tst_pythonenvironmentcontroller LIBS paleo_workflow)

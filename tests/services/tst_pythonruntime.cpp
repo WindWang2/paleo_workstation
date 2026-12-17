@@ -8,6 +8,7 @@
 #include "services/pythonsandbox_linux.h"
 #endif
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -310,5 +311,5 @@ private slots:
     QVERIFY(provider.snapshot().ready());
   }
 };
-QTEST_GUILESS_MAIN(TestPythonRuntime)
+PALEO_QTEST_GUILESS_MAIN(TestPythonRuntime)
 #include "tst_pythonruntime.moc"

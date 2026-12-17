@@ -2,6 +2,7 @@
 #include "services/pythonsandbox_windows_view_logic.h"
 
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace paleo::python::windows_view_logic;
 
@@ -183,5 +184,5 @@ void TestPythonSandboxViewJournal::viewEvictionProtectsBlockedAndKeepsNewest()
   QCOMPARE(evicted, QStringList{QStringLiteral("/views/") + sha2});
 }
 
-QTEST_GUILESS_MAIN(TestPythonSandboxViewJournal)
+PALEO_QTEST_GUILESS_MAIN(TestPythonSandboxViewJournal)
 #include "tst_pythonsandbox_view_journal.moc"

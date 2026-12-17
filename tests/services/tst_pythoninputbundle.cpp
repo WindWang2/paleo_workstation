@@ -1,6 +1,7 @@
 // 层：测试壳
 #include "services/pythoninputbundle.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QTemporaryDir>
 using namespace paleo::python;
@@ -42,5 +43,5 @@ private slots:
     QVERIFY(!checked.ok());QVERIFY(!QFileInfo::exists(project.path()+"/.paleo"));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonInputBundle)
+PALEO_QTEST_GUILESS_MAIN(TestPythonInputBundle)
 #include "tst_pythoninputbundle.moc"

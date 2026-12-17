@@ -1,10 +1,12 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <stdexcept>
 #include <thread>
 #include <vector>
 
-#include "../src/services/workerexceptionsink.h"
+#include "../../src/services/workerexceptionsink.h"
 
 // PW-014：std::thread 分片抛异常须转运到调用线程，而不是 std::terminate。
 class TestWorkerExceptionSink : public QObject
@@ -43,5 +45,5 @@ private slots:
   }
 };
 
-QTEST_APPLESS_MAIN(TestWorkerExceptionSink)
+PALEO_QTEST_APPLESS_MAIN(TestWorkerExceptionSink)
 #include "tst_workerexceptionsink.moc"

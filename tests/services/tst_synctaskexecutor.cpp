@@ -1,9 +1,11 @@
+// 层：测试壳
 // #975：同步测试执行器与生产执行器在只读、忙、取消、失败上逐字段一致。
 // 空执行器立即返回同一结构化拒绝，不调用工作。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QThread>
 
-#include "../src/services/synctaskexecutor.h"
+#include "../../src/services/synctaskexecutor.h"
 
 class TestSyncTaskExecutor : public QObject {
   Q_OBJECT
@@ -106,5 +108,5 @@ void TestSyncTaskExecutor::missingExecutorDoesNotRun() {
   QVERIFY(!refused.accepted);
 }
 
-QTEST_GUILESS_MAIN(TestSyncTaskExecutor)
+PALEO_QTEST_GUILESS_MAIN(TestSyncTaskExecutor)
 #include "tst_synctaskexecutor.moc"

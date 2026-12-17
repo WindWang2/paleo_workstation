@@ -197,7 +197,6 @@ add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
 add_paleo_test(tst_faciessliver LIBS paleo_algorithms)  # A11：小图斑吸收新旧实现对拍 + 可取消 + 大网格耗时
 add_paleo_test(tst_seismicattrscan LIBS paleo_services)  # goal/attr-volume：时间切片/属性体扫描编排
-add_paleo_test(tst_workerexceptionsink LIBS paleo_services) # PW-014：工作分片异常转运
 # #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_algorithms 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
@@ -677,8 +676,24 @@ add_paleo_test(tst_mapping LIBS paleo_workflow)
 
 # ---- wave2 async-ux (D1/D2 异步任务框架 + 任务页进度条) ----
 add_paleo_test(tst_taskservice LIBS paleo_ui)
-add_paleo_test(tst_futuretask LIBS paleo_services) # #479 futuretask.h 专测
-add_paleo_test(tst_synctaskexecutor LIBS paleo_services) # #975 同步执行器与生产终态对拍
+# #980 第三十七批：4 个 services 任务/错误基础设施 QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_services 静态闭包。合并资格：测试类名唯一；helper 均在类内、函数局部
+# 或文件级宏内；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖、
+# compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_services_infra_batch
+  MODULE services
+  LIBS paleo_services
+  TESTS
+    tst_futuretask
+    tst_synctaskexecutor
+    tst_workerexceptionsink
+    tst_errorhub
+  SOURCES
+    tests/services/tst_futuretask.cpp
+    tests/services/tst_synctaskexecutor.cpp
+    tests/services/tst_workerexceptionsink.cpp
+    tests/services/tst_errorhub.cpp)
 add_paleo_test(tst_threeway)          # 伞式（全栈，兼容样本）
 add_paleo_test(tst_chips LIBS paleo_ui)
 add_paleo_test(tst_versions LIBS paleo_workflow)
@@ -785,7 +800,7 @@ set_tests_properties(tst_sanitizer_budget_on PROPERTIES LABELS domain)
 # 崩溃本地转储（§38 留白按本地优先落地）+ 外链源重定位恢复路径。
 # 新增源与测试集中在此块；并行包合并冲突时保留双方行。
 add_paleo_test(tst_crashreport LIBS paleo_services)
-add_paleo_test(tst_errorhub LIBS paleo_services)      # 方向64：去重窗口/聚合/环形逐出/并发（方向76 并入 d54 独值并发用例）
+# tst_errorhub 已并入上方 #980 第三十七批 tst_services_infra_batch，ctest 逻辑名不变。
 # 方向76 合流：54 系呈现件（notificationmanager/notificationcard/
 # errorhistorymodel/errorhistorydock）及其测试（tst_errorhub_d54 /
 # tst_notification_card / tst_notification_m2_challenger /

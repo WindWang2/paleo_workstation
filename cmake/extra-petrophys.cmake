@@ -12,7 +12,7 @@ target_sources(paleo_io_parse PRIVATE src/io/laswriter.cpp)
 add_paleo_test(tst_petrophys LIBS paleo_algorithms)   # 公式/对齐/QC 核（解析断言）
 add_paleo_test(tst_curveexpr LIBS paleo_algorithms)   # 表达式引擎（null 传播/报错路径）
 add_paleo_test(tst_petrophysbatch LIBS paleo_workflow) # 批处理编排（进度/取消/catalog/写队列）
-add_paleo_test(tst_petrophysregistration LIBS paleo_services) # 产物登记 Result 边界（catalog 写失败透传）
+# tst_petrophysregistration 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_petrophyspanel LIBS paleo_ui)      # 参数面板（意图信号/回填门控，offscreen）
 add_paleo_test(tst_petrophysperf LIBS paleo_workflow) # 20 井批跑实测档案（BASELINE 行，比率门）
 target_compile_definitions(tst_petrophysperf PRIVATE

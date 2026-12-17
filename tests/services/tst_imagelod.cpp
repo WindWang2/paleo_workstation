@@ -1,3 +1,4 @@
+// 层：测试壳
 // tests/tst_imagelod.cpp — 方向 79 图片道装载 LOD 验收：
 //   · 两级装载：缩略（解码期降采样，最长边 ≤256、只缩不放）+ fullSize 几何
 //   · 内存比率门：200 张 1024² JPEG，Σ sizeInBytes（LOD）/ Σ（全分辨率）
@@ -8,6 +9,7 @@
 //   · requestDecode 不在调用线程读盘；在途不重复排队；acquire 仍同步装载
 //   · 透明 PNG 棋盘底笔刷
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QImageWriter>
@@ -16,7 +18,7 @@
 #include <QThread>
 #include <QThreadPool>
 
-#include "../src/services/imagelod.h"
+#include "../../src/services/imagelod.h"
 
 #include <atomic>
 #include <cmath>
@@ -272,5 +274,5 @@ class TestImageLod : public QObject
     }
 };
 
-QTEST_MAIN(TestImageLod)
+PALEO_QTEST_MAIN(TestImageLod)
 #include "tst_imagelod.moc"

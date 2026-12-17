@@ -5,5 +5,5 @@
 target_sources(paleo_domain PRIVATE src/domain/deviationsurvey.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 
-add_paleo_test(tst_welllogset_tvd LIBS paleo_services)
+# tst_welllogset_tvd 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_deviation_realarea LIBS paleo_workflow) # 真工区回退面（PALEO_REAL_PROJECT_AREA 门控，未设跳过）

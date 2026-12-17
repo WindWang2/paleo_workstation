@@ -485,7 +485,7 @@ target_compile_definitions(tst_import PRIVATE
   MKPROJECT_MINI_DIR="${CMAKE_SOURCE_DIR}/tools/reference/mkproject/mini")
 add_dependencies(tst_import paleo_mkproject)
 set_tests_properties(tst_import PROPERTIES RUN_SERIAL TRUE)
-add_paleo_test(tst_imagelod LIBS paleo_services)              # 方向79：图片道 LOD/EXIF/LRU
+# tst_imagelod（方向79：图片道 LOD/EXIF/LRU）已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_wellattachmentpanel LIBS paleo_ui)        # 方向79：井附件面板 CRUD offscreen
 # #763：井附件锚深输入解析矩阵（parseDepthInput 纯函数直接锁定：.5/1,5/空串/
 # 单位后缀/非正数/溢出/reasonText 有无契约）——此前只被视图层测试间接覆盖。

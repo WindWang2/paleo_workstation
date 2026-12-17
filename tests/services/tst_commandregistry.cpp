@@ -1,6 +1,7 @@
 // 层：测试壳
 // U0 命令盘点：CommandRegistry 纯数据自检（无 QtWidgets、无主窗）。
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "services/capabilityspec.h"
 #include "services/commandspec.h"
@@ -81,5 +82,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestCommandRegistry)
+PALEO_QTEST_GUILESS_MAIN(TestCommandRegistry)
 #include "tst_commandregistry.moc"

@@ -71,7 +71,7 @@ tests/tst_pythonenv.cpp:d435e63ea3d93cd4:3
 tests/tst_pythonrepl.cpp:670067172daddd45:4
 tests/tst_realprojectacceptance.cpp:0dbaa6f2eb5035b6:4
 tests/tst_ribbontitlefit.cpp:4156cc3f9701b535:1
-tests/tst_scriptprocessscope.cpp:895f561595bd33e5:6
+tests/services/tst_scriptprocessscope.cpp:895f561595bd33e5:6
 tests/tst_scriptrunner.cpp:df37c2b3c463d776:4
 tests/tst_sectionhorizons.cpp:b4ba75f7ba59d464:1
 tests/tst_sectionlifecycle.cpp:6b5030a914592441:1

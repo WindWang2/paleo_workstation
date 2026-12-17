@@ -1,12 +1,13 @@
 // 层：测试壳
-#include "../src/services/pythonenv.h"
-#include "../src/services/scriptprocessscope.h"
+#include "../../src/services/pythonenv.h"
+#include "../../src/services/scriptprocessscope.h"
 
 #include <QProcess>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 // 任务 B（#960）：ScriptProcessScope 契约验收。
@@ -126,5 +127,5 @@ void TestScriptProcessScope::windowsQueryFailureDoesNotClaimIdle()
 #endif
 }
 
-QTEST_GUILESS_MAIN(TestScriptProcessScope)
+PALEO_QTEST_GUILESS_MAIN(TestScriptProcessScope)
 #include "tst_scriptprocessscope.moc"

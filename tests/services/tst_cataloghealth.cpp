@@ -1,11 +1,13 @@
+// 层：测试壳
 // 方向 30：services/cataloghealth 召回测试——人工植入 缺失文件 / SHA 失配 /
 // 未决链接 / 孤立实体 / 无版本资产，快速面全检出且带跳转定位字段；外链 SHA
 // 复验检出篡改、取消即停、工程未开如实报错。纯 catalog 栈（无 QGIS init）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/services/cataloghealth.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/services/cataloghealth.h"
 
 using namespace paleo::health;
 
@@ -315,5 +317,5 @@ void TestCatalogHealth::shaVerifyDetectsManagedTamper()
   QCOMPARE(issues.first().versionId, QStringLiteral("ver-m"));
 }
 
-QTEST_MAIN(TestCatalogHealth)
+PALEO_QTEST_MAIN(TestCatalogHealth)
 #include "tst_cataloghealth.moc"

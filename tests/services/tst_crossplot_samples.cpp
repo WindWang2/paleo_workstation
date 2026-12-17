@@ -1,3 +1,4 @@
+// 层：测试壳
 #include "io/perffixtures.h"
 #include "services/crossplotsamples.h"
 #include "services/crossplotsources.h"
@@ -7,6 +8,7 @@
 #include <QJsonObject>
 #include <QTemporaryDir>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <gdal.h>
 #include <algorithm>
 #include <iterator>
@@ -328,7 +330,7 @@ void TestSamples::unifiedWellSourcesNormalizeMdAndRejectUnsafeAxes() {
            qPrintable(rejectedLas.error));
 }
 
-QTEST_APPLESS_MAIN(TestSamples)
+PALEO_QTEST_APPLESS_MAIN(TestSamples)
 
 // B-05/A-15（full-audit-20261020）：采样内存预算闸——VRT 可用极小磁盘声明
 // 巨网格（30000² ≈ 单源 values+mask 8.1 GB，超 4 GiB 预算），必须在分配前

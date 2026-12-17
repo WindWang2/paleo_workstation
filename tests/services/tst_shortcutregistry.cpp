@@ -1,8 +1,10 @@
+// 层：测试壳
 // 方向63：services/shortcutregistry 单测——注册校验 / 查重（歧义·同上下文·遮蔽）
 // / 上下文包含 / 上下文优先级解析。纯数据层，无 QtWidgets、无主窗。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
-#include "../src/services/shortcutregistry.h"
+#include "../../src/services/shortcutregistry.h"
 
 using paleo::shortcuts::Binding;
 using paleo::shortcuts::ShortcutConflict;
@@ -187,5 +189,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestShortcutRegistry)
+PALEO_QTEST_GUILESS_MAIN(TestShortcutRegistry)
 #include "tst_shortcutregistry.moc"

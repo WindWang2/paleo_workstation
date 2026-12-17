@@ -1,12 +1,14 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QSaveFile>
 #include <QtEndian>
 #include <cmath>
 #include <cstring>
 
-#include "../src/services/seismichorizoncluster.h"
-#include "../src/services/seismicclusterlabels.h"
+#include "../../src/services/seismichorizoncluster.h"
+#include "../../src/services/seismicclusterlabels.h"
 
 #include <gdal.h>
 #include <cpl_conv.h>
@@ -17,7 +19,7 @@
 // 开窗（seismichorizoncluster.cpp:221-225）提均值/RMS/过零率三特征。
 // 方言体（crossline@192 恒 0、xline 取 CDP@21、角点取 181-188——同
 // tst_segy dialectLayout 回归的布局）× SMI 散点层位。
-#include "seismichorizonfixture.h"
+#include "../seismichorizonfixture.h"
 using namespace SeismicHorizonFixture;
 
 // 非平行四边形的真实测网：P1/P2/P3 不能推断第四角。地震 XY 保留整数
@@ -326,5 +328,5 @@ private slots:
 
 };
 
-QTEST_GUILESS_MAIN(TestSeismicHorizonCluster)
+PALEO_QTEST_GUILESS_MAIN(TestSeismicHorizonCluster)
 #include "tst_seismichorizoncluster.moc"

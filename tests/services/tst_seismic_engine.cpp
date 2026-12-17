@@ -1,8 +1,10 @@
+// 层：测试壳
 // Engine 矩阵测试（wave/seismic-engine-deep）：sdk::Dataset Open 矩阵（直读/
 // .sf3c 工作区/Auto 回退/显式 .sf3p）、CancelToken 无半成品发布、paged 转码
 // 取消-续跑-幂等、瓦片流、ReadVoxelWindow、渐进 LOD、useReadPlan 的
 // interpolate 回落、P5 生产道字约定、POSIX StorageProfile。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
@@ -1022,5 +1024,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSeismicEngine)
+PALEO_QTEST_MAIN(TestSeismicEngine)
 #include "tst_seismic_engine.moc"

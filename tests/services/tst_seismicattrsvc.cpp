@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为 services 层属性任务编排）
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCoreApplication>
 #include <QTemporaryDir>
 #include <QFile>
@@ -495,5 +496,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSeismicAttrSvc)
+PALEO_QTEST_MAIN(TestSeismicAttrSvc)
 #include "tst_seismicattrsvc.moc"

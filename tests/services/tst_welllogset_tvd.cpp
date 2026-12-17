@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -431,5 +432,5 @@ void tst_welllogset_tvd::readCurveTvdHonestErrors()
   QVERIFY(std::fabs(out.md.at(0) - 1000.0 * 0.3048) < 1e-9);
 }
 
-QTEST_MAIN(tst_welllogset_tvd)
+PALEO_QTEST_MAIN(tst_welllogset_tvd)
 #include "tst_welllogset_tvd.moc"

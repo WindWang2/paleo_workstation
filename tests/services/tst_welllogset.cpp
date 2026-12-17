@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -11,7 +13,7 @@
 #include "services/crossplotsources.h"
 #include "services/welllogset.h"
 #include "services/wellreadiness.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 namespace
 {
@@ -856,5 +858,5 @@ void TestWellLogSet::warmCancelStopsBetweenFilesWithoutPoisoning()
   QCOMPARE(full.size(), 3);
 }
 
-QTEST_MAIN(TestWellLogSet)
+PALEO_QTEST_MAIN(TestWellLogSet)
 #include "tst_welllogset.moc"

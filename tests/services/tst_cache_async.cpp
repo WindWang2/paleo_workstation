@@ -1,11 +1,13 @@
+// 层：测试壳
 // tst_cache_async — wave/io-perf-cache D4：任务优先级/≤4 工作池/阶段进度/
 // 取消语义/请求合并/预取。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
-#include "../src/io/lascache.h"
-#include "../src/io/perffixtures.h"
+#include "../../src/io/lascache.h"
+#include "../../src/io/perffixtures.h"
 #include "services/paleotaskservice.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -297,5 +299,5 @@ void CacheAsyncTests::lowPriorityDoesNotBlockHigh()
   QVERIFY2(ms < budgetMs, qPrintable(QStringLiteral("high waited %1ms").arg(ms)));
 }
 
-QTEST_MAIN(CacheAsyncTests)
+PALEO_QTEST_MAIN(CacheAsyncTests)
 #include "tst_cache_async.moc"

@@ -1,8 +1,10 @@
+// 层：测试壳
 // G08/G12 证据反向索引（services/evidenceindex）契约回归：
 // 索引是可重建检索结构而非第二事实源——同步幂等性、sha 变化替换、目录
 // 删除传播、损坏记录跳过计数、查询子集正确性与 limit/offset 有界性。
 // 纯 services 层：OGR 读写最小 GPKG 装置，DataCatalog 直接手搓版本。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QJsonDocument>
 #include <QSet>
@@ -13,8 +15,8 @@
 #include <gdal.h>
 #include <ogr_api.h>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/services/evidenceindex.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/services/evidenceindex.h"
 
 using paleo::evidenceindex::Entry;
 using paleo::evidenceindex::Index;
@@ -939,5 +941,5 @@ void TestEvidenceIndex::failedOpenReleasesSqliteConnection() {
   QCOMPARE(evidenceConnections(), before);
 }
 
-QTEST_MAIN(TestEvidenceIndex)
+PALEO_QTEST_MAIN(TestEvidenceIndex)
 #include "tst_evidenceindex.moc"

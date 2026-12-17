@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <QFile>
 #include <QTemporaryDir>
@@ -184,5 +186,5 @@ void TestPetroPhysRegistration::nullCatalogReturnsNotOpen()
            QStringLiteral("well-A"));
 }
 
-QTEST_MAIN(TestPetroPhysRegistration)
+PALEO_QTEST_MAIN(TestPetroPhysRegistration)
 #include "tst_petrophysregistration.moc"

@@ -160,7 +160,7 @@ set_tests_properties(tst_cache_las PROPERTIES RUN_SERIAL TRUE)
 # 由 cmake/paleo-test-labels.cmake 统一登记）——功能测试只留字节一致性与命中计数
 # 等语义断言，-LE perf 不再丢瓦片金字塔的功能覆盖。
 add_paleo_test(tst_perf_catalog LIBS paleo_io)
-add_paleo_test(tst_cache_async LIBS paleo_services)
+# tst_cache_async 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_perf_regress LIBS paleo_io paleo_store)
 # 审计 01 M5：基线按源码树绝对路径找（构建目录在源码树外也能命中）。
 target_compile_definitions(tst_perf_regress PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

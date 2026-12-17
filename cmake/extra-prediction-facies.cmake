@@ -17,7 +17,7 @@ add_paleo_test(tst_composeattribution LIBS paleo_workflow)  # G03/G10a：图斑�
 add_paleo_test(tst_impactrecompute LIBS paleo_workflow)  # G05/G09：空间影响分析 + 受控重算闭环
 add_paleo_test(tst_workbench_impactoutcome LIBS paleo_ui)  # #740：后台影响/对比终态文案
 set_tests_properties(tst_workbench_impactoutcome PROPERTIES TIMEOUT 30)
-add_paleo_test(tst_evidenceindex LIBS paleo_services)  # G08/G12：证据反向索引
+# tst_evidenceindex（G08/G12 证据反向索引）已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_mappingconstraintimportjob LIBS paleo_workflow)  # #978 批 2：约束导入作业组件窄依赖契约
 # #980 第二十六批：5 个 MappingWorkbench 已抽离组件契约 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份

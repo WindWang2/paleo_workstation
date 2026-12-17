@@ -2,6 +2,7 @@
 #include "services/piconversation.h"
 #include "services/piprotocol.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonDocument>
 #include <thread>
 
@@ -83,5 +84,5 @@ private slots:
     request.enabled = true; QCOMPARE(runConversation(request).code, QString("pi_worker_required"));
   }
 };
-QTEST_GUILESS_MAIN(TestPiConversation)
+PALEO_QTEST_GUILESS_MAIN(TestPiConversation)
 #include "tst_piconversation.moc"

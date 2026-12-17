@@ -3,6 +3,7 @@
 #include <QJsonDocument>
 #include <QtEndian>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace paleo::pi;
 class TestPiProtocol:public QObject {
@@ -52,5 +53,5 @@ private slots:
     QVERIFY(!validSession(QString(129,'x')));QVERIFY(!validSession(QString()));
   }
 };
-QTEST_GUILESS_MAIN(TestPiProtocol)
+PALEO_QTEST_GUILESS_MAIN(TestPiProtocol)
 #include "tst_piprotocol.moc"

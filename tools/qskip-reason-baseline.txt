@@ -66,7 +66,7 @@ tests/tst_projectsetup.cpp:77d53f8bd38ad8e4:7
 tests/tst_propmodelpanel.cpp:3444b49dbc5439e4:4
 tests/tst_propmodelperf.cpp:acc43d561c0a6b0b:2
 tests/tst_pythonconsole.cpp:8b402283ea6225cb:1
-tests/tst_pythondelivery.cpp:190006bab4fbac08:1
+tests/services/tst_pythondelivery.cpp:190006bab4fbac08:1
 tests/tst_pythonenv.cpp:d435e63ea3d93cd4:3
 tests/tst_pythonrepl.cpp:670067172daddd45:4
 tests/tst_realprojectacceptance.cpp:0dbaa6f2eb5035b6:4

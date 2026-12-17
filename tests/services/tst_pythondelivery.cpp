@@ -10,6 +10,7 @@
 #include <QTemporaryDir>
 #include <QtEndian>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace paleo::python;
 namespace {
@@ -244,5 +245,5 @@ private slots:
   }
 #endif
 };
-QTEST_GUILESS_MAIN(TestPythonDelivery)
+PALEO_QTEST_GUILESS_MAIN(TestPythonDelivery)
 #include "tst_pythondelivery.moc"

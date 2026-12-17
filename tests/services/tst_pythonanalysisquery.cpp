@@ -5,6 +5,7 @@
 #include "domain/wellref.h"
 #include <paleo_data/service.h>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
@@ -159,5 +160,5 @@ private slots:
     args=f.arguments();args.insert("well_id","well-catalog");QCOMPARE(service.query(args).value("code").toString(),QString("unsupported_topic_argument"));
   }
 };
-QTEST_GUILESS_MAIN(PythonAnalysisQueryTests)
+PALEO_QTEST_GUILESS_MAIN(PythonAnalysisQueryTests)
 #include "tst_pythonanalysisquery.moc"

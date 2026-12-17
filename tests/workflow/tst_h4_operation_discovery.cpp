@@ -5,6 +5,7 @@
 // 严格校验的合成 journal 行（不执行数千次科学计算），oracle 用稳定 ID
 // 集合、扫描计数、缓存保留字节与 journal 原始 SHA。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include "workflow/capabilityrecovery.h"
 #include "workflow/operationdiscovery.h"
 #include "workflow/capabilityops_internal.h"
@@ -1325,5 +1326,5 @@ void H4OperationDiscovery::listTaskIsQuietAndCoverageIsDeclared() {
   QCOMPARE(out.value(QStringLiteral("coverage")).toObject().value(QStringLiteral("complete")).toBool(), true);
 }
 
-QTEST_MAIN(H4OperationDiscovery)
+PALEO_QTEST_MAIN(H4OperationDiscovery)
 #include "tst_h4_operation_discovery.moc"

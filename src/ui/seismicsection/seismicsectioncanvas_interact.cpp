@@ -30,6 +30,23 @@ void updateCrossBand(QWidget *w, const QRect &vp, const QPoint &at)
 } // namespace
 
 void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
+    // 特殊点位标注模式——左键拾取剖面坐标与对应平面 XY
+    if (m_pickMode == SectionPickMode::PointMarker && event->button() == Qt::LeftButton &&
+        viewportRect().contains(event->pos()) && hasData() &&
+        m_orientation == SectionOrientation::Vertical) {
+        const int col = std::clamp(static_cast<int>(std::round(pixelToTrace(event->pos().x()))), 0, m_traces - 1);
+        const double traceFrac = m_traces > 1 ? static_cast<double>(col) / static_cast<double>(m_traces - 1) : 0.0;
+        const double twt = pixelToTime(event->pos().y());
+        const double depth = m_tdModel.TwtMsToDepth(twt);
+        double mapX = qQNaN();
+        double mapY = qQNaN();
+        if (col < static_cast<int>(m_mapCoords.size())) {
+            mapX = m_mapCoords[col].x;
+            mapY = m_mapCoords[col].y;
+        }
+        emit pointMarkerPlaced(col, traceFrac, twt, depth, mapX, mapY);
+        return;
+    }
     // D4.1：种子拾取模式——点击放点（列号+TWT 交由 dock 解析测线号）
     if (m_pickMode == SectionPickMode::Seed && event->button() == Qt::LeftButton &&
         viewportRect().contains(event->pos()) && hasData()) {
@@ -147,6 +164,15 @@ void SeismicSectionCanvas::mouseReleaseEvent(QMouseEvent *event) {
     // 分支硬编码 sample 0，上报的是首行幅值而非点击行）。
     if (event->button() == Qt::LeftButton && !m_pressMoved && hasData() &&
         viewportRect().contains(event->pos()) && m_pickMode == SectionPickMode::None) {
+        for (const auto &m : m_pointMarkerOverlays) {
+            if (!m.visible) continue;
+            const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
+            const double py = timeToPixelY(m.twtMs);
+            if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
+                emit pointMarkerClicked(m.id);
+                break;
+            }
+        }
         updateHoverInfo(event->pos(), /*clicked=*/true);
     }
 }
@@ -207,6 +233,7 @@ void SeismicSectionCanvas::mouseDoubleClickEvent(QMouseEvent *) {
 void SeismicSectionCanvas::leaveEvent(QEvent *) {
     m_hasHover = false;
     update();
+    emit traceHoverLeft();
 }
 
 void SeismicSectionCanvas::updateHoverInfo(const QPoint &pos, bool clicked) {

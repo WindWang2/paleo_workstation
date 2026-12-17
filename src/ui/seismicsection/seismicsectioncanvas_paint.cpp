@@ -19,6 +19,57 @@
 
 namespace seismic {
 
+void SeismicSectionCanvas::paintMapSyncCursor(QPainter &p, const QRect &vp) const {
+    if (!m_mapSyncCursorVisible || !hasData() || m_orientation != SectionOrientation::Vertical)
+        return;
+    const double px = traceToPixelX(std::clamp(m_mapSyncTraceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+    if (px < vp.left() || px > vp.right())
+        return;
+    const auto &tok = PaleoTheme::tokens();
+    QPen pen(tok.primary, 1.8, Qt::DashLine);
+    p.setPen(pen);
+    p.drawLine(QPointF(px, vp.top()), QPointF(px, vp.bottom()));
+}
+
+void SeismicSectionCanvas::paintPointMarkers(QPainter &p, const QRect &vp) const {
+    if (m_pointMarkerOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
+        return;
+    const auto &tok = PaleoTheme::tokens();
+    const QFontMetrics fm(p.font());
+    for (const auto &marker : m_pointMarkerOverlays) {
+        if (!marker.visible)
+            continue;
+        const double px = traceToPixelX(std::clamp(marker.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+        const double py = timeToPixelY(marker.twtMs);
+        if (px < vp.left() - 20 || px > vp.right() + 20 || py < vp.top() - 20 || py > vp.bottom() + 20)
+            continue;
+        const QColor accent = marker.selected ? tok.primary : (marker.color.isValid() ? marker.color : tok.error);
+        if (marker.selected) {
+            p.setPen(QPen(tok.surface, 3.0));
+            p.setBrush(Qt::NoBrush);
+            p.drawEllipse(QPointF(px, py), 8.0, 8.0);
+        }
+        QPolygonF diamond;
+        diamond << QPointF(px, py - 6.0) << QPointF(px + 6.0, py)
+                << QPointF(px, py + 6.0) << QPointF(px - 6.0, py);
+        p.setPen(QPen(tok.surface, 1.5));
+        p.setBrush(accent);
+        p.drawPolygon(diamond);
+
+        const QString label = marker.name.isEmpty() ? marker.category : marker.name;
+        if (!label.isEmpty()) {
+            const QRect textRect = fm.boundingRect(label);
+            const QRectF badge(px + 9.0, py - textRect.height() * 0.5 - 3.0,
+                               textRect.width() + 10.0, textRect.height() + 4.0);
+            p.setPen(QPen(accent, marker.selected ? 1.5 : 1.0));
+            p.setBrush(tok.surface);
+            p.drawRoundedRect(badge, tok.radiusSm, tok.radiusSm);
+            p.setPen(tok.text);
+            p.drawText(badge, Qt::AlignCenter, label);
+        }
+    }
+}
+
 QVector<SeismicSectionCanvas::WellPinLabel> SeismicSectionCanvas::wellPinLabels() const {
     QVector<WellPinLabel> labels;
     if (!hasData() || !m_showWells || m_orientation != SectionOrientation::Vertical) return labels;
@@ -367,7 +418,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
         p.setPen(QPen(QColor(242, 153, 0), 2.0, Qt::DashLine));
         p.drawPolyline(cut);
     }
-
+    paintMapSyncCursor(p, vp); paintPointMarkers(p, vp);
     p.restore();
 
     // 5. Render Top Horizontal Ruler (Distance & Well Pins)

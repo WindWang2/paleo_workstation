@@ -62718,6 +62718,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>New project</translation>
         </message>
         <message>
+            <source>地震剖面对象</source>
+            <translation>Seismic Section Objects</translation>
+        </message>
+        <message>
+            <source>管理地震剖面数据对象（剖面信息、地层属性、平面测线与点位标注）并与平面图位置联动</source>
+            <translation>Manage seismic section objects (profile metadata, strata attributes, planar lines and point markers) synchronized with map view</translation>
+        </message>
+        <message>
             <source>新建空白工程并设置资料来源</source>
             <translation>Create a blank project and set its data sources</translation>
         </message>
@@ -68322,5 +68330,142 @@ Well-based suggestion: %1</translation>
             <source>留空保持原井筒名</source>
             <translation type="unfinished" />
         </message>
+    </context>
+    <context>
+        <name>PaleoMainWindow</name>
+        <message><source>地震剖面对象面板不可用</source><translation>Seismic Section Object panel is unavailable</translation></message>
+        <message><source>剖面对象</source><translation>Section Objects</translation></message>
+        <message><source>管理地震剖面数据对象、地层属性、平面测线与点位标注联动</source><translation>Manage seismic section objects, strata attributes, planar lines and synchronized point markers</translation></message>
+    </context>
+    <context>
+        <name>QObject</name>
+        <message><source>无法添加点位标注</source><translation>Cannot add point marker</translation></message>
+        <message><source>请先捕获或选中一个地震剖面对象</source><translation>Capture or select a seismic section object first</translation></message>
+        <message><source>亮点</source><translation>Bright spot</translation></message>
+        <message><source>添加点位标注失败</source><translation>Failed to add point marker</translation></message>
+        <message><source>无法捕获剖面</source><translation>Cannot capture section</translation></message>
+        <message><source>当前地震剖面视口尚无已提取的数据</source><translation>No extracted seismic section data is loaded in the current viewport</translation></message>
+        <message><source>保存剖面对象失败</source><translation>Failed to save seismic section object</translation></message>
+    </context>
+    <context>
+        <name>paleo::seismicobj::SectionStratumEditDialog</name>
+        <message><source>新增剖面地层属性</source><translation>Add Section Stratum Attribute</translation></message>
+        <message><source>编辑剖面地层属性</source><translation>Edit Section Stratum Attribute</translation></message>
+        <message><source>例如：K1s1 砂砾岩段</source><translation>e.g. K1s1 Conglomerate Member</translation></message>
+        <message><source>选择地层颜色</source><translation>Select Stratum Color</translation></message>
+        <message><source>扩展属性，每行 key=value，例如：
+porosity=0.14
+net_gross=0.62</source><translation>Extended properties (one key=value per line), e.g.:
+porosity=0.14
+net_gross=0.62</translation></message>
+        <message><source>地层名称*</source><translation>Stratum Name*</translation></message>
+        <message><source>层位 ID</source><translation>Horizon ID</translation></message>
+        <message><source>顶界面</source><translation>Top Horizon</translation></message>
+        <message><source>底界面</source><translation>Bottom Horizon</translation></message>
+        <message><source>岩性</source><translation>Lithology</translation></message>
+        <message><source>沉积相</source><translation>Facies</translation></message>
+        <message><source>平均 TWT</source><translation>Average TWT</translation></message>
+        <message><source>时间厚度</source><translation>Time Thickness</translation></message>
+        <message><source>地层厚度</source><translation>Stratum Thickness</translation></message>
+        <message><source>显示颜色</source><translation>Display Color</translation></message>
+        <message><source>扩展属性</source><translation>Extended Properties</translation></message>
+    </context>
+    <context>
+        <name>paleo::seismicobj::SectionPointMarkerEditDialog</name>
+        <message><source>新增特殊点位标注</source><translation>Add Special Point Marker</translation></message>
+        <message><source>编辑特殊点位标注</source><translation>Edit Special Point Marker</translation></message>
+        <message><source>例如：F1 断层断点 / 亮点 A</source><translation>e.g. F1 Fault Break / Bright Spot A</translation></message>
+        <message><source>断层点</source><translation>Fault Point</translation></message>
+        <message><source>亮点</source><translation>Bright Spot</translation></message>
+        <message><source>构造高点</source><translation>Structural High</translation></message>
+        <message><source>井震标定点</source><translation>Well-Tie Point</translation></message>
+        <message><source>异常点</source><translation>Anomaly</translation></message>
+        <message><source>在剖面与平面图同步显示该点位</source><translation>Show this marker on both section and map views</translation></message>
+        <message><source>选择标注颜色</source><translation>Select Marker Color</translation></message>
+        <message><source>点位名称*</source><translation>Marker Name*</translation></message>
+        <message><source>点位类别</source><translation>Category</translation></message>
+        <message><source>剖面位置比例 (0-1)</source><translation>Trace Fraction (0-1)</translation></message>
+        <message><source>双程走时 TWT</source><translation>Two-Way Time (TWT)</translation></message>
+        <message><source>估算深度</source><translation>Estimated Depth</translation></message>
+        <message><source>平面坐标 X</source><translation>Planar Coordinate X</translation></message>
+        <message><source>平面坐标 Y</source><translation>Planar Coordinate Y</translation></message>
+        <message><source>所属地层</source><translation>Stratum</translation></message>
+        <message><source>标注颜色</source><translation>Marker Color</translation></message>
+        <message><source>地质备注</source><translation>Geological Note</translation></message>
+    </context>
+    <context>
+        <name>paleo::seismicobj::SectionPlanarEditDialog</name>
+        <message><source>新建地震剖面对象</source><translation>New Seismic Section Object</translation></message>
+        <message><source>编辑地震剖面对象与平面测线</source><translation>Edit Seismic Section Object and Planar Line</translation></message>
+        <message><source>例如：Inline 108 关键剖面</source><translation>e.g. Key Section Inline 108</translation></message>
+        <message><source>Inline 测线</source><translation>Inline Section</translation></message>
+        <message><source>Crossline 测线</source><translation>Crossline Section</translation></message>
+        <message><source>任意线 / 折线剖面</source><translation>Arbitrary / Polyline Section</translation></message>
+        <message><source>连井地震剖面</source><translation>Well-Tie Seismic Section</translation></message>
+        <message><source>留空默认工程局部坐标系，或填 EPSG:xxxx</source><translation>Leave empty for project local CRS, or specify EPSG:xxxx</translation></message>
+        <message><source>逗号分隔的关联井名/ID</source><translation>Comma-separated associated well names/IDs</translation></message>
+        <message><source>平面测线顶点列表，每行 X, Y（至少 2 个点），例如：
+500.0, 1200.0
+2500.0, 1800.0</source><translation>Planar line vertices, one X, Y pair per line (at least 2 points), e.g.:
+500.0, 1200.0
+2500.0, 1800.0</translation></message>
+        <message><source>剖面名称*</source><translation>Section Name*</translation></message>
+        <message><source>说明备注</source><translation>Description</translation></message>
+        <message><source>剖面类型</source><translation>Section Type</translation></message>
+        <message><source>线号 / 切片序号</source><translation>Line / Slice Index</translation></message>
+        <message><source>源地震体路径</source><translation>Source Seismic Volume</translation></message>
+        <message><source>平面坐标系</source><translation>Planar CRS</translation></message>
+        <message><source>关联井位</source><translation>Associated Wells</translation></message>
+        <message><source>平面测线坐标点</source><translation>Planar Vertices</translation></message>
+    </context>
+    <context>
+        <name>paleo::seismicobj::SeismicSectionObjectPanel</name>
+        <message><source>剖面 ⇄ 平面联动就绪（悬停或点击即可同步定位）</source><translation>Section ⇄ Map sync ready (hover or click to locate)</translation></message>
+        <message><source>剖面光标 → 平面 (%1, %2) %3</source><translation>Section cursor → Map (%1, %2) %3</translation></message>
+        <message><source>测线位置</source><translation>Line position</translation></message>
+        <message><source>标注点 %1</source><translation>Marker %1</translation></message>
+        <message><source>已双向定位：%1 · 位置 %2% · 累计 %3 m</source><translation>Synced locate: %1 · %2% · %3 m</translation></message>
+        <message><source>线长(m)</source><translation>Length (m)</translation></message>
+        <message><source>地层</source><translation>Strata</translation></message>
+        <message><source>点位</source><translation>Markers</translation></message>
+        <message><source>捕获当前剖面</source><translation>Capture Section</translation></message>
+        <message><source>新建</source><translation>New</translation></message>
+        <message><source>打开剖面</source><translation>Open Section</translation></message>
+        <message><source>定位平面</source><translation>Focus Map</translation></message>
+        <message><source>地图叠加</source><translation>Map Overlay</translation></message>
+        <message><source>属性项</source><translation>Property</translation></message>
+        <message><source>剖面与平面信息</source><translation>Profile &amp; Planar Info</translation></message>
+        <message><source>新增地层</source><translation>Add Stratum</translation></message>
+        <message><source>地层名</source><translation>Stratum</translation></message>
+        <message><source>顶/底界面</source><translation>Top / Bottom</translation></message>
+        <message><source>TWT/厚度</source><translation>TWT / Thickness</translation></message>
+        <message><source>地层属性</source><translation>Strata Attributes</translation></message>
+        <message><source>剖面拾取标注</source><translation>Pick Markers</translation></message>
+        <message><source>新增点位</source><translation>Add Marker</translation></message>
+        <message><source>联动定位</source><translation>Sync Locate</translation></message>
+        <message><source>点位名称</source><translation>Marker</translation></message>
+        <message><source>点位类别</source><translation>Category</translation></message>
+        <message><source>位置%</source><translation>Pos %</translation></message>
+        <message><source>TWT(ms)</source><translation>TWT (ms)</translation></message>
+        <message><source>平面(X,Y)</source><translation>Planar (X, Y)</translation></message>
+        <message><source>点位标注</source><translation>Point Markers</translation></message>
+        <message><source>对象 ID</source><translation>Object ID</translation></message>
+        <message><source>线号 / 切片</source><translation>Line / Slice</translation></message>
+        <message><source>地震道 × 样点</source><translation>Traces × Samples</translation></message>
+        <message><source>时间窗 (TWT)</source><translation>TWT Window</translation></message>
+        <message><source>源地震体</source><translation>Source Volume</translation></message>
+        <message><source>工程局部坐标系</source><translation>Project Local CRS</translation></message>
+        <message><source>测线长度 / 方位角</source><translation>Length / Azimuth</translation></message>
+        <message><source>平面顶点数</source><translation>Planar Vertices</translation></message>
+        <message><source>只读工程模式下禁止修改</source><translation>Editing disabled in read-only project mode</translation></message>
+        <message><source>创建剖面对象失败</source><translation>Failed to create section object</translation></message>
+        <message><source>更新剖面对象失败</source><translation>Failed to update section object</translation></message>
+        <message><source>删除剖面对象失败</source><translation>Failed to delete section object</translation></message>
+        <message><source>新增地层属性失败</source><translation>Failed to add stratum attribute</translation></message>
+        <message><source>更新地层属性失败</source><translation>Failed to update stratum attribute</translation></message>
+        <message><source>删除地层属性失败</source><translation>Failed to remove stratum attribute</translation></message>
+        <message><source>新增点位标注失败</source><translation>Failed to add point marker</translation></message>
+        <message><source>更新点位标注失败</source><translation>Failed to update point marker</translation></message>
+        <message><source>删除点位标注失败</source><translation>Failed to remove point marker</translation></message>
     </context>
 </TS>

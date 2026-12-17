@@ -216,6 +216,7 @@
     "tst_receiptsemantics",
     "tst_sanitizer_budget",
     "tst_seismic_core",
+    "tst_seismicsectionobject",
     "tst_sgycoordmapper",
     "tst_singlefactor_constraintuse",
     "tst_singlefactor_contract",
@@ -287,6 +288,9 @@
   ],
   "linkage": [
     "tst_linkage"
+  ],
+  "metadata": [
+    "tst_seismicsectionobjectstore"
   ],
   "qgis": [
     "tst_attributetablehost",
@@ -602,6 +606,7 @@
     "tst_seismic_welltie",
     "tst_seismicattrui",
     "tst_seismicmapping",
+    "tst_seismicsectionobjectui",
     "tst_timedepthalignment"
   ],
   "ui_vdb": [
@@ -753,6 +758,7 @@
     "tst_realizationworkflow",
     "tst_sectiontopsexchange",
     "tst_sectiontrajectory",
+    "tst_seismicsectionobjectcontroller",
     "tst_singlefactor_asynccontour",
     "tst_singlefactor_constraintreceipts",
     "tst_singlefactor_faults",

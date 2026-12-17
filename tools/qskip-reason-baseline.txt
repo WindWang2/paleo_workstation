@@ -28,7 +28,7 @@ tests/tst_geostat_realarea.cpp:fe2eb96997d979fa:1
 tests/algorithms/tst_gmm_chunked.cpp:7afc4417f0e3e138:1
 tests/tst_gridding_realarea.cpp:d6fdfa345a420105:1
 tests/tst_h2_sessionarchive.cpp:b6a091acf324be73:1
-tests/tst_h4_operation_discovery.cpp:ffd97b11b731bfbc:1
+tests/workflow/tst_h4_operation_discovery.cpp:ffd97b11b731bfbc:1
 tests/tst_h5_plan_assembly.cpp:851aa3e4df31b4ed:1
 tests/tst_horizonbinner.cpp:3b4588d776f9a8c5:1
 tests/tst_horizontracksvc.cpp:ad3ef087e57a370d:1

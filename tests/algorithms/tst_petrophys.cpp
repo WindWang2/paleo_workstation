@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/petrophys.h"
 
@@ -448,5 +449,5 @@ void TestPetroPhys::testCurveNullSentinels()
   QCOMPARE(phi[2], 0.0);
 }
 
-QTEST_MAIN(TestPetroPhys)
+PALEO_QTEST_MAIN(TestPetroPhys)
 #include "tst_petrophys.moc"

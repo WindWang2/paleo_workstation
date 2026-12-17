@@ -1,5 +1,6 @@
 // 层：测试壳（被测对象为数据层纯数值核 horizontrack）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/horizontrack.h"
 #include "algorithms/seismicattr.h"
@@ -755,5 +756,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestHorizonTrack)
+PALEO_QTEST_GUILESS_MAIN(TestHorizonTrack)
 #include "tst_horizontrack.moc"

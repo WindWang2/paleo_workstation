@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/curveexpr.h"
 
@@ -273,5 +274,5 @@ void TestCurveExpr::deepNestingRejected()
 
 }
 
-QTEST_MAIN(TestCurveExpr)
+PALEO_QTEST_MAIN(TestCurveExpr)
 #include "tst_curveexpr.moc"

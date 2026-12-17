@@ -1,8 +1,10 @@
+// 层：测试壳
 // tst_futuretask — futuretask.h（paleo::tasks::track）专测（#479 测试盲区）：
 // promise 型后台作业经统一池/注册表/取消通道挂账的契约——成功/错误串回填、
 // 任务侧取消传导到 QFuture、拥有方 watcher 先亡的终态闭环、非可取消路线的
 // task 自持观察者、pool() 的选池语义。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QElapsedTimer>
 #include <atomic>
 #include <memory>
@@ -11,8 +13,8 @@
 #include <QThreadPool>
 #include <QtConcurrent>
 
-#include "../src/services/futuretask.h"
-#include "perfbudget_relax.h"
+#include "../../src/services/futuretask.h"
+#include "../perfbudget_relax.h"
 
 class TestFutureTask : public QObject
 {
@@ -157,5 +159,5 @@ void TestFutureTask::poolSelectsServicePool()
   QCOMPARE(paleo::tasks::pool(&svc), svc.workerPool());
 }
 
-QTEST_GUILESS_MAIN(TestFutureTask)
+PALEO_QTEST_GUILESS_MAIN(TestFutureTask)
 #include "tst_futuretask.moc"

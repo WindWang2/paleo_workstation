@@ -1,14 +1,16 @@
+// 层：测试壳
 // 方向64：ErrorHub 单测——去重 60s 固定窗口 / 聚合计数 / 环形逐出 / 分级路由 /
 // 过滤查询 / 边界（0 条、上限+1、同键并发）。时间经 setClockForTest 注入，
 // 不依赖墙钟。方向76 并入 tst_errorhub_d54（已删）的独值并发用例
 // （读写并发不变量、重入槽安全）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QSignalSpy>
 #include <QThread>
 #include <atomic>
 #include <vector>
 
-#include "../src/services/errorhub.h"
+#include "../../src/services/errorhub.h"
 
 class TestErrorHub : public QObject
 {
@@ -328,5 +330,5 @@ void TestErrorHub::globalInstall()
     QVERIFY(ErrorHub::global() == nullptr);  // 析构自动摘除
 }
 
-QTEST_GUILESS_MAIN(TestErrorHub)
+PALEO_QTEST_GUILESS_MAIN(TestErrorHub)
 #include "tst_errorhub.moc"

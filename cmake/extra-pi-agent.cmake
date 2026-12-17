@@ -63,9 +63,22 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/piruntime.cpp" APPEND PROP
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_paleo_pi_lock}" "${_paleo_pi_anchors}")
 target_link_libraries(paleo_services INTERFACE paleo_services_piagent)
 target_link_libraries(paleo_workflow INTERFACE paleo_services_piagent)
-add_paleo_test(tst_piprotocol LIBS paleo_services_piagent)
-add_paleo_test(tst_piruntime LIBS paleo_services_piagent)
-add_paleo_test(tst_piconversation LIBS paleo_services_piagent)
+# #980 第三十八批：3 个 Pi agent protocol/runtime/conversation services QTest
+# 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再
+# 重复链接 3 份 paleo_services_piagent 静态闭包。合并资格：测试类名唯一；
+# helper 均在 anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_piagent_services_batch
+  MODULE services_piagent
+  LIBS paleo_services_piagent
+  TESTS
+    tst_piprotocol
+    tst_piruntime
+    tst_piconversation
+  SOURCES
+    tests/services/tst_piprotocol.cpp
+    tests/services/tst_piruntime.cpp
+    tests/services/tst_piconversation.cpp)
 # #980 第三十批：7 个 agent 会话/能力编排 workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 7 份
 # paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；helper 均在

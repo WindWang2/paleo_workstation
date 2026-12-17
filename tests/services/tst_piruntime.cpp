@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <future>
 #include <type_traits>
 
@@ -53,5 +54,5 @@ private slots:
     QCOMPARE(result.code,QString("cancelled"));QVERIFY(!result.runtime);
   }
 };
-QTEST_GUILESS_MAIN(TestPiRuntime)
+PALEO_QTEST_GUILESS_MAIN(TestPiRuntime)
 #include "tst_piruntime.moc"

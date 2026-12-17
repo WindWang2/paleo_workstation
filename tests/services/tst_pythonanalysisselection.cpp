@@ -3,6 +3,7 @@
 #include "services/pythonanalysiscapabilityspec.h"
 #include "ai/chat/domaintools.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonArray>
 #include <limits>
 
@@ -107,5 +108,5 @@ private slots:
     }
   }
 };
-QTEST_GUILESS_MAIN(TestPythonAnalysisSelection)
+PALEO_QTEST_GUILESS_MAIN(TestPythonAnalysisSelection)
 #include "tst_pythonanalysisselection.moc"

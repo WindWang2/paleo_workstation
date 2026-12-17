@@ -75,7 +75,7 @@ add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow_stratigraphy paleo_ser
 # E8-1：stratigraphysectionview* → paleo_ui_wellsection（cmake/extra-ui-wellsection.cmake）；stratigraphypage* 页壳仍留 paleo_ui
 # stratigraphyworkflow_preview 已随 E7 #1193 归 paleo_workflow_stratigraphy，不再 target_sources 进 paleo_workflow
 
-target_link_libraries(tst_seismic_index PRIVATE Paleo::paleo_data_service)
+# tst_seismic_index 的 Paleo::paleo_data_service 链接已并入 #980 第四十三批 runner LIBS。
 
 # 地震层段体系（docs/STRATIGRAPHIC_SUBINTERVALS.md）：选择/分类值类型 + Data Service 适配
 target_sources(paleo_domain PRIVATE src/domain/stratigraphicunit.cpp)

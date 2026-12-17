@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QElapsedTimer>
 #include <QDateTime>
 #include <QFile>
@@ -25,7 +27,7 @@
 #include "services/seismicdataprojection.h"
 #include "services/fspathutils.h"
 #include "io/areamodel.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 class TestSeismicIndex : public QObject
 {
@@ -540,5 +542,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSeismicIndex)
+PALEO_QTEST_MAIN(TestSeismicIndex)
 #include "tst_seismic_index.moc"

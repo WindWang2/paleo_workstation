@@ -196,7 +196,7 @@ add_paleo_test(tst_linkage LIBS paleo_linkage)
 add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
 add_paleo_test(tst_faciessliver LIBS paleo_algorithms)  # A11：小图斑吸收新旧实现对拍 + 可取消 + 大网格耗时
-add_paleo_test(tst_seismicattrscan LIBS paleo_services)  # goal/attr-volume：时间切片/属性体扫描编排
+# tst_seismicattrscan 已并入 extra-seismic.cmake 的 #980 第四十三批 runner。
 # #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_algorithms 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
@@ -528,7 +528,7 @@ add_paleo_test(tst_wellfileparsers LIBS paleo_io)
 add_paleo_test(tst_io_importledger LIBS paleo_workflow)
 add_paleo_test(tst_io_robustness LIBS paleo_io paleo_algorithms)
 add_paleo_test(tst_io_seismicquality LIBS paleo_services paleo_algorithms)
-add_paleo_test(tst_seismichorizoncluster LIBS paleo_services) # 取窗契约锚（f0e7b10d ±12ms）
+# tst_seismichorizoncluster 已并入 extra-seismic.cmake 的 #980 第四十三批 runner（取窗契约锚 f0e7b10d ±12ms）。
 add_paleo_test(tst_io_workbook_edges LIBS paleo_io_parse)
 # 方向 95：mini 数据集对拍槽（SpreadsheetML/岩屑 CSV 实文件直读，零 QProcess
 #——不走 fixtures/mkprojectfixture.cpp；#1027 瘦链到 paleo_io_parse）。
@@ -589,7 +589,7 @@ target_compile_definitions(tst_horizonbinner PRIVATE
 add_paleo_test(tst_segy_lines LIBS paleo_io)
 target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_seismic_index LIBS paleo_services)
+# tst_seismic_index 已并入 extra-seismic.cmake 的 #980 第四十三批 runner。
 add_paleo_test(tst_seismic_reads LIBS paleo_services Paleo::paleo_data_service)
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)

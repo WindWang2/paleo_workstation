@@ -6,6 +6,7 @@
 #include "catalog/datacatalog.h"
 #include "services/seismicworkspacepaths.h"
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QFile>
@@ -661,5 +662,5 @@ private:
   }
 };
 
-QTEST_MAIN(TestSeismicTranscode)
+PALEO_QTEST_MAIN(TestSeismicTranscode)
 #include "tst_seismic_transcode.moc"

@@ -5,8 +5,30 @@
 # sbm+domain/seismic+services，perf 仅 sbm——伞式 paleo_core 会把 ui/workflow/
 # linkage/qgis/app/saribbon 全拖进 relink 闭包，按真实依赖改最小集（同 devex T1 口径）。
 # tst_sectionaxis 已并入 #980 第十六批 tst_surface_algorithms_batch，保留 ctest 逻辑名不变。
-add_paleo_test(tst_seismic_engine LIBS paleo_services) # sdk::Dataset Open 矩阵/取消无半成品/paged 续跑幂等/瓦片/体素/LOD/interpolate 回落/P5 道字约定/StorageProfile
-target_compile_definitions(tst_seismic_engine PRIVATE
+# #980 第四十三批：6 个 seismic engine/index/transcode/attribute/cluster
+# services QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label
+# 不变，只是不再重复链接 6 份 paleo_services 静态闭包。合并资格：测试类名唯一；
+# helper 均在 anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖、perf/RUN_SERIAL 属性或自定义 main。
+# tst_horizontracksvc 因同一源另编 perf lane 保持独立，不纳入本批。
+add_paleo_test_batch(tst_seismic_services_batch
+  MODULE services
+  LIBS paleo_services Paleo::paleo_data_service
+  TESTS
+    tst_seismic_engine
+    tst_seismic_index
+    tst_seismic_transcode
+    tst_seismicattrscan
+    tst_seismicattrsvc
+    tst_seismichorizoncluster
+  SOURCES
+    tests/services/tst_seismic_engine.cpp
+    tests/services/tst_seismic_index.cpp
+    tests/services/tst_seismic_transcode.cpp
+    tests/services/tst_seismicattrscan.cpp
+    tests/services/tst_seismicattrsvc.cpp
+    tests/services/tst_seismichorizoncluster.cpp)
+target_compile_definitions(tst_seismic_services_batch PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area"
   SEGY_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
 
@@ -32,8 +54,7 @@ target_compile_definitions(tst_seismic_baseline PRIVATE
   PALEO_SEISMIC_PERF_DIR="${CMAKE_CURRENT_BINARY_DIR}/seismic_perf"
   PALEO_PYTHON3="${PALEO_PYTHON3}")
 
-# P5 Phase 1 转码链路：分阶段进度/断点续跑/并发写/质量报告/互斥/自适应 LOD
-add_paleo_test(tst_seismic_transcode LIBS paleo_services)
+# P5 Phase 1 转码链路 tst_seismic_transcode 已并入本文件 #980 第四十三批 runner。
 
 # P5 Phase 2 剖面 2D：三模/阈值极性/AGC/曲线/双刻度/纹理缓存/LOD 预算/
 # 8 档色标/导出/卷帘/道头卡/书签/复制/原因态
@@ -77,9 +98,8 @@ target_compile_definitions(tst_seismic_budgets PRIVATE
   PALEO_SEISMIC_PERF_DIR="${CMAKE_CURRENT_BINARY_DIR}/seismic_perf"
   PALEO_PYTHON3="${PALEO_PYTHON3}")
 
-# goal/seismic-attributes — 属性任务编排：几何/解析值/拒绝语义/入池取消/
-# 进度单调/SATR 资产登记 roundtrip（核函数数值面在 tst_seismicattr）
-add_paleo_test(tst_seismicattrsvc LIBS paleo_services)
+# goal/seismic-attributes — 属性任务编排 tst_seismicattrsvc 已并入本文件
+# #980 第四十三批 runner；核函数数值面在 tst_seismicattr。
 
 # goal/seismic-attributes — 属性面板 UI 面（C3：直接链 paleo_ui_seismic）
 add_paleo_test(tst_seismicattrui LIBS paleo_ui_seismic)

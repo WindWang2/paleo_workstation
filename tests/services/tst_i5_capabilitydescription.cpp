@@ -3,10 +3,11 @@
 // 原表一致；全版本枚举不遗漏、不合并（knownIds+spec 首项口径丢版本是反例）；
 // complete 与 Callable 互不推导；View 命令无 capability 的规则原样保留。
 #include <QtTest>
-#include "../src/services/algorithmspec.h"
-#include "../src/services/capabilitydescription.h"
-#include "../src/services/capabilityspec.h"
-#include "../src/services/commandspec.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../../src/services/algorithmspec.h"
+#include "../../src/services/capabilitydescription.h"
+#include "../../src/services/capabilityspec.h"
+#include "../../src/services/commandspec.h"
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QSet>
@@ -283,5 +284,5 @@ void TestI5CapabilityDescription::portAndParamFactsStayOnTheSpec() {
   QVERIFY(sawHidden);
 }
 
-QTEST_MAIN(TestI5CapabilityDescription)
+PALEO_QTEST_MAIN(TestI5CapabilityDescription)
 #include "tst_i5_capabilitydescription.moc"

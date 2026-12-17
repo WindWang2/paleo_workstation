@@ -2,7 +2,7 @@
 # tst_cluster 已并入 #980 第十八批 tst_cluster_algorithms_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_algorithms PRIVATE src/algorithms/cluster/cluster.cpp)
 target_sources(paleo_services_core PRIVATE src/services/crossplotsamples.cpp)
-add_paleo_test(tst_crossplot_samples LIBS paleo_services)
+# tst_crossplot_samples 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 target_sources(paleo_ui_shell PRIVATE )
 add_paleo_test(tst_crossplotpanel LIBS paleo_ui)
 target_sources(paleo_services_core PRIVATE )

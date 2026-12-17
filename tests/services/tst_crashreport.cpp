@@ -1,8 +1,10 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QRegularExpression>
 #include <QTemporaryDir>
 
-#include "../src/services/crashreport.h"
+#include "../../src/services/crashreport.h"
 
 #include <csignal>
 #include <QDir>
@@ -199,5 +201,5 @@ void TestCrashReport::recoveryNoticeTextCoversStates()
   QVERIFY(CrashReport::recoveryNoticeText(clean).isEmpty());
 }
 
-QTEST_MAIN(TestCrashReport)
+PALEO_QTEST_MAIN(TestCrashReport)
 #include "tst_crashreport.moc"

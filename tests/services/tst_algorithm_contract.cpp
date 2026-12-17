@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "services/algorithmcontract.h"
 #include "services/algoparamschema.h"
@@ -152,5 +153,5 @@ void TestAlgorithmContract::aliasesDoNotCollide() {
   QVERIFY(!CapabilityRegistry::callableIds().contains(external.capabilityId));
 }
 
-QTEST_MAIN(TestAlgorithmContract)
+PALEO_QTEST_MAIN(TestAlgorithmContract)
 #include "tst_algorithm_contract.moc"

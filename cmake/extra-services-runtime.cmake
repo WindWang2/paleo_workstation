@@ -52,3 +52,32 @@ target_link_libraries(paleo_services_core PUBLIC paleo_services_runtime)
 
 target_link_libraries(paleo_services INTERFACE paleo_services_runtime)
 
+# #980 第四十五批：8 个算法/catalog/命令/崩溃/采样/能力/脚本作用域/快捷键
+# services QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label
+# 不变，只是不再重复链接 8 份 paleo_services 静态闭包。合并资格：测试类名唯一；
+# helper 均在 anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+# tst_errorhub_storm 因 RUN_SERIAL 压力属性保持独立；tst_horizontracksvc 因同一源
+# 另编 perf lane 保持独立。
+add_paleo_test_batch(tst_services_infra_contract_batch
+  MODULE services
+  LIBS paleo_services
+  TESTS
+    tst_algorithm_contract
+    tst_cataloghealth
+    tst_commandregistry
+    tst_crashreport
+    tst_crossplot_samples
+    tst_i5_capabilitydescription
+    tst_scriptprocessscope
+    tst_shortcutregistry
+  SOURCES
+    tests/services/tst_algorithm_contract.cpp
+    tests/services/tst_cataloghealth.cpp
+    tests/services/tst_commandregistry.cpp
+    tests/services/tst_crashreport.cpp
+    tests/services/tst_crossplot_samples.cpp
+    tests/services/tst_i5_capabilitydescription.cpp
+    tests/services/tst_scriptprocessscope.cpp
+    tests/services/tst_shortcutregistry.cpp)
+

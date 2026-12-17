@@ -13,7 +13,7 @@ target_sources(paleo_ai PRIVATE
 # I5 严格边界单测（无 UI）：services 投影逐字段对照注册表、多版本无遗漏/
 # 不合并；检查服务反例矩阵（contours/wellfacies/AiToolSpec-only/View 命令）、
 # 伪造 authority 不授予任何权限、纯策略判定与 not_checked 语义。
-add_paleo_test(tst_i5_capabilitydescription LIBS paleo_services)
+# tst_i5_capabilitydescription 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_i5_capabilityinspection LIBS paleo_workflow paleo_ai paleo_services)
 # I5 接线测试：runner 精确分支/readiness 纯路径/availableTools 登记/预算与
 # 世代守卫；真实 controller + loopback 模型端点上的 list→describe→check→

@@ -110,7 +110,7 @@ target_compile_definitions(tst_domain_batch PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
-add_paleo_test(tst_algorithm_contract LIBS paleo_services)
+# tst_algorithm_contract 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 # #980 第十五批：4 个 depth/seisattr/dsp/contour 纯数值核 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
 # paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
@@ -631,7 +631,7 @@ target_compile_definitions(tst_folderimport PRIVATE
 # ---- 方向 30：工区数据管线与健康管理 ----
 add_paleo_test(tst_assetpaging LIBS paleo_ui)
 target_link_libraries(tst_assetpaging PRIVATE ${CMAKE_DL_LIBS})
-add_paleo_test(tst_cataloghealth LIBS paleo_services)   # 体检召回（缺失/SHA/未决/孤立/无版本）
+# tst_cataloghealth（体检召回）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_dataexport LIBS paleo_workflow)
 add_paleo_test(tst_exportpipeline LIBS paleo_ui)
 add_paleo_test(tst_paleomaplibrary LIBS paleo_ui)
@@ -799,7 +799,7 @@ set_tests_properties(tst_sanitizer_budget_on PROPERTIES LABELS domain)
 # ---- wave4/runtime-resilience ----
 # 崩溃本地转储（§38 留白按本地优先落地）+ 外链源重定位恢复路径。
 # 新增源与测试集中在此块；并行包合并冲突时保留双方行。
-add_paleo_test(tst_crashreport LIBS paleo_services)
+# tst_crashreport 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 # tst_errorhub 已并入上方 #980 第三十七批 tst_services_infra_batch，ctest 逻辑名不变。
 # 方向76 合流：54 系呈现件（notificationmanager/notificationcard/
 # errorhistorymodel/errorhistorydock）及其测试（tst_errorhub_d54 /

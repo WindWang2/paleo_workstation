@@ -9,7 +9,7 @@ target_link_libraries(paleo_services_query PUBLIC paleo_services_pythonanalysis)
 target_sources(paleo_services_core PRIVATE )
 # P3g：python workflow 源已迁 paleo_workflow_python
 target_sources(paleo_app_agentproviders PRIVATE src/app/pythoninputbinding_internal.cpp src/app/pythonnumerictablewiring.cpp)
-add_paleo_test(tst_pythonnumerictable LIBS paleo_services_pythonanalysis)
+# tst_pythonnumerictable 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
 add_paleo_test(tst_pythonnumerictablewiring LIBS paleo_app_agentproviders)
 add_paleo_test(tst_pythonnumerictableoperations LIBS paleo_workflow Qt6::Concurrent)
 option(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE "Register real managed numeric table and legacy-v1 business acceptance" OFF)

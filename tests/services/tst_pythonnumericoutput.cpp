@@ -1,13 +1,14 @@
 // 层：测试壳
 #include "services/pythonnumericoutput.h"
 #include "services/pythongenerated.h"
-#include "fixtures/pythonanalysisreportfixture.h"
+#include "../fixtures/pythonanalysisreportfixture.h"
 #include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QLocale>
 #include <QtEndian>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cstring>
 #include <limits>
 
@@ -180,5 +181,5 @@ private slots:
     }) { auto decl = declaration(); edit(decl); QVERIFY(!validateNumericOutputDeclaration(decl).isEmpty()); }
   }
 };
-QTEST_GUILESS_MAIN(TestPythonNumericOutput)
+PALEO_QTEST_GUILESS_MAIN(TestPythonNumericOutput)
 #include "tst_pythonnumericoutput.moc"

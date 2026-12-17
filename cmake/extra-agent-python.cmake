@@ -77,14 +77,30 @@ target_link_libraries(paleo_services INTERFACE paleo_services_pythonruntime)
 # P3g：python workflow 源已迁 paleo_workflow_python
 # P3g：python workflow 源已迁 paleo_workflow_python
 # P3g：python workflow 源已迁 paleo_workflow_python
-add_paleo_test(tst_pythonruntime LIBS paleo_services_pythonruntime)
 add_paleo_test(tst_pythondelivery LIBS paleo_services_pythonruntime)
 target_compile_definitions(tst_pythondelivery PRIVATE PALEO_DELIVERY_SOURCE_ROOT="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_pythonenvironmentconfig LIBS paleo_services_pythonruntime)
 add_paleo_test(tst_pythonenvironmentoperation LIBS paleo_workflow)
 add_paleo_test(tst_pythonenvironmentcontroller LIBS paleo_workflow)
 add_paleo_test(tst_pythonprocess LIBS paleo_services_pythonruntime)
-add_paleo_test(tst_pythoninputbundle LIBS paleo_services_pythonruntime)
+# #980 第三十九批：4 个 Python runtime/input/readiness/journal services QTest
+# 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再
+# 重复链接 4 份 paleo_services_pythonruntime 静态闭包。合并资格：测试类名唯一；
+# helper 均在 anonymous namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/
+# applicationFilePath 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
+add_paleo_test_batch(tst_pythonruntime_services_batch
+  MODULE services_pythonruntime
+  LIBS paleo_services_pythonruntime
+  TESTS
+    tst_pythonruntime
+    tst_pythoninputbundle
+    tst_pythontrustedreadiness
+    tst_pythonsandbox_view_journal
+  SOURCES
+    tests/services/tst_pythonruntime.cpp
+    tests/services/tst_pythoninputbundle.cpp
+    tests/services/tst_pythontrustedreadiness.cpp
+    tests/services/tst_pythonsandbox_view_journal.cpp)
 if(WIN32)
   add_paleo_test(tst_python_windows_sandbox LIBS paleo_services_pythonruntime)
   # AppContainer profiles are registered in the native user hive by Windows.

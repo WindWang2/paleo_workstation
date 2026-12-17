@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTest>
+#include "../support/paleo_qtest_batch.h"
 #include <atomic>
 #include <chrono>
 #include <future>
@@ -82,5 +83,5 @@ private slots:
     QVERIFY(!inspect(changed).value("executionReady").toBool());
   }
 };
-QTEST_GUILESS_MAIN(TestPythonTrustedReadiness)
+PALEO_QTEST_GUILESS_MAIN(TestPythonTrustedReadiness)
 #include "tst_pythontrustedreadiness.moc"

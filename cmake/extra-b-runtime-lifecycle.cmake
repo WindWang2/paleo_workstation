@@ -8,4 +8,4 @@ target_sources(paleo_services_pythonruntime PRIVATE
   src/services/pythonsandbox_windows_view.cpp
   src/services/pythonsandbox_windows_view_logic.cpp)
 add_paleo_test(tst_scriptprocessscope LIBS paleo_services)
-add_paleo_test(tst_pythonsandbox_view_journal LIBS paleo_services_pythonruntime)
+# tst_pythonsandbox_view_journal 已并入 extra-agent-python.cmake 的 #980 第三十九批 runner。

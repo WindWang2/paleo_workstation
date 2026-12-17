@@ -1,5 +1,6 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层井点采集移植）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/singlefactor/wellacquisition.h"
 
@@ -364,6 +365,6 @@ void tst_singlefactor_acquisition::valueRangeConflictYieldsDataRange()
   QCOMPARE( *dataDriven.max, 0.95 );
 }
 
-QTEST_GUILESS_MAIN( tst_singlefactor_acquisition )
+PALEO_QTEST_GUILESS_MAIN( tst_singlefactor_acquisition )
 
 #include "tst_singlefactor_acquisition.moc"

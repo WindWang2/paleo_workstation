@@ -185,6 +185,30 @@ add_paleo_test_batch(tst_cluster_algorithms_batch
     tests/algorithms/tst_som.cpp
     tests/algorithms/tst_supervised.cpp
     tests/algorithms/tst_gmm_chunked.cpp)
+# #980 第四十六批：6 个 curve/facies/faciessliver/horizontrack/petrophys/
+# singlefactor-acquisition 纯数值核 QTest 共享一个 runner；ctest 名称、逐项进程、
+# 输出文件、沙箱与 label 不变，只是不再重复链接 6 份 paleo_algorithms 静态闭包。
+# 合并资格：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；无
+# QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖、compile definitions、
+# perf/RUN_SERIAL 属性或自定义 main。faultsurface 因 RUN_SERIAL 保持独立；
+# parity 因 __FILE__ 源树夹具保持独立。
+add_paleo_test_batch(tst_kernel_algorithms_batch
+  MODULE algorithms
+  LIBS paleo_algorithms
+  TESTS
+    tst_curveexpr
+    tst_faciesmapping_algorithms
+    tst_faciessliver
+    tst_horizontrack
+    tst_petrophys
+    tst_singlefactor_acquisition
+  SOURCES
+    tests/algorithms/tst_curveexpr.cpp
+    tests/algorithms/tst_faciesmapping_algorithms.cpp
+    tests/algorithms/tst_faciessliver.cpp
+    tests/algorithms/tst_horizontrack.cpp
+    tests/algorithms/tst_petrophys.cpp
+    tests/algorithms/tst_singlefactor_acquisition.cpp)
 add_paleo_test(tst_capability_plan LIBS paleo_workflow paleo_services)
 add_paleo_test(tst_operation_control LIBS paleo_workflow paleo_store)
 add_paleo_test(tst_authenticatedartifactreader LIBS paleo_services_artifactreader)
@@ -195,7 +219,7 @@ add_paleo_test(tst_capability_round2 LIBS paleo_workflow Paleo::paleo_data_servi
 add_paleo_test(tst_linkage LIBS paleo_linkage)
 add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
-add_paleo_test(tst_faciessliver LIBS paleo_algorithms)  # A11：小图斑吸收新旧实现对拍 + 可取消 + 大网格耗时
+# tst_faciessliver（A11 新旧实现对拍）已并入上方 #980 第四十六批 runner。
 # tst_seismicattrscan 已并入 extra-seismic.cmake 的 #980 第四十三批 runner。
 # #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_algorithms 静态闭包。
@@ -427,7 +451,7 @@ add_paleo_test(tst_singlefactor_guilatency LIBS paleo_algorithms paleo_services)
 add_paleo_test(tst_singlefactor_faults LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_asynccontour LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity LIBS paleo_algorithms)
-add_paleo_test(tst_singlefactor_acquisition LIBS paleo_algorithms)
+# tst_singlefactor_acquisition 已并入上方 #980 第四十六批 runner。
 add_paleo_test(tst_singlefactor_structural LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms)
 # tst_singlefactor_samples 已并入上方 #980 第三批 batch。

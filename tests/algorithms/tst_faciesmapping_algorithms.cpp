@@ -1,6 +1,7 @@
 // 层：测试壳（被测对象：paleo_algorithms faciesmapping 四个纯计算核——
 // 优势相统计/候选相界提取/证据合成/QA 检测器；goal/facies-automapping）
 #include <QtTest/QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "algorithms/faciesmapping/candidateboundaries.h"
 #include "algorithms/faciesmapping/dominantfacies.h"
@@ -859,5 +860,5 @@ void TestFaciesMappingAlgorithms::qaConformableCutFaciesDetected()
                         FaciesQaIssueType::ConformableCutFacies ) );
 }
 
-QTEST_MAIN( TestFaciesMappingAlgorithms )
+PALEO_QTEST_MAIN( TestFaciesMappingAlgorithms )
 #include "tst_faciesmapping_algorithms.moc"

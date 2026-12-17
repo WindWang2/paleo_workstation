@@ -1,14 +1,15 @@
 // 层：测试壳
 // A11：小图斑吸收新实现（一次标号 + 并查集 + 小顶堆）与旧实现（逐斑全图重
 // 标号）在随机网格上逐像元对拍；并覆盖可取消与大网格耗时。
-#include "../src/algorithms/faciessliver.h"
-#include "perfbudget_relax.h"
+#include "../../src/algorithms/faciessliver.h"
+#include "../perfbudget_relax.h"
 
 #include <QElapsedTimer>
 #include <QHash>
 #include <QRandomGenerator>
 #include <QSet>
 #include <QTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QVector>
 #include <algorithm>
 #include <limits>
@@ -263,5 +264,5 @@ private slots:
   }
 };
 
-QTEST_APPLESS_MAIN( TestFaciesSliver )
+PALEO_QTEST_APPLESS_MAIN( TestFaciesSliver )
 #include "tst_faciessliver.moc"

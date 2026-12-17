@@ -9,8 +9,7 @@ target_sources(paleo_io_parse PRIVATE src/io/laswriter.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
-add_paleo_test(tst_petrophys LIBS paleo_algorithms)   # 公式/对齐/QC 核（解析断言）
-add_paleo_test(tst_curveexpr LIBS paleo_algorithms)   # 表达式引擎（null 传播/报错路径）
+# tst_petrophys（公式/对齐/QC 核）与 tst_curveexpr（表达式引擎）已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
 add_paleo_test(tst_petrophysbatch LIBS paleo_workflow) # 批处理编排（进度/取消/catalog/写队列）
 # tst_petrophysregistration 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_petrophyspanel LIBS paleo_ui)      # 参数面板（意图信号/回填门控，offscreen）

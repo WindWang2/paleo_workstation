@@ -874,7 +874,7 @@ ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedPa
   if (job.gridWkt.isEmpty())
     job.gridWkt = DataCatalog::localGridCrsWkt();
   job.cancelled = [&] { return cancelRequested(record.operationId) || (request.cancelled && request.cancelled()); };
-  const FrozenIdwResult idw = runFrozenConstraintIdw(job);
+  const FrozenIdwResult idw = paleo::capability::runFrozenConstraintIdw(job);
   if (!idw.ok) {
     result.ok = false;
     result.recomputed = false;
@@ -964,15 +964,6 @@ ExecuteResult executeConstraint(const ExecuteRequest &request, const ValidatedPa
 }
 
 } // namespace
-
-QVariantMap effectiveScalarParams(const QString &algorithmId, int contractVersion, const QVariantMap &user,
-                                  QString *code) {
-  const ValidatedParams validated = validateAndFillParams(algorithmId, contractVersion, user);
-  if (code)
-    *code = validated.code;
-  return validated.ok ? validated.effective : QVariantMap();
-}
-
 
 ExecuteResult execute(const ExecuteRequest &request) {
   QString field;

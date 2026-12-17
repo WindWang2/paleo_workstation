@@ -20,14 +20,10 @@ if(PALEO_HAVE_ORT)
 else()
   target_link_libraries(paleo_workflow_unitonnx PUBLIC paleo_ai)
 endif()
-target_link_libraries(paleo_workflow PUBLIC paleo_workflow_unitonnx)
-target_sources(paleo_workflow PRIVATE src/workflow/unitonnxservice.cpp)
+target_link_libraries(paleo_workflow INTERFACE paleo_workflow_unitonnx)
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/unitonnxtools.cpp)
 target_sources(paleo_app PRIVATE src/app/unitonnxwiring.cpp)
-target_sources(paleo_services PRIVATE
-  src/services/unitonnxcapabilityspec.cpp
-  src/services/algorithmspec_unitonnx.cpp
-)
 
 # 契约/物化/推理的单元级回归：真实 SeismicUnitInput + 受控 ORT 夹具模型，
 # 不依赖 QGIS 视图/宿主。两种构建都注册（无 ORT 构建断言 ort_unavailable）。

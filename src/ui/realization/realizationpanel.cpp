@@ -209,7 +209,7 @@ QList<int> RealizationPanel::frameOrder() const
   if ( !m_catalog || m_currentSetId.isEmpty() )
     return order;
   const paleo::realization::RealizationSet set =
-      paleo::realization::setById( *m_catalog, m_currentSetId );
+      paleo::realization::setById( *m_catalog->data(), m_currentSetId );
   for ( const paleo::realization::RealizationMember &m : set.members )
     order << m.index;
   return order; // set.members 已按 index 升序——帧序即成员序。
@@ -268,7 +268,7 @@ void RealizationPanel::rebuildSets()
     return;
   }
   for ( const paleo::realization::RealizationSet &set :
-        paleo::realization::enumerateSets( *m_catalog ) )
+        paleo::realization::enumerateSets( *m_catalog->data() ) )
   {
     m_setCombo->addItem( setItemText( set ), set.setId );
     // 对比候选 = 成员 ≥2 的集合（均值面可派生；单成员集合对比无意义）。
@@ -294,7 +294,7 @@ void RealizationPanel::rebuildMembers()
   m_missing.clear();
   const paleo::realization::RealizationSet set =
       ( m_catalog && !m_currentSetId.isEmpty() )
-          ? paleo::realization::setById( *m_catalog, m_currentSetId )
+          ? paleo::realization::setById( *m_catalog->data(), m_currentSetId )
           : paleo::realization::RealizationSet();
   m_missing = QList<int>( set.missingIndices.begin(), set.missingIndices.end() );
 
@@ -353,9 +353,9 @@ void RealizationPanel::rebuildStats()
     return;
   }
   const paleo::realization::RealizationSet set =
-      paleo::realization::setById( *m_catalog, m_currentSetId );
+      paleo::realization::setById( *m_catalog->data(), m_currentSetId );
   for ( const paleo::realization::StatisticSurface &s :
-        paleo::realization::statSurfaces( *m_catalog, m_currentSetId ) )
+        paleo::realization::statSurfaces( *m_catalog->data(), m_currentSetId ) )
   {
     const QString label = paleo::realization::statisticDisplayLabel( s.token );
     auto *item = new QListWidgetItem(

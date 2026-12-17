@@ -2,7 +2,7 @@
 #include "factorevidenceconfirmation.h"
 
 #include "analysisresultsync.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_write.h"
 #include "paleo_data/service.h"
 #include "services/subintervalfactors.h"
 

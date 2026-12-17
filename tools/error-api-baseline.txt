@@ -215,7 +215,6 @@ src/services/faciesdisplaysettings.h:1
 src/services/faciestraining.h:1
 src/services/frameworkservice.h:4
 src/services/frozenrasterinput.h:5
-src/services/jobrunner.h:1
 src/services/nativerunners.h:2
 src/services/petrophyscomputeservice.h:2
 src/services/previewdoc.h:19

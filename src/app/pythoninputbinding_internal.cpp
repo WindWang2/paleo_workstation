@@ -2,7 +2,7 @@
 #include "pythoninputbinding_internal.h"
 #include "workflow/documentsession.h"
 #include "workflow/capabilityhost.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog.h"
 #include <QDir>
 #include <QFileInfo>
 

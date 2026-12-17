@@ -1,9 +1,16 @@
 // 层：数据
 #pragma once
+#include "../catalog/datacatalog_types.h"
 #include "../domain/exportrequest.h"
-#include "../catalog/datacatalog.h"
 #include <QVariantMap>
+#include <QString>
+#include <QStringList>
+#include <QVector>
+#include <QHash>
+#include <QVariantList>
 #include <functional>
+
+class DataCatalog;
 
 namespace paleo::exporting {
 struct Item { CatalogAsset asset; CatalogVersion version; QString path, category; };

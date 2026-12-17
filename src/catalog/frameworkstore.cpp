@@ -1,5 +1,6 @@
 // 层：数据
 #include "frameworkstore.h"
+#include "datacatalog.h"
 
 #include "metadata/atomicfile.h"
 

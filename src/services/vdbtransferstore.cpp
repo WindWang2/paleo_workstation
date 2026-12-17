@@ -1,5 +1,6 @@
 // 层：数据
 #include "vdbtransferstore.h"
+#include "../catalog/datacatalog.h"
 
 #include "jsonsidecar.h"
 

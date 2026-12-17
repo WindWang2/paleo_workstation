@@ -1,5 +1,6 @@
 // 层：功能
 #include "aichattoolrunner.h"
+#include "../catalog/datacatalog.h"
 #include "capabilityhost.h"
 #include "services/projectquerycapability.h"
 #include "capabilitytaskrunner.h"
@@ -49,7 +50,7 @@
 #include "../ai/wellfaciesservice.h"
 #include "ai/onnxpredictionservice.h" // G3/W6：setContext 比较 QPointer 需完整类型
 #include "tileoperationservice.h"     // 同上
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../services/paleotaskservice.h"
 
 // workflow/ — 聊天工具执行器实现（方向61；方向77 增只读查询/血缘两工具）。

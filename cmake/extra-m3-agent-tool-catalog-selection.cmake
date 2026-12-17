@@ -3,12 +3,8 @@
 # Runner 声明切换分支、UI 工具声明摘要，以及四组 M3 独立验收测试。
 target_sources(paleo_ai PRIVATE
   src/ai/chat/toolselectiontools.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/chattoolselection.cpp
-  src/workflow/aichattoolrunner_selection.cpp)
-target_sources(paleo_ui PRIVATE
-  src/ui/ai/aitoolselectionstatus.cpp)
-
+# P3b/P3d：原 paleo_workflow 源已迁子库（此处不再 target_sources）
+# P2e：ai UI 源已迁 paleo_ui_ai
 add_paleo_test(tst_m3_tool_selection_planner LIBS paleo_workflow paleo_ai paleo_services)
 add_paleo_test(tst_m3_tool_selection_controller LIBS paleo_ui paleo_workflow paleo_ai paleo_services paleo_store Qt6::Widgets Qt6::Network)
 add_paleo_test(tst_m3_tool_selection_pi_protocol LIBS paleo_workflow paleo_ai paleo_services paleo_services_piagent)

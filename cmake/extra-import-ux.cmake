@@ -2,18 +2,15 @@ target_sources(paleo_io PRIVATE src/io/dataimport_log.cpp src/io/importrecovery.
                                src/io/importclassification.cpp)
 add_paleo_test(tst_import_ux LIBS paleo_services paleo_io)
 add_paleo_test(tst_import_preview LIBS paleo_ui)
-target_sources(paleo_services PRIVATE src/services/projectdatafactors.cpp src/services/previewwelltops.cpp src/services/previewwellbases.cpp)
 add_paleo_test(tst_import_performance LIBS paleo_workflow paleo_services paleo_io)
 # UI helpers registered here to avoid editing the shared module source table.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/ui/dialogs/folderconfirm_preview.cpp")
-  target_sources(paleo_ui PRIVATE src/ui/dialogs/folderconfirm_preview.cpp
-                                  src/ui/dialogs/folderconfirm_results.cpp
-                                  src/ui/pages/datalist_logsummary.cpp)
+# P4b：源已迁出 paleo_ui
 endif()
 
 # Optional project setup, shared with ordinary imports.
 target_sources(paleo_store PRIVATE src/metadata/nativereference.cpp)
-target_sources(paleo_qgis PRIVATE src/qgis/projectnativegrid.cpp)
+target_sources(paleo_qgis_map PRIVATE src/qgis/projectnativegrid.cpp)
 # #1027 批3：wellfactorfile 是显式交换 CSV 纯格式读取，编入 paleo_io_parse。
 target_sources(paleo_io_parse PRIVATE src/io/wellfactorfile.cpp)
 target_sources(paleo_io PRIVATE src/io/projectcoordinates.cpp src/io/dataimport_coordinates.cpp src/io/welltable.cpp src/io/welltable.h src/io/welltableimport.cpp src/io/welltableimport.h
@@ -29,21 +26,17 @@ target_sources(paleo_io_parse PRIVATE src/io/segyformat.h src/io/segytextheader.
 # 转换核组合），补上 bytes 层 round-trip 缺位的 file 层 parse 半边；容器分派仍留 paleo_io。
 target_sources(paleo_io_parse PRIVATE src/io/welllayerintervals.h src/io/welllayerintervals.cpp)
 target_sources(paleo_io PRIVATE src/io/projectsetupmaps.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/projectsetup.cpp src/workflow/projectsetupmaps.cpp)
-target_sources(paleo_ui PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
-target_sources(paleo_ui PRIVATE src/ui/dialogs/importsourcedialog.cpp)
-target_sources(paleo_qgis PRIVATE src/qgis/offlinebasemapvalidation.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/offlinebasemapimport.cpp)
-target_sources(paleo_ui PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
+target_sources(paleo_ui_shell PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
+target_sources(paleo_ui_shell PRIVATE )
+target_sources(paleo_qgis_map PRIVATE src/qgis/offlinebasemapvalidation.cpp)
+# P3h：ops 源已迁 paleo_workflow_ops
+target_sources(paleo_ui_shell PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
 add_paleo_test(tst_offlinebasemap LIBS paleo_ui)
 add_paleo_test(tst_projectsetup LIBS paleo_ui paleo_io Paleo::paleo_data_service)
 add_paleo_test(tst_projectcoordinates LIBS paleo_io paleo_services)
 add_paleo_test(tst_geologyux LIBS paleo_ui)
-target_sources(paleo_ui PRIVATE src/ui/pages/constraintpage_defaults.cpp)
-
-target_sources(paleo_ui PRIVATE src/ui/pages/mappingworkbenchpage_evidence.cpp
-  src/ui/pages/mappingworkbenchpage_evidence_detail.cpp)
-
+# P2j：mapping UI 源已迁 paleo_ui_mapping
+# P2j：mapping UI 源已迁 paleo_ui_mapping
 if(PALEO_PYTHON3)
   add_test(NAME geology_preparation COMMAND ${PALEO_PYTHON3}
     ${CMAKE_SOURCE_DIR}/tools/test_geology_preparation.py)

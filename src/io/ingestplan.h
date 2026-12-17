@@ -5,7 +5,7 @@
 #include <QVector>
 #include <functional>
 
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../domain/importrows.h" // FolderRowResult（执行器返回行）
 #include "dataimportservice.h"
 

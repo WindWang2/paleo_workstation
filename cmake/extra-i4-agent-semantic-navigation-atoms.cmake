@@ -3,14 +3,10 @@
 # 新增源码经 target_sources 挂入分层库（不动共享清单）；测试用最小链接集。
 target_sources(paleo_ai PRIVATE
   src/ai/chat/navigationtools.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/agentnavigation.cpp
-  src/workflow/aichattoolrunner_navigation.cpp)
-target_sources(paleo_qgis PRIVATE
+# P3e：capability 源已迁 paleo_workflow_capability
+target_sources(paleo_qgis_map PRIVATE
   src/qgis/agentmapnavigation.cpp)
-target_sources(paleo_ui PRIVATE
-  src/ui/agentnavigationadapter.cpp
-  src/ui/datapreview/datapreviewtabs_navigation.cpp
+target_sources(paleo_ui_shell PRIVATE
   src/ui/paleomainwindow_agent_navigation.cpp)
 target_sources(paleo_app PRIVATE
   src/app/agentnavigationwiring.cpp)

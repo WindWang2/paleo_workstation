@@ -2,7 +2,7 @@
 #include "catalogindex.h"
 
 #include "domain/documentrelation.h"
-#include "datacatalog.h" // CatalogEntity/… 完整定义（头内只用前置声明防环）
+#include "datacatalog_types.h" // CatalogEntity/… 完整定义（头内只用前置声明防环）
 
 void CatalogIndex::clear()
 {

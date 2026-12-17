@@ -1,4 +1,5 @@
 #include "../src/qgis/collapsiblegroup.h"
+#include "../src/catalog/datacatalog.h"
 #include "../src/ai/remotepredictconfig.h"
 #include "../src/app/aiwiring.h"
 #include "../src/domain/faciescatalog.h"

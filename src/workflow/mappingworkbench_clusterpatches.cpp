@@ -1,5 +1,6 @@
 // 层：功能
 #include "mappingworkbench.h"
+#include "../catalog/datacatalog.h"
 #include "analysisresultsync.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/seismicclusterpatches.h"

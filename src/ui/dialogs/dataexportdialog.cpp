@@ -1,6 +1,5 @@
 // 层：视图
 #include "dataexportdialog.h"
-#include "../../catalog/datacatalog.h"
 #include "../paleotheme.h"
 #include "../../workflow/dataexportworkflow.h"
 #include "../../services/paleotaskservice.h"

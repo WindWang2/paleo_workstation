@@ -1,9 +1,6 @@
 # H1（agent-context-budget，2026-11-22）：长会话上下文投影与请求预算专属
-# 接线。生产改动在既有 paleo_workflow 源内（aichatcontextprojection 新组件 +
-# aichatcontroller 装配接缝），此处挂新源与测试。
-target_sources(paleo_workflow PRIVATE
-  src/workflow/aichatcontextprojection.cpp
-)
+# 接线。aichatcontextprojection 已归 paleo_workflow_aichat（extra-workflow-aichat.cmake）；
+# 此处只保留测试 batch，不再 target_sources 回 paleo_workflow 伞。
 
 # #980 第三十一批：4 个 agent 上下文预算/会话归档 workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份

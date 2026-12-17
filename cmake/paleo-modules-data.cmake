@@ -41,17 +41,16 @@ add_library(paleo_domain STATIC
 target_link_libraries(paleo_domain PUBLIC paleo_deps paleo_sbm paleo_segyio paleo_glm)
 
 add_library(paleo_algorithms STATIC
-  src/algorithms/paleoalgorithms.cpp
-  src/algorithms/faciespolygonize.cpp
+  # P6：Qgs 适配 → paleo_algorithms_qgs
   src/algorithms/faciessliver.cpp                   # A11：小图斑吸收（并查集 + 小顶堆，可取消）
   src/algorithms/seismicattr.cpp
   src/algorithms/seisattrgroup.cpp
   src/algorithms/depthbatch.cpp
   src/algorithms/singlefactor/curvekernel.cpp
+  src/algorithms/constraintbarriers_grid.cpp        # P6：纯 supercover 栅格遍历（无 QGIS 适配依赖）
   src/algorithms/singlefactor/support.cpp
   src/algorithms/singlefactor/localidw.cpp
   src/algorithms/singlefactor/samples.cpp
-  src/algorithms/singlefactor/localdirectionalgorithm.cpp
   src/algorithms/singlefactor/corridor.cpp
   src/algorithms/singlefactor/partition.cpp
   src/algorithms/singlefactor/faultpath.cpp
@@ -61,8 +60,6 @@ add_library(paleo_algorithms STATIC
   src/algorithms/singlefactor/wellacquisition.cpp    # 上游 _extract_current_wells 移植
   src/algorithms/singlefactor/curvesandratio.cpp
   src/algorithms/singlefactor/structural.cpp         # 上游 structural_idw 面核（GEOS C API）
-  src/algorithms/singlefactor/constraintparse.cpp    # 约束线 params_json 共享解析
-  src/algorithms/singlefactor/structuralalgorithm.cpp
   src/algorithms/singlefactor/cartographicsmooth.cpp # 上游制图平滑折线辅助（纯数学）
   src/algorithms/singlefactor/fieldcontours.cpp      # 上游 field_contours/contour_work_field 移植
   src/algorithms/frameworksuggester.cpp              # 方向28：井间格架建议核（只出候选，不写库）
@@ -84,6 +81,7 @@ add_library(paleo_store STATIC
   src/catalog/purgelease.cpp
   src/catalog/datacatalog.cpp                       # 生命周期/open/落盘面（方向 99 拆分主 TU）
   src/catalog/catalogquery.cpp                      # #977：视图侧只读 catalog 能力句柄
+  src/catalog/datacatalog_read.cpp                  # 模块化 P1：DataCatalogRead 只读转发代理
   src/catalog/datacatalog_entities.cpp              # 实体族：add/查询/井名匹配/前缀 id
   src/catalog/datacatalog_pages.cpp
   src/catalog/catalogindex_pages.cpp
@@ -113,7 +111,8 @@ add_library(paleo_store STATIC
 target_link_libraries(paleo_store PUBLIC paleo_deps paleo_domain)
 
 # ---- QGIS 封装层 ----
-add_library(paleo_qgis STATIC
+add_library(paleo_qgis_map STATIC
+  # P7：map/core；edit/layout 见 extra-qgis-*.cmake
   src/qgis/paleomapfacies.cpp
   src/qgis/provisionalvector.cpp
   src/qgis/paleomapsource.cpp
@@ -130,10 +129,21 @@ add_library(paleo_qgis STATIC
   src/qgis/onlinebasemap.cpp
   src/qgis/basemaplayer.cpp
   src/qgis/qgislayerservice.cpp
+  src/qgis/layerassetlink.cpp
+  src/qgis/layerassetlink.h
+  src/qgis/frozenconstraintidw.cpp
+  src/qgis/frozenconstraintidw.h
+  src/qgis/layereditrollback.h  # P7：map<-edit 窄回滚接口，打断环
+  src/qgis/samplepointstyle.h  # P7：井点标注属 map
+  src/qgis/standardelements_text.cpp
+  src/qgis/standardelements_text.h
+  src/qgis/faciespartitionstate.cpp
+  src/qgis/faciespartitionstate.h
+  src/qgis/faciespartitionvalidation.cpp
+  src/qgis/faciespartitionvalidation.h
+  src/qgis/mappingfeatureidentity.h
   src/qgis/qgislayerservice_presentation.cpp
   src/qgis/qgiscanvascontroller.cpp
-  src/qgis/qgiseditingservice.cpp
-  src/qgis/qgisconstrainteditsession.cpp
   src/qgis/qgisprocessingservice.cpp
   src/qgis/qgisstyleservice.cpp
   src/qgis/seismicclusterstyle.cpp
@@ -142,16 +152,8 @@ add_library(paleo_qgis STATIC
   src/qgis/seismicpatchassignment.cpp
   src/qgis/geopatterns.cpp                           # 方向31：地质符号语义注册表（花纹/线型词表 + 符号构造）
   src/qgis/semanticlegend.cpp                        # 方向31：语义图例自动生成（渲染器类目→swatch+词面，增删/renderer 联动）
-  src/qgis/qgislayoutservice.cpp
-  src/qgis/geologicalmaplayout.cpp
   src/qgis/dataexportwriter.cpp
-  src/qgis/layoutexport.cpp                         # 层位图/设计器导出核心（QgsLayoutExporter 封装）
-  src/qgis/standardelements.cpp                     # 标准图件元素工厂 + 三类内置内容模板骨架（方向 25）
-  src/qgis/mapbooklayout.cpp                        # 地图册：逐格/蒙太奇/索引页版面构建 + 落盘回读校验
   src/qgis/manifestprojection.cpp
-  src/qgis/faciespartitioneditor.cpp
-  src/qgis/faciesmapboundary.cpp
-  src/qgis/faciespartitiontool.cpp
   src/qgis/factorstylewriter.cpp                    # m2(B)：单因素色带 .qml 落盘
   src/qgis/factorcontour.cpp                        # m2(B)：等值线 GDAL C API
   src/qgis/qgislayerprofile.cpp                     # 页面档案：QgsMapThemeCollection 封装 + 组档案表
@@ -171,10 +173,14 @@ add_library(paleo_qgis STATIC
   src/qgis/collapsiblegroup.cpp                     # 可折叠分组封装（ui 不直连 QgsCollapsibleGroupBox）
   src/qgis/geostatrasterio.cpp                      # algo-atom P2：geostat 适配器 CRS 句柄 + Float32 写口
 )
-target_link_libraries(paleo_qgis PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_io paleo_services) # #483 qgislayerservice→ErrorHub
+target_link_libraries(paleo_qgis_map PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_io paleo_services)
+
+# P7：兼容旧链接名的 INTERFACE 伞
+add_library(paleo_qgis INTERFACE)
+target_link_libraries(paleo_qgis INTERFACE paleo_qgis_map) # #483 qgislayerservice→ErrorHub
 if(WIN32)
   # #872 看门狗：EnumProcessModules/GetModuleInformation（PSAPI_VERSION=1 时不在 kernel32）。
-  target_link_libraries(paleo_qgis PRIVATE psapi)
+  target_link_libraries(paleo_qgis_map PRIVATE psapi)
 endif()
 
 # QGIS 4.2.2 original attribute table dialog, embedded with a small app host.
@@ -256,58 +262,38 @@ add_library(paleo_services_artifactreader STATIC src/services/authenticatedartif
 target_include_directories(paleo_services_artifactreader PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_services_artifactreader PUBLIC Qt6::Core)
 
-add_library(paleo_services STATIC
+add_library(paleo_services_core STATIC
+  # P5：services 核心壳（projectdata/algorithmspec/datagraph 等）；功能源已迁各 paleo_services_*
+  # P4：seismic*/preview* → paleo_services_{seismic,preview}
   src/services/documentsourceprobe.cpp
   src/services/documentrelationresolver.cpp
   src/services/timedepthdependencies.cpp
-  src/services/projectdata_relation.cpp
   src/services/datagraph_layout.cpp
   src/services/dataexport.cpp
   src/services/datagraph.cpp
-  src/services/toolavailability.cpp
-  src/services/previewdoc.cpp                       # W1 数据页唯一数据门面
-  src/services/previewdoc_catalogquery.cpp          # #977：CatalogQuery 只读出口（file-budget 小 TU）
-  src/services/previewdoc_survey.cpp                # 工区三视图平面范围（取景用）
-  src/services/previewdoc_xml.cpp
   src/services/singlefactordef.cpp                  # m2：单因素定义注册表
-  src/services/sandratiofromlogs.cpp
-  src/services/faciesdisplaysettings.cpp
-  src/services/algoparamschema.cpp                  # m2：算法参数 schema 注册表
-  src/services/algorithmspec.cpp                    # algo-atom P0：AlgorithmSpec 静态契约表
-  src/services/algorithmspec_pilots.cpp             # 时深/属性组/相图输出契约
-  src/services/algorithmspec_tile.cpp
   src/services/frozenrasterinput.cpp
-  src/services/algorithmcontract.cpp                # 参数校验与有效默认值
   src/services/algorithmportcontract.cpp            # 端口类型/基数/显式语义兼容
-  src/services/capabilityspec.cpp                   # 能力目录（引用 AlgorithmSpec，不复制默认值）
-  src/services/capabilityseismicinput.cpp           # 固定来源与修订的地震道窗口
-  src/services/welltracksource.cpp
+  # 能力目录（引用 AlgorithmSpec，不复制默认值）
   src/services/nativerunners.cpp                    # algo-atom：hztrack 等 services 侧 native 包装
-  src/services/projectdata.cpp                      # 读侧门面（catalog.json + LayerManifest）
-  src/services/paleotaskservice.cpp                 # D1/D2 异步任务框架
-  src/services/synctaskexecutor.cpp                 # 同步测试执行器（与生产终态同一入口）
-  src/services/jobrunner.cpp                        # 方向20：统一三段式 JobRunner（作业框架）
-  src/services/seismicmapping.cpp                   # 测网几何↔inline/xline/CDP
-  src/services/seismichorizoncluster.cpp             # 层位窗反射特征聚类（Mock 相解释）
-  src/services/seismichorizonscatter.cpp             # 原始层位逐道坐标核验及输出定位
-  src/services/seismicclusterlabels.cpp              # 测井多数票标定聚类类别
-  src/services/seismictaskservice.cpp               # sdk::Dataset 门面 + 任务编排 (Base Core)
-  src/services/seismictaskservice_transcode.cpp     # 地震任务：索引与转码
-  src/services/seismictaskservice_slice.cpp         # 地震任务：切片与剖面
-  src/services/seismictaskservice_attr.cpp          # 地震任务：属性计算与体生成
-  src/services/seismictaskservice_interp.cpp        # 地震任务：层位追踪与解释
-  src/services/seismictaskservice_viz.cpp           # 地震任务：可视化与预览
-  src/services/crashreport.cpp                      # 致命信号 fd 落盘 + .running 旗标
+  # D1/D2 异步任务框架
+  # 同步测试执行器（与生产终态同一入口）
+  # 方向20：统一三段式 JobRunner（作业框架）
+  # 致命信号 fd 落盘 + .running 旗标
   src/services/frameworkservice.cpp                 # 方向28：格架读侧门面 + 建议/诊断编排
-  src/services/startuptrace.cpp                     # goal/perf-systematize 簇1：启动分段仪表
+  # goal/perf-systematize 簇1：启动分段仪表
   src/services/operationretention.cpp
   src/services/storagegovernance.cpp
   src/services/cataloghealth.cpp                    # 方向30：工区资产体检（快速面 + 外链 SHA 复验）
-  src/services/errorhub.cpp                         # 方向64（方向76 合流后唯一实现）：统一错误通道（去重/聚合/环形历史）
+  # 方向64（方向76 合流后唯一实现）：统一错误通道（去重/聚合/环形历史）
   src/services/imagelod.cpp                         # 方向79：图片道装载 LOD（缩略两级 + EXIF + 原图 LRU）
   src/services/evidenceindex.cpp                    # G08/G12：证据反向索引（可重建检索结构，非第二事实源）
 )
-target_link_libraries(paleo_services PUBLIC paleo_deps paleo_io paleo_domain paleo_store paleo_algorithms paleo_services_hostcontext paleo_services_artifactreader)
+target_link_libraries(paleo_services_core PUBLIC paleo_deps paleo_io paleo_domain paleo_store paleo_algorithms paleo_services_hostcontext paleo_services_artifactreader)
+
+# P5：兼容旧链接名的 INTERFACE 伞
+add_library(paleo_services INTERFACE)
+target_link_libraries(paleo_services INTERFACE paleo_services_core)
 # #984：paleo_ai（功能层，定义于 paleo-dependencies.cmake）直接 include services/* 契约头
 # （artifactversioncapability/capabilityspec 等），在 paleo_services 定义后显式补齐链接边，
 # 消除仅靠 inline 传递的隐式依赖（services 不依赖 ai，无环）。

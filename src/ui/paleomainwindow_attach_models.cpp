@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_models — 属性建模/相图/时深转换接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "paleomainwindow_runners.h" // #558：PropModel/FaciesMapping RunState（runner/job/computed 完整类型）
 
 #include "../qgis/qgiscanvascontroller.h"
@@ -9,7 +10,7 @@
 #include "../workflow/depthconversionworkflow.h"
 #include "../workflow/realizationworkflow.h"
 #include "../catalog/realizationset.h"
-#include "../services/previewdoc.h"
+
 #include "../workflow/propertymodelworkflow.h"
 #include "../workflow/faciesmappingworkflow.h" // DraftFaciesJob/Request（#558 起本 TU 显式持有，不再经 paleomainwindow.h）
 #include "../services/jobrunner.h"            // JobRunnerBase::jobCompleted 接线（同上）

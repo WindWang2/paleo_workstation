@@ -1,5 +1,6 @@
 // 层：数据
 #include "projectquery_internal.h"
+#include "../catalog/datacatalog.h"
 #include "pythonseismictrace.h"
 #include "pythonseismictracequery.h"
 #include <paleo_data/service.h>

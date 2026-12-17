@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_shell — 壳面与全局组件接线（W4 拆分段）
 #include "ribbontitlefit.h"
+#include "../services/previewdoc.h"
 #include "workspacefocus.h"
 #include <algorithm>
 #include "paleomainwindow.h"
@@ -33,7 +34,7 @@
 #include "pages/datapage.h"                     // 方向93：结果卡导航 → 数据页定位
 #include "../workflow/aichatcontroller.h"
 #include "../workflow/mappingworkbench.h"
-#include "../services/previewdoc.h"
+
 #include "../catalog/datacatalog.h"
 #include "shortcuts/shortcutcatalog.h" // 方向63：快捷键中央注册表
 

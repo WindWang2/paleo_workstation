@@ -304,8 +304,8 @@ void PredictionWorkflow::setCatalog( DataCatalog *catalog, const QString &projec
   ++m_projectGeneration;
   m_catalog = catalog;
   m_projectDir = projectDir;
+  paleo::workflow_detail::stampDerivedCatalogBinding(this, catalog, projectDir);
 }
-
 void PredictionWorkflow::setOnnxService( PaleoOnnxService *onnx )
 {
 #if PALEO_HAVE_ORT

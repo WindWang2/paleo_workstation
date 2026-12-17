@@ -1,5 +1,6 @@
 // 层：功能
 #include "storagegovernancecontroller.h"
+#include "../catalog/datacatalog.h"
 #include "../catalog/purgelease.h"
 #include "../services/operationretention.h"
 #include "../services/futuretask.h"

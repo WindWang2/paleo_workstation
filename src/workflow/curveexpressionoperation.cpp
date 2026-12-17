@@ -1,9 +1,10 @@
 // 层：功能
 // workflow/curveexpressionoperation.cpp — 见 curveexpressionoperation.h。
 #include "curveexpressionoperation.h"
+#include "../catalog/datacatalog.h"
 
 #include "capabilitysourcepublication.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "services/algorithmspec.h"
 #include "services/querywellprojection.h"

@@ -1,5 +1,6 @@
 // 层：功能
 #include "../ai/chat/llmclient.h"
+#include "../catalog/datacatalog.h"
 #include "../domain/faciestaxonomy.h"
 #include "../qgis/mappingartifactwriter.h"
 #include "../qgis/qgislayerservice.h"

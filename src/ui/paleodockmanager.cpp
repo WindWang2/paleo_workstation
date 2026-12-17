@@ -1,6 +1,6 @@
 // 层：视图
 #include "paleodockmanager.h"
-#include "workspacefocus.h"
+#include "workspacelayoutscope.h"
 #include "workspacedockdocuments.h"
 #include "paleotheme.h"
 

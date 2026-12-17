@@ -3,6 +3,7 @@
 // 不建立第二套算法注册表或任务线程池。
 #pragma once
 
+#include "../qgis/frozenconstraintidw.h"
 #include "../services/algorithmcontract.h"
 #include "../services/capabilityspec.h"
 #include "capabilityplan.h"
@@ -71,27 +72,8 @@ struct ExecuteResult {
   QByteArray responseJson;
 };
 
-// 宿主线程上已经冻结的点与约束。不含 Qgs 类型，避免网关再散布 QGIS 头。
-struct FrozenIdwJob {
-  QVariantList points; // x, y, z, well_id
-  QVariantList lines;  // wkt, type
-  QString field = QStringLiteral("z");
-  double cellSize = 0;
-  double aniso = 2;
-  QString outputPath;
-  QString gridWkt;
-  std::function<bool()> cancelled;
-};
-
-struct FrozenIdwResult {
-  bool ok = false;
-  bool cancelled = false; // #1022：取消只看这个标志，不看中英文消息子串
-  QString code;
-  QString rasterPath;
-  int width = 0;
-  int height = 0;
-  QString receipts;
-};
+using FrozenIdwJob = paleo::qgis::FrozenIdwJob;
+using FrozenIdwResult = paleo::qgis::FrozenIdwResult;
 
 FrozenIdwResult runFrozenConstraintIdw(const FrozenIdwJob &job);
 

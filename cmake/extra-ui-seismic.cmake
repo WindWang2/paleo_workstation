@@ -89,12 +89,35 @@ target_sources(paleo_ui_seismic PRIVATE
   src/ui/seismicsection/timedepthalignmentdialog.h
 )
 
+
+# P2f：从 paleo_ui 吸干的 seismic/fault/agent adapter + 壳粘合
+target_sources(paleo_ui_seismic PRIVATE
+  src/ui/agentseismic3ddisplayadapter.cpp
+  src/ui/agentseismic3ddisplayadapter.h
+  src/ui/agentseismic3ddisplayadapter_apply.cpp
+  src/ui/agentseismicdisplayadapter.cpp
+  src/ui/dialogs/seismicclusterinterpretation.cpp
+  src/ui/faults/faultmanagerpanel.cpp
+  src/ui/agentseismicdisplayadapter.h
+  src/ui/dialogs/seismicclusterinterpretation.h
+  src/ui/faults/faultmanagerpanel.h
+)
+
+# P4c：巨库吸干
+target_sources(paleo_ui_seismic PRIVATE
+  src/ui/horizonchipbar.cpp
+)
+target_sources(paleo_ui_seismic PRIVATE
+  src/ui/horizonchipbar.h
+)
 target_include_directories(paleo_ui_seismic PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 链接：对上游客体能 PRIVATE 尽量 PRIVATE；公共头若泄漏类型则 PUBLIC。
 # 禁止链回 paleo_ui（防环）。paleo_services 已 PUBLIC 传递 domain/store/algorithms。
 target_link_libraries(paleo_ui_seismic
   PUBLIC
+    paleo_ui_common
+    paleo_ui_edittools
     paleo_ui_theme
     paleo_ui_notify
     paleo_ui_deps
@@ -105,18 +128,11 @@ target_link_libraries(paleo_ui_seismic
 )
 
 # 生产切分：子库必须进入应用链接闭包（经 paleo_ui → paleo_app）。
-target_link_libraries(paleo_ui PUBLIC paleo_ui_seismic)
+target_link_libraries(paleo_ui INTERFACE paleo_ui_seismic)
 
-# ---- 静态库符号环：paleo_ui_seismic ⇄ paleo_ui（壳侧粘合，非 Theme）----
 # Theme/Notify 已迁 paleo_ui_theme / paleo_ui_notify（C2a-theme + E8-0b）：C3 只链
-# paleo_ui_seismic 即可经 PUBLIC 传递解析 PaleoTheme/PaleoNotify。此处 RESCAN
 # 仍保留，覆盖「paleo_ui 主窗/agent 适配器 ⇄ seismic 符号」的剩余静态环。不写
 # target_link_libraries(paleo_ui_seismic ... paleo_ui)，CMake 目标图无环。
 # 只挂在 paleo_ui 上；挂到 paleo_ui_seismic 会触发「SOURCES 依赖自身」。
-# MSVC / 部分生成器不支持 LINK_GROUP:RESCAN：CMake 会在 Generate 阶段硬失败，
-# 而非“退化为普通罗列”。仅在探测到支持时挂接；MSVC 靠已有 PUBLIC 子库边 +
-# 链接器多遍扫描习惯覆盖剩余静态环（与 Linux ld.bfd RESCAN 同目的）。
-if(CMAKE_CXX_LINK_GROUP_USING_RESCAN_SUPPORTED)
-  set_property(TARGET paleo_ui APPEND PROPERTY INTERFACE_LINK_LIBRARIES
-    "$<LINK_GROUP:RESCAN,$<TARGET_FILE:paleo_ui>,$<TARGET_FILE:paleo_ui_seismic>>")
-endif()
+
+

@@ -1,5 +1,6 @@
 // 层：数据
 #include "entityview.h"
+#include "datacatalog.h"
 
 #include <QHash>
 #include <QSet>

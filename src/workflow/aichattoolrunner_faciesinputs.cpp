@@ -1,7 +1,8 @@
 // 层：功能
 #include "aichattoolrunner.h"
+#include "../catalog/datacatalog.h"
 #include "capabilityhost.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 
 void AiChatToolRunner::runFaciesInputs(const QJsonObject &args) {
   paleo::document::WellRef well;QString code;

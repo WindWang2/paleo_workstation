@@ -1,5 +1,6 @@
 // 层：功能
 #include "dataexportworkflow.h"
+#include "../catalog/datacatalog.h"
 #include "../services/dataexport.h"
 #include "../qgis/dataexportwriter.h"
 #include "../services/paleotaskservice.h"

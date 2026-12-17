@@ -5,11 +5,9 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/curveexpr.cpp)
 # #1027 批3：LAS 写出是纯格式字节写出，编入可独立链接的 paleo_io_parse。
 target_sources(paleo_io_parse PRIVATE src/io/laswriter.cpp)
-target_sources(paleo_services PRIVATE
-  src/services/petrophyscomputeservice.cpp
-  src/services/petrophyscomputeservice_registration.cpp)
-target_sources(paleo_workflow PRIVATE src/workflow/petrophysbatch.cpp)
-target_sources(paleo_ui PRIVATE src/ui/correlation/petrophyspanel.cpp)
+# P4c：well 源已迁 paleo_services_well
+# P3h：ops 源已迁 paleo_workflow_ops
+# P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
 add_paleo_test(tst_petrophys LIBS paleo_algorithms)   # 公式/对齐/QC 核（解析断言）
 add_paleo_test(tst_curveexpr LIBS paleo_algorithms)   # 表达式引擎（null 传播/报错路径）

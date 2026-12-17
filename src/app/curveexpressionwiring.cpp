@@ -2,7 +2,7 @@
 // app/curveexpressionwiring.cpp — 见 curveexpressionwiring.h。
 #include "curveexpressionwiring.h"
 
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog.h"
 #include "services/curveexpressioncapabilityspec.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/curveexpressionoperation.h"

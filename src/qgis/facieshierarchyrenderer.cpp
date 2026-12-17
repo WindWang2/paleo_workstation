@@ -1,6 +1,8 @@
 // 层：QGIS 封装
 #include "facieshierarchyrenderer.h"
-#include "faciespartitioneditor.h"
+#include <QString>
+class QgsVectorLayer;
+#include "faciespartitionvalidation.h"
 #include "../domain/faciestaxonomy.h"
 #include "faciesmaplegend.h"
 #include "../domain/facieshierarchy.h"
@@ -300,7 +302,12 @@ void watchUndo(QgsVectorLayer *layer, QObject *context,
                    });
 }
 bool validateTopology(QgsVectorLayer *v, QString *error) {
-  return FaciesPartitionEditor::validate(v, error);
+  const paleo::VoidResult result = FaciesPartitionEditor::validatePartition(v);
+  if (!result) {
+    if (error) *error = result.message();
+    return false;
+  }
+  return true;
 }
 
 } // namespace FaciesHierarchyRenderer

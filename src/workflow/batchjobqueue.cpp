@@ -17,6 +17,7 @@
 
 #include <algorithm>
 
+#include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
 
 namespace PaleoBatchQueue
@@ -24,8 +25,7 @@ namespace PaleoBatchQueue
 
 namespace
 {
-constexpr int kStateVersion = 1;
-constexpr int kMaxConcurrency = 8;
+constexpr int kStateVersion = 1, kMaxConcurrency = 8;
 
 QJsonObject toJsonMap( const QVariantMap &map )
 {

@@ -44,6 +44,18 @@ class DerivedAssetRegistrar;
 
 namespace paleo::workflow_detail {
 
+// catalog/projectDir 绑定属性键：低层 workflows.cpp 只读动态属性，
+// 不反向依赖各具体 workflow 的实现对象。
+inline const char kCatalogProp[] = "paleo.wf.catalog";
+inline const char kProjectDirProp[] = "paleo.wf.projectdir";
+
+inline void stampDerivedCatalogBinding(QObject *workflow, DataCatalog *catalog, const QString &projectDir)
+{
+  if (!workflow) return;
+  workflow->setProperty(kCatalogProp, QVariant::fromValue(static_cast<QObject *>(catalog)));
+  workflow->setProperty(kProjectDirProp, projectDir);
+}
+
 // #1016：预测写井与编辑写井共用。缺省 method/jobId 时编辑路径不写预测字段。
 inline QVariantList wellAttributeUpdates(const QVariantList &points, const QVariantList &schema,
                                         const QString &horizon, bool predicted,

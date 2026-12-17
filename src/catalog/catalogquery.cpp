@@ -4,7 +4,7 @@
 #include "datacatalog.h"
 
 CatalogQuery::CatalogQuery(const DataCatalog *catalog) noexcept
-    : m_catalog(catalog)
+    : m_read(catalog)
 {
 }
 
@@ -18,24 +18,29 @@ CatalogQuery::CatalogQuery(const QPointer<const DataCatalog> &catalog) noexcept
 {
 }
 
+CatalogQuery::CatalogQuery(const DataCatalogRead &read) noexcept
+    : m_read(read)
+{
+}
+
 const DataCatalog *CatalogQuery::data() const noexcept
 {
-  return m_catalog.data();
+  return m_read.data();
 }
 
 const DataCatalog *CatalogQuery::get() const noexcept
 {
-  return m_catalog.get();
+  return m_read.get();
 }
 
-const DataCatalog *CatalogQuery::operator->() const noexcept
+const DataCatalogRead *CatalogQuery::operator->() const noexcept
 {
-  return m_catalog.operator->();
+  return m_read.isNull() ? nullptr : &m_read;
 }
 
-const DataCatalog &CatalogQuery::operator*() const noexcept
+const DataCatalogRead &CatalogQuery::operator*() const noexcept
 {
-  return m_catalog.operator*();
+  return m_read;
 }
 
 CatalogQuery::operator const DataCatalog *() const noexcept

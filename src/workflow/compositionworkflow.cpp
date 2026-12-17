@@ -3,7 +3,7 @@
 #include "evidencerecord.h"
 #include "workflows_internal.h"
 
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../domain/singlefactorrequest.h"  // 制图工作场不进融合/分相
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/qgislayerservice.h"
@@ -140,8 +140,8 @@ void CompositionWorkflow::setCatalog( DataCatalog *catalog, const QString &proje
 {
   m_catalog = catalog;
   m_projectDir = projectDir;
+  paleo::workflow_detail::stampDerivedCatalogBinding(this, catalog, projectDir);
 }
-
 DataCatalog *CompositionWorkflow::catalog() const
 {
   return m_catalog.data();

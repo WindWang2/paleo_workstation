@@ -1,6 +1,7 @@
 // 层：视图
 // 剖面路径橡皮筋描边走主题 primary（interactionhighlight.h）。
 #include "linkage/seismicmaplink.h"
+#include "../services/previewdoc.h"
 #include "paleomainwindow_internal.h" // setSectionLinkVolume 定义
 #include "linkage/selectioncontext.h"
 #include "paleoicons.h"
@@ -12,7 +13,7 @@
 #include "seismicsection/sectionsetupdialog.h"
 #include "seismicsection/seismicsectiondockwidget.h"
 #include "services/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
-#include "services/previewdoc.h"
+
 #include "services/paleotaskservice.h"
 #include "workflow/sectionworkbench.h"
 #include "wellcomposite/derivedsink.h"

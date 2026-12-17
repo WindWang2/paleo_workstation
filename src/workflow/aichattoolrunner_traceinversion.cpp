@@ -1,12 +1,13 @@
 // 层：功能
 // workflow/aichattoolrunner_traceinversion.cpp — K1 三工具（inputs / compute / read）的 runner 精确分派实现。
 #include "aichattoolrunner.h"
+#include "../catalog/datacatalog.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/traceinversiontools.h"
 #include "capabilitygateway.h"
 #include "capabilityhost.h"
 #include "capabilityrecovery.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "services/traceinversioncontract.h"
 #include "services/traceinversioninputs.h"

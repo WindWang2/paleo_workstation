@@ -3,6 +3,8 @@
 #include <QList>
 #include <QString>
 
+#include "standardelements_text.h"
+
 class QgsLayoutItem;
 class QgsCoordinateReferenceSystem;
 class QgsLayoutItemLabel;
@@ -60,8 +62,6 @@ bool applyPageSetup( QgsPrintLayout *layout, const PageSetup &setup );
 
 // ---- 图件文本/装饰共用助手 --------------------------------------------------
 
-//! DESIGN.md 字阶的图件文本格式（vendored "IBM Plex Sans SC" 优先链，pt 单位）。
-QgsTextFormat figureTextFormat( double sizePt );
 
 //! QGIS 自带指北针 SVG 的第一个可用路径（svgPaths 搜索）；无则空串（退化「N」标注）。
 QString northArrowSvgPath();

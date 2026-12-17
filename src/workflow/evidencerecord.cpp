@@ -1,6 +1,7 @@
 // 层：功能
 #include "evidencerecord.h"
 #include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../domain/predictionevidence.h"
 #include "../domain/receiptsemantics.h"
 #include <QCoreApplication>

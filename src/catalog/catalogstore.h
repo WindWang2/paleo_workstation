@@ -1,7 +1,7 @@
 // 层：数据
 #pragma once
 
-#include "datacatalog.h"
+#include "datacatalog_types.h"
 #include "publicationreceipt.h"
 
 #include <QJsonObject>

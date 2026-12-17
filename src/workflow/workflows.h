@@ -39,17 +39,8 @@ template <class JobT>
 class JobRunner;
 } // namespace paleo::jobs
 
-struct WorkflowExecutionContext
-{
-  QPointer<QgisProcessingService> proc;
-  QPointer<QgisLayerService> layers;
-  QPointer<PaleoProjectStore> store;
-  QPointer<DataCatalog> catalog;
-  QString projectDir;
-#if PALEO_HAVE_ORT
-  QPointer<PaleoOnnxService> onnx;
-#endif
-};
+#include "workflows_types.h"
+
 
 class ConstraintWorkflow;
 namespace paleo::workflow { class ClosureEditStack; struct FactorWorkPayload; }

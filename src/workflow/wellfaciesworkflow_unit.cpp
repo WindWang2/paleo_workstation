@@ -1,7 +1,8 @@
 // 层：功能
 #include "wellfaciesworkflow.h"
+#include "../catalog/datacatalog.h"
 #include "derivedassets.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "services/subintervalfactors.h"
 #include "services/analysisunitcontext.h"
 #include "analysisresultsync.h"

@@ -11,7 +11,7 @@
 #include "workflow/pythontableoutputoperation.h"
 #include "services/pythongeneratedoutputspec.h"
 #include "workflow/pythongeneratedoutputoperation.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog.h"
 #include "workflow/documentsession.h"
 #include <QDir>
 #include <QFileInfo>

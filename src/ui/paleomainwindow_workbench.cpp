@@ -5,7 +5,7 @@
 #include "../domain/faciestaxonomy.h"
 #include "../domain/facieshierarchy.h"
 #include "../domain/singlefactorrequest.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../services/commandspec.h"
 #include "pages/mappingbasemapselector.h"
 #include "../domain/seismicclusterproduct.h"
@@ -28,7 +28,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgiseditingservice.h"
 #include "../services/paleotaskservice.h" // QPointer<PaleoTask>::running 需完整类型
-#include "../services/previewdoc.h"
+
 #include "../workflow/mappingworkbench.h"
 #include "../workflow/evidenceinteraction.h"
 #include "datapreview/datapreviewtabs.h"
@@ -54,6 +54,7 @@
 #include "paleomainwindow.h"
 #include "workbench/mappingreferencepanelregistry.h"
 #include "workspacefocus.h"
+#include "workspacedocumentcaptions.h"
 #include "domain/mapproductcaption.h"
 #include "commandactionbinder.h"
 #include "paleoribbon.h"

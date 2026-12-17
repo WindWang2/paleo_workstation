@@ -19,7 +19,7 @@
 #include <QSaveFile>
 #include <QString>
 
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 
 namespace paleo {
 
@@ -98,9 +98,10 @@ inline bool writeJsonFile( const QString &path, const QJsonDocument &doc,
 // catalog 未开/路径空 → 空串（调用方按「无 sidecar」空转）。
 inline QString projectDirForCatalog( DataCatalog *cat )
 {
-  if ( !cat || !cat->isOpen() || cat->catalogPath().isEmpty() )
+  const DataCatalogRead read( cat );
+  if ( !read || !read.isOpen() || read.catalogPath().isEmpty() )
     return QString();
-  return QFileInfo( QFileInfo( QFileInfo( cat->catalogPath() ).dir().absolutePath() )
+  return QFileInfo( QFileInfo( QFileInfo( read.catalogPath() ).dir().absolutePath() )
                         .dir().absolutePath() )
       .dir()
       .absolutePath();

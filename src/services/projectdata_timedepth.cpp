@@ -1,6 +1,6 @@
 // 层：数据
 #include "projectdata.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog.h"
 #include "io/areamodel.h"
 #include "io/wellfileread.h"
 #include "wellpathpositions.h"

@@ -3,6 +3,7 @@
 // 取数（连井剖面）+ SeismicTaskService 井间缝 + catalog 变更去抖刷新 +
 // 逐工区井集持久化。
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "workspacedockdocuments.h"
 #include "windowsizing_internal.h"
 
@@ -18,7 +19,7 @@
 #include "metadata/wellsectionstore.h"
 #include "seismicsection/seismicsectiondockwidget.h"
 #include "qgis/qgisprojectservice.h"
-#include "services/previewdoc.h"
+
 #include "services/seismictaskservice.h"
 #include "services/fspathutils.h"
 #include "wellsection/fencewidget.h"

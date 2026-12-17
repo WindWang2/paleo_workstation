@@ -1,6 +1,7 @@
 // 层：视图
 // paleomainwindow_attach_constraint — 约束与单因素页接线（W4 拆分段）
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "../linkage/unitselectionbridge.h"
 #include "../linkage/selectioncontext.h"
 

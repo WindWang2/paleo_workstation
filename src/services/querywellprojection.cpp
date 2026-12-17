@@ -1,5 +1,6 @@
 // 层：数据
 #include "querywellprojection.h"
+#include "../catalog/datacatalog.h"
 #include "domain/wellref.h"
 #include <paleo_data/service.h>
 #include <QDir>

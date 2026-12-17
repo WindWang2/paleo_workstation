@@ -1,5 +1,6 @@
 // 层：功能
 #include "aichattoolrunner.h"
+#include "../catalog/datacatalog.h"
 #include "capabilityhost.h"
 #include "capabilityrecovery.h"
 #include "ai/chat/domaintools.h"
@@ -20,7 +21,7 @@
 #include "agentwellsectiondisplay.h" // M2
 #include "qgis/agentmapdisplayadapter.h"
 #include "ai/onnxpredictionservice.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "tileoperationservice.h"
 #include "ai/chat/unitonnxtools.h"
 #include "ai/chat/petrophystools.h"

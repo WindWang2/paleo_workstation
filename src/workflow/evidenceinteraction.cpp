@@ -1,5 +1,6 @@
 // 层：功能
 #include "evidenceinteraction.h"
+#include "../catalog/datacatalog.h"
 #include "linkage/unitselectionbridge.h"
 #include "mappingworkbench.h"
 #include "../qgis/evidencemapadapter.h"

@@ -3,7 +3,6 @@
 // QGIS 类型恢复与像元/图斑计算保留在既有 qgis-spread 债面 TU
 // mappingworkbench_impact.cpp；本 TU 不直接出现 Qgs 符号。
 #include "mappingimpactanalyzer.h"
-
 #include "../io/atomicwrite.h"
 #include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
@@ -31,7 +30,7 @@ void fail(QString *error, const QString &text) {
 // commit 期输入版本核对：live 目录里的版本与快照完全一致才发布。版本本应
 // 不可变，但 updateVersionExtra 可就地改 extra（revision 同步前进）；逐字段
 // 比对把「分析期间输入被动过」显式拦下，不靠 revision 单一信号。
-bool versionMatches(const DataCatalog *cat, const CatalogVersion &snapshot) {
+bool versionMatches(const DataCatalogRead *cat, const CatalogVersion &snapshot) {
   const auto live = cat->versionById(snapshot.id);
   return live.id == snapshot.id && live.assetId == snapshot.assetId &&
          live.versionNumber == snapshot.versionNumber &&
@@ -295,8 +294,8 @@ bool MappingImpactAnalyzer::commitImpact(ImpactJob &job, QString *error) {
     emit impactAnalysisReady({}, message);
     return false;
   }
-  if (!versionMatches(m_catalog, job.beforeSnapshot) ||
-      !versionMatches(m_catalog, job.afterSnapshot)) {
+  if (!versionMatches(&*m_catalog, job.beforeSnapshot) ||
+      !versionMatches(&*m_catalog, job.afterSnapshot)) {
     const auto message = tr("输入版本已变化，影响分析结果已过期，请重新分析");
     fail(error, message);
     emit impactAnalysisReady({}, message);
@@ -681,8 +680,8 @@ bool MappingImpactAnalyzer::commitVersionCompare(CompareJob &job, QString *error
     return false;
   }
   if (m_catalog->catalogRevision() != job.revision ||
-      !versionMatches(m_catalog, job.oldVersion) ||
-      !versionMatches(m_catalog, job.newVersion)) {
+      !versionMatches(&*m_catalog, job.oldVersion) ||
+      !versionMatches(&*m_catalog, job.newVersion)) {
     const auto message = tr("工程目录或对比版本已变化，对比结果已过期，请重新对比");
     fail(error, message);
     emit versionCompareReady({}, message);

@@ -1,5 +1,6 @@
 // 层：功能
 #include "documentsession_internal.h"
+#include "../catalog/datacatalog.h"
 #include "io/sourcefingerprint.h"
 #include "io/nativesourcesnapshot.h"
 #include "services/documentsourceprobe.h"
@@ -7,6 +8,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QUuid>
+#include "services/jobrunner.h"
 
 namespace paleo::document {
 SourceCommandResult DocumentSession::startInspection(const SourceCommand &command) {

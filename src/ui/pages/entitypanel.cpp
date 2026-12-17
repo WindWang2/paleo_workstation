@@ -1,5 +1,6 @@
 // 层：视图
 #include "entitypanel.h"
+#include "../../services/previewdoc.h"
 #include "../../workflow/assetassociation.h"
 #include "../windowsizing_internal.h"
 #include "../../workflow/derivationworkflow.h"
@@ -49,7 +50,6 @@ namespace
 {
   // p5a 实体视图占位格（「缺失」/「—」）：缺源可见但样式克制（upstream
   // missing-source 原则——空角色如实显示为缺失槽位，灰字、不可交互）。
-
   struct WellLogRow
   {
     EntityAssetLink link;

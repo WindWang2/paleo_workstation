@@ -1,7 +1,7 @@
 // 层：视图
 #include "datalist.h"
 #include "datalist_navspec_internal.h"
-#include "../../catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "../../services/previewdoc.h"
 #include "../../services/areainventory.h"
 #include "../../services/wellreadiness.h"

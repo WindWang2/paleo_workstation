@@ -23,7 +23,7 @@
 #include "../algorithms/rasterout.h" // 方向18：GeoTIFF 写出口
 #include "boundarysemantics.h" // C2：相界地质语义类型词表
 // ---- m2(B) end ----
-#include "../services/jobrunner.h"
+
 #include "../services/projectdata.h"
 #include "derivedassets.h"
 #include "mappingworkflow.h"
@@ -67,14 +67,8 @@
 // cleanup when a workflow is destroyed.
 // ---------------------------------------------------------------------------
 
-namespace
-{
-  const char kCatalogProp[]     = "paleo.wf.catalog";     // QObject* (DataCatalog) — T26 派生产物登记
-  const char kProjectDirProp[]  = "paleo.wf.projectdir";  // QString — 受管 artifacts/ 根
-
-
-
-} // namespace
+using paleo::workflow_detail::kCatalogProp;
+using paleo::workflow_detail::kProjectDirProp;
 
 // #481 P2-1：见 workflows.h 声明处注记——按目录名本身判定，杜绝子串误删
 // 与空路径兜底删当前目录。
@@ -101,50 +95,6 @@ void PaleoWorkflowDiscardPredictionStagingDir( const QString &stagingVersionId,
     QDir( dir ).removeRecursively();
 }
 
-void PaleoWorkflowBindDerivedCatalog( QObject *workflow, DataCatalog *catalog,
-                                      const QString &projectDir )
-{
-  if ( !workflow )
-    return;
-  if ( auto *pw = qobject_cast<PredictionWorkflow *>( workflow ) )
-    pw->setCatalog( catalog, projectDir );
-  else if ( auto *cw = qobject_cast<ConstraintWorkflow *>( workflow ) )
-    cw->setCatalog( catalog, projectDir );
-  else if ( auto *comp = qobject_cast<CompositionWorkflow *>( workflow ) )
-    comp->setCatalog( catalog, projectDir );
-  else
-  {
-    workflow->setProperty( kCatalogProp, QVariant::fromValue( static_cast<QObject *>( catalog ) ) );
-    workflow->setProperty( kProjectDirProp, projectDir );
-  }
-}
-
-DataCatalog *PaleoWorkflowDerivedCatalog( const QObject *workflow )
-{
-  if ( !workflow )
-    return nullptr;
-  if ( auto *pw = qobject_cast<const PredictionWorkflow *>( workflow ) )
-    return pw->catalog();
-  if ( auto *cw = qobject_cast<const ConstraintWorkflow *>( workflow ) )
-    return cw->catalog();
-  if ( auto *comp = qobject_cast<const CompositionWorkflow *>( workflow ) )
-    return comp->catalog();
-  return qobject_cast<DataCatalog *>( workflow->property( kCatalogProp ).value<QObject *>() );
-}
-
-QString PaleoWorkflowDerivedProjectDir( const QObject *workflow )
-{
-  if ( !workflow )
-    return QString();
-  if ( auto *pw = qobject_cast<const PredictionWorkflow *>( workflow ) )
-    return pw->projectDir();
-  if ( auto *cw = qobject_cast<const ConstraintWorkflow *>( workflow ) )
-    return cw->projectDir();
-  if ( auto *comp = qobject_cast<const CompositionWorkflow *>( workflow ) )
-    return comp->projectDir();
-  return workflow->property( kProjectDirProp ).toString();
-}
-
 // ---- m2(C) end --------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -152,27 +102,3 @@ QString PaleoWorkflowDerivedProjectDir( const QObject *workflow )
 // 声明在 workflows_internal.h；这两个需要 QgisLayerService / DerivedAssetRegistrar
 // 的完整类型，故定义留在本 TU。
 // ---------------------------------------------------------------------------
-
-namespace paleo::workflow_detail {
-
-void stampLayerAssetLink( QgisLayerService *layers, const QString &layerId,
-                          const QString &assetId )
-{
-  if ( !layers || layerId.isEmpty() || assetId.isEmpty() )
-    return;
-  if ( QgsMapLayer *l = layers->layer( layerId ) )
-    l->setCustomProperty( QStringLiteral( "paleoAssetId" ), assetId );
-}
-
-DerivedAssetRegistrar derivedRegistrarOf( const QObject *wf, QString *error )
-{
-  DataCatalog *catalog = PaleoWorkflowDerivedCatalog( wf );
-  if ( !catalog )
-  {
-    paleo::workflow_detail::setError( error, QObject::tr( "工作流未绑定数据目录（catalog）——派生产物无法登记到工程" ) );
-    return DerivedAssetRegistrar();
-  }
-  return DerivedAssetRegistrar( catalog, PaleoWorkflowDerivedProjectDir( wf ) );
-}
-
-} // namespace paleo::workflow_detail

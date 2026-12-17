@@ -1,9 +1,10 @@
 // 层：功能
 // workflow/synthetictraceoperation.cpp — 见 synthetictraceoperation.h。
 #include "synthetictraceoperation.h"
+#include "../catalog/datacatalog.h"
 
 #include "capabilitysourcepublication.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "io/areamodel.h"
 #include "services/algorithmspec.h"
 #include "services/querywellprojection.h"

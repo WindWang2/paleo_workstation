@@ -1,6 +1,6 @@
 // 层：数据
 #include "previewdoc.h"
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog.h"
 #include "io/areamodel.h"
 #include "paleotaskservice.h"
 #include <paleo_data/service.h>

@@ -1,5 +1,6 @@
 // 层：数据
 #include "projectquery_internal.h"
+#include "../catalog/datacatalog.h"
 #include "artifactversioncapability.h"
 #include "projectquerytopics.h"
 #include "domain/wellref.h"

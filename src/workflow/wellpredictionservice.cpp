@@ -1,5 +1,6 @@
 // 层：功能
 #include "wellpredictionservice.h"
+#include "../catalog/datacatalog.h"
 #include "../ai/wellfacieskeystore.h"
 #include "../domain/faciescatalog.h"
 #include "../domain/faciestaxonomy.h"

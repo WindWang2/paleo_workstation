@@ -1,5 +1,3 @@
 # Native Host, publication and chat adapters belong to the shared capability path.
-target_sources(paleo_workflow PRIVATE
-  src/workflow/capabilityhost_native.cpp
-  src/workflow/capabilitysourcepublication.cpp
-  src/workflow/capabilitychatprotocol_native.cpp)
+# P3e：capability 源已迁 paleo_workflow_capability
+# tst_evidenceruntime 已由 extra-pi-agent.cmake 的 batch runner 注册（#1340），此处不再重复。

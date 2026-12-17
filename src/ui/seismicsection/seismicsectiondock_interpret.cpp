@@ -9,7 +9,7 @@
 #include "domain/seismic/sectionaxis.h"
 #include "workflow/faultinterpretationcontroller.h"
 
-#include "catalog/datacatalog.h"
+#include "../../catalog/datacatalog_api.h"
 #include "services/seismictaskservice.h"
 
 namespace seismic {

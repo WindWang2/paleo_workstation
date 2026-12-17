@@ -1,5 +1,6 @@
 // 层：视图
 #include "paleomainwindow.h"
+#include "../services/previewdoc.h"
 #include "pages/datapage.h"
 #include "pages/datalist.h"
 #include "notifications/paleonotify.h"
@@ -7,7 +8,7 @@
 #include "../catalog/datacatalog.h"
 #include "../domain/mappinghorizons.h"
 #include "../linkage/selectioncontext.h"
-#include "../services/previewdoc.h"
+
 #include "../workflow/paleomaplibrary.h"
 #include "../qgis/qgisprojectservice.h"
 #include <QCheckBox>

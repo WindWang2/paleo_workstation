@@ -9,6 +9,11 @@
 #include "mapbookpanel.h"
 #include "../../services/paleotaskservice.h"
 
+PaleoTask *PaleoMapBookController::currentTask() const
+{
+  return m_task.data();
+}
+
 PaleoMapBookController::PaleoMapBookController( PaleoMapBookPanel *panel, PaleoTaskService *tasks,
                                                 QObject *parent )
   : QObject( parent ), m_panel( panel ), m_tasks( tasks )

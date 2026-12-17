@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../src/catalog/datacatalog.h"
 #include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QTimer>

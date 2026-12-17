@@ -16,15 +16,8 @@
 #   · workflow/aichattoolrunner_petrophys — runner 精确名分支（compute + typed read）；
 #   · ai/chat/petrophystools — 两个工具的描述、嵌套 schema、严格校验、就绪委托；
 #   · app/petrophysatomwiring — 产品装配（aiwiring::bindChatToolRunner 单点调用）。
-target_sources(paleo_services PRIVATE
-  src/services/petrophyscapabilityspec.cpp
-  src/services/petrophysatomcontract.cpp
-  src/services/petrophysatomplan.cpp
-  src/services/petrophysatominputs.cpp
-  src/services/petrophysatomresult.cpp)
-target_sources(paleo_workflow PRIVATE
-  src/workflow/petrophysatomoperation.cpp
-  src/workflow/aichattoolrunner_petrophys.cpp)
+# P4c：well 源已迁 paleo_services_well
+# P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai PRIVATE src/ai/chat/petrophystools.cpp)
 target_sources(paleo_app PRIVATE src/app/petrophysatomwiring.cpp)
 

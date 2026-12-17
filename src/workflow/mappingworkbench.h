@@ -6,7 +6,7 @@
 #include "../domain/facieshierarchy.h"
 #include "../domain/stratigraphicunit.h"
 #include "../ai/remotepredictionservice.h"
-#include "../catalog/datacatalog.h"
+#include "../catalog/datacatalog_api.h"
 #include "../io/lasdoc.h"
 #include "../metadata/layermanifest.h"
 #include "../qgis/composeattribution.h"
@@ -43,14 +43,8 @@ struct MappingExplanationResult;
 // X16 统一冻结输入解析结果：三处旧实现（composeAttribution / At / impact）
 // 已合一，口径见 resolveFrozenCompose。unresolved 为 {layer_id,version_id,
 // reason} 列表；inputs 带保活句柄，持有一整次重放/对比期间缓存不驱逐。
-struct FrozenCompose {
-  QString composedVersionId, horizon;
-  QVariantList facies;
-  QList<double> thresholds;
-  paleo::attribution::FrozenGrid grid;
-  QList<paleo::attribution::ResolvedInput> inputs;
-  QVariantList unresolved;
-};
+#include "mappingworkbench_types.h"
+
 
 // 预测会话状态：请求、参数和取消令牌同生命周期。MappingWorkbench 只做 façade，
 // 具体预测路径通过该组件读写会话，避免继续把状态散落在 god class 字段中。
@@ -94,7 +88,7 @@ public:
   void setRetiredAnalysisHorizons(const QSet<QString> &horizons);
   paleo::strat::UnitSelection analysisUnit() const { return m_analysisUnit; }
   // 只读目录访问（影响分析/反查等 UI 编排用）。
-  DataCatalog *catalog() const { return m_catalog; }
+  DataCatalog *catalog() const;
   void setPredictionService(RemotePredictionService *service);
   void setWellPredictionService(WellPredictionService *service);
   WellPredictionService *wellPredictionService() const { return m_wellRemote.data(); }

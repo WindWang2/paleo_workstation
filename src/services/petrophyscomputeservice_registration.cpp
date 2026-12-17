@@ -7,7 +7,7 @@
 #include <QFileInfo>
 #include <QUuid>
 
-#include "catalog/datacatalog.h"
+#include "../catalog/datacatalog_write.h"
 
 #include <algorithm>
 #include <cmath>

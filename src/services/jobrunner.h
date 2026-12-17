@@ -19,64 +19,10 @@
 
 #include "paleotaskservice.h"
 
+#include "jobrunner_types.h"
+
 namespace paleo::jobs {
 
-// #1010：裸 QFuture::result() 会把 worker 异常重抛成 QUnhandledException。
-// 调用点用它转成任务错误，口径与 JobRunner compute 的 catch 一致。
-inline QString futureExceptionText(const std::exception &e) {
-  const QString text = QString::fromUtf8(e.what());
-  return text.isEmpty() ? QObject::tr("任务异常") : text;
-}
-
-// QtConcurrent 把非 QException 包进 QUnhandledException。result() 再抛时
-// 先拆出原始异常，文案与 JobRunner 在 worker 里直接 catch std::exception 一致。
-template <typename T>
-bool takeFutureResult(const QFuture<T> &future, T *out, QString *error) {
-  try {
-    if (out)
-      *out = future.result();
-    return true;
-  } catch (const QUnhandledException &wrapped) {
-    if (error) {
-      const std::exception_ptr inner = wrapped.exception();
-      if (inner) {
-        try {
-          std::rethrow_exception(inner);
-        } catch (const std::exception &e) {
-          *error = futureExceptionText(e);
-        } catch (...) {
-          *error = QObject::tr("未命名异常");
-        }
-      } else {
-        *error = futureExceptionText(wrapped);
-      }
-    }
-  } catch (const std::exception &e) {
-    if (error)
-      *error = futureExceptionText(e);
-  } catch (...) {
-    if (error)
-      *error = QObject::tr("未命名异常");
-  }
-  return false;
-}
-
-/// compute 段的取消轮询点：返回 true 表示已被请求取消。compute 侧在循环里自查。
-using CancelFn = std::function<bool()>;
-
-/// compute 段的进度回包：percent ∈ [0,100]，stage 取 PaleoTask 标准词表
-/// （prepare/geometry/interpolate/encode/scan/parse/index/decode/hash/build/publish）。
-/// 内部经 PaleoTask::reportStage 排队回 owner 线程——调用侧不必自己管线程。
-using ProgressFn = std::function<void(double, const QString &)>;
-
-/// 未进入 commit 的原因。commit 段只在「成功」与「失败」两种终态下执行
-/// （失败时 Job 自带失败态，由迁移者如实上 UI）；取消与陈旧两态**不执行**
-/// commit，改为触发 onDropped 回调 + cleanup 钩子。
-enum class DropReason {
-  Cancelled,     ///< 用户请求取消（或 compute 期间过期）
-  Stale,         ///< generation 过期：更新一代已启动，本代结果作废
-  PrepareFailed, ///< prepare 段失败，任务根本没建
-};
 
 QString dropReasonText(DropReason reason);
 

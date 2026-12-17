@@ -3,6 +3,7 @@
 // 从 mappingworkbench.cpp 析出——行为守恒平移（goal/core-deepening A-R2）：
 // 函数体逐字未动，仅按子域归位到独立 TU。
 #include "mappingworkbench.h"
+#include "workflows.h"
 #include "mapediteventhistory.h"
 #include "workflows_internal.h"
 #include "../algorithms/faciesmapping/formationdominance.h"
@@ -27,7 +28,7 @@
 #include "../qgis/qgisstyleservice.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
-#include "../services/jobrunner.h"
+#include "../services/jobrunner_types.h"
 #include "assetops.h"
 #include "derivedassets.h"
 #include "evidencerecord.h"
@@ -39,7 +40,7 @@
 #include "services/projectdata.h"
 #include "services/seismichorizoncluster.h"
 #include "wellpredictionservice.h"
-#include "workflows.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -747,9 +748,11 @@ bool MappingWorkbench::removeProduct(const QString &layerId, QString *error, boo
     connect(cleanup, &QFutureWatcher<paleo::assetops::PurgeOutcome>::finished, this,
         [this, cleanup, projectDir] {
           paleo::assetops::PurgeOutcome result;
-          QString taken;
-          if (!paleo::jobs::takeFutureResult(cleanup->future(), &result, &taken))
-            result.leftoverFiles << taken;
+          const auto taken = paleo::jobs::takeFutureResult(cleanup->future());
+          if (!taken)
+            result.leftoverFiles << taken.message();
+          else
+            result = taken.value();
           cleanup->deleteLater();
           if (!result.leftoverFiles.isEmpty()) {
             const auto message = tr("图件记录已删除，以下受管文件未能移除：%1").arg(result.leftoverFiles.join("；"));
@@ -771,11 +774,10 @@ bool MappingWorkbench::removeProduct(const QString &layerId, QString *error, boo
     paleo::tasks::track(
         m_taskSvc, cleanup, future, tr("回收已删除图件的文件"), false,
         [future] {
-          paleo::assetops::PurgeOutcome result;
-          QString taken;
-          if (!paleo::jobs::takeFutureResult(future, &result, &taken))
-            return taken.isEmpty() ? QStringLiteral("任务异常") : taken;
-          return result.leftoverFiles.isEmpty()
+          const auto taken = paleo::jobs::takeFutureResult(future);
+          if (!taken)
+            return taken.message().isEmpty() ? QStringLiteral("任务异常") : taken.message();
+          return taken.value().leftoverFiles.isEmpty()
                      ? QString()
                      : QStringLiteral("部分图件文件未能回收");
         },

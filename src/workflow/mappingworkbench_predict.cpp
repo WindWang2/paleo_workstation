@@ -26,7 +26,7 @@
 #include "../qgis/qgisstyleservice.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
-#include "../services/jobrunner.h"
+#include "../services/jobrunner_types.h"
 #include "../services/paleotaskservice.h"
 #include "assetops.h"
 #include "constraintimport.h"
@@ -37,7 +37,7 @@
 #include "services/seismichorizoncluster.h"
 #include "services/analysisunitcontext.h"
 #include "wellpredictionservice.h"
-#include "workflows.h"
+
 #include <QDateTime>
 #include <QCoreApplication>
 #include <QDir>
@@ -328,9 +328,8 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     connect(watcher, &QFutureWatcherBase::finished, this,
             [this, watcher, request, cancelled, files, snapshotHorizon, horizonPath, horizonVersion, fingerprint] {
       SeismicClusterResult clustered;
-      QString taken;
-      if (!paleo::jobs::takeFutureResult(watcher->future(), &clustered, &taken))
-        clustered.error = taken;
+      const auto taken = paleo::jobs::takeFutureResult(watcher->future());
+      if (!taken) clustered.error = taken.message(); else clustered = taken.value();
       watcher->deleteLater();
       if (m_predictionSession.request.id != request.id || cancelled->load())
         return;
@@ -448,11 +447,9 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
   connect(watcher, &QFutureWatcherBase::finished, this,
           [this, watcher, id = request.id, cancelled, preparationError] {
     QVector<QPair<double, double>> ranges;
-    QString taken;
-    if (!paleo::jobs::takeFutureResult(watcher->future(), &ranges, &taken)) {
-      if (preparationError)
-        *preparationError = taken;
-    }
+    const auto taken = paleo::jobs::takeFutureResult(watcher->future());
+    if (!taken) { if (preparationError) *preparationError = taken.message(); }
+    else ranges = taken.value();
     watcher->deleteLater();
     if (m_predictionSession.request.id != id || cancelled->load())
       return;

@@ -591,42 +591,37 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
   query.name = QStringLiteral("paleo.query_project");
   query.title = QObject::tr("工程数据查询");
   query.description = QObject::tr(
-    "只读查询当前工程的目录事实：井清单（含计划井）、层位清单、资产清单、"
-    "单井关联明细或计数摘要。回答「工程里有哪些井/层位/资产、某井有什么"
-    "曲线」类问题用这只工具；结果带版本路径（可追溯），不写任何数据。"
-    "清单按页返回，hasMore=true 时用 nextCursor 续查；count 为筛选总数，"
-    "returnedCount 为本页条目数。井深按来源原值返回，未给出的单位不能推断。");
+    "只读分页查询当前工程的井、层位、资产、单井明细或计数摘要；"
+    "结果带版本与游标，不写数据。井深按来源原值返回。");
   query.requiresLocalOrt = false;
   QStringList topics;
   for (const auto &rule : modelQueryTopics()) topics.append(rule.topic);
   query.parameters = {
     {QStringLiteral("topic"), QStringLiteral("string"),
-     QObject::tr("查询主题：summary=计数摘要；wells=井清单；horizons=层位"
-                 "资产清单；assets=资产清单；well_details=单井关联明细；well_curves=精确井曲线元数据续页；"
-                 "numeric_table_projection=精确源表的显式数值投影声明；seismic_trace_descriptor=精确地震体的采样声明；version=严格版本摘要；version_parents=完整父引用续页"),
+     QObject::tr("查询主题"),
      true,
      topics},
-    {QStringLiteral("source_ref"),QStringLiteral("object"),QObject::tr("numeric_table_projection/seismic_trace_descriptor 的精确 SourceRef；只读声明元数据，不扫描数值或自动推断类型、单位"),false},
-    {QStringLiteral("volume_id"),QStringLiteral("string"),QObject::tr("seismic_trace_descriptor 的精确体十进制标识；不按名称、坐标或近邻道回退"),false},
-    {QStringLiteral("table_id"),QStringLiteral("string"),QObject::tr("numeric_table_projection 的精确源表十进制标识；不按工作表名回退"),false},
-    {QStringLiteral("model_name"),QStringLiteral("string"),QObject::tr("local_models：精确本地模型名；缺省分页列出输入特征、权重指纹和输出声明，实际可用性以 prepare 为准"),false},
-    {QStringLiteral("well_ref"),QStringLiteral("object"),QObject::tr("well_facies_inputs/well_curves 所属精确 WellRef；元数据查询不读曲线数值，well_curves 返回可解析的 input_ref，不表示已验收数值或执行"),false},
-    {QStringLiteral("wellbore_key"),QStringLiteral("string"),QObject::tr("well_curves 可指定 well_details 中的井筒标识；返回该井筒已确认 LAS 来源的曲线引用及待确认数量"),false},
-    {QStringLiteral("model_id"),QStringLiteral("string"),QObject::tr("well_facies_models 精确模型详情；缺省只列 id/version/readiness"),false},
+    {QStringLiteral("source_ref"),QStringLiteral("object"),QObject::tr("精确 SourceRef；只读元数据，不推断类型/单位"),false},
+    {QStringLiteral("volume_id"),QStringLiteral("string"),QObject::tr("精确地震体十进制标识；不回退推断"),false},
+    {QStringLiteral("table_id"),QStringLiteral("string"),QObject::tr("精确源表十进制标识；不回退推断"),false},
+    {QStringLiteral("model_name"),QStringLiteral("string"),QObject::tr("local_models 精确模型名；可用性以 prepare 为准"),false},
+    {QStringLiteral("well_ref"),QStringLiteral("object"),QObject::tr("精确 WellRef；元数据查询不读曲线数值"),false},
+    {QStringLiteral("wellbore_key"),QStringLiteral("string"),QObject::tr("well_details 中的精确井筒标识"),false},
+    {QStringLiteral("model_id"),QStringLiteral("string"),QObject::tr("精确模型详情标识"),false},
     {QStringLiteral("version_id"),QStringLiteral("string"),
-     QObject::tr("version 和 version_parents 的精确目录版本标识。version 返回成果类型和已登记的分析层段。"),false},
+     QObject::tr("精确目录版本标识"),false},
     {QStringLiteral("catalog_revision"),QStringLiteral("integer"),
-     QObject::tr("目录修订条件（version/version_parents；缺省使用本次宿主目录修订）"),false},
+     QObject::tr("version/version_parents 的目录修订条件"),false},
     {QStringLiteral("well_name"), QStringLiteral("string"),
-     QObject::tr("井名（well_details 未给 well_id 时使用；按目录规范化匹配）"), false},
+     QObject::tr("井名（按目录规范化匹配）"), false},
     {QStringLiteral("well_id"), QStringLiteral("string"),
-     QObject::tr("精确井实体标识；well_details 优先使用此字段"), false},
+     QObject::tr("精确井实体标识"), false},
     {QStringLiteral("cursor"), QStringLiteral("string"),
-     QObject::tr("上一页的 nextCursor；保持主题、筛选及页预算不变"), false},
+     QObject::tr("上一页 nextCursor；绑定原筛选与预算"), false},
     {QStringLiteral("page_size"), QStringLiteral("integer"),
-     QObject::tr("每页条目预算：目录页1–256，缺省50；well_curves页1–16，缺省16；local_models页1–64，缺省16"), false},
+     QObject::tr("每页条目预算"), false},
     {QStringLiteral("max_bytes"), QStringLiteral("integer"),
-     QObject::tr("完整JSON页字节预算：目录页2048–65536；local_models页1024–32768；缺省8192"), false},
+     QObject::tr("JSON 页字节预算"), false},
     {QStringLiteral("role"), QStringLiteral("string"),
      // 角色清单单源：catalogRoles() 生成（分组名+清单），不再手写串。
      // 「等」字保留——工程 project_area.json 自定义角色不在词表内。
@@ -634,7 +629,7 @@ QVector<AiToolSpec> builtinAiToolSpecs() {
          .arg(catalogRoleListForAi()),
      false},
     {QStringLiteral("asset_type"), QStringLiteral("string"),
-     QObject::tr("资产类型过滤（如 well_log/horizon/seismic），作用于 assets"),
+     QObject::tr("资产类型过滤（如 well_log/horizon/seismic）"),
      false},
   };
   query.resultSchemaJson = QStringLiteral(

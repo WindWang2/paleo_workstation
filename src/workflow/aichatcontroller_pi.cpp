@@ -75,8 +75,9 @@ void AiChatController::startEngineTurn(const QJsonObject &context) {
     m_turnTools.clear();
   }
   m_turnPrompt = buildSystemPrompt(m_turnTools, brief);
-  m_toolTokens = estimateTokens(m_turnPrompt) + qMin(config.maxTokens, kHistoryTokenBudget / 2);
-  m_toolTokens += paleo::chat::toolSchemaTokens(m_turnTools);
+  // H1 分账：system prompt/maxTokens 只报告，不占 6000 历史窗；
+  // tools[] schema 与随请求上送的消息共同占用该窗口。
+  m_toolTokens = paleo::chat::toolSchemaTokens(m_turnTools);
   m_turnFrozen = true;
   const auto code = paleo::chat::validateInvocationBindings(m_session);
   for (qsizetype index = m_session.messages.size(); index > 0; --index) {
@@ -279,9 +280,8 @@ void AiChatController::onSnapshotActivated(quint64 revision, const QString &dige
   m_activeSnapshot = staged.snapshot;
   m_turnTools = m_activeSnapshot.specs();
   const QString newPrompt = buildSystemPrompt(m_turnTools, m_projectBrief);
-  const int deltaPromptTokens = qMax(0, estimateTokens(newPrompt) - estimateTokens(m_turnPrompt));
   const int schemaDelta = paleo::chat::toolSchemaTokens(m_turnTools) - previousSchemaTokens;
-  m_toolTokens = qMax(0, m_toolTokens + deltaPromptTokens + schemaDelta);
+  m_toolTokens = qMax(0, m_toolTokens + schemaDelta);
   m_turnPrompt = newPrompt;
   m_selectionLedger.turnConfigBytesUsed += m_activeSnapshot.wireBytes;
   m_selectionLedger.piRetainedHistoryBytes += staged.deltaHistoryBytes;

@@ -17,6 +17,10 @@
 #include "../qgis/commandlocatorentry.h"   // Ctrl+K 命令过滤器数据行（无 QGIS 依赖）
 #include "../services/seismictaskservice.h" // m_seismicTaskSvc 的完整类型（非拥有指针）
 
+namespace paleo::host {
+class ShellHookRegistry;
+}
+class PaleoUndoGroupRouter;
 class PaleoDockManager;
 class AiAssistDock;
 class QAction;
@@ -227,6 +231,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     // 组装根注入的文件夹导入工作流（非拥有）。VDB 数据交换的组装根（app/vdbwiring.cpp）把它交给
     // VDB 编排：下载下来的文件走和手工导入同一条链、同一个实例。
     FolderImportWorkflow *folderImportWorkflow();
+    paleo::host::ShellHookRegistry *shellHooks();
+    // #748：主窗口撤销组（QUndoGroup 焦点路由，paleomainwindow_undogroup.cpp）。
+    PaleoUndoGroupRouter *undoRouter();
 
     // §42 shell persistence — geometry/dock layout/last page in QSettings;
     // canvas extent is per-project and lives inside the .qgz (paleo props).
@@ -414,8 +421,6 @@ public:
                                              QgisEditingService *editSvc,
                                              QgisLayoutService *layoutSvc,
                                              PaleoTaskService *taskSvc);
-    // #748：主窗口撤销组（QUndoGroup 焦点路由，paleomainwindow_undogroup.cpp）。
-    PaleoUndoGroupRouter *undoRouter();
     void bindUndoGroup(PaleoEditingToolbar *edit);
     void updateUndoProjectGate(bool readOnly);
     void resetUndoFocus();
@@ -864,4 +869,5 @@ public:
     void triggerCommandFromLocator(const QString &commandId);
     paleo::command::CommandDispatcher *m_commands = nullptr;
     CommandActionBinder *m_commandBinder = nullptr;
+    std::unique_ptr<paleo::host::ShellHookRegistry> m_shellHooks;
 };

@@ -400,8 +400,7 @@ src/workflow/mappingworkbench.cpp:fn:styleLayer:238
 src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
 src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241
-src/workflow/mappingworkbench_predict.cpp:file:1055
-src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:398
+src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:298
 src/workflow/mappingworkbench_predict.cpp:fn:predict:428
 src/workflow/mappingworkflow.cpp:file:1161
 src/workflow/mappingworkflow.cpp:fn:runThicknessChain:285

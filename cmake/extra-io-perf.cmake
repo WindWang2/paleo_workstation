@@ -103,12 +103,14 @@ add_paleo_test_batch(tst_io_parse_format_batch
   LIBS paleo_io_parse Qt6::Core
   TESTS
     tst_import_geoaffine
+    tst_io_parse_coverage
     tst_io_sfpkg_write
     tst_io_ziparchive_unit
     tst_boundedread
     tst_timedeptool
   SOURCES
     tests/io/tst_import_geoaffine.cpp
+    tests/io/tst_io_parse_coverage.cpp
     tests/io/tst_io_sfpkg_write.cpp
     tests/io/tst_io_ziparchive_unit.cpp
     tests/io/tst_boundedread.cpp

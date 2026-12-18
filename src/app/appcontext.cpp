@@ -66,7 +66,6 @@
 #include "../workflow/stratigraphyworkflow.h" // #973 stratigraphy 批：地层对比编排（组装根持有）
 #include "../workflow/folderimport.h" // #973 project-open 批：文件夹导入编排（组装根持有）
 #include "../workflow/projectopen.h" // #973 project-open 批：工程打开编排（组装根持有）
-#include "../workflow/projectsetup.h" // #973 projectsetup 批：逐次工程设置编排工厂
 #include "../workflow/datagraphworkflow.h" // #973 datagraph 批：资料图谱编排（组装根持有）
 #include "../workflow/derivationworkflow.h" // #973 derivation 批：血缘查询编排（组装根持有）
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
@@ -512,13 +511,6 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
     else m_import->clearGeoreference();
     m_layerSvc->refreshBasemaps();
   });
-}
-
-ProjectSetupWorkflow *AppContext::createProjectSetupWorkflow(QObject *parent) const
-{
-  auto *workflow = new ProjectSetupWorkflow(m_projectSvc, m_folderImportWf, parent);
-  workflow->setRequiredProjectRoot(ProjectSetupWorkflow::defaultProjectVolume()); workflow->setMapImportServices(m_layerSvc, m_taskSvc);
-  return workflow;
 }
 
 bool AppContext::isProjectReadOnly() const

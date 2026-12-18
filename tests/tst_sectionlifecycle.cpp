@@ -17,6 +17,7 @@
 #include <QDateTime>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QtEndian>
 #include <QtTest>
@@ -36,7 +37,9 @@
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
 #include "../src/ui/seismicsection/sectionsetupdialog.h"
 #include "../src/ui/wellsection/wellsectionpanel.h"
+#include "../src/ui/notifications/notificationcenter.h"
 #include "../src/ui/wellcomposite/derivedsink.h"
+#include "../src/services/errorhub.h"
 #include "../src/workflow/sectionworkbench.h"
 #include "../src/services/paleotaskservice.h"
 #include "sectionalignmentfixtures.h"
@@ -201,6 +204,7 @@ private slots:
     m_win->setStorageGovernanceController(m_ctx->storageGovernance()); // #973：与 main.cpp 同一装配
     m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
     m_win->setProjectSetupWorkflowFactory([this](QObject *parent) { return m_ctx->createProjectSetupWorkflow(parent); });
+    m_win->setWellSectionWorkflowFactory([this](DataCatalog *catalog, QObject *parent) { return m_ctx->createWellSectionWorkflow(catalog, parent); });
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),
@@ -231,6 +235,30 @@ private slots:
     QVERIFY(sink);
     QVERIFY(sink->isBound());
   }
+  void missingWellSectionFactoryIsExplicit()
+  {
+    m_ctx->errorHub()->clear();
+    const auto clearErrors = qScopeGuard([this] { m_ctx->errorHub()->clear(); });
+    QgisCanvasController canvasCtl; // 独立画布壳：第二窗口不得拆共享画布控制器状态。
+    PaleoMainWindow window(&canvasCtl, m_ctx->projectSvc(),
+                           m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+    window.setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
+                             m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(), m_ctx->wellSectionFaultStore());
+    window.setStorageGovernanceController(m_ctx->storageGovernance());
+    window.setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
+    window.setProjectSetupWorkflowFactory([this](QObject *parent) { return m_ctx->createProjectSetupWorkflow(parent); });
+    NotificationCenter notifications(&window, m_ctx->errorHub());
+    window.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
+                           m_ctx->compositionWf(), m_ctx->validationWf(),
+                           m_ctx->importSvc(), m_ctx->seismicLink(),
+                           m_ctx->processingSvc(), m_ctx->store(),
+                           m_ctx->editingSvc(), m_ctx->layoutSvc(), m_ctx->taskSvc());
+    bool reported = false;
+    for (const ErrorHub::Entry &entry : m_ctx->errorHub()->entries())
+      reported = reported || entry.text.contains(QStringLiteral("连井剖面编排工厂未注入"));
+    QVERIFY(reported);
+  }
+
   void openingSectionSetupLoadsVolumeAndBuildsWithoutTimeDepth(){
     QTemporaryDir dir;
     QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("on-demand.qgz")));QTest::qWait(30);

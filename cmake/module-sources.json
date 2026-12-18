@@ -208,6 +208,7 @@
         "src/app/aiplanwiring.cpp",
         "src/app/aiwiring.cpp",
         "src/app/appcontext.cpp",
+        "src/app/appcontext_factories.cpp",
         "src/app/appcontext_layers.cpp",
         "src/app/capabilityhostwiring.cpp",
         "src/app/crossplotcontroller.cpp",

@@ -187,8 +187,9 @@ add_library(paleo_ui INTERFACE)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shell)
 
 # ---- 组装根 ----
-add_library(paleo_app STATIC src/app/appcontext.cpp src/app/appcontext_layers.cpp src/app/onnxwiring.cpp)  # appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）
-target_sources(paleo_app PRIVATE src/app/portableenvironment.cpp)
+add_library(paleo_app STATIC src/app/appcontext.cpp src/app/appcontext_factories.cpp) # factories：#973 逐次操作对象工厂
+# appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）
+target_sources(paleo_app PRIVATE src/app/appcontext_layers.cpp src/app/onnxwiring.cpp src/app/portableenvironment.cpp)
 target_link_libraries(paleo_app PUBLIC paleo_ui paleo_workflow paleo_linkage paleo_services
   paleo_io paleo_qgis paleo_store paleo_domain paleo_ai)
 

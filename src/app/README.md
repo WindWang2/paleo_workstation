@@ -34,6 +34,8 @@
 
 2026-12-18（#973 projectsetup 批）：新建/补充工程资料的 `ProjectSetupWorkflow` 仍按每次操作创建，但构造改由 `AppContext` 工厂统一装配工程服务、导入编排、图层导入服务与任务服务；主窗只注入工厂并承接完成/层位信号，未注入时入口明确失败。基线 7 → 6 条。
 
+2026-12-18（#973 wellsection 批）：主连井剖面的 `WellSectionWorkflow` 仍是逐面板对象，但构造改由 `AppContext` 工厂统一装配共享任务/地震任务服务；逐次对象工厂实现拆入 `appcontext_factories.cpp`，主窗未注入工厂时连井剖面接线明确失败。fence 内逐节对象仍留下一批。基线 6 → 5 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

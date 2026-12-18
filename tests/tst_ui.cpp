@@ -208,6 +208,7 @@ class TestUiShell : public QObject
       m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
       m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
       m_win->setProjectSetupWorkflowFactory([this](QObject *parent) { return m_ctx->createProjectSetupWorkflow(parent); });
+      m_win->setWellSectionWorkflowFactory([this](DataCatalog *catalog, QObject *parent) { return m_ctx->createWellSectionWorkflow(catalog, parent); });
     }
 
     void cleanupTestCase()

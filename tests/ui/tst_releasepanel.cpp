@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QComboBox>
 #include <QFileInfo>
@@ -7,8 +9,8 @@
 #include <QPushButton>
 #include <QTreeWidget>
 
-#include "../src/ui/releasepanel.h"
-#include "uipolish_capture.h"
+#include "../../src/ui/releasepanel.h"
+#include "../uipolish_capture.h"
 
 // ReleasePanel is a pure-Qt shell over ReleaseStore — providers inject the
 // project store path and the current manifest snapshot, so the panel is fully
@@ -247,5 +249,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestReleasePanel)
+PALEO_QTEST_MAIN(TestReleasePanel)
 #include "tst_releasepanel.moc"

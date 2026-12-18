@@ -1,15 +1,17 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QSemaphore>
 #include <QScopeGuard>
 #include <memory>
-#include "../src/services/paleotaskservice.h"
-#include "../src/services/algorithmspec.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/services/algorithmspec.h"
 #include <QLabel>
 #include <QTreeWidget>
 
-#include "../src/metadata/paleoprojectstore.h"
-#include "../src/ui/taskpanel.h"
-#include "uipolish_capture.h"
+#include "../../src/metadata/paleoprojectstore.h"
+#include "../../src/ui/taskpanel.h"
+#include "../uipolish_capture.h"
 
 // TaskPanel mirrors the store's layer-busy registry: mark busy → row appears,
 // mark free → back to empty state.
@@ -136,5 +138,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestTaskPanel)
+PALEO_QTEST_MAIN(TestTaskPanel)
 #include "tst_taskpanel.moc"

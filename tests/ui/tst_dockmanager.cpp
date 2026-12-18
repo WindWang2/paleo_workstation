@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QDockWidget>
 #include <QLabel>
 #include <QMainWindow>
@@ -13,9 +15,9 @@
 #include <QStatusBar>
 #include <QVBoxLayout>
 #include <QWindow>
-#include "../src/ui/interactionhighlight.h"
-#include "../src/ui/paleodockmanager.h"
-#include "../src/ui/paleotheme.h"
+#include "../../src/ui/interactionhighlight.h"
+#include "../../src/ui/paleodockmanager.h"
+#include "../../src/ui/paleotheme.h"
 
 class CountingDockManager : public PaleoDockManager
 {
@@ -527,5 +529,5 @@ private slots:
     QCOMPARE(fill.alpha(), 60);
   }
 };
-QTEST_MAIN(TestDockManager)
+PALEO_QTEST_MAIN(TestDockManager)
 #include "tst_dockmanager.moc"

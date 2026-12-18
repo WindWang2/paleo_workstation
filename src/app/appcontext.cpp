@@ -22,7 +22,6 @@
 #include <QFile>
 #include <QTimer>
 #include <QStandardPaths>
-
 #include "../ai/onnxpredictionservice.h" // ORT-free header; instantiation is PALEO_HAVE_ORT-guarded
 #if PALEO_HAVE_ORT
 #include "../ai/modelregistry.h" // 注册表如实扫描（未装模型降级）
@@ -65,6 +64,8 @@
 #include "../workflow/registration.h" // #973 批3：临时配准编排（组装根持有）
 #include "../workflow/realizationworkflow.h" // #973 批4：realization 集合编排（组装根持有）
 #include "../workflow/stratigraphyworkflow.h" // #973 stratigraphy 批：地层对比编排（组装根持有）
+#include "../workflow/folderimport.h" // #973 project-open 批：文件夹导入编排（组装根持有）
+#include "../workflow/projectopen.h" // #973 project-open 批：工程打开编排（组装根持有）
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
 #include "../services/projectdata.h"
 #include "../workflow/mappingworkflow.h"
@@ -86,9 +87,7 @@
 #include <QGuiApplication>
 #include <QSet>
 #include <QDebug>
-
 #include "../ui/notifications/paleonotify.h" // 用户裁决确认统一出口（DESIGN.md 收敛契约）
-
 #include <qgsproject.h>
 #include <qgsmaplayer.h>
 #include <qgsmessagelog.h>
@@ -189,8 +188,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   if (const QByteArray inj = qgetenv("PALEO_STARTUP_INJECT_DELAY_MS"); !inj.isEmpty())
     QThread::msleep(qMax<qint64>(0, inj.toLongLong()));
   StartupTrace::mark(QStringLiteral("qgis_app_ready")); // QgsApplication+initQgis 完
-  m_store = new PaleoProjectStore(this);
-  m_taskSvc = new PaleoTaskService(m_store, this);
+  m_store = new PaleoProjectStore(this); m_taskSvc = new PaleoTaskService(m_store, this);
   paleo::imagelod::FullImageCache::shared().setTaskService(m_taskSvc);
   m_projectSvc = new QgisProjectService(this);
   // #773：后台工程读取走任务服务专用池（退出 shutdown 排空 + 取消联动），
@@ -220,6 +218,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
       });
 
   m_import = new DataImportService(m_store, this);
+  m_folderImportWf = new FolderImportWorkflow(m_import, m_taskSvc, this); m_projectOpenWf = new ProjectOpenWorkflow(m_projectSvc, this);
   // A-W1（#974）：共享预览/地震服务收归组装根——主窗、数据预览、剖面 dock 与 3D 浏览
   // 经注入共用同一任务面与 256MiB 数据缓存（SgyDataCache 占用经 SeismicCacheBudgetAdapter
   // 纳入统一预算，A-W5）；窗口装配（main.cpp setSharedServices）只取用不重建；#973 测井计算批任务服务同归此处。

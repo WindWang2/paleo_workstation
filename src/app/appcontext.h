@@ -43,6 +43,8 @@ class PredictionWorkflow;
 class ConstraintWorkflow;
 class RealizationWorkflow;
 class StratigraphyWorkflow;
+class FolderImportWorkflow;
+class ProjectOpenWorkflow;
 class FaciesMappingWorkflow;
 class CompositionWorkflow;
 class ValidationWorkflow;
@@ -129,6 +131,10 @@ class AppContext : public QObject
     // #973 stratigraphy 批：地层对比编排归组装根——主窗构造时显式注入，
     // 不再在视图 dock 组装段自建。旧路径同样是窗口期单例，提前持有行为守恒。
     StratigraphyWorkflow *stratigraphyWf() const { return m_stratigraphyWf; }
+    // #973 project-open 批：工程打开/文件夹导入编排归组装根——主窗经注入取用，
+    // 不再在首次使用点隐式自建。两对象构造均不读盘，工程上下文仍随信号重绑。
+    FolderImportWorkflow *folderImportWf() const { return m_folderImportWf; }
+    ProjectOpenWorkflow *projectOpenWf() const { return m_projectOpenWf; }
     // #973 MAMCL 批：外部 Python 环境底座与 MAMCL 编排归组装根——主窗经注入取用，
     // 不再在预测页接线内隐式自建。旧路径同样是一次创建并随窗口永存，提前持有行为守恒。
     PythonEnvService *pythonEnvSvc() const { return m_pythonEnvSvc; }
@@ -269,6 +275,8 @@ class AppContext : public QObject
     class RegistrationWorkflow *m_registrationWf = nullptr; // #973 批3：临时配准编排
     RealizationWorkflow *m_realizationWf = nullptr; // #973 批4：realization 集合编排
     StratigraphyWorkflow *m_stratigraphyWf = nullptr; // #973 stratigraphy 批：地层对比编排
+    FolderImportWorkflow *m_folderImportWf = nullptr; // #973 project-open 批：文件夹导入编排
+    ProjectOpenWorkflow *m_projectOpenWf = nullptr; // #973 project-open 批：工程打开编排
     PythonEnvService *m_pythonEnvSvc = nullptr; // #973 MAMCL 批：外部 Python 环境底座
     MamclTool *m_mamclTool = nullptr; // #973 MAMCL 批：外部程序编排
     WellSitingStore m_wellsitingStore{QString(), nullptr}; // projectOpened 值重绑（FaultSetStore 同式）

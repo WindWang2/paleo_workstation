@@ -591,6 +591,8 @@ private slots:
     m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
                              m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                              m_ctx->wellSectionFaultStore());
+    m_win->setFolderImportWorkflow(m_ctx->folderImportWf());
+    m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),

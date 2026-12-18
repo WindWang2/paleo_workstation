@@ -220,7 +220,7 @@ src/algorithms/singlefactor/structural.cpp:fn:buildStructuralSurface:437
 src/algorithms/singlefactor/structuralalgorithm.cpp:fn:processAlgorithm:527
 src/algorithms/stratgrid/objectmodel.cpp:fn:placeObjects:221
 src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
-src/app/appcontext.cpp:file:1034
+src/app/appcontext.cpp:file:1033
 src/app/appcontext.cpp:fn:AppContext:359
 src/app/appcontext.cpp:fn:bindProjectOpened:285
 src/app/main.cpp:fn:main:466

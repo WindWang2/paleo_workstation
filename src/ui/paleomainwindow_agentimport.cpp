@@ -56,6 +56,10 @@ QString receiptSummary(qsizetype count, qsizetype reused, const QString &error, 
 }
 
 void PaleoMainWindow::pickOriginalPackage(quint64 session) {
+  if (!folderImportWorkflow()) {
+    statusBar()->showMessage(tr("文件导入编排未注入，无法接收原件包"), 8000);
+    return;
+  }
   const QString directory = QFileDialog::getExistingDirectory(this, tr("选择 LAS 或 SEG-Y 原件包目录"));
   if (directory.isEmpty()) return;
   const QPointer<PaleoMainWindow> window(this);
@@ -77,6 +81,7 @@ QString PaleoMainWindow::agentImportUnavailableReason() const {
   if (m_projectSvc->isOpening()) return tr("工程正在切换，请稍后再导入");
   if (isProjectReadOnly() || m_projectSvc->isReadOnly()) return tr("当前工程只读，无法导入文件");
   if (!m_importSvc) return tr("工程导入服务未接入");
+  if (!m_folderImportWf) return tr("文件导入编排未注入");
   return {};
 }
 

@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QHostAddress>
@@ -18,14 +19,14 @@
 #include <functional>
 #include <memory>
 
-#include "../src/ai/chat/chatmessage.h"
-#include "../src/ai/chat/chatsession.h"
-#include "../src/ai/chat/chatsessionarchive.h"
-#include "../src/ai/chat/llmclient.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/ui/ai/aiassistdock.h"
-#include "../src/ui/paleotheme.h"
-#include "pichattestcontroller.h"
+#include "../../src/ai/chat/chatmessage.h"
+#include "../../src/ai/chat/chatsession.h"
+#include "../../src/ai/chat/chatsessionarchive.h"
+#include "../../src/ai/chat/llmclient.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/ui/ai/aiassistdock.h"
+#include "../../src/ui/paleotheme.h"
+#include "../pichattestcontroller.h"
 
 // H2（agent-session-archive）W7：最近会话 Combo 接入轻量元信息。
 // 真实 checkpoint 信号链（sessionListChanged → refreshSessions → 元信息查询
@@ -37,7 +38,7 @@ const char kStream[] =
   "\"completion_tokens\":2}}\n\n"
   "data: [DONE]\n\n";
 
-class FakeLlmServer : public QObject {
+class H2FakeLlmServer : public QObject {
   Q_OBJECT
 public:
   bool start() {
@@ -285,7 +286,7 @@ void TestH2SessionCombo::checkpointRefreshDoesNotParseBodies() {
   for (int i = 0; i < 60; ++i)
     seedSession(QStringLiteral("h2-combo-bulk-%1").arg(i, 2, 10, QLatin1Char('0')),
                 QStringLiteral("存量会话 %1").arg(i), i);
-  FakeLlmServer server;
+  H2FakeLlmServer server;
   QVERIFY(server.start());
   PaleoTaskService service;
   AiChatController controller;
@@ -334,7 +335,7 @@ void TestH2SessionCombo::checkpointRefreshDoesNotParseBodies() {
 
 void TestH2SessionCombo::draftSurvivesRefreshAndSelectionStable() {
   seedSession(QStringLiteral("h2-combo-draft"), QStringLiteral("草稿存活验证"), 5);
-  FakeLlmServer server;
+  H2FakeLlmServer server;
   QVERIFY(server.start());
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
@@ -371,5 +372,5 @@ void TestH2SessionCombo::deleteRemovesEntryFromCombo() {
   }
 }
 
-QTEST_MAIN(TestH2SessionCombo)
+PALEO_QTEST_MAIN(TestH2SessionCombo)
 #include "tst_h2_sessioncombo.moc"

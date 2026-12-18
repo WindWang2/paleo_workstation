@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -11,15 +12,15 @@
 #include <QTableWidget>
 #include <QTemporaryDir>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/metadata/projectlock.h"
-#include "../src/services/hostcallcontext.h"
-#include "../src/ui/ai/aiplanreviewwidget.h"
-#include "../src/ui/paleotheme.h"
-#include "../src/workflow/aiplanpresentation.h"
-#include "../src/workflow/aichatcontroller.h"
-#include "../src/workflow/capabilityhost.h"
-#include "../src/workflow/capabilityplan.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/metadata/projectlock.h"
+#include "../../src/services/hostcallcontext.h"
+#include "../../src/ui/ai/aiplanreviewwidget.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/workflow/aiplanpresentation.h"
+#include "../../src/workflow/aichatcontroller.h"
+#include "../../src/workflow/capabilityhost.h"
+#include "../../src/workflow/capabilityplan.h"
 
 using namespace paleo;
 using namespace paleo::capability;
@@ -295,5 +296,5 @@ void TestH5PlanWorkbench::panelSurvivesPresenterDetach() {
   QVERIFY(button(&panel, "aiPlanReviewPreflight")->isEnabled());
 }
 
-QTEST_MAIN(TestH5PlanWorkbench)
+PALEO_QTEST_MAIN(TestH5PlanWorkbench)
 #include "tst_h5_plan_workbench.moc"

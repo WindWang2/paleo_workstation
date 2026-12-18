@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -35,11 +36,11 @@
 #include <QToolButton>
 #include <functional>
 
-#include "../src/ai/chat/llmclient.h"
-#include "../src/ui/ai/aiassistdock.h"
-#include "../src/ui/ai/aicontextbar.h"
-#include "../src/ui/paleotheme.h"
-#include "pichattestcontroller.h"
+#include "../../src/ai/chat/llmclient.h"
+#include "../../src/ui/ai/aiassistdock.h"
+#include "../../src/ui/ai/aicontextbar.h"
+#include "../../src/ui/paleotheme.h"
+#include "../pichattestcontroller.h"
 
 // 方向51：AI 助手 dock（视图层）——禁用态、流式渲染、工具调用占位卡片、
 // 错误态。方向62 追加：会话切换 round-trip（内容/滚动）、markdown 定型
@@ -65,7 +66,7 @@ const char kMarkdownChunk[] =
   "data: [DONE]\n\n";
 } // namespace
 
-class FakeLlmServer : public QObject {
+class AiDockFakeLlmServer : public QObject {
   Q_OBJECT
 public:
   enum class Mode { Stream, ToolCalls, ToolCallsOnce, Unauthorized, Markdown, PausedMarkdown };
@@ -234,8 +235,8 @@ void TestAiAssistDock::unconfiguredControllerShowsDisabledState() {
 }
 
 void TestAiAssistDock::suggestedQuestionsOpenEditableDrafts() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::PausedMarkdown));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::PausedMarkdown));
   PiTestChatController controller;
   auto config = makeConfig(server.endpoint());
   config.timeoutMs = 30000;
@@ -388,8 +389,8 @@ void TestAiAssistDock::filePickerOpensWithoutModelAndRejectsChangedProject() {
 }
 
 void TestAiAssistDock::streamingRendersIntoTranscript() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Stream));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Stream));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -420,8 +421,8 @@ void TestAiAssistDock::streamingRendersIntoTranscript() {
 void TestAiAssistDock::completedTableIsReadableWhileReplyStreams() {
   const auto original = PaleoTheme::currentTheme();
   const auto restore = qScopeGuard([original] { PaleoTheme::applyTheme(original); });
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::PausedMarkdown));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::PausedMarkdown));
   PiTestChatController controller;
   auto config = makeConfig(server.endpoint());
   config.timeoutMs = 30000;
@@ -462,8 +463,8 @@ void TestAiAssistDock::completedTableIsReadableWhileReplyStreams() {
 }
 
 void TestAiAssistDock::toolCallRendersPlaceholderCard() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::ToolCallsOnce));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::ToolCallsOnce));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -493,8 +494,8 @@ void TestAiAssistDock::toolCallRendersPlaceholderCard() {
 }
 
 void TestAiAssistDock::errorStateIsRenderedWithReason() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Unauthorized));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Unauthorized));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -512,8 +513,8 @@ void TestAiAssistDock::errorStateIsRenderedWithReason() {
 
 // 流式回复和历史回放应产生相同的文档结构，包括标题、表格和列表。
 void TestAiAssistDock::markdownAnswerIsFormattedAfterStreamEnds() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Markdown));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Markdown));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -568,8 +569,8 @@ void TestAiAssistDock::markdownAnswerIsFormattedAfterStreamEnds() {
 // 方向62：会话切换 round-trip——openSessionRequested 真实 emit + 装配侧
 // load 接线（测试内模拟宿主的同一连接），内容回放一致、滚动位置还原。
 void TestAiAssistDock::sessionSwitchRoundTripsContentAndScroll() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Stream));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Stream));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -640,8 +641,8 @@ void TestAiAssistDock::sessionSwitchRoundTripsContentAndScroll() {
 
 // 方向62：重命名/删除后下拉同步（sessionListChanged → refreshSessions）。
 void TestAiAssistDock::renameAndDeleteKeepComboInSync() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Stream));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Stream));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -671,8 +672,8 @@ void TestAiAssistDock::renameAndDeleteKeepComboInSync() {
 
 // 方向62：复制——有选区复制选区（单条/局部），无选区复制整段。
 void TestAiAssistDock::copyButtonPutsSelectionOrWholeTranscriptOnClipboard() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Stream));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Stream));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -707,8 +708,8 @@ void TestAiAssistDock::copyButtonPutsSelectionOrWholeTranscriptOnClipboard() {
 // 方向62：重发最后一条用户消息——新请求发出（服务器计数 +1），历史不
 // 重复（无第二条 user 消息），transcript 只有一份回答。
 void TestAiAssistDock::resendIssuesNewRequestWithoutDuplicatingHistory() {
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Stream));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Stream));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -746,8 +747,8 @@ void TestAiAssistDock::captureLedgerScreenshots() {
   const auto originalTheme = PaleoTheme::currentTheme();
   const auto restoreTheme = qScopeGuard([originalTheme] { PaleoTheme::applyTheme(originalTheme); });
   PaleoTheme::applyLightTheme();
-  FakeLlmServer server;
-  QVERIFY(server.start(FakeLlmServer::Mode::Markdown));
+  AiDockFakeLlmServer server;
+  QVERIFY(server.start(AiDockFakeLlmServer::Mode::Markdown));
   PiTestChatController controller;
   controller.setConfig(makeConfig(server.endpoint()));
   AiAssistDock dock(&controller);
@@ -786,5 +787,5 @@ void TestAiAssistDock::captureLedgerScreenshots() {
   QVERIFY(capture(QStringLiteral("ai-ux-dock-dark.png")));
 }
 
-QTEST_MAIN(TestAiAssistDock)
+PALEO_QTEST_MAIN(TestAiAssistDock)
 #include "tst_aiassistdock.moc"

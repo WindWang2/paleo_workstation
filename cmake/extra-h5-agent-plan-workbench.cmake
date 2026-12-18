@@ -21,7 +21,7 @@ add_paleo_test(tst_h5_plan_preview LIBS paleo_workflow paleo_ai)
 # accept 后调度失败 lookup/已知身份恢复/取消矩阵。
 add_paleo_test(tst_h5_plan_presentation LIBS paleo_workflow paleo_services paleo_store)
 # H5 面板级测试：审阅面板打开/编辑/重新预检/按钮判定（paleo_ui 最小链接集）。
-add_paleo_test(tst_h5_plan_workbench LIBS paleo_ui)
+# tst_h5_plan_workbench 已并入 extra-ai-chat.cmake 的 #980 第四十七批 runner。
 # H5 真实装配测试：AppContext + PaleoMainWindow + installConversationPresentation
 # → 计划 presenter/dock/面板接线（真实主窗证据，W9）。
 add_paleo_test(tst_h5_plan_assembly)

@@ -33,6 +33,16 @@
 #include "../src/ui/wellsection/wellsectiondialogs.h"
 #include "../src/ui/wellsection/wellsectionpanel.h"
 #include "../src/ui/wellsection/wellsectionscene.h"
+#include "../src/workflow/wellsectionworkflow.h"
+
+namespace
+{
+// 测试壳自装配：fence 单测不启动 AppContext，但经同一工厂边界注入逐节编排。
+WellSectionWorkflow *makeFenceTestWorkflow(DataCatalog *catalog, QObject *parent)
+{
+  return new WellSectionWorkflow(catalog, parent);
+}
+} // namespace
 
 class TestWellSectionUi : public QObject
 {
@@ -923,6 +933,7 @@ class TestWellSectionUi : public QObject
         choices << c;
       }
       WellSectionFenceWidget::Params fp;
+      fp.workflowFactory = makeFenceTestWorkflow;
       fp.choices = choices;
       WellSectionFenceWidget fence(fp);
       fence.setSections({QStringList({"a1", "b2"})});
@@ -933,6 +944,17 @@ class TestWellSectionUi : public QObject
               preview->focusPolicy() == Qt::ClickFocus);
       QVERIFY(!preview->accessibleName().isEmpty());
       QVERIFY(!preview->accessibleDescription().isEmpty());
+    }
+
+    void fenceMissingWorkflowFactoryIsExplicit()
+    {
+      WellSectionFenceWidget::Params fp;
+      WellSectionFenceWidget fence(fp);
+      fence.setSections({QStringList({"a1", "b2"})});
+      QCOMPARE(fence.sectionCount(), 0);
+      auto *hint = fence.findChild<QLabel *>(QStringLiteral("wellSectionFenceHint"));
+      QVERIFY(hint);
+      QVERIFY(hint->text().contains(QStringLiteral("连井剖面编排工厂未注入")));
     }
 
     // ---- 栅状图三处一致性：剖面面板域/井距用户动作 → 其余剖面同步 ----
@@ -950,6 +972,7 @@ class TestWellSectionUi : public QObject
         choices << c;
       }
       WellSectionFenceWidget::Params fp;
+      fp.workflowFactory = makeFenceTestWorkflow;
       fp.choices = choices;
       WellSectionFenceWidget fence(fp);
       fence.setSections({QStringList({"a1", "b2"}), QStringList({"b2", "a1"})});
@@ -1018,6 +1041,7 @@ class TestWellSectionUi : public QObject
       // 打开：井序恢复 + 域读回生效；间距缺档回落面板当前态（默认等距）
       // 并如实标注；纯读回不落库（版本不动、标注不被首写抹掉）。
       WellSectionFenceWidget::Params fp;
+      fp.workflowFactory = makeFenceTestWorkflow;
       fp.choices = choices;
       fp.store = &store;
       WellSectionFenceWidget fence(fp);
@@ -1090,6 +1114,7 @@ class TestWellSectionUi : public QObject
       QVERIFY2(store.open(&err), qPrintable(err));
 
       WellSectionFenceWidget::Params fp;
+      fp.workflowFactory = makeFenceTestWorkflow;
       fp.choices = choices;
       fp.store = &store;
       WellSectionFenceWidget fence(fp);
@@ -1146,6 +1171,7 @@ class TestWellSectionUi : public QObject
       QVERIFY2(store.open(&err), qPrintable(err));
 
       WellSectionFenceWidget::Params fp;
+      fp.workflowFactory = makeFenceTestWorkflow;
       fp.choices = choices;
       fp.store = &store;
       WellSectionFenceWidget fence(fp);
@@ -1576,6 +1602,7 @@ class TestWellSectionUi : public QObject
     void fenceStoreFailureSurfacesAndKeepsRetry()
     {
       WellSectionFenceWidget::Params fp;
+      fp.workflowFactory = makeFenceTestWorkflow;
       // 失败注入：未绑定库路径的 store（save 确定性失败并带 err——
       // 「工程库未就绪」是该分支的真实生产触发态）。
       metadata::WellSectionStore store;
@@ -2085,6 +2112,7 @@ class TestWellSectionUi : public QObject
       QVERIFY(store.open(&err));
 
       WellSectionFenceWidget::Params fp;
+      fp.workflowFactory = makeFenceTestWorkflow;
       fp.choices = choices;
       fp.store = &store;
       WellSectionFenceWidget fence(fp);

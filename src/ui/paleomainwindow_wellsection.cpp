@@ -75,6 +75,7 @@ WellSectionFenceWidget *createFence(DataCatalog *catalog, SelectionContext *sele
                                    PaleoTaskService *tasks, metadata::WellSectionStore *store,
                                    FaultSetStore *faultStore,
                                    const QVector<WellSectionPanel::WellChoice> &choices,
+                                   const std::function<WellSectionWorkflow *(DataCatalog *, QObject *)> &workflowFactory,
                                    WellSectionPanel *panel,
                                    const std::function<void()> &saveSectionEdits,
                                    QWidget *parent)
@@ -85,6 +86,7 @@ WellSectionFenceWidget *createFence(DataCatalog *catalog, SelectionContext *sele
   params.tasks = tasks;
   params.store = store;
   params.faultStore = faultStore;
+  params.workflowFactory = workflowFactory;
   params.choices = choices;
   auto *fence = new WellSectionFenceWidget(params, parent);
   QObject::connect(fence, &WellSectionFenceWidget::depthDomainChanged, panel,
@@ -516,7 +518,7 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
           auto *fence = createFence(m_previewDoc ? m_previewDoc->catalog() : nullptr,
                                     m_selection, taskSvc, m_wellSectionStore,
                                     m_wellSectionFaultStore,
-                                    toChoices(wf->wellChoices()), panel,
+                                    toChoices(wf->wellChoices()), m_wellSectionWorkflowFactory, panel,
                                     saveSectionEdits, this);
           if (!fence)
             return nullptr;

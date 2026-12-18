@@ -13,9 +13,11 @@
 void PaleoMainWindow::runNewProject(const QString &sourceRoot, bool supplement)
 {
   if (supplement && (!m_projectSvc || isProjectReadOnly() || m_projectSvc->isOpening())) return;
-  auto *workflow = new ProjectSetupWorkflow(m_projectSvc, folderImportWorkflow(), this);
-  workflow->setRequiredProjectRoot(ProjectSetupWorkflow::defaultProjectVolume());
-  workflow->setMapImportServices(m_layerSvc, m_taskSvc);
+  if (!m_projectSetupWorkflowFactory) {
+    PaleoNotify::warning(this, tr("工程资料设置"), tr("工程设置编排未注入，无法创建工程"));
+    return;
+  }
+  auto *workflow = m_projectSetupWorkflowFactory(this);
   connect(workflow, &ProjectSetupWorkflow::projectHorizonsChanged, this, &PaleoMainWindow::refreshMappingHorizons);
   connect(workflow, &ProjectSetupWorkflow::finished, this, [this, workflow](const QString &summary, bool success) {
     if (success) PaleoNotify::information(this, tr("工程已创建"), summary);

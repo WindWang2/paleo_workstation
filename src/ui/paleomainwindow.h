@@ -103,6 +103,7 @@ class PaleoMapBookPanel;
 class PaleoMapBookController;
 class FolderImportWorkflow;
 class ProjectOpenWorkflow;
+class ProjectSetupWorkflow;
 class DataGraphWorkflow;
 class DerivationWorkflow;
 class MamclTool;
@@ -332,6 +333,8 @@ class PaleoMainWindow : public SARibbonMainWindow
     // #973 derivation 批：实体血缘查询编排同源注入，attachWorkflows 创建数据页时下发。
     void setDerivationWorkflow(DerivationWorkflow *workflow);
     void setGraphWorkflows(DataGraphWorkflow *graphWorkflow, DerivationWorkflow *derivationWorkflow);
+    // #973 projectsetup 批：逐次工程设置编排由组装根工厂创建；空工厂时入口明确失败。
+    void setProjectSetupWorkflowFactory(const std::function<ProjectSetupWorkflow *(QObject *)> &factory) { m_projectSetupWorkflowFactory = factory; }
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -745,6 +748,8 @@ public:
         bool ok, const QString &message);
     FolderImportWorkflow *m_folderImportWf = nullptr;   // W2 文件夹/单文件导入编排
     ProjectOpenWorkflow *m_projectOpenWf = nullptr;     // W2 打开/新建工程编排
+    // #973 projectsetup 批：逐次操作编排工厂（组装根注入，非拥有）。
+    std::function<ProjectSetupWorkflow *(QObject *)> m_projectSetupWorkflowFactory;
     DataGraphWorkflow *m_dataGraphWf = nullptr;         // #973 datagraph 批：资料图谱编排
     DerivationWorkflow *m_derivationWf = nullptr;       // #973 derivation 批：血缘查询编排
     // #973 批3：临时配准编排——非拥有，属组装根（setRegistrationWorkflow

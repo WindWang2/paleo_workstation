@@ -32,6 +32,8 @@
 
 2026-12-18（#973 derivation 批）：`DerivationWorkflow` 改由 `AppContext` 持有，经主窗/DataPage 注入唯一实体面板；面板不再自建，血缘段在未注入时明确降级。catalog/taskSvc 仍随每次查询注入，工程切换语义不变。基线 8 → 7 条。
 
+2026-12-18（#973 projectsetup 批）：新建/补充工程资料的 `ProjectSetupWorkflow` 仍按每次操作创建，但构造改由 `AppContext` 工厂统一装配工程服务、导入编排、图层导入服务与任务服务；主窗只注入工厂并承接完成/层位信号，未注入时入口明确失败。基线 7 → 6 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

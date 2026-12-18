@@ -66,6 +66,7 @@
 #include "../workflow/stratigraphyworkflow.h" // #973 stratigraphy 批：地层对比编排（组装根持有）
 #include "../workflow/folderimport.h" // #973 project-open 批：文件夹导入编排（组装根持有）
 #include "../workflow/projectopen.h" // #973 project-open 批：工程打开编排（组装根持有）
+#include "../workflow/projectsetup.h" // #973 projectsetup 批：逐次工程设置编排工厂
 #include "../workflow/datagraphworkflow.h" // #973 datagraph 批：资料图谱编排（组装根持有）
 #include "../workflow/derivationworkflow.h" // #973 derivation 批：血缘查询编排（组装根持有）
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
@@ -197,8 +198,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
 
   // Deferred binding: constructed un-opened on an empty path; rebound (same
   // object, same pointer the layer service holds) when a project opens.
-  m_manifest = new LayerManifest(QString());
-  m_layerSvc = new QgisLayerService(m_projectSvc, m_manifest, this);
+  m_manifest = new LayerManifest(QString()); m_layerSvc = new QgisLayerService(m_projectSvc, m_manifest, this);
   // 图层树布局器：声明驱动摆放（测区/测井置顶共享，层位构成组）。须在
   // 首个 instantiate 之前建好——legendLayersAdded 归位与图层上图同步发生。
   m_layerOrganizer = new QgisLayerOrganizer(m_projectSvc, m_layerSvc, this);
@@ -251,14 +251,10 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   m_canvasCtl->setLayerResolver([this](const QString &layerId) -> QgsMapLayer * {
     return m_layerSvc ? m_layerSvc->instantiate(layerId, nullptr) : nullptr;
   });
-  m_procSvc = new QgisProcessingService(m_store, this);
-  m_procSvc->setProject(m_projectSvc->project());
-  m_editSvc = new QgisEditingService(m_store, this);
-  m_styleSvc = new QgisStyleService(this);
-  m_toolSvc = new ToolAvailabilityService(m_store, this);
+  m_procSvc = new QgisProcessingService(m_store, this); m_procSvc->setProject(m_projectSvc->project());
+  m_editSvc = new QgisEditingService(m_store, this); m_styleSvc = new QgisStyleService(this); m_toolSvc = new ToolAvailabilityService(m_store, this);
   // 方向64：统一错误通道——视图层 PaleoNotify 经 ErrorHub::global() 入账。
-  m_errorHub = new ErrorHub(this);
-  ErrorHub::installGlobal(m_errorHub);
+  m_errorHub = new ErrorHub(this); ErrorHub::installGlobal(m_errorHub);
   m_selection = new SelectionContext(this);
 
   // goal/fault-interpretation：断层解释编排器（存储值成员在 projectOpened
@@ -280,8 +276,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   // 刷新图层——稳定指针（catalog 由 importSvc 持有，open 原地重绑）。
   // D6：导入使井点范围变大时 zoom-to-content（无关变更只重写同一份
   // geojson，范围不变不抢视野）。
-  m_projectLayerRefresh = new ProjectLayerRefreshWorkflow(this);
-  m_projectLayerRefresh->setTaskService(m_taskSvc);
+  m_projectLayerRefresh = new ProjectLayerRefreshWorkflow(this); m_projectLayerRefresh->setTaskService(m_taskSvc);
   connect(m_projectLayerRefresh, &ProjectLayerRefreshWorkflow::prepared, this,
           [this](const QString &directory, quint64 sequence, const ProjectLayerData &data) {
     if (directory != m_projectDir || m_projectSvc->projectPath().isEmpty() ||
@@ -324,8 +319,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   if (m_taskSvc)
     m_aiAssistWf->setTaskService(m_taskSvc);
 #endif
-  m_constraintWf = new ConstraintWorkflow(m_procSvc, m_layerSvc, this);
-  m_constraintWf->setTaskService(m_taskSvc);
+  m_constraintWf = new ConstraintWorkflow(m_procSvc, m_layerSvc, this); m_constraintWf->setTaskService(m_taskSvc);
   m_constraintWf->setStore(m_store); // GeoPackage constraint persistence (wave/constraint-gpkg)
   m_constraintWf->setEditingService(m_editSvc); // P3 (a)：绘制自动开会话的无 UI 回退
   m_mappingWorkbench = new MappingWorkbench(m_layerSvc, m_procSvc, m_projectSvc, m_constraintWf, this);
@@ -345,8 +339,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   }
   // 方向51：AI 对话助手编排。端点/模型从用户配置读，密钥由系统钥匙串异步
   // 补齐——补齐前是禁用态（UI 显示禁用原因），不静默跑假回答。
-  m_aiChat = new AiChatController(this);
-  m_aiChat->toolRunner()->setTaskService(m_taskSvc);
+  m_aiChat = new AiChatController(this); m_aiChat->toolRunner()->setTaskService(m_taskSvc);
   if (m_mappingWorkbench) {
     connect(m_aiChat, &AiChatController::configChanged, m_mappingWorkbench,
             &MappingWorkbench::setLlmConfig);
@@ -519,6 +512,13 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
     else m_import->clearGeoreference();
     m_layerSvc->refreshBasemaps();
   });
+}
+
+ProjectSetupWorkflow *AppContext::createProjectSetupWorkflow(QObject *parent) const
+{
+  auto *workflow = new ProjectSetupWorkflow(m_projectSvc, m_folderImportWf, parent);
+  workflow->setRequiredProjectRoot(ProjectSetupWorkflow::defaultProjectVolume()); workflow->setMapImportServices(m_layerSvc, m_taskSvc);
+  return workflow;
 }
 
 bool AppContext::isProjectReadOnly() const

@@ -497,6 +497,13 @@ QAction *PaleoMainWindow::registerProjectGateAction(QAction *action)
   return action;
 }
 
+void PaleoMainWindow::setDataGraphWorkflow(DataGraphWorkflow *workflow)
+{
+  m_dataGraphWf = workflow;
+  if (m_dataPage)
+    m_dataPage->setDataGraphWorkflow(workflow);
+}
+
 void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc)
 {
   // A-W1（#974）：优先组装根共享实例（AppContext 拥有，main.cpp 注入）；
@@ -551,7 +558,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   // 数据管理页（ribbon 布局）：DataPage 本体进中央「数据列表」；实体数据
   // 视图段挂到右 dock 第 0 页「数据属性」；导入段藏起——导入命令在 ribbon
   // 「数据导入」组（镜像这些按钮，门控/原因仍写在按钮上）。
-  auto *dataPage = new DataPage(m_dataListHost ? m_dataListHost : host, m_storageGovernance);
+  auto *dataPage = new DataPage(m_dataListHost ? m_dataListHost : host, m_storageGovernance); dataPage->setDataGraphWorkflow(m_dataGraphWf);
   auto *dataProps = new QWidget(host);
   dataProps->setObjectName(QStringLiteral("dataPropertiesPage"));
   {

@@ -4,6 +4,7 @@
 #include "../../src/ui/datapreview/datapreviewtabs.h"
 #include "../../src/ui/pages/datagraphpage.h"
 #include "../../src/ui/workspacedockdocuments.h"
+#include "../../src/workflow/datagraphworkflow.h"
 
 #include <QLabel>
 #include <QPointer>
@@ -177,8 +178,10 @@ void tst_DataPreviewDocuments::closedGraphDocumentReopensWithoutRecursion()
 
 void tst_DataPreviewDocuments::graphFocusContextSurvivesTabRoundTrip()
 {
+  DataGraphWorkflow graphWorkflow;
   Fixture f;
   auto *graph = new DataGraphPage;
+  graph->setWorkflow(&graphWorkflow);
   f.preview.openWorkspace(graph, QStringLiteral("资料图谱"));
   emit graph->versionFocusRequested(QStringLiteral("ast-1"), QStringLiteral("ver-1"));
   f.preview.openProjectDashboard();

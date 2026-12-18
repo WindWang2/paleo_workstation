@@ -66,6 +66,7 @@
 #include "../workflow/stratigraphyworkflow.h" // #973 stratigraphy 批：地层对比编排（组装根持有）
 #include "../workflow/folderimport.h" // #973 project-open 批：文件夹导入编排（组装根持有）
 #include "../workflow/projectopen.h" // #973 project-open 批：工程打开编排（组装根持有）
+#include "../workflow/datagraphworkflow.h" // #973 datagraph 批：资料图谱编排（组装根持有）
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
 #include "../services/projectdata.h"
 #include "../workflow/mappingworkflow.h"
@@ -98,7 +99,6 @@
 #include <qgspallabeling.h>
 #include <qgsvectorlayerlabeling.h>
 #include <qgstextformat.h>
-
 // Composition root. QgisRuntime::initialize() must run before any Qgs*
 // construction (it owns the QgsApplication), so it is the very first thing the
 // ctor does; everything else hangs off `this` as a QObject child and dies in
@@ -226,10 +226,9 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   m_petroPhysSvc = new paleo::petrophys::PetroPhysTaskService(m_taskSvc, m_store, this);
   m_storageGovernance = new StorageGovernanceController(this); m_previewDoc = new PreviewDocService(m_import, this);
   m_previewDoc->setTaskService(m_taskSvc); m_previewDoc->setSeismicTaskService(m_seismicTaskSvc);
+  m_dataGraphWf = new DataGraphWorkflow(this);
   m_documentSession = new paleo::document::DocumentSession(m_store, m_taskSvc, this);
-  m_capabilityHost = new paleo::capability::CapabilityHost(this);
-  m_capabilityHost->setTaskService(m_taskSvc);
-  configureCapabilityCallers(m_capabilityHost);
+  m_capabilityHost = new paleo::capability::CapabilityHost(this); m_capabilityHost->setTaskService(m_taskSvc); configureCapabilityCallers(m_capabilityHost);
   m_capabilityHost->setBindingProvider([this] {
       return captureCapabilityBinding(m_documentSession,m_import->catalog(),m_projectLock.get(),m_selection,
                                       m_aiChat?m_aiChat->toolRunner():nullptr);

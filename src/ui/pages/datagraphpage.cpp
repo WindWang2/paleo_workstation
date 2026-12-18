@@ -48,7 +48,7 @@
 
 using namespace paleo::datagraph;
 DataGraphPage::DataGraphPage(QWidget *parent)
-    : QWidget(parent), m_workflow(new DataGraphWorkflow(this)) {
+    : QWidget(parent) {
   setObjectName(QStringLiteral("dataGraphPage"));
   setAccessibleName(tr("资料关联与成果血缘图谱"));
   const auto &t = PaleoTheme::tokens();
@@ -185,34 +185,15 @@ DataGraphPage::DataGraphPage(QWidget *parent)
     dialog.selectFile(QStringLiteral("data-graph.json"));
     if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
       return;
+    if (!m_workflow) { m_status->setText(tr("资料图谱编排未注入，无法导出")); return; }
     m_workflow->exportGraph(m_graph, dialog.selectedFiles().first());
   });
   layout->addWidget(createGraphPanels(), 1);
   m_status = new QLabel(this);
   m_status->setWordWrap(true);
   layout->addWidget(m_status);
-  connect(m_workflow, &DataGraphWorkflow::ready, this, &DataGraphPage::render);
-  connect(m_workflow, &DataGraphWorkflow::exportFinished, this,
-          [this](const QString &path, const QString &error) {
-            m_status->setText(error.isEmpty() ? tr("图谱已导出：%1").arg(path)
-                                              : tr("图谱导出：%1").arg(error));
-          });
-  connect(m_workflow, &DataGraphWorkflow::statusChanged, this,
-          [this](const QString &s, bool busy) {
-            m_status->setText(!busy && !m_graphMessage.isEmpty()
-                                  ? s + QStringLiteral(" · ") + m_graphMessage
-                                  : s);
-            m_busy = busy;
-            m_cancel->setEnabled(busy); m_cancel->setVisible(busy);
-            m_view->setEnabled(!busy);
-            if (busy)
-              for (auto *b : {m_open, m_locate, m_folder, m_trace, m_impact, m_related,
-                              m_map, m_reference, m_wells, m_manage})
-                b->setEnabled(false);
-            else
-              selectNode(m_selected, false);
-            m_export->setEnabled(!busy && !m_graph.nodes.isEmpty());
-          });
+  if (!m_workflow)
+    m_status->setText(tr("资料图谱编排未注入"));
   for (auto *combo : {m_mode, m_category, m_stage})
     connect(combo, &QComboBox::currentIndexChanged, this,
             [this] { request(); });
@@ -227,8 +208,7 @@ DataGraphPage::DataGraphPage(QWidget *parent)
   connect(zoomOut, &QToolButton::clicked, this, [this] {
     static_cast<DataGraphCanvas *>(m_view)->zoomBy(1 / 1.2, QGraphicsView::AnchorViewCenter);
   });
-  connect(m_cancel, &QToolButton::clicked, m_workflow,
-          &DataGraphWorkflow::cancel);
+  // 编排取消接线在 setWorkflow（组装根注入）完成。
   connect(m_open, &QPushButton::clicked, this,
           [this] { activateNode(m_selected); });
   connect(m_locate, &QPushButton::clicked, this,
@@ -267,6 +247,47 @@ DataGraphPage::DataGraphPage(QWidget *parent)
     return QString();
   });
 }
+void DataGraphPage::setWorkflow(DataGraphWorkflow *workflow)
+{
+  if (m_workflow == workflow)
+    return;
+  if (m_workflow) {
+    m_workflow->disconnect(this);
+    disconnect(m_cancel, &QToolButton::clicked, m_workflow, &DataGraphWorkflow::cancel);
+  }
+  m_workflow = workflow;
+  if (!m_workflow) {
+    m_status->setText(tr("资料图谱编排未注入"));
+    return;
+  }
+  connect(m_workflow, &DataGraphWorkflow::ready, this, &DataGraphPage::render);
+  connect(m_workflow, &DataGraphWorkflow::exportFinished, this,
+          [this](const QString &path, const QString &error) {
+            m_status->setText(error.isEmpty() ? tr("图谱已导出：%1").arg(path)
+                                              : tr("图谱导出：%1").arg(error));
+          });
+  connect(m_workflow, &DataGraphWorkflow::statusChanged, this,
+          [this](const QString &s, bool busy) {
+            m_status->setText(!busy && !m_graphMessage.isEmpty()
+                                  ? s + QStringLiteral(" · ") + m_graphMessage
+                                  : s);
+            m_busy = busy;
+            m_cancel->setEnabled(busy); m_cancel->setVisible(busy);
+            m_view->setEnabled(!busy);
+            if (busy)
+              for (auto *b : {m_open, m_locate, m_folder, m_trace, m_impact, m_related,
+                              m_map, m_reference, m_wells, m_manage})
+                b->setEnabled(false);
+            else
+              selectNode(m_selected, false);
+            m_export->setEnabled(!busy && !m_graph.nodes.isEmpty());
+          });
+  connect(m_cancel, &QToolButton::clicked, m_workflow, &DataGraphWorkflow::cancel);
+  m_workflow->setContext(m_doc ? m_doc->catalog() : nullptr,
+                         m_doc ? m_doc->taskService() : nullptr);
+  m_workflow->setPresentation(m_presentation);
+}
+
 void DataGraphPage::createEvidenceFilters(QWidget *bar) {
   m_evidenceTypeFilter = new QComboBox(bar);
   m_evidenceTypeFilter->setObjectName("graphEvidenceType");
@@ -309,13 +330,15 @@ void DataGraphPage::createEvidenceFilters(QWidget *bar) {
 
 void DataGraphPage::setDocService(PreviewDocService *doc) {
   m_doc = doc;
-  m_workflow->setContext(doc ? doc->catalog() : nullptr,
-                         doc ? doc->taskService() : nullptr);
+  if (m_workflow)
+    m_workflow->setContext(doc ? doc->catalog() : nullptr,
+                           doc ? doc->taskService() : nullptr);
   refresh();
 }
 void DataGraphPage::setPresentation(const Presentation &presentation) {
   m_presentation = presentation;
-  m_workflow->setPresentation(presentation);
+  if (m_workflow)
+    m_workflow->setPresentation(presentation);
   refresh();
 }
 void DataGraphPage::setSelection(const QString &entity, const QString &asset,
@@ -364,8 +387,9 @@ void DataGraphPage::refresh() {
     m_back->setEnabled(false);
     render({});
   }
-  m_workflow->setContext(m_doc ? m_doc->catalog() : nullptr,
-                         m_doc ? m_doc->taskService() : nullptr);
+  if (m_workflow)
+    m_workflow->setContext(m_doc ? m_doc->catalog() : nullptr,
+                           m_doc ? m_doc->taskService() : nullptr);
   request();
 }
 void DataGraphPage::request() {
@@ -405,6 +429,7 @@ void DataGraphPage::request() {
   m_queryState = q;
   m_hasQuery = true;
   m_back->setEnabled(!m_backHistory.isEmpty());
+  if (!m_workflow) { m_status->setText(tr("资料图谱编排未注入，无法查询")); return; }
   m_workflow->request(q);
 }
 void DataGraphPage::showEvent(QShowEvent *event) {
@@ -412,7 +437,7 @@ void DataGraphPage::showEvent(QShowEvent *event) {
   refresh();
 }
 void DataGraphPage::hideEvent(QHideEvent *event) {
-  m_workflow->cancel();
+  if (m_workflow) m_workflow->cancel();
   QWidget::hideEvent(event);
 }
 void DataGraphPage::fitGraphToView() {

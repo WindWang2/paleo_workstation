@@ -159,6 +159,12 @@ void DataPage::wireDataOps()
   connect(paletteSc, &QShortcut::activated, this, &DataPage::openCommandPalette);
 }
 
+void DataPage::setDataGraphWorkflow(DataGraphWorkflow *workflow)
+{
+  if (m_graphPage)
+    m_graphPage->setWorkflow(workflow);
+}
+
 void DataPage::setImportToolsEnabled(bool enabled, const QString &reason)
 {
   m_listPanel->setImportToolsEnabled(enabled, reason);

@@ -28,6 +28,8 @@
 
 2026-12-18（#973 project-open 批）：`FolderImportWorkflow` 与 `ProjectOpenWorkflow` 改由 `AppContext` 持有并在 `attachWorkflows` 前显式注入；主窗删除首次使用点懒构造，工程打开/新建、文件夹/原件包导入、AI 附件导入与 VDB 下载沿用同一实例。未注入时打开/导入入口明确失败，不再隐式自建。基线 11 → 9 条。
 
+2026-12-18（#973 datagraph 批）：`DataGraphWorkflow` 改由 `AppContext` 持有，经主窗/DataPage 注入唯一资料图谱页；页面不再自建，查询/导出在未注入时明确失败。图谱 catalog、任务服务与展示口径仍在使用点按当前预览门面重绑。基线 9 → 8 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

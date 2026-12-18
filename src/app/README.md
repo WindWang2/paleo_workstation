@@ -26,6 +26,8 @@
 
 2026-12-18（#973 stratigraphy 批）：`StratigraphyWorkflow` 改由 `AppContext` 持有并在主窗构造时显式注入；主窗删除 dock 组装段隐式自建，工程打开/关闭重绑与分类结果联动不变。未注入的测试/小环境不再装配地层对比页，其余壳功能保持可用。基线 12 → 11 条。
 
+2026-12-18（#973 project-open 批）：`FolderImportWorkflow` 与 `ProjectOpenWorkflow` 改由 `AppContext` 持有并在 `attachWorkflows` 前显式注入；主窗删除首次使用点懒构造，工程打开/新建、文件夹/原件包导入、AI 附件导入与 VDB 下载沿用同一实例。未注入时打开/导入入口明确失败，不再隐式自建。基线 11 → 9 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

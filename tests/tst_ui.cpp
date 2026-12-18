@@ -204,6 +204,8 @@ class TestUiShell : public QObject
                                m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                                m_ctx->wellSectionFaultStore());
       m_win->setStorageGovernanceController(m_ctx->storageGovernance()); // #973：与 main.cpp 同一装配
+      m_win->setFolderImportWorkflow(m_ctx->folderImportWf());
+      m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
     }
 
     void cleanupTestCase()

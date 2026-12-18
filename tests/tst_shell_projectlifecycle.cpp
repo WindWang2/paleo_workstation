@@ -264,6 +264,8 @@ private slots:
     m_win->setGriddingWorkflow(m_ctx->griddingWf()); // #973 批2：网格化编排与 main.cpp 同一装配
     m_win->setRegistrationWorkflow(m_ctx->registrationWf()); // #973 批3：配准编排与 main.cpp 同一装配
     m_win->setRealizationWorkflow(m_ctx->realizationWf()); // #973 批4：realization 编排与 main.cpp 同一装配
+    m_win->setFolderImportWorkflow(m_ctx->folderImportWf());
+    m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),

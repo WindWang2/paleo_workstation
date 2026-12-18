@@ -221,7 +221,7 @@ class PaleoMainWindow : public SARibbonMainWindow
     // 文件菜单 / 起始页 / Ctrl+K / 右键菜单 / 页快捷键都经这一个分派器（首次调用时建）。
     paleo::command::CommandDispatcher *commandDispatcher();
     CommandActionBinder *commandBinder();
-    // 壳侧懒建的文件夹导入工作流（非拥有）。VDB 数据交换的组装根（app/vdbwiring.cpp）把它交给
+    // 组装根注入的文件夹导入工作流（非拥有）。VDB 数据交换的组装根（app/vdbwiring.cpp）把它交给
     // VDB 编排：下载下来的文件走和手工导入同一条链、同一个实例。
     FolderImportWorkflow *folderImportWorkflow();
 
@@ -319,6 +319,11 @@ class PaleoMainWindow : public SARibbonMainWindow
     // #973 MAMCL 批：组装根共享 MAMCL 外部程序编排（非拥有，须长于窗口）。
     // 未注入时启动入口明确失败，不再在预测页接线内隐式自建环境/编排。
     void setMamclTool(MamclTool *tool);
+    // #973 project-open 批：组装根共享工程打开/文件夹导入编排（非拥有，
+    // 须长于窗口）。setter 内完成壳通知/导入意图接线；重复注入幂等。
+    // 未注入时对应入口明确失败，不再在首次使用点隐式自建。
+    void setFolderImportWorkflow(FolderImportWorkflow *workflow);
+    void setProjectOpenWorkflow(ProjectOpenWorkflow *workflow);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -511,7 +516,7 @@ public:
                            const QString &kind, quint64 session, const FileImportReport &report = {});
     void wireAgentFileImport(AiAssistDock *dock);
     QString agentImportUnavailableReason() const;
-    // W2/W3 工作流懒建钩子（壳侧唯一持有点； nullptr 直至服务注入）。
+    // W2/W3 工作流注入钩子（壳侧唯一持有点；nullptr 直至组装根注入）。
     ProjectOpenWorkflow *projectOpenWorkflow();
     // PROJECT_FILE_DESIGN：文件夹导入完成后把来源+统计回填 project.paleo
     // 的 sourceArea。只在「工程目录==导入目录」（从文件夹新建的工程）时写。

@@ -1,7 +1,7 @@
 // 层：视图
 // paleomainwindow_project — 工程打开/导入编排入口域（方向 83 拆 TU）：
 // openPath（#282 脏状态三选一 + ProjectOpenWorkflow）、文件夹导入确认表
-// （T22/§3：目录拾取 + 对话框 exec + 视图出口回调）、懒建编排器。工程打开
+// （T22/§3：目录拾取 + 对话框 exec + 视图出口回调）、注入编排器接线。工程打开
 // 后的壳落地（onProjectOpened）留在本体（生命周期域）。自本体移入，逐行保持。
 #include "paleomainwindow.h"
 #include "uienv_internal.h"
@@ -18,6 +18,7 @@
 #include <QDialog>
 #include <QFileDialog>
 #include <QMetaObject>
+#include <QStatusBar>
 #include <QTimer>
 #include <QVariantMap>
 #include <memory>
@@ -56,15 +57,21 @@ void PaleoMainWindow::runFolderImport(DataImportService *svc)
 
 FolderImportWorkflow *PaleoMainWindow::folderImportWorkflow()
 {
-  // W2：文件夹导入编排在 workflow/folderimport；壳只留目录拾取 +
-  // 对话框 exec + 视图出口回调。首次用到时按当前服务实例懒建。
-  if (!m_folderImportWf && m_importSvc)
-  {
-    m_folderImportWf = new FolderImportWorkflow(m_importSvc, m_taskSvc, this);
-    connect(m_folderImportWf, &FolderImportWorkflow::importActiveChanged, this,
-            [this](bool active) { m_folderImportActive = active; });
-  }
   return m_folderImportWf;
+}
+
+void PaleoMainWindow::setFolderImportWorkflow(FolderImportWorkflow *workflow)
+{
+  // #973 project-open 批：编排在组装根构造；壳接线只在本 setter 打一次。
+  if (m_folderImportWf == workflow)
+    return;
+  if (m_folderImportWf)
+    m_folderImportWf->disconnect(this);
+  m_folderImportWf = workflow;
+  if (!m_folderImportWf)
+    return;
+  connect(m_folderImportWf, &FolderImportWorkflow::importActiveChanged, this,
+          [this](bool active) { m_folderImportActive = active; });
 }
 
 void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
@@ -73,7 +80,10 @@ void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
   if (!svc || (kind.isEmpty() && isOffscreen()))
     return;
   auto *wf = folderImportWorkflow();
-  if (!wf) return;
+  if (!wf) {
+    statusBar()->showMessage(tr("文件夹导入编排未注入，无法导入"), 8000);
+    return;
+  }
   const auto session = m_projectSvc ? m_projectSvc->sessionId() : 0;
   const auto current = importProjectGuard(this, m_projectSvc, session);
   wf->previewFolderAsync(dir, [this, wf, dir, kind, current](const QVector<FolderPreviewRow> &preview,
@@ -288,36 +298,43 @@ void PaleoMainWindow::stampSourceArea(const QString &dir,
 
 ProjectOpenWorkflow *PaleoMainWindow::projectOpenWorkflow()
 {
-  // W2：openPath 编排在 workflow/projectopen（路径判别/新建/sourceArea
-  // 回写）；壳只剩错误弹窗与「文件夹导入」意图的接线。
-  if (!m_projectOpenWf && m_projectSvc)
-  {
-    m_projectOpenWf = new ProjectOpenWorkflow(m_projectSvc, this);
-    connect(m_projectOpenWf, &ProjectOpenWorkflow::openFailed, this,
-            [this](const QString &title, const QString &detail, bool fatal) {
-              if (isOffscreen())
-                return;
-              if (fatal)
-                PaleoNotify::critical(this, title, detail);
-              else
-                PaleoNotify::warning(this, title, detail);
-            });
-    connect(m_projectOpenWf, &ProjectOpenWorkflow::copySourceReviewRequested, this, [this](const QStringList &rows) {
-      PaleoNotify::warning(this, tr("工程副本中有旧路径来源"),
-        tr("以下来源仍引用原工程中的文件。请在数据页核对并重定位到所需副本（最多列出 20 条）。") + '\n' + rows.join('\n'));
-    });
-    connect(m_projectOpenWf, &ProjectOpenWorkflow::folderImportRequested, this,
-            [this](const QString &dir) {
-              if (m_importSvc)
-                runFolderImportAt(m_importSvc, dir);
-              else if (!isOffscreen())
-                PaleoNotify::information(
-                    this, tr("从工区文件夹新建"),
-                    tr("工程已创建于 %1；导入服务未就绪，请在数据页手动导入该文件夹。")
-                        .arg(dir));
-            });
-  }
   return m_projectOpenWf;
+}
+
+void PaleoMainWindow::setProjectOpenWorkflow(ProjectOpenWorkflow *workflow)
+{
+  // W2：openPath 编排在 workflow/projectopen（路径判别/新建/sourceArea
+  // 回写）；#973 project-open 批改为组装根构造，壳接线只在本 setter 打一次。
+  if (m_projectOpenWf == workflow)
+    return;
+  if (m_projectOpenWf)
+    m_projectOpenWf->disconnect(this);
+  m_projectOpenWf = workflow;
+  if (!m_projectOpenWf)
+    return;
+  connect(m_projectOpenWf, &ProjectOpenWorkflow::openFailed, this,
+          [this](const QString &title, const QString &detail, bool fatal) {
+            if (isOffscreen())
+              return;
+            if (fatal)
+              PaleoNotify::critical(this, title, detail);
+            else
+              PaleoNotify::warning(this, title, detail);
+          });
+  connect(m_projectOpenWf, &ProjectOpenWorkflow::copySourceReviewRequested, this, [this](const QStringList &rows) {
+    PaleoNotify::warning(this, tr("工程副本中有旧路径来源"),
+      tr("以下来源仍引用原工程中的文件。请在数据页核对并重定位到所需副本（最多列出 20 条）。") + '\n' + rows.join('\n'));
+  });
+  connect(m_projectOpenWf, &ProjectOpenWorkflow::folderImportRequested, this,
+          [this](const QString &dir) {
+            if (m_importSvc)
+              runFolderImportAt(m_importSvc, dir);
+            else if (!isOffscreen())
+              PaleoNotify::information(
+                  this, tr("从工区文件夹新建"),
+                  tr("工程已创建于 %1；导入服务未就绪，请在数据页手动导入该文件夹。")
+                      .arg(dir));
+          });
 }
 
 bool PaleoMainWindow::openPath(const QString &path)
@@ -329,5 +346,9 @@ bool PaleoMainWindow::openPath(const QString &path)
   if (!maybeSaveProject())
     return false;
   auto *wf = projectOpenWorkflow();
-  return wf ? wf->openPath(path) : false;
+  if (!wf) {
+    statusBar()->showMessage(tr("工程打开编排未注入，无法打开工程"), 8000);
+    return false;
+  }
+  return wf->openPath(path);
 }

@@ -171,20 +171,20 @@ void PaleoMainWindow::attachWellSection(PaleoTaskService *taskSvc,
   if (!m_wellSectionPanel || !m_previewDoc || !m_previewDoc->catalog())
     return;
   auto *panel = m_wellSectionPanel;
-  auto *wf = new WellSectionWorkflow(m_previewDoc, this);
-  m_wellSectionWf = wf;
-  wf->setTaskService(taskSvc);
-  if (m_seismicTaskSvc)
-    wf->setSeismicTaskService(m_seismicTaskSvc);
-  wf->setSectionWorkbench(m_sectionWorkbench);
+  if (!m_wellSectionWorkflowFactory) {
+    PaleoNotify::warning(this, tr("连井剖面"), tr("连井剖面编排工厂未注入"));
+    return;
+  }
+  auto *wf = m_wellSectionWorkflowFactory(m_previewDoc->catalog(), this);
+  m_wellSectionWf = wf; wf->setTaskService(taskSvc);
+  wf->setSeismicTaskService(m_seismicTaskSvc); wf->setSectionWorkbench(m_sectionWorkbench);
   connect(panel,&WellSectionPanel::timeDepthSettingsRequested,this,&PaleoMainWindow::showTimeDepthAlignment);
   // 剖面编辑产物落库（井序 + 连线改接 + 深度域 + 井间距；每次落盘版本 +1
   // ——Oracle #2）。深度域/间距进剖面状态（方向 69/98 工程级 round-trip）：
   // 用户域/井距动作与井序/改接同一保存钩子。无工程库（store 空/未开工程）
   // 时编辑仅驻内存。
 
-  const auto boundPath = std::make_shared<QString>();
-  const auto sessionClosed = std::make_shared<bool>(false);
+  const auto boundPath = std::make_shared<QString>(); const auto sessionClosed = std::make_shared<bool>(false);
   const auto bindStores = [this, store, boundPath, sessionClosed] {
     if (*sessionClosed) { clearWellSectionStores(); boundPath->clear(); return false; }
     return bindWellSectionStores(store, boundPath.get());

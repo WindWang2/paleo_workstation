@@ -16,6 +16,7 @@ class ProjectLayerRefreshWorkflow;
 class PreviewDocService;
 namespace seismic { class SeismicTaskService; }
 struct AppProjectOpenData;
+class DataCatalog;
 class QgisRuntime;
 class QgisCanvasController;
 class QgisProjectService;
@@ -46,6 +47,7 @@ class StratigraphyWorkflow;
 class FolderImportWorkflow;
 class ProjectOpenWorkflow;
 class ProjectSetupWorkflow;
+class WellSectionWorkflow;
 class DataGraphWorkflow;
 class DerivationWorkflow;
 class FaciesMappingWorkflow;
@@ -140,6 +142,8 @@ class AppContext : public QObject
     ProjectOpenWorkflow *projectOpenWf() const { return m_projectOpenWf; }
     // #973 projectsetup 批：新建/补充工程资料是逐次操作对象；组装根工厂统一装配依赖与导入服务。
     ProjectSetupWorkflow *createProjectSetupWorkflow(QObject *parent) const;
+    // #973 wellsection 批：主连井剖面逐面板对象同走组装根工厂；共享任务/地震服务在工厂装配。
+    WellSectionWorkflow *createWellSectionWorkflow(DataCatalog *catalog, QObject *parent) const;
     // #973 datagraph 批：资料图谱编排归组装根——生产壳只有一个 DataGraphPage，
     // catalog/taskSvc 仍按当前预览门面在使用点注入，提前持有行为守恒。
     DataGraphWorkflow *dataGraphWf() const { return m_dataGraphWf; }

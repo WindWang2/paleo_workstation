@@ -335,6 +335,8 @@ class PaleoMainWindow : public SARibbonMainWindow
     void setGraphWorkflows(DataGraphWorkflow *graphWorkflow, DerivationWorkflow *derivationWorkflow);
     // #973 projectsetup 批：逐次工程设置编排由组装根工厂创建；空工厂时入口明确失败。
     void setProjectSetupWorkflowFactory(const std::function<ProjectSetupWorkflow *(QObject *)> &factory) { m_projectSetupWorkflowFactory = factory; }
+    // #973 wellsection 批：主连井剖面逐面板对象由组装根工厂创建；空工厂时入口明确失败。
+    void setWellSectionWorkflowFactory(const std::function<WellSectionWorkflow *(DataCatalog *, QObject *)> &factory) { m_wellSectionWorkflowFactory = factory; }
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -750,6 +752,8 @@ public:
     ProjectOpenWorkflow *m_projectOpenWf = nullptr;     // W2 打开/新建工程编排
     // #973 projectsetup 批：逐次操作编排工厂（组装根注入，非拥有）。
     std::function<ProjectSetupWorkflow *(QObject *)> m_projectSetupWorkflowFactory;
+    // #973 wellsection 批：主连井剖面逐面板编排工厂（组装根注入，非拥有）。
+    std::function<WellSectionWorkflow *(DataCatalog *, QObject *)> m_wellSectionWorkflowFactory;
     DataGraphWorkflow *m_dataGraphWf = nullptr;         // #973 datagraph 批：资料图谱编排
     DerivationWorkflow *m_derivationWf = nullptr;       // #973 derivation 批：血缘查询编排
     // #973 批3：临时配准编排——非拥有，属组装根（setRegistrationWorkflow

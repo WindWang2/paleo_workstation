@@ -54,6 +54,7 @@
 #include <qgsapplication.h>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 
 namespace
 {
@@ -107,6 +108,17 @@ namespace
     }
 
     return false;
+  }
+
+  // #973：逐次对象工厂接线独立成短小 adapter，main 的既有装配行序/行数保持守恒。
+  std::function<ProjectSetupWorkflow *(QObject *)> projectSetupFactory(AppContext &ctx)
+  {
+    return [&ctx](QObject *parent) { return ctx.createProjectSetupWorkflow(parent); };
+  }
+
+  std::function<WellSectionWorkflow *(DataCatalog *, QObject *)> wellSectionFactory(AppContext &ctx)
+  {
+    return [&ctx](DataCatalog *catalog, QObject *parent) { return ctx.createWellSectionWorkflow(catalog, parent); };
   }
 } // namespace
 
@@ -391,7 +403,7 @@ int main(int argc, char *argv[])
   window.setGriddingWorkflow(ctx.griddingWf()); window.setRegistrationWorkflow(ctx.registrationWf()); // #973 批2/批3：共享编排注入（同批1 装配序，先于 attachWorkflows）
   window.setRealizationWorkflow(ctx.realizationWf()); window.setMamclTool(ctx.mamclTool()); // #973 批4/MAMCL：集合与外部程序编排同一装配序
   window.setFolderImportWorkflow(ctx.folderImportWf()); window.setProjectOpenWorkflow(ctx.projectOpenWf()); window.setGraphWorkflows(ctx.dataGraphWf(), ctx.derivationWf());
-  window.setProjectSetupWorkflowFactory([&ctx](QObject *parent) { return ctx.createProjectSetupWorkflow(parent); });
+  window.setProjectSetupWorkflowFactory(projectSetupFactory(ctx)); window.setWellSectionWorkflowFactory(wellSectionFactory(ctx));
   window.attachWorkflows(ctx.predictionWf(), ctx.constraintWf(), ctx.compositionWf(), ctx.validationWf(),
                          ctx.importSvc(), ctx.seismicLink(), ctx.processingSvc(), ctx.store(), ctx.editingSvc(), ctx.layoutSvc(), ctx.taskSvc());
   // goal/time-depth-velocity：层树深度域转换入口（壳接线在 AppContext 绑定

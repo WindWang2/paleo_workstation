@@ -104,6 +104,7 @@ class PaleoMapBookController;
 class FolderImportWorkflow;
 class ProjectOpenWorkflow;
 class DataGraphWorkflow;
+class DerivationWorkflow;
 class MamclTool;
 class RegistrationWorkflow;
 class SurfaceGriddingWorkflow;
@@ -328,6 +329,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     // #973 datagraph 批：组装根共享资料图谱编排（非拥有，须长于窗口）；
     // attachWorkflows 创建数据页时下发，已创建则立即转发。
     void setDataGraphWorkflow(DataGraphWorkflow *workflow);
+    // #973 derivation 批：实体血缘查询编排同源注入，attachWorkflows 创建数据页时下发。
+    void setDerivationWorkflow(DerivationWorkflow *workflow);
+    void setGraphWorkflows(DataGraphWorkflow *graphWorkflow, DerivationWorkflow *derivationWorkflow);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -742,6 +746,7 @@ public:
     FolderImportWorkflow *m_folderImportWf = nullptr;   // W2 文件夹/单文件导入编排
     ProjectOpenWorkflow *m_projectOpenWf = nullptr;     // W2 打开/新建工程编排
     DataGraphWorkflow *m_dataGraphWf = nullptr;         // #973 datagraph 批：资料图谱编排
+    DerivationWorkflow *m_derivationWf = nullptr;       // #973 derivation 批：血缘查询编排
     // #973 批3：临时配准编排——非拥有，属组装根（setRegistrationWorkflow
     // 注入，须长于窗口）；空 = 未注入，配准入口明确失败，不再隐式自建。
     RegistrationWorkflow *m_registrationWf = nullptr;

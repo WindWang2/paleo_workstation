@@ -593,7 +593,7 @@ private slots:
                              m_ctx->wellSectionFaultStore());
     m_win->setFolderImportWorkflow(m_ctx->folderImportWf());
     m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
-    m_win->setDataGraphWorkflow(m_ctx->dataGraphWf());
+    m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),

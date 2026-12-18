@@ -74,6 +74,20 @@ void PaleoMainWindow::setFolderImportWorkflow(FolderImportWorkflow *workflow)
           [this](bool active) { m_folderImportActive = active; });
 }
 
+void PaleoMainWindow::setDerivationWorkflow(DerivationWorkflow *workflow)
+{
+  m_derivationWf = workflow;
+  if (m_dataPage)
+    m_dataPage->setDerivationWorkflow(workflow);
+}
+
+void PaleoMainWindow::setGraphWorkflows(DataGraphWorkflow *graphWorkflow, DerivationWorkflow *derivationWorkflow)
+{
+  m_dataGraphWf = graphWorkflow; m_derivationWf = derivationWorkflow;
+  if (m_dataPage)
+    m_dataPage->setGraphWorkflows(graphWorkflow, derivationWorkflow);
+}
+
 void PaleoMainWindow::runFolderImportAt(DataImportService *svc,
                                         const QString &dir, const QString &kind)
 {

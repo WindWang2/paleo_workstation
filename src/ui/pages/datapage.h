@@ -13,6 +13,7 @@ class QgisProjectService;
 class PreviewDocService;
 class DataGraphPage;
 class DataGraphWorkflow;
+class DerivationWorkflow;
 class StorageGovernanceController;
 
 // ui/pages/datapage — 数据管理兼容薄壳（W5 分家后）：内部由
@@ -44,6 +45,9 @@ class DataPage : public QWidget
     DataGraphPage *graphPage() const { return m_graphPage; }
     // #973 datagraph 批：图谱编排由组装根经壳注入（非拥有）。
     void setDataGraphWorkflow(DataGraphWorkflow *workflow);
+    // #973 derivation 批：实体血缘查询编排同由组装根经壳注入（非拥有）。
+    void setDerivationWorkflow(DerivationWorkflow *workflow);
+    void setGraphWorkflows(DataGraphWorkflow *graphWorkflow, DerivationWorkflow *derivationWorkflow);
     void setProjectService(QgisProjectService *project) { m_entityPanel->setProjectService(project); }
     void setImportToolsEnabled(bool enabled, const QString &reason = {});
     // ribbon 布局下的导入工具段显隐（薄壳转发到 DataListPanel）。

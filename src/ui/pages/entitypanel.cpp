@@ -400,13 +400,6 @@ void EntityPanel::buildD4Ui()
       auto *openGraph = new QPushButton(tr("打开完整资料图谱 / 成果追溯"), secLineage->container());
       secLineage->containerLayout()->addWidget(openGraph);
       connect(openGraph, &QPushButton::clicked, this, [this] { emit graphRequested(m_entityId, m_assetId, m_versionId); });
-      m_derivationWorkflow = new DerivationWorkflow(this);
-      connect(m_derivationWorkflow, &DerivationWorkflow::ready, this, [this](const paleo::derivation::Graph &graph) {
-        m_derivationData = graph; m_derivation->setGraph(graph);
-        if (!m_graphSelected.isEmpty())
-          m_derivation->graphView()->highlight(m_graphSelected,
-              paleo::derivation::Service::selectionClosure(nullptr, graph, m_graphSelected));
-      });
       m_derivation = new DerivationPanel(secLineage->container());
       secLineage->containerLayout()->addWidget(m_derivation);
       sl->addWidget(secLineage);
@@ -593,6 +586,10 @@ void EntityPanel::refreshDerivation()
   auto query = m_derivation->query();
   query.entityId = m_entityId; query.assetId = (m_assetId == QLatin1String("project_dashboard") || m_assetId == QLatin1String("survey_area")) ? QString() : m_assetId; query.versionId = m_versionId;
   if (m_multiAssetIds.size() > 1) { query.entityId.clear(); query.assetId.clear(); query.versionId.clear(); }
+  if (!m_derivationWorkflow) {
+    paleo::derivation::Graph missing; missing.message = tr("血缘查询编排未注入");
+    m_derivationData = {}; m_derivation->setGraph(missing); return;
+  }
   if (!m_doc || !m_doc->catalog()) { m_derivationWorkflow->cancel(); m_derivationData = {}; m_derivation->setGraph({}); return; }
   if (isVisible()) {
     paleo::derivation::Graph pending; pending.message = tr("正在后台查询血缘，可在任务中心查看或取消");

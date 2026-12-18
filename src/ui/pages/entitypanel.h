@@ -43,6 +43,8 @@ class EntityPanel : public QWidget
     explicit EntityPanel(QWidget *parent = nullptr);
 
     void setDocService(PreviewDocService *doc);
+    // #973 derivation 批：血缘查询编排由组装根注入（非拥有，须长于面板）；未注入时血缘段明确降级。
+    void setDerivationWorkflow(DerivationWorkflow *workflow);
     void setProjectService(QgisProjectService *project) { m_project = project; }
     void setContext(const QString &entityId, const QString &assetId);
     void setVersionContext(const QString &assetId, const QString &versionId);

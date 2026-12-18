@@ -254,6 +254,18 @@ void DataPreviewTabs::setDocService(PreviewDocService *doc)
   attachDoc(doc);
 }
 
+void DataPreviewTabs::setWellCompositePanelConfigurator(
+    const std::function<void(WellComposite::WellCompositePanel *)> &configurator)
+{
+  m_wellCompositePanelConfigurator = configurator;
+}
+
+void DataPreviewTabs::configureWellCompositePanel(WellComposite::WellCompositePanel *panel) const
+{
+  if (panel && m_wellCompositePanelConfigurator)
+    m_wellCompositePanelConfigurator(panel);
+}
+
 // 瓦片渐进时间片路由：服务信号是广播的，按「画布 → (工作区, 采样号, 世代号)」
 // 登记表逐项匹配，只贴都对上的那一块画布。工作区或原生 SEG-Y 路径用于区分资产，
 // 世代号用于拒绝同一采样号重新请求前的迟到瓦片。

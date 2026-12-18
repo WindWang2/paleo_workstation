@@ -57,12 +57,9 @@ public:
   void setDocumentCurveTracks(const QList<QPair<QString, QString>> &tracks, bool editable);
   void setDocumentCurveWindow(const QString &id, const CurveData &curve, const QString &error);
   ~WellCompositePanel() override;
-  // 组装根注入功能层；面板只发意图、接收可用性与绘图数据。
-  using FaciesWorkflowFactory = std::function<WellFaciesWorkflow *(QObject *)>;
-  static void setFaciesWorkflowFactory(FaciesWorkflowFactory factory);
-  // 组装根注入层段分析选择（只读跟随 activeUnit；可空）。
-  static void setSelectionContextProvider(SelectionContext *selection);
+  // 组装根/壳显式注入功能层与层段分析选择；面板只发意图、接收可用性与绘图数据。
   void bindFaciesWorkflow(WellFaciesWorkflow *workflow);
+  bool hasFaciesWorkflow() const { return m_faciesWorkflow != nullptr; }
   void bindSelectionContext(SelectionContext *selection);
   void showFaciesPrediction(const WellFaciesResult &result);
   void showWellAttributes(const ComprehensiveWellData &data);

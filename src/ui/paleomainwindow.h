@@ -69,6 +69,10 @@ class FaultInterpretationController;
 class FaultManagerPanel;
 }
 
+namespace WellComposite {
+class WellCompositePanel;
+}
+
 class StratigraphyWorkflow;
 class StratigraphyPage;
 class WorkspaceDockDocuments;
@@ -345,6 +349,10 @@ class PaleoMainWindow : public SARibbonMainWindow
     void setProjectSetupWorkflowFactory(const std::function<ProjectSetupWorkflow *(QObject *)> &factory) { m_projectSetupWorkflowFactory = factory; }
     // #973 wellsection 批：主连井剖面逐面板对象由组装根工厂创建；空工厂时入口明确失败。
     void setWellSectionWorkflowFactory(const std::function<WellSectionWorkflow *(DataCatalog *, QObject *)> &factory) { m_wellSectionWorkflowFactory = factory; }
+    // #973：数据预览内单井面板的业务接线由组装根经窄回调注入；面板不再
+    // 依赖进程级静态 provider/factory。回调对每个新建面板调用一次。
+    void setWellCompositePanelConfigurator(
+        const std::function<void(WellComposite::WellCompositePanel *)> &configurator);
 
 signals:
     void projectReadOnlyChanged(bool readOnly);

@@ -461,6 +461,10 @@ void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController
   m_storageGovernance = controller;
 }
 
+void PaleoMainWindow::setWellCompositePanelConfigurator(
+    const std::function<void(WellComposite::WellCompositePanel *)> &configurator)
+{ if (m_previewTabs) m_previewTabs->setWellCompositePanelConfigurator(configurator); }
+
 void PaleoMainWindow::setGriddingWorkflow(SurfaceGriddingWorkflow *workflow)
 {
   // #973 批2：接线只在本 setter 打一次。重复注入先摘旧实例发往本窗的

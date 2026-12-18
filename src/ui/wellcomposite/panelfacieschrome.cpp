@@ -20,15 +20,6 @@
 #include <functional>
 
 namespace WellComposite {
-namespace {
-SelectionContext *s_selectionProvider = nullptr;
-}
-
-void WellCompositePanel::setSelectionContextProvider(SelectionContext *selection)
-{
-  s_selectionProvider = selection;
-}
-
 void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
                                           const std::function<QString()> &themedBtnStyle)
 {
@@ -44,8 +35,7 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
       tr("<b>分析层段</b><p>测井相预测归属当前分析层段。"
          "切换请用画布层段分析条；本标签只反映 SelectionContext::activeUnit。</p>"));
   topLay->addWidget(m_analysisUnitLabel);
-  if (!m_wholeWellPreview) bindSelectionContext(s_selectionProvider);
-  else m_analysisUnitLabel->setText(tr("预测范围：整井（按地层组逐组）"));
+  if (m_wholeWellPreview) m_analysisUnitLabel->setText(tr("预测范围：整井（按地层组逐组）"));
 
   m_faciesModel = new QComboBox(topBar);
   m_faciesModel->setObjectName(QStringLiteral("faciesPredictionModel"));

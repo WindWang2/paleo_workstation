@@ -194,6 +194,7 @@ QWidget *DataPreviewTabs::buildAuxiliaryXmlContent(const QString &abs, const QSt
                                                    QWidget *host, QVBoxLayout *lay, const QString &expectedSha, bool reference)
 {
   auto *chart = new WellComposite::WellCompositePanel(host, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
+  configureWellCompositePanel(chart);
   chart->setProjectName(catalogProjectDir(m_doc ? m_doc->catalogQuery() : CatalogQuery()));
   chart->setObjectName("wellCompositePanel");
   auto *hint = new QLabel(tr("正在后台读取井道图与数据列表…"), host);
@@ -288,6 +289,7 @@ void DataPreviewTabs::openModelWell(qlonglong modelWellId, const QString &wellNa
   showPageAsDocument(key, page, title);
 
   auto *chart = new WellComposite::WellCompositePanel(page, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
+  configureWellCompositePanel(chart);
   const QString project = catalogProjectDir(m_doc->catalogQuery());
   chart->setProjectName(project);
   auto *hint = new QLabel(tr("正在后台从数据基座读取 %1 的井道图…").arg(title), page);

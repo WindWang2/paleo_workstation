@@ -3,13 +3,14 @@ file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/agent-python/runtime.lock.json" _paleo_p
 file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/summary.py" _paleo_python_summary_sha)
 file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/well_quality.py" _paleo_delivery_quality_sha)
 file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/attribute_correlation.py" _paleo_delivery_correlation_sha)
-add_library(paleo_services_pythonruntime STATIC
+add_library(paleo_services_pythonruntime INTERFACE)
+add_library(paleo_services_pythonruntime_obj OBJECT
   src/services/pythonruntime.cpp
   src/services/pythonruntime_probe.cpp)
-target_sources(paleo_services_pythonruntime PRIVATE
+target_sources(paleo_services_pythonruntime_obj PRIVATE
   src/services/pythondelivery.cpp src/services/pythondelivery_manifest.cpp
   src/services/pythondelivery_files.cpp src/services/pythondelivery_store.cpp)
-target_sources(paleo_services_pythonruntime PRIVATE
+target_sources(paleo_services_pythonruntime_obj PRIVATE
   src/services/pythonenvironmentconfig.cpp src/services/pythonenvironmentconfig_io.cpp
   src/services/pythonenvironmentconfig_validate.cpp src/services/pythonenvironmentregistry.cpp)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythondelivery_manifest.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
@@ -21,34 +22,34 @@ add_executable(paleo_python_environment EXCLUDE_FROM_ALL src/app/pythonenvironme
 target_link_libraries(paleo_python_environment PRIVATE paleo_services_pythonruntime)
 install(TARGETS paleo_python_environment RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
   COMPONENT AgentPythonDeployment EXCLUDE_FROM_ALL)
-target_sources(paleo_services_pythonruntime PRIVATE src/services/pythoninputbundle.cpp src/services/pythonprocess.cpp
+target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythoninputbundle.cpp src/services/pythonprocess.cpp
   src/services/pythonsandbox_windows.cpp)
 if(WIN32)
-  target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonprocess_windows.cpp
+  target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythonprocess_windows.cpp
     src/services/pythonprocess_windows_job.cpp src/services/pythonprocess_windows_launch.cpp
     src/services/pythonsandbox_windows_security.cpp src/services/pythonsandbox_windows_journal.cpp
     src/services/pythonsandbox_windows_snapshot.cpp)
-  target_link_libraries(paleo_services_pythonruntime PRIVATE advapi32 ole32)
+  target_link_libraries(paleo_services_pythonruntime_obj PRIVATE advapi32 ole32)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Qt6_VERSION VERSION_GREATER_EQUAL "6.7")
-  target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonprocess_linux.cpp src/services/pythonprocess_linux_helpers.cpp
+  target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythonprocess_linux.cpp src/services/pythonprocess_linux_helpers.cpp
     src/services/pythonsandbox_linux.cpp src/services/pythonsandbox_linux_image.cpp)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonprocess_linux_unsupported.cpp)
+  target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythonprocess_linux_unsupported.cpp)
 endif()
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR Qt6_VERSION VERSION_LESS "6.7")
-  target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonsandbox_linux_unsupported.cpp)
+  target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythonsandbox_linux_unsupported.cpp)
 endif()
 
 # P4b：巨库吸干
-target_sources(paleo_services_pythonruntime PRIVATE
+target_sources(paleo_services_pythonruntime_obj PRIVATE
   src/services/pythonenv.cpp
   src/services/pythonrepl.cpp
   src/services/scriptprocessscope.cpp
   src/services/scriptprotocol.cpp
   src/services/scriptrunner.cpp
 )
-target_sources(paleo_services_pythonruntime PRIVATE
+target_sources(paleo_services_pythonruntime_obj PRIVATE
   src/services/pythonenv.h
   src/services/pythonrepl.h
   src/services/scriptprocessscope.h
@@ -57,15 +58,15 @@ target_sources(paleo_services_pythonruntime PRIVATE
 )
 
 # P4c：巨库吸干
-target_sources(paleo_services_pythonruntime PRIVATE
+target_sources(paleo_services_pythonruntime_obj PRIVATE
 )
-target_sources(paleo_services_pythonruntime PRIVATE
+target_sources(paleo_services_pythonruntime_obj PRIVATE
   src/services/pythonnumerictable.h
   src/services/pythonsandbox.h
   src/services/pythonseismictrace.h
 )
-target_include_directories(paleo_services_pythonruntime PUBLIC "${CMAKE_SOURCE_DIR}/src")
-target_link_libraries(paleo_services_pythonruntime PUBLIC paleo_domain Paleo::paleo_data_service Qt6::Core)
+target_include_directories(paleo_services_pythonruntime_obj PUBLIC "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(paleo_services_pythonruntime_obj PUBLIC paleo_domain Paleo::paleo_data_service Qt6::Core)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonruntime.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
   PALEO_AGENT_PYTHON_SOURCE_LOCK_SHA="${_paleo_python_lock_sha}")
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythoncapabilityspec.cpp" APPEND PROPERTY COMPILE_DEFINITIONS

@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QHash>
 #include <QObject>
@@ -36,7 +37,7 @@ class QgisLayerService;
 // 与 QgisLayerService::setActiveHorizon 的时序：先换层位（实例化/释放）
 // 再应用页面主题；apply* 对主题记录里已不在工程中的 layerId 做防御性
 // 修剪，防主题应用到刚释放的图层。
-class QgisLayerProfileService : public QObject
+class PALEO_DATA_GIS_EXPORT QgisLayerProfileService : public QObject
 {
   Q_OBJECT
 

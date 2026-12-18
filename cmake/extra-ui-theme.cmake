@@ -11,19 +11,20 @@
 #   nm -C libpaleo_ui_theme.a | rg 'PaleoTheme::(tokens|currentTheme)'
 #   python tools/check_module_sources.py --check
 
-add_library(paleo_ui_theme STATIC)
+add_library(paleo_ui_theme INTERFACE)
+add_library(paleo_ui_theme_obj OBJECT)
 
-target_sources(paleo_ui_theme PRIVATE
+target_sources(paleo_ui_theme_obj PRIVATE
   src/ui/paleotheme.cpp
   src/ui/paleotheme.h
-  resources/paleo_fonts.qrc
 )
 
-target_include_directories(paleo_ui_theme PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_ui_theme_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 只吃 Qt Widgets 面；不拉 QGIS_GUI，保持薄。AUTORCC/AUTOMOC 走目录全局开关。
-target_link_libraries(paleo_ui_theme
+target_link_libraries(paleo_ui_theme_obj
   PUBLIC
+    paleo_domain
     Qt6::Widgets
 )
 

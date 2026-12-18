@@ -1,11 +1,11 @@
 # Well sections reuse the engine and keep model / workflow / view dependencies separate.
-target_sources(paleo_domain PRIVATE src/domain/seismic/sectiongeometry.cpp)
+target_sources(paleo_domain_obj PRIVATE src/domain/seismic/sectiongeometry.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
-target_sources(paleo_services_core PRIVATE src/services/timedepthalignment.cpp)
+target_sources(paleo_services_core_obj PRIVATE src/services/timedepthalignment.cpp)
 # P4c：well 源已迁 paleo_services_well
 # P4c：well 源已迁 paleo_services_well
 # P3h：ops 源已迁 paleo_workflow_ops
-target_sources(paleo_algorithms PRIVATE src/algorithms/inversion/volumestream.cpp)
+target_sources(paleo_algorithms_obj PRIVATE src/algorithms/inversion/volumestream.cpp)
 # C2a：timedepthalignmentdialog / sectionsetupdialog* → paleo_ui_seismic；壳侧粘合留 paleo_ui
 target_sources(paleo_ui_shell PRIVATE src/ui/paleomainwindow_timedepth.cpp)
 target_sources(paleo_ui_shell PRIVATE src/ui/paleomainwindow_sections.cpp)

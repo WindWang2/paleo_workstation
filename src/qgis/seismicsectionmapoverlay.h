@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "domain/seismic/seismicsectionobject.h"
 
@@ -16,7 +17,7 @@ class QgsVertexMarker;
 
 // qgis/seismicsectionmapoverlay — 地震剖面平面测线与特殊点位标注在主地图画布的叠加渲染与捕获器。
 // 职责边界：仅负责 QgsRubberBand / QgsVertexMarker 绘制与画布鼠标事件换算信号；不持有业务模型或存储。
-class SeismicSectionMapOverlay : public QObject {
+class PALEO_DATA_GIS_EXPORT SeismicSectionMapOverlay : public QObject {
   Q_OBJECT
 public:
   explicit SeismicSectionMapOverlay(QgsMapCanvas *canvas, QObject *parent = nullptr);

@@ -1,9 +1,9 @@
 # Stratigraphy Web-compatible numeric kernel and golden tests.
-target_sources(paleo_store PRIVATE src/metadata/stratigraphywebstore.cpp)
+target_sources(paleo_store_obj PRIVATE src/metadata/stratigraphywebstore.cpp)
 # stratigraphy web/adapter/crosswell workflow 源已迁 paleo_workflow_stratigraphy
 # （见 cmake/extra-workflow-stratigraphy.cmake / E7）。
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/stratigraphy/resample.cpp
   src/algorithms/stratigraphy/filters.cpp
   src/algorithms/stratigraphy/interpolation.cpp
@@ -20,7 +20,7 @@ target_sources(paleo_algorithms PRIVATE
   src/algorithms/stratigraphy/crosswell.cpp
   src/algorithms/stratigraphy/routing.cpp)
 
-target_link_libraries(paleo_algorithms PUBLIC Paleo::paleo_stratigraphy_core)
+target_link_libraries(paleo_algorithms_obj PUBLIC Paleo::paleo_stratigraphy_core)
 
 # #980 第七批：numeric/cluster/spatial/sequence/crosswell/real 六个算法核测试
 # 集中登记在 cmake/paleo-tests.cmake 的 tst_stratigraphy_web_algorithms_batch；

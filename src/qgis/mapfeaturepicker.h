@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <qgis.h>
 #include <QPoint>
@@ -14,7 +15,7 @@ class QgsVectorLayer;
 class QMenu;
 
 // Point picking and delete share the same map-space search and preview.
-class MapFeaturePicker : public QObject {
+class PALEO_DATA_GIS_EXPORT MapFeaturePicker : public QObject {
   Q_OBJECT
 public:
   static QgsMapTool *createSelectionTool(QgsMapCanvas *canvas);

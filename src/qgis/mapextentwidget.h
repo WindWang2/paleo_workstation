@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QPointer>
@@ -24,7 +25,7 @@ struct PaleoMapExtent
 
 class QWidget;
 
-class PaleoMapExtentWidget : public QObject
+class PALEO_DATA_GIS_EXPORT PaleoMapExtentWidget : public QObject
 {
   Q_OBJECT
 public:

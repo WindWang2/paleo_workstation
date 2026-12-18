@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <qgsmaptool.h>
 #include <qgspointxy.h>
@@ -17,7 +18,7 @@ class QgsVertexMarker;
 // 容差内最近井吸附预览（顶点标记 + tooltip 井名）；吸附态落点取井口精确
 // 坐标并把 well id 按序收集（连续同井忽略），随完成信号一并发出——壳据
 // ≥2 口吸附井按该井序生成过井剖面，否则按纯任意线提取。
-class SeismicSectionTool : public QgsMapTool
+class PALEO_DATA_GIS_EXPORT SeismicSectionTool : public QgsMapTool
 {
   Q_OBJECT
 

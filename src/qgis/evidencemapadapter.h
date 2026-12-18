@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QHash>
@@ -14,7 +15,7 @@ class QgsRubberBand;
 
 // GUI-thread adapter. Its temporary highlight neither selects an edit layer
 // nor modifies native feature selection or enters an editing session.
-class EvidenceMapAdapter : public QObject {
+class PALEO_DATA_GIS_EXPORT EvidenceMapAdapter : public QObject {
   Q_OBJECT
 public:
   explicit EvidenceMapAdapter(QgsMapCanvas *canvas, QObject *parent = nullptr);

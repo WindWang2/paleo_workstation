@@ -37,6 +37,7 @@ FIXED_SCAN_FILES = (
     "cmake/paleo-dependencies.cmake",
     "cmake/paleo-modules-data.cmake",
     "cmake/paleo-modules-ui.cmake",
+    "cmake/paleo-core-shared.cmake",
     "cmake/paleo-tests.cmake",
     "cmake/CalligraRenderer.cmake",
 )

@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QMetaType>
 #include <QMutex>
@@ -29,7 +30,7 @@
 //   调用线程发出，跨线程接收者经 AutoConnection 排队到其所在线程。
 // - 全局实例：组装根（AppContext）构造并 installGlobal；视图层经
 //   ErrorHub::global() 取用。未安装时 global()==nullptr，调用方自行降级。
-class ErrorHub : public QObject
+class PALEO_RUNTIME_EXPORT ErrorHub : public QObject
 {
     Q_OBJECT
 public:

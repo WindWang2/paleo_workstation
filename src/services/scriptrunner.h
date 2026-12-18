@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -18,7 +19,7 @@ class QTimer;
 // 安全口径：脚本执行恒为显式用户动作；本服务不做沙箱、不内置任何自动
 // 下载执行，脚本以其自身权限运行，安全性由用户自担（面板与
 // tools/reference/scripts/README.md 同步声明）。
-class ScriptRunnerService : public QObject
+class PALEO_RUNTIME_EXPORT ScriptRunnerService : public QObject
 {
   Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QHash>
@@ -17,7 +18,7 @@ class QgisConstraintEditSession;
 // Rules: an edit session marks the layer busy in PaleoProjectStore (tool
 // gating shows "editing in progress"); commit goes through store.enqueueWrite
 // (single-writer discipline); rollback frees the layer.
-class QgisEditingService : public QObject, public LayerEditRollback
+class PALEO_DATA_GIS_EXPORT QgisEditingService : public QObject, public LayerEditRollback
 {
   Q_OBJECT
   public:

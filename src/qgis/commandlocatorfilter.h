@@ -5,6 +5,7 @@
 // 照样列出并在说明里写原因（§35 禁用必带原因）；选中即经 CommandDispatcher 触发。
 // 前缀 "cmd"（井位 "well"，层位 "hor"）；不带前缀时也参与搜索。
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "commandlocatorentry.h"
 
@@ -16,7 +17,7 @@
 
 class QgsFeedback;
 
-class CommandLocatorFilter : public QgsLocatorFilter
+class PALEO_DATA_GIS_EXPORT CommandLocatorFilter : public QgsLocatorFilter
 {
   Q_OBJECT
 public:

@@ -210,6 +210,7 @@ foreach(_f IN LISTS _paleo_extra_manifest)
   include("${_f}")
 endforeach()
 
+include("${CMAKE_SOURCE_DIR}/cmake/paleo-core-shared.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-test-labels.cmake")
 
 # compile_commands.json 同步到源码根供 clangd 索引（须在全部目标定义之后）。

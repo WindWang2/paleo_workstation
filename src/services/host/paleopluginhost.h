@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 
+#include "../../domain/paleoexport.h"
 #include "../../domain/result.h"
 #include "ipaleofeatureplugin.h"
 
@@ -32,8 +33,15 @@ struct PluginLoadRecord {
 
 // Runtime plugin host: discovers, ABI-checks, topologically orders, initializes,
 // attaches to shell hosts, and shuts down IPaleoFeaturePlugin libraries.
-class PaleoPluginHost {
+class PALEO_RUNTIME_EXPORT PaleoPluginHost {
 public:
+  PaleoPluginHost();
+  ~PaleoPluginHost();
+  PaleoPluginHost(const PaleoPluginHost &) = delete;
+  PaleoPluginHost &operator=(const PaleoPluginHost &) = delete;
+  PaleoPluginHost(PaleoPluginHost &&) noexcept;
+  PaleoPluginHost &operator=(PaleoPluginHost &&) noexcept;
+
   static QStringList defaultPluginSearchDirs(const QString &appDir);
 
   void setFileNamePrefix(const QString &prefix);

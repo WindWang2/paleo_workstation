@@ -2,7 +2,7 @@
 # 方向 99 拆分：主 TU（open 编排/迁移/恢复）+ _schema（连接/DDL/事务）+
 # _crud（upsert/delete/meta 写）+ _json（JSON 编解码/四表装载）；共享助手
 # 在 catalogstore_internal.h（paleo::catalog_detail）。
-target_sources(paleo_store PRIVATE
+target_sources(paleo_store_obj PRIVATE
   src/catalog/catalogstore.cpp
   src/catalog/catalogstore_schema.cpp
   src/catalog/catalogstore_crud.cpp

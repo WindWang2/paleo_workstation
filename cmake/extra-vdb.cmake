@@ -6,7 +6,7 @@ if(NOT TARGET Paleo::vdb_exchange)
 endif()
 
 # 线格式记录的非内联成员（domain/vdbtypes.cpp）：值的 JSON 往返归数据层，不经过网关。
-target_sources(paleo_domain PRIVATE src/domain/vdbtypes.cpp)
+target_sources(paleo_domain_obj PRIVATE src/domain/vdbtypes.cpp)
 
 add_library(paleo_services_vdb STATIC)
 target_sources(paleo_services_vdb PRIVATE
@@ -54,7 +54,7 @@ add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)
 
 # PR-C Task 2：线格式记录 ↔ Paleo 表格文本的适配器。编进 paleo_io：分层表要调
 # 同库的 writeWellLayerTable，尺子是同库的四个井文本解析器。
-target_sources(paleo_io PRIVATE src/io/vdbwellrecords.cpp)
+target_sources(paleo_io_obj PRIVATE src/io/vdbwellrecords.cpp)
 
 # 上传方向（PR-D Task 1）的尺子是真正的编解码器（VdbGateway::encode / decode），所以除了 paleo_io
 # 还链 paleo_services_vdb：适配器本身仍然不认识引擎，只有测试拿它当尺子。

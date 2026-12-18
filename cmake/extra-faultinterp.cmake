@@ -3,14 +3,14 @@
 
 # 断层解释域模型（数据层）
 # tst_faultset 已并入 #980 第十三批 tst_domain_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_domain PRIVATE
+target_sources(paleo_domain_obj PRIVATE
   src/domain/faultset.cpp)
 
 # FaultSet 工程持久化（metadata，project.sqlite fault_set 表）。
 # 依赖补充：FaultSet 值类型在 paleo_domain（store→domain 无环：domain 是叶子）。
-target_sources(paleo_store PRIVATE
+target_sources(paleo_store_obj PRIVATE
   src/metadata/faultsetstore.cpp)
-target_link_libraries(paleo_store PUBLIC paleo_domain)
+target_link_libraries(paleo_store_obj PUBLIC paleo_domain)
 
 # 断层解释编排（功能层）：undo 栈 + SelectionContext 联动 + 切割镜像层。
 # 依赖补充：SelectionContext 在 paleo_linkage（DAG 无环：workflow→linkage→services）；

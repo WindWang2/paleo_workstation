@@ -9,6 +9,7 @@
 // AlgorithmSpec；本表不复制参数。
 #pragma once
 
+#include "../domain/paleoexport.h"
 #include "../domain/result.h"
 
 #include <QString>
@@ -72,10 +73,10 @@ struct CommandState {
   bool checkable = false;
 };
 
-QStringList commandTitleAliases(const CommandSpec &spec);
-QString commandKindName(CommandKind kind);
+PALEO_RUNTIME_EXPORT QStringList commandTitleAliases(const CommandSpec &spec);
+PALEO_RUNTIME_EXPORT QString commandKindName(CommandKind kind);
 
-class CommandRegistry {
+class PALEO_RUNTIME_EXPORT CommandRegistry {
 public:
   static QVector<CommandSpec> all();
   // 找不到返回 commandId 为空的条目。

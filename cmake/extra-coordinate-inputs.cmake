@@ -1,5 +1,5 @@
 # QGIS 坐标输入、格式、转换与原生范围控件。
-target_sources(paleo_qgis_map PRIVATE
+target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/coordinateformat.cpp
   src/qgis/crsselector.cpp
   src/qgis/coordinateeditor.cpp

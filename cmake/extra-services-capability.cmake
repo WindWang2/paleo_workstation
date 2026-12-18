@@ -29,9 +29,10 @@ target_link_libraries(paleo_services_projectdata
 
 target_link_libraries(paleo_services INTERFACE paleo_services_projectdata)
 
-add_library(paleo_services_capability STATIC)
+add_library(paleo_services_capability INTERFACE)
+add_library(paleo_services_capability_obj OBJECT)
 
-target_sources(paleo_services_capability PRIVATE
+target_sources(paleo_services_capability_obj PRIVATE
   src/services/wellclustercapabilityspec.cpp
   src/services/petrophyscapabilityspec.cpp
   src/services/curveexpressioncapabilityspec.cpp
@@ -57,7 +58,7 @@ target_sources(paleo_services_capability PRIVATE
   src/services/unitonnxcapabilityspec.cpp
 )
 
-target_sources(paleo_services_capability PRIVATE
+target_sources(paleo_services_capability_obj PRIVATE
   src/services/capabilitydescription.h
   src/services/wellclustercapabilityspec.h
   src/services/petrophyscapabilityspec.h
@@ -77,17 +78,17 @@ target_sources(paleo_services_capability PRIVATE
   src/services/unitonnxcapabilityspec.h
 )
 
-target_include_directories(paleo_services_capability PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_services_capability_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
-target_link_libraries(paleo_services_capability
+target_link_libraries(paleo_services_capability_obj
   PUBLIC
-    paleo_services_core
-    paleo_algorithms_qgs
-    paleo_services_pythonanalysis
-    paleo_services_pythonruntime
+    paleo_services_core_obj
+    paleo_algorithms_qgs_obj
+    paleo_services_pythonanalysis_obj
+    paleo_services_pythonruntime_obj
     paleo_domain
-    paleo_store
-    paleo_io
+    paleo_store_obj
+    paleo_io_obj
     Qt6::Core
 )
 

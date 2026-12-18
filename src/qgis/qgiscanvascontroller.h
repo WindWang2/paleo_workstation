@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -18,7 +19,7 @@ class QWidget;
 
 // P0 spine service — owns the QgsMapCanvas and map-tool lifecycle.
 // Esc deactivates current tool (§42.15); re-entrancy guard on selection broadcasts (§41.3).
-class QgisCanvasController : public QObject
+class PALEO_DATA_GIS_EXPORT QgisCanvasController : public QObject
 {
   Q_OBJECT
   public:

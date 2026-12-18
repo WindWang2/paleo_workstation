@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QObject>
 #include <QString>
@@ -14,7 +15,7 @@ class QgsProject;
 
 // qgis/ — QgisStyleService applies named styles to layers.
 // Style refs resolve to .qml files under vendor share or project styles/ dir.
-class QgisStyleService : public QObject
+class PALEO_DATA_GIS_EXPORT QgisStyleService : public QObject
 {
   Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QHash>
 #include <QObject>
@@ -44,7 +45,7 @@ struct PreviewIdentifyResult
   bool rasterValid = false;
 };
 
-class PreviewIdentifyCore : public QObject
+class PALEO_DATA_GIS_EXPORT PreviewIdentifyCore : public QObject
 {
     Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QString>
 
@@ -20,7 +21,7 @@ class ShortcutRegistry;
 // 非模态，单例由 HelpSurface 持有。视觉按 DESIGN.md token（提案见 ledger）：
 // 16px 外边距 / 8px 间距、正文 9pt、按键列 JetBrains Mono、分组行加粗、
 // 次级说明 text-muted；无自绘、无装饰色。
-class ShortcutSheetDialog : public QDialog
+class PALEO_UI_KIT_EXPORT ShortcutSheetDialog : public QDialog
 {
   Q_OBJECT
 public:

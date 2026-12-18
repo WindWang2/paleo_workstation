@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -15,7 +16,7 @@ class QgsVectorLayer;
 //   · 反向定位闪烁：剖面点名 → well 层 fid 解析 → flashFeatureIds。
 // 不解析井数据（坐标来自视图层的 wellsection::Well），不做选中联动
 //（WellMapLink 的职责），只画/闪。
-class WellSectionMapBand : public QObject
+class PALEO_DATA_GIS_EXPORT WellSectionMapBand : public QObject
 {
   Q_OBJECT
 public:

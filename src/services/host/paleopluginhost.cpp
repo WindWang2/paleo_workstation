@@ -35,6 +35,11 @@ void reportHostIssue(ErrorHub *hub, ErrorHub::Level level, const QString &title,
 
 } // namespace
 
+PaleoPluginHost::PaleoPluginHost() = default;
+PaleoPluginHost::~PaleoPluginHost() = default;
+PaleoPluginHost::PaleoPluginHost(PaleoPluginHost &&) noexcept = default;
+PaleoPluginHost &PaleoPluginHost::operator=(PaleoPluginHost &&) noexcept = default;
+
 QStringList PaleoPluginHost::defaultPluginSearchDirs(const QString &appDir) {
   QStringList dirs;
   auto appendUnique = [&dirs](const QString &raw) {

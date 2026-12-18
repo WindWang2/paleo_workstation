@@ -3,7 +3,7 @@
 # 禁止直接改根 CMakeLists 的模块源列表）。
 
 # gridsolver/rasteralgebra/surfacevolumes 已并入 #980 第十六批 tst_surface_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/gridsolver.cpp       # 最小曲率/连续曲率张力样条网格化核 + 守卫 + CV
   src/algorithms/rasteralgebra.cpp    # 栅格代数核（NaN 传播/零除→null 语义）
   src/algorithms/surfacevolumes.cpp   # 面间体积/基准面上方体积量算核

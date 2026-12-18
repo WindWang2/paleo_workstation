@@ -5,10 +5,10 @@
 # scripts/new_module.sh。
 
 # tst_evolution_kernel 已并入 #980 第二十批 tst_analysis_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/evolution/compare.cpp)
 
-target_sources(paleo_io PRIVATE
+target_sources(paleo_io_obj PRIVATE
   src/io/faciescoveragereader.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 # P4c：源已迁出 paleo_ui

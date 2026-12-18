@@ -1,6 +1,8 @@
 // 层：视图
 #pragma once
 
+#include "domain/paleoexport.h"
+
 #include <QHash>
 #include <QMap>
 #include <QPointer>
@@ -13,7 +15,7 @@ namespace paleo::host {
 
 // Declarative hook table backing PaleoMainWindow project reset, unsaved guards,
 // read-only notifications, undo scopes, and peer UI bridge lookup.
-class ShellHookRegistry {
+class PALEO_UI_KIT_EXPORT ShellHookRegistry {
 public:
   int addProjectResetHook(std::function<void()> hook);
   int addUnsavedGuard(std::function<bool()> guard);

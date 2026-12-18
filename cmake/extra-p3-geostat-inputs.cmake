@@ -6,10 +6,10 @@
 #  - 测试：隔断行为回归（tst_geostat_barrier_partition）、协变量采样跨 CRS
 #   一致性（tst_geostat_covariate_sampling）。
 
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/singlefactor/sgsbarrier.cpp)
 
-target_sources(paleo_qgis_map PRIVATE
+target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/geostatcovariatesampler.cpp)
 
 # tst_geostat_barrier_partition 已并入 #980 第六批 tst_geostat_algorithms_batch

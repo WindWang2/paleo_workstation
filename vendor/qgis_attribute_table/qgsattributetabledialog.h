@@ -17,6 +17,7 @@
 #ifndef QGSATTRIBUTETABLEDIALOG_H_
 #define QGSATTRIBUTETABLEDIALOG_H_
 
+#include "domain/paleoexport.h"
 #include "ui_qgsattributetabledialog.h"
 
 #include <ctime>
@@ -39,7 +40,7 @@ struct QgsStoredExpression;
 class PaleoAttributeTableHost;
 template<class T> class QgsSettingsEntryEnumFlag;
 
-class QgsAttributeTableDialog : public QDialog, private Ui::QgsAttributeTableDialog, private QgsExpressionContextGenerator
+class PALEO_DATA_GIS_EXPORT QgsAttributeTableDialog : public QDialog, private Ui::QgsAttributeTableDialog, private QgsExpressionContextGenerator
 {
     Q_OBJECT
 

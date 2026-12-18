@@ -10,9 +10,10 @@
 #   ② src/ai/remotepredictrouter.{h,cpp} —— 传输改为异步信号链（零 QEventLoop）。
 #   ③ src/ai/chat/* —— 对话域模型 / 会话持久化 / LLM 客户端 / 领域工具表。
 #   ④ src/ui/ai/* + src/workflow/aichatcontroller.* —— 助手 dock 与其编排。
-add_library(paleo_services_toolresults STATIC src/services/toolresultprotocol.cpp)
-target_link_libraries(paleo_services_toolresults PUBLIC Qt6::Core)
-target_include_directories(paleo_services_toolresults PUBLIC ${CMAKE_SOURCE_DIR}/src)
+add_library(paleo_services_toolresults INTERFACE)
+add_library(paleo_services_toolresults_obj OBJECT src/services/toolresultprotocol.cpp)
+target_link_libraries(paleo_services_toolresults_obj PUBLIC Qt6::Core)
+target_include_directories(paleo_services_toolresults_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_services INTERFACE paleo_services_toolresults)
 add_library(paleo_workflow_results STATIC
   src/workflow/chatresultstore.cpp src/workflow/chatresultstore_pages.cpp)
@@ -35,7 +36,8 @@ if(PALEO_HAVE_ORT)
 endif()
 target_include_directories(paleo_ai PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ai PUBLIC Qt6::Network paleo_services_toolresults paleo_services_hostcontext)
-add_library(paleo_services_query STATIC
+add_library(paleo_services_query INTERFACE)
+add_library(paleo_services_query_obj OBJECT
   src/services/artifactversioncapability.cpp
   src/services/querywellprojection.cpp
   src/services/projectquerycapability.cpp
@@ -43,7 +45,7 @@ add_library(paleo_services_query STATIC
   src/services/projectquery_wells.cpp
   src/services/projectquery_lineage.cpp
 )
-target_link_libraries(paleo_services_query PUBLIC paleo_store Paleo::paleo_data_service Qt6::Core Qt6::Sql)
+target_link_libraries(paleo_services_query_obj PUBLIC paleo_store_obj Paleo::paleo_data_service Qt6::Core Qt6::Sql)
 target_link_libraries(paleo_services INTERFACE paleo_services_query)
 
 # 编排面（功能层）：会话 + 客户端 + 工具分发/执行回路的对外那一层。
@@ -55,7 +57,7 @@ add_library(paleo_app_agentproviders STATIC src/app/agentproviderwiring.cpp)
 target_include_directories(paleo_app_agentproviders PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_app_agentproviders PUBLIC paleo_workflow_aichat paleo_workflow_project paleo_services_core Paleo::paleo_data_service)
 target_link_libraries(paleo_app PUBLIC paleo_app_agentproviders)
-target_sources(paleo_services_core PRIVATE src/services/trackinginput.cpp)
+target_sources(paleo_services_core_obj PRIVATE src/services/trackinginput.cpp)
 add_library(paleo_workflow_tile STATIC src/workflow/tileoperation.cpp src/workflow/tileoperation_compute.cpp)
 target_include_directories(paleo_workflow_tile PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_workflow_tile PUBLIC paleo_services_capability paleo_services_runtime paleo_algorithms)

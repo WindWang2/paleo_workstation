@@ -8,7 +8,7 @@ target_sources(paleo_workflow_capability PRIVATE
 
 # tst_commandregistry（登记表自检）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_capability_host LIBS paleo_app paleo_workflow Paleo::paleo_data_service)
-target_sources(paleo_qgis_map PRIVATE
+target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/commandlocatorfilter.cpp       # QGIS 封装：Ctrl+K 命令搜索过滤器（禁用带原因）
 )
 target_sources(paleo_ui_shell PRIVATE

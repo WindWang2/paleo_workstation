@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <memory>
@@ -7,7 +8,7 @@ class QgsMapCanvas;
 class QgsRubberBand;
 class QgsPointXY;
 // GUI-thread canvas coordination: extent/CRS and cursor, with reentry guards.
-class MapCanvasLink : public QObject {
+class PALEO_DATA_GIS_EXPORT MapCanvasLink : public QObject {
   Q_OBJECT
 public:
   MapCanvasLink(QgsMapCanvas *main, QgsMapCanvas *reference,

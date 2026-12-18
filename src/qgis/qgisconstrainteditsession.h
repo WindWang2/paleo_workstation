@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QVector>
@@ -15,7 +16,7 @@ class QTemporaryDir;
 
 // 原生 edit command 边界 → store 原子快照；undo/redo 走同一路径。
 // 保存结束 buffer，取消恢复起始快照。身份/层位在会话中不可改。
-class QgisConstraintEditSession : public QObject
+class PALEO_DATA_GIS_EXPORT QgisConstraintEditSession : public QObject
 {
   Q_OBJECT
   public:

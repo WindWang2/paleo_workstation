@@ -1,7 +1,7 @@
 # 并行方向挂点：codex/paleo-l1-agent-synthetic-trace-atoms-20261130（L1 受管井曲线合成地震记录原子）
 # well.synthetic_trace @ 1（工具 paleo.synthetic_trace）与只读工具
 # paleo.synthetic_inputs / paleo.synthetic_trace_read。专属实现与测试在此登记。
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/synthetictrace.cpp)
 # P4c：源已迁出 paleo_services
 # P3h：ops 源已迁 paleo_workflow_ops

@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QElapsedTimer>
 #include <QHash>
@@ -42,7 +43,7 @@ QString area( double squareMeters );
 
 // ---------------------------------------------------------------- measure --
 // 折线/多边形量测：左键加点、移动实时读数、双击结束、右键/Esc 清除。
-class PreviewMeasureTool : public QgsMapTool
+class PALEO_DATA_GIS_EXPORT PreviewMeasureTool : public QgsMapTool
 {
     Q_OBJECT
   public:
@@ -93,7 +94,7 @@ class PreviewMeasureTool : public QgsMapTool
 
 // --------------------------------------------------------------- identify --
 // 点选 + 框选 identify：按下记录起点，拖动 >5px 成矩形框，否则按点查。
-class PreviewIdentifyTool : public QgsMapTool
+class PALEO_DATA_GIS_EXPORT PreviewIdentifyTool : public QgsMapTool
 {
     Q_OBJECT
   public:
@@ -125,7 +126,7 @@ class PreviewIdentifyTool : public QgsMapTool
 // ---------------------------------------------------------------- profile --
 // 剖面线：按下锚点 → 拖动预览 → 松开成线（累计多条，D5.4 并列对比）；
 // 右键/Esc 清空全部剖面线。
-class PreviewProfileTool : public QgsMapTool
+class PALEO_DATA_GIS_EXPORT PreviewProfileTool : public QgsMapTool
 {
     Q_OBJECT
   public:
@@ -162,7 +163,7 @@ class PreviewProfileTool : public QgsMapTool
 };
 
 // --------------------------------------------------------------- registry --
-class PreviewMapToolManager : public QObject
+class PALEO_DATA_GIS_EXPORT PreviewMapToolManager : public QObject
 {
     Q_OBJECT
   public:

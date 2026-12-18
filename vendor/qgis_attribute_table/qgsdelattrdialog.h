@@ -18,6 +18,7 @@
 #ifndef QGSDELATTRDIALOG_H
 #define QGSDELATTRDIALOG_H
 
+#include "domain/paleoexport.h"
 #include "ui_qgsdelattrdialogbase.h"
 
 #include <list>
@@ -28,7 +29,7 @@
 
 class QgsVectorLayer;
 
-class QgsDelAttrDialog : public QDialog, private Ui::QgsDelAttrDialogBase
+class PALEO_DATA_GIS_EXPORT QgsDelAttrDialog : public QDialog, private Ui::QgsDelAttrDialogBase
 {
     Q_OBJECT
   public:

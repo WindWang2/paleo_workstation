@@ -1,7 +1,7 @@
 # goal/wellsection — 连井剖面（well correlation）：domain 数据核 + workflow
 # 取数编排 + ui 图件面板/壳层装配。
 # tst_wellsection 已并入 #980 第十二批 tst_domain_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_domain PRIVATE src/domain/wellsection.cpp)
+target_sources(paleo_domain_obj PRIVATE src/domain/wellsection.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # #977：PreviewDocService 注入构造（视图不持可写 catalog；file-budget 小 TU）。
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
@@ -9,10 +9,10 @@ target_sources(paleo_domain PRIVATE src/domain/wellsection.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # 方向 69 第二解释源：岩屑录井（cuttings）表读取面（先例 extra-sf-kriging.cmake）。
 # #1027：纯表格式解析，编入可独立链接的 paleo_io_parse。
-target_sources(paleo_io_parse PRIVATE src/io/cuttingsdoc.h src/io/cuttingsdoc.cpp)
-target_sources(paleo_store PRIVATE src/metadata/wellsectionstore.cpp)
-target_sources(paleo_qgis_map PRIVATE src/qgis/wellsectionmapband.cpp)
-target_link_libraries(paleo_store PUBLIC paleo_domain)
+target_sources(paleo_io_parse_obj PRIVATE src/io/cuttingsdoc.h src/io/cuttingsdoc.cpp)
+target_sources(paleo_store_obj PRIVATE src/metadata/wellsectionstore.cpp)
+target_sources(paleo_qgis_map_obj PRIVATE src/qgis/wellsectionmapband.cpp)
+target_link_libraries(paleo_store_obj PUBLIC paleo_domain)
 # 方向 98 ⑤：wellsectionscene 按域分 TU（columns/images/seismicgap/faults，
 # 共享 internal.h——零改动拆分）。
 # E8-1：wellsectionstyle/scene*/panel*/dialogs/fencewidget → paleo_ui_wellsection

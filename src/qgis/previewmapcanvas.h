@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QHash>
 #include <QElapsedTimer>
@@ -43,7 +44,7 @@ class PaleoCoordinateToolsDialog;
 //   · 视图历史栈——back/forward 双栈去重（D3.3）；
 //   · 渐进渲染——renderSnapshot() 低分辨率整图先行 + showPreviewOverlay()
 //     缓存图立即上屏、renderCompleted 后让位真渲（D6.1/D6.2）。
-class PreviewMapCanvas : public QWidget
+class PALEO_DATA_GIS_EXPORT PreviewMapCanvas : public QWidget
 {
     Q_OBJECT
   public:

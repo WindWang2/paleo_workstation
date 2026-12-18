@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 
@@ -16,7 +17,7 @@ class ScriptProcessScope;
 // 强制回收（Unix 进程组整杀，scriptrunner 同一口径），不留孤儿进程。
 // 会话代次（m_generation）隔离新旧会话：旧 timer/进程信号/释放动作不命中
 // 停止后重新 start 的新会话。
-class PythonReplSession : public QObject
+class PALEO_RUNTIME_EXPORT PythonReplSession : public QObject
 {
   Q_OBJECT
   public:

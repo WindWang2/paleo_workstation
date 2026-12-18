@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -22,7 +23,7 @@ class QgsRectangle;
 // 不回落图层原始范围；零宽点目标给适度缓冲；不改 renderer/可见性/层序。
 // 井坐标的源域是工程网格局部米（与 zoomToPoint 同源），转换走工程
 // transform context（projectmapreference 基线助手）。
-class AgentMapNavigation : public QObject, public paleo::agent::navigation::MapAccess
+class PALEO_DATA_GIS_EXPORT AgentMapNavigation : public QObject, public paleo::agent::navigation::MapAccess
 {
   Q_OBJECT
 public:

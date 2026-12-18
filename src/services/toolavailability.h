@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QHash>
@@ -9,7 +10,7 @@ class PaleoProjectStore;
 // §35 + eng review — tool gating with per-layer busy map.
 // Global gate (e.g. "no project open") AND per-layer gate (task/edit in progress).
 // Every denial carries a tr()'d reason string shown in tooltip (§42.13).
-class ToolAvailabilityService : public QObject
+class PALEO_RUNTIME_EXPORT ToolAvailabilityService : public QObject
 {
   Q_OBJECT
   public:

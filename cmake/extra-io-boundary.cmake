@@ -10,12 +10,12 @@
 #   wellfileread.h       —— 工程内井表读门面对外头（实现原已登记在
 #                           extra-data-service.cmake）。
 
-target_sources(paleo_io_parse PRIVATE
+target_sources(paleo_io_parse_obj PRIVATE
   src/io/largeallocationaudit.h
   src/io/largeallocationaudit.cpp
 )
 
-target_sources(paleo_io PRIVATE
+target_sources(paleo_io_obj PRIVATE
   src/io/projectwelllogread.h
   src/io/projectwelllogread.cpp
   src/io/wellfileread.h

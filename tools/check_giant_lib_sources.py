@@ -47,7 +47,7 @@ def current_giant_sources(root: Path) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     modules = inventory.get("modules", {})
     for target in GIANT_TARGETS:
-        entry = modules.get(target)
+        entry = modules.get(target) or modules.get(f"{target}_obj")
         if entry is None:
             raise RuntimeError(f"扫描结果缺少巨库 target：{target}")
         out[target] = list(entry.get("sources", []))

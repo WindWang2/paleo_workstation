@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -32,7 +33,7 @@ class QgsVectorLayer;
 // 跨层拓扑（同 CRS 相邻编辑层）：setLayers 登记参与层；查询 includeOthers
 // 时遍历全部参与层索引。参与层须与 scope 层同 CRS 且可写——由登记面把关，
 // 本类查询前再做一次 CRS 防御跳过，不做坐标事后折算。
-class QgisTopologicalIndex : public QObject
+class PALEO_DATA_GIS_EXPORT QgisTopologicalIndex : public QObject
 {
     Q_OBJECT
   public:

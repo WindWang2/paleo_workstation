@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -39,7 +40,7 @@ class QgisProjectService;
 // 归位用 clone+insert+remove（与 LayerTreePanel::moveCurrentNode 同套
 // QGIS 内部搬移语义）——勾选态/自定义属性/图层引用全保留，不会因重排
 // 丢显示信息。
-class QgisLayerOrganizer : public QObject
+class PALEO_DATA_GIS_EXPORT QgisLayerOrganizer : public QObject
 {
     Q_OBJECT
   public:

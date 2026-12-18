@@ -1,6 +1,7 @@
 // 层：数据
 // io 角色：解析
 #pragma once
+#include "domain/paleoexport.h"
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -18,7 +19,7 @@
 // LasHeaderInfo/LasCurve/LasDoc 同在 lasdoc.h——解析入口与契约类型分离，
 // 见 lasdoc.h 头注释）。
 
-class LasParser
+class PALEO_CORE_SDK_EXPORT LasParser
 {
   public:
     // Reads `path`. On success returns true with curveNames + curves filled;

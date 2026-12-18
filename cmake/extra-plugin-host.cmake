@@ -1,7 +1,8 @@
 # Phase 1C: Host / Feature-Plugin interface seam (IPaleoAppContext, IPaleoShellHost, IPaleoFeaturePlugin).
 # Contracts stay free of QGIS/concrete shell types so runtime plugins can link only core SDK layers.
 
-add_library(paleo_services_host STATIC
+add_library(paleo_services_host INTERFACE)
+add_library(paleo_services_host_obj OBJECT
   src/services/host/ipaleoappcontext.h
   src/services/host/ipaleofeatureplugin.h
   src/services/host/ilocalonnxbackend.h
@@ -10,17 +11,18 @@ add_library(paleo_services_host STATIC
   src/services/host/paleopluginhost.h
   src/services/host/paleopluginhost.cpp
 )
-target_include_directories(paleo_services_host PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_services_host PUBLIC paleo_domain paleo_services_runtime Qt6::Core)
+target_include_directories(paleo_services_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_services_host_obj PUBLIC paleo_domain paleo_services_runtime_obj Qt6::Core)
 target_link_libraries(paleo_services INTERFACE paleo_services_host)
 
-add_library(paleo_ui_host STATIC
+add_library(paleo_ui_host INTERFACE)
+add_library(paleo_ui_host_obj OBJECT
   src/ui/host/ipaleoshellhost.h
   src/ui/host/shellhookregistry.h
   src/ui/host/shellhookregistry.cpp
 )
-target_include_directories(paleo_ui_host PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_host PUBLIC paleo_services_host paleo_services_capability paleo_services_runtime paleo_domain Qt6::Widgets)
+target_include_directories(paleo_ui_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_host_obj PUBLIC paleo_services_host paleo_services_capability paleo_services_runtime paleo_domain Qt6::Widgets)
 target_link_libraries(paleo_ui_shell PUBLIC paleo_ui_host)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_host)
 
@@ -90,3 +92,19 @@ if(PALEO_LOCKED_ORT)
 else()
   target_compile_definitions(tst_plugin_loader PRIVATE PALEO_HAVE_ORT=0)
 endif()
+
+paleo_add_feature_plugin(tst_singleton_probe_plugin
+  OUTPUT_DIR "${PALEO_TEST_PLUGIN_OUTPUT_DIR}"
+  SOURCES tests/plugins/tst_singleton_probe_plugin.cpp
+  LINK_PRIVATE paleo_core_sdk paleo_runtime paleo_data_gis paleo_ui_kit
+)
+
+add_paleo_test(tst_core_dll_singletons
+  MODULE services
+  LIBS paleo_core_sdk paleo_runtime paleo_data_gis paleo_ui_kit
+  SOURCES tests/services/tst_core_dll_singletons.cpp
+)
+add_dependencies(tst_core_dll_singletons tst_singleton_probe_plugin)
+target_compile_definitions(tst_core_dll_singletons PRIVATE
+  PALEO_TEST_PLUGIN_DIR="${PALEO_TEST_PLUGIN_OUTPUT_DIR}"
+)

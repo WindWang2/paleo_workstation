@@ -8,21 +8,22 @@
 #   nm -C libpaleo_ui_icons.a | rg 'PaleoIcons::'
 #   python tools/check_module_sources.py --check
 
-add_library(paleo_ui_icons STATIC)
+add_library(paleo_ui_icons INTERFACE)
+add_library(paleo_ui_icons_obj OBJECT)
 
-target_sources(paleo_ui_icons PRIVATE
+target_sources(paleo_ui_icons_obj PRIVATE
   src/ui/paleoicons.cpp
   src/ui/paleoicons.h
 )
 
-target_include_directories(paleo_ui_icons PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_ui_icons_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # Theme token + QGIS GUI（QgsApplication::getThemeIcon）；不回链 paleo_ui。
 # paleo_ui_deps 只挂 qgis_gui 库路径，不含头文件；头在 paleo_qgis_core_deps。
 # paleo_qgis_iface = core_deps + ui_deps，一次拿齐 include + GUI/Qt。
-target_link_libraries(paleo_ui_icons
+target_link_libraries(paleo_ui_icons_obj
   PUBLIC
-    paleo_ui_theme
+    paleo_ui_theme_obj
     paleo_qgis_iface
 )
 

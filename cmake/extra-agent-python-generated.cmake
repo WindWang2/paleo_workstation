@@ -1,10 +1,10 @@
 # Generated programs use the same SDK input, task/operation and publication contracts.
-target_sources(paleo_services_pythonanalysis PRIVATE src/services/pythonoutputjson.cpp
+target_sources(paleo_services_pythonanalysis_obj PRIVATE src/services/pythonoutputjson.cpp
   src/services/pythongenerated.cpp src/services/pythongeneratedreport.cpp)
-target_sources(paleo_services_pythonanalysis PRIVATE
+target_sources(paleo_services_pythonanalysis_obj PRIVATE
   src/services/pythonnumericoutput.cpp src/services/pythonnumericoutput_csv.cpp)
-target_sources(paleo_services_pythonruntime PRIVATE src/services/pythonsandboxprovider.cpp)
-target_sources(paleo_services_core PRIVATE )
+target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythonsandboxprovider.cpp)
+target_sources(paleo_services_core_obj PRIVATE )
 # P3g：python workflow 源已迁 paleo_workflow_python
 # tst_pythonsandboxreadiness 已并入 extra-agent-python.cmake 的 #980 第四十二批 runner。
 # #980 第四十一批：5 个 Python generated/output services QTest 共享一个 runner；

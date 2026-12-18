@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <functional>
 #include <QObject>
 #include "metadata/localgridcrs.h"
@@ -42,7 +43,7 @@ class CatalogStore;
 #include "datacatalog_types.h"
 
 
-class DataCatalog : public QObject
+class PALEO_RUNTIME_EXPORT DataCatalog : public QObject
 {
   Q_OBJECT
   public:

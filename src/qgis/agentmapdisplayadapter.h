@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -50,7 +51,7 @@ public:
 
 } // namespace paleo::agent::mapdisplay
 
-class AgentMapDisplayAdapter : public QObject, public paleo::agent::mapdisplay::Access {
+class PALEO_DATA_GIS_EXPORT AgentMapDisplayAdapter : public QObject, public paleo::agent::mapdisplay::Access {
   Q_OBJECT
 public:
   // projectSvc/layerSvc 为裸非拥有指针：组装根中三者同为 AppContext 子对

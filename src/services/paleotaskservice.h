@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QElapsedTimer>
 #include <QObject>
 #include <QSet>
@@ -25,7 +26,7 @@ class PaleoTaskService;
 // 返回非空 → Failed；否则 Succeeded。worker 内报进度用 reportBytes/
 // reportDetail（内部经 QueuedConnection 回主线程，任意线程可直接调），节流
 // 要求 ≤20Hz——每 ~50ms 或每若干 MB 报一次，别逐字节发。
-class PaleoTask : public QObject
+class PALEO_RUNTIME_EXPORT PaleoTask : public QObject
 {
   Q_OBJECT
 public:
@@ -148,7 +149,7 @@ private:
   std::deque<QPair<qint64, qint64>> m_etaSamples; // (elapsedMs, bytesDone)
 };
 
-class PaleoTaskService : public QObject
+class PALEO_RUNTIME_EXPORT PaleoTaskService : public QObject
 {
   Q_OBJECT
 public:

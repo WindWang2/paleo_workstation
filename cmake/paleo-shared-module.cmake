@@ -1,14 +1,21 @@
 # Shared-core DLL & dynamically loaded feature-plugin CMake helpers (Phases 2-4).
 
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
 set(PALEO_RUNTIME_BIN_DIR "${CMAKE_BINARY_DIR}/bin")
 set(PALEO_PLUGIN_OUTPUT_DIR "${CMAKE_BINARY_DIR}/plugins")
 set(PALEO_TEST_PLUGIN_OUTPUT_DIR "${CMAKE_BINARY_DIR}/test-plugins")
+
+if(NOT WIN32)
+  list(APPEND CMAKE_BUILD_RPATH "${PALEO_RUNTIME_BIN_DIR}")
+endif()
 
 function(paleo_add_core_shared name)
   cmake_parse_arguments(PARSE_ARGV 1 pcs "" "EXPORT_DEFINE" "OBJECT_LIBS;LINK_PUBLIC;LINK_PRIVATE;SOURCES")
   set(_objs "")
   foreach(_obj IN LISTS pcs_OBJECT_LIBS)
     set_target_properties(${_obj} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_compile_definitions(${_obj} PRIVATE PALEO_CORE_SHARED_BUILD=1)
     if(pcs_EXPORT_DEFINE)
       target_compile_definitions(${_obj} PRIVATE ${pcs_EXPORT_DEFINE}=1)
     endif()

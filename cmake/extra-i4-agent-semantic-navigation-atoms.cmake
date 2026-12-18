@@ -4,7 +4,7 @@
 target_sources(paleo_ai PRIVATE
   src/ai/chat/navigationtools.cpp)
 # P3e：capability 源已迁 paleo_workflow_capability
-target_sources(paleo_qgis_map PRIVATE
+target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/agentmapnavigation.cpp)
 target_sources(paleo_ui_shell PRIVATE
   src/ui/paleomainwindow_agent_navigation.cpp)

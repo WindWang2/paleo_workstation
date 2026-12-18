@@ -3,7 +3,7 @@
 # inversion 与 dsp 是既有 algorithms 模块下的子目录，不走 scripts/new_module.sh。
 
 # 六个 inversion 数值核测试已并入 #980 第十四批 tst_inversion_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/dsp/fft.cpp
   src/algorithms/inversion/wavelet.cpp
   src/algorithms/inversion/lowfreq.cpp

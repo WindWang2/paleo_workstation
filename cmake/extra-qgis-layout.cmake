@@ -1,9 +1,10 @@
 # P7：paleo_qgis_layout
 # 只下行依赖 paleo_qgis_map；INTERFACE paleo_qgis 聚合。
 
-add_library(paleo_qgis_layout STATIC)
+add_library(paleo_qgis_layout INTERFACE)
+add_library(paleo_qgis_layout_obj OBJECT)
 
-target_sources(paleo_qgis_layout PRIVATE
+target_sources(paleo_qgis_layout_obj PRIVATE
   src/qgis/qgislayoutservice.cpp
   src/qgis/geologicalmaplayout.cpp
   src/qgis/layoutexport.cpp
@@ -11,7 +12,7 @@ target_sources(paleo_qgis_layout PRIVATE
   src/qgis/mapbooklayout.cpp
 )
 
-target_sources(paleo_qgis_layout PRIVATE
+target_sources(paleo_qgis_layout_obj PRIVATE
   src/qgis/qgislayoutservice.h
   src/qgis/geologicalmaplayout.h
   src/qgis/layoutexport.h
@@ -20,11 +21,11 @@ target_sources(paleo_qgis_layout PRIVATE
   src/qgis/mapbookrender.h
 )
 
-target_include_directories(paleo_qgis_layout PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_qgis_layout_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
-target_link_libraries(paleo_qgis_layout
+target_link_libraries(paleo_qgis_layout_obj
   PUBLIC
-    paleo_qgis_map
+    paleo_qgis_map_obj
     paleo_store
     paleo_io
     Qt6::Core

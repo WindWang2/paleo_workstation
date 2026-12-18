@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <qgsmaptoolcapture.h>
 #include <QPointer>
 #include <functional>
@@ -8,7 +9,7 @@ class QgsRubberBand;
 class QgsVectorLayer;
 class QgsAdvancedDigitizingDockWidget;
 // Native capture supplies snapping, CAD and layer-CRS geometry. No raster math.
-class FaciesPartitionTool final : public QgsMapToolCapture {
+class PALEO_DATA_GIS_EXPORT FaciesPartitionTool final : public QgsMapToolCapture {
   Q_OBJECT
 public:
   enum Operation { Split, Paint };

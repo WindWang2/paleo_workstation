@@ -1,6 +1,6 @@
 # Strict text and comprehensive SpreadsheetML adapters into WellLogRead.
 # #1027：这些是纯格式适配器，编入可独立链接的 paleo_io_parse。
-target_sources(paleo_io_parse PRIVATE
+target_sources(paleo_io_parse_obj PRIVATE
   src/io/welllogtext.h
   src/io/welllogtext_internal.h
   src/io/welllogtext.cpp

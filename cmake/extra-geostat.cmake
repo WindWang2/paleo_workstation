@@ -3,7 +3,7 @@
 # geostat 是既有 algorithms 模块下的子目录（同 faultsurface 口径），
 # 不走 scripts/new_module.sh。
 
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/geostat/variogram.cpp
   src/algorithms/geostat/linsolve.cpp
   src/algorithms/geostat/kriging.cpp

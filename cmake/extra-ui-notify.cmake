@@ -10,9 +10,10 @@
 #   nm -C libpaleo_ui_notify.a | rg 'PaleoNotify::|NotificationCenter::|ToastCard::'
 #   python tools/check_module_sources.py --check
 
-add_library(paleo_ui_notify STATIC)
+add_library(paleo_ui_notify INTERFACE)
+add_library(paleo_ui_notify_obj OBJECT)
 
-target_sources(paleo_ui_notify PRIVATE
+target_sources(paleo_ui_notify_obj PRIVATE
   src/ui/notifications/paleonotify.cpp
   src/ui/notifications/paleonotify.h
   src/ui/notifications/notificationcenter.cpp
@@ -23,19 +24,19 @@ target_sources(paleo_ui_notify PRIVATE
 
 
 # P4b：巨库吸干
-target_sources(paleo_ui_notify PRIVATE
+target_sources(paleo_ui_notify_obj PRIVATE
   src/ui/notifications/errorhistorypanel.cpp
 )
-target_sources(paleo_ui_notify PRIVATE
+target_sources(paleo_ui_notify_obj PRIVATE
   src/ui/notifications/errorhistorypanel.h
 )
-target_include_directories(paleo_ui_notify PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_ui_notify_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # Theme（ToastCard 样式）+ services（ErrorHub）；头文件 windowsizing_internal /
 # uienv_internal 为 inline，无需再挂源。禁止回链 paleo_ui。
-target_link_libraries(paleo_ui_notify
+target_link_libraries(paleo_ui_notify_obj
   PUBLIC
-    paleo_ui_theme
+    paleo_ui_theme_obj
     paleo_services_runtime
     Qt6::Widgets
 )

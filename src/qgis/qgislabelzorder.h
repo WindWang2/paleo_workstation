@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QPointer>
@@ -17,7 +18,7 @@ class QgsProject;
 // 本类把该属性钉到工程内每个图层上（存量图层、layersAdded、readProject
 // 之后），并清掉旧实现写过的 rendering/renderAboveLabels 残留属性。
 // 未打补丁的 QGIS 构建里该属性是无害空值——标注回到原生置顶，优雅降级。
-class QgisLabelZOrder : public QObject
+class PALEO_DATA_GIS_EXPORT QgisLabelZOrder : public QObject
 {
     Q_OBJECT
   public:

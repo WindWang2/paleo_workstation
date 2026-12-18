@@ -342,6 +342,7 @@
     "tst_canvas_tools",
     "tst_cataloghealth",
     "tst_commandregistry",
+    "tst_core_dll_singletons",
     "tst_crashreport",
     "tst_crossplot_perf",
     "tst_crossplot_samples",

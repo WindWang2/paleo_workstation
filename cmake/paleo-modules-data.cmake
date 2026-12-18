@@ -17,7 +17,8 @@ target_link_libraries(paleo_deps INTERFACE paleo_qgis_core_deps ${GDAL_LIB} ${GE
 target_include_directories(paleo_deps INTERFACE ${CMAKE_SOURCE_DIR}/src ${GDAL_INCLUDE_DIR} ${GEOS_INCLUDE_DIR})
 
 # ---- 数据层 ----
-add_library(paleo_domain STATIC
+add_library(paleo_domain INTERFACE)
+add_library(paleo_domain_obj OBJECT
   src/domain/documentsource.cpp
   src/domain/documentrelation.cpp
   src/domain/singlefactorrequest.cpp
@@ -40,7 +41,7 @@ add_library(paleo_domain STATIC
   src/domain/paleoexport.h
   # sgy*.h 已隔离进 paleo_seismic_sbm_facade（INTERFACE），paleo_domain 不再传毒 SBM/SEG-Y。
 )
-target_link_libraries(paleo_domain PUBLIC paleo_deps paleo_glm)
+target_link_libraries(paleo_domain_obj PUBLIC paleo_deps paleo_glm)
 
 # 纯转发头门面：封装指向 vendor/sbm 与 vendor/segyio 的 10 个地震头，
 # 仅由真实消费 SEG-Y 体的模块显式链接（Stage 1A-1）。
@@ -59,7 +60,8 @@ target_sources(paleo_seismic_sbm_facade INTERFACE
 )
 target_link_libraries(paleo_seismic_sbm_facade INTERFACE paleo_domain paleo_sbm paleo_segyio)
 
-add_library(paleo_algorithms STATIC
+add_library(paleo_algorithms INTERFACE)
+add_library(paleo_algorithms_obj OBJECT
   # P6：Qgs 适配 → paleo_algorithms_qgs
   src/algorithms/faciessliver.cpp                   # A11：小图斑吸收（并查集 + 小顶堆，可取消）
   src/algorithms/seismicattr.cpp
@@ -85,10 +87,11 @@ add_library(paleo_algorithms STATIC
   src/algorithms/singlefactor/contourlevels.cpp      # 上游等值线级别助手（_nice_number 等）
   src/algorithms/wellsiting/wellsiting.cpp           # 方向34：井网覆盖诊断/候选/评估纯核
 )
-target_link_libraries(paleo_algorithms PUBLIC paleo_deps paleo_domain)
+target_link_libraries(paleo_algorithms_obj PUBLIC paleo_deps paleo_domain_obj)
 
 # catalog + metadata 同库（互依环）
-add_library(paleo_store STATIC
+add_library(paleo_store INTERFACE)
+add_library(paleo_store_obj OBJECT
   src/catalog/datacatalog_projection.cpp
   src/catalog/datacatalog_publications.cpp
   src/catalog/publicationreceipt.cpp
@@ -127,10 +130,11 @@ add_library(paleo_store STATIC
   src/metadata/projectlock.cpp                      # 两实例同开一工程写互斥（QLockFile）
   src/metadata/processprobe.cpp                     # 方向81：锁持有者 pid 存活探测 + 同机判据（Qt 陈旧锁回收兜底）
 )
-target_link_libraries(paleo_store PUBLIC paleo_deps paleo_domain)
+target_link_libraries(paleo_store_obj PUBLIC paleo_deps paleo_domain)
 
 # ---- QGIS 封装层 ----
-add_library(paleo_qgis_map STATIC
+add_library(paleo_qgis_map INTERFACE)
+add_library(paleo_qgis_map_obj OBJECT
   # P7：map/core；edit/layout 见 extra-qgis-*.cmake
   src/qgis/paleomapfacies.cpp
   src/qgis/provisionalvector.cpp
@@ -163,6 +167,8 @@ add_library(paleo_qgis_map STATIC
   src/qgis/mappingfeatureidentity.h
   src/qgis/qgislayerservice_presentation.cpp
   src/qgis/qgiscanvascontroller.cpp
+  src/qgis/qgsheadlesstestfixture.cpp
+  src/qgis/qgsheadlesstestfixture.h
   src/qgis/qgisprocessingservice.cpp
   src/qgis/qgisstyleservice.cpp
   src/qgis/seismicclusterstyle.cpp
@@ -197,20 +203,21 @@ add_library(paleo_qgis_map STATIC
   src/qgis/qgisdeferreddelete.h
   src/qgis/referenceview.h
 )
-target_link_libraries(paleo_qgis_map PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_algorithms_qgs paleo_io paleo_services_runtime)
+target_link_libraries(paleo_qgis_map_obj PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_algorithms_qgs paleo_io paleo_services_runtime)
 
 # P7：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_qgis INTERFACE)
 target_link_libraries(paleo_qgis INTERFACE paleo_qgis_map) # #483 qgislayerservice→ErrorHub
 if(WIN32)
   # #872 看门狗：EnumProcessModules/GetModuleInformation（PSAPI_VERSION=1 时不在 kernel32）。
-  target_link_libraries(paleo_qgis_map PRIVATE psapi)
+  target_link_libraries(paleo_qgis_map_obj PRIVATE psapi)
 endif()
 
 # QGIS 4.2.2 original attribute table dialog, embedded with a small app host.
 # App-only source is vendored because libqgis_app requires a QgisApp singleton.
 # Core5Compat 已在 cmake/paleo-dependencies.cmake 顶部 find_package(Qt6 REQUIRED ...) 里一并 REQUIRED，此处不再重复探测。
-add_library(paleo_qgis_attribute_table STATIC
+add_library(paleo_qgis_attribute_table INTERFACE)
+add_library(paleo_qgis_attribute_table_obj OBJECT
   vendor/qgis_attribute_table/qgsattributetabledialog.cpp
   vendor/qgis_attribute_table/qgsattributetabledialog.h
   vendor/qgis_attribute_table/qgsclipboard.cpp
@@ -219,16 +226,18 @@ add_library(paleo_qgis_attribute_table STATIC
   vendor/qgis_attribute_table/qgsdelattrdialog.h
   src/qgis/nativeattributetablehost.cpp
   src/qgis/nativeattributetablehost.h)
-target_include_directories(paleo_qgis_attribute_table PUBLIC
+target_include_directories(paleo_qgis_attribute_table_obj PUBLIC
   ${CMAKE_SOURCE_DIR}/vendor/qgis_attribute_table
-  ${CMAKE_SOURCE_DIR}/src/qgis)
-target_link_libraries(paleo_qgis_attribute_table PUBLIC paleo_qgis_map paleo_qgis_edit Qt6::Core5Compat)
+  ${CMAKE_SOURCE_DIR}/src/qgis
+  ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_qgis_attribute_table_obj PUBLIC paleo_qgis_map_obj paleo_qgis_edit_obj Qt6::Core5Compat)
 
 # #1027：纯格式解析/字节读写子库。这里不放 catalog/metadata 持久化、
 # DataImportService 编排、缓存索引或 areamodel；那些消费者继续留在 paleo_io，
 # 由 paleo_io PUBLIC 依赖本子库。历史核心源随 target 定义保留在本文件；
 # 并行方向挂点文件仍登记在对应 extra-*.cmake。
-add_library(paleo_io_parse STATIC
+add_library(paleo_io_parse INTERFACE)
+add_library(paleo_io_parse_obj OBJECT
   src/io/boundedread.h
   src/io/dlisparser.h
   src/io/dlisparser.cpp
@@ -251,11 +260,12 @@ add_library(paleo_io_parse STATIC
   src/io/sattrio.cpp                                # #1027 批3：SATR/SATV 属性容器读写（纯字节格式）
   src/io/geojsonaffine.cpp                          # #1027 批3：GeoJSON 仿射变换读写（纯 Qt）
 )
-target_include_directories(paleo_io_parse PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_io_parse PUBLIC paleo_qt_core paleo_domain PRIVATE ZLIB::ZLIB)
-target_compile_definitions(paleo_io_parse PRIVATE PALEO_HAVE_ZLIB=1)
+target_include_directories(paleo_io_parse_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_io_parse_obj PUBLIC paleo_qt_core paleo_domain_obj PRIVATE ZLIB::ZLIB)
+target_compile_definitions(paleo_io_parse_obj PRIVATE PALEO_HAVE_ZLIB=1)
 
-add_library(paleo_io STATIC
+add_library(paleo_io INTERFACE)
+add_library(paleo_io_obj OBJECT
   src/io/projectcopy.cpp
   src/io/projectcopylayers.cpp
   src/io/areamodelpublication.cpp
@@ -276,17 +286,20 @@ add_library(paleo_io STATIC
   src/io/ingestplan.cpp                             # C 包：纯 plan + 幂等执行器
   src/io/paleomapfiles.cpp                          # 古地理图文件族发现/复制（自 services 下沉，削 io⇄services 环）
 )
-target_link_libraries(paleo_io PUBLIC paleo_deps paleo_domain paleo_seismic_sbm_facade paleo_store paleo_algorithms paleo_io_parse) # #984：attrgridout/horizonbinner/faciescoveragereader 显式声明 algorithms 依赖
+target_link_libraries(paleo_io_obj PUBLIC paleo_deps paleo_domain paleo_seismic_sbm_facade paleo_store_obj paleo_algorithms paleo_io_parse) # #984：attrgridout/horizonbinner/faciescoveragereader 显式声明 algorithms 依赖
 
-add_library(paleo_services_hostcontext STATIC src/services/hostcallcontext.cpp)
-target_include_directories(paleo_services_hostcontext PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_services_hostcontext PUBLIC Qt6::Core)
+add_library(paleo_services_hostcontext INTERFACE)
+add_library(paleo_services_hostcontext_obj OBJECT src/services/hostcallcontext.cpp)
+target_include_directories(paleo_services_hostcontext_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_services_hostcontext_obj PUBLIC Qt6::Core)
 
-add_library(paleo_services_artifactreader STATIC src/services/authenticatedartifactreader.cpp)
-target_include_directories(paleo_services_artifactreader PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_services_artifactreader PUBLIC Qt6::Core)
+add_library(paleo_services_artifactreader INTERFACE)
+add_library(paleo_services_artifactreader_obj OBJECT src/services/authenticatedartifactreader.cpp)
+target_include_directories(paleo_services_artifactreader_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_services_artifactreader_obj PUBLIC Qt6::Core)
 
-add_library(paleo_services_core STATIC
+add_library(paleo_services_core INTERFACE)
+add_library(paleo_services_core_obj OBJECT
   # P5：services 核心壳（projectdata/algorithmspec/datagraph 等）；功能源已迁各 paleo_services_*
   # P4：seismic*/preview* → paleo_services_{seismic,preview}
   src/services/documentsourceprobe.cpp
@@ -312,7 +325,7 @@ add_library(paleo_services_core STATIC
   src/services/imagelod.cpp                         # 方向79：图片道装载 LOD（缩略两级 + EXIF + 原图 LRU）
   src/services/evidenceindex.cpp                    # G08/G12：证据反向索引（可重建检索结构，非第二事实源）
 )
-target_link_libraries(paleo_services_core PUBLIC paleo_deps paleo_io paleo_domain paleo_seismic_sbm_facade paleo_store paleo_algorithms paleo_services_hostcontext paleo_services_artifactreader)
+target_link_libraries(paleo_services_core_obj PUBLIC paleo_deps paleo_io_obj paleo_domain paleo_seismic_sbm_facade paleo_store_obj paleo_algorithms paleo_services_hostcontext_obj paleo_services_artifactreader_obj)
 
 # P5：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_services INTERFACE)

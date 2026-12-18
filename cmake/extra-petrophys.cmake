@@ -1,10 +1,10 @@
 # wave/petrophysics-logs —— 测井岩石物理计算面（公式核/计算器/LAS 写出/
 # 批处理/QC/UI 面板）。挂载点纪律见 CMakeLists.txt「并行开发挂点」段。
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/petrophys.cpp
   src/algorithms/curveexpr.cpp)
 # #1027 批3：LAS 写出是纯格式字节写出，编入可独立链接的 paleo_io_parse。
-target_sources(paleo_io_parse PRIVATE src/io/laswriter.cpp)
+target_sources(paleo_io_parse_obj PRIVATE src/io/laswriter.cpp)
 # P4c：well 源已迁 paleo_services_well
 # P3h：ops 源已迁 paleo_workflow_ops
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy

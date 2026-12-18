@@ -1,9 +1,9 @@
 # 地震剖面数据对象（domain/metadata/workflow/qgis/ui_seismic/ui/app + 4 tests）
-target_sources(paleo_domain PRIVATE
+target_sources(paleo_domain_obj PRIVATE
   src/domain/seismic/seismicsectionobject.cpp
 )
 
-target_sources(paleo_store PRIVATE
+target_sources(paleo_store_obj PRIVATE
   src/metadata/seismicsectionobjectstore.cpp
 )
 
@@ -12,7 +12,7 @@ target_sources(paleo_workflow_seismic PRIVATE
   src/workflow/seismicsectionobjectcontroller.cpp
 )
 
-target_sources(paleo_qgis_map PRIVATE
+target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/seismicsectionmapoverlay.h
   src/qgis/seismicsectionmapoverlay.cpp
 )

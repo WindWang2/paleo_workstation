@@ -94,8 +94,8 @@
         "ort_vendored"
       ]
     },
-    "paleo_algorithms": {
-      "kind": "static",
+    "paleo_algorithms_obj": {
+      "kind": "object",
       "sources": [
         "src/algorithms/cluster/cluster.cpp",
         "src/algorithms/cluster/som.cpp",
@@ -181,11 +181,11 @@
       "links": [
         "Paleo::paleo_stratigraphy_core",
         "paleo_deps",
-        "paleo_domain"
+        "paleo_domain_obj"
       ]
     },
-    "paleo_algorithms_qgs": {
-      "kind": "static",
+    "paleo_algorithms_qgs_obj": {
+      "kind": "object",
       "sources": [
         "src/algorithms/constraintbarriers.cpp",
         "src/algorithms/constraintbarriers.h",
@@ -327,6 +327,40 @@
         "paleo_workflow"
       ]
     },
+    "paleo_core_sdk": {
+      "kind": "shared",
+      "sources": [
+        "resources/geology.qrc"
+      ],
+      "links": [
+        "Paleo::paleo_stratigraphy_core",
+        "ZLIB::ZLIB",
+        "paleo_algorithms_obj",
+        "paleo_deps",
+        "paleo_domain_obj",
+        "paleo_glm",
+        "paleo_io_parse_obj",
+        "paleo_qt_core"
+      ]
+    },
+    "paleo_data_gis": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "${_paleo_data_gis_private_libs}",
+        "Paleo::paleo_data_service",
+        "Qt6::Core",
+        "Qt6::Core5Compat",
+        "paleo_core_sdk",
+        "paleo_deps",
+        "paleo_qgis_attribute_table_obj",
+        "paleo_qgis_edit_obj",
+        "paleo_qgis_layout_obj",
+        "paleo_qgis_map_obj",
+        "paleo_runtime",
+        "paleo_ui_deps"
+      ]
+    },
     "paleo_deps": {
       "kind": "interface",
       "sources": [],
@@ -336,10 +370,9 @@
         "paleo_qgis_core_deps"
       ]
     },
-    "paleo_domain": {
-      "kind": "static",
+    "paleo_domain_obj": {
+      "kind": "object",
       "sources": [
-        "resources/geology.qrc",
         "src/domain/arearules.cpp",
         "src/domain/constraintsemantics.cpp",
         "src/domain/deviationsurvey.cpp",
@@ -391,8 +424,8 @@
         "paleo_glm"
       ]
     },
-    "paleo_io": {
-      "kind": "static",
+    "paleo_io_obj": {
+      "kind": "object",
       "sources": [
         "src/io/areamodel.cpp",
         "src/io/areamodel_conventions.cpp",
@@ -480,11 +513,11 @@
         "paleo_domain",
         "paleo_io_parse",
         "paleo_seismic_sbm_facade",
-        "paleo_store"
+        "paleo_store_obj"
       ]
     },
-    "paleo_io_parse": {
-      "kind": "static",
+    "paleo_io_parse_obj": {
+      "kind": "object",
       "sources": [
         "src/io/boundedread.h",
         "src/io/cuttingsdoc.cpp",
@@ -549,7 +582,7 @@
       ],
       "links": [
         "ZLIB::ZLIB",
-        "paleo_domain",
+        "paleo_domain_obj",
         "paleo_qt_core"
       ]
     },
@@ -583,20 +616,20 @@
         "paleo_services_host"
       ]
     },
-    "paleo_qgis_attribute_table": {
-      "kind": "static",
+    "paleo_qgis_attribute_table_obj": {
+      "kind": "object",
       "sources": [
         "src/qgis/nativeattributetablehost.cpp",
         "src/qgis/nativeattributetablehost.h"
       ],
       "links": [
         "Qt6::Core5Compat",
-        "paleo_qgis_edit",
-        "paleo_qgis_map"
+        "paleo_qgis_edit_obj",
+        "paleo_qgis_map_obj"
       ]
     },
-    "paleo_qgis_edit": {
-      "kind": "static",
+    "paleo_qgis_edit_obj": {
+      "kind": "object",
       "sources": [
         "src/qgis/constraintcrs.h",
         "src/qgis/faciesmapboundary.cpp",
@@ -615,12 +648,12 @@
       "links": [
         "Qt6::Core",
         "paleo_domain",
-        "paleo_qgis_map",
+        "paleo_qgis_map_obj",
         "paleo_store"
       ]
     },
-    "paleo_qgis_layout": {
-      "kind": "static",
+    "paleo_qgis_layout_obj": {
+      "kind": "object",
       "sources": [
         "src/qgis/geologicalmaplayout.cpp",
         "src/qgis/geologicalmaplayout.h",
@@ -638,12 +671,12 @@
       "links": [
         "Qt6::Core",
         "paleo_io",
-        "paleo_qgis_map",
+        "paleo_qgis_map_obj",
         "paleo_store"
       ]
     },
-    "paleo_qgis_map": {
-      "kind": "static",
+    "paleo_qgis_map_obj": {
+      "kind": "object",
       "sources": [
         "src/qgis/agentmapdisplayadapter.cpp",
         "src/qgis/agentmapnavigation.cpp",
@@ -725,6 +758,8 @@
         "src/qgis/qgisprojectservice_map.cpp",
         "src/qgis/qgisruntime.cpp",
         "src/qgis/qgisstyleservice.cpp",
+        "src/qgis/qgsheadlesstestfixture.cpp",
+        "src/qgis/qgsheadlesstestfixture.h",
         "src/qgis/referenceview.h",
         "src/qgis/samplepointstyle.cpp",
         "src/qgis/samplepointstyle.h",
@@ -757,6 +792,36 @@
         "psapi"
       ]
     },
+    "paleo_runtime": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "${_paleo_runtime_private_libs}",
+        "Paleo::paleo_data_service",
+        "Paleo::paleo_stratigraphy_service",
+        "Qt6::Core",
+        "Qt6::Gui",
+        "Qt6::Network",
+        "Qt6::Sql",
+        "paleo_algorithms_qgs_obj",
+        "paleo_core_sdk",
+        "paleo_deps",
+        "paleo_io_obj",
+        "paleo_seismic_sbm_facade",
+        "paleo_services_artifactreader_obj",
+        "paleo_services_capability_obj",
+        "paleo_services_core_obj",
+        "paleo_services_fusion_obj",
+        "paleo_services_host_obj",
+        "paleo_services_hostcontext_obj",
+        "paleo_services_pythonanalysis_obj",
+        "paleo_services_pythonruntime_obj",
+        "paleo_services_query_obj",
+        "paleo_services_runtime_obj",
+        "paleo_services_toolresults_obj",
+        "paleo_store_obj"
+      ]
+    },
     "paleo_seismic_sbm_facade": {
       "kind": "interface",
       "sources": [
@@ -777,8 +842,8 @@
         "paleo_segyio"
       ]
     },
-    "paleo_services_artifactreader": {
-      "kind": "static",
+    "paleo_services_artifactreader_obj": {
+      "kind": "object",
       "sources": [
         "src/services/authenticatedartifactreader.cpp"
       ],
@@ -786,8 +851,8 @@
         "Qt6::Core"
       ]
     },
-    "paleo_services_capability": {
-      "kind": "static",
+    "paleo_services_capability_obj": {
+      "kind": "object",
       "sources": [
         "src/services/algoparamschema.cpp",
         "src/services/algorithmcontract.cpp",
@@ -832,17 +897,17 @@
       ],
       "links": [
         "Qt6::Core",
-        "paleo_algorithms_qgs",
+        "paleo_algorithms_qgs_obj",
         "paleo_domain",
-        "paleo_io",
-        "paleo_services_core",
-        "paleo_services_pythonanalysis",
-        "paleo_services_pythonruntime",
-        "paleo_store"
+        "paleo_io_obj",
+        "paleo_services_core_obj",
+        "paleo_services_pythonanalysis_obj",
+        "paleo_services_pythonruntime_obj",
+        "paleo_store_obj"
       ]
     },
-    "paleo_services_core": {
-      "kind": "static",
+    "paleo_services_core_obj": {
+      "kind": "object",
       "sources": [
         "src/services/algorithmportcontract.cpp",
         "src/services/areainventory.cpp",
@@ -871,16 +936,16 @@
         "paleo_algorithms",
         "paleo_deps",
         "paleo_domain",
-        "paleo_io",
+        "paleo_io_obj",
         "paleo_seismic_sbm_facade",
-        "paleo_services_artifactreader",
-        "paleo_services_hostcontext",
-        "paleo_services_runtime",
-        "paleo_store"
+        "paleo_services_artifactreader_obj",
+        "paleo_services_hostcontext_obj",
+        "paleo_services_runtime_obj",
+        "paleo_store_obj"
       ]
     },
-    "paleo_services_fusion": {
-      "kind": "static",
+    "paleo_services_fusion_obj": {
+      "kind": "object",
       "sources": [
         "src/services/seismicattributefusionclient.cpp",
         "src/services/seismicattributefusionclient_cli.cpp",
@@ -892,8 +957,8 @@
         "Qt6::Network"
       ]
     },
-    "paleo_services_host": {
-      "kind": "static",
+    "paleo_services_host_obj": {
+      "kind": "object",
       "sources": [
         "src/services/host/ilocalonnxbackend.h",
         "src/services/host/ipaleoappcontext.h",
@@ -906,11 +971,11 @@
       "links": [
         "Qt6::Core",
         "paleo_domain",
-        "paleo_services_runtime"
+        "paleo_services_runtime_obj"
       ]
     },
-    "paleo_services_hostcontext": {
-      "kind": "static",
+    "paleo_services_hostcontext_obj": {
+      "kind": "object",
       "sources": [
         "src/services/hostcallcontext.cpp"
       ],
@@ -978,8 +1043,8 @@
         "paleo_store"
       ]
     },
-    "paleo_services_pythonanalysis": {
-      "kind": "static",
+    "paleo_services_pythonanalysis_obj": {
+      "kind": "object",
       "sources": [
         "src/services/pythonanalysis.cpp",
         "src/services/pythonanalysis_materialize.cpp",
@@ -1011,12 +1076,12 @@
         "Qt6::Core",
         "Qt6::Gui",
         "paleo_domain",
-        "paleo_services_artifactreader",
-        "paleo_services_pythonruntime"
+        "paleo_services_artifactreader_obj",
+        "paleo_services_pythonruntime_obj"
       ]
     },
-    "paleo_services_pythonruntime": {
-      "kind": "static",
+    "paleo_services_pythonruntime_obj": {
+      "kind": "object",
       "sources": [
         "src/services/pythondelivery.cpp",
         "src/services/pythondelivery_files.cpp",
@@ -1069,8 +1134,8 @@
         "paleo_domain"
       ]
     },
-    "paleo_services_query": {
-      "kind": "static",
+    "paleo_services_query_obj": {
+      "kind": "object",
       "sources": [
         "src/services/artifactversioncapability.cpp",
         "src/services/projectquery_curves.cpp",
@@ -1087,12 +1152,12 @@
         "Paleo::paleo_data_service",
         "Qt6::Core",
         "Qt6::Sql",
-        "paleo_services_pythonanalysis",
-        "paleo_store"
+        "paleo_services_pythonanalysis_obj",
+        "paleo_store_obj"
       ]
     },
-    "paleo_services_runtime": {
-      "kind": "static",
+    "paleo_services_runtime_obj": {
+      "kind": "object",
       "sources": [
         "src/services/agentnavigationaccess.h",
         "src/services/canonicalfilepath.h",
@@ -1128,8 +1193,8 @@
       "links": [
         "Qt6::Core",
         "paleo_domain",
-        "paleo_io",
-        "paleo_store"
+        "paleo_io_obj",
+        "paleo_store_obj"
       ]
     },
     "paleo_services_seismic": {
@@ -1214,8 +1279,8 @@
         "paleo_store"
       ]
     },
-    "paleo_services_toolresults": {
-      "kind": "static",
+    "paleo_services_toolresults_obj": {
+      "kind": "object",
       "sources": [
         "src/services/toolresultprotocol.cpp"
       ],
@@ -1327,8 +1392,8 @@
         "paleo_store"
       ]
     },
-    "paleo_store": {
-      "kind": "static",
+    "paleo_store_obj": {
+      "kind": "object",
       "sources": [
         "src/catalog/areasource_delta.cpp",
         "src/catalog/areasource_delta_apply.cpp",
@@ -1602,8 +1667,8 @@
         "paleo_ui_theme"
       ]
     },
-    "paleo_ui_host": {
-      "kind": "static",
+    "paleo_ui_host_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/host/ipaleoshellhost.h",
         "src/ui/host/shellhookregistry.cpp",
@@ -1617,15 +1682,34 @@
         "paleo_services_runtime"
       ]
     },
-    "paleo_ui_icons": {
-      "kind": "static",
+    "paleo_ui_icons_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/paleoicons.cpp",
         "src/ui/paleoicons.h"
       ],
       "links": [
         "paleo_qgis_iface",
-        "paleo_ui_theme"
+        "paleo_ui_theme_obj"
+      ]
+    },
+    "paleo_ui_kit": {
+      "kind": "shared",
+      "sources": [
+        "resources/paleo_fonts.qrc"
+      ],
+      "links": [
+        "Qt6::Svg",
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_qgis_iface",
+        "paleo_runtime",
+        "paleo_ui_host_obj",
+        "paleo_ui_icons_obj",
+        "paleo_ui_notify_obj",
+        "paleo_ui_patterns_obj",
+        "paleo_ui_shortcuts_obj",
+        "paleo_ui_theme_obj"
       ]
     },
     "paleo_ui_layout": {
@@ -1765,8 +1849,8 @@
         "paleo_workflow_mapping"
       ]
     },
-    "paleo_ui_notify": {
-      "kind": "static",
+    "paleo_ui_notify_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/notifications/errorhistorypanel.cpp",
         "src/ui/notifications/errorhistorypanel.h",
@@ -1780,11 +1864,11 @@
       "links": [
         "Qt6::Widgets",
         "paleo_services_runtime",
-        "paleo_ui_theme"
+        "paleo_ui_theme_obj"
       ]
     },
-    "paleo_ui_patterns": {
-      "kind": "static",
+    "paleo_ui_patterns_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/wellcomposite/patterncatalog.cpp",
         "src/ui/wellcomposite/patterncatalog.h",
@@ -2083,8 +2167,8 @@
         "paleo_workflow_ops"
       ]
     },
-    "paleo_ui_shortcuts": {
-      "kind": "static",
+    "paleo_ui_shortcuts_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/help/helpsurface.cpp",
         "src/ui/shortcuts/shortcutcatalog.cpp",
@@ -2094,7 +2178,7 @@
       "links": [
         "Qt6::Widgets",
         "paleo_services_runtime",
-        "paleo_ui_theme"
+        "paleo_ui_theme_obj"
       ]
     },
     "paleo_ui_stratigraphy": {
@@ -2150,15 +2234,15 @@
         "paleo_workflow_stratigraphy"
       ]
     },
-    "paleo_ui_theme": {
-      "kind": "static",
+    "paleo_ui_theme_obj": {
+      "kind": "object",
       "sources": [
-        "resources/paleo_fonts.qrc",
         "src/ui/paleotheme.cpp",
         "src/ui/paleotheme.h"
       ],
       "links": [
-        "Qt6::Widgets"
+        "Qt6::Widgets",
+        "paleo_domain"
       ]
     },
     "paleo_ui_vdb": {

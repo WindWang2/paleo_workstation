@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QFrame>
 #include <QString>
 #include <QTimer>
@@ -13,7 +14,7 @@ class QToolButton;
 // 方向64：单张通知卡（NotificationCenter 预建池成员，不单独使用）。
 // 视觉见 DESIGN.md「错误呈现」节：surface 底 + 1px border + radiusMd +
 // 左侧 4px 语义色条 + 级别文字 + 标题 + 正文 + 计数胶囊 + ✕。
-class ToastCard : public QFrame
+class PALEO_UI_KIT_EXPORT ToastCard : public QFrame
 {
 public:
     explicit ToastCard(QWidget *parent);

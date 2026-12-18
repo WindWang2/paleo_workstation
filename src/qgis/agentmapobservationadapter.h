@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <memory>
 #include "../domain/mapobservationcontract.h"
@@ -21,7 +22,7 @@ class PaleoTaskService;
 //   · 栅格显式波段采用 GDAL 1×1 nearest 读取，保留有效 0 值、区分 scale/offset/NoData；
 //   · 异步有界 worker 经 PaleoTaskService 执行，完成后在 owner 线程复核快照新鲜度。
 
-class AgentMapObservationAdapter : public QObject, public paleo::agent::mapobs::Access {
+class PALEO_DATA_GIS_EXPORT AgentMapObservationAdapter : public QObject, public paleo::agent::mapobs::Access {
   Q_OBJECT
 public:
   AgentMapObservationAdapter(QgisProjectService *projectSvc,

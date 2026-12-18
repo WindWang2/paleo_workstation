@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QColor>
 #include <QObject>
 #include <QMouseEvent>
@@ -11,7 +12,7 @@ class QgsRubberBand;
 class QgsVectorLayer;
 
 // Inspect only native pan-tool clicks; editing, wheel zoom and dragging retain their normal routing.
-class ClusterPatchPicker : public QObject {
+class PALEO_DATA_GIS_EXPORT ClusterPatchPicker : public QObject {
   Q_OBJECT
 public:
   explicit ClusterPatchPicker(QgsMapCanvas *canvas);

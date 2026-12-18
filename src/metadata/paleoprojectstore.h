@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QMutex>
 #include <QQueue>
@@ -18,7 +19,7 @@
 // Mechanism (not just discipline): callers route through enqueueWrite(); a write
 // mutex serializes actual file mutation. Processing/GDAL outputs must go
 // temp-then-merge (service boundary), never direct-to-gpkg inside task code.
-class PaleoProjectStore : public QObject
+class PALEO_RUNTIME_EXPORT PaleoProjectStore : public QObject
 {
   Q_OBJECT
   public:

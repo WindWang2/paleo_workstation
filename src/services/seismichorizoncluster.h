@@ -1,28 +1,9 @@
 // 层：数据
 #pragma once
-#include <QRectF>
-#include <QString>
-#include <QVector>
-#include <QVariantList>
-#include <QStringList>
+#include "../domain/seismicclustercontracts.h"
 #include <functional>
 
 enum class SeismicHorizonSource { TimeRaster, Scatter };
-
-struct SeismicClusterResult {
-  QVector<int> cells;
-  QRectF extent;
-  int columns = 64, rows = 64;
-  int validCells = 0;
-  QString crsWkt;
-  QString error;
-  // 覆盖缩水的如实留痕（B-06）：读取失败的 inline 整条缺席，与「本来没有」
-  // 不可区分——调用方应把 warnings 呈现给用户/QC。
-  QStringList warnings;
-  QVariantList clusterMapping, supportingWells;
-  QStringList wellVersionIds;
-  QVariantMap parameters; // Actual native volume, frozen unit and feature-window provenance.
-};
 
 // 当前层位反射特征的确定性聚类，像元值是本次运行的簇号 1..clusterCount。
 // Scatter 直接用 SMI 原始点的 Inline/Crossline/TWT 提取，逐道核对实际 XY；

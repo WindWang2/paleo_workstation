@@ -40,6 +40,11 @@ target_sources(paleo_workflow_stratigraphy PRIVATE
   src/workflow/stratigraphywebworkflow.h
 )
 
+target_sources(paleo_workflow_stratigraphy PRIVATE
+  src/workflow/stratigraphywebadapter_internal.h
+  src/workflow/stratigraphywebanchor.h
+  src/workflow/stratigraphyworkflow_state.h
+)
 target_include_directories(paleo_workflow_stratigraphy PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 子库只链下层：services / algorithms / io / store / domain / vendor。
@@ -47,7 +52,9 @@ target_include_directories(paleo_workflow_stratigraphy PUBLIC ${CMAKE_SOURCE_DIR
 # paleo_domain：头/源 include domain/*；paleo_store：catalog/*；paleo_io：areamodel。
 target_link_libraries(paleo_workflow_stratigraphy
   PUBLIC
-    paleo_services
+    paleo_services_preview
+    paleo_services_stratigraphy
+    paleo_services_well
     paleo_algorithms
     paleo_io
     paleo_store

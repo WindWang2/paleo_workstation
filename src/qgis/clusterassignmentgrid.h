@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
-#include "../services/seismichorizoncluster.h"
+#include "../domain/seismicclustercontracts.h"
+#include <functional>
 class QgisProjectService;
 class QgsCoordinateTransformContext;
 #include <memory>

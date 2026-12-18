@@ -62,11 +62,13 @@ target_link_libraries(paleo_ui_preview
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
-    paleo_qgis
-    paleo_services
+    paleo_qgis_map
+    paleo_workflow_session
+    paleo_workflow_seismic
+    paleo_services_preview
+    paleo_services_seismic
     paleo_domain
     paleo_store
-    paleo_workflow
     paleo_io
     paleo_linkage
 )

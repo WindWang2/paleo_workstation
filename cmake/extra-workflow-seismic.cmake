@@ -26,6 +26,7 @@ target_sources(paleo_workflow_seismic PRIVATE
   src/workflow/sectionworkbench.h
   src/workflow/seismicresultpublisher.h
   src/workflow/seismicwellintervals.h
+  src/workflow/wellimpedancetwt.h
   src/workflow/wellsectionexport.h
   src/workflow/wellsectionworkflow.h
 )
@@ -37,8 +38,8 @@ target_link_libraries(paleo_workflow_seismic
     paleo_workflow_ops
     paleo_workflow_project
     paleo_services_seismic
-    paleo_services
-    paleo_qgis
+    paleo_services_preview
+    paleo_qgis_map
     paleo_store
     paleo_io
     paleo_domain

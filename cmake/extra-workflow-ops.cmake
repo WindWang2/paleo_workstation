@@ -69,15 +69,25 @@ target_sources(paleo_workflow_ops PRIVATE
   src/workflow/wellsitingworkflow.h
   src/workflow/welltopseditorworkflow.h
   src/workflow/welltrajectorylayer.h
+  src/workflow/paleomapimport_internal.h
+  src/workflow/workflowerrors_internal.h
 )
 
 target_include_directories(paleo_workflow_ops PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_workflow_ops
   PUBLIC
-    paleo_services
+    paleo_services_projectdata
+    paleo_services_seismic
+    paleo_services_well
+    paleo_services_preview
+    paleo_services_capability
+    paleo_services_pythonruntime
+    paleo_services_core
+    paleo_services_runtime
     paleo_algorithms
-    paleo_qgis
+    paleo_qgis_map
+    paleo_qgis_edit
     paleo_store
     paleo_io
     paleo_domain

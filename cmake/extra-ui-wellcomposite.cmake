@@ -87,10 +87,11 @@ target_link_libraries(paleo_ui_wellcomposite
     paleo_ui_notify
     paleo_ui_patterns
     paleo_ui_deps
-    paleo_services
+    paleo_workflow_ops
+    paleo_services_well
+    paleo_services_preview
     paleo_domain
     paleo_store
-    paleo_workflow
     paleo_linkage
 )
 

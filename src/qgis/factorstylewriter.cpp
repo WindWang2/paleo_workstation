@@ -1,7 +1,7 @@
 // 层：QGIS 封装
 #include "factorstylewriter.h"
 #include "qgiserrors_internal.h"
-#include "services/singlefactordef.h"
+#include "domain/singlefactordef.h"
 
 #include <QColor>
 #include <QCryptographicHash>

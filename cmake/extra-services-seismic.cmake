@@ -29,6 +29,10 @@ target_sources(paleo_services_seismic PRIVATE
 
 target_sources(paleo_services_seismic PRIVATE
   src/services/seismictaskservice.h
+  src/services/sectiondoc.h
+  src/services/agentseismicdisplayaccess.h
+  src/services/seismicsectiondata.h
+  src/services/seismicsource.h
 )
 
 
@@ -62,6 +66,7 @@ target_link_libraries(paleo_services_seismic
     paleo_io
     paleo_store
     paleo_domain
+    paleo_seismic_sbm_facade
     paleo_algorithms
     Qt6::Core
 )

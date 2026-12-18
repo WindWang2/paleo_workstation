@@ -36,11 +36,10 @@ target_link_libraries(paleo_ui_edittools
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
-    paleo_qgis
-    paleo_services
+    paleo_qgis_edit
+    paleo_services_runtime
     paleo_domain
     paleo_store
-    paleo_workflow
     paleo_io
 )
 

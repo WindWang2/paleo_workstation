@@ -167,6 +167,7 @@ class PaleoMainWindow : public SARibbonMainWindow
                     QgisLayerService *layerSvc,
                     ToolAvailabilityService *tools,
                     SelectionContext *selection,
+                    StratigraphyWorkflow *stratigraphy = nullptr,
                     QWidget *parent = nullptr);
     ~PaleoMainWindow() override;
     void addDockWidget(Qt::DockWidgetArea area, QDockWidget *dock);

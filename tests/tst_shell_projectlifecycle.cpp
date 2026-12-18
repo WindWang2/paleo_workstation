@@ -256,7 +256,7 @@ private slots:
     QVERIFY2(m_ctx->ready(), "AppContext failed to bring up QgisRuntime");
     QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
     m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
-                                m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+                                m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
     m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
                              m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                              m_ctx->wellSectionFaultStore());

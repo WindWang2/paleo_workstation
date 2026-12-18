@@ -360,7 +360,7 @@ int main(int argc, char *argv[])
   startup->setStage(QObject::tr("正在准备工作界面…"));
 
   PaleoMainWindow window(ctx.canvasCtl(), ctx.projectSvc(), ctx.layerSvc(),
-                         ctx.toolSvc(), ctx.selection());
+                         ctx.toolSvc(), ctx.selection(), ctx.stratigraphyWf());
   startup->setStage(QObject::tr("正在加载工作区工具…"));
   WellComposite::WellCompositePanel::setSelectionContextProvider(ctx.selection());
   WellComposite::WellCompositePanel::setFaciesWorkflowFactory(
@@ -383,7 +383,7 @@ int main(int argc, char *argv[])
   QObject::connect(&ctx, &AppContext::analysisResultsReady, &window, [&window] {
     if (auto *selector = window.findChild<SubIntervalSelectorBar *>()) selector->refreshProjectResults();
   });
-  if (auto *stratigraphy = window.findChild<StratigraphyWorkflow *>())
+  if (auto *stratigraphy = ctx.stratigraphyWf())
     QObject::connect(stratigraphy, &StratigraphyWorkflow::classificationChanged,
                      &ctx, &AppContext::refreshAnalysisResults);
   // A-W1（#974）/ #973：注入组装根共享的预览门面与任务服务——主窗、数据预览、剖面

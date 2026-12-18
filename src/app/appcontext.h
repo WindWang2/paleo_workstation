@@ -42,6 +42,7 @@ class QgisLayoutService;
 class PredictionWorkflow;
 class ConstraintWorkflow;
 class RealizationWorkflow;
+class StratigraphyWorkflow;
 class FaciesMappingWorkflow;
 class CompositionWorkflow;
 class ValidationWorkflow;
@@ -125,6 +126,9 @@ class AppContext : public QObject
     // 面板时构造一次并永存，不是逐次运行对象；构造不读盘不触 catalog，
     // catalog/projectDir 仍随工程打开重绑，提前持有行为守恒。
     RealizationWorkflow *realizationWf() const { return m_realizationWf; }
+    // #973 stratigraphy 批：地层对比编排归组装根——主窗构造时显式注入，
+    // 不再在视图 dock 组装段自建。旧路径同样是窗口期单例，提前持有行为守恒。
+    StratigraphyWorkflow *stratigraphyWf() const { return m_stratigraphyWf; }
     // #973 MAMCL 批：外部 Python 环境底座与 MAMCL 编排归组装根——主窗经注入取用，
     // 不再在预测页接线内隐式自建。旧路径同样是一次创建并随窗口永存，提前持有行为守恒。
     PythonEnvService *pythonEnvSvc() const { return m_pythonEnvSvc; }
@@ -264,6 +268,7 @@ class AppContext : public QObject
     class SurfaceGriddingWorkflow *m_griddingWf = nullptr; // #973 批2：网格化/面运算共享编排
     class RegistrationWorkflow *m_registrationWf = nullptr; // #973 批3：临时配准编排
     RealizationWorkflow *m_realizationWf = nullptr; // #973 批4：realization 集合编排
+    StratigraphyWorkflow *m_stratigraphyWf = nullptr; // #973 stratigraphy 批：地层对比编排
     PythonEnvService *m_pythonEnvSvc = nullptr; // #973 MAMCL 批：外部 Python 环境底座
     MamclTool *m_mamclTool = nullptr; // #973 MAMCL 批：外部程序编排
     WellSitingStore m_wellsitingStore{QString(), nullptr}; // projectOpened 值重绑（FaultSetStore 同式）

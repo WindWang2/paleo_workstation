@@ -817,7 +817,7 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   visualLayout->addWidget(m_workspaceStack, 1);
   m_centerStack->addWidget(visualizations);
 
-  m_stratigraphy = new StratigraphyWorkflow(m_taskSvc, this);
+  if (m_stratigraphy) {
   m_stratigraphyPage = new StratigraphyPage(m_stratigraphy, m_workspaceStack);
   connect(m_stratigraphy, &StratigraphyWorkflow::classificationChanged, this, [this](const QStringList &horizons) {
     if (auto *chips = findChild<HorizonChipBar *>()) chips->reloadHorizons();
@@ -861,6 +861,7 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
       }
       m_workspaceDocuments->closeAll();
     });
+  }
   }
 
 }

@@ -1,6 +1,6 @@
 // 层：QGIS 封装
 #include "unitraster.h"
-#include "services/seismicunitinput.h"
+#include "domain/seismicclustercontracts.h"
 #include <gdal.h>
 #include <ogr_spatialref.h>
 #include <cmath>

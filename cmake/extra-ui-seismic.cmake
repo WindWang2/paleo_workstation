@@ -121,10 +121,14 @@ target_link_libraries(paleo_ui_seismic
     paleo_ui_theme
     paleo_ui_notify
     paleo_ui_deps
-    paleo_services
+    paleo_qgis_map
+    paleo_workflow_mapping
+    paleo_workflow_seismic
+    paleo_services_seismic
+    paleo_services_projectdata
     paleo_domain
+    paleo_seismic_sbm_facade
     paleo_store
-    paleo_workflow
 )
 
 # 生产切分：子库必须进入应用链接闭包（经 paleo_ui → paleo_app）。

@@ -2,7 +2,7 @@
 #pragma once
 #include <QObject>
 #include <memory>
-#include "../services/mapobservationcontract.h"
+#include "../domain/mapobservationcontract.h"
 
 class QgisProjectService;
 class QgisLayerService;

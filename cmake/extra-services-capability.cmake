@@ -21,6 +21,7 @@ target_link_libraries(paleo_services_projectdata
     paleo_services_well
     paleo_services_stratigraphy
     paleo_domain
+    paleo_seismic_sbm_facade
     paleo_store
     paleo_io
     Qt6::Core

@@ -14,7 +14,7 @@ target_include_directories(paleo_ui_shortcuts PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_shortcuts
   PUBLIC
     paleo_ui_theme
-    paleo_services
+    paleo_services_runtime
     Qt6::Widgets
 )
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shortcuts)

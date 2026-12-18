@@ -36,9 +36,27 @@ add_library(paleo_domain STATIC
   src/domain/sequenceframework.cpp                  # 方向28：层序格架模型（单元/标志层 + JSON）
   src/domain/frameworkdiagnostics.cpp               # 方向28：格架一致性诊断（悬空/空洞/重名/无归属）
   src/domain/seismic/sectionwellprojector.cpp
-  # sgy*.h 为指向 paleo_sbm 的转发头；实现随 vendor 库编译。
+  src/domain/singlefactordef.cpp                    # m2：单因素定义注册表（自 services 下沉 Pure Core）
+  # sgy*.h 已隔离进 paleo_seismic_sbm_facade（INTERFACE），paleo_domain 不再传毒 SBM/SEG-Y。
 )
-target_link_libraries(paleo_domain PUBLIC paleo_deps paleo_sbm paleo_segyio paleo_glm)
+target_link_libraries(paleo_domain PUBLIC paleo_deps paleo_glm)
+
+# 纯转发头门面：封装指向 vendor/sbm 与 vendor/segyio 的 10 个地震头，
+# 仅由真实消费 SEG-Y 体的模块显式链接（Stage 1A-1）。
+add_library(paleo_seismic_sbm_facade INTERFACE)
+target_sources(paleo_seismic_sbm_facade INTERFACE
+  src/domain/seismic/sgycoordinatemapper.h
+  src/domain/seismic/sgydatacache.h
+  src/domain/seismic/sgyindex.h
+  src/domain/seismic/sgyindexbuilder.h
+  src/domain/seismic/sgyindexcache.h
+  src/domain/seismic/sgyio.h
+  src/domain/seismic/sgysectionbuilder.h
+  src/domain/seismic/sgyvolume.h
+  src/domain/seismic/welltracelocate.h
+  src/domain/seismic/seismiccolormap.h
+)
+target_link_libraries(paleo_seismic_sbm_facade INTERFACE paleo_domain paleo_sbm paleo_segyio)
 
 add_library(paleo_algorithms STATIC
   # P6：Qgs 适配 → paleo_algorithms_qgs
@@ -172,8 +190,13 @@ add_library(paleo_qgis_map STATIC
   src/qgis/wellattributestore.cpp
   src/qgis/collapsiblegroup.cpp                     # 可折叠分组封装（ui 不直连 QgsCollapsibleGroupBox）
   src/qgis/geostatrasterio.cpp                      # algo-atom P2：geostat 适配器 CRS 句柄 + Float32 写口
+  src/qgis/commandlocatorentry.h
+  src/qgis/layervocabulary.h
+  src/qgis/mappingreferenceloader.h
+  src/qgis/qgisdeferreddelete.h
+  src/qgis/referenceview.h
 )
-target_link_libraries(paleo_qgis_map PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_io paleo_services)
+target_link_libraries(paleo_qgis_map PUBLIC paleo_deps paleo_ui_deps paleo_store paleo_algorithms paleo_algorithms_qgs paleo_io paleo_services_runtime)
 
 # P7：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_qgis INTERFACE)
@@ -198,7 +221,7 @@ add_library(paleo_qgis_attribute_table STATIC
 target_include_directories(paleo_qgis_attribute_table PUBLIC
   ${CMAKE_SOURCE_DIR}/vendor/qgis_attribute_table
   ${CMAKE_SOURCE_DIR}/src/qgis)
-target_link_libraries(paleo_qgis_attribute_table PUBLIC paleo_qgis Qt6::Core5Compat)
+target_link_libraries(paleo_qgis_attribute_table PUBLIC paleo_qgis_map paleo_qgis_edit Qt6::Core5Compat)
 
 # #1027：纯格式解析/字节读写子库。这里不放 catalog/metadata 持久化、
 # DataImportService 编排、缓存索引或 areamodel；那些消费者继续留在 paleo_io，
@@ -252,7 +275,7 @@ add_library(paleo_io STATIC
   src/io/ingestplan.cpp                             # C 包：纯 plan + 幂等执行器
   src/io/paleomapfiles.cpp                          # 古地理图文件族发现/复制（自 services 下沉，削 io⇄services 环）
 )
-target_link_libraries(paleo_io PUBLIC paleo_deps paleo_domain paleo_store paleo_algorithms paleo_io_parse) # #984：attrgridout/horizonbinner/faciescoveragereader 显式声明 algorithms 依赖
+target_link_libraries(paleo_io PUBLIC paleo_deps paleo_domain paleo_seismic_sbm_facade paleo_store paleo_algorithms paleo_io_parse) # #984：attrgridout/horizonbinner/faciescoveragereader 显式声明 algorithms 依赖
 
 add_library(paleo_services_hostcontext STATIC src/services/hostcallcontext.cpp)
 target_include_directories(paleo_services_hostcontext PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -271,7 +294,6 @@ add_library(paleo_services_core STATIC
   src/services/datagraph_layout.cpp
   src/services/dataexport.cpp
   src/services/datagraph.cpp
-  src/services/singlefactordef.cpp                  # m2：单因素定义注册表
   src/services/frozenrasterinput.cpp
   src/services/algorithmportcontract.cpp            # 端口类型/基数/显式语义兼容
   # 能力目录（引用 AlgorithmSpec，不复制默认值）
@@ -289,12 +311,12 @@ add_library(paleo_services_core STATIC
   src/services/imagelod.cpp                         # 方向79：图片道装载 LOD（缩略两级 + EXIF + 原图 LRU）
   src/services/evidenceindex.cpp                    # G08/G12：证据反向索引（可重建检索结构，非第二事实源）
 )
-target_link_libraries(paleo_services_core PUBLIC paleo_deps paleo_io paleo_domain paleo_store paleo_algorithms paleo_services_hostcontext paleo_services_artifactreader)
+target_link_libraries(paleo_services_core PUBLIC paleo_deps paleo_io paleo_domain paleo_seismic_sbm_facade paleo_store paleo_algorithms paleo_services_hostcontext paleo_services_artifactreader)
 
 # P5：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_services INTERFACE)
 target_link_libraries(paleo_services INTERFACE paleo_services_core)
 # #984：paleo_ai（功能层，定义于 paleo-dependencies.cmake）直接 include services/* 契约头
-# （artifactversioncapability/capabilityspec 等），在 paleo_services 定义后显式补齐链接边，
-# 消除仅靠 inline 传递的隐式依赖（services 不依赖 ai，无环）。
-target_link_libraries(paleo_ai PUBLIC paleo_services)
+# （artifactversioncapability/capabilityspec 等），去伞化后仅链接精确消费的 services 子库
+# （services 不依赖 ai，无环）。
+target_link_libraries(paleo_ai PUBLIC paleo_services_seismic paleo_services_well paleo_services_capability paleo_services_preview paleo_services_projectdata paleo_services_pythonruntime)

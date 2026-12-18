@@ -67,15 +67,17 @@ target_sources(paleo_services_well PRIVATE
 # P4b：巨库吸干
 target_sources(paleo_services_well PRIVATE
   src/services/faciesclassificationservice.cpp
-  src/services/faciesdisplaysettings.cpp
   src/services/faciestraining.cpp
   src/services/sandratiofromlogs.cpp
 )
 target_sources(paleo_services_well PRIVATE
   src/services/faciesclassificationservice.h
-  src/services/faciesdisplaysettings.h
   src/services/faciestraining.h
   src/services/sandratiofromlogs.h
+  src/services/agentwelldisplayaccess.h
+  src/services/agentwellsectiondisplayaccess.h
+  src/services/petrophysatom_internal.h
+  src/services/wellcluster_internal.h
 )
 target_include_directories(paleo_services_well PUBLIC ${CMAKE_SOURCE_DIR}/src)
 

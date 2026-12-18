@@ -12,6 +12,7 @@
 #include "qgis/seismicwellcalibration.h"
 #include "services/algorithmspec.h"
 #include "services/futuretask.h"
+#include "services/seismicclusterlabels.h"
 #include <QDir>
 #include <QFile>
 #include <QtConcurrent>

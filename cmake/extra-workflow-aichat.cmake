@@ -53,6 +53,7 @@ target_sources(paleo_workflow_aichat PRIVATE
   src/workflow/aioperationpresentation.h
   src/workflow/aiplanpresentation.h
   src/workflow/pichatbridge.h
+  src/workflow/toolreplybudget.h
 )
 
 target_include_directories(paleo_workflow_aichat PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -66,8 +67,9 @@ target_link_libraries(paleo_workflow_aichat
     paleo_workflow_python
     paleo_workflow_ops
     paleo_ai
-    paleo_services
-    paleo_qgis
+    paleo_services_piagent
+    paleo_services_well
+    paleo_qgis_map
     paleo_store
     paleo_domain
     paleo_io

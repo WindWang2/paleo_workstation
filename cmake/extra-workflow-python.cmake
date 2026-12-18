@@ -40,13 +40,23 @@ target_sources(paleo_workflow_python PRIVATE
 target_sources(paleo_workflow_python PRIVATE
   src/workflow/pythonseismictraceoperation.h
   src/workflow/pythonseismictraceoperation_internal.h
+  src/workflow/pythonanalysisoperation_internal.h
+  src/workflow/pythonenvironmentoperation_internal.h
+  src/workflow/pythongeneratedoperation_internal.h
+  src/workflow/pythongeneratedoutputoperation_internal.h
+  src/workflow/pythonnumerictableoperation_internal.h
 )
 
 target_include_directories(paleo_workflow_python PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 target_link_libraries(paleo_workflow_python
   PUBLIC
-    paleo_services
+    paleo_services_pythonruntime
+    paleo_services_pythonanalysis
+    paleo_services_capability
+    paleo_services_core
+    paleo_services_runtime
+    paleo_qgis_map
     paleo_store
     paleo_io
     paleo_domain

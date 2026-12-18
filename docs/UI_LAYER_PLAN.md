@@ -261,6 +261,11 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 叠加器、剖面画布点位标注叠加、双向位置联动与 `view.seismicSectionObjects` 命令入口。组装根在
 `src/app/seismicsectionobjectwiring.cpp`；主窗成员粘合不新增巨库源/TU。主窗文件本身未动。
 
+**实测（2026-12-19，codex/modular-phase0-foundation）：paleomainwindow.cpp 983 行（家族 42 TU）**
+Phase 0 清理：将原 `_sectionobjects.cpp` 从巨库 `paleo_ui_shell` 迁出，拆至 `paleo_ui_seismic`
+（`seismicsectionobjectdockwiring.cpp`）与组装根 `src/app/seismicsectionobjectwiring.cpp`，
+主窗家族恢复 42 TU，`check_giant_lib_sources --strict` 恢复绿灯。
+
 撤销作用域由当前窗口内的焦点和编辑模式决定。Qt 原生历史由 `QUndoGroup` 管理，
 断层和工作台属性历史通过同一路由查询可用性和执行结果。项目切换、只读状态和
 隐藏编辑面会撤销相关入口的操作权限（#748）。

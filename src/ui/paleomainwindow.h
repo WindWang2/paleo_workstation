@@ -293,6 +293,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     void attachErrorHub(ErrorHub *hub);
     void showErrorHistory();
     void attachDocumentSession(paleo::document::DocumentSession *session);
+    // #973 layerprofile 批：组装根持有的页面图层档案服务（非拥有）。setter 只接
+    // 视图端树模型与 profileApplied refresh；图层服务依赖已在组装根装配。
+    void setLayerProfileService(QgisLayerProfileService *service);
     // A-W1（#974）/ #973：注入组装根（AppContext）共享的预览门面与任务服务。
     // 只暂存，attachWorkflows 装配时取用（之后的调用不改已接线实例）；幂等。
     // 预览门面未注入（测试/小环境）时沿用窗口自建兜底；地震/测井计算任务服务
@@ -644,7 +647,9 @@ public:
     PaleoDockWidget *m_bottomDock = nullptr;
     // ---- wave/layer-platform：左 dock 图层平台（面板 + 档案工具条 + 服务） ----
     LayerTreePanel *m_layerPanel = nullptr;
-    QgisLayerProfileService *m_profileSvc = nullptr;
+    QgisLayerProfileService *m_profileSvc = nullptr; // #973：非拥有——组装根注入
+    QMetaObject::Connection m_profileAppliedConn;
+    bool m_profileMissingWarned = false;
     QPointer<MappingWorkbench> m_workbench; // 编图链三页的测井基础图层保证在场
     class StorageGovernanceController *m_storageGovernance = nullptr;
     paleo::workbench::MappingReferencePanelRegistry *m_referencePanelRegistry = nullptr;

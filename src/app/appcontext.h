@@ -21,6 +21,7 @@ class QgisRuntime;
 class QgisCanvasController;
 class QgisProjectService;
 class QgisLayerService;
+class QgisLayerProfileService;
 class QgisLayerOrganizer;
 class QgisProcessingService;
 class QgisEditingService;
@@ -81,6 +82,8 @@ class AppContext : public QObject
 
     QgisProjectService *projectSvc() const { return m_projectSvc; }
     QgisLayerService *layerSvc() const { return m_layerSvc; }
+    // #973 layerprofile 批：页面图层档案服务归组装根持有；主窗只注入并接视图端模型/信号。
+    QgisLayerProfileService *layerProfileSvc() const { return m_layerProfileSvc; }
     QgisCanvasController *canvasCtl() const { return m_canvasCtl; }
     QgisProcessingService *processingSvc() const { return m_procSvc; }
     QgisEditingService *editingSvc() const { return m_editSvc; }
@@ -234,6 +237,8 @@ class AppContext : public QObject
     // goal/well-trajectory：井底位移轨迹线层（surface→TD 投影）。无任何
     // 已决测斜时不写文件不声明层（诚实空，同 wells 的约定）。
     void refreshWellTrajectoriesLayer(bool dataPrepared = false);
+    // #973 layerprofile 批：工程级页面档案服务在图层服务就位后由组装根创建（实现在 appcontext_layers.cpp）。
+    void createLayerProfileService();
     // #152 打开闸门：在读新工程前为 projectDir 取锁（或复用/降级只读/取消）。
     bool acquireProjectLock(const QString &projectDir, bool creating, QString *error,
                             bool *cancelled);
@@ -252,6 +257,7 @@ class AppContext : public QObject
     std::shared_ptr<AppProjectOpenData> m_preparedOpenData;
     QgisProjectService *m_projectSvc = nullptr;
     QgisLayerService *m_layerSvc = nullptr;
+    QgisLayerProfileService *m_layerProfileSvc = nullptr;
     QgisCanvasController *m_canvasCtl = nullptr;
     QgisProcessingService *m_procSvc = nullptr;
     QgisEditingService *m_editSvc = nullptr;

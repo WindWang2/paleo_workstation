@@ -49,6 +49,7 @@
 #include "ui/seismic3d/seismic3dviewpanel.h"
 #include "ui/seismic3d/seismic3dviewportwidget.h" // 3D 视口 presetView/fitToBounds
 #include "ui/seismicsection/seismicsectiondockwidget.h"
+#include "ui/layers/layertreepanel.h" // setLayerProfileService 接 treeModel 需完整类型
 #include "../catalog/datacatalog.h"
 #include "../domain/arearules.h"
 #include "../linkage/seismicmaplink.h"
@@ -153,13 +154,8 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
   // 四个编图页各有一份档案（QgisLayerProfileService 的页面档案表）；页切换
   // 与层位 chip 切换都会重应用。档案应用后画布随图层树勾选态刷新
   // （QgsLayerTreeMapCanvasBridge 节律），这里再补一次显式 refresh 兜底。
-  // 档案服务本体在 buildShell 左 dock 组装处创建（m1 实装）；这里只叠
-  // m2 的信号接线：档案应用后补一次显式 refresh 兜底。
-  if (m_profileSvc)
-    connect(m_profileSvc, &QgisLayerProfileService::profileApplied, this, [this] {
-      if (m_canvasCtl && m_canvasCtl->canvas())
-        m_canvasCtl->canvas()->refresh();
-    });
+  // 档案服务本体由组装根创建并经 setLayerProfileService 注入；视图端
+  // profileApplied → refresh 的信号接线在 setter 内完成。
   if (m_selection)
   {
     // chip 切换 = setActiveHorizon（chipbar 里 layerSvc 先、接受后再改
@@ -257,11 +253,28 @@ PaleoMainWindow::~PaleoMainWindow()
   // 只持非拥有指针，换工程由组装根值重绑；析构无需处理。
 }
 
+void PaleoMainWindow::setLayerProfileService(QgisLayerProfileService *service)
+{
+  if (m_profileSvc == service) return;
+  if (m_profileAppliedConn) { disconnect(m_profileAppliedConn); m_profileAppliedConn = {}; }
+  m_profileSvc = service;
+  if (!m_profileSvc) return;
+  if (m_layerPanel) m_profileSvc->setLayerTreeModel(m_layerPanel->layerTreeModel());
+  m_profileAppliedConn = connect(m_profileSvc, &QgisLayerProfileService::profileApplied, this, [this] {
+    if (m_canvasCtl && m_canvasCtl->canvas()) m_canvasCtl->canvas()->refresh();
+  });
+}
+
 void PaleoMainWindow::applyCurrentPageProfile()
 {
-  if (!m_profileSvc ||
-      !paleo::pagesinternal::kPageIds.contains(m_currentPage))
+  if (!m_profileSvc) {
+    if (paleo::pagesinternal::kPageIds.contains(m_currentPage) && !m_profileMissingWarned) {
+      m_profileMissingWarned = true;
+      if (statusBar()) statusBar()->showMessage(tr("图层档案服务未注入，页面图层档案不可用"), 8000);
+    }
     return;
+  }
+  if (!paleo::pagesinternal::kPageIds.contains(m_currentPage)) return;
   m_profileSvc->applyPageProfile(m_currentPage);
 }
 

@@ -197,7 +197,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
 
   // Deferred binding: constructed un-opened on an empty path; rebound (same
   // object, same pointer the layer service holds) when a project opens.
-  m_manifest = new LayerManifest(QString()); m_layerSvc = new QgisLayerService(m_projectSvc, m_manifest, this);
+  m_manifest = new LayerManifest(QString()); m_layerSvc = new QgisLayerService(m_projectSvc, m_manifest, this); createLayerProfileService();
   // 图层树布局器：声明驱动摆放（测区/测井置顶共享，层位构成组）。须在
   // 首个 instantiate 之前建好——legendLayersAdded 归位与图层上图同步发生。
   m_layerOrganizer = new QgisLayerOrganizer(m_projectSvc, m_layerSvc, this);

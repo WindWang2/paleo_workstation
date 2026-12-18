@@ -54,9 +54,11 @@
 #include "../src/qgis/faciespartitioneditor.h"
 #include "../src/qgis/mappingfeatureidentity.h"
 #include "../src/qgis/qgislayerservice.h"
+#include "../src/qgis/qgislayerprofile.h"
 #include "../src/qgis/qgisprocessingservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/ui/correlationpanel.h"
+#include "../src/ui/layers/layertreepanel.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/datapreview/previewhistogramwidget.h"
 #include "../src/ui/datapreview/previewprofilepanel.h"
@@ -200,6 +202,7 @@ class TestUiShell : public QObject
               m_ctx->styleSvc());
       m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
                                   m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+      m_win->setLayerProfileService(m_ctx->layerProfileSvc());
       m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
                                m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                                m_ctx->wellSectionFaultStore());
@@ -235,6 +238,28 @@ class TestUiShell : public QObject
       QVERIFY(m_win->minimumSize() != QSize(1100, 720));
       QCOMPARE(paleo::ui_detail::boundedToAvailable(QSize(1100, 720), QSize(1280, 680)), QSize(1100, 612));
       QCOMPARE(paleo::ui_detail::boundedToAvailable(QSize(1920, 1200), QSize()), QSize(1920, 1200));
+    }
+
+    void layerProfileServiceUsesInjectedTreeModel()
+    {
+      auto *panel = m_win->findChild<LayerTreePanel *>();
+      QVERIFY(panel);
+      QVERIFY(m_ctx->layerProfileSvc());
+      QCOMPARE(m_ctx->layerProfileSvc()->layerService(), m_ctx->layerSvc());
+      QCOMPARE(m_ctx->layerProfileSvc()->layerTreeModel(), panel->layerTreeModel());
+    }
+
+    void missingLayerProfileServiceIsExplicit()
+    {
+      m_win->showPage(QStringLiteral("compose"));
+      m_win->setLayerProfileService(nullptr);
+      m_win->statusBar()->clearMessage();
+      m_win->showPage(QStringLiteral("predict"));
+      QVERIFY(m_win->statusBar()->currentMessage().contains(QStringLiteral("图层档案服务未注入")));
+      m_win->setLayerProfileService(m_ctx->layerProfileSvc());
+      auto *panel = m_win->findChild<LayerTreePanel *>();
+      QVERIFY(panel);
+      QCOMPARE(m_ctx->layerProfileSvc()->layerTreeModel(), panel->layerTreeModel());
     }
 
     // goal/ui-experience-polish：W5 快捷键族——Ctrl+1..6 直切、Ctrl+Tab/

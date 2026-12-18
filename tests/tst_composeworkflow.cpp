@@ -88,6 +88,7 @@ class TestComposeWorkflow : public QObject
       QVERIFY2(m_ctx->ready(), "AppContext failed to bring up QgisRuntime");
       m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
                                   m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+      m_win->setLayerProfileService(m_ctx->layerProfileSvc());
       m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
       m_win->setProjectSetupWorkflowFactory([this](QObject *parent) { return m_ctx->createProjectSetupWorkflow(parent); });
       m_win->setWellSectionWorkflowFactory([this](DataCatalog *catalog, QObject *parent) { return m_ctx->createWellSectionWorkflow(catalog, parent); });

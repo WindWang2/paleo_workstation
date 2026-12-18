@@ -38,6 +38,8 @@
 
 2026-12-18（#973 wellsection-fence 批）：栅状图逐节 `WellSectionWorkflow` 同走主窗注入的组装根工厂；`WellSectionFenceWidget` 只经 `Params` 接收工厂，未注入时提示行明确降级。基线 5 → 4 条。
 
+2026-12-18（#973 layerprofile 批）：`QgisLayerProfileService` 改为 `AppContext` 工程级共享服务并装配图层服务；主窗经 setter 非拥有注入，只接图层树模型与 profileApplied 刷新。基线 4 → 3 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

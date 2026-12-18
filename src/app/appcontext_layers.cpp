@@ -14,6 +14,7 @@
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgislayerorganizer.h"
 #include "../qgis/qgislayerservice.h"
+#include "../qgis/qgislayerprofile.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgisstyleservice.h"
 #include "../qgis/wellattributestore.h"
@@ -25,6 +26,13 @@
 #include <qgsrectangle.h>
 #include <qgssinglesymbolrenderer.h>
 #include <qgsvectorlayer.h>
+
+void AppContext::createLayerProfileService()
+{
+  // 页面档案绑定同一 QgsProject 实例；工程打开/关闭只清空内容，不替换 project 对象。
+  m_layerProfileSvc = new QgisLayerProfileService(m_projectSvc->project(), this);
+  m_layerProfileSvc->setLayerService(m_layerSvc);
+}
 
 void AppContext::rebindWellSectionStores(const QString &metaPath, bool writable)
 {

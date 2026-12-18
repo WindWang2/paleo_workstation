@@ -371,7 +371,7 @@ int main(int argc, char *argv[])
   startup->setStage(QObject::tr("正在准备工作界面…"));
   PaleoMainWindow window(ctx.canvasCtl(), ctx.projectSvc(), ctx.layerSvc(),
                          ctx.toolSvc(), ctx.selection(), ctx.stratigraphyWf());
-  startup->setStage(QObject::tr("正在加载工作区工具…"));
+  window.setLayerProfileService(ctx.layerProfileSvc()); startup->setStage(QObject::tr("正在加载工作区工具…"));
   WellComposite::WellCompositePanel::setSelectionContextProvider(ctx.selection());
   WellComposite::WellCompositePanel::setFaciesWorkflowFactory(
       [&ctx, &window](QObject *parent) {

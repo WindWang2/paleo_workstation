@@ -36,6 +36,8 @@
 
 2026-12-18（#973 wellsection 批）：主连井剖面的 `WellSectionWorkflow` 仍是逐面板对象，但构造改由 `AppContext` 工厂统一装配共享任务/地震任务服务；逐次对象工厂实现拆入 `appcontext_factories.cpp`，主窗未注入工厂时连井剖面接线明确失败。fence 内逐节对象仍留下一批。基线 6 → 5 条。
 
+2026-12-18（#973 wellsection-fence 批）：栅状图逐节 `WellSectionWorkflow` 同走主窗注入的组装根工厂；`WellSectionFenceWidget` 只经 `Params` 接收工厂，未注入时提示行明确降级。基线 5 → 4 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

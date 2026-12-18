@@ -363,9 +363,17 @@ void WellSectionFenceWidget::rebuild(bool persist)
     m_tabs->clear();
     m_list->clear();
 
+    if (!m_wellIds.isEmpty() && !m_params.workflowFactory) {
+        // #973 fence 批：缺失编排工厂必须如实显示，不回退到视图内自建。
+        m_tabs->setVisible(false);
+        m_hint->setText(tr("连井剖面编排工厂未注入"));
+        static_cast<FencePreview *>(m_preview)->setModel(m_params.choices, m_wellIds);
+        return;
+    }
+
     for (int i = 0; i < m_wellIds.size(); ++i) {
         SectionCtl ctl;
-        ctl.wf = new WellSectionWorkflow(m_params.catalog, this);
+        ctl.wf = m_params.workflowFactory(m_params.catalog, this);
         ctl.wf->setTaskService(m_params.tasks);
         ctl.wf->setFaultSetStore(m_params.faultStore);
         ctl.panel = new WellSectionPanel(m_params.selection, this);

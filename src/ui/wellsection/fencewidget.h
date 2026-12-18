@@ -8,6 +8,7 @@
 #include <QWidget>
 
 #include <optional>
+#include <functional>
 
 // ui/wellsection — WellSectionFenceWidget：栅状图（fence）编排面板。
 // 左 = 剖面条列表（自动布点/手工增删改井序）；中 = 剖面 tabs（每条一个
@@ -40,6 +41,8 @@ class WellSectionFenceWidget : public QWidget
         PaleoTaskService *tasks = nullptr;       // 可空 → 同步取数
         metadata::WellSectionStore *store = nullptr; // 可空 → 不持久化
         FaultSetStore *faultStore = nullptr;     // 可空 → 断层投绘降级
+        // #973 fence 批：逐节编排由组装根工厂创建；空工厂时 UI 明确降级，不再自建。
+        std::function<WellSectionWorkflow *(DataCatalog *, QObject *)> workflowFactory;
         QVector<WellSectionPanel::WellChoice> choices;
     };
 

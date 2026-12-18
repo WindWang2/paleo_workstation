@@ -37,4 +37,4 @@ add_paleo_test_batch(tst_dataops_workflow_batch
   SOURCES
     tests/workflow/tst_dataops_commands.cpp
     tests/workflow/tst_dataops_receipts.cpp)
-add_paleo_test(tst_dataops_ui_receipts LIBS paleo_ui)  # P1-W8：原生数据页交互级回执验证
+# tst_dataops_ui_receipts（P1-W8 原生数据页交互级回执验证）已并入 paleo-tests.cmake 的 #980 第四十九批 runner。

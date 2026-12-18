@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QLabel>
 #include <QProgressBar>
 #include <QSemaphore>
@@ -11,11 +13,11 @@
 #include <QScopeGuard>
 #include <QTreeWidget>
 
-#include "../src/metadata/paleoprojectstore.h"
-#include "../src/services/paleotaskservice.h"
-#include "../src/services/parallelfor.h"
-#include "../src/ui/taskpanel.h"
-#include "perfbudget_relax.h"
+#include "../../src/metadata/paleoprojectstore.h"
+#include "../../src/services/paleotaskservice.h"
+#include "../../src/services/parallelfor.h"
+#include "../../src/ui/taskpanel.h"
+#include "../perfbudget_relax.h"
 
 // PaleoTaskService (pass-2 D1/D2): worker runs on QThreadPool, byte progress is
 // queued back to the GUI thread, cancel is cooperative, a layerId binding marks
@@ -811,5 +813,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestTaskService)
+PALEO_QTEST_MAIN(TestTaskService)
 #include "tst_taskservice.moc"

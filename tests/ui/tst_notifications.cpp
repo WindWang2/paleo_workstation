@@ -1,8 +1,10 @@
+// 层：测试壳
 // 方向64：错误呈现层 offscreen 测试——通知卡出现/到时消失/堆叠上限/同键不重弹、
 // severe 模态同键 60s 单弹、info 走状态栏、PaleoNotify 回落/入账分流、
 // 错误风暴（100 条/秒 × 10s）主线程不冻结（事件处理计数断言，无墙钟毫秒断言）
 // + 通知路径零新增控件分配（卡片池计数）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QPushButton>
@@ -15,12 +17,12 @@
 #include <QThread>
 #include <QTimer>
 
-#include "../src/services/errorhub.h"
-#include "../src/ui/paleotheme.h"
-#include "../src/ui/uienv_internal.h"
-#include "../src/ui/notifications/errorhistorypanel.h"
-#include "../src/ui/notifications/notificationcenter.h"
-#include "../src/ui/notifications/paleonotify.h"
+#include "../../src/services/errorhub.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/ui/uienv_internal.h"
+#include "../../src/ui/notifications/errorhistorypanel.h"
+#include "../../src/ui/notifications/notificationcenter.h"
+#include "../../src/ui/notifications/paleonotify.h"
 
 namespace
 {
@@ -500,6 +502,6 @@ void TestNotifications::copiedFeedbackNonModal()
     ErrorHub::installGlobal(nullptr);
 }
 
-QTEST_MAIN(TestNotifications)
+PALEO_QTEST_MAIN(TestNotifications)
 #include "tst_notifications.moc"
 

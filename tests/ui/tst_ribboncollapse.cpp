@@ -1,6 +1,8 @@
+// 层：测试壳
 // #860：Office 式 ribbon 分组自适应折叠——缩放 ribbon，断言各组折叠级别、
 // 折叠顺序、无溢出（滚动箭头只在全部组都收成下拉后才出现）、下拉弹框与恢复。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QFrame>
@@ -10,9 +12,9 @@
 
 #include <SARibbon.h>
 
-#include "../src/ui/paleoribbon.h"
-#include "../src/ui/paleotheme.h"
-#include "../src/ui/ribboncollapse.h"
+#include "../../src/ui/paleoribbon.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/ui/ribboncollapse.h"
 
 namespace
 {
@@ -250,5 +252,5 @@ class TestRibbonCollapse : public QObject
     }
 };
 
-QTEST_MAIN(TestRibbonCollapse)
+PALEO_QTEST_MAIN(TestRibbonCollapse)
 #include "tst_ribboncollapse.moc"

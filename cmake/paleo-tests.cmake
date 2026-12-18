@@ -542,9 +542,29 @@ add_paleo_test(tst_procdialog LIBS paleo_qgis)
 add_paleo_test(tst_rehydrate)                               # 伞式（app 面全栈，兼容样本）
 # tst_release 已并入上方 #980 第四批 tst_metadata_store_batch。
 add_paleo_test(tst_sequenceframework_ui LIBS paleo_ui)  # 方向28：格架面板/柱状视图无头断言
-add_paleo_test(tst_releasepanel LIBS paleo_ui)
-add_paleo_test(tst_taskpanel LIBS paleo_ui)
-add_paleo_test(tst_notifications LIBS paleo_ui)   # 方向64：通知卡/模态单弹/风暴（offscreen；同 tst_taskpanel 取 paleo_ui 的 QtWidgets 头）
+# #980 第四十八批：6 个 dock/notification/release/ribbon/task UI QTest 共享
+# 一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复
+# 链接 6 份 paleo_ui 静态闭包。合并资格：测试类名唯一；helper 均在 anonymous
+# namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具
+# 依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正
+# ../src、perfbudget_relax 与 uipolish fixture 相对包含层级。
+add_paleo_test_batch(tst_shell_task_ui_batch
+  MODULE ui
+  LIBS paleo_ui
+  TESTS
+    tst_dockmanager
+    tst_notifications
+    tst_releasepanel
+    tst_ribboncollapse
+    tst_taskpanel
+    tst_taskservice
+  SOURCES
+    tests/ui/tst_dockmanager.cpp
+    tests/ui/tst_notifications.cpp
+    tests/ui/tst_releasepanel.cpp
+    tests/ui/tst_ribboncollapse.cpp
+    tests/ui/tst_taskpanel.cpp
+    tests/ui/tst_taskservice.cpp)
 add_paleo_test(tst_attrpanel LIBS paleo_ui)
 # ---- merged worktree waves ----
 # 方向50：IO 容错、导入诊断、SDK 消费与工作簿边角回归。
@@ -669,7 +689,7 @@ add_paleo_test(tst_webviewpanel LIBS paleo_ui)   # offscreen: engine unavailable
 # ---- wave3/ux-consistency ----
 # (fonts qrc + theme singleton live in paleo_core below; UI-domain tests here)
 add_paleo_test(tst_uxtheme LIBS paleo_ui)
-add_paleo_test(tst_ribboncollapse LIBS paleo_ui)  # #860 Office 式分组自适应折叠
+# tst_ribboncollapse（#860 Office 式分组自适应折叠）已并入上方 #980 第四十八批 runner。
 add_paleo_test(tst_ribbontitlefit LIBS paleo_ui)  # #860 标题行页签优先（scale 2）
 if(PALEO_HAVE_ORT)
   add_paleo_test(tst_onnx LIBS paleo_ai)
@@ -699,7 +719,7 @@ add_paleo_test(tst_qgisruntime LIBS paleo_qgis) # #483 prefix 优先级契约
 add_paleo_test(tst_mapping LIBS paleo_workflow)
 
 # ---- wave2 async-ux (D1/D2 异步任务框架 + 任务页进度条) ----
-add_paleo_test(tst_taskservice LIBS paleo_ui)
+# tst_taskservice 已并入上方 #980 第四十八批 runner。
 # #980 第三十七批：4 个 services 任务/错误基础设施 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
 # paleo_services 静态闭包。合并资格：测试类名唯一；helper 均在类内、函数局部

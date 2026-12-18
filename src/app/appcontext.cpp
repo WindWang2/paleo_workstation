@@ -64,6 +64,7 @@
 #include "../workflow/surfacegridding.h" // #973 批2：网格化/面运算共享编排
 #include "../workflow/registration.h" // #973 批3：临时配准编排（组装根持有）
 #include "../workflow/realizationworkflow.h" // #973 批4：realization 集合编排（组装根持有）
+#include "../workflow/stratigraphyworkflow.h" // #973 stratigraphy 批：地层对比编排（组装根持有）
 #include "../workflow/faultinterpretationcontroller.h" // goal/fault-interpretation
 #include "../services/projectdata.h"
 #include "../workflow/mappingworkflow.h"
@@ -381,7 +382,7 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
   m_validationWf->setTaskService(m_taskSvc); m_griddingWf = new SurfaceGriddingWorkflow(m_layerSvc, this); // #973 批2 共享编排
   m_registrationWf = new RegistrationWorkflow(m_import, m_layerSvc, this); // #973 批3：临时配准编排归组装根
   m_realizationWf = new RealizationWorkflow(this); m_realizationWf->setTaskService(m_taskSvc); // #973 批4：集合编排归组装根
-  // 方向34：井网辅助编排；约束/断层避让面经 provider 注入，planned 计划井入 catalog。
+  m_stratigraphyWf = new StratigraphyWorkflow(m_taskSvc, this); // #973 stratigraphy 批：地层对比编排归组装根
   m_wellsitingWf = new WellSitingWorkflow(m_layerSvc, m_store, this); m_wellsitingWf->setTaskService(m_taskSvc); // PW-034
   m_wellsitingWf->setConstraintProvider([this]() -> QList<SitingConstraintGeometry> {
     QList<SitingConstraintGeometry> out;
@@ -406,7 +407,6 @@ AppContext::AppContext(const QString &qgisPrefix, QObject *parent,
           out.append(cut.wkt);
     return out;
   });
-
   // wave/mapping-pipeline 阶段C+E — 读侧门面 / D61 编图链 / 版本状态机。
   // catalog.json 由数据底座包落位；这里只在工程目录里发现它时绑定（未合
   // 并期间手工放置合成 catalog 亦可驱动整条链）。版本存储与 LayerManifest

@@ -199,7 +199,7 @@ class TestUiShell : public QObject
               m_ctx->manifest() && m_ctx->processingSvc() && m_ctx->editingSvc() &&
               m_ctx->styleSvc());
       m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
-                                  m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+                                  m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
       m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
                                m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                                m_ctx->wellSectionFaultStore());
@@ -1055,7 +1055,7 @@ class TestUiShell : public QObject
       // A second window must own its own canvas, not reparent the first one.
       QgisCanvasController secondCanvas(m_ctx);
       PaleoMainWindow win2(&secondCanvas, m_ctx->projectSvc(),
-                           m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+                           m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
       QVERIFY2(win2.restoreGeometry(geom), "restoreGeometry rejected stored bytes");
       QVERIFY2(win2.restoreState(state), "restoreState rejected stored bytes");
       win2.show();

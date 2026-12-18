@@ -129,6 +129,7 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
                                  QgisLayerService *layerSvc,
                                  ToolAvailabilityService *tools,
                                  SelectionContext *selection,
+                                 StratigraphyWorkflow *stratigraphy,
                                  QWidget *parent)
   : SARibbonMainWindow(parent, ribbonWindowStyle())
   , m_canvasCtl(canvasCtl)
@@ -136,6 +137,7 @@ PaleoMainWindow::PaleoMainWindow(QgisCanvasController *canvasCtl,
   , m_layerSvc(layerSvc)
   , m_tools(tools)
   , m_selection(selection)
+  , m_stratigraphy(stratigraphy)
 {
   m_referencePanelRegistry = new paleo::workbench::MappingReferencePanelRegistry(this);
   // 暗色翻案（DESIGN.md 决策日志 2026-09-28）：main() 落的浅色只是无用户

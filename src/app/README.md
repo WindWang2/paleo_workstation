@@ -24,6 +24,8 @@
 
 2026-12-16（#973 MAMCL 批）：`PythonEnvService` 与 `MamclTool` 改由 `AppContext` 持有，`main()` 在 `attachWorkflows` 前经 `setMamclTool` 显式注入；主窗删除预测页接线内的环境/编排隐式自建。未注入时 MAMCL 启动入口明确报告服务未注入，其余预测页接线不变。基线 13 → 12 条。
 
+2026-12-18（#973 stratigraphy 批）：`StratigraphyWorkflow` 改由 `AppContext` 持有并在主窗构造时显式注入；主窗删除 dock 组装段隐式自建，工程打开/关闭重绑与分类结果联动不变。未注入的测试/小环境不再装配地层对比页，其余壳功能保持可用。基线 12 → 11 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

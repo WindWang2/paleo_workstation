@@ -587,7 +587,7 @@ private slots:
     clearVdbSettings(); // 默认设置：没有平台、入口开关关着
 
     m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
-                                m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+                                m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
     m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
                              m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                              m_ctx->wellSectionFaultStore());

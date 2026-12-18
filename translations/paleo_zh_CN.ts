@@ -62779,6 +62779,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>新建工程</translation>
     </message>
     <message>
+        <source>地震剖面对象</source>
+        <translation>地震剖面对象</translation>
+    </message>
+    <message>
+        <source>管理地震剖面数据对象（剖面信息、地层属性、平面测线与点位标注）并与平面图位置联动</source>
+        <translation>管理地震剖面数据对象（剖面信息、地层属性、平面测线与点位标注）并与平面图位置联动</translation>
+    </message>
+    <message>
         <source>新建空白工程并设置资料来源</source>
         <translation>新建空白工程并设置资料来源</translation>
     </message>
@@ -68377,5 +68385,142 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <source>留空保持原井筒名</source>
         <translation>留空保持原井筒名</translation>
     </message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message><source>地震剖面对象面板不可用</source><translation>地震剖面对象面板不可用</translation></message>
+    <message><source>剖面对象</source><translation>剖面对象</translation></message>
+    <message><source>管理地震剖面数据对象、地层属性、平面测线与点位标注联动</source><translation>管理地震剖面数据对象、地层属性、平面测线与点位标注联动</translation></message>
+</context>
+<context>
+    <name>QObject</name>
+    <message><source>无法添加点位标注</source><translation>无法添加点位标注</translation></message>
+    <message><source>请先捕获或选中一个地震剖面对象</source><translation>请先捕获或选中一个地震剖面对象</translation></message>
+    <message><source>亮点</source><translation>亮点</translation></message>
+    <message><source>添加点位标注失败</source><translation>添加点位标注失败</translation></message>
+    <message><source>无法捕获剖面</source><translation>无法捕获剖面</translation></message>
+    <message><source>当前地震剖面视口尚无已提取的数据</source><translation>当前地震剖面视口尚无已提取的数据</translation></message>
+    <message><source>保存剖面对象失败</source><translation>保存剖面对象失败</translation></message>
+</context>
+<context>
+    <name>paleo::seismicobj::SectionStratumEditDialog</name>
+    <message><source>新增剖面地层属性</source><translation>新增剖面地层属性</translation></message>
+    <message><source>编辑剖面地层属性</source><translation>编辑剖面地层属性</translation></message>
+    <message><source>例如：K1s1 砂砾岩段</source><translation>例如：K1s1 砂砾岩段</translation></message>
+    <message><source>选择地层颜色</source><translation>选择地层颜色</translation></message>
+    <message><source>扩展属性，每行 key=value，例如：
+porosity=0.14
+net_gross=0.62</source><translation>扩展属性，每行 key=value，例如：
+porosity=0.14
+net_gross=0.62</translation></message>
+    <message><source>地层名称*</source><translation>地层名称*</translation></message>
+    <message><source>层位 ID</source><translation>层位 ID</translation></message>
+    <message><source>顶界面</source><translation>顶界面</translation></message>
+    <message><source>底界面</source><translation>底界面</translation></message>
+    <message><source>岩性</source><translation>岩性</translation></message>
+    <message><source>沉积相</source><translation>沉积相</translation></message>
+    <message><source>平均 TWT</source><translation>平均 TWT</translation></message>
+    <message><source>时间厚度</source><translation>时间厚度</translation></message>
+    <message><source>地层厚度</source><translation>地层厚度</translation></message>
+    <message><source>显示颜色</source><translation>显示颜色</translation></message>
+    <message><source>扩展属性</source><translation>扩展属性</translation></message>
+</context>
+<context>
+    <name>paleo::seismicobj::SectionPointMarkerEditDialog</name>
+    <message><source>新增特殊点位标注</source><translation>新增特殊点位标注</translation></message>
+    <message><source>编辑特殊点位标注</source><translation>编辑特殊点位标注</translation></message>
+    <message><source>例如：F1 断层断点 / 亮点 A</source><translation>例如：F1 断层断点 / 亮点 A</translation></message>
+    <message><source>断层点</source><translation>断层点</translation></message>
+    <message><source>亮点</source><translation>亮点</translation></message>
+    <message><source>构造高点</source><translation>构造高点</translation></message>
+    <message><source>井震标定点</source><translation>井震标定点</translation></message>
+    <message><source>异常点</source><translation>异常点</translation></message>
+    <message><source>在剖面与平面图同步显示该点位</source><translation>在剖面与平面图同步显示该点位</translation></message>
+    <message><source>选择标注颜色</source><translation>选择标注颜色</translation></message>
+    <message><source>点位名称*</source><translation>点位名称*</translation></message>
+    <message><source>点位类别</source><translation>点位类别</translation></message>
+    <message><source>剖面位置比例 (0-1)</source><translation>剖面位置比例 (0-1)</translation></message>
+    <message><source>双程走时 TWT</source><translation>双程走时 TWT</translation></message>
+    <message><source>估算深度</source><translation>估算深度</translation></message>
+    <message><source>平面坐标 X</source><translation>平面坐标 X</translation></message>
+    <message><source>平面坐标 Y</source><translation>平面坐标 Y</translation></message>
+    <message><source>所属地层</source><translation>所属地层</translation></message>
+    <message><source>标注颜色</source><translation>标注颜色</translation></message>
+    <message><source>地质备注</source><translation>地质备注</translation></message>
+</context>
+<context>
+    <name>paleo::seismicobj::SectionPlanarEditDialog</name>
+    <message><source>新建地震剖面对象</source><translation>新建地震剖面对象</translation></message>
+    <message><source>编辑地震剖面对象与平面测线</source><translation>编辑地震剖面对象与平面测线</translation></message>
+    <message><source>例如：Inline 108 关键剖面</source><translation>例如：Inline 108 关键剖面</translation></message>
+    <message><source>Inline 测线</source><translation>Inline 测线</translation></message>
+    <message><source>Crossline 测线</source><translation>Crossline 测线</translation></message>
+    <message><source>任意线 / 折线剖面</source><translation>任意线 / 折线剖面</translation></message>
+    <message><source>连井地震剖面</source><translation>连井地震剖面</translation></message>
+    <message><source>留空默认工程局部坐标系，或填 EPSG:xxxx</source><translation>留空默认工程局部坐标系，或填 EPSG:xxxx</translation></message>
+    <message><source>逗号分隔的关联井名/ID</source><translation>逗号分隔的关联井名/ID</translation></message>
+    <message><source>平面测线顶点列表，每行 X, Y（至少 2 个点），例如：
+500.0, 1200.0
+2500.0, 1800.0</source><translation>平面测线顶点列表，每行 X, Y（至少 2 个点），例如：
+500.0, 1200.0
+2500.0, 1800.0</translation></message>
+    <message><source>剖面名称*</source><translation>剖面名称*</translation></message>
+    <message><source>说明备注</source><translation>说明备注</translation></message>
+    <message><source>剖面类型</source><translation>剖面类型</translation></message>
+    <message><source>线号 / 切片序号</source><translation>线号 / 切片序号</translation></message>
+    <message><source>源地震体路径</source><translation>源地震体路径</translation></message>
+    <message><source>平面坐标系</source><translation>平面坐标系</translation></message>
+    <message><source>关联井位</source><translation>关联井位</translation></message>
+    <message><source>平面测线坐标点</source><translation>平面测线坐标点</translation></message>
+</context>
+<context>
+    <name>paleo::seismicobj::SeismicSectionObjectPanel</name>
+    <message><source>剖面 ⇄ 平面联动就绪（悬停或点击即可同步定位）</source><translation>剖面 ⇄ 平面联动就绪（悬停或点击即可同步定位）</translation></message>
+    <message><source>剖面光标 → 平面 (%1, %2) %3</source><translation>剖面光标 → 平面 (%1, %2) %3</translation></message>
+    <message><source>测线位置</source><translation>测线位置</translation></message>
+    <message><source>标注点 %1</source><translation>标注点 %1</translation></message>
+    <message><source>已双向定位：%1 · 位置 %2% · 累计 %3 m</source><translation>已双向定位：%1 · 位置 %2% · 累计 %3 m</translation></message>
+    <message><source>线长(m)</source><translation>线长(m)</translation></message>
+    <message><source>地层</source><translation>地层</translation></message>
+    <message><source>点位</source><translation>点位</translation></message>
+    <message><source>捕获当前剖面</source><translation>捕获当前剖面</translation></message>
+    <message><source>新建</source><translation>新建</translation></message>
+    <message><source>打开剖面</source><translation>打开剖面</translation></message>
+    <message><source>定位平面</source><translation>定位平面</translation></message>
+    <message><source>地图叠加</source><translation>地图叠加</translation></message>
+    <message><source>属性项</source><translation>属性项</translation></message>
+    <message><source>剖面与平面信息</source><translation>剖面与平面信息</translation></message>
+    <message><source>新增地层</source><translation>新增地层</translation></message>
+    <message><source>地层名</source><translation>地层名</translation></message>
+    <message><source>顶/底界面</source><translation>顶/底界面</translation></message>
+    <message><source>TWT/厚度</source><translation>TWT/厚度</translation></message>
+    <message><source>地层属性</source><translation>地层属性</translation></message>
+    <message><source>剖面拾取标注</source><translation>剖面拾取标注</translation></message>
+    <message><source>新增点位</source><translation>新增点位</translation></message>
+    <message><source>联动定位</source><translation>联动定位</translation></message>
+    <message><source>点位名称</source><translation>点位名称</translation></message>
+    <message><source>点位类别</source><translation>点位类别</translation></message>
+    <message><source>位置%</source><translation>位置%</translation></message>
+    <message><source>TWT(ms)</source><translation>TWT(ms)</translation></message>
+    <message><source>平面(X,Y)</source><translation>平面(X,Y)</translation></message>
+    <message><source>点位标注</source><translation>点位标注</translation></message>
+    <message><source>对象 ID</source><translation>对象 ID</translation></message>
+    <message><source>线号 / 切片</source><translation>线号 / 切片</translation></message>
+    <message><source>地震道 × 样点</source><translation>地震道 × 样点</translation></message>
+    <message><source>时间窗 (TWT)</source><translation>时间窗 (TWT)</translation></message>
+    <message><source>源地震体</source><translation>源地震体</translation></message>
+    <message><source>工程局部坐标系</source><translation>工程局部坐标系</translation></message>
+    <message><source>测线长度 / 方位角</source><translation>测线长度 / 方位角</translation></message>
+    <message><source>平面顶点数</source><translation>平面顶点数</translation></message>
+    <message><source>只读工程模式下禁止修改</source><translation>只读工程模式下禁止修改</translation></message>
+    <message><source>创建剖面对象失败</source><translation>创建剖面对象失败</translation></message>
+    <message><source>更新剖面对象失败</source><translation>更新剖面对象失败</translation></message>
+    <message><source>删除剖面对象失败</source><translation>删除剖面对象失败</translation></message>
+    <message><source>新增地层属性失败</source><translation>新增地层属性失败</translation></message>
+    <message><source>更新地层属性失败</source><translation>更新地层属性失败</translation></message>
+    <message><source>删除地层属性失败</source><translation>删除地层属性失败</translation></message>
+    <message><source>新增点位标注失败</source><translation>新增点位标注失败</translation></message>
+    <message><source>更新点位标注失败</source><translation>更新点位标注失败</translation></message>
+    <message><source>删除点位标注失败</source><translation>删除点位标注失败</translation></message>
 </context>
 </TS>

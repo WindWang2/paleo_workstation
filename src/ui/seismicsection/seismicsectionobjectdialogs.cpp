@@ -1,0 +1,350 @@
+// 层：视图
+#include "ui/seismicsection/seismicsectionobjectdialogs.h"
+#include "ui/paleotheme.h"
+
+#include <QCheckBox>
+#include <QColor>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QDoubleSpinBox>
+#include <QFormLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QSpinBox>
+#include <QVBoxLayout>
+
+namespace paleo::seismicobj {
+
+namespace {
+
+void applyColorSwatch(QPushButton *btn, const QString &hex) {
+  if (!btn) return;
+  const QColor c(hex);
+  const QColor validColor = c.isValid() ? c : PaleoTheme::tokens().primary;
+  QPalette pal = btn->palette();
+  pal.setColor(QPalette::Button, validColor);
+  pal.setColor(QPalette::ButtonText,
+               validColor.lightness() < 128 ? PaleoTheme::tokens().onPrimary
+                                            : PaleoTheme::tokens().text);
+  btn->setPalette(pal);
+  btn->setAutoFillBackground(true);
+  btn->setText(validColor.name().toUpper());
+}
+
+} // namespace
+
+SectionStratumEditDialog::SectionStratumEditDialog(const SectionStratumAttribute &initial,
+                                                   QWidget *parent)
+    : QDialog(parent), m_seed(initial) {
+  setWindowTitle(initial.id.isEmpty() ? tr("新增剖面地层属性") : tr("编辑剖面地层属性"));
+  const auto &tok = PaleoTheme::tokens();
+  m_colorHex = initial.colorHex.trimmed();
+  if (m_colorHex.isEmpty()) m_colorHex = tok.success.name();
+
+  auto *root = new QVBoxLayout(this);
+  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
+  root->setSpacing(tok.spacingSm);
+
+  auto *form = new QFormLayout();
+  form->setSpacing(tok.spacingXs);
+
+  m_editName = new QLineEdit(initial.name, this);
+  m_editName->setPlaceholderText(tr("例如：K1s1 砂砾岩段"));
+  m_editHorizonId = new QLineEdit(initial.horizonId, this);
+  m_editTopHorizon = new QLineEdit(initial.topHorizonName, this);
+  m_editBottomHorizon = new QLineEdit(initial.bottomHorizonName, this);
+  m_editLithology = new QLineEdit(initial.lithology, this);
+  m_editFacies = new QLineEdit(initial.facies, this);
+
+  m_spinAvgTwt = new QDoubleSpinBox(this);
+  m_spinAvgTwt->setRange(-1000.0, 20000.0);
+  m_spinAvgTwt->setDecimals(2);
+  m_spinAvgTwt->setSuffix(QStringLiteral(" ms"));
+  m_spinAvgTwt->setValue(initial.avgTwtMs);
+
+  m_spinThicknessMs = new QDoubleSpinBox(this);
+  m_spinThicknessMs->setRange(0.0, 20000.0);
+  m_spinThicknessMs->setDecimals(2);
+  m_spinThicknessMs->setSuffix(QStringLiteral(" ms"));
+  m_spinThicknessMs->setValue(initial.thicknessMs);
+
+  m_spinThicknessM = new QDoubleSpinBox(this);
+  m_spinThicknessM->setRange(0.0, 50000.0);
+  m_spinThicknessM->setDecimals(2);
+  m_spinThicknessM->setSuffix(QStringLiteral(" m"));
+  m_spinThicknessM->setValue(initial.thicknessM);
+
+  m_btnColor = new QPushButton(this);
+  updateColorPreview();
+  connect(m_btnColor, &QPushButton::clicked, this, [this] {
+    const QColor picked = QColorDialog::getColor(QColor(m_colorHex), this, tr("选择地层颜色"));
+    if (picked.isValid()) {
+      m_colorHex = picked.name();
+      updateColorPreview();
+    }
+  });
+
+  m_editProperties = new QPlainTextEdit(this);
+  m_editProperties->setPlaceholderText(tr("扩展属性，每行 key=value，例如：\nporosity=0.14\nnet_gross=0.62"));
+  QStringList propLines;
+  for (auto it = initial.properties.cbegin(); it != initial.properties.cend(); ++it)
+    propLines << QStringLiteral("%1=%2").arg(it.key(), it.value().toString());
+  m_editProperties->setPlainText(propLines.join(QLatin1Char('\n')));
+
+  form->addRow(tr("地层名称*"), m_editName);
+  form->addRow(tr("层位 ID"), m_editHorizonId);
+  form->addRow(tr("顶界面"), m_editTopHorizon);
+  form->addRow(tr("底界面"), m_editBottomHorizon);
+  form->addRow(tr("岩性"), m_editLithology);
+  form->addRow(tr("沉积相"), m_editFacies);
+  form->addRow(tr("平均 TWT"), m_spinAvgTwt);
+  form->addRow(tr("时间厚度"), m_spinThicknessMs);
+  form->addRow(tr("地层厚度"), m_spinThicknessM);
+  form->addRow(tr("显示颜色"), m_btnColor);
+  form->addRow(tr("扩展属性"), m_editProperties);
+  root->addLayout(form);
+
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  root->addWidget(buttons);
+}
+
+void SectionStratumEditDialog::updateColorPreview() {
+  applyColorSwatch(m_btnColor, m_colorHex);
+}
+
+SectionStratumAttribute SectionStratumEditDialog::result() const {
+  SectionStratumAttribute out = m_seed;
+  out.name = m_editName->text().trimmed();
+  out.horizonId = m_editHorizonId->text().trimmed();
+  out.topHorizonName = m_editTopHorizon->text().trimmed();
+  out.bottomHorizonName = m_editBottomHorizon->text().trimmed();
+  out.lithology = m_editLithology->text().trimmed();
+  out.facies = m_editFacies->text().trimmed();
+  out.avgTwtMs = m_spinAvgTwt->value();
+  out.thicknessMs = m_spinThicknessMs->value();
+  out.thicknessM = m_spinThicknessM->value();
+  out.colorHex = m_colorHex;
+  out.properties.clear();
+  const QStringList lines = m_editProperties->toPlainText().split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+  for (const QString &line : lines) {
+    const int eq = line.indexOf(QLatin1Char('='));
+    if (eq > 0) {
+      const QString key = line.left(eq).trimmed();
+      const QString val = line.mid(eq + 1).trimmed();
+      if (!key.isEmpty()) out.properties.insert(key, val);
+    }
+  }
+  return out;
+}
+
+SectionPointMarkerEditDialog::SectionPointMarkerEditDialog(const SectionPointMarker &initial,
+                                                           const QStringList &stratumChoices,
+                                                           QWidget *parent)
+    : QDialog(parent), m_seed(initial) {
+  setWindowTitle(initial.id.isEmpty() ? tr("新增特殊点位标注") : tr("编辑特殊点位标注"));
+  const auto &tok = PaleoTheme::tokens();
+  m_colorHex = initial.colorHex.trimmed();
+  if (m_colorHex.isEmpty()) m_colorHex = tok.error.name();
+
+  auto *root = new QVBoxLayout(this);
+  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
+  root->setSpacing(tok.spacingSm);
+
+  auto *form = new QFormLayout();
+  form->setSpacing(tok.spacingXs);
+
+  m_editName = new QLineEdit(initial.name, this);
+  m_editName->setPlaceholderText(tr("例如：F1 断层断点 / 亮点 A"));
+
+  m_cboCategory = new QComboBox(this);
+  m_cboCategory->setEditable(true);
+  m_cboCategory->addItems({tr("断层点"), tr("亮点"), tr("构造高点"), tr("井震标定点"), tr("异常点"), tr("自定义")});
+  if (!initial.category.isEmpty()) m_cboCategory->setCurrentText(initial.category);
+
+  m_spinTraceFrac = new QDoubleSpinBox(this);
+  m_spinTraceFrac->setRange(0.0, 1.0);
+  m_spinTraceFrac->setDecimals(4);
+  m_spinTraceFrac->setSingleStep(0.02);
+  m_spinTraceFrac->setValue(initial.traceFrac);
+
+  m_spinTwtMs = new QDoubleSpinBox(this);
+  m_spinTwtMs->setRange(-1000.0, 20000.0);
+  m_spinTwtMs->setDecimals(2);
+  m_spinTwtMs->setSuffix(QStringLiteral(" ms"));
+  m_spinTwtMs->setValue(initial.twtMs);
+
+  m_spinDepthM = new QDoubleSpinBox(this);
+  m_spinDepthM->setRange(-5000.0, 50000.0);
+  m_spinDepthM->setDecimals(2);
+  m_spinDepthM->setSuffix(QStringLiteral(" m"));
+  m_spinDepthM->setValue(std::isfinite(initial.depthM) ? initial.depthM : 0.0);
+
+  m_spinMapX = new QDoubleSpinBox(this);
+  m_spinMapX->setRange(-1e12, 1e12);
+  m_spinMapX->setDecimals(2);
+  m_spinMapX->setValue(std::isfinite(initial.mapX) ? initial.mapX : 0.0);
+
+  m_spinMapY = new QDoubleSpinBox(this);
+  m_spinMapY->setRange(-1e12, 1e12);
+  m_spinMapY->setDecimals(2);
+  m_spinMapY->setValue(std::isfinite(initial.mapY) ? initial.mapY : 0.0);
+
+  m_cboStratum = new QComboBox(this);
+  m_cboStratum->setEditable(true);
+  m_cboStratum->addItem(QString());
+  m_cboStratum->addItems(stratumChoices);
+  m_cboStratum->setCurrentText(initial.stratumName);
+
+  m_editNote = new QPlainTextEdit(this);
+  m_editNote->setPlainText(initial.note);
+
+  m_chkVisible = new QCheckBox(tr("在剖面与平面图同步显示该点位"), this);
+  m_chkVisible->setChecked(initial.visible);
+
+  m_btnColor = new QPushButton(this);
+  updateColorPreview();
+  connect(m_btnColor, &QPushButton::clicked, this, [this] {
+    const QColor picked = QColorDialog::getColor(QColor(m_colorHex), this, tr("选择标注颜色"));
+    if (picked.isValid()) {
+      m_colorHex = picked.name();
+      updateColorPreview();
+    }
+  });
+
+  form->addRow(tr("点位名称*"), m_editName);
+  form->addRow(tr("点位类别"), m_cboCategory);
+  form->addRow(tr("剖面位置比例 (0-1)"), m_spinTraceFrac);
+  form->addRow(tr("双程走时 TWT"), m_spinTwtMs);
+  form->addRow(tr("估算深度"), m_spinDepthM);
+  form->addRow(tr("平面坐标 X"), m_spinMapX);
+  form->addRow(tr("平面坐标 Y"), m_spinMapY);
+  form->addRow(tr("所属地层"), m_cboStratum);
+  form->addRow(tr("标注颜色"), m_btnColor);
+  form->addRow(tr("地质备注"), m_editNote);
+  form->addRow(QString(), m_chkVisible);
+  root->addLayout(form);
+
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  root->addWidget(buttons);
+}
+
+void SectionPointMarkerEditDialog::updateColorPreview() {
+  applyColorSwatch(m_btnColor, m_colorHex);
+}
+
+SectionPointMarker SectionPointMarkerEditDialog::result() const {
+  SectionPointMarker out = m_seed;
+  out.name = m_editName->text().trimmed();
+  out.category = m_cboCategory->currentText().trimmed();
+  out.traceFrac = m_spinTraceFrac->value();
+  out.twtMs = m_spinTwtMs->value();
+  out.depthM = m_spinDepthM->value();
+  out.mapX = m_spinMapX->value();
+  out.mapY = m_spinMapY->value();
+  out.stratumName = m_cboStratum->currentText().trimmed();
+  out.note = m_editNote->toPlainText().trimmed();
+  out.visible = m_chkVisible->isChecked();
+  out.colorHex = m_colorHex;
+  return out;
+}
+
+SectionPlanarEditDialog::SectionPlanarEditDialog(const SeismicSectionObject &initial,
+                                                 QWidget *parent)
+    : QDialog(parent), m_seed(initial) {
+  setWindowTitle(initial.id.isEmpty() ? tr("新建地震剖面对象") : tr("编辑地震剖面对象与平面测线"));
+  const auto &tok = PaleoTheme::tokens();
+
+  auto *root = new QVBoxLayout(this);
+  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
+  root->setSpacing(tok.spacingSm);
+
+  auto *form = new QFormLayout();
+  form->setSpacing(tok.spacingXs);
+
+  m_editName = new QLineEdit(initial.name, this);
+  m_editName->setPlaceholderText(tr("例如：Inline 108 关键剖面"));
+  m_editDescription = new QLineEdit(initial.description, this);
+
+  m_cboKind = new QComboBox(this);
+  m_cboKind->addItem(tr("Inline 测线"), static_cast<int>(SectionKind::Inline));
+  m_cboKind->addItem(tr("Crossline 测线"), static_cast<int>(SectionKind::Crossline));
+  m_cboKind->addItem(tr("任意线 / 折线剖面"), static_cast<int>(SectionKind::ArbitraryLine));
+  m_cboKind->addItem(tr("连井地震剖面"), static_cast<int>(SectionKind::WellLine));
+  m_cboKind->addItem(tr("时间切片"), static_cast<int>(SectionKind::TimeSlice));
+  const int kindIdx = m_cboKind->findData(static_cast<int>(initial.profile.kind));
+  if (kindIdx >= 0) m_cboKind->setCurrentIndex(kindIdx);
+
+  m_spinLineIndex = new QSpinBox(this);
+  m_spinLineIndex->setRange(-1, 10000000);
+  m_spinLineIndex->setValue(initial.profile.lineIndex);
+
+  m_editSourceVolume = new QLineEdit(initial.profile.sourceVolumePath, this);
+  m_editCrs = new QLineEdit(initial.planar.crs, this);
+  m_editCrs->setPlaceholderText(tr("留空默认工程局部坐标系，或填 EPSG:xxxx"));
+  m_editWells = new QLineEdit(initial.profile.wellIds.join(QStringLiteral(", ")), this);
+  m_editWells->setPlaceholderText(tr("逗号分隔的关联井名/ID"));
+
+  m_editVertices = new QPlainTextEdit(this);
+  m_editVertices->setPlaceholderText(tr("平面测线顶点列表，每行 X, Y（至少 2 个点），例如：\n500.0, 1200.0\n2500.0, 1800.0"));
+  QStringList ptLines;
+  for (const auto &pt : initial.planar.polyline) {
+    ptLines << QStringLiteral("%1, %2").arg(QString::number(pt.first, 'f', 3),
+                                            QString::number(pt.second, 'f', 3));
+  }
+  m_editVertices->setPlainText(ptLines.join(QLatin1Char('\n')));
+
+  form->addRow(tr("剖面名称*"), m_editName);
+  form->addRow(tr("说明备注"), m_editDescription);
+  form->addRow(tr("剖面类型"), m_cboKind);
+  form->addRow(tr("线号 / 切片序号"), m_spinLineIndex);
+  form->addRow(tr("源地震体路径"), m_editSourceVolume);
+  form->addRow(tr("平面坐标系"), m_editCrs);
+  form->addRow(tr("关联井位"), m_editWells);
+  form->addRow(tr("平面测线坐标点"), m_editVertices);
+  root->addLayout(form);
+
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  root->addWidget(buttons);
+}
+
+SeismicSectionObject SectionPlanarEditDialog::result() const {
+  SeismicSectionObject out = m_seed;
+  out.name = m_editName->text().trimmed();
+  out.description = m_editDescription->text().trimmed();
+  out.profile.kind = static_cast<SectionKind>(m_cboKind->currentData().toInt());
+  out.profile.lineIndex = m_spinLineIndex->value();
+  out.profile.sourceVolumePath = m_editSourceVolume->text().trimmed();
+  out.profile.wellIds.clear();
+  const QStringList rawWells =
+      m_editWells->text().split(QRegularExpression(QStringLiteral("[,;\\s]+")), Qt::SkipEmptyParts);
+  for (const QString &w : rawWells) out.profile.wellIds.append(w.trimmed());
+
+  out.planar.crs = m_editCrs->text().trimmed();
+  out.planar.polyline.clear();
+  const QStringList lines = m_editVertices->toPlainText().split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+  for (const QString &line : lines) {
+    const QStringList parts =
+        line.split(QRegularExpression(QStringLiteral("[,\\s;]+")), Qt::SkipEmptyParts);
+    if (parts.size() >= 2) {
+      bool okX = false, okY = false;
+      const double x = parts[0].toDouble(&okX);
+      const double y = parts[1].toDouble(&okY);
+      if (okX && okY) out.planar.polyline.append({x, y});
+    }
+  }
+  out.planar.recomputeMetrics();
+  return out;
+}
+
+} // namespace paleo::seismicobj

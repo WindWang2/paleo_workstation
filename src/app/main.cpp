@@ -13,6 +13,7 @@
 #include "../workflow/aichatcontroller.h" // I3/I4：aiChat()->toolRunner() 需完整类型
 #include "capabilityhostwiring.h"
 #include "vdbwiring.h" // VDB 数据交换：引擎、传输记录存储、编排的装配
+#include "seismicsectionobjectwiring.h" // 地震剖面数据对象组装根
 #include "workflow/commanddispatcher.h"
 #include "portableenvironment.h"
 #include <QFile>
@@ -515,7 +516,7 @@ int main(int argc, char *argv[])
   // J2：受管地图只读观测与空间证据原子（精确四名）——接入 runner 生产链。
   installAgentMapObservation(ctx.aiChat()->toolRunner(), ctx.projectSvc(), ctx.layerSvc(),
                              ctx.canvasCtl(), ctx.taskSvc(), &ctx);
-  paleo::app::installVdbExchange(&ctx, &window); // VDB 数据交换（app/vdbwiring），须在 attachWorkflows 之后
+  paleo::app::installVdbExchange(&ctx, &window); paleo::app::installSeismicSectionObjects(&ctx, &window);
   StartupTrace::mark(QStringLiteral("main_window_ready"));
   window.show();
   StartupTrace::mark(QStringLiteral("window_shown"));

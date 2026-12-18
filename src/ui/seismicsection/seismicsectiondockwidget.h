@@ -70,6 +70,12 @@ public:
     }
     void refreshWellOverlay(const std::vector<SectionWellInfo> &wells);
     bool hasRoute() const { return !m_route.empty(); }
+    const std::vector<glm::dvec2> &currentRoute() const { return m_route; }
+    const std::vector<glm::ivec2> &currentPathPoints() const { return m_lastPathPoints; }
+    SgySliceType currentSliceType() const { return m_sliceType; }
+    int currentSliceIndex() const { return m_sliceIndex; }
+    QString currentSectionTitle() const;
+    QString currentSourcePath() const;
     void setWells(const std::vector<SectionWellInfo> &wells);
     void setTimeDepthModel(const TimeDepthModel &model);
     void setLineTitle(const QString &title);

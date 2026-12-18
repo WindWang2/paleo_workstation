@@ -1,0 +1,91 @@
+// 层：视图
+#pragma once
+
+#include "domain/seismic/seismicsectionobject.h"
+
+#include <QDialog>
+
+class QCheckBox;
+class QComboBox;
+class QDoubleSpinBox;
+class QLineEdit;
+class QPlainTextEdit;
+class QPushButton;
+class QSpinBox;
+
+namespace paleo::seismicobj {
+
+// 地层属性编辑对话框
+class SectionStratumEditDialog : public QDialog {
+  Q_OBJECT
+public:
+  explicit SectionStratumEditDialog(const SectionStratumAttribute &initial = {},
+                                    QWidget *parent = nullptr);
+  SectionStratumAttribute result() const;
+
+private:
+  void updateColorPreview();
+
+  SectionStratumAttribute m_seed;
+  QLineEdit *m_editName = nullptr;
+  QLineEdit *m_editHorizonId = nullptr;
+  QLineEdit *m_editTopHorizon = nullptr;
+  QLineEdit *m_editBottomHorizon = nullptr;
+  QLineEdit *m_editLithology = nullptr;
+  QLineEdit *m_editFacies = nullptr;
+  QDoubleSpinBox *m_spinAvgTwt = nullptr;
+  QDoubleSpinBox *m_spinThicknessMs = nullptr;
+  QDoubleSpinBox *m_spinThicknessM = nullptr;
+  QPushButton *m_btnColor = nullptr;
+  QPlainTextEdit *m_editProperties = nullptr;
+  QString m_colorHex;
+};
+
+// 特殊点位标注编辑对话框
+class SectionPointMarkerEditDialog : public QDialog {
+  Q_OBJECT
+public:
+  explicit SectionPointMarkerEditDialog(const SectionPointMarker &initial = {},
+                                        const QStringList &stratumChoices = {},
+                                        QWidget *parent = nullptr);
+  SectionPointMarker result() const;
+
+private:
+  void updateColorPreview();
+
+  SectionPointMarker m_seed;
+  QLineEdit *m_editName = nullptr;
+  QComboBox *m_cboCategory = nullptr;
+  QDoubleSpinBox *m_spinTraceFrac = nullptr;
+  QDoubleSpinBox *m_spinTwtMs = nullptr;
+  QDoubleSpinBox *m_spinDepthM = nullptr;
+  QDoubleSpinBox *m_spinMapX = nullptr;
+  QDoubleSpinBox *m_spinMapY = nullptr;
+  QComboBox *m_cboStratum = nullptr;
+  QPlainTextEdit *m_editNote = nullptr;
+  QCheckBox *m_chkVisible = nullptr;
+  QPushButton *m_btnColor = nullptr;
+  QString m_colorHex;
+};
+
+// 剖面对象元信息与平面测线编辑对话框
+class SectionPlanarEditDialog : public QDialog {
+  Q_OBJECT
+public:
+  explicit SectionPlanarEditDialog(const SeismicSectionObject &initial = {},
+                                   QWidget *parent = nullptr);
+  SeismicSectionObject result() const;
+
+private:
+  SeismicSectionObject m_seed;
+  QLineEdit *m_editName = nullptr;
+  QLineEdit *m_editDescription = nullptr;
+  QComboBox *m_cboKind = nullptr;
+  QSpinBox *m_spinLineIndex = nullptr;
+  QLineEdit *m_editSourceVolume = nullptr;
+  QLineEdit *m_editCrs = nullptr;
+  QLineEdit *m_editWells = nullptr;
+  QPlainTextEdit *m_editVertices = nullptr;
+};
+
+} // namespace paleo::seismicobj

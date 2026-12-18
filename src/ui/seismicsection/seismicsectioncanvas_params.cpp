@@ -257,4 +257,32 @@ void SeismicSectionCanvas::setFaultSurfaceCut(
     update();
 }
 
+void SeismicSectionCanvas::setPointMarkerOverlays(const QVector<SectionPointMarkerDisplay> &markers) {
+    m_pointMarkerOverlays = markers;
+    update();
+}
+
+void SeismicSectionCanvas::setMapSyncCursor(bool visible, double traceFrac) {
+    const double clamped = std::clamp(traceFrac, 0.0, 1.0);
+    if (m_mapSyncCursorVisible == visible && (!visible || std::abs(m_mapSyncTraceFrac - clamped) < 1e-5))
+        return;
+    m_mapSyncCursorVisible = visible;
+    m_mapSyncTraceFrac = clamped;
+    update();
+}
+
+void SeismicSectionCanvas::centerOnTraceFrac(double traceFrac, double twtMs) {
+    if (!hasData()) return;
+    const QRect vp = viewportRect();
+    const double tracePos = std::clamp(traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1);
+    m_panX = (vp.width() * 0.5) - tracePos * m_zoomX;
+    if (std::isfinite(twtMs) && m_orientation == SectionOrientation::Vertical && m_dtMs > 1e-6f) {
+        m_panY = (vp.height() * 0.5) - ((twtMs - m_t0Ms) / m_dtMs) * m_zoomY;
+    }
+    m_mapSyncCursorVisible = true;
+    m_mapSyncTraceFrac = std::clamp(traceFrac, 0.0, 1.0);
+    touchDisplay();
+    update();
+}
+
 } // namespace seismic

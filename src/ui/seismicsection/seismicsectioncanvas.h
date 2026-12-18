@@ -41,11 +41,12 @@ struct SectionGainNode {
     double gain = 1.0;
 };
 
-// D4.1 解释拾取模式：无 / 种子拾取 / 断层线绘制
+// D4.1 解释拾取模式：无 / 种子拾取 / 断层线绘制 / 特殊点位标注
 enum class SectionPickMode {
     None = 0,
-    Seed = 1,   // 点击放层位种子点
-    Fault = 2   // 拖拽画断层折线
+    Seed = 1,        // 点击放层位种子点
+    Fault = 2,       // 拖拽画断层折线
+    PointMarker = 3  // 点击添加剖面特殊点位标注
 };
 
 // D4.1 剖面身份（列号 → 测线号换算；IL 剖面列=XL 轴，XL 剖面列=IL 轴）
@@ -192,6 +193,25 @@ public:
     void setFaultSurfaceCut(const FaultSurfaceCutDisplay &cut);
     const FaultSurfaceCutDisplay &faultSurfaceCut() const { return m_faultSurfaceCut; }
 
+    // ---- 剖面一级对象点位标注与平面位置联动叠加 ----
+    struct SectionPointMarkerDisplay
+    {
+        QString id;
+        QString name;
+        QString category;
+        double traceFrac = 0.0;
+        double twtMs = 0.0;
+        QColor color;
+        bool selected = false;
+        bool visible = true;
+    };
+    void setPointMarkerOverlays(const QVector<SectionPointMarkerDisplay> &markers);
+    const QVector<SectionPointMarkerDisplay> &pointMarkerOverlays() const { return m_pointMarkerOverlays; }
+    void setMapSyncCursor(bool visible, double traceFrac);
+    bool mapSyncCursorVisible() const { return m_mapSyncCursorVisible; }
+    double mapSyncTraceFrac() const { return m_mapSyncTraceFrac; }
+    void centerOnTraceFrac(double traceFrac, double twtMs = qQNaN());
+
     // Wells and calibration
     void setWells(const std::vector<SectionWellInfo> &wells);
     const std::vector<SectionWellInfo>& wells() const { return m_wells; }
@@ -329,6 +349,7 @@ public:
     double totalDistanceM() const;
     double sampleIntervalMs() const { return m_dtMs; }
     double startSampleMs() const { return m_t0Ms; }
+    const std::vector<glm::dvec2> &mapCoords() const { return m_mapCoords; }
 
     // Coordinates conversion
     double traceToPixelX(double trace) const;
@@ -341,6 +362,7 @@ public:
 signals:
     void horizonOverlaysChanged();
     void traceHovered(int traceIndex, double twtMs, double depthM, float amplitude, double mapX, double mapY);
+    void traceHoverLeft();
     void traceClicked(int traceIndex, double twtMs, double depthM, float amplitude, double mapX, double mapY);
     void zoomChanged(double zoomFactor);
     // 键盘 PgUp/PgDn 请求切片步进（±1）；切片索引归 dock 的滑杆所有。
@@ -350,6 +372,8 @@ signals:
     // D4.1/D4.4：拾取（列号+TWT；IL/XL 由 dock 经 SectionRef 解析）/ 断层折线
     void pickPlaced(int traceCol, double twtMs);
     void faultDrawn(const QVector<QPair<double, double>> &points); // (traceFrac, twtMs)
+    void pointMarkerPlaced(int traceCol, double traceFrac, double twtMs, double depthM, double mapX, double mapY);
+    void pointMarkerClicked(const QString &markerId);
     // L2：用户在画布上的原生导航（滚轮/拖动/双击/方向键/+-）——宿主据此把视窗组
     // 移交用户；Agent 的批量应用与书签重放不经本信号。
     void userViewportTouched();
@@ -377,6 +401,8 @@ private:
     void touchDisplay() { ++m_displayRevision; }
     // L2：批量应用后的统一重建（render/gain 组共用；实现在 seismicsectioncanvas_agent.cpp）
     void rebuildDisplayBatch();
+    void paintMapSyncCursor(QPainter &p, const QRect &vp) const;
+    void paintPointMarkers(QPainter &p, const QRect &vp) const;
     quint64 m_displayRevision = 0;
     quint64 m_paintRevision = 0;
     QVector<WellPinLabel> wellPinLabels() const;
@@ -524,6 +550,9 @@ private:
     QList<SeismicFaultSegment> m_faultOverlays;
     QVector<FaultStickDisplay> m_faultStickOverlays; // FaultSet 棒（goal/fault-interpretation）
     FaultSurfaceCutDisplay m_faultSurfaceCut;       // 断面-剖面交线（goal/fault-surface）
+    QVector<SectionPointMarkerDisplay> m_pointMarkerOverlays;
+    bool m_mapSyncCursorVisible = false;
+    double m_mapSyncTraceFrac = 0.0;
 
     // D5.3/D5.4/D5.7
     std::vector<WellTrajectory> m_wellTrajectories;

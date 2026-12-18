@@ -91,6 +91,14 @@ SeismicSectionDockWidget::~SeismicSectionDockWidget() {
         m_extraction->requestCancel();
 }
 
+QString SeismicSectionDockWidget::currentSectionTitle() const {
+    return m_lblTitle ? m_lblTitle->text() : QString();
+}
+
+QString SeismicSectionDockWidget::currentSourcePath() const {
+    return (m_volume && m_volume->IsLoaded()) ? paleo::fromFsPath(m_volume->Path()) : QString();
+}
+
 void SeismicSectionDockWidget::clearRoute() {
   if(m_extraction && m_extraction->running()){
     ++m_generation;

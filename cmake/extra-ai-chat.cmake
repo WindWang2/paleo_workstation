@@ -96,13 +96,31 @@ target_compile_definitions(tst_aiwiring PRIVATE
 add_dependencies(tst_aiwiring paleo_mkproject)
 set_tests_properties(tst_aiwiring PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_aichatcontroller LIBS paleo_workflow paleo_ai)
-add_paleo_test(tst_aiassistdock LIBS paleo_ui)
+# #980 第四十七批：4 个 AI 助手/会话/计划/配置 UI QTest 共享一个 runner；
+# ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
+# paleo_ui 静态闭包。合并资格：测试类名唯一；helper 均在 anonymous namespace
+# 或类/函数局部（pichattestcontroller 仍为 header-only fixture）；无
+# QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖、compile definitions、
+# perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正 ../src 与 fixture 相对包含层级；
+# 同名 FakeLlmServer 测试 fixture 按文件重命名，行为不变。tst_aitoolresultview 与
+# tst_g5_conversation_workbench 在独立对照二进制下也有既有失败，保持独立不纳入。
+add_paleo_test_batch(tst_ai_ui_batch
+  MODULE ui
+  LIBS paleo_ui
+  TESTS
+    tst_aiassistdock
+    tst_h2_sessioncombo
+    tst_h5_plan_workbench
+    tst_llmconfigdialog
+  SOURCES
+    tests/ui/tst_aiassistdock.cpp
+    tests/ui/tst_h2_sessioncombo.cpp
+    tests/ui/tst_h5_plan_workbench.cpp
+    tests/ui/tst_llmconfigdialog.cpp)
 # 方向93：工具结果结构化视图（分派/表格/键值对/血缘小图/兜底折叠）。
 add_paleo_test(tst_aitoolresultview LIBS paleo_ui)
 # 方向62：markdown 转换器（纯逻辑，无 UI）。
 add_paleo_test(tst_aimarkdown LIBS paleo_ai)
-# 方向62：图形化配置对话框（表单 round-trip / 密钥掩码 / 无钥匙串禁用态）。
-add_paleo_test(tst_llmconfigdialog LIBS paleo_ui)
 add_paleo_test(tst_pythonenvironmentdialog LIBS paleo_ui)
 
 # 方向61：工具调用闭环（tools 上送→tool_calls 执行→role=tool 回灌→终答）。

@@ -1,5 +1,6 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -11,9 +12,9 @@
 #include <QSpinBox>
 #include <QStandardPaths>
 
-#include "../src/ai/chat/llmclient.h"
-#include "../src/ui/ai/llmconfigdialog.h"
-#include "../src/ui/paleotheme.h"
+#include "../../src/ai/chat/llmclient.h"
+#include "../../src/ui/ai/llmconfigdialog.h"
+#include "../../src/ui/paleotheme.h"
 
 // 方向62：图形化配置对话框——视图契约（表单值/校验阻断/busy 态含关窗拦截/
 // 密钥掩码/无钥匙串禁用态）。落盘 round-trip 在 tst_aichatcontroller 的 applyConfig
@@ -226,5 +227,5 @@ void TestLlmConfigDialog::captureLedgerScreenshot() {
            "配置对话框截图落盘失败");
 }
 
-QTEST_MAIN(TestLlmConfigDialog)
+PALEO_QTEST_MAIN(TestLlmConfigDialog)
 #include "tst_llmconfigdialog.moc"

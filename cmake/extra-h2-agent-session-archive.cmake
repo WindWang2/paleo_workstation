@@ -5,4 +5,4 @@ target_sources(paleo_ai PRIVATE
 # P3b/P3d：原 paleo_workflow 源已迁子库（此处不再 target_sources）
 # P2e：ai UI 源已迁 paleo_ui_ai
 add_paleo_test(tst_h2_sessionarchive LIBS paleo_ai)
-add_paleo_test(tst_h2_sessioncombo LIBS paleo_ui)
+# tst_h2_sessioncombo 已并入 extra-ai-chat.cmake 的 #980 第四十七批 runner。

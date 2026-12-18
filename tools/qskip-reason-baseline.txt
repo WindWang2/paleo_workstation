@@ -4,7 +4,7 @@
 # 带 [env]|[data]|[platform]|[gl]|[optional]|[known] 的调用不入本表。
 tests/tst_ai_horizonsuggest.cpp:578fc4e5daffb6db:7
 tests/tst_aiassist_perf.cpp:78609ca271ab25e0:1
-tests/tst_aiassistdock.cpp:5fe7b28e18d515b3:1
+tests/ui/tst_aiassistdock.cpp:5fe7b28e18d515b3:1
 tests/tst_aitoolresultview.cpp:0ffb2c097c665b37:1
 tests/tst_assetpaging.cpp:3648ba38fc34a989:1
 tests/tst_c_workbench_commands.cpp:4f0c52a92d8f5a7c:3
@@ -43,7 +43,7 @@ tests/tst_io_importledger.cpp:967062fd8c73906f:4
 tests/tst_j1_petrophys_pi.cpp:50ab018762fdfb66:1
 tests/tst_j2_map_observation_pi_wire.cpp:52630e92f9cd54d7:1
 tests/tst_labelzorder.cpp:114dbf3c99ff07e5:2
-tests/tst_llmconfigdialog.cpp:5fe7b28e18d515b3:1
+tests/ui/tst_llmconfigdialog.cpp:5fe7b28e18d515b3:1
 tests/tst_m3_tool_selection_pi_e2e.cpp:a73448af43422d3b:1
 tests/tst_m3_tool_selection_pi_protocol.cpp:5151a30b18d2457b:3
 tests/tst_m5_seismic3d_pi.cpp:79f382f58e942395:1

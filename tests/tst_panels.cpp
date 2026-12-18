@@ -1091,6 +1091,8 @@ class TestPanels : public QObject
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
       PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
       DataImportService svc(nullptr, nullptr);
+      PreviewDocService previewDoc(&svc);
+      win.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc);
 
       auto *label = win.findChild<QLabel *>(QStringLiteral("statusCatalogError"));
@@ -1883,6 +1885,8 @@ class TestPanels : public QObject
 
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
       PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
+      PreviewDocService previewDoc(&st.svc);
+      win.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &st.svc);
       QDialog dlg;
       FolderImportWorkflow wf(&st.svc, nullptr);

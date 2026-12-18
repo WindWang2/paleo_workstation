@@ -24,6 +24,7 @@
 #include "../src/linkage/selectioncontext.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/petrophyscomputeservice.h"
+#include "../src/services/previewdoc.h"
 #include "../src/ui/correlation/curvebrowser.h"
 #include "../src/ui/correlation/petrophyspanel.h"
 #include "../src/ui/correlationpanel.h"
@@ -157,9 +158,10 @@ private slots:
 
     PaleoTaskService taskSvc;
     PetroPhysTaskService petroSvc(&taskSvc, nullptr);
+    PreviewDocService previewDoc(&svc);
     SelectionContext selection;
     PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
-    win.setSharedServices(nullptr, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
+    win.setSharedServices(&previewDoc, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
     win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
 
@@ -236,9 +238,10 @@ private slots:
     const auto openGate = qScopeGuard([&gate] { gate.release(); }); // 断言失败提前返回时也放行 worker
     PetroPhysTaskService petroSvc(&taskSvc, nullptr);
     {
+      PreviewDocService previewDoc(&svc);
       SelectionContext selection;
       PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, &selection);
-      win.setSharedServices(nullptr, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
+      win.setSharedServices(&previewDoc, nullptr, &petroSvc, nullptr, nullptr); // 本例不用剖面两库
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc, nullptr, nullptr, nullptr,
                           nullptr, nullptr, &taskSvc);
       win.refreshCorrelationWells();

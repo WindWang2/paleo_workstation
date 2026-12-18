@@ -506,13 +506,11 @@ void PaleoMainWindow::setDataGraphWorkflow(DataGraphWorkflow *workflow)
 
 void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc)
 {
-  // A-W1（#974）：优先组装根共享实例（AppContext 拥有，main.cpp 注入）；
-  // 预览门面未注入（测试/小环境）沿用窗口自建兜底，行为与接线前一致。
-  // #973：地震任务服务只取注入——窗口不再自建业务对象，未注入相关入口降级。
-  if (m_sharedPreviewDoc)
-    m_previewDoc = m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览共用）
-  else if (importSvc)
-    m_previewDoc = new PreviewDocService(importSvc, this);
+  // #973 收口（Phase 0 P0-1）：壳层不再自建 PreviewDocService，全部预览/任务
+  // 服务由组装根（AppContext / 测试夹具）通过 setSharedServices() 注入；未注入
+  // 时相关预览入口保持降级，不跨越视图层边界 new 业务服务。
+  Q_UNUSED(importSvc);
+  m_previewDoc = m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览共用）
   if (m_sharedSeismicSvc)
     m_seismicTaskSvc = m_sharedSeismicSvc;
   m_petroPhysSvc = m_sharedPetroPhysSvc; // #973：同口径——装配时取用，此后不再变

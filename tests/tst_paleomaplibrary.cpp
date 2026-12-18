@@ -60,6 +60,7 @@
 #include "../src/services/dataexport.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/io/paleomapfiles.h"
+#include "../src/workflow/folderimport.h"
 #include "../src/workflow/paleomaplibrary.h"
 #include "../src/workflow/projectareasummary.h"
 #include "../src/workflow/mappingworkbench.h"
@@ -195,6 +196,10 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    PreviewDocService previewDoc(&f.importer);
+    FolderImportWorkflow folderImport(&f.importer, &f.tasks);
+    window.setFolderImportWorkflow(&folderImport);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     auto *button = window.findChild<QPushButton *>("importOfflineBasemap"); QVERIFY(button); QVERIFY(button->isEnabled()); button->click();
     auto *dialog = window.findChild<OfflineBasemapDialog *>(); QVERIFY(dialog); QVERIFY(dialog->isVisible());
@@ -231,6 +236,10 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    PreviewDocService previewDoc(&f.importer);
+    FolderImportWorkflow folderImport(&f.importer, &f.tasks);
+    window.setFolderImportWorkflow(&folderImport);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     const QList<QPair<QString, QString>> buttons{{"importWells", "wells"}, {"importWellLogs", "well_log"},
         {"importSeismic", "seismic"}, {"importBoundary", "boundary"}, {"importFolder", "folder"},
@@ -269,6 +278,10 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    PreviewDocService previewDoc(&f.importer);
+    FolderImportWorkflow folderImport(&f.importer, &f.tasks);
+    window.setFolderImportWorkflow(&folderImport);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     bool reviewed = false;
     QTimer poll; poll.setInterval(10); connect(&poll, &QTimer::timeout, &window, [&] {
@@ -311,6 +324,10 @@ private slots:
       PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
       ValidationWorkflow validation(&f.layers, &f.store);
       PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+      PreviewDocService previewDoc(&f.importer);
+      FolderImportWorkflow folderImport(&f.importer, &f.tasks);
+      window.setFolderImportWorkflow(&folderImport);
+      window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
       window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
       bool reviewed = false, boundaryDefault = false;
       QTimer poll; poll.setInterval(10); connect(&poll, &QTimer::timeout, &window, [&] {
@@ -334,6 +351,10 @@ private slots:
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers);
     ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    PreviewDocService previewDoc(&f.importer);
+    FolderImportWorkflow folderImport(&f.importer, &f.tasks);
+    window.setFolderImportWorkflow(&folderImport);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     bool reviewed = false;
     QTimer::singleShot(0, &window, [&] {
@@ -355,6 +376,10 @@ private slots:
     SelectionContext selection; selection.setActiveHorizon("D61"); PredictionWorkflow prediction(&f.processing, &f.layers);
     CompositionWorkflow composition(&f.processing, &f.layers); ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    PreviewDocService previewDoc(&f.importer);
+    FolderImportWorkflow folderImport(&f.importer, &f.tasks);
+    window.setFolderImportWorkflow(&folderImport);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store, nullptr, nullptr, &f.tasks);
     auto *list = window.findChild<DataListPanel *>(); QVERIFY(list); list->refreshAssetTable(); list->selectAssetInViews(id);
     bool shown = false;
@@ -812,6 +837,8 @@ private slots:
     SelectionContext selection; selection.setActiveHorizon("D61"); PredictionWorkflow prediction(&f.processing, &f.layers);
     CompositionWorkflow composition(&f.processing, &f.layers); ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    PreviewDocService previewDoc(&f.importer);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store);
     window.attachWorkbench(&f.work);
     auto *preview = window.findChild<DataPreviewTabs *>(); QVERIFY(preview);
@@ -1044,6 +1071,8 @@ private slots:
     SelectionContext selection; selection.setActiveHorizon("D62");
     PredictionWorkflow prediction(&f.processing, &f.layers); CompositionWorkflow composition(&f.processing, &f.layers); ValidationWorkflow validation(&f.layers, &f.store);
     PaleoMainWindow window(&controller, &f.project, &f.layers, nullptr, &selection);
+    PreviewDocService previewDoc(&f.importer);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store); window.attachWorkbench(&f.work);
     window.resize(1400, 1000); window.show();
     const auto v = f.importer.catalog()->currentVersion(result.assets.first()); const auto id = v.extra.value("layer_id").toString();

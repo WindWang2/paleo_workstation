@@ -9,7 +9,12 @@ if(PALEO_ONNXRUNTIME STREQUAL "OFF" OR
   return()
 endif()
 
-set(_paleo_ort_prefix "${CMAKE_SOURCE_DIR}/vendor/onnxruntime")
+set(PALEO_ORT_PREFIX "" CACHE PATH "Optional external pinned ONNX Runtime prefix for worktrees")
+if(PALEO_ORT_PREFIX)
+  set(_paleo_ort_prefix "${PALEO_ORT_PREFIX}")
+else()
+  set(_paleo_ort_prefix "${CMAKE_SOURCE_DIR}/vendor/onnxruntime")
+endif()
 if(NOT EXISTS "${_paleo_ort_prefix}")
   # #965：CI 下禁止因缺少 vendored ORT 而静默跳过 17 个 ONNX 测试；
   # 非 CI 本地开发仍维持 AUTO 可选降级，CI 缺 ORT 必须 configure 期硬失败。

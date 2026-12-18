@@ -4,11 +4,11 @@
 
 ## 现状与棘轮
 
-历史原因，`src/ui` 仍残留以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这些残留（当前 13 处；数量以基线文件为准）：
+`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 看守 `src/ui` 内的业务对象构造，**截至 Phase 0 P0-1 已清零（0 处）**：
 
 - 新增 `new *Workflow|Service|Controller|Store` 在 `src/ui` 即红（含带命名空间限定的写法，如 `new seismic::SeismicTaskService`；`composition_root_selftest` 钉住这一形态）；
 - 删除一处后必须同步下调基线（只减不增）；
-- 新功能需要业务对象时，优先在 `AppContext` 创建并经 `setSharedServices` / `attach*` 注入。
+- 新功能需要业务对象时，优先在 `AppContext` 创建并经 `setSharedServices` / `attach*` / `IPaleoAppContext` 注入。
 
 闸门边界（2026-12-10 第二批扩闸）：数 `new` 表达式与 `std::make_unique` / `std::make_shared`；视图自有类豁免须同时满足「定义在 `src/ui`」与「在评审白名单内」（`WellCompositeStore`、`ConstraintDrawController` 等 6 个）；白名单之外的 `src/ui` 新定义业务类照计，仅前置声明在 `src/ui`、定义在别层的仍算；找不到定义的保守计违规。栈构造的临时对象不在闸内（`src/ui` 现有 7 处，同步即用即毁、无生命周期问题，属「视图直接调业务 API」的另一类收敛，另列）。
 
@@ -43,6 +43,8 @@
 2026-12-18（#973 datapreview 批）：`DataPreviewTabs` 删除 `setImportService` 视图内自建门面路径，只保留 `setDocService` 非拥有注入；测试/小环境改由夹具显式持有 `PreviewDocService` 后注入。基线 3 → 2 条。
 
 2026-12-18（#973 correlation 批）：连井剖面异步 LAS 不再自建 `PreviewDocService`，改注入壳共享预览门面；请求按 consumer 与 correlation 前缀键隔离，工程复位/析构只释放本面板在途键。未注入时异步入口明确失败。基线 2 → 1 条。
+
+2026-12-19（#973 收口 · Phase 0 P0-1）：移除 `PaleoMainWindow::resolvePreviewServices` 中最后一处 `new PreviewDocService(importSvc, this)` 视图兜底构造，预览门面完全由组装根 / 测试夹具通过 `setSharedServices()` 注入（未注入时安全降级）；清空 `tools/composition-root-baseline.txt` 至 **0 条**。
 
 ## 目标
 

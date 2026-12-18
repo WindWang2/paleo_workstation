@@ -752,7 +752,7 @@ private slots:
   PaleoProjectStore store;DataImportService importer(&store);importer.setProjectDir(project);
   auto *catalog=importer.catalog();QVERIFY(registerAreaWells(*catalog,&error));QVERIFY(registerAreaSources(*catalog,&error));
   QCOMPARE(catalog->assets().size(),1);
-  DataPreviewTabs preview;preview.setImportService(&importer);preview.openAsset(catalog->assets().front().id);
+  PreviewDocService doc(&importer);DataPreviewTabs preview;preview.setDocService(&doc);preview.openAsset(catalog->assets().front().id);
   auto *rendered=preview.findChild<WellComposite::WellCompositePanel *>("wellCompositePanel");QVERIFY(rendered);
   QTRY_COMPARE_WITH_TIMEOUT(rendered->currentData().continuousCurves.size(),1,10000);
   QCOMPARE(rendered->currentData().continuousCurves.front().values.front(),10.f);

@@ -1,3 +1,2 @@
 src/ui/correlationpanel.cpp:152:PreviewDocService
-src/ui/datapreview/datapreviewtabs.cpp:255:PreviewDocService
 src/ui/paleomainwindow_attach.cpp:515:PreviewDocService

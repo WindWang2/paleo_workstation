@@ -1,9 +1,9 @@
 // 层：测试壳
 // W4：DataPreviewTabs 接上 WorkspaceDockDocuments 后，预览页是中央标签条上的文档
 // （docs/planning/VIEW_DOCUMENT_TABS_W4_PLAN.md §4.2）。不接文档类时保持自带标签条。
-#include "../src/ui/datapreview/datapreviewtabs.h"
-#include "../src/ui/pages/datagraphpage.h"
-#include "../src/ui/workspacedockdocuments.h"
+#include "../../src/ui/datapreview/datapreviewtabs.h"
+#include "../../src/ui/pages/datagraphpage.h"
+#include "../../src/ui/workspacedockdocuments.h"
 
 #include <QLabel>
 #include <QPointer>
@@ -12,6 +12,7 @@
 #include <QTabBar>
 #include <QTabWidget>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 namespace {
 struct Fixture {
@@ -236,5 +237,5 @@ void tst_DataPreviewDocuments::standaloneModeKeepsInnerTabs()
   QCOMPARE(preview.currentAssetKey(), QStringLiteral("project_dashboard"));
 }
 
-QTEST_MAIN(tst_DataPreviewDocuments)
+PALEO_QTEST_MAIN(tst_DataPreviewDocuments)
 #include "tst_datapreview_documents.moc"

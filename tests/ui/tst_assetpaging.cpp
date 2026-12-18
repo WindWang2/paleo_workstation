@@ -1,4 +1,6 @@
+// 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QTemporaryDir>
 #include <QTableWidget>
 #include <QHeaderView>
@@ -22,15 +24,15 @@
 #include <sys/stat.h>
 #include <cstring>
 #endif
-#include "../src/io/perffixtures.h"
-#include "../src/io/dataimportservice.h"
-#include "../src/services/previewdoc.h"
-#include "../src/services/storagegovernance.h"
-#include "../src/ui/pages/datalist.h"
-#include "../src/workflow/storagegovernancecontroller.h"
-#include "../src/ui/dialogs/storagegovernancedialog.h"
-#include "../src/ui/paleotheme.h"
-#include "../src/workflow/importledger.h"
+#include "../../src/io/perffixtures.h"
+#include "../../src/io/dataimportservice.h"
+#include "../../src/services/previewdoc.h"
+#include "../../src/services/storagegovernance.h"
+#include "../../src/ui/pages/datalist.h"
+#include "../../src/workflow/storagegovernancecontroller.h"
+#include "../../src/ui/dialogs/storagegovernancedialog.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/workflow/importledger.h"
 
 #ifdef Q_OS_LINUX
 namespace {
@@ -890,5 +892,5 @@ private slots:
     QFile f(probe.filePath()); QVERIFY(f.open(QIODevice::ReadOnly)); QCOMPARE(f.readAll(), QByteArray("{broken")); // 只读查看不改原件
   }
 };
-QTEST_MAIN(TestAssetPaging)
+PALEO_QTEST_MAIN(TestAssetPaging)
 #include "tst_assetpaging.moc"

@@ -1,5 +1,7 @@
+// 层：测试壳
 #include <QSignalSpy>
 #include <QTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QItemSelectionModel>
 #include <QScrollBar>
 #include <tuple>
@@ -253,5 +255,5 @@ void TestDataopsIncremental::mutationDemonstration_resetOccursIfChannelBypassed(
   QVERIFY(selModel->selection().isEmpty());
 }
 
-QTEST_MAIN(TestDataopsIncremental)
+PALEO_QTEST_MAIN(TestDataopsIncremental)
 #include "tst_dataops_incremental.moc"

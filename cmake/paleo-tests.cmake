@@ -667,14 +667,37 @@ add_paleo_test(tst_datapreview LIBS paleo_ui)
 target_compile_definitions(tst_datapreview PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # W4：预览页进中央标签（docs/planning/VIEW_DOCUMENT_TABS_W4_PLAN.md）
-add_paleo_test(tst_datapreview_documents LIBS paleo_ui)
+# #980 第四十九批：6 个资产分页/资料图谱/数据操作/预览与工作区文档 UI QTest
+# 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再
+# 重复链接 6 份 paleo_ui 静态闭包。合并资格：测试类名唯一；helper 均在 anonymous
+# namespace 或类/函数局部；无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具
+# 依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正
+# ../src 与 helper fixture 相对包含层级。tst_assetpaging 原独立目标的 CMAKE_DL_LIBS
+# 链接在 runner 上原样保留。
+add_paleo_test_batch(tst_data_document_ui_batch
+  MODULE ui
+  LIBS paleo_ui
+  TESTS
+    tst_assetpaging
+    tst_datagraphpage
+    tst_dataops_incremental
+    tst_dataops_ui_receipts
+    tst_datapreview_documents
+    tst_workspacedocuments
+  SOURCES
+    tests/ui/tst_assetpaging.cpp
+    tests/ui/tst_datagraphpage.cpp
+    tests/ui/tst_dataops_incremental.cpp
+    tests/ui/tst_dataops_ui_receipts.cpp
+    tests/ui/tst_datapreview_documents.cpp
+    tests/ui/tst_workspacedocuments.cpp)
+target_link_libraries(tst_data_document_ui_batch PRIVATE ${CMAKE_DL_LIBS})
 # ---- W7 新接缝测试（docs/UI_LAYER_PLAN.md）----
 add_paleo_test(tst_folderimport LIBS paleo_workflow paleo_ui)
 target_compile_definitions(tst_folderimport PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # ---- 方向 30：工区数据管线与健康管理 ----
-add_paleo_test(tst_assetpaging LIBS paleo_ui)
-target_link_libraries(tst_assetpaging PRIVATE ${CMAKE_DL_LIBS})
+# tst_assetpaging 及其 CMAKE_DL_LIBS 链接已并入上方 #980 第四十九批 runner。
 # tst_cataloghealth（体检召回）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_dataexport LIBS paleo_workflow)
 add_paleo_test(tst_exportpipeline LIBS paleo_ui)

@@ -85,7 +85,7 @@ else()
 endif()
 
 # tst_dockmanager 已并入 paleo-tests.cmake 的 #980 第四十八批 runner。
-add_paleo_test(tst_workspacedocuments LIBS paleo_ui)
+# tst_workspacedocuments 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
 add_paleo_test(tst_shell_chrome)   # goal7/ui-shell：真实主窗 dock 策略在保存/恢复/重置布局后保持（伞式，同 tst_ui 模式）
 
 # ---- l10n 门禁与变异自检（Milestone 5 / R5）----

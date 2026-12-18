@@ -6,6 +6,7 @@
 //     不以截图代替状态检查；
 //   · RAW 受管版本字节前后校验（数据不可变约束）。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -20,12 +21,12 @@
 #include <QTimer>
 #include <QVariant>
 
-#include "../src/io/dataimportservice.h"
-#include "../src/services/jsonsidecar.h"
-#include "../src/services/previewdoc.h"
-#include "../src/ui/pages/datalist.h"
-#include "../src/ui/pages/pagepanels.h"
-#include "helpers/dataopsfixture.h"
+#include "../../src/io/dataimportservice.h"
+#include "../../src/services/jsonsidecar.h"
+#include "../../src/services/previewdoc.h"
+#include "../../src/ui/pages/datalist.h"
+#include "../../src/ui/pages/pagepanels.h"
+#include "../helpers/dataopsfixture.h"
 
 using paleo::tests::dataops::DataOpsFixture;
 using paleo::tests::dataops::driveModalNextTick;
@@ -345,5 +346,5 @@ void TestDataOpsUiReceipts::readonlyGuardSurfacesInUi()
   svc.catalog()->setLockedReadOnly(false);
 }
 
-QTEST_MAIN(TestDataOpsUiReceipts)
+PALEO_QTEST_MAIN(TestDataOpsUiReceipts)
 #include "tst_dataops_ui_receipts.moc"

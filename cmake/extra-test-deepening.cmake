@@ -21,4 +21,4 @@ if(PALEO_HAVE_ORT)
 endif()
 
 # B 线：增量更新通道与状态保留测试套件
-add_paleo_test(tst_dataops_incremental LIBS paleo_ui)
+# tst_dataops_incremental 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。

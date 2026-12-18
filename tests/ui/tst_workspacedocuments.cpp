@@ -1,6 +1,6 @@
 // 层：测试壳
-#include "../src/ui/workspacedockdocuments.h"
-#include "../src/ui/workspacedockdocuments_session.h"
+#include "../../src/ui/workspacedockdocuments.h"
+#include "../../src/ui/workspacedockdocuments_session.h"
 
 #include <QDockWidget>
 #include <QLabel>
@@ -12,6 +12,7 @@
 #include <QTemporaryDir>
 #include <QVBoxLayout>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 namespace {
 WorkspaceDockDocuments::Host blankHost(QString *page)
@@ -828,5 +829,5 @@ void tst_WorkspaceDockDocuments::documentTitleAndCentralContextMenu()
   QCOMPARE(menu.first().at(0).toString(), QStringLiteral("preview:a"));
 }
 
-QTEST_MAIN(tst_WorkspaceDockDocuments)
+PALEO_QTEST_MAIN(tst_WorkspaceDockDocuments)
 #include "tst_workspacedocuments.moc"

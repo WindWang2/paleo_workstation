@@ -3,6 +3,7 @@
 // 「返回上一图谱」只能回到用户真正请求过的图谱状态——单一入口（打开成果
 // 追溯/资料关联）不得在栈里留下中间态。
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 #include <cmath>
 #include <QAbstractButton>
 #include <QComboBox>
@@ -16,26 +17,26 @@
 #include <QTextBrowser>
 #include <QScrollBar>
 #include <QTreeWidget>
-#include "../src/ui/pages/datagraphcanvas.h"
+#include "../../src/ui/pages/datagraphcanvas.h"
 #include <QTemporaryDir>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include "helpers/visualcapture.h"
-#include "../src/ui/pages/datalist.h"
-#include "../src/workflow/storagegovernancecontroller.h"
+#include "../helpers/visualcapture.h"
+#include "../../src/ui/pages/datalist.h"
+#include "../../src/workflow/storagegovernancecontroller.h"
 #include <QToolButton>
 
-#include "../src/catalog/datacatalog.h"
-#include "../src/io/dataimportservice.h"
-#include "../src/io/perffixtures.h"
-#include "../src/metadata/paleoprojectstore.h"
-#include "../src/services/datagraph.h"
-#include "../src/services/previewdoc.h"
-#include "../src/ui/pages/datagraphpage.h"
-#include "../src/ui/pages/datagraphsceneitems.h"
-#include "../src/ui/paleotheme.h"
-#include "../src/workflow/assetops.h"
-#include "../src/workflow/datagraphworkflow.h"
+#include "../../src/catalog/datacatalog.h"
+#include "../../src/io/dataimportservice.h"
+#include "../../src/io/perffixtures.h"
+#include "../../src/metadata/paleoprojectstore.h"
+#include "../../src/services/datagraph.h"
+#include "../../src/services/previewdoc.h"
+#include "../../src/ui/pages/datagraphpage.h"
+#include "../../src/ui/pages/datagraphsceneitems.h"
+#include "../../src/ui/paleotheme.h"
+#include "../../src/workflow/assetops.h"
+#include "../../src/workflow/datagraphworkflow.h"
 
 using paleo::datagraph::Mode;
 
@@ -824,5 +825,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestDataGraphPage)
+PALEO_QTEST_MAIN(TestDataGraphPage)
 #include "tst_datagraphpage.moc"

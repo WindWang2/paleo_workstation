@@ -3,4 +3,4 @@
 add_paleo_test(tst_datagraph LIBS paleo_workflow paleo_io)
 add_paleo_test(tst_dataopssidecar LIBS paleo_store)  # sidecar 原子写/损坏告警
 # opt-01（2026-10-16）：资料图谱页返回栈页面级契约。
-add_paleo_test(tst_datagraphpage LIBS paleo_ui)
+# tst_datagraphpage 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。

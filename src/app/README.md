@@ -42,6 +42,8 @@
 
 2026-12-18（#973 datapreview 批）：`DataPreviewTabs` 删除 `setImportService` 视图内自建门面路径，只保留 `setDocService` 非拥有注入；测试/小环境改由夹具显式持有 `PreviewDocService` 后注入。基线 3 → 2 条。
 
+2026-12-18（#973 correlation 批）：连井剖面异步 LAS 不再自建 `PreviewDocService`，改注入壳共享预览门面；请求按 consumer 与 correlation 前缀键隔离，工程复位/析构只释放本面板在途键。未注入时异步入口明确失败。基线 2 → 1 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

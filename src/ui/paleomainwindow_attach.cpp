@@ -610,7 +610,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
       corrPanel = new WellCorrelationPanel(m_selection, this);
       corrPanel->hide();
       corrPanel->setObjectName(QStringLiteral("correlationPanel"));
-      corrPanel->setTaskService(taskSvc); // B1：大 LAS 解析走 quiet 异步（nullptr 保持同步旧路径）
+      corrPanel->setLasDocService(m_previewDoc); corrPanel->setTaskService(taskSvc); // #973 共享门面注入；B1 quiet 异步
       // goal/ui-experience-polish：异步 LAS 解析失败此前全仓无消费者——井列
       // 静默不出现对用户不可见；接状态栏 + MessageLog（错误可见，E1 弹窗豁免）。
       connect(corrPanel, &WellCorrelationPanel::lasLoadError, this,

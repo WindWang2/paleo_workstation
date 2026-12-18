@@ -117,6 +117,9 @@ class WellCorrelationPanel : public QWidget
     void mergeComputedCurves(const QString &wellId, const QList<LasCurve> &computed);
 
     // --- B1：LAS 解析任务服务（quiet 异步；空 = 同步旧路径）---------------------
+    // #973 correlation 批：异步 LAS 门面由组装根/测试夹具非拥有注入；未注入时
+    // 异步入口明确失败，视图不再自建业务服务对象。
+    void setLasDocService(PreviewDocService *service);
     void setTaskService(PaleoTaskService *svc);
     PaleoTaskService *taskService() const { return m_taskSvc; }
     // 该井是否有 LAS 解析请求在途（异步模式；同步路径恒 false）。
@@ -165,9 +168,10 @@ class WellCorrelationPanel : public QWidget
     void applyLasCurves(const QString &wellId, const QList<LasCurve> &curves);
     bool applyLasTrack(const QString &wellId, const QStringList &names,
                        const QList<LasCurve> &curves, const QString &mnemonic);
-    // B1：提交 quiet 异步解析；返回 false = 路径空/文件不存在（同步可判）。
+    // B1：提交 quiet 异步解析；返回 false = 路径空/文件不存在/门面未注入（同步可判）。
     bool submitLasLoad(const QString &wellId, const QString &lasPath,
                        bool withTrack, const QString &mnemonic);
+    void releasePendingLas();
 
     qreal yForDepth(float displayDepth) const;  // display-space axis mapping
     float depthAtY(qreal y) const;
@@ -179,7 +183,7 @@ class WellCorrelationPanel : public QWidget
     // LAS 解析与结果移交由数据门面统一编排；视图只记录对应的呈现意图。
     QPointer<PaleoTaskService> m_taskSvc;
     PreviewDocService *m_lasDoc = nullptr;
-    struct LasPresentation { bool withTrack; QString mnemonic; };
+    struct LasPresentation { bool withTrack; QString mnemonic; QString wellId; };
     QHash<QString, LasPresentation> m_pendingLas;
     QList<QGraphicsPathItem *> m_columnItems;              // current scene columns
     QList<HorizonMarkerSet::ColumnGeom> m_lastGeoms;        // geoms matching m_columnItems

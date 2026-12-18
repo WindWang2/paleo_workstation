@@ -37,6 +37,15 @@
 
 #include "correlation/correlationpanel_scene_internal.h"
 
+namespace
+{
+// 共享 PreviewDocService 内按调用方键隔离：连井剖面用井 id，数据预览用资产 id。
+QString correlationLasRequestKey(const QString &wellId)
+{
+  return QStringLiteral("correlation/") + wellId;
+}
+} // namespace
+
 WellCorrelationPanel::WellCorrelationPanel(SelectionContext *ctx, QWidget *parent)
   : QWidget(parent), m_ctx(ctx)
 {
@@ -148,12 +157,25 @@ WellCorrelationPanel::WellCorrelationPanel(SelectionContext *ctx, QWidget *paren
   // grabber alive (rebuildScene never clears the chrome layer).
   connect(m_markers, &HorizonMarkerSet::markerDepthChanged, this,
           [this](const QString &, const QString &, float) { rebuildScene(); });
+}
 
-  m_lasDoc = new PreviewDocService(nullptr, this);
+void WellCorrelationPanel::setLasDocService(PreviewDocService *service)
+{
+  if (m_lasDoc == service)
+    return;
+  releasePendingLas();
+  if (m_lasDoc)
+    disconnect(m_lasDoc, nullptr, this, nullptr);
+  m_lasDoc = service;
+  if (!m_lasDoc)
+    return;
+  m_lasDoc->setTaskService(m_taskSvc); // 接线顺序无关：后注入门面也接同一执行器
   connect(m_lasDoc, &PreviewDocService::lasReady, this,
-          [this](const QString &wellId, const QStringList &names, const QList<LasCurve> &curves) {
-    if (!m_pendingLas.contains(wellId)) return;
-    const auto presentation = m_pendingLas.take(wellId);
+          [this](const QString &key, const QStringList &names, const QList<LasCurve> &curves,
+                 quint64 consumer) {
+    if (consumer != PreviewDocService::consumerTag(this) || !m_pendingLas.contains(key)) return;
+    const auto presentation = m_pendingLas.take(key);
+    const QString wellId = presentation.wellId;
     if (curves.isEmpty()) {
       emit lasLoadFinished(wellId, false);
       emit lasLoadError(wellId, tr("LAS 无数据曲线"));
@@ -167,28 +189,39 @@ WellCorrelationPanel::WellCorrelationPanel(SelectionContext *ctx, QWidget *paren
       emit lasLoadFinished(wellId, true);
     }
   });
-  const auto failed = [this](const QString &wellId, const QString &reason) {
-    if (!m_pendingLas.remove(wellId)) return;
+  const auto failed = [this](const QString &key, const QString &reason, quint64 consumer) {
+    if (consumer != PreviewDocService::consumerTag(this) || !m_pendingLas.contains(key)) return;
+    const auto presentation = m_pendingLas.take(key);
+    const QString wellId = presentation.wellId;
     emit lasLoadFinished(wellId, false);
     emit lasLoadError(wellId, reason);
     showEmptyErrorIfIdle(wellId, reason);
   };
   connect(m_lasDoc, &PreviewDocService::lasFailed, this, failed);
   connect(m_lasDoc, &PreviewDocService::lasCancelled, this,
-          [this, failed](const QString &wellId) { failed(wellId, tr("测井读取已取消")); });
+          [this, failed](const QString &key, quint64 consumer) {
+            failed(key, tr("测井读取已取消"), consumer);
+          });
+}
+
+void WellCorrelationPanel::releasePendingLas()
+{
+  if (m_lasDoc)
+    for (const QString &key : m_pendingLas.keys())
+      m_lasDoc->releaseLas(key, this);
+  m_pendingLas.clear();
 }
 
 WellCorrelationPanel::~WellCorrelationPanel()
 {
-  m_lasDoc->resetProjectState();
+  releasePendingLas();
   qDeleteAll(m_columns);
   delete m_ruler;
 }
 
 void WellCorrelationPanel::resetProject()
 {
-  m_lasDoc->resetProjectState();
-  m_pendingLas.clear();
+  releasePendingLas();
   m_lasByWell.clear();
   if (m_browser)
     m_browser->setCurves(QString(), {});
@@ -198,12 +231,13 @@ void WellCorrelationPanel::resetProject()
 void WellCorrelationPanel::setTaskService(PaleoTaskService *svc)
 {
   m_taskSvc = svc;
-  m_lasDoc->setTaskService(svc);
+  if (m_lasDoc)
+    m_lasDoc->setTaskService(svc);
 }
 
 bool WellCorrelationPanel::isLasLoadPending(const QString &wellId) const
 {
-  return m_pendingLas.contains(wellId);
+  return m_pendingLas.contains(correlationLasRequestKey(wellId));
 }
 
 // B1：解析结果的回填出口——browser 列表 + m_lasByWell 快照。
@@ -283,8 +317,15 @@ bool WellCorrelationPanel::submitLasLoad(const QString &wellId,
   if (lasPath.isEmpty() || !QFile::exists(lasPath))
     return false; // 快速失败留在同步侧：调用方当场拿到 false
   if (!m_taskSvc) return false;
-  m_pendingLas.insert(wellId, {withTrack, mnemonic});
-  m_lasDoc->requestLas(wellId, lasPath);
+  if (!m_lasDoc) {
+    const QString reason = tr("测井预览服务未注入");
+    emit lasLoadError(wellId, reason);
+    showEmptyErrorIfIdle(wellId, reason);
+    return false;
+  }
+  const QString key = correlationLasRequestKey(wellId);
+  m_pendingLas.insert(key, {withTrack, mnemonic, wellId});
+  m_lasDoc->requestLas(key, lasPath, {}, this);
   return true;
 }
 

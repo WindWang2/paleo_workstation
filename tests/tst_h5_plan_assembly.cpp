@@ -360,6 +360,7 @@ int main(int argc, char *argv[]) {
     qFatal("AppContext failed to initialize the QGIS runtime");
   PaleoMainWindow win(ctx.canvasCtl(), ctx.projectSvc(), ctx.layerSvc(),
                       ctx.toolSvc(), ctx.selection());
+  win.setSharedServices(ctx.previewDoc(), nullptr, nullptr, nullptr, nullptr);
   win.attachWorkflows(ctx.predictionWf(), ctx.constraintWf(), ctx.compositionWf(),
                       ctx.validationWf(), ctx.importSvc(), ctx.seismicLink(),
                       ctx.processingSvc(), ctx.store(), ctx.editingSvc(),

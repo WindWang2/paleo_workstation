@@ -294,6 +294,7 @@ void TestFaciesMappingAttach::startJobFailureUnlocksPanel()
 
   PaleoMainWindow win(m_ctx->canvasCtl(), m_ctx->projectSvc(), m_ctx->layerSvc(),
                       m_ctx->toolSvc(), m_ctx->selection());
+  win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
   win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                       m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                       m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -327,6 +328,7 @@ void TestFaciesMappingAttach::asyncFinishHooksJobCompletedOnOwnerThread()
 
   PaleoMainWindow win(m_ctx->canvasCtl(), m_ctx->projectSvc(), m_ctx->layerSvc(),
                       m_ctx->toolSvc(), m_ctx->selection());
+  win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
   win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                       m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                       m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),

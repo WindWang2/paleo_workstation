@@ -178,7 +178,9 @@ private slots:
     }
     DataGraphWorkflow graphWorkflow;
     DerivationWorkflow derivationWorkflow;
+    PreviewDocService previewDoc(&import);
     PaleoMainWindow window(nullptr, nullptr, nullptr, nullptr, nullptr);
+    window.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
     window.setGraphWorkflows(&graphWorkflow, &derivationWorkflow);
     window.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &import);
     // 起始页隐藏右栏「数据属性」dock；真实流程在工程打开后才进工作区并恢复它。

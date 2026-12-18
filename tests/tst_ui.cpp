@@ -206,7 +206,7 @@ class TestUiShell : public QObject
       m_win->setStorageGovernanceController(m_ctx->storageGovernance()); // #973：与 main.cpp 同一装配
       m_win->setFolderImportWorkflow(m_ctx->folderImportWf());
       m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
-      m_win->setDataGraphWorkflow(m_ctx->dataGraphWf());
+      m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
     }
 
     void cleanupTestCase()

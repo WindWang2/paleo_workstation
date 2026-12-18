@@ -88,7 +88,7 @@ class TestComposeWorkflow : public QObject
       QVERIFY2(m_ctx->ready(), "AppContext failed to bring up QgisRuntime");
       m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
                                   m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
-      m_win->setDataGraphWorkflow(m_ctx->dataGraphWf());
+      m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
       m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                              m_ctx->compositionWf(), m_ctx->validationWf(),
                              m_ctx->importSvc(), m_ctx->seismicLink(),

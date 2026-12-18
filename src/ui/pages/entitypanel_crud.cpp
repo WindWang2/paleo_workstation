@@ -48,6 +48,32 @@
 
 using namespace paleo::pagesinternal;
 
+void EntityPanel::setDerivationWorkflow(DerivationWorkflow *workflow)
+{
+  if (m_derivationWorkflow == workflow)
+    return;
+  if (m_derivationWorkflow)
+    m_derivationWorkflow->disconnect(this);
+  m_derivationWorkflow = workflow;
+  if (!m_derivationWorkflow) {
+    m_derivationData = {};
+    if (m_derivation) {
+      paleo::derivation::Graph missing;
+      missing.message = tr("血缘查询编排未注入");
+      m_derivation->setGraph(missing);
+    }
+    return;
+  }
+  connect(m_derivationWorkflow, &DerivationWorkflow::ready, this, [this](const paleo::derivation::Graph &graph) {
+    if (!m_derivation) return;
+    m_derivationData = graph; m_derivation->setGraph(graph);
+    if (!m_graphSelected.isEmpty())
+      m_derivation->graphView()->highlight(m_graphSelected,
+          paleo::derivation::Service::selectionClosure(nullptr, graph, m_graphSelected));
+  });
+  refreshDerivation();
+}
+
 // P1（data-commands）：共享操作面绑定（含命令服务指针，可空——未接线时
 // CRUD 走既有直推路径）。自 entitypanel.cpp 移入（file-budget 只缩不涨）。
 void EntityPanel::setSharedOps(const paleo::dataops::DataOpsContext &ctx,

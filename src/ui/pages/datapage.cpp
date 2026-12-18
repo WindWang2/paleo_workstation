@@ -165,6 +165,18 @@ void DataPage::setDataGraphWorkflow(DataGraphWorkflow *workflow)
     m_graphPage->setWorkflow(workflow);
 }
 
+void DataPage::setDerivationWorkflow(DerivationWorkflow *workflow)
+{
+  if (m_entityPanel)
+    m_entityPanel->setDerivationWorkflow(workflow);
+}
+
+void DataPage::setGraphWorkflows(DataGraphWorkflow *graphWorkflow, DerivationWorkflow *derivationWorkflow)
+{
+  setDataGraphWorkflow(graphWorkflow);
+  setDerivationWorkflow(derivationWorkflow);
+}
+
 void DataPage::setImportToolsEnabled(bool enabled, const QString &reason)
 {
   m_listPanel->setImportToolsEnabled(enabled, reason);

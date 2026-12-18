@@ -30,6 +30,8 @@
 
 2026-12-18（#973 datagraph 批）：`DataGraphWorkflow` 改由 `AppContext` 持有，经主窗/DataPage 注入唯一资料图谱页；页面不再自建，查询/导出在未注入时明确失败。图谱 catalog、任务服务与展示口径仍在使用点按当前预览门面重绑。基线 9 → 8 条。
 
+2026-12-18（#973 derivation 批）：`DerivationWorkflow` 改由 `AppContext` 持有，经主窗/DataPage 注入唯一实体面板；面板不再自建，血缘段在未注入时明确降级。catalog/taskSvc 仍随每次查询注入，工程切换语义不变。基线 8 → 7 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

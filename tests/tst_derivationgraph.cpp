@@ -29,6 +29,7 @@
 #include "../src/ui/paleomainwindow.h"
 #include "../src/workflow/storagegovernancecontroller.h"
 #include "../src/workflow/datagraphworkflow.h"
+#include "../src/workflow/derivationworkflow.h"
 
 using namespace paleo::derivation;
 class TestDerivationGraph : public QObject
@@ -91,6 +92,18 @@ class TestDerivationGraph : public QObject
   }
 private slots:
   void initTestCase() { PaleoTheme::pinRenderEnvironment(); }
+  void missingDerivationWorkflowIsExplicitAndSafe()
+  {
+    EntityPanel panel;
+    panel.show();
+    QTest::qWait(50);
+    auto *derivation = panel.findChild<DerivationPanel *>();
+    QVERIFY(derivation);
+    bool reported = false;
+    for (auto *label : derivation->findChildren<QLabel *>())
+      reported = reported || label->text().contains(QStringLiteral("血缘查询编排未注入"));
+    QVERIFY(reported);
+  }
   void chainAndExactVersionPreview()
   {
     QTemporaryDir dir;
@@ -113,7 +126,8 @@ private slots:
     QVERIFY(rawEdge); QVERIFY(dEdge);
     DerivationGraph chainView; chainView.loadGraph(graph); QVERIFY(screenshot(&chainView, QStringLiteral("chain")));
     StorageGovernanceController pageStorage;
-    DataPage page(nullptr, &pageStorage); PreviewDocService doc(&import);
+    DerivationWorkflow derivationWorkflow;
+    DataPage page(nullptr, &pageStorage); page.setDerivationWorkflow(&derivationWorkflow); PreviewDocService doc(&import);
     page.setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(&doc));
     page.selectAsset(QStringLiteral("a"));
     DataPreviewTabs preview; preview.setDocService(&doc);
@@ -163,8 +177,9 @@ private slots:
       link.role = QStringLiteral("other"); QVERIFY(cat->addLink(link));
     }
     DataGraphWorkflow graphWorkflow;
+    DerivationWorkflow derivationWorkflow;
     PaleoMainWindow window(nullptr, nullptr, nullptr, nullptr, nullptr);
-    window.setDataGraphWorkflow(&graphWorkflow);
+    window.setGraphWorkflows(&graphWorkflow, &derivationWorkflow);
     window.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &import);
     // 起始页隐藏右栏「数据属性」dock；真实流程在工程打开后才进工作区并恢复它。
     window.onProjectOpened();
@@ -195,7 +210,8 @@ private slots:
     QCOMPARE(page->property("paleo.page.entityId").toString(), QStringLiteral("a-well"));
     QTRY_VERIFY(item(graph, raw.id)); QCOMPARE(item(graph, raw.id)->scenePos().x(), 0.0);
     PreviewDocService doc(&import);
-    auto *transient = new EntityPanel; transient->setDocService(&doc); transient->setContext(QString(), QStringLiteral("a"));
+    DerivationWorkflow transientWorkflow;
+    auto *transient = new EntityPanel; transient->setDerivationWorkflow(&transientWorkflow); transient->setDocService(&doc); transient->setContext(QString(), QStringLiteral("a"));
     const QPointer<EntityPanel> lifetime(transient);
     connect(transient, &EntityPanel::versionActivated, &doc, [transient] { delete transient; });
     transient->findChild<DerivationPanel *>()->nodeClicked(raw.id); // 定位接收者同步销毁图宿主。

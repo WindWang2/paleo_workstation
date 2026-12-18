@@ -11,7 +11,7 @@ add_library(paleo_linkage STATIC
   src/linkage/seismicmaplink.cpp
   src/linkage/threewaylocator.cpp                  # 问题→三视图联动
 )
-target_link_libraries(paleo_linkage PUBLIC paleo_deps paleo_services paleo_qgis paleo_domain)
+target_link_libraries(paleo_linkage PUBLIC paleo_deps paleo_services_seismic paleo_services_runtime paleo_qgis_map paleo_domain paleo_seismic_sbm_facade)
 
 add_library(paleo_workflow_session STATIC
   # P3i：会话壳（DocumentSession/Workflows 聚合）；功能源已迁各 paleo_workflow_*
@@ -56,7 +56,7 @@ add_library(paleo_workflow_session STATIC
   # 方向39：相界类型编辑规则（赋类/带域/开放端）
   # 方向79：井附件锚深后补编辑编排（校验/列表面）
 )
-target_link_libraries(paleo_workflow_session PUBLIC paleo_workflow_project paleo_deps paleo_qgis paleo_store paleo_io paleo_services paleo_domain paleo_ai)
+target_link_libraries(paleo_workflow_session PUBLIC paleo_workflow_project paleo_deps paleo_qgis_map paleo_store paleo_io paleo_services_preview paleo_services_runtime paleo_domain paleo_ai)
 
 # P3i：兼容旧链接名的 INTERFACE 伞——PUBLIC/INTERFACE 聚合 session + 功能子库
 add_library(paleo_workflow INTERFACE)
@@ -179,8 +179,12 @@ target_link_libraries(paleo_ui_shell PUBLIC
   paleo_ui_layout paleo_ui_mapping paleo_ui_notify paleo_ui_patterns paleo_ui_preview
   paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme paleo_ui_vdb
   paleo_ui_wellcomposite paleo_ui_wellsection
-  paleo_deps paleo_ui_deps paleo_qgis paleo_workflow paleo_services
-  paleo_store paleo_linkage paleo_domain paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)
+  paleo_deps paleo_ui_deps paleo_qgis_map paleo_qgis_edit paleo_qgis_layout
+  paleo_workflow_session paleo_workflow_mapping paleo_workflow_project paleo_workflow_seismic
+  paleo_workflow_stratigraphy paleo_workflow_ops paleo_workflow_aichat paleo_workflow_vdb
+  paleo_services_core paleo_services_runtime paleo_services_preview paleo_services_seismic
+  paleo_services_well paleo_services_projectdata paleo_services_vdb
+  paleo_store paleo_linkage paleo_domain paleo_seismic_sbm_facade paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)
 
 # P5：兼容旧链接名的 INTERFACE 伞
 add_library(paleo_ui INTERFACE)
@@ -190,8 +194,8 @@ target_link_libraries(paleo_ui INTERFACE paleo_ui_shell)
 add_library(paleo_app STATIC src/app/appcontext.cpp src/app/appcontext_factories.cpp) # factories：#973 逐次操作对象工厂
 # appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）
 target_sources(paleo_app PRIVATE src/app/appcontext_layers.cpp src/app/onnxwiring.cpp src/app/portableenvironment.cpp)
-target_link_libraries(paleo_app PUBLIC paleo_ui paleo_workflow paleo_linkage paleo_services
-  paleo_io paleo_qgis paleo_store paleo_domain paleo_ai)
+target_link_libraries(paleo_app PUBLIC paleo_ui_shell paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
+  paleo_io paleo_store paleo_domain paleo_ai)
 
 # ---- 兼容伞：旧链接方零改动，实际分派各模块 ----
 add_library(paleo_core INTERFACE)

@@ -17,6 +17,7 @@ target_sources(paleo_workflow_llmdiagnostics PRIVATE
   src/workflow/llmconnectiondiagnostics.h
   src/workflow/llmmodelinventory.h
   src/workflow/llmdiagnosticreport.h
+  src/workflow/llmdiagnosticcontract.h
 )
 target_include_directories(paleo_workflow_llmdiagnostics PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # llmcredentialguard 在 paleo_ai；网络诊断用 Qt Network。禁止链回 paleo_workflow。

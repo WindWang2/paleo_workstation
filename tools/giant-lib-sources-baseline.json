@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "a2a18f9948ca",
+  "generated_from": "e5911a79d31f",
   "note": "巨库源初冻基线（paleo_ui_shell / paleo_workflow_session / paleo_services_core）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui_shell": [
@@ -90,7 +90,6 @@
       "src/services/imagelod.cpp",
       "src/services/nativerunners.cpp",
       "src/services/operationretention.cpp",
-      "src/services/singlefactordef.cpp",
       "src/services/storagegovernance.cpp",
       "src/services/timedepthalignment.cpp",
       "src/services/timedepthdependencies.cpp",

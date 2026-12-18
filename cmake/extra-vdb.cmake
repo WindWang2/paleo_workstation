@@ -80,9 +80,11 @@ target_link_libraries(paleo_workflow_vdb
     paleo_domain
     Qt6::Core
   PRIVATE
-    paleo_workflow
-    paleo_store
-    paleo_services)
+    paleo_workflow_ops
+    paleo_services_projectdata
+    paleo_services_well
+    paleo_services_runtime
+    paleo_store)
 # #980 第二十三批：4 个 VDB exchange workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
 # paleo_workflow_vdb/paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；

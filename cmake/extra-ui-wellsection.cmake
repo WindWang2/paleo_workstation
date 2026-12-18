@@ -72,10 +72,11 @@ target_link_libraries(paleo_ui_wellsection
     paleo_ui_notify
     paleo_ui_patterns
     paleo_ui_deps
-    paleo_services
+    paleo_workflow_seismic
+    paleo_services_well
+    paleo_services_projectdata
     paleo_domain
     paleo_store
-    paleo_workflow
     paleo_linkage
 )
 

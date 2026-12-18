@@ -88,6 +88,16 @@ target_sources(paleo_workflow_capability PRIVATE
   src/workflow/capabilityrecovery.h
   src/workflow/capabilitysourcepublication.h
   src/workflow/capabilitytaskrunner.h
+  src/workflow/capabilityops_internal.h
+  src/workflow/capabilitypublication_internal.h
+  src/workflow/capabilityrecovery_internal.h
+  src/workflow/nativecppadapter.h
+  src/workflow/nativeinputs_facies.h
+  src/workflow/nativeinputs_geostat.h
+  src/workflow/nativeinputs_hztrack.h
+  src/workflow/nativeinputs_inversion.h
+  src/workflow/nativeinputs_wellsiting.h
+  src/workflow/rastergeo_internal.h
 )
 
 target_include_directories(paleo_workflow_capability PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -100,8 +110,13 @@ target_link_libraries(paleo_workflow_capability
     paleo_workflow_mapping
     paleo_workflow_ops
     paleo_ai
-    paleo_services
-    paleo_qgis
+    paleo_services_well
+    paleo_services_seismic
+    paleo_services_capability
+    paleo_services_preview
+    paleo_services_pythonruntime
+    paleo_services_pythonanalysis
+    paleo_qgis_map
     paleo_store
     paleo_domain
     paleo_io

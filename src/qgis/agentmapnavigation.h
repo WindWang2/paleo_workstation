@@ -6,7 +6,7 @@
 #include <QString>
 #include <QVector>
 
-#include "../services/agentnavigationaccess.h" // MapAccess 契约（数据层——qgis 封装不反向依赖功能层）
+#include "../domain/agentnavigationaccess.h" // MapAccess 契约（数据层——qgis 封装不反向依赖功能层）
 
 class QgisCanvasController;
 class QgisLayerService;

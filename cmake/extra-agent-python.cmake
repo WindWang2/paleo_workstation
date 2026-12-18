@@ -60,9 +60,12 @@ target_sources(paleo_services_pythonruntime PRIVATE
 target_sources(paleo_services_pythonruntime PRIVATE
 )
 target_sources(paleo_services_pythonruntime PRIVATE
+  src/services/pythonnumerictable.h
+  src/services/pythonsandbox.h
+  src/services/pythonseismictrace.h
 )
 target_include_directories(paleo_services_pythonruntime PUBLIC "${CMAKE_SOURCE_DIR}/src")
-target_link_libraries(paleo_services_pythonruntime PUBLIC Paleo::paleo_data_service Qt6::Core)
+target_link_libraries(paleo_services_pythonruntime PUBLIC paleo_domain Paleo::paleo_data_service Qt6::Core)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonruntime.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
   PALEO_AGENT_PYTHON_SOURCE_LOCK_SHA="${_paleo_python_lock_sha}")
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythoncapabilityspec.cpp" APPEND PROPERTY COMPILE_DEFINITIONS

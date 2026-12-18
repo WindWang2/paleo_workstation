@@ -104,6 +104,18 @@ target_sources(paleo_workflow_mapping PRIVATE
   src/workflow/predictionpublication.h
   src/workflow/surfacegridding.h
   src/workflow/wellpredictionservice.h
+  src/workflow/boundarysemantics.h
+  src/workflow/closureeditstack.h
+  src/workflow/constraintfactorjobs_internal.h
+  src/workflow/constraintjobs.h
+  src/workflow/constraintworkflow_internal.h
+  src/workflow/faciesmappinginputs.h
+  src/workflow/mappingsamples.h
+  src/workflow/mappingworkbench_types.h
+  src/workflow/mapversionvalidation_internal.h
+  src/workflow/workflows_api.h
+  src/workflow/workflows_internal.h
+  src/workflow/workflows_types.h
 )
 target_include_directories(paleo_workflow_mapping PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
@@ -112,9 +124,13 @@ target_link_libraries(paleo_workflow_mapping
     paleo_workflow_project
     paleo_workflow_seismic
     paleo_workflow_ops
-    paleo_services
+    paleo_services_projectdata
+    paleo_services_preview
+    paleo_services_capability
     paleo_algorithms
-    paleo_qgis
+    paleo_qgis_map
+    paleo_qgis_edit
+    paleo_qgis_layout
     paleo_io
     paleo_store
     paleo_domain

@@ -34,8 +34,21 @@ target_sources(paleo_services_runtime PRIVATE
 
 # P4c：巨库吸干
 target_sources(paleo_services_runtime PRIVATE
+  src/services/faciesdisplaysettings.cpp
 )
 target_sources(paleo_services_runtime PRIVATE
+  src/services/faciesdisplaysettings.h
+  src/services/futuretask.h
+  src/services/agentnavigationaccess.h
+  src/services/canonicalfilepath.h
+  src/services/fspathutils.h
+  src/services/dataopsstores.h
+  src/services/jsonsidecar.h
+  src/services/mapobservationcontract.h
+  src/services/parallelfor.h
+  src/services/result.h
+  src/services/singlefactordef.h
+  src/services/workerexceptionsink.h
 )
 target_include_directories(paleo_services_runtime PUBLIC ${CMAKE_SOURCE_DIR}/src)
 

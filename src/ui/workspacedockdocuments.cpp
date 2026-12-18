@@ -1,7 +1,6 @@
 // 层：视图
 #include "workspacedockdocuments.h"
 
-#include "paleomainwindow_fwd.h"
 #include "paleodockwidget.h"
 #include "workspacedocumentcaptions.h"
 #include <QAction>

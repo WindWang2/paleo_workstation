@@ -268,6 +268,6 @@ if(PALEO_LOCKED_ORT)
 else()
   set(PALEO_HAVE_ORT FALSE)
   add_library(paleo_ai STATIC src/ai/remotepredictionservice.cpp)
-  target_link_libraries(paleo_ai PUBLIC Qt6::Core Qt6::Gui paleo_store) # 无 ORT 时为空壳，消费方链接名不变
+  target_link_libraries(paleo_ai PUBLIC Qt6::Core paleo_store) # 无 ORT 时为空壳，仅保留 Core 与 store 依赖
   message(STATUS "onnxruntime not vendored — local ONNX inference disabled; remote services remain available (run ./paleo-dev bootstrap for ONNX)")
 endif()

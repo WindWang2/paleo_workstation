@@ -20,13 +20,10 @@ target_sources(paleo_qgis_map PRIVATE
 target_sources(paleo_ui_seismic PRIVATE
   src/ui/seismicsection/seismicsectionobjectdialogs.h
   src/ui/seismicsection/seismicsectionobjectdialogs.cpp
+  src/ui/seismicsection/seismicsectionobjectdockwiring.h
+  src/ui/seismicsection/seismicsectionobjectdockwiring.cpp
   src/ui/seismicsection/seismicsectionobjectpanel.h
   src/ui/seismicsection/seismicsectionobjectpanel.cpp
-)
-
-target_sources(paleo_ui_shell PRIVATE
-  # paleo_ui_source_reason: 主窗成员函数，主窗在主库
-  src/ui/paleomainwindow_sectionobjects.cpp
 )
 
 target_sources(paleo_app PRIVATE

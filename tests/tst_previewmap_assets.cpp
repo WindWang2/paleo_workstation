@@ -28,6 +28,7 @@
 #include "../src/ui/datapreview/previewsectionpanel.h"
 #include "../src/ui/paleotheme.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/previewdoc.h"
 #include "../src/ui/decorations/paleodecorations.h"
 
 #include <qgscategorizedsymbolrenderer.h>
@@ -1850,8 +1851,9 @@ void TestPreviewMapAssets::actualProjectMapPreviews()
   service.setProjectDir(root);
   QVERIFY2(service.catalogOpenError().isEmpty(), qPrintable(service.catalogOpenError()));
   QVERIFY(!service.catalog()->recoveredFromBackup());
+  PreviewDocService doc(&service);
   DataPreviewTabs preview;
-  preview.setImportService(&service);
+  preview.setDocService(&doc);
   preview.resize(1400, 1000);
   preview.show();
   const QString output = qEnvironmentVariable("PALEO_PREVIEW_OUTPUT");
@@ -1917,8 +1919,9 @@ void TestPreviewMapAssets::actualProjectSeismicPreviews()
   service.setProjectDir(root);
   QVERIFY2(service.catalogOpenError().isEmpty(), qPrintable(service.catalogOpenError()));
   QVERIFY(!service.catalog()->recoveredFromBackup());
+  PreviewDocService doc(&service);
   DataPreviewTabs preview;
-  preview.setImportService(&service);
+  preview.setDocService(&doc);
   preview.resize(1400, 1000);
   preview.show();
   int sections = 0;

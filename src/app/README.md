@@ -40,6 +40,8 @@
 
 2026-12-18（#973 layerprofile 批）：`QgisLayerProfileService` 改为 `AppContext` 工程级共享服务并装配图层服务；主窗经 setter 非拥有注入，只接图层树模型与 profileApplied 刷新。基线 4 → 3 条。
 
+2026-12-18（#973 datapreview 批）：`DataPreviewTabs` 删除 `setImportService` 视图内自建门面路径，只保留 `setDocService` 非拥有注入；测试/小环境改由夹具显式持有 `PreviewDocService` 后注入。基线 3 → 2 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

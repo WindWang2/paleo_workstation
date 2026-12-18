@@ -249,16 +249,8 @@ void DataPreviewTabs::syncDetails()
 }
 
 
-void DataPreviewTabs::setImportService(DataImportService *svc)
-{
-  // 自建门面（测试/小环境）；壳共享实例经 setDocService。
-  m_docOwned.reset(svc ? new PreviewDocService(svc) : nullptr);
-  attachDoc(m_docOwned.get());
-}
-
 void DataPreviewTabs::setDocService(PreviewDocService *doc)
 {
-  m_docOwned.reset();
   attachDoc(doc);
 }
 

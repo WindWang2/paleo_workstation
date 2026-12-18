@@ -9,6 +9,7 @@
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
+#include "../src/services/previewdoc.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 
 #include <QComboBox>
@@ -35,6 +36,7 @@ class TestRelocate : public QObject
     std::unique_ptr<QgisLayerService> layerSvc;
     std::unique_ptr<PaleoProjectStore> store;
     std::unique_ptr<DataImportService> importSvc;
+    std::unique_ptr<PreviewDocService> docSvc;
     QString metaPath;
   };
 
@@ -58,6 +60,7 @@ class TestRelocate : public QObject
                        layerSvc->declare(decl, &err);
                      });
     s->importSvc->setProjectDir(projectDir);
+    s->docSvc = std::make_unique<PreviewDocService>(s->importSvc.get());
     return s;
   }
 
@@ -263,7 +266,7 @@ void TestRelocate::missingExternalShowsRelocateButton()
   QFile::remove(ex.source);
 
   DataPreviewTabs pv;
-  pv.setImportService(st->importSvc.get());
+  pv.setDocService(st->docSvc.get());
   pv.openAsset(ex.assetId);
   QVERIFY(pv.isMissingSourceState(ex.assetId));
   auto *btn = pv.findChild<QPushButton *>(QStringLiteral("relocateBtn"));
@@ -290,7 +293,7 @@ void TestRelocate::managedMissingShowsNoRelocateButton()
   }
 
   DataPreviewTabs pv;
-  pv.setImportService(st->importSvc.get());
+  pv.setDocService(st->docSvc.get());
   pv.openAsset(assetId);
   QVERIFY(pv.isMissingSourceState(assetId));
   QVERIFY2(!pv.findChild<QPushButton *>(QStringLiteral("relocateBtn")),
@@ -309,7 +312,7 @@ void TestRelocate::relocateViaTabsRebuildsPreview()
   QVERIFY(QFile::rename(ex.source, moved));
 
   DataPreviewTabs pv;
-  pv.setImportService(st->importSvc.get());
+  pv.setDocService(st->docSvc.get());
   pv.openAsset(ex.assetId);
   QVERIFY(pv.isMissingSourceState(ex.assetId));
   QVERIFY(pv.relocateMissingSourceWith(ex.assetId, ex.versionId, moved));
@@ -334,7 +337,7 @@ void TestRelocate::relocateViaTabsMismatchKeepsDeadEndThenRecovers()
   QVERIFY(QFile::rename(ex.source, right));
 
   DataPreviewTabs pv;
-  pv.setImportService(st->importSvc.get());
+  pv.setDocService(st->docSvc.get());
   pv.openAsset(ex.assetId);
   QVERIFY(pv.isMissingSourceState(ex.assetId));
   // 先挑错文件：拒解，错误写到死胡同面上，按钮仍在。
@@ -352,7 +355,7 @@ void TestRelocate::asynchronousReplyShowsFailureAndIgnoresClosedPage()
 {
   QTemporaryDir tmp;auto st=makeStack(tmp.filePath(QStringLiteral("proj")));QVERIFY(st);
   const auto ex=makeExternal(*st->importSvc,tmp);QVERIFY(!ex.assetId.isEmpty());QVERIFY(QFile::remove(ex.source));
-  DataPreviewTabs pv;pv.setImportService(st->importSvc.get());pv.openAsset(ex.assetId);
+  DataPreviewTabs pv;pv.setDocService(st->docSvc.get());pv.openAsset(ex.assetId);
   QVERIFY(pv.isMissingSourceState(ex.assetId));DataPreviewTabs::RelocationReply reply;
   pv.setSourceRelocationHandler([&](const QString &version,const QString &,auto done){QCOMPARE(version,ex.versionId);reply=std::move(done);});
   QVERIFY(pv.relocateMissingSourceWith(ex.assetId,ex.versionId,"candidate"));QVERIFY(bool(reply));
@@ -390,7 +393,7 @@ void TestRelocate::relocatedDocumentPreviewAnchorsLatestRaw()
   QVERIFY(QFile::rename(src, moved));
 
   DataPreviewTabs pv;
-  pv.setImportService(st->importSvc.get());
+  pv.setDocService(st->docSvc.get());
   pv.openAsset(assetId);
   QVERIFY(pv.isMissingSourceState(assetId)); // 死胡同成立
   QVERIFY(pv.relocateMissingSourceWith(assetId, v1.id, moved));

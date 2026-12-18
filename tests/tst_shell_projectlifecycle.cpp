@@ -49,15 +49,18 @@
 #include "../src/catalog/datacatalog.h"
 #include "../src/domain/arearules.h"
 #include "../src/workflow/aichatcontroller.h"
+#include "../src/workflow/commanddispatcher.h"
 #include "../src/io/dataimportservice.h"
 #include "../src/metadata/projectlock.h"
 #include "../src/qgis/qgiscanvascontroller.h"
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/errorhub.h"
 #include "../src/services/previewdoc.h"
 #include "../src/ui/layers/layertreepanel.h"
 #include "../src/ui/notifications/paleonotify.h"
+#include "../src/ui/notifications/notificationcenter.h"
 #include "../src/ui/pages/datalist.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/realization/realizationpanel.h"
@@ -267,6 +270,7 @@ private slots:
     m_win->setFolderImportWorkflow(m_ctx->folderImportWf());
     m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
     m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());
+    m_win->setProjectSetupWorkflowFactory([this](QObject *parent) { return m_ctx->createProjectSetupWorkflow(parent); });
     m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
                            m_ctx->compositionWf(), m_ctx->validationWf(),
                            m_ctx->importSvc(), m_ctx->seismicLink(),
@@ -672,6 +676,28 @@ private slots:
       QCOMPARE(layer->featureCount(), 1);
     }
     QVERIFY(pending->isHidden());
+  }
+
+  void missingProjectSetupFactoryIsExplicit()
+  {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath(QStringLiteral("missing-factory.qgz"))));
+    const auto closeProject = qScopeGuard([this] { m_ctx->closeProject(); }); // 工程必须先于临时目录销毁。
+    QApplication::processEvents();
+    m_ctx->errorHub()->clear();
+    NotificationCenter notifications(m_win, m_ctx->errorHub()); // 复刻生产呈现层，PaleoNotify 才入账。
+    m_win->setProjectSetupWorkflowFactory({});
+    const auto restore = qScopeGuard([this] {
+      m_win->setProjectSetupWorkflowFactory([this](QObject *parent) { return m_ctx->createProjectSetupWorkflow(parent); });
+      m_ctx->errorHub()->clear();
+    });
+    QString reason;
+    QVERIFY2(m_win->commandDispatcher()->trigger(QStringLiteral("project.sources"), m_win->commandDispatcher()->currentContext(), {}, &reason), qPrintable(reason));
+    bool reported = false;
+    for (const ErrorHub::Entry &entry : m_ctx->errorHub()->entries())
+      reported = reported || entry.text.contains(QStringLiteral("工程设置编排未注入"));
+    QVERIFY(reported);
   }
 
   void projectSourcesAsksOnceBeforeOpeningDialog()

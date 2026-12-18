@@ -281,7 +281,6 @@ int main(int argc, char *argv[])
   }
 
   ctx.projectSvc()->setWritableProjectRoot(paleo::managedpath::defaultProjectVolume());
-
   // --- Dynamic Locale & Translation Initialization (R4) ---
   // Precedence: CLI option (--lang/--locale) > PALEO_LOCALE > QLocale::system().name()
   QString requestedLocale;
@@ -392,6 +391,7 @@ int main(int argc, char *argv[])
   window.setGriddingWorkflow(ctx.griddingWf()); window.setRegistrationWorkflow(ctx.registrationWf()); // #973 批2/批3：共享编排注入（同批1 装配序，先于 attachWorkflows）
   window.setRealizationWorkflow(ctx.realizationWf()); window.setMamclTool(ctx.mamclTool()); // #973 批4/MAMCL：集合与外部程序编排同一装配序
   window.setFolderImportWorkflow(ctx.folderImportWf()); window.setProjectOpenWorkflow(ctx.projectOpenWf()); window.setGraphWorkflows(ctx.dataGraphWf(), ctx.derivationWf());
+  window.setProjectSetupWorkflowFactory([&ctx](QObject *parent) { return ctx.createProjectSetupWorkflow(parent); });
   window.attachWorkflows(ctx.predictionWf(), ctx.constraintWf(), ctx.compositionWf(), ctx.validationWf(),
                          ctx.importSvc(), ctx.seismicLink(), ctx.processingSvc(), ctx.store(), ctx.editingSvc(), ctx.layoutSvc(), ctx.taskSvc());
   // goal/time-depth-velocity：层树深度域转换入口（壳接线在 AppContext 绑定

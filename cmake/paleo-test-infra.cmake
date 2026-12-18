@@ -99,6 +99,19 @@ function(paleo_test_sandbox name)
   endif()
   set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT
     "QTEST_FUNCTION_TIMEOUT=900000")
+  if(DEFINED PALEO_RUNTIME_BIN_DIR)
+    if(WIN32)
+      set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${PALEO_RUNTIME_BIN_DIR}")
+    else()
+      set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT_MODIFICATION
+        "LD_LIBRARY_PATH=path_list_prepend:${PALEO_RUNTIME_BIN_DIR}")
+    endif()
+  endif()
+  if(DEFINED PALEO_PLUGIN_OUTPUT_DIR)
+    set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT
+      "PALEO_PLUGIN_DIR=${PALEO_PLUGIN_OUTPUT_DIR}")
+  endif()
   # #840：QTEST_FUNCTION_TIMEOUT 只在进程已进入 QtTest 后生效；进程卡在启动前
   # （如 Windows 加载器弹框）时整片吊满 6h job 超时且不点名。给每个测试兜底
   # 进程级 ctest TIMEOUT（默认 300s，R6 用户「一定要控制测试」），超时即 ***Timeout 判红并点名。个别测试的

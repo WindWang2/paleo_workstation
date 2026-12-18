@@ -32,6 +32,7 @@ else()
 endif()
 
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-build-options.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/paleo-shared-module.cmake")
 
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-dependencies.cmake")
 

@@ -925,11 +925,12 @@ def run_paleo_data_audit(strict=False, baseline_path=None):
 #      防止仅靠 inline/伞目标偶然补链的隐式依赖。
 
 CMAKE_CMD_RE = re.compile(
-    r"\b(add_library|add_executable|target_sources|target_link_libraries)\s*\(([^)]*)\)",
+    r"\b(add_library|add_executable|target_sources|target_link_libraries|paleo_add_core_shared|paleo_add_feature_plugin)\s*\(([^)]*)\)",
     re.S,
 )
 CMAKE_LINK_KEYWORDS = {"PUBLIC", "PRIVATE", "INTERFACE"}
 UMBRELLA_TARGETS = {"paleo_core", "paleo_ui", "paleo_workflow", "paleo_services", "paleo_qgis"}
+TARGET_OBJECTS_RE = re.compile(r"^\$<TARGET_OBJECTS:([^>]+)>$")
 
 
 def _dir_to_module_target(layer_dir):
@@ -947,7 +948,7 @@ def _parse_cmake_targets_detailed(repo_root):
     cmake_dir = os.path.join(repo_root, "cmake")
     if os.path.isdir(cmake_dir):
         for name in sorted(os.listdir(cmake_dir)):
-            if name.endswith(".cmake") and not name.startswith("verify-"):
+            if name.endswith(".cmake") and not name.startswith("verify-") and name != "paleo-shared-module.cmake":
                 cmake_files.append(os.path.join(cmake_dir, name))
 
     defined_targets = set()
@@ -982,8 +983,48 @@ def _parse_cmake_targets_detailed(repo_root):
                             norm = "src/" + norm[len(pfx):]
                     if norm.startswith("src/"):
                         file_to_targets.setdefault(norm, set()).add(tgt)
+            elif cmd == "paleo_add_core_shared":
+                defined_targets.add(tgt)
+                library_targets.add(tgt)
+                section = ""
+                for tok in tokens[1:]:
+                    if tok in ("EXPORT_DEFINE", "OBJECT_LIBS", "LINK_PUBLIC", "LINK_PRIVATE", "SOURCES"):
+                        section = tok
+                        continue
+                    if section in ("OBJECT_LIBS", "LINK_PUBLIC", "LINK_PRIVATE"):
+                        if tok not in CMAKE_LINK_KEYWORDS and not tok.startswith(("$", "-")):
+                            target_links.setdefault(tgt, set()).add(tok)
+                    elif section == "SOURCES":
+                        norm = tok.replace("\\", "/")
+                        for pfx in ("${CMAKE_CURRENT_LIST_DIR}/../src/", "${CMAKE_SOURCE_DIR}/src/"):
+                            if norm.startswith(pfx):
+                                norm = "src/" + norm[len(pfx):]
+                        if norm.startswith("src/"):
+                            file_to_targets.setdefault(norm, set()).add(tgt)
+            elif cmd == "paleo_add_feature_plugin":
+                defined_targets.add(tgt)
+                library_targets.add(tgt)
+                section = ""
+                for tok in tokens[1:]:
+                    if tok in ("OUTPUT_DIR", "SOURCES", "LINK_PUBLIC", "LINK_PRIVATE"):
+                        section = tok
+                        continue
+                    if section in ("LINK_PUBLIC", "LINK_PRIVATE"):
+                        if tok not in CMAKE_LINK_KEYWORDS and not tok.startswith(("$", "-")):
+                            target_links.setdefault(tgt, set()).add(tok)
+                    elif section == "SOURCES":
+                        norm = tok.replace("\\", "/")
+                        for pfx in ("${CMAKE_CURRENT_LIST_DIR}/../src/", "${CMAKE_SOURCE_DIR}/src/"):
+                            if norm.startswith(pfx):
+                                norm = "src/" + norm[len(pfx):]
+                        if norm.startswith("src/"):
+                            file_to_targets.setdefault(norm, set()).add(tgt)
             elif cmd == "target_sources":
                 for tok in tokens[1:]:
+                    obj_m = TARGET_OBJECTS_RE.match(tok)
+                    if obj_m:
+                        target_links.setdefault(tgt, set()).add(obj_m.group(1))
+                        continue
                     norm = tok.replace("\\", "/")
                     for pfx in ("${CMAKE_CURRENT_LIST_DIR}/../src/", "${CMAKE_SOURCE_DIR}/src/"):
                         if norm.startswith(pfx):

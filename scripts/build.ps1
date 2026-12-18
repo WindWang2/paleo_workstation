@@ -51,7 +51,8 @@ param(
   [switch]$Clean,
   [string]$Targets = '',
   [string]$CTestArgs = '',
-  [string]$QgisPrefix = ''
+  [string]$QgisPrefix = '',
+  [string]$OrtPrefix = ''
 )
 
 Set-StrictMode -Version Latest
@@ -257,6 +258,13 @@ if (Enter-VendorRuntime $QgisPrefix) {
   Write-Host 'dependency prefix: vendor\osgeo4w is not prepared in this checkout; CMake will report how to prepare it.'
 }
 if ($explicitPrefix) { $configureArgs += "-DQGIS_PREFIX=$QgisPrefix" }
+if (-not [string]::IsNullOrEmpty($OrtPrefix)) {
+  $configureArgs += "-DPALEO_ORT_PREFIX=$OrtPrefix"
+  $configureArgs += "-DPALEO_ONNXRUNTIME=ON"
+  $explicitOrtLib = Join-Path $OrtPrefix 'lib'
+  if (Test-Path -LiteralPath $explicitOrtLib) { Add-PathFront @($explicitOrtLib) }
+}
+Add-PathFront @((Join-Path $BuildDir 'bin'))
 if ($env:PALEO_PYTHON) {
   $configureArgs += "-DPALEO_TEST_PYTHON=$env:PALEO_PYTHON"
   $configureArgs += "-DPALEO_PYTHON3=$env:PALEO_PYTHON"

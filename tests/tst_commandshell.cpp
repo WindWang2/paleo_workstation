@@ -122,6 +122,7 @@ private slots:
     QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
     m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(), m_ctx->layerSvc(),
                                 m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+    m_win->setLayerProfileService(m_ctx->layerProfileSvc());
     m_win->setFolderImportWorkflow(m_ctx->folderImportWf());
     m_win->setProjectOpenWorkflow(m_ctx->projectOpenWf());
     m_win->setGraphWorkflows(m_ctx->dataGraphWf(), m_ctx->derivationWf());

@@ -494,17 +494,14 @@ void PaleoMainWindow::buildLayerTreeDock()
   m_leftDock->setObjectName(QStringLiteral("layerTreeDock"));
   if (m_projectSvc && m_projectSvc->project() && m_projectSvc->project()->layerTreeRoot())
   {
-    // 页面档案服务 + 属性对话框 + 面板组装（objectName 兼容由面板自持：
-    // layerTreeView / layerTreeEmptyState，tst_ui 依赖）。
-    m_profileSvc = new QgisLayerProfileService(m_projectSvc->project(), this);
-    m_profileSvc->setLayerService(m_layerSvc);
+    // 属性对话框 + 面板组装（objectName 兼容由面板自持：layerTreeView /
+    // layerTreeEmptyState，tst_ui 依赖）；页面档案服务由组装根经 setter 注入。
     m_layerProps = new LayerPropertiesDialog(
         m_layerSvc,
         {m_canvasCtl ? m_canvasCtl->canvas() : nullptr, nullptr}, this);
     m_layerPanel = new LayerTreePanel(
         m_projectSvc->project(), m_canvasCtl ? m_canvasCtl->canvas() : nullptr,
         m_layerSvc, m_leftDock);
-    m_profileSvc->setLayerTreeModel(m_layerPanel->layerTreeModel());
     // 标注随图层 z 序：井位等标注默认会被 PAL 引擎画在所有层之上；
     // 该维护器给每层打 rendering/labelsWithLayer（vendored QGIS 补丁），
     // 让标注跟本层一起出图、被上层盖住。未打补丁的 QGIS 上属性为空值，无碍。

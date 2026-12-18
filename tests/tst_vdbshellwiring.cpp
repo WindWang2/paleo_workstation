@@ -588,6 +588,7 @@ private slots:
 
     m_win = new PaleoMainWindow(m_ctx->canvasCtl(), m_ctx->projectSvc(),
                                 m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection(), m_ctx->stratigraphyWf());
+    m_win->setLayerProfileService(m_ctx->layerProfileSvc());
     m_win->setSharedServices(m_ctx->previewDoc(), m_ctx->seismicTaskSvc(),
                              m_ctx->petroPhysSvc(), m_ctx->wellSectionStore(),
                              m_ctx->wellSectionFaultStore());

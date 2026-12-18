@@ -66,7 +66,7 @@
 #include "../services/toolavailability.h" // 全局门控（无工程置灰导入命令）
 #include "../services/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 #include "../workflow/registration.h"
-#include "../workflow/sectionworkbench.h" // cancelPreviewData 解引用需完整类型（#156；resetProjectScopedState 同款）
+#include "host/shellhookregistry.h"
 #include "domain/seismic/sgyvolume.h"
 #include "metadata/paleoprojectstore.h"
 #include "qgis/projectmapreference.h" // restoreCanvasExtent 的跨 CRS 范围换算
@@ -776,6 +776,8 @@ void PaleoMainWindow::resetProjectScopedState()
     validatePage->clearResults();
 
   resetProjectScopedTaskUi();
+  if (m_shellHooks)
+    m_shellHooks->runProjectResetHooks();
 }
 
 void PaleoMainWindow::resetProjectScopedTaskUi()
@@ -898,6 +900,7 @@ bool PaleoMainWindow::maybeSaveProject()
   if (!resolveCompositeEdits()) return false;
   if (!resolveInterpretationEdits()) return false;
   if (!resolveWellSectionEdits()) return false;
+  if (m_shellHooks && !m_shellHooks->runUnsavedGuards()) return false;
   if(m_stratigraphy&&m_stratigraphy->isRunning()) {
     PaleoNotify::warning(this,tr("地层对比仍在计算"),tr("请等待计算完成或取消计算后再关闭或切换工程。"));return false;
   }

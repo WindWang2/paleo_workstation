@@ -214,6 +214,8 @@
         "src/app/appcontext.cpp",
         "src/app/appcontext_factories.cpp",
         "src/app/appcontext_layers.cpp",
+        "src/app/appcontexthostadapter.cpp",
+        "src/app/appcontexthostadapter.h",
         "src/app/capabilityhostwiring.cpp",
         "src/app/crossplotcontroller.cpp",
         "src/app/curveexpressionwiring.cpp",
@@ -238,12 +240,14 @@
         "paleo_qgis_map",
         "paleo_services_capability",
         "paleo_services_fusion",
+        "paleo_services_host",
         "paleo_services_pythonanalysis",
         "paleo_services_pythonruntime",
         "paleo_services_query",
         "paleo_services_toolresults",
         "paleo_store",
         "paleo_ui_shell",
+        "paleo_ui_shell_host",
         "paleo_workflow_capability",
         "paleo_workflow_python",
         "paleo_workflow_results",
@@ -843,6 +847,19 @@
       "links": [
         "Qt6::Core",
         "Qt6::Network"
+      ]
+    },
+    "paleo_services_host": {
+      "sources": [
+        "src/services/host/ipaleoappcontext.h",
+        "src/services/host/ipaleofeatureplugin.h",
+        "src/services/host/paleohostregistry.cpp",
+        "src/services/host/paleohostregistry.h"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_domain",
+        "paleo_services_runtime"
       ]
     },
     "paleo_services_hostcontext": {
@@ -1520,6 +1537,20 @@
         "paleo_ui_theme"
       ]
     },
+    "paleo_ui_host": {
+      "sources": [
+        "src/ui/host/ipaleoshellhost.h",
+        "src/ui/host/shellhookregistry.cpp",
+        "src/ui/host/shellhookregistry.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_domain",
+        "paleo_services_capability",
+        "paleo_services_host",
+        "paleo_services_runtime"
+      ]
+    },
     "paleo_ui_icons": {
       "sources": [
         "src/ui/paleoicons.cpp",
@@ -1941,6 +1972,7 @@
         "paleo_ui_data",
         "paleo_ui_deps",
         "paleo_ui_edittools",
+        "paleo_ui_host",
         "paleo_ui_icons",
         "paleo_ui_layout",
         "paleo_ui_mapping",
@@ -1962,6 +1994,18 @@
         "paleo_workflow_session",
         "paleo_workflow_stratigraphy",
         "paleo_workflow_vdb"
+      ]
+    },
+    "paleo_ui_shell_host": {
+      "sources": [
+        "src/ui/host/paleoshellhostadapter.cpp",
+        "src/ui/host/paleoshellhostadapter.h"
+      ],
+      "links": [
+        "paleo_saribbon",
+        "paleo_ui_host",
+        "paleo_ui_shell",
+        "paleo_workflow_ops"
       ]
     },
     "paleo_ui_shortcuts": {
@@ -2386,8 +2430,7 @@
         "paleo_workflow_ops",
         "paleo_workflow_project",
         "paleo_workflow_session",
-        "paleo_workflow_tile",
-        "paleo_workflow_unitonnx"
+        "paleo_workflow_tile"
       ]
     },
     "paleo_workflow_dataops": {
@@ -2484,6 +2527,8 @@
         "src/workflow/mappingimpactanalyzer.h",
         "src/workflow/mappingpolygonizeservice.cpp",
         "src/workflow/mappingpolygonizeservice.h",
+        "src/workflow/mappingpredictionmetadata.cpp",
+        "src/workflow/mappingpredictionmetadata.h",
         "src/workflow/mappingsamples.h",
         "src/workflow/mappingworkbench.cpp",
         "src/workflow/mappingworkbench.h",

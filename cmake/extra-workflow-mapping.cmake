@@ -74,6 +74,7 @@ target_sources(paleo_workflow_mapping PRIVATE
   src/workflow/factorevidenceconfirmation.cpp
   src/workflow/horizonbatchexport.cpp
   src/workflow/layouttemplatelibrary.cpp
+  src/workflow/mappingpredictionmetadata.cpp
   src/workflow/mapbook.cpp
   src/workflow/mapbookqueue.cpp
   src/workflow/mapexport.cpp
@@ -101,6 +102,7 @@ target_sources(paleo_workflow_mapping PRIVATE
   src/workflow/mapediteventhistory.h
   src/workflow/mapexport.h
   src/workflow/mapversioncontroller.h
+  src/workflow/mappingpredictionmetadata.h
   src/workflow/predictionpublication.h
   src/workflow/surfacegridding.h
   src/workflow/wellpredictionservice.h
@@ -139,3 +141,9 @@ target_link_libraries(paleo_workflow_mapping
 )
 
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_mapping)
+
+add_paleo_test(tst_mappingpredictionmetadata
+  LIBS paleo_workflow_mapping Qt6::Core
+  SOURCES tests/workflow/tst_mappingpredictionmetadata.cpp
+  MODULE workflow
+)

@@ -121,6 +121,7 @@ private slots:
   {
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -156,6 +157,7 @@ private slots:
     QTemporaryDir project;
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -316,6 +318,7 @@ private slots:
   {
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -646,6 +649,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -698,6 +702,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -742,6 +747,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -775,6 +781,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -843,6 +850,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -906,6 +914,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -967,6 +976,7 @@ private slots:
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                         m_ctx->selection());
+    win.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     win.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                         m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -1181,6 +1191,7 @@ private slots:
       PaleoMainWindow first(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                             m_ctx->selection());
       firstGuard = &first;
+      first.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
       first.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                             m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                             m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),
@@ -1227,6 +1238,7 @@ private slots:
     QgisCanvasController secondCanvas(m_ctx);
     PaleoMainWindow second(&secondCanvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
                            m_ctx->selection());
+    second.setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, nullptr, nullptr);
     second.attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
                            m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(),
                            m_ctx->processingSvc(), m_ctx->store(), m_ctx->editingSvc(),

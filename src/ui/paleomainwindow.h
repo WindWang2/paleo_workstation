@@ -303,8 +303,8 @@ class PaleoMainWindow : public SARibbonMainWindow
     void setLayerProfileService(QgisLayerProfileService *service);
     // A-W1（#974）/ #973：注入组装根（AppContext）共享的预览门面与任务服务。
     // 只暂存，attachWorkflows 装配时取用（之后的调用不改已接线实例）；幂等。
-    // 预览门面未注入（测试/小环境）时沿用窗口自建兜底；地震/测井计算任务服务
-    // 未注入则不接线（#973：窗口不自建业务对象，相关入口如实降级）。剖面两库
+    // 预览/地震/测井计算任务服务未注入则不接线（#973：窗口不自建业务对象，
+    // 相关入口如实降级/明确失败）。剖面两库
     // 给空 = 剖面编辑落库/断层投影不可用；两参无默认值，装配点须显式给值。
     void setSharedServices(PreviewDocService *previewDoc,
                            seismic::SeismicTaskService *seismicSvc,
@@ -352,7 +352,7 @@ signals:
 private:
     // A-W1 的装配分步（attachWorkflows/attachSections 已超函数体预算，只减不增）：
     // 预览门面共享优先/窗口兜底，任务服务只取注入；dock 服务注入先于 link 早退，守卫在助手内。
-    void resolvePreviewServices(DataImportService *importSvc);
+    void resolvePreviewServices();
     seismic::SeismicSectionDockWidget *attachSectionDockService(SeismicMapLink *link);
 
 public:

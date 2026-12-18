@@ -504,15 +504,11 @@ void PaleoMainWindow::setDataGraphWorkflow(DataGraphWorkflow *workflow)
     m_dataPage->setDataGraphWorkflow(workflow);
 }
 
-void PaleoMainWindow::resolvePreviewServices(DataImportService *importSvc)
+void PaleoMainWindow::resolvePreviewServices()
 {
-  // A-W1（#974）：优先组装根共享实例（AppContext 拥有，main.cpp 注入）；
-  // 预览门面未注入（测试/小环境）沿用窗口自建兜底，行为与接线前一致。
-  // #973：地震任务服务只取注入——窗口不再自建业务对象，未注入相关入口降级。
-  if (m_sharedPreviewDoc)
-    m_previewDoc = m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览共用）
-  else if (importSvc)
-    m_previewDoc = new PreviewDocService(importSvc, this);
+  // A-W1（#974）/ #973：预览与地震任务门面只取组装根/测试夹具注入；
+  // 壳不再按 importSvc 自建业务对象。缺注入保持空，各消费点走既有降级/显式失败。
+  m_previewDoc = m_sharedPreviewDoc; // 壳唯一数据门面（页属性/预览/剖面共用）
   if (m_sharedSeismicSvc)
     m_seismicTaskSvc = m_sharedSeismicSvc;
   m_petroPhysSvc = m_sharedPetroPhysSvc; // #973：同口径——装配时取用，此后不再变
@@ -544,7 +540,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   m_taskSvc = taskSvc; if (m_stratigraphy) m_stratigraphy->setTaskService(taskSvc);
   m_projectStore = store; // #275：三入口（网格化/编辑分层/面运算）调用时现取 gpkg
   m_importSvc = importSvc; // 「从工区文件夹新建」直达入口
-  resolvePreviewServices(importSvc); // A-W1（#974）/#973：共享优先；任务服务只取注入
+  resolvePreviewServices(); // A-W1（#974）/#973：门面只取组装根/夹具注入
 
   // Replace placeholders in page order (data, predict, constraint, compose, validate).
   while (stack->count() > 0)

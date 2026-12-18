@@ -73,7 +73,8 @@ void PaleoMainWindow::attachValidatePage(ValidatePage *validatePage,
                 return;
               const double timeMs =
                   payload.value(QStringLiteral("time_ms"), -1.0).toDouble();
-              DataCatalog *cat = m_previewDoc->catalog();
+              DataCatalog *cat = m_previewDoc ? m_previewDoc->catalog() : nullptr;
+              if (!cat) return;
               QSet<QString> candidates;
               const QString requested = payload.value(QStringLiteral("asset_id")).toString();
               for (const EntityAssetLink &l : cat->links())

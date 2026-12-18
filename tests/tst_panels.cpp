@@ -20,6 +20,7 @@
 #include <QPlainTextEdit>
 #include <QSet>
 #include <QSpinBox>
+#include <QStatusBar>
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include <QImage>
@@ -1077,6 +1078,16 @@ class TestPanels : public QObject
     }
 
     // ---- T20 余项：catalogOpenFailed 状态栏露出 ----
+    // #973：壳不再按 importSvc 兜底自建预览门面；缺注入必须显式降级，不得崩溃/静默。
+    void mainWindow_missingPreviewDocServiceIsExplicit()
+    {
+      QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
+      DataImportService svc(nullptr, nullptr);
+      PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
+      win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc);
+      QVERIFY(win.statusBar()->currentMessage().contains(QStringLiteral("数据预览服务未注入")));
+    }
+
     // 注入打开失败（坏 catalog.json）→ 状态栏红胶囊（DESIGN.md error token）
     // 常驻显示原因 + 数据页导入按钮禁用。
     void mainWindow_catalogOpenFailureSurfacesInStatusbar()
@@ -1089,8 +1100,10 @@ class TestPanels : public QObject
                         QByteArrayLiteral("{ not json")));
 
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
-      PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
       DataImportService svc(nullptr, nullptr);
+      PreviewDocService previewDoc(&svc);
+      PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
+      win.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc);
 
       auto *label = win.findChild<QLabel *>(QStringLiteral("statusCatalogError"));
@@ -1882,7 +1895,9 @@ class TestPanels : public QObject
       QCOMPARE(preview.size(), 2);
 
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
+      PreviewDocService previewDoc(&st.svc);
       PaleoMainWindow win(nullptr, nullptr, nullptr, nullptr, nullptr);
+      win.setSharedServices(&previewDoc, nullptr, nullptr, nullptr, nullptr);
       win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &st.svc);
       QDialog dlg;
       FolderImportWorkflow wf(&st.svc, nullptr);

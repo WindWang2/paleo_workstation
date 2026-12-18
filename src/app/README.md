@@ -44,6 +44,8 @@
 
 2026-12-18（#973 correlation 批）：连井剖面异步 LAS 不再自建 `PreviewDocService`，改注入壳共享预览门面；请求按 consumer 与 correlation 前缀键隔离，工程复位/析构只释放本面板在途键。未注入时异步入口明确失败。基线 2 → 1 条。
 
+2026-12-18（#973 shell-preview 批）：`PaleoMainWindow` 删除按 `importSvc` 兜底自建 `PreviewDocService` 的路径，只接受组装根/测试夹具共享实例；缺注入保持空并走消费点既有降级/显式失败。基线 1 → 0 条。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

@@ -32,6 +32,7 @@ struct PreviewStack
   // 声明早于 preview：析构时预览先释放，执行器生命周期覆盖全部迟到回包。
   paleo::tasks::SyncTaskExecutor tasks;
   std::unique_ptr<DataImportService> imports;
+  std::unique_ptr<PreviewDocService> docSvc;
   std::unique_ptr<DataPreviewTabs> preview;
 
   PreviewStack()
@@ -45,12 +46,14 @@ struct PreviewStack
   void reopen()
   {
     preview.reset();
+    docSvc.reset();
     imports.reset();
     imports = std::make_unique<DataImportService>(&store);
     imports->setProjectDir(project);
+    docSvc = std::make_unique<PreviewDocService>(imports.get());
     preview = std::make_unique<DataPreviewTabs>();
     // #1170 后无执行器的 requestLas 立即失败；同步执行器仍走生产终态排队链。
-    preview->setImportService(imports.get());
+    preview->setDocService(docSvc.get());
     preview->setTaskService(&tasks);
   }
   QString source(const QString &name, const QByteArray &bytes) const
@@ -350,7 +353,7 @@ private slots:
     QVERIFY(!logId.isEmpty());
     paleo::tasks::SyncTaskExecutor tasks;
     DataPreviewTabs preview;
-    preview.setImportService(&imports);
+    preview.setDocService(&doc);
     preview.setTaskService(&tasks);
     preview.openAsset(logId);
     auto *panel = preview.findChild<WellComposite::WellCompositePanel *>("wellCompositePanel"); QVERIFY(panel);

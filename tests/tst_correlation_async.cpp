@@ -17,6 +17,7 @@
 #include "../src/ui/correlationpanel.h"
 #include "../src/linkage/selectioncontext.h"
 #include "../src/services/paleotaskservice.h"
+#include "../src/services/previewdoc.h"
 #include "perfbudget_relax.h"
 
 #include "../src/io/perffixtures.h" // makeSyntheticLas（合成夹具，白名单外仅测试用）
@@ -68,7 +69,9 @@ class TestCorrelationAsync : public QObject
     {
       SelectionContext ctx;
       PaleoTaskService svc;
+      PreviewDocService doc(nullptr);
       WellCorrelationPanel panel(&ctx);
+      panel.setLasDocService(&doc);
       panel.setTaskService(&svc);
       QList<QPair<QString, QString>> wells;
       for (int i = 0; i < 12; ++i) wells.append({QString::number(i), QString::number(i)});
@@ -106,7 +109,9 @@ class TestCorrelationAsync : public QObject
     {
       SelectionContext ctx;
       PaleoTaskService svc;
+      PreviewDocService doc(nullptr);
       WellCorrelationPanel panel(&ctx);
+      panel.setLasDocService(&doc);
       panel.setTaskService(&svc);
       panel.setWells({{"1", "1"}, {"2", "2"}, {"3", "3"}});
       QTemporaryDir dir;
@@ -125,11 +130,31 @@ class TestCorrelationAsync : public QObject
       QVERIFY(!panel.hasCurves());
     }
 
+    // #973：异步路径必须显式注入共享/夹具门面；缺注入不回退到视图内自建。
+    void missingLasDocServiceIsExplicit()
+    {
+      SelectionContext ctx;
+      WellCorrelationPanel panel(&ctx);
+      panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
+      PaleoTaskService svc;
+      panel.setTaskService(&svc);
+      QTemporaryDir dir;
+      const QString las = dir.filePath(QStringLiteral("w1.las"));
+      QVERIFY(PerfFixtures::makeSyntheticLas(las, 50));
+      QSignalSpy errSpy(&panel, &WellCorrelationPanel::lasLoadError);
+      QVERIFY(!panel.loadWellLas(QStringLiteral("W1"), las, QStringLiteral("GR")));
+      QCOMPARE(errSpy.count(), 1);
+      QVERIFY(errSpy.first().at(1).toString().contains(QStringLiteral("测井预览服务未注入")));
+      QVERIFY(!panel.isLasLoadPending(QStringLiteral("W1")));
+    }
+
     // 无任务服务：同步旧路径的返回值语义保持（正/负例）。
     void syncFallbackUnchanged()
     {
       SelectionContext ctx;
+      PreviewDocService doc(nullptr);
       WellCorrelationPanel panel(&ctx);
+      panel.setLasDocService(&doc);
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
       QVERIFY(!panel.taskService());
 
@@ -147,7 +172,9 @@ class TestCorrelationAsync : public QObject
     void asyncSubmitAndResultDelivery()
     {
       SelectionContext ctx;
+      PreviewDocService doc(nullptr);
       WellCorrelationPanel panel(&ctx);
+      panel.setLasDocService(&doc);
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
       PaleoTaskService svc;
       panel.setTaskService(&svc);
@@ -183,7 +210,9 @@ class TestCorrelationAsync : public QObject
     void asyncSetLasForWellFillsBrowserOnly()
     {
       SelectionContext ctx;
+      PreviewDocService doc(nullptr);
       WellCorrelationPanel panel(&ctx);
+      panel.setLasDocService(&doc);
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
       PaleoTaskService svc;
       panel.setTaskService(&svc);
@@ -205,7 +234,9 @@ class TestCorrelationAsync : public QObject
     void asyncMissingFileFailsFast()
     {
       SelectionContext ctx;
+      PreviewDocService doc(nullptr);
       WellCorrelationPanel panel(&ctx);
+      panel.setLasDocService(&doc);
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
       PaleoTaskService svc;
       panel.setTaskService(&svc);
@@ -219,7 +250,9 @@ class TestCorrelationAsync : public QObject
     void asyncSupersedeDropsStaleResult()
     {
       SelectionContext ctx;
+      PreviewDocService doc(nullptr);
       WellCorrelationPanel panel(&ctx);
+      panel.setLasDocService(&doc);
       panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
       PaleoTaskService svc;
       panel.setTaskService(&svc);
@@ -264,7 +297,9 @@ class TestCorrelationAsync : public QObject
       // 「改前」口径：无任务服务的同步路径，调用点阻塞 = 解析时长。
       {
         SelectionContext ctx;
+        PreviewDocService doc(nullptr);
         WellCorrelationPanel panel(&ctx);
+        panel.setLasDocService(&doc);
         panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
         QElapsedTimer t;
         t.start();
@@ -275,7 +310,9 @@ class TestCorrelationAsync : public QObject
       // 「改后」口径：任务服务在场，受理时延与解析时长解耦。
       {
         SelectionContext ctx;
+        PreviewDocService doc(nullptr);
         WellCorrelationPanel panel(&ctx);
+        panel.setLasDocService(&doc);
         panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
         PaleoTaskService svc;
         panel.setTaskService(&svc);
@@ -313,7 +350,9 @@ class TestCorrelationAsync : public QObject
       // 改前：同步路径（新进程口径由 LasCache 冷缓存保证——本用例先跑同步）。
       {
         SelectionContext ctx;
+        PreviewDocService doc(nullptr);
         WellCorrelationPanel panel(&ctx);
+        panel.setLasDocService(&doc);
         panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
         QElapsedTimer t;
         t.start();
@@ -324,7 +363,9 @@ class TestCorrelationAsync : public QObject
       // 「调用点不再等解析」，受理时延与冷热无关）。
       {
         SelectionContext ctx;
+        PreviewDocService doc(nullptr);
         WellCorrelationPanel panel(&ctx);
+        panel.setLasDocService(&doc);
         panel.setWells({{QStringLiteral("W1"), QStringLiteral("井1")}});
         PaleoTaskService svc;
         panel.setTaskService(&svc);

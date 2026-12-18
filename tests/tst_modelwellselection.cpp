@@ -131,7 +131,7 @@ private slots:
   }
   void modelWellTitleSurvivesCatalogCommits() {
     QTemporaryDir tmp; PaleoProjectStore store; DataImportService service(&store);
-    service.setProjectDir(tmp.path()); DataPreviewTabs preview; preview.setImportService(&service);
+    service.setProjectDir(tmp.path()); PreviewDocService doc(&service); DataPreviewTabs preview; preview.setDocService(&doc);
     preview.openModelWell(42, "SYNTH-1");
     auto *tabs = preview.findChild<QTabWidget *>("dataPreviewTabs"); QVERIFY(tabs);
     QCOMPARE(tabs->tabText(tabs->currentIndex()), QString("SYNTH-1"));
@@ -159,8 +159,9 @@ private slots:
     host.showPage = [](const QString &) {};
     host.showStartup = [] {};
     WorkspaceDockDocuments documents(&tabs, &stack, host);
+    PreviewDocService doc(&service);
     DataPreviewTabs preview;
-    preview.setImportService(&service);
+    preview.setDocService(&doc);
     preview.setWorkspaceDocuments(&documents);
 
     QVERIFY(preview.openDocumentById(QStringLiteral("preview:model-well:42")));

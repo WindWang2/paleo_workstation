@@ -146,6 +146,7 @@ class TestUiBlocking : public QObject
       std::unique_ptr<QgisLayerService> layerSvc;
       std::unique_ptr<PaleoProjectStore> store;
       std::unique_ptr<DataImportService> importSvc;
+      std::unique_ptr<PreviewDocService> docSvc;
       QString projectDir;
     };
     static std::unique_ptr<Stack> makeStack(const QString &projectDir);
@@ -171,6 +172,7 @@ std::unique_ptr<TestUiBlocking::Stack> TestUiBlocking::makeStack(const QString &
                      layerSvc->declare(decl, &err);
                    });
   s->importSvc->setProjectDir(projectDir);
+  s->docSvc = std::make_unique<PreviewDocService>(s->importSvc.get());
   s->projectDir = projectDir;
   return s;
 }
@@ -226,7 +228,7 @@ void TestUiBlocking::wellLogPreviewBuildsHeaderOnlyWhileParsingInPool()
   QVERIFY2(!assetId.isEmpty(), qPrintable(err));
 
   DataPreviewTabs tabs;
-  tabs.setImportService(st->importSvc.get());
+  tabs.setDocService(st->docSvc.get());
   PaleoTaskService taskSvc;
   tabs.setTaskService(&taskSvc);
 

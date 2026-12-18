@@ -60,7 +60,9 @@ void TestController::endToEnd() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
-  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
+  window.setSharedServices(context.previewDoc(), context.seismicTaskSvc(),
+                           context.petroPhysSvc(), context.wellSectionStore(),
+                           context.wellSectionFaultStore());
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),
@@ -163,7 +165,9 @@ void TestController::supervisedChain() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
-  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
+  window.setSharedServices(context.previewDoc(), context.seismicTaskSvc(),
+                           context.petroPhysSvc(), context.wellSectionStore(),
+                           context.wellSectionFaultStore());
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),
@@ -357,7 +361,9 @@ void TestController::oracleSampleFloor() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
-  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
+  window.setSharedServices(context.previewDoc(), context.seismicTaskSvc(),
+                           context.petroPhysSvc(), context.wellSectionStore(),
+                           context.wellSectionFaultStore());
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),
@@ -478,7 +484,9 @@ void TestController::sourceRefreshRegisteredMergedAndQuiesced() {
   PaleoMainWindow window(context.canvasCtl(), context.projectSvc(),
                          context.layerSvc(), context.toolSvc(),
                          context.selection());
-  window.setSharedServices(context.previewDoc(), nullptr, nullptr, nullptr, nullptr);
+  window.setSharedServices(context.previewDoc(), context.seismicTaskSvc(),
+                           context.petroPhysSvc(), context.wellSectionStore(),
+                           context.wellSectionFaultStore());
   window.attachWorkflows(
       context.predictionWf(), context.constraintWf(), context.compositionWf(),
       context.validationWf(), context.importSvc(), context.seismicLink(),

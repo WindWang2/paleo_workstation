@@ -20,6 +20,8 @@ class DataGraphPage : public QWidget {
   Q_OBJECT
 public:
   explicit DataGraphPage(QWidget *parent = nullptr);
+  // #973 datagraph 批：编排由组装根注入（非拥有，须长于页面）；未注入时查询/导出明确失败。
+  void setWorkflow(DataGraphWorkflow *workflow);
   void setDocService(PreviewDocService *doc);
   void setPresentation(const paleo::datagraph::Presentation &presentation);
   void setSelection(const QString &entityId, const QString &assetId,
@@ -63,7 +65,7 @@ private:
   void selectNode(const paleo::datagraph::Node &node, bool navigate);
   void activateNode(const paleo::datagraph::Node &node);
   QString selectedPath() const;
-  DataGraphWorkflow *m_workflow;
+  DataGraphWorkflow *m_workflow = nullptr;
   QPointer<PreviewDocService> m_doc;
   QComboBox *m_mode, *m_category, *m_stage;
   QLineEdit *m_search;

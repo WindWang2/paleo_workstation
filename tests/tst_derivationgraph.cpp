@@ -28,6 +28,7 @@
 #include "../src/ui/paleotheme.h"
 #include "../src/ui/paleomainwindow.h"
 #include "../src/workflow/storagegovernancecontroller.h"
+#include "../src/workflow/datagraphworkflow.h"
 
 using namespace paleo::derivation;
 class TestDerivationGraph : public QObject
@@ -161,7 +162,9 @@ private slots:
       EntityAssetLink link; link.assetId = id; link.entityId = entity.id; link.entityType = entity.entityType;
       link.role = QStringLiteral("other"); QVERIFY(cat->addLink(link));
     }
+    DataGraphWorkflow graphWorkflow;
     PaleoMainWindow window(nullptr, nullptr, nullptr, nullptr, nullptr);
+    window.setDataGraphWorkflow(&graphWorkflow);
     window.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &import);
     // 起始页隐藏右栏「数据属性」dock；真实流程在工程打开后才进工作区并恢复它。
     window.onProjectOpened();

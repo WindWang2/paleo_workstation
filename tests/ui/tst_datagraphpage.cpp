@@ -40,6 +40,16 @@
 
 using paleo::datagraph::Mode;
 
+namespace {
+// #973 datagraph 批：页面不再自持 workflow；测试显式复刻组装根所有权。
+struct InjectedDataGraphPage
+{
+  DataGraphWorkflow workflow;
+  DataGraphPage page;
+  InjectedDataGraphPage() { page.setWorkflow(&workflow); }
+};
+}
+
 class TestDataGraphPage : public QObject
 {
   Q_OBJECT
@@ -300,8 +310,9 @@ private slots:
       link.role = id == "log" ? "well_log" : id == "volume" ? "seismic_volume" : "horizon";
       QVERIFY(cat->addLink(link));
     }
-    DataGraphPage graph; graph.resize(1200, 800); graph.setDocService(&doc);
-    auto *workflow = graph.findChild<DataGraphWorkflow *>();
+    InjectedDataGraphPage graphFx;
+    DataGraphPage &graph = graphFx.page; graph.resize(1200, 800); graph.setDocService(&doc);
+    auto *workflow = &graphFx.workflow;
     QSignalSpy ready(workflow, &DataGraphWorkflow::ready);
     graph.show();
     QTRY_VERIFY_WITH_TIMEOUT(!ready.isEmpty() && ready.last().first().value<paleo::datagraph::Graph>().nodes.size() == 6, 15000);
@@ -360,7 +371,8 @@ private slots:
         link.role = j == 0 ? "well_log" : j == 1 ? "tops" : "reference"; QVERIFY(cat->addLink(link));
       }
     }
-    DataGraphPage page; page.resize(1440, 940); page.setDocService(&doc); page.show();
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page; page.resize(1440, 940); page.setDocService(&doc); page.show();
     auto *view = page.findChild<QGraphicsView *>("dataGraphView"); QVERIFY(view);
     QTRY_VERIFY_WITH_TIMEOUT(view->isEnabled() && view->scene()->items().size() >= 40, 15000);
     auto *left = page.findChild<QWidget *>("dataGraphDetailsPanel"); QVERIFY(left); QVERIFY(left->isHidden());
@@ -391,8 +403,9 @@ private slots:
     QVERIFY(std::abs(diameter - focus->deviceTransform(view->viewportTransform()).mapRect(focus->connectionRect()).width()) < .01);
   }
   void zoomPreservesDismissedDetailsAndReadingState() {
-    DataGraphPage page; page.resize(1200, 800);
-    auto *workflow = page.findChild<DataGraphWorkflow *>(); QSignalSpy ready(workflow, &DataGraphWorkflow::ready);
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page; page.resize(1200, 800);
+    auto *workflow = &pageFx.workflow; QSignalSpy ready(workflow, &DataGraphWorkflow::ready);
     auto *view = page.findChild<QGraphicsView *>("dataGraphView");
     page.show(); QTRY_VERIFY(!ready.isEmpty() && view->isEnabled());
     workflow->ready(interactionGraph(1)); QTest::qWait(50); // Drain the scheduled initial fit before interacting.
@@ -426,8 +439,9 @@ private slots:
     QTRY_VERIFY(details->isVisible());
   }
   void largeGraphFitKeepsZoomMonotonic() {
-    DataGraphPage page; page.resize(760, 620);
-    auto *workflow = page.findChild<DataGraphWorkflow *>(); QSignalSpy ready(workflow, &DataGraphWorkflow::ready);
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page; page.resize(760, 620);
+    auto *workflow = &pageFx.workflow; QSignalSpy ready(workflow, &DataGraphWorkflow::ready);
     auto *view = page.findChild<QGraphicsView *>("dataGraphView");
     page.show(); QTRY_VERIFY(!ready.isEmpty() && view->isEnabled());
     workflow->ready(interactionGraph(50)); QTest::qWait(50);
@@ -449,6 +463,17 @@ private slots:
     }
     QVERIFY(std::abs(view->transform().m11() - fitted) < 1e-9);
   }
+  void missingWorkflowIsExplicitAndSafe()
+  {
+    DataGraphPage page;
+    page.show();
+    QTest::qWait(50);
+    bool reported = false;
+    for (auto *label : page.findChildren<QLabel *>())
+      reported = reported || label->text().contains(QStringLiteral("资料图谱编排未注入"));
+    QVERIFY(reported);
+  }
+
   void initTestCase()
   {
     PaleoTheme::ensureApplicationFonts();
@@ -458,7 +483,8 @@ private slots:
   // 资料图谱顶栏是一行：操作是图标，筛选仍用下拉框显示当前值。
   void toolbarStaysOnOneIconRow()
   {
-    DataGraphPage page;
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page;
     page.resize(1480, 640);
     page.show();
     QVERIFY(QTest::qWaitForWindowExposed(&page));
@@ -506,7 +532,8 @@ private slots:
     QVERIFY(cat && cat->isOpen() && !cat->versions().isEmpty());
     const CatalogVersion v = cat->versions().last();
 
-    DataGraphPage page;
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page;
     page.setDocService(&doc);
     page.resize(1100, 720);
     page.show();
@@ -516,7 +543,7 @@ private slots:
     QVERIFY(back);
     QVERIFY(!back->isEnabled());
 
-    auto *wf = page.findChild<DataGraphWorkflow *>();
+    auto *wf = &pageFx.workflow;
     QVERIFY(wf);
     QSignalSpy status(wf, &DataGraphWorkflow::statusChanged);
     page.openLineage(v.assetId, v.id);
@@ -546,14 +573,15 @@ private slots:
     const CatalogVersion b = cat->versions().last();
     QVERIFY(a.id != b.id);
 
-    DataGraphPage page;
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page;
     page.setDocService(&doc);
     page.show();
     QVERIFY(QTest::qWaitForWindowExposed(&page));
     auto *back = backButton(page);
     auto *open = button(page, QStringLiteral("预览文件 / 版本"));
     QVERIFY(back && open);
-    auto *wf = page.findChild<DataGraphWorkflow *>();
+    auto *wf = &pageFx.workflow;
     QVERIFY(wf);
     QSignalSpy status(wf, &DataGraphWorkflow::statusChanged);
     QSignalSpy assetAct(&page, &DataGraphPage::assetActivated);
@@ -601,12 +629,13 @@ private slots:
     QVERIFY(!v.id.isEmpty() && !v.assetId.isEmpty());
     QCOMPARE(cat->versionById(v.id).assetId, v.assetId);
 
-    DataGraphPage page;
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page;
     page.setDocService(&doc);
     page.resize(1100, 720);
     page.show();
     QVERIFY(QTest::qWaitForWindowExposed(&page));
-    auto *wf = page.findChild<DataGraphWorkflow *>();
+    auto *wf = &pageFx.workflow;
     QVERIFY(wf);
     QSignalSpy status(wf, &DataGraphWorkflow::statusChanged);
     QSignalSpy activated(&page, &DataGraphPage::versionActivated);
@@ -694,7 +723,8 @@ private slots:
     const CatalogVersion a = cat->versions().first();
     const CatalogVersion b = cat->versions().last();
     QVERIFY(a.id != b.id && a.assetId != b.assetId);
-    DataGraphPage page;
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page;
     page.setDocService(&doc);
     page.resize(1100, 720);
     page.show();
@@ -703,7 +733,7 @@ private slots:
     auto *cancel = page.findChild<QAbstractButton *>(QStringLiteral("dataGraphCancel"));
     auto *refresh = page.findChild<QAbstractButton *>(QStringLiteral("dataGraphRefresh"));
     QVERIFY(open && cancel && refresh);
-    auto *wf = page.findChild<DataGraphWorkflow *>();
+    auto *wf = &pageFx.workflow;
     QVERIFY(wf);
     // ready 带产出该图的查询：按焦点记录每次落地，代替固定 qWait。
     QStringList landed;
@@ -760,12 +790,13 @@ private slots:
     const CatalogEntity entity = cat->entityById(links.first().entityId);
     QVERIFY(!entity.name.isEmpty());
 
-    DataGraphPage page;
+    InjectedDataGraphPage pageFx;
+    DataGraphPage &page = pageFx.page;
     page.setDocService(&doc);
     page.resize(1400, 900);
     page.show();
     QVERIFY(QTest::qWaitForWindowExposed(&page));
-    auto *wf = page.findChild<DataGraphWorkflow *>();
+    auto *wf = &pageFx.workflow;
     QVERIFY(wf);
     QSignalSpy status(wf, &DataGraphWorkflow::statusChanged);
     auto *open = button(page, QStringLiteral("预览文件 / 版本"));

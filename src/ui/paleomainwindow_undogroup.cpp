@@ -5,6 +5,7 @@
 #include "../qgis/qgisprojectservice.h"
 #include "edittools/editingtoolbar.h"
 #include "edittools/undogrouprouter.h"
+#include "host/shellhookregistry.h"
 #include "faults/faultmanagerpanel.h"
 #include "layout/layoutundostack.h"
 #include "layoutdesignershell.h"
@@ -65,6 +66,15 @@ void PaleoMainWindow::updateUndoProjectGate(bool readOnly)
   for (auto *shell : findChildren<PaleoLayoutDesignerShell *>())
     if (auto *undo = shell->undoStack())
       undo->setReadOnly(readOnly);
+  if (m_shellHooks)
+    m_shellHooks->runReadOnlyHooks(readOnly);
+}
+
+paleo::host::ShellHookRegistry *PaleoMainWindow::shellHooks()
+{
+  if (!m_shellHooks)
+    m_shellHooks = std::make_unique<paleo::host::ShellHookRegistry>();
+  return m_shellHooks.get();
 }
 
 void PaleoMainWindow::resetUndoFocus()

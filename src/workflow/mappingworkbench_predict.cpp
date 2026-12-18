@@ -4,6 +4,7 @@
 // 函数体逐字未动，仅按子域归位到独立 TU。
 #include <QDebug>
 #include "mappingexplanationservice.h"
+#include "mappingpredictionmetadata.h"
 #include "workflows_internal.h"
 #include "mappingworkbench.h"
 #include "../algorithms/faciesmapping/formationdominance.h"
@@ -702,74 +703,14 @@ void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) 
     }
   }
   QVariantList points = result.points;
-  if (request.kind == "wells")
-    for (int i = 0; i < points.size() && valid; ++i) {
-      auto point = points[i].toMap();
-      const auto intervals =
-          QJsonDocument::fromJson(
-              point.value("facies_intervals").toString().toUtf8())
-              .toVariant()
-              .toList();
-      if (isSkipped(point)) {
-        const auto json = QJsonDocument::fromJson(point.value("facies_intervals").toString().toUtf8());
-        valid = json.isArray() && json.array().isEmpty();
-        point.insert("horizon", request.horizon);
-        point.insert("depth_mock", false);
-        point.insert("predicted_intervals", QStringLiteral("[]"));
-        for (const auto &key : {"facies_name", "subfacies", "microfacies", "dominant_facies", "predicted_dominant"})
-          point.insert(key, QVariant());
-        point.insert("facies_label", tr("未预测"));
-        point.insert("facies_scope", QStringLiteral("formation"));
-        point.insert("formation", request.horizon);
-        point.insert("coverage", 0.0);
-        points[i] = point;
-        continue;
-      }
-      const double rangeTop = result.partialWellCoverage
-          ? point.value("prediction_depth_top").toDouble()
-          : request.wells[i].toMap().value("depth_top").toDouble();
-      const double rangeBase = result.partialWellCoverage
-          ? point.value("prediction_depth_bottom").toDouble()
-          : request.wells[i].toMap().value("depth_bottom").toDouble();
-      if (result.currentFormationOnly) {
-        const auto frozen = QJsonDocument::fromJson(point.value("formation_intervals").toString().toUtf8()).toVariant().toList();
-        const auto formation = frozen.value(0).toMap();
-        valid = frozen.size() == 1 &&
-            formation.value("name").toString().compare(request.horizon, Qt::CaseInsensitive) == 0 &&
-            formation.value("top").toDouble() == rangeTop &&
-            formation.value("bottom").toDouble() == rangeBase;
-      }
-      double last = rangeTop;
-      valid = valid && !intervals.isEmpty() && intervals.size() <= 10000;
-      for (const auto &v : intervals) {
-        const auto interval = v.toMap();
-        bool topOk = false, bottomOk = false;
-        double top = interval.value("top").toDouble(&topOk),
-               bottom = interval.value("bottom").toDouble(&bottomOk);
-        valid = valid && topOk && bottomOk && std::isfinite(top) &&
-                std::isfinite(bottom) && bottom >= top &&
-                (result.partialWellCoverage ? top >= last - 1e-6 && bottom <= rangeBase + 1e-6
-                                            : std::abs(top - last) < 1e-6) &&
-                codes.contains(interval.value("code").toInt());
-        last = bottom;
-      }
-      valid =
-          valid &&
-          std::isfinite(rangeTop) && std::isfinite(rangeBase) && rangeBase > rangeTop &&
-          (result.partialWellCoverage || std::abs(last - rangeBase) < 1e-6);
-      if(!valid)contractError=tr("井 %1 的预测井段或层段范围不一致，未发布").arg(point.value("name",point.value("id")).toString());
-      for (const auto &key : {"log_version_id", "horizon", "depth_mock"})
-        point.insert(key, key == QStringLiteral("horizon")
-                              ? QVariant(request.horizon)
-                              : key == QStringLiteral("depth_mock") && result.partialWellCoverage
-                                    ? QVariant(false) : request.wells[i].toMap().value(key));
-      point.insert("predicted_intervals", point.value("facies_intervals"));
-      const auto attrs =
-          FaciesCatalog::attributes(schema, point.value("facies_code"));
-      for (auto a = attrs.cbegin(); a != attrs.cend(); ++a)
-        point.insert(a.key(), a.value());
-      points[i] = point;
+  if (valid && request.kind == "wells") {
+    const auto intervalCheck = paleo::mapping::validateWellPredictionIntervals(
+        request, result, schema, codes, isSkipped, points);
+    if (!intervalCheck) {
+      valid = false;
+      contractError = intervalCheck.message();
     }
+  }
   // 智能预测的井点相 = 该井在本层位地层（tops：本层位顶 → 下一层位顶）内
   // 厚度最大的相；统计后仅发布每井每地层的一条预测相。不能预测的井保留 NULL。
   QVariantList formationRows, skippedIntervalRows;
@@ -881,15 +822,7 @@ void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) 
   // 无信息产品（部分覆盖照常发布，未预测井随行标注跳过原因）。
   if (valid && request.kind == "wells" && !points.isEmpty() &&
       skippedWells == points.size()) {
-    QStringList reasons;
-    for (const auto &value : points) {
-      const auto r = value.toMap().value("prediction_reason").toString();
-      if (!r.isEmpty() && !reasons.contains(r))
-        reasons << r;
-    }
-    error = tr("所选井均无法预测%1")
-                .arg(reasons.isEmpty() ? QString()
-                                       : tr("：%1").arg(reasons.join(tr("；"))));
+    error = paleo::mapping::formatAllWellsSkippedError(points);
     valid = false;
   }
   if (allCellsUndefined && error.isEmpty())
@@ -919,46 +852,14 @@ void MappingWorkbench::finishPrediction(const RemotePredictionResult &response) 
       if (request.kind == "wells") {
         parameters.insert("predicted_well_count", points.size() - skippedWells);
         parameters.insert("skipped_well_count", skippedWells);
-        // facies-ux 5：支撑井与模型名进证据链（逐井：预测相 / 跳过原因）。
-        QVariantList supporting, skipped;
-        QHash<QString, QVariantMap> requestedWells;
-        for (const auto &entry : request.wells) requestedWells.insert(entry.toMap().value("id").toString(), entry.toMap());
-        QStringList models;
-        for (const auto &value : points) {
-          const auto point = value.toMap();
-          const auto model = point.value("prediction_model").toString();
-          if (!model.isEmpty())
-            for (const auto &name : model.split(QStringLiteral("；"), Qt::SkipEmptyParts))
-              if (!models.contains(name))
-                models << name;
-          const auto requested = requestedWells.value(point.value("id").toString());
-          const bool used = !point.value("facies_code").isNull() &&
-              point.value("prediction_status").toString() != QStringLiteral("未预测");
-          QVariantMap well{{"id", point.value("id")}, {"entity_id", point.value("id")},
-                           {"name", point.value("name", requested.value("name"))},
-                           {"horizon", request.horizon}, {"facies_code", point.value("facies_code")},
-                           {"log_version_id", requested.value("log_version_id")},
-                           {"source_version_ids", requested.value("parents")},
-                           {"source_record_id", point.value("id")}, {"participating", used}};
-          if (!used) {
-            well.insert("reason", point.value("prediction_reason")); skipped << well;
-          } else supporting << well;
-        }
-        parameters.insert("supporting_wells", supporting);
-        parameters.insert("skipped_wells", skipped);
-        if (!models.isEmpty())
-          parameters.insert("model_names", models);
+        const auto evidence = paleo::mapping::buildWellPredictionEvidence(
+            request.wells, points, request.horizon);
+        parameters.insert("supporting_wells", evidence.supportingWells);
+        parameters.insert("skipped_wells", evidence.skippedWells);
+        if (!evidence.modelNames.isEmpty())
+          parameters.insert("model_names", evidence.modelNames);
       }
-      const QVariantMap common =
-             {{"mock", result.mock},
-              {"method", result.method},
-              {"request_id", request.id},
-              {"facies", schema}, {"prediction_level", "micro_facies"}, {"facies_schema", "paleo_facies_hierarchy_v1"},
-              {"wells", request.wells},
-              {"columns", request.columns},
-              {"rows", request.rows},
-              {"extent", QVariantList{request.extent.left(), request.extent.top(),
-                                      request.extent.width(), request.extent.height()}}};
+      const QVariantMap common = paleo::mapping::buildPredictionCommonParameters(request, result, schema);
       for (auto it = common.cbegin(); it != common.cend(); ++it)
         parameters.insert(it.key(), it.value());
       auto sourceVersions = request.sourceVersionIds;

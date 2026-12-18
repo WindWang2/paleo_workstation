@@ -9,6 +9,8 @@
 // AlgorithmSpec；本表不复制参数。
 #pragma once
 
+#include "../domain/result.h"
+
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -89,6 +91,9 @@ public:
   // 空 = 健康。
   static QStringList validate();
   static QStringList knownStages();
+  static paleo::VoidResult registerDynamicSpec(const CommandSpec &spec);
+  static bool unregisterDynamicSpec(const QString &commandId);
+  static void clearDynamicSpecs();
 };
 
 } // namespace paleo::command

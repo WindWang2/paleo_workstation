@@ -24,13 +24,13 @@ namespace {
 struct Fixture {
  QTemporaryDir temp;QString project=temp.filePath("project"),path=temp.filePath("body.sgy"),error;
  paleo::data::DataService ds;std::string detail;
- bool init(bool synthetic=false, bool firstTraceZero=false){
+ bool init(bool synthetic=false, bool firstTraceZero=false, bool scrambleInlineStep=false){
   QFile file(path);if(!file.open(QIODevice::WriteOnly))return false;file.write(QByteArray(3200,' '));
   const auto put16=[](QByteArray& b,int at,quint16 v){qToBigEndian(v,reinterpret_cast<uchar*>(b.data()+at));};
   const auto put32=[](QByteArray& b,int at,quint32 v){qToBigEndian(v,reinterpret_cast<uchar*>(b.data()+at));};
   QByteArray binary(400,0);put16(binary,16,2000);put16(binary,20,256);put16(binary,24,5);file.write(binary);
   for(int i=0;i<3;++i)for(int j=0;j<3;++j){
-   QByteArray header(240,0);put32(header,0,i*3+j+1);put32(header,188,100+i);put32(header,192,200+j);
+   QByteArray header(240,0);put32(header,0,i*3+j+1);put32(header,188,scrambleInlineStep&&i==2?103:100+i);put32(header,192,200+j);
    put32(header,72,300000+100*j);put32(header,76,2300000+100*i);file.write(header);
    const auto wavelet=paleo::inversion::makeRicker(25,2,128);
    QByteArray values(256*4,0);for(int k=0;k<256;++k){
@@ -196,6 +196,16 @@ private slots:
   path=f.pathPoints();auto repeated=path.front();repeated.md=100;repeated.twtMs=100;
   path.insert(path.begin()+1,repeated);QVERIFY2(access.wellTrace(path,"shared zero",result,f.detail),f.detail.c_str());
   QCOMPARE(result.amplitudes[25],1025.f*.00001f);
+ }
+ void verticalWellTraceFailsHonestWhenLineStepNotConstant(){
+  // #1381：inline 号域非恒定步长（100/101/103）时 axisStep=0——直井取道不得
+  // 静默落到最小线号读错道，应诚实失败。
+  Fixture f;QVERIFY2(f.init(false,false,true),f.detail.c_str());
+  paleo::SeismicDataAccess access;
+  QVERIFY(access.openProjectSource(f.project,f.path,&f.error));
+  paleo::SeismicWellTrace result;
+  auto fixed=f.pathPoints();for(auto& p:fixed)p.x=300100;
+  QVERIFY(!access.wellTrace(fixed,"shared zero",result,f.detail));
  }
  void knownWaveletRecoveredAlongDeviatedPath(){
   Fixture f;QVERIFY2(f.init(true),f.detail.c_str());paleo::inv::InversionWorkflow::WaveletJob job;

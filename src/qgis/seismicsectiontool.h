@@ -36,15 +36,20 @@ signals:
   // 完成：折线顶点 + 吸附井的有序 id 列表（<2 口时壳按纯任意线处理）。
   void sectionPathCaptured(const QVector<QgsPointXY> &points, const QStringList &wellIds,
                            const QStringList &vertexWellIds = {});
+  // 绘制中实时几何读数（顶点数、累计长度、主方位角）。
+  void liveMetricsChanged(int vertexCount, double totalLengthM, double azimuthDeg);
   // Esc 取消：壳据此把为绘制而隐藏的设置对话框唤回。
   void captureCancelled();
 
 protected:
   void canvasPressEvent(QgsMapMouseEvent *e) override;
+  void canvasDoubleClickEvent(QgsMapMouseEvent *e) override;
   void keyPressEvent(QKeyEvent *e) override;
   void canvasMoveEvent(QgsMapMouseEvent *e) override;
 
 private:
+  void finishCapture();
+  void emitLiveMetrics(const QgsPointXY *hover = nullptr);
   void redraw(const QgsPointXY *hover = nullptr);
   void clearSnapFeedback();
   double snapToleranceMapUnits() const;

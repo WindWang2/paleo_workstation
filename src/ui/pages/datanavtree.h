@@ -35,6 +35,7 @@ namespace paleo::dataops
 
 // 树节点类型标记（UserRole+2 既有词表扩展 dataops 节点）。
 inline constexpr const char *kMimeAssetIds = "application/x-paleo-asset-ids";
+inline constexpr const char *kMimeSeismicSectionId = "application/x-paleo-seismic-section-id";
 
 class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataNavTree : public QTreeWidget
 {
@@ -72,6 +73,23 @@ public:
     mime->setData(QLatin1String(kMimeAssetIds), ids.join(QLatin1Char(';')).toUtf8());
     // 文本回退：拖到外部目标（文件管理器/编辑器）时给文件名列表。
     mime->setText(ids.join(QLatin1Char('\n')));
+    return mime;
+  }
+  static bool isSeismicSectionMime(const QMimeData *mime)
+  {
+    return mime && mime->hasFormat(QLatin1String(kMimeSeismicSectionId));
+  }
+  static QString seismicSectionIdFromMime(const QMimeData *mime)
+  {
+    return isSeismicSectionMime(mime)
+               ? QString::fromUtf8(mime->data(QLatin1String(kMimeSeismicSectionId))).trimmed()
+               : QString();
+  }
+  static QMimeData *mimeForSeismicSectionId(const QString &sectionId)
+  {
+    auto *mime = new QMimeData;
+    mime->setData(QLatin1String(kMimeSeismicSectionId), sectionId.toUtf8());
+    mime->setText(sectionId);
     return mime;
   }
 
@@ -112,9 +130,22 @@ signals:
 protected:
   void startDrag(Qt::DropActions supportedActions) override
   {
+    const QList<QTreeWidgetItem *> sel = selectedItems();
+    if (sel.size() == 1 &&
+        sel.front()->data(0, Qt::UserRole + 2).toString() ==
+            QLatin1String("seismic_section_object"))
+    {
+      const QString sectionId = sel.front()->data(0, Qt::UserRole + 3).toString();
+      if (!sectionId.isEmpty())
+      {
+        auto *drag = new QDrag(this);
+        drag->setMimeData(mimeForSeismicSectionId(sectionId));
+        drag->exec(supportedActions, Qt::CopyAction);
+        return;
+      }
+    }
     // D3.7：拖任一选中项带全部选中（选中集非空优先于单节点）。
     QStringList ids;
-    const QList<QTreeWidgetItem *> sel = selectedItems();
     for (QTreeWidgetItem *it : sel)
     {
       const QString id = it->data(0, Qt::UserRole).toString();

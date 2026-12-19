@@ -1,21 +1,34 @@
 // 层：组装根
 #include "seismicfeatureplugin.h"
 
+#include "../../linkage/seismicmaplink.h"
 #include "../../metadata/seismicsectionobjectstore.h"
 #include "../../qgis/qgiscanvascontroller.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
+#include "../../services/fspathutils.h"
 #include "../../services/host/ipaleoappcontext.h"
+#include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/host/ipaleoshellhost.h"
+#include "../../ui/notifications/paleonotify.h"
+#include "../../ui/pages/datalist.h"
+#include "../../ui/pages/datapage.h"
 #include "../../ui/paleoicons.h"
 #include "../../ui/seismicsection/seismicsectiondockwidget.h"
+#include "../../ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "../../ui/seismicsection/seismicsectionobjectdockwiring.h"
 #include "../../ui/seismicsection/seismicsectionobjectpanel.h"
+#include "../../workflow/sectionworkbench.h"
 #include "../../workflow/seismicsectionobjectcontroller.h"
+#include "../../workflow/workspace/workspacesessionservice.h"
 
+#include <QAction>
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDialog>
 #include <QDockWidget>
+#include <QMainWindow>
 #include <QPointer>
+#include <QStatusBar>
 #include <QWidget>
 
 namespace paleo::app::plugins {
@@ -57,6 +70,213 @@ void bindToProject(paleo::host::IPaleoAppContext &app,
   }
 }
 
+void wireDataListSeismicSections(
+    QWidget *mw,
+    paleo::host::IPaleoShellHost &shell,
+    paleo::seismicobj::SeismicSectionObjectController *controller,
+    SeismicSectionMapOverlay *overlay) {
+  if (!mw || !controller) return;
+  DataListPanel *dataList = mw->findChild<DataListPanel *>();
+  if (!dataList) {
+    if (auto *dp = mw->findChild<DataPage *>()) dataList = dp->listPanel();
+  }
+  if (!dataList) return;
+
+  const QPointer<DataListPanel> safeList(dataList);
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
+  const QPointer<SeismicSectionMapOverlay> safeOverlay(overlay);
+  const auto syncList = [safeList, safeCtl] {
+    if (!safeList || !safeCtl) return;
+    safeList->setSeismicSections(safeCtl->collection().sections);
+  };
+  syncList();
+  QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::collectionChanged,
+                   dataList, syncList);
+  QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::sectionUpdated,
+                   dataList, syncList);
+
+  QObject::connect(dataList, &DataListPanel::seismicSectionSelected, controller,
+                   &paleo::seismicobj::SeismicSectionObjectController::setActiveSection);
+  QObject::connect(dataList, &DataListPanel::seismicSectionActivated, controller,
+                   &paleo::seismicobj::SeismicSectionObjectController::activateSectionView);
+  QObject::connect(dataList, &DataListPanel::seismicSectionOpenModeRequested, mw,
+                   [mw, &shell, safeCtl](const QString &sectionId, const QString &mode) {
+                     if (!safeCtl) return;
+                     if (mode == QLatin1String("3d")) {
+                       safeCtl->setActiveSection(sectionId);
+                       shell.triggerCommand(QStringLiteral("view.seismic3d"));
+                       return;
+                     }
+                     safeCtl->activateSectionView(sectionId);
+                     if (mode == QLatin1String("split")) {
+                       const QString actName = QStringLiteral("openCompositePreset.") +
+                           QString::fromLatin1(paleo::workspace::CompositePresetIds::kWellSeismicJoint);
+                       if (auto *act = mw->findChild<QAction *>(actName)) act->trigger();
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionLocateRequested, mw,
+                   [safeCtl, safeOverlay](const QString &sectionId) {
+                     if (!safeCtl) return;
+                     safeCtl->setActiveSection(sectionId);
+                     if (safeOverlay) {
+                       if (const auto *sec = safeCtl->sectionById(sectionId)) {
+                         safeOverlay->focusSectionExtent(*sec);
+                       }
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionToggleMapVisibleRequested, controller,
+                   &paleo::seismicobj::SeismicSectionObjectController::setSectionMapVisible);
+  QObject::connect(dataList, &DataListPanel::seismicSectionRenameRequested, mw,
+                   [mw, safeCtl](const QString &sectionId, const QString &newName) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     auto copy = *sec;
+                     copy.name = newName;
+                     if (const auto res = safeCtl->updateSection(copy); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "重命名剖面失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionDuplicateRequested, mw,
+                   [mw, safeCtl](const QString &sectionId) {
+                     if (!safeCtl) return;
+                     const auto *sec = safeCtl->sectionById(sectionId);
+                     if (!sec) return;
+                     auto copy = *sec;
+                     copy.id.clear();
+                     copy.lineCode.clear();
+                     copy.planar.startLabel = QStringLiteral("A");
+                     copy.planar.endLabel = QStringLiteral("A'");
+                     copy.name = QCoreApplication::translate("PaleoMainWindow", "%1（副本）").arg(sec->name);
+                     if (const auto res = safeCtl->createSection(copy); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "复制剖面失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionDeleteRequested, mw,
+                   [mw, safeCtl](const QString &sectionId) {
+                     if (!safeCtl) return;
+                     if (const auto res = safeCtl->deleteSection(sectionId); !res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "删除剖面失败"),
+                                            res.message());
+                     }
+                   });
+  QObject::connect(dataList, &DataListPanel::seismicSectionDrawNewRequested, mw,
+                   [&shell] { shell.triggerCommand(QStringLiteral("map.drawSeismicSection")); });
+}
+
+void wireOneStepSectionDraw(
+    paleo::host::IPaleoAppContext &app,
+    paleo::host::IPaleoShellHost &shell,
+    paleo::seismicobj::SeismicSectionObjectController *controller,
+    SeismicSectionMapOverlay *overlay) {
+  QWidget *mw = shell.mainWindowWidget();
+  if (!mw || !controller || !overlay) return;
+
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
+  const QPointer<SeismicSectionMapOverlay> safeOverlay(overlay);
+  auto *mainWin = qobject_cast<QMainWindow *>(mw);
+  const QPointer<QMainWindow> safeMainWin(mainWin);
+
+  QObject::connect(overlay, &SeismicSectionMapOverlay::sectionDrawMetricsChanged, mw,
+                   [safeMainWin](int vertexCount, double totalLengthM, double azimuthDeg) {
+                     if (!safeMainWin || !safeMainWin->statusBar()) return;
+                     if (vertexCount <= 0) {
+                       safeMainWin->statusBar()->clearMessage();
+                       return;
+                     }
+                     const QString msg =
+                         QCoreApplication::translate("PaleoMainWindow",
+                                                     "绘制剖面：已绘 %1 点 · 长 %2 km · 方位 %3°")
+                             .arg(vertexCount)
+                             .arg(QString::number(totalLengthM / 1000.0, 'f', 2))
+                             .arg(QString::number(azimuthDeg, 'f', 0));
+                     safeMainWin->statusBar()->showMessage(msg);
+                   });
+
+  QObject::connect(overlay, &SeismicSectionMapOverlay::sectionLineDrawn, mw,
+                   [mw, &app, safeCtl](const paleo::seismicobj::SectionPlanarGeometry &planar,
+                                       const QStringList &wellIds) {
+                     if (!safeCtl) return;
+                     paleo::seismicobj::SeismicSectionObject seed;
+                     seed.planar = planar;
+                     seed.profile.kind = wellIds.size() >= 2
+                                             ? paleo::seismicobj::SectionKind::WellLine
+                                             : paleo::seismicobj::SectionKind::ArbitraryLine;
+                     seed.profile.wellIds = wellIds;
+                     const int nextIdx = safeCtl->collection().sections.size() + 1;
+                     seed.name = QCoreApplication::translate("PaleoMainWindow", "剖面 %1").arg(nextIdx);
+
+                     if (QObject *appObj = app.asQObject()) {
+                       if (auto *link = appObj->findChild<SeismicMapLink *>()) {
+                         if (auto vol = link->activeVolume()) {
+                           seed.profile.sourceVolumePath = paleo::fromFsPath(vol->Path());
+                         }
+                         const auto grid = link->gridGeometry();
+                         if (grid.valid) {
+                           for (const auto &pt : planar.polyline) {
+                             int il = 0, xl = 0;
+                             if (grid.xyToInlineXline(pt.first, pt.second, &il, &xl)) {
+                               seed.profile.gridPath.append({il, xl});
+                             }
+                           }
+                         }
+                       }
+                     }
+
+                     paleo::seismicobj::SectionQuickCreateDialog dlg(seed, mw);
+                     if (dlg.exec() != QDialog::Accepted) return;
+                     const auto res = safeCtl->createSection(dlg.result());
+                     if (!res) {
+                       PaleoNotify::warning(mw, QCoreApplication::translate("PaleoMainWindow", "保存剖面对象失败"),
+                                            res.message());
+                       return;
+                     }
+                     safeCtl->activateSectionView(res.value());
+                     if (dlg.openInSplitView()) {
+                       const QString actName = QStringLiteral("openCompositePreset.") +
+                           QString::fromLatin1(paleo::workspace::CompositePresetIds::kWellSeismicJoint);
+                       if (auto *act = mw->findChild<QAction *>(actName)) act->trigger();
+                     }
+                   });
+
+  shell.bindCommand(
+      QStringLiteral("map.drawSeismicSection"),
+      [mw, &app, &shell, safeOverlay](const paleo::command::CommandContext &, const QVariantMap &) {
+        if (!safeOverlay) return;
+        shell.showPage(QStringLiteral("constraint"));
+        QVector<wellsection::Well> snapWells;
+        QString srcCrs;
+        if (auto *wb = mw->findChild<SectionWorkbench *>()) {
+          snapWells = wb->wellSnapWells(true);
+        }
+        if (QObject *appObj = app.asQObject()) {
+          if (auto *link = appObj->findChild<SeismicMapLink *>()) {
+            srcCrs = link->sourceCrs();
+          }
+        }
+        safeOverlay->startSectionLineDraw(snapWells, srcCrs);
+      },
+      [safeOverlay](const paleo::command::CommandContext &) {
+        paleo::command::CommandState st;
+        st.enabled = !safeOverlay.isNull();
+        if (!st.enabled) {
+          st.reason = QCoreApplication::translate("PaleoMainWindow", "地图画布不可用");
+        }
+        return st;
+      });
+
+  shell.addRibbonLargeAction(
+      QStringLiteral("ribbonPanel.predict.compare"),
+      QStringLiteral("ribbonPredictDrawSeismicSection"),
+      PaleoIcons::qgisTheme(QLatin1String("mActionAddPolyline.svg")),
+      QCoreApplication::translate("PaleoMainWindow", "绘制剖面"),
+      QCoreApplication::translate("PaleoMainWindow",
+                                  "在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象"),
+      QStringLiteral("map.drawSeismicSection"));
+}
+
 void attachWindowSeismicSectionObjects(
     paleo::host::IPaleoAppContext &app,
     paleo::host::IPaleoShellHost &shell,
@@ -93,7 +313,8 @@ void attachWindowSeismicSectionObjects(
     const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
     const auto syncOverlay = [safeCtl, safeOverlay] {
       if (!safeCtl || !safeOverlay) return;
-      safeOverlay->setSections(safeCtl->collection(), safeCtl->activeSectionId(), safeCtl->activeMarkerId());
+      safeOverlay->setSections(safeCtl->collection(), safeCtl->activeSectionId(),
+                               safeCtl->activeMarkerId(), safeCtl->activeZoneId());
     };
     QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::collectionChanged,
                      overlay, syncOverlay);
@@ -102,6 +323,8 @@ void attachWindowSeismicSectionObjects(
     QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::sectionUpdated,
                      overlay, syncOverlay);
     QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::activeMarkerChanged,
+                     overlay, syncOverlay);
+    QObject::connect(controller, &paleo::seismicobj::SeismicSectionObjectController::activeZoneChanged,
                      overlay, syncOverlay);
     QObject::connect(overlay, &SeismicSectionMapOverlay::mapPointHovered, controller,
                      &paleo::seismicobj::SeismicSectionObjectController::onMapPointHovered);
@@ -125,6 +348,9 @@ void attachWindowSeismicSectionObjects(
                        }
                      });
   }
+
+  wireDataListSeismicSections(mw, shell, controller, overlay);
+  wireOneStepSectionDraw(app, shell, controller, overlay);
 
   auto *secDock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"));
   const QPointer<SeismicSectionMapOverlay> safeOverlayForDock(overlay);

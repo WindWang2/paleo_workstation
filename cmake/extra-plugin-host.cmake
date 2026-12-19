@@ -132,6 +132,7 @@ paleo_add_feature_plugin(paleo_plugin_seismic
     src/app/plugins/seismicfeatureplugin.h
     src/app/plugins/seismicfeatureplugin.cpp
   LINK_PRIVATE
+    paleo_ui_data
     paleo_ui_seismic
     paleo_workflow_seismic
     paleo_qgis_map

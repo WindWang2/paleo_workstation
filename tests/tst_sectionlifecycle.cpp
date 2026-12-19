@@ -229,10 +229,10 @@ private slots:
     m_win = nullptr;
   }
 
-  // D1 壳接线自查：attachWorkflows 装好全局派生登记 sink（catalog 已绑）。
+  // D1 壳接线自查：attachWorkflows 装好壳持有派生登记 sink（catalog 已绑）。
   void wellCompositeDerivedSinkInstalled()
   {
-    auto *sink = WellComposite::WellCompositeDerivedSink::defaultSink();
+    auto *sink = m_win->wellCompositeDerivedSink();
     QVERIFY(sink);
     QVERIFY(sink->isBound());
   }

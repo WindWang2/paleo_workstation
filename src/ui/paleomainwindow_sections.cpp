@@ -165,10 +165,10 @@ void wireSectionTraceLocate(SeismicMapLink *link,
   QObject::connect(dock,&seismic::SeismicSectionDockWidget::sectionExtractionFinished,link,
           [link,dock](bool ok,const QString&){if(ok)link->setSourceCrs(dock->canvas()->property("seismicSourceCrs").toString());});
 }
-void wireWellCompositeAlignmentSink(DataCatalog *catalog,
+void wireWellCompositeAlignmentSink(WellComposite::WellCompositeDerivedSink *sink,
+                                    DataCatalog *catalog,
                                     SectionWorkbench *workbench) {
-  auto *sink = WellComposite::WellCompositeDerivedSink::defaultSink();
-  if (!sink)
+  if (!sink || !catalog || !workbench)
     return;
   QPointer<SectionWorkbench> guarded = workbench;
   sink->setAlignmentProvider([guarded](WellComposite::WellCompositePanel *panel) {
@@ -220,7 +220,7 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
   auto *workbench = new SectionWorkbench(m_previewDoc->catalog(), this);
   workbench->setTaskService(m_taskSvc);
   m_sectionWorkbench = workbench; // 连井剖面共享逐井时深校正
-  wireWellCompositeAlignmentSink(m_previewDoc->catalog(), workbench);
+  wireWellCompositeAlignmentSink(m_wellCompositeDerivedSink, m_previewDoc->catalog(), workbench);
   auto *setup = createSectionSetup(this,[this](const QStringList &ids){showTimeDepthAlignment(ids);});
   connect(workbench,&SectionWorkbench::alignmentsChanged,dock,&seismic::SeismicSectionDockWidget::invalidateInterpretation);
   auto route = std::make_shared<std::vector<glm::dvec2>>();

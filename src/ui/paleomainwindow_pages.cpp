@@ -11,6 +11,7 @@
 #include "../metadata/paleoprojectstore.h" // showStartup 只读态现取 store 真源（白名单六头）
 #include "datapreview/datapreviewtabs.h" // m_previewTabs 的 findChild 需完整类型（上行转换）
 #include "subintervalselectorbar.h" // 层段结果刷新窄出口需完整类型
+#include "wellcomposite/derivedsink.h" // 井综合派生 sink 显式接线
 #include "pages/pageshared.h" // kPageIds（页序表）
 #include "paleoribbon.h"      // makeKeyboardReachable（页签命令钮进 Tab 链）
 #include "../qgis/qgiscanvascontroller.h" // 非编辑页停用活动工具
@@ -62,6 +63,18 @@ void PaleoMainWindow::refreshSubIntervalProjectResults()
 {
   if (m_subIntervalSelectorBar) m_subIntervalSelectorBar->refreshProjectResults();
 }
+
+void PaleoMainWindow::setWellCompositePanelConfigurator(
+    const std::function<void(WellComposite::WellCompositePanel *)> &configurator)
+{
+  if (!m_previewTabs) return;
+  m_previewTabs->setWellCompositePanelConfigurator(
+      [this, configurator](WellComposite::WellCompositePanel *panel) {
+        if (panel && m_wellCompositeDerivedSink) m_wellCompositeDerivedSink->watchPanel(panel);
+        if (configurator) configurator(panel);
+      });
+}
+
 
 namespace paleo::mainwindow_internal
 {

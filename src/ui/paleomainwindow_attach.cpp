@@ -70,8 +70,8 @@ namespace
 {
 // ---------------------------------------------------------------------------
 // 井综合派生登记（wave/deepen-perf D1，wellcomposite 分段）：
-// 全局默认 WellCompositeDerivedSink——预览页 WellCompositePanel 构造即挂接，
-// derivedDocumentReady 意图信号落成 catalog DERIVED 版本（受管路径 +
+// 壳持有 WellCompositeDerivedSink——预览页 WellCompositePanel 创建时经窄
+// configurator 显式接线，derivedDocumentReady 意图信号落成 catalog DERIVED 版本（受管路径 +
 // sha256 + 父版本=源井数据 RAW，审计行进派生 XML「编辑审计」工作表）。
 // io 序列化器/井斜时深解析器不在本 TU 绑定：ui→io include 白名单只放行
 // lasdoc.h，函数由组装根（src/app/main.cpp）装配期注入；未注入时 sink
@@ -418,13 +418,13 @@ void runSurfaceOps(PaleoMainWindow *win, SurfaceGriddingWorkflow *wf, QgisLayerS
       win, QObject::tr("等厚 / 体积报告：%1").arg(label), metrics, rep.csv());
 }
 
-void attachWellCompositeDerived(PaleoMainWindow *win, DataCatalog *catalog)
+WellComposite::WellCompositeDerivedSink *attachWellCompositeDerived(PaleoMainWindow *win,
+                                                                     DataCatalog *catalog)
 {
   if (!win || !catalog)
-    return;
+    return nullptr;
   auto *sink = new WellComposite::WellCompositeDerivedSink(win);
   sink->bind(catalog, QString()); // 工程目录按 catalog 当前打开的工程解析（换工程自适应）
-  WellComposite::WellCompositeDerivedSink::setDefault(sink);
   QObject::connect(sink, &WellComposite::WellCompositeDerivedSink::derivedRegistered, win,
                    [win](const QString &path, const QString &versionId) {
                      win->statusBar()->showMessage(
@@ -438,6 +438,7 @@ void attachWellCompositeDerived(PaleoMainWindow *win, DataCatalog *catalog)
                      win->statusBar()->showMessage(
                          QObject::tr("派生版本登记失败：%1").arg(reason), 10000);
                    });
+  return sink;
 }
 } // namespace
 
@@ -460,10 +461,6 @@ void PaleoMainWindow::setStorageGovernanceController(StorageGovernanceController
 {
   m_storageGovernance = controller;
 }
-
-void PaleoMainWindow::setWellCompositePanelConfigurator(
-    const std::function<void(WellComposite::WellCompositePanel *)> &configurator)
-{ if (m_previewTabs) m_previewTabs->setWellCompositePanelConfigurator(configurator); }
 
 void PaleoMainWindow::setGriddingWorkflow(SurfaceGriddingWorkflow *workflow)
 {
@@ -596,9 +593,9 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   stack->addWidget(composePage);
   stack->addWidget(validatePage);
 
+  m_wellCompositeDerivedSink = attachWellCompositeDerived(this, m_previewDoc ? m_previewDoc->catalog() : nullptr);
   attachSections(seismicLink);
   attachWellSection(taskSvc, store); // 连井剖面 dock ← workflow + 编辑产物落库（store）
-  attachWellCompositeDerived(this, m_previewDoc ? m_previewDoc->catalog() : nullptr);
   WellCorrelationPanel *corrPanel = nullptr;
   if (findChild<QTabWidget *>(QStringLiteral("bottomTabs")))
   {

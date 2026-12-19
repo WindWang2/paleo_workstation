@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -20,7 +21,7 @@ namespace paleo::agent::seismic3ddisplay {
 QJsonObject seismic3DDisplayResult(bool ok, const QString &code,
                                    const QJsonObject &facts = {});
 
-class AgentSeismic3DDisplay : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT AgentSeismic3DDisplay : public QObject
 {
     Q_OBJECT
 public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "wellsectionscene.h"
 #include "wellsectionstyle.h"
 
@@ -26,7 +27,7 @@ namespace wellsectionui {
 //   · saveSectionEdits 读 persistentSpacingMode()（未接管时回用户基底）；
 //   · 换井集/重载/strip 改变有效顶/关闭/析构时先归还仍归助手所有的组；
 //   · clear 支持按组/耦合组单次布局恢复，不覆盖用户已接管的 viewport/组。
-class WellSectionAgentDisplay : public QObject {
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionAgentDisplay : public QObject {
   Q_OBJECT
 public:
   enum Group : quint32 {

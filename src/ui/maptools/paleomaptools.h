@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <qgsmaptoolcapture.h>
 #include <QString>
 #include "shapepreview.h"
@@ -16,7 +17,7 @@ class SelectionContext;
 // On finish: emits constraintDrawn(wkt) — ConstraintWorkflow.addConstraint
 // consumes it. Esc/right-click aborts (§42.15 Esc behavior via cadCaptured).
 // Vertex editor (QgsVertexEditor) shim ports separately when edit-mode UX lands.
-class PaleoDrawConstraintTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDrawConstraintTool : public QgsMapToolCapture
 {
   Q_OBJECT
   public:
@@ -60,7 +61,7 @@ class PaleoDrawConstraintTool : public QgsMapToolCapture
 // polygonCaptured() linearizes the compound capture ring so the signal contract
 // stays plain "Polygon ((...))" WKT in canvas CRS — ConstraintWorkflow consumes
 // it the same way as the line tool's output.
-class PaleoDrawPolygonTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDrawPolygonTool : public QgsMapToolCapture
 {
   Q_OBJECT
   public:
@@ -109,7 +110,7 @@ class PaleoDrawPolygonTool : public QgsMapToolCapture
 //     gesture surfaced as drawAborted().
 // Emits "Polygon ((xmin ymin, xmax ymin, xmax ymax, xmin ymax, xmin ymin))" WKT
 // in canvas CRS.
-class PaleoDrawRectTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDrawRectTool : public QgsMapToolCapture
 {
   Q_OBJECT
   public:

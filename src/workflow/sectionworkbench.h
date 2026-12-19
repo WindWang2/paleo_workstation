@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../catalog/datacatalog_api.h"
 #include "domain/seismic/sectionwellprojector.h"
 #include "domain/wellsection.h" // wellsection::Well（wellSnapWells 吸附井集）
@@ -17,7 +18,7 @@ class PaleoTaskService;
 namespace paleo::document {class DocumentSession;}
 // Project-bound section interpretation. UI supplies intentions; this layer
 // reads, calibrates and versions well data without holding widgets.
-class SectionWorkbench : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT SectionWorkbench : public QObject {
   Q_OBJECT
 public:
   ~SectionWorkbench() override;

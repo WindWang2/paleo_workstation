@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QStringList>
 #include <QVector>
 #include <QWidget>
@@ -27,7 +28,7 @@ struct SubIntervalLabeledChoice
 // 不调用 QgisLayerService::setActiveHorizon，因此不重置地图视角、编辑会话或面板布局。
 // 方案 / 修订下拉把 schemeId+revision 写入 UnitSelection；超长列表可输入过滤并分页。
 // 缺方案时回退工程草稿。
-class SubIntervalSelectorBar : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT SubIntervalSelectorBar : public QWidget
 {
   Q_OBJECT
   public:

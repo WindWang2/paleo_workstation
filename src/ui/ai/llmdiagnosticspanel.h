@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 
 class QLabel;
@@ -20,7 +21,7 @@ class QPushButton;
 //   · 工具往返按钮的提示写明「最多两次小型模型请求」。
 //   · 导出只写出当前摘要文本（功能层渲染，已脱敏）；导出失败如实提示，
 //     不冒充成功、不改任何配置。
-class LlmDiagnosticsPanel : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT LlmDiagnosticsPanel : public QWidget {
   Q_OBJECT
 public:
   // 动作种类（与 workflow 层 LlmDiagnosticsAction 数值一一对应；Cancel 额外）。

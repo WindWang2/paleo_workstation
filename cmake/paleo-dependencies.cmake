@@ -138,14 +138,35 @@ target_link_libraries(paleo_qgis_iface INTERFACE paleo_qgis_core_deps paleo_ui_d
 set(FIXTURE_GPKG ${CMAKE_SOURCE_DIR}/testdata/fixture.gpkg)
 
 # ---- ui/ribbon：SARibbon v2.9.5（vendor/saribbon，MIT，amalgamated 单文件） ----
-# 静态嵌入；不带 QWindowKit（主窗走原生边框）。qrc 已内联进 SARibbon.cpp，
-# 静态库资源由 PaleoMainWindow 构造时 Q_INIT_RESOURCE(SARibbonResource) 拉起。
-add_library(paleo_saribbon STATIC vendor/saribbon/SARibbon.h vendor/saribbon/SARibbon.cpp)
+# Phase 4：独立 SHARED DLL（bin/paleo_saribbon.dll），供 paleo_ui_kit / paleo_shell /
+# 插件与测试复用同一份 SARibbon Q_OBJECT staticMetaObject 与 SARibbonResource qrc。
+add_library(paleo_saribbon SHARED vendor/saribbon/SARibbon.h vendor/saribbon/SARibbon.cpp)
 target_include_directories(paleo_saribbon SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/vendor/saribbon)
-target_compile_definitions(paleo_saribbon PUBLIC
-  SA_RIBBON_BAR_NO_EXPORT SA_COLOR_WIDGETS_NO_DLL SARIBBON_USE_3RDPARTY_FRAMELESSHELPER=0)
+target_compile_definitions(paleo_saribbon
+  PUBLIC
+    SA_RIBBON_BAR_SHARED_LIB
+    SARIBBON_USE_3RDPARTY_FRAMELESSHELPER=0
+  PRIVATE
+    SA_RIBBON_BAR_MAKE_LIB
+    SA_COLOR_WIDGETS_MAKE_LIB)
 target_link_libraries(paleo_saribbon PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets)
 target_compile_options(paleo_saribbon PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>) # 第三方源不改，静音其告警
+set_target_properties(paleo_saribbon PROPERTIES
+  WINDOWS_EXPORT_ALL_SYMBOLS ON
+  RUNTIME_OUTPUT_DIRECTORY "${PALEO_RUNTIME_BIN_DIR}"
+  LIBRARY_OUTPUT_DIRECTORY "${PALEO_RUNTIME_BIN_DIR}"
+  ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
+)
+if(NOT WIN32)
+  set_target_properties(paleo_saribbon PROPERTIES
+    BUILD_RPATH "$ORIGIN"
+    INSTALL_RPATH "$ORIGIN"
+  )
+endif()
+install(TARGETS paleo_saribbon
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 
 # ---- vendor/segyio: segyio v2.0.0-alpha.1 C library（本地补丁见 vendor/segyio/PATCHES.md）----
 add_library(paleo_segyio STATIC vendor/segyio/src/segy.c)
@@ -253,22 +274,29 @@ if(PALEO_LOCKED_ORT)
   set_target_properties(paleo_ai_onnx PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_include_directories(paleo_ai_onnx PUBLIC ${CMAKE_SOURCE_DIR}/src)
   target_compile_definitions(paleo_ai_onnx PUBLIC PALEO_HAVE_ORT=1)
-  add_library(paleo_ai STATIC src/ai/remotepredictionservice.cpp src/ai/remotepredictrouter.cpp)
+  add_library(paleo_ai INTERFACE)
+  add_library(paleo_ai_obj OBJECT src/ai/remotepredictionservice.cpp src/ai/remotepredictrouter.cpp)
+  set_target_properties(paleo_ai_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_compile_definitions(paleo_ai_obj PRIVATE PALEO_CORE_SHARED_BUILD=1 PALEO_DOMAIN_SERVICES_EXPORTS=1)
   # 方向 92 / #984：paleo_ai 属功能层，此处先声明对 paleo_store/paleo_ai_onnx 的依赖；
   # 对 paleo_services 的显式链接边在 paleo-modules-data.cmake 中 paleo_services 定义后补齐（无环：services 不含 ai）。
-  target_link_libraries(paleo_ai PUBLIC paleo_deps paleo_store paleo_ai_onnx)
-  target_compile_definitions(paleo_ai PUBLIC PALEO_HAVE_ORT=1)
+  target_link_libraries(paleo_ai_obj PUBLIC paleo_deps paleo_store paleo_ai_onnx)
+  target_compile_definitions(paleo_ai_obj PUBLIC PALEO_HAVE_ORT=1)
   # 审计 01 M5：vendorRuntimeDir() 从可执行文件往上找 vendor/onnxruntime，构建目录在
   # 源码树外（-B ../b-asan）时找不到——编译期注入 ORT 根作为向上查找后的回落。
   get_filename_component(_paleo_ort_root "${ORT_INCLUDE}" DIRECTORY)
   target_compile_definitions(paleo_ai_onnx PRIVATE PALEO_ORT_ROOT="${_paleo_ort_root}")
-  target_include_directories(paleo_ai PUBLIC ${CMAKE_SOURCE_DIR}/src)
+  target_include_directories(paleo_ai_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
   # 刻意保持目录级变量（非逐 target BUILD_RPATH）：它对此后定义的全部 target 生效、
   # 对此前的 paleo_mkproject 等不生效——改成逐 target 会改变 RPATH 集合，非纯重构。
   set(CMAKE_BUILD_RPATH "${CMAKE_SOURCE_DIR}/vendor/onnxruntime/lib")
 else()
   set(PALEO_HAVE_ORT FALSE)
-  add_library(paleo_ai STATIC src/ai/remotepredictionservice.cpp)
-  target_link_libraries(paleo_ai PUBLIC Qt6::Core paleo_store) # 无 ORT 时为空壳，仅保留 Core 与 store 依赖
+  add_library(paleo_ai INTERFACE)
+  add_library(paleo_ai_obj OBJECT src/ai/remotepredictionservice.cpp)
+  set_target_properties(paleo_ai_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_compile_definitions(paleo_ai_obj PRIVATE PALEO_CORE_SHARED_BUILD=1 PALEO_DOMAIN_SERVICES_EXPORTS=1)
+  target_include_directories(paleo_ai_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+  target_link_libraries(paleo_ai_obj PUBLIC Qt6::Core paleo_store) # 无 ORT 时为空壳，仅保留 Core 与 store 依赖
   message(STATUS "onnxruntime not vendored — local ONNX inference disabled; remote services remain available (run ./paleo-dev bootstrap for ONNX)")
 endif()

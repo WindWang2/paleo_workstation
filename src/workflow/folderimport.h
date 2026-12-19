@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDateTime>
 #include <QObject>
@@ -38,7 +39,7 @@ struct ImportSession;
 // 导入作业 FIFO 串行（一次一个，保持旧的逐批语义）；提交时基线 mutationSeq 已
 // 被别处写入改变 → 用新 session 重做（最多 kMaxImportAttempts 次，取消过的
 // 作业不重做、按失败落行）。
-class FolderImportWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT FolderImportWorkflow : public QObject
 {
   Q_OBJECT
 

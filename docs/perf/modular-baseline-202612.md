@@ -57,3 +57,26 @@
 | `cmake/extra-*.cmake` 碎片文件数 | **145 个** | **`≤ 18` 个**（Phase 4 按域归并） |
 | 生产库依赖总伞数（`services`/`workflow`/`qgis`/`ui`） | **68 处**（33+16+16+3） | **0 处**（Phase 1 完成清零） |
 | 测试 `LIBS` 含 `paleo_ui` / `paleo_core` | **123（显式）+ 19（`paleo_core`）** | 最小精准链接（Phase 5 清零/豁免记录） |
+
+## 4. Phase 4 模块化实测对账（`codex/modular-phase4-domain-plugins`）
+
+> **采样分支**：`codex/modular-phase4-domain-plugins`（win-dev, MSVC 19.38 RelWithDebInfo, `PALEO_ONNXRUNTIME=ON`, `ccache 4.14.4`, `-j8`）
+
+| 产物 / 增量指标 | Phase 0 基线实测 | Phase 4 模块化实测 | 变化 |
+|---|---:|---:|---|
+| 主程序 `bin/paleo.exe` | 99,977,728 B（95.35 MB） | **138,752 B（0.13 MB）** | **-99.86%**（薄宿主壳 `< 10 MB` 达标） |
+| 集成测试壳 `tst_commandshell.exe` | 98,338,304 B（93.78 MB） | **266,240 B（0.25 MB）** | **-99.73%** |
+| 符号库 `bin/paleo.pdb` | 681,504,768 B（649.93 MB） | **534,851,584 B（510.07 MB）** | **-21.5%** |
+| 一方运行期共享库（`bin/paleo_*.dll`） | 0 个 | **12 个（161,123,840 B / 153.66 MB）** | 4 核心 + 1 ribbon + 7 领域 DLL |
+| 功能插件（`plugins/paleo_plugin_*.dll`） | 0 个 | **7 个（4,466,688 B / 4.26 MB）** | `vdb` / `data_preview` / `stratigraphy` / `seismic` / `ai_agent` / `mapping` / `onnx` |
+| `cmake/extra-*.cmake` 文件数 | 145 个 | **14 个** | 6 个按域清单 + 8 个锚定文件 |
+| `vdbexchangedialog.cpp` 增量重链步骤耗时（`.ninja_log`） | 15.034 s（重链 `paleo.exe` + 650 MB PDB） | **1.462 s**（仅重链 `plugins/paleo_plugin_vdb.dll`） | **-90.3%（约 10.3× 加速）** |
+| 端到端 `scripts/build.ps1 -Targets paleo,paleo_plugin_vdb` | 61.64 s | **47.69 s**（`.ninja_log` 6 步共 3.475 s，其余为脚本环境/configure 开销） | `bin/paleo.exe` 与 12 个 `bin/*.dll` **0 重链** |
+
+12 个运行期共享库（`bin/paleo_*.dll`）明细：
+- 核心 4 共享库 + UI 第三方：`paleo_core_sdk.dll`（11,803,648 B）、`paleo_saribbon.dll`（2,235,392 B）、`paleo_ui_kit.dll`（29,285,376 B）、`paleo_runtime.dll`（17,584,640 B）、`paleo_data_gis.dll`（8,747,008 B）
+- 7 个无环领域/壳共享库：`paleo_domain_services.dll`（16,512,000 B）、`paleo_domain_workflow.dll`（19,100,160 B）、`paleo_domain_mapping_wf.dll`（16,948,224 B）、`paleo_domain_ui_wells.dll`（10,101,248 B）、`paleo_domain_ui_seismic.dll`（4,647,936 B）、`paleo_domain_ui_workspace.dll`（14,731,264 B）、`paleo_shell.dll`（9,426,944 B）
+
+7 个运行期插件（`plugins/paleo_plugin_*.dll`）明细：
+- `paleo_plugin_vdb.dll`（3,940,864 B，完整领域 UI+Workflow 下沉）、`paleo_plugin_onnx.dll`（275,456 B）、`paleo_plugin_seismic.dll`（98,816 B）、`paleo_plugin_data_preview.dll`（50,688 B）、`paleo_plugin_ai_agent.dll`（33,792 B）、`paleo_plugin_mapping.dll`（33,792 B）、`paleo_plugin_stratigraphy.dll`（33,280 B）
+

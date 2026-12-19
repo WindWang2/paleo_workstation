@@ -7,6 +7,7 @@
 //   · 批量打开预览（前几项进标签，超出提示）（D1.8）
 //   · 上下文菜单矩阵（D1.3：单选/多选/异构选中分流）+ 单项操作
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../dialogs/folderconfirm.h"
 
@@ -39,7 +40,7 @@ namespace paleo::dataops
 
 // ---- D1.4 目标实体选择对话框 --------------------------------------------------
 // 单选（转义歧义）：井实体列表 + 搜索框；确认后返回 entityId。
-class EntityPickerDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityPickerDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -128,7 +129,7 @@ private:
 };
 
 // ---- D1.5 批量改类型（确认 + 失败明细）----------------------------------------
-class BatchTypeDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT BatchTypeDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -183,7 +184,7 @@ inline void showBatchFailureDetail(QWidget *parent, const QString &title,
 }
 
 // ---- D1.6 可回收清单对话框（方向 30 收编：占用统计/滞留天数/物理删除）----
-class RecycleBinDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RecycleBinDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -483,7 +484,7 @@ namespace paleo::dataops {
 // ---- D4.7 挂接角色编辑 ------------------------------------------------------------
 // 词表来自 roleRegistry（工程自定义可扩）。应用 = 新角色链接 addLink +
 // 旧链接保留（catalog 无删除/更新 API——确认对话框明示不可撤销，D5.5）。
-class RoleEditDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RoleEditDialog : public QDialog
 {
   Q_OBJECT
 public:

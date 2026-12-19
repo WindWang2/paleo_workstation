@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 // G1（模型通信）——LLM 配置提交的串行化/补偿协议（applyConfig 的私有协作者）。
 //
 // 跨存储事实：配置文件（QSaveFile）与系统钥匙串没有跨储 ACID——任意一步
@@ -57,7 +58,7 @@ struct LlmConfigCommitHooks {
 // 生产实现：LlmConfig::path()/save() + QSaveFile 原文还原 + LlmKeyStore。
 LlmConfigCommitHooks defaultLlmConfigCommitHooks();
 
-class LlmConfigCommitter : public QObject {
+class PALEO_DOMAIN_SERVICES_EXPORT LlmConfigCommitter : public QObject {
   Q_OBJECT
 public:
   explicit LlmConfigCommitter(QObject *parent = nullptr);

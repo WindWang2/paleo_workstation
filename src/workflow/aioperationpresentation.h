@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 // workflow/aioperationpresentation.h — G5 原操作显式查询/取消/恢复的展示适配器。
 //
 // 职责边界：把视图的「意图」（刷新/事件/结果/读页/取消/恢复）翻译成对现有
@@ -28,7 +29,7 @@ namespace paleo::document { class DocumentSession; }
 
 namespace paleo::chat {
 
-class AiOperationPresentation : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AiOperationPresentation : public QObject {
   Q_OBJECT
 public:
   struct Deps {

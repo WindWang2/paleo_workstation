@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../../domain/projectsetup.h"
 #include <QWizard>
 class ProjectSetupWorkflow;
@@ -8,7 +9,7 @@ class QComboBox;
 class QLabel;
 class PaleoCrsSelector;
 
-class DataServiceImportWizard : public QWizard
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataServiceImportWizard : public QWizard
 {
   Q_OBJECT
 public:

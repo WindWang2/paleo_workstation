@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 
 #include "../../services/cataloghealth.h"
@@ -13,7 +14,7 @@ class QTableWidget;
 // 纯渲染 + 意图出口：报告由壳（DataListPanel）用 services/cataloghealth 装好
 // 灌进来；重新体检/SHA 复验/双击跳转全部经信号出壳——本对话框不碰 catalog、
 // 不起线程。分类列表左、问题明细右；某类为零也留行（计 0），布局稳定。
-class CatalogHealthDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT CatalogHealthDialog : public QDialog
 {
   Q_OBJECT
   public:

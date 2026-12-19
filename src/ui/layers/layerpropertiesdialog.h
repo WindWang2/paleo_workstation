@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QString>
@@ -20,7 +21,7 @@ class QWidget;
 //
 // 样式管理（QgsMapLayerStyleManager）：「保存当前样式为预设」「从预设恢复」
 //「导入/导出 .qml」——预设名随 manifest styleRef 约定。
-class LayerPropertiesDialog : public QObject
+class PALEO_SHELL_EXPORT LayerPropertiesDialog : public QObject
 {
   Q_OBJECT
 

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QString>
@@ -36,7 +37,7 @@ private:
   std::function<void()> m_redo;
 };
 
-class EditStack : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT EditStack : public QObject
 {
   Q_OBJECT
 

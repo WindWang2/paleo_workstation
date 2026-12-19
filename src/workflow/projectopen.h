@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QString>
@@ -16,7 +17,7 @@ class PaleoTaskService;
 //   folderImportRequested —— 空目录新工程建好后，壳按导入服务就绪与否
 //                            决定「引文件夹导入」还是提示手动导入。
 // 本类不碰控件、不弹窗。
-class ProjectOpenWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT ProjectOpenWorkflow : public QObject
 {
   Q_OBJECT
 

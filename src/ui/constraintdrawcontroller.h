@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -18,7 +19,7 @@ class QgsAdvancedDigitizingDockWidget;
 //
 // Only one capture may be live at a time; starting a new one aborts the old.
 // The CAD dock is shared across tools (created on first use, canvas-parented).
-class ConstraintDrawController : public QObject
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ConstraintDrawController : public QObject
 {
   Q_OBJECT
   public:

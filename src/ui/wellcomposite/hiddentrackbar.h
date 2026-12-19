@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QString>
 #include <QToolButton>
@@ -17,7 +18,7 @@
 namespace WellComposite
 {
 
-class HiddenTrackBar : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT HiddenTrackBar : public QWidget
 {
   Q_OBJECT
 

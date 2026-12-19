@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/wellsection.h"
 #include "wellsectionscene.h"
 #include "wellsectionstyle.h"
@@ -26,7 +27,7 @@ class SelectionContext;
 
 namespace wellsectionui { class WellSectionAgentDisplay; }
 
-class WellSectionPanel : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionPanel : public QWidget
 {
   Q_OBJECT
   public:

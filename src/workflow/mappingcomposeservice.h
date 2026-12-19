@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../catalog/catalogquery.h"
 #include "../metadata/layermanifest.h"
@@ -31,7 +32,7 @@ template <class JobT> class JobRunner;
 // 宿主栅格/矢量图层类型恢复只发生在既有 qgs-audit/qgis-spread
 // 债面 TU mappingworkbench_compose.cpp。本组件头与编排 TU 不直接出现宿主地图 API
 // 符号；catalog/图层声明/转面等宿主能力经 Hooks 显式注入。
-class MappingComposeService : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingComposeService : public QObject {
   Q_OBJECT
 public:
   // 输入图层在 prepare 期的快照。frozen declaration 由 declaration hook 提供；

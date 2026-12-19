@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 #include <QString>
 #include <functional>
@@ -12,7 +13,7 @@
 // (and stays testable without a project at all).
 class ReleaseStore;
 
-class ReleasePanel : public QWidget
+class PALEO_SHELL_EXPORT ReleasePanel : public QWidget
 {
   Q_OBJECT
   public:

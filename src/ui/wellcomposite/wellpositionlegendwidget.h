@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDialog>
 #include <QFontMetrics>
@@ -29,7 +30,7 @@ class WellCompositeCanvas;
 // ----------------------------------------------------------------------------
 // 物理线段比例尺图例组件 (GraphicScaleBar)
 // ----------------------------------------------------------------------------
-class GraphicScaleBar : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT GraphicScaleBar : public QWidget
 {
   Q_OBJECT
 
@@ -57,7 +58,7 @@ private:
 // ----------------------------------------------------------------------------
 // 全井位置微缩示意图例 / 导航条 (WellOverviewMiniBar)
 // ----------------------------------------------------------------------------
-class WellOverviewMiniBar : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellOverviewMiniBar : public QWidget
 {
   Q_OBJECT
 
@@ -102,7 +103,7 @@ private:
 // ----------------------------------------------------------------------------
 // 地质与道图例弹窗 (WellLegendDialog)
 // ----------------------------------------------------------------------------
-class WellLegendDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellLegendDialog : public QDialog
 {
   Q_OBJECT
 
@@ -117,7 +118,7 @@ private:
 // ----------------------------------------------------------------------------
 // 位置显示图例综合控件 (WellPositionLegendWidget)
 // ----------------------------------------------------------------------------
-class WellPositionLegendWidget : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellPositionLegendWidget : public QWidget
 {
   Q_OBJECT
 

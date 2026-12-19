@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -39,7 +40,7 @@ QJsonObject navigationResult(bool ok, const QString &code,
 QString validateNavigationArguments(const QString &name, const QJsonObject &args,
                                     QString *field = nullptr);
 
-class AgentNavigation : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AgentNavigation : public QObject {
   Q_OBJECT
 public:
   explicit AgentNavigation(QObject *parent = nullptr);

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 #include <QPointer>
@@ -30,7 +31,7 @@ namespace seismic {
 class Seismic3DViewPanel;
 class AgentSeismic3DPanelBridge;
 
-class Seismic3DViewPanel : public QWidget {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT Seismic3DViewPanel : public QWidget {
     Q_OBJECT
 public:
     void showInlineWarning(const QString &text);

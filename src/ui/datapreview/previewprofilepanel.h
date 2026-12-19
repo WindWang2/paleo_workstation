@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -12,7 +13,7 @@
 // 画剖面小图：距离/值双轴、悬停读数（距离/值/坡度，D5.2）、多条剖面线
 // 同图叠绘对比（D5.4）、导出 PNG/CSV（D5.3，目标路径由用户选择——非工程
 // 写路径）。采样数据由 PreviewRasterAnalysis::sampleProfile 出。
-class PreviewProfilePanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewProfilePanel : public QWidget
 {
     Q_OBJECT
   public:

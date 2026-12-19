@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -25,7 +26,7 @@ namespace paleo::agent::wellsectiondisplay {
 QJsonObject wellSectionDisplayResult(bool ok, const QString &code,
                                      const QJsonObject &facts = {});
 
-class AgentWellSectionDisplay : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AgentWellSectionDisplay : public QObject {
   Q_OBJECT
 public:
   explicit AgentWellSectionDisplay(QObject *parent = nullptr);

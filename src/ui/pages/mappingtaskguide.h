@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 #include <QMap>
 #include <QHash>
@@ -13,7 +14,7 @@ class QPushButton;
 
 // 智能预测 / 智能编图右侧栏的任务步骤条。
 // 工作副本决定编辑目标，手动解释可选。
-class MappingTaskGuide : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingTaskGuide : public QWidget {
   Q_OBJECT
 public:
   MappingTaskGuide(const QString &mode, MappingWorkbench *workbench, QWidget *page,

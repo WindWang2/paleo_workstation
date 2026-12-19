@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../ai/chat/llmclient.h"
 #include <QObject>
 #include <QPointer>
@@ -80,7 +81,7 @@ struct MappingExplanationResult {
 Q_DECLARE_METATYPE(MappingExplanationRequest)
 Q_DECLARE_METATYPE(MappingExplanationResult)
 
-class MappingExplanationService : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingExplanationService : public QObject {
   Q_OBJECT
 public:
   explicit MappingExplanationService(QObject *parent = nullptr);

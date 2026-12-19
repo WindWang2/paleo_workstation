@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QPointer>
 #include <QWidget>
 #include <QString>
@@ -50,7 +51,7 @@ class QStatusBar;
 //
 // Undo/redo: the internal PaleoUndoStack follows the selected layer (the
 // single current edit layer); its native stack drives the button states.
-class PaleoEditingToolbar : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoEditingToolbar : public QWidget
 {
     Q_OBJECT
   public:

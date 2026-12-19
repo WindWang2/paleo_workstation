@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QColor>
 #include <QString>
 #include <QStringList>
@@ -15,7 +16,7 @@
 // 联动：currentUnitChanged 供剖面/平面高亮当前单元；setCurrentUnit 由外部
 // （树选择或平面高亮）驱动。颜色走 QColor::fromHslF 生成的数据符号色，
 // chrome 色（边框/文字/高亮）一律取 PaleoTheme token——不在本文件写色值。
-class SequenceFrameworkColumnView : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT SequenceFrameworkColumnView : public QWidget
 {
   Q_OBJECT
   public:

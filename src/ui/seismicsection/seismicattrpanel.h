@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 #include "services/seismictaskservice.h"
@@ -16,7 +17,7 @@ namespace seismic {
 // goal/seismic-attributes 属性计算面板：参数表单 → 意图信号（视图只发信号，
 // 任务编排归 dock→SeismicTaskService）。busy/进度/结果由 dock 回填 slots。
 // 状态语义：计算成功后「登记资产」按钮可用（登记上下文由 app 层注入 dock）。
-class SeismicAttrPanel : public QWidget {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SeismicAttrPanel : public QWidget {
     Q_OBJECT
 
 public:

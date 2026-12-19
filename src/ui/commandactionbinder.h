@@ -12,6 +12,7 @@
 //                       调时由处理器 trigger 这颗动作。
 // 每颗绑定过的动作带动态属性 "paleoCommandId"（tst_commandshell 闸门据此盘点）。
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../workflow/commanddispatcher.h" // QPointer 需要完整类型
 
@@ -24,7 +25,7 @@
 class QAction;
 class QMenu;
 
-class CommandActionBinder : public QObject
+class PALEO_SHELL_EXPORT CommandActionBinder : public QObject
 {
   Q_OBJECT
 public:

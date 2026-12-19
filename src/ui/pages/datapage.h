@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QPointer>
 #include <QWidget>
@@ -23,7 +24,7 @@ class StorageGovernanceController;
 // 服务经动态属性 "paleo.page.importsvc"（QObject* → PreviewDocService，
 // 数据页唯一数据门面）绑定；本壳经 DynamicPropertyChange 下发给两个子
 // 面板。"paleo.page.entityId"/"paleo.page.assetId" 记录实体视图上下文。
-class DataPage : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataPage : public QWidget
 {
   Q_OBJECT
   public:

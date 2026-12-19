@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 
 class PythonConsoleController;
@@ -13,7 +14,7 @@ class QPushButton;
 // 输入行、回车发送。不做语法高亮/补全/对象内省（递延）。会话生命周期
 //（启动/exit() 停止/递进强杀）在 services/PythonReplSession，经
 // workflow/PythonConsoleController 转发；本面板只渲染 + 发意图。
-class PythonReplPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PythonReplPanel : public QWidget
 {
   Q_OBJECT
   public:

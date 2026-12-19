@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QString>
 #include <QStringList>
@@ -28,7 +29,7 @@ class QTimer;
 //   · 统计口径词与 catalog token 同源（statisticDisplayLabel）——图签、
 //     版本面板、本面逐字一致，不混称方差/分位。
 //   · realization 是等概率实现族——文案不出现「概率校准」「置信度」。
-class RealizationPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT RealizationPanel : public QWidget
 {
   Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 #include <QString>
 #include <QVariant>
@@ -20,7 +21,7 @@ class QgisEditingService;
 // Layer selection and application edit-service injection around the original
 // QGIS attribute table dialog. QGIS owns the dual view, filters, field tools,
 // selection, form validation and edit-buffer updates.
-class AttributeTablePanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AttributeTablePanel : public QWidget
 {
   Q_OBJECT
   public:

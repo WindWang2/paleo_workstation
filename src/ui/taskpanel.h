@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QWidget>
 #include <QVariantMap>
@@ -16,7 +17,7 @@ class QTreeWidgetItem;
 // 2) PaleoTaskService 的异步任务行——1s 粒度进度条 + 10s 字节线性 ETA +
 //    协作式取消。面板轮询随可见性启停（showEvent/hideEvent），无信号的
 //    store 不需要改。
-class TaskPanel : public QWidget
+class PALEO_SHELL_EXPORT TaskPanel : public QWidget
 {
   Q_OBJECT
   public:

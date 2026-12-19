@@ -266,6 +266,11 @@ Phase 0 清理：将原 `_sectionobjects.cpp` 从巨库 `paleo_ui_shell` 迁出�
 （`seismicsectionobjectdockwiring.cpp`）与组装根 `src/app/seismicsectionobjectwiring.cpp`，
 主窗家族恢复 42 TU，`check_giant_lib_sources --strict` 恢复绿灯。
 
+**实测（2026-12-19，codex/modular-phase4-domain-plugins）：paleomainwindow.cpp 999 行（家族 41 TU）**
+Phase 4 Pilot #2：将 `paleomainwindow_vdb.cpp` 与 `app/vdbwiring.cpp` 整体拆出主窗与巨库，
+迁入独立运行时插件 `plugins/paleo_plugin_vdb.dll`（`src/app/plugins/vdbhostwiring.cpp` +
+`src/app/plugins/vdbfeatureplugin.cpp`），主窗家族降至 41 TU。
+
 撤销作用域由当前窗口内的焦点和编辑模式决定。Qt 原生历史由 `QUndoGroup` 管理，
 断层和工作台属性历史通过同一路由查询可用性和执行结果。项目切换、只读状态和
 隐藏编辑面会撤销相关入口的操作权限（#748）。

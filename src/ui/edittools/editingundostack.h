@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -28,7 +29,7 @@ class QUndoStack;
 //     undo stack themselves (upstream behavior), and PaleoUndoStack keeps
 //     that: after a save there is nothing to redo into a committed dataset.
 //     The wrapper only re-emits canUndo/canRedo so the UI follows.
-class PaleoUndoStack : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoUndoStack : public QObject
 {
     Q_OBJECT
   public:

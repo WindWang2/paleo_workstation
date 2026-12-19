@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
@@ -14,7 +15,7 @@ namespace paleo::python { class PythonEnvironmentRegistry; }
 
 // Host settings workflow. It is not registered as an Agent tool; all I/O and
 // probes use the existing task service, while owner snapshots remain immediate.
-class PythonEnvironmentController : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT PythonEnvironmentController : public QObject {
   Q_OBJECT
 public:
   PythonEnvironmentController(std::shared_ptr<paleo::python::PythonEnvironmentRegistry>, PaleoTaskService *, QObject *parent = nullptr);

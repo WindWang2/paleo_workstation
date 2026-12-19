@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 // #558 扇出根二：ConstraintWorkflow 的三段式 job 族（LocalDirectionJob/
 // GeostatJob/AnalysisContourJob/InterpretiveContourJob）外提到
 // workflow/constraintjobs.h——InterpretiveContourJob 持 singlefactor::
@@ -78,7 +79,7 @@ void PaleoWorkflowDiscardPredictionStagingDir(const QString &stagingVersionId,
                                               const QString &fileInsideDir);
 
 // ①智能预测 — run a prediction algorithm for a horizon, declare result layer.
-class PredictionWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT PredictionWorkflow : public QObject
 {
   Q_OBJECT
   public:
@@ -199,7 +200,7 @@ class PredictionWorkflow : public QObject
 };
 
 // ②约束与单因素 — ingest drawn constraint geometries + run ConstraintIDW.
-class ConstraintWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT ConstraintWorkflow : public QObject
 {
   Q_OBJECT
   public:
@@ -604,7 +605,7 @@ class ConstraintWorkflow : public QObject
 };
 
 // ③综合编图 — fuse declared single-factor rasters into composite facies layer.
-class CompositionWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT CompositionWorkflow : public QObject
 {
   Q_OBJECT
   public:
@@ -706,7 +707,7 @@ class CompositionWorkflow : public QObject
 };
 
 // ④验证 — run cross-horizon validation rules; instantiate layers on demand.
-class ValidationWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT ValidationWorkflow : public QObject
 {
   Q_OBJECT
   public:

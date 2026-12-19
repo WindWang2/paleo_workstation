@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QVariantList>
 #include <QVariantMap>
 #include <QWidget>
@@ -10,7 +11,7 @@ class QTreeWidget;
 class QTreeWidgetItem;
 // 固定显示层级的相类列表：只列已固定的相类（在地图上右键相面 →「固定显示层级」
 // 添加），每行可改固定层级或删除固定。只收集意图，不改图层。
-class FaciesPinnedLevelList : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FaciesPinnedLevelList : public QWidget {
   Q_OBJECT
 public:
   // 「固定显示层级的相类」分组（默认展开、不记忆折叠态），列表经 out 交回。

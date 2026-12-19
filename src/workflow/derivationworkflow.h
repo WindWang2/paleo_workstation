@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../services/derivationgraph.h"
 #include <QObject>
 #include <QPointer>
@@ -9,7 +10,7 @@ class PaleoTaskService;
 namespace paleo::jobs {
 template <class T> class JobRunner;
 }
-class DerivationWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT DerivationWorkflow : public QObject {
   Q_OBJECT
 public:
   explicit DerivationWorkflow(QObject *parent = nullptr);

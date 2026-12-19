@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -34,7 +35,7 @@ struct VelocityModelBuildRequest
   QStringList wellHeadFilePaths; // 井位坐标兜底（tops 行/ TD 表不带坐标时）
 };
 
-class DepthConversionWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT DepthConversionWorkflow : public QObject
 {
   Q_OBJECT
 public:

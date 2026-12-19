@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QIcon>
 #include <QPointer>
@@ -46,7 +47,7 @@ class SeismicTaskService;
 // 标题：「文件名 · 井名」/「文件名 · 测线」；无过滤时只有文件名。
 // 多井资产（井口表、DC.dat、TD）每标签自带「井」下拉框，只列已决链接的井；
 // 未选井时正文是「先选择一口井」。重选已开资产聚焦已有标签，不改它已选的井。
-class DataPreviewTabs : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataPreviewTabs : public QWidget
 {
   Q_OBJECT
   public:

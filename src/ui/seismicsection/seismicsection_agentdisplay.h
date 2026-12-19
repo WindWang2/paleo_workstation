@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDateTime>
 #include <QString>
@@ -22,7 +23,7 @@ class SeismicSectionDockWidget;
 //     应用后把控件落到画布真实读回值（信号阻断，不二次触发原生 setter）；
 //   · typed 取片：沿 extractSliceAsync 原生通道导航，用 dock 请求号钩子结案。
 // 不写 Catalog、不持久化偏好、不改解释会话。
-class SeismicSectionAgentDisplay : public QObject {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SeismicSectionAgentDisplay : public QObject {
     Q_OBJECT
 
 public:

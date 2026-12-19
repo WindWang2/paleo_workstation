@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QList>
 #include <QObject>
@@ -32,7 +33,7 @@ class QgsPointXY;
 
 // Minimal vertex list — one row per vertex (id, x, y), populated via
 // setVertices(). Placeholder for the real QgsVertexEditor model/table.
-class PaleoVertexEditorWidget : public QTableWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoVertexEditorWidget : public QTableWidget
 {
   Q_OBJECT
   public:
@@ -42,7 +43,7 @@ class PaleoVertexEditorWidget : public QTableWidget
 };
 
 // Owns the vertex-editor dock + lazy editor for a QgsMapCanvas.
-class PaleoVertexEditorShim : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoVertexEditorShim : public QObject
 {
     Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "domain/seismic/seismicsectionobject.h"
 
@@ -17,7 +18,7 @@ namespace paleo::seismicobj {
 class SeismicSectionObjectController;
 
 // 地震剖面数据对象管理面板：对象列表、剖面与平面测线元信息、地层属性表、点位标注表及双向联动控制。
-class SeismicSectionObjectPanel : public QWidget {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SeismicSectionObjectPanel : public QWidget {
   Q_OBJECT
 public:
   explicit SeismicSectionObjectPanel(SeismicSectionObjectController *controller,

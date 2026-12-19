@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 #include <QVector>
 
@@ -26,7 +27,7 @@ class QTextEdit;
 //
 // 面板自带三件事：参数录入、进度回显（setBusy/setProgress）、失败明细回显
 // （appendLog）——都是被动显示，不做任何业务判断。
-class PaleoMapBookPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoMapBookPanel : public QWidget
 {
     Q_OBJECT
 

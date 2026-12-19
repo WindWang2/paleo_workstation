@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QMetaType>
 #include <QPointer>
 #include <QString>
@@ -44,7 +45,7 @@ class QgsPanelWidgetStack;
 //
 // Lifetime: a QPointer plus QObject::destroyed() guards against item deletion
 // while hosted; destruction clears the host and emits itemChanged(nullptr).
-class PaleoLayoutItemPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutItemPanel : public QWidget
 {
     Q_OBJECT
 

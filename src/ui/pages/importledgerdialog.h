@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QDialog>
@@ -24,7 +25,7 @@ namespace paleo::dataops
 // 可查）。纯渲染：批次列表左（时间/目录/四计数）、行明细右（路径/类型/实体/
 // 结局/原因）；「复制明细」把当前批次的行级报告拷进剪贴板。台账数据由壳从
 // workflow/importledger 读好灌入——本对话框不碰文件。
-class ImportLedgerDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public QDialog
 {
   Q_OBJECT
   public:

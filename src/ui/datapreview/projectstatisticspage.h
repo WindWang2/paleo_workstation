@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QPointer>
 #include <QVector>
 #include <QWidget>
@@ -10,7 +11,7 @@ class QVBoxLayout;
 class QScrollArea;
 class PaleoDecorationManager;
 class PreviewDocService;
-class ProjectStatisticsPage : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ProjectStatisticsPage : public QWidget
 {
   Q_OBJECT
 public:

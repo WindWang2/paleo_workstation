@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -28,7 +29,7 @@ namespace paleo::agent::seismicdisplay {
 // 结果契约：payload 带 ok 与 contract；失败时 code 为稳定机器码。
 QJsonObject seismicDisplayResult(bool ok, const QString &code, const QJsonObject &facts = {});
 
-class AgentSeismicDisplay : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT AgentSeismicDisplay : public QObject {
   Q_OBJECT
 public:
   explicit AgentSeismicDisplay(QObject *parent = nullptr);

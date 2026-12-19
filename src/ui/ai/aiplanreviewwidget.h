@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../../workflow/aiplanpresentation.h"
 #include <QJsonObject>
 #include <QPointer>
@@ -24,7 +25,7 @@ class QTableWidget;
 // 详情），编排与宿主链在 workflow/aiplanpresentation；按钮 enabled 与 handler
 // 共用 adapter 的同一当前状态判定；失败原因留在面板内，不 toast 后消失。
 // 无通用 DAG 拖拽编辑；不读 Catalogue 私有目录、不直接调用执行器。
-class AiPlanReviewWidget : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AiPlanReviewWidget : public QWidget {
   Q_OBJECT
 public:
   explicit AiPlanReviewWidget(QWidget *parent = nullptr);

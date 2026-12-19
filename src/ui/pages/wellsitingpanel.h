@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QSet>
 
 #include <QVariantMap>
@@ -17,7 +18,7 @@ class PaleoCoordinateEditor;
 
 // wellsitingpanel — 井网辅助面板（方向 34，验证页「布井辅助」页签）。
 // 坐标输入/地图拾取经 QGIS 封装显式转换，写库仍为工程计算坐标。
-class WellSitingPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT WellSitingPanel : public QWidget
 {
   Q_OBJECT
   public:

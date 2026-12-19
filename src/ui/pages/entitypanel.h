@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QHash>
 #include <QString>
@@ -35,7 +36,7 @@ class TopologyGraph;
 // assetId 反推实体）。catalog.changed() 由主窗口接线调 refresh() 重取。
 class QPushButton;
 
-class EntityPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityPanel : public QWidget
 {
   Q_OBJECT
 

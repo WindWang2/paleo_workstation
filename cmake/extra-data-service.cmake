@@ -30,11 +30,11 @@ target_sources(paleo_io_obj PRIVATE src/io/areamodel.cpp src/io/areamodel_crs.cp
   src/io/areamodel_import.cpp src/io/areamodel_log.cpp src/io/modelhorizonpreview.cpp src/io/areamodel_conventions.cpp)
 # P4c：well 源已迁 paleo_services_well
 target_sources(paleo_services_core_obj PRIVATE src/services/areainventory.cpp)
-target_sources(paleo_ui_shell PRIVATE )
-target_link_libraries(paleo_ui_shell PRIVATE Paleo::paleo_data_service)
+target_sources(paleo_ui_shell_obj PRIVATE )
+target_link_libraries(paleo_ui_shell_obj PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_dataserviceimportwizard LIBS paleo_ui paleo_workflow paleo_io Paleo::paleo_data_service)
 target_link_libraries(paleo_services_core_obj PRIVATE Paleo::paleo_data_service)
-target_link_libraries(paleo_workflow_session PRIVATE Paleo::paleo_data_service)
+target_link_libraries(paleo_workflow_session_obj PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_areamodel LIBS paleo_io paleo_services paleo_workflow Paleo::paleo_data_service)
 # paleo_ui_link_reason: 依赖 wellsectionpanel（裸 paleo_ui）；地震 canvas 已在 seismic
 add_paleo_test(tst_realprojectacceptance LIBS paleo_ui paleo_workflow Paleo::paleo_data_service)
@@ -47,7 +47,7 @@ target_link_libraries(tst_wellcomposite PRIVATE Paleo::paleo_data_service)
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
-target_link_libraries(paleo_ui_shell PRIVATE Paleo::paleo_data_service)
+target_link_libraries(paleo_ui_shell_obj PRIVATE Paleo::paleo_data_service)
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
@@ -92,7 +92,6 @@ add_paleo_test(tst_dataservice_framework LIBS Paleo::paleo_data_service Qt6::Cor
 add_paleo_test(tst_dataservice_preferences LIBS Paleo::paleo_data_service Qt6::Core Qt6::Sql)
 add_paleo_test(tst_dataservice_gridtile LIBS Paleo::paleo_data_service Qt6::Core Qt6::Sql)
 target_include_directories(tst_dataservice_gridtile PRIVATE vendor/Data_service/src)
-target_link_libraries(tst_wellfacies PRIVATE Paleo::paleo_data_service)
 target_link_libraries(tst_factorworkflow PRIVATE Paleo::paleo_data_service)
 target_link_libraries(tst_mappingworkbench PRIVATE Paleo::paleo_data_service)
 target_link_libraries(paleo PRIVATE Paleo::paleo_data_service)

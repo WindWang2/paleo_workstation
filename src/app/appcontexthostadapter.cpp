@@ -2,14 +2,19 @@
 #include "appcontexthostadapter.h"
 
 #include "appcontext.h"
+#include "../io/dataimportservice.h"
 #include "../linkage/selectioncontext.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgiseditingservice.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgislayoutservice.h"
 #include "../qgis/qgisprojectservice.h"
+#include "../services/projectdata.h"
+#include "../workflow/aichatcontroller.h"
 #include "../workflow/documentsession.h"
+#include "../workflow/folderimport.h"
 #include "../workflow/mappingworkbench.h"
+#include "../workflow/stratigraphyworkflow.h"
 
 #include <QFileInfo>
 
@@ -27,6 +32,11 @@ AppContextHostAdapter::AppContextHostAdapter(AppContext *ctx)
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kQgisLayoutService), m_ctx->layoutSvc());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kSelectionContext), m_ctx->selection());
   m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kDocumentSession), m_ctx->documentSession());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kProjectDataService), m_ctx->projectData());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kFolderImportWorkflow), m_ctx->folderImportWf());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kAiChatController), m_ctx->aiChat());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kStratigraphyWorkflow), m_ctx->stratigraphyWf());
+  m_registry.registerService(QString::fromLatin1(paleo::host::ServiceIds::kMappingWorkbench), m_ctx->mappingWorkbench());
 
   if (auto *projSvc = m_ctx->projectSvc()) {
     connect(projSvc, &QgisProjectService::projectOpened, this,
@@ -69,7 +79,11 @@ QString AppContextHostAdapter::currentProjectDir() const {
 }
 
 DataCatalog *AppContextHostAdapter::catalog() const {
-  return (m_ctx && m_ctx->mappingWorkbench()) ? m_ctx->mappingWorkbench()->catalog() : nullptr;
+  if (!m_ctx) return nullptr;
+  if (m_ctx->importSvc() && m_ctx->importSvc()->catalog()) {
+    return m_ctx->importSvc()->catalog();
+  }
+  return m_ctx->mappingWorkbench() ? m_ctx->mappingWorkbench()->catalog() : nullptr;
 }
 
 PaleoProjectStore *AppContextHostAdapter::projectStore() const {

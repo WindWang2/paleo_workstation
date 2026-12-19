@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/wellsection.h"
 #include "wellsectionstyle.h"
 
@@ -292,7 +293,7 @@ class FaultOverlayItem : public QGraphicsItem
 
 // 吸顶版头（视图上方 QWidget，非场景项）：上行井名（点击选中、拖排、
 // 右键移除），下行各道标题/刻度格。水平偏移跟随视图滚动条。
-class HeaderWidget : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT HeaderWidget : public QWidget
 {
   Q_OBJECT
   public:
@@ -347,7 +348,7 @@ class HeaderWidget : public QWidget
 
 // 视图：identity 变换，缩放 = 改布局参数。Ctrl+滚轮 = 深度缩放（锚定
 // 光标深度），Ctrl+Shift+滚轮 = 井间距，Shift+滚轮 = 横向，滚轮 = 纵向。
-class View : public QGraphicsView
+class PALEO_DOMAIN_UI_WELLS_EXPORT View : public QGraphicsView
 {
   Q_OBJECT
   public:

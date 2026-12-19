@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QList>
 #include <QString>
@@ -23,7 +24,7 @@ class SeismicSectionDockWidget;
 // D4.5/D4.6/D4.9 解释面板：拾取列表（定位/删除/重命名/导出）、undo/redo、
 // 解释者名册、追踪参数（D4.2）、会话持久化（D4.8）、层位/断层资产登记
 // （D4.3/D4.4）。会话模型在 dock（面板经指针读写）。
-class SeismicPickPanel : public QWidget {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SeismicPickPanel : public QWidget {
     Q_OBJECT
 
 public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -26,7 +27,7 @@ class QgsProject;
 // 工程生命周期（#152 中枢）：宿主在 projectAboutToClose 调 resetProject()——
 // 在途一册请求取消（Exporter 在下一版边界停下，不再碰旧图层），代际 +1，
 // 迟到的 finished 回包按代际丢弃，面板回到待命并清空日志/进度。
-class PaleoMapBookController : public QObject
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoMapBookController : public QObject
 {
     Q_OBJECT
 

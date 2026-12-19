@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "ipaleoshellhost.h"
 
@@ -12,7 +13,7 @@ namespace paleo::host {
 
 // View-layer IPaleoShellHost implementation delegating dock, ribbon, command,
 // undo, and lifecycle hook operations to a PaleoMainWindow instance.
-class PaleoShellHostAdapter : public QObject, public IPaleoShellHost {
+class PALEO_SHELL_EXPORT PaleoShellHostAdapter : public QObject, public IPaleoShellHost {
   Q_OBJECT
 public:
   explicit PaleoShellHostAdapter(PaleoMainWindow *window);

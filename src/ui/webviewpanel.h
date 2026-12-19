@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QUrl>
 #include <QWidget>
 
@@ -21,7 +22,7 @@ class QWebEngineProfile;
 //     终止时切到说明面 +「用系统浏览器打开」，绝不拖死宿主。
 //   · main() 必须在 QApplication 之前 setAttribute(Qt::AA_ShareOpenGLContexts)
 //    （与 QGIS map canvas 共用 GL context）。
-class WebViewPanel : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WebViewPanel : public QWidget
 {
   Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -17,7 +18,7 @@ class DataCatalog;
 // 格网口径戳 → algorithms/evolution 内核对比（不同源直接拒算）→
 // 迁移矢量图层（evolution.vectors.<层位>，05_PaleoMap）+ 指标表 CSV 资产。
 // 指标口径随 EvolutionResult::methodNote 透传，不做井控密度加权。
-class EvolutionWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT EvolutionWorkflow : public QObject
 {
   Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QStringList>
 #include <QWidget>
 
@@ -20,7 +21,7 @@ class QTimer;
 // 接画布抓帧与产物登记。
 // 视觉按 DESIGN.md：dock-panel 面板底/描边、数值标签 JetBrains Mono 9pt
 //（tnum）、工具按钮 hover=surface-alt。
-class EvolutionPlayerPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EvolutionPlayerPanel : public QWidget
 {
   Q_OBJECT
   public:

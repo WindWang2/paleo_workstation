@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -56,7 +57,7 @@ struct CorrelationLinkSet
   QVector<CorrelationLinkDisplay> links;
 };
 
-class MultiWellView : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT MultiWellView : public QWidget
 {
   Q_OBJECT
 
@@ -166,7 +167,7 @@ private:
 };
 
 // D5.5 井选择对话框：复选列表（测区井 + 参考井分区标注琥珀/蓝语义 D7.10）
-class WellSelectionDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellSelectionDialog : public QDialog
 {
   Q_OBJECT
 

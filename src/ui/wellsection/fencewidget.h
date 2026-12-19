@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "wellsectionpanel.h"
 
 #include <QString>
@@ -30,7 +31,7 @@ namespace metadata {
 class WellSectionStore;
 }
 
-class WellSectionFenceWidget : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionFenceWidget : public QWidget
 {
   Q_OBJECT
   public:

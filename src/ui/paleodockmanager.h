@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QByteArray>
 #include <QPointer>
@@ -19,7 +20,7 @@ class QRubberBand;
 
 // Owns presentation policy only. Qt retains split/tab layout and native dragging.
 // Content changes never call resizeDocks: only explicit layout commands do.
-class PaleoDockManager : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDockManager : public QObject
 {
   Q_OBJECT
 public:

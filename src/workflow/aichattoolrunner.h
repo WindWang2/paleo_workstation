@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../ai/chat/chatmessage.h"
 #include "../ai/horizonsuggest.h"
 #include "../ai/wellfaciesservice.h"
@@ -58,7 +59,7 @@ class PaleoOnnxService;
 namespace paleo::capability { class CapabilityHost; }
 namespace paleo {class TileOperationService;}
 
-class AiChatToolRunner : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AiChatToolRunner : public QObject {
   Q_OBJECT
 public:
   struct TrackingInput {

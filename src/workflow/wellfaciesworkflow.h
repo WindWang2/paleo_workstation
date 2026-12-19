@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "ai/wellfaciesservice.h"
 #include "../services/paleotaskservice.h"
 #include <QPointer>
@@ -12,7 +13,7 @@ class QgsVectorLayer;
 // 逐组顺序执行、逐组返回——每组一回来
 // 就并入预测相道显示并按组缓存；全部组走完后一次性回写属性。注入任务服务
 // 后每个地层组是任务中心里的一条任务（进度条 + 完成/失败/已取消状态，可单独取消）。
-class WellFaciesWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT WellFaciesWorkflow : public QObject {
   Q_OBJECT
 public:
   explicit WellFaciesWorkflow(QObject *parent = nullptr);

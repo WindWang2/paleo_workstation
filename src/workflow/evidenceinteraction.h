@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../linkage/selectioncontext.h"
 #include <QObject>
 #include <QPointer>
@@ -13,7 +14,7 @@ class EvidenceMapAdapter;
 // Orchestrates existing selection, mapping queries and QGIS highlighting.
 // The SelectionContext owns the primary research target; a source highlight
 // never replaces it or enters the native editing session.
-class EvidenceInteraction : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT EvidenceInteraction : public QObject {
   Q_OBJECT
 public:
   EvidenceInteraction(MappingWorkbench *, SelectionContext *, QgisLayerService *,

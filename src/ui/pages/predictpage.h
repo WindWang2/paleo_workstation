@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
@@ -16,7 +17,7 @@ class QVBoxLayout;
 // ①智能预测 — predict type + horizon + algorithm selection, schema-driven
 // parameter form, task-shaped run (busy/cancel/progress) and a per-horizon
 // history list of declared prediction results.
-class PredictPage : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PredictPage : public QWidget
 {
   Q_OBJECT
   public:

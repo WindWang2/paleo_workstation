@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -23,7 +24,7 @@ class QgsLayout;
 //    usable and correct while the designer view switches pages.
 //  - A null layout is tolerated: the actions exist but stay disabled and
 //    undo()/redo() are no-ops.
-class PaleoLayoutUndoStack : public QObject
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutUndoStack : public QObject
 {
     Q_OBJECT
 

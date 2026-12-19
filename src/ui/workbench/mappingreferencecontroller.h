@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QPointer>
@@ -18,7 +19,7 @@ class SelectionContext;
 
 namespace paleo::workbench {
 
-class MappingReferenceController final : public QObject
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingReferenceController final : public QObject
 {
     Q_OBJECT
 public:

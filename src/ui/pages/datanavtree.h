@@ -13,6 +13,7 @@
 //   · 外部文件/目录拖入 = 导入流程（D3.2）——发信号给装配方（复用
 //     FolderImport 确认表由壳执行；本树只做 URL 解包 + 预估提示）。
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDrag>
 #include <QDragEnterEvent>
@@ -35,7 +36,7 @@ namespace paleo::dataops
 // 树节点类型标记（UserRole+2 既有词表扩展 dataops 节点）。
 inline constexpr const char *kMimeAssetIds = "application/x-paleo-asset-ids";
 
-class DataNavTree : public QTreeWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataNavTree : public QTreeWidget
 {
   Q_OBJECT
 

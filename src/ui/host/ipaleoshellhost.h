@@ -15,6 +15,10 @@ class QAction;
 class QDockWidget;
 class QWidget;
 
+namespace paleo::workspace {
+class ViewRegistry;
+} // namespace paleo::workspace
+
 namespace paleo::host {
 
 namespace UiBridgeIds {
@@ -63,6 +67,8 @@ public:
   virtual bool registerUiBridge(const QString &bridgeId, void *bridgePtr) = 0;
   virtual void unregisterUiBridge(const QString &bridgeId) = 0;
   virtual void *findUiBridgeRaw(const QString &bridgeId) const = 0;
+
+  virtual paleo::workspace::ViewRegistry *viewRegistry() const = 0;
 
   template <typename T>
   T *findUiBridge(const QString &bridgeId) const {

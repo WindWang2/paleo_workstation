@@ -432,7 +432,11 @@
         "src/domain/wellsection.cpp",
         "src/domain/wellsection_horizons.cpp",
         "src/domain/wellsitingplan.cpp",
-        "src/domain/welltopsedit.cpp"
+        "src/domain/welltopsedit.cpp",
+        "src/domain/workspace/dataitemref.h",
+        "src/domain/workspace/viewlayoutnode.h",
+        "src/domain/workspace/viewlinkageevent.h",
+        "src/domain/workspace/workspacetypes.cpp"
       ],
       "links": [
         "paleo_deps",
@@ -1187,7 +1191,9 @@
         "src/services/host/paleohostregistry.cpp",
         "src/services/host/paleohostregistry.h",
         "src/services/host/paleopluginhost.cpp",
-        "src/services/host/paleopluginhost.h"
+        "src/services/host/paleopluginhost.h",
+        "src/services/workspace/viewdescriptor.cpp",
+        "src/services/workspace/viewdescriptor.h"
       ],
       "links": [
         "Qt6::Core",
@@ -1920,8 +1926,11 @@
       "sources": [
         "src/ui/host/idatapagehost.h",
         "src/ui/host/ipaleoshellhost.h",
+        "src/ui/host/ipaleoview.h",
         "src/ui/host/shellhookregistry.cpp",
-        "src/ui/host/shellhookregistry.h"
+        "src/ui/host/shellhookregistry.h",
+        "src/ui/host/viewregistry.cpp",
+        "src/ui/host/viewregistry.h"
       ],
       "links": [
         "Qt6::Widgets",

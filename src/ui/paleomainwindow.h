@@ -75,6 +75,10 @@ class FaultInterpretationController;
 class FaultManagerPanel;
 }
 
+namespace paleo::workspace {
+class ViewRegistry;
+}
+
 namespace WellComposite {
 class WellCompositePanel;
 class WellCompositeDerivedSink;
@@ -230,6 +234,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     // 组装根注入的文件夹导入工作流（非拥有）。
     FolderImportWorkflow *folderImportWorkflow();
     paleo::host::ShellHookRegistry *shellHooks();
+    paleo::workspace::ViewRegistry *viewRegistry();
     // #748：主窗口撤销组（QUndoGroup 焦点路由，paleomainwindow_undogroup.cpp）。
     PaleoUndoGroupRouter *undoRouter();
 
@@ -866,4 +871,5 @@ public:
     paleo::command::CommandDispatcher *m_commands = nullptr;
     CommandActionBinder *m_commandBinder = nullptr;
     std::unique_ptr<paleo::host::ShellHookRegistry> m_shellHooks;
+    QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
 };

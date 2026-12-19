@@ -666,6 +666,8 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectionobjectdockwiring.cpp
   src/ui/seismicsection/seismicsectionobjectpanel.h
   src/ui/seismicsection/seismicsectionobjectpanel.cpp
+  src/ui/seismicsection/seismicsectionview.h
+  src/ui/seismicsection/seismicsectionview.cpp
 )
 
 add_paleo_test(tst_seismicsectionobject

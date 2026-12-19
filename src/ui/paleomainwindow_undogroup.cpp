@@ -23,8 +23,10 @@
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
 #include <QLabel>
+#include <QPointer>
 #include <QShortcut>
 #include <QStatusBar>
+#include <QUndoStack>
 #include <QVBoxLayout>
 #include "faults/faultmanagerpanel.h"
 #include "layout/layoutundostack.h"
@@ -251,6 +253,35 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
   }
   auto *tab = new CompositeViewTab(this);
   tab->loadLayout(preset->rootLayout, [this](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
+    if (viewRegistry()) {
+      ViewOpenRequest req;
+      req.preferredViewTypeId = leaf.viewTypeId;
+      req.linkageChannel = leaf.linkageChannel;
+      if (const auto created = viewRegistry()->createView(req, parent); created && created.value()) {
+        IPaleoView *view = created.value();
+        QWidget *vw = view->widget();
+        if (vw && !vw->objectName().startsWith(QStringLiteral("viewHostPlaceholder."))) {
+          if (auto *stack = vw->findChild<QUndoStack *>()) {
+            undoRouter()->registerScope(vw, stack);
+          }
+          const QString regId = leaf.viewInstanceId;
+          QPointer<ViewLinkageHub> safeHub(linkageHub());
+          if (safeHub) {
+            safeHub->registerView(regId, leaf.linkageChannel,
+                                  ViewCapability::SupportsCursorSync | ViewCapability::SupportsStratigraphicContext, {});
+          }
+          const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
+          QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf, safeHub, regId] {
+            if (safeHub) safeHub->unregisterView(regId);
+            if (!ownsSelf) delete view;
+          });
+          return vw;
+        }
+        const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
+        delete view;
+        if (!ownsSelf) delete vw;
+      }
+    }
     auto *card = new QWidget(parent);
     auto *lay = new QVBoxLayout(card);
     const int pad = PaleoTheme::tokens().spacingMd;
@@ -366,6 +397,47 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
             [this](const SelectionTarget &, const QString &, quint64) { syncInspectorSelection(); });
   }
   syncInspectorSelection();
+
+  bindCommand(QStringLiteral("view.openSeismicSectionTab"), [this](const QVariantMap &params) {
+    using namespace paleo::workspace;
+    if (!m_workspaceDocuments || !viewRegistry()) return;
+    const QString sectionId = params.value(QStringLiteral("sectionId")).toString().trimmed();
+    if (sectionId.isEmpty()) return;
+    const QString docId = QStringLiteral("seismic_section:") + sectionId;
+    if (m_workspaceDocuments->isDocumentOpen(docId)) {
+      m_workspaceDocuments->openDocument(docId);
+      return;
+    }
+    ViewOpenRequest req;
+    req.preferredViewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+    req.primaryItem = {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), sectionId, {}, {}};
+    req.linkageChannel = LinkageChannel::A;
+    const auto created = viewRegistry()->createView(req, this);
+    if (!created || !created.value() || !created.value()->widget()) return;
+    IPaleoView *view = created.value();
+    QWidget *vw = view->widget();
+    if (auto *stack = vw->findChild<QUndoStack *>()) {
+      undoRouter()->registerScope(vw, stack);
+      connect(stack, &QUndoStack::cleanChanged, this, [this, docId](bool clean) {
+        if (m_workspaceDocuments) m_workspaceDocuments->setDocumentDirty(docId, !clean);
+      });
+    }
+    const QString tabTitle = view->title().isEmpty() ? tr("地震剖面") : view->title();
+    const QString regId = view->viewInstanceId();
+    QPointer<ViewLinkageHub> safeHub(linkageHub());
+    if (safeHub) {
+      safeHub->registerView(regId, req.linkageChannel,
+                            ViewCapability::SupportsCursorSync | ViewCapability::SupportsStratigraphicContext, {});
+    }
+    const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
+    QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf, safeHub, regId] {
+      if (safeHub) safeHub->unregisterView(regId);
+      if (!ownsSelf) delete view;
+    });
+    m_workspaceDocuments->adoptDocument(docId, vw, tabTitle, true);
+    m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kSeismicSection));
+    m_workspaceDocuments->openDocument(docId);
+  });
 }
 
 void PaleoMainWindow::openWorkspaceInspector()

@@ -227,19 +227,19 @@ void SeismicSectionDockWidget::setupUi() {
     // Zoom Buttons
     m_btnZoomIn = new QToolButton(toolbar);
     m_btnZoomIn->setObjectName(QStringLiteral("btnSectionZoomIn"));
-    m_btnZoomIn->setText(tr("+ 放大"));
+    m_btnZoomIn->setText(tr("放大"));
     applyBtnStyle(m_btnZoomIn);
     toolLay->addWidget(m_btnZoomIn);
 
     m_btnZoomOut = new QToolButton(toolbar);
     m_btnZoomOut->setObjectName(QStringLiteral("btnSectionZoomOut"));
-    m_btnZoomOut->setText(tr("- 缩小"));
+    m_btnZoomOut->setText(tr("缩小"));
     applyBtnStyle(m_btnZoomOut);
     toolLay->addWidget(m_btnZoomOut);
 
     m_btnFit = new QToolButton(toolbar);
     m_btnFit->setObjectName(QStringLiteral("btnSectionFit"));
-    m_btnFit->setText(tr("适应窗口"));
+    m_btnFit->setText(tr("适应"));
     applyBtnStyle(m_btnFit);
     toolLay->addWidget(m_btnFit);
 
@@ -252,7 +252,7 @@ void SeismicSectionDockWidget::setupUi() {
     // Vertical Unit Toggle
     m_btnUnitToggle = new QToolButton(toolbar);
     m_btnUnitToggle->setObjectName(QStringLiteral("btnSectionUnitToggle"));
-    m_btnUnitToggle->setText(tr("单位: TWT (ms)"));
+    m_btnUnitToggle->setText(tr("TWT (ms)"));
     m_btnUnitToggle->setToolTip(
         tr("切换 TWT 与常速参考深度尺；井段仍按本井时深表对齐"));
     applyBtnStyle(m_btnUnitToggle);
@@ -291,7 +291,7 @@ void SeismicSectionDockWidget::setupUi() {
     m_sliderGain->setObjectName(QStringLiteral("sliderSectionGain"));
     m_sliderGain->setRange(10, 500); // 0.1x to 5.0x
     m_sliderGain->setValue(100);     // 1.0x
-    paleo::ui::fitWidthAtLeast(m_sliderGain, 80);
+    paleo::ui::fitWidthAtLeast(m_sliderGain, 56);
     toolLay->addWidget(m_sliderGain);
 
     m_spinGain = new QDoubleSpinBox(toolbar);
@@ -427,7 +427,7 @@ void SeismicSectionDockWidget::setupUi() {
             m_btnUnitToggle->setText(tr("参考深度（常速）"));
         } else {
             m_canvas->setVerticalUnit(SectionVerticalUnit::TwoWayTimeMs);
-            m_btnUnitToggle->setText(tr("单位: TWT (ms)"));
+            m_btnUnitToggle->setText(tr("TWT (ms)"));
         }
     });
 

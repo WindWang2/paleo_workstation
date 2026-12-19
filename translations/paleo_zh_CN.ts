@@ -69009,4 +69009,44 @@ net_gross=0.62</translation></message>
     <message><source>绘制剖面</source><translation>绘制剖面</translation></message>
     <message><source>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</source><translation>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</translation></message>
 </context>
+<context>
+    <name>SeismicSectionS2</name>
+    <message><source>相交剖面：%1</source><translation>相交剖面：%1</translation></message>
+    <message><source>相交剖面：%1（点击跳转）</source><translation>相交剖面：%1（点击跳转）</translation></message>
+    <message><source>相交剖面：%1 · 层位闭合差</source><translation>相交剖面：%1 · 层位闭合差</translation></message>
+    <message><source>放大</source><translation>放大</translation></message>
+    <message><source>缩小</source><translation>缩小</translation></message>
+    <message><source>适应</source><translation>适应</translation></message>
+    <message><source>TWT (ms)</source><translation>TWT (ms)</translation></message>
+    <message><source>红白蓝</source><translation>红白蓝</translation></message>
+    <message><source>灰度</source><translation>灰度</translation></message>
+    <message><source>彩虹</source><translation>彩虹</translation></message>
+    <message><source>蓝白红</source><translation>蓝白红</translation></message>
+    <message><source>黑白蓝</source><translation>黑白蓝</translation></message>
+    <message><source>红白黑</source><translation>红白黑</translation></message>
+    <message><source>绿白品红</source><translation>绿白品红</translation></message>
+    <message><source>青白橙</source><translation>青白橙</translation></message>
+    <message><source>波形</source><translation>波形</translation></message>
+    <message><source>点位标注</source><translation>点位标注</translation></message>
+    <message><source>区间标注</source><translation>区间标注</translation></message>
+    <message><source>更多 ▾</source><translation>更多 ▾</translation></message>
+    <message><source>增益：</source><translation>增益：</translation></message>
+    <message><source>显示井轨迹</source><translation>显示井轨迹</translation></message>
+    <message><source>显示地震层位</source><translation>显示地震层位</translation></message>
+    <message><source>标注点 %1</source><translation>标注点 %1</translation></message>
+    <message><source>添加点位 %1</source><translation>添加点位 %1</translation></message>
+    <message><source>移动点位 %1</source><translation>移动点位 %1</translation></message>
+    <message><source>编辑标注详情…</source><translation>编辑标注详情…</translation></message>
+    <message><source>编辑点位</source><translation>编辑点位</translation></message>
+    <message><source>删除标注</source><translation>删除标注</translation></message>
+    <message><source>删除点位</source><translation>删除点位</translation></message>
+    <message><source>异常带 %1</source><translation>异常带 %1</translation></message>
+    <message><source>添加区间 %1</source><translation>添加区间 %1</translation></message>
+    <message><source>双击「工区数据」中的剖面或载入地震体以提取「%1」</source><translation>双击「工区数据」中的剖面或载入地震体以提取「%1」</translation></message>
+    <message><source>地震剖面视图</source><translation>地震剖面视图</translation></message>
+    <message><source>尚未选择地震剖面：在平面图点击「绘制剖面」或在「工区数据」双击剖面</source><translation>尚未选择地震剖面：在平面图点击「绘制剖面」或在「工区数据」双击剖面</translation></message>
+    <message><source>点标</source><translation>点标</translation></message>
+    <message><source>区标</source><translation>区标</translation></message>
+    <message><source>更多</source><translation>更多</translation></message>
+</context>
 </TS>

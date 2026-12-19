@@ -8,9 +8,10 @@
 #include <glm/glm.hpp>
 
 #include "domain/seismic/nicestep.h"
+#include "domain/seismic/sectionwellprojector.h"
+#include "domain/seismic/seismicsectionobject.h"
 #include "domain/seismic/sgyvolume.h"
 #include "domain/seismic/timedepthmodel.h"
-#include "domain/seismic/sectionwellprojector.h"
 #include "services/seismictaskservice.h"
 #include "seismiccolormap.h"
 
@@ -42,12 +43,13 @@ struct SectionGainNode {
     double gain = 1.0;
 };
 
-// D4.1 解释拾取模式：无 / 种子拾取 / 断层线绘制 / 特殊点位标注
+// D4.1 解释拾取模式：无 / 种子拾取 / 断层线绘制 / 特殊点位标注 / 区间标注框选
 enum class SectionPickMode {
     None = 0,
     Seed = 1,        // 点击放层位种子点
     Fault = 2,       // 拖拽画断层折线
-    PointMarker = 3  // 点击添加剖面特殊点位标注
+    PointMarker = 3, // 点击添加剖面特殊点位标注
+    ZoneBox = 4      // 拖拽框选剖面区间/异常带标注
 };
 
 // D4.1 剖面身份（列号 → 测线号换算；IL 剖面列=XL 轴，XL 剖面列=IL 轴）
@@ -194,7 +196,7 @@ public:
     void setFaultSurfaceCut(const FaultSurfaceCutDisplay &cut);
     const FaultSurfaceCutDisplay &faultSurfaceCut() const { return m_faultSurfaceCut; }
 
-    // ---- 剖面一级对象点位标注与平面位置联动叠加 ----
+    // ---- 剖面一级对象点位/区间标注、相交线与平面位置联动叠加 ----
     struct SectionPointMarkerDisplay
     {
         QString id;
@@ -205,9 +207,38 @@ public:
         QColor color;
         bool selected = false;
         bool visible = true;
+        paleo::seismicobj::MarkerSymbolShape symbolShape =
+            paleo::seismicobj::MarkerSymbolShape::Diamond;
+        QString note;
+    };
+    struct SectionZoneDisplay
+    {
+        QString id;
+        QString name;
+        QString category;
+        double startFrac = 0.0;
+        double endFrac = 0.0;
+        double topTwtMs = qQNaN();
+        double bottomTwtMs = qQNaN();
+        QColor color;
+        QString note;
+        bool selected = false;
+        bool visible = true;
+    };
+    struct SectionIntersectionDisplay
+    {
+        QString otherSectionId;
+        QString label;
+        double traceFrac = 0.0;
+        double otherFrac = 0.0;
+        QString tieSummary;
     };
     void setPointMarkerOverlays(const QVector<SectionPointMarkerDisplay> &markers);
     const QVector<SectionPointMarkerDisplay> &pointMarkerOverlays() const { return m_pointMarkerOverlays; }
+    void setZoneOverlays(const QVector<SectionZoneDisplay> &zones);
+    const QVector<SectionZoneDisplay> &zoneOverlays() const { return m_zoneOverlays; }
+    void setIntersectionOverlays(const QVector<SectionIntersectionDisplay> &intersections);
+    const QVector<SectionIntersectionDisplay> &intersectionOverlays() const { return m_intersectionOverlays; }
     void setMapSyncCursor(bool visible, double traceFrac);
     bool mapSyncCursorVisible() const { return m_mapSyncCursorVisible; }
     double mapSyncTraceFrac() const { return m_mapSyncTraceFrac; }
@@ -375,6 +406,13 @@ signals:
     void faultDrawn(const QVector<QPair<double, double>> &points); // (traceFrac, twtMs)
     void pointMarkerPlaced(int traceCol, double traceFrac, double twtMs, double depthM, double mapX, double mapY);
     void pointMarkerClicked(const QString &markerId);
+    void pointMarkerMoved(const QString &markerId, double traceFrac, double twtMs,
+                          double depthM, double mapX, double mapY);
+    void pointMarkerContextRequested(const QString &markerId, const QPoint &globalPos);
+    void zoneAnnotationPlaced(double startFrac, double endFrac,
+                              double topTwtMs, double bottomTwtMs);
+    void zoneAnnotationClicked(const QString &zoneId);
+    void intersectionLineClicked(const QString &otherSectionId, double otherFrac);
     // L2：用户在画布上的原生导航（滚轮/拖动/双击/方向键/+-）——宿主据此把视窗组
     // 移交用户；Agent 的批量应用与书签重放不经本信号。
     void userViewportTouched();
@@ -403,6 +441,9 @@ private:
     // L2：批量应用后的统一重建（render/gain 组共用；实现在 seismicsectioncanvas_agent.cpp）
     void rebuildDisplayBatch();
     void paintMapSyncCursor(QPainter &p, const QRect &vp) const;
+    void paintZoneOverlays(QPainter &p, const QRect &vp) const;
+    void paintIntersectionOverlays(QPainter &p, const QRect &vp) const;
+    void paintZoneDraft(QPainter &p, const QRect &vp) const;
     void paintPointMarkers(QPainter &p, const QRect &vp) const;
     quint64 m_displayRevision = 0;
     quint64 m_paintRevision = 0;
@@ -552,6 +593,14 @@ private:
     QVector<FaultStickDisplay> m_faultStickOverlays; // FaultSet 棒（goal/fault-interpretation）
     FaultSurfaceCutDisplay m_faultSurfaceCut;       // 断面-剖面交线（goal/fault-surface）
     QVector<SectionPointMarkerDisplay> m_pointMarkerOverlays;
+    QVector<SectionZoneDisplay> m_zoneOverlays;
+    QVector<SectionIntersectionDisplay> m_intersectionOverlays;
+    QString m_draggingMarkerId;
+    double m_dragMarkerFrac = 0.0;
+    double m_dragMarkerTwt = 0.0;
+    bool m_zoneDraftActive = false;
+    QPoint m_zoneDraftStart;
+    QPoint m_zoneDraftEnd;
     bool m_mapSyncCursorVisible = false;
     double m_mapSyncTraceFrac = 0.0;
 

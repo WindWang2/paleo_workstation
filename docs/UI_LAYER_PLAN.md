@@ -256,10 +256,10 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 记录存储、编排的装配在组装根 `src/app/vdbwiring.cpp`，不在主窗家族里；本 TU 不直连 Qgs。
 主窗文件本身未动。
 
-**实测（2026-12-18，codex/seismic-section-object）：paleomainwindow.cpp 983 行（家族 43 TU）**
-新增 `_sectionobjects.cpp` 承载地震剖面数据对象的壳接线：右栏停靠面板、`SeismicSectionMapOverlay`
+**实测（2026-12-19，codex/stabilize-seismic-section-gates）：paleomainwindow.cpp 996 行（家族 42 TU）**
+地震剖面数据对象的壳接线并入既有 `_seismic.cpp`：右栏停靠面板、`SeismicSectionMapOverlay`
 叠加器、剖面画布点位标注叠加、双向位置联动与 `view.seismicSectionObjects` 命令入口。组装根在
-`src/app/seismicsectionobjectwiring.cpp`；本 TU 不直连 Qgs。主窗文件本身未动。
+`src/app/seismicsectionobjectwiring.cpp`；主窗成员粘合不新增巨库源/TU。主窗文件本身未动。
 
 撤销作用域由当前窗口内的焦点和编辑模式决定。Qt 原生历史由 `QUndoGroup` 管理，
 断层和工作台属性历史通过同一路由查询可用性和执行结果。项目切换、只读状态和
@@ -315,7 +315,7 @@ Ctrl+K 命令过滤器本体在 `src/qgis/commandlocatorfilter`，本 TU 不直�
 | `_workbench_evidence.cpp` | 41 | 证据面板/局部图谱联动接线（#473 拆分承载） |
 | `_attach_python.cpp` | 36 | Python 控制台/REPL 接线（方向 68） |
 | `_projectsetup.cpp` | 25 | 新建工程可选资料向导接线 |
-| `_seismic.cpp` | 183 | 地震体→停靠面板同步（syncSeismicVolumeToDocks；PW 深审批 file-budget 拆分） |
+| `_seismic.cpp` | 555 | 地震体→停靠面板同步 + 地震剖面数据对象壳接线（PW 深审批 file-budget 拆分） |
 | `_undogroup.cpp` | 22 | 撤销组域（#748）：QUndoGroup 路由器懒建与编辑工具条/画布作用域登记 |
 | `_faults.cpp` | 27 | 断层解释壳接线（方向 7）：剖面 dock 编排器 + 管理面板 dock |
 | `_commands.cpp` | 240 | 命令域（UI 重设计 U1）：工程/视图命令处理器 + Ctrl+K 命令数据面（2026-11-09） |

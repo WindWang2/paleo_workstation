@@ -1807,7 +1807,6 @@
         "src/ui/paleomainwindow_projectsetup.cpp",
         "src/ui/paleomainwindow_references.cpp",
         "src/ui/paleomainwindow_ribbon.cpp",
-        "src/ui/paleomainwindow_sectionobjects.cpp",
         "src/ui/paleomainwindow_sections.cpp",
         "src/ui/paleomainwindow_seismic.cpp",
         "src/ui/paleomainwindow_shortcuts.cpp",

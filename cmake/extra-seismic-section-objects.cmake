@@ -24,11 +24,6 @@ target_sources(paleo_ui_seismic PRIVATE
   src/ui/seismicsection/seismicsectionobjectpanel.cpp
 )
 
-target_sources(paleo_ui_shell PRIVATE
-  # paleo_ui_source_reason: 主窗成员函数，主窗在主库
-  src/ui/paleomainwindow_sectionobjects.cpp
-)
-
 target_sources(paleo_app PRIVATE
   src/app/seismicsectionobjectwiring.cpp
 )

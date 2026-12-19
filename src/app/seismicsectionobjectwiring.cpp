@@ -37,13 +37,14 @@ void bindToProject(AppContext *ctx, SectionObjectWiringHost *host, const QString
   const QString metaPath = qgzPath + QStringLiteral(".project.sqlite");
   host->store.rebind(metaPath, ctx->store());
   host->store.setReadOnly(ctx->isProjectReadOnly());
-  QString err;
-  if (!host->store.open(&err)) {
-    qWarning() << "AppContext: seismic section object store open failed" << metaPath << err;
+  const auto opened = host->store.open();
+  if (!opened) {
+    qWarning() << "AppContext: seismic section object store open failed" << metaPath << opened.message();
     return;
   }
-  if (!host->controller->loadFromStore(&err)) {
-    qWarning() << "AppContext: seismic section object load failed" << metaPath << err;
+  const auto loaded = host->controller->loadFromStore();
+  if (!loaded) {
+    qWarning() << "AppContext: seismic section object load failed" << metaPath << loaded.message();
   }
 }
 

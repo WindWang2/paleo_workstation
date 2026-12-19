@@ -21,38 +21,7 @@ QString utcNow() {
   return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
 }
 
-paleo::VoidResult okVoid() {
-  return paleo::VoidResult::ok(paleo::Unit{});
-}
-
-paleo::VoidResult voidError(const QString &code, const QString &message, QVariantMap context = {}) {
-  return paleo::VoidResult::error(code, message, std::move(context));
-}
-
-template <typename T>
-paleo::Result<T> valueError(const QString &code, const QString &message, QVariantMap context = {}) {
-  return paleo::Result<T>::error(code, message, std::move(context));
-}
-
-template <typename T>
-paleo::Result<T> valueErrorFrom(const paleo::VoidResult &result) {
-  return valueError<T>(result.code(), result.message(), result.context());
-}
-
-QVariantMap sectionContext(const QString &sectionId) {
-  return {{QStringLiteral("section_id"), sectionId}};
-}
-
-paleo::VoidResult missingSection(const QString &sectionId) {
-  return voidError(QStringLiteral("seismic_section_object_missing"),
-                   QStringLiteral("未找到目标剖面对象：%1").arg(sectionId), sectionContext(sectionId));
-}
-
-template <typename T>
-paleo::Result<T> missingSectionValue(const QString &sectionId) {
-  return valueError<T>(QStringLiteral("seismic_section_object_missing"),
-                       QStringLiteral("未找到目标剖面对象：%1").arg(sectionId), sectionContext(sectionId));
-}
+paleo::VoidResult okUnit() { return paleo::VoidResult::ok({}); }
 
 } // namespace
 
@@ -66,14 +35,15 @@ void SeismicSectionObjectController::setStore(::metadata::SeismicSectionObjectSt
 paleo::VoidResult SeismicSectionObjectController::loadFromStore() {
   if (!m_store) {
     clear();
-    return okVoid();
+    return okUnit();
   }
-  const auto loaded = m_store->loadAll();
-  if (!loaded)
-    return voidError(loaded.code(), loaded.message(), loaded.context());
+  auto loadedRes = m_store->loadAll();
+  if (!loadedRes) {
+    return paleo::VoidResult::error(loadedRes.code(), loadedRes.message(), loadedRes.context());
+  }
+  SeismicSectionCollection loaded = loadedRes.value();
 
-  SeismicSectionCollection collection = loaded.value();
-  for (auto &sec : collection.sections) {
+  for (auto &sec : loaded.sections) {
     if (sec.planar.isValid() && sec.planar.cumulativeDistancesM.size() != sec.planar.polyline.size()) {
       sec.planar.recomputeMetrics();
     }
@@ -81,14 +51,14 @@ paleo::VoidResult SeismicSectionObjectController::loadFromStore() {
       normalizeMarkerCoordinates(sec, marker);
     }
   }
-  m_collection = std::move(collection);
+  m_collection = std::move(loaded);
   if (!m_collection.findById(m_activeSectionId)) {
     m_activeSectionId = m_collection.sections.isEmpty() ? QString() : m_collection.sections.first().id;
     m_activeMarkerId.clear();
   }
   emit collectionChanged();
   emit activeSectionChanged(m_activeSectionId);
-  return okVoid();
+  return okUnit();
 }
 
 void SeismicSectionObjectController::clear() {
@@ -125,8 +95,10 @@ paleo::Result<QString> SeismicSectionObjectController::createSection(SeismicSect
     normalizeMarkerCoordinates(section, m);
   }
 
-  const auto persisted = persistSection(section);
-  if (!persisted) return valueErrorFrom<QString>(persisted);
+  const auto saved = persistSection(section);
+  if (!saved) {
+    return paleo::Result<QString>::error(saved.code(), saved.message(), saved.context());
+  }
   m_collection.upsert(section);
   m_activeSectionId = section.id;
   m_activeMarkerId.clear();
@@ -137,23 +109,27 @@ paleo::Result<QString> SeismicSectionObjectController::createSection(SeismicSect
 }
 
 paleo::VoidResult SeismicSectionObjectController::updateSection(const SeismicSectionObject &section) {
-  if (!m_collection.findById(section.id)) return missingSection(section.id);
+  if (!m_collection.findById(section.id)) {
+    return paleo::VoidResult::error(
+        QStringLiteral("seismic.section_not_found"),
+        QStringLiteral("未找到目标剖面对象：%1").arg(section.id));
+  }
   SeismicSectionObject updated = section;
   updated.updatedUtc = utcNow();
   if (updated.createdUtc.isEmpty()) updated.createdUtc = updated.updatedUtc;
   updated.planar.recomputeMetrics();
   for (auto &m : updated.markers) normalizeMarkerCoordinates(updated, m);
 
-  const auto persisted = persistSection(updated);
-  if (!persisted) return persisted;
+  const auto saved = persistSection(updated);
+  if (!saved) return saved;
   m_collection.upsert(updated);
   emit sectionUpdated(updated.id);
   emit collectionChanged();
-  return okVoid();
+  return okUnit();
 }
 
 paleo::VoidResult SeismicSectionObjectController::deleteSection(const QString &sectionId) {
-  if (!m_collection.findById(sectionId)) return okVoid();
+  if (!m_collection.findById(sectionId)) return okUnit();
   if (m_store) {
     const auto removed = m_store->removeSection(sectionId);
     if (!removed) return removed;
@@ -166,7 +142,7 @@ paleo::VoidResult SeismicSectionObjectController::deleteSection(const QString &s
     emit activeMarkerChanged(m_activeSectionId, m_activeMarkerId);
   }
   emit collectionChanged();
-  return okVoid();
+  return okUnit();
 }
 
 void SeismicSectionObjectController::setActiveSection(const QString &sectionId) {
@@ -188,10 +164,14 @@ void SeismicSectionObjectController::activateSectionView(const QString &sectionI
   emit sectionActivationRequested(*sec);
 }
 
-paleo::Result<QString> SeismicSectionObjectController::upsertStratum(const QString &sectionId,
-                                                                         SectionStratumAttribute stratum) {
+paleo::Result<QString> SeismicSectionObjectController::upsertStratum(
+    const QString &sectionId, SectionStratumAttribute stratum) {
   auto *existing = m_collection.findById(sectionId);
-  if (!existing) return missingSectionValue<QString>(sectionId);
+  if (!existing) {
+    return paleo::Result<QString>::error(
+        QStringLiteral("seismic.section_not_found"),
+        QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
+  }
   SeismicSectionObject copy = *existing;
   if (stratum.id.isEmpty()) stratum.id = newUuid();
   bool replaced = false;
@@ -204,18 +184,24 @@ paleo::Result<QString> SeismicSectionObjectController::upsertStratum(const QStri
   }
   if (!replaced) copy.strata.append(stratum);
   copy.updatedUtc = utcNow();
-  const auto persisted = persistSection(copy);
-  if (!persisted) return valueErrorFrom<QString>(persisted);
+  const auto saved = persistSection(copy);
+  if (!saved) {
+    return paleo::Result<QString>::error(saved.code(), saved.message(), saved.context());
+  }
   m_collection.upsert(copy);
   emit sectionUpdated(copy.id);
   emit collectionChanged();
   return paleo::Result<QString>::ok(stratum.id);
 }
 
-paleo::VoidResult SeismicSectionObjectController::removeStratum(const QString &sectionId,
-                                                                    const QString &stratumId) {
+paleo::VoidResult SeismicSectionObjectController::removeStratum(
+    const QString &sectionId, const QString &stratumId) {
   auto *existing = m_collection.findById(sectionId);
-  if (!existing) return missingSection(sectionId);
+  if (!existing) {
+    return paleo::VoidResult::error(
+        QStringLiteral("seismic.section_not_found"),
+        QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
+  }
   SeismicSectionObject copy = *existing;
   bool removed = false;
   for (int i = 0; i < copy.strata.size(); ++i) {
@@ -225,20 +211,24 @@ paleo::VoidResult SeismicSectionObjectController::removeStratum(const QString &s
       break;
     }
   }
-  if (!removed) return okVoid();
+  if (!removed) return okUnit();
   copy.updatedUtc = utcNow();
-  const auto persisted = persistSection(copy);
-  if (!persisted) return persisted;
+  const auto saved = persistSection(copy);
+  if (!saved) return saved;
   m_collection.upsert(copy);
   emit sectionUpdated(copy.id);
   emit collectionChanged();
-  return okVoid();
+  return okUnit();
 }
 
-paleo::Result<QString> SeismicSectionObjectController::addMarker(const QString &sectionId,
-                                                                    SectionPointMarker marker) {
+paleo::Result<QString> SeismicSectionObjectController::addMarker(
+    const QString &sectionId, SectionPointMarker marker) {
   auto *existing = m_collection.findById(sectionId);
-  if (!existing) return missingSectionValue<QString>(sectionId);
+  if (!existing) {
+    return paleo::Result<QString>::error(
+        QStringLiteral("seismic.section_not_found"),
+        QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
+  }
   SeismicSectionObject copy = *existing;
   if (marker.id.isEmpty()) marker.id = newUuid();
   if (marker.name.trimmed().isEmpty()) {
@@ -247,8 +237,10 @@ paleo::Result<QString> SeismicSectionObjectController::addMarker(const QString &
   normalizeMarkerCoordinates(copy, marker);
   copy.markers.append(marker);
   copy.updatedUtc = utcNow();
-  const auto persisted = persistSection(copy);
-  if (!persisted) return valueErrorFrom<QString>(persisted);
+  const auto saved = persistSection(copy);
+  if (!saved) {
+    return paleo::Result<QString>::error(saved.code(), saved.message(), saved.context());
+  }
   m_collection.upsert(copy);
   m_activeSectionId = copy.id;
   m_activeMarkerId = marker.id;
@@ -258,10 +250,14 @@ paleo::Result<QString> SeismicSectionObjectController::addMarker(const QString &
   return paleo::Result<QString>::ok(marker.id);
 }
 
-paleo::VoidResult SeismicSectionObjectController::updateMarker(const QString &sectionId,
-                                                                   const SectionPointMarker &marker) {
+paleo::VoidResult SeismicSectionObjectController::updateMarker(
+    const QString &sectionId, const SectionPointMarker &marker) {
   auto *existing = m_collection.findById(sectionId);
-  if (!existing) return missingSection(sectionId);
+  if (!existing) {
+    return paleo::VoidResult::error(
+        QStringLiteral("seismic.section_not_found"),
+        QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
+  }
   SeismicSectionObject copy = *existing;
   SectionPointMarker normalized = marker;
   normalizeMarkerCoordinates(copy, normalized);
@@ -275,23 +271,27 @@ paleo::VoidResult SeismicSectionObjectController::updateMarker(const QString &se
     }
   }
   if (!found) {
-    return voidError(QStringLiteral("seismic_section_object_marker_missing"),
-                     QStringLiteral("未找到点位标注：%1").arg(marker.id),
-                     {{QStringLiteral("section_id"), sectionId}, {QStringLiteral("marker_id"), marker.id}});
+    return paleo::VoidResult::error(
+        QStringLiteral("seismic.marker_not_found"),
+        QStringLiteral("未找到点位标注：%1").arg(marker.id));
   }
   copy.updatedUtc = utcNow();
-  const auto persisted = persistSection(copy);
-  if (!persisted) return persisted;
+  const auto saved = persistSection(copy);
+  if (!saved) return saved;
   m_collection.upsert(copy);
   emit sectionUpdated(copy.id);
   emit collectionChanged();
-  return okVoid();
+  return okUnit();
 }
 
-paleo::VoidResult SeismicSectionObjectController::removeMarker(const QString &sectionId,
-                                                                    const QString &markerId) {
+paleo::VoidResult SeismicSectionObjectController::removeMarker(
+    const QString &sectionId, const QString &markerId) {
   auto *existing = m_collection.findById(sectionId);
-  if (!existing) return missingSection(sectionId);
+  if (!existing) {
+    return paleo::VoidResult::error(
+        QStringLiteral("seismic.section_not_found"),
+        QStringLiteral("未找到目标剖面对象：%1").arg(sectionId));
+  }
   SeismicSectionObject copy = *existing;
   bool removed = false;
   for (int i = 0; i < copy.markers.size(); ++i) {
@@ -301,10 +301,10 @@ paleo::VoidResult SeismicSectionObjectController::removeMarker(const QString &se
       break;
     }
   }
-  if (!removed) return okVoid();
+  if (!removed) return okUnit();
   copy.updatedUtc = utcNow();
-  const auto persisted = persistSection(copy);
-  if (!persisted) return persisted;
+  const auto saved = persistSection(copy);
+  if (!saved) return saved;
   m_collection.upsert(copy);
   if (m_activeMarkerId == markerId) {
     m_activeMarkerId.clear();
@@ -312,7 +312,7 @@ paleo::VoidResult SeismicSectionObjectController::removeMarker(const QString &se
   }
   emit sectionUpdated(copy.id);
   emit collectionChanged();
-  return okVoid();
+  return okUnit();
 }
 
 void SeismicSectionObjectController::selectMarker(const QString &sectionId, const QString &markerId) {
@@ -450,7 +450,7 @@ void SeismicSectionObjectController::onMapPointClicked(double mapX, double mapY,
 }
 
 paleo::VoidResult SeismicSectionObjectController::persistSection(const SeismicSectionObject &section) {
-  if (!m_store) return okVoid();
+  if (!m_store) return okUnit();
   return m_store->saveSection(section);
 }
 

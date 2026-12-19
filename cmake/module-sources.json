@@ -333,14 +333,14 @@
         "resources/geology.qrc"
       ],
       "links": [
-        "Paleo::paleo_stratigraphy_core",
         "ZLIB::ZLIB",
         "paleo_algorithms_obj",
         "paleo_deps",
         "paleo_domain_obj",
         "paleo_glm",
         "paleo_io_parse_obj",
-        "paleo_qt_core"
+        "paleo_qt_core",
+        "paleo_stratigraphy_core"
       ]
     },
     "paleo_data_gis": {
@@ -348,7 +348,6 @@
       "sources": [],
       "links": [
         "${_paleo_data_gis_private_libs}",
-        "Paleo::paleo_data_service",
         "Qt6::Core",
         "Qt6::Core5Compat",
         "paleo_core_sdk",
@@ -480,8 +479,6 @@
       "kind": "shared",
       "sources": [],
       "links": [
-        "Paleo::paleo_data_service",
-        "Paleo::paleo_stratigraphy_service",
         "Qt6::Widgets",
         "paleo_batchjobpanel_obj",
         "paleo_core_sdk",
@@ -502,7 +499,6 @@
       "kind": "shared",
       "sources": [],
       "links": [
-        "Paleo::paleo_data_service",
         "Qt6::Network",
         "Qt6::Widgets",
         "paleo_core_sdk",
@@ -1013,14 +1009,13 @@
       "sources": [],
       "links": [
         "${_paleo_runtime_private_libs}",
-        "Paleo::paleo_data_service",
-        "Paleo::paleo_stratigraphy_service",
         "Qt6::Core",
         "Qt6::Gui",
         "Qt6::Network",
         "Qt6::Sql",
         "paleo_algorithms_qgs_obj",
         "paleo_core_sdk",
+        "paleo_data_service",
         "paleo_deps",
         "paleo_io_obj",
         "paleo_seismic_sbm_facade",
@@ -1035,7 +1030,8 @@
         "paleo_services_query_obj",
         "paleo_services_runtime_obj",
         "paleo_services_toolresults_obj",
-        "paleo_store_obj"
+        "paleo_store_obj",
+        "paleo_stratigraphy_service"
       ]
     },
     "paleo_saribbon": {
@@ -1621,7 +1617,6 @@
       "kind": "shared",
       "sources": [],
       "links": [
-        "Paleo::paleo_data_service",
         "Qt6::Widgets",
         "paleo_app_agentproviders_obj",
         "paleo_app_obj",
@@ -3381,7 +3376,6 @@
         "src/app/main.cpp"
       ],
       "links": [
-        "Paleo::paleo_data_service",
         "paleo_app"
       ]
     },

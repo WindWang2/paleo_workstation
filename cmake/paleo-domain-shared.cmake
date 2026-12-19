@@ -11,8 +11,6 @@ set(_paleo_domain_services_public
   paleo_data_gis
   paleo_deps
   paleo_seismic_sbm_facade
-  Paleo::paleo_data_service
-  Paleo::paleo_stratigraphy_service
   Qt6::Core
   Qt6::Network
 )
@@ -58,8 +56,6 @@ set(_paleo_domain_workflow_public
   paleo_data_gis
   paleo_domain_services
   paleo_deps
-  Paleo::paleo_data_service
-  Paleo::paleo_stratigraphy_service
   Qt6::Core
   Qt6::Gui
   Qt6::Network
@@ -136,8 +132,6 @@ paleo_add_core_shared(paleo_domain_ui_wells
     paleo_domain_services
     paleo_domain_workflow
     paleo_ui_deps
-    Paleo::paleo_data_service
-    Paleo::paleo_stratigraphy_service
     Qt6::Widgets
 )
 target_link_libraries(paleo_ui_common INTERFACE paleo_domain_ui_wells)
@@ -189,7 +183,6 @@ paleo_add_core_shared(paleo_domain_ui_workspace
     paleo_domain_ui_wells
     paleo_domain_ui_seismic
     paleo_ui_deps
-    Paleo::paleo_data_service
     Qt6::Widgets
     Qt6::Network
 )
@@ -223,7 +216,6 @@ paleo_add_core_shared(paleo_shell
     paleo_seismic_sbm_facade
     paleo_deps
     paleo_ui_deps
-    Paleo::paleo_data_service
     Qt6::Widgets
 )
 if(PALEO_LRELEASE_EXECUTABLE)

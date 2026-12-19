@@ -257,7 +257,7 @@ target_link_libraries(paleo_services INTERFACE paleo_services_preview)
 target_sources(paleo_io_obj PRIVATE src/io/dataimport_log.cpp src/io/importrecovery.cpp
                                src/io/importclassification.cpp)
 add_paleo_test(tst_import_ux LIBS paleo_services paleo_io)
-add_paleo_test(tst_import_preview LIBS paleo_ui)
+add_paleo_test(tst_import_preview LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_services_projectdata paleo_services_runtime paleo_services_well paleo_store paleo_ui_preview paleo_ui_theme paleo_ui_wellcomposite)
 add_paleo_test(tst_import_performance LIBS paleo_workflow paleo_services paleo_io)
 # UI helpers registered here to avoid editing the shared module source table.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/ui/dialogs/folderconfirm_preview.cpp")
@@ -287,10 +287,10 @@ target_sources(paleo_ui_shell_obj PRIVATE )
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
-add_paleo_test(tst_offlinebasemap LIBS paleo_ui)
-add_paleo_test(tst_projectsetup LIBS paleo_ui paleo_io Paleo::paleo_data_service)
+add_paleo_test(tst_offlinebasemap LIBS paleo_qgis_map paleo_services_runtime paleo_store paleo_workflow_ops)
+add_paleo_test(tst_projectsetup LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_services_projectdata paleo_services_runtime paleo_services_well paleo_store paleo_ui_data paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic)
 add_paleo_test(tst_projectcoordinates LIBS paleo_io paleo_services)
-add_paleo_test(tst_geologyux LIBS paleo_ui)
+add_paleo_test(tst_geologyux LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping)
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 if(PALEO_PYTHON3)
@@ -354,7 +354,7 @@ target_sources(paleo_qgis_map_obj PRIVATE
 target_sources(paleo_ui_shell_obj PRIVATE
   src/ui/paleomainwindow_coordinates.cpp
 )
-add_paleo_test(tst_coordinateinputs LIBS paleo_ui)
+add_paleo_test(tst_coordinateinputs LIBS paleo_qgis_map paleo_services_preview paleo_ui_common paleo_ui_theme)
 
 # ==== merged from cmake/extra-data.cmake ====
 # wave/data-foundation —— 本方向新增源文件/测试的挂载点（见 CMakeLists.txt
@@ -370,7 +370,7 @@ target_sources(paleo_io_obj PRIVATE src/io/originalpackage.cpp src/io/checkshote
 target_sources(paleo_io_parse_obj PRIVATE src/io/horizongridexchange.cpp)
 # #1027 批4：剖面分层交换 CSV 只依赖纯 WellTable 记录类型，编入 paleo_io_parse。
 target_sources(paleo_io_parse_obj PRIVATE src/io/sectiontopscsv.h src/io/sectiontopscsv.cpp)
-add_paleo_test(tst_originalpackage LIBS paleo_services paleo_io Paleo::paleo_data_service)
+add_paleo_test(tst_originalpackage LIBS paleo_services paleo_io)
 target_compile_definitions(tst_originalpackage PRIVATE PALEO_ORIGINAL_FIXTURES="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_horizonexchange LIBS paleo_services paleo_io)
 
@@ -380,20 +380,20 @@ add_paleo_test(tst_horizonexchange LIBS paleo_services paleo_io)
 # helper 均在类内、函数局部或 anonymous namespace；无 QFINDTESTDATA/__FILE__/
 # applicationFilePath 夹具依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。
 add_paleo_test_batch(tst_dataworkflow_batch
-  MODULE workflow
-  LIBS paleo_workflow Paleo::paleo_data_service
-  TESTS
-    tst_sectiontopsexchange
-    tst_commanddispatcher
-    tst_inversion_native
-    tst_capability_gateway
-    tst_analysisresultsync
-  SOURCES
-    tests/workflow/tst_sectiontopsexchange.cpp
-    tests/workflow/tst_commanddispatcher.cpp
-    tests/workflow/tst_inversion_native.cpp
-    tests/workflow/tst_capability_gateway.cpp
-    tests/workflow/tst_analysisresultsync.cpp)
+ MODULE workflow
+ LIBS paleo_workflow
+ TESTS
+ tst_sectiontopsexchange
+ tst_commanddispatcher
+ tst_inversion_native
+ tst_capability_gateway
+ tst_analysisresultsync
+ SOURCES
+ tests/workflow/tst_sectiontopsexchange.cpp
+ tests/workflow/tst_commanddispatcher.cpp
+ tests/workflow/tst_inversion_native.cpp
+ tests/workflow/tst_capability_gateway.cpp
+ tests/workflow/tst_analysisresultsync.cpp)
 
 # ==== merged from cmake/extra-data-asset-deepening.cmake ====
 # 任务 A（数据/资产/图谱深化 2026-10-13）：资料图谱契约/性能回归
@@ -417,7 +417,7 @@ add_paleo_test(tst_seismic_realarea LIBS paleo_ui_seismic)
 # goal/perf-systematize 簇5：真工区内存预算门（RSS 上限 + 开/放循环泄漏
 # 嗅探；同款 env 门控未设即 QSKIP）。RSS 计量面挂串行（malloc_trim 采样
 # 对并发堆扰动敏感）。
-add_paleo_test(tst_mem_budget LIBS paleo_ui)
+add_paleo_test(tst_mem_budget LIBS paleo_sbm)
 set_tests_properties(tst_mem_budget PROPERTIES RUN_SERIAL TRUE)
 
 # ==== merged from cmake/extra-deepen-b.cmake ====
@@ -426,13 +426,13 @@ set_tests_properties(tst_mem_budget PROPERTIES RUN_SERIAL TRUE)
 # 根 CMakeLists 的模块源列表）。
 
 # ---- B1：correlation 大 LAS 异步化（quiet 任务 + 世代号回填）----
-add_paleo_test(tst_correlation_async LIBS paleo_ui paleo_services paleo_io)
+add_paleo_test(tst_correlation_async LIBS paleo_io paleo_linkage paleo_services_preview paleo_services_runtime paleo_ui_stratigraphy paleo_services)
 
 # ---- B2：导入队列真进度条（整体进度/ETA/取消钩子 + 生产 runner 适配器）----
-add_paleo_test(tst_importqueue_progress LIBS paleo_ui paleo_services)
+add_paleo_test(tst_importqueue_progress LIBS paleo_services_runtime paleo_ui_data paleo_services)
 
 # ---- B3：栅格金字塔消费侧（Lazy 批量接线 + GDAL .ovr + 大图读块对照）----
-add_paleo_test(tst_pyramid_consume LIBS paleo_ui)
+add_paleo_test(tst_pyramid_consume LIBS paleo_io paleo_qgis_map)
 
 # ---- B4：catalog.sqlite 触发条件实测（PALEO_CATALOG_SCALE 按需；默认 SKIP）----
 add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store)
@@ -448,15 +448,15 @@ add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store)
 # 自动 include 本文件）。交付：D1 派生登记 sink + 深度装配链；D2 剖面生命
 # 周期回归；D3 打印对话框原生接线。
 
-add_paleo_test(tst_wellcomposite_shell LIBS paleo_ui paleo_io)
+add_paleo_test(tst_wellcomposite_shell LIBS paleo_domain paleo_io_parse paleo_qgis_map paleo_store paleo_ui_wellcomposite paleo_io)
 # 伞式（app 面全栈）：AppContext + PaleoMainWindow 真实壳驱动剖面生命周期
-add_paleo_test(tst_sectionlifecycle)
+add_paleo_test(tst_sectionlifecycle LIBS paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_projectdata paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_notify paleo_ui_seismic paleo_ui_shell paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic)
 
 # ==== merged from cmake/extra-derivation-graph.cmake ====
 # 方向 36：版本衍生血缘图，服务取数 / 视图纯绘制。
 target_sources(paleo_services_core_obj PRIVATE src/services/derivationgraph.cpp)
 target_sources(paleo_ui_shell_obj PRIVATE )
-add_paleo_test(tst_derivationgraph LIBS paleo_ui paleo_io)
+add_paleo_test(tst_derivationgraph LIBS paleo_io paleo_qgis_map paleo_services_core paleo_services_preview paleo_store paleo_ui_data paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_workflow_ops)
 
 # ==== merged from cmake/extra-p2-data-query.cmake ====
 # P2 data-query —— 统一筛选、列漏斗与批操作选区（docs/progress/p2-data-query-20261108.md）。
@@ -467,11 +467,11 @@ target_sources(paleo_ui_shell_obj PRIVATE )
 
 # 纯值面 oracle 回归：查询语义（条件/列约束/状态串 v2/诊断/编译计数）——
 # 不实例化 DataListPanel，直接锁 CompiledQuery/DataQuery 行为。
-add_paleo_test(tst_dataquery LIBS paleo_ui)
+add_paleo_test(tst_dataquery LIBS paleo_ui_data)
 
 # 端到端：真实临时工程 + DataListPanel 五视图/分页/选区/漏斗提交面。
 # RUN_SERIAL：含 300+ 资产刷新与 stat 走查断言（tst_assetpaging 同先例）。
-add_paleo_test(tst_dataquery_ui LIBS paleo_ui)
+add_paleo_test(tst_dataquery_ui LIBS paleo_io paleo_services_preview paleo_ui_data paleo_ui_theme paleo_workflow_ops)
 target_link_libraries(tst_dataquery_ui PRIVATE ${CMAKE_DL_LIBS})
 set_tests_properties(tst_dataquery_ui PROPERTIES RUN_SERIAL TRUE)
 

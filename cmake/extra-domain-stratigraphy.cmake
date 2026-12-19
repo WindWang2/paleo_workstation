@@ -484,8 +484,8 @@ add_paleo_test(tst_welllogtext LIBS paleo_io_parse)
 # tst_wellref 已并入 #980 第十二批 tst_domain_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_domain_obj PRIVATE src/domain/welllogfacies.cpp src/domain/wellfaciescontract.cpp src/domain/wellref.cpp
   src/domain/wellfaciesrequest.cpp src/domain/wellfaciesrequest_schema.cpp)
-add_paleo_test(tst_wellfaciesinputplan LIBS paleo_services Paleo::paleo_data_service)
-add_paleo_test(tst_wellfaciesagent LIBS paleo_app Paleo::paleo_data_service)
+add_paleo_test(tst_wellfaciesinputplan LIBS paleo_services)
+add_paleo_test(tst_wellfaciesagent LIBS paleo_app)
 target_sources(paleo_ai_obj PRIVATE src/ai/wellfaciesservice.cpp src/ai/wellfaciesservice_frozen.cpp src/ai/wellfacieskeystore.cpp)
 target_include_directories(paleo_ai_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # P4c：well 源已迁 paleo_services_well
@@ -503,7 +503,7 @@ else()
   message(STATUS "Well facies API key storage uses the private configuration file")
 endif()
 # P3h：ops 源已迁 paleo_workflow_ops
-add_paleo_test(tst_wellfacies LIBS paleo_ui paleo_io Paleo::paleo_data_service)
+add_paleo_test(tst_wellfacies LIBS paleo_ai paleo_domain paleo_io_parse paleo_linkage paleo_services_runtime paleo_services_stratigraphy paleo_store paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_ops paleo_io)
 add_paleo_test(tst_wellfaciesconfig LIBS paleo_ai)  # #133 https 强制/loopback 例外/密钥不落 JSON
 add_paleo_test(tst_wellfacies_remote LIBS paleo_ai)  # 预测专项：远端服务 mock-HTTP 合同边界
 add_paleo_test(tst_wellfaciescontract LIBS paleo_ai)
@@ -550,10 +550,10 @@ target_link_libraries(paleo_algorithms_obj PUBLIC Paleo::paleo_stratigraphy_core
 add_paleo_test(tst_stratigraphy_web_store LIBS paleo_store Qt6::Sql)
 
 add_paleo_test(tst_stratigraphy_web_adapter
-  LIBS paleo_workflow_stratigraphy paleo_algorithms Paleo::paleo_stratigraphy_service Qt6::Core)
+ LIBS paleo_workflow_stratigraphy paleo_algorithms Qt6::Core)
 
 add_paleo_test(tst_stratigraphy_web_workflow
-  LIBS paleo_workflow_stratigraphy paleo_algorithms paleo_services Paleo::paleo_stratigraphy_service Paleo::paleo_data_service Qt6::Sql Qt6::Widgets)
+ LIBS paleo_workflow_stratigraphy paleo_algorithms paleo_services Qt6::Sql Qt6::Widgets)
 
 # ==== merged from cmake/extra-section-horizons.cmake ====
 target_sources(paleo_domain_obj PRIVATE src/domain/wellsection_horizons.cpp)
@@ -562,7 +562,7 @@ target_sources(paleo_domain_obj PRIVATE src/domain/wellsection_horizons.cpp)
 # E8-1：wellsection_horizons → paleo_ui_wellsection（cmake/extra-ui-wellsection.cmake）
 add_paleo_test(tst_dataservice_sectionhorizons LIBS Paleo::paleo_data_service Qt6::Core)
 # paleo_ui_link_reason: 依赖 datapreview/previewsectionpanel 与 wellsectionpanel（仍在裸 paleo_ui）
-add_paleo_test(tst_sectionhorizons LIBS paleo_ui paleo_workflow Paleo::paleo_data_service)
+add_paleo_test(tst_sectionhorizons LIBS paleo_domain paleo_io paleo_services_runtime paleo_services_seismic paleo_services_well paleo_ui_seismic paleo_ui_wellsection paleo_workflow)
 
 # ==== merged from cmake/extra-facies-automapping.cmake ====
 # cmake/extra-facies-automapping.cmake — goal/facies-automapping 挂载点
@@ -582,7 +582,7 @@ target_sources(paleo_algorithms_obj PRIVATE
 
 # tst_faciesmapping_algorithms 已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
 add_paleo_test(tst_faciesmapping_workflow LIBS paleo_workflow)  # 真实栈（tst_factorworkflow 模式）：草稿相图 catalog 版本/SHA/organizer
-add_paleo_test(tst_faciesmapping_attach)  # 伞式（app 面全栈）：#1084 井相柱装配 + #1085 同步/startJob/jobCompleted
+add_paleo_test(tst_faciesmapping_attach LIBS paleo_app paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_mapping paleo_ui_shell paleo_workflow_mapping)  # 伞式（app 面全栈）：#1084 井相柱装配 + #1085 同步/startJob/jobCompleted
 
 # ==== merged from cmake/extra-petrophys.cmake ====
 # wave/petrophysics-logs —— 测井岩石物理计算面（公式核/计算器/LAS 写出/
@@ -599,16 +599,16 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/laswriter.cpp)
 # tst_petrophys（公式/对齐/QC 核）与 tst_curveexpr（表达式引擎）已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
 add_paleo_test(tst_petrophysbatch LIBS paleo_workflow) # 批处理编排（进度/取消/catalog/写队列）
 # tst_petrophysregistration 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
-add_paleo_test(tst_petrophyspanel LIBS paleo_ui)      # 参数面板（意图信号/回填门控，offscreen）
+add_paleo_test(tst_petrophyspanel LIBS paleo_ui_stratigraphy)      # 参数面板（意图信号/回填门控，offscreen）
 add_paleo_test(tst_petrophysperf LIBS paleo_workflow) # 20 井批跑实测档案（BASELINE 行，比率门）
 target_compile_definitions(tst_petrophysperf PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # #276：测井计算装配缝回归（真实 PaleoMainWindow + attachWorkflows +
 # PaleoTaskService——连井面板资产 id ast-N → 井实体 id well-N 映射回填）。
-add_paleo_test(tst_petrophys_assembly LIBS paleo_ui)
+add_paleo_test(tst_petrophys_assembly LIBS paleo_io paleo_linkage paleo_services_preview paleo_services_runtime paleo_services_well paleo_store paleo_ui_shell paleo_ui_stratigraphy)
 # #277：预测运行装配缝回归（真实 PaleoMainWindow + attachWorkflows +
 # PaleoTaskService——prepare/compute/publish 三段式线程纪律）。
-add_paleo_test(tst_predict_assembly LIBS paleo_ui Paleo::paleo_data_service)
+add_paleo_test(tst_predict_assembly LIBS paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_services_stratigraphy paleo_store paleo_ui_data paleo_ui_shell paleo_workflow_mapping)
 
 # ==== merged from cmake/extra-section-split.cmake ====
 # 方向 65（seismicsection 家族拆分）——新 TU 挂载点
@@ -633,9 +633,9 @@ target_sources(paleo_algorithms_obj PRIVATE src/algorithms/inversion/volumestrea
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_timedepth.cpp)
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_sections.cpp)
 add_paleo_test(tst_sections_alignment LIBS paleo_ui_seismic)
-add_paleo_test(tst_timedepthalignment LIBS paleo_ui_seismic Paleo::paleo_data_service)
+add_paleo_test(tst_timedepthalignment LIBS paleo_ui_seismic)
 # C3 第二撮：Theme 经 seismic PUBLIC；canvas 在 paleo_ui_seismic
-add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow Paleo::paleo_data_service)
+add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow)
 
 # ==== merged from cmake/extra-time-depth.cmake ====
 # goal/time-depth-velocity：时深转换与速度建模（algorithms 核 / workflow 执行器 / 测试）
@@ -697,7 +697,7 @@ add_paleo_test_batch(tst_geometry_workflow_batch
     tests/workflow/tst_welllog_multiformat.cpp
     tests/workflow/tst_sectiontrajectory.cpp
     tests/workflow/tst_faultsurfaceworkflow.cpp)
-add_paleo_test(tst_welllog_ui LIBS paleo_ui)
+add_paleo_test(tst_welllog_ui LIBS paleo_io paleo_services_preview paleo_services_projectdata paleo_store paleo_ui_data paleo_workflow_ops)
 # 方向44：混格式并集 + 深度基准对齐（Oracle 2/5）
 
 # ==== merged from cmake/extra-well-trajectory.cmake ====
@@ -720,22 +720,22 @@ add_paleo_test(tst_deviation_realarea LIBS paleo_workflow) # 真工区回退面�
 # D5 多井对比 / D6 深度变换 / D7 打磨可达性 / D8 测试与文档。
 
 # ---- D8.x 测试注册 ----
-add_paleo_test(tst_wellcomposite_framework LIBS paleo_ui)
-add_paleo_test(tst_wellcomposite_depth LIBS paleo_ui)
-add_paleo_test(tst_wellcomposite_editing LIBS paleo_ui paleo_io)
-add_paleo_test(tst_wellcomposite_visual LIBS paleo_ui)
+add_paleo_test(tst_wellcomposite_framework LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
+add_paleo_test(tst_wellcomposite_depth LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
+add_paleo_test(tst_wellcomposite_editing LIBS paleo_domain paleo_io_parse paleo_qgis_map paleo_ui_wellcomposite paleo_io)
+add_paleo_test(tst_wellcomposite_visual LIBS paleo_domain paleo_qgis_map paleo_ui_patterns paleo_ui_theme paleo_ui_wellcomposite)
 target_compile_definitions(tst_wellcomposite_visual PRIVATE
   PATTERNS_JSON_PATH="${CMAKE_SOURCE_DIR}/src/ui/wellcomposite/resources/faciespatterns.json"
   WELLGOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden/wellcomposite")
-add_paleo_test(tst_wellcomposite_multiwell LIBS paleo_ui)
-add_paleo_test(tst_wellcomposite_perf LIBS paleo_ui)
-add_paleo_test(tst_wellcomposite_a11y LIBS paleo_ui)
-add_paleo_test(tst_welllog_defaultview LIBS paleo_ui)
+add_paleo_test(tst_wellcomposite_multiwell LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
+add_paleo_test(tst_wellcomposite_perf LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
+add_paleo_test(tst_wellcomposite_a11y LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
+add_paleo_test(tst_welllog_defaultview LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
 
 # ==== merged from cmake/extra-welltops.cmake ====
 # 方向 32：井分层编辑与质量管理（well-tops-editor）
 add_paleo_test(tst_welltopsedit LIBS paleo_workflow)
-add_paleo_test(tst_welltopseditor_ui LIBS paleo_ui)
+add_paleo_test(tst_welltopseditor_ui LIBS paleo_domain paleo_io_parse paleo_store paleo_ui_wellcomposite)
 
 # ==== merged from cmake/extra-wellsection.cmake ====
 # goal/wellsection — 连井剖面（well correlation）：domain 数据核 + workflow
@@ -764,7 +764,6 @@ target_link_libraries(paleo_store_obj PUBLIC paleo_domain)
 # 在 paleo_qgis，经 paleo_linkage/paleo_workflow PUBLIC 传递进入链接闭包。故改链子库。
 
 add_paleo_test(tst_wellsection_workflow LIBS paleo_workflow paleo_store)
-target_link_libraries(tst_wellsection_workflow PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_wellsection_ui LIBS paleo_ui_wellsection)
 
 # 方向 79：图片道深化——LOD 装载/缓存键代际失效/放大全载/锚双击 + 面板 CRUD。
@@ -795,18 +794,18 @@ target_sources(paleo_ai_obj PRIVATE src/ai/chat/petrophystools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/petrophysatomwiring.cpp)
 
 # 合同/解码/单位/冻结计划往返/工具 schema 投影一致性（纯值，无模型 I/O、无 QGIS 运行时）。
-add_paleo_test(tst_j1_petrophys_contract LIBS paleo_ai Paleo::paleo_data_service)
+add_paleo_test(tst_j1_petrophys_contract LIBS paleo_ai)
 # SDK 有界读窗 + 轴对齐 + 冻结快照 + LAS/QC 写出反读：真实 DataService 模型目录
 #（documentsourcefixture 的会话/目录夹具需 workflow/store 面，同 tst_wellbore_curve_window）。
 add_paleo_test(tst_j1_petrophys_inputs LIBS paleo_workflow paleo_services paleo_store paleo_algorithms
-  Paleo::paleo_data_service Qt6::Sql)
+ Qt6::Sql)
 # 生产链端到端：真实工具解码 → 宿主适配器 → 持久 prepare/compute/publish/重放/恢复
 #（走生产 bindChatToolRunner 装配，与产品同源）。
-add_paleo_test(tst_j1_petrophys_operations LIBS paleo_app paleo_ai Paleo::paleo_data_service)
+add_paleo_test(tst_j1_petrophys_operations LIBS paleo_app paleo_ai)
 # 成果 typed 读取：认证分页 + 有界行页 + 错误端口/伪路径/损坏成果的拒绝。
-add_paleo_test(tst_j1_petrophys_result_read LIBS paleo_app paleo_ai Paleo::paleo_data_service)
+add_paleo_test(tst_j1_petrophys_result_read LIBS paleo_app paleo_ai)
 # 真实 Pi 进程完整回合：受控模型端点 → 生产工具列表/Controller/Runner/Host → 实际服务。
-add_paleo_test(tst_j1_petrophys_pi LIBS paleo_app paleo_ai Paleo::paleo_data_service)
+add_paleo_test(tst_j1_petrophys_pi LIBS paleo_app paleo_ai)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   # 与 tst_piprocess_native 同一显式验收运行时（否则用随构建交付的 bundledRuntime）。
   set_property(TEST tst_j1_petrophys_pi APPEND PROPERTY ENVIRONMENT
@@ -846,23 +845,21 @@ target_sources(paleo_app_obj PRIVATE
 add_paleo_test(tst_k2_well_display_contract LIBS paleo_workflow paleo_ai paleo_store)
 # 面板临时覆盖层：真实 WellCompositePanel/Canvas（offscreen）——应用/回读、持久
 # 基底投影（会话道配置/道宽集/sidecar/析构保存）、用户按值接管、清除、只读 sidecar。
-add_paleo_test(tst_k2_well_display_panel LIBS paleo_ui)
+add_paleo_test(tst_k2_well_display_panel LIBS paleo_qgis_map paleo_ui_wellcomposite)
 # 受管 LAS 文件预览路径端到端：真实 DataPreviewTabs + 主干导入的 A1.Las + 生产适配器
 # 与编排器（open/get/轨道/曲线/测深/stale token/用户接管/清除/关闭重开/只读 SHA/
 # 未保存编辑/非 MD/截断/兄弟来源/异步截止与关闭收口）。
-add_paleo_test(tst_k2_well_display_views LIBS paleo_workflow paleo_qgis paleo_ai paleo_ui)
+add_paleo_test(tst_k2_well_display_views LIBS paleo_workflow paleo_qgis paleo_ai paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_wellcomposite paleo_workflow_capability)
 target_compile_definitions(tst_k2_well_display_views PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # current RAW 的 Data_service 模型预览支路 + 生产 runner/Host 装配：LAS → Data_service →
 # registerAreaWells/Sources，经 installAgentWellDisplayAccess/bindChatToolRunner/
 # CapabilityHost 走 startNext 全链（readiness、只读工程的 Presentation 门、坏 sidecar
 # 只读策略、持久基底）。
-add_paleo_test(tst_k2_well_display_model LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_ui
-  Paleo::paleo_data_service)
+add_paleo_test(tst_k2_well_display_model LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_shell paleo_ui_wellcomposite paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project)
 # 真实 Pi 进程完整回合：随构建交付的锁定 Pi/Node 运行时 + 回环受控模型端点 →
 # 生产工具列表/Controller/Runner/Host → 真实原生井曲线视图。
-add_paleo_test(tst_k2_well_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_ui
-  Paleo::paleo_data_service)
+add_paleo_test(tst_k2_well_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_piagent paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_wellcomposite paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project)
 foreach(k2_target tst_k2_well_display_model tst_k2_well_display_pi)
   target_compile_definitions(${k2_target} PRIVATE
     PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -889,10 +886,9 @@ target_sources(paleo_app_obj PRIVATE
   src/app/agentwellsectiondisplaywiring.cpp)
 
 add_paleo_test(tst_m2_wellsection_display_contract LIBS paleo_workflow paleo_ai paleo_store)
-add_paleo_test(tst_m2_wellsection_display_native LIBS paleo_workflow paleo_ai paleo_ui)
-add_paleo_test(tst_m2_wellsection_display_lifecycle LIBS paleo_workflow paleo_ai paleo_ui paleo_store)
-add_paleo_test(tst_m2_wellsection_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_ui
-  Paleo::paleo_data_service)
+add_paleo_test(tst_m2_wellsection_display_native LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_services_toolresults paleo_ui_wellsection paleo_workflow_capability paleo_workflow_results)
+add_paleo_test(tst_m2_wellsection_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_store paleo_ui_common paleo_ui_wellsection paleo_workflow_capability)
+add_paleo_test(tst_m2_wellsection_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_piagent paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project)
 target_compile_definitions(tst_m2_wellsection_display_pi PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)

@@ -2,6 +2,7 @@
 #pragma once
 #include "domain/paleoexport.h"
 
+#include "domain/result.h"
 #include "domain/seismic/seismicsectionobject.h"
 #include "domain/result.h"
 #include <QObject>

@@ -74,6 +74,7 @@ BLOCKED_PATHS = {
 
 PROGRAM_FILES = (
     "paleo.exe", "paleo_selfcheck.exe", "paleo_data_snapshot_worker.exe",
+    "bin/paleo.exe", "bin/paleo_selfcheck.exe", "bin/paleo_data_snapshot_worker.exe",
     "bin/paleo", "bin/paleo_selfcheck", "bin/paleo_data_snapshot_worker",
 )
 
@@ -275,6 +276,7 @@ def conditional_missing(base: Path, *, appimage=False) -> list[str]:
         missing.extend(missing_exact(base, OFFICE_REQUIRED))
 
     freexl_present = ((base / "paleo_freexl.dll").exists()
+                      or (base / "bin/paleo_freexl.dll").exists()
                       or (base / "bin/libpaleo_freexl.so").exists())
     if freexl_present:
         missing.extend(missing_exact(base, FREEXL_NOTICE_FILES))
@@ -283,6 +285,8 @@ def conditional_missing(base: Path, *, appimage=False) -> list[str]:
             missing.append("share/paleo/licenses/freexl/COPYING")
 
     onnx_present = (any_file(base, "onnxruntime*.dll")
+                    or any_file(base, "bin/onnxruntime*.dll")
+                    or any_file(base, "plugins/*paleo_plugin_onnx.*")
                     or any_file(base, "lib/libonnxruntime*.so*")
                     or any_file(base, "lib64/libonnxruntime*.so*"))
     if onnx_present:
@@ -301,7 +305,7 @@ def conditional_missing(base: Path, *, appimage=False) -> list[str]:
                 if not (generation / relative).is_file():
                     missing.append((generation / relative).relative_to(base).as_posix())
 
-    windows_payload = any_file(base, "*.exe") or any_file(base, "Qt6Core*.dll")
+    windows_payload = any_file(base, "*.exe") or any_file(base, "bin/*.exe") or any_file(base, "Qt6Core*.dll")
     if windows_payload:
         missing.extend(missing_exact(base, (
             "share/paleo/licenses/osgeo4w/index.json",
@@ -351,7 +355,7 @@ def check_release_licenses(package, allow_unlicensed=False):
     program = has_program(base)
     office_required = (program or (base / "office-editor").exists()
                        or (base / "libexec/office-editor").exists())
-    windows_payload = any_file(base, "*.exe") or any_file(base, "Qt6Core*.dll")
+    windows_payload = any_file(base, "*.exe") or any_file(base, "bin/*.exe") or any_file(base, "Qt6Core*.dll")
     validate_evidence_corpora(
         base,
         office_required=office_required,

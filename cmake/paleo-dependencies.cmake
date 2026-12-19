@@ -158,9 +158,15 @@ set_target_properties(paleo_saribbon PROPERTIES
   ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
 )
 if(NOT WIN32)
+  set(_paleo_saribbon_install_rpath
+    "$ORIGIN"
+    "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
+    "$ORIGIN/../lib")
+  list(REMOVE_DUPLICATES _paleo_saribbon_install_rpath)
   set_target_properties(paleo_saribbon PROPERTIES
     BUILD_RPATH "$ORIGIN"
-    INSTALL_RPATH "$ORIGIN"
+    INSTALL_RPATH "${_paleo_saribbon_install_rpath}"
+    INSTALL_RPATH_USE_LINK_PATH FALSE
   )
 endif()
 install(TARGETS paleo_saribbon

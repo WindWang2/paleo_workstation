@@ -20,7 +20,7 @@ private slots:
 
     metadata::SeismicSectionObjectStore store(dbPath, nullptr);
     const auto opened = store.open();
-    QVERIFY2(opened, qPrintable(opened.message()));
+    QVERIFY2(opened.hasValue(), qPrintable(opened.message()));
 
     SeismicSectionObjectController ctl;
     ctl.setStore(&store);
@@ -33,9 +33,9 @@ private slots:
     sec.planar.polyline = {{1000.0, 2000.0}, {2000.0, 2000.0}};
     sec.planar.recomputeMetrics();
 
-    const auto createdSection = ctl.createSection(sec);
-    QVERIFY2(createdSection, qPrintable(createdSection.message()));
-    const QString secId = createdSection.value();
+    const auto secRes = ctl.createSection(sec);
+    QVERIFY2(secRes.hasValue(), qPrintable(secRes.message()));
+    const QString secId = secRes.value();
     QCOMPARE(ctl.activeSectionId(), secId);
 
     // 地层属性 CRUD
@@ -46,8 +46,8 @@ private slots:
     st.lithology = QStringLiteral("砂岩");
     st.facies = QStringLiteral("河道砂");
     st.avgTwtMs = 1100.0;
-    const auto addedStratum = ctl.upsertStratum(secId, st);
-    QVERIFY2(addedStratum, qPrintable(addedStratum.message()));
+    const auto stRes = ctl.upsertStratum(secId, st);
+    QVERIFY2(stRes.hasValue(), qPrintable(stRes.message()));
     QCOMPARE(ctl.activeSection()->strata.size(), 1);
 
     // 点位标注：只给 traceFrac，控制器自动补齐 mapX / mapY / distanceM
@@ -56,9 +56,9 @@ private slots:
     mk.category = QStringLiteral("亮点");
     mk.traceFrac = 0.25;
     mk.twtMs = 1180.0;
-    const auto addedMarker = ctl.addMarker(secId, mk);
-    QVERIFY2(addedMarker, qPrintable(addedMarker.message()));
-    const QString mkId = addedMarker.value();
+    const auto mkRes = ctl.addMarker(secId, mk);
+    QVERIFY2(mkRes.hasValue(), qPrintable(mkRes.message()));
+    const QString mkId = mkRes.value();
     const auto *savedMk = ctl.activeSection()->findMarker(mkId);
     QVERIFY(savedMk != nullptr);
     QVERIFY(std::abs(savedMk->mapX - 1250.0) < 1e-6);
@@ -92,7 +92,7 @@ private slots:
     SeismicSectionObjectController ctl2;
     ctl2.setStore(&store);
     const auto loaded = ctl2.loadFromStore();
-    QVERIFY2(loaded, qPrintable(loaded.message()));
+    QVERIFY2(loaded.hasValue(), qPrintable(loaded.message()));
     QCOMPARE(ctl2.collection().sections.size(), 1);
     QCOMPARE(ctl2.collection().sections.first().strata.size(), 1);
     QCOMPARE(ctl2.collection().sections.first().markers.size(), 1);

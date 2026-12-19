@@ -46,6 +46,8 @@
 
 2026-12-18（#973 shell-preview 批）：`PaleoMainWindow` 删除按 `importSvc` 兜底自建 `PreviewDocService` 的路径，只接受组装根/测试夹具共享实例；缺注入保持空并走消费点既有降级/显式失败。基线 1 → 0 条。
 
+2026-12-18（#973 wellcomposite-wiring 批）：`WellCompositePanel` 删除进程级静态 selection/factory 注入；生产预览面板改由 `DataPreviewTabs` 的窄 configurator 回调按实例接线，未显式注入的对比预览明确保持未接入。进程级 provider 剩余 `WellCompositeDerivedSink` 与主窗 selector 直查留待下一批。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

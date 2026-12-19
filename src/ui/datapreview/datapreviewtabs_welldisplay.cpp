@@ -106,6 +106,7 @@ WellComposite::WellCompositePanel *DataPreviewTabs::newWellDisplayPanel(
   auto *panel = new WellComposite::WellCompositePanel(
       host, WellComposite::WellCompositePanel::PredictionScope::WholeWellPreview);
   panel->setObjectName(QStringLiteral("wellCompositePanel"));
+  configureWellCompositePanel(panel);
   if (m_wellDisplayOpenDepth > 0 && assetId == m_wellDisplayOpenTarget)
     panel->setAgentSidecarPolicy(WellComposite::WellCompositePanel::AgentSidecarPolicy::ReadOnlyReport);
   registerWellDisplayPanel(panel, assetId, versionId, wells.value(0).first,

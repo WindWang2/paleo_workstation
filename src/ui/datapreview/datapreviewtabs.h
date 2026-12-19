@@ -65,6 +65,10 @@ class DataPreviewTabs : public QWidget
     // setDocService 挂壳共享的门面实例（壳持有一个 PreviewDocService，页属性
     // 与本组件共用同一份读者缓存/SHA 已验集）；视图不再自建业务门面。
     void setDocService(PreviewDocService *doc);
+    // #973：预览内单井面板的业务接线由组装根配置；视图只持有窄回调，
+    // 不再经 WellCompositePanel 进程级静态 provider/factory 隐式取服务。
+    void setWellCompositePanelConfigurator(
+        const std::function<void(WellComposite::WellCompositePanel *)> &configurator);
     void setProject(QgsProject *project);
     void setDetailsHost(QWidget *host);
 
@@ -361,6 +365,7 @@ class DataPreviewTabs : public QWidget
                                   const QString &wellId) const;
 
     // ---- K2 typed 曲线视图内部（datapreviewtabs_welldisplay.cpp）----
+    void configureWellCompositePanel(WellComposite::WellCompositePanel *panel) const;
     WellComposite::WellCompositePanel *newWellDisplayPanel(
         QWidget *host, const QString &assetId, const QString &versionId,
         const QVector<QPair<QString, QString>> &wells);
@@ -392,6 +397,7 @@ class DataPreviewTabs : public QWidget
 
   // 视图侧持有的数据门面：一切解析/解码/SHA/PDF 编排都经它（W1 下沉）。
   PreviewDocService *m_doc = nullptr;             // 挂接的门面（非持有）
+  std::function<void(WellComposite::WellCompositePanel *)> m_wellCompositePanelConfigurator;
   PaleoTaskService *m_taskSvc = nullptr; // 仅记忆接线顺序，真用走 m_doc
   QPointer<QgsProject> m_project;
   // 「过时」徽标刷新接线（B 包 staleness-lite）：当前服务 catalog 的

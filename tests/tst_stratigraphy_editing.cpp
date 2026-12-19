@@ -9,6 +9,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLabel>
+#include <QToolButton>
 #include <QTableWidget>
 #include <QScopeGuard>
 #include "../src/ui/pages/stratigraphysectionview.h"
@@ -144,12 +145,14 @@ private slots:
  }
  void comparisonChromeReservesSpaceForTracks() {
   Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));
-  int factories=0;WellComposite::WellCompositePanel::setFaciesWorkflowFactory([&](QObject*)->WellFaciesWorkflow*{++factories;return nullptr;});
-  auto reset=qScopeGuard([]{WellComposite::WellCompositePanel::setFaciesWorkflowFactory({});});
   StratigraphyWorkflow wf(nullptr);wf.setProject(fixture.directory.path(),false);
   StratigraphyPage page(&wf);page.resize(1800,1100);page.show();QTest::qWait(60);
   auto* section=page.findChild<StratigraphySectionView*>("stratigraphySection");QVERIFY(section);QCOMPARE(section->wellCount(),2);
-  QCOMPARE(factories,0); // Comparison must not fetch models or subscribe to prediction availability.
+  // #973：不再有进程级 facies factory；对比预览未显式注入时必须明确未接入，
+  // 因此不会隐式拉模型或订阅预测可用性。
+  WellComposite::WellCompositePanel comparison(nullptr, WellComposite::WellCompositePanel::PredictionScope::Comparison);
+  QVERIFY(comparison.findChild<QToolButton*>("btnPredictFacies"));
+  QVERIFY(!comparison.hasFaciesWorkflow());
   QCOMPARE(section->themeId(),QStringLiteral("colored"));
   const auto tpl=section->sectionTemplate();
   QCOMPARE(tpl.topFilter,wellsection::TopFilter::All);

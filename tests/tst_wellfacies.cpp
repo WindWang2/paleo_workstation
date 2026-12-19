@@ -992,9 +992,8 @@ private slots:
     paleo::strat::UnitSelection missing;missing.schemeId="absent";missing.revision="absent";
     missing.intervalId="missing-parent";missing.aggregate=true;missing.displayName="T30–T32";
     context.setActiveUnit(missing);
-    WellCompositePanel::setSelectionContextProvider(&context);
     WellCompositePanel panel(nullptr,WellCompositePanel::PredictionScope::WholeWellPreview);
-    WellCompositePanel::setSelectionContextProvider(nullptr);
+    panel.bindSelectionContext(&context); // 整井预览必须明确忽略分析层段上下文。
     auto *workflow=new WellFaciesWorkflow(&panel);panel.bindFaciesWorkflow(workflow);
     Server server;auto small=model();small.window=16;server.models={small};
     QSignalSpy results(workflow,&WellFaciesWorkflow::resultReady);

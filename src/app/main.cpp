@@ -373,22 +373,22 @@ int main(int argc, char *argv[])
   PaleoMainWindow window(ctx.canvasCtl(), ctx.projectSvc(), ctx.layerSvc(),
                          ctx.toolSvc(), ctx.selection(), ctx.stratigraphyWf());
   window.setLayerProfileService(ctx.layerProfileSvc()); startup->setStage(QObject::tr("正在加载工作区工具…"));
-  WellComposite::WellCompositePanel::setSelectionContextProvider(ctx.selection());
-  WellComposite::WellCompositePanel::setFaciesWorkflowFactory(
-      [&ctx, &window](QObject *parent) {
-        auto *wf = new WellFaciesWorkflow(parent);
-        if (ctx.importSvc()) wf->setCatalog(ctx.importSvc()->catalog());
-        wf->setLayerService(ctx.layerSvc());
-        wf->setTaskService(ctx.taskSvc());
-        QObject::connect(wf, &WellFaciesWorkflow::attributeTableRequested,
-                         &window, &PaleoMainWindow::showAttributeTable);
-        QObject::connect(wf, &WellFaciesWorkflow::factorMaintenanceRequested, &window, [&ctx, wf] {
-          QString error;
-          if (!ctx.constraintWf()->maintainWellFactors(ctx.selection()->activeHorizon(), &error))
-            wf->reportFactorMaintenanceFailure(error);
-        });
-        return wf;
-      });
+  window.setWellCompositePanelConfigurator([&ctx, &window](WellComposite::WellCompositePanel *panel) {
+    if (!panel || panel->property("comparisonPreview").toBool())
+      return;
+    panel->bindSelectionContext(ctx.selection());
+    auto *wf = new WellFaciesWorkflow(panel);
+    if (ctx.importSvc()) wf->setCatalog(ctx.importSvc()->catalog());
+    wf->setLayerService(ctx.layerSvc()); wf->setTaskService(ctx.taskSvc());
+    QObject::connect(wf, &WellFaciesWorkflow::attributeTableRequested,
+                     &window, &PaleoMainWindow::showAttributeTable);
+    QObject::connect(wf, &WellFaciesWorkflow::factorMaintenanceRequested, &window, [&ctx, wf] {
+      QString error;
+      if (!ctx.constraintWf()->maintainWellFactors(ctx.selection()->activeHorizon(), &error))
+        wf->reportFactorMaintenanceFailure(error);
+    });
+    panel->bindFaciesWorkflow(wf);
+  });
   QObject::connect(&ctx, &AppContext::projectReadOnlyChanged,
                    &window, &PaleoMainWindow::setProjectReadOnly);
   QObject::connect(&ctx, &AppContext::analysisResultsReady, &window, [&window] {

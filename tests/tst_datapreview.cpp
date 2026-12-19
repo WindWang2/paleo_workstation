@@ -19,6 +19,7 @@
 #include "../src/qgis/qgisruntime.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/synctaskexecutor.h"
+#include "../src/workflow/wellfaciesworkflow.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/datapreview/previewsectionpanel.h"
 #include "../src/ui/paleotheme.h"
@@ -104,6 +105,7 @@ private slots:
   void coordinateStatusMappingIsChinese();
   void unresolvedMultiWellTabShowsDeadEnd();
   void lasPreviewHasNoSingleCurveView();
+  void wellCompositePanelConfiguratorWiresPreviewPanels();
   void surveyAreaOpensQgisCanvasAndEmitsShowOnMain();
   void surveyWellPointsNavigateAndDraggingDoesNot();
 
@@ -1510,6 +1512,30 @@ void TestDataPreview::lasPreviewHasNoSingleCurveView()
     QVERIFY2(!page->findChild<QWidget *>(QString::fromLatin1(name)), name);
   for (const QToolButton *button : page->findChildren<QToolButton *>())
     QVERIFY2(button->text() != QStringLiteral("单道叠合检视"), "单道叠合检视入口应已删除");
+}
+
+void TestDataPreview::wellCompositePanelConfiguratorWiresPreviewPanels()
+{
+  QTemporaryDir tmp;
+  auto st = makeStack(tmp.filePath(QStringLiteral("proj")));
+  QVERIFY(st != nullptr);
+  const Imported ids = importAll(*st, tmp);
+  QVERIFY(!ids.las.isEmpty());
+
+  int calls = 0;
+  st->preview->setWellCompositePanelConfigurator([&calls](WellComposite::WellCompositePanel *panel) {
+    ++calls;
+    panel->bindFaciesWorkflow(new WellFaciesWorkflow(panel));
+  });
+  st->preview->openAsset(ids.las);
+  auto *tabs = st->preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs"));
+  QVERIFY(tabs);
+  QWidget *page = tabs->widget(tabs->currentIndex());
+  QVERIFY(page);
+  auto *panel = page->findChild<WellComposite::WellCompositePanel *>(QStringLiteral("wellCompositePanel"));
+  QVERIFY(panel);
+  QCOMPARE(calls, 1);
+  QVERIFY(panel->hasFaciesWorkflow());
 }
 
 void TestDataPreview::surveyAreaOpensQgisCanvasAndEmitsShowOnMain()

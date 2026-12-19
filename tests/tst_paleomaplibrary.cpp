@@ -37,6 +37,7 @@
 #include <ogr_srs_api.h>
 #include <qgsvectorlayer.h>
 #include <qgsmapcanvas.h>
+#include "../src/metadata/localgridcrs.h"
 #include <qgsmaprenderersequentialjob.h>
 #include <qgsproject.h>
 #include <qgslayertree.h>
@@ -969,6 +970,26 @@ private slots:
     QCOMPARE(wells->featureCount(), 36); // 隐藏期间地图层不动。
     page.show();
     QTRY_COMPARE(wells->featureCount(), 37); // 重新显示补刷。
+  }
+  void dashboardSurveyMapUsesLocalGridCrsNotUtm() {
+    // #1391：surfaceX/Y 是局部测网米（无基准工程坐标）——层与画布钉死
+    // datum-free 局部网格 CRS，不得冒名 EPSG:32650（比例尺/指北针按画布显示）。
+    Fixture f; QVERIFY(f.init()); auto *cat = f.importer.catalog();
+    CatalogEntity well; well.id = "crs-well"; well.entityType = "well"; well.name = "CW";
+    well.hasSurface = true; well.surfaceX = 1234; well.surfaceY = 5678; QVERIFY(cat->addEntity(well));
+    ProjectStatisticsPage page(cat); page.resize(700, 900); page.show();
+    QTRY_VERIFY(page.findChild<QgsVectorLayer *>("dashboardWellsLayer"));
+    auto *wells = page.findChild<QgsVectorLayer *>("dashboardWellsLayer");
+    auto *canvas = page.findChild<QgsMapCanvas *>("dashboardSurveyMapCanvas");
+    QVERIFY(canvas);
+    const QgsCoordinateReferenceSystem local =
+        QgsCoordinateReferenceSystem::fromWkt(paleo::metadata::localGridCrsWkt());
+    QVERIFY(local.isValid());
+    QVERIFY2(!canvas->mapSettings().destinationCrs().authid().contains(QStringLiteral("32650")),
+             "画布不得冒名 EPSG:32650");
+    QCOMPARE(canvas->mapSettings().destinationCrs().toWkt(Qgis::CrsWktVariant::Wkt2_2019),
+             local.toWkt(Qgis::CrsWktVariant::Wkt2_2019));
+    QVERIFY(!wells->crs().authid().contains(QStringLiteral("32650")));
   }
   void statisticsCountRegisteredWorkAndUnionOverlappingSurveyAreas() {
     Fixture f; QVERIFY(f.init()); auto *cat = f.importer.catalog();

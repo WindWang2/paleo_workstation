@@ -68919,4 +68919,39 @@ net_gross=0.62</translation></message>
         <translation>顶底界线控制</translation>
     </message>
 </context>
+<context>
+    <name>ShellPolishSPre</name>
+    <message>
+        <source>井与地震资产概览</source>
+        <translation>井与地震资产概览</translation>
+    </message>
+    <message>
+        <source>井集合与地震测区</source>
+        <translation>井集合与地震测区</translation>
+    </message>
+    <message>
+        <source>各层段预测与编图状态</source>
+        <translation>各层段预测与编图状态</translation>
+    </message>
+    <message>
+        <source>实体与关系网络</source>
+        <translation>实体与关系网络</translation>
+    </message>
+    <message>
+        <source>工区概览</source>
+        <translation>工区概览</translation>
+    </message>
+    <message>
+        <source>工区统计卡片</source>
+        <translation>工区统计卡片</translation>
+    </message>
+    <message>
+        <source>当前选中实体关联</source>
+        <translation>当前选中实体关联</translation>
+    </message>
+    <message>
+        <source>节点详情与追溯</source>
+        <translation>节点详情与追溯</translation>
+    </message>
+</context>
 </TS>

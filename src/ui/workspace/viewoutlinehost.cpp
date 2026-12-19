@@ -23,10 +23,11 @@ QTreeWidgetItem *addGroup(QTreeWidget *tree, const QString &title, const char *i
 }
 
 QTreeWidgetItem *addChild(QTreeWidgetItem *parent, const QString &title,
-                          const char *iconName, bool checked = true) {
+                          const char *iconName) {
   auto *item = new QTreeWidgetItem(parent, QStringList{title});
   item->setIcon(0, PaleoIcons::qgisTheme(QLatin1String(iconName)));
-  item->setCheckState(0, checked ? Qt::Checked : Qt::Unchecked);
+  item->setFlags(item->flags() & ~(Qt::ItemIsEditable | Qt::ItemIsUserCheckable));
+  PaleoTheme::setItemTextColor(item, 0, PaleoTheme::ItemTextColor::Muted);
   return item;
 }
 
@@ -42,6 +43,8 @@ ViewOutlineHost::ViewOutlineHost(QWidget *layerTreeWidget, QWidget *parent)
 
   m_scopeHeader = new QLabel(tr("内容 · 二维地图"), this);
   m_scopeHeader->setObjectName(QStringLiteral("outlineScopeHeader"));
+  m_scopeHeader->setMinimumHeight(m_scopeHeader->fontMetrics().height() +
+                                  PaleoTheme::tokens().spacingSm);
   PaleoTheme::applyThemedStyleSheet(m_scopeHeader, [] {
     return PaleoTheme::mutedCaptionStyleSheet() +
            PaleoTheme::metricStyleSheet(QStringLiteral(
@@ -173,6 +176,16 @@ void ViewOutlineHost::rebuildOutline(const QString &viewTypeId) {
     addChild(cross, tr("地震交切线"), "mIconLineLayer.svg");
     auto *track = addGroup(m_outlineTree, tr("层位追踪面"), "mIconPolygonLayer.svg");
     addChild(track, tr("闭合层位网格"), "mIconPolygonLayer.svg");
+  } else if (viewTypeId == QLatin1String(ViewTypeIds::kDashboard)) {
+    auto *stats = addGroup(m_outlineTree, tr("工区统计卡片"), "mActionOpenTable.svg");
+    addChild(stats, tr("井与地震资产概览"), "mIconPointLayer.svg");
+    auto *prog = addGroup(m_outlineTree, tr("分层位进度"), "mIconLineLayer.svg");
+    addChild(prog, tr("各层段预测与编图状态"), "mIconPolygonLayer.svg");
+  } else if (viewTypeId == QLatin1String(ViewTypeIds::kDataGraph)) {
+    auto *net = addGroup(m_outlineTree, tr("实体与关系网络"), "mActionShowAllLayers.svg");
+    addChild(net, tr("井集合与地震测区"), "mIconPointLayer.svg");
+    auto *detail = addGroup(m_outlineTree, tr("节点详情与追溯"), "mActionIdentify.svg");
+    addChild(detail, tr("当前选中实体关联"), "mActionOpenTable.svg");
   } else {
     auto *objs = addGroup(m_outlineTree, tr("当前视图对象"), "mActionOpenTable.svg");
     addChild(objs, tr("主数据项"), "mActionOpenTable.svg");

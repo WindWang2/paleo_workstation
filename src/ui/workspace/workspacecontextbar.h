@@ -52,6 +52,7 @@ private:
   QLabel *m_viewBadge = nullptr;
   QStackedWidget *m_toolsStack = nullptr;
   QPointer<QWidget> m_stratBar;
+  QWidget *m_spacer = nullptr;
   QLabel *m_modePill = nullptr;
   LinkageChannelPill *m_channelPill = nullptr;
   QHash<QString, QPointer<QWidget>> m_cachedTools;

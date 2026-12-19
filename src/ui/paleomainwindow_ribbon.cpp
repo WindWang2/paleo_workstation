@@ -68,6 +68,14 @@ void addOnlineBasemapMenu(QMenu *fileMenu, QgisProjectService *projectService,
     menu->setToolTip(ready ? reason : QObject::tr("请先打开工程并设置地理坐标配准"));
   });
 }
+bool initialCompactRibbon()
+{
+  const QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+  if (s.contains(QStringLiteral("windowDockIntent")) &&
+      s.value(QStringLiteral("ui/layout/schemaVersion"), 0).toInt() < 2)
+    return true;
+  return s.value(QStringLiteral("ui/workspace/compactRibbon"), true).toBool();
+}
 } // namespace
 
 void PaleoMainWindow::buildRibbon()
@@ -258,7 +266,7 @@ void PaleoMainWindow::buildRibbon()
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).setValue(
           QStringLiteral("ui/workspace/compactRibbon"), bar->isMinimumMode());
   });
-  bar->setMinimumMode(QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).value(QStringLiteral("ui/workspace/compactRibbon"), true).toBool());
+  bar->setMinimumMode(initialCompactRibbon());
   syncRibbonMode();
   if (auto *s = paleo::shortcuts::bindShortcut(QStringLiteral("main.workspace.inspector"), this))
     connect(s, &QShortcut::activated, this, [this] { openWorkspaceInspector(); });

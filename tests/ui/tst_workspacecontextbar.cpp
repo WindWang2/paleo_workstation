@@ -210,6 +210,30 @@ private slots:
     QVERIFY(docPrimary.has_value());
     QCOMPARE(docPrimary->viewTypeId, QString::fromLatin1(ViewTypeIds::kOffice));
   }
+
+  void testNonStratContextBarDoesNotStretchPills() {
+    QWidget window;
+    window.resize(1600, 120);
+    auto *layout = new QVBoxLayout(&window);
+    layout->setContentsMargins(0, 0, 0, 0);
+    WorkspaceContextBar bar(&window);
+    layout->addWidget(&bar);
+    auto *stratBar = new QWidget(&window);
+    bar.setStratigraphicBar(stratBar);
+    window.show();
+
+    bar.setLinkageChannel(LinkageChannel::None);
+    bar.setActiveContext(QString::fromLatin1(ViewTypeIds::kDashboard),
+                         QStringLiteral("工区看板"), false, false, nullptr);
+    QCoreApplication::processEvents();
+
+    auto *badge = bar.findChild<QLabel *>(QStringLiteral("workspaceContextViewBadge"));
+    auto *channel = bar.findChild<QWidget *>(QStringLiteral("workspaceContextChannelPill"));
+    QVERIFY(badge && channel);
+    QVERIFY(!badge->isHidden() && !channel->isHidden());
+    QVERIFY2(badge->width() < 260, qPrintable(QStringLiteral("badge stretched to %1px").arg(badge->width())));
+    QVERIFY2(channel->width() < 200, qPrintable(QStringLiteral("channel stretched to %1px").arg(channel->width())));
+  }
 };
 
 QTEST_MAIN(TstWorkspaceContextBar)

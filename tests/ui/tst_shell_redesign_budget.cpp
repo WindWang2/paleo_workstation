@@ -127,6 +127,16 @@ private slots:
     QCOMPARE(stack->currentIndex(), 1);
     QVERIFY(outline->outlineTree()->topLevelItemCount() >= 4);
     QVERIFY(outline->scopeHeaderText().contains(QStringLiteral("三维地震")));
+    auto *firstChild = outline->outlineTree()->topLevelItem(0)->child(0);
+    QVERIFY(firstChild);
+    QVERIFY2(!(firstChild->flags() & Qt::ItemIsUserCheckable),
+             "placeholder outline nodes must not display fake checkboxes");
+
+    outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kDashboard),
+                           QStringLiteral("工区看板"), false);
+    QCOMPARE(stack->currentIndex(), 1);
+    QVERIFY(outline->scopeHeaderText().contains(QStringLiteral("工区看板")));
+    QCOMPARE(outline->outlineTree()->topLevelItem(0)->text(0), QStringLiteral("工区统计卡片"));
 
     outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection),
                            QStringLiteral("地震剖面"), true);
@@ -204,6 +214,30 @@ private slots:
 
     win.showPage(QStringLiteral("compose"));
     QVERIFY(!dataDock->isHidden() && !outlineDock->isHidden());
+  }
+
+  void testPreV3bLayoutSchemaMigration() {
+    QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+    s.setValue(QStringLiteral("windowState"), QByteArrayLiteral("legacy-pre-v3b"));
+    s.setValue(QStringLiteral("windowDockIntent"), QVariantMap{{QStringLiteral("dataListDock"), true}});
+    s.setValue(QStringLiteral("ui/workspace/compactRibbon"), false);
+    s.remove(QStringLiteral("ui/layout/schemaVersion"));
+
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.resize(1440, 900);
+    win.show();
+    win.restoreWindowState();
+
+    QCOMPARE(s.value(QStringLiteral("ui/layout/schemaVersion")).toInt(), 2);
+    QVERIFY(win.ribbonBar()->isMinimumMode());
+    QVERIFY(s.value(QStringLiteral("ui/workspace/compactRibbon")).toBool());
+
+    auto *dataDock = win.findChild<PaleoDockWidget *>(QStringLiteral("dataListDock"));
+    auto *outlineDock = win.findChild<PaleoDockWidget *>(QStringLiteral("layerTreeDock"));
+    QVERIFY(dataDock && outlineDock);
+    QVERIFY(win.tabifiedDockWidgets(dataDock).contains(outlineDock));
   }
 
   void testComposite2x2AndCaptureScreenshots() {

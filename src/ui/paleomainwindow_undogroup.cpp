@@ -18,6 +18,8 @@
 #include "workflow/workspace/workspacesessionservice.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
+#include "catalog/datacatalog_api.h"
+#include "services/previewdoc.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
 #include <QLabel>
@@ -148,10 +150,27 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     viewTypeId = QString::fromLatin1(ViewTypeIds::kFence);
     viewLabel = tr("栅状图");
   } else if (docId.startsWith(QLatin1String("preview:"))) {
-    viewTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
-    viewLabel = tr("数据视图");
-    showStrat = !docId.contains(QLatin1String("dashboard")) && !docId.contains(QLatin1String("graph"));
-    if (!showStrat) defaultChannel = LinkageChannel::None;
+    if (docId == QLatin1String("preview:project_dashboard") || docId.contains(QLatin1String("dashboard"))) {
+      viewTypeId = QString::fromLatin1(ViewTypeIds::kDashboard);
+      viewLabel = tr("工区看板");
+      showStrat = false;
+      defaultChannel = LinkageChannel::None;
+    } else if (docId == QLatin1String("preview:graph") || docId.contains(QLatin1String("graph"))) {
+      viewTypeId = QString::fromLatin1(ViewTypeIds::kDataGraph);
+      viewLabel = tr("资料图谱");
+      showStrat = false;
+      defaultChannel = LinkageChannel::None;
+    } else if (docId.startsWith(QLatin1String("preview:model-well:")) || docId.contains(QLatin1String("well"))) {
+      viewTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
+      viewLabel = tr("单井柱状图");
+      showStrat = true;
+      defaultChannel = LinkageChannel::A;
+    } else {
+      viewTypeId = QString::fromLatin1(ViewTypeIds::kTable);
+      viewLabel = tr("数据视图");
+      showStrat = false;
+      defaultChannel = LinkageChannel::None;
+    }
   } else if (surface == QLatin1String("correlation")) {
     viewTypeId = QString::fromLatin1(ViewTypeIds::kStratigraphyCorr);
     viewLabel = tr("地层对比");
@@ -366,6 +385,11 @@ void PaleoMainWindow::syncInspectorSelection()
   QString wellOrEntity = tgt.entityId;
   if (wellOrEntity.isEmpty() && !m_selection->selectedIds().isEmpty())
     wellOrEntity = m_selection->selectedIds().first();
+  if (!wellOrEntity.isEmpty() && m_previewDoc && m_previewDoc->catalogQuery()) {
+    const QString readable = m_previewDoc->catalogQuery()->entityById(wellOrEntity).name;
+    if (!readable.isEmpty() && readable != wellOrEntity)
+      wellOrEntity = QStringLiteral("%1 (%2)").arg(readable, wellOrEntity);
+  }
   m_inspectorPanel->setGeologicalSelection(
       m_selection->activeHorizon(),
       m_selection->activeUnit().displayName,

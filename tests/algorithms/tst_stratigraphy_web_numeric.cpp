@@ -83,6 +83,8 @@ private slots:
   void findPeaksGolden();
   void pchipGolden();
   void dtwGolden();
+  // #1374：前导/尾随空样钉在端点（不越界读）——与显式端点填充参考逐位一致。
+  void dtwEndGapsPinnedToEndpoints();
   void burgPaceGolden();
   void paceDirectionGolden();
   void robustZScoreGolden();
@@ -146,6 +148,20 @@ void TestStratigraphyWebNumeric::dtwGolden() {
       input.value("bandFraction").toDouble());
   QVERIFY(std::abs(actual - test.value("expected").toObject().value("value").toDouble()) <=
           test.value("tolerance").toDouble());
+}
+
+void TestStratigraphyWebNumeric::dtwEndGapsPinnedToEndpoints() {
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const std::vector<double> base = {1.0, 2.0, 3.0, 2.0, 1.0};
+  const std::vector<double> gappy = {nan, 1.0, 2.0, 3.0, 2.0, 1.0, nan, nan};
+  // 参考：端点值显式填充（fillByIndex 同口径）——填充语义正确则逐位一致。
+  const std::vector<double> pinned = {1.0, 1.0, 2.0, 3.0, 2.0, 1.0, 1.0, 1.0};
+  const double gappySim = paleo::stratigraphy_web::dtwSimilarity(gappy, base, 0.25);
+  const double pinnedSim = paleo::stratigraphy_web::dtwSimilarity(pinned, base, 0.25);
+  QVERIFY(std::isfinite(gappySim));
+  QCOMPARE(gappySim, pinnedSim);
+  // 确定性：同一输入重复计算结果一致（越界读会随栈垃圾漂移）。
+  QCOMPARE(paleo::stratigraphy_web::dtwSimilarity(gappy, base, 0.25), gappySim);
 }
 
 void TestStratigraphyWebNumeric::burgPaceGolden() {

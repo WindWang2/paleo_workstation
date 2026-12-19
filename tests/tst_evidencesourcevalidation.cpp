@@ -134,11 +134,13 @@ private slots:
   void unknownPinnedGeometryIsNotReportedAsDeleted() {
     Fixture f; QVERIFY2(f.init(), qPrintable(f.error)); const auto source = f.source("invalid", "D61"); QVERIFY(!source.isEmpty());
     QVERIFY2(f.link(source), qPrintable(f.error)); auto *v = f.sourceLayer(source); QVERIFY(v);
-    // #822 口径：来源图层缺坐标系回落 EPSG:32650，空间判定可用（不再是 unknown），且不误报删除。
+    // #822 口径（#1392 修正）：来源图层缺坐标系按工程局部测网米回落核查，
+    // 空间判定可用（不再是 unknown）且不误报删除——但核查不改写图层坐标系，
+    // 回落是 datum-free 局部网格而非冒名 EPSG:32650。
     v->setCrs(QgsCoordinateReferenceSystem());
     const auto fallback = f.detail().value("records").toList().first().toMap();
     QCOMPARE(fallback.value("spatial_state").toString(), QString("intersects")); QVERIFY(!fallback.value("source_feature_missing").toBool());
-    QCOMPARE(v->crs().authid(), QString("EPSG:32650"));
+    QVERIFY(!v->crs().isValid());
     // 目标快照侧坐标系不可用（回落只作用于来源图层）：仍判 unknown、不报删除、阻断确认且不改写。
     f.layer()->setCrs(QgsCoordinateReferenceSystem());
     const auto detail = f.detail(); const auto record = detail.value("records").toList().first().toMap();

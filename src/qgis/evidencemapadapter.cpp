@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #include "evidencemapadapter.h"
 #include "mappingfeatureidentity.h"
+#include "../metadata/localgridcrs.h"
 #include <QThread>
 #include <QTimer>
 #include <limits>
@@ -17,11 +18,14 @@
 namespace {
 QgsCoordinateReferenceSystem confirmedCrs()
 {
-  return QgsCoordinateReferenceSystem(QStringLiteral("EPSG:32650"));
+  // #822 回落保留、#1391/#1392 口径修正：缺坐标系的历史数据按工程局部测网米
+  //（datum-free）核查——不冒名 EPSG:32650（UTM 有假东偏/比例歪曲），不编造基准。
+  return QgsCoordinateReferenceSystem::fromWkt(paleo::metadata::localGridCrsWkt());
 }
-void ensureLayerCrs(QgsMapLayer *layer)
+// #1392：有效 CRS 只作本地判读，绝不 setCrs 回写——活动图层坐标系不被核查改写。
+QgsCoordinateReferenceSystem effectiveLayerCrs(const QgsMapLayer *layer)
 {
-  if (layer && !layer->crs().isValid()) layer->setCrs(confirmedCrs());
+  return layer && layer->crs().isValid() ? layer->crs() : confirmedCrs();
 }
 QVariantMap spatialFeature(const QgsFeature &feature, const QgsVectorLayer *layer) {
   QVariantMap attributes;
@@ -216,16 +220,16 @@ bool EvidenceMapAdapter::showFeature(const QString &featureUid, bool locate, QSt
 bool EvidenceMapAdapter::showExtent(bool locate, QString *error) {
   if (QThread::currentThread() != thread()) return false;
   clear();
-  ensureLayerCrs(m_layer);
   if (!m_canvas || !m_layer || !m_layer->isValid() || m_layer->extent().isEmpty())
     return fail(error, tr("当前版本没有可定位的地图范围"));
-  if (!m_layer->crs().isValid() || !m_canvas->mapSettings().destinationCrs().isValid())
+  if (!m_canvas->mapSettings().destinationCrs().isValid())
     return fail(error, tr("当前版本的坐标参考无效"));
   if (locate) {
     auto extent = m_layer->extent();
+    const auto sourceCrs = effectiveLayerCrs(m_layer);
     try {
-      if (m_layer->crs() != m_canvas->mapSettings().destinationCrs()) {
-        QgsCoordinateTransform transform(m_layer->crs(), m_canvas->mapSettings().destinationCrs(),
+      if (sourceCrs != m_canvas->mapSettings().destinationCrs()) {
+        QgsCoordinateTransform transform(sourceCrs, m_canvas->mapSettings().destinationCrs(),
                                          m_canvas->mapSettings().transformContext());
         extent = transform.transformBoundingBox(extent);
       }
@@ -245,16 +249,16 @@ bool EvidenceMapAdapter::showLayer(QgsMapLayer *layer, bool locate, QString *err
   // Raster/source navigation is explicitly extent-level. No pixel/feature
   // identity or scientifically determined area of influence is fabricated.
   bindLayer(nullptr); clear();
-  ensureLayerCrs(layer);
   if (!m_canvas || !layer || !layer->isValid() || layer->extent().isEmpty())
     return fail(error, tr("来源图层暂不可用或没有有效空间范围"));
-  if (!layer->crs().isValid() || !m_canvas->mapSettings().destinationCrs().isValid())
+  if (!m_canvas->mapSettings().destinationCrs().isValid())
     return fail(error, tr("来源图层的坐标参考无效"));
   if (locate) {
     auto extent = layer->extent();
+    const auto sourceCrs = effectiveLayerCrs(layer);
     try {
-      if (layer->crs() != m_canvas->mapSettings().destinationCrs()) {
-        QgsCoordinateTransform transform(layer->crs(), m_canvas->mapSettings().destinationCrs(),
+      if (sourceCrs != m_canvas->mapSettings().destinationCrs()) {
+        QgsCoordinateTransform transform(sourceCrs, m_canvas->mapSettings().destinationCrs(),
                                          m_canvas->mapSettings().transformContext());
         extent = transform.transformBoundingBox(extent);
       }
@@ -341,15 +345,15 @@ QVariantMap EvidenceMapAdapter::spatialCandidates(QgsMapLayer *source, const QVa
   };
   if (QThread::currentThread() != thread() || !source || source->thread() != QThread::currentThread())
     return invalid("unknown", tr("空间查询需要有效的所属线程图层"));
-  ensureLayerCrs(source);
-  if (!source->isValid() || !source->crs().isValid()) return invalid("unknown", tr("来源图层或坐标参考无效"));
+  if (!source->isValid()) return invalid("unknown", tr("来源图层或坐标参考无效"));
+  const auto sourceCrs = effectiveLayerCrs(source);
   const auto targetCrs = QgsCoordinateReferenceSystem::fromWkt(target.value("crs_wkt").toString());
   QgsGeometry geometry; geometry.fromWkb(target.value("wkb").toByteArray());
   if (!targetCrs.isValid() || geometry.isEmpty() || !geometry.isGeosValid())
     return invalid("unknown", tr("目标空间快照缺少有效的几何或坐标参考"));
   try {
-    if (targetCrs != source->crs()) {
-      QgsCoordinateTransform transform(targetCrs, source->crs(), source->transformContext());
+    if (targetCrs != sourceCrs) {
+      QgsCoordinateTransform transform(targetCrs, sourceCrs, source->transformContext());
       if (geometry.transform(transform) != Qgis::GeometryOperationResult::Success)
         return invalid("unknown", tr("目标与来源坐标转换失败"));
     }

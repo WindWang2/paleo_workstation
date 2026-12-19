@@ -70,6 +70,9 @@ private slots:
   // ---- 时窗振幅族：手算值 ---------------------------------------------------
   void windowedRmsHandComputed();
   void windowedNaNPropagation();
+  // #1373：单调队列弹出越过 monoHead 导致越界读——逐窗直算对拍（含 issue
+  // 触发序列 [5,1,4,3,9] 半窗 1 与随机扫描）。
+  void windowedMaxAbsMatchesBruteForce();
 
   // ---- 相干：方向性用例 -----------------------------------------------------
   // 同一波形 9 道 → S=1（任意波形，数学恒等）；边界带 NaN。
@@ -537,6 +540,66 @@ void TestSeismicAttr::allNanTrace()
   QVERIFY(std::fabs(r1.envelope[0] - 2.0) < 1e-6);
   QVERIFY(std::fabs(r1.phaseDeg[0] - 180.0) < 1e-6);
   QVERIFY(std::isnan(r1.freqHz[0]));
+}
+
+void TestSeismicAttr::windowedMaxAbsMatchesBruteForce()
+{
+  auto bruteForce = [](const std::vector<float> &x, int half) {
+    const int n = int(x.size());
+    std::vector<float> out(std::size_t(n), 0.0f);
+    for (int i = 0; i < n; ++i)
+    {
+      const int lo = std::max(0, i - half), hi = std::min(n - 1, i + half);
+      bool missing = false;
+      float best = 0.0f;
+      for (int j = lo; j <= hi; ++j)
+      {
+        if (!std::isfinite(double(x[std::size_t(j)])))
+        {
+          missing = true;
+          break;
+        }
+        best = std::max(best, std::fabs(x[std::size_t(j)]));
+      }
+      out[std::size_t(i)] = missing ? kNan : best;
+    }
+    return out;
+  };
+  auto check = [&](const std::vector<float> &x, int half) {
+    const int n = int(x.size());
+    std::vector<float> got(std::size_t(n), -1.0f);
+    windowedMaxAbs(x.data(), n, half, got.data());
+    const std::vector<float> want = bruteForce(x, half);
+    for (int i = 0; i < n; ++i)
+    {
+      if (std::isnan(want[std::size_t(i)]))
+        QVERIFY2(std::isnan(got[std::size_t(i)]), qPrintable(QStringLiteral("i=%1 half=%2").arg(i).arg(half)));
+      else
+        QVERIFY2(std::fabs(got[std::size_t(i)] - want[std::size_t(i)]) < 1e-6,
+                 qPrintable(QStringLiteral("i=%1 half=%2 got=%3 want=%4").arg(i).arg(half).arg(got[std::size_t(i)]).arg(want[std::size_t(i)])));
+    }
+  };
+  // issue 触发序列：窗口滑过旧样后出现更大振幅
+  check({5.0f, 1.0f, 4.0f, 3.0f, 9.0f}, 1);
+  check({5.0f, 1.0f, 4.0f, 3.0f, 9.0f}, 2);
+  check({9.0f, 1.0f, 1.0f, 1.0f, 8.0f, 1.0f, 7.0f}, 2);
+  check({1.0f}, 0);
+  check({2.0f, kNan, 3.0f, 1.0f, kNan, 5.0f}, 1);
+  // 随机扫描：多长度 × 多半窗 × 含缺失
+  std::mt19937 rng(1373);
+  std::uniform_real_distribution<float> val(-10.0f, 10.0f);
+  for (int n : {2, 5, 17, 64})
+    for (int half : {0, 1, 3, 8})
+    {
+      std::vector<float> x(static_cast<std::size_t>(n));
+      for (auto &v : x)
+      {
+        v = val(rng);
+        if (std::fabs(v) < 0.5f)
+          v = kNan; // 撒缺失样
+      }
+      check(x, half);
+    }
 }
 
 PALEO_QTEST_MAIN(TestSeismicAttr)

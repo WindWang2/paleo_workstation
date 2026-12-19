@@ -256,7 +256,10 @@ void windowedMaxAbs(const float *x, int n, int halfWindow, float *out)
         continue;
       }
       const double a = std::fabs(double(x[j]));
-      while (!mono.empty() && std::fabs(double(x[mono.back()])) <= a)
+      // #1373：弹出不得越过 monoHead——早于队头的已过期下标只是占位，
+      // 若一路 pop 到 vector 空，monoHead 会悬在已擦除区域之外，
+      // 下一次 mono[monoHead] 即越界读（发布构建读到垃圾值）。
+      while (mono.size() > monoHead && std::fabs(double(x[mono.back()])) <= a)
         mono.pop_back();
       mono.push_back(j);
     }

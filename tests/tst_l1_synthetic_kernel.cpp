@@ -114,6 +114,68 @@ private slots:
       QVERIFY( std::abs( ( odd.twtMs[i] - odd.twtMs[i - 1] ) - 2.0 ) < 1e-9 );
   }
 
+  void nullAcSamplesDoNotSpikeReflectivity()
+  {
+    // #1375：声波空样（LAS -999.25 / NaN）不得按阻抗 0 产生 ±1 满幅伪反射——
+    // 缺测界面跳过，真实界面（2000 m → 1560 ms）主峰位置不变。
+    const std::vector<double> depths = { 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000,
+                                         2100, 2200, 2300, 2400, 2500, 2600, 2700, 2800, 2900, 3000 };
+    std::vector<float> ac( depths.size() ), den( depths.size(), 2.40f );
+    for( size_t i = 0; i < depths.size(); ++i )
+      ac[i] = depths[i] < 2000.0 ? 240.0f : 200.0f;
+    ac[5] = -999.25f;                                        // 1500 m LAS 空值
+    ac[15] = std::numeric_limits<float>::quiet_NaN();        // 2500 m NaN
+    const std::vector<double> tdD{ 1000.0, 2000.0, 3000.0 };
+    const std::vector<double> tdT{ 800.0, 1600.0, 2400.0 };
+
+    SyntheticTraceOptions opts;
+    opts.rickerHz = 25.0;
+    opts.strictValidation = false;
+    const auto core = computeSyntheticTraceCore(
+        depths, ac, depths, den, [&]( double d ) { return interpTimeDepthLinear( tdD, tdT, d ); }, opts );
+    QVERIFY2( core.ok, "缺测不应让合成失败" );
+
+    // 1500 m 空样封 2 个界面；2500 m NaN 额外经插值污染 2600 m，共封 3 个界面
+    QCOMPARE( core.diag.skippedInvalidImpedance, 5 );
+    QCOMPARE( core.diag.retainedInterfaces, 1 );
+
+    // 归一化后的主峰必须仍在真实界面 1560 ms，而非空样 1200/2000 ms
+    int peakIdx = -1;
+    float peakAbs = 0.0f;
+    for( int i = 0; i < int( core.amplitude.size() ); ++i )
+    {
+      if( std::abs( core.amplitude[size_t( i )] ) > peakAbs )
+      {
+        peakAbs = std::abs( core.amplitude[size_t( i )] );
+        peakIdx = i;
+      }
+    }
+    QVERIFY( peakIdx >= 0 );
+    QCOMPARE( core.twtMs[size_t( peakIdx )], 1560.0 );
+
+    // 空样附近不得有反射能量峰：1200 ms 与 2000 ms 处振幅应接近零
+    auto ampAt = [&]( double t ) {
+      double best = 0.0;
+      for( size_t i = 0; i < core.twtMs.size(); ++i )
+        if( std::abs( core.twtMs[i] - t ) < 1.5 )
+          best = std::max( best, double( std::abs( core.amplitude[i] ) ) );
+      return best;
+    };
+    QVERIFY( ampAt( 1200.0 ) < 0.05 );
+    QVERIFY( ampAt( 2000.0 ) < 0.05 );
+
+    // 密度缺测同样封界面：干净声波 + 1500 m 密度 NaN（连带污染 1600 m）
+    std::vector<float> acClean( depths.size() ), denHole( depths.size(), 2.40f );
+    for( size_t i = 0; i < depths.size(); ++i )
+      acClean[i] = depths[i] < 2000.0 ? 240.0f : 200.0f;
+    denHole[5] = std::numeric_limits<float>::quiet_NaN();
+    const auto coreDen = computeSyntheticTraceCore(
+        depths, acClean, depths, denHole, [&]( double d ) { return interpTimeDepthLinear( tdD, tdT, d ); }, opts );
+    QVERIFY( coreDen.ok );
+    QCOMPARE( coreDen.diag.skippedInvalidImpedance, 3 );
+    QCOMPARE( coreDen.diag.retainedInterfaces, 1 );
+  }
+
   void strictRejectionsAndBoundaries()
   {
     const std::vector<double> depths{ 1000, 1900, 2000, 3000 };

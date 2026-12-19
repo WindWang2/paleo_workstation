@@ -144,9 +144,9 @@ void wireCanvasSignals(QWidget *dialogParent,
                      for (const auto &s : sec->strata) strata << s.name;
                      SectionPointMarkerEditDialog dlg(seed, strata, dialogParent);
                      if (dlg.exec() != QDialog::Accepted) return;
-                     QString err;
-                     if (ctl->addMarker(sec->id, dlg.result(), &err).isEmpty()) {
-                       PaleoNotify::warning(dialogParent, QObject::tr("添加点位标注失败"), err);
+                     const auto added = ctl->addMarker(sec->id, dlg.result());
+                     if (!added) {
+                       PaleoNotify::warning(dialogParent, QObject::tr("添加点位标注失败"), added.message());
                      } else if (panel) {
                        panel->setPointPickModeActive(false);
                      }
@@ -198,9 +198,9 @@ void wireSeismicSectionObjectDock(
                        SeismicSectionObject seed = buildCapturedSectionObject(secDock);
                        SectionPlanarEditDialog dlg(seed, dialogParent);
                        if (dlg.exec() != QDialog::Accepted) return;
-                       QString err;
-                       if (controller->createSection(dlg.result(), &err).isEmpty()) {
-                         PaleoNotify::warning(dialogParent, QObject::tr("保存剖面对象失败"), err);
+                       const auto created = controller->createSection(dlg.result());
+                       if (!created) {
+                         PaleoNotify::warning(dialogParent, QObject::tr("保存剖面对象失败"), created.message());
                        }
                      });
   }

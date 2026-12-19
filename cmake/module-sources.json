@@ -2867,8 +2867,7 @@
         "paleo_workflow_ops",
         "paleo_workflow_project",
         "paleo_workflow_session",
-        "paleo_workflow_tile",
-        "paleo_workflow_unitonnx"
+        "paleo_workflow_tile"
       ]
     },
     "paleo_workflow_dataops_obj": {

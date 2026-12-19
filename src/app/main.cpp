@@ -511,8 +511,7 @@ int main(int argc, char *argv[])
   installAgentMapDisplay(ctx.aiChat()->toolRunner(), ctx.projectSvc(), ctx.layerSvc(),
                          ctx.canvasCtl(), &ctx);
   // J2：受管地图只读观测与空间证据原子（精确四名）——接入 runner 生产链。
-  installAgentMapObservation(ctx.aiChat()->toolRunner(), ctx.projectSvc(), ctx.layerSvc(),
-                             ctx.canvasCtl(), ctx.taskSvc(), &ctx);
+  installAgentMapObservation(ctx.aiChat()->toolRunner(), ctx.projectSvc(), ctx.layerSvc(), ctx.canvasCtl(), ctx.taskSvc(), &ctx);
   paleo::app::installRuntimePlugins(&ctx, &window);
   StartupTrace::mark(QStringLiteral("main_window_ready"));
   window.show();

@@ -5,7 +5,7 @@
 #include "../catalog/datacatalog.h"
 #include "../metadata/atomicfile.h"
 #include "../domain/faciescatalog.h"
-#include "../services/canonicalfilepath.h"
+#include "../domain/canonicalfilepath.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>

@@ -111,9 +111,10 @@ target_link_libraries(paleo_ui_mapping
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
-    paleo_workflow
-    paleo_qgis
-    paleo_services
+    paleo_qgis_edit
+    paleo_qgis_layout
+    paleo_workflow_mapping
+    paleo_services_preview
     paleo_store
     paleo_domain
     Qt6::Widgets

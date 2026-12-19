@@ -8,7 +8,7 @@
 #include "../catalog/datacatalog.h"
 #include "../metadata/layermanifest.h"
 #include "../metadata/mapversionstore.h"
-#include "../services/canonicalfilepath.h"
+#include "../domain/canonicalfilepath.h"
 #include "../services/paleotaskservice.h"
 
 #include <QCoreApplication>

@@ -14,7 +14,7 @@ add_library(paleo_workflow_unitonnx STATIC
   src/workflow/unitonnxoperation.cpp
 )
 target_include_directories(paleo_workflow_unitonnx PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_workflow_unitonnx PUBLIC paleo_services)
+target_link_libraries(paleo_workflow_unitonnx PUBLIC paleo_services_seismic paleo_services_capability paleo_services_runtime)
 if(PALEO_HAVE_ORT)
   target_link_libraries(paleo_workflow_unitonnx PUBLIC paleo_ai_onnx)
 else()

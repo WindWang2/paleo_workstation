@@ -934,6 +934,7 @@ CMAKE_CMD_RE = re.compile(
     re.S,
 )
 CMAKE_LINK_KEYWORDS = {"PUBLIC", "PRIVATE", "INTERFACE"}
+UMBRELLA_TARGETS = {"paleo_core", "paleo_ui", "paleo_workflow", "paleo_services", "paleo_qgis"}
 
 
 def _dir_to_module_target(layer_dir):
@@ -942,8 +943,8 @@ def _dir_to_module_target(layer_dir):
     return f"paleo_{layer_dir}"
 
 
-def _parse_cmake_targets(repo_root):
-    """解析 CMakeLists.txt 与 cmake/*.cmake → (defined_targets, file_to_targets, target_links)。"""
+def _parse_cmake_targets_detailed(repo_root):
+    """解析 CMakeLists.txt 与 cmake/*.cmake → (defined_targets, file_to_targets, target_links, library_targets, interface_targets)。"""
     cmake_files = []
     root_cm = os.path.join(repo_root, "CMakeLists.txt")
     if os.path.isfile(root_cm):
@@ -955,6 +956,8 @@ def _parse_cmake_targets(repo_root):
                 cmake_files.append(os.path.join(cmake_dir, name))
 
     defined_targets = set()
+    library_targets = set()
+    interface_targets = set()
     file_to_targets = {}
     target_links = {}
 
@@ -973,18 +976,36 @@ def _parse_cmake_targets(repo_root):
             tgt = tokens[0]
             if cmd in ("add_library", "add_executable"):
                 defined_targets.add(tgt)
+                if cmd == "add_library":
+                    library_targets.add(tgt)
+                    if "INTERFACE" in tokens[1:3]:
+                        interface_targets.add(tgt)
                 for tok in tokens[1:]:
-                    if tok.startswith("src/"):
-                        file_to_targets.setdefault(tok.replace("\\", "/"), set()).add(tgt)
+                    norm = tok.replace("\\", "/")
+                    for pfx in ("${CMAKE_CURRENT_LIST_DIR}/../src/", "${CMAKE_SOURCE_DIR}/src/"):
+                        if norm.startswith(pfx):
+                            norm = "src/" + norm[len(pfx):]
+                    if norm.startswith("src/"):
+                        file_to_targets.setdefault(norm, set()).add(tgt)
             elif cmd == "target_sources":
                 for tok in tokens[1:]:
-                    if tok.startswith("src/"):
-                        file_to_targets.setdefault(tok.replace("\\", "/"), set()).add(tgt)
+                    norm = tok.replace("\\", "/")
+                    for pfx in ("${CMAKE_CURRENT_LIST_DIR}/../src/", "${CMAKE_SOURCE_DIR}/src/"):
+                        if norm.startswith(pfx):
+                            norm = "src/" + norm[len(pfx):]
+                    if norm.startswith("src/"):
+                        file_to_targets.setdefault(norm, set()).add(tgt)
             elif cmd == "target_link_libraries":
                 for tok in tokens[1:]:
                     if tok in CMAKE_LINK_KEYWORDS or tok.startswith(("$", "-")):
                         continue
                     target_links.setdefault(tgt, set()).add(tok)
+    return defined_targets, file_to_targets, target_links, library_targets, interface_targets
+
+
+def _parse_cmake_targets(repo_root):
+    """解析 CMakeLists.txt 与 cmake/*.cmake → (defined_targets, file_to_targets, target_links)。"""
+    defined_targets, file_to_targets, target_links, _lib, _iface = _parse_cmake_targets_detailed(repo_root)
     return defined_targets, file_to_targets, target_links
 
 
@@ -1031,14 +1052,24 @@ def _find_link_cycles(defined_targets, target_links):
 
 
 def collect_link_audit(repo_root=None, src_root=None):
-    """(--link-audit 数据面) → (cycles, missing_edges)。
+    """(--link-audit 数据面) → (cycles, missing_edges, umbrella_links)。
 
     missing_edges: [(src_target, dst_module_target, [示例 include 列表])]
+    umbrella_links: [(non_umbrella_lib_target, umbrella_interface_target)]
     """
     repo_root = repo_root or REPO
     src_root = src_root or os.path.join(repo_root, "src")
-    defined_targets, file_to_targets, target_links = _parse_cmake_targets(repo_root)
+    defined_targets, file_to_targets, target_links, library_targets, interface_targets = (
+        _parse_cmake_targets_detailed(repo_root)
+    )
     cycles = _find_link_cycles(defined_targets, target_links)
+    umbrella_links = [
+        (tgt, dst)
+        for tgt in sorted(library_targets)
+        if tgt.startswith("paleo_") and tgt not in UMBRELLA_TARGETS
+        for dst in sorted(target_links.get(tgt, ()))
+        if dst in UMBRELLA_TARGETS and dst in interface_targets
+    ]
 
     closure_cache = {}
 
@@ -1122,20 +1153,23 @@ def collect_link_audit(repo_root=None, src_root=None):
                                 f"src/{rel}:{lineno} -> {norm}"
                             )
     missing_list = [(src_t, dst_t, samples) for (src_t, dst_t), samples in sorted(missing.items())]
-    return cycles, missing_list
+    return cycles, missing_list, umbrella_links
 
 
 def run_link_audit(repo_root=None, src_root=None):
-    cycles, missing = collect_link_audit(repo_root=repo_root, src_root=src_root)
+    cycles, missing, umbrella_links = collect_link_audit(repo_root=repo_root, src_root=src_root)
     for comp in cycles:
         print(f"FAIL [link-cycle] CMake 目标链接成环：{' ⇄ '.join(comp)}")
     for src_t, dst_t, samples in missing:
         print(f"FAIL [link-missing] {src_t} include 了 {dst_t} 头文件但未在 target_link_libraries 声明链接"
               f"（共 {len(samples)} 处，例：{samples[0]}）")
-    if cycles or missing:
-        print(f"\n--link-audit 未通过：{len(cycles)} 个链接环，{len(missing)} 条隐式头文件依赖缺少链接声明（#984）。")
+    for src_t, dst_t in umbrella_links:
+        print(f"FAIL [link-umbrella] 非伞模块库 {src_t} 不得直接链接兼容伞 {dst_t}（请改链精确子库）")
+    if cycles or missing or umbrella_links:
+        print(f"\n--link-audit 未通过：{len(cycles)} 个链接环，{len(missing)} 条隐式头文件依赖缺少链接声明，"
+              f"{len(umbrella_links)} 条非伞库直连兼容伞（#984）。")
         return 1
-    print("link-audit 通过：CMake target_link_libraries 无环，且所有跨模块 include 均有显式链接边（#984）。")
+    print("link-audit 通过：CMake target_link_libraries 无环，所有跨模块 include 均有显式链接边，且无非伞库直连兼容伞（#984）。")
     return 0
 
 
@@ -1643,6 +1677,39 @@ def selftest():
             if run_link_audit(la_root) != 1:
                 print("SELFTEST FAIL link-audit: CMake 目标链接成环必须红")
                 failures += 1
+        # 非伞模块库 paleo_ai 直接链接 INTERFACE 兼容伞 paleo_services → 必须红
+        put_la("CMakeLists.txt",
+               "add_library(paleo_algorithms STATIC src/algorithms/a.h)\n"
+               "add_library(paleo_io STATIC src/io/reader.cpp)\n"
+               "target_link_libraries(paleo_io PUBLIC paleo_algorithms)\n"
+               "add_library(paleo_services_sub STATIC src/services/sub.cpp)\n"
+               "add_library(paleo_services INTERFACE)\n"
+               "target_link_libraries(paleo_services INTERFACE paleo_services_sub)\n"
+               "add_library(paleo_ai STATIC src/ai/tool.cpp)\n"
+               "target_link_libraries(paleo_ai PUBLIC paleo_services)\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            if run_link_audit(la_root) != 1:
+                print("SELFTEST FAIL link-audit: 非伞库直连 INTERFACE 兼容伞必须红")
+                failures += 1
+        # 可执行/测试目标链接兼容伞 paleo_services，且 paleo_core INTERFACE 聚合兼容伞，而 paleo_ai 只链子库 → 应绿
+        put_la("src/tests_dummy.cpp", "// 测试壳\n")
+        put_la("CMakeLists.txt",
+               "add_library(paleo_algorithms STATIC src/algorithms/a.h)\n"
+               "add_library(paleo_io STATIC src/io/reader.cpp)\n"
+               "target_link_libraries(paleo_io PUBLIC paleo_algorithms)\n"
+               "add_library(paleo_services_sub STATIC src/services/sub.cpp)\n"
+               "add_library(paleo_services INTERFACE)\n"
+               "target_link_libraries(paleo_services INTERFACE paleo_services_sub)\n"
+               "add_library(paleo_ai STATIC src/ai/tool.cpp)\n"
+               "target_link_libraries(paleo_ai PUBLIC paleo_services_sub)\n"
+               "add_library(paleo_core INTERFACE)\n"
+               "target_link_libraries(paleo_core INTERFACE paleo_services paleo_ai)\n"
+               "add_executable(tst_demo src/tests_dummy.cpp)\n"
+               "target_link_libraries(tst_demo PRIVATE paleo_services)\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            if run_link_audit(la_root) != 0:
+                print("SELFTEST FAIL link-audit: 可执行目标及兼容伞聚合应绿")
+                failures += 1
     # #970：paleo_data 直连用独立 baseline，不进已归零的 layering-baseline。
     paleo_cases = 0
     with tempfile.TemporaryDirectory() as pd_tmp:
@@ -1677,7 +1744,7 @@ def selftest():
     print(f"selftest 通过：{len(cases)} 文件夹具（含 io 角色）+ 2 词表外置夹具 + "
           f"5 strict 语义夹具 + 7 transitive 夹具 + 3 重头出闸夹具 + "
           f"2 symbol-audit 夹具 + 6 transitive 闸门逻辑夹具 + "
-          f"5 transitive 闸门端到端夹具 + 6 qgs-audit 夹具 + 5 link-audit 夹具 + "
+          f"5 transitive 闸门端到端夹具 + 6 qgs-audit 夹具 + 7 link-audit 夹具 + "
           f"{paleo_cases} paleo_data 夹具全部命中预期。")
     return 0
 

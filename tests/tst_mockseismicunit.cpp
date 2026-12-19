@@ -15,6 +15,7 @@
 #include "ui/workbench/clusterpatchinspector.h"
 #include "linkage/selectioncontext.h"
 #include "qgis/qgiscanvascontroller.h"
+#include "services/seismicclusterlabels.h"
 #include <qgsmapcanvas.h>
 #include <qgslayertree.h>
 #include <qgslayertreeview.h>

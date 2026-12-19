@@ -14,6 +14,8 @@ target_sources(paleo_services_preview PRIVATE
 
 target_sources(paleo_services_preview PRIVATE
   src/services/previewdoc.h
+  src/services/previewdoc_api.h
+  src/services/previewdoc_types.h
 )
 
 target_include_directories(paleo_services_preview PUBLIC ${CMAKE_SOURCE_DIR}/src)

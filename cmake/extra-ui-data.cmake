@@ -82,8 +82,10 @@ target_link_libraries(paleo_ui_data
     paleo_ui_deps
     paleo_qgis_attribute_table
     paleo_store
-    paleo_workflow
-    paleo_services
+    paleo_workflow_dataops
+    paleo_workflow_project
+    paleo_services_preview
+    paleo_services_core
     paleo_domain
     Qt6::Widgets
 )

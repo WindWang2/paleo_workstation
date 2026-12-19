@@ -2302,6 +2302,8 @@
         "src/ui/seismicsection/seismicsectionobjectdockwiring.h",
         "src/ui/seismicsection/seismicsectionobjectpanel.cpp",
         "src/ui/seismicsection/seismicsectionobjectpanel.h",
+        "src/ui/seismicsection/seismicsectionview.cpp",
+        "src/ui/seismicsection/seismicsectionview.h",
         "src/ui/seismicsection/timedepthalignmentdialog.cpp",
         "src/ui/seismicsection/timedepthalignmentdialog.h"
       ],

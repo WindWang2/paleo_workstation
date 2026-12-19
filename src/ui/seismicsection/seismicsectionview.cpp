@@ -1,0 +1,650 @@
+// 层：视图
+#include "ui/seismicsection/seismicsectionview.h"
+
+#include "domain/seismic/seismicsectionintersection.h"
+#include "ui/paleotheme.h"
+#include "ui/seismicsection/seismicsectioncanvas.h"
+#include "ui/seismicsection/seismicsectionobjectdialogs.h"
+#include "workflow/seismicsectionobjectcontroller.h"
+
+#include <QAction>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDialog>
+#include <QDoubleSpinBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMenu>
+#include <QToolButton>
+#include <QUndoCommand>
+#include <QUndoStack>
+#include <QUuid>
+#include <QVBoxLayout>
+#include <QWidgetAction>
+
+#include <algorithm>
+#include <cmath>
+
+namespace seismic {
+namespace {
+
+using paleo::seismicobj::SectionPointMarker;
+using paleo::seismicobj::SectionZoneAnnotation;
+using paleo::seismicobj::SeismicSectionObject;
+using paleo::seismicobj::SeismicSectionObjectController;
+using namespace paleo::workspace;
+
+class SectionSnapshotUndoCommand final : public QUndoCommand {
+public:
+  SectionSnapshotUndoCommand(SeismicSectionObjectController *controller,
+                             SeismicSectionObject before,
+                             SeismicSectionObject after,
+                             const QString &text)
+      : QUndoCommand(text),
+        m_controller(controller),
+        m_before(std::move(before)),
+        m_after(std::move(after)) {}
+
+  void undo() override {
+    if (m_controller) (void)m_controller->applySectionSnapshot(m_before);
+  }
+  void redo() override {
+    if (m_controller) (void)m_controller->applySectionSnapshot(m_after);
+  }
+
+private:
+  QPointer<SeismicSectionObjectController> m_controller;
+  SeismicSectionObject m_before;
+  SeismicSectionObject m_after;
+};
+
+class SeismicViewEditSession final : public IViewEditSession {
+public:
+  explicit SeismicViewEditSession(QUndoStack *stack) : m_stack(stack) {}
+
+  ViewEditState editState() const override {
+    if (m_readOnly) return ViewEditState::ReadOnly;
+    return isDirty() ? ViewEditState::Editing : ViewEditState::Inspect;
+  }
+  bool isDirty() const override { return m_stack && !m_stack->isClean(); }
+  bool canUndo() const override { return !m_readOnly && m_stack && m_stack->canUndo(); }
+  bool canRedo() const override { return !m_readOnly && m_stack && m_stack->canRedo(); }
+  QString undoDescription() const override { return m_stack ? m_stack->undoText() : QString(); }
+  QString redoDescription() const override { return m_stack ? m_stack->redoText() : QString(); }
+  bool undo() override {
+    if (!canUndo()) return false;
+    m_stack->undo();
+    return true;
+  }
+  bool redo() override {
+    if (!canRedo()) return false;
+    m_stack->redo();
+    return true;
+  }
+  paleo::VoidResult save() override {
+    if (m_stack) m_stack->setClean();
+    return paleo::VoidResult::ok({});
+  }
+  void discardChanges() override {
+    if (m_stack) m_stack->setClean();
+  }
+  void setReadOnly(bool readOnly) override { m_readOnly = readOnly; }
+
+private:
+  QPointer<QUndoStack> m_stack;
+  bool m_readOnly = false;
+};
+
+void normalizeMarkerCoords(const SeismicSectionObject &sec, SectionPointMarker &m) {
+  m.traceFrac = std::clamp(m.traceFrac, 0.0, 1.0);
+  if (sec.profile.traceCount > 1) {
+    m.tracePos = m.traceFrac * double(sec.profile.traceCount - 1);
+  }
+  if (sec.planar.isValid() && (!std::isfinite(m.mapX) || !std::isfinite(m.mapY))) {
+    sec.planar.pointAtFraction(m.traceFrac, &m.mapX, &m.mapY, &m.distanceM);
+  }
+}
+
+QString formatTieSummary(const paleo::seismicobj::SectionIntersection &it) {
+  const QString name = it.otherLineCode.isEmpty() ? it.otherSectionName : it.otherLineCode;
+  if (it.horizonDiffs.isEmpty()) {
+    return QCoreApplication::translate("SeismicSectionView", "相交剖面：%1（点击跳转）").arg(name);
+  }
+  QStringList lines;
+  lines << QCoreApplication::translate("SeismicSectionView", "相交剖面：%1 · 层位闭合差").arg(name);
+  for (const auto &d : it.horizonDiffs) {
+    lines << QStringLiteral("%1: %2 ms").arg(d.horizonName, QString::number(d.deltaMs, 'f', 1));
+  }
+  return lines.join(QLatin1Char('\n'));
+}
+
+QToolButton *makeCompactBtn(QWidget *parent, const QString &objName, const QString &text,
+                            bool checkable = false) {
+  auto *b = new QToolButton(parent);
+  b->setObjectName(objName);
+  b->setText(text);
+  b->setCheckable(checkable);
+  PaleoTheme::applyThemedStyleSheet(b, [] { return PaleoTheme::toolButtonStyleSheet(); });
+  return b;
+}
+
+class SeismicSectionViewFactory final : public IPaleoViewFactory {
+public:
+  SeismicSectionViewFactory(SeismicSectionObjectController *controller,
+                            SeismicSectionViewFactoryHooks hooks)
+      : m_controller(controller), m_hooks(std::move(hooks)) {
+    m_desc.viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+    m_desc.displayName = QCoreApplication::translate("BuiltinViewFactories", "地震剖面视图");
+    m_desc.iconName = QStringLiteral("mActionElevationProfile.svg");
+    m_desc.capabilities = ViewCapability::Editable | ViewCapability::MultiInstance |
+                          ViewCapability::SupportsOverlayDrop | ViewCapability::SupportsCursorSync |
+                          ViewCapability::SupportsDepthTimeSync | ViewCapability::SupportsUndoRedo |
+                          ViewCapability::SupportsExport | ViewCapability::SupportsStratigraphicContext;
+    m_desc.bindings = {
+        {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), {}, ViewBindingRole::Primary, 20},
+        {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("seismic"), ViewBindingRole::Secondary, 10},
+        {QString::fromLatin1(DataItemKinds::kCatalogAsset), QStringLiteral("horizon"), ViewBindingRole::Overlay, 10},
+        {QString::fromLatin1(DataItemKinds::kModelWell), {}, ViewBindingRole::Overlay, 10},
+    };
+  }
+
+  const ViewTypeDescriptor &descriptor() const override { return m_desc; }
+
+  paleo::Result<IPaleoView *> createView(const ViewOpenRequest &request, QWidget *parent) override {
+    QString secId = request.primaryItem.kind == QLatin1String(DataItemKinds::kSeismicSectionObject)
+                        ? request.primaryItem.id
+                        : QString();
+    if (secId.isEmpty() && m_controller) {
+      secId = m_controller->activeSectionId();
+      if (secId.isEmpty() && !m_controller->collection().sections.isEmpty()) {
+        secId = m_controller->collection().sections.first().id;
+      }
+    }
+    const QString suffix = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+    const QString instId = secId.isEmpty()
+                               ? QStringLiteral("seismic_section:%1").arg(suffix)
+                               : QStringLiteral("seismic_section:%1:%2").arg(secId, suffix);
+    auto *view = new SeismicSectionView(instId, m_controller.data(), parent);
+    view->setLinkageChannel(request.linkageChannel);
+    if (!secId.isEmpty()) {
+      view->bindSectionId(secId);
+      if (m_hooks.loadSectionData && m_controller) {
+        if (const auto *sec = m_controller->sectionById(secId)) {
+          m_hooks.loadSectionData(view, *sec);
+        }
+      }
+    } else if (view->canvas()) {
+      view->canvas()->setNoDataReason(QCoreApplication::translate(
+          "SeismicSectionView",
+          "尚未选择地震剖面：在平面图点击「绘制剖面」或在「工区数据」双击剖面"));
+    }
+    if (m_hooks.jumpToIntersection) {
+      QObject::connect(view, &SeismicSectionView::intersectionJumpRequested, view,
+                       m_hooks.jumpToIntersection);
+    }
+    return paleo::Result<IPaleoView *>::ok(view);
+  }
+
+private:
+  ViewTypeDescriptor m_desc;
+  QPointer<SeismicSectionObjectController> m_controller;
+  SeismicSectionViewFactoryHooks m_hooks;
+};
+
+} // namespace
+
+SeismicSectionView::SeismicSectionView(const QString &instanceId,
+                                       SeismicSectionObjectController *controller,
+                                       QWidget *parent)
+    : QWidget(parent),
+      m_instanceId(instanceId),
+      m_controller(controller),
+      m_undoStack(new QUndoStack(this)),
+      m_editSession(std::make_unique<SeismicViewEditSession>(m_undoStack)) {
+  setObjectName(QStringLiteral("seismicSectionView"));
+  setMinimumWidth(0);
+
+  auto *root = new QVBoxLayout(this);
+  root->setContentsMargins(0, 0, 0, 0);
+  root->setSpacing(0);
+
+  buildToolbar();
+  m_canvas = new SeismicSectionCanvas(this);
+  m_canvas->setObjectName(QStringLiteral("seismicSectionViewCanvas"));
+  root->addWidget(m_canvas, 1);
+
+  connect(m_undoStack, &QUndoStack::cleanChanged, this, [this](bool clean) {
+    emit dirtyStateChanged(!clean);
+  });
+  connect(m_undoStack, &QUndoStack::canUndoChanged, m_btnUndo, &QWidget::setEnabled);
+  connect(m_undoStack, &QUndoStack::canRedoChanged, m_btnRedo, &QWidget::setEnabled);
+  m_btnUndo->setEnabled(false);
+  m_btnRedo->setEnabled(false);
+
+  wireCanvasAndController();
+}
+
+void SeismicSectionView::buildToolbar() {
+  const auto &tok = PaleoTheme::tokens();
+  auto *bar = new QWidget(this);
+  bar->setObjectName(QStringLiteral("seismicSectionViewToolbar"));
+  PaleoTheme::applyThemedStyleSheet(bar, [] {
+    const auto &t = PaleoTheme::tokens();
+    return QStringLiteral("QWidget { background: %1; border-bottom: 1px solid %2; }")
+        .arg(t.surface.name(), t.border.name());
+  });
+  auto *lay = new QHBoxLayout(bar);
+  lay->setContentsMargins(tok.spacingXs, tok.spacingXs, tok.spacingXs, tok.spacingXs);
+  lay->setSpacing(std::max(2, tok.spacingXs / 2));
+
+  m_btnZoomIn = makeCompactBtn(bar, QStringLiteral("ssvZoomIn"), QStringLiteral("+"));
+  m_btnZoomIn->setToolTip(tr("放大"));
+  m_btnZoomOut = makeCompactBtn(bar, QStringLiteral("ssvZoomOut"), QStringLiteral("−"));
+  m_btnZoomOut->setToolTip(tr("缩小"));
+  m_btnFit = makeCompactBtn(bar, QStringLiteral("ssvFit"), tr("适应"));
+  lay->addWidget(m_btnZoomIn);
+  lay->addWidget(m_btnZoomOut);
+  lay->addWidget(m_btnFit);
+
+  m_cboColorMap = new QComboBox(bar);
+  m_cboColorMap->setObjectName(QStringLiteral("ssvColorMap"));
+  m_cboColorMap->addItems({tr("红白蓝"), tr("灰度"), tr("彩虹"), tr("蓝白红"),
+                           tr("黑白蓝"), tr("红白黑"), tr("绿白品红"), tr("青白橙")});
+  m_cboColorMap->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_cboColorMap->setMinimumContentsLength(3);
+  lay->addWidget(m_cboColorMap);
+
+  m_cboDisplayMode = new QComboBox(bar);
+  m_cboDisplayMode->setObjectName(QStringLiteral("ssvDisplayMode"));
+  m_cboDisplayMode->addItems({tr("密度"), tr("波形"), tr("混合")});
+  m_cboDisplayMode->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  m_cboDisplayMode->setMinimumContentsLength(2);
+  lay->addWidget(m_cboDisplayMode);
+
+  m_btnPointMode = makeCompactBtn(bar, QStringLiteral("ssvPointMode"), tr("点标"), true);
+  m_btnPointMode->setToolTip(tr("点位标注"));
+  m_btnZoneMode = makeCompactBtn(bar, QStringLiteral("ssvZoneMode"), tr("区标"), true);
+  m_btnZoneMode->setToolTip(tr("区间标注"));
+  lay->addWidget(m_btnPointMode);
+  lay->addWidget(m_btnZoneMode);
+
+  m_btnUndo = makeCompactBtn(bar, QStringLiteral("ssvUndo"), QStringLiteral("↩"));
+  m_btnUndo->setToolTip(tr("撤销"));
+  m_btnRedo = makeCompactBtn(bar, QStringLiteral("ssvRedo"), QStringLiteral("↪"));
+  m_btnRedo->setToolTip(tr("重做"));
+  lay->addWidget(m_btnUndo);
+  lay->addWidget(m_btnRedo);
+
+  lay->addStretch(1);
+
+  m_btnMore = makeCompactBtn(bar, QStringLiteral("ssvMore"), tr("更多"));
+  m_btnMore->setPopupMode(QToolButton::InstantPopup);
+  auto *moreMenu = new QMenu(m_btnMore);
+  auto *gainHost = new QWidget(moreMenu);
+  auto *gainLay = new QHBoxLayout(gainHost);
+  gainLay->setContentsMargins(tok.spacingSm, tok.spacingXs, tok.spacingSm, tok.spacingXs);
+  gainLay->addWidget(new QLabel(tr("增益："), gainHost));
+  m_spinGain = new QDoubleSpinBox(gainHost);
+  m_spinGain->setRange(0.1, 5.0);
+  m_spinGain->setSingleStep(0.1);
+  m_spinGain->setValue(1.0);
+  m_spinGain->setSuffix(QStringLiteral("x"));
+  gainLay->addWidget(m_spinGain);
+  auto *gainAct = new QWidgetAction(moreMenu);
+  gainAct->setDefaultWidget(gainHost);
+  moreMenu->addAction(gainAct);
+  moreMenu->addSeparator();
+  auto *actWells = moreMenu->addAction(tr("显示井轨迹"));
+  actWells->setCheckable(true);
+  actWells->setChecked(true);
+  auto *actTops = moreMenu->addAction(tr("显示地层分层"));
+  actTops->setCheckable(true);
+  actTops->setChecked(true);
+  auto *actHorizons = moreMenu->addAction(tr("显示地震层位"));
+  actHorizons->setCheckable(true);
+  actHorizons->setChecked(false);
+  m_btnMore->setMenu(moreMenu);
+  lay->addWidget(m_btnMore);
+
+  connect(actWells, &QAction::toggled, this, [this](bool on) {
+    if (m_canvas) m_canvas->setShowWells(on);
+  });
+  connect(actTops, &QAction::toggled, this, [this](bool on) {
+    if (m_canvas) m_canvas->setShowFormationTops(on);
+  });
+  connect(actHorizons, &QAction::toggled, this, [this](bool on) {
+    if (m_canvas) m_canvas->setHorizonOverlaysVisible(on);
+  });
+
+  if (auto *root = qobject_cast<QVBoxLayout *>(layout())) {
+    root->addWidget(bar);
+  }
+}
+
+void SeismicSectionView::wireCanvasAndController() {
+  connect(m_btnZoomIn, &QToolButton::clicked, m_canvas, &SeismicSectionCanvas::zoomIn);
+  connect(m_btnZoomOut, &QToolButton::clicked, m_canvas, &SeismicSectionCanvas::zoomOut);
+  connect(m_btnFit, &QToolButton::clicked, m_canvas, &SeismicSectionCanvas::fitToWindow);
+  connect(m_cboColorMap, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+    m_canvas->setColorMap(static_cast<SectionColorMapType>(idx));
+  });
+  connect(m_cboDisplayMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+    m_canvas->setDisplayMode(static_cast<SectionDisplayMode>(idx));
+  });
+  connect(m_spinGain, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double v) {
+    m_canvas->setGain(static_cast<float>(v));
+  });
+  connect(m_btnUndo, &QToolButton::clicked, m_undoStack, &QUndoStack::undo);
+  connect(m_btnRedo, &QToolButton::clicked, m_undoStack, &QUndoStack::redo);
+
+  connect(m_btnPointMode, &QToolButton::toggled, this, [this](bool on) {
+    if (on) m_btnZoneMode->setChecked(false);
+    m_canvas->setPickMode(on ? SectionPickMode::PointMarker : SectionPickMode::None);
+  });
+  connect(m_btnZoneMode, &QToolButton::toggled, this, [this](bool on) {
+    if (on) m_btnPointMode->setChecked(false);
+    m_canvas->setPickMode(on ? SectionPickMode::ZoneBox : SectionPickMode::None);
+  });
+
+  connect(m_canvas, &SeismicSectionCanvas::pointMarkerPlaced,
+          this, &SeismicSectionView::handlePointMarkerPlaced);
+  connect(m_canvas, &SeismicSectionCanvas::pointMarkerMoved,
+          this, &SeismicSectionView::handlePointMarkerMoved);
+  connect(m_canvas, &SeismicSectionCanvas::pointMarkerContextRequested,
+          this, &SeismicSectionView::handlePointMarkerContextMenu);
+  connect(m_canvas, &SeismicSectionCanvas::pointMarkerClicked, this, [this](const QString &markerId) {
+    if (m_controller && !m_sectionId.isEmpty()) {
+      m_controller->selectMarker(m_sectionId, markerId);
+      emit markerLocateRequested(m_sectionId, markerId);
+    }
+  });
+  connect(m_canvas, &SeismicSectionCanvas::zoneAnnotationPlaced,
+          this, &SeismicSectionView::handleZonePlaced);
+  connect(m_canvas, &SeismicSectionCanvas::zoneAnnotationClicked, this, [this](const QString &zoneId) {
+    if (m_controller && !m_sectionId.isEmpty()) m_controller->selectZone(m_sectionId, zoneId);
+  });
+  connect(m_canvas, &SeismicSectionCanvas::intersectionLineClicked,
+          this, &SeismicSectionView::intersectionJumpRequested);
+
+  connect(m_canvas, &SeismicSectionCanvas::traceHovered, this,
+          [this](int traceIdx, double twtMs, double depthM, float amp, double mapX, double mapY) {
+            const double frac = m_canvas->traceCount() > 1
+                                    ? double(traceIdx) / double(m_canvas->traceCount() - 1)
+                                    : 0.0;
+            const double distM = frac * m_canvas->totalDistanceM();
+            m_statusReadout.cursorText =
+                QStringLiteral("道 %1 · %2 m · TWT %3 ms · %4 · (%5, %6)")
+                    .arg(traceIdx)
+                    .arg(QString::number(distM, 'f', 0))
+                    .arg(QString::number(twtMs, 'f', 1))
+                    .arg(QString::number(amp, 'f', 3))
+                    .arg(std::isfinite(mapX) ? QString::number(mapX, 'f', 1) : QStringLiteral("—"))
+                    .arg(std::isfinite(mapY) ? QString::number(mapY, 'f', 1) : QStringLiteral("—"));
+            Q_UNUSED(depthM);
+            emit statusReadoutChanged(m_statusReadout);
+            if (m_controller && m_channel != LinkageChannel::None) {
+              m_controller->onSectionCursorMoved(frac, twtMs, mapX, mapY);
+            }
+          });
+  connect(m_canvas, &SeismicSectionCanvas::traceHoverLeft, this, [this] {
+    if (m_controller && m_channel != LinkageChannel::None) m_controller->onSectionCursorLeft();
+  });
+
+  if (m_controller) {
+    connect(m_controller, &SeismicSectionObjectController::collectionChanged,
+            this, &SeismicSectionView::syncFromController);
+    connect(m_controller, &SeismicSectionObjectController::sectionUpdated,
+            this, &SeismicSectionView::syncFromController);
+    connect(m_controller, &SeismicSectionObjectController::activeMarkerChanged,
+            this, &SeismicSectionView::syncFromController);
+    connect(m_controller, &SeismicSectionObjectController::activeZoneChanged,
+            this, &SeismicSectionView::syncFromController);
+  }
+}
+
+void SeismicSectionView::bindSectionId(const QString &sectionId) {
+  if (m_sectionId == sectionId) return;
+  m_sectionId = sectionId;
+  syncFromController();
+  emit titleChanged(title());
+}
+
+void SeismicSectionView::syncFromController() {
+  if (!m_controller || !m_canvas) return;
+  const auto *sec = m_controller->sectionById(m_sectionId);
+  if (!sec) {
+    m_canvas->setPointMarkerOverlays({});
+    m_canvas->setZoneOverlays({});
+    m_canvas->setIntersectionOverlays({});
+    return;
+  }
+
+  const QString activeMarker =
+      m_controller->activeSectionId() == m_sectionId ? m_controller->activeMarkerId() : QString();
+  QVector<SeismicSectionCanvas::SectionPointMarkerDisplay> markers;
+  markers.reserve(sec->markers.size());
+  for (const auto &m : sec->markers) {
+    markers.append({m.id, m.name, m.category, m.traceFrac, m.twtMs,
+                    QColor(m.colorHex), !activeMarker.isEmpty() && m.id == activeMarker,
+                    m.visible, m.symbolShape, m.note});
+  }
+  m_canvas->setPointMarkerOverlays(markers);
+
+  const QString activeZone =
+      m_controller->activeSectionId() == m_sectionId ? m_controller->activeZoneId() : QString();
+  QVector<SeismicSectionCanvas::SectionZoneDisplay> zones;
+  zones.reserve(sec->zones.size());
+  for (const auto &z : sec->zones) {
+    zones.append({z.id, z.name, z.category, z.startFrac, z.endFrac, z.topTwtMs, z.bottomTwtMs,
+                  QColor(z.colorHex), z.note, !activeZone.isEmpty() && z.id == activeZone, z.visible});
+  }
+  m_canvas->setZoneOverlays(zones);
+
+  const auto hits = m_controller->intersectionsForSection(m_sectionId, true);
+  QVector<SeismicSectionCanvas::SectionIntersectionDisplay> inters;
+  inters.reserve(hits.size());
+  for (const auto &h : hits) {
+    inters.append({h.otherSectionId,
+                   h.otherLineCode.isEmpty() ? h.otherSectionName : h.otherLineCode,
+                   h.thisFrac, h.otherFrac, formatTieSummary(h)});
+  }
+  m_canvas->setIntersectionOverlays(inters);
+}
+
+void SeismicSectionView::applySectionSnapshotEdit(const QString &label,
+                                                  const SeismicSectionObject &before,
+                                                  const SeismicSectionObject &after) {
+  if (!m_controller || !m_undoStack) return;
+  m_undoStack->push(new SectionSnapshotUndoCommand(m_controller, before, after, label));
+}
+
+void SeismicSectionView::handlePointMarkerPlaced(int traceCol, double traceFrac, double twtMs,
+                                                 double depthM, double mapX, double mapY) {
+  if (!m_controller || m_sectionId.isEmpty()) return;
+  const auto *existing = m_controller->sectionById(m_sectionId);
+  if (!existing) return;
+  const SeismicSectionObject before = *existing;
+  SeismicSectionObject after = before;
+  SectionPointMarker mk;
+  mk.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+  mk.name = tr("标注点 %1").arg(after.markers.size() + 1);
+  mk.category = tr("亮点");
+  mk.tracePos = traceCol;
+  mk.traceFrac = traceFrac;
+  mk.twtMs = twtMs;
+  mk.depthM = depthM;
+  mk.mapX = mapX;
+  mk.mapY = mapY;
+  normalizeMarkerCoords(after, mk);
+  after.markers.append(mk);
+  applySectionSnapshotEdit(tr("添加点位 %1").arg(mk.name), before, after);
+  m_controller->selectMarker(m_sectionId, mk.id);
+}
+
+void SeismicSectionView::handlePointMarkerMoved(const QString &markerId, double traceFrac,
+                                                double twtMs, double depthM, double mapX, double mapY) {
+  if (!m_controller || m_sectionId.isEmpty()) return;
+  const auto *existing = m_controller->sectionById(m_sectionId);
+  if (!existing) return;
+  const SeismicSectionObject before = *existing;
+  SeismicSectionObject after = before;
+  auto *mk = after.findMarker(markerId);
+  if (!mk) return;
+  mk->traceFrac = traceFrac;
+  mk->twtMs = twtMs;
+  mk->depthM = depthM;
+  mk->mapX = mapX;
+  mk->mapY = mapY;
+  normalizeMarkerCoords(after, *mk);
+  applySectionSnapshotEdit(tr("移动点位 %1").arg(mk->name), before, after);
+}
+
+void SeismicSectionView::handlePointMarkerContextMenu(const QString &markerId,
+                                                      const QPoint &globalPos) {
+  if (!m_controller || m_sectionId.isEmpty()) return;
+  const auto *existing = m_controller->sectionById(m_sectionId);
+  if (!existing) return;
+  const auto *mk = existing->findMarker(markerId);
+  if (!mk) return;
+  const SeismicSectionObject before = *existing;
+
+  QMenu menu(this);
+  auto *locAct = menu.addAction(tr("在平面图定位"));
+  connect(locAct, &QAction::triggered, this, [this, markerId] {
+    if (m_controller) m_controller->locateMarker(m_sectionId, markerId);
+  });
+  auto *editAct = menu.addAction(tr("编辑标注详情…"));
+  connect(editAct, &QAction::triggered, this, [this, before, markerId] {
+    const auto *seed = before.findMarker(markerId);
+    if (!seed) return;
+    QStringList strata;
+    for (const auto &s : before.strata) strata << s.name;
+    paleo::seismicobj::SectionPointMarkerEditDialog dlg(*seed, strata, this);
+    if (dlg.exec() != QDialog::Accepted) return;
+    SeismicSectionObject after = before;
+    if (auto *target = after.findMarker(markerId)) *target = dlg.result();
+    applySectionSnapshotEdit(tr("编辑点位"), before, after);
+  });
+  auto *delAct = menu.addAction(tr("删除标注"));
+  connect(delAct, &QAction::triggered, this, [this, before, markerId] {
+    SeismicSectionObject after = before;
+    for (int i = 0; i < after.markers.size(); ++i) {
+      if (after.markers.at(i).id == markerId) {
+        after.markers.removeAt(i);
+        break;
+      }
+    }
+    applySectionSnapshotEdit(tr("删除点位"), before, after);
+  });
+  menu.exec(globalPos);
+}
+
+void SeismicSectionView::handleZonePlaced(double startFrac, double endFrac,
+                                          double topTwtMs, double bottomTwtMs) {
+  if (!m_controller || m_sectionId.isEmpty()) return;
+  const auto *existing = m_controller->sectionById(m_sectionId);
+  if (!existing) return;
+  const SeismicSectionObject before = *existing;
+  SeismicSectionObject after = before;
+  SectionZoneAnnotation z;
+  z.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+  z.name = tr("异常带 %1").arg(after.zones.size() + 1);
+  z.startFrac = startFrac;
+  z.endFrac = endFrac;
+  z.topTwtMs = topTwtMs;
+  z.bottomTwtMs = bottomTwtMs;
+  z.colorHex = PaleoTheme::tokens().primary.name();
+  after.zones.append(z.normalized());
+  applySectionSnapshotEdit(tr("添加区间 %1").arg(z.name), before, after);
+  m_controller->selectZone(m_sectionId, z.id);
+}
+
+QString SeismicSectionView::viewTypeId() const {
+  return QString::fromLatin1(ViewTypeIds::kSeismicSection);
+}
+
+DataItemRef SeismicSectionView::primaryItem() const {
+  if (m_sectionId.isEmpty()) return {};
+  return {QString::fromLatin1(DataItemKinds::kSeismicSectionObject), m_sectionId, {}, {}};
+}
+
+QList<DataItemRef> SeismicSectionView::boundItems() const {
+  const auto p = primaryItem();
+  return p.isValid() ? QList<DataItemRef>{p} : QList<DataItemRef>{};
+}
+
+paleo::VoidResult SeismicSectionView::bindPrimary(const DataItemRef &item) {
+  if (item.kind == QLatin1String(DataItemKinds::kSeismicSectionObject)) {
+    bindSectionId(item.id);
+  }
+  return paleo::VoidResult::ok({});
+}
+
+QString SeismicSectionView::title() const {
+  if (m_controller && !m_sectionId.isEmpty()) {
+    if (const auto *sec = m_controller->sectionById(m_sectionId)) {
+      return sec->lineCode.isEmpty() ? sec->name
+                                     : QStringLiteral("%1 (%2)").arg(sec->name, sec->lineCode);
+    }
+  }
+  return tr("地震剖面");
+}
+
+bool SeismicSectionView::isDirty() const {
+  return m_editSession && m_editSession->isDirty();
+}
+
+void SeismicSectionView::setLinkageChannel(LinkageChannel channel) {
+  m_channel = channel;
+}
+
+void SeismicSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
+  if (!m_canvas || m_channel == LinkageChannel::None || event.channel != m_channel) return;
+  if (event.kind == LinkageEventKind::SpatialCursor && event.originViewId != m_instanceId) {
+    if (!event.cursorVisible) {
+      m_canvas->setMapSyncCursor(false, 0.0);
+      return;
+    }
+    if (m_controller && std::isfinite(event.worldX) && std::isfinite(event.worldY)) {
+      if (const auto *sec = m_controller->sectionById(m_sectionId); sec && sec->planar.isValid()) {
+        double frac = 0.0, dist = 0.0, perp = 0.0;
+        if (sec->planar.projectMapPoint(event.worldX, event.worldY, &frac, &dist, &perp)) {
+          m_canvas->setMapSyncCursor(true, frac);
+        }
+      }
+    }
+  }
+}
+
+QVariantMap SeismicSectionView::saveViewState() const {
+  QVariantMap state;
+  state.insert(QStringLiteral("sectionId"), m_sectionId);
+  if (m_cboColorMap) state.insert(QStringLiteral("colorMap"), m_cboColorMap->currentIndex());
+  if (m_cboDisplayMode) state.insert(QStringLiteral("displayMode"), m_cboDisplayMode->currentIndex());
+  if (m_spinGain) state.insert(QStringLiteral("gain"), m_spinGain->value());
+  return state;
+}
+
+paleo::VoidResult SeismicSectionView::restoreViewState(const QVariantMap &state) {
+  if (state.contains(QStringLiteral("sectionId"))) {
+    bindSectionId(state.value(QStringLiteral("sectionId")).toString());
+  }
+  if (state.contains(QStringLiteral("colorMap")) && m_cboColorMap) {
+    m_cboColorMap->setCurrentIndex(state.value(QStringLiteral("colorMap")).toInt());
+  }
+  if (state.contains(QStringLiteral("displayMode")) && m_cboDisplayMode) {
+    m_cboDisplayMode->setCurrentIndex(state.value(QStringLiteral("displayMode")).toInt());
+  }
+  if (state.contains(QStringLiteral("gain")) && m_spinGain) {
+    m_spinGain->setValue(state.value(QStringLiteral("gain")).toDouble());
+  }
+  return paleo::VoidResult::ok({});
+}
+
+std::shared_ptr<IPaleoViewFactory> createSeismicSectionViewFactory(
+    SeismicSectionObjectController *controller,
+    SeismicSectionViewFactoryHooks hooks) {
+  return std::make_shared<SeismicSectionViewFactory>(controller, std::move(hooks));
+}
+
+} // namespace seismic

@@ -31,43 +31,155 @@ void SeismicSectionCanvas::paintMapSyncCursor(QPainter &p, const QRect &vp) cons
     p.drawLine(QPointF(px, vp.top()), QPointF(px, vp.bottom()));
 }
 
-void SeismicSectionCanvas::paintPointMarkers(QPainter &p, const QRect &vp) const {
-    if (m_pointMarkerOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
+void SeismicSectionCanvas::paintZoneOverlays(QPainter &p, const QRect &vp) const {
+    if (m_zoneOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
         return;
     const auto &tok = PaleoTheme::tokens();
     const QFontMetrics fm(p.font());
-    for (const auto &marker : m_pointMarkerOverlays) {
-        if (!marker.visible)
+    for (const auto &z : m_zoneOverlays) {
+        if (!z.visible)
             continue;
-        const double px = traceToPixelX(std::clamp(marker.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
-        const double py = timeToPixelY(marker.twtMs);
-        if (px < vp.left() - 20 || px > vp.right() + 20 || py < vp.top() - 20 || py > vp.bottom() + 20)
+        const double x0 = traceToPixelX(std::clamp(std::min(z.startFrac, z.endFrac), 0.0, 1.0) * std::max(1, m_traces - 1));
+        const double x1 = traceToPixelX(std::clamp(std::max(z.startFrac, z.endFrac), 0.0, 1.0) * std::max(1, m_traces - 1));
+        const double y0 = std::isfinite(z.topTwtMs) ? timeToPixelY(z.topTwtMs) : double(vp.top());
+        const double y1 = std::isfinite(z.bottomTwtMs) ? timeToPixelY(z.bottomTwtMs) : double(vp.bottom());
+        const QRectF box = QRectF(QPointF(x0, std::min(y0, y1)), QPointF(x1, std::max(y0, y1)))
+                               .intersected(QRectF(vp));
+        if (box.width() < 1.0 || box.height() < 1.0)
             continue;
-        const QColor accent = marker.selected ? tok.primary : (marker.color.isValid() ? marker.color : tok.error);
-        if (marker.selected) {
-            p.setPen(QPen(tok.surface, 3.0));
-            p.setBrush(Qt::NoBrush);
-            p.drawEllipse(QPointF(px, py), 8.0, 8.0);
-        }
-        QPolygonF diamond;
-        diamond << QPointF(px, py - 6.0) << QPointF(px + 6.0, py)
-                << QPointF(px, py + 6.0) << QPointF(px - 6.0, py);
-        p.setPen(QPen(tok.surface, 1.5));
-        p.setBrush(accent);
-        p.drawPolygon(diamond);
-
-        const QString label = marker.name.isEmpty() ? marker.category : marker.name;
-        if (!label.isEmpty()) {
-            const QRect textRect = fm.boundingRect(label);
-            const QRectF badge(px + 9.0, py - textRect.height() * 0.5 - 3.0,
-                               textRect.width() + 10.0, textRect.height() + 4.0);
-            p.setPen(QPen(accent, marker.selected ? 1.5 : 1.0));
+        QColor fill = z.color.isValid() ? z.color : tok.primary;
+        fill.setAlpha(z.selected ? 72 : 42);
+        const QColor border = z.color.isValid() ? z.color : tok.primary;
+        p.setPen(QPen(border, z.selected ? 2.2 : 1.4, z.selected ? Qt::SolidLine : Qt::DashLine));
+        p.setBrush(fill);
+        p.drawRect(box);
+        if (!z.name.isEmpty()) {
+            const QRect tr = fm.boundingRect(z.name);
+            const QRectF tag(box.left() + 4.0, box.top() + 4.0, tr.width() + 10.0, tr.height() + 4.0);
+            p.setPen(QPen(border, 1.0));
             p.setBrush(tok.surface);
-            p.drawRoundedRect(badge, tok.radiusSm, tok.radiusSm);
+            p.drawRoundedRect(tag, tok.radiusSm, tok.radiusSm);
             p.setPen(tok.text);
-            p.drawText(badge, Qt::AlignCenter, label);
+            p.drawText(tag, Qt::AlignCenter, z.name);
         }
     }
+}
+
+void SeismicSectionCanvas::paintIntersectionOverlays(QPainter &p, const QRect &vp) const {
+    if (m_intersectionOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
+        return;
+    const auto &tok = PaleoTheme::tokens();
+    const QFontMetrics fm(p.font());
+    for (const auto &it : m_intersectionOverlays) {
+        const double px = traceToPixelX(std::clamp(it.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+        if (px < vp.left() || px > vp.right())
+            continue;
+        p.setPen(QPen(tok.warning, 1.5, Qt::DashDotLine));
+        p.drawLine(QPointF(px, vp.top()), QPointF(px, vp.bottom()));
+        const QString badgeText = QStringLiteral("× %1").arg(it.label);
+        const QRect tr = fm.boundingRect(badgeText);
+        const QRectF badge(px - tr.width() * 0.5 - 5.0, vp.top() + 3.0, tr.width() + 10.0, tr.height() + 4.0);
+        p.setPen(QPen(tok.warning, 1.2));
+        p.setBrush(tok.surface);
+        p.drawRoundedRect(badge, tok.radiusSm, tok.radiusSm);
+        p.setPen(tok.text);
+        p.drawText(badge, Qt::AlignCenter, badgeText);
+    }
+}
+
+void SeismicSectionCanvas::paintZoneDraft(QPainter &p, const QRect &vp) const {
+    if (!m_zoneDraftActive || !hasData() || m_orientation != SectionOrientation::Vertical)
+        return;
+    const auto &tok = PaleoTheme::tokens();
+    const QRectF draft = QRectF(m_zoneDraftStart, m_zoneDraftEnd).normalized().intersected(QRectF(vp));
+    if (draft.isEmpty())
+        return;
+    QColor fill = tok.primary;
+    fill.setAlpha(48);
+    p.setPen(QPen(tok.primary, 1.6, Qt::DashLine));
+    p.setBrush(fill);
+    p.drawRect(draft);
+}
+
+void SeismicSectionCanvas::paintPointMarkers(QPainter &p, const QRect &vp) const {
+    paintZoneOverlays(p, vp);
+    paintIntersectionOverlays(p, vp);
+    if (!m_pointMarkerOverlays.isEmpty() && hasData() && m_orientation == SectionOrientation::Vertical) {
+        const auto &tok = PaleoTheme::tokens();
+        const QFontMetrics fm(p.font());
+        for (const auto &marker : m_pointMarkerOverlays) {
+            if (!marker.visible)
+                continue;
+            const bool dragging = (!m_draggingMarkerId.isEmpty() && marker.id == m_draggingMarkerId);
+            const double frac = dragging ? m_dragMarkerFrac : marker.traceFrac;
+            const double twt = dragging ? m_dragMarkerTwt : marker.twtMs;
+            const double px = traceToPixelX(std::clamp(frac, 0.0, 1.0) * std::max(1, m_traces - 1));
+            const double py = timeToPixelY(twt);
+            if (px < vp.left() - 20 || px > vp.right() + 20 || py < vp.top() - 20 || py > vp.bottom() + 20)
+                continue;
+            const QColor accent = (marker.selected || dragging)
+                                      ? tok.primary
+                                      : (marker.color.isValid() ? marker.color : tok.error);
+            if (marker.selected || dragging) {
+                p.setPen(QPen(tok.surface, 3.0));
+                p.setBrush(Qt::NoBrush);
+                p.drawEllipse(QPointF(px, py), 9.0, 9.0);
+            }
+            p.setPen(QPen(tok.surface, 1.5));
+            p.setBrush(accent);
+            using paleo::seismicobj::MarkerSymbolShape;
+            switch (marker.symbolShape) {
+                case MarkerSymbolShape::Triangle: {
+                    QPolygonF tri;
+                    tri << QPointF(px, py - 7.0) << QPointF(px + 6.5, py + 5.5) << QPointF(px - 6.5, py + 5.5);
+                    p.drawPolygon(tri);
+                    break;
+                }
+                case MarkerSymbolShape::Star: {
+                    QPolygonF star;
+                    for (int i = 0; i < 10; ++i) {
+                        const double r = (i % 2 == 0) ? 7.5 : 3.4;
+                        const double a = -1.57079632679 + i * 0.628318530718;
+                        star << QPointF(px + r * std::cos(a), py + r * std::sin(a));
+                    }
+                    p.drawPolygon(star);
+                    break;
+                }
+                case MarkerSymbolShape::Target: {
+                    p.drawEllipse(QPointF(px, py), 6.0, 6.0);
+                    p.setBrush(tok.surface);
+                    p.drawEllipse(QPointF(px, py), 2.5, 2.5);
+                    break;
+                }
+                case MarkerSymbolShape::Pin: {
+                    QPolygonF pin;
+                    pin << QPointF(px, py + 7.5) << QPointF(px + 5.5, py - 4.0) << QPointF(px - 5.5, py - 4.0);
+                    p.drawPolygon(pin);
+                    break;
+                }
+                case MarkerSymbolShape::Diamond: {
+                    QPolygonF diamond;
+                    diamond << QPointF(px, py - 6.0) << QPointF(px + 6.0, py)
+                            << QPointF(px, py + 6.0) << QPointF(px - 6.0, py);
+                    p.drawPolygon(diamond);
+                    break;
+                }
+            }
+
+            const QString label = marker.name.isEmpty() ? marker.category : marker.name;
+            if (!label.isEmpty()) {
+                const QRect textRect = fm.boundingRect(label);
+                const QRectF badge(px + 9.0, py - textRect.height() * 0.5 - 3.0,
+                                   textRect.width() + 10.0, textRect.height() + 4.0);
+                p.setPen(QPen(accent, (marker.selected || dragging) ? 1.5 : 1.0));
+                p.setBrush(tok.surface);
+                p.drawRoundedRect(badge, tok.radiusSm, tok.radiusSm);
+                p.setPen(tok.text);
+                p.drawText(badge, Qt::AlignCenter, label);
+            }
+        }
+    }
+    paintZoneDraft(p, vp);
 }
 
 QVector<SeismicSectionCanvas::WellPinLabel> SeismicSectionCanvas::wellPinLabels() const {

@@ -8,6 +8,8 @@
 #include "qgis/seismicsectiontool.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectionobjectpanel.h"
+#include "ui/seismicsection/seismicsectionview.h"
+#include "ui/workspace/compositeviewtab.h"
 #include "workflow/seismicsectionobjectcontroller.h"
 
 #include <qgsapplication.h>
@@ -16,8 +18,10 @@
 #include <qgsrectangle.h>
 
 #include <QApplication>
+#include <QComboBox>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QUndoStack>
 #include <cmath>
 
 using namespace paleo::seismicobj;
@@ -222,6 +226,108 @@ private slots:
     const auto pts = captured.first().at(0).value<QVector<QgsPointXY>>();
     QCOMPARE(pts.size(), 2);
     mapCanvas.unsetMapTool(&tool);
+  }
+
+  void multiInstanceSectionViewAnnotationsUndoAndCompositeTab() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    metadata::SeismicSectionObjectStore store(tmp.filePath(QStringLiteral("s2.project.sqlite")), nullptr);
+    QVERIFY2(store.open().hasValue(), "open failed");
+
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    auto makeImg = [] {
+      seismic::SgySliceImage img;
+      img.width = 41;
+      img.height = 50;
+      img.valueMin = -1.0f;
+      img.valueMax = 1.0f;
+      img.values.assign(std::size_t(41) * 50, 0.2f);
+      return img;
+    };
+
+    SeismicSectionObject a;
+    a.name = QStringLiteral("Main A");
+    a.profile.traceCount = 41;
+    a.planar.crs = QStringLiteral("EPSG:32650");
+    a.planar.polyline = {{0.0, 0.0}, {1000.0, 0.0}};
+    const QString idA = ctl.createSection(a).value();
+
+    SeismicSectionObject b;
+    b.name = QStringLiteral("Cross B");
+    b.profile.traceCount = 41;
+    b.planar.crs = QStringLiteral("EPSG:32650");
+    b.planar.polyline = {{500.0, -500.0}, {500.0, 500.0}};
+    const QString idB = ctl.createSection(b).value();
+
+    seismic::SeismicSectionView viewA(QStringLiteral("ssv:a"), &ctl);
+    seismic::SeismicSectionView viewB(QStringLiteral("ssv:b"), &ctl);
+    viewA.bindSectionId(idA);
+    viewB.bindSectionId(idB);
+    viewA.canvas()->setSectionData(makeImg(), 2.0f, 0.0);
+    viewB.canvas()->setSectionData(makeImg(), 2.0f, 0.0);
+    viewA.resize(700, 380);
+    viewB.resize(700, 380);
+
+    // No duplicate bottom coordinate readout row & slim toolbar fits cleanly.
+    QVERIFY(viewA.findChild<QWidget *>(QStringLiteral("lblSectionCoordinates")) == nullptr);
+    QVERIFY2(viewA.minimumSizeHint().width() <= 700,
+             qPrintable(QString::number(viewA.minimumSizeHint().width())));
+
+    // Independent per-view colormap/display isolation.
+    viewA.findChild<QComboBox *>(QStringLiteral("ssvColorMap"))->setCurrentIndex(2);
+    QCOMPARE(viewA.canvas()->colorMap(), seismic::SectionColorMapType::Rainbow);
+    QCOMPARE(viewB.canvas()->colorMap(), seismic::SectionColorMapType::RedWhiteBlue);
+
+    // Automatic intersection line appears on viewA for crossing section B.
+    QCOMPARE(viewA.canvas()->intersectionOverlays().size(), 1);
+    QCOMPARE(viewA.canvas()->intersectionOverlays().first().otherSectionId, idB);
+
+    // In-place marker placement (no modal dialog) + undo/redo.
+    emit viewA.canvas()->pointMarkerPlaced(20, 0.5, 40.0, 60.0, 500.0, 0.0);
+    QCOMPARE(ctl.sectionById(idA)->markers.size(), 1);
+    QCOMPARE(viewA.canvas()->pointMarkerOverlays().size(), 1);
+    QVERIFY(viewA.isDirty());
+    const QString mkId = ctl.sectionById(idA)->markers.first().id;
+
+    // Marker drag-reposition updates controller & coordinates live.
+    emit viewA.canvas()->pointMarkerMoved(mkId, 0.75, 50.0, 75.0, 750.0, 0.0);
+    QVERIFY(std::abs(ctl.sectionById(idA)->findMarker(mkId)->mapX - 750.0) < 1e-6);
+
+    // Zone box placement creates zone & updates overlay/canvas.
+    emit viewA.canvas()->zoneAnnotationPlaced(0.2, 0.6, 20.0, 60.0);
+    QCOMPARE(ctl.sectionById(idA)->zones.size(), 1);
+    QCOMPARE(viewA.canvas()->zoneOverlays().size(), 1);
+
+    // Full QUndoStack undo/redo across zone -> move -> add.
+    viewA.undoStack()->undo();
+    QVERIFY(ctl.sectionById(idA)->zones.isEmpty());
+    viewA.undoStack()->undo();
+    QVERIFY(std::abs(ctl.sectionById(idA)->findMarker(mkId)->mapX - 500.0) < 1e-6);
+    viewA.undoStack()->undo();
+    QVERIFY(ctl.sectionById(idA)->markers.isEmpty());
+    viewA.undoStack()->redo();
+    QCOMPARE(ctl.sectionById(idA)->markers.size(), 1);
+
+    QVERIFY(viewA.viewInstanceId() != viewB.viewInstanceId());
+
+    // Embed live SeismicSectionView inside CompositeViewTab via factory.
+    auto factory = seismic::createSeismicSectionViewFactory(&ctl);
+    CompositeViewTab tab;
+    const auto root = paleo::workspace::ViewLayoutNode::makeLeaf(
+        QStringLiteral("pane-1"),
+        QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection));
+    tab.loadLayout(root, [&](const paleo::workspace::ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
+      paleo::workspace::ViewOpenRequest req;
+      req.preferredViewTypeId = leaf.viewTypeId;
+      req.primaryItem = {QString::fromLatin1(paleo::workspace::DataItemKinds::kSeismicSectionObject), idA, {}, {}};
+      auto created = factory->createView(req, parent);
+      return created ? created.value()->widget() : nullptr;
+    });
+    auto *embedded = qobject_cast<seismic::SeismicSectionView *>(tab.paneContent(QStringLiteral("pane-1")));
+    QVERIFY(embedded != nullptr);
+    QCOMPARE(embedded->sectionId(), idA);
   }
 };
 

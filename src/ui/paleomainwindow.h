@@ -72,6 +72,7 @@ class FaultManagerPanel;
 
 namespace WellComposite {
 class WellCompositePanel;
+class WellCompositeDerivedSink;
 }
 
 class StratigraphyWorkflow;
@@ -357,6 +358,9 @@ class PaleoMainWindow : public SARibbonMainWindow
     // #973：组装根只通知壳刷新层段分析结果；selector 是壳内视图对象，
     // 不再由 main.cpp 经 findChild 直查/直调。
     void refreshSubIntervalProjectResults();
+    // #973：壳持有的井综合派生接线实例（非进程级单例）；组装根仅在装配期
+    // 注入 io 序列化/解析面，预览面板创建时经窄 configurator 显式接线。
+    WellComposite::WellCompositeDerivedSink *wellCompositeDerivedSink() const { return m_wellCompositeDerivedSink; }
 
 signals:
     void projectReadOnlyChanged(bool readOnly);
@@ -810,6 +814,7 @@ public:
     QVector<QPointer<QAction>> m_projectGateActions;
     QPointer<QAction> m_designerAction;
     SubIntervalSelectorBar *m_subIntervalSelectorBar = nullptr;
+    WellComposite::WellCompositeDerivedSink *m_wellCompositeDerivedSink = nullptr;
     QPointer<QgsRubberBand> m_horizonFlashBand;
     QPointer<QTimer> m_horizonFlashTimer;
 

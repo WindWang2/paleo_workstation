@@ -27,59 +27,9 @@ QString projectDirOfCatalog(const QString &catalogPath)
 }
 } // namespace
 
-QPointer<WellCompositeDerivedSink> WellCompositeDerivedSink::s_default = nullptr;
-
-QList<QPointer<WellCompositePanel>> &WellCompositeDerivedSink::livePanels()
-{
-  static QList<QPointer<WellCompositePanel>> panels;
-  return panels;
-}
-
 WellCompositeDerivedSink::WellCompositeDerivedSink(QObject *parent)
   : QObject(parent)
 {
-}
-
-void WellCompositeDerivedSink::setDefault(WellCompositeDerivedSink *sink)
-{
-  s_default = sink;
-  // 迟装补挂：sink 建立前已构造的面板（测试直驱/非常规装配序）在此接上。
-  if (sink)
-  {
-    auto &panels = livePanels();
-    for (auto it = panels.begin(); it != panels.end();)
-    {
-      if (*it)
-      {
-        sink->watch(*it);
-        ++it;
-      }
-      else
-      {
-        it = panels.erase(it);
-      }
-    }
-  }
-}
-
-WellCompositeDerivedSink *WellCompositeDerivedSink::defaultSink()
-{
-  return s_default;
-}
-
-void WellCompositeDerivedSink::registerPanel(WellCompositePanel *panel)
-{
-  if (!panel)
-    return;
-  auto &panels = livePanels();
-  // #412：面板析构不注销——注册时清死 QPointer，注册表长保持有界。
-  panels.erase(std::remove_if(panels.begin(), panels.end(),
-                              [](const QPointer<WellCompositePanel> &p) { return p.isNull(); }),
-               panels.end());
-  if (!panels.contains(panel))
-    panels.append(panel);
-  if (s_default)
-    s_default->watch(panel);
 }
 
 void WellCompositeDerivedSink::bind(DataCatalog *catalog, const QString &projectDir)
@@ -100,10 +50,16 @@ void WellCompositeDerivedSink::setDepthTableParsers(DeviationParseFn deviation,
   m_parseTimeDepth = std::move(timeDepth);
 }
 
-void WellCompositeDerivedSink::watch(WellCompositePanel *panel)
+void WellCompositeDerivedSink::watchPanel(WellCompositePanel *panel)
 {
   if (!panel)
     return;
+  m_panels.erase(std::remove_if(m_panels.begin(), m_panels.end(),
+                                [](const QPointer<WellCompositePanel> &p) { return p.isNull(); }),
+                 m_panels.end());
+  if (m_panels.contains(panel))
+    return;
+  m_panels.append(panel);
   // 意图信号 → DERIVED 登记（面板只发意图；落盘/登记在这里，工作流层执行；
   // registered/failed 由 registerDerived 单点发射——这里不重复）
   connect(panel, &WellCompositePanel::derivedDocumentReady, this,
@@ -131,7 +87,7 @@ void WellCompositeDerivedSink::setAlignmentProvider(std::function<void(WellCompo
 void WellCompositeDerivedSink::refreshAlignments()
 {
   if (m_alignmentProvider)
-    for (const auto &panel : livePanels())
+    for (const auto &panel : m_panels)
       if (panel)
         m_alignmentProvider(panel);
 }

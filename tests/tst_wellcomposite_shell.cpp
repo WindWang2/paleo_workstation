@@ -138,9 +138,8 @@ private slots:
     sink.bind(&catalog, dir.path());
     sink.setSerializer(ioSerializer());
     ioParsers(&sink);
-    WellCompositeDerivedSink::setDefault(&sink);
-
     WellCompositePanel panel;
+    sink.watchPanel(&panel);
     // 装载即自动喂表（wellLoaded → sink → DepthTransform）
     QVERIFY2(panel.loadComprehensiveXml(srcPath), "comprehensive XML load failed");
     QVERIFY(panel.hasDeviationSurvey());
@@ -218,7 +217,6 @@ private slots:
     QCOMPARE(derivedAsset.type, QStringLiteral("reference"));
     QVERIFY(derivedAsset.displayName.contains(QStringLiteral("编辑派生")));
 
-    WellCompositeDerivedSink::setDefault(nullptr);
   }
 
   // ---- 同资产重算：版本号递增（find-or-create 语义） ----
@@ -237,9 +235,8 @@ private slots:
     WellCompositeDerivedSink sink;
     sink.bind(&catalog, dir.path());
     sink.setSerializer(ioSerializer());
-    WellCompositeDerivedSink::setDefault(&sink);
-
     WellCompositePanel panel;
+    sink.watchPanel(&panel);
     QVERIFY(panel.loadComprehensiveXml(srcPath));
     QSignalSpy spy(&sink, &WellCompositeDerivedSink::derivedRegistered);
     panel.editSession()->insertMarker(QStringLiteral("T1"), 1500.0);
@@ -258,7 +255,6 @@ private slots:
     QCOMPARE(v1.assetId, v2.assetId);
     QCOMPARE(v2.versionNumber, 2);
     QVERIFY(v2.versionNumber > v1.versionNumber);
-    WellCompositeDerivedSink::setDefault(nullptr);
   }
 
   // ---- 诚实失败面：能力缺失不静默 ----
@@ -318,7 +314,7 @@ private slots:
     QVERIFY(!panel.hasTimeDepthTable());
   }
 
-  // ---- sink 迟装（面板先建）：setDefault 补挂已注册面板 ----
+  // ---- sink 迟接线（面板先建）：显式 watchPanel 后同一装载链生效 ----
   void lateSinkInstallRewatches()
   {
     QTemporaryDir dir;
@@ -329,16 +325,15 @@ private slots:
       f.write(makeSourceXml().toUtf8());
       f.close();
     }
-    WellCompositePanel panel; // 先建面板（无默认 sink）
+    WellCompositePanel panel; // 先建面板，但不依赖任何进程级注册表
     QVERIFY(!panel.hasDeviationSurvey());
 
     WellCompositeDerivedSink sink;
     ioParsers(&sink); // 只喂解析器（不绑 catalog——喂表不依赖 catalog）
-    WellCompositeDerivedSink::setDefault(&sink);
+    sink.watchPanel(&panel);
 
     QVERIFY(panel.loadComprehensiveXml(srcPath));
     QTRY_VERIFY_WITH_TIMEOUT(panel.hasDeviationSurvey() && panel.hasTimeDepthTable(), 1000);
-    WellCompositeDerivedSink::setDefault(nullptr);
   }
 
   // ---- D3 打印管线：QPrinter（PDF 输出档）与 QPdfWriter 同一分页渲染管线 ----

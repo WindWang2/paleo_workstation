@@ -114,8 +114,10 @@
 #include "../src/ui/paleoribbon.h"
 #include "../src/ui/paleodockmanager.h"
 #include "../src/ui/wellcomposite/wellcompositepanel.h"
+#include "../src/ui/wellcomposite/derivedsink.h"
 #include "../src/ui/wellsection/fencewidget.h"
 #include "../src/ui/wellsection/wellsectionpanel.h"
+#include "../src/io/wellcompositexml.h"
 #include "../src/workflow/derivedassets.h"
 #include "../src/workflow/mappingworkbench.h"
 #include <QDialog>
@@ -1240,6 +1242,86 @@ class TestUiShell : public QObject
 
       QVERIFY(m_ctx->projectSvc()->openProject(qgzA));
       QTRY_COMPARE_WITH_TIMEOUT(corr->wellCount(), wellLogs, 3000); // #156：从 catalog 重灌
+    }
+
+    // #973：壳内预览面板创建即经实例 sink 接线（无进程级注册表）；井斜/时深
+    // 解析器注入后，综合柱状图 XML 预览自动喂表。
+    void wellCompositePreviewUsesInstanceDerivedSink()
+    {
+      attachShellWorkflows();
+      QTemporaryDir dir;
+      QVERIFY(m_ctx->projectSvc()->createProject(dir.filePath("wc-sink.qgz")));
+      const auto cleanup = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+
+      WellComposite::ComprehensiveWellData data;
+      data.wellName = QStringLiteral("W-SINK");
+      data.minDepth = 1000.0;
+      data.maxDepth = 2000.0;
+      data.standardHorizons = {{1500.0, QStringLiteral("T35")}};
+      WellComposite::LithologyInterval litho;
+      litho.topDepth = 1000.0f;
+      litho.bottomDepth = 1200.0f;
+      litho.lithoName = QStringLiteral("泥岩");
+      data.lithologyIntervals = {litho};
+      QString xml = QString::fromUtf8(WellComposite::writeComprehensiveWellXml(data));
+      xml.replace(QStringLiteral("</Workbook>"), QStringLiteral(
+          "<Worksheet ss:Name=\"井斜数据\"><Table>"
+          "<Row><Cell><Data ss:Type=\"String\">1000</Data></Cell><Cell><Data ss:Type=\"String\">0</Data></Cell><Cell><Data ss:Type=\"String\">0</Data></Cell></Row>"
+          "<Row><Cell><Data ss:Type=\"String\">1100</Data></Cell><Cell><Data ss:Type=\"String\">15</Data></Cell><Cell><Data ss:Type=\"String\">90</Data></Cell></Row>"
+          "</Table></Worksheet>"
+          "<Worksheet ss:Name=\"时深数据\"><Table>"
+          "<Row><Cell><Data ss:Type=\"String\">1000</Data></Cell><Cell><Data ss:Type=\"String\">850</Data></Cell></Row>"
+          "<Row><Cell><Data ss:Type=\"String\">2000</Data></Cell><Cell><Data ss:Type=\"String\">1450</Data></Cell></Row>"
+          "</Table></Worksheet></Workbook>"));
+      const QString srcPath = dir.filePath(QStringLiteral("well.xml"));
+      {
+        QFile f(srcPath);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(xml.toUtf8());
+      }
+
+      auto *sink = m_win->wellCompositeDerivedSink();
+      QVERIFY(sink);
+      sink->setDepthTableParsers(
+          [](const QString &path, QVector<WellComposite::DeviationStation> *out, QString *error) {
+            QVector<WellComposite::XmlDeviationStation> parsed;
+            if (!WellComposite::parseDeviationSurvey(path, parsed, error)) return false;
+            for (const auto &station : parsed)
+              out->append({station.md, station.inclinationDeg, station.azimuthDeg});
+            return true;
+          },
+          [](const QString &path, QVector<QPair<double, double>> *out, QString *error) {
+            return WellComposite::parseTimeDepthTable(path, *out, error);
+          });
+
+      auto *catalog = m_ctx->importSvc()->catalog();
+      CatalogAsset asset;
+      asset.id = QStringLiteral("ast-wc-sink");
+      asset.type = QStringLiteral("outsource_workbook");
+      asset.format = QStringLiteral("xml");
+      asset.displayName = QStringLiteral("well.xml");
+      QVERIFY(catalog->addAsset(asset));
+      CatalogVersion raw;
+      raw.id = QStringLiteral("ver-wc-sink");
+      raw.assetId = asset.id;
+      raw.stage = QStringLiteral("RAW");
+      raw.versionNumber = 1;
+      raw.managed = false;
+      raw.path = srcPath;
+      raw.fileName = QStringLiteral("well.xml");
+      QVERIFY(catalog->addVersion(raw));
+
+      auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
+      QVERIFY(preview);
+      QSignalSpy applied(sink, &WellComposite::WellCompositeDerivedSink::depthTablesApplied);
+      preview->openAsset(asset.id);
+      QTRY_VERIFY_WITH_TIMEOUT(m_win->findChild<WellComposite::WellCompositePanel *>(QStringLiteral("wellCompositePanel")), 3000);
+      auto *panel = m_win->findChild<WellComposite::WellCompositePanel *>(QStringLiteral("wellCompositePanel"));
+      QVERIFY(panel);
+      QTRY_VERIFY_WITH_TIMEOUT(panel->hasDeviationSurvey() && panel->hasTimeDepthTable(), 2000);
+      QTRY_VERIFY_WITH_TIMEOUT(applied.count() >= 1, 2000);
+      QCOMPARE(applied.first().at(1).toBool(), true);
+      QCOMPARE(applied.first().at(2).toBool(), true);
     }
 
     void comparisonUsesAvailableMapWidth()

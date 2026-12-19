@@ -403,6 +403,7 @@ void PaleoMainWindow::buildCenterArea()
   addDockWidget(Qt::LeftDockWidgetArea, m_dataListDock);
   m_previewTabs = new DataPreviewTabs(m_workspaceStack);
   m_previewTabs->setObjectName(QStringLiteral("dataPreview"));
+  setWellCompositePanelConfigurator({}); // 先装壳内派生 sink 接线；组装根后续叠加业务 configurator
   m_previewTabs->setAccessibleName(tr("数据预览"));
   m_previewTabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
   m_workspaceStack->addWidget(m_previewTabs); // 1: all remaining space is visualization

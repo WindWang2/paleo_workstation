@@ -2,6 +2,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QList>
 #include <QObject>
 #include <QPair>
 #include <QPointer>
@@ -41,9 +42,8 @@ class WellCompositePanel;
 // 柱状图 XML 完成即自动解析「井斜数据」/「时深数据」工作表并喂
 // DepthTransform（TVD/TWT 副刻度与读数条）。
 //
-// 默认实例：attachWorkflows 装一次、全局可见；面板构造即挂接（生产序 =
-// 壳先装 sink、预览页后建面板；迟装时补挂已注册面板）。与 TrackRegistry
-// 同一视图层单例先例。
+// 实例接线：壳/组装根持有一个 sink，并在每个预览面板创建时显式
+// watchPanel。面板不进程级自注册；壳内对齐刷新只遍历本 sink 已接线的活面板。
 class WellCompositeDerivedSink : public QObject
 {
   Q_OBJECT
@@ -78,11 +78,8 @@ public:
   bool hasSerializer() const { return bool(m_serialize); }
   bool hasDepthTableParsers() const { return bool(m_parseDeviation) && bool(m_parseTimeDepth); }
 
-  // ---- 默认实例 ----
-  static void setDefault(WellCompositeDerivedSink *sink);
-  static WellCompositeDerivedSink *defaultSink();
-  // 面板构造期调用：登记进活跃面板表并挂接当前默认 sink。
-  static void registerPanel(WellCompositePanel *panel);
+  // 面板创建后由壳/组装根显式接线；重复接线幂等。
+  void watchPanel(WellCompositePanel *panel);
 
   // 意图落成：序列化 → 受管落位 → DERIVED 登记。成功返回 catalog 版本 id
   // （managedPath 出参给调用方展示）；失败回空串 + error 原文。
@@ -97,8 +94,6 @@ signals:
   void depthTablesApplied(const QString &sourcePath, bool deviation, bool timeDepth);
 
 private:
-  friend class WellCompositeDerivedSinkStaticAccess; // 测试直达活跃面板表
-  void watch(WellCompositePanel *panel);
   void feedDepthTables(WellCompositePanel *panel, const QString &sourcePath);
 
   DataCatalog *m_catalog = nullptr;
@@ -108,8 +103,7 @@ private:
   TimeDepthParseFn m_parseTimeDepth;
   std::function<void(WellCompositePanel *)> m_alignmentProvider;
 
-  static QPointer<WellCompositeDerivedSink> s_default;
-  static QList<QPointer<WellCompositePanel>> &livePanels();
+  QList<QPointer<WellCompositePanel>> m_panels;
 };
 
 } // namespace WellComposite

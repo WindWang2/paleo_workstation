@@ -49,6 +49,8 @@
 2026-12-18（#973 wellcomposite-wiring 批）：`WellCompositePanel` 删除进程级静态 selection/factory 注入；生产预览面板改由 `DataPreviewTabs` 的窄 configurator 回调按实例接线，未显式注入的对比预览明确保持未接入。进程级 provider 剩余 `WellCompositeDerivedSink` 留待下一批。
 2026-12-19（#973 selector-wiring 批）：`main.cpp` 不再经 `findChild<SubIntervalSelectorBar>` 直查壳内视图；壳在装配 selector 时持有实例句柄并提供 `refreshSubIntervalProjectResults` 窄出口，分类结果刷新经信号直连该出口。壳内三处层位/工程重载同步改用实例句柄。
 
+2026-12-19（#973 derivedsink 批）：`WellCompositeDerivedSink` 删除进程级 `defaultSink/setDefault/registerPanel` 单例与活跃面板注册表；壳持有一个实例，预览面板创建时经 configurator 链显式 `watchPanel`（幂等），对齐刷新只遍历本实例已接线面板。sink 装配提前到 `attachSections` 之前，剖面时深对齐 provider 接线不再因装配序静默缺席。`tst_ui` 新增壳内 XML 预览自动喂表集成回归。
+
 
 ## 目标
 

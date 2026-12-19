@@ -3,7 +3,6 @@
 
 #include "../domain/result.h"
 #include "../domain/seismic/seismicsectionobject.h"
-#include "../domain/result.h"
 #include <QString>
 
 class PaleoProjectStore;

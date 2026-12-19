@@ -1,6 +1,7 @@
 // 层：测试壳
 #include <QtTest>
 
+#include "domain/seismic/seismicsectionintersection.h"
 #include "domain/seismic/seismicsectionobject.h"
 
 #include <cmath>
@@ -119,6 +120,135 @@ private slots:
     QVERIFY(col.findById(obj.id) != nullptr);
     QVERIFY(col.remove(obj.id));
     QVERIFY(col.findById(obj.id) == nullptr);
+  }
+
+  void v1LegacyJsonLoadsWithSafeV2Defaults() {
+    const QByteArray v1Json = QByteArrayLiteral(
+        R"({"id":"legacy-1","name":"旧剖面","profile":{"kind":"inline","lineIndex":55,"traceCount":120},"planar":{"crs":"EPSG:32650","polyline":[{"x":0,"y":0},{"x":1000,"y":0}]},"strata":[{"id":"st-old","name":"T30","avgTwtMs":1200}],"markers":[{"id":"mk-old","name":"旧点","traceFrac":0.5,"twtMs":1210}]})");
+    bool ok = false;
+    const SeismicSectionObject parsed = SeismicSectionObject::fromJson(v1Json, &ok);
+    QVERIFY(ok);
+    QCOMPARE(parsed.schemaVersion, 1);
+    QCOMPARE(parsed.id, QStringLiteral("legacy-1"));
+    QCOMPARE(parsed.lineCode, QString());
+    QCOMPARE(parsed.planar.startLabel, QStringLiteral("A"));
+    QCOMPARE(parsed.planar.endLabel, QStringLiteral("A'"));
+    QVERIFY(parsed.planar.visibleOnMap);
+    QVERIFY(parsed.planar.vertexWellIds.isEmpty());
+    QCOMPARE(parsed.markers.size(), 1);
+    QCOMPARE(parsed.markers.first().symbolShape, MarkerSymbolShape::Diamond);
+    QVERIFY(parsed.zones.isEmpty());
+    QCOMPARE(parsed.profile.displayDefaults.gain, 1.0);
+  }
+
+  void v2ZonesMarkersAndDisplayDefaultsRoundTrip() {
+    SeismicSectionObject obj;
+    obj.id = QStringLiteral("sec-v2");
+    obj.name = QStringLiteral("HZ19 联测");
+    obj.lineCode = QStringLiteral("B-B'");
+    obj.planar.startLabel = QStringLiteral("B");
+    obj.planar.endLabel = QStringLiteral("B'");
+    obj.planar.vertexWellIds = {QStringLiteral("W1"), QStringLiteral("W2")};
+    obj.planar.visibleOnMap = false;
+    obj.profile.displayDefaults.colorMapId = QStringLiteral("rwb");
+    obj.profile.displayDefaults.displayMode = QStringLiteral("mixed");
+    obj.profile.displayDefaults.gain = 2.5;
+    obj.profile.displayDefaults.viewStartFrac = 0.8;
+    obj.profile.displayDefaults.viewEndFrac = 0.2;
+    obj.profile.displayDefaults.viewTopTwtMs = 900.0;
+    obj.profile.displayDefaults.viewBottomTwtMs = 2100.0;
+
+    SectionPointMarker mk;
+    mk.id = QStringLiteral("mk-star");
+    mk.name = QStringLiteral("高点");
+    mk.symbolShape = MarkerSymbolShape::Star;
+    mk.wellId = QStringLiteral("W1");
+    mk.evidenceId = QStringLiteral("ev-42");
+    mk.updatedUtc = QStringLiteral("2026-12-19T10:00:00Z");
+    obj.markers.append(mk);
+
+    SectionZoneAnnotation z;
+    z.id = QStringLiteral("zn-1");
+    z.name = QStringLiteral("强振幅河道带");
+    z.startFrac = 0.7;
+    z.endFrac = 0.3;
+    z.topTwtMs = 1500.0;
+    z.bottomTwtMs = 1200.0;
+    z.stratumName = QStringLiteral("T30");
+    z.note = QStringLiteral("典型下切谷");
+    obj.zones.append(z);
+
+    bool ok = false;
+    const SeismicSectionObject parsed = SeismicSectionObject::fromJson(obj.toJson(), &ok);
+    QVERIFY(ok);
+    QCOMPARE(parsed.schemaVersion, 2);
+    QCOMPARE(parsed.lineCode, QStringLiteral("B-B'"));
+    QCOMPARE(parsed.planar.startLabel, QStringLiteral("B"));
+    QCOMPARE(parsed.planar.endLabel, QStringLiteral("B'"));
+    QCOMPARE(parsed.planar.vertexWellIds, QStringList({QStringLiteral("W1"), QStringLiteral("W2")}));
+    QVERIFY(!parsed.planar.visibleOnMap);
+    QCOMPARE(parsed.profile.displayDefaults.viewStartFrac, 0.2);
+    QCOMPARE(parsed.profile.displayDefaults.viewEndFrac, 0.8);
+    QCOMPARE(parsed.markers.first().symbolShape, MarkerSymbolShape::Star);
+    QCOMPARE(parsed.markers.first().wellId, QStringLiteral("W1"));
+    QCOMPARE(parsed.markers.first().evidenceId, QStringLiteral("ev-42"));
+    QCOMPARE(parsed.zones.size(), 1);
+    QCOMPARE(parsed.zones.first().startFrac, 0.3);
+    QCOMPARE(parsed.zones.first().endFrac, 0.7);
+    QCOMPARE(parsed.zones.first().topTwtMs, 1200.0);
+    QCOMPARE(parsed.zones.first().bottomTwtMs, 1500.0);
+    QVERIFY(parsed.findZone(QStringLiteral("zn-1")) != nullptr);
+  }
+
+  void computeIntersectionsHandlesCrossingsFiltersAndTieDiffs() {
+    auto makeSec = [](const QString &id, const QString &code, const QString &crs,
+                      const QVector<QPair<double, double>> &pts, bool visible, double t30) {
+      SeismicSectionObject s;
+      s.id = id;
+      s.name = id;
+      s.lineCode = code;
+      s.planar.crs = crs;
+      s.planar.polyline = pts;
+      s.planar.visibleOnMap = visible;
+      s.planar.recomputeMetrics();
+      SectionStratumAttribute st;
+      st.id = id + QStringLiteral("-t30");
+      st.horizonId = QStringLiteral("h-t30");
+      st.name = QStringLiteral("T30");
+      st.avgTwtMs = t30;
+      s.strata.append(st);
+      return s;
+    };
+
+    const auto target = makeSec(QStringLiteral("a"), QStringLiteral("A-A'"),
+                                QStringLiteral("EPSG:32650"), {{0, 0}, {1000, 0}}, true, 1200.0);
+    const auto crossLate = makeSec(QStringLiteral("b"), QStringLiteral("B-B'"),
+                                   QStringLiteral("EPSG:32650"), {{750, -200}, {750, 200}}, true, 1212.5);
+    const auto crossEarly = makeSec(QStringLiteral("c"), QStringLiteral("C-C'"),
+                                    QStringLiteral("EPSG:32650"), {{250, -100}, {250, 0}}, true, 1195.0);
+    const auto parallel = makeSec(QStringLiteral("p"), QStringLiteral("P-P'"),
+                                  QStringLiteral("EPSG:32650"), {{0, 50}, {1000, 50}}, true, 1200.0);
+    const auto wrongCrs = makeSec(QStringLiteral("crs"), QStringLiteral("D-D'"),
+                                  QStringLiteral("EPSG:4326"), {{500, -100}, {500, 100}}, true, 1200.0);
+    const auto hidden = makeSec(QStringLiteral("hid"), QStringLiteral("H-H'"),
+                                QStringLiteral("EPSG:32650"), {{500, -100}, {500, 100}}, false, 1200.0);
+
+    const QVector<SeismicSectionObject> all{target, crossLate, crossEarly, parallel, wrongCrs, hidden};
+    const auto hits = computeSectionIntersections(target, all, true);
+    QCOMPARE(hits.size(), 2);
+    QCOMPARE(hits.at(0).otherSectionId, QStringLiteral("c")); // T-junction sorted first
+    QVERIFY(std::abs(hits.at(0).thisFrac - 0.25) < 1e-6);
+    QCOMPARE(hits.at(0).horizonDiffs.size(), 1);
+    QVERIFY(std::abs(hits.at(0).horizonDiffs.first().deltaMs - (-5.0)) < 1e-6);
+
+    QCOMPARE(hits.at(1).otherSectionId, QStringLiteral("b"));
+    QVERIFY(std::abs(hits.at(1).thisFrac - 0.75) < 1e-6);
+    QVERIFY(std::abs(hits.at(1).otherFrac - 0.5) < 1e-6);
+    QCOMPARE(hits.at(1).otherLineCode, QStringLiteral("B-B'"));
+    QVERIFY(std::abs(hits.at(1).horizonDiffs.first().deltaMs - 12.5) < 1e-6);
+
+    const auto hitsInclHidden = computeSectionIntersections(target, all, false);
+    QCOMPARE(hitsInclHidden.size(), 3);
   }
 };
 

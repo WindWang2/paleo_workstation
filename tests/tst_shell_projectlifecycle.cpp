@@ -803,6 +803,49 @@ private slots:
     m_win->setProjectSaveAskForTesting(nullptr);
   }
 
+  // #1388：连井剖面选放弃后工程保存对话再取消——放弃不得生效：脏标保留，
+  // 再次关闭必须重新询问（修复前脏标即清，再关不问、编辑静默丢失）。
+  void wellSectionDiscardDoesNotSurviveCancelledClose()
+  {
+    // 复用前序用例已开工程（套件顺序依赖，不自开自关）；窗刚被上例关上，重开。
+    QApplication::processEvents();
+    QgsProject *proj = m_ctx->projectSvc()->project();
+    QVERIFY(proj);
+    QVERIFY(!m_ctx->projectSvc()->projectPath().isEmpty());
+    const auto snap0 = proj->snappingConfig();
+    auto snap = snap0;
+    snap.setEnabled(!snap.enabled());
+    proj->setSnappingConfig(snap);
+    QVERIFY(proj->isDirty());
+    m_win->setWellSectionEditsDirtyForTesting(true);
+    int wsAsks = 0;
+    m_win->setWellSectionSaveAskForTesting(
+        [&wsAsks](const QString &, const QString &) {
+          ++wsAsks;
+          return PaleoNotify::SaveChoice::Discard;
+        });
+    int projAsks = 0;
+    m_win->setProjectSaveAskForTesting(
+        [&projAsks](const QString &, const QString &) {
+          ++projAsks;
+          return PaleoNotify::SaveChoice::Cancel;
+        });
+    const auto cleanup = qScopeGuard([this, proj, snap0] {
+      m_win->setWellSectionSaveAskForTesting(nullptr);
+      m_win->setProjectSaveAskForTesting(nullptr);
+      m_win->setWellSectionEditsDirtyForTesting(false);
+      proj->setSnappingConfig(snap0);
+    });
+    m_win->show();
+    m_win->close(); // 连井剖面放弃 → 工程保存取消 → 不关
+    QVERIFY(m_win->isVisible());
+    QCOMPARE(wsAsks, 1);
+    QCOMPARE(projAsks, 1);
+    m_win->close(); // 再关：放弃未生效，必须重新询问连井剖面
+    QVERIFY(m_win->isVisible());
+    QCOMPARE(wsAsks, 2);
+  }
+
   // 没有打开工程时，空 QgsProject 被标脏也不问。关窗、再开别的工程都直接放行。
   void noOpenProjectDoesNotAskToDiscard()
   {

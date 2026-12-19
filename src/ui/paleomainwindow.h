@@ -199,7 +199,16 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     // 图层样式、图层树顺序、地图主题只活在 .qgz 里，静默切换即丢。返回
     // false = 用户取消（调用方不得继续关闭/切换）。offscreen 且未注入询问
     // seam 时直接放行（保持无头自动化旧行为）。
-    bool maybeSaveProject();
+    // #1388：连井剖面「放弃」只在整条检查链通过后落清脏标——链中后续任一
+    // 步取消（地层对比在跑/工程保存取消）时脏标必须还在，再关仍询问。
+    bool maybeSaveProject()
+    {
+        bool wsDiscard = false;
+        if (!maybeSaveProjectChain(&wsDiscard)) return false;
+        if (wsDiscard) m_wellSectionEditsDirty = false;
+        return true;
+    }
+    bool maybeSaveProjectChain(bool *wellSectionDiscard);
     // C1/#282：编辑中的矢量图层缓冲三选一（maybeSaveProject 的第一步）。
     bool resolveDirtyLayerEdits();
     // 询问 seam：生产不调即模态；壳级测试替身模态框（offscreen 无法真的弹）。
@@ -209,6 +218,14 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     void setProjectSaveAskForTesting(const ProjectSaveAsk &ask)
     {
         m_projectSaveAsk = ask;
+    }
+    void setWellSectionSaveAskForTesting(const ProjectSaveAsk &ask)
+    {
+        m_wellSectionSaveAsk = ask;
+    }
+    void setWellSectionEditsDirtyForTesting(bool dirty)
+    {
+        m_wellSectionEditsDirty = dirty;
     }
     // #156：测井对比井集 = catalog 全部 well_log（打开工程与导入后都走这里）。
     // 面板不挂底栏页签，只刷井集（测井计算范围来源），不再逐井加载 LAS。
@@ -577,7 +594,7 @@ public:
     bool bindWellSectionStores(PaleoProjectStore *store, QString *boundPath);
     // UIS-D01：连井剖面即时保存失败要可见，并纳入 maybeSaveProject。
     bool saveWellSectionEdits(QString *error = nullptr);
-    bool resolveWellSectionEdits();
+    bool resolveWellSectionEdits(bool *discardChosen = nullptr);
     SeismicMapLink *m_sectionLink = nullptr;
     SectionWorkbench *m_sectionWorkbench = nullptr; // attachSections 持有（this 父子）
     QPointer<paleo::document::DocumentSession> m_documentSession;
@@ -702,6 +719,7 @@ public:
     QgisEditingService *m_editSvc = nullptr; // attachShellSurfaces 注入；closeEvent 保存/放弃走它
     // #282：脏工程「保存/放弃/取消」询问 seam（nullptr = 模态；测试替身）。
     ProjectSaveAsk m_projectSaveAsk;
+    ProjectSaveAsk m_wellSectionSaveAsk; // #1388 连井剖面询问 seam（nullptr = 模态）
     DataImportService *m_importSvc = nullptr; // attachWorkflows 注入；启动页「从工区文件夹新建」用
     // 壳唯一数据门面（W1）：dataPage 属性与 previewTabs 共用同一实例。
     PreviewDocService *m_previewDoc = nullptr;

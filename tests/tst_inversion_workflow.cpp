@@ -208,6 +208,8 @@ private slots:
     void bandlimitedEndToEnd();
     // 稀疏脉冲全链：登记 + 体可读 + 有限。
     void sparseEndToEnd();
+    // #1393：道头延迟/采样间隔与作业时间轴不一致的道按失败计。
+    void mismatchedTraceAxisCountedAsFailed();
     // 取消诚实：cancelled → compute 失败、publish 拒绝、无 DERIVED 版本。
     void cancelIsHonest();
     // #976：prepare 捕获的工程目录与 publish 登记器目录不一致时，旧结果必须丢弃。
@@ -422,6 +424,49 @@ void TestInversionWorkflow::sparseEndToEnd()
     const size_t base = (size_t(1) * kNXl + size_t(1)) * kNs;
     for (int i : {20, 100, 200, 280})
         QVERIFY(std::isfinite(volume[base + size_t(i)]));
+}
+
+void TestInversionWorkflow::mismatchedTraceAxisCountedAsFailed()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    m_sgyPath = dir.filePath(QStringLiteral("inv-axis.sgy"));
+    m_truthWavelet = paleo::inversion::makeRicker(kF0Hz, kDt, 128.0);
+    QVERIFY(writeInversionSegy(m_sgyPath, m_truthWavelet));
+    // 道头字节修补：道 1 延迟 4ms（字节 108）、道 2 采样间隔 4000us（字节 116）——
+    // 首道不动（作业轴由首道/二进制头定义）。道尺寸 = 240 + kNs*4。
+    QFile patch(m_sgyPath);
+    QVERIFY(patch.open(QIODevice::ReadWrite));
+    const qint64 traceBytes = 240 + qint64(kNs) * 4;
+    const auto patchU16 = [&](int traceIndex, int at, quint16 v) {
+        QVERIFY(patch.seek(3600 + traceIndex * traceBytes + at));
+        const char hi = char(quint8(v >> 8)), lo = char(quint8(v));
+        QVERIFY(patch.write(&hi, 1) == 1);
+        QVERIFY(patch.write(&lo, 1) == 1);
+    };
+    patchU16(1, 108, 4);    // 延迟 4ms ≠ 首道 0
+    patchU16(2, 116, 4000); // dt 4000us ≠ 二进制头 2000us
+    patch.close();
+
+    InversionWorkflow wf;
+    InversionWorkflow::InversionJobRequest req;
+    req.seismicPath = m_sgyPath;
+    req.wavelet = m_truthWavelet;
+    req.hasWaveletValue = true;
+    req.method = QStringLiteral("bandlimited");
+    req.lowCutHz = 8.0;
+    req.lowFreqWells = {lowFreqWell(1), lowFreqWell(2)};
+    req.horizons = flatHorizons();
+    InversionWorkflow::InversionJob job;
+    QString err;
+    QVERIFY2(wf.prepareInversionJob(req, &job, &err), qPrintable(err));
+    QThreadPool workerPool;
+    workerPool.setMaxThreadCount(4);
+    QVERIFY2(wf.computeInversionJob(&job, {}, {}, &workerPool), qPrintable(job.error));
+    QCOMPARE(job.processedTraces, kNIl * kNXl);
+    QCOMPARE(job.failedTraces, 2); // 异轴两道按失败计——修复前全部被当成功
+    QVERIFY(job.spatialEvidence.value(QStringLiteral("firstTraceFailure")).toString()
+                .contains(QStringLiteral("时间轴")));
 }
 
 void TestInversionWorkflow::cancelIsHonest()

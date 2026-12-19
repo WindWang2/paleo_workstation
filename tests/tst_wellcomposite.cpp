@@ -125,6 +125,28 @@ private slots:
     QVERIFY(!std::isfinite(empty.valueAtDepth(1200.0f)));
   }
 
+  // ---- #1378：单侧空样区间读数为 NaN，不把邻值当整段读数 ----
+  void testCurveValueAtDepthGapIsNan()
+  {
+    CurveData c;
+    c.depths = {1000.0f, 1100.0f, 1200.0f, 1300.0f};
+    c.values = {10.0f, std::numeric_limits<float>::quiet_NaN(), 30.0f, 40.0f};
+    // 空样相邻区间内部：如实缺失（修复前分别显示 10 与 30）
+    QVERIFY(!std::isfinite(c.valueAtDepth(1050.0f)));
+    QVERIFY(!std::isfinite(c.valueAtDepth(1150.0f)));
+    // 精确命中有效样仍为实测值
+    QCOMPARE(c.valueAtDepth(1000.0f), 10.0f);
+    QCOMPARE(c.valueAtDepth(1200.0f), 30.0f);
+    // 全有效区间插值口径不变
+    QCOMPARE(c.valueAtDepth(1250.0f), 35.0f);
+    // 两端都缺同样 NaN
+    CurveData c2;
+    c2.depths = {1000.0f, 1100.0f, 1200.0f, 1300.0f};
+    c2.values = {10.0f, std::numeric_limits<float>::quiet_NaN(),
+                 std::numeric_limits<float>::quiet_NaN(), 40.0f};
+    QVERIFY(!std::isfinite(c2.valueAtDepth(1150.0f)));
+  }
+
   void testLithologyPatterns()
   {
     // 测试常见岩性画刷生成

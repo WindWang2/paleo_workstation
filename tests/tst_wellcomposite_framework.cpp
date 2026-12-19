@@ -835,11 +835,15 @@ private slots:
     // 把空档伪造成 0.00 污染道头读数/tooltip（先红）；与绘制断笔口径一致。
     c.values = {nanf(), nanf()};
     QVERIFY(std::isnan(c.valueAtDepth(1002.0f)));
-    // 一端有限取近邻（既有口径不变）。
+    // #1378：一端有限的区间内部同样是未知——把邻值当整段读数会让道头/悬停
+    // 在空档显示真实测量值，与绘制断笔矛盾（旧「取近邻」锁定即被审缺陷本身）；
+    // 精确命中有效端点仍返回该点实测值。
     c.values = {nanf(), 0.15f};
-    QCOMPARE(c.valueAtDepth(1002.0f), 0.15f);
+    QVERIFY(std::isnan(c.valueAtDepth(1002.0f)));
+    QCOMPARE(c.valueAtDepth(1005.0f), 0.15f);
     c.values = {0.10f, nanf()};
-    QCOMPARE(c.valueAtDepth(1002.0f), 0.10f);
+    QVERIFY(std::isnan(c.valueAtDepth(1002.0f)));
+    QCOMPARE(c.valueAtDepth(1000.0f), 0.10f);
     // 两端有限照常插值（回归保护）。
     c.values = {0.10f, 0.20f};
     QCOMPARE(c.valueAtDepth(1002.0f), 0.14f);

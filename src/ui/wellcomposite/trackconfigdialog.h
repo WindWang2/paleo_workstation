@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDialog>
 
@@ -28,7 +29,7 @@ class QTableWidget;
 namespace WellComposite
 {
 
-class TrackConfigDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT TrackConfigDialog : public QDialog
 {
   Q_OBJECT
 

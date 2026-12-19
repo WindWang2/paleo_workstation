@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "catalog/documentsourceprojection.h"
 #include "services/documentrelationresolver.h"
 #include "services/hostcallcontext.h"
@@ -46,7 +47,7 @@ struct TimeDepthCandidatePage {
 };
 // One active project, many consumers. Binding performs metadata-only restoration;
 // source byte access is explicit and goes through the task service.
-class DocumentSession : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT DocumentSession : public QObject {
     Q_OBJECT
 public:
     explicit DocumentSession(PaleoProjectStore *store,PaleoTaskService *tasks,QObject *parent=nullptr);

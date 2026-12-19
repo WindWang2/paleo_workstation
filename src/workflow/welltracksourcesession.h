@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "services/welltracksource.h"
 #include <QObject>
@@ -18,7 +19,7 @@ struct Track {
   QString label;
 };
 
-class WellTrackSourceSession : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT WellTrackSourceSession : public QObject {
   Q_OBJECT
 public:
   WellTrackSourceSession(document::DocumentSession *document, PaleoTaskService *tasks,

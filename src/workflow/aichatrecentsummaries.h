@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../ai/chat/chatsessionindex.h"
 #include <QHash>
 #include <QMutex>
@@ -27,7 +28,7 @@ class PaleoTaskService;
 // 的新鲜度戳不匹配会让条目自动进入待修复；进程在权威写入与缓存更新之间
 // 终止、外部删除/替换、快速连续 checkpoint，都收敛到磁盘事实。缓存错误不
 // 触发正文清洗，也不反向影响 G2 保存欠账语义。
-class AiChatRecentSummaries : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AiChatRecentSummaries : public QObject {
   Q_OBJECT
 public:
   explicit AiChatRecentSummaries(QObject *parent = nullptr);

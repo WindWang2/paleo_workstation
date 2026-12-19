@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "domain/seismic/seismicsectionobject.h"
 
@@ -16,7 +17,7 @@ class QSpinBox;
 namespace paleo::seismicobj {
 
 // 地层属性编辑对话框
-class SectionStratumEditDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionStratumEditDialog : public QDialog {
   Q_OBJECT
 public:
   explicit SectionStratumEditDialog(const SectionStratumAttribute &initial = {},
@@ -42,7 +43,7 @@ private:
 };
 
 // 特殊点位标注编辑对话框
-class SectionPointMarkerEditDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionPointMarkerEditDialog : public QDialog {
   Q_OBJECT
 public:
   explicit SectionPointMarkerEditDialog(const SectionPointMarker &initial = {},
@@ -69,7 +70,7 @@ private:
 };
 
 // 剖面对象元信息与平面测线编辑对话框
-class SectionPlanarEditDialog : public QDialog {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionPlanarEditDialog : public QDialog {
   Q_OBJECT
 public:
   explicit SectionPlanarEditDialog(const SeismicSectionObject &initial = {},

@@ -17,28 +17,30 @@ target_link_libraries(paleo_services INTERFACE paleo_services_host)
 
 add_library(paleo_ui_host INTERFACE)
 add_library(paleo_ui_host_obj OBJECT
+  src/ui/host/idatapagehost.h
   src/ui/host/ipaleoshellhost.h
   src/ui/host/shellhookregistry.h
   src/ui/host/shellhookregistry.cpp
 )
 target_include_directories(paleo_ui_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_host_obj PUBLIC paleo_services_host paleo_services_capability paleo_services_runtime paleo_domain Qt6::Widgets)
-target_link_libraries(paleo_ui_shell PUBLIC paleo_ui_host)
+target_link_libraries(paleo_ui_shell_obj PUBLIC paleo_ui_host)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_host)
 
-add_library(paleo_ui_shell_host STATIC
+add_library(paleo_ui_shell_host INTERFACE)
+add_library(paleo_ui_shell_host_obj OBJECT
   src/ui/host/paleoshellhostadapter.h
   src/ui/host/paleoshellhostadapter.cpp
 )
-target_include_directories(paleo_ui_shell_host PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_shell_host PUBLIC paleo_ui_shell paleo_ui_host paleo_workflow_ops paleo_saribbon)
+target_include_directories(paleo_ui_shell_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_shell_host_obj PUBLIC paleo_ui_shell_obj paleo_ui_host paleo_workflow_ops paleo_saribbon)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shell_host)
 
-target_sources(paleo_app PRIVATE
+target_sources(paleo_app_obj PRIVATE
   src/app/appcontexthostadapter.h
   src/app/appcontexthostadapter.cpp
 )
-target_link_libraries(paleo_app PUBLIC paleo_ui_shell_host paleo_services_host)
+target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_host_obj paleo_services_host)
 
 add_paleo_test(tst_host_contracts
   LIBS paleo_ui_host paleo_services_host paleo_services_capability paleo_services_runtime Qt6::Widgets
@@ -74,6 +76,127 @@ if(PALEO_LOCKED_ORT)
       paleo_services_host
       Qt6::Core
   )
+  install(TARGETS paleo_plugin_onnx
+    LIBRARY DESTINATION plugins
+    RUNTIME DESTINATION plugins)
+endif()
+
+paleo_add_feature_plugin(paleo_plugin_data_preview
+  SOURCES
+    src/app/plugins/datapreviewfeatureplugin.h
+    src/app/plugins/datapreviewfeatureplugin.cpp
+  LINK_PRIVATE
+    paleo_ui_data
+    paleo_ui_preview
+    paleo_ui_host
+    paleo_services_host
+    paleo_ui_kit
+    paleo_runtime
+    paleo_core_sdk
+    Qt6::Widgets
+)
+
+paleo_add_feature_plugin(paleo_plugin_stratigraphy
+  SOURCES
+    src/app/plugins/stratigraphyfeatureplugin.h
+    src/app/plugins/stratigraphyfeatureplugin.cpp
+  LINK_PRIVATE
+    paleo_workflow_stratigraphy
+    paleo_ui_host
+    paleo_services_host
+    paleo_ui_kit
+    paleo_runtime
+    paleo_core_sdk
+    Qt6::Widgets
+)
+
+paleo_add_feature_plugin(paleo_plugin_seismic
+  SOURCES
+    src/app/plugins/seismicfeatureplugin.h
+    src/app/plugins/seismicfeatureplugin.cpp
+  LINK_PRIVATE
+    paleo_ui_seismic
+    paleo_workflow_seismic
+    paleo_qgis_map
+    paleo_ui_icons
+    paleo_ui_host
+    paleo_services_host
+    paleo_data_gis
+    paleo_ui_kit
+    paleo_runtime
+    paleo_core_sdk
+    Qt6::Widgets
+)
+
+paleo_add_feature_plugin(paleo_plugin_ai_agent
+  SOURCES
+    src/app/plugins/aiagentfeatureplugin.h
+    src/app/plugins/aiagentfeatureplugin.cpp
+  LINK_PRIVATE
+    paleo_workflow_aichat
+    paleo_ui_host
+    paleo_services_host
+    paleo_ui_kit
+    paleo_runtime
+    paleo_core_sdk
+    Qt6::Widgets
+)
+
+paleo_add_feature_plugin(paleo_plugin_mapping
+  SOURCES
+    src/app/plugins/mappingfeatureplugin.h
+    src/app/plugins/mappingfeatureplugin.cpp
+  LINK_PRIVATE
+    paleo_workflow_mapping
+    paleo_ui_host
+    paleo_services_host
+    paleo_ui_kit
+    paleo_runtime
+    paleo_core_sdk
+    Qt6::Widgets
+)
+
+install(TARGETS
+  paleo_plugin_data_preview
+  paleo_plugin_stratigraphy
+  paleo_plugin_seismic
+  paleo_plugin_ai_agent
+  paleo_plugin_mapping
+  LIBRARY DESTINATION plugins
+  RUNTIME DESTINATION plugins)
+
+set(_paleo_runtime_plugins
+  paleo_plugin_data_preview
+  paleo_plugin_vdb
+  paleo_plugin_stratigraphy
+  paleo_plugin_seismic
+  paleo_plugin_ai_agent
+  paleo_plugin_mapping
+)
+if(PALEO_LOCKED_ORT)
+  list(APPEND _paleo_runtime_plugins paleo_plugin_onnx)
+endif()
+
+if(TARGET paleo)
+  add_dependencies(paleo ${_paleo_runtime_plugins})
+endif()
+if(TARGET tst_commandshell)
+  add_dependencies(tst_commandshell ${_paleo_runtime_plugins})
+endif()
+
+add_paleo_test(tst_plugin_abi
+  MODULE services
+  LIBS paleo_app paleo_services_host paleo_ui_host paleo_qgis_map paleo_workflow_ops Qt6::Widgets
+  SOURCES tests/services/tst_plugin_abi.cpp
+)
+add_dependencies(tst_plugin_abi ${_paleo_runtime_plugins})
+target_compile_definitions(tst_plugin_abi PRIVATE
+  PALEO_PROD_PLUGIN_DIR="${PALEO_PLUGIN_OUTPUT_DIR}"
+)
+if(PALEO_LOCKED_ORT)
+  target_compile_definitions(tst_plugin_abi PRIVATE PALEO_HAVE_ORT=1)
+else()
+  target_compile_definitions(tst_plugin_abi PRIVATE PALEO_HAVE_ORT=0)
 endif()
 
 add_paleo_test(tst_plugin_loader

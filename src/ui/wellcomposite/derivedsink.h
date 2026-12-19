@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QByteArray>
 #include <QList>
@@ -44,7 +45,7 @@ class WellCompositePanel;
 //
 // 实例接线：壳/组装根持有一个 sink，并在每个预览面板创建时显式
 // watchPanel。面板不进程级自注册；壳内对齐刷新只遍历本 sink 已接线的活面板。
-class WellCompositeDerivedSink : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositeDerivedSink : public QObject
 {
   Q_OBJECT
 

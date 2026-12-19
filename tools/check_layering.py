@@ -1011,10 +1011,10 @@ def _parse_cmake_targets_detailed(repo_root):
                 library_targets.add(tgt)
                 section = ""
                 for tok in tokens[1:]:
-                    if tok in ("OUTPUT_DIR", "SOURCES", "LINK_PUBLIC", "LINK_PRIVATE"):
+                    if tok in ("OUTPUT_DIR", "OBJECT_LIBS", "SOURCES", "LINK_PUBLIC", "LINK_PRIVATE"):
                         section = tok
                         continue
-                    if section in ("LINK_PUBLIC", "LINK_PRIVATE"):
+                    if section in ("OBJECT_LIBS", "LINK_PUBLIC", "LINK_PRIVATE"):
                         if tok not in CMAKE_LINK_KEYWORDS and not tok.startswith(("$", "-")):
                             target_links.setdefault(tgt, set()).add(tok)
                     elif section == "SOURCES":

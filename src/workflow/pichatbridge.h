@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "ai/chat/chatmessage.h"
 #include "ai/chat/domaintools.h"
 #include "chattoolselection.h"
@@ -14,7 +15,7 @@ class PaleoTaskService;
 class PaleoTask;
 // The Pi conversation loop. No model settings/auth client or tool executor
 // lives here: the existing controller receives requests and remains authority.
-class PiChatBridge : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT PiChatBridge : public QObject {
   Q_OBJECT
 public:
   explicit PiChatBridge(QObject *parent = nullptr);

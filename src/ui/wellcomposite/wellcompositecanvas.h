@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 #include <QScrollBar>
@@ -35,7 +36,7 @@ namespace WellComposite
 class WellCompositeHeader;
 class WellCompositeBody;
 
-class WellCompositeCanvas : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositeCanvas : public QWidget
 {
   Q_OBJECT
 
@@ -307,7 +308,7 @@ private:
 // ----------------------------------------------------------------------------
 // 置顶道头组件 (Header Widget)：D1.3 拖拽换位 / D1.4 分隔线调宽 / 焦点环 D7.2
 // ----------------------------------------------------------------------------
-class WellCompositeHeader : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositeHeader : public QWidget
 {
   Q_OBJECT
 public:
@@ -334,7 +335,7 @@ private:
 // ----------------------------------------------------------------------------
 // 道体组件 (Body Widget)：手势 + 右键菜单 + 橡皮筋 + 标志层编辑拖拽
 // ----------------------------------------------------------------------------
-class WellCompositeBody : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositeBody : public QWidget
 {
   Q_OBJECT
 public:

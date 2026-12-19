@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QPointer>
 #include <QWidget>
@@ -19,7 +20,7 @@ class QgsVectorLayer;
 // ui/datapreview/previewidentifypanel — identify 结果面板 + 矢量全表模式
 //（P2 D2.5/D7.x）。结果列表 + 属性卡（字段/值表，可复制行）+ 导出 CSV；
 // 空命中给「未命中任何要素」反馈（D7.6）。
-class PreviewIdentifyPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewIdentifyPanel : public QWidget
 {
     Q_OBJECT
   public:
@@ -53,7 +54,7 @@ class PreviewIdentifyPanel : public QWidget
 
 // D7.3 全表模式：矢量资产属性表分页浏览（页大小 100）+ 点列头排序 +
 // 列过滤（选列 + 包含文本）。非模态对话框由分支 new（父 = 预览页）。
-class PreviewAttributeTableDialog : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewAttributeTableDialog : public QWidget
 {
     Q_OBJECT
   public:

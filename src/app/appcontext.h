@@ -1,5 +1,6 @@
 // 层：组装根
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <functional>
@@ -71,7 +72,7 @@ namespace paleo::document {class DocumentSession;}
 namespace paleo::capability {class CapabilityHost;}
 namespace paleo::petrophys {class PetroPhysTaskService;}
 
-class AppContext : public QObject
+class PALEO_SHELL_EXPORT AppContext : public QObject
 {
   Q_OBJECT
   public:

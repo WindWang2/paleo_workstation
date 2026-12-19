@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "constraintimport.h"
 #include "mappingeditingversionservice.h"
 #include "mappingpolygonizeservice.h"
@@ -76,7 +77,7 @@ struct MappingPredictionSession
 // One project-bound catalog writer; all QGIS/catalog mutations run on its GUI
 // thread.
 struct ClusterWellPreview;
-class MappingWorkbench : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingWorkbench : public QObject {
   Q_OBJECT
 public:
   MappingWorkbench(QgisLayerService *layers, QgisProcessingService *processing,

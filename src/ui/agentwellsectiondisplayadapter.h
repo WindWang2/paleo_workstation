@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QByteArray>
 #include <QHash>
 #include <QJsonArray>
@@ -22,7 +23,7 @@ class WellSectionPanel;
 // 仅登记主 WellSectionPanel（由 PaleoMainWindow 明确传入，不扫描 QObject 树，
 // 不登记 WellSectionFenceWidget 子面板）；以 WellSectionAgentDisplay 与
 // Panel/RenderState 为唯一事实源签发随机临时句柄与 state_token / frame_ref。
-class AgentWellSectionDisplayAdapter : public QObject,
+class PALEO_DOMAIN_UI_WELLS_EXPORT AgentWellSectionDisplayAdapter : public QObject,
                                          public paleo::agent::wellsectiondisplay::Access {
   Q_OBJECT
 public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QPointer>
 #include <QWidget>
 
@@ -20,7 +21,7 @@ class QgsLayoutItem;
 // 外部选中变化（视图/别的面板）由壳调 highlightItem 同步树的高亮。
 // 生命周期：模型归 layout 所有；树里的 QgsLayoutItem* 经 itemFromIndex 取，
 // 只作信号载荷——接收方自行守悬挂（壳/面板已有 QPointer 纪律）。
-class PaleoLayoutItemTree : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutItemTree : public QWidget
 {
     Q_OBJECT
 

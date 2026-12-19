@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QByteArray>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -22,7 +23,7 @@ class SeismicSectionDockWidget;
 // 内容代次 + 显示修订的 state_token，把 JSON 合同解码为主剖面 typed 调用并把
 // 真实读回拼成回执。只接有限语义接口，不做对象名驱动的通用控件自动化，
 // 不打开/聚焦/滚动任何窗口来回答查询，不加载任何体。
-class AgentSeismicDisplayAdapter : public QObject,
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT AgentSeismicDisplayAdapter : public QObject,
                                    public paleo::agent::seismicdisplay::Access
 {
   Q_OBJECT

@@ -14,8 +14,8 @@
     "configuration": "static union of conditional branches; not a per-configure target list"
   },
   "modules": {
-    "paleo_ai": {
-      "kind": "static",
+    "paleo_ai_obj": {
+      "kind": "object",
       "sources": [
         "src/ai/chat/capabilityinspectiontool.cpp",
         "src/ai/chat/chatmessage.cpp",
@@ -65,14 +65,14 @@
         "paleo_domain",
         "paleo_services_capability",
         "paleo_services_hostcontext",
-        "paleo_services_preview",
-        "paleo_services_projectdata",
+        "paleo_services_preview_obj",
+        "paleo_services_projectdata_obj",
         "paleo_services_pythonanalysis",
         "paleo_services_pythonruntime",
         "paleo_services_query",
-        "paleo_services_seismic",
+        "paleo_services_seismic_obj",
         "paleo_services_toolresults",
-        "paleo_services_well",
+        "paleo_services_well_obj",
         "paleo_store"
       ]
     },
@@ -210,8 +210,25 @@
         "paleo_domain"
       ]
     },
-    "paleo_app": {
-      "kind": "static",
+    "paleo_app_agentproviders_obj": {
+      "kind": "object",
+      "sources": [
+        "src/app/agentproviderwiring.cpp",
+        "src/app/pythonanalysiswiring.cpp",
+        "src/app/pythonenvironmentwiring.cpp",
+        "src/app/pythoninputbinding_internal.cpp",
+        "src/app/pythonnumerictablewiring.cpp",
+        "src/app/pythonseismictracewiring.cpp"
+      ],
+      "links": [
+        "Paleo::paleo_data_service",
+        "paleo_services_core",
+        "paleo_workflow_aichat",
+        "paleo_workflow_project"
+      ]
+    },
+    "paleo_app_obj": {
+      "kind": "object",
       "sources": [
         "src/app/agentmapdisplaywiring.cpp",
         "src/app/agentmapobservationwiring.cpp",
@@ -234,18 +251,18 @@
         "src/app/geostaticwiring.cpp",
         "src/app/onnxwiring.cpp",
         "src/app/petrophysatomwiring.cpp",
+        "src/app/pluginhostwiring.cpp",
+        "src/app/pluginhostwiring.h",
         "src/app/portableenvironment.cpp",
-        "src/app/seismicsectionobjectwiring.cpp",
         "src/app/synthetictracewiring.cpp",
         "src/app/traceinversionwiring.cpp",
         "src/app/unitonnxwiring.cpp",
-        "src/app/vdbwiring.cpp",
         "src/app/wellclusterwiring.cpp",
         "src/app/wellproviderwiring.cpp"
       ],
       "links": [
         "paleo_ai",
-        "paleo_app_agentproviders",
+        "paleo_app_agentproviders_obj",
         "paleo_domain",
         "paleo_io",
         "paleo_linkage",
@@ -258,8 +275,8 @@
         "paleo_services_query",
         "paleo_services_toolresults",
         "paleo_store",
-        "paleo_ui_shell",
-        "paleo_ui_shell_host",
+        "paleo_ui_shell_host_obj",
+        "paleo_ui_shell_obj",
         "paleo_workflow_capability",
         "paleo_workflow_python",
         "paleo_workflow_results",
@@ -267,25 +284,8 @@
         "paleo_workflow_unitonnx"
       ]
     },
-    "paleo_app_agentproviders": {
-      "kind": "static",
-      "sources": [
-        "src/app/agentproviderwiring.cpp",
-        "src/app/pythonanalysiswiring.cpp",
-        "src/app/pythonenvironmentwiring.cpp",
-        "src/app/pythoninputbinding_internal.cpp",
-        "src/app/pythonnumerictablewiring.cpp",
-        "src/app/pythonseismictracewiring.cpp"
-      ],
-      "links": [
-        "Paleo::paleo_data_service",
-        "paleo_services_core",
-        "paleo_workflow_aichat",
-        "paleo_workflow_project"
-      ]
-    },
-    "paleo_batchjobpanel": {
-      "kind": "static",
+    "paleo_batchjobpanel_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/batchjobpanel.cpp"
       ],
@@ -294,8 +294,8 @@
         "paleo_ui_theme"
       ]
     },
-    "paleo_batchqueue": {
-      "kind": "static",
+    "paleo_batchqueue_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/batchjobqueue.cpp"
       ],
@@ -370,6 +370,22 @@
         "paleo_qgis_core_deps"
       ]
     },
+    "paleo_domain_mapping_wf": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "Qt6::Core",
+        "paleo_core_sdk",
+        "paleo_data_gis",
+        "paleo_deps",
+        "paleo_domain_services",
+        "paleo_domain_workflow",
+        "paleo_runtime",
+        "paleo_workflow_aichat_obj",
+        "paleo_workflow_capability_obj",
+        "paleo_workflow_mapping_obj"
+      ]
+    },
     "paleo_domain_obj": {
       "kind": "object",
       "sources": [
@@ -422,6 +438,107 @@
       "links": [
         "paleo_deps",
         "paleo_glm"
+      ]
+    },
+    "paleo_domain_services": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "${_paleo_domain_services_private}",
+        "${_paleo_domain_services_public}",
+        "paleo_ai_obj",
+        "paleo_linkage_obj",
+        "paleo_services_piagent_obj",
+        "paleo_services_preview_obj",
+        "paleo_services_projectdata_obj",
+        "paleo_services_seismic_obj",
+        "paleo_services_stratigraphy_obj",
+        "paleo_services_well_obj"
+      ]
+    },
+    "paleo_domain_ui_seismic": {
+      "kind": "shared",
+      "sources": [
+        "resources/seismic_shaders.qrc"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_data_gis",
+        "paleo_domain_mapping_wf",
+        "paleo_domain_services",
+        "paleo_domain_ui_wells",
+        "paleo_domain_workflow",
+        "paleo_runtime",
+        "paleo_seismic_sbm_facade",
+        "paleo_ui_deps",
+        "paleo_ui_kit",
+        "paleo_ui_seismic_obj"
+      ]
+    },
+    "paleo_domain_ui_wells": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "Paleo::paleo_data_service",
+        "Paleo::paleo_stratigraphy_service",
+        "Qt6::Widgets",
+        "paleo_batchjobpanel_obj",
+        "paleo_core_sdk",
+        "paleo_data_gis",
+        "paleo_domain_services",
+        "paleo_domain_workflow",
+        "paleo_runtime",
+        "paleo_ui_common_obj",
+        "paleo_ui_deps",
+        "paleo_ui_edittools_obj",
+        "paleo_ui_kit",
+        "paleo_ui_stratigraphy_obj",
+        "paleo_ui_wellcomposite_obj",
+        "paleo_ui_wellsection_obj"
+      ]
+    },
+    "paleo_domain_ui_workspace": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "Paleo::paleo_data_service",
+        "Qt6::Network",
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_data_gis",
+        "paleo_domain_mapping_wf",
+        "paleo_domain_services",
+        "paleo_domain_ui_seismic",
+        "paleo_domain_ui_wells",
+        "paleo_domain_workflow",
+        "paleo_runtime",
+        "paleo_ui_ai_obj",
+        "paleo_ui_data_obj",
+        "paleo_ui_deps",
+        "paleo_ui_kit",
+        "paleo_ui_layout_obj",
+        "paleo_ui_mapping_obj",
+        "paleo_ui_preview_obj"
+      ]
+    },
+    "paleo_domain_workflow": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "${_paleo_domain_workflow_public}",
+        "paleo_batchqueue_obj",
+        "paleo_workflow_dataops_obj",
+        "paleo_workflow_llmdiagnostics_obj",
+        "paleo_workflow_ops_obj",
+        "paleo_workflow_project_obj",
+        "paleo_workflow_python_obj",
+        "paleo_workflow_results_obj",
+        "paleo_workflow_seismic_obj",
+        "paleo_workflow_session_obj",
+        "paleo_workflow_stratigraphy_obj",
+        "paleo_workflow_tile_obj",
+        "paleo_workflow_unitonnx_obj"
       ]
     },
     "paleo_io_obj": {
@@ -586,8 +703,8 @@
         "paleo_qt_core"
       ]
     },
-    "paleo_linkage": {
-      "kind": "static",
+    "paleo_linkage_obj": {
+      "kind": "object",
       "sources": [
         "src/linkage/seismicmaplink.cpp",
         "src/linkage/selectioncontext.cpp",
@@ -601,7 +718,56 @@
         "paleo_qgis_map",
         "paleo_seismic_sbm_facade",
         "paleo_services_runtime",
-        "paleo_services_seismic"
+        "paleo_services_seismic_obj"
+      ]
+    },
+    "paleo_plugin_ai_agent": {
+      "kind": "plugin",
+      "sources": [
+        "src/app/plugins/aiagentfeatureplugin.cpp",
+        "src/app/plugins/aiagentfeatureplugin.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_runtime",
+        "paleo_services_host",
+        "paleo_ui_host",
+        "paleo_ui_kit",
+        "paleo_workflow_aichat"
+      ]
+    },
+    "paleo_plugin_data_preview": {
+      "kind": "plugin",
+      "sources": [
+        "src/app/plugins/datapreviewfeatureplugin.cpp",
+        "src/app/plugins/datapreviewfeatureplugin.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_runtime",
+        "paleo_services_host",
+        "paleo_ui_data",
+        "paleo_ui_host",
+        "paleo_ui_kit",
+        "paleo_ui_preview"
+      ]
+    },
+    "paleo_plugin_mapping": {
+      "kind": "plugin",
+      "sources": [
+        "src/app/plugins/mappingfeatureplugin.cpp",
+        "src/app/plugins/mappingfeatureplugin.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_runtime",
+        "paleo_services_host",
+        "paleo_ui_host",
+        "paleo_ui_kit",
+        "paleo_workflow_mapping"
       ]
     },
     "paleo_plugin_onnx": {
@@ -614,6 +780,56 @@
         "Qt6::Core",
         "paleo_ai_onnx",
         "paleo_services_host"
+      ]
+    },
+    "paleo_plugin_seismic": {
+      "kind": "plugin",
+      "sources": [
+        "src/app/plugins/seismicfeatureplugin.cpp",
+        "src/app/plugins/seismicfeatureplugin.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_data_gis",
+        "paleo_qgis_map",
+        "paleo_runtime",
+        "paleo_services_host",
+        "paleo_ui_host",
+        "paleo_ui_icons",
+        "paleo_ui_kit",
+        "paleo_ui_seismic",
+        "paleo_workflow_seismic"
+      ]
+    },
+    "paleo_plugin_stratigraphy": {
+      "kind": "plugin",
+      "sources": [
+        "src/app/plugins/stratigraphyfeatureplugin.cpp",
+        "src/app/plugins/stratigraphyfeatureplugin.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_core_sdk",
+        "paleo_runtime",
+        "paleo_services_host",
+        "paleo_ui_host",
+        "paleo_ui_kit",
+        "paleo_workflow_stratigraphy"
+      ]
+    },
+    "paleo_plugin_vdb": {
+      "kind": "plugin",
+      "sources": [
+        "src/app/plugins/vdbfeatureplugin.cpp",
+        "src/app/plugins/vdbfeatureplugin.h"
+      ],
+      "links": [
+        "${_paleo_vdb_plugin_private}",
+        "paleo_services_vdb_obj",
+        "paleo_ui_vdb_obj",
+        "paleo_vdb_wiring_obj",
+        "paleo_workflow_vdb_obj"
       ]
     },
     "paleo_qgis_attribute_table_obj": {
@@ -822,6 +1038,15 @@
         "paleo_store_obj"
       ]
     },
+    "paleo_saribbon": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "Qt6::Core",
+        "Qt6::Gui",
+        "Qt6::Widgets"
+      ]
+    },
     "paleo_seismic_sbm_facade": {
       "kind": "interface",
       "sources": [
@@ -983,8 +1208,8 @@
         "Qt6::Core"
       ]
     },
-    "paleo_services_piagent": {
-      "kind": "static",
+    "paleo_services_piagent_obj": {
+      "kind": "object",
       "sources": [
         "src/services/piconversation.cpp",
         "src/services/piconversation_channel.cpp",
@@ -996,8 +1221,8 @@
         "Qt6::Core"
       ]
     },
-    "paleo_services_preview": {
-      "kind": "static",
+    "paleo_services_preview_obj": {
+      "kind": "object",
       "sources": [
         "src/services/previewdoc.cpp",
         "src/services/previewdoc.h",
@@ -1015,15 +1240,15 @@
         "paleo_domain",
         "paleo_io",
         "paleo_services_core",
-        "paleo_services_projectdata",
+        "paleo_services_projectdata_obj",
         "paleo_services_runtime",
-        "paleo_services_seismic",
-        "paleo_services_well",
+        "paleo_services_seismic_obj",
+        "paleo_services_well_obj",
         "paleo_store"
       ]
     },
-    "paleo_services_projectdata": {
-      "kind": "static",
+    "paleo_services_projectdata_obj": {
+      "kind": "object",
       "sources": [
         "src/services/crossplotsources.cpp",
         "src/services/projectdata.cpp",
@@ -1038,8 +1263,8 @@
         "paleo_io",
         "paleo_seismic_sbm_facade",
         "paleo_services_core",
-        "paleo_services_stratigraphy",
-        "paleo_services_well",
+        "paleo_services_stratigraphy_obj",
+        "paleo_services_well_obj",
         "paleo_store"
       ]
     },
@@ -1197,8 +1422,8 @@
         "paleo_store_obj"
       ]
     },
-    "paleo_services_seismic": {
-      "kind": "static",
+    "paleo_services_seismic_obj": {
+      "kind": "object",
       "sources": [
         "src/services/agentseismic3ddisplayaccess.h",
         "src/services/agentseismic3ddisplaycontract.cpp",
@@ -1250,13 +1475,13 @@
         "paleo_seismic_sbm_facade",
         "paleo_services_capability",
         "paleo_services_core",
-        "paleo_services_stratigraphy",
+        "paleo_services_stratigraphy_obj",
         "paleo_services_toolresults",
         "paleo_store"
       ]
     },
-    "paleo_services_stratigraphy": {
-      "kind": "static",
+    "paleo_services_stratigraphy_obj": {
+      "kind": "object",
       "sources": [
         "src/services/analysisunitcontext.cpp",
         "src/services/analysisunitcontext.h",
@@ -1288,8 +1513,8 @@
         "Qt6::Core"
       ]
     },
-    "paleo_services_vdb": {
-      "kind": "static",
+    "paleo_services_vdb_obj": {
+      "kind": "object",
       "sources": [
         "src/services/vdbengine.cpp",
         "src/services/vdbengine.h",
@@ -1310,8 +1535,8 @@
         "paleo_store"
       ]
     },
-    "paleo_services_well": {
-      "kind": "static",
+    "paleo_services_well_obj": {
+      "kind": "object",
       "sources": [
         "src/services/agentwelldisplayaccess.h",
         "src/services/agentwellsectiondisplayaccess.h",
@@ -1392,6 +1617,33 @@
         "paleo_store"
       ]
     },
+    "paleo_shell": {
+      "kind": "shared",
+      "sources": [],
+      "links": [
+        "Paleo::paleo_data_service",
+        "Qt6::Widgets",
+        "paleo_app_agentproviders_obj",
+        "paleo_app_obj",
+        "paleo_core_sdk",
+        "paleo_data_gis",
+        "paleo_deps",
+        "paleo_domain_mapping_wf",
+        "paleo_domain_services",
+        "paleo_domain_ui_seismic",
+        "paleo_domain_ui_wells",
+        "paleo_domain_ui_workspace",
+        "paleo_domain_workflow",
+        "paleo_runtime",
+        "paleo_saribbon",
+        "paleo_sbm",
+        "paleo_seismic_sbm_facade",
+        "paleo_ui_deps",
+        "paleo_ui_kit",
+        "paleo_ui_shell_host_obj",
+        "paleo_ui_shell_obj"
+      ]
+    },
     "paleo_store_obj": {
       "kind": "object",
       "sources": [
@@ -1460,8 +1712,8 @@
         "paleo_domain"
       ]
     },
-    "paleo_ui_ai": {
-      "kind": "static",
+    "paleo_ui_ai_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/agentnavigationadapter.cpp",
         "src/ui/agentnavigationadapter.h",
@@ -1507,16 +1759,17 @@
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
-        "paleo_ui_preview",
+        "paleo_ui_preview_obj",
         "paleo_ui_theme",
         "paleo_ui_wellcomposite",
         "paleo_workflow_aichat",
         "paleo_workflow_llmdiagnostics"
       ]
     },
-    "paleo_ui_common": {
-      "kind": "static",
+    "paleo_ui_common_obj": {
+      "kind": "object",
       "sources": [
+        "src/ui/common/screenfit.h",
         "src/ui/decorations/paleodecorations.cpp",
         "src/ui/decorations/paleodecorations.h",
         "src/ui/dialogs/coreimageviewer.cpp",
@@ -1557,8 +1810,8 @@
         "paleo_ui_theme"
       ]
     },
-    "paleo_ui_data": {
-      "kind": "static",
+    "paleo_ui_data_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/attributetablepanel.cpp",
         "src/ui/attributetablepanel.h",
@@ -1632,8 +1885,8 @@
         "paleo_workflow_project"
       ]
     },
-    "paleo_ui_edittools": {
-      "kind": "static",
+    "paleo_ui_edittools_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/edittools/editingtoolbar.cpp",
         "src/ui/edittools/editingtoolbar.h",
@@ -1659,7 +1912,7 @@
         "paleo_qgis_edit",
         "paleo_services_runtime",
         "paleo_store",
-        "paleo_ui_common",
+        "paleo_ui_common_obj",
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
@@ -1670,6 +1923,7 @@
     "paleo_ui_host_obj": {
       "kind": "object",
       "sources": [
+        "src/ui/host/idatapagehost.h",
         "src/ui/host/ipaleoshellhost.h",
         "src/ui/host/shellhookregistry.cpp",
         "src/ui/host/shellhookregistry.h"
@@ -1712,8 +1966,8 @@
         "paleo_ui_theme_obj"
       ]
     },
-    "paleo_ui_layout": {
-      "kind": "static",
+    "paleo_ui_layout_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/layout/layoutexportactions.cpp",
         "src/ui/layout/layoutexportactions.h",
@@ -1749,8 +2003,8 @@
         "paleo_workflow_mapping"
       ]
     },
-    "paleo_ui_mapping": {
-      "kind": "static",
+    "paleo_ui_mapping_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/constraintdrawcontroller.cpp",
         "src/ui/constraintdrawcontroller.h",
@@ -1838,7 +2092,7 @@
         "paleo_qgis_layout",
         "paleo_services_preview",
         "paleo_store",
-        "paleo_ui_data",
+        "paleo_ui_data_obj",
         "paleo_ui_deps",
         "paleo_ui_edittools",
         "paleo_ui_icons",
@@ -1880,8 +2134,8 @@
         "paleo_domain"
       ]
     },
-    "paleo_ui_preview": {
-      "kind": "static",
+    "paleo_ui_preview_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/datapreview/datapreviewtabdocument.cpp",
         "src/ui/datapreview/datapreviewtabgeojson.cpp",
@@ -1943,10 +2197,9 @@
         "paleo_workflow_session"
       ]
     },
-    "paleo_ui_seismic": {
-      "kind": "static",
+    "paleo_ui_seismic_obj": {
+      "kind": "object",
       "sources": [
-        "resources/seismic_shaders.qrc",
         "src/ui/agentseismic3ddisplayadapter.cpp",
         "src/ui/agentseismic3ddisplayadapter.h",
         "src/ui/agentseismic3ddisplayadapter_apply.cpp",
@@ -2037,8 +2290,21 @@
         "paleo_workflow_seismic"
       ]
     },
-    "paleo_ui_shell": {
-      "kind": "static",
+    "paleo_ui_shell_host_obj": {
+      "kind": "object",
+      "sources": [
+        "src/ui/host/paleoshellhostadapter.cpp",
+        "src/ui/host/paleoshellhostadapter.h"
+      ],
+      "links": [
+        "paleo_saribbon",
+        "paleo_ui_host",
+        "paleo_ui_shell_obj",
+        "paleo_workflow_ops"
+      ]
+    },
+    "paleo_ui_shell_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/commandactionbinder.cpp",
         "src/ui/dialogs/geologicalexportdialog.cpp",
@@ -2087,7 +2353,6 @@
         "src/ui/paleomainwindow_timedepth.cpp",
         "src/ui/paleomainwindow_undogroup.cpp",
         "src/ui/paleomainwindow_unsaved.cpp",
-        "src/ui/paleomainwindow_vdb.cpp",
         "src/ui/paleomainwindow_wellsection.cpp",
         "src/ui/paleomainwindow_workbench.cpp",
         "src/ui/paleomainwindow_workbench_editflow.cpp",
@@ -2122,7 +2387,6 @@
         "paleo_services_projectdata",
         "paleo_services_runtime",
         "paleo_services_seismic",
-        "paleo_services_vdb",
         "paleo_services_well",
         "paleo_store",
         "paleo_ui_ai",
@@ -2141,7 +2405,6 @@
         "paleo_ui_shortcuts",
         "paleo_ui_stratigraphy",
         "paleo_ui_theme",
-        "paleo_ui_vdb",
         "paleo_ui_wellcomposite",
         "paleo_ui_wellsection",
         "paleo_workflow_aichat",
@@ -2150,21 +2413,7 @@
         "paleo_workflow_project",
         "paleo_workflow_seismic",
         "paleo_workflow_session",
-        "paleo_workflow_stratigraphy",
-        "paleo_workflow_vdb"
-      ]
-    },
-    "paleo_ui_shell_host": {
-      "kind": "static",
-      "sources": [
-        "src/ui/host/paleoshellhostadapter.cpp",
-        "src/ui/host/paleoshellhostadapter.h"
-      ],
-      "links": [
-        "paleo_saribbon",
-        "paleo_ui_host",
-        "paleo_ui_shell",
-        "paleo_workflow_ops"
+        "paleo_workflow_stratigraphy"
       ]
     },
     "paleo_ui_shortcuts_obj": {
@@ -2181,8 +2430,8 @@
         "paleo_ui_theme_obj"
       ]
     },
-    "paleo_ui_stratigraphy": {
-      "kind": "static",
+    "paleo_ui_stratigraphy_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/correlation/correlation_internal.h",
         "src/ui/correlation/correlationpanel_scene_internal.h",
@@ -2230,7 +2479,7 @@
         "paleo_ui_icons",
         "paleo_ui_notify",
         "paleo_ui_theme",
-        "paleo_ui_wellsection",
+        "paleo_ui_wellsection_obj",
         "paleo_workflow_stratigraphy"
       ]
     },
@@ -2245,8 +2494,8 @@
         "paleo_domain"
       ]
     },
-    "paleo_ui_vdb": {
-      "kind": "static",
+    "paleo_ui_vdb_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/vdb/vdbconfirm.cpp",
         "src/ui/vdb/vdbconfirm.h",
@@ -2289,11 +2538,11 @@
         "paleo_domain",
         "paleo_ui_notify",
         "paleo_ui_theme",
-        "paleo_workflow_vdb"
+        "paleo_workflow_vdb_obj"
       ]
     },
-    "paleo_ui_wellcomposite": {
-      "kind": "static",
+    "paleo_ui_wellcomposite_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/crossplot/crossplotpanel.cpp",
         "src/ui/crossplot/crossplotpanel.h",
@@ -2360,7 +2609,7 @@
         "paleo_services_preview",
         "paleo_services_well",
         "paleo_store",
-        "paleo_ui_common",
+        "paleo_ui_common_obj",
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
@@ -2369,8 +2618,8 @@
         "paleo_workflow_ops"
       ]
     },
-    "paleo_ui_wellsection": {
-      "kind": "static",
+    "paleo_ui_wellsection_obj": {
+      "kind": "object",
       "sources": [
         "src/ui/agentwellsectiondisplayadapter.cpp",
         "src/ui/agentwellsectiondisplayadapter.h",
@@ -2405,7 +2654,7 @@
         "paleo_services_projectdata",
         "paleo_services_well",
         "paleo_store",
-        "paleo_ui_common",
+        "paleo_ui_common_obj",
         "paleo_ui_deps",
         "paleo_ui_icons",
         "paleo_ui_notify",
@@ -2414,8 +2663,29 @@
         "paleo_workflow_seismic"
       ]
     },
-    "paleo_workflow_aichat": {
-      "kind": "static",
+    "paleo_vdb_wiring_obj": {
+      "kind": "object",
+      "sources": [
+        "src/app/plugins/vdbhostwiring.cpp",
+        "src/app/plugins/vdbhostwiring.h"
+      ],
+      "links": [
+        "Qt6::Widgets",
+        "paleo_qgis_map",
+        "paleo_services_host",
+        "paleo_services_projectdata",
+        "paleo_services_vdb_obj",
+        "paleo_ui_common",
+        "paleo_ui_host",
+        "paleo_ui_icons",
+        "paleo_ui_notify",
+        "paleo_ui_vdb_obj",
+        "paleo_workflow_project",
+        "paleo_workflow_vdb_obj"
+      ]
+    },
+    "paleo_workflow_aichat_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/aiassistworkflow.cpp",
         "src/workflow/aiassistworkflow.h",
@@ -2474,7 +2744,7 @@
         "paleo_services_piagent",
         "paleo_services_well",
         "paleo_store",
-        "paleo_workflow_capability",
+        "paleo_workflow_capability_obj",
         "paleo_workflow_ops",
         "paleo_workflow_project",
         "paleo_workflow_python",
@@ -2482,8 +2752,8 @@
         "paleo_workflow_seismic"
       ]
     },
-    "paleo_workflow_capability": {
-      "kind": "static",
+    "paleo_workflow_capability_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/agentcapabilityinspection.cpp",
         "src/workflow/agentcapabilityinspection.h",
@@ -2593,16 +2863,15 @@
         "paleo_services_seismic",
         "paleo_services_well",
         "paleo_store",
-        "paleo_workflow_mapping",
+        "paleo_workflow_mapping_obj",
         "paleo_workflow_ops",
         "paleo_workflow_project",
         "paleo_workflow_session",
-        "paleo_workflow_tile",
-        "paleo_workflow_unitonnx"
+        "paleo_workflow_tile"
       ]
     },
-    "paleo_workflow_dataops": {
-      "kind": "static",
+    "paleo_workflow_dataops_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/dataopscommandservice.cpp",
         "src/workflow/dataopscommandservice.h",
@@ -2618,8 +2887,8 @@
         "paleo_store"
       ]
     },
-    "paleo_workflow_llmdiagnostics": {
-      "kind": "static",
+    "paleo_workflow_llmdiagnostics_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/llmconnectiondiagnostics.cpp",
         "src/workflow/llmconnectiondiagnostics.h",
@@ -2635,8 +2904,8 @@
         "paleo_ai"
       ]
     },
-    "paleo_workflow_mapping": {
-      "kind": "static",
+    "paleo_workflow_mapping_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/boundaryeditrules.cpp",
         "src/workflow/boundaryeditrules.h",
@@ -2757,8 +3026,8 @@
         "paleo_workflow_seismic"
       ]
     },
-    "paleo_workflow_ops": {
-      "kind": "static",
+    "paleo_workflow_ops_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/algorithmadapters.cpp",
         "src/workflow/algorithmadapters.h",
@@ -2846,8 +3115,8 @@
         "paleo_store"
       ]
     },
-    "paleo_workflow_project": {
-      "kind": "static",
+    "paleo_workflow_project_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/documentsession.cpp",
         "src/workflow/documentsession.h",
@@ -2884,11 +3153,11 @@
         "paleo_services_preview",
         "paleo_services_projectdata",
         "paleo_store",
-        "paleo_workflow_ops"
+        "paleo_workflow_ops_obj"
       ]
     },
-    "paleo_workflow_python": {
-      "kind": "static",
+    "paleo_workflow_python_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/pythonanalysisoperation.cpp",
         "src/workflow/pythonanalysisoperation.h",
@@ -2941,8 +3210,8 @@
         "paleo_store"
       ]
     },
-    "paleo_workflow_results": {
-      "kind": "static",
+    "paleo_workflow_results_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/chatresultstore.cpp",
         "src/workflow/chatresultstore_pages.cpp"
@@ -2951,8 +3220,8 @@
         "paleo_services_toolresults"
       ]
     },
-    "paleo_workflow_seismic": {
-      "kind": "static",
+    "paleo_workflow_seismic_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/agentseismic3ddisplay.cpp",
         "src/workflow/agentseismic3ddisplay.h",
@@ -2991,12 +3260,12 @@
         "paleo_services_preview",
         "paleo_services_seismic",
         "paleo_store",
-        "paleo_workflow_ops",
-        "paleo_workflow_project"
+        "paleo_workflow_ops_obj",
+        "paleo_workflow_project_obj"
       ]
     },
-    "paleo_workflow_session": {
-      "kind": "static",
+    "paleo_workflow_session_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/officepreviewsession.cpp",
         "src/workflow/operationprivatedir.cpp",
@@ -3013,11 +3282,11 @@
         "paleo_services_preview",
         "paleo_services_runtime",
         "paleo_store",
-        "paleo_workflow_project"
+        "paleo_workflow_project_obj"
       ]
     },
-    "paleo_workflow_stratigraphy": {
-      "kind": "static",
+    "paleo_workflow_stratigraphy_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/stratigraphygeometry.cpp",
         "src/workflow/stratigraphysectionlinks.cpp",
@@ -3053,8 +3322,8 @@
         "paleo_store"
       ]
     },
-    "paleo_workflow_tile": {
-      "kind": "static",
+    "paleo_workflow_tile_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/tileoperation.cpp",
         "src/workflow/tileoperation_compute.cpp"
@@ -3067,8 +3336,8 @@
         "paleo_services_runtime"
       ]
     },
-    "paleo_workflow_unitonnx": {
-      "kind": "static",
+    "paleo_workflow_unitonnx_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/unitonnxcontract.cpp",
         "src/workflow/unitonnxoperation.cpp"
@@ -3081,8 +3350,8 @@
         "paleo_services_seismic"
       ]
     },
-    "paleo_workflow_vdb": {
-      "kind": "static",
+    "paleo_workflow_vdb_obj": {
+      "kind": "object",
       "sources": [
         "src/workflow/vdbexchangeworkflow.cpp",
         "src/workflow/vdbexchangeworkflow.h",
@@ -3098,7 +3367,7 @@
         "paleo_io",
         "paleo_services_projectdata",
         "paleo_services_runtime",
-        "paleo_services_vdb",
+        "paleo_services_vdb_obj",
         "paleo_services_well",
         "paleo_store",
         "paleo_workflow_ops",
@@ -3113,7 +3382,7 @@
       ],
       "links": [
         "Paleo::paleo_data_service",
-        "paleo_core"
+        "paleo_app"
       ]
     },
     "paleo_mkproject": {

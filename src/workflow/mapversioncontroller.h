@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -32,7 +33,7 @@ struct MapVersionSaveCapture;
 //   继承）+ 每口井都有残差或原因（residualSummaryJson 产出的完整快照，
 //   由调用方在发布时传入并落表）。
 //   Published 快照只读；继续编辑产生下一版本，不回写已发布快照。
-class MapVersionController : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MapVersionController : public QObject
 {
   Q_OBJECT
   public:

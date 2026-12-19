@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QHash>
 #include <QObject>
@@ -15,7 +16,7 @@ class QStackedWidget;
 class QTabBar;
 class QWidget;
 
-class WorkspaceDockDocuments final : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT WorkspaceDockDocuments final : public QObject
 {
   Q_OBJECT
 public:

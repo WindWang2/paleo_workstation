@@ -5,12 +5,13 @@
 // 缩略与图层渲染同管线（GeoPatterns 构造符号 → bigSymbolPreviewImage，
 // 同图例 builder）——选择器所见 = 图面所得。
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 
 class QListWidget;
 class QLineEdit;
 
-class SymbolPickerPanel : public QWidget
+class PALEO_SHELL_EXPORT SymbolPickerPanel : public QWidget
 {
   Q_OBJECT
 public:

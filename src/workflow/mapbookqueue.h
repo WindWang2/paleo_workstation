@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -173,7 +174,7 @@ QString indexPath( const Request &request );
 QString manifestPath( const Request &request );
 QString extensionFor( Format format );
 
-class Exporter : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT Exporter : public QObject
 {
     Q_OBJECT
 

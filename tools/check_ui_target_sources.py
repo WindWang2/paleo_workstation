@@ -100,7 +100,7 @@ def analyze(cur, base, seismic_enforce=False):
                 and s not in new_regs else ("seismic_new_bare_ui" if seismic else "new_bare_ui")
             findings.append({"rule": "G1", "kind": kind, "src": s, "owners": owners,
                              "where": where(entries), "seismic": seismic, "exempt": reason})
-        elif seismic and g.SEISMIC_TARGET not in owners:
+        elif seismic and g.SEISMIC_TARGET not in owners and f"{g.SEISMIC_TARGET}_obj" not in owners:
             findings.append({"rule": "G1", "kind": "seismic_new_other", "src": s,
                              "owners": owners, "where": where(entries), "seismic": True,
                              "exempt": None})
@@ -112,7 +112,7 @@ def analyze(cur, base, seismic_enforce=False):
         flagged = {f["src"] for f in findings}
         for s in seismic_all:
             owners = owner_names(cur.owners[s])
-            if g.SEISMIC_TARGET in owners and g.BARE_UI not in owners:
+            if (g.SEISMIC_TARGET in owners or f"{g.SEISMIC_TARGET}_obj" in owners) and g.BARE_UI not in owners:
                 continue
             if s in flagged:
                 for f in findings:
@@ -130,7 +130,8 @@ def analyze(cur, base, seismic_enforce=False):
         "seismic_registered": len(seismic_all),
         "seismic_bare_ui": len(seismic_bare),
         "seismic_in_target": sum(1 for s in seismic_all
-                                 if g.SEISMIC_TARGET in owner_names(cur.owners[s])),
+                                 if g.SEISMIC_TARGET in owner_names(cur.owners[s])
+                                 or f"{g.SEISMIC_TARGET}_obj" in owner_names(cur.owners[s])),
         "has_seismic_target": g.SEISMIC_TARGET in cur.targets,
     }
     return findings, stats

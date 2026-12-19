@@ -8,6 +8,7 @@
 // 执行钩子注入：面板不直接调 workflow——start 时对每个 Queued 条目调用
 // 注入的 runner（测试注入假钩子；生产由壳接 FolderImportWorkflow）。
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -41,7 +42,7 @@ namespace paleo::dataops
 {
 
 // ---- D8.5 导入摘要报告 ---------------------------------------------------------
-class ImportReportDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportReportDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -76,7 +77,7 @@ public:
 };
 
 // ---- D8.1/D8.2 导入队列面板 ----------------------------------------------------
-class ImportQueuePanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportQueuePanel : public QWidget
 {
   Q_OBJECT
 
@@ -424,7 +425,7 @@ private:
 };
 
 // ---- D8.3 导入预设对话框 --------------------------------------------------------
-class ImportPresetDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportPresetDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -487,7 +488,7 @@ private:
 
 // ---- D8.4 重复检测处置对话框 ----------------------------------------------------
 // 命中列表 + 逐条处置（跳过/重命名/覆盖→派生版）+ 「全部按此处置」。
-class DuplicateDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DuplicateDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -588,7 +589,7 @@ private:
 };
 
 // ---- D8.6 大目录预估 + 分批确认 -------------------------------------------------
-class ImportEstimateDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportEstimateDialog : public QDialog
 {
   Q_OBJECT
 public:

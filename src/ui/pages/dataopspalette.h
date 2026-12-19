@@ -4,6 +4,7 @@
 //   · ShortcutsDialog：快捷键表（? 键或帮助菜单）
 //   · 冲突提示（D6.6，检测在 CommandRegistry::shortcutConflicts）
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -27,7 +28,7 @@ namespace paleo::dataops
 // ---- D6.1 命令面板 ------------------------------------------------------------
 // 面板条目三种来源：命令注册表（动作/过滤器预设）、资产、实体——统一走
 // 模糊打分排序，回车执行当前条目。
-class DataCommandPalette : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataCommandPalette : public QDialog
 {
   Q_OBJECT
 
@@ -177,7 +178,7 @@ private:
 
 // ---- D6.3 快捷键表对话框 -------------------------------------------------------
 // 数据源 = CommandRegistry（D6.2：动作/快捷键的统一登记处）。
-class ShortcutsDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ShortcutsDialog : public QDialog
 {
   Q_OBJECT
 public:

@@ -9,6 +9,7 @@
 // 计算类命令（CommandKind::Compute）另有 prepare/execute 桥：把命令 + 宿主上下文
 // 转成 capability::ExecuteRequest，交 CapabilityGateway（不建第二套执行链）。
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "capabilitygateway.h"
 #include "capabilityhost.h"
@@ -34,7 +35,7 @@ struct PreparedPlan {
   QVariantMap effectiveParameters; // AlgorithmSpec 填默认后的有效参数（只读展示）
 };
 
-class CommandDispatcher : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT CommandDispatcher : public QObject {
   Q_OBJECT
 public:
   using Handler = std::function<void(const CommandContext &, const QVariantMap &)>;

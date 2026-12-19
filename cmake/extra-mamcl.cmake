@@ -6,7 +6,7 @@ target_sources(paleo_services_core_obj PRIVATE )
 # P3h：ops 源已迁 paleo_workflow_ops
 set(PALEO_MAMCL_ZIP_NAME "MAMCL_software_W04_v0.2.1_20260924")
 set(PALEO_MAMCL_ZIP_SHA256 "5650a172ce3054da17e9703c38822d85625843c9db4ce6d56b292017dfb8ce5a")
-target_compile_definitions(paleo_workflow_session PRIVATE
+target_compile_definitions(paleo_workflow_session_obj PRIVATE
   PALEO_MAMCL_PACKAGE="${CMAKE_SOURCE_DIR}/vendor/mamcl/${PALEO_MAMCL_ZIP_NAME}.zip"
   PALEO_MAMCL_SHA256="${PALEO_MAMCL_ZIP_SHA256}")
 include(GNUInstallDirs)

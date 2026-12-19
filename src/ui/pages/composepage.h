@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QString>
 #include <QStringList>
 #include <QVariantMap>
@@ -17,7 +18,7 @@ class QgisLayerService;
 // cartographic.* 制图工作场只上图，不进融合）；新增相属性区
 // （faciesAttrArea）、参考图区（referenceArea）与布局设计器入口；矢量化成功
 // 后的自动编辑态由壳接线（setFaciesEditTarget 记录目标层）。
-class ComposePage : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ComposePage : public QWidget
 {
   Q_OBJECT
   public:

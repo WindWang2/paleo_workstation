@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../domain/projectsetup.h"
 #include <QObject>
 #include <QPointer>
@@ -9,7 +10,7 @@ class FolderImportWorkflow;
 class QgisProjectService;
 class QgisLayerService;
 class PaleoTaskService;
-class ProjectSetupWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT ProjectSetupWorkflow : public QObject
 {
   Q_OBJECT
 public:

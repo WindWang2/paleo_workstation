@@ -1,5 +1,6 @@
 // 层：组装根
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../services/host/ipaleoappcontext.h"
 #include "../services/host/paleohostregistry.h"
@@ -13,7 +14,7 @@ namespace paleo::app {
 
 // Composition-root adapter presenting AppContext through the host-neutral
 // IPaleoAppContext interface for decoupled wiring and runtime feature plugins.
-class AppContextHostAdapter : public QObject, public paleo::host::IPaleoAppContext {
+class PALEO_SHELL_EXPORT AppContextHostAdapter : public QObject, public paleo::host::IPaleoAppContext {
   Q_OBJECT
 public:
   explicit AppContextHostAdapter(AppContext *ctx);

@@ -25,6 +25,12 @@ inline constexpr const char *kSelectionContext = "paleo.linkage.selection";
 inline constexpr const char *kDocumentSession = "paleo.workflow.documentSession";
 inline constexpr const char *kLocalOnnxBackend = "paleo.ai.localOnnx";
 inline constexpr const char *kSeismicSectionObjectController = "paleo.seismic.sectionObjectController";
+inline constexpr const char *kProjectDataService = "paleo.services.projectData";
+inline constexpr const char *kFolderImportWorkflow = "paleo.workflow.folderImport";
+inline constexpr const char *kVdbExchangeWorkflow = "paleo.vdb.exchangeWorkflow";
+inline constexpr const char *kAiChatController = "paleo.workflow.aiChat";
+inline constexpr const char *kStratigraphyWorkflow = "paleo.workflow.stratigraphy";
+inline constexpr const char *kMappingWorkbench = "paleo.workflow.mappingWorkbench";
 } // namespace ServiceIds
 
 // Stable host-application seam exposed by the composition root (AppContext)

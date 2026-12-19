@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../../workflow/pythonconsolecontroller.h"
 #include <QWidget>
 
@@ -20,7 +21,7 @@ class QTextBrowser;
 //
 // DESIGN.md：字体/色/spacing 一律经 PaleoTheme 取；输出区用 monoFont，
 // stdout/stderr/系统/错误四通道按 text/warning/textMuted/error token 分色。
-class PythonConsolePanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PythonConsolePanel : public QWidget
 {
   Q_OBJECT
   public:

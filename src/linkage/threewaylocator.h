@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointF>
 #include <QString>
@@ -21,7 +22,7 @@ class QgisCanvasController;
 // payload 缺字段就跳对应视图——非残差问题只有地图缩放，不造假定位。
 // 画布指针可为空（未创建的画布直接跳过），便于测试与降级；
 // lastMapPoint() 记录最近一次的地图点目标，供断言与诊断。
-class ThreeWayLocator : public QObject
+class PALEO_DOMAIN_SERVICES_EXPORT ThreeWayLocator : public QObject
 {
   Q_OBJECT
   public:

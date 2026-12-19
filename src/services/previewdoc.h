@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QHash>
 #include <QJsonDocument>
@@ -67,7 +68,7 @@ QString areaModelDirectory(const QString &projectDir);
 // 服务头不出闸到视图层。rect 无有效坐标时 valid=false。
 #include "previewdoc_types.h"
 
-class PreviewDocService : public QObject
+class PALEO_DOMAIN_SERVICES_EXPORT PreviewDocService : public QObject
 {
   Q_OBJECT
   public:

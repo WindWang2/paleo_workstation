@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../../domain/projectsetup.h"
 #include <QDialog>
 #include <QMap>
@@ -14,7 +15,7 @@ class QTableWidget;
 class QPlainTextEdit;
 class QCheckBox;
 class PaleoCrsSelector;
-class ProjectSetupDialog : public QDialog
+class PALEO_SHELL_EXPORT ProjectSetupDialog : public QDialog
 {
   Q_OBJECT
 public:

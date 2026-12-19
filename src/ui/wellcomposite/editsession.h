@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QString>
@@ -21,7 +22,7 @@
 namespace WellComposite
 {
 
-class EditSession : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT EditSession : public QObject
 {
   Q_OBJECT
 

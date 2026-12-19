@@ -1,11 +1,12 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 
 class QLabel;
 
 // Startup presentation only. The composition root supplies real loading stages.
-class PaleoStartupScreen : public QWidget
+class PALEO_SHELL_EXPORT PaleoStartupScreen : public QWidget
 {
   Q_OBJECT
 public:

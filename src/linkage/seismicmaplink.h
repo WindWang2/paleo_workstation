@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -32,7 +33,7 @@ struct SectionWellInfo;
 //   4. Section capture on map: intent signal only (R4/方向 49) — the shell owns
 //      SeismicSectionTool (a QgsMapTool = widget machinery, qgis 封装域); this
 //      class never includes or holds it.
-class SeismicMapLink : public QObject
+class PALEO_DOMAIN_SERVICES_EXPORT SeismicMapLink : public QObject
 {
   Q_OBJECT
   public:

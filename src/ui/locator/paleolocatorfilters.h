@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <qgslocatorfilter.h>
 
 class QgsFeedback;
@@ -13,7 +14,7 @@ class QgsMapCanvas;
 // lookup, triggerResult performs the action (zoom/select via callbacks).
 
 // Wells: search well ids/names in a declared wells point layer; trigger selects+zooms.
-class WellLocatorFilter : public QgsLocatorFilter
+class PALEO_SHELL_EXPORT WellLocatorFilter : public QgsLocatorFilter
 {
   Q_OBJECT
   public:
@@ -35,7 +36,7 @@ class WellLocatorFilter : public QgsLocatorFilter
 };
 
 // Horizons: match horizon ids/names from the manifest; trigger switches active horizon.
-class HorizonLocatorFilter : public QgsLocatorFilter
+class PALEO_SHELL_EXPORT HorizonLocatorFilter : public QgsLocatorFilter
 {
   Q_OBJECT
   public:
@@ -56,7 +57,7 @@ class HorizonLocatorFilter : public QgsLocatorFilter
 };
 
 // Issues: match validation issue codes/messages; trigger emits locate intent.
-class IssueLocatorFilter : public QgsLocatorFilter
+class PALEO_SHELL_EXPORT IssueLocatorFilter : public QgsLocatorFilter
 {
   Q_OBJECT
   public:

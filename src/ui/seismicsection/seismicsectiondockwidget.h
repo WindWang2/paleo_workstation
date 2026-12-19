@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "domain/faultset.h"
 #include "services/paleotaskservice.h"
@@ -44,7 +45,7 @@ struct SectionBookmark {
     SectionViewState view;
 };
 
-class SeismicSectionDockWidget : public QDockWidget {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SeismicSectionDockWidget : public QDockWidget {
     Q_OBJECT
 
 public:

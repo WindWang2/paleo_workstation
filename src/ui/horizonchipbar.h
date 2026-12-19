@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QStringList>
 #include <QWidget>
 
@@ -20,7 +21,7 @@ class QColor;
 // 集合外的 activeHorizon 不点亮任何 chip。
 // 视觉按 DESIGN.md chip/chip-active token：胶囊形、surface 底/描边/muted
 // 文本；选中 primary 底/on-primary 文本。
-class HorizonChipBar : public QWidget
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT HorizonChipBar : public QWidget
 {
   Q_OBJECT
   public:

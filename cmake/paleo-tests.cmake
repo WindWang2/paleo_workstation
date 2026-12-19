@@ -785,7 +785,7 @@ if(WIN32)
   # Qt's entry-point target follows this property; double-clicking opens only UI.
   set_target_properties(paleo PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
-target_link_libraries(paleo PRIVATE paleo_core)
+target_link_libraries(paleo PRIVATE paleo_app)
 
 # ---- goal/perf-systematize 簇1：启动分段仪表 + 比率门 ----
 # 真实 paleo 二进制 offscreen 起停（首帧即退），PALEO_STARTUP_TRACE 落盘

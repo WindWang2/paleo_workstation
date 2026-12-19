@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include "../../services/storagegovernance.h"
 class QLabel;
@@ -8,7 +9,7 @@ class QProgressBar;
 class QTableView;
 class QTabWidget;
 
-class StorageGovernanceDialog : public QDialog {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT StorageGovernanceDialog : public QDialog {
   Q_OBJECT
 public:
   explicit StorageGovernanceDialog(QWidget *parent = nullptr);

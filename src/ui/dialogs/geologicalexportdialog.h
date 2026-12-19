@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include "../../qgis/geologicalmaplayout.h"
 #include "../../qgis/layoutexport.h"
@@ -12,7 +13,7 @@ class QLineEdit;
 class QSpinBox;
 class QDoubleSpinBox;
 class QTimer;
-class GeologicalExportDialog : public QDialog {
+class PALEO_SHELL_EXPORT GeologicalExportDialog : public QDialog {
   Q_OBJECT
 public:
   // 版面构建回调：#531 后返回 src/qgis 的图件版面句柄——视图层签名与成员

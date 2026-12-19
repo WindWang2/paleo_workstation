@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/faciesclassification.h"
 #include "ui/paleotheme.h"
 #include <QImage>
@@ -14,7 +15,7 @@ class QSpinBox;
 class QCheckBox;
 class QDoubleSpinBox;
 namespace paleo::crossplot {
-class CrossplotCanvas : public QWidget {
+class PALEO_DOMAIN_UI_WELLS_EXPORT CrossplotCanvas : public QWidget {
   Q_OBJECT
 public:
   explicit CrossplotCanvas(QWidget *parent = nullptr);
@@ -56,7 +57,7 @@ private:
   QPixmap m_plotCache;
   bool m_cacheDirty = true;
 };
-class CrossplotPanel : public QWidget {
+class PALEO_DOMAIN_UI_WELLS_EXPORT CrossplotPanel : public QWidget {
   Q_OBJECT
 public:
   explicit CrossplotPanel(QWidget *parent = nullptr);

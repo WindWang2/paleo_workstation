@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -15,7 +16,7 @@ class QToolButton;
 // 只发意图：层位、井相柱来源、权重/阈值参数；链路计算在功能层
 //（FaciesMappingWorkflow）。QA 报告表只呈现工作流给的结果行，点击发
 // 定位意图——不在视图层做几何判断。
-class FaciesMappingPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FaciesMappingPanel : public QWidget
 {
   Q_OBJECT
   public:

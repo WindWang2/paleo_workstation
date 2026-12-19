@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../catalog/catalogquery.h"
 #include "../catalog/datacatalog_types.h"
@@ -31,7 +32,7 @@ template <class JobT> class JobRunner;
 //（当前保留 mappingworkbench_impact.cpp 文件名，见该文件头注释）。生产宿主
 // 的 owner opener 接 MappingWorkbench::attributionLayer LRU，worker opener
 // 接静态 openVersionLayer 口径。
-class MappingImpactAnalyzer : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingImpactAnalyzer : public QObject {
   Q_OBJECT
 public:
   using VersionForLayerHook =

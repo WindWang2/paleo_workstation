@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../../services/derivationgraph.h"
 #include <QGraphicsView>
@@ -13,7 +14,7 @@ class QLabel;
 class QLineEdit;
 class QSlider;
 
-class DerivationGraph : public QGraphicsView
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DerivationGraph : public QGraphicsView
 {
   Q_OBJECT
 public:
@@ -37,7 +38,7 @@ private:
 };
 
 // 原生过滤/深度控件只产 Query 意图；服务结果含明确的折叠/空态说明。
-class DerivationPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DerivationPanel : public QWidget
 {
   Q_OBJECT
 public:

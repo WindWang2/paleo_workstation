@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../catalog/catalogquery.h"
 #include "constraintimport.h"
@@ -32,7 +33,7 @@ template <class JobT> class JobRunner;
 // 线程纪律：组件本体、bind/start/import/commit 全在 GUI/owner 线程；compute
 // 只消费 ImportJob 值快照，在 worker 线程打开/写/解析矢量文件，不触碰 catalog、
 // 图层服务或宿主对象。
-class MappingConstraintImportJob : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingConstraintImportJob : public QObject {
   Q_OBJECT
 public:
   // commit 段交给宿主的发布输入。managedPath 是 staging 中的受管 GPKG 候选；

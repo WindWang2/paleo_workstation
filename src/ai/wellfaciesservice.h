@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/welllogfacies.h"
 #include <QElapsedTimer>
 #include <QHash>
@@ -38,7 +39,7 @@ struct WellFaciesConfig {
   // 响应体上限（字节）：超出即判失败，防恶意/故障服务耗尽内存。
   static constexpr qint64 kMaxResponseBytes = 64ll * 1024 * 1024;
 };
-class WellFaciesService : public QObject {
+class PALEO_DOMAIN_SERVICES_EXPORT WellFaciesService : public QObject {
   Q_OBJECT
 public:
   explicit WellFaciesService(QObject *parent = nullptr);

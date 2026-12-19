@@ -1,5 +1,6 @@
 // 层：组装根
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/faciesclassification.h"
 #include "services/crossplotsources.h"
 #include <QObject>
@@ -11,7 +12,7 @@ namespace paleo::crossplot {
 class CrossplotPanel;
 class FaciesClassifyWorkflow;
 class CrossplotMapLink;
-class CrossplotController : public QObject {
+class PALEO_SHELL_EXPORT CrossplotController : public QObject {
   Q_OBJECT
 public:
   CrossplotController(AppContext *, PaleoMainWindow *);

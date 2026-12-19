@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QRectF>
 #include <QString>
@@ -46,7 +47,7 @@ struct RemotePredictionResult {
 Q_DECLARE_METATYPE(RemotePredictionRequest)
 Q_DECLARE_METATYPE(RemotePredictionResult)
 
-class RemotePredictionService : public QObject {
+class PALEO_DOMAIN_SERVICES_EXPORT RemotePredictionService : public QObject {
   Q_OBJECT
 public:
   using QObject::QObject;

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 #include <QVariantMap>
 class MappingWorkbench;
@@ -7,7 +8,7 @@ class QComboBox;
 class QLineEdit;
 class QLabel;
 class QPushButton;
-class MappingBaseMapSelector : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingBaseMapSelector : public QWidget {
   Q_OBJECT
 public:
   MappingBaseMapSelector(MappingWorkbench *workbench, QWidget *parent = nullptr);

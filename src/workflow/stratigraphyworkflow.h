@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QList>
 #include <QStringList>
@@ -95,7 +96,7 @@ struct StratigraphyCrosswellPreflight {
  int existingManualLinks = 0;
  QString summary;
 };
-class StratigraphyWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT StratigraphyWorkflow : public QObject {
  Q_OBJECT
 public:
  explicit StratigraphyWorkflow(PaleoTaskService *tasks, QObject *parent=nullptr);

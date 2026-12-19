@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QElapsedTimer>
 #include <QOpenGLFunctions_3_3_Core>
@@ -22,7 +23,7 @@
 
 namespace seismic {
 
-class Seismic3DViewportWidget : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT Seismic3DViewportWidget : public QOpenGLWidget, protected QOpenGLFunctions_3_3_Core {
     Q_OBJECT
 public:
     explicit Seismic3DViewportWidget(QWidget *parent = nullptr);

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../../io/lasdoc.h"
 #include <QVariantList>
 #include <QWidget>
@@ -10,7 +11,7 @@ class QPushButton;
 namespace WellComposite {
 class WellCompositeCanvas;
 }
-class WellPredictionPanel : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT WellPredictionPanel : public QWidget {
   Q_OBJECT
 public:
   explicit WellPredictionPanel(QWidget *parent = nullptr);

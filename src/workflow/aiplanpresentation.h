@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 // workflow/aiplanpresentation.h — H5 计划提案的展示/执行适配器与共享纯值函数。
 //
 // 职责边界（与 G5 AiOperationPresentation 同族纪律）：
@@ -72,7 +73,7 @@ QString planExecutionRequestId(const QString &documentId, const QString &graphDi
 
 // ---- 适配器 ----
 
-class AiPlanPresentation : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AiPlanPresentation : public QObject {
   Q_OBJECT
 public:
   struct Deps {

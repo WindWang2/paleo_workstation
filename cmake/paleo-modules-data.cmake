@@ -333,4 +333,4 @@ target_link_libraries(paleo_services INTERFACE paleo_services_core)
 # #984：paleo_ai（功能层，定义于 paleo-dependencies.cmake）直接 include services/* 契约头
 # （artifactversioncapability/capabilityspec 等），去伞化后仅链接精确消费的 services 子库
 # （services 不依赖 ai，无环）。
-target_link_libraries(paleo_ai PUBLIC paleo_services_seismic paleo_services_well paleo_services_capability paleo_services_preview paleo_services_projectdata paleo_services_pythonruntime)
+target_link_libraries(paleo_ai_obj PUBLIC paleo_services_seismic_obj paleo_services_well_obj paleo_services_capability paleo_services_preview_obj paleo_services_projectdata_obj paleo_services_pythonruntime)

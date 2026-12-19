@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -25,7 +26,7 @@ struct PaleoUndoTarget
 
 // Selects one visible focus scope. Native stacks retain their QUndoGroup;
 // callback targets keep their original execution and failure semantics.
-class PaleoUndoGroupRouter : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoUndoGroupRouter : public QObject
 {
     Q_OBJECT
   public:

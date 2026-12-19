@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -20,7 +21,7 @@ class QTreeWidgetItem;
 // rows checked). Pure Qt Widgets per DESIGN.md (Qgs* stays out of the
 // panel chrome); the browser never touches the scene itself — the panel
 // owns composition and honors the requests.
-class CurveBrowser : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT CurveBrowser : public QWidget
 {
   Q_OBJECT
   public:

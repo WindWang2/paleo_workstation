@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "algorithms/faciesmapping/candidateboundaries.h"
 #include "algorithms/faciesmapping/dominantfacies.h"
@@ -26,7 +27,7 @@ class ConstraintStore;
 // 进 05_PaleoMap（organizer 按层位归组）。三段式协议与 PropertyModelWorkflow
 // 同构：compute 计算并写受管私有产物（不碰 catalog/UI），commit 在 owner 线程登记。
 // 全部产物走 catalog 版本 + declare/instantiate 正常图层管线，不产游离图层。
-class FaciesMappingWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT FaciesMappingWorkflow : public QObject
 {
   Q_OBJECT
   public:

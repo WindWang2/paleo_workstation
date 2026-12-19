@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/wellsection.h"
 #include "services/projectdata.h"
 #include "services/documentrelationresolver.h"
@@ -24,7 +25,7 @@ class SgyVolume;
 // workflow/ — 连井剖面取数编排：GUI 线程做 catalog 计划步（井/分层/时深/
 // 曲线索引），LAS 数据体经 LasCache 在任务线程装载；井间地震缝走
 // SeismicTaskService 逐缝提取。不持部件、不画像素。
-class WellSectionWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT WellSectionWorkflow : public QObject {
   Q_OBJECT
 public:
   struct WellChoice {

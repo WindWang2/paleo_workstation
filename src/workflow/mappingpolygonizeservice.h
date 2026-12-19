@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../catalog/catalogquery.h"
 #include "../domain/result.h"
@@ -33,7 +34,7 @@ template <class JobT> class JobRunner;
 //
 // 本头与编排实现不直接出现宿主地图 API 符号；catalog/图层声明/图层快照/
 // 成果登记等宿主能力经 Hooks 显式注入，因此可由不启动 QGIS 的窄依赖测试驱动。
-class MappingPolygonizeService : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingPolygonizeService : public QObject {
   Q_OBJECT
 public:
   // 输入栅格在 prepare 期的类型擦除快照。sourceUri 是 worker 重新打开图层

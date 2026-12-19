@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "tileoperation.h"
 #include "services/hostcallcontext.h"
 #include <QObject>
@@ -8,7 +9,7 @@ class PaleoTask;
 class PaleoTaskService;
 namespace paleo::capability {class CapabilityHost;struct ExecuteResult;struct FrozenOperation;}
 namespace paleo {
-class TileOperationService:public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT TileOperationService:public QObject {
   Q_OBJECT
 public:
   using SourceProvider=std::function<bool(const QString &,FrozenRasterInput &,QString *)>;

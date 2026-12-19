@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -32,7 +33,7 @@ namespace paleo::agent::welldisplay {
 // 结果契约：payload 带 ok 与 contract；失败时 code 为稳定机器码。
 QJsonObject wellDisplayResult(bool ok, const QString &code, const QJsonObject &facts = {});
 
-class AgentWellDisplay : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AgentWellDisplay : public QObject {
   Q_OBJECT
 public:
   explicit AgentWellDisplay(QObject *parent = nullptr);

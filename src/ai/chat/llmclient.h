@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "chatmessage.h"
 #include "domaintools.h"
 #include <QByteArray>
@@ -170,7 +171,7 @@ private:
 // 请求。旧 attempt 不得关闭新 reply、停止新计时器或产生新请求的终态；
 // delta/tool/error/finished 的同步订阅者在槽内再 send/cancel/delete client
 // 时，每个继续处理点前重查对象存活与世代号。
-class LlmClient : public QObject {
+class PALEO_DOMAIN_SERVICES_EXPORT LlmClient : public QObject {
   Q_OBJECT
 public:
   explicit LlmClient(QObject *parent = nullptr);

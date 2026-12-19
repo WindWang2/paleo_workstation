@@ -1,6 +1,7 @@
 // 层：功能
 // workflow/capabilityrecovery.h — 共享操作协调；数值/推理只通过冻结 worker 接缝。
 #pragma once
+#include "domain/paleoexport.h"
 #include "capabilitygateway.h"
 #include "algorithmpublish.h"
 #include "services/hostcallcontext.h"
@@ -72,7 +73,7 @@ struct RecoveryHost {
 QString operationDigest(const QJsonObject &value);
 QJsonObject publicOperation(const OperationLog::Record &record);
 
-class CapabilityRecovery : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT CapabilityRecovery : public QObject {
   Q_OBJECT
 public:
   struct Accepted { bool ok = false; QString code; OperationLog::Record record; };

@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDateTime>
 #include <QHash>
 #include <QObject>
@@ -14,7 +15,7 @@ class PythonReplSession;
 // PythonEnvService::findBasePython 发现序）、argv 拆分、运行/取消编排、
 // JSON 行协议解释（services/scriptprotocol）、运行历史（内存封顶 20 条，
 // 方向定案）、REPL 会话转发。不画像素、不弹对话框、不碰 io。
-class PythonConsoleController : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT PythonConsoleController : public QObject
 {
   Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "services/documentrelationresolver.h"
 #include "../metadata/layermanifest.h"
 #include <QList>
@@ -64,7 +65,7 @@ struct ThicknessSample
   QString reason;              // 不贡献时的原因文案（已 tr）
 };
 
-class MappingWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingWorkflow : public QObject
 {
   Q_OBJECT
   public:

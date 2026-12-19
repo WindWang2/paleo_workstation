@@ -8,6 +8,7 @@
 //   · RoleEditDialog：挂接角色编辑（D4.7）
 //   · OperationsHistoryDialog：最近操作历史小窗（D4.10，会话内）
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QComboBox>
 #include <QDateTime>
@@ -103,7 +104,7 @@ struct VersionCard
 
 // 时间线：纵向卡片列表（新→旧），每卡 [v# 阶段] 文件名 · 大小 · SHA 短码 ·
 // 来源；可勾选两张做 diff（D4.4 入口）。
-class VersionTimeline : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionTimeline : public QWidget
 {
   Q_OBJECT
 public:
@@ -328,7 +329,7 @@ inline VersionDiff diffVersions(const CatalogVersion &a, const CatalogVersion &b
   return d;
 }
 
-class VersionDiffDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionDiffDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -374,7 +375,7 @@ private:
 
 // ---- D4.5 关联拓扑小图 ------------------------------------------------------------
 // 实体（左列）↔ 资产（右列）二部图；边 = 链接（未决虚线）。点击节点发定位。
-class TopologyGraph : public QGraphicsView
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT TopologyGraph : public QGraphicsView
 {
   Q_OBJECT
 public:
@@ -524,7 +525,7 @@ private:
 // ---- D4.6 实体 CRUD ---------------------------------------------------------------
 // 新建实体对话框：类型下拉（well/auxiliary/seismic_survey/sequence_boundary）
 // + 名称（必填，重名校验由装配方做）+ 井坐标（well 类型时）。
-class EntityCreateDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityCreateDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -615,7 +616,7 @@ private:
 };
 
 // 删除实体的资产处置选择（D4.6：删除时选择资产的处置）。
-class EntityDeleteDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityDeleteDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -649,7 +650,7 @@ private:
 };
 
 // 实体内联编辑对话框（D4.1/D4.2：名称 + 坐标 + 备注；写回 override store）。
-class EntityEditDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT EntityEditDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -776,7 +777,7 @@ private:
 // ---- D4.10 最近操作历史小窗 --------------------------------------------------------
 // 会话内（不落盘）：撤销/重做/批量/编辑操作推入，最新在前；点击历史条目
 // 不回放（审计面，不是执行面）。
-class OperationsHistoryDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT OperationsHistoryDialog : public QDialog
 {
   Q_OBJECT
 public:

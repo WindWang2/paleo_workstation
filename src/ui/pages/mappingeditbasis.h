@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QVariantList>
 #include <QVariantMap>
 #include <QWidget>
@@ -11,7 +12,7 @@ class QPlainTextEdit;
 class QLineEdit;
 class QPushButton;
 class QToolButton;
-class MappingEditBasis : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingEditBasis : public QWidget {
   Q_OBJECT
 public:
   MappingEditBasis(MappingWorkbench *workbench, QWidget *parent = nullptr);

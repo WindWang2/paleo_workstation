@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QByteArray>
 #include <QObject>
@@ -111,7 +112,7 @@ struct PropertyGridSlice
   std::vector<float> values;
 };
 
-class PropertyModelWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT PropertyModelWorkflow : public QObject
 {
   Q_OBJECT
 public:

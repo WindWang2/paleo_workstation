@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QPointer>
 #include <QWidget>
 
@@ -16,7 +17,7 @@ class QToolButton;
 // 底图压在最底层；坐标系由 paleo::basemap::checkCrs 把关（实时重投影或
 // 明确拒绝/警告）；选择按工程记忆，所有井位视图共用同一选择。
 // QGIS 细节全在 src/qgis/basemaplayer、onlinebasemap；本类只做控件与接线。
-class PreviewBasemapControl : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewBasemapControl : public QWidget
 {
   Q_OBJECT
 public:

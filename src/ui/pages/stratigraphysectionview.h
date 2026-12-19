@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/wellsection.h"
 #include "ui/wellsection/wellsectionscene.h"
 #include "ui/wellsection/wellsectionstyle.h"
@@ -24,7 +25,7 @@ class QMenu;
 class QPainterPath;
 class QToolButton;
 
-class StratigraphySectionView final : public QWidget {
+class PALEO_DOMAIN_UI_WELLS_EXPORT StratigraphySectionView final : public QWidget {
   Q_OBJECT
 public:
   struct BoundaryMarker {

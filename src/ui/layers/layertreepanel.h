@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QList>
 #include <QSet>
@@ -36,7 +37,7 @@ class QMenu;
 // + 右键菜单（上移/下移/置顶 + QgsLayerTreeViewDefaultActions + Paleo 自加项）+
 // 空态 label（随工程图层集显隐）。
 // 列表越靠上绘制越靠上：上移减小序号，置顶落到所在组的第 0 位（根上即全图最上）。
-class LayerTreePanel : public QWidget
+class PALEO_SHELL_EXPORT LayerTreePanel : public QWidget
 {
   Q_OBJECT
 

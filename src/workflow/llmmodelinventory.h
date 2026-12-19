@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "llmdiagnosticcontract.h"
 #include <QObject>
 #include <QPointer>
@@ -27,7 +28,7 @@ namespace paleo::chat {
 //   · 单次终态：在途重复启动被忽略；cancel/析构安全终止在途请求。
 //   · 目录只提供候选：目录 unsupported/unknown 不代表文本能力不可用，
 //     也不自动触发任何后续请求。
-class LlmModelInventory : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT LlmModelInventory : public QObject {
   Q_OBJECT
 public:
   struct Limits {

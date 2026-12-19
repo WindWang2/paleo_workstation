@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -16,7 +17,7 @@ class QgsAdvancedDigitizingDockWidget;
 // （direction_line/break_line），shape 只决定画布工具。
 // CAD dock 由首个控制器懒建后注入共享（避免双 dock）；无注入时自建。
 // 层：视图
-class TypedConstraintDrawController : public QObject
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT TypedConstraintDrawController : public QObject
 {
   Q_OBJECT
   public:

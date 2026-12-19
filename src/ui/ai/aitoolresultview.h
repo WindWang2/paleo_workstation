@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../../workflow/aiconversationpresentation.h"
 #include <QString>
@@ -37,7 +38,7 @@ constexpr int kAiLineageMiniNodeCap = 40;
 AiToolResultViewKind aiToolResultViewKind(const QString &tool, bool ok,
                                           const QJsonObject &payload);
 
-class AiToolResultView : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AiToolResultView : public QWidget {
   Q_OBJECT
 public:
   // resultJson = 工具执行器原始出参（完整未截断；解析失败按 Fallback）。

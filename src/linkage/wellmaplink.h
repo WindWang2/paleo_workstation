@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -16,7 +17,7 @@ class SelectionContext;
 // SeismicMapLink, same pattern, added with seismic ingestion).
 // Direction A: canvas select -> SelectionContext (origin "well_map").
 // Direction B: SelectionContext (origin != "well_map") -> highlight on layer.
-class WellMapLink : public QObject
+class PALEO_DOMAIN_SERVICES_EXPORT WellMapLink : public QObject
 {
   Q_OBJECT
   public:

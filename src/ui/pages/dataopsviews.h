@@ -9,6 +9,7 @@
 //   · ColumnConfig：列显隐/顺序/宽持久化（D7.2）
 //   · 列头漏斗：列内联过滤（D7.8，excel 风）
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QAbstractTableModel>
 #include <QAction>
@@ -42,7 +43,7 @@ namespace paleo::dataops
 {
 
 // ---- D7.3 FlatAssetModel（批量 fetch）---------------------------------------
-class FlatAssetModel : public QAbstractTableModel
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FlatAssetModel : public QAbstractTableModel
 {
   Q_OBJECT
 
@@ -329,7 +330,7 @@ private:
 };
 
 // 虚拟滚动视图（QTableView + 模型批量 fetch；D7.3 验收载体）。
-class AssetVirtualView : public QTableView
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AssetVirtualView : public QTableView
 {
   Q_OBJECT
 public:
@@ -367,7 +368,7 @@ private:
 };
 
 // ---- D7.1 图标态（QListWidget IconMode）-------------------------------------
-class AssetIconView : public QListWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AssetIconView : public QListWidget
 {
   Q_OBJECT
 public:
@@ -396,7 +397,7 @@ public:
 };
 
 // ---- D7.6 分组平表（类型/实体/标签/版本分组）--------------------------------
-class AssetGroupTree : public QTreeWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AssetGroupTree : public QTreeWidget
 {
   Q_OBJECT
 public:
@@ -469,7 +470,7 @@ private:
 
 // ---- D2.7 搜索命中高亮委托 ---------------------------------------------------
 // 命中区间用 primary 色加粗（DESIGN.md 交互蓝——选中/焦点/命中同一语义族）。
-class HighlightDelegate : public QStyledItemDelegate
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT HighlightDelegate : public QStyledItemDelegate
 {
   Q_OBJECT
 public:
@@ -554,7 +555,7 @@ inline bool restoreColumnState(const QString &viewKey, QHeaderView *header)
 }
 
 // 列配置对话框（显隐 + 顺序上下移 + 宽重置）。
-class ColumnConfigDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ColumnConfigDialog : public QDialog
 {
   Q_OBJECT
 public:

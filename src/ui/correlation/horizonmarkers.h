@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QColor>
 #include <QHash>
 #include <QList>
@@ -26,7 +27,7 @@ class QGraphicsScene;
 // sits at display depth 0, so M renders as ONE horizontal line across the
 // section and all other geometry keeps its per-well relative position.
 // Wells without a pick for M keep the identity mapping (unflattened).
-class HorizonMarkerSet : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT HorizonMarkerSet : public QObject
 {
   Q_OBJECT
   public:

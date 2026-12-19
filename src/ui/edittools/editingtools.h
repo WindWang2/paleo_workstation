@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <memory>
 #include <qgsmaptoolcapture.h>
 #include <qgsmaptooledit.h>
@@ -47,7 +48,7 @@ class QKeyEvent;
 // geometry already stored in the target layer's CRS (the capture curve goes
 // through nextPoint()'s map→layer transform), so commit is CRS-safe. Each
 // commit is one edit command → one native undo step.
-class PaleoAddFeatureTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoAddFeatureTool : public QgsMapToolCapture
 {
     Q_OBJECT
   public:
@@ -105,7 +106,7 @@ class PaleoAddFeatureTool : public QgsMapToolCapture
 // QgsMapToolCapture(CaptureLine), so the rubber band + CAD + snapping come
 // from the native capture base, not from Paleo code. Features must be
 // selected first; the captured line is in layer CRS on delivery.
-class PaleoReshapeTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoReshapeTool : public QgsMapToolCapture
 {
     Q_OBJECT
   public:
@@ -145,7 +146,7 @@ class PaleoReshapeTool : public QgsMapToolCapture
 // build). Preview rides QgsMapToolEdit::createRubberBand — no custom
 // painting. QgsMapToolEdit is not an advanced-digitizing tool: events arrive
 // at the plain canvas*Event hooks, not the cad* variants.
-class PaleoMoveTool : public QgsMapToolEdit
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoMoveTool : public QgsMapToolEdit
 {
     Q_OBJECT
   public:
@@ -190,7 +191,7 @@ class PaleoMoveTool : public QgsMapToolEdit
 // the gesture acts on what it points at, never on the whole selection).
 // Nothing hit → messageEmitted warning, no editAborted (nothing was
 // gestured). Esc emits editAborted (owner tears the tool down).
-class PaleoDeleteFeatureTool : public QgsMapToolEdit
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDeleteFeatureTool : public QgsMapToolEdit
 {
     Q_OBJECT
   public:

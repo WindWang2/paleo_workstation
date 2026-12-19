@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QVariantMap>
 class QLabel;
@@ -7,7 +8,7 @@ class QTableWidget;
 
 // facies-ux 4：地震相 × 测井相预测一致性报告（只展示；数据由
 // MappingWorkbench::faciesConsistency 生成）。非模态，可与画布并看。
-class FaciesConsistencyDialog : public QDialog {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FaciesConsistencyDialog : public QDialog {
   Q_OBJECT
 public:
   explicit FaciesConsistencyDialog(QWidget *parent = nullptr);

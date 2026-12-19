@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 class OfficePreviewSession;
 class PaleoTaskService;
@@ -7,7 +8,7 @@ class QLabel;
 class QPushButton;
 class WebViewPanel;
 
-class OfficePreviewWidget : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT OfficePreviewWidget : public QWidget
 {
   Q_OBJECT
 public:

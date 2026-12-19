@@ -144,7 +144,7 @@ QString ProjectDataFacade::assetFilePathFor(const QString &wellId, const QString
 }
 
 namespace {
-QVector<WellTop> storedWellTops(const QString &project,qlonglong well,QString *error) {
+QVector<WellTop> storedWellTops(const QString &project,qlonglong well,QString *error,const paleo::WellDeviationSurvey *survey=nullptr,bool verticalWell=false) {
   if(error)error->clear(); QVector<WellTop> result;QHash<QString,double> seen;
   paleo::data::DataService ds;std::string detail;
   const auto fail=[&]{if(error)*error=QString::fromUtf8(detail);return QVector<WellTop>{};};
@@ -198,10 +198,13 @@ QVector<WellTop> storedWellTops(const QString &project,qlonglong well,QString *e
       if(occ.wellId!=well||(!occ.depthType.empty()&&occ.depthType!="MD")||(!occ.depthUnit.empty()&&occ.depthUnit!="m"))continue;
       const auto *iv=paleo::data::framework::findInterval(scheme,occ.interval);
       if(!iv)continue;
+      // #1382：方案深度是 MD——tvd 必须经轨迹换算（直井 MD==TVD）；
+      // 直接抄 MD 会把斜井 MD 厚度当垂深厚度，且不报缺 TVD。
+      const auto toTvd=[&](double md){return survey?survey->tvdAt(md):verticalWell?md:qQNaN();};
       if(const auto *topB=paleo::data::framework::findBoundary(scheme,iv->top))
-        append(QString::fromUtf8(topB->name),occ.top,occ.top,true);
+        append(QString::fromUtf8(topB->name),occ.top,toTvd(occ.top),true);
       if(const auto *botB=paleo::data::framework::findBoundary(scheme,iv->bottom))
-        append(QString::fromUtf8(botB->name),occ.bottom,occ.bottom,true);
+        append(QString::fromUtf8(botB->name),occ.bottom,toTvd(occ.bottom),true);
     }
   }
   return result;
@@ -221,7 +224,8 @@ QVector<WellTop> ProjectDataFacade::topsFor(const QString &wellId, WellParseRepo
     if(model.status==ModelTopsStatus::Ready){if(report)*report={};return model.tops;}
     if(model.status==ModelTopsStatus::Failed){m_lastError=model.error;if(report)report->issues.append(model.error);return {};}
     if(modelWell>0) {
-      const auto tops=storedWellTops(projectDir(),modelWell,&m_lastError);
+      QString trajError;const auto survey=trajectoryFor(wellId,&trajError);
+      const auto tops=storedWellTops(projectDir(),modelWell,&m_lastError,survey?&*survey:nullptr,!survey&&trajError.isEmpty());
       if(report){*report={};if(!m_lastError.isEmpty())report->issues.append(m_lastError);}return tops;
     }
   }
@@ -289,7 +293,10 @@ QVector<WellTop> ProjectDataFacade::topsForMapping(const QString &wellId, QStrin
     }
     if (model.status==ModelTopsStatus::Ready)return model.tops;
     const auto modelWell=m_catalog->entityById(wellId).extra.value("areaModelWellId").toLongLong();
-    if(modelWell>0)return storedWellTops(projectDir(),modelWell,error);
+    if(modelWell>0){
+      QString trajError;const auto survey=trajectoryFor(wellId,&trajError);
+      return storedWellTops(projectDir(),modelWell,error,survey?&*survey:nullptr,!survey&&trajError.isEmpty());
+    }
   }
   const MappingTopsPick pick = pickMappingTops(this, m_catalog, wellId);
   if (pick.score > 0)

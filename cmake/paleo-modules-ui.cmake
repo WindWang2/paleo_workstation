@@ -11,9 +11,11 @@ add_library(paleo_linkage_obj OBJECT
   src/linkage/wellmaplink.cpp
   src/linkage/seismicmaplink.cpp
   src/linkage/threewaylocator.cpp                  # 问题→三视图联动
+  src/linkage/viewlinkagehub.h
+  src/linkage/viewlinkagehub.cpp
 )
 target_include_directories(paleo_linkage_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_linkage_obj PUBLIC paleo_deps paleo_services_seismic_obj paleo_services_runtime paleo_qgis_map paleo_domain paleo_seismic_sbm_facade)
+target_link_libraries(paleo_linkage_obj PUBLIC paleo_deps paleo_services_seismic_obj paleo_services_runtime paleo_services_host paleo_qgis_map paleo_domain paleo_seismic_sbm_facade)
 
 add_library(paleo_workflow_session INTERFACE)
 add_library(paleo_workflow_session_obj OBJECT

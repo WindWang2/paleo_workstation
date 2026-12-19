@@ -7,7 +7,9 @@
 #include "edittools/undogrouprouter.h"
 #include "host/shellhookregistry.h"
 #include "host/viewregistry.h"
+#include "linkage/viewlinkagehub.h"
 #include "workspace/workspacecontextbar.h"
+#include "workspace/workspacestatusbar.h"
 #include "workspacedockdocuments.h"
 #include "services/workspace/viewdescriptor.h"
 #include "faults/faultmanagerpanel.h"
@@ -28,6 +30,12 @@ PaleoUndoGroupRouter *PaleoMainWindow::undoRouter()
       connect(m_projectSvc, &QgisProjectService::projectOpened, m_undoRouter, [this] {
         m_undoRouter->handleFocusChanged(QApplication::focusWidget());
       }, Qt::QueuedConnection);
+    connect(m_undoRouter, &PaleoUndoGroupRouter::targetChanged, this, [this] {
+      if (m_statusController && m_undoRouter) {
+        const auto step = m_undoRouter->describe(true);
+        m_statusController->syncUndoStep(step.available, step.text);
+      }
+    });
   }
   return m_undoRouter;
 }
@@ -90,6 +98,16 @@ paleo::workspace::ViewRegistry *PaleoMainWindow::viewRegistry()
   return m_viewRegistry.data();
 }
 
+paleo::workspace::ViewLinkageHub *PaleoMainWindow::linkageHub()
+{
+  if (!m_linkageHub) {
+    m_linkageHub = new paleo::workspace::ViewLinkageHub(this);
+    if (m_selection)
+      m_linkageHub->attachSelectionContext(m_selection);
+  }
+  return m_linkageHub.data();
+}
+
 void PaleoMainWindow::syncWorkspaceContextBar()
 {
   if (!m_workspaceContextBar)
@@ -104,6 +122,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   QString viewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
   QString viewLabel;
   bool showStrat = true;
+  LinkageChannel defaultChannel = LinkageChannel::A;
   if (docId == QLatin1String("seismicSectionDock")) {
     viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
     viewLabel = tr("地震剖面");
@@ -120,6 +139,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     viewTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
     viewLabel = tr("数据视图");
     showStrat = !docId.contains(QLatin1String("dashboard")) && !docId.contains(QLatin1String("graph"));
+    if (!showStrat) defaultChannel = LinkageChannel::None;
   } else if (surface == QLatin1String("correlation")) {
     viewTypeId = QString::fromLatin1(ViewTypeIds::kStratigraphyCorr);
     viewLabel = tr("地层对比");
@@ -127,12 +147,45 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     viewTypeId = QString::fromLatin1(ViewTypeIds::kTable);
     viewLabel = tr("数据视图");
     showStrat = false;
+    defaultChannel = LinkageChannel::None;
   } else if (surface.isEmpty() && docId.isEmpty()) {
     viewLabel.clear();
     showStrat = true;
   }
+
+  const QString activeInstanceId = docId.isEmpty() ? (surface.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + surface) : docId;
+  ViewLinkageHub *hub = linkageHub();
+  if (hub && !hub->viewsInChannel(LinkageChannel::A).contains(activeInstanceId) &&
+      !hub->viewsInChannel(LinkageChannel::B).contains(activeInstanceId) &&
+      !hub->viewsInChannel(LinkageChannel::C).contains(activeInstanceId) &&
+      !hub->viewsInChannel(LinkageChannel::None).contains(activeInstanceId)) {
+    hub->registerView(activeInstanceId, defaultChannel, ViewCapability::SupportsStratigraphicContext, {});
+  }
+  const LinkageChannel activeChannel = hub ? hub->viewChannel(activeInstanceId) : defaultChannel;
+
   m_workspaceContextBar->setProjectReadOnly(m_isProjectReadOnly);
+  m_workspaceContextBar->setLinkageChannel(activeChannel);
   m_workspaceContextBar->setActiveContext(viewTypeId, viewLabel, showStrat, false, nullptr);
+
+  if (m_statusController) {
+    m_statusController->setActiveView(viewTypeId, activeInstanceId, activeChannel);
+    if (!m_workspaceContextBar->property("paleo.channelWired").toBool()) {
+      m_workspaceContextBar->setProperty("paleo.channelWired", true);
+      const auto applyChannel = [this](LinkageChannel ch) {
+        QString curDoc = m_workspaceDocuments ? m_workspaceDocuments->currentDocumentId() : QString();
+        QString curSurf = m_workspaceDocuments ? m_workspaceDocuments->currentSurface() : QString();
+        const QString curId = curDoc.isEmpty() ? (curSurf.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + curSurf) : curDoc;
+        if (auto *h = linkageHub())
+          h->setViewChannel(curId, ch);
+        if (m_workspaceContextBar)
+          m_workspaceContextBar->setLinkageChannel(ch);
+        if (m_statusController && m_statusController->channelPill())
+          m_statusController->channelPill()->setChannel(ch);
+      };
+      connect(m_workspaceContextBar, &WorkspaceContextBar::linkageChannelSelected, this, applyChannel);
+      connect(m_statusController, &WorkspaceStatusBarController::activeChannelSelected, this, applyChannel);
+    }
+  }
 }
 
 void PaleoMainWindow::resetUndoFocus()

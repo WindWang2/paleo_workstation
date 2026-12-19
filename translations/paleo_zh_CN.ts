@@ -68579,4 +68579,28 @@ net_gross=0.62</translation></message>
     <message><source>打开方式</source><translation>打开方式</translation></message>
     <message><source>%1（默认）</source><translation>%1（默认）</translation></message>
 </context>
+<context>
+    <name>LinkageChannelPill</name>
+    <message><source>频道 A</source><translation>频道 A</translation></message>
+    <message><source>频道 B</source><translation>频道 B</translation></message>
+    <message><source>频道 C</source><translation>频道 C</translation></message>
+    <message><source>独立</source><translation>独立</translation></message>
+    <message><source>联动 A</source><translation>联动 A</translation></message>
+    <message><source>联动 B</source><translation>联动 B</translation></message>
+    <message><source>联动 C</source><translation>联动 C</translation></message>
+    <message><source>视图联动频道：%1</source><translation>视图联动频道：%1</translation></message>
+    <message><source>独立浏览：不接收也不发送同频道光标/视口同步</source><translation>独立浏览：不接收也不发送同频道光标/视口同步</translation></message>
+    <message><source>与同属「%1」的其他视图同步光标、定位与选择</source><translation>与同属「%1」的其他视图同步光标、定位与选择</translation></message>
+</context>
+<context>
+    <name>WorkspaceStatusBarController</name>
+    <message><source>IL — · XL — · TWT — ms · 3D 视口 %1/%2</source><translation>IL — · XL — · TWT — ms · 3D 视口 %1/%2</translation></message>
+    <message><source>道 — · TWT — ms · Map X —, Y —</source><translation>道 — · TWT — ms · Map X —, Y —</translation></message>
+    <message><source>MD — m · TVDSS — m</source><translation>MD — m · TVDSS — m</translation></message>
+    <message><source>已选 0 行</source><translation>已选 0 行</translation></message>
+    <message><source>只读 / 文档视图</source><translation>只读 / 文档视图</translation></message>
+    <message><source>道 %1 · TWT %2 ms · Map X %3, Y %4</source><translation>道 %1 · TWT %2 ms · Map X %3, Y %4</translation></message>
+    <message><source>X %1 · Y %2 · TWT %3 ms</source><translation>X %1 · Y %2 · TWT %3 ms</translation></message>
+    <message><source>MD %1 m</source><translation>MD %1 m</translation></message>
+</context>
 </TS>

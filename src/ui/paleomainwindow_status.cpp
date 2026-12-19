@@ -6,6 +6,8 @@
 #include "windowsizing_internal.h"
 
 #include "paleotheme.h" // T32：坐标/比例尺读数的 mono 数字面 token
+#include "workspace/workspacestatusbar.h"
+#include "linkage/viewlinkagehub.h"
 
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
@@ -167,6 +169,16 @@ void PaleoMainWindow::buildStatusBar()
 
   // ---- 错误历史状态栏胶囊 + ErrorHub 计数同步（方向 64 呈现域 TU）----
   wireErrorHubStatus();
+
+  m_statusController = new WorkspaceStatusBarController(statusBar(), this);
+  m_statusController->registerMap2DReadoutWidgets(
+      statusBar()->findChild<QWidget *>(QStringLiteral("statusCoords")),
+      statusBar()->findChild<QWidget *>(QStringLiteral("statusScale")),
+      statusBar()->findChild<QWidget *>(QStringLiteral("statusCrs")));
+  if (auto *hub = linkageHub()) {
+    connect(hub, &paleo::workspace::ViewLinkageHub::eventBroadcast,
+            m_statusController, &WorkspaceStatusBarController::updateFromLinkageEvent);
+  }
 
   if (m_projectSvc) {
     auto *openStatus = new QLabel(this);

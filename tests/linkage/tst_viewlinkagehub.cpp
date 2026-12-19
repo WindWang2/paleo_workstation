@@ -1,0 +1,155 @@
+// 层：测试壳
+#include <QtTest>
+
+#include "linkage/selectioncontext.h"
+#include "linkage/viewlinkagehub.h"
+
+#include <QSignalSpy>
+
+using namespace paleo::workspace;
+
+class TstViewLinkageHub : public QObject {
+  Q_OBJECT
+private slots:
+  void testChannelAndCapabilityFiltering() {
+    ViewLinkageHub hub;
+    QList<ViewLinkageEvent> recvA1, recvA2, recvB1, recvNone, recvNoViewport;
+
+    const auto fullCaps = ViewCapability::SupportsCursorSync |
+                          ViewCapability::SupportsViewportSync |
+                          ViewCapability::SupportsSelectionSync |
+                          ViewCapability::SupportsStratigraphicContext;
+
+    QVERIFY(hub.registerView(QStringLiteral("a1"), LinkageChannel::A, fullCaps,
+                             [&](const ViewLinkageEvent &e) { recvA1.append(e); }));
+    QVERIFY(hub.registerView(QStringLiteral("a2"), LinkageChannel::A, fullCaps,
+                             [&](const ViewLinkageEvent &e) { recvA2.append(e); }));
+    QVERIFY(hub.registerView(QStringLiteral("b1"), LinkageChannel::B, fullCaps,
+                             [&](const ViewLinkageEvent &e) { recvB1.append(e); }));
+    QVERIFY(hub.registerView(QStringLiteral("none1"), LinkageChannel::None, fullCaps,
+                             [&](const ViewLinkageEvent &e) { recvNone.append(e); }));
+    QVERIFY(hub.registerView(QStringLiteral("a3-novp"), LinkageChannel::A,
+                             ViewCapability::SupportsCursorSync,
+                             [&](const ViewLinkageEvent &e) { recvNoViewport.append(e); }));
+
+    ViewLinkageEvent cursor;
+    cursor.kind = LinkageEventKind::SpatialCursor;
+    cursor.channel = LinkageChannel::A;
+    cursor.originViewId = QStringLiteral("a1");
+    cursor.worldX = 123.0;
+    cursor.worldY = 456.0;
+    QCOMPARE(hub.publish(cursor), 2); // a2 + a3-novp
+    QCOMPARE(recvA1.size(), 0);
+    QCOMPARE(recvA2.size(), 1);
+    QCOMPARE(recvNoViewport.size(), 1);
+    QCOMPARE(recvB1.size(), 0);
+    QCOMPARE(recvNone.size(), 0);
+
+    ViewLinkageEvent viewport;
+    viewport.kind = LinkageEventKind::ViewportSync;
+    viewport.channel = LinkageChannel::A;
+    viewport.originViewId = QStringLiteral("a1");
+    QCOMPARE(hub.publish(viewport), 1); // only a2 has SupportsViewportSync
+    QCOMPARE(recvNoViewport.size(), 1);
+
+    // DataMutation reaches every other registered view including None.
+    ViewLinkageEvent mut;
+    mut.kind = LinkageEventKind::DataMutation;
+    mut.channel = LinkageChannel::None;
+    mut.originViewId = QStringLiteral("a1");
+    mut.mutatedItem = {QString::fromLatin1(DataItemKinds::kSeismicSectionObject),
+                       QStringLiteral("sec-1"), {}, {}};
+    QCOMPARE(hub.publish(mut), 4);
+    QCOMPARE(recvNone.size(), 1);
+    QCOMPARE(recvB1.size(), 1);
+
+    // StratigraphicContext reaches only views with SupportsStratigraphicContext.
+    ViewLinkageEvent strat;
+    strat.kind = LinkageEventKind::StratigraphicContext;
+    strat.originViewId = QStringLiteral("shell.selection");
+    strat.activeHorizon = QStringLiteral("T72");
+    QCOMPARE(hub.publish(strat), 4); // a1, a2, b1, none1 (not a3-novp)
+
+    QSignalSpy chSpy(&hub, &ViewLinkageHub::viewChannelChanged);
+    QVERIFY(hub.setViewChannel(QStringLiteral("b1"), LinkageChannel::A));
+    QCOMPARE(chSpy.count(), 1);
+    QCOMPARE(hub.viewsInChannel(LinkageChannel::A).size(), 4);
+    QVERIFY(hub.unregisterView(QStringLiteral("b1")));
+    QCOMPARE(hub.registeredCount(), 4);
+  }
+
+  void testEchoSuppressionAndReentrancy() {
+    ViewLinkageHub hub;
+    int aCount = 0;
+    int bCount = 0;
+    const auto caps = ViewCapability::SupportsCursorSync;
+
+    hub.registerView(QStringLiteral("v1"), LinkageChannel::A, caps, [&](const ViewLinkageEvent &e) {
+      ++aCount;
+      // Re-publish back from v1: must not ping-pong back to v2 endlessly.
+      ViewLinkageEvent echo = e;
+      echo.originViewId = QStringLiteral("v1");
+      hub.publish(echo);
+    });
+    hub.registerView(QStringLiteral("v2"), LinkageChannel::A, caps, [&](const ViewLinkageEvent &e) {
+      ++bCount;
+      ViewLinkageEvent echo = e;
+      echo.originViewId = QStringLiteral("v2");
+      hub.publish(echo);
+    });
+
+    ViewLinkageEvent ev;
+    ev.kind = LinkageEventKind::SpatialCursor;
+    ev.channel = LinkageChannel::A;
+    ev.originViewId = QStringLiteral("v1");
+    hub.publish(ev);
+    QCOMPARE(bCount, 1);
+    QCOMPARE(aCount, 0);
+
+    ev.broadcastDepth = ViewLinkageHub::kMaxBroadcastDepth;
+    QCOMPARE(hub.publish(ev), 0);
+  }
+
+  void testDomainIsolationAndSelectionContextBridge() {
+    QVERIFY(ViewLinkageHub::isWellSelectionDomain(QStringLiteral("well")));
+    QVERIFY(ViewLinkageHub::isWellSelectionDomain(QStringLiteral("wellpanel")));
+    QVERIFY(ViewLinkageHub::isWellSelectionDomain(QStringLiteral("stratigraphy")));
+    QVERIFY(!ViewLinkageHub::isWellSelectionDomain(QStringLiteral("seismic")));
+    QVERIFY(!ViewLinkageHub::isWellSelectionDomain(QStringLiteral("canvas")));
+
+    SelectionContext selection;
+    ViewLinkageHub hub;
+    hub.attachSelectionContext(&selection, LinkageChannel::A);
+
+    QList<ViewLinkageEvent> received;
+    hub.registerView(QStringLiteral("map-1"), LinkageChannel::A,
+                     ViewCapability::SupportsSelectionSync |
+                         ViewCapability::SupportsStratigraphicContext,
+                     [&](const ViewLinkageEvent &e) { received.append(e); });
+
+    selection.setSelection({QStringLiteral("W-01")}, QStringLiteral("wellpanel"));
+    QCOMPARE(received.size(), 1);
+    QCOMPARE(received.first().kind, LinkageEventKind::SelectionSync);
+    QCOMPARE(received.first().spatialDomain, QStringLiteral("well"));
+    QCOMPARE(received.first().selectedIds, QStringList{QStringLiteral("W-01")});
+
+    selection.setActiveHorizon(QStringLiteral("T70"));
+    QCOMPARE(received.size(), 2);
+    QCOMPARE(received.last().kind, LinkageEventKind::StratigraphicContext);
+    QCOMPARE(received.last().activeHorizon, QStringLiteral("T70"));
+
+    // View publishes selection back to hub -> updates SelectionContext without echo loop.
+    ViewLinkageEvent sel;
+    sel.kind = LinkageEventKind::SelectionSync;
+    sel.channel = LinkageChannel::A;
+    sel.originViewId = QStringLiteral("map-1");
+    sel.selectionDomain = QStringLiteral("canvas");
+    sel.selectedIds = {QStringLiteral("L-09")};
+    hub.publish(sel);
+    QCOMPARE(selection.selectedIds(), QStringList{QStringLiteral("L-09")});
+    QCOMPARE(received.size(), 2);
+  }
+};
+
+QTEST_MAIN(TstViewLinkageHub)
+#include "tst_viewlinkagehub.moc"

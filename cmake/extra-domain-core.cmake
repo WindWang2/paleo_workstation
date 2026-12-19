@@ -75,7 +75,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/dialogs/coreimageviewer.cpp
   src/ui/dialogs/provisionalregistrationdialog.cpp
   src/ui/workspace/viewinteractionbanner.cpp
+  src/ui/workspace/viewinstancebudget.cpp
   src/ui/workspace/workspacecontextbar.cpp
+  src/ui/workspace/workspacestatusbar.cpp
   src/ui/workspace/builtinviewfactories.cpp
 )
 
@@ -97,7 +99,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspacelayoutscope.h
   src/ui/workspacedockdocuments_session.h
   src/ui/workspace/viewinteractionbanner.h
+  src/ui/workspace/viewinstancebudget.h
   src/ui/workspace/workspacecontextbar.h
+  src/ui/workspace/workspacestatusbar.h
   src/ui/workspace/builtinviewfactories.h
 )
 
@@ -109,6 +113,7 @@ target_link_libraries(paleo_ui_common_obj PUBLIC
     paleo_ui_notify
     paleo_ui_deps
     paleo_ui_host
+    paleo_linkage
     paleo_qgis_map
     paleo_services_preview
     paleo_services_runtime
@@ -123,6 +128,18 @@ target_link_libraries(paleo_ui INTERFACE paleo_ui_common)
 add_paleo_test(tst_workspacecontextbar
   LIBS paleo_ui_common paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
   SOURCES tests/ui/tst_workspacecontextbar.cpp
+  MODULE ui
+)
+
+add_paleo_test(tst_viewlinkagehub
+  LIBS paleo_linkage paleo_services_host paleo_domain Qt6::Core
+  SOURCES tests/linkage/tst_viewlinkagehub.cpp
+  MODULE linkage
+)
+
+add_paleo_test(tst_multiview_isolation
+  LIBS paleo_ui_common paleo_linkage paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
+  SOURCES tests/ui/tst_multiview_isolation.cpp
   MODULE ui
 )
 

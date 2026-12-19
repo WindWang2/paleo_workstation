@@ -61,8 +61,19 @@ bool WellCompositePanel::saveDerived()
   // 直接断言信号携带的文档内容与审计摘要）
   const ComprehensiveWellData derived = m_editSession->buildDerivedDocument();
   const QString summary = m_editSession->buildManifestStyleSummary();
-  // D1（wave/deepen-perf）：审计逐条随行——壳侧登记写「编辑审计」工作表
+  // D1（wave/deepen-perf）：审计逐条随行——壳侧登记写「编辑审计」工作表。
+  // #1386：登记结果经 completeDerivedSave 同步回填（直连信号）；失败不得
+  // markSaved——否则脏态被清掉，再保存报「没有可保存的编辑」、关窗不再询问，
+  // 编辑静默丢失且没有重试路径。
+  m_derivedSaveReported = false;
+  m_derivedSaveOk = false;
+  m_derivedSaveError.clear();
   emit derivedDocumentReady(derived, summary, m_editSession->auditLines());
+  if (m_derivedSaveReported && !m_derivedSaveOk)
+  {
+    m_lblStatus->setText(tr("派生版本登记失败：%1").arg(m_derivedSaveError));
+    return false;
+  }
 
   // D3.11 审计摘要同步 sidecar（auditLog 在各编辑操作时已逐条累积）。
   // sidecar 保存失败不得 markSaved()——否则脏态被清掉，钉注/书签/编辑审计
@@ -72,6 +83,13 @@ bool WellCompositePanel::saveDerived()
     return false;
   m_editSession->markSaved();
   return true;
+}
+
+void WellCompositePanel::completeDerivedSave(bool ok, const QString &error)
+{
+  m_derivedSaveReported = true;
+  m_derivedSaveOk = ok;
+  m_derivedSaveError = error;
 }
 
 bool WellCompositePanel::hasUnsavedDerivedEdits() const

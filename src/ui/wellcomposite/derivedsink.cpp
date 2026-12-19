@@ -68,7 +68,10 @@ void WellCompositeDerivedSink::watchPanel(WellCompositePanel *panel)
             Q_UNUSED(summary); // 摘要进 extra（manifest 风格）；审计行进工作表
             QString err;
             QString path;
-            registerDerived(doc, auditLines, panel->sourceDataPath(), &err, &path);
+            const QString versionId =
+                registerDerived(doc, auditLines, panel->sourceDataPath(), &err, &path);
+            // #1386：结果回填面板——失败时编辑会话保持脏态，不得假成功
+            panel->completeDerivedSave(!versionId.isEmpty(), err);
           });
   // 装载完成 → 井斜/时深自动喂表（壳注入的 io 解析器；缺表/缺注入如实回空）
   connect(panel, &WellCompositePanel::wellLoaded, this, [this, panel](const QString &) {

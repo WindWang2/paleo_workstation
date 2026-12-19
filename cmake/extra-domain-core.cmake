@@ -74,6 +74,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/paleodockmanager.cpp
   src/ui/dialogs/coreimageviewer.cpp
   src/ui/dialogs/provisionalregistrationdialog.cpp
+  src/ui/workspace/viewinteractionbanner.cpp
+  src/ui/workspace/workspacecontextbar.cpp
+  src/ui/workspace/builtinviewfactories.cpp
 )
 
 target_sources(paleo_ui_common_obj PRIVATE
@@ -93,6 +96,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspacelayoutscope.cpp
   src/ui/workspacelayoutscope.h
   src/ui/workspacedockdocuments_session.h
+  src/ui/workspace/viewinteractionbanner.h
+  src/ui/workspace/workspacecontextbar.h
+  src/ui/workspace/builtinviewfactories.h
 )
 
 target_include_directories(paleo_ui_common_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -102,6 +108,7 @@ target_link_libraries(paleo_ui_common_obj PUBLIC
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
+    paleo_ui_host
     paleo_qgis_map
     paleo_services_preview
     paleo_services_runtime
@@ -112,6 +119,12 @@ target_link_libraries(paleo_ui_common_obj PUBLIC
 
 # 壳仍 PUBLIC 可见 common（兼容既有 include）
 target_link_libraries(paleo_ui INTERFACE paleo_ui_common)
+
+add_paleo_test(tst_workspacecontextbar
+  LIBS paleo_ui_common paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
+  SOURCES tests/ui/tst_workspacecontextbar.cpp
+  MODULE ui
+)
 
 # ==== merged from cmake/extra-ui-icons.cmake ====
 # E8-0b：paleo_ui_icons —— 薄拆 PaleoIcons（ribbon/命令图标出口）。

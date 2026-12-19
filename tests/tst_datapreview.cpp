@@ -24,6 +24,8 @@
 #include "../src/ui/datapreview/previewsectionpanel.h"
 #include "../src/ui/paleotheme.h"
 #include "../src/ui/wellcomposite/wellcompositepanel.h"
+#include "../src/ui/wellcomposite/editsession.h"
+#include <QMessageBox>
 #include "../src/ui/decorations/paleodecorations.h"
 #include <qgsmapcanvas.h>
 #include <qgsrubberband.h>
@@ -99,6 +101,7 @@ private slots:
   void officeFormatsUseOfflinePreview();
   void officePreviewSelectsRawAndHistoricalVersions();
   void xml_compositeSheetDefaultsToChartAndSwitches();
+  void versionSwitchRebuildKeepsUnsavedEditsOnCancel();
   void xml_workbookKeepsChartDefaultAndTableSwitch();
   void xml_genericAuxiliaryOffersDataList();
   void xml_malformedXmlShowsFailureState();
@@ -1403,6 +1406,71 @@ void TestDataPreview::xml_compositeSheetDefaultsToChartAndSwitches()
   QVERIFY(hint);
   QTRY_VERIFY_WITH_TIMEOUT(hint->text().contains(QStringLiteral("MD")), 5000);
   QVERIFY(!hint->isHidden());
+}
+
+void TestDataPreview::versionSwitchRebuildKeepsUnsavedEditsOnCancel()
+{
+  // #1387：换版本重建与关页签同口径——未保存 TOP 编辑先询问；
+  // 取消则放弃重建，旧面板与编辑保留（修复前重建不问，编辑随面板销毁）。
+  QTemporaryDir tmp;
+  paleo::tasks::SyncTaskExecutor tasks;
+  auto st = makeStack(tmp.filePath(QStringLiteral("proj")));
+  QVERIFY(st != nullptr);
+  st->preview->setTaskService(&tasks);
+  const QString src = QFileInfo(QString::fromUtf8(__FILE__))
+                          .dir()
+                          .filePath(QStringLiteral("fixtures/outsource/composite_sheet.xml"));
+  QString err;
+  const QString id = st->importSvc->importProjectFile(src, &err);
+  QVERIFY2(!id.isEmpty(), qPrintable(err));
+
+  // 第二版本（派生档指向同一文件）——openVersion 触发重建路径
+  DataCatalog *catalog = st->importSvc->catalog();
+  const auto raw = catalog->currentVersion(id);
+  CatalogVersion derived;
+  derived.id = catalog->nextVersionId();
+  derived.assetId = id;
+  derived.stage = QStringLiteral("DERIVED");
+  derived.fileName = QStringLiteral("derived.xml");
+  derived.managed = false;
+  derived.path = src;
+  derived.parentVersionIds = {raw.id};
+  QVERIFY2(catalog->addVersion(derived, &err), qPrintable(err));
+
+  st->preview->openAsset(id);
+  auto *tabs = st->preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs"));
+  QVERIFY(tabs);
+  QWidget *page = tabs->widget(tabs->currentIndex());
+  auto *panel =
+      page->findChild<WellComposite::WellCompositePanel *>(QStringLiteral("wellCompositePanel"));
+  QVERIFY2(panel, "曲线工作簿预览应带井道图面板");
+  // 该夹具深度未声明 MD——曲线被轴语义闸扣留、面板不建编辑会话；
+  // 直接喂一份含标志层的数据（重建询问路径不关心数据来路）。
+  WellComposite::ComprehensiveWellData data;
+  data.wellName = QStringLiteral("TEST-1");
+  data.minDepth = 1000.0;
+  data.maxDepth = 2000.0;
+  data.standardHorizons = {{1500.0, QStringLiteral("T35")}};
+  QVERIFY(panel->loadWellData(data, src));
+  QVERIFY(panel->editSession());
+  panel->editSession()->insertMarker(QStringLiteral("T1"), 1500.0);
+  QVERIFY(panel->editSession()->isDirty());
+  QPointer<WellComposite::WellCompositePanel> guard(panel);
+
+  // 取消：重建放弃，面板存活、编辑未丢
+  QTimer::singleShot(0, [] {
+    if (auto *mb = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+      mb->reject();
+  });
+  st->preview->openVersion(derived.id);
+  QTest::qWait(80);
+  QVERIFY2(guard, "取消后旧面板不得销毁");
+  QVERIFY(panel->editSession()->isDirty());
+  QVERIFY(panel->hasUnsavedDerivedEdits());
+
+  // 对照：让它走自动应答（offscreen 默认「保存」）——重建成行，旧面板销毁
+  st->preview->openVersion(derived.id);
+  QTRY_VERIFY_WITH_TIMEOUT(guard.isNull(), 2000);
 }
 
 void TestDataPreview::xml_workbookKeepsChartDefaultAndTableSwitch()

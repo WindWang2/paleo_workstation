@@ -109,6 +109,7 @@ target_link_libraries(paleo_workflow_capability
     paleo_workflow_project
     paleo_workflow_mapping
     paleo_workflow_ops
+    paleo_workflow_unitonnx
     paleo_ai
     paleo_services_well
     paleo_services_seismic

@@ -97,6 +97,104 @@ private slots:
     QCOMPARE(ctl2.collection().sections.first().strata.size(), 1);
     QCOMPARE(ctl2.collection().sections.first().markers.size(), 1);
   }
+
+  void autoLineCodeZonesHorizonsIntersectionsAndUndoRedo() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString dbPath = tmp.filePath(QStringLiteral("s0.project.sqlite"));
+
+    metadata::SeismicSectionObjectStore store(dbPath, nullptr);
+    QVERIFY2(store.open().hasValue(), "open failed");
+
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject s1;
+    s1.name = QStringLiteral("主测线");
+    s1.planar.crs = QStringLiteral("EPSG:32650");
+    s1.planar.polyline = {{0.0, 0.0}, {1000.0, 0.0}};
+    const auto r1 = ctl.createSection(s1);
+    QVERIFY2(r1.hasValue(), qPrintable(r1.message()));
+    const QString id1 = r1.value();
+    QCOMPARE(ctl.sectionById(id1)->lineCode, QStringLiteral("A-A'"));
+    QCOMPARE(ctl.sectionById(id1)->planar.startLabel, QStringLiteral("A"));
+    QCOMPARE(ctl.sectionById(id1)->planar.endLabel, QStringLiteral("A'"));
+
+    SeismicSectionObject s2;
+    s2.name = QStringLiteral("联络线");
+    s2.planar.crs = QStringLiteral("EPSG:32650");
+    s2.planar.polyline = {{500.0, -400.0}, {500.0, 400.0}};
+    const auto r2 = ctl.createSection(s2);
+    QVERIFY2(r2.hasValue(), qPrintable(r2.message()));
+    const QString id2 = r2.value();
+    QCOMPARE(ctl.sectionById(id2)->lineCode, QStringLiteral("B-B'"));
+    QCOMPARE(ctl.sectionById(id2)->planar.startLabel, QStringLiteral("B"));
+    QCOMPARE(ctl.sectionById(id2)->planar.endLabel, QStringLiteral("B'"));
+
+    // Preserve manual facies/lithology while refreshing stats from horizons.
+    SectionStratumAttribute manual;
+    manual.horizonId = QStringLiteral("h-t30");
+    manual.name = QStringLiteral("T30");
+    manual.lithology = QStringLiteral("砂岩");
+    manual.facies = QStringLiteral("辨状河");
+    QVERIFY(ctl.upsertStratum(id1, manual).hasValue());
+
+    QVector<HorizonProfileSample> samples;
+    samples.append({QStringLiteral("h-t30"), QStringLiteral("T30"), QStringLiteral("#228833"),
+                    {1000.0, 1020.0, qQNaN(), 1040.0}});
+    samples.append({QStringLiteral("h-t32"), QStringLiteral("T32"), QStringLiteral("#4477AA"),
+                    {1100.0, 1120.0}});
+    QVERIFY2(ctl.refreshStrataFromHorizons(id1, samples).hasValue(), "refresh failed");
+    const auto *sec1 = ctl.sectionById(id1);
+    QCOMPARE(sec1->strata.size(), 2);
+    QCOMPARE(sec1->strata.at(0).lithology, QStringLiteral("砂岩"));
+    QCOMPARE(sec1->strata.at(0).facies, QStringLiteral("辨状河"));
+    QVERIFY(std::abs(sec1->strata.at(0).avgTwtMs - 1020.0) < 1e-6);
+    QVERIFY(std::abs(sec1->strata.at(0).minTwtMs - 1000.0) < 1e-6);
+    QVERIFY(std::abs(sec1->strata.at(0).maxTwtMs - 1040.0) < 1e-6);
+    QVERIFY(std::abs(sec1->strata.at(0).sampleCoverage - 0.75) < 1e-6);
+    QVERIFY(std::abs(sec1->strata.at(0).thicknessMs - 90.0) < 1e-6);
+
+    // Intersection query + map visibility toggle.
+    QCOMPARE(ctl.intersectionsForSection(id1, true).size(), 1);
+    QVERIFY(ctl.setSectionMapVisible(id2, false).hasValue());
+    QCOMPARE(ctl.intersectionsForSection(id1, true).size(), 0);
+    QCOMPARE(ctl.intersectionsForSection(id1, false).size(), 1);
+    QVERIFY(ctl.undo().hasValue()); // undo hide
+    QCOMPARE(ctl.intersectionsForSection(id1, true).size(), 1);
+
+    // Zone CRUD + selection + undo/redo persisted to store.
+    SectionZoneAnnotation z;
+    z.name = QStringLiteral("河道异常带");
+    z.startFrac = 0.6;
+    z.endFrac = 0.2;
+    const auto zr = ctl.addZone(id1, z);
+    QVERIFY2(zr.hasValue(), qPrintable(zr.message()));
+    const QString zId = zr.value();
+    QCOMPARE(ctl.activeZoneId(), zId);
+    QCOMPARE(ctl.sectionById(id1)->zones.first().startFrac, 0.2);
+    QCOMPARE(ctl.sectionById(id1)->zones.first().endFrac, 0.6);
+
+    SectionZoneAnnotation zMod = *ctl.sectionById(id1)->findZone(zId);
+    zMod.note = QStringLiteral("updated");
+    QVERIFY(ctl.updateZone(id1, zMod).hasValue());
+    QVERIFY(ctl.undo().hasValue());
+    QCOMPARE(ctl.sectionById(id1)->findZone(zId)->note, QString());
+    QVERIFY(ctl.redo().hasValue());
+    QCOMPARE(ctl.sectionById(id1)->findZone(zId)->note, QStringLiteral("updated"));
+
+    QVERIFY(ctl.removeZone(id1, zId).hasValue());
+    QVERIFY(ctl.sectionById(id1)->zones.isEmpty());
+    QVERIFY(ctl.undo().hasValue());
+    QCOMPARE(ctl.sectionById(id1)->zones.size(), 1);
+
+    // Reload from SQLite verifies undo/redo persisted properly.
+    SeismicSectionObjectController reader;
+    reader.setStore(&store);
+    QVERIFY(reader.loadFromStore().hasValue());
+    QCOMPARE(reader.sectionById(id1)->zones.size(), 1);
+    QVERIFY(!reader.canUndo());
+  }
 };
 
 QTEST_MAIN(TstSeismicSectionObjectController)

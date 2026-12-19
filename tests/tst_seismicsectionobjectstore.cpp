@@ -4,6 +4,8 @@
 #include "metadata/seismicsectionobjectstore.h"
 
 #include <QDir>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QTemporaryDir>
 
 using namespace paleo::seismicobj;
@@ -95,6 +97,69 @@ private slots:
     const auto removeRes = store.removeSection(QStringLiteral("sec-ro"));
     QVERIFY(!removeRes.hasValue());
     QCOMPARE(removeRes.code(), QStringLiteral("seismic.store.read_only"));
+  }
+
+  void loadsLegacyV1RowAndPersistsV2Fields() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    const QString dbPath = tmp.filePath(QStringLiteral("migrate.project.sqlite"));
+
+    metadata::SeismicSectionObjectStore store(dbPath, nullptr);
+    QVERIFY2(store.open().hasValue(), "open failed");
+
+    // Insert a hand-crafted legacy v1 JSON row directly into SQLite.
+    {
+      const QString conn = QStringLiteral("legacy_seed_conn");
+      QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
+      db.setDatabaseName(dbPath);
+      QVERIFY(db.open());
+      QSqlQuery ins(db);
+      ins.prepare(QStringLiteral(
+          "INSERT INTO seismic_section_objects (id, name, payload, updated_utc) VALUES (?, ?, ?, ?)"));
+      ins.addBindValue(QStringLiteral("sec-v1"));
+      ins.addBindValue(QStringLiteral("Legacy Line"));
+      ins.addBindValue(QStringLiteral(
+          R"({"id":"sec-v1","name":"Legacy Line","profile":{"kind":"arbitrary","traceCount":50},"planar":{"crs":"EPSG:32650","polyline":[{"x":0,"y":0},{"x":500,"y":0}]}})"));
+      ins.addBindValue(QStringLiteral("2026-12-01T00:00:00Z"));
+      QVERIFY(ins.exec());
+      db.close();
+    }
+    QSqlDatabase::removeDatabase(QStringLiteral("legacy_seed_conn"));
+
+    // Save a v2 object alongside it.
+    SeismicSectionObject v2;
+    v2.id = QStringLiteral("sec-v2");
+    v2.name = QStringLiteral("Modern Line");
+    v2.lineCode = QStringLiteral("A-A'");
+    v2.profile.displayDefaults.colorMapId = QStringLiteral("seismic");
+    v2.profile.displayDefaults.gain = 1.8;
+    SectionZoneAnnotation z;
+    z.id = QStringLiteral("z-1");
+    z.name = QStringLiteral("Channel");
+    z.startFrac = 0.2;
+    z.endFrac = 0.6;
+    v2.zones.append(z);
+    QVERIFY2(store.saveSection(v2).hasValue(), "save v2 failed");
+
+    const auto loadedRes = store.loadAll();
+    QVERIFY2(loadedRes.hasValue(), qPrintable(loadedRes.message()));
+    const auto &col = loadedRes.value();
+    QCOMPARE(col.sections.size(), 2);
+
+    const auto *legacy = col.findById(QStringLiteral("sec-v1"));
+    QVERIFY(legacy != nullptr);
+    QCOMPARE(legacy->schemaVersion, 1);
+    QVERIFY(legacy->planar.visibleOnMap);
+    QCOMPARE(legacy->planar.startLabel, QStringLiteral("A"));
+    QVERIFY(legacy->zones.isEmpty());
+
+    const auto *modern = col.findById(QStringLiteral("sec-v2"));
+    QVERIFY(modern != nullptr);
+    QCOMPARE(modern->schemaVersion, 2);
+    QCOMPARE(modern->lineCode, QStringLiteral("A-A'"));
+    QCOMPARE(modern->profile.displayDefaults.gain, 1.8);
+    QCOMPARE(modern->zones.size(), 1);
+    QCOMPARE(modern->zones.first().name, QStringLiteral("Channel"));
   }
 };
 

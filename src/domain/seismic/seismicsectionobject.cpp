@@ -78,6 +78,26 @@ QString sectionKindDisplayName(SectionKind kind) {
   return QStringLiteral("任意折线");
 }
 
+QString markerSymbolShapeToString(MarkerSymbolShape shape) {
+  switch (shape) {
+    case MarkerSymbolShape::Diamond: return QStringLiteral("diamond");
+    case MarkerSymbolShape::Triangle: return QStringLiteral("triangle");
+    case MarkerSymbolShape::Star: return QStringLiteral("star");
+    case MarkerSymbolShape::Target: return QStringLiteral("target");
+    case MarkerSymbolShape::Pin: return QStringLiteral("pin");
+  }
+  return QStringLiteral("diamond");
+}
+
+MarkerSymbolShape markerSymbolShapeFromString(const QString &text) {
+  const QString k = text.trimmed().toLower();
+  if (k == QLatin1String("triangle")) return MarkerSymbolShape::Triangle;
+  if (k == QLatin1String("star")) return MarkerSymbolShape::Star;
+  if (k == QLatin1String("target")) return MarkerSymbolShape::Target;
+  if (k == QLatin1String("pin")) return MarkerSymbolShape::Pin;
+  return MarkerSymbolShape::Diamond;
+}
+
 QJsonObject SectionPointMarker::toJsonObject() const {
   QJsonObject obj;
   obj.insert(QStringLiteral("id"), id);
@@ -94,6 +114,10 @@ QJsonObject SectionPointMarker::toJsonObject() const {
   if (!note.isEmpty()) obj.insert(QStringLiteral("note"), note);
   if (!colorHex.isEmpty()) obj.insert(QStringLiteral("colorHex"), colorHex);
   obj.insert(QStringLiteral("visible"), visible);
+  obj.insert(QStringLiteral("symbolShape"), markerSymbolShapeToString(symbolShape));
+  if (!wellId.isEmpty()) obj.insert(QStringLiteral("wellId"), wellId);
+  if (!evidenceId.isEmpty()) obj.insert(QStringLiteral("evidenceId"), evidenceId);
+  if (!updatedUtc.isEmpty()) obj.insert(QStringLiteral("updatedUtc"), updatedUtc);
   return obj;
 }
 
@@ -113,6 +137,10 @@ SectionPointMarker SectionPointMarker::fromJsonObject(const QJsonObject &obj) {
   m.note = obj.value(QStringLiteral("note")).toString();
   m.colorHex = obj.value(QStringLiteral("colorHex")).toString(QStringLiteral("#E53935"));
   m.visible = obj.value(QStringLiteral("visible")).toBool(true);
+  m.symbolShape = markerSymbolShapeFromString(obj.value(QStringLiteral("symbolShape")).toString());
+  m.wellId = obj.value(QStringLiteral("wellId")).toString();
+  m.evidenceId = obj.value(QStringLiteral("evidenceId")).toString();
+  m.updatedUtc = obj.value(QStringLiteral("updatedUtc")).toString();
   return m;
 }
 
@@ -126,7 +154,66 @@ bool SectionPointMarker::operator==(const SectionPointMarker &other) const {
          optDoubleEqual(mapX, other.mapX) &&
          optDoubleEqual(mapY, other.mapY) &&
          stratumName == other.stratumName && note == other.note &&
-         colorHex == other.colorHex && visible == other.visible;
+         colorHex == other.colorHex && visible == other.visible &&
+         symbolShape == other.symbolShape && wellId == other.wellId &&
+         evidenceId == other.evidenceId && updatedUtc == other.updatedUtc;
+}
+
+SectionZoneAnnotation SectionZoneAnnotation::normalized() const {
+  SectionZoneAnnotation z = *this;
+  z.startFrac = std::clamp(z.startFrac, 0.0, 1.0);
+  z.endFrac = std::clamp(z.endFrac, 0.0, 1.0);
+  if (z.startFrac > z.endFrac) std::swap(z.startFrac, z.endFrac);
+  if (std::isfinite(z.topTwtMs) && std::isfinite(z.bottomTwtMs) && z.topTwtMs > z.bottomTwtMs) {
+    std::swap(z.topTwtMs, z.bottomTwtMs);
+  }
+  return z;
+}
+
+QJsonObject SectionZoneAnnotation::toJsonObject() const {
+  const SectionZoneAnnotation z = normalized();
+  QJsonObject obj;
+  obj.insert(QStringLiteral("id"), z.id);
+  obj.insert(QStringLiteral("name"), z.name);
+  obj.insert(QStringLiteral("category"), z.category);
+  obj.insert(QStringLiteral("startFrac"), z.startFrac);
+  obj.insert(QStringLiteral("endFrac"), z.endFrac);
+  writeOptDouble(obj, QStringLiteral("topTwtMs"), z.topTwtMs);
+  writeOptDouble(obj, QStringLiteral("bottomTwtMs"), z.bottomTwtMs);
+  if (!z.colorHex.isEmpty()) obj.insert(QStringLiteral("colorHex"), z.colorHex);
+  if (!z.stratumName.isEmpty()) obj.insert(QStringLiteral("stratumName"), z.stratumName);
+  if (!z.note.isEmpty()) obj.insert(QStringLiteral("note"), z.note);
+  obj.insert(QStringLiteral("visible"), z.visible);
+  if (!z.updatedUtc.isEmpty()) obj.insert(QStringLiteral("updatedUtc"), z.updatedUtc);
+  return obj;
+}
+
+SectionZoneAnnotation SectionZoneAnnotation::fromJsonObject(const QJsonObject &obj) {
+  SectionZoneAnnotation z;
+  z.id = obj.value(QStringLiteral("id")).toString();
+  z.name = obj.value(QStringLiteral("name")).toString();
+  z.category = obj.value(QStringLiteral("category")).toString(QStringLiteral("异常带"));
+  z.startFrac = obj.value(QStringLiteral("startFrac")).toDouble();
+  z.endFrac = obj.value(QStringLiteral("endFrac")).toDouble();
+  z.topTwtMs = readOptDouble(obj, QStringLiteral("topTwtMs"));
+  z.bottomTwtMs = readOptDouble(obj, QStringLiteral("bottomTwtMs"));
+  z.colorHex = obj.value(QStringLiteral("colorHex")).toString(QStringLiteral("#1B73D0"));
+  z.stratumName = obj.value(QStringLiteral("stratumName")).toString();
+  z.note = obj.value(QStringLiteral("note")).toString();
+  z.visible = obj.value(QStringLiteral("visible")).toBool(true);
+  z.updatedUtc = obj.value(QStringLiteral("updatedUtc")).toString();
+  return z.normalized();
+}
+
+bool SectionZoneAnnotation::operator==(const SectionZoneAnnotation &other) const {
+  return id == other.id && name == other.name && category == other.category &&
+         optDoubleEqual(startFrac, other.startFrac) &&
+         optDoubleEqual(endFrac, other.endFrac) &&
+         optDoubleEqual(topTwtMs, other.topTwtMs) &&
+         optDoubleEqual(bottomTwtMs, other.bottomTwtMs) &&
+         colorHex == other.colorHex && stratumName == other.stratumName &&
+         note == other.note && visible == other.visible &&
+         updatedUtc == other.updatedUtc;
 }
 
 QJsonObject SectionStratumAttribute::toJsonObject() const {
@@ -139,6 +226,9 @@ QJsonObject SectionStratumAttribute::toJsonObject() const {
   if (!lithology.isEmpty()) obj.insert(QStringLiteral("lithology"), lithology);
   if (!facies.isEmpty()) obj.insert(QStringLiteral("facies"), facies);
   writeOptDouble(obj, QStringLiteral("avgTwtMs"), avgTwtMs);
+  writeOptDouble(obj, QStringLiteral("minTwtMs"), minTwtMs);
+  writeOptDouble(obj, QStringLiteral("maxTwtMs"), maxTwtMs);
+  writeOptDouble(obj, QStringLiteral("sampleCoverage"), sampleCoverage);
   writeOptDouble(obj, QStringLiteral("thicknessMs"), thicknessMs);
   writeOptDouble(obj, QStringLiteral("thicknessM"), thicknessM);
   if (!colorHex.isEmpty()) obj.insert(QStringLiteral("colorHex"), colorHex);
@@ -156,6 +246,9 @@ SectionStratumAttribute SectionStratumAttribute::fromJsonObject(const QJsonObjec
   s.lithology = obj.value(QStringLiteral("lithology")).toString();
   s.facies = obj.value(QStringLiteral("facies")).toString();
   s.avgTwtMs = readOptDouble(obj, QStringLiteral("avgTwtMs"));
+  s.minTwtMs = readOptDouble(obj, QStringLiteral("minTwtMs"));
+  s.maxTwtMs = readOptDouble(obj, QStringLiteral("maxTwtMs"));
+  s.sampleCoverage = readOptDouble(obj, QStringLiteral("sampleCoverage"));
   s.thicknessMs = readOptDouble(obj, QStringLiteral("thicknessMs"));
   s.thicknessM = readOptDouble(obj, QStringLiteral("thicknessM"));
   s.colorHex = obj.value(QStringLiteral("colorHex")).toString(QStringLiteral("#1B73D0"));
@@ -170,6 +263,9 @@ bool SectionStratumAttribute::operator==(const SectionStratumAttribute &other) c
          topHorizonName == other.topHorizonName && bottomHorizonName == other.bottomHorizonName &&
          lithology == other.lithology && facies == other.facies &&
          optDoubleEqual(avgTwtMs, other.avgTwtMs) &&
+         optDoubleEqual(minTwtMs, other.minTwtMs) &&
+         optDoubleEqual(maxTwtMs, other.maxTwtMs) &&
+         optDoubleEqual(sampleCoverage, other.sampleCoverage) &&
          optDoubleEqual(thicknessMs, other.thicknessMs) &&
          optDoubleEqual(thicknessM, other.thicknessM) &&
          colorHex == other.colorHex && properties == other.properties;
@@ -297,6 +393,10 @@ QJsonObject SectionPlanarGeometry::toJsonObject() const {
   obj.insert(QStringLiteral("cumulativeDistancesM"), dists);
   obj.insert(QStringLiteral("totalLengthM"), totalLengthM);
   obj.insert(QStringLiteral("azimuthDeg"), azimuthDeg);
+  if (!startLabel.isEmpty()) obj.insert(QStringLiteral("startLabel"), startLabel);
+  if (!endLabel.isEmpty()) obj.insert(QStringLiteral("endLabel"), endLabel);
+  if (!vertexWellIds.isEmpty()) obj.insert(QStringLiteral("vertexWellIds"), writeStringList(vertexWellIds));
+  obj.insert(QStringLiteral("visibleOnMap"), visibleOnMap);
   return obj;
 }
 
@@ -312,6 +412,10 @@ SectionPlanarGeometry SectionPlanarGeometry::fromJsonObject(const QJsonObject &o
   }
   g.totalLengthM = obj.value(QStringLiteral("totalLengthM")).toDouble();
   g.azimuthDeg = obj.value(QStringLiteral("azimuthDeg")).toDouble();
+  g.startLabel = obj.value(QStringLiteral("startLabel")).toString(QStringLiteral("A"));
+  g.endLabel = obj.value(QStringLiteral("endLabel")).toString(QStringLiteral("A'"));
+  g.vertexWellIds = readStringList(obj.value(QStringLiteral("vertexWellIds")));
+  g.visibleOnMap = obj.value(QStringLiteral("visibleOnMap")).toBool(true);
   if (g.polyline.size() >= 2 && g.cumulativeDistancesM.size() != g.polyline.size()) {
     g.recomputeMetrics();
   }
@@ -322,7 +426,45 @@ bool SectionPlanarGeometry::operator==(const SectionPlanarGeometry &other) const
   return crs == other.crs && polyline == other.polyline &&
          cumulativeDistancesM == other.cumulativeDistancesM &&
          optDoubleEqual(totalLengthM, other.totalLengthM) &&
-         optDoubleEqual(azimuthDeg, other.azimuthDeg);
+         optDoubleEqual(azimuthDeg, other.azimuthDeg) &&
+         startLabel == other.startLabel && endLabel == other.endLabel &&
+         vertexWellIds == other.vertexWellIds && visibleOnMap == other.visibleOnMap;
+}
+
+QJsonObject SectionDisplayDefaults::toJsonObject() const {
+  QJsonObject obj;
+  if (!colorMapId.isEmpty()) obj.insert(QStringLiteral("colorMapId"), colorMapId);
+  if (!displayMode.isEmpty()) obj.insert(QStringLiteral("displayMode"), displayMode);
+  obj.insert(QStringLiteral("gain"), gain);
+  if (!verticalUnit.isEmpty()) obj.insert(QStringLiteral("verticalUnit"), verticalUnit);
+  obj.insert(QStringLiteral("viewStartFrac"), viewStartFrac);
+  obj.insert(QStringLiteral("viewEndFrac"), viewEndFrac);
+  writeOptDouble(obj, QStringLiteral("viewTopTwtMs"), viewTopTwtMs);
+  writeOptDouble(obj, QStringLiteral("viewBottomTwtMs"), viewBottomTwtMs);
+  return obj;
+}
+
+SectionDisplayDefaults SectionDisplayDefaults::fromJsonObject(const QJsonObject &obj) {
+  SectionDisplayDefaults d;
+  d.colorMapId = obj.value(QStringLiteral("colorMapId")).toString();
+  d.displayMode = obj.value(QStringLiteral("displayMode")).toString();
+  d.gain = obj.value(QStringLiteral("gain")).toDouble(1.0);
+  d.verticalUnit = obj.value(QStringLiteral("verticalUnit")).toString(QStringLiteral("ms"));
+  d.viewStartFrac = std::clamp(obj.value(QStringLiteral("viewStartFrac")).toDouble(0.0), 0.0, 1.0);
+  d.viewEndFrac = std::clamp(obj.value(QStringLiteral("viewEndFrac")).toDouble(1.0), 0.0, 1.0);
+  if (d.viewStartFrac > d.viewEndFrac) std::swap(d.viewStartFrac, d.viewEndFrac);
+  d.viewTopTwtMs = readOptDouble(obj, QStringLiteral("viewTopTwtMs"));
+  d.viewBottomTwtMs = readOptDouble(obj, QStringLiteral("viewBottomTwtMs"));
+  return d;
+}
+
+bool SectionDisplayDefaults::operator==(const SectionDisplayDefaults &other) const {
+  return colorMapId == other.colorMapId && displayMode == other.displayMode &&
+         optDoubleEqual(gain, other.gain) && verticalUnit == other.verticalUnit &&
+         optDoubleEqual(viewStartFrac, other.viewStartFrac) &&
+         optDoubleEqual(viewEndFrac, other.viewEndFrac) &&
+         optDoubleEqual(viewTopTwtMs, other.viewTopTwtMs) &&
+         optDoubleEqual(viewBottomTwtMs, other.viewBottomTwtMs);
 }
 
 QJsonObject SectionProfileMeta::toJsonObject() const {
@@ -348,6 +490,7 @@ QJsonObject SectionProfileMeta::toJsonObject() const {
     }
     obj.insert(QStringLiteral("gridPath"), arr);
   }
+  obj.insert(QStringLiteral("displayDefaults"), displayDefaults.toJsonObject());
   return obj;
 }
 
@@ -368,6 +511,10 @@ SectionProfileMeta SectionProfileMeta::fromJsonObject(const QJsonObject &obj) {
     const QJsonObject g = val.toObject();
     m.gridPath.append({g.value(QStringLiteral("il")).toInt(), g.value(QStringLiteral("xl")).toInt()});
   }
+  if (obj.value(QStringLiteral("displayDefaults")).isObject()) {
+    m.displayDefaults = SectionDisplayDefaults::fromJsonObject(
+        obj.value(QStringLiteral("displayDefaults")).toObject());
+  }
   return m;
 }
 
@@ -379,7 +526,7 @@ bool SectionProfileMeta::operator==(const SectionProfileMeta &other) const {
          optDoubleEqual(sampleIntervalMs, other.sampleIntervalMs) &&
          optDoubleEqual(endTimeMs, other.endTimeMs) &&
          verticalUnit == other.verticalUnit && wellIds == other.wellIds &&
-         gridPath == other.gridPath;
+         gridPath == other.gridPath && displayDefaults == other.displayDefaults;
 }
 
 const SectionPointMarker *SeismicSectionObject::findMarker(const QString &markerId) const {
@@ -392,6 +539,20 @@ const SectionPointMarker *SeismicSectionObject::findMarker(const QString &marker
 SectionPointMarker *SeismicSectionObject::findMarker(const QString &markerId) {
   for (auto &m : markers) {
     if (m.id == markerId) return &m;
+  }
+  return nullptr;
+}
+
+const SectionZoneAnnotation *SeismicSectionObject::findZone(const QString &zoneId) const {
+  for (const auto &z : zones) {
+    if (z.id == zoneId) return &z;
+  }
+  return nullptr;
+}
+
+SectionZoneAnnotation *SeismicSectionObject::findZone(const QString &zoneId) {
+  for (auto &z : zones) {
+    if (z.id == zoneId) return &z;
   }
   return nullptr;
 }
@@ -412,8 +573,10 @@ SectionStratumAttribute *SeismicSectionObject::findStratum(const QString &stratu
 
 QJsonObject SeismicSectionObject::toJsonObject() const {
   QJsonObject obj;
+  obj.insert(QStringLiteral("schemaVersion"), schemaVersion);
   obj.insert(QStringLiteral("id"), id);
   obj.insert(QStringLiteral("name"), name);
+  if (!lineCode.isEmpty()) obj.insert(QStringLiteral("lineCode"), lineCode);
   if (!description.isEmpty()) obj.insert(QStringLiteral("description"), description);
   if (!tags.isEmpty()) obj.insert(QStringLiteral("tags"), writeStringList(tags));
   if (!createdUtc.isEmpty()) obj.insert(QStringLiteral("createdUtc"), createdUtc);
@@ -428,13 +591,19 @@ QJsonObject SeismicSectionObject::toJsonObject() const {
   QJsonArray markerArr;
   for (const auto &m : markers) markerArr.append(m.toJsonObject());
   obj.insert(QStringLiteral("markers"), markerArr);
+
+  QJsonArray zoneArr;
+  for (const auto &z : zones) zoneArr.append(z.toJsonObject());
+  obj.insert(QStringLiteral("zones"), zoneArr);
   return obj;
 }
 
 SeismicSectionObject SeismicSectionObject::fromJsonObject(const QJsonObject &obj) {
   SeismicSectionObject sec;
+  sec.schemaVersion = obj.value(QStringLiteral("schemaVersion")).toInt(1);
   sec.id = obj.value(QStringLiteral("id")).toString();
   sec.name = obj.value(QStringLiteral("name")).toString();
+  sec.lineCode = obj.value(QStringLiteral("lineCode")).toString();
   sec.description = obj.value(QStringLiteral("description")).toString();
   sec.tags = readStringList(obj.value(QStringLiteral("tags")));
   sec.createdUtc = obj.value(QStringLiteral("createdUtc")).toString();
@@ -446,6 +615,9 @@ SeismicSectionObject SeismicSectionObject::fromJsonObject(const QJsonObject &obj
   }
   for (const auto &val : obj.value(QStringLiteral("markers")).toArray()) {
     sec.markers.append(SectionPointMarker::fromJsonObject(val.toObject()));
+  }
+  for (const auto &val : obj.value(QStringLiteral("zones")).toArray()) {
+    sec.zones.append(SectionZoneAnnotation::fromJsonObject(val.toObject()));
   }
   return sec;
 }
@@ -466,10 +638,11 @@ SeismicSectionObject SeismicSectionObject::fromJson(const QByteArray &data, bool
 }
 
 bool SeismicSectionObject::operator==(const SeismicSectionObject &other) const {
-  return id == other.id && name == other.name && description == other.description &&
+  return schemaVersion == other.schemaVersion && id == other.id && name == other.name &&
+         lineCode == other.lineCode && description == other.description &&
          tags == other.tags && createdUtc == other.createdUtc && updatedUtc == other.updatedUtc &&
          profile == other.profile && planar == other.planar &&
-         strata == other.strata && markers == other.markers;
+         strata == other.strata && markers == other.markers && zones == other.zones;
 }
 
 const SeismicSectionObject *SeismicSectionCollection::findById(const QString &sectionId) const {

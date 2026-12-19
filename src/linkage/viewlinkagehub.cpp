@@ -32,7 +32,7 @@ bool ViewLinkageHub::registerView(const QString &viewInstanceId,
 }
 
 bool ViewLinkageHub::unregisterView(const QString &viewInstanceId) {
-  return m_endpoints.remove(viewInstanceId) > 0;
+  return m_endpoints.remove(viewInstanceId);
 }
 
 bool ViewLinkageHub::setViewChannel(const QString &viewInstanceId, LinkageChannel channel) {

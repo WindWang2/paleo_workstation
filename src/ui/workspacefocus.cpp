@@ -95,7 +95,7 @@ public:
     row->addWidget(m_toggle);
     layout->addWidget(strip);
     connect(navigation, &QToolButton::clicked, this, [this] {
-      toggleDock(navigationTargetsDataList() ? "dataListDock" : "layerTreeDock");
+      toggleUnifiedNavigation();
     });
     connect(inspector, &QToolButton::clicked, this, [this] {
       exit();
@@ -180,18 +180,27 @@ private:
   void syncNavigationToolTip()
   {
     if (!m_navigation) return;
-    const QString tip = navigationTargetsDataList()
-        ? tr("显示或收起左侧『数据列表』")
-        : tr("显示或收起左侧『图层』");
+    const QString tip = tr("显示或收起左侧『工区数据 / 视图内容』");
     if (m_navigation->toolTip() != tip) m_navigation->setToolTip(tip);
   }
 
-  void toggleDock(const char *name)
+  void toggleUnifiedNavigation()
   {
     exit();
-    if (auto *dock = m_window->findChild<QDockWidget *>(QString::fromLatin1(name))) {
-      dock->setVisible(dock->isHidden());
-      if (!dock->isHidden()) dock->raise();
+    auto *dataList = m_window->findChild<QDockWidget *>(QStringLiteral("dataListDock"));
+    auto *layerTree = m_window->findChild<QDockWidget *>(QStringLiteral("layerTreeDock"));
+    if (!dataList && !layerTree) return;
+    const bool anyVisible = (dataList && !dataList->isHidden()) || (layerTree && !layerTree->isHidden());
+    if (anyVisible) {
+      if (dataList) dataList->setVisible(false);
+      if (layerTree) layerTree->setVisible(false);
+    } else {
+      if (dataList) dataList->setVisible(true);
+      if (layerTree) layerTree->setVisible(true);
+      QDockWidget *front = navigationTargetsDataList()
+          ? (dataList ? dataList : layerTree)
+          : (layerTree ? layerTree : dataList);
+      if (front) front->raise();
     }
   }
 

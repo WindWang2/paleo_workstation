@@ -367,7 +367,8 @@ private slots:
     QVERIFY(!right->userWantsVisible());
   }
 
-  // 基线（非回归场景）：纯切页时左 dock 随页策略显隐，且不丢「用户想看」。
+  // 方案 B（DESIGN.md 2026-12-19）：左侧单一槽位 [工区数据 | 视图内容]
+  // 在所有工作区页面保持并存，切页不再强行隐藏另一页签。
   void pagePolicyHidesLayerTreeOnDataOnly()
   {
     QgisCanvasController canvas(m_ctx);
@@ -375,17 +376,19 @@ private slots:
                         m_ctx->selection());
     win.show();
     QDockWidget *left = dock(win, "layerTreeDock");
-    QVERIFY(left);
+    QDockWidget *list = dock(win, "dataListDock");
+    QVERIFY(left && list);
     win.showPage(QStringLiteral("predict"));
-    QVERIFY(!left->isHidden());
+    QCoreApplication::processEvents();
+    QVERIFY(win.tabifiedDockWidgets(list).contains(left));
+    QVERIFY(!left->isHidden() && !list->isHidden());
     win.showPage(QStringLiteral("data"));
-    QVERIFY(left->isHidden());
+    QVERIFY(!left->isHidden() && !list->isHidden());
     win.showPage(QStringLiteral("predict"));
-    QVERIFY(!left->isHidden());
+    QVERIFY(!left->isHidden() && !list->isHidden());
   }
 
-  // R-1：在数据页退出（左 dock 被页策略藏起）→ 下次启动恢复窗口状态 → 切到编图页，
-  // 图层树必须照常出现。
+  // R-1：在数据页退出 → 下次启动恢复窗口状态 → 切到编图页，左侧槽位照常出现。
   void exitOnDataPageDoesNotPinLayerTreeHidden()
   {
     {
@@ -394,7 +397,8 @@ private slots:
                           m_ctx->selection());
       win.show();
       win.showPage(QStringLiteral("data"));
-      QVERIFY(dock(win, "layerTreeDock")->isHidden());
+      QVERIFY(!dock(win, "layerTreeDock")->isHidden());
+      QVERIFY(!dock(win, "dataListDock")->isHidden());
       win.saveWindowState();
     }
     QgisCanvasController canvas(m_ctx);
@@ -403,11 +407,10 @@ private slots:
     win.show();
     win.showPage(QStringLiteral("predict"));
     QVERIFY2(!dock(win, "layerTreeDock")->isHidden(),
-             "layer tree dock stayed hidden on a mapping page after restoring a window state "
-             "saved while the data page had hidden it by page policy");
+             "layer tree dock stayed hidden on a mapping page after restoring window state");
   }
 
-  // R-2：在数据页点「恢复默认布局」——数据页纯三栏策略（图层树藏、数据列表显）不得被破坏。
+  // R-2：在数据页点「恢复默认布局」——统一左槽 [工区数据 | 视图内容] 两页签均保持可见且并存。
   void resetLayoutOnDataPageKeepsPagePolicy()
   {
     QgisCanvasController canvas(m_ctx);
@@ -420,8 +423,9 @@ private slots:
     QVERIFY(reset);
     reset->trigger();
     QTest::qWait(20);
-    QVERIFY2(dock(win, "layerTreeDock")->isHidden(), "layer tree reappeared on the data page");
-    QVERIFY2(!dock(win, "dataListDock")->isHidden(), "data list vanished on the data page");
+    QVERIFY2(!dock(win, "layerTreeDock")->isHidden(), "view outline dock vanished on data page");
+    QVERIFY2(!dock(win, "dataListDock")->isHidden(), "data list vanished on data page");
+    QVERIFY(win.tabifiedDockWidgets(dock(win, "dataListDock")).contains(dock(win, "layerTreeDock")));
   }
 
   // R-3：在编图页重置布局后来回切页，图层树仍按页策略出现。
@@ -492,8 +496,8 @@ private slots:
     QVERIFY2(!left->userWantsVisible(), "user-hide intent was lost by the restore");
   }
 
-  // 原生地层对比页期间用户经「布局」菜单收起面板（toggleViewAction → setVisible
-  // 记下 userWantsVisible=false）：离开该页的 dock 恢复不得把它强制拉回。
+  // 决议 7（DESIGN.md 2026-12-19）：地层对比不再强行隐藏停靠栏；
+  // 期间用户手动收起面板（userWantsVisible=false）后离页也不得被强制拉回。
   void userHiddenPanelDuringCorrelationStaysHidden()
   {
     QgisCanvasController canvas(m_ctx);
@@ -505,12 +509,12 @@ private slots:
     QVERIFY(left);
     QVERIFY(!left->isHidden());
     win.showPage(QStringLiteral("correlation"));
-    QVERIFY(left->isHidden());
+    QVERIFY2(!left->isHidden(), "correlation must preserve user-visible docks");
     left->hide(); // 用户手势：非程序化 setVisible
     QVERIFY(!left->userWantsVisible());
     win.showPage(QStringLiteral("predict"));
     QVERIFY2(left->isHidden(),
-             "panel hidden by the user on the web page was force-restored on leaving it");
+             "panel hidden by the user on the correlation page was force-restored on leaving it");
     QVERIFY(!left->userWantsVisible());
   }
 
@@ -537,8 +541,7 @@ private slots:
     win.showPage(QStringLiteral("predict"));
     QVERIFY2(!left->isHidden(), "layer tree missing on a mapping page after legacy restore");
   }
-  // C（反复触发）：六页来回切三轮，dock 策略每轮一致——图层树只在数据页/地层对比页隐藏，
-  // 数据列表只在数据页显示；切页不得累积意愿漂移。非回归场景。
+  // C（反复触发）：六页来回切三轮，统一左槽 [工区数据 | 视图内容] 均保持可用，不累积意愿漂移。
   void repeatedPageCyclingKeepsDockPolicy()
   {
     QgisCanvasController canvas(m_ctx);
@@ -552,19 +555,16 @@ private slots:
       for (const QString &id : paleo::pagesinternal::kPageIds)
       {
         win.showPage(id);
-        const bool hideLeft = id == QLatin1String("data") || id == QLatin1String("correlation");
-        const bool showList = id == QLatin1String("data");
-        QVERIFY2(left->isHidden() == hideLeft,
-                 qPrintable(QStringLiteral("round %1 page %2: layerTreeDock hidden=%3")
-                                .arg(round).arg(id).arg(left->isHidden())));
-        QVERIFY2(list->isHidden() == !showList,
-                 qPrintable(QStringLiteral("round %1 page %2: dataListDock hidden=%3")
-                                .arg(round).arg(id).arg(list->isHidden())));
+        QVERIFY2(!left->isHidden(),
+                 qPrintable(QStringLiteral("round %1 page %2: layerTreeDock unexpectedly hidden")
+                                .arg(round).arg(id)));
+        QVERIFY2(!list->isHidden(),
+                 qPrintable(QStringLiteral("round %1 page %2: dataListDock unexpectedly hidden")
+                                .arg(round).arg(id)));
       }
   }
 
-  // 左栏收敛方案 A（N3）：文档条「导航」的提示按页面语义写明会开/收哪一个左栏；
-  // 点击仍按原规则切换（data 页 → dataListDock，其余 → layerTreeDock），不改显隐策略。
+  // 左栏收敛方案 B（DESIGN.md 2026-12-19）：文档条「导航」统一开关整个左侧双页签槽位。
   void navigationButtonTipNamesLeftDockForPage()
   {
     QgisCanvasController canvas(m_ctx);
@@ -576,47 +576,31 @@ private slots:
     QDockWidget *list = dock(win, "dataListDock");
     QVERIFY(navigation && left && list);
 
-    // 提示在悬停（ToolTip 事件）时按当前页面刷新；测试用同一事件路径读取。
     const auto tipAfterHover = [navigation] {
       QEvent tip(QEvent::ToolTip);
       QApplication::sendEvent(navigation, &tip);
       return navigation->toolTip();
     };
-    const QString dataTip = QStringLiteral("显示或收起左侧『数据列表』");
-    const QString layerTip = QStringLiteral("显示或收起左侧『图层』");
+    const QString unifiedTip = QStringLiteral("显示或收起左侧『工区数据 / 视图内容』");
 
-    win.showPage(QStringLiteral("data"));
-    QCOMPARE(tipAfterHover(), dataTip);
-    {
-      const bool listHidden = list->isHidden();
-      const bool leftHidden = left->isHidden();
-      navigation->click();
-      QCOMPARE(list->isHidden(), !listHidden);
-      QCOMPARE(left->isHidden(), leftHidden);
-      navigation->click(); // 还原，避免影响后续页面
-      QCOMPARE(list->isHidden(), listHidden);
-    }
-
-    for (const QString &id : {QStringLiteral("predict"), QStringLiteral("compose"),
-                              QStringLiteral("correlation")})
+    for (const QString &id : {QStringLiteral("data"), QStringLiteral("predict"),
+                              QStringLiteral("compose"), QStringLiteral("correlation")})
     {
       win.showPage(id);
-      QVERIFY2(tipAfterHover() == layerTip,
-               qPrintable(QStringLiteral("page %1: tip='%2'").arg(id, navigation->toolTip())));
+      QCOMPARE(tipAfterHover(), unifiedTip);
     }
+
+    win.showPage(QStringLiteral("data"));
+    navigation->click();
+    QVERIFY(list->isHidden() && left->isHidden());
+    navigation->click();
+    QVERIFY(!list->isHidden() && !left->isHidden());
 
     win.showPage(QStringLiteral("predict"));
-    {
-      const bool listHidden = list->isHidden();
-      const bool leftHidden = left->isHidden();
-      navigation->click();
-      QCOMPARE(left->isHidden(), !leftHidden);
-      QCOMPARE(list->isHidden(), listHidden);
-    }
-
-    // 回到数据页，提示随之回到「数据列表」。
-    win.showPage(QStringLiteral("data"));
-    QCOMPARE(tipAfterHover(), dataTip);
+    navigation->click();
+    QVERIFY(list->isHidden() && left->isHidden());
+    navigation->click();
+    QVERIFY(!list->isHidden() && !left->isHidden());
   }
 
   // F/B：窗口停在最小尺寸时 ribbon 内容放不下，SARibbon 的左右滚动钮出现；它们是纯图标按钮，

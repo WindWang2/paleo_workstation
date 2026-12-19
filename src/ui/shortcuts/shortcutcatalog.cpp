@@ -156,6 +156,8 @@ void appendWorkspaceNavigation(QList<ShortcutEntry> &out, const char *mainPanel)
               QT_TRANSLATE_NOOP("PaleoShortcuts", "打开 AI Agent"), mainPanel, "src/ui/paleomainwindow_ribbon.cpp");
   out << make("main.workspace.focus", QKeySequence(Qt::Key_F8), "main", S, "navigation",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "切换专注工作区"), mainPanel, "src/ui/workspacefocus.cpp");
+  out << make("main.workspace.inspector", QKeySequence(QStringLiteral("Ctrl+Alt+I")), "main", S, "navigation",
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "打开右侧「检查器」面板"), mainPanel, "src/ui/paleomainwindow_ribbon.cpp");
 }
 } // namespace
 

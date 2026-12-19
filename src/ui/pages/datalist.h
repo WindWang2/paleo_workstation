@@ -37,6 +37,11 @@ class AssetEntityChoiceModel;
 struct CatalogAsset;
 struct EntityAssetLink;
 
+namespace paleo::workspace
+{
+class ViewRegistry;
+} // namespace paleo::workspace
+
 namespace paleo::dataops
 {
 class ImportQueuePanel;
@@ -81,6 +86,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
 
     // 门面下发（DataPage 的 "paleo.page.importsvc" 动态属性 → 本面板）。
     void setDocService(PreviewDocService *doc);
+    void setViewRegistry(paleo::workspace::ViewRegistry *registry);
     // 导入入口门控（只读/工具不可用）：由页面统一写按钮态和原因 tooltip。
     void setImportToolsEnabled(bool enabled, const QString &reason = {});
     // 壳在数据页改为「列表 + 预览」布局后收起整段导入工具；内部仍由本面板
@@ -228,6 +234,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void importRequested(const QString &kind);   // "wells" | "seismic" | "boundary" | ...
     void versionActivated(const QString &versionId); // 体检 stale 版本定位
     void assetActivated(const QString &assetId); // 列表选中 → 预览标签打开
+    void openAssetWithViewRequested(const QString &assetId, const QString &viewTypeId);
     // goal/gridding-surface-ops：层位散点 → 网格化参数表（壳接线异步任务）。
     void gridHorizonRequested(const QString &assetId);
     // 方向 32：井分层资产的编辑入口（壳接 WellTopsEditorDialog）。
@@ -344,6 +351,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     void wireLegacyFilterControls(QLineEdit *search, QComboBox *typeFilter);
 
     PreviewDocService *m_doc = nullptr;
+    QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
     paleo::dataops::DataNavTree *m_tree = nullptr;
     QStackedWidget *m_viewStack = nullptr;
     // 树视图不可见期间挂脏的树重建标记（见 refreshAssetTree：非树视图下的

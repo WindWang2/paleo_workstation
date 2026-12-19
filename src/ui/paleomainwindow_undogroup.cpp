@@ -7,6 +7,9 @@
 #include "edittools/undogrouprouter.h"
 #include "host/shellhookregistry.h"
 #include "host/viewregistry.h"
+#include "workspace/workspacecontextbar.h"
+#include "workspacedockdocuments.h"
+#include "services/workspace/viewdescriptor.h"
 #include "faults/faultmanagerpanel.h"
 #include "layout/layoutundostack.h"
 #include "layoutdesignershell.h"
@@ -69,6 +72,8 @@ void PaleoMainWindow::updateUndoProjectGate(bool readOnly)
       undo->setReadOnly(readOnly);
   if (m_shellHooks)
     m_shellHooks->runReadOnlyHooks(readOnly);
+  if (m_workspaceContextBar)
+    m_workspaceContextBar->setProjectReadOnly(readOnly);
 }
 
 paleo::host::ShellHookRegistry *PaleoMainWindow::shellHooks()
@@ -83,6 +88,51 @@ paleo::workspace::ViewRegistry *PaleoMainWindow::viewRegistry()
   if (!m_viewRegistry)
     m_viewRegistry = new paleo::workspace::ViewRegistry(this);
   return m_viewRegistry.data();
+}
+
+void PaleoMainWindow::syncWorkspaceContextBar()
+{
+  if (!m_workspaceContextBar)
+    return;
+  using namespace paleo::workspace;
+  QString docId;
+  QString surface;
+  if (m_workspaceDocuments) {
+    docId = m_workspaceDocuments->currentDocumentId();
+    surface = m_workspaceDocuments->currentSurface();
+  }
+  QString viewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
+  QString viewLabel;
+  bool showStrat = true;
+  if (docId == QLatin1String("seismicSectionDock")) {
+    viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
+    viewLabel = tr("地震剖面");
+  } else if (docId == QLatin1String("seismic3dDock")) {
+    viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismic3D);
+    viewLabel = tr("三维地震");
+  } else if (docId == QLatin1String("wellSectionDock")) {
+    viewTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
+    viewLabel = tr("连井剖面");
+  } else if (docId == QLatin1String("fence") || docId.startsWith(QLatin1String("fence:"))) {
+    viewTypeId = QString::fromLatin1(ViewTypeIds::kFence);
+    viewLabel = tr("栅状图");
+  } else if (docId.startsWith(QLatin1String("preview:"))) {
+    viewTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
+    viewLabel = tr("数据视图");
+    showStrat = !docId.contains(QLatin1String("dashboard")) && !docId.contains(QLatin1String("graph"));
+  } else if (surface == QLatin1String("correlation")) {
+    viewTypeId = QString::fromLatin1(ViewTypeIds::kStratigraphyCorr);
+    viewLabel = tr("地层对比");
+  } else if (surface == QLatin1String("data")) {
+    viewTypeId = QString::fromLatin1(ViewTypeIds::kTable);
+    viewLabel = tr("数据视图");
+    showStrat = false;
+  } else if (surface.isEmpty() && docId.isEmpty()) {
+    viewLabel.clear();
+    showStrat = true;
+  }
+  m_workspaceContextBar->setProjectReadOnly(m_isProjectReadOnly);
+  m_workspaceContextBar->setActiveContext(viewTypeId, viewLabel, showStrat, false, nullptr);
 }
 
 void PaleoMainWindow::resetUndoFocus()

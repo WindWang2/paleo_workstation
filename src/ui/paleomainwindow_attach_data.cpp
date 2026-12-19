@@ -3,6 +3,7 @@
 #include "paleomainwindow.h"
 #include "workspacedockdocuments.h" // W4：看板让位给已开文档/会话恢复
 #include "workspacefocus.h"
+#include "services/workspace/viewdescriptor.h"
 #include "pages/datagraphpage.h"
 #include "taskpanel.h"
 
@@ -141,6 +142,11 @@ void connectGraphManagement(PaleoMainWindow *win, DataPage *dataPage, PreviewDoc
 // ---------------------------------------------------------------------------
 void PaleoMainWindow::attachDataProjectOpen(DataPage *dataPage)
 {
+  if (dataPage && dataPage->listPanel()) {
+    dataPage->listPanel()->setViewRegistry(viewRegistry());
+    connect(dataPage->listPanel(), &DataListPanel::openAssetWithViewRequested,
+            this, &PaleoMainWindow::openAssetWithView, Qt::UniqueConnection);
+  }
   if (!m_projectSvc) return;
   dataPage->setProjectService(m_projectSvc);
   connect(m_projectSvc, &QgisProjectService::openFinished, this, [this](bool success) {
@@ -397,6 +403,43 @@ void PaleoMainWindow::openDataGraph(const QString &asset, const QString &version
   if (lineage) graph->openLineage(asset, version);
   else graph->openRelations(asset, version, entity);
 } // W4：资料图谱是中央文档（openWorkspace 已登记并激活），不再硬切堆叠面板
+void PaleoMainWindow::openAssetWithView(const QString &assetId, const QString &viewTypeId)
+{
+  if (assetId.isEmpty())
+    return;
+  using namespace paleo::workspace;
+  if (viewTypeId == QLatin1String(ViewTypeIds::kSeismic3D)) {
+    syncSeismicVolumeToDocks(true);
+    if (m_seismic3dDock)
+      WorkspaceDockDocuments::open(this, m_seismic3dDock);
+    return;
+  }
+  if (viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
+    syncSeismicVolumeToDocks(true);
+    if (auto *dock = findChild<QDockWidget *>(QStringLiteral("seismicSectionDock")))
+      WorkspaceDockDocuments::open(this, dock);
+    return;
+  }
+  if (viewTypeId == QLatin1String(ViewTypeIds::kStratigraphyCorr)) {
+    showPage(QStringLiteral("correlation"));
+    return;
+  }
+  if (viewTypeId == QLatin1String(ViewTypeIds::kWellSection)) {
+    if (m_wellSectionDock)
+      WorkspaceDockDocuments::open(this, m_wellSectionDock);
+    return;
+  }
+  if (viewTypeId == QLatin1String(ViewTypeIds::kMap2D)) {
+    showPage(QStringLiteral("compose"));
+    if (m_previewTabs)
+      m_previewTabs->openAsset(assetId);
+    return;
+  }
+  showPage(QStringLiteral("data"));
+  if (m_previewTabs)
+    m_previewTabs->openAsset(assetId);
+}
+
 void PaleoMainWindow::openTaskCenter() {
   if (!m_bottomDock) return;
   exitWorkspaceFocus(this);

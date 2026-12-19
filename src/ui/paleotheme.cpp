@@ -508,7 +508,7 @@ namespace PaleoTheme
                "QTabBar#visualizationTabs::tab:hover:!selected { background: %6; color: %2; }"
                "QTabBar#visualizationTabs::tab:selected { background: %5; color: %2;"
                " border-color: %4; border-bottom: 2px solid %7; }"
-               "QWidget#mapInteractionContext { background: %1; color: %3;"
+               "QWidget#mapInteractionContext, QWidget#viewInteractionBanner, QWidget#workspaceContextBar { background: %1; color: %3;"
                " border-bottom: 1px solid %4; }"))
                .arg(qssHex(t.surfaceAlt), qssHex(t.text), qssHex(t.textMuted),
                     qssHex(t.border), qssHex(t.surface), qssHex(t.surfaceAltRaised), qssHex(t.primaryText))

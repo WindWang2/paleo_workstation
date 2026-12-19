@@ -50,6 +50,12 @@ public:
   // 把一个已经建好的控件登记为无原宿主文档（预览页）。owned=false 时关闭只摘标签不销毁。
   bool adoptDocument(const QString &name, QWidget *content, const QString &title, bool owned = true);
   void renameDocument(const QString &name, const QString &title);
+  void setDocumentDirty(const QString &name, bool dirty);
+  bool isDocumentDirty(const QString &name) const;
+  void setDocumentReadOnly(const QString &name, bool readOnly);
+  bool isDocumentReadOnly(const QString &name) const;
+  void setDocumentViewType(const QString &name, const QString &viewTypeId);
+  QString documentViewType(const QString &name) const;
   bool isDocumentVisible(const QString &name) const; // 当前标签就是它
   QString currentSurface() const;                     // 当前标签是面时返回面名，否则空
   int count() const;
@@ -82,6 +88,7 @@ private:
   bool selectAndActivate(int index);
   void finishClose(int index, bool restoreVisibility, bool askHost);
   void pruneGenerations();
+  void refreshTabDecoration(int index);
   quint64 nextGeneration(QWidget *content);
   void clear();
   QString key(int index) const;
@@ -94,6 +101,10 @@ private:
     QMetaObject::Connection requestedDock;
     QMetaObject::Connection visibility;
     bool owned = true;
+    QString baseTitle;
+    QString viewTypeId;
+    bool dirty = false;
+    bool readOnly = false;
   };
   QTabBar *m_tabs;
   QStackedWidget *m_stack;

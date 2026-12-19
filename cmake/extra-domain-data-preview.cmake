@@ -160,6 +160,7 @@ target_link_libraries(paleo_ui_data_obj PUBLIC
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
+    paleo_ui_host
     paleo_qgis_attribute_table
     paleo_store
     paleo_workflow_dataops

@@ -212,13 +212,14 @@ bool WorkspaceDockDocuments::openDocument(const QString &name)
   }
   nextGeneration(content);
   Document document{{}, content, content->focusWidget(), false, {}, {}};
+  document.baseTitle = content->windowTitle().isEmpty() ? name : content->windowTitle();
   m_documents.insert(name, document);
   m_stack->addWidget(content);
   {
     const QSignalBlocker block(m_tabs);
-    index = m_tabs->addTab(content->windowTitle().isEmpty() ? name : content->windowTitle());
+    index = m_tabs->addTab(document.baseTitle);
     m_tabs->setTabData(index, QVariantMap{{QStringLiteral("document"), name}});
-    m_tabs->setTabToolTip(index, m_tabs->tabText(index));
+    refreshTabDecoration(index);
   }
   return selectAndActivate(index);
 }
@@ -322,6 +323,7 @@ void WorkspaceDockDocuments::promote(QDockWidget *dock)
     if (!content) return;
     nextGeneration(content);
     Document document{dock, content, content->focusWidget(), !dock->isHidden(), {}, {}};
+    document.baseTitle = dock->windowTitle().isEmpty() ? name : dock->windowTitle();
     dock->setProperty("workspaceCentralDocument", true);
     showDock(dock, false);
     // Keep the dock, its saved position and the view's undo/selection model alive.
@@ -345,9 +347,9 @@ void WorkspaceDockDocuments::promote(QDockWidget *dock)
     });
     m_documents.insert(name, document);
     QSignalBlocker block(m_tabs);
-    index = m_tabs->addTab(dock->windowTitle());
+    index = m_tabs->addTab(document.baseTitle);
     m_tabs->setTabData(index, QVariantMap{{QStringLiteral("dockDocument"), name}});
-    m_tabs->setTabToolTip(index, dock->windowTitle());
+    refreshTabDecoration(index);
   }
   selectAndActivate(index);
 }
@@ -582,16 +584,41 @@ bool WorkspaceDockDocuments::adoptDocument(const QString &name, QWidget *content
     return false;
   nextGeneration(content);
   Document document{{}, content, content->focusWidget(), false, {}, {}, owned};
+  document.baseTitle = title.isEmpty() ? name : title;
   m_documents.insert(name, document);
   content->setWindowTitle(title);
   m_stack->addWidget(content);
   {
     const QSignalBlocker block(m_tabs);
-    index = m_tabs->addTab(title.isEmpty() ? name : title);
+    index = m_tabs->addTab(document.baseTitle);
     m_tabs->setTabData(index, QVariantMap{{QStringLiteral("document"), name}});
-    m_tabs->setTabToolTip(index, m_tabs->tabText(index));
+    refreshTabDecoration(index);
   }
   return selectAndActivate(index);
+}
+
+void WorkspaceDockDocuments::refreshTabDecoration(int index)
+{
+  if (index < 0 || index >= m_tabs->count())
+    return;
+  const QString name = key(index);
+  const auto it = m_documents.constFind(name);
+  if (it == m_documents.cend())
+    return;
+  const Document &doc = it.value();
+  const QString base = doc.baseTitle.isEmpty() ? name : doc.baseTitle;
+  QString text = base;
+  QString tip = base;
+  if (doc.dirty) {
+    text.prepend(QStringLiteral("● "));
+    tip.append(QLatin1Char('\n') + tr("有未保存修改"));
+  }
+  if (doc.readOnly) {
+    text.append(tr(" [只读]"));
+    tip.append(QLatin1Char('\n') + tr("当前文档为只读状态"));
+  }
+  m_tabs->setTabText(index, text);
+  m_tabs->setTabToolTip(index, tip);
 }
 
 void WorkspaceDockDocuments::renameDocument(const QString &name, const QString &title)
@@ -599,8 +626,54 @@ void WorkspaceDockDocuments::renameDocument(const QString &name, const QString &
   const int index = indexOf(name);
   if (index < 0 || title.isEmpty())
     return;
-  m_tabs->setTabText(index, title);
-  m_tabs->setTabToolTip(index, title);
+  auto it = m_documents.find(name);
+  if (it != m_documents.end()) {
+    it->baseTitle = title;
+    refreshTabDecoration(index);
+  } else {
+    m_tabs->setTabText(index, title);
+    m_tabs->setTabToolTip(index, title);
+  }
+}
+
+void WorkspaceDockDocuments::setDocumentDirty(const QString &name, bool dirty)
+{
+  auto it = m_documents.find(name);
+  if (it == m_documents.end() || it->dirty == dirty)
+    return;
+  it->dirty = dirty;
+  refreshTabDecoration(indexOf(name));
+}
+
+bool WorkspaceDockDocuments::isDocumentDirty(const QString &name) const
+{
+  return m_documents.value(name).dirty;
+}
+
+void WorkspaceDockDocuments::setDocumentReadOnly(const QString &name, bool readOnly)
+{
+  auto it = m_documents.find(name);
+  if (it == m_documents.end() || it->readOnly == readOnly)
+    return;
+  it->readOnly = readOnly;
+  refreshTabDecoration(indexOf(name));
+}
+
+bool WorkspaceDockDocuments::isDocumentReadOnly(const QString &name) const
+{
+  return m_documents.value(name).readOnly;
+}
+
+void WorkspaceDockDocuments::setDocumentViewType(const QString &name, const QString &viewTypeId)
+{
+  auto it = m_documents.find(name);
+  if (it != m_documents.end())
+    it->viewTypeId = viewTypeId;
+}
+
+QString WorkspaceDockDocuments::documentViewType(const QString &name) const
+{
+  return m_documents.value(name).viewTypeId;
 }
 
 QString WorkspaceDockDocuments::documentTitle(const QString &name) const

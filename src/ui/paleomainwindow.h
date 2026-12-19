@@ -131,11 +131,6 @@ class VdbTransferRecordsPage;
 class VdbUploadPage;
 struct VdbDownloadResult;
 }
-namespace paleo::seismicobj {
-class SeismicSectionObjectController;
-class SeismicSectionObjectPanel;
-}
-class SeismicSectionMapOverlay;
 class PaleoDecorationManager;
 class PaleoEditingToolbar;
 class DataPage;
@@ -396,8 +391,6 @@ public:
     // 由组装根 installVdbExchange 在窗口显示之前各调一次（main.cpp 里只有那一句）。
     void attachVdbExchange(paleo::vdb::VdbExchangeWorkflow *workflow);
     void attachVdbExchangeRibbonEntry(paleo::vdb::VdbExchangeWorkflow *workflow);
-    void attachSeismicSectionObjects(paleo::seismicobj::SeismicSectionObjectController *controller);
-    void attachSeismicSectionObjectsRibbonEntry();
     void wireDataImportRequests(DataPage *dataPage, DataImportService *importSvc, DataPreviewTabs *preview);
     void attachProjectDashboard(DataPage *dataPage, DataPreviewTabs *preview);
     void attachDataProjectOpen(DataPage *dataPage);
@@ -687,10 +680,6 @@ public:
     // goal/fault-interpretation：断层管理面板 dock（attachFaults 建一次）
     QDockWidget *m_faultPanelDock = nullptr;
     paleo::fault::FaultManagerPanel *m_faultPanel = nullptr;
-    QDockWidget *m_seismicSectionObjectsDock = nullptr;
-    paleo::seismicobj::SeismicSectionObjectPanel *m_seismicSectionObjectsPanel = nullptr;
-    SeismicSectionMapOverlay *m_seismicSectionMapOverlay = nullptr;
-    paleo::seismicobj::SeismicSectionObjectController *m_seismicSectionObjectsCtl = nullptr;
     // VDB 数据交换独立非模态对话框：下载 / 上传 / 传输记录（attachVdbExchange 建一次）
     paleo::vdb::VdbExchangeDialog *m_vdbDownloadDialog = nullptr;
     paleo::vdb::VdbExchangeDialog *m_vdbUploadDialog = nullptr;

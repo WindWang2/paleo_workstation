@@ -53325,6 +53325,11 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
 <context>
     <name>WellCorrelationPanel</name>
     <message>
+        <location filename="../src/ui/correlationpanel.cpp" line="321"/>
+        <source>测井预览服务未注入</source>
+        <translation>测井预览服务未注入</translation>
+    </message>
+    <message>
         <location filename="../src/ui/correlationpanel.cpp" line="55"/>
         <source>连井剖面</source>
         <translation>连井剖面</translation>
@@ -68522,5 +68527,29 @@ net_gross=0.62</translation></message>
     <message><source>新增点位标注失败</source><translation>新增点位标注失败</translation></message>
     <message><source>更新点位标注失败</source><translation>更新点位标注失败</translation></message>
     <message><source>删除点位标注失败</source><translation>删除点位标注失败</translation></message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message><source>图层档案服务未注入，页面图层档案不可用</source><translation>图层档案服务未注入，页面图层档案不可用</translation></message>
+    <message><source>工程设置编排未注入，无法创建工程</source><translation>工程设置编排未注入，无法创建工程</translation></message>
+    <message><source>文件夹导入编排未注入，无法导入</source><translation>文件夹导入编排未注入，无法导入</translation></message>
+    <message><source>工程打开编排未注入，无法打开工程</source><translation>工程打开编排未注入，无法打开工程</translation></message>
+    <message><source>文件导入编排未注入，无法接收原件包</source><translation>文件导入编排未注入，无法接收原件包</translation></message>
+    <message><source>文件导入编排未注入</source><translation>文件导入编排未注入</translation></message>
+    <message><source>连井剖面编排工厂未注入</source><translation>连井剖面编排工厂未注入</translation></message>
+</context>
+<context>
+    <name>DataGraphPage</name>
+    <message><source>资料图谱编排未注入，无法导出</source><translation>资料图谱编排未注入，无法导出</translation></message>
+    <message><source>资料图谱编排未注入</source><translation>资料图谱编排未注入</translation></message>
+    <message><source>资料图谱编排未注入，无法查询</source><translation>资料图谱编排未注入，无法查询</translation></message>
+</context>
+<context>
+    <name>EntityPanel</name>
+    <message><source>血缘查询编排未注入</source><translation>血缘查询编排未注入</translation></message>
+</context>
+<context>
+    <name>FenceWidget</name>
+    <message><source>连井剖面编排工厂未注入</source><translation>连井剖面编排工厂未注入</translation></message>
 </context>
 </TS>

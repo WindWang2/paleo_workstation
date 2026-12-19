@@ -50,7 +50,6 @@
       ],
       "links": [
         "Qt6::Core",
-        "Qt6::Gui",
         "Qt6::Network",
         "Qt6Keychain::Qt6Keychain",
         "paleo_ai_onnx",
@@ -1748,6 +1747,8 @@
         "src/ui/seismicsection/seismicsectiondockwidget.h",
         "src/ui/seismicsection/seismicsectionobjectdialogs.cpp",
         "src/ui/seismicsection/seismicsectionobjectdialogs.h",
+        "src/ui/seismicsection/seismicsectionobjectdockwiring.cpp",
+        "src/ui/seismicsection/seismicsectionobjectdockwiring.h",
         "src/ui/seismicsection/seismicsectionobjectpanel.cpp",
         "src/ui/seismicsection/seismicsectionobjectpanel.h",
         "src/ui/seismicsection/timedepthalignmentdialog.cpp",

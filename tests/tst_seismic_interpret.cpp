@@ -772,6 +772,64 @@ private slots:
     QCOMPARE(sessionA.picks.first().confidence, 1.0f);
   }
 
+  // ---- #1390：落盘失败的拾取换体前必须询问——取消/保存失败不换体、拾取保留 ----
+  void volumeSwitchAsksBeforeDroppingUnsavedPicks()
+  {
+    QTemporaryDir dir;
+    const QString sgyA = dir.filePath("unsa.sgy");
+    const QString sgyB = dir.filePath("unsb.sgy");
+    QVERIFY(writeTestSegy(sgyA, 6, 6, 64));
+    QVERIFY(writeTestSegy(sgyB, 6, 6, 64));
+    auto volumeA = std::make_shared<SgyVolume>();
+    auto volumeB = std::make_shared<SgyVolume>();
+    std::string verr;
+    QVERIFY(volumeA->Load(sgyA.toStdString(), verr));
+    QVERIFY(volumeB->Load(sgyB.toStdString(), verr));
+
+    PaleoTaskService tasks;
+    SeismicTaskService svc(&tasks);
+    SeismicSectionDockWidget dock;
+    dock.setTaskService(&svc);
+    dock.resize(900, 650);
+    QSignalSpy doneSpy(&dock, &SeismicSectionDockWidget::sectionExtractionFinished);
+    dock.setVolume(volumeA);
+    QVERIFY(doneSpy.wait(10000));
+
+    // 伴生文件路径预建为目录——落盘确定性失败 → unsaved 标记
+    QVERIFY(QDir().mkpath(dock.sessionFilePath()));
+    dock.setPickMode(SectionPickMode::Seed);
+    dock.addPickFromCanvas(2, 64.0);
+    QCOMPARE(dock.interpretationSession().picks.size(), 1);
+    QVERIFY(dock.hasUnsavedInterpretation());
+
+    int asks = 0;
+    int choice = 2; // Cancel
+    dock.setVolumeSwitchAskForTesting([&asks, &choice](const QString &, const QString &) {
+      ++asks;
+      return choice;
+    });
+    const auto cleanup = qScopeGuard([&dock] { dock.setVolumeSwitchAskForTesting(nullptr); });
+    dock.setVolume(volumeB); // 取消 → 不换体、拾取保留
+    QCOMPARE(asks, 1);
+    QCOMPARE(dock.interpretationSession().sourceSgyPath, sgyA);
+    QCOMPARE(dock.interpretationSession().picks.size(), 1);
+
+    choice = 0; // Save——但占位目录还在，重试仍失败 → 不换体
+    dock.setVolume(volumeB);
+    QCOMPARE(asks, 2);
+    QCOMPARE(dock.interpretationSession().sourceSgyPath, sgyA);
+    QCOMPARE(dock.interpretationSession().picks.size(), 1);
+
+    // 占位移除后保存重试成功 → 换体放行，A 拾取落盘未丢
+    QVERIFY(QDir().rmdir(dock.sessionFilePath()));
+    dock.setVolume(volumeB);
+    QVERIFY(doneSpy.wait(10000));
+    QCOMPARE(dock.interpretationSession().sourceSgyPath, sgyB);
+    SeismicInterpretationSession sessionA;
+    QVERIFY(SeismicTaskService::loadSession(sgyA, sessionA, nullptr));
+    QCOMPARE(sessionA.picks.size(), 1);
+  }
+
   // ---- goal/horizon-autotrack Oracle#2：剖面种子 → 追踪 → 拾取集成层位 →
   //      GeoTIFF + LayerDeclaration → QgisLayerService 上图（offscreen）----
   void trackedHorizonToMapClosure()

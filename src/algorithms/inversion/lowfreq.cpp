@@ -260,12 +260,9 @@ LowFreqModelResult lowFreqImpedance(const LowFreqModelInput &input)
         int il=0,xl=0;const auto index=size_t(i);const double x=well.xSamples[index],y=well.ySamples[index];
         if(!std::isfinite(well.impedance[index])||!movingCell(input,x,y,&il,&xl))continue;
         const auto c=size_t(il)*size_t(input.nXl)+size_t(xl);const double time=input.t0Ms+i*input.dtMs;
-        int layer=0;double previous=-INFINITY;bool complete=true;int bIndex=0;
-        for(const auto& boundary:r.boundaries){double b=boundary.twtMs[c];
-          // #1377：层位在该格缺失与直井路径同口径——回退层位平均 TWT，
-          // 不得把有限时间样整段丢掉（层平均被偏掉）。
-          if(!std::isfinite(b))b=r.boundaryMeanTwt[std::size_t(bIndex)];
-          if(!std::isfinite(b)||b<=previous){complete=false;break;}if(time>b)++layer;previous=b;++bIndex;}
+        int layer=0;double previous=-INFINITY;bool complete=true;
+        for(size_t bi=0;bi<r.boundaries.size();++bi){double b=r.boundaries[bi].twtMs[c];
+          if(!std::isfinite(b))b=r.boundaryMeanTwt[bi];if(!std::isfinite(b)||b<=previous){complete=false;break;}if(time>b)++layer;previous=b;} // #1377 缺失回退层平均 TWT（直井同口径），不丢有限样
         if(!complete)continue;
         sums[size_t(layer)]+=well.impedance[index];xs[size_t(layer)]+=x;ys[size_t(layer)]+=y;++counts[size_t(layer)];
       }

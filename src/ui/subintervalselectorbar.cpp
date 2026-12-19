@@ -7,6 +7,7 @@
 #include "paleoicons.h"
 #include "paleotheme.h"
 
+#include <QAbstractItemView>
 #include <QComboBox>
 #include <QCompleter>
 #include <QFrame>
@@ -131,9 +132,13 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   m_schemeCombo->setToolTip( tr( "地层解释方案。可输入关键字过滤；列表超过一页时可翻页。"
                                  "切换后分析选择写入该方案稳定 ID；无提交方案时显示工程草稿。" ) );
   // whatsThis 留给 help::applyWhatsThis 目录回填，避免构造期文案遮蔽目录真值。
-  m_schemeCombo->setMinimumContentsLength( 10 ); // 可编辑+清除钮占位，留足中文方案名
+  const int maxComboW = fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 14;
+  m_schemeCombo->setMinimumContentsLength( 6 ); // 可编辑+清除钮占位，留足中文方案名
   m_schemeCombo->setIconSize( PaleoIcons::toolbarSize() );
-  m_schemeCombo->setSizeAdjustPolicy( QComboBox::AdjustToContents );
+  m_schemeCombo->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
+  m_schemeCombo->setMaximumWidth( maxComboW );
+  if ( QAbstractItemView *v = m_schemeCombo->view() )
+    v->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 20 );
   // 宽度足够时按内容展开；画布变窄时先让方案框收缩（全名在 tooltip/下拉里），
   // 不去挤「界限」按钮与层段选择框。
   m_schemeCombo->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "M" ) ) * 5 );
@@ -174,9 +179,12 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   m_revisionCombo->setToolTip( tr( "方案修订快照（不可变）。可输入关键字过滤；超多修订时分页。"
                                    "选择后 UnitSelection.revision 写入该修订；分析成果按修订对齐。" ) );
   // whatsThis 留给 help::applyWhatsThis 目录回填，避免构造期文案遮蔽目录真值。
-  m_revisionCombo->setMinimumContentsLength( 10 );
+  m_revisionCombo->setMinimumContentsLength( 6 );
   m_revisionCombo->setIconSize( PaleoIcons::toolbarSize() );
-  m_revisionCombo->setSizeAdjustPolicy( QComboBox::AdjustToContents );
+  m_revisionCombo->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
+  m_revisionCombo->setMaximumWidth( maxComboW );
+  if ( QAbstractItemView *v = m_revisionCombo->view() )
+    v->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 28 );
   m_revisionCombo->setMinimumWidth( fontMetrics().horizontalAdvance( QStringLiteral( "M" ) ) * 5 );
   enableSearchableCombo( m_revisionCombo );
   connect( m_revisionCombo, QOverload<int>::of( &QComboBox::currentIndexChanged ), this,
@@ -440,10 +448,16 @@ void SubIntervalSelectorBar::refillSchemeComboPage()
   m_schemeCombo->clear();
   const QIcon ic = PaleoIcons::qgisTheme( QStringLiteral( "mIconPolygonLayer.svg" ) );
   for ( const auto &c : page.items )
+  {
     m_schemeCombo->addItem( ic, c.label, c.id );
+    m_schemeCombo->setItemData( m_schemeCombo->count() - 1, c.label, Qt::ToolTipRole );
+  }
   const int idx = m_schemeCombo->findData( keep );
   if ( idx >= 0 )
+  {
     m_schemeCombo->setCurrentIndex( idx );
+    m_schemeCombo->setToolTip( m_schemeCombo->itemText( idx ) );
+  }
   else
     m_schemeCombo->setCurrentIndex( -1 );
   m_block = false;
@@ -485,10 +499,16 @@ void SubIntervalSelectorBar::refillRevisionComboPage()
   m_revisionCombo->clear();
   const QIcon ic = PaleoIcons::qgisTheme( QStringLiteral( "mActionHistory.svg" ) );
   for ( const auto &c : page.items )
+  {
     m_revisionCombo->addItem( ic, c.label, c.id );
+    m_revisionCombo->setItemData( m_revisionCombo->count() - 1, c.label, Qt::ToolTipRole );
+  }
   const int idx = m_revisionCombo->findData( keep );
   if ( idx >= 0 )
+  {
     m_revisionCombo->setCurrentIndex( idx );
+    m_revisionCombo->setToolTip( m_revisionCombo->itemText( idx ) );
+  }
   else
     m_revisionCombo->setCurrentIndex( -1 );
   m_block = false;

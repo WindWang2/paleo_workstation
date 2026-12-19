@@ -193,6 +193,12 @@ QString WorkspaceStatusBarController::defaultMetricsPlaceholder(const QString &v
       viewTypeId == QLatin1String(ViewTypeIds::kFence)) {
     return tr("MD — m · TVDSS — m");
   }
+  if (viewTypeId == QLatin1String(ViewTypeIds::kDashboard)) {
+    return tr("工区概览");
+  }
+  if (viewTypeId == QLatin1String(ViewTypeIds::kDataGraph)) {
+    return tr("资料图谱");
+  }
   if (viewTypeId == QLatin1String(ViewTypeIds::kCrossplot) ||
       viewTypeId == QLatin1String(ViewTypeIds::kTable)) {
     return tr("已选 0 行");

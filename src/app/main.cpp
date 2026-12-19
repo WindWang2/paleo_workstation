@@ -22,7 +22,6 @@
 #include <QJsonArray>
 #include "../workflow/wellfaciesworkflow.h"
 #include "../workflow/stratigraphyworkflow.h"
-#include "../ui/subintervalselectorbar.h"
 #include "../workflow/workflows.h"
 #include "../linkage/selectioncontext.h"
 #include "../ui/wellcomposite/wellcompositepanel.h"
@@ -391,9 +390,8 @@ int main(int argc, char *argv[])
   });
   QObject::connect(&ctx, &AppContext::projectReadOnlyChanged,
                    &window, &PaleoMainWindow::setProjectReadOnly);
-  QObject::connect(&ctx, &AppContext::analysisResultsReady, &window, [&window] {
-    if (auto *selector = window.findChild<SubIntervalSelectorBar *>()) selector->refreshProjectResults();
-  });
+  QObject::connect(&ctx, &AppContext::analysisResultsReady,
+                   &window, &PaleoMainWindow::refreshSubIntervalProjectResults);
   if (auto *stratigraphy = ctx.stratigraphyWf())
     QObject::connect(stratigraphy, &StratigraphyWorkflow::classificationChanged,
                      &ctx, &AppContext::refreshAnalysisResults);

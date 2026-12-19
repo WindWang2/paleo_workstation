@@ -265,7 +265,7 @@ QToolButton *makeBoundaryPicker(HorizonChipBar *chips, SelectionContext *selecti
   return btn;
 }
 
-void installSubIntervalSelectorBar(PaleoMainWindow *mw, SelectionContext *selection,
+SubIntervalSelectorBar *installSubIntervalSelectorBar(PaleoMainWindow *mw, SelectionContext *selection,
                                    const QStringList &boundaries, QWidget *canvasPane,
                                    QVBoxLayout *canvasLay, QWidget *boundaryPicker)
 {
@@ -287,6 +287,7 @@ void installSubIntervalSelectorBar(PaleoMainWindow *mw, SelectionContext *select
   PaleoIcons::applyCommandIcons(unitBar);
   unitBar->insertLeadingWidget(boundaryPicker); // 「界限」入口并入本条，顶部只剩一行
   canvasLay->addWidget(unitBar);
+  return unitBar;
 }
 } // namespace
 
@@ -326,8 +327,9 @@ void PaleoMainWindow::buildCenterArea()
               statusBar()->showMessage(reason, 8000);
           });
   auto *boundaryPicker = makeBoundaryPicker(chips, m_selection, canvasPane);
-  installSubIntervalSelectorBar(this, m_selection, mappingHorizons(), canvasPane, canvasLay,
-                                boundaryPicker);
+  m_subIntervalSelectorBar =
+      installSubIntervalSelectorBar(this, m_selection, mappingHorizons(), canvasPane, canvasLay,
+                                    boundaryPicker);
   if (m_canvasCtl)
   {
     QgsMapCanvas *canvas = m_canvasCtl->canvas();
@@ -818,9 +820,9 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   m_stratigraphyPage = new StratigraphyPage(m_stratigraphy, m_workspaceStack);
   connect(m_stratigraphy, &StratigraphyWorkflow::classificationChanged, this, [this](const QStringList &horizons) {
     if (auto *chips = findChild<HorizonChipBar *>()) chips->reloadHorizons();
-    if (auto *unit = findChild<SubIntervalSelectorBar *>()) {
+    if (m_subIntervalSelectorBar) {
       const QString dir = m_projectSvc ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
-      unit->reloadFromProject(dir, horizons);
+      m_subIntervalSelectorBar->reloadFromProject(dir, horizons);
     }
     // horizonCombo：历史兼容刷新名单；分析身份走 SubIntervalSelectorBar → UnitSelection。
     auto *constraint = findChild<ConstraintPage *>();
@@ -849,8 +851,8 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
     });
     connect(m_projectSvc, &QgisProjectService::projectAboutToClose, this, [this] {
       m_stratigraphy->setProject({}, false);
-      if (auto *unit = findChild<SubIntervalSelectorBar *>())
-        unit->reloadFromProject({}, {});
+      if (m_subIntervalSelectorBar)
+        m_subIntervalSelectorBar->reloadFromProject({}, {});
       if (m_workspaceDocuments && !m_projectSvc->projectPath().isEmpty()) {
         QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
         saveViewSession(s, m_projectSvc->projectPath(), m_workspaceDocuments->saveSession(),

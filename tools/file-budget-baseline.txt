@@ -222,7 +222,7 @@ src/algorithms/stratgrid/sgsfill.cpp:fn:fillSgs:314
 src/app/appcontext.cpp:file:1024
 src/app/appcontext.cpp:fn:AppContext:350
 src/app/appcontext.cpp:fn:bindProjectOpened:285
-src/app/main.cpp:fn:main:466
+src/app/main.cpp:fn:main:465
 src/app/mkproject.cpp:file:1082
 src/app/mkproject.cpp:fn:main:381
 src/app/mkproject.cpp:fn:runManifest:266

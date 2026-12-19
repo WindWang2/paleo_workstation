@@ -10,6 +10,7 @@
 
 #include "../metadata/paleoprojectstore.h" // showStartup 只读态现取 store 真源（白名单六头）
 #include "datapreview/datapreviewtabs.h" // m_previewTabs 的 findChild 需完整类型（上行转换）
+#include "subintervalselectorbar.h" // 层段结果刷新窄出口需完整类型
 #include "pages/pageshared.h" // kPageIds（页序表）
 #include "paleoribbon.h"      // makeKeyboardReachable（页签命令钮进 Tab 链）
 #include "../qgis/qgiscanvascontroller.h" // 非编辑页停用活动工具
@@ -55,6 +56,12 @@ QString taskStageLabel(const QString &stage)
   return label ? PaleoMainWindow::tr(label) : stage;
 }
 } // namespace
+
+
+void PaleoMainWindow::refreshSubIntervalProjectResults()
+{
+  if (m_subIntervalSelectorBar) m_subIntervalSelectorBar->refreshProjectResults();
+}
 
 namespace paleo::mainwindow_internal
 {

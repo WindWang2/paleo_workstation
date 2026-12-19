@@ -605,14 +605,20 @@ bool PaleoMainWindow::saveWellSectionEdits(QString *error)
   return true;
 }
 
-bool PaleoMainWindow::resolveWellSectionEdits()
+bool PaleoMainWindow::resolveWellSectionEdits(bool *discardChosen)
 {
   if (!m_wellSectionEditsDirty)
     return true;
-  const auto choice = PaleoNotify::askSaveDiscard(
-      this, PaleoNotify::AskIcon::Warning, tr("连井剖面尚未保存"),
-      tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"),
-      tr("保存"), tr("放弃"), tr("取消"));
+  // #1388：放弃不在此清脏标——maybeSaveProject 链后续任一步（地层对比在跑/
+  // 工程保存取消）中止关闭时编辑不得静默丢失；链全通过由调用方落清。
+  const auto choice =
+      m_wellSectionSaveAsk
+          ? m_wellSectionSaveAsk(tr("连井剖面尚未保存"),
+                                 tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"))
+          : PaleoNotify::askSaveDiscard(
+                this, PaleoNotify::AskIcon::Warning, tr("连井剖面尚未保存"),
+                tr("井序、连线改接或深度域未能写入磁盘。关闭或切换工程前是否重试保存？"),
+                tr("保存"), tr("放弃"), tr("取消"));
   if (choice == PaleoNotify::SaveChoice::Cancel)
     return false;
   if (choice == PaleoNotify::SaveChoice::Save)
@@ -621,7 +627,7 @@ bool PaleoMainWindow::resolveWellSectionEdits()
     if (!saveWellSectionEdits(&err))
       return false;
   }
-  else
-    m_wellSectionEditsDirty = false;
+  else if (discardChosen)
+    *discardChosen = true;
   return true;
 }

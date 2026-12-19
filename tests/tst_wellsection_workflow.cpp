@@ -1917,6 +1917,19 @@ private slots:
     QCOMPARE(gap.startMs, 50.0);
     QCOMPARE(gap.stepMs, 2.0); // 2000us
     QVERIFY(strip.clip > 0.0f);
+    // #1380：精确命中样点不参插值——邻样 NaN 不得涂掉有效样
+    {
+      wellsection::SeismicGap unit;
+      unit.columns = 1; unit.samples = 4; unit.startMs = 100.0; unit.stepMs = 2.0;
+      const float nanv = std::numeric_limits<float>::quiet_NaN();
+      unit.values = {5.0f, nanv, 7.0f, 8.0f};
+      QVERIFY(unit.valid());
+      QCOMPARE(unit.sampleAt(0.0, 100.0), 5.0f);  // 精确命中样 0，邻样 NaN 不参与
+      QCOMPARE(unit.sampleAt(0.0, 104.0), 7.0f);  // 精确命中样 2（前一样 NaN）
+      QCOMPARE(unit.sampleAt(0.0, 106.0), 8.0f);  // 末样 r0==r1 边界
+      QVERIFY(!std::isfinite(unit.sampleAt(0.0, 101.0))); // 真插值且 NaN 参与 → nan
+      QVERIFY(!std::isfinite(unit.sampleAt(0.0, 102.0))); // NaN 样本身
+    }
     QVERIFY(std::isfinite(gap.sampleAt(0.0, 50.0)));
     QVERIFY(std::isfinite(gap.sampleAt(1.0, 50.0)));
     QVERIFY(std::abs(gap.sampleAt(0.,50.))<1e-6); // first sample, not reversed texture row

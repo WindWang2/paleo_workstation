@@ -803,6 +803,9 @@ float SeismicGap::sampleAt(double columnFrac, double twtMs) const {
   const double t = row - r0;
   const float v0 = values[size_t(r0) * columns + col];
   const float v1 = values[size_t(r1) * columns + col];
+  // 精确命中样点不参插值——邻样为空不得涂掉有效样（sectiontrace.h 同口径）
+  if (t == 0.0 || r0 == r1)
+    return std::isfinite(v0) ? v0 : nan;
   if (!std::isfinite(v0) || !std::isfinite(v1))
     return nan;
   return v0 + (v1 - v0) * static_cast<float>(t);

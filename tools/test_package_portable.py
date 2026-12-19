@@ -249,6 +249,69 @@ class PortablePackageTests(unittest.TestCase):
             self.assertEqual(files.origins["qt6pdf.dll"]["origin"], "qt-pdf")
             self.assertEqual(files.origins["from_qgis_override.dll"]["origin"], "osgeo4w")
 
+    def test_resolve_build_binary_prefers_bin_subdir(self):
+        with tempfile.TemporaryDirectory() as temp:
+            build = Path(temp)
+            root_exe = build / "paleo.exe"
+            bin_exe = build / "bin/paleo.exe"
+            root_exe.write_bytes(b"root")
+            bin_exe.parent.mkdir(parents=True)
+            bin_exe.write_bytes(b"bin")
+            self.assertEqual(package.resolve_build_binary(build, "paleo.exe"), bin_exe)
+            bin_exe.unlink()
+            self.assertEqual(package.resolve_build_binary(build, "paleo.exe"), root_exe)
+
+    def test_collect_pe_imports_traces_plugins_and_core_dlls(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "out"
+            out.mkdir()
+            src = root / "build"
+            (src / "bin").mkdir(parents=True)
+            (src / "plugins").mkdir(parents=True)
+            exe = src / "bin/paleo.exe"
+            core = src / "bin/paleo_core_sdk.dll"
+            plugin = src / "plugins/paleo_plugin_vdb.dll"
+            for f in (exe, core, plugin):
+                f.write_bytes(b"MZ-fixture")
+            deps_dir = root / "deps"
+            (deps_dir / "bin").mkdir(parents=True)
+            (deps_dir / "bin/vdb_runtime_dep.dll").write_bytes(b"dep")
+            files = PackageFiles(out)
+            entries = [
+                files.copy(exe, "paleo.exe", "build", src),
+                files.copy(core, "paleo_core_sdk.dll", "build", src),
+                files.copy(plugin, "plugins/paleo_plugin_vdb.dll", "build", src),
+            ]
+            system = root / "System32"
+            system.mkdir()
+
+            def fake_dumpbin(cmd, **_kwargs):
+                target = str(cmd[-1])
+                if target.endswith("paleo_plugin_vdb.dll"):
+                    return "    paleo_core_sdk.dll\n    vdb_runtime_dep.dll\n"
+                return ""
+
+            with patch.object(package, "checked", side_effect=fake_dumpbin):
+                missing = package.collect_pe_imports(
+                    files, entries, [(deps_dir / "bin", "deps", deps_dir)], Path("dumpbin.exe"), system
+                )
+            self.assertEqual(missing, {})
+            self.assertTrue((out / "vdb_runtime_dep.dll").is_file())
+
+    def test_release_licenses_detects_modular_bin_and_onnx_plugin(self):
+        import check_release_licenses as crl
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            (base / "bin").mkdir()
+            (base / "plugins").mkdir()
+            (base / "bin/paleo.exe").write_bytes(b"exe")
+            (base / "plugins/paleo_plugin_onnx.dll").write_bytes(b"onnx")
+            self.assertTrue(crl.has_program(base))
+            missing = crl.conditional_missing(base)
+            self.assertIn("share/paleo/licenses/onnxruntime/LICENSE", missing)
+            self.assertIn("share/paleo/licenses/onnxruntime/ThirdPartyNotices.txt", missing)
+
 
 if __name__ == "__main__":
     unittest.main()

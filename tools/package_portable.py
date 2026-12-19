@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 from portable_manifest import (PI_LOCKS, PackageFiles, REPO_ROOT, digest, load_cmake_cache,
@@ -165,6 +166,13 @@ def collect_pe_imports(
     return missing
 
 
+def resolve_build_binary(build: Path, name: str) -> Path:
+    in_bin = build / "bin" / name
+    if in_bin.is_file():
+        return in_bin
+    return build / name
+
+
 def stage_windows(
     files: PackageFiles,
     build: Path,
@@ -184,8 +192,18 @@ def stage_windows(
     qt = prefix / "apps/qt6"
     gis = prefix / "apps/qgis"
     gdal = prefix / "apps/gdal"
-    products = (*REQUIRED_EXES, *(name for name in OPTIONAL_EXES if (build / name).is_file()))
-    entries = [files.copy(build / name, name, "build", build) for name in products]
+    products = (*REQUIRED_EXES, *(name for name in OPTIONAL_EXES if resolve_build_binary(build, name).is_file()))
+    entries = [files.copy(resolve_build_binary(build, name), name, "build", build) for name in products]
+    bin_dir = build / "bin"
+    if bin_dir.is_dir():
+        for dll in sorted(bin_dir.glob("paleo_*.dll")):
+            if dll.is_file():
+                entries.append(files.copy(dll, dll.name, "build", build))
+    plugin_dir = build / "plugins"
+    if plugin_dir.is_dir():
+        for plugin in sorted(plugin_dir.glob("paleo_plugin_*.dll")):
+            if plugin.is_file():
+                entries.append(files.copy(plugin, f"plugins/{plugin.name}", "build", build))
     pi_root = verified_pi_generation(build, "windows-x86_64")
     pi_relative = pi_root.relative_to(build)
     files.tree(pi_root, pi_relative.as_posix(), "pi-runtime", pi_root)
@@ -215,12 +233,13 @@ def stage_windows(
     files.copy(gdal_plugins / "drivers.ini", "gdalplugins/drivers.ini", "osgeo4w", prefix)
     files.tree(gdal_plugins, "gdalplugins", "osgeo4w", prefix, is_release_dll)
     entries.extend(files.output.rglob("*.dll"))
-    freexl = build / "paleo_freexl.dll"
+    freexl = resolve_build_binary(build, "paleo_freexl.dll")
     entries.append(files.copy(freexl, freexl.name, "build", build))
     freexl_source = REPO_ROOT / "vendor/Data_service/vendor/freexl"
     for name in ("NOTICE.txt", "LGPL-2.1.txt", "spreadsheet_compat.patch", "freexl-2.0.0/COPYING"):
         files.copy(freexl_source / name, f"share/paleo/licenses/freexl/{name}", "source", REPO_ROOT)
-    ort = Path(cache["CMAKE_HOME_DIRECTORY"]) / "vendor/onnxruntime"
+    ort_raw = cache.get("PALEO_ORT_PREFIX", "").strip()
+    ort = Path(ort_raw) if ort_raw and Path(ort_raw).is_dir() else Path(cache["CMAKE_HOME_DIRECTORY"]) / "vendor/onnxruntime"
     if ort.is_dir() and cache.get("PALEO_ONNXRUNTIME") != "OFF" and cache.get("ORT_LIB") != "OFF":
         for name in ("onnxruntime.dll", "onnxruntime_providers_shared.dll"):
             entries.append(files.copy(ort / "lib" / name, name, "onnxruntime", ort))
@@ -381,6 +400,10 @@ def add_windows_resources(files: PackageFiles, prefix: Path, qt: Path, gis: Path
 def verify_windows(package: Path):
     verify(package)
     verified_pi_generation(package, "windows-x86_64")
+    if (package / "paleo_core_sdk.dll").is_file():
+        vdb_plugin = package / "plugins/paleo_plugin_vdb.dll"
+        if not vdb_plugin.is_file():
+            raise ValueError(f"Modular runtime is missing feature plugin: {vdb_plugin}")
     # Build SDK, Qt/GIS prefixes and the caller's Python are absent from PATH.
     with tempfile.TemporaryDirectory(prefix="paleo-portable-check-") as scratch:
         system = Path(os.environ["SystemRoot"])
@@ -447,7 +470,14 @@ def main():
                                    os.environ.get("PALEO_ALLOW_UNLICENSED") == "1")
             if args.verify:
                 verify_windows(package)
-            package.rename(output)
+            for attempt in range(6):
+                try:
+                    package.rename(output)
+                    break
+                except PermissionError:
+                    if attempt == 5:
+                        raise
+                    time.sleep(0.5)
         if args.zip:
             with zipfile.ZipFile(archive, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as zipped:
                 for path in sorted(output.rglob("*")):

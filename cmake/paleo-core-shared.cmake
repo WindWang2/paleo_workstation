@@ -3,6 +3,41 @@
 #   bin/paleo_core_sdk -> bin/paleo_runtime -> bin/paleo_data_gis
 #                                           -> bin/paleo_ui_kit
 
+function(_paleo_export_with_whole_archive target)
+  cmake_parse_arguments(PARSE_ARGV 1 pwa "" "" "OBJECT_LIBS;STATIC_LIBS")
+  if(NOT pwa_STATIC_LIBS)
+    return()
+  endif()
+  if(MSVC)
+    set(_obj_dirs "${CMAKE_BINARY_DIR}/CMakeFiles/${target}.dir")
+    foreach(_obj IN LISTS pwa_OBJECT_LIBS)
+      list(APPEND _obj_dirs "${CMAKE_BINARY_DIR}/CMakeFiles/${_obj}.dir")
+    endforeach()
+    set(_archive_flags "")
+    foreach(_slib IN LISTS pwa_STATIC_LIBS)
+      list(APPEND _obj_dirs "${CMAKE_BINARY_DIR}/vendor/Data_service/CMakeFiles/${_slib}.dir")
+      list(APPEND _archive_flags "/WHOLEARCHIVE:$<TARGET_FILE:${_slib}>")
+    endforeach()
+    set(_def_file "${CMAKE_BINARY_DIR}/${target}_merged_exports.def")
+    string(REPLACE ";" "$<SEMICOLON>" _obj_dirs_arg "${_obj_dirs}")
+    set_target_properties(${target} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS OFF)
+    target_link_options(${target} PRIVATE ${_archive_flags} "/DEF:${_def_file}")
+    add_custom_command(TARGET ${target} PRE_LINK
+      COMMAND "${CMAKE_COMMAND}"
+        "-DOUT_DEF=${_def_file}"
+        "-DOBJ_DIRS=${_obj_dirs_arg}"
+        -P "${CMAKE_SOURCE_DIR}/cmake/generate-merged-exports-def.cmake"
+      VERBATIM)
+  else()
+    set(_archive_files "")
+    foreach(_slib IN LISTS pwa_STATIC_LIBS)
+      list(APPEND _archive_files "$<TARGET_FILE:${_slib}>")
+    endforeach()
+    target_link_options(${target} PRIVATE
+      "LINKER:--whole-archive" ${_archive_files} "LINKER:--no-whole-archive")
+  endif()
+endfunction()
+
 paleo_add_core_shared(paleo_core_sdk
   EXPORT_DEFINE PALEO_CORE_SDK_EXPORTS
   OBJECT_LIBS
@@ -15,10 +50,14 @@ paleo_add_core_shared(paleo_core_sdk
     paleo_deps
     paleo_qt_core
     paleo_glm
-    Paleo::paleo_stratigraphy_core
   LINK_PRIVATE
+    paleo_stratigraphy_core
     ZLIB::ZLIB
 )
+_paleo_export_with_whole_archive(paleo_core_sdk
+  OBJECT_LIBS paleo_domain_obj paleo_algorithms_obj paleo_io_parse_obj
+  STATIC_LIBS paleo_stratigraphy_core)
+target_include_directories(paleo_core_sdk PUBLIC "${CMAKE_SOURCE_DIR}/vendor/Data_service/include")
 target_link_libraries(paleo_domain INTERFACE paleo_core_sdk)
 target_link_libraries(paleo_algorithms INTERFACE paleo_core_sdk)
 target_link_libraries(paleo_io_parse INTERFACE paleo_core_sdk)
@@ -52,15 +91,36 @@ paleo_add_core_shared(paleo_runtime
     paleo_core_sdk
     paleo_deps
     paleo_seismic_sbm_facade
-    Paleo::paleo_data_service
-    Paleo::paleo_stratigraphy_service
     Qt6::Core
     Qt6::Gui
     Qt6::Network
     Qt6::Sql
   LINK_PRIVATE
+    paleo_data_service
+    paleo_stratigraphy_service
     ${_paleo_runtime_private_libs}
 )
+_paleo_export_with_whole_archive(paleo_runtime
+  OBJECT_LIBS
+    paleo_store_obj
+    paleo_io_obj
+    paleo_algorithms_qgs_obj
+    paleo_services_runtime_obj
+    paleo_services_host_obj
+    paleo_services_hostcontext_obj
+    paleo_services_artifactreader_obj
+    paleo_services_toolresults_obj
+    paleo_services_fusion_obj
+    paleo_services_pythonruntime_obj
+    paleo_services_pythonanalysis_obj
+    paleo_services_core_obj
+    paleo_services_capability_obj
+    paleo_services_query_obj
+  STATIC_LIBS
+    paleo_data_service
+    paleo_stratigraphy_service)
+add_dependencies(paleo_runtime paleo_data_snapshot_worker)
+target_include_directories(paleo_runtime PUBLIC "${CMAKE_SOURCE_DIR}/vendor/Data_service/include")
 if(PALEO_ZSTD_TARGET)
   target_compile_definitions(paleo_runtime PUBLIC PALEO_HAVE_ZSTD)
 endif()
@@ -99,7 +159,6 @@ paleo_add_core_shared(paleo_data_gis
     paleo_runtime
     paleo_deps
     paleo_ui_deps
-    Paleo::paleo_data_service
     Qt6::Core
     Qt6::Core5Compat
   LINK_PRIVATE

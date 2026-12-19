@@ -43,8 +43,11 @@ def is_elf(path: Path):
 
 
 def runtime_elfs(package: Path):
-    for subtree in ("bin", "lib"):
-        yield from (path for path in sorted((package / subtree).rglob("*"))
+    for subtree in ("bin", "lib", "plugins"):
+        root = package / subtree
+        if not root.is_dir():
+            continue
+        yield from (path for path in sorted(root.rglob("*"))
                     if not path.is_symlink() and is_elf(path))
 
 
@@ -273,7 +276,8 @@ def stage_linux(files: PackageFiles, build: Path, scratch: Path):
                    "linux-prefix", prefix)
     multiarch = prefix / "lib/x86_64-linux-gnu"
     source_root = Path(cache["CMAKE_HOME_DIRECTORY"]).resolve(strict=True)
-    ort = source_root / "vendor/onnxruntime"
+    ort_raw = cache.get("PALEO_ORT_PREFIX", "").strip()
+    ort = Path(ort_raw).resolve() if ort_raw and Path(ort_raw).is_dir() else source_root / "vendor/onnxruntime"
     approved = [("linux-prefix", prefix)]
     lib_search = [prefix / "lib", multiarch]
     grass = next(iter(sorted((prefix / "lib").glob("grass[0-9]*"))), None)
@@ -292,9 +296,24 @@ def stage_linux(files: PackageFiles, build: Path, scratch: Path):
             if is_elf(path):
                 seeds[path] = files.output / path.relative_to(prefix)
     for name in ("paleo", "paleo_selfcheck", "paleo_data_snapshot_worker", "libpaleo_freexl.so"):
-        path = build / name
+        candidate = build / "bin" / name
+        path = candidate if candidate.is_file() else build / name
         seeds[path] = files.output / "bin" / name
         files.origins[f"bin/{name}"] = {"origin": "build", "source": name, "sourceSha256": digest(path)}
+    for subdir in ("bin", "lib"):
+        sdir = build / subdir
+        if not sdir.is_dir():
+            continue
+        for path in sorted(sdir.glob("libpaleo_*.so*")):
+            if path.is_file() and not path.is_symlink():
+                seeds[path] = files.output / "lib" / path.name
+                files.origins[f"lib/{path.name}"] = {"origin": "build", "source": path.name, "sourceSha256": digest(path)}
+    pdir = build / "plugins"
+    if pdir.is_dir():
+        for path in sorted(pdir.glob("*paleo_plugin_*.so*")):
+            if path.is_file() and not path.is_symlink():
+                seeds[path] = files.output / "plugins" / path.name
+                files.origins[f"plugins/{path.name}"] = {"origin": "build", "source": path.name, "sourceSha256": digest(path)}
     if ort.is_dir() and cache.get("PALEO_ONNXRUNTIME") != "OFF":
         for path in (ort / "lib").glob("libonnxruntime_providers*.so"):
             seeds[path] = files.copy(path, f"lib/{path.name}", "onnxruntime", ort)

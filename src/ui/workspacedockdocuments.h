@@ -49,6 +49,7 @@ public:
   void restoreDockVisibility(QWidget *window, const QVariantMap &visibility);
   // 把一个已经建好的控件登记为无原宿主文档（预览页）。owned=false 时关闭只摘标签不销毁。
   bool adoptDocument(const QString &name, QWidget *content, const QString &title, bool owned = true);
+  bool detachDocument(const QString &name, QWidget **outContent, QString *outTitle);
   void renameDocument(const QString &name, const QString &title);
   void setDocumentDirty(const QString &name, bool dirty);
   bool isDocumentDirty(const QString &name) const;

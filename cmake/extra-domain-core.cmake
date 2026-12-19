@@ -78,6 +78,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/viewinstancebudget.cpp
   src/ui/workspace/workspacecontextbar.cpp
   src/ui/workspace/workspacestatusbar.cpp
+  src/ui/workspace/dragsplitoverlay.cpp
+  src/ui/workspace/compositeviewtab.cpp
+  src/ui/workspace/workspacefloatingwindow.cpp
   src/ui/workspace/builtinviewfactories.cpp
 )
 
@@ -102,6 +105,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspace/viewinstancebudget.h
   src/ui/workspace/workspacecontextbar.h
   src/ui/workspace/workspacestatusbar.h
+  src/ui/workspace/dragsplitoverlay.h
+  src/ui/workspace/compositeviewtab.h
+  src/ui/workspace/workspacefloatingwindow.h
   src/ui/workspace/builtinviewfactories.h
 )
 
@@ -140,6 +146,18 @@ add_paleo_test(tst_viewlinkagehub
 add_paleo_test(tst_multiview_isolation
   LIBS paleo_ui_common paleo_linkage paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
   SOURCES tests/ui/tst_multiview_isolation.cpp
+  MODULE ui
+)
+
+add_paleo_test(tst_workspacesession
+  LIBS paleo_workflow_project paleo_services_host paleo_domain Qt6::Core
+  SOURCES tests/workflow/tst_workspacesession.cpp
+  MODULE workflow
+)
+
+add_paleo_test(tst_compositeviewtab
+  LIBS paleo_ui_common paleo_linkage paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
+  SOURCES tests/ui/tst_compositeviewtab.cpp
   MODULE ui
 )
 
@@ -276,6 +294,8 @@ target_sources(paleo_workflow_project_obj PRIVATE
   src/workflow/projectareasummary.cpp
   src/workflow/projectlayerrefresh.cpp
   src/workflow/projectopen.cpp
+  src/workflow/workspace/workspacesessionservice.h
+  src/workflow/workspace/workspacesessionservice.cpp
   src/workflow/projectsetup.cpp
   src/workflow/projectsetup_area.cpp
   src/workflow/projectsetupmaps.cpp
@@ -296,7 +316,7 @@ target_sources(paleo_workflow_project_obj PRIVATE
 
 target_include_directories(paleo_workflow_project_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
-target_link_libraries(paleo_workflow_project_obj PUBLIC paleo_workflow_ops_obj paleo_services_projectdata paleo_services_preview paleo_store paleo_io paleo_domain paleo_qgis_map Qt6::Core)
+target_link_libraries(paleo_workflow_project_obj PUBLIC paleo_workflow_ops_obj paleo_services_projectdata paleo_services_preview paleo_services_host paleo_store paleo_io paleo_domain paleo_qgis_map Qt6::Core)
 
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_project)
 

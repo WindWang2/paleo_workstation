@@ -7,11 +7,13 @@
 #include "paleotheme.h"
 #include "ribbontitlefit.h"
 #include "shortcuts/shortcutcatalog.h"
+#include "workflow/workspace/workspacesessionservice.h"
 
 #include <QApplication>
 #include <QEvent>
 #include <QBoxLayout>
 #include <QKeyEvent>
+#include <QMenu>
 #include <QShortcut>
 #include <QTabBar>
 #include <QToolButton>
@@ -56,6 +58,25 @@ public:
     row->setSpacing(gap);
     tabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     row->addWidget(tabs, 1);
+    auto *composite = button(strip, "workspaceCompositeButton", tr("组合"));
+    composite->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
+    composite->setPopupMode(QToolButton::InstantPopup);
+    composite->setToolTip(tr("打开预设组合分屏视图或将当前标签移至独立窗口"));
+    auto *compMenu = new QMenu(composite);
+    compMenu->setObjectName(QStringLiteral("workspaceCompositeMenu"));
+    for (const auto &preset : paleo::workspace::WorkspaceSessionService::builtinPresets()) {
+      QAction *act = compMenu->addAction(preset.name);
+      act->setObjectName(QStringLiteral("openCompositePreset.") + preset.id);
+      act->setToolTip(preset.description);
+      connect(act, &QAction::triggered, this, [this, id = preset.id] {
+        m_window->openCompositePreset(id);
+      });
+    }
+    compMenu->addSeparator();
+    QAction *tearOff = compMenu->addAction(tr("移至独立窗口"));
+    tearOff->setObjectName(QStringLiteral("tearOffCurrentTabAction"));
+    connect(tearOff, &QAction::triggered, this, [this] { m_window->tearOffCurrentTab(); });
+    composite->setMenu(compMenu);
     auto *navigation = button(strip, "workspaceNavigationButton", tr("导航"));
     auto *inspector = button(strip, "workspaceInspectorButton", tr("选中"));
     m_toggle = button(strip, "workspaceFocusButton", tr("专注"));
@@ -68,6 +89,7 @@ public:
     m_toggle->setIcon(PaleoIcons::maximize());
     m_toggle->setCheckable(true);
     m_toggle->setToolTip(tr("切换专注工作区 (F8)"));
+    row->addWidget(composite);
     row->addWidget(navigation);
     row->addWidget(inspector);
     row->addWidget(m_toggle);

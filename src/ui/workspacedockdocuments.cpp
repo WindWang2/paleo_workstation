@@ -739,6 +739,37 @@ bool WorkspaceDockDocuments::closeDocument(const QString &name, bool askHost)
   return !isDocumentOpen(name);
 }
 
+bool WorkspaceDockDocuments::detachDocument(const QString &name, QWidget **outContent, QString *outTitle)
+{
+  const int index = indexOf(name);
+  if (index < 0 || !m_documents.contains(name))
+    return false;
+  Document doc = m_documents.value(name);
+  if (doc.dock)
+    return false; // Dock-promoted documents use dock floating instead of tear-off ownership transfer.
+  if (!doc.content)
+    return false;
+  const QString title = doc.baseTitle.isEmpty() ? m_tabs->tabText(index) : doc.baseTitle;
+  const bool wasActive = m_tabs->currentIndex() == index;
+  QWidget *detached = doc.content.data();
+  {
+    const QSignalBlocker block(m_tabs);
+    m_documents.remove(name);
+    disconnect(doc.requestedDock);
+    disconnect(doc.visibility);
+    m_stack->removeWidget(detached);
+    detached->setParent(nullptr);
+    m_tabs->removeTab(index);
+  }
+  if (outContent)
+    *outContent = detached;
+  if (outTitle)
+    *outTitle = title;
+  if (wasActive && m_tabs->count() > 0)
+    routeCurrent(qMax(0, m_tabs->currentIndex()));
+  return true;
+}
+
 void WorkspaceDockDocuments::userActivateCurrent()
 {
   const QString id = currentDocumentId();

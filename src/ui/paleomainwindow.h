@@ -242,6 +242,8 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     paleo::workspace::ViewLinkageHub *linkageHub();
     void syncWorkspaceContextBar();
     void openAssetWithView(const QString &assetId, const QString &viewTypeId);
+    void openCompositePreset(const QString &presetId);
+    void tearOffCurrentTab();
     // #748：主窗口撤销组（QUndoGroup 焦点路由，paleomainwindow_undogroup.cpp）。
     PaleoUndoGroupRouter *undoRouter();
 

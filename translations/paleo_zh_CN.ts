@@ -68603,4 +68603,33 @@ net_gross=0.62</translation></message>
     <message><source>X %1 · Y %2 · TWT %3 ms</source><translation>X %1 · Y %2 · TWT %3 ms</translation></message>
     <message><source>MD %1 m</source><translation>MD %1 m</translation></message>
 </context>
+<context>
+    <name>CompositeViewTab</name>
+    <message><source>2D 地图</source><translation>2D 地图</translation></message>
+    <message><source>单井柱状图</source><translation>单井柱状图</translation></message>
+    <message><source>叠加到当前视图</source><translation>叠加到当前视图</translation></message>
+    <message><source>不支持叠加该类型，拖至边缘可拆分</source><translation>不支持叠加该类型，拖至边缘可拆分</translation></message>
+    <message><source>向左拆分打开</source><translation>向左拆分打开</translation></message>
+    <message><source>向右拆分打开</source><translation>向右拆分打开</translation></message>
+    <message><source>向上拆分打开</source><translation>向上拆分打开</translation></message>
+    <message><source>向下拆分打开</source><translation>向下拆分打开</translation></message>
+    <message><source>最大化或还原此窗格</source><translation>最大化或还原此窗格</translation></message>
+    <message><source>从组合中移除此窗格</source><translation>从组合中移除此窗格</translation></message>
+</context>
+<context>
+    <name>WorkspaceFloatingWindow</name>
+    <message><source>停回主窗</source><translation>停回主窗</translation></message>
+    <message><source>将此独立视图重新停回主窗口标签栏</source><translation>将此独立视图重新停回主窗口标签栏</translation></message>
+</context>
+<context>
+    <name>WorkspaceFocus</name>
+    <message><source>组合</source><translation>组合</translation></message>
+    <message><source>打开预设组合分屏视图或将当前标签移至独立窗口</source><translation>打开预设组合分屏视图或将当前标签移至独立窗口</translation></message>
+    <message><source>移至独立窗口</source><translation>移至独立窗口</translation></message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message><source>当前固定视图不支持移至独立窗口</source><translation>当前固定视图不支持移至独立窗口</translation></message>
+    <message><source>当前标签页不支持移至独立窗口</source><translation>当前标签页不支持移至独立窗口</translation></message>
+</context>
 </TS>

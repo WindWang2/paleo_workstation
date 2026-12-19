@@ -10,8 +10,13 @@
 #include "linkage/viewlinkagehub.h"
 #include "workspace/workspacecontextbar.h"
 #include "workspace/workspacestatusbar.h"
+#include "workspace/compositeviewtab.h"
+#include "workspace/workspacefloatingwindow.h"
+#include "workflow/workspace/workspacesessionservice.h"
 #include "workspacedockdocuments.h"
 #include "services/workspace/viewdescriptor.h"
+#include <QLabel>
+#include <QStatusBar>
 #include "faults/faultmanagerpanel.h"
 #include "layout/layoutundostack.h"
 #include "layoutdesignershell.h"
@@ -186,6 +191,77 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       connect(m_statusController, &WorkspaceStatusBarController::activeChannelSelected, this, applyChannel);
     }
   }
+}
+
+void PaleoMainWindow::openCompositePreset(const QString &presetId)
+{
+  using namespace paleo::workspace;
+  const auto preset = WorkspaceSessionService::builtinPreset(presetId);
+  if (!preset.has_value() || !m_workspaceDocuments)
+    return;
+  const QString docId = QStringLiteral("composite:") + preset->id;
+  if (m_workspaceDocuments->isDocumentOpen(docId)) {
+    m_workspaceDocuments->openDocument(docId);
+    return;
+  }
+  auto *tab = new CompositeViewTab(this);
+  tab->loadLayout(preset->rootLayout, [this](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
+    auto *label = new QLabel(leaf.viewTypeId, parent);
+    label->setAlignment(Qt::AlignCenter);
+    if (auto *hub = linkageHub())
+      hub->registerView(leaf.viewInstanceId, leaf.linkageChannel,
+                        ViewCapability::SupportsCursorSync | ViewCapability::SupportsStratigraphicContext, {});
+    return label;
+  });
+  connect(tab, &CompositeViewTab::focusedPaneChanged, this,
+          [this](const QString &paneId, const QString &viewTypeId, const QString &title, LinkageChannel ch) {
+    if (m_workspaceContextBar) {
+      m_workspaceContextBar->setLinkageChannel(ch);
+      m_workspaceContextBar->setActiveContext(viewTypeId, title, true, false, nullptr);
+    }
+    if (m_statusController)
+      m_statusController->setActiveView(viewTypeId, paneId, ch);
+  });
+  connect(tab, &CompositeViewTab::paneChannelChanged, this,
+          [this](const QString &paneId, LinkageChannel ch) {
+    if (auto *hub = linkageHub())
+      hub->setViewChannel(paneId, ch);
+  });
+  m_workspaceDocuments->adoptDocument(docId, tab, QStringLiteral("⊞ ") + preset->name, true);
+  m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kComposite));
+}
+
+void PaleoMainWindow::tearOffCurrentTab()
+{
+  if (!m_workspaceDocuments)
+    return;
+  const QString docId = m_workspaceDocuments->currentDocumentId();
+  if (docId.isEmpty()) {
+    if (statusBar())
+      statusBar()->showMessage(tr("当前固定视图不支持移至独立窗口"), 4000);
+    return;
+  }
+  QWidget *content = nullptr;
+  QString title;
+  if (!m_workspaceDocuments->detachDocument(docId, &content, &title) || !content) {
+    if (statusBar())
+      statusBar()->showMessage(tr("当前标签页不支持移至独立窗口"), 4000);
+    return;
+  }
+  const auto ch = linkageHub() ? linkageHub()->viewChannel(docId) : paleo::workspace::LinkageChannel::A;
+  auto *win = new WorkspaceFloatingWindow(docId, title, content, ch, nullptr);
+  win->setAttribute(Qt::WA_DeleteOnClose, true);
+  connect(win, &WorkspaceFloatingWindow::reattachRequested, this,
+          [this](const QString &id, QWidget *returned, const QString &t) {
+    if (m_workspaceDocuments && returned)
+      m_workspaceDocuments->adoptDocument(id, returned, t, true);
+  });
+  connect(win, &WorkspaceFloatingWindow::channelChanged, this,
+          [this](const QString &id, paleo::workspace::LinkageChannel c) {
+    if (auto *hub = linkageHub())
+      hub->setViewChannel(id, c);
+  });
+  win->show();
 }
 
 void PaleoMainWindow::resetUndoFocus()

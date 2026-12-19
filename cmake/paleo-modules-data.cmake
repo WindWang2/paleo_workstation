@@ -38,6 +38,10 @@ add_library(paleo_domain_obj OBJECT
   src/domain/frameworkdiagnostics.cpp               # 方向28：格架一致性诊断（悬空/空洞/重名/无归属）
   src/domain/seismic/sectionwellprojector.cpp
   src/domain/singlefactordef.cpp                    # m2：单因素定义注册表（自 services 下沉 Pure Core）
+  src/domain/workspace/dataitemref.h
+  src/domain/workspace/viewlayoutnode.h
+  src/domain/workspace/viewlinkageevent.h
+  src/domain/workspace/workspacetypes.cpp
   src/domain/paleoexport.h
   # sgy*.h 已隔离进 paleo_seismic_sbm_facade（INTERFACE），paleo_domain 不再传毒 SBM/SEG-Y。
 )

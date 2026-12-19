@@ -10,6 +10,8 @@ add_library(paleo_services_host_obj OBJECT
   src/services/host/paleohostregistry.cpp
   src/services/host/paleopluginhost.h
   src/services/host/paleopluginhost.cpp
+  src/services/workspace/viewdescriptor.h
+  src/services/workspace/viewdescriptor.cpp
 )
 target_include_directories(paleo_services_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_services_host_obj PUBLIC paleo_domain paleo_services_runtime_obj Qt6::Core)
@@ -19,8 +21,11 @@ add_library(paleo_ui_host INTERFACE)
 add_library(paleo_ui_host_obj OBJECT
   src/ui/host/idatapagehost.h
   src/ui/host/ipaleoshellhost.h
+  src/ui/host/ipaleoview.h
   src/ui/host/shellhookregistry.h
   src/ui/host/shellhookregistry.cpp
+  src/ui/host/viewregistry.h
+  src/ui/host/viewregistry.cpp
 )
 target_include_directories(paleo_ui_host_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 target_link_libraries(paleo_ui_host_obj PUBLIC paleo_services_host paleo_services_capability paleo_services_runtime paleo_domain Qt6::Widgets)
@@ -46,6 +51,18 @@ add_paleo_test(tst_host_contracts
   LIBS paleo_ui_host paleo_services_host paleo_services_capability paleo_services_runtime Qt6::Widgets
   SOURCES tests/services/tst_host_contracts.cpp
   MODULE services
+)
+
+add_paleo_test(tst_dataitemref
+  LIBS paleo_domain paleo_services_host Qt6::Core
+  SOURCES tests/domain/tst_dataitemref.cpp
+  MODULE domain
+)
+
+add_paleo_test(tst_viewregistry
+  LIBS paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
+  SOURCES tests/ui/tst_viewregistry.cpp
+  MODULE ui
 )
 
 paleo_add_feature_plugin(tst_plugin_alpha

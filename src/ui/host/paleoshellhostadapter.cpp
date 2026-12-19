@@ -171,4 +171,8 @@ void *PaleoShellHostAdapter::findUiBridgeRaw(const QString &bridgeId) const {
   return m_window ? m_window->shellHooks()->findUiBridgeRaw(bridgeId) : nullptr;
 }
 
+paleo::workspace::ViewRegistry *PaleoShellHostAdapter::viewRegistry() const {
+  return m_window ? m_window->viewRegistry() : nullptr;
+}
+
 } // namespace paleo::host

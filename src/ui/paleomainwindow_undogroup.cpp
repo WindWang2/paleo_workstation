@@ -6,6 +6,7 @@
 #include "edittools/editingtoolbar.h"
 #include "edittools/undogrouprouter.h"
 #include "host/shellhookregistry.h"
+#include "host/viewregistry.h"
 #include "faults/faultmanagerpanel.h"
 #include "layout/layoutundostack.h"
 #include "layoutdesignershell.h"
@@ -75,6 +76,13 @@ paleo::host::ShellHookRegistry *PaleoMainWindow::shellHooks()
   if (!m_shellHooks)
     m_shellHooks = std::make_unique<paleo::host::ShellHookRegistry>();
   return m_shellHooks.get();
+}
+
+paleo::workspace::ViewRegistry *PaleoMainWindow::viewRegistry()
+{
+  if (!m_viewRegistry)
+    m_viewRegistry = new paleo::workspace::ViewRegistry(this);
+  return m_viewRegistry.data();
 }
 
 void PaleoMainWindow::resetUndoFocus()

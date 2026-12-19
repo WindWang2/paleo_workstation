@@ -25,6 +25,16 @@ std::vector<double> fillAndStandardize(const std::vector<double> &input) {
     for (std::size_t i = 0; i < values.size(); ++i) {
       if (detail::finite(values[i]))
         continue;
+      // #1374：两端空样钉在端点上（与 sequence_features 的 fillByIndex 同口径）——
+      // 否则末有效样之后 valid[segment + 1] 越界读，越界值进稳健缩放与带状 DTW。
+      if (i <= valid.front()) {
+        values[i] = values[valid.front()];
+        continue;
+      }
+      if (i >= valid.back()) {
+        values[i] = values[valid.back()];
+        continue;
+      }
       while (segment + 1 < valid.size() && valid[segment + 1] < i)
         ++segment;
       const std::size_t left = valid[segment];

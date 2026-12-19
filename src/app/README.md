@@ -8,7 +8,7 @@
 
 - 新增 `new *Workflow|Service|Controller|Store` 在 `src/ui` 即红（含带命名空间限定的写法，如 `new seismic::SeismicTaskService`；`composition_root_selftest` 钉住这一形态）；
 - 删除一处后必须同步下调基线（只减不增）；
-- 新功能需要业务对象时，优先在 `AppContext` 创建并经 `setSharedServices` / `attach*` 注入。
+- 新功能需要业务对象时，优先在 `AppContext` 创建并经 `setSharedServices` / `attach*` / `IPaleoAppContext` 注入。
 
 闸门边界（2026-12-10 第二批扩闸）：数 `new` 表达式与 `std::make_unique` / `std::make_shared`；视图自有类豁免须同时满足「定义在 `src/ui`」与「在评审白名单内」（`WellCompositeStore`、`ConstraintDrawController` 等 6 个）；白名单之外的 `src/ui` 新定义业务类照计，仅前置声明在 `src/ui`、定义在别层的仍算；找不到定义的保守计违规。栈构造的临时对象不在闸内（`src/ui` 现有 7 处，同步即用即毁、无生命周期问题，属「视图直接调业务 API」的另一类收敛，另列）。
 

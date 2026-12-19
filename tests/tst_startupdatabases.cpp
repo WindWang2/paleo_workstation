@@ -30,10 +30,12 @@ private:
   std::unique_ptr<PaleoMainWindow> window() {
     auto w = std::make_unique<PaleoMainWindow>(m_ctx->canvasCtl(), m_ctx->projectSvc(),
         m_ctx->layerSvc(), m_ctx->toolSvc(), m_ctx->selection());
-    // #973：剖面落库两库、预览门面与编排工厂按生产装配注入；其余服务保持空。
+    // #973 第二批：剖面编辑落库依赖注入的两库与共享预览门面；#1368 注入连井剖面工厂。
     w->setSharedServices(m_ctx->previewDoc(), nullptr, nullptr, m_ctx->wellSectionStore(),
                          m_ctx->wellSectionFaultStore());
-    w->setWellSectionWorkflowFactory([this](DataCatalog *catalog, QObject *parent) { return m_ctx->createWellSectionWorkflow(catalog, parent); });
+    w->setWellSectionWorkflowFactory([this](DataCatalog *catalog, QObject *parent) {
+      return m_ctx->createWellSectionWorkflow(catalog, parent);
+    });
     w->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(), m_ctx->compositionWf(),
         m_ctx->validationWf(), m_ctx->importSvc(), m_ctx->seismicLink(), m_ctx->processingSvc(),
         m_ctx->store(), m_ctx->editingSvc(), m_ctx->layoutSvc(), m_ctx->taskSvc());

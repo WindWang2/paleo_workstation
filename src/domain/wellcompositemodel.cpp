@@ -44,15 +44,18 @@ float CurveData::valueAtDepth(float d) const
   const float v0 = values.at(i0);
   const float v1 = values.at(i1);
 
-  if (!std::isfinite(v0) || !std::isfinite(v1))
-    // 空档两端都缺值 → NaN（opt-02）：0 是合法物理量（如 NPHI 0），把缺失
-    // 伪造成 0 会污染道头读数/tooltip；与绘制侧值 NaN 断笔口径一致。
-    return std::isfinite(v0) ? v0
-                             : (std::isfinite(v1)
-                                    ? v1
-                                    : std::numeric_limits<float>::quiet_NaN());
-
   const float t = (d - d0) / qMax(1e-5f, (d1 - d0));
+  if (!std::isfinite(v0) || !std::isfinite(v1))
+  {
+    // #1378：单侧空样区间读数未知（NaN）——把另一端实测值当整段读数会让
+    // 道头/悬停在空档显示真实测量值，与绘制侧断笔矛盾。精确命中有效端点
+    // 仍返回该点实测值；两端都缺同样 NaN（opt-02：缺失不伪造 0）。
+    if (t <= 0.0f && std::isfinite(v0))
+      return v0;
+    if (t >= 1.0f && std::isfinite(v1))
+      return v1;
+    return std::numeric_limits<float>::quiet_NaN();
+  }
   return v0 + t * (v1 - v0);
 }
 

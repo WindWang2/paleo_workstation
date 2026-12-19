@@ -18,6 +18,7 @@
 #include "workflow/sectionworkbench.h"
 #include <QtEndian>
 #include "services/projectdata.h"
+#include "domain/documentrelation.h"
 #include "services/areawellchart.h"
 #include "workflow/xmlpreviewsession.h"
 #include <QJsonDocument>
@@ -27,6 +28,60 @@
 class TestAreaModel : public QObject {
   Q_OBJECT
 private slots:
+  void pinnedMappingTopsCrossTypeOccurrencesDoNotFalseConflict() {
+    // #1384：同一层名先 MD 出现（tvd 留 NaN）后 TVD 出现——跨型比较读到 NaN
+    // 被误记冲突整层删除。一致的异型出现应合并保留。
+    QTemporaryDir temp;const auto project=temp.filePath("project"),path=temp.filePath("fixture");
+    QFile file(path);QVERIFY(file.open(QIODevice::WriteOnly));file.write("fixture");file.close();
+    paleo::data::DataService ds;std::string detail;
+    QVERIFY2(ds.createProject(paleo::area_model::directory(project).toStdString(),"cross-type",detail),detail.c_str());
+    paleo::data::ParsedFile parsed;parsed.kind="test";parsed.status="parsed";
+    paleo::data::WellDataset well;well.wellInfo.wellName="CT-1";
+    well.defaultDepthInfo.depthType="MD";well.defaultDepthInfo.depthUnit="m";
+    paleo::data::LogSet logs;logs.logSetName="logs";logs.depthInfo=well.defaultDepthInfo;
+    paleo::data::LogCurve gr;gr.curveName="GR";
+    logs.samplingAxis.depthValues={1000.,1010.};gr.sampleValues={10.,20.};
+    logs.logCurves.push_back(gr);well.wellbore.logSets.push_back(logs);
+    parsed.wells.push_back(well);
+    long long source=0;
+    QVERIFY2(ds.importPreparedFile(path.toStdString(),path.toStdString(),path.toStdString(),
+      QCryptographicHash::hash("fixture",QCryptographicHash::Sha256).toHex().toStdString(),parsed,source,detail),detail.c_str());
+    std::vector<long long> wells;QVERIFY(ds.listSourceWells(source,wells,detail));QCOMPARE(wells.size(),size_t(1));
+    paleo::data::StratigraphicScheme scheme;scheme.id="ct-scheme";scheme.name="CT";
+    for(int i=0;i<3;++i){
+      paleo::data::StratigraphicBoundary boundary;boundary.name=(const char*[]){"Top","Mid","Base"}[i];boundary.order=i;
+      scheme.boundaries.push_back(boundary);
+    }
+    paleo::data::framework::deriveUnits(scheme);
+    // 两段相邻层间共享 Mid：第一段出现记 MD，第二段记 TVD（直井两者同值一致）。
+    QCOMPARE(scheme.intervals.size(),size_t(2));
+    paleo::data::WellIntervalOccurrence mdOcc;mdOcc.wellId=wells.front();
+    mdOcc.interval=scheme.intervals[0].id;mdOcc.top=1000;mdOcc.bottom=1050;
+    mdOcc.depthType="MD";mdOcc.depthUnit="m";
+    paleo::data::WellIntervalOccurrence tvdOcc;tvdOcc.wellId=wells.front();
+    tvdOcc.interval=scheme.intervals[1].id;tvdOcc.top=1050;tvdOcc.bottom=1100;
+    tvdOcc.depthType="TVD";tvdOcc.depthUnit="m";
+    scheme.wellOccurrences={mdOcc,tvdOcc};
+    std::vector<paleo::data::FrameworkIssue> issues;paleo::data::StratigraphicScheme committed;
+    QVERIFY2(ds.commitStratigraphicScheme(scheme,{},committed,issues,detail),detail.c_str());
+    ds.closeProject();
+    QString error;DataCatalog catalog;QVERIFY2(catalog.open(project,&error),qPrintable(error));
+    CatalogEntity entity;entity.id="well-ct-1";entity.entityType="well";entity.name="CT-1";
+    entity.extra.insert("areaModelWellId",wells.front());
+    QVERIFY2(catalog.addEntity(entity,&error),qPrintable(error));
+    paleo::document::InterpretationContext context;
+    context.documentId="ct-doc";context.modelStoreId="area-model";
+    context.schemeId=QString::fromStdString(committed.id);
+    context.schemeRevision=QString::fromStdString(committed.revision.value);
+    ProjectDataFacade facade;facade.setCatalog(&catalog,project);
+    const auto result=facade.pinnedMappingTops(context,{"Top","Mid","Base"},&error);
+    QVERIFY2(error.isEmpty(),qPrintable(error));
+    const auto tops=result.value(entity.id);
+    const auto mid=std::find_if(tops.begin(),tops.end(),[](const auto &t){return t.horizon=="Mid";});
+    QVERIFY2(mid!=tops.end(),"一致的异型出现不得被误删");
+    QCOMPARE(mid->md,1050.0);QCOMPARE(mid->tvd,1050.0);
+    // 同型真冲突仍然删除（口径保护）：另建一井同层两名 MD 不一致——略，见既有冲突路径
+  }
   void matchingWellNamesPreserveModelRenamesAndCatalogOrderAcrossPages() {
     QTemporaryDir temp;
     const auto project = temp.filePath("project");

@@ -266,8 +266,7 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
       }
     }
   }
-  // #1376：契约 Z(i+1)=Z(i)(1+r(i))/(1-r(i))——r(i) 是样 i 与 i+1 间界面的
-  // 反射系数，台阶落在下一样。先写当前样再施加跳变；r(0) 于是正常生效。
+  // #1376：契约 Z(i+1)=Z(i)(1+r(i))/(1-r(i))——先写当前样再施加跳变，r(0) 生效。
   result.impedance.resize(std::size_t(n), kNan);
   double z = seed;
   for (int i = 0; i < n; ++i)

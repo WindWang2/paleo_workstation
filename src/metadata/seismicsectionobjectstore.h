@@ -2,6 +2,7 @@
 #pragma once
 
 #include "../domain/seismic/seismicsectionobject.h"
+#include "../domain/result.h"
 #include <QString>
 
 class PaleoProjectStore;
@@ -16,17 +17,17 @@ public:
   explicit SeismicSectionObjectStore(const QString &metaSqlitePath = QString(),
                                        PaleoProjectStore *projectStore = nullptr);
 
-  bool open(QString *error = nullptr);
+  paleo::VoidResult open();
   void rebind(const QString &metaSqlitePath, PaleoProjectStore *projectStore);
 
   void setReadOnly(bool readOnly) { m_readOnly = readOnly; }
   bool isReadOnly() const { return m_readOnly; }
   QString dbPath() const { return m_dbPath; }
 
-  bool loadAll(paleo::seismicobj::SeismicSectionCollection *out, QString *error = nullptr) const;
-  bool saveSection(const paleo::seismicobj::SeismicSectionObject &section, QString *error = nullptr);
-  bool removeSection(const QString &sectionId, QString *error = nullptr);
-  bool saveAll(const paleo::seismicobj::SeismicSectionCollection &collection, QString *error = nullptr);
+  paleo::Result<paleo::seismicobj::SeismicSectionCollection> loadAll() const;
+  paleo::VoidResult saveSection(const paleo::seismicobj::SeismicSectionObject &section);
+  paleo::VoidResult removeSection(const QString &sectionId);
+  paleo::VoidResult saveAll(const paleo::seismicobj::SeismicSectionCollection &collection);
 
 private:
   QString m_dbPath;

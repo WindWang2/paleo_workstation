@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/seismic/seismicsectionobject.h"
+#include "domain/result.h"
 #include <QObject>
 #include <QString>
 #include <QtNumeric>
@@ -22,7 +23,7 @@ public:
 
   void setStore(::metadata::SeismicSectionObjectStore *store);
   ::metadata::SeismicSectionObjectStore *store() const { return m_store; }
-  bool loadFromStore(QString *error = nullptr);
+  paleo::VoidResult loadFromStore();
   void clear();
 
   const SeismicSectionCollection &collection() const { return m_collection; }
@@ -32,20 +33,20 @@ public:
   const SeismicSectionObject *sectionById(const QString &sectionId) const;
 
   // 剖面对象 CRUD
-  QString createSection(SeismicSectionObject section, QString *error = nullptr);
-  bool updateSection(const SeismicSectionObject &section, QString *error = nullptr);
-  bool deleteSection(const QString &sectionId, QString *error = nullptr);
+  paleo::Result<QString> createSection(SeismicSectionObject section);
+  paleo::VoidResult updateSection(const SeismicSectionObject &section);
+  paleo::VoidResult deleteSection(const QString &sectionId);
   void setActiveSection(const QString &sectionId);
   void activateSectionView(const QString &sectionId);
 
   // 地层属性 CRUD
-  QString upsertStratum(const QString &sectionId, SectionStratumAttribute stratum, QString *error = nullptr);
-  bool removeStratum(const QString &sectionId, const QString &stratumId, QString *error = nullptr);
+  paleo::Result<QString> upsertStratum(const QString &sectionId, SectionStratumAttribute stratum);
+  paleo::VoidResult removeStratum(const QString &sectionId, const QString &stratumId);
 
   // 特殊点位标注 CRUD（自动补齐剖面分数位置 ↔ 平面 XY）
-  QString addMarker(const QString &sectionId, SectionPointMarker marker, QString *error = nullptr);
-  bool updateMarker(const QString &sectionId, const SectionPointMarker &marker, QString *error = nullptr);
-  bool removeMarker(const QString &sectionId, const QString &markerId, QString *error = nullptr);
+  paleo::Result<QString> addMarker(const QString &sectionId, SectionPointMarker marker);
+  paleo::VoidResult updateMarker(const QString &sectionId, const SectionPointMarker &marker);
+  paleo::VoidResult removeMarker(const QString &sectionId, const QString &markerId);
   void selectMarker(const QString &sectionId, const QString &markerId);
   void locateMarker(const QString &sectionId, const QString &markerId);
 
@@ -70,7 +71,7 @@ signals:
                               const QString &markerId);
 
 private:
-  bool persistSection(const SeismicSectionObject &section, QString *error);
+  paleo::VoidResult persistSection(const SeismicSectionObject &section);
   void normalizeMarkerCoordinates(const SeismicSectionObject &section, SectionPointMarker &marker) const;
 
   ::metadata::SeismicSectionObjectStore *m_store = nullptr;

@@ -4,6 +4,9 @@
 // （T22/§3：目录拾取 + 对话框 exec + 视图出口回调）、注入编排器接线。工程打开
 // 后的壳落地（onProjectOpened）留在本体（生命周期域）。自本体移入，逐行保持。
 #include "paleomainwindow.h"
+#include <qgsproject.h>
+#include <qgsvectorlayer.h>
+#include "../qgis/qgiseditingservice.h"
 #include "uienv_internal.h"
 
 #include "datapreview/datapreviewtabs.h" // m_previewTabs->openAsset 需完整类型
@@ -365,4 +368,77 @@ bool PaleoMainWindow::openPath(const QString &path)
     return false;
   }
   return wf->openPath(path);
+}
+
+bool PaleoMainWindow::resolveDirtyLayerEdits(QList<QPointer<QgsVectorLayer>> *discardRollback)
+{
+  if (!m_projectSvc || !m_projectSvc->project())
+    return true;
+  if (isOffscreen() && !m_projectSaveAsk)
+    return true;
+  QList<QPointer<QgsVectorLayer>> dirty;
+  QStringList dirtyNames;
+  const auto layers = m_projectSvc->project()->mapLayers();
+  for (QgsMapLayer *l : layers)
+    if (auto *vl = qobject_cast<QgsVectorLayer *>(l))
+      if (vl->isEditable() && vl->isModified())
+      {
+        dirty << vl;
+        dirtyNames << (vl->name().isEmpty() ? vl->id() : vl->name());
+      }
+  if (dirty.isEmpty())
+    return true;
+  const QString text = tr("以下图层有未保存的编辑：\n%1\n\n继续之前如何处理？")
+                           .arg(dirtyNames.join(QLatin1Char('\n')));
+  const auto choice =
+      m_projectSaveAsk
+          ? m_projectSaveAsk(tr("未保存的编辑"), text)
+          : PaleoNotify::askSaveDiscard(this, PaleoNotify::AskIcon::Warning,
+                                        tr("未保存的编辑"), text, tr("保存"),
+                                        tr("放弃"), tr("取消"));
+  if (choice == PaleoNotify::SaveChoice::Cancel)
+    return false;
+  if (choice == PaleoNotify::SaveChoice::Save)
+  {
+    QStringList saved;
+    for (int i = 0; i < dirty.size(); ++i) {
+      QString err;
+      const auto &target = dirty.at(i);
+      const auto id = target ? target->customProperty("paleoLayerId").toString() : QString();
+      const bool committed = target && commitPendingLayer(target->id(), &err);
+      if (committed) saved << dirtyNames.at(i);
+      if (!committed || needsDraftSaveRetry(id)) {
+        QStringList detail{committed ? statusBar()->currentMessage() : tr("提交失败：%1。%2").arg(dirtyNames.at(i), err)};
+        if (!saved.isEmpty()) detail << tr("已提交：%1").arg(saved.join(QStringLiteral("、")));
+        if (i + 1 < dirty.size()) detail << tr("尚未提交：%1").arg(dirtyNames.mid(i + 1).join(QStringLiteral("、")));
+        PaleoNotify::critical(this, tr("保存编辑失败"), detail.join(QLatin1Char('\n')));
+        return false;
+      }
+    }
+  }
+  else if (discardRollback) // #1389 放弃只登记不回滚——链全通由 maybeSaveProject 落锤
+    *discardRollback = dirty;
+  else // 无登记口的直接调用维持就地回滚旧语义
+    for (QgsVectorLayer *vl : dirty)
+    {
+      if (!vl) continue;
+      if (m_editSvc)
+        m_editSvc->rollbackEdit(vl);
+      else
+        vl->rollBack();
+    }
+  return true;
+}
+
+// #1388/#1389：链全通落锤——图层编辑放弃此刻才回滚（链中取消时几何仍在）。
+void PaleoMainWindow::applyLayerEditDiscards(const QList<QPointer<QgsVectorLayer>> &layers)
+{
+  for (const QPointer<QgsVectorLayer> &vl : layers)
+  {
+    if (!vl) continue;
+    if (m_editSvc)
+      m_editSvc->rollbackEdit(vl);
+    else
+      vl->rollBack();
+  }
 }

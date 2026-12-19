@@ -69049,4 +69049,53 @@ net_gross=0.62</translation></message>
     <message><source>区标</source><translation>区标</translation></message>
     <message><source>更多</source><translation>更多</translation></message>
 </context>
+<context>
+    <name>SeismicSectionS3</name>
+    <message><source>振幅底图</source><translation>振幅底图</translation></message>
+    <message><source>地层交线</source><translation>地层交线</translation></message>
+    <message><source>投影井道</source><translation>投影井道</translation></message>
+    <message><source>地层分层</source><translation>地层分层</translation></message>
+    <message><source>断层棒</source><translation>断层棒</translation></message>
+    <message><source>点位标注 (%1)</source><translation>点位标注 (%1)</translation></message>
+    <message><source>区间标注 (%1)</source><translation>区间标注 (%1)</translation></message>
+    <message><source>相交剖面 (%1)</source><translation>相交剖面 (%1)</translation></message>
+    <message><source>剖面对象</source><translation>剖面对象</translation></message>
+    <message><source>编号</source><translation>编号</translation></message>
+    <message><source>端标</source><translation>端标</translation></message>
+    <message><source>在平面图显示测线</source><translation>在平面图显示测线</translation></message>
+    <message><source>统计</source><translation>统计</translation></message>
+    <message><source>定位测线</source><translation>定位测线</translation></message>
+    <message><source>投影到 3D</source><translation>投影到 3D</translation></message>
+    <message><source>从层位刷新</source><translation>从层位刷新</translation></message>
+    <message><source>地层属性</source><translation>地层属性</translation></message>
+    <message><source>新增</source><translation>新增</translation></message>
+    <message><source>均TWT</source><translation>均TWT</translation></message>
+    <message><source>标注详情</source><translation>标注详情</translation></message>
+    <message><source>在剖面画布点选标注或区间后可在此就地编辑</source><translation>在剖面画布点选标注或区间后可在此就地编辑</translation></message>
+    <message><source>符号</source><translation>符号</translation></message>
+    <message><source>菱形</source><translation>菱形</translation></message>
+    <message><source>三角</source><translation>三角</translation></message>
+    <message><source>星形</source><translation>星形</translation></message>
+    <message><source>靶心</source><translation>靶心</translation></message>
+    <message><source>图钉</source><translation>图钉</translation></message>
+    <message><source>河道砂体</source><translation>河道砂体</translation></message>
+    <message><source>亮点带</source><translation>亮点带</translation></message>
+    <message><source>断块区</source><translation>断块区</translation></message>
+    <message><source>储层目标段</source><translation>储层目标段</translation></message>
+    <message><source>尚未选择剖面对象</source><translation>尚未选择剖面对象</translation></message>
+    <message><source>%1 · %2 · %3 点位 / %4 区间</source><translation>%1 · %2 · %3 点位 / %4 区间</translation></message>
+    <message><source>编辑剖面元信息</source><translation>编辑剖面元信息</translation></message>
+    <message><source>编辑区间</source><translation>编辑区间</translation></message>
+    <message><source>投影到 3D 幕帘</source><translation>投影到 3D 幕帘</translation></message>
+    <message><source>请先载入三维地震体并选择含平面几何的剖面对象</source><translation>请先载入三维地震体并选择含平面几何的剖面对象</translation></message>
+    <message><source>当前地震体缺少有效道头坐标仿射关系，无法投影剖面</source><translation>当前地震体缺少有效道头坐标仿射关系，无法投影剖面</translation></message>
+    <message><source>剖面测线在当前地震体范围内有效点数不足</source><translation>剖面测线在当前地震体范围内有效点数不足</translation></message>
+    <message><source>已将剖面「%1」投影为 3D 幕帘切片</source><translation>已将剖面「%1」投影为 3D 幕帘切片</translation></message>
+    <message><source>当前剖面尚未叠加工程地震层位，无法刷新</source><translation>当前剖面尚未叠加工程地震层位，无法刷新</translation></message>
+    <message><source>已从 %1 条层位刷新地层属性</source><translation>已从 %1 条层位刷新地层属性</translation></message>
+    <message><source>井位标志</source><translation>井位标志</translation></message>
+    <message><source>岩性异常</source><translation>岩性异常</translation></message>
+    <message><source>异常带</source><translation>异常带</translation></message>
+    <message><source>断层断点</source><translation>断层断点</translation></message>
+</context>
 </TS>

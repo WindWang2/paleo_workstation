@@ -294,6 +294,17 @@ public:
     void setShowWellCurves(bool show);
     bool showWellCurves() const { return m_showCurves; }
 
+    void setShowAmplitude(bool show);
+    bool showAmplitude() const { return m_showAmplitude; }
+    void setShowFaults(bool show);
+    bool showFaults() const { return m_showFaults; }
+    void setShowPointMarkers(bool show);
+    bool showPointMarkers() const { return m_showPointMarkers; }
+    void setShowZoneAnnotations(bool show);
+    bool showZoneAnnotations() const { return m_showZoneAnnotations; }
+    void setShowIntersections(bool show);
+    bool showIntersections() const { return m_showIntersections; }
+
     void setBufferDistanceM(double bufferM);
     double bufferDistanceM() const { return m_bufferDistanceM; }
 
@@ -572,6 +583,11 @@ private:
     bool m_showWells = true;
     bool m_showTops = true;
     bool m_showCurves = true;
+    bool m_showAmplitude = true;
+    bool m_showFaults = true;
+    bool m_showPointMarkers = true;
+    bool m_showZoneAnnotations = true;
+    bool m_showIntersections = true;
     double m_bufferDistanceM = 500.0;
 
     // Pan & zoom transform

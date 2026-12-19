@@ -139,7 +139,7 @@ void PaleoMainWindow::syncWorkspaceContextBar()
   QString viewLabel;
   bool showStrat = true;
   LinkageChannel defaultChannel = LinkageChannel::A;
-  if (docId == QLatin1String("seismicSectionDock")) {
+  if (docId == QLatin1String("seismicSectionDock") || docId.startsWith(QLatin1String("seismic_section:"))) {
     viewTypeId = QString::fromLatin1(ViewTypeIds::kSeismicSection);
     viewLabel = tr("地震剖面");
   } else if (docId == QLatin1String("seismic3dDock")) {
@@ -186,7 +186,13 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     showStrat = true;
   }
 
-  const QString activeInstanceId = docId.isEmpty() ? (surface.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + surface) : docId;
+  QString activeInstanceId = docId.isEmpty() ? (surface.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + surface) : docId;
+  if (m_workspaceDocuments) {
+    if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {
+      const QString propId = curWidget->property("paleo.viewInstanceId").toString();
+      if (!propId.isEmpty()) activeInstanceId = propId;
+    }
+  }
   ViewLinkageHub *hub = linkageHub();
   if (hub && !hub->viewsInChannel(LinkageChannel::A).contains(activeInstanceId) &&
       !hub->viewsInChannel(LinkageChannel::B).contains(activeInstanceId) &&
@@ -226,7 +232,16 @@ void PaleoMainWindow::syncWorkspaceContextBar()
       const auto applyChannel = [this](LinkageChannel ch) {
         QString curDoc = m_workspaceDocuments ? m_workspaceDocuments->currentDocumentId() : QString();
         QString curSurf = m_workspaceDocuments ? m_workspaceDocuments->currentSurface() : QString();
-        const QString curId = curDoc.isEmpty() ? (curSurf.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + curSurf) : curDoc;
+        QString curId = curDoc.isEmpty() ? (curSurf.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + curSurf) : curDoc;
+        if (m_workspaceDocuments) {
+          if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {
+            const QString propId = curWidget->property("paleo.viewInstanceId").toString();
+            if (!propId.isEmpty()) curId = propId;
+            if (auto *ipView = dynamic_cast<IPaleoView *>(curWidget)) {
+              ipView->setLinkageChannel(ch);
+            }
+          }
+        }
         if (auto *h = linkageHub())
           h->setViewChannel(curId, ch);
         if (m_workspaceContextBar)
@@ -252,7 +267,7 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
     return;
   }
   auto *tab = new CompositeViewTab(this);
-  tab->loadLayout(preset->rootLayout, [this](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
+  tab->loadLayout(preset->rootLayout, [this, tab](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
     if (viewRegistry()) {
       ViewOpenRequest req;
       req.preferredViewTypeId = leaf.viewTypeId;
@@ -261,18 +276,18 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
         IPaleoView *view = created.value();
         QWidget *vw = view->widget();
         if (vw && !vw->objectName().startsWith(QStringLiteral("viewHostPlaceholder."))) {
+          vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
           if (auto *stack = vw->findChild<QUndoStack *>()) {
             undoRouter()->registerScope(vw, stack);
           }
-          const QString regId = leaf.viewInstanceId;
-          QPointer<ViewLinkageHub> safeHub(linkageHub());
-          if (safeHub) {
-            safeHub->registerView(regId, leaf.linkageChannel,
-                                  ViewCapability::SupportsCursorSync | ViewCapability::SupportsStratigraphicContext, {});
-          }
+          const QString leafId = leaf.viewInstanceId;
+          QPointer<QWidget> safeVw(vw);
+          connect(tab, &CompositeViewTab::paneChannelChanged, vw,
+                  [leafId, view, safeVw](const QString &changedId, LinkageChannel ch) {
+                    if (safeVw && changedId == leafId) view->setLinkageChannel(ch);
+                  });
           const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
-          QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf, safeHub, regId] {
-            if (safeHub) safeHub->unregisterView(regId);
+          QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
             if (!ownsSelf) delete view;
           });
           return vw;
@@ -423,15 +438,9 @@ void PaleoMainWindow::buildWorkspaceInspectorDock()
       });
     }
     const QString tabTitle = view->title().isEmpty() ? tr("地震剖面") : view->title();
-    const QString regId = view->viewInstanceId();
-    QPointer<ViewLinkageHub> safeHub(linkageHub());
-    if (safeHub) {
-      safeHub->registerView(regId, req.linkageChannel,
-                            ViewCapability::SupportsCursorSync | ViewCapability::SupportsStratigraphicContext, {});
-    }
+    vw->setProperty("paleo.viewInstanceId", view->viewInstanceId());
     const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
-    QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf, safeHub, regId] {
-      if (safeHub) safeHub->unregisterView(regId);
+    QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
       if (!ownsSelf) delete view;
     });
     m_workspaceDocuments->adoptDocument(docId, vw, tabTitle, true);

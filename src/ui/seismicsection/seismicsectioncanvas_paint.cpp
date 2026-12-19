@@ -32,7 +32,7 @@ void SeismicSectionCanvas::paintMapSyncCursor(QPainter &p, const QRect &vp) cons
 }
 
 void SeismicSectionCanvas::paintZoneOverlays(QPainter &p, const QRect &vp) const {
-    if (m_zoneOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
+    if (!m_showZoneAnnotations || m_zoneOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
         return;
     const auto &tok = PaleoTheme::tokens();
     const QFontMetrics fm(p.font());
@@ -66,7 +66,7 @@ void SeismicSectionCanvas::paintZoneOverlays(QPainter &p, const QRect &vp) const
 }
 
 void SeismicSectionCanvas::paintIntersectionOverlays(QPainter &p, const QRect &vp) const {
-    if (m_intersectionOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
+    if (!m_showIntersections || m_intersectionOverlays.isEmpty() || !hasData() || m_orientation != SectionOrientation::Vertical)
         return;
     const auto &tok = PaleoTheme::tokens();
     const QFontMetrics fm(p.font());
@@ -104,7 +104,7 @@ void SeismicSectionCanvas::paintZoneDraft(QPainter &p, const QRect &vp) const {
 void SeismicSectionCanvas::paintPointMarkers(QPainter &p, const QRect &vp) const {
     paintZoneOverlays(p, vp);
     paintIntersectionOverlays(p, vp);
-    if (!m_pointMarkerOverlays.isEmpty() && hasData() && m_orientation == SectionOrientation::Vertical) {
+    if (m_showPointMarkers && !m_pointMarkerOverlays.isEmpty() && hasData() && m_orientation == SectionOrientation::Vertical) {
         const auto &tok = PaleoTheme::tokens();
         const QFontMetrics fm(p.font());
         for (const auto &marker : m_pointMarkerOverlays) {
@@ -274,8 +274,8 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
         const double y1 = timeToPixelY(m_t0Ms + (static_cast<double>(m_samples) - 0.5) * m_dtMs);
         const QRectF imgDest(x0, y0, x1 - x0, y1 - y0);
 
-        const bool drawDensity = m_displayMode != SectionDisplayMode::WiggleVA ||
-                                 m_compareEnabled;
+        const bool drawDensity = m_showAmplitude && (m_displayMode != SectionDisplayMode::WiggleVA ||
+                                 m_compareEnabled);
         if (drawDensity) {
             if (m_displayMode == SectionDisplayMode::Mixed)
                 p.setOpacity(0.42); // 混合：密度淡显打底
@@ -484,7 +484,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
     }
     // 断层：实线段（存档的按剖面匹配）+ 草稿虚线
     p.setBrush(Qt::NoBrush);
-    for (const SeismicFaultSegment &seg : m_faultOverlays) {
+    for (const SeismicFaultSegment &seg : m_faultOverlays) { if (!m_showFaults) break;
         if (!m_sectionRef.valid || seg.sectionType != m_sectionRef.type ||
             seg.sectionIndex != m_sectionRef.index)
             continue;
@@ -506,7 +506,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
     }
     // FaultSet 断层棒（goal/fault-interpretation）：剖面身份已在 dock 侧
     // 过滤；选中断层加白色 halo（拾取点白描边同款视觉语言）+ 线宽提亮。
-    for (const FaultStickDisplay &stick : m_faultStickOverlays) {
+    for (const FaultStickDisplay &stick : m_faultStickOverlays) { if (!m_showFaults) break;
         QPolygonF poly;
         for (const auto &pt : stick.points)
             poly.append(QPointF(traceToPixelX(pt.first * std::max(1, m_traces - 1)),
@@ -523,7 +523,7 @@ void SeismicSectionCanvas::paintEvent(QPaintEvent *) {
         p.drawPolyline(poly);
     }
     // 断面交线：#F29900 虚线（DESIGN warning，派生结果待复核），叠在拾取棒之上。
-    if (m_faultSurfaceCut.visible && m_faultSurfaceCut.points.size() >= 2) {
+    if (m_showFaults && m_faultSurfaceCut.visible && m_faultSurfaceCut.points.size() >= 2) {
         QPolygonF cut;
         for (const auto &pt : m_faultSurfaceCut.points)
             cut.append(QPointF(traceToPixelX(pt.first * std::max(1, m_traces - 1)), timeToPixelY(pt.second)));

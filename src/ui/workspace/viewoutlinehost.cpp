@@ -6,6 +6,7 @@
 #include "ui/paleotheme.h"
 
 #include <QLabel>
+#include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
@@ -74,6 +75,28 @@ ViewOutlineHost::ViewOutlineHost(QWidget *layerTreeWidget, QWidget *parent)
   m_outlineTree->setIconSize(PaleoIcons::toolbarSize());
   m_stack->addWidget(m_outlineTree); // index 1
 
+  connect(m_outlineTree, &QTreeWidget::itemChanged, this,
+          [this](QTreeWidgetItem *item, int column) {
+            if (!item || column != 0) return;
+            const QString key = item->data(0, Qt::UserRole + 1).toString();
+            if (!key.isEmpty()) {
+              emit outlineItemCheckedChanged(m_activeViewTypeId, key,
+                                             item->checkState(0) == Qt::Checked);
+            }
+          });
+  connect(m_outlineTree, &QTreeWidget::itemClicked, this,
+          [this](QTreeWidgetItem *item, int column) {
+            if (!item || column != 0) return;
+            const QString key = item->data(0, Qt::UserRole + 1).toString();
+            if (!key.isEmpty()) emit outlineItemClicked(m_activeViewTypeId, key);
+          });
+  connect(m_outlineTree, &QTreeWidget::itemDoubleClicked, this,
+          [this](QTreeWidgetItem *item, int column) {
+            if (!item || column != 0) return;
+            const QString key = item->data(0, Qt::UserRole + 1).toString();
+            if (!key.isEmpty()) emit outlineItemDoubleClicked(m_activeViewTypeId, key);
+          });
+
   layout->addWidget(m_stack, 1);
 
   m_activeViewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
@@ -102,6 +125,27 @@ void ViewOutlineHost::setCustomOutlineWidget(QWidget *widget) {
   m_stack->setCurrentIndex(idx);
 }
 
+void ViewOutlineHost::registerLiveOutline(const QString &viewTypeId,
+                                          LiveOutlinePopulator populator) {
+  const QString key = viewTypeId.trimmed();
+  if (key.isEmpty()) return;
+  if (populator) {
+    m_liveOutlines.insert(key, std::move(populator));
+  } else {
+    m_liveOutlines.remove(key);
+  }
+  if (m_activeViewTypeId == key && key != QLatin1String(ViewTypeIds::kMap2D)) {
+    rebuildOutline(key);
+  }
+}
+
+void ViewOutlineHost::refreshActiveOutline() {
+  if (m_activeViewTypeId.isEmpty() || m_activeViewTypeId == QLatin1String(ViewTypeIds::kMap2D)) {
+    return;
+  }
+  rebuildOutline(m_activeViewTypeId);
+}
+
 void ViewOutlineHost::setActiveView(const QString &viewTypeId, const QString &viewTitle,
                                     bool isCompositePane) {
   const QString effectiveType = viewTypeId.trimmed().isEmpty()
@@ -119,18 +163,27 @@ void ViewOutlineHost::setActiveView(const QString &viewTypeId, const QString &vi
 
   if (effectiveType == QLatin1String(ViewTypeIds::kMap2D)) {
     m_stack->setCurrentIndex(0);
+    emit activeViewChanged(effectiveType, display, isCompositePane);
     return;
   }
 
   rebuildOutline(effectiveType);
   m_stack->setCurrentIndex(1);
+  emit activeViewChanged(effectiveType, display, isCompositePane);
 }
 
 void ViewOutlineHost::rebuildOutline(const QString &viewTypeId) {
   if (!m_outlineTree) {
     return;
   }
+  const QSignalBlocker block(m_outlineTree);
   m_outlineTree->clear();
+
+  if (auto it = m_liveOutlines.constFind(viewTypeId); it != m_liveOutlines.constEnd() && it.value()) {
+    it.value()(m_outlineTree);
+    m_outlineTree->expandAll();
+    return;
+  }
 
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismic3D)) {
     auto *vol = addGroup(m_outlineTree, tr("体数据与切片"), "mIconRasterLayer.svg");

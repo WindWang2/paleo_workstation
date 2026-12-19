@@ -4,7 +4,7 @@
 
 ## 现状与棘轮
 
-历史原因，`src/ui` 仍残留以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结这些残留（当前 13 处；数量以基线文件为准）：
+历史原因，`src/ui` 曾残留以 `new` 表达式构造的业务对象（主要是测试/小环境 fallback 与按需懒建）。`tools/check_composition_root.py` 以 `tools/composition-root-baseline.txt` 冻结回升（当前 0 处；数量以基线文件为准）：
 
 - 新增 `new *Workflow|Service|Controller|Store` 在 `src/ui` 即红（含带命名空间限定的写法，如 `new seismic::SeismicTaskService`；`composition_root_selftest` 钉住这一形态）；
 - 删除一处后必须同步下调基线（只减不增）；
@@ -46,7 +46,9 @@
 
 2026-12-18（#973 shell-preview 批）：`PaleoMainWindow` 删除按 `importSvc` 兜底自建 `PreviewDocService` 的路径，只接受组装根/测试夹具共享实例；缺注入保持空并走消费点既有降级/显式失败。基线 1 → 0 条。
 
-2026-12-18（#973 wellcomposite-wiring 批）：`WellCompositePanel` 删除进程级静态 selection/factory 注入；生产预览面板改由 `DataPreviewTabs` 的窄 configurator 回调按实例接线，未显式注入的对比预览明确保持未接入。进程级 provider 剩余 `WellCompositeDerivedSink` 与主窗 selector 直查留待下一批。
+2026-12-18（#973 wellcomposite-wiring 批）：`WellCompositePanel` 删除进程级静态 selection/factory 注入；生产预览面板改由 `DataPreviewTabs` 的窄 configurator 回调按实例接线，未显式注入的对比预览明确保持未接入。进程级 provider 剩余 `WellCompositeDerivedSink` 留待下一批。
+2026-12-19（#973 selector-wiring 批）：`main.cpp` 不再经 `findChild<SubIntervalSelectorBar>` 直查壳内视图；壳在装配 selector 时持有实例句柄并提供 `refreshSubIntervalProjectResults` 窄出口，分类结果刷新经信号直连该出口。壳内三处层位/工程重载同步改用实例句柄。
+
 
 ## 目标
 

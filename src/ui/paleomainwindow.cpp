@@ -524,8 +524,8 @@ void PaleoMainWindow::refreshMappingHorizons()
                             ? QFileInfo(m_projectSvc->projectPath()).absolutePath() : QString();
   for (auto *bar : findChildren<HorizonChipBar *>())
     bar->reloadHorizons();
-  for (auto *unit : findChildren<SubIntervalSelectorBar *>())
-    unit->reloadFromProject(project, horizonWords);
+  if (m_subIntervalSelectorBar)
+    m_subIntervalSelectorBar->reloadFromProject(project, horizonWords);
   if (m_selection && !m_selection->activeHorizon().isEmpty() &&
       !horizonWords.isEmpty() && !horizonWords.contains(m_selection->activeHorizon()))
   {

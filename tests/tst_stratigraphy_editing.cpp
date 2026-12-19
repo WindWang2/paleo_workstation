@@ -32,6 +32,7 @@
 #include "../src/ui/paleotheme.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/stratigraphyexport.h"
+#include "../src/services/stratigraphyediting.h"
 using namespace paleo::data;
 namespace {
 struct Fixture {
@@ -383,6 +384,30 @@ private slots:
    wf.redo();QCOMPARE(wf.document().links.size(),size_t(1));
    wf.removeLink(id);QVERIFY(wf.document().links.empty());
    wf.undo();QCOMPARE(wf.document().links.size(),size_t(1));
+  }
+  void mergeCycleWithLowerFirstKeepsLinkReview() {
+   // #1383：cycles 向量中下盘排在上盘前时 erase(下盘) 使上盘迭代器失效——
+   // 合并后触及合并旋回的确认链接必须转 review，不能因悬空 id 静默留在 confirmed。
+   InterpretationDocument doc;
+   WellInterpretation w;w.wellId=7;
+   auto mkB=[&](const char* key,double md){InterpretationBoundary b;b.id=key;b.name=key;b.role="cycle";b.md=b.originalMd=md;b.locked=true;w.boundaries.push_back(b);};
+   mkB("T70",110);mkB("internal",125);mkB("T72",140);
+   InterpretationCycle parent;parent.id="parent";parent.segmentId="E12";parent.topBoundaryId="T70";parent.bottomBoundaryId="T72";parent.level=3;parent.direction=1;
+   InterpretationCycle upper;upper.id="upper";upper.segmentId="E12";upper.parentId="parent";upper.topBoundaryId="T70";upper.bottomBoundaryId="internal";upper.level=4;upper.direction=1;
+   InterpretationCycle lower;lower.id="lower";lower.segmentId="E12";lower.parentId="parent";lower.topBoundaryId="internal";lower.bottomBoundaryId="T72";lower.level=4;lower.direction=1;
+   w.cycles.push_back(parent);w.cycles.push_back(lower);w.cycles.push_back(upper);  // 下盘在前：触发悬空的排布
+   doc.wells.push_back(w);
+   InterpretationLink link;link.id="L1";link.status="confirmed";link.source="manual";
+   link.left.wellId=7;link.left.type="cycles";link.left.objectId="upper";
+   link.right.wellId=8;link.right.type="depth";link.right.depth=136.5;
+   doc.links.push_back(link);
+   paleo::stratigraphy_edit::remove(doc,7,"internal");
+   QCOMPARE(doc.wells.front().cycles.size(),size_t(2));
+   const auto merged=std::find_if(doc.wells.front().cycles.begin(),doc.wells.front().cycles.end(),[](const auto& c){return c.level==4;});
+   QVERIFY(merged!=doc.wells.front().cycles.end());
+   QCOMPARE(merged->bottomBoundaryId,std::string("T72"));
+   QCOMPARE(doc.links.front().status,std::string("review"));
+   QCOMPARE(doc.links.front().reviewReason,std::string("cycle merged with neighbor"));
   }
   void sectionPersistentLinksAndInteractiveLinkEdit() {
    Fixture fixture;QString error;QVERIFY2(fixture.create(error),qPrintable(error));

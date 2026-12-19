@@ -80,3 +80,20 @@
 7 个运行期插件（`plugins/paleo_plugin_*.dll`）明细：
 - `paleo_plugin_vdb.dll`（3,940,864 B，完整领域 UI+Workflow 下沉）、`paleo_plugin_onnx.dll`（275,456 B）、`paleo_plugin_seismic.dll`（98,816 B）、`paleo_plugin_data_preview.dll`（50,688 B）、`paleo_plugin_ai_agent.dll`（33,792 B）、`paleo_plugin_mapping.dll`（33,792 B）、`paleo_plugin_stratigraphy.dll`（33,280 B）
 
+## 5. Phase 5 闭环对账（`codex/modular-phase5-packaging`）
+
+| 闭环项 | Phase 4 / 改造前 | Phase 5 实测结果 |
+|---|---:|---:|
+| `#982` `check_error_api.py --strict` | 2 个新增违规文件（+15 点） | **新增文件 0**（退出码 0，残留保持基线 294 文件 / 1,100 点） |
+| `#980` 测试 `LIBS` 含裸 `paleo_ui` | 136 | **0**（739 逻辑测试 / 50 模块） |
+| `#980` 测试 `LIBS` 含 `paleo_core`（含省略默认） | 19 | **0** |
+| 12 个运行期 DLL 合计（`bin/paleo_*.dll`） | 161,123,840 B（153.66 MB） | **156,481,024 B（149.23 MB）** |
+| 7 个功能插件合计（`plugins/paleo_plugin_*.dll`） | 4,466,688 B（4.26 MB） | **3,296,256 B（3.14 MB）** |
+| `plugins/paleo_plugin_vdb.dll` | 3,940,864 B（3.76 MB） | **2,769,920 B（2.64 MB，-29.7%）** |
+| `bin/paleo_domain_workflow.dll` | 19,100,160 B（18.22 MB） | **14,560,256 B（13.89 MB，-23.8%）** |
+| `bin/paleo_domain_services.dll` | 16,512,000 B（15.75 MB） | **13,363,712 B（12.74 MB，-19.1%）** |
+| `#967` Windows 独立便携包离线验证 | — | 仅 `System32` PATH 下 `paleo_selfcheck.exe` 1,345 ms（35 providers）通过、`paleo.exe --check-runtime` `"ok": true`（内部 `--allow-unlicensed` 豁免 SBM/Data_service） |
+
+说明：Phase 5 将 `Paleo::paleo_data_service` / `Paleo::paleo_stratigraphy_service`（含进程级静态连接计数器 `serial{0}` 与锁表）单一收口至 `paleo_runtime.dll`（`paleo_stratigraphy_core` 收口至 `paleo_core_sdk.dll`），并通过 `cmake/generate-merged-exports-def.cmake` 在 MSVC 下完整导出 `/WHOLEARCHIVE` 符号；80 处下游测试与 `paleo` 的重复静态链接已移除，彻底根治跨 DLL `QSqlDatabase` 连接名碰撞导致的 `tst_ui` 崩溃。
+
+

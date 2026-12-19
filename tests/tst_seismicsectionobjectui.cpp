@@ -33,7 +33,7 @@ private slots:
 
     metadata::SeismicSectionObjectStore store(dbPath, nullptr);
     const auto opened = store.open();
-    QVERIFY2(opened, qPrintable(opened.message()));
+    QVERIFY2(opened.hasValue(), qPrintable(opened.message()));
 
     SeismicSectionObjectController ctl;
     ctl.setStore(&store);
@@ -111,9 +111,9 @@ private slots:
     st.lithology = QStringLiteral("砂岩");
     sec.strata.append(st);
 
-    const auto createdSection = ctl.createSection(sec);
-    QVERIFY2(createdSection, qPrintable(createdSection.message()));
-    const QString secId = createdSection.value();
+    const auto secRes = ctl.createSection(sec);
+    QVERIFY2(secRes.hasValue(), qPrintable(secRes.message()));
+    const QString secId = secRes.value();
     QCOMPARE(panel.sectionRowCount(), 1);
     QCOMPARE(panel.stratumRowCount(), 1);
     QCOMPARE(overlay.sectionBandCount(), 1);
@@ -129,8 +129,9 @@ private slots:
     mk.category = QStringLiteral("构造高点");
     mk.traceFrac = 0.6;
     mk.twtMs = 40.0;
-    const auto addedMarker = ctl.addMarker(secId, mk);
-    QVERIFY2(addedMarker, qPrintable(addedMarker.message()));
+    const auto mkRes = ctl.addMarker(secId, mk);
+    QVERIFY2(mkRes.hasValue(), qPrintable(mkRes.message()));
+    const QString mkId = mkRes.value();
     QCOMPARE(panel.markerRowCount(), 1);
     QCOMPARE(secCanvas.pointMarkerOverlays().size(), 1);
     QCOMPARE(overlay.markerItemCount(), 1);

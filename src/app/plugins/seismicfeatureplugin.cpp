@@ -46,14 +46,14 @@ void bindToProject(paleo::host::IPaleoAppContext &app,
   const QString metaPath = qgzPath + QStringLiteral(".project.sqlite");
   host->store.rebind(metaPath, app.projectStore());
   host->store.setReadOnly(app.isProjectReadOnly());
-  const auto opened = host->store.open();
-  if (!opened) {
-    qWarning() << "SeismicFeaturePlugin: seismic section object store open failed" << metaPath << opened.message();
+  if (const auto opened = host->store.open(); !opened) {
+    qWarning() << "SeismicFeaturePlugin: seismic section object store open failed" << metaPath
+               << opened.code() << opened.message();
     return;
   }
-  const auto loaded = host->controller->loadFromStore();
-  if (!loaded) {
-    qWarning() << "SeismicFeaturePlugin: seismic section object load failed" << metaPath << loaded.message();
+  if (const auto loaded = host->controller->loadFromStore(); !loaded) {
+    qWarning() << "SeismicFeaturePlugin: seismic section object load failed" << metaPath
+               << loaded.code() << loaded.message();
   }
 }
 

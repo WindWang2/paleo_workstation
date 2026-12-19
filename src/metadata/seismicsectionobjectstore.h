@@ -1,6 +1,7 @@
 // 层：数据
 #pragma once
 
+#include "../domain/result.h"
 #include "../domain/seismic/seismicsectionobject.h"
 #include "../domain/result.h"
 #include <QString>

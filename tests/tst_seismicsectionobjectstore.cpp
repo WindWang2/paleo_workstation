@@ -18,7 +18,7 @@ private slots:
 
     metadata::SeismicSectionObjectStore store(dbPath, nullptr);
     const auto opened = store.open();
-    QVERIFY2(opened, qPrintable(opened.message()));
+    QVERIFY2(opened.hasValue(), qPrintable(opened.message()));
 
     SeismicSectionObject sec1;
     sec1.id = QStringLiteral("sec-a");
@@ -42,7 +42,7 @@ private slots:
     sec1.markers.append(mk);
 
     const auto saved1 = store.saveSection(sec1);
-    QVERIFY2(saved1, qPrintable(saved1.message()));
+    QVERIFY2(saved1.hasValue(), qPrintable(saved1.message()));
 
     SeismicSectionObject sec2;
     sec2.id = QStringLiteral("sec-b");
@@ -52,14 +52,14 @@ private slots:
     sec2.planar.polyline = {{300.0, 0.0}, {300.0, 800.0}};
     sec2.planar.recomputeMetrics();
     const auto saved2 = store.saveSection(sec2);
-    QVERIFY2(saved2, qPrintable(saved2.message()));
+    QVERIFY2(saved2.hasValue(), qPrintable(saved2.message()));
 
     metadata::SeismicSectionObjectStore reader(dbPath, nullptr);
-    const auto readerOpened = reader.open();
-    QVERIFY2(readerOpened, qPrintable(readerOpened.message()));
-    auto loadedResult = reader.loadAll();
-    QVERIFY2(loadedResult, qPrintable(loadedResult.message()));
-    SeismicSectionCollection loaded = loadedResult.value();
+    const auto readerOpen = reader.open();
+    QVERIFY2(readerOpen.hasValue(), qPrintable(readerOpen.message()));
+    const auto loadedRes = reader.loadAll();
+    QVERIFY2(loadedRes.hasValue(), qPrintable(loadedRes.message()));
+    const auto &loaded = loadedRes.value();
     QCOMPARE(loaded.sections.size(), 2);
     const auto *got = loaded.findById(QStringLiteral("sec-a"));
     QVERIFY(got != nullptr);
@@ -68,12 +68,11 @@ private slots:
     QCOMPARE(got->planar.totalLengthM, 1000.0);
 
     const auto removed = store.removeSection(QStringLiteral("sec-b"));
-    QVERIFY2(removed, qPrintable(removed.message()));
-    loadedResult = reader.loadAll();
-    QVERIFY2(loadedResult, qPrintable(loadedResult.message()));
-    loaded = loadedResult.value();
-    QCOMPARE(loaded.sections.size(), 1);
-    QCOMPARE(loaded.sections.first().id, QStringLiteral("sec-a"));
+    QVERIFY2(removed.hasValue(), qPrintable(removed.message()));
+    const auto loadedRes2 = reader.loadAll();
+    QVERIFY2(loadedRes2.hasValue(), qPrintable(loadedRes2.message()));
+    QCOMPARE(loadedRes2.value().sections.size(), 1);
+    QCOMPARE(loadedRes2.value().sections.first().id, QStringLiteral("sec-a"));
   }
 
   void readOnlyBlocksMutations() {
@@ -83,17 +82,19 @@ private slots:
 
     metadata::SeismicSectionObjectStore store(dbPath, nullptr);
     const auto opened = store.open();
-    QVERIFY2(opened, qPrintable(opened.message()));
+    QVERIFY2(opened.hasValue(), qPrintable(opened.message()));
 
     store.setReadOnly(true);
     SeismicSectionObject sec;
     sec.id = QStringLiteral("sec-ro");
     sec.name = QStringLiteral("ReadOnly");
-    const auto saved = store.saveSection(sec);
-    QVERIFY(!saved);
-    QVERIFY(!saved.message().isEmpty());
-    QCOMPARE(saved.code(), QStringLiteral("seismic_section_object_store_read_only"));
-    QVERIFY(!store.removeSection(QStringLiteral("sec-ro")));
+    const auto saveRes = store.saveSection(sec);
+    QVERIFY(!saveRes.hasValue());
+    QCOMPARE(saveRes.code(), QStringLiteral("seismic.store.read_only"));
+    QVERIFY(!saveRes.message().isEmpty());
+    const auto removeRes = store.removeSection(QStringLiteral("sec-ro"));
+    QVERIFY(!removeRes.hasValue());
+    QCOMPARE(removeRes.code(), QStringLiteral("seismic.store.read_only"));
   }
 };
 

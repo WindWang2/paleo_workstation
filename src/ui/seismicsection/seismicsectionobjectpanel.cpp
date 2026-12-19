@@ -441,35 +441,31 @@ void SeismicSectionObjectPanel::onCreateSection() {
   if (!m_ctl) return;
   SectionPlanarEditDialog dlg({}, this);
   if (dlg.exec() != QDialog::Accepted) return;
-  const auto created = m_ctl->createSection(dlg.result());
-  if (!created)
-    PaleoNotify::warning(this, tr("创建剖面对象失败"), created.message());
+  if (const auto res = m_ctl->createSection(dlg.result()); !res)
+    PaleoNotify::warning(this, tr("创建剖面对象失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onEditSection() {
   if (!m_ctl || !m_ctl->activeSection()) return;
   SectionPlanarEditDialog dlg(*m_ctl->activeSection(), this);
   if (dlg.exec() != QDialog::Accepted) return;
-  const auto updated = m_ctl->updateSection(dlg.result());
-  if (!updated)
-    PaleoNotify::warning(this, tr("更新剖面对象失败"), updated.message());
+  if (const auto res = m_ctl->updateSection(dlg.result()); !res)
+    PaleoNotify::warning(this, tr("更新剖面对象失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onDeleteSection() {
   const QString id = selectedSectionId();
   if (!m_ctl || id.isEmpty()) return;
-  const auto removed = m_ctl->deleteSection(id);
-  if (!removed)
-    PaleoNotify::warning(this, tr("删除剖面对象失败"), removed.message());
+  if (const auto res = m_ctl->deleteSection(id); !res)
+    PaleoNotify::warning(this, tr("删除剖面对象失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onAddStratum() {
   if (!m_ctl || !m_ctl->activeSection()) return;
   SectionStratumEditDialog dlg({}, this);
   if (dlg.exec() != QDialog::Accepted) return;
-  const auto added = m_ctl->upsertStratum(m_ctl->activeSectionId(), dlg.result());
-  if (!added)
-    PaleoNotify::warning(this, tr("新增地层属性失败"), added.message());
+  if (const auto res = m_ctl->upsertStratum(m_ctl->activeSectionId(), dlg.result()); !res)
+    PaleoNotify::warning(this, tr("新增地层属性失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onEditStratum() {
@@ -481,18 +477,16 @@ void SeismicSectionObjectPanel::onEditStratum() {
   if (!existing) return;
   SectionStratumEditDialog dlg(*existing, this);
   if (dlg.exec() != QDialog::Accepted) return;
-  const auto updated = m_ctl->upsertStratum(sec->id, dlg.result());
-  if (!updated)
-    PaleoNotify::warning(this, tr("更新地层属性失败"), updated.message());
+  if (const auto res = m_ctl->upsertStratum(sec->id, dlg.result()); !res)
+    PaleoNotify::warning(this, tr("更新地层属性失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onRemoveStratum() {
   const int row = m_strataTable ? m_strataTable->currentRow() : -1;
   if (!m_ctl || m_ctl->activeSectionId().isEmpty() || row < 0) return;
   const QString stId = m_strataTable->item(row, 0)->data(Qt::UserRole).toString();
-  const auto removed = m_ctl->removeStratum(m_ctl->activeSectionId(), stId);
-  if (!removed)
-    PaleoNotify::warning(this, tr("删除地层属性失败"), removed.message());
+  if (const auto res = m_ctl->removeStratum(m_ctl->activeSectionId(), stId); !res)
+    PaleoNotify::warning(this, tr("删除地层属性失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onAddMarker() {
@@ -502,9 +496,8 @@ void SeismicSectionObjectPanel::onAddMarker() {
   for (const auto &s : sec->strata) strata << s.name;
   SectionPointMarkerEditDialog dlg({}, strata, this);
   if (dlg.exec() != QDialog::Accepted) return;
-  const auto added = m_ctl->addMarker(sec->id, dlg.result());
-  if (!added)
-    PaleoNotify::warning(this, tr("新增点位标注失败"), added.message());
+  if (const auto res = m_ctl->addMarker(sec->id, dlg.result()); !res)
+    PaleoNotify::warning(this, tr("新增点位标注失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onEditMarker() {
@@ -517,17 +510,15 @@ void SeismicSectionObjectPanel::onEditMarker() {
   for (const auto &s : sec->strata) strata << s.name;
   SectionPointMarkerEditDialog dlg(*existing, strata, this);
   if (dlg.exec() != QDialog::Accepted) return;
-  const auto updated = m_ctl->updateMarker(sec->id, dlg.result());
-  if (!updated)
-    PaleoNotify::warning(this, tr("更新点位标注失败"), updated.message());
+  if (const auto res = m_ctl->updateMarker(sec->id, dlg.result()); !res)
+    PaleoNotify::warning(this, tr("更新点位标注失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onRemoveMarker() {
   const QString markerId = selectedMarkerId();
   if (!m_ctl || m_ctl->activeSectionId().isEmpty() || markerId.isEmpty()) return;
-  const auto removed = m_ctl->removeMarker(m_ctl->activeSectionId(), markerId);
-  if (!removed)
-    PaleoNotify::warning(this, tr("删除点位标注失败"), removed.message());
+  if (const auto res = m_ctl->removeMarker(m_ctl->activeSectionId(), markerId); !res)
+    PaleoNotify::warning(this, tr("删除点位标注失败"), res.message());
 }
 
 void SeismicSectionObjectPanel::onLocateMarker() {

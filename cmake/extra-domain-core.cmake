@@ -19,7 +19,7 @@ add_library(paleo_batchjobpanel_obj OBJECT
 target_link_libraries(paleo_batchjobpanel_obj PUBLIC paleo_ui_theme paleo_batchqueue)
 
 add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
-add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel paleo_ui)  # 面板只观察信号
+add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel paleo_batchqueue paleo_services_runtime)  # 面板只观察信号
 
 # ==== merged from cmake/extra-ui-theme.cmake ====
 # C2a-theme：paleo_ui_theme —— 薄拆 DESIGN token 真源（paleotheme + fonts.qrc）。
@@ -469,9 +469,9 @@ target_sources(paleo_ui_shortcuts_obj PRIVATE
 # P4b：whatsThis 清单仍可后续迁入；快捷键总表/帮助面已入 shortcuts 子库
 
 # tst_shortcutregistry（注册/查重/上下文优先级）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-add_paleo_test(tst_shortcuthelp LIBS paleo_ui)           # 目录零冲突+变异/R0 收编/总表/帮助面（offscreen）
+add_paleo_test(tst_shortcuthelp LIBS paleo_ui_common paleo_ui_data paleo_ui_shortcuts)           # 目录零冲突+变异/R0 收编/总表/帮助面（offscreen）
 target_compile_definitions(tst_shortcuthelp PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # 源码闸
-add_paleo_test(tst_shortcuts_shell)                      # 真实主窗：键位行为回归 + F1/Shift+F1 + whatsThis 落点
+add_paleo_test(tst_shortcuts_shell LIBS paleo_app paleo_qgis_map paleo_ui_common paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_shortcuts paleo_ui_wellcomposite)                      # 真实主窗：键位行为回归 + F1/Shift+F1 + whatsThis 落点
 
 # ==== merged from cmake/extra-services-runtime.cmake ====
 # P4b：paleo_services_runtime —— 任务/错误/命令与快捷键治理生产 STATIC 切分。
@@ -676,9 +676,9 @@ target_link_libraries(paleo_services INTERFACE paleo_services_capability)
 # ==== merged from cmake/extra-unit-analysis.cmake ====
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/unitraster.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
-add_paleo_test(tst_analysisunitcontext LIBS paleo_services Paleo::paleo_data_service)
+add_paleo_test(tst_analysisunitcontext LIBS paleo_services)
 # paleo_ui_link_reason: 依赖 PaleoMainWindow / mappingworkbench / layertreepanel 壳侧粘合
-add_paleo_test(tst_mockseismicunit LIBS paleo_ui paleo_workflow Paleo::paleo_data_service)
+add_paleo_test(tst_mockseismicunit LIBS paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_services_seismic paleo_services_stratigraphy paleo_store paleo_ui_mapping paleo_ui_seismic paleo_ui_shell paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic paleo_workflow)
 add_paleo_test(tst_seismicclusterpatches LIBS paleo_qgis)
 
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/clusterassignmentgrid.cpp)
@@ -897,7 +897,7 @@ target_compile_definitions(tst_upscale PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_propworkflow LIBS paleo_workflow)
 # paleo_ui_link_reason: 主测 propertymodelpanel；虽用 seismic3d 视口，面板仍在裸 paleo_ui
-add_paleo_test(tst_propmodelpanel LIBS paleo_ui)
+add_paleo_test(tst_propmodelpanel LIBS paleo_ui_mapping paleo_ui_seismic)
 add_paleo_test(tst_propmodelperf LIBS paleo_workflow)
 target_compile_definitions(tst_propmodelperf PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -906,9 +906,9 @@ target_compile_definitions(tst_propmodelperf PRIVATE
 # cmake/extra-shell-lifecycle.cmake — issue 批次：工程生命周期 × 组装根接线
 # （#275 UIS-07 / #282 UIS-09 / #236 工程切换残留批）壳级回归。
 # 伞式（app 面全栈）：AppContext + PaleoMainWindow + attachWorkflows 真实壳驱动。
-add_paleo_test(tst_shell_projectlifecycle)
+add_paleo_test(tst_shell_projectlifecycle LIBS paleo_app paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_common paleo_ui_data paleo_ui_mapping paleo_ui_notify paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_workflow_aichat paleo_workflow_capability paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic)
 # review M1：drainTasks 超时后 ~AppContext 不得在仍运行的 worker 脚下析构服务。
-add_paleo_test(tst_appcontext_drain)
+add_paleo_test(tst_appcontext_drain LIBS paleo_app paleo_services_runtime paleo_workflow_ops)
 
 # ==== merged from cmake/extra-ux.cmake ====
 # wave/ux-polish — UX 方向新源文件/测试/翻译挂点（CMakeLists 模块表禁改，见
@@ -993,7 +993,7 @@ endif()
 
 # tst_dockmanager 已并入 paleo-tests.cmake 的 #980 第四十八批 runner。
 # tst_workspacedocuments 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
-add_paleo_test(tst_shell_chrome)   # goal7/ui-shell：真实主窗 dock 策略在保存/恢复/重置布局后保持（伞式，同 tst_ui 模式）
+add_paleo_test(tst_shell_chrome LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell)   # goal7/ui-shell：真实主窗 dock 策略在保存/恢复/重置布局后保持（伞式，同 tst_ui 模式）
 
 # ---- l10n 门禁与变异自检（Milestone 5 / R5）----
 if(NOT Python3_EXECUTABLE)

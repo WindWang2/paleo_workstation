@@ -49,6 +49,7 @@ struct SyntheticTraceDiagnostics
   std::int64_t mergedDepthCount = 0;
   std::int64_t totalIntervals = 0;
   std::int64_t skippedSmallDenom = 0;
+  std::int64_t skippedInvalidImpedance = 0;
   std::int64_t skippedSmallReflectivity = 0;
   std::int64_t skippedInvalidTwt = 0;
   std::int64_t retainedInterfaces = 0;

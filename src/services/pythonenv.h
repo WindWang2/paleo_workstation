@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -10,7 +11,7 @@ class QTimer;
 // services/pythonenv.h — 内嵌 Python/venv 环境管理：MAMCL 等外部 Python 工具
 // 的运行底座。只管「找解释器 / 建 venv / 装依赖 / 解 zip」四类原子操作，
 // 全部异步（QProcess），编排状态机在 workflow 层（mamcltool）。
-class PythonEnvService : public QObject
+class PALEO_RUNTIME_EXPORT PythonEnvService : public QObject
 {
   Q_OBJECT
   public:

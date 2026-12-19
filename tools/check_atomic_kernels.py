@@ -39,8 +39,8 @@ def main() -> int:
                 print(f"{path}: banned token {token}")
                 failed = True
     cmake = (ROOT / "cmake/paleo-modules-data.cmake").read_text(encoding="utf-8")
-    start = cmake.find("add_library(paleo_algorithms STATIC")
-    end = cmake.find("target_link_libraries(paleo_algorithms", start)
+    start = cmake.find("add_library(paleo_algorithms_obj OBJECT")
+    end = cmake.find("target_link_libraries(paleo_algorithms_obj", start)
     link = cmake[end:cmake.find("\n", end)]
     for token in ("paleo_ui", "paleo_store", "paleo_workflow"):
         if token in link:

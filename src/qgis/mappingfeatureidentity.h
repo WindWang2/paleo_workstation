@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QString>
 #include <QStringList>
 #include <QObject>
@@ -33,7 +34,7 @@ bool setParents(QgsVectorLayer *layer, QgsFeatureId fid,
 
 // Working-copy observer: all identity writes join the native edit command.
 // Undo/redo replays that command without producing new audit or identities.
-class Observer : public QObject {
+class PALEO_DATA_GIS_EXPORT Observer : public QObject {
   Q_OBJECT
 public:
   static Observer *attach(QgsVectorLayer *layer, QString *error = nullptr);

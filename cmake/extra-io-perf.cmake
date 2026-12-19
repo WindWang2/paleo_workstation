@@ -13,13 +13,13 @@
 
 if(PALEO_ZSTD_TARGET)
   message(STATUS "io-perf: zstd cache compression (${PALEO_ZSTD_TARGET})")
-  target_compile_definitions(paleo_io PUBLIC PALEO_HAVE_ZSTD)
-  target_link_libraries(paleo_io PRIVATE ${PALEO_ZSTD_TARGET})
+  target_compile_definitions(paleo_io_obj PUBLIC PALEO_HAVE_ZSTD)
+  target_link_libraries(paleo_io_obj PRIVATE ${PALEO_ZSTD_TARGET})
 else()
   message(STATUS "io-perf: zstd not found — caches fall back to uncompressed payload")
 endif()
 
-target_sources(paleo_io PRIVATE
+target_sources(paleo_io_obj PRIVATE
   src/io/cachecore.h
   src/io/cachecore.cpp
   src/io/cachebudget.h
@@ -47,14 +47,14 @@ target_sources(paleo_io PRIVATE
   src/io/benchreport.cpp
 )
 
-target_sources(paleo_io_parse PRIVATE
+target_sources(paleo_io_parse_obj PRIVATE
   src/io/encodingdetect.h
   src/io/encodingdetect.cpp
   src/io/streaming.h      # #1027 批3：流式行/GeoJSON 增量扫描（字节读基础设施）
   src/io/streaming.cpp
 )
 
-target_sources(paleo_store PRIVATE
+target_sources(paleo_store_obj PRIVATE
   src/catalog/catalogindex.h
   src/catalog/catalogindex.cpp
 )
@@ -100,7 +100,7 @@ add_paleo_test_batch(tst_cache_io_batch
 # 夹具或 compile definitions，不进本批。
 add_paleo_test_batch(tst_io_parse_format_batch
   MODULE io_parse
-  LIBS paleo_io_parse Qt6::Core
+  LIBS paleo_io_parse Qt6::Core ZLIB::ZLIB
   TESTS
     tst_import_geoaffine
     tst_io_parse_coverage

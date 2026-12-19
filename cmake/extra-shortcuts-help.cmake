@@ -5,22 +5,23 @@
 # bindShortcut 被 paleo_ui_seismic 的 seismicsectiondock_setup.cpp 引用。
 # 目录仍挂 paleo_ui 时，只链子库的 tst_seismic_3d 在 MSVC 上 LNK2019。
 # 提到公共 STATIC，供 paleo_ui / paleo_ui_seismic 共用；目录不挪。
-add_library(paleo_ui_shortcuts STATIC)
-target_sources(paleo_ui_shortcuts PRIVATE
+add_library(paleo_ui_shortcuts INTERFACE)
+add_library(paleo_ui_shortcuts_obj OBJECT)
+target_sources(paleo_ui_shortcuts_obj PRIVATE
   src/ui/shortcuts/shortcutcatalog.cpp    # 全仓键位唯一真源 + QShortcut/QAction 绑定入口
   src/ui/shortcuts/shortcutcatalog.h
 )
-target_include_directories(paleo_ui_shortcuts PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_shortcuts
+target_include_directories(paleo_ui_shortcuts_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_shortcuts_obj
   PUBLIC
-    paleo_ui_theme
+    paleo_ui_theme_obj
     paleo_services_runtime
     Qt6::Widgets
 )
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shortcuts)
 target_link_libraries(paleo_ui_seismic PUBLIC paleo_ui_shortcuts)
 
-target_sources(paleo_ui_shortcuts PRIVATE
+target_sources(paleo_ui_shortcuts_obj PRIVATE
   src/ui/shortcuts/shortcutsheetdialog.cpp # F1 快捷键总表（分组/搜索/复制单条）
   src/ui/help/helpsurface.cpp             # 帮助菜单：总表 / 这是什么？ / 关于
 )

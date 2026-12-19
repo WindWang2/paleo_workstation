@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 // facies-ux 4：工作副本（draft.*）属性修订随时自动保存。
 //
 // 规则：
@@ -18,7 +19,7 @@
 
 class QgsVectorLayer;
 
-class DraftAutosave : public QObject {
+class PALEO_DATA_GIS_EXPORT DraftAutosave : public QObject {
   Q_OBJECT
 public:
   // 幂等：同一图层只挂一个（作为图层子对象，随图层销毁）。

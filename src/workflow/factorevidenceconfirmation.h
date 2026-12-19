@@ -7,7 +7,7 @@
 #include "domain/stratigraphicunit.h"
 
 class DataCatalog;
-class CatalogVersion;
+struct CatalogVersion;
 
 // workflow/ — 单因素/约束插值成果的「证据确认」收口（P3/W6、W7）。
 //

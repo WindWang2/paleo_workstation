@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -21,7 +22,7 @@ class PaleoTaskService;
 // writes are sequenced by PaleoProjectStore (gpkg commit -> .qgz backup -> atomic .qgz write).
 // Lazy loading: the project file persists the DECLARED layer set (manifest), not just
 // instantiated layers — uninstantiated layers serialize as placeholder references (§37).
-class QgisProjectService : public QObject
+class PALEO_DATA_GIS_EXPORT QgisProjectService : public QObject
 {
   Q_OBJECT
   public:

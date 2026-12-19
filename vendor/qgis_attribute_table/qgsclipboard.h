@@ -18,7 +18,7 @@
 #ifndef QGSCLIPBOARD_H
 #define QGSCLIPBOARD_H
 
-
+#include "domain/paleoexport.h"
 #include "qgscoordinatereferencesystem.h"
 #include "qgsfeature.h"
 #include "qgsfields.h"
@@ -47,7 +47,7 @@ class QgsMessageBar;
  * As this class matures it should also be able to accept CSV representations
  * of features in and out of the system clipboard (QClipboard).
 */
-class QgsClipboard : public QObject
+class PALEO_DATA_GIS_EXPORT QgsClipboard : public QObject
 {
     Q_OBJECT
   public:

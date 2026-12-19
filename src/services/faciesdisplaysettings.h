@@ -1,9 +1,10 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include "../domain/facieshierarchy.h"
 #include <QObject>
 
-class FaciesDisplaySettings : public QObject {
+class PALEO_RUNTIME_EXPORT FaciesDisplaySettings : public QObject {
   Q_OBJECT
 public:
   static FaciesDisplaySettings &instance();

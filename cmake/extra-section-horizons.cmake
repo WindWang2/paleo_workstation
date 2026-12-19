@@ -1,4 +1,4 @@
-target_sources(paleo_domain PRIVATE src/domain/wellsection_horizons.cpp)
+target_sources(paleo_domain_obj PRIVATE src/domain/wellsection_horizons.cpp)
 # P4c：well 源已迁 paleo_services_well
 # C2a：seismicsection_horizons/welltracks → paleo_ui_seismic
 # E8-1：wellsection_horizons → paleo_ui_wellsection（cmake/extra-ui-wellsection.cmake）

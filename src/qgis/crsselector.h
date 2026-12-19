@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QPointer>
@@ -15,7 +16,7 @@ QString crsDefinition(const QgsCoordinateReferenceSystem &crs);
 
 class QWidget;
 
-class PaleoCrsSelector : public QObject
+class PALEO_DATA_GIS_EXPORT PaleoCrsSelector : public QObject
 {
   Q_OBJECT
 public:

@@ -91,6 +91,7 @@ QString OfficePreviewSession::editorRoot()
   if (!override.isEmpty()) return valid(override);
   const QDir app(QCoreApplication::applicationDirPath());
   for (const QString &candidate : {app.filePath(QStringLiteral("office-editor")),
+                                  app.filePath(QStringLiteral("../office-editor")),
                                   app.filePath(QStringLiteral("../vendor/ranuts-document")),
                                   app.filePath(QStringLiteral("../libexec/office-editor"))})
   {

@@ -1,6 +1,8 @@
 // 层：数据
 #pragma once
 
+#include "domain/paleoexport.h"
+
 #include <QHash>
 #include <QMap>
 #include <QString>
@@ -10,7 +12,7 @@
 namespace paleo::host {
 
 // Shared service locator and lifecycle-hook table used by IPaleoAppContext adapters and tests.
-class PaleoHostRegistry {
+class PALEO_RUNTIME_EXPORT PaleoHostRegistry {
 public:
   bool registerService(const QString &serviceId, void *servicePtr);
   void unregisterService(const QString &serviceId);

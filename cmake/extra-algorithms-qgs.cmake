@@ -2,9 +2,10 @@
 # 纯数值核留 paleo_algorithms。QGIS 头经 paleo_deps→paleo_qgis_core_deps 提供，
 # 不链 paleo_qgis STATIC，避免 paleo_algorithms_qgs ⇄ paleo_qgis ⇄ paleo_services 环。
 
-add_library(paleo_algorithms_qgs STATIC)
+add_library(paleo_algorithms_qgs INTERFACE)
+add_library(paleo_algorithms_qgs_obj OBJECT)
 
-target_sources(paleo_algorithms_qgs PRIVATE
+target_sources(paleo_algorithms_qgs_obj PRIVATE
   src/algorithms/constraintbarriers.cpp
   src/algorithms/distancetransform.cpp
   src/algorithms/faciespolygonize.cpp
@@ -18,7 +19,7 @@ target_sources(paleo_algorithms_qgs PRIVATE
   src/algorithms/welldist.cpp
 )
 
-target_sources(paleo_algorithms_qgs PRIVATE
+target_sources(paleo_algorithms_qgs_obj PRIVATE
   src/algorithms/constraintbarriers.h
   src/algorithms/paleoalgorithms.h
   src/algorithms/welldistance_internal.h
@@ -26,9 +27,9 @@ target_sources(paleo_algorithms_qgs PRIVATE
   src/algorithms/singlefactor/singlefactor_internal.h
 )
 
-target_include_directories(paleo_algorithms_qgs PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_algorithms_qgs_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
-target_link_libraries(paleo_algorithms_qgs
+target_link_libraries(paleo_algorithms_qgs_obj
   PUBLIC
     paleo_algorithms
     paleo_domain

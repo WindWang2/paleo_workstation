@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QPointer>
@@ -9,7 +10,7 @@ class QgsMapCanvas;
 class QgsMapTool;
 class PaleoNativeCoordinateMapTool;
 
-class PaleoCoordinateMapTool : public QObject
+class PALEO_DATA_GIS_EXPORT PaleoCoordinateMapTool : public QObject
 {
   Q_OBJECT
 public:

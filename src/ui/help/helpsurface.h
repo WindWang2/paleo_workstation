@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -23,7 +24,7 @@ namespace paleo::help
 // 只立骨架：完整用户手册属另一方向（ledger 记轻决策）。三个动作挂在宿主
 // 窗口上（addAction），菜单不展开时快捷键同样生效；键序取自中央注册表。
 // 总表与关于框都是非模态单例（offscreen 测试不被 exec 阻塞）。
-class HelpSurface : public QObject
+class PALEO_UI_KIT_EXPORT HelpSurface : public QObject
 {
   Q_OBJECT
 public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -20,7 +21,7 @@ class ToastCard;
 //                     仅 firstInWindow 时弹——即同去重键 60s 单弹。
 // 通知卡预建池（kMaxCards 张）循环复用：通知路径不再 new 控件；第
 // kMaxCards+1 张到来时提前收起最旧一张。同键卡在场 → 只刷新「×N」并重置计时。
-class NotificationCenter : public QObject
+class PALEO_UI_KIT_EXPORT NotificationCenter : public QObject
 {
     Q_OBJECT
 public:

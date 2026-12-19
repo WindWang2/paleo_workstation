@@ -1,0 +1,155 @@
+# Phase 3 Core Runtime SHARED DLL assembly (after extra-*.cmake register all *_obj sources).
+# Partitions the 27 core object libraries into 4 acyclic shared runtime DLLs:
+#   bin/paleo_core_sdk -> bin/paleo_runtime -> bin/paleo_data_gis
+#                                           -> bin/paleo_ui_kit
+
+paleo_add_core_shared(paleo_core_sdk
+  EXPORT_DEFINE PALEO_CORE_SDK_EXPORTS
+  OBJECT_LIBS
+    paleo_domain_obj
+    paleo_algorithms_obj
+    paleo_io_parse_obj
+  SOURCES
+    resources/geology.qrc
+  LINK_PUBLIC
+    paleo_deps
+    paleo_qt_core
+    paleo_glm
+    Paleo::paleo_stratigraphy_core
+  LINK_PRIVATE
+    ZLIB::ZLIB
+)
+target_link_libraries(paleo_domain INTERFACE paleo_core_sdk)
+target_link_libraries(paleo_algorithms INTERFACE paleo_core_sdk)
+target_link_libraries(paleo_io_parse INTERFACE paleo_core_sdk)
+
+set(_paleo_runtime_private_libs "")
+if(PALEO_ZSTD_TARGET)
+  list(APPEND _paleo_runtime_private_libs ${PALEO_ZSTD_TARGET})
+endif()
+if(WIN32)
+  list(APPEND _paleo_runtime_private_libs advapi32 ole32)
+endif()
+
+paleo_add_core_shared(paleo_runtime
+  EXPORT_DEFINE PALEO_RUNTIME_EXPORTS
+  OBJECT_LIBS
+    paleo_store_obj
+    paleo_io_obj
+    paleo_algorithms_qgs_obj
+    paleo_services_runtime_obj
+    paleo_services_host_obj
+    paleo_services_hostcontext_obj
+    paleo_services_artifactreader_obj
+    paleo_services_toolresults_obj
+    paleo_services_fusion_obj
+    paleo_services_pythonruntime_obj
+    paleo_services_pythonanalysis_obj
+    paleo_services_core_obj
+    paleo_services_capability_obj
+    paleo_services_query_obj
+  LINK_PUBLIC
+    paleo_core_sdk
+    paleo_deps
+    paleo_seismic_sbm_facade
+    Paleo::paleo_data_service
+    Paleo::paleo_stratigraphy_service
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Network
+    Qt6::Sql
+  LINK_PRIVATE
+    ${_paleo_runtime_private_libs}
+)
+if(PALEO_ZSTD_TARGET)
+  target_compile_definitions(paleo_runtime PUBLIC PALEO_HAVE_ZSTD)
+endif()
+if(DEFINED _paleo_fusion_include_root)
+  target_include_directories(paleo_runtime PUBLIC "${_paleo_fusion_include_root}")
+endif()
+target_link_libraries(paleo_store INTERFACE paleo_runtime)
+target_link_libraries(paleo_io INTERFACE paleo_runtime)
+target_link_libraries(paleo_algorithms_qgs INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_runtime INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_host INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_hostcontext INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_artifactreader INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_toolresults INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_fusion INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_pythonruntime INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_pythonanalysis INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_core INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_capability INTERFACE paleo_runtime)
+target_link_libraries(paleo_services_query INTERFACE paleo_runtime)
+
+set(_paleo_data_gis_private_libs "")
+if(WIN32)
+  list(APPEND _paleo_data_gis_private_libs psapi)
+endif()
+
+paleo_add_core_shared(paleo_data_gis
+  EXPORT_DEFINE PALEO_DATA_GIS_EXPORTS
+  OBJECT_LIBS
+    paleo_qgis_map_obj
+    paleo_qgis_edit_obj
+    paleo_qgis_layout_obj
+    paleo_qgis_attribute_table_obj
+  LINK_PUBLIC
+    paleo_core_sdk
+    paleo_runtime
+    paleo_deps
+    paleo_ui_deps
+    Paleo::paleo_data_service
+    Qt6::Core
+    Qt6::Core5Compat
+  LINK_PRIVATE
+    ${_paleo_data_gis_private_libs}
+)
+target_include_directories(paleo_data_gis PUBLIC
+  ${CMAKE_SOURCE_DIR}/vendor/qgis_attribute_table
+  ${CMAKE_SOURCE_DIR}/src/qgis)
+target_link_libraries(paleo_qgis_map INTERFACE paleo_data_gis)
+target_link_libraries(paleo_qgis_edit INTERFACE paleo_data_gis)
+target_link_libraries(paleo_qgis_layout INTERFACE paleo_data_gis)
+target_link_libraries(paleo_qgis_attribute_table INTERFACE paleo_data_gis)
+
+paleo_add_core_shared(paleo_ui_kit
+  EXPORT_DEFINE PALEO_UI_KIT_EXPORTS
+  OBJECT_LIBS
+    paleo_ui_theme_obj
+    paleo_ui_icons_obj
+    paleo_ui_notify_obj
+    paleo_ui_patterns_obj
+    paleo_ui_shortcuts_obj
+    paleo_ui_host_obj
+  SOURCES
+    resources/paleo_fonts.qrc
+  LINK_PUBLIC
+    paleo_core_sdk
+    paleo_runtime
+    paleo_qgis_iface
+    Qt6::Widgets
+    Qt6::Svg
+)
+target_link_libraries(paleo_ui_theme INTERFACE paleo_ui_kit)
+target_link_libraries(paleo_ui_icons INTERFACE paleo_ui_kit)
+target_link_libraries(paleo_ui_notify INTERFACE paleo_ui_kit)
+target_link_libraries(paleo_ui_patterns INTERFACE paleo_ui_kit)
+target_link_libraries(paleo_ui_shortcuts INTERFACE paleo_ui_kit)
+target_link_libraries(paleo_ui_host INTERFACE paleo_ui_kit)
+
+set_target_properties(paleo PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${PALEO_RUNTIME_BIN_DIR}")
+if(NOT WIN32)
+  set(_paleo_core_install_rpath
+    "$ORIGIN"
+    "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}"
+    "$ORIGIN/../lib")
+  list(REMOVE_DUPLICATES _paleo_core_install_rpath)
+  set_target_properties(paleo_core_sdk paleo_runtime paleo_data_gis paleo_ui_kit PROPERTIES
+    INSTALL_RPATH "${_paleo_core_install_rpath}"
+    INSTALL_RPATH_USE_LINK_PATH FALSE)
+endif()
+install(TARGETS paleo_core_sdk paleo_runtime paleo_data_gis paleo_ui_kit
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})

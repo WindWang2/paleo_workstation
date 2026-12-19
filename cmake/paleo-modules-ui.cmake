@@ -220,6 +220,9 @@ target_include_directories(paleo_core INTERFACE ${CMAKE_SOURCE_DIR}/src ${GDAL_I
 if(PALEO_UNITY_BUILD)
   foreach(_t paleo_domain paleo_algorithms paleo_store paleo_qgis paleo_io
              paleo_services paleo_linkage paleo_workflow paleo_ui paleo_app)
-    set_target_properties(${_t} PROPERTIES UNITY_BUILD TRUE UNITY_BUILD_BATCH_SIZE 8)
+    get_target_property(_t_type ${_t} TYPE)
+    if(NOT _t_type STREQUAL "INTERFACE_LIBRARY")
+      set_target_properties(${_t} PROPERTIES UNITY_BUILD TRUE UNITY_BUILD_BATCH_SIZE 8)
+    endif()
   endforeach()
 endif()

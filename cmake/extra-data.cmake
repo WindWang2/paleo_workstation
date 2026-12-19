@@ -6,11 +6,11 @@ add_paleo_test(tst_ingestplan LIBS paleo_qgis)
 target_compile_definitions(tst_ingestplan PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
-target_sources(paleo_io PRIVATE src/io/originalpackage.cpp src/io/checkshotexchange.cpp)
+target_sources(paleo_io_obj PRIVATE src/io/originalpackage.cpp src/io/checkshotexchange.cpp)
 # #1027 批3：层位格点交换 CSV 是纯格式字节读写（SHA 校验自包含），编入 paleo_io_parse。
-target_sources(paleo_io_parse PRIVATE src/io/horizongridexchange.cpp)
+target_sources(paleo_io_parse_obj PRIVATE src/io/horizongridexchange.cpp)
 # #1027 批4：剖面分层交换 CSV 只依赖纯 WellTable 记录类型，编入 paleo_io_parse。
-target_sources(paleo_io_parse PRIVATE src/io/sectiontopscsv.h src/io/sectiontopscsv.cpp)
+target_sources(paleo_io_parse_obj PRIVATE src/io/sectiontopscsv.h src/io/sectiontopscsv.cpp)
 add_paleo_test(tst_originalpackage LIBS paleo_services paleo_io Paleo::paleo_data_service)
 target_compile_definitions(tst_originalpackage PRIVATE PALEO_ORIGINAL_FIXTURES="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_horizonexchange LIBS paleo_services paleo_io)

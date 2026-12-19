@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QHash>
@@ -15,7 +16,7 @@ class LayerEditRollback;
 // Manifest declares the full set; only the ACTIVE horizon's layers are materialized.
 // Cross-horizon consumers (validation) call instantiate(horizon)/release(horizon)
 // explicitly; layers instantiated on demand are released after use.
-class QgisLayerService : public QObject
+class PALEO_DATA_GIS_EXPORT QgisLayerService : public QObject
 {
     Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QPointer>
 #include <QTimer>
 #include <QWidget>
@@ -15,7 +16,7 @@ class QTableWidget;
 // 的「错误历史」dock。过滤 = 级别下拉 + 文本（title/text/source 子串）；
 // 复制 = 选中行（无选中则全部可见行）TSV 进剪贴板；清空 = ErrorHub::clear()。
 // 刷新合并：errorRaised 风暴下只置脏 + 单发 150ms 定时器，隐藏时不重建表。
-class ErrorHistoryPanel : public QWidget
+class PALEO_UI_KIT_EXPORT ErrorHistoryPanel : public QWidget
 {
     Q_OBJECT
 public:

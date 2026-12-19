@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -20,7 +21,7 @@ class QgisEditingService;
 
 // The original QGIS attribute dialog's application entry points, supplied by
 // the embedded canvas and the project's edit service instead of QgisApp.
-class PaleoAttributeTableHost : public QObject
+class PALEO_DATA_GIS_EXPORT PaleoAttributeTableHost : public QObject
 {
   Q_OBJECT
 public:

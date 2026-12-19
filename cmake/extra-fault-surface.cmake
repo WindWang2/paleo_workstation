@@ -2,7 +2,7 @@
 # 源文件与测试集中在此。根 CMakeLists 的模块源列表不改；清单只加本文件。
 # faultsurface 是既有 algorithms 模块下的子目录，不走 scripts/new_module.sh。
 
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/faultsurface/faultsurface.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 target_link_libraries(paleo_workflow INTERFACE paleo_algorithms)

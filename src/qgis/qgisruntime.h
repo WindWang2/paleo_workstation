@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -64,13 +65,13 @@ class QgisRuntime
     // if already initialized.
     // Called after QApplication exists, before provider initialization; no UI
     // dependency here. The application may present startup progress in the hook.
-    static bool initialize(const QString &prefixPath = QString(),
-                           const std::function<void()> &applicationCreated = {});
-    static void shutdown();
-    static bool isInitialized();
-    static int providerCount();          // -1 if not initialized
-    static QString srsDbPath();          // empty if not initialized
+    PALEO_DATA_GIS_EXPORT static bool initialize(const QString &prefixPath = QString(),
+                                                 const std::function<void()> &applicationCreated = {});
+    PALEO_DATA_GIS_EXPORT static void shutdown();
+    PALEO_DATA_GIS_EXPORT static bool isInitialized();
+    PALEO_DATA_GIS_EXPORT static int providerCount();          // -1 if not initialized
+    PALEO_DATA_GIS_EXPORT static QString srsDbPath();          // empty if not initialized
     // 原生属性窗口创建前补齐默认色带；仅新增缺项，保留用户同名配色与自定义库。
-    static bool ensureDefaultColorRamps(QString *error = nullptr);
-    static QJsonObject coordinateRuntimeReport(); // real QGIS + GDAL EPSG/transform checks
+    PALEO_DATA_GIS_EXPORT static bool ensureDefaultColorRamps(QString *error = nullptr);
+    PALEO_DATA_GIS_EXPORT static QJsonObject coordinateRuntimeReport(); // real QGIS + GDAL EPSG/transform checks
 };

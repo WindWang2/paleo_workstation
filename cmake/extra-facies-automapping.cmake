@@ -3,7 +3,7 @@
 # 沉积相自动编图辅助链：优势相/相界提取/证据合成/QA 检测器（algorithms）
 # + FaciesMappingWorkflow 编排（workflow）+ 合成/QA 面板（ui）。
 
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/faciesmapping/dominantfacies.cpp
   src/algorithms/faciesmapping/formationdominance.cpp
   src/algorithms/faciesmapping/candidateboundaries.cpp

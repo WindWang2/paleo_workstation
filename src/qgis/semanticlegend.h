@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QImage>
 #include <QObject>
@@ -34,7 +35,7 @@ struct SemanticLegendSection
   QVector<SemanticLegendItem> items;
 };
 
-class SemanticLegendBuilder : public QObject
+class PALEO_DATA_GIS_EXPORT SemanticLegendBuilder : public QObject
 {
   Q_OBJECT
 public:

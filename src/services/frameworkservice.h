@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -23,7 +24,7 @@
 namespace SequenceFramework
 {
 
-class FrameworkService : public QObject
+class PALEO_RUNTIME_EXPORT FrameworkService : public QObject
 {
   Q_OBJECT
   public:

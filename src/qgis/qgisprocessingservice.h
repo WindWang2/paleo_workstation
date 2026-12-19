@@ -1,5 +1,6 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QMutex>
 #include <QObject>
 #include <QPointer>
@@ -24,7 +25,7 @@ class QWidget;
 // §41.2 contract: algorithm outputs go to a TEMP destination; on success the
 // result is merged/committed through PaleoProjectStore (temp-then-merge,
 // never direct-to-gpkg inside task code).
-class QgisProcessingService : public QObject
+class PALEO_DATA_GIS_EXPORT QgisProcessingService : public QObject
 {
   Q_OBJECT
   public:

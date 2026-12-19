@@ -2,7 +2,7 @@
 # goal/prop-model-v2 增量：断块错位（faultoffset）+ 序贯高斯充填（sgsfill，
 # 消费 geostat::sgs3——paleo_algorithms 内部跨子目录链接）。
 # 五个无夹具 stratgrid 纯数值核测试已并入 #980 第十七批 tst_property_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_algorithms PRIVATE
+target_sources(paleo_algorithms_obj PRIVATE
   src/algorithms/stratgrid/stratgrid.cpp
   src/algorithms/stratgrid/upscale.cpp
   src/algorithms/stratgrid/propfill.cpp

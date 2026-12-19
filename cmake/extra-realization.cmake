@@ -3,8 +3,8 @@
 # 根 CMakeLists 只登记本文件，不改模块源列表。
 
 # tst_ensemblestats 已并入 #980 第二十批 tst_analysis_algorithms_batch，保留 ctest 逻辑名不变。
-target_sources(paleo_store PRIVATE src/catalog/realizationset.cpp)
-target_sources(paleo_algorithms PRIVATE src/algorithms/ensemblestats.cpp)
+target_sources(paleo_store_obj PRIVATE src/catalog/realizationset.cpp)
+target_sources(paleo_algorithms_obj PRIVATE src/algorithms/ensemblestats.cpp)
 
 # 契约：集合/成员寻址 round-trip + 缺号诚实面 + 缺键兼容（无 epoch bump）。
 # tst_realizationset 已并入 #980 第四批 tst_metadata_store_batch

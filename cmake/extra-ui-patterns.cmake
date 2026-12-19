@@ -8,9 +8,10 @@
 #   nm -C libpaleo_ui_patterns.a | rg 'WellComposite::PatternCatalog::'
 #   python tools/check_module_sources.py --check
 
-add_library(paleo_ui_patterns STATIC)
+add_library(paleo_ui_patterns INTERFACE)
+add_library(paleo_ui_patterns_obj OBJECT)
 
-target_sources(paleo_ui_patterns PRIVATE
+target_sources(paleo_ui_patterns_obj PRIVATE
   src/ui/wellcomposite/patterncatalog.cpp
   src/ui/wellcomposite/patterncatalog.h
   # C3 wellsection 测例瘦链：trackpatterns.cpp 定义 WellComposite::clearPatternBrushCache()，
@@ -20,10 +21,10 @@ target_sources(paleo_ui_patterns PRIVATE
   src/ui/wellcomposite/trackpatterns.cpp
 )
 
-target_include_directories(paleo_ui_patterns PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_ui_patterns_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
 # 仅 Qt Widgets/Gui/Core/Svg（JSON/Painter/SVG）；不拉 QGIS，不回链 paleo_ui。
-target_link_libraries(paleo_ui_patterns
+target_link_libraries(paleo_ui_patterns_obj
   PUBLIC
     Qt6::Widgets
     Qt6::Svg     # trackpatterns.cpp → <QSvgRenderer>（原在 paleo_ui 经 paleo_ui_deps 获得）

@@ -1139,7 +1139,7 @@ def collect_link_audit(repo_root=None, src_root=None):
 
     def link_satisfies(cl, dst_dir, dst_norm):
         dst_mod = _dir_to_module_target(dst_dir)
-        if dst_mod in cl:
+        if dst_mod in cl or f"{dst_mod}_obj" in cl:
             return True
         # 子库（如 paleo_services_toolresults / paleo_services_query）拥有对应头或 .cpp
         hdr_rel = "src/" + dst_norm
@@ -1750,6 +1750,20 @@ def selftest():
         with contextlib.redirect_stdout(io.StringIO()):
             if run_link_audit(la_root) != 0:
                 print("SELFTEST FAIL link-audit: 可执行目标及兼容伞聚合应绿")
+                failures += 1
+        # Phase 3 OBJECT 库互链（*_obj）与 SHARED 汇总（paleo_add_core_shared）应绿
+        put_la("CMakeLists.txt",
+               "add_library(paleo_algorithms INTERFACE)\n"
+               "add_library(paleo_algorithms_obj OBJECT src/algorithms/a.h)\n"
+               "add_library(paleo_io INTERFACE)\n"
+               "add_library(paleo_io_obj OBJECT src/io/reader.cpp)\n"
+               "target_link_libraries(paleo_io_obj PUBLIC paleo_algorithms_obj)\n"
+               "paleo_add_core_shared(paleo_core_sdk OBJECT_LIBS paleo_algorithms_obj paleo_io_obj)\n"
+               "target_link_libraries(paleo_algorithms INTERFACE paleo_core_sdk)\n"
+               "target_link_libraries(paleo_io INTERFACE paleo_core_sdk)\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            if run_link_audit(la_root) != 0:
+                print("SELFTEST FAIL link-audit: OBJECT 同层 *_obj + paleo_add_core_shared 应绿")
                 failures += 1
     # #970：paleo_data 直连用独立 baseline，不进已归零的 layering-baseline。
     paleo_cases = 0

@@ -1,9 +1,10 @@
 # P7：paleo_qgis_edit
 # 只下行依赖 paleo_qgis_map；INTERFACE paleo_qgis 聚合。
 
-add_library(paleo_qgis_edit STATIC)
+add_library(paleo_qgis_edit INTERFACE)
+add_library(paleo_qgis_edit_obj OBJECT)
 
-target_sources(paleo_qgis_edit PRIVATE
+target_sources(paleo_qgis_edit_obj PRIVATE
   src/qgis/qgiseditingservice.cpp
   src/qgis/qgisconstrainteditsession.cpp
   src/qgis/faciespartitioneditor.cpp
@@ -12,7 +13,7 @@ target_sources(paleo_qgis_edit PRIVATE
   src/qgis/topologygesture.cpp
 )
 
-target_sources(paleo_qgis_edit PRIVATE
+target_sources(paleo_qgis_edit_obj PRIVATE
   src/qgis/qgiseditingservice.h
   src/qgis/qgisconstrainteditsession.h
   src/qgis/faciespartitioneditor.h
@@ -23,11 +24,11 @@ target_sources(paleo_qgis_edit PRIVATE
   src/qgis/topologygesture.h
 )
 
-target_include_directories(paleo_qgis_edit PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(paleo_qgis_edit_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 
-target_link_libraries(paleo_qgis_edit
+target_link_libraries(paleo_qgis_edit_obj
   PUBLIC
-    paleo_qgis_map
+    paleo_qgis_map_obj
     paleo_store
     paleo_domain
     Qt6::Core

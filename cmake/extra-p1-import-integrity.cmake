@@ -10,9 +10,9 @@
 #     tst_io_ziparchive_unit / tst_io_workbook_edges / tst_import_preview
 #     的行为由它们自己的目标继续覆盖（本任务只加不拆）。
 
-target_sources(paleo_io_parse PRIVATE
+target_sources(paleo_io_parse_obj PRIVATE
   src/io/xmlstreamsafety.h
   src/io/xmlstreamsafety.cpp
 )
 
-add_paleo_test(tst_p1_import_integrity LIBS paleo_workflow)
+add_paleo_test(tst_p1_import_integrity LIBS paleo_workflow ZLIB::ZLIB)

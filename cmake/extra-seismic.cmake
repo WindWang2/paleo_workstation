@@ -110,7 +110,7 @@ add_paleo_test(tst_seismicattrperf LIBS paleo_services)
 
 # goal/horizon-autotrack — 层位自动追踪核（纯数值：互相关主干+相干门+
 # 多种子合并+3D 前沿扫掠+协作取消）；数值面测试在 tst_horizontrack
-target_sources(paleo_algorithms PRIVATE src/algorithms/horizontrack.cpp)
+target_sources(paleo_algorithms_obj PRIVATE src/algorithms/horizontrack.cpp)
 # tst_horizontrack 已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
 # #146/#147：剖面列↔线号、样点↔TWT 唯一换算（header-only domain/seismic/sectionaxis.h）
 

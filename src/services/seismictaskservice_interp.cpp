@@ -782,39 +782,7 @@ QString writeHorizonAssetFiles(const SeismicHorizonGrid &grid,
                                         : QFileInfo(outputDir).fileName())
                                .arg(horizonName);
   const QString filePath = outputDir + QLatin1Char('/') + fileName;
-  QString csvError;
-  if (!writeDerivedCsv(
-          filePath, QByteArrayLiteral("inline,xline,twt_ms,confidence\n"),
-          [&grid](QSaveFile &f) {
-            for (int gi = 0; gi < grid.inlineCount; ++gi)
-              for (int gx = 0; gx < grid.xlineCount; ++gx)
-              {
-                const double twt =
-                    grid.twtMs[std::size_t(gi) * grid.xlineCount + gx];
-                if (!std::isfinite(twt))
-                  continue;
-                const float conf =
-                    grid.confidence[std::size_t(gi) * grid.xlineCount + gx];
-                const QByteArray line =
-                    QStringLiteral("%1,%2,%3,%4\n")
-                        .arg(grid.inlineMin + gi * grid.inlineStep)
-                        .arg(grid.xlineMin + gx * grid.xlineStep)
-                        .arg(csvGridValue(twt, 2))
-                        .arg(csvGridValue(conf, 3))
-                        .toUtf8();
-                if (f.write(line) != qint64(line.size()))
-                  return false;
-              }
-            return true;
-          },
-          &csvError))
-  {
-    if (error)
-      *error = csvError;
-    return QString();
-  }
-
-  // goal/horizon-autotrack — 层位栅格 GeoTIFF（拾取网格 → 既有 horizonbinner
+  // goal/horizon-autotrack（#1385：GeoTIFF 先于 CSV——TIFF 失败旧 CSV 原样保留；CSV 提交后无不失败步骤） — 层位栅格 GeoTIFF（拾取网格 → 既有 horizonbinner
   // 管线装箱，不开平行层位格式）+ LayerDeclaration 回填供调用方声明上图。
   if (layerOut)
   {
@@ -866,6 +834,38 @@ QString writeHorizonAssetFiles(const SeismicHorizonGrid &grid,
     layerOut->group = QStringLiteral("00_Data");
     layerOut->title = QStringLiteral("%1（地震追踪层位）").arg(horizonName);
   }
+  QString csvError;
+  if (!writeDerivedCsv(
+          filePath, QByteArrayLiteral("inline,xline,twt_ms,confidence\n"),
+          [&grid](QSaveFile &f) {
+            for (int gi = 0; gi < grid.inlineCount; ++gi)
+              for (int gx = 0; gx < grid.xlineCount; ++gx)
+              {
+                const double twt =
+                    grid.twtMs[std::size_t(gi) * grid.xlineCount + gx];
+                if (!std::isfinite(twt))
+                  continue;
+                const float conf =
+                    grid.confidence[std::size_t(gi) * grid.xlineCount + gx];
+                const QByteArray line =
+                    QStringLiteral("%1,%2,%3,%4\n")
+                        .arg(grid.inlineMin + gi * grid.inlineStep)
+                        .arg(grid.xlineMin + gx * grid.xlineStep)
+                        .arg(csvGridValue(twt, 2))
+                        .arg(csvGridValue(conf, 3))
+                        .toUtf8();
+                if (f.write(line) != qint64(line.size()))
+                  return false;
+              }
+            return true;
+          },
+          &csvError))
+  {
+    if (error)
+      *error = csvError;
+    return QString();
+  }
+
   return filePath;
 }
 

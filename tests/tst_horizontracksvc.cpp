@@ -402,6 +402,47 @@ private slots:
     QVERIFY(decl.source.endsWith(QStringLiteral(".tif")));
   }
 
+  // #1385：重登记同名层位时 GeoTIFF 失败不得换掉旧 CSV（catalog sha 不失配）
+  void failedGeoTiffKeepsPreviousCsvIntact()
+  {
+    QTemporaryDir dir;
+    DataCatalog catalog;
+    QString err;
+    QVERIFY(catalog.open(dir.path(), &err));
+    QList<SeismicPick> picks1, picks2;
+    for (int i = 0; i < 3; ++i)
+    {
+      SeismicPick p;
+      p.id = i + 1; p.inlineNo = 100 + i; p.xlineNo = 200 + i; p.twtMs = 100.0 + i;
+      picks1 << p;
+      SeismicPick q;
+      q.id = i + 1; q.inlineNo = 100 + i; q.xlineNo = 200 + i; q.twtMs = 900.0 + i;
+      picks2 << q;
+    }
+    const QString outDir = dir.filePath(QStringLiteral("interp"));
+    LayerDeclaration decl;
+    const QString first = SeismicTaskService::registerHorizonAsset(
+        &catalog, QStringLiteral("s"), QStringLiteral("v"), QStringLiteral("H1"),
+        picks1, outDir, &err, &decl);
+    QVERIFY2(!first.isEmpty(), qPrintable(err));
+    QFile cf(first);
+    QVERIFY(cf.open(QIODevice::ReadOnly));
+    const QByteArray original = cf.readAll();
+    cf.close();
+    // 制造 TIFF 失败：.partial 路径预建为目录——GDALCreate 无法覆盖目录
+    QVERIFY(QDir().mkpath(outDir + QStringLiteral("/interp_H1_horizon.tif.partial")));
+    err.clear();
+    QVERIFY(SeismicTaskService::registerHorizonAsset(
+                &catalog, QStringLiteral("s"), QStringLiteral("v"), QStringLiteral("H1"),
+                picks2, outDir, &err, &decl).isEmpty());
+    QVERIFY(!err.isEmpty());
+    QFile cf2(first);
+    QVERIFY(cf2.open(QIODevice::ReadOnly));
+    const QByteArray after = cf2.readAll();
+    QCOMPARE(after, original); // 旧 CSV 原样保留——修复前已被新网格（900 系）替换
+    QVERIFY(!after.contains("900"));
+  }
+
   // 直接成格保留空洞：缺拾取格点 NaN（不 IDW 填洞——传播覆盖即边界）
   void unsafeHorizonNameRefused()
   {

@@ -2,6 +2,7 @@
 // 方向 65：剖面 dock 主体 TU——构造/析构（在途任务取消）+ IL/XL/Time 切片
 // 导航与异步提取 + 任意线提取。世代号 + 请求号双守卫、QPointer 迟到回调守卫
 // 是 seismic-runtime-closure 建立的红线，逐条原样保留（tst_seismic_sectionui）。
+#include <QApplication>
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/seismicsection/inversionpanel.h"
 #include "ui/seismicsection/seismicattrpanel.h"
@@ -117,6 +118,27 @@ void SeismicSectionDockWidget::invalidateInterpretation() {
 }
 
 void SeismicSectionDockWidget::setVolume(std::shared_ptr<const SgyVolume> volume) {
+  // #1390：会话落盘失败的拾取在换体前必须有出路——保存/放弃/取消三选一
+  //（取消 = 不换体，拾取与旧体都保留）；offscreen 无 seam 保持无头放行旧行为。
+  if (m_interpretationUnsaved &&
+      (m_volumeSwitchAsk || QApplication::platformName() != QStringLiteral("offscreen"))) {
+    const QString title = tr("地震解释尚未保存");
+    const QString text = tr("剖面拾取未能写入磁盘。切换地震体前是否重试保存？");
+    const int choice = m_volumeSwitchAsk
+        ? m_volumeSwitchAsk(title, text)
+        : int(PaleoNotify::askSaveDiscard(this, PaleoNotify::AskIcon::Warning,
+                                          title, text, tr("保存"), tr("放弃"), tr("取消")));
+    if (choice == int(PaleoNotify::SaveChoice::Cancel))
+      return;
+    if (choice == int(PaleoNotify::SaveChoice::Save)) {
+      QString err;
+      if (!saveInterpretationSession(&err)) {
+        PaleoNotify::warning(this, tr("会话保存失败"),
+                             err.isEmpty() ? tr("解释拾取仍未写入，地震体未切换。") : err);
+        return;
+      }
+    }
+  }
   if (m_extraction)
     m_extraction->requestCancel();
   // 切片/卷帘在途任务一并取消并摘牌：切体后旧体的读取不再占并发闸，

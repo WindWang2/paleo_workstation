@@ -149,6 +149,10 @@ public:
     bool saveInterpretationSession(QString *error = nullptr);
     // 最近一次会话落盘失败（写短或 commit）。成功保存或工程边界复位后为 false。
     bool hasUnsavedInterpretation() const { return m_interpretationUnsaved; }
+    // #1390：换体遇到未写上拾取时的询问 seam（nullptr = 模态；offscreen 无 seam 放行）。
+    using VolumeSwitchAsk =
+        std::function<int(const QString &title, const QString &text)>;
+    void setVolumeSwitchAskForTesting(const VolumeSwitchAsk &ask) { m_volumeSwitchAsk = ask; }
     bool loadInterpretationSession(QString *error = nullptr);
     QString registerCurrentHorizonAsset(QString *error = nullptr);
     QString registerCurrentFaultAsset(QString *error = nullptr);
@@ -358,6 +362,7 @@ private:
     void cancelPendingInterpretation();
     bool m_interpretationReadOnly = false;
     bool m_interpretationUnsaved = false;
+    VolumeSwitchAsk m_volumeSwitchAsk; // #1390 换体询问 seam
     quint64 m_interpretationEpoch = 0;
     SeismicPickPanel *m_pickPanel = nullptr;
     paleo::fault::FaultInterpretationController *m_faultController = nullptr;

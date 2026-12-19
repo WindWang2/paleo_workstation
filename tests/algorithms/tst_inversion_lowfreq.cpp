@@ -103,6 +103,8 @@ private slots:
   void invalidInputsFail();
   void movingWellUsesActualSamplePosition();
   void movingLayerMembershipUsesLocalHorizon();
+  // #1377：轨迹格层位缺失回退层平均 TWT（与直井同口径），有限样不再整段丢弃
+  void movingMissingHorizonFallsBackToLayerMean();
 };
 
 void TestInversionLowFreq::movingWellUsesActualSamplePosition(){
@@ -124,9 +126,34 @@ void TestInversionLowFreq::movingLayerMembershipUsesLocalHorizon(){
  for(int i=81;i<100;++i)in.wells[0].impedance[size_t(i)]=8000;
  auto result=lowFreqImpedance(in);QVERIFY(result.ok);QCOMPARE(result.layersUsed,2);
  for(int cell=0;cell<3;++cell){QCOMPARE(result.layerImpedance[size_t(cell)*2],5000.f);QCOMPARE(result.layerImpedance[size_t(cell)*2+1],8000.f);}
- // A missing local boundary must not borrow the boundary under the wellhead.
+ // A missing local boundary must not borrow the boundary under the wellhead——
+ // #1377 后按契约回退层平均 TWT（(40+100)/2=70ms），有限样不再整段丢弃：
+ // 层 0 均值 5000（t<=70ms 即 i<=35），层 1 均值 (45·5000+19·8000)/64。
  in.horizons[0].twtMs[2]=NAN;result=lowFreqImpedance(in);QVERIFY(result.ok);
- for(float value:result.layerImpedance)QVERIFY(std::isnan(value));
+ for(int cell=0;cell<3;++cell){
+  QCOMPARE(result.layerImpedance[size_t(cell)*2],5000.f);
+  QCOMPARE(result.layerImpedance[size_t(cell)*2+1],5890.625f);
+ }
+}
+
+void TestInversionLowFreq::movingMissingHorizonFallsBackToLayerMean(){
+ // 轨迹路径与同数据直井路径逐格一致——轨迹始终在同一格内、锚点重合。
+ LowFreqModelInput in;in.nIl=1;in.nXl=3;in.nS=100;in.dtMs=2;in.xlStepX=100;
+ LowFreqWellTrace moving;moving.x=0;moving.impedance.assign(100,5000);
+ moving.xSamples.assign(100,200);moving.ySamples.assign(100,0);
+ for(int i=81;i<100;++i)moving.impedance[size_t(i)]=8000;
+ in.wells={moving};
+ in.horizons.push_back({"tilted",{40.0,100.0,std::numeric_limits<double>::quiet_NaN()}});
+ const auto rm=lowFreqImpedance(in);QVERIFY(rm.ok);
+ LowFreqModelInput inV=in;
+ inV.wells[0].xSamples.clear();inV.wells[0].ySamples.clear();
+ inV.wells[0].x=200;inV.wells[0].y=0;
+ const auto rv=lowFreqImpedance(inV);QVERIFY(rv.ok);
+ QCOMPARE(rm.layerImpedance.size(),rv.layerImpedance.size());
+ for(size_t k=0;k<rm.layerImpedance.size();++k){
+  QVERIFY2(std::isfinite(rm.layerImpedance[k]),"回退后不得再有缺失层");
+  QVERIFY(std::fabs(double(rm.layerImpedance[k])-double(rv.layerImpedance[k]))<1e-3);
+ }
 }
 
 void TestInversionLowFreq::layeredAtWellMatchesWellLowFreq()

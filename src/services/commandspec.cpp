@@ -8,6 +8,8 @@
 #include "capabilityspec.h"
 
 #include <QCoreApplication>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QSet>
 #include <QTranslator>
 
@@ -350,86 +352,42 @@ const QVector<CommandSpec> &table() {
   return specs;
 }
 
-} // namespace
+struct DynamicEntry {
+  CommandSpec spec;
+  QByteArray titleUtf8;
+  QByteArray tooltipUtf8;
+};
 
-QString commandKindName(CommandKind kind) {
-  switch (kind) {
-  case CommandKind::Query:
-    return QStringLiteral("query");
-  case CommandKind::Command:
-    return QStringLiteral("command");
-  case CommandKind::Compute:
-    return QStringLiteral("compute");
-  case CommandKind::Workflow:
-    return QStringLiteral("workflow");
-  case CommandKind::View:
-    return QStringLiteral("view");
-  }
-  return QStringLiteral("command");
+struct DynamicStore {
+  QMutex mutex;
+  QVector<DynamicEntry> entries;
+};
+
+DynamicStore &dynamicStore() {
+  static DynamicStore store;
+  return store;
 }
 
-QVector<CommandSpec> CommandRegistry::all() { return table(); }
-
-CommandSpec CommandRegistry::spec(const QString &commandId, int contractVersion) {
-  for (const CommandSpec &s : table())
-    if (s.commandId == commandId && s.contractVersion == contractVersion)
-      return s;
-  return {};
-}
-
-bool CommandRegistry::contains(const QString &commandId) {
-  for (const CommandSpec &s : table())
-    if (s.commandId == commandId)
-      return true;
-  return false;
-}
-
-QVector<CommandSpec> CommandRegistry::forStage(const QString &stageId) {
+QVector<CommandSpec> dynamicSpecsSnapshot() {
+  auto &store = dynamicStore();
+  QMutexLocker lock(&store.mutex);
   QVector<CommandSpec> out;
-  for (const CommandSpec &s : table())
-    if (s.stageId == stageId)
-      out << s;
+  out.reserve(store.entries.size());
+  for (const auto &entry : store.entries)
+    out << entry.spec;
   return out;
 }
 
-QVector<CommandSpec> CommandRegistry::forDocKind(const QString &docKind) {
-  QVector<CommandSpec> out;
-  for (const CommandSpec &s : table())
-    if (s.docKinds.contains(docKind))
-      out << s;
-  return out;
-}
-
-QVector<CommandSpec> CommandRegistry::forSurface(CommandSurface surface) {
-  QVector<CommandSpec> out;
-  for (const CommandSpec &s : table())
-    if (s.hasSurface(surface))
-      out << s;
-  return out;
-}
-
-QStringList CommandRegistry::agentCommandIds() {
-  QStringList out;
-  for (const CommandSpec &s : table())
-    if (s.hasSurface(SurfaceAgent))
-      out << s.commandId;
-  return out;
-}
-
-QStringList CommandRegistry::knownStages() {
-  return {QStringLiteral("project"), QStringLiteral("data"),    QStringLiteral("strat"),
-          QStringLiteral("well"),    QStringLiteral("seismic"), QStringLiteral("compose"),
-          QStringLiteral("release"), QStringLiteral("view"),    QStringLiteral("map"),
-          QStringLiteral("edit")};
-}
-
-QStringList CommandRegistry::validate() {
+QStringList validateSpecsList(const QVector<CommandSpec> &specs, QSet<QString> *seenIds = nullptr,
+                              QSet<QString> *seenShortcuts = nullptr) {
   QStringList errors;
-  QSet<QString> ids, shortcuts;
-  const QStringList stages = knownStages();
+  QSet<QString> localIds, localShortcuts;
+  QSet<QString> &ids = seenIds ? *seenIds : localIds;
+  QSet<QString> &shortcuts = seenShortcuts ? *seenShortcuts : localShortcuts;
+  const QStringList stages = CommandRegistry::knownStages();
   const QStringList effects = {QStringLiteral("none"), QStringLiteral("stage"), QStringLiteral("publish"),
                                QStringLiteral("export"), QStringLiteral("ui")};
-  for (const CommandSpec &s : table()) {
+  for (const CommandSpec &s : specs) {
     const QString id = s.commandId;
     if (id.isEmpty() || id.contains(QLatin1Char(' ')))
       errors << QStringLiteral("invalid command id '%1'").arg(id);
@@ -474,6 +432,155 @@ QStringList CommandRegistry::validate() {
     }
   }
   return errors;
+}
+
+} // namespace
+
+QString commandKindName(CommandKind kind) {
+  switch (kind) {
+  case CommandKind::Query:
+    return QStringLiteral("query");
+  case CommandKind::Command:
+    return QStringLiteral("command");
+  case CommandKind::Compute:
+    return QStringLiteral("compute");
+  case CommandKind::Workflow:
+    return QStringLiteral("workflow");
+  case CommandKind::View:
+    return QStringLiteral("view");
+  }
+  return QStringLiteral("command");
+}
+
+QVector<CommandSpec> CommandRegistry::all() {
+  QVector<CommandSpec> out = table();
+  out += dynamicSpecsSnapshot();
+  return out;
+}
+
+CommandSpec CommandRegistry::spec(const QString &commandId, int contractVersion) {
+  for (const CommandSpec &s : table())
+    if (s.commandId == commandId && s.contractVersion == contractVersion)
+      return s;
+  for (const CommandSpec &s : dynamicSpecsSnapshot())
+    if (s.commandId == commandId && s.contractVersion == contractVersion)
+      return s;
+  return {};
+}
+
+bool CommandRegistry::contains(const QString &commandId) {
+  for (const CommandSpec &s : table())
+    if (s.commandId == commandId)
+      return true;
+  for (const CommandSpec &s : dynamicSpecsSnapshot())
+    if (s.commandId == commandId)
+      return true;
+  return false;
+}
+
+QVector<CommandSpec> CommandRegistry::forStage(const QString &stageId) {
+  QVector<CommandSpec> out;
+  for (const CommandSpec &s : all())
+    if (s.stageId == stageId)
+      out << s;
+  return out;
+}
+
+QVector<CommandSpec> CommandRegistry::forDocKind(const QString &docKind) {
+  QVector<CommandSpec> out;
+  for (const CommandSpec &s : all())
+    if (s.docKinds.contains(docKind))
+      out << s;
+  return out;
+}
+
+QVector<CommandSpec> CommandRegistry::forSurface(CommandSurface surface) {
+  QVector<CommandSpec> out;
+  for (const CommandSpec &s : all())
+    if (s.hasSurface(surface))
+      out << s;
+  return out;
+}
+
+QStringList CommandRegistry::agentCommandIds() {
+  QStringList out;
+  for (const CommandSpec &s : all())
+    if (s.hasSurface(SurfaceAgent))
+      out << s.commandId;
+  return out;
+}
+
+QStringList CommandRegistry::knownStages() {
+  return {QStringLiteral("project"), QStringLiteral("data"),    QStringLiteral("strat"),
+          QStringLiteral("well"),    QStringLiteral("seismic"), QStringLiteral("compose"),
+          QStringLiteral("release"), QStringLiteral("view"),    QStringLiteral("map"),
+          QStringLiteral("edit")};
+}
+
+QStringList CommandRegistry::validate() {
+  QSet<QString> ids, shortcuts;
+  QStringList errors = validateSpecsList(table(), &ids, &shortcuts);
+  errors += validateSpecsList(dynamicSpecsSnapshot(), &ids, &shortcuts);
+  return errors;
+}
+
+paleo::VoidResult CommandRegistry::registerDynamicSpec(const CommandSpec &spec) {
+  if (spec.commandId.isEmpty() || spec.commandId.contains(QLatin1Char(' '))) {
+    return paleo::VoidResult::error(QStringLiteral("command.invalid"),
+                                    QStringLiteral("Command id is empty or contains whitespace"));
+  }
+  if (!spec.title || !*spec.title) {
+    return paleo::VoidResult::error(QStringLiteral("command.invalid"),
+                                    QStringLiteral("Command '%1' title is empty").arg(spec.commandId));
+  }
+  if (!knownStages().contains(spec.stageId)) {
+    return paleo::VoidResult::error(QStringLiteral("command.invalid"),
+                                    QStringLiteral("Command '%1' has unknown stage '%2'").arg(spec.commandId, spec.stageId));
+  }
+  for (const CommandSpec &builtin : table()) {
+    if (builtin.commandId == spec.commandId) {
+      return paleo::VoidResult::error(QStringLiteral("command.duplicate"),
+                                      QStringLiteral("Command '%1' collides with built-in command").arg(spec.commandId));
+    }
+  }
+  auto &store = dynamicStore();
+  QMutexLocker lock(&store.mutex);
+  for (const DynamicEntry &existing : store.entries) {
+    if (existing.spec.commandId == spec.commandId) {
+      return paleo::VoidResult::error(QStringLiteral("command.duplicate"),
+                                      QStringLiteral("Dynamic command '%1' is already registered").arg(spec.commandId));
+    }
+  }
+  DynamicEntry entry;
+  entry.spec = spec;
+  entry.titleUtf8 = QByteArray(spec.title);
+  entry.tooltipUtf8 = spec.tooltip ? QByteArray(spec.tooltip) : QByteArray();
+  entry.spec.title = entry.titleUtf8.constData();
+  entry.spec.tooltip = entry.tooltipUtf8.constData();
+  store.entries.append(std::move(entry));
+  // Fix up self-referential const char* pointers after move into QVector storage.
+  DynamicEntry &stored = store.entries.last();
+  stored.spec.title = stored.titleUtf8.constData();
+  stored.spec.tooltip = stored.tooltipUtf8.constData();
+  return paleo::VoidResult::ok({});
+}
+
+bool CommandRegistry::unregisterDynamicSpec(const QString &commandId) {
+  auto &store = dynamicStore();
+  QMutexLocker lock(&store.mutex);
+  for (int i = 0; i < store.entries.size(); ++i) {
+    if (store.entries[i].spec.commandId == commandId) {
+      store.entries.removeAt(i);
+      return true;
+    }
+  }
+  return false;
+}
+
+void CommandRegistry::clearDynamicSpecs() {
+  auto &store = dynamicStore();
+  QMutexLocker lock(&store.mutex);
+  store.entries.clear();
 }
 
 } // namespace paleo::command

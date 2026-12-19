@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -28,7 +29,7 @@ class QgsVectorLayer;
 // + 图层属性速览（源路径/类型/范围/单元大小）+ 图层移除（不动 catalog）+
 // 图例区（D2.4，相图分类图例）。TOC 状态经 PreviewStateMemory 随资产记忆
 //（D4.7）。
-class PreviewTocPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewTocPanel : public QWidget
 {
     Q_OBJECT
   public:

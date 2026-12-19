@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -57,7 +58,7 @@ struct SitingConstraintGeometry
   QString type;
 };
 
-class WellSitingWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT WellSitingWorkflow : public QObject
 {
   Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QHash>
@@ -275,7 +276,7 @@ struct SeismicHorizonGrid
 // 4. 支持秒级协作取消（CancelToken），取消后不发布不完整索引与切片；
 // 5. 引擎新通道：QuickOpen 秒开、.sf3p 分页工作区（显式路径/Backend::Paged，
 //    Auto 永不自动升级）、瓦片渐进时间片、ReadVoxelWindow、渐进 LOD 切换。
-class SeismicTaskService : public QObject
+class PALEO_DOMAIN_SERVICES_EXPORT SeismicTaskService : public QObject
 {
   Q_OBJECT
 

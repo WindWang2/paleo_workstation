@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "aichattoolrunner.h"
 #include "capabilityrecovery.h"
 #include <memory>
@@ -7,7 +8,7 @@
 
 // One owner-thread orchestration, with value-only input/result work in PaleoTaskService.
 // Every remote segment is a durable external operation. Cancelling cannot imply remote rollback.
-class WellFaciesAgentRun:public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT WellFaciesAgentRun:public QObject {
   Q_OBJECT
 public:
   WellFaciesAgentRun(AiChatToolContext context,WellFaciesService *service,PaleoTaskService *tasks,

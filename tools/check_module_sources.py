@@ -38,6 +38,7 @@ FIXED_SCAN_FILES = (
     "cmake/paleo-modules-data.cmake",
     "cmake/paleo-modules-ui.cmake",
     "cmake/paleo-core-shared.cmake",
+    "cmake/paleo-domain-shared.cmake",
     "cmake/paleo-tests.cmake",
     "cmake/CalligraRenderer.cmake",
 )
@@ -59,7 +60,10 @@ ARCHITECTURAL_UMBRELLAS = {"paleo_deps", "paleo_core"}
 # paleo_app（会把整个应用栈拉进自检二进制）。这是唯一批准的模块+executable
 # 双编译；新增同类复用必须先在 PR 中论证并收窄此处。
 ALLOWED_MODULE_EXECUTABLE_REUSE = {
-    "src/app/portableenvironment.cpp": {"paleo_app", "paleo_selfcheck"},
+    "src/app/portableenvironment.cpp": [
+        {"paleo_app", "paleo_selfcheck"},
+        {"paleo_app_obj", "paleo_selfcheck"},
+    ],
 }
 
 PATH_PREFIXES = (
@@ -263,10 +267,10 @@ def scan(root=ROOT):
                 entry["artifact_kind"] = "plugin"
                 section = ""
                 for token in args[1:]:
-                    if token in {"OUTPUT_DIR", "SOURCES", "LINK_PUBLIC", "LINK_PRIVATE"}:
+                    if token in {"OUTPUT_DIR", "OBJECT_LIBS", "SOURCES", "LINK_PUBLIC", "LINK_PRIVATE"}:
                         section = token
                         continue
-                    if section in {"LINK_PUBLIC", "LINK_PRIVATE"}:
+                    if section in {"OBJECT_LIBS", "LINK_PUBLIC", "LINK_PRIVATE"}:
                         if token not in LINK_KEYWORDS:
                             entry["links"].add(token)
                     elif section == "SOURCES":
@@ -346,9 +350,9 @@ def validate_inventory(inventory, root=ROOT):
             errors.append(f"跨模块重复归属：{source} -> {', '.join(module_owners)}")
             continue
         if len(owners) > 1:
-            allowed = ALLOWED_MODULE_EXECUTABLE_REUSE.get(source)
+            allowed_sets = ALLOWED_MODULE_EXECUTABLE_REUSE.get(source, [])
             actual = {target for _section, target in owners}
-            if allowed != actual:
+            if actual not in allowed_sets:
                 errors.append(f"同一源文件被多个 target 直接编译：{source} -> "
                               + ", ".join(f"{section}/{target}" for section, target in owners))
 

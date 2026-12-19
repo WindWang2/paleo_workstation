@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "domain/faciesclassification.h"
 #include "services/faciestraining.h"
 #include "services/paleotaskservice.h"
@@ -10,7 +11,7 @@ class DataCatalog;
 class PaleoProjectStore;
 class QgisLayerService;
 namespace paleo::crossplot {
-class FaciesClassifyWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT FaciesClassifyWorkflow : public QObject {
   Q_OBJECT
 public:
   FaciesClassifyWorkflow(PaleoTaskService *, PaleoProjectStore *,

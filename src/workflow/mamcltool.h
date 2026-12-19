@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 
@@ -9,7 +10,7 @@ class PythonEnvService;
 // open() 一条链走到底——解包 vendor zip（按版本目录 + 旗标幂等）→ 建 venv
 // （已建跳过）→ pip 装依赖（requirements 哈希旗标命中跳过）→ startDetached
 // 启动 app.py。状态/结果经信号抛给壳，本类不碰控件。
-class MamclTool : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT MamclTool : public QObject
 {
   Q_OBJECT
   public:

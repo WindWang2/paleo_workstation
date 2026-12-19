@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QJsonObject>
 #include <QList>
@@ -17,7 +18,7 @@ namespace metadata {
 struct StratigraphyWebRecord;
 }
 
-class StratigraphyWebWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT StratigraphyWebWorkflow : public QObject {
   Q_OBJECT
 public:
   explicit StratigraphyWebWorkflow(PaleoTaskService *tasks, QObject *parent = nullptr);

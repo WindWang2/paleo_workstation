@@ -35,7 +35,7 @@ PATTERNS = [
 # 注释与字符串整体抹成空白（保留换行，行号不漂移）。
 _CODE_ONLY_RE = re.compile(
     r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', re.S)
-_CLASS_HEAD_RE = re.compile(r"^\s*(?:class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)\b(.*)$")
+_CLASS_HEAD_RE = re.compile(r"^\s*(?:class|struct)\s+(?:PALEO_[A-Z0-9_]+_EXPORT\s+)?([A-Za-z_][A-Za-z0-9_]*)\b(.*)$")
 
 # 经评审的视图自有类：定义在 src/ui 且本就是视图模块的组成部分。豁免必须同时满足
 # 「定义在 src/ui」与「在本白名单」——新写进视图树的业务类不在此列，照计违规。

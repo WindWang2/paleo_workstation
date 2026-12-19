@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../../workflow/aiconversationpresentation.h"
 #include <QDateTime>
 #include <QJsonObject>
@@ -21,7 +22,7 @@ class QVBoxLayout;
 //
 // W8 有界纪律：body 惰性构建（历史卡默认收起，首次展开才建结构化视图），
 // 展开数量由 dock 统一限额；主题切换经 changeEvent 重建 token 依赖样式。
-class AiConversationCard : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AiConversationCard : public QWidget {
   Q_OBJECT
 public:
   // W2 归属标注（只读事实；未知项如实标注，不猜测补对）。

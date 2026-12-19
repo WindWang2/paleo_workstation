@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../services/previewdoc_types.h"
 #include "../domain/wellcompositemodel.h"
 #include <QObject>
@@ -19,7 +20,7 @@ struct XmlPreviewData {
 };
 Q_DECLARE_METATYPE(XmlPreviewData)
 
-class XmlPreviewSession : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT XmlPreviewSession : public QObject {
   Q_OBJECT
 public:
   explicit XmlPreviewSession(QObject *parent = nullptr) : QObject(parent) {}

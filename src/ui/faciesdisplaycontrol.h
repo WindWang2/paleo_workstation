@@ -1,10 +1,11 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../domain/facieshierarchy.h"
 #include <QWidget>
 class QComboBox;
 class QLabel;
-class FaciesDisplayControl : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FaciesDisplayControl : public QWidget {
   Q_OBJECT
 public:
   explicit FaciesDisplayControl(QWidget *parent = nullptr);

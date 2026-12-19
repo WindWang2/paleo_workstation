@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 
 #include "services/petrophyscomputeservice.h" // BatchRequest/Formula/FormulaParams（意图载体类型；src/ 根解析）
@@ -26,7 +27,7 @@ namespace paleo::petrophys
 // Δtf 620µs·m⁻¹（AK04 ch.3）；a=1/m=2/n=2（AK04 ch.6）。Rw 无文献通用值
 // （工区水性质定）——spinbox 置 0 显示「必填」，不臆造预填。GR 基线缺省
 // 井内极值（确定性，产物留痕实取值）。
-class PetroPhysPanel : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT PetroPhysPanel : public QWidget
 {
   Q_OBJECT
 public:

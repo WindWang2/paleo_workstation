@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QByteArray>
 #include <QElapsedTimer>
@@ -22,7 +23,7 @@ class Seismic3DViewPanel;
 // ui/agentseismic3ddisplayadapter.h — M5：主三维地震场景显示与缓存检查的视图侧
 // 适配器。只登记主窗持有的 Seismic3DViewPanel，签发进程内临时引用；不扫描
 // 全应用、不创建/显示视图、不导航切片、不加载体、不写 Catalog/QSettings。
-class AgentSeismic3DDisplayAdapter : public QObject,
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT AgentSeismic3DDisplayAdapter : public QObject,
                                      public paleo::agent::seismic3ddisplay::Access
 {
     Q_OBJECT

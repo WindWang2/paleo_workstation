@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_from": "e5911a79d31f",
+  "generated_from": "d6ffc33269b5",
   "note": "巨库源初冻基线（paleo_ui_shell / paleo_workflow_session / paleo_services_core）。只缩不涨；刷新：python tools/check_giant_lib_sources.py --write-baseline。规则见 docs/build-gate.md。",
   "targets": {
     "paleo_ui_shell": [
@@ -51,7 +51,6 @@
       "src/ui/paleomainwindow_timedepth.cpp",
       "src/ui/paleomainwindow_undogroup.cpp",
       "src/ui/paleomainwindow_unsaved.cpp",
-      "src/ui/paleomainwindow_vdb.cpp",
       "src/ui/paleomainwindow_wellsection.cpp",
       "src/ui/paleomainwindow_workbench.cpp",
       "src/ui/paleomainwindow_workbench_editflow.cpp",

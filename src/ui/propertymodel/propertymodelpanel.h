@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -23,7 +24,7 @@ class QToolButton;
 // 方法序号：0 IDW 插值 / 1 序贯高斯模拟。
 // 变差类型序号：0 球状 / 1 指数 / 2 高斯。
 // 对象类型序号：0 河道 / 1 点坝。
-class PropertyModelPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PropertyModelPanel : public QWidget
 {
   Q_OBJECT
 public:

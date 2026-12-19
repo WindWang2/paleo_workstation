@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "wellsectionpanel.h"
 #include "wellsectionstyle.h"
 
@@ -20,7 +21,7 @@ class QRadioButton;
 // 选井：当前井按剖面序在前（勾选），其余按名排序在后；支持搜索、内拖
 // 排序、上移/下移、「地图选中」勾选追加、「按井位排序」（坐标 PCA 主轴
 // 投影，无坐标的排末）。
-class WellSectionWellsDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionWellsDialog : public QDialog
 {
   Q_OBJECT
   public:
@@ -45,7 +46,7 @@ class WellSectionWellsDialog : public QDialog
 
 // 井道配置：左 = 道列表（可拖排）+ 增删；右 = 选中道的表单 +「参与连井
 // 的分层」过滤节。result() 取当前表单已回写的完整模板。
-class WellSectionTracksDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellSectionTracksDialog : public QDialog
 {
   Q_OBJECT
   public:

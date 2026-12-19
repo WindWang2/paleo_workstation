@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QByteArray>
 #include <QHash>
@@ -134,7 +135,7 @@ using ItemExecutor =
 ///
 /// 用法：构造（给任务服务与工程目录）→ setExecutor → start(spec) → 观察信号。
 /// 一个编排器同一时刻只跑一个批次（与既有单因素面「忙则拒绝」一致）。
-class BatchQueue : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT BatchQueue : public QObject
 {
   Q_OBJECT
 

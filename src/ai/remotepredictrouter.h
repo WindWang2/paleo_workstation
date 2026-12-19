@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "remotepredictionservice.h"
 #include <QObject>
 #include <QPointer>
@@ -48,7 +49,7 @@ public:
 // ---------------------------------------------------------------------------
 // RemoteTransport — 传输抽象（异步；测试注入 loopback 假服务器）
 // ---------------------------------------------------------------------------
-class RemoteTransport : public QObject {
+class PALEO_DOMAIN_SERVICES_EXPORT RemoteTransport : public QObject {
   Q_OBJECT
 public:
   explicit RemoteTransport(QObject *parent = nullptr);
@@ -70,7 +71,7 @@ signals:
 
 // HTTP 实现（QNetworkAccessManager）。全异步：finished 信号处理 + QTimer
 // 超时；超时先 bump 世代号再 abort，保证 finishing 的 reply 被判为过期。
-class HttpRemoteTransport : public RemoteTransport {
+class PALEO_DOMAIN_SERVICES_EXPORT HttpRemoteTransport : public RemoteTransport {
   Q_OBJECT
 public:
   explicit HttpRemoteTransport(const QUrl &base, QObject *parent = nullptr);
@@ -112,7 +113,7 @@ private:
 // RemotePredictionRouter — 实现既有 RemotePredictionService 接口
 // （mappingworkbench 消费面零改动）
 // ---------------------------------------------------------------------------
-class RemotePredictionRouter : public RemotePredictionService {
+class PALEO_DOMAIN_SERVICES_EXPORT RemotePredictionRouter : public RemotePredictionService {
   Q_OBJECT
 public:
   explicit RemotePredictionRouter(RemoteTransport *transport,

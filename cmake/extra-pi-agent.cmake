@@ -22,11 +22,12 @@ set(_paleo_pi_anchors "${CMAKE_SOURCE_DIR}/vendor/pi/runtime-manifests.lock.json
 file(READ "${_paleo_pi_anchors}" _paleo_pi_manifest_json)
 string(JSON _paleo_pi_anchor GET "${_paleo_pi_manifest_json}" "${PALEO_PI_PLATFORM}")
 file(RELATIVE_PATH _paleo_pi_from_bindir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_PREFIX}")
-add_library(paleo_services_piagent STATIC
+add_library(paleo_services_piagent INTERFACE)
+add_library(paleo_services_piagent_obj OBJECT
   src/services/piprotocol.cpp src/services/piruntime.cpp src/services/piprocess.cpp
   src/services/piconversation.cpp src/services/piconversation_channel.cpp)
-target_include_directories(paleo_services_piagent PUBLIC "${CMAKE_SOURCE_DIR}/src")
-target_link_libraries(paleo_services_piagent PUBLIC Qt6::Core)
+target_include_directories(paleo_services_piagent_obj PUBLIC "${CMAKE_SOURCE_DIR}/src")
+target_link_libraries(paleo_services_piagent_obj PUBLIC Qt6::Core)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # Node's ELF has no RUNPATH; ship its two non-glibc dependencies from the
   # same managed prefix as the host, separately from the signed Pi payload.
@@ -167,4 +168,5 @@ if(TARGET paleo_pi_supply)
   add_dependencies(paleo_pi_runtime paleo_pi_supply)
 endif()
 add_dependencies(paleo_services_piagent paleo_pi_runtime)
+add_dependencies(paleo_services_piagent_obj paleo_pi_runtime)
 install(SCRIPT "${CMAKE_BINARY_DIR}/install-pi-agent.cmake" COMPONENT AgentPiRuntime)

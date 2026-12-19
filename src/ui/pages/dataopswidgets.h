@@ -4,6 +4,7 @@
 // 全部 token 走 PaleoTheme（DESIGN.md：交互蓝只做选中/主操作，徽标语义色
 // 永远配文字）。
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QComboBox>
 #include <QFrame>
@@ -102,7 +103,7 @@ private:
 };
 
 // ---- D1.2 选中计数徽标（面板标题右侧）--------------------------------------
-class SelectionBadge : public QLabel
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT SelectionBadge : public QLabel
 {
   Q_OBJECT
 public:
@@ -132,7 +133,7 @@ public:
 };
 
 // ---- D2.2 条件 chip 行（每个 chip 带 × 单删）--------------------------------
-class FilterChipBar : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FilterChipBar : public QWidget
 {
   Q_OBJECT
 public:
@@ -265,7 +266,7 @@ private:
 // 一行：维度下拉 + 值输入/下拉 + AND/OR 切换 + 预设下拉 + 状态串复制/粘贴。
 // 值输入按维度变形：Type/Status/Role 给下拉（词表由装填方注入），其余给
 // 行编辑。
-class FilterBar : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FilterBar : public QWidget
 {
   Q_OBJECT
 public:
@@ -470,7 +471,7 @@ private:
 };
 
 // ---- D2.3 未决项快捷过滤行（独立过滤 + 计数徽标）----------------------------
-class PendingQuickBar : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PendingQuickBar : public QWidget
 {
   Q_OBJECT
 public:
@@ -547,7 +548,7 @@ private:
 };
 
 // ---- D2.4 标签云（可点选 = 过滤；右键 = 全删该标签）--------------------------
-class TagCloudWidget : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT TagCloudWidget : public QWidget
 {
   Q_OBJECT
 public:
@@ -626,7 +627,7 @@ private:
 };
 
 // ---- D2.9 空结果态（放宽条件快捷钮）----------------------------------------
-class FilterEmptyState : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT FilterEmptyState : public QWidget
 {
   Q_OBJECT
 public:

@@ -8,38 +8,43 @@ endif()
 # 线格式记录的非内联成员（domain/vdbtypes.cpp）：值的 JSON 往返归数据层，不经过网关。
 target_sources(paleo_domain_obj PRIVATE src/domain/vdbtypes.cpp)
 
-add_library(paleo_services_vdb STATIC)
-target_sources(paleo_services_vdb PRIVATE
+add_library(paleo_services_vdb INTERFACE)
+add_library(paleo_services_vdb_obj OBJECT
   src/services/vdbengine.cpp
   src/services/vdbengine.h
   src/services/vdbgateway.cpp
   src/services/vdbsettings.cpp
   src/services/vdbwirequery.h
-  src/services/vdbwirequery.cpp)
-
-target_include_directories(paleo_services_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
+  src/services/vdbwirequery.cpp
+  src/services/vdbtransferstore.cpp
+  src/services/vdbtransferstore_json.cpp
+  src/services/vdbtransferstore.h)
+set_target_properties(paleo_services_vdb_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_services_vdb_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_services_vdb_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
 # 子库只链下层。引擎类型不出 vdbgateway.cpp，所以 Paleo::vdb_exchange 是 PRIVATE：
 # 它带进来的 vendor/Data_service/include 不会传给 Paleo 其余代码（#970 的另一半）。
-target_link_libraries(paleo_services_vdb
+target_link_libraries(paleo_services_vdb_obj
   PUBLIC
     paleo_domain
+    paleo_store
     Qt6::Core
   PRIVATE
     Paleo::vdb_exchange
     Qt6::Network)
 if(WIN32)
-  target_link_libraries(paleo_services_vdb PRIVATE crypt32)
+  target_link_libraries(paleo_services_vdb_obj PRIVATE crypt32)
 endif()
-
-# PR-C Task 3：工程内传输记录 sidecar。
-target_sources(paleo_services_vdb PRIVATE
-  src/services/vdbtransferstore.cpp
-  src/services/vdbtransferstore_json.cpp
-  src/services/vdbtransferstore.h)
-target_link_libraries(paleo_services_vdb PRIVATE paleo_store)
-
-# 生产切分：主库 PUBLIC 链子库，经 paleo_services 进入应用链接闭包。
-target_link_libraries(paleo_services INTERFACE paleo_services_vdb)
+target_sources(paleo_services_vdb INTERFACE $<TARGET_OBJECTS:paleo_services_vdb_obj>)
+target_link_libraries(paleo_services_vdb INTERFACE
+  paleo_domain
+  paleo_store
+  Paleo::vdb_exchange
+  Qt6::Core
+  Qt6::Network)
+if(WIN32)
+  target_link_libraries(paleo_services_vdb INTERFACE crypt32)
+endif()
 
 add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
 add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)
@@ -62,8 +67,8 @@ add_paleo_test(tst_vdbwellrecords LIBS paleo_io paleo_services_vdb)
 
 # PR-C Task 4：下载并导入编排。独立子库避免 paleo_workflow 回链成环。
 # PR-D Task 2：上传编排在同库的两个文件里（_prefill 读工程、_upload 作业引擎），编排类不拆。
-add_library(paleo_workflow_vdb STATIC)
-target_sources(paleo_workflow_vdb PRIVATE
+add_library(paleo_workflow_vdb INTERFACE)
+add_library(paleo_workflow_vdb_obj OBJECT
   src/workflow/vdbexchangeworkflow.h
   src/workflow/vdbexchangeworkflow.cpp
   src/workflow/vdbexchangeworkflow_catalog.cpp
@@ -71,20 +76,34 @@ target_sources(paleo_workflow_vdb PRIVATE
   src/workflow/vdbexchangeworkflow_import.cpp
   src/workflow/vdbexchangeworkflow_prefill.cpp
   src/workflow/vdbexchangeworkflow_upload.cpp)
-target_include_directories(paleo_workflow_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_workflow_vdb
+set_target_properties(paleo_workflow_vdb_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_workflow_vdb_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_workflow_vdb_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_workflow_vdb_obj
   PUBLIC
     paleo_workflow_project
-    paleo_services_vdb
-    paleo_io
-    paleo_domain
-    Qt6::Core
-  PRIVATE
     paleo_workflow_ops
     paleo_services_projectdata
     paleo_services_well
     paleo_services_runtime
-    paleo_store)
+    paleo_services_vdb_obj
+    paleo_io
+    paleo_store
+    paleo_domain
+    Qt6::Core)
+target_sources(paleo_workflow_vdb INTERFACE $<TARGET_OBJECTS:paleo_workflow_vdb_obj>)
+target_link_libraries(paleo_workflow_vdb INTERFACE
+  paleo_workflow_project
+  paleo_workflow_ops
+  paleo_services_projectdata
+  paleo_services_well
+  paleo_services_runtime
+  paleo_services_vdb
+  paleo_io
+  paleo_store
+  paleo_domain
+  Qt6::Core)
+
 # #980 第二十三批：4 个 VDB exchange workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
 # paleo_workflow_vdb/paleo_workflow 静态闭包。合并资格已审计：测试类名唯一；
@@ -106,8 +125,8 @@ add_paleo_test_batch(tst_vdbexchangeworkflow_batch
 # PR-D Task 2：上传编排。假平台放在测试自己派生的子类里，所以单独一个测试文件，不撑大下载那份。
 
 # PR-C Task 5：VDB 视图独立子库；测试只链它，不把主窗 paleo_ui 拉进链接闭包。
-add_library(paleo_ui_vdb STATIC)
-target_sources(paleo_ui_vdb PRIVATE
+add_library(paleo_ui_vdb INTERFACE)
+add_library(paleo_ui_vdb_obj OBJECT
   src/ui/vdb/vdbdatasettree.h
   src/ui/vdb/vdbdatasettree.cpp
   src/ui/vdb/vdberrortext.h
@@ -143,17 +162,23 @@ target_sources(paleo_ui_vdb PRIVATE
   src/ui/vdb/vdbuploadpage_list.cpp
   src/ui/vdb/vdbwidgets.h
   src/ui/vdb/vdbwidgets.cpp)
-target_include_directories(paleo_ui_vdb PUBLIC ${CMAKE_SOURCE_DIR}/src)
-target_link_libraries(paleo_ui_vdb
+set_target_properties(paleo_ui_vdb_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_ui_vdb_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_ui_vdb_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_vdb_obj
   PUBLIC
     paleo_ui_theme
+    paleo_ui_notify
     paleo_domain
-    paleo_workflow_vdb
-    Qt6::Widgets
-  # 提交前、核对后的模态确认走 PaleoNotify（vdbconfirm.cpp 里那一处）；只是实现细节，不外露。
-  PRIVATE
-    paleo_ui_notify)
-target_link_libraries(paleo_ui INTERFACE paleo_ui_vdb)
+    paleo_workflow_vdb_obj
+    Qt6::Widgets)
+target_sources(paleo_ui_vdb INTERFACE $<TARGET_OBJECTS:paleo_ui_vdb_obj>)
+target_link_libraries(paleo_ui_vdb INTERFACE
+  paleo_ui_theme
+  paleo_ui_notify
+  paleo_domain
+  paleo_workflow_vdb
+  Qt6::Widgets)
 add_paleo_test(tst_vdbpanel LIBS paleo_ui_vdb paleo_workflow_vdb)
 # PR-D Task 4：上传页、工程选择、接收人、传输记录页的离线视图契约（tst_vdbpanel.cpp 加不下，另开一份）。
 add_paleo_test(tst_vdbuploadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
@@ -162,13 +187,82 @@ add_paleo_test(tst_vdbuploadwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbdownloadpage LIBS paleo_ui_vdb paleo_workflow_vdb)
 add_paleo_test(tst_vdbpanelwiring LIBS paleo_ui_vdb paleo_workflow_vdb)
 
-# PR-C Task 6：组装根与主窗接线。引擎、传输记录存储、编排的装配进 paleo_app（AppContext 所在的组装根库）。
-target_sources(paleo_app PRIVATE src/app/vdbwiring.cpp)
-# 主窗成员函数只能定义在主窗所在的 paleo_ui：挂子库会成环（主库 PUBLIC 链 paleo_ui_vdb）。
-target_sources(paleo_ui_shell PRIVATE src/ui/paleomainwindow_vdb.cpp) # paleo_ui_source_reason: 主窗成员函数，主窗在主库
-# 真实壳上的装配回归：AppContext + PaleoMainWindow + 产品的装配函数，不替换任何落点。
+# Phase 4 Pilot #2：VDB 插件完全脱离 paleo_ui_shell / paleo_app / paleo.exe 静态闭包，
+# 改 UI/编排仅重链 plugins/paleo_plugin_vdb.dll，经 IPaleoAppContext / IPaleoShellHost 宿主契约挂载。
+add_library(paleo_vdb_wiring INTERFACE)
+add_library(paleo_vdb_wiring_obj OBJECT
+  src/app/plugins/vdbhostwiring.h
+  src/app/plugins/vdbhostwiring.cpp)
+set_target_properties(paleo_vdb_wiring_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(paleo_vdb_wiring_obj PRIVATE PALEO_CORE_SHARED_BUILD=1)
+target_include_directories(paleo_vdb_wiring_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_vdb_wiring_obj
+  PUBLIC
+    paleo_ui_vdb_obj
+    paleo_workflow_vdb_obj
+    paleo_services_vdb_obj
+    paleo_ui_host
+    paleo_services_host
+    paleo_ui_common
+    paleo_ui_icons
+    paleo_ui_notify
+    paleo_qgis_map
+    paleo_services_projectdata
+    paleo_workflow_project
+    Qt6::Widgets)
+target_sources(paleo_vdb_wiring INTERFACE $<TARGET_OBJECTS:paleo_vdb_wiring_obj>)
+target_link_libraries(paleo_vdb_wiring INTERFACE
+  paleo_ui_vdb
+  paleo_workflow_vdb
+  paleo_services_vdb
+  paleo_ui_host
+  paleo_services_host
+  paleo_ui_common
+  paleo_ui_icons
+  paleo_ui_notify
+  paleo_qgis_map
+  paleo_services_projectdata
+  paleo_workflow_project
+  Qt6::Widgets)
+
+set(_paleo_vdb_plugin_private
+  paleo_core_sdk
+  paleo_runtime
+  paleo_data_gis
+  paleo_ui_kit
+  paleo_ui_host
+  paleo_services_host
+  paleo_services_projectdata
+  paleo_services_well
+  paleo_workflow_ops
+  paleo_workflow_project
+  Paleo::vdb_exchange
+  Qt6::Core
+  Qt6::Network
+  Qt6::Widgets)
+if(WIN32)
+  list(APPEND _paleo_vdb_plugin_private crypt32)
+endif()
+
+paleo_add_feature_plugin(paleo_plugin_vdb
+  OBJECT_LIBS
+    paleo_services_vdb_obj
+    paleo_workflow_vdb_obj
+    paleo_ui_vdb_obj
+    paleo_vdb_wiring_obj
+  SOURCES
+    src/app/plugins/vdbfeatureplugin.h
+    src/app/plugins/vdbfeatureplugin.cpp
+  LINK_PRIVATE
+    ${_paleo_vdb_plugin_private}
+)
+install(TARGETS paleo_plugin_vdb
+  LIBRARY DESTINATION plugins
+  RUNTIME DESTINATION plugins)
+
+# 真实壳上的装配回归：AppContext + PaleoMainWindow + VDB 宿主装配，不替换任何落点。
 # PR-D Task 6：上传的端到端验收要数平台侧收到了几份（只读打开模拟器的状态库，同网关契约测试）。
-add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_workflow_vdb paleo_services_vdb Qt6::Sql)
+add_paleo_test(tst_vdbshellwiring LIBS paleo_app paleo_vdb_wiring paleo_ui_vdb paleo_workflow_vdb paleo_services_vdb Qt6::Sql)
 # 最后两个用例对着仓库钉住的模拟器下载（Plan C Task 7 行为验收的无头版）；缺模拟器明确失败（设计 §9）。
 target_compile_definitions(tst_vdbshellwiring PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")

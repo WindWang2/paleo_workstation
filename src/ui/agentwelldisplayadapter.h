@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QByteArray>
 #include <QHash>
 #include <QJsonArray>
@@ -27,7 +28,7 @@ struct CurveData;
 // state_token，把 JSON 合同解码为 WellCompositePanel 的 typed 调用并把真实
 // getter 回读拼成回执。只接有限语义接口，不做对象名驱动的通用控件自动化，
 // 不打开/聚焦/滚动任何页面来回答查询。
-class AgentWellDisplayAdapter : public QObject,
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AgentWellDisplayAdapter : public QObject,
                                 public paleo::agent::welldisplay::Access
 {
   Q_OBJECT

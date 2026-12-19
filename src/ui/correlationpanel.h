@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QList>
 #include <QPair>
@@ -46,7 +47,7 @@ class PaleoTaskService;
 class PreviewDocService;
 struct LasCurve;
 
-class WellCorrelationPanel : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellCorrelationPanel : public QWidget
 {
   Q_OBJECT
   public:

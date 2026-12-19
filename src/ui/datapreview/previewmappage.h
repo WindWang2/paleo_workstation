@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -36,7 +37,7 @@ class PreviewIdentifyCore;
 // 迷你 TOC 侧栏（D4.x）+ 识别结果侧栏（D7.x）+ 剖面侧栏（D5.x）+
 // 统一错误态（D1.7）+ 键盘（D1.8，在 PreviewMapCanvas 内）+ 书签（D3.7）+
 // 复制坐标/截图（D3.8）。分支只管：建层 → addMapLayer → 按内容开工具。
-class PreviewMapPage : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewMapPage : public QWidget
 {
     Q_OBJECT
   public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QList>
 #include <QMetaObject>
 #include <QPointer>
@@ -39,7 +40,7 @@ class QgsLayoutViewToolAddItem;
 // Layout3DMap is deliberately absent: its GUI metadata is registered by
 // QGIS's 3D app integration, which an embedder process does not have; the
 // task allows trimming to Chart instead.
-class PaleoLayoutItemPalette : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutItemPalette : public QWidget
 {
     Q_OBJECT
 

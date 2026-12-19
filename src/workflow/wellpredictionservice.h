@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../ai/remotepredictionservice.h"
 #include "../ai/wellfaciesservice.h"
 #include <QPointer>
@@ -11,7 +12,7 @@ class PaleoTaskService;
 
 // 编图测井入口复用测井面板的 API 2.0 服务与输入计划；只产出冻结结果，
 // 工区属性与图件统一由 MappingWorkbench 发布。
-class WellPredictionService : public RemotePredictionService {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT WellPredictionService : public RemotePredictionService {
   Q_OBJECT
 public:
   explicit WellPredictionService(QObject *parent = nullptr);

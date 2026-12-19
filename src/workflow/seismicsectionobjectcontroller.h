@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "domain/seismic/seismicsectionobject.h"
 #include <QObject>
@@ -15,7 +16,7 @@ namespace paleo::seismicobj {
 // workflow/seismicsectionobjectcontroller — 地震剖面数据对象的领域编排器：
 // 管理剖面对象列表（剖面信息、地层属性、平面测线几何、特殊点位标注），负责工程持久化、
 // 点位正反坐标补齐，以及「剖面 ⇄ 平面」双向位置联动意图分发。纯功能层，不碰 QtWidgets / QGIS。
-class SeismicSectionObjectController : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT SeismicSectionObjectController : public QObject {
   Q_OBJECT
 public:
   explicit SeismicSectionObjectController(QObject *parent = nullptr);

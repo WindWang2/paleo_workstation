@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -30,7 +31,7 @@ class SequenceFrameworkColumnView;
 // 无头可测：CRUD/排序/保存都有不弹对话框的程序化入口（addSequence /
 // addSystemsTract / renameUnit / removeUnit / moveUnit / saveFramework），
 // 由 tst_sequenceframework_ui 直接驱动。
-class SequenceFrameworkPanel : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT SequenceFrameworkPanel : public QWidget
 {
   Q_OBJECT
   public:

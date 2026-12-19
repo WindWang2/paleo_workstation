@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QList>
 #include <QPointer>
@@ -60,7 +61,7 @@ class PaleoLayoutUndoStack;
 // itemsMenu() / settingsMenu() are the top-level ones, editMenu() / viewMenu()
 // / atlasMenu() / reportMenu() are the Layout menu's submenus.
 
-class PaleoShellDesignerInterface : public QgsLayoutDesignerInterface
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoShellDesignerInterface : public QgsLayoutDesignerInterface
 {
     Q_OBJECT
 
@@ -105,7 +106,7 @@ class PaleoShellDesignerInterface : public QgsLayoutDesignerInterface
     PaleoLayoutDesignerShell *m_shell = nullptr;
 };
 
-class PaleoLayoutDesignerShell : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutDesignerShell : public QDialog
 {
     Q_OBJECT
 

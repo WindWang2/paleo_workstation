@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QPointer>
 #include <QWidget>
@@ -11,7 +12,7 @@ class ValidationWorkflow;
 
 
 // ④验证 — run button + issues table + locate intent.
-class ValidatePage : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ValidatePage : public QWidget
 {
   Q_OBJECT
   public:

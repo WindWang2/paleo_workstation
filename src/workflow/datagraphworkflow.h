@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../services/datagraph.h"
 #include <QObject>
 #include <QPointer>
@@ -11,7 +12,7 @@ namespace paleo::jobs {
 class JobRunnerBase;
 template <class T> class JobRunner;
 } // namespace paleo::jobs
-class DataGraphWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT DataGraphWorkflow : public QObject {
   Q_OBJECT
 public:
   explicit DataGraphWorkflow(QObject *parent = nullptr);

@@ -1,4 +1,5 @@
 // 层：功能
+#include "domain/paleoexport.h"
 // workflow/dataopscommandservice — P1（data-commands 2026-11-08）：数据操作
 // 编排服务化与可信执行回执。原先散在视图层（ui/pages/dataopsundo.h 与
 // ui/pages/dataops/dataopscommands.h）的可执行核心下沉功能层：命令对象、
@@ -110,7 +111,7 @@ struct BatchReceipt
 // ---- 会话代数（P1-W2）-------------------------------------------------------
 // 面板在 catalog 会话变化（换对象/换路径）时 bump；命令执行/撤销前核对代数。
 // 只读判断归 catalog（refusesWrites），不加 catalog 内核状态。
-class DataOpsSession : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT DataOpsSession : public QObject
 {
   Q_OBJECT
 public:
@@ -243,7 +244,7 @@ private:
   DataCatalog *m_batchCat = nullptr;
 };
 
-class DataOpsUndoStack : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT DataOpsUndoStack : public QObject
 {
   Q_OBJECT
 

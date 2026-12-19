@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <functional>
 class QBoxLayout;
@@ -45,7 +46,7 @@ class WellPositionLegendWidget;
 class HiddenTrackBar;
 class EditSession;
 
-class WellCompositePanel : public QWidget
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositePanel : public QWidget
 {
   Q_OBJECT
 

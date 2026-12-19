@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QKeyEvent>
 #include <QWidget>
@@ -14,7 +15,7 @@ namespace seismic {
 // 点删除（保留 ≥2）。键盘（#752）：Tab/Shift+Tab 循环选节点，方向键微调
 // 位置/不透明度（Shift 粗调），Insert 插入、Delete 删除。变更实时发
 // transferFunctionChanged（面板即时重传 LUT）。
-class Seismic3DTfEditorWidget : public QWidget
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT Seismic3DTfEditorWidget : public QWidget
 {
     Q_OBJECT
 public:

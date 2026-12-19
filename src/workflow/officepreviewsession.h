@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QByteArray>
 #include <QList>
 #include <QObject>
@@ -16,7 +17,7 @@ class PreviewDocService;
 
 // 本机静态页托管 ranuts/document（OnlyOffice WASM）。只绑定 127.0.0.1，
 // 一次只暴露当前原件的私有副本。保存写入临时文件，不覆盖原件，也不转 PDF。
-class OfficePreviewSession : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT OfficePreviewSession : public QObject
 {
   Q_OBJECT
 public:

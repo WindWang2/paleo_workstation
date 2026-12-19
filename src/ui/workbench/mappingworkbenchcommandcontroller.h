@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "workbenchcommandhandler.h"
 #include "mappingreferencepanelregistry.h"
@@ -52,7 +53,7 @@ class MappingWorkbenchImpactFeedback : public QObject
 // 承接原 PaleoMainWindow::runWorkbenchCommand（#473/#538 分发链）：查询/编辑/
 // 生命周期三族分派 + 公共结果文案。每个 MappingWorkbenchPage 一个实例
 //（parent = 页面，随页面析构），主窗口只做装配与 commandRequested 委托。
-class MappingWorkbenchCommandController : public QObject, public WorkbenchCommandHandler
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingWorkbenchCommandController : public QObject, public WorkbenchCommandHandler
 {
     Q_OBJECT
   public:

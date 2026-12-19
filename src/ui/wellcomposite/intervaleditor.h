@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDialog>
 #include <QString>
@@ -47,7 +48,7 @@ QVector<FaciesInterval> sortedFaciesByDepth(const QVector<FaciesInterval> &inter
 } // namespace IntervalEditor
 
 // D3.4 岩性区间编辑对话框
-class LithoIntervalDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT LithoIntervalDialog : public QDialog
 {
   Q_OBJECT
 public:
@@ -70,7 +71,7 @@ private:
 };
 
 // D3.5 相区间编辑对话框（三级名 + 顶底）
-class FaciesIntervalDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT FaciesIntervalDialog : public QDialog
 {
   Q_OBJECT
 public:

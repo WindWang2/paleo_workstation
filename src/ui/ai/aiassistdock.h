@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include "../../ai/chat/chatmessage.h"
 #include "../../ai/chat/chatsessionindex.h"
 #include "../../workflow/aiconversationpresentation.h"
@@ -40,7 +41,7 @@ class QVBoxLayout;
 //
 // DESIGN.md：字体/色/spacing 一律经 PaleoTheme 取（面板代码不得自带色值），
 // 状态胶囊走 capsuleLabel；对话气泡不引入（transcript 平铺是既有形态）。
-class AiAssistDock : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AiAssistDock : public QWidget {
   Q_OBJECT
 public:
   explicit AiAssistDock(AiChatController *controller, QWidget *parent = nullptr);

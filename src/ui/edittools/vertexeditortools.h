@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <qgsmaptooledit.h>
 #include <QPointer>
 #include <QString>
@@ -79,7 +80,7 @@ class QgisTopologicalIndex;
 // take map CRS, so markers convert back through the canvas transform.
 // Cross-layer members carry positions in their own layer's CRS —
 // participation is gated to same-CRS layers, so no cross-CRS math here.
-class PaleoVertexTool : public QgsMapToolEdit
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoVertexTool : public QgsMapToolEdit
 {
     Q_OBJECT
   public:

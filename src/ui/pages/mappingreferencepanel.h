@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QHash>
 #include <QList>
@@ -22,7 +23,7 @@ class ReferenceView;
 namespace paleo::workbench { class MappingReferencePanelRegistry; }
 
 // 私有参考画布，不接管主图图层、编辑目标或地图工具；来源由宿主编排。
-class MappingReferencePanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingReferencePanel : public QWidget
 {
   Q_OBJECT
 public:
@@ -83,7 +84,7 @@ private:
 };
 
 // 单一停靠面板的内容：内部视图可增减，每个视图独立选择证据。
-class MappingEvidencePanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingEvidencePanel : public QWidget
 {
   Q_OBJECT
 public:

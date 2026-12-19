@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../catalog/catalogquery.h"
 #include "../catalog/datacatalog_types.h"
 #include "../services/evidenceindex.h"
@@ -23,7 +24,7 @@ template <class JobT> class JobRunner;
 //
 // 线程纪律：组件本体与成员全部属 GUI 线程；同步写连接由 IndexSyncJob 在
 // worker 线程内建/用/销独立 QSQLITE 连接完成（WAL 共存，不跨线程复用）。
-class MappingEvidenceIndexSync : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingEvidenceIndexSync : public QObject {
   Q_OBJECT
 public:
   explicit MappingEvidenceIndexSync(QObject *parent = nullptr);

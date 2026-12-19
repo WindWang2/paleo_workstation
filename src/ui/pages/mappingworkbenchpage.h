@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QStringList>
 #include <QVariantMap>
 #include <QMap>
@@ -23,7 +24,7 @@ class QTimer;
 class QShowEvent;
 class QVBoxLayout;
 class QTabWidget;
-class MappingWorkbenchPage : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT MappingWorkbenchPage : public QWidget {
   Q_OBJECT
 public:
   MappingWorkbenchPage(const QString &mode, MappingWorkbench *workbench,

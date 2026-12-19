@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPointer>
 #include <QByteArray>
@@ -17,7 +18,7 @@ Q_DECLARE_METATYPE(ProjectLayerData)
 
 // Coalesce import notifications into one background data preparation. Only
 // value results cross back to the owner; the app publishes and attaches layers.
-class ProjectLayerRefreshWorkflow : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT ProjectLayerRefreshWorkflow : public QObject {
   Q_OBJECT
 public:
   ~ProjectLayerRefreshWorkflow() override;

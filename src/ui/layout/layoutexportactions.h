@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDomDocument>
 #include <QHash>
 #include <QObject>
@@ -46,7 +47,7 @@ class PaleoTaskService;
 //     never modified, and outPath always receives the first selected page.
 //   * multi-page PNG/SVG exports write `base.ext` + `base_2.ext`, ... — the
 //     siblings are reported back in ExportOutcome::files.
-class PaleoLayoutExportActions : public QObject
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutExportActions : public QObject
 {
     Q_OBJECT
   public:

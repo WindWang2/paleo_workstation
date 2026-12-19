@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QHash>
 #include <QPixmap>
@@ -29,7 +30,7 @@ class RecycleBin;
 // 状态行出 reasonText 文案）；清除/移除是显式按钮（清锚有确认）。移除 =
 // 软删意图信号回属主（DataListPanel 的命令栈 + 可回收清单——版本级
 // catalog 操作，磁盘文件不动）。
-class WellAttachmentPanel : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT WellAttachmentPanel : public QDialog
 {
   Q_OBJECT
   public:

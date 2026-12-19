@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QPointer>
@@ -29,7 +30,7 @@ struct StatsRequest;
 // （catalog 成员版本是不可变行，无半成品回滚——契约允许的退化形态）。
 // 内存纪律：统计派生逐成员惰性读盘（均值/标准差一次一成员；分位数按行带
 // 集齐切片），不全体驻留。
-class RealizationWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT RealizationWorkflow : public QObject
 {
   Q_OBJECT
   public:

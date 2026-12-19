@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QStringList>
 class QComboBox;
@@ -9,7 +10,7 @@ class QLabel;
 class QPushButton;
 class QStackedWidget;
 
-class ImportSourceDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportSourceDialog : public QDialog
 {
   Q_OBJECT
 public:

@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QPointer>
 #include <QWidget>
@@ -11,7 +12,7 @@ class QToolButton;
 class PaleoDecorationManager;
 
 // 同一主画布和参考面板在宽屏并排，在窄屏共享同一位置。
-class WorkspaceComparison final : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT WorkspaceComparison final : public QWidget
 {
     Q_OBJECT
 public:

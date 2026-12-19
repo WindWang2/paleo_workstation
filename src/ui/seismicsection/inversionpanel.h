@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -24,7 +25,7 @@ struct InversionPanelParams {
     QString waveletPath;      // wavelet.json（DERIVED 资产或临时文件）
 };
 
-class InversionPanel : public QWidget {
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT InversionPanel : public QWidget {
     Q_OBJECT
 
 public:

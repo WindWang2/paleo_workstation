@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QVariantList>
 #include <QByteArray>
@@ -21,7 +22,7 @@ class QgisLayerService;
 // 编排不画像素：参数从视图收集，数值核在 algorithms/gridsolver，
 // 落盘/登记走 io（horizonbinner GeoTIFF + DerivedAssetRegistrar 受管版本），
 // 上图声明经 rasterReady 信号排队回壳（manifest 写有主线程纪律）。
-class SurfaceGriddingWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT SurfaceGriddingWorkflow : public QObject
 {
   Q_OBJECT
   public:

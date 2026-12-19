@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QByteArray>
 #include <QObject>
@@ -44,7 +45,7 @@ class WellCompositePanel;
 // 默认实例：attachWorkflows 装一次、全局可见；面板构造即挂接（生产序 =
 // 壳先装 sink、预览页后建面板；迟装时补挂已注册面板）。与 TrackRegistry
 // 同一视图层单例先例。
-class WellCompositeDerivedSink : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT WellCompositeDerivedSink : public QObject
 {
   Q_OBJECT
 

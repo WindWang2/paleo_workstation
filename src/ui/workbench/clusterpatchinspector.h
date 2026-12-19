@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QVariantList>
 #include <QWidget>
@@ -9,7 +10,7 @@ class QLabel;
 class QPushButton;
 class MappingWorkbench;
 
-class ClusterPatchInspector : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ClusterPatchInspector : public QWidget {
   Q_OBJECT
   Q_PROPERTY(bool readOnly READ readOnly WRITE setReadOnly)
 public:

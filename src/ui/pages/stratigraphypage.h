@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QWidget>
 #include <QHash>
 #include <QJsonObject>
@@ -10,7 +11,7 @@ class QLabel;
 class QMenu;
 class StratigraphySectionView;
 class QBoxLayout;class QComboBox;class QLineEdit;class QDoubleSpinBox;class QCheckBox;
-class StratigraphyPage : public QWidget {
+class PALEO_DOMAIN_UI_WELLS_EXPORT StratigraphyPage : public QWidget {
  Q_OBJECT
 public:
  explicit StratigraphyPage(StratigraphyWorkflow *workflow,QWidget *parent=nullptr);

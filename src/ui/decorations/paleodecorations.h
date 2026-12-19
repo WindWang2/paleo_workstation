@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QList>
 #include <QObject>
@@ -113,7 +114,7 @@ namespace PaleoDecorationTheme
 // Toggles decoration overlays on a QgsMapCanvas. Parented to the canvas by
 // default; paintDecorations() is the slot wired to renderComplete and is also
 // directly callable for offscreen paint checks.
-class PaleoDecorationManager : public QObject
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDecorationManager : public QObject
 {
     Q_OBJECT
   public:

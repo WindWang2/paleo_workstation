@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -25,7 +26,7 @@ class QgsLayout;
 // TemplateOutcome::itemCount counts *content* items (all QgsLayoutItems except
 // QgsLayoutItemPage paper items) — the QGIS loadFromTemplate return value also
 // drags in page items, which is not what a user means by "item count".
-class PaleoLayoutTemplates : public QObject
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PaleoLayoutTemplates : public QObject
 {
     Q_OBJECT
   public:

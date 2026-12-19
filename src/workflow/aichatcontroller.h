@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../ai/chat/chatmessage.h"
 #include "../ai/chat/chatsession.h"
 #include "../ai/chat/chatsessionarchive.h"
@@ -33,7 +34,7 @@ class AiChatRecentSummaries;
 //   · 工具执行失败 / 未绑定上下文 → 错误结果如实回灌（{"error": ...}），
 //     UI 呈失败卡片——不冒充成功。
 //   · token/上下文预算是字符近似口径（非精确 tokenizer），注释钉死。
-class AiChatController : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AiChatController : public QObject {
   Q_OBJECT
 public:
   explicit AiChatController(QObject *parent = nullptr);

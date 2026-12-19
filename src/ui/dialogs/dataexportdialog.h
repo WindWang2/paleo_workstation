@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include <QPointer>
 #include "../../domain/exportrequest.h"
@@ -13,7 +14,7 @@ class QPushButton;
 class QTimer;
 class PaleoTask;
 class PaleoTaskService;
-class DataExportDialog : public QDialog {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataExportDialog : public QDialog {
   Q_OBJECT
 public:
   DataExportDialog(CatalogQuery catalog, const QStringList &assetIds, PaleoTaskService *tasks, QWidget *parent = nullptr, const QStringList &selectedVersions = {});

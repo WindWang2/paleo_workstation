@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -29,7 +30,7 @@ Q_DECLARE_METATYPE(SelectionTarget)
 //   · setActiveUnit 只广播 activeUnitChanged，不碰 layerSvc / 地图视角 / 面板布局；
 //   · HorizonChipBar 仍走 setActiveHorizon（编辑模式，可触发懒加载）；
 //   · 分析页只读 activeUnit；combo/activeHorizon 仅界面编辑，不可驱动分析。
-class SelectionContext : public QObject
+class PALEO_DOMAIN_SERVICES_EXPORT SelectionContext : public QObject
 {
   Q_OBJECT
   public:

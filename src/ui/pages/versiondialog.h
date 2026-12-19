@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QDialog>
 #include "../windowsizing_internal.h"
 #include <QLabel>
@@ -52,7 +53,7 @@ inline QString versionSizeText(qint64 bytes)
   return QObject::tr("%1 MB").arg(QString::number(bytes / (1024.0 * 1024), 'f', 2));
 }
 
-class VersionTableDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT VersionTableDialog : public QDialog
 {
   Q_OBJECT
   public:

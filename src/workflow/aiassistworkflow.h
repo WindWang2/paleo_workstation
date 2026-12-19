@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
@@ -22,7 +23,7 @@ class DataCatalog;
 // commitAccepted() 显式落盘；接受/否决本身不写任何解释数据（测试断言
 // 提交前 catalog 零变更）。tile 分类产物是「派生栅格产品」（不是解释
 // 写入），照 T26 纪律落 artifacts/derived + DERIVED 版本。
-class AiAssistWorkflow : public QObject
+class PALEO_DOMAIN_MAPPING_WF_EXPORT AiAssistWorkflow : public QObject
 {
   Q_OBJECT
   public:

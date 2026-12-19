@@ -29,8 +29,7 @@
 #include <SARibbon.h>
 
 #include "../src/app/appcontext.h"
-#include "../src/app/vdbwiring.h"
-#include "../src/app/seismicsectionobjectwiring.h"
+#include "../src/app/pluginhostwiring.h"
 #include "../src/io/dataimportservice.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/qgis/qgisprojectservice.h"
@@ -138,14 +137,14 @@ private slots:
     m_win->attachWorkbench(m_ctx->mappingWorkbench());
     m_win->attachDocumentSession(m_ctx->documentSession());
     bindCapabilityDispatcher(m_win->commandDispatcher(), m_ctx->capabilityHost());
-    paleo::app::installVdbExchange(m_ctx, m_win);
-    paleo::app::installSeismicSectionObjects(m_ctx, m_win);
+    paleo::app::installRuntimePlugins(m_ctx, m_win);
     m_win->show();
     QVERIFY(m_win->commandDispatcher());
   }
 
   void cleanupTestCase()
   {
+    paleo::app::shutdownRuntimePlugins(m_ctx, m_win);
     delete m_win;
     m_win = nullptr;
   }

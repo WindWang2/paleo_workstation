@@ -31,7 +31,8 @@
 #include <memory>
 
 #include "../src/app/appcontext.h"
-#include "../src/app/vdbwiring.h"
+#include "../src/app/appcontexthostadapter.h"
+#include "../src/app/plugins/vdbhostwiring.h"
 #include "../src/io/dataimportservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
@@ -41,6 +42,8 @@
 #include "../src/services/vdbsettings.h"
 #include "../src/services/vdbtransferstore.h"
 #include "../src/ui/paleomainwindow.h"
+#include "../src/ui/host/idatapagehost.h"
+#include "../src/ui/host/paleoshellhostadapter.h"
 #include "../src/ui/pages/datapage.h"
 #include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/vdb/vdbconnectiondialog.h"
@@ -154,6 +157,17 @@ const QStringList kTouchedGroups{"vdb", "recentProjects", "viewDocuments"};
 
 } // namespace
 
+class TestDataPageHost final : public paleo::host::IDataPageHost {
+public:
+  explicit TestDataPageHost(PaleoMainWindow *win) : m_win(win) {}
+  void selectAsset(const QString &assetId) override {
+    if (!m_win) return;
+    if (auto *page = m_win->findChild<DataPage *>()) page->selectAsset(assetId);
+  }
+private:
+  QPointer<PaleoMainWindow> m_win;
+};
+
 class TestVdbShellWiring : public QObject {
   Q_OBJECT
 public:
@@ -162,6 +176,7 @@ public:
 private:
   AppContext *m_ctx = nullptr;
   PaleoMainWindow *m_win = nullptr;
+  std::unique_ptr<TestDataPageHost> m_dataPageHost;
   QTemporaryDir m_dir;
   QString m_project;
 
@@ -604,14 +619,23 @@ private slots:
                            m_ctx->editingSvc(), m_ctx->layoutSvc(), m_ctx->taskSvc());
     m_win->show();
     QApplication::processEvents();
+    m_dataPageHost = std::make_unique<TestDataPageHost>(m_win);
+    if (auto *shellHost = paleo::host::PaleoShellHostAdapter::ensureForWindow(m_win)) {
+      shellHost->registerUiBridge(QString::fromLatin1(paleo::host::UiBridgeIds::kDataPageHost),
+                                  m_dataPageHost.get());
+    }
   }
 
   void cleanupTestCase() {
     if (m_win) {
+      if (auto *shellHost = paleo::host::PaleoShellHostAdapter::ensureForWindow(m_win)) {
+        shellHost->unregisterUiBridge(QString::fromLatin1(paleo::host::UiBridgeIds::kDataPageHost));
+      }
       m_win->setProjectSaveAskForTesting(nullptr);
       delete m_win;
       m_win = nullptr;
     }
+    m_dataPageHost.reset();
     // 那几组先清空再按副本写回：这一趟新增的键（最近工程里的临时工程、文档会话）一并去掉。
     m_appSettings.sync();
     const QStringList keys = m_appSettings.allKeys();
@@ -623,14 +647,21 @@ private slots:
     if (!m_savedSettings.isEmpty()) QFile::remove(m_backupPath);
   }
 
+  void installVdb() {
+    auto *appHost = paleo::app::AppContextHostAdapter::ensureForContext(m_ctx);
+    auto *shellHost = paleo::host::PaleoShellHostAdapter::ensureForWindow(m_win);
+    QVERIFY(appHost && shellHost);
+    paleo::vdb::installVdbExchangeOnHost(*appHost, *shellHost);
+  }
+
   // 与 main.cpp 同一句：每个用例开头都装一遍，顺带钉住「重复安装不新增对象」。
-  void init() { paleo::app::installVdbExchange(m_ctx, m_win); }
+  void init() { installVdb(); }
   void cleanup() { m_ctx->closeProject(); }
 
   // 引擎、传输记录存储、编排都是 AppContext 的子对象（与它同寿命）；下载、上传、记录独立对话框及
   // 下载/上传功能区入口各一个。
   void installsOnceUnderTheContext() {
-    paleo::app::installVdbExchange(m_ctx, m_win);
+    installVdb();
     auto *engine = m_ctx->findChild<VdbEngine *>("vdbExchangeEngine");
     auto *store = m_ctx->findChild<VdbTransferStore *>("vdbTransferStore");
     auto *wf = workflow();

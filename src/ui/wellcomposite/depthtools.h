@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QDialog>
 #include <QPair>
@@ -72,7 +73,7 @@ bool updatePinText(QList<DepthPin> *pins, int index, const QString &text);
 } // namespace DepthTools
 
 // D2.7 Ctrl+G 跳深度对话框：输入深度（当前单位制），带范围校验提示
-class GotoDepthDialog : public QDialog
+class PALEO_DOMAIN_UI_WELLS_EXPORT GotoDepthDialog : public QDialog
 {
   Q_OBJECT
 

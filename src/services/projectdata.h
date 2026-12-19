@@ -1,5 +1,6 @@
 // 层：数据
 #pragma once
+#include "domain/paleoexport.h"
 #include "../metadata/layermanifest.h"
 #include <QObject>
 #include <QHash>
@@ -91,7 +92,7 @@ struct HorizonRasterInfo
   int inlineMin = -1, inlineMax = -1; // PALEO_INLINE_MIN/MAX metadata, -1 unknown
 };
 
-class ProjectDataFacade : public QObject
+class PALEO_DOMAIN_SERVICES_EXPORT ProjectDataFacade : public QObject
 {
   Q_OBJECT
   public:

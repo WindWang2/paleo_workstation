@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../catalog/catalogquery.h"
 
@@ -17,7 +18,7 @@ struct CatalogVersion;
 // draft 重入互斥与工程上下文。宿主矢量图层、feature/observer 的类型恢复、
 // 版本登记和井属性同步仍是宿主能力，经 Hooks 显式注入；本头与编排实现不
 // 直接出现宿主地图 API 符号，因此可由窄依赖测试独立驱动。
-class MappingEditingVersionService : public QObject {
+class PALEO_DOMAIN_MAPPING_WF_EXPORT MappingEditingVersionService : public QObject {
   Q_OBJECT
 public:
   enum class EditSaveStage { Idle, Registration, WellSync };

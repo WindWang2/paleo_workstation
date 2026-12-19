@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <qgsmaptoolcapture.h>
 #include <QString>
 #include "shapepreview.h"
@@ -15,7 +16,7 @@ class QgsPointXY;
 // (QgsMapToolCapture, CapturePoint).
 // Single left-click commits constraintDrawn("Point (x y)") in canvas CRS.
 // Esc or right-click cancels via drawAborted().
-class PaleoDrawPointTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDrawPointTool : public QgsMapToolCapture
 {
   Q_OBJECT
   public:
@@ -39,7 +40,7 @@ class PaleoDrawPointTool : public QgsMapToolCapture
 // Two left-clicks = center + radius point -> "Polygon ((...))" 24-vertex approximation;
 // right-click with 1 point planted uses cursor position as radius point;
 // bare right-click or Esc aborts.
-class PaleoDrawCircleTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDrawCircleTool : public QgsMapToolCapture
 {
   Q_OBJECT
   public:
@@ -67,7 +68,7 @@ class PaleoDrawCircleTool : public QgsMapToolCapture
 // Center + two axis endpoints (3 clicks) -> "Polygon ((...))" 36-vertex approximation;
 // right-click with 2 points planted uses cursor position as axis 2 endpoint;
 // bare right-click, right-click with 1 point, or Esc aborts.
-class PaleoDrawEllipseTool : public QgsMapToolCapture
+class PALEO_DOMAIN_UI_WELLS_EXPORT PaleoDrawEllipseTool : public QgsMapToolCapture
 {
   Q_OBJECT
   public:

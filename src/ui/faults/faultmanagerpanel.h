@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QPointer>
 #include <QWidget>
 
@@ -26,7 +27,7 @@ class FaultInterpretationController;
 // 能力：命名断层树（显隐勾选/改名/删除）、断层棒与层位切割子节点、
 // 撤销/重做镜像按钮、层位图切割多边形绘制（PaleoDrawPolygonTool 复用，
 // 落 controller.setCut）、上盘方向设置、SelectionContext 三视图联动高亮。
-class FaultManagerPanel : public QWidget
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT FaultManagerPanel : public QWidget
 {
     Q_OBJECT
 public:

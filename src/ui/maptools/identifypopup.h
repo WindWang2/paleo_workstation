@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include "../../qgis/identifytool.h"
 
@@ -10,7 +11,7 @@ class QToolButton;
 class QVBoxLayout;
 
 // 画布上的悬浮信息。多个命中时用上一处/下一处切换，不另开停靠面板。
-class IdentifyPopup : public QFrame, public IdentifyPresenter
+class PALEO_SHELL_EXPORT IdentifyPopup : public QFrame, public IdentifyPresenter
 {
   Q_OBJECT
 public:

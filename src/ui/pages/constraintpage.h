@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QString>
 #include <QVariantMap>
 #include <QVector>
@@ -37,7 +38,7 @@ struct SingleFactorDefinition;
 // 全保留）；厚度样本表挪进 CollapsibleSection（objectName 不变，默认收起），
 // 样本行仍由 MappingWorkflow typed 镜像到 ConstraintWorkflow::
 // setThicknessSamples（ARCH-06，原动态属性暗道已撤）。
-class ConstraintPage : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ConstraintPage : public QWidget
 {
   Q_OBJECT
   public:

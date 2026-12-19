@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "../services/storagegovernance.h"
 #include "../services/cataloghealth.h"
 #include "assetops.h"
@@ -9,7 +10,7 @@
 
 class PaleoTaskService;
 // No widgets. Live catalog stays on owner thread; workers receive values only.
-class StorageGovernanceController : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT StorageGovernanceController : public QObject {
   Q_OBJECT
 public:
   explicit StorageGovernanceController(QObject *parent = nullptr);

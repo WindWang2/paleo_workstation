@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QWidget>
 
@@ -14,7 +15,7 @@ class QTimer;
 //（lo/hi 着色区）+ 分箱可调 + 对数纵轴 + 导出 PNG。数据由分支从
 // PreviewRasterAnalysis::histogram() 取；重分箱经 binsChanged 信号回到
 // 分支再拉一次直方图（分箱口径在数据侧）。
-class PreviewHistogramWidget : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PreviewHistogramWidget : public QWidget
 {
     Q_OBJECT
   public:

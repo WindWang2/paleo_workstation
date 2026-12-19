@@ -4,16 +4,19 @@
 # 文件名刻意不用 extra- 前缀——extra-*.cmake 受 _paleo_extra_manifest 防漏对账。
 
 # ---- 功能层 ----
-add_library(paleo_linkage STATIC
+add_library(paleo_linkage INTERFACE)
+add_library(paleo_linkage_obj OBJECT
   src/linkage/selectioncontext.cpp
   src/linkage/unitselectionbridge.cpp
   src/linkage/wellmaplink.cpp
   src/linkage/seismicmaplink.cpp
   src/linkage/threewaylocator.cpp                  # 问题→三视图联动
 )
-target_link_libraries(paleo_linkage PUBLIC paleo_deps paleo_services_seismic paleo_services_runtime paleo_qgis_map paleo_domain paleo_seismic_sbm_facade)
+target_include_directories(paleo_linkage_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_linkage_obj PUBLIC paleo_deps paleo_services_seismic_obj paleo_services_runtime paleo_qgis_map paleo_domain paleo_seismic_sbm_facade)
 
-add_library(paleo_workflow_session STATIC
+add_library(paleo_workflow_session INTERFACE)
+add_library(paleo_workflow_session_obj OBJECT
   # P3i：会话壳（DocumentSession/Workflows 聚合）；功能源已迁各 paleo_workflow_*
   # P3：mapping* → paleo_workflow_mapping（cmake/extra-workflow-mapping.cmake）
   # P3b：aichat* → paleo_workflow_aichat（cmake/extra-workflow-aichat.cmake）
@@ -56,14 +59,16 @@ add_library(paleo_workflow_session STATIC
   # 方向39：相界类型编辑规则（赋类/带域/开放端）
   # 方向79：井附件锚深后补编辑编排（校验/列表面）
 )
-target_link_libraries(paleo_workflow_session PUBLIC paleo_workflow_project paleo_deps paleo_qgis_map paleo_store paleo_io paleo_services_preview paleo_services_runtime paleo_domain paleo_ai)
+target_include_directories(paleo_workflow_session_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_workflow_session_obj PUBLIC paleo_workflow_project_obj paleo_deps paleo_qgis_map paleo_store paleo_io paleo_services_preview paleo_services_runtime paleo_domain paleo_ai)
 
 # P3i：兼容旧链接名的 INTERFACE 伞——PUBLIC/INTERFACE 聚合 session + 功能子库
 add_library(paleo_workflow INTERFACE)
 target_link_libraries(paleo_workflow INTERFACE paleo_workflow_session)
 
 # ---- 视图层 ----
-add_library(paleo_ui_shell STATIC
+add_library(paleo_ui_shell INTERFACE)
+add_library(paleo_ui_shell_obj OBJECT
   # P5：UI 壳（主窗/Ribbon/编辑工具等）；功能源已迁各 paleo_ui_*
   src/ui/paleomainwindow_sources.cpp
   src/ui/paleostartupscreen.cpp
@@ -174,16 +179,17 @@ add_library(paleo_ui_shell STATIC
   src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
   src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先
 )
-target_link_libraries(paleo_ui_shell PUBLIC
+target_include_directories(paleo_ui_shell_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_ui_shell_obj PUBLIC
   paleo_ui_ai paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_icons
   paleo_ui_layout paleo_ui_mapping paleo_ui_notify paleo_ui_patterns paleo_ui_preview
-  paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme paleo_ui_vdb
+  paleo_ui_seismic paleo_ui_shortcuts paleo_ui_stratigraphy paleo_ui_theme
   paleo_ui_wellcomposite paleo_ui_wellsection
   paleo_deps paleo_ui_deps paleo_qgis_map paleo_qgis_edit paleo_qgis_layout
   paleo_workflow_session paleo_workflow_mapping paleo_workflow_project paleo_workflow_seismic
-  paleo_workflow_stratigraphy paleo_workflow_ops paleo_workflow_aichat paleo_workflow_vdb
+  paleo_workflow_stratigraphy paleo_workflow_ops paleo_workflow_aichat
   paleo_services_core paleo_services_runtime paleo_services_preview paleo_services_seismic
-  paleo_services_well paleo_services_projectdata paleo_services_vdb
+  paleo_services_well paleo_services_projectdata
   paleo_store paleo_linkage paleo_domain paleo_seismic_sbm_facade paleo_io paleo_ai paleo_saribbon paleo_sbm paleo_qgis_attribute_table)
 
 # P5：兼容旧链接名的 INTERFACE 伞
@@ -191,10 +197,12 @@ add_library(paleo_ui INTERFACE)
 target_link_libraries(paleo_ui INTERFACE paleo_ui_shell)
 
 # ---- 组装根 ----
-add_library(paleo_app STATIC src/app/appcontext.cpp src/app/appcontext_factories.cpp) # factories：#973 逐次操作对象工厂
+add_library(paleo_app INTERFACE)
+add_library(paleo_app_obj OBJECT src/app/appcontext.cpp src/app/appcontext_factories.cpp) # factories：#973 逐次操作对象工厂
 # appcontext_layers：图层刷新簇析出（core-deepening A-R2）；onnxwiring：模型注册表装配（方向83 装配根瘦身）
-target_sources(paleo_app PRIVATE src/app/appcontext_layers.cpp src/app/onnxwiring.cpp src/app/portableenvironment.cpp)
-target_link_libraries(paleo_app PUBLIC paleo_ui_shell paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
+target_sources(paleo_app_obj PRIVATE src/app/appcontext_layers.cpp src/app/onnxwiring.cpp src/app/portableenvironment.cpp src/app/pluginhostwiring.h src/app/pluginhostwiring.cpp)
+target_include_directories(paleo_app_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(paleo_app_obj PUBLIC paleo_ui_shell_obj paleo_workflow_capability paleo_workflow_python paleo_workflow_tile paleo_workflow_unitonnx paleo_workflow_results paleo_services_query paleo_services_fusion paleo_services_pythonanalysis paleo_services_pythonruntime paleo_services_capability paleo_services_toolresults paleo_qgis_map paleo_linkage
   paleo_io paleo_store paleo_domain paleo_ai)
 
 # ---- 兼容伞：旧链接方零改动，实际分派各模块 ----

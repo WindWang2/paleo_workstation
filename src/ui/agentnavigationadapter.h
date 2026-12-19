@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -21,7 +22,7 @@ class WellMapLink;
 //   · 预览：DataPreviewTabs 的 typed 接缝（固定版本/严格线号/完成回执），
 //     per-request 只读 SHA 策略随每次打开传入。
 // 只接有限语义接口，不做对象名驱动的通用控件自动化。
-class AgentNavigationAdapter : public QObject,
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AgentNavigationAdapter : public QObject,
                                public paleo::agent::navigation::SelectionAccess,
                                public paleo::agent::navigation::PreviewAccess
 {

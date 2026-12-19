@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QObject>
 #include <QString>
@@ -14,7 +15,7 @@ class QgisLayerService;
 // → 「临时配准 · 名」矢量图层实例化（告警橙虚线样式）→ 计数信号。
 // 壳只接信号做视图动作：状态栏文案、画布水印开关、zoomToLayer。
 // 本类不碰控件、不弹窗。
-class RegistrationWorkflow : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT RegistrationWorkflow : public QObject
 {
   Q_OBJECT
 

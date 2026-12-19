@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 
 #include <QPointer>
 #include <QPushButton>
@@ -23,7 +24,7 @@
 #include "../../services/datagraph.h"
 
 class PreviewDocService;
-class CatalogAsset;
+struct CatalogAsset;
 class QComboBox;
 class QHBoxLayout;
 class QVBoxLayout;
@@ -60,7 +61,7 @@ struct VersionRow;
 //（搜索 + 类型筛选 + 未决过滤条 + 树/表 viewStack）。数据访问只走
 // PreviewDocService 门面（壳经 DataPage 动态属性下发 setDocService）。
 // 信号签名与旧 DataPage 一致（薄壳转发到壳）。
-class DataListPanel : public QWidget
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
 {
   Q_OBJECT
 

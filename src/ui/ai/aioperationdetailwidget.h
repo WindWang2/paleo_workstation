@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QByteArray>
 #include <QString>
 #include <QWidget>
@@ -19,7 +20,7 @@ class QTableWidget;
 // 纪律：不做第二套状态机——所有状态/错误码原样呈现（可解释、不压扁）；
 // 切换 operation/port 后迟到回调按目标不匹配丢弃；本组件不触文件、不把
 // resultRef 解析为路径、不自动遍历全部端口/分页。
-class AiOperationDetailWidget : public QWidget {
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT AiOperationDetailWidget : public QWidget {
   Q_OBJECT
 public:
   explicit AiOperationDetailWidget(QWidget *parent = nullptr);

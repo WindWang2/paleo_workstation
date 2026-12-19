@@ -1,5 +1,6 @@
 // 层：视图
 #pragma once
+#include "domain/paleoexport.h"
 #include <QCheckBox>
 #include <QDialog>
 #include <QHBoxLayout>
@@ -20,7 +21,7 @@ namespace paleo::dataops
 // applyRequested 信号出壳（壳走 applyPendingResolutions，单事务）。零匹配/
 // 多候选的未决不进表——那些没有「恰好一口井」可归（与导入同一判据，不猜），
 // 由底部说明句如实告知剩余未决数。
-class PendingLinkDialog : public QDialog
+class PALEO_DOMAIN_UI_WORKSPACE_EXPORT PendingLinkDialog : public QDialog
 {
   Q_OBJECT
   public:

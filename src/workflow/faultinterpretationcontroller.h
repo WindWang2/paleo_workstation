@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include <QObject>
 #include <QPair>
 #include <QPointer>
@@ -23,7 +24,7 @@ namespace paleo::fault {
 // #480 P3-4：执行/重放返回 bool（false = 操作失败，如落盘失败）——
 // push 失败不入账（canUndo/count 不变、返回 false），undo/redo 失败时
 // 条目原地保留，历史不失序。
-class FaultEditStack : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT FaultEditStack : public QObject
 {
     Q_OBJECT
 public:
@@ -72,7 +73,7 @@ private:
 //     角色链接（词表既有角色，roleregistry.cpp）。
 //
 // 边界（Oracle #6）：不做断层封闭性/断距计算；不自动识别断层。
-class FaultInterpretationController : public QObject
+class PALEO_DOMAIN_WORKFLOW_EXPORT FaultInterpretationController : public QObject
 {
     Q_OBJECT
 public:

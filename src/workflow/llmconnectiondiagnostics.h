@@ -1,5 +1,6 @@
 // 层：功能
 #pragma once
+#include "domain/paleoexport.h"
 #include "llmdiagnosticcontract.h"
 #include "llmmodelinventory.h"
 #include "../ai/chat/chatmessage.h"
@@ -31,7 +32,7 @@ namespace paleo::chat {
 //     不读写会话存储——工具往返是内存协议探测，非业务执行。
 //   · 探测复用生产 LlmClient（同序列化/传输分类/错误终态）；诊断输出上限
 //     不高于候选允许值，实际值进报告。
-class LlmConnectionDiagnostics : public QObject {
+class PALEO_DOMAIN_WORKFLOW_EXPORT LlmConnectionDiagnostics : public QObject {
   Q_OBJECT
 public:
   // 探测输出的输出 token 上限（≤候选允许值；实际值记录进报告）。

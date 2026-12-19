@@ -460,6 +460,8 @@ private slots:
   void nearAntipodalArcsStayContinuous();
   // #126：上翘井（井斜>90°）TVD→MD 反解满足正向换算，多解取首次到达。
   void tvdToMdUpDipWell();
+  // #1379：首站井斜已 >90° 时锚段上翘，反解不得落去更深测段。
+  void tvdToMdUpTiltedFirstStationKeepsAnchorSolution();
   // 方向 98 治本逐位对拍：pointAt/tvdToMd 与治本前基准（RefSurvey）在
   // 形状库 + 种子随机表上网格全对拍（含 NaN/表前/表后/最深外目标）。
   void tvdToMdParityWithLegacy();
@@ -732,6 +734,21 @@ void tst_deviation::tvdToMdUpDipWell()
 // 但数值必须有界：RF=(2/β)tan(β/2) 在 β=π 时≈1.04e16，与数学上恒 0 的
 // (cos i1+cos i2)（浮点 0±1ulp）相乘，旧实现把 1ulp 放大成 O(ΔMD) 噪声
 // ——本输入上旧实现整段位移总量≈0.99·ΔMD，超过半圆弧的弦长 2ΔMD/π。
+void tst_deviation::tvdToMdUpTiltedFirstStationKeepsAnchorSolution()
+{
+  // 最浅一站（md 500）井斜已 120°（cos=-0.5）：锚段 tvd=-0.5·md 单调下降，
+  // tvd -200 在 md 400 首达；回降测段同垂深再现时也不得取更深的解。
+  QVector<DeviationStation> stations;
+  appendStations(stations, {500.0, 120.0, 0.0, 1500.0, 60.0, 0.0});
+  QString err;
+  auto survey = WellDeviationSurvey::fromStations(stations, &err);
+  QVERIFY2(survey.has_value(), qPrintable(err));
+  const double back = survey->tvdToMd(-200.0);
+  QVERIFY2(std::isfinite(back), "锚段解不得丢失");
+  QVERIFY2(std::fabs(back - 400.0) < 1e-6, qPrintable(QString::number(back)));
+  QVERIFY(std::fabs(survey->tvdAt(back) - (-200.0)) < 1e-6);
+}
+
 void tst_deviation::antipodalReversalStaysBounded()
 {
   QVector<DeviationStation> stations;

@@ -284,6 +284,40 @@ private slots:
     QVERIFY(catalog.versionById(id).parentVersionIds.isEmpty());
   }
 
+  // ---- #1386：登记失败不得假成功——脏态保留、可重试、关窗仍询问 ----
+  void failedRegistrationKeepsEditsDirty()
+  {
+    QTemporaryDir dir;
+    const QString srcPath = dir.filePath(QStringLiteral("well.xml"));
+    {
+      QFile f(srcPath);
+      QVERIFY(f.open(QIODevice::WriteOnly));
+      f.write(makeSourceXml().toUtf8());
+      f.close();
+    }
+    WellCompositeDerivedSink sink;
+    // 不绑 catalog/序列化器——登记必失败（catalog 未绑定）
+    WellCompositePanel panel;
+    sink.watchPanel(&panel);
+    QVERIFY(panel.loadComprehensiveXml(srcPath));
+    panel.editSession()->insertMarker(QStringLiteral("T1"), 1500.0);
+    QVERIFY(panel.editSession()->isDirty());
+
+    QSignalSpy failed(&sink, &WellCompositeDerivedSink::derivedFailed);
+    QVERIFY2(!panel.saveDerived(), "登记失败必须返回 false");
+    QCOMPARE(failed.count(), 1);
+    QVERIFY2(panel.editSession()->isDirty(), "失败不得 markSaved——脏态保留");
+    QVERIFY(panel.hasUnsavedDerivedEdits());
+
+    // 补齐装配后重试成功：脏态清除
+    DataCatalog catalog;
+    QVERIFY(catalog.open(dir.path()));
+    sink.bind(&catalog, dir.path());
+    sink.setSerializer(ioSerializer());
+    QVERIFY(panel.saveDerived());
+    QVERIFY(!panel.editSession()->isDirty());
+  }
+
   // ---- 深度装配直驱（不经 sink）：数学面 + 复位 ----
   void depthAssemblyDirect()
   {

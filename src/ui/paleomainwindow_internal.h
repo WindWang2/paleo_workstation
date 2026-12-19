@@ -33,11 +33,11 @@ struct PageDockState
   PaleoDockWidget *wellSection;
   bool previewMaximized;
   PaleoDockWidget *right = nullptr;
+  PaleoDockWidget *inspector = nullptr;
 };
 
 void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
                          QMainWindow *window = nullptr);
-void hideAllDocksForCorrelation(QMainWindow *win);
 // The project inspector can be temporarily masked on home/correlation while
 // a tabified Agent stays visible. Remember the user's front tab across the mask.
 bool inspectorPrecedesAgent(QMainWindow *window);

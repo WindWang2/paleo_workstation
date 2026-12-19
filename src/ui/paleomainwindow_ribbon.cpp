@@ -36,6 +36,7 @@
 #include <QPoint>
 #include <QPointer>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolButton>
@@ -257,7 +258,10 @@ void PaleoMainWindow::buildRibbon()
       QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).setValue(
           QStringLiteral("ui/workspace/compactRibbon"), bar->isMinimumMode());
   });
+  bar->setMinimumMode(QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).value(QStringLiteral("ui/workspace/compactRibbon"), true).toBool());
   syncRibbonMode();
+  if (auto *s = paleo::shortcuts::bindShortcut(QStringLiteral("main.workspace.inspector"), this))
+    connect(s, &QShortcut::activated, this, [this] { openWorkspaceInspector(); });
 
   // vendor SARibbon 把命令钮设成 NoFocus：补 TabFocus + 聚焦滚入；滚动按钮
   // 是匿名图标件，命名一轮。两处都是幂等，attachWorkflows 后再补一轮。

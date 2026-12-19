@@ -91,6 +91,8 @@ class WorkspaceDockDocuments;
 class WorkspaceContextBar;
 class WorkspaceStatusBarController;
 class ViewInteractionBanner;
+class ViewOutlineHost;
+class WorkspaceInspectorPanel;
 class QTabBar;
 class QStackedWidget;
 class QSplitter;
@@ -244,6 +246,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     void openAssetWithView(const QString &assetId, const QString &viewTypeId);
     void openCompositePreset(const QString &presetId);
     void tearOffCurrentTab();
+    void openWorkspaceInspector();
     // #748：主窗口撤销组（QUndoGroup 焦点路由，paleomainwindow_undogroup.cpp）。
     PaleoUndoGroupRouter *undoRouter();
 
@@ -492,7 +495,8 @@ public:
     void buildCoordinateTools(class QLabel *coordLabel); // QGIS 坐标定位/复制/转换
     void wireErrorHubStatus();    // 状态栏错误胶囊 + ErrorHub 计数同步
     void registerPageShortcuts(); // Ctrl+1..5 / Ctrl+Tab（方向 63 注册表）
-    void restoreCorrelationDocks();
+    void buildWorkspaceInspectorDock();
+    void syncInspectorSelection();
     PaleoDockWidget *prepareMappingReferenceDock();
     bool showMappingReference(const QString &layerId, QString *error);
     void buildRibbonPanels(DataPage *data, PredictPage *predict, ConstraintPage *constraint,
@@ -643,7 +647,6 @@ public:
     StratigraphyPage *m_stratigraphyPage = nullptr;
     WorkspaceDockDocuments *m_workspaceDocuments = nullptr;
     QTabBar *m_visualizationTabs = nullptr;
-    QList<QPointer<QDockWidget>> m_correlationHiddenDocks;
     QStackedWidget *m_centerStack = nullptr;   // page0=startup, page1=workspace
     QStackedWidget *m_workspaceStack = nullptr; // page0=画布面，page1=数据面，page2=地层对比
     QPointer<QPushButton> m_newProjectButton;
@@ -666,7 +669,10 @@ public:
     QPointer<MappingWorkbenchPage> m_mappingPredictPage;
     bool m_previewMaximized = false;
     PaleoDockWidget *m_leftDock = nullptr;
+    ViewOutlineHost *m_viewOutlineHost = nullptr;
     PaleoDockWidget *m_rightDock = nullptr;
+    PaleoDockWidget *m_inspectorDock = nullptr;
+    WorkspaceInspectorPanel *m_inspectorPanel = nullptr;
     PaleoDockWidget *m_bottomDock = nullptr;
     // ---- wave/layer-platform：左 dock 图层平台（面板 + 档案工具条 + 服务） ----
     LayerTreePanel *m_layerPanel = nullptr;

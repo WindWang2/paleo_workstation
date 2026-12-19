@@ -82,18 +82,36 @@ namespace paleo::mainwindow_internal
 void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
                          QMainWindow *window)
 {
+  const bool inWorkspace = pageId != QLatin1String("startup");
+  const bool allowDocks = inWorkspace && !s.previewMaximized;
   if (s.right)
-    s.right->setProgrammaticVisible(pageId != QLatin1String("startup") &&
-        pageId != QLatin1String("correlation") && s.right->userWantsVisible() && !s.previewMaximized);
-  s.dataList->setProgrammaticVisible(pageId == QLatin1String("data") &&
-                                     s.dataList->userWantsVisible() && !s.previewMaximized);
+    s.right->setProgrammaticVisible(allowDocks && s.right->userWantsVisible());
+  if (s.inspector)
+    s.inspector->setProgrammaticVisible(allowDocks && s.inspector->userWantsVisible());
 
-  // 数据页面纯三栏布局（数据导航树 | 预览可视化 | 属性面板），不要图层树与底部的横向面板（日志/任务等）。
-  // 离开数据页面切到编图页面时，恢复用户期望的图层树与底栏状态。
+  // 方案 B（DESIGN.md 2026-12-19）：左侧单一停靠槽位 [工区数据 | 视图内容]
+  // 在所有工作区页面（含数据管理与地层对比）并存，切页不再强行隐藏另一页签；
+  // 仅在二者可见时切换前置页签。
+  if (s.dataList)
+    s.dataList->setProgrammaticVisible(allowDocks && s.dataList->userWantsVisible());
+  if (s.left)
+    s.left->setProgrammaticVisible(allowDocks && s.left->userWantsVisible());
+  if (allowDocks)
+  {
+    if (pageId == QLatin1String("data"))
+    {
+      if (s.dataList && s.dataList->isVisible())
+        s.dataList->raise();
+    }
+    else if (s.left && s.left->isVisible())
+    {
+      s.left->raise();
+    }
+  }
+
+  // 数据页面底部保留给预览与视图空间；离开数据页面后恢复用户期望的底栏状态。
   if (pageId == QLatin1String("data"))
   {
-    if (s.left)
-      s.left->setProgrammaticVisible(false);
     if (s.bottom)
       s.bottom->setProgrammaticVisible(false);
     if (s.wellSection)
@@ -101,8 +119,6 @@ void applyPageDockPolicy(const QString &pageId, const PageDockState &s,
   }
   else
   {
-    if (s.left && s.left->userWantsVisible())
-      s.left->setProgrammaticVisible(true);
     if (s.bottom && s.bottom->userWantsVisible())
       s.bottom->setProgrammaticVisible(true);
     if (s.wellSection && s.wellSection->userWantsVisible() && !s.wellSection->property("workspaceCentralDocument").toBool())
@@ -125,39 +141,7 @@ bool inspectorPrecedesAgent(QMainWindow *window)
   return window->property("inspectorBeforeAgent").toBool();
 }
 
-void hideAllDocksForCorrelation(QMainWindow *win)
-{
-  // 原生地层对比页拥有井组、曲线和结果面；整片中央区域让给它。
-  for (auto *dock : win->findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly))
-  {
-    if (dock->objectName() == QLatin1String("aiAgentDock")) continue;
-    if (auto *paleoDock = qobject_cast<PaleoDockWidget *>(dock))
-      paleoDock->setProgrammaticVisible(false);
-    else
-      dock->hide();
-  }
-}
-
 } // namespace paleo::mainwindow_internal
-
-void PaleoMainWindow::restoreCorrelationDocks()
-{
-  for (const auto &dock : m_correlationHiddenDocks)
-    if (dock && !dock->property("workspaceCentralDocument").toBool())
-    {
-      // 与 applyPageDockPolicy 同一纪律：地层对比页期间用户经「布局」菜单收起面板
-      // （toggleViewAction → setVisible 记下 userWantsVisible=false）后，离开
-      // 时不得被恢复强制拉回。
-      if (auto *paleoDock = qobject_cast<PaleoDockWidget *>(dock.data()))
-      {
-        if (paleoDock->userWantsVisible())
-          paleoDock->setProgrammaticVisible(true);
-      }
-      else
-        dock->show();
-    }
-  m_correlationHiddenDocks.clear();
-}
 
 void PaleoMainWindow::showPage(const QString &pageId)
 {
@@ -174,19 +158,8 @@ void PaleoMainWindow::showPage(const QString &pageId)
   auto *agent = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"), Qt::FindDirectChildrenOnly);
   const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
   const bool inspectorFirst = paleo::mainwindow_internal::inspectorPrecedesAgent(this);
-  const bool enteringCorrelation = pageId == QLatin1String("correlation") &&
-                                   m_currentPage != pageId;
   const bool leavingCorrelation = m_currentPage == QLatin1String("correlation") &&
                                   pageId != m_currentPage;
-  if (leavingCorrelation)
-    restoreCorrelationDocks();
-  if (enteringCorrelation)
-  {
-    setProperty("inspectorBeforeAgent", inspectorFirst);
-    for (auto *dock : findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly))
-      if (!dock->isHidden() && dock->objectName() != QLatin1String("aiAgentDock"))
-        m_correlationHiddenDocks.append(dock);
-  }
   m_currentPage = pageId;
   bool toMap = true;
   if (m_workspaceDocuments) {
@@ -238,12 +211,11 @@ void PaleoMainWindow::showPage(const QString &pageId)
     prepareMappingReferenceDock();
   paleo::mainwindow_internal::applyPageDockPolicy(
       pageId, {m_leftDock, m_dataListDock, m_bottomDock, m_wellSectionDock,
-               m_previewMaximized, m_rightDock}, this);
+               m_previewMaximized, m_rightDock, m_inspectorDock}, this);
 
   if (pageId == QLatin1String("correlation"))
   {
-    paleo::mainwindow_internal::hideAllDocksForCorrelation(this);
-    m_centerStack->setCurrentIndex(1); // 显示原生地层对比视图
+    m_centerStack->setCurrentIndex(1); // 显示原生地层对比视图（停靠栏保留用户意愿，全屏专注统一走 F8）
     // Native correlation shares the current Paleo project. No external process.
   }
   else if (leavingCorrelation && (!m_projectSvc || m_projectSvc->projectPath().isEmpty()) &&
@@ -302,14 +274,13 @@ void PaleoMainWindow::showStartup()
 {
   exitWorkspaceFocus(this);
   setProperty("inspectorBeforeAgent", paleo::mainwindow_internal::inspectorPrecedesAgent(this));
-  if (m_currentPage == QLatin1String("correlation"))
-    restoreCorrelationDocks();
   // 只读工程（另一实例持锁打开）回起始页不得重置只读态——现取 store 真源，
   // 否则编辑工具条重新点亮、进入最终无法保存的编辑会话。
   setProjectReadOnly(m_projectStore && m_projectStore->isReadOnly());
   m_currentPage = QStringLiteral("startup");
   if (m_leftDock) m_leftDock->setProgrammaticVisible(false);
   if (m_rightDock) m_rightDock->setProgrammaticVisible(false);
+  if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(false);
   if (m_dataListDock)
     m_dataListDock->setProgrammaticVisible(false);
   if (m_centerStack)

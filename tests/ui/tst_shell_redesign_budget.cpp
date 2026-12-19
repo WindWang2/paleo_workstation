@@ -1,0 +1,299 @@
+// Phase V3b + V4 shell UI redesign & viewport budget regression tests.
+// Also supports optional desktop screenshot capture when PALEO_UI_SCREENSHOT_DIR is set.
+#include <QtTest>
+
+#include <QApplication>
+#include <QDir>
+#include <QDockWidget>
+#include <QScopeGuard>
+#include <QSettings>
+#include <QStackedWidget>
+#include <QTabBar>
+#include <QTemporaryDir>
+#include <QToolButton>
+#include <QTreeWidget>
+
+#include "app/appcontext.h"
+#include "linkage/selectioncontext.h"
+#include "linkage/viewlinkagehub.h"
+#include "qgis/qgiscanvascontroller.h"
+#include "qgis/qgisprojectservice.h"
+#include "services/workspace/viewdescriptor.h"
+#include "ui/datapreview/datapreviewtabs.h"
+#include "ui/paleodockwidget.h"
+#include "ui/paleomainwindow.h"
+#include "ui/paleotheme.h"
+#include "ui/workspace/compositeviewtab.h"
+#include "ui/workspace/viewoutlinehost.h"
+#include "ui/workspace/workspacecontextbar.h"
+#include "ui/workspace/workspaceinspectorpanel.h"
+#include "workflow/commanddispatcher.h"
+
+#include <qgsmapcanvas.h>
+
+class TestShellRedesignBudget : public QObject {
+  Q_OBJECT
+public:
+  explicit TestShellRedesignBudget(AppContext *ctx) : m_ctx(ctx) {}
+
+private:
+  AppContext *m_ctx = nullptr;
+
+  static void clearSettings() {
+    QSettings(QStringLiteral("paleo"), QStringLiteral("paleo")).clear();
+    PaleoTheme::applyTheme(PaleoTheme::Theme::Light);
+  }
+
+  static void captureIfRequested(QWidget &win, const QString &fileName) {
+    const QString dir = qEnvironmentVariable("PALEO_UI_SCREENSHOT_DIR");
+    if (dir.isEmpty()) {
+      return;
+    }
+    QVERIFY(QDir().mkpath(dir));
+    QCoreApplication::processEvents();
+    QTest::qWait(80);
+    const QString outPath = QDir(dir).filePath(fileName);
+    QVERIFY2(win.grab().save(outPath), qPrintable(outPath));
+    qInfo() << "Saved screenshot:" << outPath;
+  }
+
+private slots:
+  void initTestCase() { QVERIFY2(m_ctx->ready(), "AppContext failed to initialize QgisRuntime"); }
+  void init() { clearSettings(); }
+  void cleanup() { clearSettings(); }
+
+  void testCompactRibbonAndViewportBudget() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+
+    QVERIFY2(win.ribbonBar()->isMinimumMode(), "Ribbon must default to 34px compact mode");
+    win.resize(1440, 900);
+    win.show();
+    win.activateWindow();
+    QCoreApplication::processEvents();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("budget.qgz"))));
+    win.showPage(QStringLiteral("compose"));
+    QTest::qWait(60);
+
+    auto *dataDock = win.findChild<PaleoDockWidget *>(QStringLiteral("dataListDock"));
+    auto *outlineDock = win.findChild<PaleoDockWidget *>(QStringLiteral("layerTreeDock"));
+    auto *inspectorDock = win.findChild<PaleoDockWidget *>(QStringLiteral("workspaceInspectorDock"));
+    auto *taskDock = win.findChild<PaleoDockWidget *>(QStringLiteral("pagePanelDock"));
+    auto *agentDock = win.findChild<PaleoDockWidget *>(QStringLiteral("aiAgentDock"));
+    auto *focusBtn = win.findChild<QToolButton *>(QStringLiteral("workspaceFocusButton"));
+    QVERIFY(dataDock && outlineDock && inspectorDock && taskDock && agentDock && focusBtn);
+
+    QVERIFY(win.tabifiedDockWidgets(dataDock).contains(outlineDock));
+    QVERIFY(!dataDock->isHidden() && !outlineDock->isHidden());
+    QVERIFY(inspectorDock->isHidden() && taskDock->isHidden() && agentDock->isHidden());
+
+    const auto ratio = [&] {
+      const QSize vp = canvas.canvas()->viewport()->size();
+      return double(vp.width()) * vp.height() / (double(win.width()) * win.height());
+    };
+    const double browseRatio = ratio();
+    qInfo() << "V3b browse ratio:" << browseRatio << "ribbon height:" << win.ribbonBar()->height();
+    QVERIFY2(browseRatio >= 0.65,
+             qPrintable(QStringLiteral("browse ratio %1 < 0.65").arg(browseRatio)));
+
+    focusBtn->click();
+    QTRY_VERIFY(focusBtn->isChecked());
+    QTest::qWait(60);
+    const double focusRatio = ratio();
+    qInfo() << "V3b focus ratio:" << focusRatio;
+    QVERIFY2(focusRatio >= 0.82,
+             qPrintable(QStringLiteral("focus ratio %1 < 0.82").arg(focusRatio)));
+    focusBtn->click();
+    QTRY_VERIFY(!focusBtn->isChecked());
+  }
+
+  void testUnifiedLeftSlotAndDynamicViewOutline() {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.resize(1440, 900);
+    win.show();
+    auto *outline = win.findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost"));
+    QVERIFY(outline);
+    auto *stack = outline->findChild<QStackedWidget *>(QStringLiteral("viewOutlineStack"));
+    QVERIFY(stack);
+    QCOMPARE(stack->currentIndex(), 0); // LayerTreePanel for 2D map
+
+    outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismic3D),
+                           QStringLiteral("三维地震"), false);
+    QCOMPARE(stack->currentIndex(), 1);
+    QVERIFY(outline->outlineTree()->topLevelItemCount() >= 4);
+    QVERIFY(outline->scopeHeaderText().contains(QStringLiteral("三维地震")));
+
+    outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection),
+                           QStringLiteral("地震剖面"), true);
+    QCOMPARE(stack->currentIndex(), 1);
+    QVERIFY(outline->scopeHeaderText().contains(QStringLiteral("组合")));
+    QVERIFY(outline->outlineTree()->topLevelItemCount() >= 3);
+
+    outline->setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kMap2D),
+                           QStringLiteral("二维地图"), false);
+    QCOMPARE(stack->currentIndex(), 0);
+  }
+
+  void testRightDrawerRoleSeparationAndInspector() {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.resize(1440, 900);
+    win.show();
+
+    auto *inspectorDock = win.findChild<PaleoDockWidget *>(QStringLiteral("workspaceInspectorDock"));
+    auto *taskDock = win.findChild<PaleoDockWidget *>(QStringLiteral("pagePanelDock"));
+    auto *agentDock = win.findChild<PaleoDockWidget *>(QStringLiteral("aiAgentDock"));
+    auto *panel = win.findChild<WorkspaceInspectorPanel *>(QStringLiteral("workspaceInspectorPanel"));
+    QVERIFY(inspectorDock && taskDock && agentDock && panel);
+
+    QVERIFY(inspectorDock->isHidden() && taskDock->isHidden() && agentDock->isHidden());
+
+    // Qt's tabifiedDockWidgets() only reports currently visible tabified peers.
+    taskDock->show();
+    inspectorDock->show();
+    agentDock->show();
+    QCoreApplication::processEvents();
+    QVERIFY(win.tabifiedDockWidgets(taskDock).contains(inspectorDock));
+    QVERIFY(win.tabifiedDockWidgets(taskDock).contains(agentDock));
+    taskDock->hide();
+    agentDock->hide();
+    inspectorDock->hide();
+    QCoreApplication::processEvents();
+
+    win.openWorkspaceInspector();
+    QTRY_VERIFY(!inspectorDock->isHidden());
+    QVERIFY(!panel->isMoreExpanded());
+
+    m_ctx->selection()->setActiveHorizon(QStringLiteral("T72"));
+    m_ctx->selection()->setSelection({QStringLiteral("A1")}, QStringLiteral("wellpanel"));
+    QCOMPARE(panel->horizonValueText(), QStringLiteral("T72"));
+    QCOMPARE(panel->wellValueText(), QStringLiteral("A1"));
+    QVERIFY(panel->summaryTitle().contains(QStringLiteral("A1")));
+
+    auto *moreToggle = panel->findChild<QToolButton *>(QStringLiteral("inspectorMoreToggle"));
+    QVERIFY(moreToggle);
+    moreToggle->click();
+    QVERIFY(panel->isMoreExpanded());
+    moreToggle->click();
+    QVERIFY(!panel->isMoreExpanded());
+  }
+
+  void testCorrelationNonDestructiveDockPolicy() {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.resize(1440, 900);
+    win.show();
+
+    auto *dataDock = win.findChild<PaleoDockWidget *>(QStringLiteral("dataListDock"));
+    auto *outlineDock = win.findChild<PaleoDockWidget *>(QStringLiteral("layerTreeDock"));
+    QVERIFY(dataDock && outlineDock);
+
+    win.showPage(QStringLiteral("predict"));
+    QVERIFY(!dataDock->isHidden() && !outlineDock->isHidden());
+
+    win.showPage(QStringLiteral("correlation"));
+    QVERIFY2(!dataDock->isHidden(), "correlation must not force-hide dataListDock");
+    QVERIFY2(!outlineDock->isHidden(), "correlation must not force-hide layerTreeDock");
+
+    win.showPage(QStringLiteral("compose"));
+    QVERIFY(!dataDock->isHidden() && !outlineDock->isHidden());
+  }
+
+  void testComposite2x2AndCaptureScreenshots() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+
+    win.resize(1440, 900);
+    win.show();
+    win.activateWindow();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("visual.qgz"))));
+    win.showPage(QStringLiteral("compose"));
+    m_ctx->selection()->setActiveHorizon(QStringLiteral("T72"));
+    QTest::qWait(80);
+
+    // Light single-view capture
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), false}});
+    captureIfRequested(win, QStringLiteral("v3b_light_single_view.png"));
+
+    // Dark single-view capture
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), true}});
+    captureIfRequested(win, QStringLiteral("v3b_dark_single_view.png"));
+
+    // Switch back to light and open 2x2 composite preset
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), false}});
+    win.openCompositePreset(QStringLiteral("preset.well_seismic_joint"));
+    QTest::qWait(80);
+
+    auto *comp = win.findChild<CompositeViewTab *>();
+    QVERIFY(comp);
+    QVERIFY(!comp->isNarrowDegraded());
+
+    // Collapse left nav to verify 400x300 budget per 2x2 pane at 1440x900
+    auto *navBtn = win.findChild<QToolButton *>(QStringLiteral("workspaceNavigationButton"));
+    QVERIFY(navBtn);
+    navBtn->click();
+    QTest::qWait(80);
+
+    const auto leafIds = comp->currentLayout().leafInstanceIds();
+    QCOMPARE(leafIds.size(), 4);
+    for (const QString &id : leafIds) {
+      QWidget *w = comp->paneContent(id);
+      QVERIFY2(w && w->width() >= 400 && w->height() >= 300,
+               qPrintable(QStringLiteral("pane %1 size=%2x%3")
+                              .arg(id)
+                              .arg(w ? w->width() : 0)
+                              .arg(w ? w->height() : 0)));
+    }
+
+    // Focus a specific pane and verify context bar & outline host sync
+    comp->focusPane(leafIds.at(1));
+    QCoreApplication::processEvents();
+    auto *outline = win.findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost"));
+    QVERIFY(outline && outline->isCompositePaneContext());
+
+    // Show inspector and left nav cleanly for rich composite screenshots
+    navBtn->click();
+    win.openWorkspaceInspector();
+    m_ctx->selection()->setSelection({QStringLiteral("A1")}, QStringLiteral("wellpanel"));
+    QTest::qWait(80);
+    captureIfRequested(win, QStringLiteral("v3b_light_composite_2x2.png"));
+
+    win.commandDispatcher()->trigger(QStringLiteral("view.theme.dark"),
+                                     win.commandDispatcher()->currentContext(),
+                                     {{QStringLiteral("checked"), true}});
+    captureIfRequested(win, QStringLiteral("v3b_dark_composite_2x2.png"));
+  }
+};
+
+int main(int argc, char *argv[]) {
+  if (qgetenv("QT_QPA_PLATFORM").isEmpty()) {
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+  }
+  static QTemporaryDir settingsDir;
+  QSettings::setDefaultFormat(QSettings::IniFormat);
+  QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
+  AppContext ctx(QStringLiteral("/usr"));
+  if (!ctx.ready()) {
+    qFatal("AppContext failed to initialize the QGIS runtime");
+  }
+  TestShellRedesignBudget tc(&ctx);
+  return QTest::qExec(&tc, argc, argv);
+}
+
+#include "tst_shell_redesign_budget.moc"

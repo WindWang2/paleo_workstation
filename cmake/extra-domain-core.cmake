@@ -76,7 +76,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/dialogs/provisionalregistrationdialog.cpp
   src/ui/workspace/viewinteractionbanner.cpp
   src/ui/workspace/viewinstancebudget.cpp
+  src/ui/workspace/viewoutlinehost.cpp
   src/ui/workspace/workspacecontextbar.cpp
+  src/ui/workspace/workspaceinspectorpanel.cpp
   src/ui/workspace/workspacestatusbar.cpp
   src/ui/workspace/dragsplitoverlay.cpp
   src/ui/workspace/compositeviewtab.cpp
@@ -103,7 +105,9 @@ target_sources(paleo_ui_common_obj PRIVATE
   src/ui/workspacedockdocuments_session.h
   src/ui/workspace/viewinteractionbanner.h
   src/ui/workspace/viewinstancebudget.h
+  src/ui/workspace/viewoutlinehost.h
   src/ui/workspace/workspacecontextbar.h
+  src/ui/workspace/workspaceinspectorpanel.h
   src/ui/workspace/workspacestatusbar.h
   src/ui/workspace/dragsplitoverlay.h
   src/ui/workspace/compositeviewtab.h
@@ -1044,6 +1048,11 @@ endif()
 # tst_dockmanager 已并入 paleo-tests.cmake 的 #980 第四十八批 runner。
 # tst_workspacedocuments 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
 add_paleo_test(tst_shell_chrome LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell)   # goal7/ui-shell：真实主窗 dock 策略在保存/恢复/重置布局后保持（伞式，同 tst_ui 模式）
+add_paleo_test(tst_shell_redesign_budget
+  LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_preview paleo_ui_shell paleo_linkage paleo_ui_host paleo_services_host paleo_domain
+  SOURCES tests/ui/tst_shell_redesign_budget.cpp
+  MODULE ui
+)
 
 # ---- l10n 门禁与变异自检（Milestone 5 / R5）----
 if(NOT Python3_EXECUTABLE)

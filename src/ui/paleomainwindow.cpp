@@ -306,13 +306,10 @@ void PaleoMainWindow::buildShell()
                pd->setUserWantsVisible(intent.value(dock->objectName()).toBool());
          if (paleo::pagesinternal::kPageIds.contains(m_currentPage))
          {
-           if (m_currentPage == QLatin1String("correlation"))
-             paleo::mainwindow_internal::hideAllDocksForCorrelation(this);
-           else
-             paleo::mainwindow_internal::applyPageDockPolicy(
-                 m_currentPage, {m_leftDock, m_dataListDock, m_bottomDock,
-                                 m_wellSectionDock, m_previewMaximized,
-                                m_rightDock}, this);
+           paleo::mainwindow_internal::applyPageDockPolicy(
+               m_currentPage, {m_leftDock, m_dataListDock, m_bottomDock,
+                               m_wellSectionDock, m_previewMaximized,
+                               m_rightDock, m_inspectorDock}, this);
          }
        }});
   // R6 #835（用户 2026-10-31 决定「不要限制」，取代 PLAN §42.11 的 1280×800 最小窗口）：

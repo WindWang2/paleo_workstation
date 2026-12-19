@@ -5,11 +5,16 @@
 #include "domain/seismic/seismicsectionobject.h"
 #include "metadata/seismicsectionobjectstore.h"
 #include "qgis/seismicsectionmapoverlay.h"
+#include "linkage/viewlinkagehub.h"
 #include "qgis/seismicsectiontool.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
+#include "ui/seismicsection/seismicsectioninspectorwidget.h"
 #include "ui/seismicsection/seismicsectionobjectpanel.h"
+#include "ui/seismicsection/seismicsectionoutlinecontroller.h"
 #include "ui/seismicsection/seismicsectionview.h"
 #include "ui/workspace/compositeviewtab.h"
+#include "ui/workspace/viewoutlinehost.h"
+#include "ui/workspace/workspaceinspectorpanel.h"
 #include "workflow/seismicsectionobjectcontroller.h"
 
 #include <qgsapplication.h>
@@ -19,8 +24,12 @@
 
 #include <QApplication>
 #include <QComboBox>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QSignalSpy>
+#include <QTableWidget>
 #include <QTemporaryDir>
+#include <QTreeWidget>
 #include <QUndoStack>
 #include <cmath>
 
@@ -328,6 +337,142 @@ private slots:
     auto *embedded = qobject_cast<seismic::SeismicSectionView *>(tab.paneContent(QStringLiteral("pane-1")));
     QVERIFY(embedded != nullptr);
     QCOMPARE(embedded->sectionId(), idA);
+  }
+
+  void s3OutlineInspectorLinkageAnd3DCurtain() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    metadata::SeismicSectionObjectStore store(tmp.filePath(QStringLiteral("s3.project.sqlite")), nullptr);
+    QVERIFY(store.open().hasValue());
+
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject sec;
+    sec.name = QStringLiteral("Main S3");
+    sec.lineCode = QStringLiteral("L-01");
+    sec.profile.traceCount = 21;
+    sec.planar.crs = QStringLiteral("EPSG:32650");
+    sec.planar.polyline = {{0.0, 0.0}, {1000.0, 0.0}};
+    SectionPointMarker mk;
+    mk.name = QStringLiteral("M1");
+    mk.traceFrac = 0.5;
+    mk.twtMs = 500.0;
+    mk.visible = true;
+    sec.markers.append(mk);
+    SectionZoneAnnotation zn;
+    zn.name = QStringLiteral("Z1");
+    zn.startFrac = 0.2;
+    zn.endFrac = 0.6;
+    zn.visible = true;
+    sec.zones.append(zn);
+    const QString secId = ctl.createSection(sec).value();
+    const QString mkId = ctl.sectionById(secId)->markers.first().id;
+    const QString znId = ctl.sectionById(secId)->zones.first().id;
+    ctl.setActiveSection(secId);
+
+    // 1. Live 7-group checkable ViewOutlineHost
+    seismic::SeismicSectionCanvas canvas;
+    ViewOutlineHost host(nullptr);
+    seismic::SeismicSectionOutlineController outlineCtl(
+        &host, &ctl, [&canvas] { return &canvas; }, [secId] { return secId; });
+    host.setActiveView(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection),
+                       QStringLiteral("地震剖面"), false);
+    QTreeWidget *tree = host.outlineTree();
+    QCOMPARE(tree->topLevelItemCount(), 7);
+    auto findByKey = [tree](const QString &key) -> QTreeWidgetItem * {
+      QTreeWidgetItemIterator it(tree);
+      while (*it) {
+        if ((*it)->data(0, Qt::UserRole + 1).toString() == key) return *it;
+        ++it;
+      }
+      return nullptr;
+    };
+    findByKey(QStringLiteral("layer:amplitude"))->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!canvas.showAmplitude());
+    findByKey(QStringLiteral("layer:horizons"))->setCheckState(0, Qt::Checked);
+    QVERIFY(canvas.horizonOverlaysVisible());
+    findByKey(QStringLiteral("layer:wells"))->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!canvas.showWells());
+    findByKey(QStringLiteral("layer:tops"))->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!canvas.showFormationTops());
+    findByKey(QStringLiteral("layer:faults"))->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!canvas.showFaults());
+    findByKey(QStringLiteral("layer:markers"))->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!canvas.showPointMarkers());
+    findByKey(QStringLiteral("layer:zones"))->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!canvas.showZoneAnnotations());
+    findByKey(QStringLiteral("layer:intersections"))->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!canvas.showIntersections());
+
+    findByKey(QStringLiteral("marker:") + mkId)->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!ctl.sectionById(secId)->findMarker(mkId)->visible);
+    findByKey(QStringLiteral("zone:") + znId)->setCheckState(0, Qt::Unchecked);
+    QVERIFY(!ctl.sectionById(secId)->findZone(znId)->visible);
+
+    // 2. Unified WorkspaceInspectorPanel extension widget
+    WorkspaceInspectorPanel insp;
+    auto *secInsp = new seismic::SeismicSectionInspectorWidget(&ctl);
+    insp.registerViewExtensionWidget(
+        QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection), secInsp);
+    insp.setActiveViewContext(QString::fromLatin1(paleo::workspace::ViewTypeIds::kMap2D),
+                              QStringLiteral("二维地图"), QStringLiteral("m1"),
+                              paleo::workspace::LinkageChannel::A, 1, false);
+    QVERIFY(!secInsp->isVisibleTo(&insp));
+    insp.setActiveViewContext(QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection),
+                              QStringLiteral("地震剖面"), QStringLiteral("s1"),
+                              paleo::workspace::LinkageChannel::A, 1, false);
+    QVERIFY(!secInsp->isHidden());
+
+    secInsp->findChild<QLineEdit *>(QStringLiteral("ssiLineCode"))->setText(QStringLiteral("AA-99"));
+    secInsp->findChild<QLineEdit *>(QStringLiteral("ssiName"))->setText(QStringLiteral("Renamed S3"));
+    secInsp->findChild<QPushButton *>(QStringLiteral("ssiSaveMeta"))->click();
+    QCOMPARE(ctl.sectionById(secId)->lineCode, QStringLiteral("AA-99"));
+    QCOMPARE(ctl.sectionById(secId)->name, QStringLiteral("Renamed S3"));
+
+    ctl.selectMarker(secId, mkId);
+    secInsp->findChild<QLineEdit *>(QStringLiteral("ssiMarkerName"))->setText(QStringLiteral("Bright Spot"));
+    secInsp->findChild<QPushButton *>(QStringLiteral("ssiApplyMarker"))->click();
+    QCOMPARE(ctl.sectionById(secId)->findMarker(mkId)->name, QStringLiteral("Bright Spot"));
+
+    HorizonProfileSample h;
+    h.horizonId = QStringLiteral("T1");
+    h.name = QStringLiteral("T1");
+    h.twtMsSamples = {100.0, 120.0, 140.0};
+    QVERIFY(ctl.refreshStrataFromHorizons(secId, {h}).hasValue());
+    QCOMPARE(secInsp->findChild<QTableWidget *>(QStringLiteral("ssiStrataTable"))->rowCount(), 1);
+
+    // 3. ViewLinkageHub channel scoping across multiple SeismicSectionView instances
+    paleo::workspace::ViewLinkageHub hub;
+    seismic::SeismicSectionView viewA(QStringLiteral("ssv:chA"), &ctl);
+    seismic::SeismicSectionView viewB(QStringLiteral("ssv:chB"), &ctl);
+    viewA.bindSectionId(secId);
+    viewB.bindSectionId(secId);
+    viewA.setLinkageChannel(paleo::workspace::LinkageChannel::A);
+    viewB.setLinkageChannel(paleo::workspace::LinkageChannel::B);
+    viewA.setLinkageHub(&hub);
+    viewB.setLinkageHub(&hub);
+
+    paleo::workspace::ViewLinkageEvent ev;
+    ev.kind = paleo::workspace::LinkageEventKind::SpatialCursor;
+    ev.channel = paleo::workspace::LinkageChannel::A;
+    ev.originViewId = QStringLiteral("map:probe");
+    ev.cursorVisible = true;
+    ev.worldX = 500.0;
+    ev.worldY = 0.0;
+    hub.publish(ev);
+    QVERIFY(viewA.canvas()->mapSyncCursorVisible());
+    QVERIFY(!viewB.canvas()->mapSyncCursorVisible());
+
+    viewB.setLinkageChannel(paleo::workspace::LinkageChannel::A);
+    hub.publish(ev);
+    QVERIFY(viewB.canvas()->mapSyncCursorVisible());
+
+    ev.cursorVisible = false;
+    viewB.setLinkageChannel(paleo::workspace::LinkageChannel::None);
+    hub.publish(ev);
+    QVERIFY(!viewA.canvas()->mapSyncCursorVisible());
+    QVERIFY(viewB.canvas()->mapSyncCursorVisible()); // isolated on None channel
   }
 };
 

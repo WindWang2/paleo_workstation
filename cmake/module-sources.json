@@ -710,6 +710,8 @@
         "src/linkage/selectioncontext.cpp",
         "src/linkage/threewaylocator.cpp",
         "src/linkage/unitselectionbridge.cpp",
+        "src/linkage/viewlinkagehub.cpp",
+        "src/linkage/viewlinkagehub.h",
         "src/linkage/wellmaplink.cpp"
       ],
       "links": [
@@ -717,6 +719,7 @@
         "paleo_domain",
         "paleo_qgis_map",
         "paleo_seismic_sbm_facade",
+        "paleo_services_host",
         "paleo_services_runtime",
         "paleo_services_seismic_obj"
       ]
@@ -1792,10 +1795,14 @@
         "src/ui/webviewpanel.h",
         "src/ui/workspace/builtinviewfactories.cpp",
         "src/ui/workspace/builtinviewfactories.h",
+        "src/ui/workspace/viewinstancebudget.cpp",
+        "src/ui/workspace/viewinstancebudget.h",
         "src/ui/workspace/viewinteractionbanner.cpp",
         "src/ui/workspace/viewinteractionbanner.h",
         "src/ui/workspace/workspacecontextbar.cpp",
         "src/ui/workspace/workspacecontextbar.h",
+        "src/ui/workspace/workspacestatusbar.cpp",
+        "src/ui/workspace/workspacestatusbar.h",
         "src/ui/workspacedockdocuments.cpp",
         "src/ui/workspacedockdocuments.h",
         "src/ui/workspacedockdocuments_session.cpp",
@@ -1807,6 +1814,7 @@
       "links": [
         "Qt6::Widgets",
         "paleo_domain",
+        "paleo_linkage",
         "paleo_qgis_map",
         "paleo_services_preview",
         "paleo_services_runtime",

@@ -1,0 +1,214 @@
+// 层：功能
+#include "linkage/viewlinkagehub.h"
+
+#include "linkage/selectioncontext.h"
+
+#include <QScopedValueRollback>
+
+#include <algorithm>
+
+namespace paleo::workspace {
+
+namespace {
+constexpr const char *kSelectionBridgeOrigin = "shell.selection";
+} // namespace
+
+ViewLinkageHub::ViewLinkageHub(QObject *parent) : QObject(parent) {}
+
+bool ViewLinkageHub::registerView(const QString &viewInstanceId,
+                                  LinkageChannel channel,
+                                  ViewCapabilities capabilities,
+                                  EventCallback onEvent) {
+  if (viewInstanceId.trimmed().isEmpty()) {
+    return false;
+  }
+  const bool existed = m_endpoints.contains(viewInstanceId);
+  const LinkageChannel prev = existed ? m_endpoints.value(viewInstanceId).channel : channel;
+  m_endpoints.insert(viewInstanceId, {channel, capabilities, std::move(onEvent)});
+  if (existed && prev != channel) {
+    emit viewChannelChanged(viewInstanceId, channel);
+  }
+  return true;
+}
+
+bool ViewLinkageHub::unregisterView(const QString &viewInstanceId) {
+  return m_endpoints.remove(viewInstanceId) > 0;
+}
+
+bool ViewLinkageHub::setViewChannel(const QString &viewInstanceId, LinkageChannel channel) {
+  auto it = m_endpoints.find(viewInstanceId);
+  if (it == m_endpoints.end()) {
+    return false;
+  }
+  if (it->channel == channel) {
+    return true;
+  }
+  it->channel = channel;
+  emit viewChannelChanged(viewInstanceId, channel);
+  return true;
+}
+
+LinkageChannel ViewLinkageHub::viewChannel(const QString &viewInstanceId) const {
+  return m_endpoints.value(viewInstanceId).channel;
+}
+
+QStringList ViewLinkageHub::viewsInChannel(LinkageChannel channel) const {
+  QStringList ids;
+  for (auto it = m_endpoints.constBegin(); it != m_endpoints.constEnd(); ++it) {
+    if (it.value().channel == channel) {
+      ids.append(it.key());
+    }
+  }
+  std::sort(ids.begin(), ids.end());
+  return ids;
+}
+
+int ViewLinkageHub::registeredCount() const {
+  return static_cast<int>(m_endpoints.size());
+}
+
+bool ViewLinkageHub::isWellSelectionDomain(const QString &domain) {
+  const QString d = domain.trimmed().toLower();
+  return d == QLatin1String("well") ||
+         d == QLatin1String("wellpanel") ||
+         d == QLatin1String("wellsection") ||
+         d == QLatin1String("wellcomposite") ||
+         d == QLatin1String("well_log") ||
+         d == QLatin1String("stratigraphy");
+}
+
+bool ViewLinkageHub::acceptsEvent(const Endpoint &ep, const ViewLinkageEvent &event) const {
+  switch (event.kind) {
+  case LinkageEventKind::DataMutation:
+    return true;
+  case LinkageEventKind::StratigraphicContext:
+    return ep.capabilities.testFlag(ViewCapability::SupportsStratigraphicContext);
+  case LinkageEventKind::SpatialCursor:
+    return ep.channel != LinkageChannel::None && ep.channel == event.channel &&
+           ep.capabilities.testFlag(ViewCapability::SupportsCursorSync);
+  case LinkageEventKind::ViewportSync:
+    return ep.channel != LinkageChannel::None && ep.channel == event.channel &&
+           ep.capabilities.testFlag(ViewCapability::SupportsViewportSync);
+  case LinkageEventKind::LocationFocus:
+    return ep.channel != LinkageChannel::None && ep.channel == event.channel &&
+           (ep.capabilities.testFlag(ViewCapability::SupportsCursorSync) ||
+            ep.capabilities.testFlag(ViewCapability::SupportsDepthTimeSync));
+  case LinkageEventKind::SelectionSync:
+    return ep.channel != LinkageChannel::None && ep.channel == event.channel &&
+           ep.capabilities.testFlag(ViewCapability::SupportsSelectionSync);
+  }
+  return false;
+}
+
+int ViewLinkageHub::publish(ViewLinkageEvent event) {
+  if (event.broadcastDepth >= kMaxBroadcastDepth) {
+    return 0;
+  }
+  const bool globalEvent = event.kind == LinkageEventKind::DataMutation ||
+                           event.kind == LinkageEventKind::StratigraphicContext;
+  if (!globalEvent && event.channel == LinkageChannel::None) {
+    return 0;
+  }
+  if (!event.originViewId.isEmpty() && m_activeOrigins.contains(event.originViewId)) {
+    return 0;
+  }
+
+  ViewLinkageEvent outgoing = event;
+  outgoing.broadcastDepth = event.broadcastDepth + 1;
+
+  QStringList targets;
+  for (auto it = m_endpoints.constBegin(); it != m_endpoints.constEnd(); ++it) {
+    if (!event.originViewId.isEmpty() &&
+        (it.key() == event.originViewId || m_activeOrigins.contains(it.key()))) {
+      continue;
+    }
+    if (acceptsEvent(it.value(), outgoing)) {
+      targets.append(it.key());
+    }
+  }
+  std::sort(targets.begin(), targets.end());
+
+  if (!event.originViewId.isEmpty()) {
+    m_activeOrigins.insert(event.originViewId);
+  }
+
+  int delivered = 0;
+  for (const QString &id : targets) {
+    const auto it = m_endpoints.constFind(id);
+    if (it == m_endpoints.cend()) {
+      continue;
+    }
+    if (it.value().onEvent) {
+      it.value().onEvent(outgoing);
+    }
+    ++delivered;
+  }
+
+  if (m_selection && !m_bridgingSelection &&
+      event.kind == LinkageEventKind::SelectionSync &&
+      event.channel == m_bridgeChannel &&
+      event.originViewId != QLatin1String(kSelectionBridgeOrigin)) {
+    QScopedValueRollback<bool> guard(m_bridgingSelection, true);
+    const QString origin = event.selectionDomain.isEmpty() ? event.originViewId : event.selectionDomain;
+    m_selection->setSelection(event.selectedIds, origin);
+  }
+
+  if (!event.originViewId.isEmpty()) {
+    m_activeOrigins.remove(event.originViewId);
+  }
+
+  emit eventBroadcast(outgoing);
+  return delivered;
+}
+
+void ViewLinkageHub::attachSelectionContext(SelectionContext *selection,
+                                            LinkageChannel bridgeChannel) {
+  if (m_selection == selection && m_bridgeChannel == bridgeChannel) {
+    return;
+  }
+  if (m_selection) {
+    disconnect(m_selection, nullptr, this, nullptr);
+  }
+  m_selection = selection;
+  m_bridgeChannel = bridgeChannel;
+  if (!m_selection) {
+    return;
+  }
+
+  connect(m_selection, &SelectionContext::activeHorizonChanged, this, [this](const QString &horizon) {
+    ViewLinkageEvent ev;
+    ev.kind = LinkageEventKind::StratigraphicContext;
+    ev.originViewId = QString::fromLatin1(kSelectionBridgeOrigin);
+    ev.activeHorizon = horizon;
+    publish(ev);
+  });
+
+  connect(m_selection, &SelectionContext::activeUnitChanged, this,
+          [this](const paleo::strat::UnitSelection &unit) {
+            ViewLinkageEvent ev;
+            ev.kind = LinkageEventKind::StratigraphicContext;
+            ev.originViewId = QString::fromLatin1(kSelectionBridgeOrigin);
+            ev.unitId = unit.intervalId;
+            ev.unitDisplayName = unit.displayName;
+            publish(ev);
+          });
+
+  connect(m_selection, &SelectionContext::selectionChanged, this,
+          [this](const QStringList &ids, const QString &origin) {
+            if (m_bridgingSelection) {
+              return;
+            }
+            QScopedValueRollback<bool> guard(m_bridgingSelection, true);
+            ViewLinkageEvent ev;
+            ev.kind = LinkageEventKind::SelectionSync;
+            ev.channel = m_bridgeChannel;
+            ev.originViewId = QString::fromLatin1(kSelectionBridgeOrigin);
+            ev.selectionDomain = origin;
+            ev.spatialDomain = isWellSelectionDomain(origin) ? QStringLiteral("well")
+                                                             : QStringLiteral("map");
+            ev.selectedIds = ids;
+            publish(ev);
+          });
+}
+
+} // namespace paleo::workspace

@@ -56,6 +56,7 @@ public:
   void unregisterUiBridge(const QString &bridgeId) override;
   void *findUiBridgeRaw(const QString &bridgeId) const override;
   paleo::workspace::ViewRegistry *viewRegistry() const override;
+  paleo::workspace::ViewLinkageHub *linkageHub() const override;
 
 private:
   QPointer<PaleoMainWindow> m_window;

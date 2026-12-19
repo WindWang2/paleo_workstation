@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #pragma once
-#include "../services/seismicclusterlabels.h"
+#include "../domain/seismicclustercontracts.h"
+#include <functional>
 class QgsCoordinateTransformContext;
 
 // Sources are immutable catalog snapshots in newest-first order. Read on the

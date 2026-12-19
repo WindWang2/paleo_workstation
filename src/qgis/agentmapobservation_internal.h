@@ -1,6 +1,6 @@
 // 层：QGIS 封装
 #pragma once
-#include "../services/mapobservationcontract.h"
+#include "../domain/mapobservationcontract.h"
 
 #include <QJsonArray>
 #include <QJsonObject>

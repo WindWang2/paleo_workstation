@@ -65,9 +65,11 @@ target_link_libraries(paleo_ui_ai
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
-    paleo_workflow
+    paleo_workflow_aichat
+    paleo_workflow_llmdiagnostics
     paleo_ai
-    paleo_services
+    paleo_services_piagent
+    paleo_services_preview
     Qt6::Widgets
     Qt6::Network
 )

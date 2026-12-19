@@ -61,8 +61,8 @@ target_link_libraries(paleo_ui_stratigraphy
     paleo_ui_icons
     paleo_ui_notify
     paleo_ui_deps
-    paleo_workflow
-    paleo_services
+    paleo_workflow_stratigraphy
+    paleo_services_preview
     paleo_store
     paleo_domain
     Qt6::Widgets

@@ -8,11 +8,11 @@
 # 取消与恢复入口，并补端到端测试。
 add_library(paleo_batchqueue STATIC
   src/workflow/batchjobqueue.cpp)
-target_link_libraries(paleo_batchqueue PUBLIC paleo_services Qt6::Core)
+target_link_libraries(paleo_batchqueue PUBLIC paleo_services_runtime Qt6::Core)
 
 add_library(paleo_batchjobpanel STATIC
   src/ui/batchjobpanel.cpp)
-target_link_libraries(paleo_batchjobpanel PUBLIC paleo_ui paleo_batchqueue)
+target_link_libraries(paleo_batchjobpanel PUBLIC paleo_ui_theme paleo_batchqueue)
 
 add_paleo_test(tst_batchjobqueue LIBS paleo_batchqueue)  # 幂等/恢复/隔离/取消/熔断/报告
 add_paleo_test(tst_batchjobpanel LIBS paleo_batchjobpanel paleo_ui)  # 面板只观察信号

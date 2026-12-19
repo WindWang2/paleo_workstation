@@ -73,11 +73,7 @@ add_paleo_test_batch(tst_domain_batch
     tst_wellref
     tst_timedepthmodel
     tst_wellsection
-    tst_sgycoordmapper
-    tst_seismic_core
     tst_faultset
-    tst_fspath
-    tst_welltracelocate
     tst_singlefactor_constraintuse
     tst_singlefactor_contract
     tst_singlefactor_strategy
@@ -97,16 +93,28 @@ add_paleo_test_batch(tst_domain_batch
     tests/domain/tst_wellref.cpp
     tests/domain/tst_timedepthmodel.cpp
     tests/domain/tst_wellsection.cpp
-    tests/domain/tst_sgycoordmapper.cpp
-    tests/domain/tst_seismic_core.cpp
     tests/domain/tst_faultset.cpp
-    tests/domain/tst_fspath.cpp
-    tests/domain/tst_welltracelocate.cpp
     tests/domain/tst_singlefactor_constraintuse.cpp
     tests/domain/tst_singlefactor_contract.cpp
     tests/domain/tst_singlefactor_strategy.cpp)
+
+# #980 + Stage 1A-1：依赖 SBM / SEG-Y 转发头的 4 个 domain/sbm 测试拆入独立批，
+# 验证 pure paleo_domain 不再链接 paleo_sbm / paleo_segyio。
+add_paleo_test_batch(tst_domain_sbm_batch
+  MODULE domain
+  LIBS paleo_domain paleo_seismic_sbm_facade Qt6::Core
+  TESTS
+    tst_sgycoordmapper
+    tst_seismic_core
+    tst_fspath
+    tst_welltracelocate
+  SOURCES
+    tests/domain/tst_sgycoordmapper.cpp
+    tests/domain/tst_seismic_core.cpp
+    tests/domain/tst_fspath.cpp
+    tests/domain/tst_welltracelocate.cpp)
 # tst_fspath 原独立 target 的夹具宏随逻辑测试迁入 runner；对其他 batch 源无行为影响。
-target_compile_definitions(tst_domain_batch PRIVATE
+target_compile_definitions(tst_domain_sbm_batch PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐

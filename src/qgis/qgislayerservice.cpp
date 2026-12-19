@@ -11,7 +11,7 @@
 #include "qgisstyleservice.h"
 #include "mappingartifactwriter.h"
 #include "projectmapreference.h"
-#include "../services/canonicalfilepath.h"
+#include "../domain/canonicalfilepath.h"
 #include "../services/errorhub.h"
 
 #include <QSet>

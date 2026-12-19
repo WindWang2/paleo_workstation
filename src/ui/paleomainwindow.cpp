@@ -829,63 +829,6 @@ bool PaleoMainWindow::commitPendingLayer(const QString &nativeId, QString *error
   return ok;
 }
 
-bool PaleoMainWindow::resolveDirtyLayerEdits()
-{
-  if (!m_projectSvc || !m_projectSvc->project())
-    return true;
-  if (isOffscreen() && !m_projectSaveAsk)
-    return true;
-  QList<QPointer<QgsVectorLayer>> dirty;
-  QStringList dirtyNames;
-  const auto layers = m_projectSvc->project()->mapLayers();
-  for (QgsMapLayer *l : layers)
-    if (auto *vl = qobject_cast<QgsVectorLayer *>(l))
-      if (vl->isEditable() && vl->isModified())
-      {
-        dirty << vl;
-        dirtyNames << (vl->name().isEmpty() ? vl->id() : vl->name());
-      }
-  if (dirty.isEmpty())
-    return true;
-  const QString text = tr("以下图层有未保存的编辑：\n%1\n\n继续之前如何处理？")
-                           .arg(dirtyNames.join(QLatin1Char('\n')));
-  const auto choice =
-      m_projectSaveAsk
-          ? m_projectSaveAsk(tr("未保存的编辑"), text)
-          : PaleoNotify::askSaveDiscard(this, PaleoNotify::AskIcon::Warning,
-                                        tr("未保存的编辑"), text, tr("保存"),
-                                        tr("放弃"), tr("取消"));
-  if (choice == PaleoNotify::SaveChoice::Cancel)
-    return false;
-  if (choice == PaleoNotify::SaveChoice::Save)
-  {
-    QStringList saved;
-    for (int i = 0; i < dirty.size(); ++i) {
-      QString err;
-      const auto &target = dirty.at(i);
-      const auto id = target ? target->customProperty("paleoLayerId").toString() : QString();
-      const bool committed = target && commitPendingLayer(target->id(), &err);
-      if (committed) saved << dirtyNames.at(i);
-      if (!committed || needsDraftSaveRetry(id)) {
-        QStringList detail{committed ? statusBar()->currentMessage() : tr("提交失败：%1。%2").arg(dirtyNames.at(i), err)};
-        if (!saved.isEmpty()) detail << tr("已提交：%1").arg(saved.join(QStringLiteral("、")));
-        if (i + 1 < dirty.size()) detail << tr("尚未提交：%1").arg(dirtyNames.mid(i + 1).join(QStringLiteral("、")));
-        PaleoNotify::critical(this, tr("保存编辑失败"), detail.join(QLatin1Char('\n')));
-        return false;
-      }
-    }
-  }
-  else // 放弃
-    for (QgsVectorLayer *vl : dirty)
-    {
-      if (!vl) continue;
-      if (m_editSvc)
-        m_editSvc->rollbackEdit(vl);
-      else
-        vl->rollBack();
-    }
-  return true;
-}
 
 // #282（UIS-09）：关窗/切换工程前的工程级脏状态检查。版面、图层样式、
 // 图层树顺序、地图主题只活在 .qgz 里——此前 closeEvent 只查编辑缓冲、切换
@@ -893,7 +836,7 @@ bool PaleoMainWindow::resolveDirtyLayerEdits()
 // clear() 静默丢失（标题栏 [*] 曾是唯一线索）。收口成三选一：保存
 //（writeProject 原子落盘）/ 放弃（照常关闭或切换）/ 取消（原地不动）。
 // 返回 false = 取消。offscreen 且无 seam 时直接放行（无头自动化旧行为）。
-bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard)
+bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard, QList<QPointer<QgsVectorLayer>> *layerDiscard)
 {
   if (!resolveClusterDrafts()) return false;
   if (!resolveFaciesDrafts()) return false;
@@ -908,7 +851,7 @@ bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard)
   // 关窗和换工程直接放行，不弹保存/放弃。
   if (!m_projectSvc || m_projectSvc->projectPath().isEmpty())
     return true;
-  if (!resolveDirtyLayerEdits())
+  if (!resolveDirtyLayerEdits(layerDiscard))
     return false;
   QgsProject *proj = m_projectSvc->project();
   if ((!proj || !proj->isDirty())&&(!m_stratigraphy||!m_stratigraphy->hasUnsavedChanges()))

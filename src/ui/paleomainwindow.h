@@ -48,6 +48,7 @@ class ErrorHistoryPanel;
 class SelectionContext;
 class SubIntervalSelectorBar;
 class QgsMapLayer;
+class QgsVectorLayer;
 class LayerTreePanel;
 class LayerPropertiesDialog;
 class QgsLayoutItemMap;
@@ -204,13 +205,17 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     bool maybeSaveProject()
     {
         bool wsDiscard = false;
-        if (!maybeSaveProjectChain(&wsDiscard)) return false;
+        QList<QPointer<QgsVectorLayer>> layerDiscard;
+        if (!maybeSaveProjectChain(&wsDiscard, &layerDiscard)) return false;
         if (wsDiscard) m_wellSectionEditsDirty = false;
+        applyLayerEditDiscards(layerDiscard); // #1389：图层编辑放弃此刻才回滚
         return true;
     }
-    bool maybeSaveProjectChain(bool *wellSectionDiscard);
+    bool maybeSaveProjectChain(bool *wellSectionDiscard,
+                               QList<QPointer<QgsVectorLayer>> *layerDiscard);
+    void applyLayerEditDiscards(const QList<QPointer<QgsVectorLayer>> &layers);
     // C1/#282：编辑中的矢量图层缓冲三选一（maybeSaveProject 的第一步）。
-    bool resolveDirtyLayerEdits();
+    bool resolveDirtyLayerEdits(QList<QPointer<QgsVectorLayer>> *discardRollback = nullptr);
     // 询问 seam：生产不调即模态；壳级测试替身模态框（offscreen 无法真的弹）。
     using ProjectSaveAsk =
         std::function<PaleoNotify::SaveChoice(const QString &title,

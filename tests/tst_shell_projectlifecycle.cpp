@@ -846,6 +846,47 @@ private slots:
     QCOMPARE(wsAsks, 2);
   }
 
+  // #1389：图层编辑选放弃后工程保存再取消——回滚不得生效：编辑缓冲仍在，
+  // 再次关闭必须重新询问（修复前放弃即 rollback，几何已丢）。
+  void layerEditDiscardDoesNotSurviveCancelledClose()
+  {
+    // 复用前序已开工程（套件顺序依赖，同 closeWindow 系）
+    QApplication::processEvents();
+    auto *project = m_ctx->projectSvc()->project();
+    QVERIFY(project);
+    QVERIFY(!m_ctx->projectSvc()->projectPath().isEmpty());
+    auto *layer = new QgsVectorLayer("Point?crs=EPSG:4326", QStringLiteral("deferdel"), "memory");
+    QVERIFY(project->addMapLayer(layer));
+    QVERIFY(layer->startEditing());
+    QgsFeature added(layer->fields());
+    added.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(3, 4)));
+    QVERIFY(layer->addFeature(added));
+    QVERIFY(layer->isEditable() && layer->isModified());
+    project->setDirty(true); // 工程须脏——否则到不了工程保存取消这步
+    int layerAsks = 0, projAsks = 0;
+    m_win->setProjectSaveAskForTesting(
+        [&layerAsks, &projAsks](const QString &title, const QString &) {
+          if (title.contains(QStringLiteral("未保存的编辑")))
+          { ++layerAsks; return PaleoNotify::SaveChoice::Discard; }
+          ++projAsks; return PaleoNotify::SaveChoice::Cancel;
+        });
+    const auto cleanup = qScopeGuard([this, project, layer] {
+      m_win->setProjectSaveAskForTesting(nullptr);
+      project->removeMapLayer(layer);
+    });
+    m_win->show();
+    m_win->close(); // 图层编辑放弃 → 工程保存取消 → 不关
+    QVERIFY(m_win->isVisible());
+    QCOMPARE(layerAsks, 1);
+    QCOMPARE(projAsks, 1);
+    QVERIFY2(layer->isEditable() && layer->isModified(),
+             "取消后回滚不得生效——编辑缓冲必须还在");
+    m_win->close(); // 再关：必须重新询问图层编辑
+    QVERIFY(m_win->isVisible());
+    QCOMPARE(layerAsks, 2);
+    QVERIFY(layer->isEditable() && layer->isModified());
+  }
+
   // 没有打开工程时，空 QgsProject 被标脏也不问。关窗、再开别的工程都直接放行。
   void noOpenProjectDoesNotAskToDiscard()
   {

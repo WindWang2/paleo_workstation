@@ -31,6 +31,8 @@
 #      （scripts/new_module.sh 会同步），否则全量判违规。
 #   6. 数据层禁令：数据层模块禁止 include qgis/*。
 #   7. 数据层禁令：数据层模块禁止 include 功能层（workflow/*, linkage/*, ai/*）。
+#   8. 组装根禁令：非 app/selfcheck 模块禁止 include app/*——服务定位器
+#      不得泄出组装根（#973；测试壳与组装根本身按契约豁免）。
 #
 # 合法残留走 tools/layering-baseline.txt（格式：每行 `<path>:<rule>`，
 # `#` 开头注释）。命中 baseline 的违规降级为提示；baseline 里已修复的条目
@@ -268,6 +270,9 @@ def check_file(path):
                     violations.append(("data-qgis-include", n, line.strip()))
                 elif (LAYERS.get(layer_dir) == "数据" or layer_dir in {"domain", "catalog", "io", "metadata", "services", "algorithms"}) and (LAYERS.get(dst) == "功能" or dst in {"workflow", "linkage", "ai"}):
                     violations.append(("data-functional-include", n, line.strip()))
+                # #973：服务定位不得泄出组装根——app/* 只许 app/selfcheck include。
+                if layer_dir not in {"app", "selfcheck"} and dst == "app":
+                    violations.append(("nonapp-app-include", n, line.strip()))
 
             if io_role:
                 base = os.path.basename(inc.group(1)).lower()
@@ -1163,6 +1168,19 @@ def selftest():
         ("workflow/x.cpp",
          '// 层：功能\n#include "../ui/pages/pagepanels.h"\n',
          {"reverse-ui-include"}),
+        # #973：服务定位不得泄出组装根——app/* 只许 app/selfcheck include
+        ("ui/pages/x.cpp",
+         '// 层：视图\n#include "../../app/appcontext.h"\n',
+         {"nonapp-app-include"}),
+        ("workflow/x.cpp",
+         '// 层：功能\n#include "../app/appcontext.h"\n',
+         {"nonapp-app-include"}),
+        ("app/x.cpp",
+         '// 层：组装根\n#include "appcontext.h"\n',
+         set()),
+        ("selfcheck/x.cpp",
+         '// 层：测试壳\n#include "../app/portableenvironment.h"\n',
+         set()),
         ("linkage/x.h",
          '// 层：功能\nclass QTabWidget;\n',
          {"qtwidgets-fwd-decl"}),

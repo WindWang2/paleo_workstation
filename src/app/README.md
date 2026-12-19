@@ -52,6 +52,8 @@
 2026-12-19（#973 derivedsink 批）：`WellCompositeDerivedSink` 删除进程级 `defaultSink/setDefault/registerPanel` 单例与活跃面板注册表；壳持有一个实例，预览面板创建时经 configurator 链显式 `watchPanel`（幂等），对齐刷新只遍历本实例已接线面板。sink 装配提前到 `attachSections` 之前，剖面时深对齐 provider 接线不再因装配序静默缺席。`tst_ui` 新增壳内 XML 预览自动喂表集成回归。
 
 
+2026-12-19（#973 appcontext 批）：工程切换验收下沉组装根层——`tst_appcontext_drain::projectSwitchingRebindsWithoutMainWindow` 直证无 PaleoMainWindow 时 A→B→A 工程切换下 catalog 同实例重开、路径换绑；`check_layering` 新增 `nonapp-app-include` 禁令，app/* 只许组装根/测试壳 include，服务定位器泄出由闸门机械防回升（现扫描面零违规）。
+
 ## 目标
 
 1. 共享服务与工程级存储（PreviewDocService、SeismicTaskService、PetroPhysTaskService、WellSectionStore、FaultSetStore、PythonEnvService、TaskService 等）由 `AppContext` 单点持有；

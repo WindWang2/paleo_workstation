@@ -1,5 +1,6 @@
 #include "helpers/workflowfixture.h"
 #include "../src/qgis/evidencemapadapter.h"
+#include "../src/metadata/localgridcrs.h"
 #include "../src/qgis/mappingartifactwriter.h"
 #include "../src/qgis/mappingfeatureidentity.h"
 #include "../src/qgis/qgiscanvascontroller.h"
@@ -66,6 +67,38 @@ bool anyHighlight(EvidenceInteraction &interaction) {
 class TestEvidenceSelection : public QObject {
   Q_OBJECT
 private slots:
+  void spatialCandidatesRejectsInvalidCrsWithoutStamping() {
+    Fixture f; QVERIFY2(f.init(), qPrintable(f.error)); // 只为 QgisRuntime 起来
+    // #1392：无坐标系图层不得被盖成 EPSG:32650——空间核查如实 unknown，
+    // 活动图层 CRS 不被改写（showFeature 系拒绝无效坐标系同口径）。
+    QgsVectorLayer layer(QStringLiteral("Point?field=id:string(16)"),
+                         QStringLiteral("nocrs"), QStringLiteral("memory"));
+    layer.setCrs(QgsCoordinateReferenceSystem()); // 模拟无坐标系历史 GeoPackage
+    QVERIFY(!layer.crs().isValid());
+    QgsFeature feat(layer.fields());
+    feat.setAttribute(QStringLiteral("id"), QStringLiteral("A"));
+    feat.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(500000, 3000000)));
+    QVERIFY(layer.dataProvider()->addFeature(feat));
+    layer.updateExtents();
+    EvidenceMapAdapter adapter(nullptr);
+    QVariantMap target;
+    // #822 口径保留：目标快照在工程局部网格——缺坐标系来源按局部测网米核查可用
+    target.insert(QStringLiteral("crs_wkt"), paleo::metadata::localGridCrsWkt());
+    QgsGeometry g = QgsGeometry::fromPointXY(QgsPointXY(500000, 3000000));
+    target.insert(QStringLiteral("wkb"), g.asWkb());
+    QString err;
+    const auto result = adapter.spatialCandidates(&layer, target, QString(), 20, &err);
+    QCOMPARE(result.value(QStringLiteral("state")).toString(), QStringLiteral("intersects"));
+    QVERIFY(!layer.crs().isValid()); // #1392 关键：核查不得改写活动图层坐标系
+    // 目标侧坐标系无效仍如实 unknown（回落只作用来源侧，不双侧编值）
+    QVariantMap badTarget = target;
+    badTarget.insert(QStringLiteral("crs_wkt"), QString());
+    QString err2;
+    const auto bad = adapter.spatialCandidates(&layer, badTarget, QString(), 20, &err2);
+    QCOMPARE(bad.value(QStringLiteral("state")).toString(), QStringLiteral("unknown"));
+    QVERIFY(!err2.isEmpty());
+    QVERIFY(!layer.crs().isValid());
+  }
   void detailsAreDeferredWithoutChangingNativeOrGraphTarget() {
     Fixture f; QVERIFY2(f.init(), qPrintable(f.error));
     SelectionContext selection; selection.setActiveHorizon("D61");

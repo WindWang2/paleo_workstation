@@ -536,6 +536,8 @@ void DataListPanel::editRoleForSelection()
 void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
 {
   using namespace paleo::dataops;
+  if (source == m_tree && tryShowSeismicSectionContextMenu(pos))
+    return;
   // 选择集（右键不改变选择——Qt 菜单口径：右键在选中项上保持多选）。
   const SelectionMix mix = currentSelectionMix();
   ContextMenuSpec spec;

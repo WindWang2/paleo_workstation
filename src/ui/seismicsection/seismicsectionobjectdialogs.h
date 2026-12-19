@@ -89,4 +89,20 @@ private:
   QPlainTextEdit *m_editVertices = nullptr;
 };
 
+// 平面画线完成后的一步快速新建确认框
+class PALEO_DOMAIN_UI_SEISMIC_EXPORT SectionQuickCreateDialog : public QDialog {
+  Q_OBJECT
+public:
+  explicit SectionQuickCreateDialog(const SeismicSectionObject &seed,
+                                    QWidget *parent = nullptr);
+  SeismicSectionObject result() const;
+  bool openInSplitView() const;
+
+private:
+  SeismicSectionObject m_seed;
+  QLineEdit *m_editName = nullptr;
+  QLineEdit *m_editLineCode = nullptr;
+  QCheckBox *m_chkSplitView = nullptr;
+};
+
 } // namespace paleo::seismicobj

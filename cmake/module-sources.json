@@ -799,6 +799,7 @@
         "paleo_qgis_map",
         "paleo_runtime",
         "paleo_services_host",
+        "paleo_ui_data",
         "paleo_ui_host",
         "paleo_ui_icons",
         "paleo_ui_kit",

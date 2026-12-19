@@ -347,4 +347,78 @@ SeismicSectionObject SectionPlanarEditDialog::result() const {
   return out;
 }
 
+SectionQuickCreateDialog::SectionQuickCreateDialog(const SeismicSectionObject &seed,
+                                                   QWidget *parent)
+    : QDialog(parent), m_seed(seed) {
+  setWindowTitle(tr("新建地震剖面"));
+  setObjectName(QStringLiteral("sectionQuickCreateDialog"));
+  const auto &tok = PaleoTheme::tokens();
+  auto *root = new QVBoxLayout(this);
+  root->setContentsMargins(tok.spacingMd, tok.spacingMd, tok.spacingMd, tok.spacingMd);
+  root->setSpacing(tok.spacingSm);
+
+  auto *form = new QFormLayout();
+  form->setSpacing(tok.spacingXs);
+
+  m_editName = new QLineEdit(seed.name, this);
+  m_editName->setObjectName(QStringLiteral("quickSectionNameEdit"));
+  m_editName->setPlaceholderText(tr("例如：HZ19 井震联测"));
+  m_editName->selectAll();
+  form->addRow(tr("剖面名称"), m_editName);
+
+  m_editLineCode = new QLineEdit(seed.lineCode, this);
+  m_editLineCode->setObjectName(QStringLiteral("quickSectionLineCodeEdit"));
+  m_editLineCode->setPlaceholderText(QStringLiteral("A-A'"));
+  form->addRow(tr("测线代号"), m_editLineCode);
+  root->addLayout(form);
+
+  const double km = seed.planar.totalLengthM / 1000.0;
+  const QString summaryText =
+      tr("长度 %1 km · 方位 %2° · 顶点 %3 个 · 吸附井 %4 口")
+          .arg(QString::number(km, 'f', 2))
+          .arg(QString::number(seed.planar.azimuthDeg, 'f', 0))
+          .arg(seed.planar.polyline.size())
+          .arg(seed.profile.wellIds.size());
+  auto *summary = new QLabel(summaryText, this);
+  PaleoTheme::applyThemedStyleSheet(summary, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+  root->addWidget(summary);
+
+  m_chkSplitView = new QCheckBox(tr("创建后以「左地图 + 右剖面」分屏打开"), this);
+  m_chkSplitView->setObjectName(QStringLiteral("quickSectionSplitCheck"));
+  m_chkSplitView->setChecked(true);
+  root->addWidget(m_chkSplitView);
+
+  auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+  if (auto *ok = buttons->button(QDialogButtonBox::Ok)) {
+    ok->setText(tr("创建剖面"));
+    ok->setDefault(true);
+  }
+  connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+  connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+  root->addWidget(buttons);
+
+  setMinimumWidth(tok.spacingLg * 15);
+  m_editName->setFocus();
+}
+
+SeismicSectionObject SectionQuickCreateDialog::result() const {
+  SeismicSectionObject out = m_seed;
+  const QString nm = m_editName->text().trimmed();
+  if (!nm.isEmpty()) out.name = nm;
+  const QString code = m_editLineCode->text().trimmed();
+  if (!code.isEmpty()) {
+    out.lineCode = code;
+    const int dash = code.indexOf(QLatin1Char('-'));
+    if (dash > 0 && dash + 1 < code.size()) {
+      out.planar.startLabel = code.left(dash).trimmed();
+      out.planar.endLabel = code.mid(dash + 1).trimmed();
+    }
+  }
+  return out;
+}
+
+bool SectionQuickCreateDialog::openInSplitView() const {
+  return m_chkSplitView && m_chkSplitView->isChecked();
+}
+
 } // namespace paleo::seismicobj

@@ -225,10 +225,6 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
   connect(workbench,&SectionWorkbench::alignmentsChanged,dock,&seismic::SeismicSectionDockWidget::invalidateInterpretation);
   auto route = std::make_shared<std::vector<glm::dvec2>>();
   auto routeHorizon = std::make_shared<QString>();
-  auto *band = new QgsRubberBand(m_canvasCtl->canvas(), Qgis::GeometryType::Line);
-  band->setObjectName(QStringLiteral("seismicSectionRouteBand"));
-  band->setColor(paleo::ui::interactionStroke());
-  band->setWidth(2);
   auto refresh = [workbench, setup, dock, link] {
     refreshSectionCandidates(workbench,setup,dock,link);
   };
@@ -260,9 +256,8 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
             if (volume) refresh();
             else workbench->cancelPreviewData();
           });
-  connect(link, &SeismicMapLink::sectionVolumeChanged, this, [route, band] {
+  connect(link, &SeismicMapLink::sectionVolumeChanged, this, [route] {
     route->clear();
-    band->reset(Qgis::GeometryType::Line);
   });
   auto catalogPath =
       std::make_shared<QString>(m_previewDoc->catalog()->catalogPath());
@@ -303,23 +298,16 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
               if (*drawingFromSetup && old == m_sectionCaptureTool && now != old)
                 *drawingFromSetup = false, setup->show(), setup->raise();
             });
-  // 「清除剖面连线」：地图 rubber band + 路线 + dock 侧 route 一并清，
-  // 「保存剖面新版本」随 hasRoute() 复归而失效。
+  // 「清除剖面连线」：清路线与 dock 侧 route（平面测线显示统一由 SeismicSectionMapOverlay 负责）。
   connect(setup, &SectionSetupDialog::clearRequested, this,
-          [band, route, dock, workbench, report] {
+          [route, dock, workbench, report] {
             workbench->cancelPreviewData();
             route->clear();
-            band->reset(Qgis::GeometryType::Line);
-            band->hide();
             dock->clearRoute();
             report(QObject::tr("已清除剖面连线"));
           });
-  // 地图连线跟随剖面面板显隐：dock 收起时线随之隐藏，重新展开且有路线时恢复。
-  connect(dock, &QDockWidget::visibilityChanged, this, [band, route](bool visible) {
-    band->setVisible(visible && !route->empty());
-  });
   connect(link, &SeismicMapLink::sectionExtractRequested, dock,
-          [this, dock, workbench, route, routeHorizon, band, link,
+          [this, dock, workbench, route, routeHorizon, link,
            setup](std::shared_ptr<const seismic::SgyVolume> volume,
                   std::vector<glm::ivec2> points, QString title,
                   std::vector<glm::dvec2> line,QStringList selectedWellIds,const std::vector<seismic::SectionWellInfo> &sectionWells) {
@@ -327,12 +315,6 @@ void PaleoMainWindow::attachSections(SeismicMapLink *link) {
             *route = line;
             *routeHorizon =
                 m_selection ? m_selection->activeHorizon() : QString();
-            band->reset(Qgis::GeometryType::Line);
-            QgsPolylineXY path;
-            for (const auto &p : line) path << QgsPointXY(p.x, p.y);
-            band->setToGeometry(QgsGeometry::fromPolylineXY(path),
-                                link->sourceCrs().isEmpty()?QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt()):QgsCoordinateReferenceSystem(link->sourceCrs()));
-            band->show();
             dock->show();
             dock->raise();
           });

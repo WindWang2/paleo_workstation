@@ -64,6 +64,7 @@ inline void DataListPanel::appendHorizonNavBranch(NavNodeSpec &seismicRoot,
     horRoot.children.append(hItem);
   }
   seismicRoot.children.append(horRoot);
+  appendSeismicSectionsNavBranch(seismicRoot);
 }
 
 // 数据管理只显示资料是否存在，算法适用性由实际计算入口检查。

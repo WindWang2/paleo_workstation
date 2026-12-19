@@ -1,8 +1,10 @@
 // 层：QGIS 封装
 #include "seismicsectiontool.h"
 
+#include <QCoreApplication>
 #include <QCursor>
 #include <QKeyEvent>
+#include <QtMath>
 #include <qgscoordinatetransform.h>
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
@@ -10,12 +12,18 @@
 #include <qgssnappingutils.h>
 #include <qgsvertexmarker.h>
 
+#include <cmath>
+
 #include "catalog/datacatalog.h"
 #include "projectmapreference.h"
 
 SeismicSectionTool::SeismicSectionTool(QgsMapCanvas *canvas)
   : QgsMapTool(canvas)
 {
+  setToolName(QCoreApplication::translate("SeismicSectionTool", "绘制地震剖面"));
+  setProperty("paleo.captureHint",
+              QCoreApplication::translate("SeismicSectionTool",
+                                          "左键添加节点（自动吸附井口），Backspace 撤回，右键/双击完成，Esc 取消"));
   setCursor(QCursor(Qt::CrossCursor));
   if (canvas)
   {
@@ -161,34 +169,86 @@ void SeismicSectionTool::canvasPressEvent(QgsMapMouseEvent *e)
       m_vertexWellIds.append(QString());
     }
     redraw();
+    emitLiveMetrics();
   }
   else if (e->button() == Qt::RightButton)
   {
-    if (m_points.size() >= 2)
+    finishCapture();
+  }
+}
+
+void SeismicSectionTool::canvasDoubleClickEvent(QgsMapMouseEvent *e)
+{
+  if (e->button() != Qt::LeftButton)
+    return;
+  if (m_points.size() >= 3)
+  {
+    const QgsPointXY &prev = m_points.at(m_points.size() - 2);
+    const QgsPointXY &last = m_points.last();
+    if (std::hypot(last.x() - prev.x(), last.y() - prev.y()) <= 1e-6)
     {
-      const QVector<QgsPointXY> captured = m_points;
-      // 井序去重（保首次出现序）：连续同井在落点处已忽略，但折线回环
-      // （A→B→A）会重复收集——同一口井在一条剖面上只能有一个位置，
-      // 否则「≥2 口井」判定与剖面井序都会被虚增。
-      QStringList wellIds;
-      for (const QString &id : m_vertexWellIds)
-        if (!id.isEmpty() && !wellIds.contains(id))
-          wellIds << id;
-      const auto vertexWellIds = m_vertexWellIds;
-      m_points.clear();
-      m_vertexWellIds.clear();
-      if (m_rubberBand)
-        m_rubberBand->reset(Qgis::GeometryType::Line);
-      emit sectionPathCaptured(captured, wellIds, vertexWellIds);
-    }
-    else
-    {
-      m_points.clear();
-      m_vertexWellIds.clear();
-      if (m_rubberBand)
-        m_rubberBand->reset(Qgis::GeometryType::Line);
+      m_points.removeLast();
+      m_vertexWellIds.removeLast();
     }
   }
+  finishCapture();
+}
+
+void SeismicSectionTool::finishCapture()
+{
+  if (m_points.size() >= 2)
+  {
+    const QVector<QgsPointXY> captured = m_points;
+    QStringList wellIds;
+    for (const QString &id : m_vertexWellIds)
+      if (!id.isEmpty() && !wellIds.contains(id))
+        wellIds << id;
+    const auto vertexWellIds = m_vertexWellIds;
+    m_points.clear();
+    m_vertexWellIds.clear();
+    clearSnapFeedback();
+    if (m_rubberBand)
+      m_rubberBand->reset(Qgis::GeometryType::Line);
+    emit liveMetricsChanged(0, 0.0, 0.0);
+    emit sectionPathCaptured(captured, wellIds, vertexWellIds);
+  }
+  else
+  {
+    m_points.clear();
+    m_vertexWellIds.clear();
+    clearSnapFeedback();
+    if (m_rubberBand)
+      m_rubberBand->reset(Qgis::GeometryType::Line);
+    emit liveMetricsChanged(0, 0.0, 0.0);
+  }
+}
+
+void SeismicSectionTool::emitLiveMetrics(const QgsPointXY *hover)
+{
+  QVector<QgsPointXY> pts = m_points;
+  if (hover)
+    pts.append(*hover);
+  double totalLen = 0.0;
+  for (int i = 1; i < pts.size(); ++i)
+  {
+    const double seg = std::hypot(pts.at(i).x() - pts.at(i - 1).x(),
+                                  pts.at(i).y() - pts.at(i - 1).y());
+    if (std::isfinite(seg))
+      totalLen += seg;
+  }
+  double azimuthDeg = 0.0;
+  if (pts.size() >= 2)
+  {
+    const double dx = pts.last().x() - pts.first().x();
+    const double dy = pts.last().y() - pts.first().y();
+    if (std::hypot(dx, dy) > 1e-12)
+    {
+      azimuthDeg = qRadiansToDegrees(std::atan2(dx, dy));
+      if (azimuthDeg < 0.0)
+        azimuthDeg += 360.0;
+    }
+  }
+  emit liveMetricsChanged(m_points.size(), totalLen, azimuthDeg);
 }
 
 void SeismicSectionTool::canvasMoveEvent(QgsMapMouseEvent *e)
@@ -220,6 +280,7 @@ void SeismicSectionTool::canvasMoveEvent(QgsMapMouseEvent *e)
   if (m_points.isEmpty() || !m_rubberBand)
     return;
   redraw(&hover);
+  emitLiveMetrics(&hover);
 }
 
 void SeismicSectionTool::redraw(const QgsPointXY *hover) {
@@ -249,6 +310,7 @@ void SeismicSectionTool::keyPressEvent(QKeyEvent *e) {
       m_vertexWellIds.removeLast();
     }
     redraw();
+    emitLiveMetrics();
   } else
     QgsMapTool::keyPressEvent(e);
 }

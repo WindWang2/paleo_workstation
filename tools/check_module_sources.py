@@ -42,7 +42,9 @@ FIXED_SCAN_FILES = (
 )
 
 COMMAND_START = re.compile(
-    r"(?im)^[ \t]*(add_library|add_executable|target_sources|target_link_libraries)[ \t]*\(")
+    r"(?im)^[ \t]*(add_library|add_executable|target_sources|target_link_libraries|paleo_add_core_shared|paleo_add_feature_plugin)[ \t]*\(")
+UMBRELLA_TARGETS = {"paleo_core", "paleo_ui", "paleo_workflow", "paleo_services", "paleo_qgis"}
+TARGET_OBJECTS_RE = re.compile(r"^\$<TARGET_OBJECTS:([^>]+)>$")
 SOURCE_EXTENSIONS = {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".qrc", ".ui"}
 LINK_KEYWORDS = {
     "PRIVATE", "PUBLIC", "INTERFACE",
@@ -200,6 +202,7 @@ def scan(root=ROOT):
     def target_entry(name):
         return targets.setdefault(name, {
             "kind": None,
+            "artifact_kind": "static",
             "sources": set(),
             "links": set(),
         })
@@ -219,14 +222,64 @@ def scan(root=ROOT):
                 if entry["kind"] and entry["kind"] != kind:
                     errors.append(f"{path}: target {target} 同时声明为 {entry['kind']} 与 {kind}")
                 entry["kind"] = kind
+                if command == "add_library":
+                    lib_kw = next((t for t in args[1:3] if t in {"STATIC", "SHARED", "MODULE", "OBJECT", "INTERFACE"}), None)
+                    if lib_kw == "SHARED":
+                        entry["artifact_kind"] = "shared"
+                    elif lib_kw == "MODULE":
+                        entry["artifact_kind"] = "plugin"
+                    elif lib_kw == "OBJECT":
+                        entry["artifact_kind"] = "object"
+                    elif lib_kw == "INTERFACE":
+                        entry["artifact_kind"] = "interface"
                 for token in args[1:]:
+                    obj_m = TARGET_OBJECTS_RE.match(token.strip())
+                    if obj_m:
+                        entry["links"].add(obj_m.group(1))
+                        continue
                     source = firstparty_source(token)
                     if source:
                         entry["sources"].add(source)
+            elif command == "paleo_add_core_shared":
+                entry = target_entry(target)
+                entry["kind"] = "library"
+                entry["artifact_kind"] = "shared"
+                section = ""
+                for token in args[1:]:
+                    if token in {"EXPORT_DEFINE", "OBJECT_LIBS", "LINK_PUBLIC", "LINK_PRIVATE", "SOURCES"}:
+                        section = token
+                        continue
+                    if section in {"OBJECT_LIBS", "LINK_PUBLIC", "LINK_PRIVATE"}:
+                        if token not in LINK_KEYWORDS:
+                            entry["links"].add(token)
+                    elif section == "SOURCES":
+                        source = firstparty_source(token)
+                        if source:
+                            entry["sources"].add(source)
+            elif command == "paleo_add_feature_plugin":
+                entry = target_entry(target)
+                entry["kind"] = "library"
+                entry["artifact_kind"] = "plugin"
+                section = ""
+                for token in args[1:]:
+                    if token in {"OUTPUT_DIR", "SOURCES", "LINK_PUBLIC", "LINK_PRIVATE"}:
+                        section = token
+                        continue
+                    if section in {"LINK_PUBLIC", "LINK_PRIVATE"}:
+                        if token not in LINK_KEYWORDS:
+                            entry["links"].add(token)
+                    elif section == "SOURCES":
+                        source = firstparty_source(token)
+                        if source:
+                            entry["sources"].add(source)
             elif command == "target_sources":
                 attachments.setdefault(target, []).append(str(path.relative_to(root)))
                 entry = target_entry(target)
                 for token in args[1:]:
+                    obj_m = TARGET_OBJECTS_RE.match(token.strip())
+                    if obj_m:
+                        entry["links"].add(obj_m.group(1))
+                        continue
                     source = firstparty_source(token)
                     if source:
                         entry["sources"].add(source)
@@ -252,16 +305,22 @@ def inventory_from_scan(scan_result):
         sources = sorted(data["sources"])
         links = sorted(data["links"])
         if data["kind"] == "library":
-            if not sources and target not in ARCHITECTURAL_UMBRELLAS:
+            artifact_kind = data.get("artifact_kind", "static")
+            if not sources and artifact_kind != "shared" and target not in ARCHITECTURAL_UMBRELLAS:
                 continue
-            modules[target] = {"sources": sources, "links": links}
+            modules[target] = {
+                "kind": artifact_kind,
+                "sources": sources,
+                "links": links,
+            }
         elif data["kind"] == "executable" and sources:
             executables[target] = {"sources": sources, "links": links}
     return {
-        "version": 2,
+        "version": 3,
         "policy": {
             "owner": "direct first-party compile target",
-            "modules": "paleo_* libraries; named domain sublibraries are independent owners",
+            "modules": "paleo_* libraries; named domain sublibraries and runtime plugins are independent owners",
+            "kinds": ["static", "object", "shared", "plugin", "interface"],
             "executables": "entry-point/tool targets are not module owners",
             "configuration": "static union of conditional branches; not a per-configure target list",
         },
@@ -303,6 +362,16 @@ def validate_inventory(inventory, root=ROOT):
                for p in (root / "src").rglob("*.cpp")} if (root / "src").is_dir() else set()
     for source in sorted(all_cpp - owned_cpp):
         errors.append(f"src/**/*.cpp 无 first-party owner：{source}")
+
+    plugin_targets = {
+        t for t, data in inventory["modules"].items() if data.get("kind") == "plugin"
+    }
+    for t in sorted(plugin_targets):
+        for link in inventory["modules"][t]["links"]:
+            if link in plugin_targets:
+                errors.append(f"插件不得链接其他插件：{t} -> {link}")
+            if link in UMBRELLA_TARGETS:
+                errors.append(f"插件不得直接链接兼容伞：{t} -> {link}")
     return errors
 
 
@@ -410,6 +479,48 @@ def selftest():
         orphan.write_text("// orphan\n", encoding="utf-8")
         _inventory, errors = scan_inventory(root)
         assert any("无 first-party owner" in e and "orphan.cpp" in e for e in errors), errors
+        orphan.unlink()
+
+        # v3 正向：paleo_add_core_shared + paleo_add_feature_plugin 必须精确归类 kind。
+        for rel in ("src/domain/d.cpp", "src/ai/plug.cpp", "src/ai/peer.cpp"):
+            p = root / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("// plugin fixture\n", encoding="utf-8")
+        (root / "cmake/extra-shared.cmake").write_text(
+            "add_library(paleo_domain_obj OBJECT src/domain/d.cpp)\n"
+            "paleo_add_core_shared(paleo_core_sdk EXPORT_DEFINE PALEO_CORE_SDK_EXPORTS\n"
+            "  OBJECT_LIBS paleo_domain_obj LINK_PUBLIC Qt6::Core)\n"
+            "paleo_add_feature_plugin(paleo_plugin_demo SOURCES src/ai/plug.cpp\n"
+            "  LINK_PRIVATE paleo_core_sdk Qt6::Core)\n"
+            "paleo_add_feature_plugin(paleo_plugin_peer SOURCES src/ai/peer.cpp\n"
+            "  LINK_PRIVATE paleo_core_sdk Qt6::Core)\n",
+            encoding="utf-8")
+        inv_v3, errors = scan_inventory(root)
+        assert inv_v3["version"] == 3, inv_v3
+        assert inv_v3["modules"]["paleo_core_sdk"]["kind"] == "shared", inv_v3["modules"]["paleo_core_sdk"]
+        assert inv_v3["modules"]["paleo_plugin_demo"]["kind"] == "plugin", inv_v3["modules"]["paleo_plugin_demo"]
+        assert "paleo_domain_obj" in inv_v3["modules"]["paleo_core_sdk"]["links"]
+        assert not errors, errors
+
+        # v3 反向 1：插件互链必须红。
+        (root / "cmake/extra-shared.cmake").write_text(
+            "paleo_add_feature_plugin(paleo_plugin_demo SOURCES src/ai/plug.cpp\n"
+            "  LINK_PRIVATE paleo_plugin_peer Qt6::Core)\n"
+            "paleo_add_feature_plugin(paleo_plugin_peer SOURCES src/ai/peer.cpp\n"
+            "  LINK_PRIVATE Qt6::Core)\n",
+            encoding="utf-8")
+        _inv, errors = scan_inventory(root)
+        assert any("插件不得链接其他插件" in e for e in errors), errors
+
+        # v3 反向 2：插件直连兼容伞必须红。
+        (root / "cmake/extra-shared.cmake").write_text(
+            "paleo_add_feature_plugin(paleo_plugin_demo SOURCES src/ai/plug.cpp\n"
+            "  LINK_PRIVATE paleo_workflow Qt6::Core)\n"
+            "paleo_add_feature_plugin(paleo_plugin_peer SOURCES src/ai/peer.cpp\n"
+            "  LINK_PRIVATE Qt6::Core)\n",
+            encoding="utf-8")
+        _inv, errors = scan_inventory(root)
+        assert any("插件不得直接链接兼容伞" in e for e in errors), errors
     print("check_module_sources selftest: OK")
     return 0
 

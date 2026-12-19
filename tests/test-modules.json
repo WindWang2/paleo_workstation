@@ -364,6 +364,7 @@
     "tst_originalpackage",
     "tst_perfbudget",
     "tst_petrophysregistration",
+    "tst_plugin_loader",
     "tst_previewdoc",
     "tst_projectdata",
     "tst_pythonrepl",

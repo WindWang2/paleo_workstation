@@ -250,6 +250,7 @@ if(PALEO_LOCKED_ORT)
     src/ai/tileinference.cpp src/ai/tileprobability.cpp src/ai/horizonsuggest.cpp src/ai/modelregistry.cpp src/ai/onnxmodelbytes.cpp
     src/ai/modelcontractquery.cpp)
   target_link_libraries(paleo_ai_onnx PUBLIC Qt6::Core ort_vendored)
+  set_target_properties(paleo_ai_onnx PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_include_directories(paleo_ai_onnx PUBLIC ${CMAKE_SOURCE_DIR}/src)
   target_compile_definitions(paleo_ai_onnx PUBLIC PALEO_HAVE_ORT=1)
   add_library(paleo_ai STATIC src/ai/remotepredictionservice.cpp src/ai/remotepredictrouter.cpp)

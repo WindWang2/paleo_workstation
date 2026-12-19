@@ -1,13 +1,21 @@
 {
-  "version": 2,
+  "version": 3,
   "policy": {
     "owner": "direct first-party compile target",
-    "modules": "paleo_* libraries; named domain sublibraries are independent owners",
+    "modules": "paleo_* libraries; named domain sublibraries and runtime plugins are independent owners",
+    "kinds": [
+      "static",
+      "object",
+      "shared",
+      "plugin",
+      "interface"
+    ],
     "executables": "entry-point/tool targets are not module owners",
     "configuration": "static union of conditional branches; not a per-configure target list"
   },
   "modules": {
     "paleo_ai": {
+      "kind": "static",
       "sources": [
         "src/ai/chat/capabilityinspectiontool.cpp",
         "src/ai/chat/chatmessage.cpp",
@@ -69,6 +77,7 @@
       ]
     },
     "paleo_ai_onnx": {
+      "kind": "static",
       "sources": [
         "src/ai/horizonsuggest.cpp",
         "src/ai/modelcontractquery.cpp",
@@ -86,6 +95,7 @@
       ]
     },
     "paleo_algorithms": {
+      "kind": "static",
       "sources": [
         "src/algorithms/cluster/cluster.cpp",
         "src/algorithms/cluster/som.cpp",
@@ -175,6 +185,7 @@
       ]
     },
     "paleo_algorithms_qgs": {
+      "kind": "static",
       "sources": [
         "src/algorithms/constraintbarriers.cpp",
         "src/algorithms/constraintbarriers.h",
@@ -200,6 +211,7 @@
       ]
     },
     "paleo_app": {
+      "kind": "static",
       "sources": [
         "src/app/agentmapdisplaywiring.cpp",
         "src/app/agentmapobservationwiring.cpp",
@@ -256,6 +268,7 @@
       ]
     },
     "paleo_app_agentproviders": {
+      "kind": "static",
       "sources": [
         "src/app/agentproviderwiring.cpp",
         "src/app/pythonanalysiswiring.cpp",
@@ -272,6 +285,7 @@
       ]
     },
     "paleo_batchjobpanel": {
+      "kind": "static",
       "sources": [
         "src/ui/batchjobpanel.cpp"
       ],
@@ -281,6 +295,7 @@
       ]
     },
     "paleo_batchqueue": {
+      "kind": "static",
       "sources": [
         "src/workflow/batchjobqueue.cpp"
       ],
@@ -290,6 +305,7 @@
       ]
     },
     "paleo_core": {
+      "kind": "interface",
       "sources": [],
       "links": [
         "${GDAL_LIB}",
@@ -312,6 +328,7 @@
       ]
     },
     "paleo_deps": {
+      "kind": "interface",
       "sources": [],
       "links": [
         "${GDAL_LIB}",
@@ -320,6 +337,7 @@
       ]
     },
     "paleo_domain": {
+      "kind": "static",
       "sources": [
         "resources/geology.qrc",
         "src/domain/arearules.cpp",
@@ -337,6 +355,7 @@
         "src/domain/interpretationevidence.cpp",
         "src/domain/litholexicon.cpp",
         "src/domain/lithologystyle.cpp",
+        "src/domain/paleoexport.h",
         "src/domain/paleomapfacies.cpp",
         "src/domain/predictionevidence.cpp",
         "src/domain/projectclassifier.cpp",
@@ -373,6 +392,7 @@
       ]
     },
     "paleo_io": {
+      "kind": "static",
       "sources": [
         "src/io/areamodel.cpp",
         "src/io/areamodel_conventions.cpp",
@@ -464,6 +484,7 @@
       ]
     },
     "paleo_io_parse": {
+      "kind": "static",
       "sources": [
         "src/io/boundedread.h",
         "src/io/cuttingsdoc.cpp",
@@ -533,6 +554,7 @@
       ]
     },
     "paleo_linkage": {
+      "kind": "static",
       "sources": [
         "src/linkage/seismicmaplink.cpp",
         "src/linkage/selectioncontext.cpp",
@@ -549,7 +571,20 @@
         "paleo_services_seismic"
       ]
     },
+    "paleo_plugin_onnx": {
+      "kind": "plugin",
+      "sources": [
+        "src/ai/onnxplugin.cpp",
+        "src/ai/onnxplugin.h"
+      ],
+      "links": [
+        "Qt6::Core",
+        "paleo_ai_onnx",
+        "paleo_services_host"
+      ]
+    },
     "paleo_qgis_attribute_table": {
+      "kind": "static",
       "sources": [
         "src/qgis/nativeattributetablehost.cpp",
         "src/qgis/nativeattributetablehost.h"
@@ -561,6 +596,7 @@
       ]
     },
     "paleo_qgis_edit": {
+      "kind": "static",
       "sources": [
         "src/qgis/constraintcrs.h",
         "src/qgis/faciesmapboundary.cpp",
@@ -584,6 +620,7 @@
       ]
     },
     "paleo_qgis_layout": {
+      "kind": "static",
       "sources": [
         "src/qgis/geologicalmaplayout.cpp",
         "src/qgis/geologicalmaplayout.h",
@@ -606,6 +643,7 @@
       ]
     },
     "paleo_qgis_map": {
+      "kind": "static",
       "sources": [
         "src/qgis/agentmapdisplayadapter.cpp",
         "src/qgis/agentmapnavigation.cpp",
@@ -720,6 +758,7 @@
       ]
     },
     "paleo_seismic_sbm_facade": {
+      "kind": "interface",
       "sources": [
         "src/domain/seismic/seismiccolormap.h",
         "src/domain/seismic/sgycoordinatemapper.h",
@@ -739,6 +778,7 @@
       ]
     },
     "paleo_services_artifactreader": {
+      "kind": "static",
       "sources": [
         "src/services/authenticatedartifactreader.cpp"
       ],
@@ -747,6 +787,7 @@
       ]
     },
     "paleo_services_capability": {
+      "kind": "static",
       "sources": [
         "src/services/algoparamschema.cpp",
         "src/services/algorithmcontract.cpp",
@@ -801,6 +842,7 @@
       ]
     },
     "paleo_services_core": {
+      "kind": "static",
       "sources": [
         "src/services/algorithmportcontract.cpp",
         "src/services/areainventory.cpp",
@@ -838,6 +880,7 @@
       ]
     },
     "paleo_services_fusion": {
+      "kind": "static",
       "sources": [
         "src/services/seismicattributefusionclient.cpp",
         "src/services/seismicattributefusionclient_cli.cpp",
@@ -850,11 +893,15 @@
       ]
     },
     "paleo_services_host": {
+      "kind": "static",
       "sources": [
+        "src/services/host/ilocalonnxbackend.h",
         "src/services/host/ipaleoappcontext.h",
         "src/services/host/ipaleofeatureplugin.h",
         "src/services/host/paleohostregistry.cpp",
-        "src/services/host/paleohostregistry.h"
+        "src/services/host/paleohostregistry.h",
+        "src/services/host/paleopluginhost.cpp",
+        "src/services/host/paleopluginhost.h"
       ],
       "links": [
         "Qt6::Core",
@@ -863,6 +910,7 @@
       ]
     },
     "paleo_services_hostcontext": {
+      "kind": "static",
       "sources": [
         "src/services/hostcallcontext.cpp"
       ],
@@ -871,6 +919,7 @@
       ]
     },
     "paleo_services_piagent": {
+      "kind": "static",
       "sources": [
         "src/services/piconversation.cpp",
         "src/services/piconversation_channel.cpp",
@@ -883,6 +932,7 @@
       ]
     },
     "paleo_services_preview": {
+      "kind": "static",
       "sources": [
         "src/services/previewdoc.cpp",
         "src/services/previewdoc.h",
@@ -908,6 +958,7 @@
       ]
     },
     "paleo_services_projectdata": {
+      "kind": "static",
       "sources": [
         "src/services/crossplotsources.cpp",
         "src/services/projectdata.cpp",
@@ -928,6 +979,7 @@
       ]
     },
     "paleo_services_pythonanalysis": {
+      "kind": "static",
       "sources": [
         "src/services/pythonanalysis.cpp",
         "src/services/pythonanalysis_materialize.cpp",
@@ -964,6 +1016,7 @@
       ]
     },
     "paleo_services_pythonruntime": {
+      "kind": "static",
       "sources": [
         "src/services/pythondelivery.cpp",
         "src/services/pythondelivery_files.cpp",
@@ -1017,6 +1070,7 @@
       ]
     },
     "paleo_services_query": {
+      "kind": "static",
       "sources": [
         "src/services/artifactversioncapability.cpp",
         "src/services/projectquery_curves.cpp",
@@ -1038,6 +1092,7 @@
       ]
     },
     "paleo_services_runtime": {
+      "kind": "static",
       "sources": [
         "src/services/agentnavigationaccess.h",
         "src/services/canonicalfilepath.h",
@@ -1078,6 +1133,7 @@
       ]
     },
     "paleo_services_seismic": {
+      "kind": "static",
       "sources": [
         "src/services/agentseismic3ddisplayaccess.h",
         "src/services/agentseismic3ddisplaycontract.cpp",
@@ -1135,6 +1191,7 @@
       ]
     },
     "paleo_services_stratigraphy": {
+      "kind": "static",
       "sources": [
         "src/services/analysisunitcontext.cpp",
         "src/services/analysisunitcontext.h",
@@ -1158,6 +1215,7 @@
       ]
     },
     "paleo_services_toolresults": {
+      "kind": "static",
       "sources": [
         "src/services/toolresultprotocol.cpp"
       ],
@@ -1166,6 +1224,7 @@
       ]
     },
     "paleo_services_vdb": {
+      "kind": "static",
       "sources": [
         "src/services/vdbengine.cpp",
         "src/services/vdbengine.h",
@@ -1187,6 +1246,7 @@
       ]
     },
     "paleo_services_well": {
+      "kind": "static",
       "sources": [
         "src/services/agentwelldisplayaccess.h",
         "src/services/agentwellsectiondisplayaccess.h",
@@ -1268,6 +1328,7 @@
       ]
     },
     "paleo_store": {
+      "kind": "static",
       "sources": [
         "src/catalog/areasource_delta.cpp",
         "src/catalog/areasource_delta_apply.cpp",
@@ -1335,6 +1396,7 @@
       ]
     },
     "paleo_ui_ai": {
+      "kind": "static",
       "sources": [
         "src/ui/agentnavigationadapter.cpp",
         "src/ui/agentnavigationadapter.h",
@@ -1388,6 +1450,7 @@
       ]
     },
     "paleo_ui_common": {
+      "kind": "static",
       "sources": [
         "src/ui/decorations/paleodecorations.cpp",
         "src/ui/decorations/paleodecorations.h",
@@ -1430,6 +1493,7 @@
       ]
     },
     "paleo_ui_data": {
+      "kind": "static",
       "sources": [
         "src/ui/attributetablepanel.cpp",
         "src/ui/attributetablepanel.h",
@@ -1504,6 +1568,7 @@
       ]
     },
     "paleo_ui_edittools": {
+      "kind": "static",
       "sources": [
         "src/ui/edittools/editingtoolbar.cpp",
         "src/ui/edittools/editingtoolbar.h",
@@ -1538,6 +1603,7 @@
       ]
     },
     "paleo_ui_host": {
+      "kind": "static",
       "sources": [
         "src/ui/host/ipaleoshellhost.h",
         "src/ui/host/shellhookregistry.cpp",
@@ -1552,6 +1618,7 @@
       ]
     },
     "paleo_ui_icons": {
+      "kind": "static",
       "sources": [
         "src/ui/paleoicons.cpp",
         "src/ui/paleoicons.h"
@@ -1562,6 +1629,7 @@
       ]
     },
     "paleo_ui_layout": {
+      "kind": "static",
       "sources": [
         "src/ui/layout/layoutexportactions.cpp",
         "src/ui/layout/layoutexportactions.h",
@@ -1598,6 +1666,7 @@
       ]
     },
     "paleo_ui_mapping": {
+      "kind": "static",
       "sources": [
         "src/ui/constraintdrawcontroller.cpp",
         "src/ui/constraintdrawcontroller.h",
@@ -1697,6 +1766,7 @@
       ]
     },
     "paleo_ui_notify": {
+      "kind": "static",
       "sources": [
         "src/ui/notifications/errorhistorypanel.cpp",
         "src/ui/notifications/errorhistorypanel.h",
@@ -1714,6 +1784,7 @@
       ]
     },
     "paleo_ui_patterns": {
+      "kind": "static",
       "sources": [
         "src/ui/wellcomposite/patterncatalog.cpp",
         "src/ui/wellcomposite/patterncatalog.h",
@@ -1726,6 +1797,7 @@
       ]
     },
     "paleo_ui_preview": {
+      "kind": "static",
       "sources": [
         "src/ui/datapreview/datapreviewtabdocument.cpp",
         "src/ui/datapreview/datapreviewtabgeojson.cpp",
@@ -1788,6 +1860,7 @@
       ]
     },
     "paleo_ui_seismic": {
+      "kind": "static",
       "sources": [
         "resources/seismic_shaders.qrc",
         "src/ui/agentseismic3ddisplayadapter.cpp",
@@ -1881,6 +1954,7 @@
       ]
     },
     "paleo_ui_shell": {
+      "kind": "static",
       "sources": [
         "src/ui/commandactionbinder.cpp",
         "src/ui/dialogs/geologicalexportdialog.cpp",
@@ -1997,6 +2071,7 @@
       ]
     },
     "paleo_ui_shell_host": {
+      "kind": "static",
       "sources": [
         "src/ui/host/paleoshellhostadapter.cpp",
         "src/ui/host/paleoshellhostadapter.h"
@@ -2009,6 +2084,7 @@
       ]
     },
     "paleo_ui_shortcuts": {
+      "kind": "static",
       "sources": [
         "src/ui/help/helpsurface.cpp",
         "src/ui/shortcuts/shortcutcatalog.cpp",
@@ -2022,6 +2098,7 @@
       ]
     },
     "paleo_ui_stratigraphy": {
+      "kind": "static",
       "sources": [
         "src/ui/correlation/correlation_internal.h",
         "src/ui/correlation/correlationpanel_scene_internal.h",
@@ -2074,6 +2151,7 @@
       ]
     },
     "paleo_ui_theme": {
+      "kind": "static",
       "sources": [
         "resources/paleo_fonts.qrc",
         "src/ui/paleotheme.cpp",
@@ -2084,6 +2162,7 @@
       ]
     },
     "paleo_ui_vdb": {
+      "kind": "static",
       "sources": [
         "src/ui/vdb/vdbconfirm.cpp",
         "src/ui/vdb/vdbconfirm.h",
@@ -2130,6 +2209,7 @@
       ]
     },
     "paleo_ui_wellcomposite": {
+      "kind": "static",
       "sources": [
         "src/ui/crossplot/crossplotpanel.cpp",
         "src/ui/crossplot/crossplotpanel.h",
@@ -2206,6 +2286,7 @@
       ]
     },
     "paleo_ui_wellsection": {
+      "kind": "static",
       "sources": [
         "src/ui/agentwellsectiondisplayadapter.cpp",
         "src/ui/agentwellsectiondisplayadapter.h",
@@ -2250,6 +2331,7 @@
       ]
     },
     "paleo_workflow_aichat": {
+      "kind": "static",
       "sources": [
         "src/workflow/aiassistworkflow.cpp",
         "src/workflow/aiassistworkflow.h",
@@ -2317,6 +2399,7 @@
       ]
     },
     "paleo_workflow_capability": {
+      "kind": "static",
       "sources": [
         "src/workflow/agentcapabilityinspection.cpp",
         "src/workflow/agentcapabilityinspection.h",
@@ -2435,6 +2518,7 @@
       ]
     },
     "paleo_workflow_dataops": {
+      "kind": "static",
       "sources": [
         "src/workflow/dataopscommandservice.cpp",
         "src/workflow/dataopscommandservice.h",
@@ -2451,6 +2535,7 @@
       ]
     },
     "paleo_workflow_llmdiagnostics": {
+      "kind": "static",
       "sources": [
         "src/workflow/llmconnectiondiagnostics.cpp",
         "src/workflow/llmconnectiondiagnostics.h",
@@ -2467,6 +2552,7 @@
       ]
     },
     "paleo_workflow_mapping": {
+      "kind": "static",
       "sources": [
         "src/workflow/boundaryeditrules.cpp",
         "src/workflow/boundaryeditrules.h",
@@ -2588,6 +2674,7 @@
       ]
     },
     "paleo_workflow_ops": {
+      "kind": "static",
       "sources": [
         "src/workflow/algorithmadapters.cpp",
         "src/workflow/algorithmadapters.h",
@@ -2676,6 +2763,7 @@
       ]
     },
     "paleo_workflow_project": {
+      "kind": "static",
       "sources": [
         "src/workflow/documentsession.cpp",
         "src/workflow/documentsession.h",
@@ -2716,6 +2804,7 @@
       ]
     },
     "paleo_workflow_python": {
+      "kind": "static",
       "sources": [
         "src/workflow/pythonanalysisoperation.cpp",
         "src/workflow/pythonanalysisoperation.h",
@@ -2769,6 +2858,7 @@
       ]
     },
     "paleo_workflow_results": {
+      "kind": "static",
       "sources": [
         "src/workflow/chatresultstore.cpp",
         "src/workflow/chatresultstore_pages.cpp"
@@ -2778,6 +2868,7 @@
       ]
     },
     "paleo_workflow_seismic": {
+      "kind": "static",
       "sources": [
         "src/workflow/agentseismic3ddisplay.cpp",
         "src/workflow/agentseismic3ddisplay.h",
@@ -2821,6 +2912,7 @@
       ]
     },
     "paleo_workflow_session": {
+      "kind": "static",
       "sources": [
         "src/workflow/officepreviewsession.cpp",
         "src/workflow/operationprivatedir.cpp",
@@ -2841,6 +2933,7 @@
       ]
     },
     "paleo_workflow_stratigraphy": {
+      "kind": "static",
       "sources": [
         "src/workflow/stratigraphygeometry.cpp",
         "src/workflow/stratigraphysectionlinks.cpp",
@@ -2877,6 +2970,7 @@
       ]
     },
     "paleo_workflow_tile": {
+      "kind": "static",
       "sources": [
         "src/workflow/tileoperation.cpp",
         "src/workflow/tileoperation_compute.cpp"
@@ -2890,6 +2984,7 @@
       ]
     },
     "paleo_workflow_unitonnx": {
+      "kind": "static",
       "sources": [
         "src/workflow/unitonnxcontract.cpp",
         "src/workflow/unitonnxoperation.cpp"
@@ -2903,6 +2998,7 @@
       ]
     },
     "paleo_workflow_vdb": {
+      "kind": "static",
       "sources": [
         "src/workflow/vdbexchangeworkflow.cpp",
         "src/workflow/vdbexchangeworkflow.h",

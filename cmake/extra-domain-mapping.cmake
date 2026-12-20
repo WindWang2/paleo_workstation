@@ -453,6 +453,7 @@ target_sources(paleo_qgis_layout_obj PRIVATE
   src/qgis/qgislayoutservice.cpp
   src/qgis/geologicalmaplayout.cpp
   src/qgis/layoutexport.cpp
+  src/qgis/layoutexport_template.cpp
   src/qgis/standardelements.cpp
   src/qgis/mapbooklayout.cpp
 )

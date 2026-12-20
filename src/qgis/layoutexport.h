@@ -93,11 +93,14 @@ struct LayoutSnapshot {
   QStringList requiredLayerIds;
 };
 bool captureLayout(QgsPrintLayout *layout, LayoutSnapshot &out, QString *error = nullptr);
+bool captureLayout(QgsLayout *layout, LayoutSnapshot &out, QString *error = nullptr);
 // 在已重建的私有工程上按 XML 还原版面（readXml 失败 → nullptr + *error）。
 // 版面所有权装进 LayoutHandle：功能层只见句柄，QgsPrintLayout 的析构留在
 // 封装层（同 ProjectHandle 口径，否则不完整类型销毁即 C2338）。
 std::unique_ptr<LayoutHandle> rebuildLayout(QgsProject *project, const QDomDocument &xml,
                                             QString *error = nullptr);
+// 销毁由封装层返回的 QgsPrintLayout*，避免调用方依赖完整 QGIS 头文件。
+void deleteLayout(QgsPrintLayout *layout);
 // rebuildProject 的句柄化入口（#531）：error/warnings 口径与 rebuildProject
 // 一致，只是把 QgsProject 所有权装进 ProjectHandle 交给功能层。
 std::unique_ptr<ProjectHandle> rebuildProjectHandle(const ProjectSnapshot &snapshot,
@@ -106,8 +109,11 @@ std::unique_ptr<ProjectHandle> rebuildProjectHandle(const ProjectSnapshot &snaps
 // 图面引用的图层是否都可用（缺失/数据源损坏即失败，错误带图层 id）。
 bool validateLayoutLayers(QgsPrintLayout *layout, const QStringList &requiredLayerIds,
                           QString *error = nullptr);
-// 版面模板落盘（QgsReadWriteContext 由封装层管）。
+// 版面模板落盘/套用（QgsReadWriteContext 由封装层管）。
 bool saveLayoutTemplate(QgsPrintLayout *layout, const QString &path, QString *error = nullptr);
+bool saveLayoutTemplate(QgsLayout *layout, const QString &path, QString *error = nullptr);
+bool loadLayoutTemplate(QgsLayout *layout, const QDomDocument &doc, bool clearExisting = true,
+                        QString *error = nullptr);
 // QGIS 运行库版本串（metadata.json 的 qgis_version 字段来源；功能层不再
 // 直接 include <qgis.h> 取 Qgis::version()）。
 QString qgisVersion();

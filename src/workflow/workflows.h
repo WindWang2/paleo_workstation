@@ -10,7 +10,7 @@
 #include "../domain/types.h"
 #include "../metadata/layermanifest.h"
 #include "../metadata/paleoprojectstore.h"
-#include "../services/singlefactordef.h"
+#include "../domain/singlefactordef.h"
 #include "constraintimport.h" // P5 W4：importConstraintBatch 的 ImportedConstraintRecord
 #include "derivedassets.h" // PredictionJob 持 DerivedStaging（#277 三段式）
 #include <QObject>

@@ -17,7 +17,7 @@
 #include "domain/stratigraphicunit.h"
 #include "domain/singlefactorstrategy.h"
 #include "services/projectdata.h"
-#include "services/singlefactordef.h"
+#include "domain/singlefactordef.h"
 #include "derivedassets.h"
 #include "qgis/wellattributestore.h"
 #include "qgis/factorwellcoordinates.h"

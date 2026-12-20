@@ -2,7 +2,7 @@
 // services/geostaticapabilityspec.cpp — 见 geostaticapabilityspec.h。
 #include "geostaticapabilityspec.h"
 
-#include "singlefactordef.h"
+#include "domain/singlefactordef.h"
 
 #include <QCoreApplication>
 

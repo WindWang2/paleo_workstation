@@ -1,7 +1,7 @@
 // 层：数据
 // PaleoDistanceTransformAlgorithm（paleo:paleo_distance_transform）——
 // welldist 单因素的距离变换引擎，id/参数面按 SingleFactorContracts 冻结契约
-//（src/services/singlefactordef.h：INPUT=井点图层，OUTPUT=栅格，CELL_SIZE=正数，
+//（src/domain/singlefactordef.h：INPUT=井点图层，OUTPUT=栅格，CELL_SIZE=正数，
 // 绕障=约束线）。实现见 paleoalgorithms.h 类注。
 #include "constraintbarriers.h"
 #include "paleoalgorithms.h"

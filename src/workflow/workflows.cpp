@@ -16,7 +16,7 @@
 #include "../qgis/factorstylewriter.h"
 #include "../qgis/qgisstyleservice.h" // C2：applyFaciesBoundaryStyle（相界语义符号）
 #include "../algorithms/singlefactor/cartographicworkfile.h"
-#include "../services/singlefactordef.h"
+#include "../domain/singlefactordef.h"
 #include "../algorithms/geostat/kriging.h" // 方向18：克里金/SGS 纯数值核（数据层直连）
 #include "../algorithms/geostat/sgs.h"
 #include "../algorithms/geostat/variogram.h"

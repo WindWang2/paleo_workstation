@@ -29,7 +29,7 @@
 #include "../qgis/qgisprocessingservice.h"
 #include "../qgis/qgisstyleservice.h"      // applyFaciesBoundaryStyle
 #include "../services/jobrunner.h"
-#include "../services/singlefactordef.h"
+#include "../domain/singlefactordef.h"
 #include "boundarysemantics.h"             // 相界地质语义类型词表
 #include "derivedassets.h"
 #include "algorithmpublish.h"

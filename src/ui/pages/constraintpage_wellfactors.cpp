@@ -12,7 +12,7 @@
 #include "pageshared.h"
 
 #include "../../qgis/qgislayerservice.h"
-#include "../../services/singlefactordef.h"
+#include "../../domain/singlefactordef.h"
 #include "../../workflow/workflows.h"
 
 #include <QFileInfo>

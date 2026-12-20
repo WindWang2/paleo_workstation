@@ -175,4 +175,8 @@ paleo::workspace::ViewRegistry *PaleoShellHostAdapter::viewRegistry() const {
   return m_window ? m_window->viewRegistry() : nullptr;
 }
 
+paleo::workspace::ViewLinkageHub *PaleoShellHostAdapter::linkageHub() const {
+  return m_window ? m_window->linkageHub() : nullptr;
+}
+
 } // namespace paleo::host

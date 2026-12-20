@@ -17,6 +17,7 @@ class QWidget;
 
 namespace paleo::workspace {
 class ViewRegistry;
+class ViewLinkageHub;
 } // namespace paleo::workspace
 
 namespace paleo::host {
@@ -69,6 +70,7 @@ public:
   virtual void *findUiBridgeRaw(const QString &bridgeId) const = 0;
 
   virtual paleo::workspace::ViewRegistry *viewRegistry() const = 0;
+  virtual paleo::workspace::ViewLinkageHub *linkageHub() const = 0;
 
   template <typename T>
   T *findUiBridge(const QString &bridgeId) const {

@@ -78,6 +78,7 @@ class FaultManagerPanel;
 
 namespace paleo::workspace {
 class ViewRegistry;
+class ViewLinkageHub;
 }
 
 namespace WellComposite {
@@ -89,6 +90,7 @@ class StratigraphyWorkflow;
 class StratigraphyPage;
 class WorkspaceDockDocuments;
 class WorkspaceContextBar;
+class WorkspaceStatusBarController;
 class ViewInteractionBanner;
 class QTabBar;
 class QStackedWidget;
@@ -259,6 +261,7 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     FolderImportWorkflow *folderImportWorkflow();
     paleo::host::ShellHookRegistry *shellHooks();
     paleo::workspace::ViewRegistry *viewRegistry();
+    paleo::workspace::ViewLinkageHub *linkageHub();
     void syncWorkspaceContextBar();
     void openAssetWithView(const QString &assetId, const QString &viewTypeId);
     // #748：主窗口撤销组（QUndoGroup 焦点路由，paleomainwindow_undogroup.cpp）。
@@ -899,5 +902,7 @@ public:
     CommandActionBinder *m_commandBinder = nullptr;
     std::unique_ptr<paleo::host::ShellHookRegistry> m_shellHooks;
     QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
+    QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;
     QPointer<WorkspaceContextBar> m_workspaceContextBar;
+    QPointer<WorkspaceStatusBarController> m_statusController;
 };

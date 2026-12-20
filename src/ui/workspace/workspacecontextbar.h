@@ -2,6 +2,7 @@
 #pragma once
 
 #include "domain/paleoexport.h"
+#include "domain/workspace/viewlinkageevent.h"
 
 #include <QHash>
 #include <QPointer>
@@ -11,6 +12,7 @@
 class QHBoxLayout;
 class QLabel;
 class QStackedWidget;
+class LinkageChannelPill;
 
 namespace paleo::workspace {
 class IPaleoView;
@@ -26,6 +28,7 @@ public:
 
   void setStratigraphicBar(QWidget *bar);
   void setProjectReadOnly(bool readOnly);
+  void setLinkageChannel(paleo::workspace::LinkageChannel channel);
   void setActiveContext(const QString &viewTypeId,
                         const QString &viewLabel,
                         bool showStratigraphicContext,
@@ -35,6 +38,9 @@ public:
 
   bool isStratigraphicBarVisible() const;
   QString activeViewTypeId() const { return m_activeViewTypeId; }
+
+signals:
+  void linkageChannelSelected(paleo::workspace::LinkageChannel channel);
 
 private:
   void updateModePill();
@@ -47,6 +53,7 @@ private:
   QStackedWidget *m_toolsStack = nullptr;
   QPointer<QWidget> m_stratBar;
   QLabel *m_modePill = nullptr;
+  LinkageChannelPill *m_channelPill = nullptr;
   QHash<QString, QPointer<QWidget>> m_cachedTools;
   QString m_activeViewTypeId;
   bool m_readOnly = false;

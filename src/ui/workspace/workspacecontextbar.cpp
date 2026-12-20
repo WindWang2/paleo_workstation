@@ -1,5 +1,6 @@
 // 层：视图
 #include "ui/workspace/workspacecontextbar.h"
+#include "ui/workspace/workspacestatusbar.h"
 
 #include "ui/host/ipaleoview.h"
 #include "ui/paleotheme.h"
@@ -31,8 +32,16 @@ WorkspaceContextBar::WorkspaceContextBar(QWidget *parent) : QWidget(parent) {
   m_modePill->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
   m_modePill->setVisible(false);
 
+  m_channelPill = new LinkageChannelPill(this);
+  m_channelPill->setObjectName(QStringLiteral("workspaceContextChannelPill"));
+  m_channelPill->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+  m_channelPill->setVisible(false);
+  connect(m_channelPill, &LinkageChannelPill::channelSelected,
+          this, &WorkspaceContextBar::linkageChannelSelected);
+
   m_layout->addWidget(m_viewBadge, 0, Qt::AlignVCenter);
   m_layout->addWidget(m_toolsStack, 0, Qt::AlignVCenter);
+  m_layout->addWidget(m_channelPill, 0, Qt::AlignVCenter);
   m_layout->addWidget(m_modePill, 0, Qt::AlignVCenter);
 
   applyViewBadgeStyle();
@@ -63,6 +72,12 @@ void WorkspaceContextBar::setProjectReadOnly(bool readOnly) {
   updateBarVisibility();
 }
 
+void WorkspaceContextBar::setLinkageChannel(paleo::workspace::LinkageChannel channel) {
+  if (m_channelPill) {
+    m_channelPill->setChannel(channel);
+  }
+}
+
 void WorkspaceContextBar::setActiveContext(const QString &viewTypeId,
                                            const QString &viewLabel,
                                            bool showStratigraphicContext,
@@ -74,6 +89,9 @@ void WorkspaceContextBar::setActiveContext(const QString &viewTypeId,
   const bool showBadge = !viewLabel.trimmed().isEmpty();
   m_viewBadge->setText(viewLabel);
   m_viewBadge->setVisible(showBadge);
+  if (m_channelPill) {
+    m_channelPill->setVisible(showBadge);
+  }
 
   QWidget *toolWidget = nullptr;
   if (activeView) {
@@ -142,6 +160,7 @@ void WorkspaceContextBar::updateModePill() {
 void WorkspaceContextBar::updateBarVisibility() {
   const bool anyVisible = !m_viewBadge->isHidden() ||
                           !m_toolsStack->isHidden() ||
+                          (m_channelPill && !m_channelPill->isHidden()) ||
                           (m_stratBar && !m_stratBar->isHidden()) ||
                           !m_modePill->isHidden();
   setVisible(anyVisible);

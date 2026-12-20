@@ -42,4 +42,15 @@ void PaleoMainWindow::registerPageShortcuts()
     prevSc->setObjectName(QStringLiteral("pageShortcut.prev"));
     connect(prevSc, &QShortcut::activated, this, [cyclePage] { cyclePage(-1); });
   }
+  {
+    auto *closeSc = paleo::shortcuts::bindShortcut(QStringLiteral("main.document.close"), this);
+    closeSc->setObjectName(QStringLiteral("documentShortcut.close"));
+    connect(closeSc, &QShortcut::activated, this, [this] {
+      if (!m_workspaceDocuments) return;
+      const QString curDoc = m_workspaceDocuments->currentDocumentId();
+      if (!curDoc.isEmpty()) {
+        m_workspaceDocuments->closeDocument(curDoc, /*askHost=*/true);
+      }
+    });
+  }
 }

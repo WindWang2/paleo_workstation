@@ -34,6 +34,7 @@
 #include <QSignalSpy>
 #include <QTableWidget>
 #include <QTemporaryDir>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QUndoStack>
 #include <cmath>
@@ -309,10 +310,29 @@ private slots:
     emit viewA.canvas()->pointMarkerMoved(mkId, 0.75, 50.0, 75.0, 750.0, 0.0);
     QVERIFY(std::abs(ctl.sectionById(idA)->findMarker(mkId)->mapX - 750.0) < 1e-6);
 
-    // Zone box placement creates zone & updates overlay/canvas.
+    // Zone box placement creates zone & updates overlay/canvas (uses data color, not UI primary).
     emit viewA.canvas()->zoneAnnotationPlaced(0.2, 0.6, 20.0, 60.0);
     QCOMPARE(ctl.sectionById(idA)->zones.size(), 1);
+    QVERIFY(ctl.sectionById(idA)->zones.first().colorHex.compare(QStringLiteral("#1B73D0"), Qt::CaseInsensitive) != 0);
     QCOMPARE(viewA.canvas()->zoneOverlays().size(), 1);
+
+    // Read-only mode disables edit buttons, cancels pick mode, and blocks marker/zone placement.
+    auto *ptBtn = viewA.findChild<QToolButton *>(QStringLiteral("ssvPointMode"));
+    auto *znBtn = viewA.findChild<QToolButton *>(QStringLiteral("ssvZoneMode"));
+    QVERIFY(ptBtn && znBtn);
+    ptBtn->setChecked(true);
+    QCOMPARE(viewA.canvas()->pickMode(), seismic::SectionPickMode::PointMarker);
+    viewA.setReadOnly(true);
+    QVERIFY(viewA.isReadOnly());
+    QVERIFY(!ptBtn->isEnabled());
+    QVERIFY(!znBtn->isEnabled());
+    QVERIFY(!ptBtn->isChecked());
+    QCOMPARE(viewA.canvas()->pickMode(), seismic::SectionPickMode::None);
+    emit viewA.canvas()->pointMarkerPlaced(5, 0.1, 10.0, 15.0, 100.0, 0.0);
+    QCOMPARE(ctl.sectionById(idA)->markers.size(), 1);
+    viewA.setReadOnly(false);
+    QVERIFY(ptBtn->isEnabled());
+    QVERIFY(znBtn->isEnabled());
 
     // Full QUndoStack undo/redo across zone -> move -> add.
     viewA.undoStack()->undo();

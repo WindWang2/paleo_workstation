@@ -1008,7 +1008,9 @@
         "src/qgis/unitraster.cpp",
         "src/qgis/wellattributestore.cpp",
         "src/qgis/wellpointnavigation.cpp",
-        "src/qgis/wellsectionmapband.cpp"
+        "src/qgis/wellsectionmapband.cpp",
+        "src/qgis/wktlineparts.cpp",
+        "src/qgis/wktlineparts.h"
       ],
       "links": [
         "Paleo::paleo_data_service",

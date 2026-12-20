@@ -1,8 +1,6 @@
 // 层：功能
 #include "constraintuseplan.h"
-
-#include <qgsgeometry.h>
-#include <qgswkbtypes.h>
+#include "../qgis/wktlineparts.h"
 
 #include <QObject>
 
@@ -75,27 +73,22 @@ ConstraintUsePlan planConstraintUse( const QVector<QVariantMap> &rows, const Con
     const ConstraintSemantics semantics = resolveConstraintSemantics( type, json, schema, options, id );
     const ConstraintSemantics plain =
         sameOptions ? semantics : resolveConstraintSemantics( type, json, schema, {}, id );
-    const QgsGeometry geometry = QgsGeometry::fromWkt( row.value( QStringLiteral( "wkt" ) ).toString() );
-    if ( geometry.isNull() || geometry.isEmpty() ||
-         QgsWkbTypes::geometryType( geometry.wkbType() ) != Qgis::GeometryType::Line )
+    bool empty = true;
+    const QVector<QVector<QPointF>> parts =
+        paleo::qgis::parseLineWktParts( row.value( QStringLiteral( "wkt" ) ).toString(), &empty );
+    if ( parts.isEmpty() )
     {
-      const bool empty = geometry.isNull() || geometry.isEmpty();
       plan.decisions << decideNonLineConstraint( id, horizon, type, semantics, empty, context );
-      plan.partGeometries << QgsGeometry();
+      plan.partPolylines << QVector<QPointF>();
       countAvailability( plan, decideNonLineConstraint( id, horizon, type, plain, empty, availabilityContext ) );
       continue;
     }
-    const QgsMultiPolylineXY parts =
-        geometry.isMultipart() ? geometry.asMultiPolyline() : QgsMultiPolylineXY{ geometry.asPolyline() };
     for ( int k = 0; k < parts.size(); ++k )
     {
-      QVector<QPointF> vertices;
-      vertices.reserve( parts.at( k ).size() );
-      for ( const QgsPointXY &point : parts.at( k ) )
-        vertices.append( point.toQPointF() );
+      const QVector<QPointF> &vertices = parts.at( k );
       const int count = static_cast<int>( parts.size() );
       plan.decisions << decideConstraintPart( id, horizon, type, semantics, vertices, k, count, context );
-      plan.partGeometries << QgsGeometry::fromPolylineXY( parts.at( k ) );
+      plan.partPolylines << vertices;
       countAvailability( plan, decideConstraintPart( id, horizon, type, plain, vertices, k, count, availabilityContext ) );
     }
   }

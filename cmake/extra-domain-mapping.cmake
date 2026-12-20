@@ -543,7 +543,6 @@ target_sources(paleo_ui_edittools_obj PRIVATE
   src/ui/edittools/editingundostack.cpp
   src/ui/edittools/vertexpartitionvalidation.cpp
   src/ui/edittools/vertexeditortools.cpp
-  src/ui/vertexeditorshim.cpp
   src/ui/maptools/paleomaptools.cpp
   src/ui/maptools/paleoshapetools.cpp
 )
@@ -553,7 +552,6 @@ target_sources(paleo_ui_edittools_obj PRIVATE
   src/ui/edittools/editingtools.h
   src/ui/edittools/editingundostack.h
   src/ui/edittools/vertexeditortools.h
-  src/ui/vertexeditorshim.h
   src/ui/maptools/paleomaptools.h
   src/ui/maptools/paleoshapetools.h
 )

@@ -253,7 +253,7 @@ int main(int argc, char *argv[])
   glFormat.setSwapBehavior(QSurfaceFormat::DoubleBuffer);
   QSurfaceFormat::setDefaultFormat(glFormat);
 
-  // Initialize static Qt resources in paleo_core and paleo_ui
+  // Initialize static Qt resources bundled in domain/UI shared libraries
   Q_INIT_RESOURCE(seismic_shaders);
   Q_INIT_RESOURCE(translations);
 

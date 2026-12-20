@@ -16,17 +16,14 @@
 #include <qgsrectangle.h>
 
 #include "../src/ui/decorations/paleodecorations.h"
-#include "../src/ui/vertexeditorshim.h"
 #include "../src/ui/paleotheme.h" // 渲染稳定化：vendor 字体 + Fusion 钉死
 
-// ET9 deliverable: canvas decorations (scale bar / north arrow / grid) and the
-// vertex-editor dock shim. Upstream QgsDecorationItem / QgsDecorationScaleBar /
-// QgsDecorationNorthArrow / QgsDecorationGrid / QgsVertexEditor live in
-// libqgis_app (APP_EXPORT, headers not installed), so PaleoDecorationManager
-// drives bespoke QgsMapDecoration subclasses from QgsMapCanvas::renderComplete
-// (there is no QgsMapCanvas::addDecorationItem in QGIS 4.x) and
-// PaleoVertexEditorShim provides the dock plumbing around a minimal editor
-// widget until QgsVertexEditor can be ported.
+// ET9 deliverable: canvas decorations (scale bar / north arrow / grid).
+// Upstream QgsDecorationItem / QgsDecorationScaleBar / QgsDecorationNorthArrow /
+// QgsDecorationGrid live in libqgis_app (APP_EXPORT, headers not installed), so
+// PaleoDecorationManager drives bespoke QgsMapDecoration subclasses from
+// QgsMapCanvas::renderComplete (there is no QgsMapCanvas::addDecorationItem in
+// QGIS 4.x).
 class TestDecorations : public QObject
 {
   Q_OBJECT
@@ -132,8 +129,6 @@ class TestDecorations : public QObject
     void decorationsPaintPixels();
     void watermarkPaintsWhenEnabled();
     void scaleBarOutOfDomainUtmExtentLogsNoProjErrors();
-    void vertexShimDockLifecycle();
-    void vertexShimAutoShow();
 
   private:
     // Paints the manager's active decorations onto a white image, returning the
@@ -247,76 +242,6 @@ void TestDecorations::watermarkPaintsWhenEnabled()
   mgr.setWatermarkEnabled( false );
   QCOMPARE( mgr.decorationItems().size(), 0 );
   QCOMPARE( paintAndCount( canvas, mgr ), 0 );
-}
-
-void TestDecorations::vertexShimDockLifecycle()
-{
-  QgsMapCanvas canvas;
-  canvas.resize( 400, 300 );
-
-  QWidget host;
-  PaleoVertexEditorShim shim( &canvas );
-
-  QVERIFY( !shim.hasDock() );
-  QVERIFY( !shim.dockParent() );
-
-  shim.setDockParent( &host );
-  QCOMPARE( shim.dockParent(), &host );
-
-  // editor() lazily creates the editor widget inside its dock
-  QWidget *ed = shim.editor();
-  QVERIFY( ed != nullptr );
-  QVERIFY( shim.dock() != nullptr );
-  QCOMPARE( shim.dock()->widget(), ed );
-  QCOMPARE( shim.dock()->parentWidget(), &host );
-  QCOMPARE( shim.editor(), ed ); // lazy-once
-
-  // dock re-parents cleanly to a new host widget
-  QWidget host2;
-  shim.setDockParent( &host2 );
-  QCOMPARE( shim.dock()->parentWidget(), &host2 );
-
-  // nullptr host → floating dock, must not crash
-  shim.setDockParent( nullptr );
-  QVERIFY( !shim.dock()->parentWidget() );
-}
-
-void TestDecorations::vertexShimAutoShow()
-{
-  QgsMapCanvas canvas;
-  canvas.resize( 400, 300 );
-  canvas.setExtent( QgsRectangle( 0, 0, 10, 10 ) );
-
-  QWidget host;
-  PaleoVertexEditorShim shim( &canvas );
-  shim.setDockParent( &host );
-
-  QgsMapToolPan *pan = new QgsMapToolPan( &canvas );
-
-  shim.setAutoShow( true );
-  QVERIFY( shim.autoShow() );
-  shim.attachToTool( pan );
-  QCOMPARE( shim.attachedTool(), static_cast<QgsMapTool *>( pan ) );
-
-  // Activating the attached tool shows the dock; switching away hides it.
-  canvas.setMapTool( pan );
-  QVERIFY( shim.dock() != nullptr );
-  QVERIFY( !shim.dock()->isHidden() );
-
-  canvas.unsetMapTool( pan );
-  QVERIFY( shim.dock()->isHidden() );
-
-  // autoShow disabled → tool changes leave the dock untouched
-  shim.setAutoShow( false );
-  canvas.setMapTool( pan );
-  QVERIFY( shim.dock()->isHidden() );
-  canvas.unsetMapTool( pan );
-
-  // attachToTool(nullptr) is safe
-  shim.attachToTool( nullptr );
-  QVERIFY( !shim.attachedTool() );
-
-  delete pan;
 }
 
 void TestDecorations::scaleBarOutOfDomainUtmExtentLogsNoProjErrors()

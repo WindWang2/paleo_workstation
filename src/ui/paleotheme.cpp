@@ -23,7 +23,7 @@
 #include <cmath>
 #include <utility>
 
-// qrc 对象住在静态库 paleo_core 里——链接器不会自动拉入无引用的目标文件，
+// qrc 对象住在 paleo_ui_kit 共享库里——链接器不会自动拉入无引用的目标文件，
 // 显式引用其初始化符号把字体资源钉进每个最终二进制。
 static const bool kFontsResourceLinked = [] {
   Q_INIT_RESOURCE(paleo_fonts);

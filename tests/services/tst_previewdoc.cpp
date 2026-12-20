@@ -2,6 +2,7 @@
 // 覆盖：lasAt/wellHeadsAt/wellTopsAt/timeDepthAt/geoJsonBounds 解析门面、
 // requestSection 同步三态（成功/失败/源缺失）、世代丢弃与 releaseSection
 // 句柄释放、sha 失配 → 失败信号（+下游过时标记走服务内路径）。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QSignalSpy>
@@ -18,7 +19,7 @@
 #include "../src/services/sectiondoc.h" // SectionDoc 完整定义（QSignalSpy 取参）
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/synctaskexecutor.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -592,17 +593,7 @@ void TestPreviewDoc::catalogRecoveredFromBackupForwards()
     QVERIFY(doc.catalog()->recoveredFromBackup());
   }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestPreviewDoc tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPreviewDoc )
+
 
 #include "tst_previewdoc.moc"

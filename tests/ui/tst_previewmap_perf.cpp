@@ -1,7 +1,8 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QTemporaryDir>
 
-#include "helpers/previewfixture.h"
+#include "../helpers/previewfixture.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/io/dataimportservice.h"
 #include "../src/metadata/layermanifest.h"
@@ -14,7 +15,7 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/datapreview/previewmappage.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <qgsmapcanvas.h>
 #include <qgsrasterlayer.h>
@@ -208,17 +209,7 @@ void TestPreviewMapPerf::profileSamplingUnderBudget()
            qPrintable(QStringLiteral("sampling %1 ms").arg(ms)));
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestPreviewMapPerf tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPreviewMapPerf )
+
 
 #include "tst_previewmap_perf.moc"

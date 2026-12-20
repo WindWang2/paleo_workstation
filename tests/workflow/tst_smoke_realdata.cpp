@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QDirIterator>
 #include <QTemporaryDir>
@@ -349,17 +350,7 @@ void TestSmokeRealdata::importsWholeWorkarea()
   qWarning("SMOKE validation: %d TIME_RESIDUAL issues", issueResiduals);
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestSmokeRealdata tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestSmokeRealdata )
+
 
 #include "tst_smoke_realdata.moc"

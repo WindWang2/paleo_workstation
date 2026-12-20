@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QTemporaryDir>
 
@@ -339,17 +340,7 @@ void TestStaleness::staleBadgeMarksPreviewTabTitle()
                .contains(QStringLiteral("过时")));
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestStaleness tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestStaleness )
+
 
 #include "tst_staleness.moc"

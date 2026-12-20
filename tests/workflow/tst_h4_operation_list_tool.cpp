@@ -3,6 +3,7 @@
 // 工具表可发现、严格实参档、list→得到 ID→显式 get 的生产闭环与否定参数。
 // 全部经 AiChatToolRunner/CapabilityHost/CapabilityRecovery 生产入口，不直访
 // 私有快照；oracle 用业务 worker 调用计数（发现自身为零）与 journal 字节。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include "../src/ai/chat/chatmessage.h"
 #include "../src/ai/chat/domaintools.h"
@@ -385,5 +386,5 @@ void H4OperationListTool::invalidationDropsInFlightResult() {
   QCOMPARE(payload.value(QStringLiteral("returnedCount")).toInt(), 1);
 }
 
-QTEST_MAIN(H4OperationListTool)
+PALEO_QTEST_MAIN( H4OperationListTool )
 #include "tst_h4_operation_list_tool.moc"

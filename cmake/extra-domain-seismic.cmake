@@ -472,7 +472,6 @@ set_tests_properties(tst_inversion_perf PROPERTIES RUN_SERIAL TRUE)
 
 # 真工区实测：env 门控（PALEO_REAL_PROJECT_AREA / PALEO_SEISMIC_REAL_SGY），
 # 只读契约，墙钟记账不设硬门。
-add_paleo_test(tst_inversion_realarea LIBS paleo_workflow)
 
 # ==== merged from cmake/extra-sf-kriging.cmake ====
 # goal/sf-kriging — 方向41：克里金接入 singlefactor 本地方向插值面
@@ -580,7 +579,6 @@ target_sources(paleo_app_obj PRIVATE
 
 # 合同层（纯值 + Fake Access + 真实 runner 分派：工具表/schema/严格校验/精确分派/
 # 单在途 select 与回调代次；不碰任何 QWidget）。
-add_paleo_test(tst_l2_seismic_display_contract LIBS paleo_workflow paleo_ai paleo_store)
 # 真实主剖面：真实 SEG-Y（非连续 IL/XL、非零首样、零道、NaN）+ 真实 SeismicTaskService +
 # SeismicSectionDockWidget + 生产适配器与编排（apply/回读、一次 patch 一次重建、
 # state_stale、用户接管、清除、视窗换算、线号取片、预算限额）。
@@ -615,7 +613,6 @@ target_sources(paleo_ai_obj PRIVATE
 target_sources(paleo_app_obj PRIVATE
   src/app/agentseismic3ddisplaywiring.cpp)
 
-add_paleo_test(tst_m5_seismic3d_contract LIBS paleo_workflow paleo_ai paleo_services)
 # paleo_ui_link_reason: 依赖 ui/agentseismic3ddisplayadapter（adapter 仍在裸 paleo_ui）
 add_paleo_test(tst_m5_seismic3d_native LIBS paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_common paleo_ui_seismic paleo_workflow paleo_services)
 # paleo_ui_link_reason: 依赖 ui/agentseismic3ddisplayadapter（adapter 仍在裸 paleo_ui）

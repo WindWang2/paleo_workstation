@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QHeaderView>
@@ -453,5 +454,5 @@ void TestVdbDownloadPage::downloadProgressShowsBarAndCount() {
   QCOMPARE(bar->value(), 3);
 }
 
-QTEST_MAIN(TestVdbDownloadPage)
+PALEO_QTEST_MAIN( TestVdbDownloadPage )
 #include "tst_vdbdownloadpage.moc"

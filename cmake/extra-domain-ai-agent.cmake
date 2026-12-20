@@ -89,7 +89,6 @@ add_paleo_test(tst_aichat LIBS paleo_ai)
 add_paleo_test(tst_aichatprojectquery LIBS paleo_workflow paleo_ai)
 # tst_project_query 已并入 extra-agent-python-analysis.cmake 的 #980 第四十二批 services_query runner；
 # 其 embedded well-query 附加源与 compile definition 在该 runner 上原样保留。
-add_paleo_test(tst_aichatcapability LIBS paleo_workflow paleo_ai)
 # 装配断言：产品与测试同源（app/aiwiring.cpp）。用 paleo_app 最小链接集，
 # 绕开伞式 paleo_core 在本机的 0xc0000139（见 ledger「宿主红项」）。
 add_paleo_test(tst_aiwiring LIBS paleo_app)
@@ -136,7 +135,6 @@ if(PALEO_HAVE_ORT)
   set_tests_properties(tst_modelcontractquery PROPERTIES ENVIRONMENT_MODIFICATION
     "LD_LIBRARY_PATH=path_list_prepend:${CMAKE_SOURCE_DIR}/vendor/onnxruntime/lib")
 else()
-  add_paleo_test(tst_agent_noort LIBS paleo_workflow)
 endif()
 
 # ==== merged from cmake/extra-ui-ai.cmake ====
@@ -493,7 +491,6 @@ if(PALEO_HAVE_ORT)
 else()
   # 无 ORT 构建档：就绪委托与有宿主的 readiness 路径按阶段给结构化不可用
   # （publish/列表不设门）；工具表保留静态路由。同 tst_agent_noort 口径。
-  add_paleo_test(tst_unit_onnx_noort LIBS paleo_workflow)
 endif()
 
 # ==== merged from cmake/extra-i1-agent-geostat-atoms.cmake ====
@@ -590,8 +587,6 @@ add_paleo_test(tst_pythonnumerictablewiring LIBS paleo_app_agentproviders)
 add_paleo_test(tst_pythonnumerictableoperations LIBS paleo_workflow Qt6::Concurrent)
 option(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE "Register real managed numeric table and legacy-v1 business acceptance" OFF)
 if(PALEO_TEST_PYTHON_NUMERIC_TABLE_NATIVE)
-  add_paleo_test(tst_pythonnumerictable_native LIBS paleo_app_agentproviders Qt6::Concurrent)
-  add_paleo_test(tst_pythontableoutput_native LIBS paleo_app_agentproviders Qt6::Concurrent)
 endif()
 
 # ==== merged from cmake/extra-agent-python-seismic-trace.cmake ====
@@ -604,10 +599,8 @@ target_link_libraries(paleo_services_pythonanalysis_obj PUBLIC paleo_services_ar
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 target_sources(paleo_app_agentproviders_obj PRIVATE src/app/pythonseismictracewiring.cpp)
 # tst_pythonseismictrace 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
-add_paleo_test(tst_pythonseismictracewiring LIBS paleo_app_agentproviders Qt6::Concurrent)
 option(PALEO_TEST_PYTHON_SEISMIC_TRACE_NATIVE "Register real managed authenticated seismic-trace business acceptance" OFF)
 if(PALEO_TEST_PYTHON_SEISMIC_TRACE_NATIVE)
-  add_paleo_test(tst_pythonseismictrace_native LIBS paleo_app_agentproviders Qt6::Concurrent)
 endif()
 
 # ==== merged from cmake/extra-agent-python-outputs.cmake ====
@@ -657,7 +650,6 @@ add_paleo_test(tst_g1_credentialboundary LIBS paleo_app)
 # G2（agent-turn-execution，2026-11-21）：回合执行闭环专属测试接线。
 # 原生/受控 Pi 两引擎的落盘边界与终态一致性；生产改动在既有
 # paleo_workflow 源内（aichatcontroller* / pichatbridge*），此处只挂测试。
-add_paleo_test(tst_g2_turncheckpoint LIBS paleo_workflow paleo_ai)
 
 # ==== merged from cmake/extra-h7-agent-result-retrieval.cmake ====
 # H7（agent-result-retrieval，2026-11-22）：临时工具结果在最终应答配额下的
@@ -666,7 +658,6 @@ add_paleo_test(tst_g2_turncheckpoint LIBS paleo_workflow paleo_ai)
 #   · tst_h7_resultbudget    纯值/存储：最终 envelope 计价、连续分页、TTL。
 #   · tst_h7_resultwire      真实 controller/runner/loopback（原生 + 受控 Pi）。
 add_paleo_test(tst_h7_resultbudget LIBS paleo_workflow_results)
-add_paleo_test(tst_h7_resultwire LIBS paleo_workflow paleo_ai)
 
 # ==== merged from cmake/extra-xplot-sup-supervised.cmake ====
 # 方向46 交会有监督分类：监督分类核（LDA/QDA/kNN + 交叉验证）。
@@ -724,7 +715,6 @@ endif()
 # paleo_ai 显式链接查询契约所在库表达该依赖（功能层 → 数据层，无环）。
 target_sources(paleo_services_query_obj PRIVATE src/services/projectquerytopics.cpp)
 target_link_libraries(paleo_ai_obj PUBLIC paleo_services_query)
-add_paleo_test(tst_agent_tool_contracts LIBS paleo_workflow paleo_ai)
 # 层位建议资格夹具需真 ORT 小模型的用例在文件内 #if PALEO_HAVE_ORT 守卫，
 # 其余快照/枚举/主题收敛用例在无 ORT 构建同样注册运行。
 if(PALEO_HAVE_ORT)
@@ -817,7 +807,6 @@ target_sources(paleo_app_obj PRIVATE
 
 # H5 严格边界单测（无 UI）：解码矩阵、提案契约、digest/请求身份、工具表
 # 声明与分派、runner 入口（无宿主纯路径）。
-add_paleo_test(tst_h5_plan_preview LIBS paleo_workflow paleo_ai)
 # H5 adapter 单测：真实 CapabilityHost/CapabilityRecovery/OperationLog 本地
 # 工程（tst_capability_recovery_native 的 Host 夹具口径），覆盖门禁/幂等/
 # accept 后调度失败 lookup/已知身份恢复/取消矩阵。
@@ -845,7 +834,6 @@ target_sources(paleo_workflow_capability_obj PRIVATE
   src/workflow/operationdiscovery.cpp)
 target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/operationdiscoverytools.cpp)
-add_paleo_test(tst_h4_operation_list_tool LIBS paleo_workflow paleo_ai)
 
 # #980 第三十六批：operation discovery/presentation workflow 两个 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 2 份
@@ -913,7 +901,6 @@ target_sources(paleo_ai_obj PRIVATE
 # 不合并；检查服务反例矩阵（contours/wellfacies/AiToolSpec-only/View 命令）、
 # 伪造 authority 不授予任何权限、纯策略判定与 not_checked 语义。
 # tst_i5_capabilitydescription 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-add_paleo_test(tst_i5_capabilityinspection LIBS paleo_workflow paleo_ai paleo_services)
 # I5 接线测试：runner 精确分支/readiness 纯路径/availableTools 登记/预算与
 # 世代守卫；真实 controller + loopback 模型端点上的 list→describe→check→
 # 显式原工具调用闭环（检查阶段零执行计数，最后真实执行走原链）。
@@ -986,7 +973,6 @@ target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/toolselectiontools.cpp)
 # P3b/P3d：原 paleo_workflow 源已迁子库（此处不再 target_sources）
 # P2e：ai UI 源已迁 paleo_ui_ai
-add_paleo_test(tst_m3_tool_selection_planner LIBS paleo_workflow paleo_ai paleo_services)
 add_paleo_test(tst_m3_tool_selection_controller LIBS paleo_ai paleo_services_runtime paleo_store paleo_ui_ai paleo_workflow_aichat paleo_workflow_capability paleo_workflow_results paleo_workflow paleo_services Qt6::Widgets Qt6::Network)
 add_paleo_test(tst_m3_tool_selection_pi_protocol LIBS paleo_workflow paleo_ai paleo_services paleo_services_piagent)
 add_paleo_test(tst_m3_tool_selection_pi_e2e LIBS paleo_workflow paleo_ai paleo_services paleo_store paleo_services_piagent Qt6::Network)
@@ -1092,3 +1078,10 @@ add_paleo_test_batch(tst_agent_display_atoms_batch
     tests/ai/tst_m2_wellsection_display_pi.cpp
     tests/ai/tst_m5_seismic3d_pi.cpp
 )
+
+# NOORT 档登记（#980：批次 runner 无条件构建，noort 测试只在 PALEO_HAVE_ORT=OFF
+# 档存在，必须留条件注册，不进批）
+if(NOT PALEO_HAVE_ORT)
+  add_paleo_test(tst_agent_noort LIBS paleo_workflow)
+  add_paleo_test(tst_unit_onnx_noort LIBS paleo_workflow)
+endif()

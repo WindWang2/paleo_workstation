@@ -2,6 +2,7 @@
 // G3/tst_agent_tool_contracts — 工具声明、参数准入与解码一致性
 //（行为差异测试：修复前红、修复后绿；矩阵覆盖 schema/dispatch/runner/
 // service 四层与两条真实解码链）。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QJsonDocument>
 #include <QFileInfo>
@@ -633,5 +634,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestAgentToolContracts)
+PALEO_QTEST_GUILESS_MAIN( TestAgentToolContracts )
 #include "tst_agent_tool_contracts.moc"

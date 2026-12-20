@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "fixtures/pythonnumerictablenativefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/pythonnumerictablenativefixture.h"
 #include <QtTest>
 using namespace paleo;
 using namespace numeric_table_native_fixture;
@@ -67,5 +68,5 @@ private slots:
     QCOMPARE(f.derived().size(),1);
   }
 };
-QTEST_GUILESS_MAIN(TestPythonNumericTableNative)
+PALEO_QTEST_GUILESS_MAIN( TestPythonNumericTableNative )
 #include "tst_pythonnumerictable_native.moc"

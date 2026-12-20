@@ -1,5 +1,6 @@
 // 层：测试
 // #122：网格化 worker 不得跨线程写活 catalog——stage/commit 回到 catalog 所属线程。
+#include "../support/paleo_qtest_batch.h"
 #include "catalog/datacatalog.h"
 #include "metadata/constraintstore.h"
 #include "workflow/surfacegridding.h"
@@ -258,5 +259,5 @@ void TestSurfaceGriddingThread::unsafeHorizonNameIsSanitizedInManagedRaster()
   QVERIFY(!name.contains(QLatin1Char('/')));
 }
 
-QTEST_GUILESS_MAIN(TestSurfaceGriddingThread)
+PALEO_QTEST_GUILESS_MAIN( TestSurfaceGriddingThread )
 #include "tst_surfacegridding_thread.moc"

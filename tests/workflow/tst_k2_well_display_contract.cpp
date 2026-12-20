@@ -9,6 +9,7 @@
 // 打开的有限截止、迟到/重复回调丢弃、取消与顶替。视图侧行为（真实面板/真实
 // DataPreviewTabs）在 tst_k2_well_display_panel / _views / _model / _pi 覆盖；
 // 这里用记录调用的 Fake Access 证明「拒绝发生在任何视图动作之前」。
+#include "../support/paleo_qtest_batch.h"
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -22,7 +23,7 @@
 #include "catalog/datacatalog.h"
 #include "metadata/paleoprojectstore.h"
 #include "services/agentwelldisplayaccess.h"
-#include "k2_well_display_outcome.h"
+#include "../k2_well_display_outcome.h"
 #include "workflow/agentwelldisplay.h"
 
 namespace wd = paleo::agent::welldisplay;
@@ -716,5 +717,5 @@ void TestK2WellDisplayContract::scaleLimitsOutsideFloatRangeAreRejected()
   QVERIFY(wd::validateWellDisplayArguments(setCurve, fine, &field).isEmpty());
 }
 
-QTEST_GUILESS_MAIN(TestK2WellDisplayContract)
+PALEO_QTEST_GUILESS_MAIN( TestK2WellDisplayContract )
 #include "tst_k2_well_display_contract.moc"

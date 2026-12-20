@@ -3,6 +3,7 @@
 // 数十个测试 main 以 "/usr" 兜底、依赖 CI env 压制；CLI --prefix 压 env 的
 // 产品行为由 main() 先 qputenv 实现）。不触碰 QgsApplication——
 // initialize/shutdown 的进程级生命周期由 tst_mapbook 等整装测试覆盖。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include "../src/qgis/qgisruntime.h"
@@ -36,5 +37,5 @@ void TestQgisRuntime::emptyFallsBackToDefault()
   QCOMPARE(resolved, QgisRuntime::defaultPrefixPath());
 }
 
-QTEST_GUILESS_MAIN(TestQgisRuntime)
+PALEO_QTEST_GUILESS_MAIN( TestQgisRuntime )
 #include "tst_qgisruntime.moc"

@@ -711,7 +711,6 @@ endif()
 
 # ---- wave/mapping-pipeline (阶段C+E 编图链路) ----
 add_paleo_test(tst_projectdata LIBS paleo_services paleo_qgis)
-add_paleo_test(tst_qgisruntime LIBS paleo_qgis) # #483 prefix 优先级契约
 add_paleo_test(tst_mapping LIBS paleo_workflow)
 
 # ---- wave2 async-ux (D1/D2 异步任务框架 + 任务页进度条) ----
@@ -879,7 +878,6 @@ target_compile_definitions(tst_staleness PRIVATE
 add_paleo_test(tst_layerplatform LIBS paleo_qgis)     # 档案应用/主题往返 .qgz/生命周期/层位时序
 add_paleo_test(tst_projectboundarylayer LIBS paleo_qgis) # 工区范围单实例/旧工程去重/注册重入
 add_paleo_test(tst_labelzorder LIBS paleo_qgis)     # 标注随图层 z 序：labelsWithLayer 打标 + 像素回归
-add_paleo_test(tst_dragtop_render LIBS paleo_qgis)  # 拖拽到树顶后画布渲染回归（bridge 序+标注带）
 add_paleo_test(tst_layerorganizer LIBS paleo_qgis)  # 图层树布局器：置顶共享/层位组/组秩/树层双绑
 add_paleo_test(tst_layertreepanel LIBS paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_icons paleo_ui_shell paleo_ui_theme)    # 筛选/组级显隐/复制图层/objectName 兼容
 add_paleo_test(tst_layerproperties LIBS paleo_qgis_map paleo_store paleo_ui_shell)   # 矢量/栅格/缺源三类 + 业务页字段
@@ -958,3 +956,111 @@ add_paleo_test_batch(tst_io_misc_batch
   SOURCES
     tests/io/tst_areaimport_finalization.cpp
     tests/io/tst_p2_seismic_cache.cpp)
+# #980 七族批次：各族同链接集干净候选共享 runner，ctest 逻辑名/逐项进程/沙箱/label 不变。
+
+add_paleo_test_batch(tst_workflowcore_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_deviation_realarea
+    tst_evidencegraph
+    tst_inversion_realarea
+    tst_petrophysbatch
+    tst_surfacegridding_thread
+  SOURCES
+    tests/workflow/tst_deviation_realarea.cpp
+    tests/workflow/tst_evidencegraph.cpp
+    tests/workflow/tst_inversion_realarea.cpp
+    tests/workflow/tst_petrophysbatch.cpp
+    tests/workflow/tst_surfacegridding_thread.cpp
+)
+
+add_paleo_test_batch(tst_workflowai_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow paleo_ai
+  TESTS
+    tst_agent_tool_contracts
+    tst_aichatcapability
+    tst_g2_turncheckpoint
+    tst_h4_operation_list_tool
+    tst_h5_plan_preview
+    tst_h7_resultwire
+  SOURCES
+    tests/workflow/tst_agent_tool_contracts.cpp
+    tests/workflow/tst_aichatcapability.cpp
+    tests/workflow/tst_g2_turncheckpoint.cpp
+    tests/workflow/tst_h4_operation_list_tool.cpp
+    tests/workflow/tst_h5_plan_preview.cpp
+    tests/workflow/tst_h7_resultwire.cpp
+)
+
+add_paleo_test_batch(tst_vdbui_grp_batch
+  MODULE ui
+  LIBS paleo_ui_vdb paleo_workflow_vdb
+  TESTS
+    tst_vdbdownloadpage
+    tst_vdbpanel
+    tst_vdbpanelwiring
+    tst_vdbuploadpage
+    tst_vdbuploadwiring
+  SOURCES
+    tests/ui/tst_vdbdownloadpage.cpp
+    tests/ui/tst_vdbpanel.cpp
+    tests/ui/tst_vdbpanelwiring.cpp
+    tests/ui/tst_vdbuploadpage.cpp
+    tests/ui/tst_vdbuploadwiring.cpp
+)
+
+add_paleo_test_batch(tst_agentproviders_grp_batch
+  MODULE services
+  LIBS paleo_app_agentproviders Qt6::Concurrent
+  TESTS
+    tst_pythonnumerictable_native
+    tst_pythonseismictrace_native
+    tst_pythonseismictracewiring
+    tst_pythontableoutput_native
+  SOURCES
+    tests/services/tst_pythonnumerictable_native.cpp
+    tests/services/tst_pythonseismictrace_native.cpp
+    tests/services/tst_pythonseismictracewiring.cpp
+    tests/services/tst_pythontableoutput_native.cpp
+)
+
+add_paleo_test_batch(tst_workflowsvc_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow paleo_ai paleo_services
+  TESTS
+    tst_i5_capabilityinspection
+    tst_m3_tool_selection_planner
+    tst_m5_seismic3d_contract
+  SOURCES
+    tests/workflow/tst_i5_capabilityinspection.cpp
+    tests/workflow/tst_m3_tool_selection_planner.cpp
+    tests/workflow/tst_m5_seismic3d_contract.cpp
+)
+
+add_paleo_test_batch(tst_qgis_grp_batch
+  MODULE ui
+  LIBS paleo_qgis
+  TESTS
+    tst_dragtop_render
+    tst_qgisruntime
+    tst_seismicclusterpatches
+  SOURCES
+    tests/qgis/tst_dragtop_render.cpp
+    tests/qgis/tst_qgisruntime.cpp
+    tests/qgis/tst_seismicclusterpatches.cpp
+)
+
+add_paleo_test_batch(tst_workflowstore_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow paleo_ai paleo_store
+  TESTS
+    tst_k2_well_display_contract
+    tst_l2_seismic_display_contract
+    tst_m2_wellsection_display_contract
+  SOURCES
+    tests/workflow/tst_k2_well_display_contract.cpp
+    tests/workflow/tst_l2_seismic_display_contract.cpp
+    tests/workflow/tst_m2_wellsection_display_contract.cpp
+)

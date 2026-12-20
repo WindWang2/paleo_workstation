@@ -3,6 +3,7 @@
 // 传输记录页，以及面板的两个页签。页面都是纯视图：这里只推进状态、只收意图。另开一个文件是因为
 // tst_vdbpanel.cpp 加上这些会超过闸门的 1000 行。上传编排自己的用例在 tst_vdbexchangeworkflow_upload.cpp，
 // 面板 ⇄ 编排的接线在 tst_vdbuploadwiring.cpp。
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QHeaderView>
@@ -944,5 +945,5 @@ void TestVdbUploadPage::recordsEmptyStateIsNotClippedWhenNarrow() {
   QVERIFY2(empty->height() >= empty->heightForWidth(empty->width()), "空态说明被裁");
 }
 
-QTEST_MAIN(TestVdbUploadPage)
+PALEO_QTEST_MAIN( TestVdbUploadPage )
 #include "tst_vdbuploadpage.moc"

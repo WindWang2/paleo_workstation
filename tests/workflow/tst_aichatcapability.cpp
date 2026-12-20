@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QFileInfo>
 #include <QSemaphore>
@@ -250,5 +251,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestAiChatCapability)
+PALEO_QTEST_GUILESS_MAIN( TestAiChatCapability )
 #include "tst_aichatcapability.moc"

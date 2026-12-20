@@ -25,6 +25,7 @@
 #include "ui/paleotheme.h"
 #include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/workspace/compositeviewtab.h"
+#include "ui/workspace/map2dview.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspacecontextbar.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
@@ -344,6 +345,39 @@ private slots:
 
     const auto leafIds = comp->currentLayout().leafInstanceIds();
     QCOMPARE(leafIds.size(), 4);
+    auto *mapView = qobject_cast<Map2DView *>(comp->paneContent(QStringLiteral("joint-map")));
+    QVERIFY2(mapView && mapView->host(),
+             "joint-map pane must embed a real Map2DView instead of a placeholder card");
+    QCOMPARE(mapView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kMap2D));
+    QVERIFY(!mapView->objectName().startsWith(QStringLiteral("viewHostPlaceholder.")));
+    const QVariantMap savedMapState = mapView->saveViewState();
+    QVERIFY(mapView->syncViewport());
+    mapView->setSyncViewport(false);
+    QVERIFY(!mapView->syncViewport());
+    QVERIFY(mapView->restoreViewState(savedMapState).hasValue());
+    QVERIFY(mapView->syncViewport());
+    paleo::workspace::ViewLinkageEvent cursorEv;
+    cursorEv.kind = paleo::workspace::LinkageEventKind::SpatialCursor;
+    cursorEv.channel = mapView->linkageChannel();
+    cursorEv.originViewId = QStringLiteral("peer-map-test");
+    cursorEv.cursorVisible = true;
+    cursorEv.worldX = 1234.5;
+    cursorEv.worldY = 6789.0;
+    mapView->onLinkageEvent(cursorEv);
+    QVERIFY(mapView->statusReadout().cursorText.contains(QStringLiteral("1234.5")));
+
+    paleo::workspace::ViewLinkageEvent vpEv;
+    vpEv.kind = paleo::workspace::LinkageEventKind::ViewportSync;
+    vpEv.channel = mapView->linkageChannel();
+    vpEv.originViewId = QStringLiteral("peer-map-test");
+    vpEv.minX = 100.0;
+    vpEv.minY = 200.0;
+    vpEv.maxX = 1100.0;
+    vpEv.maxY = 1200.0;
+    mapView->onLinkageEvent(vpEv);
+    const QVariantMap afterVp = mapView->saveViewState();
+    QVERIFY(afterVp.value(QStringLiteral("hasExtent")).toBool());
+
     auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(comp->paneContent(QStringLiteral("joint-well")));
     QVERIFY2(wellView && wellView->panel() && wellView->editSession(),
              "joint-well pane must embed a real WellCompositeView instead of a placeholder card");

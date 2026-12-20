@@ -951,6 +951,8 @@
         "src/qgis/layereditrollback.h",
         "src/qgis/layervocabulary.h",
         "src/qgis/manifestprojection.cpp",
+        "src/qgis/map2dviewhost.cpp",
+        "src/qgis/map2dviewhost.h",
         "src/qgis/mapcanvaslink.cpp",
         "src/qgis/mapextentwidget.cpp",
         "src/qgis/mapfeaturepicker.cpp",
@@ -2404,6 +2406,8 @@
         "src/ui/ribbontitlefit.cpp",
         "src/ui/symbols/symbolpickerpanel.cpp",
         "src/ui/taskpanel.cpp",
+        "src/ui/workspace/map2dview.cpp",
+        "src/ui/workspace/map2dview.h",
         "src/ui/workspacefocus.cpp"
       ],
       "links": [

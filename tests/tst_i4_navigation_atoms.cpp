@@ -253,11 +253,12 @@ void TestI4NavigationAtoms::strictValidationRejectsBeforeAnyAction()
 void TestI4NavigationAtoms::dispatchRoutesExactNamesOnly()
 {
   using namespace paleo::agent::navigation;
-  // 精确六名可路由（合法空参 navigation_state）；I3 的 map_layers 与任何
-  // 前缀变体不被本族吞掉。
+  // 精确六名可路由（合法空参 navigation_state）；I3 的 map_layers 可被总派发
+  // 路由，但不得被 I4 的 navigation 族判定吞掉。
   QCOMPARE(dispatchAiTool(kStateTool, {}).status, AiToolDispatchStatus::Routed);
   QCOMPARE(dispatchAiTool(QStringLiteral("paleo.map_layers"), {}).status,
-           AiToolDispatchStatus::NotFound);
+           AiToolDispatchStatus::Routed);
+  QVERIFY(!isNavigationTool(QStringLiteral("paleo.map_layers")));
   QCOMPARE(dispatchAiTool(QStringLiteral("paleo.map_locate_v2"), {}).status,
            AiToolDispatchStatus::NotFound);
   QVERIFY(isNavigationTool(kMapLocateTool));

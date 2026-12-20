@@ -1,11 +1,11 @@
 # cmake/extra-*.cmake — 并行开发源文件挂载点
 
-每个并行方向一个文件（如 `extra-seismic.cmake`），内容为：
+每个业务域一个清单文件（如 `extra-domain-seismic.cmake`，已从早先 146 个碎片归并为 14 个），内容为：
 
 ```cmake
-target_sources(paleo_ui PRIVATE src/ui/foo.cpp)   # 新源文件进所属模块
-add_paleo_test(tst_foo)                            # 新测试
-target_compile_definitions(tst_foo PRIVATE ...)    # 测试宏
+target_sources(paleo_ui_seismic_obj PRIVATE src/ui/foo.cpp)  # 新源文件进所属 *_obj 模块
+add_paleo_test(tst_foo LIBS paleo_domain)                    # 必须显式给最小 LIBS
+target_compile_definitions(tst_foo PRIVATE ...)              # 测试宏
 ```
 
 常用 owner target：paleo_domain paleo_algorithms paleo_store paleo_qgis paleo_io_parse
@@ -37,12 +37,18 @@ paleo_workflow_dataops / paleo_services_pythonanalysis 等）。
 | `paleo-compiler-launcher.cmake` | 可选编译缓存 launcher（ccache/sccache）；**在 `project()` 之前** include，其余文件都在之后 |
 | `paleo-build-options.cmake` | sanitizer / LTO / unity 开关 |
 | `paleo-dependencies.cmake` | QGIS/Qt/GDAL/GEOS/QScintilla 探测、4 层依赖伞、vendored 库（SARibbon/segyio/glm/sbm/ORT） |
+| `paleo-onnxruntime.cmake` | 钉版 ONNX Runtime 探测，置 `PALEO_LOCKED_ORT`（由 `paleo-dependencies.cmake` 单点映射为 `PALEO_HAVE_ORT`） |
+| `paleo-deb-prefix.cmake` / `paleo-project-prefix.cmake` / `paleo-windows-runtime.cmake` | 平台依赖前缀定位与 Windows 运行时 DLL 部署辅助 |
+| `paleo-shared-module.cmake` | 共享库与插件目标统一宏（`paleo_add_core_shared` 等） |
+| `paleo-core-shared.cmake` | 4 个核心运行时 `SHARED` DLL 装配（`paleo_core_sdk` / `paleo_runtime` / `paleo_data_gis` / `paleo_ui_kit`） |
+| `paleo-domain-shared.cmake` | 7 个域级 `SHARED` DLL 装配（另含 `paleo_saribbon` 与 7 个 `MODULE` 插件） |
 | `paleo-modules-data.cmake` | `paleo_deps` + 数据层 + QGIS 封装层模块库 |
-| `paleo-modules-ui.cmake` | 功能层 + 视图层 + 组装根 + 兼容伞 + unity 开关 |
+| `paleo-modules-ui.cmake` | 功能层 + 视图层 + 组装根 + 兼容伞 |
 | `paleo-test-infra.cmake` | 测试沙箱、`add_paleo_test()`、层边界护栏 |
 | `paleo-tests.cmake` | 主测试注册清单 |
 | `paleo-test-labels.cmake` | perf/golden/env 红名单/heavy 标签（须在所有 extra-*.cmake 之后） |
 | `paleo-compile-commands-sync.cmake` | `compile_commands.json` 同步到源码根供 clangd（须在全部目标定义之后） |
+| `prepare-pi-runtime.cmake` | 构建期校验并暂存内置 Pi 运行时生成物 |
 
 `include()` 不开新作用域，`CMAKE_SOURCE_DIR` 仍是仓库根。这些文件**不用**
 `extra-` 前缀：`extra-*.cmake` 受 `_paleo_extra_manifest` 防漏对账约束。

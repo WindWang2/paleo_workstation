@@ -83,7 +83,7 @@ paleo_add_feature_plugin(tst_plugin_badabi
   LINK_PRIVATE paleo_services_host Qt6::Core
 )
 
-if(PALEO_LOCKED_ORT)
+if(PALEO_HAVE_ORT)
   paleo_add_feature_plugin(paleo_plugin_onnx
     SOURCES
       src/ai/onnxplugin.h
@@ -191,7 +191,7 @@ set(_paleo_runtime_plugins
   paleo_plugin_ai_agent
   paleo_plugin_mapping
 )
-if(PALEO_LOCKED_ORT)
+if(PALEO_HAVE_ORT)
   list(APPEND _paleo_runtime_plugins paleo_plugin_onnx)
 endif()
 
@@ -211,7 +211,7 @@ add_dependencies(tst_plugin_abi ${_paleo_runtime_plugins})
 target_compile_definitions(tst_plugin_abi PRIVATE
   PALEO_PROD_PLUGIN_DIR="${PALEO_PLUGIN_OUTPUT_DIR}"
 )
-if(PALEO_LOCKED_ORT)
+if(PALEO_HAVE_ORT)
   target_compile_definitions(tst_plugin_abi PRIVATE PALEO_HAVE_ORT=1)
 else()
   target_compile_definitions(tst_plugin_abi PRIVATE PALEO_HAVE_ORT=0)
@@ -227,7 +227,7 @@ target_compile_definitions(tst_plugin_loader PRIVATE
   PALEO_TEST_PLUGIN_DIR="${PALEO_TEST_PLUGIN_OUTPUT_DIR}"
   PALEO_PROD_PLUGIN_DIR="${PALEO_PLUGIN_OUTPUT_DIR}"
 )
-if(PALEO_LOCKED_ORT)
+if(PALEO_HAVE_ORT)
   add_dependencies(tst_plugin_loader paleo_plugin_onnx)
   target_compile_definitions(tst_plugin_loader PRIVATE PALEO_HAVE_ORT=1)
 else()

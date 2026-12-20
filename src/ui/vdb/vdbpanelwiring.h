@@ -11,7 +11,6 @@ namespace paleo::vdb {
 
 class VdbDownloadPage;
 class VdbExchangeDialog;
-class VdbExchangePanel;
 class VdbExchangeWorkflow;
 class VdbTransferRecordsPage;
 class VdbUploadPage;
@@ -33,13 +32,6 @@ struct VdbExchangeDialogs {
   VdbUploadPage *uploadPage = nullptr;
   VdbTransferRecordsPage *recordsPage = nullptr;
 };
-
-// 面板 ⇄ 编排的接线（设计 §5.2、§5.3、§5.4、§5.5、§8）。面板只发意图，这里把意图转成编排调用、把编排
-// 状态推进面板：首次显示才读目录、按对象类型查询并合并、下载结果与传输记录回填状态列、工程开合后重设
-// 面板；上传一侧开工程选择 / 接收人 / 预览三个对话框，提交、重试、取消、核对都转给编排。
-// 不画像素、不做业务判断。回调都带存活检查：面板或编排任一销毁后不再回调另一方。
-// 接线对象挂在 panel 下、与它同寿命。
-void connectVdbPanel(VdbExchangePanel *panel, VdbExchangeWorkflow *workflow, const VdbPanelHost &host = {});
 
 // 分体对话框组（独立下载对话框 + 独立上传对话框 + 独立传输记录对话框）⇄ 编排的接线。
 // 接线对象挂在 owner 下（为空时挂在第一个非空对话框下）。

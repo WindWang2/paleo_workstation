@@ -141,8 +141,6 @@ add_library(paleo_ui_vdb_obj OBJECT
   src/ui/vdb/vdbconfirm.cpp
   src/ui/vdb/vdbexchangedialog.h
   src/ui/vdb/vdbexchangedialog.cpp
-  src/ui/vdb/vdbexchangepanel.h
-  src/ui/vdb/vdbexchangepanel.cpp
   src/ui/vdb/vdbpanelwiring.h
   src/ui/vdb/vdbpanelwiring.cpp
   src/ui/vdb/vdbpreviewdialog.h

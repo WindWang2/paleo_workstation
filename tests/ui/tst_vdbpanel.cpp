@@ -23,8 +23,10 @@
 #include "../src/ui/vdb/vdbconnectiondialog.h"
 #include "../src/ui/vdb/vdbdownloadpage.h"
 #include "../src/ui/vdb/vdberrortext.h"
-#include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbexchangedialog.h"
 #include "../src/ui/vdb/vdbresulttext.h"
+#include "../src/ui/vdb/vdbtransferspage.h"
+#include "../src/ui/vdb/vdbuploadpage.h"
 #include "../src/ui/vdb/vdbwidgets.h"
 #include "../src/workflow/vdbexchangeworkflow.h"
 
@@ -112,9 +114,7 @@ VdbDownloadResult result(const QString &id, VdbDownloadOutcome outcome, const QS
 class TestVdbPanel : public QObject {
   Q_OBJECT
 private slots:
-  void panelHasThreePagesAndWideLayout();
-  // 外面套着滚动区（停靠栏、中央标签页都是这样）：面板报给滚动区的高度只看当前页。
-  void inAScrollAreaTheHeightFollowsTheCurrentPage();
+  void dialogsHaveThreeStandaloneWindowsAndWideLayout();
   void connectionBarReflectsState();
   void withoutProjectTheActionIsDisabledWithReason();
   void filtersDriveOneQuery();
@@ -137,53 +137,58 @@ private slots:
   void synchronousValidationFailureDoesNotLeaveDialogBusy();
 };
 
-void TestVdbPanel::panelHasThreePagesAndWideLayout() {
-  VdbExchangePanel panel;
-  panel.resize(1200, 720);
-  panel.show();
+void TestVdbPanel::dialogsHaveThreeStandaloneWindowsAndWideLayout() {
+  auto *dlPage = new VdbDownloadPage;
+  VdbExchangeDialog dlDialog(dlPage, QStringLiteral("VDB 数据下载"), true);
+  dlDialog.resize(1200, 720);
+  dlDialog.show();
   QTest::qWait(50);
 
-  auto *tabs = panel.findChild<QTabBar *>("vdbTabs");
-  auto *pages = panel.findChild<QStackedWidget *>();
-  QVERIFY(tabs && pages);
-  QCOMPARE(tabs->count(), 3);
-  QCOMPARE(tabs->tabText(0), QStringLiteral("下载"));
-  QCOMPARE(tabs->tabText(1), QStringLiteral("上传"));
-  QCOMPARE(tabs->tabText(2), QStringLiteral("传输记录"));
-  QCOMPARE(pages->count(), 3);
+  auto *recordsBtn = dlDialog.findChild<QPushButton *>("vdbRecordsButton");
+  QVERIFY(recordsBtn);
+  QCOMPARE(recordsBtn->text(), QStringLiteral("传输记录"));
+  dlDialog.setTransferCount(3);
+  QCOMPARE(recordsBtn->text(), QStringLiteral("传输记录 (3)"));
+  dlDialog.setTransferCount(0);
+  QCOMPARE(recordsBtn->text(), QStringLiteral("传输记录"));
 
-  auto *pkgPane = panel.findChild<QWidget *>("vdbPackagePane");
-  auto *datasets = panel.findChild<QWidget *>("vdbDatasetColumn");
-  auto *resultsArea = panel.findChild<QWidget *>("vdbResultsArea");
+  auto *pkgPane = dlPage->findChild<QWidget *>("vdbPackagePane");
+  auto *datasets = dlPage->findChild<QWidget *>("vdbDatasetColumn");
+  auto *resultsArea = dlPage->findChild<QWidget *>("vdbResultsArea");
   QVERIFY(pkgPane && datasets && resultsArea);
-  QVERIFY(pkgPane->mapTo(&panel, QPoint()).x() < datasets->mapTo(&panel, QPoint()).x());
-  QVERIFY(datasets->mapTo(&panel, QPoint()).x() < resultsArea->mapTo(&panel, QPoint()).x());
+  QVERIFY(pkgPane->mapTo(&dlDialog, QPoint()).x() < datasets->mapTo(&dlDialog, QPoint()).x());
+  QVERIFY(datasets->mapTo(&dlDialog, QPoint()).x() < resultsArea->mapTo(&dlDialog, QPoint()).x());
   // 三栏在水平分割器里并排：顶边对齐。
-  QVERIFY(qAbs(pkgPane->mapTo(&panel, QPoint()).y() - datasets->mapTo(&panel, QPoint()).y()) <= 2);
-  QVERIFY(qAbs(pkgPane->mapTo(&panel, QPoint()).y() - resultsArea->mapTo(&panel, QPoint()).y()) <= 2);
+  QVERIFY(qAbs(pkgPane->mapTo(&dlDialog, QPoint()).y() - datasets->mapTo(&dlDialog, QPoint()).y()) <= 2);
+  QVERIFY(qAbs(pkgPane->mapTo(&dlDialog, QPoint()).y() - resultsArea->mapTo(&dlDialog, QPoint()).y()) <= 2);
+
+  VdbExchangeDialog ulDialog(new VdbUploadPage, QStringLiteral("VDB 数据上传"), true);
+  VdbExchangeDialog recDialog(new VdbTransferRecordsPage, QStringLiteral("VDB 传输记录"), false);
+  QVERIFY(ulDialog.findChild<QPushButton *>("vdbRecordsButton"));
+  QVERIFY(!recDialog.findChild<QPushButton *>("vdbRecordsButton"));
 }
 
 void TestVdbPanel::connectionBarReflectsState() {
-  VdbExchangePanel panel;
-  panel.setConnected(false, QString(), QString());
-  QVERIFY(labelText(&panel, "vdbConnectionStatus").contains(QStringLiteral("未连接")));
-  QVERIFY(labelText(&panel, "vdbConnectionStatus").contains(QStringLiteral("数智 CEC")));
+  VdbExchangeDialog dialog(new VdbDownloadPage, QStringLiteral("VDB 数据下载"), true);
+  dialog.setConnected(false, QString(), QString());
+  QVERIFY(labelText(&dialog, "vdbConnectionStatus").contains(QStringLiteral("未连接")));
+  QVERIFY(labelText(&dialog, "vdbConnectionStatus").contains(QStringLiteral("数智 CEC")));
 
-  QSignalSpy requested(&panel, &VdbExchangePanel::settingsRequested);
-  auto *button = panel.findChild<QPushButton *>("vdbConnectionSettings");
+  QSignalSpy requested(&dialog, &VdbExchangeDialog::settingsRequested);
+  auto *button = dialog.findChild<QPushButton *>("vdbConnectionSettings");
   QVERIFY(button);
   button->click();
   QCOMPARE(requested.count(), 1);
 
-  panel.setConnected(true, QStringLiteral("本地模拟器"), QStringLiteral("tester"));
-  QVERIFY(labelText(&panel, "vdbConnectionStatus").contains(QStringLiteral("已连接")));
-  QVERIFY(labelText(&panel, "vdbConnectionStatus").contains(QStringLiteral("tester")));
+  dialog.setConnected(true, QStringLiteral("本地模拟器"), QStringLiteral("tester"));
+  QVERIFY(labelText(&dialog, "vdbConnectionStatus").contains(QStringLiteral("已连接")));
+  QVERIFY(labelText(&dialog, "vdbConnectionStatus").contains(QStringLiteral("tester")));
 }
 
 void TestVdbPanel::withoutProjectTheActionIsDisabledWithReason() {
-  VdbExchangePanel panel;
-  panel.setProjectOpen(false);
-  auto *download = panel.findChild<QPushButton *>("vdbDownloadButton");
+  VdbDownloadPage page;
+  page.setProjectOpen(false, false, QString());
+  auto *download = page.findChild<QPushButton *>("vdbDownloadButton");
   QVERIFY(download);
   QVERIFY(!download->isEnabled());
   QVERIFY(download->toolTip().contains(QStringLiteral("没有打开的工程")));
@@ -407,12 +412,11 @@ void TestVdbPanel::resultNoticeNamesEachFailure() {
 }
 
 void TestVdbPanel::resourceNameLooksUpTheLoadedRows() {
-  VdbExchangePanel panel;
-  auto *page = panel.downloadPage();
-  QCOMPARE(page->resourceName("r1"), QString());
-  page->setResources({resource("r1", "VDB_1", "井 A", "well")}, 1);
-  QCOMPARE(page->resourceName("r1"), QStringLiteral("r1 resource"));
-  QCOMPARE(page->resourceName("missing"), QString());
+  VdbDownloadPage page;
+  QCOMPARE(page.resourceName("r1"), QString());
+  page.setResources({resource("r1", "VDB_1", "井 A", "well")}, 1);
+  QCOMPARE(page.resourceName("r1"), QStringLiteral("r1 resource"));
+  QCOMPARE(page.resourceName("missing"), QString());
 }
 
 void TestVdbPanel::connectionDialogOnlyRequests() {
@@ -469,44 +473,6 @@ void TestVdbPanel::synchronousValidationFailureDoesNotLeaveDialogBusy() {
   QVERIFY(!labelText(dialog, "vdbDialogError").isEmpty());
   dialog->close();
   QCoreApplication::processEvents();
-}
-
-// 外面套着滚动区（停靠栏、中央标签页都是这样）：滚动区按面板「这个宽度要多高」给它定高度。页面栈只摆当前页，
-// 这个高度、还有尺寸提示，都只能看当前页——不然矮的「传输记录」页带着上下排的下载、上传页的高度，底下空出
-// 一截，还出纵向滚动条。
-void TestVdbPanel::inAScrollAreaTheHeightFollowsTheCurrentPage() {
-  QScrollArea host; // 先建：滚动区收走面板，面板跟着它销毁
-  host.setWidgetResizable(true);
-  auto *panel = new VdbExchangePanel;
-  host.setWidget(panel);
-  host.resize(1200, 640);
-  host.show();
-  QTest::qWait(100);
-  auto *tabs = panel->findChild<QTabBar *>("vdbTabs");
-  auto *pages = panel->findChild<QStackedWidget *>("vdbPages");
-  QVERIFY(tabs && pages);
-  const auto state = [&](const QString &step) {
-    return QStringLiteral("%1：可视区 %2×%3 px，面板 %4×%5 px，按宽度要 %6 px 高，纵向能滚 %7 px")
-        .arg(step)
-        .arg(host.viewport()->width())
-        .arg(host.viewport()->height())
-        .arg(panel->width())
-        .arg(panel->height())
-        .arg(panel->heightForWidth(panel->width()))
-        .arg(host.verticalScrollBar()->maximum());
-  };
-  for (int index : {1, 0, 2}) { // 上传、下载页宽着停过（并排）再藏起来，最后停在传输记录页
-    tabs->setCurrentIndex(index);
-    QTest::qWait(150);
-    if (index != 2) continue;
-    auto *records = pages->currentWidget();
-    QVERIFY2(records->heightForWidth(records->width()) < host.viewport()->height(),
-             qPrintable(state(QStringLiteral("传输记录页自己不高"))));
-    QVERIFY2(host.verticalScrollBar()->maximum() == 0,
-             qPrintable(state(QStringLiteral("传输记录页不带别页的高度"))));
-    QVERIFY2(panel->height() <= host.viewport()->height(),
-             qPrintable(state(QStringLiteral("面板不比可视区高，底下不留空"))));
-  }
 }
 
 PALEO_QTEST_MAIN( TestVdbPanel )

@@ -18,8 +18,10 @@
 #include "../src/services/vdbgateway.h"
 #include "../src/ui/vdb/vdbdownloadpage.h"
 #include "../src/ui/vdb/vdberrortext.h"
-#include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbexchangedialog.h"
 #include "../src/ui/vdb/vdbpanelwiring.h"
+#include "../src/ui/vdb/vdbtransferspage.h"
+#include "../src/ui/vdb/vdbuploadpage.h"
 #include "../src/ui/vdb/vdbpreviewdialog.h"
 #include "../src/ui/vdb/vdbwidgets.h"
 #include "../vdbexchangeworkflow_testfixture.h"
@@ -176,11 +178,32 @@ VdbResource namedRow(const QString &id, const QString &name) {
   return row;
 }
 
-int rowCount(VdbExchangePanel &panel) {
+
+class VdbDialogHarness final : public VdbExchangeDialog {
+public:
+  VdbDialogHarness()
+      : VdbExchangeDialog(new VdbDownloadPage, QStringLiteral("VDB 数据下载"), true),
+        uploadPageWidget(new VdbUploadPage),
+        recordsPageWidget(new VdbTransferRecordsPage),
+        uploadDlg(new VdbExchangeDialog(uploadPageWidget, QStringLiteral("VDB 数据上传"), true, this)),
+        recordsDlg(new VdbExchangeDialog(recordsPageWidget, QStringLiteral("VDB 传输记录"), false, this)) {}
+  VdbDownloadPage *downloadPage() const { return qobject_cast<VdbDownloadPage *>(page()); }
+  VdbUploadPage *uploadPage() const { return uploadPageWidget; }
+  VdbTransferRecordsPage *recordsPage() const { return recordsPageWidget; }
+  VdbExchangeDialogs dialogs() {
+    return {this, uploadDlg, recordsDlg, downloadPage(), uploadPageWidget, recordsPageWidget};
+  }
+  VdbUploadPage *uploadPageWidget = nullptr;
+  VdbTransferRecordsPage *recordsPageWidget = nullptr;
+  VdbExchangeDialog *uploadDlg = nullptr;
+  VdbExchangeDialog *recordsDlg = nullptr;
+};
+
+int rowCount(VdbDialogHarness &panel) {
   return panel.downloadPage()->findChild<QTableWidget *>("vdbResourceTable")->rowCount();
 }
 
-QTableWidget *resourceTable(VdbExchangePanel &panel) {
+QTableWidget *resourceTable(VdbDialogHarness &panel) {
   return panel.downloadPage()->findChild<QTableWidget *>("vdbResourceTable");
 }
 
@@ -191,7 +214,7 @@ QVector<VdbResource> rows(int count, const QString &name) {
 }
 
 // 显示面板、应答目录读取；返回时页面已发出第一轮查询（两个对象类型各一条，挂在 held 里）。
-void connectCatalog(HeldHarness &h, VdbExchangePanel &panel) {
+void connectCatalog(HeldHarness &h, VdbDialogHarness &panel) {
   panel.show();
   QTRY_COMPARE(h.workflow.heldCount(), 1);
   h.workflow.answerFront();
@@ -228,8 +251,8 @@ private slots:
 void TestVdbPanelWiring::showingThePanelConnectsLazily() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   QCOMPARE(h.workflow.heldCount(), 0); // 构造面板和接线都不连平台
   panel.show();
   QTRY_COMPARE(h.workflow.heldCount(), 1);
@@ -252,8 +275,8 @@ void TestVdbPanelWiring::catalogSuccessConnectsAndFillsThePage() {
   h.workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
   h.workflow.rows.insert(QStringLiteral("/wellbore"), {namedRow("r3", "分层一")});
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   connectCatalog(h, panel);
   const QString text = labelText(&panel);
   QVERIFY(text.contains(QStringLiteral("已连接")));
@@ -272,8 +295,8 @@ void TestVdbPanelWiring::catalogSuccessConnectsAndFillsThePage() {
 void TestVdbPanelWiring::ticketFailureShowsHintWithoutPopup() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   panel.show();
   QTRY_COMPARE(h.workflow.heldCount(), 1);
   h.workflow.answerFront({VdbErrorKind::Authentication, QStringLiteral("raw ticket failure")});
@@ -290,8 +313,8 @@ void TestVdbPanelWiring::ticketFailureShowsHintWithoutPopup() {
 void TestVdbPanelWiring::otherCatalogErrorsShowTheReason() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   panel.show();
   QTRY_COMPARE(h.workflow.heldCount(), 1);
   h.workflow.answerFront({VdbErrorKind::Network, QStringLiteral("socket closed")});
@@ -306,8 +329,8 @@ void TestVdbPanelWiring::resourceQueriesFanOutPerObjectType() {
   h.workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
   h.workflow.rows.insert(QStringLiteral("/wellbore"), {namedRow("r3", "分层一")});
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   connectCatalog(h, panel);
   h.workflow.answerFront();
   h.workflow.answerFront();
@@ -330,8 +353,8 @@ void TestVdbPanelWiring::staleResourceRepliesAreDropped() {
   h.workflow.rows.insert(QStringLiteral("a/well"), {namedRow("new", "新结果")});
   h.workflow.rows.insert(QStringLiteral("a/wellbore"), {namedRow("new-b", "新分层")});
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   connectCatalog(h, panel); // 第一轮挂在 held[0..1]
   panel.downloadPage()->findChild<QLineEdit *>("vdbSearch")->setText("a");
   panel.downloadPage()->findChild<QPushButton *>("vdbSearchButton")->click();
@@ -352,8 +375,8 @@ void TestVdbPanelWiring::resourceFailureClearsTheTable() {
   HeldHarness h;
   h.workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   connectCatalog(h, panel);
   h.workflow.answerFront();
   h.workflow.answerFront();
@@ -375,8 +398,8 @@ void TestVdbPanelWiring::downloadRunsOneJobAndSettlesBusy() {
   HeldHarness h;
   h.workflow.requestError = {VdbErrorKind::RemoteFailure, QStringLiteral("platform said no")};
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   auto *page = panel.downloadPage();
   page->setConnected(true);
   page->setProjectOpen(true, false, QString());
@@ -401,8 +424,8 @@ void TestVdbPanelWiring::downloadStaysBusyUntilTheJobSettles() {
   h.workflow.captureImport = true;
   h.workflow.records.insert("r1", wire("VDB_1", "A1"));
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   auto *page = panel.downloadPage();
   page->setConnected(true);
   page->setProjectOpen(true, false, QString());
@@ -424,8 +447,8 @@ void TestVdbPanelWiring::downloadStaysBusyUntilTheJobSettles() {
 void TestVdbPanelWiring::locateIsForwardedToTheHost() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   auto *page = panel.downloadPage();
   page->setConnected(true); // 带结果的行只在连上平台后出现；没连接时资源表整体禁用
   page->setResources({resource("r1", "VDB_1")}, 1);
@@ -443,8 +466,8 @@ void TestVdbPanelWiring::locateIsForwardedToTheHost() {
 void TestVdbPanelWiring::savedSettingsReconnect() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   connectCatalog(h, panel);
   h.workflow.answerFront();
   h.workflow.answerFront();
@@ -461,8 +484,8 @@ void TestVdbPanelWiring::savedSettingsReconnect() {
 void TestVdbPanelWiring::filtersAreRememberedThroughTheHost() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   connectCatalog(h, panel);
   QCOMPARE(host.remembered.size(), 1); // 目录回来后的第一轮
   h.workflow.answerFront();
@@ -494,8 +517,8 @@ void TestVdbPanelWiring::destroyedPartnersStopCallbacks() {
   auto first = std::make_unique<HeldHarness>();
   FakeHost host;
   {
-    VdbExchangePanel panel;
-    connectVdbPanel(&panel, &first->workflow, host.callbacks());
+    VdbDialogHarness panel;
+    connectVdbDialogs(panel.dialogs(), &first->workflow, host.callbacks(), &panel);
     panel.show();
     QTRY_COMPARE(first->workflow.heldCount(), 1);
   } // 面板先销毁：接线对象挂在它下面，一起没了
@@ -505,8 +528,8 @@ void TestVdbPanelWiring::destroyedPartnersStopCallbacks() {
 
   auto second = std::make_unique<HeldHarness>();
   second->workflow.rows.insert(QStringLiteral("/well"), {namedRow("r1", "井头一")});
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &second->workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &second->workflow, host.callbacks(), &panel);
   connectCatalog(*second, panel);
   second->workflow.answerFront();
   second->workflow.answerFront();
@@ -523,8 +546,8 @@ void TestVdbPanelWiring::destroyedPartnersStopCallbacks() {
 void TestVdbPanelWiring::transferRecordsDriveStatusAndLocate() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   auto *page = panel.downloadPage();
   page->setConnected(true);
   page->setResources({resource("r1", "VDB_1"), resource("r2", "VDB_3")}, 2);
@@ -552,8 +575,8 @@ void TestVdbPanelWiring::transferRecordsDriveStatusAndLocate() {
 void TestVdbPanelWiring::anOpenStoreWithoutAProjectShowsNoStatus() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   auto *page = panel.downloadPage();
   page->setConnected(true);
   page->setResources({resource("r1", "VDB_1")}, 1);
@@ -579,8 +602,8 @@ void TestVdbPanelWiring::anOpenStoreWithoutAProjectShowsNoStatus() {
 void TestVdbPanelWiring::projectChangeClearsStaleResults() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   auto *page = panel.downloadPage();
   page->setConnected(true);
   page->setProjectOpen(true, false, QString());
@@ -617,8 +640,8 @@ void TestVdbPanelWiring::pageCountIsTheWidestQuery() {
     h.workflow.rows.insert(QStringLiteral("/wellbore"), rows(wellboreRows, QStringLiteral("分层")));
     h.workflow.totals.insert(QStringLiteral("wellbore"), wellboreTotal);
     FakeHost host;
-    VdbExchangePanel panel;
-    connectVdbPanel(&panel, &h.workflow, host.callbacks());
+    VdbDialogHarness panel;
+    connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
     connectCatalog(h, panel);
     h.workflow.answerFront();
     h.workflow.answerFront();
@@ -655,8 +678,8 @@ void TestVdbPanelWiring::selectionIsRememberedOncePerChange() {
   HeldHarness h;
   h.workflow.rows.insert(QStringLiteral("/well"), rows(15, QStringLiteral("井头")));
   h.workflow.totals.insert(QStringLiteral("well"), 30);
-  VdbExchangePanel panel; // 宿主不给 remember：走编排
-  connectVdbPanel(&panel, &h.workflow);
+  VdbDialogHarness panel; // 宿主不给 remember：走编排
+  connectVdbDialogs(panel.dialogs(), &h.workflow, {}, &panel);
   connectCatalog(h, panel);
   QCOMPARE(h.workflow.remembered.size(), 1);
   auto *page = panel.downloadPage();
@@ -688,8 +711,8 @@ void TestVdbPanelWiring::selectionIsRememberedOncePerChange() {
 void TestVdbPanelWiring::packagesRequestedCallsLoadPackages() {
   HeldHarness h;
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   connectCatalog(h, panel);
   h.workflow.answerFront();
   h.workflow.answerFront();
@@ -712,8 +735,8 @@ void TestVdbPanelWiring::previewAndProgressAreWiredThroughPanel() {
   HeldHarness h;
   h.workflow.logResources.insert(QStringLiteral("r1"));
   FakeHost host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   auto *page = panel.downloadPage();
   page->setConnected(true);
   page->setResources({resource("r1", "VDB_5")}, 1);

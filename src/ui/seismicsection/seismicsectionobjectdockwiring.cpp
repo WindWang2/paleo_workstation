@@ -1,6 +1,7 @@
 // 层：视图
 #include "ui/seismicsection/seismicsectionobjectdockwiring.h"
 
+#include "domain/seismic/seismicsectionintersection.h"
 #include "ui/notifications/paleonotify.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
@@ -32,7 +33,35 @@ buildCanvasMarkers(const SeismicSectionObject *sec, const QString &activeMarkerI
     d.color = QColor(m.colorHex);
     d.selected = (!activeMarkerId.isEmpty() && m.id == activeMarkerId);
     d.visible = m.visible;
+    d.symbolShape = m.symbolShape;
+    d.note = m.note;
     out.append(d);
+  }
+  return out;
+}
+
+QVector<seismic::SeismicSectionCanvas::SectionZoneDisplay>
+buildCanvasZones(const SeismicSectionObject *sec, const QString &activeZoneId) {
+  QVector<seismic::SeismicSectionCanvas::SectionZoneDisplay> out;
+  if (!sec) return out;
+  out.reserve(sec->zones.size());
+  for (const auto &z : sec->zones) {
+    out.append({z.id, z.name, z.category, z.startFrac, z.endFrac, z.topTwtMs, z.bottomTwtMs,
+                QColor(z.colorHex), z.note, !activeZoneId.isEmpty() && z.id == activeZoneId,
+                z.visible});
+  }
+  return out;
+}
+
+QVector<seismic::SeismicSectionCanvas::SectionIntersectionDisplay>
+buildCanvasIntersections(SeismicSectionObjectController *ctl, const QString &sectionId) {
+  QVector<seismic::SeismicSectionCanvas::SectionIntersectionDisplay> out;
+  if (!ctl || sectionId.isEmpty()) return out;
+  const auto hits = ctl->intersectionsForSection(sectionId, true);
+  out.reserve(hits.size());
+  for (const auto &h : hits) {
+    const QString lbl = h.otherLineCode.isEmpty() ? h.otherSectionName : h.otherLineCode;
+    out.append({h.otherSectionId, lbl, h.thisFrac, h.otherFrac, QString()});
   }
   return out;
 }
@@ -95,13 +124,18 @@ void wireCanvasSignals(QWidget *dialogParent,
 
   const auto syncCanvas = [ctl, canvas] {
     if (!ctl || !canvas) return;
-    canvas->setPointMarkerOverlays(
-        buildCanvasMarkers(ctl->activeSection(), ctl->activeMarkerId()));
+    const auto *sec = ctl->activeSection();
+    canvas->setPointMarkerOverlays(buildCanvasMarkers(sec, ctl->activeMarkerId()));
+    canvas->setZoneOverlays(buildCanvasZones(sec, ctl->activeZoneId()));
+    canvas->setIntersectionOverlays(
+        sec ? buildCanvasIntersections(ctl, sec->id)
+            : QVector<seismic::SeismicSectionCanvas::SectionIntersectionDisplay>{});
   };
   QObject::connect(ctl, &SeismicSectionObjectController::collectionChanged, canvas, syncCanvas);
   QObject::connect(ctl, &SeismicSectionObjectController::activeSectionChanged, canvas, syncCanvas);
   QObject::connect(ctl, &SeismicSectionObjectController::sectionUpdated, canvas, syncCanvas);
   QObject::connect(ctl, &SeismicSectionObjectController::activeMarkerChanged, canvas, syncCanvas);
+  QObject::connect(ctl, &SeismicSectionObjectController::activeZoneChanged, canvas, syncCanvas);
 
   if (!canvas) return;
 
@@ -154,6 +188,32 @@ void wireCanvasSignals(QWidget *dialogParent,
                    [ctl](const QString &markerId) {
                      if (!ctl->activeSectionId().isEmpty())
                        ctl->locateMarker(ctl->activeSectionId(), markerId);
+                   });
+  QObject::connect(canvas, &seismic::SeismicSectionCanvas::pointMarkerMoved, ctl,
+                   [ctl](const QString &markerId, double traceFrac, double twtMs,
+                         double depthM, double mapX, double mapY) {
+                     const auto *sec = ctl->activeSection();
+                     if (!sec) return;
+                     const auto *existing = sec->findMarker(markerId);
+                     if (!existing) return;
+                     SectionPointMarker moved = *existing;
+                     moved.traceFrac = traceFrac;
+                     moved.twtMs = twtMs;
+                     moved.depthM = depthM;
+                     moved.mapX = mapX;
+                     moved.mapY = mapY;
+                     (void)ctl->updateMarker(sec->id, moved);
+                   });
+  QObject::connect(canvas, &seismic::SeismicSectionCanvas::zoneAnnotationPlaced, ctl,
+                   [ctl](double startFrac, double endFrac, double topTwtMs, double bottomTwtMs) {
+                     const auto *sec = ctl->activeSection();
+                     if (!sec) return;
+                     SectionZoneAnnotation zone;
+                     zone.startFrac = startFrac;
+                     zone.endFrac = endFrac;
+                     zone.topTwtMs = topTwtMs;
+                     zone.bottomTwtMs = bottomTwtMs;
+                     (void)ctl->addZone(sec->id, zone);
                    });
   QObject::connect(ctl, &SeismicSectionObjectController::sectionCursorHighlightChanged, canvas,
                    [canvas](bool visible, double traceFrac, double) {

@@ -5,6 +5,7 @@
 #include "domain/seismic/sectionaxis.h"
 
 #include <QMouseEvent>
+#include <QToolTip>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -29,7 +30,30 @@ void updateCrossBand(QWidget *w, const QRect &vp, const QPoint &at)
 
 } // namespace
 
+void SeismicSectionCanvas::setZoneOverlays(const QVector<SectionZoneDisplay> &zones) {
+    m_zoneOverlays = zones;
+    touchDisplay();
+    update();
+}
+
+void SeismicSectionCanvas::setIntersectionOverlays(const QVector<SectionIntersectionDisplay> &intersections) {
+    m_intersectionOverlays = intersections;
+    touchDisplay();
+    update();
+}
+
 void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
+    // 区间/异常带框选模式
+    if (m_pickMode == SectionPickMode::ZoneBox && event->button() == Qt::LeftButton &&
+        viewportRect().contains(event->pos()) && hasData() &&
+        m_orientation == SectionOrientation::Vertical) {
+        m_zoneDraftActive = true;
+        m_zoneDraftStart = event->pos();
+        m_zoneDraftEnd = event->pos();
+        m_isPanning = false;
+        update();
+        return;
+    }
     // 特殊点位标注模式——左键拾取剖面坐标与对应平面 XY
     if (m_pickMode == SectionPickMode::PointMarker && event->button() == Qt::LeftButton &&
         viewportRect().contains(event->pos()) && hasData() &&
@@ -70,6 +94,38 @@ void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
         m_isPanning = false;
         return;
     }
+    // 点位右键上下文菜单请求
+    if (event->button() == Qt::RightButton && hasData() &&
+        m_orientation == SectionOrientation::Vertical && viewportRect().contains(event->pos())) {
+        for (const auto &m : m_pointMarkerOverlays) {
+            if (!m.visible) continue;
+            const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
+            const double py = timeToPixelY(m.twtMs);
+            if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
+                emit pointMarkerContextRequested(m.id, event->globalPosition().toPoint());
+                return;
+            }
+        }
+    }
+    // 点位拖拽起点检测
+    if (m_pickMode == SectionPickMode::None && event->button() == Qt::LeftButton && hasData() &&
+        m_orientation == SectionOrientation::Vertical && viewportRect().contains(event->pos())) {
+        for (const auto &m : m_pointMarkerOverlays) {
+            if (!m.visible) continue;
+            const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
+            const double py = timeToPixelY(m.twtMs);
+            if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
+                m_draggingMarkerId = m.id;
+                m_dragMarkerFrac = m.traceFrac;
+                m_dragMarkerTwt = m.twtMs;
+                m_pressPos = event->pos();
+                m_pressMoved = false;
+                setCursor(Qt::SizeAllCursor);
+                update();
+                return;
+            }
+        }
+    }
     if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton) {
         // D2.10：靠近卷帘分割线 → 拖帘，否则平移
         const double curtainX = curtainPixelX();
@@ -97,6 +153,19 @@ void SeismicSectionCanvas::mouseMoveEvent(QMouseEvent *event) {
     if ((event->pos() - m_pressPos).manhattanLength() > 4)
         m_pressMoved = true;
 
+    if (m_zoneDraftActive) {
+        m_zoneDraftEnd = event->pos();
+        update();
+        return;
+    }
+    if (!m_draggingMarkerId.isEmpty() && hasData()) {
+        const double trace = std::clamp(pixelToTrace(event->pos().x()), 0.0, double(std::max(0, m_traces - 1)));
+        m_dragMarkerFrac = m_traces > 1 ? trace / double(m_traces - 1) : 0.0;
+        m_dragMarkerTwt = pixelToTime(event->pos().y());
+        updateHoverInfo(event->pos());
+        update();
+        return;
+    }
     if (m_draggingCurtain) {
         const QRect vp = viewportRect();
         setCurtainPos(static_cast<double>(event->pos().x() - vp.left()) / std::max(1, vp.width()));
@@ -128,6 +197,32 @@ void SeismicSectionCanvas::mouseMoveEvent(QMouseEvent *event) {
         else
             setCursor(Qt::CrossCursor);
         updateHoverInfo(event->pos());
+        if (hasData() && m_orientation == SectionOrientation::Vertical) {
+            QString tip;
+            for (const auto &m : m_pointMarkerOverlays) {
+                if (!m.visible) continue;
+                const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
+                const double py = timeToPixelY(m.twtMs);
+                if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
+                    tip = QStringLiteral("%1 (%2)\nTWT: %3 ms%4")
+                              .arg(m.name, m.category, QString::number(m.twtMs, 'f', 1),
+                                   m.note.isEmpty() ? QString() : QStringLiteral("\n") + m.note);
+                    break;
+                }
+            }
+            if (tip.isEmpty()) {
+                for (const auto &it : m_intersectionOverlays) {
+                    const double px = traceToPixelX(std::clamp(it.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+                    if (std::abs(event->pos().x() - px) <= 8.0 && event->pos().y() <= viewportRect().top() + 30) {
+                        tip = it.tieSummary.isEmpty() ? tr("相交剖面：%1").arg(it.label) : it.tieSummary;
+                        break;
+                    }
+                }
+            }
+            if (!tip.isEmpty()) {
+                QToolTip::showText(event->globalPosition().toPoint(), tip, this);
+            }
+        }
         // #482：hover 只重绘旧/新十字带脏区（横带全宽 + 纵带全高），
         // 不再整幅 update()——大剖面（ wiggle 多边形 + 井轨迹全量重绘）
         // 的鼠标移动卡顿源。
@@ -139,6 +234,42 @@ void SeismicSectionCanvas::mouseMoveEvent(QMouseEvent *event) {
 }
 
 void SeismicSectionCanvas::mouseReleaseEvent(QMouseEvent *event) {
+    if (m_zoneDraftActive && event->button() == Qt::LeftButton) {
+        m_zoneDraftActive = false;
+        const QPoint p0 = m_zoneDraftStart;
+        const QPoint p1 = event->pos();
+        update();
+        if (hasData() && m_orientation == SectionOrientation::Vertical && std::abs(p1.x() - p0.x()) >= 4) {
+            const double t0 = std::clamp(pixelToTrace(std::min(p0.x(), p1.x())), 0.0, double(std::max(0, m_traces - 1)));
+            const double t1 = std::clamp(pixelToTrace(std::max(p0.x(), p1.x())), 0.0, double(std::max(0, m_traces - 1)));
+            const double f0 = m_traces > 1 ? t0 / double(m_traces - 1) : 0.0;
+            const double f1 = m_traces > 1 ? t1 / double(m_traces - 1) : 0.0;
+            const double topTwt = std::abs(p1.y() - p0.y()) >= 6 ? pixelToTime(std::min(p0.y(), p1.y())) : qQNaN();
+            const double botTwt = std::abs(p1.y() - p0.y()) >= 6 ? pixelToTime(std::max(p0.y(), p1.y())) : qQNaN();
+            emit zoneAnnotationPlaced(f0, f1, topTwt, botTwt);
+        }
+        return;
+    }
+    if (!m_draggingMarkerId.isEmpty() && event->button() == Qt::LeftButton) {
+        const QString id = m_draggingMarkerId;
+        m_draggingMarkerId.clear();
+        setCursor(Qt::CrossCursor);
+        if (m_pressMoved && hasData()) {
+            const int col = std::clamp(static_cast<int>(std::round(m_dragMarkerFrac * std::max(0, m_traces - 1))),
+                                       0, std::max(0, m_traces - 1));
+            const double depth = m_tdModel.TwtMsToDepth(m_dragMarkerTwt);
+            double mapX = qQNaN(), mapY = qQNaN();
+            if (col < static_cast<int>(m_mapCoords.size())) {
+                mapX = m_mapCoords[col].x;
+                mapY = m_mapCoords[col].y;
+            }
+            emit pointMarkerMoved(id, m_dragMarkerFrac, m_dragMarkerTwt, depth, mapX, mapY);
+        } else {
+            emit pointMarkerClicked(id);
+        }
+        update();
+        return;
+    }
     if (event->button() == Qt::LeftButton || event->button() == Qt::MiddleButton) {
         m_isPanning = false;
         m_draggingCurtain = false;
@@ -164,12 +295,33 @@ void SeismicSectionCanvas::mouseReleaseEvent(QMouseEvent *event) {
     // 分支硬编码 sample 0，上报的是首行幅值而非点击行）。
     if (event->button() == Qt::LeftButton && !m_pressMoved && hasData() &&
         viewportRect().contains(event->pos()) && m_pickMode == SectionPickMode::None) {
+        const QRect vp = viewportRect();
+        for (const auto &it : m_intersectionOverlays) {
+            const double px = traceToPixelX(std::clamp(it.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+            if (std::abs(event->pos().x() - px) <= 8.0 && event->pos().y() <= vp.top() + 30) {
+                emit intersectionLineClicked(it.otherSectionId, it.otherFrac);
+                return;
+            }
+        }
         for (const auto &m : m_pointMarkerOverlays) {
             if (!m.visible) continue;
             const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
             const double py = timeToPixelY(m.twtMs);
             if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
                 emit pointMarkerClicked(m.id);
+                return;
+            }
+        }
+        for (const auto &z : m_zoneOverlays) {
+            if (!z.visible) continue;
+            const double x0 = traceToPixelX(std::clamp(z.startFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+            const double x1 = traceToPixelX(std::clamp(z.endFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+            const double y0 = std::isfinite(z.topTwtMs) ? timeToPixelY(z.topTwtMs) : double(vp.top());
+            const double y1 = std::isfinite(z.bottomTwtMs) ? timeToPixelY(z.bottomTwtMs) : double(vp.bottom());
+            const QRectF box = QRectF(QPointF(std::min(x0, x1), std::min(y0, y1)),
+                                      QPointF(std::max(x0, x1), std::max(y0, y1)));
+            if (box.contains(event->pos())) {
+                emit zoneAnnotationClicked(z.id);
                 break;
             }
         }

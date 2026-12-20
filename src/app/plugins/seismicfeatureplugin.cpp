@@ -9,14 +9,17 @@
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/host/ipaleoshellhost.h"
+#include "../../ui/host/viewregistry.h"
 #include "../../ui/notifications/paleonotify.h"
 #include "../../ui/pages/datalist.h"
 #include "../../ui/pages/datapage.h"
 #include "../../ui/paleoicons.h"
+#include "../../ui/seismicsection/seismicsectioncanvas.h"
 #include "../../ui/seismicsection/seismicsectiondockwidget.h"
 #include "../../ui/seismicsection/seismicsectionobjectdialogs.h"
 #include "../../ui/seismicsection/seismicsectionobjectdockwiring.h"
 #include "../../ui/seismicsection/seismicsectionobjectpanel.h"
+#include "../../ui/seismicsection/seismicsectionview.h"
 #include "../../workflow/sectionworkbench.h"
 #include "../../workflow/seismicsectionobjectcontroller.h"
 #include "../../workflow/workspace/workspacesessionservice.h"
@@ -97,14 +100,25 @@ void wireDataListSeismicSections(
 
   QObject::connect(dataList, &DataListPanel::seismicSectionSelected, controller,
                    &paleo::seismicobj::SeismicSectionObjectController::setActiveSection);
-  QObject::connect(dataList, &DataListPanel::seismicSectionActivated, controller,
-                   &paleo::seismicobj::SeismicSectionObjectController::activateSectionView);
+  QObject::connect(dataList, &DataListPanel::seismicSectionActivated, mw,
+                   [&shell, safeCtl](const QString &sectionId) {
+                     if (!safeCtl) return;
+                     safeCtl->activateSectionView(sectionId);
+                     shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                                          QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                   });
   QObject::connect(dataList, &DataListPanel::seismicSectionOpenModeRequested, mw,
                    [mw, &shell, safeCtl](const QString &sectionId, const QString &mode) {
                      if (!safeCtl) return;
                      if (mode == QLatin1String("3d")) {
                        safeCtl->setActiveSection(sectionId);
                        shell.triggerCommand(QStringLiteral("view.seismic3d"));
+                       return;
+                     }
+                     if (mode == QLatin1String("tab")) {
+                       safeCtl->setActiveSection(sectionId);
+                       shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                                            QVariantMap{{QStringLiteral("sectionId"), sectionId}});
                        return;
                      }
                      safeCtl->activateSectionView(sectionId);
@@ -353,6 +367,29 @@ void attachWindowSeismicSectionObjects(
   wireOneStepSectionDraw(app, shell, controller, overlay);
 
   auto *secDock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"));
+  if (auto *registry = shell.viewRegistry()) {
+    const QString viewTypeId = QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection);
+    registry->unregisterFactory(viewTypeId);
+    seismic::SeismicSectionViewFactoryHooks hooks;
+    const QPointer<seismic::SeismicSectionDockWidget> safeSecDock(secDock);
+    hooks.loadSectionData = [safeSecDock](seismic::SeismicSectionView *view,
+                                          const paleo::seismicobj::SeismicSectionObject &sec) {
+      if (!view || !view->canvas() || !safeSecDock || !safeSecDock->canvas()) return;
+      if (safeSecDock->currentSectionTitle() == sec.name && safeSecDock->canvas()->hasData()) {
+        // Mirror current dock display state until dedicated per-view extraction is triggered.
+        view->canvas()->setNoDataReason(QString());
+      } else {
+        view->canvas()->setNoDataReason(
+            QCoreApplication::translate("SeismicSectionView",
+                                        "双击「工区数据」中的剖面或载入地震体以提取「%1」").arg(sec.name));
+      }
+    };
+    hooks.jumpToIntersection = [&shell](const QString &otherId, double) {
+      shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),
+                           QVariantMap{{QStringLiteral("sectionId"), otherId}});
+    };
+    (void)registry->registerFactory(seismic::createSeismicSectionViewFactory(controller, hooks));
+  }
   const QPointer<SeismicSectionMapOverlay> safeOverlayForDock(overlay);
   paleo::seismicobj::wireSeismicSectionObjectDock(
       mw, controller, secDock, panel,

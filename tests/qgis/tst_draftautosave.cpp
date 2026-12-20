@@ -1,5 +1,6 @@
 // 层：测试
 // facies-ux 4：工作副本属性修订自动保存（落盘、几何留缓冲、撤销、编辑锁）。
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <qgsapplication.h>
@@ -114,13 +115,6 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[]) {
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  TestDraftAutosave tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestDraftAutosave )
+
 #include "tst_draftautosave.moc"

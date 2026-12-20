@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <qgsapplication.h>
 #include <qgsprocessingregistry.h>
@@ -1576,17 +1577,7 @@ private slots:
   }
 };
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  QgsApplication::processingRegistry(); // ensure registry alive
-  GDALAllRegister();
-  TestAlgorithms tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestAlgorithms )
+
 
 #include "tst_algorithms.moc"

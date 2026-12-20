@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include "../src/qgis/layervocabulary.h"
 #include <QtTest>
 #include <QJsonDocument>
@@ -514,17 +515,7 @@ private slots:
   }
 };
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  QgsApplication::processingRegistry();
-  GDALAllRegister();
-  TestConstraintStore tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestConstraintStore )
+
 
 #include "tst_constraintstore.moc"

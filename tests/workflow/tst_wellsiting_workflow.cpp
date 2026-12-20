@@ -1,9 +1,10 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
-#include "helpers/workflowfixture.h"
+#include "../helpers/workflowfixture.h"
 
 #include "../src/catalog/datacatalog.h"
 #include "../src/metadata/layermanifest.h"
@@ -680,18 +681,7 @@ void TestWellSitingWorkflow::setCatalogDropsInFlightDiagnosis()
       dest.dir.filePath(QStringLiteral("artifacts/layers/wellsiting_holes.gpkg"))));
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH",
-                                           QStringLiteral( "/usr" ) ),
-                     true );
-  app.initQgis();
-  QgsApplication::processingRegistry();
-  TestWellSitingWorkflow tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestWellSitingWorkflow )
+
 
 #include "tst_wellsiting_workflow.moc"

@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QDockWidget>
 #include <QImage>
@@ -276,15 +277,7 @@ void TestDecorations::scaleBarOutOfDomainUtmExtentLogsNoProjErrors()
   QVERIFY2( projErrors.isEmpty(), qPrintable( projErrors.join( QLatin1Char( '\n' ) ) ) );
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  TestDecorations tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestDecorations )
+
 
 #include "tst_decorations.moc"

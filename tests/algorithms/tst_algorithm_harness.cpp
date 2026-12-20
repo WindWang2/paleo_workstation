@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QTemporaryDir>
 
@@ -6,7 +7,7 @@
 
 #include <gdal.h>
 
-#include "algorithmbase.h"
+#include "../algorithmbase.h"
 #include "../src/catalog/datacatalog.h"
 
 // wave3/model-hardening — 算法测试 harness 的验收用例（TODOS P1「算法测试
@@ -1290,17 +1291,7 @@ private slots:
   }
 };
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  QgsApplication::processingRegistry();
-  GDALAllRegister();
-  TestAlgorithmHarness tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestAlgorithmHarness )
+
 
 #include "tst_algorithm_harness.moc"

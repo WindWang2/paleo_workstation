@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include "catalog/datacatalog.h"
 #include "catalog/purgelease.h"
 #include "metadata/layermanifest.h"
@@ -1401,14 +1402,6 @@ void TestFaciesSupervised::supervisedGate() {
   QVERIFY(!notSupervised.ok);
   QVERIFY(notSupervised.error.contains("不是监督分类器"));
 }
-int main(int argc, char **argv) {
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  GDALAllRegister();
-  TestFaciesSupervised test;
-  int rc = QTest::qExec(&test, argc, argv);
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestFaciesSupervised )
+
 #include "tst_faciessupervised.moc"

@@ -636,7 +636,6 @@ target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/cluster.cpp)
 target_sources(paleo_services_core_obj PRIVATE src/services/crossplotsamples.cpp)
 # tst_crossplot_samples 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_crossplotpanel LIBS paleo_services_core paleo_services_well paleo_ui_theme paleo_ui_wellcomposite)
-add_paleo_test(tst_faciesclassify LIBS paleo_workflow)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/crossplotcontroller.cpp)
 add_paleo_test(tst_crossplot_perf LIBS paleo_services)
@@ -792,7 +791,6 @@ target_sources(paleo_store_obj PRIVATE src/metadata/editsavejournal.cpp)
 target_link_libraries(paleo_qgis_map_obj PRIVATE paleo_domain)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 # 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。
-add_paleo_test(tst_draftautosave LIBS paleo_qgis)  # facies-ux 4：工作副本属性自动保存
 
 add_paleo_test(tst_featureidentity LIBS paleo_qgis)
 

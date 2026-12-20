@@ -9,7 +9,6 @@ target_sources(paleo_ui_shell_obj PRIVATE
 add_paleo_test(tst_scriptrunner LIBS paleo_services)
 target_compile_definitions(tst_scriptrunner PRIVATE
   SCRIPT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/scripts")
-add_paleo_test(tst_scriptprotocol LIBS paleo_services)
 add_paleo_test(tst_pythonrepl LIBS paleo_services)
 add_paleo_test(tst_pythonconsole LIBS paleo_services_pythonruntime paleo_ui_ai paleo_ui_theme paleo_workflow_python paleo_workflow paleo_services)
 target_compile_definitions(tst_pythonconsole PRIVATE

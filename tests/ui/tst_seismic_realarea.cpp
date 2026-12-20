@@ -6,6 +6,7 @@
 // 未设置时整套跳过（CI 无本地数据）。全程只读：引擎索引缓存只落集中式缓存
 // 目录（ctest 沙箱 HOME），源目录零写入（收尾断言文件清单逐字节不变）。
 // 输出行格式 `BASELINE <metric> = <value>`，手工誊入 docs/seismic/BASELINE.md。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QApplication>
 #include <QDir>
@@ -237,5 +238,5 @@ private:
   QList<QPair<QString, qint64>> sourceDirBefore_;
 };
 
-QTEST_MAIN(TestSeismicRealArea)
+PALEO_QTEST_MAIN( TestSeismicRealArea )
 #include "tst_seismic_realarea.moc"

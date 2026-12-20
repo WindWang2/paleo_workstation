@@ -1,4 +1,5 @@
 // tst_wellfaciesconfig — 测井相预测服务配置的传输安全与密钥落盘（#133）。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QRegularExpression>
 
@@ -210,5 +211,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestWellFaciesConfig)
+PALEO_QTEST_GUILESS_MAIN( TestWellFaciesConfig )
 #include "tst_wellfaciesconfig.moc"

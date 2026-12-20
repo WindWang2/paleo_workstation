@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QElapsedTimer>
 #include <cmath>
@@ -6,7 +7,7 @@
 #include <QFile>
 #include <future>
 #include <atomic>
-#include "seismichorizonfixture.h"
+#include "../seismichorizonfixture.h"
 #include "services/seismiclinecache.h"
 #include "services/seismicdataaccess.h"
 #include "services/seismicdataprojection.h"
@@ -392,5 +393,5 @@ private slots:
     qInfo()<<"real preview line"<<line<<columns<<"x"<<samples<<"amplitude_delivery_ms"<<imageMs<<"overlay_delivery_ms"<<overlayMs<<"curves"<<curves;
   }
 };
-QTEST_GUILESS_MAIN(TestSeismicReads)
+PALEO_QTEST_GUILESS_MAIN( TestSeismicReads )
 #include "tst_seismic_reads.moc"

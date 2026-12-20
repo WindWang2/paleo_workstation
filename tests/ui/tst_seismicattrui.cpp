@@ -1,6 +1,7 @@
 // 层：测试壳
 // goal/seismic-attributes UI 面：面板意图信号、画布属性叠加生命周期/渲染可辨、
 // dock 全链 offscreen（面板参数 → 服务任务 → 叠加上图）、资产登记闭环。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QApplication>
 #include <QElapsedTimer>
@@ -817,5 +818,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSeismicAttrUi)
+PALEO_QTEST_MAIN( TestSeismicAttrUi )
 #include "tst_seismicattrui.moc"

@@ -1,5 +1,6 @@
 // 层：视图（测试壳位于 tests/，被测对象为视图层参数面板）
 // goal/seismic-inversion — 反演面板：表单值 → 意图信号；busy/进度/结果回填。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest/QtTest>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -108,5 +109,5 @@ void TestInversionPanel::statusHonesty()
     QVERIFY(panel.currentParams().lowCutHz > 0.0);
 }
 
-QTEST_MAIN(TestInversionPanel)
+PALEO_QTEST_MAIN( TestInversionPanel )
 #include "tst_inversion_panel.moc"

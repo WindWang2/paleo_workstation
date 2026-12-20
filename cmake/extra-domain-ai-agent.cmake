@@ -115,7 +115,6 @@ add_paleo_test_batch(tst_ai_ui_batch MODULE ui LIBS paleo_ai paleo_services_host
 # 方向93：工具结果结构化视图（分派/表格/键值对/血缘小图/兜底折叠）。
 add_paleo_test(tst_aitoolresultview LIBS paleo_ai paleo_services_toolresults paleo_store paleo_ui_ai paleo_ui_data paleo_ui_theme paleo_workflow_aichat)
 # 方向62：markdown 转换器（纯逻辑，无 UI）。
-add_paleo_test(tst_aimarkdown LIBS paleo_ai)
 add_paleo_test(tst_pythonenvironmentdialog LIBS paleo_ui_ai)
 
 # 方向61：工具调用闭环（tools 上送→tool_calls 执行→role=tool 回灌→终答）。
@@ -836,7 +835,6 @@ target_sources(paleo_ai_obj PRIVATE
   src/ai/chat/chatsessionindex.cpp)
 # P3b/P3d：原 paleo_workflow 源已迁子库（此处不再 target_sources）
 # P2e：ai UI 源已迁 paleo_ui_ai
-add_paleo_test(tst_h2_sessionarchive LIBS paleo_ai)
 # tst_h2_sessioncombo 已并入 extra-ai-chat.cmake 的 #980 第四十七批 runner。
 
 # ==== merged from cmake/extra-h4-agent-operation-discovery.cmake ====

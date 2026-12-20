@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTextBlock>
 #include <QTextDocument>
@@ -210,5 +211,5 @@ void TestAiMarkdown::injectionInsideTableAndCode() {
   QVERIFY(inlineCode.contains(QStringLiteral("<code>&lt;b&gt;</code>")));
 }
 
-QTEST_MAIN(TestAiMarkdown)
+PALEO_QTEST_MAIN( TestAiMarkdown )
 #include "tst_aimarkdown.moc"

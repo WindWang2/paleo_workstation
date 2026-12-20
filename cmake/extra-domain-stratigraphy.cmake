@@ -484,7 +484,6 @@ add_paleo_test(tst_welllogtext LIBS paleo_io_parse)
 # tst_wellref 已并入 #980 第十二批 tst_domain_batch，保留 ctest 逻辑名不变。
 target_sources(paleo_domain_obj PRIVATE src/domain/welllogfacies.cpp src/domain/wellfaciescontract.cpp src/domain/wellref.cpp
   src/domain/wellfaciesrequest.cpp src/domain/wellfaciesrequest_schema.cpp)
-add_paleo_test(tst_wellfaciesinputplan LIBS paleo_services)
 add_paleo_test(tst_wellfaciesagent LIBS paleo_app)
 target_sources(paleo_ai_obj PRIVATE src/ai/wellfaciesservice.cpp src/ai/wellfaciesservice_frozen.cpp src/ai/wellfacieskeystore.cpp)
 target_include_directories(paleo_ai_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)
@@ -504,9 +503,6 @@ else()
 endif()
 # P3h：ops 源已迁 paleo_workflow_ops
 add_paleo_test(tst_wellfacies LIBS paleo_ai paleo_domain paleo_io_parse paleo_linkage paleo_services_runtime paleo_services_stratigraphy paleo_store paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_ops paleo_io)
-add_paleo_test(tst_wellfaciesconfig LIBS paleo_ai)  # #133 https 强制/loopback 例外/密钥不落 JSON
-add_paleo_test(tst_wellfacies_remote LIBS paleo_ai)  # 预测专项：远端服务 mock-HTTP 合同边界
-add_paleo_test(tst_wellfaciescontract LIBS paleo_ai)
 # 预测专项（安全）：测井相服务缺省地址只允许构建期注入（打包机本地
 # -DPALEO_WELL_FACIES_DEFAULT_URL=...），不入库；API 密钥从不内置。
 set(PALEO_WELL_FACIES_DEFAULT_URL "" CACHE STRING "Optional build-time default well-facies service URL (no credentials)")
@@ -633,7 +629,6 @@ target_sources(paleo_algorithms_obj PRIVATE src/algorithms/inversion/volumestrea
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_timedepth.cpp)
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/paleomainwindow_sections.cpp)
 add_paleo_test(tst_sections_alignment LIBS paleo_ui_seismic)
-add_paleo_test(tst_timedepthalignment LIBS paleo_ui_seismic)
 # C3 第二撮：Theme 经 seismic PUBLIC；canvas 在 paleo_ui_seismic
 add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow)
 

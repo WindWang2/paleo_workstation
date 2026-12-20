@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 
@@ -301,7 +302,7 @@ void TestAiHorizonSuggest::logitScorerRejectedOutsideProbabilityDomain()
   QVERIFY(out.isEmpty());
 }
 
-QTEST_GUILESS_MAIN(TestAiHorizonSuggest)
+PALEO_QTEST_GUILESS_MAIN( TestAiHorizonSuggest )
 #include "tst_ai_horizonsuggest.moc"
 
 // #479：多种子成功路径的行为锚定。参考实现 = 旧 O(n·m) 算法的逐字复刻

@@ -5,6 +5,7 @@
 // goal/seismic-runtime-closure 增补：IL/XL/Time+卷帘取数经 SeismicTaskService
 // 的链路与治理面——服务通道/LRU 命中、顶替取消（cancelled≠failed）、销毁/
 // 切体/任意线迟到结果守卫。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QApplication>
 #include <QClipboard>
@@ -39,9 +40,9 @@
 #include "../src/io/cachebudget.h" // A-W5：预算注册面断言
 #include "../src/ui/seismicsection/seismicsectioncanvas.h"
 #include "../src/ui/seismicsection/seismicsectiondockwidget.h"
-#include "uipolish_capture.h"
-#include "helpers/visualcapture.h"
-#include "perfbudget_relax.h"
+#include "../uipolish_capture.h"
+#include "../helpers/visualcapture.h"
+#include "../perfbudget_relax.h"
 
 using namespace seismic;
 
@@ -1745,5 +1746,5 @@ private:
   }
 };
 
-QTEST_MAIN(TestSeismicSectionUi)
+PALEO_QTEST_MAIN( TestSeismicSectionUi )
 #include "tst_seismic_sectionui.moc"

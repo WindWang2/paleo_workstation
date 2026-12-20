@@ -676,7 +676,6 @@ target_link_libraries(paleo_services INTERFACE paleo_services_capability)
 # ==== merged from cmake/extra-unit-analysis.cmake ====
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/unitraster.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
-add_paleo_test(tst_analysisunitcontext LIBS paleo_services)
 # paleo_ui_link_reason: 依赖 PaleoMainWindow / mappingworkbench / layertreepanel 壳侧粘合
 add_paleo_test(tst_mockseismicunit LIBS paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_services_seismic paleo_services_stratigraphy paleo_store paleo_ui_mapping paleo_ui_seismic paleo_ui_shell paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic paleo_workflow)
 add_paleo_test(tst_seismicclusterpatches LIBS paleo_qgis)
@@ -1047,9 +1046,6 @@ add_paleo_test(tst_workflow_registration LIBS paleo_workflow)
 # tst_geostat_algorithms_batch（cmake/paleo-tests.cmake），ctest 逻辑名不变。
 # tst_singlefactor_cartographicsmooth / tst_singlefactor_structural_unit 已并入 #980 第三批
 # tst_singlefactor_algorithms_batch（cmake/paleo-tests.cmake），保留 ctest 逻辑名不变。
-if(PALEO_HAVE_ORT)
-  add_paleo_test(tst_ai_horizonsuggest LIBS paleo_ai)
-endif()
 
 # B 线：增量更新通道与状态保留测试套件
 # tst_dataops_incremental 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。

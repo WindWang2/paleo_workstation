@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QCryptographicHash>
@@ -10,7 +11,7 @@
 #include "domain/wellcompositemodel.h"
 #include "domain/welllogfacies.h"
 #include "io/areamodel.h"
-#include "seismichorizonfixture.h"
+#include "../seismichorizonfixture.h"
 #include <paleo_data/service.h>
 #include <cmath>
 using namespace paleo::strat;
@@ -140,5 +141,5 @@ private slots:
   window.amplitudes={1};QVERIFY(!readSeismicAnalysisWindow(f.project,f.unit(),f.source,window,&error,[]{return true;}));QVERIFY(window.amplitudes.empty());
  }
 };
-QTEST_GUILESS_MAIN(AnalysisUnitContextTest)
+PALEO_QTEST_GUILESS_MAIN( AnalysisUnitContextTest )
 #include "tst_analysisunitcontext.moc"

@@ -2,6 +2,7 @@
 // 补 tst_wellfacies 未覆盖的边：模型清单 schema 过滤、202 无任务 ID、轮询换
 // 任务、结果模型不一致、未知状态、错误/进度回显密钥脱敏、重定向不跟随、
 // 取消后迟到响应被忽略、取消停止轮询、无密钥不发请求。
+#include "../support/paleo_qtest_batch.h"
 #include "ai/wellfaciesservice.h"
 #include "domain/welllogfacies.h"
 #include "domain/wellfaciesrequest.h"
@@ -450,5 +451,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestWellFaciesRemote)
+PALEO_QTEST_GUILESS_MAIN( TestWellFaciesRemote )
 #include "tst_wellfacies_remote.moc"

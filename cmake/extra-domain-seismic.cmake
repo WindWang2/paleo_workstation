@@ -296,7 +296,6 @@ target_link_libraries(paleo_services INTERFACE paleo_services_seismic)
 # io 层回归（真实 GDAL，无mock）。服务层缓存对协议回归在既有的
 # tst_seismicattrscan（paleo-tests.cmake）内扩展。
 
-add_paleo_test(tst_p2_seismic_cache LIBS paleo_io)
 
 # ==== merged from cmake/extra-seismic.cmake ====
 # wave/seismic-engine-deep — 地震引擎深化的新测试挂载点
@@ -360,7 +359,6 @@ target_compile_definitions(tst_seismic_baseline PRIVATE
 # P5 Phase 2 剖面 2D：三模/阈值极性/AGC/曲线/双刻度/纹理缓存/LOD 预算/
 # 8 档色标/导出/卷帘/道头卡/书签/复制/原因态
 # C3 第二撮：Theme 经 paleo_ui_seismic → paleo_ui_theme PUBLIC；剖面 UI 均在子库
-add_paleo_test(tst_seismic_sectionui LIBS paleo_ui_seismic)
 
 # C2a：上列 seismic3d 源已迁入 paleo_ui_seismic（cmake/extra-ui-seismic.cmake）。
 
@@ -386,7 +384,6 @@ target_compile_definitions(tst_seismic_highdpi PRIVATE
 add_paleo_test(tst_seismic_interpret LIBS paleo_ui_seismic)
 
 # P5 Phase 5 井震：合成记录/任意线缓存/井轨迹/多井开关/任意线提取
-add_paleo_test(tst_seismic_welltie LIBS paleo_ui_seismic)
 
 # P5 Phase 6 性能与可靠性：时延/帧率预算入基线、错误分类、内存评估、
 # 并发闸 ≤4、取消无悬挂、自动保存点
@@ -403,7 +400,6 @@ target_compile_definitions(tst_seismic_budgets PRIVATE
 # #980 第四十三批 runner；核函数数值面在 tst_seismicattr。
 
 # goal/seismic-attributes — 属性面板 UI 面（C3：直接链 paleo_ui_seismic）
-add_paleo_test(tst_seismicattrui LIBS paleo_ui_seismic)
 
 # goal/seismic-attributes — 性能面：合成体比率门（属性 ≤6× 切片提取基线，
 # 机器无关）+ PALEO_REAL_PROJECT_AREA 门控真机实测（BASELINE 行誊档案）
@@ -469,7 +465,6 @@ set_tests_properties(tst_inversion_workflow PROPERTIES RUN_SERIAL TRUE)
 # C2a：inversionpanel → paleo_ui_seismic
 
 # 面板是薄表单（信号/回填/诚实文案），offscreen 可测。
-add_paleo_test(tst_inversion_panel LIBS paleo_ui_seismic)
 
 # 性能门：263k 级合成体全量反演墙钟 + 道并行加速比（RUN_SERIAL 防抖动）。
 add_paleo_test(tst_inversion_perf LIBS paleo_workflow)

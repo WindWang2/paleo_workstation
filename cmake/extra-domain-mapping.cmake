@@ -760,7 +760,7 @@ add_paleo_test(tst_geostat_realarea LIBS paleo_algorithms paleo_io) # skips unle
 # 等价性功能断言在 tst_algorithms（preparedHullMatchesUnpreparedContains /
 # constraintIdwHullClipPreparedIdentical）；这里只放墙钟对比，打 perf 标签
 #（见 cmake/paleo-test-labels.cmake 的 _paleo_perf_tests）。
-add_paleo_test(tst_idw_hullclip_perf LIBS paleo_algorithms paleo_algorithms_qgs paleo_ui_deps)
+add_paleo_test(tst_idw_hullclip_perf LIBS paleo_algorithms paleo_algorithms_qgs paleo_qgis_core_deps Qt6::Widgets)
 
 # ==== merged from cmake/extra-mapping.cmake ====
 # cmake/extra-mapping.cmake — wave/mapping-editing 新增源文件/测试挂载点

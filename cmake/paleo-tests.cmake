@@ -112,7 +112,7 @@ add_paleo_test_batch(tst_domain_sbm_batch
 # tst_fspath 原独立 target 的夹具宏随逻辑测试迁入 runner；对其他 batch 源无行为影响。
 target_compile_definitions(tst_domain_sbm_batch PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
-add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
+add_paleo_test(tst_jobrunner LIBS paleo_services paleo_qgis_core_deps Qt6::Widgets)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
 # tst_algorithm_contract 已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
 # #980 第十五批：4 个 depth/seisattr/dsp/contour 纯数值核 QTest 共享一个 runner；
@@ -221,8 +221,8 @@ add_paleo_test(tst_capability_recovery_native LIBS paleo_workflow paleo_services
 add_paleo_test(tst_capability_seismic_input LIBS paleo_workflow paleo_algorithms Qt6::Sql)
 add_paleo_test(tst_capability_round2 LIBS paleo_workflow)
 add_paleo_test(tst_linkage LIBS paleo_linkage)
-add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
-add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
+add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets)
+add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets) # 转面覆盖范围及共享弧回归
 # tst_faciessliver（A11 新旧实现对拍）已并入上方 #980 第四十六批 runner。
 # tst_seismicattrscan 已并入 extra-domain-seismic.cmake 的 #980 第四十三批 runner。
 # #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
@@ -781,8 +781,8 @@ paleo_test_link_sandbox(tst_mkprojectfixture)
 paleo_test_sandbox(tst_mkprojectfixture)
 set_tests_properties(tst_mkprojectfixture PROPERTIES LABELS services RUN_SERIAL TRUE)
 add_dependencies(tst_mkprojectfixture paleo_mkproject)
-add_paleo_test(tst_algorithm_harness LIBS paleo_algorithms paleo_ui_deps)  # AlgorithmTestBase harness + ≥3 算法用例
-add_paleo_test(tst_algorithm_rasterout_crs LIBS paleo_algorithms paleo_ui_deps)  # QgsApplication 需 QtWidgets（同 tst_algorithm_harness）；BIZ-11（方向58）：无 CRS 输入经共享写口带规范 CRS
+add_paleo_test(tst_algorithm_harness LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets)  # AlgorithmTestBase harness + ≥3 算法用例
+add_paleo_test(tst_algorithm_rasterout_crs LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets)  # QgsApplication 需 QtWidgets（同 tst_algorithm_harness）；BIZ-11（方向58）：无 CRS 输入经共享写口带规范 CRS
 add_paleo_test(tst_perfbudget LIBS paleo_services paleo_qgis)
 # 墙钟预算门禁在 CI 并行负载下必抖（实测 525ms>500ms，预热救不了 CPU
 # 争抢）——计时测试串行跑，对齐 tst_correlation_full 先例。

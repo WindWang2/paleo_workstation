@@ -14,7 +14,6 @@
 class FaultSetStore;
 class SelectionContext;
 class DataCatalog;
-class QgsVectorLayer;
 
 namespace paleo::fault {
 
@@ -130,8 +129,8 @@ public:
     // ---- 层位图切割镜像层 ----
     // 幂等创建内存 Polygon 图层并加入 QgsProject（组：断层解释）；
     // crsAuthId 如 "EPSG:32650"。模型变更时自动整刷要素。
-    QgsVectorLayer *ensureMapLayer(const QString &crsAuthId);
-    QgsVectorLayer *mapLayer() const;
+    QObject *ensureMapLayer(const QString &crsAuthId);
+    QObject *mapLayer() const;
 
     // 重置控制器状态（工程关闭/清理会话）：清空内存模型、撤销栈、关联上下文与图层指针
     void reset();
@@ -163,7 +162,7 @@ private:
     QStringList m_selectedFaultIds;
     QString m_lastError;
     FaultSet m_set;
-    QPointer<QgsVectorLayer> m_mapLayer; // 权属 QgsProject；QPointer 防工程清理后悬空
+    QPointer<QObject> m_mapLayer; // 权属 QgsProject；QPointer 防工程清理后悬空
 };
 
 } // namespace paleo::fault

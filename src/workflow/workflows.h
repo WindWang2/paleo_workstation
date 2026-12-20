@@ -387,7 +387,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT ConstraintWorkflow : public QObject
                                 const QVariantMap &requestedParams, QString *error, bool synchronous);
     bool prepareFactorInputs(const QString &horizon, const QString &factorId,
                              QVariantMap &params, QString *error);
-    QPointer<QgsVectorLayer> m_wellFactorAttributeLayer;
+    QPointer<QObject> m_wellFactorAttributeLayer;
     void watchWellFactorAttributes();
     QVariantMap m_preparedWellFactors;
     QVariantList m_wellFactorRows;

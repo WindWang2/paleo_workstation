@@ -19,20 +19,15 @@
 #include "services/projectdata.h"
 #include "domain/singlefactordef.h"
 #include "derivedassets.h"
-#include "qgis/wellattributestore.h"
+#include "qgis/constraintdataops.h"
 #include "qgis/factorwellcoordinates.h"
+#include "qgis/wellattributestore.h"
+#include "qgis/workflowlayerops.h"
 #include <QSet>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QThread>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfield.h>
-#include <qgsgeometry.h>
-#include <qgsvectordataprovider.h>
-#include <qgsvectorfilewriter.h>
-#include <qgsvectorlayer.h>
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -43,7 +38,7 @@ const QString sandThickness = QStringLiteral("log_sand_thickness_md");
 struct Input {
   QString id, name;
   QVariantMap attributes, provenance;
-  QgsGeometry geometry;
+  FactorWellPoint point;
   QString thicknessReason, sandReason, sandSource;
   bool maintainedThickness = false, maintainedSand = false;
 };
@@ -51,7 +46,8 @@ struct Source {
   QVector<Input> rows;
   QStringList paths;
   QStringList guardedPaths;
-  QgsCoordinateReferenceSystem crs;
+  QString crsWkt;
+  QString crsAuthId;
   bool hasMapSource = false;
   QString horizon;
 };
@@ -106,40 +102,37 @@ Source sourceFor(ConstraintWorkflow *wf, const QString &horizon, const QVariantM
                  const std::function<bool()> &cancelled = {}, bool captureOnly = false) {
   Source out = captured ? *captured : Source{};
   out.horizon = horizon;
-  if (!captured)
-    out.crs = QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
+  if (!captured) {
+    out.crsWkt = DataCatalog::localGridCrsWkt();
+    out.crsAuthId = paleo::qgis::crsAuthIdFromWkt(out.crsWkt);
+  }
   auto *layers = wf->layerService();
   const QString pointsId = params.value(QStringLiteral("pointsLayerId"),
       paleo::constraint_detail::wellsLayerIdFor(layers, horizon)).toString();
   if (!captured && !pointsId.isEmpty() && layers) {
     out.hasMapSource = true;
-    auto *layer = qobject_cast<QgsVectorLayer *>(layers->instantiate(pointsId, error));
-    if (!layer)
-      return out;
-    if (layer->geometryType() != Qgis::GeometryType::Point)
-    {
-      // 实例化成功但几何类型不符：不写 error 会让采集阶段判成功，最终只报
-      // 「0 口井可参与插值」而不点名真正原因（#189）。
-      if (error)
+    QString sourceUri;
+    QVector<paleo::qgis::RawWellPointFeature> rawRows;
+    bool notPoint = false;
+    if (!paleo::qgis::readWellPointLayer(layers, pointsId, &out.crsWkt, &out.crsAuthId,
+                                          &sourceUri, &rawRows, &notPoint, error)) {
+      if (notPoint && error)
         *error = ConstraintWorkflow::tr("井点图层 %1 不是点几何图层").arg(pointsId);
       return out;
     }
-    out.crs = layer->crs();
-    out.paths << layer->source().section(QLatin1Char('|'), 0, 0);
+    out.paths << sourceUri.section(QLatin1Char('|'), 0, 0);
     const auto layerVersions = DerivedAssetRegistrar(wf->catalog(), wf->projectDir()).parentVersionIdsFor(out.paths);
-    QgsFeature f; auto it = layer->getFeatures();
     QSet<QString> seenIds;
-    while (it.nextFeature(f)) {
+    for (const auto &f : rawRows) {
       Input row;
-      row.geometry = f.geometry();
-      row.provenance = {{"source_layer_id", pointsId}, {"source_uri", layer->source()},
-                        {"source_record_id", QString::number(f.id())},
+      row.point = {f.hasPoint, f.x, f.y};
+      row.provenance = {{"source_layer_id", pointsId}, {"source_uri", sourceUri},
+                        {"source_record_id", QString::number(f.fid)},
                         {"source_record_scope", "provider_fid_with_source_version"},
                         {"source_version_ids", layerVersions}};
-      if (layer->fields().indexOf("paleo_feature_uid") >= 0)
-        row.provenance.insert("source_feature_uid", f.attribute("paleo_feature_uid"));
-      for (int i = 0; i < layer->fields().size(); ++i)
-        row.attributes.insert(layer->fields().at(i).name(), f.attribute(i));
+      if (!f.paleoFeatureUid.isEmpty())
+        row.provenance.insert("source_feature_uid", f.paleoFeatureUid);
+      row.attributes = f.attributes;
       for (const QString &key : {QStringLiteral("well_id"), QStringLiteral("id"), QStringLiteral("well_name"), QStringLiteral("name"), QStringLiteral("井名")}) {
         if (row.id.isEmpty()) row.id = row.attributes.value(key).toString();
       }
@@ -191,9 +184,9 @@ Source sourceFor(ConstraintWorkflow *wf, const QString &horizon, const QVariantM
   paleo::data::StratigraphicScheme scheme;
   if (unitSel.isValid() && !paleo::strat::loadProjectSchemeFromDir(wf->projectDir(), unitSel.schemeId,
       unitSel.revision, scheme, nullptr, error)) return {};
-  const auto mapCrs=out.crs;FactorWellCoordinates nativeCoordinates;
-  if(unitSel.isValid()&&!readFactorWellCoordinates(wf->catalog(),wf->projectDir(),nativeCoordinates,error))return {};
-  if(unitSel.isValid())out.crs=nativeCoordinates.crs;
+  const QString mapCrsWkt = out.crsWkt; FactorWellCoordinates nativeCoordinates;
+  if (unitSel.isValid() && !readFactorWellCoordinates(wf->catalog(), wf->projectDir(), nativeCoordinates, error)) return {};
+  if (unitSel.isValid()) { out.crsWkt = nativeCoordinates.crsWkt; out.crsAuthId = nativeCoordinates.crsAuthId; }
   QString effectiveTopName = horizon;
   QString effectiveBaseName = baseName;
   if (unitSel.isValid() && !unitSel.topBoundary.isEmpty())
@@ -259,7 +252,7 @@ Source sourceFor(ConstraintWorkflow *wf, const QString &horizon, const QVariantM
           (well.coordinateStatus == QLatin1String("ok") ||
            well.coordinateStatus == QLatin1String("untransformed")) &&
           std::isfinite(well.surfaceX) && std::isfinite(well.surfaceY))
-        row.geometry = QgsGeometry::fromPointXY(QgsPointXY(well.surfaceX, well.surfaceY));
+        row.point = {true, well.surfaceX, well.surfaceY};
       out.rows << row;
       index = out.rows.size() - 1;
     }
@@ -402,9 +395,9 @@ Source sourceFor(ConstraintWorkflow *wf, const QString &horizon, const QVariantM
     for (const auto &declaration : layers->declared())
       if (declaration.layerId == WellAttributeStore::factorLayerId()) out.paths << declaration.source.section('|', 0, 0);
   if(unitSel.isValid())for(auto &row:out.rows){
-    row.geometry=nativeCoordinates.resolve(row.id,row.geometry,mapCrs);
+    row.point = nativeCoordinates.resolvePoint(row.id, row.point, mapCrsWkt);
     row.provenance.insert("coordinate_source",nativeCoordinates.native.contains(row.id)?"dataservice_well_info":"projected_map_point");
-    row.provenance.insert("coordinate_crs",out.crs.authid());
+    row.provenance.insert("coordinate_crs", out.crsAuthId);
   }
   out.paths.removeDuplicates();
   return out;
@@ -477,12 +470,7 @@ bool computeExtraction(const Source &source, const QVariantMap &params, FactorEx
         (request.numeratorField.isEmpty() || request.denominatorField.isEmpty()))))
     return failure(ConstraintWorkflow::tr("请选择因子提取字段"));
   const QString autoFactorId = params.value(QStringLiteral("factorId")).toString();
-  QgsVectorLayer samples(QStringLiteral("Point"), QStringLiteral("well_factors"), QStringLiteral("memory"));
-  samples.setCrs(source.crs);
-  samples.dataProvider()->addAttributes({QgsField(QStringLiteral("well_id"), QMetaType::Type::QString),
-      QgsField(QStringLiteral("well_name"), QMetaType::Type::QString), QgsField(QStringLiteral("factor_value"), QMetaType::Type::Double)});
-  samples.updateFields();
-  QgsFeatureList features;
+  QVector<paleo::qgis::WellFactorSampleRow> sampleRows;
   for (const Input &r : source.rows) {
     if (cancelled && cancelled())
       return failure(ConstraintWorkflow::tr("提取已取消"));
@@ -583,13 +571,7 @@ bool computeExtraction(const Source &source, const QVariantMap &params, FactorEx
         reason = ConstraintWorkflow::tr("分母为零");
     } else if (!value)
       reason = fieldReason(r, request.valueField);
-    QgsGeometry pointGeometry = r.geometry;
-    bool located = !r.geometry.isNull() && !r.geometry.isEmpty();
-    if (located) {
-      const QgsPointXY point = r.geometry.isMultipart() ? r.geometry.asMultiPoint().value(0) : r.geometry.asPoint();
-      located = std::isfinite(point.x()) && std::isfinite(point.y());
-      pointGeometry = QgsGeometry::fromPointXY(point);
-    }
+    bool located = r.point.valid && std::isfinite(r.point.x) && std::isfinite(r.point.y);
     const QString coordinateStatus = r.attributes.value(QStringLiteral("coordinate_status")).toString();
     located = located && coordinateStatus != QLatin1String("invalid") && coordinateStatus != QLatin1String("missing");
     const bool calculated=value&&reason.isEmpty();
@@ -622,21 +604,17 @@ bool computeExtraction(const Source &source, const QVariantMap &params, FactorEx
     row.insert("reason", reason); row.insert("source", valueSource); row.insert("contributing", contributing);
     row.insert("participating", contributing);
     row.insert("calculated",calculated);
-    if (located) { const auto point = pointGeometry.asPoint(); row.insert("x", point.x()); row.insert("y", point.y()); }
+    if (located) { row.insert("x", r.point.x); row.insert("y", r.point.y); }
     if (!row.contains("entity_id")) row.insert("identity_scope", "source_well_identifier");
     if (value) row.insert(QStringLiteral("value"), *value);
     result.rows << row;
-    if (contributing) {
-      QgsFeature f(samples.fields()); f.setGeometry(pointGeometry);
-      QgsAttributes attributes(3); attributes[0] = r.id; attributes[1] = r.name; attributes[2] = *value;
-      f.setAttributes(attributes); features << f;
-    }
+    if (contributing) sampleRows.append({r.id, r.name, *value, r.point.x, r.point.y});
   }
   {
     bool known = false;
     const auto profile = SingleFactorRegistry::geologicalProfile(autoFactorId, &known, params.value("factorSource").toString());
     const int total = source.rows.size();
-    const int okCount = features.size();
+    const int okCount = sampleRows.size();
     const int missing = total - okCount;
     if (known && !profile.ruleSentence.isEmpty())
     {
@@ -660,16 +638,9 @@ bool computeExtraction(const Source &source, const QVariantMap &params, FactorEx
               .arg(missing);
     }
   }
-  if (features.isEmpty())
+  if (sampleRows.isEmpty())
     return failure(result.message);
-  samples.dataProvider()->addFeatures(features); samples.updateExtents();
-  QgsVectorFileWriter::SaveVectorOptions options;
-  options.driverName = QStringLiteral("GPKG");
-  options.layerName = QStringLiteral("samples");
-  // Worker owns both source and destination; no live QgsProject transform context.
-  if (QgsVectorFileWriter::writeAsVectorFormatV3(&samples, result.path,
-                                                 QgsCoordinateTransformContext(), options,
-                                                 error) != QgsVectorFileWriter::NoError)
+  if (!paleo::qgis::writeWellFactorSamplesGpkg(result.path, source.crsWkt, sampleRows, error))
     return false;
   result.sourcePaths = source.paths;
   result.fingerprint = DerivedFileFingerprint::read(result.path, cancelled, error);
@@ -733,7 +704,7 @@ bool savedFactorInputsCurrent(const DataCatalog *catalog, QgisLayerService *laye
 QString ConstraintWorkflow::preparedWellFactorVersion(const QString &horizon,
                                                       const QString &factorId,
                                                       const QVariantMap &params) const {
-  if (m_wellFactorAttributeLayer && m_wellFactorAttributeLayer->isModified()) return {};
+  if (paleo::qgis::isVectorLayerModified(m_wellFactorAttributeLayer)) return {};
   if (!catalog() || !layerService() || m_preparedWellFactors.value("horizon") != horizon ||
       m_preparedWellFactors.value("factor_id") != factorId ||
       m_preparedWellFactors.value("params").toMap() != extractionParams(params))
@@ -876,7 +847,7 @@ bool ConstraintWorkflow::extractWellFactorsImpl(const QString &horizon, const QS
       *error = tr("未知单因素 id：%1").arg(factorId);
     return false;
   }
-  if (m_wellFactorAttributeLayer && m_wellFactorAttributeLayer->isModified()) {
+  if (paleo::qgis::isVectorLayerModified(m_wellFactorAttributeLayer)) {
     if (error) *error = tr("请先保存或撤销井点属性修改，再提取数据");
     return false;
   }
@@ -1092,11 +1063,11 @@ bool ConstraintWorkflow::extractWellFactors(const QString &horizon, const QStrin
 }
 
 void ConstraintWorkflow::watchWellFactorAttributes() {
-  auto *layer = WellAttributeStore::open(catalog(), projectDir(), layerService(), true, false);
+  QObject *layer = paleo::qgis::openWellAttributeLayer(catalog(), projectDir(), layerService(), true, false);
   if (!layer || layer == m_wellFactorAttributeLayer) return;
   if (m_wellFactorAttributeLayer) disconnect(m_wellFactorAttributeLayer, nullptr, this, nullptr);
   m_wellFactorAttributeLayer = layer;
-  connect(layer, &QgsVectorLayer::afterCommitChanges, this, [this] {
+  paleo::qgis::observeVectorLayerEdits(layer, this, {}, [this] {
     m_preparedWellFactors.clear();
     m_wellFactorRows.clear();
     m_wellFactorMessage.clear();
@@ -1227,7 +1198,7 @@ bool ConstraintWorkflow::prepareFactorInputs(const QString &horizon, const QStri
   if (!method.isEmpty() && method != QLatin1String("sgs") && !paleo::singlefactor::surfaceMethodPack(method)) {
     paleo::workflow_detail::setError(error, tr("未知单因素方法：%1").arg(method)); return false;
   }
-  if (m_wellFactorAttributeLayer && m_wellFactorAttributeLayer->isModified()) {
+  if (paleo::qgis::isVectorLayerModified(m_wellFactorAttributeLayer)) {
     paleo::workflow_detail::setError(error, tr("井点属性有未保存修改，请先保存或重新提取"));
     return false;
   }

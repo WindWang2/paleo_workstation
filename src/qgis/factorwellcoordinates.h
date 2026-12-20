@@ -1,17 +1,25 @@
 // 层：QGIS 封装
 #pragma once
+#include "domain/paleoexport.h"
 #include <QHash>
 #include <QString>
-#include <qgscoordinatereferencesystem.h>
-#include <qgsgeometry.h>
 class DataCatalog;
+struct FactorWellPoint {
+  bool valid = false;
+  double x = 0.0;
+  double y = 0.0;
+};
 // Native well identity takes precedence over historical map coordinates. A bound
 // well without coordinates remains unlocated; map-only points require a real CRS operation.
-struct FactorWellCoordinates {
-  QgsCoordinateReferenceSystem crs;
-  QHash<QString,QgsGeometry> native;
-  QgsGeometry resolve(const QString &id,const QgsGeometry &geometry,
-                      const QgsCoordinateReferenceSystem &source) const;
+struct PALEO_DATA_GIS_EXPORT FactorWellCoordinates {
+  QString crsWkt;
+  QString crsAuthId;
+  QHash<QString, FactorWellPoint> native;
+  FactorWellPoint resolvePoint(const QString &id,
+                               const FactorWellPoint &point,
+                               const QString &sourceCrsWkt) const;
 };
-bool readFactorWellCoordinates(const DataCatalog *catalog,const QString &project,
-                              FactorWellCoordinates &result,QString *error);
+PALEO_DATA_GIS_EXPORT bool readFactorWellCoordinates(const DataCatalog *catalog,
+                                                     const QString &project,
+                                                     FactorWellCoordinates &result,
+                                                     QString *error);

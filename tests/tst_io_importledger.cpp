@@ -16,7 +16,7 @@
 #include "metadata/paleoprojectstore.h"
 #include "services/projectdata.h"
 #include "workflow/folderimport.h"
-#include "workflow/importledger.h"
+#include "catalog/importledger.h"
 #include "workflow/sectionworkbench.h"
 
 namespace

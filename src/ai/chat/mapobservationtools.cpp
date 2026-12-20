@@ -1,7 +1,7 @@
 // 层：功能
 #include "mapobservationtools.h"
 #include "domaintools.h"
-#include "services/mapobservationcontract.h"
+#include "domain/mapobservationcontract.h"
 
 #include <QJsonArray>
 #include <QSet>

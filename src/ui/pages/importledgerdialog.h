@@ -14,7 +14,7 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
-#include "../../workflow/importledger.h" // LedgerBatch（数据面；加载由壳完成）
+#include "../../catalog/importledger.h" // LedgerBatch（数据面；加载由壳完成）
 #include "ui/common/screenfit.h" // R7 #887：默认尺寸按所在屏收紧
 #include "../notifications/paleonotify.h"
 
@@ -24,7 +24,7 @@ namespace paleo::dataops
 // ui/pages/dataops/importledgerdialog — 导入台账查看器（方向 30：批次台账
 // 可查）。纯渲染：批次列表左（时间/目录/四计数）、行明细右（路径/类型/实体/
 // 结局/原因）；「复制明细」把当前批次的行级报告拷进剪贴板。台账数据由壳从
-// workflow/importledger 读好灌入——本对话框不碰文件。
+// catalog/importledger 读好灌入——本对话框不碰文件。
 class PALEO_DOMAIN_UI_WORKSPACE_EXPORT ImportLedgerDialog : public QDialog
 {
   Q_OBJECT

@@ -12,7 +12,7 @@ class PaleoTaskService;
 
 // qgis/agentmapobservationadapter.h — J2：受管地图只读观测与空间证据适配器。
 //
-// 本头保持纯 Qt + services/mapobservationcontract.h 公共接口（无 qgs*.h、无 Qgs*
+// 本头保持纯 Qt + domain/mapobservationcontract.h 公共接口（无 qgs*.h、无 Qgs*
 // 符号，隔离 qgis_spread/layering 传递污染）；具体 QGIS/OGR/GDAL 实现通过
 // PIMPL 收口在 agentmapobservationadapter.cpp / _vector.cpp / _raster.cpp：
 //   · 仅观测 LayerManifest 声明且已在宿主物化、非编辑/无未保存修改的本地矢量/栅格；

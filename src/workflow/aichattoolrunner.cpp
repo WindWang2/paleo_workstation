@@ -32,7 +32,7 @@
 #include "../ai/chat/domaintools.h"
 #include "../ai/chat/toolselectiontools.h"
 #include "../ai/chat/mapdisplaytools.h"
-#include "../services/mapobservationcontract.h"
+#include "../domain/mapobservationcontract.h"
 #include "agentmapobservation.h"
 #include "agentwelldisplay.h"
 #include "agentseismic3ddisplay.h" // M5

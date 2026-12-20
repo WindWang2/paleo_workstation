@@ -4,7 +4,7 @@
 #include "capabilityhost.h"
 #include "../ai/chat/mapobservationtools.h"
 #include "services/hostcallcontext.h"
-#include "services/mapobservationcontract.h"
+#include "domain/mapobservationcontract.h"
 
 #include <QPointer>
 

@@ -308,7 +308,6 @@ target_sources(paleo_workflow_project_obj PRIVATE
   src/workflow/documentsession.h
   src/workflow/documentsession_internal.h
   src/workflow/folderimport.h
-  src/workflow/importledger.h
   src/workflow/projectlayerrefresh.h
   src/workflow/projectopen.h
   src/workflow/projectsetup.h
@@ -571,7 +570,6 @@ target_sources(paleo_services_runtime_obj PRIVATE
   src/services/fspathutils.h
   src/services/dataopsstores.h
   src/services/jsonsidecar.h
-  src/services/mapobservationcontract.h
   src/services/parallelfor.h
   src/services/singlefactordef.h
   src/services/workerexceptionsink.h

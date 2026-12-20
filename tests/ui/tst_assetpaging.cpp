@@ -32,7 +32,7 @@
 #include "../../src/workflow/storagegovernancecontroller.h"
 #include "../../src/ui/dialogs/storagegovernancedialog.h"
 #include "../../src/ui/paleotheme.h"
-#include "../../src/workflow/importledger.h"
+#include "../../src/catalog/importledger.h"
 
 #ifdef Q_OS_LINUX
 namespace {

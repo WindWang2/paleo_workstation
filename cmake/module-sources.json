@@ -931,6 +931,8 @@
         "src/qgis/draftautosave.cpp",
         "src/qgis/evidencemapadapter.cpp",
         "src/qgis/facieshierarchyrenderer.cpp",
+        "src/qgis/facieslayerops.cpp",
+        "src/qgis/facieslayerops.h",
         "src/qgis/faciesmaplegend.cpp",
         "src/qgis/faciespartitionstate.cpp",
         "src/qgis/faciespartitionstate.h",

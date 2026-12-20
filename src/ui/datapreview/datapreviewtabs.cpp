@@ -709,7 +709,8 @@ void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
   m_buildingContent = true;
   QWidget *content = attachOnlineBasemap(buildContent(assetId, page));
   m_buildingContent = false;
-  loading->setVisible(false); // 保留在树里，便于测试/诊断读取中态
+  pageLay->removeWidget(loading);
+  delete loading;
   pageLay->addWidget(content ? content : stateLabel(tr("无法生成预览"), page, true), 1);
   updateTabTitle(assetId);
   drainDeferredRebuilds();
@@ -745,7 +746,8 @@ void DataPreviewTabs::openAsset(const QString &assetId)
   m_buildingContent = true;
   QWidget *content = attachOnlineBasemap(buildContent(assetId, page));
   m_buildingContent = false;
-  loading->setVisible(false); // 读取完成；隐藏但保留节点便于测试断言该状态
+  pageLay->removeWidget(loading);
+  delete loading;
   pageLay->addWidget(content ? content : stateLabel(tr("无法生成预览"), page, true), 1);
   updateTabTitle(assetId);
   focusWellIfNeeded(assetId, page);

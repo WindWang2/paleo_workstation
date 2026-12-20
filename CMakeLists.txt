@@ -57,7 +57,6 @@ include("${CMAKE_SOURCE_DIR}/cmake/paleo-tests.cmake")
 set(_paleo_extra_manifest
   "${CMAKE_SOURCE_DIR}/cmake/extra-data-service.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-agent-python.cmake"
-  "${CMAKE_SOURCE_DIR}/cmake/extra-python-scripting.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-pi-agent.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-mamcl.cmake"
   "${CMAKE_SOURCE_DIR}/cmake/extra-domain-core.cmake"

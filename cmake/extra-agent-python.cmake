@@ -57,9 +57,6 @@ target_sources(paleo_services_pythonruntime_obj PRIVATE
   src/services/scriptrunner.h
 )
 
-# P4c：巨库吸干
-target_sources(paleo_services_pythonruntime_obj PRIVATE
-)
 target_sources(paleo_services_pythonruntime_obj PRIVATE
   src/services/pythonnumerictable.h
   src/services/pythonsandbox.h
@@ -69,6 +66,8 @@ target_include_directories(paleo_services_pythonruntime_obj PUBLIC "${CMAKE_SOUR
 target_link_libraries(paleo_services_pythonruntime_obj PUBLIC paleo_domain Paleo::paleo_data_service Qt6::Core)
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonruntime.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
   PALEO_AGENT_PYTHON_SOURCE_LOCK_SHA="${_paleo_python_lock_sha}")
+# pythoncapabilityspec.cpp 归属 extra-domain-core.cmake（晚于本文件加载），
+# 但 summary.py 摘要在本文件顶部统一计算，保留在此注入避免重复读取。
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythoncapabilityspec.cpp" APPEND PROPERTY COMPILE_DEFINITIONS
   PALEO_AGENT_PYTHON_SUMMARY_SHA="${_paleo_python_summary_sha}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -78,9 +77,6 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/well_quality.py"
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/attribute_correlation.py")
 target_link_libraries(paleo_services INTERFACE paleo_services_pythonruntime)
-# P3g：python workflow 源已迁 paleo_workflow_python
-# P3g：python workflow 源已迁 paleo_workflow_python
-# P3g：python workflow 源已迁 paleo_workflow_python
 # #980 第四十二批：2 个 Python delivery/sandbox-readiness services QTest
 # 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，
 # 只是不再重复链接 2 份 paleo_services_pythonruntime 静态闭包。合并资格：测试
@@ -159,4 +155,25 @@ if(PALEO_PYTHON3)
   set_tests_properties(agent_python_supply agent_python_supply_selftest agent_python_delivery agent_python_delivery_selftest PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
     ENVIRONMENT "PYTHONUTF8=1;PYTHONDONTWRITEBYTECODE=1")
+endif()
+
+# ==== absorbed from cmake/extra-python-scripting.cmake ====
+# Python 脚本面（方向68：脚本运行服务 / JSON 行协议 / REPL 会话桥 / 控制台面板 / 结果落地通道）。
+# 契约与示例：tools/reference/scripts/README.md。
+target_sources(paleo_ui_shell_obj PRIVATE
+  src/ui/paleomainwindow_attach_python.cpp)
+
+add_paleo_test(tst_scriptrunner LIBS paleo_services)
+target_compile_definitions(tst_scriptrunner PRIVATE
+  SCRIPT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/scripts")
+add_paleo_test(tst_pythonconsole LIBS paleo_services_pythonruntime paleo_ui_ai paleo_ui_theme paleo_workflow_python paleo_workflow paleo_services)
+target_compile_definitions(tst_pythonconsole PRIVATE
+  SCRIPT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/tests/fixtures/scripts")
+# 方向81：configure 钉了 PALEO_TEST_PYTHON → 两个进程级测试断言 ctest 注入的
+# PALEO_PYTHON 就是它且 findBasePython() 选中它（不静默退回 PATH / QSKIP）。
+# tst_pythonrepl 已合入 paleo-tests.cmake 的 tst_svcperf_grp_batch（#980）。
+if(PALEO_TEST_PYTHON_NORM)
+  foreach(_t tst_scriptrunner tst_svcperf_grp_batch)
+    target_compile_definitions(${_t} PRIVATE PALEO_TEST_PYTHON="${PALEO_TEST_PYTHON_NORM}")
+  endforeach()
 endif()

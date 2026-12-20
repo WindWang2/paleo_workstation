@@ -220,14 +220,14 @@ private slots:
 
     const auto spRefl = readF32File( dir1.filePath( QStringLiteral( "REFLECTIVITY.f32" ) ) );
     const auto spRel = readF32File( dir1.filePath( QStringLiteral( "RELATIVE.f32" ) ) );
-    // Independent seed-1.0 recursion oracle check
+    // Independent seed-1.0 recursion oracle check（契约 Z(i+1)=Z(i)(1+r)/(1-r)：
+    // 先写当前样再施加跳变——#1376 前 oracle 错按实现固化，已纠正）
     double z = 1.0;
     for( int i = 0; i < n; ++i )
     {
       const double rk = std::clamp( double( spRefl[size_t( i )] ), -0.45, 0.45 );
-      if( i > 0 )
-        z = z * ( 1.0 + rk ) / ( 1.0 - rk );
       QVERIFY( std::fabs( double( spRel[size_t( i )] ) - z ) < 1e-4 );
+      z = z * ( 1.0 + rk ) / ( 1.0 - rk );
     }
     // Positive spike at 50 increases seed-1 ratio above 1.0; negative spike at 130 drops it back near 1.0
     QVERIFY( spRel[80] > 1.05 );

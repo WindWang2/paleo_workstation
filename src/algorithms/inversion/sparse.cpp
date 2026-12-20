@@ -266,6 +266,7 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
       }
     }
   }
+  // #1376：契约 Z(i+1)=Z(i)(1+r(i))/(1-r(i))——先写当前样再施加跳变，r(0) 生效。
   result.impedance.resize(std::size_t(n), kNan);
   double z = seed;
   for (int i = 0; i < n; ++i)
@@ -277,10 +278,9 @@ SparseSpikeResult sparseSpikeInversion(const float *trace, int n, double sampleI
     }
     double r = std::clamp(double(result.reflectivity[std::size_t(i)]), -kMaxReflectivity,
                           kMaxReflectivity);
-    if (i > 0)
-      z = z * (1.0 + r) / (1.0 - r);
     result.impedance[std::size_t(i)] =
         (lowFreq && !std::isfinite(lowFreq[i])) ? kNan : float(z);
+    z = z * (1.0 + r) / (1.0 - r);
   }
   if (!hasLow && lowFreq)
   {

@@ -10,7 +10,6 @@ tests/ui/tst_assetpaging.cpp:3648ba38fc34a989:1
 tests/tst_c_workbench_commands.cpp:4f0c52a92d8f5a7c:3
 tests/tst_catalog_scale.cpp:8e1d2cf28f9de8e0:1
 tests/tst_commandshell.cpp:91eac0652c68eda0:1
-tests/tst_correlation_async.cpp:0af6c35a9e8b0a71:2
 tests/tst_crossplot_perf.cpp:26008d1194d78d08:1
 tests/tst_dataopssidecar.cpp:5c92c4b4df3c9429:1
 tests/tst_datapreview.cpp:c3b827577ea16042:1

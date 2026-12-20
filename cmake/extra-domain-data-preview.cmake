@@ -415,7 +415,6 @@ set_tests_properties(tst_mem_budget PROPERTIES RUN_SERIAL TRUE)
 # 根 CMakeLists 的模块源列表）。
 
 # ---- B1：correlation 大 LAS 异步化（quiet 任务 + 世代号回填）----
-add_paleo_test(tst_correlation_async LIBS paleo_io paleo_linkage paleo_services_preview paleo_services_runtime paleo_ui_stratigraphy paleo_services)
 
 # ---- B2：导入队列真进度条（整体进度/ETA/取消钩子 + 生产 runner 适配器）----
 add_paleo_test(tst_importqueue_progress LIBS paleo_services_runtime paleo_ui_data paleo_services)

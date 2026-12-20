@@ -1,10 +1,16 @@
 // 层：组装根
 #include "seismicfeatureplugin_wiring.h"
 
+#include "../../domain/seismic/sectiongeometry.h"
+#include "../../domain/seismic/sgycoordinatemapper.h"
+#include "../../domain/seismic/sgyvolume.h"
+#include "../../linkage/seismicmaplink.h"
 #include "../../linkage/viewlinkagehub.h"
 #include "../../qgis/qgiscanvascontroller.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
 #include "../../services/host/ipaleoappcontext.h"
+#include "../../services/paleotaskservice.h"
+#include "../../services/seismictaskservice.h"
 #include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/host/ipaleoshellhost.h"
 #include "../../ui/host/viewregistry.h"
@@ -22,6 +28,7 @@
 #include <QPointer>
 #include <QWidget>
 
+#include <algorithm>
 #include <cmath>
 
 namespace paleo::app::plugins::detail {
@@ -73,6 +80,124 @@ QString resolveActiveSectionId(
   }
   return controller ? controller->activeSectionId() : QString();
 }
+
+namespace {
+
+void startSectionViewExtraction(
+    paleo::host::IPaleoAppContext &app,
+    const QPointer<seismic::SeismicSectionDockWidget> &safeSecDock,
+    seismic::SeismicSectionView *view,
+    const paleo::seismicobj::SeismicSectionObject &sec) {
+  if (!view || !view->canvas()) return;
+  std::shared_ptr<const seismic::SgyVolume> volume;
+  if (safeSecDock && safeSecDock->volume() && safeSecDock->volume()->IsLoaded()) {
+    volume = safeSecDock->volume();
+  } else if (QObject *appObj = app.asQObject()) {
+    if (auto *link = appObj->findChild<SeismicMapLink *>()) {
+      if (auto v = link->activeVolume(); v && v->IsLoaded()) {
+        volume = v;
+      }
+    }
+  }
+  if (!volume || !volume->IsLoaded() || !volume->Index()) {
+    view->canvas()->setNoDataReason(
+        QCoreApplication::translate("SeismicSectionView",
+                                    "请先载入三维地震体，再打开「%1」提取剖面波形").arg(sec.name));
+    return;
+  }
+  const auto &idx = *volume->Index();
+  std::vector<glm::ivec2> pathPoints;
+  auto appendUnique = [&pathPoints, &idx](int il, int xl) {
+    const int cIl = std::clamp(il, idx.inlineMin, idx.inlineMax);
+    const int cXl = std::clamp(xl, idx.xlineMin, idx.xlineMax);
+    if (pathPoints.empty() || pathPoints.back().x != cIl || pathPoints.back().y != cXl) {
+      pathPoints.emplace_back(cIl, cXl);
+    }
+  };
+  if (sec.profile.gridPath.size() >= 2) {
+    for (const auto &pt : sec.profile.gridPath) {
+      appendUnique(pt.first, pt.second);
+    }
+  } else if (sec.planar.isValid()) {
+    const auto mapper = seismic::SgyCoordinateMapper::Fit(idx);
+    if (mapper.valid()) {
+      for (const auto &pt : sec.planar.polyline) {
+        double il = 0.0, xl = 0.0;
+        if (mapper.MapXY(pt.first, pt.second, il, xl)) {
+          appendUnique(static_cast<int>(std::lround(il)), static_cast<int>(std::lround(xl)));
+        }
+      }
+    }
+  }
+  if (pathPoints.size() < 2) {
+    view->canvas()->setNoDataReason(
+        QCoreApplication::translate("SeismicSectionView",
+                                    "剖面「%1」测线在当前地震体范围内有效点数不足").arg(sec.name));
+    return;
+  }
+  auto *taskSvc = safeSecDock ? safeSecDock->taskService() : nullptr;
+  if (!taskSvc) {
+    view->canvas()->setNoDataReason(
+        QCoreApplication::translate("SeismicSectionView",
+                                    "地震任务服务未就绪，无法提取「%1」").arg(sec.name));
+    return;
+  }
+  std::vector<glm::dvec2> mapPolyline;
+  mapPolyline.reserve(static_cast<std::size_t>(sec.planar.polyline.size()));
+  for (const auto &pt : sec.planar.polyline) {
+    mapPolyline.emplace_back(pt.first, pt.second);
+  }
+  view->canvas()->setNoDataReason(
+      QCoreApplication::translate("SeismicSectionView", "正在提取「%1」剖面波形…").arg(sec.name));
+  seismic::SgySectionOptions opts;
+  opts.maxColumns = 2048;
+  opts.interpolate = false;
+  const QPointer<seismic::SeismicSectionView> safeView(view);
+  const QString targetSecId = sec.id;
+  const QString secName = sec.name;
+  PaleoTask *task = taskSvc->startSectionExtraction(
+      std::make_shared<seismic::SgyVolume>(*volume), pathPoints, opts,
+      [safeView, targetSecId, secName, volume, pathPoints, mapPolyline](
+          bool ok, std::shared_ptr<const seismic::SgySliceImage> image,
+          const seismic::SeismicSectionExtractionStats &stats, const QString &error) {
+        if (!safeView || !safeView->canvas() || safeView->sectionId() != targetSecId) return;
+        if (!ok || !image) {
+          safeView->canvas()->setNoDataReason(
+              QCoreApplication::translate("SeismicSectionView", "剖面「%1」提取失败：%2")
+                  .arg(secName, error));
+          return;
+        }
+        std::vector<glm::dvec2> route = mapPolyline;
+        if (route.size() != pathPoints.size() && volume->Index()) {
+          const auto mapper = seismic::SgyCoordinateMapper::Fit(*volume->Index());
+          if (mapper.valid()) {
+            route.clear();
+            for (const auto &p : pathPoints) {
+              double x = 0.0, y = 0.0;
+              if (mapper.MapInlineXline(p.x, p.y, x, y)) route.emplace_back(x, y);
+            }
+          }
+        }
+        const auto geometry = seismic::SectionGeometry::fromColumns(
+            pathPoints, route, stats.columnDistances);
+        safeView->canvas()->setProperty("seismicSourceCrs",
+                                        QString::fromStdString(stats.coordinateSystem));
+        safeView->canvas()->setSectionData(
+            *image, float(stats.sampleIntervalMs), stats.firstTimeMs,
+            geometry.distancesM, geometry.coordinates);
+        safeView->canvas()->setHorizonOverlays(stats.horizons);
+        safeView->canvas()->setNoDataReason(QString());
+        safeView->syncFromController();
+      });
+  if (task) {
+    const QPointer<PaleoTask> safeTask(task);
+    QObject::connect(view, &QObject::destroyed, view, [safeTask] {
+      if (safeTask) safeTask->requestCancel();
+    });
+  }
+}
+
+} // namespace
 
 void wireMapOverlayLinkage(
     paleo::host::IPaleoShellHost &shell,
@@ -235,17 +360,9 @@ void attachWindowSeismicSectionObjects(
         if (safeView) safeView->setReadOnly(readOnly);
       });
     };
-    hooks.loadSectionData = [safeSecDock](seismic::SeismicSectionView *view,
-                                          const paleo::seismicobj::SeismicSectionObject &sec) {
-      if (!view || !view->canvas() || !safeSecDock || !safeSecDock->canvas()) return;
-      if (safeSecDock->currentSectionTitle() == sec.name && safeSecDock->canvas()->hasData()) {
-        // Mirror current dock display state until dedicated per-view extraction is triggered.
-        view->canvas()->setNoDataReason(QString());
-      } else {
-        view->canvas()->setNoDataReason(
-            QCoreApplication::translate("SeismicSectionView",
-                                        "双击「工区数据」中的剖面或载入地震体以提取「%1」").arg(sec.name));
-      }
+    hooks.loadSectionData = [&app, safeSecDock](seismic::SeismicSectionView *view,
+                                                const paleo::seismicobj::SeismicSectionObject &sec) {
+      startSectionViewExtraction(app, safeSecDock, view, sec);
     };
     hooks.jumpToIntersection = [&shell](const QString &otherId, double) {
       shell.triggerCommand(QStringLiteral("view.openSeismicSectionTab"),

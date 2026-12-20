@@ -69,6 +69,9 @@ public:
     void setTaskService(SeismicTaskService *service) {
       m_taskService = service;
     }
+    [[nodiscard]] SeismicTaskService *taskService() const {
+      return m_taskService;
+    }
     void refreshWellOverlay(const std::vector<SectionWellInfo> &wells);
     bool hasRoute() const { return !m_route.empty(); }
     const std::vector<glm::dvec2> &currentRoute() const { return m_route; }

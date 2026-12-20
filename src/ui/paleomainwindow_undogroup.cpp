@@ -230,6 +230,15 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     if (!m_workspaceContextBar->property("paleo.channelWired").toBool()) {
       m_workspaceContextBar->setProperty("paleo.channelWired", true);
       const auto applyChannel = [this](LinkageChannel ch) {
+        if (m_workspaceDocuments) {
+          if (auto *comp = qobject_cast<CompositeViewTab *>(m_workspaceDocuments->currentDocumentContent())) {
+            const QString focusedPane = comp->focusedPaneId();
+            if (!focusedPane.isEmpty()) {
+              comp->setPaneChannel(focusedPane, ch);
+              return;
+            }
+          }
+        }
         QString curDoc = m_workspaceDocuments ? m_workspaceDocuments->currentDocumentId() : QString();
         QString curSurf = m_workspaceDocuments ? m_workspaceDocuments->currentSurface() : QString();
         QString curId = curDoc.isEmpty() ? (curSurf.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + curSurf) : curDoc;
@@ -286,6 +295,11 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
                   [leafId, view, safeVw](const QString &changedId, LinkageChannel ch) {
                     if (safeVw && changedId == leafId) view->setLinkageChannel(ch);
                   });
+          if (vw->metaObject()->indexOfSignal("statusReadoutChanged(paleo::workspace::ViewStatusReadout)") >= 0 &&
+              m_statusController) {
+            connect(vw, SIGNAL(statusReadoutChanged(paleo::workspace::ViewStatusReadout)),
+                    m_statusController, SLOT(updateReadout(paleo::workspace::ViewStatusReadout)));
+          }
           const bool ownsSelf = (dynamic_cast<QWidget *>(view) == vw);
           QObject::connect(vw, &QObject::destroyed, vw, [view, ownsSelf] {
             if (!ownsSelf) delete view;
@@ -326,26 +340,36 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
     return card;
   });
   connect(tab, &CompositeViewTab::focusedPaneChanged, this,
-          [this](const QString &paneId, const QString &viewTypeId, const QString &title, LinkageChannel ch) {
+          [this, tab](const QString &paneId, const QString &viewTypeId, const QString &title, LinkageChannel ch) {
     if (m_workspaceContextBar) {
       m_workspaceContextBar->setLinkageChannel(ch);
       m_workspaceContextBar->setActiveContext(viewTypeId, title, true, false, nullptr);
     }
     if (m_viewOutlineHost)
       m_viewOutlineHost->setActiveView(viewTypeId, title, true);
+    QString hubId = paneId;
+    if (QWidget *content = tab->paneContent(paneId)) {
+      const QString propId = content->property("paleo.viewInstanceId").toString();
+      if (!propId.isEmpty()) hubId = propId;
+    }
     if (m_inspectorPanel) {
       const int peers = (linkageHub() && ch != LinkageChannel::None)
                             ? static_cast<int>(linkageHub()->viewsInChannel(ch).size())
                             : 0;
-      m_inspectorPanel->setActiveViewContext(viewTypeId, title, paneId, ch, peers, m_isProjectReadOnly);
+      m_inspectorPanel->setActiveViewContext(viewTypeId, title, hubId, ch, peers, m_isProjectReadOnly);
     }
     if (m_statusController)
-      m_statusController->setActiveView(viewTypeId, paneId, ch);
+      m_statusController->setActiveView(viewTypeId, hubId, ch);
   });
   connect(tab, &CompositeViewTab::paneChannelChanged, this,
-          [this](const QString &paneId, LinkageChannel ch) {
+          [this, tab](const QString &paneId, LinkageChannel ch) {
+    QString hubId = paneId;
+    if (QWidget *content = tab->paneContent(paneId)) {
+      const QString propId = content->property("paleo.viewInstanceId").toString();
+      if (!propId.isEmpty()) hubId = propId;
+    }
     if (auto *hub = linkageHub())
-      hub->setViewChannel(paneId, ch);
+      hub->setViewChannel(hubId, ch);
   });
   m_workspaceDocuments->adoptDocument(docId, tab, QStringLiteral("⊞ ") + preset->name, true);
   m_workspaceDocuments->setDocumentViewType(docId, QString::fromLatin1(ViewTypeIds::kComposite));

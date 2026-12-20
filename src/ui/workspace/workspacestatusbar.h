@@ -48,7 +48,10 @@ public:
                      paleo::workspace::LinkageChannel channel,
                      int active3DCount = 0,
                      int max3DCount = 2);
+public slots:
   void updateReadout(const paleo::workspace::ViewStatusReadout &readout);
+
+public:
   void updateFromLinkageEvent(const paleo::workspace::ViewLinkageEvent &event);
   void syncUndoStep(bool available, const QString &description);
 

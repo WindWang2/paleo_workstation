@@ -16,6 +16,7 @@
 #include "../../ui/seismicsection/seismicsectionview.h"
 #include "../../workflow/seismicsectionobjectcontroller.h"
 
+#include <QApplication>
 #include <QCoreApplication>
 #include <QDockWidget>
 #include <QPointer>
@@ -24,6 +25,54 @@
 #include <cmath>
 
 namespace paleo::app::plugins::detail {
+
+seismic::SeismicSectionView *resolveActiveSectionView(
+    QWidget *mw,
+    paleo::seismicobj::SeismicSectionObjectController *controller) {
+  if (!mw) return nullptr;
+  // 1. Prefer the view enclosing the currently focused widget.
+  for (QWidget *w = QApplication::focusWidget(); w; w = w->parentWidget()) {
+    if (auto *sv = qobject_cast<seismic::SeismicSectionView *>(w)) {
+      if (mw->isAncestorOf(sv) || sv == mw) return sv;
+    }
+  }
+  const auto views = mw->findChildren<seismic::SeismicSectionView *>();
+  // 2. Prefer the focused pane inside a visible CompositeViewTab.
+  for (auto *v : views) {
+    if (v && v->isVisible() && v->property("paleo.paneFocused").toBool()) return v;
+  }
+  // 3. Prefer a visible view showing the controller's active section.
+  const QString activeId = controller ? controller->activeSectionId() : QString();
+  if (!activeId.isEmpty()) {
+    for (auto *v : views) {
+      if (v && v->isVisible() && v->sectionId() == activeId) return v;
+    }
+  }
+  // 4. Fallback to first visible view.
+  for (auto *v : views) {
+    if (v && v->isVisible()) return v;
+  }
+  return nullptr;
+}
+
+seismic::SeismicSectionCanvas *resolveActiveSectionCanvas(
+    QWidget *mw,
+    seismic::SeismicSectionDockWidget *secDock,
+    paleo::seismicobj::SeismicSectionObjectController *controller) {
+  if (auto *v = resolveActiveSectionView(mw, controller)) {
+    if (v->canvas()) return v->canvas();
+  }
+  return secDock ? secDock->canvas() : nullptr;
+}
+
+QString resolveActiveSectionId(
+    QWidget *mw,
+    paleo::seismicobj::SeismicSectionObjectController *controller) {
+  if (auto *v = resolveActiveSectionView(mw, controller)) {
+    if (!v->sectionId().isEmpty()) return v->sectionId();
+  }
+  return controller ? controller->activeSectionId() : QString();
+}
 
 void wireMapOverlayLinkage(
     paleo::host::IPaleoShellHost &shell,
@@ -168,13 +217,9 @@ void attachWindowSeismicSectionObjects(
   auto *secDock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"));
   const QPointer<QWidget> safeMwRes(mw);
   const QPointer<seismic::SeismicSectionDockWidget> safeDockRes(secDock);
-  auto resolveCanvas = [safeMwRes, safeDockRes]() -> seismic::SeismicSectionCanvas * {
-    if (safeMwRes) {
-      for (auto *v : safeMwRes->findChildren<seismic::SeismicSectionView *>()) {
-        if (v && v->isVisible() && v->canvas()) return v->canvas();
-      }
-    }
-    return safeDockRes ? safeDockRes->canvas() : nullptr;
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtlRes(controller);
+  auto resolveCanvas = [safeMwRes, safeDockRes, safeCtlRes]() -> seismic::SeismicSectionCanvas * {
+    return resolveActiveSectionCanvas(safeMwRes.data(), safeDockRes.data(), safeCtlRes.data());
   };
   bindSectionExportAndEvidenceCommands(app, mw, shell, controller, resolveCanvas);
   if (auto *registry = shell.viewRegistry()) {

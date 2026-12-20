@@ -185,7 +185,7 @@ QString WorkspaceStatusBarController::defaultMetricsPlaceholder(const QString &v
     return tr("IL — · XL — · TWT — ms · 3D 视口 %1/%2").arg(active3DCount).arg(max3DCount);
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
-    return tr("道 — · TWT — ms · Map X —, Y —");
+    return tr("位置 — · TWT — ms · Map X —, Y —");
   }
   if (viewTypeId == QLatin1String(ViewTypeIds::kWellComposite) ||
       viewTypeId == QLatin1String(ViewTypeIds::kWellSection) ||
@@ -264,9 +264,12 @@ void WorkspaceStatusBarController::updateFromLinkageEvent(const ViewLinkageEvent
   }
   if (m_activeViewTypeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
     const QString twt = event.hasTwtMs ? QString::number(event.twtMs, 'f', 1) : QStringLiteral("—");
+    const QString pos = event.traceFraction >= 0.0 && event.traceFraction <= 1.0
+                            ? QString::number(event.traceFraction * 100.0, 'f', 1) + QLatin1Char('%')
+                            : QStringLiteral("—");
     m_metricsLabel->setText(
-        tr("道 %1 · TWT %2 ms · Map X %3, Y %4")
-            .arg(event.traceFraction >= 0.0 ? QString::number(event.traceFraction, 'f', 2) : QStringLiteral("—"))
+        tr("位置 %1 · TWT %2 ms · Map X %3, Y %4")
+            .arg(pos)
             .arg(twt)
             .arg(QString::number(event.worldX, 'f', 1))
             .arg(QString::number(event.worldY, 'f', 1)));

@@ -281,7 +281,9 @@ private slots:
 
     const QString debtAdapter = repoFile("src/workflow/mappingworkbench_compose.cpp");
     QVERIFY(debtAdapter.contains(QStringLiteral("MappingComposeService::computeCompose")));
-    QVERIFY(debtAdapter.contains(QStringLiteral("MappingArtifactWriter::composeRaster")));
+    QVERIFY(debtAdapter.contains(QStringLiteral("paleo::qgis::composeRasterFromSources")));
+    QVERIFY(!debtAdapter.contains(QStringLiteral("#include <qgs")));
+    QVERIFY(!debtAdapter.contains(QRegularExpression(QStringLiteral("\\bQgs[A-Za-z0-9_]*"))));
     QVERIFY(!debtAdapter.contains(QStringLiteral("wireComposeService")));
     QVERIFY(!debtAdapter.contains(QStringLiteral("publishFactorAlias")));
 

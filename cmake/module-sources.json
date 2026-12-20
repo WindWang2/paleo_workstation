@@ -962,6 +962,8 @@
         "src/qgis/mappingartifactwriter.cpp",
         "src/qgis/mappingfeatureidentity.cpp",
         "src/qgis/mappingfeatureidentity.h",
+        "src/qgis/mappingjobops.cpp",
+        "src/qgis/mappingjobops.h",
         "src/qgis/mappingreferencecanvas.cpp",
         "src/qgis/mappingreferenceloader.h",
         "src/qgis/offlinebasemapvalidation.cpp",

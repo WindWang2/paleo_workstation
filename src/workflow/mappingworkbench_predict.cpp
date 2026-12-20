@@ -21,6 +21,7 @@
 #include "../qgis/factorstylewriter.h"
 #include "../qgis/layervocabulary.h"
 #include "../qgis/mappingartifactwriter.h"
+#include "../qgis/mappingjobops.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprocessingservice.h"
 #include "../qgis/qgisprojectservice.h"
@@ -57,14 +58,6 @@
 #include <cmath>
 #include <gdal.h>
 #include <limits>
-#include <qgscoordinatereferencesystem.h>
-#include <qgseditorwidgetsetup.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsproject.h>
-#include <qgsrasterlayer.h>
-#include <qgsunittypes.h>
-#include <qgsvectorlayer.h>
 
 namespace {
 void fail(QString *error, const QString &text) {
@@ -149,8 +142,7 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
   }
   if (kind == QLatin1String("wells")) {
     for (const auto &id : {WellAttributeStore::intervalLayerId(), WellAttributeStore::formationLayerId()}) {
-      auto *attributes = qobject_cast<QgsVectorLayer *>(m_layers->layer(id));
-      if (attributes && attributes->isEditable()) { fail(error, tr("测井属性表正在编辑，请先保存或放弃编辑")); return false; }
+      if (paleo::qgis::isLayerEditable(m_layers, id)) { fail(error, tr("测井属性表正在编辑，请先保存或放弃编辑")); return false; }
     }
   }
   if (!localClusters && schemaVersion(h).isEmpty() && !saveFacies(h, facies(h), error))
@@ -165,7 +157,7 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     request.unitSelection=paleo::strat::toMap(frozen);
     if(kind=="wells"){
       const auto crs=paleo::strat::analysisProjectCrs(m_dir,error);if(crs.isEmpty())return false;
-      QgsCoordinateReferenceSystem reference;reference.createFromUserInput(crs);request.crsWkt=reference.toWkt();
+      request.crsWkt = paleo::qgis::crsWktFromUserInput(crs);
     }
     if(localClusters&&h!=paleo::strat::analysisLayerKey(frozen)){fail(error,tr("预测层段与当前地震层位单元不一致，请重新选择层段"));return false;}
   }
@@ -213,12 +205,9 @@ bool MappingWorkbench::predict(const QString &horizon, const QString &kind,
     if (request.extent.width() < 1 || request.extent.height() < 1) {
       for (const auto &d : m_layers->declared())
         if (d.horizon == h && d.type == "raster") {
-          auto *r =
-              qobject_cast<QgsRasterLayer *>(m_layers->instantiate(d.layerId));
-          if (r) {
-            auto e = r->extent();
-            request.extent =
-                QRectF(e.xMinimum(), e.yMinimum(), e.width(), e.height());
+          QRectF e;
+          if (paleo::qgis::rasterLayerExtent(m_layers, d.layerId, &e)) {
+            request.extent = e;
             break;
           }
         }
@@ -934,15 +923,13 @@ QString MappingWorkbench::ensureInputVersion(const QString &layerId,
     fail(error, tr("未找到输入图件"));
     return {};
   }
-  auto *layer = m_layers->instantiate(id, error);
-  if (!layer)
-    return {};
   QString path = filePath(d.source), suffix;
-  if (auto *vl = qobject_cast<QgsVectorLayer *>(layer)) {
-    QDir().mkpath(m_dir + "/artifacts/staging");
-    path = m_dir + "/artifacts/staging/" + uid() + ".gpkg";
-    if (!MappingArtifactWriter::vectorSnapshot(vl, path, error))
-      return {};
+  const QString snapshotPath = m_dir + "/artifacts/staging/" + uid() + ".gpkg";
+  bool isVector = false;
+  if (!paleo::qgis::snapshotIfVectorLayer(m_layers, id, snapshotPath, &isVector, error))
+    return {};
+  if (isVector) {
+    path = snapshotPath;
     suffix = "|layername=features";
   }
   QStringList parents;

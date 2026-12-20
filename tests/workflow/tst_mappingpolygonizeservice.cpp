@@ -345,7 +345,9 @@ private slots:
 
     const QString debtCompute = repoFile("src/workflow/mappingworkbench_polygonize.cpp");
     QVERIFY(debtCompute.contains(QStringLiteral("MappingPolygonizeService::computePolygonize")));
-    QVERIFY(debtCompute.contains(QStringLiteral("QgsRasterLayer")));
+    QVERIFY(debtCompute.contains(QStringLiteral("paleo::qgis::runFaciesPolygonize")));
+    QVERIFY(!debtCompute.contains(QStringLiteral("#include <qgs")));
+    QVERIFY(!debtCompute.contains(QRegularExpression(QStringLiteral("\\bQgs[A-Za-z0-9_]*"))));
     QVERIFY(!debtCompute.contains(QStringLiteral("preparePolygonize")));
     QVERIFY(!debtCompute.contains(QStringLiteral("wirePolygonizeService")));
 

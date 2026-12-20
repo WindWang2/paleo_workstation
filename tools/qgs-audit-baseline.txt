@@ -130,17 +130,13 @@ src/workflow/faciesmappingworkflow.cpp
 src/workflow/faultinterpretationcontroller.cpp
 src/workflow/mappingevidencereview.cpp
 src/workflow/mappingworkbench.cpp
-src/workflow/mappingworkbench_compose.cpp
 src/workflow/mappingworkbench_consistency.cpp
 src/workflow/mappingworkbench_edit.cpp
 src/workflow/mappingworkbench_impact.cpp
-src/workflow/mappingworkbench_polygonize.cpp
-src/workflow/mappingworkbench_predict.cpp
 src/workflow/mapversioncontroller.cpp
 src/workflow/mapversioncontroller_async.cpp
 src/workflow/mapversionvalidation_internal.h
 src/workflow/predictionworkflow.cpp
-src/workflow/workflows.cpp
 src/workflow/workflows_internal.h
 src/ui/paleomainwindow_ribbon.cpp
 src/ui/paleomainwindow_seismic.cpp

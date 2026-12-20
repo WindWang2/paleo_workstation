@@ -1,0 +1,375 @@
+// 层：视图
+#include "ui/workspace/map2dview.h"
+
+#include "linkage/viewlinkagehub.h"
+#include "qgis/map2dviewhost.h"
+#include "qgis/qgiscanvascontroller.h"
+#include "qgis/qgisprojectservice.h"
+#include "ui/paleotheme.h"
+
+#include <QCoreApplication>
+#include <QHBoxLayout>
+#include <QPainter>
+#include <QScopedValueRollback>
+#include <QSignalBlocker>
+#include <QStringList>
+#include <QToolButton>
+#include <QUuid>
+#include <QVBoxLayout>
+
+#include <cmath>
+
+namespace {
+
+using namespace paleo::workspace;
+
+constexpr int kMiniToolbarHeight = 26;
+
+class Map2DMiniToolbar final : public QWidget {
+public:
+  explicit Map2DMiniToolbar(QWidget *parent = nullptr) : QWidget(parent) {
+    setObjectName(QStringLiteral("map2dMiniToolbar"));
+    setFixedHeight(kMiniToolbarHeight);
+    setAutoFillBackground(false);
+  }
+
+protected:
+  void paintEvent(QPaintEvent *) override {
+    const auto &t = PaleoTheme::tokens();
+    QPainter p(this);
+    p.fillRect(rect(), t.surfaceAlt);
+    p.fillRect(0, height() - 1, width(), 1, t.border);
+  }
+};
+
+QToolButton *makeMiniToolButton(const QString &objectName,
+                                const QString &text,
+                                const QString &toolTip,
+                                QWidget *parent,
+                                bool checkable = false) {
+  auto *btn = new QToolButton(parent);
+  btn->setObjectName(objectName);
+  btn->setText(text);
+  btn->setToolTip(toolTip);
+  btn->setAutoRaise(true);
+  btn->setCheckable(checkable);
+  btn->setFocusPolicy(Qt::TabFocus);
+  return btn;
+}
+
+class Map2DViewFactory final : public IPaleoViewFactory {
+public:
+  explicit Map2DViewFactory(Map2DViewHooks hooks) : m_hooks(std::move(hooks)) {
+    m_desc.viewTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
+    m_desc.displayName = QCoreApplication::translate("BuiltinViewFactories", "2D 地图视图");
+    m_desc.iconName = QStringLiteral("mIconPolygonLayer.svg");
+    m_desc.capabilities = ViewCapability::Editable | ViewCapability::MultiInstance |
+                          ViewCapability::SupportsOverlayDrop | ViewCapability::SupportsCursorSync |
+                          ViewCapability::SupportsViewportSync | ViewCapability::SupportsSelectionSync |
+                          ViewCapability::SupportsUndoRedo | ViewCapability::SupportsExport |
+                          ViewCapability::SupportsStratigraphicContext;
+    const QString kAsset = QString::fromLatin1(DataItemKinds::kCatalogAsset);
+    const QString kQgisLayer = QString::fromLatin1(DataItemKinds::kQgisLayer);
+    const QString kMapVersion = QString::fromLatin1(DataItemKinds::kFaciesMapVersion);
+    const QString kSectionObj = QString::fromLatin1(DataItemKinds::kSeismicSectionObject);
+    const QStringList primaryAssetTypes = {
+        QStringLiteral("facies_polygons"), QStringLiteral("edited_facies"),
+        QStringLiteral("composed_facies"), QStringLiteral("geojson"),
+        QStringLiteral("boundary"), QStringLiteral("contour_lines"),
+        QStringLiteral("single_factor_raster"), QStringLiteral("seismic_prediction"),
+        QStringLiteral("facies_fusion_raster"), QStringLiteral("horizon"),
+        QStringLiteral("paleogeographic_map")};
+    for (const QString &t : primaryAssetTypes) {
+      m_desc.bindings.append({kAsset, t, ViewBindingRole::Primary, 10});
+    }
+    m_desc.bindings.append({kQgisLayer, {}, ViewBindingRole::Primary, 10});
+    m_desc.bindings.append({kMapVersion, {}, ViewBindingRole::Primary, 10});
+    m_desc.bindings.append({kAsset, QStringLiteral("well_head"), ViewBindingRole::Secondary, 5});
+    m_desc.bindings.append({kAsset, QStringLiteral("well_head"), ViewBindingRole::Overlay, 10});
+    m_desc.bindings.append({kSectionObj, {}, ViewBindingRole::Overlay, 10});
+    m_desc.bindings.append({kSectionObj, {}, ViewBindingRole::Secondary, 5});
+  }
+
+  const ViewTypeDescriptor &descriptor() const override { return m_desc; }
+
+  paleo::Result<IPaleoView *> createView(const ViewOpenRequest &request,
+                                         QWidget *parent) override {
+    const QString instanceId =
+        QStringLiteral("map2d:") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto *view = new Map2DView(instanceId, m_hooks, parent);
+    view->setLinkageChannel(request.linkageChannel);
+    if (request.primaryItem.isValid()) {
+      (void)view->bindPrimary(request.primaryItem);
+    }
+    return paleo::Result<IPaleoView *>::ok(view);
+  }
+
+private:
+  ViewTypeDescriptor m_desc;
+  Map2DViewHooks m_hooks;
+};
+
+} // namespace
+
+Map2DView::Map2DView(const QString &instanceId, Map2DViewHooks hooks, QWidget *parent)
+    : QWidget(parent),
+      m_instanceId(instanceId),
+      m_hooks(std::move(hooks)) {
+  setObjectName(QStringLiteral("map2dView.") + m_instanceId);
+  setProperty("paleo.viewInstanceId", m_instanceId);
+  setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  setMinimumSize(0, 0);
+
+  auto *lay = new QVBoxLayout(this);
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(0);
+  lay->addWidget(buildMiniToolbar(this));
+
+  m_host = new Map2DViewHost(m_hooks.projectSvc, m_hooks.referenceCanvasCtl, this);
+  lay->addWidget(m_host, 1);
+
+  if (m_hooks.linkageHub) {
+    m_hooks.linkageHub->registerView(
+        m_instanceId,
+        m_channel,
+        ViewCapability::SupportsCursorSync | ViewCapability::SupportsViewportSync |
+            ViewCapability::SupportsSelectionSync | ViewCapability::SupportsStratigraphicContext,
+        [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
+  }
+  wireHostSignals();
+  refreshMetricsReadout();
+}
+
+Map2DView::~Map2DView() {
+  if (m_hooks.linkageHub) {
+    m_hooks.linkageHub->unregisterView(m_instanceId);
+  }
+}
+
+QWidget *Map2DView::buildMiniToolbar(QWidget *parent) {
+  auto *bar = new Map2DMiniToolbar(parent);
+  auto *row = new QHBoxLayout(bar);
+  const int gap = PaleoTheme::tokens().spacingXs;
+  row->setContentsMargins(gap, 0, gap, 0);
+  row->setSpacing(gap);
+
+  auto *panBtn = makeMiniToolButton(
+      QStringLiteral("map2dPanBtn"), tr("平移"), tr("拖动平移地图视图"), bar);
+  auto *zoomInBtn = makeMiniToolButton(
+      QStringLiteral("map2dZoomInBtn"), tr("+"), tr("放大"), bar);
+  auto *zoomOutBtn = makeMiniToolButton(
+      QStringLiteral("map2dZoomOutBtn"), tr("−"), tr("缩小"), bar);
+  auto *fullBtn = makeMiniToolButton(
+      QStringLiteral("map2dFullExtentBtn"), tr("全图"), tr("缩放至全图范围"), bar);
+  m_syncBtn = makeMiniToolButton(
+      QStringLiteral("map2dSyncViewportBtn"), tr("同步视野"),
+      tr("与同频道二维地图同步显示范围"), bar, true);
+  m_syncBtn->setChecked(m_syncViewport);
+
+  row->addWidget(panBtn);
+  row->addWidget(zoomInBtn);
+  row->addWidget(zoomOutBtn);
+  row->addWidget(fullBtn);
+  row->addStretch(1);
+  row->addWidget(m_syncBtn);
+
+  connect(panBtn, &QToolButton::clicked, this, [this] {
+    if (m_host) m_host->activatePanTool();
+  });
+  connect(zoomInBtn, &QToolButton::clicked, this, [this] {
+    if (m_host) m_host->zoomIn();
+  });
+  connect(zoomOutBtn, &QToolButton::clicked, this, [this] {
+    if (m_host) m_host->zoomOut();
+  });
+  connect(fullBtn, &QToolButton::clicked, this, [this] {
+    if (m_host) m_host->zoomToFullExtent();
+  });
+  connect(m_syncBtn, &QToolButton::toggled, this, [this](bool checked) {
+    m_syncViewport = checked;
+  });
+  return bar;
+}
+
+QString Map2DView::viewTypeId() const {
+  return QString::fromLatin1(ViewTypeIds::kMap2D);
+}
+
+QList<DataItemRef> Map2DView::boundItems() const {
+  return m_primaryItem.isValid() ? QList<DataItemRef>{m_primaryItem} : QList<DataItemRef>{};
+}
+
+paleo::VoidResult Map2DView::bindPrimary(const DataItemRef &item) {
+  m_primaryItem = item;
+  emit titleChanged(title());
+  return paleo::VoidResult::ok({});
+}
+
+QString Map2DView::title() const {
+  if (m_primaryItem.isValid() && m_hooks.resolveItemTitle) {
+    const QString resolved = m_hooks.resolveItemTitle(m_primaryItem).trimmed();
+    if (!resolved.isEmpty()) {
+      return resolved;
+    }
+  }
+  return tr("2D 地图视图");
+}
+
+void Map2DView::setSyncViewport(bool sync) {
+  m_syncViewport = sync;
+  if (m_syncBtn) {
+    QSignalBlocker block(m_syncBtn);
+    m_syncBtn->setChecked(sync);
+  }
+}
+
+void Map2DView::setLinkageChannel(LinkageChannel channel) {
+  m_channel = channel;
+  if (m_hooks.linkageHub) {
+    m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
+  }
+}
+
+void Map2DView::onLinkageEvent(const ViewLinkageEvent &event) {
+  if (!m_host || event.originViewId == m_instanceId || m_channel == LinkageChannel::None) {
+    return;
+  }
+  switch (event.kind) {
+  case LinkageEventKind::SpatialCursor:
+    if (event.cursorVisible && std::isfinite(event.worldX) && std::isfinite(event.worldY)) {
+      m_host->showRemoteCursor(event.worldX, event.worldY, event.crsAuthId);
+      m_statusReadout.cursorText = m_host->formatCursorReadout(event.worldX, event.worldY);
+      emit statusReadoutChanged(m_statusReadout);
+    } else {
+      m_host->clearRemoteCursor();
+    }
+    break;
+  case LinkageEventKind::ViewportSync:
+    if (m_syncViewport && event.maxX > event.minX && event.maxY > event.minY) {
+      QScopedValueRollback<bool> guard(m_applyingRemoteViewport, true);
+      m_host->setExtentRect(event.minX, event.minY, event.maxX, event.maxY, event.crsAuthId);
+      refreshMetricsReadout();
+    }
+    break;
+  case LinkageEventKind::LocationFocus:
+    if (std::isfinite(event.worldX) && std::isfinite(event.worldY) &&
+        (!event.crsAuthId.isEmpty() || std::abs(event.worldX) > 0.0 || std::abs(event.worldY) > 0.0)) {
+      m_host->showRemoteCursor(event.worldX, event.worldY, event.crsAuthId);
+      if (m_syncViewport) {
+        QScopedValueRollback<bool> guard(m_applyingRemoteViewport, true);
+        m_host->centerOnPoint(event.worldX, event.worldY, event.crsAuthId);
+      }
+      m_statusReadout.cursorText = m_host->formatCursorReadout(event.worldX, event.worldY);
+      emit statusReadoutChanged(m_statusReadout);
+    }
+    break;
+  default:
+    break;
+  }
+}
+
+QVariantMap Map2DView::saveViewState() const {
+  QVariantMap state;
+  state.insert(QStringLiteral("syncViewport"), m_syncViewport);
+  if (!m_host) {
+    return state;
+  }
+  double minX = 0.0;
+  double minY = 0.0;
+  double maxX = 0.0;
+  double maxY = 0.0;
+  const bool hasExtent = m_host->currentExtent(&minX, &minY, &maxX, &maxY);
+  state.insert(QStringLiteral("hasExtent"), hasExtent);
+  if (hasExtent) {
+    state.insert(QStringLiteral("minX"), minX);
+    state.insert(QStringLiteral("minY"), minY);
+    state.insert(QStringLiteral("maxX"), maxX);
+    state.insert(QStringLiteral("maxY"), maxY);
+  }
+  state.insert(QStringLiteral("crsAuthId"), m_host->crsAuthId());
+  return state;
+}
+
+paleo::VoidResult Map2DView::restoreViewState(const QVariantMap &state) {
+  if (state.contains(QStringLiteral("syncViewport"))) {
+    setSyncViewport(state.value(QStringLiteral("syncViewport")).toBool());
+  }
+  if (m_host && state.value(QStringLiteral("hasExtent")).toBool()) {
+    const double minX = state.value(QStringLiteral("minX")).toDouble();
+    const double minY = state.value(QStringLiteral("minY")).toDouble();
+    const double maxX = state.value(QStringLiteral("maxX")).toDouble();
+    const double maxY = state.value(QStringLiteral("maxY")).toDouble();
+    const QString crs = state.value(QStringLiteral("crsAuthId")).toString();
+    QScopedValueRollback<bool> guard(m_applyingRemoteViewport, true);
+    m_host->setExtentRect(minX, minY, maxX, maxY, crs);
+    refreshMetricsReadout();
+  }
+  return paleo::VoidResult::ok({});
+}
+
+void Map2DView::wireHostSignals() {
+  if (!m_host) {
+    return;
+  }
+  connect(m_host, &Map2DViewHost::cursorMoved, this,
+          [this](double worldX, double worldY, const QString &crsAuthId, double scale) {
+            m_statusReadout.cursorText = m_host->formatCursorReadout(worldX, worldY);
+            emit statusReadoutChanged(m_statusReadout);
+            if (!m_hooks.linkageHub || m_channel == LinkageChannel::None) {
+              return;
+            }
+            ViewLinkageEvent ev;
+            ev.kind = LinkageEventKind::SpatialCursor;
+            ev.channel = m_channel;
+            ev.originViewId = m_instanceId;
+            ev.cursorVisible = true;
+            ev.worldX = worldX;
+            ev.worldY = worldY;
+            ev.crsAuthId = crsAuthId;
+            ev.scale = scale;
+            m_hooks.linkageHub->publish(std::move(ev));
+          });
+  connect(m_host, &Map2DViewHost::extentChanged, this,
+          [this](double minX, double minY, double maxX, double maxY,
+                 const QString &crsAuthId, double scale) {
+            refreshMetricsReadout();
+            if (!m_syncViewport || m_applyingRemoteViewport || !m_hooks.linkageHub ||
+                m_channel == LinkageChannel::None) {
+              return;
+            }
+            ViewLinkageEvent ev;
+            ev.kind = LinkageEventKind::ViewportSync;
+            ev.channel = m_channel;
+            ev.originViewId = m_instanceId;
+            ev.minX = minX;
+            ev.minY = minY;
+            ev.maxX = maxX;
+            ev.maxY = maxY;
+            ev.crsAuthId = crsAuthId;
+            ev.scale = scale;
+            m_hooks.linkageHub->publish(std::move(ev));
+          });
+  connect(m_host, &Map2DViewHost::stateChanged, this, [this] { refreshMetricsReadout(); });
+}
+
+void Map2DView::refreshMetricsReadout() {
+  if (!m_host) {
+    return;
+  }
+  const double s = m_host->scale();
+  const QString crs = m_host->crsAuthId();
+  const QString scaleText = (std::isfinite(s) && s > 0.0)
+                                ? QStringLiteral("1:%1").arg(qRound64(s))
+                                : QString();
+  const QString layersText = tr("%1 层").arg(m_host->layerCount());
+  QStringList parts;
+  if (!scaleText.isEmpty()) parts.append(scaleText);
+  if (!crs.isEmpty()) parts.append(crs);
+  parts.append(layersText);
+  m_statusReadout.primaryMetrics = parts.join(QStringLiteral(" · "));
+  emit statusReadoutChanged(m_statusReadout);
+}
+
+std::shared_ptr<IPaleoViewFactory> createMap2DViewFactory(Map2DViewHooks hooks) {
+  return std::make_shared<Map2DViewFactory>(std::move(hooks));
+}

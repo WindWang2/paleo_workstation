@@ -11,6 +11,7 @@
 #include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
 #include "workspace/builtinviewfactories.h"
+#include "workspace/map2dview.h"
 #include "wellcomposite/wellcompositeview.h"
 #include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
@@ -256,6 +257,13 @@ void PaleoMainWindow::syncWorkspaceContextBar()
               this, m_workspaceDocuments,
               [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); },
               [this](const QString &cmd, const QVariantMap &args) { triggerCommand(cmd, args); }));
+      const QString mapTypeId = QString::fromLatin1(ViewTypeIds::kMap2D);
+      viewRegistry()->unregisterFactory(mapTypeId);
+      Map2DViewHooks mapHooks;
+      mapHooks.projectSvc = m_projectSvc;
+      mapHooks.referenceCanvasCtl = m_canvasCtl;
+      mapHooks.linkageHub = linkageHub();
+      (void)viewRegistry()->registerFactory(createMap2DViewFactory(std::move(mapHooks)));
       const QString wellTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
       viewRegistry()->unregisterFactory(wellTypeId);
       WellComposite::WellCompositeViewHooks wellHooks;

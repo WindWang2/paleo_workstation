@@ -624,7 +624,7 @@ add_paleo_test(tst_segy_lines LIBS paleo_io)
 target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # tst_seismic_index 已并入 extra-domain-seismic.cmake 的 #980 第四十三批 runner。
-# tst_seismic_reads 已并入 #980 批 tst_services_misc_batch（C1-1 rebase 语义合并：不再独立注册）。
+# tst_seismic_reads 已并入 #980 批 tst_services_misc_batch（rebase 语义合并：不再独立注册）。
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3d PRIVATE

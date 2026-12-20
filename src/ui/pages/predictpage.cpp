@@ -116,10 +116,9 @@ PredictPage::PredictPage(PredictionWorkflow *wf, QgisLayerService *layers, QWidg
   types->addItem(tr("测井相"), QStringLiteral("well_log_facies"));
   lay->addWidget(types);
 
-  lay->addWidget(caption(tr("层位"), this));
-  auto *horizons = new QComboBox(this);
-  horizons->setObjectName(QStringLiteral("horizonCombo"));
-  lay->addWidget(horizons);
+  auto *horizons = paleo::ui_detail::createAnalysisUnitWidgets(
+      this, lay, caption(tr("层位"), this), "predictHorizonCaption", "predictAnalysisUnit",
+      tr("显示顶部层段选择器选定的预测范围。"));
   applyIntervalAnalysisTips(types, horizons, nullptr);
   setupSeismicMaskChrome(lay);
 
@@ -810,6 +809,9 @@ void PredictPage::updateReadiness()
   auto *types = child<QComboBox>(this, "predictTypeCombo");
   if (!label || !run || !horizons || !algos || !types)
     return;
+  paleo::ui_detail::syncAnalysisUnitDisplay(this, horizons, child<QLabel>(this, "predictAnalysisUnit"),
+                                            child<QLabel>(this, "predictHorizonCaption"),
+                                            tr("请在顶部选择相邻地震界限之间的层段"));
   const QString horizon = horizons->currentText().trimmed();
   const QString algId = algos->currentData().toString();
   const QString algText = algos->currentText();

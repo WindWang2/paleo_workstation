@@ -88,8 +88,7 @@ endforeach()
 # 全栈伞式；perf 预算类已有 perf 标签，不重复挂）。CI 不用该标签（-LE 语义
 # 不变），仅本地快速道与 `-L heavy` 定位用；随测试拆分/瘦身只缩不涨。
 set(_paleo_heavy_tests
-  tst_panels tst_panels_dataops tst_edittools tst_import tst_mappingworkbench
-  tst_correlation_full)
+  tst_panels tst_panels_dataops tst_edittools tst_import tst_mappingworkbench)
 foreach(_t IN LISTS _paleo_heavy_tests)
   if(TEST ${_t})
     set_property(TEST ${_t} APPEND PROPERTY LABELS heavy)

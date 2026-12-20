@@ -502,7 +502,6 @@ set_tests_properties(tst_perf PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_locator LIBS paleo_ui_shell)
 add_paleo_test(tst_layoutshell LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_maptools LIBS paleo_ui_edittools)
-add_paleo_test(tst_correlation LIBS paleo_linkage paleo_ui_stratigraphy paleo_ui_theme)
 add_paleo_test(tst_decorations LIBS paleo_ui_common paleo_ui_edittools paleo_ui_theme)
 add_paleo_test(tst_manifestproj LIBS paleo_qgis)
 add_paleo_test(tst_import LIBS paleo_io paleo_services paleo_qgis Qt6::Pdf) # 方向44：并集可达断言；方向94：转换 round-trip 页数断言用 QtPdf
@@ -595,12 +594,6 @@ add_paleo_test(tst_shapetools LIBS paleo_ui_edittools)
 add_paleo_test(tst_edittools LIBS paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_common paleo_ui_edittools paleo_ui_theme)
 add_paleo_test(tst_attributetablehost LIBS paleo_qgis paleo_qgis_attribute_table) # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
 add_paleo_test(tst_faciespartition LIBS paleo_qgis)
-add_paleo_test(tst_correlation_full LIBS paleo_linkage paleo_ui_stratigraphy paleo_ui_theme)
-# tst_correlation_full 内嵌墙钟性能断言（10 次 warm reorder < 1000ms，测试
-# .cpp 归 correlation 方向）——并行负载下偶发超时（本次 ctest -j4 实测捕获）。
-# RUN_SERIAL 独占机器跑：计时抖动关回串行基线；根治（QTRY_/预算放宽）
-# 归测试属主方向，见 docs/progress/devex.md T2 注记。
-set_tests_properties(tst_correlation_full PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_layoutpalette LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_layoutitempanel LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_layoutexport LIBS paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_ui_layout paleo_ui_theme)

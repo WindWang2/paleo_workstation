@@ -146,7 +146,6 @@ class PredictPage;
 class ConstraintPage;
 class ComposePage;
 class ValidatePage;
-class WellCorrelationPanel;
 class WellSectionPanel;
 class MappingWorkbenchPage; // #473：attachWorkbench 子域接线段的参数面
 namespace paleo::workbench { class MappingReferencePanelRegistry; }
@@ -242,9 +241,11 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     {
         m_wellSectionEditsDirty = dirty;
     }
-    // #156：测井对比井集 = catalog 全部 well_log（打开工程与导入后都走这里）。
-    // 面板不挂底栏页签，只刷井集（测井计算范围来源），不再逐井加载 LAS。
+    // #156：测井计算井集 = catalog 全部 well_log（打开工程与导入后都走这里）。
+    // 面板已退役为无头井集列表（不再保留常驻隐藏的 WellCorrelationPanel）。
     void refreshCorrelationWells();
+    QStringList petroPhysWellIds() const { return m_petroPhysWellIds; }
+    void setPetroPhysWellIdsForTesting(const QStringList &ids) { m_petroPhysWellIds = ids; }
     void setProjectReadOnly(bool readOnly);
     bool isProjectReadOnly() const { return m_isProjectReadOnly; }
     // PW-008: the single project-save path (read-only guard, write mutex,
@@ -429,7 +430,7 @@ public:
     void attachProjectDashboard(DataPage *dataPage, DataPreviewTabs *preview);
     void attachDataProjectOpen(DataPage *dataPage);
     void setImportToolsEnabled(bool enabled); // 数据页导入按钮门控（tooltip 存还纪律）
-    void attachDataPage(DataPage *dataPage, WellCorrelationPanel *corrPanel,
+    void attachDataPage(DataPage *dataPage,
                         DataImportService *importSvc, PaleoTaskService *taskSvc);
     void attachPredictPage(PredictPage *predictPage, PredictionWorkflow *pred);
     void attachConstraintMapSelection(ConstraintPage *constraintPage);
@@ -644,7 +645,7 @@ public:
     FaultSetStore *m_sharedWellSectionFaultStore = nullptr;           // 同上
     class WellSectionFenceWidget *m_wellSectionFence = nullptr;
     class WellSectionMapBand *m_wellSectionBand = nullptr;
-    QPointer<WellCorrelationPanel> m_corrPanel; // 底栏测井对比（attachPages 创建）
+    QStringList m_petroPhysWellIds; // 测井计算无头井集（替代已退役隐藏 WellCorrelationPanel）
 
     QgisCanvasController *m_canvasCtl;
     class WellSitingWorkflow *m_wellSitingWf = nullptr; // 方向34（attachWellSiting 建一次）

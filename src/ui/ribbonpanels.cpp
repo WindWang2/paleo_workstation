@@ -15,7 +15,6 @@
 #include "faciesdisplaycontrol.h"
 
 #include "pages/pagepanels.h"
-#include "correlationpanel.h"
 #include "datapreview/datapreviewtabs.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"

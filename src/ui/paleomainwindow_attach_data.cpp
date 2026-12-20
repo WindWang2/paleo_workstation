@@ -19,7 +19,6 @@
 #include "dialogs/folderconfirm.h"
 #include "dialogs/importsourcedialog.h"
 #include "dialogs/offlinebasemapdialog.h"
-#include "correlationpanel.h"
 #include "datapreview/datapreviewtabs.h"
 #include "pages/pagepanels.h"
 #include "pages/dataops/dataopsimportqueue.h"
@@ -175,7 +174,6 @@ void PaleoMainWindow::setImportToolsEnabled(bool enabled)
 }
 
 void PaleoMainWindow::attachDataPage(DataPage *dataPage,
-                                     WellCorrelationPanel *corrPanel,
                                      DataImportService *importSvc,
                                      PaleoTaskService *taskSvc)
 {
@@ -356,13 +354,12 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     // connect(nullptr)——产生空连接告警且接线静默失效，一并挪进守卫。
     if (m_previewDoc)
       connect(m_previewDoc, &PreviewDocService::assetImported, this,
-              [this, corrPanel, previewForImport](const QString &kind, const QString &assetId, const QString &) {
+              [this, previewForImport](const QString &kind, const QString &assetId, const QString &) {
                 // 文件夹导入期间不逐文件开标签——确认后只开井口标签（§4）。
                 if (previewForImport && !m_folderImportActive)
                   previewForImport->openAsset(assetId);
-                // LAS imports pull the GR curve into the column when present
                 // (#156：井集与工程打开同一来源——catalog 全部 well_log)。
-                if (corrPanel && kind == QLatin1String("well_log"))
+                if (kind == QLatin1String("well_log"))
                   refreshCorrelationWells();
               });
 }

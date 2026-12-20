@@ -57,7 +57,6 @@
 #include "../src/qgis/qgislayerprofile.h"
 #include "../src/qgis/qgisprocessingservice.h"
 #include "../src/qgis/qgisprojectservice.h"
-#include "../src/ui/correlationpanel.h"
 #include "../src/ui/layers/layertreepanel.h"
 #include "../src/ui/datapreview/datapreviewtabs.h"
 #include "../src/ui/datapreview/previewhistogramwidget.h"
@@ -1223,8 +1222,7 @@ class TestUiShell : public QObject
                              m_ctx->editingSvc(), m_ctx->layoutSvc(),
                              m_ctx->taskSvc()); // 幂等：套件内已 attach 时为空操作
       auto *preview = m_win->findChild<DataPreviewTabs *>(QStringLiteral("dataPreview"));
-      auto *corr = m_win->findChild<WellCorrelationPanel *>(QStringLiteral("correlationPanel"));
-      QVERIFY(preview && corr);
+      QVERIFY(preview);
 
       QTemporaryDir dirA, dirB;
       const QString qgzA = dirA.filePath(QStringLiteral("a.qgz"));
@@ -1240,17 +1238,17 @@ class TestUiShell : public QObject
         if (a.type == QLatin1String("well_log"))
           ++wellLogs;
       QVERIFY(wellLogs >= 1);
-      corr->setWells({{asset, QStringLiteral("A1")}});
-      QCOMPARE(corr->wellCount(), 1);
+      m_win->setPetroPhysWellIdsForTesting({asset});
+      QCOMPARE(m_win->petroPhysWellIds().size(), 1);
 
       QVERIFY(m_ctx->projectSvc()->createProject(dirB.filePath(QStringLiteral("b.qgz"))));
       QCOMPARE(preview->tabCount(), 0);   // #154：旧工程标签不残留
-      QCOMPARE(corr->wellCount(), 0);     // #156：旧工程井集不残留
+      QCOMPARE(m_win->petroPhysWellIds().size(), 0);     // #156：旧工程井集不残留
       QTRY_COMPARE(preview->currentAssetKey(), QStringLiteral("project_dashboard")); // W4：看板是中央文档
       QCOMPARE(preview->tabCount(), 1); // 新工区只留下自己的默认看板。
 
       QVERIFY(m_ctx->projectSvc()->openProject(qgzA));
-      QTRY_COMPARE_WITH_TIMEOUT(corr->wellCount(), wellLogs, 3000); // #156：从 catalog 重灌
+      QTRY_COMPARE_WITH_TIMEOUT(m_win->petroPhysWellIds().size(), wellLogs, 3000); // #156：从 catalog 重灌
     }
 
     // #973：壳内预览面板创建即经实例 sink 接线（无进程级注册表）；井斜/时深
@@ -1625,7 +1623,7 @@ class TestUiShell : public QObject
       const auto namedCount = [this](const char *name) {
         return m_win->findChildren<QWidget *>(QLatin1String(name)).size();
       };
-      for (const char *name : {"correlationPanel", "editingToolbar",
+      for (const char *name : {"editingToolbar",
                                "releasePanel", "attributeTablePanel", "processingButton",
                                "statusCatalogError", "wellSectionDock",
                                "wellSectionPanel", "mapBookDock", "mapBookPanel"})
@@ -1637,7 +1635,7 @@ class TestUiShell : public QObject
       attachAll(); // 二次调用：必须早退——不翻倍、不叠加连接、不崩。
 
       QCOMPARE(m_win->findChildren<QDockWidget *>().size(), docksAfterFirst);
-      for (const char *name : {"correlationPanel", "editingToolbar",
+      for (const char *name : {"editingToolbar",
                                "releasePanel", "attributeTablePanel", "processingButton",
                                "statusCatalogError", "wellSectionDock",
                                "wellSectionPanel", "mapBookDock", "mapBookPanel"})

@@ -378,7 +378,7 @@ void SeismicSectionCanvas::wheelEvent(QWheelEvent *event) {
         return;
 
     if (event->modifiers() & Qt::ControlModifier) {
-        // Ctrl+滚轮：以光标为锚缩放（与 correlationpanel 惯例对齐）
+        // Ctrl+滚轮：以光标为锚缩放
         const double zoomFactor = std::pow(1.15, delta / 120.0);
         const QPointF anchor = event->position();
 

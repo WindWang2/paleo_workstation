@@ -8,7 +8,6 @@
 #include "paleodockmanager.h"
 #include "paleotheme.h" // T32：焦点环/mono 数字面 token 出口；暗色翻案 token 全集
 #include "paleoribbon.h" // SARibbon 壳公用件：主题/命令镜像
-#include "correlationpanel.h"
 #include "datapreview/datapreviewtabs.h"
 #include "decorations/paleodecorations.h"
 #include "edittools/editingtoolbar.h"

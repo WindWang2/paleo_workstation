@@ -11,6 +11,7 @@
 #include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
 #include "workspace/builtinviewfactories.h"
+#include "wellcomposite/wellcompositeview.h"
 #include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
 #include "workspace/workspaceinspectorpanel.h"
@@ -255,6 +256,20 @@ void PaleoMainWindow::syncWorkspaceContextBar()
               this, m_workspaceDocuments,
               [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); },
               [this](const QString &cmd, const QVariantMap &args) { triggerCommand(cmd, args); }));
+      const QString wellTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
+      viewRegistry()->unregisterFactory(wellTypeId);
+      WellComposite::WellCompositeViewHooks wellHooks;
+      wellHooks.selection = m_selection;
+      wellHooks.linkageHub = linkageHub();
+      wellHooks.isReadOnly = [this] { return m_isProjectReadOnly; };
+      wellHooks.onViewCreated = [this](WellComposite::WellCompositeView *view) {
+        const QPointer<WellComposite::WellCompositeView> safeView(view);
+        if (auto *hooks = shellHooks())
+          hooks->addReadOnlyHook([safeView](bool readOnly) {
+            if (safeView) safeView->setReadOnly(readOnly);
+          });
+      };
+      (void)viewRegistry()->registerFactory(WellComposite::createWellCompositeViewFactory(std::move(wellHooks)));
     }
     if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {
       const QString propId = curWidget->property("paleo.viewInstanceId").toString();

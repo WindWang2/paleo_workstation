@@ -108,6 +108,7 @@ target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/wellcomposite/compositeheader.cpp
   src/ui/wellcomposite/compositebody.cpp
   src/ui/wellcomposite/wellcompositepanel.cpp
+  src/ui/wellcomposite/wellcompositeview.cpp
   src/ui/wellcomposite/panelsetup.cpp
   src/ui/wellcomposite/paneldata.cpp
   src/ui/wellcomposite/paneltracks.cpp
@@ -146,6 +147,7 @@ target_sources(paleo_ui_wellcomposite_obj PRIVATE
 target_sources(paleo_ui_wellcomposite_obj PRIVATE
   src/ui/wellcomposite/editstack.h
   src/ui/wellcomposite/wellcompositepanel.h
+  src/ui/wellcomposite/wellcompositeview.h
   src/ui/wellcomposite/multiwellview.h
   src/ui/wellcomposite/stratassignment.h
   src/ui/wellcomposite/wellcompositecanvas.h

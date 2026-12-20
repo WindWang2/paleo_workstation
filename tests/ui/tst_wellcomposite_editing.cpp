@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
@@ -612,17 +613,6 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestWellCompositeEditing tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestWellCompositeEditing )
 
 #include "tst_wellcomposite_editing.moc"

@@ -1,4 +1,5 @@
 // 默认测井查看模板 / 滚轮惯例 / 岩性道宽度-颜色-高度粒度 —— 纯合成数据
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QApplication>
 #include <QPainter>
 #include <QSignalSpy>
@@ -497,17 +498,6 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestWellLogDefaultView tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestWellLogDefaultView )
 
 #include "tst_welllog_defaultview.moc"

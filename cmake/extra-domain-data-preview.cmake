@@ -421,7 +421,6 @@ add_paleo_test(tst_correlation_async LIBS paleo_io paleo_linkage paleo_services_
 add_paleo_test(tst_importqueue_progress LIBS paleo_services_runtime paleo_ui_data paleo_services)
 
 # ---- B3：栅格金字塔消费侧（Lazy 批量接线 + GDAL .ovr + 大图读块对照）----
-add_paleo_test(tst_pyramid_consume LIBS paleo_io paleo_qgis_map)
 
 # ---- B4：catalog.sqlite 触发条件实测（PALEO_CATALOG_SCALE 按需；默认 SKIP）----
 add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store)
@@ -437,7 +436,6 @@ add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store)
 # 自动 include 本文件）。交付：D1 派生登记 sink + 深度装配链；D2 剖面生命
 # 周期回归；D3 打印对话框原生接线。
 
-add_paleo_test(tst_wellcomposite_shell LIBS paleo_domain paleo_io_parse paleo_qgis_map paleo_store paleo_ui_wellcomposite paleo_io)
 # 伞式（app 面全栈）：AppContext + PaleoMainWindow 真实壳驱动剖面生命周期
 add_paleo_test(tst_sectionlifecycle LIBS paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_projectdata paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_notify paleo_ui_seismic paleo_ui_shell paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic)
 

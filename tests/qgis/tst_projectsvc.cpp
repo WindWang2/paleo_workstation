@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <cmath>
 #include <QFile>
@@ -644,14 +645,6 @@ private slots:
   }
 };
 
-int main( int argc, char *argv[] )
-{
-  if ( !QgisRuntime::initialize( QStringLiteral( "/usr" ) ) )
-    qFatal( "QgisRuntime::initialize failed" );
-  TestProjectService tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestProjectService )
 
 #include "tst_projectsvc.moc"

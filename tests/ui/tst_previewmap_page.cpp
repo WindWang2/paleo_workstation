@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QSignalSpy>
 
@@ -8,7 +9,7 @@
 #include "../src/catalog/datacatalog.h"
 #include "../src/qgis/qgisruntime.h"
 #include "../src/qgis/previewrendercache.h"
-#include "uipolish_capture.h"
+#include "../uipolish_capture.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -618,18 +619,8 @@ void TestPreviewMapPage::overviewRendersManagedGridVector()
   QCOMPARE(ov->y() + ov->height(), host->height() - margin);
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestPreviewMapPage tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPreviewMapPage )
+
 
 // #482：鹰眼小画布点选/拖动限定左键——中键/右键按压不得触发 centerMainAt
 // 带动主画布中心（旧实现 MouseButtonPress 不看 button()，任意键都居中）。

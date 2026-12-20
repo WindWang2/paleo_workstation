@@ -318,7 +318,6 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/services/pythonanalysis.cpp" APPEND
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/well_quality.py"
   "${CMAKE_SOURCE_DIR}/vendor/agent-python/templates/attribute_correlation.py")
-target_sources(paleo_services_core_obj PRIVATE )
 target_link_libraries(paleo_services INTERFACE paleo_services_pythonanalysis)
 target_link_libraries(paleo_ai_obj PUBLIC paleo_services_pythonanalysis)
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/pythonanalysistools.cpp)
@@ -514,7 +513,6 @@ endif()
 #     描述与嵌套 schema；
 #   · app/geostaticwiring — 产品装配（aiwiring 单点调用）。
 
-target_sources(paleo_services_core_obj PRIVATE )
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/geostatsamplereader.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ai_obj PRIVATE src/ai/chat/geostatictools.cpp)
@@ -534,8 +532,6 @@ target_sources(paleo_services_pythonanalysis_obj PRIVATE src/services/pythonoutp
 target_sources(paleo_services_pythonanalysis_obj PRIVATE
   src/services/pythonnumericoutput.cpp src/services/pythonnumericoutput_csv.cpp)
 target_sources(paleo_services_pythonruntime_obj PRIVATE src/services/pythonsandboxprovider.cpp)
-target_sources(paleo_services_core_obj PRIVATE )
-# P3g：python workflow 源已迁 paleo_workflow_python
 # tst_pythonsandboxreadiness 已并入 extra-agent-python.cmake 的 #980 第四十二批 runner。
 # #980 第四十一批：5 个 Python generated/output services QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
@@ -583,8 +579,6 @@ target_sources(paleo_services_pythonanalysis_obj PRIVATE
   src/services/pythonnumerictablequery.cpp src/services/pythontableoutputschema.cpp)
 target_sources(paleo_services_query_obj PRIVATE src/services/projectquery_numeric_table.cpp)
 target_link_libraries(paleo_services_query_obj PUBLIC paleo_services_pythonanalysis_obj)
-target_sources(paleo_services_core_obj PRIVATE )
-# P3g：python workflow 源已迁 paleo_workflow_python
 target_sources(paleo_app_agentproviders_obj PRIVATE src/app/pythoninputbinding_internal.cpp src/app/pythonnumerictablewiring.cpp)
 # tst_pythonnumerictable 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
 add_paleo_test(tst_pythonnumerictablewiring LIBS paleo_app_agentproviders)
@@ -616,8 +610,6 @@ endif()
 target_sources(paleo_services_pythonanalysis_obj PRIVATE
   src/services/pythonimageoutput.cpp src/services/pythongeneratedoutputschema.cpp)
 target_link_libraries(paleo_services_pythonanalysis_obj PRIVATE Qt6::Gui)
-target_sources(paleo_services_core_obj PRIVATE )
-# P3g：python workflow 源已迁 paleo_workflow_python
 # tst_pythonimageoutput 已并入 extra-agent-python-generated.cmake 的 #980 第四十一批 runner。
 option(PALEO_TEST_PYTHON_GENERATED_OUTPUTS_NATIVE "Register real SDK/Python three-port output acceptance" OFF)
 if(PALEO_TEST_PYTHON_GENERATED_OUTPUTS_NATIVE)
@@ -690,7 +682,6 @@ target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/som.cpp)
 # ==== merged from cmake/extra-xplot-sup-service.cmake ====
 # 方向46 交会有监督分类：domain/services/workflow 集成（训练集/监督分支/置信度伴生栅格）。
 # 归口 agent-D；并行方向惯例——只在本文件追加 target_sources/add_paleo_test。
-target_sources(paleo_services_core_obj PRIVATE )
 add_paleo_test(tst_faciessupervised LIBS paleo_workflow)
 
 # ==== merged from cmake/extra-xplot-sup-ui.cmake ====

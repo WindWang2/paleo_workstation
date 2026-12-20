@@ -130,18 +130,16 @@ set(PALEO_TEST_TIMEOUT 300 CACHE STRING "Default per-test ctest TIMEOUT in secon
 set(PALEO_QTEST_FIRST_RUN_DIR "${CMAKE_BINARY_DIR}/Testing/qtest-first-run")
 file(MAKE_DIRECTORY "${PALEO_QTEST_FIRST_RUN_DIR}")
 
-# ---- 跨方向契约：add_paleo_test(name [LIBS ...] [SOURCES ...] [MODULE m]) ----
-# 单参旧式调用零改动可用（回退 paleo_core 伞）——cmake/extra-*.cmake 里
-# 四个并行方向都是旧式调用，勿破坏。新式 LIBS 给最小链接集（链接瘦身 T1：
-# touch 单模块不再牵连全部测试 relink）。显式 MODULE 决定 ctest LABEL/测试
-# 模块 owner；未给 MODULE 的旧式调用暂按依赖序首个 paleo_<module> 推导
-#（CI -L 分步用，不拆 job）。
+# ---- 跨方向契约：add_paleo_test(name LIBS ... [SOURCES ...] [MODULE m]) ----
+# 全部调用方均已迁移到显式最小 LIBS（paleo_core 伞回退已退役）；缺 LIBS 立即报错，
+# 避免新测试无声回链巨伞。显式 MODULE 决定 ctest LABEL/测试模块 owner；未给
+# MODULE 的调用按依赖序首个 paleo_<module> 推导（CI -L 分步用，不拆 job）。
 # 注册行保持单行；并行合并冲突时保留双方行。
 function(add_paleo_test name)
   cmake_parse_arguments(PARSE_ARGV 1 apt "" "MODULE" "LIBS;SOURCES")
   set(_libs ${apt_LIBS})
   if(NOT _libs)
-    set(_libs paleo_core)
+    message(FATAL_ERROR "add_paleo_test(${name}): explicit LIBS required (paleo_core umbrella fallback retired)")
   endif()
   if(NOT apt_SOURCES)
     set(apt_SOURCES tests/${name}.cpp)

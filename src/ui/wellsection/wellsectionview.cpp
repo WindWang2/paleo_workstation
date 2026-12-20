@@ -1,0 +1,226 @@
+// 层：视图
+#include "ui/wellsection/wellsectionview.h"
+
+#include "linkage/selectioncontext.h"
+#include "linkage/viewlinkagehub.h"
+#include "ui/wellsection/wellsectionpanel.h"
+#include "ui/wellsection/wellsectionscene.h"
+
+#include <QCoreApplication>
+#include <QStringList>
+#include <QUuid>
+#include <QVBoxLayout>
+
+namespace {
+
+using namespace paleo::workspace;
+
+class WellSectionViewFactory final : public IPaleoViewFactory {
+public:
+  explicit WellSectionViewFactory(WellSectionViewHooks hooks)
+      : m_hooks(std::move(hooks)) {
+    m_desc.viewTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
+    m_desc.displayName = QCoreApplication::translate("BuiltinViewFactories", "连井剖面");
+    m_desc.iconName = QStringLiteral("mActionJoinLines.svg");
+    m_desc.capabilities = ViewCapability::Editable | ViewCapability::MultiInstance |
+                          ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
+                          ViewCapability::SupportsUndoRedo | ViewCapability::SupportsStratigraphicContext;
+    m_desc.bindings = {
+        {QString::fromLatin1(DataItemKinds::kWellSection), {}, ViewBindingRole::Primary, 20},
+    };
+  }
+
+  const ViewTypeDescriptor &descriptor() const override { return m_desc; }
+
+  paleo::Result<IPaleoView *> createView(const ViewOpenRequest &request,
+                                         QWidget *parent) override {
+    const QString instanceId =
+        QStringLiteral("well_section:") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto *view = new WellSectionView(instanceId, m_hooks, parent);
+    view->setLinkageChannel(request.linkageChannel);
+    if (request.primaryItem.isValid()) {
+      (void)view->bindPrimary(request.primaryItem);
+    }
+    if (m_hooks.onViewCreated) {
+      m_hooks.onViewCreated(view);
+    }
+    return paleo::Result<IPaleoView *>::ok(view);
+  }
+
+private:
+  ViewTypeDescriptor m_desc;
+  WellSectionViewHooks m_hooks;
+};
+
+} // namespace
+
+WellSectionView::WellSectionView(const QString &instanceId,
+                                 WellSectionViewHooks hooks,
+                                 QWidget *parent)
+    : QWidget(parent),
+      m_instanceId(instanceId),
+      m_hooks(std::move(hooks)) {
+  setObjectName(QStringLiteral("wellSectionView.") + m_instanceId);
+  setProperty("paleo.viewInstanceId", m_instanceId);
+  setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  setMinimumSize(0, 0);
+
+  auto *lay = new QVBoxLayout(this);
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(0);
+  m_panel = new WellSectionPanel(m_hooks.selection, this);
+  m_panel->setMinimumSize(0, 0);
+  lay->addWidget(m_panel, 1);
+
+  if (m_hooks.linkageHub) {
+    m_hooks.linkageHub->registerView(
+        m_instanceId,
+        m_channel,
+        ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
+            ViewCapability::SupportsSelectionSync | ViewCapability::SupportsStratigraphicContext,
+        [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
+  }
+  wirePanelSignals();
+  refreshMetricsReadout();
+}
+
+WellSectionView::~WellSectionView() {
+  if (m_hooks.linkageHub) {
+    m_hooks.linkageHub->unregisterView(m_instanceId);
+  }
+}
+
+QString WellSectionView::viewTypeId() const {
+  return QString::fromLatin1(ViewTypeIds::kWellSection);
+}
+
+QList<DataItemRef> WellSectionView::boundItems() const {
+  return m_primaryItem.isValid() ? QList<DataItemRef>{m_primaryItem} : QList<DataItemRef>{};
+}
+
+paleo::VoidResult WellSectionView::bindPrimary(const DataItemRef &item) {
+  m_primaryItem = item;
+  emit titleChanged(title());
+  return paleo::VoidResult::ok({});
+}
+
+QString WellSectionView::title() const {
+  if (m_panel && !m_panel->wells().isEmpty()) {
+    return tr("连井剖面 (%1 井)").arg(m_panel->wells().size());
+  }
+  return tr("连井剖面");
+}
+
+void WellSectionView::setLinkageChannel(LinkageChannel channel) {
+  m_channel = channel;
+  if (m_hooks.linkageHub) {
+    m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
+  }
+}
+
+void WellSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
+  if (!m_panel || event.originViewId == m_instanceId || m_channel == LinkageChannel::None) {
+    return;
+  }
+  if (event.kind == LinkageEventKind::SelectionSync &&
+      ViewLinkageHub::isWellSelectionDomain(event.selectionDomain) &&
+      !event.selectedIds.isEmpty()) {
+    m_panel->selectWell(event.selectedIds.first());
+  } else if (event.kind == LinkageEventKind::LocationFocus && !event.wellId.isEmpty()) {
+    m_panel->selectWell(event.wellId);
+  }
+}
+
+QVariantMap WellSectionView::saveViewState() const {
+  QVariantMap state;
+  if (!m_panel) {
+    return state;
+  }
+  state.insert(QStringLiteral("wellIds"), m_panel->wellIds());
+  state.insert(QStringLiteral("themeId"), m_panel->themeId());
+  state.insert(QStringLiteral("highlightEnabled"), m_panel->highlightEnabled());
+  state.insert(QStringLiteral("seismicEnabled"), m_panel->seismicEnabled());
+  state.insert(QStringLiteral("faultsEnabled"), m_panel->faultsEnabled());
+  state.insert(QStringLiteral("flattenTop"), m_panel->flattenTop());
+  state.insert(QStringLiteral("spacingMode"), static_cast<int>(m_panel->spacingMode()));
+  state.insert(QStringLiteral("depthDomain"), static_cast<int>(m_panel->depthDomain()));
+  return state;
+}
+
+paleo::VoidResult WellSectionView::restoreViewState(const QVariantMap &state) {
+  if (!m_panel) {
+    return paleo::VoidResult::ok({});
+  }
+  const QString themeId = state.value(QStringLiteral("themeId")).toString();
+  if (!themeId.isEmpty()) {
+    m_panel->setThemeId(themeId);
+  }
+  if (state.contains(QStringLiteral("highlightEnabled"))) {
+    m_panel->setHighlightEnabled(state.value(QStringLiteral("highlightEnabled")).toBool());
+  }
+  if (state.contains(QStringLiteral("seismicEnabled"))) {
+    m_panel->setSeismicEnabled(state.value(QStringLiteral("seismicEnabled")).toBool());
+  }
+  if (state.contains(QStringLiteral("faultsEnabled"))) {
+    m_panel->setFaultsEnabled(state.value(QStringLiteral("faultsEnabled")).toBool());
+  }
+  if (state.contains(QStringLiteral("flattenTop"))) {
+    m_panel->setFlattenTop(state.value(QStringLiteral("flattenTop")).toString());
+  }
+  if (state.contains(QStringLiteral("spacingMode"))) {
+    const int mode = state.value(QStringLiteral("spacingMode")).toInt();
+    m_panel->setSpacingMode(static_cast<wellsection::SpacingMode>(mode));
+  }
+  if (state.contains(QStringLiteral("depthDomain"))) {
+    const int dom = state.value(QStringLiteral("depthDomain")).toInt();
+    m_panel->setDepthDomain(static_cast<wellsection::DepthDomain>(dom));
+  }
+  const QStringList wellIds = state.value(QStringLiteral("wellIds")).toStringList();
+  if (!wellIds.isEmpty()) {
+    m_panel->setWellIds(wellIds);
+  }
+  refreshMetricsReadout();
+  emit titleChanged(title());
+  return paleo::VoidResult::ok({});
+}
+
+void WellSectionView::wirePanelSignals() {
+  if (!m_panel) {
+    return;
+  }
+  if (auto *view = m_panel->graphicsView()) {
+    connect(view, &wellsectionui::View::hoverChanged, this, [this](const QString &text) {
+      m_statusReadout.cursorText = text;
+      emit statusReadoutChanged(m_statusReadout);
+    });
+  }
+  connect(m_panel, &WellSectionPanel::wellClicked, this, [this](const QString &wellId) {
+    if (!m_hooks.linkageHub || m_channel == LinkageChannel::None || wellId.isEmpty()) {
+      return;
+    }
+    ViewLinkageEvent ev;
+    ev.kind = LinkageEventKind::SelectionSync;
+    ev.channel = m_channel;
+    ev.originViewId = m_instanceId;
+    ev.selectionDomain = QStringLiteral("wellpanel");
+    ev.selectedIds = {wellId};
+    m_hooks.linkageHub->publish(std::move(ev));
+  });
+  connect(m_panel, &WellSectionPanel::wellIdsChanged, this, [this](const QStringList &) {
+    refreshMetricsReadout();
+    emit titleChanged(title());
+  });
+}
+
+void WellSectionView::refreshMetricsReadout() {
+  if (!m_panel) {
+    return;
+  }
+  const QString status = m_panel->statusText().trimmed();
+  m_statusReadout.primaryMetrics = status.isEmpty() ? tr("连井剖面") : status;
+  emit statusReadoutChanged(m_statusReadout);
+}
+
+std::shared_ptr<IPaleoViewFactory> createWellSectionViewFactory(WellSectionViewHooks hooks) {
+  return std::make_shared<WellSectionViewFactory>(std::move(hooks));
+}

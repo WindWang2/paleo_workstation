@@ -2674,7 +2674,9 @@
         "src/ui/wellsection/wellsectionscene_faults.cpp",
         "src/ui/wellsection/wellsectionscene_images.cpp",
         "src/ui/wellsection/wellsectionscene_seismicgap.cpp",
-        "src/ui/wellsection/wellsectionstyle.cpp"
+        "src/ui/wellsection/wellsectionstyle.cpp",
+        "src/ui/wellsection/wellsectionview.cpp",
+        "src/ui/wellsection/wellsectionview.h"
       ],
       "links": [
         "paleo_domain",

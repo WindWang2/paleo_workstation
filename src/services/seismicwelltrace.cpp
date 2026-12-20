@@ -27,7 +27,9 @@ bool wellPathGridPositions(const std::vector<seismic::WellTrajSample>& path,doub
 }
 namespace {
 bool pointGrid(const data::SeismicCoordinateRange& g,double x,double y,int& il,int& xl){
- if(!g.affineValid||g.corners.size()!=4)return false;
+ // #1381：号域非恒定正步长时 axisStep 为 0，inlineMin+索引*0 会把每口直井都
+ // 映射到最小线号——号域无法线性还原则直井取道不可定位（宁失败不读错道）。
+ if(!g.affineValid||g.corners.size()!=4||g.inlineStep<=0||g.crosslineStep<=0)return false;
  const auto& p=g.corners[0];const double ax=(g.corners[3].x-p.x)/std::max(1,g.inlineCount-1);
  const double ay=(g.corners[3].y-p.y)/std::max(1,g.inlineCount-1);
  const double bx=(g.corners[1].x-p.x)/std::max(1,g.crosslineCount-1),by=(g.corners[1].y-p.y)/std::max(1,g.crosslineCount-1);

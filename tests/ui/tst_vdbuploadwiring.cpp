@@ -17,7 +17,8 @@
 #include <QTreeWidget>
 
 #include "../src/services/vdbgateway.h"
-#include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbdownloadpage.h"
+#include "../src/ui/vdb/vdbexchangedialog.h"
 #include "../src/ui/vdb/vdbpanelwiring.h"
 #include "../src/ui/vdb/vdbpreviewdialog.h"
 #include "../src/ui/vdb/vdbprojectpicker.h"
@@ -177,15 +178,35 @@ void importA1(UploadHarness &h) {
   h.workflow.setProject(&h.facade, catalog, true, QStringLiteral("EPSG:32650"));
 }
 
-// 显示面板、等目录到、切到上传页。
-void openUploadPage(VdbExchangePanel &panel) {
+
+class VdbUploadDialogHarness final : public VdbExchangeDialog {
+public:
+  VdbUploadDialogHarness()
+      : VdbExchangeDialog(new VdbUploadPage, QStringLiteral("VDB 数据上传"), true),
+        downloadPageWidget(new VdbDownloadPage),
+        recordsPageWidget(new VdbTransferRecordsPage),
+        downloadDlg(new VdbExchangeDialog(downloadPageWidget, QStringLiteral("VDB 数据下载"), true, this)),
+        recordsDlg(new VdbExchangeDialog(recordsPageWidget, QStringLiteral("VDB 传输记录"), false, this)) {}
+  VdbDownloadPage *downloadPage() const { return downloadPageWidget; }
+  VdbUploadPage *uploadPage() const { return qobject_cast<VdbUploadPage *>(page()); }
+  VdbTransferRecordsPage *recordsPage() const { return recordsPageWidget; }
+  VdbExchangeDialogs dialogs() {
+    return {downloadDlg, this, recordsDlg, downloadPageWidget, uploadPage(), recordsPageWidget};
+  }
+  VdbDownloadPage *downloadPageWidget = nullptr;
+  VdbTransferRecordsPage *recordsPageWidget = nullptr;
+  VdbExchangeDialog *downloadDlg = nullptr;
+  VdbExchangeDialog *recordsDlg = nullptr;
+};
+
+// 显示独立上传对话框并等目录到达。
+void openUploadPage(VdbUploadDialogHarness &panel) {
   panel.show();
   QTRY_VERIFY(connectionText(&panel).contains(QStringLiteral("已连接")));
-  widget<QTabBar>(&panel, "vdbTabs")->setCurrentIndex(1);
 }
 
 // 把面板收到指定大小。分两步：跨过并排/上下排的界线时当前页自己的最小宽度才变小，第二次才收得到。
-void squeeze(VdbExchangePanel &panel, int width, int height) {
+void squeeze(VdbUploadDialogHarness &panel, int width, int height) {
   for (int step = 0; step < 2; ++step) {
     panel.resize(width, height);
     QTest::qWait(100);
@@ -194,7 +215,7 @@ void squeeze(VdbExchangePanel &panel, int width, int height) {
 
 // 等面板静下来：最小尺寸连续四次轮询都不变。切页签那一下按的是页面当时的内容——页面自己还在变（一趟结束
 // 前后的几次状态推送晚到）时，切过去之后最小尺寸跟着变，不是切页的问题，所以先等它落完。
-void settle(VdbExchangePanel &panel) {
+void settle(VdbUploadDialogHarness &panel) {
   QSize last = panel.minimumSizeHint();
   for (int idle = 0; idle < 4;) {
     QTest::qWait(50);
@@ -205,7 +226,7 @@ void settle(VdbExchangePanel &panel) {
 }
 
 // 面板、上传页和它几块各自的最小尺寸：断言失败时带在消息里，看是哪一块的尺寸还没跟上。
-QString uploadPageSizes(VdbExchangePanel &panel) {
+QString uploadPageSizes(VdbUploadDialogHarness &panel) {
   QStringList parts;
   const auto add = [&parts](const QString &name, const QWidget *w) {
     if (!w) return;
@@ -213,7 +234,7 @@ QString uploadPageSizes(VdbExchangePanel &panel) {
         w->minimumSizeHint().height()).arg(w->width());
   };
   add(QStringLiteral("面板"), &panel);
-  for (const char *name : {"vdbPages", "vdbUploadPage", "vdbUploadHeader", "vdbUploadDatasetColumn", "vdbUploadList",
+  for (const char *name : {"vdbUploadPage", "vdbUploadHeader", "vdbUploadDatasetColumn", "vdbUploadList",
                            "vdbUploadContent", "vdbUploadEmptyState", "vdbUploadSummary"})
     add(QString::fromLatin1(name), widget<QWidget>(&panel, name));
   return parts.join(QStringLiteral("；"));
@@ -227,7 +248,7 @@ QVector<VdbProjectPicker *> pickers() {
 }
 
 // 点“从项目添加”，在工程选择里勾上井 A1 的第几类数据（children 的下标），点“添加”。
-void pick(VdbExchangePanel &panel, std::initializer_list<int> datasets) {
+void pick(VdbUploadDialogHarness &panel, std::initializer_list<int> datasets) {
   auto *table = widget<QTableWidget>(panel.uploadPage(), "vdbUploadTable");
   while (table->rowCount() > 0) {
     auto *delBtn = qobject_cast<QPushButton *>(table->cellWidget(0, 11));
@@ -247,7 +268,7 @@ void pick(VdbExchangePanel &panel, std::initializer_list<int> datasets) {
 }
 
 // 选中的那一条的层底 MD 补上，提交前的确认一律答“是”。
-void makeSubmittable(VdbExchangePanel &panel) {
+void makeSubmittable(VdbUploadDialogHarness &panel) {
   auto *page = panel.uploadPage();
   auto *table = widget<QTableWidget>(page, "vdbUploadTable");
   for (int row = 0; row < page->items().size(); ++row) {
@@ -269,12 +290,12 @@ void makeSubmittable(VdbExchangePanel &panel) {
   page->setConfirm([](const QString &, const QString &) { return true; });
 }
 
-bool addEnabled(VdbExchangePanel &panel) {
+bool addEnabled(VdbUploadDialogHarness &panel) {
   return widget<QPushButton>(panel.uploadPage(), "vdbAddButton")->isEnabled();
 }
 
 // 点“提交”。发出去就忙碌，“从项目添加”立刻禁用；返回 false = 没忙碌起来。
-bool submitFromPage(VdbExchangePanel &panel) {
+bool submitFromPage(VdbUploadDialogHarness &panel) {
   widget<QPushButton>(panel.uploadPage(), "vdbSubmitButton")->click();
   return !addEnabled(panel);
 }
@@ -301,7 +322,7 @@ int rowButtonCount(QTableWidget *table, const QString &text) {
 }
 
 // 点记录页里带这个文字的按钮的那一行（文字在“数据名称”列里找）。
-bool clickRecordButton(VdbExchangePanel &panel, const QString &resourceName, const QString &text) {
+bool clickRecordButton(VdbUploadDialogHarness &panel, const QString &resourceName, const QString &text) {
   auto *table = widget<QTableWidget>(panel.recordsPage(), "vdbTransferTable");
   for (int row = 0; row < table->rowCount(); ++row) {
     if (table->item(row, 2)->text() != resourceName) continue;
@@ -329,10 +350,6 @@ private slots:
   void receiversDialogHandsTheSelectionBack();
   void destroyedPartnersStopCallbacks();
   void closingTheProjectClosesThePicker();
-  void hiddenWidePageDoesNotBlockNarrowing();
-  void hiddenTallPageDoesNotHoldTheHeight();
-  void showingAHiddenPageDoesNotFlashWide();
-  void switchingBackToTheUploadTabKeepsTheNarrowSize();
   void emptyStateIsNotClippedAfterNarrowing();
 };
 
@@ -342,8 +359,8 @@ void TestVdbUploadWiring::pickFillsTheListWithPrefilledValues() {
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   // 页头的可直发软件来自目录
@@ -378,8 +395,8 @@ void TestVdbUploadWiring::uploadRunsOneJobAndSettlesBusy() {
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   pick(panel, {0, 1, 2, 3, 4});
@@ -419,8 +436,8 @@ void TestVdbUploadWiring::recordsFollowTheStore() {
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   pick(panel, {0});
@@ -433,7 +450,7 @@ void TestVdbUploadWiring::recordsFollowTheStore() {
   auto *transfers = widget<QTableWidget>(panel.recordsPage(), "vdbTransferTable");
   auto *direction = widget<QComboBox>(panel.recordsPage(), "vdbRecordsDirection");
   QCOMPARE(transfers->rowCount(), 6); // 导入井的五条下载 + 一条上传
-  QCOMPARE(widget<QTabBar>(&panel, "vdbTabs")->tabText(2), QStringLiteral("传输记录 (6)"));
+  QCOMPARE(widget<QPushButton>(&panel, "vdbRecordsButton")->text(), QStringLiteral("传输记录 (6)"));
   direction->setCurrentIndex(direction->findText(QStringLiteral("上传")));
   QCOMPARE(transfers->rowCount(), 1);
   QCOMPARE(transfers->item(0, 1)->text(), QStringLiteral("上传"));
@@ -446,7 +463,7 @@ void TestVdbUploadWiring::recordsFollowTheStore() {
   h.workflow.setProject(nullptr, nullptr);
   emit h.workflow.projectChanged();
   QTRY_COMPARE(transfers->rowCount(), 0);
-  QCOMPARE(widget<QTabBar>(&panel, "vdbTabs")->tabText(2), QStringLiteral("传输记录"));
+  QCOMPARE(widget<QPushButton>(&panel, "vdbRecordsButton")->text(), QStringLiteral("传输记录"));
 }
 
 // 记录页上的动作都真的到了编排：重试接着记录的阶段走（已上传的文件不重传）；取消落到带着这条记录的
@@ -456,8 +473,8 @@ void TestVdbUploadWiring::retryCancelAndReviewCallTheWorkflow() {
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   auto *transfers = widget<QTableWidget>(panel.recordsPage(), "vdbTransferTable");
@@ -559,8 +576,8 @@ void TestVdbUploadWiring::previewReachesTheWorkflow() {
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   pick(panel, {0});
@@ -584,8 +601,8 @@ void TestVdbUploadWiring::receiversDialogHandsTheSelectionBack() {
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   widget<QComboBox>(panel.uploadPage(), "vdbReceiverSoftware")->setCurrentIndex(1);
@@ -619,8 +636,8 @@ void TestVdbUploadWiring::destroyedPartnersStopCallbacks() {
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
   {
-    VdbExchangePanel panel;
-    connectVdbPanel(&panel, &first->workflow, host.callbacks());
+    VdbUploadDialogHarness panel;
+    connectVdbDialogs(panel.dialogs(), &first->workflow, host.callbacks(), &panel);
     openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
     pick(panel, {0});
@@ -635,8 +652,8 @@ void TestVdbUploadWiring::destroyedPartnersStopCallbacks() {
   auto second = std::make_unique<UploadHarness>();
   importA1(*second);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &second->workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &second->workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   pick(panel, {0});
@@ -655,8 +672,8 @@ void TestVdbUploadWiring::closingTheProjectClosesThePicker() {
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   widget<QPushButton>(panel.uploadPage(), "vdbAddButton")->click();
@@ -670,118 +687,14 @@ void TestVdbUploadWiring::closingTheProjectClosesThePicker() {
   QVERIFY(!widget<QPushButton>(panel.uploadPage(), "vdbAddButton")->isEnabled());
 }
 
-// 页面栈只摆当前页，藏着的页留着上一次的宽度和布局。面板宽的时候在「下载」页（三栏并排，最小宽度近千），
-// 切到「上传」再把面板收窄：藏着的下载页不能把面板顶在并排的宽度上收不窄——面板的最小尺寸只看当前页。
-void TestVdbUploadWiring::hiddenWidePageDoesNotBlockNarrowing() {
-  UploadHarness h;
-  importA1(h);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
-  openUploadPage(panel);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
-  panel.resize(1380, 800);
-  tabs->setCurrentIndex(0);
-  QTest::qWait(100);
-  tabs->setCurrentIndex(1);
-  QTest::qWait(100);
-
-  squeeze(panel, 420, 760);
-  QCOMPARE(panel.size(), QSize(420, 760));
-}
-
-// 上下排的上传页高。窄着的时候它藏在后面、停在「传输记录」页：面板的最小高度也只看当前页。
-void TestVdbUploadWiring::hiddenTallPageDoesNotHoldTheHeight() {
-  UploadHarness h;
-  importA1(h);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
-  openUploadPage(panel);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
-  panel.resize(1380, 800);
-  QTest::qWait(100);
-  squeeze(panel, 420, 760);
-  const int tall = panel.minimumSizeHint().height();
-  QVERIFY2(tall >= panel.recordsPage()->minimumSizeHint().height() + 300, "上下排的上传页本来就高");
-
-  tabs->setCurrentIndex(2);
-  QTest::qWait(100);
-  QVERIFY2(panel.minimumSizeHint().height() < tall - 150, "藏着的页面不占最小高度");
-}
-
-// 窄着停在「传输记录」页，切回「下载」页：下载页上次的宽度还是宽的，不能先按那个宽度并排摆一次——最小宽度
-// 一撑，窗口被放大之后就缩不回去。
-void TestVdbUploadWiring::showingAHiddenPageDoesNotFlashWide() {
-  UploadHarness h;
-  importA1(h);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
-  openUploadPage(panel);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
-  panel.resize(1380, 800);
-  QTest::qWait(100);
-  squeeze(panel, 420, 760);
-  tabs->setCurrentIndex(2);
-  QTest::qWait(100);
-
-  tabs->setCurrentIndex(0);
-  QTest::qWait(200);
-  QCOMPARE(panel.size(), QSize(420, 760));
-}
-
-// 上传页宽着跑过一趟（清单清空、留一句结果），停到别的页签，面板收窄，再切回来：面板还是这么宽。
-// 藏起来之前它已经改回上下排，但页面自己那层布局缓存的还是并排时的最小尺寸（补填表单三项一行），
-// 外层在 showEvent 之前就按这份缓存把窗口摆好了。
-void TestVdbUploadWiring::switchingBackToTheUploadTabKeepsTheNarrowSize() {
-  UploadHarness h;
-  importA1(h);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
-  openUploadPage(panel);
-  if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
-  auto *tabs = widget<QTabBar>(&panel, "vdbTabs");
-  panel.resize(1380, 800);
-  pick(panel, {0, 1, 2, 3, 4});
-  if (QTest::currentTestFailed()) return;
-  makeSubmittable(panel);
-  QVERIFY(submitFromPage(panel));
-  finishRun(h.workflow);
-  for (int waited = 0; addEnabled(panel) == false && waited < 10000; waited += 50) QTest::qWait(50);
-  QVERIFY(addEnabled(panel));
-  settle(panel);
-  tabs->setCurrentIndex(2);
-  QTest::qWait(100);
-  squeeze(panel, 340, 760);
-  QCOMPARE(panel.size(), QSize(340, 760));
-
-  tabs->setCurrentIndex(1);
-  const QSize applied(panel.minimumWidth(), panel.minimumHeight()); // 切过来的那一刻窗口就按它定最小尺寸
-  const QString atSwitch = uploadPageSizes(panel);
-  QTest::qWait(200);
-  QCOMPARE(panel.size(), QSize(340, 760));
-  // 得已经是最终的尺寸；不是的话消息里对着看每一块前后的大小。
-  QVERIFY2(applied == QSize(panel.minimumWidth(), panel.minimumHeight()),
-           qPrintable(QStringLiteral("切过来时 %1\n稳定后 %2").arg(atSwitch, uploadPageSizes(panel))));
-}
-
 // 面板宽的时候看过上传页（空清单的说明排成一行），再收窄：说明折成三行，高度要跟着给够，不能裁。
 void TestVdbUploadWiring::emptyStateIsNotClippedAfterNarrowing() {
   UploadHarness h;
   importA1(h);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   Host host;
-  VdbExchangePanel panel;
-  connectVdbPanel(&panel, &h.workflow, host.callbacks());
+  VdbUploadDialogHarness panel;
+  connectVdbDialogs(panel.dialogs(), &h.workflow, host.callbacks(), &panel);
   openUploadPage(panel);
   if (QTest::currentTestFailed()) return; // 上面的辅助函数里断言失败了：后面的控件状态没有意义
   panel.resize(1380, 800);

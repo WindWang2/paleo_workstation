@@ -22,7 +22,7 @@
 #include <QTreeWidget>
 
 #include "../src/ui/paleotheme.h"
-#include "../src/ui/vdb/vdbexchangepanel.h"
+#include "../src/ui/vdb/vdbexchangedialog.h"
 #include "../src/ui/vdb/vdberrortext.h"
 #include "../src/ui/vdb/vdbpreviewdialog.h"
 #include "../src/ui/vdb/vdbprojectpicker.h"
@@ -586,48 +586,34 @@ void TestVdbUploadPage::reviewRowSaysWhatHappened() {
   QVERIFY(cell->toolTip().contains(QStringLiteral("SubmissionUnknown")));
 }
 
-// 面板的“上传”“传输记录”页签打开的是真页面（PR-C 里是占位的空状态页），状态照常推进去。
+// 独立三对话框承载下载/上传/传输记录页：记录按钮发信号、带计数徽章，页面状态独立生效。
 void TestVdbUploadPage::panelUploadTabIsWired() {
-  VdbExchangePanel panel;
-  auto *tabs = panel.findChild<QTabBar *>("vdbTabs");
-  auto *pages = panel.findChild<QStackedWidget *>();
-  QVERIFY(tabs && pages);
-  // 真的切了页才发信号，并能问出上传页是不是当前页（接线层据此在上传页打开时才去读工程里能传的数据）。
-  QSignalSpy changed(&panel, &VdbExchangePanel::pageChanged);
-  QCOMPARE(panel.uploadPageActive(), false);
-  tabs->setCurrentIndex(1);
-  QCOMPARE(changed.size(), 1);
-  QCOMPARE(panel.uploadPageActive(), true);
-  QVERIFY(qobject_cast<VdbUploadPage *>(panel.uploadPage()));
-  QVERIFY(panel.uploadPage()->findChild<QTableWidget *>("vdbUploadTable"));
-  QVERIFY(qobject_cast<VdbTransferRecordsPage *>(panel.recordsPage()));
-  QVERIFY(panel.recordsPage()->findChild<QTableWidget *>("vdbTransferTable"));
-  tabs->setCurrentIndex(1);
-  QCOMPARE(pages->currentWidget(), panel.uploadPage());
-  tabs->setCurrentIndex(2);
-  QCOMPARE(pages->currentWidget(), panel.recordsPage());
-  QCOMPARE(changed.size(), 2);
-  QCOMPARE(panel.uploadPageActive(), false);
-  tabs->setCurrentIndex(2); // 页没变：不发
-  QCOMPARE(changed.size(), 2);
-  panel.showDownloadPage();
-  QCOMPARE(changed.size(), 3);
-  QCOMPARE(panel.uploadPageActive(), false);
-  tabs->setCurrentIndex(1);
-  // 页签上带记录数。
-  panel.setTransferCount(3);
-  QCOMPARE(tabs->tabText(2), QStringLiteral("传输记录 (3)"));
-  panel.setTransferCount(0);
-  QCOMPARE(tabs->tabText(2), QStringLiteral("传输记录"));
-  // 面板的状态推进两个页面：禁用的原因跟着变。
-  auto *add = panel.uploadPage()->findChild<QPushButton *>("vdbAddButton");
-  auto *submit = panel.uploadPage()->findChild<QPushButton *>("vdbSubmitButton");
+  auto *upload = new VdbUploadPage;
+  VdbExchangeDialog uploadDialog(upload, QStringLiteral("VDB 数据上传"), true);
+  auto *records = new VdbTransferRecordsPage;
+  VdbExchangeDialog recordsDialog(records, QStringLiteral("VDB 传输记录"), false);
+  QVERIFY(upload->findChild<QTableWidget *>("vdbUploadTable"));
+  QVERIFY(records->findChild<QTableWidget *>("vdbTransferTable"));
+  QVERIFY(!recordsDialog.findChild<QPushButton *>("vdbRecordsButton"));
+  auto *recordsBtn = uploadDialog.findChild<QPushButton *>("vdbRecordsButton");
+  QVERIFY(recordsBtn);
+  QSignalSpy requested(&uploadDialog, &VdbExchangeDialog::recordsRequested);
+  recordsBtn->click();
+  QCOMPARE(requested.size(), 1);
+  uploadDialog.setTransferCount(3);
+  QCOMPARE(recordsBtn->text(), QStringLiteral("传输记录 (3)"));
+  uploadDialog.setTransferCount(0);
+  QCOMPARE(recordsBtn->text(), QStringLiteral("传输记录"));
+  auto *add = upload->findChild<QPushButton *>("vdbAddButton");
+  auto *submit = upload->findChild<QPushButton *>("vdbSubmitButton");
+  upload->setProjectOpen(false);
   QVERIFY(!add->isEnabled());
   QVERIFY(add->toolTip().contains(QStringLiteral("没有打开的工程")));
-  panel.setProjectOpen(true);
+  upload->setProjectOpen(true);
   QVERIFY(add->isEnabled());
   QVERIFY(submit->toolTip().contains(QStringLiteral("尚未连接平台")));
-  panel.setConnected(true, "本地模拟器", "tester");
+  upload->setConnected(true);
+  uploadDialog.setConnected(true, QStringLiteral("本地模拟器"), QStringLiteral("tester"));
   QVERIFY(add->isEnabled());
 }
 

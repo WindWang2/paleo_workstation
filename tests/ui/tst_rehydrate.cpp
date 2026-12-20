@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QThread>
 #include <QElapsedTimer>
@@ -16,7 +17,7 @@
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/io/dataimportservice.h"
 #include "../src/services/paleotaskservice.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <atomic>
 
@@ -334,14 +335,6 @@ private slots:
   }
 };
 
-int main( int argc, char *argv[] )
-{
-  if ( !QgisRuntime::initialize( QStringLiteral( "/usr" ) ) )
-    qFatal( "QgisRuntime::initialize failed" );
-  TestRehydrate tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestRehydrate )
 
 #include "tst_rehydrate.moc"

@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QSignalSpy>
 
@@ -341,17 +342,6 @@ void TestPreviewMapTools::profileEscapeClearsAndReturnsPan()
   QCOMPARE(m_mgr->activeToolId(), PreviewMapToolManager::kPan);
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestPreviewMapTools tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPreviewMapTools )
 
 #include "tst_previewmap_tools.moc"

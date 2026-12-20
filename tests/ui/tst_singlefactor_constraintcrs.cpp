@@ -4,6 +4,7 @@
 // 绘制入库必须从画布 CRS 显式变换到本地工程网格（等价只认同一坐标系），
 // 读出的 QGIS 图层带本地工程网格 CRS（配准工程经显式坐标操作显示），
 // 编辑会话换源不丢 CRS。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QDir>
 #include <QSignalSpy>
@@ -400,17 +401,6 @@ private slots:
   }
 };
 
-int main( int argc, char *argv[] )
-{
-  if ( !QgisRuntime::initialize( QStringLiteral( "/usr" ) ) )
-  {
-    qFatal( "QgisRuntime::initialize failed" );
-    return 1;
-  }
-  TestConstraintCrs tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestConstraintCrs )
 
 #include "tst_singlefactor_constraintcrs.moc"

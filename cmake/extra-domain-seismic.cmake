@@ -544,7 +544,6 @@ add_paleo_test(tst_singlefactor_constraintreceipts LIBS paleo_workflow paleo_alg
 # P1-C：约束库 CRS 契约（画布 → 本地工程网格显式变换；无 SRS 库层补 CRS）。
 target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/constraintcrs.cpp)
-add_paleo_test(tst_singlefactor_constraintcrs LIBS paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_mapping paleo_workflow_mapping)
 
 # P2：网格化引擎（距离变换 / 最小曲率）按统一语义读完全阻断打断线并出回执。
 target_sources(paleo_algorithms_obj PRIVATE

@@ -6,6 +6,7 @@
 // parseDeviationSurvey / parseTimeDepthTable）在本测试以装配期注入的方式进
 // sink（生产等价物：组装根 main.cpp 注入——ui→io include 白名单只放行
 // lasdoc.h，视图层拿不到 io 头，测试壳不受此限）。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -420,17 +421,6 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestWellCompositeShell tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestWellCompositeShell )
 
 #include "tst_wellcomposite_shell.moc"

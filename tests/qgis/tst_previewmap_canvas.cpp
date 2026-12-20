@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QDateTime>
 #include <QDir>
@@ -752,17 +753,6 @@ void TestPreviewMapCanvas::overlayFollowsCanvasResize()
   QVERIFY(after.width() > before.width()); // 覆盖层跟随画布尺寸
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestPreviewMapCanvas tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPreviewMapCanvas )
 
 #include "tst_previewmap_canvas.moc"

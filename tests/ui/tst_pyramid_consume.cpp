@@ -3,6 +3,7 @@
 //   · buildRasterOverviews（GDAL 外部 .ovr——受管 RAW 字节不动）；
 //   · 大图「全图视口读块」改前/改后：概览在场时 GDAL provider 降采样读
 //     走概览层（画布每次重渲的同一 IO 路径）。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QApplication>
 #include <QDir>
@@ -173,18 +174,6 @@ class TestPyramidConsume : public QObject
     }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  // QgsApplication（QgisRuntime 建）即进程 QApplication——不再叠 QApplication。
-  TestPyramidConsume tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPyramidConsume )
 
 #include "tst_pyramid_consume.moc"

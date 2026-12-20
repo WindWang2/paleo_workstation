@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 
 #include "../src/qgis/previewidentify.h"
@@ -295,17 +296,6 @@ void TestPreviewIdentify::rectIdentifyEmptyRectIsEmpty()
   QVERIFY(m_core.identifyRect({vl.get()}, QgsRectangle(), 10).isEmpty());
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestPreviewIdentify tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPreviewIdentify )
 
 #include "tst_previewmap_identify.moc"

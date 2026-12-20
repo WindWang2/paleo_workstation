@@ -712,17 +712,11 @@ target_sources(paleo_domain_obj PRIVATE src/domain/deviationsurvey.cpp)
 # D5 多井对比 / D6 深度变换 / D7 打磨可达性 / D8 测试与文档。
 
 # ---- D8.x 测试注册 ----
-add_paleo_test(tst_wellcomposite_framework LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
-add_paleo_test(tst_wellcomposite_depth LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
-add_paleo_test(tst_wellcomposite_editing LIBS paleo_domain paleo_io_parse paleo_qgis_map paleo_ui_wellcomposite paleo_io)
 add_paleo_test(tst_wellcomposite_visual LIBS paleo_domain paleo_qgis_map paleo_ui_patterns paleo_ui_theme paleo_ui_wellcomposite)
 target_compile_definitions(tst_wellcomposite_visual PRIVATE
   PATTERNS_JSON_PATH="${CMAKE_SOURCE_DIR}/src/ui/wellcomposite/resources/faciespatterns.json"
   WELLGOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden/wellcomposite")
-add_paleo_test(tst_wellcomposite_multiwell LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
 add_paleo_test(tst_wellcomposite_perf LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
-add_paleo_test(tst_wellcomposite_a11y LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
-add_paleo_test(tst_welllog_defaultview LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
 
 # ==== merged from cmake/extra-welltops.cmake ====
 # 方向 32：井分层编辑与质量管理（well-tops-editor）

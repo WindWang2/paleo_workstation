@@ -395,7 +395,6 @@ src/workflow/mappingevidencereview.cpp:file:1305
 src/workflow/mappingevidencereview.cpp:long:1
 src/workflow/mappingworkbench.cpp:file:1360
 src/workflow/mappingworkbench.cpp:fn:styleLayer:238
-src/workflow/mappingworkbench_consistency.cpp:fn:consistencyImpl:266
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:285
 src/workflow/mappingworkbench_impact.cpp:fn:computeImpactWith:241
 src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:298

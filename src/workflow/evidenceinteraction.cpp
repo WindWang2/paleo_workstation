@@ -4,6 +4,7 @@
 #include "linkage/unitselectionbridge.h"
 #include "mappingworkbench.h"
 #include "../qgis/evidencemapadapter.h"
+#include "../qgis/faciesanalysisops.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../qgis/qgiscanvascontroller.h"
@@ -11,9 +12,6 @@
 #include <QScopedValueRollback>
 #include <QTimer>
 #include <QJsonDocument>
-#include <qgsproject.h>
-#include <qgslayertree.h>
-#include <qgsvectorlayer.h>
 
 EvidenceInteraction::EvidenceInteraction(MappingWorkbench *workbench, SelectionContext *selection,
     QgisLayerService *layers, QgisProjectService *project, QgisCanvasController *canvas, QObject *parent)
@@ -48,7 +46,8 @@ EvidenceInteraction::EvidenceInteraction(MappingWorkbench *workbench, SelectionC
       const QVariantMap saved{{"project_id", target.projectId}, {"horizon", target.horizon}, {"layer_id", target.layerId},
         {"asset_id", target.assetId}, {"version_id", target.versionId}, {"feature_uid", target.featureUid},
         {"evidence_id", target.evidenceId}, {"assertion_id", target.assertionId}, {"interpretation_id", target.interpretationId}, {"revision", target.revision}};
-      m_project->project()->writeEntry("paleo/evidenceTarget", "selection", QString::fromUtf8(QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact)));
+      paleo::qgis::writeProjectEntry(m_project, QStringLiteral("paleo/evidenceTarget"), QStringLiteral("selection"),
+          QString::fromUtf8(QJsonDocument::fromVariant(saved).toJson(QJsonDocument::Compact)));
     });
   }
   if (project) {
@@ -59,7 +58,7 @@ EvidenceInteraction::EvidenceInteraction(MappingWorkbench *workbench, SelectionC
         if (!m_project || !m_selection || !m_workbench || session != m_project->sessionId()) return;
         // Adopted qgz layers already exist and do not emit layerInstantiated.
         if (m_layers) for (const auto &declaration : m_layers->declared()) observe(declaration.layerId);
-        const auto json = m_project->project()->readEntry("paleo/evidenceTarget", "selection");
+        const auto json = paleo::qgis::readProjectEntry(m_project, QStringLiteral("paleo/evidenceTarget"), QStringLiteral("selection"));
         const auto saved = QJsonDocument::fromJson(json.toUtf8()).toVariant().toMap();
         if (saved.value("project_id").toString() != projectId())
           return;
@@ -122,24 +121,15 @@ void EvidenceInteraction::reset() {
   emit detailsChanged({}, m_selection ? m_selection->targetGeneration() : 0);
 }
 void EvidenceInteraction::observe(const QString &id) {
-  if (!m_layers) return;
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(id));
-  if (!layer || layer->fields().indexOf("facies_code") < 0) return;
-  // Connection ownership belongs to this controller, not a persistent layer
-  // property: a second application/session may adopt the same QGIS layer.
-  const auto key = QStringLiteral("evidenceObserver:%1").arg(quintptr(this));
-  if (layer->property(key.toUtf8().constData()).toBool()) return;
-  layer->setProperty(key.toUtf8().constData(), true);
-  connect(layer, &QgsVectorLayer::selectionChanged, this, [this, id] { capture(id); });
-  connect(layer, &QgsVectorLayer::destroyed, this, [this, id, layer] {
-    // An old provider can finish teardown after its replacement is adopted.
-    // Its terminal signal must not clear the replacement target.
-    if (m_layers && m_layers->layer(id) && m_layers->layer(id) != layer) return;
-    if (m_selection && m_selection->target().layerId == id) {
-      m_primary->clear(); m_source->clear(); m_snapshot.clear();
-      emit detailsChanged({{"layer_id", id}, {"message", tr("图层已卸载；恢复图层后将按稳定身份重新定位")}}, m_selection->targetGeneration());
-    }
-  });
+  paleo::qgis::observeFaciesLayerSelection(
+      m_layers, id, this,
+      [this, id] { capture(id); },
+      [this, id] {
+        if (m_selection && m_selection->target().layerId == id) {
+          m_primary->clear(); m_source->clear(); m_snapshot.clear();
+          emit detailsChanged({{"layer_id", id}, {"message", tr("图层已卸载；恢复图层后将按稳定身份重新定位")}}, m_selection->targetGeneration());
+        }
+      });
 }
 void EvidenceInteraction::setLayer(const QString &id) {
   if (!m_workbench || !m_selection || !m_layers || id.isEmpty()) return;
@@ -168,7 +158,7 @@ void EvidenceInteraction::capture(const QString &id) {
   // Native selection now owns the target. A graph/source rubber band must not
   // continue displaying a different feature on this same provider.
   m_primary->clear(); m_source->clear();
-  if (m_layers) m_primary->bindLayer(qobject_cast<QgsVectorLayer *>(m_layers->layer(id)));
+  paleo::qgis::bindEvidenceLayer(m_primary, m_layers, id);
   emit detailsChanged(m_snapshot, m_selection->targetGeneration());
 }
 void EvidenceInteraction::receive(const SelectionTarget &target, const QString &origin, quint64 generation) {
@@ -178,24 +168,24 @@ void EvidenceInteraction::receive(const SelectionTarget &target, const QString &
   QScopedValueRollback<bool> guard(m_receiving, true);
   if (target.layerId != m_snapshot.value("layer_id").toString() ||
       target.featureUid != m_snapshot.value("feature_uid").toString()) m_source->clear();
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(target.layerId));
   QList<qint64> ids;
-  if (!layer || target.featureUid.isEmpty()) m_primary->clear();
-  if (layer && !target.featureUid.isEmpty()) {
-    m_primary->bindLayer(layer); QString error;
-    const auto fid = m_primary->featureId(target.featureUid, &error);
-    if (fid == FID_NULL) {
-      m_primary->clear();
-      m_snapshot = {{"project_id", target.projectId}, {"layer_id", target.layerId}, {"version_id", target.versionId},
-        {"feature_uid", target.featureUid}, {"horizon", target.horizon}, {"error", error}, {"missing_feature", true}};
-      emit detailsChanged(m_snapshot, generation); emit navigationFailed(error); return;
-    }
-    ids << fid;
-    if (origin != "map" && !m_primary->showFeature(target.featureUid, false, &error)) emit navigationFailed(error);
+  bool hasLayer = false;
+  bool missingFeature = false;
+  qint64 resolvedFid = -1;
+  QString navError;
+  const bool navOk = paleo::qgis::resolveAndShowEvidenceTarget(
+      m_primary, m_layers, target.layerId, target.featureUid, origin != "map",
+      &hasLayer, &missingFeature, &resolvedFid, &navError);
+  if (missingFeature) {
+    m_snapshot = {{"project_id", target.projectId}, {"layer_id", target.layerId}, {"version_id", target.versionId},
+      {"feature_uid", target.featureUid}, {"horizon", target.horizon}, {"error", navError}, {"missing_feature", true}};
+    emit detailsChanged(m_snapshot, generation); emit navigationFailed(navError); return;
   }
+  if (resolvedFid >= 0) ids << resolvedFid;
+  if (!navOk) emit navigationFailed(navError);
   m_snapshot = m_detailsEnabled ? m_workbench->featureEvidence(target.layerId, ids) : m_workbench->featureEvidenceSummary(target.layerId, ids);
   m_snapshot.insert("project_id", projectId()); m_snapshot.insert("project_session", m_project ? QVariant(m_project->sessionId()) : QVariant());
-  if (!m_snapshot.contains("error") && layer) {
+  if (!m_snapshot.contains("error") && hasLayer) {
     auto current = target;
     current.assetId = m_snapshot.value("asset_id").toString(); current.versionId = m_snapshot.value("version_id").toString();
     const auto interpretation = m_snapshot.value("interpretation").toMap();
@@ -236,15 +226,8 @@ void EvidenceInteraction::navigate(const QVariantMap &evidence, bool locate) {
   QString layerId = evidence.value("source_layer").toString();
   if (!sourceVersion.isEmpty()) layerId = m_workbench->layerForVersion(sourceVersion, &error);
   if (layerId.isEmpty()) { emit navigationFailed(error.isEmpty() ? tr("该证据没有可定位的已保存空间来源；可从数据管理查看原始资料") : error); return; }
-  auto *layer = m_layers->instantiate(layerId, &error);
-  if (!layer) { emit navigationFailed(error); return; }
-  if (m_project && m_project->project())
-    if (auto *node = m_project->project()->layerTreeRoot()->findLayer(layer->id())) node->setItemVisibilityChecked(true);
   const auto uid = evidence.value("source_feature_uid").toString();
-  const bool ok = !uid.isEmpty() && qobject_cast<QgsVectorLayer *>(layer)
-      ? (m_source->bindLayer(qobject_cast<QgsVectorLayer *>(layer)), m_source->showFeature(uid, locate, &error))
-      : m_source->showLayer(layer, locate, &error);
-  if (!ok) { emit navigationFailed(error); return; }
+  if (!paleo::qgis::revealAndShowEvidenceSource(m_project, m_layers, m_source, layerId, uid, locate, &error)) { emit navigationFailed(error); return; }
   auto selected = m_selection->target();
   selected.evidenceId = evidence.value("evidence_id", evidence.value("id")).toString();
   m_selection->setTarget(selected, "evidence");
@@ -260,13 +243,8 @@ void EvidenceInteraction::navigateFeature(const QVariantMap &hit) {
   // 命中行定位其自身版本（可能是旧成果版本），不走来源解析。
   const QString layerId = m_workbench->layerForVersion(version, &error);
   if (layerId.isEmpty()) { emit navigationFailed(error.isEmpty() ? tr("命中图斑所在版本已不可定位") : error); return; }
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->instantiate(layerId, &error));
-  if (!layer) { emit navigationFailed(error); return; }
-  if (m_project && m_project->project())
-    if (auto *node = m_project->project()->layerTreeRoot()->findLayer(layer->id())) node->setItemVisibilityChecked(true);
   const auto uid = hit.value("feature_uid").toString();
-  m_primary->bindLayer(layer);
-  if (!m_primary->showFeature(uid, true, &error)) { emit navigationFailed(error); return; }
+  if (!paleo::qgis::revealAndShowEvidenceTarget(m_project, m_layers, m_primary, layerId, uid, true, &error)) { emit navigationFailed(error); return; }
   SelectionTarget target;
   target.projectId = projectId();
   target.horizon = h.isEmpty() ? m_workbench->declaration(layerId).horizon : h;
@@ -308,14 +286,13 @@ void EvidenceInteraction::navigateGraphNode(const QVariantMap &node) {
   if (layerId.isEmpty()) { emit navigationFailed(error); return; }
   const auto declaration = m_workbench->declaration(layerId);
   if (!declaration.horizon.isEmpty() && !paleo::strat::matchesActiveAnalysis(m_selection, declaration.horizon)) { emit navigationFailed(tr("图谱节点属于其他层位，请先切换层位")); return; }
-  auto *layer = m_layers->instantiate(layerId, &error);
-  if (!layer) { emit navigationFailed(error); return; }
   const auto uid = node.value("feature_uid").toString();
   if (uid.isEmpty()) { navigate({{"source_version", version}}); return; }
-  auto *vector = qobject_cast<QgsVectorLayer *>(layer);
-  if (!vector) { emit navigationFailed(tr("该节点没有矢量图斑")); return; }
-  m_primary->bindLayer(vector);
-  if (!m_primary->showFeature(uid, true, &error)) { emit navigationFailed(error); return; }
+  bool notVector = false;
+  if (!paleo::qgis::showGraphVectorFeature(m_layers, m_primary, layerId, uid, true, &notVector, &error)) {
+    emit navigationFailed(notVector ? tr("该节点没有矢量图斑") : error);
+    return;
+  }
   SelectionTarget t;
   t.projectId = projectId(); t.horizon = declaration.horizon; t.layerId = layerId; t.featureUid = uid; t.versionId = version;
   t.assetId = node.value("asset_id").toString(); t.evidenceId = node.value("evidence_id").toString();

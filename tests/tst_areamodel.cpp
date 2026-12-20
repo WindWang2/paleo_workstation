@@ -27,6 +27,58 @@
 class TestAreaModel : public QObject {
   Q_OBJECT
 private slots:
+  void schemeFallbackTvdComesFromTrajectoryNotMd() {
+    // #1382：方案回退分层顶底是 MD——tvd 必须经轨迹换算（60° 定井斜：TVD=MD/2），
+    // 不得把 MD 抄进 TVD；直井（无测斜）MD==TVD 口径不变。
+    QTemporaryDir temp;const auto project=temp.filePath("project"),path=temp.filePath("fixture");
+    QFile file(path);QVERIFY(file.open(QIODevice::WriteOnly));file.write("fixture");file.close();
+    paleo::data::DataService ds;std::string detail;
+    QVERIFY2(ds.createProject(paleo::area_model::directory(project).toStdString(),"tvd-test",detail),detail.c_str());
+    paleo::data::ParsedFile parsed;parsed.kind="test";parsed.status="parsed";
+    paleo::data::WellDataset well;well.wellInfo.wellName="DEV-1";
+    well.defaultDepthInfo.depthType="MD";well.defaultDepthInfo.depthUnit="m";
+    paleo::data::TrajectorySurvey survey;survey.surveyName="final";survey.azimuthReference="grid north";
+    for(double md:{0.,1000.,2000.}){
+      paleo::data::SurveyPoint sp;sp.measuredDepth=md;sp.inclinationDegrees=60.;sp.azimuthDegrees=30.;
+      survey.surveyPoints.push_back(sp);
+    }
+    well.wellbore.trajectories.push_back(survey);
+    parsed.wells.push_back(well);
+    long long source=0;
+    QVERIFY2(ds.importPreparedFile(path.toStdString(),path.toStdString(),path.toStdString(),
+      QCryptographicHash::hash("fixture",QCryptographicHash::Sha256).toHex().toStdString(),parsed,source,detail),detail.c_str());
+    std::vector<long long> wells;QVERIFY(ds.listSourceWells(source,wells,detail));QCOMPARE(wells.size(),size_t(1));
+    paleo::data::StratigraphicScheme scheme;scheme.id="default";scheme.name="Default";
+    for(int i=0;i<2;++i){
+      paleo::data::StratigraphicBoundary boundary;boundary.name=i?"Base":"Top";boundary.order=i;
+      scheme.boundaries.push_back(boundary);
+    }
+    paleo::data::framework::deriveUnits(scheme);
+    paleo::data::WellIntervalOccurrence occurrence;occurrence.wellId=wells.front();
+    occurrence.interval=scheme.intervals.front().id;occurrence.top=1000;occurrence.bottom=1100;
+    scheme.wellOccurrences.push_back(occurrence);
+    std::vector<paleo::data::FrameworkIssue> issues;
+    paleo::data::StratigraphicScheme committed;
+    QVERIFY2(ds.commitStratigraphicScheme(scheme,{},committed,issues,detail),detail.c_str());
+    ds.closeProject();
+    QString error;DataCatalog catalog;QVERIFY2(catalog.open(project,&error),qPrintable(error));
+    CatalogEntity entity;entity.id="well-dev-1";entity.entityType="well";entity.name="DEV-1";
+    entity.extra.insert("areaModelWellId",wells.front());
+    QVERIFY2(catalog.addEntity(entity,&error),qPrintable(error));
+    ProjectDataFacade facade;facade.setCatalog(&catalog,project);
+    const auto tops=facade.topsFor(entity.id);
+    QVERIFY2(!tops.isEmpty(),"方案回退分层应命中");
+    const WellTop *top=nullptr,*base=nullptr;
+    for(const auto &t:tops){
+      if(t.horizon=="Top")top=&t;
+      if(t.horizon=="Base")base=&t;
+    }
+    QVERIFY(top&&base);
+    QCOMPARE(top->md,1000.0);
+    // 60° 定井斜：TVD=MD·cos60°=MD/2——修复前 tvd 被抄成 MD(1000)
+    QVERIFY2(std::fabs(top->tvd-500.0)<1e-3,qPrintable(QString::number(top->tvd)));
+    QVERIFY2(std::fabs(base->tvd-550.0)<1e-3,qPrintable(QString::number(base->tvd)));
+  }
   void matchingWellNamesPreserveModelRenamesAndCatalogOrderAcrossPages() {
     QTemporaryDir temp;
     const auto project = temp.filePath("project");

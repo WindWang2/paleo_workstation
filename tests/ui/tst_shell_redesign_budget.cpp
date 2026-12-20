@@ -23,6 +23,7 @@
 #include "ui/paleodockwidget.h"
 #include "ui/paleomainwindow.h"
 #include "ui/paleotheme.h"
+#include "ui/seismic3d/seismic3dview.h"
 #include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/wellsection/wellsectionview.h"
 #include "ui/workspace/compositeviewtab.h"
@@ -378,6 +379,22 @@ private slots:
     mapView->onLinkageEvent(vpEv);
     const QVariantMap afterVp = mapView->saveViewState();
     QVERIFY(afterVp.value(QStringLiteral("hasExtent")).toBool());
+
+    auto *s3dView = qobject_cast<seismic::Seismic3DView *>(comp->paneContent(QStringLiteral("joint-3d")));
+    QVERIFY2(s3dView && s3dView->panel(),
+             "joint-3d pane must embed a real Seismic3DView instead of a placeholder card");
+    QCOMPARE(s3dView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismic3D));
+    QVERIFY(!s3dView->objectName().startsWith(QStringLiteral("viewHostPlaceholder.")));
+    const QVariantMap savedS3d = s3dView->saveViewState();
+    QVERIFY(s3dView->restoreViewState(savedS3d).hasValue());
+    paleo::workspace::ViewLinkageEvent twtEv;
+    twtEv.kind = paleo::workspace::LinkageEventKind::LocationFocus;
+    twtEv.channel = s3dView->linkageChannel();
+    twtEv.originViewId = QStringLiteral("peer-s3d-test");
+    twtEv.hasTwtMs = true;
+    twtEv.twtMs = 1520.5;
+    s3dView->onLinkageEvent(twtEv);
+    QVERIFY(s3dView->statusReadout().cursorText.contains(QStringLiteral("1520.5")));
 
     auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(comp->paneContent(QStringLiteral("joint-well")));
     QVERIFY2(wellView && wellView->panel() && wellView->editSession(),

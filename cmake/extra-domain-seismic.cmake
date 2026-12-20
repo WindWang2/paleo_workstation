@@ -27,6 +27,7 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismic3d/seismic3dviewportwidget.cpp
   src/ui/seismic3d/seismic3dviewportwidget_scene.cpp
   src/ui/seismic3d/seismic3dviewpanel.cpp
+  src/ui/seismic3d/seismic3dview.cpp
   src/ui/seismic3d/seismic3dviewpanel_volume.cpp
   src/ui/seismic3d/seismic3dviewpanel_sweep.cpp
   src/ui/seismicsection/seismicsectioncanvas.cpp
@@ -80,6 +81,7 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismic3d/seismic3dfallback.h
   src/ui/seismic3d/seismic3dtfeditor.h
   src/ui/seismic3d/seismic3dviewpanel.h
+  src/ui/seismic3d/seismic3dview.h
   src/ui/seismic3d/seismic3dviewportwidget.h
   src/ui/seismicsection/inversionpanel.h
   src/ui/seismicsection/sectionsetupdialog.h
@@ -128,6 +130,7 @@ target_link_libraries(paleo_ui_seismic_obj PUBLIC
     paleo_services_seismic
     paleo_services_projectdata
     paleo_domain
+    paleo_linkage
     paleo_seismic_sbm_facade
     paleo_store
 )

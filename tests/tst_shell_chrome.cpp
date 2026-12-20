@@ -1034,21 +1034,28 @@ private slots:
                                 QStringLiteral("importBoundary"), QStringLiteral("saveVersionButton"),
                                 QStringLiteral("exportPdfButton"), QStringLiteral("openDesignerButton")};
     const auto expectGated = [&](bool gated, const char *phase) {
+      auto *moreMenu = win.findChild<QMenu *>(QStringLiteral("ribbonImportMoreMenu"));
+      QVERIFY(moreMenu);
       for (const QString &n : names)
       {
-        QToolButton *b = button(n);
-        QVERIFY2(b, qPrintable(QStringLiteral("%1: ribbon button %2 not found").arg(QLatin1String(phase), n)));
+        QAction *a = win.findChild<QAction *>(n);
+        QVERIFY2(a, qPrintable(QStringLiteral("%1: ribbon action %2 not found").arg(QLatin1String(phase), n)));
+        if (n != QLatin1String("ribbonImportFolder"))
+          QVERIFY2(moreMenu->actions().contains(a),
+                   qPrintable(QStringLiteral("%1: %2 should live in ribbonImportMoreMenu").arg(QLatin1String(phase), n)));
+        else
+          QVERIFY2(button(n), qPrintable(QStringLiteral("%1: primary button %2 not found").arg(QLatin1String(phase), n)));
         if (gated)
         {
-          QVERIFY2(!b->isEnabled(), qPrintable(QStringLiteral("%1: %2 must be disabled").arg(QLatin1String(phase), n)));
-          QVERIFY2(b->toolTip().contains(QStringLiteral("工程")),
+          QVERIFY2(!a->isEnabled(), qPrintable(QStringLiteral("%1: %2 must be disabled").arg(QLatin1String(phase), n)));
+          QVERIFY2(a->toolTip().contains(QStringLiteral("工程")),
                    qPrintable(QStringLiteral("%1: %2 tooltip must name the reason, got '%3'")
-                                  .arg(QLatin1String(phase), n, b->toolTip())));
+                                  .arg(QLatin1String(phase), n, a->toolTip())));
         }
         else
         {
-          QVERIFY2(b->isEnabled(), qPrintable(QStringLiteral("%1: %2 must be enabled").arg(QLatin1String(phase), n)));
-          QVERIFY2(!b->toolTip().contains(QStringLiteral("先新建或打开工程")),
+          QVERIFY2(a->isEnabled(), qPrintable(QStringLiteral("%1: %2 must be enabled").arg(QLatin1String(phase), n)));
+          QVERIFY2(!a->toolTip().contains(QStringLiteral("先新建或打开工程")),
                    qPrintable(QStringLiteral("%1: %2 still shows the gate reason").arg(QLatin1String(phase), n)));
         }
       }

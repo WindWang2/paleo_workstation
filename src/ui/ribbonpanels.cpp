@@ -783,11 +783,31 @@ void PaleoMainWindow::addDataImportRibbon(SARibbonCategory *category, DataPage *
     {"importSeismic", "ribbonImportSeismic", "data.import.seismic", QT_TR_NOOP("导入地震数据"), "mIconRasterLayer.svg", false},
     {"importBoundary", "ribbonImportBoundary", "data.import.boundary", QT_TR_NOOP("导入边界数据"), "mIconPolygonLayer.svg", false}
   };
+  QMenu *moreMenu = nullptr;
   for (const auto &entry : entries) {
     auto *button = data ? data->findChild<QAbstractButton *>(QLatin1String(entry.button)) : nullptr; if (!button) continue;
     auto *action = new QAction(PaleoIcons::qgisTheme(QLatin1String(entry.icon)), tr(entry.text), this); action->setObjectName(QLatin1String(entry.action));
     PaleoRibbon::mirror(registerProjectGateAction(action), button);
     commandBinder()->bindMirror(action, QLatin1String(entry.command));
-    if (entry.large) panel->addLargeAction(action); else panel->addSmallAction(action);
+    if (entry.large) {
+      panel->addLargeAction(action);
+    } else {
+      if (!moreMenu) {
+        moreMenu = new QMenu(this);
+        moreMenu->setObjectName(QStringLiteral("ribbonImportMoreMenu"));
+        moreMenu->setToolTipsVisible(true);
+      }
+      moreMenu->addAction(action);
+    }
+  }
+  if (moreMenu) {
+    auto *moreAction = new QAction(PaleoIcons::qgisTheme(QStringLiteral("mActionAddLayer.svg")),
+                                   tr("专项导入"), this);
+    moreAction->setObjectName(QStringLiteral("ribbonImportMoreAction"));
+    const QString tip = tr("按数据类型导入：离线底图、图件文件夹、单文件、井/测井/地震/边界数据");
+    moreAction->setToolTip(tip);
+    moreAction->setWhatsThis(tip);
+    moreAction->setMenu(moreMenu);
+    panel->addLargeAction(moreAction, QToolButton::InstantPopup);
   }
 }

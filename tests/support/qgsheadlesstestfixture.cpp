@@ -1,7 +1,7 @@
-// 层：QGIS 封装
+// 层：测试壳
 #include "qgsheadlesstestfixture.h"
 
-#include "qgisruntime.h"
+#include "qgis/qgisruntime.h"
 
 #include <qgsproject.h>
 

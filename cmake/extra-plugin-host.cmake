@@ -243,7 +243,7 @@ paleo_add_feature_plugin(tst_singleton_probe_plugin
 add_paleo_test(tst_core_dll_singletons
   MODULE services
   LIBS paleo_core_sdk paleo_runtime paleo_data_gis paleo_ui_kit
-  SOURCES tests/services/tst_core_dll_singletons.cpp
+  SOURCES tests/services/tst_core_dll_singletons.cpp tests/support/qgsheadlesstestfixture.cpp
 )
 add_dependencies(tst_core_dll_singletons tst_singleton_probe_plugin)
 target_compile_definitions(tst_core_dll_singletons PRIVATE

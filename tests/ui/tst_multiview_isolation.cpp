@@ -104,13 +104,14 @@ private slots:
     ev.kind = LinkageEventKind::SpatialCursor;
     ev.channel = LinkageChannel::A;
     ev.originViewId = QStringLiteral("map-main");
-    ev.traceFraction = 142.5;
+    ev.traceFraction = 0.425;
     ev.hasTwtMs = true;
     ev.twtMs = 1420.0;
     ev.worldX = 451230.0;
     ev.worldY = 3912840.0;
     ctrl.updateFromLinkageEvent(ev);
-    QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("142.50")));
+    QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("42.5%")));
+    QVERIFY(!ctrl.viewMetricsLabel()->text().contains(QStringLiteral("道 ")));
     QVERIFY(ctrl.viewMetricsLabel()->text().contains(QStringLiteral("1420.0")));
 
     // Different channel event must be ignored.

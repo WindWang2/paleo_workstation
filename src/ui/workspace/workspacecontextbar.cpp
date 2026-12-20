@@ -186,5 +186,7 @@ void WorkspaceContextBar::applyModePillStyle(bool readOnly, bool editing) {
                              : (editing ? PaleoTheme::CapsuleKind::Warning
                                         : PaleoTheme::CapsuleKind::Neutral);
   m_modePill->setProperty("capsuleKind", static_cast<int>(kind));
-  m_modePill->setStyleSheet(PaleoTheme::capsuleStyleSheet(kind));
+  PaleoTheme::applyThemedStyleSheet(m_modePill, [kind] {
+    return PaleoTheme::capsuleStyleSheet(kind);
+  });
 }

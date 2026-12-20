@@ -1,6 +1,7 @@
 // 层：组装根
 #pragma once
 
+#include <QString>
 #include <functional>
 
 class QWidget;
@@ -18,9 +19,23 @@ class SeismicSectionObjectController;
 namespace seismic {
 class SeismicSectionCanvas;
 class SeismicSectionDockWidget;
+class SeismicSectionView;
 } // namespace seismic
 
 namespace paleo::app::plugins::detail {
+
+seismic::SeismicSectionView *resolveActiveSectionView(
+    QWidget *mw,
+    paleo::seismicobj::SeismicSectionObjectController *controller);
+
+seismic::SeismicSectionCanvas *resolveActiveSectionCanvas(
+    QWidget *mw,
+    seismic::SeismicSectionDockWidget *secDock,
+    paleo::seismicobj::SeismicSectionObjectController *controller);
+
+QString resolveActiveSectionId(
+    QWidget *mw,
+    paleo::seismicobj::SeismicSectionObjectController *controller);
 
 void wireDataListSeismicSections(
     QWidget *mw,

@@ -512,6 +512,9 @@ void CompositeViewTab::syncHeaderDecorations() {
   const bool multi = m_layout.leafCount() > 1;
   for (auto it = m_panes.begin(); it != m_panes.end(); ++it) {
     const bool isFocused = it->instanceId == m_focusedPaneId;
+    if (it->content) {
+      it->content->setProperty("paleo.paneFocused", isFocused);
+    }
     if (auto *hdr = static_cast<PaneHeaderWidget *>(it->header.data())) {
       hdr->setFocused(isFocused);
     }

@@ -235,21 +235,12 @@ void wireSeismicOutlineAndInspector(
   const QPointer<QWidget> safeMwForResolvers(mw);
   const QPointer<seismic::SeismicSectionDockWidget> safeDockForResolvers(secDock);
   const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtlForOutline(controller);
-  auto resolveActiveCanvas = [safeMwForResolvers, safeDockForResolvers]() -> seismic::SeismicSectionCanvas * {
-    if (safeMwForResolvers) {
-      for (auto *v : safeMwForResolvers->findChildren<seismic::SeismicSectionView *>()) {
-        if (v && v->isVisible() && v->canvas()) return v->canvas();
-      }
-    }
-    return safeDockForResolvers ? safeDockForResolvers->canvas() : nullptr;
+  auto resolveActiveCanvas = [safeMwForResolvers, safeDockForResolvers, safeCtlForOutline]() -> seismic::SeismicSectionCanvas * {
+    return resolveActiveSectionCanvas(safeMwForResolvers.data(), safeDockForResolvers.data(),
+                                      safeCtlForOutline.data());
   };
   auto resolveActiveSecId = [safeMwForResolvers, safeCtlForOutline]() -> QString {
-    if (safeMwForResolvers) {
-      for (auto *v : safeMwForResolvers->findChildren<seismic::SeismicSectionView *>()) {
-        if (v && v->isVisible() && !v->sectionId().isEmpty()) return v->sectionId();
-      }
-    }
-    return safeCtlForOutline ? safeCtlForOutline->activeSectionId() : QString();
+    return resolveActiveSectionId(safeMwForResolvers.data(), safeCtlForOutline.data());
   };
   auto *outlineHost = mw->findChild<ViewOutlineHost *>(QStringLiteral("viewOutlineHost"));
   if (outlineHost) {

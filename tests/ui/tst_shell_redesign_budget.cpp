@@ -24,6 +24,7 @@
 #include "ui/paleomainwindow.h"
 #include "ui/paleotheme.h"
 #include "ui/seismic3d/seismic3dview.h"
+#include "ui/wellcomposite/wellcompositepanel.h"
 #include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/wellsection/wellsectionview.h"
 #include "ui/workspace/compositeviewtab.h"
@@ -406,6 +407,31 @@ private slots:
     QVERIFY(wellView->isReadOnly());
     wellView->setReadOnly(false);
     QVERIFY(!wellView->isReadOnly());
+    paleo::workspace::DataItemRef missingWell;
+    missingWell.kind = QString::fromLatin1(paleo::workspace::DataItemKinds::kModelWell);
+    missingWell.id = QStringLiteral("999999");
+    QVERIFY(wellView->bindPrimary(missingWell).hasValue());
+    QCOMPARE(wellView->primaryItem(), missingWell);
+
+    // Direct hook contract check: loadWellData receives bound DataItemRef and updates title.
+    WellComposite::WellCompositeViewHooks hookTest;
+    paleo::workspace::DataItemRef observedRef;
+    hookTest.loadWellData = [&observedRef](WellComposite::WellCompositePanel *panel,
+                                           const paleo::workspace::DataItemRef &item) {
+      observedRef = item;
+      WellComposite::CurveData gr;
+      gr.name = QStringLiteral("GR");
+      gr.unit = QStringLiteral("API");
+      gr.depths = {100.0f, 101.0f, 102.0f};
+      gr.values = {50.0f, 65.0f, 70.0f};
+      gr.minScale = 0.0f;
+      gr.maxScale = 150.0f;
+      (void)panel->loadLasCurves(QStringLiteral("Well-Hook-Test"), {gr});
+    };
+    WellComposite::WellCompositeView hookView(QStringLiteral("well_hook_test"), hookTest);
+    QVERIFY(hookView.bindPrimary(missingWell).hasValue());
+    QCOMPARE(observedRef, missingWell);
+    QCOMPARE(hookView.title(), QStringLiteral("Well-Hook-Test"));
     for (const QString &id : leafIds) {
       QWidget *w = comp->paneContent(id);
       QVERIFY2(w && w->width() >= 400 && w->height() >= 300,

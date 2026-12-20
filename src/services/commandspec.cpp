@@ -156,6 +156,8 @@ const Row kRows[] = {
     {"map.zoomOut", CommandKind::View, "map", QT_TRANSLATE_NOOP("PaleoCommands", "缩小"), QT_TRANSLATE_NOOP("PaleoCommands", "点击或框选缩小"), kUi},
     {"map.zoomFull", CommandKind::View, "map", QT_TRANSLATE_NOOP("PaleoCommands", "全图"), QT_TRANSLATE_NOOP("PaleoCommands", "缩放到全部图层"), kUi},
     {"map.identify", CommandKind::View, "map", QT_TRANSLATE_NOOP("PaleoCommands", "识别"), QT_TRANSLATE_NOOP("PaleoCommands", "指针落到要素上时显示悬浮信息，多个命中可切换"), kUi},
+    {"map.drawSeismicSection", CommandKind::Command, "map", QT_TRANSLATE_NOOP("PaleoCommands", "绘制剖面"),
+     QT_TRANSLATE_NOOP("PaleoCommands", "在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象"), kUi},
 
     // ---- ① 资料 ----
     {"data.import.paleomap", CommandKind::Command, "data", QT_TRANSLATE_NOOP("PaleoCommands", "导入现有古地理图"),

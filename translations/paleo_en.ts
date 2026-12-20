@@ -63003,6 +63003,14 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
             <translation>Show hover info for features under the pointer; cycle through multiple hits</translation>
         </message>
         <message>
+            <source>绘制剖面</source>
+            <translation>Draw Section</translation>
+        </message>
+        <message>
+            <source>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</source>
+            <translation>Draw a polyline or snap along wells on the map to create a seismic section data object</translation>
+        </message>
+        <message>
             <source>导入现有古地理图</source>
             <translation>Import existing paleogeographic maps</translation>
         </message>

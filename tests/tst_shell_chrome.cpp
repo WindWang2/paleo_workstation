@@ -369,7 +369,7 @@ private slots:
 
   // 方案 B（DESIGN.md 2026-12-19）：左侧单一槽位 [工区数据 | 视图内容]
   // 在所有工作区页面保持并存，切页不再强行隐藏另一页签。
-  void pagePolicyHidesLayerTreeOnDataOnly()
+  void leftSlotKeepsDataListAndOutlineOnAllPages()
   {
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),

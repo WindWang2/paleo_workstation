@@ -137,9 +137,12 @@ QHash<QString,QVector<WellTop>> ProjectDataFacade::pinnedMappingTops(
     const auto append=[&](const QString &name,double depth) {
       if(name.isEmpty() || !std::isfinite(depth))return;
       auto &tops=result[well];
-      for(const auto &existing:tops)if(existing.horizon==name) {
-        const double value=occ.depthType=="MD"?existing.md:existing.tvd;
-        if(!std::isfinite(value) || std::abs(value-depth)>1e-6)conflicts[well].insert(name);
+      for(auto &existing:tops)if(existing.horizon==name) {
+        // #1384：异型出现（一 MD 一 TVD）不得跨型比字段——补全侧为 NaN 时
+        // 先写入的是另一型，NaN 并非冲突证据；井斜换算在删除之后，同型再比。
+        double &field=occ.depthType=="MD"?existing.md:existing.tvd;
+        if(!std::isfinite(field)){field=depth;return;}
+        if(std::abs(field-depth)>1e-6)conflicts[well].insert(name);
         return;
       }
       WellTop top;top.horizon=name;

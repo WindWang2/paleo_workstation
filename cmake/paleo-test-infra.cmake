@@ -535,10 +535,6 @@ if(PALEO_PYTHON3)
                        pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
                        role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest
                        PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  set_tests_properties(qgis_resources_selftest env_redset_validate env_redset_selftest
-                       pin_osgeo4w_selftest dependency_origins_selftest docs_drift docs_drift_selftest command_view_routing command_view_routing_selftest
-                       role_tables role_tables_selftest catalog_writes catalog_writes_selftest module_sources module_sources_selftest composition_root composition_root_selftest test_modules test_modules_selftest osgeo4w_lock ui_target_sources ui_target_sources_selftest test_link_policy test_link_policy_selftest giant_lib_sources giant_lib_sources_strict giant_lib_sources_selftest
-                       PROPERTIES ENVIRONMENT "PYTHONUTF8=1")
   # #767：Python 闸门项此前会在源码树留下字节码（tools/__pycache__/…、
   # tests/__pycache__/…）——ctest 跑完工作树即脏（git status 噪音），且跨平台
   # 大小写敏感文件系统上陈旧 .pyc 有隐性风险。全部 Python 闸门项统一注入

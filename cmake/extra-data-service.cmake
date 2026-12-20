@@ -46,7 +46,6 @@ add_paleo_test(tst_modelwellselection LIBS paleo_io paleo_linkage paleo_services
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
-target_link_libraries(paleo_ui_shell_obj PRIVATE Paleo::paleo_data_service)
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy

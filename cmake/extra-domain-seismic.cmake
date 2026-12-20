@@ -641,6 +641,8 @@ endif()
 # ==== merged from cmake/extra-seismic-section-objects.cmake ====
 # 地震剖面数据对象（domain/metadata/workflow/qgis/ui_seismic/ui/app + 4 tests）
 target_sources(paleo_domain_obj PRIVATE
+  src/domain/seismic/seismicsectionexport.h
+  src/domain/seismic/seismicsectionexport.cpp
   src/domain/seismic/seismicsectionintersection.cpp
   src/domain/seismic/seismicsectionobject.cpp
 )
@@ -655,6 +657,8 @@ target_sources(paleo_workflow_seismic_obj PRIVATE
 )
 
 target_sources(paleo_qgis_map_obj PRIVATE
+  src/qgis/seismicsectiongispublisher.h
+  src/qgis/seismicsectiongispublisher.cpp
   src/qgis/seismicsectionmapoverlay.h
   src/qgis/seismicsectionmapoverlay.cpp
 )
@@ -670,6 +674,8 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectionobjectpanel.cpp
   src/ui/seismicsection/seismicsectionoutlinecontroller.h
   src/ui/seismicsection/seismicsectionoutlinecontroller.cpp
+  src/ui/seismicsection/seismicsectionpresentationexport.h
+  src/ui/seismicsection/seismicsectionpresentationexport.cpp
   src/ui/seismicsection/seismicsectionview.h
   src/ui/seismicsection/seismicsectionview.cpp
 )

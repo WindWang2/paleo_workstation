@@ -71,6 +71,8 @@ signals:
   void intersectionJumpRequested(const QString &otherSectionId, double otherFrac);
   void markerLocateRequested(const QString &sectionId, const QString &markerId);
   void projectTo3DRequested(const QString &sectionId);
+  void exportPresentationRequested(const QString &sectionId);
+  void markAsEvidenceRequested(const QString &sectionId, const QString &markerId);
 
 private:
   void buildToolbar();
@@ -113,6 +115,8 @@ struct SeismicSectionViewFactoryHooks {
       loadSectionData;
   std::function<void(const QString &otherSectionId, double otherFrac)> jumpToIntersection;
   std::function<void(const QString &sectionId)> projectTo3D;
+  std::function<void(const QString &sectionId)> exportPresentation;
+  std::function<void(const QString &sectionId, const QString &markerId)> markAsEvidence;
   paleo::workspace::ViewLinkageHub *linkageHub = nullptr;
 };
 

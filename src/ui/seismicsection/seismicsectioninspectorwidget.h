@@ -41,6 +41,10 @@ signals:
   void focusSectionOnMapRequested(const QString &sectionId);
   void projectTo3DRequested(const QString &sectionId);
   void refreshStrataFromHorizonsRequested(const QString &sectionId);
+  void publishGisLayerRequested();
+  void exportGeoJsonCsvRequested(const QString &sectionId);
+  void exportPresentationRequested(const QString &sectionId);
+  void markAsEvidenceRequested(const QString &sectionId, const QString &markerId);
 
 private:
   void buildMetaSection(QWidget *parent);
@@ -73,6 +77,9 @@ private:
   QPushButton *m_btnLocateMap = nullptr;
   QPushButton *m_btnProject3D = nullptr;
   QPushButton *m_btnRefreshHorizons = nullptr;
+  QPushButton *m_btnPublishGis = nullptr;
+  QPushButton *m_btnExportGeoJson = nullptr;
+  QPushButton *m_btnExportPresentation = nullptr;
 
   // Strata table
   QTableWidget *m_strataTable = nullptr;
@@ -86,8 +93,10 @@ private:
   QComboBox *m_cboMarkerCategory = nullptr;
   QComboBox *m_cboMarkerShape = nullptr;
   QLineEdit *m_editMarkerNote = nullptr;
+  QLabel *m_lblMarkerEvidence = nullptr;
   QPushButton *m_btnApplyMarker = nullptr;
   QPushButton *m_btnLocateMarker = nullptr;
+  QPushButton *m_btnMarkEvidence = nullptr;
   QPushButton *m_btnDelMarker = nullptr;
   QString m_editingMarkerId;
 

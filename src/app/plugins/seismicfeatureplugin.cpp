@@ -1,11 +1,15 @@
 // 层：组装根
 #include "seismicfeatureplugin.h"
 
+#include "../../catalog/datacatalog.h"
+#include "../../domain/seismic/seismicsectionexport.h"
 #include "../../domain/seismic/sgycoordinatemapper.h"
 #include "../../linkage/seismicmaplink.h"
 #include "../../linkage/viewlinkagehub.h"
 #include "../../metadata/seismicsectionobjectstore.h"
 #include "../../qgis/qgiscanvascontroller.h"
+#include "../../qgis/qgislayerservice.h"
+#include "../../qgis/seismicsectiongispublisher.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
 #include "../../services/fspathutils.h"
 #include "../../services/host/ipaleoappcontext.h"
@@ -24,6 +28,7 @@
 #include "../../ui/seismicsection/seismicsectionobjectdockwiring.h"
 #include "../../ui/seismicsection/seismicsectionobjectpanel.h"
 #include "../../ui/seismicsection/seismicsectionoutlinecontroller.h"
+#include "../../ui/seismicsection/seismicsectionpresentationexport.h"
 #include "../../ui/seismicsection/seismicsectionview.h"
 #include "../../ui/workspace/viewoutlinehost.h"
 #include "../../ui/workspace/workspaceinspectorpanel.h"
@@ -33,13 +38,17 @@
 
 #include <QAction>
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDebug>
 #include <QDialog>
 #include <QDockWidget>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QMainWindow>
 #include <QPointer>
 #include <QSet>
 #include <QStatusBar>
+#include <QUuid>
 #include <QWidget>
 
 #include <algorithm>
@@ -420,6 +429,144 @@ void bindProjectSectionTo3DCommand(
       });
 }
 
+void bindSectionExportAndEvidenceCommands(
+    paleo::host::IPaleoAppContext &app,
+    QWidget *mw,
+    paleo::host::IPaleoShellHost &shell,
+    paleo::seismicobj::SeismicSectionObjectController *controller,
+    std::function<seismic::SeismicSectionCanvas *()> resolveActiveCanvas) {
+  const QPointer<QWidget> safeMw(mw);
+  const QPointer<paleo::seismicobj::SeismicSectionObjectController> safeCtl(controller);
+  auto *layerSvc = app.findService<QgisLayerService>(
+      QString::fromLatin1(paleo::host::ServiceIds::kQgisLayerService));
+  const QPointer<QgisLayerService> safeLayers(layerSvc);
+  const QPointer<DataCatalog> safeCatalog(app.catalog());
+
+  shell.bindCommand(
+      QStringLiteral("seismic.publishGisLayer"),
+      [&app, &shell, safeMw, safeCtl, safeLayers](const paleo::command::CommandContext &,
+                                                  const QVariantMap &) {
+        if (!safeMw || !safeCtl) return;
+        const QString title = QCoreApplication::translate("SeismicSectionS4", "发布 GIS 图层");
+        if (shell.isProjectReadOnly()) {
+          PaleoNotify::warning(safeMw, title, QCoreApplication::translate("SeismicSectionS4", "只读工程不允许发布受管 GIS 图层"));
+          return;
+        }
+        const auto res = paleo::seismicobj::publishSectionsAsProjectLayer(
+            safeCtl->collection(), app.currentProjectDir(), QString(), safeLayers.data());
+        if (!res) {
+          PaleoNotify::warning(safeMw, title, res.message());
+          return;
+        }
+        const auto &v = res.value();
+        PaleoNotify::information(
+            safeMw, title,
+            QCoreApplication::translate("SeismicSectionS4", "已发布 %1 条剖面测线、%2 个标注点到「06_Reference」")
+                .arg(v.lineFeatureCount)
+                .arg(v.markerFeatureCount));
+      });
+
+  shell.bindCommand(
+      QStringLiteral("seismic.exportGeoJsonCsv"),
+      [safeMw, safeCtl](const paleo::command::CommandContext &, const QVariantMap &) {
+        if (!safeMw || !safeCtl) return;
+        const QString title = QCoreApplication::translate("SeismicSectionS4", "导出 GeoJSON/CSV");
+        QString selectedFilter;
+        const QString path = QFileDialog::getSaveFileName(
+            safeMw, title, QStringLiteral("seismic_sections.geojson"),
+            QCoreApplication::translate("SeismicSectionS4",
+                                        "GeoJSON (*.geojson);;点位标注 CSV (*.csv);;地层属性 CSV (*.csv);;区间标注 CSV (*.csv)"),
+            &selectedFilter);
+        if (path.isEmpty()) return;
+        QByteArray bytes;
+        if (selectedFilter.contains(QStringLiteral("点位"))) {
+          bytes = paleo::seismicobj::exportMarkersToCsv(safeCtl->collection());
+        } else if (selectedFilter.contains(QStringLiteral("地层"))) {
+          bytes = paleo::seismicobj::exportStrataToCsv(safeCtl->collection());
+        } else if (selectedFilter.contains(QStringLiteral("区间"))) {
+          bytes = paleo::seismicobj::exportZonesToCsv(safeCtl->collection());
+        } else {
+          bytes = paleo::seismicobj::exportCollectionToGeoJson(safeCtl->collection(), false);
+        }
+        const auto res = paleo::seismicobj::writeExportBytes(path, bytes);
+        if (!res) PaleoNotify::warning(safeMw, title, res.message());
+        else PaleoNotify::information(safeMw, title, QCoreApplication::translate("SeismicSectionS4", "已导出：%1").arg(path));
+      });
+
+  shell.bindCommand(
+      QStringLiteral("seismic.exportPresentation"),
+      [safeMw, safeCtl, resolveActiveCanvas](const paleo::command::CommandContext &, const QVariantMap &params) {
+        if (!safeMw || !safeCtl) return;
+        const QString title = QCoreApplication::translate("SeismicSectionS4", "汇报导出");
+        const QString secId = params.value(QStringLiteral("sectionId")).toString().trimmed().isEmpty()
+                                  ? safeCtl->activeSectionId()
+                                  : params.value(QStringLiteral("sectionId")).toString().trimmed();
+        const auto *sec = safeCtl->sectionById(secId);
+        if (!sec) {
+          PaleoNotify::warning(safeMw, title, QCoreApplication::translate("SeismicSectionS4", "请先选择要导出的地震剖面对象"));
+          return;
+        }
+        const QString path = QFileDialog::getSaveFileName(
+            safeMw, title, sec->name + QStringLiteral(".png"),
+            QCoreApplication::translate("SeismicSectionS4", "PNG 汇报图 (*.png);;SVG 矢量图 (*.svg);;PDF 汇报稿 (*.pdf)"));
+        if (path.isEmpty()) return;
+        auto *canvas = resolveActiveCanvas ? resolveActiveCanvas() : nullptr;
+        const QImage img = (canvas && canvas->hasData()) ? canvas->grabCanvasImage(2.0) : QImage();
+        const auto res = seismic::exportSectionPresentation(*sec, safeCtl->collection(), img, path);
+        if (!res) PaleoNotify::warning(safeMw, title, res.message());
+        else PaleoNotify::information(safeMw, title, QCoreApplication::translate("SeismicSectionS4", "已导出汇报图件：%1").arg(path));
+      });
+
+  shell.bindCommand(
+      QStringLiteral("seismic.linkMarkerAsEvidence"),
+      [&shell, safeMw, safeCtl, safeCatalog](const paleo::command::CommandContext &, const QVariantMap &params) {
+        if (!safeMw || !safeCtl) return;
+        const QString title = QCoreApplication::translate("SeismicSectionS4", "记为解释证据");
+        if (shell.isProjectReadOnly()) {
+          PaleoNotify::warning(safeMw, title, QCoreApplication::translate("SeismicSectionS4", "只读工程不允许修改证据挂接"));
+          return;
+        }
+        const QString secId = params.value(QStringLiteral("sectionId")).toString().trimmed();
+        const QString mkId = params.value(QStringLiteral("markerId")).toString().trimmed();
+        const auto *existing = safeCtl->sectionById(secId);
+        if (!existing || !existing->findMarker(mkId)) return;
+        paleo::seismicobj::SeismicSectionObject next = *existing;
+        auto *mk = next.findMarker(mkId);
+        if (mk->evidenceId.isEmpty()) {
+          mk->evidenceId = QStringLiteral("ev_seismic_") + QUuid::createUuid().toString(QUuid::WithoutBraces).left(12);
+          mk->updatedUtc = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        }
+        const QString evId = mk->evidenceId;
+        (void)safeCtl->applySectionSnapshot(next, title);
+        if (safeCatalog && !existing->profile.sourceAssetId.isEmpty()) {
+          const CatalogVersion curVer = safeCatalog->currentVersion(existing->profile.sourceAssetId);
+          QVariantList evList = curVer.extra.value(QStringLiteral("seismic_evidence")).toList();
+          bool alreadyLinked = false;
+          for (const auto &item : std::as_const(evList)) {
+            if (item.toMap().value(QStringLiteral("evidence_id")).toString() == evId) {
+              alreadyLinked = true;
+              break;
+            }
+          }
+          if (!alreadyLinked) {
+            evList.append(QVariantMap{
+                {QStringLiteral("evidence_id"), evId},
+                {QStringLiteral("section_id"), secId},
+                {QStringLiteral("marker_id"), mkId},
+                {QStringLiteral("name"), mk->name},
+                {QStringLiteral("twt_ms"), mk->twtMs}});
+            QVariantMap extra;
+            extra.insert(QStringLiteral("seismic_evidence"), evList);
+            QString err;
+            (void)safeCatalog->updateAssetExtra(existing->profile.sourceAssetId, extra, &err);
+          }
+        }
+        PaleoNotify::information(
+            safeMw, title,
+            QCoreApplication::translate("SeismicSectionS4", "已为点位「%1」挂接解释证据：%2").arg(mk->name, evId));
+      });
+}
+
 void wireSeismicOutlineAndInspector(
     QWidget *mw,
     paleo::host::IPaleoShellHost &shell,
@@ -486,6 +633,24 @@ void wireSeismicOutlineAndInspector(
                      mw, [&shell](const QString &sectionId) {
                        shell.triggerCommand(QStringLiteral("view.projectSectionTo3D"),
                                             QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                     });
+    QObject::connect(secInspector, &seismic::SeismicSectionInspectorWidget::publishGisLayerRequested,
+                     mw, [&shell] { shell.triggerCommand(QStringLiteral("seismic.publishGisLayer")); });
+    QObject::connect(secInspector, &seismic::SeismicSectionInspectorWidget::exportGeoJsonCsvRequested,
+                     mw, [&shell](const QString &sectionId) {
+                       shell.triggerCommand(QStringLiteral("seismic.exportGeoJsonCsv"),
+                                            QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                     });
+    QObject::connect(secInspector, &seismic::SeismicSectionInspectorWidget::exportPresentationRequested,
+                     mw, [&shell](const QString &sectionId) {
+                       shell.triggerCommand(QStringLiteral("seismic.exportPresentation"),
+                                            QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+                     });
+    QObject::connect(secInspector, &seismic::SeismicSectionInspectorWidget::markAsEvidenceRequested,
+                     mw, [&shell](const QString &sectionId, const QString &markerId) {
+                       shell.triggerCommand(QStringLiteral("seismic.linkMarkerAsEvidence"),
+                                            QVariantMap{{QStringLiteral("sectionId"), sectionId},
+                                                        {QStringLiteral("markerId"), markerId}});
                      });
     QObject::connect(secInspector, &seismic::SeismicSectionInspectorWidget::refreshStrataFromHorizonsRequested,
                      mw, [safeMwForResolvers, safeCtlForOutline, resolveActiveCanvas](const QString &sectionId) {
@@ -593,6 +758,17 @@ void attachWindowSeismicSectionObjects(
   bindProjectSectionTo3DCommand(mw, shell, controller);
 
   auto *secDock = mw->findChild<seismic::SeismicSectionDockWidget *>(QStringLiteral("seismicSectionDock"));
+  const QPointer<QWidget> safeMwRes(mw);
+  const QPointer<seismic::SeismicSectionDockWidget> safeDockRes(secDock);
+  auto resolveCanvas = [safeMwRes, safeDockRes]() -> seismic::SeismicSectionCanvas * {
+    if (safeMwRes) {
+      for (auto *v : safeMwRes->findChildren<seismic::SeismicSectionView *>()) {
+        if (v && v->isVisible() && v->canvas()) return v->canvas();
+      }
+    }
+    return safeDockRes ? safeDockRes->canvas() : nullptr;
+  };
+  bindSectionExportAndEvidenceCommands(app, mw, shell, controller, resolveCanvas);
   if (auto *registry = shell.viewRegistry()) {
     const QString viewTypeId = QString::fromLatin1(paleo::workspace::ViewTypeIds::kSeismicSection);
     registry->unregisterFactory(viewTypeId);
@@ -618,6 +794,15 @@ void attachWindowSeismicSectionObjects(
     hooks.projectTo3D = [&shell](const QString &sectionId) {
       shell.triggerCommand(QStringLiteral("view.projectSectionTo3D"),
                            QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+    };
+    hooks.exportPresentation = [&shell](const QString &sectionId) {
+      shell.triggerCommand(QStringLiteral("seismic.exportPresentation"),
+                           QVariantMap{{QStringLiteral("sectionId"), sectionId}});
+    };
+    hooks.markAsEvidence = [&shell](const QString &sectionId, const QString &markerId) {
+      shell.triggerCommand(QStringLiteral("seismic.linkMarkerAsEvidence"),
+                           QVariantMap{{QStringLiteral("sectionId"), sectionId},
+                                       {QStringLiteral("markerId"), markerId}});
     };
     (void)registry->registerFactory(seismic::createSeismicSectionViewFactory(controller, hooks));
   }

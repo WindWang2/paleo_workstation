@@ -188,6 +188,14 @@ public:
       QObject::connect(view, &SeismicSectionView::projectTo3DRequested, view,
                        m_hooks.projectTo3D);
     }
+    if (m_hooks.exportPresentation) {
+      QObject::connect(view, &SeismicSectionView::exportPresentationRequested, view,
+                       m_hooks.exportPresentation);
+    }
+    if (m_hooks.markAsEvidence) {
+      QObject::connect(view, &SeismicSectionView::markAsEvidenceRequested, view,
+                       m_hooks.markAsEvidence);
+    }
     return paleo::Result<IPaleoView *>::ok(view);
   }
 
@@ -332,11 +340,15 @@ void SeismicSectionView::buildToolbar() {
   actHorizons->setChecked(false);
   moreMenu->addSeparator();
   auto *actProject3D = moreMenu->addAction(tr("投影到 3D 幕帘"));
+  auto *actExportPres = moreMenu->addAction(tr("汇报导出 (PNG/SVG/PDF)…"));
   m_btnMore->setMenu(moreMenu);
   lay->addWidget(m_btnMore);
 
   connect(actProject3D, &QAction::triggered, this, [this] {
     if (!m_sectionId.isEmpty()) emit projectTo3DRequested(m_sectionId);
+  });
+  connect(actExportPres, &QAction::triggered, this, [this] {
+    if (!m_sectionId.isEmpty()) emit exportPresentationRequested(m_sectionId);
   });
 
   connect(actWells, &QAction::toggled, this, [this](bool on) {
@@ -571,6 +583,10 @@ void SeismicSectionView::handlePointMarkerContextMenu(const QString &markerId,
   auto *locAct = menu.addAction(tr("在平面图定位"));
   connect(locAct, &QAction::triggered, this, [this, markerId] {
     if (m_controller) m_controller->locateMarker(m_sectionId, markerId);
+  });
+  auto *evAct = menu.addAction(tr("记为解释证据"));
+  connect(evAct, &QAction::triggered, this, [this, markerId] {
+    emit markAsEvidenceRequested(m_sectionId, markerId);
   });
   auto *editAct = menu.addAction(tr("编辑标注详情…"));
   connect(editAct, &QAction::triggered, this, [this, before, markerId] {

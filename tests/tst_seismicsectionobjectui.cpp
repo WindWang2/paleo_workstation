@@ -4,6 +4,7 @@
 #include "catalog/datacatalog.h"
 #include "domain/seismic/seismicsectionobject.h"
 #include "metadata/seismicsectionobjectstore.h"
+#include "qgis/seismicsectiongispublisher.h"
 #include "qgis/seismicsectionmapoverlay.h"
 #include "linkage/viewlinkagehub.h"
 #include "qgis/seismicsectiontool.h"
@@ -11,6 +12,7 @@
 #include "ui/seismicsection/seismicsectioninspectorwidget.h"
 #include "ui/seismicsection/seismicsectionobjectpanel.h"
 #include "ui/seismicsection/seismicsectionoutlinecontroller.h"
+#include "ui/seismicsection/seismicsectionpresentationexport.h"
 #include "ui/seismicsection/seismicsectionview.h"
 #include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/viewoutlinehost.h"
@@ -21,9 +23,12 @@
 #include <qgsmapcanvas.h>
 #include <qgsmapmouseevent.h>
 #include <qgsrectangle.h>
+#include <qgsvectorlayer.h>
 
 #include <QApplication>
 #include <QComboBox>
+#include <QFile>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSignalSpy>
@@ -473,6 +478,90 @@ private slots:
     hub.publish(ev);
     QVERIFY(!viewA.canvas()->mapSyncCursorVisible());
     QVERIFY(viewB.canvas()->mapSyncCursorVisible()); // isolated on None channel
+  }
+
+  void s4GisPublishPresentationExportAndEvidence() {
+    QTemporaryDir tmp;
+    QVERIFY(tmp.isValid());
+    metadata::SeismicSectionObjectStore store(tmp.filePath(QStringLiteral("s4.project.sqlite")), nullptr);
+    QVERIFY(store.open().hasValue());
+
+    SeismicSectionObjectController ctl;
+    ctl.setStore(&store);
+
+    SeismicSectionObject sec;
+    sec.name = QStringLiteral("Presentation S4");
+    sec.lineCode = QStringLiteral("P-01");
+    sec.planar.crs = QStringLiteral("EPSG:32650");
+    sec.planar.polyline = {{0.0, 0.0}, {1000.0, 500.0}};
+    SectionPointMarker mk;
+    mk.name = QStringLiteral("EvMarker");
+    mk.traceFrac = 0.5;
+    mk.twtMs = 800.0;
+    mk.mapX = 500.0;
+    mk.mapY = 250.0;
+    mk.evidenceId = QStringLiteral("ev_seismic_xyz");
+    sec.markers.append(mk);
+    const QString secId = ctl.createSection(sec).value();
+    const QString mkId = ctl.sectionById(secId)->markers.first().id;
+    ctl.setActiveSection(secId);
+
+    // 1. GeoPackage publishing readable by QgsVectorLayer
+    const QString gpkgPath = tmp.filePath(QStringLiteral("sections.gpkg"));
+    const auto pub = publishSectionsToGeoPackage(ctl.collection(), gpkgPath, QStringLiteral("EPSG:32650"));
+    QVERIFY2(pub.hasValue(), qPrintable(pub.message()));
+    QCOMPARE(pub.value().lineFeatureCount, 1);
+    QCOMPARE(pub.value().markerFeatureCount, 1);
+    QVERIFY(QFile::exists(gpkgPath + QStringLiteral(".qml")));
+    QgsVectorLayer linesLayer(gpkgPath + QStringLiteral("|layername=seismic_section_lines"),
+                              QStringLiteral("lines"), QStringLiteral("ogr"));
+    QVERIFY(linesLayer.isValid());
+    QCOMPARE(linesLayer.featureCount(), 1LL);
+    QgsVectorLayer markersLayer(gpkgPath + QStringLiteral("|layername=seismic_section_markers"),
+                                QStringLiteral("markers"), QStringLiteral("ogr"));
+    QVERIFY(markersLayer.isValid());
+    QCOMPARE(markersLayer.featureCount(), 1LL);
+
+    // 2. Presentation export: PNG, SVG, PDF
+    QImage fakeSection(400, 200, QImage::Format_ARGB32_Premultiplied);
+    fakeSection.fill(Qt::darkBlue);
+    const QString pngPath = tmp.filePath(QStringLiteral("out.png"));
+    const QString svgPath = tmp.filePath(QStringLiteral("out.svg"));
+    const QString pdfPath = tmp.filePath(QStringLiteral("out.pdf"));
+    QVERIFY(seismic::exportSectionPresentation(*ctl.sectionById(secId), ctl.collection(), fakeSection, pngPath).hasValue());
+    QImage loadedPng(pngPath);
+    QVERIFY(!loadedPng.isNull());
+    QCOMPARE(loadedPng.width(), 1600);
+    QCOMPARE(loadedPng.height(), 1080);
+
+    QVERIFY(seismic::exportSectionPresentation(*ctl.sectionById(secId), ctl.collection(), fakeSection, svgPath).hasValue());
+    QFile svgFile(svgPath);
+    QVERIFY(svgFile.open(QIODevice::ReadOnly));
+    const QByteArray svgData = svgFile.readAll();
+    QVERIFY(svgData.contains("<svg"));
+    QVERIFY(svgData.contains("P-01"));
+
+    QVERIFY(seismic::exportSectionPresentation(*ctl.sectionById(secId), ctl.collection(), fakeSection, pdfPath).hasValue());
+    QFile pdfFile(pdfPath);
+    QVERIFY(pdfFile.open(QIODevice::ReadOnly));
+    QVERIFY(pdfFile.read(8).startsWith("%PDF-"));
+
+    // 3. Inspector evidence status & 4 new signals
+    seismic::SeismicSectionInspectorWidget insp(&ctl);
+    QSignalSpy pubSpy(&insp, &seismic::SeismicSectionInspectorWidget::publishGisLayerRequested);
+    QSignalSpy geoSpy(&insp, &seismic::SeismicSectionInspectorWidget::exportGeoJsonCsvRequested);
+    QSignalSpy presSpy(&insp, &seismic::SeismicSectionInspectorWidget::exportPresentationRequested);
+    QSignalSpy evSpy(&insp, &seismic::SeismicSectionInspectorWidget::markAsEvidenceRequested);
+    insp.findChild<QPushButton *>(QStringLiteral("ssiPublishGis"))->click();
+    insp.findChild<QPushButton *>(QStringLiteral("ssiExportGeoJson"))->click();
+    insp.findChild<QPushButton *>(QStringLiteral("ssiExportPresentation"))->click();
+    ctl.selectMarker(secId, mkId);
+    QVERIFY(insp.findChild<QLabel *>(QStringLiteral("ssiMarkerEvidence"))->text().contains(QStringLiteral("已挂接")));
+    insp.findChild<QPushButton *>(QStringLiteral("ssiMarkEvidence"))->click();
+    QCOMPARE(pubSpy.count(), 1);
+    QCOMPARE(geoSpy.count(), 1);
+    QCOMPARE(presSpy.count(), 1);
+    QCOMPARE(evSpy.count(), 1);
   }
 };
 

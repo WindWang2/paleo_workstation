@@ -69098,4 +69098,43 @@ net_gross=0.62</translation></message>
     <message><source>异常带</source><translation>异常带</translation></message>
     <message><source>断层断点</source><translation>断层断点</translation></message>
 </context>
+<context>
+    <name>SeismicSectionS4</name>
+    <message><source>地震剖面测线</source><translation>地震剖面测线</translation></message>
+    <message><source>地震剖面标注点</source><translation>地震剖面标注点</translation></message>
+    <message><source>GeoPackage 输出路径为空</source><translation>GeoPackage 输出路径为空</translation></message>
+    <message><source>当前没有含有效平面几何且可见的地震剖面测线</source><translation>当前没有含有效平面几何且可见的地震剖面测线</translation></message>
+    <message><source>工程目录或图层服务不可用，无法发布 GIS 剖面图层</source><translation>工程目录或图层服务不可用，无法发布 GIS 剖面图层</translation></message>
+    <message><source>测线位置示意图</source><translation>测线位置示意图</translation></message>
+    <message><source>无平面坐标</source><translation>无平面坐标</translation></message>
+    <message><source>类型</source><translation>类型</translation></message>
+    <message><source>分类</source><translation>分类</translation></message>
+    <message><source>平面 X</source><translation>平面 X</translation></message>
+    <message><source>平面 Y</source><translation>平面 Y</translation></message>
+    <message><source>证据 / 备注</source><translation>证据 / 备注</translation></message>
+    <message><source>点位</source><translation>点位</translation></message>
+    <message><source>区间</source><translation>区间</translation></message>
+    <message><source>当前剖面暂无点位或区间标注</source><translation>当前剖面暂无点位或区间标注</translation></message>
+    <message><source>长度：%1  ·  CRS：%2  ·  点位：%3  ·  区间：%4</source><translation>长度：%1  ·  CRS：%2  ·  点位：%3  ·  区间：%4</translation></message>
+    <message><source>暂无剖面图像</source><translation>暂无剖面图像</translation></message>
+    <message><source>汇报导出 (PNG/SVG/PDF)…</source><translation>汇报导出 (PNG/SVG/PDF)…</translation></message>
+    <message><source>记为解释证据</source><translation>记为解释证据</translation></message>
+    <message><source>发布 GIS 图层</source><translation>发布 GIS 图层</translation></message>
+    <message><source>导出 GeoJSON/CSV</source><translation>导出 GeoJSON/CSV</translation></message>
+    <message><source>汇报出图…</source><translation>汇报出图…</translation></message>
+    <message><source>证据</source><translation>证据</translation></message>
+    <message><source>记为证据</source><translation>记为证据</translation></message>
+    <message><source>未挂接解释证据</source><translation>未挂接解释证据</translation></message>
+    <message><source>已挂接证据 · %1</source><translation>已挂接证据 · %1</translation></message>
+    <message><source>只读工程不允许发布受管 GIS 图层</source><translation>只读工程不允许发布受管 GIS 图层</translation></message>
+    <message><source>已发布 %1 条剖面测线、%2 个标注点到「06_Reference」</source><translation>已发布 %1 条剖面测线、%2 个标注点到「06_Reference」</translation></message>
+    <message><source>GeoJSON (*.geojson);;点位标注 CSV (*.csv);;地层属性 CSV (*.csv);;区间标注 CSV (*.csv)</source><translation>GeoJSON (*.geojson);;点位标注 CSV (*.csv);;地层属性 CSV (*.csv);;区间标注 CSV (*.csv)</translation></message>
+    <message><source>已导出：%1</source><translation>已导出：%1</translation></message>
+    <message><source>汇报导出</source><translation>汇报导出</translation></message>
+    <message><source>请先选择要导出的地震剖面对象</source><translation>请先选择要导出的地震剖面对象</translation></message>
+    <message><source>PNG 汇报图 (*.png);;SVG 矢量图 (*.svg);;PDF 汇报稿 (*.pdf)</source><translation>PNG 汇报图 (*.png);;SVG 矢量图 (*.svg);;PDF 汇报稿 (*.pdf)</translation></message>
+    <message><source>已导出汇报图件：%1</source><translation>已导出汇报图件：%1</translation></message>
+    <message><source>只读工程不允许修改证据挂接</source><translation>只读工程不允许修改证据挂接</translation></message>
+    <message><source>已为点位「%1」挂接解释证据：%2</source><translation>已为点位「%1」挂接解释证据：%2</translation></message>
+</context>
 </TS>

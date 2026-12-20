@@ -9,10 +9,7 @@
 
 #include <functional>
 
-#include <qgsfeature.h>
-#include <qgsgeometry.h>
-#include <qgsproject.h>
-#include <qgsvectorlayer.h>
+#include "../qgis/constraintdataops.h"
 
 namespace paleo::fault {
 
@@ -418,38 +415,15 @@ void FaultInterpretationController::onContextSelection(const QStringList &ids,
     m_selectedFaultIds = faultIds;
 
     // 地图镜像层回声（防自环：置选时短路边路信号）
-    if (m_mapLayer) {
-        m_mapLayer->blockSignals(true);
-        QgsFeatureIds fids;
-        if (m_mapLayer->isValid()) {
-            QgsFeatureIterator it = m_mapLayer->getFeatures();
-            QgsFeature feat;
-            while (it.nextFeature(feat))
-                if (faultIds.contains(feat.attribute(QStringLiteral("fault_id")).toString()))
-                    fids.insert(feat.id());
-        }
-        m_mapLayer->selectByIds(fids);
-        m_mapLayer->blockSignals(false);
-    }
+    paleo::qgis::selectFaultCutFeatures(m_mapLayer, faultIds);
     emit faultSelectionChanged(faultIds, origin);
 }
 
 void FaultInterpretationController::onMapLayerSelectionChanged()
 {
-    if (!m_mapLayer || !m_mapLayer->isValid())
+    if (!m_mapLayer)
         return;
-    QStringList faultIds;
-    const QgsFeatureIds selected = m_mapLayer->selectedFeatureIds();
-    if (!selected.isEmpty()) {
-        QgsFeatureIterator it = m_mapLayer->getSelectedFeatures();
-        QgsFeature feat;
-        while (it.nextFeature(feat)) {
-            const QString id = feat.attribute(QStringLiteral("fault_id")).toString();
-            if (!faultIds.contains(id))
-                faultIds.append(id);
-        }
-    }
-    selectFaults(faultIds, QStringLiteral("fault_map"));
+    selectFaults(paleo::qgis::selectedFaultCutIds(m_mapLayer), QStringLiteral("fault_map"));
 }
 
 // ---- catalog 角色 ----
@@ -490,113 +464,34 @@ void FaultInterpretationController::ensureFaultRoleLink()
 
 // ---- 层位图切割镜像层 ----
 
-QgsVectorLayer *FaultInterpretationController::mapLayer() const
+QObject *FaultInterpretationController::mapLayer() const
 {
     return m_mapLayer;
 }
 
-QgsVectorLayer *FaultInterpretationController::ensureMapLayer(const QString &crsAuthId)
+QObject *FaultInterpretationController::ensureMapLayer(const QString &crsAuthId)
 {
-    if (m_mapLayer && m_mapLayer->isValid())
-        return m_mapLayer;
-
-    const QString kFaultCutLayerId = QStringLiteral("fault_cut");
-    QgsProject *proj = QgsProject::instance();
-
-    // 1. 优先通过 paleoLayerId 或图层名查找并复用工程已有图层
-    if (proj) {
-        // 先按 customProperty("paleoLayerId") 扫描
-        QList<QgsVectorLayer *> cutLayers;
-        for (QgsMapLayer *l : proj->mapLayers()) {
-            if (auto *vl = qobject_cast<QgsVectorLayer *>(l)) {
-                if (vl->isValid() &&
-                    vl->customProperty(QStringLiteral("paleoLayerId")).toString() == kFaultCutLayerId) {
-                    cutLayers.append(vl);
-                }
-            }
-        }
-        if (!cutLayers.isEmpty()) {
-            m_mapLayer = cutLayers.first();
-            for (int i = 1; i < cutLayers.size(); ++i) {
-                proj->removeMapLayer(cutLayers[i]);
-            }
-        } else {
-            // 若未找到，回退按名称 "断层切割" 扫描
-            const auto candidates = proj->mapLayersByName(QStringLiteral("断层切割"));
-            for (QgsMapLayer *l : candidates) {
-                if (auto *vl = qobject_cast<QgsVectorLayer *>(l)) {
-                    if (vl->isValid()) {
-                        m_mapLayer = vl;
-                        m_mapLayer->setCustomProperty(QStringLiteral("paleoLayerId"), kFaultCutLayerId);
-                        break;
-                    }
-                }
-            }
-            // 清理多余的历史重复同名图层（若此前存在倍增残留）
-            if (m_mapLayer && candidates.size() > 1) {
-                for (QgsMapLayer *l : candidates) {
-                    if (l != m_mapLayer)
-                        proj->removeMapLayer(l);
-                }
-            }
-        }
-    }
-
-    // 2. 若工程中尚无该图层，创建新 memory 图层并打上 paleoLayerId
-    if (!m_mapLayer) {
-        const QString uri = QStringLiteral(
-            "Polygon?crs=%1&field=fault_id:string&field=fault_name:string&field=horizon:string")
-                                 .arg(crsAuthId);
-        QgsVectorLayer *layer =
-            new QgsVectorLayer(uri, QStringLiteral("断层切割"), QStringLiteral("memory"));
-        if (!layer->isValid()) {
-            delete layer;
-            return nullptr;
-        }
-        layer->setCustomProperty(QStringLiteral("paleoLayerId"), kFaultCutLayerId);
-        m_mapLayer = layer;
-        if (proj)
-            proj->addMapLayer(m_mapLayer);
-        else
-            layer->setParent(this); // 无工程时由控制器持有，避免 memory 图层泄漏
-    }
-
-    // 3. 重新绑定选择信号（避免重复连接）并整刷要素
-    disconnect(m_mapLayer, &QgsVectorLayer::selectionChanged, this, nullptr);
-    connect(m_mapLayer, &QgsVectorLayer::selectionChanged, this,
-            [this] { onMapLayerSelectionChanged(); });
+    QObject *layer = paleo::qgis::ensureFaultCutMapLayer(
+        m_mapLayer, crsAuthId, this, this, [this] { onMapLayerSelectionChanged(); });
+    if (!layer)
+        return nullptr;
+    m_mapLayer = layer;
     refreshMapLayer();
     return m_mapLayer;
 }
 
 void FaultInterpretationController::refreshMapLayer()
 {
-    if (!m_mapLayer || !m_mapLayer->isValid())
+    if (!m_mapLayer)
         return;
-    QgsVectorLayer *layer = m_mapLayer;
-    layer->blockSignals(true);
-    layer->selectByIds(QgsFeatureIds());
-    layer->dataProvider()->truncate();
-    QgsFeatureList features;
+    QVector<paleo::qgis::FaultCutLayerRow> rows;
     for (const Fault &f : m_set.faults()) {
         if (!f.visible)
             continue;
-        for (const FaultHorizonCut &c : f.cuts) {
-            QgsFeature feat(layer->fields());
-            const QgsGeometry geom = QgsGeometry::fromWkt(c.wkt);
-            if (geom.isNull() || geom.isEmpty()) // WKT 解析失败/空几何不入层
-                continue;
-            feat.setGeometry(geom);
-            feat.setAttribute(QStringLiteral("fault_id"), f.id);
-            feat.setAttribute(QStringLiteral("fault_name"), f.name);
-            feat.setAttribute(QStringLiteral("horizon"), c.horizon);
-            features.append(feat);
-        }
+        for (const FaultHorizonCut &c : f.cuts)
+            rows.append({f.id, f.name, c.horizon, c.wkt});
     }
-    layer->dataProvider()->addFeatures(features);
-    layer->updateExtents();
-    layer->blockSignals(false);
-    layer->triggerRepaint();
+    paleo::qgis::refreshFaultCutMapLayer(m_mapLayer, rows);
 }
 
 void FaultInterpretationController::reset()

@@ -122,11 +122,7 @@ src/ui/wellsection/fencewidget.cpp
 src/workflow/compositionworkflow.cpp
 src/workflow/constraintfactorjobs_factor.cpp
 src/workflow/constraintfactorjobs_geostat.cpp
-src/workflow/constraintimport.cpp
-src/workflow/constraintwellfactors.cpp
 src/workflow/constraintworkflow.cpp
-src/workflow/faultinterpretationcontroller.cpp
-src/workflow/faultinterpretationcontroller.h
 src/workflow/horizonbatchexport.cpp
 src/workflow/horizonbatchexport.h
 src/workflow/layouttemplatelibrary.cpp

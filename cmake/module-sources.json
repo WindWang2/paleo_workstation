@@ -920,6 +920,8 @@
         "src/qgis/commandlocatorfilter.cpp",
         "src/qgis/composeattribution.cpp",
         "src/qgis/constraintcrs.cpp",
+        "src/qgis/constraintdataops.cpp",
+        "src/qgis/constraintdataops.h",
         "src/qgis/coordinateeditor.cpp",
         "src/qgis/coordinateformat.cpp",
         "src/qgis/coordinatemaptool.cpp",

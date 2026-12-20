@@ -377,7 +377,7 @@ void TestFaultInterp::mapLayerMirrorFeatures()
     m_ctl.setCut(f1, cutFor(QStringLiteral("H2"),
                             QStringLiteral("Polygon ((2 2, 3 2, 3 3, 2 3, 2 2))")));
 
-    QgsVectorLayer *layer = m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857"));
+    QgsVectorLayer *layer = qobject_cast<QgsVectorLayer *>(m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857")));
     QVERIFY(layer != nullptr && layer->isValid());
     QCOMPARE(int(layer->featureCount()), 2); // 两层位切割各一要素（棒不上图）
 
@@ -406,13 +406,13 @@ void TestFaultInterp::mapLayerMirrorFeatures()
 void TestFaultInterp::ensureMapLayerReusesExistingAndDeduplicatesAndResetClears()
 {
     // 1. ensureMapLayer 初始创建图层，打上 paleoLayerId
-    QgsVectorLayer *layer1 = m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857"));
+    QgsVectorLayer *layer1 = qobject_cast<QgsVectorLayer *>(m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857")));
     QVERIFY(layer1 != nullptr);
     QCOMPARE(layer1->customProperty(QStringLiteral("paleoLayerId")).toString(), QStringLiteral("fault_cut"));
 
     // 2. 再次调用 ensureMapLayer 返回同一图层，QgsProject 中不增加图层
     const int countBefore = QgsProject::instance()->mapLayers().size();
-    QgsVectorLayer *layer2 = m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857"));
+    QgsVectorLayer *layer2 = qobject_cast<QgsVectorLayer *>(m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857")));
     QCOMPARE(layer2, layer1);
     QCOMPARE(QgsProject::instance()->mapLayers().size(), countBefore);
 
@@ -429,7 +429,7 @@ void TestFaultInterp::ensureMapLayerReusesExistingAndDeduplicatesAndResetClears(
     QVERIFY(m_ctl.mapLayer() == nullptr);
 
     // 4. 重置后再 ensureMapLayer 应当复用 QgsProject 中已有的 fault_cut 图层
-    QgsVectorLayer *layer3 = m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857"));
+    QgsVectorLayer *layer3 = qobject_cast<QgsVectorLayer *>(m_ctl.ensureMapLayer(QStringLiteral("EPSG:3857")));
     QCOMPARE(layer3, layer1);
     QCOMPARE(QgsProject::instance()->mapLayers().size(), countBefore);
 

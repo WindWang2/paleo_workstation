@@ -20,6 +20,9 @@ class QUndoStack;
 namespace paleo::seismicobj {
 class SeismicSectionObjectController;
 }
+namespace paleo::workspace {
+class ViewLinkageHub;
+}
 
 namespace seismic {
 
@@ -35,13 +38,14 @@ public:
   explicit SeismicSectionView(const QString &instanceId,
                               paleo::seismicobj::SeismicSectionObjectController *controller,
                               QWidget *parent = nullptr);
-  ~SeismicSectionView() override = default;
+  ~SeismicSectionView() override;
 
   SeismicSectionCanvas *canvas() const { return m_canvas; }
   QUndoStack *undoStack() const { return m_undoStack; }
   QString sectionId() const { return m_sectionId; }
   void bindSectionId(const QString &sectionId);
   void syncFromController();
+  void setLinkageHub(paleo::workspace::ViewLinkageHub *hub);
 
   // IPaleoView contract
   QString viewInstanceId() const override { return m_instanceId; }
@@ -66,6 +70,7 @@ signals:
   void dirtyStateChanged(bool dirty);
   void intersectionJumpRequested(const QString &otherSectionId, double otherFrac);
   void markerLocateRequested(const QString &sectionId, const QString &markerId);
+  void projectTo3DRequested(const QString &sectionId);
 
 private:
   void buildToolbar();
@@ -83,6 +88,7 @@ private:
   QString m_instanceId;
   QString m_sectionId;
   QPointer<paleo::seismicobj::SeismicSectionObjectController> m_controller;
+  QPointer<paleo::workspace::ViewLinkageHub> m_linkageHub;
   SeismicSectionCanvas *m_canvas = nullptr;
   QUndoStack *m_undoStack = nullptr;
   std::unique_ptr<paleo::workspace::IViewEditSession> m_editSession;
@@ -106,6 +112,8 @@ struct SeismicSectionViewFactoryHooks {
   std::function<void(SeismicSectionView *, const paleo::seismicobj::SeismicSectionObject &)>
       loadSectionData;
   std::function<void(const QString &otherSectionId, double otherFrac)> jumpToIntersection;
+  std::function<void(const QString &sectionId)> projectTo3D;
+  paleo::workspace::ViewLinkageHub *linkageHub = nullptr;
 };
 
 PALEO_DOMAIN_UI_SEISMIC_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>

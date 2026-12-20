@@ -3,8 +3,11 @@
 
 #include "domain/paleoexport.h"
 
+#include <QHash>
 #include <QString>
 #include <QWidget>
+
+#include <functional>
 
 class QLabel;
 class QStackedWidget;
@@ -19,6 +22,8 @@ class PALEO_DOMAIN_UI_WELLS_EXPORT ViewOutlineHost : public QWidget {
 public:
   explicit ViewOutlineHost(QWidget *layerTreeWidget, QWidget *parent = nullptr);
 
+  using LiveOutlinePopulator = std::function<void(QTreeWidget *tree)>;
+
   void setActiveView(const QString &viewTypeId, const QString &viewTitle,
                      bool isCompositePane = false);
   QString activeViewTypeId() const { return m_activeViewTypeId; }
@@ -26,6 +31,16 @@ public:
   QTreeWidget *outlineTree() const { return m_outlineTree; }
   QString scopeHeaderText() const;
   void setCustomOutlineWidget(QWidget *widget);
+  void registerLiveOutline(const QString &viewTypeId, LiveOutlinePopulator populator);
+  void refreshActiveOutline();
+
+signals:
+  void activeViewChanged(const QString &viewTypeId, const QString &viewTitle,
+                         bool isCompositePane);
+  void outlineItemCheckedChanged(const QString &viewTypeId, const QString &itemKey,
+                                 bool checked);
+  void outlineItemClicked(const QString &viewTypeId, const QString &itemKey);
+  void outlineItemDoubleClicked(const QString &viewTypeId, const QString &itemKey);
 
 private:
   void rebuildOutline(const QString &viewTypeId);
@@ -35,6 +50,7 @@ private:
   QWidget *m_layerTreeWidget = nullptr;
   QTreeWidget *m_outlineTree = nullptr;
   QWidget *m_customWidget = nullptr;
+  QHash<QString, LiveOutlinePopulator> m_liveOutlines;
   QString m_activeViewTypeId;
   bool m_isCompositePane = false;
 };

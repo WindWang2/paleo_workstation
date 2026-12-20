@@ -130,6 +130,14 @@ WorkspaceInspectorPanel::WorkspaceInspectorPanel(QWidget *parent) : QWidget(pare
   form->addRow(tr("编辑状态"), m_readOnlyValueLabel);
   lay->addWidget(formHost);
 
+  m_extensionHost = new QWidget(body);
+  m_extensionHost->setObjectName(QStringLiteral("inspectorExtensionHost"));
+  m_extensionLayout = new QVBoxLayout(m_extensionHost);
+  m_extensionLayout->setContentsMargins(0, 0, 0, 0);
+  m_extensionLayout->setSpacing(PaleoTheme::tokens().spacingSm);
+  m_extensionHost->setVisible(false);
+  lay->addWidget(m_extensionHost);
+
   lay->addWidget(makeDivider(body));
 
   // ---- Section 3: Collapsible More Details & Verification ----
@@ -195,19 +203,50 @@ WorkspaceInspectorPanel::WorkspaceInspectorPanel(QWidget *parent) : QWidget(pare
   outer->addWidget(scroll, 1);
 }
 
+void WorkspaceInspectorPanel::registerViewExtensionWidget(const QString &viewTypeId,
+                                                          QWidget *widget) {
+  const QString key = viewTypeId.trimmed();
+  if (key.isEmpty() || !widget || !m_extensionHost || !m_extensionLayout) return;
+  if (auto old = m_extensions.value(key)) {
+    if (old != widget) {
+      m_extensionLayout->removeWidget(old);
+      old->deleteLater();
+    }
+  }
+  widget->setParent(m_extensionHost);
+  m_extensionLayout->addWidget(widget);
+  m_extensions.insert(key, widget);
+  syncExtensionVisibility();
+}
+
+void WorkspaceInspectorPanel::syncExtensionVisibility() {
+  if (!m_extensionHost) return;
+  bool anyVisible = false;
+  for (auto it = m_extensions.constBegin(); it != m_extensions.constEnd(); ++it) {
+    if (auto w = it.value()) {
+      const bool show = (it.key() == m_activeViewTypeId);
+      w->setVisible(show);
+      anyVisible = anyVisible || show;
+    }
+  }
+  m_extensionHost->setVisible(anyVisible);
+}
+
 void WorkspaceInspectorPanel::setActiveViewContext(const QString &viewTypeId,
                                                    const QString &viewTitle,
                                                    const QString &instanceId,
                                                    LinkageChannel channel,
                                                    int channelPeerCount,
                                                    bool readOnly) {
+  m_activeViewTypeId = viewTypeId.trimmed();
   m_viewTitle = viewTitle.trimmed();
   m_viewValueLabel->setText(dashIfEmpty(m_viewTitle));
   m_channelValueLabel->setText(formatChannelLabel(channel));
   m_readOnlyValueLabel->setText(readOnly ? tr("只读") : tr("可编辑"));
   m_instanceIdLabel->setText(dashIfEmpty(instanceId));
-  m_viewTypeIdLabel->setText(dashIfEmpty(viewTypeId));
+  m_viewTypeIdLabel->setText(dashIfEmpty(m_activeViewTypeId));
   m_channelPeersLabel->setText(QString::number(qMax(0, channelPeerCount)));
+  syncExtensionVisibility();
   refreshSummary();
 }
 

@@ -2,6 +2,7 @@
 #include "ui/seismicsection/seismicsectionview.h"
 
 #include "domain/seismic/seismicsectionintersection.h"
+#include "linkage/viewlinkagehub.h"
 #include "ui/paleotheme.h"
 #include "ui/seismicsection/seismicsectioncanvas.h"
 #include "ui/seismicsection/seismicsectionobjectdialogs.h"
@@ -166,6 +167,7 @@ public:
                                : QStringLiteral("seismic_section:%1:%2").arg(secId, suffix);
     auto *view = new SeismicSectionView(instId, m_controller.data(), parent);
     view->setLinkageChannel(request.linkageChannel);
+    if (m_hooks.linkageHub) view->setLinkageHub(m_hooks.linkageHub);
     if (!secId.isEmpty()) {
       view->bindSectionId(secId);
       if (m_hooks.loadSectionData && m_controller) {
@@ -181,6 +183,10 @@ public:
     if (m_hooks.jumpToIntersection) {
       QObject::connect(view, &SeismicSectionView::intersectionJumpRequested, view,
                        m_hooks.jumpToIntersection);
+    }
+    if (m_hooks.projectTo3D) {
+      QObject::connect(view, &SeismicSectionView::projectTo3DRequested, view,
+                       m_hooks.projectTo3D);
     }
     return paleo::Result<IPaleoView *>::ok(view);
   }
@@ -222,6 +228,27 @@ SeismicSectionView::SeismicSectionView(const QString &instanceId,
   m_btnRedo->setEnabled(false);
 
   wireCanvasAndController();
+}
+
+SeismicSectionView::~SeismicSectionView() {
+  if (m_linkageHub) {
+    m_linkageHub->unregisterView(m_instanceId);
+  }
+}
+
+void SeismicSectionView::setLinkageHub(ViewLinkageHub *hub) {
+  if (m_linkageHub == hub) return;
+  if (m_linkageHub) {
+    m_linkageHub->unregisterView(m_instanceId);
+  }
+  m_linkageHub = hub;
+  if (m_linkageHub) {
+    m_linkageHub->registerView(
+        m_instanceId, m_channel,
+        ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
+            ViewCapability::SupportsStratigraphicContext,
+        [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
+  }
 }
 
 void SeismicSectionView::buildToolbar() {
@@ -303,8 +330,14 @@ void SeismicSectionView::buildToolbar() {
   auto *actHorizons = moreMenu->addAction(tr("显示地震层位"));
   actHorizons->setCheckable(true);
   actHorizons->setChecked(false);
+  moreMenu->addSeparator();
+  auto *actProject3D = moreMenu->addAction(tr("投影到 3D 幕帘"));
   m_btnMore->setMenu(moreMenu);
   lay->addWidget(m_btnMore);
+
+  connect(actProject3D, &QAction::triggered, this, [this] {
+    if (!m_sectionId.isEmpty()) emit projectTo3DRequested(m_sectionId);
+  });
 
   connect(actWells, &QAction::toggled, this, [this](bool on) {
     if (m_canvas) m_canvas->setShowWells(on);
@@ -382,12 +415,38 @@ void SeismicSectionView::wireCanvasAndController() {
                     .arg(std::isfinite(mapY) ? QString::number(mapY, 'f', 1) : QStringLiteral("—"));
             Q_UNUSED(depthM);
             emit statusReadoutChanged(m_statusReadout);
-            if (m_controller && m_channel != LinkageChannel::None) {
-              m_controller->onSectionCursorMoved(frac, twtMs, mapX, mapY);
+            if (m_channel != LinkageChannel::None) {
+              if (m_linkageHub) {
+                ViewLinkageEvent ev;
+                ev.kind = LinkageEventKind::SpatialCursor;
+                ev.channel = m_channel;
+                ev.originViewId = m_instanceId;
+                ev.cursorVisible = true;
+                ev.worldX = mapX;
+                ev.worldY = mapY;
+                ev.sectionId = m_sectionId;
+                ev.traceFraction = frac;
+                ev.twtMs = twtMs;
+                ev.hasTwtMs = true;
+                m_linkageHub->publish(ev);
+              } else if (m_controller) {
+                m_controller->onSectionCursorMoved(frac, twtMs, mapX, mapY);
+              }
             }
           });
   connect(m_canvas, &SeismicSectionCanvas::traceHoverLeft, this, [this] {
-    if (m_controller && m_channel != LinkageChannel::None) m_controller->onSectionCursorLeft();
+    if (m_channel == LinkageChannel::None) return;
+    if (m_linkageHub) {
+      ViewLinkageEvent ev;
+      ev.kind = LinkageEventKind::SpatialCursor;
+      ev.channel = m_channel;
+      ev.originViewId = m_instanceId;
+      ev.cursorVisible = false;
+      ev.sectionId = m_sectionId;
+      m_linkageHub->publish(ev);
+    } else if (m_controller) {
+      m_controller->onSectionCursorLeft();
+    }
   });
 
   if (m_controller) {
@@ -596,11 +655,15 @@ bool SeismicSectionView::isDirty() const {
 
 void SeismicSectionView::setLinkageChannel(LinkageChannel channel) {
   m_channel = channel;
+  if (m_linkageHub) {
+    m_linkageHub->setViewChannel(m_instanceId, channel);
+  }
 }
 
 void SeismicSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
   if (!m_canvas || m_channel == LinkageChannel::None || event.channel != m_channel) return;
-  if (event.kind == LinkageEventKind::SpatialCursor && event.originViewId != m_instanceId) {
+  if (event.originViewId == m_instanceId) return;
+  if (event.kind == LinkageEventKind::SpatialCursor) {
     if (!event.cursorVisible) {
       m_canvas->setMapSyncCursor(false, 0.0);
       return;
@@ -612,6 +675,10 @@ void SeismicSectionView::onLinkageEvent(const ViewLinkageEvent &event) {
           m_canvas->setMapSyncCursor(true, frac);
         }
       }
+    }
+  } else if (event.kind == LinkageEventKind::LocationFocus) {
+    if (event.sectionId == m_sectionId && event.traceFraction >= 0.0) {
+      m_canvas->centerOnTraceFrac(event.traceFraction, event.hasTwtMs ? event.twtMs : qQNaN());
     }
   }
 }

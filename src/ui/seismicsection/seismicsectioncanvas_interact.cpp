@@ -42,6 +42,41 @@ void SeismicSectionCanvas::setIntersectionOverlays(const QVector<SectionIntersec
     update();
 }
 
+void SeismicSectionCanvas::setShowAmplitude(bool show) {
+    if (m_showAmplitude == show) return;
+    m_showAmplitude = show;
+    touchDisplay();
+    update();
+}
+
+void SeismicSectionCanvas::setShowFaults(bool show) {
+    if (m_showFaults == show) return;
+    m_showFaults = show;
+    touchDisplay();
+    update();
+}
+
+void SeismicSectionCanvas::setShowPointMarkers(bool show) {
+    if (m_showPointMarkers == show) return;
+    m_showPointMarkers = show;
+    touchDisplay();
+    update();
+}
+
+void SeismicSectionCanvas::setShowZoneAnnotations(bool show) {
+    if (m_showZoneAnnotations == show) return;
+    m_showZoneAnnotations = show;
+    touchDisplay();
+    update();
+}
+
+void SeismicSectionCanvas::setShowIntersections(bool show) {
+    if (m_showIntersections == show) return;
+    m_showIntersections = show;
+    touchDisplay();
+    update();
+}
+
 void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
     // 区间/异常带框选模式
     if (m_pickMode == SectionPickMode::ZoneBox && event->button() == Qt::LeftButton &&
@@ -95,7 +130,7 @@ void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
         return;
     }
     // 点位右键上下文菜单请求
-    if (event->button() == Qt::RightButton && hasData() &&
+    if (m_showPointMarkers && event->button() == Qt::RightButton && hasData() &&
         m_orientation == SectionOrientation::Vertical && viewportRect().contains(event->pos())) {
         for (const auto &m : m_pointMarkerOverlays) {
             if (!m.visible) continue;
@@ -108,7 +143,7 @@ void SeismicSectionCanvas::mousePressEvent(QMouseEvent *event) {
         }
     }
     // 点位拖拽起点检测
-    if (m_pickMode == SectionPickMode::None && event->button() == Qt::LeftButton && hasData() &&
+    if (m_showPointMarkers && m_pickMode == SectionPickMode::None && event->button() == Qt::LeftButton && hasData() &&
         m_orientation == SectionOrientation::Vertical && viewportRect().contains(event->pos())) {
         for (const auto &m : m_pointMarkerOverlays) {
             if (!m.visible) continue;
@@ -199,18 +234,20 @@ void SeismicSectionCanvas::mouseMoveEvent(QMouseEvent *event) {
         updateHoverInfo(event->pos());
         if (hasData() && m_orientation == SectionOrientation::Vertical) {
             QString tip;
-            for (const auto &m : m_pointMarkerOverlays) {
-                if (!m.visible) continue;
-                const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
-                const double py = timeToPixelY(m.twtMs);
-                if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
-                    tip = QStringLiteral("%1 (%2)\nTWT: %3 ms%4")
-                              .arg(m.name, m.category, QString::number(m.twtMs, 'f', 1),
-                                   m.note.isEmpty() ? QString() : QStringLiteral("\n") + m.note);
-                    break;
+            if (m_showPointMarkers) {
+                for (const auto &m : m_pointMarkerOverlays) {
+                    if (!m.visible) continue;
+                    const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
+                    const double py = timeToPixelY(m.twtMs);
+                    if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
+                        tip = QStringLiteral("%1 (%2)\nTWT: %3 ms%4")
+                                  .arg(m.name, m.category, QString::number(m.twtMs, 'f', 1),
+                                       m.note.isEmpty() ? QString() : QStringLiteral("\n") + m.note);
+                        break;
+                    }
                 }
             }
-            if (tip.isEmpty()) {
+            if (tip.isEmpty() && m_showIntersections) {
                 for (const auto &it : m_intersectionOverlays) {
                     const double px = traceToPixelX(std::clamp(it.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
                     if (std::abs(event->pos().x() - px) <= 8.0 && event->pos().y() <= viewportRect().top() + 30) {
@@ -296,33 +333,39 @@ void SeismicSectionCanvas::mouseReleaseEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton && !m_pressMoved && hasData() &&
         viewportRect().contains(event->pos()) && m_pickMode == SectionPickMode::None) {
         const QRect vp = viewportRect();
-        for (const auto &it : m_intersectionOverlays) {
-            const double px = traceToPixelX(std::clamp(it.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
-            if (std::abs(event->pos().x() - px) <= 8.0 && event->pos().y() <= vp.top() + 30) {
-                emit intersectionLineClicked(it.otherSectionId, it.otherFrac);
-                return;
+        if (m_showIntersections) {
+            for (const auto &it : m_intersectionOverlays) {
+                const double px = traceToPixelX(std::clamp(it.traceFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+                if (std::abs(event->pos().x() - px) <= 8.0 && event->pos().y() <= vp.top() + 30) {
+                    emit intersectionLineClicked(it.otherSectionId, it.otherFrac);
+                    return;
+                }
             }
         }
-        for (const auto &m : m_pointMarkerOverlays) {
-            if (!m.visible) continue;
-            const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
-            const double py = timeToPixelY(m.twtMs);
-            if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
-                emit pointMarkerClicked(m.id);
-                return;
+        if (m_showPointMarkers) {
+            for (const auto &m : m_pointMarkerOverlays) {
+                if (!m.visible) continue;
+                const double px = traceToPixelX(m.traceFrac * std::max(1, m_traces - 1));
+                const double py = timeToPixelY(m.twtMs);
+                if (std::hypot(event->pos().x() - px, event->pos().y() - py) <= 10.0) {
+                    emit pointMarkerClicked(m.id);
+                    return;
+                }
             }
         }
-        for (const auto &z : m_zoneOverlays) {
-            if (!z.visible) continue;
-            const double x0 = traceToPixelX(std::clamp(z.startFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
-            const double x1 = traceToPixelX(std::clamp(z.endFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
-            const double y0 = std::isfinite(z.topTwtMs) ? timeToPixelY(z.topTwtMs) : double(vp.top());
-            const double y1 = std::isfinite(z.bottomTwtMs) ? timeToPixelY(z.bottomTwtMs) : double(vp.bottom());
-            const QRectF box = QRectF(QPointF(std::min(x0, x1), std::min(y0, y1)),
-                                      QPointF(std::max(x0, x1), std::max(y0, y1)));
-            if (box.contains(event->pos())) {
-                emit zoneAnnotationClicked(z.id);
-                break;
+        if (m_showZoneAnnotations) {
+            for (const auto &z : m_zoneOverlays) {
+                if (!z.visible) continue;
+                const double x0 = traceToPixelX(std::clamp(z.startFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+                const double x1 = traceToPixelX(std::clamp(z.endFrac, 0.0, 1.0) * std::max(1, m_traces - 1));
+                const double y0 = std::isfinite(z.topTwtMs) ? timeToPixelY(z.topTwtMs) : double(vp.top());
+                const double y1 = std::isfinite(z.bottomTwtMs) ? timeToPixelY(z.bottomTwtMs) : double(vp.bottom());
+                const QRectF box = QRectF(QPointF(std::min(x0, x1), std::min(y0, y1)),
+                                          QPointF(std::max(x0, x1), std::max(y0, y1)));
+                if (box.contains(event->pos())) {
+                    emit zoneAnnotationClicked(z.id);
+                    break;
+                }
             }
         }
         updateHoverInfo(event->pos(), /*clicked=*/true);

@@ -4,12 +4,15 @@
 #include "domain/paleoexport.h"
 #include "domain/workspace/viewlinkageevent.h"
 
+#include <QHash>
+#include <QPointer>
 #include <QString>
 #include <QWidget>
 
 class QLabel;
 class QPushButton;
 class QToolButton;
+class QVBoxLayout;
 
 // WorkspaceInspectorPanel — unified right-drawer "检查器" panel.
 // Follows DESIGN.md (2026-10-23) 3-section hierarchy:
@@ -27,6 +30,8 @@ public:
                             int channelPeerCount, bool readOnly);
   void setGeologicalSelection(const QString &horizon, const QString &unitDisplayName,
                               const QString &wellId, const QString &layerId);
+  void registerViewExtensionWidget(const QString &viewTypeId, QWidget *widget);
+  QString activeViewTypeId() const { return m_activeViewTypeId; }
 
   bool isMoreExpanded() const;
   QString summaryTitle() const;
@@ -40,6 +45,7 @@ signals:
 
 private:
   void refreshSummary();
+  void syncExtensionVisibility();
 
   QLabel *m_titleLabel = nullptr;
   QLabel *m_subtitleLabel = nullptr;
@@ -51,6 +57,11 @@ private:
   QLabel *m_wellValueLabel = nullptr;
   QLabel *m_layerValueLabel = nullptr;
   QLabel *m_readOnlyValueLabel = nullptr;
+
+  QWidget *m_extensionHost = nullptr;
+  QVBoxLayout *m_extensionLayout = nullptr;
+  QHash<QString, QPointer<QWidget>> m_extensions;
+  QString m_activeViewTypeId;
 
   QToolButton *m_moreToggle = nullptr;
   QWidget *m_moreBody = nullptr;

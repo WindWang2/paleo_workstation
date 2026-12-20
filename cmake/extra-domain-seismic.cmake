@@ -654,8 +654,12 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectionobjectdialogs.cpp
   src/ui/seismicsection/seismicsectionobjectdockwiring.h
   src/ui/seismicsection/seismicsectionobjectdockwiring.cpp
+  src/ui/seismicsection/seismicsectioninspectorwidget.h
+  src/ui/seismicsection/seismicsectioninspectorwidget.cpp
   src/ui/seismicsection/seismicsectionobjectpanel.h
   src/ui/seismicsection/seismicsectionobjectpanel.cpp
+  src/ui/seismicsection/seismicsectionoutlinecontroller.h
+  src/ui/seismicsection/seismicsectionoutlinecontroller.cpp
   src/ui/seismicsection/seismicsectionview.h
   src/ui/seismicsection/seismicsectionview.cpp
 )

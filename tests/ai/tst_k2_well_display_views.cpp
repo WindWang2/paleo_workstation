@@ -12,6 +12,7 @@
 // 打开的视图可发现可复用；目标错配在任何页面动作前拒绝；外链 SHA 失配只读打开
 // 不写 Catalog；切版本遇未保存解释编辑交还用户；非 MD 轴/截断文件如实报告；
 // 兄弟来源并集逐曲线区分；异步两段式的截止 pending、迟到完成与关闭收口。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QDir>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -22,7 +23,7 @@
 
 #include <cmath>
 
-#include "k2_well_display_fixture.h"
+#include "../k2_well_display_fixture.h"
 #include "ui/wellcomposite/editsession.h"
 
 using WellComposite::WellCompositeStore;
@@ -883,16 +884,6 @@ void TestK2WellDisplayViews::modelTextNeverCarriesHostPaths()
   QCOMPARE(Sanitize::sanitizeText(QStringLiteral("SHA 256 不匹配")), QStringLiteral("SHA 256 不匹配"));
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize()) {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestK2WellDisplayViews test;
-  const int rc = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestK2WellDisplayViews )
 
 #include "tst_k2_well_display_views.moc"

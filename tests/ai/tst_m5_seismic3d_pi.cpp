@@ -2,7 +2,8 @@
 // M5 真实 Pi 连续链：锁定 Pi/Node 运行时 + 回环受控模型端点 → 生产工具表/
 // Controller/Runner/Host → 真实主三维面板。四个用户轮覆盖 8 个工具，并在
 // Agent 修改与 clear 之间插入用户原生相机/色标动作。
-#include "k2_well_display_hostfixture.h"
+#include "../support/paleo_qtest_qgis_main.h"
+#include "../k2_well_display_hostfixture.h"
 
 #include "app/agentseismic3ddisplaywiring.h"
 #include "domain/seismic/sgyvolume.h"
@@ -445,15 +446,6 @@ void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
         panel.grab().save(QDir(evidence).filePath(QStringLiteral("m5-pi-final.png")));
 }
 
-int main(int argc, char *argv[]) {
-    if (!QgisRuntime::initialize()) {
-        qFatal("QgisRuntime::initialize failed");
-        return 1;
-    }
-    TestM5Seismic3DPi test;
-    const int rc = QTest::qExec(&test, argc, argv);
-    QgisRuntime::shutdown();
-    return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestM5Seismic3DPi )
 
 #include "tst_m5_seismic3d_pi.moc"

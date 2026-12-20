@@ -18,10 +18,10 @@
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/factorcontour.h"
 #include "../qgis/factorstylewriter.h"
+#include "../qgis/factorjobops.h"
 #include "../qgis/qgiseditingservice.h" // 拓扑提交门（geometryCommitError）
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprocessingservice.h"
-#include "../qgis/qgisstyleservice.h" // applyFaciesBoundaryStyle
 #include "../services/futuretask.h"
 #include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
@@ -57,19 +57,6 @@
 #include <cstring>
 #include <gdal.h>
 #include <ogr_spatialref.h>
-#include <qgscoordinatereferencesystem.h>
-#include <qgsexception.h>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsfield.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectordataprovider.h>
-#include <qgsvectorfilewriter.h> // WS-C：参与井点 samples GPKG 写出
-#include <qgsvectorlayer.h>
-#include <qgsvectorlayerfeatureiterator.h>
 
 using namespace paleo::constraint_detail;
 
@@ -130,21 +117,11 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
       params.value("method").toString() != QLatin1String("structural_idw")) {
     const auto pointsId =
         params.value("pointsLayerId", wellsLayerIdFor(layers, factorConstraintHorizonKey(horizon, params))).toString();
-    auto *points = layers->instantiate(pointsId, error);
-    if (!points)
-      return false;
     const double cell =
         params.value("cellSize", def.defaultParams.value("cellSize", 1.0)).toDouble();
-    bool overBudget = !std::isfinite(cell) || cell <= 0;
-    if (!overBudget) {
-      try {
-        PaleoAlgoGuards::gridDimsForExtent(
-            PaleoAlgoGuards::paddedGridExtent(points->extent(), cell), cell,
-            PaleoAlgoGuards::kConstraintIdwMaxCells);
-      } catch (const QgsProcessingException &) {
-        overBudget = true;
-      }
-    }
+    bool overBudget = false;
+    if (!paleo::qgis::checkLayerGridBudget(layers, pointsId, cell, &overBudget, error))
+      return false;
     if (overBudget) {
       paleo::workflow_detail::setError(
           error, tr("单因素网格超过 400 万像元，请增大像元大小或缩小输入范围"));
@@ -223,12 +200,6 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
     return false;
   }
 
-  // INPUT is a QgsProcessingParameterFeatureSource: resolve the declared points
-  // layer through the layer service (same contract as runConstraintIDW).
-  QgsMapLayer *points = layers->instantiate( pointsId, error );
-  if ( !points )
-    return false;
-
   QString regErr;
   DerivedAssetRegistrar registrar = paleo::workflow_detail::derivedRegistrarOf( this, &regErr );
   if ( !registrar.isBound() )
@@ -244,7 +215,6 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
     paleo::workflow_detail::setError( error, regErr );
     return false;
   }
-  QStringList parentPaths{ points->source().section( QLatin1Char( '|' ), 0, 0 ) };
 
   QString paramCode;
   const QVariantMap effective = paleo::capability::effectiveScalarParams(
@@ -256,7 +226,10 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
     return false;
   }
   QVariantMap runParams = effective;
-  runParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( points ) );
+  QString pointsPath;
+  if ( !paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "INPUT" ), &runParams, &pointsPath, error ) )
+    return false;
+  QStringList parentPaths{ pointsPath };
   runParams.insert( QStringLiteral( "FIELD" ), field );
   runParams.insert( QStringLiteral( "CELL_SIZE" ), cellSize );
   runParams.insert( QStringLiteral( "LOCAL_GRID_WKT" ), DataCatalog::localGridCrsWkt() );
@@ -274,26 +247,32 @@ bool ConstraintWorkflow::generateFactor( const QString &horizon, const QString &
   const bool hasConstraints = std::any_of(
       declared.cbegin(), declared.cend(),
       [&constraintLayerId]( const LayerDeclaration &d ) { return d.layerId == constraintLayerId; } );
-  std::unique_ptr<QgsVectorLayer> frozenConstraints;
+  std::shared_ptr<QObject> frozenConstraintsOwner;
   if ( hasConstraints )
   {
     QString constraintErr;
-    QgsMapLayer *constraints = layers->instantiate( constraintLayerId, &constraintErr );
-    const auto frozenPath=constraintSnapshotPath(factorConstraintHorizonKey(horizon, params)); // L-01：typed 通道替代动态属性
-    if(!frozenPath.isEmpty()) {
-      frozenConstraints=std::make_unique<QgsVectorLayer>(frozenPath+"|layername=features","constraints","ogr");
-      if(!frozenConstraints->isValid()){paleo::workflow_detail::setError(error,tr("约束快照无法读取"));return false;}
-      constraints=frozenConstraints.get();
+    QString constraintPath;
+    const auto frozenPath = constraintSnapshotPath( factorConstraintHorizonKey( horizon, params ) );
+    if ( !frozenPath.isEmpty() )
+    {
+      if ( !paleo::qgis::insertFrozenVectorLayerParam(
+               frozenPath + QStringLiteral( "|layername=features" ), QStringLiteral( "constraints" ),
+               QStringLiteral( "CONSTRAINTS" ), &runParams, &frozenConstraintsOwner, error ) )
+        return false;
+      parentPaths.append( frozenPath );
     }
-    if ( !constraints )
+    else if ( !paleo::qgis::insertLayerParam(
+                  layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &runParams, &constraintPath, &constraintErr ) )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty()
                            ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
                            : constraintErr );
       return false;
     }
-    runParams.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( constraints ) );
-    parentPaths.append( constraints->source().section( QLatin1Char( '|' ), 0, 0 ) );
+    else
+    {
+      parentPaths.append( constraintPath );
+    }
   }
 
   return runFactorAlgorithm(
@@ -396,18 +375,19 @@ bool ConstraintWorkflow::generateIsopachFactor( const QString &horizon, const QS
     return false;
   }
 
-  QgsMapLayer *top = layers->instantiate( topId, error );
-  if ( !top )
-    return false;
-  QgsMapLayer *base = layers->instantiate( baseId, error );
-  if ( !base )
-    return false;
-  const auto isRaster = []( QgsMapLayer *l ) {
-    return l->type() == Qgis::LayerType::Raster;
-  };
-  if ( !isRaster( top ) || !isRaster( base ) )
+  QVariantMap runParams;
+  QString topPath, basePath;
+  bool notRaster = false;
+  if ( !paleo::qgis::insertRasterLayerParam( layers, topId, QStringLiteral( "INPUT_TOP" ), &runParams, &notRaster, &topPath, error ) )
   {
-    paleo::workflow_detail::setError( error, tr( "顶/底输入必须是栅格图层：%1 / %2" ).arg( topId, baseId ) );
+    if ( notRaster )
+      paleo::workflow_detail::setError( error, tr( "顶/底输入必须是栅格图层：%1 / %2" ).arg( topId, baseId ) );
+    return false;
+  }
+  if ( !paleo::qgis::insertRasterLayerParam( layers, baseId, QStringLiteral( "INPUT_BASE" ), &runParams, &notRaster, &basePath, error ) )
+  {
+    if ( notRaster )
+      paleo::workflow_detail::setError( error, tr( "顶/底输入必须是栅格图层：%1 / %2" ).arg( topId, baseId ) );
     return false;
   }
 
@@ -427,9 +407,6 @@ bool ConstraintWorkflow::generateIsopachFactor( const QString &horizon, const QS
     return false;
   }
 
-  QVariantMap runParams;
-  runParams.insert( QStringLiteral( "INPUT_TOP" ), QVariant::fromValue( top ) );
-  runParams.insert( QStringLiteral( "INPUT_BASE" ), QVariant::fromValue( base ) );
   runParams.insert( QStringLiteral( "LOCAL_GRID_WKT" ), DataCatalog::localGridCrsWkt() );
   // 倒置层序（底高于顶）多为重叠/误拾取——默认折 nodata（注册表默认同值）。
   runParams.insert( QStringLiteral( "NEGATIVE_TO_NODATA" ),
@@ -437,8 +414,7 @@ bool ConstraintWorkflow::generateIsopachFactor( const QString &horizon, const QS
                                   def.defaultParams.value( QStringLiteral( "negativeToNodata" ), true ) ) );
   runParams.insert( QStringLiteral( "OUTPUT" ), st.absolutePath );
 
-  const QStringList parentPaths{top->source().section(QLatin1Char('|'), 0, 0),
-                                base->source().section(QLatin1Char('|'), 0, 0)};
+  const QStringList parentPaths{ topPath, basePath };
   return runFactorAlgorithm(
       horizon, def.processingAlgId, runParams,
       [=, this](const QVariantMap &results, QString *error) mutable {
@@ -529,8 +505,9 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
     paleo::workflow_detail::setError( error, tr( "层位 %1 没有井点图层" ).arg( horizon ) );
     return false;
   }
-  QgsMapLayer *points = layers->instantiate( pointsId, error );
-  if ( !points )
+  QVariantMap runParams;
+  QString pointsPath;
+  if ( !paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "INPUT" ), &runParams, &pointsPath, error ) )
     return false;
 
   QString regErr;
@@ -548,10 +525,8 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
     paleo::workflow_detail::setError( error, regErr );
     return false;
   }
-  QStringList parentPaths{ points->source().section( QLatin1Char( '|' ), 0, 0 ) };
+  QStringList parentPaths{ pointsPath };
 
-  QVariantMap runParams;
-  runParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( points ) );
   runParams.insert( QStringLiteral( "CELL_SIZE" ), cellSize );
   runParams.insert( QStringLiteral( "LOCAL_GRID_WKT" ), DataCatalog::localGridCrsWkt() );
   runParams.insert( QStringLiteral( "OUTPUT" ), st.absolutePath );
@@ -571,16 +546,16 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
   if ( hasConstraints )
   {
     QString constraintErr;
-    QgsMapLayer *constraints = layers->instantiate( constraintLayerId, &constraintErr );
-    if ( !constraints )
+    QString constraintPath;
+    if ( !paleo::qgis::insertLayerParam(
+             layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &runParams, &constraintPath, &constraintErr ) )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty()
                            ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
                            : constraintErr );
       return false;
     }
-    runParams.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( constraints ) );
-    parentPaths.append( constraints->source().section( QLatin1Char( '|' ), 0, 0 ) );
+    parentPaths.append( constraintPath );
   }
 
   return runFactorAlgorithm(
@@ -645,66 +620,6 @@ bool ConstraintWorkflow::generateDistanceFactor( const QString &horizon, const Q
 //（.qc.json 参数指纹 + sha256 入 extra），另落 .structural.json 与
 // samples.<层位>.<因素> 参与井点点图层。
 
-namespace
-{
-  // 参与井点（非控制点）写成 GPKG 点图层；fields 契约：well_id / factor_value。
-  bool writeStructuralSamples( const QString &path, const QVariantList &wells,
-                               const QgsCoordinateReferenceSystem &crs, QString *error )
-  {
-    QgsVectorLayer layer( QStringLiteral( "Point" ), QStringLiteral( "samples" ),
-                          QStringLiteral( "memory" ) );
-    if ( !layer.isValid() )
-    {
-      paleo::workflow_detail::setError( error, QObject::tr( "参与井点图层无法创建" ) );
-      return false;
-    }
-    layer.setCrs( crs );
-    layer.startEditing();
-    if ( !layer.addAttribute( QgsField( QStringLiteral( "well_id" ), QMetaType::Type::QString ) )
-         || !layer.addAttribute( QgsField( QStringLiteral( "factor_value" ), QMetaType::Type::Double ) ) )
-    {
-      paleo::workflow_detail::setError( error, QObject::tr( "参与井点字段创建失败" ) );
-      return false;
-    }
-    layer.updateFields();
-    for ( const QVariant &v : wells )
-    {
-      const QVariantMap well = v.toMap();
-      if ( well.value( QStringLiteral( "is_control_point" ) ).toBool() )
-        continue;
-      QgsFeature feature( layer.fields() );
-      feature.setGeometry( QgsGeometry::fromPointXY(
-          QgsPointXY( well.value( QStringLiteral( "x" ) ).toDouble(),
-                      well.value( QStringLiteral( "y" ) ).toDouble() ) ) );
-      feature.setAttribute( QStringLiteral( "well_id" ),
-                            well.value( QStringLiteral( "well_id" ) ).toString() );
-      feature.setAttribute( QStringLiteral( "factor_value" ),
-                            well.value( QStringLiteral( "value" ) ).toDouble() );
-      if ( !layer.addFeature( feature ) )
-      {
-        paleo::workflow_detail::setError( error, QObject::tr( "参与井点写入失败" ) );
-        return false;
-      }
-    }
-    if ( !layer.commitChanges() )
-    {
-      paleo::workflow_detail::setError( error, QObject::tr( "参与井点提交失败" ) );
-      return false;
-    }
-    QgsVectorFileWriter::SaveVectorOptions options;
-    options.driverName = QStringLiteral( "GPKG" );
-    options.layerName = QStringLiteral( "samples" );
-    options.fileEncoding = QStringLiteral( "UTF-8" );
-    options.actionOnExistingFile = QgsVectorFileWriter::CreateOrOverwriteFile;
-    const bool ok = QgsVectorFileWriter::writeAsVectorFormatV3(
-                        &layer, path, QgsCoordinateTransformContext(), options, error )
-                    == QgsVectorFileWriter::NoError;
-    if ( !ok )
-      QFile::remove( path ); // 失败可能留下不完整 GPKG，不得被 exists() 当成成功
-    return ok;
-  }
-} // namespace
-
 bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const QString &factorId,
                                                    const SingleFactorDefinition &def,
                                                    const QVariantMap &params, QString *error )
@@ -760,43 +675,35 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
     return false;
   }
 
-  QgsMapLayer *points = layers->instantiate( pointsId, error );
-  if ( !points )
+  QVariantMap runParams;
+  QString pointsPath, boundaryPath, boundaryLabel, boundaryCrsWkt, interpPath;
+  if ( !paleo::qgis::insertLayerParam( layers, pointsId, QStringLiteral( "WELLS" ), &runParams, &pointsPath, error ) )
     return false;
-  QgsMapLayer *boundary = layers->instantiate( boundaryId, error );
-  if ( !boundary )
+  const auto bCheck = paleo::qgis::insertBoundaryLayerParam(
+      layers, boundaryId, QStringLiteral( "BOUNDARY" ), &runParams,
+      &boundaryLabel, &boundaryPath, &boundaryCrsWkt, error );
+  if ( bCheck == paleo::qgis::BoundaryLayerCheck::LoadFailed )
     return false;
-  // 面几何快速失败：点/空图层（如井点属性表）被选作边界时，算法深处才报
-  // 「边界图层中没有有效 polygon」且不点名图层——入口处点名拒绝，错误可
-  // 行动。线/混合几何交给算法按「闭合线可作边界」的原契约校验。
-  if ( auto *boundaryVector = qobject_cast<QgsVectorLayer *>( boundary ) )
+  if ( bCheck == paleo::qgis::BoundaryLayerCheck::IsPoint )
   {
-    const QString label =
-        boundaryVector->name().isEmpty() ? boundaryId : boundaryVector->name();
-    if ( boundaryVector->geometryType() == Qgis::GeometryType::Point )
-    {
-      paleo::workflow_detail::setError(
-          error, tr( "成图边界图层「%1」是点图层，不能作成图边界；"
-                     "请在成图边界下拉中选择面图层（如测区范围）或导入测区边界" )
-                     .arg( label ) );
-      return false;
-    }
-    if ( boundaryVector->featureCount() == 0 )
-    {
-      paleo::workflow_detail::setError(
-          error, tr( "成图边界图层「%1」没有要素；请选择或导入含面要素的边界图层" )
-                     .arg( label ) );
-      return false;
-    }
+    paleo::workflow_detail::setError(
+        error, tr( "成图边界图层「%1」是点图层，不能作成图边界；"
+                   "请在成图边界下拉中选择面图层（如测区范围）或导入测区边界" )
+                   .arg( boundaryLabel ) );
+    return false;
   }
-  QgsMapLayer *interpArea = nullptr;
+  if ( bCheck == paleo::qgis::BoundaryLayerCheck::Empty )
+  {
+    paleo::workflow_detail::setError(
+        error, tr( "成图边界图层「%1」没有要素；请选择或导入含面要素的边界图层" )
+                   .arg( boundaryLabel ) );
+    return false;
+  }
   const QString interpId = params.value( QStringLiteral( "interpolationAreaLayerId" ) ).toString();
-  if ( !interpId.isEmpty() )
-  {
-    interpArea = layers->instantiate( interpId, error );
-    if ( !interpArea )
-      return false;
-  }
+  const bool hasInterp = !interpId.isEmpty();
+  if ( hasInterp && !paleo::qgis::insertLayerParam(
+                        layers, interpId, QStringLiteral( "INTERPOLATION_AREA" ), &runParams, &interpPath, error ) )
+    return false;
 
   QVector<LayerDeclaration> declared;
   QString manifestErr;
@@ -810,40 +717,38 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
       declared.cbegin(), declared.cend(),
       [&constraintLayerId]( const LayerDeclaration &d ) { return d.layerId == constraintLayerId; } );
 
-  QStringList parentPaths{ points->source().section( QLatin1Char( '|' ), 0, 0 ),
-                           boundary->source().section( QLatin1Char( '|' ), 0, 0 ) };
-  if ( interpArea )
-    parentPaths << interpArea->source().section( QLatin1Char( '|' ), 0, 0 );
+  QStringList parentPaths{ pointsPath, boundaryPath };
+  if ( hasInterp )
+    parentPaths << interpPath;
 
-  std::unique_ptr<QgsVectorLayer> frozenConstraints;
-  QgsMapLayer *constraints = nullptr;
+  std::shared_ptr<QObject> frozenConstraintsOwner;
   if ( hasConstraints )
   {
     QString constraintErr;
-    constraints = layers->instantiate( constraintLayerId, &constraintErr );
-    // L-01：typed 通道替代动态属性（ARCH-02/06 家族）。
+    QString constraintPath;
     const QString frozenPath = constraintSnapshotPath( factorConstraintHorizonKey( horizon, params ) );
     if ( !frozenPath.isEmpty() )
     {
-      frozenConstraints = std::make_unique<QgsVectorLayer>(
-          frozenPath + QStringLiteral( "|layername=features" ),
-          QStringLiteral( "constraints" ), QStringLiteral( "ogr" ) );
-      if ( !frozenConstraints->isValid() )
-      {
-        paleo::workflow_detail::setError( error, tr( "约束快照无法读取" ) );
+      if ( !paleo::qgis::insertFrozenVectorLayerParam(
+               frozenPath + QStringLiteral( "|layername=features" ),
+               QStringLiteral( "constraints" ), QStringLiteral( "CONSTRAINTS" ),
+               &runParams, &frozenConstraintsOwner, error ) )
         return false;
-      }
-      constraints = frozenConstraints.get();
       parentPaths << frozenPath;
     }
-    if ( !constraints )
+    else if ( !paleo::qgis::insertLayerParam(
+                  layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ),
+                  &runParams, &constraintPath, &constraintErr ) )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty()
                            ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
                            : constraintErr );
       return false;
     }
-    parentPaths << constraints->source().section( QLatin1Char( '|' ), 0, 0 );
+    else
+    {
+      parentPaths << constraintPath;
+    }
   }
 
   QString regErr;
@@ -862,8 +767,6 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
     return false;
   }
 
-  QVariantMap runParams;
-  runParams.insert( QStringLiteral( "WELLS" ), QVariant::fromValue( points ) );
   runParams.insert( QStringLiteral( "WELL_ID_FIELD" ),
                     params.value( QStringLiteral( "wellIdField" ), QStringLiteral( "well_id" ) ) );
   runParams.insert( QStringLiteral( "VALUE_FIELD" ), field );
@@ -877,11 +780,6 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
     runParams.insert( QStringLiteral( "DENOMINATOR_FIELD" ), params.value( QStringLiteral( "denominatorField" ) ) );
   runParams.insert( QStringLiteral( "VALUE_RANGE" ),
                     params.value(QStringLiteral("valueRange"), def.defaultParams.value(QStringLiteral("valueRange"), QStringLiteral("data"))) );
-  runParams.insert( QStringLiteral( "BOUNDARY" ), QVariant::fromValue( boundary ) );
-  if ( interpArea )
-    runParams.insert( QStringLiteral( "INTERPOLATION_AREA" ), QVariant::fromValue( interpArea ) );
-  if ( constraints )
-    runParams.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( constraints ) );
   runParams.insert( QStringLiteral( "GRID_RESOLUTION" ),
                     params.value( QStringLiteral( "gridResolution" ),
                                   def.defaultParams.value( QStringLiteral( "gridResolution" ), 339 ) ) );
@@ -927,7 +825,6 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
     removeIfPresent( stagedStructural );
   };
 
-  const auto boundaryCrs = boundary->crs();
   return runFactorAlgorithm(
       horizon, engineId, runParams,
       [=, this](const QVariantMap &results, QString *error) mutable {
@@ -1084,7 +981,7 @@ bool ConstraintWorkflow::generateStructuralFactor( const QString &horizon, const
             if (!samplesReady)
               samplesErr = results.value(QStringLiteral("_structural_samples_error")).toString();
           } else {
-            samplesReady = writeStructuralSamples(samplesPath, wells, boundaryCrs, &samplesErr);
+            samplesReady = paleo::qgis::writeStructuralSamplesGpkg(samplesPath, wells, boundaryCrsWkt, &samplesErr);
           }
           // #1018：sidecar 写失败进入结果错误，不能只警告后继续宣称因素成功。
           if (!samplesReady) {
@@ -1374,52 +1271,14 @@ bool ConstraintWorkflow::runFactorAlgorithm(
       return false;
     return publish( paleo::processingResultsFromRunResult( runResult ), error );
   }
-  struct Source {
-    QString key, uri, provider, type, crs;
-    std::shared_ptr<QgsVectorLayerFeatureSource> features;
-    Qgis::WkbType wkb;
-    // PW-032：栅格在 worker 上按 URI 重读——提交时记下文件大小/mtime，
-    // 计算前校验，输入在排队期间被改写则失败，不让成果与登记的输入版本错位。
-    qint64 rasterSize = -1;
-    qint64 rasterMtimeMs = -1;
-  };
-  std::vector<Source> sources;
-  auto options = params;
-  for (auto it = params.cbegin(); it != params.cend(); ++it) {
-    // PW-032：多图层参数（QVariantList 内嵌 QgsMapLayer*）不能把主线程活图层
-    // 直接交给 worker——此路径只快照顶层图层参数，嵌套的一律拒绝（改走同步路径
-    // 或由调用方展开为独立参数），不留跨线程活对象。
-    if (it.value().typeId() == QMetaType::QVariantList) {
-      const QVariantList list = it.value().toList();
-      for (const QVariant &v : list)
-        if (v.value<QgsMapLayer *>()) {
-          paleo::workflow_detail::setError(
-              error, tr("参数 %1 含多图层输入，异步单因素路径不支持").arg(it.key()));
-          return false;
-        }
-    }
-    auto *layer = it.value().value<QgsMapLayer *>();
-    if (!layer)
-      continue;
-    Source source{it.key(),
-                  layer->source(),
-                  layer->providerType(),
-                  qobject_cast<QgsRasterLayer *>(layer) ? "raster" : "vector",
-                  layer->crs().toWkt(),
-                  {},
-                  Qgis::WkbType::Unknown};
-    if (auto *vector = qobject_cast<QgsVectorLayer *>(layer)) {
-      source.features = std::make_shared<QgsVectorLayerFeatureSource>(vector);
-      source.wkb = vector->wkbType();
-    } else {
-      const QFileInfo fi(source.uri);
-      if (fi.exists()) {
-        source.rasterSize = fi.size();
-        source.rasterMtimeMs = fi.lastModified().toMSecsSinceEpoch();
-      }
-    }
-    sources.push_back(std::move(source));
-    options.remove(it.key());
+  std::vector<paleo::qgis::FactorLayerSourceSnapshot> sources;
+  QVariantMap options;
+  QString rejectedKey;
+  if (!paleo::qgis::snapshotFactorAlgorithmParams(params, &sources, &options, &rejectedKey, error)) {
+    if (!rejectedKey.isEmpty())
+      paleo::workflow_detail::setError(
+          error, tr("参数 %1 含多图层输入，异步单因素路径不支持").arg(rejectedKey));
+    return false;
   }
   auto results = std::make_shared<QVariantMap>();
   const QString path = params.value("OUTPUT").toString();
@@ -1435,53 +1294,12 @@ bool ConstraintWorkflow::runFactorAlgorithm(
       tr("%1 单因素计算").arg(horizon),
       [procGuard, sources, options, engine, results, path](const FactorWorkCancelFn &cancelled, const FactorWorkProgressFn &progress) mutable {
         const auto cancel = [cancelled] { return cancelled && cancelled(); };
-        std::vector<std::unique_ptr<QgsMapLayer>> layers;
-        for (const auto &source : sources) {
-          if (cancel())
-            return QString();
-          std::unique_ptr<QgsMapLayer> layer;
-          if (source.type == "raster") {
-            if (source.rasterSize >= 0) {
-              const QFileInfo fi(source.uri);
-              if (!fi.exists() || fi.size() != source.rasterSize ||
-                  fi.lastModified().toMSecsSinceEpoch() != source.rasterMtimeMs)
-                return QStringLiteral("计算输入在排队期间已被修改：") + source.uri;
-            }
-            layer = std::make_unique<QgsRasterLayer>(source.uri, source.key,
-                                                     source.provider);
-          }
-          else {
-            auto vector = std::make_unique<QgsVectorLayer>(
-                QgsWkbTypes::displayString(source.wkb), source.key, "memory");
-            auto *provider = vector->dataProvider();
-            if (!provider ||
-                !provider->addAttributes(source.features->fields().toList()))
-              return QStringLiteral("无法准备矢量输入");
-            vector->updateFields();
-            auto iterator = source.features->getFeatures();
-            QgsFeature feature;
-            QgsFeatureList batch;
-            while (iterator.nextFeature(feature)) {
-              if (cancel())
-                return QString();
-              batch << feature;
-              if (batch.size() == 1024) {
-                if (!provider->addFeatures(batch))
-                  return QStringLiteral("矢量输入准备失败");
-                batch.clear();
-              }
-            }
-            if (!batch.isEmpty() && !provider->addFeatures(batch))
-              return QStringLiteral("矢量输入准备失败");
-            vector->updateExtents();
-            layer = std::move(vector);
-          }
-          if (!layer->isValid())
-            return QStringLiteral("无法读取计算输入：") + source.uri;
-          layer->setCrs(QgsCoordinateReferenceSystem::fromWkt(source.crs));
-          options.insert(source.key, QVariant::fromValue(layer.get()));
-          layers.push_back(std::move(layer));
-        }
+        std::vector<std::shared_ptr<QObject>> layerOwners;
+        QString boundaryCrsWkt;
+        if (const QString prepErr = paleo::qgis::materializeFactorLayerSources(
+                sources, cancel, &options, &layerOwners, &boundaryCrsWkt);
+            !prepErr.isEmpty() || cancel())
+          return prepErr;
         QgisProcessingService::ProcessingHooks hooks;
         hooks.cancelled = cancel;
         hooks.progress = [progress](double p) {
@@ -1529,14 +1347,10 @@ bool ConstraintWorkflow::runFactorAlgorithm(
           results->insert("_qc", qc);
           const auto wells = qc.value("wells").toList();
           if (!cancel() && !wells.isEmpty()) {
-            const auto *boundary =
-                options.value("BOUNDARY").value<QgsMapLayer *>();
             QString sampleError;
             const QString samplesPath = stem + ".samples.gpkg";
-            if (!writeStructuralSamples(samplesPath, wells,
-                                        boundary ? boundary->crs()
-                                                 : QgsCoordinateReferenceSystem(),
-                                        &sampleError)) {
+            if (!paleo::qgis::writeStructuralSamplesGpkg(
+                    samplesPath, wells, boundaryCrsWkt, &sampleError)) {
               QFile::remove(samplesPath);
               results->insert("_structural_samples_ok", false);
               results->insert("_structural_samples_error", sampleError);

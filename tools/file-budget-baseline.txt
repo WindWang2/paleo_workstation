@@ -367,12 +367,10 @@ src/workflow/capabilitygateway.cpp:file:1153
 src/workflow/capabilitygateway.cpp:fn:executeSeismic:392
 src/workflow/capabilityhost_native.cpp:long:1
 src/workflow/capabilityrecovery.cpp:long:3
-src/workflow/compositionworkflow.cpp:file:1042
 src/workflow/constraintfactorjobs_contours.cpp:fn:generateCartographicWork:330
-src/workflow/constraintfactorjobs_factor.cpp:file:1578
-src/workflow/constraintfactorjobs_factor.cpp:fn:generateFactor:294
-src/workflow/constraintfactorjobs_factor.cpp:fn:generateStructuralFactor:403
-src/workflow/constraintfactorjobs_factor.cpp:fn:runFactorAlgorithm:206
+src/workflow/constraintfactorjobs_factor.cpp:file:1392
+src/workflow/constraintfactorjobs_factor.cpp:fn:generateFactor:286
+src/workflow/constraintfactorjobs_factor.cpp:fn:generateStructuralFactor:385
 src/workflow/constraintfactorjobs_geostat.cpp:file:1924
 src/workflow/constraintfactorjobs_geostat.cpp:fn:publishGeostatJob:266
 src/workflow/constraintfactorjobs_geostat.cpp:fn:runGeostatCokriging:250

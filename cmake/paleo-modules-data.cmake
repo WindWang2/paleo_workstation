@@ -215,6 +215,12 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/geostatjobops.h
   src/qgis/constraintlayerops.cpp
   src/qgis/constraintlayerops.h
+  src/qgis/mappinglocalgrid.cpp
+  src/qgis/mappinglocalgrid.h
+  src/qgis/mappingstyleops.cpp
+  src/qgis/mappingstyleops.h
+  src/qgis/mappingevidenceops.cpp
+  src/qgis/mappingevidenceops.h
   src/qgis/dashboardsurveymap.cpp                   # PW-004 看板工区地图 QGIS 面（自 ui 收口）
   src/qgis/mappingreferencecanvas.cpp
   src/qgis/projectscope.cpp                        # 工程级 UI 状态作用域键（视图层不直连 qgsproject.h）

@@ -77,7 +77,6 @@ QString filePath(const QString &source) { return source.section('|', 0, 0); }
 // crs_verified=false + crs_source（坐标仅按用户断言推测，非核实）。
 // 带基准的投影/地理 CRS 仍拒绝（那种文件应该配准/投影，不该猜）。
 // 判定只在 workflows_internal.h；本 TU 与证据复核共用，不再私藏一份。
-using paleo::workflow_detail::acceptsLocalGrid;
 } // namespace
 
 namespace {

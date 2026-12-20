@@ -389,10 +389,9 @@ src/workflow/geologicalexport.cpp:long:3
 src/workflow/geostatatomoperation.cpp:fn:capture:224
 src/workflow/horizonbatchexport.cpp:fn:startAsync:225
 src/workflow/inversionworkflow.cpp:fn:computeInversionJob:228
-src/workflow/mappingevidencereview.cpp:file:1299
+src/workflow/mappingevidencereview.cpp:file:1111
 src/workflow/mappingevidencereview.cpp:long:1
-src/workflow/mappingworkbench.cpp:file:1360
-src/workflow/mappingworkbench.cpp:fn:styleLayer:238
+src/workflow/mappingworkbench.cpp:file:1057
 src/workflow/mappingworkbench_edit.cpp:fn:registerEditingVersion:269
 src/workflow/mappingworkbench_predict.cpp:fn:finishPrediction:298
 src/workflow/mappingworkbench_predict.cpp:fn:predict:424

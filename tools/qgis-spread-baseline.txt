@@ -127,11 +127,7 @@ src/workflow/mapbookqueue.cpp
 src/workflow/mapbookqueue.h
 src/workflow/mapexport.cpp
 src/workflow/mapexport.h
-src/workflow/mappingevidencereview.cpp
-src/workflow/mappingworkbench.cpp
-src/workflow/mappingworkbench.h
 src/workflow/workflows.h
-src/workflow/workflows_internal.h
 src/algorithms/constraintbarriers.cpp
 src/algorithms/constraintbarriers.h
 src/algorithms/distancetransform.cpp

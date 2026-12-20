@@ -845,37 +845,36 @@ private slots:
     window.attachWorkflows(&prediction, &f.constraints, &composition, &validation, &f.importer, nullptr, &f.processing, &f.store);
     window.attachWorkbench(&f.work);
     auto *preview = window.findChild<DataPreviewTabs *>(); QVERIFY(preview);
-    auto *tabs = preview->findChild<QTabWidget *>("dataPreviewTabs"); QVERIFY(tabs);
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     window.showPage("predict");
     const auto projectPath = f.project.projectPath(); f.project.closeProject();
     QVERIFY(f.project.openProject(projectPath));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     QCOMPARE(window.currentPage(), QString("data"));
     QCOMPARE(window.findChild<QLabel *>("entityViewHeader")->text(), QString("工区看板"));
     QVERIFY(window.findChild<ProjectStatisticsPage *>()->isVisibleTo(&window));
     preview->openSurveyArea(); f.project.closeProject();
     QVERIFY(f.project.openProjectAsync(projectPath));
     QTRY_VERIFY_WITH_TIMEOUT(!f.project.isOpening(), 20000);
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     QCOMPARE(preview->tabCount(), 1);
     f.project.closeProject();
     QVERIFY(f.project.createProject(f.dir.filePath("new.qgz")));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     f.project.closeProject();
     QVERIFY(f.project.openProject(projectPath)); // 尚未执行排队导航便关闭。
     f.project.closeProject(); QTest::qWait(20); QCOMPARE(preview->tabCount(), 0);
     QVERIFY(f.project.openProject(projectPath));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     // 默认导航不能抢走打开工区后立即发出的用户意图。
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
     preview->openSurveyArea(); QTest::qWait(20);
-    QCOMPARE(preview->assetIdAt(tabs->currentIndex()), QString("survey_area"));
+    QCOMPARE(preview->currentAssetKey(), QString("survey_area"));
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
     window.showPage("predict"); QTest::qWait(20);
     QCOMPARE(window.currentPage(), QString("predict")); QCOMPARE(preview->tabCount(), 0);
     f.project.closeProject(); QVERIFY(f.project.openProject(projectPath));
-    QTRY_COMPARE(preview->assetIdAt(tabs->currentIndex()), QString("project_dashboard"));
+    QTRY_COMPARE(preview->currentAssetKey(), QString("project_dashboard"));
     window.showPage("data");
     for (const auto &name : {"ribbonImportPaleomap", "ribbonImportPaleomapFolder", "ribbonImportFiles"}) {
       auto *action = window.findChild<QAction *>(name); QVERIFY2(action, name); QVERIFY(action->isEnabled());

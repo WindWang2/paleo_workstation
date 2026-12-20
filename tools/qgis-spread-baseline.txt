@@ -119,8 +119,6 @@ src/ui/symbols/symbolpickerpanel.cpp
 src/ui/typedconstraintdrawcontroller.cpp
 src/ui/typedconstraintdrawcontroller.h
 src/ui/wellsection/fencewidget.cpp
-src/workflow/compositionworkflow.cpp
-src/workflow/constraintfactorjobs_factor.cpp
 src/workflow/constraintfactorjobs_geostat.cpp
 src/workflow/constraintworkflow.cpp
 src/workflow/horizonbatchexport.cpp

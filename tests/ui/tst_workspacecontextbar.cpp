@@ -3,6 +3,7 @@
 
 #include "ui/host/ipaleoview.h"
 #include "ui/host/viewregistry.h"
+#include "ui/paleotheme.h"
 #include "ui/workspace/builtinviewfactories.h"
 #include "ui/workspace/viewinteractionbanner.h"
 #include "ui/workspace/workspacecontextbar.h"
@@ -233,6 +234,18 @@ private slots:
     QVERIFY(!badge->isHidden() && !channel->isHidden());
     QVERIFY2(badge->width() < 260, qPrintable(QStringLiteral("badge stretched to %1px").arg(badge->width())));
     QVERIFY2(channel->width() < 200, qPrintable(QStringLiteral("channel stretched to %1px").arg(channel->width())));
+    QVERIFY2(bar.height() <= PaleoTheme::tokens().spacingXl,
+             qPrintable(QStringLiteral("single-row context bar height %1px > %2px")
+                            .arg(bar.height())
+                            .arg(PaleoTheme::tokens().spacingXl)));
+
+    // Dynamic wrap signal from stratigraphic bar relaxes max height, then restores 32px cap.
+    bar.setActiveContext(QString::fromLatin1(ViewTypeIds::kMap2D), {}, true, false, nullptr);
+    QCOMPARE(bar.maximumHeight(), PaleoTheme::tokens().spacingXl);
+    stratBar->setProperty("paleo.wrapped", true);
+    QVERIFY(bar.maximumHeight() > PaleoTheme::tokens().spacingXl);
+    stratBar->setProperty("paleo.wrapped", false);
+    QCOMPARE(bar.maximumHeight(), PaleoTheme::tokens().spacingXl);
   }
 };
 

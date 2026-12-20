@@ -30,6 +30,7 @@ QWidget *SubIntervalSelectorBar::buildRowContainers( QHBoxLayout **secondaryLayo
   lay2->setSpacing( tk.spacingXs );
   m_rowLayout->addWidget( m_primaryRow );
   m_rowLayout->addWidget( m_secondaryRow, 1 );
+  setProperty( "paleo.wrapped", false );
   *secondaryLayout = lay2;
   return m_primaryRow;
 }
@@ -54,6 +55,7 @@ void SubIntervalSelectorBar::updateWrap()
     return;
   m_rowLayout->setDirection( wrap ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight );
   m_splitSeparator->setVisible( !wrap );
+  setProperty( "paleo.wrapped", wrap );
   updateGeometry();
 }
 

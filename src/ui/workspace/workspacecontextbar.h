@@ -42,9 +42,13 @@ public:
 signals:
   void linkageChannelSelected(paleo::workspace::LinkageChannel channel);
 
+protected:
+  bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
   void updateModePill();
   void updateBarVisibility();
+  void syncHeightConstraint();
   void applyViewBadgeStyle();
   void applyModePillStyle(bool readOnly, bool editing);
 

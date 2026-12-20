@@ -101,9 +101,9 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   setAccessibleName( tr( "层段分析选择" ) );
 
   auto *root = new QVBoxLayout( this );
-  // 画布顶部唯一一行：水平 spacingMd，上下各 spacingXs，不额外占高。
+  // 画布顶部唯一一行：水平 spacingMd，垂直零留白以贴合 32px WorkspaceContextBar。
   const PaleoTheme::ThemeTokens &tk = PaleoTheme::tokens();
-  root->setContentsMargins( tk.spacingMd, tk.spacingXs, tk.spacingMd, tk.spacingXs );
+  root->setContentsMargins( tk.spacingMd, 0, tk.spacingMd, 0 );
   root->setSpacing( tk.spacingXs );
 
   QHBoxLayout *lay2 = nullptr;

@@ -84,6 +84,8 @@ void PaleoMainWindow::attachErrorHub(ErrorHub *hub)
   m_errorHistoryPanelDock->setObjectName(QStringLiteral("errorHistoryDock"));
   m_errorHistoryPanelDock->setWidget(panel);
   addDockWidget(Qt::BottomDockWidgetArea, m_errorHistoryPanelDock);
+  if (m_bottomDock)
+    tabifyDockWidget(m_bottomDock, m_errorHistoryPanelDock);
   m_errorHistoryPanelDock->hide(); // 按需唤出（布局与面板菜单 / showErrorHistory）
 }
 

@@ -11,7 +11,7 @@
 #include "../../qgis/qgislayerservice.h"
 #include "../../qgis/seismicsectiongispublisher.h"
 #include "../../qgis/seismicsectionmapoverlay.h"
-#include "../../services/fspathutils.h"
+#include "../../domain/fspathutils.h"
 #include "../../services/host/ipaleoappcontext.h"
 #include "../../services/workspace/viewdescriptor.h"
 #include "../../ui/host/ipaleoshellhost.h"

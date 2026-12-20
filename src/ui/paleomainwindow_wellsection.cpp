@@ -21,7 +21,7 @@
 #include "qgis/qgisprojectservice.h"
 
 #include "services/seismictaskservice.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "wellsection/fencewidget.h"
 #include "wellsection/wellsectionpanel.h"
 #include "notifications/paleonotify.h"

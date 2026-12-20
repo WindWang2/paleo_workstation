@@ -3,7 +3,7 @@
 #include "io/cachebudget.h"   // A-W5：预算注册面（本 TU 直接 include，重头不出闸）
 #include "io/cachecore.h"     // A-W5：CacheStats（同上）
 #include "services/seismictaskservice_internal.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "services/paleotaskservice.h"
 
 #include <QCryptographicHash>

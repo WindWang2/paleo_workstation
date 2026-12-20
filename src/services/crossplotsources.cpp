@@ -2,7 +2,7 @@
 #include "crossplotsources.h"
 #include "../catalog/datacatalog.h"
 #include "wellreadiness.h"
-#include "fspathutils.h"
+#include "domain/fspathutils.h"
 #include "domain/seismic/sgycoordinatemapper.h"
 #include "domain/seismic/sgyvolume.h"
 #include "io/lascache.h"

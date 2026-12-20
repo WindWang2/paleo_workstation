@@ -82,7 +82,16 @@ void SeismicSectionDockWidget::refreshInterpretationOverlay() {
 }
 
 void SeismicSectionDockWidget::setPickMode(SectionPickMode mode) {
-    m_canvas->setPickMode(m_interpretationReadOnly ? SectionPickMode::None : mode);
+    const SectionPickMode effective = m_interpretationReadOnly ? SectionPickMode::None : mode;
+    m_canvas->setPickMode(effective);
+    if (m_btnPickMode) {
+        const QSignalBlocker blocker(m_btnPickMode);
+        m_btnPickMode->setChecked(effective == SectionPickMode::Seed);
+    }
+    if (m_btnFaultMode) {
+        const QSignalBlocker blocker(m_btnFaultMode);
+        m_btnFaultMode->setChecked(effective == SectionPickMode::Fault);
+    }
     if (m_pickPanel)
         m_pickPanel->setVisible(mode != SectionPickMode::None);
     if (!m_interpretationReadOnly && mode != SectionPickMode::None && m_session.interpreters.isEmpty()) {

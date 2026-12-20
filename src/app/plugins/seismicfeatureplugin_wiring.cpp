@@ -228,6 +228,13 @@ void attachWindowSeismicSectionObjects(
     seismic::SeismicSectionViewFactoryHooks hooks;
     const QPointer<seismic::SeismicSectionDockWidget> safeSecDock(secDock);
     hooks.linkageHub = shell.linkageHub();
+    hooks.isReadOnly = [&shell] { return shell.isProjectReadOnly(); };
+    hooks.onViewCreated = [&shell](seismic::SeismicSectionView *view) {
+      const QPointer<seismic::SeismicSectionView> safeView(view);
+      shell.registerReadOnlyHook([safeView](bool readOnly) {
+        if (safeView) safeView->setReadOnly(readOnly);
+      });
+    };
     hooks.loadSectionData = [safeSecDock](seismic::SeismicSectionView *view,
                                           const paleo::seismicobj::SeismicSectionObject &sec) {
       if (!view || !view->canvas() || !safeSecDock || !safeSecDock->canvas()) return;

@@ -168,6 +168,8 @@ public:
     auto *view = new SeismicSectionView(instId, m_controller.data(), parent);
     view->setLinkageChannel(request.linkageChannel);
     if (m_hooks.linkageHub) view->setLinkageHub(m_hooks.linkageHub);
+    if (m_hooks.isReadOnly) view->setReadOnly(m_hooks.isReadOnly());
+    if (m_hooks.onViewCreated) m_hooks.onViewCreated(view);
     if (!secId.isEmpty()) {
       view->bindSectionId(secId);
       if (m_hooks.loadSectionData && m_controller) {
@@ -230,8 +232,10 @@ SeismicSectionView::SeismicSectionView(const QString &instanceId,
   connect(m_undoStack, &QUndoStack::cleanChanged, this, [this](bool clean) {
     emit dirtyStateChanged(!clean);
   });
-  connect(m_undoStack, &QUndoStack::canUndoChanged, m_btnUndo, &QWidget::setEnabled);
-  connect(m_undoStack, &QUndoStack::canRedoChanged, m_btnRedo, &QWidget::setEnabled);
+  connect(m_undoStack, &QUndoStack::canUndoChanged, m_btnUndo,
+          [this](bool can) { m_btnUndo->setEnabled(!m_readOnly && can); });
+  connect(m_undoStack, &QUndoStack::canRedoChanged, m_btnRedo,
+          [this](bool can) { m_btnRedo->setEnabled(!m_readOnly && can); });
   m_btnUndo->setEnabled(false);
   m_btnRedo->setEnabled(false);
 
@@ -383,10 +387,18 @@ void SeismicSectionView::wireCanvasAndController() {
   connect(m_btnRedo, &QToolButton::clicked, m_undoStack, &QUndoStack::redo);
 
   connect(m_btnPointMode, &QToolButton::toggled, this, [this](bool on) {
+    if (m_readOnly && on) {
+      m_btnPointMode->setChecked(false);
+      return;
+    }
     if (on) m_btnZoneMode->setChecked(false);
     m_canvas->setPickMode(on ? SectionPickMode::PointMarker : SectionPickMode::None);
   });
   connect(m_btnZoneMode, &QToolButton::toggled, this, [this](bool on) {
+    if (m_readOnly && on) {
+      m_btnZoneMode->setChecked(false);
+      return;
+    }
     if (on) m_btnPointMode->setChecked(false);
     m_canvas->setPickMode(on ? SectionPickMode::ZoneBox : SectionPickMode::None);
   });
@@ -525,13 +537,13 @@ void SeismicSectionView::syncFromController() {
 void SeismicSectionView::applySectionSnapshotEdit(const QString &label,
                                                   const SeismicSectionObject &before,
                                                   const SeismicSectionObject &after) {
-  if (!m_controller || !m_undoStack) return;
+  if (m_readOnly || !m_controller || !m_undoStack) return;
   m_undoStack->push(new SectionSnapshotUndoCommand(m_controller, before, after, label));
 }
 
 void SeismicSectionView::handlePointMarkerPlaced(int traceCol, double traceFrac, double twtMs,
                                                  double depthM, double mapX, double mapY) {
-  if (!m_controller || m_sectionId.isEmpty()) return;
+  if (m_readOnly || !m_controller || m_sectionId.isEmpty()) return;
   const auto *existing = m_controller->sectionById(m_sectionId);
   if (!existing) return;
   const SeismicSectionObject before = *existing;
@@ -554,7 +566,7 @@ void SeismicSectionView::handlePointMarkerPlaced(int traceCol, double traceFrac,
 
 void SeismicSectionView::handlePointMarkerMoved(const QString &markerId, double traceFrac,
                                                 double twtMs, double depthM, double mapX, double mapY) {
-  if (!m_controller || m_sectionId.isEmpty()) return;
+  if (m_readOnly || !m_controller || m_sectionId.isEmpty()) return;
   const auto *existing = m_controller->sectionById(m_sectionId);
   if (!existing) return;
   const SeismicSectionObject before = *existing;
@@ -585,11 +597,16 @@ void SeismicSectionView::handlePointMarkerContextMenu(const QString &markerId,
     if (m_controller) m_controller->locateMarker(m_sectionId, markerId);
   });
   auto *evAct = menu.addAction(tr("记为解释证据"));
+  evAct->setEnabled(!m_readOnly);
+  if (m_readOnly) evAct->setToolTip(tr("只读工程不允许修改证据挂接"));
   connect(evAct, &QAction::triggered, this, [this, markerId] {
     emit markAsEvidenceRequested(m_sectionId, markerId);
   });
   auto *editAct = menu.addAction(tr("编辑标注详情…"));
+  editAct->setEnabled(!m_readOnly);
+  if (m_readOnly) editAct->setToolTip(tr("只读工程不允许编辑标注"));
   connect(editAct, &QAction::triggered, this, [this, before, markerId] {
+    if (m_readOnly) return;
     const auto *seed = before.findMarker(markerId);
     if (!seed) return;
     QStringList strata;
@@ -601,7 +618,10 @@ void SeismicSectionView::handlePointMarkerContextMenu(const QString &markerId,
     applySectionSnapshotEdit(tr("编辑点位"), before, after);
   });
   auto *delAct = menu.addAction(tr("删除标注"));
+  delAct->setEnabled(!m_readOnly);
+  if (m_readOnly) delAct->setToolTip(tr("只读工程不允许删除标注"));
   connect(delAct, &QAction::triggered, this, [this, before, markerId] {
+    if (m_readOnly) return;
     SeismicSectionObject after = before;
     for (int i = 0; i < after.markers.size(); ++i) {
       if (after.markers.at(i).id == markerId) {
@@ -616,7 +636,7 @@ void SeismicSectionView::handlePointMarkerContextMenu(const QString &markerId,
 
 void SeismicSectionView::handleZonePlaced(double startFrac, double endFrac,
                                           double topTwtMs, double bottomTwtMs) {
-  if (!m_controller || m_sectionId.isEmpty()) return;
+  if (m_readOnly || !m_controller || m_sectionId.isEmpty()) return;
   const auto *existing = m_controller->sectionById(m_sectionId);
   if (!existing) return;
   const SeismicSectionObject before = *existing;
@@ -628,7 +648,6 @@ void SeismicSectionView::handleZonePlaced(double startFrac, double endFrac,
   z.endFrac = endFrac;
   z.topTwtMs = topTwtMs;
   z.bottomTwtMs = bottomTwtMs;
-  z.colorHex = PaleoTheme::tokens().primary.name();
   after.zones.append(z.normalized());
   applySectionSnapshotEdit(tr("添加区间 %1").arg(z.name), before, after);
   m_controller->selectZone(m_sectionId, z.id);
@@ -667,6 +686,39 @@ QString SeismicSectionView::title() const {
 
 bool SeismicSectionView::isDirty() const {
   return m_editSession && m_editSession->isDirty();
+}
+
+void SeismicSectionView::setReadOnly(bool readOnly) {
+  m_readOnly = readOnly;
+  if (m_editSession) m_editSession->setReadOnly(readOnly);
+  const QString roReason = tr("只读工程不允许编辑剖面标注");
+  if (m_btnPointMode) {
+    if (readOnly) {
+      const QSignalBlocker blocker(m_btnPointMode);
+      m_btnPointMode->setChecked(false);
+    }
+    m_btnPointMode->setEnabled(!readOnly);
+    m_btnPointMode->setToolTip(readOnly ? roReason : tr("点位标注"));
+  }
+  if (m_btnZoneMode) {
+    if (readOnly) {
+      const QSignalBlocker blocker(m_btnZoneMode);
+      m_btnZoneMode->setChecked(false);
+    }
+    m_btnZoneMode->setEnabled(!readOnly);
+    m_btnZoneMode->setToolTip(readOnly ? roReason : tr("区间标注"));
+  }
+  if (readOnly && m_canvas) {
+    m_canvas->setPickMode(SectionPickMode::None);
+  }
+  if (m_btnUndo) {
+    m_btnUndo->setEnabled(!readOnly && m_undoStack && m_undoStack->canUndo());
+    m_btnUndo->setToolTip(readOnly ? roReason : tr("撤销"));
+  }
+  if (m_btnRedo) {
+    m_btnRedo->setEnabled(!readOnly && m_undoStack && m_undoStack->canRedo());
+    m_btnRedo->setToolTip(readOnly ? roReason : tr("重做"));
+  }
 }
 
 void SeismicSectionView::setLinkageChannel(LinkageChannel channel) {

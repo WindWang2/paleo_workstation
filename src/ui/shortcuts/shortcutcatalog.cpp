@@ -158,6 +158,8 @@ void appendWorkspaceNavigation(QList<ShortcutEntry> &out, const char *mainPanel)
               QT_TRANSLATE_NOOP("PaleoShortcuts", "切换专注工作区"), mainPanel, "src/ui/workspacefocus.cpp");
   out << make("main.workspace.inspector", QKeySequence(QStringLiteral("Ctrl+Alt+I")), "main", S, "navigation",
               QT_TRANSLATE_NOOP("PaleoShortcuts", "打开右侧「检查器」面板"), mainPanel, "src/ui/paleomainwindow_ribbon.cpp");
+  out << make("main.document.close", QKeySequence(QKeySequence::Close), "main", S, "navigation",
+              QT_TRANSLATE_NOOP("PaleoShortcuts", "关闭当前可关闭的视图页签"), mainPanel, "src/ui/paleomainwindow_shortcuts.cpp");
 }
 } // namespace
 

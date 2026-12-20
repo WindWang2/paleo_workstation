@@ -1,5 +1,6 @@
 // 层：测试壳
 // 单因素公开 API 的故障：等值线失败不声明、只读产物目录留下上一版、清单只读不新增图层、孤儿文件不是成果。
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 
 #include <QDir>
@@ -21,7 +22,7 @@
 #include <unistd.h>
 #endif
 
-#include "helpers/workflowfixture.h"
+#include "../helpers/workflowfixture.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/metadata/layermanifest.h"
 #include "../src/metadata/metastore.h"
@@ -534,17 +535,7 @@ void TestSingleFactorFaults::orphanFileIsNotAProduct()
   QVERIFY( !listedOrphan );
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true ); // distro install
-  app.initQgis();
-  QgsApplication::processingRegistry(); // ensure registry alive
-  GDALAllRegister();
-  TestSingleFactorFaults tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestSingleFactorFaults )
+
 
 #include "tst_singlefactor_faults.moc"

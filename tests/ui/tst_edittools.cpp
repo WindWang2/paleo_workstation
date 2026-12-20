@@ -33,6 +33,7 @@
 //     session) so the per-layer native undo stack starts pristine;
 //   · QgsProject::instance() is process-global — init()/cleanup() clear it.
 
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include "../src/qgis/qgiseditingservice.h"
 #include "../src/qgis/topologygesture.h"
 #include "../src/ui/paleotheme.h"
@@ -5075,15 +5076,7 @@ void TestEditTools::vertexTopoCrossLayerParticipantDestructionMidDrag()
   QgsProject::instance()->removeMapLayer( &a );
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  TestEditTools tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestEditTools )
+
 
 #include "tst_edittools.moc"

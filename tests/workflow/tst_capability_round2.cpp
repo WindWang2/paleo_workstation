@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest/QtTest>
 
 #include <QCryptographicHash>
@@ -17,7 +18,7 @@
 
 #include "algorithms/velocitymodel.h"
 #include "catalog/datacatalog.h"
-#include "fixtures/documentsourcefixture.h"
+#include "../fixtures/documentsourcefixture.h"
 #include "services/capabilityseismicinput.h"
 #include "workflow/capabilitygateway.h"
 #include "workflow/capabilitytaskrunner.h"
@@ -501,14 +502,7 @@ void TestCapabilityRound2::documentTraceWindowStagesPortReceipt() {
   QCOMPARE(QFileInfo(path).lastModified(), originalTime);
 }
 
-int main(int argc, char *argv[]) {
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  TestCapabilityRound2 test;
-  const int code = QTest::qExec(&test, argc, argv);
-  QgsApplication::exitQgis();
-  return code;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestCapabilityRound2 )
+
 
 #include "tst_capability_round2.moc"

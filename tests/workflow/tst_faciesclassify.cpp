@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include "catalog/datacatalog.h"
 #include "metadata/paleoprojectstore.h"
 #include "qgis/crossplotmaplink.h"
@@ -284,14 +285,6 @@ void TestFacies::mapLocation() {
   QVERIFY(!link.highlight(s, {0, 3, 8}, &error));
   QVERIFY(!error.isEmpty());
 }
-int main(int argc, char **argv) {
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  GDALAllRegister();
-  TestFacies test;
-  int rc = QTest::qExec(&test, argc, argv);
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestFacies )
+
 #include "tst_faciesclassify.moc"

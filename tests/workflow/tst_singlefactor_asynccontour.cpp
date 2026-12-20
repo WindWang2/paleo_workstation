@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "helpers/workflowfixture.h"
+#include "../support/paleo_qtest_qgsapp_main.h"
+#include "../helpers/workflowfixture.h"
 #include "../src/qgis/layervocabulary.h"
 #include <QtTest>
 #include <QDir>
@@ -720,17 +721,7 @@ private slots:
   }
 };
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true );
-  app.initQgis();
-  QgsApplication::processingRegistry();
-  GDALAllRegister();
-  TestSingleFactorAsyncContour tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestSingleFactorAsyncContour )
+
 
 #include "tst_singlefactor_asynccontour.moc"

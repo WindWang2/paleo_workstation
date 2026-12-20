@@ -1,6 +1,7 @@
 // 层：测试（算法层共享写口 PaleoRasterOut）
 // BIZ-11（方向58）：无 CRS 输入经共享写口 → GeoTIFF 带规范 CRS；
 // 无规范覆盖的直调保持旧行为（不编造 CRS）；有效 CRS 路径不变。
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QTemporaryDir>
 
@@ -79,15 +80,6 @@ private slots:
 };
 
 // 同 tst_algorithm_harness：QgsApplication + 前缀路径 + initQgis（EPSG 查表需 srs.db）。
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true );
-  app.initQgis();
-  GDALAllRegister();
-  TestAlgorithmRasterOutCrs tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestAlgorithmRasterOutCrs )
+
 #include "tst_algorithm_rasterout_crs.moc"

@@ -9,7 +9,7 @@
 #include "../algorithms/faciesmapping/formationdominance.h"
 #include "../qgis/wellattributestore.h"
 #include "../qgis/qgislayerservice.h"
-#include <qgsvectorlayer.h>
+#include "../qgis/workflowlayerops.h"
 #include <QTimer>
 #include <QCryptographicHash>
 #include <QDir>
@@ -291,30 +291,28 @@ void WellFaciesWorkflow::refreshAttributes() {
   m_data = m_sourceData;
   WellAttributeStore::apply(WellAttributeStore::rows(projectDir(), m_layers, false, ids.first()), &m_data);
   emit attributesReady(m_data);
-  auto *layer = WellAttributeStore::open(m_catalog, projectDir(), m_layers, false, false);
+  QObject *layer = paleo::qgis::openWellAttributeLayer(m_catalog, projectDir(), m_layers, false, false);
   if (layer && layer != m_attributeLayer) {
     if (m_attributeLayer) disconnect(m_attributeLayer, nullptr, this, nullptr);
     m_attributeLayer = layer;
-    connect(layer, &QgsVectorLayer::editingStarted, this, [this] { updateInput(false); });
-    connect(layer, &QgsVectorLayer::editingStopped, this, [this] { updateInput(false); });
-    connect(layer, &QgsVectorLayer::afterCommitChanges, this, [this] {
-      QTimer::singleShot(0, this, [this] {
-        refreshAttributes();
-        if (m_busy) {
-          for (int i = qMax(m_runIndex, 0); i < m_runs.size(); ++i)
-            if (prepareWellFaciesInput(m_data, m_runs[i].model).rows != m_runs[i].input.rows) {
-              cancel(); return;
-            }
-        } else updateInput(false);
-      });
-    });
+    paleo::qgis::observeVectorLayerEdits(
+        layer, this, [this] { updateInput(false); }, [this] {
+          QTimer::singleShot(0, this, [this] {
+            refreshAttributes();
+            if (m_busy) {
+              for (int i = qMax(m_runIndex, 0); i < m_runs.size(); ++i)
+                if (prepareWellFaciesInput(m_data, m_runs[i].model).rows != m_runs[i].input.rows) {
+                  cancel(); return;
+                }
+            } else updateInput(false);
+          });
+        });
   }
 }
 void WellFaciesWorkflow::requestAttributeTable(bool factors) {
   if (factors) { emit factorMaintenanceRequested(); return; }
   QString error;
-  auto *layer = WellAttributeStore::open(m_catalog, projectDir(), m_layers, factors, true, &error);
-  if (!layer) { emit statusChanged(error.isEmpty() ? tr("请先打开工程并绑定当前井") : error); return; }
+  if (!paleo::qgis::openWellAttributeLayer(m_catalog, projectDir(), m_layers, factors, true, &error)) { emit statusChanged(error.isEmpty() ? tr("请先打开工程并绑定当前井") : error); return; }
   emit attributeTableRequested(factors ? WellAttributeStore::factorLayerId() : WellAttributeStore::intervalLayerId());
 }
 WellFaciesResult WellFaciesWorkflow::withDominance(WellFaciesResult result) const {
@@ -326,7 +324,7 @@ WellFaciesResult WellFaciesWorkflow::withDominance(WellFaciesResult result) cons
 }
 void WellFaciesWorkflow::requestFormationTable() {
   QString error;
-  if (!WellAttributeStore::open(m_catalog, projectDir(), m_layers, WellAttributeStore::Table::Formations, true, &error)) {
+  if (!paleo::qgis::openWellFormationLayer(m_catalog, projectDir(), m_layers, true, &error)) {
     emit statusChanged(error.isEmpty() ? tr("请先打开工程并绑定当前井") : error);
     return;
   }
@@ -454,7 +452,7 @@ void WellFaciesWorkflow::updateInput(bool restoreCache) {
   if (m_busy) { emit availabilityChanged(false, tr("测井相预测正在执行")); return; }
   m_plan = {};
   QString reason;
-  if (m_attributeLayer && m_attributeLayer->isEditable())
+  if (paleo::qgis::isVectorLayerEditable(m_attributeLayer))
     reason = tr("测井属性表正在编辑，请先保存或放弃编辑");
   else if (m_config.apiKey.isEmpty())
     reason = tr("请在「预测服务」配置 API 密钥");
@@ -502,7 +500,7 @@ void WellFaciesWorkflow::updateInput(bool restoreCache) {
     emit resultReady(withDominance(mergeWellFaciesResults(cached)));
 }
 void WellFaciesWorkflow::run() {
-  if (m_busy || m_loading || !m_plan.ready() || (m_attributeLayer && m_attributeLayer->isEditable()))
+  if (m_busy || m_loading || !m_plan.ready() || paleo::qgis::isVectorLayerEditable(m_attributeLayer))
     return;
   m_unitParentVersions.clear();
   if (m_catalog) {

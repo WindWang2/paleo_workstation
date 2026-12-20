@@ -1012,7 +1012,9 @@
         "src/qgis/wellpointnavigation.cpp",
         "src/qgis/wellsectionmapband.cpp",
         "src/qgis/wktlineparts.cpp",
-        "src/qgis/wktlineparts.h"
+        "src/qgis/wktlineparts.h",
+        "src/qgis/workflowlayerops.cpp",
+        "src/qgis/workflowlayerops.h"
       ],
       "links": [
         "Paleo::paleo_data_service",

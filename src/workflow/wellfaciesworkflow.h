@@ -8,7 +8,6 @@
 #include "domain/stratigraphicunit.h"
 class DataCatalog;
 class QgisLayerService;
-class QgsVectorLayer;
 // 测井相按实际地层组组织任务，模型不受 formationGroup 描述限制。
 // 逐组顺序执行、逐组返回——每组一回来
 // 就并入预测相道显示并按组缓存；全部组走完后一次性回写属性。注入任务服务
@@ -95,7 +94,7 @@ private:
   WellFaciesConfig m_config;
   WellComposite::ComprehensiveWellData m_data, m_sourceData;
   QPointer<QgisLayerService> m_layers;
-  QPointer<QgsVectorLayer> m_attributeLayer;
+  QPointer<QObject> m_attributeLayer;
   QPointer<PaleoTaskService> m_taskSvc;
   QVector<WellFaciesModel> m_models;
   QString m_modelId, m_modelError;

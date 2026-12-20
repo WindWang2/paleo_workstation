@@ -110,7 +110,7 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   QWidget *row = buildRowContainers( &lay2 ); // 主段/次段，窄画布折两行
   auto *lay = qobject_cast<QHBoxLayout *>( row->layout() );
 
-  m_modeLabel = new QLabel( tr( "层段分析" ), row );
+  m_modeLabel = new QLabel( tr( "层段" ), row );
   m_modeLabel->setObjectName( QStringLiteral( "subIntervalModeLabel" ) );
   m_modeLabel->setToolTip( tr( "层段分析模式：选择地层方案、修订和相邻界限之间的层段；"
                                "与「界限」切换（地震层位 = 地层界限，非地层单元）独立，不切换地图图层或中断编辑。" ) );
@@ -132,7 +132,7 @@ SubIntervalSelectorBar::SubIntervalSelectorBar( SelectionContext *selection, QWi
   m_schemeCombo->setToolTip( tr( "地层解释方案。可输入关键字过滤；列表超过一页时可翻页。"
                                  "切换后分析选择写入该方案稳定 ID；无提交方案时显示工程草稿。" ) );
   // whatsThis 留给 help::applyWhatsThis 目录回填，避免构造期文案遮蔽目录真值。
-  const int maxComboW = fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 14;
+  const int maxComboW = fontMetrics().horizontalAdvance( QStringLiteral( "地" ) ) * 10;
   m_schemeCombo->setMinimumContentsLength( 6 ); // 可编辑+清除钮占位，留足中文方案名
   m_schemeCombo->setIconSize( PaleoIcons::toolbarSize() );
   m_schemeCombo->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
@@ -618,17 +618,17 @@ void SubIntervalSelectorBar::rebuildParentCombo()
 QString SubIntervalSelectorBar::readinessText() const
 {
   if ( m_scheme.boundaries.empty() )
-    return tr( "未加载界限——打开工程后自动按层序界限生成层段。" );
+    return tr( "未加载界限" );
   if ( m_scheme.intervals.empty() )
-    return tr( "界限不足——至少需要两条相邻界限才能分析层段。" );
+    return tr( "界限不足" );
   const QString schemeBit = m_fromDataService
-                                ? tr( "方案 %1 / 修订 %2" )
+                                ? tr( "%1 · %2" )
                                       .arg( schemeDisplayName( m_scheme ),
                                             shortRevision( QString::fromStdString( m_scheme.revision.value ) ) )
-                                : tr( "工程草稿" );
+                                : tr( "草稿" );
   if ( !m_current.isValid() )
-    return tr( "%1 · 请选择分析层段" ).arg( schemeBit );
-  return tr( "%1 · 当前：%2" ).arg( schemeBit, m_current.displayName );
+    return tr( "%1 · 未选层段" ).arg( schemeBit );
+  return tr( "%1 · %2" ).arg( schemeBit, m_current.displayName );
 }
 
 bool SubIntervalSelectorBar::loadSelectedScheme( bool broadcast )

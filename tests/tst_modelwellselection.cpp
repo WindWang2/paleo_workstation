@@ -9,6 +9,7 @@
 #include "ui/datapreview/datapreviewtabs.h"
 #include "ui/workspacedockdocuments.h"
 #include "ui/pages/constraintpage.h"
+#include "ui/pages/predictpage.h"
 #include "linkage/selectioncontext.h"
 #include "workflow/workflows.h"
 #include "workflow/storagegovernancecontroller.h"
@@ -46,6 +47,20 @@ private slots:
     QCOMPARE(extraction.first()[1].toString(),QString("T70"));QCOMPARE(extraction.first()[2].toMap().value("unitSelection").toMap(),paleo::strat::toMap(unit));
     selection.clearActiveUnit();page.refreshAnalysisUnit();QCOMPARE(legacy->count(),0);
     QVERIFY(!page.findChild<QPushButton *>("extractWellFactorsButton")->isEnabled());
+  }
+  void predictScopeMirrorsSeismicUnit(){
+    PredictPage page(nullptr,nullptr);page.setHorizons({"C3","D61"});SelectionContext selection;
+    auto *legacy=page.findChild<QComboBox *>("horizonCombo");auto *label=page.findChild<QLabel *>("predictAnalysisUnit");
+    QVERIFY(legacy&&label);QVERIFY(!legacy->isHidden());QVERIFY(label->isHidden());
+    page.setProperty("paleo.selection",QVariant::fromValue<QObject *>(&selection));
+    page.updateReadiness();QVERIFY(legacy->isHidden());QVERIFY(!label->isHidden());
+    QVERIFY(label->text().contains(QStringLiteral("顶部")));
+    paleo::strat::UnitSelection unit;unit.schemeId="scheme";unit.revision="r1";unit.intervalId="T70-T72";
+    unit.aggregate=true;unit.topBoundary="T70";unit.bottomBoundary="T72";unit.displayName=QStringLiteral("T70–T72");
+    selection.setActiveUnit(unit);page.updateReadiness();
+    QCOMPARE(label->text(),unit.displayName);
+    selection.clearActiveUnit();page.updateReadiness();
+    QVERIFY(label->text().contains(QStringLiteral("顶部")));
   }
   void inventoryShowsExistingUnconfirmedTimeDepthAsPresent() {
     QTemporaryDir tmp;PaleoProjectStore store;DataImportService imports(&store);imports.setProjectDir(tmp.path());

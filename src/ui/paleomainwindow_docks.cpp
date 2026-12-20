@@ -7,6 +7,7 @@
 #include "workspacefocus.h"
 #include "workspace/builtinviewfactories.h"
 #include "workspace/viewinteractionbanner.h"
+#include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
 #include "workspacelayoutscope.h"
 #include "workspacedocumentcaptions.h"
@@ -373,7 +374,9 @@ void PaleoMainWindow::buildCenterArea()
   m_workspaceStack->addWidget(canvasPane); // 0
 
   // Data navigation participates in the same native dock layout as map panels.
-  m_dataListDock = new PaleoDockWidget(tr("数据列表"), this);
+  setTabPosition(Qt::LeftDockWidgetArea, QTabWidget::North);
+  setTabPosition(Qt::RightDockWidgetArea, QTabWidget::North);
+  m_dataListDock = new PaleoDockWidget(tr("工区数据"), this);
   m_dataListDock->setObjectName(QStringLiteral("dataListDock"));
   m_dataListHost = new QWidget(m_dataListDock);
   m_dataListHost->setObjectName(QStringLiteral("dataListPanel"));
@@ -406,14 +409,18 @@ void PaleoMainWindow::buildCenterArea()
       setProperty("inspectorBeforeAgent", paleo::mainwindow_internal::inspectorPrecedesAgent(this));
       widths = {m_dataListDock->width(), m_rightDock->width()};
       m_dataListDock->setProgrammaticVisible(false);
+      if (m_leftDock) m_leftDock->setProgrammaticVisible(false);
       m_rightDock->setProgrammaticVisible(false);
+      if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(false);
     } else if (!widths.isEmpty()) {
       // The preview masks only navigation and properties. The Agent may have
       // been closed, floated or moved in the meantime; leave its layout live.
       auto *agent = findChild<QDockWidget *>(QStringLiteral("aiAgentDock"));
       const bool agentInFront = agent && !agent->visibleRegion().isEmpty();
       m_dataListDock->setProgrammaticVisible(m_dataListDock->userWantsVisible());
+      if (m_leftDock) m_leftDock->setProgrammaticVisible(m_leftDock->userWantsVisible());
       m_rightDock->setProgrammaticVisible(m_rightDock->userWantsVisible());
+      if (m_inspectorDock) m_inspectorDock->setProgrammaticVisible(m_inspectorDock->userWantsVisible());
       resizeDocks({m_dataListDock, m_rightDock}, widths, Qt::Horizontal);
       if (!m_rightDock->isHidden() && tabifiedDockWidgets(m_rightDock).contains(agent)) {
         if (property("inspectorBeforeAgent").toBool()) m_rightDock->raise();
@@ -472,8 +479,8 @@ void PaleoMainWindow::buildCenterArea()
 // 图层集显隐（原行序 634-716；mapEmpty 经 objectName 取回——本文件建件规约）。
 void PaleoMainWindow::buildLayerTreeDock()
 {
-  // ---- left dock: 图层平台（档案工具条 + 图层树面板），替换裸 QgsLayerTreeView ----
-  m_leftDock = new PaleoDockWidget(tr("图层"), this);
+  // ---- left dock: 统一左侧「视图内容」页签（含图层树面板 + 动态视图大纲） ----
+  m_leftDock = new PaleoDockWidget(tr("视图内容"), this);
   m_leftDock->setObjectName(QStringLiteral("layerTreeDock"));
   if (m_projectSvc && m_projectSvc->project() && m_projectSvc->project()->layerTreeRoot())
   {
@@ -535,18 +542,17 @@ void PaleoMainWindow::buildLayerTreeDock()
       connect(m_layerSvc, &QgisLayerService::horizonReleased, this, queueProfileReplay);
       connect(m_layerSvc, &QgisLayerService::layerInstantiated, this, queueProfileReplay);
     }
-    auto *layerHost = new QWidget(m_leftDock);
-    auto *layerLayout = new QVBoxLayout(layerHost);
-    layerLayout->setContentsMargins(0, 0, 0, 0);
-    layerLayout->setSpacing(0);
-    layerLayout->addWidget(m_layerPanel, 1);
-    m_leftDock->setWidget(layerHost);
+    m_viewOutlineHost = new ViewOutlineHost(m_layerPanel, m_leftDock);
+    m_leftDock->setWidget(m_viewOutlineHost);
   }
   else
   {
-    m_leftDock->setWidget(new QLabel(tr("未打开工程"), m_leftDock));
+    m_viewOutlineHost = new ViewOutlineHost(nullptr, m_leftDock);
+    m_leftDock->setWidget(m_viewOutlineHost);
   }
   addDockWidget(Qt::LeftDockWidgetArea, m_leftDock);
+  if (m_dataListDock)
+    tabifyDockWidget(m_dataListDock, m_leftDock);
 
   // 地图空态随工程图层集显隐（T31）；图层树空态由 LayerTreePanel 自持。
   // mapEmpty 在 buildCenterArea 建件（objectName "mapEmptyState" 唯一）。
@@ -602,6 +608,7 @@ void PaleoMainWindow::buildPageDocks()
   tabifyDockWidget(m_rightDock, agent);
   agent->hide();
   agent->toggleViewAction()->setEnabled(false);
+  buildWorkspaceInspectorDock();
 
   // ---- bottom dock: log + tasks tabs ----
   m_bottomDock = new PaleoDockWidget(tr("日志 / 任务"), this);
@@ -861,24 +868,9 @@ void PaleoMainWindow::saveWindowState()
   WorkspaceLayoutScope ordinaryLayout(this);
   QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
   s.setValue(QStringLiteral("windowGeometry"), saveGeometry());
-  // Temporarily unmask only the docks hidden by correlation. This preserves
-  // the current position of global panels moved or floated while on that page.
   auto intent = m_dockManager->captureIntent();
   intent.insert(QStringLiteral("inspectorBeforeAgent"), paleo::mainwindow_internal::inspectorPrecedesAgent(this));
-  QList<QDockWidget *> masked;
-  for (const auto &dock : m_correlationHiddenDocks) {
-    if (!dock || !dock->isHidden() || dock->property("workspaceCentralDocument").toBool()) continue;
-    auto *panel = qobject_cast<PaleoDockWidget *>(dock.data());
-    if (panel && !panel->userWantsVisible()) continue;
-    masked.append(dock);
-    if (panel) panel->setProgrammaticVisible(true);
-    else dock->show();
-  }
   s.setValue(QStringLiteral("windowState"), saveState());
-  for (auto *dock : masked) {
-    if (auto *panel = qobject_cast<PaleoDockWidget *>(dock)) panel->setProgrammaticVisible(false);
-    else dock->hide();
-  }
   s.setValue(QStringLiteral("windowDockIntent"), intent);
   // lastPage 不再写入：#565 起恢复侧固定打开工区看板（读取已删，写即死写）。
   if (m_workspaceDocuments && m_projectSvc && !m_projectSvc->projectPath().isEmpty())

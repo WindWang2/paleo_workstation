@@ -7,16 +7,23 @@
 #include "edittools/undogrouprouter.h"
 #include "host/shellhookregistry.h"
 #include "host/viewregistry.h"
+#include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
+#include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
+#include "workspace/workspaceinspectorpanel.h"
 #include "workspace/workspacestatusbar.h"
 #include "workspace/compositeviewtab.h"
 #include "workspace/workspacefloatingwindow.h"
 #include "workflow/workspace/workspacesessionservice.h"
 #include "workspacedockdocuments.h"
+#include "workspacefocus.h"
 #include "services/workspace/viewdescriptor.h"
+#include "ui/paleotheme.h"
 #include <QLabel>
+#include <QShortcut>
 #include <QStatusBar>
+#include <QVBoxLayout>
 #include "faults/faultmanagerpanel.h"
 #include "layout/layoutundostack.h"
 #include "layoutdesignershell.h"
@@ -167,10 +174,29 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     hub->registerView(activeInstanceId, defaultChannel, ViewCapability::SupportsStratigraphicContext, {});
   }
   const LinkageChannel activeChannel = hub ? hub->viewChannel(activeInstanceId) : defaultChannel;
+  const int peerCount = (hub && activeChannel != LinkageChannel::None)
+                            ? static_cast<int>(hub->viewsInChannel(activeChannel).size())
+                            : 0;
+  const QString effectiveLabel = viewLabel.isEmpty() ? tr("二维地图") : viewLabel;
 
   m_workspaceContextBar->setProjectReadOnly(m_isProjectReadOnly);
   m_workspaceContextBar->setLinkageChannel(activeChannel);
   m_workspaceContextBar->setActiveContext(viewTypeId, viewLabel, showStrat, false, nullptr);
+
+  bool syncedComposite = false;
+  if (m_workspaceDocuments) {
+    if (auto *comp = qobject_cast<CompositeViewTab *>(m_workspaceDocuments->currentDocumentContent())) {
+      syncedComposite = true;
+      const QString paneId = comp->focusedPaneId();
+      if (!paneId.isEmpty() && m_viewOutlineHost)
+        m_viewOutlineHost->setActiveView(viewTypeId, effectiveLabel, true);
+    }
+  }
+  if (!syncedComposite && m_viewOutlineHost)
+    m_viewOutlineHost->setActiveView(viewTypeId, effectiveLabel, false);
+  if (m_inspectorPanel)
+    m_inspectorPanel->setActiveViewContext(viewTypeId, effectiveLabel, activeInstanceId,
+                                           activeChannel, peerCount, m_isProjectReadOnly);
 
   if (m_statusController) {
     m_statusController->setActiveView(viewTypeId, activeInstanceId, activeChannel);
@@ -206,18 +232,47 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
   }
   auto *tab = new CompositeViewTab(this);
   tab->loadLayout(preset->rootLayout, [this](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
-    auto *label = new QLabel(leaf.viewTypeId, parent);
-    label->setAlignment(Qt::AlignCenter);
+    auto *card = new QWidget(parent);
+    auto *lay = new QVBoxLayout(card);
+    const int pad = PaleoTheme::tokens().spacingMd;
+    lay->setContentsMargins(pad, pad, pad, pad);
+    lay->setSpacing(PaleoTheme::tokens().spacingXs);
+    lay->addStretch(1);
+    QString title = leaf.viewTypeId;
+    if (viewRegistry()) {
+      if (const auto fac = viewRegistry()->factory(leaf.viewTypeId)) {
+        const auto desc = fac->descriptor();
+        if (!desc.displayName.isEmpty())
+          title = desc.displayName;
+      }
+    }
+    auto *titleLbl = new QLabel(title, card);
+    titleLbl->setAlignment(Qt::AlignCenter);
+    PaleoTheme::applyThemedStyleSheet(titleLbl, [] { return PaleoTheme::sectionTitleStyleSheet(); });
+    auto *subLbl = new QLabel(tr("数据未加载时显示视图占位"), card);
+    subLbl->setAlignment(Qt::AlignCenter);
+    PaleoTheme::applyThemedStyleSheet(subLbl, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    lay->addWidget(titleLbl);
+    lay->addWidget(subLbl);
+    lay->addStretch(1);
     if (auto *hub = linkageHub())
       hub->registerView(leaf.viewInstanceId, leaf.linkageChannel,
                         ViewCapability::SupportsCursorSync | ViewCapability::SupportsStratigraphicContext, {});
-    return label;
+    return card;
   });
   connect(tab, &CompositeViewTab::focusedPaneChanged, this,
           [this](const QString &paneId, const QString &viewTypeId, const QString &title, LinkageChannel ch) {
     if (m_workspaceContextBar) {
       m_workspaceContextBar->setLinkageChannel(ch);
       m_workspaceContextBar->setActiveContext(viewTypeId, title, true, false, nullptr);
+    }
+    if (m_viewOutlineHost)
+      m_viewOutlineHost->setActiveView(viewTypeId, title, true);
+    if (m_inspectorPanel) {
+      const int peers = (linkageHub() && ch != LinkageChannel::None)
+                            ? static_cast<int>(linkageHub()->viewsInChannel(ch).size())
+                            : 0;
+      m_inspectorPanel->setActiveViewContext(viewTypeId, title, paneId, ch, peers, m_isProjectReadOnly);
     }
     if (m_statusController)
       m_statusController->setActiveView(viewTypeId, paneId, ch);
@@ -262,6 +317,60 @@ void PaleoMainWindow::tearOffCurrentTab()
       hub->setViewChannel(id, c);
   });
   win->show();
+}
+
+void PaleoMainWindow::buildWorkspaceInspectorDock()
+{
+  m_inspectorDock = new PaleoDockWidget(tr("检查器"), this);
+  m_inspectorDock->setObjectName(QStringLiteral("workspaceInspectorDock"));
+  m_inspectorPanel = new WorkspaceInspectorPanel(m_inspectorDock);
+  m_inspectorDock->setWidget(m_inspectorPanel);
+  addDockWidget(Qt::RightDockWidgetArea, m_inspectorDock);
+  if (m_rightDock)
+    tabifyDockWidget(m_rightDock, m_inspectorDock);
+  m_inspectorDock->setUserWantsVisible(false);
+  m_inspectorDock->setProgrammaticVisible(false);
+
+  connect(m_inspectorPanel, &WorkspaceInspectorPanel::locateOnMapRequested, this,
+          [this] { showPage(QStringLiteral("compose")); });
+  connect(m_inspectorPanel, &WorkspaceInspectorPanel::openDataGraphRequested, this,
+          [this] { openDataGraph(); });
+
+  if (m_selection) {
+    connect(m_selection, &SelectionContext::activeHorizonChanged, this,
+            [this](const QString &) { syncInspectorSelection(); });
+    connect(m_selection, &SelectionContext::activeUnitChanged, this,
+            [this](const paleo::strat::UnitSelection &) { syncInspectorSelection(); });
+    connect(m_selection, &SelectionContext::selectionChanged, this,
+            [this](const QStringList &, const QString &) { syncInspectorSelection(); });
+    connect(m_selection, &SelectionContext::targetChanged, this,
+            [this](const SelectionTarget &, const QString &, quint64) { syncInspectorSelection(); });
+  }
+  syncInspectorSelection();
+}
+
+void PaleoMainWindow::openWorkspaceInspector()
+{
+  exitWorkspaceFocus(this);
+  if (m_inspectorDock) {
+    m_inspectorDock->show();
+    m_inspectorDock->raise();
+  }
+}
+
+void PaleoMainWindow::syncInspectorSelection()
+{
+  if (!m_inspectorPanel || !m_selection)
+    return;
+  const SelectionTarget tgt = m_selection->target();
+  QString wellOrEntity = tgt.entityId;
+  if (wellOrEntity.isEmpty() && !m_selection->selectedIds().isEmpty())
+    wellOrEntity = m_selection->selectedIds().first();
+  m_inspectorPanel->setGeologicalSelection(
+      m_selection->activeHorizon(),
+      m_selection->activeUnit().displayName,
+      wellOrEntity,
+      tgt.layerId);
 }
 
 void PaleoMainWindow::resetUndoFocus()

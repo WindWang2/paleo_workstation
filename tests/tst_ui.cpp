@@ -270,6 +270,12 @@ class TestUiShell : public QObject
     {
       m_win->show();
       QTest::qWait(10);
+      const bool wasCompact = m_win->ribbonBar()->isMinimumMode();
+      m_win->ribbonBar()->setMinimumMode(false);
+      QCoreApplication::processEvents();
+      const auto restoreRibbonMode = qScopeGuard([this, wasCompact] {
+        m_win->ribbonBar()->setMinimumMode(wasCompact);
+      });
       // #824：Ctrl+1..5 只选 Ribbon 工具页签（kRibbonIds 序），不切中央可视化视图。
       const QString pageBefore = m_win->currentPage();
       const QStringList ribbonIds = {QStringLiteral("data"), QStringLiteral("correlation"),
@@ -1148,9 +1154,12 @@ class TestUiShell : public QObject
       QVERIFY(menu->actions().contains(dock->toggleViewAction()));
       m_win->showPage("data");
       QVERIFY(!dock->isHidden());
+      auto *layerDock = m_win->findChild<QDockWidget *>("layerTreeDock");
+      QVERIFY(layerDock);
+      QVERIFY(m_win->tabifiedDockWidgets(dock).contains(layerDock));
       for (const QString &page : {"predict", "constraint", "compose", "validate"}) {
         m_win->showPage(page);
-        QVERIFY(dock->isHidden());
+        QVERIFY(!dock->isHidden());
         QVERIFY(preview->isHidden());
       }
       m_win->showPage("data");
@@ -2033,7 +2042,8 @@ class TestUiShell : public QObject
         texts << a->text();
       auto *rightDock = m_win->findChild<QDockWidget *>(QStringLiteral("pagePanelDock"));
       const QString rightDockTitle = rightDock ? rightDock->windowTitle() : QStringLiteral("页面面板");
-      for (const QString &t : {QStringLiteral("图层"), rightDockTitle,
+      for (const QString &t : {QStringLiteral("工区数据"), QStringLiteral("视图内容"),
+                               QStringLiteral("检查器"), rightDockTitle,
                                QStringLiteral("日志 / 任务"), QStringLiteral("Web 服务")})
         QVERIFY2(texts.contains(t), qPrintable(t + " / got: " + texts.join(",")));
       // 每个非分隔符条目是 dock 的 toggleViewAction——可勾选

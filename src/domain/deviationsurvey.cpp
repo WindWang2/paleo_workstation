@@ -400,8 +400,15 @@ double WellDeviationSurvey::tvdToMd(double tvd) const
   const DeviationStation &first = m_stations.constFirst();
   const TrajectoryPoint &fp = m_points.constFirst();
   const double cFirst = std::cos(first.inclinationDeg * kDeg2Rad);
-  if (cFirst > 1e-9 && tvd <= fp.tvd)
-    return tvd / cFirst; // 表前：井口锚直线（垂深自 0 单调增至首站）
+  // #1379：首站井斜 >90° 时锚段垂深下降（cos<0），反解同样成立——
+  // 同一垂深在锚段与更深测段各出现一次时须取锚段的首达解；
+  // 判据是反解落在锚段定义域（md<=首站 MD），与余弦符号无关。
+  if (std::fabs(cFirst) > 1e-9)
+  {
+    const double anchorMd = tvd / cFirst;
+    if (anchorMd <= fp.md)
+      return anchorMd; // 表前：井口锚直线
+  }
 
   // 单调片段内二分：tvdAt 在 [m0,m1] 单调，目标在两端值之间。
   const auto bisect = [this, tvd](double m0, double m1, double t0, double t1) {

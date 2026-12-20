@@ -23,6 +23,7 @@
 #include "ui/paleodockwidget.h"
 #include "ui/paleomainwindow.h"
 #include "ui/paleotheme.h"
+#include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspacecontextbar.h"
@@ -343,6 +344,16 @@ private slots:
 
     const auto leafIds = comp->currentLayout().leafInstanceIds();
     QCOMPARE(leafIds.size(), 4);
+    auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(comp->paneContent(QStringLiteral("joint-well")));
+    QVERIFY2(wellView && wellView->panel() && wellView->editSession(),
+             "joint-well pane must embed a real WellCompositeView instead of a placeholder card");
+    QCOMPARE(wellView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellComposite));
+    const QVariantMap savedState = wellView->saveViewState();
+    QVERIFY(wellView->restoreViewState(savedState).hasValue());
+    wellView->setReadOnly(true);
+    QVERIFY(wellView->isReadOnly());
+    wellView->setReadOnly(false);
+    QVERIFY(!wellView->isReadOnly());
     for (const QString &id : leafIds) {
       QWidget *w = comp->paneContent(id);
       QVERIFY2(w && w->width() >= 400 && w->height() >= 300,

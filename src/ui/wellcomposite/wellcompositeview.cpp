@@ -1,0 +1,292 @@
+// 层：视图
+#include "ui/wellcomposite/wellcompositeview.h"
+
+#include "linkage/selectioncontext.h"
+#include "linkage/viewlinkagehub.h"
+#include "ui/wellcomposite/editsession.h"
+#include "ui/wellcomposite/wellcompositecanvas.h"
+#include "ui/wellcomposite/wellcompositepanel.h"
+
+#include <QCoreApplication>
+#include <QUuid>
+#include <QVBoxLayout>
+
+#include <cmath>
+
+namespace WellComposite {
+namespace {
+
+using namespace paleo::workspace;
+
+class WellCompositeEditSessionAdapter final : public IViewEditSession {
+public:
+  explicit WellCompositeEditSessionAdapter(WellCompositePanel *panel, bool *readOnlyFlag)
+      : m_panel(panel), m_readOnlyFlag(readOnlyFlag) {}
+
+  ViewEditState editState() const override {
+    if (m_readOnlyFlag && *m_readOnlyFlag) return ViewEditState::ReadOnly;
+    if (m_panel && m_panel->hasUnsavedDerivedEdits()) return ViewEditState::Editing;
+    return ViewEditState::Inspect;
+  }
+  bool isDirty() const override {
+    return m_panel && m_panel->hasUnsavedDerivedEdits();
+  }
+  bool canUndo() const override {
+    if (m_readOnlyFlag && *m_readOnlyFlag) return false;
+    auto *session = m_panel ? m_panel->editSession() : nullptr;
+    return session && session->stack() && session->stack()->canUndo();
+  }
+  bool canRedo() const override {
+    if (m_readOnlyFlag && *m_readOnlyFlag) return false;
+    auto *session = m_panel ? m_panel->editSession() : nullptr;
+    return session && session->stack() && session->stack()->canRedo();
+  }
+  QString undoDescription() const override {
+    auto *session = m_panel ? m_panel->editSession() : nullptr;
+    return (session && session->stack()) ? session->stack()->undoText() : QString();
+  }
+  QString redoDescription() const override {
+    auto *session = m_panel ? m_panel->editSession() : nullptr;
+    return (session && session->stack()) ? session->stack()->redoText() : QString();
+  }
+  bool undo() override {
+    if (!canUndo()) return false;
+    m_panel->editSession()->stack()->undo();
+    return true;
+  }
+  bool redo() override {
+    if (!canRedo()) return false;
+    m_panel->editSession()->stack()->redo();
+    return true;
+  }
+  paleo::VoidResult save() override {
+    if (!m_panel) {
+      return paleo::VoidResult::error(QStringLiteral("well.view_disposed"),
+                                      QCoreApplication::translate("WellCompositeView", "柱状图视图已销毁"));
+    }
+    if (m_readOnlyFlag && *m_readOnlyFlag) {
+      return paleo::VoidResult::error(QStringLiteral("well.readonly"),
+                                      QCoreApplication::translate("WellCompositeView", "当前工程为只读状态"));
+    }
+    if (!m_panel->hasUnsavedDerivedEdits()) return paleo::VoidResult::ok({});
+    return m_panel->saveDerived()
+               ? paleo::VoidResult::ok({})
+               : paleo::VoidResult::error(QStringLiteral("well.save_failed"),
+                                          QCoreApplication::translate("WellCompositeView", "派生井柱状图保存未完成"));
+  }
+  void discardChanges() override {
+    if (auto *session = m_panel ? m_panel->editSession() : nullptr)
+      session->markSaved();
+  }
+  void setReadOnly(bool readOnly) override {
+    if (m_readOnlyFlag) *m_readOnlyFlag = readOnly;
+    if (!m_panel) return;
+    if (readOnly) m_panel->setEditMode(false);
+    if (auto *session = m_panel->editSession()) {
+      session->setReadOnly(
+          readOnly,
+          readOnly ? QCoreApplication::translate("WellCompositeView", "当前工程为只读状态")
+                   : QString());
+    }
+  }
+
+private:
+  QPointer<WellCompositePanel> m_panel;
+  bool *m_readOnlyFlag = nullptr;
+};
+
+class WellCompositeViewFactory final : public IPaleoViewFactory {
+public:
+  explicit WellCompositeViewFactory(WellCompositeViewHooks hooks)
+      : m_hooks(std::move(hooks)) {
+    m_desc.viewTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
+    m_desc.displayName = QCoreApplication::translate("BuiltinViewFactories", "单井柱状图");
+    m_desc.iconName = QStringLiteral("mIconPointLayer.svg");
+    m_desc.capabilities = ViewCapability::Editable | ViewCapability::MultiInstance |
+                          ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
+                          ViewCapability::SupportsSelectionSync | ViewCapability::SupportsUndoRedo |
+                          ViewCapability::SupportsStratigraphicContext;
+    const QString kAsset = QString::fromLatin1(DataItemKinds::kCatalogAsset);
+    m_desc.bindings = {
+        {QString::fromLatin1(DataItemKinds::kModelWell), {}, ViewBindingRole::Primary, 20},
+        {kAsset, QStringLiteral("well_log"), ViewBindingRole::Primary, 20},
+        {kAsset, QStringLiteral("well_stratification"), ViewBindingRole::Secondary, 8},
+        {kAsset, QStringLiteral("time_depth"), ViewBindingRole::Secondary, 8},
+    };
+  }
+
+  const ViewTypeDescriptor &descriptor() const override { return m_desc; }
+
+  paleo::Result<IPaleoView *> createView(const ViewOpenRequest &request,
+                                         QWidget *parent) override {
+    const QString instanceId =
+        QStringLiteral("well_composite:") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    auto *view = new WellCompositeView(instanceId, m_hooks, parent);
+    view->setLinkageChannel(request.linkageChannel);
+    if (request.primaryItem.isValid())
+      (void)view->bindPrimary(request.primaryItem);
+    if (m_hooks.isReadOnly && m_hooks.isReadOnly())
+      view->setReadOnly(true);
+    if (m_hooks.onViewCreated)
+      m_hooks.onViewCreated(view);
+    return paleo::Result<IPaleoView *>::ok(view);
+  }
+
+private:
+  ViewTypeDescriptor m_desc;
+  WellCompositeViewHooks m_hooks;
+};
+
+} // namespace
+
+WellCompositeView::WellCompositeView(const QString &instanceId,
+                                     WellCompositeViewHooks hooks,
+                                     QWidget *parent)
+    : QWidget(parent),
+      m_instanceId(instanceId),
+      m_hooks(std::move(hooks)) {
+  setObjectName(QStringLiteral("wellCompositeView.") + m_instanceId);
+  setProperty("paleo.viewInstanceId", m_instanceId);
+  setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+  setMinimumSize(0, 0);
+
+  auto *lay = new QVBoxLayout(this);
+  lay->setContentsMargins(0, 0, 0, 0);
+  lay->setSpacing(0);
+  m_panel = new WellCompositePanel(this);
+  m_panel->setMinimumSize(0, 0);
+  if (m_hooks.selection)
+    m_panel->bindSelectionContext(m_hooks.selection);
+  lay->addWidget(m_panel, 1);
+
+  m_editSession = std::make_unique<WellCompositeEditSessionAdapter>(m_panel, &m_readOnly);
+  if (m_hooks.linkageHub) {
+    m_hooks.linkageHub->registerView(
+        m_instanceId, m_channel,
+        ViewCapability::SupportsCursorSync | ViewCapability::SupportsDepthTimeSync |
+            ViewCapability::SupportsSelectionSync | ViewCapability::SupportsStratigraphicContext,
+        [this](const ViewLinkageEvent &ev) { onLinkageEvent(ev); });
+  }
+  wirePanelSignals();
+}
+
+WellCompositeView::~WellCompositeView() {
+  if (m_hooks.linkageHub)
+    m_hooks.linkageHub->unregisterView(m_instanceId);
+}
+
+QString WellCompositeView::viewTypeId() const {
+  return QString::fromLatin1(ViewTypeIds::kWellComposite);
+}
+
+QList<DataItemRef> WellCompositeView::boundItems() const {
+  return m_primaryItem.isValid() ? QList<DataItemRef>{m_primaryItem} : QList<DataItemRef>{};
+}
+
+paleo::VoidResult WellCompositeView::bindPrimary(const DataItemRef &item) {
+  m_primaryItem = item;
+  if (m_panel && m_hooks.loadWellData)
+    m_hooks.loadWellData(m_panel, item);
+  emit titleChanged(title());
+  return paleo::VoidResult::ok({});
+}
+
+QString WellCompositeView::title() const {
+  if (m_panel && !m_panel->wellName().trimmed().isEmpty())
+    return m_panel->wellName();
+  return tr("单井柱状图");
+}
+
+bool WellCompositeView::isDirty() const {
+  return m_panel && m_panel->hasUnsavedDerivedEdits();
+}
+
+bool WellCompositeView::mayClose() {
+  return !m_panel || m_panel->resolveUnsavedEdits();
+}
+
+void WellCompositeView::setReadOnly(bool readOnly) {
+  if (m_editSession)
+    m_editSession->setReadOnly(readOnly);
+  else
+    m_readOnly = readOnly;
+}
+
+void WellCompositeView::setLinkageChannel(LinkageChannel channel) {
+  m_channel = channel;
+  if (m_hooks.linkageHub)
+    m_hooks.linkageHub->setViewChannel(m_instanceId, channel);
+}
+
+void WellCompositeView::onLinkageEvent(const ViewLinkageEvent &event) {
+  if (event.originViewId == m_instanceId || m_channel == LinkageChannel::None)
+    return;
+  if (event.kind == LinkageEventKind::LocationFocus && event.hasWorldZ &&
+      std::isfinite(event.worldZ) && m_panel && m_panel->canvas()) {
+    publishDepthReadout(event.worldZ);
+  }
+}
+
+QVariantMap WellCompositeView::saveViewState() const {
+  QVariantMap state;
+  if (m_panel) {
+    state.insert(QStringLiteral("wellName"), m_panel->wellName());
+    state.insert(QStringLiteral("modelWellId"), m_panel->modelWellId());
+    state.insert(QStringLiteral("depthFeet"), m_panel->depthUnitFeet());
+    state.insert(QStringLiteral("gapThresholdM"), m_panel->gapThresholdMeters());
+    state.insert(QStringLiteral("editMode"), m_panel->editMode());
+  }
+  return state;
+}
+
+paleo::VoidResult WellCompositeView::restoreViewState(const QVariantMap &state) {
+  if (!m_panel)
+    return paleo::VoidResult::ok({});
+  const QString wellName = state.value(QStringLiteral("wellName")).toString();
+  if (!wellName.isEmpty())
+    m_panel->setWellName(wellName);
+  if (state.contains(QStringLiteral("depthFeet")))
+    m_panel->setDepthUnitFeet(state.value(QStringLiteral("depthFeet")).toBool());
+  if (state.contains(QStringLiteral("gapThresholdM")))
+    m_panel->setGapThresholdMeters(state.value(QStringLiteral("gapThresholdM")).toDouble());
+  if (!m_readOnly && state.contains(QStringLiteral("editMode")))
+    m_panel->setEditMode(state.value(QStringLiteral("editMode")).toBool());
+  emit titleChanged(title());
+  return paleo::VoidResult::ok({});
+}
+
+void WellCompositeView::wirePanelSignals() {
+  if (!m_panel)
+    return;
+  connect(m_panel, &WellCompositePanel::wellLoaded, this, [this](const QString &) {
+    emit titleChanged(title());
+  });
+  if (auto *canvas = m_panel->canvas()) {
+    connect(canvas, &WellCompositeCanvas::depthHovered, this,
+            [this](double depth) { publishDepthReadout(depth); });
+    connect(canvas, &WellCompositeCanvas::depthClicked, this,
+            [this](double depth) { publishDepthReadout(depth); });
+  }
+}
+
+void WellCompositeView::publishDepthReadout(double depth) {
+  if (!m_panel || !std::isfinite(depth))
+    return;
+  const bool feet = m_panel->depthUnitFeet();
+  const double value = feet ? depth * 3.280839895 : depth;
+  const QString unit = feet ? QStringLiteral("ft") : QStringLiteral("m");
+  QString cursor = tr("MD %1 %2").arg(QString::number(value, 'f', 1), unit);
+  const QString suffix = m_panel->depthReadoutSuffix(depth);
+  if (!suffix.isEmpty())
+    cursor += QStringLiteral(" · ") + suffix;
+  m_statusReadout.cursorText = cursor;
+  m_statusReadout.primaryMetrics = m_panel->wellName().isEmpty() ? tr("单井柱状图") : m_panel->wellName();
+  m_statusReadout.modeBadge = m_readOnly ? tr("只读") : (m_panel->editMode() ? tr("编辑") : QString());
+  emit statusReadoutChanged(m_statusReadout);
+}
+
+std::shared_ptr<IPaleoViewFactory> createWellCompositeViewFactory(WellCompositeViewHooks hooks) {
+  return std::make_shared<WellCompositeViewFactory>(std::move(hooks));
+}
+
+} // namespace WellComposite

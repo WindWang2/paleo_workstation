@@ -2618,6 +2618,8 @@
         "src/ui/wellcomposite/wellcompositepanel.h",
         "src/ui/wellcomposite/wellcompositestore.cpp",
         "src/ui/wellcomposite/wellcompositetrack.cpp",
+        "src/ui/wellcomposite/wellcompositeview.cpp",
+        "src/ui/wellcomposite/wellcompositeview.h",
         "src/ui/wellcomposite/wellpositionlegendwidget.cpp",
         "src/ui/wellcomposite/wellpositionlegendwidget.h",
         "src/ui/welltops/welltopseditordialog.cpp",

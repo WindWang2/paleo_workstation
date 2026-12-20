@@ -1,6 +1,9 @@
 // 层：视图
 #include "datalist.h"
 #include "../dialogs/dataexportdialog.h"
+#include "domain/workspace/dataitemref.h"
+#include "services/workspace/viewdescriptor.h"
+#include "ui/host/viewregistry.h"
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include "../paleotheme.h"
@@ -32,6 +35,47 @@
 #include "../../workflow/wellattachmentops.h"
 
 #include <cmath>
+
+namespace {
+void addOpenWithViewSubmenu(QMenu *menu,
+                            DataListPanel *panel,
+                            paleo::workspace::ViewRegistry *registry,
+                            const QString &assetId,
+                            const QString &effectiveType)
+{
+  if (!menu || !panel || !registry || assetId.isEmpty())
+    return;
+  using namespace paleo::workspace;
+  const DataItemRef ref{QString::fromLatin1(DataItemKinds::kCatalogAsset), assetId, {}, {}};
+  const auto matches = registry->matchingDescriptors(ref, effectiveType);
+  QList<ViewTypeDescriptor> openable;
+  for (const ViewTypeDescriptor &desc : matches) {
+    const auto role = desc.matchDataItem(ref, effectiveType).role;
+    if (role == ViewBindingRole::Primary || role == ViewBindingRole::Secondary)
+      openable.append(desc);
+  }
+  if (openable.isEmpty())
+    return;
+  QMenu *openWith = menu->addMenu(DataListPanel::tr("打开方式"));
+  openWith->setObjectName(QStringLiteral("openWithViewMenu"));
+  for (int i = 0; i < openable.size(); ++i) {
+    const ViewTypeDescriptor &desc = openable.at(i);
+    const QString label = i == 0 ? DataListPanel::tr("%1（默认）").arg(desc.displayName) : desc.displayName;
+    QAction *act = openWith->addAction(label);
+    act->setObjectName(QStringLiteral("openWithView.") + desc.viewTypeId);
+    const QString viewTypeId = desc.viewTypeId;
+    QObject::connect(act, &QAction::triggered, panel, [panel, assetId, viewTypeId] {
+      emit panel->openAssetWithViewRequested(assetId, viewTypeId);
+    });
+  }
+  menu->addSeparator();
+}
+} // namespace
+
+void DataListPanel::setViewRegistry(paleo::workspace::ViewRegistry *registry)
+{
+  m_viewRegistry = registry;
+}
 
 void DataListPanel::batchAttachToEntity()
 {
@@ -535,6 +579,11 @@ void DataListPanel::showAssetContextMenu(QObject *source, const QPoint &pos)
     menu.addSeparator();
   }
   if (mix.assetIds.size() == 1) {
+    const QString singleId = *mix.assetIds.constBegin();
+    QString effType;
+    for (const AssetRowInfo &r : m_rows)
+      if (r.assetId == singleId) { effType = r.effectiveType; break; }
+    addOpenWithViewSubmenu(&menu, this, m_viewRegistry.data(), singleId, effType);
     auto *graph = menu.addAction(tr("查看资料关联图谱"));
     connect(graph, &QAction::triggered, this, [this, id = *mix.assetIds.constBegin()] { emit graphRequested(id); });
     auto *association = menu.addAction(tr("调整资料归属（井 / 地震）…"));

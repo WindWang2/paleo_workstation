@@ -5,6 +5,9 @@
 // 连接序逐行保持；编排见 paleomainwindow.cpp 的 buildShell）。
 #include "paleomainwindow.h"
 #include "workspacefocus.h"
+#include "workspace/builtinviewfactories.h"
+#include "workspace/viewinteractionbanner.h"
+#include "workspace/workspacecontextbar.h"
 #include "workspacelayoutscope.h"
 #include "workspacedocumentcaptions.h"
 #include "workspacedockdocuments.h"
@@ -330,36 +333,20 @@ void PaleoMainWindow::buildCenterArea()
   m_subIntervalSelectorBar =
       installSubIntervalSelectorBar(this, m_selection, mappingHorizons(), canvasPane, canvasLay,
                                     boundaryPicker);
+  canvasLay->removeWidget(m_subIntervalSelectorBar);
   if (m_canvasCtl)
   {
     QgsMapCanvas *canvas = m_canvasCtl->canvas();
     canvas->setProperty("workspaceMapToolKeys", true);
     canvas->viewport()->setProperty("workspaceMapToolKeys", true);
-    // An operation hint must never resize the map or change its scale while editing.
-    auto *contextRow = new QWidget(canvas);
-    contextRow->setObjectName(QStringLiteral("mapInteractionContext"));
-    auto *contextLayout = new QHBoxLayout(contextRow);
-    contextLayout->setContentsMargins(PaleoTheme::tokens().spacingSm, 0,
-                                      PaleoTheme::tokens().spacingSm, 0);
-    contextLayout->setSpacing(PaleoTheme::tokens().spacingSm);
-    auto *context = new QLabel(contextRow);
-    context->setObjectName(QStringLiteral("mapInteractionHint"));
-    context->setWordWrap(true);
-    context->setTextFormat(Qt::PlainText);
-    context->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    auto *stop = new QToolButton(contextRow);
-    stop->setObjectName(QStringLiteral("stopMapToolButton"));
-    stop->setText(tr("结束工具"));
-    stop->setToolTip(tr("结束当前地图操作，保留尚未保存的图层编辑"));
-    stop->setAccessibleName(stop->toolTip());
-    connect(stop, &QToolButton::clicked, this, [this] { m_canvasCtl->deactivateTool(); });
-    const auto syncContext = [contextRow, context, stop, canvas] {
+    auto *banner = new ViewInteractionBanner(
+        canvas, QStringLiteral("mapInteractionContext"),
+        QStringLiteral("mapInteractionHint"), QStringLiteral("stopMapToolButton"));
+    connect(banner, &ViewInteractionBanner::stopRequested, this, [this] { m_canvasCtl->deactivateTool(); });
+    const auto syncContext = [banner, canvas] {
       QgsMapTool *tool = canvas->mapTool();
-      // Pan and zoom are ordinary navigation, including the pan tool installed
-      // after opening a real workbench product. Only operations need a stop row.
       const bool operation = tool && !qobject_cast<QgsMapToolPan *>(tool)
                                   && !qobject_cast<QgsMapToolZoom *>(tool);
-      contextRow->setVisible(operation);
       QAction *action = tool ? tool->action() : nullptr;
       const QString mode = action ? action->text().remove(QLatin1Char('&'))
                                   : tool ? tool->toolName() : tr("浏览");
@@ -368,23 +355,16 @@ void PaleoMainWindow::buildCenterArea()
       const QString hint = !captureHint.isEmpty() ? captureHint : action ? action->toolTip()
                                  : tool ? tr("在地图中操作；结束工具后保留图层编辑")
                                         : tr("选择上方地图工具开始操作");
-      const QString text = tr("%1 · %2 — %3").arg(mode, target, hint);
-      context->setText(text);
-      context->setToolTip(text);
-      context->setAccessibleName(text);
-      stop->setEnabled(operation);
-      stop->setToolTip(operation ? tr("结束当前地图操作，保留尚未保存的图层编辑")
-                            : tr("当前没有活动地图工具"));
+      banner->setOperationState(operation, mode, target, hint,
+                                tr("结束当前地图操作，保留尚未保存的图层编辑"));
     };
-    connect(canvas, &QgsMapCanvas::mapToolSet, contextRow, [context, syncContext](QgsMapTool *tool, QgsMapTool *old) {
-      if (old) QObject::disconnect(old, &QgsMapTool::messageEmitted, context, nullptr);
-      if (tool) QObject::connect(tool, &QgsMapTool::messageEmitted, context, syncContext);
+    connect(canvas, &QgsMapCanvas::mapToolSet, banner, [banner, syncContext](QgsMapTool *tool, QgsMapTool *old) {
+      if (old) QObject::disconnect(old, &QgsMapTool::messageEmitted, banner, nullptr);
+      if (tool) QObject::connect(tool, &QgsMapTool::messageEmitted, banner, syncContext);
       syncContext();
     });
-    connect(canvas, &QgsMapCanvas::currentLayerChanged, contextRow, syncContext);
-    contextLayout->addWidget(context, 1);
-    contextLayout->addWidget(stop);
-    canvas->addOverlayWidget(contextRow, Qt::TopEdge);
+    connect(canvas, &QgsMapCanvas::currentLayerChanged, banner, syncContext);
+    canvas->addOverlayWidget(banner, Qt::TopEdge);
     syncContext();
     canvasLay->addWidget(new WorkspaceComparison(canvas, canvasPane), 1);
   }
@@ -814,6 +794,16 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
       syncSeismicVolumeToDocks(true); // 用户明确点击：允许加载 >2GB 体
   });
   installWorkspaceFocus(this, m_visualizationTabs, visualLayout);
+  m_workspaceContextBar = new WorkspaceContextBar(visualizations);
+  if (m_subIntervalSelectorBar)
+    m_workspaceContextBar->setStratigraphicBar(m_subIntervalSelectorBar);
+  visualLayout->addWidget(m_workspaceContextBar);
+  registerBuiltinViewFactories(viewRegistry());
+  connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
+          [this](const QString &) { syncWorkspaceContextBar(); });
+  connect(m_visualizationTabs, &QTabBar::currentChanged, this,
+          [this](int) { syncWorkspaceContextBar(); });
+  syncWorkspaceContextBar();
   visualLayout->addWidget(m_workspaceStack, 1);
   m_centerStack->addWidget(visualizations);
 

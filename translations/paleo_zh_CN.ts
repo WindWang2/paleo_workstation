@@ -68552,4 +68552,31 @@ net_gross=0.62</translation></message>
     <name>FenceWidget</name>
     <message><source>连井剖面编排工厂未注入</source><translation>连井剖面编排工厂未注入</translation></message>
 </context>
+<context>
+    <name>ViewInteractionBanner</name>
+    <message><source>结束当前工具操作，保留尚未保存的编辑</source><translation>结束当前工具操作，保留尚未保存的编辑</translation></message>
+    <message><source>当前没有活动工具</source><translation>当前没有活动工具</translation></message>
+</context>
+<context>
+    <name>WorkspaceContextBar</name>
+    <message><source>当前工程为只读状态，视图写入工具已禁用</source><translation>当前工程为只读状态，视图写入工具已禁用</translation></message>
+    <message><source>编辑中</source><translation>编辑中</translation></message>
+    <message><source>当前视图处于编辑状态，按 Ctrl+S 保存修改</source><translation>当前视图处于编辑状态，按 Ctrl+S 保存修改</translation></message>
+</context>
+<context>
+    <name>WorkspaceDockDocuments</name>
+    <message><source>有未保存修改</source><translation>有未保存修改</translation></message>
+    <message><source> [只读]</source><translation> [只读]</translation></message>
+    <message><source>当前文档为只读状态</source><translation>当前文档为只读状态</translation></message>
+</context>
+<context>
+    <name>PaleoMainWindow</name>
+    <message><source>栅状图</source><translation>栅状图</translation></message>
+    <message><source>数据视图</source><translation>数据视图</translation></message>
+</context>
+<context>
+    <name>DataListPanel</name>
+    <message><source>打开方式</source><translation>打开方式</translation></message>
+    <message><source>%1（默认）</source><translation>%1（默认）</translation></message>
+</context>
 </TS>

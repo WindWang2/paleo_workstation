@@ -88,6 +88,8 @@ class WellCompositeDerivedSink;
 class StratigraphyWorkflow;
 class StratigraphyPage;
 class WorkspaceDockDocuments;
+class WorkspaceContextBar;
+class ViewInteractionBanner;
 class QTabBar;
 class QStackedWidget;
 class QSplitter;
@@ -257,6 +259,8 @@ class PALEO_SHELL_EXPORT PaleoMainWindow : public SARibbonMainWindow
     FolderImportWorkflow *folderImportWorkflow();
     paleo::host::ShellHookRegistry *shellHooks();
     paleo::workspace::ViewRegistry *viewRegistry();
+    void syncWorkspaceContextBar();
+    void openAssetWithView(const QString &assetId, const QString &viewTypeId);
     // #748：主窗口撤销组（QUndoGroup 焦点路由，paleomainwindow_undogroup.cpp）。
     PaleoUndoGroupRouter *undoRouter();
 
@@ -895,4 +899,5 @@ public:
     CommandActionBinder *m_commandBinder = nullptr;
     std::unique_ptr<paleo::host::ShellHookRegistry> m_shellHooks;
     QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
+    QPointer<WorkspaceContextBar> m_workspaceContextBar;
 };

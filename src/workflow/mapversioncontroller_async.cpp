@@ -20,9 +20,6 @@
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <atomic>
-#include <qgsvectorlayer.h>
-#include <qgsvectorlayerfeatureiterator.h>
-#include <qgsvectorfilewriter.h>
 
 namespace {
 bool validatePublicationCatalog(DataCatalog *catalog, const QVariantMap &provenance, QString *error) {
@@ -52,18 +49,11 @@ bool validatePublicationCatalog(DataCatalog *catalog, const QVariantMap &provena
     }
   return true;
 }
-struct VectorSnapshotSource {
-  QString layerId, identity;
-  std::shared_ptr<QgsVectorLayerFeatureSource> source;
-  Qgis::WkbType geometryType;
-  qint64 count = 0;
-  bool dropFid = false; // 可编辑图层：worker 写盘时丢掉 fid，避免新增要素复用 provider fid
-};
 struct SnapshotJob {
   quint64 epoch = 0;
   MapSnapshotInput input;
   PreparedMapSnapshot prepared;
-  QVector<VectorSnapshotSource> vectors;
+  QVector<paleo::qgis::CapturedVectorSnapshot> vectors;
   std::shared_ptr<QTemporaryDir> temporary;
   std::shared_ptr<std::atomic_bool> stale;
   QString error;
@@ -84,54 +74,21 @@ bool computeSnapshot(SnapshotJob &job, const paleo::jobs::CancelFn &cancel,
     for (int n = 0; n < job.vectors.size(); ++n) {
       if (cancel()) { job.cancelled = true; return false; }
       const auto &vector = job.vectors[n]; QString path = exported.value(vector.identity);
-      // Owner-thread edits flip the shared flag. GPKG size/mtime is not a
-      // content snapshot: WAL can change bytes without it, and a checkpoint
-      // can change it without a business edit.
       const auto sourceChanged = [&] {
         return job.stale && job.stale->load(std::memory_order_acquire);
       };
       if (sourceChanged()) { job.error = QStringLiteral("矢量来源在准备后已变化，请重试"); return false; }
       if (path.isEmpty()) {
         path = job.temporary->filePath(QString::number(n) + ".gpkg");
-        QgsVectorFileWriter::SaveVectorOptions options; options.driverName = "GPKG";
-        options.layerName = "features"; options.fileEncoding = "UTF-8";
-        QgsFields writerFields = vector.source->fields();
-        QVector<int> keep;
-        if (vector.dropFid) {
-          QgsFields filtered;
-          for (int i = 0; i < writerFields.count(); ++i) {
-            if (writerFields.at(i).name().compare(QStringLiteral("fid"), Qt::CaseInsensitive) == 0)
-              continue;
-            keep << i;
-            filtered.append(writerFields.at(i));
-          }
-          writerFields = filtered;
-        }
-        std::unique_ptr<QgsVectorFileWriter> writer(QgsVectorFileWriter::create(path,
-            writerFields, vector.geometryType, vector.source->crs(), QgsCoordinateTransformContext(), options));
-        if (!writer || writer->hasError() != QgsVectorFileWriter::NoError) {
-          job.error = writer ? writer->errorMessage() : QStringLiteral("无法创建矢量快照写入器"); return false;
-        }
+        bool wasCancelled = false;
         ++job.exports;
-        auto features = vector.source->getFeatures(); QgsFeature feature; qint64 count = 0;
-        while (features.nextFeature(feature)) {
-          if (cancel()) { job.cancelled = true; return false; }
-          bool added = false;
-          if (vector.dropFid) {
-            QgsFeature row(writerFields);
-            for (int i = 0; i < keep.size(); ++i)
-              row.setAttribute(i, feature.attribute(keep.at(i)));
-            row.setGeometry(feature.geometry());
-            added = writer->addFeature(row);
-          } else {
-            added = writer->addFeature(feature);
-          }
-          if (!added) { job.error = writer->lastError(); return false; }
-          if (++count % 256 == 0) progress(20.0 * (n + double(count) / qMax<qint64>(1, vector.count)) / qMax<qsizetype>(1, job.vectors.size()), "encode");
-        }
-        features.close(); writer.reset();
-        QgsVectorLayer generated(path + "|layername=features", "snapshot", "ogr");
-        if (!MappingFeatureIdentity::ensure(&generated, &job.error)) return false;
+        const bool ok = paleo::qgis::exportCapturedVectorSnapshot(
+            vector, path, cancel,
+            [&](qint64 done, qint64 total) {
+              progress(20.0 * (n + double(done) / qMax<qint64>(1, total)) / qMax<qsizetype>(1, job.vectors.size()), "encode");
+            },
+            &wasCancelled, &job.error);
+        if (!ok) { job.cancelled = wasCancelled; return false; }
         ++job.identityNormalizations;
         if (sourceChanged()) { job.error = QStringLiteral("矢量来源在导出期间已变化，请重试"); return false; }
         exported.insert(vector.identity, path);
@@ -151,18 +108,20 @@ bool computeSnapshot(SnapshotJob &job, const paleo::jobs::CancelFn &cancel,
 struct MapVersionController::SavePreparation {
   struct Layer {
     QString id;
-    QPointer<QgsVectorLayer> vector;
+    QString nativeId;
+    QPointer<QObject> vector;
   };
   QString horizon, projectDirectory;
   QVariantMap provenance;
   QVector<Layer> layers;
   QVector<QMetaObject::Connection> watches;
-  QgsFeatureIterator features;
+  paleo::qgis::EvidenceFeatureCursor features;
   MapVersionEvidenceScan scan;
   quint64 epoch = 0;
   qint64 total = 0;
   int layerIndex = 0;
   bool opened = false, cancelled = false, changed = false;
+  bool currentLayerRequireIdentity = false;
   ~SavePreparation() { close(); }
   void close() {
     features.close();
@@ -260,22 +219,12 @@ bool MapVersionController::startSaveVersion(const QString &horizon, const QVaria
     // 非空 *error（自相矛盾态）。幽灵层保持容忍（后续 launchSaveSnapshot
     // →captureVersion 会再次尝试并记入 provenance 的 dropped_layers）。
     QString instErr;
-    auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->instantiate(decl.layerId, &instErr));
-    if (!layer) continue; // Missing optional layers are recorded by the store.
-    SavePreparation::Layer captured; captured.id = decl.layerId; captured.vector = layer;
+    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId, true, &instErr);
+    if (!info.layer) continue; // Missing optional layers are recorded by the store.
+    SavePreparation::Layer captured; captured.id = decl.layerId; captured.nativeId = info.nativeId; captured.vector = info.layer;
     preparation->layers << captured;
-    preparation->total += qMax<qint64>(0, layer->featureCount());
-    preparation->watches << connect(layer, &QgsVectorLayer::geometryChanged, this, changed)
-      << connect(layer, &QgsVectorLayer::attributeValueChanged, this, changed)
-      << connect(layer, &QgsVectorLayer::featureAdded, this, changed)
-      << connect(layer, &QgsVectorLayer::featureDeleted, this, changed)
-      << connect(layer, &QgsVectorLayer::updatedFields, this, changed)
-      << connect(layer, &QgsVectorLayer::subsetStringChanged, this, changed)
-      << connect(layer, &QgsVectorLayer::editingStopped, this, changed)
-      << connect(layer, &QgsMapLayer::dataSourceChanged, this, changed)
-      << connect(layer, &QgsMapLayer::dataChanged, this, changed)
-      << connect(layer, &QgsMapLayer::crsChanged, this, changed)
-      << connect(layer, &QObject::destroyed, this, changed);
+    preparation->total += qMax<qint64>(0, info.featureCount);
+    preparation->watches << paleo::qgis::watchLayerObjMutations(info.layer, this, changed);
   }
   if (m_catalog) preparation->watches << connect(m_catalog, &DataCatalog::changed, this, changed);
   if (m_layers) preparation->watches << connect(m_layers, &QgisLayerService::layerDeclared, this, changed);
@@ -302,23 +251,19 @@ void MapVersionController::continueSavePreparation(const std::shared_ptr<SavePre
     if (!layer) { error = tr("校验期间图层已卸载，请重新保存"); break; }
     if (!p->opened) {
       p->scan.layerUids.clear();
-      if (layer->fields().indexOf("facies_evidence") < 0 && layer->fields().indexOf("paleo_interpretation") < 0) {
-        p->scan.featureCount += layer->featureCount(); ++p->layerIndex; ++visited; continue;
+      bool hasEv = false;
+      qint64 count = 0;
+      p->features.open(layer, captured.id.startsWith(QStringLiteral("draft.")),
+                       &hasEv, &count, &p->currentLayerRequireIdentity);
+      if (!hasEv) {
+        p->scan.featureCount += count; ++p->layerIndex; ++visited; continue;
       }
-      QgsFeatureRequest request; QgsAttributeList attributes;
-      for (const auto &name : {MappingFeatureIdentity::UidField, MappingFeatureIdentity::ParentsField,
-                              MappingFeatureIdentity::RootsField, QString("facies_evidence"), QString("paleo_interpretation")}) {
-        const auto index = layer->fields().indexOf(name); if (index >= 0) attributes << index;
-      }
-      request.setSubsetOfAttributes(attributes);
-      p->features = layer->getFeatures(request); p->opened = true;
+      p->opened = true;
     }
-    QgsFeature feature;
-    if (!p->features.nextFeature(feature)) { p->features.close(); p->opened = false; ++p->layerIndex; continue; }
+    paleo::qgis::EvidenceFeatureRow row;
+    if (!p->features.next(&row)) { p->features.close(); p->opened = false; ++p->layerIndex; continue; }
     ++visited;
-    const bool requireIdentity = captured.id.startsWith(QStringLiteral("draft.")) &&
-        layer->fields().indexOf(MappingFeatureIdentity::UidField) >= 0;
-    if (!p->scan.append(feature, p->horizon, m_catalog, &error, requireIdentity)) break;
+    if (!p->scan.append(row, p->horizon, m_catalog, &error, p->currentLayerRequireIdentity)) break;
   }
   m_lastMetrics.evidenceScanMs += budget.elapsed();
   m_lastMetrics.uiMaxGapMs = qMax(m_lastMetrics.uiMaxGapMs, budget.elapsed());
@@ -355,7 +300,7 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
   if (m_projectStore && m_async && m_async->preparation)
     for (const auto &entry : m_projectStore->busyLayers())
       for (const auto &captured : m_async->preparation->layers)
-        if (captured.vector && (entry.layerId == captured.id || entry.layerId == captured.vector->id()) &&
+        if (captured.vector && (entry.layerId == captured.id || entry.layerId == captured.nativeId) &&
             entry.taskId != QLatin1String("edit")) {
           if (error) *error = entry.reason; return false;
         }
@@ -388,19 +333,10 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
   for (const auto &decl : declarations) {
     if (reusedLayers.contains(decl.layerId)) continue;
     if (decl.horizon != horizon || decl.type.compare("vector", Qt::CaseInsensitive) != 0) continue;
-    auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(decl.layerId)); if (!layer) continue;
-    QVariantList fieldDefinitions;
-    const auto fields = layer->fields();
-    for (int n = 0; n < fields.size(); ++n)
-      fieldDefinitions << QVariantMap{{"name", fields[n].name()}, {"type", int(fields[n].type())},
-          {"expression", layer->expressionField(n)}};
-    const auto key = paleo::evidence::fingerprint(QVariantMap{{"uri", decl.source}, {"fields", fieldDefinitions},
-        {"crs", layer->crs().toWkt()}, {"subset", layer->subsetString()}, {"native_layer", layer->id()}, {"version", layer->customProperty("paleoVersionId")}});
-    // #1098：不在 GUI 线程全量克隆可编辑要素。FeatureSource 在本线程只拷编辑
-    // 缓冲（变更集），要素迭代留在已有后台 computeSnapshot。fid 冲突在写盘时丢掉。
-    VectorSnapshotSource source{decl.layerId, key, std::make_shared<QgsVectorLayerFeatureSource>(layer), layer->wkbType()};
-    source.dropFid = layer->isEditable();
-    source.count = layer->featureCount();
+    paleo::qgis::CapturedVectorSnapshot source;
+    if (!paleo::qgis::captureVectorSnapshot(
+            m_layers, decl, [](const QVariantMap &m) { return paleo::evidence::fingerprint(m); }, &source))
+      continue;
     job->vectors << source;
   }
   job->stale = std::make_shared<std::atomic_bool>(false);
@@ -414,7 +350,8 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
   for (const auto &decl : declarations) {
     if (decl.horizon != horizon || decl.type.compare("vector", Qt::CaseInsensitive)) continue;
     tokenIds << decl.layerId;
-    if (m_layers) if (auto *layer = m_layers->layer(decl.layerId)) tokenIds << layer->id();
+    const QString nativeId = paleo::qgis::layerNativeId(m_layers, decl.layerId);
+    if (!nativeId.isEmpty()) tokenIds << nativeId;
   }
   tokenIds.removeDuplicates();
   const auto tokenOwner = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -431,22 +368,8 @@ bool MapVersionController::launchSaveSnapshot(const QString &horizon, const QVar
   const auto stale = job->stale;
   const auto markStale = [stale] { stale->store(true, std::memory_order_release); };
   if (m_layers)
-    for (const auto &vector : job->vectors) {
-      auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(vector.layerId));
-      if (!layer) continue;
-      m_async->sourceWatches
-        << connect(layer, &QgsVectorLayer::geometryChanged, this, markStale)
-        << connect(layer, &QgsVectorLayer::attributeValueChanged, this, markStale)
-        << connect(layer, &QgsVectorLayer::featureAdded, this, markStale)
-        << connect(layer, &QgsVectorLayer::featureDeleted, this, markStale)
-        << connect(layer, &QgsVectorLayer::updatedFields, this, markStale)
-        << connect(layer, &QgsVectorLayer::subsetStringChanged, this, markStale)
-        << connect(layer, &QgsVectorLayer::editingStopped, this, markStale)
-        << connect(layer, &QgsMapLayer::dataSourceChanged, this, markStale)
-        << connect(layer, &QgsMapLayer::dataChanged, this, markStale)
-        << connect(layer, &QgsMapLayer::crsChanged, this, markStale)
-        << connect(layer, &QObject::destroyed, this, markStale);
-    }
+    for (const auto &vector : job->vectors)
+      m_async->sourceWatches << paleo::qgis::watchLayerMutations(m_layers, vector.layerId, this, markStale);
   m_async->releaseTokens = [tokenStore, tokenIds, tokenOwner] {
     if (tokenStore)
       for (const auto &id : tokenIds) tokenStore->releaseLayerBusy(id, tokenOwner);
@@ -590,27 +513,8 @@ bool MapVersionController::startPublish(const QString &horizon, const QString &r
       for (const auto &entry : job->input.files) {
         const auto record = entry.toMap();
         if (!record.value(QStringLiteral("legacy")).toBool()) continue;
-        auto *layer = m_layers->layer(record.value(QStringLiteral("layer_id")).toString());
-        if (auto *vector = qobject_cast<QgsVectorLayer *>(layer)) {
-          m_async->sourceWatches
-            << connect(vector, &QgsVectorLayer::geometryChanged, this, markStale)
-            << connect(vector, &QgsVectorLayer::attributeValueChanged, this, markStale)
-            << connect(vector, &QgsVectorLayer::featureAdded, this, markStale)
-            << connect(vector, &QgsVectorLayer::featureDeleted, this, markStale)
-            << connect(vector, &QgsVectorLayer::updatedFields, this, markStale)
-            << connect(vector, &QgsVectorLayer::subsetStringChanged, this, markStale)
-            << connect(vector, &QgsVectorLayer::editingStopped, this, markStale)
-            << connect(layer, &QgsMapLayer::dataSourceChanged, this, markStale)
-            << connect(layer, &QgsMapLayer::dataChanged, this, markStale)
-            << connect(layer, &QgsMapLayer::crsChanged, this, markStale)
-            << connect(layer, &QObject::destroyed, this, markStale);
-        } else if (layer) {
-          m_async->sourceWatches
-            << connect(layer, &QgsMapLayer::dataSourceChanged, this, markStale)
-            << connect(layer, &QgsMapLayer::dataChanged, this, markStale)
-            << connect(layer, &QgsMapLayer::crsChanged, this, markStale)
-            << connect(layer, &QObject::destroyed, this, markStale);
-        }
+        m_async->sourceWatches << paleo::qgis::watchLayerMutations(
+            m_layers, record.value(QStringLiteral("layer_id")).toString(), this, markStale);
       }
   }
   m_async->runner.setTaskService(m_tasks);

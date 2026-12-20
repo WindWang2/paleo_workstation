@@ -42,7 +42,7 @@
 
 #include "../services/paleotaskservice.h"
 #include "../services/toolavailability.h" // 全局门控（无工程置灰导入命令）
-#include "../services/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
+#include "../domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 #include "../workflow/registration.h"
 #include "../workflow/documentsession.h"
 #include "../workflow/sectionworkbench.h" // cancelPreviewData 解引用需完整类型（#156；resetProjectScopedState 同款）

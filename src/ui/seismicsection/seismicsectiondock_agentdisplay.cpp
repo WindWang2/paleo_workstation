@@ -17,7 +17,7 @@
 #include <QToolButton>
 
 #include "services/agentseismicdisplayaccess.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 
 #include <algorithm>
 #include <cmath>

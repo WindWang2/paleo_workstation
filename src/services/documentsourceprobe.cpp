@@ -1,7 +1,7 @@
 // 层：数据
 #include "documentsourceprobe.h"
 #include "io/sourcefingerprint.h"
-#include "fspathutils.h"
+#include "domain/fspathutils.h"
 #include "Engine/PagedWorkspace.h"
 #include <paleo_data/service.h>
 #include <QDateTime>

@@ -4,7 +4,7 @@
 #include "../io/areamodel.h"
 #include "services/seismictaskservice.h"
 #include "services/seismictaskservice_internal.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "services/paleotaskservice.h"
 #include "services/parallelfor.h"
 

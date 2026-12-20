@@ -9,7 +9,7 @@
 #include "qgis/projectmapreference.h"
 #include "catalog/datacatalog.h"
 #include "services/seismicsource.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 
 #include <QSignalBlocker>
 #include <algorithm>

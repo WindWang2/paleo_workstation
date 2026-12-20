@@ -12,7 +12,7 @@
 #include "catalog/datacatalog.h"
 #include "seismicsection/sectionsetupdialog.h"
 #include "seismicsection/seismicsectiondockwidget.h"
-#include "services/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
+#include "domain/fspathutils.h" // #291 QString↔filesystem::path 走 UTF-16（MSVC 窄构造按 ANSI 解码）
 
 #include "services/paleotaskservice.h"
 #include "workflow/sectionworkbench.h"

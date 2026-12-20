@@ -1,7 +1,7 @@
 // 层：数据
 #include "catalog/datacatalog_types.h"
 #include "seismicworkspacepaths.h"
-#include "fspathutils.h"
+#include "domain/fspathutils.h"
 #include "metadata/managedpath.h"
 #include "Engine/PagedWorkspace.h"
 #include "Engine/WorkspaceFormat.h"

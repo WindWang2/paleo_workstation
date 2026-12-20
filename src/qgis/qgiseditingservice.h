@@ -33,6 +33,12 @@ class PALEO_DATA_GIS_EXPORT QgisEditingService : public QObject, public LayerEdi
     bool beginEdit(QgsVectorLayer *layer, QString *error = nullptr);   // startEditing + markBusy("edit")
     bool commitEdit(QgsVectorLayer *layer, QString *error = nullptr);  // commitChanges via store queue
     bool rollbackEdit(QgsVectorLayer *layer) override;                 // rollBack + markFree
+    // 按 id 回滚（关窗检查链 #1389 用）：图层查找/qobject_cast 收在封装内，
+    // 视图侧只传 id 不出现 Qgs 符号（qgis_spread 闸）。图层失踪/非矢量/未编辑
+    // 视为已回滚成功（幂等——重复落锤不报错）。
+    bool rollbackEditById(const QString &layerId);
+    // 无服务实例兜底（测试壳/ bare 面板旧语义）：直接 rollBack，无 markFree 簿记。
+    static bool rollbackUnmanagedById(const QString &layerId);
     bool isEditing(QgsVectorLayer *layer) const;
 
     // 拓扑提交门（docs/QGIS_NATIVE_ADOPTION.md）：几何经原生验证才允许入

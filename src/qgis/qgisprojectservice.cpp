@@ -23,6 +23,7 @@
 #include <qgsmaplayer.h>
 #include <qgspathresolver.h>
 #include <qgsproject.h>
+#include <qgsvectorlayer.h>
 
 #include <cstdio>
 
@@ -558,4 +559,17 @@ QString QgisProjectService::projectPath() const
 void QgisProjectService::setDeclarationProvider( const std::function<bool( QVector<LayerDeclaration> *, QString * )> &provider )
 {
   m_declarationProvider = provider;
+}
+
+QList<QgisProjectService::DirtyEditableLayer> QgisProjectService::dirtyEditableVectorLayers() const
+{
+  QList<DirtyEditableLayer> out;
+  if (!m_project)
+    return out;
+  const auto layers = m_project->mapLayers();
+  for (QgsMapLayer *l : layers)
+    if (auto *vl = qobject_cast<QgsVectorLayer *>(l))
+      if (vl->isEditable() && vl->isModified())
+        out.append({vl->id(), vl->name().isEmpty() ? vl->id() : vl->name(), vl->customProperty("paleoLayerId").toString()});
+  return out;
 }

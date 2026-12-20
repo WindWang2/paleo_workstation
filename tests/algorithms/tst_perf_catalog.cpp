@@ -1,10 +1,11 @@
 // tst_perf_catalog — wave/io-perf-cache D5：catalog 邻接索引正确性/O(1) 查询/
 // 计数缓存/增量维护/10k 打开预算/备份轮转/原子性。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include "catalog/datacatalog.h"
 #include "io/perffixtures.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QDir>
 #include <QFile>
@@ -591,5 +592,5 @@ void PerfCatalogTests::entitySeqAndShaLookupsAfterReload()
   QVERIFY2(reopened.indexHealthy(&err), qPrintable(err));
 }
 
-QTEST_MAIN(PerfCatalogTests)
+PALEO_QTEST_MAIN( PerfCatalogTests )
 #include "tst_perf_catalog.moc"

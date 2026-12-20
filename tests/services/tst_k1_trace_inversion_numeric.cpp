@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "algorithms/inversion/bandlimit.h"
 #include "algorithms/inversion/sparse.h"
 #include "algorithms/inversion/wavelet.h"
@@ -297,5 +298,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestK1TraceInversionNumeric )
+PALEO_QTEST_MAIN( TestK1TraceInversionNumeric )
 #include "tst_k1_trace_inversion_numeric.moc"

@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "workflow/boundaryeditrules.h"
 #include "workflow/boundarysemantics.h"
 #include <QtTest>
@@ -171,5 +172,5 @@ void TestBoundaryEditRules::reasonTextCarriesFrozenVocab()
     QVERIFY(bandVerdict.reason.contains(QStringLiteral("相变")));
 }
 
-QTEST_APPLESS_MAIN(TestBoundaryEditRules)
+PALEO_QTEST_APPLESS_MAIN( TestBoundaryEditRules )
 #include "tst_boundaryeditrules.moc"

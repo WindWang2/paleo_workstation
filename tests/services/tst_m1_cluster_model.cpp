@@ -1,6 +1,7 @@
 // 层：测试壳
 // M1 模型测试：独立数值 oracle 验证 k=1 中心/经验均值、两簇按中心可分、APPLY 复用训练 mean/sd、
 // GMM 后验与 full/chunked 一致、常量/退化、模型字节合同严格解码、四端口与行记录往返。
+#include "../support/paleo_qtest_batch.h"
 #include "algorithms/cluster/cluster.h"
 #include "io/lasparser.h"
 #include "services/faciesclassificationservice.h"
@@ -888,5 +889,5 @@ private:
   }
 };
 
-QTEST_MAIN( TestM1ClusterModel )
+PALEO_QTEST_MAIN( TestM1ClusterModel )
 #include "tst_m1_cluster_model.moc"

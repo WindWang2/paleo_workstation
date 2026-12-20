@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include "algorithms/wellsiting/wellsiting.h"
@@ -67,5 +68,5 @@ void TestWellSitingKernelPerf::largeFieldThroughputRatio()
                             .arg( large / reference ) ) );
 }
 
-QTEST_MAIN( TestWellSitingKernelPerf )
+PALEO_QTEST_MAIN( TestWellSitingKernelPerf )
 #include "tst_wellsiting_kernel_perf.moc"

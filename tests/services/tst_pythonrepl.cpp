@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include "../src/services/pythonenv.h"
 #include "../src/services/pythonrepl.h"
 #include "../src/services/scriptprocessscope.h"
@@ -292,5 +293,5 @@ void TestPythonRepl::restartDuringCleanupDiagnosticKeepsNewSession()
 #endif
 }
 
-QTEST_GUILESS_MAIN(TestPythonRepl)
+PALEO_QTEST_GUILESS_MAIN( TestPythonRepl )
 #include "tst_pythonrepl.moc"

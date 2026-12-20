@@ -1,5 +1,6 @@
 // 层：测试壳
 // M1 合同测试：工具表登记/精确路由、两工具严格解码、冻结计划往返与摘要、意图规范化、资源估算边界。
+#include "../support/paleo_qtest_batch.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/wellclustertools.h"
 #include "services/algorithmcontract.h"
@@ -869,5 +870,5 @@ private:
   }
 };
 
-QTEST_MAIN( TestM1ClusterContract )
+PALEO_QTEST_MAIN( TestM1ClusterContract )
 #include "tst_m1_cluster_contract.moc"

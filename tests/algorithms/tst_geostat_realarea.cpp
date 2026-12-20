@@ -1,4 +1,5 @@
 // 层：数据（测试壳位于 tests/，被测对象为克里金/SGS 核；真机数据门控）
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest/QtTest>
 
 #include "algorithms/geostat/kriging.h"
@@ -6,7 +7,7 @@
 #include "algorithms/geostat/variogram.h"
 #include "algorithms/gridsolver.h"
 #include "io/horizonbinner.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QDir>
 #include <QElapsedTimer>
@@ -170,5 +171,5 @@ void GeostatRealAreaTests::krigingAndSgsOnLargestHorizon()
             qPrintable( QStringLiteral( "sgs solver failures: %1" ).arg( simulated.solverFailures ) ) );
 }
 
-QTEST_MAIN( GeostatRealAreaTests )
+PALEO_QTEST_MAIN( GeostatRealAreaTests )
 #include "tst_geostat_realarea.moc"

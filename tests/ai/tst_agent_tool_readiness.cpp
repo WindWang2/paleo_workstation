@@ -1,6 +1,7 @@
 // 层：测试壳
 // G3/tst_agent_tool_readiness — 资格判断与工具枚举的可重入快照边界、
 // 主题可发现性收敛与新鲜度闭环（W6/W7）。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QJsonDocument>
 #include <QSemaphore>
@@ -416,5 +417,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestAgentToolReadiness)
+PALEO_QTEST_GUILESS_MAIN( TestAgentToolReadiness )
 #include "tst_agent_tool_readiness.moc"

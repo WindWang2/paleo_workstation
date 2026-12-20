@@ -6,6 +6,7 @@
 //    转换吞吐 + 966MB 体 IL 切片逐样深度换算延迟，输出 BASELINE 行（手工
 //    誊 docs/progress/time-depth.md）；未设 env 时整套跳过。只读契约：源
 //    目录前后清单一致。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QCoreApplication>
 #include <QDir>
@@ -22,7 +23,7 @@
 #include "../src/io/horizonbinner.h"
 #include "../src/services/seismicmapping.h"
 #include "../src/workflow/depthconversionworkflow.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 namespace
 {
@@ -245,5 +246,5 @@ void TestTimeDepthPerf::realAreaTimeDepthProfile()
   QCOMPARE(listing(), before); // 只读契约
 }
 
-QTEST_MAIN(TestTimeDepthPerf)
+PALEO_QTEST_MAIN( TestTimeDepthPerf )
 #include "tst_timedepthperf.moc"

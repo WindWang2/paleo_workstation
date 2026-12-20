@@ -3,7 +3,8 @@
 // 单位词表、严格解码（含不可信/伪造输入）、核前提与单位冲突（混合单位归一化等价）、
 // 深度语义、井支策略、冻结计划 JSON 往返/防篡改/摘要、checked 资源估算、工具 schema
 // 的单源投影与两档校验、typed 读取实参。
-#include "j1_petrophys_model.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../j1_petrophys_model.h"
 
 #include "ai/chat/domaintools.h"
 #include "ai/chat/petrophystools.h"
@@ -1098,5 +1099,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN( TestJ1PetrophysContract )
+PALEO_QTEST_GUILESS_MAIN( TestJ1PetrophysContract )
 #include "tst_j1_petrophys_contract.moc"

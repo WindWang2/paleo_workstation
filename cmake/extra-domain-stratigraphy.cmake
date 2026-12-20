@@ -30,6 +30,7 @@ target_sources(paleo_ui_wellsection_obj PRIVATE
   src/ui/wellsection/wellsectionscene_seismicgap.cpp
   src/ui/wellsection/wellsectionscene_faults.cpp
   src/ui/wellsection/wellsectionpanel.cpp
+  src/ui/wellsection/wellsectionview.cpp
   src/ui/wellsection/wellsectionpanel_preferences.cpp
   src/ui/wellsection/wellsectiondialogs.cpp
   src/ui/wellsection/fencewidget.cpp
@@ -51,6 +52,7 @@ target_sources(paleo_ui_wellsection_obj PRIVATE
 target_sources(paleo_ui_wellsection_obj PRIVATE
   src/ui/wellsection/wellsectionscene.h
   src/ui/wellsection/wellsectionpanel.h
+  src/ui/wellsection/wellsectionview.h
   src/ui/wellsection/fencewidget.h
   src/ui/wellsection/wellsectiondialogs.h
 )

@@ -24,6 +24,7 @@
 #include "ui/paleomainwindow.h"
 #include "ui/paleotheme.h"
 #include "ui/wellcomposite/wellcompositeview.h"
+#include "ui/wellsection/wellsectionview.h"
 #include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/map2dview.h"
 #include "ui/workspace/viewoutlinehost.h"
@@ -414,6 +415,31 @@ private slots:
                                      win.commandDispatcher()->currentContext(),
                                      {{QStringLiteral("checked"), true}});
     captureIfRequested(win, QStringLiteral("v3b_dark_composite_2x2.png"));
+  }
+
+  void testCrosswellCompositeLiveViews() {
+    QTemporaryDir project;
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    const auto closeProj = qScopeGuard([this] { m_ctx->projectSvc()->closeProject(); });
+    win.resize(1440, 900);
+    win.show();
+    QVERIFY(m_ctx->projectSvc()->createProject(project.filePath(QStringLiteral("crosswell.qgz"))));
+    win.openCompositePreset(QStringLiteral("preset.crosswell_stratigraphy"));
+    QTest::qWait(80);
+
+    auto *comp = win.findChild<CompositeViewTab *>();
+    QVERIFY(comp);
+    auto *mapView = qobject_cast<Map2DView *>(comp->paneContent(QStringLiteral("corr-map")));
+    auto *secView = qobject_cast<WellSectionView *>(comp->paneContent(QStringLiteral("corr-section")));
+    auto *wellView = qobject_cast<WellComposite::WellCompositeView *>(comp->paneContent(QStringLiteral("corr-well")));
+    QVERIFY2(mapView && secView && wellView,
+             "preset.crosswell_stratigraphy must embed 3 real IPaleoView panes with zero placeholders");
+    QVERIFY(secView->panel() != nullptr);
+    QCOMPARE(secView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellSection));
+    const QVariantMap saved = secView->saveViewState();
+    QVERIFY(secView->restoreViewState(saved).hasValue());
   }
 };
 

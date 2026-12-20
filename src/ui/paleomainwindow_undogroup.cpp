@@ -13,6 +13,8 @@
 #include "workspace/builtinviewfactories.h"
 #include "workspace/map2dview.h"
 #include "wellcomposite/wellcompositeview.h"
+#include "wellsection/wellsectionpanel.h"
+#include "wellsection/wellsectionview.h"
 #include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
 #include "workspace/workspaceinspectorpanel.h"
@@ -278,6 +280,18 @@ void PaleoMainWindow::syncWorkspaceContextBar()
           });
       };
       (void)viewRegistry()->registerFactory(WellComposite::createWellCompositeViewFactory(std::move(wellHooks)));
+      const QString sectionTypeId = QString::fromLatin1(ViewTypeIds::kWellSection);
+      viewRegistry()->unregisterFactory(sectionTypeId);
+      WellSectionViewHooks sectionHooks;
+      sectionHooks.selection = m_selection;
+      sectionHooks.linkageHub = linkageHub();
+      sectionHooks.onViewCreated = [this](WellSectionView *view) {
+        if (!view || !view->panel() || !m_wellSectionPanel) return;
+        view->panel()->setProjectScope(m_wellSectionPanel->projectScope());
+        const auto currentWells = m_wellSectionPanel->wells();
+        if (!currentWells.isEmpty()) view->panel()->setSection(currentWells);
+      };
+      (void)viewRegistry()->registerFactory(createWellSectionViewFactory(std::move(sectionHooks)));
     }
     if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {
       const QString propId = curWidget->property("paleo.viewInstanceId").toString();

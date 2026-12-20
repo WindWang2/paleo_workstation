@@ -139,7 +139,7 @@ target_link_libraries(paleo_store_obj PUBLIC paleo_deps paleo_domain)
 # ---- QGIS 封装层 ----
 add_library(paleo_qgis_map INTERFACE)
 add_library(paleo_qgis_map_obj OBJECT
-  # P7：map/core；edit/layout 见 extra-qgis-*.cmake
+  # P7：map/core；edit/layout 见 extra-domain-mapping.cmake
   src/qgis/paleomapfacies.cpp
   src/qgis/provisionalvector.cpp
   src/qgis/paleomapsource.cpp

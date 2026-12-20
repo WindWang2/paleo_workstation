@@ -14,7 +14,7 @@ set(_paleo_domain_services_public
   Qt6::Core
   Qt6::Network
 )
-if(PALEO_LOCKED_ORT)
+if(PALEO_HAVE_ORT)
   list(APPEND _paleo_domain_services_public paleo_ai_onnx)
 endif()
 
@@ -37,7 +37,7 @@ paleo_add_core_shared(paleo_domain_services
   LINK_PUBLIC ${_paleo_domain_services_public}
   LINK_PRIVATE ${_paleo_domain_services_private}
 )
-if(PALEO_LOCKED_ORT)
+if(PALEO_HAVE_ORT)
   target_compile_definitions(paleo_domain_services PUBLIC PALEO_HAVE_ORT=1)
 endif()
 target_link_libraries(paleo_services_stratigraphy INTERFACE paleo_domain_services)
@@ -60,7 +60,7 @@ set(_paleo_domain_workflow_public
   Qt6::Gui
   Qt6::Network
 )
-if(PALEO_LOCKED_ORT)
+if(PALEO_HAVE_ORT)
   list(APPEND _paleo_domain_workflow_public paleo_ai_onnx)
 endif()
 

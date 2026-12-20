@@ -20,10 +20,10 @@ target_link_libraries(paleo_linkage_obj PUBLIC paleo_deps paleo_services_seismic
 add_library(paleo_workflow_session INTERFACE)
 add_library(paleo_workflow_session_obj OBJECT
   # P3i：会话壳（DocumentSession/Workflows 聚合）；功能源已迁各 paleo_workflow_*
-  # P3：mapping* → paleo_workflow_mapping（cmake/extra-workflow-mapping.cmake）
-  # P3b：aichat* → paleo_workflow_aichat（cmake/extra-workflow-aichat.cmake）
+  # P3：mapping* → paleo_workflow_mapping（cmake/extra-domain-mapping.cmake）
+  # P3b：aichat* → paleo_workflow_aichat（cmake/extra-domain-ai-agent.cmake）
   # P3c：project/session/import → paleo_workflow_project
-  # P3d：seismic/fault/section/wellsection → paleo_workflow_seismic（cmake/extra-workflow-seismic.cmake）
+  # P3d：seismic/fault/section/wellsection → paleo_workflow_seismic（cmake/extra-domain-seismic.cmake）
   src/workflow/officepreviewsession.cpp
   src/workflow/xmlpreviewsession.cpp
   src/workflow/welltracksourcesession.cpp
@@ -75,7 +75,7 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_sources.cpp
   src/ui/paleostartupscreen.cpp
   src/ui/paleomainwindow_paleomaps.cpp
-  # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-ui-notify.cmake）
+  # E8-0b：notificationcenter/toastcard/paleonotify → paleo_ui_notify（cmake/extra-domain-core.cmake）
   # 方向64：错误历史面板（过滤/复制/清空）
   src/ui/symbols/symbolpickerpanel.cpp             # 方向31：符号选择器面板（花纹/线型浏览 + 语义过滤）
   src/ui/paleomainwindow_references.cpp
@@ -143,8 +143,8 @@ add_library(paleo_ui_shell_obj OBJECT
   # m2(B)：物源线/展布线/控制点捕获
   src/ui/locator/paleolocatorfilters.cpp
   src/ui/maptools/identifypopup.cpp
-  # P8：layout/* + layoutdesignershell → paleo_ui_layout（cmake/extra-ui-layout.cmake）
-  # P8：edittools/* + vertexeditorshim → paleo_ui_edittools（cmake/extra-ui-edittools.cmake）
+  # P8：layout/* + layoutdesignershell → paleo_ui_layout（cmake/extra-domain-mapping.cmake）
+  # P8：edittools/* → paleo_ui_edittools（cmake/extra-domain-mapping.cmake）
   # wave/correlation
   # #748 QUndoGroup 焦点路由
   # W2 文件夹导入确认表
@@ -164,9 +164,9 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/taskpanel.cpp
   src/ui/layers/layertreepanel.cpp                 # 图层树面板
   src/ui/layers/layerpropertiesdialog.cpp          # 原生属性壳 + 业务页
-  # P2e：ui/ai/* → paleo_ui_ai（cmake/extra-ui-ai.cmake）
-  # P2：datapreview/* → paleo_ui_preview（cmake/extra-ui-preview.cmake）
-  # P2：wellcomposite/* → paleo_ui_wellcomposite（cmake/extra-ui-wellcomposite.cmake）；pattern* 仍在 paleo_ui_patterns
+  # P2e：ui/ai/* → paleo_ui_ai（cmake/extra-domain-ai-agent.cmake）
+  # P2：datapreview/* → paleo_ui_preview（cmake/extra-domain-data-preview.cmake）
+  # P2：wellcomposite/* → paleo_ui_wellcomposite（cmake/extra-domain-stratigraphy.cmake）；pattern* 仍在 paleo_ui_patterns
     # P5：壳粘合收回 paleo_ui（破 RESCAN）
   src/ui/paleomainwindow_agent_seismic3ddisplay.cpp
   src/ui/paleomainwindow_agent_seismicdisplay.cpp
@@ -174,9 +174,9 @@ add_library(paleo_ui_shell_obj OBJECT
   src/ui/paleomainwindow_seismic.cpp
   src/ui/paleomainwindow_agent_wellsectiondisplay.cpp
   src/ui/paleomainwindow_wellsection.cpp
-  # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-ui-seismic.cmake）
-  # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-ui-theme.cmake）
-  # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-ui-icons.cmake）
+  # C2a：seismic3d/seismicsection + seismic_shaders.qrc → paleo_ui_seismic（cmake/extra-domain-seismic.cmake）
+  # C2a-theme：paleotheme.cpp + paleo_fonts.qrc → paleo_ui_theme（cmake/extra-domain-core.cmake）
+  # E8-0b：paleoicons.cpp → paleo_ui_icons（cmake/extra-domain-core.cmake）
   src/ui/paleoribbon.cpp                           # SARibbon 壳公用件
   src/ui/ribboncollapse.cpp                        # #860 Office 式分组自适应折叠
   src/ui/ribbontitlefit.cpp                        # #860 标题行页签优先

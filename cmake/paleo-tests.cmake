@@ -117,7 +117,7 @@ target_compile_definitions(tst_domain_sbm_batch PRIVATE
   SEGY_FIXTURE_PATH="${CMAKE_SOURCE_DIR}/testdata/project_area/mini_seismic.sgy")
 add_paleo_test(tst_jobrunner LIBS paleo_services paleo_ui_deps)  # 方向20：JobRunner 三段式框架断言
 add_paleo_test(tst_algorithm_spec LIBS paleo_services paleo_algorithms)  # algo-atom P0/#986：Spec ↔ 生成的 initAlgorithm / schema 对齐
-# tst_algorithm_contract 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
+# tst_algorithm_contract 已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
 # #980 第十五批：4 个 depth/seisattr/dsp/contour 纯数值核 QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份
 # paleo_algorithms 静态闭包。合并资格已审计：测试类名唯一；helper 均在
@@ -227,7 +227,7 @@ add_paleo_test(tst_linkage LIBS paleo_linkage)
 add_paleo_test(tst_algorithms LIBS paleo_algorithms paleo_ui_deps)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_ui_deps) # 转面覆盖范围及共享弧回归
 # tst_faciessliver（A11 新旧实现对拍）已并入上方 #980 第四十六批 runner。
-# tst_seismicattrscan 已并入 extra-seismic.cmake 的 #980 第四十三批 runner。
+# tst_seismicattrscan 已并入 extra-domain-seismic.cmake 的 #980 第四十三批 runner。
 # #980 第三批：8 个 singlefactor/algorithms 小 QTest 共享一个 runner；ctest 名称、逐项进程、
 # 输出文件、沙箱与 label 不变，只是不再重复链接 8 份 paleo_algorithms 静态闭包。
 # 合并资格已审计：测试类名唯一；helper 均在 anonymous namespace 或类/函数局部；
@@ -516,7 +516,7 @@ target_compile_definitions(tst_import PRIVATE
   MKPROJECT_MINI_DIR="${CMAKE_SOURCE_DIR}/tools/reference/mkproject/mini")
 add_dependencies(tst_import paleo_mkproject)
 set_tests_properties(tst_import PROPERTIES RUN_SERIAL TRUE)
-# tst_imagelod（方向79：图片道 LOD/EXIF/LRU）已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
+# tst_imagelod（方向79：图片道 LOD/EXIF/LRU）已并入 extra-domain-stratigraphy.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_wellattachmentpanel LIBS paleo_store paleo_ui_data)        # 方向79：井附件面板 CRUD offscreen
 # #763：井附件锚深输入解析矩阵（parseDepthInput 纯函数直接锁定：.5/1,5/空串/
 # 单位后缀/非正数/溢出/reasonText 有无契约）——此前只被视图层测试间接覆盖。
@@ -563,7 +563,7 @@ add_paleo_test(tst_wellfileparsers LIBS paleo_io)
 add_paleo_test(tst_io_importledger LIBS paleo_workflow)
 add_paleo_test(tst_io_robustness LIBS paleo_io paleo_algorithms)
 add_paleo_test(tst_io_seismicquality LIBS paleo_services paleo_algorithms)
-# tst_seismichorizoncluster 已并入 extra-seismic.cmake 的 #980 第四十三批 runner（取窗契约锚 f0e7b10d ±12ms）。
+# tst_seismichorizoncluster 已并入 extra-domain-seismic.cmake 的 #980 第四十三批 runner（取窗契约锚 f0e7b10d ±12ms）。
 add_paleo_test(tst_io_workbook_edges LIBS paleo_io_parse)
 # 方向 95：mini 数据集对拍槽（SpreadsheetML/岩屑 CSV 实文件直读，零 QProcess
 #——不走 fixtures/mkprojectfixture.cpp；#1027 瘦链到 paleo_io_parse）。
@@ -613,7 +613,7 @@ add_paleo_test(tst_layouttemplatelibrary LIBS paleo_workflow) # 方向25：模�
 add_paleo_test(tst_horizonbatchexport LIBS paleo_workflow) # 方向25：按层位组批量出图 + catalog 登记
 # ---- wave/data-foundation ----
 # tst_catalog / tst_catalogroles 已并入 #980 第二批 tst_catalog_store_batch
-#（cmake/extra-catalog-sqlite.cmake），ctest 逻辑名不变。
+#（cmake/extra-domain-data-preview.cmake），ctest 逻辑名不变。
 add_paleo_test(tst_projectparsers LIBS paleo_io_parse)
 target_compile_definitions(tst_projectparsers PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -623,7 +623,8 @@ target_compile_definitions(tst_horizonbinner PRIVATE
 add_paleo_test(tst_segy_lines LIBS paleo_io)
 target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-# tst_seismic_index 已并入 extra-seismic.cmake 的 #980 第四十三批 runner。
+# tst_seismic_index 已并入 extra-domain-seismic.cmake 的 #980 第四十三批 runner。
+# tst_seismic_reads 已并入 #980 批 tst_services_misc_batch（C1-1 rebase 语义合并：不再独立注册）。
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3d PRIVATE
@@ -671,7 +672,7 @@ target_compile_definitions(tst_folderimport PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # ---- 方向 30：工区数据管线与健康管理 ----
 # tst_assetpaging 及其 CMAKE_DL_LIBS 链接已并入上方 #980 第四十九批 runner。
-# tst_cataloghealth（体检召回）已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
+# tst_cataloghealth（体检召回）已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_dataexport LIBS paleo_workflow)
 add_paleo_test(tst_exportpipeline LIBS paleo_domain paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_data paleo_ui_shell paleo_workflow_mapping)
 add_paleo_test(tst_paleomaplibrary LIBS paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_core paleo_services_preview paleo_services_runtime paleo_store paleo_ui_data paleo_ui_mapping paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project)
@@ -835,12 +836,12 @@ set_tests_properties(tst_sanitizer_budget_on PROPERTIES LABELS domain)
 
 # ---- data/catalog-integrity（goal/core-deepening A-R1：装载/保存契约） ----
 # tst_catalog_integrity 已并入 #980 第二批 tst_catalog_store_batch
-#（cmake/extra-catalog-sqlite.cmake），ctest 逻辑名不变。
+#（cmake/extra-domain-data-preview.cmake），ctest 逻辑名不变。
 
 # ---- wave4/runtime-resilience ----
 # 崩溃本地转储（§38 留白按本地优先落地）+ 外链源重定位恢复路径。
 # 新增源与测试集中在此块；并行包合并冲突时保留双方行。
-# tst_crashreport 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
+# tst_crashreport 已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
 # tst_errorhub 已并入上方 #980 第三十七批 tst_services_infra_batch，ctest 逻辑名不变。
 # 方向76 合流：54 系呈现件（notificationmanager/notificationcard/
 # errorhistorymodel/errorhistorydock）及其测试（tst_errorhub_d54 /

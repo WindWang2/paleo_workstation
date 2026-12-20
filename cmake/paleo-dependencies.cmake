@@ -281,7 +281,8 @@ if(PALEO_LOCKED_ORT)
   target_include_directories(paleo_ai_onnx PUBLIC ${CMAKE_SOURCE_DIR}/src)
   target_compile_definitions(paleo_ai_onnx PUBLIC PALEO_HAVE_ORT=1)
   add_library(paleo_ai INTERFACE)
-  add_library(paleo_ai_obj OBJECT src/ai/remotepredictionservice.cpp src/ai/remotepredictrouter.cpp)
+  # remotepredictrouter.cpp 由 extra-domain-ai-agent.cmake 无条件归入 paleo_ai_obj。
+  add_library(paleo_ai_obj OBJECT src/ai/remotepredictionservice.cpp)
   set_target_properties(paleo_ai_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_compile_definitions(paleo_ai_obj PRIVATE PALEO_CORE_SHARED_BUILD=1 PALEO_DOMAIN_SERVICES_EXPORTS=1)
   # 方向 92 / #984：paleo_ai 属功能层，此处先声明对 paleo_store/paleo_ai_onnx 的依赖；

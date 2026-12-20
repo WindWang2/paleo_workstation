@@ -10,6 +10,7 @@
 
 #include "../domain/interpretationevidence.h"
 #include "../domain/singlefactorrequest.h"
+#include "../qgis/mappingimpactops.h"
 
 #include <QFileInfo>
 #include <QHash>
@@ -18,16 +19,6 @@
 #include <cmath>
 #include <functional>
 #include <memory>
-#include <qgsexpression.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterblock.h>
-#include <qgsrasterdataprovider.h>
-#include <qgsrasterlayer.h>
-#include <qgsspatialindex.h>
-#include <qgsvectorlayer.h>
 
 namespace {
 constexpr qint64 kImpactMaxGridCells = 4000000; // 与 composeRaster 上限同口径
@@ -35,63 +26,6 @@ constexpr qint64 kImpactMaxGridCells = 4000000; // 与 composeRaster 上限同�
 void fail(QString *error, const QString &text) {
   if (error)
     *error = text;
-}
-
-// 组件公开边界的 QObject 句柄在本 TU（且只在本 TU）恢复为 QgsMapLayer。
-// aliasing shared_ptr 保留原所有权，不把 QObject 拷贝/切片进计算面。
-std::shared_ptr<QgsMapLayer> mapLayerHandle(const std::shared_ptr<QObject> &hold) {
-  if (!hold)
-    return {};
-  auto *layer = qobject_cast<QgsMapLayer *>(hold.get());
-  if (!layer)
-    return {};
-  return std::shared_ptr<QgsMapLayer>(hold, layer);
-}
-
-// 像元级 diff：同一网格上重放两次，返回变化像元与范围。
-struct GridDiff {
-  bool valid = false;
-  qint64 changedCells = 0, totalCells = 0;
-  QgsRectangle changedExtent;
-  QVector<QgsPointXY> changedCenters; // 有界采样，供图斑归属（下界）
-  int samplingStride = 1;             // >1 时 affected_features 是采样下界
-};
-GridDiff diffGrids(const paleo::attribution::GridReplay &before,
-                   const paleo::attribution::GridReplay &after) {
-  GridDiff diff;
-  // 网格口径必须完全一致（与 compareVersions 同防御）：分辨率相同但范围
-  // 漂移时逐下标比较的是空间错位的像元，结论会伪造——退化为潜在影响。
-  if (!before.valid || !after.valid || before.cols != after.cols ||
-      before.rows != after.rows || before.extent != after.extent)
-    return diff;
-  diff.valid = true;
-  diff.totalCells = qint64(before.cols) * before.rows;
-  const double cw = before.extent.width() / before.cols;
-  const double ch = before.extent.height() / before.rows;
-  const int stride = std::max<int>(1, int(std::sqrt(double(before.cols * before.rows) / 20000.0)));
-  bool firstChangedSeeded = false;
-  for (int y = 0; y < before.rows; ++y) {
-    for (int x = 0; x < before.cols; ++x) {
-      const int i = y * before.cols + x;
-      if (before.codes[i] == after.codes[i])
-        continue;
-      ++diff.changedCells;
-      // 保证至少采样到一个变化像元：子格点采样可能全部落在格点之间，
-      // 否则「有变化像元却无受影响图斑」是误导性结论。
-      const bool sampled = (x % stride == 0 && y % stride == 0) || !firstChangedSeeded;
-      if (sampled) {
-        firstChangedSeeded = true;
-        const QgsPointXY center(before.extent.xMinimum() + (x + .5) * cw,
-                                before.extent.yMaximum() - (y + .5) * ch);
-        diff.changedCenters << center;
-        diff.changedExtent.combineExtentWith(
-            QgsRectangle(center.x() - cw / 2, center.y() - ch / 2,
-                         center.x() + cw / 2, center.y() + ch / 2));
-      }
-    }
-  }
-  diff.samplingStride = stride;
-  return diff;
 }
 
 // 重算计划保护计数：determined 行直接消费 analyzeImpact 已带出的
@@ -141,32 +75,16 @@ QVariantMap recomputeProtection(
       if (childKind != QLatin1String("facies_polygons") &&
           childKind != QLatin1String("edited_facies"))
         continue;
-      const auto hold = mapLayerHandle(
-          opener ? opener(cv) : std::shared_ptr<QObject>());
-      auto *layer = qobject_cast<QgsVectorLayer *>(hold.get());
-      if (!layer)
-        continue;
-      QgsFeatureRequest request;
-      request.setFlags(Qgis::FeatureRequestFlag::NoGeometry);
-      QgsFeature f;
-      auto it = layer->getFeatures(request);
-      while (it.nextFeature(f)) {
-        if (++scanned > 5000) {
-          truncated = true;
-          break;
-        }
-        QVariantMap interpretation;
-        QString parseError;
-        QString status;
-        if (paleo::evidence::decodeInterpretation(
-                f.attribute("paleo_interpretation").toString(),
-                &interpretation, &parseError))
-          status = interpretation.value("status").toString();
-        const int uidField = f.fields().indexOf("paleo_feature_uid");
-        count(status,
-              uidField < 0 ? QString() : f.attribute(uidField).toString(),
-              cv.id, childKind, uidField < 0);
-      }
+      paleo::qgis::scanVectorInterpretationRows(
+          opener ? opener(cv) : std::shared_ptr<QObject>(), 5000, &scanned, &truncated,
+          [&](const paleo::qgis::ImpactFeatureMeta &meta) {
+            QVariantMap interpretation;
+            QString parseError;
+            QString status;
+            if (paleo::evidence::decodeInterpretation(meta.interpretationRaw, &interpretation, &parseError))
+              status = interpretation.value("status").toString();
+            count(status, meta.uid, cv.id, childKind, !meta.hasUidField);
+          });
       if (truncated)
         break;
     }
@@ -197,9 +115,9 @@ bool MappingImpactAnalyzer::computeImpactWith(
   const auto resolveInputs = [&job, &opener](
                                  const QList<ImpactJob::Input> &specs,
                                  QVariantList *unresolved) {
-    QList<paleo::attribution::ResolvedInput> inputs;
+    QList<paleo::qgis::ImpactReplayInputSpec> inputs;
     for (const auto &spec : specs) {
-      paleo::attribution::ResolvedInput input;
+      paleo::qgis::ImpactReplayInputSpec input;
       input.layerId = spec.layerId;
       input.versionId = spec.versionId;
       input.priority = spec.priority;
@@ -221,7 +139,6 @@ bool MappingImpactAnalyzer::computeImpactWith(
         const auto path = DataCatalog::resolvedVersionPath(job.dir, v) +
                           v.extra.value("source_suffix").toString();
         const auto file = path.section('|', 0, 0);
-        // 声明口径的栅格位：文件缺失时也已知（网格重建不依赖能否打开）。
         input.raster =
             v.extra.value("layer_type").toString() ==
                 QLatin1String("raster") ||
@@ -232,9 +149,8 @@ bool MappingImpactAnalyzer::computeImpactWith(
           input.missingReason =
               tr("冻结输入文件缺失（版本 %1）").arg(spec.effectiveId);
         } else {
-          input.hold = mapLayerHandle(opener(v));
-          input.layer = input.hold.get();
-          if (!input.layer) {
+          input.hold = opener(v);
+          if (!input.hold) {
             input.missing = true;
             input.missingReason = tr("冻结输入无法按保存时状态打开（版本 %1）")
                                       .arg(spec.effectiveId);
@@ -279,15 +195,9 @@ bool MappingImpactAnalyzer::computeImpactWith(
       ++done;
       continue;
     }
-    const auto beforeGrid = paleo::attribution::replayGrid(
-        baseInputs, product.facies, product.thresholds, kImpactMaxGridCells,
-        product.grid);
-    // 变更后版本按新输入重建网格（composeRaster 同规则：新定网格栅格或新的
-    // 合并范围）。沿用旧冻结网格会让「范围变了」的重算被错认成同口径 diff。
-    const auto afterGrid = paleo::attribution::replayGrid(
-        subInputs, product.facies, product.thresholds, kImpactMaxGridCells,
-        paleo::attribution::FrozenGrid{});
-    const auto diff = diffGrids(beforeGrid, afterGrid);
+    const auto diff = paleo::qgis::diffImpactReplayGrids(
+        baseInputs, subInputs, product.facies, product.thresholds,
+        kImpactMaxGridCells, product.grid);
     if (!diff.valid) {
       unresolvedOut << QVariantMap{
           {"version_id", product.versionId},
@@ -306,15 +216,9 @@ bool MappingImpactAnalyzer::computeImpactWith(
                       {"affected_features", QVariantList{}}};
     if (diff.changedCells > 0) {
       entry.insert("changed_extent",
-                   QVariantList{diff.changedExtent.xMinimum(),
-                                diff.changedExtent.yMinimum(),
-                                diff.changedExtent.xMaximum(),
-                                diff.changedExtent.yMaximum()});
-      // 变化像元 → 相面图斑归属（有界）。口径 = 下游闭包内全部相面与人工
-      // 编辑成果：解释/复核记录保存在 edited_facies 后代版本（转面子版本的
-      // 下游），只看直接 facies_polygons 子版本会让确认数恒为 0（X7）。
+                   QVariantList{diff.xMin, diff.yMin, diff.xMax, diff.yMax});
       QVariantList affected;
-      constexpr int kMaxAffectedFeatures = 5000; // 每成果行数上界
+      constexpr int kMaxAffectedFeatures = 5000;
       bool affectedTruncated = false;
       for (const auto &cv : product.children) {
         if (cancel && cancel()) {
@@ -323,86 +227,49 @@ bool MappingImpactAnalyzer::computeImpactWith(
         }
         const auto child = cv.id;
         const auto childKind = cv.extra.value("kind").toString();
-        const auto childHold = mapLayerHandle(opener(cv));
-        auto *layer = qobject_cast<QgsVectorLayer *>(childHold.get());
-        if (!layer) {
+        QSet<QString> seen;
+        bool opened = false, wasCancelled = false;
+        paleo::qgis::locateImpactFeaturesAtCenters(
+            opener(cv), diff.changedCenters, cancel,
+            [&](const paleo::qgis::ImpactFeatureMeta &meta) -> bool {
+              const bool identityMissing = meta.uid.isEmpty();
+              const QString identityKey =
+                  identityMissing ? QStringLiteral("row:%1").arg(meta.fid) : meta.uid;
+              if (seen.contains(identityKey))
+                return true;
+              seen.insert(identityKey);
+              QVariantMap interpretation;
+              QString parseError;
+              QString reviewStatus, interpretationId;
+              if (paleo::evidence::decodeInterpretation(
+                      meta.interpretationRaw, &interpretation, &parseError)) {
+                reviewStatus = interpretation.value("status").toString();
+                interpretationId = interpretation.value("id").toString();
+              }
+              affected << QVariantMap{
+                  {"feature_uid", meta.uid},
+                  {"identity_key", identityKey},
+                  {"identity_missing", identityMissing},
+                  {"layer_id", cv.extra.value("layer_id")},
+                  {"product_version", child},
+                  {"kind", childKind},
+                  {"review_status", reviewStatus.isEmpty() ? QStringLiteral("none") : reviewStatus},
+                  {"interpretation_id", interpretationId}};
+              if (affected.size() >= kMaxAffectedFeatures) {
+                affectedTruncated = true;
+                return false;
+              }
+              return true;
+            },
+            &opened, &wasCancelled);
+        if (wasCancelled) {
+          job.error = tr("已取消");
+          return false;
+        }
+        if (!opened) {
           unresolvedOut << QVariantMap{{"version_id", child},
                                        {"reason", tr("相面版本无法打开，图斑归属不可用")}};
           continue;
-        }
-        struct FeatureInfo {
-          QString uid, reviewStatus, interpretationId;
-          QgsGeometry geometry;
-        };
-        QgsSpatialIndex index;
-        QHash<QgsFeatureId, FeatureInfo> infos;
-        {
-          QgsFeature f;
-          auto it = layer->getFeatures();
-          while (it.nextFeature(f)) {
-            if (cancel && cancel()) {
-              job.error = tr("已取消");
-              return false;
-            }
-            if (f.geometry().isEmpty())
-              continue;
-            QgsFeature indexed(f.id());
-            indexed.setGeometry(f.geometry());
-            index.addFeature(indexed);
-            FeatureInfo info;
-            const int field = f.fields().indexOf("paleo_feature_uid");
-            info.uid = field < 0 ? QString() : f.attribute(field).toString();
-            // 建索引时一次性读取解释（本图层每要素一次；N1 纪律）。
-            QVariantMap interpretation;
-            QString parseError;
-            if (paleo::evidence::decodeInterpretation(
-                    f.attribute("paleo_interpretation").toString(),
-                    &interpretation, &parseError)) {
-              info.reviewStatus = interpretation.value("status").toString();
-              info.interpretationId = interpretation.value("id").toString();
-            }
-            info.geometry = f.geometry();
-            infos.insert(f.id(), info);
-          }
-        }
-        QSet<QString> seen;
-        for (const auto &center : diff.changedCenters) {
-          const auto candidates = index.intersects(
-              QgsRectangle(center.x(), center.y(), center.x(), center.y()));
-          for (const auto id : candidates) {
-            const auto info = infos.value(id);
-            // #199：uid 缺失（无 paleo_feature_uid 字段或空值）时静默跳过，
-            // 会让受影响清单与保护计数归零，影响分析据此宣称「无人工解释受
-            // 影响」的假象。用图层内行号构造替代键（seen 按子图层重建，层内
-            // 唯一），并如实标注身份缺失——「无图元身份」是可见事实。
-            // #1108：身份与几何已在建索引时读入 infos。先看 seen，再判定包含，
-            // 同一图斑盖住多个变化中心时不重复读要素。
-            const bool identityMissing = info.uid.isEmpty();
-            const QString identityKey =
-                identityMissing ? QStringLiteral("row:%1").arg(id) : info.uid;
-            if (seen.contains(identityKey))
-              continue;
-            if (!info.geometry.contains(center.x(), center.y()))
-              continue;
-            seen.insert(identityKey);
-            affected << QVariantMap{
-                {"feature_uid", info.uid},
-                {"identity_key", identityKey},
-                {"identity_missing", identityMissing},
-                {"layer_id", cv.extra.value("layer_id")},
-                {"product_version", child},
-                {"kind", childKind},
-                {"review_status", info.reviewStatus.isEmpty()
-                                      ? QStringLiteral("none")
-                                      : info.reviewStatus},
-                {"interpretation_id", info.interpretationId}};
-            if (affected.size() >= kMaxAffectedFeatures) {
-              affectedTruncated = true;
-              break;
-            }
-          }
-          if (affectedTruncated)
-            break;
         }
         if (affectedTruncated)
           break;
@@ -579,84 +446,33 @@ bool MappingImpactAnalyzer::computeVersionCompareWith(
     CompareJob &job, const std::function<bool()> &cancel,
     const std::function<void(double, const QString &)> &progress,
     const VersionLayerOpener &opener) {
-  const auto beforeHold = mapLayerHandle(opener(job.oldVersion));
-  const auto afterHold = mapLayerHandle(opener(job.newVersion));
-  auto *before = qobject_cast<QgsRasterLayer *>(beforeHold.get());
-  auto *after = qobject_cast<QgsRasterLayer *>(afterHold.get());
-  if (!before || !after) {
-    job.error = tr("对比需要两个可读的栅格成果版本");
-    return false;
-  }
-  // 坐标系不同则逐下标比较的像元不在同一空间口径——如实拒绝而不是错位
-  // 对比（与网格口径防御同理；两侧图层同源打开时 CRS 表示一致）。
-  if (before->crs() != after->crs()) {
-    job.error = tr("两版本坐标系不同，无法像元级对比");
-    return false;
-  }
-  if (before->width() != after->width() || before->height() != after->height() ||
-      before->extent() != after->extent()) {
-    job.error = tr("两版本网格口径不同（范围或分辨率不一致），无法像元级对比");
-    return false;
-  }
-  const int cols = before->width(), rows = before->height();
-  if (qint64(cols) * rows > kImpactMaxGridCells) {
-    job.error = tr("网格超出对比上限");
-    return false;
-  }
-  std::unique_ptr<QgsRasterBlock> beforeBlock(
-      before->dataProvider()->block(1, before->extent(), cols, rows));
-  std::unique_ptr<QgsRasterBlock> afterBlock(
-      after->dataProvider()->block(1, after->extent(), cols, rows));
-  if (!beforeBlock || !beforeBlock->isValid() || !afterBlock || !afterBlock->isValid()) {
-    job.error = tr("无法读取成果栅格");
-    return false;
-  }
-  qint64 changed = 0, unchanged = 0, total = 0;
-  QHash<QString, qint64> matrix; // "from>to" → cells
-  const qint64 blockCells =
-      qint64(beforeBlock->width()) * beforeBlock->height();
-  for (qint64 i = 0; i < blockCells; ++i) {
-    if (cancel && ((i & 0xFFFF) == 0) && cancel()) {
+  QVariantMap stats;
+  QString errorKey;
+  if (!paleo::qgis::compareVersionRasterLayers(
+          opener(job.oldVersion), opener(job.newVersion), kImpactMaxGridCells,
+          cancel, progress, &stats, &errorKey)) {
+    if (errorKey == QLatin1String("need_raster"))
+      job.error = tr("对比需要两个可读的栅格成果版本");
+    else if (errorKey == QLatin1String("crs_mismatch"))
+      job.error = tr("两版本坐标系不同，无法像元级对比");
+    else if (errorKey == QLatin1String("grid_mismatch"))
+      job.error = tr("两版本网格口径不同（范围或分辨率不一致），无法像元级对比");
+    else if (errorKey == QLatin1String("grid_too_large"))
+      job.error = tr("网格超出对比上限");
+    else if (errorKey == QLatin1String("cancelled"))
       job.error = tr("已取消");
-      return false;
-    }
-    if ((i & 0x3FFFF) == 0 && progress)
-      progress(blockCells > 0 ? 100.0 * i / blockCells : 0.0,
-               QStringLiteral("scan"));
-    const bool nodataBefore = beforeBlock->isNoData(i);
-    const bool nodataAfter = afterBlock->isNoData(i);
-    if (nodataBefore && nodataAfter)
-      continue;
-    ++total;
-    const int codeBefore =
-        nodataBefore ? -9999 : int(std::round(beforeBlock->value(i)));
-    const int codeAfter = nodataAfter ? -9999 : int(std::round(afterBlock->value(i)));
-    if (codeBefore == codeAfter) {
-      ++unchanged;
-      continue;
-    }
-    ++changed;
-    matrix[QStringLiteral("%1>%2").arg(codeBefore).arg(codeAfter)]++;
+    else
+      job.error = tr("无法读取成果栅格");
+    return false;
   }
-  QVariantList codeMatrix;
-  for (auto it = matrix.cbegin(); it != matrix.cend(); ++it)
-    codeMatrix << QVariantMap{{"transition", it.key()},
-                              {"cells", QVariant::fromValue(it.value())}};
   QVariantMap out{{"method", QStringLiteral("cell_diff")},
                   {"old_version", job.oldVersionId},
-                  {"new_version", job.newVersionId},
-                  {"cells_changed", QVariant::fromValue(changed)},
-                  {"cells_unchanged", QVariant::fromValue(unchanged)},
-                  {"total_cells", QVariant::fromValue(total)},
-                  {"code_matrix", codeMatrix}};
-  // 相面统计：两版本各自相面子版本的图斑数。图斑身份在重算后重新生成，
-  // 不做跨版本一一匹配——空间对应以像元转移矩阵为准。
+                  {"new_version", job.newVersionId}};
+  for (auto it = stats.cbegin(); it != stats.cend(); ++it)
+    out.insert(it.key(), it.value());
   const auto polygonCount = [&opener](const QVector<CatalogVersion> &children) {
-    for (const auto &cv : children) {
-      const auto hold = mapLayerHandle(opener(cv));
-      auto *layer = qobject_cast<QgsVectorLayer *>(hold.get());
-      return layer ? int(layer->featureCount()) : -1;
-    }
+    for (const auto &cv : children)
+      return paleo::qgis::vectorLayerFeatureCountObj(opener(cv));
     return -1;
   };
   out.insert("polygon_counts",
@@ -682,11 +498,11 @@ void MappingWorkbench::wireImpactAnalyzer() {
     return composedAncestorVersion(layerId);
   };
   hooks.ownerLayer = [this](const CatalogVersion &version) -> std::shared_ptr<QObject> {
-    return attributionLayer(version.id);
+    return attributionLayerObj(version.id);
   };
   hooks.openVersionLayer = [](const QString &projectDir,
                               const CatalogVersion &version) -> std::shared_ptr<QObject> {
-    return openVersionLayer(projectDir, version);
+    return openVersionLayerObj(projectDir, version);
   };
   hooks.startCompose = [this](const QString &horizon, const QStringList &layerIds,
                               const QVariantMap &params, QString *error) {

@@ -134,8 +134,6 @@ src/workflow/mapexport.h
 src/workflow/mappingevidencereview.cpp
 src/workflow/mappingworkbench.cpp
 src/workflow/mappingworkbench.h
-src/workflow/mappingworkbench_edit.cpp
-src/workflow/mappingworkbench_impact.cpp
 src/workflow/workflows.h
 src/workflow/workflows_internal.h
 src/algorithms/constraintbarriers.cpp

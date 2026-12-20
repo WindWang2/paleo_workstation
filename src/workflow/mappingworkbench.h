@@ -432,6 +432,7 @@ private:
   // 返回 shared_ptr 保活：LRU 驱逐只丢缓存引用，调用方持有的句柄仍有效
   //（X1：旧裸指针 + QHash 任意驱逐会在一次操作中途悬垂）。
   std::shared_ptr<QgsMapLayer> attributionLayer(const QString &versionId) const;
+  std::shared_ptr<QObject> attributionLayerObj(const QString &versionId) const;
   // 统一冻结输入解析（X16）：substitute 提供 versionId→新版本替换（影响
   // 分析注入变化后的版本）。填充 grid/inputs/unresolved；返回是否全部可解。
   bool resolveFrozenCompose(const QString &composedVersionId,
@@ -521,6 +522,8 @@ private:
   // worker 线程可用）。attributionLayer 与 worker opener 的同口径实现。
   static std::shared_ptr<QgsMapLayer> openVersionLayer(const QString &dir,
                                                        const CatalogVersion &v);
+  static std::shared_ptr<QObject> openVersionLayerObj(const QString &dir,
+                                                      const CatalogVersion &v);
   QVariantMap consistencyImpl(const QString &layerId, QString *error,
                               const QString &counterpartId, bool background);
   void finishPrediction(const RemotePredictionResult &response);

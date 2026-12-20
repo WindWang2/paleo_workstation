@@ -3,6 +3,7 @@
 // domain/faciesconsistency）。
 #include "../domain/faciesconsistency.h"
 #include "../catalog/datacatalog.h"
+#include "../qgis/faciesanalysisops.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprojectservice.h"
 #include "../services/paleotaskservice.h"
@@ -16,15 +17,6 @@
 #include <QUuid>
 #include <algorithm>
 #include <cmath>
-#include <qgscoordinatetransform.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsgeometry.h>
-#include <qgsproject.h>
-#include <qgsrasterdataprovider.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorlayer.h>
-#include <qgsvectorlayerfeatureiterator.h>
 
 namespace {
 void fail(QString *error, const QString &text) {
@@ -117,25 +109,9 @@ QVariantMap MappingWorkbench::consistencyImpl(const QString &layerId,
   }
   const QString wellId = selectedFamily == "well" ? layerId : other;
   const QString seismicId = selectedFamily == "well" ? other : layerId;
-  auto *wells = qobject_cast<QgsVectorLayer *>(m_layers->instantiate(wellId, error));
-  auto *seismic = m_layers->instantiate(seismicId, error);
-  if (!wells || !seismic)
-    return {};
   auto schema = versionForLayer(wellId).extra.value("facies").toList();
   if (schema.isEmpty())
     schema = facies(d.horizon);
-
-  // 井点 → 地震相 CRS 变换（同为工程局部网格时恒等）。
-  QgsCoordinateTransform toSeismic(wells->crs(), seismic->crs(),
-                                   m_project && m_project->project()
-                                       ? m_project->project()->transformContext()
-                                       : QgsProject::instance()->transformContext());
-  auto *rasterLayer = qobject_cast<QgsRasterLayer *>(seismic);
-  auto *polygons = qobject_cast<QgsVectorLayer *>(seismic);
-  if (polygons && polygons->fields().indexOf("facies_code") < 0) {
-    fail(error, tr("地震相矢量缺少 facies_code 相编码字段"));
-    return {};
-  }
   const QVariantMap metadata{
       {"horizon", d.horizon},
       {"well_layer", wellId},
@@ -144,102 +120,15 @@ QVariantMap MappingWorkbench::consistencyImpl(const QString &layerId,
       {"seismic_layer", seismicId},
       {"seismic_title", declaration(seismicId).title},
       {"seismic_version", versionForLayer(seismicId).id}};
-  auto wellSource = std::make_shared<QgsVectorLayerFeatureSource>(wells);
-  auto polygonSource =
-      polygons ? std::make_shared<QgsVectorLayerFeatureSource>(polygons)
-               : nullptr;
-  const QString rasterUri = rasterLayer ? rasterLayer->source() : QString();
-  const auto rasterCrs = seismic->crs();
-  const qint64 total = wells->featureCount();
-  auto compute = [wellSource, polygonSource, rasterUri, rasterCrs, toSeismic,
-                  schema, metadata,
-                  total](const std::function<bool()> &cancel,
-                         const std::function<void(int)> &progress,
-                         QString *error) mutable -> QVariantMap {
-    std::unique_ptr<QgsRasterLayer> raster;
-    if (!rasterUri.isEmpty()) {
-      raster =
-          std::make_unique<QgsRasterLayer>(rasterUri, "consistency", "gdal");
-      if (!raster->isValid()) {
-        fail(error, QObject::tr("无法读取地震相栅格"));
-        return {};
-      }
-      raster->setCrs(rasterCrs);
-    }
-    QVector<paleo::facies::ConsistencySample> samples;
-    QgsFeatureIterator it = wellSource->getFeatures();
-    QgsFeature f;
-    qint64 done = 0;
-    while (it.nextFeature(f)) {
-      if (cancel && cancel()) {
-        fail(error, QObject::tr("已取消"));
-        return {};
-      }
-      if (progress && (++done % 32 == 0 || done == total))
-        progress(total > 0 ? int(95 * done / total) : 0);
-      paleo::facies::ConsistencySample s;
-      s.wellId = f.attribute("id").toString();
-      s.wellName = wellSource->fields().indexOf("name") >= 0
-                       ? f.attribute("name").toString()
-                       : s.wellId;
-      if (s.wellName.isEmpty())
-        s.wellName = s.wellId;
-      bool ok = false;
-      const int code = f.attribute("facies_code").toInt(&ok);
-      if (ok && !f.attribute("facies_code").isNull())
-        s.wellCode = code;
-      if (!f.hasGeometry()) {
-        samples << s;
-        continue;
-      }
-      QgsPointXY pt = f.geometry().centroid().asPoint();
-      s.x = pt.x();
-      s.y = pt.y();
-      try {
-        if (toSeismic.isValid() && !toSeismic.isShortCircuited())
-          pt = toSeismic.transform(pt);
-      } catch (...) {
-        samples << s;
-        continue;
-      }
-      if (raster && raster->dataProvider()) {
-        bool valid = false;
-        const double v = raster->dataProvider()->sample(pt, 1, &valid);
-        if (valid && std::isfinite(v))
-          s.seismicCode = static_cast<int>(std::lround(v));
-      } else if (polygonSource) {
-        QgsFeatureRequest req;
-        req.setFilterRect(QgsRectangle(pt.x(), pt.y(), pt.x(), pt.y()));
-        QgsFeatureIterator pit = polygonSource->getFeatures(req);
-        QgsFeature pf;
-        const QgsGeometry probe = QgsGeometry::fromPointXY(pt);
-        while (pit.nextFeature(pf)) {
-          if (cancel && cancel())
-            return {};
-          if (!pf.hasGeometry() || !pf.geometry().intersects(probe))
-            continue;
-          bool cok = false;
-          const int c = pf.attribute("facies_code").toInt(&cok);
-          if (cok && !pf.attribute("facies_code").isNull()) {
-            s.seismicCode = c;
-            break;
-          }
-        }
-      }
-      samples << s;
-    }
-    if (samples.isEmpty()) {
-      fail(error, tr("测井相结果没有井点"));
-      return {};
-    }
-    const auto report = paleo::facies::computeConsistency(samples, schema);
-    QVariantMap out = report.toVariant(schema);
-    for (auto it = metadata.cbegin(); it != metadata.cend(); ++it)
-      out.insert(it.key(), it.value());
-    out.insert("created_at",
-               QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
-    return out;
-  };
+  auto compute = paleo::qgis::prepareFaciesConsistencyCompute(
+      m_layers, m_project, wellId, seismicId, schema, metadata,
+      [](const QVector<paleo::facies::ConsistencySample> &samples,
+         const QVariantList &s) {
+        return paleo::facies::computeConsistency(samples, s).toVariant(s);
+      },
+      error);
+  if (!compute)
+    return {};
   if (background && m_taskSvc) {
     auto report = std::make_shared<QVariantMap>();
     // C-2（full-audit-20261021）：暂存目录建在目标目录内（同文件系统）——

@@ -930,6 +930,8 @@
         "src/qgis/dataexportwriter.cpp",
         "src/qgis/draftautosave.cpp",
         "src/qgis/evidencemapadapter.cpp",
+        "src/qgis/faciesanalysisops.cpp",
+        "src/qgis/faciesanalysisops.h",
         "src/qgis/facieshierarchyrenderer.cpp",
         "src/qgis/facieslayerops.cpp",
         "src/qgis/facieslayerops.h",

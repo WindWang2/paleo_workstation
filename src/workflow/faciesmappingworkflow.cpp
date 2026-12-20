@@ -14,17 +14,11 @@
 
 #include "../catalog/datacatalog_api.h"
 #include "../metadata/constraintstore.h"
+#include "../qgis/faciesanalysisops.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/wellattributestore.h"
+#include "../qgis/wktlineparts.h"
 #include "../io/atomicwrite.h"
-
-#include <qgscoordinatereferencesystem.h>
-#include <qgsfeature.h>
-#include <qgsfield.h>
-#include <qgsgeometry.h>
-#include <qgspointxy.h>
-#include <qgsvectorfilewriter.h>
-#include <qgsvectorlayer.h>
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -50,8 +44,7 @@ QString joinEvidence( const std::vector<std::string> &items )
   return parts.join( QLatin1Char( ';' ) );
 }
 
-// 草稿相图 GPKG：memory 图层 + QgsVectorFileWriter（writeStructuralSamples
-// 同通道）。字段契约与 QA 报告/属性表对齐。
+// 草稿相图 GPKG：委托 paleo::qgis::writeDraftFaciesGpkg。
 bool writeDraftGpkg( const QString &path, const QString &crsWkt,
                      const std::vector<paleo::faciesmapping::CandidateRegion> &regions,
                      const std::vector<paleo::faciesmapping::RegionSynthesis> &synthesis,
@@ -60,97 +53,38 @@ bool writeDraftGpkg( const QString &path, const QString &crsWkt,
   using paleo::faciesmapping::CandidateRegion;
   using paleo::faciesmapping::RegionSynthesis;
 
-  QgsVectorLayer layer( QStringLiteral( "Polygon" ), QStringLiteral( "facies_draft" ),
-                        QStringLiteral( "memory" ) );
-  if ( !layer.isValid() )
-  {
-    paleo::workflow_detail::setError( error, QObject::tr( "草稿相图内存图层无法创建" ) );
-    return false;
-  }
-  if ( !crsWkt.isEmpty() )
-  {
-    const QgsCoordinateReferenceSystem crs = QgsCoordinateReferenceSystem::fromWkt( crsWkt );
-    if ( crs.isValid() )
-      layer.setCrs( crs );
-  }
-  layer.startEditing();
-  const QList<QPair<QString, QMetaType::Type>> fields = {
-    { QStringLiteral( "region_id" ), QMetaType::Type::QString },
-    { QStringLiteral( "facies_code" ), QMetaType::Type::Int },
-    { QStringLiteral( "confidence" ), QMetaType::Type::Double },
-    { QStringLiteral( "constraint_inherited" ), QMetaType::Type::Int },
-    { QStringLiteral( "area_m2" ), QMetaType::Type::Double },
-    { QStringLiteral( "contour_evidence" ), QMetaType::Type::QString },
-    { QStringLiteral( "constraint_evidence" ), QMetaType::Type::QString },
-    { QStringLiteral( "sources" ), QMetaType::Type::QString },
-    { QStringLiteral( "vote_count" ), QMetaType::Type::Int },
-  };
-  for ( const auto &[name, type] : fields )
-  {
-    if ( !layer.addAttribute( QgsField( name, type ) ) )
-    {
-      paleo::workflow_detail::setError( error, QObject::tr( "草稿相图字段创建失败：%1" ).arg( name ) );
-      return false;
-    }
-  }
-  layer.updateFields();
-
+  QVector<paleo::qgis::DraftFaciesPolygonRow> rows;
+  rows.reserve( static_cast<int>( regions.size() ) );
   for ( std::size_t i = 0; i < regions.size(); ++i )
   {
     const CandidateRegion &region = regions[i];
-    const RegionSynthesis *row =
-        i < synthesis.size() ? &synthesis[i] : nullptr;
-    QgsFeature feature( layer.fields() );
-    QgsPolygonXY polygon;
-    QVector<QgsPointXY> shell;
+    const RegionSynthesis *row = i < synthesis.size() ? &synthesis[i] : nullptr;
+    paleo::qgis::DraftFaciesPolygonRow out;
+    QVector<QPointF> shell;
+    shell.reserve( static_cast<int>( region.geometry.exterior.points.size() ) );
     for ( const paleo::singlefactor::Point2 &point : region.geometry.exterior.points )
-      shell << QgsPointXY( point.x, point.y );
-    polygon << shell;
+      shell << QPointF( point.x, point.y );
+    out.rings << shell;
     for ( const paleo::singlefactor::Ring &hole : region.geometry.holes )
     {
-      QVector<QgsPointXY> ring;
+      QVector<QPointF> ring;
+      ring.reserve( static_cast<int>( hole.points.size() ) );
       for ( const paleo::singlefactor::Point2 &point : hole.points )
-        ring << QgsPointXY( point.x, point.y );
-      polygon << ring;
+        ring << QPointF( point.x, point.y );
+      out.rings << ring;
     }
-    feature.setGeometry( QgsGeometry::fromPolygonXY( polygon ) );
-    feature.setAttribute( QStringLiteral( "region_id" ),
-                          QString::fromStdString( region.regionId ) );
-    feature.setAttribute( QStringLiteral( "facies_code" ),
-                          row ? row->assignedCode : region.faciesCode );
-    feature.setAttribute( QStringLiteral( "confidence" ),
-                          row ? row->confidence : 0.0 );
-    feature.setAttribute( QStringLiteral( "constraint_inherited" ),
-                          row && row->constraintInherited ? 1 : 0 );
-    feature.setAttribute( QStringLiteral( "area_m2" ), region.area );
-    feature.setAttribute( QStringLiteral( "contour_evidence" ),
-                          joinEvidence( region.contourEvidence ) );
-    feature.setAttribute( QStringLiteral( "constraint_evidence" ),
-                          joinEvidence( region.constraintEvidence ) );
-    feature.setAttribute( QStringLiteral( "sources" ),
-                          row ? joinEvidence( row->contributingSources ) : QString() );
-    feature.setAttribute( QStringLiteral( "vote_count" ), row ? row->voteCount : 0 );
-    if ( !layer.addFeature( feature ) )
-    {
-      paleo::workflow_detail::setError( error, QObject::tr( "草稿相图要素写入失败：%1" )
-                                              .arg( QString::fromStdString( region.regionId ) ) );
-      return false;
-    }
+    out.regionId = QString::fromStdString( region.regionId );
+    out.faciesCode = row ? row->assignedCode : region.faciesCode;
+    out.confidence = row ? row->confidence : 0.0;
+    out.constraintInherited = row && row->constraintInherited ? 1 : 0;
+    out.areaM2 = region.area;
+    out.contourEvidence = joinEvidence( region.contourEvidence );
+    out.constraintEvidence = joinEvidence( region.constraintEvidence );
+    out.sources = row ? joinEvidence( row->contributingSources ) : QString();
+    out.voteCount = row ? row->voteCount : 0;
+    rows.append( std::move( out ) );
   }
-  if ( !layer.commitChanges() )
-  {
-    paleo::workflow_detail::setError( error, QObject::tr( "草稿相图内存图层提交失败" ) );
-    return false;
-  }
-
-  QgsVectorFileWriter::SaveVectorOptions options;
-  options.driverName = QStringLiteral( "GPKG" );
-  options.layerName = QStringLiteral( "facies_draft" );
-  options.fileEncoding = QStringLiteral( "UTF-8" );
-  options.actionOnExistingFile = QgsVectorFileWriter::CreateOrOverwriteFile;
-  return QgsVectorFileWriter::writeAsVectorFormatV3(
-             &layer, path, QgsCoordinateTransformContext(), options, error ) ==
-         QgsVectorFileWriter::NoError;
+  return paleo::qgis::writeDraftFaciesGpkg( path, crsWkt, rows, error );
 }
 
 QJsonObject issueToJson( const paleo::faciesmapping::FaciesQaIssue &issue )
@@ -201,26 +135,21 @@ void FaciesMappingWorkflow::setConstraintStore( ConstraintStore *store )
 namespace
 {
 
-// WKT 多边形 → 算法层 Polygon 环（QgsGeometry 承担解析；无效 WKT → false）。
+// WKT 多边形 → 算法层 Polygon 环（委托 qgis/faciesanalysisops；无效 WKT → false）。
 bool wktToPolygons( const QString &wkt, std::vector<paleo::singlefactor::Polygon> *out )
 {
-  const QgsGeometry geometry = QgsGeometry::fromWkt( wkt );
-  if ( geometry.isNull() || geometry.type() != Qgis::GeometryType::Polygon )
-    return false;
-  const QVector<QgsPolygonXY> parts = geometry.isMultipart()
-                                        ? geometry.asMultiPolygon()
-                                        : QVector<QgsPolygonXY>{ geometry.asPolygon() };
-  for ( const QgsPolygonXY &part : parts )
+  const auto parts = paleo::qgis::parsePolygonWktWithHoles( wkt );
+  for ( const auto &rings : parts )
   {
-    if ( part.isEmpty() || part.first().size() < 3 )
+    if ( rings.isEmpty() || rings.first().size() < 3 )
       continue;
     paleo::singlefactor::Polygon polygon;
-    for ( const QgsPointXY &point : part.first() )
+    for ( const QPointF &point : rings.first() )
       polygon.exterior.points.push_back( { point.x(), point.y() } );
-    for ( int ring = 1; ring < part.size(); ++ring )
+    for ( int ring = 1; ring < rings.size(); ++ring )
     {
       paleo::singlefactor::Ring hole;
-      for ( const QgsPointXY &point : part.at( ring ) )
+      for ( const QPointF &point : rings.at( ring ) )
         hole.points.push_back( { point.x(), point.y() } );
       polygon.holes.push_back( std::move( hole ) );
     }
@@ -231,13 +160,10 @@ bool wktToPolygons( const QString &wkt, std::vector<paleo::singlefactor::Polygon
 
 bool wktToPoints( const QString &wkt, std::vector<paleo::singlefactor::Point2> *out )
 {
-  const QgsGeometry geometry = QgsGeometry::fromWkt( wkt );
-  if ( geometry.isNull() || geometry.type() != Qgis::GeometryType::Line )
+  const auto parts = paleo::qgis::parseLineWktParts( wkt );
+  if ( parts.isEmpty() || parts.first().size() < 2 )
     return false;
-  const QgsPolylineXY line = geometry.asPolyline();
-  if ( line.size() < 2 )
-    return false;
-  for ( const QgsPointXY &point : line )
+  for ( const QPointF &point : parts.first() )
     out->push_back( { point.x(), point.y() } );
   return true;
 }

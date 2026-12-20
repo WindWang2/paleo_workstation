@@ -353,9 +353,6 @@ target_sources(paleo_ui_shell_obj PRIVATE
 # 「并行开发挂点」段；禁止直接改根 CMakeLists 的模块源列表）。
 
 # T10 ingestplan 幂等压力（重复执行/中断续跑/部分失败）+ 快照等价性
-add_paleo_test(tst_ingestplan LIBS paleo_qgis)
-target_compile_definitions(tst_ingestplan PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
 target_sources(paleo_io_obj PRIVATE src/io/originalpackage.cpp src/io/checkshotexchange.cpp)
 # #1027 批3：层位格点交换 CSV 是纯格式字节读写（SHA 校验自包含），编入 paleo_io_parse。
@@ -480,7 +477,4 @@ add_paleo_test(tst_p1_import_integrity LIBS paleo_workflow ZLIB::ZLIB)
 # ==== merged from cmake/extra-a-async-previews.cmake ====
 # A｜异步预览与交会数据读取（#961/#974）：闭环测试（预算适配器随
 # seismictaskservice.cpp 编进 paleo_services，无单独源文件）。
-add_paleo_test(tst_a_async_previews LIBS paleo_services paleo_qgis)
-target_compile_definitions(tst_a_async_previews PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 

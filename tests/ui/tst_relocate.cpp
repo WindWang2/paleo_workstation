@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -412,17 +413,7 @@ void TestRelocate::relocatedDocumentPreviewAnchorsLatestRaw()
            "重定位后 document 预览应回到 QtPdf 正文");
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestRelocate tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestRelocate )
+
 
 #include "tst_relocate.moc"

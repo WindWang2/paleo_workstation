@@ -831,7 +831,7 @@ bool PaleoMainWindow::commitPendingLayer(const QString &nativeId, QString *error
 // clear() 静默丢失（标题栏 [*] 曾是唯一线索）。收口成三选一：保存
 //（writeProject 原子落盘）/ 放弃（照常关闭或切换）/ 取消（原地不动）。
 // 返回 false = 取消。offscreen 且无 seam 时直接放行（无头自动化旧行为）。
-bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard, QList<QPointer<QgsVectorLayer>> *layerDiscard)
+bool PaleoMainWindow::maybeSaveProjectChain(bool *wellSectionDiscard, QStringList *layerDiscard)
 {
   if (!resolveClusterDrafts()) return false;
   if (!resolveFaciesDrafts()) return false;

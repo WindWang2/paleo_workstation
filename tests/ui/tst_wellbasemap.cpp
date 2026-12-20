@@ -1,12 +1,13 @@
 // #14：所有井位可视化页面都能加载 GIS 底图。
 // 全部用本地夹具（GDAL 现造 GeoTIFF、file:// XYZ 瓦片目录、内存矢量层），
 // 不访问任何外部瓦片服务。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QComboBox>
 #include <QImage>
 #include <QTemporaryDir>
 
-#include "helpers/previewfixture.h"
+#include "../helpers/previewfixture.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/qgis/basemaplayer.h"
 #include "../src/qgis/onlinebasemap.h"
@@ -294,16 +295,7 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr"))) {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestWellBasemap tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestWellBasemap )
+
 
 #include "tst_wellbasemap.moc"

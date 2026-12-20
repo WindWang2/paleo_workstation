@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include "domain/wellrecords.h"
 #include <QtTest>
 #include <QDir>
@@ -378,16 +379,7 @@ class TestProjectData : public QObject
     }
 };
 
-int main( int argc, char *argv[] )
-{
-    if ( qgetenv( "QT_QPA_PLATFORM" ).isEmpty() )
-        qputenv( "QT_QPA_PLATFORM", "offscreen" );
-    if ( !QgisRuntime::initialize( QStringLiteral( "/usr" ) ) )
-        qFatal( "QgisRuntime::initialize failed" );
-    TestProjectData tc;
-    const int rc = QTest::qExec( &tc, argc, argv );
-    QgisRuntime::shutdown();
-    return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestProjectData )
+
 
 #include "tst_projectdata.moc"

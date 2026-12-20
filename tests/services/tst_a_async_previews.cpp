@@ -6,6 +6,7 @@
 // · A-W5 SgyDataCache 预算适配（实占/容量/pin/目标收缩后复原、注销）；
 // · A-W6 quiesce 拒绝新请求并给真实原因。
 // 确定性纪律：并发场景用单 worker + 信号量阻塞任务排队，不靠 sleep 偶遇。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QSignalSpy>
@@ -23,7 +24,7 @@
 #include "../src/services/sectiondoc.h"
 #include "../src/services/seismictaskservice.h"
 #include "../src/services/welllogset.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include <QDir>
 #include <QFile>
@@ -429,17 +430,7 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestAAsyncPreviews tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestAAsyncPreviews )
+
 
 #include "tst_a_async_previews.moc"

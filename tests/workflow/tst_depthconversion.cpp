@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QJsonDocument>
 #include <QSignalSpy>
@@ -446,19 +447,8 @@ void TestDepthConversion::latestModelPathUsesCommitOrderAcrossAssets()
 }
 
 
-int main(int argc, char *argv[])
-{
-  // Offscreen QGIS bootstrap through the runtime that owns init order.
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestDepthConversion tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestDepthConversion )
+
 
 #include "tst_depthconversion.moc"
 

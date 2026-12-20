@@ -1,10 +1,11 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QDir>
 #include <QFile>
 
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 #include "../src/catalog/datacatalog.h"
 #include "../src/io/dataimportservice.h"
@@ -256,14 +257,7 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-    qFatal("QgisRuntime::initialize failed");
-  TestPerfBudget tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestPerfBudget )
+
 
 #include "tst_perfbudget.moc"

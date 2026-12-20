@@ -623,9 +623,6 @@ add_paleo_test(tst_deviatedseismic LIBS paleo_ui_seismic paleo_workflow)
 target_sources(paleo_algorithms_obj PRIVATE src/algorithms/velocitymodel.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 
-add_paleo_test(tst_depthconversion LIBS paleo_workflow)
-target_compile_definitions(tst_depthconversion PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_timedepthperf LIBS paleo_workflow)
 
 # ==== merged from cmake/extra-well-logset.cmake ====

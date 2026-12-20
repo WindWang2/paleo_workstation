@@ -495,7 +495,6 @@ add_paleo_test(tst_startupdatabases LIBS paleo_app paleo_qgis_map paleo_store pa
 add_paleo_test(tst_perf LIBS paleo_qgis paleo_services paleo_algorithms Qt6::Concurrent)
 set_tests_properties(tst_perf PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_locator LIBS paleo_ui_shell)
-add_paleo_test(tst_layoutshell LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_maptools LIBS paleo_ui_edittools)
 add_paleo_test(tst_decorations LIBS paleo_ui_common paleo_ui_edittools paleo_ui_theme)
 add_paleo_test(tst_manifestproj LIBS paleo_qgis)
@@ -586,15 +585,8 @@ add_paleo_test(tst_shapetools LIBS paleo_ui_edittools)
 add_paleo_test(tst_edittools LIBS paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_common paleo_ui_edittools paleo_ui_theme)
 add_paleo_test(tst_attributetablehost LIBS paleo_qgis paleo_qgis_attribute_table) # FD-004/R2-SF-04：ask seam 契约（独立文件避开 PR #521 冲突面）
 add_paleo_test(tst_faciespartition LIBS paleo_qgis)
-add_paleo_test(tst_layoutpalette LIBS paleo_qgis_map paleo_ui_layout)
-add_paleo_test(tst_layoutitempanel LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_layoutexport LIBS paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_ui_layout paleo_ui_theme)
-add_paleo_test(tst_layoutundo LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_layoutdesigner_full LIBS paleo_qgis_map paleo_ui_layout)
-add_paleo_test(tst_standardelements LIBS paleo_qgis) # 方向25：标准图件元素工厂 + 三类内容模板骨架
-add_paleo_test(tst_layoutpersistence LIBS paleo_qgis) # 方向25：布局随工程 QGZ round-trip
-add_paleo_test(tst_layouttemplatelibrary LIBS paleo_workflow) # 方向25：模板库（qpt→catalog 版本 + 库表）
-add_paleo_test(tst_horizonbatchexport LIBS paleo_workflow) # 方向25：按层位组批量出图 + catalog 登记
 # ---- wave/data-foundation ----
 # tst_catalog / tst_catalogroles 已并入 #980 第二批 tst_catalog_store_batch
 #（cmake/extra-domain-data-preview.cmake），ctest 逻辑名不变。
@@ -623,16 +615,9 @@ target_compile_definitions(tst_import PRIVATE
 add_paleo_test(tst_previewmap_assets LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme)
 target_compile_definitions(tst_previewmap_assets PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_wellbasemap LIBS paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_preview)  # #14 井位类页面 GIS 底图（本地夹具，不联网）
 add_paleo_test(tst_onlinebasemap LIBS paleo_qgis) # 在线预设/URI/主图叠加/工程持久化（不联网）
 add_paleo_test(tst_basemap_rendering LIBS paleo_qgis_map paleo_services_runtime paleo_ui_preview) # 可见预览/底图互斥与实际出图（不联网）
-target_compile_definitions(tst_wellbasemap PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_previewmap_perf LIBS paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_preview)
-target_compile_definitions(tst_previewmap_perf PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # 墙钟预算断言（D6.7）——共享机负载下抖动关回串行基线（tst_correlation_full 先例）。
-set_tests_properties(tst_previewmap_perf PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_datapreview LIBS paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme paleo_ui_wellcomposite)
 target_compile_definitions(tst_datapreview PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -655,12 +640,8 @@ target_compile_definitions(tst_folderimport PRIVATE
 # tst_cataloghealth（体检召回）已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_dataexport LIBS paleo_workflow)
 add_paleo_test(tst_exportpipeline LIBS paleo_domain paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_data paleo_ui_shell paleo_workflow_mapping)
-add_paleo_test(tst_previewdoc LIBS paleo_services paleo_qgis)
-target_compile_definitions(tst_previewdoc PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_wellcomposite LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_store paleo_ui_preview paleo_ui_theme paleo_ui_wellcomposite)
 add_paleo_test(tst_curvescale LIBS paleo_ui_common)           # PW-020/021：共享曲线刻度
-add_paleo_test(tst_smoke_realdata LIBS paleo_workflow) # real-data smoke; skips unless PALEO_REAL_PROJECT_AREA is set
 add_paleo_test(tst_webviewpanel LIBS paleo_ui_common paleo_ui_shell paleo_ui_theme)   # offscreen: engine unavailable → fallback, host survives
 # ---- wave3/ux-consistency ----
 # (fonts qrc + theme singleton live in paleo_core below; UI-domain tests here)
@@ -690,8 +671,6 @@ if(PALEO_HAVE_ORT)
 endif()
 
 # ---- wave/mapping-pipeline (阶段C+E 编图链路) ----
-add_paleo_test(tst_projectdata LIBS paleo_services paleo_qgis)
-add_paleo_test(tst_mapping LIBS paleo_workflow)
 
 # ---- wave2 async-ux (D1/D2 异步任务框架 + 任务页进度条) ----
 # tst_taskservice 已并入上方 #980 第四十八批 runner。
@@ -783,12 +762,8 @@ set_tests_properties(tst_mkprojectfixture PROPERTIES LABELS services RUN_SERIAL 
 add_dependencies(tst_mkprojectfixture paleo_mkproject)
 add_paleo_test(tst_algorithm_harness LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets)  # AlgorithmTestBase harness + ≥3 算法用例
 add_paleo_test(tst_algorithm_rasterout_crs LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets)  # QgsApplication 需 QtWidgets（同 tst_algorithm_harness）；BIZ-11（方向58）：无 CRS 输入经共享写口带规范 CRS
-add_paleo_test(tst_perfbudget LIBS paleo_services paleo_qgis)
 # 墙钟预算门禁在 CI 并行负载下必抖（实测 525ms>500ms，预热救不了 CPU
 # 争抢）——计时测试串行跑，对齐 tst_correlation_full 先例。
-set_tests_properties(tst_perfbudget PROPERTIES RUN_SERIAL TRUE)     # 非 UI 性能预算：工程打开/folder 枚举/save 200 版本
-target_compile_definitions(tst_perfbudget PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # 方向70：预算降档系数单测（tests/perfbudget_relax.h 契约——tst_correlation_full/
 # tst_perfbudget 的墙钟预算经 relaxedBudgetMs 放宽）。默认二进制系数=1；下面
 # 同源第二二进制强制 PALEO_SANITIZER_BUILD=1（系数=3）——on/off 两档预算差在
@@ -831,7 +806,6 @@ set_tests_properties(tst_sanitizer_budget_on PROPERTIES LABELS domain)
 # docs/ledger-archive/goal-loop-hub-merge.md。
 add_paleo_test(tst_errorhub_storm LIBS paleo_services) # 方向54/M5 起源，方向76 重定向至全局 hub：风暴压力（环形上限/多线程风暴）
 set_tests_properties(tst_errorhub_storm PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
-add_paleo_test(tst_relocate LIBS paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_preview)
 
 # ---- goal/perf-systematize 簇2：UI 线程阻塞动态验证 ----
 # F1 well_log 两段式 / F2 综合柱状图 XML 两段式 / F3 GeoJSON 流式统计：
@@ -839,8 +813,6 @@ add_paleo_test(tst_relocate LIBS paleo_io paleo_qgis_map paleo_services_preview 
 # 计时面挂串行（对齐 tst_perfbudget/tst_correlation_full 先例）。
 add_paleo_test(tst_ui_blocking LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_data paleo_ui_preview paleo_ui_wellcomposite paleo_workflow_dataops)
 set_tests_properties(tst_ui_blocking PROPERTIES RUN_SERIAL TRUE)
-target_compile_definitions(tst_relocate PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
 # ---- wave4/area-parametrization ----
 # AreaRules：工程级参数 seam——层序界面名单 / 分类器目录规则 / SEG-Y 道号索引
@@ -850,9 +822,6 @@ target_compile_definitions(tst_relocate PRIVATE
 # ---- data/staleness (p5b：staleness 链路接线 + 发布门 advisory) ----
 # 预览侧 sha 失配产标（markDownstreamStale）、发布门 stale 计数 advisory、
 # 数据页「过时」徽标。catalog 内部语义在 tst_entityview；此处测两端接线。
-add_paleo_test(tst_staleness LIBS paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_preview paleo_workflow_mapping)
-target_compile_definitions(tst_staleness PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
 # ---- wave/layer-platform (图层平台：三编图页共用底座) ----
 # 图层树面板 + 属性对话框 + 页面档案服务（QgsMapThemeCollection 封装）+
@@ -1230,3 +1199,85 @@ add_paleo_test_batch(tst_mapmisc_grp_batch
     tests/ui/tst_rehydrate.cpp
     tests/ui/tst_singlefactor_constraintcrs.cpp
 )
+
+# #980 qgis /usr 前缀族第二波：qputenv/offscreen 冗余件与 PROJECT_FIXTURE_DIR 共享定义件
+# （PALEO_QTEST_QGISPREFIX_MAIN 承载），ctest 逻辑名/逐项进程/沙箱/label 不变；
+# PROJECT_FIXTURE_DIR 在原独立 target 上即同值，批次级一次定义语义不变。
+add_paleo_test_batch(tst_layout_grp_batch
+  MODULE ui
+  LIBS paleo_qgis_map paleo_ui_layout
+  TESTS
+    tst_layoutshell
+    tst_layoutpalette
+    tst_layoutitempanel
+    tst_layoutundo
+  SOURCES
+    tests/ui/tst_layoutshell.cpp
+    tests/ui/tst_layoutpalette.cpp
+    tests/ui/tst_layoutitempanel.cpp
+    tests/ui/tst_layoutundo.cpp
+)
+
+add_paleo_test_batch(tst_wfcore_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_depthconversion
+    tst_horizonbatchexport
+    tst_layouttemplatelibrary
+    tst_mapping
+    tst_smoke_realdata
+  SOURCES
+    tests/workflow/tst_depthconversion.cpp
+    tests/workflow/tst_horizonbatchexport.cpp
+    tests/workflow/tst_layouttemplatelibrary.cpp
+    tests/workflow/tst_mapping.cpp
+    tests/workflow/tst_smoke_realdata.cpp
+)
+target_compile_definitions(tst_wfcore_grp_batch PRIVATE
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+
+add_paleo_test_batch(tst_svcqgis_grp_batch
+  MODULE services
+  LIBS paleo_services paleo_qgis
+  TESTS
+    tst_a_async_previews
+    tst_perfbudget
+    tst_previewdoc
+    tst_projectdata
+    tst_ingestplan
+    tst_standardelements
+    tst_layoutpersistence
+  SOURCES
+    tests/services/tst_a_async_previews.cpp
+    tests/services/tst_perfbudget.cpp
+    tests/services/tst_previewdoc.cpp
+    tests/services/tst_projectdata.cpp
+    tests/qgis/tst_ingestplan.cpp
+    tests/qgis/tst_standardelements.cpp
+    tests/qgis/tst_layoutpersistence.cpp
+)
+target_compile_definitions(tst_svcqgis_grp_batch PRIVATE
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+# 墙钟预算门禁在 CI 并行负载下必抖——计时测试串行跑，对齐 tst_correlation_full 先例。
+set_tests_properties(tst_perfbudget PROPERTIES RUN_SERIAL TRUE)     # 非 UI 性能预算：工程打开/folder 枚举/save 200 版本
+
+add_paleo_test_batch(tst_pvpreview_grp_batch
+  MODULE ui
+  LIBS paleo_io paleo_qgis_map paleo_services_preview paleo_store paleo_ui_preview paleo_workflow_mapping
+  TESTS
+    tst_previewmap_perf
+    tst_relocate
+    tst_wellbasemap
+    tst_staleness
+  SOURCES
+    tests/ui/tst_previewmap_perf.cpp
+    tests/ui/tst_relocate.cpp
+    tests/ui/tst_wellbasemap.cpp
+    tests/ui/tst_staleness.cpp
+)
+target_compile_definitions(tst_pvpreview_grp_batch PRIVATE
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+# 墙钟预算断言（D6.7）——共享机负载下抖动关回串行基线（tst_correlation_full 先例）；
+# 逻辑名经批次注册后属性照常落在逐项进程上。
+set_tests_properties(tst_previewmap_perf PROPERTIES RUN_SERIAL TRUE)

@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "ai/chat/capabilityinspectiontool.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/toolselectiontools.h"
@@ -296,5 +297,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestM3ToolSelectionPlanner)
+PALEO_QTEST_GUILESS_MAIN( TestM3ToolSelectionPlanner )
 #include "tst_m3_tool_selection_planner.moc"

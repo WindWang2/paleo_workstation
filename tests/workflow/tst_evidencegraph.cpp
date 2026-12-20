@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QFile>
@@ -321,5 +322,5 @@ private slots:
     QVERIFY(kinds.isEmpty());
   }
 };
-QTEST_GUILESS_MAIN(TestEvidenceGraph)
+PALEO_QTEST_GUILESS_MAIN( TestEvidenceGraph )
 #include "tst_evidencegraph.moc"

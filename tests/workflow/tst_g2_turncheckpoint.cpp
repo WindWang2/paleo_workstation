@@ -3,7 +3,8 @@
 // 欠账薄门与切换/删除保护（W3）、取消单次结算（W4）、本轮冻结（W1）、受控
 // Pi 工具调用与会话保存（W8）。真实可发布工具的恢复重试链在
 // tst_pigeneratedoperations（受控 Python 环境存在时执行）。
-#include "fixtures/chatsessionstoragebreaker.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/chatsessionstoragebreaker.h"
 #include "workflow/aichatcontroller.h"
 #include "workflow/capabilityhost.h"
 #include "catalog/datacatalog.h"
@@ -546,5 +547,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestG2TurnCheckpoint)
+PALEO_QTEST_GUILESS_MAIN( TestG2TurnCheckpoint )
 #include "tst_g2_turncheckpoint.moc"

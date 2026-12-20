@@ -2,6 +2,7 @@
 // tst_vdbuploadwiring — 上传页、传输记录页 ⇄ 编排接线的离线契约（PR-D Task 4c）。
 // 传输通道的作业攥在测试手里，想什么时候应答就什么时候应答，所以在途的那一段看得见：忙碌、记录页上的
 // “取消”、清单位置上的阶段都对着它断言。交互通道（读目录）照基类同步跑。
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QLabel>
@@ -24,7 +25,7 @@
 #include "../src/ui/vdb/vdbtransferspage.h"
 #include "../src/ui/vdb/vdbuploadeditdialog.h"
 #include "../src/ui/vdb/vdbuploadpage.h"
-#include "vdbexchangeworkflow_testfixture.h"
+#include "../vdbexchangeworkflow_testfixture.h"
 
 #include <memory>
 
@@ -791,5 +792,5 @@ void TestVdbUploadWiring::emptyStateIsNotClippedAfterNarrowing() {
   QVERIFY2(empty->height() >= empty->heightForWidth(empty->width()), "空清单的说明被裁");
 }
 
-QTEST_MAIN(TestVdbUploadWiring)
+PALEO_QTEST_MAIN( TestVdbUploadWiring )
 #include "tst_vdbuploadwiring.moc"

@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSet>
@@ -285,5 +286,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestM5Seismic3DContract)
+PALEO_QTEST_MAIN( TestM5Seismic3DContract )
 #include "tst_m5_seismic3d_contract.moc"

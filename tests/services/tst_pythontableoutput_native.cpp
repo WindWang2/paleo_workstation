@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "fixtures/pythonnumerictablenativefixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/pythonnumerictablenativefixture.h"
 #include "services/pythontableoutputspec.h"
 #include "workflow/pythontableoutputoperation.h"
 #include <QFileInfo>
@@ -154,5 +155,5 @@ private slots:
     const auto altered=f.page(saved.operationId,1,"TABLE");QVERIFY(!altered.value("ok").toBool());QVERIFY(altered.value("data").toString().isEmpty());QVERIFY(f.derived().isEmpty());
   }
 };
-QTEST_GUILESS_MAIN(TestPythonTableOutputNative)
+PALEO_QTEST_GUILESS_MAIN( TestPythonTableOutputNative )
 #include "tst_pythontableoutput_native.moc"

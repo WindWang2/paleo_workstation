@@ -9,6 +9,7 @@
 // 缺位、同步工具透传、select_slice 的单在途/取消/顶替/同步拒绝、预算常量。
 // 视图侧行为在 tst_l2_seismic_display_native / _lifecycle / _pi 覆盖；这里用
 // 记录调用的 Fake Access 证明「拒绝发生在任何视图动作之前」。
+#include "../support/paleo_qtest_batch.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QPointer>
@@ -18,7 +19,7 @@
 
 #include "ai/chat/domaintools.h"
 #include "ai/chat/seismicdisplaytools.h"
-#include "l2_seismic_display_fixture.h"
+#include "../l2_seismic_display_fixture.h"
 
 namespace sd = paleo::agent::seismicdisplay;
 using l2_fixture::Outcome;
@@ -725,5 +726,5 @@ void TestL2SeismicDisplayContract::budgetConstantsMatchTaskBook()
     QCOMPARE(sd::kMaxVerticalExaggeration, 20.0);
 }
 
-QTEST_GUILESS_MAIN(TestL2SeismicDisplayContract)
+PALEO_QTEST_GUILESS_MAIN( TestL2SeismicDisplayContract )
 #include "tst_l2_seismic_display_contract.moc"

@@ -5,6 +5,7 @@
 // oracle：真正送出的 role=tool content 是 final envelope；每页 ≤ 本次调用有效
 // 配额且 data/nextCursor 可同时抵达；逐页重组 == 原不可变值的可观测投影；
 // 读页不重新执行原查询（catalog 读取计数不变），也不签发新引用。
+#include "../support/paleo_qtest_batch.h"
 #include "workflow/aichatcontroller.h"
 #include "workflow/aichattoolrunner.h"
 #include "workflow/chatresultstore.h"
@@ -773,5 +774,5 @@ void TestH7ResultWire::multiCallFrameKeepsIndependentQuotas() {
   QVERIFY(quotas.at(0) != quotas.at(1));
 }
 
-QTEST_GUILESS_MAIN(TestH7ResultWire)
+PALEO_QTEST_GUILESS_MAIN( TestH7ResultWire )
 #include "tst_h7_resultwire.moc"

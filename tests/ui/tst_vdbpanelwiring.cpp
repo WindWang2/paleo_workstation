@@ -1,6 +1,7 @@
 // 层：测试壳
 // tst_vdbpanelwiring — VDB 面板 ⇄ 编排接线的离线契约（PR-C Task 5b）。
 // 假编排沿用 vdbexchangeworkflow_testfixture.h 的落点：交互通道的作业攥在测试手里，想什么时候应答就什么时候应答。
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QLabel>
@@ -21,7 +22,7 @@
 #include "../src/ui/vdb/vdbpanelwiring.h"
 #include "../src/ui/vdb/vdbpreviewdialog.h"
 #include "../src/ui/vdb/vdbwidgets.h"
-#include "vdbexchangeworkflow_testfixture.h"
+#include "../vdbexchangeworkflow_testfixture.h"
 
 #include <memory>
 
@@ -737,6 +738,6 @@ void TestVdbPanelWiring::previewAndProgressAreWiredThroughPanel() {
   QCOMPARE(bar->maximum(), 4);
 }
 
-QTEST_MAIN(TestVdbPanelWiring)
+PALEO_QTEST_MAIN( TestVdbPanelWiring )
 #include "tst_vdbpanelwiring.moc"
 

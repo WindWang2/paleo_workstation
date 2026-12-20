@@ -1,4 +1,5 @@
 // 层：测试壳（真机数据门控）
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include "catalog/datacatalog.h"
@@ -68,5 +69,5 @@ void tst_deviation_realarea::realAreaAllWellsFallBackToVertical()
           << "wells vertical (no trajectory links)";
 }
 
-QTEST_MAIN(tst_deviation_realarea)
+PALEO_QTEST_MAIN( tst_deviation_realarea )
 #include "tst_deviation_realarea.moc"

@@ -593,7 +593,6 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/laswriter.cpp)
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
 # tst_petrophys（公式/对齐/QC 核）与 tst_curveexpr（表达式引擎）已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
-add_paleo_test(tst_petrophysbatch LIBS paleo_workflow) # 批处理编排（进度/取消/catalog/写队列）
 # tst_petrophysregistration 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_petrophyspanel LIBS paleo_ui_stratigraphy)      # 参数面板（意图信号/回填门控，offscreen）
 add_paleo_test(tst_petrophysperf LIBS paleo_workflow) # 20 井批跑实测档案（BASELINE 行，比率门）
@@ -704,7 +703,6 @@ target_sources(paleo_domain_obj PRIVATE src/domain/deviationsurvey.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 
 # tst_welllogset_tvd 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
-add_paleo_test(tst_deviation_realarea LIBS paleo_workflow) # 真工区回退面（PALEO_REAL_PROJECT_AREA 门控，未设跳过）
 
 # ==== merged from cmake/extra-wellcomposite.cmake ====
 # P2：wellcomposite UI 源已迁 cmake/extra-ui-wellcomposite.cmake；本文件仅保留测试挂载。
@@ -837,7 +835,6 @@ target_sources(paleo_app_obj PRIVATE
 
 # 合同层（纯值 + Fake Access + 真实目录：工具表/schema/严格校验/精确分派/受信目标
 # 解析/打开的截止与回调代次；不碰任何 QWidget）。
-add_paleo_test(tst_k2_well_display_contract LIBS paleo_workflow paleo_ai paleo_store)
 # 面板临时覆盖层：真实 WellCompositePanel/Canvas（offscreen）——应用/回读、持久
 # 基底投影（会话道配置/道宽集/sidecar/析构保存）、用户按值接管、清除、只读 sidecar。
 # 受管 LAS 文件预览路径端到端：真实 DataPreviewTabs + 主干导入的 A1.Las + 生产适配器
@@ -876,7 +873,6 @@ target_sources(paleo_ai_obj PRIVATE
 target_sources(paleo_app_obj PRIVATE
   src/app/agentwellsectiondisplaywiring.cpp)
 
-add_paleo_test(tst_m2_wellsection_display_contract LIBS paleo_workflow paleo_ai paleo_store)
 add_paleo_test(tst_m2_wellsection_display_native LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_services_toolresults paleo_ui_wellsection paleo_workflow_capability paleo_workflow_results)
 add_paleo_test(tst_m2_wellsection_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_store paleo_ui_common paleo_ui_wellsection paleo_workflow_capability)
 set_property(SOURCE tests/ai/tst_m2_wellsection_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS

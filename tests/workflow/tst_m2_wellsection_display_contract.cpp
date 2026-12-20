@@ -1,6 +1,7 @@
 // 层：测试壳
 // tst_m2_wellsection_display_contract — M2 合同层、Schema、严格校验、精确路由、
 // 编排器与宿主效果门（Read vs Read|Presentation）无 QWidget 验收。
+#include "../support/paleo_qtest_batch.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/wellsectiondisplaytools.h"
 #include "catalog/datacatalog.h"
@@ -390,5 +391,5 @@ void TestM2WellSectionDisplayContract::liveHostEffectGatesAndProviderLifecycle()
            QStringLiteral("wellsection_display_provider_unavailable"));
 }
 
-QTEST_GUILESS_MAIN(TestM2WellSectionDisplayContract)
+PALEO_QTEST_GUILESS_MAIN( TestM2WellSectionDisplayContract )
 #include "tst_m2_wellsection_display_contract.moc"

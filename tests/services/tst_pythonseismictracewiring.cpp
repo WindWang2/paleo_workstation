@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "fixtures/pythonseismictracehostfixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/pythonseismictracehostfixture.h"
 #include "workflow/pythonseismictraceoperation_internal.h"
 #include <QtTest>
 using namespace paleo;
@@ -73,5 +74,5 @@ private slots:
     QCOMPARE(managed.validateFrozen(old),QString("invalid_python_environment_plan"));
   }
 };
-QTEST_GUILESS_MAIN(TestPythonSeismicTraceWiring)
+PALEO_QTEST_GUILESS_MAIN( TestPythonSeismicTraceWiring )
 #include "tst_pythonseismictracewiring.moc"

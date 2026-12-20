@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include "../src/ai/chat/domaintools.h"
 #include "../src/ai/chat/chatmessage.h"
@@ -440,5 +441,5 @@ void TestH5PlanPreview::oversizedEchoStaysBounded() {
   QVERIFY(QJsonDocument(payload).toJson(QJsonDocument::Compact).size() <= 64 * 1024);
 }
 
-QTEST_MAIN(TestH5PlanPreview)
+PALEO_QTEST_MAIN( TestH5PlanPreview )
 #include "tst_h5_plan_preview.moc"

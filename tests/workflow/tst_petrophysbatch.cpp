@@ -1,4 +1,5 @@
 // 层：数据（测试壳位于 tests/，被测对象为 services 批处理任务面）
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include <QDir>
@@ -1103,5 +1104,5 @@ void TestPetroPhysBatch::timeDomainLasDriverFailsWithoutTdTable()
            qPrintable(wellError));
 }
 
-QTEST_MAIN(TestPetroPhysBatch)
+PALEO_QTEST_MAIN( TestPetroPhysBatch )
 #include "tst_petrophysbatch.moc"

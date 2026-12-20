@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QImage>
 #include <QMimeData>
@@ -103,5 +104,5 @@ void TestDragTopRender::internalMoveLayerKeepsCheck()
   QVERIFY2(node->layer() == layerB, "图层引用丢失（解析到了错误工程）");
 }
 
-QTEST_MAIN(TestDragTopRender)
+PALEO_QTEST_MAIN( TestDragTopRender )
 #include "tst_dragtop_render.moc"

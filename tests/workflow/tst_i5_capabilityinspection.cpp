@@ -12,6 +12,7 @@
 //   · 伪造 authority/路径不授予任何权限，结果无 handle/ticket/operationId；
 //   · policy（当前静态策略）与 runtime（恒 not_checked）分离；无 Host 时
 //     policy unavailable 而静态合同照常可读。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include "../src/ai/chat/domaintools.h"
 #include "../src/services/capabilityspec.h"
@@ -772,5 +773,5 @@ void TestI5CapabilityInspection::unknownModesAndTargetsAreMachineErrors() {
            QStringLiteral("candidate_budget_exceeded"));
 }
 
-QTEST_MAIN(TestI5CapabilityInspection)
+PALEO_QTEST_MAIN( TestI5CapabilityInspection )
 #include "tst_i5_capabilityinspection.moc"

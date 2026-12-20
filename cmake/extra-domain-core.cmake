@@ -678,7 +678,6 @@ target_sources(paleo_qgis_map_obj PRIVATE src/qgis/unitraster.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 # paleo_ui_link_reason: 依赖 PaleoMainWindow / mappingworkbench / layertreepanel 壳侧粘合
 add_paleo_test(tst_mockseismicunit LIBS paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_runtime paleo_services_seismic paleo_services_stratigraphy paleo_store paleo_ui_mapping paleo_ui_seismic paleo_ui_shell paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic paleo_workflow)
-add_paleo_test(tst_seismicclusterpatches LIBS paleo_qgis)
 
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/clusterassignmentgrid.cpp)
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic

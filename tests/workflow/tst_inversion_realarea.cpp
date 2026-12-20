@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "algorithms/inversion/wavelet.h"
 #include "algorithms/inversion/volume.h"
 // goal/seismic-inversion — 真工区实测（env 门控）：200P_seismic.sgy（263,451 道
@@ -113,5 +114,5 @@ void TestInversionRealArea::realVolumeInversion()
     QCOMPARE(snapshotDir(area), before);
 }
 
-QTEST_MAIN(TestInversionRealArea)
+PALEO_QTEST_MAIN( TestInversionRealArea )
 #include "tst_inversion_realarea.moc"

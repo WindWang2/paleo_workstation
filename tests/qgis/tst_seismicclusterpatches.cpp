@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include "qgis/seismicclusterpatches.h"
 #include <QCryptographicHash>
 #include <QTemporaryDir>
@@ -186,5 +187,5 @@ private slots:
     QCOMPARE(highlighted.size(), 256);
   }
 };
-QTEST_GUILESS_MAIN(SeismicClusterPatchesTest)
+PALEO_QTEST_GUILESS_MAIN( SeismicClusterPatchesTest )
 #include "tst_seismicclusterpatches.moc"

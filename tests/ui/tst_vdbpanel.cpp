@@ -1,5 +1,6 @@
 // 层：测试壳
 // tst_vdbpanel — VDB 数据交换面板的离线视图契约（PR-C Task 5）。
+#include "../support/paleo_qtest_batch.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
@@ -508,5 +509,5 @@ void TestVdbPanel::inAScrollAreaTheHeightFollowsTheCurrentPage() {
   }
 }
 
-QTEST_MAIN(TestVdbPanel)
+PALEO_QTEST_MAIN( TestVdbPanel )
 #include "tst_vdbpanel.moc"

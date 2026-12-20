@@ -837,7 +837,6 @@ target_compile_definitions(tst_mapping_components_batch PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 
-add_paleo_test(tst_evidencegraph LIBS paleo_workflow)
 add_paleo_test(tst_nativeevidenceguard LIBS paleo_workflow)
 add_paleo_test(tst_evidenceselection LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping)
 add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow)
@@ -933,7 +932,6 @@ target_sources(paleo_algorithms_obj PRIVATE
 
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 
-add_paleo_test(tst_surfacegridding_thread LIBS paleo_workflow) # #122 worker 登记回 catalog 所属线程
 
 target_sources(paleo_ui_shell_obj PRIVATE
   src/ui/dialogs/griddingdialog.cpp     # 网格化/面运算参数表 + 体积报告（视图件）

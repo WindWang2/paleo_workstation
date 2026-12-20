@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "fixtures/pythonseismictracehostfixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../fixtures/pythonseismictracehostfixture.h"
 #include <QtTest>
 using namespace paleo;
 using namespace seismic_trace_host_fixture;
@@ -34,5 +35,5 @@ private slots:
     QVERIFY(!historical.sandbox->snapshot().value("ready").toBool());QVERIFY(f.call(QLatin1String(python::SeismicTraceTool),publication).result.ok);QCOMPARE(f.derived().size(),1);
   }
 };
-QTEST_GUILESS_MAIN(TestPythonSeismicTraceNative)
+PALEO_QTEST_GUILESS_MAIN( TestPythonSeismicTraceNative )
 #include "tst_pythonseismictrace_native.moc"

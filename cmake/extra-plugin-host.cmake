@@ -131,6 +131,10 @@ paleo_add_feature_plugin(paleo_plugin_seismic
   SOURCES
     src/app/plugins/seismicfeatureplugin.h
     src/app/plugins/seismicfeatureplugin.cpp
+    src/app/plugins/seismicfeatureplugin_wiring.h
+    src/app/plugins/seismicfeatureplugin_wiring.cpp
+    src/app/plugins/seismicfeatureplugin_datalist_draw.cpp
+    src/app/plugins/seismicfeatureplugin_commands.cpp
   LINK_PRIVATE
     paleo_ui_data
     paleo_ui_seismic

@@ -14,4 +14,9 @@ namespace paleo::qgis {
 PALEO_DATA_GIS_EXPORT QVector<QVector<QPointF>> parseLineWktParts(const QString &wkt,
                                                                   bool *isEmptyOut = nullptr);
 
+// 解析 WKT 面/多面几何的外环列表（multipart 一并展开，仅保留 >= 3 顶点的环；
+// 无任何 qgs*.h 暴露）。空串、非面几何或无效 WKT 返回空列表。
+PALEO_DATA_GIS_EXPORT QVector<QVector<QPointF>> parsePolygonWktRings(const QString &wkt,
+                                                                     bool *isEmptyOut = nullptr);
+
 } // namespace paleo::qgis

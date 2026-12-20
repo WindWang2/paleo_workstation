@@ -12,11 +12,9 @@
 #include "../metadata/paleoprojectstore.h"
 #include "../metadata/wellsitingstore.h"
 #include "../qgis/qgislayerservice.h"
-#include "../qgis/qgisstyleservice.h"
+#include "../qgis/wktlineparts.h"
+#include "../qgis/workflowlayerops.h"
 #include "../services/projectdata.h"
-
-#include <qgsgeometry.h>
-#include <qgsvectorlayer.h>
 
 #include <QDateTime>
 #include <QDir>
@@ -100,20 +98,20 @@ QString boundaryWkt( const std::vector<std::vector<Point2>> &parts )
   return QStringLiteral( "MULTIPOLYGON(%1)" ).arg( polys.join( QStringLiteral( "," ) ) );
 }
 
-paleo::wellsiting::Polygon ringFromQgs( const QgsPolylineXY &pts )
+paleo::wellsiting::Polygon ringFromPts( const QVector<QPointF> &pts )
 {
   paleo::wellsiting::Polygon polygon;
   polygon.exterior.points.reserve( pts.size() );
-  for ( const QgsPointXY &p : pts )
+  for ( const QPointF &p : pts )
     polygon.exterior.points.push_back( Point2{ p.x(), p.y() } );
   return polygon;
 }
 
-std::vector<Point2> lineFromQgs( const QgsPolylineXY &pts )
+std::vector<Point2> lineFromPts( const QVector<QPointF> &pts )
 {
   std::vector<Point2> out;
   out.reserve( pts.size() );
-  for ( const QgsPointXY &p : pts )
+  for ( const QPointF &p : pts )
     out.push_back( Point2{ p.x(), p.y() } );
   return out;
 }
@@ -136,39 +134,25 @@ std::vector<Point2> wellPoints( const QList<QVariantMap> &wells )
   return pts;
 }
 
-// QGIS 几何 → 核多边形外环集（multipart 一并展开）。
+// WKT → 核多边形外环集（multipart 一并展开，经 qgis/wktlineparts 封装）。
 std::vector<paleo::wellsiting::Polygon> polygonsFromWkt( const QString &wkt )
 {
+  const QVector<QVector<QPointF>> rings = paleo::qgis::parsePolygonWktRings( wkt );
   std::vector<paleo::wellsiting::Polygon> out;
-  const QgsGeometry geometry = QgsGeometry::fromWkt( wkt );
-  if ( geometry.isNull() || geometry.isEmpty() )
-    return out;
-  const QgsMultiPolygonXY multi =
-      geometry.isMultipart() ? geometry.asMultiPolygon()
-                             : QgsMultiPolygonXY{ geometry.asPolygon() };
-  for ( const QgsPolygonXY &poly : multi )
-  {
-    if ( poly.isEmpty() )
-      continue;
-    paleo::wellsiting::Polygon kernel = ringFromQgs( poly.front() );
-    if ( kernel.exterior.points.size() >= 3 )
-      out.push_back( std::move( kernel ) );
-  }
+  out.reserve( rings.size() );
+  for ( const QVector<QPointF> &ring : rings )
+    out.push_back( ringFromPts( ring ) );
   return out;
 }
 
 std::vector<std::vector<Point2>> linesFromWkt( const QString &wkt )
 {
+  const QVector<QVector<QPointF>> parts = paleo::qgis::parseLineWktParts( wkt );
   std::vector<std::vector<Point2>> out;
-  const QgsGeometry geometry = QgsGeometry::fromWkt( wkt );
-  if ( geometry.isNull() || geometry.isEmpty() )
-    return out;
-  const QgsMultiPolylineXY multi =
-      geometry.isMultipart() ? geometry.asMultiPolyline()
-                             : QgsMultiPolylineXY{ geometry.asPolyline() };
-  for ( const QgsPolylineXY &line : multi )
+  out.reserve( parts.size() );
+  for ( const QVector<QPointF> &line : parts )
     if ( line.size() >= 2 )
-      out.push_back( lineFromQgs( line ) );
+      out.push_back( lineFromPts( line ) );
   return out;
 }
 
@@ -544,15 +528,8 @@ void WellSitingWorkflow::writeHolesLayer( const paleo::wellsiting::CoverageRepor
     return;
   }
   QString instantiateError;
-  auto *layer = qobject_cast<QgsVectorLayer *>( d->layers->instantiate( layerId, &instantiateError ) );
-  if ( layer )
-  {
-    layer->reload();
-    layer->updateExtents( true );
-    QgisStyleService::applyHoleLayerStyle( layer );
-    layer->triggerRepaint();
-  }
-  else
+  if ( !paleo::qgis::refreshAndStyleWellSitingLayer(
+           d->layers, layerId, paleo::qgis::WellSitingLayerStyle::Holes, &instantiateError ) )
   {
     qWarning() << "WellSitingWorkflow: holes layer instantiate failed:" << instantiateError;
     paleo::workflow_detail::raiseToErrorHub( ErrorHub::Level::Error,
@@ -977,15 +954,8 @@ void WellSitingWorkflow::refreshPlannedLayer()
     return;
   }
   QString instantiateError;
-  auto *layer = qobject_cast<QgsVectorLayer *>( d->layers->instantiate( layerId, &instantiateError ) );
-  if ( layer )
-  {
-    layer->reload();
-    layer->updateExtents( true );
-    QgisStyleService::applyPlannedWellLayerStyle( layer );
-    layer->triggerRepaint();
-  }
-  else
+  if ( !paleo::qgis::refreshAndStyleWellSitingLayer(
+           d->layers, layerId, paleo::qgis::WellSitingLayerStyle::PlannedWells, &instantiateError ) )
   {
     qWarning() << "WellSitingWorkflow: planned wells layer instantiate failed:" << instantiateError;
     paleo::workflow_detail::raiseToErrorHub( ErrorHub::Level::Error,

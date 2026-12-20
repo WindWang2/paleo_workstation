@@ -7,18 +7,12 @@
 #include "../metadata/layermanifest.h"
 #include "../qgis/provisionalvector.h"
 #include "../qgis/qgislayerservice.h"
+#include "../qgis/workflowlayerops.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QStringList>
-
-#include <qgsfillsymbol.h>
-#include <qgslinesymbol.h>
-#include <qgsmaplayer.h>
-#include <qgsmarkersymbol.h>
-#include <qgssinglesymbolrenderer.h>
-#include <qgsvectorlayer.h>
 
 RegistrationWorkflow::RegistrationWorkflow(DataImportService *svc,
                                            QgisLayerService *layerSvc,
@@ -180,40 +174,11 @@ void RegistrationWorkflow::applyProvisionalRegistration(
     fail(derr);
     return;
   }
-  QgsMapLayer *ml = m_layerSvc->instantiate(decl.layerId, &derr);
-  auto *vl = qobject_cast<QgsVectorLayer *>(ml);
-  if (!vl)
+  if (!paleo::qgis::applyProvisionalVectorStyle(m_layerSvc, decl.layerId, &derr))
   {
     fail(derr.isEmpty() ? tr("图层实例化失败") : derr);
     return;
   }
-  QVariantMap symProps;
-  symProps.insert(QStringLiteral("color"),
-                  QStringLiteral("242,153,0,60")); // warning 25%
-  symProps.insert(QStringLiteral("outline_color"), QStringLiteral("#F29900"));
-  symProps.insert(QStringLiteral("outline_width"), QStringLiteral("0.8"));
-  symProps.insert(QStringLiteral("outline_style"), QStringLiteral("dash"));
-  QgsSymbol *sym = nullptr;
-  switch (vl->geometryType())
-  {
-  case Qgis::GeometryType::Line:
-    symProps.remove(QStringLiteral("color"));
-    symProps.insert(QStringLiteral("line_color"), QStringLiteral("#F29900"));
-    symProps.insert(QStringLiteral("line_width"), QStringLiteral("0.8"));
-    symProps.insert(QStringLiteral("line_style"), QStringLiteral("dash"));
-    sym = QgsLineSymbol::createSimple(symProps).release();
-    break;
-  case Qgis::GeometryType::Point:
-    symProps.insert(QStringLiteral("name"), QStringLiteral("triangle"));
-    symProps.insert(QStringLiteral("size"), QStringLiteral("4"));
-    sym = QgsMarkerSymbol::createSimple(symProps).release();
-    break;
-  default:
-    sym = QgsFillSymbol::createSimple(symProps).release();
-    break;
-  }
-  if (sym)
-    vl->setRenderer(new QgsSingleSymbolRenderer(sym));
 
   ++m_provisionalLayers;
   emit provisionalLayerCountChanged(m_provisionalLayers);

@@ -153,11 +153,6 @@ src/workflow/mapversioncontroller.cpp
 src/workflow/mapversioncontroller_async.cpp
 src/workflow/mapversionvalidation_internal.h
 src/workflow/predictionworkflow.cpp
-src/workflow/realizationworkflow.cpp
-src/workflow/registration.cpp
-src/workflow/wellfaciesworkflow.cpp
-src/workflow/wellfaciesworkflow.h
-src/workflow/wellsitingworkflow.cpp
 src/workflow/workflows.cpp
 src/workflow/workflows.h
 src/workflow/workflows_internal.h

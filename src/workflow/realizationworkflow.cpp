@@ -3,10 +3,10 @@
 #include "realizationworkflow.h"
 
 #include "../algorithms/ensemblestats.h"
-#include "../algorithms/rasterout.h"
 #include "../catalog/datacatalog.h"
 #include "../catalog/realizationset.h"
 #include "../qgis/qgislayerservice.h"
+#include "../qgis/workflowlayerops.h"
 #include "../services/jobrunner.h"
 #include "derivedassets.h"
 #include "workflowerrors_internal.h"
@@ -25,7 +25,6 @@
 #include <vector>
 
 #include <gdal.h>
-#include <qgscoordinatereferencesystem.h>
 
 namespace
 {
@@ -88,8 +87,8 @@ bool writeStatRaster( const QString &path, const std::vector<double> &values,
                       int cols, int rows, const double geoTransform[6],
                       const QByteArray &projectionWkt )
 {
-  GDALDatasetH ds = PaleoRasterOut::createFloatRaster(
-      path, cols, rows, geoTransform, QgsCoordinateReferenceSystem(), kRealizationNoData );
+  GDALDatasetH ds = paleo::qgis::createFloatRasterNoCrs(
+      path, cols, rows, geoTransform, kRealizationNoData );
   if ( !ds )
     return false;
   if ( !projectionWkt.isEmpty() )

@@ -31,4 +31,35 @@ QVector<QVector<QPointF>> parseLineWktParts(const QString &wkt, bool *isEmptyOut
   return out;
 }
 
+QVector<QVector<QPointF>> parsePolygonWktRings(const QString &wkt, bool *isEmptyOut) {
+  const QgsGeometry geometry = QgsGeometry::fromWkt(wkt);
+  const bool empty = geometry.isNull() || geometry.isEmpty();
+  if (isEmptyOut) {
+    *isEmptyOut = empty;
+  }
+  if (empty || QgsWkbTypes::geometryType(geometry.wkbType()) != Qgis::GeometryType::Polygon) {
+    return {};
+  }
+  const QgsMultiPolygonXY multi =
+      geometry.isMultipart() ? geometry.asMultiPolygon() : QgsMultiPolygonXY{geometry.asPolygon()};
+  QVector<QVector<QPointF>> out;
+  out.reserve(multi.size());
+  for (const QgsPolygonXY &poly : multi) {
+    if (poly.isEmpty()) {
+      continue;
+    }
+    const QgsPolylineXY &ring = poly.front();
+    if (ring.size() < 3) {
+      continue;
+    }
+    QVector<QPointF> vertices;
+    vertices.reserve(ring.size());
+    for (const QgsPointXY &pt : ring) {
+      vertices.append(pt.toQPointF());
+    }
+    out.append(std::move(vertices));
+  }
+  return out;
+}
+
 } // namespace paleo::qgis

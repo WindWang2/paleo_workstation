@@ -416,7 +416,7 @@ src/workflow/pythongeneratedoutputworker.cpp:long:1
 src/workflow/pythonnumerictableoperation.cpp:long:1
 src/workflow/pythonscriptworker.cpp:long:1
 src/workflow/pythonseismictraceoperation.cpp:long:2
-src/workflow/realizationworkflow.cpp:file:1366
+src/workflow/realizationworkflow.cpp:file:1365
 src/workflow/realizationworkflow.cpp:fn:deriveAllStatisticsAsync:339
 src/workflow/realizationworkflow.cpp:fn:deriveStatistics:217
 src/workflow/realizationworkflow.cpp:fn:differenceOfMeansAsync:253
@@ -429,4 +429,4 @@ src/workflow/surfacegridding.cpp:fn:gridHorizonText:252
 src/workflow/wellfaciesworkflow.cpp:long:1
 src/workflow/wellpredictionservice.cpp:fn:prepare:205
 src/workflow/wellsectionworkflow.cpp:file:1291
-src/workflow/wellsitingworkflow.cpp:file:1559
+src/workflow/wellsitingworkflow.cpp:file:1529

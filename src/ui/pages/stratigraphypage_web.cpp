@@ -195,7 +195,7 @@ void StratigraphyPage::showCrosswellDialog() {
   methodCombo->setObjectName(QStringLiteral("crosswellMethodCombo"));
   methodCombo->addItem(tr("自动优选（有 GR 走特征序贯匹配，缺曲线走序位对应）"),
                        int(StratigraphyCrosswellMethod::Auto));
-  methodCombo->addItem(tr("GR 曲线特征序贯匹配（Web 互相关 DP）"),
+  methodCombo->addItem(tr("GR 曲线特征序贯匹配（互相关 DP）"),
                        int(StratigraphyCrosswellMethod::FeatureSimilarity));
   methodCombo->addItem(tr("自上而下序位对应（直接对齐旋回序号）"),
                        int(StratigraphyCrosswellMethod::TopDownOrdinal));
@@ -346,10 +346,10 @@ void StratigraphyPage::showSequenceDialog() {
   auto *methodCombo = new QComboBox(&dialog);
   methodCombo->setObjectName(QStringLiteral("sequenceMethodCombo"));
   methodCombo->addItem(
-      tr("自动优选（有标准井优先 Web 匹配，否则按恩平 6/4/4 规范事件解码）"),
+      tr("自动优选（有标准井优先标准井匹配，否则按恩平 6/4/4 规范事件解码）"),
       int(StratigraphySequenceMethod::Auto));
   methodCombo->addItem(
-      tr("标准井匹配（Web 半马尔可夫 + 小波融合）"),
+      tr("标准井匹配（半马尔可夫 + 小波融合）"),
       int(StratigraphySequenceMethod::WebSemimarkov));
   methodCombo->addItem(
       tr("按段规范序列（6/4/4 曲线事件解码）"),

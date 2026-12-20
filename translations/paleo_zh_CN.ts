@@ -66136,8 +66136,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>标准井匹配</translation>
     </message>
     <message>
-        <source>标准井匹配（Web 半马尔可夫 + 小波融合）</source>
-        <translation>标准井匹配（Web 半马尔可夫 + 小波融合）</translation>
+        <source>标准井匹配（半马尔可夫 + 小波融合）</source>
+        <translation>标准井匹配（半马尔可夫 + 小波融合）</translation>
     </message>
     <message>
         <source>框架内层序</source>
@@ -66248,8 +66248,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>聚类准备：正在读取井资料 %1/%2…</translation>
     </message>
     <message>
-        <source>自动优选（有标准井优先 Web 匹配，否则按恩平 6/4/4 规范事件解码）</source>
-        <translation>自动优选（有标准井优先 Web 匹配，否则按恩平 6/4/4 规范事件解码）</translation>
+        <source>自动优选（有标准井优先标准井匹配，否则按恩平 6/4/4 规范事件解码）</source>
+        <translation>自动优选（有标准井优先标准井匹配，否则按恩平 6/4/4 规范事件解码）</translation>
     </message>
     <message>
         <source>视图与工具</source>
@@ -66382,8 +66382,8 @@ layout.qpt 是版面模板，使用时需先在 QGIS 工程加载对应数据；
         <translation>GR / 井位</translation>
     </message>
     <message>
-        <source>GR 曲线特征序贯匹配（Web 互相关 DP）</source>
-        <translation>GR 曲线特征序贯匹配（Web 互相关 DP）</translation>
+        <source>GR 曲线特征序贯匹配（互相关 DP）</source>
+        <translation>GR 曲线特征序贯匹配（互相关 DP）</translation>
     </message>
     <message>
         <source>GR+旋回就绪</source>

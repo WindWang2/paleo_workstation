@@ -859,7 +859,7 @@ StratigraphySequencePreflight StratigraphyWorkflow::preflightSequences(
     methodDesc = tr("统一模板传播");
   else if (request.method == StratigraphySequenceMethod::WebSemimarkov ||
            (request.method == StratigraphySequenceMethod::Auto && out.hasManualReference))
-    methodDesc = tr("标准井匹配（Web 半马尔可夫 + 小波融合）");
+    methodDesc = tr("标准井匹配（半马尔可夫 + 小波融合）");
   else
     methodDesc = tr("恩平组规范固定序列（E12 6 / E3 4 / E4 4 曲线事件解码）");
 

@@ -66081,7 +66081,7 @@ Well-based suggestion: %1</translation>
             <translation type="unfinished" />
         </message>
         <message>
-            <source>标准井匹配（Web 半马尔可夫 + 小波融合）</source>
+            <source>标准井匹配（半马尔可夫 + 小波融合）</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -66193,7 +66193,7 @@ Well-based suggestion: %1</translation>
             <translation type="unfinished" />
         </message>
         <message>
-            <source>自动优选（有标准井优先 Web 匹配，否则按恩平 6/4/4 规范事件解码）</source>
+            <source>自动优选（有标准井优先标准井匹配，否则按恩平 6/4/4 规范事件解码）</source>
             <translation type="unfinished" />
         </message>
         <message>
@@ -66327,8 +66327,8 @@ Well-based suggestion: %1</translation>
             <translation>GR / 井位</translation>
         </message>
         <message>
-            <source>GR 曲线特征序贯匹配（Web 互相关 DP）</source>
-            <translation>GR 曲线特征序贯匹配（Web 互相关 DP）</translation>
+            <source>GR 曲线特征序贯匹配（互相关 DP）</source>
+            <translation>GR 曲线特征序贯匹配（互相关 DP）</translation>
         </message>
         <message>
             <source>GR+旋回就绪</source>

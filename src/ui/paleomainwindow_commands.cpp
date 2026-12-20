@@ -197,9 +197,21 @@ void PaleoMainWindow::bindProjectCommands()
   bindCommand(QStringLiteral("app.quit"), [this](const QVariantMap &) { close(); });
 
   // Ctrl+1..N：页签切换（键序登记在 shortcuts/shortcutcatalog main.page.<id>）。
+  // 紧凑态下直接调 raiseCategory 会触发 SARibbonStackedWidget 的 Qt::Popup 并抢占键盘，
+  // 导致紧随其后的 Ctrl+Tab / Ctrl+K 失效；仅在弹层未展开时暂时切 normalMode 避免弹出。
   for (const QString &page : paleo::pagesinternal::kRibbonIds)
     bindCommand(QStringLiteral("view.stage.") + page, [this, page](const QVariantMap &) {
-      ribbonBar()->raiseCategory(categoryForPage(page));
+      SARibbonBar *bar = ribbonBar();
+      if (!bar) return;
+      auto *stacked = bar->ribbonStackedWidget();
+      const bool suppressPopup = bar->isMinimumMode() && stacked &&
+                                 stacked->isPopupMode() && !stacked->isVisible();
+      if (suppressPopup) stacked->setNormalMode();
+      bar->raiseCategory(categoryForPage(page));
+      if (suppressPopup) {
+        stacked->hide();
+        stacked->setPopupMode();
+      }
     });
 
   // 布局右键菜单 / 「布局」按钮菜单（showPanelMenu 每次现建动作，按 commandId 路由）。

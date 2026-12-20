@@ -152,7 +152,7 @@ target_sources(paleo_workflow_seismic_obj PRIVATE
   src/workflow/agentseismicdisplay.cpp
   src/workflow/faultinterpretationcontroller.cpp
   src/workflow/faultsurfaceworkflow.cpp
-  src/workflow/mockseismicinputs.cpp
+  src/workflow/seismicclusterinputs.cpp
   src/workflow/sectionworkbench.cpp
   src/workflow/seismicresultpublisher.cpp
   src/workflow/seismicwellintervals.cpp
@@ -166,7 +166,7 @@ target_sources(paleo_workflow_seismic_obj PRIVATE
   src/workflow/agentseismicdisplay.h
   src/workflow/faultinterpretationcontroller.h
   src/workflow/faultsurfaceworkflow.h
-  src/workflow/mockseismicinputs.h
+  src/workflow/seismicclusterinputs.h
   src/workflow/sectionworkbench.h
   src/workflow/seismicresultpublisher.h
   src/workflow/seismicwellintervals.h

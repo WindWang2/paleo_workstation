@@ -5,5 +5,5 @@
 class DataCatalog;
 
 // Newest-first immutable well predictions in the same frozen stratigraphic unit.
-QVariantList mockSeismicCalibrationSources(DataCatalog *catalog,const QString &project,
+QVariantList seismicClusterCalibrationSources(DataCatalog *catalog,const QString &project,
     const QString &horizon,const paleo::strat::UnitSelection &unit);

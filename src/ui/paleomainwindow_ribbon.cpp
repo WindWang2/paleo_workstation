@@ -128,7 +128,7 @@ void PaleoMainWindow::buildRibbon()
       if (!type.isEmpty() && m_predictPage)
         m_predictPage->selectPredictionType(type);
       if (!type.isEmpty() && m_mappingPredictPage)
-        m_mappingPredictPage->selectPredictionKind(type == QLatin1String("well_log_facies") ? QStringLiteral("wells") : QStringLiteral("seismic_mock"));
+        m_mappingPredictPage->selectPredictionKind(type == QLatin1String("well_log_facies") ? QStringLiteral("wells") : QStringLiteral("seismic_clusters"));
       if (auto *tabs = findChild<QTabWidget *>(QStringLiteral("workbenchTabs.") + page)) tabs->setCurrentIndex(0);
     });
     routeCommand(action, commandId);

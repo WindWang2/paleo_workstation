@@ -2755,10 +2755,10 @@ void WorkbenchPageTests::typedPredictionKindSelection()
   auto *kind = page.findChild<QComboBox *>(QStringLiteral("predictionKind"));
   QVERIFY(kind);
   QCOMPARE(kind->currentData().toString(), QStringLiteral("wells"));
-  QVERIFY(page.selectPredictionKind(QStringLiteral("seismic_mock")));
-  QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_mock"));
+  QVERIFY(page.selectPredictionKind(QStringLiteral("seismic_clusters")));
+  QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_clusters"));
   QVERIFY(!page.selectPredictionKind(QStringLiteral("missing_kind")));
-  QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_mock"));
+  QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_clusters"));
   QVERIFY(page.selectPredictionKind(QStringLiteral("wells")));
   QCOMPARE(kind->currentData().toString(), QStringLiteral("wells"));
 }

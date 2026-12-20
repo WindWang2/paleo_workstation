@@ -26,7 +26,7 @@ void MappingWorkbenchPage::buildClusterInputs(QWidget *body, QFormLayout *form) 
   m_clusterCount->setValue(4);
   form->addRow(tr("聚类数 K"), m_clusterCount);
   connect(m_kind, &QComboBox::currentIndexChanged, this, [this, form] {
-    form->setRowVisible(m_clusterCount, m_kind->currentData() == "seismic_mock");
+    form->setRowVisible(m_clusterCount, m_kind->currentData() == "seismic_clusters");
   });
   m_horizonSourceRow = new QWidget(body);
   auto *horizonSource = new QHBoxLayout(m_horizonSourceRow);
@@ -56,7 +56,7 @@ void MappingWorkbenchPage::buildClusterInputs(QWidget *body, QFormLayout *form) 
 void MappingWorkbenchPage::refreshClusterInputs(bool horizon, bool busy, const QString &readiness) {
   if (!m_horizonSourceRow) return;
   m_clusterCount->setEnabled(!busy);
-  m_horizonSourceRow->setVisible(m_kind->currentData() == "seismic_mock"&&!m_workbench->analysisUnit().isValid());
+  m_horizonSourceRow->setVisible(m_kind->currentData() == "seismic_clusters"&&!m_workbench->analysisUnit().isValid());
   m_horizonFile->setEnabled(horizon && !busy);
   m_chooseHorizonFile->setEnabled(horizon && !busy);
   m_chooseHorizonFile->setToolTip(horizon && !busy

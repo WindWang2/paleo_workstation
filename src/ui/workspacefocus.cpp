@@ -59,7 +59,7 @@ public:
     tabs->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     row->addWidget(tabs, 1);
     auto *composite = button(strip, "workspaceCompositeButton", tr("组合"));
-    composite->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
+    composite->setIcon(PaleoIcons::qgisTheme(QStringLiteral("grid.svg")));
     composite->setPopupMode(QToolButton::InstantPopup);
     composite->setToolTip(tr("打开预设组合分屏视图或将当前标签移至独立窗口"));
     auto *compMenu = new QMenu(composite);
@@ -80,7 +80,7 @@ public:
     auto *navigation = button(strip, "workspaceNavigationButton", tr("导航"));
     auto *inspector = button(strip, "workspaceInspectorButton", tr("选中"));
     m_toggle = button(strip, "workspaceFocusButton", tr("专注"));
-    navigation->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mActionShowAllLayers.svg")));
+    navigation->setIcon(PaleoIcons::qgisTheme(QStringLiteral("mIconFolderOpen.svg")));
     // 左栏收敛方案 A（N2）：提示按页面语义写明按钮会开/收哪一个左栏，与下方点击分支同一判断。
     m_navigation = navigation;
     syncNavigationToolTip();

@@ -863,10 +863,15 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
 
 }
 
+namespace {
+constexpr int kWorkspaceLayoutSchemaVersion = 2;
+} // namespace
+
 void PaleoMainWindow::saveWindowState()
 {
   WorkspaceLayoutScope ordinaryLayout(this);
   QSettings s(QStringLiteral("paleo"), QStringLiteral("paleo"));
+  s.setValue(QStringLiteral("ui/layout/schemaVersion"), kWorkspaceLayoutSchemaVersion);
   s.setValue(QStringLiteral("windowGeometry"), saveGeometry());
   auto intent = m_dockManager->captureIntent();
   intent.insert(QStringLiteral("inspectorBeforeAgent"), paleo::mainwindow_internal::inspectorPrecedesAgent(this));
@@ -906,11 +911,23 @@ void PaleoMainWindow::restoreWindowState()
                     (width() < minimumRestore.width() || height() < minimumRestore.height())))
     resize(fallback);
   const QByteArray state = s.value(QStringLiteral("windowState")).toByteArray();
-  if (!state.isEmpty())
+  const bool hasIntent = s.contains(QStringLiteral("windowDockIntent"));
+  const int schemaVer = s.value(QStringLiteral("ui/layout/schemaVersion"), 0).toInt();
+  if (!state.isEmpty() && hasIntent && schemaVer < kWorkspaceLayoutSchemaVersion)
+  {
+    // One-time upgrade from pre-V3b stacked layout to unified [工区数据 | 视图内容]
+    // tabified left slot, collapsed right/bottom drawers, and compact ribbon.
+    const int width = PaleoTheme::tokens().spacingLg * 9;
+    resizeDocks({m_leftDock, m_dataListDock}, {width, width}, Qt::Horizontal);
+    s.setValue(QStringLiteral("ui/workspace/compactRibbon"), true);
+    s.setValue(QStringLiteral("ui/layout/schemaVersion"), kWorkspaceLayoutSchemaVersion);
+    if (auto *bar = ribbonBar())
+      bar->setMinimumMode(true);
+  }
+  else if (!state.isEmpty())
   {
     // 旧版设置没有 windowDockIntent：意愿还原用恢复前的快照兜底。
     QVariantMap intent;
-    const bool hasIntent = s.contains(QStringLiteral("windowDockIntent"));
     if (hasIntent)
       intent = s.value(QStringLiteral("windowDockIntent")).toMap();
     else

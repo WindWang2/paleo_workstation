@@ -14,7 +14,8 @@ WorkspaceContextBar::WorkspaceContextBar(QWidget *parent) : QWidget(parent) {
   setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
 
   m_layout = new QHBoxLayout(this);
-  m_layout->setContentsMargins(0, 0, 0, 0);
+  m_layout->setContentsMargins(PaleoTheme::tokens().spacingSm, 0,
+                               PaleoTheme::tokens().spacingSm, 0);
   m_layout->setSpacing(PaleoTheme::tokens().spacingXs);
 
   m_viewBadge = PaleoTheme::capsuleLabel(QString(), PaleoTheme::CapsuleKind::Neutral, this, true);
@@ -39,8 +40,13 @@ WorkspaceContextBar::WorkspaceContextBar(QWidget *parent) : QWidget(parent) {
   connect(m_channelPill, &LinkageChannelPill::channelSelected,
           this, &WorkspaceContextBar::linkageChannelSelected);
 
+  m_spacer = new QWidget(this);
+  m_spacer->setObjectName(QStringLiteral("workspaceContextSpacer"));
+  m_spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+
   m_layout->addWidget(m_viewBadge, 0, Qt::AlignVCenter);
   m_layout->addWidget(m_toolsStack, 0, Qt::AlignVCenter);
+  m_layout->addWidget(m_spacer, 1);
   m_layout->addWidget(m_channelPill, 0, Qt::AlignVCenter);
   m_layout->addWidget(m_modePill, 0, Qt::AlignVCenter);
 
@@ -114,6 +120,9 @@ void WorkspaceContextBar::setActiveContext(const QString &viewTypeId,
 
   if (m_stratBar) {
     m_stratBar->setVisible(showStratigraphicContext);
+  }
+  if (m_spacer) {
+    m_spacer->setVisible(!showStratigraphicContext || !m_stratBar);
   }
 
   updateModePill();

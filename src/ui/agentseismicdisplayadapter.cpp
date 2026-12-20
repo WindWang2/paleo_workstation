@@ -2,7 +2,7 @@
 #include "agentseismicdisplayadapter.h"
 #include "seismicsection/seismicsection_agentdisplay.h"
 #include "seismicsection/seismicsectiondockwidget.h"
-#include "services/agentnavigationaccess.h" // sanitizeModelText（路径折叠）
+#include "domain/agentnavigationaccess.h" // sanitizeModelText（路径折叠）
 #include "workspacedockdocuments.h"
 
 #include <QCryptographicHash>

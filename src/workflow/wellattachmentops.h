@@ -2,7 +2,7 @@
 #pragma once
 #include <QString>
 #include <QVector>
-#include "../services/result.h"
+#include "../domain/result.h"
 
 class DataCatalog;
 

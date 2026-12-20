@@ -1,7 +1,7 @@
 // 层：视图
 #include "agentwelldisplayadapter.h"
 #include "datapreview/datapreviewtabs.h"
-#include "services/agentnavigationaccess.h"
+#include "domain/agentnavigationaccess.h"
 #include "wellcomposite/wellcompositeagentdisplay.h"
 #include "wellcomposite/wellcompositepanel.h"
 #include "wellcomposite/wellcompositetrack.h"

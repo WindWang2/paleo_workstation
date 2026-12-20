@@ -12,10 +12,10 @@ class DataCatalog;
 class QTimer;
 
 // 三方宿主访问接口（SelectionAccess / MapAccess / PreviewAccess）见
-// services/agentnavigationaccess.h（数据层纯 Qt 契约——qgis 封装层实现
+// domain/agentnavigationaccess.h（数据层纯 Qt 契约——qgis 封装层实现
 // MapAccess 时不得反向 include 功能层，接口落点据此上移；命名空间同为
 // paleo::agent::navigation，本头内直接使用）。
-#include "../services/agentnavigationaccess.h"
+#include "../domain/agentnavigationaccess.h"
 
 // workflow/agentnavigation.h — I4：语义导航原子的功能层共享件。
 //

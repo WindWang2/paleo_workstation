@@ -7,7 +7,7 @@
 #include <QString>
 #include <QStringList>
 
-#include "../services/agentnavigationaccess.h" // 访问契约（数据层；qgis/workflow/ui 三方共用）
+#include "../domain/agentnavigationaccess.h" // 访问契约（数据层；qgis/workflow/ui 三方共用）
 
 class DataPreviewTabs;
 class SelectionContext;

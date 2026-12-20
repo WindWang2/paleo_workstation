@@ -1,6 +1,6 @@
 // 层：视图
 #include "agentwellsectiondisplayadapter.h"
-#include "services/agentnavigationaccess.h"
+#include "domain/agentnavigationaccess.h"
 #include "wellsection/wellsection_agentdisplay.h"
 #include "wellsection/wellsectionpanel.h"
 #include "workspacedockdocuments.h"

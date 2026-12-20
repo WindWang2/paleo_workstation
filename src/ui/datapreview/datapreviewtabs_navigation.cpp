@@ -2,7 +2,7 @@
 #include "datapreviewtabs.h"
 #include "datapreviewtabs_internal.h"
 
-#include "../../services/agentnavigationaccess.h" // sanitizeModelText（detail 路径净化）
+#include "../../domain/agentnavigationaccess.h" // sanitizeModelText（detail 路径净化）
 #include "../../services/sectiondoc.h" // PreviewDocService::SectionDoc 完整定义（结果信号成员访问）
 
 #include <QComboBox>

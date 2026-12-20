@@ -544,7 +544,6 @@ add_paleo_test(tst_singlefactor_constraintreceipts LIBS paleo_workflow paleo_alg
 # P1-C：约束库 CRS 契约（画布 → 本地工程网格显式变换；无 SRS 库层补 CRS）。
 target_sources(paleo_qgis_map_obj PRIVATE
   src/qgis/constraintcrs.cpp)
-add_paleo_test(tst_singlefactor_constraintcrs LIBS paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_mapping paleo_workflow_mapping)
 
 # P2：网格化引擎（距离变换 / 最小曲率）按统一语义读完全阻断打断线并出回执。
 target_sources(paleo_algorithms_obj PRIVATE
@@ -583,10 +582,8 @@ target_sources(paleo_app_obj PRIVATE
 # SeismicSectionDockWidget + 生产适配器与编排（apply/回读、一次 patch 一次重建、
 # state_stale、用户接管、清除、视窗换算、线号取片、预算限额）。
 # paleo_ui_link_reason: 依赖 ui/agentseismicdisplayadapter（adapter/主窗粘合仍在裸 paleo_ui）
-add_paleo_test(tst_l2_seismic_display_native LIBS paleo_workflow paleo_ai paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_seismic paleo_workflow_seismic)
 # 生命周期：关闭重开/换体/适配器销毁/阻塞原因与取消收口。
 # paleo_ui_link_reason: 依赖 agentseismicdisplayadapter + workspacedockdocuments（裸 paleo_ui）
-add_paleo_test(tst_l2_seismic_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_common paleo_ui_seismic paleo_workflow_seismic)
 # 真实 Pi 进程完整回合：随构建交付的锁定 Pi/Node 运行时 + 回环受控模型端点 →
 # 生产工具列表/Controller/Runner/Host → 真实地震主剖面。
 # paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismicdisplayadapter（裸 paleo_ui）

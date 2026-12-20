@@ -529,7 +529,6 @@ target_link_libraries(paleo_algorithms_obj PUBLIC Paleo::paleo_stratigraphy_core
 # 集中登记在 cmake/paleo-tests.cmake 的 tst_stratigraphy_web_algorithms_batch；
 # 此处不再重复链接六份相同闭包。
 
-add_paleo_test(tst_stratigraphy_web_store LIBS paleo_store Qt6::Sql)
 
 add_paleo_test(tst_stratigraphy_web_adapter
  LIBS paleo_workflow_stratigraphy paleo_algorithms Qt6::Core)
@@ -699,17 +698,11 @@ target_sources(paleo_domain_obj PRIVATE src/domain/deviationsurvey.cpp)
 # D5 多井对比 / D6 深度变换 / D7 打磨可达性 / D8 测试与文档。
 
 # ---- D8.x 测试注册 ----
-add_paleo_test(tst_wellcomposite_framework LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
-add_paleo_test(tst_wellcomposite_depth LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
-add_paleo_test(tst_wellcomposite_editing LIBS paleo_domain paleo_io_parse paleo_qgis_map paleo_ui_wellcomposite paleo_io)
 add_paleo_test(tst_wellcomposite_visual LIBS paleo_domain paleo_qgis_map paleo_ui_patterns paleo_ui_theme paleo_ui_wellcomposite)
 target_compile_definitions(tst_wellcomposite_visual PRIVATE
   PATTERNS_JSON_PATH="${CMAKE_SOURCE_DIR}/src/ui/wellcomposite/resources/faciespatterns.json"
   WELLGOLDEN_DIR="${CMAKE_SOURCE_DIR}/tests/golden/wellcomposite")
-add_paleo_test(tst_wellcomposite_multiwell LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
 add_paleo_test(tst_wellcomposite_perf LIBS paleo_domain paleo_qgis_map paleo_ui_wellcomposite)
-add_paleo_test(tst_wellcomposite_a11y LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
-add_paleo_test(tst_welllog_defaultview LIBS paleo_domain paleo_qgis_map paleo_ui_theme paleo_ui_wellcomposite)
 
 # ==== merged from cmake/extra-welltops.cmake ====
 # 方向 32：井分层编辑与质量管理（well-tops-editor）
@@ -859,8 +852,6 @@ target_sources(paleo_ai_obj PRIVATE
 target_sources(paleo_app_obj PRIVATE
   src/app/agentwellsectiondisplaywiring.cpp)
 
-add_paleo_test(tst_m2_wellsection_display_native LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_services_toolresults paleo_ui_wellsection paleo_workflow_capability paleo_workflow_results)
-add_paleo_test(tst_m2_wellsection_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_store paleo_ui_common paleo_ui_wellsection paleo_workflow_capability)
 set_property(SOURCE tests/ai/tst_m2_wellsection_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)

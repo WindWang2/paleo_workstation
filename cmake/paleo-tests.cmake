@@ -21,7 +21,6 @@ target_include_directories(tst_dataservice_model_changes PRIVATE ${CMAKE_SOURCE_
 target_include_directories(tst_dataservice_curve_windows PRIVATE ${CMAKE_SOURCE_DIR}/vendor/Data_service/src)
 add_paleo_test(tst_sf3p_directory LIBS paleo_sbm)
 add_paleo_test(tst_area_model_publication LIBS paleo_io Qt6::Sql)
-add_paleo_test(tst_area_source_delta LIBS paleo_store Qt6::Sql)
 # #980 第三十三批：3 个算法产物/适配器 workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 3 份
 # paleo_workflow 静态闭包。合并资格：测试类名唯一；helper 均在类内、函数局部
@@ -40,8 +39,6 @@ add_paleo_test_batch(tst_algorithm_workflow_batch
     tests/workflow/tst_algorithm_adapters.cpp)
 add_paleo_test(tst_dataservice_snapshot LIBS Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_runtime LIBS paleo_qgis)                 # metadata,qgis
-add_paleo_test(tst_projectsvc LIBS paleo_qgis)              # metadata,qgis
-add_paleo_test(tst_basemap_project LIBS paleo_qgis)
 add_paleo_test(tst_background_open LIBS paleo_workflow)
 add_paleo_test(tst_officepreview LIBS paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme paleo_workflow_session)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui_shell)
@@ -471,7 +468,6 @@ add_paleo_test(tst_symbolpicker LIBS paleo_qgis_map paleo_ui_shell paleo_qgis pa
 add_paleo_test(tst_workflows LIBS paleo_workflow)
 add_paleo_test(tst_boundaryeditrules LIBS paleo_workflow) # 方向39：相界类型编辑规则（纯语义面）
 add_paleo_test(tst_wellsiting_workflow LIBS paleo_workflow)  # 方向34：井网辅助编排（Oracle 2/4）
-add_paleo_test(tst_wellsiting_panel LIBS paleo_qgis_map paleo_services_projectdata paleo_store paleo_ui_mapping paleo_ui_theme paleo_workflow_ops)         # 方向34：布井辅助面板（视图锚点/意图信号）
 add_paleo_test(tst_mappingworkbench LIBS paleo_ai paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_attribute_table paleo_qgis_edit paleo_qgis_map paleo_services_core paleo_services_runtime paleo_services_stratigraphy paleo_store paleo_ui_common paleo_ui_data paleo_ui_edittools paleo_ui_mapping paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping paleo_workflow_ops paleo_workflow_seismic) # 伞式 + #410 属性表宿主回归
 target_compile_definitions(tst_mappingworkbench PRIVATE PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}") # H1：命令登记表 ↔ 分派源码一致性
 if(WIN32)
@@ -493,7 +489,6 @@ set_tests_properties(tst_panels_dataops PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_mappingpages LIBS paleo_ai_onnx paleo_domain paleo_linkage paleo_qgis_map paleo_services_capability paleo_store paleo_ui_data paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping)
 add_paleo_test(tst_wellattributes LIBS paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping paleo_workflow_ops)
 add_paleo_test(tst_project_wellinputs LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_projectdata paleo_services_well paleo_store paleo_workflow_mapping paleo_workflow_seismic)
-add_paleo_test(tst_project_paleomaps LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_theme paleo_workflow_mapping paleo_workflow_ops)
 add_paleo_test(tst_factorworkflow LIBS paleo_workflow) # m2(B)：单因素生成链真实栈（tst_workflows 模式）
 add_paleo_test(tst_composeworkflow LIBS paleo_app paleo_linkage paleo_qgis_map paleo_store paleo_ui_edittools paleo_ui_shell paleo_workflow_mapping) # m2(C)：相属性回写 edit buffer + 壳自动编辑态（tst_ui 模式；伞式兼容样本）
 add_paleo_test(tst_startupdatabases LIBS paleo_app paleo_qgis_map paleo_store paleo_ui_shell paleo_ui_wellsection) # 空用户 CRS 库迁移及连井剖面工程绑定生命周期（直接用 AppContext：closure 即需 paleo_app，伞式=真实最小）
@@ -543,9 +538,7 @@ add_paleo_test_batch(tst_asset_workflow_batch
     tests/workflow/tst_agentattachmentimport.cpp)
 # #977：资料关联门面直接测试——视图层改经门面写 catalog 后，锁逐参转发的目录终态
 # （挂接不夺主/置未决/升主降旧主/新建实体）、拒绝原因透传与空目录指针拒绝。
-add_paleo_test(tst_drawctl LIBS paleo_qgis_map paleo_store paleo_ui_edittools paleo_ui_mapping paleo_workflow_mapping)
 add_paleo_test(tst_procdialog LIBS paleo_qgis)
-add_paleo_test(tst_rehydrate LIBS paleo_app paleo_io paleo_qgis_map paleo_services_runtime paleo_store)                               # 伞式（app 面全栈，兼容样本）
 # tst_release 已并入上方 #980 第四批 tst_metadata_store_batch。
 add_paleo_test(tst_sequenceframework_ui LIBS paleo_domain paleo_services_core paleo_store paleo_ui_stratigraphy)  # 方向28：格架面板/柱状视图无头断言
 # #980 第四十八批：6 个 dock/notification/release/ribbon/task UI QTest 共享
@@ -555,7 +548,6 @@ add_paleo_test(tst_sequenceframework_ui LIBS paleo_domain paleo_services_core pa
 # 依赖、compile definitions、perf/RUN_SERIAL 属性或自定义 main。迁移后仅修正
 # ../src、perfbudget_relax 与 uipolish fixture 相对包含层级。
 add_paleo_test_batch(tst_shell_task_ui_batch MODULE ui LIBS paleo_services_capability paleo_services_runtime paleo_store paleo_ui_common paleo_ui_notify paleo_ui_shell paleo_ui_theme TESTS tst_dockmanager tst_notifications tst_releasepanel tst_ribboncollapse tst_taskpanel tst_taskservice SOURCES tests/ui/tst_dockmanager.cpp tests/ui/tst_notifications.cpp tests/ui/tst_releasepanel.cpp tests/ui/tst_ribboncollapse.cpp tests/ui/tst_taskpanel.cpp tests/ui/tst_taskservice.cpp)
-add_paleo_test(tst_attrpanel LIBS paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_data)
 # ---- merged worktree waves ----
 # 方向50：IO 容错、导入诊断、SDK 消费与工作簿边角回归。
 add_paleo_test(tst_wellfileparsers LIBS paleo_io)
@@ -597,7 +589,6 @@ add_paleo_test(tst_faciespartition LIBS paleo_qgis)
 add_paleo_test(tst_layoutpalette LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_layoutitempanel LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_layoutexport LIBS paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_ui_layout paleo_ui_theme)
-add_paleo_test(tst_mapbook LIBS paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_layout paleo_ui_theme paleo_workflow_mapping)              # goal/mapbook-reporting：格序列/模板/蒙太奇/批量队列
 add_paleo_test(tst_layoutundo LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_layoutdesigner_full LIBS paleo_qgis_map paleo_ui_layout)
 add_paleo_test(tst_standardelements LIBS paleo_qgis) # 方向25：标准图件元素工厂 + 三类内容模板骨架
@@ -629,10 +620,6 @@ target_compile_definitions(tst_seismic_section PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 target_compile_definitions(tst_import PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_previewmap_canvas LIBS paleo_qgis)
-add_paleo_test(tst_previewmap_tools LIBS paleo_qgis)
-add_paleo_test(tst_previewmap_identify LIBS paleo_qgis)
-add_paleo_test(tst_previewmap_page LIBS paleo_qgis_map paleo_store paleo_ui_preview paleo_ui_theme)
 add_paleo_test(tst_previewmap_assets LIBS paleo_domain paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme)
 target_compile_definitions(tst_previewmap_assets PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -668,7 +655,6 @@ target_compile_definitions(tst_folderimport PRIVATE
 # tst_cataloghealth（体检召回）已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
 add_paleo_test(tst_dataexport LIBS paleo_workflow)
 add_paleo_test(tst_exportpipeline LIBS paleo_domain paleo_qgis_layout paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_data paleo_ui_shell paleo_workflow_mapping)
-add_paleo_test(tst_paleomaplibrary LIBS paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_core paleo_services_preview paleo_services_runtime paleo_store paleo_ui_data paleo_ui_mapping paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_workflow_mapping paleo_workflow_ops paleo_workflow_project)
 add_paleo_test(tst_previewdoc LIBS paleo_services paleo_qgis)
 target_compile_definitions(tst_previewdoc PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -1059,4 +1045,188 @@ add_paleo_test_batch(tst_workflowstore_grp_batch
     tests/workflow/tst_k2_well_display_contract.cpp
     tests/workflow/tst_l2_seismic_display_contract.cpp
     tests/workflow/tst_m2_wellsection_display_contract.cpp
+)
+
+# 10 个 qgis 地图族测试并入共享 runner——ctest 逻辑名、逐项进程、沙箱不变，LIBS 取并集
+# （静态链接未用符号不进产物；独立进程无互染），不再重复链接 10 份高度重叠的 qgis_map/ui 闭包。
+# 合并资格已审计：类名唯一、无夹具路径依赖、无额外 cmake 接线；main 全为同一
+# QgisRuntime::initialize→qExec→shutdown 形态（PALEO_QTEST_QGIS_MAIN 批次宏承载）。
+add_paleo_test_batch(tst_qgis_mapfamily_batch
+  MODULE ui
+  LIBS paleo_qgis_map paleo_services_preview paleo_ui_common paleo_ui_theme paleo_linkage paleo_store paleo_ui_mapping paleo_ui_wellcomposite paleo_workflow_mapping paleo_domain paleo_io paleo_io_parse paleo_services_projectdata paleo_services_runtime paleo_services_well paleo_ui_preview paleo_qgis_layout paleo_ui_layout Qt6::Pdf paleo_workflow_ops paleo_services_core paleo_ui_data paleo_ui_shell paleo_workflow_project paleo_workflow_seismic
+  TESTS
+    tst_coordinateinputs
+    tst_geologyux
+    tst_import_preview
+    tst_mapbook
+    tst_mapbook_delivery
+    tst_offlinebasemap
+    tst_paleomaplibrary
+    tst_project_paleomaps
+    tst_projectsetup
+    tst_wellsiting_panel
+  SOURCES
+    tests/qgis/tst_coordinateinputs.cpp
+    tests/qgis/tst_geologyux.cpp
+    tests/qgis/tst_import_preview.cpp
+    tests/qgis/tst_mapbook.cpp
+    tests/qgis/tst_mapbook_delivery.cpp
+    tests/qgis/tst_offlinebasemap.cpp
+    tests/qgis/tst_paleomaplibrary.cpp
+    tests/qgis/tst_project_paleomaps.cpp
+    tests/qgis/tst_projectsetup.cpp
+    tests/qgis/tst_wellsiting_panel.cpp
+)
+# #980 小族批：io-services 并集/display 生命周期并集/六微型族共享 runner，ctest 逻辑名/逐项进程/沙箱/label 不变。
+
+add_paleo_test_batch(tst_ioservices_grp_batch
+  MODULE io
+  LIBS paleo_io paleo_services paleo_workflow
+  TESTS
+    tst_areamodel
+    tst_datagraph
+    tst_horizonexchange
+    tst_import_performance
+    tst_import_ux
+    tst_nativeimport
+    tst_projectcoordinates
+  SOURCES
+    tests/io/tst_areamodel.cpp
+    tests/io/tst_datagraph.cpp
+    tests/io/tst_horizonexchange.cpp
+    tests/io/tst_import_performance.cpp
+    tests/io/tst_import_ux.cpp
+    tests/io/tst_nativeimport.cpp
+    tests/io/tst_projectcoordinates.cpp
+)
+
+add_paleo_test_batch(tst_displaylife_grp_batch
+  MODULE ui
+  LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_store paleo_services_runtime paleo_services_seismic paleo_services_toolresults paleo_ui_common paleo_ui_seismic paleo_ui_wellsection paleo_workflow_capability paleo_workflow_results paleo_workflow_seismic
+  TESTS
+    tst_l2_seismic_display_native
+    tst_m2_wellsection_display_lifecycle
+    tst_m2_wellsection_display_native
+  SOURCES
+    tests/ui/tst_l2_seismic_display_native.cpp
+    tests/ui/tst_m2_wellsection_display_lifecycle.cpp
+    tests/ui/tst_m2_wellsection_display_native.cpp
+)
+
+add_paleo_test_batch(tst_pythonrt_pair_batch
+  MODULE services
+  LIBS paleo_services_pythonruntime
+  TESTS
+    tst_python_linux_unavailable
+    tst_python_windows_unavailable
+  SOURCES
+    tests/services/tst_python_linux_unavailable.cpp
+    tests/services/tst_python_windows_unavailable.cpp
+)
+
+add_paleo_test_batch(tst_vdbpair_batch
+  MODULE services
+  LIBS paleo_services_vdb
+  TESTS
+    tst_vdbengine
+    tst_vdbsettings
+  SOURCES
+    tests/services/tst_vdbengine.cpp
+    tests/services/tst_vdbsettings.cpp
+)
+
+add_paleo_test_batch(tst_storesql_pair_batch
+  MODULE store
+  LIBS paleo_store Qt6::Sql
+  TESTS
+    tst_area_source_delta
+    tst_stratigraphy_web_store
+  SOURCES
+    tests/services/tst_area_source_delta.cpp
+    tests/services/tst_stratigraphy_web_store.cpp
+)
+
+add_paleo_test_batch(tst_wfresults_pair_batch
+  MODULE workflow
+  LIBS paleo_workflow_results
+  TESTS
+    tst_chatresults
+    tst_h7_resultbudget
+  SOURCES
+    tests/workflow/tst_chatresults.cpp
+    tests/workflow/tst_h7_resultbudget.cpp
+)
+
+add_paleo_test_batch(tst_qgismisc_grp_batch
+  MODULE ui
+  LIBS paleo_qgis paleo_app paleo_ai_onnx paleo_onnx_fixture
+  TESTS
+    tst_basemap_project
+    tst_samplepoint_presentation
+    tst_tile_agent
+  SOURCES
+    tests/qgis/tst_basemap_project.cpp
+    tests/qgis/tst_samplepoint_presentation.cpp
+    tests/qgis/tst_tile_agent.cpp
+)
+
+# tst_l2_seismic_display_lifecycle 保留独立 target：并入批次后 flaky 率升高（7 跑 2 红 vs 对照 5 跑 0 红），
+# 无法证实预存——按批次纪律移出，保持原独立形态（#980）。
+add_paleo_test(tst_l2_seismic_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_common paleo_ui_seismic paleo_workflow_seismic)
+# #980 qgis /usr 前缀族：37 个手写 initialize("/usr") main 中 17 个干净件共享 runner
+# （宏变体 PALEO_QTEST_QGISPREFIX_MAIN 承载），ctest 逻辑名/逐项进程/沙箱/label 不变。
+
+add_paleo_test_batch(tst_qgispure_grp_batch
+  MODULE ui
+  LIBS paleo_qgis
+  TESTS
+    tst_previewmap_canvas
+    tst_previewmap_identify
+    tst_previewmap_tools
+    tst_projectsvc
+  SOURCES
+    tests/qgis/tst_previewmap_canvas.cpp
+    tests/qgis/tst_previewmap_identify.cpp
+    tests/qgis/tst_previewmap_tools.cpp
+    tests/qgis/tst_projectsvc.cpp
+)
+
+add_paleo_test_batch(tst_wc_grp_batch
+  MODULE ui
+  LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_store paleo_ui_theme paleo_ui_wellcomposite
+  TESTS
+    tst_wellcomposite_a11y
+    tst_wellcomposite_framework
+    tst_welllog_defaultview
+    tst_wellcomposite_depth
+    tst_wellcomposite_multiwell
+    tst_wellcomposite_editing
+    tst_wellcomposite_shell
+  SOURCES
+    tests/ui/tst_wellcomposite_a11y.cpp
+    tests/ui/tst_wellcomposite_framework.cpp
+    tests/ui/tst_welllog_defaultview.cpp
+    tests/ui/tst_wellcomposite_depth.cpp
+    tests/ui/tst_wellcomposite_multiwell.cpp
+    tests/ui/tst_wellcomposite_editing.cpp
+    tests/ui/tst_wellcomposite_shell.cpp
+)
+
+add_paleo_test_batch(tst_mapmisc_grp_batch
+  MODULE ui
+  LIBS paleo_app paleo_io paleo_qgis_edit paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_data paleo_ui_edittools paleo_ui_mapping paleo_ui_preview paleo_ui_theme paleo_workflow paleo_workflow_mapping
+  TESTS
+    tst_attrpanel
+    tst_drawctl
+    tst_previewmap_page
+    tst_pyramid_consume
+    tst_rehydrate
+    tst_singlefactor_constraintcrs
+  SOURCES
+    tests/ui/tst_attrpanel.cpp
+    tests/ui/tst_drawctl.cpp
+    tests/ui/tst_previewmap_page.cpp
+    tests/ui/tst_pyramid_consume.cpp
+    tests/ui/tst_rehydrate.cpp
+    tests/ui/tst_singlefactor_constraintcrs.cpp
 )

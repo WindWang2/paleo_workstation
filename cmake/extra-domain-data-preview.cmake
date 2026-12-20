@@ -257,9 +257,6 @@ target_link_libraries(paleo_services INTERFACE paleo_services_preview)
 # ==== merged from cmake/extra-import-ux.cmake ====
 target_sources(paleo_io_obj PRIVATE src/io/dataimport_log.cpp src/io/importrecovery.cpp
                                src/io/importclassification.cpp)
-add_paleo_test(tst_import_ux LIBS paleo_services paleo_io)
-add_paleo_test(tst_import_preview LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_services_projectdata paleo_services_runtime paleo_services_well paleo_store paleo_ui_preview paleo_ui_theme paleo_ui_wellcomposite)
-add_paleo_test(tst_import_performance LIBS paleo_workflow paleo_services paleo_io)
 # UI helpers registered here to avoid editing the shared module source table.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/ui/dialogs/folderconfirm_preview.cpp")
 # P4b：源已迁出 paleo_ui
@@ -287,10 +284,6 @@ target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/projectsetupdialog.cpp 
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
-add_paleo_test(tst_offlinebasemap LIBS paleo_qgis_map paleo_services_runtime paleo_store paleo_workflow_ops)
-add_paleo_test(tst_projectsetup LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_services_projectdata paleo_services_runtime paleo_services_well paleo_store paleo_ui_data paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic)
-add_paleo_test(tst_projectcoordinates LIBS paleo_io paleo_services)
-add_paleo_test(tst_geologyux LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping)
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 if(PALEO_PYTHON3)
@@ -354,7 +347,6 @@ target_sources(paleo_qgis_map_obj PRIVATE
 target_sources(paleo_ui_shell_obj PRIVATE
   src/ui/paleomainwindow_coordinates.cpp
 )
-add_paleo_test(tst_coordinateinputs LIBS paleo_qgis_map paleo_services_preview paleo_ui_common paleo_ui_theme)
 
 # ==== merged from cmake/extra-data.cmake ====
 # wave/data-foundation —— 本方向新增源文件/测试的挂载点（见 CMakeLists.txt
@@ -372,7 +364,6 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/horizongridexchange.cpp)
 target_sources(paleo_io_parse_obj PRIVATE src/io/sectiontopscsv.h src/io/sectiontopscsv.cpp)
 add_paleo_test(tst_originalpackage LIBS paleo_services paleo_io)
 target_compile_definitions(tst_originalpackage PRIVATE PALEO_ORIGINAL_FIXTURES="${CMAKE_SOURCE_DIR}")
-add_paleo_test(tst_horizonexchange LIBS paleo_services paleo_io)
 
 # #980 第三十五批：5 个 Data_service-backed workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
@@ -398,7 +389,6 @@ add_paleo_test_batch(tst_dataworkflow_batch
 # ==== merged from cmake/extra-data-asset-deepening.cmake ====
 # 任务 A（数据/资产/图谱深化 2026-10-13）：资料图谱契约/性能回归
 # （tst_datagraph：#424 交付的 datagraph 家族首个直接测试）。
-add_paleo_test(tst_datagraph LIBS paleo_workflow paleo_io)
 add_paleo_test(tst_dataopssidecar LIBS paleo_store)  # sidecar 原子写/损坏告警
 # opt-01（2026-10-16）：资料图谱页返回栈页面级契约。
 # tst_datagraphpage 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。
@@ -430,7 +420,6 @@ set_tests_properties(tst_mem_budget PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_importqueue_progress LIBS paleo_services_runtime paleo_ui_data paleo_services)
 
 # ---- B3：栅格金字塔消费侧（Lazy 批量接线 + GDAL .ovr + 大图读块对照）----
-add_paleo_test(tst_pyramid_consume LIBS paleo_io paleo_qgis_map)
 
 # ---- B4：catalog.sqlite 触发条件实测（PALEO_CATALOG_SCALE 按需；默认 SKIP）----
 add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store)
@@ -446,7 +435,6 @@ add_paleo_test(tst_catalog_scale LIBS paleo_io paleo_store)
 # 自动 include 本文件）。交付：D1 派生登记 sink + 深度装配链；D2 剖面生命
 # 周期回归；D3 打印对话框原生接线。
 
-add_paleo_test(tst_wellcomposite_shell LIBS paleo_domain paleo_io_parse paleo_qgis_map paleo_store paleo_ui_wellcomposite paleo_io)
 # 伞式（app 面全栈）：AppContext + PaleoMainWindow 真实壳驱动剖面生命周期
 add_paleo_test(tst_sectionlifecycle LIBS paleo_app paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_projectdata paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_notify paleo_ui_seismic paleo_ui_shell paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_seismic)
 

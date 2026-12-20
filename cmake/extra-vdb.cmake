@@ -46,7 +46,6 @@ if(WIN32)
   target_link_libraries(paleo_services_vdb INTERFACE crypt32)
 endif()
 
-add_paleo_test(tst_vdbsettings LIBS paleo_services_vdb)
 add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)
 
 # 契约测试默认起仓库钉住的模拟器子模块；PALEO_VDB_SIMULATOR_DIR 可以指到别的 checkout。
@@ -55,7 +54,6 @@ add_paleo_test(tst_vdbgateway_contract LIBS paleo_services_vdb Qt6::Sql)
 target_compile_definitions(tst_vdbgateway_contract PRIVATE
   PALEO_VDB_SIMULATOR_DEFAULT="${CMAKE_SOURCE_DIR}/vendor/vdb-simulator")
 
-add_paleo_test(tst_vdbengine LIBS paleo_services_vdb)
 
 # PR-C Task 2：线格式记录 ↔ Paleo 表格文本的适配器。编进 paleo_io：分层表要调
 # 同库的 writeWellLayerTable，尺子是同库的四个井文本解析器。

@@ -685,6 +685,10 @@ void DataPreviewTabs::rebuildAssetTab(const QString &assetId)
   auto *pageLay = qobject_cast<QVBoxLayout *>(page->layout());
   if (!pageLay)
     return;
+  // #1387：换版本/资产关联变化的重建与关页签同口径——先问未保存 TOP 编辑；
+  // 取消（或保存失败）则放弃重建，旧页与编辑保留。
+  if (!resolveUnsavedEdits(page))
+    return;
   forgetWellDisplay(assetId); // K2：重建得新代次（新正文登记时再分配）
   clearDetails(assetId);
   while (QLayoutItem *it = pageLay->takeAt(0))

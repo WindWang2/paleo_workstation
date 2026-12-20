@@ -587,9 +587,6 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/laswriter.cpp)
 # tst_petrophys（公式/对齐/QC 核）与 tst_curveexpr（表达式引擎）已并入 paleo-tests.cmake 的 #980 第四十六批 runner。
 # tst_petrophysregistration 已并入 extra-well-logset.cmake 的 #980 第四十四批 runner。
 add_paleo_test(tst_petrophyspanel LIBS paleo_ui_stratigraphy)      # 参数面板（意图信号/回填门控，offscreen）
-add_paleo_test(tst_petrophysperf LIBS paleo_workflow) # 20 井批跑实测档案（BASELINE 行，比率门）
-target_compile_definitions(tst_petrophysperf PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # #276：测井计算装配缝回归（真实 PaleoMainWindow + attachWorkflows +
 # PaleoTaskService——连井面板资产 id ast-N → 井实体 id well-N 映射回填）。
 add_paleo_test(tst_petrophys_assembly LIBS paleo_io paleo_linkage paleo_services_preview paleo_services_runtime paleo_services_well paleo_store paleo_ui_shell paleo_ui_stratigraphy)
@@ -658,7 +655,6 @@ add_paleo_test_batch(tst_datawell_services_batch
     tests/services/tst_petrophysregistration.cpp
     tests/services/tst_welllogset.cpp
     tests/services/tst_welllogset_tvd.cpp)
-add_paleo_test(tst_welllogset_perf LIBS paleo_services)
 set_tests_properties(tst_welllogset_perf PROPERTIES RUN_SERIAL TRUE)
 # #980 第二十八批：4 个井轨迹/井曲线/断层面 workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 4 份

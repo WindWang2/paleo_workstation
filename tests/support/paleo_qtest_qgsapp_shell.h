@@ -9,4 +9,7 @@ namespace PaleoTestBatch
 // 此前无法入批的原因）。进程退出不调 exitQgis：断言型测试无写出面，进程回收即清理；
 // 独立形态仍保留原 main 的 exitQgis 逐字语义（见 paleo_qtest_qgsapp_main.h）。
 void ensureQgsAppShell( int argc, char **argv );
+// GUI 模式变体（QgsApplication(argc,argv,true) 家族）：仅可入全 GUI 成员的 runner——
+// 与 false 壳同进程互斥（QCoreApplication 单例不可换型重建），cmake 层按 runner 分组保证。
+void ensureQgsGuiAppShell( int argc, char **argv );
 } // namespace PaleoTestBatch

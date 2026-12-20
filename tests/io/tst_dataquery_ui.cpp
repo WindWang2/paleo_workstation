@@ -4,6 +4,7 @@
 // 验证：逻辑结果五视图一致、跨页候选、漏斗约束下的可操作选区、坏分享串
 // 不清空、查询零工程写入（catalog revision + 工程文件哈希 + GUI 线程 stat
 // 走查，interposer 同 tst_assetpaging 先例）。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QCryptographicHash>
@@ -677,5 +678,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestDataQueryUi)
+PALEO_QTEST_MAIN( TestDataQueryUi )
 #include "tst_dataquery_ui.moc"

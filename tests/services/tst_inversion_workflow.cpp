@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "algorithms/inversion/wavelet.h"
 #include "algorithms/inversion/volume.h"
 // goal/seismic-inversion — 反演编排三段式：DERIVED 登记、并行确定性、取消诚实。
@@ -713,5 +714,5 @@ void TestInversionWorkflow::reclaimTempVolumeOnlyRemovesPaleoInvDirs()
     InversionWorkflow::reclaimTempVolume(QString());
 }
 
-QTEST_MAIN(TestInversionWorkflow)
+PALEO_QTEST_MAIN( TestInversionWorkflow )
 #include "tst_inversion_workflow.moc"

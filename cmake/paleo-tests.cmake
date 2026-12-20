@@ -566,12 +566,6 @@ add_paleo_test(tst_layoutdesigner_full LIBS paleo_qgis_map paleo_ui_layout)
 # ---- wave/data-foundation ----
 # tst_catalog / tst_catalogroles 已并入 #980 第二批 tst_catalog_store_batch
 #（cmake/extra-domain-data-preview.cmake），ctest 逻辑名不变。
-add_paleo_test(tst_projectparsers LIBS paleo_io_parse)
-target_compile_definitions(tst_projectparsers PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-add_paleo_test(tst_horizonbinner LIBS paleo_io)
-target_compile_definitions(tst_horizonbinner PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 add_paleo_test(tst_segy_lines LIBS paleo_io)
 target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
@@ -607,9 +601,6 @@ target_compile_definitions(tst_datapreview PRIVATE
 add_paleo_test_batch(tst_data_document_ui_batch MODULE ui LIBS paleo_io paleo_services_core paleo_services_preview paleo_store paleo_ui_common paleo_ui_data paleo_ui_preview paleo_ui_theme paleo_workflow_ops TESTS tst_assetpaging tst_datagraphpage tst_dataops_incremental tst_dataops_ui_receipts tst_datapreview_documents tst_workspacedocuments SOURCES tests/ui/tst_assetpaging.cpp tests/ui/tst_datagraphpage.cpp tests/ui/tst_dataops_incremental.cpp tests/ui/tst_dataops_ui_receipts.cpp tests/ui/tst_datapreview_documents.cpp tests/ui/tst_workspacedocuments.cpp)
 target_link_libraries(tst_data_document_ui_batch PRIVATE ${CMAKE_DL_LIBS})
 # ---- W7 新接缝测试（docs/UI_LAYER_PLAN.md）----
-add_paleo_test(tst_folderimport LIBS paleo_workflow paleo_io paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_data paleo_workflow_project)
-target_compile_definitions(tst_folderimport PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # ---- 方向 30：工区数据管线与健康管理 ----
 # tst_assetpaging 及其 CMAKE_DL_LIBS 链接已并入上方 #980 第四十九批 runner。
 # tst_cataloghealth（体检召回）已并入 extra-domain-core.cmake 的 #980 第四十五批 runner。
@@ -1505,3 +1496,61 @@ add_paleo_test_batch(tst_svcqgisapp_grp_batch
     tests/services/tst_layerservice.cpp
 )
 target_sources(tst_svcqgisapp_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_shell.cpp)
+
+# #980 主题并集波：10 个 wired 干净件（RUN_SERIAL/timeout 属性随逻辑名存活，
+# PROJECT_FIXTURE_DIR 批次级同值定义）入 4 个 runner。ctest 逻辑名/逐项进程/沙箱/label 不变。
+
+add_paleo_test_batch(tst_invperf_grp_batch
+  MODULE services
+  LIBS paleo_workflow
+  TESTS
+    tst_inversion_perf
+    tst_inversion_workflow
+    tst_petrophysperf
+  SOURCES
+    tests/services/tst_inversion_perf.cpp
+    tests/services/tst_inversion_workflow.cpp
+    tests/services/tst_petrophysperf.cpp
+)
+target_compile_definitions(tst_invperf_grp_batch PRIVATE
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+
+add_paleo_test_batch(tst_cplotperf_grp_batch
+  MODULE services
+  LIBS paleo_services
+  TESTS
+    tst_crossplot_perf
+    tst_welllogset_perf
+  SOURCES
+    tests/services/tst_crossplot_perf.cpp
+    tests/services/tst_welllogset_perf.cpp
+)
+
+add_paleo_test_batch(tst_qgisp3_grp_batch
+  MODULE qgis
+  LIBS paleo_domain paleo_workflow paleo_qgis paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_workflow_capability paleo_workflow_project paleo_ui_data
+  TESTS
+    tst_folderimport
+    tst_i4_navigation_atoms
+  SOURCES
+    tests/qgis/tst_folderimport.cpp
+    tests/qgis/tst_i4_navigation_atoms.cpp
+)
+target_compile_definitions(tst_qgisp3_grp_batch PRIVATE
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+
+add_paleo_test_batch(tst_iox_grp_batch
+  MODULE io
+  LIBS paleo_io paleo_io_parse paleo_services_preview paleo_ui_data paleo_ui_theme paleo_ui_wellcomposite
+  TESTS
+    tst_dataquery_ui
+    tst_horizonbinner
+    tst_projectparsers
+  SOURCES
+    tests/io/tst_dataquery_ui.cpp
+    tests/io/tst_horizonbinner.cpp
+    tests/io/tst_projectparsers.cpp
+)
+target_link_libraries(tst_iox_grp_batch PRIVATE ${CMAKE_DL_LIBS})
+target_compile_definitions(tst_iox_grp_batch PRIVATE
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")

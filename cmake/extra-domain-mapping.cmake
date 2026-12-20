@@ -643,7 +643,6 @@ target_sources(paleo_services_core_obj PRIVATE src/services/crossplotsamples.cpp
 add_paleo_test(tst_crossplotpanel LIBS paleo_services_core paleo_services_well paleo_ui_theme paleo_ui_wellcomposite)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/crossplotcontroller.cpp)
-add_paleo_test(tst_crossplot_perf LIBS paleo_services)
 set_tests_properties(tst_crossplot_perf PROPERTIES RUN_SERIAL TRUE)
 add_paleo_test(tst_crossplot_controller LIBS paleo_app)
 

@@ -6,6 +6,7 @@
 // 固定版本井资料三事实、地震测线真实显示完成与顶替/取消、版本精确 SHA
 // 闸与 per-request 只读策略（不写 Catalog）。offscreen 断言；真实可见
 // 窗口验证走 PALEO_I4_GUI_EVIDENCE_DIR 手动流程（实施记录另载）。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -14,7 +15,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 
-#include "helpers/previewfixture.h"
+#include "../helpers/previewfixture.h"
 #include "../src/ai/chat/domaintools.h"
 #include "../src/ai/chat/navigationtools.h"
 #include "../src/catalog/datacatalog.h"
@@ -1169,17 +1170,7 @@ void TestI4NavigationAtoms::guiEvidenceDemo()
   transcript.close();
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize(QStringLiteral("/usr")))
-  {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestI4NavigationAtoms tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGISPREFIX_MAIN( TestI4NavigationAtoms )
+
 
 #include "tst_i4_navigation_atoms.moc"

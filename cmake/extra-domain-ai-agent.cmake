@@ -904,9 +904,6 @@ target_sources(paleo_app_obj PRIVATE
 # 导航原子覆盖真实选择总线/主画布/预览页与 runner 分派：链 paleo_ui +
 # paleo_qgis + paleo_workflow（offscreen 断言；真实可见窗口验证走手动
 # PALEO_I4_GUI_EVIDENCE_DIR 流程，同 I3 先例）。
-add_paleo_test(tst_i4_navigation_atoms LIBS paleo_workflow paleo_qgis paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_workflow_capability)
-target_compile_definitions(tst_i4_navigation_atoms PRIVATE
-  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 
 # ==== merged from cmake/extra-k1-agent-trace-inversion-atoms.cmake ====
 # 并行方向挂点：codex/paleo-k1-agent-trace-inversion-atoms-20261129（K1 受管单道相对阻抗反演原子）

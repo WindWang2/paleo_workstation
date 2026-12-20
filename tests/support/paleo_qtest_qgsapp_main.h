@@ -46,3 +46,39 @@ int main( int argc, char *argv[] ) \
 }
 
 #endif
+
+#if defined( PALEO_QTEST_BATCHED ) && defined( BATCHED_TEST_NAME )
+
+#define PALEO_QTEST_QGSAPPGUI_MAIN( TestObject ) \
+void paleoRegister##TestObject() \
+{ \
+  ::PaleoTestBatch::registerTestCase( QStringLiteral( BATCHED_TEST_NAME ), \
+      []( int argc, char **argv ) -> int { \
+        TESTLIB_SELFCOVERAGE_START( #TestObject ) \
+        QT_PREPEND_NAMESPACE( QTest::Internal::callInitMain )<TestObject>(); \
+        QCoreApplication::setApplicationName( QStringLiteral( BATCHED_TEST_NAME ) ); \
+        ::PaleoTestBatch::ensureQgsGuiAppShell( argc, argv ); \
+        TestObject tc; \
+        QTEST_SET_MAIN_SOURCE_PATH \
+        return QTest::qExec( &tc, argc, argv ); \
+      } ); \
+} \
+Q_CONSTRUCTOR_FUNCTION( paleoRegister##TestObject )
+
+#else
+
+#define PALEO_QTEST_QGSAPPGUI_MAIN( TestObject ) \
+int main( int argc, char *argv[] ) \
+{ \
+  QgsApplication app( argc, argv, true ); \
+  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH" ), true ); \
+  app.initQgis(); \
+  QgsApplication::processingRegistry(); \
+  GDALAllRegister(); \
+  TestObject tc; \
+  const int rc = QTest::qExec( &tc, argc, argv ); \
+  QgsApplication::exitQgis(); \
+  return rc; \
+}
+
+#endif

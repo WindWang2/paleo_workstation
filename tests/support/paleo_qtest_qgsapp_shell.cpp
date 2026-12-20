@@ -25,3 +25,19 @@ void PaleoTestBatch::ensureQgsAppShell( int argc, char **argv )
   }();
   (void)inited;
 }
+
+void PaleoTestBatch::ensureQgsGuiAppShell( int argc, char **argv )
+{
+  static bool inited = [argc, argv]() {
+    if ( QgsApplication::instance() )
+      return true;
+    static int argcCopy = argc;
+    auto *app = new QgsApplication( argcCopy, argv, true );
+    app->setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true );
+    app->initQgis();
+    QgsApplication::processingRegistry();
+    GDALAllRegister();
+    return true;
+  }();
+  (void)inited;
+}

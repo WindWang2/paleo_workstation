@@ -1,4 +1,5 @@
 // 层：数据（测试壳位于 tests/，被测对象为 services 批处理任务面；性能档案）
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include <QDir>
@@ -142,5 +143,5 @@ void TestPetroPhysPerf::testRealA1Smoke()
 #endif
 }
 
-QTEST_MAIN(TestPetroPhysPerf)
+PALEO_QTEST_MAIN( TestPetroPhysPerf )
 #include "tst_petrophysperf.moc"

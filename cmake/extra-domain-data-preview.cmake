@@ -458,8 +458,6 @@ add_paleo_test(tst_dataquery LIBS paleo_ui_data)
 
 # 端到端：真实临时工程 + DataListPanel 五视图/分页/选区/漏斗提交面。
 # RUN_SERIAL：含 300+ 资产刷新与 stat 走查断言（tst_assetpaging 同先例）。
-add_paleo_test(tst_dataquery_ui LIBS paleo_io paleo_services_preview paleo_ui_data paleo_ui_theme paleo_workflow_ops)
-target_link_libraries(tst_dataquery_ui PRIVATE ${CMAKE_DL_LIBS})
 set_tests_properties(tst_dataquery_ui PROPERTIES RUN_SERIAL TRUE)
 
 # ==== merged from cmake/extra-p1-import-integrity.cmake ====

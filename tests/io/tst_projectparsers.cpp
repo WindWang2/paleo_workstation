@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <cmath>
 #include <QFile>
@@ -308,5 +309,5 @@ void TestProjectParsers::segyTextHeaderCodecRoundTrip()
            QString::fromLatin1(text));
 }
 
-QTEST_MAIN(TestProjectParsers)
+PALEO_QTEST_MAIN( TestProjectParsers )
 #include "tst_projectparsers.moc"

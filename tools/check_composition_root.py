@@ -46,6 +46,7 @@ VIEW_LOCAL_TYPES = {
     "PaleoMapBookController",
     "MappingReferenceController",
     "MappingWorkbenchCommandController",
+    "WorkspaceStatusBarController",  # 纯 QStatusBar 控件控制器（无 domain/service/workflow 依赖）
 }
 
 

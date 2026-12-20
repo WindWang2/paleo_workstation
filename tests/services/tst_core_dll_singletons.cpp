@@ -1,5 +1,5 @@
 #include "domain/arearules.h"
-#include "qgis/qgsheadlesstestfixture.h"
+#include "../support/qgsheadlesstestfixture.h"
 #include "qgis/qgisruntime.h"
 #include "services/commandspec.h"
 #include "services/errorhub.h"

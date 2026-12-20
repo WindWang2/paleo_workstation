@@ -1,7 +1,5 @@
-// 层：QGIS 封装
+// 层：测试壳
 #pragma once
-
-#include "domain/paleoexport.h"
 
 #include <QString>
 
@@ -10,7 +8,7 @@ class QgsProject;
 // RAII headless QGIS fixture for core/GIS/plugin tests.
 // Ensures QgisRuntime is initialized once per process and resets QgsProject state
 // on entry and destruction without shutting down process-lifetime provider registries.
-class PALEO_DATA_GIS_EXPORT QgsHeadlessTestFixture {
+class QgsHeadlessTestFixture {
 public:
   explicit QgsHeadlessTestFixture(const QString &prefixPath = QString());
   ~QgsHeadlessTestFixture();

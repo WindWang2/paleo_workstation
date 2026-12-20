@@ -981,8 +981,6 @@
         "src/qgis/qgisprojectservice_map.cpp",
         "src/qgis/qgisruntime.cpp",
         "src/qgis/qgisstyleservice.cpp",
-        "src/qgis/qgsheadlesstestfixture.cpp",
-        "src/qgis/qgsheadlesstestfixture.h",
         "src/qgis/referenceview.h",
         "src/qgis/samplepointstyle.cpp",
         "src/qgis/samplepointstyle.h",

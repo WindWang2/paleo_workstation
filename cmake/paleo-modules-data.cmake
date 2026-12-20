@@ -171,8 +171,6 @@ add_library(paleo_qgis_map_obj OBJECT
   src/qgis/mappingfeatureidentity.h
   src/qgis/qgislayerservice_presentation.cpp
   src/qgis/qgiscanvascontroller.cpp
-  src/qgis/qgsheadlesstestfixture.cpp
-  src/qgis/qgsheadlesstestfixture.h
   src/qgis/qgisprocessingservice.cpp
   src/qgis/qgisstyleservice.cpp
   src/qgis/seismicclusterstyle.cpp

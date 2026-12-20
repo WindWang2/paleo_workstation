@@ -1795,8 +1795,6 @@
         "src/ui/paleodockwidget.h",
         "src/ui/paleoemptystate.cpp",
         "src/ui/paleoemptystate.h",
-        "src/ui/uipanelfactory.cpp",
-        "src/ui/uipanelfactory.h",
         "src/ui/webviewpanel.cpp",
         "src/ui/webviewpanel.h",
         "src/ui/workspace/builtinviewfactories.cpp",
@@ -1935,9 +1933,7 @@
         "src/ui/maptools/paleomaptools.cpp",
         "src/ui/maptools/paleomaptools.h",
         "src/ui/maptools/paleoshapetools.cpp",
-        "src/ui/maptools/paleoshapetools.h",
-        "src/ui/vertexeditorshim.cpp",
-        "src/ui/vertexeditorshim.h"
+        "src/ui/maptools/paleoshapetools.h"
       ],
       "links": [
         "paleo_domain",

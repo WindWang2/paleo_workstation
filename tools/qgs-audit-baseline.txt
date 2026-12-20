@@ -116,7 +116,6 @@ src/ui/ribbonpanels.cpp
 src/ui/seismic3d/seismic3dviewpanel.cpp
 src/ui/symbols/symbolpickerpanel.cpp
 src/ui/typedconstraintdrawcontroller.cpp
-src/ui/vertexeditorshim.cpp
 src/ui/wellsection/fencewidget.cpp
 src/workflow/compositionworkflow.cpp
 src/workflow/constraintfactorjobs_contours.cpp

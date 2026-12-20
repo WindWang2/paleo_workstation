@@ -119,8 +119,6 @@ src/ui/seismic3d/seismic3dviewpanel.cpp
 src/ui/symbols/symbolpickerpanel.cpp
 src/ui/typedconstraintdrawcontroller.cpp
 src/ui/typedconstraintdrawcontroller.h
-src/ui/vertexeditorshim.cpp
-src/ui/vertexeditorshim.h
 src/ui/wellsection/fencewidget.cpp
 src/workflow/compositionworkflow.cpp
 src/workflow/constraintfactorjobs_contours.cpp

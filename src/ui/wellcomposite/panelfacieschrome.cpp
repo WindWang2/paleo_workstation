@@ -4,6 +4,7 @@
 
 #include "../../linkage/selectioncontext.h"
 #include "../../workflow/wellfaciesworkflow.h"
+#include "../notifications/paleonotify.h"
 #include "../paleotheme.h"
 
 #include <QBoxLayout>
@@ -16,7 +17,6 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLineEdit>
-#include <QMessageBox>
 #include <functional>
 
 namespace WellComposite {
@@ -101,7 +101,7 @@ void WellCompositePanel::setupFaciesChrome(QWidget *topBar, QBoxLayout *topLay,
       if (reason.contains(QStringLiteral("API 密钥")) || reason.contains(QStringLiteral("服务地址"))
           || reason.contains(QStringLiteral("允许不加密")))
         m_btnFaciesService->click();
-      else QMessageBox::information(this,tr("当前井无法开始预测"),reason);
+      else PaleoNotify::information(this, tr("当前井无法开始预测"), reason);
       return;
     }
     if(m_wholeWellPreview){setProperty("locatePredictionOnReturn",true);m_btnShowFacies->setChecked(true);}

@@ -5,10 +5,10 @@
 #include "../../services/previewdoc.h"
 #include "../../services/areainventory.h"
 #include "../../services/wellreadiness.h"
+#include "../notifications/paleonotify.h"
 #include <QAction>
 #include <QInputDialog>
 #include <QMenu>
-#include <QMessageBox>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <cmath>
@@ -175,9 +175,8 @@ bool DataListPanel::tryShowSeismicSectionContextMenu(const QPoint &pos) {
   });
   auto *delAct = menu.addAction(tr("删除剖面…"));
   connect(delAct, &QAction::triggered, this, [this, sectionId, currentName] {
-    if (QMessageBox::question(this, tr("删除地震剖面"),
-                              tr("确定删除剖面「%1」及其全部标注吗？").arg(currentName)) ==
-        QMessageBox::Yes) {
+    if (PaleoNotify::ask(this, tr("删除地震剖面"),
+                         tr("确定删除剖面「%1」及其全部标注吗？").arg(currentName))) {
       emit seismicSectionDeleteRequested(sectionId);
     }
   });

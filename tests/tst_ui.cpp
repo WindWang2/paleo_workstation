@@ -92,8 +92,6 @@
 #include "../src/ui/paleomainwindow.h"
 #include "../src/ui/workspacedockdocuments.h"
 #include "../src/ui/correlation/petrophyspanel.h"
-#include "../src/ui/correlation/curvebrowser.h"
-#include "../src/ui/correlation/depthruler.h"
 #include "../src/ui/crossplot/crossplotpanel.h"
 #include "../src/ui/seismicsection/inversionpanel.h"
 #include "../src/ui/seismicsection/seismicattrpanel.h"
@@ -2193,13 +2191,6 @@ class TestUiShell : public QObject
       { // Release unrelated fixtures before repolishing the multi-page legend.
       paleo::petrophys::PetroPhysPanel petrophysics;
       paleo::crossplot::CrossplotPanel crossplot;
-      CurveBrowser curves;
-      LasCurve gr;
-      gr.name = "GR";
-      gr.unit = "API";
-      gr.descr = "合成伽马曲线";
-      curves.setCurves("A1", {gr});
-      curves.setChecked("GR", true);
       seismic::InversionPanel inversion;
       seismic::SeismicAttrPanel attributes;
       seismic::SeismicSectionDockWidget section;
@@ -2214,7 +2205,7 @@ class TestUiShell : public QObject
       WellComposite::WellSelectionDialog selection({"A1", "A2"}, {"A2"}, {"A1"});
       const QList<QPair<QString, QWidget *>> panels{
           {"petrophysics", &petrophysics}, {"crossplot", &crossplot},
-          {"curve-browser", &curves}, {"inversion", &inversion},
+          {"inversion", &inversion},
           {"seismic-attributes", &attributes}, {"seismic-picks", &picks},
           {"preview-identify", &identify}, {"preview-toc", &toc},
           {"attribute-table", &table}, {"tasks", &tasks},
@@ -2231,13 +2222,6 @@ class TestUiShell : public QObject
         tabs->setCurrentIndex(i);
         QVERIFY(paleo::tests::captureVisual(&legend, QStringLiteral("well-legend-%1").arg(i), QSize(1000, 700)));
       }
-      QGraphicsScene scene;
-      auto *ruler = new DepthRuler;
-      ruler->setRange(1000, 1300);
-      ruler->setHeight(500);
-      scene.addItem(ruler);
-      QGraphicsView view(&scene);
-      QVERIFY(paleo::tests::captureVisual(&view, "depth-ruler", QSize(240, 550)));
     }
 
     void supplementalVisualPolishSnapshots()

@@ -79,8 +79,12 @@ PreparedReflectivity prepareReflectivity( const std::vector<double> &acDepthsM,
   if( depths.size() < 2 )
     return fail( SyntheticError::EmptyReflectivity );
 
+  // #1375：声波/密度缺测（NaN、LAS 空值 -999.25 等非正值）不得按阻抗 0 参与——
+  // 否则界面反射系数成 ±1 满幅尖峰，整道归一后地质信号被压没。
   std::vector<double> z;
+  std::vector<bool> zValid;
   z.reserve( depths.size() );
+  zValid.reserve( depths.size() );
   for( std::size_t idx = 0; idx < depths.size(); ++idx )
   {
     if( ( idx & 4095U ) == 0U && options.cancelled && options.cancelled() )
@@ -88,11 +92,14 @@ PreparedReflectivity prepareReflectivity( const std::vector<double> &acDepthsM,
     const double d = depths[idx];
     const float dtUs = curveInterp( acDepthsM, acUsPerM, d );
     const float rho = curveInterp( denDepthsM, denValues, d );
-    const double v = dtUs > 1e-6 ? 1e6 / double( dtUs ) : 0.0;
-    const double impedance = double( rho ) * v;
+    const bool sampleValid =
+        std::isfinite( dtUs ) && dtUs > 1e-6f && std::isfinite( rho ) && rho > 0.0f;
+    const double v = sampleValid ? 1e6 / double( dtUs ) : 0.0;
+    const double impedance = sampleValid ? double( rho ) * v : 0.0;
     if( options.strictValidation && !std::isfinite( impedance ) )
       return fail( SyntheticError::NonFiniteNumeric );
     z.push_back( impedance );
+    zValid.push_back( sampleValid );
   }
 
   out.diag.totalIntervals = static_cast<std::int64_t>( z.size() - 1 );
@@ -100,6 +107,11 @@ PreparedReflectivity prepareReflectivity( const std::vector<double> &acDepthsM,
   {
     if( ( i & 4095U ) == 0U && options.cancelled && options.cancelled() )
       return fail( SyntheticError::Cancelled );
+    if( !zValid[i] || !zValid[i - 1] )
+    {
+      ++out.diag.skippedInvalidImpedance;
+      continue;
+    }
     const double denom = z[i] + z[i - 1];
     if( denom < 1e-9 )
     {

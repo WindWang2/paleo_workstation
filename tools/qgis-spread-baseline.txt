@@ -120,11 +120,8 @@ src/ui/typedconstraintdrawcontroller.cpp
 src/ui/typedconstraintdrawcontroller.h
 src/ui/wellsection/fencewidget.cpp
 src/workflow/compositionworkflow.cpp
-src/workflow/constraintfactorjobs_contours.cpp
 src/workflow/constraintfactorjobs_factor.cpp
 src/workflow/constraintfactorjobs_geostat.cpp
-src/workflow/constraintfactorjobs_interpretive.cpp
-src/workflow/constraintfactorjobs_localdirection.cpp
 src/workflow/constraintimport.cpp
 src/workflow/constraintwellfactors.cpp
 src/workflow/constraintworkflow.cpp
@@ -149,7 +146,6 @@ src/workflow/mappingworkbench_impact.cpp
 src/workflow/mapversioncontroller.cpp
 src/workflow/mapversioncontroller_async.cpp
 src/workflow/mapversionvalidation_internal.h
-src/workflow/predictionworkflow.cpp
 src/workflow/workflows.h
 src/workflow/workflows_internal.h
 src/algorithms/constraintbarriers.cpp

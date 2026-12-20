@@ -37,11 +37,7 @@
 #include <vector>
 
 #include <gdal.h>
-
-#include <qgscoordinatereferencesystem.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorlayer.h>
+#include "../qgis/mappingjobops.h"
 #include <ogr_spatialref.h>
 #include <cpl_conv.h>
 
@@ -166,12 +162,9 @@ QString paleo::workflow_detail::writeOnnxRaster( const QString &path, const QVec
   const QString auth = params.value( QStringLiteral( "crs" ) ).toString();
   if ( !auth.isEmpty() )
   {
-    const QgsCoordinateReferenceSystem crs( auth );
-    if ( crs.isValid() )
-    {
-      const QByteArray wkt = crs.toWkt( Qgis::CrsWktVariant::Wkt1Gdal ).toUtf8();
+    const QByteArray wkt = paleo::qgis::crsAuthToGdalWkt1( auth );
+    if ( !wkt.isEmpty() )
       GDALSetProjection( ds, wkt.constData() );
-    }
   }
   else if ( !grid.projection.isEmpty() )
   {
@@ -418,7 +411,7 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
   metadata.remove(QStringLiteral("INPUT"));
   metadata.remove(QStringLiteral("OUTPUT"));
   for (const auto &key : metadata.keys())
-    if (metadata.value(key).value<QgsMapLayer *>()) metadata.remove(key);
+    if (paleo::qgis::isLayerInputParam(metadata.value(key))) metadata.remove(key);
   job->commitExtra.insert(QStringLiteral("algorithm_parameters"), metadata);
   job->algorithmId = algorithmId;
 
@@ -561,8 +554,9 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
       job->params.insert("unitRasterInput",true);job->params.insert("seismicPath",source);
       job->parentVersionIds=registrar.parentVersionIdsFor({source});
     }else{
-      const auto *input=job->params.value("INPUT").value<QgsMapLayer *>();
-      const auto path=input?input->source().section('|',0,0):job->params.value("INPUT").toString();
+      QString inputSource;
+      const bool hasLayer = paleo::qgis::layerParamSource(job->params.value("INPUT"), &inputSource);
+      const auto path = hasLayer ? inputSource.section('|',0,0) : job->params.value("INPUT").toString();
       bool scoped=false;const auto selected=paleo::strat::fromMap(job->params.value("unitSelection").toMap());
       for(const auto &id:registrar.parentVersionIdsFor({path}))
         if(analysisResultUnitSelection(m_catalog,m_catalog->versionById(id))==selected)scoped=true;
@@ -573,19 +567,10 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
   if (!job->params.value("unitRasterInput").toBool() && proc->algorithmRequiresParameter(algorithmId, QStringLiteral("INPUT")) &&
       (!job->params.contains(QStringLiteral("INPUT")) || job->params.value(QStringLiteral("INPUT")).isNull()))
   {
-    QgsMapLayer *inputLayer = nullptr;
     const QString target = horizon.trimmed().isEmpty() ? AreaRules::active().targetHorizon : horizon.trimmed();
     const QString prefix = QStringLiteral( "horizon.%1" ).arg( target );
-    for ( const LayerDeclaration &d : layers->declared() )
-    {
-      if ( d.layerId.startsWith( prefix ) && d.type.compare( QStringLiteral( "raster" ), Qt::CaseInsensitive ) == 0 )
-      {
-        inputLayer = layers->instantiate( d.layerId );
-        if ( inputLayer )
-          break;
-      }
-    }
-    if ( !inputLayer )
+    const QVariant inputLayerParam = paleo::qgis::findFirstRasterInputParam( layers, prefix );
+    if ( !inputLayerParam.isValid() )
     {
       // 找不到目标层位的栅格就如实失败：旧实现回退取声明表里第一个任意
       // 类型 raster 图层，预测会静默跑在无关栅格上、又按目标层位登记
@@ -593,20 +578,21 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
       return fail( tr( "找不到层位 %1 的输入栅格（horizon.%1*），请先导入或生成该层位栅格" )
                        .arg( target ) );
     }
-    if ( inputLayer )
-      job->params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( inputLayer ) );
+    job->params.insert( QStringLiteral( "INPUT" ), inputLayerParam );
   }
 
   // FC-001：INPUT 统一冻结为 URI/CRS 快照——compute 在 worker 线程自建独立
-  // 层，主线程拥有的活 QgsMapLayer 不得跨线程传给 QGIS Processing（服务的
-  // 成文契约，见 qgisprocessingservice.cpp #235-2 注）。页面自动解析与调用方
-  // 直接传活层（旧测试入口）在这里一并归一。
-  if ( const QgsMapLayer *input = job->params.value( QStringLiteral( "INPUT" ) ).value<QgsMapLayer *>() )
+  // 层，主线程拥有的活图层不得跨线程传给 QGIS Processing（服务的成文契约，
+  // 见 qgisprocessingservice.cpp #235-2 注）。页面自动解析与调用方直接传活层
+  // （旧测试入口）在这里一并归一。
+  const paleo::qgis::LayerInputSnapshot inputSnap =
+      paleo::qgis::snapshotLayerInputParam( job->params.value( QStringLiteral( "INPUT" ) ) );
+  if ( inputSnap.isLayer )
   {
-    job->inputUri = input->source();
-    job->inputProvider = input->providerType();
-    job->inputCrsWkt = input->crs().toWkt();
-    job->inputIsRaster = qobject_cast<const QgsRasterLayer *>( input ) != nullptr;
+    job->inputUri = inputSnap.uri;
+    job->inputProvider = inputSnap.provider;
+    job->inputCrsWkt = inputSnap.crsWkt;
+    job->inputIsRaster = inputSnap.isRaster;
     job->params.remove( QStringLiteral( "INPUT" ) );
   }
 
@@ -619,13 +605,16 @@ bool PredictionWorkflow::preparePredictionJob( const QString &horizon, const QSt
       parentPaths.append( src );
   }
   job->parentVersionIds.append(registrar.parentVersionIdsFor( parentPaths ));
-  for (const auto &key : job->params.keys())
-    if (const auto *layer = job->params.value(key).value<QgsMapLayer *>()) {
-      job->extraInputLayers.insert(key, QVariantMap{{"uri", layer->source()}, {"provider", layer->providerType()},
-          {"crs", layer->crs().toWkt()}, {"raster", qobject_cast<const QgsRasterLayer *>(layer) != nullptr}});
-      job->parentVersionIds.append(registrar.parentVersionIdsFor({layer->source().section('|', 0, 0)}));
+  for (const auto &key : job->params.keys()) {
+    const paleo::qgis::LayerInputSnapshot snap =
+        paleo::qgis::snapshotLayerInputParam(job->params.value(key));
+    if (snap.isLayer) {
+      job->extraInputLayers.insert(key, QVariantMap{{"uri", snap.uri}, {"provider", snap.provider},
+          {"crs", snap.crsWkt}, {"raster", snap.isRaster}});
+      job->parentVersionIds.append(registrar.parentVersionIdsFor({snap.uri.section('|', 0, 0)}));
       job->params.remove(key);
     }
+  }
   job->parentVersionIds.removeDuplicates();
   job->sourceUri = QStringLiteral( "predictionworkflow/%1" ).arg( algorithmId );
   // m2(A)：稳定结果 id——同一 horizon+algorithmId 重跑复用同一 layerId
@@ -793,15 +782,15 @@ bool PredictionWorkflow::computePredictionJob( PredictionJob *job )
   // FC-001：worker 自建独立输入层（URI 冻结快照回放）——同线程直调
   // runPrediction 时行为等价（layer 数据同源），跨线程时不再触碰主线程活层。
   QVariantMap runParams = job->params;
-  std::vector<std::unique_ptr<QgsMapLayer>> extraInputs;
+  std::vector<paleo::qgis::OwnedMapLayer> extraInputs;
   for (auto it = job->extraInputLayers.cbegin(); it != job->extraInputLayers.cend(); ++it) {
     const auto ref = it.value().toMap();
-    std::unique_ptr<QgsMapLayer> layer;
-    if (ref.value("raster").toBool()) layer = std::make_unique<QgsRasterLayer>(ref.value("uri").toString(), it.key(), ref.value("provider").toString());
-    else layer = std::make_unique<QgsVectorLayer>(ref.value("uri").toString(), it.key(), ref.value("provider").toString());
-    if (!layer->isValid()) return fail(tr("无法读取预测输入图层：%1").arg(ref.value("uri").toString()));
-    layer->setCrs(QgsCoordinateReferenceSystem::fromWkt(ref.value("crs").toString()));
-    runParams.insert(it.key(), QVariant::fromValue(layer.get()));
+    paleo::qgis::OwnedMapLayer layer = ref.value("raster").toBool()
+        ? paleo::qgis::OwnedMapLayer::openRaster(ref.value("uri").toString(), it.key(), ref.value("provider").toString())
+        : paleo::qgis::OwnedMapLayer::openVector(ref.value("uri").toString(), it.key(), ref.value("provider").toString());
+    if (!layer.isValid()) return fail(tr("无法读取预测输入图层：%1").arg(ref.value("uri").toString()));
+    layer.setCrsFromWkt(ref.value("crs").toString());
+    runParams.insert(it.key(), layer.asInputParam());
     extraInputs.push_back(std::move(layer));
   }
   std::unique_ptr<QTemporaryDir> unitTemporary;
@@ -816,22 +805,21 @@ bool PredictionWorkflow::computePredictionJob( PredictionJob *job )
     if(!UnitRaster::writeInput(scopedInput,job->inputUri,&job->error))return false;
     job->commitExtra.insert("input_attribute","layer_window_rms");job->commitExtra.insert("valid_cells",scopedInput.validCells);
   }
-  std::unique_ptr<QgsMapLayer> inputLayer;
+  paleo::qgis::OwnedMapLayer inputLayer;
   if ( !job->inputUri.isEmpty() )
   {
-    if ( job->inputIsRaster )
-      inputLayer = std::make_unique<QgsRasterLayer>( job->inputUri,
-                                                     QStringLiteral( "prediction_input" ),
-                                                     job->inputProvider );
-    else
-      inputLayer = std::make_unique<QgsVectorLayer>( job->inputUri,
-                                                     QStringLiteral( "prediction_input" ),
-                                                     job->inputProvider );
-    if ( !inputLayer->isValid() )
+    inputLayer = job->inputIsRaster
+        ? paleo::qgis::OwnedMapLayer::openRaster( job->inputUri,
+                                                  QStringLiteral( "prediction_input" ),
+                                                  job->inputProvider )
+        : paleo::qgis::OwnedMapLayer::openVector( job->inputUri,
+                                                  QStringLiteral( "prediction_input" ),
+                                                  job->inputProvider );
+    if ( !inputLayer.isValid() )
       return fail( tr( "无法读取预测输入图层：%1" ).arg( job->inputUri ) );
     if ( !job->inputCrsWkt.isEmpty() )
-      inputLayer->setCrs( QgsCoordinateReferenceSystem::fromWkt( job->inputCrsWkt ) );
-    runParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( inputLayer.get() ) );
+      inputLayer.setCrsFromWkt( job->inputCrsWkt );
+    runParams.insert( QStringLiteral( "INPUT" ), inputLayer.asInputParam() );
   }
 
   // algo-atom P2：预测 Processing 经 Adapter（含 geological_smoothing 等）

@@ -52,16 +52,7 @@
 #include <cstring>
 #include <gdal.h>
 #include <ogr_spatialref.h>
-#include <qgscoordinatereferencesystem.h>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsfield.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorfilewriter.h> // WS-C：参与井点 samples GPKG 写出
-#include <qgsvectorlayer.h>
+#include "../qgis/mappingjobops.h"
 
 using namespace paleo::constraint_detail;
 
@@ -231,8 +222,9 @@ bool ConstraintWorkflow::computeLocalDirectionJobWithService(
     return false;
   }
 
-  auto wells = std::make_unique<QgsVectorLayer>( job->wellUri, QStringLiteral( "wells" ), QStringLiteral( "ogr" ) );
-  if ( !wells->isValid() )
+  const paleo::qgis::OwnedMapLayer wells = paleo::qgis::OwnedMapLayer::openVector(
+      job->wellUri, QStringLiteral( "wells" ), QStringLiteral( "ogr" ) );
+  if ( !wells.isValid() )
   {
     job->error = tr( "井点图层无法读取" );
     return false;
@@ -247,7 +239,7 @@ bool ConstraintWorkflow::computeLocalDirectionJobWithService(
   job->outputPath = QDir( tempDir ).filePath( QStringLiteral( "factor.tif" ) );
 
   QVariantMap runParams;
-  runParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( static_cast<QgsMapLayer *>( wells.get() ) ) );
+  runParams.insert( QStringLiteral( "INPUT" ), wells.asInputParam() );
   runParams.insert( QStringLiteral( "FIELD" ), job->field );
   runParams.insert( QStringLiteral( "CELL_SIZE" ), job->cellSize );
   runParams.insert( QStringLiteral( "POWER" ), job->params.value( QStringLiteral( "power" ), 2.0 ) );
@@ -295,19 +287,18 @@ bool ConstraintWorkflow::computeLocalDirectionJobWithService(
     runParams.insert( QStringLiteral( "VALUE_UNIT" ), job->params.value( QStringLiteral( "valueUnit" ) ) );
   runParams.insert( QStringLiteral( "OUTPUT" ), job->outputPath );
 
-  std::unique_ptr<QgsVectorLayer> constraints;
+  paleo::qgis::OwnedMapLayer constraints;
   if ( job->hasConstraints )
   {
-    constraints = std::make_unique<QgsVectorLayer>( job->constraintUri, QStringLiteral( "constraints" ),
-                                                    QStringLiteral( "ogr" ) );
-    if ( !constraints->isValid() )
+    constraints = paleo::qgis::OwnedMapLayer::openVector(
+        job->constraintUri, QStringLiteral( "constraints" ), QStringLiteral( "ogr" ) );
+    if ( !constraints.isValid() )
     {
       job->error = tr( "约束快照无法读取" );
       QDir( tempDir ).removeRecursively();
       return false;
     }
-    runParams.insert( QStringLiteral( "CONSTRAINTS" ),
-                      QVariant::fromValue( static_cast<QgsMapLayer *>( constraints.get() ) ) );
+    runParams.insert( QStringLiteral( "CONSTRAINTS" ), constraints.asInputParam() );
   }
 
   QgisProcessingService::ProcessingHooks hooks;

@@ -1,6 +1,7 @@
 // 层：QGIS 封装
 #include "mappingjobops.h"
 
+#include "../algorithms/singlefactor/cartographicworkfile.h"
 #include "mappingartifactwriter.h"
 #include "mappingfeatureidentity.h"
 #include "qgislayerservice.h"
@@ -183,6 +184,123 @@ bool snapshotIfVectorLayer(QgisLayerService *layers,
     if (isVectorOut) {
       *isVectorOut = true;
     }
+  }
+  return true;
+}
+
+namespace {
+std::shared_ptr<void> adoptLayer(QgsMapLayer *raw) {
+  return std::shared_ptr<void>(raw, [](void *p) { delete static_cast<QgsMapLayer *>(p); });
+}
+} // namespace
+
+OwnedMapLayer OwnedMapLayer::openRaster(const QString &uri,
+                                        const QString &name,
+                                        const QString &provider) {
+  return OwnedMapLayer(adoptLayer(new QgsRasterLayer(uri, name, provider)));
+}
+
+OwnedMapLayer OwnedMapLayer::openVector(const QString &uri,
+                                        const QString &name,
+                                        const QString &provider) {
+  return OwnedMapLayer(adoptLayer(new QgsVectorLayer(uri, name, provider)));
+}
+
+bool OwnedMapLayer::isValid() const {
+  auto *layer = static_cast<const QgsMapLayer *>(m_layer.get());
+  return layer && layer->isValid();
+}
+
+QString OwnedMapLayer::source() const {
+  auto *layer = static_cast<const QgsMapLayer *>(m_layer.get());
+  return layer ? layer->source() : QString();
+}
+
+void OwnedMapLayer::setCrsFromWkt(const QString &wkt) {
+  if (auto *layer = static_cast<QgsMapLayer *>(m_layer.get())) {
+    layer->setCrs(QgsCoordinateReferenceSystem::fromWkt(wkt));
+  }
+}
+
+QVariant OwnedMapLayer::asInputParam() const {
+  auto *layer = static_cast<QgsMapLayer *>(m_layer.get());
+  return layer ? QVariant::fromValue(layer) : QVariant();
+}
+
+QVariant instantiateLayerInputParam(QgisLayerService *layers,
+                                    const QString &layerId,
+                                    QString *sourceOut,
+                                    QString *error) {
+  QgsMapLayer *layer = layers ? layers->instantiate(layerId, error) : nullptr;
+  if (!layer) {
+    return {};
+  }
+  if (sourceOut) {
+    *sourceOut = layer->source();
+  }
+  return QVariant::fromValue(layer);
+}
+
+QVariant findFirstRasterInputParam(QgisLayerService *layers,
+                                   const QString &layerIdPrefix) {
+  if (!layers) {
+    return {};
+  }
+  for (const LayerDeclaration &d : layers->declared()) {
+    if (d.layerId.startsWith(layerIdPrefix) &&
+        d.type.compare(QStringLiteral("raster"), Qt::CaseInsensitive) == 0) {
+      if (QgsMapLayer *layer = layers->instantiate(d.layerId)) {
+        return QVariant::fromValue(layer);
+      }
+    }
+  }
+  return {};
+}
+
+bool isLayerInputParam(const QVariant &value) {
+  return value.value<QgsMapLayer *>() != nullptr;
+}
+
+bool layerParamSource(const QVariant &value, QString *sourceOut) {
+  const auto *layer = value.value<QgsMapLayer *>();
+  if (!layer) {
+    return false;
+  }
+  if (sourceOut) {
+    *sourceOut = layer->source();
+  }
+  return true;
+}
+
+LayerInputSnapshot snapshotLayerInputParam(const QVariant &value) {
+  LayerInputSnapshot snap;
+  const auto *layer = value.value<QgsMapLayer *>();
+  if (!layer) {
+    return snap;
+  }
+  snap.isLayer = true;
+  snap.isRaster = qobject_cast<const QgsRasterLayer *>(layer) != nullptr;
+  snap.uri = layer->source();
+  snap.provider = layer->providerType();
+  snap.crsWkt = layer->crs().toWkt();
+  return snap;
+}
+
+QByteArray crsAuthToGdalWkt1(const QString &auth) {
+  const QgsCoordinateReferenceSystem crs(auth);
+  return crs.isValid() ? crs.toWkt(Qgis::CrsWktVariant::Wkt1Gdal).toUtf8() : QByteArray();
+}
+
+bool parseCartographicConstraintsForRaster(
+    const QString &rasterPath,
+    const QString &constraintUri,
+    paleo::singlefactor::CartographicConstraintParse *out) {
+  QgsRasterLayer analysis(rasterPath, QStringLiteral("analysis"), QStringLiteral("gdal"));
+  if (!analysis.isValid()) {
+    return false;
+  }
+  if (out) {
+    *out = paleo::singlefactor::parseCartographicConstraints(constraintUri, analysis.crs());
   }
   return true;
 }

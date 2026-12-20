@@ -19,6 +19,7 @@
 #include "../metadata/constraintstore.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/factorcontour.h"
+#include "../qgis/mappingjobops.h"
 #include "../qgis/factorstylewriter.h"
 #include "../qgis/qgiseditingservice.h"    // 拓扑提交门（geometryCommitError）
 #include "../qgis/qgislayerservice.h"
@@ -41,16 +42,6 @@
 #include <QSet>
 #include <QUuid>
 #include <QVariantList>
-#include <qgscoordinatereferencesystem.h>
-#include <qgsfield.h>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorfilewriter.h> // WS-C：参与井点 samples GPKG 写出
-#include <qgsvectorlayer.h>
 #include <gdal.h>
 #include <ogr_spatialref.h>
 #include <cpl_conv.h>
@@ -217,15 +208,12 @@ bool ConstraintWorkflow::prepareInterpretiveContourJob( const QString &horizon, 
   std::vector<std::string> ignoredConstraints;
   if ( hasConstraints )
   {
-    auto analysis = std::make_unique<QgsRasterLayer>( rasterPath, QStringLiteral( "analysis" ),
-                                                      QStringLiteral( "gdal" ) );
-    if ( !analysis->isValid() )
+    paleo::singlefactor::CartographicConstraintParse parsed;
+    if ( !paleo::qgis::parseCartographicConstraintsForRaster( rasterPath, constraintUri, &parsed ) )
     {
       paleo::workflow_detail::setError( error, tr( "分析场无法读取" ) );
       return false;
     }
-    const paleo::singlefactor::CartographicConstraintParse parsed =
-        paleo::singlefactor::parseCartographicConstraints( constraintUri, analysis->crs() );
     if ( !parsed.ok )
     {
       const QString fallback = frozenConstraints ? tr( "约束快照无法读取" )

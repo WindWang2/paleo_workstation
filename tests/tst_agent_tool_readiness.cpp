@@ -12,7 +12,7 @@
 #include "../src/catalog/datacatalog.h"
 #include "../src/services/paleotaskservice.h"
 #if PALEO_HAVE_ORT
-#include "../src/ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #endif
 

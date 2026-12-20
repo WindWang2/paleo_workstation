@@ -28,7 +28,7 @@
 #include <gdal.h>
 
 #include "../src/ai/chat/llmclient.h"
-#include "../src/ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/domain/arearules.h"

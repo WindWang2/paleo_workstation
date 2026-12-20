@@ -3,7 +3,7 @@
 #include "../fixtures/documentsourcefixture.h"
 #include "app/aiwiring.h"
 #include "app/capabilityhostwiring.h"
-#include "ai/onnxfixture.h"
+#include "../support/onnxfixture.h"
 #include "ai/onnxpredictionservice.h"
 #include "algorithms/projectgeotiff.h"
 #include "linkage/selectioncontext.h"

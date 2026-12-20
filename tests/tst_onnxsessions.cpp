@@ -8,7 +8,7 @@
 #include <cmath>
 #include <thread>
 
-#include "../src/ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #include "../src/ai/onnxlocalpredictor.h"
 #include "../src/ai/remotepredictionservice.h"

@@ -2,7 +2,7 @@
 #include <QtTest>
 #include "workflow/tileoperation.h"
 #include "ai/onnxpredictionservice.h"
-#include "ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "ai/tileinference.h"
 #include "algorithms/projectgeotiff.h"
 #include <QTemporaryDir>

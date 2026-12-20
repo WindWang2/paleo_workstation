@@ -7,7 +7,7 @@
 #include <tuple>
 
 #include "../src/ai/horizonsuggest.h"
-#include "../src/ai/onnxfixture.h"
+#include "../support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 
 class TestAiHorizonSuggest : public QObject

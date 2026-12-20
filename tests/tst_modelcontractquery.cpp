@@ -1,6 +1,6 @@
 // 层：测试壳
 #include <QtTest>
-#include "ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "ai/onnxpredictionservice.h"
 #include <QFile>
 #include <QJsonDocument>

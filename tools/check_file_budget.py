@@ -48,7 +48,7 @@ FN_LIMIT = 200
 LONG_LINE_LIMIT = 180
 
 _CODE_ONLY_RE = re.compile(
-    r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', re.S)
+    r'R"([^(\s\\]*)\(.*?\)\1"|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', re.S)
 CONTROL_KEYWORDS = {
     "if", "for", "while", "switch", "catch", "return", "sizeof",
     "alignof", "decltype", "noexcept", "static_assert", "else", "do", "try",
@@ -84,7 +84,7 @@ def _match_sig(lead):
         # `) : <init-list>`：冒号后须形如 `name(` / `name{`（首项即可判定）
         rest = s[chosen + 1:].lstrip()
         init = rest[1:].strip() if rest.startswith(":") else ""
-        if not re.match(r"^[A-Za-z_~][A-Za-z0-9_]*\s*[( {]", init.split(",")[0]):
+        if not re.match(r"^[A-Za-z_~][A-Za-z0-9_]*\s*[({]", init.split(",")[0]):
             return None
     # 回找 chosen 的配对 `(`（括号平衡）
     depth = 0
@@ -99,6 +99,9 @@ def _match_sig(lead):
                 break
     if l <= 0:
         return None
+    op = re.search(r"\boperator\s*([+\-*/%^&|~!=<>(),\[\]]+|new\[\]|delete\[\]|new|delete)\s*$", s[:l])
+    if op:
+        return "operator" + re.sub(r"\s+", "", op.group(1))
     m = re.search(r"([A-Za-z_~][A-Za-z0-9_:]*)\s*$", s[:l])
     if not m:
         return None

@@ -38,9 +38,10 @@ TOKEN_SOURCES = {"src/ui/paleotheme.h", "src/ui/paleotheme.cpp"}
 
 
 def without_comments(text):
-    # Keep string/character literals intact, including escaped quotes, while
+    # Keep string/character literals (incl. C++11 raw strings) intact, while
     # replacing comments with whitespace to preserve source line numbers.
-    pattern = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', re.S)
+    pattern = re.compile(
+        r'R"([^(\s\\]*)\(.*?\)\1"|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', re.S)
     return pattern.sub(lambda m: re.sub(r"[^\n]", " ", m.group())
                        if m.group().startswith(("//", "/*")) else m.group(), text)
 
@@ -93,16 +94,27 @@ def classify(found, exceptions):
     return violations, stale
 
 
-def load_baseline_count(path):
-    """baseline 文件首个非注释行取整数；缺失/坏格式返回 None。"""
+def load_baseline_counts(path):
+    """baseline 文件首个非注释行取 `<entries> [total_occurrences]`；兼容单整数格式。"""
     try:
         for line in Path(path).read_text(encoding="utf-8").splitlines():
             text = line.strip()
             if text and not text.startswith("#"):
-                return int(text)
+                parts = text.split()
+                if len(parts) == 1:
+                    return int(parts[0]), None
+                if len(parts) == 2:
+                    return int(parts[0]), int(parts[1])
+                return None, None
     except (OSError, ValueError):
-        return None
-    return None
+        return None, None
+    return None, None
+
+
+def load_baseline_count(path):
+    """兼容旧调用：只返回条目数。"""
+    entries, _ = load_baseline_counts(path)
+    return entries
 
 
 def ratchet_lines(count, baseline_count, strict):
@@ -167,12 +179,16 @@ def selftest():
             raise AssertionError("duplicate whitelist entry accepted")
         # 方向 49：例外计数 ratchet（相等绿 / 偏差 strict 红 / 非 strict 提示 / 缺失红）
         baseline = root / "baseline.txt"
-        baseline.write_text("# comment\n1\n", encoding="utf-8")
+        baseline.write_text("# comment\n1 3\n", encoding="utf-8")
+        assert load_baseline_counts(baseline) == (1, 3)
         assert load_baseline_count(baseline) == 1
         assert load_baseline_count(root / "missing.txt") is None
         bad = root / "bad.txt"
         bad.write_text("not-a-number\n", encoding="utf-8")
         assert load_baseline_count(bad) is None
+        # Raw string containing // must stay intact instead of truncating as comment.
+        raw_src = 'auto s = R"(http://example/#a1b2c3; padding: 4px;)";\n'
+        assert "#a1b2c3" in without_comments(raw_src) and "padding: 4px" in without_comments(raw_src)
         assert ratchet_lines(1, 1, strict=False) == ([], False)
         assert ratchet_lines(1, 1, strict=True) == ([], False)
         lines, fail = ratchet_lines(2, 1, strict=True)
@@ -202,8 +218,13 @@ def main():
     root = args.root.resolve()
     exceptions_path = root / "tools/ui-token-exceptions.json"
     exceptions = json.loads(exceptions_path.read_text(encoding="utf-8")) if exceptions_path.exists() else []
-    baseline_count = load_baseline_count(root / "tools/ui-token-baseline.txt")
+    baseline_count, baseline_total = load_baseline_counts(root / "tools/ui-token-baseline.txt")
     notes, ratchet_fail = ratchet_lines(len(exceptions), baseline_count, args.strict)
+    if baseline_total is not None:
+        total_occurrences = sum(item.get("count", 0) for item in exceptions)
+        t_notes, t_fail = ratchet_lines(total_occurrences, baseline_total, args.strict)
+        notes.extend(line.replace("例外计数", "例外总命中数") for line in t_notes)
+        ratchet_fail = ratchet_fail or t_fail
     found = scan(root)
     violations, stale = classify(found, exceptions)
     report = {"candidates": len(found), "byRule": dict(Counter(item["rule"] for item in found)),

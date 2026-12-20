@@ -247,7 +247,6 @@ src/io/ingestplan.cpp:file:1052
 src/io/lasparser.cpp:file:1257
 src/io/lisparser.cpp:file:1333
 src/io/lisparser.cpp:fn:walkRecords:420
-src/io/originalpackage.cpp:fn:validSegment:268
 src/io/outsourceworkbook.cpp:file:1613
 src/io/perffixtures.cpp:long:1
 src/io/projectsetupmaps.cpp:long:1

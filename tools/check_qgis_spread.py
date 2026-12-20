@@ -55,8 +55,8 @@ SUFFIXES = (".h", ".cpp")
 # 语义同 qgs_audit_whitelist：该文件的 Qgs 散布是已裁决例外。
 QGIS_SPREAD_EXTRA_WHITELIST = set()
 
-# 外部 qgs 头：basename 匹配 qgs*.h（repo src/qgis/ 封装头不算，见下）。
-QGS_HEADER_RE = re.compile(r"^(?:qgs[a-z0-9_]*|qgis)\.h$")  # qgis.h 同为外部 QGIS 头（2026-10-27 盲区修复）
+# 外部 qgs 头：单点真源复用 check_layering.QGS_HEADER_RE（避免双份正则漂移）。
+from check_layering import QGS_HEADER_RE
 # Qgs 前缀符号（类/函数/枚举一律 Qgs 打头）：如 QgsVectorLayer、
 # QgsProject::instance()、qobject_cast<QgsRasterLayer *>、FID_NULL 之外的
 # QgsCsException 等。只匹配代码（注释与字符串先剥除）。Qgis:: 命名空间
@@ -66,7 +66,7 @@ QGS_SYMBOL_RE = re.compile(r"\b(?:Qgs[A-Za-z0-9_]+|Qgis::)")
 
 _INC_RE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
 _CODE_ONLY_RE = re.compile(
-    r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'])*\'|//[^\n]*|/\*.*?\*/', re.S)
+    r'R"([^(\s\\]*)\(.*?\)\1"|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/', re.S)
 
 
 def strip_comments_and_strings(text):

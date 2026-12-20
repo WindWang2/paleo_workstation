@@ -160,7 +160,7 @@ private slots:
     Fixture f;
     const QString modelDir = initFixture( f );
     if ( modelDir.isEmpty() )
-      QSKIP( "spikes/onnx/toy.onnx not locatable" );
+      QSKIP( "[data] spikes/onnx/toy.onnx not locatable" );
 
     PredictionWorkflow wf( &f.proc, &f.layers );
 
@@ -186,18 +186,18 @@ private slots:
   void onnxNoUnitPredictionFromTestdataRejectedAtPrepare()
   {
     if ( !PaleoOnnxService::runtimeAvailable() )
-      QSKIP( "libonnxruntime not found under vendor/onnxruntime" );
+      QSKIP( "[env] libonnxruntime not found under vendor/onnxruntime" );
 #ifdef PROJECT_TESTDATA_DIR
     const QString fixtureModel = QStringLiteral( PROJECT_TESTDATA_DIR ) +
                                  QStringLiteral( "/onnx/grid.onnx" );
     if ( !QFile::exists( fixtureModel ) )
-      QSKIP( "testdata/onnx/grid.onnx not present" );
+      QSKIP( "[data] testdata/onnx/grid.onnx not present" );
 
     Fixture f;
     if ( !f.dir.isValid() || !f.catalog.open( f.dir.path() ) ||
          !f.projectSvc.createProject( f.dir.filePath( QStringLiteral( "proj.qgz" ) ) ) ||
          !f.manifest.open() )
-      QSKIP( "fixture setup failed" );
+      QSKIP( "[known] fixture setup failed" );
     const QString modelDir = f.dir.filePath( QStringLiteral( "models" ) );
     QVERIFY( QDir().mkpath( modelDir ) );
     QVERIFY( QFile::copy( fixtureModel, modelDir + QLatin1Char( '/' ) +
@@ -222,7 +222,7 @@ private slots:
     QCOMPARE( failSpy.count(), 1 );
     QVERIFY( findDecl( f.layers, QStringLiteral( "pred.D61.onnx.grid" ) ) == nullptr );
 #else
-    QSKIP( "PROJECT_TESTDATA_DIR not defined" );
+    QSKIP( "[env] PROJECT_TESTDATA_DIR not defined" );
 #endif
   }
 
@@ -236,11 +236,11 @@ private slots:
   void onnxNoUnitTensorPublishRejected()
   {
     if ( !PaleoOnnxService::runtimeAvailable() )
-      QSKIP( "libonnxruntime not found under vendor/onnxruntime" );
+      QSKIP( "[env] libonnxruntime not found under vendor/onnxruntime" );
 
     Fixture f;
     if ( initFixture( f ).isEmpty() )
-      QSKIP( "spikes/onnx models not locatable" );
+      QSKIP( "[data] spikes/onnx models not locatable" );
 
     // 已声明的 D61 栅格存在也不构成单元身份。
     const double d61gt[6] = { 123.0, 2.5, 0.0, 4567.0, 0.0, -2.5 };
@@ -288,7 +288,7 @@ private slots:
     Fixture f;
     const QString modelDir = initFixture( f );
     if ( modelDir.isEmpty() )
-      QSKIP( "spikes/onnx/toy.onnx not locatable" );
+      QSKIP( "[data] spikes/onnx/toy.onnx not locatable" );
 
     PredictionWorkflow wf( &f.proc, &f.layers );
     wf.setOnnxService( &f.onnx );
@@ -312,7 +312,7 @@ private slots:
     Fixture f;
     const QString modelDir = initFixture( f );
     if ( modelDir.isEmpty() )
-      QSKIP( "spikes/onnx/toy.onnx not locatable" );
+      QSKIP( "[data] spikes/onnx/toy.onnx not locatable" );
 
     const QVector<float> px = { 1, 1, 1,
                                 1, 2, 1,
@@ -359,7 +359,7 @@ private slots:
     Fixture f;
     if ( !f.dir.isValid() || !f.projectSvc.createProject( f.dir.filePath( QStringLiteral( "proj.qgz" ) ) ) ||
          !f.manifest.open() )
-      QSKIP( "fixture setup failed" );
+      QSKIP( "[known] fixture setup failed" );
     const QString d53Path = f.dir.filePath( QStringLiteral( "d53.tif" ) );
     GDALAllRegister();
     auto *driver = GDALGetDriverByName( "GTiff" );

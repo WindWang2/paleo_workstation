@@ -51,7 +51,7 @@ void TestScriptProcessScope::unixContractIsNoOp()
   QVERIFY(scope.waitForTreeIdle(1));
   QVERIFY(scope.reclaim(1));
 #else
-  QSKIP("Unix no-op contract is verified on Unix lanes");
+  QSKIP("[platform] Unix no-op contract is verified on Unix lanes");
 #endif
 }
 
@@ -60,12 +60,12 @@ void TestScriptProcessScope::windowsJobOwnsTreeAtCreation()
 #ifdef Q_OS_WIN
   const QString program = python();
   if (program.isEmpty())
-    QSKIP("no base python on PATH for the tree fixture");
+    QSKIP("[env] no base python on PATH for the tree fixture");
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
   ScriptProcessScope scope;
   if (!scope.isValid())
-    QSKIP("job object unavailable on this host");
+    QSKIP("[env] job object unavailable on this host");
   QProcess proc;
   scope.configure(proc);
   proc.setProcessChannelMode(QProcess::SeparateChannels);
@@ -88,7 +88,7 @@ void TestScriptProcessScope::windowsJobOwnsTreeAtCreation()
   QVERIFY(proc.waitForFinished(15000));
   QVERIFY(scope.treeIdle());
 #else
-  QSKIP("creation-time job ownership requires Windows");
+  QSKIP("[platform] creation-time job ownership requires Windows");
 #endif
 }
 
@@ -108,7 +108,7 @@ void TestScriptProcessScope::windowsCreateFailureRefusesLaunch()
   QCOMPARE(failedSpy.takeFirst().at(0).toInt(), int(QProcess::FailedToStart));
   QVERIFY(!scope.launchPrepared());
 #else
-  QSKIP("forced job-create failure requires Windows");
+  QSKIP("[platform] forced job-create failure requires Windows");
 #endif
 }
 
@@ -123,7 +123,7 @@ void TestScriptProcessScope::windowsQueryFailureDoesNotClaimIdle()
   QVERIFY(!scope.waitForTreeIdle(30));
   QVERIFY(!scope.reclaim(30));
 #else
-  QSKIP("job query failure requires Windows");
+  QSKIP("[platform] job query failure requires Windows");
 #endif
 }
 

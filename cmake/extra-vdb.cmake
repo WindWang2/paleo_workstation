@@ -39,11 +39,11 @@ target_sources(paleo_services_vdb INTERFACE $<TARGET_OBJECTS:paleo_services_vdb_
 target_link_libraries(paleo_services_vdb INTERFACE
   paleo_domain
   paleo_store
-  Paleo::vdb_exchange
+  $<LINK_ONLY:Paleo::vdb_exchange>
   Qt6::Core
-  Qt6::Network)
+  $<LINK_ONLY:Qt6::Network>)
 if(WIN32)
-  target_link_libraries(paleo_services_vdb INTERFACE crypt32)
+  target_link_libraries(paleo_services_vdb INTERFACE $<LINK_ONLY:crypt32>)
 endif()
 
 add_paleo_test(tst_vdbtransferstore LIBS paleo_services_vdb paleo_store)

@@ -805,7 +805,6 @@ void PaleoMainWindow::buildVisualizationWorkspace() {
   if (m_subIntervalSelectorBar)
     m_workspaceContextBar->setStratigraphicBar(m_subIntervalSelectorBar);
   visualLayout->addWidget(m_workspaceContextBar);
-  registerBuiltinViewFactories(viewRegistry());
   connect(m_workspaceDocuments, &WorkspaceDockDocuments::currentChanged, this,
           [this](const QString &) { syncWorkspaceContextBar(); });
   connect(m_visualizationTabs, &QTabBar::currentChanged, this,

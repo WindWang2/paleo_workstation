@@ -1,9 +1,13 @@
 // 层：测试壳
 #include <QtTest>
 
+#include "domain/seismic/seismicsectionexport.h"
 #include "domain/seismic/seismicsectionintersection.h"
 #include "domain/seismic/seismicsectionobject.h"
 
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <cmath>
 
 using namespace paleo::seismicobj;
@@ -249,6 +253,80 @@ private slots:
 
     const auto hitsInclHidden = computeSectionIntersections(target, all, false);
     QCOMPARE(hitsInclHidden.size(), 3);
+  }
+
+  void exportGeoJsonAndCsvRoundTrip() {
+    SeismicSectionObject s;
+    s.id = QStringLiteral("sec-e1");
+    s.name = QStringLiteral("Export, \"Main\"");
+    s.lineCode = QStringLiteral("E-01");
+    s.planar.crs = QStringLiteral("EPSG:32650");
+    s.planar.polyline = {{100.0, 200.0}, {1100.0, 200.0}};
+    s.planar.recomputeMetrics();
+
+    SectionStratumAttribute st;
+    st.id = QStringLiteral("st-1");
+    st.name = QStringLiteral("T30, Main");
+    st.avgTwtMs = 1234.5;
+    st.minTwtMs = 1200.0;
+    st.maxTwtMs = 1260.0;
+    s.strata.append(st);
+
+    SectionPointMarker mk;
+    mk.id = QStringLiteral("mk-1");
+    mk.name = QStringLiteral("Bright, Spot");
+    mk.category = QStringLiteral("亮点");
+    mk.traceFrac = 0.5;
+    mk.twtMs = 1220.0;
+    mk.mapX = 600.0;
+    mk.mapY = 200.0;
+    mk.evidenceId = QStringLiteral("ev_seismic_abc123");
+    mk.note = QStringLiteral("with \"quotes\"");
+    s.markers.append(mk);
+
+    SectionZoneAnnotation zn;
+    zn.id = QStringLiteral("zn-1");
+    zn.name = QStringLiteral("Channel");
+    zn.startFrac = 0.2;
+    zn.endFrac = 0.8;
+    zn.topTwtMs = 1100.0;
+    zn.bottomTwtMs = 1300.0;
+    s.zones.append(zn);
+
+    SeismicSectionCollection col;
+    col.sections.append(s);
+
+    const QByteArray geoBytes = exportCollectionToGeoJson(col);
+    const QJsonDocument doc = QJsonDocument::fromJson(geoBytes);
+    QVERIFY(doc.isObject());
+    const QJsonArray feats = doc.object().value(QStringLiteral("features")).toArray();
+    QCOMPARE(feats.size(), 3); // line + zone + marker
+    bool sawLine = false, sawZone = false, sawMarker = false;
+    for (const auto &fv : feats) {
+      const auto props = fv.toObject().value(QStringLiteral("properties")).toObject();
+      const QString ft = props.value(QStringLiteral("featureType")).toString();
+      if (ft == QLatin1String("section_line")) sawLine = true;
+      else if (ft == QLatin1String("section_zone")) sawZone = true;
+      else if (ft == QLatin1String("section_marker")) {
+        sawMarker = true;
+        QCOMPARE(props.value(QStringLiteral("evidenceId")).toString(), QStringLiteral("ev_seismic_abc123"));
+      }
+    }
+    QVERIFY(sawLine && sawZone && sawMarker);
+
+    const QByteArray mkCsv = exportMarkersToCsv(col);
+    QVERIFY(mkCsv.startsWith("\xEF\xBB\xBF"));
+    QVERIFY(mkCsv.contains("\"Bright, Spot\""));
+    QVERIFY(mkCsv.contains("\"with \"\"quotes\"\"\""));
+    QVERIFY(mkCsv.contains("ev_seismic_abc123"));
+
+    const QByteArray stCsv = exportStrataToCsv(col);
+    QVERIFY(stCsv.startsWith("\xEF\xBB\xBF"));
+    QVERIFY(stCsv.contains("\"T30, Main\""));
+
+    const QByteArray znCsv = exportZonesToCsv(col);
+    QVERIFY(znCsv.startsWith("\xEF\xBB\xBF"));
+    QVERIFY(znCsv.contains("Channel"));
   }
 };
 

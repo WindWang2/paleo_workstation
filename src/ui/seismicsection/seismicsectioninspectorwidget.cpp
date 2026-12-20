@@ -149,6 +149,29 @@ void SeismicSectionInspectorWidget::buildMetaSection(QWidget *parent) {
   row2->addWidget(m_btnRefreshHorizons);
   lay->addLayout(row2);
 
+  auto *row3 = new QHBoxLayout;
+  row3->setSpacing(PaleoTheme::tokens().spacingXs);
+  m_btnPublishGis = new QPushButton(tr("发布 GIS 图层"), parent);
+  m_btnPublishGis->setObjectName(QStringLiteral("ssiPublishGis"));
+  m_btnExportGeoJson = new QPushButton(tr("导出 GeoJSON/CSV"), parent);
+  m_btnExportGeoJson->setObjectName(QStringLiteral("ssiExportGeoJson"));
+  m_btnExportPresentation = new QPushButton(tr("汇报出图…"), parent);
+  m_btnExportPresentation->setObjectName(QStringLiteral("ssiExportPresentation"));
+  row3->addWidget(m_btnPublishGis);
+  row3->addWidget(m_btnExportGeoJson);
+  row3->addWidget(m_btnExportPresentation);
+  lay->addLayout(row3);
+
+  connect(m_btnPublishGis, &QPushButton::clicked, this,
+          &SeismicSectionInspectorWidget::publishGisLayerRequested);
+  connect(m_btnExportGeoJson, &QPushButton::clicked, this, [this] {
+    emit exportGeoJsonCsvRequested(effectiveSectionId());
+  });
+  connect(m_btnExportPresentation, &QPushButton::clicked, this, [this] {
+    const QString secId = effectiveSectionId();
+    if (!secId.isEmpty()) emit exportPresentationRequested(secId);
+  });
+
   connect(m_btnSaveMeta, &QPushButton::clicked, this, &SeismicSectionInspectorWidget::applyMetaEdits);
   connect(m_chkVisibleOnMap, &QCheckBox::toggled, this, [this](bool on) {
     if (m_syncing || !m_controller) return;
@@ -216,17 +239,25 @@ void SeismicSectionInspectorWidget::buildSelectionSection(QWidget *parent) {
   m_cboMarkerShape = new QComboBox(m_markerBox);
   populateMarkerShapes(m_cboMarkerShape);
   m_editMarkerNote = new QLineEdit(m_markerBox);
+  m_lblMarkerEvidence = new QLabel(QStringLiteral("—"), m_markerBox);
+  m_lblMarkerEvidence->setObjectName(QStringLiteral("ssiMarkerEvidence"));
+  m_lblMarkerEvidence->setWordWrap(true);
+  PaleoTheme::applyThemedStyleSheet(m_lblMarkerEvidence, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
   mForm->addRow(tr("名称"), m_editMarkerName);
   mForm->addRow(tr("分类"), m_cboMarkerCategory);
   mForm->addRow(tr("符号"), m_cboMarkerShape);
   mForm->addRow(tr("备注"), m_editMarkerNote);
+  mForm->addRow(tr("证据"), m_lblMarkerEvidence);
   auto *mBtns = new QHBoxLayout;
   m_btnApplyMarker = new QPushButton(tr("应用"), m_markerBox);
   m_btnApplyMarker->setObjectName(QStringLiteral("ssiApplyMarker"));
   m_btnLocateMarker = new QPushButton(tr("定位"), m_markerBox);
+  m_btnMarkEvidence = new QPushButton(tr("记为证据"), m_markerBox);
+  m_btnMarkEvidence->setObjectName(QStringLiteral("ssiMarkEvidence"));
   m_btnDelMarker = new QPushButton(tr("删除"), m_markerBox);
   mBtns->addWidget(m_btnApplyMarker);
   mBtns->addWidget(m_btnLocateMarker);
+  mBtns->addWidget(m_btnMarkEvidence);
   mBtns->addWidget(m_btnDelMarker);
   mForm->addRow(mBtns);
   m_markerBox->setVisible(false);
@@ -262,6 +293,12 @@ void SeismicSectionInspectorWidget::buildSelectionSection(QWidget *parent) {
     const QString secId = effectiveSectionId();
     if (m_controller && !secId.isEmpty() && !m_editingMarkerId.isEmpty()) {
       m_controller->locateMarker(secId, m_editingMarkerId);
+    }
+  });
+  connect(m_btnMarkEvidence, &QPushButton::clicked, this, [this] {
+    const QString secId = effectiveSectionId();
+    if (!secId.isEmpty() && !m_editingMarkerId.isEmpty()) {
+      emit markAsEvidenceRequested(secId, m_editingMarkerId);
     }
   });
   connect(m_btnDelMarker, &QPushButton::clicked, this, &SeismicSectionInspectorWidget::deleteSelectedAnnotation);
@@ -350,6 +387,10 @@ void SeismicSectionInspectorWidget::refreshSelectionEditor(const QString &secId)
       const int shapeIdx = m_cboMarkerShape->findData(static_cast<int>(mk->symbolShape));
       m_cboMarkerShape->setCurrentIndex(shapeIdx >= 0 ? shapeIdx : 0);
       m_editMarkerNote->setText(mk->note);
+      m_lblMarkerEvidence->setText(
+          mk->evidenceId.isEmpty()
+              ? tr("未挂接解释证据")
+              : tr("已挂接证据 · %1").arg(mk->evidenceId.left(18)));
       m_markerBox->setVisible(true);
       m_zoneBox->setVisible(false);
       m_lblEmptyAnnotation->setVisible(false);
@@ -462,9 +503,13 @@ void SeismicSectionInspectorWidget::updateWriteState() {
   m_btnLocateMap->setEnabled(hasSec);
   m_btnProject3D->setEnabled(hasSec);
   m_btnRefreshHorizons->setEnabled(writable);
+  m_btnPublishGis->setEnabled(hasSec && !m_readOnly);
+  m_btnExportGeoJson->setEnabled(hasSec);
+  m_btnExportPresentation->setEnabled(hasSec);
   m_btnAddStratum->setEnabled(writable);
   m_btnDelStratum->setEnabled(writable);
   m_btnApplyMarker->setEnabled(writable);
+  m_btnMarkEvidence->setEnabled(writable);
   m_btnDelMarker->setEnabled(writable);
   m_btnApplyZone->setEnabled(writable);
   m_btnDelZone->setEnabled(writable);

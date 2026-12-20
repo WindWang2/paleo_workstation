@@ -37,9 +37,6 @@
 #include <cmath>
 #include <limits>
 
-#include <qgsmaplayer.h>
-#include <qgsvectorlayer.h>
-
 namespace
 {
 using paleo::workflow_detail::setError;
@@ -121,7 +118,7 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
   frozenProvenance.remove( QStringLiteral( "unit_conflicts" ) );
 
   // 本函数只提交编辑并释放自己结束的 edit 锁。其他任务的锁按所有者保留。
-  QVector<QPair<QString, QPointer<QgsVectorLayer>>> horizonVectorLayers;
+  QVector<QPair<QString, QPointer<QObject>>> horizonVectorLayers;
   QVector<LayerDeclaration> declared;
   bool declaredOk = false;
   QStringList droppedLayers; // #480：实例化失败的幽灵层保持容忍语义（孤立 edit
@@ -137,16 +134,15 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
         if ( d.horizon == horizon && d.type.compare( QStringLiteral( "vector" ), Qt::CaseInsensitive ) == 0 )
         {
           QString instErr;
-          QgsMapLayer *layer = m_layers->instantiate( d.layerId, &instErr );
-          auto *vl = qobject_cast<QgsVectorLayer *>( layer );
-          if ( !vl )
+          const auto info = paleo::qgis::inspectVectorLayer( m_layers, d.layerId, true, &instErr );
+          if ( !info.layer )
           {
             droppedLayers << d.layerId;
             qWarning( "MapVersionController: declared layer '%s' failed to instantiate,"
                       " the version snapshot will not contain it: %s",
                       qPrintable( d.layerId ), qPrintable( instErr ) );
           }
-          horizonVectorLayers.append( { d.layerId, vl } );
+          horizonVectorLayers.append( { d.layerId, info.layer } );
         }
       }
     }
@@ -155,17 +151,17 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
   auto releaseCommittedEditLocks = [&]() {
     if (!m_projectStore) return;
     for (const auto &item : horizonVectorLayers) {
-      auto *layer = item.second.data();
-      if (layer && layer->isEditable()) continue;
+      const auto info = paleo::qgis::inspectVectorLayerObj(item.second.data());
+      if (info.layer && info.editable) continue;
       m_projectStore->releaseLayerBusy(item.first, QStringLiteral("edit"));
-      if (layer) m_projectStore->releaseLayerBusy(layer->id(), QStringLiteral("edit"));
+      if (info.layer) m_projectStore->releaseLayerBusy(info.nativeId, QStringLiteral("edit"));
     }
   };
   if (m_projectStore) {
     for (const auto &entry : m_projectStore->busyLayers()) {
       for (const auto &item : horizonVectorLayers) {
-        auto *layer = item.second.data();
-        const bool same = entry.layerId == item.first || (layer && entry.layerId == layer->id());
+        const auto info = paleo::qgis::inspectVectorLayerObj(item.second.data());
+        const bool same = entry.layerId == item.first || (info.layer && entry.layerId == info.nativeId);
         if (!same) continue;
         // "edit" is the live session, or an orphan with no editable layer.
         // A foreign computation still blocks. Orphans are released only after
@@ -183,19 +179,17 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
   // Validate persisted business JSON before committing the native edit buffer.
   MapVersionEvidenceScan scan;
   if (!featurePrevalidated) for (const auto &item : horizonVectorLayers) {
-    auto *layer = item.second.data();
-    if (!layer) continue;
-    const bool requireIdentity = item.first.startsWith(QStringLiteral("draft.")) &&
-        layer->fields().indexOf(MappingFeatureIdentity::UidField) >= 0;
-    if (layer->fields().indexOf("facies_evidence") < 0 &&
-        layer->fields().indexOf("paleo_interpretation") < 0) {
-      scan.featureCount += layer->featureCount(); continue;
-    }
+    if (!item.second) continue;
+    bool hasEv = false, requireIdentity = false;
+    qint64 count = 0;
+    QVector<paleo::qgis::EvidenceFeatureRow> rows;
+    paleo::qgis::readLayerEvidenceFeatures(item.second.data(),
+        item.first.startsWith(QStringLiteral("draft.")),
+        &hasEv, &count, &requireIdentity, &rows);
+    if (!hasEv) { scan.featureCount += count; continue; }
     scan.layerUids.clear();
-    auto features = layer->getFeatures(); QgsFeature feature;
-    while (features.nextFeature(feature)) {
-      if (!scan.append(feature, horizon, m_catalog, error, requireIdentity)) return {};
-    }
+    for (const auto &row : rows)
+      if (!scan.append(row, horizon, m_catalog, error, requireIdentity)) return {};
   }
   if (!featurePrevalidated) frozenProvenance.insert("feature_summary", scan.summary());
 
@@ -214,10 +208,8 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
     for (const auto &decl : declared) {
       if (decl.horizon != horizon) continue;
       CatalogVersion version = byLayer.value(decl.layerId);
-      if (auto *layer = m_layers->layer(decl.layerId)) {
-        const auto id = layer->customProperty("paleoVersionId").toString();
-        if (!id.isEmpty()) version = m_catalog->versionById(id);
-      }
+      const auto id = paleo::qgis::layerCustomVersionId(m_layers, decl.layerId);
+      if (!id.isEmpty()) version = m_catalog->versionById(id);
       if (version.id.isEmpty()) continue;
       const QVariant evidence = version.extra.value("evidence");
       if (evidence.isValid() && evidence.typeId() != QMetaType::QVariantMap) {
@@ -272,8 +264,9 @@ bool MapVersionController::captureVersion(const QString &horizon, const QVariant
     captured.id = item.first;
     captured.layer = item.second;
     if (item.second) {
-      captured.hadEditBuffer = item.second->isEditable();
-      captured.undoCount = item.second->undoStack() ? item.second->undoStack()->count() : 0;
+      const auto info = paleo::qgis::inspectVectorLayerObj(item.second.data());
+      captured.hadEditBuffer = info.editable;
+      captured.undoCount = info.undoCount;
     }
     capture->layers << captured;
     if (captured.hadEditBuffer) capture->pendingLayers << captured.id;
@@ -323,11 +316,10 @@ bool MapVersionController::resumePendingWorkCommit(const QString &horizon, MapVe
   }
   for (const auto &layer : m_saveCapture->layers) {
     if (!layer.hadEditBuffer) continue;
-    auto *vector = layer.layer.data();
-    if (!vector) { m_saveCapture.reset(); return false; }
-    if (!vector->isEditable()) continue;
-    const int undoCount = vector->undoStack() ? vector->undoStack()->count() : 0;
-    if (undoCount != layer.undoCount) { m_saveCapture.reset(); return false; }
+    const auto info = paleo::qgis::inspectVectorLayerObj(layer.layer.data());
+    if (!info.layer) { m_saveCapture.reset(); return false; }
+    if (!info.editable) continue;
+    if (info.undoCount != layer.undoCount) { m_saveCapture.reset(); return false; }
   }
   QString commitError;
   const bool committed = commitCapturedEdits(&commitError);
@@ -360,29 +352,30 @@ bool MapVersionController::commitCapturedEdits(QString *error) {
   }
   bool commitFailed = false;
   QStringList committedWithEdits;
-  QVector<QPointer<MapVersionEvidenceCommitProof>> proofs;
+  QVector<QPointer<QObject>> proofs;
   for (const auto &item : m_saveCapture->layers)
     if (item.layer && item.id.startsWith(QStringLiteral("draft.")))
-      proofs << new MapVersionEvidenceCommitProof(item.layer, m_saveCapture->horizon, m_catalog);
+      proofs << paleo::qgis::createEvidenceCommitProof(item.layer, m_saveCapture->horizon, m_catalog);
   const auto expireProofs = qScopeGuard([&] {
-    for (auto &proof : proofs) if (proof) { proof->releaseGuard(); delete proof.data(); }
+    for (auto &proof : proofs) if (proof) { paleo::qgis::releaseEvidenceCommitProofGuard(proof); delete proof.data(); }
   });
   m_saveCapture->committedLayers.clear();
   m_saveCapture->pendingLayers.clear();
   for (const auto &item : m_saveCapture->layers) {
-    auto *vl = item.layer.data();
-    if (!vl) continue;
-    if (!vl->isEditable()) {
+    const auto info = paleo::qgis::inspectVectorLayerObj(item.layer.data());
+    if (!info.layer) continue;
+    if (!info.editable) {
       if (item.hadEditBuffer) m_saveCapture->committedLayers << item.id;
       continue;
     }
     bool layerCommitted = true;
     if (m_editSvc) {
-      if (!m_editSvc->commitEdit(vl, error)) layerCommitted = false;
+      if (!paleo::qgis::commitVectorLayerViaEditService(m_editSvc, info.layer, error)) layerCommitted = false;
     } else if (m_projectStore) {
-      const auto res = m_projectStore->enqueueWrite([vl]() -> PaleoProjectStore::WriteResult {
-        if (!vl->commitChanges())
-          return {false, QObject::tr("commitChanges failed for layer '%1'").arg(vl->id())};
+      const auto res = m_projectStore->enqueueWrite([vl = info.layer]() -> PaleoProjectStore::WriteResult {
+        QString nativeId;
+        if (!paleo::qgis::commitVectorLayerChanges(vl, &nativeId, nullptr))
+          return {false, QObject::tr("commitChanges failed for layer '%1'").arg(nativeId)};
         return {true, QString()};
       });
       if (!res.ok) {
@@ -390,13 +383,16 @@ bool MapVersionController::commitCapturedEdits(QString *error) {
           *error = tr("图层 %1 提交编辑失败：%2").arg(item.id, res.error);
         layerCommitted = false;
       }
-    } else if (!vl->commitChanges()) {
-      if (error && error->isEmpty())
-        *error = tr("图层 %1 提交编辑失败：%2").arg(item.id, vl->commitErrors().join(QLatin1Char(';')));
-      layerCommitted = false;
+    } else {
+      QStringList commitErrors;
+      if (!paleo::qgis::commitVectorLayerChanges(info.layer, nullptr, &commitErrors)) {
+        if (error && error->isEmpty())
+          *error = tr("图层 %1 提交编辑失败：%2").arg(item.id, commitErrors.join(QLatin1Char(';')));
+        layerCommitted = false;
+      }
     }
     if (layerCommitted) {
-      if (vl->undoStack()) vl->undoStack()->clear();
+      paleo::qgis::clearVectorLayerUndoStack(info.layer);
       m_saveCapture->committedLayers << item.id;
       if (item.hadEditBuffer) committedWithEdits << item.id;
     } else {
@@ -407,10 +403,10 @@ bool MapVersionController::commitCapturedEdits(QString *error) {
   auto releaseCommittedEditLocks = [&]() {
     if (!m_projectStore) return;
     for (const auto &item : m_saveCapture->layers) {
-      auto *layer = item.layer.data();
-      if (layer && layer->isEditable()) continue;
+      const auto info = paleo::qgis::inspectVectorLayerObj(item.layer.data());
+      if (info.layer && info.editable) continue;
       m_projectStore->releaseLayerBusy(item.id, QStringLiteral("edit"));
-      if (layer) m_projectStore->releaseLayerBusy(layer->id(), QStringLiteral("edit"));
+      if (info.layer) m_projectStore->releaseLayerBusy(info.nativeId, QStringLiteral("edit"));
     }
   };
   if (commitFailed) {
@@ -428,10 +424,10 @@ void MapVersionController::releaseSnapshotTokens(const QString &horizon) {
   if (!m_projectStore || !m_layers) return;
   for (const auto &decl : m_layers->declared()) {
     if (decl.horizon != horizon || decl.type != "vector") continue;
-    auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(decl.layerId));
-    if (layer && layer->isEditable()) continue;
+    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId);
+    if (info.layer && info.editable) continue;
     m_projectStore->releaseLayerBusy(decl.layerId, QStringLiteral("edit"));
-    if (layer) m_projectStore->releaseLayerBusy(layer->id(), QStringLiteral("edit"));
+    if (info.layer) m_projectStore->releaseLayerBusy(info.nativeId, QStringLiteral("edit"));
   }
 }
 
@@ -447,9 +443,9 @@ void MapVersionController::setSaveFaultForTest(SaveFault fault) {
 }
 bool MapVersionController::tryReuseImmutable(const QString &layerId, LayerDeclaration *declaration) {
   if (!m_layers || !m_store || !declaration) return false;
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(layerId));
-  if (!layer || layer->isEditable()) return false;
-  const QString source = QFileInfo(layer->source().section(QLatin1Char('|'), 0, 0)).canonicalFilePath();
+  const auto info = paleo::qgis::inspectVectorLayer(m_layers, layerId);
+  if (!info.layer || info.editable) return false;
+  const QString source = QFileInfo(info.source.section(QLatin1Char('|'), 0, 0)).canonicalFilePath();
   const auto reuse = m_reuseBySource.constFind(source);
   if (reuse == m_reuseBySource.cend() || reuse->projectDirectory != m_store->projectDirectory()) return false;
   QString hashError;
@@ -476,9 +472,9 @@ void MapVersionController::rememberImmutableAssets(const MapVersion &version,
   }
   for (const auto &decl : declared) {
     if (decl.horizon != version.horizon || !saved.contains(decl.layerId)) continue;
-    auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->layer(decl.layerId));
-    if (!layer || layer->isEditable()) continue;
-    const QString source = QFileInfo(layer->source().section(QLatin1Char('|'), 0, 0)).canonicalFilePath();
+    const auto info = paleo::qgis::inspectVectorLayer(m_layers, decl.layerId);
+    if (!info.layer || info.editable) continue;
+    const QString source = QFileInfo(info.source.section(QLatin1Char('|'), 0, 0)).canonicalFilePath();
     const auto snapshot = saved.value(decl.layerId);
     const QString snapshotPath = QFileInfo(m_store->projectDirectory(), snapshot.value(QStringLiteral("path")).toString())
                                      .absoluteFilePath();
@@ -523,10 +519,9 @@ MapVersion MapVersionController::saveVersion( const QString &horizon, const QVar
     if (decl.horizon != horizon || decl.type.compare("vector", Qt::CaseInsensitive) != 0) continue;
     if (!m_layers) continue;
     if (tryReuseImmutable(decl.layerId, &decl)) continue;
-    auto *vector = qobject_cast<QgsVectorLayer *>(m_layers->layer(decl.layerId));
-    if (!vector) continue;
     const QString path = vectorStaging.filePath(QString::number(&decl - snapshotDeclarations.data()) + ".gpkg");
-    if (!MappingArtifactWriter::vectorSnapshot(vector, path, error)) {
+    if (!paleo::qgis::inspectVectorLayer(m_layers, decl.layerId).layer) continue;
+    if (!paleo::qgis::snapshotVectorLayerById(m_layers, decl.layerId, path, error)) {
       clearAllTokens();
       noteOutcome(SaveOutcome::Kind::Rejected, 0, horizon, error ? *error : QString(), QStringLiteral("export"));
       return {};

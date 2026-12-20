@@ -970,6 +970,8 @@
         "src/qgis/mappingjobops.h",
         "src/qgis/mappingreferencecanvas.cpp",
         "src/qgis/mappingreferenceloader.h",
+        "src/qgis/mapversionlayerops.cpp",
+        "src/qgis/mapversionlayerops.h",
         "src/qgis/offlinebasemapvalidation.cpp",
         "src/qgis/onlinebasemap.cpp",
         "src/qgis/paleomapfacies.cpp",

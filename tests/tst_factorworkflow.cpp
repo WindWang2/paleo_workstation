@@ -54,7 +54,7 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisstyleservice.h"
 #include "../src/services/paleotaskservice.h"
-#include "../src/services/singlefactordef.h"
+#include "../src/domain/singlefactordef.h"
 #include "../src/services/projectdata.h"
 #include "../src/workflow/workflows.h"
 #include "../src/workflow/constraintjobs.h" // #558：job 族完整定义（原内嵌 workflows.h）

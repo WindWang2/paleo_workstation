@@ -24,7 +24,7 @@
 #include <QScrollBar>
 
 #include "../src/domain/singlefactorstrategy.h" // 方向67：策略包词表（下拉单一真源对拍）
-#include "../src/services/singlefactordef.h"
+#include "../src/domain/singlefactordef.h"
 #include "../src/ui/pages/pagepanels.h"
 #include "../src/ui/pages/constraintpage_internal.h" // U9：parseLevels 级别数上限纯函数面
 #include "../src/ui/pages/mappingworkbenchpage.h"

@@ -241,7 +241,7 @@ void TestSeismicHighDpi::dpr2PickCenterMatchesBaseline() {
 
 void TestSeismicHighDpi::dpr2ChildGrabSize() {
     if (qFuzzyCompare(envDpr(), qreal(1.0))) {
-        QSKIP("child-only 槽：由 dpr2GrabSizeSpawnsChild 以 QT_SCALE_FACTOR=2 重入运行");
+        QSKIP("[optional] child-only 槽：由 dpr2GrabSizeSpawnsChild 以 QT_SCALE_FACTOR=2 重入运行");
     }
     QCOMPARE(qRound(envDpr() * 1000), 2000);
 
@@ -262,7 +262,7 @@ void TestSeismicHighDpi::dpr2ChildGrabSize() {
 
 void TestSeismicHighDpi::dpr2ChildFallbackFullFrame() {
     if (qFuzzyCompare(envDpr(), qreal(1.0))) {
-        QSKIP("child-only 槽：由 dpr2FallbackFullFrameSpawnsChild 以 QT_SCALE_FACTOR=2 重入运行");
+        QSKIP("[optional] child-only 槽：由 dpr2FallbackFullFrameSpawnsChild 以 QT_SCALE_FACTOR=2 重入运行");
     }
 
     Seismic3DFallbackWidget fallback;
@@ -303,7 +303,7 @@ void TestSeismicHighDpi::dpr2ChildFallbackFullFrame() {
 
 void TestSeismicHighDpi::dpr2ChildPickCenter() {
     if (qFuzzyCompare(envDpr(), qreal(1.0))) {
-        QSKIP("child-only 槽：由 dpr2PickCenterMatchesBaseline 以 QT_SCALE_FACTOR=2 重入运行");
+        QSKIP("[optional] child-only 槽：由 dpr2PickCenterMatchesBaseline 以 QT_SCALE_FACTOR=2 重入运行");
     }
     auto vol = loadFixtureVolume();
     QVERIFY2(vol != nullptr, "地震夹具缺失：" SEGY_FIXTURE_PATH);
@@ -325,14 +325,14 @@ void TestSeismicHighDpi::glPhysicalViewportFullFrame() {
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-        QSKIP("offscreen surface unavailable");
+        QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-        QSKIP("OpenGL context could not be created in this environment");
+        QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-        QSKIP("OpenGL 3.3 Core functions not available");
+        QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto vol = loadFixtureVolume();
     QVERIFY(vol != nullptr);
@@ -369,7 +369,7 @@ void TestSeismicHighDpi::glPhysicalViewportFullFrame() {
     gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRbo);
     if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        QSKIP("baseline FBO incomplete");
+        QSKIP("[gl] baseline FBO incomplete");
     gl.glClearColor(0.12f, 0.14f, 0.17f, 1.0f);
     gl.glEnable(GL_DEPTH_TEST);
 

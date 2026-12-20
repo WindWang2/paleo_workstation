@@ -352,7 +352,7 @@ private slots:
   }
   void hxnRootWizardWhenExplicitlyProvided() {
     const auto root = qEnvironmentVariable("PALEO_HXN_DATA_DIR");
-    if (root.isEmpty()) QSKIP("Set PALEO_HXN_DATA_DIR for read-only source directory verification");
+    if (root.isEmpty()) QSKIP("[data] Set PALEO_HXN_DATA_DIR for read-only source directory verification");
     const auto sources = discoverProjectSources(root);
     QCOMPARE(QFileInfo(sources.points).fileName(), QStringLiteral("坐标统计.xlsx"));
     QCOMPARE(QFileInfo(sources.wells).fileName(), QStringLiteral("测井数据"));
@@ -420,7 +420,7 @@ private slots:
 
   void realProjectParentCanCreateAndReopenInPrivateSubdirectory() {
     const auto parent = qEnvironmentVariable("PALEO_PROJECT_CREATE_TEST_PARENT");
-    if (parent.isEmpty()) QSKIP("Set explicit project parent for a private creation probe");
+    if (parent.isEmpty()) QSKIP("[optional] Set explicit project parent for a private creation probe");
     QTemporaryDir root(QDir(parent).filePath(".paleo-create-smoke-XXXXXX")); QVERIFY2(root.isValid(), qPrintable(root.errorString()));
     // Exercise the original Qt directory operation in the same process as well.
     const auto control = root.filePath("qt-control/test17"); QVERIFY(QDir().mkpath(control));
@@ -1115,7 +1115,7 @@ private slots:
   }
   void realSourceImportRepro() {
     const QString src = qEnvironmentVariable("PALEO_REAL_SRC");
-    if (src.isEmpty()) QSKIP("PALEO_REAL_SRC 未设置，跳过真实资料导入复现");
+    if (src.isEmpty()) QSKIP("[data] PALEO_REAL_SRC 未设置，跳过真实资料导入复现");
     ProjectSetupSources s;
     s.points = src + QStringLiteral("/井坐标.xlsx");
     s.pointMapping = {{"crs", "EPSG:32649"}, {"sheet", "EPSG32649井位"}, {"well", "井号"},
@@ -1143,7 +1143,7 @@ private slots:
     QCOMPARE(service.catalog()->entities("well").size(), 20);
   }
   void realWizardPreview() {
-    const QString root = qEnvironmentVariable("PALEO_SETUP_SAMPLE_ROOT"); if (root.isEmpty()) QSKIP("Set PALEO_SETUP_SAMPLE_ROOT");
+    const QString root = qEnvironmentVariable("PALEO_SETUP_SAMPLE_ROOT"); if (root.isEmpty()) QSKIP("[data] Set PALEO_SETUP_SAMPLE_ROOT");
     QgisProjectService project; PaleoProjectStore store; DataImportService service(&store); FolderImportWorkflow imports(&service, nullptr); ProjectSetupWorkflow workflow(&project, &imports);
     ProjectSetupDialog dialog(&workflow); dialog.setSourceRoot(root); dialog.show();
     QTRY_VERIFY_WITH_TIMEOUT(dialog.preview().wells == 20, 90000);
@@ -1159,7 +1159,7 @@ private slots:
     }
   }
   void realSample() {
-    const QString root = qEnvironmentVariable("PALEO_SETUP_SAMPLE_ROOT"); if (root.isEmpty()) QSKIP("Set PALEO_SETUP_SAMPLE_ROOT for read-only real data verification");
+    const QString root = qEnvironmentVariable("PALEO_SETUP_SAMPLE_ROOT"); if (root.isEmpty()) QSKIP("[data] Set PALEO_SETUP_SAMPLE_ROOT for read-only real data verification");
     const auto sources = discoverProjectSources(root); const auto p = scanProjectSources(sources);
     QVERIFY2(p.errors.isEmpty(), qPrintable(p.errors.join('\n'))); QCOMPARE(p.wells, 20); QCOMPARE(p.tops, 520); QCOMPARE(p.logs, 21); QCOMPARE(p.seismic, 1); QCOMPARE(p.horizons, 8); QCOMPARE(p.sourceCrs, QString("EPSG:32649"));
     for (const auto &path : p.paths) QVERIFY(!path.contains(QStringLiteral("_旧项目工作区")));
@@ -1201,7 +1201,7 @@ private slots:
     QVERIFY(!p.notes.isEmpty());
   }
   void realMapWizardImportAndReopen() {
-    const QString root = qEnvironmentVariable("PALEO_SETUP_SAMPLE_ROOT"); if (root.isEmpty()) QSKIP("Set PALEO_SETUP_SAMPLE_ROOT");
+    const QString root = qEnvironmentVariable("PALEO_SETUP_SAMPLE_ROOT"); if (root.isEmpty()) QSKIP("[data] Set PALEO_SETUP_SAMPLE_ROOT");
     QTemporaryDir dir; QString error;
     QgisProjectService project; PaleoProjectStore store; DataImportService service(&store);
     connect(&project, &QgisProjectService::projectOpened, &service, [&service](const QString &path) { service.setProjectDir(QFileInfo(path).absolutePath()); });
@@ -1268,7 +1268,7 @@ private slots:
   }
   void realSampleImport() {
     const QString root = qEnvironmentVariable("PALEO_SETUP_SAMPLE_ROOT");
-    if (root.isEmpty() || !qEnvironmentVariableIsSet("PALEO_SETUP_IMPORT_REAL")) QSKIP("Opt in with PALEO_SETUP_IMPORT_REAL");
+    if (root.isEmpty() || !qEnvironmentVariableIsSet("PALEO_SETUP_IMPORT_REAL")) QSKIP("[optional] Opt in with PALEO_SETUP_IMPORT_REAL");
     QTemporaryDir dir; QString error;
     QgisProjectService project; QVERIFY(project.createProject(dir.filePath("sample.qgz")));
     LayerManifest manifest(dir.filePath("metadata/project.sqlite")); QVERIFY(manifest.open(&error));

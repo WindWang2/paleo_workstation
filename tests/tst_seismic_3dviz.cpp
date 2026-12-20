@@ -208,14 +208,14 @@ void TestSeismic3DViz::stackLayerClearOnVolumeSwitch() {
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-        QSKIP("offscreen surface unavailable");
+        QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-        QSKIP("OpenGL context could not be created in this environment");
+        QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-        QSKIP("OpenGL 3.3 Core functions not available");
+        QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto vol = loadFixtureVolume();
     QVERIFY(vol != nullptr);
@@ -259,14 +259,14 @@ void TestSeismic3DViz::stackLayerStagedReplayAfterInit() {
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-        QSKIP("offscreen surface unavailable");
+        QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-        QSKIP("OpenGL context could not be created in this environment");
+        QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-        QSKIP("OpenGL 3.3 Core functions not available");
+        QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto vol = loadFixtureVolume();
     QVERIFY(vol != nullptr);
@@ -354,14 +354,14 @@ void TestSeismic3DViz::tfOffscreenRealtimePixels() {
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-        QSKIP("offscreen surface unavailable");
+        QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-        QSKIP("OpenGL context could not be created in this environment");
+        QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-        QSKIP("OpenGL 3.3 Core functions not available");
+        QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto vol = loadFixtureVolume();
     QVERIFY(vol != nullptr);
@@ -398,7 +398,7 @@ void TestSeismic3DViz::tfOffscreenRealtimePixels() {
     gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRbo);
     if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        QSKIP("baseline FBO incomplete");
+        QSKIP("[gl] baseline FBO incomplete");
     gl.glViewport(0, 0, W, H);
     gl.glClearColor(0.12f, 0.14f, 0.17f, 1.0f);
     gl.glEnable(GL_DEPTH_TEST);
@@ -518,14 +518,14 @@ void TestSeismic3DViz::lineSectionOffscreenPixels() {
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-        QSKIP("offscreen surface unavailable");
+        QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-        QSKIP("OpenGL context could not be created in this environment");
+        QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-        QSKIP("OpenGL 3.3 Core functions not available");
+        QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto vol = loadFixtureVolume();
     QVERIFY(vol != nullptr);
@@ -567,7 +567,7 @@ void TestSeismic3DViz::lineSectionOffscreenPixels() {
     gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRbo);
     if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        QSKIP("baseline FBO incomplete");
+        QSKIP("[gl] baseline FBO incomplete");
     gl.glViewport(0, 0, W, H);
     gl.glClearColor(0.12f, 0.14f, 0.17f, 1.0f);
     gl.glEnable(GL_DEPTH_TEST);
@@ -720,14 +720,14 @@ void TestSeismic3DViz::horizonSurfaceOffscreenPixels() {
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-        QSKIP("offscreen surface unavailable");
+        QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-        QSKIP("OpenGL context could not be created in this environment");
+        QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-        QSKIP("OpenGL 3.3 Core functions not available");
+        QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto vol = loadFixtureVolume();
     QVERIFY(vol != nullptr);
@@ -779,7 +779,7 @@ void TestSeismic3DViz::horizonSurfaceOffscreenPixels() {
     gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRbo);
     if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        QSKIP("baseline FBO incomplete");
+        QSKIP("[gl] baseline FBO incomplete");
     gl.glViewport(0, 0, W, H);
     gl.glClearColor(0.12f, 0.14f, 0.17f, 1.0f);
     gl.glEnable(GL_DEPTH_TEST);
@@ -836,14 +836,14 @@ void TestSeismic3DViz::wellTrajectoryVertexGrowth() {
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-        QSKIP("offscreen surface unavailable");
+        QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-        QSKIP("OpenGL context could not be created in this environment");
+        QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-        QSKIP("OpenGL 3.3 Core functions not available");
+        QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto vol = loadFixtureVolume();
     QVERIFY(vol != nullptr);
@@ -1137,7 +1137,7 @@ void TestSeismic3DViz::noGlTeardownClean() {
 void TestSeismic3DViz::sweepPerfBigFixture() {
     const QString bigPath = qEnvironmentVariable("PALEO_SEISMIC_SWEEP_PERF");
     if (bigPath.isEmpty() || !QFile::exists(bigPath))
-        QSKIP("sweep perf not requested (set PALEO_SEISMIC_SWEEP_PERF=<sgy>)");
+        QSKIP("[optional] sweep perf not requested (set PALEO_SEISMIC_SWEEP_PERF=<sgy>)");
 
     QElapsedTimer loadClock;
     loadClock.start();

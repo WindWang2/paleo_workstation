@@ -2,7 +2,6 @@
 # 格式：<tests 相对路径>:<sha16>:<条数>。sha 是空白折叠后的未分类调用文本。
 # 新未分类或同条数改写 FAIL；条数下降或文件清空在 --strict 下可收紧/可收缩。
 # 带 [env]|[data]|[platform]|[gl]|[optional]|[known] 的调用不入本表。
-tests/tst_ai_horizonsuggest.cpp:578fc4e5daffb6db:7
 tests/tst_aiassist_perf.cpp:78609ca271ab25e0:1
 tests/ui/tst_aiassistdock.cpp:5fe7b28e18d515b3:1
 tests/tst_aitoolresultview.cpp:0ffb2c097c665b37:1
@@ -52,16 +51,13 @@ tests/tst_mappingworkbench.cpp:2530c3f0e7f1392d:5
 tests/tst_mem_budget.cpp:21c614d1da3c4145:1
 tests/tst_metastore.cpp:d83b9c923dfa4eb0:2
 tests/tst_mockseismicunit.cpp:c4add89f99ce23ec:1
-tests/tst_onnxworkflow.cpp:266c1bb96fee8095:10
 tests/tst_perf_regress.cpp:3caa8fa01cdf85ac:5
 tests/tst_perfbudget.cpp:19bc06ad48b40cdf:1
 tests/tst_petrophysperf.cpp:7414f2a2208a5e3f:2
 tests/tst_previewmap_assets.cpp:2b7db2160db4104f:3
 tests/tst_project_paleomaps.cpp:b7a52d61d1429462:2
-tests/tst_project_wellinputs.cpp:df25a0dd7dfc8f51:5
 tests/tst_projectboundarylayer.cpp:9d856128eac725b6:1
 tests/tst_projectcoordinates.cpp:0f21c4846e94ae77:2
-tests/tst_projectsetup.cpp:77d53f8bd38ad8e4:7
 tests/tst_propmodelpanel.cpp:3444b49dbc5439e4:4
 tests/tst_propmodelperf.cpp:acc43d561c0a6b0b:2
 tests/tst_pythonconsole.cpp:8b402283ea6225cb:1
@@ -70,18 +66,14 @@ tests/tst_pythonenv.cpp:d435e63ea3d93cd4:3
 tests/tst_pythonrepl.cpp:670067172daddd45:4
 tests/tst_realprojectacceptance.cpp:0dbaa6f2eb5035b6:4
 tests/tst_ribbontitlefit.cpp:4156cc3f9701b535:1
-tests/services/tst_scriptprocessscope.cpp:895f561595bd33e5:6
 tests/tst_scriptrunner.cpp:df37c2b3c463d776:4
 tests/tst_sectionhorizons.cpp:b4ba75f7ba59d464:1
 tests/tst_sectionlifecycle.cpp:6b5030a914592441:1
 tests/tst_sections_alignment.cpp:6110b5541d7631c2:1
 tests/tst_seismic_3d.cpp:3994146492ee498c:4
-tests/tst_seismic_3dui.cpp:1555a12776cb0428:7
-tests/tst_seismic_3dviz.cpp:89ac9236e77a42d4:22
 tests/tst_seismic_baseline.cpp:c5531ef5dbfc69db:3
 tests/tst_seismic_budgets.cpp:65dc526eb0345288:4
 tests/services/tst_seismic_engine.cpp:0e69316251a1a7be:4
-tests/tst_seismic_highdpi.cpp:ae12ab53d688800a:7
 tests/services/tst_seismic_index.cpp:64b6200a5db67f21:1
 tests/tst_seismic_reads.cpp:d2b7c94e5cfd06f8:6
 tests/tst_seismic_realarea.cpp:2feb1d0b50cb0e72:5
@@ -103,7 +95,6 @@ tests/workflow/tst_storagegovernance.cpp:e23c803d8cebf3b1:1
 tests/tst_stratigraphy_editing.cpp:b1c730e7b1134fba:1
 tests/tst_test_sandbox.cpp:2e95fdd65d7062f1:3
 tests/tst_timedepthperf.cpp:c14db59e67c0fb6e:1
-tests/tst_ui.cpp:123fcce34954a101:10
 tests/tst_upscale.cpp:c10d6f4cc827bae1:2
 tests/tst_uxtheme.cpp:d27cfb410be07b3a:1
 tests/tst_wellcomposite.cpp:890b98b2d4403cf1:3

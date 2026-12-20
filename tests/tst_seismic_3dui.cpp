@@ -179,7 +179,7 @@ private slots:
   void realLargeVolumeOverview()
   {
     const auto path=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PATH");
-    if(path.isEmpty())QSKIP("Optional user-supplied external SEG-Y path");
+    if(path.isEmpty())QSKIP("[data] Optional user-supplied external SEG-Y path");
     QElapsedTimer clock;clock.start();auto vol=std::make_shared<SgyVolume>();std::string error;
     const auto index=SgyIndexCache::Load(paleo::toFsPath(path),error);
     QVERIFY2(index,error.c_str());vol->AdoptIndex(index);const auto loadMs=clock.elapsed();
@@ -499,14 +499,14 @@ private slots:
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-      QSKIP("offscreen surface unavailable");
+      QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-      QSKIP("OpenGL context could not be created in this environment");
+      QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-      QSKIP("OpenGL 3.3 Core functions not available");
+      QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     PropertyBrickAxes axes;
     axes.iMin = 0;
@@ -637,14 +637,14 @@ private slots:
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-      QSKIP("offscreen surface unavailable");
+      QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-      QSKIP("OpenGL context could not be created in this environment");
+      QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-      QSKIP("OpenGL 3.3 Core functions not available");
+      QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     auto volume = std::make_shared<SgyVolume>();
     QTemporaryDir dir;

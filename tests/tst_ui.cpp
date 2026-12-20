@@ -180,7 +180,7 @@ class TestUiShell : public QObject
     void localSourcesToExportedFaciesMap()
     {
       if (qEnvironmentVariableIsEmpty("PALEO_DESKTOP_IO_OUTPUT"))
-        QSKIP("Set PALEO_DESKTOP_IO_OUTPUT, PALEO_DESKTOP_IO_SOURCE and PALEO_DESKTOP_IO_MAP to run the local-data acceptance.");
+        QSKIP("[data] Set PALEO_DESKTOP_IO_OUTPUT, PALEO_DESKTOP_IO_SOURCE and PALEO_DESKTOP_IO_MAP to run the local-data acceptance.");
       attachShellWorkflows();
       m_win->attachDocumentSession(m_ctx->documentSession());
       m_win->attachMapping(m_ctx->mappingWf(), m_ctx->versionCtl(), m_ctx->versionStore(),
@@ -2102,7 +2102,7 @@ class TestUiShell : public QObject
     {
       const QString dir = qEnvironmentVariable("PALEO_WORKFLOW_CAPTURE");
       if (dir.isEmpty())
-        QSKIP("Set PALEO_WORKFLOW_CAPTURE to capture the five workflow pages");
+        QSKIP("[optional] Set PALEO_WORKFLOW_CAPTURE to capture the five workflow pages");
       QVERIFY(QDir().mkpath(dir));
       QTemporaryDir project;
       m_win->attachWorkflows(m_ctx->predictionWf(), m_ctx->constraintWf(),
@@ -2150,7 +2150,7 @@ class TestUiShell : public QObject
     void visualPolishChartSnapshots()
     {
       if (qEnvironmentVariable("PALEO_VISUAL_CAPTURE").isEmpty())
-        QSKIP("Set PALEO_VISUAL_CAPTURE for native chart evidence");
+        QSKIP("[optional] Set PALEO_VISUAL_CAPTURE for native chart evidence");
       PreviewHistogramWidget histogram(false);
       histogram.setTitle(QStringLiteral("合成资料 · 分布"));
       QVERIFY(paleo::tests::captureVisual(&histogram, "histogram-empty", QSize(640, 340)));
@@ -2187,7 +2187,7 @@ class TestUiShell : public QObject
     void additionalVisualPolishSnapshots()
     {
       if (qEnvironmentVariable("PALEO_VISUAL_CAPTURE").isEmpty())
-        QSKIP("Optional native panel evidence");
+        QSKIP("[optional] Optional native panel evidence");
       { // Release unrelated fixtures before repolishing the multi-page legend.
       paleo::petrophys::PetroPhysPanel petrophysics;
       paleo::crossplot::CrossplotPanel crossplot;
@@ -2227,7 +2227,7 @@ class TestUiShell : public QObject
     void supplementalVisualPolishSnapshots()
     {
       if (qEnvironmentVariable("PALEO_VISUAL_CAPTURE").isEmpty())
-        QSKIP("Optional web fallback visual evidence");
+        QSKIP("[optional] Optional web fallback visual evidence");
       WebViewPanel web;
       QVERIFY(paleo::tests::captureVisual(&web, "web-empty", QSize(900, 600)));
     }
@@ -2235,7 +2235,7 @@ class TestUiShell : public QObject
     void compactControlsVisualPolishSnapshots()
     {
       if (qEnvironmentVariable("PALEO_VISUAL_CAPTURE").isEmpty())
-        QSKIP("Optional populated chip controls evidence");
+        QSKIP("[optional] Optional populated chip controls evidence");
       using namespace paleo::dataops;
       SelectionBadge badge;
       badge.setCount(5);
@@ -2261,7 +2261,7 @@ class TestUiShell : public QObject
     void fixedRowsVisualPolishSnapshots()
     {
       if (qEnvironmentVariable("PALEO_VISUAL_CAPTURE").isEmpty())
-        QSKIP("Optional populated fixed row evidence");
+        QSKIP("[optional] Optional populated fixed row evidence");
       QTemporaryDir project;
       QVERIFY(project.isValid());
       PaleoProjectStore store;
@@ -2324,7 +2324,7 @@ class TestUiShell : public QObject
     void dataOpsVisualPolishSnapshots()
     {
       if (qEnvironmentVariable("PALEO_VISUAL_CAPTURE").isEmpty())
-        QSKIP("Optional data operations visual evidence");
+        QSKIP("[optional] Optional data operations visual evidence");
       using namespace paleo::dataops;
       DataCommandPalette palette;
       palette.setSources({{"asset", "audit-log", "合成测井资料", "well_log", 0, {}}});
@@ -2369,7 +2369,7 @@ class TestUiShell : public QObject
     {
       const QString dir = qEnvironmentVariable("PALEO_SECONDARY_CAPTURE");
       if (dir.isEmpty())
-        QSKIP("Set PALEO_SECONDARY_CAPTURE to capture native secondary surfaces");
+        QSKIP("[optional] Set PALEO_SECONDARY_CAPTURE to capture native secondary surfaces");
       QVERIFY(QDir().mkpath(dir));
       QgsPrintLayout layout(m_ctx->projectSvc()->project());
       layout.initializeDefaults();
@@ -2923,7 +2923,7 @@ class TestUiShell : public QObject
       // （#346 起井道面板只读「最终相 + 当前地层范围」一条区间，
       //   不再回传逐采样 12 段预测。）
       if (wellPanel->findChild<QTableWidget *>("predictionIntervals")->rowCount() < 1)
-        QSKIP("wells prediction produced no intervals (no tops / 未预测)");
+        QSKIP("[data] wells prediction produced no intervals (no tops / 未预测)");
       QCOMPARE(wellPanel->findChild<QTableWidget *>("predictionIntervals")
                    ->rowCount(),
                1);

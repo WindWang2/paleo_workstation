@@ -35,7 +35,7 @@ class TestProjectWellInputs : public QObject {
 private slots:
   void actualProjectInputs() {
     const QString root = qEnvironmentVariable("PALEO_WELL_INPUT_PROJECT");
-    if (root.isEmpty()) QSKIP("Set PALEO_WELL_INPUT_PROJECT for dataset acceptance");
+    if (root.isEmpty()) QSKIP("[data] Set PALEO_WELL_INPUT_PROJECT for dataset acceptance");
     AreaRules::setProjectDir(root);
     QFile probe(root + "/artifacts/metadata/catalog.sqlite");
     QVERIFY2(probe.open(QIODevice::ReadOnly), qPrintable(probe.errorString()));
@@ -138,7 +138,7 @@ private slots:
   void rerunSelectedMappingHorizons() {
     const QString root = qEnvironmentVariable("PALEO_WELL_INPUT_PROJECT");
     const QStringList horizons = qEnvironmentVariable("PALEO_WELL_INPUT_RERUN").split(',', Qt::SkipEmptyParts);
-    if (root.isEmpty() || horizons.isEmpty()) QSKIP("Explicit PALEO_WELL_INPUT_RERUN required for live prediction");
+    if (root.isEmpty() || horizons.isEmpty()) QSKIP("[optional] Explicit PALEO_WELL_INPUT_RERUN required for live prediction");
     AreaRules::setProjectDir(root);
     DataCatalog catalog;
     QString error;
@@ -188,7 +188,7 @@ private slots:
   void materializeLatestResults() {
     const QString root = qEnvironmentVariable("PALEO_WELL_INPUT_PROJECT");
     if (root.isEmpty() || qEnvironmentVariable("PALEO_WELL_INPUT_SAVE") != "1")
-      QSKIP("Explicit PALEO_WELL_INPUT_SAVE required for project writing");
+      QSKIP("[optional] Explicit PALEO_WELL_INPUT_SAVE required for project writing");
     DataCatalog catalog;
     QString error;
     QVERIFY2(catalog.open(root, &error), qPrintable(error));
@@ -221,7 +221,7 @@ private slots:
   }
   void savedProjectReopens() {
     const QString root = qEnvironmentVariable("PALEO_WELL_INPUT_PROJECT");
-    if (root.isEmpty()) QSKIP("Set PALEO_WELL_INPUT_PROJECT for dataset acceptance");
+    if (root.isEmpty()) QSKIP("[data] Set PALEO_WELL_INPUT_PROJECT for dataset acceptance");
     QgsProject project;
     QVERIFY(project.read(root + "/paleo_data.qgz"));
     int count = 0;
@@ -234,7 +234,7 @@ private slots:
   }
   void savePredictionMicrofacies() {
     const QString root = qEnvironmentVariable("PALEO_MICROFACIES_PROJECT_SAVE");
-    if (root.isEmpty()) QSKIP("Explicit project path required to save prediction styling");
+    if (root.isEmpty()) QSKIP("[optional] Explicit project path required to save prediction styling");
     DataCatalog catalog;
     catalog.setLockedReadOnly(true);
     QString error;

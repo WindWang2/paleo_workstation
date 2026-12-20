@@ -48,7 +48,7 @@ void TestAiHorizonSuggest::seedAndSuggestionDefaults()
 void TestAiHorizonSuggest::emptySeedsReturnsError()
 {
   if (!PaleoOnnxService::runtimeAvailable())
-    QSKIP("onnxruntime 不在 vendor 树中");
+    QSKIP("[env] onnxruntime 不在 vendor 树中");
 
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
@@ -68,7 +68,7 @@ void TestAiHorizonSuggest::emptySeedsReturnsError()
 void TestAiHorizonSuggest::fetcherErrorPropagation()
 {
   if (!PaleoOnnxService::runtimeAvailable())
-    QSKIP("onnxruntime 不在 vendor 树中");
+    QSKIP("[env] onnxruntime 不在 vendor 树中");
 
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
@@ -98,7 +98,7 @@ void TestAiHorizonSuggest::fetcherErrorPropagation()
 void TestAiHorizonSuggest::invalidRadiusOrWindow()
 {
   if (!PaleoOnnxService::runtimeAvailable())
-    QSKIP("onnxruntime 不在 vendor 树中");
+    QSKIP("[env] onnxruntime 不在 vendor 树中");
 
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
@@ -162,7 +162,7 @@ void TestAiHorizonSuggest::oversizedRadiusOrSeedRejectedBeforeExpansion()
 void TestAiHorizonSuggest::suggestionFieldsIntegrity()
 {
   if (!PaleoOnnxService::runtimeAvailable())
-    QSKIP("onnxruntime 不在 vendor 树中");
+    QSKIP("[env] onnxruntime 不在 vendor 树中");
 
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
@@ -233,7 +233,7 @@ void TestAiHorizonSuggest::suggestionFieldsIntegrity()
 void TestAiHorizonSuggest::cooperativeCancellationStopsExpansion()
 {
   if (!PaleoOnnxService::runtimeAvailable())
-    QSKIP("onnxruntime 不在 vendor 树中");
+    QSKIP("[env] onnxruntime 不在 vendor 树中");
 
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
@@ -273,7 +273,7 @@ void TestAiHorizonSuggest::cooperativeCancellationStopsExpansion()
 void TestAiHorizonSuggest::logitScorerRejectedOutsideProbabilityDomain()
 {
   if (!PaleoOnnxService::runtimeAvailable())
-    QSKIP("onnxruntime 不在 vendor 树中");
+    QSKIP("[env] onnxruntime 不在 vendor 树中");
 
   QTemporaryDir dir;
   QVERIFY(dir.isValid());
@@ -314,7 +314,7 @@ PALEO_QTEST_GUILESS_MAIN( TestAiHorizonSuggest )
 void TestAiHorizonSuggest::multiSeedExpansionMatchesNaiveNearestAnchor()
 {
   if (!PaleoOnnxService::runtimeAvailable())
-    QSKIP("onnxruntime 不在 vendor 树中");
+    QSKIP("[env] onnxruntime 不在 vendor 树中");
 
   QTemporaryDir dir;
   QVERIFY(dir.isValid());

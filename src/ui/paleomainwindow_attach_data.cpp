@@ -197,21 +197,8 @@ void PaleoMainWindow::attachDataPage(DataPage *dataPage,
     //（shared_ptr Hub 续命，GUI 线程投递），适配器本体随本栈析构不悬空。
     if (taskSvc && dataPage->listPanel())
     {
-      // §3/§4 数据契约接线：数据页绑定导入服务，资产表跟 catalog 走，
-      // 列表选中在中央预览标签（地图下方分栏）打开（确认入库后才开标签）。
-      dataPage->setProperty("paleo.page.importsvc", QVariant::fromValue<QObject *>(m_previewDoc));
-      const auto refreshCatalog = connectCatalogRefresh(m_previewDoc->catalog(), m_projectSvc, dataPage,
-                                                       [this] { syncSeismicVolumeToDocks(false); });
-      dataPage->refreshAssetTable();
-      syncSeismicVolumeToDocks(false);
-      // B2（wave/deepen-perf）：导入队列生产 runner（GAPS G-2.3 收口）——串行
-      // 驱动 + loud 任务池逐文件导入 + 取消/重试状态机。面板持有 runner 闭包
-      //（shared_ptr Hub 续命，GUI 线程投递），适配器本体随本栈析构不悬空。
-      if (taskSvc && dataPage->listPanel())
-      {
-        paleo::dataops::FolderImportQueueAdapter importRunner(m_previewDoc, taskSvc);
-        importRunner.attach(dataPage->listPanel()->importQueuePanel());
-      }
+      paleo::dataops::FolderImportQueueAdapter importRunner(m_previewDoc, taskSvc);
+      importRunner.attach(dataPage->listPanel()->importQueuePanel());
       // D6 地图→表联动：画布上拾取的实体（WellMapLink → ctx）→ 资产表选中
       // 其已决关联的行；选中走同一条 assetActivated → 预览照开。
       if (m_selection)

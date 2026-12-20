@@ -1,4 +1,5 @@
 // 层：数据（测试壳位于 tests/，被测对象为数据层纯数值核；真机数据门控）
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest/QtTest>
 
 #include "algorithms/gridsolver.h"
@@ -139,5 +140,5 @@ void TestGriddingRealArea::gridAllHorizons()
                                 .arg(files.size())));
 }
 
-QTEST_MAIN(TestGriddingRealArea)
+PALEO_QTEST_MAIN( TestGriddingRealArea )
 #include "tst_gridding_realarea.moc"

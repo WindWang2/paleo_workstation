@@ -1,6 +1,7 @@
 // 层：数据（测试壳位于 tests/，被测对象为克里金/SGS 核的规模线性度）
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest/QtTest>
-#include "threadcputimer.h"
+#include "../threadcputimer.h"
 
 #include "algorithms/geostat/crossvalidation.h"
 #include "algorithms/geostat/kriging.h"
@@ -216,5 +217,5 @@ void GeostatPerfTests::crossValidationCapBoundsCost()
             qPrintable( QStringLiteral( "LOO cost above cap grew %1x for 4x wells (bound 6)" ).arg( ratio ) ) );
 }
 
-QTEST_MAIN( GeostatPerfTests )
+PALEO_QTEST_MAIN( GeostatPerfTests )
 #include "tst_geostat_perf.moc"

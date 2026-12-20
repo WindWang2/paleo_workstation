@@ -10,6 +10,7 @@
 //   · 缓存照常发布（这才治了「每次重启全量重扫」）；
 //   · 失败原因不再被吞掉（outcome.checkpointNote 非空且点名 rename）；
 //   · 二次加载走缓存命中，且显著快于冷扫（比率门，不写死绝对毫秒）。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include <QDir>
@@ -180,5 +181,5 @@ void DataPerfIndexTests::completedScanRemovesItsOwnCheckpoint()
   std::filesystem::remove_all(checkpoint, ec);
 }
 
-QTEST_MAIN(DataPerfIndexTests)
+PALEO_QTEST_MAIN( DataPerfIndexTests )
 #include "tst_dataperf_index.moc"

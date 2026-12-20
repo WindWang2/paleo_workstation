@@ -403,7 +403,6 @@ target_compile_definitions(tst_seismic_budgets PRIVATE
 
 # goal/seismic-attributes — 性能面：合成体比率门（属性 ≤6× 切片提取基线，
 # 机器无关）+ PALEO_REAL_PROJECT_AREA 门控真机实测（BASELINE 行誊档案）
-add_paleo_test(tst_seismicattrperf LIBS paleo_services)
 
 # goal/horizon-autotrack — 层位自动追踪核（纯数值：互相关主干+相干门+
 # 多种子合并+3D 前沿扫掠+协作取消）；数值面测试在 tst_horizontrack
@@ -423,11 +422,10 @@ target_compile_definitions(tst_horizontrackperf PRIVATE
 # goal/horizon-3d — 体传播服务面：单种子全覆盖/取消无半成品/顶替静默/
 # 空态报因/DERIVED 锚源登记/直接成格留洞/RSS 比率门/传播比率门
 # （数值核滑窗/倾角引导面在 tst_horizontrack）
-add_paleo_test(tst_horizontracksvc LIBS paleo_services)
 # #136：传播墙钟比率门（propagationCostRatioGate）拆到 perf 车道——同一源文件
 # 以 PALEO_HZ3D_PERF_LANE 另编一份、仅跑该用例；功能断言（含 RSS 比率门）
 # 留在上面的功能门项里。perf 标签 + RUN_SERIAL 由顶层 _paleo_perf_tests 统一挂。
-add_executable(tst_horizontracksvc_perf tests/tst_horizontracksvc.cpp)
+add_executable(tst_horizontracksvc_perf tests/services/tst_horizontracksvc.cpp)
 paleo_test_link_sandbox(tst_horizontracksvc_perf)
 target_link_libraries(tst_horizontracksvc_perf PRIVATE paleo_services Qt6::Test)
 target_compile_definitions(tst_horizontracksvc_perf PRIVATE
@@ -665,11 +663,6 @@ target_sources(paleo_ui_seismic_obj PRIVATE
   src/ui/seismicsection/seismicsectionpresentationexport.cpp
   src/ui/seismicsection/seismicsectionview.h
   src/ui/seismicsection/seismicsectionview.cpp
-)
-
-add_paleo_test(tst_seismicsectionobject
-  LIBS paleo_domain
-  MODULE domain
 )
 
 add_paleo_test(tst_seismicsectionobjectstore

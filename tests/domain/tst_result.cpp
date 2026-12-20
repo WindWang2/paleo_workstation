@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include "domain/result.h"
 
@@ -39,5 +40,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestResult)
+PALEO_QTEST_GUILESS_MAIN( TestResult )
 #include "tst_result.moc"

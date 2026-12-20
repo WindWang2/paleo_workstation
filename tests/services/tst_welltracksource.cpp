@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QCryptographicHash>
 #include <QFile>
@@ -138,5 +139,5 @@ void TestWellTrackSource::exactCurveReadsOnlyItsRequestedMdWindow() {
   QCOMPARE(budgeted.stats.payloadBytesRead, 0LL);
 }
 
-QTEST_GUILESS_MAIN(TestWellTrackSource)
+PALEO_QTEST_GUILESS_MAIN( TestWellTrackSource )
 #include "tst_welltracksource.moc"

@@ -2251,6 +2251,8 @@
         "src/ui/seismic3d/seismic3dtf.cpp",
         "src/ui/seismic3d/seismic3dtfeditor.cpp",
         "src/ui/seismic3d/seismic3dtfeditor.h",
+        "src/ui/seismic3d/seismic3dview.cpp",
+        "src/ui/seismic3d/seismic3dview.h",
         "src/ui/seismic3d/seismic3dviewpanel.cpp",
         "src/ui/seismic3d/seismic3dviewpanel.h",
         "src/ui/seismic3d/seismic3dviewpanel_agent.cpp",
@@ -2315,6 +2317,7 @@
       ],
       "links": [
         "paleo_domain",
+        "paleo_linkage",
         "paleo_qgis_map",
         "paleo_seismic_sbm_facade",
         "paleo_services_projectdata",

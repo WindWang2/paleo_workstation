@@ -15,6 +15,8 @@
 #include "wellcomposite/wellcompositeview.h"
 #include "wellsection/wellsectionpanel.h"
 #include "wellsection/wellsectionview.h"
+#include "seismic3d/seismic3dview.h"
+#include "seismic3d/seismic3dviewpanel.h"
 #include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
 #include "workspace/workspaceinspectorpanel.h"
@@ -292,6 +294,18 @@ void PaleoMainWindow::syncWorkspaceContextBar()
         if (!currentWells.isEmpty()) view->panel()->setSection(currentWells);
       };
       (void)viewRegistry()->registerFactory(createWellSectionViewFactory(std::move(sectionHooks)));
+      const QString s3dTypeId = QString::fromLatin1(ViewTypeIds::kSeismic3D);
+      viewRegistry()->unregisterFactory(s3dTypeId);
+      seismic::Seismic3DViewHooks s3dHooks;
+      s3dHooks.taskService = m_seismicTaskSvc;
+      s3dHooks.linkageHub = linkageHub();
+      s3dHooks.onViewCreated = [this](seismic::Seismic3DView *view) {
+        if (!view || !view->panel() || !m_seismic3dPanel) return;
+        if (auto vol = m_seismic3dPanel->volume()) {
+          view->panel()->setVolume(std::move(vol));
+        }
+      };
+      (void)viewRegistry()->registerFactory(seismic::createSeismic3DViewFactory(std::move(s3dHooks)));
     }
     if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {
       const QString propId = curWidget->property("paleo.viewInstanceId").toString();

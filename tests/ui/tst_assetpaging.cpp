@@ -891,6 +891,76 @@ private slots:
     QVERIFY2(reported, "损坏台账未给出原因");
     QFile f(probe.filePath()); QVERIFY(f.open(QIODevice::ReadOnly)); QCOMPARE(f.readAll(), QByteArray("{broken")); // 只读查看不改原件
   }
+
+  void seismicSectionGroupInNavTreeAndMime() {
+    QTemporaryDir dir; QVERIFY(PerfFixtures::makeSyntheticCatalogDir(dir.path(), 4));
+    DataImportService importer; importer.setProjectDir(dir.path()); PreviewDocService doc(&importer);
+    StorageGovernanceController panelStorage;
+    DataListPanel panel(nullptr, &panelStorage); panel.setDocService(&doc); panel.resize(640, 740); panel.setViewMode(0); panel.show();
+    panel.refreshAssetTable(); panel.applyListFilter(); QCoreApplication::processEvents();
+
+    auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("dataTree"));
+    QVERIFY(tree);
+    QTreeWidgetItem *seismicRoot = topLevelRootByPrefix(tree, QStringLiteral("地震 ("));
+    QVERIFY(seismicRoot);
+    QTreeWidgetItem *secGroup = nullptr;
+    for (int i = 0; i < seismicRoot->childCount(); ++i) {
+      if (seismicRoot->child(i)->data(0, Qt::UserRole + 3).toString() == QLatin1String("seismic_section_group")) {
+        secGroup = seismicRoot->child(i);
+        break;
+      }
+    }
+    QVERIFY(secGroup);
+    QCOMPARE(secGroup->text(0), QStringLiteral("地震剖面 (0)"));
+    QCOMPARE(secGroup->childCount(), 1);
+    QSignalSpy drawSpy(&panel, &DataListPanel::seismicSectionDrawNewRequested);
+    emit tree->itemActivated(secGroup->child(0), 0);
+    QCOMPARE(drawSpy.count(), 1);
+
+    paleo::seismicobj::SeismicSectionObject s1;
+    s1.id = QStringLiteral("sec-1");
+    s1.name = QStringLiteral("主测线");
+    s1.lineCode = QStringLiteral("A-A'");
+    s1.planar.totalLengthM = 1250.0;
+    paleo::seismicobj::SeismicSectionObject s2;
+    s2.id = QStringLiteral("sec-2");
+    s2.name = QStringLiteral("联络线");
+    s2.lineCode = QStringLiteral("B-B'");
+    s2.planar.visibleOnMap = false;
+    panel.setSeismicSections({s1, s2});
+    QCoreApplication::processEvents();
+
+    seismicRoot = topLevelRootByPrefix(tree, QStringLiteral("地震 ("));
+    QVERIFY(seismicRoot);
+    secGroup = nullptr;
+    for (int i = 0; i < seismicRoot->childCount(); ++i) {
+      if (seismicRoot->child(i)->data(0, Qt::UserRole + 3).toString() == QLatin1String("seismic_section_group")) {
+        secGroup = seismicRoot->child(i);
+        break;
+      }
+    }
+    QVERIFY(secGroup);
+    QCOMPARE(secGroup->text(0), QStringLiteral("地震剖面 (2)"));
+    QCOMPARE(secGroup->childCount(), 2);
+    QCOMPARE(secGroup->child(0)->text(0), QStringLiteral("主测线 (A-A')"));
+    QVERIFY(secGroup->child(1)->text(1).contains(QStringLiteral("隐藏")));
+
+    QSignalSpy selSpy(&panel, &DataListPanel::seismicSectionSelected);
+    QSignalSpy actSpy(&panel, &DataListPanel::seismicSectionActivated);
+    tree->setCurrentItem(secGroup->child(0));
+    QCoreApplication::processEvents();
+    QVERIFY(selSpy.count() >= 1);
+    QCOMPARE(selSpy.last().at(0).toString(), QStringLiteral("sec-1"));
+    QVERIFY(panel.currentAssetSelection().isEmpty()); // 不混入 catalog 资产选区
+    emit tree->itemActivated(secGroup->child(0), 0);
+    QCOMPARE(actSpy.count(), 1);
+    QCOMPARE(actSpy.first().at(0).toString(), QStringLiteral("sec-1"));
+
+    std::unique_ptr<QMimeData> mime(paleo::dataops::DataNavTree::mimeForSeismicSectionId(QStringLiteral("sec-1")));
+    QVERIFY(paleo::dataops::DataNavTree::isSeismicSectionMime(mime.get()));
+    QCOMPARE(paleo::dataops::DataNavTree::seismicSectionIdFromMime(mime.get()), QStringLiteral("sec-1"));
+    QVERIFY(!paleo::dataops::DataNavTree::isAssetMime(mime.get()));
+  }
 };
 PALEO_QTEST_MAIN(TestAssetPaging)
 #include "tst_assetpaging.moc"

@@ -68954,4 +68954,59 @@ net_gross=0.62</translation></message>
         <translation>节点详情与追溯</translation>
     </message>
 </context>
+<context>
+    <name>SeismicSectionS1</name>
+    <message><source>绘制地震剖面</source><translation>绘制地震剖面</translation></message>
+    <message><source>左键添加节点（自动吸附井口），Backspace 撤回，右键/双击完成，Esc 取消</source><translation>左键添加节点（自动吸附井口），Backspace 撤回，右键/双击完成，Esc 取消</translation></message>
+    <message><source>新建地震剖面</source><translation>新建地震剖面</translation></message>
+    <message><source>剖面名称</source><translation>剖面名称</translation></message>
+    <message><source>例如：HZ19 井震联测</source><translation>例如：HZ19 井震联测</translation></message>
+    <message><source>测线代号</source><translation>测线代号</translation></message>
+    <message><source>长度 %1 km · 方位 %2° · 顶点 %3 个 · 吸附井 %4 口</source><translation>长度 %1 km · 方位 %2° · 顶点 %3 个 · 吸附井 %4 口</translation></message>
+    <message><source>创建后以「左地图 + 右剖面」分屏打开</source><translation>创建后以「左地图 + 右剖面」分屏打开</translation></message>
+    <message><source>创建剖面</source><translation>创建剖面</translation></message>
+    <message><source>地震剖面 (%1)</source><translation>地震剖面 (%1)</translation></message>
+    <message><source>工区一级剖面对象与标注</source><translation>工区一级剖面对象与标注</translation></message>
+    <message><source>在地图上绘制剖面新建…</source><translation>在地图上绘制剖面新建…</translation></message>
+    <message><source>双击或右键开始绘制</source><translation>双击或右键开始绘制</translation></message>
+    <message><source>%1 km</source><translation>%1 km</translation></message>
+    <message><source>无平面线</source><translation>无平面线</translation></message>
+    <message><source>%1 点 · %2 带</source><translation>%1 点 · %2 带</translation></message>
+    <message><source>隐藏 · %1 · %2</source><translation>隐藏 · %1 · %2</translation></message>
+    <message><source>%1
+类型：%2
+长度：%3 · 方位：%4°
+道数：%5 · 地层：%6 · 标注：%7 点 / %8 带
+来源：%9</source><translation>%1
+类型：%2
+长度：%3 · 方位：%4°
+道数：%5 · 地层：%6 · 标注：%7 点 / %8 带
+来源：%9</translation></message>
+    <message><source>未绑定</source><translation>未绑定</translation></message>
+    <message><source>在地图上绘制地震剖面…</source><translation>在地图上绘制地震剖面…</translation></message>
+    <message><source>打开剖面视图</source><translation>打开剖面视图</translation></message>
+    <message><source>独立剖面标签</source><translation>独立剖面标签</translation></message>
+    <message><source>左地图 + 右剖面分屏</source><translation>左地图 + 右剖面分屏</translation></message>
+    <message><source>三维地震幕帘</source><translation>三维地震幕帘</translation></message>
+    <message><source>在平面图定位</source><translation>在平面图定位</translation></message>
+    <message><source>隐藏平面测线</source><translation>隐藏平面测线</translation></message>
+    <message><source>显示平面测线</source><translation>显示平面测线</translation></message>
+    <message><source>重命名…</source><translation>重命名…</translation></message>
+    <message><source>重命名地震剖面</source><translation>重命名地震剖面</translation></message>
+    <message><source>新名称：</source><translation>新名称：</translation></message>
+    <message><source>复制为新剖面</source><translation>复制为新剖面</translation></message>
+    <message><source>删除剖面…</source><translation>删除剖面…</translation></message>
+    <message><source>删除地震剖面</source><translation>删除地震剖面</translation></message>
+    <message><source>确定删除剖面「%1」及其全部标注吗？</source><translation>确定删除剖面「%1」及其全部标注吗？</translation></message>
+    <message><source>在地图上绘制新剖面…</source><translation>在地图上绘制新剖面…</translation></message>
+    <message><source>重命名剖面失败</source><translation>重命名剖面失败</translation></message>
+    <message><source>%1（副本）</source><translation>%1（副本）</translation></message>
+    <message><source>复制剖面失败</source><translation>复制剖面失败</translation></message>
+    <message><source>删除剖面失败</source><translation>删除剖面失败</translation></message>
+    <message><source>绘制剖面：已绘 %1 点 · 长 %2 km · 方位 %3°</source><translation>绘制剖面：已绘 %1 点 · 长 %2 km · 方位 %3°</translation></message>
+    <message><source>剖面 %1</source><translation>剖面 %1</translation></message>
+    <message><source>地图画布不可用</source><translation>地图画布不可用</translation></message>
+    <message><source>绘制剖面</source><translation>绘制剖面</translation></message>
+    <message><source>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</source><translation>在平面图上一步绘制折线或吸附连井线并创建地震剖面数据对象</translation></message>
+</context>
 </TS>

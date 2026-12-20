@@ -3,14 +3,20 @@
 
 #include "catalog/datacatalog.h"
 #include "qgis/projectmapreference.h"
+#include "qgis/seismicsectiontool.h"
 
 #include <QColor>
 #include <QEvent>
+#include <QFont>
+#include <QFontMetricsF>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QPen>
 #include <Qt>
 
 #include <qgsgeometry.h>
 #include <qgsmapcanvas.h>
+#include <qgsmapcanvasitem.h>
 #include <qgspointxy.h>
 #include <qgsrectangle.h>
 #include <qgsrubberband.h>
@@ -29,6 +35,101 @@ QgsCoordinateReferenceSystem resolveSectionCrs(const QString &crsText) {
   return QgsCoordinateReferenceSystem::fromWkt(DataCatalog::localGridCrsWkt());
 }
 
+QgsVertexMarker::IconType markerIconType(paleo::seismicobj::MarkerSymbolShape shape) {
+  using paleo::seismicobj::MarkerSymbolShape;
+  switch (shape) {
+    case MarkerSymbolShape::Diamond: return QgsVertexMarker::ICON_RHOMBUS;
+    case MarkerSymbolShape::Triangle: return QgsVertexMarker::ICON_TRIANGLE;
+    case MarkerSymbolShape::Star: return QgsVertexMarker::ICON_DOUBLE_TRIANGLE;
+    case MarkerSymbolShape::Target: return QgsVertexMarker::ICON_X;
+    case MarkerSymbolShape::Pin: return QgsVertexMarker::ICON_INVERTED_TRIANGLE;
+  }
+  return QgsVertexMarker::ICON_RHOMBUS;
+}
+
+class SectionMapBadgeItem final : public QgsMapCanvasItem {
+public:
+  SectionMapBadgeItem(QgsMapCanvas *canvas, const QgsPointXY &anchor, const QString &text,
+                      const QColor &bg, const QColor &border, const QColor &fg,
+                      const QPointF &pixelOffset = QPointF(0.0, 0.0), bool bold = false)
+      : QgsMapCanvasItem(canvas),
+        m_anchor(anchor),
+        m_text(text),
+        m_bg(bg),
+        m_border(border),
+        m_fg(fg),
+        m_offset(pixelOffset) {
+    m_font.setPointSizeF(8.5);
+    m_font.setBold(bold);
+    const QFontMetricsF fm(m_font);
+    const QSizeF ts = fm.size(Qt::TextSingleLine, m_text);
+    constexpr double padX = 5.0;
+    constexpr double padY = 2.0;
+    m_box = QRectF(-(ts.width() / 2.0 + padX), -(ts.height() / 2.0 + padY),
+                   ts.width() + 2.0 * padX, ts.height() + 2.0 * padY);
+    setZValue(90);
+    updatePosition();
+  }
+
+  void updatePosition() override {
+    prepareGeometryChange();
+    setPos(toCanvasCoordinates(m_anchor) + m_offset);
+    update();
+  }
+
+  QRectF boundingRect() const override {
+    return m_box.adjusted(-2.0, -2.0, 2.0, 2.0);
+  }
+
+protected:
+  void paint(QPainter *painter) override {
+    if (!painter || m_text.isEmpty()) return;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->setPen(QPen(m_border, 1.0));
+    painter->setBrush(m_bg);
+    painter->drawRoundedRect(m_box, 3.0, 3.0);
+    painter->setFont(m_font);
+    painter->setPen(m_fg);
+    painter->drawText(m_box, Qt::AlignCenter, m_text);
+    painter->restore();
+  }
+
+private:
+  QgsPointXY m_anchor;
+  QString m_text;
+  QColor m_bg;
+  QColor m_border;
+  QColor m_fg;
+  QPointF m_offset;
+  QFont m_font;
+  QRectF m_box;
+};
+
+QVector<QPair<double, double>> extractSubPolyline(const paleo::seismicobj::SectionPlanarGeometry &geom,
+                                                  double startFrac, double endFrac) {
+  QVector<QPair<double, double>> pts;
+  if (!geom.isValid()) return pts;
+  const double f0 = std::clamp(std::min(startFrac, endFrac), 0.0, 1.0);
+  const double f1 = std::clamp(std::max(startFrac, endFrac), 0.0, 1.0);
+  if (f1 - f0 <= 1e-5) return pts;
+
+  double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+  if (!geom.pointAtFraction(f0, &x0, &y0) || !geom.pointAtFraction(f1, &x1, &y1)) return pts;
+  pts.append({x0, y0});
+
+  if (geom.totalLengthM > 1e-12 && geom.cumulativeDistancesM.size() == geom.polyline.size()) {
+    for (int i = 1; i + 1 < geom.polyline.size(); ++i) {
+      const double vf = geom.cumulativeDistancesM.at(i) / geom.totalLengthM;
+      if (vf > f0 + 1e-5 && vf < f1 - 1e-5) {
+        pts.append(geom.polyline.at(i));
+      }
+    }
+  }
+  pts.append({x1, y1});
+  return pts;
+}
+
 } // namespace
 
 SeismicSectionMapOverlay::SeismicSectionMapOverlay(QgsMapCanvas *canvas, QObject *parent)
@@ -37,8 +138,11 @@ SeismicSectionMapOverlay::SeismicSectionMapOverlay(QgsMapCanvas *canvas, QObject
     if (QWidget *vp = m_canvas->viewport()) vp->installEventFilter(this);
     connect(m_canvas.data(), &QObject::destroyed, this, [this] {
       m_sectionBands.clear();
+      m_zoneBands.clear();
       m_markerItems.clear();
+      m_labelItems.clear();
       m_cursorMarker = nullptr;
+      m_drawTool = nullptr;
     });
   }
 }
@@ -50,8 +154,12 @@ SeismicSectionMapOverlay::~SeismicSectionMapOverlay() {
 void SeismicSectionMapOverlay::releaseGraphics() {
   for (auto *band : m_sectionBands) delete band;
   m_sectionBands.clear();
+  for (auto *zb : m_zoneBands) delete zb;
+  m_zoneBands.clear();
   for (auto *marker : m_markerItems) delete marker;
   m_markerItems.clear();
+  for (auto *lbl : m_labelItems) delete lbl;
+  m_labelItems.clear();
   delete m_cursorMarker;
   m_cursorMarker = nullptr;
 }
@@ -59,10 +167,14 @@ void SeismicSectionMapOverlay::releaseGraphics() {
 void SeismicSectionMapOverlay::clear() {
   if (m_canvas) {
     for (auto *band : m_sectionBands) delete band;
+    for (auto *zb : m_zoneBands) delete zb;
     for (auto *marker : m_markerItems) delete marker;
+    for (auto *lbl : m_labelItems) delete lbl;
   }
   m_sectionBands.clear();
+  m_zoneBands.clear();
   m_markerItems.clear();
+  m_labelItems.clear();
   if (m_cursorMarker) m_cursorMarker->hide();
 }
 
@@ -74,18 +186,27 @@ void SeismicSectionMapOverlay::setOverlayVisible(bool visible) {
   m_visible = visible;
   for (auto *band : m_sectionBands)
     if (band) band->setVisible(visible);
+  for (auto *zb : m_zoneBands)
+    if (zb) zb->setVisible(visible);
   for (auto *marker : m_markerItems)
     if (marker) marker->setVisible(visible);
+  for (auto *lbl : m_labelItems)
+    if (lbl) lbl->setVisible(visible);
 }
 
 void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSectionCollection &collection,
                                            const QString &activeSectionId,
-                                           const QString &activeMarkerId) {
+                                           const QString &activeMarkerId,
+                                           const QString &activeZoneId) {
   if (!m_canvas) return;
   for (auto *band : m_sectionBands) delete band;
   m_sectionBands.clear();
+  for (auto *zb : m_zoneBands) delete zb;
+  m_zoneBands.clear();
   for (auto *marker : m_markerItems) delete marker;
   m_markerItems.clear();
+  for (auto *lbl : m_labelItems) delete lbl;
+  m_labelItems.clear();
   m_activeSectionCrs.clear();
 
   const auto destCrs = m_canvas->mapSettings().destinationCrs();
@@ -93,7 +214,7 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
   if (activeSec) m_activeSectionCrs = activeSec->planar.crs;
 
   for (const auto &sec : collection.sections) {
-    if (!sec.planar.isValid()) continue;
+    if (!sec.planar.isValid() || !sec.planar.visibleOnMap) continue;
     QgsPolylineXY line;
     line.reserve(sec.planar.polyline.size());
     for (const auto &pt : sec.planar.polyline) {
@@ -104,17 +225,74 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
     }
     if (line.size() < 2) continue;
 
-    auto *band = new QgsRubberBand(m_canvas, Qgis::GeometryType::Line);
     const bool isActive = (sec.id == activeSectionId);
+    auto *band = new QgsRubberBand(m_canvas, Qgis::GeometryType::Line);
     band->setColor(isActive ? QColor(QStringLiteral("#1B73D0")) : QColor(QStringLiteral("#5D6E80")));
     band->setWidth(isActive ? 3 : 2);
     band->setLineStyle(isActive ? Qt::SolidLine : Qt::DashLine);
     band->setToGeometry(QgsGeometry::fromPolylineXY(line), destCrs);
     band->setVisible(m_visible);
     m_sectionBands.insert(sec.id, band);
+
+    for (const auto &z : sec.zones) {
+      if (!z.visible || z.endFrac <= z.startFrac + 1e-4) continue;
+      const auto subPts = extractSubPolyline(sec.planar, z.startFrac, z.endFrac);
+      QgsPolylineXY zLine;
+      zLine.reserve(subPts.size());
+      for (const auto &sp : subPts) {
+        double cx = sp.first, cy = sp.second;
+        if (sectionPointToCanvas(sp.first, sp.second, sec.planar.crs, &cx, &cy)) {
+          zLine.append(QgsPointXY(cx, cy));
+        }
+      }
+      if (zLine.size() < 2) continue;
+      const bool zSelected = (isActive && !activeZoneId.isEmpty() && z.id == activeZoneId);
+      QColor zColor(z.colorHex.isEmpty() ? QStringLiteral("#1B73D0") : z.colorHex);
+      zColor.setAlpha(zSelected ? 220 : 150);
+      auto *zb = new QgsRubberBand(m_canvas, Qgis::GeometryType::Line);
+      zb->setColor(zColor);
+      zb->setWidth(zSelected ? 9 : 7);
+      zb->setLineStyle(Qt::SolidLine);
+      zb->setToGeometry(QgsGeometry::fromPolylineXY(zLine), destCrs);
+      zb->setVisible(m_visible);
+      m_zoneBands.append(zb);
+    }
+
+    const QColor pillBg = isActive ? QColor(QStringLiteral("#1B73D0")) : QColor(255, 255, 255, 225);
+    const QColor pillBorder = isActive ? QColor(QStringLiteral("#125199")) : QColor(QStringLiteral("#5D6E80"));
+    const QColor pillFg = isActive ? QColor(Qt::white) : QColor(QStringLiteral("#1F2937"));
+    const QString startTxt = sec.planar.startLabel.isEmpty() ? QStringLiteral("A") : sec.planar.startLabel;
+    const QString endTxt = sec.planar.endLabel.isEmpty() ? QStringLiteral("A'") : sec.planar.endLabel;
+    auto *startBadge = new SectionMapBadgeItem(m_canvas, line.first(), startTxt, pillBg, pillBorder, pillFg,
+                                               QPointF(0.0, -14.0), isActive);
+    startBadge->setVisible(m_visible);
+    m_labelItems.append(startBadge);
+    auto *endBadge = new SectionMapBadgeItem(m_canvas, line.last(), endTxt, pillBg, pillBorder, pillFg,
+                                             QPointF(0.0, -14.0), isActive);
+    endBadge->setVisible(m_visible);
+    m_labelItems.append(endBadge);
+
+    if (isActive && !sec.name.isEmpty()) {
+      double mx = 0.0, my = 0.0;
+      if (sec.planar.pointAtFraction(0.5, &mx, &my)) {
+        double cx = mx, cy = my;
+        if (sectionPointToCanvas(mx, my, sec.planar.crs, &cx, &cy)) {
+          const QString caption = sec.lineCode.isEmpty()
+                                      ? sec.name.left(18)
+                                      : QStringLiteral("%1 · %2").arg(sec.lineCode, sec.name.left(14));
+          auto *midBadge = new SectionMapBadgeItem(
+              m_canvas, QgsPointXY(cx, cy), caption,
+              QColor(255, 255, 255, 235), QColor(QStringLiteral("#1B73D0")),
+              QColor(QStringLiteral("#125199")), QPointF(0.0, 15.0), false);
+          midBadge->setVisible(m_visible);
+          m_labelItems.append(midBadge);
+        }
+      }
+    }
   }
 
   for (const auto &sec : collection.sections) {
+    if (!sec.planar.visibleOnMap) continue;
     const bool fromActive = (sec.id == activeSectionId);
     for (const auto &m : sec.markers) {
       if (!m.visible || !std::isfinite(m.mapX) || !std::isfinite(m.mapY)) continue;
@@ -125,7 +303,7 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
       auto *vm = new QgsVertexMarker(m_canvas);
       const bool selected = (fromActive && m.id == activeMarkerId);
       const QColor baseColor(m.colorHex.isEmpty() ? QStringLiteral("#F29900") : m.colorHex);
-      vm->setIconType(selected ? QgsVertexMarker::ICON_BOX : QgsVertexMarker::ICON_CIRCLE);
+      vm->setIconType(markerIconType(m.symbolShape));
       vm->setColor(selected ? QColor(QStringLiteral("#E53935")) : baseColor);
       vm->setFillColor(selected ? QColor(QStringLiteral("#E53935")) : QColor(Qt::white));
       vm->setIconSize(selected ? 15 : (fromActive ? 11 : 8));
@@ -133,6 +311,17 @@ void SeismicSectionMapOverlay::setSections(const paleo::seismicobj::SeismicSecti
       vm->setCenter(QgsPointXY(cx, cy));
       vm->setVisible(m_visible);
       m_markerItems.append(vm);
+
+      if (!m.name.isEmpty() && (fromActive || selected)) {
+        auto *ml = new SectionMapBadgeItem(
+            m_canvas, QgsPointXY(cx, cy), m.name.left(16),
+            selected ? QColor(QStringLiteral("#E53935")) : QColor(255, 255, 255, 235),
+            selected ? QColor(QStringLiteral("#B71C1C")) : baseColor,
+            selected ? QColor(Qt::white) : QColor(QStringLiteral("#1F2937")),
+            QPointF(0.0, -16.0), selected);
+        ml->setVisible(m_visible);
+        m_labelItems.append(ml);
+      }
     }
   }
 }
@@ -187,6 +376,53 @@ void SeismicSectionMapOverlay::focusSectionExtent(const paleo::seismicobj::Seism
   box.grow(pad);
   m_canvas->setExtent(box);
   m_canvas->refresh();
+}
+
+void SeismicSectionMapOverlay::startSectionLineDraw(const QVector<wellsection::Well> &snapWells,
+                                                    const QString &targetCrs) {
+  if (!m_canvas) return;
+  m_drawTargetCrs = targetCrs;
+  if (!m_drawTool) {
+    m_drawTool = new SeismicSectionTool(m_canvas);
+    connect(m_drawTool, &SeismicSectionTool::liveMetricsChanged,
+            this, &SeismicSectionMapOverlay::sectionDrawMetricsChanged);
+    connect(m_drawTool, &SeismicSectionTool::captureCancelled,
+            this, &SeismicSectionMapOverlay::sectionDrawCancelled);
+    connect(m_drawTool, &SeismicSectionTool::sectionPathCaptured, this,
+            [this](const QVector<QgsPointXY> &points, const QStringList &wellIds,
+                   const QStringList &vertexWellIds) {
+              paleo::seismicobj::SectionPlanarGeometry planar;
+              const auto canvasCrs = m_canvas ? m_canvas->mapSettings().destinationCrs()
+                                              : QgsCoordinateReferenceSystem();
+              const auto target = m_drawTargetCrs.trimmed().isEmpty()
+                                      ? canvasCrs
+                                      : resolveSectionCrs(m_drawTargetCrs);
+              planar.crs = target.isValid() ? target.authid() : m_drawTargetCrs;
+              if (planar.crs.isEmpty() && target.isValid()) planar.crs = target.toWkt();
+              planar.vertexWellIds = vertexWellIds;
+              for (const auto &pt : points) {
+                QgsPointXY out = pt;
+                if (m_canvas && canvasCrs.isValid() && target.isValid() && canvasCrs != target) {
+                  paleo::mapreference::transformPoint(m_canvas, pt, canvasCrs, target, &out);
+                }
+                planar.polyline.append({out.x(), out.y()});
+              }
+              planar.recomputeMetrics();
+              if (m_canvas && m_drawTool && m_canvas->mapTool() == m_drawTool) {
+                m_canvas->unsetMapTool(m_drawTool);
+              }
+              emit sectionLineDrawn(planar, wellIds);
+            });
+  }
+  m_drawTool->setSnapWells(snapWells, targetCrs);
+  m_canvas->setMapTool(m_drawTool);
+  m_canvas->setFocus();
+}
+
+void SeismicSectionMapOverlay::cancelSectionLineDraw() {
+  if (m_canvas && m_drawTool && m_canvas->mapTool() == m_drawTool) {
+    m_canvas->unsetMapTool(m_drawTool);
+  }
 }
 
 bool SeismicSectionMapOverlay::eventFilter(QObject *watched, QEvent *event) {

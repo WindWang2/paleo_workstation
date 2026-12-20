@@ -631,6 +631,7 @@ endif()
 # ==== merged from cmake/extra-seismic-section-objects.cmake ====
 # 地震剖面数据对象（domain/metadata/workflow/qgis/ui_seismic/ui/app + 4 tests）
 target_sources(paleo_domain_obj PRIVATE
+  src/domain/seismic/seismicsectionintersection.cpp
   src/domain/seismic/seismicsectionobject.cpp
 )
 

@@ -22,6 +22,7 @@
 
 #include "../../services/cataloghealth.h"
 #include "../../services/datagraph.h"
+#include "domain/seismic/seismicsectionobject.h"
 
 class PreviewDocService;
 struct CatalogAsset;
@@ -87,6 +88,7 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // 门面下发（DataPage 的 "paleo.page.importsvc" 动态属性 → 本面板）。
     void setDocService(PreviewDocService *doc);
     void setViewRegistry(paleo::workspace::ViewRegistry *registry);
+    void setSeismicSections(const QVector<paleo::seismicobj::SeismicSectionObject> &sections);
     // 导入入口门控（只读/工具不可用）：由页面统一写按钮态和原因 tooltip。
     void setImportToolsEnabled(bool enabled, const QString &reason = {});
     // 壳在数据页改为「列表 + 预览」布局后收起整段导入工具；内部仍由本面板
@@ -244,6 +246,15 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
     // 数据基座中的井：双击直接打开该井的井道图，不打开源文件。
     void modelWellChartRequested(qlonglong modelWellId, const QString &wellName);
     void seismicLineActivated(const QString &assetId, const QString &mode);
+    void seismicSectionSelected(const QString &sectionId);
+    void seismicSectionActivated(const QString &sectionId);
+    void seismicSectionOpenModeRequested(const QString &sectionId, const QString &mode);
+    void seismicSectionLocateRequested(const QString &sectionId);
+    void seismicSectionToggleMapVisibleRequested(const QString &sectionId, bool visible);
+    void seismicSectionRenameRequested(const QString &sectionId, const QString &newName);
+    void seismicSectionDuplicateRequested(const QString &sectionId);
+    void seismicSectionDeleteRequested(const QString &sectionId);
+    void seismicSectionDrawNewRequested();
     void wellSelected(const QString &wellId); // 树中选中井 → 地图高亮
     void projectDashboardActivated();
     void surveyAreaActivated();               // 双击测区 → 测区全景地图
@@ -343,6 +354,9 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
   public:
     void applyEntityDrop(const QStringList &assetIds, const QString &entityId); // D3.1/D3.4（拖放核心，批量挂接共用）
   private:
+    void appendSeismicSectionsNavBranch(NavNodeSpec &seismicRoot) const;
+    void wireSeismicSectionTree();
+    bool tryShowSeismicSectionContextMenu(const QPoint &pos);
     void showAssetContextMenu(QObject *source, const QPoint &pos);              // D1.3
     void loadStoresForCatalog();   // catalog 会话变化 → stores 重载 + 栈清空
     // 旧搜索/类型控件 ↔ 查询状态镜像（P2：控件只是编辑器/镜像——用户编辑
@@ -352,6 +366,8 @@ class PALEO_DOMAIN_UI_WORKSPACE_EXPORT DataListPanel : public QWidget
 
     PreviewDocService *m_doc = nullptr;
     QPointer<paleo::workspace::ViewRegistry> m_viewRegistry;
+    QVector<paleo::seismicobj::SeismicSectionObject> m_seismicSections;
+    bool m_seismicTreeWired = false;
     paleo::dataops::DataNavTree *m_tree = nullptr;
     QStackedWidget *m_viewStack = nullptr;
     // 树视图不可见期间挂脏的树重建标记（见 refreshAssetTree：非树视图下的

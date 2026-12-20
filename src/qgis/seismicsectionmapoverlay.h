@@ -3,20 +3,24 @@
 #include "domain/paleoexport.h"
 
 #include "domain/seismic/seismicsectionobject.h"
+#include "domain/wellsection.h"
 
 #include <QHash>
 #include <QObject>
 #include <QPoint>
 #include <QPointer>
+#include <QStringList>
 #include <QVector>
 
 class QEvent;
+class QGraphicsItem;
 class QgsMapCanvas;
 class QgsRubberBand;
 class QgsVertexMarker;
+class SeismicSectionTool;
 
-// qgis/seismicsectionmapoverlay — 地震剖面平面测线与特殊点位标注在主地图画布的叠加渲染与捕获器。
-// 职责边界：仅负责 QgsRubberBand / QgsVertexMarker 绘制与画布鼠标事件换算信号；不持有业务模型或存储。
+// qgis/seismicsectionmapoverlay — 地震剖面平面测线与特殊点位/区间标注在主地图画布的叠加渲染、画线捕获器。
+// 职责边界：仅负责 QgsRubberBand / QgsVertexMarker / 端标注记绘制与画布交互工具；不持有业务模型或存储。
 class PALEO_DATA_GIS_EXPORT SeismicSectionMapOverlay : public QObject {
   Q_OBJECT
 public:
@@ -25,7 +29,8 @@ public:
 
   void setSections(const paleo::seismicobj::SeismicSectionCollection &collection,
                    const QString &activeSectionId,
-                   const QString &activeMarkerId = QString());
+                   const QString &activeMarkerId = QString(),
+                   const QString &activeZoneId = QString());
   void setOverlayVisible(bool visible);
   bool overlayVisible() const { return m_visible; }
   void clear();
@@ -34,14 +39,24 @@ public:
   void focusMapPoint(double mapX, double mapY, const QString &crs);
   void focusSectionExtent(const paleo::seismicobj::SeismicSectionObject &section);
 
+  void startSectionLineDraw(const QVector<wellsection::Well> &snapWells,
+                            const QString &targetCrs = QString());
+  void cancelSectionLineDraw();
+
   int sectionBandCount() const { return m_sectionBands.size(); }
+  int zoneBandCount() const { return m_zoneBands.size(); }
   int markerItemCount() const { return m_markerItems.size(); }
+  int labelItemCount() const { return m_labelItems.size(); }
   bool cursorMarkerVisible() const;
 
 signals:
   void mapPointHovered(double mapX, double mapY, double toleranceM);
   void mapHoverLeft();
   void mapPointClicked(double mapX, double mapY, double toleranceM);
+  void sectionLineDrawn(const paleo::seismicobj::SectionPlanarGeometry &planar,
+                        const QStringList &wellIds);
+  void sectionDrawCancelled();
+  void sectionDrawMetricsChanged(int vertexCount, double totalLengthM, double azimuthDeg);
 
 protected:
   bool eventFilter(QObject *watched, QEvent *event) override;
@@ -53,8 +68,12 @@ private:
 
   QPointer<QgsMapCanvas> m_canvas;
   QHash<QString, QgsRubberBand *> m_sectionBands;
+  QVector<QgsRubberBand *> m_zoneBands;
   QVector<QgsVertexMarker *> m_markerItems;
+  QVector<QGraphicsItem *> m_labelItems;
   QgsVertexMarker *m_cursorMarker = nullptr;
+  SeismicSectionTool *m_drawTool = nullptr;
+  QString m_drawTargetCrs;
   QString m_activeSectionCrs;
   bool m_visible = true;
   bool m_pressing = false;

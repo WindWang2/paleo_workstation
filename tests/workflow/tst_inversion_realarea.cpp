@@ -60,7 +60,7 @@ void TestInversionRealArea::realVolumeInversion()
 {
     const QString sgy = resolveRealSgy();
     if (sgy.isEmpty())
-        QSKIP("PALEO_REAL_PROJECT_AREA / PALEO_SEISMIC_REAL_SGY 未设或真工区不存在——真工区实测跳过");
+        QSKIP("[data] PALEO_REAL_PROJECT_AREA / PALEO_SEISMIC_REAL_SGY 未设或真工区不存在——真工区实测跳过");
 
     const QString area = QFileInfo(sgy).absolutePath();
     const QHash<QString, qint64> before = snapshotDir(area);

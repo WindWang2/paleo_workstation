@@ -67,7 +67,7 @@ class TestProjectPaleomaps : public QObject {
 private slots:
   void verifyUpdatedProject() {
     const auto root = qEnvironmentVariable("PALEO_PALEOMAP_VERIFY_PROJECT");
-    if (root.isEmpty()) QSKIP("Set PALEO_PALEOMAP_VERIFY_PROJECT for installed project acceptance");
+    if (root.isEmpty()) QSKIP("[data] Set PALEO_PALEOMAP_VERIFY_PROJECT for installed project acceptance");
     DataCatalog catalog; catalog.setLockedReadOnly(true); QString error;
     QVERIFY2(catalog.open(root, &error), qPrintable(error));
     QVERIFY(!catalog.recoveredFromBackup());
@@ -114,7 +114,7 @@ private slots:
   }
   void normalizeProjectMaps() {
     const auto root = qEnvironmentVariable("PALEO_PALEOMAP_REPAIR_PROJECT");
-    if (root.isEmpty()) QSKIP("Explicit staging project required for historical-map migration");
+    if (root.isEmpty()) QSKIP("[optional] Explicit staging project required for historical-map migration");
     DataCatalog catalog; QString error;
     QVERIFY2(catalog.open(root, &error), qPrintable(error));
     QgisProjectService project;

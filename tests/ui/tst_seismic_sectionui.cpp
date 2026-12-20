@@ -245,7 +245,7 @@ private slots:
     SeismicSectionDockWidget dock;
     auto *pickTable = dock.findChild<QTableWidget *>();
     if (!pickTable)
-      QSKIP("该构造路径未挂拾取面板");
+      QSKIP("[known] 该构造路径未挂拾取面板");
     // goal/ui-experience-polish：空拾取不静默——指引标签可见。
     auto *pickHint = dock.findChild<QLabel *>(QStringLiteral("pickEmptyHint"));
     QVERIFY2(pickHint, "拾取面板空态指引应在位");
@@ -275,7 +275,7 @@ private slots:
   void captureTokenSectionEvidence()
   {
     if (qEnvironmentVariable("PALEO_VISUAL_CAPTURE").isEmpty())
-      QSKIP("Optional populated section visual evidence");
+      QSKIP("[optional] Optional populated section visual evidence");
     SeismicSectionCanvas canvas;
     canvas.setSectionData(makeSection(64, 256), 2.0f);
     SectionWellInfo well;

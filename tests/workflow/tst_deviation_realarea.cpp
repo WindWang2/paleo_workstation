@@ -25,7 +25,7 @@ void tst_deviation_realarea::realAreaAllWellsFallBackToVertical()
 {
   const QString area = qEnvironmentVariable("PALEO_REAL_PROJECT_AREA");
   if (area.isEmpty())
-    QSKIP("PALEO_REAL_PROJECT_AREA not set — real-area deviation fallback skipped");
+    QSKIP("[data] PALEO_REAL_PROJECT_AREA not set — real-area deviation fallback skipped");
 
   DataCatalog catalog;
   QString err;

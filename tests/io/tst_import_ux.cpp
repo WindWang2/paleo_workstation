@@ -154,7 +154,7 @@ private slots:
   void hxnLargestDocumentImportsAsManagedCurves()
   {
     const auto root = qEnvironmentVariable("PALEO_HXN_DATA_DIR");
-    if (root.isEmpty()) QSKIP("Set PALEO_HXN_DATA_DIR for private managed-import acceptance");
+    if (root.isEmpty()) QSKIP("[data] Set PALEO_HXN_DATA_DIR for private managed-import acceptance");
     const auto files = QDir(root + QStringLiteral("/测井数据")).entryInfoList({"*.xml"}, QDir::Files, QDir::Size);
     QVERIFY(!files.isEmpty());
     const auto source = files.first().absoluteFilePath();

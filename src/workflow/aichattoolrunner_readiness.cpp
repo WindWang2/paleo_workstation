@@ -5,7 +5,7 @@
 #include "capabilityrecovery.h"
 #include "ai/chat/domaintools.h"
 #include "ai/chat/mapdisplaytools.h"
-#include "services/mapobservationcontract.h"
+#include "domain/mapobservationcontract.h"
 #include "ai/chat/capabilityinspectiontool.h"
 #include "ai/chat/toolselectiontools.h"
 #include "ai/chat/navigationtools.h"

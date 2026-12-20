@@ -22,7 +22,7 @@
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/services/hostcallcontext.h"
-#include "../src/services/mapobservationcontract.h"
+#include "../src/domain/mapobservationcontract.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/workflow/aichattoolrunner.h"
 #include "../src/workflow/capabilityhost.h"

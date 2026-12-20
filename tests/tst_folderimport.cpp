@@ -19,7 +19,7 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
 #include "../src/workflow/folderimport.h"
-#include "../src/workflow/importledger.h"
+#include "../src/catalog/importledger.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/ui/dialogs/folderconfirm.h"
 #include "perfbudget_relax.h"

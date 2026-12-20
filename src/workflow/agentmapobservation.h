@@ -2,7 +2,7 @@
 #pragma once
 #include <QJsonObject>
 #include <QString>
-#include "services/mapobservationcontract.h"
+#include "domain/mapobservationcontract.h"
 
 // workflow/agentmapobservation.h — J2：受管地图观测原子的功能层编排。
 //

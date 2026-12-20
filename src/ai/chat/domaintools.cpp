@@ -18,7 +18,7 @@
 void appendAgentOperationTools(QVector<AiToolSpec> &specs);
 #include "mapdisplaytools.h" // I3：精确名称集合（isMapDisplayTool）与五工具声明
 #include "mapobservationtools.h" // J2：精确名称集合（isMapObservationTool）与四观测工具
-#include "services/mapobservationcontract.h" // J2：isMapObservationTool 唯一定义
+#include "domain/mapobservationcontract.h" // J2：isMapObservationTool 唯一定义
 #include "capabilityinspectiontool.h" // I5：能力目录只读检查工具（paleo.capability_inspect）
 #include "toolselectiontools.h" // M3：有预算的按需工具声明选择（paleo.select_tools）
 #include "navigationtools.h" // I4：精确名称集合（isNavigationTool）与六工具声明

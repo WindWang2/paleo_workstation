@@ -9,6 +9,7 @@
 #include <QSettings>
 #include <QStackedWidget>
 #include <QTabBar>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -28,6 +29,7 @@
 #include "ui/wellcomposite/wellcompositeview.h"
 #include "ui/wellsection/wellsectionview.h"
 #include "ui/workspace/compositeviewtab.h"
+#include "ui/workspace/datatableview.h"
 #include "ui/workspace/map2dview.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspacecontextbar.h"
@@ -483,6 +485,43 @@ private slots:
     QCOMPARE(secView->viewTypeId(), QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellSection));
     const QVariantMap saved = secView->saveViewState();
     QVERIFY(secView->restoreViewState(saved).hasValue());
+  }
+
+  void testDataTableViewContract() {
+    paleo::workspace::ViewLinkageHub hub;
+    DataTableViewHooks hooks;
+    hooks.linkageHub = &hub;
+    hooks.loadTable = [](const paleo::workspace::DataItemRef &) {
+      TableDataPayload p;
+      p.ok = true;
+      p.title = QStringLiteral("Well Heads");
+      p.selectionDomain = QStringLiteral("wellpanel");
+      p.idColumn = 0;
+      p.headers = {QStringLiteral("Well"), QStringLiteral("X")};
+      p.rows = {{QStringLiteral("A2"), QStringLiteral("200.5")},
+                {QStringLiteral("A1"), QStringLiteral("100.0")}};
+      return p;
+    };
+    DataTableView view(QStringLiteral("table_test"), hooks);
+    view.setLinkageChannel(paleo::workspace::LinkageChannel::A);
+    paleo::workspace::DataItemRef ref;
+    ref.kind = QString::fromLatin1(paleo::workspace::DataItemKinds::kCatalogAsset);
+    ref.id = QStringLiteral("ast-wh");
+    QVERIFY(view.bindPrimary(ref).hasValue());
+    QCOMPARE(view.title(), QStringLiteral("Well Heads"));
+    QCOMPARE(view.tableWidget()->rowCount(), 2);
+    QVERIFY(view.statusReadout().primaryMetrics.contains(QStringLiteral("2")));
+
+    paleo::workspace::ViewLinkageEvent sel;
+    sel.kind = paleo::workspace::LinkageEventKind::SelectionSync;
+    sel.channel = paleo::workspace::LinkageChannel::A;
+    sel.originViewId = QStringLiteral("peer-map");
+    sel.selectionDomain = QStringLiteral("wellpanel");
+    sel.selectedIds = {QStringLiteral("A1")};
+    view.onLinkageEvent(sel);
+    QCOMPARE(view.tableWidget()->selectionModel()->selectedRows().size(), 1);
+    const QVariantMap st = view.saveViewState();
+    QVERIFY(view.restoreViewState(st).hasValue());
   }
 };
 

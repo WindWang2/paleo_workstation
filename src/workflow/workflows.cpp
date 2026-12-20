@@ -40,16 +40,6 @@
 #include <QUuid>
 #include <QVariantList>
 
-#include <qgscoordinatereferencesystem.h>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsfield.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorlayer.h> // ---- m2(C)：saveFaciesAttributes 的 edit buffer 回写 ------
-
 #include <gdal.h>
 #include <ogr_spatialref.h>
 #include <cpl_conv.h>

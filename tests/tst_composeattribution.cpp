@@ -347,7 +347,7 @@ private slots:
     QVERIFY(layer);
     const auto feature = layer->getFeature(fid);
     const auto centroid = feature.geometry().centroid().asPoint();
-    const auto at = f.work.composeAttributionAt(composed, feature,
+    const auto at = f.work.composeAttributionAt(composed, feature.attribute("facies_code").toInt(),
                                                 QPointF(centroid.x(), centroid.y()));
     QCOMPARE(at.value("status").toString(), QStringLiteral("ok"));
     QCOMPARE(at.value("code").toInt(), code);
@@ -638,7 +638,7 @@ private slots:
     QVERIFY(it.nextFeature(feature));
     // (49.9, 50.1) 落在像元 (0,0)（中心 25,75），cell 原点取像元中心。
     const auto at =
-        f.work.composeAttributionAt(composed, feature, QPointF(49.9, 50.1));
+        f.work.composeAttributionAt(composed, feature.attribute("facies_code").toInt(), QPointF(49.9, 50.1));
     QCOMPARE(at.value("status").toString(), QStringLiteral("ok"));
     const auto cell = at.value("cell").toMap();
     QCOMPARE(cell.value("col").toInt(), 0);
@@ -663,7 +663,7 @@ private slots:
     QVERIFY(block && block->isValid());
     QCOMPARE(at.value("code").toInt(), int(std::round(block->value(0))));
     // 网格外：如实 unresolved。
-    const auto outside = f.work.composeAttributionAt(composed, feature,
+    const auto outside = f.work.composeAttributionAt(composed, feature.attribute("facies_code").toInt(),
                                                      QPointF(500, 500));
     QCOMPARE(outside.value("status").toString(), QStringLiteral("unresolved"));
     QVERIFY(outside.value("message").toString().contains(
@@ -717,7 +717,7 @@ private slots:
     QCOMPARE(reasonFor(attribution.value("unresolved").toList(), inputLayerId),
              expected);
     const auto at =
-        f.work.composeAttributionAt(composed, feature, QPointF(50, 50));
+        f.work.composeAttributionAt(composed, feature.attribute("facies_code").toInt(), QPointF(50, 50));
     QCOMPARE(reasonFor(at.value("unresolved").toList(), inputLayerId),
              expected);
     const auto impact = f.work.analyzeImpact(

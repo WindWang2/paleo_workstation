@@ -37,6 +37,7 @@
 #include "../src/services/paleotaskservice.h"
 #include "../src/ui/pages/mappingworkbenchpage.h"
 #include "../src/workflow/workflows.h"
+#include "../src/qgis/mappinglocalgrid.h"
 #include "../src/workflow/workflows_internal.h"
 #include "../src/workflow/mapediteventhistory.h"
 #include "../src/workflow/mappingworkbench.h"
@@ -864,9 +865,9 @@ private slots:
     for (const auto &item : cases) {
       if (QLatin1String(item.name) != QLatin1String("invalid"))
         QVERIFY2(item.crs.isValid(), item.name);
-      QCOMPARE(paleo::workflow_detail::isLocalGridCrs(item.crs), item.accept);
-      QCOMPARE(paleo::workflow_detail::isProjectLocalGridCrs(item.crs), item.projectGrid);
-      QCOMPARE(paleo::workflow_detail::acceptsLocalGrid(item.crs), item.accept);
+      QCOMPARE(paleo::qgis::isLocalGridCrs(item.crs), item.accept);
+      QCOMPARE(paleo::qgis::isProjectLocalGridCrs(item.crs), item.projectGrid);
+      QCOMPARE(paleo::qgis::acceptsLocalGrid(item.crs), item.accept);
     }
     const QVariantList schema{QVariantMap{{QStringLiteral("code"), 1},
                                           {QStringLiteral("name"), QStringLiteral("主槽")},

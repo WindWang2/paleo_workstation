@@ -25,9 +25,6 @@
 class QgisLayerService;
 class QgisProcessingService;
 class QgisProjectService;
-class QgsFeature;
-class QgsMapLayer;
-class QgsVectorLayer;
 class TestImpactRecompute;
 class ConstraintWorkflow;
 class PaleoTask;
@@ -303,9 +300,9 @@ public:
   // 图斑级计算归因：用成果保存时冻结的输入版本重放确定性融合决策。
   // 返回值对象（status ok/unresolved/manual + inputs[] 决策分布）；不做任何
   // 地质支持关系推断。layerId 为相面成果或其编辑副本；f 为选中图斑。
-  QVariantMap composeAttribution(const QString &layerId, const QgsFeature &feature) const;
+  QVariantMap composeAttribution(const QString &layerId, qint64 fid) const;
   // 局部位置级（Level 3）：在图斑内指定点重放单点决策；point 为图层 CRS 坐标。
-  QVariantMap composeAttributionAt(const QString &layerId, const QgsFeature &feature,
+  QVariantMap composeAttributionAt(const QString &layerId, int faciesCode,
                                    const QPointF &point) const;
   // G05 证据变化空间影响分析。change = {kind:"input_version"|"constraint_edited"|"other",
   //   before_version_id, after_version_id, horizon, constraint_ids?, detail?}。
@@ -431,7 +428,6 @@ private:
   // 冻结输入版本 → 独立打开的采样图层（有界 LRU；随目录上下文重置）。
   // 返回 shared_ptr 保活：LRU 驱逐只丢缓存引用，调用方持有的句柄仍有效
   //（X1：旧裸指针 + QHash 任意驱逐会在一次操作中途悬垂）。
-  std::shared_ptr<QgsMapLayer> attributionLayer(const QString &versionId) const;
   std::shared_ptr<QObject> attributionLayerObj(const QString &versionId) const;
   // 统一冻结输入解析（X16）：substitute 提供 versionId→新版本替换（影响
   // 分析注入变化后的版本）。填充 grid/inputs/unresolved；返回是否全部可解。
@@ -497,7 +493,7 @@ private:
   QString draftExplanationsPath(const QString &layerId) const;
   QHash<QString, QVariantMap> loadDraftExplanations(const QString &layerId) const;
   bool saveDraftExplanations(const QString &layerId, QString *error = nullptr) const;
-  void materializePendingExplanations(QgsVectorLayer *layer, const QString &layerId);
+  void materializePendingExplanations(QObject *layer, const QString &layerId);
   void confirmMaterializedExplanations(const QString &layerId);
   void abortPendingMaterializedExplanations(const QString &layerId);
 
@@ -520,8 +516,6 @@ private:
   // 已收进 MappingImpactAnalyzer；本类只保留 façade 声明和归因共用打开器。
   // 独立打开版本图层（路径解析 + symlink 安全校验 + CRS 兜底；不碰成员，
   // worker 线程可用）。attributionLayer 与 worker opener 的同口径实现。
-  static std::shared_ptr<QgsMapLayer> openVersionLayer(const QString &dir,
-                                                       const CatalogVersion &v);
   static std::shared_ptr<QObject> openVersionLayerObj(const QString &dir,
                                                       const CatalogVersion &v);
   QVariantMap consistencyImpl(const QString &layerId, QString *error,
@@ -588,7 +582,7 @@ private:
   mutable QHash<QString, QPointer<QObject>> m_evidenceSpatialAdapters;
   // 冻结输入版本的采样图层（图斑归因用；有界 LRU，bindCatalog 重置）。
   // 缓存只占一份引用；重放期间的有效期由 ResolvedInput::hold 保证。
-  mutable QHash<QString, std::shared_ptr<QgsMapLayer>> m_attributionLayers;
+  mutable QHash<QString, std::shared_ptr<QObject>> m_attributionLayers;
   mutable QStringList m_attributionLru;
   // G08 反向检索索引同步子系统（#978 提取）：索引 sidecar 只读连接、后台
   // 同步 JobRunner 与修订对账状态全部收进组件；bindCatalog 经组件重置。

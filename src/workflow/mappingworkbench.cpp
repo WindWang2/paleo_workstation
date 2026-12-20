@@ -19,18 +19,11 @@
 #include "../domain/mappinghorizons.h"
 #include "../domain/singlefactorrequest.h"
 #include "../services/wellreadiness.h"
-#include "../qgis/facieshierarchyrenderer.h"
-#include "../qgis/faciespartitioneditor.h"
-#include "../qgis/faciespartitionstate.h"
-#include "../qgis/factorstylewriter.h"
 #include "../qgis/layervocabulary.h"
-#include "../qgis/mappingartifactwriter.h"
-#include "../qgis/mappingfeatureidentity.h"
+#include "../qgis/mappingstyleops.h"
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprocessingservice.h"
 #include "../qgis/qgisprojectservice.h"
-#include "../qgis/qgisstyleservice.h"
-#include "../qgis/samplepointstyle.h"
 #include "../qgis/wellattributestore.h"
 #include "../services/futuretask.h"
 #include "../services/paleotaskservice.h"
@@ -58,15 +51,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <qgscoordinatereferencesystem.h>
-#include <qgseditorwidgetsetup.h>
-#include <qgsgeometry.h>
-#include <qgsfeaturerequest.h>
-#include <qgsmaplayer.h>
-#include <qgsproject.h>
-#include <qgsrasterlayer.h>
-#include <qgsunittypes.h>
-#include <qgsvectorlayer.h>
 namespace {
 void fail(QString *error, const QString &text) {
   if (error)
@@ -85,64 +69,7 @@ QString versionPathKey(const QString &source) {
   return canonical;
 #endif
 }
-void rememberNativeFailure(QgsVectorLayer *layer, const QString &target, const QString &error) {
-  auto failures = FaciesPartitionState::evidenceFailures(layer);
-  if (error.isEmpty()) failures.remove(target); else failures.insert(target, error);
-  FaciesPartitionState::setEvidenceFailures(layer, failures);
-  const auto reason = failures.isEmpty() ? QString() : failures.cbegin().value().toString();
-  FaciesPartitionState::setEvidenceFailure(layer, reason);
-  layer->setAllowCommit(failures.isEmpty());
-}
-
-bool validWorkingEvidence(QgsVectorLayer *layer, const QString &horizon,
-                          const DataCatalog *catalog, QString *error) {
-  if (MapVersionEvidenceCommitProof::validFor(layer, horizon, catalog)) return true;
-  QSet<QString> identities;
-  QgsFeatureRequest request;
-  QgsAttributeList attributes;
-  for (const auto &field : {MappingFeatureIdentity::UidField, QStringLiteral("facies_evidence"), QStringLiteral("paleo_interpretation")})
-    if (const int index = layer->fields().indexOf(field); index >= 0) attributes << index;
-  request.setSubsetOfAttributes(attributes);
-  request.setFlags(Qgis::FeatureRequestFlag::NoGeometry);
-  auto features = layer->getFeatures(request); QgsFeature feature;
-  while (features.nextFeature(feature)) {
-    const auto identity = MappingFeatureIdentity::uid(feature);
-    if (identity.isEmpty() || identities.contains(identity)) {
-      fail(error, QObject::tr("图元身份缺失或重复，不能提交；请修复工作副本或撤销修改")); return false;
-    }
-    identities.insert(identity);
-    QVariantList records; QVariantMap interpretation;
-    if (layer->fields().indexOf("facies_evidence") >= 0 &&
-        !paleo::evidence::decodeRecords(feature.attribute("facies_evidence").toString(), &records, error)) return false;
-    if (layer->fields().indexOf("paleo_interpretation") >= 0 &&
-        !paleo::evidence::decodeInterpretation(feature.attribute("paleo_interpretation").toString(), &interpretation, error)) return false;
-    if (!interpretation.isEmpty() &&
-        (interpretation.value("feature_uid").toString() != identity ||
-         interpretation.value("horizon").toString() != horizon)) {
-      fail(error, QObject::tr("解释身份或层位与图元不一致，不能提交")); return false;
-    }
-    for (const auto &entry : records) {
-      const auto row = entry.toMap();
-      if (!row.value("feature_uid").toString().isEmpty() && row.value("feature_uid").toString() != identity) {
-        fail(error, QObject::tr("证据关联指向其他图元，不能提交")); return false;
-      }
-      if (catalog && !row.value("unlinked", row.value("tombstone", false)).toBool()) {
-        const auto source = row.value("source_version").toString();
-        if (!source.isEmpty() && catalog->versionById(source).id.isEmpty()) {
-          fail(error, QObject::tr("证据来源版本不存在：%1").arg(source)); return false;
-        }
-      }
-    }
-    const QVariantMap target{{"horizon", horizon}, {"feature_uid", identity}};
-    for (const auto &finding : paleo::evidence::check(records, interpretation, target))
-      if (finding.toMap().value("severity").toString() == QStringLiteral("Blocking")) {
-        fail(error, finding.toMap().value("message").toString()); return false;
-      }
-  }
-  return true;
-}
-
-// wellAttributeUpdates / acceptsLocalGrid 在 workflows_internal.h，三处共用一份。
+// wellAttributeUpdates 在 workflows_internal.h；acceptsLocalGrid 在 qgis/mappinglocalgrid.h。
 // uid 仍留各 TU。导入门与画布 toStoreWkt 有意分叉，不再各写一份判定。
 bool writeJson(const QString &path, const QVariant &value, QString *error) {
   QSaveFile f(path);
@@ -319,8 +246,7 @@ void MappingWorkbench::synchronizeCatalogLayers() {
     known.insert(d.layerId, d);
   const auto declareMissing = [this, &known](const LayerDeclaration &d, const QString &legacyTitle) {
     // Reopened QGIS projects may still have the original generated display name.
-    if (auto *layer = m_layers->layer(d.layerId); layer && layer->name() == legacyTitle && legacyTitle != d.title)
-      layer->setName(d.title);
+    paleo::qgis::renameLayerIfMatching(m_layers, d.layerId, legacyTitle, d.title);
     const auto old = known.value(d.layerId);
     if (old.source == d.source && old.horizon == d.horizon &&
         old.type == d.type && old.title == d.title && old.group == d.group)
@@ -570,13 +496,7 @@ bool MappingWorkbench::saveFaciesForUnit(const QString &h, const QVariantList &i
                                            QStringLiteral( "facies-schema" ), schemaExtra, error );
   if (ok) {
     // facies-ux 3：在场的测井相点层跟随新分类重着色。
-    const auto schemas = WellAttributeStore::faciesSchemas(m_catalog);
-    if (auto *formations = qobject_cast<QgsVectorLayer *>(
-            m_layers->layer(WellAttributeStore::formationLayerId())))
-      QgisStyleService::applyWellFormationLayerStyle(formations, schemas);
-    if (auto *intervals = qobject_cast<QgsVectorLayer *>(
-            m_layers->layer(WellAttributeStore::intervalLayerId())))
-      QgisStyleService::applyWellAttributeLayerStyle(intervals, schemas);
+    paleo::qgis::applyWellFaciesStyles(m_layers, m_catalog);
     emit faciesChanged(h);
   }
   return ok;
@@ -1027,20 +947,16 @@ bool MappingWorkbench::generateFactor(const QString &h, const QString &factor,
   const bool structural =
       options.value("method").toString() == QLatin1String("structural_idw");
   if (!structural) {
-    if (auto *samples = m_layers->instantiate(
-            options.value("pointsLayerId").toString(), error)) {
-      const auto extent = samples->extent();
-      const double cell = options.value("cellSize", 100).toDouble();
-      if (!std::isfinite(cell) || cell <= 0 ||
-          std::ceil(std::max(extent.width() * 1.2, cell * 2) / cell) *
-                  std::ceil(std::max(extent.height() * 1.2, cell * 2) / cell) >
-              4 * 1024 * 1024) {
-        fail(error,
-             tr("单因素网格超过 400 万像元，请增大网格间距或缩小输入范围"));
-        return false;
-      }
-    } else
+    const double cell = options.value("cellSize", 100).toDouble();
+    bool overBudget = false;
+    if (!paleo::qgis::checkLayerExtentCellBudget(
+            m_layers, options.value("pointsLayerId").toString(), cell, &overBudget, error))
       return false;
+    if (overBudget) {
+      fail(error,
+           tr("单因素网格超过 400 万像元，请增大网格间距或缩小输入范围"));
+      return false;
+    }
   }
   if (!m_constraints->generateFactor(h, factor, options, error))
     return false;
@@ -1085,26 +1001,14 @@ bool MappingWorkbench::generateContours(const QString &h, const QString &id,
   return true;
 }
 int MappingWorkbench::labelMode(const QString &id) const {
-  // 只有「应用标注」显式选过才写工程条目；没选过按几何给默认（面只标相名，
-  // 不带 ID 序号——2026-10-10 用户要求）。
-  const int fallback = MappingArtifactWriter::defaultFaciesLabelMode(
-      qobject_cast<QgsVectorLayer *>(m_layers ? m_layers->layer(id) : nullptr));
-  return m_project && m_project->project()
-             ? m_project->project()->readNumEntry("paleo/faciesLabels", id,
-                                                  fallback)
-             : fallback;
+  return paleo::qgis::mappingLayerLabelMode(m_layers, m_project, id);
 }
 bool MappingWorkbench::setLabelMode(const QString &id, int mode,
                                     QString *error) {
-  auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->instantiate(id));
-  if (!layer || layer->fields().indexOf("facies_code") < 0 || mode < 0 ||
-      mode > 4) {
+  if (!paleo::qgis::setMappingLayerLabelMode(m_layers, m_project, id, mode)) {
     fail(error, tr("请选择井相点图或矢量相面；栅格请先转为相面。"));
     return false;
   }
-  MappingArtifactWriter::applyFaciesLabels(layer, mode);
-  if (m_project && m_project->project())
-    m_project->project()->writeEntry("paleo/faciesLabels", id, mode);
   emit changed();
   return true;
 }
@@ -1121,240 +1025,33 @@ bool MappingWorkbench::supportsFaciesDisplay(const QString &id) const {
 }
 
 void MappingWorkbench::styleLayer(const QString &id) {
-  // 约束线图层（constraints.<层位>）按 type 语义分类渲染——方向线/打断线
-  // /软边界等在图面可辨（版本目录不入册，mapping_product 分支管不着）。
-  if (id.startsWith(QLatin1String("constraints."))) {
-    if (auto *v = qobject_cast<QgsVectorLayer *>(m_layers->layer(id)))
-      QgisStyleService::applyConstraintLayerStyle(v);
-    return;
-  }
   const auto v = versionForLayer(id);
-  if (!v.extra.value("mapping_product").toBool())
-    return;
-  auto *layer = m_layers->layer(id);
-  if (!layer)
-    return;
-  if (layer->name().contains(QStringLiteral("测井优势相")))
-    layer->setName(QString(layer->name()).replace(QStringLiteral("测井优势相"), QStringLiteral("测井相")));
-  layer->setCustomProperty("paleoAssetId", v.assetId);
-  layer->setCustomProperty("paleoVersionId", v.id);
   const auto styledKind = v.extra.value("kind").toString();
-  if (paleo::seismic::isRawClusterProduct(styledKind)) {
-    QgisStyleService::applySeismicClusterStyle(layer, v.extra.value("cluster_ids").toList());
-    return;
-  }
   const auto styledSource = v.extra.value("value_source").toString();
   const bool analysisRaster =
       paleo::singlefactor::isAnalysisFactorRaster(styledKind, styledSource);
   const bool cartographic =
       paleo::singlefactor::rejectsQuantitativeUse(styledKind, styledSource);
-  if (auto *vector = qobject_cast<QgsVectorLayer *>(layer)) {
-    vector->setReadOnly(!id.startsWith("draft."));
-    if (id.startsWith("draft.") && vector->geometryType() == Qgis::GeometryType::Polygon) {
-      // P5 W6（#1015）：编辑器绑定按签名判定——版本 id、footprint 来源（sidecar
-      // 路径 + 摘要）或相表变化才重新 install 并读取 sidecar；普通编辑命令
-      // 结束、undo/redo、选中变化只走下方轻量刷新，不重装编辑生命周期、
-      // 不重复读取冻结覆盖范围。签名存图层实例：图层重建/换源自然重装；
-      // install 失败不记签名（下次照实重试，不跳过业务校验）。
-      const auto footprintSummary =
-          v.extra.value(QString::fromLatin1(FaciesPartitionState::kFootprintSummaryKey)).toMap();
-      const QString signature =
-          v.id + QChar(0x1f) +
-          v.extra.value(QString::fromLatin1(FaciesPartitionState::kFootprintPathKey)).toString() +
-          QChar(0x1f) + footprintSummary.value(QStringLiteral("sha256")).toString() + QChar(0x1f) +
-          QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(v.extra.value("facies").toList()))
-                                .toJson(QJsonDocument::Compact));
-      if (FaciesPartitionState::bindingSignature(vector) != signature) {
-        QString error;
-        // #540 子项 2：冻结覆盖范围读 sidecar，旧版本字段（partition_footprint_wkb）兜底。
-        if (!FaciesPartitionEditor::install(vector, v.extra.value("facies").toList(),
-                                            FaciesPartitionState::loadFootprint(m_dir, v.extra), &error)) {
-          vector->setAllowCommit(false); emit errorOccurred(error); return;
-        }
-        FaciesPartitionState::setBindingSignature(vector, signature);
-      }
-    }
-    // facies-ux 4：属性表里 facies_code 用相名称下拉（值映射到编码），
-    // 地震相 / 测井相工作副本可直接在列表中改相（改动由 DraftAutosave 随时保存）。
-    if (const int codeField = vector->fields().indexOf("facies_code"); codeField >= 0) {
-      const auto schema = v.extra.value("facies").toList();
-      if (!schema.isEmpty()) {
-        QVariantList map;
-        for (const auto &entry : schema) {
-          const auto f = entry.toMap();
-          map << QVariantMap{{QStringLiteral("%1 · %2").arg(f.value("code").toInt()).arg(f.value("name").toString()),
-                              f.value("code").toInt()}};
-        }
-        vector->setEditorWidgetSetup(
-            codeField, QgsEditorWidgetSetup(QStringLiteral("ValueMap"), {{QStringLiteral("map"), map}}));
-      }
-    }
-    if (!vector->property("faciesSelectionAttached").toBool()) {
-      vector->setProperty("faciesSelectionAttached", true);
-      connect(vector, &QgsVectorLayer::selectionChanged, this,
-              [this, id] { emit displayChanged(id); });
-    }
-    if (id.startsWith("draft.") && vector->fields().indexOf(MappingFeatureIdentity::UidField) >= 0) {
-      QString identityError;
-      if (auto *observer = MappingFeatureIdentity::Observer::attach(vector, &identityError)) {
-        if (FaciesPartitionState::workbenchBinding(observer) != this) {
-          FaciesPartitionState::setWorkbenchBinding(observer, this);
-          const QPointer<QgsVectorLayer> safeVector(vector);
-          connect(observer, &MappingFeatureIdentity::Observer::editHistoryChanged,
-                  this, [this, id] { refreshLastExplanation(id); }, Qt::QueuedConnection);
-          connect(this, &QObject::destroyed, observer, [observer] {
-            FaciesPartitionState::setWorkbenchBinding(observer, nullptr);
-          });
-          connect(observer, &MappingFeatureIdentity::Observer::publicationStateChanged,
-                  this, [this, id] { emit displayChanged(id); });
-          connect(observer, &MappingFeatureIdentity::Observer::businessEdit, this,
-                  [this, safeVector, id](qint64 fid, const QString &kind) {
-            if (!safeVector) return;
-            QString error;
-            if (!recordSpatialInterpretationEdit(id, fid, kind, &error)) {
-              rememberNativeFailure(safeVector, "feature:" + QString::number(fid), error);
-              emit errorOccurred(error);
-            } else {
-              // A successful B cannot erase A's failed audit in the same command.
-              rememberNativeFailure(safeVector, "feature:" + QString::number(fid), {});
-            }
-          });
-          connect(observer, &MappingFeatureIdentity::Observer::failed, this,
-                  [this, safeVector](const QString &reason) {
-            if (safeVector) {
-              rememberNativeFailure(safeVector, QStringLiteral("observer"), reason);
-            }
-            emit errorOccurred(reason);
-          });
-          connect(vector, &QgsVectorLayer::afterRollBack, this, [this, safeVector, id] {
-            if (!safeVector) return;
-            QString error;
-            const bool valid = validWorkingEvidence(safeVector, declaration(id).horizon, m_catalog, &error);
-            FaciesPartitionState::setEvidenceFailures(safeVector, {});
-            FaciesPartitionState::setEvidenceFailure(safeVector, {});
-            if (!valid) rememberNativeFailure(safeVector, QStringLiteral("rollback"), error);
-            else safeVector->setAllowCommit(true);
-          });
-        }
-      } else {
-        vector->setAllowCommit(false); emit errorOccurred(identityError);
-      }
-    }
-    if (id.startsWith("draft.") &&
-        !vector->property("faciesSyncAttached").toBool()) {
-      vector->setProperty("faciesSyncAttached", true);
-      FaciesPartitionState::setRequireTopology(vector,
-                                              vector->geometryType() == Qgis::GeometryType::Polygon);
-      connect(vector, &QgsVectorLayer::editCommandEnded, this, [this, id] {
-        styleLayer(id);
-        emit displayChanged(id);
-      });
-      connect(vector, &QgsVectorLayer::afterCommitChanges, this, [this, id, vector] {
-        confirmMaterializedExplanations(id);
-        vector->setProperty("paleoEditSaveReservation", {});
-      });
-      connect(vector, &QgsVectorLayer::afterRollBack, this, [this, id, vector] {
-        abortPendingMaterializedExplanations(id);
-        discardEditSaveReservation(id, vector->property("paleoEditSaveReservation").toString());
-        vector->setProperty("paleoEditSaveReservation", {});
-        styleLayer(id);
-        emit displayChanged(id);
-      });
-      FaciesHierarchyRenderer::watchUndo(vector, this, [this, id] {
-        if (auto *current = qobject_cast<QgsVectorLayer *>(m_layers->layer(id))) {
-          // Release only our own coverage veto after native undo/repair. A
-          // rejected commit must not permanently lock a now-valid edit buffer.
-          if (FaciesPartitionState::commitRejected(current) &&
-              FaciesPartitionState::evidenceFailure(current).isEmpty() &&
-              FaciesHierarchyRenderer::validateTopology(current, nullptr)) {
-            FaciesPartitionState::setCommitRejected(current, false);
-            current->setAllowCommit(true);
-          }
-          styleLayer(id);
-          emit displayChanged(id);
-        }
-      });
-      connect(vector, &QgsVectorLayer::beforeCommitChanges, this,
-              [this, vector, id] {
-                // #1093：提交时再读当前版本的相分类，不得在接线时按值捕获过期 schema。
-                const auto schema = versionForLayer(id).extra.value("facies").toList();
-                // Capture the user's buffer before normalization opens its own native
-                // edit command. An empty commit must not reserve a new map version.
-                const bool hadLayerEdits = vector->isModified();
-                const bool previouslyAllowed = vector->allowCommit();
-                QString error = FaciesPartitionState::evidenceFailure(vector);
-                const bool evidenceOk = previouslyAllowed && error.isEmpty() &&
-                    validWorkingEvidence(vector, declaration(id).horizon, m_catalog, &error);
-                const bool topologyOk = evidenceOk && FaciesHierarchyRenderer::validateTopology(vector, &error);
-                if (evidenceOk) FaciesPartitionState::setCommitRejected(vector, !topologyOk);
-                const bool synced = topologyOk &&
-                    MappingArtifactWriter::syncFaciesAttributes(vector, schema, &error);
-                if (synced)
-                  materializePendingExplanations(vector, id);
-                else
-                  abortPendingMaterializedExplanations(id);
-                bool ok = synced && validWorkingEvidence(vector, declaration(id).horizon, m_catalog, &error);
-                vector->setProperty("paleoEditSaveError", {});
-                if (ok && hadLayerEdits) {
-                  QString token;
-                  ok = reserveEditSave(id, &token);
-                  if (!token.isEmpty()) vector->setProperty("paleoEditSaveReservation", token);
-                  if (!ok) {
-                    error = tr("无法写入版本登记记录，图层修改保留在编辑缓冲区。请恢复工程目录的写入权限后重试。");
-                    vector->setProperty("paleoEditSaveError", error);
-                    // The veto covers this provider write. Restore it on return to the
-                    // event loop so a repaired directory can be retried in the same session.
-                    QMetaObject::invokeMethod(vector, [vector] {
-                      if (vector->isEditable() && vector->property("paleoEditSaveError").isValid() &&
-                          FaciesPartitionState::evidenceFailure(vector).isEmpty() &&
-                          !FaciesPartitionState::commitRejected(vector)) vector->setAllowCommit(true);
-                    }, Qt::QueuedConnection);
-                  }
-                }
-                // Never override a rejection from an earlier beforeCommit consumer.
-                vector->setAllowCommit(ok && vector->allowCommit());
-                if (!ok)
-                  abortPendingMaterializedExplanations(id);
-                if (!ok && error.isEmpty()) error = tr("图层提交已被证据或图元身份校验拒绝，请修复或撤销修改");
-                if (!ok)
-                  emit errorOccurred(error);
-              });
-    }
-  }
-  if (analysisRaster || cartographic)
-    FactorStyleWriter::applyTo(qobject_cast<QgsRasterLayer *>(layer),
-                               v.extra.value("factor_id").toString());
-  // P5-W2：井点因子成果层（product.<versionId> 历史成果与工程重开同路）——
-  // 井名 + factor_value 实际值双行标注。语义核对不过（缺 factor_value 等）
-  // 如实报错，不借其他字段冒充因子值；套用后即返回，不走相显示。
-  if (styledKind == QLatin1String("well_factor_points")) {
-    if (auto *sampleVector = qobject_cast<QgsVectorLayer *>(layer)) {
-      QString sampleError;
-      if (!PaleoSamplePointStyle::applyWellFactorLabels(sampleVector, &sampleError))
-        emit errorOccurred(sampleError);
-    }
-    return;
-  }
-  if (!supportsFaciesDisplay(id)) {
-    // 分析与制图绕行等值线共用双描边和数字 halo，兼容 ELEV/level。
-    if ((styledKind == QLatin1String("contour_lines") ||
-         styledKind == QLatin1String("single_factor_cartographic_contour")))
-      if (auto *vector = qobject_cast<QgsVectorLayer *>(layer))
-        QgisStyleService::applyContourLayerStyle(vector);
-    return;
-  }
-  layer->setCustomProperty("paleo/faciesDisplayMode", FaciesHierarchy::productDisplayMode(styledKind,
-      layer->customProperty("paleo/faciesDisplayMode", v.extra.value("display_mode", "auto")).toString()));
-  // 新图层（编辑副本、保存的新版本）尚无固定属性时，从版本记录带入相类固定；
-  // 图层上已有（含显式清空的 "{}"）则以图层为准，旧版本无该字段即无固定。
-  if (!layer->customProperty("paleo/faciesPinnedLevels").isValid() &&
-      !v.extra.value("pinned_levels").toString().isEmpty())
-    layer->setCustomProperty("paleo/faciesPinnedLevels", FaciesHierarchy::encodePins(
-        FaciesHierarchy::parsePins(v.extra.value("pinned_levels").toString())));
-  FaciesHierarchyRenderer::apply(layer, v.extra.value("facies").toList(),
-                                 resolvedLevel(id));
-  if (auto *vector = qobject_cast<QgsVectorLayer *>(layer)) {
-    MappingArtifactWriter::applyFaciesLabels(vector, labelMode(id));
-    vector->setReadOnly(!id.startsWith("draft."));
-  }
+  paleo::qgis::MappingLayerStyleHooks hooks;
+  hooks.emitDisplayChanged = [this, id] { emit displayChanged(id); };
+  hooks.emitError = [this](const QString &err) { emit errorOccurred(err); };
+  hooks.refreshLastExplanation = [this, id] { refreshLastExplanation(id); };
+  hooks.recordSpatialEdit = [this, id](qint64 fid, const QString &kind, QString *err) {
+    return recordSpatialInterpretationEdit(id, fid, kind, err);
+  };
+  hooks.currentVersionExtra = [this, id] { return versionForLayer(id).extra; };
+  hooks.materializePendingExplanations = [this](QObject *obj, const QString &lid) {
+    materializePendingExplanations(obj, lid);
+  };
+  hooks.confirmMaterializedExplanations = [this, id] { confirmMaterializedExplanations(id); };
+  hooks.abortPendingMaterializedExplanations = [this, id] { abortPendingMaterializedExplanations(id); };
+  hooks.reserveEditSave = [this, id](QString *token) { return reserveEditSave(id, token); };
+  hooks.discardEditSaveReservation = [this, id](const QString &token) {
+    discardEditSaveReservation(id, token);
+  };
+  hooks.restyle = [this, id] { styleLayer(id); };
+  paleo::qgis::styleMappingLayer(
+      m_layers, id, m_dir, m_catalog, declaration(id).horizon, v.assetId, v.id, v.extra,
+      analysisRaster, cartographic, supportsFaciesDisplay(id), resolvedLevel(id), labelMode(id),
+      this, hooks);
 }

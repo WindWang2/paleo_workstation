@@ -208,9 +208,12 @@ private slots:
     QVERIFY(workbenchHeader.contains(QStringLiteral("using EditSaveStage = MappingEditingVersionService::EditSaveStage")));
     QVERIFY(!workbenchHeader.contains(QStringLiteral("m_savingDrafts")));
 
-    const QString qgsDebtTu = repoFile("src/workflow/mappingevidencereview.cpp");
-    QVERIFY(qgsDebtTu.contains(QStringLiteral("MappingWorkbench::editingVersionLayerState")));
-    QVERIFY(qgsDebtTu.contains(QStringLiteral("Observer::of(layer)")));
+    const QString adapterTu = repoFile("src/workflow/mappingevidencereview.cpp");
+    QVERIFY(adapterTu.contains(QStringLiteral("MappingWorkbench::editingVersionLayerState")));
+    QVERIFY(adapterTu.contains(QStringLiteral("paleo::qgis::readEditingVersionLayerState")));
+    QVERIFY(!adapterTu.contains(QStringLiteral("#include <qgs")));
+    const QString qgisOps = repoFile("src/qgis/mappingevidenceops.cpp");
+    QVERIFY(qgisOps.contains(QStringLiteral("Observer::of(layer)")));
   }
 
   void unboundAndMissingHooksFailClosed() {

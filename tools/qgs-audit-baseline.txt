@@ -116,8 +116,5 @@ src/ui/seismic3d/seismic3dviewpanel.cpp
 src/ui/symbols/symbolpickerpanel.cpp
 src/ui/typedconstraintdrawcontroller.cpp
 src/ui/wellsection/fencewidget.cpp
-src/workflow/mappingevidencereview.cpp
-src/workflow/mappingworkbench.cpp
-src/workflow/workflows_internal.h
 src/ui/paleomainwindow_ribbon.cpp
 src/ui/paleomainwindow_seismic.cpp

@@ -1,5 +1,7 @@
 # paleo_workstation 源码与编译产物双模块化正式实施方案
 
+> **历史快照声明（2026-12-20，C4-3）：** 本文 §1 基线数据（`fb9a4469`：69 模块 / 146 `extra-*.cmake` / 0 自研 DLL）为实施前快照，已随 Phase 3–4 与 C0–C4 落地而过期；现行实际构建为 **93 个模块目标 / 13 个 `extra-*.cmake` / 11 个 `SHARED` DLL + 7 个生产 `MODULE` 插件**（见 `cmake/paleo-core-shared.cmake`、`cmake/paleo-domain-shared.cmake`、`cmake/extra-plugin-host.cmake`、`cmake/extra-vdb.cmake`）。
+>
 > **基线快照**：`origin/master` `fb9a4469`（2026-12-19 实测）  
 > **适用范围**：延续 [AGENTS.md](../../AGENTS.md)、[UI_LAYER_PLAN.md](../UI_LAYER_PLAN.md) 与 [build-gate.md](../build-gate.md) 现有机械门禁，指导后续从小 PR 重构到**编译产物（二进制 DLL / SO + 动态插件）全面模块化**的渐进迁移。
 

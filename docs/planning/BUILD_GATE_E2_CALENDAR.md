@@ -1,6 +1,6 @@
 # E2：编译门禁 Gate warn → error 日历（2026-12-08）
 
-> **进度（2026-12-08）**：S2 已打开——ui_target_sources 带 --seismic-enforce。S3 观察期由用户要求缩短；S4 已打开 test_link_policy --level error。
+> **进度（2026-12-20，C4-3）：** S2（`--seismic-enforce`）与 S4（`test_link_policy --level error`）均已上线，本文保留为历史升档日历；当前实测基线与工具现状以 `AGENTS.md` 及 `tools/*-baseline.*` 为准。
 
 
 > 对应 2026-12-08 gstack 范围锁定的 **E2「Gate 翻 error 时间表」**：

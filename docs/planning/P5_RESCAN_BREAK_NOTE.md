@@ -1,4 +1,6 @@
-# P5：打破 paleo_ui ⇄ 子库 RESCAN（现状说明）
+# P5：打破 paleo_ui ⇄ 子库 RESCAN（已收口，历史说明）
+
+> **状态更新（2026-12-20，C4-3）：** 静态符号环（SCC）已归零，`tools/check_ui_rescan.py` 与空基线 `tools/ui-rescan-baseline.json` 已于 Phase C0-4 删除；两级共享库（11 `SHARED` + 7 生产 `MODULE` 插件）无环组装。以下仅保留历史说明。
 
 ## 现状（模块化栈至 P6）
 下列 CMake 在支持 `LINK_GROUP:RESCAN` 的生成器上挂了静态符号环扫描：

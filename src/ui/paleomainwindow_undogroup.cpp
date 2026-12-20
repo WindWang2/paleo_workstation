@@ -12,7 +12,10 @@
 #include "linkage/viewlinkagehub.h"
 #include "workspace/builtinviewfactories.h"
 #include "workspace/datatableview.h"
+#include "workspace/imagerefview.h"
 #include "workspace/map2dview.h"
+#include "workspace/officedocumentview.h"
+#include "workspace/stratigraphycorrview.h"
 #include "workspace/workspaceviewloaders.h"
 #include "wellcomposite/wellcompositeview.h"
 #include "wellsection/wellsectionpanel.h"
@@ -26,6 +29,7 @@
 #include "workspace/compositeviewtab.h"
 #include "workspace/workspacefloatingwindow.h"
 #include "workflow/documentsession.h"
+#include "workflow/stratigraphyworkflow.h"
 #include "workflow/workspace/workspacesessionservice.h"
 #include "workspacedockdocuments.h"
 #include "workspacefocus.h"
@@ -104,10 +108,14 @@ struct WorkspaceFactoryRefs {
   WellSectionPanel *wellSectionPanel = nullptr;
   seismic::SeismicTaskService *seismicTaskSvc = nullptr;
   seismic::Seismic3DViewPanel *seismic3dPanel = nullptr;
+  PaleoTaskService *taskSvc = nullptr;
+  StratigraphyWorkflow *stratigraphy = nullptr;
   std::function<bool()> isReadOnly;
   std::function<void(WellComposite::WellCompositeView *)> onWellViewCreated;
   std::function<void(WellComposite::WellCompositePanel *, const paleo::workspace::DataItemRef &)> loadWellData;
   std::function<TableDataPayload(const paleo::workspace::DataItemRef &)> loadTableData;
+  std::function<ImageRefPayload(const paleo::workspace::DataItemRef &)> resolveImage;
+  std::function<OfficeDocumentPayload(const paleo::workspace::DataItemRef &)> resolveDocument;
   std::function<bool(const QString &)> openPreviewDoc;
   std::function<void(const QString &, const QVariantMap &)> triggerCmd;
 };
@@ -168,6 +176,25 @@ void registerWorkspaceViewFactories(paleo::workspace::ViewRegistry *registry,
   tableHooks.linkageHub = refs.hub;
   tableHooks.loadTable = std::move(refs.loadTableData);
   (void)registry->registerFactory(createDataTableViewFactory(std::move(tableHooks)));
+
+  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kImageGeoref));
+  ImageRefViewHooks imageHooks;
+  imageHooks.linkageHub = refs.hub;
+  imageHooks.resolveImage = std::move(refs.resolveImage);
+  (void)registry->registerFactory(createImageRefViewFactory(std::move(imageHooks)));
+
+  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kOffice));
+  OfficeDocumentViewHooks officeHooks;
+  officeHooks.taskService = refs.taskSvc;
+  officeHooks.linkageHub = refs.hub;
+  officeHooks.resolveDocument = std::move(refs.resolveDocument);
+  (void)registry->registerFactory(createOfficeDocumentViewFactory(std::move(officeHooks)));
+
+  registry->unregisterFactory(QString::fromLatin1(ViewTypeIds::kStratigraphyCorr));
+  StratigraphyCorrViewHooks stratHooks;
+  stratHooks.workflow = refs.stratigraphy;
+  stratHooks.linkageHub = refs.hub;
+  (void)registry->registerFactory(createStratigraphyCorrViewFactory(std::move(stratHooks)));
 }
 
 } // namespace
@@ -349,6 +376,8 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     refs.wellSectionPanel = m_wellSectionPanel;
     refs.seismicTaskSvc = m_seismicTaskSvc;
     refs.seismic3dPanel = m_seismic3dPanel;
+    refs.taskSvc = m_taskSvc;
+    refs.stratigraphy = m_stratigraphy;
     refs.isReadOnly = [this] { return m_isProjectReadOnly; };
     refs.onWellViewCreated = [this](WellComposite::WellCompositeView *view) {
       const QPointer<WellComposite::WellCompositeView> safeView(view);
@@ -363,6 +392,12 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     };
     refs.loadTableData = [this](const DataItemRef &item) {
       return paleo::workspace_shell::loadTablePayload(item, m_previewDoc);
+    };
+    refs.resolveImage = [this](const DataItemRef &item) {
+      return paleo::workspace_shell::resolveImageRef(item, m_previewDoc);
+    };
+    refs.resolveDocument = [this](const DataItemRef &item) {
+      return paleo::workspace_shell::resolveOfficeDocument(item, m_previewDoc);
     };
     refs.openPreviewDoc = [this](const QString &id) {
       return m_previewTabs && m_previewTabs->openDocumentById(id);

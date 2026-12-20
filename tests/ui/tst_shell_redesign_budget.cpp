@@ -30,7 +30,10 @@
 #include "ui/wellsection/wellsectionview.h"
 #include "ui/workspace/compositeviewtab.h"
 #include "ui/workspace/datatableview.h"
+#include "ui/workspace/imagerefview.h"
 #include "ui/workspace/map2dview.h"
+#include "ui/workspace/officedocumentview.h"
+#include "ui/workspace/stratigraphycorrview.h"
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspacecontextbar.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
@@ -522,6 +525,43 @@ private slots:
     QCOMPARE(view.tableWidget()->selectionModel()->selectedRows().size(), 1);
     const QVariantMap st = view.saveViewState();
     QVERIFY(view.restoreViewState(st).hasValue());
+  }
+
+  void testImageOfficeAndStratigraphyViewsContract() {
+    QTemporaryDir tmp;
+    const QString pngPath = tmp.filePath(QStringLiteral("ref.png"));
+    QImage sample(64, 32, QImage::Format_ARGB32);
+    sample.fill(PaleoTheme::tokens().primary);
+    QVERIFY(sample.save(pngPath));
+
+    ImageRefViewHooks imgHooks;
+    imgHooks.resolveImage = [pngPath](const paleo::workspace::DataItemRef &) {
+      return ImageRefPayload{true, QStringLiteral("RefMap"), pngPath, {}};
+    };
+    ImageRefView imgView(QStringLiteral("img_test"), imgHooks);
+    paleo::workspace::DataItemRef imgRef;
+    imgRef.kind = QString::fromLatin1(paleo::workspace::DataItemKinds::kCatalogAsset);
+    imgRef.id = QStringLiteral("ast-img");
+    QVERIFY(imgView.bindPrimary(imgRef).hasValue());
+    QCOMPARE(imgView.title(), QStringLiteral("RefMap"));
+    QVERIFY(imgView.statusReadout().primaryMetrics.contains(QStringLiteral("64×32")));
+    const QVariantMap imgState = imgView.saveViewState();
+    QVERIFY(imgView.restoreViewState(imgState).hasValue());
+
+    OfficeDocumentViewHooks offHooks;
+    offHooks.resolveDocument = [](const paleo::workspace::DataItemRef &) {
+      return OfficeDocumentPayload{false, QStringLiteral("Report"), {}, {}, {}, QStringLiteral("missing")};
+    };
+    OfficeDocumentView offView(QStringLiteral("office_test"), offHooks);
+    QVERIFY(offView.bindPrimary(imgRef).hasValue());
+    QCOMPARE(offView.title(), QStringLiteral("Report"));
+    QVERIFY(offView.statusReadout().primaryMetrics.contains(QStringLiteral("missing")));
+
+    StratigraphyCorrView stratView(QStringLiteral("strat_test"), {});
+    QCOMPARE(stratView.viewTypeId(),
+             QString::fromLatin1(paleo::workspace::ViewTypeIds::kStratigraphyCorr));
+    QVERIFY(stratView.bindPrimary(imgRef).hasValue());
+    QCOMPARE(stratView.primaryItem(), imgRef);
   }
 };
 

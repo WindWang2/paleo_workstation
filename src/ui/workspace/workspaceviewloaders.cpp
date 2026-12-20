@@ -310,4 +310,56 @@ TableDataPayload loadTablePayload(const paleo::workspace::DataItemRef &item,
   return out;
 }
 
+ImageRefPayload resolveImageRef(const paleo::workspace::DataItemRef &item,
+                                PreviewDocService *previewDoc) {
+  ImageRefPayload out;
+  if (!item.isValid() || !previewDoc || !previewDoc->catalogQuery()) {
+    out.error = QCoreApplication::translate("ImageRefView", "工程数据目录未就绪");
+    return out;
+  }
+  const CatalogQuery cat = previewDoc->catalogQuery();
+  const CatalogAsset asset = cat->assetById(item.id);
+  if (asset.id.isEmpty()) {
+    out.error = QCoreApplication::translate("ImageRefView", "未找到参考图像资产");
+    return out;
+  }
+  const CatalogVersion ver =
+      item.versionId.isEmpty() ? cat->currentVersion(item.id) : cat->versionById(item.versionId);
+  out.title = asset.displayName;
+  out.absPath = previewDoc->absolutePathForVersion(ver);
+  if (out.absPath.isEmpty()) {
+    out.error = QCoreApplication::translate("ImageRefView", "未找到图像文件");
+    return out;
+  }
+  out.ok = true;
+  return out;
+}
+
+OfficeDocumentPayload resolveOfficeDocument(const paleo::workspace::DataItemRef &item,
+                                            PreviewDocService *previewDoc) {
+  OfficeDocumentPayload out;
+  if (!item.isValid() || !previewDoc || !previewDoc->catalogQuery()) {
+    out.error = QCoreApplication::translate("OfficeDocumentView", "工程数据目录未就绪");
+    return out;
+  }
+  const CatalogQuery cat = previewDoc->catalogQuery();
+  const CatalogAsset asset = cat->assetById(item.id);
+  if (asset.id.isEmpty()) {
+    out.error = QCoreApplication::translate("OfficeDocumentView", "未找到文档资产");
+    return out;
+  }
+  const CatalogVersion ver =
+      item.versionId.isEmpty() ? cat->currentVersion(item.id) : cat->versionById(item.versionId);
+  out.title = asset.displayName;
+  out.absPath = previewDoc->absolutePathForVersion(ver);
+  out.sha256 = ver.sha256;
+  out.projectDir = cat->projectDir();
+  if (out.absPath.isEmpty()) {
+    out.error = QCoreApplication::translate("OfficeDocumentView", "未找到文档文件");
+    return out;
+  }
+  out.ok = true;
+  return out;
+}
+
 } // namespace paleo::workspace_shell

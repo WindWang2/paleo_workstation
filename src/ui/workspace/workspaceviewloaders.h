@@ -3,6 +3,8 @@
 
 #include "domain/workspace/dataitemref.h"
 #include "ui/workspace/datatableview.h"
+#include "ui/workspace/imagerefview.h"
+#include "ui/workspace/officedocumentview.h"
 
 class PaleoTaskService;
 class PreviewDocService;
@@ -27,5 +29,13 @@ void loadWellCompositeItem(WellComposite::WellCompositePanel *panel,
 // 数据与属性表同步载荷装载器：支持 well_head / well_stratification / time_depth 与工作簿。
 TableDataPayload loadTablePayload(const paleo::workspace::DataItemRef &item,
                                   PreviewDocService *previewDoc);
+
+// 参考图像文件解析器：定位受管/外链 image_reference 资产绝对路径与标题。
+ImageRefPayload resolveImageRef(const paleo::workspace::DataItemRef &item,
+                                PreviewDocService *previewDoc);
+
+// Office 文档资产解析器：定位 document / outsource_workbook 绝对路径、指纹与工程目录。
+OfficeDocumentPayload resolveOfficeDocument(const paleo::workspace::DataItemRef &item,
+                                            PreviewDocService *previewDoc);
 
 } // namespace paleo::workspace_shell

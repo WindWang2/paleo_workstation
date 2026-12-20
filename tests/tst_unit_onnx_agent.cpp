@@ -12,7 +12,7 @@
 #include "app/aiwiring.h"
 #include "app/capabilityhostwiring.h"
 #include "ai/chat/domaintools.h"
-#include "ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "ai/onnxpredictionservice.h"
 #include "domain/stratigraphicunit.h"
 #include "linkage/selectioncontext.h"

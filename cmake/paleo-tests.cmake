@@ -669,16 +669,16 @@ add_paleo_test(tst_uxtheme LIBS paleo_ui_common paleo_ui_data paleo_ui_icons pal
 add_paleo_test(tst_ribbontitlefit LIBS paleo_ui_shell paleo_ui_theme)  # #860 标题行页签优先（scale 2）
 if(PALEO_HAVE_ORT)
   add_paleo_test(tst_onnx LIBS paleo_ai)
-  add_paleo_test(tst_onnxsessions LIBS paleo_ai)
-  add_paleo_test(tst_tileinference LIBS paleo_ai paleo_services)
-  add_paleo_test(tst_modelregistry LIBS paleo_ai_onnx)
-  add_paleo_test(tst_aiassistworkflow LIBS paleo_workflow)
-  add_paleo_test(tst_remotepredictrouter LIBS paleo_ai)
-  add_paleo_test(tst_aiassist_perf LIBS paleo_ai paleo_sbm)
-  add_paleo_test(tst_onnxworkflow LIBS paleo_workflow)
+  add_paleo_test(tst_onnxsessions LIBS paleo_ai paleo_onnx_fixture)
+  add_paleo_test(tst_tileinference LIBS paleo_ai paleo_services paleo_onnx_fixture)
+  add_paleo_test(tst_modelregistry LIBS paleo_ai_onnx paleo_onnx_fixture)
+  add_paleo_test(tst_aiassistworkflow LIBS paleo_workflow paleo_onnx_fixture)
+  add_paleo_test(tst_remotepredictrouter LIBS paleo_ai paleo_onnx_fixture)
+  add_paleo_test(tst_aiassist_perf LIBS paleo_ai paleo_sbm paleo_onnx_fixture)
+  add_paleo_test(tst_onnxworkflow LIBS paleo_workflow paleo_onnx_fixture)
   target_compile_definitions(tst_onnxworkflow PRIVATE
     PROJECT_TESTDATA_DIR="${CMAKE_SOURCE_DIR}/testdata")
-  add_paleo_test(tst_predict_challenger_r2 LIBS paleo_ai paleo_services paleo_workflow)
+  add_paleo_test(tst_predict_challenger_r2 LIBS paleo_ai paleo_services paleo_workflow paleo_onnx_fixture)
   # ORT 运行库目录必须出现在 LD_LIBRARY_PATH：用 ENVIRONMENT_MODIFICATION
   # 的 path_list_prepend 前置，而不是 APPEND 一条整体 LD_LIBRARY_PATH 赋值
   # ——后者仍会替换外部注入的值（deb 闭包路 paleo-dev 注入的 vendored
@@ -870,7 +870,7 @@ add_paleo_test(tst_r6_uiviews LIBS paleo_ui_common paleo_ui_seismic paleo_ui_str
 # 无额外 cmake 接线、main 均为标准 QTEST_* 形态。
 add_paleo_test_batch(tst_ai_misc_batch
   MODULE ai
-  LIBS paleo_ai
+  LIBS paleo_ai paleo_onnx_fixture
   TESTS
     tst_ai_horizonsuggest
     tst_aimarkdown
@@ -1159,7 +1159,7 @@ add_paleo_test_batch(tst_wfresults_pair_batch
 
 add_paleo_test_batch(tst_qgismisc_grp_batch
   MODULE ui
-  LIBS paleo_qgis paleo_app paleo_ai_onnx
+  LIBS paleo_qgis paleo_app paleo_ai_onnx paleo_onnx_fixture
   TESTS
     tst_basemap_project
     tst_samplepoint_presentation

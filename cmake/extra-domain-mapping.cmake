@@ -454,6 +454,7 @@ target_sources(paleo_qgis_layout_obj PRIVATE
   src/qgis/geologicalmaplayout.cpp
   src/qgis/layoutexport.cpp
   src/qgis/layoutexport_template.cpp
+  src/qgis/horizonlayoutbatch.cpp
   src/qgis/standardelements.cpp
   src/qgis/mapbooklayout.cpp
 )
@@ -462,6 +463,7 @@ target_sources(paleo_qgis_layout_obj PRIVATE
   src/qgis/qgislayoutservice.h
   src/qgis/geologicalmaplayout.h
   src/qgis/layoutexport.h
+  src/qgis/horizonlayoutbatch.h
   src/qgis/standardelements.h
   src/qgis/mapbooklayout.h
   src/qgis/mapbookrender.h

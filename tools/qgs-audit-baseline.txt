@@ -131,7 +131,6 @@ src/workflow/evidenceinteraction.cpp
 src/workflow/evolutionworkflow.cpp
 src/workflow/faciesmappingworkflow.cpp
 src/workflow/faultinterpretationcontroller.cpp
-src/workflow/horizonbatchexport.cpp
 src/workflow/mappingevidencereview.cpp
 src/workflow/mappinghierarchy.cpp
 src/workflow/mappingworkbench.cpp

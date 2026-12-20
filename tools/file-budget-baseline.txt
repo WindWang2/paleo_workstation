@@ -389,7 +389,7 @@ src/workflow/faciesclassify.cpp:fn:write:216
 src/workflow/geologicalexport.cpp:fn:start:207
 src/workflow/geologicalexport.cpp:long:3
 src/workflow/geostatatomoperation.cpp:fn:capture:224
-src/workflow/horizonbatchexport.cpp:fn:startAsync:235
+src/workflow/horizonbatchexport.cpp:fn:startAsync:225
 src/workflow/inversionworkflow.cpp:fn:computeInversionJob:228
 src/workflow/mappingevidencereview.cpp:file:1305
 src/workflow/mappingevidencereview.cpp:long:1

@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include "io/areamodel.h"
 #include "services/previewdoc.h"
 #include "services/paleotaskservice.h"
@@ -29,8 +30,8 @@
 #include <QtConcurrent>
 #include "../src/io/sourceprobe.h"
 #include "../src/io/welllogread.h"
-#include "welllogfixturewriters.h"
-#include "importuxfixtures.h"
+#include "../welllogfixturewriters.h"
+#include "../importuxfixtures.h"
 #include "../src/ui/dialogs/importsourcedialog.h"
 #include "../src/ui/dialogs/folderconfirm.h"
 #include "../src/ui/pages/datalist.h"
@@ -63,7 +64,7 @@
 #include "../src/qgis/crsselector.h"
 #include "../src/qgis/coordinateeditor.h"
 #include "../src/workflow/projectlayerrefresh.h"
-#include "helpers/visualcapture.h"
+#include "../helpers/visualcapture.h"
 #include "../src/ui/dialogs/projectsetupdialog.h"
 #include "../src/ui/dialogs/projectmapsettingsdialog.h"
 #include "../src/ui/paleotheme.h"
@@ -1343,9 +1344,6 @@ private slots:
     QCOMPARE(manifest.all().size(), 10); // eight horizons + wells + area
   }
 };
-int main(int argc, char **argv) {
-  if (!QgisRuntime::initialize()) return 1;
-  PaleoTheme::ensureApplicationFonts(); PaleoTheme::applyLightTheme();
-  TestProjectSetup test; const int result = QTest::qExec(&test, argc, argv); QgisRuntime::shutdown(); return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestProjectSetup )
+
 #include "tst_projectsetup.moc"

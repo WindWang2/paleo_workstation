@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QDirIterator>
 #include <QEventLoop>
@@ -154,8 +155,6 @@ private slots:
     f.project.setReadOnly(true); result = f.run({path, true, false}); QVERIFY(!result.first);
   }
 };
-int main(int argc, char **argv) {
-  if (!QgisRuntime::initialize()) return 1; GDALAllRegister();
-  TestOfflineBasemap test; const auto result = QTest::qExec(&test, argc, argv); QgisRuntime::shutdown(); return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestOfflineBasemap )
+
 #include "tst_offlinebasemap.moc"

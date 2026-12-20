@@ -258,7 +258,6 @@ target_link_libraries(paleo_services INTERFACE paleo_services_preview)
 target_sources(paleo_io_obj PRIVATE src/io/dataimport_log.cpp src/io/importrecovery.cpp
                                src/io/importclassification.cpp)
 add_paleo_test(tst_import_ux LIBS paleo_services paleo_io)
-add_paleo_test(tst_import_preview LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_services_projectdata paleo_services_runtime paleo_services_well paleo_store paleo_ui_preview paleo_ui_theme paleo_ui_wellcomposite)
 add_paleo_test(tst_import_performance LIBS paleo_workflow paleo_services paleo_io)
 # UI helpers registered here to avoid editing the shared module source table.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/ui/dialogs/folderconfirm_preview.cpp")
@@ -287,10 +286,7 @@ target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/projectsetupdialog.cpp 
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
-add_paleo_test(tst_offlinebasemap LIBS paleo_qgis_map paleo_services_runtime paleo_store paleo_workflow_ops)
-add_paleo_test(tst_projectsetup LIBS paleo_domain paleo_io paleo_io_parse paleo_qgis_map paleo_services_preview paleo_services_projectdata paleo_services_runtime paleo_services_well paleo_store paleo_ui_data paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_ops paleo_workflow_project paleo_workflow_seismic)
 add_paleo_test(tst_projectcoordinates LIBS paleo_io paleo_services)
-add_paleo_test(tst_geologyux LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_ui_wellcomposite paleo_workflow_mapping)
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 if(PALEO_PYTHON3)
@@ -354,7 +350,6 @@ target_sources(paleo_qgis_map_obj PRIVATE
 target_sources(paleo_ui_shell_obj PRIVATE
   src/ui/paleomainwindow_coordinates.cpp
 )
-add_paleo_test(tst_coordinateinputs LIBS paleo_qgis_map paleo_services_preview paleo_ui_common paleo_ui_theme)
 
 # ==== merged from cmake/extra-data.cmake ====
 # wave/data-foundation —— 本方向新增源文件/测试的挂载点（见 CMakeLists.txt

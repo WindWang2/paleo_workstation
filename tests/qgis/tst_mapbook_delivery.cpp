@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QApplication>
 #include <QDir>
@@ -569,18 +570,6 @@ class TestMapBookDelivery : public QObject
     }
 };
 
-int main( int argc, char *argv[] )
-{
-  if ( qgetenv( "QT_QPA_PLATFORM" ).isEmpty() )
-    qputenv( "QT_QPA_PLATFORM", "offscreen" );
-  // QgisRuntime 自建 GUI 档 QgsApplication（即 QApplication 级实例，面板
-  // 控件可直接用）——调用方不得先构造 QCoreApplication。
-  if ( !QgisRuntime::initialize() )
-    qFatal( "QgisRuntime::initialize failed" );
-  TestMapBookDelivery tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestMapBookDelivery )
 
 #include "tst_mapbook_delivery.moc"

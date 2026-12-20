@@ -5,6 +5,8 @@
 #include "ui/host/ipaleoview.h"
 #include "ui/paleotheme.h"
 
+#include <QDynamicPropertyChangeEvent>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QStackedWidget>
@@ -51,6 +53,7 @@ WorkspaceContextBar::WorkspaceContextBar(QWidget *parent) : QWidget(parent) {
   m_layout->addWidget(m_modePill, 0, Qt::AlignVCenter);
 
   applyViewBadgeStyle();
+  syncHeightConstraint();
   updateBarVisibility();
 }
 
@@ -59,13 +62,16 @@ void WorkspaceContextBar::setStratigraphicBar(QWidget *bar) {
     return;
   }
   if (m_stratBar) {
+    m_stratBar->removeEventFilter(this);
     m_layout->removeWidget(m_stratBar);
   }
   m_stratBar = bar;
   if (m_stratBar) {
     m_stratBar->setParent(this);
+    m_stratBar->installEventFilter(this);
     m_layout->insertWidget(2, m_stratBar, 1);
   }
+  syncHeightConstraint();
   updateBarVisibility();
 }
 
@@ -75,6 +81,7 @@ void WorkspaceContextBar::setProjectReadOnly(bool readOnly) {
   }
   m_readOnly = readOnly;
   updateModePill();
+  syncHeightConstraint();
   updateBarVisibility();
 }
 
@@ -126,6 +133,7 @@ void WorkspaceContextBar::setActiveContext(const QString &viewTypeId,
   }
 
   updateModePill();
+  syncHeightConstraint();
   updateBarVisibility();
 }
 
@@ -173,6 +181,26 @@ void WorkspaceContextBar::updateBarVisibility() {
                           (m_stratBar && !m_stratBar->isHidden()) ||
                           !m_modePill->isHidden();
   setVisible(anyVisible);
+}
+
+bool WorkspaceContextBar::eventFilter(QObject *watched, QEvent *event) {
+  if (watched == m_stratBar && event &&
+      event->type() == QEvent::DynamicPropertyChange) {
+    const auto *propEvent = static_cast<QDynamicPropertyChangeEvent *>(event);
+    if (propEvent->propertyName() == QByteArrayLiteral("paleo.wrapped")) {
+      syncHeightConstraint();
+    }
+  }
+  return QWidget::eventFilter(watched, event);
+}
+
+void WorkspaceContextBar::syncHeightConstraint() {
+  const bool allowMultiRow =
+      m_stratBar && !m_stratBar->isHidden() &&
+      m_stratBar->property("paleo.wrapped").toBool();
+  // DESIGN.md §Layout 4: single-row 32px contextual strip; relax only when
+  // SubIntervalSelectorBar wraps into two rows on narrow viewports.
+  setMaximumHeight(allowMultiRow ? QWIDGETSIZE_MAX : PaleoTheme::tokens().spacingXl);
 }
 
 void WorkspaceContextBar::applyViewBadgeStyle() {

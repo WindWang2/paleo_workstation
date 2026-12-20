@@ -194,6 +194,29 @@ private slots:
     QVERIFY(!panel->isMoreExpanded());
   }
 
+  void testBottomConsoleDocksTabified() {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    win.attachErrorHub(m_ctx->errorHub());
+    win.resize(1440, 900);
+    win.show();
+
+    auto *bottomDock = win.findChild<PaleoDockWidget *>(QStringLiteral("bottomDock"));
+    auto *errorDock = win.findChild<PaleoDockWidget *>(QStringLiteral("errorHistoryDock"));
+    QVERIFY(bottomDock && errorDock);
+    QVERIFY(bottomDock->isHidden() && errorDock->isHidden());
+
+    // Qt's tabifiedDockWidgets() only reports currently visible tabified peers.
+    bottomDock->show();
+    errorDock->show();
+    QCoreApplication::processEvents();
+    QVERIFY2(win.tabifiedDockWidgets(bottomDock).contains(errorDock),
+             "errorHistoryDock must be tabified onto bottomDock");
+    errorDock->hide();
+    bottomDock->hide();
+  }
+
   void testCorrelationNonDestructiveDockPolicy() {
     QgisCanvasController canvas(m_ctx);
     PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),

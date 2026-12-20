@@ -2,7 +2,8 @@
 // M1 真实 Pi 进程验收：受控模型端点驱动生产 Controller/Runner/Host/服务，多轮完成
 // 查询训练井 → FIT prepare/compute → model/samples 读 → 查询另一井 → APPLY prepare/compute → 显式 publish，
 // 并验证非法请求（越权键、APPLY 携带拟合参数、seed 非字符串）被拒绝且不产生新版本。
-#include "m1_cluster_fixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../m1_cluster_fixture.h"
 #include "services/piconversation.h"
 
 #include <QFileInfo>
@@ -562,5 +563,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestM1ClusterPi )
+PALEO_QTEST_MAIN( TestM1ClusterPi )
 #include "tst_m1_cluster_pi.moc"

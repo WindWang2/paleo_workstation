@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "l1_synthetic_trace_fixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../l1_synthetic_trace_fixture.h"
 #include "services/piconversation.h"
 
 #include <QFileInfo>
@@ -547,5 +548,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestL1SyntheticPi )
+PALEO_QTEST_MAIN( TestL1SyntheticPi )
 #include "tst_l1_synthetic_pi.moc"

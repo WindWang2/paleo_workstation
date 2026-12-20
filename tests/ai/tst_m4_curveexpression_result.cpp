@@ -1,6 +1,6 @@
 // 层：测试壳
 // tests/tst_m4_curveexpression_result.cpp — M4 三端口成果生成（LAS/ROWS/QC）、LAS 反读与 H7 分页读取测试。
-#include "m4_curveexpression_fixture.h"
+#include "../m4_curveexpression_fixture.h"
 
 #include "io/lasparser.h"
 #include "services/toolresultprotocol.h"
@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace m4_fixture;
 using namespace paleo::curve_expr_atom;
@@ -228,5 +229,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN( TestM4CurveExpressionResult )
+PALEO_QTEST_GUILESS_MAIN( TestM4CurveExpressionResult )
 #include "tst_m4_curveexpression_result.moc"

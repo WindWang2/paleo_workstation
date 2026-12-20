@@ -974,10 +974,6 @@ target_sources(paleo_ai_obj PRIVATE src/ai/chat/synthetictools.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/synthetictracewiring.cpp)
 
 add_paleo_test(tst_l1_synthetic_kernel LIBS paleo_algorithms paleo_services)
-add_paleo_test(tst_l1_synthetic_inputs LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_l1_synthetic_operations LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_l1_synthetic_runner LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_l1_synthetic_pi LIBS paleo_app paleo_ai Qt6::Sql)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_l1_synthetic_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
@@ -1015,8 +1011,6 @@ target_sources(paleo_app_obj PRIVATE src/app/curveexpressionwiring.cpp)
 
 add_paleo_test(tst_m4_curveexpression_contract LIBS paleo_ai paleo_services paleo_algorithms Qt6::Sql)
 add_paleo_test(tst_m4_curveexpression_compiler LIBS paleo_ai paleo_services paleo_algorithms)
-add_paleo_test(tst_m4_curveexpression_inputs LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_m4_curveexpression_result LIBS paleo_app paleo_ai Qt6::Sql)
 add_paleo_test(tst_m4_curveexpression_operations LIBS paleo_app paleo_ai Qt6::Sql)
 add_paleo_test(tst_m4_curveexpression_pi LIBS paleo_app paleo_ai Qt6::Sql)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
@@ -1036,12 +1030,38 @@ target_sources(paleo_app_obj PRIVATE src/app/wellclusterwiring.cpp)
 
 add_paleo_test(tst_m1_cluster_contract LIBS paleo_ai)
 add_paleo_test(tst_m1_cluster_model LIBS paleo_services paleo_algorithms)
-add_paleo_test(tst_m1_cluster_inputs LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_m1_cluster_operations LIBS paleo_app paleo_ai Qt6::Sql)
-add_paleo_test(tst_m1_cluster_pi LIBS paleo_app paleo_ai Qt6::Sql)
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_m1_cluster_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
     "PALEO_TEST_PI_NATIVE_SHA256=${PALEO_TEST_PI_NATIVE_SHA256}")
 endif()
 
+# 9 个 agent 原子集成测试（l1 合成地震记录/m1 聚类/m4 曲线表达式的 inputs/operations/pi/runner）
+# 已并入共享 runner——ctest 逻辑名、逐项进程、输出文件、沙箱与 label 不变，只是不再
+# 重复链接 9 份 paleo_app+paleo_ai+Qt6::Sql 静态闭包。合并资格已审计：测试类名唯一；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖；main 均为标准 QTEST_* 形态。
+# tst_k1_trace_inversion_inputs 与 m4 operations/pi 是 runHostTest 自定义 main
+# （QgisRuntime 初始化包裹），不进本批。
+add_paleo_test_batch(tst_agent_atoms_l1m1m4_batch
+  MODULE workflow
+  LIBS paleo_app paleo_ai Qt6::Sql
+  TESTS
+    tst_l1_synthetic_inputs
+    tst_l1_synthetic_operations
+    tst_l1_synthetic_runner
+    tst_l1_synthetic_pi
+    tst_m4_curveexpression_inputs
+    tst_m4_curveexpression_result
+    tst_m1_cluster_inputs
+    tst_m1_cluster_operations
+    tst_m1_cluster_pi
+  SOURCES
+    tests/ai/tst_l1_synthetic_inputs.cpp
+    tests/ai/tst_l1_synthetic_operations.cpp
+    tests/ai/tst_l1_synthetic_runner.cpp
+    tests/ai/tst_l1_synthetic_pi.cpp
+    tests/ai/tst_m4_curveexpression_inputs.cpp
+    tests/ai/tst_m4_curveexpression_result.cpp
+    tests/ai/tst_m1_cluster_inputs.cpp
+    tests/ai/tst_m1_cluster_operations.cpp
+    tests/ai/tst_m1_cluster_pi.cpp)

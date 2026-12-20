@@ -1,7 +1,8 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
-#include "l1_synthetic_trace_fixture.h"
+#include "../l1_synthetic_trace_fixture.h"
 #include "services/timedepthdependencies.h"
 
 #include <QSqlDatabase>
@@ -469,5 +470,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestL1SyntheticInputs )
+PALEO_QTEST_MAIN( TestL1SyntheticInputs )
 #include "tst_l1_synthetic_inputs.moc"

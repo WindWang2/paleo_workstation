@@ -1,9 +1,10 @@
 // 层：测试壳
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include "ai/chat/domaintools.h"
 #include "ai/chat/synthetictools.h"
-#include "l1_synthetic_trace_fixture.h"
+#include "../l1_synthetic_trace_fixture.h"
 #include "services/algorithmspec.h"
 #include "services/capabilityspec.h"
 #include "services/commandspec.h"
@@ -249,5 +250,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestL1SyntheticRunner )
+PALEO_QTEST_MAIN( TestL1SyntheticRunner )
 #include "tst_l1_synthetic_runner.moc"

@@ -22,6 +22,7 @@
 #include <QUuid>
 #include <cmath>
 #include <functional>
+#include "../qgis/mappingimpactops.h"
 #include <qgscoordinatereferencesystem.h>
 #include <qgsmaplayer.h>
 #include <qgsunittypes.h>
@@ -405,30 +406,15 @@ QString MappingWorkbench::composedAncestorVersion(const QString &id) const {
 }
 std::shared_ptr<QgsMapLayer> MappingWorkbench::openVersionLayer(
     const QString &dir, const CatalogVersion &v) {
-  // 纯路径 + 文件工作（无成员访问）：attributionLayer 的 GUI 线程 LRU 与
-  // 后台作业的 worker 局部缓存共用同一打开口径。
   const auto path = DataCatalog::resolvedVersionPath(dir, v) +
                     v.extra.value("source_suffix").toString();
   if (path.isEmpty() || !QFileInfo::exists(path.section('|', 0, 0)))
     return nullptr;
-  const auto open = [&path](bool raster) -> std::unique_ptr<QgsMapLayer> {
-    if (raster)
-      return std::make_unique<QgsRasterLayer>(path, QStringLiteral("attribution"),
-                                              QStringLiteral("gdal"));
-    return std::make_unique<QgsVectorLayer>(path, QStringLiteral("attribution"),
-                                            QStringLiteral("ogr"));
-  };
   const bool rasterFirst = v.extra.value("layer_type").toString() == QLatin1String("raster") ||
                            path.section('.', -1) == QLatin1String("tif");
-  auto layer = open(rasterFirst);
-  if (!layer->isValid())
-    layer = open(!rasterFirst); // 早期版本可能缺 layer_type，按另一类型再试一次。
-  if (!layer->isValid())
-    return nullptr;
-  if (!layer->crs().isValid())
-    layer->setCrs(QgsCoordinateReferenceSystem::fromWkt(
-        DataCatalog::localGridCrsWkt()));
-  return std::shared_ptr<QgsMapLayer>(std::move(layer));
+  const auto hold = paleo::qgis::openVersionLayerHandle(path, rasterFirst, DataCatalog::localGridCrsWkt());
+  auto *raw = qobject_cast<QgsMapLayer *>(hold.get());
+  return raw ? std::shared_ptr<QgsMapLayer>(hold, raw) : std::shared_ptr<QgsMapLayer>{};
 }
 
 std::shared_ptr<QgsMapLayer> MappingWorkbench::attributionLayer(
@@ -452,6 +438,14 @@ std::shared_ptr<QgsMapLayer> MappingWorkbench::attributionLayer(
   m_attributionLayers.insert(versionId, layer);
   m_attributionLru.append(versionId);
   return layer;
+}
+std::shared_ptr<QObject> MappingWorkbench::attributionLayerObj(
+    const QString &versionId) const {
+  return attributionLayer(versionId);
+}
+std::shared_ptr<QObject> MappingWorkbench::openVersionLayerObj(
+    const QString &dir, const CatalogVersion &v) {
+  return openVersionLayer(dir, v);
 }
 bool MappingWorkbench::resolveFrozenCompose(
     const QString &composedVersionId,

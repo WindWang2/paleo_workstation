@@ -1,5 +1,5 @@
 // 层：功能
-#include "mockseismicinputs.h"
+#include "seismicclusterinputs.h"
 #include "analysisresultsync.h"
 #include "catalog/datacatalog.h"
 #include "services/analysisunitcontext.h"
@@ -8,7 +8,7 @@
 #include "services/subintervalfactors.h"
 #include <cmath>
 
-QVariantList mockSeismicCalibrationSources(DataCatalog *catalog,const QString &project,
+QVariantList seismicClusterCalibrationSources(DataCatalog *catalog,const QString &project,
     const QString &horizon,const paleo::strat::UnitSelection &unit){
   QVariantList sources;if(!catalog)return sources;
   QVariantMap positions;

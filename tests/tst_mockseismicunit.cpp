@@ -53,7 +53,7 @@
 #include "workflow/mappingworkbench.h"
 #include "workflow/derivedassets.h"
 #include "workflow/analysisresultsync.h"
-#include "workflow/mockseismicinputs.h"
+#include "workflow/seismicclusterinputs.h"
 #include "workflow/projectareasummary.h"
 #include "ui/pages/mappingworkbenchpage.h"
 #include "domain/faciescatalog.h"
@@ -447,17 +447,17 @@ private slots:
   void calibrationRejectsSameLabelFromDifferentInterval(){
     MockUnitFixture f;QVERIFY(f.init());const auto key=analysisLayerKey(f.unit());
     QVERIFY(!f.saveWells(f.unit(2),"wrong-unit",key).isEmpty());
-    QVERIFY(mockSeismicCalibrationSources(&f.catalog,f.project,key,f.unit()).isEmpty());
+    QVERIFY(seismicClusterCalibrationSources(&f.catalog,f.project,key,f.unit()).isEmpty());
     const auto saved=f.saveWells(f.unit());QVERIFY(!saved.isEmpty());
-    const auto sources=mockSeismicCalibrationSources(&f.catalog,f.project,key,f.unit());QCOMPARE(sources.size(),1);QCOMPARE(sources[0].toMap().value("version_id").toString(),saved);
+    const auto sources=seismicClusterCalibrationSources(&f.catalog,f.project,key,f.unit());QCOMPARE(sources.size(),1);QCOMPARE(sources[0].toMap().value("version_id").toString(),saved);
   }
   void rawClustersPublishExactNativeGridAndReopen(){
     MockUnitFixture f;QVERIFY(f.init());
     const auto key=analysisLayerKey(f.unit());QSignalSpy failures(&f.work,&MappingWorkbench::errorOccurred);
     QSignalSpy polygons(&f.work,&MappingWorkbench::polygonizeFinished);
-    MappingWorkbenchPage page("predict",&f.work);page.setHorizon(key);auto *kind=page.findChild<QComboBox *>("predictionKind");QVERIFY(kind);kind->setCurrentIndex(kind->findData("seismic_mock"));
+    MappingWorkbenchPage page("predict",&f.work);page.setHorizon(key);auto *kind=page.findChild<QComboBox *>("predictionKind");QVERIFY(kind);kind->setCurrentIndex(kind->findData("seismic_clusters"));
     QVERIFY(page.findChild<QLineEdit *>("workbenchHorizonFile")->parentWidget()->isHidden());
-    QVERIFY2(f.work.predict(key,"seismic_mock",{"volume"},&f.error,"D61-does-not-exist.dat", 2),qPrintable(f.error));
+    QVERIFY2(f.work.predict(key,"seismic_clusters",{"volume"},&f.error,"D61-does-not-exist.dat", 2),qPrintable(f.error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(),20000);QTRY_VERIFY_WITH_TIMEOUT(!f.work.polygonizeBusy(),20000);
     QTRY_COMPARE_WITH_TIMEOUT(polygons.size(),1,5000);QVERIFY2(polygons[0][2].toString().isEmpty(),qPrintable(polygons[0][2].toString()));
     QVERIFY2(failures.isEmpty(),failures.isEmpty()?"":qPrintable(failures[0][0].toString()));
@@ -537,7 +537,7 @@ private slots:
   }
   void legacyWellCrsRequiresNativeIdentityAndExactPosition(){
     MockUnitFixture f;QVERIFY(f.init());QVERIFY(!f.saveWells(f.unit(),"legacy",{},true).isEmpty());
-    auto sources=mockSeismicCalibrationSources(&f.catalog,f.project,analysisLayerKey(f.unit()),f.unit());QCOMPARE(sources.size(),1);
+    auto sources=seismicClusterCalibrationSources(&f.catalog,f.project,analysisLayerKey(f.unit()),f.unit());QCOMPARE(sources.size(),1);
     const auto file=sources[0].toMap().value("path").toString(),sha=DataCatalog::sha256FileHex(file);
     QStringList versions;QString error;const auto crs=QgsCoordinateReferenceSystem("EPSG:32650").toWkt();
     const auto wells=readSeismicCalibrationWells(sources,f.schema,crs,QgsCoordinateTransformContext{},&versions,&error);
@@ -561,7 +561,7 @@ private slots:
   }
   void cancelledPredictionDoesNotPublish(){
     MockUnitFixture f;QVERIFY(f.init());QVERIFY(!f.saveWells(f.unit()).isEmpty());const auto key=analysisLayerKey(f.unit());
-    QVERIFY(f.work.predict(key,"seismic_mock",{"volume"},&f.error));f.work.cancelPrediction();QVERIFY(f.tasks.workerPool()->waitForDone(10000));QTest::qWait(50);
+    QVERIFY(f.work.predict(key,"seismic_clusters",{"volume"},&f.error));f.work.cancelPrediction();QVERIFY(f.tasks.workerPool()->waitForDone(10000));QTest::qWait(50);
     QVERIFY(!f.work.busy());for(const auto &entry:f.work.products(key))QVERIFY(entry.toMap().value("kind")!="seismic_clusters");
   }
   void realCurrentVolumeAndSavedWellCalibration(){
@@ -575,7 +575,7 @@ private slots:
       if(wanted.isEmpty()||analysisLayerKey(candidate)==wanted){unit=candidate;break;}
     }
     QVERIFY(unit.isValid());DataCatalog catalog;catalog.setLockedReadOnly(true);QVERIFY2(catalog.open(project,&error),qPrintable(error));
-    const auto sources=mockSeismicCalibrationSources(&catalog,project,analysisLayerKey(unit),unit);QVERIFY(!sources.isEmpty());
+    const auto sources=seismicClusterCalibrationSources(&catalog,project,analysisLayerKey(unit),unit);QVERIFY(!sources.isEmpty());
     const auto schema=sources.first().toMap().value("facies").toList();
     auto grid=clusterSeismicStratigraphicWindow(project,unit,source,int(schema.size()),{},[&]{return timer.elapsed()>45000;});
     QVERIFY2(grid.error.isEmpty(),qPrintable(grid.error));QVERIFY(grid.validCells>0);const auto clusteredMs=timer.elapsed();

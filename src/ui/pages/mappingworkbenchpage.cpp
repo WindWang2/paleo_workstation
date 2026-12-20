@@ -95,7 +95,7 @@ MappingWorkbenchPage::MappingWorkbenchPage(const QString &mode,
     layout->addWidget(m_status);
     const auto showStatus = [this] {
       if (m_status && m_workbench)
-        m_status->setText(m_kind && m_kind->currentData() == "seismic_mock"
+        m_status->setText(m_kind && m_kind->currentData() == "seismic_clusters"
           ? tr("选择地震体和聚类数。聚类完成后可查看簇图、用井预测赋相或人工指定微相。")
           : m_kind && m_kind->currentData() == "wells"
               ? m_workbench->wellPredictionStatusHint() : m_workbench->predictionStatusHint());
@@ -106,7 +106,7 @@ MappingWorkbenchPage::MappingWorkbenchPage(const QString &mode,
     m_kind = new QComboBox(body);
     m_kind->setObjectName("predictionKind");
     m_kind->setAccessibleName(tr("预测类型"));
-    m_kind->addItem(tr("地震层段窗聚类 → 原始簇图"), "seismic_mock");
+    m_kind->addItem(tr("地震层段窗聚类 → 原始簇图"), "seismic_clusters");
     m_kind->addItem(tr("地震体 → 微相栅格（预测服务）"), "seismic");
     m_kind->addItem(tr("测井 → 当前地层预测微相"), "wells");
     // 井点的相 = 该井在当前层位地层（本层位顶 → 下一层位顶）内厚度最大的相，
@@ -890,7 +890,7 @@ void MappingWorkbenchPage::issue(const QString &action, QVariantMap p) {
   p.insert("inputs", action == "copy" ? QStringList() : checkedInputs());
   if (action == "predict") {
     p.insert("kind", m_kind->currentData());
-    if (m_kind->currentData() == "seismic_mock") {
+    if (m_kind->currentData() == "seismic_clusters") {
       p.insert("cluster_count", m_clusterCount->value());
       p.insert("horizon_file", m_horizonFile->text().trimmed());
     }

@@ -3,7 +3,7 @@
 #include "../catalog/datacatalog.h"
 #include "analysisresultsync.h"
 #include "domain/faciestaxonomy.h"
-#include "mockseismicinputs.h"
+#include "seismicclusterinputs.h"
 #include "seismicwellintervals.h"
 #include "qgis/clusterassignmentgrid.h"
 #include "qgis/mappingartifactwriter.h" // #978 批 4：workbench 头摘除后补直接 include
@@ -148,7 +148,7 @@ QVariantList MappingWorkbench::wellSourcesForSurface(const CatalogVersion &patch
     fail(error,tr("原始簇图已过期或缺失")); return {};
   }
   if (!readyClusterSurface(patch, unit, error)) return {};
-  return mockSeismicCalibrationSources(m_catalog,m_dir,h,unit);
+  return seismicClusterCalibrationSources(m_catalog,m_dir,h,unit);
 }
 
 bool MappingWorkbench::previewClusterWells(const QString &id,const QStringList &versions,QString *error) {

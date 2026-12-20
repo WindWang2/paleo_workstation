@@ -356,7 +356,7 @@ private slots:
     QVERIFY2(d->trigger(QStringLiteral("view.open.seismicFacies"), d->currentContext(), {}, &reason),
              qPrintable(reason));
     QCOMPARE(types->currentData().toString(), QStringLiteral("seismic_facies"));
-    QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_mock"));
+    QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_clusters"));
     predict->selectPredictionType(QStringLiteral("sedimentary_facies")); // 共享主窗：还原后续用例的默认态
     workPage->selectPredictionKind(QStringLiteral("wells"));
   }

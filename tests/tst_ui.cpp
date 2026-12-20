@@ -2520,7 +2520,7 @@ class TestUiShell : public QObject
       auto *action = m_win->findChild<QAction *>("ribbonOpenTask.seismic.predictseismic_facies");
       QVERIFY(action && action->isEnabled());
       action->trigger();
-      QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_mock"));
+      QCOMPARE(kind->currentData().toString(), QStringLiteral("seismic_clusters"));
       auto *count = m_win->findChild<QSpinBox *>("seismicClusterCount");
       QVERIFY(count && !count->isHidden());
       QCOMPARE(count->minimum(), 1);
@@ -2629,7 +2629,7 @@ class TestUiShell : public QObject
       predKind->setCurrentIndex(predKind->findData(QStringLiteral("seismic")));
       page->refresh();
       QTRY_COMPARE(inputs->count(), 1);inputs->item(0)->setCheckState(Qt::Checked);
-      // 预测类型默认是本地层位窗聚类（seismic_mock，需层位数据）；本用例
+      // 预测类型默认是本地层位窗聚类（seismic_clusters，需层位数据）；本用例
       // 验证注入的远端替身——先切到「地震体 → 相栅格（预测服务）」。
       auto *kindBox=page->findChild<QComboBox *>("predictionKind");QVERIFY(kindBox);QVERIFY(kindBox->findData(QStringLiteral("seismic"))>=0);kindBox->setCurrentIndex(kindBox->findData(QStringLiteral("seismic")));
       QCOMPARE(page->horizon(), QStringLiteral("D61"));

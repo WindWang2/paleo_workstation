@@ -6446,7 +6446,7 @@ private slots:
     };
     QSignalSpy errors(&f.work, &MappingWorkbench::errorOccurred);
     f.work.setTaskService(&polygonTasks);
-    QVERIFY2(f.work.predict("D61", "seismic_mock", {volume.assetId}, &error, horizon, 2), qPrintable(error));
+    QVERIFY2(f.work.predict("D61", "seismic_clusters", {volume.assetId}, &error, horizon, 2), qPrintable(error));
     QTRY_VERIFY_WITH_TIMEOUT(!f.work.busy(), 30000);
     QVERIFY2(errors.isEmpty(), errors.isEmpty() ? "" : qPrintable(errors.first().first().toString()));
     QTRY_VERIFY_WITH_TIMEOUT(!f.latest("seismic_cluster_patches").isEmpty(), 30000);

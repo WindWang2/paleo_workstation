@@ -87,7 +87,7 @@ src/workflow/documentsession_relocation.cpp
 src/workflow/documentsession_wellbores.cpp
 src/workflow/factorevidenceconfirmation.cpp
 src/workflow/mappingworkflow.cpp
-src/workflow/mockseismicinputs.cpp
+src/workflow/seismicclusterinputs.cpp
 src/workflow/projectsetup_area.cpp
 src/workflow/seismicresultpublisher.cpp
 src/workflow/stratigraphygeometry.h

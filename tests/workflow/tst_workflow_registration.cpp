@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QFile>
 #include <QSignalSpy>
@@ -123,16 +124,7 @@ void TestWorkflowRegistration::provisionalPackageRoundTrip()
   QCOMPARE(raw.readAll(), original);
 }
 
-int main(int argc, char **argv)
-{
-  qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("offscreen"));
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  TestWorkflowRegistration test;
-  const int status = QTest::qExec(&test, argc, argv);
-  app.exitQgis();
-  return status;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestWorkflowRegistration )
+
 
 #include "tst_workflow_registration.moc"

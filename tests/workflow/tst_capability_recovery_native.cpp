@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <qgsapplication.h>
 #include <paleo_data/service.h>
@@ -302,8 +303,6 @@ private slots:
     QCOMPARE(paleo::strat::fromMap(restored.inputs.value("unit_selection").toMap()).intervalId,unit.intervalId);
   }
 };
-int main(int argc,char **argv) {
-  QgsApplication app(argc,argv,false);app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"),true);app.initQgis();
-  NativeRecoveryTests test;const auto code=QTest::qExec(&test,argc,argv);QgsApplication::exitQgis();return code;
-}
+PALEO_QTEST_QGSAPP_MAIN( NativeRecoveryTests )
+
 #include "tst_capability_recovery_native.moc"

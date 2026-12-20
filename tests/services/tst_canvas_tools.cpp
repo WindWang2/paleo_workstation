@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QSignalSpy>
 #include <qgsapplication.h>
@@ -232,15 +233,7 @@ void TestCanvasTools::drawingRevealsAnOffscreenBoundaryInCanvasCrs()
   QCOMPARE(canvas->extent(), detail);
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  TestCanvasTools tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestCanvasTools )
+
 
 #include "tst_canvas_tools.moc"

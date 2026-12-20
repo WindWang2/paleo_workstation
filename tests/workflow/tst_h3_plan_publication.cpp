@@ -1,6 +1,7 @@
 // 层：测试壳
 // H3 v2 成组发布与耐久窗口：compute-only→重启→source publish、混合来源
 // 拒绝、prepared 后破坏字节、取消窗口与迟到取消、预算上界。
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <qgsapplication.h>
 #include "workflow/capabilityhost.h"
@@ -338,13 +339,6 @@ void H3PlanPublicationTests::exportsRespectTheirOwnUpperBounds() {
            QStringLiteral("not_found"));
 }
 
-int main(int argc, char **argv) {
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  H3PlanPublicationTests test;
-  const auto code = QTest::qExec(&test, argc, argv);
-  QgsApplication::exitQgis();
-  return code;
-}
+PALEO_QTEST_QGSAPP_MAIN( H3PlanPublicationTests )
+
 #include "tst_h3_plan_publication.moc"

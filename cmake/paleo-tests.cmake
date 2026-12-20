@@ -41,8 +41,6 @@ add_paleo_test(tst_runtime LIBS paleo_qgis)                 # metadata,qgis
 add_paleo_test(tst_background_open LIBS paleo_workflow)
 add_paleo_test(tst_officepreview LIBS paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme paleo_workflow_session)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui_shell)
-add_paleo_test(tst_layerservice LIBS paleo_qgis paleo_services) # catalog,metadata,qgis,services(#483 refreshBasemaps ErrorHub 断言)
-add_paleo_test(tst_canvas_tools LIBS paleo_services paleo_qgis) # metadata,qgis,services
 # #980 第九/十/十二/十三批：23 个 domain 纯记录/数值、证据/相域、地震/井轨迹与断层/单因素契约
 # QTest 共享一个 runner；ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 23 份
 # paleo_domain 静态闭包。
@@ -215,7 +213,6 @@ add_paleo_test(tst_capability_plan LIBS paleo_workflow paleo_services)
 add_paleo_test(tst_operation_control LIBS paleo_workflow paleo_store)
 add_paleo_test(tst_authenticatedartifactreader LIBS paleo_services_artifactreader)
 add_paleo_test(tst_capability_recovery LIBS paleo_workflow paleo_services paleo_store)
-add_paleo_test(tst_capability_recovery_native LIBS paleo_workflow paleo_services paleo_store paleo_algorithms)
 add_paleo_test(tst_capability_seismic_input LIBS paleo_workflow paleo_algorithms Qt6::Sql)
 add_paleo_test(tst_linkage LIBS paleo_linkage)
 add_paleo_test(tst_faciescoverage LIBS paleo_algorithms paleo_qgis_core_deps Qt6::Widgets) # 转面覆盖范围及共享弧回归
@@ -444,12 +441,10 @@ add_paleo_test_batch(tst_stratigraphy_service_batch
 add_paleo_test(tst_constraint_draw LIBS paleo_qgis_map paleo_store paleo_ui_edittools paleo_ui_mapping paleo_workflow_mapping)
 add_paleo_test(tst_singlefactor_perf LIBS paleo_algorithms)
 add_paleo_test(tst_singlefactor_contours LIBS paleo_qgis paleo_services)
-add_paleo_test(tst_singlefactor_fieldcontours LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_contourbudget LIBS paleo_algorithms paleo_qgis paleo_services)
 add_paleo_test(tst_singlefactor_guilatency LIBS paleo_algorithms paleo_services)
 add_paleo_test(tst_singlefactor_parity LIBS paleo_algorithms)
 # tst_singlefactor_acquisition 已并入上方 #980 第四十六批 runner。
-add_paleo_test(tst_singlefactor_structural LIBS paleo_workflow)
 add_paleo_test(tst_singlefactor_parity_completion LIBS paleo_algorithms)
 # tst_singlefactor_samples 已并入上方 #980 第三批 batch。
 
@@ -674,8 +669,6 @@ add_paleo_test_batch(tst_services_infra_batch
     tests/services/tst_errorhub.cpp)
 add_paleo_test(tst_threeway LIBS paleo_domain paleo_linkage paleo_qgis_map paleo_services_projectdata paleo_store paleo_ui_data paleo_ui_stratigraphy paleo_workflow_mapping)          # 伞式（全栈，兼容样本）
 add_paleo_test(tst_chips LIBS paleo_domain paleo_linkage paleo_qgis_map paleo_store paleo_ui_seismic paleo_ui_wellsection)
-add_paleo_test(tst_versions LIBS paleo_workflow)
-add_paleo_test(tst_mapsnapshot_scale LIBS paleo_workflow) # 10k/100k 快照实测，只记 BASELINE，不断言墙钟
 
 # ---- wave3/derived-publish (T26/D10/D15 + §40 速度模型与 CDP 映射) ----
 add_paleo_test(tst_seismicmapping LIBS paleo_ui_seismic)
@@ -804,9 +797,7 @@ set_tests_properties(tst_ui_blocking PROPERTIES RUN_SERIAL TRUE)
 # ---- wave/layer-platform (图层平台：三编图页共用底座) ----
 # 图层树面板 + 属性对话框 + 页面档案服务（QgsMapThemeCollection 封装）+
 # 档案工具条。QgsLayerTree/主题是唯一图层可见性状态源，Paleo 只做业务接线。
-add_paleo_test(tst_layerplatform LIBS paleo_qgis)     # 档案应用/主题往返 .qgz/生命周期/层位时序
 add_paleo_test(tst_projectboundarylayer LIBS paleo_qgis) # 工区范围单实例/旧工程去重/注册重入
-add_paleo_test(tst_layerorganizer LIBS paleo_qgis)  # 图层树布局器：置顶共享/层位组/组秩/树层双绑
 add_paleo_test(tst_layertreepanel LIBS paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_icons paleo_ui_shell paleo_ui_theme)    # 筛选/组级显隐/复制图层/objectName 兼容
 add_paleo_test(tst_layerproperties LIBS paleo_qgis_map paleo_store paleo_ui_shell)   # 矢量/栅格/缺源三类 + 业务页字段
 add_paleo_test(tst_r6_uiviews LIBS paleo_ui_common paleo_ui_seismic paleo_ui_stratigraphy paleo_ui_theme paleo_ui_wellcomposite)                # R6 ui-views：尺寸约束/滚轮缩放/预览曲线回归
@@ -1443,3 +1434,74 @@ add_paleo_test_batch(tst_domobj_grp_batch
     tests/domain/tst_result.cpp
     tests/domain/tst_seismicsectionobject.cpp
 )
+
+# tst_versions 保留独立 target：publicationCrashAfterRename 用例经 applicationFilePath
+# 自调二进制重入（崩溃恢复模拟），批次形态下重入参数面不兼容——按批次纪律移出（#980）。
+add_paleo_test(tst_versions LIBS paleo_workflow)
+
+# #980 qexec-bare 族第二波：17 个统一形态（含变量名/换行/静态调用格式变体）干净件
+# 入 4 个 runner，PALEO_QTEST_QGSAPP_MAIN 承载。ctest 逻辑名/逐项进程/沙箱/label 不变。
+
+add_paleo_test_batch(tst_wfqgsapp2_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow
+  TESTS
+    tst_singlefactor_fieldcontours
+    tst_singlefactor_structural
+    tst_workflow_registration
+    tst_geostat_workflow
+    tst_mapsnapshot_scale
+    tst_nativeevidenceguard
+    tst_snapshotquery
+  SOURCES
+    tests/workflow/tst_singlefactor_fieldcontours.cpp
+    tests/workflow/tst_singlefactor_structural.cpp
+    tests/workflow/tst_workflow_registration.cpp
+    tests/workflow/tst_geostat_workflow.cpp
+    tests/workflow/tst_mapsnapshot_scale.cpp
+    tests/workflow/tst_nativeevidenceguard.cpp
+    tests/workflow/tst_snapshotquery.cpp
+)
+target_sources(tst_wfqgsapp2_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_shell.cpp)
+
+add_paleo_test_batch(tst_qgisapp2_grp_batch
+  MODULE qgis
+  LIBS paleo_qgis
+  TESTS
+    tst_layerorganizer
+    tst_layerplatform
+    tst_featureidentity
+    tst_geostat_covariate_sampling
+  SOURCES
+    tests/qgis/tst_layerorganizer.cpp
+    tests/qgis/tst_layerplatform.cpp
+    tests/qgis/tst_featureidentity.cpp
+    tests/qgis/tst_geostat_covariate_sampling.cpp
+)
+target_sources(tst_qgisapp2_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_shell.cpp)
+
+add_paleo_test_batch(tst_planout_grp_batch
+  MODULE workflow
+  LIBS paleo_workflow paleo_services paleo_store paleo_algorithms
+  TESTS
+    tst_capability_recovery_native
+    tst_h3_plan_outputs
+    tst_h3_plan_publication
+  SOURCES
+    tests/workflow/tst_capability_recovery_native.cpp
+    tests/workflow/tst_h3_plan_outputs.cpp
+    tests/workflow/tst_h3_plan_publication.cpp
+)
+target_sources(tst_planout_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_shell.cpp)
+
+add_paleo_test_batch(tst_svcqgisapp_grp_batch
+  MODULE services
+  LIBS paleo_services paleo_qgis
+  TESTS
+    tst_canvas_tools
+    tst_layerservice
+  SOURCES
+    tests/services/tst_canvas_tools.cpp
+    tests/services/tst_layerservice.cpp
+)
+target_sources(tst_svcqgisapp_grp_batch PRIVATE tests/support/paleo_qtest_qgsapp_shell.cpp)

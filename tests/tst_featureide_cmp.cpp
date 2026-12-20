@@ -818,4 +818,4 @@ int main(int argc, char **argv) {
   TestFeatureIdentity test; const int result = QTest::qExec(&test, argc, argv);
   QgsApplication::exitQgis(); return result;
 }
-#include "tst_featureidentity.moc"
+#include "tst_featureide_cmp.moc"

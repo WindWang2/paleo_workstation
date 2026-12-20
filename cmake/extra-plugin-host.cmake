@@ -60,7 +60,7 @@ add_paleo_test(tst_dataitemref
 )
 
 add_paleo_test(tst_viewregistry
-  LIBS paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
+  LIBS paleo_ui_common paleo_ui_host paleo_services_host paleo_domain Qt6::Widgets
   SOURCES tests/ui/tst_viewregistry.cpp
   MODULE ui
 )

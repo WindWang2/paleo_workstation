@@ -116,6 +116,55 @@ private slots:
     QVERIFY(!badVer);
     QCOMPARE(badVer.code(), QStringLiteral("workspace.unsupported_version"));
   }
+
+  void testMultiTabMixedChannelsRoundTrip() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.filePath(QStringLiteral("multi-session.json"));
+
+    WorkspaceSessionSnapshot snap;
+    snap.projectPath = QStringLiteral("C:/demo/multi.qgz");
+
+    WorkspaceTabSnapshot comp;
+    comp.tabId = QStringLiteral("composite:mixed");
+    comp.title = QStringLiteral("多频道联动");
+    comp.isComposite = true;
+    comp.active = true;
+    comp.focusedPaneId = QStringLiteral("p-sec");
+    comp.layout = ViewLayoutNode::makeSplit(
+        Qt::Horizontal, 0.4,
+        ViewLayoutNode::makeLeaf(QStringLiteral("p-map"), QString::fromLatin1(ViewTypeIds::kMap2D), {}, LinkageChannel::A),
+        ViewLayoutNode::makeSplit(
+            Qt::Vertical, 0.5,
+            ViewLayoutNode::makeLeaf(QStringLiteral("p-sec"), QString::fromLatin1(ViewTypeIds::kSeismicSection), {}, LinkageChannel::B),
+            ViewLayoutNode::makeLeaf(QStringLiteral("p-well"), QString::fromLatin1(ViewTypeIds::kWellComposite), {}, LinkageChannel::None)));
+    snap.tabs.append(comp);
+
+    WorkspaceTabSnapshot standalone;
+    standalone.tabId = QStringLiteral("section:sec-1");
+    standalone.title = QStringLiteral("测线 1");
+    standalone.isComposite = false;
+    standalone.active = false;
+    standalone.layout = ViewLayoutNode::makeLeaf(
+        QStringLiteral("sec-1"), QString::fromLatin1(ViewTypeIds::kSeismicSection), {}, LinkageChannel::C);
+    snap.tabs.append(standalone);
+
+    QVERIFY2(WorkspaceSessionService::saveSessionFile(path, snap).hasValue(), "save multi-tab session");
+    const auto loaded = WorkspaceSessionService::loadSessionFile(path);
+    QVERIFY2(loaded.hasValue(), qPrintable(loaded.message()));
+    QCOMPARE(loaded.value().tabs.size(), 2);
+
+    const auto &c = loaded.value().tabs.at(0);
+    QVERIFY(c.isComposite && c.active);
+    QCOMPARE(c.focusedPaneId, QStringLiteral("p-sec"));
+    QCOMPARE(c.layout.findLeaf(QStringLiteral("p-map"))->linkageChannel, LinkageChannel::A);
+    QCOMPARE(c.layout.findLeaf(QStringLiteral("p-sec"))->linkageChannel, LinkageChannel::B);
+    QCOMPARE(c.layout.findLeaf(QStringLiteral("p-well"))->linkageChannel, LinkageChannel::None);
+
+    const auto &s = loaded.value().tabs.at(1);
+    QVERIFY(!s.isComposite && !s.active);
+    QCOMPARE(s.layout.findLeaf(QStringLiteral("sec-1"))->linkageChannel, LinkageChannel::C);
+  }
 };
 
 QTEST_MAIN(TstWorkspaceSession)

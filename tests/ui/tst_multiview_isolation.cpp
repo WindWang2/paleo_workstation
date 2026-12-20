@@ -4,11 +4,14 @@
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
 #include "ui/workspace/viewinstancebudget.h"
+#include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspacestatusbar.h"
 
 #include <QLabel>
 #include <QSignalSpy>
+#include <QStackedWidget>
 #include <QStatusBar>
+#include <QTreeWidget>
 #include <QWidget>
 
 using namespace paleo::workspace;
@@ -125,6 +128,41 @@ private slots:
 
     ctrl.syncUndoStep(false, {});
     QVERIFY(ctrl.undoTargetLabel()->isHidden());
+  }
+
+  void testViewOutlineHostLiveRegistrationAndSwitching() {
+    auto *layerTree = new QLabel(QStringLiteral("map-layer-tree"));
+    ViewOutlineHost host(layerTree);
+    auto *stack = host.findChild<QStackedWidget *>(QStringLiteral("viewOutlineStack"));
+    QVERIFY(stack);
+    QCOMPARE(stack->currentIndex(), 0);
+
+    int sectionBuilds = 0;
+    host.registerLiveOutline(QString::fromLatin1(ViewTypeIds::kSeismicSection),
+                             [&](QTreeWidget *tree) {
+                               ++sectionBuilds;
+                               auto *item = new QTreeWidgetItem(tree, QStringList{QStringLiteral("Horizon #%1").arg(sectionBuilds)});
+                               item->setData(0, Qt::UserRole + 1, QStringLiteral("hz-1"));
+                             });
+    QSignalSpy activeSpy(&host, &ViewOutlineHost::activeViewChanged);
+
+    host.setActiveView(QString::fromLatin1(ViewTypeIds::kSeismicSection), QStringLiteral("Line A"), true);
+    QCOMPARE(activeSpy.count(), 1);
+    QVERIFY(host.isCompositePaneContext());
+    QVERIFY(host.scopeHeaderText().contains(QStringLiteral("Line A")));
+    QCOMPARE(stack->currentIndex(), 1);
+    QCOMPARE(host.outlineTree()->topLevelItemCount(), 1);
+    QCOMPARE(host.outlineTree()->topLevelItem(0)->text(0), QStringLiteral("Horizon #1"));
+
+    host.refreshActiveOutline();
+    QCOMPARE(sectionBuilds, 2);
+    QCOMPARE(host.outlineTree()->topLevelItem(0)->text(0), QStringLiteral("Horizon #2"));
+
+    // Unregistering falls back cleanly; returning to Map2D restores index 0.
+    host.registerLiveOutline(QString::fromLatin1(ViewTypeIds::kSeismicSection), {});
+    host.setActiveView(QString::fromLatin1(ViewTypeIds::kMap2D), QStringLiteral("Main Map"), false);
+    QVERIFY(!host.isCompositePaneContext());
+    QCOMPARE(stack->currentIndex(), 0);
   }
 };
 

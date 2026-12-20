@@ -1,6 +1,7 @@
 // 层：测试壳
 #include <QtTest>
 
+#include "linkage/viewlinkagehub.h"
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
 #include "ui/workspace/compositeviewtab.h"
@@ -142,6 +143,70 @@ private slots:
     floating.reattachButton()->click();
     QCOMPARE(returned, content);
     QVERIFY(docs.isDocumentOpen(QStringLiteral("composite:demo")));
+  }
+
+  void testHeterogeneousPanesChannelIsolationWithHub() {
+    CompositeViewTab tab;
+    tab.resize(1200, 720);
+    const auto root = ViewLayoutNode::makeSplit(
+        Qt::Horizontal, 0.5,
+        ViewLayoutNode::makeLeaf(QStringLiteral("p-map"), QString::fromLatin1(ViewTypeIds::kMap2D), {}, LinkageChannel::A),
+        ViewLayoutNode::makeSplit(
+            Qt::Vertical, 0.5,
+            ViewLayoutNode::makeLeaf(QStringLiteral("p-sec"), QString::fromLatin1(ViewTypeIds::kSeismicSection), {}, LinkageChannel::B),
+            ViewLayoutNode::makeLeaf(QStringLiteral("p-well"), QString::fromLatin1(ViewTypeIds::kWellComposite), {}, LinkageChannel::None)));
+    tab.loadLayout(root, [](const ViewLayoutNode &leaf, QWidget *parent) -> QWidget * {
+      return new QLabel(leaf.viewInstanceId, parent);
+    });
+
+    ViewLinkageHub hub;
+    QHash<QString, int> hits;
+    const auto caps = ViewCapability::SupportsCursorSync;
+    for (const QString &id : tab.currentLayout().leafInstanceIds()) {
+      const auto ch = tab.currentLayout().findLeaf(id)->linkageChannel;
+      QVERIFY(hub.registerView(id, ch, caps, [&, id](const ViewLinkageEvent &) { ++hits[id]; }));
+    }
+    QObject::connect(&tab, &CompositeViewTab::paneChannelChanged, &hub,
+                     [&hub](const QString &paneId, LinkageChannel ch) {
+                       hub.setViewChannel(paneId, ch);
+                     });
+
+    ViewLinkageEvent ev;
+    ev.kind = LinkageEventKind::SpatialCursor;
+    ev.channel = LinkageChannel::A;
+    ev.originViewId = QStringLiteral("p-map");
+    QCOMPARE(hub.publish(ev), 0);
+    QCOMPARE(hits.value(QStringLiteral("p-sec")), 0);
+    QCOMPARE(hits.value(QStringLiteral("p-well")), 0);
+
+    // Move seismic pane onto channel A; well pane stays isolated on None.
+    tab.setPaneChannel(QStringLiteral("p-sec"), LinkageChannel::A);
+    QCOMPARE(hub.publish(ev), 1);
+    QCOMPARE(hits.value(QStringLiteral("p-sec")), 1);
+    QCOMPARE(hits.value(QStringLiteral("p-well")), 0);
+
+    // Detach and reattach composite tab without losing pane structure or channel.
+    QWidget hostWin;
+    QTabBar tabs(&hostWin);
+    QStackedWidget stack(&hostWin);
+    WorkspaceDockDocuments::Host host;
+    host.currentPage = [] { return QStringLiteral("predict"); };
+    host.showPage = [](const QString &) {};
+    host.showStartup = [] {};
+    WorkspaceDockDocuments docs(&tabs, &stack, host);
+    QVERIFY(docs.adoptDocument(QStringLiteral("composite:iso"), &tab, QStringLiteral("异构联动"), true));
+    QWidget *detached = nullptr;
+    QString title;
+    QVERIFY(docs.detachDocument(QStringLiteral("composite:iso"), &detached, &title));
+    QCOMPARE(detached, &tab);
+    QVERIFY(docs.adoptDocument(QStringLiteral("composite:iso"), detached, title, true));
+    QCOMPARE(tab.currentLayout().leafCount(), 3);
+    QCOMPARE(tab.currentLayout().findLeaf(QStringLiteral("p-sec"))->linkageChannel, LinkageChannel::A);
+    QCOMPARE(tab.currentLayout().findLeaf(QStringLiteral("p-well"))->linkageChannel, LinkageChannel::None);
+    // Avoid double-delete when docs destructs before stack-allocated tab.
+    QWidget *reclaimed = nullptr;
+    docs.detachDocument(QStringLiteral("composite:iso"), &reclaimed, &title);
+    tab.setParent(nullptr);
   }
 };
 

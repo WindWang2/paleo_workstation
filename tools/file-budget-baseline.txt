@@ -264,7 +264,6 @@ src/metadata/mapsnapshot.cpp:long:1
 src/metadata/mapversionstore.cpp:file:1343
 src/metadata/nativereference.cpp:long:2
 src/qgis/geologicalmaplayout.cpp:long:1
-src/qgis/layoutexport.cpp:file:1063
 src/qgis/layoutexport.cpp:fn:buildHorizonMapLayout:220
 src/qgis/layoutexport.cpp:fn:exportLayout:239
 src/qgis/mappingartifactwriter.cpp:file:1024

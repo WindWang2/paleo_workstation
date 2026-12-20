@@ -4,14 +4,12 @@
 
 #include "../catalog/datacatalog.h"
 #include "../metadata/atomicfile.h"
+#include "../qgis/layoutexport.h"
 
 #include <QDomDocument>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryDir>
-
-#include <qgslayout.h>
-#include <qgsreadwritecontext.h>
 
 namespace
 {
@@ -80,9 +78,9 @@ SaveOutcome Library::registerContent( QgsLayout *layout, const QString &assetId,
   if ( !dir.isValid() )
     return fail( QObject::tr( "无法创建临时目录" ) );
   const QString tmpPath = dir.filePath( QStringLiteral( "template.qpt" ) );
-  QgsReadWriteContext context;
-  if ( !layout->saveAsTemplate( tmpPath, context ) )
-    return fail( QObject::tr( "版面序列化失败" ) );
+  QString saveErr;
+  if ( !PaleoLayoutExport::saveLayoutTemplate( layout, tmpPath, &saveErr ) )
+    return fail( saveErr.isEmpty() ? QObject::tr( "版面序列化失败" ) : saveErr );
   QFile tmp( tmpPath );
   if ( !tmp.open( QIODevice::ReadOnly ) )
     return fail( QObject::tr( "无法读取序列化结果" ) );
@@ -288,9 +286,8 @@ bool Library::apply( QgsLayout *layout, const LayoutTemplateInfo &tpl, QString *
     return false;
   }
   file.close();
-  bool loaded = false;
-  layout->loadFromTemplate( doc, QgsReadWriteContext(), /*clearExisting=*/true, &loaded );
-  if ( !loaded )
+  QString loadErr;
+  if ( !PaleoLayoutExport::loadLayoutTemplate( layout, doc, /*clearExisting=*/true, &loadErr ) )
   {
     setError( error, QObject::tr( "模板套用失败: %1" ).arg( tpl.name ) );
     return false;

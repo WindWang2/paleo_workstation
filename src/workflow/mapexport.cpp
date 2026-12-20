@@ -17,12 +17,6 @@
 #include <QImage>
 #include <QPointer>
 #include <QTemporaryDir>
-#include <qgslayout.h>
-#include <qgsmessagelog.h>
-#include <qgsproject.h>
-#include <qgsreadwritecontext.h>
-
-#include <qgsprintlayout.h>
 
 namespace
 {
@@ -59,7 +53,7 @@ QString exportHorizonMapPdf( QgisLayerService *layers, QgisProjectService *proje
   const auto outcome = PaleoLayoutExport::exportLayout(
       layout, outPath, PaleoLayoutExport::Format::Pdf, 300.0,
       PaleoLayoutExport::PageRange() );
-  delete layout;
+  PaleoLayoutExport::deleteLayout( layout );
   if ( !outcome.ok )
     return fail( outcome.error );
   return outcome.files.value( 0 );
@@ -460,31 +454,24 @@ PaleoTask *startMapLayoutExport(QgsLayout *layout, PaleoTaskService *tasks,
     setError(error, QObject::tr("未提供版面"));
     return nullptr;
   }
-  PaleoLayoutExport::ProjectSnapshot snapshot;
-  if (!PaleoLayoutExport::captureProjectSnapshot(layout->project(), snapshot,
-                                                 error))
+  PaleoLayoutExport::LayoutSnapshot snapshot;
+  if (!PaleoLayoutExport::captureLayout(layout, snapshot, error))
     return nullptr;
-  QDomDocument xml;
-  QgsReadWriteContext context;
-  xml.appendChild(layout->writeXml(xml, context));
   return startMapProductExport(
-      [snapshot, xml](const QString &path, QString *error) {
+      [snapshot](const QString &path, QString *error) {
         QStringList warnings;
         auto project =
-            PaleoLayoutExport::rebuildProject(snapshot, error, &warnings);
+            PaleoLayoutExport::rebuildProjectHandle(snapshot.project, error, &warnings);
         if (!project)
           return false;
         // 快照层缺源不阻断导出，但产物少层必须可见（warning 档统一入账，
         // worker 线程直报 ErrorHub，未安装时降级 stderr）。
         paleo::workflow_detail::reportSnapshotWarnings(warnings);
-        QgsPrintLayout rebuilt(project.get());
-        QgsReadWriteContext context;
-        if (!rebuilt.readXml(xml.documentElement(), xml, context)) {
-          setError(error, QObject::tr("无法重建版面快照"));
+        auto rebuilt = PaleoLayoutExport::rebuildLayout(project->project(), snapshot.xml, error);
+        if (!rebuilt)
           return false;
-        }
         const auto output = PaleoLayoutExport::exportLayout(
-            &rebuilt, path, PaleoLayoutExport::Format::Pdf, 300,
+            rebuilt->layout(), path, PaleoLayoutExport::Format::Pdf, 300,
             PaleoLayoutExport::PageRange());
         setError(error, output.error);
         return output.ok;

@@ -885,6 +885,7 @@
         "src/qgis/geologicalmaplayout.h",
         "src/qgis/layoutexport.cpp",
         "src/qgis/layoutexport.h",
+        "src/qgis/layoutexport_template.cpp",
         "src/qgis/mapbooklayout.cpp",
         "src/qgis/mapbooklayout.h",
         "src/qgis/mapbookrender.cpp",

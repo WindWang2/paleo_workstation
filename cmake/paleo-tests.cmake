@@ -765,7 +765,9 @@ target_compile_definitions(tst_startup_trace PRIVATE
 set_tests_properties(tst_startup_trace PROPERTIES RUN_SERIAL TRUE)
 
 add_executable(paleo_seismic_demo tools/seismic_showcase.cpp)
-target_link_libraries(paleo_seismic_demo PRIVATE paleo_core)
+target_link_libraries(paleo_seismic_demo PRIVATE
+  paleo_domain paleo_io paleo_store paleo_services_runtime paleo_services_seismic
+  paleo_ui_theme paleo_ui_seismic)
 # #985：单因素生产管线独立运行器，随 -DPALEO_BUILD_TOOLS=ON 编入构建图以防 API 漂移。
 if(PALEO_BUILD_TOOLS)
   add_executable(singlefactor_run tools/singlefactor_run.cpp)

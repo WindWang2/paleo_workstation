@@ -2,8 +2,6 @@
 # vendor/mamcl/*.zip 为内置程序包，运行时解包到 AppDataLocation/external/mamcl。
 # #142：程序包 SHA-256 编译进二进制（解包前核对）；同名 .requirements.lock 为
 # uv pip compile --universal --generate-hashes 产物，pip 走 --require-hashes。
-target_sources(paleo_services_core_obj PRIVATE )
-# P3h：ops 源已迁 paleo_workflow_ops
 set(PALEO_MAMCL_ZIP_NAME "MAMCL_software_W04_v0.2.1_20260924")
 set(PALEO_MAMCL_ZIP_SHA256 "5650a172ce3054da17e9703c38822d85625843c9db4ce6d56b292017dfb8ce5a")
 set_property(SOURCE "${CMAKE_SOURCE_DIR}/src/workflow/mamcltool.cpp" APPEND PROPERTY COMPILE_DEFINITIONS

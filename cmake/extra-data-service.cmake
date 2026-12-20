@@ -30,7 +30,6 @@ target_sources(paleo_io_obj PRIVATE src/io/areamodel.cpp src/io/areamodel_crs.cp
   src/io/areamodel_import.cpp src/io/areamodel_log.cpp src/io/modelhorizonpreview.cpp src/io/areamodel_conventions.cpp)
 # P4c：well 源已迁 paleo_services_well
 target_sources(paleo_services_core_obj PRIVATE src/services/areainventory.cpp)
-target_sources(paleo_ui_shell_obj PRIVATE )
 target_link_libraries(paleo_ui_shell_obj PRIVATE Paleo::paleo_data_service)
 add_paleo_test(tst_dataserviceimportwizard LIBS paleo_domain paleo_io paleo_qgis_map paleo_store paleo_ui_common paleo_ui_data paleo_workflow_project paleo_workflow)
 target_link_libraries(paleo_services_core_obj PRIVATE Paleo::paleo_data_service)
@@ -51,9 +50,6 @@ add_paleo_test(tst_modelwellselection LIBS paleo_io paleo_linkage paleo_services
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 # P2i：stratigraphy UI 源已迁 paleo_ui_stratigraphy
 
-target_sources(paleo_services_core_obj PRIVATE )
-target_sources(paleo_services_core_obj PRIVATE )
-target_sources(paleo_services_core_obj PRIVATE )
 target_link_libraries(paleo_services_core_obj PRIVATE Paleo::paleo_stratigraphy_service)
 # tst_stratigraphy_core/workflow/endpoint_extrapolation/template_guidance 已并入
 # cmake/paleo-tests.cmake 的 #980 第八批 tst_stratigraphy_service_batch。
@@ -77,13 +73,10 @@ add_paleo_test(tst_stratigraphy_model LIBS paleo_workflow_stratigraphy paleo_ser
 
 # 地震层段体系（docs/STRATIGRAPHIC_SUBINTERVALS.md）：选择/分类值类型 + Data Service 适配
 target_sources(paleo_domain_obj PRIVATE src/domain/stratigraphicunit.cpp)
-target_sources(paleo_services_core_obj PRIVATE )
 add_paleo_test(tst_stratigraphic_intervals LIBS paleo_services paleo_linkage)
 
 # 层段砂地比 / 井相 / 地震相成果与编图证据（docs/STRATIGRAPHIC_SUBINTERVALS.md §井相地震相）
 target_sources(paleo_domain_obj PRIVATE src/domain/subintervalfacies.cpp)
-target_sources(paleo_services_core_obj PRIVATE )
-# P3h：ops 源已迁 paleo_workflow_ops
 # P3h：ops 源已迁 paleo_workflow_ops
 # P3d：seismic workflow 源已迁 paleo_workflow_seismic
 add_paleo_test(tst_dataservice_framework LIBS Paleo::paleo_data_service Qt6::Core Qt6::Sql)

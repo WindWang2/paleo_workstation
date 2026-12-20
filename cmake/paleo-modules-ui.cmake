@@ -215,24 +215,6 @@ target_link_libraries(paleo_core INTERFACE
   paleo_saribbon paleo_sbm paleo_segyio paleo_glm ${GDAL_LIB} paleo_ui_deps)
 target_include_directories(paleo_core INTERFACE ${CMAKE_SOURCE_DIR}/src ${GDAL_INCLUDE_DIR})
 
-# ---- 实验性 unity build（devex T6）：PALEO_UNITY_BUILD=ON 时仅逐产品 target ----
-# vendor 三家（sbm/segyio/saribbon）显式排除——见顶部 option 注释。
-# 实测结论（方向70，2026-10-07，MSVC/Ninja 10 目标全编过）：早期同名匿名
-# helper（setError×35 / connectionNameFor×8 / ensureOpen×7 / kNan / cluster
-# stopped·report·failure / geosArea / ensureGdalRegistered / addIssue /
-# sha256Hex / sfpkg 常量 / GridSpec·readGrid / seismic3d Normalize 族 /
-# windows 宏撞名 slots·small 等）已按「同构→共享 internal 头（*_internal.h
-# ×15）/语义不同→逐文件改名」收拢，UNITY_BUILD=ON 在 BATCH_SIZE 8 下全目标
-# 编译+链接通过。已知余量（mega-TU 超集分析，当前分批未触发、源序重排可
-# 复暴露，见 devex.md「Unity 实测」）：cluster valid/distance、PALEO_NODATA
-# 宏、datapreview qssHeight 重载歧义、previewhistogramwidget QFont helper。
-# 默认仍 OFF：未做全量 ctest 长跑对照，收益（链接期 TU 数）待量化后再定。
-if(PALEO_UNITY_BUILD)
-  foreach(_t paleo_domain paleo_algorithms paleo_store paleo_qgis paleo_io
-             paleo_services paleo_linkage paleo_workflow paleo_ui paleo_app)
-    get_target_property(_t_type ${_t} TYPE)
-    if(NOT _t_type STREQUAL "INTERFACE_LIBRARY")
-      set_target_properties(${_t} PROPERTIES UNITY_BUILD TRUE UNITY_BUILD_BATCH_SIZE 8)
-    endif()
-  endforeach()
-endif()
+# ---- 实验性 unity build（devex T6）：PALEO_UNITY_BUILD=ON 逻辑已迁至 ----
+# CMakeLists.txt（在全部 extra-*.cmake 与 paleo_*_obj 目标创建之后执行）。
+# 此前本文件在 INTERFACE 伞目标上遍历导致空转，详见 CMakeLists.txt。

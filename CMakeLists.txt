@@ -82,5 +82,15 @@ include("${CMAKE_SOURCE_DIR}/cmake/paleo-core-shared.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-domain-shared.cmake")
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-test-labels.cmake")
 
+# 实验性 unity build（devex T6）：在全部 paleo_*_obj 创建之后启用，避免跳过 INTERFACE 伞。
+if(PALEO_UNITY_BUILD)
+  get_property(_paleo_dir_targets DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(_t IN LISTS _paleo_dir_targets)
+    if(_t MATCHES "^paleo_.*_obj$")
+      set_target_properties(${_t} PROPERTIES UNITY_BUILD TRUE UNITY_BUILD_BATCH_SIZE 8)
+    endif()
+  endforeach()
+endif()
+
 # compile_commands.json 同步到源码根供 clangd 索引（须在全部目标定义之后）。
 include("${CMAKE_SOURCE_DIR}/cmake/paleo-compile-commands-sync.cmake")

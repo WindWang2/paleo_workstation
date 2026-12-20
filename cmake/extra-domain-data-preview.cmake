@@ -284,7 +284,6 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/segyformat.h src/io/segytexthea
 target_sources(paleo_io_parse_obj PRIVATE src/io/welllayerintervals.h src/io/welllayerintervals.cpp)
 target_sources(paleo_io_obj PRIVATE src/io/projectsetupmaps.cpp)
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/projectsetupdialog.cpp src/ui/paleomainwindow_projectsetup.cpp)
-target_sources(paleo_ui_shell_obj PRIVATE )
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
@@ -455,7 +454,6 @@ add_paleo_test(tst_sectionlifecycle LIBS paleo_app paleo_domain paleo_io paleo_l
 # ==== merged from cmake/extra-derivation-graph.cmake ====
 # 方向 36：版本衍生血缘图，服务取数 / 视图纯绘制。
 target_sources(paleo_services_core_obj PRIVATE src/services/derivationgraph.cpp)
-target_sources(paleo_ui_shell_obj PRIVATE )
 add_paleo_test(tst_derivationgraph LIBS paleo_io paleo_qgis_map paleo_services_core paleo_services_preview paleo_store paleo_ui_data paleo_ui_preview paleo_ui_shell paleo_ui_theme paleo_workflow_ops)
 
 # ==== merged from cmake/extra-p2-data-query.cmake ====
@@ -463,9 +461,6 @@ add_paleo_test(tst_derivationgraph LIBS paleo_io paleo_qgis_map paleo_services_c
 # 新增源文件/测试的挂载点（见 CMakeLists.txt「并行开发挂点」段；不直接改
 # 根 CMakeLists 的模块源列表）。
 
-target_sources(paleo_ui_shell_obj PRIVATE )
-
-# 纯值面 oracle 回归：查询语义（条件/列约束/状态串 v2/诊断/编译计数）——
 # 不实例化 DataListPanel，直接锁 CompiledQuery/DataQuery 行为。
 add_paleo_test(tst_dataquery LIBS paleo_ui_data)
 

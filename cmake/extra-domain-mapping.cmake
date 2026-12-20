@@ -635,10 +635,7 @@ endforeach()
 target_sources(paleo_algorithms_obj PRIVATE src/algorithms/cluster/cluster.cpp)
 target_sources(paleo_services_core_obj PRIVATE src/services/crossplotsamples.cpp)
 # tst_crossplot_samples 已并入 extra-services-runtime.cmake 的 #980 第四十五批 runner。
-target_sources(paleo_ui_shell_obj PRIVATE )
 add_paleo_test(tst_crossplotpanel LIBS paleo_services_core paleo_services_well paleo_ui_theme paleo_ui_wellcomposite)
-target_sources(paleo_services_core_obj PRIVATE )
-# P3h：ops 源已迁 paleo_workflow_ops
 add_paleo_test(tst_faciesclassify LIBS paleo_workflow)
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/crossplotmaplink.cpp)
 target_sources(paleo_app_obj PRIVATE src/app/crossplotcontroller.cpp)
@@ -796,7 +793,6 @@ target_sources(paleo_qgis_map_obj PRIVATE src/qgis/faciesmaplegend.cpp src/qgis/
 target_sources(paleo_store_obj PRIVATE src/metadata/mapsnapshot.cpp src/metadata/mapsnapshot.h)
 target_sources(paleo_store_obj PRIVATE src/metadata/editsavejournal.cpp)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
-target_sources(paleo_ui_shell_obj PRIVATE ) # facies-ux 4 一致性报告
 target_link_libraries(paleo_qgis_map_obj PRIVATE paleo_domain)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 # 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。

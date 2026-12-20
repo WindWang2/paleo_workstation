@@ -1,12 +1,5 @@
 [
   {
-    "file": "src/ui/correlation/horizonmarkers.cpp",
-    "rule": "hex",
-    "source": "const QColor kDefaultMarkerColor(QStringLiteral(\"#F29900\"));",
-    "count": 1,
-    "reason": "DESIGN 数据符号例外：地层关联标记的默认待复核语义色。"
-  },
-  {
     "file": "src/ui/datapreview/datapreviewtabhorizon.cpp",
     "rule": "rgb",
     "source": "lowsBand->setColor(QColor(21, 118, 210));",

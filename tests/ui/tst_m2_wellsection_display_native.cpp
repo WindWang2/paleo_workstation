@@ -1,7 +1,8 @@
 // 层：测试壳
 // tst_m2_wellsection_display_native — M2 原生几何、结构化检查、轨道投影、
 // 基准面、布局、视窗与预算准入端到端测试（真实 WellSectionPanel + 适配器）。
-#include "m2_wellsection_display_fixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../m2_wellsection_display_fixture.h"
 #include "linkage/selectioncontext.h"
 #include "services/toolresultprotocol.h"
 #include "workflow/chatresultstore.h"
@@ -607,5 +608,5 @@ void TestM2WellSectionDisplayNative::imageTrackAndRenderBudgetAdmission() {
   QCOMPARE(panel.themeId(), QStringLiteral("classic"));
 }
 
-QTEST_MAIN(TestM2WellSectionDisplayNative)
+PALEO_QTEST_MAIN( TestM2WellSectionDisplayNative )
 #include "tst_m2_wellsection_display_native.moc"

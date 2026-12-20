@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "services/pythonsandbox_linux.h"
 #include <QTest>
 class TestLinuxSandboxUnavailable:public QObject {
@@ -16,5 +17,5 @@ private slots:
     QCOMPARE(result.exitCode,-1);QCOMPARE(result.cpuMicros,0);QCOMPARE(result.peakMemoryBytes,0);
   }
 };
-QTEST_GUILESS_MAIN(TestLinuxSandboxUnavailable)
+PALEO_QTEST_GUILESS_MAIN( TestLinuxSandboxUnavailable )
 #include "tst_python_linux_unavailable.moc"

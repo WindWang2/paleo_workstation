@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QFile>
 #include <QTemporaryDir>
@@ -109,5 +110,5 @@ private slots:
         QVERIFY(error.contains(QStringLiteral("摘要")));
     }
 };
-QTEST_GUILESS_MAIN(TestHorizonExchange)
+PALEO_QTEST_GUILESS_MAIN( TestHorizonExchange )
 #include "tst_horizonexchange.moc"

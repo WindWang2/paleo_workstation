@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QDirIterator>
@@ -361,5 +362,5 @@ private slots:
     QCOMPARE(compression, QByteArray("DEFLATE"));
   }
 };
-QTEST_GUILESS_MAIN(TestProjectCoordinates)
+PALEO_QTEST_GUILESS_MAIN( TestProjectCoordinates )
 #include "tst_projectcoordinates.moc"

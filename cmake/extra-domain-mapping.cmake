@@ -782,7 +782,6 @@ target_sources(paleo_qgis_layout_obj PRIVATE
   src/qgis/mapbookrender.cpp      # P5-W6：地图册建版/渲染/销毁 facade（QGIS 实体不出封装层）
 )
 
-add_paleo_test(tst_samplepoint_presentation LIBS paleo_qgis) # P5-W1/W2：数值/身份契约 oracle（含表达式同源断言）
 
 # ==== merged from cmake/extra-prediction-facies.cmake ====
 # Prediction facies domain, bundled geological library and review panel.

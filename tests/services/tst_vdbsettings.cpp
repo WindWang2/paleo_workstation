@@ -1,4 +1,5 @@
 // tst_vdbsettings — VDB 连接设置的读写与校验（PR-B）。
+#include "../support/paleo_qtest_batch.h"
 #include "../src/services/vdbsettings.h"
 
 #include <QFile>
@@ -209,5 +210,5 @@ void TestVdbSettings::certificatePathsAreShared() {
   QVERIFY(paths.intermediate.isEmpty());
 }
 
-QTEST_GUILESS_MAIN(TestVdbSettings)
+PALEO_QTEST_GUILESS_MAIN( TestVdbSettings )
 #include "tst_vdbsettings.moc"

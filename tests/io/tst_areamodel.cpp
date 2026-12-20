@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QTemporaryDir>
 #include <QCryptographicHash>
@@ -851,5 +852,5 @@ private slots:
     QCOMPARE(rejected.storedEntities("seismic_survey").size(), 0);
   }
 };
-QTEST_GUILESS_MAIN(TestAreaModel)
+PALEO_QTEST_GUILESS_MAIN( TestAreaModel )
 #include "tst_areamodel.moc"

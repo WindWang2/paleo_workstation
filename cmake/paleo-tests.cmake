@@ -21,7 +21,6 @@ target_include_directories(tst_dataservice_model_changes PRIVATE ${CMAKE_SOURCE_
 target_include_directories(tst_dataservice_curve_windows PRIVATE ${CMAKE_SOURCE_DIR}/vendor/Data_service/src)
 add_paleo_test(tst_sf3p_directory LIBS paleo_sbm)
 add_paleo_test(tst_area_model_publication LIBS paleo_io Qt6::Sql)
-add_paleo_test(tst_area_source_delta LIBS paleo_store Qt6::Sql)
 # #980 第三十三批：3 个算法产物/适配器 workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 3 份
 # paleo_workflow 静态闭包。合并资格：测试类名唯一；helper 均在类内、函数局部
@@ -41,7 +40,6 @@ add_paleo_test_batch(tst_algorithm_workflow_batch
 add_paleo_test(tst_dataservice_snapshot LIBS Paleo::paleo_data_service Qt6::Sql)
 add_paleo_test(tst_runtime LIBS paleo_qgis)                 # metadata,qgis
 add_paleo_test(tst_projectsvc LIBS paleo_qgis)              # metadata,qgis
-add_paleo_test(tst_basemap_project LIBS paleo_qgis)
 add_paleo_test(tst_background_open LIBS paleo_workflow)
 add_paleo_test(tst_officepreview LIBS paleo_store paleo_ui_common paleo_ui_preview paleo_ui_theme paleo_workflow_session)
 add_paleo_test(tst_identifybrowse LIBS paleo_ui_shell)
@@ -1094,3 +1092,99 @@ add_paleo_test_batch(tst_qgis_mapfamily_batch
     tests/qgis/tst_projectsetup.cpp
     tests/qgis/tst_wellsiting_panel.cpp
 )
+# #980 小族批：io-services 并集/display 生命周期并集/六微型族共享 runner，ctest 逻辑名/逐项进程/沙箱/label 不变。
+
+add_paleo_test_batch(tst_ioservices_grp_batch
+  MODULE io
+  LIBS paleo_io paleo_services paleo_workflow
+  TESTS
+    tst_areamodel
+    tst_datagraph
+    tst_horizonexchange
+    tst_import_performance
+    tst_import_ux
+    tst_nativeimport
+    tst_projectcoordinates
+  SOURCES
+    tests/io/tst_areamodel.cpp
+    tests/io/tst_datagraph.cpp
+    tests/io/tst_horizonexchange.cpp
+    tests/io/tst_import_performance.cpp
+    tests/io/tst_import_ux.cpp
+    tests/io/tst_nativeimport.cpp
+    tests/io/tst_projectcoordinates.cpp
+)
+
+add_paleo_test_batch(tst_displaylife_grp_batch
+  MODULE ui
+  LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_store paleo_services_runtime paleo_services_seismic paleo_services_toolresults paleo_ui_common paleo_ui_seismic paleo_ui_wellsection paleo_workflow_capability paleo_workflow_results paleo_workflow_seismic
+  TESTS
+    tst_l2_seismic_display_native
+    tst_m2_wellsection_display_lifecycle
+    tst_m2_wellsection_display_native
+  SOURCES
+    tests/ui/tst_l2_seismic_display_native.cpp
+    tests/ui/tst_m2_wellsection_display_lifecycle.cpp
+    tests/ui/tst_m2_wellsection_display_native.cpp
+)
+
+add_paleo_test_batch(tst_pythonrt_pair_batch
+  MODULE services
+  LIBS paleo_services_pythonruntime
+  TESTS
+    tst_python_linux_unavailable
+    tst_python_windows_unavailable
+  SOURCES
+    tests/services/tst_python_linux_unavailable.cpp
+    tests/services/tst_python_windows_unavailable.cpp
+)
+
+add_paleo_test_batch(tst_vdbpair_batch
+  MODULE services
+  LIBS paleo_services_vdb
+  TESTS
+    tst_vdbengine
+    tst_vdbsettings
+  SOURCES
+    tests/services/tst_vdbengine.cpp
+    tests/services/tst_vdbsettings.cpp
+)
+
+add_paleo_test_batch(tst_storesql_pair_batch
+  MODULE store
+  LIBS paleo_store Qt6::Sql
+  TESTS
+    tst_area_source_delta
+    tst_stratigraphy_web_store
+  SOURCES
+    tests/services/tst_area_source_delta.cpp
+    tests/services/tst_stratigraphy_web_store.cpp
+)
+
+add_paleo_test_batch(tst_wfresults_pair_batch
+  MODULE workflow
+  LIBS paleo_workflow_results
+  TESTS
+    tst_chatresults
+    tst_h7_resultbudget
+  SOURCES
+    tests/workflow/tst_chatresults.cpp
+    tests/workflow/tst_h7_resultbudget.cpp
+)
+
+add_paleo_test_batch(tst_qgismisc_grp_batch
+  MODULE ui
+  LIBS paleo_qgis paleo_app paleo_ai_onnx
+  TESTS
+    tst_basemap_project
+    tst_samplepoint_presentation
+    tst_tile_agent
+  SOURCES
+    tests/qgis/tst_basemap_project.cpp
+    tests/qgis/tst_samplepoint_presentation.cpp
+    tests/qgis/tst_tile_agent.cpp
+)
+
+# tst_l2_seismic_display_lifecycle 保留独立 target：并入批次后 flaky 率升高（7 跑 2 红 vs 对照 5 跑 0 红），
+# 无法证实预存——按批次纪律移出，保持原独立形态（#980）。
+add_paleo_test(tst_l2_seismic_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_services_runtime paleo_services_seismic paleo_ui_common paleo_ui_seismic paleo_workflow_seismic)

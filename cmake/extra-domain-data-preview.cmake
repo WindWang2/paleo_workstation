@@ -257,8 +257,6 @@ target_link_libraries(paleo_services INTERFACE paleo_services_preview)
 # ==== merged from cmake/extra-import-ux.cmake ====
 target_sources(paleo_io_obj PRIVATE src/io/dataimport_log.cpp src/io/importrecovery.cpp
                                src/io/importclassification.cpp)
-add_paleo_test(tst_import_ux LIBS paleo_services paleo_io)
-add_paleo_test(tst_import_performance LIBS paleo_workflow paleo_services paleo_io)
 # UI helpers registered here to avoid editing the shared module source table.
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/ui/dialogs/folderconfirm_preview.cpp")
 # P4b：源已迁出 paleo_ui
@@ -286,7 +284,6 @@ target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/projectsetupdialog.cpp 
 target_sources(paleo_qgis_map_obj PRIVATE src/qgis/offlinebasemapvalidation.cpp)
 # P3h：ops 源已迁 paleo_workflow_ops
 target_sources(paleo_ui_shell_obj PRIVATE src/ui/dialogs/offlinebasemapdialog.cpp)
-add_paleo_test(tst_projectcoordinates LIBS paleo_io paleo_services)
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 # P2j：mapping UI 源已迁 paleo_ui_mapping
 if(PALEO_PYTHON3)
@@ -367,7 +364,6 @@ target_sources(paleo_io_parse_obj PRIVATE src/io/horizongridexchange.cpp)
 target_sources(paleo_io_parse_obj PRIVATE src/io/sectiontopscsv.h src/io/sectiontopscsv.cpp)
 add_paleo_test(tst_originalpackage LIBS paleo_services paleo_io)
 target_compile_definitions(tst_originalpackage PRIVATE PALEO_ORIGINAL_FIXTURES="${CMAKE_SOURCE_DIR}")
-add_paleo_test(tst_horizonexchange LIBS paleo_services paleo_io)
 
 # #980 第三十五批：5 个 Data_service-backed workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 5 份
@@ -393,7 +389,6 @@ add_paleo_test_batch(tst_dataworkflow_batch
 # ==== merged from cmake/extra-data-asset-deepening.cmake ====
 # 任务 A（数据/资产/图谱深化 2026-10-13）：资料图谱契约/性能回归
 # （tst_datagraph：#424 交付的 datagraph 家族首个直接测试）。
-add_paleo_test(tst_datagraph LIBS paleo_workflow paleo_io)
 add_paleo_test(tst_dataopssidecar LIBS paleo_store)  # sidecar 原子写/损坏告警
 # opt-01（2026-10-16）：资料图谱页返回栈页面级契约。
 # tst_datagraphpage 已并入 paleo-tests.cmake 的 #980 第四十九批 runner。

@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest/QtTest>
 #include <QTemporaryDir>
 
@@ -48,5 +49,5 @@ void TestStratigraphyWebStore::readOnlyRejectsWrite() {
   QVERIFY(!reader.save("interp", "rev1", payload, 1, saved));
 }
 
-QTEST_GUILESS_MAIN(TestStratigraphyWebStore)
+PALEO_QTEST_GUILESS_MAIN( TestStratigraphyWebStore )
 #include "tst_stratigraphy_web_store.moc"

@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QDir>
 #include <QFileInfo>
@@ -298,18 +299,6 @@ class TestSamplePointPresentation : public QObject
     }
 };
 
-int main( int argc, char *argv[] )
-{
-  if ( qgetenv( "QT_QPA_PLATFORM" ).isEmpty() )
-    qputenv( "QT_QPA_PLATFORM", "offscreen" );
-  // QgisRuntime 自建 QgsApplication（GUI 档 = QApplication 级实例）——调用方
-  // 不得先构造 QCoreApplication（二次构造在 Qt 内 abort）。
-  if ( !QgisRuntime::initialize() )
-    qFatal( "QgisRuntime::initialize failed" );
-  TestSamplePointPresentation tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestSamplePointPresentation )
 
 #include "tst_samplepoint_presentation.moc"

@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "services/pythonsandbox_windows.h"
 #include <QtTest>
 
@@ -19,5 +20,5 @@ private slots:
     QVERIFY(!result.memoryPeakComplete);
   }
 };
-QTEST_GUILESS_MAIN(TestPythonWindowsUnavailable)
+PALEO_QTEST_GUILESS_MAIN( TestPythonWindowsUnavailable )
 #include "tst_python_windows_unavailable.moc"

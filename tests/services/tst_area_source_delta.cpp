@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include "catalog/areasourceprojection.h"
 #include "catalog/areasource_delta_internal.h"
@@ -341,5 +342,5 @@ private slots:
     DataCatalog reopened;QVERIFY(reopened.open(temp.path(),&error));QCOMPARE(reopened.projectionCheckpoint("test").sequence,4);
   }
 };
-QTEST_GUILESS_MAIN(AreaSourceDeltaTest)
+PALEO_QTEST_GUILESS_MAIN( AreaSourceDeltaTest )
 #include "tst_area_source_delta.moc"

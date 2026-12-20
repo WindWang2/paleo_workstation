@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QDirIterator>
 #include <QSignalSpy>
@@ -17,7 +18,7 @@
 #include "../src/io/projectwelllogread.h"
 #include "../src/metadata/paleoprojectstore.h"
 #include "../src/services/welllogset.h"
-#include "importuxfixtures.h"
+#include "../importuxfixtures.h"
 
 namespace
 {
@@ -1395,5 +1396,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestImportUx)
+PALEO_QTEST_GUILESS_MAIN( TestImportUx )
 #include "tst_import_ux.moc"

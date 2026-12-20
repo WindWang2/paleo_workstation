@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
@@ -22,8 +23,8 @@
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/welllogset.h"
 #include "../src/workflow/folderimport.h"
-#include "importuxfixtures.h"
-#include "perfbudget_relax.h"
+#include "../importuxfixtures.h"
+#include "../perfbudget_relax.h"
 
 namespace
 {
@@ -369,5 +370,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN(TestImportPerformance)
+PALEO_QTEST_GUILESS_MAIN( TestImportPerformance )
 #include "tst_import_performance.moc"

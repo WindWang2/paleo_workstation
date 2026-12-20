@@ -146,6 +146,30 @@ private slots:
     QVERIFY(run && more && more->actions().contains(run));
     for (const auto *button : category->findChildren<QToolButton *>())
       QVERIFY(button->defaultAction() != run);
+    // C6-2: 去重回归——移除与数据管理重复的三维/二维地震钮及同页签重复的 params/toValidate。
+    QVERIFY(!win.findChild<QAction *>(QStringLiteral("ribbonPredictSeismic3D")));
+    QVERIFY(!win.findChild<QAction *>(QStringLiteral("ribbonPredictSeismic2D")));
+    QVERIFY(!win.findChild<QWidget *>(QStringLiteral("ribbonPanel.predict.result")));
+    QVERIFY(win.findChild<SARibbonPanel *>(QStringLiteral("ribbonPanel.predict.compare")));
+    auto *toValidate = win.findChild<QAction *>(QStringLiteral("ribbonToValidateAction"));
+    QVERIFY(toValidate);
+    auto *rightDock = win.findChild<PaleoDockWidget *>(QStringLiteral("pagePanelDock"));
+    QAction *paramsAct = rightDock ? rightDock->toggleViewAction() : nullptr;
+    QVERIFY(paramsAct);
+    for (const QString &pageId : {QStringLiteral("data"), QStringLiteral("correlation"),
+                                  QStringLiteral("predict"), QStringLiteral("seismic"),
+                                  QStringLiteral("compose")}) {
+      auto *cat = win.categoryForPage(pageId);
+      QVERIFY(cat);
+      int paramsHits = 0;
+      int validateHits = 0;
+      for (auto *panel : cat->findChildren<SARibbonPanel *>()) {
+        paramsHits += panel->actions().count(paramsAct);
+        validateHits += panel->actions().count(toValidate);
+      }
+      QVERIFY2(paramsHits <= 1, qPrintable(QStringLiteral("%1 has %2 params actions").arg(pageId).arg(paramsHits)));
+      QVERIFY2(validateHits <= 1, qPrintable(QStringLiteral("%1 has %2 validate actions").arg(pageId).arg(validateHits)));
+    }
     const QString qa = qEnvironmentVariable("PALEO_SINGLEFACTOR_QA_DIR");
     if (!qa.isEmpty()) {
       QDir().mkpath(qa);

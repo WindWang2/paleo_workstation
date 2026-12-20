@@ -327,20 +327,16 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     addLarge(p, paramsAct);
     if (attrAct)
     {
+      // 保留锚点 ribbonPanel.predict.compare（地震剖面插件挂载 ribbonPredictSeismicSectionObjects）。
+      // 原三维/二维视口按钮与「数据管理 › 地震视口」重复，已去重。
       SARibbonPanel *cp = panel(categoryForPage(QStringLiteral("seismic")), tr("地震浏览与对照"), "ribbonPanel.predict.compare");
       addLarge(cp, attrAct);
-      // 与「数据管理 › 地震视口」同两条命令（原先两份复制的处理器）。
-      addLarge(cp, routeCommand(newAction(tr("三维地震"), icon("3d.svg"), tr("打开三维地震立体视口"),
-                                          "ribbonPredictSeismic3D"), QStringLiteral("view.seismic3d")));
-      addLarge(cp, routeCommand(newAction(tr("地震剖面"), icon("mIconRasterLayer.svg"), tr("打开地震与井震剖面"),
-                                          "ribbonPredictSeismic2D"), QStringLiteral("view.seismic2d")));
     }
     if (wellSectionAct)
       addLarge(panel(cat, tr("连井分析"), "ribbonPanel.predict.correlation"),
             wellSectionAct);
     addEditingPanel(cat, editTb);
     navPanel(cat);
-    addLarge(panel(cat, tr("结果"), "ribbonPanel.predict.result"), toValidate);
   }
 
   // ================= 单因素图 =================（反馈 #19：buildConstraintRibbon）
@@ -406,7 +402,7 @@ void PaleoMainWindow::buildRibbonPanels(DataPage *data, PredictPage *predict,
     addLarge(p, registerProjectGateAction(mirrored(validate, "runButton", "validate.run", tr("运行验证"), icon("mActionStart.svg"),
                       "ribbonRunValidation")),
           true);
-    addLarge(p, paramsAct);
+    // paramsAct 已挂在同页签（compose）的「编图链」组，不重复添加。
     QAction *section = mirrored(validate, "openSeismicSectionButton", "validate.openSection", tr("看这条剖面"),
                                 icon("mIconRasterLayer.svg"), "ribbonOpenSection");
     if (section)
@@ -649,7 +645,7 @@ void PaleoMainWindow::buildConstraintRibbon(SARibbonCategory *cat, ConstraintPag
     return p;
   };
   SARibbonPanel *inp = panel(cat, tr("1. 获取单因素"), "ribbonPanel.constraint.input");
-  addLarge(inp, paramsAct);
+  Q_UNUSED(paramsAct); // paramsAct 已挂在同页签（predict）的「预测运行」组，不重复添加。
   addLarge(inp, mirrored(constraint, "extractWellFactorsButton", "singlefactor.acquire", tr("获取单因素"),
                          icon("mIconPointLayer.svg"), "ribbonExtractWellFactors", false, false));
 

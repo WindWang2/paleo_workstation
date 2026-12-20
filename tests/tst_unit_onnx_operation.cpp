@@ -16,7 +16,7 @@
 #include <cmath>
 #include <cstring>
 
-#include "ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "ai/onnxpredictionservice.h"
 #include "io/areamodel.h"
 #include "services/algorithmspec.h"

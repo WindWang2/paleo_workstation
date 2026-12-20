@@ -273,7 +273,7 @@ if(PALEO_LOCKED_ORT)
     set_target_properties(ort_vendored PROPERTIES IMPORTED_LOCATION ${ORT_LIB}
       INTERFACE_INCLUDE_DIRECTORIES ${ORT_INCLUDE})
   endif()
-  add_library(paleo_ai_onnx STATIC src/ai/onnxpredictionservice.cpp src/ai/onnxfixture.cpp
+  add_library(paleo_ai_onnx STATIC src/ai/onnxpredictionservice.cpp
     src/ai/tileinference.cpp src/ai/tileprobability.cpp src/ai/horizonsuggest.cpp src/ai/modelregistry.cpp src/ai/onnxmodelbytes.cpp
     src/ai/modelcontractquery.cpp)
   target_link_libraries(paleo_ai_onnx PUBLIC Qt6::Core ort_vendored)

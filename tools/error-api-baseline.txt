@@ -23,8 +23,9 @@
 # #982 批8（2026-12-14）：area-source 增量投影/水位维护链 Result 化，
 # datacatalog.h 37→34、areasourceprojection.h 4→3、
 # areasource_delta_internal.h 4→1（catalog 83→76，总点位 1108→1101）。
-# 当前条目数：295 文件 / 1101 点位（初冻 295 文件 / 1108 点）；分层分布：
-#   ai 12 文件/35 点
+# C2-3b2（2026-12-20）：测试夹具 src/ai/onnxfixture.h 迁至 tests/support/（ai 12/35→11/29，总计 294/1100→293/1094）。
+# 当前条目数：293 文件 / 1094 点位（初冻 295 文件 / 1108 点）；分层分布：
+#   ai 11 文件/29 点
 #   algorithms 15 文件/31 点
 #   app 1 文件/1 点
 #   catalog 12 文件/76 点
@@ -39,7 +40,6 @@ src/ai/chat/chatsession.h:4
 src/ai/chat/llmclient.h:7
 src/ai/chat/llmconfigcommit.h:2
 src/ai/horizonsuggest.h:1
-src/ai/onnxfixture.h:6
 src/ai/onnxlocalpredictor.h:1
 src/ai/onnxmodelbytes.h:2
 src/ai/onnxpredictionservice.h:7

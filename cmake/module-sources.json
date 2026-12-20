@@ -82,7 +82,6 @@
         "src/ai/horizonsuggest.cpp",
         "src/ai/modelcontractquery.cpp",
         "src/ai/modelregistry.cpp",
-        "src/ai/onnxfixture.cpp",
         "src/ai/onnxmodelbytes.cpp",
         "src/ai/onnxpredictionservice.cpp",
         "src/ai/onnxruntimeprobe.cpp",

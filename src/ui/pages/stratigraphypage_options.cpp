@@ -1,5 +1,6 @@
 // 层：视图
 #include "stratigraphypage.h"
+#include "stratigraphy_constants.h"
 #include "../../workflow/stratigraphyworkflow.h"
 #include <QDialog>
 #include <QFormLayout>
@@ -23,8 +24,12 @@ void StratigraphyPage::showConventions() {
  if(dialog.exec()==QDialog::Accepted)m_workflow->setConventions({depthType->text().trimmed(),depthUnit->text().trimmed(),timeUnit->text().trimmed(),evidence->text().trimmed(),provisional->isChecked()});
 }
 void StratigraphyPage::chooseResource() {
- const QStringList labels={tr("GR 曲线"),tr("时深关系"),tr("井轨迹"),tr("人工四级旋回"),tr("人工三级旋回"),tr("地层道"),tr("T70 层位面"),tr("T72 层位面"),tr("T73 层位面"),tr("T80 层位面")};
- const QStringList kinds={"curves","time_depth","trajectories","manual4","manual3","formation","T70","T72","T73","T80"};
+ QStringList labels={tr("GR 曲线"),tr("时深关系"),tr("井轨迹"),tr("人工四级旋回"),tr("人工三级旋回"),tr("地层道")};
+ QStringList kinds={"curves","time_depth","trajectories","manual4","manual3","formation"};
+ for(const char *role:paleo::stratigraphy_ui::kRegionalBoundaries){
+  labels.append(tr("%1 层位面").arg(QLatin1String(role)));
+  kinds.append(QLatin1String(role));
+ }
  bool ok=false;const QString label=QInputDialog::getItem(this,tr("选择输入资料"),tr("资料类型"),labels,0,false,&ok);if(!ok)return;
  const int index=labels.indexOf(label);const auto *well=m_wells->currentItem();
  if(index<6&&!well)return;

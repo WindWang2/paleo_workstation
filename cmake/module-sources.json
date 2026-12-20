@@ -791,7 +791,11 @@
       "kind": "plugin",
       "sources": [
         "src/app/plugins/seismicfeatureplugin.cpp",
-        "src/app/plugins/seismicfeatureplugin.h"
+        "src/app/plugins/seismicfeatureplugin.h",
+        "src/app/plugins/seismicfeatureplugin_commands.cpp",
+        "src/app/plugins/seismicfeatureplugin_datalist_draw.cpp",
+        "src/app/plugins/seismicfeatureplugin_wiring.cpp",
+        "src/app/plugins/seismicfeatureplugin_wiring.h"
       ],
       "links": [
         "Qt6::Widgets",

@@ -52,16 +52,7 @@
 #include <cstring>
 #include <gdal.h>
 #include <ogr_spatialref.h>
-#include <qgscoordinatereferencesystem.h>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsfield.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorfilewriter.h> // WS-C：参与井点 samples GPKG 写出
-#include <qgsvectorlayer.h>
+#include "../qgis/mappingjobops.h"
 
 using namespace paleo::constraint_detail;
 
@@ -606,8 +597,8 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
     return false;
   }
 
-  QgsMapLayer *raster = layers->instantiate( factorLayerId, error );
-  if ( !raster )
+  const QVariant rasterParam = paleo::qgis::instantiateLayerInputParam( layers, factorLayerId, nullptr, error );
+  if ( !rasterParam.isValid() )
     return false;
 
   QStringList levelText;
@@ -619,7 +610,7 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
   }
   QStringList parentPaths{ rasterPath };
   QVariantMap runParams;
-  runParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( raster ) );
+  runParams.insert( QStringLiteral( "INPUT" ), rasterParam );
   runParams.insert( QStringLiteral( "LEVELS" ), levelText.join( QLatin1Char( ',' ) ) );
   runParams.insert( QStringLiteral( "TRANSITION" ), 0.0 );
   runParams.insert( QStringLiteral( "OUTPUT" ), st.absolutePath );
@@ -628,30 +619,30 @@ bool ConstraintWorkflow::generateCartographicWork( const QString &horizon, const
   const bool hasConstraints = std::any_of(
       declared.cbegin(), declared.cend(),
       [&constraintLayerId]( const LayerDeclaration &d ) { return d.layerId == constraintLayerId; } );
-  std::unique_ptr<QgsVectorLayer> frozenConstraints;
+  paleo::qgis::OwnedMapLayer frozenConstraints;
   if ( hasConstraints )
   {
-    QString constraintErr;
-    QgsMapLayer *constraints = layers->instantiate( constraintLayerId, &constraintErr );
+    QString constraintErr, constraintSource;
+    QVariant constraintParam = paleo::qgis::instantiateLayerInputParam( layers, constraintLayerId, &constraintSource, &constraintErr );
     const auto frozenPath = constraintSnapshotPath( horizon ); // L-01：typed 通道替代动态属性
     if ( !frozenPath.isEmpty() )
     {
-      frozenConstraints = std::make_unique<QgsVectorLayer>( frozenPath + QStringLiteral( "|layername=features" ),
-                                                           QStringLiteral( "constraints" ), QStringLiteral( "ogr" ) );
-      if ( !frozenConstraints->isValid() )
+      frozenConstraints = paleo::qgis::OwnedMapLayer::openVector( frozenPath + QStringLiteral( "|layername=features" ), QStringLiteral( "constraints" ), QStringLiteral( "ogr" ) );
+      if ( !frozenConstraints.isValid() )
       {
         paleo::workflow_detail::setError( error, tr( "约束快照无法读取" ) );
         return false;
       }
-      constraints = frozenConstraints.get();
+      constraintParam = frozenConstraints.asInputParam();
+      constraintSource = frozenConstraints.source();
     }
-    if ( !constraints )
+    if ( !constraintParam.isValid() )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty() ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId ) : constraintErr );
       return false;
     }
-    runParams.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( constraints ) );
-    parentPaths.append( constraints->source().section( QLatin1Char( '|' ), 0, 0 ) );
+    runParams.insert( QStringLiteral( "CONSTRAINTS" ), constraintParam );
+    parentPaths.append( constraintSource.section( QLatin1Char( '|' ), 0, 0 ) );
   }
 
   // algo-atom P2：cartographic_work 经 ProcessingAlgorithmAdapter

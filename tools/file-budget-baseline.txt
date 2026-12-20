@@ -404,9 +404,9 @@ src/workflow/mappingworkflow.cpp:file:1161
 src/workflow/mappingworkflow.cpp:fn:runThicknessChain:285
 src/workflow/paleomaplibrary.cpp:long:1
 src/workflow/pichatbridge.cpp:long:1
-src/workflow/predictionworkflow.cpp:file:1085
-src/workflow/predictionworkflow.cpp:fn:computePredictionJob:213
-src/workflow/predictionworkflow.cpp:fn:preparePredictionJob:292
+src/workflow/predictionworkflow.cpp:file:1073
+src/workflow/predictionworkflow.cpp:fn:computePredictionJob:212
+src/workflow/predictionworkflow.cpp:fn:preparePredictionJob:288
 src/workflow/projectsetup_area.cpp:long:2
 src/workflow/propertymodelworkflow.cpp:file:1482
 src/workflow/propertymodelworkflow.cpp:fn:computeSnapshot:343

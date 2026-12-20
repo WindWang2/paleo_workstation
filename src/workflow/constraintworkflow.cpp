@@ -22,12 +22,13 @@
 #include "../domain/singlefactorrequest.h"  // 制图工作场不进融合/分相
 #include "../metadata/constraintstore.h"
 #include "../metadata/paleoprojectstore.h"
+#include "../qgis/constraintlayerops.h"
 #include "../qgis/factorcontour.h"
+#include "../qgis/factorjobops.h"
 #include "../qgis/factorstylewriter.h"
 #include "../qgis/qgiseditingservice.h"    // 拓扑提交门（geometryCommitError）
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprocessingservice.h"
-#include "../qgis/qgisstyleservice.h"      // applyFaciesBoundaryStyle
 #include "../services/jobrunner.h"
 #include "../domain/singlefactordef.h"
 #include "boundarysemantics.h"             // 相界地质语义类型词表
@@ -35,11 +36,9 @@
 #include "algorithmpublish.h"
 #include "mappingworkflow.h"
 #include "io/areamodel.h"
-#include "qgis/projectmapreference.h"
 #include <paleo_data/service.h>
 
 #include <QDateTime>
-#include <qgsexception.h>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -50,17 +49,6 @@
 #include <QSet>
 #include <QUuid>
 #include <QVariantList>
-
-#include <qgsapplication.h>
-#include <qgscoordinatereferencesystem.h>
-#include <qgsfield.h>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorlayer.h>
 
 #include <gdal.h>
 #include <ogr_spatialref.h>
@@ -110,10 +98,11 @@ QString ConstraintWorkflow::ensureProjectBoundary(QString *error)
   if(!r.valid||r.coordinateUnit!="m"){
     if(error)*error=tr("工区范围不可用：%1").arg(QString::fromStdString(range.status));return {};
   }
-  const QgsRectangle extent(r.minX,r.minY,r.maxX,r.maxY);
-  const QgsCoordinateReferenceSystem crs(QString::fromStdString(r.coordinateSystem));
+  const QRectF extent(r.minX, r.minY, r.maxX - r.minX, r.maxY - r.minY);
+  const QString crsStr = QString::fromStdString(r.coordinateSystem);
+  const QString crsWkt = paleo::qgis::crsWktFromDefinition(crsStr);
   const QString id=QStringLiteral("boundary.project_range");
-  const QVariantMap signature{{"xmin",r.minX},{"ymin",r.minY},{"xmax",r.maxX},{"ymax",r.maxY},{"crs",crs.toWkt()}};
+  const QVariantMap signature{{"xmin",r.minX},{"ymin",r.minY},{"xmax",r.maxX},{"ymax",r.maxY},{"crs",crsWkt}};
   DerivedAssetRegistrar registrar(catalog(),projectDir());
   QString path;
   for(const auto &asset:catalog()->assets()){
@@ -127,7 +116,7 @@ QString ConstraintWorkflow::ensureProjectBoundary(QString *error)
   }
   if(path.isEmpty()){
     const auto st=registrar.stage("project_planar_range",tr("工区范围"),"project_range.gpkg",error);
-    if(!st.isValid()||!paleo::mapreference::writeAreaRange(st.absolutePath,extent,crs,error))return {};
+    if(!st.isValid()||!paleo::qgis::writeProjectAreaRangeGpkg(st.absolutePath,extent,crsStr,error))return {};
     QVariantMap extra{{"range",signature},{"range_source","DataService.readProjectPlanarRange"},{"status",QString::fromStdString(range.status)}};
     if(!registrar.commit(st,{},paleo::area_model::directory(projectDir()),extra,error))return {};
     path=st.absolutePath;
@@ -317,11 +306,11 @@ struct ConstraintGeometryTypes
 {
   QString storeKey;
   quint64 revision = 0;
-  QSet<Qgis::GeometryType> all;
-  QSet<Qgis::GeometryType> present;
+  QSet<paleo::qgis::ConstraintGeomKind> all;
+  QSet<paleo::qgis::ConstraintGeomKind> present;
   bool probed = false;
   QString probedSource;
-  Qgis::GeometryType probedMainType = Qgis::GeometryType::Unknown;
+  paleo::qgis::ConstraintGeomKind probedMainType = paleo::qgis::ConstraintGeomKind::Unknown;
 };
 
 QString constraintStoreKey(const ConstraintStore *store)
@@ -334,39 +323,43 @@ ConstraintGeometryTypes scanConstraintGeometryTypes(const QVector<QVariantMap> &
   ConstraintGeometryTypes types;
   for (const QVariantMap &row : rows)
   {
-    const QgsGeometry geometry = QgsGeometry::fromWkt(row.value(QStringLiteral("wkt")).toString());
-    types.all.insert(geometry.type());
-    if (!geometry.isNull() && !geometry.isEmpty())
-      types.present.insert(geometry.type());
+    paleo::qgis::ConstraintGeomKind kind = paleo::qgis::ConstraintGeomKind::Unknown;
+    bool isNullOrEmpty = true;
+    paleo::qgis::inspectConstraintWkt(row.value(QStringLiteral("wkt")).toString(), &kind, &isNullOrEmpty);
+    types.all.insert(kind);
+    if (!isNullOrEmpty)
+      types.present.insert(kind);
   }
   return types;
 }
 
 QString constraintSource(const ConstraintStore *store, const ConstraintGeometryTypes &geometry, const QString &subset)
 {
-  const QSet<Qgis::GeometryType> &types = geometry.all;
+  using paleo::qgis::ConstraintGeomKind;
+  const QSet<ConstraintGeomKind> &types = geometry.all;
   QString source = QStringLiteral("%1|layername=constraints").arg(store->gpkgPath());
   // OGR 从全表首要素推断类型；单一几何层位显式定型，空约束层默认是线。
-  if (types.isEmpty() || types == QSet<Qgis::GeometryType>{Qgis::GeometryType::Line})
+  if (types.isEmpty() || types == QSet<ConstraintGeomKind>{ConstraintGeomKind::Line})
     source += QStringLiteral("|geometrytype=LineString");
-  else if (types == QSet<Qgis::GeometryType>{Qgis::GeometryType::Point})
+  else if (types == QSet<ConstraintGeomKind>{ConstraintGeomKind::Point})
     source += QStringLiteral("|geometrytype=Point");
-  else if (types == QSet<Qgis::GeometryType>{Qgis::GeometryType::Polygon})
+  else if (types == QSet<ConstraintGeomKind>{ConstraintGeomKind::Polygon})
     source += QStringLiteral("|geometrytype=Polygon");
   return source + subset;
 }
 
 // 混合几何层位的主层不按类型过滤，以覆盖全部行；伴随矢量视图补齐
 // 主层渲染类型之外的点/线/面。单一几何层位则使用明确的类型，避免空表推断。
-QString constraintGeometryViewSuffix( Qgis::GeometryType type )
+QString constraintGeometryViewSuffix( paleo::qgis::ConstraintGeomKind type )
 {
+  using paleo::qgis::ConstraintGeomKind;
   switch ( type )
   {
-    case Qgis::GeometryType::Point:
+    case ConstraintGeomKind::Point:
       return QStringLiteral( "point" );
-    case Qgis::GeometryType::Line:
+    case ConstraintGeomKind::Line:
       return QStringLiteral( "line" );
-    case Qgis::GeometryType::Polygon:
+    case ConstraintGeomKind::Polygon:
       return QStringLiteral( "polygon" );
     default:
       return {};
@@ -376,41 +369,41 @@ QString constraintGeometryViewSuffix( Qgis::GeometryType type )
 void syncConstraintGeometryViews( QgisLayerService *layers, ConstraintStore *store, const QString &horizon,
                                   ConstraintGeometryTypes &geometry )
 {
+  using paleo::qgis::ConstraintGeomKind;
   if ( !layers || !store || horizon.isEmpty() )
     return;
   const QString base = QStringLiteral( "%1|layername=constraints" ).arg( store->gpkgPath() );
   const QString subset = paleo::workflow_detail::constraintHorizonSubsetSuffix( horizon );
   if ( subset.isEmpty() )
   {
-    // 层位名含 '|' 等无法安全进入 OGR URI 的字符：主约束层本就无法声明，
-    // 伴随视图同步无从谈起——如实告警，绝不退化成无过滤全表层。
     qWarning() << "[ConstraintWorkflow] horizon not representable in subset URI, skip view sync:" << horizon;
     return;
   }
-  const QSet<Qgis::GeometryType> &present = geometry.present;
-  Qgis::GeometryType mainType = Qgis::GeometryType::Unknown;
+  const QSet<ConstraintGeomKind> &present = geometry.present;
+  ConstraintGeomKind mainType = ConstraintGeomKind::Unknown;
   if ( !present.isEmpty() )
   {
     const QString source = constraintSource( store, geometry, subset );
     if ( !geometry.probed || geometry.probedSource != source )
     {
-      const QgsVectorLayer probe( source, QStringLiteral( "probe" ), QStringLiteral( "ogr" ) );
       geometry.probed = true;
       geometry.probedSource = source;
-      geometry.probedMainType = probe.isValid() ? probe.geometryType() : Qgis::GeometryType::Unknown;
+      geometry.probedMainType = paleo::qgis::probeVectorGeometryType( source );
     }
     mainType = geometry.probedMainType;
   }
-  if (auto *live = qobject_cast<QgsVectorLayer *>(layers->layer(QStringLiteral("constraints.%1").arg(horizon))))
-    mainType = live->geometryType();
+  const ConstraintGeomKind liveType =
+      paleo::qgis::liveVectorGeometryType( layers, QStringLiteral( "constraints.%1" ).arg( horizon ) );
+  if ( liveType != ConstraintGeomKind::Unknown )
+    mainType = liveType;
   static const struct
   {
-    Qgis::GeometryType type;
+    ConstraintGeomKind type;
     const char *ogrName;
     const char *title;
-  } kViews[] = { { Qgis::GeometryType::Point, "Point", "约束（点）" },
-                 { Qgis::GeometryType::Line, "LineString", "约束（线）" },
-                 { Qgis::GeometryType::Polygon, "Polygon", "约束（面）" } };
+  } kViews[] = { { ConstraintGeomKind::Point, "Point", "约束（点）" },
+                 { ConstraintGeomKind::Line, "LineString", "约束（线）" },
+                 { ConstraintGeomKind::Polygon, "Polygon", "约束（面）" } };
   for ( const auto &view : kViews )
   {
     const QString layerId =
@@ -487,8 +480,8 @@ void ConstraintWorkflow::invalidateConstraintGeometryCacheForLayer( const QStrin
     return;
   for ( auto it = m_geometryTypes->byHorizon.begin(); it != m_geometryTypes->byHorizon.end(); )
   {
-    const QgsMapLayer *layer = layers->layer( QStringLiteral( "constraints.%1" ).arg( it.key() ) );
-    if ( qgisLayerId.isEmpty() || !layer || layer->id() == qgisLayerId )
+    const QString liveId = paleo::qgis::liveLayerQgisId( layers, QStringLiteral( "constraints.%1" ).arg( it.key() ) );
+    if ( qgisLayerId.isEmpty() || liveId.isEmpty() || liveId == qgisLayerId )
       it = m_geometryTypes->byHorizon.erase( it );
     else
       ++it;
@@ -558,8 +551,9 @@ bool ConstraintWorkflow::ensureConstraintSession( const QString &horizon, QStrin
   }
   const QString layerId = QStringLiteral( "constraints.%1" ).arg( horizon );
   const auto liveSession = [&]() {
-    auto *layer = qobject_cast<QgsVectorLayer *>( layers->layer( layerId ) );
-    return layer && layer->isEditable() && layer->property( "paleoConstraintEditSession" ).toBool();
+    bool editable = false, hasSession = false;
+    paleo::qgis::constraintLayerEditState( layers, layerId, nullptr, &editable, &hasSession );
+    return editable && hasSession;
   };
   if ( liveSession() )
     return true;
@@ -593,8 +587,7 @@ bool ConstraintWorkflow::ensureConstraintSession( const QString &horizon, QStrin
   }
   else if ( QgisEditingService *editing = m_editingService.data() )
   {
-    auto *layer = qobject_cast<QgsVectorLayer *>( layers->instantiate( layerId, &startError ) );
-    started = layer && editing->beginEdit( layer, &startError );
+    started = paleo::qgis::beginConstraintLayerEdit( editing, layers, layerId, &startError );
   }
   else
   {
@@ -629,8 +622,8 @@ ConstraintWorkflow::DrawResult ConstraintWorkflow::drawConstraintResult(
     return DrawResult::Failed;
   }
   const QString layerId = QStringLiteral("constraints.%1").arg(horizon);
-  auto *sessionLayer = m_layers ? qobject_cast<QgsVectorLayer *>(m_layers->layer(layerId)) : nullptr;
-  const bool inSession = sessionLayer && sessionLayer->isEditable();
+  bool inSession = false;
+  paleo::qgis::constraintLayerEditState(m_layers.data(), layerId, nullptr, &inSession, nullptr);
   QString id;
   if (!addConstraint(horizon, wkt, type, faciesCode, message, &id, lineParams))
     return DrawResult::Failed;
@@ -655,65 +648,34 @@ ConstraintWorkflow::DrawResult ConstraintWorkflow::drawConstraintResult(
   }
   if (constraintStore() && m_layers) {
     QString layerError;
-    auto *layer = qobject_cast<QgsVectorLayer *>(m_layers->instantiate(layerId, &layerError));
-    if (!layer) {
+    if (!paleo::qgis::applyConstraintLayerStyleAndRepaint(m_layers.data(), layerId, &layerError)) {
       paleo::workflow_detail::setError(message, tr("约束已保存，但矢量图层加载失败：%1").arg(layerError));
       return DrawResult::SavedLayerFailed;
     }
-    QgisStyleService::applyConstraintLayerStyle(layer);
-    layer->triggerRepaint();
   }
   return partial ? DrawResult::SavedLayerFailed : DrawResult::Saved;
 }
 
 bool ConstraintWorkflow::saveConstraintEdits(const QString &horizon, QString *error)
 {
-  auto *layer = m_layers ? qobject_cast<QgsVectorLayer *>(m_layers->layer(QStringLiteral("constraints.%1").arg(horizon))) : nullptr;
-  if (!layer || !layer->isEditable())
-    return true;
-  if (!m_editingService || !layer->property("paleoConstraintEditSession").toBool()) {
-    paleo::workflow_detail::setError(error, tr("约束图层未接入工程编辑服务，无法保存当前修改"));
-    return false;
-  }
-  return m_editingService->commitEdit(layer, error);
+  return paleo::qgis::commitConstraintLayerEdit(
+      m_editingService.data(), m_layers.data(), QStringLiteral("constraints.%1").arg(horizon), error);
 }
 
-bool ConstraintWorkflow::addConstraintThroughSession(QgsVectorLayer *layer, ConstraintStore *store,
+bool ConstraintWorkflow::addConstraintThroughSession(const QString &layerId, ConstraintStore *store,
                                                      const QString &horizon, const QString &id, const QString &wkt,
                                                      const QString &storedType, int faciesCode,
                                                      const QString &paramsJson, bool extended, QString *error)
 {
-  QgsFeature feature(layer->fields());
-  const auto set = [&](const QString &name, const QVariant &value) {
-    const int index = layer->fields().indexFromName(name);
-    if (index >= 0)
-      feature.setAttribute(index, value);
-    return index >= 0;
-  };
-  if (!set(QStringLiteral("id"), id) || !set(QStringLiteral("horizon"), horizon) ||
-      !set(QStringLiteral("type"), storedType) ||
-      (extended && (!set(QStringLiteral("params_json"), paramsJson) || !set(QStringLiteral("schema_version"), 1))))
-  {
-    paleo::workflow_detail::setError(error, tr("约束编辑缓冲区缺少身份或语义字段"));
+  if (!paleo::qgis::addConstraintFeatureInSession(
+          m_layers.data(), layerId, horizon, id, wkt, storedType, faciesCode, paramsJson, extended, error))
     return false;
-  }
-  set(QStringLiteral("facies_code"), faciesCode);
-  set(QStringLiteral("weight"), 1.0); // 与 ConstraintStore::append 默认权重一致
-  feature.setGeometry(QgsGeometry::fromWkt(wkt));
-  layer->beginEditCommand(tr("绘制约束"));
-  if (!layer->addFeature(feature))
-  {
-    layer->destroyEditCommand();
-    paleo::workflow_detail::setError(error, tr("约束写入编辑缓冲区失败"));
-    return false;
-  }
-  layer->endEditCommand();
   // 会话在命令结束时同步写 store；被拒时它已撤回该命令，这里如实报错。
   for (const QVariantMap &row : store->load(horizon))
     if (row.value(QStringLiteral("id")).toString() == id &&
         row.value(QStringLiteral("type")).toString() == storedType &&
         (!extended || row.value(QStringLiteral("params_json")).toString() == paramsJson) &&
-        QgsGeometry::fromWkt(row.value(QStringLiteral("wkt")).toString()).equals(QgsGeometry::fromWkt(wkt)))
+        paleo::qgis::wktsEqual(row.value(QStringLiteral("wkt")).toString(), wkt))
       return true;
   paleo::workflow_detail::setError(error, tr("约束未写入 store（编辑会话已撤回该次绘制）"));
   return false;
@@ -745,8 +707,7 @@ bool ConstraintWorkflow::addConstraintInternal( const QString &horizon, const QS
   }
   // 拓扑提交门（QGIS_NATIVE_ADOPTION）：约束几何进 IDW 掩膜前经原生验证
   // ——自相交多边形会让掩膜语义失真，如实拒收不静默修形。
-  if ( const QString geomErr = QgisEditingService::geometryCommitError(
-           QgsGeometry::fromWkt( wkt ), tr( "constraint geometry" ) );
+  if ( const QString geomErr = paleo::qgis::validateConstraintGeometry( wkt, tr( "constraint geometry" ) );
        !geomErr.isEmpty() )
   {
     paleo::workflow_detail::setError( error, geomErr );
@@ -764,11 +725,11 @@ bool ConstraintWorkflow::addConstraintInternal( const QString &horizon, const QS
     }
   }
 
-  auto *editing = qobject_cast<QgsVectorLayer *>(layers->layer(QStringLiteral("constraints.%1").arg(horizon)));
-  if (editing && !editing->isEditable())
-    editing = nullptr;
+  const QString layerId = QStringLiteral("constraints.%1").arg(horizon);
+  bool editing = false, hasSession = false;
+  paleo::qgis::constraintLayerEditState(layers, layerId, nullptr, &editing, &hasSession);
   // 无 store 同步会话的编辑缓冲区不能接收新约束（写 store 会被会话回滚覆盖）。
-  if (editing && (!constraintStore() || !editing->property("paleoConstraintEditSession").toBool()))
+  if (editing && (!constraintStore() || !hasSession))
   {
     paleo::workflow_detail::setError(error, tr("先保存或取消约束编辑，再绘制新约束"));
     return false;
@@ -811,7 +772,7 @@ bool ConstraintWorkflow::addConstraintInternal( const QString &horizon, const QS
     {
       // P2：编辑会话内绘制 → 原生 edit command，进入撤销栈；会话在命令结束时
       // 原子写 store（失败则同步撤回该命令）。撤销/重做/取消会话均可回到绘制前。
-      if ( !addConstraintThroughSession( editing, cs, horizon, c.id, wkt, persist ? storedType : type, faciesCode,
+      if ( !addConstraintThroughSession( layerId, cs, horizon, c.id, wkt, persist ? storedType : type, faciesCode,
                                          persist ? paramsJson : QString(), persist, error ) )
         return false;
       // 会话命令结束同步推进 store revision：记为已知，避免下一笔绘制重扫。
@@ -971,7 +932,9 @@ bool ConstraintWorkflow::updateConstraintLines(const QStringList &ids, const QVa
       return false;
     }
     horizon = h;
-    if (QgsGeometry::fromWkt(row.value(QStringLiteral("wkt")).toString()).type() != Qgis::GeometryType::Line)
+    paleo::qgis::ConstraintGeomKind geomKind = paleo::qgis::ConstraintGeomKind::Unknown;
+    paleo::qgis::inspectConstraintWkt(row.value(QStringLiteral("wkt")).toString(), &geomKind, nullptr);
+    if (geomKind != paleo::qgis::ConstraintGeomKind::Line)
     {
       paleo::workflow_detail::setError(error, tr("约束语义改型仅适用于线要素"));
       return false;
@@ -990,23 +953,18 @@ bool ConstraintWorkflow::updateConstraintLines(const QStringList &ids, const QVa
         params.insert(it.key(), it.value());
     if (patch.contains(QStringLiteral("geometryAzimuth")))
     {
-      QgsGeometry geometry = QgsGeometry::fromWkt(row.value(QStringLiteral("wkt")).toString());
-      const auto line = geometry.asPolyline();
       const double angle = patch.value(QStringLiteral("geometryAzimuth")).toDouble();
-      if (line.size() < 2 || !std::isfinite(angle) || angle < 0 || angle > 360)
+      bool closed = false;
+      QString rotatedWkt;
+      if (!paleo::qgis::rotateLineWktAzimuth(
+              row.value(QStringLiteral("wkt")).toString(), angle, &closed, &rotatedWkt))
       {
-        paleo::workflow_detail::setError(error, tr("方向角仅适用于非空约束折线，范围为 0–360 度"));
+        paleo::workflow_detail::setError(
+            error, closed ? tr("闭合约束线没有唯一方向角")
+                          : tr("方向角仅适用于非空约束折线，范围为 0–360 度"));
         return false;
       }
-      const auto &a = line.first(), &b = line.last();
-      if (a == b)
-      {
-        paleo::workflow_detail::setError(error, tr("闭合约束线没有唯一方向角"));
-        return false;
-      }
-      const double current = std::atan2(b.x()-a.x(), b.y()-a.y()) * 180.0 / std::acos(-1.0);
-      geometry.rotate(angle - current, geometry.centroid().asPoint());
-      row.insert(QStringLiteral("wkt"), geometry.asWkt(17));
+      row.insert(QStringLiteral("wkt"), rotatedWkt);
     }
     const QString text = lineParamsJson(row.value(QStringLiteral("type")).toString(), params, error);
     if (text.isEmpty())
@@ -1026,35 +984,19 @@ bool ConstraintWorkflow::updateConstraintLines(const QStringList &ids, const QVa
   // 未绑定任何会话来源的裸用路径（测试壳/批处理）维持事务化直写。
   if (canStartConstraintSession() && !ensureConstraintSession(horizon, error))
     return false;
-  auto *layer = m_layers ? qobject_cast<QgsVectorLayer *>(m_layers->layer(QStringLiteral("constraints.%1").arg(horizon))) : nullptr;
-  if (layer && layer->isEditable())
+  const QString layerId = QStringLiteral("constraints.%1").arg(horizon);
+  bool loaded = false, editable = false, hasSession = false;
+  paleo::qgis::constraintLayerEditState(m_layers.data(), layerId, &loaded, &editable, &hasSession);
+  if (editable)
   {
-    if (!cs || !layer->property("paleoConstraintEditSession").toBool())
+    if (!cs || !hasSession)
     {
       paleo::workflow_detail::setError(error, tr("约束编辑尚未接入 store 同步会话"));
       return false;
     }
-    layer->beginEditCommand(tr("批量修改约束参数"));
-    for (const QVariantMap &row : updates)
-    {
-      const qlonglong fid = row.value(QStringLiteral("fid")).toLongLong();
-      QgsGeometry geometry = QgsGeometry::fromWkt(row.value(QStringLiteral("wkt")).toString());
-      if (patch.contains(QStringLiteral("geometryAzimuth")) &&
-          !layer->changeGeometry(fid, geometry))
-      {
-        layer->destroyEditCommand();
-        paleo::workflow_detail::setError(error, tr("修改约束方向角失败"));
-        return false;
-      }
-      for (const QString &key : {QStringLiteral("type"), QStringLiteral("params_json"), QStringLiteral("schema_version")})
-        if (!layer->changeAttributeValue(fid, layer->fields().indexFromName(key), row.value(key)))
-        {
-          layer->destroyEditCommand();
-          paleo::workflow_detail::setError(error, tr("修改约束编辑缓冲区失败"));
-          return false;
-        }
-    }
-    layer->endEditCommand();
+    if (!paleo::qgis::updateConstraintFeaturesInSession(
+            m_layers.data(), layerId, updates, patch.contains(QStringLiteral("geometryAzimuth")), error))
+      return false;
     // A rejected store transaction reverts the native command synchronously.
     const auto persisted = cs->load(horizon);
     QSet<QString> verified;
@@ -1066,8 +1008,8 @@ bool ConstraintWorkflow::updateConstraintLines(const QStringList &ids, const QVa
       const auto expected = updates.value(id);
       if (row.value(QStringLiteral("params_json")) != expected.value(QStringLiteral("params_json")) ||
           row.value(QStringLiteral("type")) != expected.value(QStringLiteral("type")) ||
-          !QgsGeometry::fromWkt(row.value(QStringLiteral("wkt")).toString()).equals(
-              QgsGeometry::fromWkt(expected.value(QStringLiteral("wkt")).toString())))
+          !paleo::qgis::wktsEqual(row.value(QStringLiteral("wkt")).toString(),
+                                  expected.value(QStringLiteral("wkt")).toString()))
       {
         paleo::workflow_detail::setError(error, tr("约束参数未写入 store"));
         return false;
@@ -1088,11 +1030,8 @@ bool ConstraintWorkflow::updateConstraintLines(const QStringList &ids, const QVa
         horizonRows.append(row);
     if (!cs->replaceHorizon(horizon, horizonRows, error))
       return false;
-    if (layer)
-    {
-      layer->reload();
-      layer->triggerRepaint();
-    }
+    if (loaded)
+      paleo::qgis::reloadAndRepaintVectorLayer(m_layers.data(), layerId);
   }
   else
     m_inMemoryConstraints = rows;
@@ -1159,30 +1098,25 @@ bool ConstraintWorkflow::removeConstraintInternal( const QString &constraintId, 
     if ( canStartConstraintSession() && !ensureConstraintSession( rowHorizon, error ) )
       return false;
   }
-  auto *layer = m_layers ? qobject_cast<QgsVectorLayer *>( m_layers->layer(
-      QStringLiteral( "constraints.%1" ).arg( rowHorizon ) ) ) : nullptr;
-  if ( layer && layer->isEditable() )
+  const QString layerId = QStringLiteral( "constraints.%1" ).arg( rowHorizon );
+  bool editable = false, hasSession = false;
+  paleo::qgis::constraintLayerEditState( m_layers.data(), layerId, nullptr, &editable, &hasSession );
+  if ( editable )
   {
-    if ( !cs || !layer->property( "paleoConstraintEditSession" ).toBool() )
+    if ( !cs || !hasSession )
     {
       paleo::workflow_detail::setError( error, tr( "约束编辑尚未接入 store 同步会话" ) );
       return false;
     }
     if ( origin == ModifyOrigin::ClosureReplay )
     {
-      // W2：活会话内的删除有自己的原生撤销——闭包重放不得叠加第二份历史。
       paleo::workflow_detail::setError(
           error, tr( "该层位正在原生编辑会话中，请先保存或取消后再重放撤销/重做" ) );
       return false;
     }
-    layer->beginEditCommand( tr( "删除约束" ) );
-    if ( !layer->deleteFeature( target.value( QStringLiteral( "fid" ) ).toLongLong() ) )
-    {
-      layer->destroyEditCommand();
-      paleo::workflow_detail::setError( error, tr( "删除约束失败" ) );
+    if ( !paleo::qgis::deleteConstraintFeatureInSession(
+             m_layers.data(), layerId, target.value( QStringLiteral( "fid" ) ).toLongLong(), error ) )
       return false;
-    }
-    layer->endEditCommand();
     // 会话命令结束同步写 store：按层位读回一份，既做删除验证也是视图
     // 同步的输入（不再全库重读）。
     const QVector<QVariantMap> remaining = cs->load( rowHorizon );
@@ -1327,10 +1261,12 @@ void ConstraintWorkflow::seedConstraintGeometry( ConstraintStore *store, const Q
   auto it = m_geometryTypes->byHorizon.find( horizon );
   if ( it == m_geometryTypes->byHorizon.end() || it->storeKey != key )
     return;
-  const QgsGeometry geometry = QgsGeometry::fromWkt( wkt );
-  it->all.insert( geometry.type() );
-  if ( !geometry.isNull() && !geometry.isEmpty() )
-    it->present.insert( geometry.type() );
+  paleo::qgis::ConstraintGeomKind geomKind = paleo::qgis::ConstraintGeomKind::Unknown;
+  bool isNullOrEmpty = true;
+  paleo::qgis::inspectConstraintWkt( wkt, &geomKind, &isNullOrEmpty );
+  it->all.insert( geomKind );
+  if ( !isNullOrEmpty )
+    it->present.insert( geomKind );
   it->revision = ConstraintStore::revision( store->gpkgPath() );
 }
 
@@ -1374,9 +1310,10 @@ bool ConstraintWorkflow::importConstraintBatch( const QString &horizon,
     paleo::workflow_detail::setError( error, subsetError );
     return false;
   }
-  auto *editing = qobject_cast<QgsVectorLayer *>(
-      layers->layer( QStringLiteral( "constraints.%1" ).arg( horizon ) ) );
-  if ( editing && editing->isEditable() )
+  bool editing = false;
+  paleo::qgis::constraintLayerEditState(
+      layers, QStringLiteral( "constraints.%1" ).arg( horizon ), nullptr, &editing, nullptr );
+  if ( editing )
   {
     paleo::workflow_detail::setError( error, tr( "该层位正在约束编辑会话中，请先保存或取消再导入" ) );
     return false;
@@ -1390,8 +1327,8 @@ bool ConstraintWorkflow::importConstraintBatch( const QString &horizon,
       paleo::workflow_detail::setError( error, tr( "constraint geometry WKT is empty" ) );
       return false;
     }
-    if ( const QString geomErr = QgisEditingService::geometryCommitError(
-             QgsGeometry::fromWkt( record.wkt ), tr( "constraint geometry" ) );
+    if ( const QString geomErr = paleo::qgis::validateConstraintGeometry(
+             record.wkt, tr( "constraint geometry" ) );
          !geomErr.isEmpty() )
     {
       paleo::workflow_detail::setError( error, geomErr );
@@ -1501,16 +1438,8 @@ QRectF ConstraintWorkflow::lastFactorComputeDomain( const QString &horizon ) con
   const QString pointsLayerId = m_preparedWellFactors.value( "points_layer_id" ).toString();
   if ( !layers || pointsLayerId.isEmpty() )
     return QRectF();
-  auto *layer = qobject_cast<QgsVectorLayer *>( layers->layer( pointsLayerId ) );
-  if ( !layer || !layer->isValid() )
-    return QRectF();
-  const QgsRectangle extent = layer->extent();
-  if ( extent.isEmpty() || !std::isfinite( extent.width() ) || !std::isfinite( extent.height() ) )
-    return QRectF();
-  const double xPad = extent.width() > 0.0 ? extent.width() * 0.1 : 1.0;
-  const double yPad = extent.height() > 0.0 ? extent.height() * 0.1 : 1.0;
-  return QRectF( extent.xMinimum() - xPad, extent.yMinimum() - yPad,
-                 extent.width() + 2 * xPad, extent.height() + 2 * yPad );
+  QRectF padded;
+  return paleo::qgis::paddedVectorLayerExtent( layers, pointsLayerId, &padded ) ? padded : QRectF();
 }
 
 QVector<QVariantMap> ConstraintWorkflow::loadConstraints( const QString &horizon )
@@ -1562,8 +1491,10 @@ QVector<QVariantMap> ConstraintWorkflow::loadConstraints( const QString &horizon
   {
     if ( !horizon.isEmpty() )
     {
-      if (auto *active = layers->layer(QStringLiteral("constraints.%1").arg(horizon));
-          active && active->property("paleoConstraintEditSession").toBool())
+      bool hasSession = false;
+      paleo::qgis::constraintLayerEditState(
+          layers, QStringLiteral( "constraints.%1" ).arg( horizon ), nullptr, nullptr, &hasSession );
+      if ( hasSession )
         return loaded; // the temporary provider belongs to the live session
       LayerDeclaration decl;
       decl.layerId = QStringLiteral( "constraints.%1" ).arg( horizon );
@@ -1590,8 +1521,10 @@ QVector<QVariantMap> ConstraintWorkflow::loadConstraints( const QString &horizon
       }
       for ( const QString &h : horizons )
       {
-        if (auto *active = layers->layer(QStringLiteral("constraints.%1").arg(h));
-            active && active->property("paleoConstraintEditSession").toBool())
+        bool hasSession = false;
+        paleo::qgis::constraintLayerEditState(
+            layers, QStringLiteral( "constraints.%1" ).arg( h ), nullptr, nullptr, &hasSession );
+        if ( hasSession )
           continue;
         LayerDeclaration decl;
         decl.layerId = QStringLiteral( "constraints.%1" ).arg( h );
@@ -1657,19 +1590,10 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
   const QString analysisKey = identity.analysisLayerKey;
   const QString constraintKey = identity.constraintHorizon;
 
-  // INPUT is a QgsProcessingParameterFeatureSource: it accepts a QgsMapLayer*
-  // variant, so resolve the declared points layer through the layer service.
-  QgsMapLayer *points = layers->instantiate( pointsLayerId, error );
-  if ( !points )
+  bool overBudget = false;
+  if ( !paleo::qgis::checkLayerGridBudget( layers, pointsLayerId, cellSize, &overBudget, error ) )
     return false;
-  // #1012：与 generateFactor / 算法内 barrierMask 同一 400 万预算，超限先失败。
-  try
-  {
-    PaleoAlgoGuards::gridDimsForExtent(
-        PaleoAlgoGuards::paddedGridExtent( points->extent(), cellSize ), cellSize,
-        PaleoAlgoGuards::kConstraintIdwMaxCells );
-  }
-  catch ( const QgsProcessingException & )
+  if ( overBudget )
   {
     paleo::workflow_detail::setError(
         error, tr( "单因素网格超过 400 万像元，请增大像元大小或缩小输入范围" ) );
@@ -1693,7 +1617,6 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
     paleo::workflow_detail::setError( error, regErr );
     return false;
   }
-  QStringList parentPaths{ points->source().section( QLatin1Char( '|' ), 0, 0 ) };
 
   QString paramCode;
   const QVariantMap effective = paleo::capability::effectiveScalarParams(
@@ -1705,7 +1628,10 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
     return false;
   }
   QVariantMap params = effective;
-  params.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( points ) );
+  QString pointsPath;
+  if ( !paleo::qgis::insertLayerParam( layers, pointsLayerId, QStringLiteral( "INPUT" ), &params, &pointsPath, error ) )
+    return false;
+  QStringList parentPaths{ pointsPath };
   params.insert( QStringLiteral( "FIELD" ), field );
   params.insert( QStringLiteral( "CELL_SIZE" ), cellSize );
   params.insert( QStringLiteral( "OUTPUT" ), st.absolutePath );
@@ -1725,16 +1651,16 @@ bool ConstraintWorkflow::runConstraintIDW( const QString &horizon, const QString
   if ( hasConstraints )
   {
     QString constraintErr;
-    QgsMapLayer *constraints = layers->instantiate( constraintLayerId, &constraintErr );
-    if ( !constraints )
+    QString constraintPath;
+    if ( !paleo::qgis::insertLayerParam(
+             layers, constraintLayerId, QStringLiteral( "CONSTRAINTS" ), &params, &constraintPath, &constraintErr ) )
     {
       paleo::workflow_detail::setError( error, constraintErr.isEmpty()
                            ? tr( "无法加载约束图层 %1" ).arg( constraintLayerId )
                            : constraintErr );
       return false;
     }
-    params.insert( QStringLiteral( "CONSTRAINTS" ), QVariant::fromValue( constraints ) );
-    parentPaths.append( constraints->source().section( QLatin1Char( '|' ), 0, 0 ) );
+    parentPaths.append( constraintPath );
   }
 
   return runFactorAlgorithm(

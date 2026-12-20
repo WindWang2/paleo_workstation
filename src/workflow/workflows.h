@@ -380,7 +380,7 @@ class PALEO_DOMAIN_MAPPING_WF_EXPORT ConstraintWorkflow : public QObject
     // P5 W4：新增行的几何类型直接并入同库缓存条目（revision 记为已知），
     // 单条绘制不再全量重读重解析；换库/首条不动缓存（lookup 按需定型）。
     void seedConstraintGeometry(ConstraintStore *store, const QString &horizon, const QString &wkt);
-    bool addConstraintThroughSession(QgsVectorLayer *layer, ConstraintStore *store, const QString &horizon,
+    bool addConstraintThroughSession(const QString &layerId, ConstraintStore *store, const QString &horizon,
                                      const QString &id, const QString &wkt, const QString &storedType,
                                      int faciesCode, const QString &paramsJson, bool extended, QString *error);
     bool extractWellFactorsImpl(const QString &horizon, const QString &factorId,

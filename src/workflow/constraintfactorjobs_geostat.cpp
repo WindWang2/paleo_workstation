@@ -18,12 +18,11 @@
 #include "../metadata/constraintstore.h"
 #include "../metadata/paleoprojectstore.h"
 #include "../qgis/factorcontour.h"
-#include "../qgis/geostatcovariatesampler.h" // P3：协变量跨 CRS 采样（井位/格点同实现）
 #include "../qgis/factorstylewriter.h"
+#include "../qgis/geostatjobops.h"
 #include "../qgis/qgiseditingservice.h" // 拓扑提交门（geometryCommitError）
 #include "../qgis/qgislayerservice.h"
 #include "../qgis/qgisprocessingservice.h"
-#include "../qgis/qgisstyleservice.h" // applyFaciesBoundaryStyle
 #include "../services/jobrunner_types.h"
 #include "../services/paleotaskservice.h"
 #include "../domain/singlefactordef.h"
@@ -63,18 +62,6 @@
 #include <cstring>
 #include <gdal.h>
 #include <ogr_spatialref.h>
-#include <qgscoordinatereferencesystem.h>
-#include <qgscoordinatetransform.h>
-#include <qgsfeature.h>
-#include <qgsfeatureiterator.h>
-#include <qgsfeaturerequest.h>
-#include <qgsfield.h>
-#include <qgsgeometry.h>
-#include <qgsmaplayer.h>
-#include <qgsrasterlayer.h>
-#include <qgsvectorfilewriter.h> // WS-C：参与井点 samples GPKG 写出
-#include <qgsvectorlayer.h>
-#include <qgsvectordataprovider.h>
 
 using namespace paleo::constraint_detail;
 
@@ -110,40 +97,6 @@ QString variogramTypeName( paleo::geostat::VariogramModelType type )
       return QStringLiteral( "gaussian" );
   }
   return QStringLiteral( "spherical" );
-}
-
-// NaN → nodata 的 float32 写出（mincurvature 同款 geoTransform/CRS 口径）。
-bool writeFloatRaster( const QString &path, const std::vector<double> &values, int cols, int rows,
-                       const double geoTransform[6], const QgsCoordinateReferenceSystem &crs,
-                       const QString &canonicalCrsWkt = QString() )
-{
-  // PW-040：nodata 哨兵取在数据值域之外——真实值恰为 -9999 时不被当作无值。
-  double minFinite = std::numeric_limits<double>::infinity();
-  for ( double v : values )
-    if ( std::isfinite( v ) )
-      minFinite = std::min( minFinite, v );
-  double sentinel = -9999.0;
-  if ( std::isfinite( minFinite ) && minFinite <= sentinel )
-    sentinel = std::floor( minFinite ) - 10000.0;
-  const float sentinelF = static_cast<float>( sentinel );
-  GDALDatasetH ds = PaleoRasterOut::createFloatRaster( path, cols, rows, geoTransform, crs, sentinel, canonicalCrsWkt );
-  if ( !ds )
-    return false;
-  std::vector<float> row( static_cast<std::size_t>( cols ) );
-  bool ok = true;
-  for ( int r = 0; r < rows && ok; ++r )
-  {
-    for ( int c = 0; c < cols; ++c )
-    {
-      const double value = values[static_cast<std::size_t>( r ) * cols + c];
-      row[static_cast<std::size_t>( c )] = std::isfinite( value ) ? static_cast<float>( value ) : sentinelF;
-    }
-    if ( GDALRasterIO( GDALGetRasterBand( ds, 1 ), GF_Write, 0, r, cols, 1,
-                       row.data(), cols, 1, GDT_Float32, 0, 0 ) != CE_None )
-      ok = false;
-  }
-  GDALClose( ds );
-  return ok;
 }
 
 QVariantMap variogramExtra( const paleo::geostat::VariogramModel &model, double fitR2, double fitRmse )
@@ -189,7 +142,7 @@ struct GeostatRunContext
   paleo::geostat::GridSpec grid;
   paleo::geostat::VariogramModel model;
   std::array<double, 6> geoTransform{};
-  QgsCoordinateReferenceSystem crs;
+  QString crsWkt;
   paleo::geostat::Control control;
   int maxPoints = 16;
   double searchRadius = 0.0;
@@ -213,126 +166,31 @@ struct GeostatQcParts
   QVariantMap sgsNode;
 };
 
-// 采样段：井点图层 → 有效样本 + 参与/跳过井清单 + 井层 CRS。
+// 采样段：井点图层 → 有效样本 + 参与/跳过井清单 + 井层 CRS WKT。
 bool sampleGeostatWells( ConstraintWorkflow::GeostatJob *job,
                          const std::function<bool()> &cancelled,
                          std::vector<paleo::geostat::Sample> &samples, QVariantList &supportingWells,
-                         QVariantList &skippedWells, QgsCoordinateReferenceSystem &crs )
+                         QVariantList &skippedWells, QString &crsWkt )
 {
-  auto wells = std::make_unique<QgsVectorLayer>( job->wellUri, QStringLiteral( "wells" ), QStringLiteral( "ogr" ) );
-  if ( !wells || !wells->isValid() )
-  {
-    job->error = ConstraintWorkflow::tr( "井点图层无法读取" );
-    return false;
-  }
-  // P2（pr457-closure）：地统计距离/变差函数/网格间距全按米制口径——经纬度
-  // 坐标下把角度当米会得出错误的空间结构与估值。与 local_direction /
-  // structural 引擎同口径明确拒绝（提示先投影），不静默执行。
-  // #822：缺 CRS 回落与图层服务同口径（EPSG:32650 或 georeference 声明）；
-  // 回落后仍须通过下方「非地理坐标」检查。
-  if ( !wells->crs().isValid() && !job->wellCrsFallbackWkt.isEmpty() )
-    wells->setCrs( QgsCoordinateReferenceSystem::fromWkt( job->wellCrsFallbackWkt ) );
-  if ( !wells->crs().isValid() )
-  {
-    job->error = ConstraintWorkflow::tr( "井点图层没有可识别的坐标系：距离/变差函数的单位无法核实，"
-                                         "请先为井点层声明 CRS（本地工程网格或投影坐标系）" );
-    return false;
-  }
-  if ( wells->crs().isGeographic() )
-  {
-    job->error = ConstraintWorkflow::tr( "井点图层坐标系为地理坐标（%1，单位是度）：地质统计需要米制投影坐标，"
-                                         "请先把井位投影（例如本地工程网格或投影坐标系）" )
-                     .arg( wells->crs().userFriendlyIdentifier() );
-    return false;
-  }
-  const int fieldIndex = wells->fields().lookupField( job->field );
-  if ( fieldIndex < 0 )
-  {
-    job->error = ConstraintWorkflow::tr( "井点图层没有字段 %1" ).arg( job->field );
-    return false;
-  }
-  QgsAttributeList fields{fieldIndex};
-  for (const auto &name : {"well_id", "id", "well_name", "name", "paleo_feature_uid"})
-    if (const int index = wells->fields().indexOf(name); index >= 0 && !fields.contains(index)) fields << index;
-  QgsFeature feature;
-  auto it = wells->getFeatures(QgsFeatureRequest().setSubsetOfAttributes(fields));
-  const auto attribute = [&](const char *preferred, const char *fallback) {
-    const int first = wells->fields().indexOf(preferred), second = wells->fields().indexOf(fallback);
-    return first >= 0 ? feature.attribute(first) : second >= 0 ? feature.attribute(second) : QVariant();
-  };
-  while (it.nextFeature(feature)) {
-    if (cancelled && cancelled()) { job->error = ConstraintWorkflow::tr("已取消"); return false; }
-    QVariantMap observation{{"well_id", attribute("well_id", "id")},
-        {"name", attribute("well_name", "name")}, {"horizon", job->horizon},
-        {"source_record_id", QString::number(feature.id())}, {"source_uri", job->wellUri},
-        {"source_record_scope", "provider_fid_with_source_version"},
-        {"source_version_ids", job->params.value("well_input_version_ids")}};
-    if (wells->fields().indexOf("paleo_feature_uid") >= 0)
-      observation.insert("source_feature_uid", feature.attribute("paleo_feature_uid"));
-    QString reason;
-    const auto geometry = feature.geometry(); QgsPointXY point;
-    if (geometry.isNull() || geometry.isEmpty()) reason = ConstraintWorkflow::tr("缺少有效井点坐标");
-    else {
-      point = geometry.isMultipart() ? geometry.asMultiPoint().value(0) : geometry.asPoint();
-      if (!std::isfinite(point.x()) || !std::isfinite(point.y())) reason = ConstraintWorkflow::tr("井点坐标不是有限数值");
-    }
-    const auto value = feature.attribute(fieldIndex); bool numeric = false;
-    const double z = value.toDouble(&numeric);
-    if (value.isNull() || !numeric || !std::isfinite(z))
-      reason += (reason.isEmpty() ? QString() : QStringLiteral("; ")) + ConstraintWorkflow::tr("字段 %1 缺失或不是有限数值").arg(job->field);
-    observation.insert("participating", reason.isEmpty());
-    if (!reason.isEmpty()) {
-      observation.insert("reason", reason); skippedWells << observation; continue;
-    }
-    observation.insert("value", z); observation.insert("x", point.x()); observation.insert("y", point.y());
-    supportingWells << observation;
-    samples.push_back(paleo::geostat::Sample{point.x(), point.y(), z});
-  }
-  crs = wells->crs();
-  if ( samples.empty() )
-  {
-    job->error = ConstraintWorkflow::tr( "井点图层没有可用样本（字段 %1）" ).arg( job->field );
-    return false;
-  }
-  return true;
+  return paleo::qgis::sampleGeostatWellsFromUri(
+      job->wellUri, job->wellCrsFallbackWkt, job->field, job->horizon,
+      job->params.value( QStringLiteral( "well_input_version_ids" ) ),
+      cancelled, &samples, &supportingWells, &skippedWells, &crsWkt, &job->error );
 }
 
 // 降级段：样本不足阈值 → 约束 IDW，method_actual 如实标注（成功即任务完成，
 // 编排层直接返回 true）。
 bool runDegradedGeostatIdw( QgisProcessingService *proc, ConstraintWorkflow::GeostatJob *job,
                             const std::vector<paleo::geostat::Sample> &samples,
-                            const QgsCoordinateReferenceSystem &crs, const QVariantList &supportingWells,
+                            const QString &crsWkt, const QVariantList &supportingWells,
                             const QVariantList &skippedWells, const QVariantMap &qcParameters,
                             const std::function<bool()> &cancelled,
                             const std::function<void( double )> &progress )
 {
-  // Pass exactly the admitted observations to fallback too; typed NULL can
-  // otherwise become numeric zero again inside a legacy algorithm.
-  QgsVectorLayer admitted("Point", "admitted_geostat_samples", "memory");
-  admitted.setCrs(crs);
-  admitted.dataProvider()->addAttributes({QgsField(job->field, QMetaType::Type::Double)});
-  admitted.updateFields();
-  QgsFeatureList accepted;
-  for (const auto &sample : samples) {
-    QgsFeature point(admitted.fields()); point.setGeometry(QgsGeometry::fromPointXY(QgsPointXY(sample.x, sample.y)));
-    point.setAttribute(0, sample.value); accepted << point;
-  }
-  admitted.dataProvider()->addFeatures(accepted); admitted.updateExtents();
-  QVariantMap runParams;
-  runParams.insert( QStringLiteral( "INPUT" ), QVariant::fromValue( static_cast<QgsMapLayer *>( &admitted ) ) );
-  runParams.insert( QStringLiteral( "FIELD" ), job->field );
-  runParams.insert( QStringLiteral( "CELL_SIZE" ), job->cellSize );
-  runParams.insert( QStringLiteral( "OUTPUT" ), job->outputPath );
-  QgisProcessingService::ProcessingHooks hooks;
-  hooks.cancelled = cancelled;
-  hooks.progress = progress;
   QString runErr;
-  // algo-atom P2：降级 IDW 经 ProcessingAlgorithmAdapter
-  paleo::ProcessingAlgorithmAdapter adapter( proc );
-  const AlgorithmRunResult idwRun =
-      adapter.runById( QStringLiteral( "paleo:paleo_constraint_idw" ), runParams, &runErr, hooks );
-  const QVariantMap results = paleo::processingResultsFromRunResult( idwRun );
-  if ( results.isEmpty() || !QFile::exists( job->outputPath ) )
+  if ( !paleo::qgis::runDegradedGeostatIdwWithSamples(
+           proc, samples, crsWkt, job->field, job->cellSize, job->outputPath,
+           cancelled, progress, &runErr ) )
   {
     job->outputPath.clear();
     job->error = runErr.isEmpty() ? ConstraintWorkflow::tr( "降级 IDW 未返回输出" ) : runErr;
@@ -383,7 +241,7 @@ struct GeostatSampleGrid
 };
 
 GeostatSampleGrid buildGeostatGrid( const std::vector<paleo::geostat::Sample> &samples, double cellSize,
-                                    const QgsCoordinateReferenceSystem &crs )
+                                    const QString &crsWkt )
 {
   double minX = std::numeric_limits<double>::max();
   double minY = std::numeric_limits<double>::max();
@@ -410,7 +268,7 @@ GeostatSampleGrid buildGeostatGrid( const std::vector<paleo::geostat::Sample> &s
   run.spec.rows = static_cast<int>( qBound( 1.0, std::ceil( ( run.spanY + 2 * margin ) / cellSize ), 1.0e5 ) );
   run.spec.originX = ( minX + maxX ) / 2.0 - run.spec.cols * cellSize / 2.0;
   run.spec.originY = ( minY + maxY ) / 2.0 + run.spec.rows * cellSize / 2.0;
-  run.spec.crs = crs.toWkt().toStdString();
+  run.spec.crs = crsWkt.toStdString();
   return run;
 }
 
@@ -608,7 +466,7 @@ bool runGeostatKriging( const GeostatRunContext &ctx, const std::vector<paleo::g
   const paleo::geostat::Control &control = ctx.control;
   const QString &tempDir = ctx.tempDir;
   const double *const geoTransform = ctx.geoTransform.data();
-  const QgsCoordinateReferenceSystem &crs = ctx.crs;
+  const QString &crsWkt = ctx.crsWkt;
   const int maxPoints = ctx.maxPoints;
   const double searchRadius = ctx.searchRadius;
   const int minPoints = ctx.minPoints;
@@ -632,7 +490,7 @@ bool runGeostatKriging( const GeostatRunContext &ctx, const std::vector<paleo::g
   okIn.variancePath = job->supportPath;
   for ( int i = 0; i < 6; ++i )
     okIn.geoTransform[static_cast<std::size_t>( i )] = geoTransform[i];
-  okIn.crs = crs;
+  okIn.crs = paleo::qgis::rasterCrsFromWkt( crsWkt );
   okIn.canonicalCrsWkt = DataCatalog::localGridCrsWkt();
   paleo::NativeCppAdapter native;
   QString nativeErr;
@@ -672,7 +530,7 @@ bool runGeostatCokriging( const GeostatRunContext &ctx, const std::vector<paleo:
   const paleo::geostat::Control &control = ctx.control;
   const QString &tempDir = ctx.tempDir;
   const double *const geoTransform = ctx.geoTransform.data();
-  const QgsCoordinateReferenceSystem &crs = ctx.crs;
+  const QString &crsWkt = ctx.crsWkt;
   const int maxPoints = ctx.maxPoints;
   const double searchRadius = ctx.searchRadius;
   QVariantMap &counts = parts->counts;
@@ -680,21 +538,7 @@ bool runGeostatCokriging( const GeostatRunContext &ctx, const std::vector<paleo:
   QVariantMap &cokrigingNode = parts->cokrigingNode;
   const std::function<bool()> &cancelled = control.cancelled;
   const QString covariateLayerId = job->params.value( QStringLiteral( "covariateLayerId" ) ).toString();
-  // The covariate URI was frozen in prepare; never instantiate a GUI layer
-  // through the live layer service from the worker.
-  auto ownedRaster = std::make_unique<QgsRasterLayer>(
-      job->parentPaths.last(), QStringLiteral("covariate"));
-  auto *covRaster = ownedRaster.get();
-  if ( !covRaster || !covRaster->isValid() )
-  {
-    job->error = ConstraintWorkflow::tr( "协克里金方法需要有效的次级协变量图层 (covariateLayerId)" );
-    return false;
-  }
-
-  // P3：井位/格点两类位置统一经协变量采样器——位置从计算 CRS 变换到栅格
-  // CRS 后采样（相同 CRS 时经 QgsCoordinateTransform 短路直采；栅格无 CRS
-  // 或变换不可用明确失败，不静默当同域错位采样）。
-  const auto samplingNode = []( const paleo::geostat::CovariateSampleDiagnostics &diag ) {
+  const auto samplingNode = []( const paleo::qgis::CovariateSampleDiag &diag ) {
     QVariantMap node;
     node.insert( QStringLiteral( "requested" ), diag.requested );
     node.insert( QStringLiteral( "sampled" ), diag.sampled );
@@ -707,17 +551,30 @@ bool runGeostatCokriging( const GeostatRunContext &ctx, const std::vector<paleo:
     node.insert( QStringLiteral( "transform_mode" ), diag.transformMode );
     return node;
   };
-  std::vector<QgsPointXY> wellPoints;
-  wellPoints.reserve( samples.size() );
+  QVector<QPointF> wellPoints;
+  wellPoints.reserve( static_cast<qsizetype>( samples.size() ) );
   for ( const paleo::geostat::Sample &s : samples )
-    wellPoints.push_back( QgsPointXY( s.x, s.y ) );
+    wellPoints.push_back( QPointF( s.x, s.y ) );
+  const int totalCells = grid.cols * grid.rows;
+  const int maxSec = job->params.value( QStringLiteral( "covariateMaxSamples" ), 2048 ).toInt();
+  const int step = std::max( 1, static_cast<int>( std::ceil( std::sqrt( static_cast<double>( totalCells ) / std::max( 64, maxSec ) ) ) ) );
+  QVector<QPointF> gridPoints;
+  for ( int r = 0; r < grid.rows; r += step )
+    for ( int c = 0; c < grid.cols; c += step )
+      gridPoints.push_back( QPointF( grid.cellCenterX( c ), grid.cellCenterY( r ) ) );
   std::vector<double> wellValues;
-  paleo::geostat::CovariateSampleDiagnostics wellDiag;
+  std::vector<double> gridValues;
+  paleo::qgis::CovariateSampleDiag wellDiag;
+  paleo::qgis::CovariateSampleDiag gridDiag;
+  bool invalidRaster = false;
   QString sampleErr;
-  if ( !paleo::geostat::sampleCovariateRaster( covRaster, crs, wellPoints, cancelled,
-                                               &wellValues, &wellDiag, &sampleErr ) )
+  if ( !paleo::qgis::sampleCovariateWellAndGrid(
+           job->parentPaths.last(), crsWkt, wellPoints, gridPoints, cancelled,
+           &wellValues, &wellDiag, &gridValues, &gridDiag, &invalidRaster, &sampleErr ) )
   {
-    job->error = sampleErr;
+    job->error = invalidRaster
+                     ? ConstraintWorkflow::tr( "协克里金方法需要有效的次级协变量图层 (covariateLayerId)" )
+                     : sampleErr;
     return false;
   }
   std::vector<double> primaryZ;
@@ -793,26 +650,13 @@ bool runGeostatCokriging( const GeostatRunContext &ctx, const std::vector<paleo:
                         QStringLiteral( "primary_variogram_nugget_zero" ) );
 
   std::vector<paleo::geostat::Sample> secondarySamples;
-  const int totalCells = grid.cols * grid.rows;
-  const int maxSec = job->params.value( QStringLiteral( "covariateMaxSamples" ), 2048 ).toInt();
-  const int step = std::max( 1, static_cast<int>( std::ceil( std::sqrt( static_cast<double>( totalCells ) / std::max( 64, maxSec ) ) ) ) );
-  std::vector<QgsPointXY> gridPoints;
-  for ( int r = 0; r < grid.rows; r += step )
-    for ( int c = 0; c < grid.cols; c += step )
-      gridPoints.push_back( QgsPointXY( grid.cellCenterX( c ), grid.cellCenterY( r ) ) );
-  std::vector<double> gridValues;
-  paleo::geostat::CovariateSampleDiagnostics gridDiag;
-  if ( !paleo::geostat::sampleCovariateRaster( covRaster, crs, gridPoints, cancelled,
-                                               &gridValues, &gridDiag, &sampleErr ) )
-  {
-    job->error = sampleErr;
-    return false;
-  }
   // secondary 坐标保留计算 CRS（变换只用于采样定位，核内不换坐标域）。
-  for ( std::size_t i = 0; i < gridPoints.size(); ++i )
+  for ( std::size_t i = 0; i < static_cast<std::size_t>( gridPoints.size() ); ++i )
     if ( std::isfinite( gridValues[i] ) )
       secondarySamples.push_back(
-          paleo::geostat::Sample{ gridPoints[i].x(), gridPoints[i].y(), gridValues[i] } );
+          paleo::geostat::Sample{ gridPoints[static_cast<qsizetype>( i )].x(),
+                                  gridPoints[static_cast<qsizetype>( i )].y(),
+                                  gridValues[i] } );
   if ( secondarySamples.empty() )
   {
     job->error = ConstraintWorkflow::tr( "协变量栅格在计算网格范围内无有效数据" );
@@ -876,7 +720,7 @@ bool runGeostatCokriging( const GeostatRunContext &ctx, const std::vector<paleo:
   coIn.variancePath = job->supportPath;
   for ( int i = 0; i < 6; ++i )
     coIn.geoTransform[static_cast<std::size_t>( i )] = geoTransform[i];
-  coIn.crs = crs;
+  coIn.crs = paleo::qgis::rasterCrsFromWkt( crsWkt );
   coIn.canonicalCrsWkt = DataCatalog::localGridCrsWkt();
   paleo::NativeCppAdapter native;
   QString nativeErr;
@@ -926,7 +770,7 @@ bool runGeostatCokriging( const GeostatRunContext &ctx, const std::vector<paleo:
 bool materializeSgsBarrier( ConstraintWorkflow::GeostatJob *job,
                             const std::vector<paleo::geostat::Sample> &samples,
                             const paleo::geostat::GridSpec &grid,
-                            const QgsCoordinateReferenceSystem &sampleCrs,
+                            const QString &sampleCrsWkt,
                             const std::function<bool()> &cancelled,
                             paleo::geostat::SgsBarrierInput *barrierInput, bool *active )
 {
@@ -954,42 +798,26 @@ bool materializeSgsBarrier( ConstraintWorkflow::GeostatJob *job,
 
   // store CRS（本地工程网格约定）→ 计算 CRS：栅格化必须与井样本同域。
   std::vector<paleo::singlefactor::ConstraintLine> lines = job->barrierLines;
-  const QgsCoordinateReferenceSystem barrierCrs =
-      QgsCoordinateReferenceSystem::fromWkt( job->barrierCrsWkt );
-  if ( !barrierCrs.isValid() )
+  QString barrierId, sampleId, failedLineId;
+  const auto txErr = paleo::qgis::transformConstraintLinesCrs(
+      job->barrierCrsWkt, sampleCrsWkt, &lines, &barrierId, &sampleId, &failedLineId );
+  if ( txErr == paleo::qgis::TransformLinesError::BadBarrierCrs )
   {
     job->error = ConstraintWorkflow::tr( "约束库 CRS 无法解析，不能栅格化硬屏障" );
     return false;
   }
-  if ( barrierCrs.toWkt() != sampleCrs.toWkt() )
+  if ( txErr == paleo::qgis::TransformLinesError::NoTransform )
   {
-    const QgsCoordinateTransform transform( barrierCrs, sampleCrs,
-                                            QgsCoordinateTransformContext() );
-    if ( !transform.isValid() )
-    {
-      job->error = ConstraintWorkflow::tr( "硬屏障 CRS（%1）无法变换到井点坐标系（%2）——"
-                                           "请先完成工程网格配准或统一坐标系" )
-                       .arg( barrierCrs.userFriendlyIdentifier(), sampleCrs.userFriendlyIdentifier() );
-      return false;
-    }
-    for ( paleo::singlefactor::ConstraintLine &line : lines )
-    {
-      for ( paleo::singlefactor::Point2 &point : line.points )
-      {
-        try
-        {
-          const QgsPointXY mapped = transform.transform( QgsPointXY( point.x, point.y ) );
-          point.x = mapped.x();
-          point.y = mapped.y();
-        }
-        catch ( const QgsException & )
-        {
-          job->error = ConstraintWorkflow::tr( "硬屏障 %1 的几何无法变换到井点坐标系" )
-                           .arg( QString::fromStdString( line.stableId ) );
-          return false;
-        }
-      }
-    }
+    job->error = ConstraintWorkflow::tr( "硬屏障 CRS（%1）无法变换到井点坐标系（%2）——"
+                                         "请先完成工程网格配准或统一坐标系" )
+                     .arg( barrierId, sampleId );
+    return false;
+  }
+  if ( txErr == paleo::qgis::TransformLinesError::TransformFailed )
+  {
+    job->error = ConstraintWorkflow::tr( "硬屏障 %1 的几何无法变换到井点坐标系" )
+                     .arg( failedLineId );
+    return false;
   }
 
   std::vector<paleo::singlefactor::Sample> barrierSamples;
@@ -1108,7 +936,7 @@ bool runGeostatSgs( const GeostatRunContext &ctx, const std::vector<paleo::geost
   const paleo::geostat::Control &control = ctx.control;
   const QString &tempDir = ctx.tempDir;
   const double *const geoTransform = ctx.geoTransform.data();
-  const QgsCoordinateReferenceSystem &crs = ctx.crs;
+  const QString &crsWkt = ctx.crsWkt;
   const int maxPoints = ctx.maxPoints;
   const double searchRadius = ctx.searchRadius;
   QVariantMap &counts = parts->counts;
@@ -1138,7 +966,7 @@ bool runGeostatSgs( const GeostatRunContext &ctx, const std::vector<paleo::geost
   sgsIn.memberPathPrefix = QDir( tempDir ).filePath( QStringLiteral( "member_r" ) );
   for ( int i = 0; i < 6; ++i )
     sgsIn.geoTransform[static_cast<std::size_t>( i )] = geoTransform[i];
-  sgsIn.crs = crs;
+  sgsIn.crs = paleo::qgis::rasterCrsFromWkt( crsWkt );
   sgsIn.canonicalCrsWkt = DataCatalog::localGridCrsWkt();
   paleo::NativeCppAdapter native;
   QString nativeErr;
@@ -1334,11 +1162,9 @@ bool ConstraintWorkflow::prepareGeostatJob( const QString &horizon, const QStrin
       {
         // 部件几何的坐标系：约束 store GPKG 的约定 SRS（本地工程网格）。
         // compute 时变换到井/计算域后再栅格化——CRS 缺失即明确失败，不猜。
-        const QgsVectorLayer storeLayer(
+        job->barrierCrsWkt = paleo::qgis::readVectorLayerCrsWkt(
             store->gpkgPath() + QStringLiteral( "|layername=constraints" ),
-            QStringLiteral( "constraints" ), QStringLiteral( "ogr" ) );
-        if ( storeLayer.isValid() && storeLayer.crs().isValid() )
-          job->barrierCrsWkt = storeLayer.crs().toWkt();
+            QStringLiteral( "constraints" ) );
         if ( job->barrierCrsWkt.isEmpty() )
         {
           paleo::workflow_detail::setError( error, tr( "约束库缺少坐标系：无法把硬屏障变换到计算域栅格化" ) );
@@ -1406,14 +1232,7 @@ bool ConstraintWorkflow::prepareGeostatJob( const QString &horizon, const QStrin
     paleo::workflow_detail::setError( error, tr( "井点图层 %1 没有数据源" ).arg( pointsId ) );
     return false;
   }
-  {
-    QString crsErr;
-    QgsMapLayer *declaredWells = layers->layer( pointsId );
-    if ( !declaredWells )
-      declaredWells = layers->instantiate( pointsId, &crsErr );
-    if ( declaredWells && declaredWells->crs().isValid() )
-      job->wellCrsFallbackWkt = declaredWells->crs().toWkt();
-  }
+  job->wellCrsFallbackWkt = paleo::qgis::layerOrInstantiatedCrsWkt( layers, pointsId );
   job->parentPaths << job->wellUri.section( QLatin1Char( '|' ), 0, 0 );
   job->params.insert("well_input_version_ids", DerivedAssetRegistrar(m_catalog, m_projectDir).parentVersionIdsFor(job->parentPaths));
   if ( method == QLatin1String( "cokriging" ) )
@@ -1424,15 +1243,13 @@ bool ConstraintWorkflow::prepareGeostatJob( const QString &horizon, const QStrin
       paleo::workflow_detail::setError( error, tr( "协克里金方法需要有效的次级协变量图层 (covariateLayerId)" ) );
       return false;
     }
-    QString instErr;
-    QgsMapLayer *covLayer = layers->instantiate( covariateLayerId, &instErr );
-    auto *covRaster = qobject_cast<QgsRasterLayer *>( covLayer );
-    if ( !covRaster || !covRaster->isValid() )
+    QString covPath;
+    if ( !paleo::qgis::resolveCovariateRasterPath( layers, covariateLayerId, &covPath ) )
     {
       paleo::workflow_detail::setError( error, tr( "协克里金方法需要有效的次级协变量图层 (covariateLayerId)" ) );
       return false;
     }
-    job->parentPaths << covRaster->source().section( QLatin1Char( '|' ), 0, 0 );
+    job->parentPaths << covPath;
   }
   QString stageError;
   auto registrar =
@@ -1482,8 +1299,8 @@ bool ConstraintWorkflow::computeGeostatJobWithService(
   // ---- 采样：井点图层 → 有效样本 + 参证/跳过清单 + CRS ----
   std::vector<paleo::geostat::Sample> samples;
   QVariantList supportingWells, skippedWells;
-  QgsCoordinateReferenceSystem sampleCrs;
-  if ( !sampleGeostatWells( job, cancelled, samples, supportingWells, skippedWells, sampleCrs ) )
+  QString sampleCrsWkt;
+  if ( !sampleGeostatWells( job, cancelled, samples, supportingWells, skippedWells, sampleCrsWkt ) )
     return false;
 
   job->scratch = paleo::managedpath::temporaryDirectory(job->projectDir, QStringLiteral("paleo-gs"));
@@ -1504,7 +1321,7 @@ bool ConstraintWorkflow::computeGeostatJobWithService(
   // ---- 降级：样本不足阈值 → 约束 IDW，method_actual 如实标注 ----
   if ( static_cast<int>( samples.size() ) < kGeostatMinSamples )
   {
-    if ( !runDegradedGeostatIdw( proc, job, samples, sampleCrs, supportingWells, skippedWells,
+    if ( !runDegradedGeostatIdw( proc, job, samples, sampleCrsWkt, supportingWells, skippedWells,
                                  qcParameters, cancelled, progress ) )
     {
       cleanupTemp();
@@ -1520,7 +1337,7 @@ bool ConstraintWorkflow::computeGeostatJobWithService(
   }
 
   // ---- 网格：样本包围盒 + 2 像元边距（超工作流预算即拒） ----
-  const GeostatSampleGrid gridRun = buildGeostatGrid( samples, job->cellSize, sampleCrs );
+  const GeostatSampleGrid gridRun = buildGeostatGrid( samples, job->cellSize, sampleCrsWkt );
   const paleo::geostat::GridSpec &grid = gridRun.spec;
   if ( static_cast<qint64>( grid.rows ) * grid.cols > kGeostatMaxWorkflowCells )
   {
@@ -1537,7 +1354,7 @@ bool ConstraintWorkflow::computeGeostatJobWithService(
   bool barrierActive = false;
   if ( job->method == QLatin1String( "sgs" ) )
   {
-    if ( !materializeSgsBarrier( job, samples, grid, sampleCrs, cancelled, &barrierInput,
+    if ( !materializeSgsBarrier( job, samples, grid, sampleCrsWkt, cancelled, &barrierInput,
                                  &barrierActive ) )
     {
       cleanupTemp();
@@ -1561,7 +1378,7 @@ bool ConstraintWorkflow::computeGeostatJobWithService(
   ctx.grid = grid;
   ctx.model = model;
   ctx.geoTransform = { grid.originX, grid.pixelWidth, 0.0, grid.originY, 0.0, grid.pixelHeight };
-  ctx.crs = sampleCrs;
+  ctx.crsWkt = sampleCrsWkt;
   ctx.control.cancelled = cancelled;
   ctx.control.progress = progress;
   ctx.maxPoints = job->params.value( QStringLiteral( "maxPoints" ), 16 ).toInt();

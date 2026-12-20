@@ -335,7 +335,7 @@ private slots:
   }
   void realProjectSnapshotHasAllA1FormationDepths() {
     const auto root = qEnvironmentVariable("PALEO_TOPS_PROJECT_SNAPSHOT");
-    if (root.isEmpty()) QSKIP("Opt in with a read-only project snapshot");
+    if (root.isEmpty()) QSKIP("[optional] Opt in with a read-only project snapshot");
     const auto prepared = DataCatalog::prepareOpen(root, true); QVERIFY(prepared); QVERIFY(prepared->isOpen());
     DataImportService imports; imports.catalog()->setLockedReadOnly(true); imports.setProjectDir(root, prepared);
     QVERIFY(imports.catalog()->refusesWrites()); PreviewDocService doc(&imports); QString a1, logId;

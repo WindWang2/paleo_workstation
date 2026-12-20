@@ -195,7 +195,7 @@ private slots:
 
 void TestM5Seismic3DPi::realPiDrivesThe3DDisplayAtoms() {
     if (qgetenv("QT_QPA_PLATFORM").isEmpty() || qgetenv("QT_QPA_PLATFORM") == "offscreen")
-        QSKIP("M5 presentation evidence requires a real Qt-visible GL surface");
+        QSKIP("[gl] M5 presentation evidence requires a real Qt-visible GL surface");
     const paleo::pi::RuntimeConfig pi = runtime();
     if (pi.root.isEmpty() || !QFileInfo::exists(pi.root + QStringLiteral("/pi-manifest.json")))
         QFAIL(qPrintable(QStringLiteral("Pi runtime unavailable at '%1'").arg(pi.root)));

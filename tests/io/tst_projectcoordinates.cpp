@@ -26,7 +26,7 @@ class TestProjectCoordinates : public QObject {
 private slots:
   void hxnCoordinateSourceRequiresReviewWhenProvided() {
     const auto root = qEnvironmentVariable("PALEO_HXN_DATA_DIR");
-    if (root.isEmpty()) QSKIP("Set PALEO_HXN_DATA_DIR for private coordinate acceptance");
+    if (root.isEmpty()) QSKIP("[data] Set PALEO_HXN_DATA_DIR for private coordinate acceptance");
     const auto path = root + QStringLiteral("/坐标统计.xlsx");
     const auto table = paleo::io::readWellTable(path);
     QVERIFY2(table.error.isEmpty(), qPrintable(table.error));
@@ -160,7 +160,7 @@ private slots:
   void realStratificationImportsOnlyIntoDiagnosticCopy() {
     const auto project = qEnvironmentVariable("PALEO_STRATIFICATION_PROJECT_COPY");
     const auto source = qEnvironmentVariable("PALEO_STRATIFICATION_SOURCE");
-    if (project.isEmpty() || source.isEmpty()) QSKIP("Set explicit diagnostic project copy and source table");
+    if (project.isEmpty() || source.isEmpty()) QSKIP("[data] Set explicit diagnostic project copy and source table");
     QVERIFY(QFileInfo::exists(project + "/.diagnostic-copy"));
     QFile original(source); QVERIFY(original.open(QIODevice::ReadOnly)); const auto before = original.readAll(); original.close();
     PaleoProjectStore store; DataImportService imports(&store); imports.setProjectDir(project);

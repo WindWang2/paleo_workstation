@@ -61,7 +61,7 @@ private slots:
   {
     realSgy_ = resolveRealSgy();
     if (realSgy_.isEmpty() || !QFile::exists(realSgy_))
-      QSKIP("PALEO_SEISMIC_REAL_SGY / PALEO_REAL_PROJECT_AREA not set — real-area metrics skipped");
+      QSKIP("[data] PALEO_SEISMIC_REAL_SGY / PALEO_REAL_PROJECT_AREA not set — real-area metrics skipped");
     sourceDirBefore_ = snapshotDir(QFileInfo(realSgy_).absolutePath());
     Q_INIT_RESOURCE(seismic_shaders);
   }
@@ -166,14 +166,14 @@ private slots:
     surface.setFormat(format);
     surface.create();
     if (!surface.isValid())
-      QSKIP("offscreen surface unavailable");
+      QSKIP("[gl] offscreen surface unavailable");
     QOpenGLContext context;
     context.setFormat(format);
     if (!context.create() || !context.makeCurrent(&surface))
-      QSKIP("OpenGL context could not be created in this environment");
+      QSKIP("[gl] OpenGL context could not be created in this environment");
     QOpenGLFunctions_3_3_Core gl;
     if (!gl.initializeOpenGLFunctions())
-      QSKIP("OpenGL 3.3 Core functions not available");
+      QSKIP("[gl] OpenGL 3.3 Core functions not available");
 
     SgyVolume volume;
     std::string err;
@@ -203,7 +203,7 @@ private slots:
     gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorTex, 0);
     gl.glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRbo);
     if (gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-      QSKIP("baseline FBO incomplete");
+      QSKIP("[gl] baseline FBO incomplete");
     gl.glViewport(0, 0, 800, 600);
     gl.glEnable(GL_DEPTH_TEST);
 

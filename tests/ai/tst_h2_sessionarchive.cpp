@@ -316,7 +316,7 @@ void TestH2SessionArchive::symlinkAliasRefused() {
   const QString link = ChatSessionStore::pathFor(QStringLiteral("h2-sym-alias"));
   if (!QFile::link(real, link)) {
     QFile::remove(real);
-    QSKIP("本机无法创建符号链接（如 Windows 未开开发者模式/无特权）："
+    QSKIP("[platform] 本机无法创建符号链接（如 Windows 未开开发者模式/无特权）："
           "叶子链接别名用例未执行，如实记为跳过");
   }
   ChatSession out;

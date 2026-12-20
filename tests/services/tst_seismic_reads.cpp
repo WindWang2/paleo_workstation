@@ -256,7 +256,7 @@ private slots:
   }
   void realFastTimePreview() {
     const auto path=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PATH");
-    if(path.isEmpty())QSKIP("Optional user-supplied external SEG-Y path");
+    if(path.isEmpty())QSKIP("[data] Optional user-supplied external SEG-Y path");
     const auto project=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PROJECT");
     struct Binding{~Binding(){paleo::area_model::unregisterProject(this);}}binding;
     if(!project.isEmpty())paleo::area_model::registerProject(project,&binding);
@@ -272,7 +272,7 @@ private slots:
   }
   void realRepeatedLine() {
     const auto path=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PATH");
-    if(path.isEmpty())QSKIP("Optional user-supplied external SEG-Y path");
+    if(path.isEmpty())QSKIP("[data] Optional user-supplied external SEG-Y path");
     const auto project=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PROJECT");
     struct Binding { ~Binding(){paleo::area_model::unregisterProject(this);} } binding;
     if(!project.isEmpty())paleo::area_model::registerProject(project,&binding);
@@ -299,7 +299,7 @@ private slots:
   }
   void realTimeSlice() {
     const auto path=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PATH");
-    if(path.isEmpty())QSKIP("Optional user-supplied external SEG-Y path");
+    if(path.isEmpty())QSKIP("[data] Optional user-supplied external SEG-Y path");
     const auto project=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PROJECT");
     struct Binding {~Binding(){paleo::area_model::unregisterProject(this);}}binding;
     if(!project.isEmpty())paleo::area_model::registerProject(project,&binding);
@@ -322,7 +322,7 @@ private slots:
   }
   void realTimeSliceFirstTile() {
     const auto path=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PATH");
-    if(path.isEmpty())QSKIP("Optional user-supplied external SEG-Y path");
+    if(path.isEmpty())QSKIP("[data] Optional user-supplied external SEG-Y path");
     const auto project=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PROJECT");
     struct Binding {~Binding(){paleo::area_model::unregisterProject(this);}}binding;
     if(!project.isEmpty())paleo::area_model::registerProject(project,&binding);
@@ -340,7 +340,7 @@ private slots:
   }
   void realTimeSliceWorkerCounts() {
     const auto path=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PATH");
-    if(path.isEmpty())QSKIP("Optional user-supplied external SEG-Y path");
+    if(path.isEmpty())QSKIP("[data] Optional user-supplied external SEG-Y path");
     const auto project=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PROJECT");
     struct Binding {~Binding(){paleo::area_model::unregisterProject(this);}}binding;
     if(!project.isEmpty())paleo::area_model::registerProject(project,&binding);
@@ -375,7 +375,7 @@ private slots:
   }
   void realPreviewLine() {
     const auto path=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PATH");
-    if(path.isEmpty())QSKIP("Optional user-supplied external SEG-Y path");
+    if(path.isEmpty())QSKIP("[data] Optional user-supplied external SEG-Y path");
     const auto project=qEnvironmentVariable("PALEO_SEISMIC_READ_BENCH_PROJECT");
     struct Binding {~Binding(){paleo::area_model::unregisterProject(this);}}binding;
     if(!project.isEmpty())paleo::area_model::registerProject(project,&binding);

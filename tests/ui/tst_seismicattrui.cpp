@@ -285,7 +285,7 @@ private slots:
   void canvasOverlayUpdateBenchmark()
   {
     if (!qEnvironmentVariableIsSet("PALEO_SEISMIC_OVERLAY_BENCHMARK"))
-      QSKIP("Set PALEO_SEISMIC_OVERLAY_BENCHMARK to measure overlay and curtain updates");
+      QSKIP("[optional] Set PALEO_SEISMIC_OVERLAY_BENCHMARK to measure overlay and curtain updates");
     constexpr int traces = 2048, samples = 4096;
     auto image = makeSection(traces, samples);
     image.rgba.assign(image.values.size() * 4, 123);

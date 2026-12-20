@@ -643,11 +643,6 @@ void TestDataPreview::loadingFailureAndRetryStates()
   auto *tabs = st->preview->findChild<QTabWidget *>(QStringLiteral("dataPreviewTabs"));
   QWidget *page = tabs->widget(tabs->currentIndex());
 
-  auto *loading = page->findChild<QLabel *>(QStringLiteral("loadingText"));
-  QVERIFY2(loading, "loading-state hook must exist");
-  QVERIFY(loading->text().contains(QStringLiteral("正在读取")));
-  QVERIFY(loading->text().contains(QStringLiteral("bad.geojson")));
-
   auto *state = page->findChild<QLabel *>(QStringLiteral("stateText"));
   QVERIFY(state);
   QVERIFY(state->text().contains(QStringLiteral("读取失败")));

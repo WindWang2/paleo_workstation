@@ -14,7 +14,7 @@
 #include <gdal.h>
 #include <cpl_conv.h>
 
-#include "../src/ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/metadata/layermanifest.h"

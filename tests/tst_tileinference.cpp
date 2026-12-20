@@ -15,7 +15,7 @@
 #include <initializer_list>
 #include <limits>
 
-#include "../src/ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #include "../src/ai/tileinference.h"
 #include "../src/services/paleotaskservice.h"
@@ -29,7 +29,7 @@ namespace
 {
 // #460 测试内直排下采样模型：OnnxFixtureWriter::writeSeg 只能产与输入同维的
 // 输出，这里手写「固定输入 [1,1,4,4] → Slice 常量裁剪 → 输出 [1,1,2,2]」的
-// ONNX 字节。字段编码与 src/ai/onnxfixture.cpp 同源（ModelProto ir=1/
+// ONNX 字节。字段编码与 tests/support/onnxfixture.cpp 同源（ModelProto ir=1/
 // producer=2/graph=7/opset=8；GraphProto node=1/name=2/initializer=5/
 // input=11/output=12；NodeProto input=1/output=2/op_type=4；TensorProto
 // dims=1(packed)/data_type=2/name=8/raw_data=9，INT64=7；ValueInfoProto

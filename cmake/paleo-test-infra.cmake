@@ -17,6 +17,10 @@
 if(WIN32)
   add_library(paleo_test_registry_sandbox OBJECT tests/support/paleo_test_registry_sandbox.cpp)
 endif()
+# 测试专用微型 .onnx protobuf 夹具生成器（纯 Qt6::Core，不进生产 paleo_ai_onnx）。
+add_library(paleo_onnx_fixture STATIC tests/support/onnxfixture.cpp)
+target_link_libraries(paleo_onnx_fixture PUBLIC Qt6::Core)
+target_include_directories(paleo_onnx_fixture PUBLIC ${CMAKE_SOURCE_DIR}/tests)
 # 测试可执行文件链入 Windows 注册表沙箱 hook（非 Windows 为空操作）。OBJECT
 # 直链进 exe（不是静态库）——静态初始化对象必定被链接、先于 main 运行。
 function(paleo_test_link_sandbox target)

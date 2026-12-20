@@ -10,7 +10,7 @@
 
 #include "Data/Sgy/SgyVolume.h"
 
-#include "../src/ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #include "../src/ai/tileinference.h"
 

@@ -21,7 +21,7 @@
 #include <gdal.h>
 #include <qgsapplication.h>
 
-#include "../src/ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "../src/ai/onnxpredictionservice.h"
 #include "../src/ai/modelregistry.h"
 #include "../src/ai/onnxruntimeprobe.h"

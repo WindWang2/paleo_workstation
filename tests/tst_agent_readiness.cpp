@@ -3,7 +3,7 @@
 #include "workflow/aichatcontroller.h"
 #include "workflow/capabilityhost.h"
 #include "workflow/tileoperationservice.h"
-#include "ai/onnxfixture.h"
+#include "support/onnxfixture.h"
 #include "ai/onnxpredictionservice.h"
 #include "catalog/datacatalog.h"
 #include <QTemporaryDir>

@@ -12,8 +12,9 @@
 //   3. get → set_render → set_gain → set_viewport → get → 终答；
 //   4.（用户在原生界面手改增益后）get → clear_overrides → get → 终答；
 //   5.（用户关闭再打开主剖面后）用旧 view_ref get → list → 终答。
-#include "k2_well_display_hostfixture.h"
-#include "l2_seismic_display_fixture.h"
+#include "../support/paleo_qtest_qgis_main.h"
+#include "../k2_well_display_hostfixture.h"
+#include "../l2_seismic_display_fixture.h"
 
 #include "app/agentseismicdisplaywiring.h"
 #include "qgis/qgisruntime.h"
@@ -631,16 +632,6 @@ void TestL2SeismicDisplayPi::realPiDrivesTheSeismicSectionAtomsEndToEnd()
     QCOMPARE(requested.size(), 3 + 4 + 5 + 4 + 3);
 }
 
-int main(int argc, char *argv[])
-{
-    if (!QgisRuntime::initialize()) {
-        qFatal("QgisRuntime::initialize failed");
-        return 1;
-    }
-    TestL2SeismicDisplayPi test;
-    const int rc = QTest::qExec(&test, argc, argv);
-    QgisRuntime::shutdown();
-    return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestL2SeismicDisplayPi )
 
 #include "tst_l2_seismic_display_pi.moc"

@@ -7,6 +7,7 @@
 // 内部 builder 名含 XML 不构成排除理由。工具经生产装配函数
 // installAgentWellDisplayAccess 进入真实 AiChatToolRunner + CapabilityHost；调用走
 // runner 的 startNext 全链（合同校验 → 效果门 → readiness → 分派 → 最终化）。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,7 +19,7 @@
 #include <cmath>
 
 #include "app/appcontext.h"
-#include "k2_well_display_hostfixture.h"
+#include "../k2_well_display_hostfixture.h"
 #include "qgis/qgisruntime.h"
 #include "ui/paleomainwindow.h"
 #include "ui/wellcomposite/wellcompositestore.h"
@@ -410,16 +411,6 @@ void TestK2WellDisplayModel::mainWindowAttachAndAppWiringReachTheRealPreviewHost
   QCOMPARE(listed.payload().value(QStringLiteral("total_count")).toInt(), 0);
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize()) {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestK2WellDisplayModel test;
-  const int rc = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestK2WellDisplayModel )
 
 #include "tst_k2_well_display_model.moc"

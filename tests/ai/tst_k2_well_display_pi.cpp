@@ -12,7 +12,8 @@
 //   2. get → 改轨道宽度 → 改曲线量程 → 改测深视窗 → get 回读 → 终答；
 //   3.（用户在原生界面手改同一道宽度后）get → clear_overrides → get → 终答；
 //   4.（用户关闭目标页后）用旧 view_ref get → list → 终答。
-#include "k2_well_display_hostfixture.h"
+#include "../support/paleo_qtest_qgis_main.h"
+#include "../k2_well_display_hostfixture.h"
 
 #include "qgis/qgisruntime.h"
 #include "services/piruntime.h"
@@ -624,16 +625,6 @@ void TestK2WellDisplayPi::realPiDrivesTheCurveViewAtomsEndToEnd()
   QCOMPARE(requested.size(), 5 + 5 + 4 + 3);
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize()) {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestK2WellDisplayPi test;
-  const int rc = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestK2WellDisplayPi )
 
 #include "tst_k2_well_display_pi.moc"

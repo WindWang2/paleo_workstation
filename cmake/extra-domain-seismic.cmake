@@ -597,8 +597,7 @@ add_paleo_test(tst_l2_seismic_display_lifecycle LIBS paleo_workflow paleo_ai pal
 # 真实 Pi 进程完整回合：随构建交付的锁定 Pi/Node 运行时 + 回环受控模型端点 →
 # 生产工具列表/Controller/Runner/Host → 真实地震主剖面。
 # paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismicdisplayadapter（裸 paleo_ui）
-add_paleo_test(tst_l2_seismic_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_piagent paleo_services_preview paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_seismic paleo_ui_wellcomposite paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project paleo_workflow_seismic)
-target_compile_definitions(tst_l2_seismic_display_pi PRIVATE
+set_property(SOURCE tests/ai/tst_l2_seismic_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_l2_seismic_display_pi APPEND PROPERTY ENVIRONMENT
@@ -629,8 +628,7 @@ add_paleo_test(tst_m5_seismic3d_render LIBS paleo_domain paleo_services_runtime 
 target_compile_definitions(tst_m5_seismic3d_render PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # paleo_ui_link_reason: Pi 回合依赖 paleo_app/qgis + agentseismic3ddisplayadapter（裸 paleo_ui）
-add_paleo_test(tst_m5_seismic3d_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_piagent paleo_services_preview paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_seismic paleo_ui_wellcomposite paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project)
-target_compile_definitions(tst_m5_seismic3d_pi PRIVATE
+set_property(SOURCE tests/ai/tst_m5_seismic3d_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_m5_seismic3d_pi APPEND PROPERTY ENVIRONMENT

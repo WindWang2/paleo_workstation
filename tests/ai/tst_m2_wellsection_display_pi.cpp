@@ -9,8 +9,9 @@
 //   3. get → set_tracks → set_layout → set_window → 终答；
 //   4.（用户点击原生主题动作接管 theme 后）get → clear_overrides → get → 终答；
 //   5.（用户关闭重开图件后）用旧 view_ref get → list → 终答。
-#include "k2_well_display_hostfixture.h"
-#include "m2_wellsection_display_fixture.h"
+#include "../support/paleo_qtest_qgis_main.h"
+#include "../k2_well_display_hostfixture.h"
+#include "../m2_wellsection_display_fixture.h"
 
 #include "app/agentwellsectiondisplaywiring.h"
 #include "qgis/qgisruntime.h"
@@ -546,15 +547,6 @@ void TestM2WellSectionDisplayPi::realPiDrivesTheWellSectionDisplayAtomsEndToEnd(
   Q_UNUSED(rounds);
 }
 
-int main(int argc, char *argv[]) {
-  if (!QgisRuntime::initialize()) {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestM2WellSectionDisplayPi test;
-  const int rc = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestM2WellSectionDisplayPi )
 
 #include "tst_m2_wellsection_display_pi.moc"

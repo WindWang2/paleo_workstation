@@ -1065,3 +1065,32 @@ add_paleo_test_batch(tst_agent_atoms_l1m1m4_batch
     tests/ai/tst_m1_cluster_inputs.cpp
     tests/ai/tst_m1_cluster_operations.cpp
     tests/ai/tst_m1_cluster_pi.cpp)
+
+# 7 个 agent 显示原子 e2e 测试（k2 井显示 model/panel/pi/views + l2 地震显示 pi +
+# m2 连井剖面显示 pi + m5 三维 pi）并入共享 runner——ctest 逻辑名、逐项进程、输出文件、
+# 沙箱不变，不再重复链接 7 份高度重叠的 ui/app 静态闭包。LIBS 取并集：各测试静态链接
+# 未用符号不进入产物，每逻辑测试仍是独立进程，无全局态互染。合并资格已审计：类名唯一；
+# 无 QFINDTESTDATA/__FILE__/applicationFilePath 夹具依赖；main 全部是同一
+# QgisRuntime::initialize→qExec→shutdown 形态（新增 PALEO_QTEST_QGIS_MAIN 批次宏承载——
+# initialize 必须先于任何 QCoreApplication，不能用建 app 的普通批次宏）。
+# 显示原子族横跨 ui/workflow 两面，label 取被测主体模块 ui。
+add_paleo_test_batch(tst_agent_display_atoms_batch
+  MODULE ui
+  LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_piagent paleo_services_preview paleo_services_runtime paleo_services_seismic paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_seismic paleo_ui_shell paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project paleo_workflow_seismic
+  TESTS
+    tst_k2_well_display_model
+    tst_k2_well_display_panel
+    tst_k2_well_display_pi
+    tst_k2_well_display_views
+    tst_l2_seismic_display_pi
+    tst_m2_wellsection_display_pi
+    tst_m5_seismic3d_pi
+  SOURCES
+    tests/ai/tst_k2_well_display_model.cpp
+    tests/ai/tst_k2_well_display_panel.cpp
+    tests/ai/tst_k2_well_display_pi.cpp
+    tests/ai/tst_k2_well_display_views.cpp
+    tests/ai/tst_l2_seismic_display_pi.cpp
+    tests/ai/tst_m2_wellsection_display_pi.cpp
+    tests/ai/tst_m5_seismic3d_pi.cpp
+)

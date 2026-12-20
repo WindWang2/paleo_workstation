@@ -11,6 +11,7 @@
 //   · clear 只清仍归 Agent 所有的覆盖，不整份写回旧快照；
 //   · 只读 sidecar 策略：坏 sidecar 只报告，不 .corrupt 备份/覆盖/修复。
 // 数值数组（depths/values）在全部显示操作前后哈希不变。
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDataStream>
@@ -33,7 +34,7 @@
 #include <limits>
 #include <memory>
 
-#include "k2_well_display_warnspy.h"
+#include "../k2_well_display_warnspy.h"
 #include "qgis/qgisruntime.h"
 #include "ui/wellcomposite/wellcompositecanvas.h"
 #include "ui/wellcomposite/wellcompositepanel.h"
@@ -985,16 +986,6 @@ void TestK2WellDisplayPanel::scaleLimitsMustHoldOnTheNativeFloatCurve()
   QCOMPARE(fixture.panel->agentOverrideCount(), 0);
 }
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize()) {
-    qFatal("QgisRuntime::initialize failed");
-    return 1;
-  }
-  TestK2WellDisplayPanel test;
-  const int rc = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestK2WellDisplayPanel )
 
 #include "tst_k2_well_display_panel.moc"

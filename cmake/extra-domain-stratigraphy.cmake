@@ -845,25 +845,21 @@ target_sources(paleo_app_obj PRIVATE
 add_paleo_test(tst_k2_well_display_contract LIBS paleo_workflow paleo_ai paleo_store)
 # 面板临时覆盖层：真实 WellCompositePanel/Canvas（offscreen）——应用/回读、持久
 # 基底投影（会话道配置/道宽集/sidecar/析构保存）、用户按值接管、清除、只读 sidecar。
-add_paleo_test(tst_k2_well_display_panel LIBS paleo_qgis_map paleo_ui_wellcomposite)
 # 受管 LAS 文件预览路径端到端：真实 DataPreviewTabs + 主干导入的 A1.Las + 生产适配器
 # 与编排器（open/get/轨道/曲线/测深/stale token/用户接管/清除/关闭重开/只读 SHA/
 # 未保存编辑/非 MD/截断/兄弟来源/异步截止与关闭收口）。
-add_paleo_test(tst_k2_well_display_views LIBS paleo_workflow paleo_qgis paleo_ai paleo_io paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_wellcomposite paleo_workflow_capability)
-target_compile_definitions(tst_k2_well_display_views PRIVATE
+set_property(SOURCE tests/ai/tst_k2_well_display_views.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # current RAW 的 Data_service 模型预览支路 + 生产 runner/Host 装配：LAS → Data_service →
 # registerAreaWells/Sources，经 installAgentWellDisplayAccess/bindChatToolRunner/
 # CapabilityHost 走 startNext 全链（readiness、只读工程的 Presentation 门、坏 sidecar
 # 只读策略、持久基底）。
-add_paleo_test(tst_k2_well_display_model LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_shell paleo_ui_wellcomposite paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project)
 # 真实 Pi 进程完整回合：随构建交付的锁定 Pi/Node 运行时 + 回环受控模型端点 →
 # 生产工具列表/Controller/Runner/Host → 真实原生井曲线视图。
-add_paleo_test(tst_k2_well_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_io paleo_linkage paleo_qgis_map paleo_services_piagent paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_wellcomposite paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project)
-foreach(k2_target tst_k2_well_display_model tst_k2_well_display_pi)
-  target_compile_definitions(${k2_target} PRIVATE
-    PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
-endforeach()
+set_property(SOURCE tests/ai/tst_k2_well_display_model.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
+set_property(SOURCE tests/ai/tst_k2_well_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+  PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_k2_well_display_pi APPEND PROPERTY ENVIRONMENT
     "PALEO_TEST_PI_NATIVE_ROOT=${PALEO_TEST_PI_NATIVE_ROOT}"
@@ -888,8 +884,7 @@ target_sources(paleo_app_obj PRIVATE
 add_paleo_test(tst_m2_wellsection_display_contract LIBS paleo_workflow paleo_ai paleo_store)
 add_paleo_test(tst_m2_wellsection_display_native LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_services_toolresults paleo_ui_wellsection paleo_workflow_capability paleo_workflow_results)
 add_paleo_test(tst_m2_wellsection_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_store paleo_ui_common paleo_ui_wellsection paleo_workflow_capability)
-add_paleo_test(tst_m2_wellsection_display_pi LIBS paleo_app paleo_workflow paleo_qgis paleo_ai paleo_domain paleo_io paleo_linkage paleo_qgis_map paleo_services_piagent paleo_services_preview paleo_services_runtime paleo_store paleo_ui_ai paleo_ui_preview paleo_ui_wellcomposite paleo_ui_wellsection paleo_workflow_aichat paleo_workflow_capability paleo_workflow_project)
-target_compile_definitions(tst_m2_wellsection_display_pi PRIVATE
+set_property(SOURCE tests/ai/tst_m2_wellsection_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)
   set_property(TEST tst_m2_wellsection_display_pi APPEND PROPERTY ENVIRONMENT

@@ -198,13 +198,7 @@ add_library(paleo_ui_stratigraphy INTERFACE)
 add_library(paleo_ui_stratigraphy_obj OBJECT)
 
 target_sources(paleo_ui_stratigraphy_obj PRIVATE
-  src/ui/correlation/correlationtrack.cpp
-  src/ui/correlation/correlationwellcolumn.cpp
-  src/ui/correlation/curvebrowser.cpp
-  src/ui/correlation/depthruler.cpp
-  src/ui/correlation/horizonmarkers.cpp
   src/ui/correlation/petrophyspanel.cpp
-  src/ui/correlationpanel.cpp
   src/ui/pages/stratigraphypage.cpp
   src/ui/pages/stratigraphypage.h
   src/ui/pages/stratigraphypage_controls.cpp
@@ -220,15 +214,7 @@ target_sources(paleo_ui_stratigraphy_obj PRIVATE
 )
 
 target_sources(paleo_ui_stratigraphy_obj PRIVATE
-  src/ui/correlation/correlation_internal.h
-  src/ui/correlation/correlationpanel_scene_internal.h
-  src/ui/correlation/correlationtrack.h
-  src/ui/correlation/correlationwellcolumn.h
-  src/ui/correlation/curvebrowser.h
-  src/ui/correlation/depthruler.h
-  src/ui/correlation/horizonmarkers.h
   src/ui/correlation/petrophyspanel.h
-  src/ui/correlationpanel.h
   src/ui/pages/stratigraphypage.h
   src/ui/pages/stratigraphyresultplot.h
 )

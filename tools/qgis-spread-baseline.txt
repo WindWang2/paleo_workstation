@@ -31,7 +31,6 @@ src/ui/attributetablepanel.cpp
 src/ui/attributetablepanel.h
 src/ui/constraintdrawcontroller.cpp
 src/ui/constraintdrawcontroller.h
-src/ui/correlation/correlationtrack.cpp
 src/ui/datapreview/datapreviewtabgeojson.cpp
 src/ui/datapreview/datapreviewtabhorizon.cpp
 src/ui/datapreview/datapreviewtabimage.cpp

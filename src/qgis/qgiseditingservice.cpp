@@ -10,6 +10,7 @@
 
 #include <qgsgeometry.h>
 #include <qgsgeometryvalidator.h>
+#include <qgsproject.h>
 #include <qgsvectorlayer.h>
 #include <qgsvectorlayereditbuffer.h>
 
@@ -266,4 +267,24 @@ QString QgisEditingService::geometryCommitError( const QgsGeometry &geometry,
   if ( !std::isnan( w.x() ) )
     where = tr( " at (%1, %2)" ).arg( w.x(), 0, 'f', 2 ).arg( w.y(), 0, 'f', 2 );
   return tr( "%1 is invalid: %2%3" ).arg( what, first.what(), where );
+}
+
+bool QgisEditingService::rollbackEditById(const QString &layerId)
+{
+  if (layerId.isEmpty())
+    return true;
+  auto *vl = qobject_cast<QgsVectorLayer *>(QgsProject::instance()->mapLayer(layerId));
+  if (!vl || !vl->isEditable())
+    return true;
+  return rollbackEdit(vl);
+}
+
+bool QgisEditingService::rollbackUnmanagedById(const QString &layerId)
+{
+  if (layerId.isEmpty())
+    return true;
+  auto *vl = qobject_cast<QgsVectorLayer *>(QgsProject::instance()->mapLayer(layerId));
+  if (!vl || !vl->isEditable())
+    return true;
+  return vl->rollBack();
 }

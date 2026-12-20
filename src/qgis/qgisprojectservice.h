@@ -30,6 +30,15 @@ class PALEO_DATA_GIS_EXPORT QgisProjectService : public QObject
     ~QgisProjectService() override;
 
     QgsProject *project() const;                    // never null after open/create
+    // 编辑中且已修改的矢量图层审查（#1387/#1389 关窗检查链用）——枚举细节
+    //（mapLayers/qobject_cast/isEditable/isModified）收在 qgis 封装内，
+    // 视图侧只拿 id+name 做三选一展示，不出现 Qgs 符号（qgis_spread 闸）。
+    struct DirtyEditableLayer {
+      QString id;
+      QString name;
+      QString paleoLayerId;  // customProperty("paleoLayerId")——草稿重试复核键，与图层 id 不同
+    };
+    QList<DirtyEditableLayer> dirtyEditableVectorLayers() const;
     bool openProject(const QString &qgzPath);       // resolves manifest placeholders on demand
     bool openProjectAsync(const QString &input);
     // Called on the owner thread to capture a worker-only preparation closure.

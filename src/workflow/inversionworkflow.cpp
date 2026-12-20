@@ -332,8 +332,7 @@ bool InversionWorkflow::computeWaveletJob(WaveletJob *job, const std::function<b
         return setError(&job->error, QStringLiteral("子波作业未 prepare"));
     if (cancelled && cancelled())
         return setError(&job->error, QStringLiteral("已取消"));
-    if (progress)
-        progress(0.1);
+    if (progress) progress(0.1);
 
     if(!job->req.projectDirectory.isEmpty())return computeRegisteredWavelet(job,cancelled,progress);
     if(double(QFileInfo(job->req.seismicPath).size())>kInversionMaxPeakBytes/3.)
@@ -665,10 +664,8 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job,
 
     QHash<qint32, int> ilToIdx;
     QHash<qint32, int> xlToIdx;
-    for (int i = 0; i < ils.size(); ++i)
-        ilToIdx.insert(ils.at(i), i);
-    for (int j = 0; j < xls.size(); ++j)
-        xlToIdx.insert(xls.at(j), j);
+    for (int i = 0; i < ils.size(); ++i) ilToIdx.insert(ils.at(i), i);
+    for (int j = 0; j < xls.size(); ++j) xlToIdx.insert(xls.at(j), j);
 
     const int nIl = job->nIl;
     const int nXl = job->nXl;
@@ -729,7 +726,10 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job,
             const int xlIdx = xlToIdx.value(tr.xlineNo, -1);
             QString failure;
             bool ok = false;
-            if (ilIdx >= 0 && ilIdx < nIl && xlIdx >= 0 && xlIdx < nXl && tr.samples.size() >= nS) {
+            // #1393：道头轴 ≠ 作业时间轴的道按失败计——异轴道不得当成功（子波路径同口径）。
+            const bool axisBad=(tr.sampleIntervalUs>0&&std::fabs(double(tr.sampleIntervalUs)/1000.0-job->dtMs)>1e-6)
+                ||(std::isfinite(tr.startTimeMs)&&std::fabs(tr.startTimeMs-job->t0Ms)>1e-6);
+            if(axisBad)failure=QStringLiteral("道头延迟/采样间隔与作业时间轴不一致");else if (ilIdx >= 0 && ilIdx < nIl && xlIdx >= 0 && xlIdx < nXl && tr.samples.size() >= nS) {
                 float *dst = volume.data() + (size_t(ilIdx) * size_t(nXl) + size_t(xlIdx)) * size_t(nS);
                 double statistic = 0.0;
                 ok = invertImpedanceTrace(*job, ilIdx, xlIdx, tr.samples.constData(), lowScratch,
@@ -769,8 +769,7 @@ bool InversionWorkflow::computeInversionJob(InversionJob *job,
     }
     if (aborted.load())
         return setError(&job->error, QStringLiteral("已取消"));
-    if (progress)
-        progress(0.97);
+    if (progress) progress(0.97);
     if (cancelled && cancelled())
         return setError(&job->error, QStringLiteral("已取消"));
     // PW-024：输入道不再需要，写 blob 前释放（峰值从 3 份降到 2 份体）。

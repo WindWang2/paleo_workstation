@@ -20,7 +20,7 @@
 #include "domain/seismic/sgyvolume.h"
 #include "services/paleotaskservice.h"
 #include "services/seismictaskservice.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "ui/agentseismic3ddisplayadapter.h"
 #include "ui/seismic3d/seismic3dcolormap.h"
 #include "ui/seismic3d/seismic3dviewpanel.h"

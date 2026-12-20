@@ -3,7 +3,7 @@
 #include "domain/wellnumeric.h"
 #include "io/areamodel.h"
 #include "services/projectdata.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "services/seismicdataaccess.h"
 #include "ui/seismicsection/seismicsectiondockwidget.h"
 #include <QDir>

@@ -11,7 +11,7 @@
 #include "services/seismictaskservice.h"
 #include "io/areamodel.h"
 #include "services/seismicdataaccess.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "domain/seismic/sgyindexcache.h"
 #include <paleo_data/service.h>
 #include <QScopeGuard>

@@ -1402,7 +1402,6 @@
         "src/services/errorhub.h",
         "src/services/faciesdisplaysettings.cpp",
         "src/services/faciesdisplaysettings.h",
-        "src/services/fspathutils.h",
         "src/services/futuretask.h",
         "src/services/jobrunner.cpp",
         "src/services/jobrunner.h",

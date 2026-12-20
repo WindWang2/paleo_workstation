@@ -1,7 +1,7 @@
 // 层：测试壳
 // M1 操作测试：真实工具链 FIT→重启→读→新井 APPLY→读→显式发布；同键重放/异输入冲突、重复发布、游标/篡改/作用域隔离、
 // 已发布 FIT 的版本血缘，以及恢复视图。
-#include "m1_cluster_fixture.h"
+#include "../m1_cluster_fixture.h"
 #include "workflow/wellclusteroperation.h"
 
 #include <QCryptographicHash>
@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include <QSet>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <cmath>
 #include <vector>
@@ -468,5 +469,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestM1ClusterOperations )
+PALEO_QTEST_MAIN( TestM1ClusterOperations )
 #include "tst_m1_cluster_operations.moc"

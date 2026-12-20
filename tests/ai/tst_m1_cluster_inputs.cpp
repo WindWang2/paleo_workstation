@@ -1,7 +1,7 @@
 // 层：测试壳
 // M1 输入测试：真实 LAS/SDK 导入 → 生产 query_project refs → prepare 冻结；行/缺测掩码、轴换算与逐点相同门、
 // 质量/名称/单位/修订拒绝、预算门，以及 APPLY prepare 对 FIT MODEL 的认证解析。
-#include "m1_cluster_fixture.h"
+#include "../m1_cluster_fixture.h"
 #include "workflow/capabilitygateway.h"
 
 #include <QCryptographicHash>
@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -621,5 +622,5 @@ private slots:
   }
 };
 
-QTEST_MAIN( TestM1ClusterInputs )
+PALEO_QTEST_MAIN( TestM1ClusterInputs )
 #include "tst_m1_cluster_inputs.moc"

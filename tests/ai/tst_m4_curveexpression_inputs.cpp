@@ -1,10 +1,11 @@
 // 层：测试壳
 // tests/tst_m4_curveexpression_inputs.cpp — M4 SDK 有界读窗、严格同轴归一化与冻结快照测试。
-#include "m4_curveexpression_fixture.h"
+#include "../m4_curveexpression_fixture.h"
 #include "services/curveexpressionsnapshot.h"
 
 #include <QFile>
 #include <QtTest>
+#include "../support/paleo_qtest_batch.h"
 
 using namespace m4_fixture;
 using namespace paleo::curve_expr_atom;
@@ -157,5 +158,5 @@ private slots:
   }
 };
 
-QTEST_GUILESS_MAIN( TestM4CurveExpressionInputs )
+PALEO_QTEST_GUILESS_MAIN( TestM4CurveExpressionInputs )
 #include "tst_m4_curveexpression_inputs.moc"

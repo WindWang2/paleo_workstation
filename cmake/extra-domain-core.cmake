@@ -571,7 +571,6 @@ target_sources(paleo_services_runtime_obj PRIVATE
   src/services/dataopsstores.h
   src/services/jsonsidecar.h
   src/services/parallelfor.h
-  src/services/singlefactordef.h
   src/services/workerexceptionsink.h
 )
 target_include_directories(paleo_services_runtime_obj PUBLIC ${CMAKE_SOURCE_DIR}/src)

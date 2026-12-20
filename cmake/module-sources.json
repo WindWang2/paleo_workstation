@@ -1413,7 +1413,6 @@
         "src/services/parallelfor.h",
         "src/services/shortcutregistry.cpp",
         "src/services/shortcutregistry.h",
-        "src/services/singlefactordef.h",
         "src/services/startuptrace.cpp",
         "src/services/startuptrace.h",
         "src/services/synctaskexecutor.cpp",

@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QColor>
 #include <QDir>
@@ -21,7 +22,7 @@
 #include "../src/qgis/mapbooklayout.h"
 #include "../src/qgis/mapextentwidget.h"
 #include "../src/qgis/qgisruntime.h"
-#include "helpers/visualcapture.h"
+#include "../helpers/visualcapture.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/ui/layout/mapbookcontroller.h"
 #include "../src/ui/layout/mapbookpanel.h"
@@ -783,16 +784,6 @@ class TestMapBook : public QObject
     }
 };
 
-int main( int argc, char *argv[] )
-{
-  if ( qgetenv( "QT_QPA_PLATFORM" ).isEmpty() )
-    qputenv( "QT_QPA_PLATFORM", "offscreen" );
-  if ( !QgisRuntime::initialize() )
-    qFatal( "QgisRuntime::initialize failed" );
-  TestMapBook tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgisRuntime::shutdown();
-  return rc;
-}
+PALEO_QTEST_QGIS_MAIN( TestMapBook )
 
 #include "tst_mapbook.moc"

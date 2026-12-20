@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include "catalog/datacatalog.h"
 #include "domain/faciescatalog.h"
 #include "domain/facieshierarchy.h"
@@ -258,11 +259,6 @@ private slots:
     reportFile.write(QJsonDocument::fromVariant(QVariantMap{{"facies", schema}, {"maps", report}}).toJson());
   }
 };
-int main(int argc, char **argv) {
-  qputenv("QT_QPA_PLATFORM", "offscreen");
-  if (!QgisRuntime::initialize()) return 1;
-  PaleoTheme::applyLightTheme();
-  TestProjectPaleomaps test; const int result = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown(); return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestProjectPaleomaps )
+
 #include "tst_project_paleomaps.moc"

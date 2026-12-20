@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QApplication>
 #include <QClipboard>
@@ -21,7 +22,7 @@
 #include "../src/qgis/qgisruntime.h"
 #include "../src/services/previewdoc.h"
 #include "../src/ui/dialogs/provisionalregistrationdialog.h"
-#include "helpers/visualcapture.h"
+#include "../helpers/visualcapture.h"
 
 #include <qgscoordinateoperationwidget.h>
 #include <qgsextentwidget.h>
@@ -396,14 +397,6 @@ void TestCoordinateInputs::narrowPanelsAndVisuals()
   scroll.hide();
 }
 
-int main(int argc, char *argv[])
-{
-  if (qgetenv("QT_QPA_PLATFORM").isEmpty()) qputenv("QT_QPA_PLATFORM", "offscreen");
-  if (!QgisRuntime::initialize()) qFatal("QgisRuntime::initialize failed");
-  TestCoordinateInputs test;
-  const int result = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestCoordinateInputs )
 
 #include "tst_coordinateinputs.moc"

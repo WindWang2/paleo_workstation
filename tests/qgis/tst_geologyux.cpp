@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -7,7 +8,7 @@
 #include <QPushButton>
 #include <QTableWidget>
 #include <QToolButton>
-#include "helpers/workflowfixture.h"
+#include "../helpers/workflowfixture.h"
 #include "linkage/selectioncontext.h"
 #include "workflow/workflows.h"
 #include "qgis/qgisruntime.h"
@@ -103,10 +104,6 @@ private slots:
       if (table->item(row, 0)->data(Qt::UserRole).toString() == "poro") QVERIFY(!table->isRowHidden(row));
   }
 };
-int main(int argc, char **argv) {
-  if (!QgisRuntime::initialize()) return 1;
-  PaleoTheme::ensureApplicationFonts(); PaleoTheme::applyLightTheme();
-  TestGeologyUx test; const auto result = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown(); return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestGeologyUx )
+
 #include "tst_geologyux.moc"

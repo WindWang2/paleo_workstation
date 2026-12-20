@@ -1,9 +1,10 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QApplication>
 
-#include "helpers/workflowfixture.h"
-#include "helpers/visualcapture.h"
+#include "../helpers/workflowfixture.h"
+#include "../helpers/visualcapture.h"
 
 #include "../src/catalog/datacatalog.h"
 #include "../src/metadata/wellsitingstore.h"
@@ -253,14 +254,6 @@ void TestWellSitingPanel::coordinateInputTransformsBeforeSaving()
 
 void TestWellSitingPanel::cleanupTestCase() {}
 
-int main(int argc, char *argv[])
-{
-  if (qgetenv("QT_QPA_PLATFORM").isEmpty()) qputenv("QT_QPA_PLATFORM", "offscreen");
-  if (!QgisRuntime::initialize()) qFatal("QgisRuntime::initialize failed");
-  TestWellSitingPanel test;
-  const int result = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestWellSitingPanel )
 
 #include "tst_wellsiting_panel.moc"

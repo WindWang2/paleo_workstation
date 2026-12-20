@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QEventLoop>
 #include <QAction>
@@ -1119,8 +1120,6 @@ private slots:
     }
   }
 };
-int main(int argc, char **argv) {
-  qputenv("QT_QPA_PLATFORM", "offscreen"); if (!QgisRuntime::initialize()) return 1; GDALAllRegister();
-  TestPaleomapLibrary test; const int result = QTest::qExec(&test, argc, argv); QgisRuntime::shutdown(); return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestPaleomapLibrary )
+
 #include "tst_paleomaplibrary.moc"

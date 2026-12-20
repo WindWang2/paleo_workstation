@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QLabel>
 #include <QTabWidget>
@@ -20,7 +21,7 @@
 #include "../src/ui/wellcomposite/wellcompositepanel.h"
 #include "../src/ui/wellcomposite/wellcompositecanvas.h"
 #include "../src/ui/paleotheme.h"
-#include "importuxfixtures.h"
+#include "../importuxfixtures.h"
 
 namespace
 {
@@ -576,14 +577,6 @@ private slots:
   }
 };
 
-int main(int argc, char *argv[])
-{
-  if (!QgisRuntime::initialize())
-    return 1;
-  TestImportPreview test;
-  const int result = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestImportPreview )
 
 #include "tst_import_preview.moc"

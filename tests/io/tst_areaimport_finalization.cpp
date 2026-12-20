@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include "io/areamodel.h"
 #include <paleo_data/service.h>
 #include <QCryptographicHash>
@@ -127,5 +128,5 @@ private slots:
     }
   }
 };
-QTEST_GUILESS_MAIN(TestAreaImportFinalization)
+PALEO_QTEST_GUILESS_MAIN( TestAreaImportFinalization )
 #include "tst_areaimport_finalization.moc"

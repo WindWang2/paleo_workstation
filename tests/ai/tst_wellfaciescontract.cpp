@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include "domain/welllogfacies.h"
 #include "domain/faciestaxonomy.h"
 #include "ai/wellfaciesservice.h"
@@ -66,5 +67,5 @@ private slots:
     QVERIFY2(bindWellFaciesClasses(model, project, &input, &error), qPrintable(error));
   }
 };
-QTEST_GUILESS_MAIN(WellFaciesContractTests)
+PALEO_QTEST_GUILESS_MAIN( WellFaciesContractTests )
 #include "tst_wellfaciescontract.moc"

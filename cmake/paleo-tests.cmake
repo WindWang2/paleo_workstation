@@ -21,7 +21,6 @@ target_include_directories(tst_dataservice_model_changes PRIVATE ${CMAKE_SOURCE_
 target_include_directories(tst_dataservice_curve_windows PRIVATE ${CMAKE_SOURCE_DIR}/vendor/Data_service/src)
 add_paleo_test(tst_sf3p_directory LIBS paleo_sbm)
 add_paleo_test(tst_area_model_publication LIBS paleo_io Qt6::Sql)
-add_paleo_test(tst_areaimport_finalization LIBS paleo_io)
 add_paleo_test(tst_area_source_delta LIBS paleo_store Qt6::Sql)
 # #980 第三十三批：3 个算法产物/适配器 workflow QTest 共享一个 runner；
 # ctest 名称、逐项进程、输出文件、沙箱与 label 不变，只是不再重复链接 3 份
@@ -589,7 +588,6 @@ add_paleo_test_batch(tst_welllog_format_batch
     tests/io/tst_dlisparser.cpp
     tests/io/tst_lisparser.cpp
     tests/io/tst_io_laswriter.cpp)
-add_paleo_test(tst_keychainslot LIBS paleo_ai)     # PW-122：共用钥匙串实现契约（header-only；include 面仅 src/ai/keychainslot.h）
 add_paleo_test(tst_lasperf LIBS paleo_io)    # 方向21：LAS 读面比率门探针（同进程参照实现）
 add_paleo_test(tst_constraintstore LIBS paleo_workflow)
 add_paleo_test(tst_constraintediting LIBS paleo_algorithms_qgs paleo_qgis_edit paleo_qgis_map paleo_store paleo_ui_edittools paleo_workflow_mapping)
@@ -626,7 +624,6 @@ add_paleo_test(tst_segy_lines LIBS paleo_io)
 target_compile_definitions(tst_segy_lines PRIVATE
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 # tst_seismic_index 已并入 extra-seismic.cmake 的 #980 第四十三批 runner。
-add_paleo_test(tst_seismic_reads LIBS paleo_services)
 add_paleo_test(tst_dataperf_index LIBS paleo_services) # 方向21：索引缓存发布修复回归面
 add_paleo_test(tst_seismic_3d LIBS paleo_ui_seismic)
 target_compile_definitions(tst_seismic_3d PRIVATE
@@ -887,3 +884,77 @@ add_paleo_test(tst_layerorganizer LIBS paleo_qgis)  # 图层树布局器：置�
 add_paleo_test(tst_layertreepanel LIBS paleo_qgis_map paleo_services_runtime paleo_store paleo_ui_icons paleo_ui_shell paleo_ui_theme)    # 筛选/组级显隐/复制图层/objectName 兼容
 add_paleo_test(tst_layerproperties LIBS paleo_qgis_map paleo_store paleo_ui_shell)   # 矢量/栅格/缺源三类 + 业务页字段
 add_paleo_test(tst_r6_uiviews LIBS paleo_ui_common paleo_ui_seismic paleo_ui_stratigraphy paleo_ui_theme paleo_ui_wellcomposite)                # R6 ui-views：尺寸约束/滚轮缩放/预览曲线回归
+
+# #980：7 个 paleo_ai 测试并入共享 runner——ctest 逻辑名/逐项进程/沙箱/label 不变，
+# 不再重复链接 7 份静态闭包。资格已审计：类名唯一、无夹具路径依赖、
+# 无额外 cmake 接线、main 均为标准 QTEST_* 形态。
+add_paleo_test_batch(tst_ai_misc_batch
+  MODULE ai
+  LIBS paleo_ai
+  TESTS
+    tst_ai_horizonsuggest
+    tst_aimarkdown
+    tst_h2_sessionarchive
+    tst_keychainslot
+    tst_wellfacies_remote
+    tst_wellfaciesconfig
+    tst_wellfaciescontract
+  SOURCES
+    tests/ai/tst_ai_horizonsuggest.cpp
+    tests/ai/tst_aimarkdown.cpp
+    tests/ai/tst_h2_sessionarchive.cpp
+    tests/ai/tst_keychainslot.cpp
+    tests/ai/tst_wellfacies_remote.cpp
+    tests/ai/tst_wellfaciesconfig.cpp
+    tests/ai/tst_wellfaciescontract.cpp)
+
+# #980：6 个 paleo_ui_seismic 测试并入共享 runner——ctest 逻辑名/逐项进程/沙箱/label 不变，
+# 不再重复链接 6 份静态闭包。资格已审计：类名唯一、无夹具路径依赖、
+# 无额外 cmake 接线、main 均为标准 QTEST_* 形态。
+add_paleo_test_batch(tst_seismic_ui_batch
+  MODULE ui
+  LIBS paleo_ui_seismic
+  TESTS
+    tst_inversion_panel
+    tst_seismic_realarea
+    tst_seismic_sectionui
+    tst_seismic_welltie
+    tst_seismicattrui
+    tst_timedepthalignment
+  SOURCES
+    tests/ui/tst_inversion_panel.cpp
+    tests/ui/tst_seismic_realarea.cpp
+    tests/ui/tst_seismic_sectionui.cpp
+    tests/ui/tst_seismic_welltie.cpp
+    tests/ui/tst_seismicattrui.cpp
+    tests/ui/tst_timedepthalignment.cpp)
+
+# #980：4 个 paleo_services 测试并入共享 runner——ctest 逻辑名/逐项进程/沙箱/label 不变，
+# 不再重复链接 4 份静态闭包。资格已审计：类名唯一、无夹具路径依赖、
+# 无额外 cmake 接线、main 均为标准 QTEST_* 形态。
+add_paleo_test_batch(tst_services_misc_batch
+  MODULE services
+  LIBS paleo_services
+  TESTS
+    tst_analysisunitcontext
+    tst_scriptprotocol
+    tst_seismic_reads
+    tst_wellfaciesinputplan
+  SOURCES
+    tests/services/tst_analysisunitcontext.cpp
+    tests/services/tst_scriptprotocol.cpp
+    tests/services/tst_seismic_reads.cpp
+    tests/services/tst_wellfaciesinputplan.cpp)
+
+# #980：2 个 paleo_io 测试并入共享 runner——ctest 逻辑名/逐项进程/沙箱/label 不变，
+# 不再重复链接 2 份静态闭包。资格已审计：类名唯一、无夹具路径依赖、
+# 无额外 cmake 接线、main 均为标准 QTEST_* 形态。
+add_paleo_test_batch(tst_io_misc_batch
+  MODULE io
+  LIBS paleo_io
+  TESTS
+    tst_areaimport_finalization
+    tst_p2_seismic_cache
+  SOURCES
+    tests/io/tst_areaimport_finalization.cpp
+    tests/io/tst_p2_seismic_cache.cpp)

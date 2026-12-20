@@ -2,6 +2,7 @@
 // tst_p2_seismic_cache — P2/#1024/#1025：时间切片 GeoTIFF writer 的独立
 // 成功发布契约（独占暂存、旧缓存保全、发布失败清理）与缓存摘要的严格
 // 数值解析。用真实 GDAL 写出/重开，不mock writer。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 
 #include "io/attrgridout.h"
@@ -286,5 +287,5 @@ void P2SeismicCacheTests::summaryRejectsGarbageNumericMetadata()
   }
 }
 
-QTEST_MAIN(P2SeismicCacheTests)
+PALEO_QTEST_MAIN( P2SeismicCacheTests )
 #include "tst_p2_seismic_cache.moc"

@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include "../src/services/scriptprotocol.h"
 
 #include <QtTest>
@@ -98,5 +99,5 @@ void TestScriptProtocol::missingFieldsDefault()
   QVERIFY(result.kind.isEmpty());
 }
 
-QTEST_GUILESS_MAIN(TestScriptProtocol)
+PALEO_QTEST_GUILESS_MAIN( TestScriptProtocol )
 #include "tst_scriptprotocol.moc"

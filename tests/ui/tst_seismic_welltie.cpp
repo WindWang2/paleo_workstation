@@ -2,6 +2,7 @@
 // P5 Phase 5 井震与任意线测试（D5.1–D5.7）：任意线编辑器路径提取、
 // 提取缓存命中、井轨迹投影（顶/底投影）、合成记录（AC+DEN→RC→Ricker；
 // 缺曲线/缺时深的降级原因）、多井最近 N 过滤、井旁道数据路径。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QApplication>
 #include <QElapsedTimer>
@@ -537,5 +538,5 @@ private slots:
   }
 };
 
-QTEST_MAIN(TestSeismicWellTie)
+PALEO_QTEST_MAIN( TestSeismicWellTie )
 #include "tst_seismic_welltie.moc"

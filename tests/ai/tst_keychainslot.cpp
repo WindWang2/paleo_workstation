@@ -1,4 +1,5 @@
 // tst_keychainslot — PW-122：共用钥匙串实现的契约（无系统钥匙串依赖）。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include "../src/ai/keychainslot.h"
 
@@ -26,5 +27,5 @@ private slots:
     QCOMPARE(calls, 2);
   }
 };
-QTEST_GUILESS_MAIN(TestKeychainSlot)
+PALEO_QTEST_GUILESS_MAIN( TestKeychainSlot )
 #include "tst_keychainslot.moc"

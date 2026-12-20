@@ -1,5 +1,6 @@
 // Synthetic SEG-Y fixture; no private well data.
 #define main seismicFixtureMain
+#include "../support/paleo_qtest_batch.h"
 #include "../vendor/Data_service/tests/seismic_service_tests.cpp"
 #undef main
 #include "catalog/datacatalog.h"
@@ -163,5 +164,5 @@ private slots:
     QSqlDatabase::removeDatabase(connection);
   }
 };
-QTEST_MAIN(TestTimeDepthAlignment)
+PALEO_QTEST_MAIN( TestTimeDepthAlignment )
 #include "tst_timedepthalignment.moc"

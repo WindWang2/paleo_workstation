@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QCoreApplication>
 #include <QDir>
@@ -14,7 +15,7 @@
 #include "../src/ai/chat/chatsession.h"
 #include "../src/ai/chat/chatsessionarchive.h"
 #include "../src/ai/chat/chatsessionindex.h"
-#include "h2_test_filebytes.h"
+#include "../h2_test_filebytes.h"
 
 // H2（agent-session-archive）W1/W2：档案身份与结构合同、私有文件边界、
 // 有界读取。全部本地磁盘操作（会话根重定向 .qttest 沙箱），无网络。
@@ -654,5 +655,5 @@ void TestH2SessionArchive::sidecarWrittenAfterSaveRemovedWithSession() {
   QVERIFY(!QFileInfo::exists(sidecar));
 }
 
-QTEST_MAIN(TestH2SessionArchive)
+PALEO_QTEST_MAIN( TestH2SessionArchive )
 #include "tst_h2_sessionarchive.moc"

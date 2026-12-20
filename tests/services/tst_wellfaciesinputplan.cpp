@@ -1,5 +1,6 @@
 // 层：测试壳
-#include "wellfaciesagentfixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../wellfaciesagentfixture.h"
 #include "services/areawellmetadata.h"
 #include "../vendor/Data_service/src/store/project_store.h"
 
@@ -302,5 +303,5 @@ private slots:
     json.insert("unit_scope",scope);QVERIFY(!wf::requestFromJson(json,parsed,&code));
   }
 };
-QTEST_GUILESS_MAIN(WellFaciesInputPlanTest)
+PALEO_QTEST_GUILESS_MAIN( WellFaciesInputPlanTest )
 #include "tst_wellfaciesinputplan.moc"

@@ -1,0 +1,249 @@
+// 层：QGIS 封装
+#include "horizonlayoutbatch.h"
+
+#include <QPointer>
+#include <QVariant>
+#include <QVector>
+
+#include <qgscoordinatetransform.h>
+#include <qgsexception.h>
+#include <qgslayout.h>
+#include <qgslayoutitem.h>
+#include <qgslayoutitemlabel.h>
+#include <qgslayoutitemmap.h>
+#include <qgslayoutundostack.h>
+#include <qgsmaplayer.h>
+#include <qgsprintlayout.h>
+#include <qgsproject.h>
+#include <qgsreadwritecontext.h>
+#include <qgsrectangle.h>
+
+namespace PaleoHorizonLayoutBatch
+{
+
+struct GuardedLayerList
+{
+  QList<QPointer<QgsMapLayer>> layers;
+};
+
+struct GuardedLayout
+{
+  QPointer<QgsPrintLayout> layout;
+};
+
+struct SavedState
+{
+  QPointer<QgsPrintLayout> layout;
+  struct MapState
+  {
+    QPointer<QgsLayoutItemMap> map;
+    QList<QPointer<QgsMapLayer>> layers;
+    QgsRectangle extent;
+    bool followPreset = false;
+  };
+  QVector<MapState> states;
+  QPointer<QgsLayoutItemLabel> title;
+  QString titleBackup;
+  bool active = true;
+};
+
+namespace
+{
+
+QgsRectangle combinedExtent( const QList<QgsMapLayer *> &layers, QgsLayoutItemMap *map )
+{
+  QgsRectangle extent;
+  for ( QgsMapLayer *layer : layers )
+  {
+    if ( !layer )
+      continue;
+    if ( layer->customProperty( QStringLiteral( "paleoBasemap" ) ).toBool() )
+      continue;
+    const auto bounds =
+        QgsCoordinateTransform( layer->crs(), map->crs(), map->layout()->project() )
+            .transformBoundingBox( layer->extent() );
+    if ( extent.isNull() )
+      extent = bounds;
+    else
+      extent.combineExtentWith( bounds );
+  }
+  return extent;
+}
+
+} // namespace
+
+QgsProject *layoutProject( const QgsPrintLayout *layout )
+{
+  return layout ? layout->project() : nullptr;
+}
+
+bool isLayoutBusy( const QgsPrintLayout *layout, const char *propName )
+{
+  return layout && propName && layout->property( propName ).toBool();
+}
+
+void setLayoutBusy( QgsPrintLayout *layout, const char *propName, bool busy )
+{
+  if ( !layout || !propName )
+    return;
+  layout->setProperty( propName, busy ? QVariant( true ) : QVariant() );
+}
+
+std::shared_ptr<GuardedLayout> guardLayout( QgsPrintLayout *layout )
+{
+  auto out = std::make_shared<GuardedLayout>();
+  out->layout = layout;
+  return out;
+}
+
+void setGuardedLayoutBusy( GuardedLayout *guarded, const char *propName, bool busy )
+{
+  if ( !guarded )
+    return;
+  setLayoutBusy( guarded->layout, propName, busy );
+}
+
+QStringList layerIds( const QList<QgsMapLayer *> &layers )
+{
+  QStringList ids;
+  for ( QgsMapLayer *layer : layers )
+    if ( layer )
+      ids.append( layer->id() );
+  return ids;
+}
+
+QList<QgsMapLayer *> resolveProjectLayers( QgsProject *project, const QStringList &ids )
+{
+  QList<QgsMapLayer *> out;
+  if ( !project )
+    return out;
+  for ( const QString &id : ids )
+    if ( QgsMapLayer *layer = project->mapLayer( id ) )
+      out.append( layer );
+  return out;
+}
+
+std::shared_ptr<GuardedLayerList> guardLayers( const QList<QgsMapLayer *> &layers )
+{
+  auto out = std::make_shared<GuardedLayerList>();
+  for ( QgsMapLayer *layer : layers )
+    out->layers.append( layer );
+  return out;
+}
+
+bool hasAliveLayers( const GuardedLayerList *guarded )
+{
+  if ( !guarded )
+    return false;
+  for ( const QPointer<QgsMapLayer> &layer : guarded->layers )
+    if ( layer )
+      return true;
+  return false;
+}
+
+bool serializeLayoutXml( QgsPrintLayout *layout, QDomDocument &outDoc )
+{
+  if ( !layout )
+    return false;
+  QgsReadWriteContext context;
+  outDoc.appendChild( layout->writeXml( outDoc, context ) );
+  return true;
+}
+
+std::shared_ptr<SavedState> captureState( QgsPrintLayout *layout )
+{
+  if ( !layout )
+    return nullptr;
+  auto state = std::make_shared<SavedState>();
+  state->layout = layout;
+  // 批处理是版面骨架的原子操作：不进 undo 历史。
+  if ( layout->undoStack() )
+    layout->undoStack()->blockCommands( true );
+  QList<QgsLayoutItemMap *> maps;
+  layout->layoutItems( maps );
+  for ( QgsLayoutItemMap *map : maps )
+  {
+    QList<QPointer<QgsMapLayer>> original;
+    for ( QgsMapLayer *layer : map->layers() )
+      original.append( layer );
+    state->states.append( { map, original, map->extent(), map->followVisibilityPreset() } );
+  }
+  state->title =
+      qobject_cast<QgsLayoutItemLabel *>( layout->itemById( QStringLiteral( "title" ) ) );
+  state->titleBackup = state->title ? state->title->text() : QString();
+  return state;
+}
+
+bool isLayoutAlive( const SavedState *state )
+{
+  return state && state->layout;
+}
+
+bool hasMapItems( const SavedState *state )
+{
+  return state && !state->states.isEmpty();
+}
+
+ApplyStatus applyHorizon( SavedState *state, const GuardedLayerList *guarded,
+                          const QString &titleText, QString *error )
+{
+  if ( !state || !state->layout )
+    return ApplyStatus::LayoutGone;
+  QList<QgsMapLayer *> layers;
+  if ( guarded )
+    for ( const QPointer<QgsMapLayer> &layer : guarded->layers )
+      if ( layer )
+        layers.append( layer.data() );
+  if ( layers.isEmpty() )
+    return ApplyStatus::NoLayers;
+  if ( state->states.isEmpty() )
+    return ApplyStatus::NoMapItems;
+  for ( const SavedState::MapState &ms : std::as_const( state->states ) )
+  {
+    QgsLayoutItemMap *map = ms.map;
+    if ( !map )
+      continue;
+    map->setFollowVisibilityPreset( false ); // 批量出图即快照语义
+    map->setLayers( layers );
+    try
+    {
+      const auto extent = combinedExtent( layers, map );
+      if ( !extent.isNull() && !extent.isEmpty() )
+        map->zoomToExtent( extent ); // preserve the designed page frame for every horizon
+    }
+    catch ( const QgsCsException &ex )
+    {
+      if ( error )
+        *error = ex.what();
+      return ApplyStatus::Error;
+    }
+  }
+  if ( state->title )
+    state->title->setText( titleText );
+  return ApplyStatus::Ok;
+}
+
+void restoreState( SavedState *state )
+{
+  if ( !state || !state->active )
+    return;
+  state->active = false;
+  for ( const SavedState::MapState &ms : std::as_const( state->states ) )
+  {
+    if ( !ms.map )
+      continue;
+    ms.map->setFollowVisibilityPreset( ms.followPreset );
+    QList<QgsMapLayer *> original;
+    for ( const QPointer<QgsMapLayer> &layer : ms.layers )
+      if ( layer )
+        original.append( layer.data() );
+    ms.map->setLayers( original );
+    ms.map->setExtent( ms.extent );
+  }
+  if ( state->title )
+    state->title->setText( state->titleBackup );
+  if ( state->layout && state->layout->undoStack() )
+    state->layout->undoStack()->blockCommands( false );
+}
+
+} // namespace PaleoHorizonLayoutBatch

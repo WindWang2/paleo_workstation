@@ -883,6 +883,8 @@
       "sources": [
         "src/qgis/geologicalmaplayout.cpp",
         "src/qgis/geologicalmaplayout.h",
+        "src/qgis/horizonlayoutbatch.cpp",
+        "src/qgis/horizonlayoutbatch.h",
         "src/qgis/layoutexport.cpp",
         "src/qgis/layoutexport.h",
         "src/qgis/layoutexport_template.cpp",

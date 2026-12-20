@@ -56,6 +56,8 @@ public:
   paleo::VoidResult bindPrimary(const paleo::workspace::DataItemRef &item) override;
   QString title() const override;
   bool isDirty() const override;
+  bool isReadOnly() const { return m_readOnly; }
+  void setReadOnly(bool readOnly);
   paleo::workspace::IViewEditSession *editSession() const override { return m_editSession.get(); }
   paleo::workspace::ViewStatusReadout statusReadout() const override { return m_statusReadout; }
   paleo::workspace::LinkageChannel linkageChannel() const override { return m_channel; }
@@ -96,6 +98,7 @@ private:
   std::unique_ptr<paleo::workspace::IViewEditSession> m_editSession;
   paleo::workspace::LinkageChannel m_channel = paleo::workspace::LinkageChannel::A;
   paleo::workspace::ViewStatusReadout m_statusReadout;
+  bool m_readOnly = false;
 
   QToolButton *m_btnZoomIn = nullptr;
   QToolButton *m_btnZoomOut = nullptr;
@@ -118,6 +121,8 @@ struct SeismicSectionViewFactoryHooks {
   std::function<void(const QString &sectionId)> exportPresentation;
   std::function<void(const QString &sectionId, const QString &markerId)> markAsEvidence;
   paleo::workspace::ViewLinkageHub *linkageHub = nullptr;
+  std::function<bool()> isReadOnly;
+  std::function<void(SeismicSectionView *)> onViewCreated;
 };
 
 PALEO_DOMAIN_UI_SEISMIC_EXPORT std::shared_ptr<paleo::workspace::IPaleoViewFactory>

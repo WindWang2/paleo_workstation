@@ -71,7 +71,7 @@ struct SectionZoneAnnotation {
   double endFrac = 0.0;
   double topTwtMs = qQNaN();
   double bottomTwtMs = qQNaN();
-  QString colorHex = QStringLiteral("#1B73D0");
+  QString colorHex = QStringLiteral("#D97706");
   QString stratumName;
   QString note;
   bool visible = true;
@@ -106,7 +106,7 @@ struct SectionStratumAttribute {
   double sampleCoverage = qQNaN();
   double thicknessMs = qQNaN();
   double thicknessM = qQNaN();
-  QString colorHex = QStringLiteral("#1B73D0");
+  QString colorHex = QStringLiteral("#2E7D32");
   QVariantMap properties;
 
   QJsonObject toJsonObject() const;

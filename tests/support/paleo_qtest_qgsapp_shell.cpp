@@ -17,7 +17,7 @@ void PaleoTestBatch::ensureQgsAppShell( int argc, char **argv )
     static int argcCopy = argc;
     // 进程级泄漏是故意的： QgsApplication 单例不可析构重建，批内共享到进程退出。
     auto *app = new QgsApplication( argcCopy, argv, false );
-    app->setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH" ), true );
+    app->setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true );  // 与原 main 逐字同形的 /usr 回退
     app->initQgis();
     QgsApplication::processingRegistry();
     GDALAllRegister();

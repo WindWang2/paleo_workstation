@@ -1,4 +1,5 @@
-#include "helpers/workflowfixture.h"
+#include "../support/paleo_qtest_qgsapp_main.h"
+#include "../helpers/workflowfixture.h"
 #include "../src/domain/interpretationevidence.h"
 #include "../src/qgis/mappingartifactwriter.h"
 #include "../src/qgis/mappingfeatureidentity.h"
@@ -151,11 +152,6 @@ private slots:
     QVERIFY2(work.saveEditingVersion(draft, &error), qPrintable(error));
   }
 };
-int main(int argc, char **argv) {
-  if (qgetenv("QT_QPA_PLATFORM").isEmpty()) qputenv("QT_QPA_PLATFORM", "offscreen");
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  QgsApplication::initQgis(); TestNativeEvidenceGuard test;
-  const auto result = QTest::qExec(&test, argc, argv); QgsApplication::exitQgis(); return result;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestNativeEvidenceGuard )
+
 #include "tst_nativeevidenceguard.moc"

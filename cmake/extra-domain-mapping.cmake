@@ -744,7 +744,6 @@ target_sources(paleo_algorithms_obj PRIVATE
 # tst_geostat_sgs 同时守 2D 恒等面。
 # 编排面：workflows.cpp 属根 CMakeLists 既有源（本方向只改内容不挂新源）；
 # paleo_workflow→paleo_algorithms 链接由 extra-fault-surface.cmake 先例已建立。
-add_paleo_test(tst_geostat_workflow LIBS paleo_workflow)
 # 性能：规模线性度比率门（TEST-02 禁绝对墙钟）；绝对门在 tst_geostat_realarea
 #（PALEO_REAL_PROJECT_AREA env 门控真机口径）。
 
@@ -792,7 +791,6 @@ target_link_libraries(paleo_qgis_map_obj PRIVATE paleo_domain)
 # P3f：mapping 编排已迁 paleo_workflow_mapping
 # 六个 facies/evidence 纯 domain 测试已并入 #980 第十批 tst_domain_batch，保留 ctest 逻辑名不变。
 
-add_paleo_test(tst_featureidentity LIBS paleo_qgis)
 
 add_paleo_test(tst_composeattribution LIBS paleo_workflow)  # G03/G10a：图斑级冻结输入归因重放 + 融合/转面回执
 add_paleo_test(tst_impactrecompute LIBS paleo_workflow)  # G05/G09：空间影响分析 + 受控重算闭环
@@ -825,10 +823,8 @@ target_compile_definitions(tst_mapping_components_batch PRIVATE
   PALEO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_paleo_test(tst_evidencee2e LIBS paleo_workflow)  # G14/G11：端到端场景 + 点击路径有界性与 BASELINE
 
-add_paleo_test(tst_nativeevidenceguard LIBS paleo_workflow)
 add_paleo_test(tst_evidenceselection LIBS paleo_linkage paleo_qgis_map paleo_store paleo_ui_mapping paleo_ui_theme paleo_workflow_mapping)
 add_paleo_test(tst_evidencesourcevalidation LIBS paleo_workflow)
-add_paleo_test(tst_snapshotquery LIBS paleo_workflow)
 
 # ==== merged from cmake/extra-qgis-ui-deepening.cmake ====
 # cmake/extra-qgis-ui-deepening.cmake — goal/qgis-ui-deepening-20261012 挂载点
@@ -890,7 +886,6 @@ target_sources(paleo_qgis_map_obj PRIVATE
 
 # tst_geostat_barrier_partition 已并入 #980 第六批 tst_geostat_algorithms_batch
 #（cmake/paleo-tests.cmake），ctest 逻辑名不变。
-add_paleo_test(tst_geostat_covariate_sampling LIBS paleo_qgis)
 
 # ==== merged from cmake/extra-p3-factor-publication.cmake ====
 # P3/factor-publication — 单因素与约束插值的单元身份和证据发布（2026-11-19）。

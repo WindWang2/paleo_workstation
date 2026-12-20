@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QMimeData>
 #include <QTemporaryDir>
@@ -16,7 +17,7 @@
 #include "../src/qgis/qgislayerorganizer.h"
 #include "../src/qgis/qgislayerservice.h"
 #include "../src/qgis/qgisprojectservice.h"
-#include "perfbudget_relax.h"
+#include "../perfbudget_relax.h"
 
 // 图层树布局器（QgisLayerOrganizer）契约测试：
 //   · 00_Data 共享层（测区范围/井位）置顶树根；
@@ -568,15 +569,7 @@ void TestLayerOrganizer::placementScalesWithDeclarations()
   QCOMPARE(group->findLayers().size(), N);
 }
 
-int main(int argc, char *argv[])
-{
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  TestLayerOrganizer tc;
-  const int rc = QTest::qExec(&tc, argc, argv);
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( TestLayerOrganizer )
+
 
 #include "tst_layerorganizer.moc"

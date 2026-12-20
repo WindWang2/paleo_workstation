@@ -2,6 +2,7 @@
 // H3 v2 计划多成果：exports 值类型/闭包校验/类型化执行与真实 Host 主链。
 // 与 v1（tst_capability_plan / tst_capability_recovery_native）并存，不重复
 // v1 已覆盖的整图预检口径。
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <qgsapplication.h>
 #include "workflow/capabilityhost.h"
@@ -502,13 +503,6 @@ void H3PlanOutputsTests::v2TicketsDieWithEpochChange() {
   QCOMPARE(error, QStringLiteral("stale_session"));
 }
 
-int main(int argc, char **argv) {
-  QgsApplication app(argc, argv, false);
-  app.setPrefixPath(qEnvironmentVariable("QGIS_PREFIX_PATH"), true);
-  app.initQgis();
-  H3PlanOutputsTests test;
-  const auto code = QTest::qExec(&test, argc, argv);
-  QgsApplication::exitQgis();
-  return code;
-}
+PALEO_QTEST_QGSAPP_MAIN( H3PlanOutputsTests )
+
 #include "tst_h3_plan_outputs.moc"

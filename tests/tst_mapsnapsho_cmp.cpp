@@ -450,4 +450,4 @@ int main(int argc, char **argv) {
   QgsApplication::exitQgis();
   return result;
 }
-#include "tst_mapsnapshot_scale.moc"
+#include "tst_mapsnapsho_cmp.moc"

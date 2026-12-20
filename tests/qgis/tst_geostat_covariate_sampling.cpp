@@ -1,4 +1,5 @@
 // 层：测试壳（tests，链 paleo_qgis）
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include "../src/qgis/geostatcovariatesampler.h"
 #include <qgsapplication.h>
 
@@ -289,15 +290,6 @@ void GeostatCovariateSamplingTests::cancelledFails()
   QCOMPARE( error, QStringLiteral( "已取消" ) );
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true );
-  app.initQgis();
-  GDALAllRegister();
-  GeostatCovariateSamplingTests tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( GeostatCovariateSamplingTests )
+
 #include "tst_geostat_covariate_sampling.moc"

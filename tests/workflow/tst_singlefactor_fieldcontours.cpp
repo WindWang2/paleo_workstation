@@ -1,5 +1,6 @@
 // 层：测试壳（被测对象：上游 field_contours/local_interpretive_detour 等值线移植
 // + structural_idw 因素的 generateContours 工作流分支）
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest/QtTest>
 
 #include <QDir>
@@ -46,10 +47,18 @@ namespace
 
 QString fixturePath( const QString &name )
 {
-  const QString fromSource = QFileInfo( QString::fromUtf8( __FILE__ ) ).dir().filePath(
+  const QDir fileDir = QFileInfo( QString::fromUtf8( __FILE__ ) ).dir();
+  const QString fromSource = fileDir.filePath(
       QStringLiteral( "fixtures/singlefactor/" ) + name );
   if ( QFileInfo::exists( fromSource ) )
     return fromSource;
+  // 批次迁移后源位于 tests/<子目录>/——向上一层即 tests/ 根。
+  QDir up = fileDir;
+  up.cdUp();
+  const QString fromParent = up.filePath(
+      QStringLiteral( "fixtures/singlefactor/" ) + name );
+  if ( QFileInfo::exists( fromParent ) )
+    return fromParent;
   return QStringLiteral( "tests/fixtures/singlefactor/" ) + name;
 }
 
@@ -644,16 +653,7 @@ void tst_singlefactor_fieldcontours::structuralContoursEndToEnd()
   QVERIFY( closedCount > 0 );
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true );
-  app.initQgis();
-  GDALAllRegister();
-  tst_singlefactor_fieldcontours tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( tst_singlefactor_fieldcontours )
+
 
 #include "tst_singlefactor_fieldcontours.moc"

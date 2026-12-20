@@ -1,4 +1,5 @@
 // 层：测试壳（真实栈：临时 catalog/manifest/QGIS 引导，被测对象为克里金/SGS 编排链）
+#include "../support/paleo_qtest_qgsapp_main.h"
 #include <QtTest>
 #include <QDir>
 #include <QFile>
@@ -21,7 +22,7 @@
 #include <ogr_api.h>
 #include <ogr_srs_api.h>
 
-#include "helpers/workflowfixture.h"
+#include "../helpers/workflowfixture.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/metadata/layermanifest.h"
 #include "../src/metadata/paleoprojectstore.h"
@@ -446,18 +447,8 @@ void GeostatWorkflowTests::geographicWellsAreRejected()
   QVERIFY2( err2.contains( QStringLiteral( "坐标系" ) ), qPrintable( err2 ) );
 }
 
-int main( int argc, char *argv[] )
-{
-  QgsApplication app( argc, argv, false );
-  app.setPrefixPath( qEnvironmentVariable( "QGIS_PREFIX_PATH", QStringLiteral( "/usr" ) ), true );
-  app.initQgis();
-  QgsApplication::processingRegistry();
-  GDALAllRegister();
-  GeostatWorkflowTests tc;
-  const int rc = QTest::qExec( &tc, argc, argv );
-  QgsApplication::exitQgis();
-  return rc;
-}
+PALEO_QTEST_QGSAPP_MAIN( GeostatWorkflowTests )
+
 
 
 // P2：地统 QC/血缘写入面端到端——约束未用、被忽略输入、模型来源、LOO 交叉验证

@@ -8,7 +8,7 @@
 #include "app/agentseismic3ddisplaywiring.h"
 #include "domain/seismic/sgyvolume.h"
 #include "qgis/qgisruntime.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "services/paleotaskservice.h"
 #include "services/piruntime.h"
 #include "services/seismictaskservice.h"

@@ -567,7 +567,6 @@ target_sources(paleo_services_runtime_obj PRIVATE
 target_sources(paleo_services_runtime_obj PRIVATE
   src/services/faciesdisplaysettings.h
   src/services/futuretask.h
-  src/services/fspathutils.h
   src/services/dataopsstores.h
   src/services/jsonsidecar.h
   src/services/parallelfor.h

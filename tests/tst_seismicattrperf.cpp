@@ -20,7 +20,7 @@
 #include <vector>
 
 #include "../src/domain/seismic/sgyvolume.h"
-#include "../src/services/fspathutils.h"
+#include "../src/domain/fspathutils.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/seismictaskservice.h"
 

@@ -29,7 +29,7 @@
 #include "../src/domain/seismic/sgyvolume.h"
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/seismictaskservice.h"
-#include "../src/services/fspathutils.h"
+#include "../src/domain/fspathutils.h"
 #include "Engine/QuickOpen.h"
 #include "Data/Sgy/SgyIndexCache.h"
 #include "../src/ui/seismic3d/seismic3dcolormap.h"

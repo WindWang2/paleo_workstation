@@ -25,7 +25,7 @@
 #include "services/paleotaskservice.h"
 #include "services/seismictaskservice.h"
 #include "services/seismicdataprojection.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 #include "io/areamodel.h"
 #include "../perfbudget_relax.h"
 

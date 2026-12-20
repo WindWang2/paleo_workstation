@@ -22,7 +22,7 @@
 #include "Engine/Sdk.h"
 
 #include "../src/domain/seismic/sgyvolume.h"
-#include "../src/services/fspathutils.h"
+#include "../src/domain/fspathutils.h"
 #include "../src/ui/seismic3d/seismiccameracontroller.h"
 #include "../src/ui/seismic3d/seismicslicerenderer.h"
 #include "../src/ui/seismic3d/volumeframerenderer.h"

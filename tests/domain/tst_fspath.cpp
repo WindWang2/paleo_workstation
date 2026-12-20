@@ -16,7 +16,7 @@
 #include <string>
 
 #include "domain/seismic/sgyvolume.h"
-#include "services/fspathutils.h"
+#include "domain/fspathutils.h"
 
 class TestFsPath : public QObject
 {

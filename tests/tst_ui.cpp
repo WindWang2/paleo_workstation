@@ -65,7 +65,7 @@
 #include "../src/ui/seismic3d/seismic3dfallback.h"
 #include "../src/ui/seismic3d/seismic3dviewpanel.h"
 #include "../src/domain/seismic/sgyvolume.h"
-#include "../src/services/fspathutils.h"
+#include "../src/domain/fspathutils.h"
 #include "../src/catalog/datacatalog.h"
 #include "../src/ui/dialogs/folderconfirm.h"
 #include "../src/ui/faults/faultmanagerpanel.h"

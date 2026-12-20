@@ -1,7 +1,7 @@
 // 层：功能
 #include "mappingworkbench.h"
 #include "../domain/singlefactorrequest.h"
-#include "../services/singlefactordef.h"
+#include "../domain/singlefactordef.h"
 #include "../qgis/faciesmapboundary.h"
 #include "../qgis/qgislayerservice.h"
 

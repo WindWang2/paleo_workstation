@@ -9,7 +9,7 @@
 #include "../../domain/facieshierarchy.h"
 #include "../../domain/singlefactorrequest.h"
 #include "../../domain/seismicclusterproduct.h"
-#include "../../services/singlefactordef.h"
+#include "../../domain/singlefactordef.h"
 #include "../../workflow/mappingworkbench.h"
 #include "wellreadinesspanel.h"
 #include "../../qgis/collapsiblegroup.h"

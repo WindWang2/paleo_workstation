@@ -10,7 +10,7 @@
 #include "../../linkage/selectioncontext.h"
 
 #include "../../domain/singlefactorstrategy.h" // 方向67：strategy_id 血缘（生成 handler 查策略包）
-#include "../../services/singlefactordef.h"
+#include "../../domain/singlefactordef.h"
 #include "../../workflow/workflows.h"
 #include <QHeaderView>
 #include <QProgressBar>

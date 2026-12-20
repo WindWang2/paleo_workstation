@@ -25,7 +25,7 @@
 #include "../services/futuretask.h"
 #include "../services/jobrunner.h"
 #include "../services/paleotaskservice.h"
-#include "../services/singlefactordef.h"
+#include "../domain/singlefactordef.h"
 #include "boundarysemantics.h" // 相界地质语义类型词表
 #include "constraintfactorjobs_internal.h"
 #include "constraintanalysisidentity.h"

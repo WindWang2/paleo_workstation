@@ -4,7 +4,7 @@
 #include "pageshared.h"
 #include <QComboBox>
 #include "../../workflow/workflows.h"
-#include "../../services/singlefactordef.h"
+#include "../../domain/singlefactordef.h"
 #include <QDoubleSpinBox>
 #include <QLabel>
 #include <QPushButton>

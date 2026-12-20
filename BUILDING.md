@@ -35,8 +35,10 @@
   OSGeo4W 前缀是 Release 构建，`/MDd` 的 Debug 程序链接进去后，STL 支撑的 Qt
   容器一跨 DLL 边界就访问冲突（实测 `tst_faultset::jsonRoundTrip`）。预设同时
   关掉增量链接（`/DEBUG /INCREMENTAL:NO`），不再为每个可执行文件落一份
-  `.ilk`。两平台都不开 `BUILD_SHARED_LIBS`：`paleo_<模块>` 分层库按契约为
-  静态库，测试按最小链接集注册。
+  `.ilk`。两级构建契约：源层子模块（`paleo_*_obj` / `paleo_*`）以
+  OBJECT/INTERFACE/STATIC 维护并禁止全局开 `BUILD_SHARED_LIBS`，产物层汇编为
+  **11 个 `SHARED` DLL**（4 核心运行时 + 7 域共享库）与 **7 个生产 `MODULE`
+  插件**（`paleo_plugin_*`），测试仍按最小链接集注册。
 - 依赖前缀沿用既有解析：`QGIS_PREFIX` → 环境变量 `QGIS_PREFIX_PATH` → 仓库内
   已准备的前缀（见「受控依赖前缀」）。
 - ccache/sccache 不写在预设里，由 CMakeLists.txt 在 `project()` 之前探测
@@ -519,8 +521,8 @@ python3 tools/package_runtime_linux.py --verify-only build/paleo-portable
 | `PALEO_ENABLE_LTO=ON` | 链接期优化档（`-flto=8 -ffat-lto-objects`，默认 OFF；配置期探测工具链支持）。2026-10-01 交错三轮实测：LAS 冷解析 -40.7%、SEG-Y 索引命中 -45.2%、catalog 灌库/查询 -18~25%，无一致回归；代价=全量链接 ~2.3×。证据与 -O3 否决记录见 `docs/perf/BUILD_OPT.md` |
 | clang-tidy 门禁 | `python3 tools/check_tidy.py`——只扫相对 merge-base 改动的 src/ TU；配置 `tools/.clang-tidy`；CI 钉 `clang-tidy-20` |
 
-PCH 评估结论（T6，定性）：模块静态库已把 Qt/QGIS 头的重压摊到 10 个
-产品 target，重头是 ui/workflow 两个。PCH 预热
+PCH 评估结论（T6，定性）：模块层已拆分到细粒度 `paleo_*_obj` 目标并汇聚为
+11 个共享库与 7 个生产插件，重头在 ui/workflow 两个族。PCH 预热
 （`target_precompile_headers` 塞 `<QtGui>`/`qgsapplication.h`）的理论收益
 集中在这两个 target 的全量编译；但代价是任何 PCH 头变更强制全 target
 重编（正好打在本仓最重的 ui 上），与 AUTOMOC/unity 组合易碎，且会改变

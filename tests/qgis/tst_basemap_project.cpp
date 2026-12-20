@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
 #include <QBuffer>
 #include <QDir>
@@ -175,12 +176,6 @@ private slots:
   }
 };
 
-int main(int argc, char **argv)
-{
-  if (!QgisRuntime::initialize()) return 1;
-  TestBasemapProject test;
-  const int result = QTest::qExec(&test, argc, argv);
-  QgisRuntime::shutdown();
-  return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestBasemapProject )
+
 #include "tst_basemap_project.moc"

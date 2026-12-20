@@ -4,6 +4,7 @@
 // oracle 口径：每一页都必须能作为最终 paleo.tool-result.v1 envelope 原样发送
 // （resultEnvelopeBytes ≤ 该调用有效配额），从真实页重组出的值与原不可变值
 // 完全相等；同引用多页不得增长句柄/引用。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -280,5 +281,5 @@ void TestH7ResultBudget::replyQuotaContractStaysBounded() {
   QCOMPARE(replyQuotaBytes(1, 99999, 6000, 384), kMinimumEnvelopeBytes);
 }
 
-QTEST_GUILESS_MAIN(TestH7ResultBudget)
+PALEO_QTEST_GUILESS_MAIN( TestH7ResultBudget )
 #include "tst_h7_resultbudget.moc"

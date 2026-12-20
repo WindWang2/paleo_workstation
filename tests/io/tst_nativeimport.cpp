@@ -1,3 +1,4 @@
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QCryptographicHash>
 #include <QDirIterator>
@@ -262,5 +263,5 @@ private slots:
     QVERIFY(error.contains("SHA-256"));
   }
 };
-QTEST_GUILESS_MAIN(TestNativeImport)
+PALEO_QTEST_GUILESS_MAIN( TestNativeImport )
 #include "tst_nativeimport.moc"

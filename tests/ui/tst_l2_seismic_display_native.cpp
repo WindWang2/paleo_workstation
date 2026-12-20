@@ -9,6 +9,7 @@
 // 用户接管与 clear 只归还仍归助手的字段、视窗换算/钳制/拒绝、真实线号取片
 //（ready/unchanged/line_not_found/blocked）、换内容前归还、来源可信度与文件变化、
 // 取片预算。
+#include "../support/paleo_qtest_batch.h"
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
@@ -22,7 +23,7 @@
 #include <limits>
 #include <memory>
 
-#include "l2_seismic_display_fixture.h"
+#include "../l2_seismic_display_fixture.h"
 
 using namespace l2_fixture;
 using seismic::SeismicSectionCanvas;
@@ -799,5 +800,5 @@ void TestL2SeismicDisplayNative::agentSelectHonorsSliceBudget()
              qPrintable(limitError)); // 需要的格点数与允许值都如实给出
 }
 
-QTEST_MAIN(TestL2SeismicDisplayNative)
+PALEO_QTEST_MAIN( TestL2SeismicDisplayNative )
 #include "tst_l2_seismic_display_native.moc"

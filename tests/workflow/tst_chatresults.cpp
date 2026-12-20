@@ -1,4 +1,5 @@
 // 层：测试壳
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -270,5 +271,5 @@ void TestChatResults::wellBatchRecoveryFactsSurviveAllTransportFallbacks() {
   }
 }
 
-QTEST_GUILESS_MAIN(TestChatResults)
+PALEO_QTEST_GUILESS_MAIN( TestChatResults )
 #include "tst_chatresults.moc"

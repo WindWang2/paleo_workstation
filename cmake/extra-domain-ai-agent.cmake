@@ -80,7 +80,6 @@ target_sources(paleo_ui_shell_obj PRIVATE
 )
 
 # ---- 测试 ----
-add_paleo_test(tst_chatresults LIBS paleo_workflow_results)
 # 刻意不走 ORT 门：异步路由/降级语义用桩 LocalPredictor 即可覆盖，
 # 有无 ONNX 运行库的构建都跑同一套断言。
 add_paleo_test(tst_aichat LIBS paleo_ai)
@@ -124,7 +123,6 @@ if(PALEO_HAVE_ORT)
   add_paleo_test(tst_modelcontractquery LIBS paleo_ai_onnx)
   add_paleo_test(tst_tile_operation LIBS paleo_workflow_tile)
   add_paleo_test(tst_agent_readiness LIBS paleo_workflow paleo_ai_onnx)
-  add_paleo_test(tst_tile_agent LIBS paleo_app paleo_ai_onnx)
   # POSIX 侧 ORT 运行库路径前置（同根 CMakeLists 的 ORT 测试口径；属性放在
   # 本文件是因为测试注册在这里——根文件的 set_tests_properties 先于本 include
   # 执行，放那边会因测试不存在而 configure 失败）。
@@ -649,7 +647,6 @@ add_paleo_test(tst_g1_credentialboundary LIBS paleo_app)
 # aichatcontroller_toolloop / toolresultprotocol 源内，此处只挂本任务测试：
 #   · tst_h7_resultbudget    纯值/存储：最终 envelope 计价、连续分页、TTL。
 #   · tst_h7_resultwire      真实 controller/runner/loopback（原生 + 受控 Pi）。
-add_paleo_test(tst_h7_resultbudget LIBS paleo_workflow_results)
 
 # ==== merged from cmake/extra-xplot-sup-supervised.cmake ====
 # 方向46 交会有监督分类：监督分类核（LDA/QDA/kNN + 交叉验证）。

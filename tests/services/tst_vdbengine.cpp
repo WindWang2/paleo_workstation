@@ -1,4 +1,5 @@
 // tst_vdbengine — VdbEngine：通道内先来后到、交互与传输互不阻塞、取消、回调线程、换设置、停机收尾（PR-B）。
+#include "../support/paleo_qtest_batch.h"
 #include "../src/services/vdbengine.h"
 #include "../src/services/vdbgateway.h"
 
@@ -617,5 +618,5 @@ void TestVdbEngine::aRetiredLaneReportsWhenItsJobFinallyEnds() {
   QVERIFY(!engine->busy(VdbLane::Transfer));
 }
 
-QTEST_GUILESS_MAIN(TestVdbEngine)
+PALEO_QTEST_GUILESS_MAIN( TestVdbEngine )
 #include "tst_vdbengine.moc"

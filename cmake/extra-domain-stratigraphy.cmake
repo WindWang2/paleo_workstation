@@ -543,7 +543,6 @@ target_link_libraries(paleo_algorithms_obj PUBLIC Paleo::paleo_stratigraphy_core
 # 集中登记在 cmake/paleo-tests.cmake 的 tst_stratigraphy_web_algorithms_batch；
 # 此处不再重复链接六份相同闭包。
 
-add_paleo_test(tst_stratigraphy_web_store LIBS paleo_store Qt6::Sql)
 
 add_paleo_test(tst_stratigraphy_web_adapter
  LIBS paleo_workflow_stratigraphy paleo_algorithms Qt6::Core)
@@ -873,8 +872,6 @@ target_sources(paleo_ai_obj PRIVATE
 target_sources(paleo_app_obj PRIVATE
   src/app/agentwellsectiondisplaywiring.cpp)
 
-add_paleo_test(tst_m2_wellsection_display_native LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_services_toolresults paleo_ui_wellsection paleo_workflow_capability paleo_workflow_results)
-add_paleo_test(tst_m2_wellsection_display_lifecycle LIBS paleo_workflow paleo_ai paleo_domain paleo_linkage paleo_store paleo_ui_common paleo_ui_wellsection paleo_workflow_capability)
 set_property(SOURCE tests/ai/tst_m2_wellsection_display_pi.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   PROJECT_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/testdata/project_area")
 if(PALEO_TEST_PI_NATIVE AND PALEO_TEST_PI_NATIVE_ROOT AND PALEO_TEST_PI_NATIVE_SHA256)

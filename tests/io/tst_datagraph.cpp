@@ -2,6 +2,7 @@
 // #424 交付的 datagraph 家族此前零直接测试（DATA_GRAPH.md:101 自证）；
 // 本套件覆盖索引构建、四种查询模式、预算诚实性、缓存/导出/取消契约与
 // 合成规模行为。改前红用例见 docs/progress/data-asset-graph-deepening-20261013.md。
+#include "../support/paleo_qtest_batch.h"
 #include <QtTest>
 #include <cmath>
 #include <QJsonArray>
@@ -1004,5 +1005,5 @@ void TestDataGraph::scaleSyntheticLineageCatalog() {
         head.nodes.size(), head.hidden);
 }
 
-QTEST_MAIN(TestDataGraph)
+PALEO_QTEST_MAIN( TestDataGraph )
 #include "tst_datagraph.moc"

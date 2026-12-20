@@ -1,6 +1,7 @@
 // 层：测试壳
+#include "../support/paleo_qtest_qgis_main.h"
 #include <QtTest>
-#include "helpers/tileagentfixture.h"
+#include "../helpers/tileagentfixture.h"
 #include "qgis/qgisruntime.h"
 #include <QApplication>
 #include <QMap>
@@ -219,8 +220,6 @@ private slots:
     QCOMPARE(f.data.catalog.versions().size(),before+3);QCOMPARE(f.layers.declared().size(),3);
   }
 };
-int main(int argc,char **argv) {
-  if(!QgisRuntime::initialize())return 2;
-  TestTileAgent test;const int result=QTest::qExec(&test,argc,argv);QgisRuntime::shutdown();return result;
-}
+PALEO_QTEST_QGIS_MAIN( TestTileAgent )
+
 #include "tst_tile_agent.moc"

@@ -1,7 +1,8 @@
 // 层：测试壳
 // tst_m2_wellsection_display_lifecycle — M2 归属接管、耦合视窗、SQLite/QSettings
 // 持久化隔离、重载/地震刷新/关闭重开失效、栅状子图不登记与适配器析构安全测试。
-#include "m2_wellsection_display_fixture.h"
+#include "../support/paleo_qtest_batch.h"
+#include "../m2_wellsection_display_fixture.h"
 #include "linkage/selectioncontext.h"
 #include "metadata/wellsectionstore.h"
 #include "ui/wellsection/wellsectiondialogs.h"
@@ -661,5 +662,5 @@ void TestM2WellSectionDisplayLifecycle::hiddenHostPromotedPanelKeepsHandlesUntil
   QVERIFY(reopened.vref != first.vref);
 }
 
-QTEST_MAIN(TestM2WellSectionDisplayLifecycle)
+PALEO_QTEST_MAIN( TestM2WellSectionDisplayLifecycle )
 #include "tst_m2_wellsection_display_lifecycle.moc"

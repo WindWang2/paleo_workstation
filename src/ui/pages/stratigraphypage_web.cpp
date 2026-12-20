@@ -1,5 +1,6 @@
 // 层：视图
 #include "stratigraphypage.h"
+#include "stratigraphy_constants.h"
 #include "../windowsizing_internal.h"
 #include "../../workflow/stratigraphyworkflow.h"
 
@@ -362,9 +363,11 @@ void StratigraphyPage::showSequenceDialog() {
   auto *scopeCombo = new QComboBox(&dialog);
   scopeCombo->setObjectName(QStringLiteral("sequenceScopeCombo"));
   scopeCombo->addItem(tr("全部完整段（E12 / E3 / E4）"), QString());
-  scopeCombo->addItem(tr("E12（T70–T72）"), QStringLiteral("E12"));
-  scopeCombo->addItem(tr("E3（T72–T73）"), QStringLiteral("E3"));
-  scopeCombo->addItem(tr("E4（T73–T80）"), QStringLiteral("E4"));
+  const auto &b = paleo::stratigraphy_ui::kRegionalBoundaries;
+  const auto &s = paleo::stratigraphy_ui::kSegmentScopes;
+  scopeCombo->addItem(tr("%1（%2–%3）").arg(QLatin1String(s[0]), QLatin1String(b[0]), QLatin1String(b[1])), QLatin1String(s[0]));
+  scopeCombo->addItem(tr("%1（%2–%3）").arg(QLatin1String(s[1]), QLatin1String(b[1]), QLatin1String(b[2])), QLatin1String(s[1]));
+  scopeCombo->addItem(tr("%1（%2–%3）").arg(QLatin1String(s[2]), QLatin1String(b[2]), QLatin1String(b[3])), QLatin1String(s[2]));
   if (m_scope)
     scopeCombo->setCurrentIndex(std::max(0, scopeCombo->findData(m_scope->currentData())));
   form->addRow(tr("目标层段"), scopeCombo);

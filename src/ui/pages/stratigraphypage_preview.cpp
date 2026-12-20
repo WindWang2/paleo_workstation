@@ -1,5 +1,6 @@
 // 层：视图
 #include "stratigraphypage.h"
+#include "stratigraphy_constants.h"
 #include "stratigraphysectionview.h"
 #include "../../workflow/stratigraphysectionlinks.h"
 #include "../../workflow/stratigraphyworkflow.h"
@@ -141,10 +142,7 @@ void StratigraphyPage::refreshPreview() {
         row.source, row.status, row.segment});
    continue;
   }
-  const bool regional = row.role == QLatin1String("T70") ||
-                        row.role == QLatin1String("T72") ||
-                        row.role == QLatin1String("T73") ||
-                        row.role == QLatin1String("T80");
+  const bool regional = paleo::stratigraphy_ui::isRegionalBoundary(row.role);
   const QString label = regional
       ? row.role
       : (names.value(row.wellId).value(row.name) > 1

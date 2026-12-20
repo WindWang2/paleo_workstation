@@ -1,5 +1,6 @@
 // 层：视图
 #include "stratigraphypage.h"
+#include "stratigraphy_constants.h"
 #include "../notifications/paleonotify.h"
 #include "../shortcuts/shortcutcatalog.h"
 #include <QShortcut>
@@ -123,7 +124,9 @@ void StratigraphyPage::buildEditor(QBoxLayout* layout) {
  m_direction=new QComboBox(editor);m_direction->setObjectName(QStringLiteral("cycleDirection"));m_direction->addItem(tr("方向待定"),0);m_direction->addItem(tr("正旋回"),1);m_direction->addItem(tr("反旋回"),-1);
  form->addRow(tr("界线／旋回名称"),m_name);form->addRow(tr("界线 MD"),m_depth);form->addRow(m_lock);
  auto* boundaryRole=new QComboBox(editor);boundaryRole->setObjectName(QStringLiteral("newBoundaryRole"));
- boundaryRole->addItem(tr("内部旋回界线"),QString());for(const char* role:{"T70","T72","T73","T80"})boundaryRole->addItem(tr("区域界面 %1").arg(QLatin1String(role)),QLatin1String(role));
+ boundaryRole->addItem(tr("内部旋回界线"),QString());
+ for(const char* role:paleo::stratigraphy_ui::kRegionalBoundaries)
+  boundaryRole->addItem(tr("区域界面 %1").arg(QLatin1String(role)),QLatin1String(role));
  form->addRow(tr("新增界线类型"),boundaryRole);
  const auto button=[this,editor,form](const QString& text,const char* name,const auto& fn){auto* b=new QPushButton(text,editor);b->setObjectName(QLatin1String(name));form->addRow(b);connect(b,&QPushButton::clicked,this,fn);return b;};
  button(tr("应用界线属性"),"applyBoundary",[this]{if(!m_selectedCycle&&!m_selectedObject.isEmpty())m_workflow->editBoundary(m_selectedWell,m_selectedObject,m_depth->value(),m_name->text(),m_lock->isChecked());});
@@ -158,10 +161,12 @@ void StratigraphyPage::buildAdvanced(QBoxLayout* layout) {
  button(tr("井序…"),"stratigraphyWellOrder",[this]{showWellOrder();});
  button(tr("应用分层到工程"),"activateStratigraphy",[this]{m_workflow->activateClassification(m_selectedWell);});
  m_flatten=new QComboBox(widget);m_flatten->setObjectName(QStringLiteral("flattenDatum"));m_flatten->addItem(tr("真实 MD"),QString());
- for(const char* r:{"T70","T72","T73","T80"})m_flatten->addItem(tr("拉平 %1").arg(QLatin1String(r)),QLatin1String(r));row->addWidget(m_flatten);
+ for(const char* r:paleo::stratigraphy_ui::kRegionalBoundaries)
+  m_flatten->addItem(tr("拉平 %1").arg(QLatin1String(r)),QLatin1String(r));
+ row->addWidget(m_flatten);
  connect(m_flatten,&QComboBox::currentIndexChanged,this,[this]{if(m_section&&!m_reloadPreview){m_section->setDatumMarker(m_flatten->currentData().toString());fitFormation();}m_workflow->setViewOptions({{"flatten",m_flatten->currentData().toString()}});});
  auto* second=new QHBoxLayout;box->addLayout(second);m_scope=new QComboBox(widget);m_scope->setObjectName(QStringLiteral("segmentScope"));m_scope->addItem(tr("全部段"),QString());
- for(const char* r:{"E12","E3","E4"})m_scope->addItem(QLatin1String(r),QLatin1String(r));second->addWidget(m_scope);
+ for(const char* r:paleo::stratigraphy_ui::kSegmentScopes)m_scope->addItem(QLatin1String(r),QLatin1String(r));second->addWidget(m_scope);
  connect(m_scope,&QComboBox::currentIndexChanged,this,[this]{m_workflow->setViewOptions({{"segmentScope",m_scope->currentData().toString()}});});
  auto* derive=new QPushButton(tr("重算所选段曲线"),widget);derive->setObjectName(QStringLiteral("calculateCurves"));second->addWidget(derive);connect(derive,&QPushButton::clicked,this,[this]{m_workflow->derive(m_scope->currentData().toString());});
  m_template=new QComboBox(widget);m_template->setObjectName(QStringLiteral("referenceTemplate"));second->addWidget(m_template,1);

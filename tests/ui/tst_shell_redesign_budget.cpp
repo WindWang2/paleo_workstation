@@ -27,6 +27,7 @@
 #include "ui/workspace/viewoutlinehost.h"
 #include "ui/workspace/workspacecontextbar.h"
 #include "ui/workspace/workspaceinspectorpanel.h"
+#include "ui/workspacedockdocuments.h"
 #include "workflow/commanddispatcher.h"
 
 #include <qgsmapcanvas.h>
@@ -215,6 +216,39 @@ private slots:
              "errorHistoryDock must be tabified onto bottomDock");
     errorDock->hide();
     bottomDock->hide();
+  }
+
+  void testPreviewDocIdClassificationStrictPrefix() {
+    QgisCanvasController canvas(m_ctx);
+    PaleoMainWindow win(&canvas, m_ctx->projectSvc(), m_ctx->layerSvc(), m_ctx->toolSvc(),
+                        m_ctx->selection());
+    auto *docs = win.findChild<WorkspaceDockDocuments *>();
+    auto *ctxBar = win.findChild<WorkspaceContextBar *>(QStringLiteral("workspaceContextBar"));
+    QVERIFY(docs && ctxBar);
+
+    docs->adoptDocument(QStringLiteral("preview:my_well_report.pdf"), new QWidget(&win),
+                        QStringLiteral("well_report"), true);
+    docs->openDocument(QStringLiteral("preview:my_well_report.pdf"));
+    QCOMPARE(ctxBar->activeViewTypeId(),
+             QString::fromLatin1(paleo::workspace::ViewTypeIds::kTable));
+
+    docs->adoptDocument(QStringLiteral("preview:dashboard_export.pdf"), new QWidget(&win),
+                        QStringLiteral("dash_export"), true);
+    docs->openDocument(QStringLiteral("preview:dashboard_export.pdf"));
+    QCOMPARE(ctxBar->activeViewTypeId(),
+             QString::fromLatin1(paleo::workspace::ViewTypeIds::kTable));
+
+    docs->adoptDocument(QStringLiteral("preview:model-well:42"), new QWidget(&win),
+                        QStringLiteral("W42"), true);
+    docs->openDocument(QStringLiteral("preview:model-well:42"));
+    QCOMPARE(ctxBar->activeViewTypeId(),
+             QString::fromLatin1(paleo::workspace::ViewTypeIds::kWellComposite));
+
+    docs->adoptDocument(QStringLiteral("preview:graph:g1"), new QWidget(&win),
+                        QStringLiteral("G1"), true);
+    docs->openDocument(QStringLiteral("preview:graph:g1"));
+    QCOMPARE(ctxBar->activeViewTypeId(),
+             QString::fromLatin1(paleo::workspace::ViewTypeIds::kDataGraph));
   }
 
   void testCorrelationNonDestructiveDockPolicy() {

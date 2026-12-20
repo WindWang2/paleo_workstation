@@ -210,17 +210,19 @@ void PaleoMainWindow::syncWorkspaceContextBar()
     viewTypeId = QString::fromLatin1(ViewTypeIds::kFence);
     viewLabel = tr("栅状图");
   } else if (docId.startsWith(QLatin1String("preview:"))) {
-    if (docId == QLatin1String("preview:project_dashboard") || docId.contains(QLatin1String("dashboard"))) {
+    if (docId == QLatin1String("preview:project_dashboard") || docId.startsWith(QLatin1String("preview:dashboard:"))) {
       viewTypeId = QString::fromLatin1(ViewTypeIds::kDashboard);
       viewLabel = tr("工区看板");
       showStrat = false;
       defaultChannel = LinkageChannel::None;
-    } else if (docId == QLatin1String("preview:graph") || docId.contains(QLatin1String("graph"))) {
+    } else if (docId == QLatin1String("preview:graph") || docId.startsWith(QLatin1String("preview:graph:"))) {
       viewTypeId = QString::fromLatin1(ViewTypeIds::kDataGraph);
       viewLabel = tr("资料图谱");
       showStrat = false;
       defaultChannel = LinkageChannel::None;
-    } else if (docId.startsWith(QLatin1String("preview:model-well:")) || docId.contains(QLatin1String("well"))) {
+    } else if (docId.startsWith(QLatin1String("preview:model-well:")) ||
+               docId.startsWith(QLatin1String("preview:well:")) ||
+               docId.startsWith(QLatin1String("preview:well_log:"))) {
       viewTypeId = QString::fromLatin1(ViewTypeIds::kWellComposite);
       viewLabel = tr("单井柱状图");
       showStrat = true;

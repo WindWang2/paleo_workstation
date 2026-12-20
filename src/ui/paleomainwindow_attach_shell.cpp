@@ -6,6 +6,9 @@
 #include "workspacedockdocuments.h"
 #include "ui/host/ipaleoview.h"
 #include "ui/workspace/compositeviewtab.h"
+#include "ui/workspace/viewoutlinehost.h"
+#include "ui/workspace/workspaceinspectorpanel.h"
+#include "ui/workspace/workspacestatusbar.h"
 #include <algorithm>
 #include "paleomainwindow.h"
 #include "commandactionbinder.h"
@@ -671,6 +674,18 @@ void PaleoMainWindow::attachAiAssistant(AiChatController *controller)
     QStringList labels;
     if (m_projectSvc && !m_projectSvc->projectPath().isEmpty())
       labels << tr("工程 %1").arg(QFileInfo(m_projectSvc->projectPath()).completeBaseName());
+    if (m_inspectorPanel && !m_inspectorPanel->activeViewTypeId().isEmpty()) {
+      QString viewLabel = m_inspectorPanel->viewValueText();
+      if (m_viewOutlineHost && m_viewOutlineHost->isCompositePaneContext())
+        viewLabel += tr("（组合分屏聚焦窗格）");
+      labels << tr("当前视图 %1").arg(viewLabel);
+    }
+    if (m_statusController && m_statusController->channelPill()) {
+      const auto ch = m_statusController->channelPill()->channel();
+      labels << (ch == paleo::workspace::LinkageChannel::None
+                     ? tr("联动频道 独立")
+                     : tr("联动频道 %1").arg(paleo::workspace::linkageChannelId(ch)));
+    }
     const auto *layer = m_canvasCtl && m_canvasCtl->canvas() ? m_canvasCtl->canvas()->currentLayer() : nullptr;
     const auto layerId = layer ? layer->customProperty("paleoLayerId").toString() : QString();
     const auto version = m_workbench && !layerId.isEmpty() ? m_workbench->versionForLayer(layerId) : CatalogVersion{};

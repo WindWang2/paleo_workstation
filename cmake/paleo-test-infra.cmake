@@ -379,14 +379,6 @@ if(PALEO_PYTHON3)
            ${CMAKE_SOURCE_DIR}/tools/check_ui_invariants.py --strict)
   add_test(NAME ui_invariants_selftest COMMAND ${PALEO_PYTHON3}
            ${CMAKE_SOURCE_DIR}/tools/check_ui_invariants.py --selftest)
-  # #502：视图层文件规模闸（src/ui 单文件 ≤1000 行，baseline 只缩不涨）。
-  # 已闸 include 层（layering）与动画/色值/DPR（ui_invariants），体量侧此前无闸。
-  add_test(NAME ui_size COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_ui_size.py)
-  add_test(NAME ui_size_strict COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_ui_size.py --strict)
-  add_test(NAME ui_size_selftest COMMAND ${PALEO_PYTHON3}
-           ${CMAKE_SOURCE_DIR}/tools/check_ui_size.py --selftest)
   # #538/#1122/#981：src 各顶层单文件 ≤1000 行、单函数 ≤200 行、物理行
   # ≤180 字符。src/ui 阈值不放宽。baseline 只缩不涨；--strict 绿门，不靠
   # 上调已有 ui 冻结值换绿。known-reds.json 不再登记 file_budget。
@@ -526,7 +518,6 @@ if(PALEO_PYTHON3)
                        ci_gate_rules ci_gate_rules_selftest
                        ui_invariants ui_invariants_strict ui_invariants_selftest
                        i18n i18n_selftest ui_tokens ui_tokens_strict ui_tokens_selftest
-                       ui_size ui_size_strict ui_size_selftest
                        file_budget file_budget_strict file_budget_selftest
                        qgis_versions qgis_versions_selftest
                        qgis_resources_selftest env_redset_validate env_redset_selftest
@@ -551,7 +542,6 @@ if(PALEO_PYTHON3)
       ui_invariants ui_invariants_strict ui_invariants_selftest
       i18n i18n_selftest
       ui_tokens ui_tokens_strict ui_tokens_selftest
-      ui_size ui_size_strict ui_size_selftest
       file_budget file_budget_strict file_budget_selftest
       signal_ownership signal_ownership_selftest
       qgis_versions qgis_versions_selftest

@@ -146,8 +146,6 @@ jobs:
           python3 tools/check_qgis_spread.py --strict
           python3 tools/check_ui_invariants.py --strict
           python3 tools/check_ui_invariants.py --selftest
-          python3 tools/check_ui_size.py --strict
-          python3 tools/check_ui_size.py --selftest
           # #876：ui_tokens 与 ctest ui_tokens/_strict（linux 必过）同口径，
           # 免得 lint「Source gates 绿」不代表表意 token 面。
           python3 tools/check_ui_tokens.py --strict

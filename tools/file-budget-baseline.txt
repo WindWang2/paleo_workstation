@@ -74,7 +74,7 @@
 #     拆为 buildColorControls/buildRenderControls/buildSweepControls/
 #     buildViewControls 后编排函数 <200 行）；
 #   - 下调冻结值（仍超标、可收紧）：seismic3dviewpanel.cpp:file 1839→1827
-#     （同上拆分后实测；ui-size-baseline.txt 同步下调）。
+#     （同上拆分后实测；ui-size-baseline.txt 已随 check_ui_size.py 退役）。
 # 基线：master @ ddd1325e 实测 src/ui 超标 61 项（file 12 / fn 49）。
 # 注：#502 正文的「43 个 >1000 行」是全仓口径；src/ui 内为 12 个。
 # #538 接线时只缩不涨对账（2026-10-18，工具实测）：

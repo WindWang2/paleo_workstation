@@ -3,12 +3,14 @@
 #include "paleomainwindow.h"
 #include "../qgis/qgiscanvascontroller.h"
 #include "../qgis/qgisprojectservice.h"
+#include "datapreview/datapreviewtabs.h"
 #include "edittools/editingtoolbar.h"
 #include "edittools/undogrouprouter.h"
 #include "host/shellhookregistry.h"
 #include "host/viewregistry.h"
 #include "linkage/selectioncontext.h"
 #include "linkage/viewlinkagehub.h"
+#include "workspace/builtinviewfactories.h"
 #include "workspace/viewoutlinehost.h"
 #include "workspace/workspacecontextbar.h"
 #include "workspace/workspaceinspectorpanel.h"
@@ -23,6 +25,62 @@
 #include "services/workspace/viewdescriptor.h"
 #include "ui/paleotheme.h"
 #include <QLabel>
+#include <QPushButton>
+
+namespace paleo::workspace_shell {
+BuiltinViewCallbacks makeBuiltinViewCallbacks(
+    PaleoMainWindow *window,
+    WorkspaceDockDocuments *docs,
+    std::function<bool(const QString &)> openPreviewDoc,
+    std::function<void(const QString &, const QVariantMap &)> triggerCmd) {
+  BuiltinViewCallbacks cb;
+  cb.openInHost = [window, docs, openPreviewDoc = std::move(openPreviewDoc),
+                   triggerCmd = std::move(triggerCmd)](
+                      const paleo::workspace::ViewOpenRequest &req) -> bool {
+    using namespace paleo::workspace;
+    if (!window) return false;
+    const QString &typeId = req.preferredViewTypeId;
+    if (typeId == QLatin1String(ViewTypeIds::kMap2D)) {
+      window->showPage(QStringLiteral("compose"));
+      return true;
+    }
+    if (typeId == QLatin1String(ViewTypeIds::kSeismic3D)) {
+      return docs && docs->openDocument(QStringLiteral("seismic3dDock"));
+    }
+    if (typeId == QLatin1String(ViewTypeIds::kSeismicSection)) {
+      if (req.primaryItem.kind == QLatin1String(DataItemKinds::kSeismicSectionObject) &&
+          !req.primaryItem.id.isEmpty() && triggerCmd) {
+        triggerCmd(QStringLiteral("view.openSeismicSectionTab"),
+                   QVariantMap{{QStringLiteral("sectionId"), req.primaryItem.id}});
+        return true;
+      }
+      return docs && docs->openDocument(QStringLiteral("seismicSectionDock"));
+    }
+    if (typeId == QLatin1String(ViewTypeIds::kWellSection)) {
+      return docs && docs->openDocument(QStringLiteral("wellSectionDock"));
+    }
+    if (typeId == QLatin1String(ViewTypeIds::kStratigraphyCorr)) {
+      window->showPage(QStringLiteral("correlation"));
+      return true;
+    }
+    if (typeId == QLatin1String(ViewTypeIds::kWellComposite)) {
+      if (openPreviewDoc && req.primaryItem.isValid() && openPreviewDoc(req.primaryItem.id)) {
+        return true;
+      }
+      window->showPage(QStringLiteral("data"));
+      return true;
+    }
+    if ((typeId == QLatin1String(ViewTypeIds::kTable) ||
+         typeId == QLatin1String(ViewTypeIds::kOffice) ||
+         typeId == QLatin1String(ViewTypeIds::kImageGeoref)) &&
+        openPreviewDoc && req.primaryItem.isValid()) {
+      return openPreviewDoc(req.primaryItem.id);
+    }
+    return false;
+  };
+  return cb;
+}
+} // namespace paleo::workspace_shell
 #include <QPointer>
 #include <QShortcut>
 #include <QStatusBar>
@@ -188,6 +246,14 @@ void PaleoMainWindow::syncWorkspaceContextBar()
 
   QString activeInstanceId = docId.isEmpty() ? (surface.isEmpty() ? QStringLiteral("surface.compose") : QStringLiteral("surface.") + surface) : docId;
   if (m_workspaceDocuments) {
+    if (viewRegistry() && !viewRegistry()->contains(QString::fromLatin1(ViewTypeIds::kMap2D))) {
+      registerBuiltinViewFactories(
+          viewRegistry(),
+          paleo::workspace_shell::makeBuiltinViewCallbacks(
+              this, m_workspaceDocuments,
+              [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); },
+              [this](const QString &cmd, const QVariantMap &args) { triggerCommand(cmd, args); }));
+    }
     if (QWidget *curWidget = m_workspaceDocuments->currentDocumentContent()) {
       const QString propId = curWidget->property("paleo.viewInstanceId").toString();
       if (!propId.isEmpty()) activeInstanceId = propId;
@@ -328,11 +394,25 @@ void PaleoMainWindow::openCompositePreset(const QString &presetId)
     auto *titleLbl = new QLabel(title, card);
     titleLbl->setAlignment(Qt::AlignCenter);
     PaleoTheme::applyThemedStyleSheet(titleLbl, [] { return PaleoTheme::sectionTitleStyleSheet(); });
-    auto *subLbl = new QLabel(tr("数据未加载时显示视图占位"), card);
+    auto *subLbl = new QLabel(tr("该视图当前在独立主标签页中运行"), card);
     subLbl->setAlignment(Qt::AlignCenter);
     PaleoTheme::applyThemedStyleSheet(subLbl, [] { return PaleoTheme::mutedCaptionStyleSheet(); });
+    auto *openBtn = new QPushButton(tr("打开「%1」").arg(title), card);
+    openBtn->setObjectName(QStringLiteral("compositeOpenHostView.") + leaf.viewTypeId);
+    openBtn->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    const QString targetTypeId = leaf.viewTypeId;
+    connect(openBtn, &QPushButton::clicked, this, [this, targetTypeId] {
+      ViewOpenRequest req;
+      req.preferredViewTypeId = targetTypeId;
+      const auto cb = paleo::workspace_shell::makeBuiltinViewCallbacks(
+          this, m_workspaceDocuments,
+          [this](const QString &id) { return m_previewTabs && m_previewTabs->openDocumentById(id); },
+          [this](const QString &cmd, const QVariantMap &args) { triggerCommand(cmd, args); });
+      if (cb.openInHost) (void)cb.openInHost(req);
+    });
     lay->addWidget(titleLbl);
     lay->addWidget(subLbl);
+    lay->addWidget(openBtn, 0, Qt::AlignHCenter);
     lay->addStretch(1);
     if (auto *hub = linkageHub())
       hub->registerView(leaf.viewInstanceId, leaf.linkageChannel,

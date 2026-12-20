@@ -115,6 +115,38 @@ private slots:
     const auto badVer = WorkspaceSessionService::fromVariantMap({{QStringLiteral("version"), 99}});
     QVERIFY(!badVer);
     QCOMPARE(badVer.code(), QStringLiteral("workspace.unsupported_version"));
+
+    const auto negVer = WorkspaceSessionService::fromVariantMap({{QStringLiteral("version"), -1}});
+    QVERIFY(!negVer);
+    QCOMPARE(negVer.code(), QStringLiteral("workspace.unsupported_version"));
+  }
+
+  void testLegacyV0MigrationToV1() {
+    // Missing version key upgrades cleanly to v1 with empty tabs list.
+    const auto missingVer = WorkspaceSessionService::fromVariantMap(
+        {{QStringLiteral("projectPath"), QStringLiteral("C:/legacy/area.qgz")}});
+    QVERIFY2(missingVer.hasValue(), qPrintable(missingVer.message()));
+    QCOMPARE(missingVer.value().version, 1);
+    QCOMPARE(missingVer.value().projectPath, QStringLiteral("C:/legacy/area.qgz"));
+    QVERIFY(missingVer.value().tabs.isEmpty());
+
+    // Explicit version 0 with tabs upgrades cleanly to v1.
+    QVariantMap v0;
+    v0.insert(QStringLiteral("version"), 0);
+    v0.insert(QStringLiteral("projectPath"), QStringLiteral("C:/legacy/v0.qgz"));
+    const QVariantList tabs{QVariantMap{
+        {QStringLiteral("tabId"), QStringLiteral("sec:1")},
+        {QStringLiteral("title"), QStringLiteral("Legacy Section")},
+        {QStringLiteral("layout"),
+         ViewLayoutNode::makeLeaf(QStringLiteral("p1"),
+                                  QString::fromLatin1(ViewTypeIds::kSeismicSection))
+             .toVariantMap()}}};
+    v0.insert(QStringLiteral("tabs"), tabs);
+    const auto migrated = WorkspaceSessionService::fromVariantMap(v0);
+    QVERIFY2(migrated.hasValue(), qPrintable(migrated.message()));
+    QCOMPARE(migrated.value().version, 1);
+    QCOMPARE(migrated.value().tabs.size(), 1);
+    QCOMPARE(migrated.value().tabs.first().tabId, QStringLiteral("sec:1"));
   }
 
   void testMultiTabMixedChannelsRoundTrip() {

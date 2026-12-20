@@ -3,6 +3,9 @@
 #include "ribbontitlefit.h"
 #include "../services/previewdoc.h"
 #include "workspacefocus.h"
+#include "workspacedockdocuments.h"
+#include "ui/host/ipaleoview.h"
+#include "ui/workspace/compositeviewtab.h"
 #include <algorithm>
 #include "paleomainwindow.h"
 #include "commandactionbinder.h"
@@ -86,6 +89,27 @@ bool locatorHorizonAccepted(QgisLayerService *layers, const QString &horizon)
       PaleoMainWindow::tr("正在编辑未保存内容——先保存或放弃编辑，再切换层位（定位器切换已拒绝）"),
       QStringLiteral("Paleo"), Qgis::MessageLevel::Warning);
   return false;
+}
+
+bool settleActiveViewOnProjectSave(WorkspaceDockDocuments *docs, QStatusBar *bar)
+{
+  bool hasAutoSavedObjectView = false;
+  if (docs)
+  {
+    QWidget *cur = docs->currentDocumentContent();
+    if (auto *comp = qobject_cast<CompositeViewTab *>(cur))
+      cur = comp->paneContent(comp->focusedPaneId());
+    if (auto *view = dynamic_cast<paleo::workspace::IPaleoView *>(cur))
+    {
+      hasAutoSavedObjectView =
+          view->viewTypeId() == QLatin1String(paleo::workspace::ViewTypeIds::kSeismicSection);
+      if (auto *session = view->editSession(); session && session->isDirty())
+        (void)session->save();
+    }
+  }
+  if (bar && hasAutoSavedObjectView)
+    bar->showMessage(PaleoMainWindow::tr("工程已保存（剖面对象改动已实时写入工程库）"), 5000);
+  return hasAutoSavedObjectView;
 }
 } // namespace
 
@@ -237,8 +261,8 @@ PaleoEditingToolbar *PaleoMainWindow::attachShellSurfaces(
             res.ok ? Qgis::MessageLevel::Info : Qgis::MessageLevel::Critical);
         if (res.ok)
         {
-          if (statusBar())
-            showProjectSaveFeedback();
+          if (statusBar()) showProjectSaveFeedback();
+          (void)settleActiveViewOnProjectSave(m_workspaceDocuments, statusBar());
           updateWindowTitle();
         }
         else if (QGuiApplication::platformName() != QLatin1String("offscreen"))

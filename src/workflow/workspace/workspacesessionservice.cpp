@@ -288,17 +288,38 @@ QVariantMap WorkspaceSessionService::toVariantMap(const WorkspaceSessionSnapshot
   return map;
 }
 
+namespace {
+
+// Upgrades legacy (missing/v0) workspace session snapshots forward to kSessionSchemaVersion.
+// Returns false for negative or future unsupported schema versions.
+bool migrateSessionMap(int fromVersion, QVariantMap &map) {
+  if (fromVersion < 0 || fromVersion > kSessionSchemaVersion) {
+    return false;
+  }
+  if (fromVersion == 0) {
+    map.insert(QStringLiteral("version"), kSessionSchemaVersion);
+    if (!map.contains(QStringLiteral("tabs"))) {
+      map.insert(QStringLiteral("tabs"), QVariantList{});
+    }
+  }
+  return true;
+}
+
+} // namespace
+
 paleo::Result<WorkspaceSessionSnapshot> WorkspaceSessionService::fromVariantMap(const QVariantMap &map) {
-  const int version = map.value(QStringLiteral("version")).toInt();
-  if (version != kSessionSchemaVersion) {
+  QVariantMap working = map;
+  const int rawVersion = working.value(QStringLiteral("version"), 0).toInt();
+  if (!migrateSessionMap(rawVersion, working)) {
     return paleo::Result<WorkspaceSessionSnapshot>::error(
         QStringLiteral("workspace.unsupported_version"),
-        QStringLiteral("Unsupported workspace session version: %1").arg(version));
+        QStringLiteral("Unsupported workspace session version: %1").arg(rawVersion));
   }
+  const int version = working.value(QStringLiteral("version")).toInt();
   WorkspaceSessionSnapshot snap;
   snap.version = version;
-  snap.projectPath = map.value(QStringLiteral("projectPath")).toString();
-  for (const QVariant &entry : map.value(QStringLiteral("tabs")).toList()) {
+  snap.projectPath = working.value(QStringLiteral("projectPath")).toString();
+  for (const QVariant &entry : working.value(QStringLiteral("tabs")).toList()) {
     const QVariantMap t = entry.toMap();
     WorkspaceTabSnapshot tab;
     tab.tabId = t.value(QStringLiteral("tabId")).toString();

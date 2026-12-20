@@ -28,7 +28,6 @@
 #include "pages/pageshared.h"
 #include "pages/datalist.h"
 #include "dialogs/griddingdialog.h"
-#include "correlationpanel.h"
 #include "correlation/petrophyspanel.h"
 #include "io/lasdoc.h"
 #include "datapreview/datapreviewtabs.h"
@@ -58,6 +57,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QPointer>
+#include <QSet>
 #include "notifications/paleonotify.h"
 #include <QStackedLayout>
 #include <QStatusBar>
@@ -596,40 +596,10 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   m_wellCompositeDerivedSink = attachWellCompositeDerived(this, m_previewDoc ? m_previewDoc->catalog() : nullptr);
   attachSections(seismicLink);
   attachWellSection(taskSvc, store); // 连井剖面 dock ← workflow + 编辑产物落库（store）
-  WellCorrelationPanel *corrPanel = nullptr;
-  if (findChild<QTabWidget *>(QStringLiteral("bottomTabs")))
-  {
-    if (m_selection)
-    {
-      // This retained controller view is not a tab page. Keep it outside the
-      // tab container and explicitly hidden: an unmanaged child of QTabWidget
-      // would be shown over whichever bottom page the user opens.
-      corrPanel = new WellCorrelationPanel(m_selection, this);
-      corrPanel->hide();
-      corrPanel->setObjectName(QStringLiteral("correlationPanel"));
-      corrPanel->setLasDocService(m_previewDoc); corrPanel->setTaskService(taskSvc); // #973 共享门面注入；B1 quiet 异步
-      // goal/ui-experience-polish：异步 LAS 解析失败此前全仓无消费者——井列
-      // 静默不出现对用户不可见；接状态栏 + MessageLog（错误可见，E1 弹窗豁免）。
-      connect(corrPanel, &WellCorrelationPanel::lasLoadError, this,
-              [this](const QString &wellId, const QString &reason) {
-                statusBar()->showMessage(
-                    tr("测井 %1 曲线加载失败：%2").arg(wellId, reason), 6000);
-                QgsMessageLog::logMessage(
-                    tr("连井剖面：井 %1 LAS 加载失败 — %2").arg(wellId, reason),
-                    QStringLiteral("Paleo"));
-              });
-      // 2026-10-11 用户要求：底栏不再放「测井对比」页签——多井曲线对比走
-      // 连井剖面。面板本体保留不挂页签（常驻隐藏）：测井计算仍以它的井集
-      // 为范围、计算曲线并入它的曲线集（mergeComputedCurves），objectName
-      // 不变（测试与装配按名查找）。
-      m_corrPanel = corrPanel;
-    }
-  }
 
   // goal/petrophysics-logs：测井计算面板（视图只发意图信号）+ 壳层编排：
-  // 井集 = 连井面板当前井 → catalog 解析 LAS → PetroPhysTaskService 批任务
-  // （进度/取消/产物落盘走写队列 + catalog DERIVED 登记）→ 结果曲线并回
-  // 曲线集（mergeComputedCurves，上轨由用户勾选驱动）。#973：服务经 setSharedServices 注入。
+  // 井集 = catalog 全部 well_log（m_petroPhysWellIds，替代常驻隐藏 WellCorrelationPanel）
+  // → catalog 解析 LAS → PetroPhysTaskService 批任务（进度/取消/产物落盘走写队列 + catalog DERIVED 登记）。
   if (auto *bottomTabs = findChild<QTabWidget *>(QStringLiteral("bottomTabs")))
   {
     auto *petroPanel = new paleo::petrophys::PetroPhysPanel(bottomTabs);
@@ -638,17 +608,15 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
     if (m_petroPhysSvc)
     {
       connect(petroPanel, &paleo::petrophys::PetroPhysPanel::computeRequested, this,
-              [this, petroPanel, corrPanel](
+              [this, petroPanel](
                   const paleo::petrophys::PetroPhysTaskService::BatchRequest &intent) {
-                if (!corrPanel || corrPanel->wellCount() == 0)
+                if (m_petroPhysWellIds.isEmpty())
                 {
                   petroPanel->showResult(
                       false, tr("井集为空——先在数据页导入井（含 LAS）"));
                   return;
                 }
-                QStringList wellIds;
-                for (int i = 0; i < corrPanel->wellCount(); ++i)
-                  wellIds.append(corrPanel->wellAt(i));
+                const QStringList wellIds = m_petroPhysWellIds;
                 auto *catalog = m_previewDoc ? m_previewDoc->catalog() : nullptr;
                 // projectDir = catalogPath 去固定后缀（derivedsink.cpp 同先例；
                 // 形状异常 → 空 = 工程目录未解析，如实报错）
@@ -660,12 +628,9 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                         ? catPath.left(catPath.size() - catSuffix.size())
                         : QString();
                 QStringList missing;
-                // #276：面板井表是资产 id（ast-N），resolveWellLas 要井实体 id
-                // （well-N）——先映射再解析；成果回填时按映射反向键回资产 id
-                // （mergeComputedCurves 以面板井 id 为键）。同实体在面板重复
-                // 出现（资产 id + 直传实体 id）时只解析一次，回填键取先出现
-                // 的面板 id（生产面板全是资产 id，资产行赢）。
-                QHash<QString, QString> entityToPanel;
+                // #276：井集是资产 id（ast-N），resolveWellLas 要井实体 id（well-N）——
+                // 先映射去重再解析。
+                QSet<QString> seenEntities;
                 QStringList entityIds;
                 if (catalog)
                 {
@@ -673,9 +638,9 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                       mapPanelWellsToEntities(catalog, wellIds, &missing);
                   for (const auto &m : mapped)
                   {
-                    if (entityToPanel.contains(m.entityId))
+                    if (seenEntities.contains(m.entityId))
                       continue;
-                    entityToPanel.insert(m.entityId, m.panelId);
+                    seenEntities.insert(m.entityId);
                     entityIds.append(m.entityId);
                   }
                 }
@@ -685,7 +650,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                   req.wells = paleo::petrophys::PetroPhysTaskService::resolveWellLas(
                       catalog, projDir, entityIds, &missing);
                 }
-                petroPanel->setWellScope(corrPanel->wellCount(), req.wells.size());
+                petroPanel->setWellScope(wellIds.size(), req.wells.size());
                 if (req.wells.isEmpty())
                 {
                   petroPanel->showResult(
@@ -697,37 +662,21 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
                     req, catalog, projDir + QStringLiteral("/artifacts/derived/petrophys"),
                     // #973：批任务服务由组装根持有、可比本窗长寿——窗口/面板已销毁即不回调界面。
                     [self = QPointer<PaleoMainWindow>(this), petroPanel = QPointer<paleo::petrophys::PetroPhysPanel>(petroPanel),
-                     corrPanel = QPointer<WellCorrelationPanel>(corrPanel), req, entityToPanel, runGeneration = m_petroPhysGeneration](
+                     runGeneration = m_petroPhysGeneration](
                         bool ok, const paleo::petrophys::PetroPhysTaskService::BatchResult &res) {
                       if (!self || !petroPanel || runGeneration != self->m_petroPhysGeneration) return;
-                      int merged = 0;
-                      if (corrPanel)
+                      int produced = 0;
+                      for (const auto &w : res.wells)
                       {
-                        for (const auto &w : res.wells)
-                        {
-                          if (!w.ok || w.values.isEmpty())
-                            continue;
-                          LasCurve depth;
-                          depth.name = QStringLiteral("DEPT");
-                          depth.values = w.depths;
-                          LasCurve c;
-                          c.name = req.outputMnemonic;
-                          c.unit = req.outputUnit;
-                          c.descr = req.outputDescr;
-                          c.values = w.values;
-                          // #276：成果里的 wellId 是井实体 id，面板键是资产 id——
-                          // 按映射反查（未映射到则原样，兼容直传实体 id 的旧路径）。
-                          corrPanel->mergeComputedCurves(
-                              entityToPanel.value(w.wellId, w.wellId), {depth, c});
-                          ++merged;
-                        }
+                        if (w.ok && !w.values.isEmpty())
+                          ++produced;
                       }
                       QString extra = res.error.isEmpty() ? QString() : tr("（%1）").arg(res.error);
                       petroPanel->showResult(
-                          ok, tr("%1/%2 井完成，%3 条曲线并入曲线集%4")
+                          ok, tr("%1/%2 井完成，%3 条曲线已登记派生资产%4")
                                   .arg(res.succeeded)
                                   .arg(res.wells.size())
-                                  .arg(merged)
+                                  .arg(produced)
                                   .arg(extra));
                     });
                 if (m_petroPhysTask)
@@ -753,7 +702,7 @@ void PaleoMainWindow::attachWorkflows(PredictionWorkflow *pred, ConstraintWorkfl
   }
 
   // W4：按页拆接线——入口只排顺序；每页一段私有成员函数（本 TU）。
-  attachDataPage(dataPage, corrPanel, importSvc, taskSvc);
+  attachDataPage(dataPage, importSvc, taskSvc);
   attachPredictPage(predictPage, pred);
   attachConstraintPage(constraintPage, constraint);
   attachComposePage(composePage, compose, layoutSvc);

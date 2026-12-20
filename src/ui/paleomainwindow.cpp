@@ -19,7 +19,6 @@
 #include "metadata/faultsetstore.h" // #1003：析构处 unique_ptr 需完整类型
 #include "metadata/wellsectionstore.h"
 #include "paleoribbon.h" // SARibbon 壳公用件：主题/命令镜像
-#include "correlationpanel.h"
 #include "datapreview/datapreviewtabs.h"
 #include "decorations/paleodecorations.h"
 #include "edittools/editingtoolbar.h"
@@ -713,9 +712,8 @@ void PaleoMainWindow::resetProjectScopedState()
   if (m_previewDoc)
     m_previewDoc->resetProjectState();
 
-  // #156：测井对比井集/曲线/在途 LAS 清空；新工程打开后从 catalog 重灌。
-  if (m_corrPanel)
-    m_corrPanel->resetProject();
+  // #156：测井计算井集清空；新工程打开后从 catalog 重灌。
+  m_petroPhysWellIds.clear();
 
   ++m_seismicOpenGeneration;
   if (m_sectionWorkbench) m_sectionWorkbench->cancelPreviewData();
@@ -926,14 +924,8 @@ bool PaleoMainWindow::saveProjectThroughStore(PaleoProjectStore *store, QString 
 
 void PaleoMainWindow::refreshCorrelationWells()
 {
-  if (!m_corrPanel || !m_previewDoc)
+  if (!m_previewDoc)
     return;
-  QList<QPair<QString, QString>> wells;
-  const QStringList ids = m_previewDoc->assetIds(QStringLiteral("well_log"));
-  for (const QString &id : ids)
-    wells.append({id, m_previewDoc->assetSource(id)});
-  m_corrPanel->setWells(wells);
-  // 面板已不挂页签（2026-10-11 用户要求）：LAS 曲线只供展示轨用，这里
-  // 不再逐井解析——井集本身仍要维护（测井计算以它为计算范围）。
+  m_petroPhysWellIds = m_previewDoc->assetIds(QStringLiteral("well_log"));
 }
 

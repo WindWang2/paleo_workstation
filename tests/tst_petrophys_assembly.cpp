@@ -25,9 +25,7 @@
 #include "../src/services/paleotaskservice.h"
 #include "../src/services/petrophyscomputeservice.h"
 #include "../src/services/previewdoc.h"
-#include "../src/ui/correlation/curvebrowser.h"
 #include "../src/ui/correlation/petrophyspanel.h"
-#include "../src/ui/correlationpanel.h"
 #include "../src/ui/paleomainwindow.h"
 
 using paleo::petrophys::PetroPhysTaskService;
@@ -165,27 +163,20 @@ private slots:
     win.attachWorkflows(nullptr, nullptr, nullptr, nullptr, &svc, nullptr, nullptr, nullptr,
                         nullptr, nullptr, &taskSvc);
 
-    // 生产路径：井集由 refreshCorrelationWells 从 catalog 的 well_log 资产灌入
-    //（默认不同步加载 LAS，列占位即可承载计算曲线回填）。
+    // 生产路径：井集由 refreshCorrelationWells 从 catalog 的 well_log 资产灌入（无头 QStringList）。
     win.refreshCorrelationWells();
-    auto *corrPanel = win.findChild<WellCorrelationPanel *>(QStringLiteral("correlationPanel"));
     auto *petroPanel =
         win.findChild<paleo::petrophys::PetroPhysPanel *>(QStringLiteral("petrophysPanel"));
-    QVERIFY(corrPanel && petroPanel);
-    QCOMPARE(corrPanel->wellCount(), 1);
-    QCOMPARE(corrPanel->wellAt(0), assetId);
+    QVERIFY(petroPanel);
+    QCOMPARE(win.petroPhysWellIds(), QStringList{assetId});
 
     emit petroPanel->computeRequested(vshRequest());
 
-    auto *browser = corrPanel->findChild<CurveBrowser *>();
-    QVERIFY(browser);
-    QVERIFY2(waitFor([&] { return browser->mnemonics().contains(QStringLiteral("VSH")); }),
-             "计算曲线未并入面板行（超时）");
-
-    // 曲线并回同一行井——面板键是资产 id，不是井实体 id。
-    QCOMPARE(browser->wellId(), assetId);
-    const QString summary =
-        petroPanel->findChild<QLabel *>(QStringLiteral("petrophysStatus"))->text();
+    auto *statusLbl = petroPanel->findChild<QLabel *>(QStringLiteral("petrophysStatus"));
+    QVERIFY(statusLbl);
+    QVERIFY2(waitFor([&] { return statusLbl->text().contains(QStringLiteral("1/1")); }),
+             "测井计算未完成（超时）");
+    const QString summary = statusLbl->text();
     QVERIFY2(!summary.contains(QStringLiteral("井实体不存在")), qPrintable(summary));
     QVERIFY2(summary.contains(QStringLiteral("1/1")), qPrintable(summary));
 

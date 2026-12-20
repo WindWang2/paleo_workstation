@@ -22,7 +22,6 @@
 #include "../src/qgis/qgisprojectservice.h"
 #include "../src/qgis/qgisruntime.h"
 #include "../src/services/projectdata.h"
-#include "../src/ui/correlationpanel.h"
 #include "../src/ui/pages/pagepanels.h"
 #include "../src/workflow/workflows.h"
 
@@ -197,13 +196,9 @@ class TestThreeWay : public QObject
         // bottomTabs 先声明——addTab 会把面板 reparent 进去，栈析构倒序保证
         // 面板先死、自动脱离父子表，tabs 析构时不再二次 delete。
         QTabWidget bottomTabs;
-        WellCorrelationPanel wellPanel( &ctx );
-        wellPanel.setWells( { { QStringLiteral( "well-1" ), QStringLiteral( "A1" ) } } );
-        wellPanel.setManifestHorizons( { QStringLiteral( "D61" ) } );
-        wellPanel.markers()->setWellDepth( QStringLiteral( "D61" ),
-                                           QStringLiteral( "well-1" ), 2125.0f );
-        // 画布为空 → zoomToPoint 跳过但井点目标仍被记录（lastMapPoint）。
-        bottomTabs.addTab( &wellPanel, QStringLiteral( "连井剖面" ) );
+        QWidget wellTab;
+        QString lastScrollWell, lastScrollHorizon;
+        bottomTabs.addTab( &wellTab, QStringLiteral( "连井剖面" ) );
 
         // 信号化后的接缝（W3b）：locator 不持有面板——壳侧语义在这里用
         // 订阅信号复演（切底栏页签 + 滚到井分层）。
@@ -214,14 +209,15 @@ class TestThreeWay : public QObject
                           locator.locate( layerId, wkt, payload );
                         } );
         QObject::connect( &locator, &ThreeWayLocator::bottomTabFocusRequested,
-                          &bottomTabs, [&bottomTabs, &wellPanel]( const QString &tabId ) {
+                          &bottomTabs, [&bottomTabs, &wellTab]( const QString &tabId ) {
                           if ( tabId == QLatin1String( "correlation" ) )
-                            bottomTabs.setCurrentWidget( &wellPanel );
+                            bottomTabs.setCurrentWidget( &wellTab );
                         } );
         QObject::connect( &locator, &ThreeWayLocator::correlationFocusRequested,
-                          &wellPanel, [&wellPanel]( const QString &wellId,
+                          &bottomTabs, [&lastScrollWell, &lastScrollHorizon]( const QString &wellId,
                                                     const QString &horizon ) {
-                          wellPanel.scrollToWellTop( wellId, horizon );
+                          lastScrollWell = wellId;
+                          lastScrollHorizon = horizon;
                         } );
 
         QSignalSpy spy( &page, &ValidatePage::locateRequested );
@@ -257,16 +253,16 @@ class TestThreeWay : public QObject
         // 记目标不缩放）；② 底栏已切到连井面板且滚到该井该分层。
         QVERIFY( locator.hasMapPoint() );
         QCOMPARE( locator.lastMapPoint(), QPointF( 300.0, 400.0 ) );
-        QCOMPARE( bottomTabs.currentWidget(), static_cast<QWidget *>( &wellPanel ) );
-        QCOMPARE( wellPanel.lastScrollWell(), QStringLiteral( "well-1" ) );
-        QCOMPARE( wellPanel.lastScrollHorizon(), QStringLiteral( "D61" ) );
+        QCOMPARE( bottomTabs.currentWidget(), &wellTab );
+        QCOMPARE( lastScrollWell, QStringLiteral( "well-1" ) );
+        QCOMPARE( lastScrollHorizon, QStringLiteral( "D61" ) );
 
         // Non-residual issue (no wellId/inline) → only recorded targets stay
         // untouched: direct locate() with empty payload must not move panels.
-        const QString keepWell = wellPanel.lastScrollWell();
+        const QString keepWell = lastScrollWell;
         const QPointF keepPoint = locator.lastMapPoint();
         locator.locate( QStringLiteral( "some.layer" ), QString(), QVariantMap() );
-        QCOMPARE( wellPanel.lastScrollWell(), keepWell );
+        QCOMPARE( lastScrollWell, keepWell );
         QCOMPARE( locator.lastMapPoint(), keepPoint );
 
         // ---- T24：残差表行与问题行同一条 locateRequested --------------------
@@ -293,8 +289,8 @@ class TestThreeWay : public QObject
         QCOMPARE( rpayload.value( QStringLiteral( "inline" ) ).toInt(), 1520 );
         QVERIFY( rpayload.contains( QStringLiteral( "time_ms" ) ) );
         QCOMPARE( locator.lastMapPoint(), QPointF( 300.0, 400.0 ) );
-        QCOMPARE( wellPanel.lastScrollWell(), QStringLiteral( "well-1" ) );
-        QCOMPARE( wellPanel.lastScrollHorizon(), QStringLiteral( "D61" ) );
+        QCOMPARE( lastScrollWell, QStringLiteral( "well-1" ) );
+        QCOMPARE( lastScrollHorizon, QStringLiteral( "D61" ) );
 
         // 选中残差行 → inline 可解 →「在数据页看这条剖面」可用；点击把整份
         // 载荷发给 shell（inline=1520 + time_ms）。
@@ -380,18 +376,6 @@ class TestThreeWay : public QObject
                   QStringLiteral( "well-1" ) );
     }
 
-    // 连井面板新 API 的独立行为：未知井只记目标不滚动（ SeismicPreviewPanel
-    // 已随 T30 退役——测线跳转走「在数据页看这条剖面」，不再有 gotoLine ）。
-    void panelScrollApis()
-    {
-        SelectionContext ctx;
-        WellCorrelationPanel wellPanel( &ctx );
-
-        // Empty panel: scroll target still recorded.
-        wellPanel.scrollToWellTop( QStringLiteral( "well-X" ), QStringLiteral( "D61" ) );
-        QCOMPARE( wellPanel.lastScrollWell(), QStringLiteral( "well-X" ) );
-        QCOMPARE( wellPanel.lastScrollHorizon(), QStringLiteral( "D61" ) );
-    }
 };
 
 int main( int argc, char *argv[] )

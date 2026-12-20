@@ -82,7 +82,7 @@ bool WellCompositePanel::loadComprehensiveXmlAsync(const QString &xmlPath,
 
   const int seq = ++m_xmlLoadSeq;
   // ComprehensiveWellData 值语义（QVector 底）——池线程产出、GUI 线程装配，
-  // shared_ptr 交接（与 WellCorrelationPanel::submitLasLoad 同一纪律）。
+  // shared_ptr 交接（异步 LAS 读取回调安全）。
   auto out = std::make_shared<ComprehensiveWellData>();
   auto *task = svc->start(
       tr("解析综合柱状图 %1").arg(QFileInfo(xmlPath).fileName()),

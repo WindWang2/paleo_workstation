@@ -25725,8 +25725,8 @@ PDF：%3
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_attach.cpp" line="573"/>
-        <source>%1/%2 井完成，%3 条曲线并入曲线集%4</source>
-        <translation>%1/%2 井完成，%3 条曲线并入曲线集%4</translation>
+        <source>%1/%2 井完成，%3 条曲线已登记派生资产%4</source>
+        <translation>%1/%2 井完成，%3 条曲线已登记派生资产%4</translation>
     </message>
     <message>
         <location filename="../src/ui/paleomainwindow_attach.cpp" line="622"/>

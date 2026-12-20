@@ -181,8 +181,11 @@ public:
   EditSession *editSession() const { return m_editSession.get(); }
 
   // D3.9/D3.3 保存编辑：产派生文档意图信号 + sidecar 审计追加 + 标记已保存。
-  // 返回 false = 无会话/无脏编辑。
+  // 返回 false = 无会话/无脏编辑，或壳登记派生版本失败（脏态保留可重试）。
   bool saveDerived();
+  // 壳（derivedsink）登记结果同步回填：直连信号下在 saveDerived 的 emit 内
+  // 被调用。ok=false 时 error 为失败原文——编辑会话保持脏态，不得 markSaved。
+  void completeDerivedSave(bool ok, const QString &error);
   bool hasUnsavedDerivedEdits() const;
   // 关预览标签：保存走 saveDerived；放弃由调用方销毁面板；取消则留下。
   bool resolveUnsavedEdits();
@@ -319,6 +322,10 @@ private:
   // D3.x 编辑会话（undo 栈/脏状态/审计；Phase 3 交付物）
   std::unique_ptr<EditSession> m_editSession;
   int m_xmlLoadSeq = 0; // F2：两段式 XML 世代号（换源/重入后旧结果丢弃）
+  // #1386：派生登记结果回填（saveDerived 内重置；未回填 = 无 sink 接线的裸面板）
+  bool m_derivedSaveReported = false;
+  bool m_derivedSaveOk = false;
+  QString m_derivedSaveError;
 
   QLabel *m_lblWellName = nullptr;
   QComboBox *m_scaleCombo = nullptr;
